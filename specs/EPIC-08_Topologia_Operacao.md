@@ -2491,7 +2491,7 @@ A impressão digital de cada par `breakglass.open`/`breakglass.close` vem da aut
 
 - **Componentes:** o portão e o `cloud-init` do `host-base`.
 - **Esquema:** nenhum.
-- **Fora do âmbito:** o que a sessão pode fazer além da *shell* sem privilégios (KAM-262).
+- **Fora do âmbito:** o que a sessão pode fazer além da *shell* sem privilégios (decidido no KAM-262, implementado no KAM-263, cujas linhas por acção herdam o actor que este ticket confirma).
 
 ### Testes Requeridos
 
@@ -2788,9 +2788,12 @@ A opção 4 não mantém estas propriedades, e di-lo.
 |---|---|---|---|
 | 2026-11-27 | O fundador (respondida no chat da coordenação, e trazida por ela) | 1. Que opção? E, se for a 3, a entrada num contentor fica ligada ao perfil de cada chave ou vale para todas as sessões? | **Opção 3, com perfil por chave**, como a recomendação. A chave do revisor, em `staging`, tem só a entrada num contentor. As chaves de operação têm as acções e não têm a entrada num contentor. **Recusadas:** a 1, a 2 sem a entrada num contentor e a 4 |
 | 2026-11-27 | O fundador (respondida no chat da coordenação, e trazida por ela) | 2. O que entra nas acções de operação? | A **leitura** (o estado dos serviços e os logs de um serviço) e o **reinício** de um serviço da lista |
-| 2026-11-27 | O fundador (respondida no chat da coordenação, e trazida por ela) | 3. Como se registam as acções? | **(a)**: uma linha por acção no `audit_log`, com falha fechada. A acção nova do domínio e a migração ficam com o credor, o KAM-263. Este ticket não tem esquema |
+| 2026-11-27 | O fundador (respondida no chat da coordenação, e trazida por ela) | 3. Como se registam as acções? | **(a)**: uma linha por acção no `audit_log`, com falha fechada |
 | 2026-11-27 | O fundador (respondida no chat da coordenação, e trazida por ela) | 4. Um incidente em `prod` que a opção escolhida não cubra? | A consola do fornecedor **fica aceite como último recurso** quando nenhuma opção cobre o incidente. Fica fora do `audit_log` e da regra (5) do `../docs/tecnica/08_Seguranca_Conformidade.md` §3.3, com um registo escrito depois, também fora do `audit_log` |
 | 2026-11-27 | O fundador (respondida no chat da coordenação, e trazida por ela) | 5. O portão entra no âmbito do revisor como área nova? | **Sim:** a área 15 do `../docs/seguranca/revisao_independente/escopo.md` §2, o acesso de excepção |
+
+A implementação, com a acção nova do domínio e a migração, vai para o credor **KAM-263**, aberto
+pela coordenação neste PR. Este ticket não tem esquema.
 
 ### Verificação dos Critérios de Aceitação
 
@@ -2804,7 +2807,7 @@ desenha e não implementa, pelo que nenhuma caixa pede ensaio de código.
 | 2 | A recomendação marcada como tal, com as perguntas que só o fundador responde, sem o executor escolher | **satisfeito** | O bloco «Recomendação da coordenação» começa por «**Recomendação** (não é decisão; o fundador escolhe)». Seguem-se cinco perguntas. O texto que foi ao fundador está no *commit* `57698c23` e não escolhia nenhuma opção | — |
 | 3 | A decisão do fundador registada em «Decisões do fundador», com data e autor | **satisfeito** | A secção acima: cinco linhas de 2026-11-27, uma por pergunta, com o autor «o fundador (respondida no chat da coordenação, e trazida por ela)» e as opções recusadas | — |
 | 4 | Se a decisão pedir implementação, o credor abre-se como ticket, com dependências e arestas no KAM-074 | **satisfeito** | O **KAM-263**, abaixo, é o menor número livre. Foi medido a 2026-11-27 pelo §4 da `publico/main` em `b81c439c` (o maior era o 262), pelo `gh pr list` (nenhum PR aberto) e pelo `git ls-remote` (nenhum ramo com o 263). Depende do KAM-259 e do KAM-262 e bloqueia o KAM-074. As arestas recíprocas estão nas `Dependências` do KAM-074 (EPIC-07 e §4 do INDICE) e no `Bloqueia` do KAM-259 e deste bloco. Em `python -m lint_backlog --root .. check`, conforme, com 263 linhas no §4 | — |
-| 5 | Nenhum texto público descreve como contornar o portão ou o `audit_log` | **satisfeito** | As opções descrevem propriedades a ter, e não a forma de as pôr à prova. O que fica por endurecer no portão é citado só como «a L-35 do espelho privado». A revisão adversarial procurou esse defeito e não o encontrou. A correcção da âncora retirou a afirmação sem a trocar por uma descrição da fraqueza. A mesma leitura foi feita ao texto novo do KAM-263 e do `escopo.md` | — |
+| 5 | Nenhum texto público descreve como contornar o portão ou o `audit_log` | **satisfeito** | As opções descrevem propriedades a ter, e não a forma de as pôr à prova. O que fica por endurecer no portão é citado só como «a L-35 do espelho privado». A revisão adversarial procurou esse defeito e não o encontrou. A correcção da âncora retirou a afirmação sem a trocar por uma descrição da fraqueza. O texto novo do KAM-263 e do `escopo.md` passou por uma segunda revisão adversarial, num subagente independente, sobre o *diff* desde `57698c23`. Ela não encontrou nenhum texto que descreva como contornar o portão. Os achados de cobertura que levantou estão corrigidos no KAM-263: o perfil de revisão só em `staging`, o actor das linhas de acção, a porta da `0093`, e o comando do revisor alargado às linhas das acções | — |
 
 #### Definition of Done
 
@@ -2858,27 +2861,39 @@ as acções do perfil, cada uma registada no `audit_log` antes de correr.
 
 - [ ] **O perfil.** Cada chave da lista de *break-glass* de um ambiente declara o seu perfil,
   de um conjunto fechado:
-  - o de **revisão**, só com a entrada num contentor;
+  - o de **revisão**, só com a entrada num contentor, e só na lista de `staging`;
   - o de **operação**, com a leitura (o estado dos serviços e os logs de um serviço) e com o
-    reinício de um serviço.
+    reinício de um serviço, sem a entrada num contentor.
 
-  Uma chave sem perfil válido não abre sessão (falha fechada; *proposta*, a confirmar com o
-  Responsável de Segurança).
-- [ ] **O comando.** As acções correm por um comando fixo que o portão controla, sobre serviços
-  de uma lista fechada e sem argumentos livres. A conta continua fora do grupo `docker` e sem
-  `sudo` livre, e a lista não inclui a base.
-- [ ] **O registo.** Cada acção escreve uma linha no `audit_log` antes de correr, com o
-  identificador da sessão, a acção e o serviço no resumo. Se a escrita falhar, a acção não corre
-  (falha fechada).
-  - A acção nova do domínio de `audit_log.action` entra numa migração própria, na vaga a
-    seguir à `0093`, com a emenda ao dicionário.
-  - O nome da acção propõe-se no dicionário antes de entrar no código.
+  Uma chave de revisão na lista de `prod` é recusada: o OpenTofu não a renderiza, e o portão não
+  lhe abre sessão. Uma chave sem perfil válido também não abre sessão (falha fechada; *proposta*,
+  a confirmar com o Responsável de Segurança).
+- [ ] **O comando.** As acções correm por um comando fixo que o portão controla, sem argumentos
+  livres, sobre os serviços de uma lista fechada. A lista fecha-se com o Responsável de
+  Segurança, e a da entrada num contentor não inclui a base. A conta continua fora do grupo
+  `docker` e sem `sudo` livre.
+- [ ] **O registo.** Cada acção, incluindo a entrada num contentor, escreve uma linha no
+  `audit_log` antes de correr. Se a escrita falhar, a acção não corre (falha fechada).
+  - O actor de cada linha é o da sessão aberta, e não vem do pedido da acção.
+  - A acção e o serviço vão no resumo, com o identificador da sessão, e o bloco diz onde fica o
+    original que confere o resumo.
+- [ ] **O esquema.** A acção nova entra numa migração própria, na vaga seguinte à última revisão
+  da `main` (hoje a `0093`), com a emenda ao dicionário. Entra no domínio de `audit_log.action`
+  e também na porta `breakglass_registar` e na política que a acompanha, que hoje só aceitam as
+  duas acções da `0093`. O nome da acção propõe-se no dicionário antes de entrar no código.
 - [ ] **A entrada num contentor.** A sessão entra como o utilizador sem privilégios do serviço,
   sem privilégios, montagens nem redes acrescidas. O prazo e o fim da sessão valem também dentro
   do contentor.
-- [ ] **Os ensaios.** Provam, contra um PostgreSQL real, a falha fechada de cada acção, a recusa
-  de uma acção fora do perfil e a recusa de um contentor fora da lista. O que só um *host* mede
-  fica escrito como NÃO VERIFICADO até ao KAM-077, como no KAM-259.
+- [ ] **Os ensaios.** Contra um PostgreSQL real, provam:
+  - a falha fechada de cada acção, incluindo a entrada num contentor;
+  - a recusa de uma acção fora do perfil;
+  - a recusa de um contentor fora da lista;
+  - a recusa de uma chave de revisão em `prod`.
+
+  O que só um *host* mede fica escrito como NÃO VERIFICADO até ao KAM-077, como no KAM-259.
+- [ ] **O comando do revisor.** O `python db/auditoria.py breakglass --actor …` mostra também as
+  linhas das acções de uma chave, e não só a abertura e o fecho. O
+  `../docs/seguranca/revisao_independente/escopo.md` §4 diz que linhas o revisor vê.
 - [ ] **A matriz e o pacote do revisor.** O `../infra/ENVIRONMENTS.md` §2.0 ganha os perfis, com
   o `env_lint` verde. O `../docs/seguranca/revisao_independente/escopo.md` §4 aponta o perfil de
   revisão.
@@ -2886,12 +2901,15 @@ as acções do perfil, cada uma registada no `audit_log` antes de correr.
 
 ### Detalhes Técnicos
 
-- **Componentes:** o portão, o `sudoers` e o `cloud-init` do `host-base`, o `audit_log` e a
-  matriz de ambientes.
-- **Esquema:** uma migração, com a acção nova do domínio. Toma a vaga seguinte à última
-  revisão da `main` no momento de escrever, com uma revisão por fundir de cada vez.
-- **Ao lado do KAM-261:** endurece o mesmo portão, mas este ticket não depende do resultado dele
-  e não espera pelo *host*. Os dois fundem um de cada vez, e quem funde em segundo integra.
+- **Componentes:** o portão, o `sudoers` e o `cloud-init` do `host-base`, o `audit_log`, o
+  comando de `../db/auditoria.py` e a matriz de ambientes.
+- **Esquema:** uma migração, com uma revisão por fundir de cada vez.
+- **Ao lado do KAM-261**, que endurece o mesmo portão:
+  - o KAM-261 confirma o actor da sessão, e este ticket faz cada linha de acção herdar esse
+    actor;
+  - este ticket não depende do resultado dele e não espera pelo *host* (*proposta* da
+    coordenação, reversível);
+  - os dois fundem um de cada vez, e quem funde em segundo integra.
 - **Fora do âmbito:**
   - o endurecimento do portão (KAM-261);
   - a consola do fornecedor como último recurso, que o fundador aceitou fora do `audit_log`
@@ -2899,9 +2917,11 @@ as acções do perfil, cada uma registada no `audit_log` antes de correr.
 
 ### Testes Requeridos
 
-- Cada acção com e sem a escrita da sua linha, contra um PostgreSQL real.
-- Uma chave sem perfil, e uma acção fora do perfil, recusadas.
+- Cada acção com e sem a escrita da sua linha, contra um PostgreSQL real, incluindo a entrada num
+  contentor.
+- Uma chave sem perfil, uma acção fora do perfil e uma chave de revisão em `prod`, recusadas.
 - A entrada num contentor sem privilégio acrescido, e um contentor fora da lista recusado.
+- O comando do revisor a mostrar as linhas das acções de uma chave, e nenhuma de outra.
 
 ### Definition of Done
 
@@ -2915,7 +2935,7 @@ as acções do perfil, cada uma registada no `audit_log` antes de correr.
 Lê specs/EPIC-08_Topologia_Operacao.md (blocos KAM-259, KAM-261, KAM-262 e KAM-263), infra/ENVIRONMENTS.md §2.0,
 infra/modules/host-base/ e db/migrations/versions/0093_breakglass_auditado.py.
 Objectivo: cada chave declara um perfil; a sessão só faz as acções dele, cada uma com a sua linha no audit_log antes de correr.
-Regras: falha fechada; uma migração, na vaga seguinte; a lista não inclui a base; o texto público não descreve como contornar o portão.
+Regras: falha fechada; o perfil de revisão só em staging; uma migração, na vaga seguinte; a entrada em contentor não inclui a base; o texto público não descreve como contornar o portão.
 Testes: cada acção com e sem a escrita, contra PostgreSQL real; recusas fora do perfil e fora da lista.
 ```
 
