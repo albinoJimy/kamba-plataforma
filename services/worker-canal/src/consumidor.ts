@@ -119,6 +119,13 @@ const VARIAVEL_DA_FILA = 'KAMBA_QUEUE_URL';
 const VARIAVEL_DA_IDENTIDADE = 'KAMBA_CONSUMIDOR_IDENTITY_DB_URL';
 /** O ambiente do cofre e das chaves de identidade. Sem omissão para o `outbound`. */
 const VARIAVEL_DO_AMBIENTE = 'KAMBA_ENV';
+/**
+ * A base da Graph, **só em `dev`** (KAM-265, nome *proposta*): é por ela que o
+ * *compose* de dev aponta o envio ao Graph falso do `tools/meta-sim`. Fora de `dev`
+ * a variável definida, com que valor for, recusa o arranque: uma base trocada levava
+ * o *token* do canal e a resposta ao cliente para onde ela dissesse.
+ */
+export const VARIAVEL_DA_BASE_DA_GRAPH = 'KAMBA_META_GRAPH_BASE';
 const VARIAVEL_DO_CONSUMER = 'KAMBA_CONSUMER';
 const VARIAVEL_DA_PORTA = 'CONSUMIDOR_PORT';
 
@@ -173,6 +180,15 @@ export class SaidaSemPortasError extends Error {
     );
     this.name = 'SaidaSemPortasError';
     this.emFalta = emFalta;
+  }
+}
+
+/** A base da Graph configurada onde não pode, ou sem forma (KAM-265). A mensagem não leva o valor. */
+export class BaseDaGraphRecusadaError extends Error {
+  override readonly name = 'BaseDaGraphRecusadaError';
+
+  constructor(motivo: string) {
+    super(`arranque recusado: ${VARIAVEL_DA_BASE_DA_GRAPH} ${motivo}`);
   }
 }
 
@@ -246,13 +262,39 @@ export interface ArranqueDoOutbound {
   readonly devolverIdentidade: (ligacao: ClienteDeIdentidade, erro?: unknown) => Promise<void> | void;
 }
 
-/** O ambiente declarado para o `outbound`. Um valor desconhecido não vale `dev`. */
+/**
+ * O ambiente declarado para o `outbound`. Um valor desconhecido não vale `dev`.
+ *
+ * É aqui que a base da Graph se recusa fora de `dev` (KAM-265): **definida** é
+ * recusada, também vazia, e o valor não se lê.
+ *
+ * @throws {BaseDaGraphRecusadaError} em `staging` e `prod`, com a variável definida.
+ */
 export function ambienteDoOutbound(env: Readonly<Record<string, string | undefined>>): Ambiente {
   const declarado = (env[VARIAVEL_DO_AMBIENTE] ?? '').trim();
   if (!isAmbiente(declarado)) {
     throw new Error(`${VARIAVEL_DO_AMBIENTE} tem de ser dev, staging ou prod para o ${CONSUMIDOR_DO_OUTBOUND}`);
   }
+  if (declarado !== 'dev' && env[VARIAVEL_DA_BASE_DA_GRAPH] !== undefined) {
+    throw new BaseDaGraphRecusadaError('só existe em dev');
+  }
   return declarado;
+}
+
+/**
+ * A base da Graph de `dev`, ou `undefined` sem a variável: a omissão do cliente.
+ *
+ * Um valor vazio ou sem forma **recusa**, e não cai na omissão, que é a Graph real.
+ */
+function baseDaGraph(env: Readonly<Record<string, string | undefined>>): string | undefined {
+  const bruto = env[VARIAVEL_DA_BASE_DA_GRAPH];
+  if (bruto === undefined) return undefined;
+  const url = URL.canParse(bruto) ? new URL(bruto) : null;
+  // Só a origem: um caminho, uma consulta ou uma credencial no URL não se usam.
+  if (url === null || !['http:', 'https:'].includes(url.protocol) || `${url.origin}/` !== url.href) {
+    throw new BaseDaGraphRecusadaError('tem de ser uma origem http ou https, sem mais nada');
+  }
+  return url.origin;
 }
 
 /**
@@ -261,11 +303,13 @@ export function ambienteDoOutbound(env: Readonly<Record<string, string | undefin
  * Exportada para se medir o arranque sem levantar o processo: é o critério 3, e
  * as recusas são as do cofre e da identidade, não deste ficheiro.
  *
+ * @throws {BaseDaGraphRecusadaError} com a base da Graph fora de `dev`, ou sem forma.
  * @throws {ArranqueAbortadoError} sem a `kek_token_cliente` no cofre.
  * @throws {ChavesDeIdentidadeEmFaltaError} em `prod`, sem a `kek_contact_dek`.
  */
 export async function portasDoOutbound(a: ArranqueDoOutbound): Promise<PortasDeProducao> {
   const ambiente = ambienteDoOutbound(a.env);
+  const base = baseDaGraph(a.env);
   const provider = new EnvSecretProvider({ ambiente, env: a.env });
   const cofre = await Secrets.arrancar({
     servico: SERVICO_DO_CONSUMIDOR,
@@ -293,7 +337,7 @@ export async function portasDoOutbound(a: ArranqueDoOutbound): Promise<PortasDeP
     soLeEndpoints: true,
   });
   return {
-    meta: clienteDaGraphPorCanal({ cofre }),
+    meta: clienteDaGraphPorCanal({ cofre, ...(base === undefined ? {} : { base }) }),
     destinatario: destinatarioPelaIdentidade({
       identidade,
       tomar: a.tomarIdentidade,
@@ -431,5 +475,12 @@ async function principal(): Promise<void> {
 }
 
 if (import.meta.main) {
-  await principal();
+  try {
+    await principal();
+  } catch (erro) {
+    if (!(erro instanceof BaseDaGraphRecusadaError)) throw erro;
+    // Uma excepção não tratada deixa só a classe no registo; esta nomeia a variável.
+    log.error({ outcome: 'arranque_recusado', error_code: VARIAVEL_DA_BASE_DA_GRAPH });
+    process.exit(1);
+  }
 }

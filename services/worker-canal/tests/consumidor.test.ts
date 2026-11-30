@@ -23,11 +23,14 @@ import { SQL_PAYMENT_SEM_ORDEM } from "@kamba/core-ts/eventos";
 import { randomBytes } from "node:crypto";
 
 import { ChavesDeIdentidadeEmFaltaError } from "@kamba/core-ts/identity";
-import { ArranqueAbortadoError } from "@kamba/core-ts/secrets";
+import { cifrarToken } from "@kamba/core-ts/onboarding";
+import { ArranqueAbortadoError, nomeDaVariavel } from "@kamba/core-ts/secrets";
 
 import {
   ArranqueRecusadoError,
+  BaseDaGraphRecusadaError,
   SaidaSemPortasError,
+  VARIAVEL_DA_BASE_DA_GRAPH,
   ambienteDoOutbound,
   efeitoDoConsumidor,
   exigirOrdemNosPagamentos,
@@ -271,5 +274,89 @@ describe("as portas de produção do outbound, e o arranque em prod (KAM-227, cr
     assert.throws(() => ambienteDoOutbound({}), /KAMBA_ENV/);
     assert.throws(() => ambienteDoOutbound({ KAMBA_ENV: "producao" }), /KAMBA_ENV/);
     assert.equal(ambienteDoOutbound({ KAMBA_ENV: "prod" }), "prod");
+  });
+
+  describe("a base da Graph (KAM-265)", () => {
+    const recusa = (erro: unknown): boolean => {
+      assert.ok(erro instanceof BaseDaGraphRecusadaError);
+      assert.match(erro.message, /KAMBA_META_GRAPH_BASE/);
+      return true;
+    };
+
+    it("**em staging e prod, definida recusa o arranque, com que valor for**", async () => {
+      for (const ambiente of ["staging", "prod"]) {
+        for (const valor of ["http://graph.ensaio", "https://graph.facebook.com", "", "  ", "nao e um url"]) {
+          const env = { ...completo(ambiente), [VARIAVEL_DA_BASE_DA_GRAPH]: valor };
+          assert.throws(() => ambienteDoOutbound(env), recusa);
+          await assert.rejects(portasDoOutbound({ env, ...ligacoes }), (erro: unknown) => {
+            assert.ok(!(valor.trim() !== "" && (erro as Error).message.includes(valor)), "a mensagem leva o valor");
+            return recusa(erro);
+          });
+        }
+      }
+    });
+
+    it("em dev, um valor vazio ou que não é uma origem recusa, e não cai na Graph real", async () => {
+      for (const valor of [
+        "", "  ", "graph-falso:3026", "ftp://graph-falso", "http://graph-falso:3026/v23.0",
+        "http://graph-falso:3026/?a=b", "http://graph-falso:3026/#a", "http://u:p@graph-falso:3026",
+      ]) {
+        const env = { ...completo("dev"), [VARIAVEL_DA_BASE_DA_GRAPH]: valor };
+        await assert.rejects(portasDoOutbound({ env, ...ligacoes }), recusa, valor);
+      }
+    });
+
+    /** O que a porta do canal pede à Graph: os URL que o `fetch` recebeu, com a base do ambiente. */
+    async function urlDoEnvio(ambiente: string, base?: string): Promise<{ url: string; autorizacao: string }> {
+      const tenant = "00000000-0000-4000-8000-000000000265";
+      const ref = `meta_client_token/${randomBytes(16).toString("hex")}`;
+      const kek = randomBytes(32).toString("base64");
+      const env: Record<string, string> = {
+        ...completo(ambiente),
+        KAMBA_SECRET_KEK_TOKEN_CLIENTE: `t1:${kek}`,
+        [nomeDaVariavel(ref)]: cifrarToken(kek, "t1", tenant, "token-de-ensaio-kam265"),
+        ...(base === undefined ? {} : { [VARIAVEL_DA_BASE_DA_GRAPH]: base }),
+      };
+      const portas = await portasDoOutbound({ env, ...ligacoes });
+      const ligacao = {
+        query: async (sql: string) => ({ rows: sql.includes("tenant_channels") ? [{ token_ref: ref }] : [] }),
+      };
+      // O `fetch` global antes de se montar o cliente, que o guarda: nada sai daqui.
+      const original = globalThis.fetch;
+      const vistos: { url: string; autorizacao: string }[] = [];
+      globalThis.fetch = (async (url: string, init: RequestInit) => {
+        vistos.push({ url, autorizacao: (init.headers as Record<string, string>)["authorization"] ?? "" });
+        return new Response(JSON.stringify({ messages: [{ id: "wamid.ensaio" }] }), { status: 200 });
+      }) as typeof fetch;
+      try {
+        const cliente = await portas.meta(ligacao as unknown as Parameters<typeof portas.meta>[0], {
+          tenantId: tenant,
+          channelId: "00000000-0000-4000-8000-000000000001",
+          phoneNumberId: "100000000000265",
+        });
+        const r = await cliente.enviar("100000000000265", { bsuid: "AO.ENSAIO", telefone: null }, { tipo: "texto", texto: "ola" });
+        assert.equal(r.ok, true);
+      } finally {
+        globalThis.fetch = original;
+      }
+      assert.equal(vistos.length, 1);
+      return vistos[0]!;
+    }
+
+    it("**sem a variável, os três ambientes vão à Graph real, como hoje**", async () => {
+      for (const ambiente of ["dev", "staging", "prod"]) {
+        const { url } = await urlDoEnvio(ambiente);
+        assert.equal(new URL(url).origin, "https://graph.facebook.com", ambiente);
+      }
+    });
+
+    it("em dev, com a variável, o envio vai para ela", async () => {
+      for (const base of ["http://graph-falso:3026", "http://graph-falso:3026/"]) {
+        assert.deepEqual(await urlDoEnvio("dev", base), {
+          url: "http://graph-falso:3026/v23.0/100000000000265/messages",
+          autorizacao: "Bearer token-de-ensaio-kam265",
+        });
+      }
+    });
   });
 });

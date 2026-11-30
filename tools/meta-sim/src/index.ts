@@ -25,7 +25,7 @@ export { INVENTARIO, confrontar, frase, totalDeclarado, type Divergencia, type E
 export { MODOS, OBJECTO, corpo, corpoMisturado, mudanca, mudarUmByte, serializar, texto as textoDoCorpo, type Corpo, type Entrada, type Modo, type Mudanca, type OpcoesDoCorpo, type PedidoDeMudanca } from "./corpo.ts";
 export { CATEGORIAS, ESTADOS, MODELO, PRECO_USD, escada, estado, type Categoria, type Estado } from "./estados.ts";
 export { CAMPOS_DAS_FIXTURES, VARIANTES_DAS_FIXTURES, cenarioDe, contagemPorItem, fixtureDe, nomeDaMarca, todasAsFixtures, type Cenario, type Fixture } from "./fixtures.ts";
-export { CAMINHO_DA_MIDIA, CENARIOS_DE_ENVIO, GraphFalso, type CenarioDeEnvio, type Pedido as PedidoDoGraph, type Plano, type Registo, type Resposta } from "./graph.ts";
+export { CAMINHO_DA_MIDIA, CAMINHO_DA_SAUDE, CAMINHO_DO_REGISTO, CENARIOS_DE_ENVIO, CREDENCIAL_OMITIDA, ENDERECO_POR_OMISSAO, GraphFalso, type CenarioDeEnvio, type EntradaDoRegisto, type Pedido as PedidoDoGraph, type Plano, type Registo, type Resposta } from "./graph.ts";
 export { bsuid, canalDe, interlocutorDe, nomeDeExibicao, phoneNumberId, telefone, wabaId, wamid, type Canal, type Interlocutor } from "./identificadores.ts";
 export { BASE_DO_TEMPO, TIPOS, VARIANTES_INTERACTIVAS, contacto, instante, interactiva, mensagem, type Tipo, type VarianteInteractiva } from "./mensagens.ts";
 export { ALGARISMOS, INDICATIVO_FICTICIO, INTERVALO, NumeroRealError, PADROES_DE_TELEFONE_REAL, eFicticio, exigirFicticios, telefonesReais, type Ocorrencia } from "./numeros.ts";

@@ -37,9 +37,8 @@ import { sanear, varrer } from "./captura.ts";
 import { emMarkdown, relatorio } from "./cobertura.ts";
 import { texto as textoDoCorpo } from "./corpo.ts";
 import { contagemPorItem, todasAsFixtures } from "./fixtures.ts";
-import { GraphFalso } from "./graph.ts";
 import { confrontar, frase, totalDeclarado, type Medicao } from "./inventario.ts";
-import { Gerador } from "./semente.ts";
+import { arrancar } from "./servidor.ts";
 
 /** A semente por omissão. Fixa, para que `gerar` sem argumentos seja estável. */
 const SEMENTE = "kamba-piloto";
@@ -319,10 +318,7 @@ function comandoSanear(argv: readonly string[]): number {
 
 /** `graph`: levanta o servidor Graph falso e fica à escuta. */
 async function comandoGraph(argv: readonly string[]): Promise<number> {
-  const porta = Number.parseInt(argumento(argv, "porta", "0"), 10);
-  const semente = argumento(argv, "semente", SEMENTE);
-  const servidor = new GraphFalso(new Gerador(`${semente}/graph`));
-  const { base } = await servidor.ouvir(Number.isNaN(porta) ? 0 : porta);
+  const { base } = await arrancar(argv);
   process.stdout.write(`[KAM-024] graph falso em ${base}\n`);
   // Fica à escuta até o processo ser terminado: é um servidor, e sair aqui
   // fechava-o antes de alguém o usar.
@@ -353,7 +349,8 @@ const AJUDA = `meta-sim — simulador de webhooks Meta (KAM-024)
   cobertura  [--semente S] [--testes DIR]  relatorio de cobertura (2 se houver faltas)
   varrer     [caminhos...] [--cru]         scan de telefones reais contra o inventario
   sanear     <ficheiro> [--saida F]        converte uma captura real em fixture
-  graph      [--porta P]                   levanta o servidor Graph falso
+  graph      [--porta P] [--endereco IP] [--semente S]
+                                           levanta o servidor Graph falso
   assinar    <ficheiro>                    o cabeçalho x-hub-signature-256
 `;
 

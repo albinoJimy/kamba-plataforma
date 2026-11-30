@@ -1,7 +1,7 @@
 # `meta-sim` — simulador de webhooks Meta e servidor Graph falso
 
 > **Dono:** KAM-024 · **Consumidores:** KAM-015, KAM-016, KAM-017, KAM-020,
-> KAM-078, KAM-084 · **Versão deste documento:** 1.0
+> KAM-078, KAM-084, KAM-265 · **Versão deste documento:** 1.1
 
 O `tools/meta-sim` produz corpos de webhook da Meta assinados e
 determinísticos, e levanta um servidor Graph falso com cenários programáveis.
@@ -160,6 +160,24 @@ Duas formas de o usar, e as duas são necessárias:
 - **`ouvir(porta)`** levanta um `node:http`. É o que o KAM-015 e o KAM-020
   precisam quando o que querem exercitar é o **cliente HTTP** deles — `fetch`,
   *timeouts*, *retries*, o proxy de saída. Porta 0 por omissão: o SO escolhe.
+  Escuta em `127.0.0.1`; outro endereço é o segundo argumento, explícito.
+
+### No *compose* de dev (KAM-265)
+
+O serviço `graph-falso` do
+[`docker-compose.dev.yml`](../infra/compose/docker-compose.dev.yml) corre o
+[`src/servidor.ts`](../tools/meta-sim/src/servidor.ts) numa imagem própria
+(`tools/meta-sim/Dockerfile`), e o `worker-canal-consumidor` envia-lhe as respostas
+pela `KAMBA_META_GRAPH_BASE`. Os dois partilham a rede `graph`, que é
+`internal: true`: o consumidor de dev não tem caminho para a Internet. A variável só
+existe em `dev`. Com `KAMBA_ENV` em `staging` ou `prod` e ela definida, o consumidor
+não arranca.
+
+O que o servidor recebeu lê-se em `GET /ensaio/registo`, com `docker compose … exec`
+(a rede interna não publica portas). Cada entrada tem o método, o caminho, a versão, o
+identificador da mensagem, o estado e o corpo. **Não tem cabeçalhos nem consulta**, e
+uma credencial que o servidor tenha visto sai como `[omitida]` onde aparecer. O
+[`db/ensaio_graph_falso.py`](../db/ensaio_graph_falso.py) mede-o na pilha.
 
 Cenários, pelo `Plano`:
 
@@ -357,3 +375,4 @@ em nenhum sítio: quem lê um `errors[]` trata-o pela **forma**.
 | Versão | Data | Alteração |
 |---|---|---|
 | 1.0 | 2026-10-20 | Criado pelo KAM-024. |
+| 1.1 | 2026-11-30 | **KAM-265:** o §5 ganha o serviço do *compose* de dev, o endereço explícito do `ouvir()` e o registo por HTTP. |
