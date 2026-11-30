@@ -177,8 +177,8 @@ class ClienteDoCom:
     #: A credencial, **lida a cada chamada** e nao guardada.
     #:
     #: E um `callable` e nao uma cadeia por duas razoes, e a segunda e a que
-    #: obriga: o `api_interna.py` do AGR ja o faz assim (`credencial=lambda:
-    #: segredos.get(...)`), pelo que uma rotacao do cofre chega sem reinicio; e o
+    #: obriga: o `api_interna.py` do AGR ja o faz assim (um `lambda` que le do
+    #: cofre), pelo que uma rotacao do cofre chega sem reinicio; e o
     #: catalogo da ToolLayer constroi-se **antes** do `Secrets.arrancar` no
     #: `__main__.py` — ele e a fonte da validacao (1) do §5.2, que corre com o
     #: registo —, pelo que uma cadeia lida no momento da construcao nao existia

@@ -601,7 +601,7 @@ def main() -> int:
         return 2
     # A partir daqui os executores do COM tem credencial. Antes disto nenhum
     # corre: nenhum turno chega antes de o `uvicorn` escutar.
-    credencial_do_com.ligar(lambda: segredos.get(SEGREDO_DO_COM))
+    credencial_do_com.ligar(lambda: segredos.get(SEGREDO_DO_COM))  # kamba:secrets-inventory dinamico a constante SEGREDO_DO_COM do tls/com.py e a dona do nome; alcanca com_internal_token
 
     # **Sem checkpointer durável o AGR nao arranca** (KAM-026, criterio 3; o
     # `docs/tecnica/02` §11 regra 6 di-lo por extenso: «sem checkpointer
@@ -1061,7 +1061,7 @@ def main() -> int:
     aplicacao = create_app(
         rotas_internas=[
             *rotas(
-                credencial=lambda: segredos.get(SEGREDO_DA_API),
+                credencial=lambda: segredos.get(SEGREDO_DA_API),  # kamba:secrets-inventory dinamico a constante SEGREDO_DA_API do api_interna.py e a dona do nome; alcanca agr_internal_token
                 executar=executor.correr,
                 admissao=admissao,
                 trancas=trancas,
@@ -1074,7 +1074,7 @@ def main() -> int:
                 # que *tenants* ha. Uma referencia que nao existe faz o
                 # `verificador` recusar com `secret_errado`, que e a falha fechada.
                 verificar_bot=verificador(
-                    lambda tenant_id: segredos.get(f"{REF_SEGREDO_DO_BOT}/{tenant_id}")
+                    lambda tenant_id: segredos.get(f"{REF_SEGREDO_DO_BOT}/{tenant_id}")  # kamba:secrets-inventory dinamico a constante REF_SEGREDO_DO_BOT deste ficheiro e a dona do nome; alcanca chatwoot_bot_secret, instancia do tenant
                 ),
                 aviso=lambda motivo: log.warn(outcome="admissao", error_code=motivo),
                 # A terceira rota (KAM-038). Sem ela, `/internal/event` responde 503

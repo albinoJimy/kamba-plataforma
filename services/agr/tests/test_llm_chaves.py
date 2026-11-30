@@ -46,7 +46,7 @@ class _Cofre:
         self.falhar = False
 
     def ler(self, ref: str) -> str | None:
-        return self.segredos.get(ref)
+        return self.segredos.get(ref)  # kamba:secrets-inventory dinamico um duplo de ensaio: self.segredos e um dict, e nao o cofre
 
     def gravar(self, ref: str, valor: str) -> None:
         if self.falhar:

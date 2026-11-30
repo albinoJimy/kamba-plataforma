@@ -133,7 +133,7 @@ async function principal(): Promise<void> {
   const shim = criarShimDoAgr({
     url: urlDaFila,
     agr: urlDoAgr,
-    credencial: () => secrets.get(SEGREDO_DA_API),
+    credencial: () => secrets.get(SEGREDO_DA_API), // kamba:secrets-inventory dinamico a constante SEGREDO_DA_API deste ficheiro e a dona do nome; alcanca agr_internal_token
     aoTratar: (desfecho) => {
       METRICAS_DO_SHIM.contar(METRICA_JOBS, desfecho);
       // O desfecho é lista fechada e cabe no `outcome` da *allowlist* do

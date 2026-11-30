@@ -502,8 +502,8 @@ export class Onboarding {
     //
     // **O `kid` tem de ser estável** (KAM-205): o `kekParaCifrar` recusa um
     // rótulo posicional, que a próxima rotação faria apontar para outra chave.
-    const [kid] = await this.#d.cofre.versions(REF_DA_KEK);
-    const valor = await this.#d.cofre.get(REF_DA_KEK);
+    const [kid] = await this.#d.cofre.versions(REF_DA_KEK); // kamba:secrets-inventory dinamico a constante REF_DA_KEK e a dona do nome; alcanca kek_token_cliente
+    const valor = await this.#d.cofre.get(REF_DA_KEK); // kamba:secrets-inventory dinamico a constante REF_DA_KEK e a dona do nome; alcanca kek_token_cliente
     if (kid === undefined) {
       throw new EsNaoEV4Error("a KEK do token de cliente não tem versão viva");
     }
@@ -760,15 +760,15 @@ export class Onboarding {
 
   /** O *token* em claro, do cofre e da KEK. Nunca sai deste objecto. */
   async #tokenEmClaro(tenantId: string, ref: string): Promise<string> {
-    const criptograma = await this.#d.cofre.get(ref);
+    const criptograma = await this.#d.cofre.get(ref); // kamba:secrets-inventory dinamico a ref do token, guardada pelo onboarding; alcanca meta_client_token, instancia do tenant
     // O anel liga `kid → chave` pela ordem que a porta garante: `versions()[0]`
     // é a actual. Com uma versão só, `anterior` é `null` e o anel tem uma
     // entrada — é o caso de um cofre que nunca rodou, e o KAM-013 já trata esse
     // `null` da mesma maneira. A versão sem `kid` responde por `KID_LEGADO`, que
     // é o que abre os criptogramas anteriores ao KAM-205 (ver o `cifra.ts`).
     const anel = anelDaKek(
-      await this.#d.cofre.getRing(REF_DA_KEK),
-      await this.#d.cofre.versions(REF_DA_KEK),
+      await this.#d.cofre.getRing(REF_DA_KEK), // kamba:secrets-inventory dinamico a constante REF_DA_KEK e a dona do nome; alcanca kek_token_cliente
+      await this.#d.cofre.versions(REF_DA_KEK), // kamba:secrets-inventory dinamico a constante REF_DA_KEK e a dona do nome; alcanca kek_token_cliente
     );
     return decifrarToken(anel, tenantId, criptograma);
   }

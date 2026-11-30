@@ -120,8 +120,8 @@ async function principal(): Promise<void> {
 
   // As caches. Nascem preenchidas — o `arrancar` já carregou os obrigatórios —,
   // e é isso que faz o primeiro pedido não esperar por um laço.
-  let anel: readonly (string | null)[] = await secrets.getRing(REF_DO_APP_SECRET);
-  let verifyToken = await secrets.get(REF_DO_VERIFY_TOKEN);
+  let anel: readonly (string | null)[] = await secrets.getRing(REF_DO_APP_SECRET); // kamba:secrets-inventory dinamico a constante REF_DO_APP_SECRET do segredos.ts e a dona do nome; alcanca meta_app_secret
+  let verifyToken = await secrets.get(REF_DO_VERIFY_TOKEN); // kamba:secrets-inventory dinamico a constante REF_DO_VERIFY_TOKEN do segredos.ts e a dona do nome; alcanca meta_verify_token
   let profundidade: number | null = null;
 
   const filas = new FilasBullmq({ url: urlDaFila });
@@ -151,8 +151,8 @@ async function principal(): Promise<void> {
   const segredos = setInterval(() => {
     void (async () => {
       try {
-        anel = await secrets.getRing(REF_DO_APP_SECRET);
-        verifyToken = await secrets.get(REF_DO_VERIFY_TOKEN);
+        anel = await secrets.getRing(REF_DO_APP_SECRET); // kamba:secrets-inventory dinamico a constante REF_DO_APP_SECRET do segredos.ts e a dona do nome; alcanca meta_app_secret
+        verifyToken = await secrets.get(REF_DO_VERIFY_TOKEN); // kamba:secrets-inventory dinamico a constante REF_DO_VERIFY_TOKEN do segredos.ts e a dona do nome; alcanca meta_verify_token
       } catch (erro) {
         // A cache fica como estava. O anel aceita o anterior, pelo que um cofre
         // em baixo durante uma rotação continua a validar o tráfego antigo.

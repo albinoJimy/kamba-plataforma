@@ -1,9 +1,9 @@
 """Segredo pedido pelo codigo que nao esta no inventario (KAM-010).
 
 Este modulo e a parte do criterio de aceitacao que diz «uma verificacao de CI
-falha se o codigo pedir um segredo ausente do inventario». A ferramenta e deste
-ticket; **ligar o *job* ao pipeline e do KAM-002**, que ainda nao fundiu — ver
-`tools/secrets_inventory/README.md` §4 para o alvo e o nome do *job*.
+falha se o codigo pedir um segredo ausente do inventario». O alvo da verde na
+arvore real desde o KAM-269 e **nenhum *gate* o corre**: ligar e decisao do
+fundador, e os passos estao em `tools/secrets_inventory/README.md` §4.
 
 ## O que conta como "pedir um segredo"
 
@@ -14,24 +14,33 @@ o que tem de apanhar:
 1. **Pedido literal:** `.getRing("x")`, `.get_ring("x")`, `.versions("x")` — que
    so a porta tem — ou `.get("x")` quando o receptor e um dos nomes de
    `RECEPTORES`. O `get` sem receptor conhecido nao conta: `dados.get("version")`
-   e um acesso a dicionario.
+   e um acesso a dicionario. Em Python, tambem nao conta o `get` de um nome que
+   o proprio bloco acabou de ligar a uma seccao de um dicionario
+   (`segredos = bruto.get("segredos") or {}`; ver `_ligado_a_dicionario`).
 2. **Lista de obrigatorios:** as referencias dentro de `obrigatorios: [...]`
-   (TypeScript) ou `obrigatorios=[...]` (Python).
+   (TypeScript) ou `obrigatorios=[...]` (Python), que e como o arranque da porta
+   as recebe. A lista do catalogo de contratos de evento tem o mesmo nome e nao
+   conta: reconhece-se pelos campos vizinhos (ver `ENTRADA_DE_CONTRATO`), e nao
+   pelo caminho do ficheiro. So se le a lista **literal**: a que fica num ramo de
+   um ternario, ou a que se constroi com constantes, nao tem aqui o que comparar.
 3. **Nome de variavel de ambiente:** qualquer `KAMBA_SECRET_...` nos ficheiros
    analisados — inclui `docker-compose`, `.env.example` e Dockerfiles, que e
-   onde um segredo entra sem passar pela porta.
+   onde um segredo entra sem passar pela porta. Um nome que acaba em `__` e o
+   prefixo a que o codigo junta a instancia: conta como pedido **com** instancia
+   da familia.
 
 E uma quarta coisa que **nao** e um pedido mas falha de qualquer modo:
 
 4. **Pedido dinamico:** `secrets.get(nome)` ou `.getRing(nome)` com um argumento
-   que nao e um literal. Nao
+   que nao e **so** um literal. Nao
    se consegue verificar contra o inventario, pelo que fica proibido. A saida e
    escrever o literal, ou marcar a linha com
 
        kamba:secrets-inventory dinamico <razao>
 
    num comentario. Uma marca sem razao nao conta: uma excepcao sem razao escrita
-   e uma excepcao que ninguem revoga.
+   e uma excepcao que ninguem revoga. Cada pedido da linha verifica-se por si: um
+   literal ao lado nao cobre um dinamico.
 """
 
 from __future__ import annotations
@@ -71,14 +80,18 @@ RECEPTORES = ("secrets", "segredos", "cofre", "secret_provider", "secretProvider
 _RECEPTORES = r"(?:" + "|".join(RECEPTORES) + r")"
 _REF = r"[a-z][a-z0-9_]{2,63}(?:/[A-Za-z0-9._:-]{1,128})?"
 
-#: `secrets.get("x")`, `cofre.get('x')`, `qualquerCoisa.getRing("x")`.
-PEDIDO_LITERAL = re.compile(
-    rf"(?:\b{_RECEPTORES}\.get|\.{_METODOS_PROPRIOS})\(\s*[\"']({_REF})[\"']\s*\)"
-)
+#: O inicio de um pedido: `secrets.get(`, `cofre.get(`, `qualquerCoisa.getRing(`.
+PEDIDO = re.compile(rf"(?:\b(?P<receptor>{_RECEPTORES})\.get|\.{_METODOS_PROPRIOS})\(")
 
-#: O mesmo, com um argumento que nao e um literal.
-PEDIDO_DINAMICO = re.compile(
-    rf"(?:\b{_RECEPTORES}\.get|\.{_METODOS_PROPRIOS})\(\s*(?![\"']|\s*\))"
+#: O argumento, quando e um literal e mais nada: `"x")`. `"x" + y)` nao o e.
+ARGUMENTO_LITERAL = re.compile(rf"\s*[\"']({_REF})[\"']\s*\)")
+
+#: Uma chamada sem argumentos nao pede segredo nenhum.
+SEM_ARGUMENTOS = re.compile(r"\s*\)")
+
+#: A ligacao que faz de um receptor um dicionario: `x = y.get("z") or {}`.
+_LIGACAO_A_DICIONARIO = (
+    r"^\s*{nome}\s*=\s*(?P<origem>[A-Za-z_]\w*)\.get\([\"']\w+[\"']\) or \{{\}}\s*$"
 )
 
 #: `obrigatorios: [...]` e `obrigatorios=[...]`.
@@ -86,10 +99,25 @@ BLOCO_OBRIGATORIOS = re.compile(r"obrigatorios\s*[:=]\s*\[([^\]]*)\]", re.DOTALL
 
 LITERAL_EM_LISTA = re.compile(rf"[\"']({_REF})[\"']")
 
-#: `KAMBA_SECRET_META_APP_SECRET`, `KAMBA_SECRET_META_CLIENT_TOKEN__7f3cAb`.
-VARIAVEL = re.compile(rf"{PREFIXO_ENV}([A-Z][A-Z0-9_]*?)(?:__([A-Za-z0-9_]+))?\b")
+#: O que vem a seguir a lista numa entrada do catalogo de contratos de evento
+#: (`packages/contracts`, gerado): `permitidos: [`, o campo irmao que o arranque
+#: da porta nao tem.
+ENTRADA_DE_CONTRATO = re.compile(r"\s*,\s*permitidos\s*:\s*\[")
 
-MARCA = re.compile(r"kamba:secrets-inventory\s+dinamico\s+(\S.*)$")
+#: E o que vem antes dela: `versoes: [1, 2],`.
+VERSOES_DE_CONTRATO = re.compile(r"\bversoes\s*:\s*\[[\d,\s]*\]\s*,\s*$")
+
+#: `KAMBA_SECRET_META_APP_SECRET`, `KAMBA_SECRET_META_CLIENT_TOKEN__7f3cAb`, e o
+#: prefixo `KAMBA_SECRET_META_CLIENT_TOKEN__`, com a instancia vazia.
+VARIAVEL = re.compile(rf"{PREFIXO_ENV}([A-Z][A-Z0-9_]*?)(?:__([A-Za-z0-9_]*))?\b")
+
+#: A marca, dentro de um comentario: `# …`, `// …`, `/* … */`, ` * …` ou `<!-- … -->`.
+MARCA = re.compile(
+    r"(?:#|//|/\*|<!--|^\s*\*)\s*kamba:secrets-inventory\s+dinamico\b(?P<razao>.*)$"
+)
+
+#: Onde o comentario acaba, nas formas que tem fim.
+FIM_DE_COMENTARIO = re.compile(r"\*/|-->")
 
 
 @dataclass(frozen=True)
@@ -163,6 +191,46 @@ def _familia_de_variavel(nome: str) -> str:
     return nome.lower()
 
 
+def _tem_marca_com_razao(linha: str) -> bool:
+    """A linha traz a marca e uma razao escrita.
+
+    O fecho do comentario nao e razao: `/* kamba:secrets-inventory dinamico */`
+    e uma marca vazia.
+    """
+    marca = MARCA.search(linha)
+    if marca is None:
+        return False
+    razao = FIM_DE_COMENTARIO.split(marca.group("razao"), maxsplit=1)[0]
+    return re.search(r"[^\W\d_]", razao) is not None
+
+
+def _ligado_a_dicionario(linhas: list[str], indice: int, inicio: int, receptor: str) -> bool:
+    """O receptor do pedido em `linhas[indice]` e um dicionario, em Python.
+
+    So quando a ultima vez que o nome aparece sozinho antes do pedido e
+    `nome = outro.get("chave") or {}`, no mesmo bloco ou num que o contem. Tudo o
+    resto conta como pedido: um parametro, um atributo, um bloco que ja fechou,
+    uma segunda atribuicao, ou uma seccao tirada de um nome de `RECEPTORES`.
+    """
+    sozinho = re.compile(rf"(?<![\w.]){receptor}\b(?!\s*\.)")
+    if linhas[indice][:inicio].endswith(".") or sozinho.search(linhas[indice]):
+        return False
+    ligacao = re.compile(_LIGACAO_A_DICIONARIO.format(nome=receptor))
+    for anterior in range(indice - 1, -1, -1):
+        if sozinho.search(linhas[anterior]) is None:
+            continue
+        encontro = ligacao.match(linhas[anterior])
+        if encontro is None or encontro.group("origem") in RECEPTORES:
+            return False
+        recuo = len(linhas[anterior]) - len(linhas[anterior].lstrip())
+        return all(
+            len(linha) - len(linha.lstrip()) >= recuo
+            for linha in linhas[anterior : indice + 1]
+            if linha.strip() != ""
+        )
+    return False
+
+
 def analisar_texto(caminho: str, texto: str) -> tuple[list[Achado], list[str]]:
     """Achados e problemas de um ficheiro.
 
@@ -174,8 +242,20 @@ def analisar_texto(caminho: str, texto: str) -> tuple[list[Achado], list[str]]:
     linhas = texto.splitlines()
 
     for numero, linha in enumerate(linhas, start=1):
-        for encontro in PEDIDO_LITERAL.finditer(linha):
-            referencia = encontro.group(1)
+        dinamico = False
+        for pedido in PEDIDO.finditer(linha):
+            receptor = pedido.group("receptor")
+            if (
+                receptor is not None
+                and caminho.endswith(".py")
+                and _ligado_a_dicionario(linhas, numero - 1, pedido.start(), receptor)
+            ):
+                continue
+            literal = ARGUMENTO_LITERAL.match(linha, pedido.end())
+            if literal is None:
+                dinamico = dinamico or SEM_ARGUMENTOS.match(linha, pedido.end()) is None
+                continue
+            referencia = literal.group(1)
             achados.append(
                 Achado(
                     caminho=caminho,
@@ -197,16 +277,18 @@ def analisar_texto(caminho: str, texto: str) -> tuple[list[Achado], list[str]]:
                     origem="variavel",
                 )
             )
-        if PEDIDO_DINAMICO.search(linha) and PEDIDO_LITERAL.search(linha) is None:
-            marca = MARCA.search(linha)
-            if marca is None:
-                problemas.append(
-                    f"{caminho}:{numero}: pedido de segredo com nome dinamico; "
-                    "use um literal ou marque a linha com "
-                    "`kamba:secrets-inventory dinamico <razao>`"
-                )
+        if dinamico and not _tem_marca_com_razao(linha):
+            problemas.append(
+                f"{caminho}:{numero}: pedido de segredo com nome dinamico; "
+                "use um literal ou marque a linha com "
+                "`kamba:secrets-inventory dinamico <razao>`"
+            )
 
     for encontro in BLOCO_OBRIGATORIOS.finditer(texto):
+        if ENTRADA_DE_CONTRATO.match(texto, encontro.end()) and VERSOES_DE_CONTRATO.search(
+            texto[: encontro.start()]
+        ):
+            continue
         numero = texto[: encontro.start()].count("\n") + 1
         for literal in LITERAL_EM_LISTA.finditer(encontro.group(1)):
             referencia = literal.group(1)

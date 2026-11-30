@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.45 |
+| Versão | 1.46 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -2993,7 +2993,7 @@ Que uma máquina só com Docker e Python levante a pilha de dev inteira, com a b
   - Cada valor que tem forma passa pelo validador do serviço que o lê, incluindo os que o arranque de `dev` não valida.
 - [x] **Os valores do `.env.example` continuam a não servir.** Com a cópia crua do `.env.example`, o COM continua a sair com 2 e o `onboarding-web` com 1, com a classe do erro no registo. O `.env.example` e o comentário do *compose* passam a dizer isso, e quem nomeia a variável mal formada é o gerador.
 - [x] **Os comentários acompanham.** O cabeçalho do *compose* de dev (que diz que o ficheiro não corre migrações), a razão escrita dos perfis, o comentário do AGR e a contagem de segredos do `.env.example` dizem o que passa a ser verdade.
-- [ ] **Os portões desta superfície verdes:** `python -m supply_chain`, `python -m secrets_inventory` e `python -m scan_secrets`, da pasta `tools/`. Nada muda em `.github/`, no `ci/thresholds.yaml` nem no `../infra/compose/docker-compose.prod.yml` (`git diff --name-only refs/remotes/publico/main`).
+- [x] **Os portões desta superfície verdes:** `python -m supply_chain`, `python -m secrets_inventory` e `python -m scan_secrets`, da pasta `tools/`. Nada muda em `.github/`, no `ci/thresholds.yaml` nem no `../infra/compose/docker-compose.prod.yml` (`git diff --name-only refs/remotes/publico/main`).
 
 ### Detalhes Técnicos
 
@@ -3013,13 +3013,13 @@ Que uma máquina só com Docker e Python levante a pilha de dev inteira, com a b
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
 - [x] Nenhum valor de segredo em ficheiro versionado nem na saída do gerador.
 
 ### Verificação dos Critérios de Aceitação
 
-Dez caixas (8 critérios e 2 linhas de DoD): **oito marcadas e duas por marcar** (a 8 e a linha 1
-do DoD, pela mesma razão). Medido no ramo `feature/KAM-264-pilha-de-dev` sobre a base
+Dez caixas (8 critérios e 2 linhas de DoD): **as dez marcadas**. A 8 e a linha 1 do DoD ficaram
+por marcar na entrega e fecharam com o KAM-269. As outras oito foram medidas no ramo `feature/KAM-264-pilha-de-dev` sobre a base
 `4a12fad5`, a 2026-11-30, em Windows com o Docker Desktop (*compose* v5.5.0). As pilhas correram com
 o nome de projecto `kam264` e `kam264-ensaio`, e desceram com `down -v`.
 
@@ -3037,13 +3037,13 @@ corre.
 | 5 | O gerador local do `.env` | **satisfeito** | `python tools/env_dev/gerar.py`. Um `.env` que já exista só cresce no fim, o que o `test_gerar.py` mede octeto a octeto, também com BOM, CRLF, linhas repetidas e linhas que não se seguem. Nenhum valor sai na saída (`test_nenhum_valor_sai_na_saida`). O prefixo `ensaio-` confere-se com o literal do `tools/meta-sim`. O bloco `formas` do ensaio passa cada valor com forma pelo validador do serviço, dentro da imagem dele, com a `pepper_contact_hmac` e a `kek_contact_dek` incluídas; e o `formas_mordem` mede que o *placeholder* não passa nenhum | — |
 | 6 | Os valores do `.env.example` continuam a não servir | **satisfeito** | Bloco `copia_crua`: com a cópia crua, o `up` não sai com 0, o COM sai com **2** e `SegredoMalFormadoError` no registo, e o `onboarding-web` com **1** e `ChaveMalFormadaError`, sem o nome do segredo. O `.env.example` e o comentário do *compose* dizem-no. Sobre a cópia crua, o gerador sai com 1 e nomeia as 31 variáveis | — |
 | 7 | Os comentários acompanham | **satisfeito** | O cabeçalho do *compose* de dev, a razão dos perfis (hoje o tamanho da pilha), o comentário do AGR e o texto dos segredos no `.env.example`, que deixa de trazer uma contagem. Acertados também os documentos que diziam o estado antigo: `../README.md`, `../infra/README.md`, `../db/migrations/README.md`, `../docs/eventos.md`, `../docs/supply-chain.md` e `../docs/agr.md` | — |
-| 8 | Os portões desta superfície verdes, e nada muda nos ficheiros proibidos | **parcial** | `python -m supply_chain check`: conforme, menos o `cosign-sem-binario`, que é da máquina e o *gate* 11 do CI não tem. `python -m scan_secrets --root .. tree`: limpo. `.github/`, `ci/thresholds.yaml` e o *compose* de prod sem diferença. **O `python -m secrets_inventory` não fica verde, e já não ficava na base**: sem `--root` não encontra o inventário, e com ele sai com 1 e **180** erros de `uso`, os mesmos 180 na `4a12fad5` (conjuntos iguais, medido linha a linha). Nenhum é deste ticket. Os alvos `esquema` e `cobertura` saem com 0, e a suite da ferramenta passa. Nenhum *gate* corre o alvo `uso` | **KAM-269**, por decisão do fundador de 2026-11-30: o alvo `uso` limpa-se num ticket, e o critério não se lê só por `esquema` e `cobertura` |
+| 8 | Os portões desta superfície verdes, e nada muda nos ficheiros proibidos | **satisfeito** | Na entrega, `.github/`, `ci/thresholds.yaml` e o *compose* de prod sem diferença, e o `python -m secrets_inventory` saía com 1 e **180** erros de `uso`, já presentes na `4a12fad5`. O **KAM-269** limpou-os, por decisão do fundador de 2026-11-30, e os três comandos mediram-se de novo no ramo dele, a 2026-11-30 (a leitura da caixa por estes comandos é decisão reversível da coordenação, da mesma data): `python -m secrets_inventory --root .. all` sai com **0** (57 entradas, 11 de 11 linhas do doc 08, 780 pedidos em 64 ficheiros); `python -m scan_secrets --root .. tree`: limpo (3115 ficheiros); `python -m supply_chain --root .. check`: conforme, menos o `cosign-sem-binario`, que é da máquina e o *gate* 11 do CI não tem | — |
 
 #### Definition of Done
 
 | # | Linha | Estado | Evidência | Credor |
 |---|---|---|---|---|
-| 1 | Critérios satisfeitos, com o comando e a saída de cada medição registados | **parcial** | A tabela acima, com o critério 8 por fechar | KAM-269, o do critério 8 |
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição registados | **satisfeito** | A tabela acima, com o critério 8 fechado pelo KAM-269 | — |
 | 2 | Nenhum valor de segredo em ficheiro versionado nem na saída do gerador | **satisfeito** | `python -m scan_secrets --root .. tree`: limpo; `test_nenhum_valor_sai_na_saida`, e `test_um_env_que_nao_e_utf8_nao_se_toca`, que prende a mensagem de um ficheiro ilegível | — |
 
 #### O que a pilha mostrou e o bloco não dizia
@@ -3437,14 +3437,14 @@ Que o alvo `uso` saia com 0 na árvore real, e que continue a sair com 1 quando 
 
 ### Critérios de Aceitação
 
-- [ ] **Verde na árvore real.** Da pasta `tools/`, o `python -m secrets_inventory --root .. uso` e o `python -m secrets_inventory --root .. all` saem com 0. A saída do `uso`, com a contagem de pedidos e de ficheiros, fica registada.
-- [ ] **Os 132 deixam de contar por a regra ficar certa**, e não por excluir a pasta `packages/contracts` nem o ficheiro gerado. Um ensaio prova as duas direcções: o `obrigatorios` de um contrato de evento não conta, e o `obrigatorios` do arranque da porta de segredos, em lista literal (`.ts` e `.py`), conta.
-- [ ] **Cada um dos 35 fica resolvido numa tabela no bloco.** O caso normal, o nome que vem de uma constante, leva a marca com uma razão que diz que famílias o pedido alcança; a constante continua a ser a dona do nome, e nenhum literal a duplica. O que não é um pedido (*docstring*, texto de ensaio, porta a delegar, duplo) reescreve-se, leva a marca com essa razão, ou sai por a regra ficar certa. Não há marca sem razão: um ensaio prova-o por cada forma de comentário que a árvore usa, e outro prova que cada pedido de uma linha é verificado.
-- [ ] **Cada um dos 13 fica classificado numa tabela no bloco:** falso positivo (com a correcção da regra), nome de ensaio (com a exclusão por ficheiro e a razão no `analise_excluir`, só se esse ficheiro não tiver pedidos verdadeiros), nome antigo de uma família que o inventário já tem (corrige-se o nome em quem o usa), ou segredo em falta. Um segredo em falta não se inscreve sem passar pela coordenação, porque uma entrada nova traz um dono e uma rotação.
-- [ ] **Continua a morder.** Quatro canários na suite, cada um sobre uma árvore temporária com o inventário real e um ficheiro com o defeito, saem com 1 e nomeiam o ficheiro e a linha: um pedido literal fora do inventário, um pedido dinâmico sem marca, uma variável `KAMBA_SECRET_*` desconhecida e um `obrigatorios` do arranque com um nome desconhecido. Os mesmos quatro correm-se uma vez, por comando, sobre uma cópia da árvore real, e a saída fica no bloco.
-- [ ] **O KAM-264 fecha.** A caixa 8 dele lê-se com os comandos que a evidência dela já regista: `secrets_inventory --root .. all`, `scan_secrets --root .. tree` e `supply_chain check`, este com a ressalva do `cosign-sem-binario`, que é da máquina (decisão reversível da coordenação, de 2026-11-30). Medidos de novo, a caixa 8 e a linha 1 do DoD ficam marcadas, e mudam as linhas das duas tabelas dele e a contagem «oito marcadas e duas por marcar».
-- [ ] **A ferramenta diz o estado de hoje:** o `../tools/secrets_inventory/README.md` (a contagem de pedidos do §3 e o §4, que ainda espera pelo KAM-002), a *docstring* do `uso.py` e a do `tests/test_uso.py`.
-- [ ] **Nenhum portão muda.** Nada muda em `.github/`, no `ci/thresholds.yaml`, no `Makefile` nem nos *rulesets*. A árvore real mede-se por comando e não entra na suite: a suite corre no *gate* 4, e um ensaio sobre a árvore real ligava o alvo a um *gate*. Ligá-lo é decisão do fundador (os passos estão no §4 do README); o ticket mede o tempo do alvo e devolve a medição.
+- [x] **Verde na árvore real.** Da pasta `tools/`, o `python -m secrets_inventory --root .. uso` e o `python -m secrets_inventory --root .. all` saem com 0. A saída do `uso`, com a contagem de pedidos e de ficheiros, fica registada.
+- [x] **Os 132 deixam de contar por a regra ficar certa**, e não por excluir a pasta `packages/contracts` nem o ficheiro gerado. Um ensaio prova as duas direcções: o `obrigatorios` de um contrato de evento não conta, e o `obrigatorios` do arranque da porta de segredos, em lista literal (`.ts` e `.py`), conta.
+- [x] **Cada um dos 35 fica resolvido numa tabela no bloco.** O caso normal, o nome que vem de uma constante, leva a marca com uma razão que diz que famílias o pedido alcança; a constante continua a ser a dona do nome, e nenhum literal a duplica. O que não é um pedido (*docstring*, texto de ensaio, porta a delegar, duplo) reescreve-se, leva a marca com essa razão, ou sai por a regra ficar certa. Não há marca sem razão: um ensaio prova-o por cada forma de comentário que a árvore usa, e outro prova que cada pedido de uma linha é verificado.
+- [x] **Cada um dos 13 fica classificado numa tabela no bloco:** falso positivo (com a correcção da regra), nome de ensaio (com a exclusão por ficheiro e a razão no `analise_excluir`, só se esse ficheiro não tiver pedidos verdadeiros), nome antigo de uma família que o inventário já tem (corrige-se o nome em quem o usa), ou segredo em falta. Um segredo em falta não se inscreve sem passar pela coordenação, porque uma entrada nova traz um dono e uma rotação.
+- [x] **Continua a morder.** Quatro canários na suite, cada um sobre uma árvore temporária com o inventário real e um ficheiro com o defeito, saem com 1 e nomeiam o ficheiro e a linha: um pedido literal fora do inventário, um pedido dinâmico sem marca, uma variável `KAMBA_SECRET_*` desconhecida e um `obrigatorios` do arranque com um nome desconhecido. Os mesmos quatro correm-se uma vez, por comando, sobre uma cópia da árvore real, e a saída fica no bloco.
+- [x] **O KAM-264 fecha.** A caixa 8 dele lê-se com os comandos que a evidência dela já regista: `secrets_inventory --root .. all`, `scan_secrets --root .. tree` e `supply_chain check`, este com a ressalva do `cosign-sem-binario`, que é da máquina (decisão reversível da coordenação, de 2026-11-30). Medidos de novo, a caixa 8 e a linha 1 do DoD ficam marcadas, e mudam as linhas das duas tabelas dele e a contagem «oito marcadas e duas por marcar».
+- [x] **A ferramenta diz o estado de hoje:** o `../tools/secrets_inventory/README.md` (a contagem de pedidos do §3 e o §4, que ainda espera pelo KAM-002), a *docstring* do `uso.py` e a do `tests/test_uso.py`.
+- [x] **Nenhum portão muda.** Nada muda em `.github/`, no `ci/thresholds.yaml`, no `Makefile` nem nos *rulesets*. A árvore real mede-se por comando e não entra na suite: a suite corre no *gate* 4, e um ensaio sobre a árvore real ligava o alvo a um *gate*. Ligá-lo é decisão do fundador (os passos estão no §4 do README); o ticket mede o tempo do alvo e devolve a medição.
 
 ### Detalhes Técnicos
 
@@ -3464,8 +3464,95 @@ Que o alvo `uso` saia com 0 na árvore real, e que continue a sair com 1 quando 
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum valor de segredo em ficheiro versionado.
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Nenhum valor de segredo em ficheiro versionado.
+
+### Verificação dos Critérios de Aceitação
+
+Dez caixas (8 critérios e 2 linhas de DoD), **as dez marcadas**. Medido no ramo `fix/KAM-269-alvo-uso`
+sobre a base `6e6147a7`, a 2026-11-30, em Windows com o Python 3.13. Sobre essa base o alvo `uso` sai com 1 e **180**
+erros, em 913 pedidos e 66 ficheiros: os números do Contexto, confirmados na árvore do ramo.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Verde na árvore real | **satisfeito** | `python -m secrets_inventory --root .. uso`: `==> uso: 780 pedidos de segredo em 64 ficheiros`, `secrets_inventory: verde.`, saída **0**. `python -m secrets_inventory --root .. all`: saída **0**, com 57 entradas válidas e 11/11 linhas do doc 08 §5. A conta fecha: 913 menos os 132 dos contratos e os 4 do `env_lint` são 777, e as três variáveis do *compose* trocam uma ocorrência por duas (o nome no contentor passa a ser o mesmo) | — |
+| 2 | Os 132 deixam de contar por a regra ficar certa | **satisfeito** | Nenhuma exclusão: o `../ops/secrets-inventory.yaml` não muda. A lista não conta quando os campos vizinhos são `versoes: [números]` antes e `permitidos: [` depois (`ENTRADA_DE_CONTRATO` e `VERSOES_DE_CONTRATO`), que o arranque da porta não tem. `test_o_contrato_de_evento_nao_conta`, `test_o_arranque_da_porta_conta` (`.ts` e `.py`, numa linha e em várias) e `test_e_a_forma_que_decide_e_nao_o_ficheiro`, que põe um arranque dentro do ficheiro gerado e exige que conte, e tira um dos dois vizinhos de cada vez | — |
+| 3 | Cada um dos 35 resolvido numa tabela, e nenhuma marca sem razão | **satisfeito** | A tabela «Os 35». `test_marca_sem_razao_nao_conta` tem uma linha por forma de comentário (`//`, `#`, `/* */` antes e depois da chamada, ` * ` e `<!-- -->`): o fecho do comentário, a pontuação, um número e o código a seguir ao fecho não são razão. `test_marca_fora_de_um_comentario_nao_conta`. `test_cada_pedido_da_linha_e_verificado`: antes, um literal na linha escondia o dinâmico ao lado, e um literal com mais alguma coisa (`"a_" + nome`) não contava | — |
+| 4 | Cada um dos 13 classificado numa tabela | **satisfeito** | A tabela «Os 13». Nenhum segredo em falta, e nenhuma exclusão nova | — |
+| 5 | Continua a morder | **satisfeito** | `TestCanarios`: os quatro defeitos, o `obrigatorios` em `.ts` (no próprio ficheiro gerado) e em `.py`, cada um com saída 1, um só erro, e o ficheiro e a linha nomeados; e uma árvore sem defeito, com 0. Sobre uma cópia da árvore real (`git checkout-index`), por comando: a tabela «Os canários». Vinte e uma mutações do `uso.py`, corridas uma vez à mão, morrem todas (a que sobrevivia deu um ensaio) | — |
+| 6 | O KAM-264 fecha | **satisfeito** | A caixa 8 e a linha 1 do DoD dele, com os três comandos medidos de novo no bloco dele | — |
+| 7 | A ferramenta diz o estado de hoje | **satisfeito** | O `../tools/secrets_inventory/README.md` (§3: as formas, a contagem e o que não se vê; §4: o que é decisão do fundador, e a medição) e as *docstrings* do `uso.py` e do `tests/test_uso.py` | — |
+| 8 | Nenhum portão muda | **satisfeito** | `git diff --name-only refs/remotes/publico/main -- .github ci Makefile` sai vazio. Nenhum ensaio lê a árvore real: o `TestCanarios` copia o inventário e o doc 00 para uma árvore temporária. A medição devolvida: o alvo `all` demora **8,5 s** com a árvore em cache, **29 s** na primeira corrida do `uso` nesta árvore, e mais de dois minutos na primeira sobre uma cópia acabada de extrair, nesta máquina Windows | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição registados | **satisfeito** | As tabelas desta secção | — |
+| 2 | Nenhum valor de segredo em ficheiro versionado | **satisfeito** | `python -m scan_secrets --root .. tree`: limpo (3115 ficheiros) | — |
+
+#### Os 35
+
+A linha é a da árvore do ramo na entrega; a marca está na linha da chamada.
+
+| Quantos | Ficheiro | Linhas | Resolução |
+|---|---|---|---|
+| 1 | `../services/agr/src/kamba_agr/__main__.py` | 604 | Marca: «a constante `SEGREDO_DO_COM` do `tls/com.py` e a dona do nome; alcanca `com_internal_token`» |
+| 1 | `../services/agr/src/kamba_agr/__main__.py` | 1064 | Marca: «a constante `SEGREDO_DA_API` do `api_interna.py` e a dona do nome; alcanca `agr_internal_token`» |
+| 1 | `../services/agr/src/kamba_agr/__main__.py` | 1077 | Marca: «a constante `REF_SEGREDO_DO_BOT` deste ficheiro e a dona do nome; alcanca `chatwoot_bot_secret`, instancia do tenant» |
+| 1 | `../services/agr/src/kamba_agr/llm/cofre_das_chaves.py` | 92 | Marca: «a porta a delegar em si mesma; a ref vem do chamador e alcanca `litellm_virtual_key` e `litellm_screening_key`» |
+| 3 | `../services/agr/src/kamba_agr/llm/cofre_das_chaves.py` | 96, 104, 107 | Marca: «a porta a delegar no provedor; a ref vem do chamador e alcanca `litellm_virtual_key` e `litellm_screening_key`» |
+| 1 | `../services/agr/src/kamba_agr/llm/cofre_das_chaves.py` | 128 | Marca: «a constante `REF_DO_TOKEN_DE_LEITURA` deste ficheiro e a dona do nome; alcanca `doppler_llm_chaves_leitura`» |
+| 1 | `../services/agr/tests/test_llm_chaves.py` | 49 | Marca: «um duplo de ensaio: `self.segredos` e um dict, e nao o cofre» |
+| 1 | `../services/agr/tests/test_social_painel.py` | 302 | Marca: «o texto do `__main__` que o ensaio procura, e nao um pedido» |
+| 2 | `../services/gwy/src/server.ts` | 123, 154 | Marca: «a constante `REF_DO_APP_SECRET` do `segredos.ts` e a dona do nome; alcanca `meta_app_secret`» |
+| 2 | `../services/gwy/src/server.ts` | 124, 155 | Marca: «a constante `REF_DO_VERIFY_TOKEN` do `segredos.ts` e a dona do nome; alcanca `meta_verify_token`» |
+| 1 | `../services/onboarding-web/src/server.ts` | 423 | Marca: «a constante `REF_KEK_DOS_DADOS` deste ficheiro e a dona do nome; alcanca `kek_dados_do_caso`» |
+| 1 | `../services/onboarding-web/src/server.ts` | 483 | Marca: «a constante `REF_DA_CREDENCIAL_DO_LOTE` do `lote/interno.ts` e a dona do nome; alcanca `onboarding_lote_token`» |
+| 1 | `../services/worker-canal/src/agr_shim.ts` | 136 | Marca: «a constante `SEGREDO_DA_API` deste ficheiro e a dona do nome; alcanca `agr_internal_token`» |
+| 1 | `../services/worker-canal/src/ponte.ts` | 181 | Marca: «o nome e um dos da lista fechada `SEGREDOS_DA_PONTE` deste ficheiro; alcanca `agr_internal_token` e `idx_internal_token`» |
+| 2 | `../packages/core-ts/src/keyring/tokens.ts` | 108, 109 | Marca: «a constante `REF_DA_KEK` e a dona do nome; alcanca `kek_token_cliente`» |
+| 1 | `../packages/core-ts/src/keyring/tokens.ts` | 250 | Marca: «o `token_ref` do canal, lido da base; alcanca `meta_client_token`, instancia do tenant» |
+| 4 | `../packages/core-ts/src/onboarding/onboarding.ts` | 505, 506, 770, 771 | Marca: «a constante `REF_DA_KEK` e a dona do nome; alcanca `kek_token_cliente`» |
+| 1 | `../packages/core-ts/src/onboarding/onboarding.ts` | 763 | Marca: «a ref do token, guardada pelo onboarding; alcanca `meta_client_token`, instancia do tenant» |
+| 2 | `../packages/core-ts/tests_bd/onboarding.bd.test.ts` | 93, 94 | Marca: «um duplo de ensaio a delegar no `OpenBaoFakeProvider`; alcanca o que o ensaio semeia, `kek_token_cliente`» |
+| 1 | `../packages/core-ts/tests_bd/onboarding.bd.test.ts` | 848 | Marca: «o ensaio le a ref que o onboarding guardou; alcanca `meta_client_token`, instancia do tenant» |
+| 1 | `../packages/core-ts/tests_bd/onboarding.bd.test.ts` | 867 | Marca: «o ensaio le o `pin_ref` que o onboarding guardou; alcanca meta_pin_2fa, instancia do tenant» |
+| 1 | `../packages/core-ts/tests_bd/onboarding.bd.test.ts` | 1144 | Marca: «a constante `REF_DA_KEK` e a dona do nome; alcanca `kek_token_cliente`» |
+| 2 | `../packages/core-ts/tests_bd/onboarding.bd.test.ts` | 1158, 1159 | Marca: «um duplo de ensaio a delegar no cofre da KEK; alcanca `kek_token_cliente`» |
+| 1 | `../libs/py-core/src/kamba_core/idx/__main__.py` | 150 | Marca: «a constante `SEGREDO_DA_API` do `processo.py` e a dona do nome; alcanca `idx_internal_token`» |
+| 1 | `../services/agr/src/kamba_agr/tls/com.py` | 181 | Reescrita: era uma *docstring* a citar a forma do código, e não um pedido |
+
+#### Os 13
+
+| Quantos | Onde | Classificação | Resolução |
+|---|---|---|---|
+| 4 | `../tools/env_lint/lint.py` (`projecto`, `cofre`) | Falso positivo | Regra: em Python, o `get` de um nome que o próprio bloco ligou a `outro.get("chave") or {}` é um acesso a dicionário (`_ligado_a_dicionario`). Um parâmetro, um atributo, um bloco fechado, uma segunda atribuição e uma secção tirada do cofre continuam a contar (`TestDicionarioComNomeDeCofre`) |
+| 5 | O AGR (`cofre_das_chaves.py` e quatro linhas de ensaio): `KAMBA_SECRET_LITELLM_VIRTUAL_KEY__` | Falso positivo | Regra: o nome que acaba em `__` é o prefixo a que o código junta a instância. Confere-se a família, que tem de estar no inventário e de ter instâncias (`test_o_prefixo_confere_a_familia`) |
+| 1 | `../tools/meta-sim/tests/simulador.test.ts` (`KAMBA_SECRET_VAZIO`) | Nome de ensaio | O ficheiro tem outra variável que convém conferir, pelo que não se exclui: o ensaio passa a usar `KAMBA_SECRET_META_VERIFY_TOKEN`, vazia. O que ele mede não muda |
+| 3 | `../infra/compose/docker-compose.llm.yml` (`LLM_KEY_P1` a `LLM_KEY_P3`) | Nome antigo de `llm_provider_key` | Confirmado no `../llm/litellm.config.yaml`, que lê `KAMBA_SECRET_LLM_PROVIDER_KEY__anthropic`, `__openai` e `__google`, e no `../llm/aliases.yaml`, que dá a P1 à `anthropic`, a P2 à `openai` e a P3 à `google`. Muda o nome nos dois lados, como no *compose* de prod |
+
+#### Os canários sobre uma cópia da árvore real
+
+Sem defeito, a cópia dá 780 pedidos, 64 ficheiros e saída 0. Cada linha é uma linha acrescentada ao fim do
+ficheiro, e todas saem com 1 e um só erro.
+
+| Defeito | Saída |
+|---|---|
+| Pedido literal fora do inventário | `services/gwy/src/segredos.ts:34: o codigo pede o segredo 'chave_inventada', que nao esta em ops/secrets-inventory.yaml` |
+| Pedido dinâmico sem marca | `libs/py-core/src/kamba_core/idx/__main__.py:177: pedido de segredo com nome dinamico; …` |
+| Variável desconhecida | `infra/compose/docker-compose.dev.yml:980: o codigo pede o segredo 'chave_inventada', …` |
+| `obrigatorios` do arranque com um nome desconhecido, em `.ts` | `packages/contracts/src/eventos.gerado.ts:946: o codigo pede o segredo 'chave_inventada', …` |
+| O mesmo, em `.py` | `services/agr/src/kamba_agr/__main__.py:1156: o codigo pede o segredo 'chave_inventada', …` |
+
+#### O que fica fora, e onde
+
+- **A `LITELLM_MASTER_KEY` do `docker-compose.llm.yml`** tem o mesmo defeito que as três chaves tinham: o
+  config gerado lê `KAMBA_SECRET_LITELLM_MASTER_KEY`. O nome no contentor não é um pedido, o `uso` não o vê,
+  e o ticket só autoriza as três. Está no `../docs/evidencia/KAM-076.md` §11.2 e é do KAM-030. Os
+  comentários dos *compose* de prod e de *staging* que citam os nomes antigos são a dívida **218**.
+- **A lista de obrigatórios num ternário** (o `worker-canal`, em `consumidor.ts` e `entrada.ts`) não se lê,
+  nem antes nem agora. Está dito no §3 do README da ferramenta.
 
 ### Handoff para Claude Code
 
@@ -3565,3 +3652,4 @@ Testes: as duas direcções do obrigatorios, os quatro canários, e a árvore re
 | 1.43 | Novembro 2026 | **KAM-264 a KAM-268** acrescentados: o ambiente ponta a ponta de dev, pedido pelo fundador à coordenação, que o abre em tickets a 2026-11-30 e não o implementa aqui. O KAM-264 põe a pilha de dev verde, com a base migrada; o KAM-265 leva o Graph falso ao *compose* e recusa a base configurada fora de `dev`; o KAM-266 é a semente; o KAM-267 é o pagamento por confirmação manual, com a forma da transição, da cobrança e da referência por decidir pelo fundador; o KAM-268 é o comando que corre o circuito, e não substitui o KAM-108. O `Bloqueia` do KAM-187 ganha a aresta recíproca. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.44 | Novembro 2026 | **KAM-264 entregue**, menos a caixa do `secrets_inventory`. A pilha de dev levanta-se de raiz com a base migrada (o serviço `migracoes`), com um `.env` gerado pelo `../tools/env_dev/gerar.py`, e o perfil `consumidores` fica verde. A imagem do AGR ganha o que lê no arranque e não trazia. | Equipa KAMBÁ |
 | 1.45 | Novembro 2026 | **KAM-269** acrescentado, credor da caixa 8 do KAM-264, aberto pela coordenação por decisão do fundador de 2026-11-30: o alvo `uso` do inventário de segredos limpa-se, e o critério do KAM-264 não se lê só por `esquema` e `cobertura`. O `Bloqueia` do KAM-010 ganha a aresta recíproca. Nenhuma caixa muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
+| 1.46 | Novembro 2026 | **KAM-269 entregue.** O alvo `uso` do inventário de segredos sai com 0 na árvore real e continua a morder: a regra distingue o contrato de evento, o prefixo da instância e o dicionário, cada pedido de uma linha verifica-se por si, e trinta e quatro pedidos por constante, por referência da base ou por duplo levam a marca com a razão. As dez caixas marcadas com evidência. **Fecham a caixa 8 e a linha 1 do DoD do KAM-264.** Nenhum *gate* muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |

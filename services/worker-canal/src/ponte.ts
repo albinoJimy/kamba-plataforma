@@ -178,7 +178,7 @@ async function principal(): Promise<void> {
     url: configuracao.url,
     consumidores: configuracao.consumidores,
     alvo: configuracao.alvo,
-    credencial: () => secrets.get(configuracao.segredo),
+    credencial: () => secrets.get(configuracao.segredo), // kamba:secrets-inventory dinamico o nome e um dos da lista fechada SEGREDOS_DA_PONTE deste ficheiro; alcanca agr_internal_token e idx_internal_token
     aoTratar: (outcome) => {
       METRICAS_DA_PONTE.contar(outcome);
       log.info({ outcome });

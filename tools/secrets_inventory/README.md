@@ -49,26 +49,39 @@ gralha fazia a cobertura descer sem ninguém saber onde.
 
 ## 3. `uso` — «o código pede um segredo ausente do inventário»
 
-Três coisas contam como pedir um segredo:
+Contam como pedir um segredo:
 
 | Forma | Exemplo |
 |---|---|
 | Método próprio da porta | `.getRing("meta_app_secret")`, `.get_ring(…)`, `.versions(…)` |
 | `get` com receptor conhecido | `secrets.get("meta_app_secret")`, `cofre.get(…)` |
 | Nome de variável de ambiente | `KAMBA_SECRET_META_APP_SECRET` em compose, `Dockerfile`, `.env` |
-| Lista de obrigatórios | `obrigatorios: ["meta_app_secret"]` / `obrigatorios=[…]` |
+| Prefixo a que o código junta a instância | `"KAMBA_SECRET_LITELLM_VIRTUAL_KEY__" + tenant` — confere-se a família, que tem de ter instâncias |
+| Lista de obrigatórios do arranque | `obrigatorios: ["meta_app_secret"]` / `obrigatorios=[…]` |
 
-E uma quarta que não é um pedido mas falha de qualquer modo: **o pedido
-dinâmico** (`secrets.get(nome)`). Não se consegue comparar com o inventário, pelo
-que fica proibido; a saída é escrever o literal ou marcar a linha com
+E uma que não é um pedido mas falha de qualquer modo: **o pedido
+dinâmico** (`secrets.get(nome)`, e também `secrets.get("a_" + nome)`). Não se
+consegue comparar com o inventário, pelo que fica proibido; a saída é escrever o
+literal ou marcar a linha **da chamada**, num comentário, com
 
 ```
 kamba:secrets-inventory dinamico <razao>
 ```
 
-Uma marca sem razão não conta — uma excepção sem razão escrita é uma excepção que
-ninguém revoga. O caso legítimo previsto é o do KAM-003: a referência vem de
-`tenant_channels.token_ref` e por desenho não é um literal.
+A razão diz que famílias o pedido alcança. Uma marca sem razão não conta — uma
+excepção sem razão escrita é uma excepção que ninguém revoga —, e o fecho do
+comentário não é razão. Os casos legítimos são dois: a referência que vem da base
+(`tenant_channels.token_ref`, KAM-003), e o nome que vem de uma constante, que
+continua a ser a única dona dele. Cada pedido de uma linha verifica-se por si: um
+literal ao lado não cobre um dinâmico. A marca cobre a linha inteira.
+
+Duas formas com o mesmo nome **não** contam, e é a forma que decide, não o
+caminho do ficheiro (KAM-269):
+
+- a lista `obrigatorios` do catálogo de contratos de evento, reconhecida pelos
+  campos vizinhos `versoes` e `permitidos`, que o arranque da porta não tem;
+- em Python, o `get` de um nome que o próprio bloco ligou a uma secção de um
+  dicionário (`segredos = bruto.get("segredos") or {}`).
 
 > **`get` sozinho não conta, e isso foi uma correcção.** A primeira versão deste
 > verificador apanhava qualquer `.get("x")` e marcou 27 acessos a dicionário do
@@ -83,10 +96,18 @@ do repositório entra na análise sem que declarar `.` varresse tudo. As excepç
 de hoje são os ficheiros da própria porta e os seus testes: servem segredos ou
 montam cenários, não os pedem.
 
-**Consequência honesta:** sobre o repositório de hoje, `uso` encontra **5**
-pedidos, todos no `.env.example`, porque nenhum serviço consome segredos ainda
-(KAM-013, KAM-030 e KAM-056 é que vão). A prova de que a ferramenta funciona são
-os casos de `tests/test_uso.py` — positivos e negativos — e não essa execução.
+**O estado de hoje:** sobre o repositório, `uso` encontra **780** pedidos em
+**64** ficheiros e sai com 0 (KAM-269, medido a 2026-11-30). A contagem muda com
+cada serviço que pede um segredo; o comando é que diz a de agora. Essa execução
+faz-se por comando e não entra na suite (§4). A prova de que a ferramenta morde
+são os casos de `tests/test_uso.py` — positivos e negativos — e os canários do
+fim, que correm a linha de comandos sobre árvores temporárias com o inventário
+real.
+
+**O que ela não vê:** lê linha a linha e por texto. Escapam-lhe um `get` com
+outro nome de receptor, o genérico (`secrets.get<T>("x")`), e a lista de
+obrigatórios que não seja literal a seguir ao nome do campo — a de um ternário,
+como as do `worker-canal`, ou a que se faz de constantes.
 
 > **O que ela já apanhou de verdade.** Ao analisar o `.env.example` pela primeira
 > vez, marcou `KAMBA_SECRET_X=`, que estava num comentário a explicar a regra do
@@ -97,23 +118,28 @@ os casos de `tests/test_uso.py` — positivos e negativos — e não essa execu�
 > segunda posição do anel do mesmo segredo, e sem o corte todo o `.env` com um
 > anel definido falharia a verificação.
 
-## 4. Ligar ao CI — **o que fica para o KAM-002**
+## 4. Ligar a um *gate* — **decisão do fundador, por tomar**
 
-Este ticket **não toca** no `Makefile`, em `.github/`, em `ci/` nem em
-`docs/ci.md`: esses ficheiros são do KAM-002, que vive no ramo
-`feature/KAM-002-pipeline-ci-gates` e ainda não fundiu. Quando fundir, o que
-falta é:
+A suite desta ferramenta corre no *gate* 4, pela descoberta das suites de `tools/`
+(KAM-142). O alvo `all`, sobre a árvore real, **não corre em *gate* nenhum**: foi
+por isso que o `uso` chegou a 180 erros sem aviso (KAM-269). Ligá-lo é mudar uma
+regra de bloqueio, e quem a decide é o fundador; o critério 3 do KAM-010, a metade
+do CI, continua à espera disso. Um ensaio da suite sobre a árvore real ligava-o
+por outra via, e por isso não existe.
+
+A medição para decidir: o alvo `all` demora **9 s** numa máquina Windows, com a
+árvore em cache, e **29 s** na primeira corrida (KAM-269, 2026-11-30). Não pede
+instalação nenhuma.
+
+Os passos, se a decisão for ligar:
 
 | O que | Onde | Conteúdo |
 |---|---|---|
-| Alvo `make` | `Makefile` | `ci-secrets-inventory: @cd tools && $(PYTHON) -m secrets_inventory --root $(ROOT) all` |
-| Entrada no `check` | `Makefile`, alvo `check` | acrescentar `ci-secrets-inventory` à lista de pré-requisitos |
-| *Job* de CI | `.github/workflows/ci.yaml` | *job* `gate-9b-secrets-inventory`, a correr o alvo acima; é vizinho do gate 9 (segredos) e **não** o substitui: o gate 9 varre valores, este verifica nomes |
-| *Required check* | `.github/rulesets/main.json` | acrescentar o contexto do *job* aos exigidos |
-| Documentação | `docs/ci.md` | linha na tabela gate → alvo → dono |
-| Testes desta ferramenta | `Makefile`, alvo `test-py` | **feito** — as suites de `tools/` descobrem-se pelo disco desde o KAM-142 |
+| Passo num *job* que já existe | `Makefile`, alvo do *gate* escolhido | `@cd tools && $(PYTHON) -m secrets_inventory --root $(ROOT) all`. É vizinho do *gate* 9 (segredos) e **não** o substitui: aquele varre valores, este verifica nomes |
+| Ou *job* novo | `.github/workflows/ci.yaml` e `.github/rulesets/main.json` | um *job* e um contexto exigido a mais |
+| Documentação | `docs/ci.md` | a linha na tabela *gate* → alvo → dono |
 
-Até lá, as duas ordens que correm tudo:
+As duas ordens que correm tudo:
 
 ```sh
 cd tools && python -m secrets_inventory --root .. all

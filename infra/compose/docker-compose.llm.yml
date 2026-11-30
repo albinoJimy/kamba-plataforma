@@ -63,11 +63,12 @@ services:
       - "1"
     environment:
       LITELLM_MASTER_KEY: ${KAMBA_SECRET_LITELLM_MASTER_KEY:?do cofre (KAM-010) ou gerada por infra/llm/proxy.py}
-      # Os nomes sao os de `chave_env` em `llm/aliases.yaml`. Em ensaio apontam
+      # Os nomes sao os que o `llm/litellm.config.yaml` gerado le, e os da
+      # familia `llm_provider_key` do inventario (KAM-269). Em ensaio apontam
       # para o fornecedor falso; em `staging` vem do cofre.
-      LLM_KEY_P1: ${KAMBA_SECRET_LLM_KEY_P1:?do cofre (KAM-010)}
-      LLM_KEY_P2: ${KAMBA_SECRET_LLM_KEY_P2:?do cofre (KAM-010)}
-      LLM_KEY_P3: ${KAMBA_SECRET_LLM_KEY_P3:?do cofre (KAM-010)}
+      KAMBA_SECRET_LLM_PROVIDER_KEY__anthropic: ${KAMBA_SECRET_LLM_PROVIDER_KEY__anthropic:?do cofre (KAM-010)}
+      KAMBA_SECRET_LLM_PROVIDER_KEY__openai: ${KAMBA_SECRET_LLM_PROVIDER_KEY__openai:?do cofre (KAM-010)}
+      KAMBA_SECRET_LLM_PROVIDER_KEY__google: ${KAMBA_SECRET_LLM_PROVIDER_KEY__google:?do cofre (KAM-010)}
       # **Sem isto o proxy sai para `raw.githubusercontent.com` no arranque**,
       # para descarregar o mapa de precos — medido na imagem fixada: o
       # `import litellm` tenta tres vezes antes de cair para a copia local
