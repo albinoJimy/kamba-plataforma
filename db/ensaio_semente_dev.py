@@ -100,6 +100,9 @@ def medir(pilha: semente.Pilha, env: Path, base: list[str]) -> dict:
     r["indice"] = {
         "publicadas": _um(pilha, admin, f"SELECT count(*) FROM platform.offer_terms WHERE {DO_TENANT} AND estado = 'publicado'"),
         "visiveis": _um(pilha, admin, f"SELECT count(*) FROM idx.search_doc WHERE {DO_TENANT} AND visivel"),
+        "com_stock": _um(
+            pilha, admin, f"SELECT count(*) FROM platform.offer_terms WHERE {DO_TENANT} AND stock_quantidade > 0"
+        ),
         # Cada publicada, com o `catalog.product_changed` dela consumido pelo `idx`.
         "com_evento_consumido": _um(
             pilha, admin,
@@ -135,18 +138,23 @@ def medir(pilha: semente.Pilha, env: Path, base: list[str]) -> dict:
     )
     try:
         limpo = {k: v for k, v in os.environ.items() if k != "KAMBA_ENV"}
-        r["recusas"] = {
-            "prod": _comando(*base, ambiente={**limpo, "KAMBA_ENV": "prod"}).returncode,
-            "ausente": _comando("--env", str(sem_variavel), *base[2:], ambiente=limpo).returncode,
-            "sem_pilha": _comando("--env", str(env), "--projecto", "kam266-nao-existe", ambiente=limpo).returncode,
+        # O que cada recusa tem de nomear: um 2 de outra recusa nao prova esta.
+        corridas = {
+            "prod": ("'prod'", _comando(*base, ambiente={**limpo, "KAMBA_ENV": "prod"})),
+            "ausente": ("nao esta definida", _comando("--env", str(sem_variavel), *base[2:], ambiente=limpo)),
+            "sem_pilha": (
+                "nao esta de pe", _comando("--env", str(env), "--projecto", "kam266-nao-existe", ambiente=limpo),
+            ),
+            # E a de dentro, no contentor: a base que nao e a da pilha.
+            "outra_base": ("KAMBA_DB_HOST", pilha.correr(
+                "run", "--rm", "--no-deps", "-T", "-v",
+                f"{Path(semente.__file__).resolve().as_posix()}:/app/db/semente_dev.py:ro",
+                "-e", "KAMBA_ENV=dev", "-e", "KAMBA_DB_HOST=base.example.test",
+                "-e", "KAMBA_SECRET_COM_INTERNAL_TOKEN=x", "--entrypoint", "python",
+                semente.PASSO_DA_BASE, "db/semente_dev.py", "--dentro", "semear", "--kid", "dev1",
+            )),
         }
-        # E a recusa de dentro, no contentor: a base que nao e a da pilha.
-        r["recusas"]["outra_base"] = pilha.correr(
-            "run", "--rm", "--no-deps", "-T", "-v",
-            f"{Path(semente.__file__).resolve().as_posix()}:/app/db/semente_dev.py:ro",
-            "-e", "KAMBA_ENV=dev", "-e", "KAMBA_DB_HOST=base.example.test", "--entrypoint", "python",
-            semente.PASSO_DA_BASE, "db/semente_dev.py", "--dentro", "semear",
-        ).returncode
+        r["recusas"] = {n: [c.returncode, texto in c.stderr] for n, (texto, c) in corridas.items()}
     finally:
         sem_variavel.unlink()
     return r
@@ -164,11 +172,14 @@ def avaliar(r: dict) -> dict[str, bool]:
         "segunda": r["segunda"]
         == {"saida": 0, "igual": True, "credencial": "ja abria", "env_igual": True, "eventos_a_mais": 0},
         "indice": r["indice"]
-        == {"publicadas": ofertas, "visiveis": ofertas, "com_evento_consumido": ofertas, "dlq": 0, "por_publicar": 0},
+        == {
+            "publicadas": ofertas, "visiveis": ofertas, "com_stock": ofertas,
+            "com_evento_consumido": ofertas, "dlq": 0, "por_publicar": 0,
+        },
         "token": r["token"] == {"com": semente.ABRIU, "sem": {**semente.ABRIU, "canal": "sem_segredo"}},
         "piloto": r["piloto"] == {"restart": 0, "up": 0},
         "sem_llm": r["llm_call_log"] == 0,
-        "recusas": set(r["recusas"].values()) == {2} and len(r["recusas"]) == 4,
+        "recusas": len(r["recusas"]) == 4 and all(v == [2, True] for v in r["recusas"].values()),
     }
 
 

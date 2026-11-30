@@ -30,7 +30,7 @@ sys.path.insert(0, str(RAIZ / "libs" / "py-core" / "src"))
 sys.path.insert(0, str(RAIZ / "tools"))
 
 import kamba_yaml  # noqa: E402
-from kamba_core.fluxo_piloto import verificar_arranque  # noqa: E402
+from kamba_core.fluxo_piloto import FluxoBNoPiloto, verificar_arranque  # noqa: E402
 
 #: A base do gate 8 pode trazer uma versao `actual` de outra suite: a da semente
 #: entra depois de essa sair, na mesma transaccao.
@@ -59,7 +59,7 @@ class TestRecusasDentro(unittest.TestCase):
                 self.subTest(passo=passo, ambiente=ambiente),
                 mock.patch.dict(os.environ, ambiente, clear=True),
                 mock.patch.object(ligacao, "ligar") as ligar,
-                mock.patch("urllib.request.urlopen") as rede,
+                mock.patch("urllib.request.build_opener") as rede,
             ):
                 codigo, saida, erro = _main("--dentro", passo, "--kid", KID)
                 self.assertEqual((codigo, saida), (2, ""))
@@ -138,7 +138,10 @@ class TestRecusasNoAnfitriao(unittest.TestCase):
     def test_docker_de_outra_maquina(self) -> None:
         for local in ("unix:///var/run/docker.sock", "npipe:////./pipe/docker_engine", "tcp://127.0.0.1:2375"):
             semente.exigir_docker_local(local)
-        for fora in ("ssh://eu@servidor", "tcp://10.0.0.1:2375", "tcp://localhost.example.test:1", ""):
+        for fora in (
+            "ssh://eu@servidor", "tcp://10.0.0.1:2375", "tcp://localhost.example.test:1",
+            "npipe:////servidor/pipe/docker_engine", "",
+        ):
             with self.subTest(fora), self.assertRaises(semente.Recusa):
                 semente.exigir_docker_local(fora)
 
@@ -166,6 +169,42 @@ class TestRecusasNoAnfitriao(unittest.TestCase):
         ):
             semente.semear(pilha, 1)
         correr.assert_called_once_with("ps", "-q", "postgres")
+
+    LOCAL = "unix:///var/run/docker.sock"
+    ETIQUETA = "/repo/infra/compose/docker-compose.dev.yml"
+    VALORES = {"KAMBA_ENV": "dev", "KAMBA_SECRET_PEPPER_CONTACT_HMAC": f"dev1:{'A' * 43}="}
+
+    def _semear(self, anfitriao: str, etiqueta: str, valores: dict[str, str]) -> None:
+        """`semear` com os dois `docker` que as recusas leem, e nenhum contentor a serio."""
+        pilha = semente.Pilha(self.env, valores, "x")
+        self.na_base = mock.Mock(side_effect=semente.Falha("chegou"))
+        with (
+            mock.patch.object(semente, "_docker", side_effect=[anfitriao, etiqueta]),
+            mock.patch.object(pilha, "correr", return_value=mock.Mock(stdout="abc\n")),
+            mock.patch.object(pilha, "na_base", self.na_base),
+        ):
+            semente.semear(pilha, 1)
+
+    def test_controlo_com_tudo_de_dev_chega_ao_contentor(self) -> None:
+        with self.assertRaisesRegex(semente.Falha, "chegou"):
+            self._semear(self.LOCAL, self.ETIQUETA, self.VALORES)
+        self.na_base.assert_called_once_with("--dentro", "semear", "--kid", "dev1")
+
+    def test_cada_recusa_trava_antes_do_contentor(self) -> None:
+        """A ligacao das recusas, e nao so as funcoes: cada uma, sozinha, trava."""
+        pepper = "KAMBA_SECRET_PEPPER_CONTACT_HMAC"
+        for nome, anfitriao, etiqueta, muda in (
+            ("ambiente", self.LOCAL, self.ETIQUETA, {"KAMBA_ENV": "prod"}),
+            ("docker", "ssh://eu@servidor", self.ETIQUETA, {}),
+            ("pilha", self.LOCAL, "/repo/docker-compose.prod.yml", {}),
+            ("pepper sem kid", self.LOCAL, self.ETIQUETA, {pepper: "A" * 43 + "="}),
+            ("pepper por gerar", self.LOCAL, self.ETIQUETA, {pepper: "mude-me-localmente"}),
+        ):
+            with self.subTest(nome):
+                with self.assertRaises(semente.Recusa) as erro:
+                    self._semear(anfitriao, etiqueta, {**self.VALORES, **muda})
+                self.na_base.assert_not_called()
+                self.assertNotIn("A" * 43, str(erro.exception))
 
 
 class TestToken(unittest.TestCase):
@@ -200,6 +239,11 @@ class TestValores(unittest.TestCase):
         (entitlement,) = planos["free"]["entitlements"]
         self.assertEqual(entitlement["modulo"], "vendedor")
         self.assertEqual(entitlement["limites"], semente.LIMITES)
+
+    def test_a_confianca_e_a_da_configuracao(self) -> None:
+        texto = (RAIZ / "packages/core-ts/src/confianca/config.ts").read_text(encoding="utf-8")
+        self.assertIn(f'"{semente.VERSAO_DA_CONFIANCA}"', texto)
+        self.assertIn(f"{semente.TECTO_DO_NIVEL_ZERO:_}", texto)
 
     def test_as_ofertas_cabem_nos_limites(self) -> None:
         for sku, nome, preco in semente.OFERTAS:
@@ -293,6 +337,14 @@ class TestBase(ComBase):
         semente.semear_base(self.como, KID)
         self.cursor.execute("SET LOCAL ROLE kamba_resolver")
         verificar_arranque(self.conexao, {"KAMBA_FASE": "piloto"})
+        # O controlo: a mesma guarda, com o canal semeado fora do Fluxo A.
+        self.cursor.execute("RESET ROLE")
+        self.cursor.execute(
+            "UPDATE platform.tenant_channels SET origem = 'plataforma' WHERE id = %s", (semente.CANAL,)
+        )
+        self.cursor.execute("SET LOCAL ROLE kamba_resolver")
+        with self.assertRaises(FluxoBNoPiloto):
+            verificar_arranque(self.conexao, {"KAMBA_FASE": "piloto"})
 
     def test_a_versao_da_chave_de_pesquisa_fica_actual(self) -> None:
         semente.semear_base(self.como, KID)
@@ -312,6 +364,12 @@ class TestBase(ComBase):
             ),
             (f"DELETE FROM platform.payment_accounts WHERE id = '{semente.CONTA}'", "conta"),
             (f"UPDATE platform.tenants SET estado = 'suspenso' WHERE id = '{semente.TENANT}'", "tenant"),
+            ("UPDATE platform.entitlements SET limites = limites - 'manual_max_minor'", "entitlements"),
+            (
+                "INSERT INTO platform.entitlements (tenant_id, modulo) "
+                f"VALUES ('{semente.TENANT}', 'concierge')", "entitlements",
+            ),
+            ("DELETE FROM platform.trust_level", "confianca"),
         ):
             with self.subTest(nome):
                 self.cursor.execute("SAVEPOINT s")

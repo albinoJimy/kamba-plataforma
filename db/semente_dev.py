@@ -190,6 +190,19 @@ def semear_base(como: Como, kid: str) -> None:
     com `SemChaveActualError`. E o que o `iniciarRotacao` (KAM-008) escreve numa base
     sem versao nenhuma.
     """
+    # Primeiro: com um `.env` que nao e o deste volume, nao se escreve mais nada.
+    with como("identity") as c:
+        c.execute(
+            "INSERT INTO platform.hmac_key_versions (kid, estado) SELECT %s, 'actual' "
+            " WHERE NOT EXISTS (SELECT 1 FROM platform.hmac_key_versions WHERE estado = 'actual')",
+            (kid,),
+        )
+        c.execute("SELECT kid FROM platform.hmac_key_versions WHERE estado = 'actual'")
+        if c.fetchone()[0] != kid:
+            raise Falha(
+                "a base tem outra versao actual da chave de pesquisa do contacto: o `.env` "
+                "mudou depois do volume, e nenhum contacto se resolve (`make nuke`)"
+            )
     with como("batch") as c:
         for tipo in DOCUMENTOS:
             conteudo = f"Documento de ensaio da pilha de dev ({tipo}). [A CONFIRMAR POR PARECER]\n"
@@ -224,17 +237,6 @@ def semear_base(como: Como, kid: str) -> None:
                 (CASO, TENANT, SIGNATARIO, DESAFIO_OTP),
             )
     with como("identity") as c:
-        c.execute(
-            "INSERT INTO platform.hmac_key_versions (kid, estado) SELECT %s, 'actual' "
-            " WHERE NOT EXISTS (SELECT 1 FROM platform.hmac_key_versions WHERE estado = 'actual')",
-            (kid,),
-        )
-        c.execute("SELECT kid FROM platform.hmac_key_versions WHERE estado = 'actual'")
-        if c.fetchone()[0] != kid:
-            raise Falha(
-                "a base tem outra versao actual da chave de pesquisa do contacto: o `.env` "
-                "mudou depois do volume, e nenhum contacto se resolve (`make nuke`)"
-            )
         c.execute(
             "INSERT INTO platform.contacts (contact_id, tenant_id) VALUES (%s, %s) "
             "ON CONFLICT (contact_id) DO NOTHING",
@@ -301,22 +303,27 @@ def conferir_base(como: Como) -> None:
     """O que um `ON CONFLICT` deixaria passar calado: a loja tem de servir."""
     with como("batch") as c:
         c.execute(
-            "SELECT t.estado, ch.estado, ch.phone_number_id, ch.token_ref, ch.vertical, "
-            "       (SELECT e.ativo FROM platform.entitlements e "
-            "         WHERE e.tenant_id = t.id AND e.modulo = 'vendedor'), "
-            "       (SELECT a.estado FROM platform.payment_accounts a WHERE a.id = %s), "
-            "       (SELECT p.ativo FROM platform.payment_confirmers p "
-            "         WHERE p.tenant_id = t.id AND p.contact_id = %s) "
+            "SELECT t.estado, t.medusa_merchant_id IS NOT NULL, ch.estado, ch.phone_number_id, "
+            "       ch.token_ref, ch.vertical, "
+            "       (SELECT jsonb_agg(jsonb_build_array(e.modulo, e.ativo, e.limites)) "
+            "          FROM platform.entitlements e WHERE e.tenant_id = t.id), "
+            "       (SELECT a.estado || ' ' || a.provider FROM platform.payment_accounts a WHERE a.id = %s), "
+            "       (SELECT p.ativo::text || ' ' || p.papel FROM platform.payment_confirmers p "
+            "         WHERE p.tenant_id = t.id AND p.contact_id = %s), "
+            "       (SELECT l.tecto_pedido_minor >= %s FROM platform.trust_level l WHERE l.tenant_id = t.id) "
             "  FROM platform.tenants t JOIN platform.tenant_channels ch ON ch.tenant_id = t.id "
             " WHERE t.id = %s AND ch.id = %s",
-            (CONTA, CONFIRMADOR, TENANT, CANAL),
+            (CONTA, CONFIRMADOR, TECTO_DO_NIVEL_ZERO, TENANT, CANAL),
         )
         linha = c.fetchone()
-    esperado = ["ativo", "ativo", PHONE_NUMBER_ID, REF_DO_CANAL, "vendedor", True, "ativo", True]
-    nomes = ("tenant", "canal", "phone_number_id", "token_ref", "vertical", "entitlement", "conta", "confirmador")
+    esperado = {
+        "tenant": "ativo", "merchant": True, "canal": "ativo", "phone_number_id": PHONE_NUMBER_ID,
+        "token_ref": REF_DO_CANAL, "vertical": "vendedor", "entitlements": [["vendedor", True, LIMITES]],
+        "conta": "ativo manual", "confirmador": "true dono", "confianca": True,
+    }
     if linha is None:
         raise Falha("o tenant e o canal semeados nao existem")
-    trocados = [n for n, tem, quer in zip(nomes, linha, esperado, strict=True) if tem != quer]
+    trocados = [n for (n, quer), tem in zip(esperado.items(), linha, strict=True) if tem != quer]
     if trocados:
         raise Falha("a base tem a loja semeada com outro valor em: " + ", ".join(trocados))
 
@@ -356,7 +363,9 @@ def chamar_com(credencial: str, base: str = COM) -> Chamar:
             method="POST",
         )
         try:
-            with urllib.request.urlopen(pedido, timeout=30) as resposta:
+            # Sem proxy: a credencial interna nao sai da rede da pilha.
+            abrir = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
+            with abrir(pedido, timeout=30) as resposta:
                 return resposta.status, json.loads(resposta.read())
         except urllib.error.HTTPError as erro:
             with contextlib.suppress(ValueError):
@@ -377,21 +386,36 @@ def _ok(chamar: Chamar, rota: str, corpo: dict) -> dict:
 
 
 def semear_catalogo(como: Como, chamar: Chamar) -> None:
-    """As ofertas, pelas rotas do COM. Uma oferta ja publicada nao se toca."""
+    """As ofertas, pelas rotas do COM. Uma oferta publicada nao se publica outra vez."""
     for sku, nome, preco in OFERTAS:
         with como("app") as c:
             c.execute(
-                "SELECT estado, deleted_at IS NULL FROM platform.offer_terms WHERE tenant_id = %s AND sku = %s",
+                "SELECT estado, deleted_at IS NULL, nome, preco_tipo, preco_minor, categoria "
+                "  FROM platform.offer_terms WHERE tenant_id = %s AND sku = %s",
                 (TENANT, sku),
             )
             linha = c.fetchone()
-        if linha is not None and list(linha) == ["publicado", True]:
-            continue
         if linha is None:
             _ok(chamar, "/internal/upsert-product-draft", {
                 "sku": sku, "nome": nome, "preco_tipo": "fixo", "preco_minor": str(preco),
                 "stock_modo": "garantido", "categoria": CATEGORIA,
             })
+        elif linha[0] not in ("rascunho", "publicado") or list(linha[1:]) != [
+            True, nome, "fixo", preco, CATEGORIA,
+        ]:
+            raise Falha(f"a oferta {sku} foi mudada depois da semente, que nao a repoe (`make nuke`)")
+        # Nenhum servico escreve a `stock_quantidade` (o `stock` da publicacao fica
+        # no evento), e uma oferta `garantido` sem ela nao se reserva. A quantidade e
+        # dado de loja, e so o lote tem o `UPDATE`. Antes de publicar e em todas as
+        # corridas: uma que morra a meio nao deixa uma publicada sem stock.
+        with como("batch") as c:
+            c.execute(
+                "UPDATE platform.offer_terms SET stock_quantidade = %s "
+                " WHERE tenant_id = %s AND sku = %s AND stock_quantidade IS NULL",
+                (STOCK, TENANT, sku),
+            )
+        if linha is not None and linha[0] == "publicado":
+            continue
         with como("batch") as c:
             c.execute("SELECT platform.oferta_publicavel(%s, %s, %s)", (TENANT, sku, nome))
             publicavel = c.fetchone()[0] is None
@@ -419,15 +443,6 @@ def semear_catalogo(como: Como, chamar: Chamar) -> None:
             "sku": sku, "stock": STOCK,
             "confirmacao": {"actor_id": CONFIRMADOR, "em": datetime.now(timezone.utc).isoformat()},
         })
-        # O COM nao escreve a `stock_quantidade` (nenhum servico a escreve, e o
-        # `stock` acima fica no evento), e uma oferta `garantido` sem ela nao se
-        # reserva. A quantidade e dado de loja, e so o lote tem o `UPDATE`.
-        with como("batch") as c:
-            c.execute(
-                "UPDATE platform.offer_terms SET stock_quantidade = %s "
-                " WHERE tenant_id = %s AND sku = %s AND stock_quantidade IS NULL",
-                (STOCK, TENANT, sku),
-            )
 
 
 def por_indexar(como: Como) -> list[str]:
@@ -499,6 +514,9 @@ def dentro(passo: str, espera: float, kid: str, ambiente: Mapping[str, str] = os
     try:
         with ligacoes() as como:
             if passo == "semear":
+                # De sessao: duas corridas ao mesmo tempo fazem-se uma a seguir a outra.
+                with como("batch") as c:
+                    c.execute("SELECT pg_advisory_lock(hashtextextended('semente-dev', 0))")
                 semear_base(como, kid)
                 conferir_base(como)
                 semear_catalogo(como, chamar_com(credencial))
@@ -519,7 +537,7 @@ PERFIL = ("--profile", "consumidores")
 PASSO_DA_BASE = "migracoes"
 CONSUMIDOR = "worker-canal-consumidor"
 #: Um Docker que nao e o desta maquina nao e a pilha local.
-DOCKER_LOCAL = re.compile(r"(unix|npipe)://|tcp://(127\.0\.0\.1|localhost|\[::1\])(:|$)")
+DOCKER_LOCAL = re.compile(r"unix://|npipe:////\./|tcp://(127\.0\.0\.1|localhost|\[::1\])(:|$)")
 
 #: O `token` e ruido desta execucao, com o prefixo dos segredos de ensaio. Um
 #: criptograma que ja abra fica; senao sai outro no stdout, que so este programa le.
@@ -589,7 +607,10 @@ class Pilha:
         """A ultima linha do stdout, ou a falha com a ultima linha do stderr."""
         r = self.correr(*args, entrada=entrada, tempo=tempo)
         if r.returncode != 0:
-            erro = (r.stderr.strip().splitlines() or [""])[-1]
+            # A nossa linha, se for nossa; senao a ultima que nao seja o rodape do Node.
+            linhas = [x for x in r.stderr.strip().splitlines() if x and not x.startswith("Node.js ")]
+            nossas = [x for x in linhas if x.startswith("semente_dev: ")]
+            erro = ((nossas or linhas or [""])[-1]).removeprefix("semente_dev: ")
             raise (Recusa if r.returncode == 2 else Falha)(f"saiu {r.returncode}: {erro[-300:]}")
         try:
             return json.loads(r.stdout.strip().splitlines()[-1])
@@ -687,11 +708,25 @@ def credencial_do_canal(pilha: Pilha) -> str:
     return "ja abria" if feito["criptograma"] is None else "cifrada"
 
 
+def kid_do_pepper(valores: Mapping[str, str]) -> str:
+    """So o `kid`, que fica em claro em cada linha da `contacts`; a chave nao sai daqui.
+
+    A forma confere-se **antes** de partir o valor: um sem `:` saia inteiro para a
+    linha de comandos, e o *placeholder* ficava registado como versao actual.
+    """
+    sys.path.insert(0, str(RAIZ / "tools"))
+    from env_dev import gerar
+
+    nome = "KAMBA_SECRET_PEPPER_CONTACT_HMAC"
+    valor = valores.get(nome, "")
+    if gerar.VERSIONADA[1](valor) is not None:
+        raise Recusa(f"{nome} nao tem a forma <kid>:<base64>: gere o .env com tools/env_dev/gerar.py")
+    return valor.partition(":")[0]
+
+
 def semear(pilha: Pilha, espera: float) -> dict:
     recusas_do_anfitriao(pilha)
-    # So o kid, que vai em claro em cada linha da `contacts`; a chave fica no `.env`.
-    kid = pilha.valores.get("KAMBA_SECRET_PEPPER_CONTACT_HMAC", "").partition(":")[0]
-    pilha.na_base("--dentro", "semear", "--kid", kid)
+    pilha.na_base("--dentro", "semear", "--kid", kid_do_pepper(pilha.valores))
     credencial = credencial_do_canal(pilha)
     contagens = pilha.na_base("--dentro", "indice", "--espera", str(espera), tempo=espera + 300)
     return {
@@ -710,7 +745,7 @@ def _valores(env: Path) -> dict[str, str]:
     except (OSError, UnicodeDecodeError, gerar.ConfiguracaoInvalida) as erro:
         raise Recusa(f"{env.name} nao se le ({type(erro).__name__}): gere-o com tools/env_dev/gerar.py") from None
     # O ambiente do processo manda, como no compose.
-    return {**lidos, **({"KAMBA_ENV": os.environ["KAMBA_ENV"]} if "KAMBA_ENV" in os.environ else {})}
+    return {n: os.environ.get(n, lidos.get(n, "")) for n in {*lidos, "KAMBA_ENV"}}
 
 
 def main(argv: list[str] | None = None) -> int:
