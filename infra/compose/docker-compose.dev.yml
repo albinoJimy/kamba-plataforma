@@ -410,6 +410,11 @@ services:
       KAMBA_CONSUMIDOR_OPS_DB_URL: postgresql://kamba_batch:${KAMBA_SECRET_DB_BATCH_PASSWORD:-}@postgres:5432/${KAMBA_DB_NAME:-kamba_platform}
       KAMBA_CONSUMIDOR_IDENTITY_DB_URL: postgresql://kamba_identity:${KAMBA_SECRET_DB_IDENTITY_PASSWORD:-}@postgres:5432/${KAMBA_DB_NAME:-kamba_platform}
       KAMBA_SECRET_KEK_TOKEN_CLIENTE: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE:-}
+      # KAM-266: o *token* do canal semeado, cifrado. A `token_ref` desse canal e
+      # `meta_client_token/DEV`, e o nome da variavel deriva dela: por isso a
+      # instancia e fixa. Escreve-o no `.env` o `db/semente_dev.py`, que a seguir
+      # recria este servico. Vazia, o envio desse canal sai `sem_credencial`.
+      KAMBA_SECRET_META_CLIENT_TOKEN__DEV: ${KAMBA_SECRET_META_CLIENT_TOKEN__DEV:-}
       KAMBA_SECRET_KEK_CONTACT_DEK: ${KAMBA_SECRET_KEK_CONTACT_DEK:-}
       # KAM-246: o consumidor le a arte do STO (`head` e `get`, classe `arte`)
       # para a carregar na Meta antes do texto. Em staging e prod nao arranca
