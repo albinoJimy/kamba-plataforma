@@ -9,14 +9,15 @@ fundador, e os passos estao em `tools/secrets_inventory/README.md` §4.
 
 Tres coisas, todas detectadas por texto e nao por AST — porque uma analise de
 AST precisava de um parser de TypeScript, e a dependencia nao se justifica para
-o que tem de apanhar:
+o que tem de apanhar. (O `ast` do Python so entra para **nao** contar um
+dicionario, e um modulo que ele nao leia conta inteiro.)
 
 1. **Pedido literal:** `.getRing("x")`, `.get_ring("x")`, `.versions("x")` — que
    so a porta tem — ou `.get("x")` quando o receptor e um dos nomes de
    `RECEPTORES`. O `get` sem receptor conhecido nao conta: `dados.get("version")`
    e um acesso a dicionario. Em Python, tambem nao conta o `get` de um nome que
-   o proprio bloco acabou de ligar a uma seccao de um dicionario
-   (`segredos = bruto.get("segredos") or {}`; ver `_ligado_a_dicionario`).
+   a propria funcao liga, uma unica vez, a uma seccao de um dicionario
+   (`segredos = bruto.get("segredos") or {}`; ver `_linhas_de_dicionario`).
 2. **Lista de obrigatorios:** as referencias dentro de `obrigatorios: [...]`
    (TypeScript) ou `obrigatorios=[...]` (Python), que e como o arranque da porta
    as recebe. A lista do catalogo de contratos de evento tem o mesmo nome e nao
@@ -25,9 +26,9 @@ o que tem de apanhar:
    um ternario, ou a que se constroi com constantes, nao tem aqui o que comparar.
 3. **Nome de variavel de ambiente:** qualquer `KAMBA_SECRET_...` nos ficheiros
    analisados — inclui `docker-compose`, `.env.example` e Dockerfiles, que e
-   onde um segredo entra sem passar pela porta. Um nome que acaba em `__` e o
-   prefixo a que o codigo junta a instancia: conta como pedido **com** instancia
-   da familia.
+   onde um segredo entra sem passar pela porta. Um nome que acaba em `__`,
+   em codigo e seguido do que lhe junta a instancia, e um prefixo: conta como
+   pedido **com** instancia da familia. Declarado num `.yml` ou num `.env`, nao e.
 
 E uma quarta coisa que **nao** e um pedido mas falha de qualquer modo:
 
@@ -45,8 +46,10 @@ E uma quarta coisa que **nao** e um pedido mas falha de qualquer modo:
 
 from __future__ import annotations
 
+import ast
 import os
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -84,15 +87,10 @@ _REF = r"[a-z][a-z0-9_]{2,63}(?:/[A-Za-z0-9._:-]{1,128})?"
 PEDIDO = re.compile(rf"(?:\b(?P<receptor>{_RECEPTORES})\.get|\.{_METODOS_PROPRIOS})\(")
 
 #: O argumento, quando e um literal e mais nada: `"x")`. `"x" + y)` nao o e.
-ARGUMENTO_LITERAL = re.compile(rf"\s*[\"']({_REF})[\"']\s*\)")
+ARGUMENTO_LITERAL = re.compile(rf"\s*[\"']({_REF})[\"']\s*,?\s*\)")
 
 #: Uma chamada sem argumentos nao pede segredo nenhum.
 SEM_ARGUMENTOS = re.compile(r"\s*\)")
-
-#: A ligacao que faz de um receptor um dicionario: `x = y.get("z") or {}`.
-_LIGACAO_A_DICIONARIO = (
-    r"^\s*{nome}\s*=\s*(?P<origem>[A-Za-z_]\w*)\.get\([\"']\w+[\"']\) or \{{\}}\s*$"
-)
 
 #: `obrigatorios: [...]` e `obrigatorios=[...]`.
 BLOCO_OBRIGATORIOS = re.compile(r"obrigatorios\s*[:=]\s*\[([^\]]*)\]", re.DOTALL)
@@ -105,19 +103,31 @@ LITERAL_EM_LISTA = re.compile(rf"[\"']({_REF})[\"']")
 ENTRADA_DE_CONTRATO = re.compile(r"\s*,\s*permitidos\s*:\s*\[")
 
 #: E o que vem antes dela: `versoes: [1, 2],`.
-VERSOES_DE_CONTRATO = re.compile(r"\bversoes\s*:\s*\[[\d,\s]*\]\s*,\s*$")
+VERSOES_DE_CONTRATO = re.compile(r"\bversoes\s*:\s*\[\s*\d[\d,\s]*\]\s*,\s*$")
 
 #: `KAMBA_SECRET_META_APP_SECRET`, `KAMBA_SECRET_META_CLIENT_TOKEN__7f3cAb`, e o
 #: prefixo `KAMBA_SECRET_META_CLIENT_TOKEN__`, com a instancia vazia.
 VARIAVEL = re.compile(rf"{PREFIXO_ENV}([A-Z][A-Z0-9_]*?)(?:__([A-Za-z0-9_]*))?\b")
 
-#: A marca, dentro de um comentario: `# …`, `// …`, `/* … */`, ` * …` ou `<!-- … -->`.
+#: O que, a seguir ao `__`, lhe junta a instancia: `"…__" + x`, `{x}`, `${x}`, e a
+#: forma de o escrever num comentario, `<uuid>`.
+JUNTA_A_INSTANCIA = re.compile(r"[\"'`]\s*\+|\$?\{|<")
+
+#: Onde um nome que acaba em `__` pode ser um prefixo.
+EXTENSOES_DE_CODIGO = frozenset({".ts", ".tsx", ".js", ".mjs", ".py"})
+
+#: Uma seccao tirada de algo com um destes nomes pode ser o proprio cofre.
+_PALAVRAS_DE_COFRE = ("secret", "segredo", "cofre", "provedor", "provider", "porta")
+
+#: A marca, logo a seguir ao que abre um comentario: `# …`, `// …`, `/* … */`,
+#: ` * …` ou `<!-- … -->`.
 MARCA = re.compile(
-    r"(?:#|//|/\*|<!--|^\s*\*)\s*kamba:secrets-inventory\s+dinamico\b(?P<razao>.*)$"
+    r"(?:#:?|//|/\*+|<!--|^\s*\*)\s*kamba:secrets-inventory\s+dinamico"
+    r"(?:\s|(?=\*/|-->))(?P<razao>.*)$"
 )
 
-#: Onde o comentario acaba, nas formas que tem fim.
-FIM_DE_COMENTARIO = re.compile(r"\*/|-->")
+#: Onde a razao acaba: o fim do comentario, ou o comentario seguinte.
+FIM_DA_RAZAO = re.compile(r"\*/|-->|//|/\*|#|<!--")
 
 
 @dataclass(frozen=True)
@@ -191,44 +201,117 @@ def _familia_de_variavel(nome: str) -> str:
     return nome.lower()
 
 
-def _tem_marca_com_razao(linha: str) -> bool:
-    """A linha traz a marca e uma razao escrita.
+def _dentro_de_cadeia(antes: str) -> bool:
+    """O ponto a seguir a `antes` fica dentro de uma cadeia aberta nessa linha."""
+    aberta = ""
+    escapado = False
+    for caractere in antes:
+        if escapado:
+            escapado = False
+        elif caractere == "\\":
+            escapado = True
+        elif aberta:
+            aberta = "" if caractere == aberta else aberta
+        elif caractere in "\"'`":
+            aberta = caractere
+    return aberta != ""
 
-    O fecho do comentario nao e razao: `/* kamba:secrets-inventory dinamico */`
-    e uma marca vazia.
+
+def _tem_marca_com_razao(linha: str) -> bool:
+    """A linha traz a marca, num comentario, e uma razao escrita.
+
+    Nao sao razao o fecho do comentario (`/* kamba:secrets-inventory dinamico */`)
+    nem outro comentario a seguir (`# noqa`, `// eslint-disable-line`).
     """
     marca = MARCA.search(linha)
-    if marca is None:
+    if marca is None or _dentro_de_cadeia(linha[: marca.start()]):
         return False
-    razao = FIM_DE_COMENTARIO.split(marca.group("razao"), maxsplit=1)[0]
+    razao = FIM_DA_RAZAO.split(marca.group("razao"), maxsplit=1)[0]
     return re.search(r"[^\W\d_]", razao) is not None
 
 
-def _ligado_a_dicionario(linhas: list[str], indice: int, inicio: int, receptor: str) -> bool:
-    """O receptor do pedido em `linhas[indice]` e um dicionario, em Python.
+def _familia_do_prefixo(caminho: str, seguinte: str, familia: str) -> str:
+    """Familia de um nome que acaba em `__`.
 
-    So quando a ultima vez que o nome aparece sozinho antes do pedido e
-    `nome = outro.get("chave") or {}`, no mesmo bloco ou num que o contem. Tudo o
-    resto conta como pedido: um parametro, um atributo, um bloco que ja fechou,
-    uma segunda atribuicao, ou uma seccao tirada de um nome de `RECEPTORES`.
+    Em codigo, o `__` seguido do que lhe junta a instancia e um prefixo. Tudo o
+    resto — uma declaracao num `.yml` ou num `.env`, uma leitura pelo nome inteiro
+    — e um nome que nenhum leitor procura, e o `__` fica, para nao casar a familia.
     """
-    sozinho = re.compile(rf"(?<![\w.]){receptor}\b(?!\s*\.)")
-    if linhas[indice][:inicio].endswith(".") or sozinho.search(linhas[indice]):
-        return False
-    ligacao = re.compile(_LIGACAO_A_DICIONARIO.format(nome=receptor))
-    for anterior in range(indice - 1, -1, -1):
-        if sozinho.search(linhas[anterior]) is None:
+    if Path(caminho).suffix in EXTENSOES_DE_CODIGO and JUNTA_A_INSTANCIA.match(seguinte):
+        return familia
+    return f"{familia}__"
+
+
+def _nomeia(no: ast.AST, nome: str) -> int:
+    """Quantas vezes o no liga `nome`: atribuicao, parametro, `import`, `global`, …"""
+    if isinstance(no, (ast.Attribute, ast.Constant, ast.keyword)):
+        return 0
+    if isinstance(no, ast.Name) and isinstance(no.ctx, ast.Load):
+        return 0
+    total = 0
+    for _, valor in ast.iter_fields(no):
+        valores = valor if isinstance(valor, list) else [valor]
+        total += sum(1 for v in valores if isinstance(v, str) and v.split(".", 1)[0] == nome)
+    return total
+
+
+def _no_proprio_bloco(funcao: ast.AST) -> Iterator[ast.AST]:
+    """Os nos da funcao, sem entrar nas funcoes e nas classes de dentro."""
+    for no in ast.iter_child_nodes(funcao):
+        yield no
+        if not isinstance(
+            no, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
+        ):
+            yield from _no_proprio_bloco(no)
+
+
+def _linhas_de_dicionario(texto: str) -> dict[str, set[int]]:
+    """Por receptor, as linhas de um modulo Python em que o nome e um dicionario.
+
+    So dentro de uma funcao que liga o nome **uma unica vez**, e com a forma
+    `nome = outro.get("chave") or {}`, a partir da linha seguinte. Tudo o que deixe
+    duvida conta como pedido: um modulo que nao se le, um nome do modulo ou de uma
+    classe, um parametro, uma segunda ligacao em qualquer ponto da funcao
+    (incluindo as funcoes de dentro), ou uma origem com nome de cofre ou de porta.
+    """
+    try:
+        arvore = ast.parse(texto)
+    except (SyntaxError, ValueError):
+        return {}
+    linhas: dict[str, set[int]] = {}
+    for funcao in ast.walk(arvore):
+        if not isinstance(funcao, (ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
-        encontro = ligacao.match(linhas[anterior])
-        if encontro is None or encontro.group("origem") in RECEPTORES:
-            return False
-        recuo = len(linhas[anterior]) - len(linhas[anterior].lstrip())
-        return all(
-            len(linha) - len(linha.lstrip()) >= recuo
-            for linha in linhas[anterior : indice + 1]
-            if linha.strip() != ""
-        )
-    return False
+        # A ligacao e do proprio bloco; a contagem e o intervalo sao da funcao
+        # inteira, porque uma funcao de dentro ve o nome da que a contem.
+        for atribuicao in _no_proprio_bloco(funcao):
+            if not (
+                isinstance(atribuicao, ast.Assign)
+                and len(atribuicao.targets) == 1
+                and isinstance(atribuicao.targets[0], ast.Name)
+                and isinstance(atribuicao.value, ast.BoolOp)
+                and isinstance(atribuicao.value.op, ast.Or)
+                and len(atribuicao.value.values) == 2
+            ):
+                continue
+            nome = atribuicao.targets[0].id
+            origem, omissao = atribuicao.value.values
+            if not (
+                nome in RECEPTORES
+                and isinstance(omissao, ast.Dict)
+                and not omissao.keys
+                and isinstance(origem, ast.Call)
+                and isinstance(origem.func, ast.Attribute)
+                and origem.func.attr == "get"
+                and isinstance(origem.func.value, ast.Name)
+                and not any(p in origem.func.value.id.lower() for p in _PALAVRAS_DE_COFRE)
+            ):
+                continue
+            if sum(_nomeia(no, nome) for no in ast.walk(funcao)) != 1:
+                continue
+            fim = funcao.end_lineno or atribuicao.lineno
+            linhas.setdefault(nome, set()).update(range(atribuicao.lineno + 1, fim + 1))
+    return linhas
 
 
 def analisar_texto(caminho: str, texto: str) -> tuple[list[Achado], list[str]]:
@@ -240,6 +323,7 @@ def analisar_texto(caminho: str, texto: str) -> tuple[list[Achado], list[str]]:
     achados: list[Achado] = []
     problemas: list[str] = []
     linhas = texto.splitlines()
+    dicionarios = _linhas_de_dicionario(texto) if caminho.endswith(".py") else {}
 
     for numero, linha in enumerate(linhas, start=1):
         dinamico = False
@@ -247,8 +331,8 @@ def analisar_texto(caminho: str, texto: str) -> tuple[list[Achado], list[str]]:
             receptor = pedido.group("receptor")
             if (
                 receptor is not None
-                and caminho.endswith(".py")
-                and _ligado_a_dicionario(linhas, numero - 1, pedido.start(), receptor)
+                and numero in dicionarios.get(receptor, ())
+                and not linha[: pedido.start()].endswith(".")
             ):
                 continue
             literal = ARGUMENTO_LITERAL.match(linha, pedido.end())
@@ -268,6 +352,8 @@ def analisar_texto(caminho: str, texto: str) -> tuple[list[Achado], list[str]]:
         for encontro in VARIAVEL.finditer(linha):
             familia = _familia_de_variavel(encontro.group(1))
             instancia = encontro.group(2)
+            if instancia == "":
+                familia = _familia_do_prefixo(caminho, linha[encontro.end() :], familia)
             achados.append(
                 Achado(
                     caminho=caminho,

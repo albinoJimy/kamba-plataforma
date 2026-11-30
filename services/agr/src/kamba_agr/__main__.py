@@ -1074,7 +1074,7 @@ def main() -> int:
                 # que *tenants* ha. Uma referencia que nao existe faz o
                 # `verificador` recusar com `secret_errado`, que e a falha fechada.
                 verificar_bot=verificador(
-                    lambda tenant_id: segredos.get(f"{REF_SEGREDO_DO_BOT}/{tenant_id}")  # kamba:secrets-inventory dinamico a constante REF_SEGREDO_DO_BOT deste ficheiro e a dona do nome; alcanca chatwoot_bot_secret, instancia do tenant
+                    lambda tenant_id: segredos.get(f"{REF_SEGREDO_DO_BOT}/{tenant_id}")  # kamba:secrets-inventory dinamico a constante REF_SEGREDO_DO_BOT deste ficheiro e a dona do nome; alcanca chatwoot_bot_secret, uma instancia por conta, pedida pelo tenant_id
                 ),
                 aviso=lambda motivo: log.warn(outcome="admissao", error_code=motivo),
                 # A terceira rota (KAM-038). Sem ela, `/internal/event` responde 503

@@ -56,13 +56,14 @@ Contam como pedir um segredo:
 | Método próprio da porta | `.getRing("meta_app_secret")`, `.get_ring(…)`, `.versions(…)` |
 | `get` com receptor conhecido | `secrets.get("meta_app_secret")`, `cofre.get(…)` |
 | Nome de variável de ambiente | `KAMBA_SECRET_META_APP_SECRET` em compose, `Dockerfile`, `.env` |
-| Prefixo a que o código junta a instância | `"KAMBA_SECRET_LITELLM_VIRTUAL_KEY__" + tenant` — confere-se a família, que tem de ter instâncias |
+| Prefixo a que o código junta a instância | `"KAMBA_SECRET_LITELLM_VIRTUAL_KEY__" + tenant` — confere-se a família, que tem de ter instâncias. Só em código, e seguido do que lhe junta a instância; declarado num compose ou num `.env`, é um nome desconhecido |
 | Lista de obrigatórios do arranque | `obrigatorios: ["meta_app_secret"]` / `obrigatorios=[…]` |
 
 E uma que não é um pedido mas falha de qualquer modo: **o pedido
 dinâmico** (`secrets.get(nome)`, e também `secrets.get("a_" + nome)`). Não se
 consegue comparar com o inventário, pelo que fica proibido; a saída é escrever o
-literal ou marcar a linha **da chamada**, num comentário, com
+literal ou marcar a linha **da chamada**, com isto logo a seguir ao que abre o
+comentário:
 
 ```
 kamba:secrets-inventory dinamico <razao>
@@ -70,7 +71,7 @@ kamba:secrets-inventory dinamico <razao>
 
 A razão diz que famílias o pedido alcança. Uma marca sem razão não conta — uma
 excepção sem razão escrita é uma excepção que ninguém revoga —, e o fecho do
-comentário não é razão. Os casos legítimos são dois: a referência que vem da base
+comentário e outro comentário a seguir (`# noqa`) não são razão. Os casos legítimos são dois: a referência que vem da base
 (`tenant_channels.token_ref`, KAM-003), e o nome que vem de uma constante, que
 continua a ser a única dona dele. Cada pedido de uma linha verifica-se por si: um
 literal ao lado não cobre um dinâmico. A marca cobre a linha inteira.
@@ -80,8 +81,8 @@ caminho do ficheiro (KAM-269):
 
 - a lista `obrigatorios` do catálogo de contratos de evento, reconhecida pelos
   campos vizinhos `versoes` e `permitidos`, que o arranque da porta não tem;
-- em Python, o `get` de um nome que o próprio bloco ligou a uma secção de um
-  dicionário (`segredos = bruto.get("segredos") or {}`).
+- em Python, o `get` de um nome que a própria função liga, uma única vez, a uma
+  secção de um dicionário (`segredos = bruto.get("segredos") or {}`).
 
 > **`get` sozinho não conta, e isso foi uma correcção.** A primeira versão deste
 > verificador apanhava qualquer `.get("x")` e marcou 27 acessos a dicionário do
@@ -96,8 +97,8 @@ do repositório entra na análise sem que declarar `.` varresse tudo. As excepç
 de hoje são os ficheiros da própria porta e os seus testes: servem segredos ou
 montam cenários, não os pedem.
 
-**O estado de hoje:** sobre o repositório, `uso` encontra **780** pedidos em
-**64** ficheiros e sai com 0 (KAM-269, medido a 2026-11-30). A contagem muda com
+**O estado de hoje:** sobre o repositório, `uso` encontra **784** pedidos em
+**65** ficheiros e sai com 0 (KAM-269, medido a 2026-11-30). A contagem muda com
 cada serviço que pede um segredo; o comando é que diz a de agora. Essa execução
 faz-se por comando e não entra na suite (§4). A prova de que a ferramenta morde
 são os casos de `tests/test_uso.py` — positivos e negativos — e os canários do
@@ -105,9 +106,13 @@ fim, que correm a linha de comandos sobre árvores temporárias com o inventári
 real.
 
 **O que ela não vê:** lê linha a linha e por texto. Escapam-lhe um `get` com
-outro nome de receptor, o genérico (`secrets.get<T>("x")`), e a lista de
+outro nome de receptor, o genérico (`secrets.get<T>("x")`), o opcional
+(`secrets?.get("x")`), o que tem o nome do receptor noutra linha, e a lista de
 obrigatórios que não seja literal a seguir ao nome do campo — a de um ternário,
-como as do `worker-canal`, ou a que se faz de constantes.
+como as do `worker-canal`, a que se faz de constantes, ou a que fica dentro de
+outra (o `onboarding-web` e o COM). Um `]` dentro da lista corta-a ali. E um
+contentor que guarde o próprio cofre (`segredos = d.get("segredos") or {}`)
+passa por dicionário, se `d` não tiver nome de cofre, de porta ou de provedor.
 
 > **O que ela já apanhou de verdade.** Ao analisar o `.env.example` pela primeira
 > vez, marcou `KAMBA_SECRET_X=`, que estava num comentário a explicar a regra do
@@ -128,8 +133,10 @@ do CI, continua à espera disso. Um ensaio da suite sobre a árvore real ligava-
 por outra via, e por isso não existe.
 
 A medição para decidir: o alvo `all` demora **9 s** numa máquina Windows, com a
-árvore em cache, e **29 s** na primeira corrida (KAM-269, 2026-11-30). Não pede
-instalação nenhuma.
+árvore em cache; o `uso`, **29 s** na primeira corrida, e entre **1 min 34 s** e
+mais de **2 min** sobre uma cópia acabada de extrair (KAM-269, 2026-11-30). Não
+pede instalação nenhuma. E o que acontece sem o *gate*: entre a abertura do KAM-269
+e a entrega dele, o KAM-265 acrescentou três erros novos, que ninguém viu.
 
 Os passos, se a decisão for ligar:
 

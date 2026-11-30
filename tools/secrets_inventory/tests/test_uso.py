@@ -147,6 +147,13 @@ class TestDeteccao(unittest.TestCase):
             f"secrets.get(ref);  // {marca} --",
             f"secrets.get(ref)  # {marca}",
             f"secrets.get(ref)  # {marca} 123",
+            f"secrets.get(ref)  # {marca}  # noqa: E501",
+            f"secrets.get(ref);  // {marca} // eslint-disable-line",
+            f"secrets.get(ref);  // {marca} /* eslint-disable-line */",
+            f"secrets.get(ref)  # {marca}.x",
+            f"secrets.get(ref)  # {marca}-mente por uma razao",
+            f"secrets.get(ref) * {marca} uma razao",
+            f"secrets.get(ref) <!-- {marca} --> uma razao",
             f"secrets.get(ref);  /* {marca} */",
             f"secrets.get(ref);  /* {marca} */ outra(coisa);",
             f"  /* {marca} */ secrets.get(ref);",
@@ -163,6 +170,10 @@ class TestDeteccao(unittest.TestCase):
             f"secrets.get(ref);  // {marca}",
             f"secrets.get(ref)  # {marca}",
             f"secrets.get(ref);  /* {marca} */",
+            f"secrets.get(ref);  /** {marca} */",
+            f"secrets.get(ref)  #: {marca}",
+            f"x = 'it\\'s'; secrets.get(ref);  // {marca}",
+            f'x = "a"; secrets.get(ref);  // {marca}',
             f" * secrets.get(ref) // {marca}",
             f" * {marca}: secrets.get(ref)",
             f"secrets.get(ref) <!-- {marca} -->",
@@ -171,10 +182,17 @@ class TestDeteccao(unittest.TestCase):
                 self.assertEqual(analisar_texto("a.ts", linha)[1], [])
 
     def test_marca_fora_de_um_comentario_nao_conta(self) -> None:
-        _, problemas = analisar_texto(
-            "a.ts", 'f(secrets.get(ref), "kamba:secrets-inventory dinamico uma razao");'
-        )
-        self.assertEqual(len(problemas), 1)
+        marca = "kamba:secrets-inventory dinamico uma razao"
+        for cadeia in (
+            f'"{marca}"',
+            f'"// {marca}"',
+            f"'# {marca}'",
+            f"`/* {marca} */`",
+            f'"a\\"// {marca}"',
+        ):
+            with self.subTest(cadeia=cadeia):
+                _, problemas = analisar_texto("a.ts", f"f(secrets.get(ref), {cadeia});")
+                self.assertEqual(len(problemas), 1)
 
     def test_cada_pedido_da_linha_e_verificado(self) -> None:
         # Um literal na mesma linha escondia o dinamico ao lado.
@@ -188,7 +206,7 @@ class TestDeteccao(unittest.TestCase):
                 self.assertEqual([a.referencia for a in achados], ["meta_app_secret"])
                 self.assertEqual(len(problemas), 1)
         achados, problemas = analisar_texto(
-            "a.ts", 'f(secrets.get("um_segredo"), cofre.get( "outro_segredo" ));'
+            "a.ts", 'f(secrets.get("um_segredo",), cofre.get( "outro_segredo" ));'
         )
         self.assertEqual([a.referencia for a in achados], ["um_segredo", "outro_segredo"])
         self.assertEqual(problemas, [])
@@ -211,6 +229,28 @@ class TestDeteccao(unittest.TestCase):
 
     def test_uma_chamada_sem_argumentos_nao_e_um_pedido(self) -> None:
         self.assertEqual(analisar_texto("a.ts", "pacote.versions()"), ([], []))
+
+    def test_um_nome_que_acaba_como_um_receptor_nao_e_o_cofre(self) -> None:
+        self.assertEqual(analisar_texto("a.ts", 'meucofre.get("uma_chave")'), ([], []))
+
+    def test_declarado_ou_lido_inteiro_nao_e_um_prefixo(self) -> None:
+        # Uma variavel sem instancia e um nome que nenhum leitor procura.
+        nome = "KAMBA_SECRET_LLM_PROVIDER_KEY__"
+        for caminho, linha in (
+            ("a.yml", f"      {nome}: x"),
+            ("a.yml", f"      X: ${{{nome}:?do cofre}}"),
+            ("a.yml", f'      - "{nome}" + x'),
+            ("a.env", f"{nome}=valor"),
+            (".env.example", f"{nome}="),
+            ("Dockerfile", f"ENV {nome}=x"),
+            ("a.py", f'os.environ["{nome}"]'),
+            ("a.py", f'{{"{nome}": "x"}}'),
+            ("a.ts", f"process.env.{nome}"),
+            ("a.ts", f"process.env.{nome} + x"),
+        ):
+            with self.subTest(caminho=caminho, linha=linha):
+                achados, _ = analisar_texto(caminho, linha)
+                self.assertEqual({a.familia for a in achados}, {"llm_provider_key__"})
 
     def test_o_prefixo_com_a_instancia_por_juntar(self) -> None:
         for linha in (
@@ -266,6 +306,14 @@ class TestObrigatorios(unittest.TestCase):
         for texto in (
             '{ obrigatorios: ["chave_nova"], permitidos: ["chave_nova"] }',
             '{ versoes: [1], obrigatorios: ["chave_nova"], aviso }',
+            # Os dois vizinhos, mas longe da lista.
+            '{ versoes: [1], outro, obrigatorios: ["chave_nova"], permitidos: ["a"] }',
+            '{ versoes: [1], obrigatorios: ["chave_nova"], outro, permitidos: ["a"] }',
+            # E o que so se parece com eles.
+            '{ versoes: [], obrigatorios: ["chave_nova"], permitidos: ["a"] }',
+            '{ versoes: ["um"], obrigatorios: ["chave_nova"], permitidos: ["a"] }',
+            '{ outrasversoes: [1], obrigatorios: ["chave_nova"], permitidos: ["a"] }',
+            '{ versoes: [1], obrigatorios: ["chave_nova"], permitidos }',
         ):
             with self.subTest(texto=texto):
                 achados, _ = analisar_texto("a.ts", texto)
@@ -276,46 +324,77 @@ class TestDicionarioComNomeDeCofre(unittest.TestCase):
     """`segredos = bruto.get("segredos") or {}` faz de `segredos` um dicionario."""
 
     LIGACAO = '    segredos = bruto.get("segredos") or {}\n'
+    USO = '    x = segredos.get("chave_nova")\n'
 
     def _pedidos(self, texto: str, caminho: str = "a.py") -> int:
         achados, problemas = analisar_texto(caminho, texto)
         return len(achados) + len(problemas)
 
     def test_a_seccao_de_um_dicionario_nao_e_o_cofre(self) -> None:
-        for uso in (
-            '    x = segredos.get("projecto")\n',
-            '    if a:\n        f(segredos.get("projecto"), segredos.get(nome))\n',
+        for corpo in (
+            self.LIGACAO + self.USO,
+            self.LIGACAO + '\n    if a:\n        f(segredos.get("a_um"), segredos.get(nome))\n',
+            self.LIGACAO + '    f(\n        f"{segredos.get(\'a_um\')!r}"\n    )\n',
+            self.LIGACAO + '    def g():\n        return segredos.get("a_um")\n',
+            "    for b in c:\n    " + self.LIGACAO + "    " + self.USO,
         ):
-            with self.subTest(uso=uso):
-                self.assertEqual(self._pedidos("def f(bruto):\n" + self.LIGACAO + uso), 0)
+            with self.subTest(corpo=corpo):
+                self.assertEqual(self._pedidos("def f(bruto):\n" + corpo), 0)
+                self.assertEqual(self._pedidos("async def f(bruto):\n" + corpo), 0)
 
     def test_tudo_o_resto_continua_a_contar(self) -> None:
-        uso = '    x = segredos.get("chave_nova")\n'
+        f = "def f(bruto):\n"
+        ligacao, uso = self.LIGACAO, self.USO
         casos = {
             "sem ligacao": "def f(segredos):\n" + uso,
-            "outra funcao": "def f(b):\n" + self.LIGACAO + "def g():\n" + uso,
-            "parametro de outra": "def f(b):\n" + self.LIGACAO + "def g(segredos):\n" + uso,
-            "segunda atribuicao": "def f(b):\n" + self.LIGACAO + "    segredos = cofre\n" + uso,
-            "sem o dicionario vazio": 'def f(b):\n    segredos = b.get("segredos")\n' + uso,
-            "atributo": "def f(b):\n" + self.LIGACAO + '    x = self.segredos.get("chave_nova")\n',
-            "outro receptor": "def f(b):\n" + self.LIGACAO + '    x = cofre.get("chave_nova")\n',
-            "lambda que o tapa": "def f(b):\n"
-            + self.LIGACAO
-            + '    g = lambda segredos: segredos.get("chave_nova")\n',
+            "outra funcao": f + ligacao + "def g():\n" + uso,
+            "parametro de outra": f + ligacao + "def g(segredos):\n" + uso,
+            "antes da ligacao": f + uso + ligacao,
+            "segunda atribuicao": f + ligacao + "    segredos = porta\n" + uso,
+            "atribuicao abaixo": f + ligacao + uso + "    segredos = porta\n",
+            "parametro com o mesmo nome": "def f(bruto, segredos):\n" + ligacao + uso,
+            "import com o mesmo nome": f + ligacao + "    import a as segredos\n" + uso,
+            "import de um submodulo": f + ligacao + "    import segredos.x\n" + uso,
+            "global": f + "    global segredos\n" + ligacao + uso,
+            "except com o mesmo nome": f
+            + ligacao
+            + "    try:\n        pass\n    except E as segredos:\n        pass\n"
+            + uso,
+            "funcao com o mesmo nome": f + ligacao + "    def segredos(): ...\n" + uso,
+            "ciclo com o mesmo nome": f + ligacao + "    for segredos in c:\n    " + uso,
+            "ligado numa funcao de dentro": "def f(b):\n    def g(b):\n    "
+            + ligacao
+            + "        return 1\n"
+            + uso,
+            "ligado numa classe de dentro": "def f(b):\n    class A:\n    "
+            + ligacao
+            + "        y = 1\n"
+            + uso,
+            "nome do modulo": ligacao.strip() + "\ndef g():\n" + uso,
+            "nome da classe": "class A:\n" + ligacao + "    def g(self):\n    " + uso,
+            "docstring com a ligacao": '"""\n' + ligacao + '"""\ndef g():\n' + uso,
+            "sem o dicionario vazio": 'def f(b):\n    segredos = b.get("s")\n' + uso,
+            "com outra omissao": 'def f(b):\n    segredos = b.get("s") or c\n' + uso,
+            "com um dicionario cheio": 'def f(b):\n    segredos = b.get("s") or {1: c}\n' + uso,
+            "com tres alternativas": 'def f(b):\n    segredos = b.get("s") or c or {}\n' + uso,
+            "com and": 'def f(b):\n    segredos = b.get("s") and {}\n' + uso,
+            "outro metodo": 'def f(b):\n    segredos = b.abrir("s") or {}\n' + uso,
+            "dois alvos": 'def f(b):\n    segredos = c = b.get("s") or {}\n' + uso,
+            "atributo": f + ligacao + '    x = self.segredos.get("chave_nova")\n',
+            "outro receptor": f + ligacao + '    x = cofre.get("chave_nova")\n',
+            "lambda que o tapa": f + ligacao + "    g = lambda segredos: 1\n" + uso,
+            "modulo que nao se le": f + ligacao + uso + "def (\n",
         }
+        for origem in ("porta", "provider", "o_provedor", "cofre_das_chaves", "Secrets"):
+            casos[f"tirada de {origem}"] = (
+                f'def f({origem}):\n    segredos = {origem}.get("s") or {{}}\n' + uso
+            )
         for nome, texto in casos.items():
             with self.subTest(caso=nome):
                 self.assertEqual(self._pedidos(texto), 1)
 
-    def test_uma_seccao_tirada_do_cofre_continua_a_contar(self) -> None:
-        texto = (
-            'def f():\n    segredos = cofre.get("projecto") or {}\n'
-            '    x = segredos.get("chave_nova")\n'
-        )
-        self.assertEqual(self._pedidos(texto), 2)
-
     def test_so_em_python(self) -> None:
-        texto = "def f(b):\n" + self.LIGACAO + '    x = segredos.get("chave_nova")\n'
+        texto = "def f(bruto):\n" + self.LIGACAO + self.USO
         self.assertEqual(self._pedidos(texto, "a.ts"), 1)
 
 
