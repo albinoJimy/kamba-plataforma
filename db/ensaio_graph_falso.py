@@ -49,7 +49,9 @@ CONSUMIDOR, PUBLICADOR, ENTRADA, GRAPH = (
     "worker-canal-consumidor", "worker-canal-publicador", "worker-canal-entrada", "graph-falso",
 )
 VARIAVEL = "KAMBA_META_GRAPH_BASE"
-IP_PUBLICO = "1.1.1.1"
+#: Um resolvedor publico. O 1.1.1.1 nao serve: a rede onde isto se mediu bloqueia-o,
+#: e o controlo apanhou-o.
+IP_PUBLICO = "9.9.9.9"
 PORTAS = ("GWY_PORT", "AGR_SHIM_PORT", "COM_PORT", "ONBOARDING_WEB_PORT", "AGR_PORT")
 
 sys.path.insert(0, str(RAIZ / "tools"))
