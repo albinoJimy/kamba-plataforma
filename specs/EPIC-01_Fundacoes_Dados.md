@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Fundações e Dados |
-| Versão | 1.63 |
+| Versão | 1.64 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -220,3 +220,4 @@ KAM-144.
 | 1.61 | Novembro 2026 | **KAM-229** acrescentado **e entregue no mesmo PR**. O bloco vive em `tickets/KAM-229.md`, pela convenção do KAM-155. A terceira instância da classe do KAM-166: a asserção de privacidade do `agent.replied` procurava «999» num envelope de UUID aleatórios, e o gate 8 caía ao acaso. E a quarta, no Vendedor, com «9999» num `uuid4` | Equipa KAMBÁ No mesmo PR, uma terceira fonte de intermitência, no gate 4 e a mais frequente (~15% das corridas, no #232 e no #233): o `_Conversa` do `test_orcamento_grafos` (KAM-220) punha o toque na janela, onde a guarda de entrada redigia como PAN ou IBAN o identificador hexadecimal da oferta. O toque passa a ir pelo `botao` da invocação, como no processo, que não tinha o defeito. |
 | 1.62 | Novembro 2026 | **Critério 9 do KAM-008 emendado** (`tickets/KAM-008.md`), por decisão do fundador de 2026-11-20, tomada no KAM-227 (EPIC-11): em `prod` as chaves de identidade vêm do ambiente que o lançador do cofre enche (ADR-L002), e o arranque recusa sem a KEK ou a chave de pesquisa — ausente, vazia ou mal formada —, em vez de recusar o provedor de ambiente. Fecha a contradição 2 do `../docs/identidade.md` §8; a decisão 2 do bloco e a linha 9 da verificação revistas. A caixa continua marcada, reverificada contra a letra nova | Equipa KAMBÁ |
 | 1.63 | Novembro 2026 | **KAM-258** acrescentado **e entregue no mesmo PR**, escrito como KAM-257 e renumerado na integração, depois do KAM-257 do PR do KAM-249. O bloco vive em `tickets/KAM-258.md`, pela convenção do KAM-155. Um ensaio na suite do `lint_bloco` prende o literal da mutação do piso e o §4 de `../docs/lint-bloco.md` à constante do `lint.py`, e cada mutação do inventário ao seu texto: o «NAO APLICOU» da varredura passa a dar vermelho no gate 4. | Equipa KAMBÁ |
+| 1.64 | Novembro 2026 | O `Bloqueia` do **KAM-010** ganha o **KAM-269** (EPIC-08), credor da caixa 8 do KAM-264. Nenhuma caixa muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |

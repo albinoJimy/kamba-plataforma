@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Segurança e Conformidade |
-| Versão | 1.71 |
+| Versão | 1.72 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/08_Seguranca_Conformidade.md` |
@@ -2092,7 +2092,7 @@ O `../docs/seguranca/validar.py` é a **única verificação por máquina** dos 
 assert len(KAM) == 138 and len(ADR) == 20 and len(DEC) == 13, (len(KAM), len(ADR), len(DEC))
 ```
 
-O *backlog* tem 268 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
+O *backlog* tem 269 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
 
 ```text
 AssertionError: (143, 20, 13)
@@ -2562,3 +2562,4 @@ Testes: unitários, integração contra a base, privacidade.
 | 1.69 | Novembro 2026 | **KAM-261 e KAM-262** (EPIC-08), credores do KAM-074, abertos pela coordenação do lote 25 pela decisão do fundador de 2026-11-27: as `Dependências` do KAM-074 ganham os dois, aqui e no §4 do INDICE, e a contagem viva do backlog na nota do `assert` passa a **262**. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Coordenação do lote 25 |
 | 1.70 | Novembro 2026 | **KAM-263** (EPIC-08), credor do KAM-074, aberto no PR do KAM-262 pela decisão do fundador de 2026-11-27: as `Dependências` do KAM-074 ganham-no, aqui e no §4 do INDICE, a preparação do KAM-074 nomeia-o e regista a área 15 do pacote do revisor, e a contagem viva do backlog na nota do `assert` passa a **263**. Nenhuma caixa muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.71 | Novembro 2026 | **KAM-264 a KAM-268** (EPIC-08), o ambiente ponta a ponta de dev: a contagem viva do backlog na nota do `assert` passa a **268**. Nenhuma caixa muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
+| 1.72 | Novembro 2026 | **KAM-269** (EPIC-08), credor da caixa 8 do KAM-264: a contagem viva do backlog na nota do `assert` passa a **269**. Nenhuma caixa muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |

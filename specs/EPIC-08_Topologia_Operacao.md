@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.45 |
+| Versão | 1.46 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -66,6 +66,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | KAM-266 | A semente de dev: tenant, canal com *token* cifrado, catálogo e índice, idempotente e só em `dev` | feature | M | P1 | KAM-264 |
 | KAM-267 | O pagamento no dev: o consumidor de pagamentos do COM no *compose* e a confirmação manual de uma encomenda | feature | L | P1 | KAM-264, KAM-266, KAM-055 |
 | KAM-268 | Um comando que corre o circuito ponta a ponta contra os simuladores, imprime o traço e diz se fechou | feature | M | P1 | KAM-264, KAM-265, KAM-266, KAM-267 |
+| KAM-269 | O alvo `uso` do inventário de segredos volta a dar verde: os falsos positivos, as marcas em falta e os nomes fora do inventário | fix | S | P2 | KAM-010 |
 
 ---
 
@@ -3036,13 +3037,13 @@ corre.
 | 5 | O gerador local do `.env` | **satisfeito** | `python tools/env_dev/gerar.py`. Um `.env` que já exista só cresce no fim, o que o `test_gerar.py` mede octeto a octeto, também com BOM, CRLF, linhas repetidas e linhas que não se seguem. Nenhum valor sai na saída (`test_nenhum_valor_sai_na_saida`). O prefixo `ensaio-` confere-se com o literal do `tools/meta-sim`. O bloco `formas` do ensaio passa cada valor com forma pelo validador do serviço, dentro da imagem dele, com a `pepper_contact_hmac` e a `kek_contact_dek` incluídas; e o `formas_mordem` mede que o *placeholder* não passa nenhum | — |
 | 6 | Os valores do `.env.example` continuam a não servir | **satisfeito** | Bloco `copia_crua`: com a cópia crua, o `up` não sai com 0, o COM sai com **2** e `SegredoMalFormadoError` no registo, e o `onboarding-web` com **1** e `ChaveMalFormadaError`, sem o nome do segredo. O `.env.example` e o comentário do *compose* dizem-no. Sobre a cópia crua, o gerador sai com 1 e nomeia as 31 variáveis | — |
 | 7 | Os comentários acompanham | **satisfeito** | O cabeçalho do *compose* de dev, a razão dos perfis (hoje o tamanho da pilha), o comentário do AGR e o texto dos segredos no `.env.example`, que deixa de trazer uma contagem. Acertados também os documentos que diziam o estado antigo: `../README.md`, `../infra/README.md`, `../db/migrations/README.md`, `../docs/eventos.md`, `../docs/supply-chain.md` e `../docs/agr.md` | — |
-| 8 | Os portões desta superfície verdes, e nada muda nos ficheiros proibidos | **parcial** | `python -m supply_chain check`: conforme, menos o `cosign-sem-binario`, que é da máquina e o *gate* 11 do CI não tem. `python -m scan_secrets --root .. tree`: limpo. `.github/`, `ci/thresholds.yaml` e o *compose* de prod sem diferença. **O `python -m secrets_inventory` não fica verde, e já não ficava na base**: sem `--root` não encontra o inventário, e com ele sai com 1 e **180** erros de `uso`, os mesmos 180 na `4a12fad5` (conjuntos iguais, medido linha a linha). Nenhum é deste ticket. Os alvos `esquema` e `cobertura` saem com 0, e a suite da ferramenta passa. Nenhum *gate* corre o alvo `uso` | A coordenação: decidir se o alvo `uso` se limpa num ticket ou se o critério se lê por `esquema` e `cobertura` |
+| 8 | Os portões desta superfície verdes, e nada muda nos ficheiros proibidos | **parcial** | `python -m supply_chain check`: conforme, menos o `cosign-sem-binario`, que é da máquina e o *gate* 11 do CI não tem. `python -m scan_secrets --root .. tree`: limpo. `.github/`, `ci/thresholds.yaml` e o *compose* de prod sem diferença. **O `python -m secrets_inventory` não fica verde, e já não ficava na base**: sem `--root` não encontra o inventário, e com ele sai com 1 e **180** erros de `uso`, os mesmos 180 na `4a12fad5` (conjuntos iguais, medido linha a linha). Nenhum é deste ticket. Os alvos `esquema` e `cobertura` saem com 0, e a suite da ferramenta passa. Nenhum *gate* corre o alvo `uso` | **KAM-269**, por decisão do fundador de 2026-11-30: o alvo `uso` limpa-se num ticket, e o critério não se lê só por `esquema` e `cobertura` |
 
 #### Definition of Done
 
 | # | Linha | Estado | Evidência | Credor |
 |---|---|---|---|---|
-| 1 | Critérios satisfeitos, com o comando e a saída de cada medição registados | **parcial** | A tabela acima, com o critério 8 por fechar | O do critério 8 |
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição registados | **parcial** | A tabela acima, com o critério 8 por fechar | KAM-269, o do critério 8 |
 | 2 | Nenhum valor de segredo em ficheiro versionado nem na saída do gerador | **satisfeito** | `python -m scan_secrets --root .. tree`: limpo; `test_nenhum_valor_sai_na_saida`, e `test_um_env_que_nao_e_utf8_nao_se_toca`, que prende a mensagem de um ficheiro ilegível | — |
 
 #### O que a pilha mostrou e o bloco não dizia
@@ -3442,6 +3443,83 @@ Testes: o circuito duas vezes, um elo cortado por troço, a declaração morta, 
 
 ---
 
+## KAM-269 — O alvo `uso` do inventário de segredos volta a dar verde: os falsos positivos, as marcas em falta e os nomes fora do inventário
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-08 — Topologia e Operação |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P2 |
+| Estimativa | S |
+| Dependências | KAM-010 |
+| Bloqueia | — |
+| Responsável sugerido | Plataforma/SRE (com o Responsável de Segurança) |
+| Documentos de referência | `../tools/secrets_inventory/uso.py`, `../tools/secrets_inventory/README.md` (§4), `../tools/secrets_inventory/tests/test_uso.py`, `../ops/secrets-inventory.yaml`, `../packages/contracts/src/eventos.gerado.ts`, `../docs/evidencia/KAM-076.md` (os nomes das chaves de LLM), o bloco do KAM-264 (critério 8), `tickets/KAM-010.md` (critério 3) |
+
+### Contexto
+
+Credor da caixa 8 do KAM-264 e da linha 1 do DoD dele. O fundador decidiu a 2026-11-30 abrir este ticket, em vez de ler aquele critério só por `esquema` e `cobertura`. O KAM-264 já fundiu e não ganha dependência, para não prender os tickets que dependem dele.
+
+O `python -m secrets_inventory --root .. uso` sai com 1 e **180** erros, em 913 pedidos e 66 ficheiros (**CONFIRMADO**, medido na `9fedf99a`; o bloco do KAM-264 regista os mesmos 180 na `4a12fad5`). O *gate* 4 corre a suite da ferramenta, e nenhum *gate* corre o alvo `uso`: por isso a contagem cresceu sem aviso. Os 180 dividem-se assim:
+
+| Quantos | Onde | O que são |
+|---|---|---|
+| 132 | `../packages/contracts/src/eventos.gerado.ts` | O `BLOCO_OBRIGATORIOS` casa qualquer lista `obrigatorios`, e o catálogo de eventos usa esse nome de campo. São nomes de campos de evento lidos como segredos, 51 distintos, e nenhum é um `id` do inventário (**CONFIRMADO**). Na árvore de hoje são os únicos achados desta regra, pelo que o lado positivo dela se prova por ensaio |
+| 35 | O AGR (11), o `core-ts` (15, sete deles nos `tests_bd`), o GWY (4), o `onboarding-web` (2), o `worker-canal` (2) e o `py-core` (1) | Ocorrências com um nome que não é um literal, sem a marca `kamba:secrets-inventory dinamico <razao>` na linha (**CONFIRMADO**). A maior parte são pedidos por constante (`REF_*`, `SEGREDO_*`). Pelo menos duas não são pedidos (uma *docstring* em `tls/com.py` e o texto que um ensaio procura em `test_social_painel.py`), e algumas são uma porta a delegar ou um duplo de ensaio |
+| 13 | `docker-compose.llm.yml` (3), `env_lint` (4), `meta-sim` (1), AGR (5) | Nomes que não estão no inventário. Os três do *compose* são o nome antigo da família `llm_provider_key`, que o inventário tem (**CONFIRMADO**: `../docs/evidencia/KAM-076.md`). Os do `env_lint` são acessos a um dicionário, o do `meta-sim` é de ensaio, e os cinco do AGR são um prefixo que acaba em `__` (uma *docstring* e quatro linhas de ensaio) |
+
+Um verificador que dá 180 erros que ninguém lê não avisa do 181.º.
+
+### Objectivo
+
+Que o alvo `uso` saia com 0 na árvore real, e que continue a sair com 1 quando o código pede um segredo que não está no inventário.
+
+### Critérios de Aceitação
+
+- [ ] **Verde na árvore real.** Da pasta `tools/`, o `python -m secrets_inventory --root .. uso` e o `python -m secrets_inventory --root .. all` saem com 0. A saída do `uso`, com a contagem de pedidos e de ficheiros, fica registada.
+- [ ] **Os 132 deixam de contar por a regra ficar certa**, e não por excluir a pasta `packages/contracts` nem o ficheiro gerado. Um ensaio prova as duas direcções: o `obrigatorios` de um contrato de evento não conta, e o `obrigatorios` do arranque da porta de segredos, em lista literal (`.ts` e `.py`), conta.
+- [ ] **Cada um dos 35 fica resolvido numa tabela no bloco.** O caso normal, o nome que vem de uma constante, leva a marca com uma razão que diz que famílias o pedido alcança; a constante continua a ser a dona do nome, e nenhum literal a duplica. O que não é um pedido (*docstring*, texto de ensaio, porta a delegar, duplo) reescreve-se, leva a marca com essa razão, ou sai por a regra ficar certa. Não há marca sem razão: um ensaio prova-o por cada forma de comentário que a árvore usa, e outro prova que cada pedido de uma linha é verificado.
+- [ ] **Cada um dos 13 fica classificado numa tabela no bloco:** falso positivo (com a correcção da regra), nome de ensaio (com a exclusão por ficheiro e a razão no `analise_excluir`, só se esse ficheiro não tiver pedidos verdadeiros), nome antigo de uma família que o inventário já tem (corrige-se o nome em quem o usa), ou segredo em falta. Um segredo em falta não se inscreve sem passar pela coordenação, porque uma entrada nova traz um dono e uma rotação.
+- [ ] **Continua a morder.** Quatro canários na suite, cada um sobre uma árvore temporária com o inventário real e um ficheiro com o defeito, saem com 1 e nomeiam o ficheiro e a linha: um pedido literal fora do inventário, um pedido dinâmico sem marca, uma variável `KAMBA_SECRET_*` desconhecida e um `obrigatorios` do arranque com um nome desconhecido. Os mesmos quatro correm-se uma vez, por comando, sobre uma cópia da árvore real, e a saída fica no bloco.
+- [ ] **O KAM-264 fecha.** A caixa 8 dele lê-se com os comandos que a evidência dela já regista: `secrets_inventory --root .. all`, `scan_secrets --root .. tree` e `supply_chain check`, este com a ressalva do `cosign-sem-binario`, que é da máquina (decisão reversível da coordenação, de 2026-11-30). Medidos de novo, a caixa 8 e a linha 1 do DoD ficam marcadas, e mudam as linhas das duas tabelas dele e a contagem «oito marcadas e duas por marcar».
+- [ ] **A ferramenta diz o estado de hoje:** o `../tools/secrets_inventory/README.md` (a contagem de pedidos do §3 e o §4, que ainda espera pelo KAM-002), a *docstring* do `uso.py` e a do `tests/test_uso.py`.
+- [ ] **Nenhum portão muda.** Nada muda em `.github/`, no `ci/thresholds.yaml`, no `Makefile` nem nos *rulesets*. A árvore real mede-se por comando e não entra na suite: a suite corre no *gate* 4, e um ensaio sobre a árvore real ligava o alvo a um *gate*. Ligá-lo é decisão do fundador (os passos estão no §4 do README); o ticket mede o tempo do alvo e devolve a medição.
+
+### Detalhes Técnicos
+
+- **Componentes:** `tools/secrets_inventory` e as linhas que ele aponta. Nenhum comportamento de serviço muda. A excepção é o nome das três variáveis do `docker-compose.llm.yml`, se a medição confirmar que é o antigo; esse *compose* é o do *proxy* local.
+- **A marca vai na linha da chamada**, e um literal fica na mesma linha que ela: o verificador lê linha a linha.
+- **O `__` final:** a família `litellm_virtual_key` exige instância, e cortar o `__` sem mais troca um erro por outro.
+- **Esquema:** nenhum.
+- **Medir na árvore do ramo**, e não confiar nos números daqui: o KAM-265 e o KAM-266 correm ao mesmo tempo e acrescentam pedidos.
+- **Fora do âmbito:** o critério 3 do KAM-010 (a metade do CI), que continua dele.
+
+### Testes Requeridos
+
+- As duas direcções do `obrigatorios`.
+- Os quatro canários, e a marca sem razão.
+- A árvore real por comando, fora da suite.
+- A suite de `tools/secrets_inventory` verde.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum valor de segredo em ficheiro versionado.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-269 da KAMBÁ (o alvo uso do inventário de segredos).
+Lê specs/EPIC-08_Topologia_Operacao.md (blocos KAM-264 e KAM-269), tools/secrets_inventory/uso.py, o README e os ensaios dela,
+e ops/secrets-inventory.yaml.
+Objectivo: o alvo uso sai com 0 na árvore real e continua a morder.
+Regras: corrige a regra; uma exclusão só por ficheiro, com razão, e nunca o catálogo de eventos; nenhuma marca sem razão; a árvore real não entra na suite; um segredo novo no inventário passa pela coordenação; .github/, ci/thresholds.yaml e Makefile intocados.
+Testes: as duas direcções do obrigatorios, os quatro canários, e a árvore real por comando.
+```
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | Risco / item | Estado | Decisão | Tratamento no epic |
@@ -3526,4 +3604,5 @@ Testes: o circuito duas vezes, um elo cortado por troço, a declaração morta, 
 | 1.42 | Novembro 2026 | **KAM-262 entregue.** O bloco tem as opções que foram ao fundador e a decisão dele de 2026-11-27: a opção 3, com as acções por perfil de chave (leitura e reinício para as chaves de operação, só a entrada num contentor para a do revisor) e uma linha por acção no `audit_log`. As sete caixas estão marcadas com evidência. **KAM-263** acrescentado, credor do KAM-074, com a implementação e a migração da acção nova. O `Bloqueia` do KAM-259 e do KAM-262 ganha a aresta recíproca. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.43 | Novembro 2026 | **KAM-264 a KAM-268** acrescentados: o ambiente ponta a ponta de dev, pedido pelo fundador à coordenação, que o abre em tickets a 2026-11-30 e não o implementa aqui. O KAM-264 põe a pilha de dev verde, com a base migrada; o KAM-265 leva o Graph falso ao *compose* e recusa a base configurada fora de `dev`; o KAM-266 é a semente; o KAM-267 é o pagamento por confirmação manual, com a forma da transição, da cobrança e da referência por decidir pelo fundador; o KAM-268 é o comando que corre o circuito, e não substitui o KAM-108. O `Bloqueia` do KAM-187 ganha a aresta recíproca. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.44 | Novembro 2026 | **KAM-264 entregue**, menos a caixa do `secrets_inventory`. A pilha de dev levanta-se de raiz com a base migrada (o serviço `migracoes`), com um `.env` gerado pelo `../tools/env_dev/gerar.py`, e o perfil `consumidores` fica verde. A imagem do AGR ganha o que lê no arranque e não trazia. | Equipa KAMBÁ |
-| 1.45 | Novembro 2026 | **KAM-265 entregue.** O Graph falso do `../tools/meta-sim` é um serviço do *compose* de dev, o consumidor envia-lhe as respostas pela `KAMBA_META_GRAPH_BASE` (nome *proposta*) e fica só em redes internas, e em `staging` e `prod` a variável definida recusa o arranque. As nove caixas marcadas com evidência. | Equipa KAMBÁ |
+| 1.45 | Novembro 2026 | **KAM-269** acrescentado, credor da caixa 8 do KAM-264, aberto pela coordenação por decisão do fundador de 2026-11-30: o alvo `uso` do inventário de segredos limpa-se, e o critério do KAM-264 não se lê só por `esquema` e `cobertura`. O `Bloqueia` do KAM-010 ganha a aresta recíproca. Nenhuma caixa muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
+| 1.46 | Novembro 2026 | **KAM-265 entregue.** O Graph falso do `../tools/meta-sim` é um serviço do *compose* de dev, o consumidor envia-lhe as respostas pela `KAMBA_META_GRAPH_BASE` (nome *proposta*) e fica só em redes internas, e em `staging` e `prod` a variável definida recusa o arranque. As nove caixas marcadas com evidência. | Equipa KAMBÁ |
