@@ -156,7 +156,8 @@ class TestFicheirosReais(unittest.TestCase):
         acrescentou o processo das fases de dados do off-boarding: quinze. O
         KAM-215 acrescentou o consumidor `dono`, terceiro processo da imagem do
         `onboarding-web`: dezasseis. O KAM-264 acrescentou o passo da base, o
-        `migracoes`: dezassete.
+        `migracoes`: dezassete. O KAM-265 acrescentou o Graph falso, o
+        `graph-falso`: dezoito.
         """
         documento = arvore_yaml.ler(
             (ROOT / "infra/compose/docker-compose.dev.yml").read_text(encoding="utf-8")
@@ -165,7 +166,7 @@ class TestFicheirosReais(unittest.TestCase):
         self.assertEqual(
             sorted(servicos),
             [
-                "agr", "com", "gwy", "idx", "migracoes", "offboarding-dados", "onboarding-lote",
+                "agr", "com", "graph-falso", "gwy", "idx", "migracoes", "offboarding-dados", "onboarding-lote",
                 "onboarding-provisionamento", "onboarding-web", "postgres", "queue",
                 "worker-canal-agr-shim", "worker-canal-consumidor",
                 "worker-canal-entrada", "worker-canal-ponte-agr",

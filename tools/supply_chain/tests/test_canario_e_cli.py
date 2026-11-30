@@ -70,7 +70,10 @@ class TestRepositorioReal(unittest.TestCase):
         _, resumo = runtime.verificar(ROOT)
         # **KAM-264: de 5 para 6.** O `db/Dockerfile`, o passo da base do compose de
         # desenvolvimento, com a mesma base Python do AGR.
-        self.assertEqual(resumo["dockerfiles"], 6)
+        #
+        # **KAM-265: de 6 para 7.** O `tools/meta-sim/Dockerfile`, o Graph falso do
+        # compose de desenvolvimento, com a mesma base Node dos servicos.
+        self.assertEqual(resumo["dockerfiles"], 7)
         # KAM-019: oito mais os quatro do compose do spike, todos `read_only`.
         # **KAM-030: mais um**, o proxy LiteLLM do `make llm-proxy` — tambem
         # `read_only`, com `cap_drop: ALL` e `no-new-privileges`.
@@ -121,7 +124,9 @@ class TestRepositorioReal(unittest.TestCase):
         #
         # **KAM-264: de 73 para 74.** O `migracoes`, **+1 so em desenvolvimento**:
         # em *staging* e em producao as migracoes correm fora da pilha.
-        self.assertEqual(resumo["servicos"], 74)
+        #
+        # **KAM-265: de 74 para 75.** O `graph-falso`, **+1 so em desenvolvimento**.
+        self.assertEqual(resumo["servicos"], 75)
 
         _, resumo = egress.verificar(ROOT)
         # Idem: as quatro listas de saidas sao **vazias** com `por_omissao:
@@ -162,7 +167,9 @@ class TestRepositorioReal(unittest.TestCase):
         # **KAM-264: de 29 para 31.** O servico `migracoes` (`infra/egress/`) e a
         # imagem de `db/Dockerfile` (`db/egress.yaml`, que o verificador pede a um
         # Dockerfile fora de `services/`), os dois com `destinos: []`.
-        self.assertEqual(resumo["servicos"], 31)
+        # **KAM-265: de 31 para 33.** O servico `graph-falso` e a imagem de
+        # `tools/meta-sim/Dockerfile`, os dois com `destinos: []`.
+        self.assertEqual(resumo["servicos"], 33)
         # **E os destinos de 3 para 8**, que e a conta que importa ler devagar:
         # os 3 do `litellm` continuam, o `gwy` passa a declarar
         # `graph.facebook.com` (ADR-001 faz dele o unico servico que fala com a

@@ -432,6 +432,12 @@ fontes_adicionais:
       Chama `docker compose -f infra/compose/docker-compose.dev.yml`, que e onde
       as imagens e os digests estao declarados, e `docker inspect` e `docker logs`
       sobre os contentores dessa pilha. O ensaio nao puxa nada por conta propria.
+  # KAM-265: o ensaio do Graph falso. Mesma forma do de cima, e o mesmo compose.
+  - ficheiro: db/ensaio_graph_falso.py
+    sem_imagem: >-
+      Chama `docker compose -f infra/compose/docker-compose.dev.yml`, que e onde
+      as imagens e os digests estao declarados, e `docker inspect` sobre um
+      contentor dessa pilha. O ensaio nao puxa nada por conta propria.
   # KAM-266: a semente da pilha de dev e o ensaio dela. Correm nas imagens que o
   # compose de dev declara, e o `docker context` e o `docker inspect` so leem.
   - ficheiro: db/semente_dev.py

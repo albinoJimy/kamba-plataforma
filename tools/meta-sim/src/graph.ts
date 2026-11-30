@@ -45,6 +45,15 @@ import type { Gerador } from "./semente.ts";
 /** O prefixo da rota de descarga de mídia servida por este servidor. */
 export const CAMINHO_DA_MIDIA = "/midia-de-ensaio";
 
+/** Onde se lê o que o servidor recebeu (KAM-265). Fora das rotas versionadas. */
+export const CAMINHO_DO_REGISTO = "/ensaio/registo";
+
+/** A sonda do contentor (KAM-265). */
+export const CAMINHO_DA_SAUDE = "/healthz";
+
+/** Onde o servidor escuta por omissão: só nesta máquina. */
+export const ENDERECO_POR_OMISSAO = "127.0.0.1";
+
 /** A forma `/v<maior>.<menor>` de um segmento de versão. */
 const VERSAO = /^v\d+\.\d+$/;
 
@@ -140,6 +149,83 @@ export interface Registo {
   readonly versao: string | null;
 }
 
+/** Uma entrada do registo lido por HTTP (KAM-265). Sem cabeçalhos nem consulta. */
+export interface EntradaDoRegisto {
+  readonly metodo: string;
+  readonly caminho: string;
+  readonly versao: string | null;
+  /** O `wamid` que a resposta deu, ou `null` se não foi um envio aceite. */
+  readonly mensagem: string | null;
+  readonly estado: number;
+  /** O mapa JSON enviado. De um corpo que não o é (a média), só o tipo e os octetos. */
+  readonly corpo: unknown;
+}
+
+/** O que fica no lugar de uma credencial, no registo lido por HTTP. */
+export const CREDENCIAL_OMITIDA = "[omitida]";
+
+/** Os nomes que levam credencial, em minúsculas. O `code` só o é na troca do `oauth`: num template é o idioma. */
+const CREDENCIAIS = ["access_token", "client_secret"];
+
+/** Todas as cadeias dentro de um valor. */
+function cadeias(valor: unknown): readonly string[] {
+  if (typeof valor === "string") return [valor];
+  return typeof valor === "object" && valor !== null ? Object.values(valor).flatMap(cadeias) : [];
+}
+
+/** As cadeias guardadas sob um dos nomes, a qualquer profundidade. */
+function sob(valor: unknown, nomes: readonly string[]): readonly string[] {
+  if (typeof valor !== "object" || valor === null) return [];
+  return Object.entries(valor).flatMap(([nome, v]) =>
+    nomes.includes(nome.toLowerCase()) ? cadeias(v) : sob(v, nomes),
+  );
+}
+
+function semCredenciais(valor: unknown, credenciais: readonly string[]): unknown {
+  if (typeof valor === "string") {
+    return credenciais.reduce((texto, c) => texto.replaceAll(c, CREDENCIAL_OMITIDA), valor);
+  }
+  if (Array.isArray(valor)) return valor.map((v) => semCredenciais(v, credenciais));
+  if (typeof valor === "object" && valor !== null) {
+    return Object.fromEntries(
+      Object.entries(valor).map(([k, v]) => [
+        semCredenciais(k, credenciais) as string,
+        semCredenciais(v, credenciais),
+      ]),
+    );
+  }
+  return valor;
+}
+
+/** As credenciais que um pedido trouxe ou a resposta cunhou, em claro. */
+function credenciaisDe({ pedido, resposta }: Registo): readonly string[] {
+  const nomes = pedido.caminho.endsWith("/oauth/access_token") ? [...CREDENCIAIS, "code"] : CREDENCIAIS;
+  const cabecalhos = sob(pedido.cabecalhos, ["authorization"]);
+  return [
+    ...cabecalhos,
+    // O que vem depois do esquema (`Bearer <token>`).
+    ...cabecalhos.map((valor) => valor.replace(/^\S+\s+/, "")),
+    ...sob(pedido.consulta, nomes),
+    ...sob(pedido.corpo, nomes),
+    ...(resposta.corpo instanceof Uint8Array ? [] : sob(resposta.corpo, nomes)),
+  ]
+    .filter((c) => c !== "")
+    // No caminho, a credencial vem como o URL a escreve.
+    .flatMap((c) => [c, encodeURIComponent(c)]);
+}
+
+function corpoParaLer(pedido: Pedido): unknown {
+  if (pedido.corpo !== null || pedido.bruto === undefined) return pedido.corpo;
+  const tipo = (pedido.cabecalhos["content-type"] ?? "").split(";")[0] ?? "";
+  return { tipo, octetos: pedido.bruto.byteLength };
+}
+
+function wamidDe(resposta: Resposta): string | null {
+  const mensagens = resposta.corpo instanceof Uint8Array ? null : resposta.corpo.messages;
+  const id: unknown = Array.isArray(mensagens) ? (mensagens[0] as { id?: unknown } | undefined)?.id : null;
+  return typeof id === "string" ? id : null;
+}
+
 function segmentos(caminho: string): readonly string[] {
   return caminho.split("/").filter((s) => s.length > 0);
 }
@@ -202,6 +288,28 @@ export class GraphFalso {
     return this.#registo;
   }
 
+  /**
+   * O registo, na forma que sai por HTTP (KAM-265): sem cabeçalhos, sem consulta
+   * e sem nenhuma credencial que este servidor tenha visto, em entrada nenhuma.
+   * O *token* em claro existe no `registo`, que fica dentro do processo.
+   */
+  registoParaLer(): readonly EntradaDoRegisto[] {
+    // As mais compridas primeiro: uma que contenha outra não deixa resto.
+    const credenciais = [...new Set(this.#registo.flatMap(credenciaisDe))].sort((a, b) => b.length - a.length);
+    return this.#registo.map(({ pedido, resposta, versao }) => {
+      const caminho = semCredenciais(pedido.caminho, credenciais) as string;
+      return {
+        metodo: pedido.metodo,
+        caminho,
+        versao,
+        // O `wamid` leva o número do caminho em base64: se havia lá uma credencial, vai com ela.
+        mensagem: caminho === pedido.caminho ? wamidDe(resposta) : CREDENCIAL_OMITIDA,
+        estado: resposta.estado,
+        corpo: semCredenciais(corpoParaLer(pedido), credenciais),
+      };
+    });
+  }
+
   /** Quantos envios atendeu, incluindo os que recusou. */
   get envios(): number {
     return this.#envios;
@@ -235,6 +343,13 @@ export class GraphFalso {
 
   /** Atende um pedido. Puro quanto ao transporte; muda o estado do servidor. */
   responder(pedido: Pedido): Resposta {
+    // As duas rotas do próprio servidor não são pedidos à Graph: não se registam.
+    if (pedido.metodo === "GET" && pedido.caminho === CAMINHO_DA_SAUDE) {
+      return { estado: 200, corpo: { status: "ok" } };
+    }
+    if (pedido.metodo === "GET" && pedido.caminho === CAMINHO_DO_REGISTO) {
+      return { estado: 200, corpo: { pedidos: this.registoParaLer() } };
+    }
     const partes = segmentos(pedido.caminho);
     const versao = partes[0] !== undefined && VERSAO.test(partes[0]) ? partes[0] : null;
     const resposta = this.#encaminhar(pedido, partes, versao);
@@ -519,13 +634,20 @@ export class GraphFalso {
    *
    * Porta 0 por omissão: um teste que fixe a porta falha quando dois testes
    * correm ao mesmo tempo, e o CI corre-os ao mesmo tempo.
+   *
+   * Escuta em `127.0.0.1`. Outro endereço é opção explícita (KAM-265): dentro do
+   * *compose* de dev, o contentor tem de escutar na rede dele.
    */
-  async ouvir(porta = 0): Promise<{ porta: number; base: string; fechar: () => Promise<void> }> {
+  async ouvir(
+    porta = 0,
+    endereco: string = ENDERECO_POR_OMISSAO,
+  ): Promise<{ porta: number; base: string; fechar: () => Promise<void> }> {
     const servidor: Server = createServer((req, res) => {
       const pedacos: Buffer[] = [];
       req.on("data", (p: Buffer) => pedacos.push(p));
       req.on("end", () => {
-        const url = new URL(req.url ?? "/", "http://interno");
+        // Concatenado, e não resolvido: um `//` é um caminho, e resolvido lançava e matava o processo.
+        const url = new URL(`http://interno${req.url ?? "/"}`);
         const bruto = Buffer.concat(pedacos);
         const texto = bruto.toString("utf8");
         let corpo: Record<string, unknown> | null = null;
@@ -568,10 +690,14 @@ export class GraphFalso {
       });
     });
 
-    await new Promise<void>((resolver) => servidor.listen(porta, "127.0.0.1", resolver));
-    const endereco = servidor.address();
-    const escolhida = typeof endereco === "object" && endereco !== null ? endereco.port : porta;
-    const base = `http://127.0.0.1:${escolhida}`;
+    await new Promise<void>((resolver, rejeitar) => {
+      servidor.once("error", rejeitar);
+      servidor.listen(porta, endereco, resolver);
+    });
+    const ligado = servidor.address();
+    const escolhida = typeof ligado === "object" && ligado !== null ? ligado.port : porta;
+    // `0.0.0.0` é onde se escuta, e não um destino.
+    const base = `http://${endereco === "0.0.0.0" ? ENDERECO_POR_OMISSAO : endereco}:${escolhida}`;
     if (this.#plano.base === undefined) this.#base = base;
     return {
       porta: escolhida,

@@ -389,6 +389,37 @@ services:
       queue:
         condition: service_healthy
 
+  # KAM-265. O Graph falso do `tools/meta-sim`, para onde o consumidor envia. So
+  # neste compose, e so na rede `graph`: nao sai, nao publica porta e nao recebe
+  # nenhum segredo. Corre tambem sem o perfil, para o `up --wait` o medir sempre.
+  # O que recebeu le-se por HTTP, de dentro do contentor:
+  #
+  #   docker compose --env-file .env -f infra/compose/docker-compose.dev.yml \
+  #     exec -T graph-falso node -e \
+  #     "fetch('http://127.0.0.1:3026/ensaio/registo').then(r=>r.text()).then(console.log)"
+  graph-falso:
+    <<: *service-defaults
+    build:
+      context: ../..
+      dockerfile: tools/meta-sim/Dockerfile
+    environment:
+      NODE_ENV: development
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3026/healthz')
+          .then(r => process.exit(r.ok ? 0 : 1))
+          .catch(() => process.exit(1))
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    networks:
+      - graph
+
   worker-canal-consumidor:
     <<: *service-defaults
     profiles: ["consumidores"]
@@ -406,6 +437,9 @@ services:
       # arranque recusa e nomeia a que falta (`portasDoOutbound`).
       KAMBA_CONSUMER: outbound
       KAMBA_ENV: dev
+      # KAM-265: a resposta vai para o Graph falso. Sem interpolacao, de proposito:
+      # um `.env` nao a pode apontar para outro sitio.
+      KAMBA_META_GRAPH_BASE: http://graph-falso:3026
       KAMBA_CONSUMIDOR_DB_URL: postgresql://kamba_app:${KAMBA_SECRET_DB_APP_PASSWORD:-}@postgres:5432/${KAMBA_DB_NAME:-kamba_platform}
       KAMBA_CONSUMIDOR_OPS_DB_URL: postgresql://kamba_batch:${KAMBA_SECRET_DB_BATCH_PASSWORD:-}@postgres:5432/${KAMBA_DB_NAME:-kamba_platform}
       KAMBA_CONSUMIDOR_IDENTITY_DB_URL: postgresql://kamba_identity:${KAMBA_SECRET_DB_IDENTITY_PASSWORD:-}@postgres:5432/${KAMBA_DB_NAME:-kamba_platform}
@@ -418,7 +452,8 @@ services:
       KAMBA_SECRET_KEK_CONTACT_DEK: ${KAMBA_SECRET_KEK_CONTACT_DEK:-}
       # KAM-246: o consumidor le a arte do STO (`head` e `get`, classe `arte`)
       # para a carregar na Meta antes do texto. Em staging e prod nao arranca
-      # sem o armazenamento (`portasDoOutbound`).
+      # sem o armazenamento (`portasDoOutbound`). Aqui so alcanca um STO que
+      # esteja nas redes dele, e esta pilha nao tem nenhum (KAM-265).
       KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:-http://seaweedfs:8333}
       KAMBA_STORAGE_BUCKET: ${KAMBA_STORAGE_BUCKET:-kamba-dev}
       KAMBA_STORAGE_REGION: ${KAMBA_STORAGE_REGION:-ao-luanda-1}
@@ -439,15 +474,19 @@ services:
       timeout: 5s
       retries: 6
       start_period: 20s
+    # KAM-265: so redes `internal: true`. Este processo tem o *token* do canal e
+    # nao sai para a Internet; fora da rede `data`, so ve o Graph falso.
     networks:
-      - app
       - data
+      - graph
     depends_on:
       postgres:
         condition: service_healthy
       migracoes:
         condition: service_completed_successfully
       queue:
+        condition: service_healthy
+      graph-falso:
         condition: service_healthy
 
   # KAM-194. As duas pontes e o `idx` tambem ficam atras de
@@ -977,6 +1016,10 @@ networks:
   data:
     driver: bridge
     # Sem rota de saida: `docs/tecnica/09` §3.2, regra 2.
+    internal: true
+  graph:
+    # KAM-265: o consumidor e o Graph falso, e mais ninguem. Sem rota de saida.
+    driver: bridge
     internal: true
 
 volumes:
