@@ -10,7 +10,8 @@ marcada *expand-only*, e o teste de subir/descer é o *gate* 8 (`make ci-8`).
 O que o KAM-001 cria e que já se aplica aqui: o compose de desenvolvimento
 levanta o PostgreSQL 18.6 com `vector` e `pg_trgm` activos e as três bases
 (`kamba_platform`, `kamba_medusa`, `kamba_chatwoot`) criadas vazias — ver
-`infra/compose/postgres/initdb/`. Não há uma única tabela, de propósito.
+`infra/compose/postgres/initdb/`. O `initdb` não cria uma única tabela, de propósito:
+as da `kamba_platform` são das migrações.
 
 ## Como se usa
 
@@ -18,7 +19,7 @@ Tudo a partir de `db/`, com a ligação configurada **só pelo ambiente** — n�
 URL no `alembic.ini`, porque conteria uma palavra-passe.
 
 ```bash
-python bootstrap.py                                        # como admin: cria os nove papéis (e o do LiteLLM, abaixo)
+python bootstrap.py                                        # como admin: cria os papéis de `ligacao.py` (e o do LiteLLM, abaixo)
 python -m alembic -c migrations/alembic.ini upgrade head   # como kamba_migrator
 python -m alembic -c migrations/alembic.ini downgrade base
 ```
@@ -43,7 +44,11 @@ python -m alembic -c migrations/alembic.ini downgrade base
 | `KAMBA_DOWNGRADE_0005_COPIA` | Idem, para a `0005` (consumo e DLQ) |
 | `KAMBA_DOWNGRADE_0006_COPIA` | Idem, para a `0006`: o `downgrade` apaga o registo de auditoria, que é prova |
 
-Os nomes das nove palavras-passe dos papéis são os que o `EnvProvider` do KAM-010 lê
+**Na pilha de desenvolvimento corre sozinho** (KAM-264): o serviço `migracoes` do
+`infra/compose/docker-compose.dev.yml`, com a imagem de `db/Dockerfile`, corre os dois
+primeiros comandos a cada `up`, e os serviços que abrem a base esperam por ele.
+
+Os nomes das palavras-passe dos papéis são os que o `EnvProvider` do KAM-010 lê
 (`KAMBA_SECRET_` + `id` do `ops/secrets-inventory.yaml`).
 
 **Os papéis não são uma revisão**, e o `downgrade base` não os remove: são
@@ -95,10 +100,9 @@ decidir se `kamba_app` a pode alterar (`db/tests/test_privilegios.py`).
 palavras-passe para as do ambiente, sempre. Corrê-lo contra uma instância que
 outros serviços usam troca-lhes as credenciais.
 
-> **O que falta, e de quem é.** Não há ainda forma de aplicar as migrações ao
-> PostgreSQL do compose de desenvolvimento: a rede de dados é interna e não
-> publica portas, pelo que o Alembic teria de correr num contentor dentro dela.
-> É infra-estrutura de ambiente (KAM-075), e o KAM-003 não a entrega.
+> **No compose de desenvolvimento**, a rede de dados é interna e não publica portas, e
+> por isso o Alembic corre num contentor dentro dela: é o serviço `migracoes`, do
+> KAM-264. O KAM-003 não o entregou.
 
 ## Revisões
 

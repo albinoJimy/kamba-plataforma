@@ -1,0 +1,11 @@
+# Lista de saidas de `migracoes` — KAM-067 criterio 9; servico do KAM-264.
+#
+# Negado por omissao: o que nao esta em `destinos` nao sai.
+#
+# O `migracoes` e o passo da base do compose de desenvolvimento: corre o
+# `db/bootstrap.py` e o Alembic, e sai. **Vazia**: so fala com o PostgreSQL, pela
+# rede `data` (`internal: true`), e o servico nao esta em mais rede nenhuma.
+version: 1
+servico: migracoes
+por_omissao: negar
+destinos: []

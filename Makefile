@@ -141,8 +141,10 @@ doctor:
 ## bootstrap: prepara um clone limpo, so a partir dos lockfiles
 bootstrap: doctor lint-arch hooks $(VENV)/.stamp
 	@echo "==> .env"
-	@if [ ! -f .env ]; then cp .env.example .env; echo "    .env criado a partir de .env.example"; \
-	 else echo "    .env ja existe, mantido"; fi
+	@# Sai com 1 se o `.env` que ja ca esta tiver valores que nao servem, e nomeia-os.
+	@# Aqui e aviso: a pilha nao levanta com eles, mas o resto do bootstrap nao os
+	@# usa. Um 2 (o `.env.example` nao se le) para.
+	@$(PYTHON) tools/env_dev/gerar.py || [ $$? -eq 1 ]
 	@echo "==> dependencias Node (lockfile, sem scripts de instalacao)"
 	@corepack enable
 	@pnpm install --frozen-lockfile --ignore-scripts
@@ -323,7 +325,9 @@ typecheck: exige-pnpm
 ## up: levanta a pilha de desenvolvimento e espera pelas sondas
 up:
 	@command -v docker >/dev/null 2>&1 || { echo "FALTA docker: 'make up' levanta contentores."; exit 1; }
-	@if [ ! -f .env ]; then echo "Sem .env. Corra 'make bootstrap' primeiro."; exit 1; fi
+	@# Escreve o que faltar no `.env`, e para se algum valor nao servir (KAM-264): o
+	@# servico saia com a classe do erro e sem o nome da variavel.
+	@$(PYTHON) tools/env_dev/gerar.py
 	@KAMBA_COMMIT_SHA="$$(git rev-parse HEAD 2>/dev/null || echo unknown)" \
 	  $(COMPOSE) up --build --detach --wait
 	@$(MAKE) smoke

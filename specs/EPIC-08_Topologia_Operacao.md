@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.43 |
+| Versão | 1.44 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -2978,20 +2978,20 @@ Que uma máquina só com Docker e Python levante a pilha de dev inteira, com a b
 
 ### Critérios de Aceitação
 
-- [ ] **A pilha sem perfil fica verde.** Com volumes limpos e um `.env` acabado de gerar, o `docker compose --env-file .env -f infra/compose/docker-compose.dev.yml up --build --detach --wait` sai com 0. O `python tools/healthz_check.py --retries 8 --delay 1.5 gwy=3000 worker-canal=3025 com=3002 onboarding-web=3003 agr=8000` também sai com 0. O `make up` faz o mesmo.
-- [ ] **O perfil `consumidores` fica verde.** O mesmo `up`, com `--profile consumidores`, sai com 0, e os nove serviços do perfil (os que o `docker compose --profile consumidores config --services` acrescenta) ficam saudáveis. Cinco minutos depois, o `docker inspect -f '{{.RestartCount}}'` de cada contentor da pilha dá 0.
-- [ ] **A base cria-se e migra-se no `up`.** Um serviço único, só neste *compose*, corre o `../db/bootstrap.py` e o Alembic até à cabeça, e sai.
+- [x] **A pilha sem perfil fica verde.** Com volumes limpos e um `.env` acabado de gerar, o `docker compose --env-file .env -f infra/compose/docker-compose.dev.yml up --build --detach --wait` sai com 0. O `python tools/healthz_check.py --retries 8 --delay 1.5 gwy=3000 worker-canal=3025 com=3002 onboarding-web=3003 agr=8000` também sai com 0. O `make up` faz o mesmo.
+- [x] **O perfil `consumidores` fica verde.** O mesmo `up`, com `--profile consumidores`, sai com 0, e os nove serviços do perfil (os que o `docker compose --profile consumidores config --services` acrescenta) ficam saudáveis. Cinco minutos depois, o `docker inspect -f '{{.RestartCount}}'` de cada contentor da pilha dá 0.
+- [x] **A base cria-se e migra-se no `up`.** Um serviço único, só neste *compose*, corre o `../db/bootstrap.py` e o Alembic até à cabeça, e sai.
   - Depois do `up`, o `alembic current` é igual ao `alembic heads`.
   - Um segundo `up` sobre a mesma base sai com 0 e não aplica revisão nenhuma.
   - Se o passo falhar, os serviços que dependem da base não arrancam, e um ensaio prova-o.
   - Os papéis e as senhas vêm do `../db/ligacao.py`, e não de uma lista copiada.
-- [ ] **O `.env.example` cobre o que a pilha pede.** Um ensaio compara-o com o que o *compose* de dev interpola, com as senhas do `../db/ligacao.py` e com os `obrigatorio_em: dev` do inventário. Um canário tira uma variável e o ensaio falha.
-- [ ] **O gerador local do `.env`.** Um comando escreve o `.env` (ignorado pelo `git`), com a forma certa em cada segredo e valores desta execução.
+- [x] **O `.env.example` cobre o que a pilha pede.** Um ensaio compara-o com o que o *compose* de dev interpola, com as senhas do `../db/ligacao.py` e com os `obrigatorio_em: dev` do inventário. Um canário tira uma variável e o ensaio falha.
+- [x] **O gerador local do `.env`.** Um comando escreve o `.env` (ignorado pelo `git`), com a forma certa em cada segredo e valores desta execução.
   - Não altera um valor que já lá esteja e não imprime nenhum.
   - O `KAMBA_SECRET_META_APP_SECRET` começa por `ensaio-`, que é o que o `tools/meta-sim` exige para assinar.
   - Cada valor que tem forma passa pelo validador do serviço que o lê, incluindo os que o arranque de `dev` não valida.
-- [ ] **Os valores do `.env.example` continuam a não servir.** Com a cópia crua do `.env.example`, o COM continua a sair com 2 e o `onboarding-web` com 1, com a classe do erro no registo. O `.env.example` e o comentário do *compose* passam a dizer isso, e quem nomeia a variável mal formada é o gerador.
-- [ ] **Os comentários acompanham.** O cabeçalho do *compose* de dev (que diz que o ficheiro não corre migrações), a razão escrita dos perfis, o comentário do AGR e a contagem de segredos do `.env.example` dizem o que passa a ser verdade.
+- [x] **Os valores do `.env.example` continuam a não servir.** Com a cópia crua do `.env.example`, o COM continua a sair com 2 e o `onboarding-web` com 1, com a classe do erro no registo. O `.env.example` e o comentário do *compose* passam a dizer isso, e quem nomeia a variável mal formada é o gerador.
+- [x] **Os comentários acompanham.** O cabeçalho do *compose* de dev (que diz que o ficheiro não corre migrações), a razão escrita dos perfis, o comentário do AGR e a contagem de segredos do `.env.example` dizem o que passa a ser verdade.
 - [ ] **Os portões desta superfície verdes:** `python -m supply_chain`, `python -m secrets_inventory` e `python -m scan_secrets`, da pasta `tools/`. Nada muda em `.github/`, no `ci/thresholds.yaml` nem no `../infra/compose/docker-compose.prod.yml` (`git diff --name-only refs/remotes/publico/main`).
 
 ### Detalhes Técnicos
@@ -3013,7 +3013,56 @@ Que uma máquina só com Docker e Python levante a pilha de dev inteira, com a b
 ### Definition of Done
 
 - [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum valor de segredo em ficheiro versionado nem na saída do gerador.
+- [x] Nenhum valor de segredo em ficheiro versionado nem na saída do gerador.
+
+### Verificação dos Critérios de Aceitação
+
+Dez caixas (8 critérios e 2 linhas de DoD): **oito marcadas e duas por marcar** (a 8 e a linha 1
+do DoD, pela mesma razão). Medido no ramo `feature/KAM-264-pilha-de-dev` sobre a base
+`4a12fad5`, a 2026-11-30, em Windows com o Docker Desktop (*compose* v5.5.0). As pilhas correram com
+o nome de projecto `kam264` e `kam264-ensaio`, e desceram com `down -v`.
+
+O instrumento é o `python db/ensaio_pilha_dev.py --espera 300`, que gera o `.env`, levanta a pilha de
+raiz e escreve um relatório só com códigos, nomes e contagens. Saiu com 0 e com os sete blocos a
+`true`. Não corre no CI: o que se mede sem pilha está em `../tools/env_dev/tests/`, que o *gate* 4
+corre.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | A pilha sem perfil fica verde, e o `make up` faz o mesmo | **satisfeito** | Com volumes limpos e o `.env` gerado, o `up --build --detach --wait` sai com **0** e o `python tools/healthz_check.py --retries 8 --delay 1.5 gwy=3000 worker-canal=3025 com=3002 onboarding-web=3003 agr=8000` com **0** (bloco `sem_perfil` do ensaio). O `make up`, corrido num contentor com `make` sobre a mesma árvore e sem `.env`, gerou-o e saiu com **0** | — |
+| 2 | O perfil `consumidores` fica verde, sem reinícios cinco minutos depois | **satisfeito** | O `up` com `--profile consumidores` sai com **0**. Os nove que o `config --services` acrescenta (`idx`, `offboarding-dados`, `onboarding-lote`, `onboarding-provisionamento`, `worker-canal-consumidor`, `-entrada`, `-ponte-agr`, `-ponte-idx` e `-publicador`) ficam `healthy`. 300 s depois, o `RestartCount` dos dezassete contentores é **0**, e só o `migracoes` está parado (bloco `consumidores`) | — |
+| 3 | A base cria-se e migra-se no `up` | **satisfeito** | O serviço `migracoes` (`../db/Dockerfile`) corre o `../db/bootstrap.py` e o Alembic, e sai. O `alembic current` e o `alembic heads` dão **0093**; o primeiro `up` aplicou 93 revisões, e o segundo saiu com 0, repôs os atributos dos dez papéis e aplicou **zero** (bloco `base`). A falha mede-se duas vezes, com o `bootstrap.py` a falhar e com o Alembic a falhar depois de o `bootstrap.py` acabar: o `up` não sai com 0 e nenhum dos dez dependentes arranca (bloco `falha`). Os papéis e as senhas são os que o `bootstrap.py` lê de `../db/ligacao.py`; o *compose* só nomeia as variáveis que entrega ao contentor, para o passo não receber o `.env` inteiro, e o `test_as_senhas_do_passo_sao_as_do_ligacao` falha se essas linhas deixarem de ser as do `ligacao.py` | — |
+| 4 | O `.env.example` cobre o que a pilha pede | **satisfeito** | `../tools/env_dev/tests/test_cobertura.py`: o `test_cobre_o_que_a_pilha_pede` compara-o com a interpolação do *compose*, com o `VARIAVEL_DA_SENHA` do `ligacao.py` e com os `obrigatorio_em: dev` do inventário. O `test_canario_tirar_uma_variavel_falha` tira cada variável pedida, uma a uma, e exige que seja ela a nomeada | — |
+| 5 | O gerador local do `.env` | **satisfeito** | `python tools/env_dev/gerar.py`. Um `.env` que já exista só cresce no fim, o que o `test_gerar.py` mede octeto a octeto, também com BOM, CRLF, linhas repetidas e linhas que não se seguem. Nenhum valor sai na saída (`test_nenhum_valor_sai_na_saida`). O prefixo `ensaio-` confere-se com o literal do `tools/meta-sim`. O bloco `formas` do ensaio passa cada valor com forma pelo validador do serviço, dentro da imagem dele, com a `pepper_contact_hmac` e a `kek_contact_dek` incluídas; e o `formas_mordem` mede que o *placeholder* não passa nenhum | — |
+| 6 | Os valores do `.env.example` continuam a não servir | **satisfeito** | Bloco `copia_crua`: com a cópia crua, o `up` não sai com 0, o COM sai com **2** e `SegredoMalFormadoError` no registo, e o `onboarding-web` com **1** e `ChaveMalFormadaError`, sem o nome do segredo. O `.env.example` e o comentário do *compose* dizem-no. Sobre a cópia crua, o gerador sai com 1 e nomeia as 31 variáveis | — |
+| 7 | Os comentários acompanham | **satisfeito** | O cabeçalho do *compose* de dev, a razão dos perfis (hoje o tamanho da pilha), o comentário do AGR e o texto dos segredos no `.env.example`, que deixa de trazer uma contagem. Acertados também os documentos que diziam o estado antigo: `../README.md`, `../infra/README.md`, `../db/migrations/README.md`, `../docs/eventos.md`, `../docs/supply-chain.md` e `../docs/agr.md` | — |
+| 8 | Os portões desta superfície verdes, e nada muda nos ficheiros proibidos | **parcial** | `python -m supply_chain check`: conforme, menos o `cosign-sem-binario`, que é da máquina e o *gate* 11 do CI não tem. `python -m scan_secrets --root .. tree`: limpo. `.github/`, `ci/thresholds.yaml` e o *compose* de prod sem diferença. **O `python -m secrets_inventory` não fica verde, e já não ficava na base**: sem `--root` não encontra o inventário, e com ele sai com 1 e **180** erros de `uso`, os mesmos 180 na `4a12fad5` (conjuntos iguais, medido linha a linha). Nenhum é deste ticket. Os alvos `esquema` e `cobertura` saem com 0, e a suite da ferramenta passa. Nenhum *gate* corre o alvo `uso` | A coordenação: decidir se o alvo `uso` se limpa num ticket ou se o critério se lê por `esquema` e `cobertura` |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição registados | **parcial** | A tabela acima, com o critério 8 por fechar | O do critério 8 |
+| 2 | Nenhum valor de segredo em ficheiro versionado nem na saída do gerador | **satisfeito** | `python -m scan_secrets --root .. tree`: limpo; `test_nenhum_valor_sai_na_saida`, e `test_um_env_que_nao_e_utf8_nao_se_toca`, que prende a mensagem de um ficheiro ilegível | — |
+
+#### O que a pilha mostrou e o bloco não dizia
+
+- **A imagem do AGR não arrancava em ambiente nenhum.** O `llm/aliases.py` e o `llm/precos.py` importam o
+  `kamba_yaml` e lêem `llm/` no arranque desde o KAM-030, e a imagem não trazia nem um nem outro: o
+  processo saía com `ModuleNotFoundError` depois da `toollayer_pronta`. A suite não o via, porque corre
+  com `tools/` à vista. O `../services/agr/Dockerfile` passa a copiá-los, sem mais nada, e o
+  `services/agr/tests/test_imagem.py` lê os `COPY` da última fase. Entra aqui porque sem isso o critério 1
+  não fecha. É a imagem de `prod`, e o *compose* de prod não muda.
+- **A sonda do Postgres dava verde durante o `initdb`.** O `pg_isready` pelo *socket* responde ao servidor
+  temporário, e o `migracoes` entrava nessa janela. Passa a TCP no *compose* de dev; os de *staging* e de
+  prod têm a forma antiga e não têm passo nenhum à espera dela.
+- **Revisão adversarial** (subagente independente, sobre a `bcd6943d`): dezassete achados. Um P1 (a lista
+  fechada do `test_arvore_yaml.py` sem o `migracoes`) e três formas de o gerador mudar um valor existente,
+  que passou a só acrescentar; corrigidos, com ensaio, e o ensaio da pilha repetido depois deles. O A16
+  (o gerador exige a forma mais estreita dos validadores) fica como decisão, escrita no cabeçalho do
+  `gerar.py`; o A17 é o critério 8. A segunda lista fechada do `supply_chain` (as
+  contagens do `test_canario_e_cli.py`) apanhou-a o *gate* 4 do PR, porque a suite excede o tempo
+  nesta máquina.
 
 ### Handoff para Claude Code
 
@@ -3436,3 +3485,4 @@ Testes: o circuito duas vezes, um elo cortado por troço, a declaração morta, 
 | 1.41 | Novembro 2026 | **KAM-261 e KAM-262** acrescentados, credores do KAM-074, abertos pela coordenação do lote 25 pela decisão do fundador de 2026-11-27 sobre a revisão adversarial do KAM-259. O primeiro endurece o portão do *break-glass* e verifica-o num *host*. O segundo desenha, para o fundador decidir, o que a sessão pode fazer além da *shell*. O `Bloqueia` do KAM-259 e do KAM-077 ganha as arestas recíprocas. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Coordenação do lote 25 |
 | 1.42 | Novembro 2026 | **KAM-262 entregue.** O bloco tem as opções que foram ao fundador e a decisão dele de 2026-11-27: a opção 3, com as acções por perfil de chave (leitura e reinício para as chaves de operação, só a entrada num contentor para a do revisor) e uma linha por acção no `audit_log`. As sete caixas estão marcadas com evidência. **KAM-263** acrescentado, credor do KAM-074, com a implementação e a migração da acção nova. O `Bloqueia` do KAM-259 e do KAM-262 ganha a aresta recíproca. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.43 | Novembro 2026 | **KAM-264 a KAM-268** acrescentados: o ambiente ponta a ponta de dev, pedido pelo fundador à coordenação, que o abre em tickets a 2026-11-30 e não o implementa aqui. O KAM-264 põe a pilha de dev verde, com a base migrada; o KAM-265 leva o Graph falso ao *compose* e recusa a base configurada fora de `dev`; o KAM-266 é a semente; o KAM-267 é o pagamento por confirmação manual, com a forma da transição, da cobrança e da referência por decidir pelo fundador; o KAM-268 é o comando que corre o circuito, e não substitui o KAM-108. O `Bloqueia` do KAM-187 ganha a aresta recíproca. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
+| 1.44 | Novembro 2026 | **KAM-264 entregue**, menos a caixa do `secrets_inventory`. A pilha de dev levanta-se de raiz com a base migrada (o serviço `migracoes`), com um `.env` gerado pelo `../tools/env_dev/gerar.py`, e o perfil `consumidores` fica verde. A imagem do AGR ganha o que lê no arranque e não trazia. | Equipa KAMBÁ |

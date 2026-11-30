@@ -48,7 +48,7 @@ ARG KAMBA_COMMIT_SHA=unknown
 ENV HOST=0.0.0.0 \
     PORT=8000 \
     KAMBA_COMMIT_SHA=${KAMBA_COMMIT_SHA} \
-    PYTHONPATH=/app/libs/py-core/src:/app/services/agr/src \
+    PYTHONPATH=/app/libs/py-core/src:/app/services/agr/src:/app/tools \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 COPY --from=deps /install /usr/local
@@ -68,6 +68,14 @@ COPY registry registry
 # pastas que o AGR le — a de categorias e do COM, pelo modulo gerado.
 COPY policy/lexico policy/lexico
 COPY policy/alegacoes policy/alegacoes
+# Os aliases e os precos do gateway de LLM (KAM-030), e o leitor de YAML com que o
+# `llm/aliases.py` e o `llm/precos.py` os leem **no arranque**. Ate ao KAM-264 nem
+# um nem outro estavam na imagem, e o processo saia com `ModuleNotFoundError`
+# depois da `toollayer_pronta`, em qualquer ambiente: so a suite, que tem `tools/`
+# no `PYTHONPATH`, os encontrava. Os dois ficheiros, e nao a pasta: o
+# `litellm.config.yaml` e do proxy.
+COPY llm/aliases.yaml llm/precos.yaml llm/
+COPY tools/kamba_yaml.py tools/kamba_yaml.py
 # `nobody` existe na imagem base; nao se cria utilizador para nao fixar um UID
 # que a infraestrutura do KAM-075 possa querer escolher.
 USER nobody

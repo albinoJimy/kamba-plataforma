@@ -19,10 +19,20 @@
 #    um servico precisa de escrever esta declarado em `volumes:` ou `tmpfs:`.
 #    `make supply-chain` falha se alguma das duas coisas deixar de ser verdade.
 #
+# 5. **A base cria-se e migra-se no `up`** (KAM-264). O servico `migracoes` corre o
+#    `db/bootstrap.py` e o Alembic ate a cabeca, e sai; os servicos que abrem a
+#    base esperam que ele saia com 0, e nao arrancam se ele falhar. E so aqui: em
+#    staging e em producao as migracoes correm fora da pilha.
+#
 # O que este ficheiro NAO faz, por desenho: nao verifica assinaturas — nenhuma
-# destas imagens tem assinatura cosign apurada (ver o inventario) —, nao cria
-# tabelas nem corre migracoes (KAM-003), e nao e a definicao de staging nem de
-# producao (KAM-075, KAM-076).
+# destas imagens tem assinatura cosign apurada (ver o inventario) —, e nao e a
+# definicao de staging nem de producao (KAM-075, KAM-076).
+#
+# O `.env` gera-se com `python tools/env_dev/gerar.py` (o `make bootstrap`
+# chama-o). Uma copia crua do `.env.example` nao levanta a pilha, de proposito: o
+# `com` sai com 2 (`SegredoMalFormadoError`) e o `onboarding-web` com 1
+# (`ChaveMalFormadaError`). O registo leva a classe do erro e nao o nome do
+# segredo; quem nomeia a variavel mal formada e o gerador.
 
 name: kamba-dev
 
@@ -94,7 +104,11 @@ services:
     networks:
       - data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kamba} -d ${POSTGRES_DB:-kamba_platform}"]
+      # Por TCP, e nao pelo *socket* (KAM-264): no primeiro arranque do volume, a
+      # imagem corre o `initdb` num servidor temporario que so escuta no *socket*, e
+      # o `pg_isready` sem `-h` ja o dava por saudavel. O `migracoes` entrava nessa
+      # janela e saia com «Can't create a connection» — medido a 2026-11-30.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-kamba} -d ${POSTGRES_DB:-kamba_platform}"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -146,6 +160,51 @@ services:
       start_period: 10s
     logging: *logging
 
+  migracoes:
+    # KAM-264. O passo da base: corre uma vez por `up`, e um segundo `up` sobre a
+    # mesma base repoe os papeis e nao aplica revisao nenhuma.
+    build:
+      context: ../..
+      dockerfile: db/Dockerfile
+    # Um passo que sai nao se reinicia: com `unless-stopped`, um erro de migracao
+    # era um ciclo, e o `up --wait` nao acabava.
+    restart: "no"
+    read_only: true
+    user: "nobody"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    environment:
+      KAMBA_DB_HOST: postgres
+      KAMBA_DB_PORT: "5432"
+      KAMBA_DB_NAME: ${KAMBA_DB_NAME:-kamba_platform}
+      # O admin da instancia. So o `bootstrap.py` o usa, e nenhum servico o tem.
+      POSTGRES_USER: ${POSTGRES_USER:-kamba}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      # Quem diz que papeis existem, e que senha e de qual, e o `db/ligacao.py`, que
+      # o `bootstrap.py` percorre. O compose so as passa, uma a uma, para o passo
+      # nao receber o `.env` inteiro; o `tools/env_dev/tests` falha se estas
+      # linhas deixarem de ser as do `ligacao.py`.
+      KAMBA_SECRET_DB_MIGRATOR_PASSWORD: ${KAMBA_SECRET_DB_MIGRATOR_PASSWORD:?defina-o no .env}
+      KAMBA_SECRET_DB_APP_PASSWORD: ${KAMBA_SECRET_DB_APP_PASSWORD:?defina-o no .env}
+      KAMBA_SECRET_DB_BATCH_PASSWORD: ${KAMBA_SECRET_DB_BATCH_PASSWORD:?defina-o no .env}
+      KAMBA_SECRET_DB_RESOLVER_PASSWORD: ${KAMBA_SECRET_DB_RESOLVER_PASSWORD:?defina-o no .env}
+      KAMBA_SECRET_DB_IDENTITY_PASSWORD: ${KAMBA_SECRET_DB_IDENTITY_PASSWORD:?defina-o no .env}
+      KAMBA_SECRET_DB_AUDIT_PASSWORD: ${KAMBA_SECRET_DB_AUDIT_PASSWORD:?defina-o no .env}
+      KAMBA_SECRET_DB_AGR_PASSWORD: ${KAMBA_SECRET_DB_AGR_PASSWORD:?defina-o no .env}
+      KAMBA_SECRET_DB_PAY_HOOKS_PASSWORD: ${KAMBA_SECRET_DB_PAY_HOOKS_PASSWORD:?defina-o no .env}
+      KAMBA_SECRET_DB_PAY_PASSWORD: ${KAMBA_SECRET_DB_PAY_PASSWORD:?defina-o no .env}
+      KAMBA_SECRET_DB_BREAKGLASS_PASSWORD: ${KAMBA_SECRET_DB_BREAKGLASS_PASSWORD:?defina-o no .env}
+    networks:
+      - data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *logging
+
   # -------------------------------------------------------------- servicos
   gwy:
     <<: *service-defaults
@@ -157,6 +216,14 @@ services:
     environment:
       <<: *service-env
       PORT: "3000"
+      # KAM-264: o que o `server.ts` exige no arranque — a fila, o ambiente do
+      # cofre e os dois segredos da Meta. O `ensaio-` no inicio do App Secret e o
+      # que o `tools/meta-sim` exige para assinar, e e o gerador que o poe.
+      KAMBA_QUEUE_URL: redis://queue:6379
+      KAMBA_AMBIENTE: dev
+      KAMBA_SECRET_META_APP_SECRET: ${KAMBA_SECRET_META_APP_SECRET:?defina-o no .env}
+      KAMBA_SECRET_META_APP_SECRET_ANTERIOR: ${KAMBA_SECRET_META_APP_SECRET_ANTERIOR:-}
+      KAMBA_SECRET_META_VERIFY_TOKEN: ${KAMBA_SECRET_META_VERIFY_TOKEN:?defina-o no .env}
     healthcheck:
       # O Node 24 tem `fetch` nativo: a sonda nao precisa de curl na imagem.
       test:
@@ -187,19 +254,16 @@ services:
   # Os mesmos quatro processos de producao e *staging*, com a mesma imagem e o
   # mesmo `command:`. O `server.ts` saiu daqui como saiu de la.
   #
-  # **Um corre sempre, e tres so com `--profile consumidores`.** A razao nao e
-  # o `make smoke` — o `HEALTHZ_TARGETS` acrescenta-se, e o do *shim* esta la —:
-  # e que **este compose nao corre migracoes** (cabecalho deste ficheiro), e o
-  # `entrada.ts`, o `publicador.ts` e o `consumidor.ts` abrem a base **no
-  # arranque** — o `entrada.ts` corre a guarda do ADR-011 contra `channels`, o
-  # `consumidor.ts` le `evt_subscricoes` antes de aceitar trabalho. Numa base
-  # vazia saem com erro e o `make up --wait` nunca fica verde. O `agr_shim.ts`
-  # nao abre ligacao nenhuma, e por isso arranca sempre. E a mesma razao com que
-  # o `docs/eventos.md` §6 deixou o publicador fora deste ficheiro.
+  # **Um corre sempre, e tres so com `--profile consumidores`.** Ate ao KAM-264 a
+  # razao era a base: este compose nao a migrava, e o `entrada.ts`, o
+  # `publicador.ts` e o `consumidor.ts` abrem-na **no arranque** e saiam com erro
+  # numa base vazia. Hoje o `migracoes` migra-a, e a razao do perfil e o tamanho
+  # da pilha: sem ele ficam os servicos que o `make smoke` sonda
+  # (`HEALTHZ_TARGETS`), e os nove do perfil so fazem falta a quem segue uma
+  # mensagem, um evento ou um lote de ponta a ponta.
   #
-  # Com a base migrada (`python db/bootstrap.py`, `alembic upgrade head`):
-  #
-  #   docker compose -f infra/compose/docker-compose.dev.yml --profile consumidores up -d
+  #   docker compose --env-file .env -f infra/compose/docker-compose.dev.yml \
+  #     --profile consumidores up --build --detach --wait
   #
   # Os segredos dos tres sao `:-` e nao `:?`, de proposito: o compose interpola
   # o ficheiro **inteiro**, tambem os servicos fora do perfil, e um `:?` partia
@@ -281,6 +345,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migracoes:
+        condition: service_completed_successfully
       queue:
         condition: service_healthy
 
@@ -318,6 +384,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migracoes:
+        condition: service_completed_successfully
       queue:
         condition: service_healthy
 
@@ -372,15 +440,15 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migracoes:
+        condition: service_completed_successfully
       queue:
         condition: service_healthy
 
   # KAM-194. As duas pontes e o `idx` tambem ficam atras de
-  # `--profile consumidores`, e por razoes diferentes: a ponte nao abre a base,
-  # mas so tem trabalho quando o `publicador.ts` enche as particoes, e ele esta
-  # no perfil; o `idx` exige as duas senhas da base no arranque e escreve no
-  # `idx.search_doc`, que so existe com a base migrada. Os segredos sao `:-`
-  # pela razao escrita acima.
+  # `--profile consumidores`: so tem trabalho quando o `publicador.ts` enche as
+  # particoes, e ele esta no perfil. Os segredos sao `:-` pela razao escrita
+  # acima.
   worker-canal-ponte-idx:
     <<: *service-defaults
     profiles: ["consumidores"]
@@ -477,10 +545,9 @@ services:
       # a mao, e o `healthcheck` interno le `PORT` precisamente para nao assumir.
       PORT: "8000"
       KAMBA_COMMIT_SHA: ${KAMBA_COMMIT_SHA:-unknown}
-      # KAM-025. O segredo e o **unico** que o arranque exige: sem ele o
-      # processo sai com 2 (`cofre_indisponivel`) e a sonda nunca fica verde.
-      # As variaveis da base sao lidas na primeira ligacao, nao no arranque,
-      # porque o AGR tem de poder servir `/healthz` com a base em baixo.
+      # KAM-025 e KAM-178. O arranque exige os dois segredos internos, e as duas
+      # senhas da base mais abaixo: sem um dos segredos o processo sai com 2
+      # (`cofre_indisponivel`) e a sonda nunca fica verde.
       KAMBA_ENV: dev
       KAMBA_SECRET_AGR_INTERNAL_TOKEN: ${KAMBA_SECRET_AGR_INTERNAL_TOKEN:?defina-o no .env}
       # KAM-178. O AGR **apresenta** a credencial da API interna do COM; o COM
@@ -512,7 +579,12 @@ services:
       KAMBA_DB_HOST: postgres
       KAMBA_DB_PORT: "5432"
       KAMBA_DB_NAME: ${KAMBA_DB_NAME:-kamba_platform}
+      # KAM-264: **o arranque abre a base.** Liga o *checkpointer* como `kamba_agr`
+      # (KAM-026, saida 4 sem esta senha) e confere os privilegios do `kamba_app`
+      # na `platform.tool_audit` e na `dat.llm_call_log`, que so existem com a base
+      # migrada. E por isso que espera pelo `migracoes`.
       KAMBA_SECRET_DB_APP_PASSWORD: ${KAMBA_SECRET_DB_APP_PASSWORD:?defina-o no .env}
+      KAMBA_SECRET_DB_AGR_PASSWORD: ${KAMBA_SECRET_DB_AGR_PASSWORD:?defina-o no .env}
     healthcheck:
       # `urllib` da biblioteca padrao: a sonda nao precisa de curl na imagem.
       test:
@@ -545,6 +617,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migracoes:
+        condition: service_completed_successfully
       queue:
         condition: service_healthy
 
@@ -591,6 +665,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migracoes:
+        condition: service_completed_successfully
 
   # KAM-218. As fases de dados do off-boarding — `python -m kamba_core.offboarding`
   # — com a imagem do AGR, que ja traz o `kamba_core` e o `pg8000`: a exportacao,
@@ -652,6 +728,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migracoes:
+        condition: service_completed_successfully
 
   com:
     <<: *service-defaults
@@ -711,6 +789,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migracoes:
+        condition: service_completed_successfully
 
   onboarding-web:
     <<: *service-defaults
@@ -726,8 +806,8 @@ services:
       # o `server.ts` sai no arranque (o `exigir` do `KAMBA_AMBIENTE` e o
       # `Secrets.arrancar`). Ate aqui o servico nao subia pelo compose. Os dois
       # *pepper* e a assinatura sao `base64` de 32 octetos (`openssl rand
-      # -base64 32`), e um valor mal formado faz o processo sair e nomear o
-      # segredo.
+      # -base64 32`), e um valor mal formado faz o processo sair com 1 e a
+      # classe do erro no registo (`ChaveMalFormadaError`), sem o nome do segredo.
       KAMBA_AMBIENTE: dev
       KAMBA_SECRET_PEPPER_ONBOARDING_IDENT: ${KAMBA_SECRET_PEPPER_ONBOARDING_IDENT:?defina-o no .env}
       KAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA: ${KAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA:?defina-o no .env}
@@ -745,7 +825,9 @@ services:
       KAMBA_AGR_URL: ${KAMBA_AGR_URL:-http://agr:8000}
       KAMBA_SECRET_AGR_PAINEL_TOKEN: ${KAMBA_SECRET_AGR_PAINEL_TOKEN:-}
       # KAM-243: o STO da foto do dono pelo painel. Em `dev` e opcional: sem as
-      # duas chaves, o `POST /painel/foto` responde 503 e o arranque di-lo.
+      # duas chaves, o `POST /painel/foto` responde 503 e o arranque di-lo. Com as
+      # que o gerador escreve (KAM-264) a foto monta-se, e o envio falha por nao
+      # haver `seaweedfs` nesta pilha.
       KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:-http://seaweedfs:8333}
       KAMBA_STORAGE_BUCKET: ${KAMBA_STORAGE_BUCKET:-kamba-dev}
       KAMBA_STORAGE_REGION: ${KAMBA_STORAGE_REGION:-ao-luanda-1}
@@ -768,6 +850,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migracoes:
+        condition: service_completed_successfully
     healthcheck:
       # O Node 24 tem `fetch` nativo: a sonda nao precisa de curl na imagem.
       test:
@@ -786,7 +870,7 @@ services:
       - "127.0.0.1:${ONBOARDING_WEB_PORT:-3003}:3003"
 
   # O processo de lote do onboarding (KAM-198). Atras do perfil `consumidores`,
-  # como os processos do `worker-canal`: so faz sentido com a base migrada.
+  # como os processos do `worker-canal`.
   onboarding-lote:
     <<: *service-defaults
     profiles: ["consumidores"]
@@ -825,6 +909,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migracoes:
+        condition: service_completed_successfully
       queue:
         condition: service_healthy
 
@@ -872,6 +958,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migracoes:
+        condition: service_completed_successfully
       queue:
         condition: service_healthy
 

@@ -1,0 +1,11 @@
+# Lista de saidas da imagem de `db/Dockerfile` — KAM-067 criterio 9; KAM-264.
+#
+# Negado por omissao: o que nao esta em `destinos` nao sai.
+#
+# **Vazia**: a imagem corre o `bootstrap.py` e o Alembic contra o PostgreSQL da
+# pilha de desenvolvimento, e mais nada. A lista do servico do compose que a usa e
+# a `infra/egress/migracoes.yaml`.
+version: 1
+servico: db
+por_omissao: negar
+destinos: []

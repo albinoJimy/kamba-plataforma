@@ -27,7 +27,7 @@ desktop.ini
 .idea/
 .vscode/
 
-# Ambiente local: copia de .env.example com valores reais.
+# Ambiente local: o tools/env_dev/gerar.py escreve-o, com valores locais.
 .env
 .env.local
 
