@@ -2970,7 +2970,7 @@ O `../infra/compose/docker-compose.dev.yml` constrói, mas não fica de pé. A c
 - **O AGR não recebe a senha do *checkpointer*.** Falta-lhe `KAMBA_SECRET_DB_AGR_PASSWORD`, e sem ela sai com 4. O comentário do *compose* diz que o segredo interno é o único que o arranque exige, e isso já não é verdade. O AGR confere também privilégios em `platform.tool_audit` e em `dat.llm_call_log`, e por isso precisa da base migrada.
 - **A base não migra sozinha.** Os papéis vêm do `../db/bootstrap.py` e o Alembic corre à parte. O Postgres de dev não publica porta, e nenhuma imagem traz o Alembic e a pasta `../db/`. É por isso que nove processos estão atrás de `--profile consumidores`.
 - **O `.env.example` está incompleto.** O `../db/bootstrap.py` lê dez senhas de papel (`../db/ligacao.py`), e faltam ao `.env.example` as de `MIGRATOR`, `BATCH`, `RESOLVER`, `IDENTITY` e `AUDIT`. Faltam ainda `KAMBA_SECRET_KEK_CONTACT_DEK`, `KAMBA_SECRET_KEK_TOKEN_CLIENTE`, `KAMBA_DB_NAME` e três segredos que o inventário dá por obrigatórios em `dev` (`storage_access_key_id`, `storage_secret_access_key`, `offboarding_certificate_key`).
-- **Os valores `mude-me-localmente` não servem onde o segredo tem forma**, e é de propósito: o COM e o `onboarding-web` saem com 2. O `make bootstrap` copia o `.env.example` e não gera valores, pelo que ninguém chega a uma pilha verde sem escrever à mão cada `<kid>:<base64 de 32 octetos>`. O `pepper_contact_hmac` e a `kek_contact_dek` não se validam no arranque de `dev`: um valor sem forma só rebenta na primeira mensagem.
+- **Os valores `mude-me-localmente` não servem onde o segredo tem forma**, e é de propósito: o COM sai com 2 (`SegredoMalFormadoError`) e o `onboarding-web` com 1 (`ChaveMalFormadaError`), medido nas imagens pela revisão deste PR. O registo leva a classe do erro e não o nome do segredo, ao contrário do que dizem o `.env.example` e o comentário do *compose*. O `make bootstrap` copia o `.env.example` e não gera valores, pelo que ninguém chega a uma pilha verde sem escrever à mão cada `<kid>:<base64 de 32 octetos>`. O `pepper_contact_hmac` e a `kek_contact_dek` não se validam no arranque de `dev`: um valor sem forma só rebenta na primeira mensagem.
 
 ### Objectivo
 
@@ -2990,7 +2990,7 @@ Que uma máquina só com Docker e Python levante a pilha de dev inteira, com a b
   - Não altera um valor que já lá esteja e não imprime nenhum.
   - O `KAMBA_SECRET_META_APP_SECRET` começa por `ensaio-`, que é o que o `tools/meta-sim` exige para assinar.
   - Cada valor que tem forma passa pelo validador do serviço que o lê, incluindo os que o arranque de `dev` não valida.
-- [ ] **Os valores do `.env.example` continuam a não servir.** Com a cópia crua do `.env.example`, o COM e o `onboarding-web` continuam a sair com 2 e a nomear o segredo.
+- [ ] **Os valores do `.env.example` continuam a não servir.** Com a cópia crua do `.env.example`, o COM continua a sair com 2 e o `onboarding-web` com 1, com a classe do erro no registo. O `.env.example` e o comentário do *compose* passam a dizer isso, e quem nomeia a variável mal formada é o gerador.
 - [ ] **Os comentários acompanham.** O cabeçalho do *compose* de dev (que diz que o ficheiro não corre migrações), a razão escrita dos perfis, o comentário do AGR e a contagem de segredos do `.env.example` dizem o que passa a ser verdade.
 - [ ] **Os portões desta superfície verdes:** `python -m supply_chain`, `python -m secrets_inventory` e `python -m scan_secrets`, da pasta `tools/`. Nada muda em `.github/`, no `ci/thresholds.yaml` nem no `../infra/compose/docker-compose.prod.yml` (`git diff --name-only refs/remotes/publico/main`).
 
@@ -3071,6 +3071,8 @@ Que, em `dev`, a resposta do AGR chegue ao Graph falso pela rede do *compose*, q
 - **Componentes:** o `tools/meta-sim`, o `worker-canal` (só o `consumidor.ts`), o *compose* de dev.
 - **Esquema:** nenhum.
 - **A recusa fica onde o ambiente se lê** (`ambienteDoOutbound`), e não no `ClienteDaGraph`, que serve também os ensaios.
+- **Onde o Graph falso se lê.** Um contentor só em redes internas não publica portas (medido no `postgres` deste *compose*). O Graph falso fica também numa rede que publique em `127.0.0.1`, ou o registo lê-se por `docker exec`. O consumidor não entra nessa rede.
+- **O código novo do simulador** entra na cobertura do estrato `restante`, com ensaios, sem mexer no `ci/thresholds.yaml`.
 - **O segredo do simulador.** O `exigirSegredoDeEnsaio` recusa um segredo que não comece por `ensaio-`, ou que seja igual a um `KAMBA_SECRET_*` do ambiente do próprio simulador. O contentor do simulador não recebe o `.env`.
 - **Fora do âmbito:** a descarga de média (`entrada.ts`, que em dev arranca sem ela, por não haver armazenamento) e o `GraphHttp` do *onboarding*, cuja base o processo de lote fixa. Ficam ditos e não mudam.
 
@@ -3124,6 +3126,7 @@ Não há semente de dev. As receitas que existem servem outra coisa: o `../db/te
 - **O canal em `ativo`** em `platform.tenant_channels` (a omissão é `pendente`), com `phone_number_id`, `origem` e vertical que a guarda do ADR-011 aceite.
 - **A credencial do canal.** A `token_ref` aponta para um criptograma no cofre. Em `dev`, é a variável `KAMBA_SECRET_META_CLIENT_TOKEN__<instância>`. O criptograma liga-se ao UUID do tenant e à `kek_token_cliente`. O *compose* de dev não passa essa variável ao consumidor, e sem ela o desfecho é `sem_credencial`, consumido sem repetir.
 - **O *entitlement* do módulo `vendedor`**, sem o `concierge`, que deixa a resposta em rascunho. O `manual_max_minor` tem de estar declarado, senão criar a encomenda recusa com `LIMIT_EXCEEDED`.
+- **O nível de confiança.** O *trigger* `payment_charges_dentro_do_tecto` (revisão `0065`) recusa a cobrança de um tenant sem linha em `platform.trust_level`, e essa linha só nasce com o caso de *onboarding* e o `kyc_check` em K1. A receita é a função `confianca` do `../db/tests/factories.py`.
 - **O catálogo** em `platform.offer_terms`, com preço `fixo` e stock. A publicação pela rota do COM passa pelo *screening*, que sem LLM responde `condicional`.
 - **O índice.** O `idx.search_doc` enche-se por eventos `catalog.product_changed`, pelo publicador, a ponte e o IDX, que estão no perfil `consumidores`.
 
@@ -3139,15 +3142,16 @@ Que um comando deixe a base de dev com uma loja fictícia que recebe mensagens, 
 - [ ] **O *token* cifra-se aqui.** O criptograma produz-se na semente, com a `kek_token_cliente` do `.env` gerado, e chega ao consumidor pela variável da instância. Um ensaio prova que o `clienteDaGraphPorCanal` o abre. O bloco diz como o consumidor o recebe depois de semeado, e nenhum valor fica versionado.
 - [ ] **O índice enche-se pelo caminho real.** Depois da semente, cada oferta publicada tem a sua linha no `idx.search_doc`, escrita pelo IDX a partir do `catalog.product_changed`, e não por um `INSERT` da semente.
 - [ ] **O Piloto não se contorna.** A guarda do ADR-011 (`KAMBA_FASE=piloto`) arranca verde com a semente aplicada, e a semente não desliga gatilho, RLS nem restrição nenhuma.
-- [ ] **O que o pagamento precisa também se semeia:** a conta de pagamento, um confirmador que não é o cliente, e os limites manuais. Assim o KAM-267 não escreve dados de loja.
-- [ ] **Só dados fictícios.** Telefones da série 999, nomes inventados, sem NIF nem IBAN. O varrimento do *gate* 7 fica verde, e nada muda em `.github/`, no `ci/thresholds.yaml` nem no `../infra/compose/docker-compose.prod.yml`.
+- [ ] **O que o pagamento precisa também se semeia:** a conta de pagamento, o nível de confiança com K1, um confirmador que não é o cliente, e os quatro limites manuais (`manual_max_minor`, `manual_daily_max_minor`, `manual_max_por_contacto_24h` e `manual_dupla_acima_minor`). Uma cobrança de uma encomenda do tenant semeado insere-se, e um ensaio prova-o. Assim o KAM-267 não escreve dados de loja.
+- [ ] **Só dados fictícios.** Telefones da série 999, nomes inventados, sem NIF nem IBAN. As colunas cifradas do caso de *onboarding* que a base obriga a encher levam octetos inventados, e nunca um NIF cifrado. O varrimento do *gate* 7 fica verde, e nada muda em `.github/`, no `ci/thresholds.yaml` nem no `../infra/compose/docker-compose.prod.yml`.
 
 ### Detalhes Técnicos
 
 - **Componentes:** um comando novo em `tools/` ou em `db/`, o *compose* de dev (a variável da instância no consumidor), a cifra do `packages/core-ts`.
 - **Esquema:** nenhum. Se faltar uma coluna, o ticket pára e pede vaga de migração.
 - **Forma a medir na implementação** (NÃO VERIFICADO): se os *entitlements*, os destinos de transferência e a conta bloqueiam mais alguma ferramenta do turno; se a publicação se faz pelas rotas do COM ou pela receita do `../db/ensaio_idx.py`. A escolha fica no bloco, com a razão.
-- **O UUID do tenant de dev** pode ser fixo, porque a instância da variável deriva dele. Se for, é um valor de dev e a semente recusa usá-lo fora de `dev`.
+- **A instância da `token_ref` é fixa e escrita no *compose***, porque ele só interpola nomes que lá estão, e o nome da variável deriva dela. Se a instância for o UUID do tenant, esse UUID é fixo, é um valor de dev, e a semente recusa usá-lo fora de `dev`.
+- **Onde vive o código**, sem mexer no `ci/thresholds.yaml`: em `db/` (excluído da medição), ou em `tools/` com ensaios que cheguem ao estrato `restante`.
 - **Fora do âmbito:** várias lojas, a vertical Serviços, o *onboarding* pelo `onboarding-web`.
 
 ### Testes Requeridos
@@ -3196,11 +3200,13 @@ Quarto dos cinco tickets do ambiente ponta a ponta de dev (KAM-264 a KAM-268).
 Entre a encomenda criada e a encomenda paga, o caminho está partido em quatro sítios (**CONFIRMADO** por leitura na `cb7ee4f2`):
 
 1. **Ninguém passa a encomenda a `aguarda_pagamento`.** O `createOrder` deixa-a em `criada`. A rota `/internal/transition` aceita a transição, e nenhum serviço a chama. Sem ela, um `payment.*` é adiado e acaba na DLQ.
-2. **Ninguém cria a cobrança da encomenda nem emite a referência.** O `payment.reference_issued` tem contrato, e a função SQL do *ledger* emite-o, mas só o *billing* da plataforma tem código que o peça. O `charge.requested` não tem contrato nem está no dicionário.
+2. **Ninguém cria a cobrança da encomenda nem emite a referência.** O `payment.reference_issued` tem contrato, e a função SQL do *ledger* emite-o a partir do facto `referencia_emitida`. Só o *billing* da plataforma escreve esse facto, e só em cobranças de ciclo, que não têm encomenda e não produzem o evento. O `charge.requested` não tem contrato nem está no dicionário.
 3. **Ninguém corre a confirmação manual.** As funções `manual_declarar` e `manual_confirmar` da revisão `0032` existem, e o TypeScript tem só as cadeias SQL. Nenhuma rota, comando ou consumidor as executa, e nenhum serviço instancia um `PaymentProvider`.
 4. **O consumidor de pagamentos do COM não está em *compose* nenhum**, e nenhuma migração semeia a subscrição dele. O dicionário propõe o nome `com_pagamentos` e diz que a linha é configuração de implantação, por ambiente. Sem a linha, o processo recusa arrancar.
 
 **Os pontos 1 e 2 mexem no desenho, e o canon não escolhe.** O `../docs/tecnica/03` (§6.2 e §12) põe o COM a emitir `charge.requested`. O `../docs/tecnica/06` §5 põe o PAY a emitir `payment.reference_issued`, que o COM consome para `aguarda_pagamento`. O `../docs/tecnica/04` §4.1 põe o AGR a chamar o PAY. A dívida 37 regista a divergência entre o primeiro e o segundo, e o bloco do KAM-055 já devolveu ao fundador quem consome o evento. Não há `services/pay/` (dívida 148).
+
+**A base já fixa uma parte.** Na via manual, uma cobrança só chega a `pendente_confirmacao` a partir de `emitida`, e só chega a `emitida` pelo facto `referencia_emitida` (`next_state`, revisão `0032`). Esse facto emite o `payment.reference_issued` quando há encomenda (revisão `0035`). O `ManualProvider` declara que não emite referência (`refMaxLen: 0`), e o evento leva então a identidade da cobrança no lugar dela. O que fica em aberto é quem escreve a cobrança e o facto, e quem passa a encomenda a `aguarda_pagamento`.
 
 ### Objectivo
 
@@ -3210,10 +3216,10 @@ Que, em `dev`, uma encomenda criada pelo Vendedor chegue a `paga` por uma confir
 
 - [ ] **O consumidor está no *compose* de dev**, no perfil `consumidores`, com a imagem do COM e o `command:` próprio, e fica saudável no `up --wait`. O modo `reembolsos` fica de fora.
 - [ ] **A subscrição está semeada em `dev`**, pela semente ou pelo passo da base, e não por migração: `com_pagamentos`, para `payment.confirmed` e `payment.manual_confirmed`, activa e com `exige_ordem`. Apagada a linha, o processo recusa arrancar, e um ensaio prova-o.
-- [ ] **A forma vai ao fundador pela coordenação, antes de qualquer código dos dois critérios seguintes.** O executor mede e devolve as opções para a transição `criada → aguarda_pagamento`, para a cobrança e para a referência. A resposta fica escrita no bloco. Sem ela, este critério e os dois seguintes ficam por marcar, e o resto do ticket avança. Nenhuma forma fica decidida aqui.
+- [ ] **A forma vai ao fundador pela coordenação, antes de qualquer código dos dois critérios seguintes.** O executor mede e devolve as opções sobre quem faz a transição `criada → aguarda_pagamento` e quem escreve a cobrança e o facto `referencia_emitida`. A resposta fica escrita no bloco. Sem ela, este critério e os dois seguintes ficam por marcar, e o resto do ticket avança. Nenhuma destas formas fica decidida aqui.
 - [ ] **A via de dev emite e confirma, por comando.** Na forma que o fundador decidir, e para uma encomenda do tenant semeado:
   - a encomenda passa a `aguarda_pagamento`, e o `order_state_log` tem a linha;
-  - a cobrança existe, e o `payment.reference_issued` tem a encomenda como agregado;
+  - a cobrança existe e passou a `emitida`, e o `payment.reference_issued` que a base impõe tem a encomenda como agregado;
   - a confirmação corre pelas funções da revisão `0032`, com declaração do cliente e um confirmador que não é o cliente, e sai um só `payment.manual_confirmed`;
   - o `com_pagamentos` leva a encomenda a `paga`, com `paga_via` em `manual_auditado`, e sai um só `order.paid`;
   - repetir o comando não acrescenta evento nem transição nenhuma.
@@ -3226,8 +3232,9 @@ Que, em `dev`, uma encomenda criada pelo Vendedor chegue a `paga` por uma confir
 - **Componentes:** o COM (o processo `consumidor.ts`, que existe), o PAY (as funções da `0032`, que existem), o *compose* de dev, e a via de dev.
 - **Esquema:** nenhum. Um contrato de evento novo, uma coluna ou uma subscrição por migração são desenho, e vão ao fundador pela coordenação.
 - **O que o processo exige:** `KAMBA_COM_PAGAMENTOS_CONSUMER`, `KAMBA_COM_DB_URL` (`kamba_app`), `KAMBA_COM_OPS_DB_URL` (`kamba_batch`, só para ler a subscrição) e `KAMBA_QUEUE_URL`. A porta de omissão é a 3013.
-- **O que a confirmação manual exige** (revisão `0032`): a cobrança em `pendente_confirmacao`, a fase `declaracao_cliente` antes, um `payment_confirmers` activo, o valor exacto, e os limites diário e por contacto preenchidos. Um limite nulo retém a confirmação. Os dados vêm da semente do KAM-266.
+- **O que a confirmação manual exige** (revisão `0032`): a cobrança em `pendente_confirmacao`, a fase `declaracao_cliente` antes, um `payment_confirmers` activo, o valor exacto, e os limites preenchidos. Com o `manual_daily_max_minor` ou o `manual_max_por_contacto_24h` nulo, a confirmação fica retida. Com o `manual_dupla_acima_minor` nulo, exige uma segunda aprovação de outro confirmador. A cobrança exige o nível de confiança (revisão `0065`). Os dados vêm da semente do KAM-266.
 - **Porque depende do KAM-266**, e não só do KAM-264: só o `kamba_batch` escreve o `payment_confirmers`, e nenhum código de serviço escreve a conta nem o confirmador. São dados de loja, e a semente é o dono deles.
+- **Onde vive o código da via**, sem mexer no `ci/thresholds.yaml`: em `db/`, que está excluído da medição, ou com ensaios que cheguem ao estrato do caminho. Um ponto de entrada novo em `services/com/src/payments/` cai no estrato `critico`, e excluí-lo é do fundador.
 - **Fora do âmbito:** o facilitador, a AppyPay e a ProxyPay, o modo `reembolsos`, e o caminho de produto da referência em `staging` e `prod`.
 
 ### Testes Requeridos
@@ -3281,7 +3288,11 @@ O que a leitura do código diz sobre o circuito (**CONFIRMADO** por leitura na `
 
 - **O turno do Vendedor não precisa de LLM.** O grafo não recebe o cliente de LLM, e os classificadores estão por ligar. Decidem as regras. «quero comprar …» faz a proposta de carrinho com um botão `confirm:{cart_id}`, e só o *webhook* `interactive` desse botão cria a encomenda. O texto «confirmo» não a cria.
 - **O *webhook* tem de trazer o BSUID** (`from_user_id`), que o `tools/meta-sim` já põe. Só com o telefone, a resposta sai `NO_RECIPIENT`.
-- **O consumo pela vertical não fecha hoje com efeito.** O `agr_servicos` subscreve `payment.manual_confirmed`, mas a porta da marcação está por ligar (`MarcacaoPorLigar`), e a do contacto do `agr_vendedor` também (`ContactoPorLigar`). O `__main__` não injecta nenhuma das duas. Com a vertical Serviços activa, o evento volta a tentar e acaba na DLQ. Sem ela, o recibo em `events_consumed` escreve-se com efeito vazio. A origem do `booking_id` está devolvida ao fundador desde o KAM-184.
+- **O consumo pela vertical não fecha hoje.** O `agr_servicos` e o `agr_vendedor` subscrevem `payment.manual_confirmed`, e as portas de que precisam estão por ligar (`MarcacaoPorLigar` e `ContactoPorLigar`). O `__main__` não injecta nenhuma das duas.
+  - Com o Vendedor activo, que é o que a semente faz, o `agr_vendedor` tem de avisar o cliente, não resolve o contacto e levanta antes do consumo. A rota responde 500, a ponte esgota a escada e o reconciliador repõe o evento durante a janela dele. Não fica recibo nem DLQ, nem para o `agr_servicos`, porque a marca de quem não tem a vertical só se escreve depois dos activos.
+  - Com a vertical Serviços também activa, o `agr_servicos` abre a DLQ à sexta tentativa, cerca de 12,6 min depois pela escada do consumo, e o `agr_vendedor` fica como acima.
+  - O recibo com efeito vazio só existe num tenant sem nenhuma das duas verticais, que não consegue criar a encomenda.
+  - Nenhum ticket aberto liga estas portas. A origem do `booking_id` está devolvida ao fundador desde o KAM-184.
 
 ### Objectivo
 
@@ -3297,21 +3308,24 @@ Que um comando, numa máquina só com Docker e Python, levante a pilha de dev, s
   - a encomenda criada;
   - a referência e a confirmação manual, pela via do KAM-267;
   - a encomenda `paga` e o `order.paid`;
-  - o consumo do `payment.manual_confirmed` pelo `agr_servicos`.
-- [ ] **O elo do consumo diz o que aconteceu.** Para cada consumidor, o traço distingue consumo com efeito, recibo com efeito vazio e DLQ. Um recibo com efeito vazio não se apresenta como consumo da vertical. Enquanto as portas do AGR estiverem por ligar, o elo sai como `por ligar`, de uma lista fechada no código, com credor escrito. Uma entrada da lista que já não seja verdade falha (declaração morta). A leitura deste elo como verde ou vermelho é *proposta* e volta à coordenação.
+  - o consumo do `payment.manual_confirmed` pelo `agr_servicos`, com o estado que o critério seguinte define.
+- [ ] **O elo do consumo diz o que aconteceu.** Para cada consumidor, o traço distingue quatro estados: consumo com efeito, recibo com efeito vazio, DLQ, e nem recibo nem DLQ dentro do tecto de espera. Só o primeiro se apresenta como consumo da vertical. Enquanto as portas do AGR estiverem por ligar, o elo sai como `por ligar`, de uma lista fechada no código, com credor escrito. Uma entrada da lista que já não seja verdade falha (declaração morta). A leitura deste elo como verde ou vermelho é *proposta* e volta à coordenação.
 - [ ] **O código de saída.** 0 se todos os elos fecharem ou estiverem na lista fechada; 1 se um elo falhar; 2 se o comando não conseguir correr (Docker em baixo, `.env` ausente, porta ocupada). Uma opção estrita faz também do elo `por ligar` um 1. Há um ensaio por código, e um elo cortado de propósito (o consumidor parado) dá 1.
 - [ ] **Repete-se.** Duas corridas seguidas dão o mesmo veredicto, e a segunda não conta a encomenda da primeira.
 - [ ] **Nada de fora.** A pilha corre sem `litellm` nem facilitador. Depois da corrida, o `dat.llm_call_log` não tem linhas novas, e o `worker-canal-consumidor` continua sem rota para a Internet (KAM-265).
 - [ ] **O traço só leva identificadores.** Usa as barreiras do `../tools/gate_fase0/traco.py` (lista fechada, forma e guarda da saída), e um ensaio negativo prova que nem texto de mensagem nem telefone saem, na saída de texto e na de JSON.
 - [ ] **O que isto não prova fica escrito na saída.** O comando imprime que não substitui a demonstração do KAM-108.
-- [ ] **Corre localmente.** Ligá-lo ao CI mexe em `.github/`, que é do fundador. Fica no bloco como proposta, com o tempo medido de uma corrida. Nada muda em `.github/`, no `ci/thresholds.yaml` nem no `../infra/compose/docker-compose.prod.yml`.
+- [ ] **Corre localmente.** Ligá-lo ao CI mexe em `.github/`, que é do fundador. A ligação fica no bloco como proposta, com o tempo medido de uma corrida. Nada muda em `.github/`, no `ci/thresholds.yaml` nem no `../infra/compose/docker-compose.prod.yml`.
 
 ### Detalhes Técnicos
 
 - **Componentes:** um comando novo em `tools/`, o `Makefile`, o `tools/gate_fase0` (reutilizado, sem mudar o guião humano).
 - **Esquema:** nenhum.
+- **Espera pela decisão do fundador.** A encomenda só chega a `paga` pela via do KAM-267, cuja forma o fundador decide. Até lá, o ticket não arranca por inteiro, mesmo com o KAM-267 fundido em parte, e o elo do pagamento não entra na lista fechada dos elos `por ligar`.
+- **O injector assina dentro de um contentor**, com o `tools/meta-sim`, que é TypeScript: a máquina não tem de ter Node, e não há segunda implementação da assinatura.
 - **O injector não herda o `.env`.** O `exigirSegredoDeEnsaio` do simulador recusa um segredo igual a um `KAMBA_SECRET_*` do ambiente em que corre.
 - **O tempo de espera de cada elo** é configurável e tem um tecto escrito. Um elo que não chega a tempo é um 1 com o nome do elo, e não um bloqueio. O elo `com_pagamentos` só abre depois de `aguarda_pagamento`.
+- **Onde vive o código**, sem mexer no `ci/thresholds.yaml`: em `tools/`, com ensaios que cheguem ao estrato `restante`.
 - **Fora do âmbito:** a ligação das portas do AGR (`MarcacaoPorLigar` e `ContactoPorLigar`), a demonstração do KAM-108 e o *smoke* com número de teste do KAM-078.
 
 ### Testes Requeridos
