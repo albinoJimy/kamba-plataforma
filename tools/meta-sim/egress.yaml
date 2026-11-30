@@ -1,0 +1,10 @@
+# Lista de saidas da imagem de `tools/meta-sim/Dockerfile` — KAM-067 criterio 9; KAM-265.
+#
+# Negado por omissao: o que nao esta em `destinos` nao sai.
+#
+# **Vazia**: o Graph falso responde a pedidos e nao abre ligacao nenhuma. A lista do
+# servico do compose que a usa e a `infra/egress/graph-falso.yaml`.
+version: 1
+servico: meta-sim
+por_omissao: negar
+destinos: []

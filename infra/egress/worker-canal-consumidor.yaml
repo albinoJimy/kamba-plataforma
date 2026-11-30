@@ -11,6 +11,9 @@
 # `outbound` (`KAMBA_CONSUMER: outbound` nos tres compose), que envia a resposta
 # do AGR pelo `Saida` do KAM-015 — e o `Saida` fala com a Graph API. Sai pelo
 # `proxy-saida` (`*saida` no compose), como o `gwy`.
+#
+# **Em dev nao sai** (KAM-265): so esta em redes `internal: true`, e envia para o
+# `graph-falso`. O destino abaixo e o de *staging* e de producao.
 version: 1
 servico: worker-canal-consumidor
 por_omissao: negar

@@ -1,0 +1,11 @@
+# Lista de saidas de `graph-falso` — KAM-067 criterio 9; servico do KAM-265.
+#
+# Negado por omissao: o que nao esta em `destinos` nao sai.
+#
+# O Graph falso so existe no compose de desenvolvimento. **Vazia**: responde ao
+# `worker-canal-consumidor` pela rede `graph` (`internal: true`), e nao esta em mais
+# rede nenhuma.
+version: 1
+servico: graph-falso
+por_omissao: negar
+destinos: []

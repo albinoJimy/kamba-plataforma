@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.46 |
+| Versão | 1.47 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -3108,13 +3108,13 @@ Que, em `dev`, a resposta do AGR chegue ao Graph falso pela rede do *compose*, q
 
 ### Critérios de Aceitação
 
-- [ ] **O Graph falso é um serviço do *compose* de dev**, com imagem própria e sonda, saudável no `up --wait`. Escuta no endereço que a rede do *compose* precisa, por opção explícita. Sem a opção, o `GraphFalso.ouvir()` continua em `127.0.0.1`, e um ensaio prende essa omissão.
-- [ ] **O registo lê-se por HTTP**, por um caminho fora de `/v<maior>.<menor>/`. Cada entrada tem o método, o caminho, a versão, o identificador da mensagem e o corpo enviado. Não tem o cabeçalho `Authorization` nem o *token*, e um ensaio prova-o com um *token* de ensaio na entrada.
-- [ ] **A base da Graph do consumidor vem de uma variável de ambiente** (o nome é *proposta* e propõe-se no PR), e chega ao `clienteDaGraphPorCanal`.
-- [ ] **Fora de `dev`, recusa-se.** Com `KAMBA_ENV` em `staging` ou `prod` e a variável definida, qualquer que seja o valor, o arranque do `outbound` falha e nomeia a variável. Sem a variável, os três ambientes comportam-se como hoje. Há ensaio dos três, com e sem a variável.
-- [ ] **O consumidor de dev não sai.** De dentro do contentor `worker-canal-consumidor`, uma ligação a `graph.facebook.com:443` e a um IP público falham, e uma ao Graph falso passa. O comando das três está registado. A `compose config` mostra-o só em redes `internal: true`.
-- [ ] **Uma resposta chega ao Graph falso.** Com um canal e um *token* de ensaio, um `agent.replied` consumido pelo `outbound` deixa uma entrada no registo do Graph falso e uma linha enviada na `outbound_messages`.
-- [ ] **Os portões desta superfície verdes:** `supply_chain` (o `infra/egress/` do serviço novo, o `egress.yaml` ao lado do `Dockerfile`, o inventário das imagens), `lint_arch` (o inventário de clientes de saída) e o varrimento do *gate* 7. Nada muda em `.github/`, no `ci/thresholds.yaml` nem no `../infra/compose/docker-compose.prod.yml`.
+- [x] **O Graph falso é um serviço do *compose* de dev**, com imagem própria e sonda, saudável no `up --wait`. Escuta no endereço que a rede do *compose* precisa, por opção explícita. Sem a opção, o `GraphFalso.ouvir()` continua em `127.0.0.1`, e um ensaio prende essa omissão.
+- [x] **O registo lê-se por HTTP**, por um caminho fora de `/v<maior>.<menor>/`. Cada entrada tem o método, o caminho, a versão, o identificador da mensagem e o corpo enviado. Não tem o cabeçalho `Authorization` nem o *token*, e um ensaio prova-o com um *token* de ensaio na entrada.
+- [x] **A base da Graph do consumidor vem de uma variável de ambiente** (o nome é *proposta* e propõe-se no PR), e chega ao `clienteDaGraphPorCanal`.
+- [x] **Fora de `dev`, recusa-se.** Com `KAMBA_ENV` em `staging` ou `prod` e a variável definida, qualquer que seja o valor, o arranque do `outbound` falha e nomeia a variável. Sem a variável, os três ambientes comportam-se como hoje. Há ensaio dos três, com e sem a variável.
+- [x] **O consumidor de dev não sai.** De dentro do contentor `worker-canal-consumidor`, uma ligação a `graph.facebook.com:443` e a um IP público falham, e uma ao Graph falso passa. O comando das três está registado. A `compose config` mostra-o só em redes `internal: true`.
+- [x] **Uma resposta chega ao Graph falso.** Com um canal e um *token* de ensaio, um `agent.replied` consumido pelo `outbound` deixa uma entrada no registo do Graph falso e uma linha enviada na `outbound_messages`.
+- [x] **Os portões desta superfície verdes:** `supply_chain` (o `infra/egress/` do serviço novo, o `egress.yaml` ao lado do `Dockerfile`, o inventário das imagens), `lint_arch` (o inventário de clientes de saída) e o varrimento do *gate* 7. Nada muda em `.github/`, no `ci/thresholds.yaml` nem no `../infra/compose/docker-compose.prod.yml`.
 
 ### Detalhes Técnicos
 
@@ -3135,8 +3135,48 @@ Que, em `dev`, a resposta do AGR chegue ao Graph falso pela rede do *compose*, q
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando de cada medição registado.
-- [ ] Nenhum segredo versionado; telefones fictícios só da série 999.
+- [x] Critérios satisfeitos, com o comando de cada medição registado.
+- [x] Nenhum segredo versionado; telefones fictícios só da série 999.
+
+### Verificação dos Critérios de Aceitação
+
+Nove caixas (7 critérios e 2 linhas de DoD), **as nove marcadas**. Medido no ramo
+`feature/KAM-265-graph-falso` sobre a base `9fedf99a`, a 2026-11-30, em Windows com o Docker
+Desktop. O instrumento da pilha é o `python db/ensaio_graph_falso.py`: levanta o *compose* de dev
+com o projecto `kam265-ensaio` e um `.env` gerado, escreve um relatório só com códigos, nomes e
+contagens, e desce com `down -v`. Saiu com 0 e com os cinco blocos a `true`. Não corre no CI.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | O Graph falso é um serviço do *compose* de dev, e o `ouvir()` continua em `127.0.0.1` | **satisfeito** | O `up --build --detach --wait` sem perfil sai com **0**, e o `graph-falso` (`../tools/meta-sim/Dockerfile`) fica `healthy`, sem porta publicada, só na rede `graph` e com quatro variáveis, todas da imagem menos a `NODE_ENV` (bloco `servico`). O `--endereco 0.0.0.0` está no `CMD`. O `servidor.test.ts` mede a omissão por TCP: em `127.0.0.2` o servidor recusa sem a opção e responde com ela | — |
+| 2 | O registo lê-se por HTTP, sem o *token* | **satisfeito** | `GET /ensaio/registo`, com `caminho`, `corpo`, `estado`, `mensagem`, `metodo` e `versao`. O `servidor.test.ts` põe o *token* no cabeçalho, na consulta, no caminho (também codificado), num valor e numa chave do corpo e dentro do `wamid`, e nenhum sai. Da média guarda-se o tipo e os octetos, porque o corpo não é JSON. O ensaio mede o mesmo na pilha (`token_no_registo` e `authorization_no_registo` a `false`) | — |
+| 3 | A base da Graph vem de uma variável de ambiente | **satisfeito** | `KAMBA_META_GRAPH_BASE`, **nome *proposta*** (proposto no PR #292). O `consumidor.test.ts` cifra um *token*, monta as portas de produção e lê o URL que o `fetch` recebe: `http://graph-falso:3026/v23.0/…`. Em `dev`, um valor vazio ou que não seja uma origem recusa, e não cai na Graph real | — |
+| 4 | Fora de `dev`, recusa-se | **satisfeito** | A recusa está no `ambienteDoOutbound`, e o arranque chama-o antes de abrir a base. Ensaio dos três ambientes, com e sem a variável; definida e vazia também recusa. O processo, num ensaio do CI e na pilha (`KAMBA_ENV` em `staging` e em `prod`, com o valor do *compose* e com ele vazio), sai com **1** e o registo leva `arranque_recusado` e `KAMBA_META_GRAPH_BASE`. Sem a variável, os três vão a `https://graph.facebook.com` | — |
+| 5 | O consumidor de dev não sai | **satisfeito** | De dentro do contentor, `docker compose exec -T worker-canal-consumidor node -e <sonda TCP>`: `graph.facebook.com:443` falha, `9.9.9.9:443` falha e `graph-falso:3026` abre. O controlo, do `worker-canal-publicador` (rede `app`) para o mesmo IP, abre. A `docker compose config --format json` dá o consumidor só em `data` e `graph`, as duas `internal: true` (bloco `rede`). O `../tools/env_dev/tests/test_graph_falso.py` prende-o no CI | — |
+| 6 | Uma resposta chega ao Graph falso | **satisfeito** | Um canal com um *token* de ensaio cifrado, um contacto criado pela identidade e um `agent.replied` emitido com o SQL do `saida.py`, pelo publicador e pela fila: **uma** linha `sent` na `outbound_messages` e **uma** entrada no registo, com o mesmo `wamid`, o BSUID e o texto, quinze segundos depois do envio (bloco `resposta`) | — |
+| 7 | Os portões desta superfície verdes | **satisfeito** | `python -m supply_chain check`: conforme (7 Dockerfile, 75 serviços, 33 listas de saídas), menos o `cosign-sem-binario`, que é da máquina e o *gate* 11 do CI não tem. `python -m lint_arch --root .. all`: conforme. O *gate* 7 e o 11 do PR verdes. `.github/`, `ci/thresholds.yaml` e o *compose* de prod sem diferença | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando de cada medição registado | **satisfeito** | A tabela acima, e o `../db/ensaio_graph_falso.py` | — |
+| 2 | Nenhum segredo versionado; telefones fictícios só da série 999 | **satisfeito** | O *gate* 9 do PR verde. O `meta-sim varrer --cru` sobre os ficheiros do ticket: zero ocorrências. Os contactos são BSUID de ensaio | — |
+
+#### O que ficou decidido e o que apareceu
+
+- **O registo lê-se por `docker compose exec`**, e o `graph-falso` não publica porta: fica só na rede
+  `graph`, que partilha com o consumidor e com mais ninguém. O KAM-268 lê-o da mesma forma.
+- **A base não se interpola** no *compose*: um `.env` não a pode apontar para outro sítio.
+- **A semente do simulador é outra em cada arranque.** Os `wamid` saem dela e a `outbound_messages` tem
+  `UNIQUE (wamid)`: com a semente fixa, um contentor reiniciado sobre a mesma base repetia o primeiro.
+- **O `1.1.1.1` não serve de alvo** na rede onde isto se mediu, que o bloqueia. O controlo apanhou-o: o
+  consumidor não lhe chegava, e o publicador também não.
+- **Revisão adversarial** (subagente independente, sobre a `037394dc`): nenhum P1, dois P2 e doze P3.
+  Corrigidos os canários que não prendiam a sua regra, a credencial que saía aninhada, codificada ou em
+  base64 no `wamid`, a recusa que vinha depois da base e sem ensaio do processo, o *token* no argv do
+  ensaio, as asserções fracas dele, e um `//` que matava o servidor. Fica como está o nome de projecto
+  fixo do ensaio, pela razão do `../db/ensaio_pilha_dev.py`: duas corridas ao mesmo tempo destroem-se.
 
 ### Handoff para Claude Code
 
@@ -3652,4 +3692,5 @@ Testes: as duas direcções do obrigatorios, os quatro canários, e a árvore re
 | 1.43 | Novembro 2026 | **KAM-264 a KAM-268** acrescentados: o ambiente ponta a ponta de dev, pedido pelo fundador à coordenação, que o abre em tickets a 2026-11-30 e não o implementa aqui. O KAM-264 põe a pilha de dev verde, com a base migrada; o KAM-265 leva o Graph falso ao *compose* e recusa a base configurada fora de `dev`; o KAM-266 é a semente; o KAM-267 é o pagamento por confirmação manual, com a forma da transição, da cobrança e da referência por decidir pelo fundador; o KAM-268 é o comando que corre o circuito, e não substitui o KAM-108. O `Bloqueia` do KAM-187 ganha a aresta recíproca. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.44 | Novembro 2026 | **KAM-264 entregue**, menos a caixa do `secrets_inventory`. A pilha de dev levanta-se de raiz com a base migrada (o serviço `migracoes`), com um `.env` gerado pelo `../tools/env_dev/gerar.py`, e o perfil `consumidores` fica verde. A imagem do AGR ganha o que lê no arranque e não trazia. | Equipa KAMBÁ |
 | 1.45 | Novembro 2026 | **KAM-269** acrescentado, credor da caixa 8 do KAM-264, aberto pela coordenação por decisão do fundador de 2026-11-30: o alvo `uso` do inventário de segredos limpa-se, e o critério do KAM-264 não se lê só por `esquema` e `cobertura`. O `Bloqueia` do KAM-010 ganha a aresta recíproca. Nenhuma caixa muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
-| 1.46 | Novembro 2026 | **KAM-269 entregue.** O alvo `uso` do inventário de segredos sai com 0 na árvore real e continua a morder: a regra distingue o contrato de evento, o prefixo da instância e o dicionário, cada pedido de uma linha verifica-se por si, e trinta e quatro pedidos por constante, por referência da base ou por duplo levam a marca com a razão. As dez caixas marcadas com evidência. **Fecham a caixa 8 e a linha 1 do DoD do KAM-264.** Nenhum *gate* muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
+| 1.46 | Novembro 2026 | **KAM-265 entregue.** O Graph falso do `../tools/meta-sim` é um serviço do *compose* de dev, o consumidor envia-lhe as respostas pela `KAMBA_META_GRAPH_BASE` (nome *proposta*) e fica só em redes internas, e em `staging` e `prod` a variável definida recusa o arranque. As nove caixas marcadas com evidência. | Equipa KAMBÁ |
+| 1.47 | Novembro 2026 | **KAM-269 entregue.** O alvo `uso` do inventário de segredos sai com 0 na árvore real e continua a morder: a regra distingue o contrato de evento, o prefixo da instância e o dicionário, cada pedido de uma linha verifica-se por si, e trinta e quatro pedidos por constante, por referência da base ou por duplo levam a marca com a razão. As dez caixas marcadas com evidência. **Fecham a caixa 8 e a linha 1 do DoD do KAM-264.** Nenhum *gate* muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
