@@ -68,7 +68,9 @@ class TestRepositorioReal(unittest.TestCase):
         self.assertEqual(resumo["cosign"]["por_apurar"], 11)
 
         _, resumo = runtime.verificar(ROOT)
-        self.assertEqual(resumo["dockerfiles"], 5)
+        # **KAM-264: de 5 para 6.** O `db/Dockerfile`, o passo da base do compose de
+        # desenvolvimento, com a mesma base Python do AGR.
+        self.assertEqual(resumo["dockerfiles"], 6)
         # KAM-019: oito mais os quatro do compose do spike, todos `read_only`.
         # **KAM-030: mais um**, o proxy LiteLLM do `make llm-proxy` — tambem
         # `read_only`, com `cap_drop: ALL` e `no-new-privileges`.
@@ -116,7 +118,10 @@ class TestRepositorioReal(unittest.TestCase):
         # (imagem do `onboarding-web`, o `dist/provisionamento.js` compilado e a
         # sonda em `bash`), **+1 so em producao**: em desenvolvimento e em
         # *staging* ja estava desde o KAM-215. A lista de saidas e a mesma.
-        self.assertEqual(resumo["servicos"], 73)
+        #
+        # **KAM-264: de 73 para 74.** O `migracoes`, **+1 so em desenvolvimento**:
+        # em *staging* e em producao as migracoes correm fora da pilha.
+        self.assertEqual(resumo["servicos"], 74)
 
         _, resumo = egress.verificar(ROOT)
         # Idem: as quatro listas de saidas sao **vazias** com `por_omissao:
@@ -154,7 +159,10 @@ class TestRepositorioReal(unittest.TestCase):
         # lista e `destinos: []`: fala com a base e com a fila, e e raspado.
         # **KAM-225: de 28 para 29.** O `registo-pg`, com a sua lista e
         # `destinos: []`: le o registo do PostgreSQL de um volume e e raspado.
-        self.assertEqual(resumo["servicos"], 29)
+        # **KAM-264: de 29 para 31.** O servico `migracoes` (`infra/egress/`) e a
+        # imagem de `db/Dockerfile` (`db/egress.yaml`, que o verificador pede a um
+        # Dockerfile fora de `services/`), os dois com `destinos: []`.
+        self.assertEqual(resumo["servicos"], 31)
         # **E os destinos de 3 para 8**, que e a conta que importa ler devagar:
         # os 3 do `litellm` continuam, o `gwy` passa a declarar
         # `graph.facebook.com` (ADR-001 faz dele o unico servico que fala com a

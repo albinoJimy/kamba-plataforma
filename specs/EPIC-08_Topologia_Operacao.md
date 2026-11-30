@@ -3060,7 +3060,9 @@ corre.
   fechada do `test_arvore_yaml.py` sem o `migracoes`) e três formas de o gerador mudar um valor existente,
   que passou a só acrescentar; corrigidos, com ensaio, e o ensaio da pilha repetido depois deles. O A16
   (o gerador exige a forma mais estreita dos validadores) fica como decisão, escrita no cabeçalho do
-  `gerar.py`; o A17 é o critério 8.
+  `gerar.py`; o A17 é o critério 8. A segunda lista fechada do `supply_chain` (as
+  contagens do `test_canario_e_cli.py`) apanhou-a o *gate* 4 do PR, porque a suite excede o tempo
+  nesta máquina.
 
 ### Handoff para Claude Code
 
