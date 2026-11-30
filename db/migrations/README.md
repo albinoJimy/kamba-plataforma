@@ -43,7 +43,11 @@ python -m alembic -c migrations/alembic.ini downgrade base
 | `KAMBA_DOWNGRADE_0005_COPIA` | Idem, para a `0005` (consumo e DLQ) |
 | `KAMBA_DOWNGRADE_0006_COPIA` | Idem, para a `0006`: o `downgrade` apaga o registo de auditoria, que é prova |
 
-Os nomes das nove palavras-passe dos papéis são os que o `EnvProvider` do KAM-010 lê
+**Na pilha de desenvolvimento corre sozinho** (KAM-264): o serviço `migracoes` do
+`infra/compose/docker-compose.dev.yml`, com a imagem de `db/Dockerfile`, corre os dois
+primeiros comandos a cada `up`, e os serviços que abrem a base esperam por ele.
+
+Os nomes das palavras-passe dos papéis são os que o `EnvProvider` do KAM-010 lê
 (`KAMBA_SECRET_` + `id` do `ops/secrets-inventory.yaml`).
 
 **Os papéis não são uma revisão**, e o `downgrade base` não os remove: são

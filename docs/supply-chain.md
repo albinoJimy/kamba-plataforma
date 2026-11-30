@@ -119,8 +119,8 @@ ficheiro de política em falta, mal formado ou com uma chave que nenhum código 
 | Constantes Python declaradas no inventário | hoje, `IMAGEM` em `db/gate_bd.py` |
 
 **O `.env` conta, e não é pormenor.** O compose escreve
-`${KAMBA_QUEUE_IMAGE:-valkey/valkey:…@sha256:…}`, e o `.env.example` — que o
-`make bootstrap` copia para `.env` — define `KAMBA_QUEUE_IMAGE`. A variável
+`${KAMBA_QUEUE_IMAGE:-valkey/valkey:…@sha256:…}`, e o `.env.example` — de que o
+`tools/env_dev/gerar.py` faz o `.env` — define `KAMBA_QUEUE_IMAGE`. A variável
 **substitui** a omissão: com o *digest* só no compose, a pilha de toda a gente
 correria pela etiqueta e o lint passaria. Um `.env` local desactualizado falha o
 `make supply-chain` na máquina de quem o tem, e está certo: é essa a imagem que

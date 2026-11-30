@@ -420,10 +420,10 @@ tem.
 
 **O que não foi feito, e é deliberado:** o publicador **não entrou no
 `infra/compose/docker-compose.dev.yml`** com o KAM-005, porque o compose de
-desenvolvimento não aplica migrações e o publicador lá não teria tabelas. **Desde o
+desenvolvimento não aplicava migrações e o publicador lá não teria tabelas. **Desde o
 KAM-187 entra**, como os outros três processos do `worker-canal`, mas atrás do perfil
-`consumidores`: o `make up` não o levanta, pela mesma razão, e quem tiver a base
-migrada levanta-o com `--profile consumidores`. Nos composes de produção e de
+`consumidores`. O KAM-264 tirou-lhe a razão: o passo `migracoes` migra a base no `up`, e
+o perfil fica pelo tamanho da pilha, com o `make up` a não o levantar. Nos composes de produção e de
 *staging* corre sempre, com duas réplicas em espera.
 
 ## 7. Partições do arquivo
@@ -595,3 +595,4 @@ fica o que o envelope não traz e mais nada.
 | 1.5 | Novembro 2026 | **KAM-187.** §6: o consumidor da fila de entrada é o `entrada.ts` e não o `server.ts`, que só serve `/healthz`; e o publicador passa a correr nos composes de produção e de *staging*, e no de desenvolvimento atrás do perfil `consumidores`. | Equipa KAMBÁ |
 | 1.6 | Novembro 2026 | **KAM-071: as lacunas 4 e 5 do §9 ficam pagas, menos o agendador.** O `db/eventos_particoes.py` que o §7 dava por fazer nasceu como `db/particoes.py`, para as duas tabelas particionadas (`events_log` e `dat.llm_call_log`), e a retenção do *outbox* publicado é uma classe do `kamba_core.retencao`. | Equipa KAMBÁ |
 | 1.7 | Novembro 2026 | **KAM-050.** §10: entram `order.exception` e `order.refund_requested`, os dois tipos que o KAM-050 publica (o catálogo passa a quarenta tipos). Os consumidores são os do `tecnica/06` §5; nenhum está implementado, e é isso que a secção de verificação do KAM-050 diz da notificação ao dono e a ops. | Equipa KAMBÁ |
+| 1.8 | Novembro 2026 | **KAM-264.** §6: o compose de desenvolvimento migra a base no `up`, e o publicador fica atrás do perfil `consumidores` por tamanho da pilha e não por falta de tabelas. | Equipa KAMBÁ |

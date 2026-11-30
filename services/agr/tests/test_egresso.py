@@ -258,10 +258,9 @@ class TestSbomDoAmbiente(unittest.TestCase):
         ficheiro ficava sem guarda em *runtime*, e uma entrada retirada ficava a
         bloquear um pacote que o ADR ja permite.
 
-        **Porque e que ha duas copias.** O `tools/` nao esta no `PYTHONPATH` do
-        contentor do AGR (`libs/py-core/src` e `services/agr/src`, e o
-        `Dockerfile` nao o copia), pelo que a guarda de *runtime* nao pode
-        importar o `lint_arch`. O que a mantem honesta e este teste.
+        **Porque e que ha duas copias.** O `lint_arch` nao esta na imagem do AGR
+        (de `tools/`, o `Dockerfile` so copia o `kamba_yaml.py`), pelo que a guarda
+        de *runtime* nao o pode importar. O que a mantem honesta e este teste.
 
         As entradas `kind: npm` e `kind: image` ficam de fora **de proposito** —
         nao sao distribuicoes Python e nao se finge verifica-las aqui; quem as

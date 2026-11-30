@@ -17,7 +17,7 @@ Precisa de **Node 24 LTS**, **Python 3.12**, **Docker** e **make**.
 ```bash
 make bootstrap   # instala tudo a partir dos lockfiles, constrói, liga os hooks
 make check       # lint de arquitectura, locks, tipos e testes unitários
-make up          # levanta a pilha local e sonda /healthz de cada serviço
+make up          # levanta a pilha local, com a base migrada, e sonda /healthz
 ```
 
 `make help` lista o resto. `make doctor` diz se a sua máquina serve antes de
@@ -186,8 +186,10 @@ verificou-se o servidor, não os clientes. É o teste em *staging* que D12 esper
 
 ### Segredos
 
-Nenhum segredo entra no repositório. `.env.example` só tem *placeholders*;
-`make bootstrap` copia-o para `.env`, que está no `.gitignore`. Segredos a sério
+Nenhum segredo entra no repositório. `.env.example` só tem *placeholders*, que
+não servem de propósito; `python tools/env_dev/gerar.py` (que o `make bootstrap` e
+o `make up` chamam) escreve o `.env`, que está no `.gitignore`, com valores desta
+execução, e nomeia o que não serve sem alterar o que lá esteja. Segredos a sério
 (Meta, facilitador, provedores de LLM) vivem no gestor de segredos do **KAM-010**.
 
 ---
