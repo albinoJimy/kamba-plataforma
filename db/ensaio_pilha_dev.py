@@ -13,8 +13,8 @@ temporaria, e mede o que os criterios do bloco pedem numa pilha a correr:
                    saudaveis, e `--espera` segundos depois nenhum contentor reiniciou
     as formas      cada valor que tem forma passa pelo validador do servico que o
                    le, **dentro da imagem dele** — e o placeholder nao passa nenhum
-    a falha        com o passo da base a falhar, o `up` nao sai com 0 e nenhum
-                   servico que depende da base arranca
+    a falha        com o `bootstrap.py` a falhar, e depois com o Alembic a falhar, o
+                   `up` nao sai com 0 e nenhum servico que depende da base arranca
     a copia crua   com o `.env.example` tal e qual, o COM sai com 2 e o
                    `onboarding-web` com 1, com a classe do erro no registo
 
@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -186,12 +187,13 @@ def sem_perfil(pilha: Pilha) -> dict:
 
 
 def a_base(pilha: Pilha) -> dict:
-    def alembic(comando: str) -> str:
+    def alembic(comando: str) -> list[str]:
         r = pilha.correr(
             "run", "--rm", "--no-deps", "-T", "--entrypoint", "python", PASSO,
             "-m", "alembic", "-c", "db/migrations/alembic.ini", comando,
         )
-        return r.stdout.split()[0] if r.returncode == 0 and r.stdout.split() else f"saiu {r.returncode}"
+        # Cada linha e uma revisao: duas cabecas sao duas linhas.
+        return sorted(x.split()[0] for x in r.stdout.splitlines() if x.strip()) if r.returncode == 0 else []
 
     antes = pilha.contentores()[PASSO]["id"]
     primeiro = subprocess.run(["docker", "logs", antes], capture_output=True, text=True, encoding="utf-8")
@@ -246,23 +248,42 @@ def validadores(pilha: Pilha) -> dict:
 
 
 def a_falha(pilha: Pilha, pasta: Path) -> dict:
-    """O passo falha (a base pedida nao existe), e ninguem que dependa dele arranca."""
+    """O passo falha, e ninguem que dependa dele arranca. Uma vez por cada comando dele."""
+    config = json.loads(pilha.correr(*PERFIL, "config", "--format", "json").stdout)
+    dependentes = sorted(s for s, d in config["services"].items() if PASSO in (d.get("depends_on") or {}))
+
+    def medir(p: Pilha) -> dict:
+        codigo = p.up(*PERFIL)
+        estado = p.contentores()
+        registo = subprocess.run(
+            ["docker", "logs", estado[PASSO]["id"]], capture_output=True, text=True, encoding="utf-8"
+        )
+        p.down()
+        return {
+            "up": codigo,
+            "saida_do_passo": estado[PASSO]["saida"],
+            "bootstrap_acabou": "extensao vector garantida" in registo.stdout,
+            "dependentes_que_arrancaram": [s for s in dependentes if estado.get(s, {}).get("arrancou")],
+        }
+
     pilha.down()
+    # O `bootstrap.py`: a base pedida nao existe.
     partido = Pilha(pasta / "falha.env")
     partido.env.write_text(
         pilha.env.read_text(encoding="utf-8") + "\nKAMBA_DB_NAME=nao_existe\n", encoding="utf-8", newline="\n"
     )
-    config = json.loads(partido.correr(*PERFIL, "config", "--format", "json").stdout)
-    dependentes = sorted(s for s, d in config["services"].items() if PASSO in (d.get("depends_on") or {}))
-    codigo = partido.up(*PERFIL)
-    estado = partido.contentores()
-    partido.down()
-    return {
-        "up": codigo,
-        "saida_do_passo": estado[PASSO]["saida"],
-        "dependentes": dependentes,
-        "dependentes_que_arrancaram": [s for s in dependentes if estado.get(s, {}).get("arrancou")],
-    }
+    do_bootstrap = medir(partido)
+    # O Alembic: a base diz estar numa revisao que nao existe. O `bootstrap.py` acaba.
+    pilha.correr("up", "--detach", "--wait", "postgres")
+    admin = gerar.ler(pilha.env.read_text(encoding="utf-8"))
+    semente = pilha.correr(
+        "exec", "-T", "postgres", "psql", "-U", admin["POSTGRES_USER"], "-d", admin["KAMBA_DB_NAME"],
+        "-v", "ON_ERROR_STOP=1", "-c",
+        "CREATE TABLE public.alembic_version (version_num varchar(32) PRIMARY KEY); "
+        "INSERT INTO public.alembic_version VALUES ('nao_existe')",
+    )
+    assert semente.returncode == 0, semente.stderr[-500:]
+    return {"dependentes": dependentes, "bootstrap": do_bootstrap, "alembic": medir(pilha)}
 
 
 def a_copia_crua(pasta: Path) -> dict:
@@ -279,11 +300,66 @@ def a_copia_crua(pasta: Path) -> dict:
         medido[servico] = {
             "saida": r.returncode,
             "classe_no_registo": classe in registo,
-            "nomeia_a_variavel": "KAMBA_SECRET_" in registo,
+            "nomeia_o_segredo": any(
+                s in registo.lower() for s in ("kamba_secret_", "segredo_", "pepper_", "kek_")
+            ),
         }
     medido["validadores"] = validadores(crua)
     crua.down()
     return medido
+
+
+#: As classes com que cada validador recusa o placeholder. Outra classe (um
+#: `ModuleNotFoundError`, um `TypeError`) e um validador que nao correu.
+RECUSAS = frozenset({
+    "SegredoMalFormadoError", "ChaveMalFormadaError", "PepperMalFormadoError",
+    "KekDoTelefoneInvalidaError", "DadosDoCasoError", "KekSemKidEstavelError",
+    "ChaveDoCertificadoInvalida", "PainelPorLigarError", "SegredoDeVerdadeError",
+})
+#: Os do perfil quando o ensaio se escreveu, e o tempo do criterio.
+SERVICOS_DO_PERFIL = 9
+ESPERA_DO_CRITERIO = 300
+
+
+def _com_forma(medido: dict) -> dict[str, dict[str, str]]:
+    return {s: v for s, v in medido.items() if v}
+
+
+def avaliar(r: dict) -> dict[str, bool]:
+    falha, crua, base, cons = (r[c] for c in ("falha", "copia_crua", "base", "consumidores"))
+    formas, recusadas = _com_forma(r["validadores"]), _com_forma(crua["validadores"])
+    recusa = {"classe_no_registo": True, "nomeia_o_segredo": False}
+    return {
+        "sem_perfil": r["sem_perfil"] == {"up": 0, "healthz_check": 0},
+        "consumidores": cons["up"] == 0
+        and len(cons["servicos_do_perfil"]) >= SERVICOS_DO_PERFIL
+        and cons["saudaveis"] == cons["servicos_do_perfil"]
+        and cons["espera_s"] >= ESPERA_DO_CRITERIO
+        and len(cons["reinicios"]) > SERVICOS_DO_PERFIL
+        and not any(cons["reinicios"].values())
+        and not cons["parados"],
+        "base": len(base["heads"]) == 1
+        and re.fullmatch(r"\d{4}", base["heads"][0]) is not None
+        and base["current"] == base["heads"]
+        and base["revisoes_do_primeiro_up"] == int(base["heads"][0])
+        and base["segundo_up"] == 0
+        and base["segundo_up_revisoes"] == 0
+        and base["segundo_up_papeis_repostos"] > 0,
+        "falha": len(falha["dependentes"]) > 0
+        and all(
+            f["up"] != 0 and f["saida_do_passo"] != 0 and not f["dependentes_que_arrancaram"]
+            for f in (falha["bootstrap"], falha["alembic"])
+        )
+        and not falha["bootstrap"]["bootstrap_acabou"]
+        and falha["alembic"]["bootstrap_acabou"],
+        "copia_crua": crua["up"] != 0
+        and crua["com"] == {"saida": 2, **recusa}
+        and crua["onboarding-web"] == {"saida": 1, **recusa},
+        "formas": set(formas) == set(VALIDADORES)
+        and all(v == "ok" for s in formas.values() for v in s.values()),
+        "formas_mordem": {s: set(v) for s, v in recusadas.items()} == {s: set(v) for s, v in formas.items()}
+        and all(v in RECUSAS for s in recusadas.values() for v in s.values()),
+    }
 
 
 def main() -> int:
@@ -310,24 +386,7 @@ def main() -> int:
             if not argumentos.manter:
                 pilha.down()
 
-    falha, crua, base, cons = (relatorio[c] for c in ("falha", "copia_crua", "base", "consumidores"))
-    criterios = {
-        "sem_perfil": relatorio["sem_perfil"] == {"up": 0, "healthz_check": 0},
-        "consumidores": cons["up"] == 0 and cons["saudaveis"] == cons["servicos_do_perfil"]
-        and len(cons["servicos_do_perfil"]) > 0 and not any(cons["reinicios"].values()) and not cons["parados"],
-        "base": base["current"] == base["heads"] and base["revisoes_do_primeiro_up"] > 0
-        and base["segundo_up"] == 0 and base["segundo_up_revisoes"] == 0
-        and base["segundo_up_papeis_repostos"] > 0,
-        "falha": falha["up"] != 0 and falha["saida_do_passo"] != 0 and len(falha["dependentes"]) > 0
-        and not falha["dependentes_que_arrancaram"],
-        "copia_crua": crua["com"] == {"saida": 2, "classe_no_registo": True, "nomeia_a_variavel": False}
-        and crua["onboarding-web"] == {"saida": 1, "classe_no_registo": True, "nomeia_a_variavel": False},
-        "formas": all(v == "ok" for s in relatorio["validadores"].values() for v in s.values()),
-        "formas_mordem": all(
-            v not in ("ok", "TypeError", "Error", "ReferenceError") and not v.startswith("nao mediu")
-            for s in crua["validadores"].values() for v in s.values()
-        ),
-    }
+    criterios = avaliar(relatorio)
     relatorio["criterios"] = criterios
     texto = json.dumps(relatorio, indent=2, ensure_ascii=False)
     print(texto)

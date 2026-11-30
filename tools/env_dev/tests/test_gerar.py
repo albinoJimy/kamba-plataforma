@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
 import re
+import stat
 import tempfile
 import unittest
 from pathlib import Path
@@ -52,7 +54,14 @@ class TestPrimeiraCorrida(ComRaiz):
                     # Uma linha sem placeholder (o digest da fila, as portas, as
                     # opcionais vazias) copia-se como esta.
                     self.assertEqual(valores[nome], valor)
-        self.assertEqual(gerar.conferir(valores), [])
+        self.assertEqual(gerar.conferir(gerar.linhas(self.env.read_text(encoding="utf-8"))), [])
+        # A base da plataforma e a que o POSTGRES_DB cria.
+        self.assertEqual(modelo["KAMBA_DB_NAME"], modelo["POSTGRES_DB"])
+
+    @unittest.skipIf(os.name == "nt", "o modo POSIX nao se ve no Windows")
+    def test_o_env_novo_so_o_le_quem_o_escreveu(self):
+        self.correr()
+        self.assertEqual(stat.S_IMODE(self.env.stat().st_mode), 0o600)
 
     def test_o_app_secret_comeca_por_ensaio(self):
         self.correr()
@@ -110,10 +119,11 @@ class TestSegundaCorrida(ComRaiz):
             "KAMBA_COM_IDENTITY_DB_URL=\r\nMINHA=1",
             encoding="utf-8", newline="",
         )
+        antes = self.env.read_bytes()
         codigo, saida = self.correr()
         self.assertEqual(codigo, 0, saida)
+        self.assertTrue(self.env.read_bytes().startswith(antes + b"\r\n"))
         texto = self.env.read_bytes().decode("utf-8")
-        self.assertTrue(texto.startswith("# meu\r\nPOSTGRES_PASSWORD=uma-senha-minha\r\n"))
         valores = self.valores()
         self.assertEqual(valores["MINHA"], "1")
         self.assertEqual(valores["KAMBA_COM_IDENTITY_DB_URL"], "")
@@ -137,6 +147,7 @@ class TestSegundaCorrida(ComRaiz):
         codigo, saida = self.correr("--conferir")
         self.assertEqual(codigo, 1)
         self.assertIn("POSTGRES_PASSWORD: em falta", saida)
+        self.assertNotIn("POSTGRES_USER: em falta", saida)
         self.assertEqual(self.env.read_bytes(), antes)
 
     def test_conferir_sem_ficheiro_e_erro_de_configuracao(self):
@@ -154,9 +165,77 @@ class TestSegundaCorrida(ComRaiz):
 
     def test_um_env_que_nao_e_utf8_nao_se_toca(self):
         self.env.write_bytes(b"POSTGRES_PASSWORD=\xff\xfe\n")
+        codigo, saida = self.correr()
+        self.assertEqual(codigo, 2)
+        self.assertEqual(saida, "env_dev: UnicodeDecodeError\n")
+        self.assertEqual(self.env.read_bytes(), b"POSTGRES_PASSWORD=\xff\xfe\n")
+
+    def _so_cresce(self, texto: str) -> tuple[int, str, str]:
+        """Corre sobre `texto` e exige que o que la estava fique. Devolve o acrescento."""
+        self.env.write_bytes(texto.encode("utf-8"))
+        codigo, saida = self.correr()
+        depois = self.env.read_bytes().decode("utf-8")
+        self.assertTrue(depois.startswith(texto))
+        return codigo, saida, depois[len(texto):]
+
+    def test_uma_repetida_com_uma_cheia_nao_se_acrescenta_e_e_nomeada(self):
+        for texto in ("POSTGRES_PASSWORD=do-volume\nPOSTGRES_PASSWORD=\n",
+                      "POSTGRES_PASSWORD=\nPOSTGRES_PASSWORD=do-volume\nPOSTGRES_PASSWORD=outra\n"):
+            with self.subTest(texto):
+                codigo, saida, novo = self._so_cresce(texto)
+                self.assertEqual(codigo, 1)
+                self.assertNotIn("POSTGRES_PASSWORD=", novo)
+                self.assertIn("POSTGRES_PASSWORD: esta mais do que uma vez", saida)
+
+    def test_o_que_o_compose_le_como_presente_nao_se_acrescenta(self):
+        for texto in ("\ufeffPOSTGRES_PASSWORD=do-volume\n", "POSTGRES_PASSWORD: do-volume\n",
+                      "export POSTGRES_PASSWORD='do-volume'\n"):
+            with self.subTest(texto):
+                codigo, saida, novo = self._so_cresce(texto)
+                self.assertEqual(codigo, 0, saida)
+                self.assertNotIn("POSTGRES_PASSWORD", novo)
+
+    def test_uma_linha_que_nao_se_segue_deixa_o_ficheiro_como_esta(self):
+        for texto in ('X="em varias\nPOSTGRES_PASSWORD=\nlinhas"\n', "SEM_VALOR\n", "X='a' b\n"):
+            with self.subTest(texto):
+                codigo, saida, novo = self._so_cresce(texto)
+                self.assertEqual((codigo, novo), (2, ""))
+                self.assertRegex(saida, r"linha 1: ")
+
+    def test_o_fim_de_linha_unicode_nao_e_fim_de_linha(self):
+        codigo, _, novo = self._so_cresce("X=ab\u2028POSTGRES_PASSWORD=\n")
+        self.assertEqual(codigo, 0)
+        self.assertIn("\nPOSTGRES_PASSWORD=", novo)
+
+    def test_so_leitura_falha_sem_deixar_nada(self):
+        self.env.write_text("POSTGRES_USER=kamba\n", encoding="utf-8", newline="\n")
+        os.chmod(self.env, stat.S_IREAD)
+        self.addCleanup(os.chmod, self.env, stat.S_IREAD | stat.S_IWRITE)
+        if os.access(self.env, os.W_OK):
+            self.skipTest("quem corre escreve num ficheiro so de leitura (root)")
         codigo, _ = self.correr()
         self.assertEqual(codigo, 2)
-        self.assertEqual(self.env.read_bytes(), b"POSTGRES_PASSWORD=\xff\xfe\n")
+        self.assertEqual(sorted(p.name for p in self.raiz.iterdir()), [".env", ".env.example"])
+        self.assertEqual(self.env.read_bytes(), b"POSTGRES_USER=kamba\n")
+
+    def test_a_senha_do_volume_avisa_sempre_que_se_escreve(self):
+        self.assertIn("make nuke", self.correr()[1])
+        self.assertNotIn("make nuke", self.correr()[1])
+        self.env.write_text(
+            re.sub(r"(?m)^POSTGRES_PASSWORD=.*\n", "", self.env.read_text(encoding="utf-8")),
+            encoding="utf-8", newline="\n",
+        )
+        codigo, saida = self.correr()
+        self.assertEqual(codigo, 0)
+        self.assertIn("a POSTGRES_PASSWORD e nova", saida)
+
+    def test_a_base_que_falta_e_a_do_postgres_db(self):
+        codigo, saida, _ = self._so_cresce("POSTGRES_DB=minha_base\n")
+        self.assertEqual(codigo, 0, saida)
+        self.assertEqual(self.valores()["KAMBA_DB_NAME"], "minha_base")
+        codigo, saida, _ = self._so_cresce("POSTGRES_DB=minha_base\nKAMBA_DB_NAME=outra\n")
+        self.assertEqual(codigo, 1)
+        self.assertIn("KAMBA_DB_NAME: nao e a base do POSTGRES_DB", saida)
 
 
 class TestFormas(unittest.TestCase):
@@ -179,25 +258,40 @@ class TestFormas(unittest.TestCase):
             for mau in maus:
                 with self.subTest(confere.__name__, mau=mau):
                     self.assertIsNotNone(confere(mau))
+        self.assertIsNone(gerar.LONGA[1]("a" * 32))
+
+    def test_o_que_o_compose_muda_nao_passa(self):
+        nome = "KAMBA_SECRET_META_APP_SECRET"
+        for texto in ("ensaio-$x", "ensaio-${OUTRA}", '"ensaio-$x"', '"ensaio-\\n"'):
+            with self.subTest(texto):
+                achados = gerar.conferir(gerar.linhas(f"{nome}={texto}\n"))
+                self.assertEqual(len(achados), 1)
+                self.assertIn("o compose muda", achados[0])
+        self.assertEqual(gerar.conferir(gerar.linhas(f"{nome}='ensaio-$x'\n")), [])
 
     def test_o_anterior_com_o_kid_da_actual_e_nomeado(self):
-        valores = {
-            "KAMBA_SECRET_SEGREDO_INTENTS": f"dev1:{self.CHAVE}",
-            "KAMBA_SECRET_SEGREDO_INTENTS_ANTERIOR": f"dev1:{self.CHAVE}",
-        }
+        nome = "KAMBA_SECRET_SEGREDO_INTENTS"
+        actual = f"{nome}=dev1:{self.CHAVE}\n"
+
+        def conferir(anterior: str) -> list[str]:
+            return gerar.conferir(gerar.linhas(f"{actual}{nome}_ANTERIOR={anterior}\n"))
+
         self.assertEqual(
-            gerar.conferir(valores),
-            ["KAMBA_SECRET_SEGREDO_INTENTS_ANTERIOR: tem o mesmo kid da versao actual"],
+            conferir(f"dev1:{self.CHAVE}"), [f"{nome}_ANTERIOR: tem o mesmo kid da versao actual"]
         )
-        valores["KAMBA_SECRET_SEGREDO_INTENTS_ANTERIOR"] = f"dev0:{self.CHAVE}"
-        self.assertEqual(gerar.conferir(valores), [])
-        valores["KAMBA_SECRET_SEGREDO_INTENTS_ANTERIOR"] = ""
-        self.assertEqual(gerar.conferir(valores), [])
+        self.assertEqual(conferir(f"dev0:{self.CHAVE}"), [])
+        self.assertEqual(conferir(""), [])
+
+    def test_um_segredo_vazio_e_nomeado(self):
+        self.assertEqual(
+            gerar.conferir(gerar.linhas("KAMBA_SECRET_SEGREDO_INTENTS=\n")),
+            ["KAMBA_SECRET_SEGREDO_INTENTS: esta vazia"],
+        )
 
     def test_le_como_o_compose(self):
         self.assertEqual(
-            gerar.ler("export A=1\nB='x # y' # z\nC=\"q\"\nD=v # nota\nE=v#w\n#F=1\nA=2\n"),
-            {"A": "2", "B": "x # y", "C": "q", "D": "v", "E": "v#w"},
+            gerar.ler("export A=1\nB='x # y' # z\nC=\"q\"\nD=v # nota\nE=v#w\n#F=1\nA=2\nG: g\nH= # c\r\n"),
+            {"A": "2", "B": "x # y", "C": "q", "D": "v", "E": "v#w", "G": "g", "H": ""},
         )
 
 

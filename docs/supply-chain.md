@@ -7,7 +7,7 @@
 | Evidência | [`docs/tecnica/evidencia/E4_Stack_Licencas.md`](tecnica/evidencia/E4_Stack_Licencas.md) §1, §2.7 e §5 |
 | Onde corre | Dentro do gate 11: `make ci-11` chama `make supply-chain` ([`docs/ci.md`](ci.md) §3) |
 | Código | [`tools/supply_chain/`](../tools/supply_chain/) — só biblioteca padrão |
-| Política e registos | [`ci/supply-chain/imagens.yaml`](../ci/supply-chain/imagens.yaml), [`ci/supply-chain/licencas.yaml`](../ci/supply-chain/licencas.yaml), `services/*/egress.yaml`, `infra/egress/*.yaml` |
+| Política e registos | [`ci/supply-chain/imagens.yaml`](../ci/supply-chain/imagens.yaml), [`ci/supply-chain/licencas.yaml`](../ci/supply-chain/licencas.yaml), `services/*/egress.yaml`, `db/egress.yaml`, `infra/egress/*.yaml` |
 | Estado | 4 dos 9 critérios de aceitação com evidência (1, 5, 6 e 9); 5 por cumprir ou por decidir, com a razão em [§9](#9-o-que-não-está-feito-e-porquê) |
 
 > **Nada está ratificado.** A quarentena de 7 dias, os estados do inventário e
@@ -137,7 +137,7 @@ traz e o estado da assinatura. Hoje são quatro:
 | `pgvector/pgvector:0.8.7-pg18` | compose; `db/gate_bd.py` (gates 6 e 8) | por apurar |
 | `valkey/valkey:9.1.2-trixie` | compose (omissão da D12); `.env.example` | por apurar |
 | `node:24.21.0-trixie-slim` | os quatro Dockerfile Node | por apurar |
-| `python:3.12-slim-trixie` | o Dockerfile do AGR | por apurar |
+| `python:3.12-slim-trixie` | o Dockerfile do AGR e o `db/Dockerfile` | por apurar |
 
 Os quatro *digests* foram lidos a 2026-10-12 com
 `docker buildx imagetools inspect`, e são os do **índice** multi-arquitectura.

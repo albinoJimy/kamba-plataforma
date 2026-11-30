@@ -14,7 +14,7 @@ from pathlib import Path
 
 from env_dev import gerar
 from secrets_inventory import inventario as inventario_mod
-from supply_chain import arvore_yaml
+from supply_chain import arvore_yaml, dockerfile
 from supply_chain.compose import INTERPOLACAO
 
 RAIZ = Path(__file__).resolve().parents[3]
@@ -109,7 +109,7 @@ class TestExemplo(unittest.TestCase):
                 with self.subTest(nome):
                     self.assertIn(valor, ("", gerar.PLACEHOLDER))
                     if valor:
-                        self.assertEqual(len(gerar.conferir({nome: valor})), 1)
+                        self.assertEqual(len(gerar.conferir(gerar.linhas(f"{nome}={valor}\n"))), 1)
 
     def test_a_forma_versionada_e_a_do_inventario(self):
         """`kid: true` no inventario e a forma `<kid>:<base64>`, e mais nenhuma."""
@@ -148,6 +148,66 @@ def sem_espera_pela_base(texto: str) -> list[str]:
     )
 
 
+def _linhas_uteis(bloco: str) -> list[str]:
+    return [x for x in bloco.splitlines() if x.strip() and not x.lstrip().startswith("#")]
+
+
+#: O servico do passo, sem as senhas (que se comparam com o `ligacao.py`).
+DO_PASSO = """\
+    build:
+      context: ../..
+      dockerfile: db/Dockerfile
+    restart: "no"
+    read_only: true
+    user: "nobody"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    environment:
+      KAMBA_DB_HOST: postgres
+      KAMBA_DB_PORT: "5432"
+      KAMBA_DB_NAME: ${KAMBA_DB_NAME:-kamba_platform}
+      POSTGRES_USER: ${POSTGRES_USER:-kamba}
+    networks:
+      - data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *logging
+"""
+
+#: O que o arranque de cada um exige, e que o compose nao lhe dava.
+DO_ARRANQUE = {
+    "gwy": [
+        "      KAMBA_QUEUE_URL: redis://queue:6379",
+        "      KAMBA_AMBIENTE: dev",
+        "      KAMBA_SECRET_META_APP_SECRET: ${KAMBA_SECRET_META_APP_SECRET:?defina-o no .env}",
+        "      KAMBA_SECRET_META_VERIFY_TOKEN: ${KAMBA_SECRET_META_VERIFY_TOKEN:?defina-o no .env}",
+    ],
+    "agr": ["      KAMBA_SECRET_DB_AGR_PASSWORD: ${KAMBA_SECRET_DB_AGR_PASSWORD:?defina-o no .env}"],
+    "postgres": [
+        '      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-kamba} '
+        '-d ${POSTGRES_DB:-kamba_platform}"]',
+    ],
+}
+
+
+def _diferencas(texto: str) -> list[str]:
+    """O que o compose perdeu do que o passo e o arranque pedem, um item por servico."""
+    blocos = {nome: _linhas_uteis(bloco) for nome, bloco in _blocos(texto).items()}
+    achados = []
+    senha = re.compile("      (KAMBA_SECRET_" + r"DB_\w+|POSTGRES)_PASSWORD: .*")
+    if [x for x in blocos[PASSO] if not senha.fullmatch(x)] != DO_PASSO.splitlines():
+        achados.append(PASSO)
+    for nome, exigidas in DO_ARRANQUE.items():
+        if any(exigida not in blocos[nome] for exigida in exigidas):
+            achados.append(nome)
+    return achados
+
+
 class TestPassoDaBase(unittest.TestCase):
     def test_quem_se_liga_a_base_espera_pelo_passo(self):
         ligados = [n for n, b in _blocos(COMPOSE).items() if "@postgres:" in b or "KAMBA_DB_HOST" in b]
@@ -177,16 +237,54 @@ class TestPassoDaBase(unittest.TestCase):
         for nome in sorted(SENHAS):
             self.assertRegex(bloco, rf"(?m)^      {nome}: \$\{{{nome}:\?[^}}]+\}}$")
 
-    def test_o_passo_corre_os_dois_e_a_falha_de_um_e_a_do_passo(self):
-        _, servicos = _servicos(COMPOSE)
-        self.assertNotIn("command", servicos[PASSO])
-        dockerfile = (RAIZ / "db/Dockerfile").read_text(encoding="utf-8")
-        self.assertIn(
-            'CMD ["sh", "-c", "python db/bootstrap.py && '
-            'python -m alembic -c db/migrations/alembic.ini upgrade head"]\n',
-            dockerfile,
+    def test_a_imagem_do_passo_corre_os_dois_e_a_falha_de_um_e_a_do_passo(self):
+        """As instrucoes que correm, e nao o texto: um CMD comentado nao conta."""
+        lidas = dockerfile.instrucoes((RAIZ / "db/Dockerfile").read_text(encoding="utf-8"))
+        ultimo = max(i for i, x in enumerate(lidas) if x.nome == "FROM")
+        runtime = lidas[ultimo:]
+        self.assertEqual(
+            [x.argumentos for x in lidas if x.nome in ("CMD", "ENTRYPOINT")],
+            ['["sh", "-c", "python db/bootstrap.py && '
+             'python -m alembic -c db/migrations/alembic.ini upgrade head"]'],
         )
-        self.assertIn('    restart: "no"\n', _blocos(COMPOSE)[PASSO])
+        self.assertEqual(
+            [x.argumentos for x in runtime if x.nome == "COPY"],
+            ["--from=deps /install /usr/local", "db/*.py db/", "db/migrations db/migrations"],
+        )
+        self.assertEqual([x.argumentos for x in runtime if x.nome == "WORKDIR"], ["/app"])
+
+    def test_o_servico_do_passo(self):
+        """Tudo o que muda o que ele corre, ou onde, esta aqui por inteiro."""
+        self.assertEqual(_diferencas(COMPOSE), [])
+
+    def test_canario_do_servico_do_passo_e_do_arranque(self):
+        mutacoes = (
+            ("      dockerfile: db/Dockerfile\n", "      dockerfile: services/agr/Dockerfile\n"),
+            ("      dockerfile: db/Dockerfile\n", '      dockerfile: db/Dockerfile\n    entrypoint: ["true"]\n'),
+            ("      dockerfile: db/Dockerfile\n", '      dockerfile: db/Dockerfile\n    command: ["true"]\n'),
+            ('    restart: "no"\n', "    restart: unless-stopped\n"),
+            ("pg_isready -h 127.0.0.1 ", "pg_isready "),
+            ("      KAMBA_QUEUE_URL: redis://queue:6379\n      KAMBA_AMBIENTE: dev\n", "      KAMBA_AMBIENTE: dev\n"),
+            ("      KAMBA_QUEUE_URL: redis://queue:6379\n      KAMBA_AMBIENTE: dev\n",
+             "      KAMBA_QUEUE_URL: redis://queue:6379\n"),
+            ("${KAMBA_SECRET_META_VERIFY_TOKEN:", "${KAMBA_SECRET_META_APP_SECRET:"),
+            ("      KAMBA_SECRET_META_VERIFY_TOKEN: ${KAMBA_SECRET_META_VERIFY_TOKEN:?defina-o no .env}\n", ""),
+        )
+        for velho, novo in mutacoes:
+            with self.subTest(velho=velho, novo=novo):
+                self.assertEqual(COMPOSE.count(velho), 1)
+                self.assertEqual(len(_diferencas(COMPOSE.replace(velho, novo))), 1)
+        blocos = _blocos(COMPOSE)
+        senha = "      KAMBA_SECRET_DB_AGR_PASSWORD: ${KAMBA_SECRET_DB_AGR_PASSWORD:?defina-o no .env}\n"
+        for nome, velho, novo in (
+            ("agr", senha, ""),
+            (PASSO, "KAMBA_DB_HOST: postgres", "KAMBA_DB_HOST: nada"),
+            (PASSO, "    depends_on:\n      postgres:\n        condition: service_healthy\n", ""),
+        ):
+            with self.subTest(nome, velho=velho):
+                self.assertEqual(blocos[nome].count(velho), 1)
+                mutado = COMPOSE.replace(blocos[nome], blocos[nome].replace(velho, novo))
+                self.assertEqual(len(_diferencas(mutado)), 1)
 
     def test_so_o_compose_de_dev_tem_o_passo(self):
         for caminho in sorted((RAIZ / "infra/compose").glob("docker-compose*.yml")):

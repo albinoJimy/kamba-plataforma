@@ -6,16 +6,20 @@
 Parte do `.env.example`. Cada `mude-me-localmente` de la sai com um valor desta
 execucao, com a forma que o servico que o le espera; o resto copia-se como esta.
 
-Um `.env` que ja exista nao se altera: um valor que la esteja fica, octeto a
-octeto, mesmo mal formado. So se escreve o que **falta** — uma variavel ausente,
-que se acrescenta no fim, ou um segredo vazio, que conta como ausente pela regra
-do `.env.example`. Depois confere-se tudo, e **nomeia-se** cada variavel que nao
-tem forma. E quem o faz: os servicos saem com a classe do erro e sem o nome do
-segredo.
+**Um `.env` que ja exista so cresce no fim**: o que la esta fica, octeto a octeto,
+mesmo mal formado. Acrescenta-se o que falta — uma variavel ausente, ou um segredo
+que so tem linhas vazias, que conta como ausente pela regra do `.env.example`. Um
+ficheiro com uma linha que este leitor nao segue nao se toca (saida 2): acrescentar
+depois de uma linha mal lida mudava o valor que o compose ve.
+
+Depois confere-se tudo, e **nomeia-se** cada variavel que nao tem forma. E aqui que
+se nomeia: os servicos saem com a classe do erro e sem o nome do segredo. A forma
+exigida e a mais estreita dos validadores que leem o segredo, e nao a mais larga:
+um `kid` que so um dos servicos aceita nao serve a pilha.
 
 Nao imprime valores, nem os que gera nem os que le.
 
-Codigo de saida: 0 conforme, 1 ha variaveis mal formadas, 2 erro de configuracao.
+Codigo de saida: 0 conforme, 1 ha variaveis que nao servem, 2 erro de configuracao.
 So biblioteca padrao: corre numa maquina so com Docker e Python.
 """
 
@@ -24,6 +28,7 @@ from __future__ import annotations
 import argparse
 import base64
 import binascii
+import dataclasses
 import os
 import re
 import secrets
@@ -41,11 +46,13 @@ _KID = re.compile(r"[a-z0-9][a-z0-9_.-]{0,62}")
 _BASE64 = re.compile(r"[A-Za-z0-9+/]+={0,2}")
 _SENHA = re.compile(r"[A-Za-z0-9._~-]+")
 _OPACO = re.compile(r"[!-~]+")
-_LINHA = re.compile(r"^\s*(?:export\s+)?(?P<nome>[A-Za-z_][A-Za-z0-9_]*)\s*=(?P<valor>.*)$")
+#: A gramatica do `--env-file` do compose: `NOME=valor` ou `NOME: valor`.
+_LINHA = re.compile(r"\s*(?:export\s+)?(?P<nome>[A-Za-z_][A-Za-z0-9_.]*)\s*[=:](?P<valor>.*)")
+_ASPAS = re.compile(r"""(?P<q>['"])(?P<valor>(?:(?!(?P=q))[^\\]|\\.)*)(?P=q)\s*(?:#.*)?""")
 
 
 class ConfiguracaoInvalida(RuntimeError):
-    """O `.env.example` pede um segredo sem forma declarada, ou nao se le."""
+    """Um ficheiro que nao se segue ate ao fim, ou um segredo sem forma declarada."""
 
 
 # ------------------------------------------------------------------ as formas
@@ -58,7 +65,7 @@ class ConfiguracaoInvalida(RuntimeError):
 
 
 def _octetos_de_base64(texto: str) -> int:
-    if not _BASE64.fullmatch(texto) or len(texto) % 4 != 0:
+    if not _BASE64.fullmatch(texto):
         return -1
     try:
         return len(base64.b64decode(texto, validate=True))
@@ -156,27 +163,47 @@ def forma(nome: str) -> Forma | None:
 # --------------------------------------------------------------- o ficheiro
 
 
-def _limpar(bruto: str) -> str:
-    """O valor de uma linha, como o compose o le no `--env-file`."""
-    valor = bruto.strip()
-    if valor[:1] in ("'", '"'):
-        fim = valor.find(valor[0], 1)
-        return valor[1:fim] if fim > 0 else valor[1:]
-    return re.split(r"\s+#", valor, maxsplit=1)[0].strip()
+@dataclasses.dataclass(frozen=True)
+class Linha:
+    nome: str
+    valor: str
+    #: O compose muda este valor antes de o passar: interpola `$`, ou processa `\\`.
+    mudado: bool
+
+
+def linhas(texto: str) -> list[Linha]:
+    """As linhas activas, como o `--env-file` do compose as le. Ou levanta."""
+    saida: list[Linha] = []
+    # So `\n` e fim de linha para o compose; um BOM a cabeca nao e do nome.
+    for numero, bruta in enumerate(texto.removeprefix("\ufeff").split("\n"), start=1):
+        bruta = bruta.rstrip("\r")
+        if not bruta.strip() or bruta.lstrip().startswith("#"):
+            continue
+        achado = _LINHA.fullmatch(bruta)
+        if achado is None:
+            raise ConfiguracaoInvalida(f"linha {numero}: nao se le como NOME=valor")
+        resto = achado["valor"].lstrip()
+        if resto[:1] in ("'", '"'):
+            aspas = _ASPAS.fullmatch(resto)
+            if aspas is None:
+                # Aspas por fechar (um valor em varias linhas), ou texto depois delas.
+                raise ConfiguracaoInvalida(f"linha {numero}: {achado['nome']} tem aspas que nao se seguem")
+            valor = aspas["valor"]
+            mudado = "\\" in valor or (aspas["q"] == '"' and "$" in valor)
+        else:
+            valor = re.split(r"\s#", achado["valor"], maxsplit=1)[0].strip()
+            mudado = "$" in valor
+        saida.append(Linha(achado["nome"], valor, mudado))
+    return saida
 
 
 def ler(texto: str) -> dict[str, str]:
     """`nome -> valor` das linhas activas. Uma variavel repetida: vale a ultima."""
-    valores: dict[str, str] = {}
-    for linha in texto.splitlines():
-        achado = _LINHA.match(linha)
-        if achado:
-            valores[achado["nome"]] = _limpar(achado["valor"])
-    return valores
+    return {linha.nome: linha.valor for linha in linhas(texto)}
 
 
 def completar(exemplo: str, actual: str | None) -> tuple[str, list[str]]:
-    """O texto do `.env` e o nome do que se lhe escreveu."""
+    """O texto a acrescentar ao `.env` (ou o `.env` inteiro), e o nome do que la vai."""
     modelo = ler(exemplo)
     geravel = {n for n, v in modelo.items() if v == PLACEHOLDER}
     sem_forma = sorted(n for n in geravel if forma(n) is None)
@@ -191,73 +218,98 @@ def completar(exemplo: str, actual: str | None) -> tuple[str, list[str]]:
         assert par is not None
         return par[0]()
 
-    base = exemplo if actual is None else actual
-    presentes = ler(base)
+    if actual is None:
+        texto = re.sub(
+            rf"(?m)^([A-Z0-9_]+)={PLACEHOLDER}$", lambda m: f"{m[1]}={novo(m[1])}", exemplo
+        )
+        return texto, [n for n in modelo if n in geravel]
+
+    presentes: dict[str, list[str]] = {}
+    for linha in linhas(actual):
+        presentes.setdefault(linha.nome, []).append(linha.valor)
     #: Vazio conta como ausente, mas so nos segredos que se geram: uma opcional
-    #: vazia (`KAMBA_COM_IDENTITY_DB_URL=`) e uma escolha, e fica.
-    vazias = {n for n in geravel if presentes.get(n) == ""}
-    escrever = vazias if actual is not None else vazias | geravel
-
-    escritas: list[str] = []
-    saida: list[str] = []
-    for linha in base.splitlines(keepends=True):
-        achado = _LINHA.match(linha)
-        if achado and achado["nome"] in escrever:
-            nome = achado["nome"]
-            fim = linha[len(linha.rstrip("\r\n")):]
-            saida.append(f"{nome}={novo(nome)}{fim}")
-            if nome not in escritas:
-                escritas.append(nome)
+    #: vazia (`KAMBA_COM_IDENTITY_DB_URL=`) e uma escolha, e fica. E so se todas as
+    #: linhas dele estao vazias: com uma cheia, acrescentar outra mudava-a.
+    escritas = [
+        n for n in modelo
+        if n not in presentes or (n in geravel and not any(presentes[n]))
+    ]
+    if not escritas:
+        return "", []
+    fim = "\r\n" if "\r\n" in actual else "\n"
+    saida = [] if actual == "" or actual.endswith("\n") else [""]
+    saida.append("# Acrescentado pelo tools/env_dev/gerar.py: faltava.")
+    for nome in escritas:
+        if nome in geravel:
+            valor = novo(nome)
+        elif nome == "KAMBA_DB_NAME":
+            # A base que o `POSTGRES_DB` deste `.env` criou, e nao a do exemplo.
+            valor = presentes.get("POSTGRES_DB", [""])[-1] or modelo[nome]
         else:
-            saida.append(linha)
-
-    faltam = [n for n in modelo if n not in presentes]
-    if faltam:
-        fim = "\r\n" if "\r\n" in base else "\n"
-        if saida and not saida[-1].endswith("\n"):
-            saida.append(fim)
-        saida.append(f"{fim}# Acrescentado pelo tools/env_dev/gerar.py: faltava.{fim}")
-        for nome in faltam:
-            valor = novo(nome) if nome in geravel else modelo[nome]
-            saida.append(f"{nome}={valor}{fim}")
-            escritas.append(nome)
-    return "".join(saida), escritas
+            valor = modelo[nome]
+        saida.append(f"{nome}={valor}")
+    return fim.join(saida) + fim, escritas
 
 
-def conferir(valores: dict[str, str]) -> list[str]:
+def conferir(lidas: list[Linha]) -> list[str]:
     """O que nao serve, por nome. Nunca um valor."""
+    valores = {linha.nome: linha for linha in lidas}
     achados: list[str] = []
     for nome in sorted(valores):
-        valor = valores[nome]
+        linha = valores[nome]
         anterior = nome.endswith("_ANTERIOR")
         par = forma(nome.removesuffix("_ANTERIOR") if anterior else nome)
-        if par is None or valor == "":
+        if par is None:
             continue
-        razao = "ainda e o valor do .env.example" if valor == PLACEHOLDER else par[1](valor)
+        todos = [x.valor for x in lidas if x.nome == nome]
+        if len({v for v in todos if v}) > 1 or (linha.valor == "" and any(todos)):
+            achados.append(f"{nome}: esta mais do que uma vez, com valores diferentes")
+            continue
+        if linha.valor == "":
+            if not anterior:
+                achados.append(f"{nome}: esta vazia")
+            continue
+        if linha.valor == PLACEHOLDER:
+            razao = "ainda e o valor do .env.example"
+        elif linha.mudado:
+            razao = "tem `$` ou `\\`, que o compose muda: ponha o valor entre plicas, sem `\\`"
+        else:
+            razao = par[1](linha.valor)
         if razao is None and anterior and par is VERSIONADA:
-            actual = valores.get(nome.removesuffix("_ANTERIOR"), "")
-            if actual.partition(":")[0] == valor.partition(":")[0]:
+            actual = valores.get(nome.removesuffix("_ANTERIOR"))
+            if actual is not None and actual.valor.partition(":")[0] == linha.valor.partition(":")[0]:
                 razao = "tem o mesmo kid da versao actual"
         if razao is not None:
             achados.append(f"{nome}: {razao}")
+    bases = [valores[n].valor for n in ("KAMBA_DB_NAME", "POSTGRES_DB") if n in valores]
+    if len(set(bases)) > 1:
+        achados.append("KAMBA_DB_NAME: nao e a base do POSTGRES_DB")
     return achados
-
-
-def _escrever(caminho: Path, texto: str) -> None:
-    """Ficheiro novo com 0600; e troca atomica, para um erro a meio nao o truncar."""
-    provisorio = caminho.with_name(caminho.name + ".tmp")
-    descritor = os.open(provisorio, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(descritor, "w", encoding="utf-8", newline="") as ficheiro:
-        ficheiro.write(texto)
-    if caminho.exists():
-        os.chmod(provisorio, caminho.stat().st_mode & 0o777)
-    os.replace(provisorio, caminho)
 
 
 def _ler_ficheiro(caminho: Path) -> str:
     # Com `newline=""`: um `.env` em CRLF fica em CRLF.
     with open(caminho, encoding="utf-8", newline="") as ficheiro:
         return ficheiro.read()
+
+
+def _criar(caminho: Path, texto: str) -> None:
+    descritor = os.open(caminho, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descritor, "w", encoding="utf-8", newline="") as ficheiro:
+        ficheiro.write(texto)
+
+
+def _acrescentar(caminho: Path, texto: str) -> None:
+    # `ab`: nao ha forma de truncar nem de reescrever o que la esta, e um ficheiro
+    # so de leitura falha antes de se escrever um segredo em lado nenhum.
+    with open(caminho, "ab") as ficheiro:
+        ficheiro.write(texto.encode("utf-8"))
+
+
+_AVISO_DO_VOLUME = (
+    "env_dev: a POSTGRES_PASSWORD e nova. Um volume do Postgres que ja exista tem a "
+    "anterior, e o passo `migracoes` nao entra: apague o volume (`make nuke`) antes do `up`"
+)
 
 
 def correr(raiz: Path, saida: Path, escrever: bool) -> int:
@@ -269,29 +321,29 @@ def correr(raiz: Path, saida: Path, escrever: bool) -> int:
             raise ConfiguracaoInvalida(f"{saida.name} nao existe")
         texto = actual
     else:
-        texto, escritas = completar(exemplo, actual)
-        if escritas:
-            _escrever(saida, texto)
+        novo, escritas = completar(exemplo, actual)
+        texto = (actual or "") + novo
         if not existia:
+            _criar(saida, novo)
             print(f"env_dev: {saida.name} criado; {len(escritas)} segredos gerados nesta execucao")
-            print(
-                "env_dev: se ja havia um volume do Postgres desta pilha, a senha dele e a do .env "
-                "anterior: apague o volume (`make nuke`) antes do `up`"
-            )
         elif escritas:
+            _acrescentar(saida, novo)
             print(f"env_dev: {saida.name} ja existia; acrescentado: {', '.join(escritas)}")
         else:
             print(f"env_dev: {saida.name} ja existia; nada a acrescentar")
+        if "POSTGRES_PASSWORD" in escritas:
+            print(_AVISO_DO_VOLUME)
 
-    valores = ler(texto)
-    achados = conferir(valores)
-    achados += [f"{n}: em falta" for n in sorted(set(ler(exemplo)) - set(valores))]
+    lidas = linhas(texto)
+    achados = conferir(lidas)
+    achados += [f"{n}: em falta" for n in sorted(set(ler(exemplo)) - {x.nome for x in lidas})]
     if achados:
         for achado in achados:
             print(f"env_dev: {achado}", file=sys.stderr)
         print(
-            f"env_dev: {len(achados)} variaveis nao servem, e o gerador nao altera um valor que "
-            "ja la esteja. Apague a linha de cada uma e volte a correr",
+            f"env_dev: {len(achados)} variaveis nao servem, e o gerador nao altera o que ja la "
+            "esta. Apague a linha de cada uma e volte a correr. A POSTGRES_PASSWORD e a excepcao: "
+            "com um volume ja criado, fique com ela ou apague tambem o volume (`make nuke`)",
             file=sys.stderr,
         )
         return 1

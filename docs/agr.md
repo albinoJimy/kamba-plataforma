@@ -223,8 +223,8 @@ PEP 503, fronteira de palavra para os nomes curtos, `forbidden_below` onde ele
 existe — e há um teste que confronta as duas implementações **por
 comportamento** e não por campos: para 23 nomes × 4 versões, a guarda de
 *runtime* e o `lint_arch.blocklist` têm de decidir o mesmo. Há duas cópias
-porque `tools/` não está no `PYTHONPATH` do contentor do AGR e o `Dockerfile`
-não o copia; o que as mantém honestas é esse teste.
+porque o `lint_arch` não está na imagem do AGR (de `tools/`, o `Dockerfile` só copia o
+`kamba_yaml.py`, desde o KAM-264); o que as mantém honestas é esse teste.
 
 **O que isto não cobre, e não se diz coberto:** «0 chamadas a
 `beacon.langchain.com` com egress bloqueado» mede-se com a rede bloqueada, e o
@@ -2273,3 +2273,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.25 | 2026-11-20 | KAM-230 | §1: o `POST /internal/screening` recebe a finalidade e o prazo de quem chama, e o COM chama-a com as condições de um orçamento, com a finalidade própria delas. A tabela das variáveis da ToolLayer: o tecto do `screen` das condições conta do início da ToolLayer, com 1 s de reserva. |
 | 1.26 | 2026-11-21 | KAM-121 | §1: o `POST /internal/screening` admite a `classificacao_de_conteudo`, a finalidade dos temas e das legendas do módulo `social`. |
 | 1.27 | 2026-11-24 | KAM-250 | §5 (a tabela das guardas do ADR-002): o egresso do AGR deixa de ser `destinos: []` — lê as chaves virtuais do LiteLLM do projecto Doppler delas, pelo `proxy-saida`, por decisão do fundador de 2026-11-24 (`adr/ADR-L002-injeccao-de-segredos.md` §7, *proposta*). |
+| 1.28 | 2026-11-30 | KAM-264 | §5: de `tools/`, a imagem do AGR traz o `kamba_yaml.py`, que o gateway de LLM lê no arranque com os dois ficheiros de `llm/`. |
