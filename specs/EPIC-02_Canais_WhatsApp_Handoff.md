@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Canais WhatsApp e Handoff |
-| Versão | 1.25 |
+| Versão | 1.26 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/10_Onboarding_Governanca.md` (§6–§7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
@@ -3219,7 +3219,7 @@ Testes: contagem, fronteira de mês, duplicados, rajada de failed. Abre PR com o
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-013 |
-| Bloqueia | KAM-015, KAM-016, KAM-017, KAM-020, KAM-078, KAM-084 |
+| Bloqueia | KAM-015, KAM-016, KAM-017, KAM-020, KAM-078, KAM-084, KAM-265 |
 | Responsável sugerido | Engenheiro de Canais |
 | Documentos de referência | `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md` (§4.4, §5.4, §16), `../docs/tecnica/09_Topologia_Operacao_Escala.md` (§6, §7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` (§5), `specs/01_Engineering_Standards_e_Handoff.md` §4 (gates 7 e 15) |
 
@@ -3933,3 +3933,4 @@ bloquear. **Seis corrigidos neste ramo:**
 | 1.23 | Novembro 2026 | **KAM-235 entregue.** Os *statuses* escrevem o `delivered_at` pelo estágio do `worker-canal` (o `Saida.ingerir` do KAM-015, sem esquema novo), a apresentação do vendedor nomeia a loja pelo `tenants.nome` do turno, com ou sem dígitos (proposta levada à coordenação, no bloco), e o teste ponta a ponta com o simulador passa com o `ConsentGate` montado e dá `sem_consentimento` sem ele. Três critérios e as duas caixas da DoD satisfeitos. Emenda 1.134 do dicionário; a linha do critério 1 do KAM-202 (EPIC-04) e a do critério 7 do KAM-080 (EPIC-08) revistas | Equipa KAMBÁ |
 | 1.24 | Novembro 2026 | **Aresta recíproca, sem alteração de conteúdo:** o `Bloqueia` do KAM-015 ganha o **KAM-246** (EPIC-11), aberto no PR do KAM-122: a arte do módulo social como imagem pelo Outbound e a página do painel com a ligação de descarga. Escrito como KAM-237 e renumerado na integração contra a `main` em `f3d3a0eb`. | Equipa KAMBÁ |
 | 1.25 | Novembro 2026 | **Aresta recíproca, sem alteração de conteúdo:** o `Bloqueia` do KAM-115 ganha o **KAM-248** (EPIC-09), aberto no PR do KAM-233: a ligação ao e-mail do titular e a entrega do certificado vão pelo canal alternativo dele | Equipa KAMBÁ |
+| 1.26 | Novembro 2026 | **Aresta recíproca, sem alteração de conteúdo:** o `Bloqueia` do KAM-024 ganha o **KAM-265** (EPIC-08), o Graph falso no *compose* de dev. Número provisório: renumera-se na integração | Equipa KAMBÁ |

@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Pagamentos e Billing |
-| Versão | 1.19 |
+| Versão | 1.20 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` |
@@ -691,7 +691,7 @@ Testes: unit (tabela M-1..M-5), integração, abuso, idempotência, RLS. PR com 
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-054, KAM-044, KAM-005, KAM-006 |
-| Bloqueia | KAM-058, KAM-096, KAM-097, KAM-108, KAM-117 |
+| Bloqueia | KAM-058, KAM-096, KAM-097, KAM-108, KAM-117, KAM-267 |
 | Responsável sugerido | Engenheiro de Pagamentos |
 | Documentos de referência | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§5, §7.1), `../docs/tecnica/06_Dados_Eventos_Analytics.md` (§4, §5, §6.3), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§6.2, §6.5, §6.6), `../docs/tecnica/00_Arquitectura_Solucao.md` (§6.1, §13.2), ADR-009, ADR-013 |
 
@@ -2443,3 +2443,4 @@ Testes: as regras 3 e 4 de ponta a ponta, duplicados x10, e o ledger sem linha n
 | 1.17 | Novembro 2026 | **KAM-056 entregue, com quatro dos nove critérios e três das seis caixas da DoD.** Secção «Verificação dos Critérios de Aceitação» nova no bloco, uma linha de evidência por caixa. O adaptador vive em `../packages/core-ts/src/pagamentos/proxypay/` (dívidas 148 e 213), atrás da `PaymentProvider` sem lhe mudar um tipo, e sem migração. Os ensaios correm contra um servidor ProxyPay falso local, e nenhum toca no fornecedor: os critérios 3 e 7 ficam **parciais** à espera do *sandbox* (`ext:KAM-103`), o 4 à espera do processo do serviço `pay` que arranca o *job*, o 8 numa divergência devolvida (a consulta OPG depois dos 5 min não está documentada; o §7.2 F-09 já prevê `criacao_incerta`) e o 9 na decisão do fundador. A revisão adversarial rendeu quinze achados, e os três mais graves eram do *job* de reconciliação: a fila sem cursor tapada por órfãos, a expiração de uma encomenda paga quando o `processar` falhava, e uma conta com erro a parar as seguintes. | Equipa KAMBÁ |
 | 1.18 | Novembro 2026 | **KAM-058 entregue, com cinco dos oito critérios e quatro das seis caixas da DoD.** Secção «Verificação dos Critérios de Aceitação» nova no bloco, uma linha de evidência por caixa. A régua vive em `packages/core-ts/src/pagamentos/regua.ts` e o processo em `processo.ts`; a revisão é a `0062`, sobre a `0061` do KAM-201 (escrita como `0064` e renumerada na integração). Os critérios 2, 3 e 7 ficam **parciais**: o CHR mede-se pelo resolvedor e pela matriz, nenhum processo de produção corre o agendamento, e a exportação do titular mede-se por leitura. Uma revisão adversarial levantou cinco achados confirmados — a reposição levantava uma sanção de T&S, a suspensão podia sair sem aviso prévio, o cancelamento da cobrança de um ciclo anulado faltava, uma falha da abertura parava a régua, e um pagamento a meio suspendia quem pagou —, quatro fechados com ensaio e o terceiro dito. | Equipa KAMBÁ |
 | 1.19 | Novembro 2026 | **KAM-098 fecha as duas caixas do KAM-058 que eram dele.** O critério 2 passa a **satisfeito** com o fim-a-fim do CHR com um AGR espião (a subscrição da suspensão na revisão do off-boarding, e o efeito do CHR a esquecer o tenant), e o 7 com a exportação ensaiada a partir de um tenant suspenso. Sete dos oito critérios; o 3 continua parcial, com o KAM-078. | Equipa KAMBÁ |
+| 1.20 | Novembro 2026 | **Aresta recíproca, sem alteração de conteúdo:** o `Bloqueia` do KAM-055 ganha o **KAM-267** (EPIC-08), o pagamento no ambiente de dev. Número provisório: renumera-se na integração | Equipa KAMBÁ |
