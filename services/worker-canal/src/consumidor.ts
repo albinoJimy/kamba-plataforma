@@ -377,6 +377,11 @@ export function criarApp(): Hono {
 
 async function principal(): Promise<void> {
   const consumer = exigir(VARIAVEL_DO_CONSUMER);
+  if (consumer === CONSUMIDOR_DO_OUTBOUND) {
+    // Antes da base: uma base em baixo não esconde a recusa (KAM-265).
+    ambienteDoOutbound(process.env);
+    baseDaGraph(process.env);
+  }
   const urlDaBase = exigir(VARIAVEL_DA_BASE);
   const urlDaOperacao = exigir(VARIAVEL_DA_OPERACAO);
   const urlDaFila = exigir(VARIAVEL_DA_FILA);

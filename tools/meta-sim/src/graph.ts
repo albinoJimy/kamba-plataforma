@@ -157,15 +157,29 @@ export interface EntradaDoRegisto {
   /** O `wamid` que a resposta deu, ou `null` se não foi um envio aceite. */
   readonly mensagem: string | null;
   readonly estado: number;
+  /** O mapa JSON enviado. De um corpo que não o é (a média), só o tipo e os octetos. */
   readonly corpo: unknown;
 }
 
 /** O que fica no lugar de uma credencial, no registo lido por HTTP. */
 export const CREDENCIAL_OMITIDA = "[omitida]";
 
-/** Os parâmetros que levam credencial. O `code` só na consulta: num template é o idioma. */
-const CREDENCIAIS_DO_CORPO = ["access_token", "client_secret"] as const;
-const CREDENCIAIS_DA_CONSULTA = [...CREDENCIAIS_DO_CORPO, "code"] as const;
+/** Os nomes que levam credencial, em minúsculas. O `code` só o é na troca do `oauth`: num template é o idioma. */
+const CREDENCIAIS = ["access_token", "client_secret"];
+
+/** Todas as cadeias dentro de um valor. */
+function cadeias(valor: unknown): readonly string[] {
+  if (typeof valor === "string") return [valor];
+  return typeof valor === "object" && valor !== null ? Object.values(valor).flatMap(cadeias) : [];
+}
+
+/** As cadeias guardadas sob um dos nomes, a qualquer profundidade. */
+function sob(valor: unknown, nomes: readonly string[]): readonly string[] {
+  if (typeof valor !== "object" || valor === null) return [];
+  return Object.entries(valor).flatMap(([nome, v]) =>
+    nomes.includes(nome.toLowerCase()) ? cadeias(v) : sob(v, nomes),
+  );
+}
 
 function semCredenciais(valor: unknown, credenciais: readonly string[]): unknown {
   if (typeof valor === "string") {
@@ -185,15 +199,25 @@ function semCredenciais(valor: unknown, credenciais: readonly string[]): unknown
 
 /** As credenciais que um pedido trouxe ou a resposta cunhou, em claro. */
 function credenciaisDe({ pedido, resposta }: Registo): readonly string[] {
-  const achadas: unknown[] = [];
-  for (const [nome, valor] of Object.entries(pedido.cabecalhos)) {
-    // O valor inteiro e o que vem depois do esquema (`Bearer <token>`).
-    if (nome.toLowerCase() === "authorization") achadas.push(valor, valor.replace(/^\S+\s+/, ""));
-  }
-  for (const nome of CREDENCIAIS_DA_CONSULTA) achadas.push(pedido.consulta[nome]);
-  for (const nome of CREDENCIAIS_DO_CORPO) achadas.push(pedido.corpo?.[nome]);
-  if (!(resposta.corpo instanceof Uint8Array)) achadas.push(resposta.corpo.access_token);
-  return achadas.filter((c): c is string => typeof c === "string" && c !== "");
+  const nomes = pedido.caminho.endsWith("/oauth/access_token") ? [...CREDENCIAIS, "code"] : CREDENCIAIS;
+  const cabecalhos = sob(pedido.cabecalhos, ["authorization"]);
+  return [
+    ...cabecalhos,
+    // O que vem depois do esquema (`Bearer <token>`).
+    ...cabecalhos.map((valor) => valor.replace(/^\S+\s+/, "")),
+    ...sob(pedido.consulta, nomes),
+    ...sob(pedido.corpo, nomes),
+    ...(resposta.corpo instanceof Uint8Array ? [] : sob(resposta.corpo, nomes)),
+  ]
+    .filter((c) => c !== "")
+    // No caminho, a credencial vem como o URL a escreve.
+    .flatMap((c) => [c, encodeURIComponent(c)]);
+}
+
+function corpoParaLer(pedido: Pedido): unknown {
+  if (pedido.corpo !== null || pedido.bruto === undefined) return pedido.corpo;
+  const tipo = (pedido.cabecalhos["content-type"] ?? "").split(";")[0] ?? "";
+  return { tipo, octetos: pedido.bruto.byteLength };
 }
 
 function wamidDe(resposta: Resposta): string | null {
@@ -272,14 +296,18 @@ export class GraphFalso {
   registoParaLer(): readonly EntradaDoRegisto[] {
     // As mais compridas primeiro: uma que contenha outra não deixa resto.
     const credenciais = [...new Set(this.#registo.flatMap(credenciaisDe))].sort((a, b) => b.length - a.length);
-    return this.#registo.map(({ pedido, resposta, versao }) => ({
-      metodo: pedido.metodo,
-      caminho: semCredenciais(pedido.caminho, credenciais) as string,
-      versao,
-      mensagem: wamidDe(resposta),
-      estado: resposta.estado,
-      corpo: semCredenciais(pedido.corpo, credenciais),
-    }));
+    return this.#registo.map(({ pedido, resposta, versao }) => {
+      const caminho = semCredenciais(pedido.caminho, credenciais) as string;
+      return {
+        metodo: pedido.metodo,
+        caminho,
+        versao,
+        // O `wamid` leva o número do caminho em base64: se havia lá uma credencial, vai com ela.
+        mensagem: caminho === pedido.caminho ? wamidDe(resposta) : CREDENCIAL_OMITIDA,
+        estado: resposta.estado,
+        corpo: semCredenciais(corpoParaLer(pedido), credenciais),
+      };
+    });
   }
 
   /** Quantos envios atendeu, incluindo os que recusou. */
@@ -618,7 +646,8 @@ export class GraphFalso {
       const pedacos: Buffer[] = [];
       req.on("data", (p: Buffer) => pedacos.push(p));
       req.on("end", () => {
-        const url = new URL(req.url ?? "/", "http://interno");
+        // Concatenado, e não resolvido: um `//` é um caminho, e resolvido lançava e matava o processo.
+        const url = new URL(`http://interno${req.url ?? "/"}`);
         const bruto = Buffer.concat(pedacos);
         const texto = bruto.toString("utf8");
         let corpo: Record<string, unknown> | null = null;

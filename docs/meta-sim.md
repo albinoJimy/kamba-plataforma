@@ -175,8 +175,10 @@ não arranca.
 
 O que o servidor recebeu lê-se em `GET /ensaio/registo`, com `docker compose … exec`
 (a rede interna não publica portas). Cada entrada tem o método, o caminho, a versão, o
-identificador da mensagem, o estado e o corpo. **Não tem cabeçalhos nem consulta**, e
-uma credencial que o servidor tenha visto sai como `[omitida]` onde aparecer. O
+identificador da mensagem, o estado e o corpo (da média, só o tipo e os octetos).
+**Não tem cabeçalhos nem consulta**, e o *token* que o servidor viu, no cabeçalho ou
+num campo de credencial, sai como `[omitida]` onde aparecer. A semente dos `wamid` é
+outra em cada arranque, porque a `outbound_messages` não aceita um repetido. O
 [`db/ensaio_graph_falso.py`](../db/ensaio_graph_falso.py) mede-o na pilha.
 
 Cenários, pelo `Plano`:

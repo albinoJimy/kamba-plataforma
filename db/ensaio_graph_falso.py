@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import os
 import secrets
 import subprocess
 import sys
@@ -124,17 +125,19 @@ class Pilha:
         self.sobreposicao = pasta / "sobreposicao.yml"
         self.sobreposicao.write_text("services: {}\n", encoding="utf-8", newline="\n")
 
-    def correr(self, *args: str, tempo: float = 1800) -> subprocess.CompletedProcess[str]:
+    def correr(
+        self, *args: str, tempo: float = 5400, ambiente: dict[str, str] | None = None
+    ) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             ["docker", "compose", "-p", PROJECTO, "--env-file", str(self.env), "-f", str(COMPOSE),
              "-f", str(self.sobreposicao), *PERFIL, *args],
             cwd=RAIZ, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=tempo,
+            env={**os.environ, **(ambiente or {})},
         )
 
-    def exigir(self, *args: str) -> str:
-        r = self.correr(*args)
+    def exigir(self, *args: str, ambiente: dict[str, str] | None = None) -> str:
+        r = self.correr(*args, ambiente=ambiente)
         if r.returncode != 0:
-            # Sem os argumentos: um deles pode levar um valor desta execucao.
             raise RuntimeError(f"compose {args[0]} saiu {r.returncode}: {r.stderr[-1500:]}")
         return r.stdout
 
@@ -146,10 +149,11 @@ class Pilha:
 
     def node(self, servico: str, codigo: str, **env: str) -> str:
         """Um modulo ESM na imagem, com o ambiente e as redes de um servico."""
-        pares = [x for nome, valor in env.items() for x in ("-e", f"{nome}={valor}")]
+        # So o nome na linha de comando: o valor passa pelo ambiente do processo.
+        pares = [x for nome in env for x in ("-e", nome)]
         saida = self.exigir(
             "run", "--rm", "--no-deps", "-T", "-w", "/app/services/worker-canal", *pares,
-            "--entrypoint", "node", servico, "--input-type=module", "-e", codigo,
+            "--entrypoint", "node", servico, "--input-type=module", "-e", codigo, ambiente=env,
         )
         return json.loads(saida.strip().splitlines()[-1])
 
@@ -240,6 +244,8 @@ def a_resposta(pilha: Pilha, tenant: str, ref: str, token: str) -> dict:
     fim = time.monotonic() + 120
     while time.monotonic() < fim and not any(linha[1] == "sent" for linha in linhas()):
         time.sleep(1)
+    # Um segundo envio, ou a linha do consumo, chegariam depois do primeiro `sent`.
+    time.sleep(15)
     enviadas = linhas()
     texto = pilha.registo()
     novas = json.loads(texto)["pedidos"][antes:]
@@ -265,6 +271,7 @@ def a_resposta(pilha: Pilha, tenant: str, ref: str, token: str) -> dict:
 def avaliar(r: dict) -> dict[str, bool]:
     s, rede, resposta = r["servico"], r["rede"], r["resposta"]
     return {
+        "consumidores_up": r["consumidores_up"] == 0,
         "servico": s["up"] == 0 and s["saude"] == "healthy" and not s["portas_publicadas"]
         and s["redes"] == [f"{PROJECTO}_graph"]
         and not any(v.startswith(("KAMBA_", "POSTGRES_")) for v in s["variaveis"]),

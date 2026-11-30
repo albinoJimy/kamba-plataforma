@@ -20,7 +20,9 @@ import { describe, it } from "node:test";
 
 import { SQL_PAYMENT_SEM_ORDEM } from "@kamba/core-ts/eventos";
 
+import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { fileURLToPath } from "node:url";
 
 import { ChavesDeIdentidadeEmFaltaError } from "@kamba/core-ts/identity";
 import { cifrarToken } from "@kamba/core-ts/onboarding";
@@ -303,6 +305,24 @@ describe("as portas de produção do outbound, e o arranque em prod (KAM-227, cr
       ]) {
         const env = { ...completo("dev"), [VARIAVEL_DA_BASE_DA_GRAPH]: valor };
         await assert.rejects(portasDoOutbound({ env, ...ligacoes }), recusa, valor);
+      }
+    });
+
+    it("**o processo sai com 1 e o registo nomeia a variável**, antes de abrir a base", () => {
+      for (const [ambiente, valor] of [["staging", "http://graph.ensaio"], ["prod", ""], ["dev", "graph-falso"]] as const) {
+        const { status, stdout, stderr } = spawnSync(
+          process.execPath,
+          [fileURLToPath(new URL("../src/consumidor.ts", import.meta.url))],
+          {
+            // Só isto: sem os URL da base, que o processo exigiria a seguir.
+            env: { PATH: process.env["PATH"], KAMBA_CONSUMER: "outbound", KAMBA_ENV: ambiente, [VARIAVEL_DA_BASE_DA_GRAPH]: valor },
+            encoding: "utf8",
+            timeout: 60_000,
+          },
+        );
+        assert.equal(status, 1, stderr);
+        assert.match(stdout + stderr, /arranque_recusado/);
+        assert.match(stdout + stderr, /KAMBA_META_GRAPH_BASE/);
       }
     });
 

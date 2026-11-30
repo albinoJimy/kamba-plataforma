@@ -22,41 +22,57 @@ GRAPH = "graph-falso"
 VARIAVEL = "KAMBA_META_GRAPH_BASE"
 
 
+#: As chaves de cada um, por inteiro: uma a mais muda o que ele alcanca ou recebe
+#: (`ports`, `volumes`, `env_file`, `extra_hosts`, `network_mode`, `privileged`).
+DAS_OMISSOES = {
+    "restart", "read_only", "user", "security_opt", "cap_drop", "tmpfs", "networks", "environment", "logging",
+}
+CHAVES = {
+    CONSUMIDOR: DAS_OMISSOES | {"profiles", "build", "command", "healthcheck", "depends_on"},
+    GRAPH: DAS_OMISSOES | {"build", "healthcheck"},
+}
+
+
 def desvios(texto: str) -> list[str]:
     """O que o compose perdeu do que o KAM-265 pede. Vazio = conforme."""
     documento = arvore_yaml.ler(texto)
     raiz = documento.mapa(documento.raiz)
     servicos = {n: documento.mapa(no) for n, no in documento.mapa(raiz["services"]).items()}
-    redes = documento.mapa(raiz["networks"])
     internas = {
-        nome for nome, no in redes.items()
+        nome for nome, no in documento.mapa(raiz["networks"]).items()
         if (interna := documento.mapa(no).get("internal")) is not None and interna.texto() == "true"
     }
 
     def das(servico: str) -> set[str]:
-        # A forma de lista, que e a deste ficheiro: um mapa (com `aliases`) nao se le.
-        return set(documento.itens(servicos[servico]["networks"]))
+        # A forma de lista, que e a deste ficheiro. Um mapa (com `aliases`) da vazio.
+        no = servicos[servico].get("networks")
+        return set() if no is None else set(documento.itens(no))
+
+    def valor(mapa: dict[str, arvore_yaml.No], nome: str) -> str:
+        return mapa[nome].texto() if nome in mapa else ""
 
     achados: list[str] = []
-    for nome in (CONSUMIDOR, GRAPH):
-        for chave in ("ports", "extra_hosts", "network_mode", "env_file", "dns"):
-            if chave in servicos[nome]:
-                achados.append(f"{nome}: {chave}")
-        if not das(nome) <= internas:
-            achados.append(f"{nome}: rede com saida")
-    if not das(CONSUMIDOR) & das(GRAPH):
-        achados.append("o consumidor nao ve o Graph falso")
-    if das(GRAPH) != {"graph"} or {n for n in servicos if "networks" in servicos[n] and "graph" in das(n)} != {
-        CONSUMIDOR, GRAPH,
-    }:
-        achados.append("a rede `graph` nao e so dos dois")
-    ambiente = documento.mapa(servicos[CONSUMIDOR]["environment"])
-    if VARIAVEL not in ambiente or ambiente[VARIAVEL].texto() != f"http://{GRAPH}:3026":
-        achados.append("a base da Graph do consumidor")
+    for nome, chaves in CHAVES.items():
+        if set(servicos[nome]) != chaves:
+            achados.append(f"chaves: {nome}")
+    if das(CONSUMIDOR) != {"data", "graph"} or das(GRAPH) != {"graph"}:
+        achados.append("redes")
+    if not {"data", "graph"} <= internas:
+        achados.append("rede com saida")
+    if {n for n in servicos if "graph" in das(n)} - {CONSUMIDOR, GRAPH}:
+        achados.append("intruso")
+    do_consumidor = documento.mapa(servicos[CONSUMIDOR]["environment"])
+    if valor(do_consumidor, VARIAVEL) != f"http://{GRAPH}:3026":
+        achados.append("base")
+    if valor(do_consumidor, "KAMBA_ENV") != "dev":
+        achados.append("ambiente")
     if set(documento.mapa(servicos[GRAPH]["environment"])) != {"NODE_ENV"}:
-        achados.append("o ambiente do Graph falso")
-    if GRAPH not in documento.mapa(servicos[CONSUMIDOR]["depends_on"]):
-        achados.append("o consumidor nao espera pelo Graph falso")
+        achados.append("ambiente do Graph falso")
+    if set(documento.mapa(servicos[GRAPH]["build"])) != {"context", "dockerfile"}:
+        achados.append("build do Graph falso")
+    espera = documento.mapa(servicos[CONSUMIDOR]["depends_on"])
+    if GRAPH not in espera or valor(documento.mapa(espera[GRAPH]), "condition") != "service_healthy":
+        achados.append("espera")
     return achados
 
 
@@ -65,27 +81,44 @@ class TestCompose(unittest.TestCase):
         self.assertEqual(desvios(COMPOSE), [])
 
     def test_canarios(self):
+        """Cada alteracao dispara a sua regra, **e so ela**."""
         redes = "    networks:\n      - data\n      - graph\n    depends_on:\n"
         so_graph = "    networks:\n      - graph\n\n"
         base = f"      {VARIAVEL}: http://{GRAPH}:3026\n"
         rede = "  graph:\n    # KAM-265: o consumidor e o Graph falso, e mais ninguem. Sem rota de saida.\n    driver: bridge\n"
         ambiente = "      dockerfile: tools/meta-sim/Dockerfile\n    environment:\n      NODE_ENV: development\n"
-        for velho, novo in (
-            (redes, redes.replace("      - data\n", "      - app\n      - data\n")),
-            (redes, redes.replace("      - graph\n", "")),
-            (redes, "    extra_hosts:\n      - \"a:1.1.1.1\"\n" + redes),
-            (so_graph, so_graph.replace("- graph", "- app")),
-            (so_graph, "    ports:\n      - \"127.0.0.1:3026:3026\"\n" + so_graph),
-            (so_graph, "    env_file: ../../.env\n" + so_graph),
-            (ambiente, ambiente + "      KAMBA_SECRET_X: ${KAMBA_SECRET_X:-}\n"),
-            (rede + "    internal: true\n", rede),
-            (base, ""),
-            (base, f"      {VARIAVEL}: ${{{VARIAVEL}:-http://{GRAPH}:3026}}\n"),
-            ("      graph-falso:\n        condition: service_healthy\n", ""),
-        ):
+        espera = "      graph-falso:\n        condition: service_healthy\n"
+        do_perfil = "      KAMBA_CONSUMER: outbound\n      KAMBA_ENV: dev\n"
+        do_gwy = "      KAMBA_AMBIENTE: dev\n"
+        gwy = COMPOSE[COMPOSE.index("\n  gwy:\n"):]
+        gwy = gwy[: gwy.index("    depends_on:\n")]
+        self.assertIn(do_gwy, gwy)
+        casos = [
+            (redes, redes.replace("      - data\n", "      - app\n      - data\n"), "redes"),
+            (redes, redes.replace("      - graph\n", ""), "redes"),
+            (so_graph, so_graph.replace("- graph", "- app"), "redes"),
+            (rede + "    internal: true\n", rede, "rede com saida"),
+            (gwy, gwy.replace("      - data\n", "      - data\n      - graph\n"), "intruso"),
+            (base, "", "base"),
+            (base, f"      {VARIAVEL}: ${{{VARIAVEL}:-http://{GRAPH}:3026}}\n", "base"),
+            (do_perfil, do_perfil.replace("dev", "${KAMBA_ENV:-dev}"), "ambiente"),
+            (ambiente, ambiente + "      KAMBA_SECRET_X: ${KAMBA_SECRET_X:-}\n", "ambiente do Graph falso"),
+            (ambiente, ambiente.replace("    environment", "      args:\n        X: ${KAMBA_SECRET_X:-}\n    environment"),
+             "build do Graph falso"),
+            (espera, "", "espera"),
+            (espera, espera.replace("healthy", "started"), "espera"),
+        ]
+        for nome, ancora in ((CONSUMIDOR, redes), (GRAPH, so_graph)):
+            for chave in (
+                "ports", "extra_hosts", "network_mode", "env_file", "dns", "volumes", "privileged", "entrypoint",
+                *(("command", "profiles") if nome == GRAPH else ()),
+            ):
+                casos.append((ancora, f"    {chave}: x\n" + ancora, f"chaves: {nome}"))
+        for velho, novo, regra in casos:
             with self.subTest(velho=velho, novo=novo):
                 self.assertEqual(COMPOSE.count(velho), 1, velho)
-                self.assertNotEqual(desvios(COMPOSE.replace(velho, novo)), [])
+                self.assertNotEqual(velho, novo)
+                self.assertEqual(desvios(COMPOSE.replace(velho, novo)), [regra])
 
     def test_so_o_compose_de_dev_o_tem(self):
         vistos = 0

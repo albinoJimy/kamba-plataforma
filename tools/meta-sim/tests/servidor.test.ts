@@ -201,15 +201,60 @@ describe("o registo por HTTP", () => {
     ]);
   });
 
+  it("nem aninhada, nem com outra caixa, nem codificada no caminho, nem dentro do wamid", async () => {
+    const s = await arrancar([]);
+    const valores = ["um", "dois", "tres", "quatro", "a|b+c/d"].map((v) => `ensaio-${v}`);
+    const [um, dois, tres, quatro, especial] = valores as [string, string, string, string, string];
+    try {
+      await enviar(s.base, { dados: { access_token: um }, Access_Token: dois, access_tokens: 1, client_secret: [tres] });
+      await fetch(`${s.base}/${VERSAO}/oauth/access_token`, {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: quatro }),
+      });
+      for (const alvo of [TOKEN, especial]) {
+        await fetch(`${s.base}/${VERSAO}/${encodeURIComponent(alvo)}/messages`, {
+          method: "POST", headers: { authorization: `Bearer ${alvo}` }, body: "{}",
+        });
+      }
+      const texto = await (await fetch(`${s.base}${CAMINHO_DO_REGISTO}`)).text();
+      const entradas = (JSON.parse(texto) as { pedidos: EntradaDoRegisto[] }).pedidos;
+      for (const valor of [...valores, TOKEN]) {
+        assert.ok(!texto.includes(valor), valor);
+        assert.ok(!texto.includes(encodeURIComponent(valor)), valor);
+      }
+      for (const e of entradas) {
+        const aberto = Buffer.from((e.mensagem ?? "").replace(/^wamid\./, ""), "base64url").toString("utf8");
+        assert.ok(!aberto.includes("ensaio-"), aberto);
+      }
+      assert.deepEqual(entradas.slice(2).map((e) => [e.caminho, e.mensagem, e.estado]), [
+        [`/${VERSAO}/${CREDENCIAL_OMITIDA}/messages`, CREDENCIAL_OMITIDA, 200],
+        [`/${VERSAO}/${CREDENCIAL_OMITIDA}/messages`, CREDENCIAL_OMITIDA, 200],
+      ]);
+    } finally {
+      await s.fechar();
+    }
+  });
+
+  it("um caminho `//` é um 404, e não a morte do processo", async () => {
+    const s = await arrancar([]);
+    try {
+      assert.equal((await fetch(`${s.base}//`)).status, 404);
+      assert.equal((await fetch(`${s.base}${CAMINHO_DA_SAUDE}`)).status, 200);
+    } finally {
+      await s.fechar();
+    }
+  });
+
   it("um envio recusado e um corpo que não é JSON também ficam, sem identificador", async () => {
     const g = new GraphFalso(new Gerador("recusa"), { envio: { cenario: "debito_excedido", vezes: 1 } });
     const s = await g.ouvir();
     try {
       await enviar(s.base, { to: "999100000001" });
-      await fetch(`${s.base}/${VERSAO}/${NUMERO}/media`, { method: "POST", body: new FormData() });
+      await fetch(`${s.base}/${VERSAO}/${NUMERO}/media`, {
+        method: "POST", headers: { "content-type": "multipart/form-data; boundary=x" }, body: "--x--",
+      });
       const entradas = await registoDe(s.base);
       assert.deepEqual(entradas.map((e) => [e.estado, e.mensagem]), [[429, null], [200, null]]);
-      assert.equal(entradas[1]?.corpo, null);
+      assert.deepEqual(entradas[1]?.corpo, { tipo: "multipart/form-data", octetos: 5 });
     } finally {
       await s.fechar();
     }

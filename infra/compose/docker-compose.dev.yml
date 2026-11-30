@@ -447,7 +447,8 @@ services:
       KAMBA_SECRET_KEK_CONTACT_DEK: ${KAMBA_SECRET_KEK_CONTACT_DEK:-}
       # KAM-246: o consumidor le a arte do STO (`head` e `get`, classe `arte`)
       # para a carregar na Meta antes do texto. Em staging e prod nao arranca
-      # sem o armazenamento (`portasDoOutbound`).
+      # sem o armazenamento (`portasDoOutbound`). Aqui so alcanca um STO que
+      # esteja nas redes dele, e esta pilha nao tem nenhum (KAM-265).
       KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:-http://seaweedfs:8333}
       KAMBA_STORAGE_BUCKET: ${KAMBA_STORAGE_BUCKET:-kamba-dev}
       KAMBA_STORAGE_REGION: ${KAMBA_STORAGE_REGION:-ao-luanda-1}
