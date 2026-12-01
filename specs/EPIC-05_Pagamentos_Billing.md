@@ -2698,7 +2698,7 @@ AGR; a entidade, a referência, o valor, o prazo e o contacto vêm de uma leitur
 
 **8A. Não (recomendada).** A loja de `staging` só tem ofertas `garantido`, e o serviço **recusa** cobrar uma encomenda
 com `confirmacao_dono` diferente de `nao_aplicavel`, com ensaio. É preciso dizê-lo: o `order.created` sai também para
-essas encomendas, **sem** dizer que esperam pelo dono (o contrato não tem o campo, apesar do `03:946`), e o `03:741`
+essas encomendas, **sem** dizer que esperam pelo dono (o contrato não tem o campo, apesar do que o `03:946` dizia), e o `03:741`
 proíbe a referência antes do «sim».
 - Contra: fica por provar, e o guião do KAM-281 di-lo. Reversível.
 **8B. Sim.** Com a 1A pede três contratos novos (`order.owner_confirmation_requested`, `owner_confirmed`,
@@ -2725,6 +2725,7 @@ migração do mapa de eventos. É um ticket grande.
 | Documento | Emenda | Onde fica |
 |---|---|---|
 | `../docs/tecnica/03` §6.2, §6.4, §10.2 e §12 | A reserva é na criação da encomenda; o `charge.requested` e o `charge.issued` saem a favor do `payment.reference_issued` | Neste PR |
+| `../docs/tecnica/03` §6.3 (passo 3), §7.3 e §12 (o `order.created`) | A *saga* reserva; a confirmação do dono fica fora da primeira onda; o contrato não leva a `confirmacao_dono` | Neste PR, com a segunda autorização |
 | `../docs/tecnica/06` §5 | O COM reserva ao criar, e não ao ler o `order.created` | Neste PR |
 | `../docs/tecnica/04` §4.1, `../docs/tecnica/02` §6.2 e `../docs/tecnica/00` §7 | Quem pede a cobrança é o serviço, por evento | Neste PR |
 | Dicionário: o consumidor do COM lê três eventos e não dois | Descreve código que não existe | **KAM-279** |
@@ -2759,16 +2760,18 @@ Os comandos, na ponta citada, e o que deram. Os de leitura são `git show b4a559
 | 2026-12-01 | O fundador (idem) | 7. Quem leva a referência ao cliente | **7A:** o AGR, com o `payment.reference_issued` como aviso e os números lidos no COM |
 | 2026-12-01 | O fundador (idem) | 8. A confirmação do dono | **8A:** fora da primeira onda |
 | 2026-12-01 | O fundador (idem) | 9. A expiração automática | **9A:** fora da primeira onda. Um pedido por pagar prende o stock da loja de teste |
+| 2026-12-01 | O fundador (idem, depois da revisão adversarial) | As migrações | **Aceita as duas:** a de esquema da 6B e a revisão de dados da 7A |
+| 2026-12-01 | O fundador (idem) | Mais três emendas ao `03` | **Autoriza** o §6.3 (passo 3), o §7.3 e, no §12, o `confirmacao_dono` do `order.created`. Só texto, sem mudar contrato |
 
-Foram aceites as nove recomendadas. Ao fundador foi dito: uma migração (6B), nenhum contrato novo, as emendas de
+Foram aceites as nove recomendadas. Com as nove, ao fundador foi dito: uma migração (6B), nenhum contrato novo, as emendas de
 texto a cinco documentos do canon, a referência em segunda mensagem, o pedido por pagar a prender o stock de teste e
 a revisão dos papéis antes de `prod`.
 
-**Corrigido depois da resposta**, pela revisão adversarial de 2026-12-01, e devolvido à coordenação para o fundador
-confirmar se muda alguma decisão. O texto das opções, acima, já leva a correcção:
+**Corrigido depois da resposta**, pela revisão adversarial de 2026-12-01, e devolvido à coordenação. O texto das
+opções, acima, já leva a correcção. O fundador respondeu ao primeiro ponto:
 
 - **«Uma migração» era curto.** A 6B é a única de esquema, e a 7A pede uma revisão **de dados**, que também ocupa vaga. A
-  opção 7A já a nomeava; o resumo que foi ao fundador não.
+  opção 7A já a nomeava; o resumo que foi ao fundador não. **Aceites as duas**, na tabela acima.
 - **A 9A dizia que as duas situações más «não podem acontecer».** Não acontecem enquanto ninguém libertar uma reserva à
   mão com a referência ainda pagável. A regra de limpeza fica no KAM-276 e no KAM-281.
 - **Faltava o tecto de confiança**, que a base confere na cobrança. Na loja de `staging` o comando do KAM-276 semeia o
@@ -2786,10 +2789,12 @@ confirmar se muda alguma decisão. O texto das opções, acima, já leva a corre
    1A, libertaria o stock de um pedido cuja referência ainda pode nascer. Depende do KAM-278 e do KAM-279, e é
    condição para `prod`.
 
-**O que sobra por emendar**, fora da lista autorizada, e que fica à coordenação ou ao ticket que executa:
+**Emendado com a segunda autorização:** o `../docs/tecnica/03` no §6.3 passo 3 (a *saga* reserva), no §7.3 (o diagrama,
+e a nota de que fica fora da primeira onda) e no §12 (o `order.created` sem `confirmacao_dono`). Como o serviço de
+pagamentos sabe que o dono confirmou fica por decidir, com a 8.
 
-- `../docs/tecnica/03`: o §6.3 passo 3 (a *saga* sem a reserva), o §7.3 (o diagrama da confirmação do dono) e, no §12, o
-  `confirmacao_dono` no conteúdo do `order.created`, que o contrato não tem. Do fundador.
+**O que sobra por emendar**, e que fica ao ticket que executa:
+
 - O dicionário, onde diz «dois eventos», o credor do `charge.requested` e a vida da reserva provisória: **KAM-279**.
 - Os blocos antigos que ainda nomeiam o `charge.requested` (o KAM-045 e o KAM-046 no EPIC-04, o KAM-055 neste e o KAM-267 no
   EPIC-08) são registo do que era verdade então, e não se reescrevem.
@@ -2803,8 +2808,8 @@ sobre a base `f9c789c7`, a 2026-12-01, e outra vez depois de integrar a `80d5dde
 |---|---|---|---|---|
 | 1 | As opções, uma por uma, com prós, contras, reversibilidade, canon ou esquema e recomendação | **satisfeito** | «Opções para o fundador»: nove perguntas. As oito do critério (1 a 8) mais a expiração automática (9), que a medição obrigou a perguntar. Cada uma tem a recomendação marcada | — |
 | 2 | O ProxyPay medido, com ficheiro e linha | **satisfeito** | «O que o ProxyPay faz, medido»: a ordem das chamadas, as seis falhas a meio (as duas do critério e quatro vizinhas), a expiração, a repetição do *callback* e o pagamento tardio. Por leitura; a *sandbox* não se tocou | **KAM-278** (a *sandbox*) |
-| 3 | As cinco versões do canon numa tabela e o que a decisão obriga a emendar | **satisfeito** | «As cinco versões do canon», com secção e linha, e a tabela «O que as recomendadas obrigam a emendar». O fundador autorizou as emendas dessa lista | — |
-| 4 | Nenhuma opção escolhida por este ticket; a resposta na secção «Decisões do fundador» | **satisfeito** | As nove linhas acima, de 2026-12-01. O texto que foi ao fundador recomendava e não escolhia, e chegou-lhe pela coordenação | — |
+| 3 | As cinco versões do canon numa tabela e o que a decisão obriga a emendar | **satisfeito** | «As cinco versões do canon», com secção e linha, e a tabela «O que as recomendadas obrigam a emendar». O fundador autorizou as emendas dessa lista, e depois as três do `03` | — |
+| 4 | Nenhuma opção escolhida por este ticket; a resposta na secção «Decisões do fundador» | **satisfeito** | As nove linhas das perguntas, de 2026-12-01, e as duas da segunda resposta. O texto que foi ao fundador recomendava e não escolhia, e chegou-lhe pela coordenação | — |
 | 5 | Sem código; linters verdes | **satisfeito** | `git diff --name-only refs/remotes/publico/main` só lista `docs/` e `specs/`. O piso do `lint_bloco` fica em 104: mediram-se **209** emparelhados na árvore da integração, e `209 // 2` são 104. Os linters de documentação saem com 0 | — |
 
 #### Definition of Done
@@ -2967,4 +2972,4 @@ Testes: a assinatura, a repetição, a saída e a sandbox.
 | 1.19 | Novembro 2026 | **KAM-098 fecha as duas caixas do KAM-058 que eram dele.** O critério 2 passa a **satisfeito** com o fim-a-fim do CHR com um AGR espião (a subscrição da suspensão na revisão do off-boarding, e o efeito do CHR a esquecer o tenant), e o 7 com a exportação ensaiada a partir de um tenant suspenso. Sete dos oito critérios; o 3 continua parcial, com o KAM-078. | Equipa KAMBÁ |
 | 1.20 | Novembro 2026 | **Aresta recíproca, sem alteração de conteúdo:** o `Bloqueia` do KAM-055 ganha o **KAM-267** (EPIC-08), o pagamento no ambiente de dev. Número provisório: renumera-se na integração | Equipa KAMBÁ |
 | 1.21 | Dezembro 2026 | **KAM-277, KAM-278** acrescentados: a primeira onda do ambiente real, por decisão do fundador de 2026-12-01 (`staging` em k3s, sem simuladores). Não são entregues no mesmo PR. O `Bloqueia` do KAM-055 e do KAM-056 ganha a aresta recíproca. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
-| 1.22 | Dezembro 2026 | **KAM-277 entregue.** O bloco ganha as «Opções para o fundador», as nove «Decisões do fundador» de 2026-12-01 (as nove recomendadas: 1A, 2A, 3A, 4A, 5A, 6B, 7A, 8A, 9A) e a «Verificação dos Critérios de Aceitação», com as oito caixas marcadas. O bloco do **KAM-278** ganha o que a decisão lhe dá e dois achados. Os dois credores por abrir (o papel antes de `prod` e a expiração automática) ficam escritos, sem número. Nenhum código muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
+| 1.22 | Dezembro 2026 | **KAM-277 entregue.** O bloco ganha as «Opções para o fundador», as nove «Decisões do fundador» de 2026-12-01 (as nove recomendadas: 1A, 2A, 3A, 4A, 5A, 6B, 7A, 8A, 9A), a segunda resposta dele (as duas migrações e mais três emendas ao `03`) e a «Verificação dos Critérios de Aceitação», com as oito caixas marcadas. O bloco do **KAM-278** ganha o que a decisão lhe dá e dois achados. Os dois credores por abrir (o papel antes de `prod` e a expiração automática) ficam escritos, sem número. Nenhum código muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
