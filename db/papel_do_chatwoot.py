@@ -13,8 +13,7 @@ nada o criava: o `initdb` cria a base `kamba_chatwoot` vazia e mais nada, e o
                 `pg_stat_statements` nao sao *trusted*, e o papel nao as cria;
                 com elas ja criadas, o `enable_extension` dele nao pede privilegio
 
-**So em `staging`.** Quem o chama e o `db/preparar_staging.py`; em `prod` o papel
-do Chatwoot continua por decidir (`docs/evidencia/KAM-076.md` §12.2, achado 8).
+**So em `staging`.** Quem o chama e o `db/preparar_staging.py`.
 
 **Recusa o que nao e do Chatwoot**, antes de escrever: os dois nomes tem de o dizer
 (`chatwoot`), e uma base que ja exista tem de ser do admin ou do papel, sem

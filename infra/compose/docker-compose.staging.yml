@@ -29,10 +29,9 @@
 # 4. **A borda e um ficheiro proprio** (`staging/Caddyfile`, KAM-273): as rotas do
 #    `onboarding-web` chegam ao servico sem o `/onboarding`. O `caddy/Caddyfile`
 #    e o de `prod`, e nao muda por causa de *staging*.
-# 5. **O ambiente dos servicos**, e a sonda do `postgres`, que e pelo TCP (KAM-273):
-#    o `gwy` e o `agr` levam aqui o que o arranque deles exige, e o
-#    `onboarding-web` leva opcionais do painel. Os segredos vem do ambiente, e nao
-#    dos ficheiros do KAM-260. Cada diferenca esta dita no bloco do servico.
+# 5. **O ambiente dos servicos**, e a sonda do `postgres`, que e pelo TCP (KAM-273).
+#    Os segredos vem do ambiente, e nao dos ficheiros do KAM-260. Cada diferenca
+#    esta dita no bloco do servico.
 #
 # 6. **O `start_period` das sondas e mais largo** (KAM-273): 300 s, e 600 s no
 #    Chatwoot e no LiteLLM. Trinta contentores a arrancar a frio numa maquina de

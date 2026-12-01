@@ -4064,7 +4064,7 @@ Dois instrumentos. O `python db/ensaio_pilha_staging.py` precisa da pilha e não
 
 - **O Chatwoot não arrancava em `staging`**, e nada o dizia: o `tmpfs` da `/app/tmp` nasce do root, e o Rails saía em ciclo (8 reinícios em dez minutos). Passa a ser do utilizador da imagem.
 - **Com 20 s de `start_period`, o `up --wait` desistia** de serviços que já tinham arrancado. Passa a 300 s.
-- **Ninguém criava o papel do Chatwoot** (achado 8 do `../docs/evidencia/KAM-076.md`): em `staging` cria-o o `../db/papel_do_chatwoot.py`; em `prod` continua por decidir.
+- **Ninguém criava o papel do Chatwoot** (achado 8 do `../docs/evidencia/KAM-076.md`): em `staging` cria-o o `../db/papel_do_chatwoot.py`.
 - **O `onboarding-web` não montava o painel do dono** em `staging`, e monta-o em `prod`: faltavam o COM interno e o *proxy* de confiança.
 
 #### Decisões técnicas, reversíveis
@@ -4074,7 +4074,7 @@ Dois instrumentos. O `python db/ensaio_pilha_staging.py` precisa da pilha e não
 - **O Chatwoot fica com `/app/*`**, como em `prod`: as outras rotas dele pedem um nome próprio na entrada (KAM-271).
 - **O passo da base é um guião e não um serviço do *compose***, para a pilha ter os serviços de `prod` e nenhum a mais. O KAM-272 leva os mesmos comandos para um passo único do cluster.
 
-A revisão adversarial (uma, independente) levantou 17 achados e matou 6 hipóteses: 14 confirmados e 3 plausíveis. Doze dos confirmados e os três plausíveis estão corrigidos aqui; o da letra do critério 2 fica devolvido acima, e o que faltava era este anexo. O que toca ficheiros de `prod` foi à coordenação, fora deste repositório.
+A revisão adversarial (uma, independente) levantou 17 achados e matou 6 hipóteses: 14 confirmados e 3 plausíveis. Doze dos confirmados e os três plausíveis estão corrigidos aqui; o da letra do critério 2 fica devolvido acima, e o que faltava era este anexo.
 
 ### Handoff para Claude Code
 

@@ -232,8 +232,8 @@ class TestBorda(unittest.TestCase):
             "a recusa a encaminhar": BORDA.replace(
                 "handle @forma_estranha {\n\t\t\trespond 404", "handle @forma_estranha {\n\t\t\treverse_proxy gwy:3000"),
             "sem a ordem escrita": BORDA.replace("\troute {", "\thandle {"),
-            "a consulta no registo dos erros": BORDA.replace(FILTRO, "", 1),
-            "a consulta no registo de acesso": BORDA[::-1].replace(FILTRO[::-1], "", 1)[::-1],
+            "o registo dos erros inteiro": BORDA.replace(FILTRO, "", 1),
+            "o registo de acesso inteiro": BORDA[::-1].replace(FILTRO[::-1], "", 1)[::-1],
             "um asterisco a meio": BORDA.replace("/painel/entrar", "/pain*l/*"),
             "um matcher que nao e path": BORDA.replace("@{args[0]} path ", "@{args[0]} not path "),
         }

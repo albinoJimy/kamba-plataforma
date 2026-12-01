@@ -315,8 +315,8 @@ ALVOS = ("gwy", "onboarding-web", "chatwoot")
 JSON = {"content-type": "application/json"}
 #: Formas do mesmo caminho que a borda nao encaminha (ver o Caddyfile).
 FORMAS_ESTRANHAS = (
-    "/painel/produtos/x%2fy/../../../metrics", "/painel/produtos/%2e%2e/entrar", "//entrar", "/painel/./entrar",
-    "/equipa/casos//../../entrar", "/onboarding/painel/produtos/x%5cy",
+    "/painel/produtos/x%2fy", "/painel/produtos/%2e%2e/entrar", "//entrar", "/painel/./entrar",
+    "/painel/../entrar", "/onboarding/painel/produtos/x%5cy",
 )
 
 
@@ -382,8 +382,10 @@ def as_rotas(pilha: passo.Pilha, porta: int) -> dict[str, dict]:
     registo = pilha.exigir(pilha.compose(*PERFIL, "logs", "--no-log-prefix", "proxy-tls"))
     medido["o registo da borda"] = {
         "linhas": registo.count("http.log.access"),
-        "com_o_convite": casos["dono GET /entrar, com convite"][0].split("c=")[1] in registo,
-        "com_o_token": pilha.valores["KAMBA_SECRET_META_VERIFY_TOKEN"] in registo,
+        "so_o_caminho": not any(v in registo for v in (
+            casos["dono GET /entrar, com convite"][0].split("c=")[1],
+            pilha.valores["KAMBA_SECRET_META_VERIFY_TOKEN"],
+        )),
     }
     return medido
 
@@ -455,7 +457,7 @@ def avaliar(r: dict) -> dict[str, bool]:
         "fora": len(fora) >= 2 * 20
         and all((v["codigo"], v["corpo_vazio"], v["quem"]) == (404, True, []) for v in fora.values()),
         "registo": rotas["o registo da borda"]["linhas"] > 100
-        and not rotas["o registo da borda"]["com_o_convite"] and not rotas["o registo da borda"]["com_o_token"],
+        and rotas["o registo da borda"]["so_o_caminho"],
     }
 
 

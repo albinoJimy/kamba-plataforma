@@ -23,13 +23,9 @@
 # declaram no código: uma rota nova sem linha aqui nem na lista fechada de lá
 # avermelha, e uma linha sem rota também.
 #
-# **Só se encaminha um caminho na forma simples.** Um caminho com separador
-# codificado, com segmentos `.` ou `..` ou com barras repetidas lê-se de maneiras
-# diferentes em programas diferentes, e nenhuma rota precisa de um: é 404.
+# **Só se encaminha um caminho na forma simples**; a forma recusada é 404.
 #
-# **Nenhum dos dois registos guarda a consulta do endereço** — o de acesso, e o dos
-# erros do *proxy*, que é o global: o convite do `/entrar` e o *token* da verificação
-# da Meta vão nela.
+# **O registo de acesso guarda só o caminho**, e o dos erros também.
 
 {
 	auto_https off
