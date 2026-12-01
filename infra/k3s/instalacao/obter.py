@@ -29,6 +29,10 @@ class SomaDivergenteError(Exception):
     """O ficheiro descarregado nao e o que se fixou."""
 
 
+class DescargaIncompletaError(Exception):
+    """A ligacao acabou antes do fim. O que veio fica, e a corrida seguinte continua."""
+
+
 def versoes(caminho: Path = AQUI / "versoes.env") -> dict[str, str]:
     linhas = caminho.read_text(encoding="utf-8").splitlines()
     return dict(li.split("=", 1) for li in linhas if li and not li.startswith("#"))
@@ -49,10 +53,15 @@ def _trazer(url: str, parcial: Path, abrir) -> None:
     """Continua de onde uma corrida anterior parou. Quem decide se presta e a soma."""
     ja = parcial.stat().st_size if parcial.is_file() else 0
     pedido = urllib.request.Request(url, headers={"Range": f"bytes={ja}-"} if ja else {})
-    with abrir(pedido) as origem:
-        continua = ja and getattr(origem, "status", 200) == 206
-        with parcial.open("ab" if continua else "wb") as ficheiro:
+    with abrir(pedido, timeout=60) as origem:
+        if origem.status != 206:
+            ja = 0
+        falta = origem.headers.get("Content-Length")
+        with parcial.open("ab" if ja else "wb") as ficheiro:
             shutil.copyfileobj(origem, ficheiro)
+    # O `read` do urllib nao se queixa de uma ligacao cortada: da o que veio.
+    if falta is not None and parcial.stat().st_size != ja + int(falta):
+        raise DescargaIncompletaError(f"{parcial.stem}: vieram {parcial.stat().st_size} de {ja + int(falta)} octetos")
 
 
 def obter(pasta: Path, fixadas: dict[str, str], abrir=urllib.request.urlopen) -> list[str]:
@@ -85,6 +94,9 @@ def main(argv: list[str]) -> int:
     except SomaDivergenteError as erro:
         print(f"recusado: {erro}", file=sys.stderr)
         return 1
+    except (DescargaIncompletaError, OSError) as erro:
+        print(f"incompleto, corre outra vez: {erro}", file=sys.stderr)
+        return 4
     print(f"descarregados: {', '.join(novos) or 'nenhum'}; as somas conferem")
     return 0
 

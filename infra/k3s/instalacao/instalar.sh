@@ -16,7 +16,6 @@ umask 077
 AQUI=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 JUNCAO_DO_NO=/etc/kamba/juncao
 MUDANCAS=0
-REINICIAR=0
 
 falhar() { echo "instalar: $1" >&2; exit "${2:-1}"; }
 mudou() { MUDANCAS=$((MUDANCAS + 1)); echo "mudou: $1"; }
@@ -36,9 +35,11 @@ done
 
 # --- O ambiente, antes de tudo o resto --------------------------------------
 #
-# Tres sitios tem de dizer `staging`: a opcao, a configuracao e, se existir, o
-# /etc/kamba/ambiente que o `host-base` escreve num host de `prod`. Nada se le
-# nem se escreve no servidor antes disto, a nao ser esses ficheiros.
+# Tres sitios tem de dizer `staging`: a opcao, a configuracao e o
+# /etc/kamba/ambiente do servidor. Este ultimo escreve-o o `host-base` num host de
+# `prod`, e num servidor de `staging` escreve-o quem o entrega, a mao, antes: um
+# servidor sem marca pode ser qualquer um, e recusa-se. Nada se le nem se escreve
+# no servidor antes disto, a nao ser esses ficheiros.
 
 so_staging() { # <valor> <onde>
   [ "$1" = staging ] || falhar "ambiente recusado: '${1:-vazio}' ($2); so staging" 3
@@ -49,7 +50,7 @@ so_staging "$AMBIENTE" "--ambiente"
 
 declare -A CFG=()
 CHAVES=" KAMBA_ENV KAMBA_PAPEL KAMBA_NO_NOME KAMBA_IP_PRIVADO KAMBA_IF_PRIVADA KAMBA_PRIMEIRO_IP
- KAMBA_IFS_PUBLICAS KAMBA_PORTAS_PUBLICAS KAMBA_ENTRADA KAMBA_DOMINIO KAMBA_ACME_EMAIL
+ KAMBA_IFS_PUBLICAS KAMBA_PORTAS_PUBLICAS KAMBA_ENTRADA KAMBA_PORTA_DA_ENTRADA KAMBA_DOMINIO KAMBA_ACME_EMAIL
  KAMBA_ACME_DIRECTORIO KAMBA_ACME_CA "
 CHAVES=${CHAVES//$'\n'/}
 while IFS= read -r linha || [ -n "$linha" ]; do
@@ -65,9 +66,10 @@ c() { printf '%s' "${CFG[$1]:-}"; }
 
 so_staging "$(c KAMBA_ENV)" "KAMBA_ENV da configuracao"
 MARCA=${KAMBA_RAIZ_DE_ENSAIO:-}/etc/kamba/ambiente
-if [ -e "$MARCA" ]; then
-  so_staging "$(sed -n 's/^KAMBA_ENV=//p' "$MARCA" | tail -n 1)" "/etc/kamba/ambiente deste servidor"
-fi
+DITOS=""
+if [ -e "$MARCA" ]; then DITOS=$(sed -n 's/^KAMBA_ENV=//p' "$MARCA"); fi
+# Mais do que uma linha nao e `staging`: compara-se o texto inteiro.
+so_staging "$DITOS" "/etc/kamba/ambiente deste servidor"
 # A raiz de ensaio so serve para os ensaios da recusa, que nao passam daqui.
 [ -z "${KAMBA_RAIZ_DE_ENSAIO:-}" ] || falhar "KAMBA_RAIZ_DE_ENSAIO definida: paro antes de tocar no servidor" 4
 
@@ -83,7 +85,12 @@ exigir KAMBA_IP_PRIVADO "$IP"
 exigir KAMBA_PRIMEIRO_IP "$IP"
 exigir KAMBA_IF_PRIVADA '[A-Za-z0-9._-]{1,15}'
 exigir KAMBA_IFS_PUBLICAS '[A-Za-z0-9._-]{1,15}( [A-Za-z0-9._-]{1,15})*'
-exigir KAMBA_PORTAS_PUBLICAS '([0-9]{1,5}( [0-9]{1,5})*)?'
+PORTA='[1-9][0-9]{0,4}'
+exigir KAMBA_PORTAS_PUBLICAS "($PORTA( $PORTA)*)?"
+exigir KAMBA_PORTA_DA_ENTRADA "($PORTA)?"
+for porta in $(c KAMBA_PORTAS_PUBLICAS) $(c KAMBA_PORTA_DA_ENTRADA); do
+  [ "$porta" -le 65535 ] || falhar "porta invalida na configuracao" 2
+done
 exigir KAMBA_ENTRADA 'sim|nao'
 exigir KAMBA_DOMINIO '([a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+)?'
 exigir KAMBA_ACME_EMAIL '([A-Za-z0-9._+-]+@[A-Za-z0-9.-]+)?'
@@ -97,12 +104,15 @@ for interface in $(c KAMBA_IFS_PUBLICAS); do
 done
 if [ "$PAPEL" = primeiro ]; then
   [ "$(c KAMBA_PRIMEIRO_IP)" = "$(c KAMBA_IP_PRIVADO)" ] || falhar "no primeiro, KAMBA_PRIMEIRO_IP e o dele" 2
+  [ -n "$(c KAMBA_PORTA_DA_ENTRADA)" ] || falhar "no primeiro e preciso KAMBA_PORTA_DA_ENTRADA" 2
   if [ -n "$(c KAMBA_DOMINIO)" ]; then
     [ -n "$(c KAMBA_ACME_EMAIL)" ] || falhar "com dominio e preciso KAMBA_ACME_EMAIL" 2
   fi
 else
   [ -z "$(c KAMBA_DOMINIO)" ] || falhar "o dominio so se da ao primeiro" 2
-  [ -n "$JUNCAO" ] || [ -s "$JUNCAO_DO_NO/token" ] || falhar "falta --juncao" 2
+  for nome in token cliente.crt cliente.key ca.crt; do
+    [ -s "${JUNCAO:-$JUNCAO_DO_NO}/$nome" ] || falhar "a pasta de juncao nao tem $nome (da-se em --juncao)" 2
+  done
 fi
 
 [ "$(id -u)" = 0 ] || falhar "corre como root"
@@ -110,29 +120,49 @@ fi
 for comando in ip nft ss openssl sha256sum systemctl; do
   command -v "$comando" > /dev/null || falhar "falta o comando $comando"
 done
+# Um servidor com outro Kubernetes nao e nosso.
+if [ -e /etc/kubernetes ] || systemctl cat kubelet.service > /dev/null 2>&1; then
+  falhar "ha outro Kubernetes neste servidor"
+fi
+if [ -e /etc/systemd/system/k3s.service ] && ! grep -q '^Description=k3s da KAMBA' /etc/systemd/system/k3s.service; then
+  falhar "ha outro k3s neste servidor"
+fi
+if systemctl is-enabled --quiet nftables.service 2> /dev/null; then
+  falhar "o nftables.service esta ligado e apaga as regras ao arrancar e ao parar: desliga-o primeiro"
+fi
 ip -o -4 addr show dev "$(c KAMBA_IF_PRIVADA)" 2> /dev/null | grep -qF " $(c KAMBA_IP_PRIVADO)/" \
   || falhar "o KAMBA_IP_PRIVADO nao esta na KAMBA_IF_PRIVADA" 2
 for interface in $(c KAMBA_IFS_PUBLICAS); do
   [ -e "/sys/class/net/$interface" ] || falhar "interface publica inexistente: $interface" 2
 done
-# A interface da rota por omissao tem de estar tratada como publica: esquecida na
-# lista, deixava a API aberta.
-anterior=""
-for interface in $(ip -o route show default; ip -o -6 route show default) ; do
-  [ "$anterior" = dev ] && [[ " $(c KAMBA_IFS_PUBLICAS) " != *" $interface "* ]] \
-    && falhar "a rota por omissao sai por $interface, que nao esta em KAMBA_IFS_PUBLICAS" 2
-  anterior=$interface
-done
+# A lista das interfaces publicas e a barreira: uma esquecida deixava a API aberta.
+# Tem de la estar a da rota por omissao, e toda a que tenha um endereco publico.
+PRIVADOS='^(10\.|192\.168\.|169\.254\.|127\.|172\.(1[6-9]|2[0-9]|3[01])\.|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.|f[cd]|fe80:)'
+[[ "$(c KAMBA_IP_PRIVADO)" =~ $PRIVADOS ]] || falhar "o KAMBA_IP_PRIVADO nao e privado" 2
+publica() { case " $(c KAMBA_IFS_PUBLICAS) " in *" $1 "*) return 0 ;; esac; return 1; }
+while read -r interface; do
+  publica "$interface" || falhar "a rota por omissao sai por $interface, que nao esta em KAMBA_IFS_PUBLICAS" 2
+done < <({ ip -o route show default; ip -o -6 route show default; } \
+  | awk '{for (i = 1; i < NF; i++) if ($i == "dev") print $(i + 1)}' | sort -u)
+while read -r interface endereco; do
+  if [[ ! $endereco =~ $PRIVADOS ]]; then
+    publica "$interface" || falhar "$interface tem um endereco publico e nao esta em KAMBA_IFS_PUBLICAS" 2
+  fi
+done < <(ip -o addr show scope global | awk '{sub(/\/.*/, "", $4); print $2, $4}')
 # Quem administra por uma interface publica fica de fora quando as regras entrarem.
-for local_ip in $(ss -Htn state established '( sport = :22 )' | awk '{sub(/:22$/, "", $3); print $3}' | sort -u); do
-  local_ip=${local_ip#[}; local_ip=${local_ip%]}; local_ip=${local_ip%%%*}; local_ip=${local_ip#::ffff:}
-  for interface in $(c KAMBA_IFS_PUBLICAS); do
-    if ip -o addr show dev "$interface" | grep -qF " $local_ip/" \
-      && [[ " $(c KAMBA_PORTAS_PUBLICAS) " != *" 22 "* ]]; then
-      falhar "ha uma sessao SSH por uma interface publica, e a 22 nao fica aberta nela: entra pela rede privada"
-    fi
-  done
-done
+while read -r local; do
+  porta=${local##*:}
+  endereco=${local%:*}
+  endereco=${endereco#[}; endereco=${endereco%]}; endereco=${endereco#::ffff:}; endereco=${endereco%%%*}
+  interface=$(ip -o addr show | awk -v e="$endereco" '{sub(/\/.*/, "", $4)} $4 == e {print $2; exit}')
+  if [ -n "$interface" ] && publica "$interface" && [[ " $(c KAMBA_PORTAS_PUBLICAS) " != *" $porta "* ]]; then
+    falhar "ha uma sessao SSH por uma interface publica, e a porta dela nao fica aberta: entra pela rede privada"
+  fi
+done < <(ss -Htnp state established | awk '/sshd/ {print $3}' | sort -u)
+M=/var/lib/rancher/k3s/server/manifests
+if [ -e $M/kamba-rota.yaml ] && [ -z "$(c KAMBA_DOMINIO)" ]; then
+  falhar "ha uma rota de entrada e a configuracao nao traz o dominio: apaga $M/kamba-rota.yaml e o ConfigMap kamba-rota, e corre outra vez" 2
+fi
 
 # --- Os artefactos ----------------------------------------------------------
 
@@ -148,8 +178,12 @@ conferir "$ARTEFACTOS/k3s-airgap-images-amd64.tar.zst" "$(v K3S_IMAGENS_SHA256)"
 
 # O conteudo vem da entrada, e nunca por `|`: um `|` punha a funcao num subprocesso,
 # e o contador e o `exit` dela perdiam-se. Devolve 1 quando nada mudou.
-escrever() { # <destino> <modo>
-  local destino=$1 modo=$2 novo
+#
+# O terceiro argumento e a marca do que falta fazer depois (reiniciar, recarregar).
+# Nasce antes do ficheiro e so se apaga feita: uma corrida que morra a meio nao deixa
+# a seguinte julgar que nada mudou.
+escrever() { # <destino> <modo> [<marca>]
+  local destino=$1 modo=$2 marca=${3:-} novo
   mkdir -p "$(dirname "$destino")" || falhar "nao consigo criar a pasta de $destino"
   novo=$(mktemp "$(dirname "$destino")/.kamba.XXXXXX") || falhar "nao consigo escrever $destino"
   { cat > "$novo" && chmod "$modo" "$novo"; } || falhar "nao consigo escrever $destino"
@@ -158,15 +192,19 @@ escrever() { # <destino> <modo>
     rm -f "$novo"
     return 1
   fi
+  if [ -n "$marca" ]; then : > "$marca" || falhar "nao consigo escrever $marca"; fi
   mv -f "$novo" "$destino" || falhar "nao consigo escrever $destino"
   mudou "$destino"
 }
-copiar() { escrever "$2" "$3" < "$1"; }
+copiar() { escrever "$2" "$3" "${4:-}" < "$1"; }
+mkdir -p /etc/kamba
+REINICIO=/etc/kamba/.por-reiniciar
+RECARGA=/etc/kamba/.por-recarregar
+REGISTO=/etc/kamba/.por-reiniciar-registo
 
-if copiar "$ARTEFACTOS/k3s" /usr/local/bin/k3s 755; then REINICIAR=1; fi
-if copiar "$ARTEFACTOS/k3s-airgap-images-amd64.tar.zst" \
-  /var/lib/rancher/k3s/agent/images/k3s-airgap-images-amd64.tar.zst 600; then REINICIAR=1; fi
-escrever /etc/kamba/ambiente 644 <<< "KAMBA_ENV=staging" || true
+copiar "$ARTEFACTOS/k3s" /usr/local/bin/k3s 755 $REINICIO || true
+copiar "$ARTEFACTOS/k3s-airgap-images-amd64.tar.zst" \
+  /var/lib/rancher/k3s/agent/images/k3s-airgap-images-amd64.tar.zst 600 $REINICIO || true
 
 # --- As regras de entrada ---------------------------------------------------
 #
@@ -187,6 +225,8 @@ table inet kamba_k3s {
     ct state established,related accept
     ip protocol icmp accept
     meta l4proto ipv6-icmp accept
+    udp sport 67 udp dport 68 accept
+    ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept
 FIM
   if [ -n "$portas" ]; then echo "    tcp dport { ${portas// /, } } accept"; fi
   cat <<FIM
@@ -195,15 +235,32 @@ FIM
 }
 FIM
 }
-FIREWALL=0
-if escrever /etc/kamba/k3s-firewall.nft 600 < <(regras); then FIREWALL=1; fi
-if copiar "$AQUI/kamba-k3s-firewall.service" /etc/systemd/system/kamba-k3s-firewall.service 644; then FIREWALL=1; fi
-nft -c -f /etc/kamba/k3s-firewall.nft
-if [ $FIREWALL = 1 ] || ! nft list table inet kamba_k3s > /dev/null 2>&1; then
+# Confere-se antes de trocar: um ficheiro que o `nft` recusa deixava o arranque
+# seguinte sem regras.
+nft -c -f <(regras) || falhar "o nft recusa as regras"
+escrever /etc/kamba/k3s-firewall.nft 600 $RECARGA < <(regras) || true
+copiar "$AQUI/kamba-k3s-firewall.service" /etc/systemd/system/kamba-k3s-firewall.service 644 $RECARGA || true
+ligar() { # <unidade>
+  if ! systemctl is-enabled --quiet "$1" 2> /dev/null; then
+    systemctl daemon-reload
+    systemctl enable --quiet "$1"
+    mudou "$1 ligado ao arranque"
+  fi
+}
+ligar kamba-k3s-firewall.service
+# O que esta em vigor, sem contadores, contra o que ficou em vigor da ultima vez: a
+# tabela existir nao chega, porque uma regra a mais ou a menos tambem a abre.
+em_vigor() { nft -s list table inet kamba_k3s 2> /dev/null || true; }
+if [ -e $RECARGA ] || [ ! -s /etc/kamba/.regras-em-vigor ] \
+  || [ "$(em_vigor)" != "$(cat /etc/kamba/.regras-em-vigor)" ] \
+  || ! systemctl is-active --quiet kamba-k3s-firewall.service; then
   systemctl daemon-reload
-  systemctl enable --quiet kamba-k3s-firewall.service
-  systemctl restart kamba-k3s-firewall.service
-  if [ $FIREWALL = 0 ]; then mudou "regras de entrada recarregadas"; fi
+  # `reload`, e nao `restart`: o k3s depende desta unidade e reiniciava com ela.
+  systemctl reload-or-restart kamba-k3s-firewall.service
+  [ -n "$(em_vigor)" ] || falhar "as regras de entrada nao ficaram em vigor"
+  em_vigor > /etc/kamba/.regras-em-vigor
+  rm -f $RECARGA
+  mudou "regras de entrada em vigor"
 fi
 
 # --- O que se junta: token e certificados do registo ------------------------
@@ -226,27 +283,33 @@ if [ "$PAPEL" = primeiro ]; then
       | openssl x509 -req -CA $R/ca.crt -CAkey $R/ca.key -CAserial $R/ca.srl -CAcreateserial \
           -days 825 -extfile <(printf '%s\n' "$3") 2> /dev/null
   }
-  # Renova-se o que falte ou acabe em 30 dias. A CA nao se troca sozinha.
-  if [ ! -s $T/servidor.crt ] || ! openssl x509 -checkend 2592000 -noout -in $T/servidor.crt > /dev/null; then
-    escrever $T/servidor.key 600 < <(chave)
-    escrever $T/servidor.crt 644 < <(assinar $T/servidor.key registo \
+  # Renova-se o que falte, acabe em 30 dias, nao seja desta CA ou nao de o endereco.
+  presta() { # <certificado> <chave>
+    [ -s "$1" ] && [ -s "$2" ] && openssl x509 -checkend 2592000 -noout -in "$1" > /dev/null \
+      && openssl verify -CAfile $R/ca.crt "$1" > /dev/null 2>&1 \
+      && [ "$(openssl x509 -in "$1" -noout -pubkey)" = "$(openssl pkey -in "$2" -pubout)" ]
+  }
+  if ! presta $T/servidor.crt $T/servidor.key \
+    || [[ "$(openssl x509 -in $T/servidor.crt -noout -checkip "$(c KAMBA_IP_PRIVADO)")" != *"does match"* ]]; then
+    escrever $T/servidor.key 600 $REGISTO < <(chave)
+    escrever $T/servidor.crt 644 $REGISTO < <(assinar $T/servidor.key registo \
       "subjectAltName=DNS:registo.kamba.internal,IP:$(c KAMBA_IP_PRIVADO)
 extendedKeyUsage=serverAuth")
   fi
-  if [ ! -s $J/cliente.crt ] || ! openssl x509 -checkend 2592000 -noout -in $J/cliente.crt > /dev/null; then
+  if ! presta $J/cliente.crt $J/cliente.key; then
     escrever $J/cliente.key 600 < <(chave)
     escrever $J/cliente.crt 644 < <(assinar $J/cliente.key no "extendedKeyUsage=clientAuth")
   fi
   copiar $R/ca.crt $J/ca.crt 644 || true
-  copiar $R/ca.crt $T/ca.crt 644 || true
+  copiar $R/ca.crt $T/ca.crt 644 $REGISTO || true
   # O registo corre sem privilegios (65532) e le os certificados desta pasta.
   if [ -n "$(find $T ! -user 65532 -print -quit)" ]; then
     chown -R 65532:65532 $T
     chmod 500 $T
+    mudou "dono dos certificados do registo"
   fi
 elif [ -n "$JUNCAO" ]; then
   for nome in token cliente.crt cliente.key ca.crt; do
-    [ -s "$JUNCAO/$nome" ] || falhar "a pasta de juncao nao tem $nome" 2
     copiar "$JUNCAO/$nome" "$JUNCAO_DO_NO/$nome" 600 || true
   done
 fi
@@ -278,9 +341,6 @@ FIM
   else
     echo "server: https://$(c KAMBA_PRIMEIRO_IP):6443"
   fi
-  echo "node-label:"
-  echo "  - kamba.registo=$([ "$PAPEL" = primeiro ] && echo sim || echo nao)"
-  echo "  - kamba.entrada=$(c KAMBA_ENTRADA)"
 }
 config_registos() {
   cat <<FIM
@@ -296,19 +356,20 @@ configs:
       key_file: $JUNCAO_DO_NO/cliente.key
 FIM
 }
-if escrever /etc/rancher/k3s/config.yaml 600 < <(config_k3s); then REINICIAR=1; fi
-if escrever /etc/rancher/k3s/registries.yaml 600 < <(config_registos); then REINICIAR=1; fi
-if copiar "$AQUI/k3s.service" /etc/systemd/system/k3s.service 644; then REINICIAR=1; fi
+escrever /etc/rancher/k3s/config.yaml 600 $REINICIO < <(config_k3s) || true
+escrever /etc/rancher/k3s/registries.yaml 600 $REINICIO < <(config_registos) || true
+copiar "$AQUI/k3s.service" /etc/systemd/system/k3s.service 644 $REINICIO || true
 
 # --- Os manifestos do cluster, so no primeiro -------------------------------
 
 if [ "$PAPEL" = primeiro ]; then
-  M=/var/lib/rancher/k3s/server/manifests
   DIRECTORIO=$(c KAMBA_ACME_DIRECTORIO)
   preencher() {
     sed -e "s|@DOMINIO@|$(c KAMBA_DOMINIO)|g" -e "s|@ACME_EMAIL@|$(c KAMBA_ACME_EMAIL)|g" \
       -e "s|@ACME_DIRECTORIO@|${DIRECTORIO:-https://acme-v02.api.letsencrypt.org/directory}|g" \
-      -e "s|@IP_DO_REGISTO@|$(c KAMBA_IP_PRIVADO)|g"
+      -e "s|@IP_DO_REGISTO@|$(c KAMBA_IP_PRIVADO)|g" \
+      -e "s|\"@PORTA_DA_ENTRADA@\"|$(c KAMBA_PORTA_DA_ENTRADA)|g" \
+      -e "$([ -n "$(c KAMBA_ACME_CA)" ] && echo 's|x|x|' || echo '/# so com KAMBA_ACME_CA$/d')"
   }
   publicar() { escrever "$M/kamba-$1" 600 < <(preencher < "$AQUI/manifestos/$1") || true; }
   publicar discos.yaml
@@ -323,29 +384,43 @@ if [ "$PAPEL" = primeiro ]; then
   fi
   if [ -n "$(c KAMBA_DOMINIO)" ]; then
     publicar rota.yaml
-  elif [ -e "$M/kamba-rota.yaml" ]; then
-    falhar "ha uma rota de entrada e a configuracao nao traz o dominio: apaga-a a mao com kubectl antes" 2
   fi
 fi
 
 # --- Arrancar, e esperar pelo no --------------------------------------------
 
-if [ $REINICIAR = 1 ]; then
+ligar k3s.service
+if [ -e $REINICIO ]; then
   systemctl daemon-reload
-  systemctl enable --quiet k3s.service
   systemctl restart k3s.service
+  rm -f $REINICIO
+  mudou "k3s reiniciado"
 elif ! systemctl is-active --quiet k3s.service; then
-  systemctl enable --quiet k3s.service
   systemctl start k3s.service
   mudou "k3s arrancado"
 fi
 
-for _ in $(seq 1 100); do
-  if [ "$(k3s kubectl get node "$(c KAMBA_NO_NOME)" \
-    -o 'jsonpath={.status.conditions[?(@.type=="Ready")].status}' 2> /dev/null)" = True ]; then
-    echo "pronto: no do papel $PAPEL; mudancas=$MUDANCAS"
-    exit 0
-  fi
+no() { k3s kubectl "$1" node "$(c KAMBA_NO_NOME)" "${@:2}"; }
+for volta in $(seq 1 100); do
+  if [ "$(no get -o 'jsonpath={.status.conditions[?(@.type=="Ready")].status}' 2> /dev/null)" = True ]; then break; fi
+  [ "$volta" != 100 ] || falhar "o no nao ficou pronto em 5 minutos: journalctl -u k3s"
   sleep 3
 done
-falhar "o no nao ficou pronto em 5 minutos: journalctl -u k3s"
+
+# As etiquetas por aqui, e nao no `config.yaml`: la so contam no registo do no.
+etiqueta() { # <nome> <valor>
+  if [ "$(no get -o "jsonpath={.metadata.labels.$1}")" != "$2" ]; then
+    no label --overwrite "${1//\\/}=$2" > /dev/null
+    mudou "etiqueta ${1//\\/}"
+  fi
+}
+etiqueta 'kamba\.registo' "$([ "$PAPEL" = primeiro ] && echo sim || echo nao)"
+etiqueta 'kamba\.entrada' "$(c KAMBA_ENTRADA)"
+if [ -e $REGISTO ]; then
+  if k3s kubectl -n kamba-registo get deploy/registo > /dev/null 2>&1; then
+    k3s kubectl -n kamba-registo rollout restart deploy/registo > /dev/null
+    mudou "registo reiniciado com os certificados novos"
+  fi
+  rm -f $REGISTO
+fi
+echo "pronto: no do papel $PAPEL; mudancas=$MUDANCAS"

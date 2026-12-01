@@ -30,9 +30,13 @@ não chegaram. O que está aqui correu em três nós descartáveis (§6) e em ne
 - **Uma rede privada entre eles**, em interface própria: do fornecedor, ou uma VPN. Sem ela o `instalar.sh`
   recusa. Pela rede privada passam a API, o etcd, a rede dos Pods (cifrada, por WireGuard) e o registo.
 - **O SSH entra pela rede privada.** As regras fecham a Internet a tudo o que não estiver em
-  `KAMBA_PORTAS_PUBLICAS`, e o `instalar.sh` recusa continuar se vir uma sessão SSH que ia ficar de fora.
+  `KAMBA_PORTAS_PUBLICAS`, e o `instalar.sh` recusa continuar se vir uma sessão SSH que ia ficar de fora, seja em que
+  porta for.
 - O piso do ADR-L013 (d): três nós de 8 vCPU e 16 GB.
 - O relógio certo: o TLS e o etcd dependem dele.
+- **A marca:** `/etc/kamba/ambiente` com a linha `KAMBA_ENV=staging`, escrita à mão por quem entrega o servidor. Sem
+  ela o `instalar.sh` recusa.
+- Nada mais a correr: com outro Kubernetes no servidor, ou com o `nftables.service` da distribuição ligado, recusa.
 
 ## 3. Instalar
 
@@ -53,7 +57,7 @@ leva-se por um caminho cifrado a cada um dos outros, que a recebem com `--juncao
 Quem a tiver entra no cluster.
 
 **Correr outra vez** não muda nada e acaba com `mudancas=0`. Um ficheiro, uma regra ou o serviço que tenham
-mudado voltam ao sítio. Mudar a versão é mudar o `versoes.env` e correr em cada servidor, um de cada vez; a subida
+mudado voltam ao sítio. Uma corrida interrompida entre escrever e reiniciar deixa marca, e a seguinte acaba o que faltou. Mudar a versão é mudar o `versoes.env` e correr em cada servidor, um de cada vez; a subida
 de versão não foi ensaiada.
 
 **Reinstalar um servidor que se perdeu:** `k3s kubectl delete node <nome>` noutro nó, sistema novo, e o mesmo
@@ -64,9 +68,10 @@ registo e a CA, e os outros apontam para ele.
 
 | O quê | Código |
 |---|---|
-| `--ambiente`, o `KAMBA_ENV` da configuração ou o `/etc/kamba/ambiente` do servidor diferentes de `staging`. O último é o que o `host-base` escreve num *host* de `prod` | 3 |
+| `--ambiente`, o `KAMBA_ENV` da configuração ou o `/etc/kamba/ambiente` do servidor diferentes de `staging`, ou o último em falta. É o ficheiro que o `host-base` escreve num *host* de `prod` | 3 |
 | Configuração em falta, desconhecida, repetida ou inválida. O ficheiro lê-se, não se executa | 2 |
-| Sem rede privada, ou a rota por omissão por uma interface que não está em `KAMBA_IFS_PUBLICAS` | 2 |
+| Sem rede privada; ou a rota por omissão, ou um endereço público, numa interface que não está em `KAMBA_IFS_PUBLICAS` | 2 |
+| Outro Kubernetes, outro k3s, ou o `nftables.service` ligado | 1 |
 | Uma soma que não bate certo | 1 |
 
 ## 4. O registo e as imagens próprias
@@ -84,13 +89,14 @@ se versiona e que o KAM-272 lê. A etiqueta é o resumo da árvore do git: se o 
 reconstrói, e os *digests* são os mesmos. Precisa de `git` e de `docker` com o armazém de imagens do containerd.
 Não está ligado ao CI.
 
-Os certificados valem 825 dias e o `instalar.sh` renova-os nos últimos 30. Renovados, o Pod do registo reinicia-se à
-mão, e a pasta de junção volta a levar-se aos outros.
+Os certificados valem 825 dias e o `instalar.sh` renova-os nos últimos 30, ou se não forem da CA ou do endereço que
+lá está, e reinicia o registo. A pasta de junção volta a levar-se aos outros à mão.
 
 ## 5. A entrada e os discos
 
-- **Entrada:** Traefik no servidor com `KAMBA_ENTRADA=sim`, na 443 e em mais nenhuma. O certificado pede-se por
-  TLS-ALPN-01, que não precisa da 80. Encaminha o domínio para o `proxy-tls` da pilha (KAM-272), que decide que
+- **Entrada:** Traefik no servidor com `KAMBA_ENTRADA=sim`, numa só porta, que vem da configuração. O
+  certificado pede-se por TLS-ALPN-01, que não precisa da porta do HTTP. Não tem credencial do cluster: a rota lê-a de
+  um ficheiro. Encaminha o domínio para o `proxy-tls` da pilha (KAM-272), que decide que
   caminhos passam. Sem domínio não há rota nem pedido de certificado.
 - **Discos:** `local-path`, por omissão do cluster. Um volume vive no disco do nó onde nasceu, e o Pod dele só corre
   nesse nó. Não há backups (ADR-L013 (g)). Apagar um PVC apaga os dados.

@@ -121,7 +121,13 @@ def recusar() -> None:
                     feito.returncode == 3 and f"'{ambiente or 'vazio'}'" in feito.stderr,
                     f"recusa --ambiente '{opcao}' com KAMBA_ENV='{ambiente}': {feito.stderr.strip()}",
                 )
-        exigir(not docker("diff", nome).count("/etc/kamba"), "nada escrito em /etc/kamba")
+        feito = subprocess.run(
+            ["docker", "exec", nome, "bash", "-c", "echo KAMBA_ENV=staging > /no.env; bash /instalacao/instalar.sh "
+             "--ambiente staging --config /no.env --artefactos /x"],
+            capture_output=True, text=True, encoding="utf-8",
+        )
+        exigir(feito.returncode == 3 and "deste servidor" in feito.stderr, "recusa um servidor sem marca")
+        exigir("/etc/kamba" not in docker("diff", nome), "nada escrito em /etc/kamba")
     finally:
         docker("rm", "-f", nome)
 
@@ -136,6 +142,7 @@ def criar_no(nome: str) -> None:
         "-v", "/lib/modules:/lib/modules:ro", NO,
     )
     docker("cp", f"{INSTALACAO}/.", f"{nome}:/instalacao")
+    no(nome, "sh", "-c", "mkdir -p /etc/kamba; echo KAMBA_ENV=staging > /etc/kamba/ambiente")
     esperar(f"systemd de pe em {nome}", lambda: no(nome, "systemctl", "is-system-running", falha=False)
             in ("running", "degraded"), 60)
 
@@ -149,10 +156,12 @@ def configurar(nome: str, dominio: bool = False) -> None:
         "KAMBA_IFS_PUBLICAS": interface(nome, PUBLICA),
         "KAMBA_PORTAS_PUBLICAS": "443" if primeiro else "", "KAMBA_ENTRADA": "sim" if primeiro else "nao",
     }
+    if primeiro:
+        linhas["KAMBA_PORTA_DA_ENTRADA"] = "443"
     if dominio:
         linhas |= {
             "KAMBA_DOMINIO": DOMINIO, "KAMBA_ACME_EMAIL": f"ninguem@{DOMINIO}",
-            "KAMBA_ACME_DIRECTORIO": f"https://{ip('kam271-pebble', PUBLICA)}:14000/dir",
+            "KAMBA_ACME_DIRECTORIO": f"https://{ip('kam271-pebble-rede', PUBLICA)}:14000/dir",
             "KAMBA_ACME_CA": "/acme-ca.pem",
         }
     no(nome, "sh", "-c", "cat > /no.env", entrada="".join(f"{k}={v}\n" for k, v in linhas.items()))
@@ -272,6 +281,14 @@ def volumes() -> None:
         esperar(f"os dados de {nome} la estao depois da volta", lambda n=nome: psql(n, "select v from ficou") == n)
 
 
+def interrompida() -> None:
+    """Uma corrida que morre entre escrever e reiniciar nao se perde na seguinte."""
+    antes = no(NOS[1], "systemctl", "show", "-p", "MainPID", "k3s")
+    no(NOS[1], "touch", "/etc/kamba/.por-reiniciar")
+    exigir(aplicar(NOS[1]) == 1, "a corrida seguinte reinicia o k3s")
+    exigir(no(NOS[1], "systemctl", "show", "-p", "MainPID", "k3s") != antes, "o processo e outro")
+
+
 def cifra() -> None:
     """Os Secrets em repouso: cifrados no etcd."""
     estado = no(NOS[0], "k3s", "secrets-encrypt", "status")
@@ -371,15 +388,11 @@ CODIGO_DO_ECO = (
 
 def entrada() -> None:
     """O certificado por ACME e a rota. A cadeia e a do servidor ACME local, e nao publica."""
-    docker("rm", "-f", "kam271-pebble", falha=False)
+    docker("rm", "-f", "kam271-pebble", "kam271-pebble-rede", falha=False)
     docker("volume", "rm", "kam271-pebble", falha=False)
-    # O IP do Pebble so se sabe depois de ele existir, e o certificado dele leva-o.
-    docker("create", "--name", "kam271-pebble", "--network", PUBLICA, "-v", "kam271-pebble:/cfg",
-           "-e", "PEBBLE_VA_NOSLEEP=1", IMAGEM_PEBBLE, "-config", "/cfg/config.json")
-    sub = docker("network", "inspect", "-f", "{{(index .IPAM.Config 0).Subnet}}", PUBLICA)
-    fixo = sub.split("/")[0].rsplit(".", 2)[0] + ".200.10"
-    docker("network", "disconnect", PUBLICA, "kam271-pebble", falha=False)
-    docker("network", "connect", "--ip", fixo, PUBLICA, "kam271-pebble", falha=False)
+    # Quem tem o endereco e um contentor a parte: so assim o certificado do Pebble o leva.
+    docker("run", "-d", "--name", "kam271-pebble-rede", "--network", PUBLICA, IMAGEM, "sleep", "infinity")
+    fixo = ip("kam271-pebble-rede", PUBLICA)
     configuracao = json.dumps({"pebble": {
         "listenAddress": "0.0.0.0:14000", "managementListenAddress": "0.0.0.0:15000",
         "certificate": "/cfg/crt.pem", "privateKey": "/cfg/key.pem", "httpPort": 80, "tlsPort": 443,
@@ -388,14 +401,13 @@ def entrada() -> None:
            f"cat > /cfg/config.json; openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes "
            f"-keyout /cfg/key.pem -out /cfg/crt.pem -days 2 -subj /CN=pebble "
            f"-addext subjectAltName=IP:{fixo} 2>/dev/null; chmod 644 /cfg/*", entrada=configuracao)
-    docker("start", "kam271-pebble")
-    exigir(ip("kam271-pebble", PUBLICA) == fixo, "servidor ACME local de pe")
+    docker("run", "-d", "--name", "kam271-pebble", "--network", "container:kam271-pebble-rede",
+           "-v", "kam271-pebble:/cfg:ro", "-e", "PEBBLE_VA_NOSLEEP=1", IMAGEM_PEBBLE, "-config", "/cfg/config.json")
     ca = docker("run", "--rm", "-v", "kam271-pebble:/cfg:ro", IMAGEM, "cat", "/cfg/crt.pem")
     no(NOS[0], "sh", "-c", "cat > /acme-ca.pem", entrada=ca + "\n")
     kubectl("apply", "-f", "-", entrada=ECO % (IMAGEM, CODIGO_DO_ECO))
     configurar(NOS[0], dominio=True)
     exigir(aplicar(NOS[0]) > 0, "o primeiro recebe o dominio")
-    kubectl("-n", "kube-system", "rollout", "restart", "deploy/traefik")
     raiz = docker("run", "--rm", "--network", PUBLICA, IMAGEM, "python", "-c",
                   "import ssl,urllib.request as u; c=ssl._create_unverified_context(); "
                   f"print(u.urlopen('https://{fixo}:15000/roots/0',context=c).read().decode())")
@@ -445,6 +457,10 @@ def varrimento() -> None:
     dentro = docker("run", "--rm", "--network", PRIVADA, IMAGEM, "python", "-c", VARRER, ip(NOS[0], PRIVADA))
     exigir("6443" in dentro and "2222" in dentro and "5000" in dentro,
            "controlo: pela rede privada as mesmas portas respondem")
+    no(NOS[2], "nft", "insert", "rule", "inet", "kamba_k3s", "entrada_publica", "accept")
+    exigir(aplicar(NOS[2]) == 1, "uma regra metida a mao repoe-se, e so ela conta")
+    lido = docker("run", "--rm", "--network", PUBLICA, IMAGEM, "python", "-c", VARRER, ip(NOS[2], PUBLICA))
+    exigir(lido == "[]", "reposta, nada responde da Internet do ensaio")
     no(NOS[1], "systemctl", "stop", "k3s")
     no(NOS[1], "nft", "delete", "table", "inet", "kamba_k3s")
     sem = docker("run", "--rm", "--network", PUBLICA, IMAGEM, "python", "-c", VARRER, ip(NOS[1], PUBLICA))
@@ -481,7 +497,7 @@ def limpar() -> None:
 
 PASSOS = {
     f.__name__: f
-    for f in (preparar, recusar, instalar, repetir, cifra, volumes, registo, entrada, varrimento, reinstalar, limpar)
+    for f in (preparar, recusar, instalar, repetir, interrompida, cifra, volumes, registo, entrada, varrimento, reinstalar, limpar)
 }
 
 

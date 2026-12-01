@@ -4,12 +4,16 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import http.server
 import io
 import json
 import os
+import shutil
+import ssl
 import subprocess
 import tarfile
 import tempfile
+import threading
 import unittest
 from email.message import Message
 from pathlib import Path
@@ -159,6 +163,18 @@ class TestPacote(unittest.TestCase):
         with self.assertRaises(imagens.RegistoError):
             Mentiroso().enviar("kamba/x", "a", self.pacote)
 
+    def test_recusa_o_que_o_registo_nao_aceitou(self) -> None:
+        _pacote(self.pacote)
+        for metodo, parte in (("POST", "/uploads/"), ("PUT", "/uploads/"), ("PUT", "/manifests/")):
+
+            class Recusa(RegistoFalso):
+                def _pedir(self, m, caminho, corpo=None, _metodo=metodo, _parte=parte, **c):
+                    estado, cabecalhos = super()._pedir(m, caminho, corpo, **c)
+                    return (500 if m == _metodo and _parte in caminho else estado), cabecalhos
+
+            with self.subTest(metodo=metodo, parte=parte), self.assertRaises(imagens.RegistoError):
+                Recusa().enviar("kamba/x", "a", self.pacote)
+
     def test_um_digest_com_outra_forma_nao_passa(self) -> None:
         class SemDigest(RegistoFalso):
             def _pedir(self, metodo, caminho, corpo=None, **c):
@@ -166,6 +182,93 @@ class TestPacote(unittest.TestCase):
 
         with self.assertRaises(imagens.RegistoError):
             SemDigest().digest("kamba/x", "a")
+
+
+class TestConstruir(unittest.TestCase):
+    def test_o_comando(self) -> None:
+        with mock.patch.object(imagens.subprocess, "run") as correr:
+            imagens.construir(Path("c"), "services/gwy/Dockerfile", "abc", Path("d.tar"))
+        comando = correr.call_args.args[0]
+        self.assertTrue(correr.call_args.kwargs["check"])
+        for pedaco in ("--platform linux/amd64", "--provenance=false", "--sbom=false",
+                       "--build-arg KAMBA_COMMIT_SHA=abc", f"-f {Path('c') / 'services/gwy/Dockerfile'}",
+                       "--output type=oci,dest=d.tar"):
+            self.assertIn(pedaco, " ".join(comando))
+
+
+@unittest.skipUnless(shutil.which("openssl"), "precisa do openssl para fazer certificados")
+class TestTls(unittest.TestCase):
+    """A ligacao prova o nome do registo, pela CA da juncao, e mostra o certificado de cliente."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._pasta = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls._pasta.cleanup)
+        cls.pasta = Path(cls._pasta.name)
+
+        def openssl(*argumentos: str) -> None:
+            subprocess.run(
+                ["openssl", *argumentos], check=True, capture_output=True, cwd=cls.pasta,
+                env={**os.environ, "MSYS_NO_PATHCONV": "1"},
+            )
+
+        for ca in ("ca", "outra"):
+            openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", f"{ca}.key", "-out", f"{ca}.crt",
+                    "-days", "2", "-subj", "/CN=ca", "-addext", "keyUsage=critical,keyCertSign")
+        for nome, ca, san in (("certo", "ca", imagens.NOME_TLS), ("nome", "ca", "outro.kamba.internal"),
+                              ("ca-errada", "outra", imagens.NOME_TLS), ("cliente", "ca", "no"),
+                              ("alheio", "outra", "no")):
+            (cls.pasta / "ext").write_text(f"subjectAltName=DNS:{san}\n", encoding="utf-8")
+            openssl("req", "-newkey", "rsa:2048", "-nodes", "-keyout", f"{nome}.key", "-out", f"{nome}.csr", "-subj", "/CN=x")
+            openssl("x509", "-req", "-in", f"{nome}.csr", "-CA", f"{ca}.crt", "-CAkey", f"{ca}.key", "-CAcreateserial",
+                    "-days", "2", "-extfile", "ext", "-out", f"{nome}.crt")
+
+    def pedir(self, servidor: str, cliente: str = "cliente"):
+        juncao = self.pasta / f"j-{servidor}-{cliente}"
+        juncao.mkdir()
+        shutil.copy(self.pasta / "ca.crt", juncao / "ca.crt")
+        for extensao in ("crt", "key"):
+            shutil.copy(self.pasta / f"{cliente}.{extensao}", juncao / f"cliente.{extensao}")
+
+        class Responde(http.server.BaseHTTPRequestHandler):
+            def do_HEAD(self) -> None:
+                self.send_response(404)
+                self.end_headers()
+
+            def log_message(self, *_: object) -> None:
+                pass
+
+        contexto = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH, cafile=str(self.pasta / "ca.crt"))
+        contexto.load_cert_chain(str(self.pasta / f"{servidor}.crt"), str(self.pasta / f"{servidor}.key"))
+        contexto.verify_mode = ssl.CERT_REQUIRED
+
+        class Servidor(http.server.ThreadingHTTPServer):
+            def handle_error(self, *_: object) -> None:
+                pass
+
+        with Servidor(("127.0.0.1", 0), Responde) as servico:
+            servico.socket = contexto.wrap_socket(servico.socket, server_side=True)
+            threading.Thread(target=servico.serve_forever, daemon=True).start()
+            try:
+                registo = imagens.Registo(f"127.0.0.1:{servico.server_address[1]}", imagens.contexto_tls(juncao))
+                return registo.digest("kamba/x", "a")
+            finally:
+                servico.shutdown()
+
+    def test_o_caso_certo(self) -> None:
+        self.assertIsNone(self.pedir("certo"))
+
+    def test_recusa_outro_nome(self) -> None:
+        with self.assertRaises(ssl.SSLCertVerificationError):
+            self.pedir("nome")
+
+    def test_recusa_outra_ca(self) -> None:
+        with self.assertRaises(ssl.SSLCertVerificationError):
+            self.pedir("ca-errada")
+
+    def test_o_servidor_recusa_outro_cliente(self) -> None:
+        with self.assertRaises(OSError):
+            self.pedir("certo", "alheio")
 
 
 class TestPublicar(unittest.TestCase):
@@ -178,6 +281,8 @@ class TestPublicar(unittest.TestCase):
         compose = self.raiz / imagens.COMPOSE
         compose.parent.mkdir(parents=True)
         compose.write_text("services:\n  a:\n    build:\n      dockerfile: services/gwy/Dockerfile\n", encoding="utf-8")
+        (self.raiz / "db").mkdir()
+        (self.raiz / "db" / "Dockerfile").write_text("x", encoding="utf-8")
         self.git("init", "-q")
         self.git("add", ".")
         self.git("commit", "-qm", "um")
@@ -194,6 +299,8 @@ class TestPublicar(unittest.TestCase):
     def construir(self, contexto: Path, dockerfile: str, sha: str, destino: Path) -> None:
         self.construidos.append(dockerfile)
         self.visto.append((contexto / "por-versionar").exists())
+        self.assertTrue((contexto / "db" / "Dockerfile").is_file())
+        self.assertTrue((contexto / imagens.COMPOSE).is_file())
         self.assertRegex(sha, r"^[0-9a-f]{40}$")
         destino.parent.mkdir(exist_ok=True)
         _pacote(destino)
@@ -231,6 +338,21 @@ class TestPublicar(unittest.TestCase):
         (self.raiz / "por-versionar").write_text("x", encoding="utf-8")
         self.publicar(RegistoFalso())
         self.assertEqual(self.visto, [False, False])
+
+    def test_o_comando_escreve_o_que_publicou(self) -> None:
+        (self.raiz / imagens.SAIDA).parent.mkdir(parents=True)
+        ambiente = {k: v for k, v in os.environ.items() if k != "KAMBA_ENV"}
+        with (
+            mock.patch.dict(os.environ, ambiente, clear=True),
+            mock.patch.object(imagens, "contexto_tls"),
+            mock.patch.object(imagens, "publicar", return_value={"db/Dockerfile": "x"}),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            codigo = imagens.main(
+                ["imagens", "--ambiente", "staging", "--ligar", "x:1", "--juncao", "/x", "--raiz", str(self.raiz)])
+        self.assertEqual(codigo, 0)
+        self.assertEqual(
+            json.loads((self.raiz / imagens.SAIDA).read_text(encoding="utf-8")), {"db/Dockerfile": "x"})
 
     def test_escreve_o_ficheiro_dos_digests(self) -> None:
         (self.raiz / imagens.SAIDA).parent.mkdir(parents=True)

@@ -40,18 +40,18 @@ class TestRecusa(unittest.TestCase):
         self.registo = self.pasta / "chamados"
         falsos = self.pasta / "bin"
         falsos.mkdir()
-        for nome in ("ip", "nft", "ss", "openssl", "sha256sum", "systemctl", "mkdir", "mktemp", "id", "uname"):
+        for nome in ("ip", "nft", "ss", "openssl", "sha256sum", "systemctl", "mkdir", "mktemp", "id", "uname",
+                     "cp", "mv", "tee", "install", "touch", "chmod", "chown", "curl", "k3s"):
             falso = falsos / nome
             falso.write_text(f"#!/bin/sh\necho {nome} >> {self.registo}\nexit 1\n", encoding="utf-8")
             falso.chmod(0o755)
         self.ambiente = {**os.environ, "PATH": f"{falsos}:{os.environ['PATH']}", "KAMBA_RAIZ_DE_ENSAIO": str(self.pasta)}
 
-    def correr(self, opcao: str, config: str, marca: str | None = None) -> subprocess.CompletedProcess:
+    def correr(self, opcao: str, config: str, marca: str = "staging") -> subprocess.CompletedProcess:
         ficheiro = self.pasta / "no.env"
         ficheiro.write_text(f"KAMBA_ENV={config}\n", encoding="utf-8")
-        if marca is not None:
-            (self.pasta / "etc" / "kamba").mkdir(parents=True, exist_ok=True)
-            (self.pasta / "etc" / "kamba" / "ambiente").write_text(f"KAMBA_ENV={marca}\nOUTRA=1\n", encoding="utf-8")
+        (self.pasta / "etc" / "kamba").mkdir(parents=True, exist_ok=True)
+        (self.pasta / "etc" / "kamba" / "ambiente").write_text(f"KAMBA_ENV={marca}\nOUTRA=1\n", encoding="utf-8")
         return subprocess.run(
             ["bash", str(INSTALACAO / "instalar.sh"), "--ambiente", opcao, "--config", str(ficheiro),
              "--artefactos", str(self.pasta)],
@@ -78,12 +78,26 @@ class TestRecusa(unittest.TestCase):
             with self.subTest(outro):
                 self.recusou(self.correr("staging", "staging", outro), nome)
 
-    def test_staging_nos_tres_passa_a_recusa(self) -> None:
-        """O controlo: sem ele, um guiao que recusasse tudo passava os de cima."""
-        for marca in (None, "staging"):
+    def test_marca_com_duas_linhas(self) -> None:
+        for marca in ("staging\nKAMBA_ENV=prod", "prod\nKAMBA_ENV=staging"):
             with self.subTest(marca):
                 feito = self.correr("staging", "staging", marca)
-                self.assertEqual(feito.returncode, 4, feito.stderr)
+                self.assertEqual(feito.returncode, 3, feito.stderr)
+                self.assertFalse(self.registo.exists())
+
+    def test_servidor_sem_marca(self) -> None:
+        ficheiro = self.pasta / "no.env"
+        ficheiro.write_text("KAMBA_ENV=staging\n", encoding="utf-8")
+        self.recusou(subprocess.run(
+            ["bash", str(INSTALACAO / "instalar.sh"), "--ambiente", "staging", "--config", str(ficheiro),
+             "--artefactos", str(self.pasta)],
+            capture_output=True, text=True, env=self.ambiente,
+        ), "vazio")
+
+    def test_staging_nos_tres_passa_a_recusa(self) -> None:
+        """O controlo: sem ele, um guiao que recusasse tudo passava os de cima."""
+        feito = self.correr("staging", "staging")
+        self.assertEqual(feito.returncode, 4, feito.stderr)
 
     def test_configuracao_que_nao_se_executa(self) -> None:
         ficheiro = self.pasta / "no.env"
@@ -101,6 +115,7 @@ class TestRecusa(unittest.TestCase):
 
 class _Corpo(io.BytesIO):
     status = 200
+    headers: dict[str, str] = {}
 
 
 class TestObter(unittest.TestCase):
@@ -112,15 +127,17 @@ class TestObter(unittest.TestCase):
         self.pasta = Path(pasta.name)
         self.obter = _obter()
         self.pedidos: list[str] = []
+        self.cortados = 0
         certa = hashlib.sha256(b"certo").hexdigest()
         self.fixadas = {"K3S_VERSAO": "v1+k3s1", "K3S_SHA256": certa, "K3S_IMAGENS_SHA256": certa}
 
     def abrir(self, conteudo: bytes):
-        def responder(pedido):
+        def responder(pedido, timeout):
             self.pedidos.append(pedido.full_url)
             inicio = pedido.get_header("Range")
             corpo = _Corpo(conteudo[int(inicio[6:-1]):] if inicio else conteudo)
             corpo.status = 206 if inicio else 200
+            corpo.headers = {"Content-Length": str(len(corpo.getvalue()) + self.cortados)}
             return corpo
 
         return responder
@@ -139,6 +156,26 @@ class TestObter(unittest.TestCase):
     def test_continua_uma_descarga_a_meio(self) -> None:
         (self.pasta / "k3s.parcial").write_bytes(b"cer")
         self.assertEqual(len(self.obter.obter(self.pasta, self.fixadas, self.abrir(b"certo"))), 2)
+        self.assertEqual((self.pasta / "k3s").read_bytes(), b"certo")
+
+    def test_uma_ligacao_cortada_nao_e_uma_soma_divergente(self) -> None:
+        self.cortados = 3
+        with self.assertRaises(self.obter.DescargaIncompletaError):
+            self.obter.obter(self.pasta, self.fixadas, self.abrir(b"cer"))
+        self.assertEqual([f.name for f in self.pasta.iterdir()], ["k3s.parcial"])
+        self.cortados = 0
+        self.obter.obter(self.pasta, self.fixadas, self.abrir(b"certo"))
+        self.assertEqual((self.pasta / "k3s").read_bytes(), b"certo")
+
+    def test_um_servidor_que_ignora_o_pedido_de_continuar(self) -> None:
+        (self.pasta / "k3s.parcial").write_bytes(b"cer")
+
+        def responder(pedido, timeout):
+            corpo = _Corpo(b"certo")
+            corpo.headers = {"Content-Length": "5"}
+            return corpo
+
+        self.obter.obter(self.pasta, self.fixadas, responder)
         self.assertEqual((self.pasta / "k3s").read_bytes(), b"certo")
 
     def test_uma_metade_estragada_nao_passa(self) -> None:
@@ -190,21 +227,127 @@ class TestOQueSeVersiona(unittest.TestCase):
         com_valor = {li for li in linhas if "=" in li and not li.startswith("#") and not li.endswith("=")}
         self.assertEqual(com_valor, {"KAMBA_ENV=staging", "KAMBA_ENTRADA=nao"})
 
-    def test_os_componentes_que_se_desligam(self) -> None:
-        texto = (INSTALACAO / "instalar.sh").read_text(encoding="utf-8")
-        desligados = re.search(r"^disable:\n((?:  - .+\n)+)", texto, flags=re.M).group(1)
-        self.assertEqual(
-            set(re.findall(r"- (\S+)", desligados)), {"traefik", "servicelb", "metrics-server", "local-storage"}
-        )
-
-    def test_so_uma_porta_publica_em_todos_os_enderecos(self) -> None:
-        """Um `hostPort` sem `hostIP` so pode ser o 443 da entrada."""
+    def test_nenhuma_chave_privada_nem_porta_publica(self) -> None:
+        """A porta publica vem da configuracao: no manifesto so ha a marca dela."""
         for manifesto in sorted((INSTALACAO / "manifestos").glob("*.yaml")):
             texto = manifesto.read_text(encoding="utf-8")
-            for porta, resto in re.findall(r"hostPort: (\d+)\n(.*)\n", texto):
-                if "hostIP" not in resto:
-                    self.assertEqual((manifesto.name, porta), ("entrada.yaml", "443"))
-            self.assertNotRegex(texto, r"hostNetwork|NodePort|LoadBalancer|privileged: true")
+            self.assertNotRegex(texto, r"hostNetwork|NodePort|LoadBalancer|privileged: true|PRIVATE KEY")
+            for trecho in re.findall(r"hostPort: (\S+)(?:\n\s+(hostIP: \S+))?", texto):
+                self.assertIn(
+                    (manifesto.name, *trecho),
+                    {("entrada.yaml", '"@PORTA_DA_ENTRADA@"', ""), ("registo.yaml", "5000", 'hostIP: "@IP_DO_REGISTO@"')},
+                )
+            self.assertEqual(len(re.findall("hostPort", texto)), 1 if manifesto.name in ("entrada.yaml", "registo.yaml") else 0)
+
+    def test_o_registo_exige_certificado_de_cliente(self) -> None:
+        texto = (INSTALACAO / "manifestos" / "registo.yaml").read_text(encoding="utf-8")
+        for nome, valor in {
+            "REGISTRY_HTTP_TLS_CERTIFICATE": "/tls/servidor.crt",
+            "REGISTRY_HTTP_TLS_KEY": "/tls/servidor.key",
+            "REGISTRY_HTTP_TLS_CLIENTCAS": '"[/tls/ca.crt]"',
+        }.items():
+            self.assertRegex(texto, rf"- name: {nome}\n\s+value: {re.escape(valor)}\n")
+
+    def test_a_entrada_sem_credencial_nem_painel(self) -> None:
+        texto = (INSTALACAO / "manifestos" / "entrada.yaml").read_text(encoding="utf-8")
+        self.assertIn("automountServiceAccountToken: false", texto)
+        self.assertNotRegex(texto, r"kind: (Cluster)?Role|--api|--accesslog|insecure|trustedips|kubernetes(ingress|crd)")
+        pontos = set(re.findall(r"--entrypoints\.(\w+)\.address", texto))
+        self.assertEqual(pontos, {"saude", "websecure"})
+
+
+class TestOQueOGuiaoEscreve(unittest.TestCase):
+    """As funcoes puras do `instalar.sh`, corridas com uma configuracao de ensaio."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        if os.name == "nt":
+            raise unittest.SkipTest("o `instalar.sh` corre em Linux")
+
+    def correr(self, funcao: str, **config: str) -> str:
+        texto = (INSTALACAO / "instalar.sh").read_text(encoding="utf-8")
+        corpo = re.search(rf"^{funcao}\(\) \{{\n.*?^(?:FIM|  fi)\n\}}\n", texto, flags=re.M | re.S).group(0)
+        base = {"KAMBA_NO_NOME": "no", "KAMBA_IP_PRIVADO": "IPP", "KAMBA_PRIMEIRO_IP": "IPQ", "KAMBA_IF_PRIVADA": "priv"}
+        valores = " ".join(f'[{k}]="{v}"' for k, v in {**base, **config}.items())
+        guiao = f'declare -A CFG=({valores}); c() {{ printf %s "${{CFG[$1]:-}}"; }}\n'
+        guiao += f'JUNCAO_DO_NO=/j; PAPEL={config.get("KAMBA_PAPEL", "primeiro")}\n{corpo}\n{funcao}\n'
+        return subprocess.run(["bash", "-euc", guiao], check=True, capture_output=True, text=True).stdout
+
+    def test_as_regras_de_entrada(self) -> None:
+        linhas = [li.strip() for li in self.correr(
+            "regras", KAMBA_IFS_PUBLICAS="pub0 pub1", KAMBA_PORTAS_PUBLICAS="1111 2222").splitlines()]
+        self.assertEqual(linhas, [
+            "table inet kamba_k3s",
+            "delete table inet kamba_k3s",
+            "table inet kamba_k3s {",
+            "chain entrada_publica {",
+            "type filter hook prerouting priority -150; policy accept;",
+            'iifname != { "pub0", "pub1" } accept',
+            "ct state established,related accept",
+            "ip protocol icmp accept",
+            "meta l4proto ipv6-icmp accept",
+            "udp sport 67 udp dport 68 accept",
+            "ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept",
+            "tcp dport { 1111, 2222 } accept",
+            "counter drop",
+            "}",
+            "}",
+        ])
+        self.assertNotIn("tcp dport", self.correr("regras", KAMBA_IFS_PUBLICAS="pub0", KAMBA_PORTAS_PUBLICAS=""))
+
+    def test_a_configuracao_do_k3s(self) -> None:
+        comum = [
+            "node-name: no", "node-ip: IPP", "advertise-address: IPP", "bind-address: IPP", "tls-san:", "  - IPP",
+            "  - IPQ", "flannel-iface: priv", "flannel-backend: wireguard-native", "token-file: /j/token",
+            'write-kubeconfig-mode: "0600"', "secrets-encryption: true", "disable:", "  - traefik", "  - servicelb",
+            "  - metrics-server", "  - local-storage",
+        ]
+        self.assertEqual(self.correr("config_k3s").splitlines(), [*comum, "cluster-init: true"])
+        self.assertEqual(
+            self.correr("config_k3s", KAMBA_PAPEL="junta").splitlines(), [*comum, "server: https://IPQ:6443"])
+
+    def test_os_registos(self) -> None:
+        texto = self.correr("config_registos")
+        self.assertIn('"registo.kamba.internal:5000":\n    endpoint:\n      - "https://IPQ:5000"', texto)
+        self.assertIn("cert_file: /j/cliente.crt", texto)
+        self.assertNotIn("insecure", texto)
+
+
+class TestAOrdemDoGuiao(unittest.TestCase):
+    """O que se garante por ordem, e que so os tres nos exercitam por inteiro."""
+
+    def setUp(self) -> None:
+        self.texto = (INSTALACAO / "instalar.sh").read_text(encoding="utf-8")
+
+    def test_as_somas_conferem_se_antes_de_escrever(self) -> None:
+        conferir = re.search(r"^conferir\(\) \{.*?^\}", self.texto, flags=re.M | re.S).group(0)
+        self.assertIn('[ "$(sha256sum "$1" | cut -d\' \' -f1)" = "$2" ] || falhar', conferir)
+        for artefacto, soma in (("k3s", "K3S_SHA256"), ("k3s-airgap-images-amd64.tar.zst", "K3S_IMAGENS_SHA256")):
+            chamada = f'conferir "$ARTEFACTOS/{artefacto}" "$(v {soma})"'
+            self.assertIn(chamada, self.texto)
+            self.assertLess(self.texto.index(chamada), self.texto.index(f'copiar "$ARTEFACTOS/{artefacto}"'))
+
+    def test_o_nft_confere_antes_de_trocar(self) -> None:
+        self.assertLess(
+            self.texto.index("nft -c -f <(regras)"), self.texto.index("escrever /etc/kamba/k3s-firewall.nft"))
+
+    def test_o_k3s_nao_arranca_sem_as_regras(self) -> None:
+        unidade = (INSTALACAO / "k3s.service").read_text(encoding="utf-8")
+        self.assertIn("Requires=kamba-k3s-firewall.service", unidade)
+        self.assertRegex(unidade, r"After=.*kamba-k3s-firewall\.service")
+        self.assertIn("ligar kamba-k3s-firewall.service", self.texto)
+        self.assertLess(self.texto.index("regras de entrada em vigor"), self.texto.index("systemctl restart k3s.service"))
+
+    def test_recusa_outro_kubernetes(self) -> None:
+        self.assertIn("[ -e /etc/kubernetes ] || systemctl cat kubelet.service", self.texto)
+        self.assertLess(self.texto.index("/etc/kubernetes"), self.texto.index("# --- Escrever so o que muda"))
+
+    def test_o_guiao_e_executavel(self) -> None:
+        modo = subprocess.run(
+            ["git", "-C", str(RAIZ), "ls-files", "-s", "infra/k3s/instalacao/instalar.sh"],
+            check=True, capture_output=True, text=True,
+        ).stdout
+        self.assertTrue(modo.startswith("100755"), modo)
 
 
 class TestProdNaoUsaOK3s(unittest.TestCase):
