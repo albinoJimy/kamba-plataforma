@@ -560,7 +560,9 @@ async function principal(): Promise<void> {
   const urlDoResolvedor = exigir(VARIAVEL_DO_RESOLVEDOR);
   const urlDaIdentidade = exigir(VARIAVEL_DA_IDENTIDADE);
 
-  const bd = new Client({ connectionString: urlDaBase });
+  // O `application_name` e o `produtor` do `contact.merged` que esta ligacao
+  // emite (KAM-282): sem ele o publicador bloqueia o evento.
+  const bd = new Client({ connectionString: urlDaBase, application_name: "worker-canal:entrada" });
   await bd.connect();
   const resolvedorBd = new Client({ connectionString: urlDoResolvedor });
   await resolvedorBd.connect();
