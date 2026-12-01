@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.31 |
+| Versão | 1.32 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -5732,7 +5732,7 @@ Testes: contrato contra os duplos, e a chave emitida, gravada, lida e usada cont
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-274, KAM-030, KAM-272, KAM-273 |
-| Bloqueia | KAM-281 |
+| Bloqueia | KAM-276, KAM-281 |
 | Responsável sugerido | Equipa do AGR (com Plataforma/SRE) |
 | Documentos de referência | `../llm/aliases.yaml`, `../llm/litellm.config.yaml`, `../llm/precos.yaml`, `../tools/llm_config/`, `../services/agr/src/kamba_agr/llm/cofre_das_chaves.py`, o bloco do KAM-040, o bloco do KAM-250 |
 
@@ -5988,3 +5988,4 @@ Testes: a referência, a repetição e o contacto.
 | 1.29 | Novembro 2026 | **KAM-247 entregue**, pela decisão do fundador de 2026-11-23 (opção A1, e o `start_period` a 600 s): o bloco ganha a «Decisão do fundador» e a «Verificação dos Critérios de Aceitação». Marcados os critérios 1 e 4 e a caixa dos segredos; os critérios 2 e 5 ficam **parciais**, à espera de *staging*, e o 3 não se aplica. **E o KAM-250 acrescentado**, credor das chaves virtuais no cofre, pela decisão do fundador de 2026-11-23; o `Bloqueia` do KAM-247 ganha o KAM-249 (EPIC-08) e o KAM-250. | Equipa KAMBÁ |
 | 1.30 | Novembro 2026 | **KAM-250 entregue**, pela decisão do fundador de 2026-11-24 (opção 1): o bloco ganha as «Decisões do fundador» e a «Verificação dos Critérios de Aceitação». Os **cinco** critérios e as duas caixas da DoD marcados; o limite do critério 2 (a saga do KAM-091 sem processo em `prod`) fica escrito. As chaves virtuais vivem num projecto Doppler próprio, o provisionamento grava-as antes de as criar no proxy, e o AGR lê-as pela API; emenda *proposta* ao `ADR-L002` (§7) e ao dicionário (1.149). | Equipa KAMBÁ |
 | 1.31 | Dezembro 2026 | **KAM-275, KAM-283, KAM-284** acrescentados: a primeira onda do ambiente real, por decisão do fundador de 2026-12-01 (`staging` em k3s, sem simuladores). Não são entregues no mesmo PR. O `Bloqueia` do KAM-030 e do KAM-031 ganha a aresta recíproca. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
+| 1.32 | Dezembro 2026 | **KAM-270:** o `Bloqueia` do KAM-275 ganha o **KAM-276**, recíproco da dependência nova dele (decisão reversível da coordenação). Nenhuma caixa muda. | Equipa KAMBÁ |
