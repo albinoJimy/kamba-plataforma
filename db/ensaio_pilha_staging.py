@@ -391,7 +391,7 @@ def as_rotas(pilha: passo.Pilha, porta: int) -> dict[str, dict]:
 # ---------------------------------------------------------------- o veredicto
 
 #: Os codigos com que cada processo recusa arrancar (`server.ts`; `SAIDA_*` do AGR).
-SAIDAS = {"gwy": {1}, "agr": {2, 4}}
+SAIDAS = {"gwy": {1}, "agr": {2, 4, 6}}
 
 
 #: As rotas do painel que respondem 503 sem as cadeias opcionais (`ONBOARDING_APP_DB_URL`
