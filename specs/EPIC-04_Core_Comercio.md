@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Core de Comércio |
-| Versão | 1.32 |
+| Versão | 1.33 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -18,7 +18,7 @@ O **Core de Comércio (COM)** é o registo de produtos, encomendas, stock e rese
 
 O epic abre com um **spike de 5 dias** (KAM-041) com critérios de aceitação numéricos e uma matriz de 60 testes de isolamento entre vendedores, porque o Medusa v2 não é multi-tenant nativo (NÃO VERIFICADO) e o Mercur teve falhas de autorização entre vendedores corrigidas a 2026-10-08 (CONFIRMADO, E4). O Mercur fica fora do Piloto. O resto do epic constrói sobre a decisão D3: porta e adaptador (KAM-042), preço opaco e stock não-garantido (KAM-043), encomendas (KAM-044), reservas com expiração (KAM-045), criação idempotente de pedido (KAM-046), módulo `servicos` (KAM-047), lembretes (KAM-048), Catálogo AI (KAM-049), estados adicionais (KAM-050) e o contrato de leitura para o índice (KAM-051). Nunca há fundos de terceiros no COM (ADR-004): reembolsos são manuais.
 
-Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-014. São **16 tickets**: 10 na **Fase 0** (KAM-041 a KAM-047, esqueleto andante, e o KAM-176, o KAM-178 e o KAM-179, acrescentados depois) e 6 na **Fase 1** (KAM-048 a KAM-051, e o KAM-202 e o KAM-204, acrescentados depois). Piloto = só Fluxo A: `origem = 'plataforma'`, PME light e encomendas multi-vendedor ficam no DDL mas não entram em produção (ADR-011). A documentação oficial do Medusa v2 não foi acessível na pesquisa de 8 de Outubro de 2026 (E4 §6): o que é dito sobre capacidades do Medusa é hipótese a validar no spike, não facto.
+Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-014. São **18 tickets**: 10 na **Fase 0** (KAM-041 a KAM-047, esqueleto andante, e o KAM-176, o KAM-178 e o KAM-179, acrescentados depois) e 8 na **Fase 1** (KAM-048 a KAM-051, e o KAM-202, o KAM-204, o KAM-279 e o KAM-282, acrescentados depois). Piloto = só Fluxo A: `origem = 'plataforma'`, PME light e encomendas multi-vendedor ficam no DDL mas não entram em produção (ADR-011). A documentação oficial do Medusa v2 não foi acessível na pesquisa de 8 de Outubro de 2026 (E4 §6): o que é dito sobre capacidades do Medusa é hipótese a validar no spike, não facto.
 
 ---
 
@@ -56,6 +56,8 @@ Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-01
 | KAM-179 | A cotação do dono não tem predicado de contacto: X recebe o preço negociado para Y dentro do mesmo tenant | fix | S | P0 | KAM-043 |
 | KAM-202 | KAM-094 em produção: observador do teste, activação no lote, exclusão de `is_test` e restrição de BD na `offer_terms` | feature | L | P1 | KAM-094, KAM-119, KAM-198 |
 | KAM-204 | A entrega confirmada pelo cliente não se prova: o papel e o instante escrevem-se à mão | fix | M | P1 | KAM-044, KAM-096 |
+| KAM-279 | Da encomenda à `paga` no produto: cobrança, transições, reserva de stock e o consumidor de pagamentos do COM implantado | feature | L | P1 | KAM-277, KAM-278, KAM-272, KAM-282 |
+| KAM-282 | Os eventos do consumidor de pagamentos e da entrada do canal saem com o `produtor` preenchido | fix | S | P1 | KAM-055 |
 
 ---
 
@@ -3349,6 +3351,136 @@ e correm na suite `tests_encomendas` do *gate* 8, contra um PostgreSQL real, sob
 
 ---
 
+## KAM-279 — Da encomenda à `paga` no produto: cobrança, transições, reserva de stock e o consumidor de pagamentos do COM implantado
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-04 — Core de Comércio |
+| Fase | 1 |
+| Tipo | feature |
+| Prioridade | P1 |
+| Estimativa | L |
+| Dependências | KAM-277, KAM-278, KAM-272, KAM-282 |
+| Bloqueia | KAM-280, KAM-281, KAM-284 |
+| Responsável sugerido | Equipa de Comércio e Pagamentos |
+| Documentos de referência | `../services/com/src/orders/create_order.ts`, `../services/com/src/api/interna.ts`, `../services/com/src/payments/consumidor.ts`, `../services/com/src/payments/efeito.ts`, `../services/com/src/reservations/`, `../db/migrations/versions/0030_encomendas_e_estados.py`, `../db/migrations/versions/0032_confirmacao_manual_auditada.py` |
+
+### Contexto
+
+Da primeira onda do ambiente real (KAM-270 a KAM-284): o fundador decidiu a 2026-12-01 um ambiente completo e sem simuladores, em `staging`, num k3s em servidores dele, com contas reais de teste, para validar a compra de ponta a ponta. Substitui, como caminho, o KAM-267 e o KAM-268, que ficam parados.
+
+O caminho está partido (**CONFIRMADO** por leitura, na análise do KAM-267): ninguém passa a encomenda a `aguarda_pagamento`; ninguém cria a cobrança da encomenda; a reserva na passagem não tem chamador; e a `stock_quantidade` não tem escritor em nenhum serviço, pelo que uma oferta `garantido` sem ela não se reserva. O consumidor de pagamentos do COM existe e não está em *compose* nenhum.
+
+A forma é a que o KAM-277 decidir. Este ticket não a escolhe.
+
+### Objectivo
+
+Que, em `staging`, uma encomenda confirmada pelo cliente chegue a `paga` pelo caminho do produto, com o stock reservado e descontado, e que repetir um evento não mude nada.
+
+### Critérios de Aceitação
+
+- [ ] **A forma decidida cita-se** no bloco, com a data, antes do código. Sem ela, os critérios seguintes ficam por marcar.
+- [ ] **A reserva é parte do caminho:** uma encomenda confirmada reserva; sem stock suficiente a encomenda segue o que a decisão disser, e nunca chega a `paga` sem reserva. O ensaio cobre stock suficiente, insuficiente e duas encomendas a concorrer pela última unidade.
+- [ ] **Os escritores do `stock_quantidade` são os que a decisão do KAM-277 nomear**, numa lista fechada, e cada um com o seu privilégio. A concessão que faltar pede vaga de migração. Uma oferta `garantido` sem quantidade continua a não se reservar, e o ensaio prova-o.
+- [ ] **O disponível desce exactamente uma vez por encomenda paga**, medido na base, com a repetição de cada evento e com duas encomendas a concorrer.
+- [ ] **O circuito `criada → aguarda_pagamento → paga`** corre num PostgreSQL e numa fila reais, com a linha no `order_state_log` de cada passo e um só `order.paid`. Repetir cada evento não acrescenta transição, reserva nem evento.
+- [ ] **O consumidor do COM está implantado** no *compose* e no manifesto de `staging`, com a subscrição semeada por configuração de implantação. Sem a subscrição recusa arrancar.
+- [ ] **As barreiras da base mantêm-se:** corre com o papel da aplicação, sem `BYPASSRLS`, sem `UPDATE` directo ao estado e sem `INSERT` no *ledger* fora das funções.
+- [ ] **O evento publica-se:** o `order.paid` sai do *outbox* com o `produtor` preenchido (KAM-282).
+- [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
+
+### Detalhes Técnicos
+
+- **Componentes:** COM, o que a decisão nomear, e o *compose* e o manifesto de `staging`.
+- **Esquema:** nenhum sem vaga de migração.
+- **Um contrato de evento novo** é do fundador: se a decisão o pedir, o ticket pára e devolve.
+- **Fora do âmbito:** reembolso, entrega e a AppyPay.
+
+### Testes Requeridos
+
+- Stock suficiente, insuficiente e concorrente.
+- O circuito e a repetição de cada evento.
+- O consumidor sem subscrição.
+- O `produtor` no evento publicado.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-279 da KAMBÁ (da encomenda à paga).
+Lê specs/EPIC-04_Core_Comercio.md (bloco KAM-279), services/com/src/orders/create_order.ts, services/com/src/payments/consumidor.ts, services/com/src/reservations e o bloco KAM-277.
+Objectivo: uma encomenda do cliente chega a paga pelo caminho do produto, com reserva.
+Regras: a forma é a decidida; nada contorna a base; sem contrato novo sem o fundador.
+Testes: o stock, o circuito, a repetição e o consumidor.
+```
+
+---
+
+## KAM-282 — Os eventos do consumidor de pagamentos e da entrada do canal saem com o `produtor` preenchido
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-04 — Core de Comércio |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P1 |
+| Estimativa | S |
+| Dependências | KAM-055 |
+| Bloqueia | KAM-279, KAM-281 |
+| Responsável sugerido | Equipa de Comércio e Pagamentos (com a de Canais) |
+| Documentos de referência | `../services/com/src/payments/consumidor.ts`, `../services/worker-canal/src/entrada.ts`, `../services/com/src/server.ts`, `../services/com/tests/produtor.test.ts`, `../packages/core-ts/src/eventos/publicador.ts`, o bloco do KAM-266 |
+
+### Contexto
+
+Da primeira onda do ambiente real (KAM-270 a KAM-284): o fundador decidiu a 2026-12-01 um ambiente completo e sem simuladores, em `staging`, num k3s em servidores dele, com contas reais de teste, para validar a compra de ponta a ponta. Substitui, como caminho, o KAM-267 e o KAM-268, que ficam parados.
+
+O KAM-266 mediu que o COM não publicava eventos: o `evt_emitir` toma o `produtor` do `application_name` da ligação (revisão `0004`), o `Pool` não o dava, e o publicador bloqueia um envelope sem `produtor`. Corrigiu o `server.ts` do COM. Na `da470668`, o `Client` do consumidor de pagamentos e os da entrada do canal abrem sem `application_name` (**CONFIRMADO** por leitura); o primeiro emite o `order.paid` e o segundo o `contact.merged` (**INDÍCIO** de que o evento sai `envelope_invalido`: é o mesmo mecanismo do KAM-266, e não se mediu aqui).
+
+### Objectivo
+
+Que todo o evento que estes dois processos emitam se publique.
+
+### Critérios de Aceitação
+
+- [ ] **Cada ligação que emita um evento diz o `application_name`.** A lista das ligações dos processos do `worker-canal` e do COM, com as que emitem e as que não emitem, fica no bloco, e as que emitem levam o nome.
+- [ ] **Um `order.paid` e um `contact.merged` saem publicados**, num PostgreSQL real, com o `produtor` preenchido e zero linhas na DLQ. Cada ensaio corre vermelho com o `application_name` tirado, e a saída fica no bloco.
+- [ ] **Um ensaio impede a reincidência:** falha se um `new Client` ou `new Pool` no código de um serviço não der o `application_name`, salvo uma lista fechada de ligações que não emitem, com a razão de cada uma. Tem canário e a lista não pode ter entradas mortas.
+- [ ] **Só o nome muda.** Nenhuma outra opção de ligação, nenhum texto de consulta e nenhum papel. Nada em `.github/`, no `ci/thresholds.yaml` nem no *compose*.
+
+### Detalhes Técnicos
+
+- **Componentes:** COM e `worker-canal`.
+- **Esquema:** nenhum.
+- **O nome segue o padrão** do `server.ts` do COM: o do serviço, com o sufixo do papel quando há mais do que uma ligação.
+
+### Testes Requeridos
+
+- Os dois eventos publicados, e vermelhos sem o nome.
+- O ensaio de reincidência, com canário.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-282 da KAMBÁ (o produtor dos eventos).
+Lê specs/EPIC-04_Core_Comercio.md (bloco KAM-282), services/com/src/payments/consumidor.ts, services/worker-canal/src/entrada.ts e services/com/tests/produtor.test.ts.
+Objectivo: os eventos destes dois processos publicam-se.
+Regras: só as ligações que emitem mudam; o ensaio tem de ficar vermelho sem o nome.
+Testes: os dois eventos e o de reincidência.
+```
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | # | Risco / item | Estado | Ligação | Tratamento no epic |
@@ -3417,3 +3549,4 @@ e correm na suite `tests_encomendas` do *gate* 8, contra um PostgreSQL real, sob
 | 1.30 | Novembro 2026 | **KAM-202 entregue em parte: o KAM-094 em produção.** Revisão `0080` (da fila, depois da `0079`), emenda 1.130 do dicionário, e as quatro decisões do fundador de 2026-11-20 registadas no bloco. Quatro critérios satisfeitos (o 3, o 4, o 5 e o 6) e dois parciais por decisão (o 1 e o 2), com os credores **KAM-235** (EPIC-02) e **KAM-236** (EPIC-09), que o `Bloqueia` do KAM-202 ganha. A revisão adversarial: doze achados, oito corrigidos e quatro escritos. Os credores foram escritos como KAM-232 e KAM-233, e a emenda como 1.125, e renumerados duas vezes na integração: para 233 e 234 depois do KAM-223, e para 235 e 236 depois do KAM-218 e do KAM-234 (EPIC-11), que tomaram o 233 e o 234. A emenda passou a 1.126 e depois a 1.130. | Equipa KAMBÁ |
 | 1.31 | Novembro 2026 | **KAM-235 (EPIC-02) entregue, e a linha do critério 1 do KAM-202 revista com a evidência dele**, como a DoD do KAM-235 pede: os *statuses* e o nome da loja ficam ligados, e a caixa continua vazia pelo `consent_event`, que espera o `ConsentGate` no *worker* (KAM-022, linha 9b). Nenhum critério muda de estado | Equipa KAMBÁ |
 | 1.32 | Novembro 2026 | KAM-236 (EPIC-09): a linha do critério 2 do KAM-202 revista com a evidência dele (escrita como 1.31 e renumerada na integração, depois do KAM-235) — o caso na base sobrevive a um reinício, e o `onboarding-web` continua a recusar `prod`, agora pelo SMS falso. A caixa continua vazia. | Equipa KAMBÁ |
+| 1.33 | Dezembro 2026 | **KAM-279, KAM-282** acrescentados: a primeira onda do ambiente real, por decisão do fundador de 2026-12-01 (`staging` em k3s, sem simuladores). Não são entregues no mesmo PR. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |

@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Pagamentos e Billing |
-| Versão | 1.20 |
+| Versão | 1.21 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` |
@@ -52,6 +52,8 @@ Concretiza os ADRs **ADR-004** (plataforma sem fundos; guardas G-1..G-6), **ADR-
 | KAM-060 | Detecção de anomalias de pagamento (valor divergente, duplicados, padrões) | feature | M | P1 | KAM-053, KAM-054 |
 | KAM-175 | Um `DELETE` sem linhas no *ledger* `payment_events` não é recusado: o *trigger* por instrução só cobre o `TRUNCATE` | fix | S | P1 | KAM-053 |
 | KAM-197 | PAY: abre a `refund_cases` ao consumir `order.refund_requested` | feature | L | P1 | KAM-050, KAM-053 |
+| KAM-277 | O desenho do caminho de produto do pagamento com o ProxyPay: quem cria a cobrança, quem transita e quem reserva o stock | spike | S | P1 | KAM-055 |
+| KAM-278 | O serviço de pagamentos em `staging`: o *callback* na borda, o ProxyPay em *sandbox* e a saída de rede | feature | L | P1 | KAM-277, KAM-056, KAM-273, KAM-271, KAM-272, KAM-276, ext:KAM-103 |
 
 ---
 
@@ -691,7 +693,7 @@ Testes: unit (tabela M-1..M-5), integração, abuso, idempotência, RLS. PR com 
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-054, KAM-044, KAM-005, KAM-006 |
-| Bloqueia | KAM-058, KAM-096, KAM-097, KAM-108, KAM-117, KAM-267 |
+| Bloqueia | KAM-058, KAM-096, KAM-097, KAM-108, KAM-117, KAM-267, KAM-277, KAM-282 |
 | Responsável sugerido | Engenheiro de Pagamentos |
 | Documentos de referência | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§5, §7.1), `../docs/tecnica/06_Dados_Eventos_Analytics.md` (§4, §5, §6.3), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§6.2, §6.5, §6.6), `../docs/tecnica/00_Arquitectura_Solucao.md` (§6.1, §13.2), ADR-009, ADR-013 |
 
@@ -894,7 +896,7 @@ Testes: unit, integração (Postgres+Redis), contrato de schemas, fim-a-fim Manu
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-052, KAM-053, ext:KAM-103, KAM-013, KAM-010 |
-| Bloqueia | KAM-072 |
+| Bloqueia | KAM-072, KAM-278 |
 | Responsável sugerido | Engenheiro de Pagamentos |
 | Documentos de referência | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§3.2, §3.3, §3.5, §5, §7.2, §8), `../docs/tecnica/evidencia/E2_Pagamentos_Angola.md` (§1.2), `../docs/tecnica/08_Seguranca_Conformidade.md` (§4.5), D4 |
 
@@ -2391,6 +2393,150 @@ Testes: as regras 3 e 4 de ponta a ponta, duplicados x10, e o ledger sem linha n
 
 ---
 
+## KAM-277 — O desenho do caminho de produto do pagamento com o ProxyPay: quem cria a cobrança, quem transita e quem reserva o stock
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-05 — Pagamentos e Billing |
+| Fase | 1 |
+| Tipo | spike |
+| Prioridade | P1 |
+| Estimativa | S |
+| Dependências | KAM-055 |
+| Bloqueia | KAM-278, KAM-279, KAM-281, KAM-284 |
+| Responsável sugerido | Equipa de Comércio e Pagamentos |
+| Documentos de referência | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/03_Core_Comercio_Medusa.md` (§6.2, §12), `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§4.1), `../docs/tecnica/06_Dados_Eventos_Analytics.md` (§5), `../docs/dividas-documentais.md` (37, 148, 198), `../packages/core-ts/src/pagamentos/`, `../db/migrations/versions/0055_billing_da_plataforma.py`, o bloco do KAM-267 |
+
+### Contexto
+
+Da primeira onda do ambiente real (KAM-270 a KAM-284): o fundador decidiu a 2026-12-01 um ambiente completo e sem simuladores, em `staging`, num k3s em servidores dele, com contas reais de teste, para validar a compra de ponta a ponta. Substitui, como caminho, o KAM-267 e o KAM-268, que ficam parados.
+
+A análise do KAM-267 mediu, por leitura na `cf14541e`, o que se segue (**CONFIRMADO** por leitura):
+
+- O canon tem **cinco** versões de quem emite a cobrança, e não três.
+- Só o `kamba_app` e o lote podem criar uma cobrança de encomenda. O papel `kamba_pay` está barrado pela base (revisão `0055`).
+- A reserva de stock na passagem a pagamento não tem chamador.
+- O `commitReservation` não baixa a `stock_quantidade` (o comentário do `reserve.ts` diz-o, como **NÃO VERIFICADO** que desça), e a revisão `0033` não a inclui na concessão de `UPDATE` da aplicação.
+- O `createOrder` não reserva, não pede cobrança e não transita; a rota `/internal/transition` existe.
+- Não há `services/pay`, e o ProxyPay é só biblioteca.
+
+A opção do caminho de produto desse texto foi escrita para a confirmação manual. Com o ProxyPay, a referência vem de fora, e a chamada e a transacção deixam de ser atómicas.
+
+### Objectivo
+
+Que o fundador receba opções para decidir a forma, antes de haver código, e que a decisão fique escrita.
+
+### Critérios de Aceitação
+
+- [ ] **As opções, uma por uma**, com prós, contras, o que fica reversível, o que obriga a canon ou a esquema novo e uma recomendação. Respondem a: quem cria a cobrança; quem passa a encomenda a `aguarda_pagamento`; quem reserva o stock e o que acontece sem stock; com que papel corre o serviço de pagamentos; quem escreve o `stock_quantidade`; **quem baixa a quantidade ao consumir, e com que privilégio**; quem consome o `payment.reference_issued` para levar a referência ao cliente; e se a confirmação do dono (`confirmar_dono`) entra na primeira onda.
+- [ ] **O ProxyPay medido, e não a confirmação manual:** a ordem das chamadas, a falha de cada lado (referência pedida e base por gravar; base gravada e referência por pedir), a expiração, a repetição do *callback* e o pagamento depois de a reserva vencer, com ficheiro e linha.
+- [ ] **As cinco versões do canon comparadas** numa tabela, com a secção de cada uma, e o que a decisão obriga a emendar. Emendar o canon é do fundador.
+- [ ] **Nenhuma opção fica escolhida por este ticket.** A resposta do fundador, com a data, fica na secção «Decisões do fundador».
+- [ ] **Sem código.** Nada muda fora de documentos, e os linters ficam verdes.
+
+### Detalhes Técnicos
+
+- **Componentes:** nenhum; só documentos.
+- **Esquema:** nenhum; o que cada opção pedir fica nomeado.
+- **A dívida 37** do `../docs/dividas-documentais.md` regista a divergência entre o `../docs/tecnica/03` e o `../docs/tecnica/06`.
+
+### Testes Requeridos
+
+- Uma leitura por agente independente que tenta refutar cada medição.
+- Os linters de documentação.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-277 da KAMBÁ (o desenho do pagamento com o ProxyPay).
+Lê specs/EPIC-05_Pagamentos_Billing.md (bloco KAM-277), docs/tecnica/03_Core_Comercio_Medusa.md, docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md, docs/tecnica/06_Dados_Eventos_Analytics.md e o bloco KAM-267.
+Objectivo: opções ao fundador sobre quem cria a cobrança, quem transita e quem reserva.
+Regras: não escolhes; sem código; cada afirmação com ficheiro e linha.
+Testes: a refutação independente e os linters.
+```
+
+---
+
+## KAM-278 — O serviço de pagamentos em `staging`: o *callback* na borda, o ProxyPay em *sandbox* e a saída de rede
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-05 — Pagamentos e Billing |
+| Fase | 1 |
+| Tipo | feature |
+| Prioridade | P1 |
+| Estimativa | L |
+| Dependências | KAM-277, KAM-056, KAM-273, KAM-271, KAM-272, KAM-276, ext:KAM-103 |
+| Bloqueia | KAM-279, KAM-280, KAM-281 |
+| Responsável sugerido | Equipa de Comércio e Pagamentos (com Plataforma/SRE) |
+| Documentos de referência | `../packages/core-ts/src/pagamentos/hooks.ts`, `../packages/core-ts/src/pagamentos/proxypay/`, `../packages/core-ts/src/pagamentos/registo.ts`, `../infra/compose/caddy/Caddyfile`, `../infra/egress/proxy-saida.yaml`, `../tools/compose_prod/README.md`, o bloco do KAM-056 |
+
+### Contexto
+
+Da primeira onda do ambiente real (KAM-270 a KAM-284): o fundador decidiu a 2026-12-01 um ambiente completo e sem simuladores, em `staging`, num k3s em servidores dele, com contas reais de teste, para validar a compra de ponta a ponta. Substitui, como caminho, o KAM-267 e o KAM-268, que ficam parados.
+
+O adaptador ProxyPay existe (`../packages/core-ts/src/pagamentos/proxypay/`), e nenhum processo o arranca. O `POST /hooks/pay/{provider}/{webhook_token}` existe como *handler* e não é montado em serviço nenhum. As *flags* nascem desligadas, e o FQDN do facilitador não está na lista de saídas (**CONFIRMADO** por leitura e `git grep` na `da470668`). Um serviço novo em `prod` é decisão do fundador.
+
+As chaves da *sandbox* pedem-se à TimeBoxed pelo fundador. O código avança sem elas, e o ticket fecha com elas.
+
+### Objectivo
+
+Que um serviço de pagamentos em `staging` crie uma referência na *sandbox* do ProxyPay e receba o *callback* assinado pela borda, na forma que o KAM-277 decidir.
+
+### Critérios de Aceitação
+
+- [ ] **O serviço corre no *compose* e no manifesto de `staging`**, saudável, com a imagem e a sonda do padrão da casa. Não existe no *compose* de `prod`, e um ensaio confere-o.
+- [ ] **A conta ProxyPay da loja nasce por comando**, sobre a loja do KAM-276, com a chave e o *token* do *webhook* no cofre. O comando não imprime nenhum dos dois, e recusa `prod` e `dev`.
+- [ ] **O *callback* é servido** no caminho do *handler*, só pela borda de `staging`, com o *token* no caminho e a assinatura do corpo bruto. Assinatura ou corpo inválidos respondem 401; um *token* que não resolve responde 404, com o corpo uniforme do `hooks.ts`. Nenhum deixa linha no *ledger*, e a entrega fica no *inbox* como a tabela prevê.
+- [ ] **O *worker* avalia G2 a G7** e escreve pela porta do *ledger*, com o papel que a decisão do KAM-277 der. Valor diferente, referência desconhecida e pagamento tardio têm ensaio cada um. Um processo que reinicia entre o 2xx e a escrita não perde a entrega. O `payment.confirmed` sai com o `produtor` preenchido.
+- [ ] **A idempotência:** o mesmo *callback* duas vezes produz um só facto no *ledger* e um só evento.
+- [ ] **A saída é só para a *sandbox*:** a lista de `prod` não muda, e o `git diff` dela é vazio; a de `staging`, própria, acrescenta só o FQDN da *sandbox*. Mede-se de dentro do contentor que o da *sandbox* abre e o de produção não. A separação das listas é um desvio listado no KAM-270.
+- [ ] **A *sandbox* responde:** uma referência cria-se, aparece na consulta, e o *mock* de pagamento da *sandbox* produz o *callback* que fecha o passo. Sem chaves, este critério fica por marcar, com os ensaios contra um servidor local a cobrir a mecânica.
+- [ ] **As *flags* continuam desligadas por omissão**, e só a configuração de `staging` as liga.
+- [ ] **O papel de base do serviço** é o que o KAM-277 decidir. Uma mudança de privilégios pede vaga de migração.
+- [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
+
+### Detalhes Técnicos
+
+- **Componentes:** um serviço novo, `core-ts` só onde a montagem obrigar, a borda e as listas de saídas.
+- **Esquema:** nenhum sem vaga de migração.
+- **O serviço novo em `prod`** não se decide aqui. Nada do que se faz o liga.
+- **A cobertura:** o código novo cai no estrato do caminho dele em `ci/thresholds.yaml`. Excluir um caminho da medição é do fundador.
+- **Fora do âmbito:** a AppyPay, o GPO próprio e o reembolso.
+
+### Testes Requeridos
+
+- Assinatura, corpo alterado e *token* desconhecido.
+- Valor, referência e pagamento tardio.
+- O reinício entre o 2xx e a escrita.
+- A repetição do *callback*.
+- A saída medida de dentro do contentor.
+- A *sandbox* real, quando houver chaves.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-278 da KAMBÁ (o serviço de pagamentos em staging).
+Lê specs/EPIC-05_Pagamentos_Billing.md (bloco KAM-278), packages/core-ts/src/pagamentos/hooks.ts, packages/core-ts/src/pagamentos/proxypay e o bloco KAM-277.
+Objectivo: uma referência na sandbox e o callback assinado recebido pela borda.
+Regras: só staging; nenhum serviço novo em prod; nenhuma chave no repo nem no chat; sem esquema sem vaga.
+Testes: a assinatura, a repetição, a saída e a sandbox.
+```
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | Risco / item | Estado | Impacto | Mitigação ou critério de saída | Decisão |
@@ -2444,3 +2590,4 @@ Testes: as regras 3 e 4 de ponta a ponta, duplicados x10, e o ledger sem linha n
 | 1.18 | Novembro 2026 | **KAM-058 entregue, com cinco dos oito critérios e quatro das seis caixas da DoD.** Secção «Verificação dos Critérios de Aceitação» nova no bloco, uma linha de evidência por caixa. A régua vive em `packages/core-ts/src/pagamentos/regua.ts` e o processo em `processo.ts`; a revisão é a `0062`, sobre a `0061` do KAM-201 (escrita como `0064` e renumerada na integração). Os critérios 2, 3 e 7 ficam **parciais**: o CHR mede-se pelo resolvedor e pela matriz, nenhum processo de produção corre o agendamento, e a exportação do titular mede-se por leitura. Uma revisão adversarial levantou cinco achados confirmados — a reposição levantava uma sanção de T&S, a suspensão podia sair sem aviso prévio, o cancelamento da cobrança de um ciclo anulado faltava, uma falha da abertura parava a régua, e um pagamento a meio suspendia quem pagou —, quatro fechados com ensaio e o terceiro dito. | Equipa KAMBÁ |
 | 1.19 | Novembro 2026 | **KAM-098 fecha as duas caixas do KAM-058 que eram dele.** O critério 2 passa a **satisfeito** com o fim-a-fim do CHR com um AGR espião (a subscrição da suspensão na revisão do off-boarding, e o efeito do CHR a esquecer o tenant), e o 7 com a exportação ensaiada a partir de um tenant suspenso. Sete dos oito critérios; o 3 continua parcial, com o KAM-078. | Equipa KAMBÁ |
 | 1.20 | Novembro 2026 | **Aresta recíproca, sem alteração de conteúdo:** o `Bloqueia` do KAM-055 ganha o **KAM-267** (EPIC-08), o pagamento no ambiente de dev. Número provisório: renumera-se na integração | Equipa KAMBÁ |
+| 1.21 | Dezembro 2026 | **KAM-277, KAM-278** acrescentados: a primeira onda do ambiente real, por decisão do fundador de 2026-12-01 (`staging` em k3s, sem simuladores). Não são entregues no mesmo PR. O `Bloqueia` do KAM-055 e do KAM-056 ganha a aresta recíproca. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |

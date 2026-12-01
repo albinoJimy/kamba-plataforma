@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.30 |
+| Versão | 1.31 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -18,7 +18,7 @@ O **Agent Runtime (AGR)** é o serviço que transforma uma mensagem já resolvid
 
 O epic existe porque é onde as quatro fundações não-negociáveis do produto se tornam verificáveis por teste: mediação total pelo runtime, números só de tools, dinheiro só por evento, e verticais como configuração validadas pela **regra de dois** (Vendedor + Serviços, ADR-012). Dá corpo aos dois grafos do Piloto (tabela de arestas de `../docs/tecnica/02` §7.3 para o Vendedor; diagrama de §8.1 para os Serviços), ao padrão de dois nós para `interrupt()` idempotente (handoff), à voz com fallback a humano, ao modo determinístico sem LLM e ao dataset *golden* PT-AO como gate de deploy. Piloto = **só Fluxo A**: a persona `assistente` (Fluxo B) não é registada em produção (ADR-011).
 
-Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **22 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186) e 9 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250). Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
+Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **25 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186) e 12 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284). Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
 
 ---
 
@@ -63,6 +63,9 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | KAM-214 | O ensaio das conversas diferentes na tranca do AGR mede uma janela de 10 ms, e falha ao acaso sob carga | fix | S | P1 | KAM-034 |
 | KAM-247 | LiteLLM com base, ou chaves sem base: o proxy de `prod` não tem onde guardar as chaves virtuais | fix | M | P1 | KAM-030, KAM-233 |
 | KAM-250 | As chaves virtuais no cofre: o valor que o proxy emite chega à `litellm_virtual_key` e à `litellm_screening_key` | feature | M | P1 | KAM-247, KAM-010 |
+| KAM-275 | Os modelos do LiteLLM escolhidos e o *screening* do catálogo por um LLM real em `staging` | feature | M | P1 | KAM-274, KAM-030, KAM-272, KAM-273 |
+| KAM-283 | O carrinho atravessa o turno da confirmação, e o botão cria a encomenda | fix | M | P1 | KAM-031, KAM-266 |
+| KAM-284 | A referência e o aviso de paga chegam ao telemóvel do cliente | feature | M | P1 | KAM-277, KAM-279 |
 
 ---
 
@@ -1362,7 +1365,7 @@ Testes: unit, integração, isolamento, idempotência. PR com o template §7. Co
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-001, KAM-002, KAM-010, KAM-069 |
-| Bloqueia | KAM-031, KAM-033, KAM-036, KAM-049, KAM-063, KAM-081, KAM-087, KAM-088, KAM-091, KAM-107, KAM-112, KAM-121, KAM-231, KAM-247 |
+| Bloqueia | KAM-031, KAM-033, KAM-036, KAM-049, KAM-063, KAM-081, KAM-087, KAM-088, KAM-091, KAM-107, KAM-112, KAM-121, KAM-231, KAM-247, KAM-275 |
 | Responsável sugerido | Engenheiro de Plataforma (LLM) |
 | Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§13, §14), `../docs/tecnica/06_Dados_Eventos_Analytics.md` (§14, `dat.llm_call_log`), ADR-005, ADR-008, ADR-018, `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§2.7, §3) |
 
@@ -1529,7 +1532,7 @@ Commits: feat(KAM-030): …
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-027, KAM-028, KAM-029, KAM-030, KAM-032, KAM-015, KAM-019 |
-| Bloqueia | KAM-033, KAM-034, KAM-037, KAM-039, KAM-040, KAM-084, KAM-114, KAM-123, KAM-178, KAM-186 |
+| Bloqueia | KAM-033, KAM-034, KAM-037, KAM-039, KAM-040, KAM-084, KAM-114, KAM-123, KAM-178, KAM-186, KAM-283 |
 | Responsável sugerido | Engenheiro de Runtime/IA |
 | Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§7.1–§7.4, §6.2, §9, §14), ADR-007, ADR-012, ADR-013, `../docs/tecnica/03_Core_Comercio_Medusa.md` (§6.3) |
 
@@ -5719,6 +5722,205 @@ Testes: contrato contra os duplos, e a chave emitida, gravada, lida e usada cont
 
 ---
 
+## KAM-275 — Os modelos do LiteLLM escolhidos e o *screening* do catálogo por um LLM real em `staging`
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-03 — Agent Runtime e Verticais |
+| Fase | 1 |
+| Tipo | feature |
+| Prioridade | P1 |
+| Estimativa | M |
+| Dependências | KAM-274, KAM-030, KAM-272, KAM-273 |
+| Bloqueia | KAM-281 |
+| Responsável sugerido | Equipa do AGR (com Plataforma/SRE) |
+| Documentos de referência | `../llm/aliases.yaml`, `../llm/litellm.config.yaml`, `../llm/precos.yaml`, `../tools/llm_config/`, `../services/agr/src/kamba_agr/llm/cofre_das_chaves.py`, o bloco do KAM-040, o bloco do KAM-250 |
+
+### Contexto
+
+Da primeira onda do ambiente real (KAM-270 a KAM-284): o fundador decidiu a 2026-12-01 um ambiente completo e sem simuladores, em `staging`, num k3s em servidores dele, com contas reais de teste, para validar a compra de ponta a ponta. Substitui, como caminho, o KAM-267 e o KAM-268, que ficam parados.
+
+Os seis modelos estão `por_decidir` (**CONFIRMADO** no `../llm/aliases.yaml`), e o credor escrito dos de *chat* e *screening* é o KAM-040. O código só aceita três fornecedores. O *screening* é o primeiro uso do LLM na compra: o Vendedor é determinístico e não recebe o modelo, e ligá-lo fica para a segunda onda.
+
+O fundador confirmou que tem, ou consegue, **um** fornecedor de LLM, com tecto de gasto. Qual, e o valor, ainda não disse.
+
+### Objectivo
+
+Que, em `staging`, o *screening* de um produto chame um modelo real pelo LiteLLM, com tecto de gasto, e que os *aliases* que a primeira onda usa deixem de estar `por_decidir`.
+
+### Critérios de Aceitação
+
+- [ ] **O fornecedor e o tecto são do fundador**, e a pergunta vai pela coordenação com os custos por mil pedidos de *screening*, medidos ou estimados com a fonte. Sem resposta, este critério fica por marcar e o resto avança.
+- [ ] **`staging` usa um `aliases` e uma configuração gerada próprios**, e o `../llm/aliases.yaml` e o `../llm/litellm.config.yaml`, que o *compose* de prod monta, não mudam. Só os *aliases* da primeira onda deixam de estar `por_decidir`; os outros ficam com o credor dito. O gerador e o `lint` dos modelos correm sobre os dois e ficam verdes. Um fornecedor fora dos três que o código aceita é canon e volta ao fundador.
+- [ ] **O LiteLLM de `staging` arranca com a chave de um só fornecedor**, sem chave inventada para os outros dois. O *compose* de hoje pede as três, e um ensaio prova as duas direcções: com a chave escolhida arranca, e sem ela recusa.
+- [ ] **As duas chaves são distintas e ficam separadas:** a do fornecedor é do *proxy* do LiteLLM, e a do *screening* é a chave virtual da plataforma, que vive no projecto Doppler próprio (KAM-250). A saída de rede para o cofre é pré-requisito e mede-se antes; sem ela o AGR degrada, e o ticket não se dá por verde.
+- [ ] **Um produto de ensaio passa o *screening* pelo modelo** em `staging`, e o resultado é o que o produto recebe (permitido, bloqueado ou condicional). Um produto que a política proíbe é bloqueado. Nos dois casos fica uma linha nova em `dat.llm_call_log`, com o modelo e o custo, e nenhuma linha leva conteúdo.
+- [ ] **O tecto morde:** com o gasto simulado acima dele, a chamada recusa e o produto fica `condicional`, sem despublicar nada que já estava publicado. O ensaio prova-o sem gastar dinheiro.
+- [ ] **Nenhuma chave passa pelo chat nem pelo repositório:** a chave vai directa para o cofre ou para o cluster, por quem a tem.
+- [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
+
+### Detalhes Técnicos
+
+- **Componentes:** `../llm/`, o LiteLLM do ambiente, o AGR só onde a medição obrigar.
+- **Esquema:** nenhum.
+- **O destino** tem de estar autorizado pela forma que o KAM-274 decidir.
+- **Fora do âmbito:** o Vendedor com LLM, voz, visão, *embeddings* e chaves virtuais por *tenant*.
+
+### Testes Requeridos
+
+- O gerador e o lint dos modelos.
+- O *screening* real, permitido e bloqueado.
+- O tecto, sem gasto.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-275 da KAMBÁ (os modelos e o screening real).
+Lê specs/EPIC-03_Agent_Runtime_Verticais.md (bloco KAM-275), llm/aliases.yaml, llm/litellm.config.yaml e o bloco KAM-274.
+Objectivo: o screening de um produto por um modelo real, com tecto.
+Regras: fornecedor e tecto são do fundador; nenhuma chave no chat nem no repo; o Vendedor não recebe o modelo.
+Testes: o gerador, o screening permitido e bloqueado, e o tecto.
+```
+
+---
+
+## KAM-283 — O carrinho atravessa o turno da confirmação, e o botão cria a encomenda
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-03 — Agent Runtime e Verticais |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P1 |
+| Estimativa | M |
+| Dependências | KAM-031, KAM-266 |
+| Bloqueia | KAM-281 |
+| Responsável sugerido | Equipa do AGR |
+| Documentos de referência | `../services/agr/src/kamba_agr/estado.py`, `../services/agr/src/kamba_agr/turno.py`, `../services/agr/src/kamba_agr/verticais/vendedor/nos.py`, `../services/agr/src/kamba_agr/verticais/vendedor/arestas.py`, o bloco do KAM-035, o bloco do KAM-266 |
+
+### Contexto
+
+Da primeira onda do ambiente real (KAM-270 a KAM-284): o fundador decidiu a 2026-12-01 um ambiente completo e sem simuladores, em `staging`, num k3s em servidores dele, com contas reais de teste, para validar a compra de ponta a ponta. Substitui, como caminho, o KAM-267 e o KAM-268, que ficam parados.
+
+O `estado_inicial` põe `cart` a nulo e é chamado em cada turno (**CONFIRMADO** na `da470668`: o `estado.py` e o `turno.py`). O botão de confirmação chega sempre no turno seguinte ao da proposta, encontra o carrinho apagado, e a confirmação sai `STALE_CONFIRMATION` (**CONFIRMADO** nos *checkpoints* da pilha, pelo KAM-266). É o defeito que o KAM-035 corrigiu para o `stage` e para os `slots`, e que ficou no `cart`.
+
+### Objectivo
+
+Que o botão de confirmação de um carrinho proposto no turno anterior crie a encomenda, e que um carrinho velho continue a não a criar.
+
+### Critérios de Aceitação
+
+- [ ] **Dois turnos sobre o mesmo `thread_id`** com um *checkpointer* real: o primeiro propõe o carrinho, o segundo traz o botão desse carrinho e cria a encomenda. O ensaio corre vermelho com o `cart` de volta ao `estado_inicial`.
+- [ ] **O que é velho continua a ser recusado:** um botão de um carrinho substituído por outro, gasto ou vencido sai `STALE_CONFIRMATION`, um ensaio por caso, e nenhuma encomenda se cria.
+- [ ] **Uma encomenda por confirmação:** repetir o mesmo botão não cria uma segunda, e o ensaio mede-o na base.
+- [ ] **A resposta do turno da confirmação passa o validador e sai**, e um turno de pesquisa depois da proposta não volta a mostrar o carrinho velho. Um ensaio por cada um.
+- [ ] **O que se reinicia por turno** continua a reiniciar-se: um ensaio por campo da tabela do `estado_inicial` que não seja o `cart`.
+- [ ] **As outras verticais não mudam:** as suites do Concierge, do Serviços e do dono correm inteiras e verdes, e o que o `estado.py` partilha está nomeado no bloco.
+- [ ] **Pela pilha de `dev`** do KAM-264 com a semente do KAM-266: a mensagem, o botão e a encomenda, com o comando e a saída. Sem LLM.
+
+### Detalhes Técnicos
+
+- **Componentes:** AGR, só o estado e o nó do Vendedor que o obrigar.
+- **Esquema:** nenhum.
+- **O `draft_gasto`** é o que impede a repetição, e a correcção não o afrouxa.
+- **Fora do âmbito:** a transição da encomenda e o pagamento (KAM-279).
+
+### Testes Requeridos
+
+- Os dois turnos com *checkpointer* real, e vermelhos sem a correcção.
+- Os botões velhos.
+- A resposta da confirmação e a pesquisa a seguir.
+- A repetição.
+- As suites das outras verticais.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-283 da KAMBÁ (o carrinho atravessa o turno).
+Lê specs/EPIC-03_Agent_Runtime_Verticais.md (bloco KAM-283), services/agr/src/kamba_agr/estado.py, services/agr/src/kamba_agr/turno.py e services/agr/src/kamba_agr/verticais/vendedor/nos.py.
+Objectivo: o botão do carrinho do turno anterior cria a encomenda.
+Regras: o que se reinicia por turno continua a reiniciar-se; os botões velhos continuam recusados; as outras verticais não mudam.
+Testes: os dois turnos, os botões velhos, a repetição e as suites.
+```
+
+---
+
+## KAM-284 — A referência e o aviso de paga chegam ao telemóvel do cliente
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-03 — Agent Runtime e Verticais |
+| Fase | 1 |
+| Tipo | feature |
+| Prioridade | P1 |
+| Estimativa | M |
+| Dependências | KAM-277, KAM-279 |
+| Bloqueia | KAM-281 |
+| Responsável sugerido | Equipa do AGR (com a de Comércio e Pagamentos) |
+| Documentos de referência | `../services/agr/src/kamba_agr/eventos/handlers.py`, `../services/agr/src/kamba_agr/eventos/consumo.py`, `../services/agr/src/kamba_agr/eventos/notificacao.py`, `../services/com/src/api/interna.ts`, ADR-007, ADR-010 |
+
+### Contexto
+
+Da primeira onda do ambiente real (KAM-270 a KAM-284): o fundador decidiu a 2026-12-01 um ambiente completo e sem simuladores, em `staging`, num k3s em servidores dele, com contas reais de teste, para validar a compra de ponta a ponta. Substitui, como caminho, o KAM-267 e o KAM-268, que ficam parados.
+
+Nenhum ticket da onda entrega a referência nem o aviso de paga ao cliente. O consumidor de eventos do AGR resolve `(agregado) → contact_id` por uma porta cuja omissão é a `ContactoPorLigar`, que levanta, e o `consumo.py` liga-a por omissão (**CONFIRMADO** por leitura). Quem consome o `payment.reference_issued` é o que o KAM-277 decidir.
+
+### Objectivo
+
+Que o cliente receba no WhatsApp a referência da cobrança da encomenda dele e, depois do pagamento, um só aviso de paga, com cada número vindo do Registo.
+
+### Critérios de Aceitação
+
+- [ ] **A forma decidida cita-se** (quem consome o `payment.reference_issued`), com a data, antes do código. Sem ela, os critérios seguintes ficam por marcar.
+- [ ] **A referência, a entidade, o valor e a validade são factos com proveniência**, e o texto só os cita (ADR-007). O bloco novo do *renderer* que os mostra vai ao fundador, pela coordenação, antes de entrar, com a lista dos campos e o exemplo fictício.
+- [ ] **O `(order) → contact_id` resolve-se pelo COM**, sem telefone (ADR-010). Um contacto que não se resolve segue a escada que o `handlers.py` já descreve, e não se confunde com «sem contacto».
+- [ ] **Um aviso por evento:** repetir o `payment.reference_issued`, o `payment.confirmed` e o `order.paid` não manda segundo aviso, e a DLQ fica a zero no ensaio do circuito.
+- [ ] **A referência que chega é a da cobrança:** o ensaio compara o valor enviado com o da base, e um valor diferente falha o ensaio. No telemóvel real confirma-o o KAM-281.
+- [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
+
+### Detalhes Técnicos
+
+- **Componentes:** AGR e o COM só onde a leitura do contacto obrigar.
+- **Esquema:** nenhum sem vaga de migração.
+- **O LLM não escreve nada disto:** é a proveniência e o *renderer* determinístico.
+- **Fora do âmbito:** lembretes de pagamento, o recibo e os avisos de entrega.
+
+### Testes Requeridos
+
+- A referência igual à da cobrança, e vermelho com um valor trocado.
+- A repetição de cada evento.
+- O contacto que não se resolve.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-284 da KAMBÁ (a referência e o aviso de paga).
+Lê specs/EPIC-03_Agent_Runtime_Verticais.md (bloco KAM-284), services/agr/src/kamba_agr/eventos/handlers.py, services/agr/src/kamba_agr/eventos/consumo.py e o bloco KAM-277.
+Objectivo: o cliente recebe a referência da cobrança e um só aviso de paga.
+Regras: a forma é a decidida; os números vêm do Registo; o bloco novo do renderer vai ao fundador; sem telefone fora do Outbound.
+Testes: a referência, a repetição e o contacto.
+```
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | # | Risco / item | Estado | Ligação | Tratamento no epic |
@@ -5785,3 +5987,4 @@ Testes: contrato contra os duplos, e a chave emitida, gravada, lida e usada cont
 | 1.28 | Novembro 2026 | **KAM-247** acrescentado, no PR do **KAM-233** (EPIC-09), que o abre e não o implementa, pela decisão do fundador de 2026-11-21 (Q1 = A): o LiteLLM de `prod` arranca sem base e a imagem fixada não tem chaves virtuais sem ela (medido, `../docs/evidencia/KAM-233.md` §2). O `Bloqueia` do KAM-030 ganha-o. Escrito como KAM-239 e depois KAM-241, e renumerado na integração contra a `main` em `25babeca` (o maior era o KAM-246) | Equipa KAMBÁ |
 | 1.29 | Novembro 2026 | **KAM-247 entregue**, pela decisão do fundador de 2026-11-23 (opção A1, e o `start_period` a 600 s): o bloco ganha a «Decisão do fundador» e a «Verificação dos Critérios de Aceitação». Marcados os critérios 1 e 4 e a caixa dos segredos; os critérios 2 e 5 ficam **parciais**, à espera de *staging*, e o 3 não se aplica. **E o KAM-250 acrescentado**, credor das chaves virtuais no cofre, pela decisão do fundador de 2026-11-23; o `Bloqueia` do KAM-247 ganha o KAM-249 (EPIC-08) e o KAM-250. | Equipa KAMBÁ |
 | 1.30 | Novembro 2026 | **KAM-250 entregue**, pela decisão do fundador de 2026-11-24 (opção 1): o bloco ganha as «Decisões do fundador» e a «Verificação dos Critérios de Aceitação». Os **cinco** critérios e as duas caixas da DoD marcados; o limite do critério 2 (a saga do KAM-091 sem processo em `prod`) fica escrito. As chaves virtuais vivem num projecto Doppler próprio, o provisionamento grava-as antes de as criar no proxy, e o AGR lê-as pela API; emenda *proposta* ao `ADR-L002` (§7) e ao dicionário (1.149). | Equipa KAMBÁ |
+| 1.31 | Dezembro 2026 | **KAM-275, KAM-283, KAM-284** acrescentados: a primeira onda do ambiente real, por decisão do fundador de 2026-12-01 (`staging` em k3s, sem simuladores). Não são entregues no mesmo PR. O `Bloqueia` do KAM-030 e do KAM-031 ganha a aresta recíproca. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
