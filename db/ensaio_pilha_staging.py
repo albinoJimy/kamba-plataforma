@@ -209,6 +209,7 @@ def a_falha(pilha: passo.Pilha, pasta: Path) -> dict:
 
     medido["bootstrap"] = correr("bootstrap", KAMBA_DB_NAME="nao_existe")
     # A base diz estar numa revisao que nao existe: o `bootstrap.py` acaba, e o Alembic nao.
+    passo.bootstrap(pilha)
     sql("CREATE TABLE public.alembic_version (version_num varchar(32) PRIMARY KEY); "
         "INSERT INTO public.alembic_version VALUES ('nao_existe'); "
         "ALTER TABLE public.alembic_version OWNER TO kamba_migrator")
@@ -460,7 +461,7 @@ def main() -> int:
     analisador.add_argument("--porta", type=int, default=18273)
     analisador.add_argument("--relatorio", type=Path, default=None)
     analisador.add_argument("--manter", action="store_true", help="nao faz down no fim do que fica de pe")
-    analisador.add_argument("--sem-construir", action="store_true", help="usa as imagens deste projecto que ja ca estao")
+    analisador.add_argument("--sem-construir", action="store_true", help="usa as imagens dos servicos que ja ca estao")
     argumentos = analisador.parse_args()
 
     relatorio: dict[str, object] = {}
@@ -478,8 +479,8 @@ def main() -> int:
         pilha = passo.Pilha(escrever(pasta / "staging.env", ambiente()), PROJECTO, sobrepor)
         assert set(ligacao.VARIAVEL_DA_SENHA.values()) <= set(pilha.valores)
         try:
+            pilha.construir()
             if not argumentos.sem_construir:
-                pilha.construir()
                 pilha.exigir(pilha.compose(*PERFIL, "build"), tempo=7200)
             relatorio["falha"] = a_falha(pilha, pasta)
             guardar()
@@ -495,8 +496,7 @@ def main() -> int:
             guardar()
             if not argumentos.manter:
                 relatorio["volumes_no_fim"] = down(pilha)
-                if not argumentos.sem_construir:
-                    pilha.correr(["docker", "image", "rm", pilha.imagem])
+                pilha.correr(["docker", "image", "rm", pilha.imagem])
 
     relatorio["criterios"] = avaliar(relatorio)
     print(guardar())
