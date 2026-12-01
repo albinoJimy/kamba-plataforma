@@ -3747,7 +3747,7 @@ Que a decisão, o âmbito dela e cada desvio face a `prod` estejam escritos num 
 - [x] **O âmbito está fechado:** vale para o ambiente de validação em `staging`. O ADR diz por escrito que não decide a orquestração do Piloto, que não altera a ADR-P06 e que não cria um quarto valor de ambiente.
 - [x] **A lista dos afrouxamentos é fechada e tem forma de tabela:** por linha, a regra que existe e onde se impõe (ficheiro citado), o que muda aqui, quem decide (o fundador, nas de conformidade e segurança), o ticket que a executa, e a prova de que `prod` a recusa. Uma linha sem prova de recusa em `prod` não entra.
 - [x] **O que não se afrouxa também está escrito:** assinatura do *webhook*, RLS e isolamento de *tenant*, *ledger* só de acréscimo, guarda do ADR-011, segredos fora do repositório e dados fictícios de loja.
-- [ ] **Linhas obrigatórias, que o fundador decide uma a uma:** (a) as atestações da loja fictícia fora de `dev` (nível de confiança, *gates* e revisão humana que a semente escreve); (b) os dados pessoais de quem testa, face ao `../docs/tecnica/09_Topologia_Operacao_Escala.md` §6 e ao `dados.classe` do `../infra/envs/staging/env.yaml`; (c) o mecanismo de segredos no cluster, face ao ADR-L002; (d) a forma da máquina de `staging` (4 vCPU e 16 GB) face à pilha, que soma cerca de 25 GB com réplicas e perfis; (e) a lista de saídas de `staging` própria, com o FQDN da *sandbox* e separada da de `prod`; (f) a separação de saídas por serviço, como proposta; (g) a ausência de backups, face à de `prod`. Uma linha sem decisão escrita é uma linha que não vale.
+- [x] **Linhas obrigatórias, que o fundador decide uma a uma:** (a) as atestações da loja fictícia fora de `dev` (nível de confiança, *gates* e revisão humana que a semente escreve); (b) os dados pessoais de quem testa, face ao `../docs/tecnica/09_Topologia_Operacao_Escala.md` §6 e ao `dados.classe` do `../infra/envs/staging/env.yaml`; (c) o mecanismo de segredos no cluster, face ao ADR-L002; (d) a forma da máquina de `staging` (4 vCPU e 16 GB) face à pilha, que soma cerca de 25 GB com réplicas e perfis; (e) a lista de saídas de `staging` própria, com o FQDN da *sandbox* e separada da de `prod`; (f) a separação de saídas por serviço, como proposta; (g) a ausência de backups, face à de `prod`. Uma linha sem decisão escrita é uma linha que não vale.
 - [x] **A lista das peças reais da compra é fechada** e está aqui: do *webhook* da Meta à baixa do stock, cada peça com «real», «por ligar» ou «fora do caminho». O SMS falso fica «fora do caminho», e uma peça emulada não pode estar «real».
 - [x] **O LLM da primeira onda só vê o catálogo**, e o ADR di-lo. O que muda ao ligá-lo às mensagens fica nomeado como pergunta futura ao fundador.
 - [x] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
@@ -3766,7 +3766,7 @@ Que a decisão, o âmbito dela e cada desvio face a `prod` estejam escritos num 
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
 - [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
 - [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
 
@@ -3781,7 +3781,7 @@ medições por mutação são as do §8 dele.
 | 2 | O âmbito está fechado | **satisfeito** | ADR §2: não decide a orquestração do Piloto, não altera a ADR-P06 e não cria um quarto ambiente |
 | 3 | A lista dos afrouxamentos é fechada e tem forma de tabela | **satisfeito** | ADR §4: vinte e duas linhas, (a) a (v), com regra, mudança, quem decide, quem executa e prova. As que não têm recusa em `prod` **não entram** e estão no §4.2 com a prova devida, pela decisão P0 |
 | 4 | O que não se afrouxa está escrito | **satisfeito** | ADR §3, as seis do critério e mais sete |
-| 5 | As sete linhas obrigatórias, decididas uma a uma | **parcial** | As sete têm decisão escrita do fundador (ADR §4.1). A (a), a (b) e a (c) foram uma a uma; a **(d), a (e), a (f) e a (g) foram aceites em bloco**, com um resumo e não linha a linha. Falta a confirmação dele de cada uma, ou de que «em bloco» basta |
+| 5 | As sete linhas obrigatórias, decididas uma a uma | **satisfeito** | As sete têm decisão escrita do fundador (ADR §4.1). A (a), a (b) e a (c) foram uma a uma. A **(d), a (e), a (f) e a (g) foram aceites em bloco**, com um resumo e não linha a linha, e o fundador confirmou a 2026-12-01, na sessão deste ticket, que em bloco basta para esta caixa |
 | 6 | A lista das peças reais da compra é fechada | **satisfeito** | ADR §6: do *webhook* à baixa do stock. Hoje **nenhuma** está «real»; o SMS falso está «fora do caminho»; a ressalva da peça 18 é a decisão P1 |
 | 7 | O LLM da primeira onda só vê o catálogo | **satisfeito** | ADR §7, medido por leitura, com a pergunta futura nomeada |
 | 8 | Nada muda em `prod`, nem nos ficheiros que o *compose* dele monta | **satisfeito** | O comando do critério sai vazio |
@@ -3790,7 +3790,7 @@ medições por mutação são as do §8 dele.
 
 | # | Linha | Estado | Evidência |
 |---|---|---|---|
-| 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **parcial** | ADR §8. Falta o que falta ao critério 5 |
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **satisfeito** | ADR §8, e a tabela acima: os oito critérios satisfeitos |
 | 2 | Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal | **satisfeito** | `scan_secrets` limpo nos ficheiros em *stage*, e leitura do `git diff` |
 | 3 | Nenhum domínio, endereço, nome de nó, porta nem identificador | **satisfeito** | Leitura do `git diff`; a localização dos servidores não está escrita |
 
@@ -3799,10 +3799,13 @@ medições por mutação são as do §8 dele.
 - **Do fundador, 2026-12-01, relatadas pela coordenação:** as do ADR §4.1. Inclui a emenda ao
   `../docs/tecnica/09_Topologia_Operacao_Escala.md` §6 e ao `../infra/ENVIRONMENTS.md` §5.1, que ele autorizou, e
   a excepção (b2), que é risco aceite por ele, *(a confirmar por parecer)*.
+- **Do fundador, 2026-12-01, escrita por ele na sessão deste ticket:** a aceitação em bloco da (d), da (e), da (f) e da
+  (g) basta para o critério 5.
 - **Da coordenação, reversíveis:** o critério do `git diff` no bloco do KAM-272; a dependência do KAM-276 para o
-  KAM-275, com o `Bloqueia` recíproco; e a frase do KAM-281 sobre o apagamento.
-- **Deste ticket, reversíveis:** pôr no §4.2 do ADR a prova devida por linha, sem a escrever como critério nos
-  blocos que a fazem; e não mexer no `dados.classe` nem em nenhum *token* da matriz.
+  KAM-275, com o `Bloqueia` recíproco; a frase do KAM-281 sobre o apagamento; e os ensaios do ADR §4.2 como critério
+  nos blocos do KAM-271, KAM-272, KAM-275 e KAM-278.
+- **Deste ticket, reversíveis:** pôr no §4.2 do ADR a prova devida por linha; escrever a equivalência das políticas de
+  rede da linha (r), que o §4 dá ao KAM-272, junto desses critérios; e não mexer no `dados.classe` nem em nenhum *token* da matriz.
 
 #### Revisão adversarial
 
@@ -3813,9 +3816,8 @@ recomendações confirmaram-se no código e corrigiram-se numa passagem: o apaga
 
 #### O que fica fora, e onde
 
-- **A confirmação das linhas em bloco** é do fundador, pela coordenação.
-- **Os ensaios do ADR §4.2** ainda não são critério nos blocos do KAM-271, KAM-272, KAM-273, KAM-275 e KAM-278: pô-los
-  lá é da coordenação.
+- **A ratificação do ADR** é do fundador: o estado continua **Proposto**.
+- **O ensaio da borda no KAM-273** (linha (l) do ADR) não é critério no bloco dele, que tem PR aberto: é da coordenação.
 - **O critério das fotos do KAM-274** fica sem uso nesta onda, pela decisão (i).
 - **O comando de limpeza do KAM-276** apaga o que semeia; o apagamento da conversa é o da (b3).
 
@@ -3866,6 +3868,7 @@ Que um k3s de vários nós se instale e se reinstale por um procedimento version
 - [ ] **Os volumes persistem:** um Pod do Postgres recriado noutro momento encontra os dados, e o ensaio prova-o. Não há promessa de alta disponibilidade da base.
 - [ ] **Administração fora da Internet:** a API do k3s e as consolas não têm porta pública. Um varrimento de portas a partir de fora só mostra as que o fundador aprovou; a lista não se versiona, e a saída arquivada fica redigida.
 - [ ] **A forma da máquina fica acertada:** o `../infra/envs/staging/env.yaml` e o `../infra/ENVIRONMENTS.md` dizem o que os servidores são, com o `env_lint` verde, ou o ticket devolve a diferença ao fundador. A decisão (d) do KAM-270 vem antes.
+- [ ] **A instalação e o comando das imagens recusam qualquer ambiente que não seja `staging`**, antes de tocar num nó ou no registo, e nomeiam o ambiente recusado. Há um ensaio por ambiente. Sem ele, as linhas (d), (g), (o), (p), (s) e (t) do ADR não entram. *(Decisão reversível da coordenação, pelo §4.2 do `../docs/adr/ADR-L013-ambiente-de-validacao.md`.)*
 - [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
 
 ### Detalhes Técnicos
@@ -3881,6 +3884,7 @@ Que um k3s de vários nós se instale e se reinstale por um procedimento version
 - A instalação duas vezes, com a segunda sem mudanças.
 - O volume que sobrevive ao Pod.
 - O varrimento de portas e a cadeia TLS, quando houver servidores e domínio.
+- A recusa do ambiente, um ensaio por cada um.
 
 ### Definition of Done
 
@@ -3933,6 +3937,9 @@ Que toda a pilha de `staging` corra no k3s a partir de manifestos versionados, s
 - [ ] **A pilha fica saudável** num cluster local de ensaio: todos os Pods prontos, zero reinícios ao fim de 10 minutos, e a prova de saúde de cada serviço responde, com os comandos registados. A mesma medição nos servidores é do KAM-281, que depende do KAM-271.
 - [ ] **O que ainda não funciona diz-se:** cada serviço por ligar (por exemplo o Chatwoot sem rotas) tem linha na lista, e nenhum é substituído por um simulador.
 - [ ] **Os portões desta superfície verdes:** `supply_chain` e `scan_secrets`. Alargar um *gate* existente para ler manifestos é decisão do fundador e volta por opções. Nada muda em `.github/`, no `ci/thresholds.yaml` nem no `../infra/compose/docker-compose.prod.yml`.
+- [ ] **O *compose* de `prod` não monta nem refere nenhum ficheiro de `staging`:** um ensaio percorre os ficheiros próprios de `staging` (manifestos, políticas de rede e objectos de segredo) e falha se o *compose* de `prod` nomear um deles, com um canário que o faz. Se outro ticket já tiver criado o ensaio, este acrescenta os seus ficheiros. Sem ele, as linhas (c), (j), (k), (l), (m), (r), (u) e o resto da (v) do ADR não entram. *(Decisão reversível da coordenação, pelo §4.2 do `../docs/adr/ADR-L013-ambiente-de-validacao.md`.)*
+- [ ] **O comando que aplica os manifestos recusa qualquer ambiente que não seja `staging`**, antes de falar com o cluster, e nomeia o ambiente recusado. Há um ensaio por ambiente. *(Decisão reversível da coordenação, pelo §4.2 do `../docs/adr/ADR-L013-ambiente-de-validacao.md`.)*
+- [ ] **As políticas de rede equivalem às redes do *compose* de `staging`:** entrada e saída negadas por omissão, e um ensaio compara, por serviço, com quem fala de um lado e do outro, com um canário que abre um caminho a mais. É a linha (r) do ADR. *(Decisão reversível da coordenação, pelo §4.2 do `../docs/adr/ADR-L013-ambiente-de-validacao.md`.)*
 - [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
 
 ### Detalhes Técnicos
@@ -3948,6 +3955,9 @@ Que toda a pilha de `staging` corra no k3s a partir de manifestos versionados, s
 - As propriedades por manifesto, com canário.
 - As saídas, medidas de dentro de dois Pods.
 - A falha do passo da base.
+- O *compose* de `prod` sem ficheiros de `staging`, com canário.
+- A recusa do ambiente, um ensaio por cada um.
+- A equivalência das políticas de rede, com canário.
 
 ### Definition of Done
 
@@ -4332,4 +4342,4 @@ Testes: três corridas, a corrida inválida e o varrimento da evidência.
 | 1.47 | Novembro 2026 | **KAM-266 entregue.** O `../db/semente_dev.py` deixa na pilha de dev uma loja fictícia pronta a receber mensagens, com o *token* do canal cifrado, o catálogo publicado pelas rotas do COM e o índice cheio pelos eventos. Recusa qualquer ambiente que não seja a pilha local de `dev`. O `Pool` do COM passa a dizer o `application_name`, sem o qual nenhum evento do COM se publicava. | Equipa KAMBÁ |
 | 1.48 | Novembro 2026 | **KAM-269 entregue.** O alvo `uso` do inventário de segredos sai com 0 na árvore real e continua a morder: a regra distingue o contrato de evento, o prefixo da instância e o dicionário, cada pedido de uma linha verifica-se por si, e trinta e quatro pedidos por constante, por referência da base ou por duplo levam a marca com a razão. As dez caixas marcadas com evidência. **Fecham a caixa 8 e a linha 1 do DoD do KAM-264.** Nenhum *gate* muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.49 | Dezembro 2026 | **KAM-270, KAM-271, KAM-272, KAM-273, KAM-276, KAM-280, KAM-281** acrescentados: a primeira onda do ambiente real, por decisão do fundador de 2026-12-01 (`staging` em k3s, sem simuladores). Não são entregues no mesmo PR. O `Bloqueia` do KAM-076 e do KAM-266 ganha a aresta recíproca. O KAM-267 e o KAM-268 ganham a nota de que estão parados. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
-| 1.50 | Dezembro 2026 | **KAM-270 entregue**, menos a caixa das sete linhas decididas uma a uma, em que quatro foram aceites em bloco. O `../docs/adr/ADR-L013-ambiente-de-validacao.md`, proposto, tem a lista fechada dos desvios do ambiente de validação, o que não se afrouxa, as peças da compra e as decisões do fundador de 2026-12-01. Por decisão reversível da coordenação, o KAM-272 ganha o critério do `git diff`, o KAM-276 a dependência do KAM-275, e o KAM-281 a frase do apagamento. Só documentos. | Equipa KAMBÁ |
+| 1.50 | Dezembro 2026 | **KAM-270 entregue**, com as caixas marcadas com evidência; das sete linhas obrigatórias, quatro foram aceites em bloco, e o fundador confirmou que basta. O `../docs/adr/ADR-L013-ambiente-de-validacao.md`, proposto, tem a lista fechada dos desvios do ambiente de validação, o que não se afrouxa, as peças da compra e as decisões do fundador de 2026-12-01. Por decisão reversível da coordenação, o KAM-272 ganha o critério do `git diff`, o KAM-276 a dependência do KAM-275, e o KAM-281 a frase do apagamento; os ensaios do §4.2 do ADR passam a critério no KAM-271 e no KAM-272. Só documentos. | Equipa KAMBÁ |

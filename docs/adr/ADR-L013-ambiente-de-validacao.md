@@ -117,7 +117,8 @@ estas» (linha 10), e a linha (v) mostra outras. Corrige-o quem mexer no ficheir
 ### 4.1 As decisões do fundador, de 2026-12-01
 
 Relatadas pela coordenação. **«Em bloco»** quer dizer que lhe foi mostrado um resumo da lista e não cada linha, e
-que aceitou as recomendadas.
+que aceitou as recomendadas. A 2026-12-01 confirmou, na sessão do KAM-270, que em bloco basta para as linhas
+obrigatórias (d) a (g). A confirmação não ratifica este ADR.
 
 | Linha | Decisão |
 |---|---|
@@ -145,7 +146,8 @@ que aceitou as recomendadas.
 | (c), (j), (k), (l), (m), (r), (u) e o resto da (v) | Em espera | Um ensaio em que o *compose* de `prod` não monta nem refere nenhum ficheiro de `staging`, com canário: o primeiro ticket que criar um (KAM-272, KAM-273, KAM-275 ou KAM-278), e os seguintes acrescentam os seus. E o comando que aplica os manifestos recusa qualquer ambiente que não seja `staging`: KAM-272 |
 | (d), (g), (o), (p), (s), (t) | Em espera | O procedimento de instalação e o de *deploy* recusam qualquer ambiente que não seja `staging`, com ensaio: KAM-271 e KAM-272 |
 
-Estes ensaios ainda não são critério escrito nos blocos que os fazem: pô-los lá é da coordenação.
+Estes ensaios são critério nos blocos do KAM-271, KAM-272, KAM-275 e KAM-278 (decisão reversível da coordenação). No do
+KAM-273, o da borda (linha (l)) ainda não é: tem PR aberto. O KAM-276 já tinha a recusa por ambiente, sem as duas travas.
 
 ## 5. As linhas, uma a uma
 
@@ -483,7 +485,7 @@ O `compose_prod inspeccao` e o `egress-dez` pedem Docker e **não se correram** 
 - **Desbloqueia** o KAM-271, o KAM-272, o KAM-274 e o KAM-276, linha a linha: cada um só executa as que
   tiverem decisão **e** prova (§4.2).
 - **O que falta ratificar:** o estado deste ADR. As linhas e as peças estão decididas; as (d) a (v), menos a
-  (k) e a (n), em bloco. O parecer sobre a base legal da excepção (b2) não existe. O ADR-008 não se emenda.
+  (k) e a (n), em bloco, e o fundador confirmou que basta para as obrigatórias, (d) a (g). O parecer sobre a base legal da excepção (b2) não existe. O ADR-008 não se emenda.
 - **Reverte-se** desligando o ambiente: destrói-se o cluster e os volumes, e a `main` fica com manifestos e
   ficheiros de `staging` que nada em `prod` monta. Nenhuma linha deixa rasto em `prod`.
 - ***Proposta:* caduca** quando a primeira onda fechar (KAM-281) ou quando o fundador o disser. Uma segunda onda revê a
