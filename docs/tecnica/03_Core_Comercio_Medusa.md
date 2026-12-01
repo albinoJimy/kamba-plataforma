@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Técnica — Core de Comércio (COM): Medusa v2 sujeito a spike, modelo de dados `platform`, encomendas, reservas, Catálogo AI, reviews |
-| Versão | 1.10 |
+| Versão | 1.11 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `00_Arquitectura_Solucao.md` (âncora), `../exploracao/11-arquitetura-detalhada-engenharia.md` §2–§5, `../exploracao/14-tese-minima-e-plano-de-validacao.md` §3A |
@@ -614,8 +614,8 @@ stateDiagram-v2
 
 | De | Para | Disparador | Guarda | Efeitos | Evento |
 |---|---|---|---|---|---|
-| — | criada | `createOrder` | rascunho confirmado pelo cliente; preços resolvidos pelo Registo | `orders_mirror` + `order_intents` + linhas; se houver itens `confirmar_dono`: `confirmacao_dono='pendente'` | `order.created` |
-| criada | aguarda_pagamento | `reserveStock` e depois `charge.issued` (PAY) | `confirmacao_dono IN ('nao_aplicavel','confirmada')`; stock disponível | reservas `ativa` com `expira_at` provisório; ao receber `charge.issued` fixa `expira_at` = validade da cobrança + folga (§6.4); sem `charge.issued` em 2 min liberta a reserva | `order.reserved`, `charge.requested` |
+| — | criada | `createOrder` | rascunho confirmado pelo cliente; preços resolvidos pelo Registo; stock disponível nas linhas que o levam, sem o qual a encomenda não se cria (as `confirmar_dono` reservam depois, §7.3) | `orders_mirror` + `order_intents` + linhas + `reserveStock` (reservas `ativa` com `expira_at` provisório), na mesma transacção; se houver itens `confirmar_dono`: `confirmacao_dono='pendente'`, e a reserva espera pelo dono (§7.3) | `order.created`, `order.reserved` (sem contrato publicado; nenhum componente o emite) |
+| criada | aguarda_pagamento | `payment.reference_issued` (PAY) | `confirmacao_dono IN ('nao_aplicavel','confirmada')`; as linhas que levam stock reservadas | fixa `expira_at` = validade da cobrança + folga (§6.4); sem `payment.reference_issued` em 2 min liberta a reserva (a libertação automática fica fora da primeira onda: KAM-277, 9A) | — |
 | criada | cancelada | cliente desiste / dono recusa | — | libertar reservas (se existirem) | `order.cancelled` |
 | aguarda_pagamento | paga | `payment.confirmed` | PAY garante `authn_ok`, valor, referência (04 §5); `paga_via` definido pelo evento | reservas `consumida`; `paga_at` | `order.paid` |
 | aguarda_pagamento | pendente_confirmacao | dono declara «recebi» (Manual) | `total_minor <= limite_manual` do tenant | cobrança passa a `pendente_confirmacao` (PAY) | `order.manual_confirmation_requested` |
@@ -667,7 +667,7 @@ Propriedades: duplo toque ⇒ mesma chave ⇒ 1 encomenda (também na fronteira 
 
 | Aspecto | Regra |
 |---|---|
-| Quando reserva | Ao emitir cobrança (`criada → aguarda_pagamento`). Itens `confirmar_dono`: só **depois** de `confirmacao_dono='confirmada'` (§7.3). |
+| Quando reserva | Na transacção que cria a encomenda; sem stock, a encomenda não se cria. Itens `confirmar_dono`: só **depois** de `confirmacao_dono='confirmada'` (§7.3). |
 | Quanto dura | `expira_at = fim_validade_cobranca + folga`, com `fim_validade_cobranca = min(now + ttl_tenant, now + 72 h)`; `ttl_tenant ∈ [24 h, 72 h]` (omissão 48 h). Referência AppyPay tem 72 h por omissão (CONFIRMADO, `evidencia/E2` §1.3); no ProxyPay `end_datetime` é nosso (CONFIRMADO). Express (push) dura minutos: reserva curta (omissão 30 min, correspondente à expiração de 30 min do OPG, `evidencia/E2` §1.2). |
 | Folga | 15 min após o fim da validade no facilitador, para absorver callbacks atrasados antes de libertar stock. |
 | Atomicidade | `reserveStock` é tudo-ou-nada por encomenda; sobrevenda impedida por `UPDATE ... SET reservada = reservada + :q WHERE quantidade - reservada >= :q`. **A alternativa «ou *reservation items* do Medusa» foi validada em AC-3 e reprovou** (KAM-041, 2026-10-27): mil tentativas concorrentes sobre stock 10 deram **mais de cem reservas** pela camada do módulo, e a protecção que existe vive no passo de *workflow* com um provider de locking *in-memory* que a documentação limita a uma instância. A autoridade da reserva é do `platform` (§10.1). |
@@ -902,12 +902,12 @@ sequenceDiagram
     participant P as PAY
     T->>K: createOrder(ctx, intent)
     K->>D: INSERT order_intents ON CONFLICT DO NOTHING
-    K->>R: criar encomenda (metadata.intent_key) e reservar
-    K->>D: orders_mirror + order_state_log + outbox (mesma transaccao)
-    D->>B: order.created, order.reserved, charge.requested
-    B->>P: charge.requested
-    P->>B: charge.issued
-    B->>K: charge.issued: transition criada para aguarda_pagamento
+    K->>R: criar encomenda (metadata.intent_key)
+    K->>D: orders_mirror + reservas + order_state_log + outbox (mesma transaccao)
+    D->>B: order.created, order.reserved
+    B->>P: order.created
+    P->>B: payment.reference_issued
+    B->>K: payment.reference_issued: transition criada para aguarda_pagamento
     P->>B: payment.confirmed (autenticado)
     B->>K: consumer idempotente por evento.id
     K->>D: transition aguarda_pagamento para paga (CAS) + outbox order.paid
@@ -943,12 +943,11 @@ Envelope único versionado do documento 11 §3 (`id`, `tipo`, `versao`, `tenant_
 | `product.published` / `product.updated` | COM | IDX, AGR | `sku`, `versao`; **sem preço nem stock** (ADR-007) | P |
 | `price.changed` | COM | AGR (revalidar carrinhos), DAT | `sku`, `preco_tipo`, `por` (dono/ops) | P |
 | `stock.changed` / `stock.low` | COM | AGR (aviso ao dono), DAT | `sku`, `nivel` | P |
-| `order.created` | COM | PAY, DAT | `order_id`, `total_minor`, `confirmacao_dono` | P |
+| `order.created` | COM | PAY (cria a cobrança), DAT | `order_id`, `total_minor`, `confirmacao_dono` | P |
 | `order.owner_confirmation_requested` | COM | HND/AGR (mensagem ao dono) | `order_id`, `expira_em` | P |
 | `order.owner_confirmed` / `order.owner_rejected` | COM | COM (reservar/cancelar) | `order_id` | P |
 | `order.reserved` | COM | DAT, AGR | `order_id`, `expira_at` | P |
-| `charge.requested` | COM | PAY (cria cobrança) | `order_id`, `total_minor`, `valid_until` | P |
-| `charge.issued` | PAY | COM (`criada → aguarda_pagamento`), AGR (envia referência/instruções) | `order_id`, `charge_id`, `metodo`, `valid_until` | P |
+| `payment.reference_issued` | PAY | COM (`criada → aguarda_pagamento`), AGR (aviso; lê os números no COM e envia a referência), DAT | `order_id`, `provider`, `referencia`, `valor_minor`, `currency`, `expira_at` | P |
 | `payment.confirmed` (facilitador autenticado) / `payment.manual_confirmed` (`ManualProvider`) — dois eventos distintos | PAY | COM (transição), AGR (notifica cliente e dono), Cobranças, DAT | `order_id`, `charge_id`, `valor_minor`, `paga_via` | P |
 | `payment.failed` / `payment.mismatch` | PAY | COM (mantém estado), AGR/HND (humano) | `order_id`, `motivo` | P |
 | `order.paid` | COM | AGR, EVT→Factura (C), Reputação, DAT | `order_id`, `paga_via` | P |
@@ -1138,3 +1137,4 @@ Convenção: nomes `dominio.acao` em minúsculas; versões `v1`; campos novos s�
 | 1.8 | Novembro 2026 | **KAM-050: a máquina do §6.1 passa a ser a do documento 00.** O diagrama deixa de marcar «extensão proposta» e ganha as transições que o KAM-050 pôs no `order_state_graph` (revisão `0046`): `expirada → paga`, a disputa por `em_disputa`, a entrega falhada atrás da bandeira e o `reembolsada` por registo manual. O §6.2 ganha as quatro linhas correspondentes, o §6.6 diz como as quatro regras estão implementadas e o que fica por fazer (o consumidor do PAY que abre a `refund_cases`, pela decisão (b) do fundador, e o `pagamento_duplicado` na `payment_outbox_map`), e o PA-03-4 regista a única alteração à proposta: a disputa depois da entrega passa por `em_disputa`. | Equipa KAMBÁ |
 | 1.9 | Novembro 2026 | **KAM-197:** o parágrafo das regras 3 e 4 do §6.6 deixa de dizer que não se abre `refund_cases` e que a regra 4 só dispara pela segunda cobrança — o PAY abre o caso com o papel `kamba_pay` (revisão `0051`), e o `pagamento_duplicado` passa a chegar ao COM. | Equipa KAMBÁ |
 | 1.10 | Novembro 2026 | **KAM-120:** o último item do §17 deixa de ser a tabela *proposta* e passa a descrever a `image_jobs` da revisão `foto_de_produtos` (provisória), com as duas divergências do esboço — as referências do STO em vez do identificador de `media_assets` e o custo em USD em vez de unidade menor inteira — e a finalidade `imagem`. | Equipa KAMBÁ |
+| 1.11 | Dezembro 2026 | KAM-277: §6.2, §6.4, §10.2 e §12 — o stock reserva-se na transacção que cria a encomenda, e sem ele ela não se cria; o `charge.requested` e o `charge.issued`, que nunca tiveram contrato, saem a favor do `payment.reference_issued` que o `06` §5 já dava. O diagrama do §7.3 (a confirmação do dono) fica como estava: está fora da primeira onda. Decisão do fundador de 2026-12-01, no bloco do KAM-277 (EPIC-05), 1A, 2A, 3A e 9A. | Equipa KAMBÁ |

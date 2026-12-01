@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Pagamentos e Billing |
-| Versão | 1.21 |
+| Versão | 1.22 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` |
@@ -2428,11 +2428,11 @@ Que o fundador receba opções para decidir a forma, antes de haver código, e q
 
 ### Critérios de Aceitação
 
-- [ ] **As opções, uma por uma**, com prós, contras, o que fica reversível, o que obriga a canon ou a esquema novo e uma recomendação. Respondem a: quem cria a cobrança; quem passa a encomenda a `aguarda_pagamento`; quem reserva o stock e o que acontece sem stock; com que papel corre o serviço de pagamentos; quem escreve o `stock_quantidade`; **quem baixa a quantidade ao consumir, e com que privilégio**; quem consome o `payment.reference_issued` para levar a referência ao cliente; e se a confirmação do dono (`confirmar_dono`) entra na primeira onda.
-- [ ] **O ProxyPay medido, e não a confirmação manual:** a ordem das chamadas, a falha de cada lado (referência pedida e base por gravar; base gravada e referência por pedir), a expiração, a repetição do *callback* e o pagamento depois de a reserva vencer, com ficheiro e linha.
-- [ ] **As cinco versões do canon comparadas** numa tabela, com a secção de cada uma, e o que a decisão obriga a emendar. Emendar o canon é do fundador.
-- [ ] **Nenhuma opção fica escolhida por este ticket.** A resposta do fundador, com a data, fica na secção «Decisões do fundador».
-- [ ] **Sem código.** Nada muda fora de documentos, e os linters ficam verdes.
+- [x] **As opções, uma por uma**, com prós, contras, o que fica reversível, o que obriga a canon ou a esquema novo e uma recomendação. Respondem a: quem cria a cobrança; quem passa a encomenda a `aguarda_pagamento`; quem reserva o stock e o que acontece sem stock; com que papel corre o serviço de pagamentos; quem escreve o `stock_quantidade`; **quem baixa a quantidade ao consumir, e com que privilégio**; quem consome o `payment.reference_issued` para levar a referência ao cliente; e se a confirmação do dono (`confirmar_dono`) entra na primeira onda.
+- [x] **O ProxyPay medido, e não a confirmação manual:** a ordem das chamadas, a falha de cada lado (referência pedida e base por gravar; base gravada e referência por pedir), a expiração, a repetição do *callback* e o pagamento depois de a reserva vencer, com ficheiro e linha.
+- [x] **As cinco versões do canon comparadas** numa tabela, com a secção de cada uma, e o que a decisão obriga a emendar. Emendar o canon é do fundador.
+- [x] **Nenhuma opção fica escolhida por este ticket.** A resposta do fundador, com a data, fica na secção «Decisões do fundador».
+- [x] **Sem código.** Nada muda fora de documentos, e os linters ficam verdes.
 
 ### Detalhes Técnicos
 
@@ -2447,9 +2447,372 @@ Que o fundador receba opções para decidir a forma, antes de haver código, e q
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Opções para o fundador
+
+Escritas a 2026-12-01 sobre a `publico/main` em `b4a559e3`, para o fundador decidir, e entregues à
+coordenação antes de haver resposta. As respostas estão em «Decisões do fundador», abaixo. Nada correu
+contra uma base nem contra a *sandbox*: são medições por leitura, e a única executada está marcada «corrida». As
+linhas citadas são as dessa ponta. Entre ela e a `f9c789c7`, base deste ramo, nada mudou em `services`,
+`packages`, `libs`, `db`, `contratos`, `registry` nem `docs/tecnica`.
+
+| Nome curto | Onde está |
+|---|---|
+| `rps.ts`, `verify.ts`, `reconcile.ts` | `../packages/core-ts/src/pagamentos/proxypay/` |
+| `gates.ts`, `hooks.ts` | `../packages/core-ts/src/pagamentos/` |
+| `consumo.ts`, `trabalho.ts`, `estados.ts` | `../packages/core-ts/src/eventos/` |
+| `efeito.ts` | `../services/com/src/payments/` |
+| `reserve.ts`, `expire.ts`, `consumers.ts`, `scheduler.ts`, `reservations/consultas.ts` | `../services/com/src/reservations/` |
+| `create_order.ts`, `late_payment.ts` | `../services/com/src/orders/` |
+| `adapters/medusa/index.ts` | `../services/com/src/adapters/medusa/` |
+| `produtos.ts` | `../services/com/src/produtos/` |
+| `handlers.py` | `../services/agr/src/kamba_agr/eventos/` |
+| `0004`, `0027`, `0029`, `0032`, `0033`, `0035`, `0051`, `0052`, `0055`, `0065` | as revisões com esse número em `../db/migrations/versions/` |
+
+#### O essencial, sem código
+
+Hoje o cliente confirma o pedido e o pedido fica parado. Três coisas não têm quem as faça: guardar o stock,
+pedir a referência ao ProxyPay, e pôr o pedido «à espera de pagamento». O que recebe o pagamento e marca o
+pedido como pago já existe.
+
+O ProxyPay muda uma coisa face à confirmação manual: **a referência nasce fora da nossa base**. Há sempre um
+instante em que um lado sabe e o outro não. A ordem certa das chamadas decide se esse instante faz mal.
+
+#### O que o ProxyPay faz, medido
+
+##### A ordem das chamadas só pode ser uma
+
+1. `POST /reference_ids` dá o número (`../packages/core-ts/src/pagamentos/proxypay/rps.ts:260-265`).
+2. Gravar a cobrança **já com o número** (`rps.ts:266-272`).
+3. `PUT /references/{número}` torna-o pagável, com `end_datetime` e a nossa chave `charge` (`rps.ts:277-286`).
+4. Escrever o facto `referencia_emitida`, que passa a cobrança a `emitida` e publica o
+   `payment.reference_issued` (`0032:836`, `0035:363`, `0035:391-400`).
+
+A ordem inversa (gravar a cobrança sem número e pedi-lo depois) **não é possível sem migração**: nenhum papel tem
+`UPDATE` na `payment_charges` e a função do *ledger* não escreve a `referencia` (`0029:457-459`, `0035:807-816`).
+A memória de números que existe é só a dos ensaios; a de produção é a cobrança, e falta escrevê-la (`rps.ts:35-38`).
+
+##### Se falhar a meio
+
+| Onde falha | O que fica | Como se recupera |
+|---|---|---|
+| Resposta do `POST` perdida | Nada na base; um número que nunca foi pagável | Repetir pede outro número (`rps.ts:31-32`) |
+| Número obtido, base por gravar | O mesmo: sem `PUT`, ninguém o paga | O mesmo |
+| Base gravada, `PUT` perdido ou sem resposta | Cobrança `iniciada` com o número | Repetir faz o **mesmo** `PUT`; com outro valor ou prazo, recusa (`rps.ts:258-259`, `:492-503`) |
+| `PUT` feito, facto por escrever | Referência pagável, cobrança `iniciada`, sem evento | Repetir: `PUT` igual e depois o facto. O facto repetido é recusado pela base (só `iniciada → emitida`, `0032:836`), pelo que se lê o estado antes |
+| Prazo vencido antes de acabar | `iniciada` para sempre, e **bloqueia** outra cobrança da encomenda (`0029:187-192`, `:562-566`) | O adaptador recusa um prazo passado (`rps.ts:251-254`); a saída é `pagamento_rejeitado_provider → falhada` (`0029:1187-1188`) e uma tentativa nova |
+| A base recusa a cobrança pelo tecto de confiança (*trigger* `payment_charges_dentro_do_tecto`, revisão `0065`): loja sem nível, ou valor acima do tecto | Número pedido e não pagável; encomenda `criada` com stock reservado | Repetir **não** resolve. O `createOrder` só confere o tecto manual (`create_order.ts:668-674`). O serviço confere antes do `POST` e trata a recusa como definitiva (KAM-278) |
+
+O cliente **só recebe a referência a partir do facto**, pelo que nenhum destes casos lhe dá um número que a base
+não conheça. Um pagamento sobre `iniciada` não confirma: fica só o registo (`gates.ts:71-75`, `:311-322`).
+
+##### A repetição do *callback*
+
+- O mesmo pagamento tem a mesma chave pelo *callback* e pela fila (`verify.ts:209-216`), e a base só aceita um
+  `pagamento_recebido` por chave (`0029:908-912`). O G7 corre antes do G6, pelo que a reentrega sai «duplicado»
+  e não «segundo pagamento» (`gates.ts:169-191`).
+- **O recebido e a decisão têm de ir na mesma transacção.** Se o processo morrer entre os dois, a repetição lê
+  «já registado» e o pagamento nunca confirma.
+- **Reinício entre o 2xx e a escrita:** a entrega fica gravada, mas não se consegue verificar outra vez, porque a
+  assinatura não se guarda (`hooks.ts:367-373`; `verify.ts:107-109`) e o caminho bom não marca a entrega como
+  autenticada (`hooks.ts:355-356`). Quem a recupera é a fila do ProxyPay, de 5 em 5 minutos (`reconcile.ts:36-37`).
+- **O 200 ao fim de 300 ms:** se o cofre demorar mais, responde-se 200 e a entrega fica em `erro`
+  (`hooks.ts:97`, `:351-352`). Também só a fila a recupera.
+
+##### A expiração
+
+- O ProxyPay recusa pagamentos depois do `end_datetime`; não depende de cancelarmos (`rps.ts:394-398`, com a rota
+  de cancelar **NÃO VERIFICADA**).
+- **A consulta final nunca diz «não foi paga».** O `status()` só sabe responder `paga` ou `desconhecida`
+  (`rps.ts:48-50`, `:300-323`), e o varrimento de reservas **adia** com `desconhecida` (`expire.ts:178-179`). Ligado
+  assim, nenhuma reserva vencida devolve stock. Existe a peça certa, que lê a fila e depois o *ledger*
+  (`reconcile.ts:300-311`), e ninguém a chama.
+- **Uma reserva pedida pela porta do COM nasce sem confirmação** (`adapters/medusa/index.ts:764-769`,
+  `reserve.ts:208-220`), e o varrimento trata-a como provisória: **liberta-a sem perguntar** (`expire.ts:198-200`,
+  `:390-395`). Quem a confirma é o `fixarPrazo`, que espera um evento sem contrato (`consumers.ts:66-90`).
+- O varrimento liberta a reserva e **não** passa a encomenda a `expirada`. Ninguém corre o varrimento hoje
+  (`scheduler.ts:45-56`).
+
+##### O pagamento depois de a reserva vencer
+
+| Situação | O que acontece hoje |
+|---|---|
+| Encomenda `expirada`, cobrança `emitida` | Funciona: re-reserva e paga, ou paga com excepção se não há stock (`late_payment.ts:226-250`) |
+| Encomenda `aguarda_pagamento` com a reserva já libertada | **Paga sem stock e sem excepção**: é o ramo normal, e consumir zero reservas devolve `ok` (`late_payment.ts:104-109`; `efeito.ts:403-412`) |
+| Cobrança `expirada` | **Ninguém fica a saber.** O veredicto «tardio» escreve só o registo (`gates.ts:266-269`), esse tipo não publica evento (`0035:341-347`), e a seguir a fila do facilitador é limpa (`reconcile.ts:160-174`) |
+
+Nada escreve `cobranca_expirada` hoje (`git grep` em `services`, `packages` e `libs`: zero escritores). **Enquanto
+ninguém o escrever, a terceira linha não existe**, e as duas primeiras dependem da 9.
+
+##### Stock
+
+- Disponível é `stock_quantidade − stock_reservada` (`reservations/consultas.ts:118-121`). Ao reservar, o disponível
+  **desce**; ao pagar, não muda, porque a reserva consumida fica a contar (`reserve.ts:243-247`). Isto é: o
+  disponível já desce exactamente uma vez. O que fica errado é o **número que o dono vê**, que nunca desce
+  (`produtos.ts:1091-1099`).
+- Nenhum serviço escreve a `stock_quantidade`; a aplicação não tem esse privilégio (`0033:219-232`). Só a semente de
+  dev, com o papel de lote (`../db/semente_dev.py:407-416`). Uma oferta `garantido` sem quantidade não se reserva, mas
+  **a encomenda cria-se na mesma**, porque a verificação salta o nulo (`reserve.ts:463`).
+
+#### As cinco versões do canon
+
+| # | Onde | Quem pede a cobrança | Quem reserva | Quem passa a `aguarda_pagamento` |
+|---|---|---|---|---|
+| i | `../docs/tecnica/03` §6.2 (`:618`), §10.2 (`:897-910`), §12 (`:950-951`) | O COM, por `charge.requested` | O COM, antes | O COM, ao receber `charge.issued` |
+| ii | `../docs/tecnica/06` §5 (`:142`, `:147`) | O PAY, ao ler `order.created` | O COM, ao ler `order.created` | O COM, ao ler `payment.reference_issued` |
+| iii | `../docs/tecnica/04` §4.1 (`:158-159`) | O AGR chama o PAY (caso manual) | não diz | não diz |
+| iv | `../docs/tecnica/02` §6.2 (`:336`) | A ferramenta `criar_pedido`, síncrona | A mesma ferramenta, no COM | não diz |
+| v | `../docs/tecnica/00` (`:310-316`) | A TLS chama o PAY | A TLS chama o COM | não diz |
+
+`charge.requested` e `charge.issued` não têm contrato (dívidas 37 e 198). O `payment.reference_issued` tem, mas
+**sem a entidade**, que o cliente precisa para pagar (`../contratos/eventos/payment.reference_issued/v2.schema.json`).
+A (ii) tem um defeito próprio: o PAY e a reserva leem o mesmo evento em paralelo, e o cliente podia receber uma
+referência de um pedido sem stock.
+
+#### 1. Quem cria a cobrança, e quem passa a encomenda a «aguarda pagamento»?
+
+**1A. Por eventos que já existem, com o stock guardado antes (recomendada).** O COM guarda o stock ao criar a
+encomenda. O serviço de pagamentos lê o `order.created` e pede a referência. O COM lê o `payment.reference_issued`
+e transita, no mesmo consumidor que já trata os pagamentos.
+- Prós: nenhum contrato novo. A referência só nasce com stock guardado. O ProxyPay em baixo não faz falhar a
+  conversa: o pedido existe e a referência chega depois. Referência e pagamento da mesma encomenda passam na mesma
+  fila, pela ordem, enquanto a referência não estiver em repetição.
+- Contras: o cliente recebe a referência numa segunda mensagem. Toca no consumidor do dinheiro
+  (`efeito.ts:274-280`, `estados.ts:81-84` e o espelho em Python). Se a leitura da referência estiver em
+  repetição por um erro técnico, o pagamento espera 25 segundos (cinco esperas de 5 s) e vai para a DLQ como alarme grave, reprocessável (`consumo.ts:90`,
+  `trabalho.ts:104-111`). Não serve as encomendas que esperam pelo dono (ver 8).
+- Reversível: sim, tirando as duas linhas de subscrição do ambiente; o código fica.
+- Canon/esquema: emenda ao `03`, `06`, `04`, `02` e `00` e ao dicionário («os dois eventos»); fecha as dívidas 37 e 198.
+  Esquema nenhum. São duas linhas de subscrição por ambiente: o serviço ao `order.created` e o COM ao
+  `payment.reference_issued`. Só entram pelo dono da base (`0004:423` dá só leitura ao lote), como configuração de
+  implantação, porque dizem que consumidores estão implantados (dicionário §3.48).
+
+**1B. Chamada directa, dentro da conversa (versões iii a v).** A ferramenta que cria o pedido chama o serviço de
+pagamentos e espera a referência.
+- Prós: uma mensagem só. A falha é visível no momento. Serve a confirmação do dono sem eventos novos.
+- Contras: a conversa espera pelo ProxyPay (duas chamadas). Sem resposta, não se sabe se a referência existe, e o
+  passo de retomar tem de ser construído. Caminho interno novo do AGR ou do COM para o serviço, e uma ferramenta de
+  dinheiro a mais no AGR.
+- Reversível: pouco, depois de o AGR depender dela. Canon: emenda ao `03` e ao `06`. Esquema nenhum.
+
+**1C. Eventos novos, como o `03` escreve.** COM pede por `charge.requested`, PAY responde por `charge.issued`.
+- Prós: o pedido diz explicitamente «já há stock, cobra isto até tal hora». Serve a confirmação do dono.
+- Contras: **dois contratos novos**, com o *outbox*, o dicionário e o `06`. O `payment.reference_issued` passa a
+  dizer quase o mesmo que o `charge.issued`. Atrasa a onda.
+- Reversível: não na prática; um contrato publicado fica.
+
+**1D. O ProxyPay dentro do COM, sem serviço.**
+- Prós: menos peças. Contras: põe a chave da loja e a saída para o facilitador no processo do comércio, contra a
+  separação do canon, e contradiz o KAM-278, que é um serviço. Reversível, com trabalho.
+
+#### 2. Quem reserva, e quando?
+
+**2A. O COM, na mesma transacção que cria a encomenda (recomendada).**
+- Prós: ou há encomenda com stock, ou não há encomenda. Duas pessoas na última unidade: uma ganha, a outra ouve
+  «esgotado» na hora. Usa a reserva que já existe, sem mudar a base.
+- Contras: guarda stock desde a confirmação e não desde a referência, como o `03:670` diz («ao emitir cobrança»). Se
+  o serviço de pagamentos estiver parado, o stock fica preso até alguém o libertar (ver 9). O recibo da encomenda tem
+  de ser fechado como falhado quando não há stock, senão o cliente fica dois minutos sem conseguir repetir.
+- Reversível: sim. Canon: uma linha do `03` §6.4. Esquema nenhum.
+
+**2B. O COM, ao receber a referência.** O cliente pode ter na mão a referência de um pedido sem stock. Não recomendo.
+
+**2C. O serviço de pagamentos pede a reserva ao COM antes de emitir.** Cumpre o `03` à letra, e acrescenta uma rota e
+uma chamada entre serviços. Só faz sentido com a 1B.
+
+#### 3. E sem stock?
+
+**3A. Não se cria a encomenda: «esgotado» (recomendada).** O código e o aviso já existem (`OUT_OF_STOCK`). Nada a
+limpar. Inclui a oferta `garantido` sem quantidade declarada, que hoje passa.
+**3B. Cria-se e cancela-se.** Fica registo da procura; mais um pedido cancelado e um evento por cada tentativa.
+**3C. Cria-se e espera pelo dono.** Pede a confirmação do dono, que não tem eventos (ver 8).
+Todas reversíveis; nenhuma pede esquema.
+
+#### 4. Com que papel de base corre o serviço de pagamentos?
+
+Hoje o papel `kamba_pay` está barrado por desenho: não pode criar cobranças de encomenda nem escrever no *ledger*
+delas (`0055:1080-1086`, `:866-872`). O desenho do KAM-053 diz que quem escreve é o papel da aplicação
+(`hooks.ts:33-36`).
+
+**4A. O da aplicação para cobrar e escrever, e o estreito dos *callbacks* para os receber (recomendada, só
+`staging`).** `kamba_app` (`0029:1788`, `:1968-1969`) e `kamba_pay_hooks` (`0029:1796-1799`, `:1922-1925`).
+- Prós: **nenhuma migração**. É o que o código descreve. Cobranças e *ledger* continuam só pela função da base.
+- Contras: o serviço novo vê, no tenant em que está, mais tabelas do que precisa. A lista de contas a reconciliar
+  atravessa lojas: em `staging` vem da configuração; com muitas lojas pede o papel de lote.
+- Reversível: sim, é configuração. Condição: **rever antes de `prod`**, com um ticket da 4C.
+
+**4B. Alargar o `kamba_pay`.** Uma migração que mexe em privilégios e **desfaz** a separação entre a facturação da
+KAMBÁ e o dinheiro das lojas. Não recomendo.
+
+**4C. Um papel novo, só para cobranças de encomenda.** O mais apertado. Pede migração, `bootstrap` e as listas
+fechadas do gate 8. Certo para `prod`; atrasa a primeira onda sem ganho numa loja fictícia.
+
+#### 5. Quem escreve a quantidade em stock?
+
+**5A. Só o comando que monta a loja de `staging`, com o papel de lote (recomendada).** O mesmo que a semente de dev já
+faz. Sem migração. Contra: o dono ainda não declara stock pelo painel (hoje também não: `produtos.ts:1006-1012`).
+Reversível.
+**5B. Também o dono, pelo painel.** É o produto certo e tem credores antigos (KAM-043/049). Pede o privilégio para a
+aplicação, uma **migração**, e decidir o que significa um número absoluto com vendas em curso. Proponho ticket
+próprio, fora da onda.
+**5C. Também o stock da publicação (KAM-231).** Igual à 5B no privilégio. Vai com ela.
+
+#### 6. Quem baixa a quantidade ao vender, e com que privilégio?
+
+**6A. Ninguém, como hoje.** O disponível já está certo (desce uma vez, na reserva). Sem migração.
+- Contra: o dono vê «10» depois de vender 3, e os reservados acumulam vendidos. Quando a 5B chegar, um dono que
+  conte as 7 que tem e escreva «7» fica com 4 disponíveis.
+**6B. Uma função da base que só subtrai, na mesma transacção que consome as reservas (recomendada).** Baixa a quantidade
+e os reservados do mesmo número; o disponível não mexe e o número do dono fica certo.
+- Privilégio: a aplicação recebe só `EXECUTE` nessa função; não ganha escrita livre da coluna. A função só desconta
+  reservas da encomenda que acabaram de passar a consumidas, e repeti-la não desconta outra vez. O molde existe: é o da
+  função do *ledger*.
+- Contras: **uma migração com privilégio** (vaga e lista fechada do gate 8).
+- Reversível: a migração desce; o que já foi descontado não se repõe sozinho.
+- Canon: emenda ao dicionário §3.46 (`:3399`, `:3469`).
+**6C. Dar à aplicação escrita na coluna.** Migração menor, e qualquer código da aplicação passa a poder subir ou descer
+stock. Não recomendo.
+**6D. Coluna nova «vendida».** Mais legível, mais esquema e canon. Não é preciso agora.
+
+#### 7. Quem leva a referência ao cliente?
+
+**7A. O AGR, com o `payment.reference_issued` como aviso, e os números lidos no COM (recomendada).** O evento acorda o
+AGR; a entidade, a referência, o valor, o prazo e o contacto vêm de uma leitura no COM, com proveniência (ADR-007).
+- Prós: contrato intacto. Os números vêm da cobrança e não do evento, o que também evita a dívida 200 (o valor do
+  evento não é conferido). A mesma leitura dá o `contact_id`, sem telefone.
+- Contras: uma rota interna nova no COM. Uma revisão **de dados** com a subscrição (como a `0052`, porque as do AGR saem do
+  `registry/`), que ocupa vaga e corre em todos os ambientes; em `prod` nunca dispara, porque nada emite o evento. O texto fixo do AGR hoje proíbe números
+  (`handlers.py:42-47`): é o bloco novo que o KAM-284 já manda trazer ao fundador. O `handlers.py:162-173` levanta
+  enquanto o contacto não se ligar.
+- Reversível: sim.
+**7B. Uma versão 3 do evento, com a entidade.** Contrato novo, e continua a faltar o contacto.
+**7C. A resposta da própria conversa.** Só existe com a 1B.
+
+*Corrida:* a guarda de saída do AGR não bloqueia a mensagem da referência.
+
+#### 8. A confirmação do dono entra na primeira onda?
+
+**8A. Não (recomendada).** A loja de `staging` só tem ofertas `garantido`, e o serviço **recusa** cobrar uma encomenda
+com `confirmacao_dono` diferente de `nao_aplicavel`, com ensaio. É preciso dizê-lo: o `order.created` sai também para
+essas encomendas, **sem** dizer que esperam pelo dono (o contrato não tem o campo, apesar do `03:946`), e o `03:741`
+proíbe a referência antes do «sim».
+- Contra: fica por provar, e o guião do KAM-281 di-lo. Reversível.
+**8B. Sim.** Com a 1A pede três contratos novos (`order.owner_confirmation_requested`, `owner_confirmed`,
+`owner_rejected`) e a pergunta ao dono, que também não existe. Com a 1B pede só a pergunta. Aumenta a onda.
+
+#### 9. A expiração automática entra na primeira onda?
+
+Esta pergunta não está no bloco; saiu da medição, e sem ela a 2 e a 3 ficam com uma ponta solta.
+
+**9A. Não (recomendada).** Nenhum processo liberta reservas nem escreve `cobranca_expirada`. A referência leva prazo
+curto (24 h) e o ProxyPay fecha-a sozinho. Um pagamento que chegue tarde encontra a reserva e a cobrança
+`emitida`, e confirma, enquanto ninguém libertar a reserva à mão.
+- Prós: as duas situações más da tabela do pagamento tardio não acontecem enquanto ninguém libertar à mão. Nada novo a construir.
+- Contras: um pedido por pagar prende o stock da loja de teste; liberta-se repondo a loja (a limpeza do KAM-276), e só
+  depois do fim da referência mais a folga, ou com a encomenda passada a `expirada` na mesma operação. O KAM-281
+  lista-o como não provado. Precisa de ticket antes de `prod`.
+- Reversível.
+**9B. Sim.** Um processo que reconcilia primeiro e, na mesma transacção, liberta a reserva **e** passa a encomenda a
+`expirada`; e o tardio sobre cobrança `expirada` passa a publicar um evento. Pede serviço, desenho e provavelmente
+migração do mapa de eventos. É um ticket grande.
+
+#### O que as recomendadas obrigam a emendar
+
+| Documento | Emenda | Onde fica |
+|---|---|---|
+| `../docs/tecnica/03` §6.2, §6.4, §10.2 e §12 | A reserva é na criação da encomenda; o `charge.requested` e o `charge.issued` saem a favor do `payment.reference_issued` | Neste PR |
+| `../docs/tecnica/06` §5 | O COM reserva ao criar, e não ao ler o `order.created` | Neste PR |
+| `../docs/tecnica/04` §4.1, `../docs/tecnica/02` §6.2 e `../docs/tecnica/00` §7 | Quem pede a cobrança é o serviço, por evento | Neste PR |
+| Dicionário: o consumidor do COM lê três eventos e não dois | Descreve código que não existe | **KAM-279** |
+| Dicionário §3.46: a função da 6B | Vai com a migração | **KAM-279** |
+| Dívida 37 (só a parte de quem emite) e dívida 198 | A 198 fica paga; a 37 fica aberta, com a parte paga escrita | Neste PR |
+| Dívida 148 | Fecha com o serviço | **KAM-278** |
+
+#### Como se mediu
+
+Os comandos, na ponta citada, e o que deram. Os de leitura são `git show b4a559e3:<ficheiro>` na linha citada.
+
+| Comando | Saída |
+|---|---|
+| `git grep -nE "cobranca_expirada" -- services packages libs` | Uma linha, num ensaio (`pagamentos.gates.test.ts:317`): nenhum escritor |
+| `git grep -nE "UPDATE .*payment_charges" -- services packages libs` | Vazia |
+| `git grep -n '"activa"' -- packages/core-ts/src services` | Uma linha: `reconcile.ts:231` |
+| `git grep -nE "reserveStock\|reservar\(" -- services/com/src/orders` | O único chamador é o `late_payment.ts:178` |
+| `git grep -n '"payment.failed"' -- services packages libs` | O emissor (`efeito.ts:371`), os contratos gerados e ensaios: nenhum consumidor |
+| `git grep -n 'payment.reference_issued' -- services packages libs` | Os contratos gerados e nada mais: nenhum consumidor |
+| A guarda de saída do AGR sobre uma mensagem de referência fictícia («corrida») | Não bloqueia |
+
+### Decisões do fundador
+
+| Data | Autor | Pergunta | Decisão |
+|---|---|---|---|
+| 2026-12-01 | O fundador (respondida no chat da coordenação, e trazida por ela) | 1. Quem cria a cobrança e quem transita | **1A:** o serviço de pagamentos lê o `order.created`; o COM transita ao ler o `payment.reference_issued`. Nenhum contrato novo. O cliente recebe a referência em segunda mensagem |
+| 2026-12-01 | O fundador (idem) | 2. Quem reserva, e quando | **2A:** o COM, na transacção que cria a encomenda |
+| 2026-12-01 | O fundador (idem) | 3. Sem stock | **3A:** não se cria a encomenda, «esgotado», também na oferta `garantido` sem quantidade declarada |
+| 2026-12-01 | O fundador (idem) | 4. O papel do serviço | **4A:** `kamba_app` para cobrar e escrever, `kamba_pay_hooks` para receber, **só em `staging`**. Revê-se antes de `prod` |
+| 2026-12-01 | O fundador (idem) | 5. Quem escreve a quantidade | **5A:** só o comando que monta a loja de `staging`, com o papel de lote |
+| 2026-12-01 | O fundador (idem) | 6. Quem baixa a quantidade | **6B:** uma função da base que só subtrai, na transacção que consome as reservas. É a única migração **de esquema** que sai deste desenho; a 7A pede ainda uma revisão de dados |
+| 2026-12-01 | O fundador (idem) | 7. Quem leva a referência ao cliente | **7A:** o AGR, com o `payment.reference_issued` como aviso e os números lidos no COM |
+| 2026-12-01 | O fundador (idem) | 8. A confirmação do dono | **8A:** fora da primeira onda |
+| 2026-12-01 | O fundador (idem) | 9. A expiração automática | **9A:** fora da primeira onda. Um pedido por pagar prende o stock da loja de teste |
+
+Foram aceites as nove recomendadas. Ao fundador foi dito: uma migração (6B), nenhum contrato novo, as emendas de
+texto a cinco documentos do canon, a referência em segunda mensagem, o pedido por pagar a prender o stock de teste e
+a revisão dos papéis antes de `prod`.
+
+**Corrigido depois da resposta**, pela revisão adversarial de 2026-12-01, e devolvido à coordenação para o fundador
+confirmar se muda alguma decisão. O texto das opções, acima, já leva a correcção:
+
+- **«Uma migração» era curto.** A 6B é a única de esquema, e a 7A pede uma revisão **de dados**, que também ocupa vaga. A
+  opção 7A já a nomeava; o resumo que foi ao fundador não.
+- **A 9A dizia que as duas situações más «não podem acontecer».** Não acontecem enquanto ninguém libertar uma reserva à
+  mão com a referência ainda pagável. A regra de limpeza fica no KAM-276 e no KAM-281.
+- **Faltava o tecto de confiança**, que a base confere na cobrança. Na loja de `staging` o comando do KAM-276 semeia o
+  nível, pelo que não muda a primeira onda.
+- **A ordem na fila** entre a referência e o pagamento não vale durante uma repetição.
+
+**Dois credores por abrir**, que a coordenação abre com o número dela (este ticket não toma número):
+
+1. **O papel do serviço de pagamentos antes de `prod` (4C).** Um papel só para cobranças de encomenda, com migração,
+   `bootstrap` e as listas fechadas do gate 8. Depende do KAM-278, e nenhum serviço de pagamentos corre em `prod`
+   antes dele.
+2. **A expiração automática (9B).** Um processo que reconcilia primeiro e, na mesma transacção, liberta a reserva e
+   passa a encomenda a `expirada`; o pagamento tardio sobre cobrança `expirada` passa a publicar um evento. Revê
+   também a regra dos dois minutos do `../docs/tecnica/03` §6.2, que este PR deixa como está e que, ligada com a
+   1A, libertaria o stock de um pedido cuja referência ainda pode nascer. Depende do KAM-278 e do KAM-279, e é
+   condição para `prod`.
+
+**O que sobra por emendar**, fora da lista autorizada, e que fica à coordenação ou ao ticket que executa:
+
+- `../docs/tecnica/03`: o §6.3 passo 3 (a *saga* sem a reserva), o §7.3 (o diagrama da confirmação do dono) e, no §12, o
+  `confirmacao_dono` no conteúdo do `order.created`, que o contrato não tem. Do fundador.
+- O dicionário, onde diz «dois eventos», o credor do `charge.requested` e a vida da reserva provisória: **KAM-279**.
+- Os blocos antigos que ainda nomeiam o `charge.requested` (o KAM-045 e o KAM-046 no EPIC-04, o KAM-055 neste e o KAM-267 no
+  EPIC-08) são registo do que era verdade então, e não se reescrevem.
+
+### Verificação dos Critérios de Aceitação
+
+Oito caixas (5 critérios e 3 linhas de DoD), **oito marcadas**. Medido no ramo `feature/KAM-277-pagamento-proxypay`
+sobre a base `f9c789c7`, a 2026-12-01. É um *spike* que desenha e não implementa.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | As opções, uma por uma, com prós, contras, reversibilidade, canon ou esquema e recomendação | **satisfeito** | «Opções para o fundador»: nove perguntas. As oito do critério (1 a 8) mais a expiração automática (9), que a medição obrigou a perguntar. Cada uma tem a recomendação marcada | — |
+| 2 | O ProxyPay medido, com ficheiro e linha | **satisfeito** | «O que o ProxyPay faz, medido»: a ordem das chamadas, as seis falhas a meio (as duas do critério e quatro vizinhas), a expiração, a repetição do *callback* e o pagamento tardio. Por leitura; a *sandbox* não se tocou | **KAM-278** (a *sandbox*) |
+| 3 | As cinco versões do canon numa tabela e o que a decisão obriga a emendar | **satisfeito** | «As cinco versões do canon», com secção e linha, e a tabela «O que as recomendadas obrigam a emendar». O fundador autorizou as emendas dessa lista | — |
+| 4 | Nenhuma opção escolhida por este ticket; a resposta na secção «Decisões do fundador» | **satisfeito** | As nove linhas acima, de 2026-12-01. O texto que foi ao fundador recomendava e não escolhia, e chegou-lhe pela coordenação | — |
+| 5 | Sem código; linters verdes | **satisfeito** | `git diff --name-only refs/remotes/publico/main` só lista `docs/`, `specs/` e o piso do `lint_bloco` (`tools/lint_bloco/lint.py` e `mutacao.py`, que a secção de verificação obriga a subir). Os linters de documentação saem com 0 | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição registados | **satisfeito** | «Como se mediu», e cada afirmação com ficheiro e linha. A revisão adversarial, num agente independente, voltou a correr os seis comandos de `git grep` (saídas iguais), abriu as linhas citadas e devolveu treze achados, aplicados antes da fusão; os que tocam no que o fundador leu estão em «Corrigido depois da resposta» | — |
+| 2 | Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado | **satisfeito** | `scan_secrets` a 0, e a revisão adversarial procurou-os no *diff* | — |
+| 3 | Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número | **satisfeito** | O *diff* não traz nenhum; não traz número nenhum do ensaio do AGR | — |
 
 ### Handoff para Claude Code
 
@@ -2506,6 +2869,18 @@ Que um serviço de pagamentos em `staging` crie uma referência na *sandbox* do 
 
 - **Componentes:** um serviço novo, `core-ts` só onde a montagem obrigar, a borda e as listas de saídas.
 - **Esquema:** nenhum sem vaga de migração.
+- **O que o KAM-277 decidiu** (fundador, 2026-12-01), para este ticket: o serviço lê o `order.created` (1A) e recusa
+  uma encomenda com `confirmacao_dono` diferente de `nao_aplicavel`, com ensaio (8A); a referência leva 24 h (9A); corre
+  com `kamba_app` para cobrar e escrever e `kamba_pay_hooks` para receber, **só em `staging`** (4A). Antes de `prod` o
+  papel revê-se (4C), por um ticket que a coordenação abre. O `pagamento_recebido` e o facto que o decide
+  (`pagamento_confirmado` ou outro) escrevem-se na mesma transacção.
+- **O tecto de confiança** (revisão `0065`) recusa a cobrança de uma loja sem nível ou de um valor acima dele, e repetir não
+  resolve: o serviço confere-o antes do `POST`, e o bloco diz o que faz com a recusa definitiva.
+- **A reconciliação não veria conta nenhuma:** o `reconcile.ts:231` compara com `"activa"`, que não existe no domínio da
+  base; o valor é `'ativo'` (revisão `0027`); os ensaios usam a mesma palavra e passam. Corrige-se aqui, com um ensaio que leia o estado
+  da base.
+- **A verificação do *callback* pede a referência da chave:** o *handler* entrega a conta sem ela (`hooks.ts:138-145`) e o
+  adaptador precisa dela (`rps.ts:346-361`). Lê-se com o papel da aplicação, depois de resolver o *token*.
 - **O serviço novo em `prod`** não se decide aqui. Nada do que se faz o liga.
 - **A cobertura:** o código novo cai no estrato do caminho dele em `ci/thresholds.yaml`. Excluir um caminho da medição é do fundador.
 - **Fora do âmbito:** a AppyPay, o GPO próprio e o reembolso.
@@ -2591,3 +2966,4 @@ Testes: a assinatura, a repetição, a saída e a sandbox.
 | 1.19 | Novembro 2026 | **KAM-098 fecha as duas caixas do KAM-058 que eram dele.** O critério 2 passa a **satisfeito** com o fim-a-fim do CHR com um AGR espião (a subscrição da suspensão na revisão do off-boarding, e o efeito do CHR a esquecer o tenant), e o 7 com a exportação ensaiada a partir de um tenant suspenso. Sete dos oito critérios; o 3 continua parcial, com o KAM-078. | Equipa KAMBÁ |
 | 1.20 | Novembro 2026 | **Aresta recíproca, sem alteração de conteúdo:** o `Bloqueia` do KAM-055 ganha o **KAM-267** (EPIC-08), o pagamento no ambiente de dev. Número provisório: renumera-se na integração | Equipa KAMBÁ |
 | 1.21 | Dezembro 2026 | **KAM-277, KAM-278** acrescentados: a primeira onda do ambiente real, por decisão do fundador de 2026-12-01 (`staging` em k3s, sem simuladores). Não são entregues no mesmo PR. O `Bloqueia` do KAM-055 e do KAM-056 ganha a aresta recíproca. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
+| 1.22 | Dezembro 2026 | **KAM-277 entregue.** O bloco ganha as «Opções para o fundador», as nove «Decisões do fundador» de 2026-12-01 (as nove recomendadas: 1A, 2A, 3A, 4A, 5A, 6B, 7A, 8A, 9A) e a «Verificação dos Critérios de Aceitação», com as oito caixas marcadas. O bloco do **KAM-278** ganha o que a decisão lhe dá e dois achados. Os dois credores por abrir (o papel antes de `prod` e a expiração automática) ficam escritos, sem número. Nenhum código muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |

@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.31 |
+| Versão | 1.32 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -5894,6 +5894,13 @@ Que o cliente receba no WhatsApp a referência da cobrança da encomenda dele e,
 
 - **Componentes:** AGR e o COM só onde a leitura do contacto obrigar.
 - **Esquema:** nenhum sem vaga de migração.
+- **O que o KAM-277 decidiu** (fundador, 2026-12-01, 7A): o AGR consome o `payment.reference_issued` como aviso, e a
+  entidade, a referência, o valor, o prazo e o contacto leem-se no COM, por uma rota interna nova, com proveniência. O
+  contrato não muda. Pede uma revisão de dados com a subscrição; em `prod` ela não dispara, porque nada emite o evento.
+- **O COM e o AGR leem o mesmo evento em filas independentes.** O AGR lê o estado da encomenda no COM e adia se ela ainda
+  não estiver em `aguarda_pagamento`, para não mandar a referência de uma encomenda que não transitou.
+- **O aviso de «paga»** sai hoje do `payment.confirmed`, que desde a revisão `0051` (`:361-362`) também sai num pagamento
+  em duplicado. O `order.paid` sai uma só vez por encomenda, e é ele que cumpre o «um só aviso».
 - **O LLM não escreve nada disto:** é a proveniência e o *renderer* determinístico.
 - **Fora do âmbito:** lembretes de pagamento, o recibo e os avisos de entrega.
 
@@ -5988,3 +5995,4 @@ Testes: a referência, a repetição e o contacto.
 | 1.29 | Novembro 2026 | **KAM-247 entregue**, pela decisão do fundador de 2026-11-23 (opção A1, e o `start_period` a 600 s): o bloco ganha a «Decisão do fundador» e a «Verificação dos Critérios de Aceitação». Marcados os critérios 1 e 4 e a caixa dos segredos; os critérios 2 e 5 ficam **parciais**, à espera de *staging*, e o 3 não se aplica. **E o KAM-250 acrescentado**, credor das chaves virtuais no cofre, pela decisão do fundador de 2026-11-23; o `Bloqueia` do KAM-247 ganha o KAM-249 (EPIC-08) e o KAM-250. | Equipa KAMBÁ |
 | 1.30 | Novembro 2026 | **KAM-250 entregue**, pela decisão do fundador de 2026-11-24 (opção 1): o bloco ganha as «Decisões do fundador» e a «Verificação dos Critérios de Aceitação». Os **cinco** critérios e as duas caixas da DoD marcados; o limite do critério 2 (a saga do KAM-091 sem processo em `prod`) fica escrito. As chaves virtuais vivem num projecto Doppler próprio, o provisionamento grava-as antes de as criar no proxy, e o AGR lê-as pela API; emenda *proposta* ao `ADR-L002` (§7) e ao dicionário (1.149). | Equipa KAMBÁ |
 | 1.31 | Dezembro 2026 | **KAM-275, KAM-283, KAM-284** acrescentados: a primeira onda do ambiente real, por decisão do fundador de 2026-12-01 (`staging` em k3s, sem simuladores). Não são entregues no mesmo PR. O `Bloqueia` do KAM-030 e do KAM-031 ganha a aresta recíproca. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
+| 1.32 | Dezembro 2026 | **KAM-277 (EPIC-05):** o bloco do KAM-284 ganha a forma que o fundador decidiu a 2026-12-01 (7A) e o achado do `payment.confirmed` repetido. Nenhuma caixa muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
