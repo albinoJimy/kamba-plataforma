@@ -28,8 +28,9 @@ orquestração (**CONFIRMADO** por leitura, na `f9c789c7`).
 produção sem dono. A regra deste ADR:
 
 1. **Uma linha sem decisão escrita do fundador não vale.** O ticket que a executa não arranca essa parte.
-2. **Uma linha sem prova de que `prod` a recusa não entra.** A prova que ainda não existe está dita como
-   «por fazer», com o ticket, e a linha só vale quando ela existir.
+2. **Uma linha sem prova de que `prod` a recusa não entra.** É a letra do critério do ticket, e cumpre-se
+   assim: a linha está escrita para o fundador decidir, e só **entra em vigor** quando a prova existir. A
+   prova que falta está dita, com o ticket que a faz.
 3. **O que não está na lista não se afrouxa.** Um desvio novo volta ao fundador, pela coordenação.
 
 ## 2. Âmbito, fechado
@@ -58,46 +59,72 @@ produção sem dono. A regra deste ADR:
 | Dados fictícios de loja | Nome, catálogo, preços e contas da loja são inventados. O `staging` **nunca** recebe cópia de `prod` (`dados.restauro_de` vazio em [`../../infra/envs/staging/env.yaml`](../../infra/envs/staging/env.yaml); `restauro-de-prod` no *gate* 2) | KAM-276 |
 | Números só do Registo (ADR-007) e nada de telefone fora do *Outbound* (ADR-010) | O renderizador e o consumidor `outbound`; *logs* sem conteúdo ([`../tecnica/08_Seguranca_Conformidade.md`](../tecnica/08_Seguranca_Conformidade.md) §7.3) | KAM-284 |
 | O dinheiro não passa pela plataforma (ADR-004) | A conta da loja no facilitador; nenhum valor real na *sandbox* | KAM-278 |
-| A activação do adaptador só com a suite de conformidade verde | [`../../packages/core-ts/src/pagamentos/registo.ts`](../../packages/core-ts/src/pagamentos/registo.ts), linha 286. A conta da loja fica em `teste_sandbox_ok`, que já emite cobranças ([`../../packages/core-ts/src/pagamentos/estados.ts`](../../packages/core-ts/src/pagamentos/estados.ts), linha 199), e **não** passa a `ativo`, que exige uma primeira cobrança **real** conciliada | KAM-278 |
+| A activação do adaptador só com a suite de conformidade verde | [`../../packages/core-ts/src/pagamentos/registo.ts`](../../packages/core-ts/src/pagamentos/registo.ts), linha 286. Hoje só está verde contra o servidor falso: corre-se contra a *sandbox* antes de activar | KAM-278 |
+| A saída para `ativo` da conta da loja | [`../../packages/core-ts/src/pagamentos/estados.ts`](../../packages/core-ts/src/pagamentos/estados.ts): exige uma primeira cobrança **real** conciliada, e aqui não há nenhuma. A chegada a `teste_sandbox_ok` é outra coisa, e é a linha (q) | KAM-278 |
 | A base da Graph é a da Meta | [`../../services/worker-canal/src/consumidor.ts`](../../services/worker-canal/src/consumidor.ts), linha 278: fora de `dev` a variável que a troca recusa o arranque | KAM-276 |
-| O endurecimento por serviço (imagem por *digest*, só de leitura, sem privilégios, limites) | O `supply_chain` e o `compose_prod`; nos manifestos, o ensaio do KAM-272 | KAM-272 |
+| O endurecimento por serviço (imagem por *digest*, só de leitura, sem privilégios, limites, incluindo o de *swap* do KAM-242) | O `supply_chain` e o `compose_prod`; nos manifestos, o ensaio do KAM-272 | KAM-272 |
 
 ## 4. A lista dos afrouxamentos
 
-Cada linha diz a regra de hoje, o que muda aqui, quem decide, quem executa e a prova de que `prod` a
-recusa. **A prova «existe»** quando a correu este ticket, e o §8 tem o comando e a saída. **«Existe, por forma»** quer
-dizer que nenhum ficheiro que `prod` monta muda, e que o `git diff` de cada PR da onda o mostra: não é uma
-recusa em execução, e está dito por isso. A lista tem as
-sete linhas obrigatórias do ticket e mais nove, **(h) a (p)**, que a leitura do repositório encontrou.
+Cada linha diz a regra de hoje, o que muda aqui, quem decide, quem executa e a prova. A lista tem as sete
+linhas obrigatórias do ticket e as que a leitura do repositório e a revisão adversarial encontraram. **As
+provas não valem todas o mesmo**, e a coluna di-lo:
+
+- **recusa** — um *gate*, um arranque ou a base recusa o próprio desvio em `prod`, e o §8 tem a medição;
+- **detecta** — um *gate* acusa a mudança feita de um só lado. Mudadas as duas superfícies, passa;
+- **diff** — nenhum ficheiro que `prod` monta muda, e o `git diff` do PR mostra-o. Não é uma recusa;
+- **por fazer** — o ticket que executa a linha faz a prova, com ensaio.
+
+Só as linhas com **recusa** entram já. As outras ficam **em espera de prova**, a não ser que o fundador aceite
+a mais fraca: é a pergunta **P0** do §5. O critério do `git diff` está nos blocos do KAM-270, 271, 273, 274, 275,
+276, 278, 279, 280, 281 e 284. **Não está** no do KAM-272, que executa várias linhas, nem no do KAM-282 e no do
+KAM-283 (o KAM-277 só muda documentos): pô-lo no KAM-272 é pedido à coordenação.
 
 | # | Regra de hoje, e onde se impõe | O que muda aqui | Decide | Executa | Prova de recusa em `prod` | Decisão |
 |---|---|---|---|---|---|---|
-| **(a)** | A loja só chega a `ativo` com os seis *gates*, K1, categoria decidida e aceite ([`../../db/migrations/versions/0058_eventos_do_tenant.py`](../../db/migrations/versions/0058_eventos_do_tenant.py), `aprovacao_em_falta`). Quem os escreve sem o percurso é a semente, que só corre em `dev` ([`../../db/semente_dev.py`](../../db/semente_dev.py), linha 159) | Um comando próprio de `staging` escreve as atestações de **uma** loja fictícia | Fundador | KAM-276 | **Por fazer (KAM-276):** o comando recusa `prod` e `dev` antes de abrir ligação, com um ensaio por ambiente. A base não sabe em que ambiente está, pelo que a recusa é do comando | **Sem decisão** |
-| **(b)** | `staging` tem dados sintéticos ([`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §6, linha 225; `dados.classe` em [`../../infra/envs/staging/env.yaml`](../../infra/envs/staging/env.yaml), linha 19) | Entram os dados pessoais de quem testa: telefone, identificador da Meta e conversa | Fundador | KAM-276, KAM-281 | **Existe em parte:** `dados.classe: real` em `prod` sai do *gate* 2 com `real-sem-d1` e `real-sem-apd-ref` (§8, M1). **Por fazer (KAM-274 e KAM-276):** a excepção de quem testa, que fica em `synthetic`, é recusada em `prod` pelo arranque e pelo comando | **Sem decisão** |
-| **(c)** | O segredo chega por ficheiro em `tmpfs` e *lançador* em `prod` ([ADR-L002](ADR-L002-injeccao-de-segredos.md) §8), e pelo `environment:` no *compose* de `staging`. O cofre é o Doppler | O cluster não tem *compose*: o segredo entra por um objecto do cluster | Fundador | KAM-272, KAM-275 | **Existe:** em `prod` o cofre fora do Doppler sai com `cofre-divergente-do-projecto` (§8, M6). O `compose_prod inspeccao` (*gate* 6) falha se um valor ficar no `environment:` de `prod`, e não o correu este ticket | **Sem decisão** |
-| **(d)** | `staging` é uma máquina de 4 vCPU e 16 GB (doc 09 §4.4, linha 183, e §6, linha 226; `compute.forma` na linha 29 do `env.yaml`) | Três ou mais servidores, com a pilha a somar mais do que 16 GB | Fundador | KAM-271 | **Existe:** mudar a forma de `prod` sem a matriz sai com `matriz-divergente` (§8, M8). É a força que a regra tem: mudadas as duas superfícies, passa | **Sem decisão** |
-| **(e)** | Há **uma** lista de saídas, a de `prod`, e o *compose* de `staging` monta a mesma ([`../../infra/compose/docker-compose.staging.yml`](../../infra/compose/docker-compose.staging.yml), linhas 121 a 124) | `staging` ganha uma lista própria, com o FQDN da *sandbox* e sem o que não usa | Fundador | KAM-278, KAM-272 | **Existe:** o FQDN da *sandbox* na lista de `prod` sai do *gate* 2 com `allowlist-sem-dono` (§8, M4) | **Sem decisão** |
-| **(f)** | O proxy de saída aplica uma lista única a todos os serviços que o alcançam ([`../../tools/compose_prod/envoy.py`](../../tools/compose_prod/envoy.py)) | Nada, a não ser que o fundador queira a lista por serviço | Fundador | KAM-272 | **Não se aplica:** é um aperto e não um afrouxamento. Nada dele toca no Envoy de `prod` | **Sem decisão** |
-| **(g)** | `prod` tem pgBackRest fora do *host*, WAL, PITR e restauro mensal (doc 09 §8, linhas 277 a 283; [`../../infra/backup/cobertura.yaml`](../../infra/backup/cobertura.yaml)) | `staging` não tem backups | Fundador | KAM-271, KAM-281 | **Existe:** mudar o PITR de `prod` de um só lado sai com `pitr-divergente` (§8, M11). Nada em `infra/backup/` muda nesta onda | **Sem decisão** |
-| **(h)** | Um destino de LLM só se autoriza com `apd_ref`, contrato, retenção zero, não-treino e janela ([`../../db/migrations/versions/0036_destinos_de_transferencia.py`](../../db/migrations/versions/0036_destinos_de_transferencia.py), linhas 324 a 343; [`../../libs/py-core/src/kamba_core/destinos/porta.py`](../../libs/py-core/src/kamba_core/destinos/porta.py)), nos três ambientes | Um destino, para `classificacao_de_catalogo` e mais nenhuma finalidade | Fundador (ADR-008) | KAM-274 | **Por fazer (KAM-274):** em `prod` a opção presente recusa o arranque. O precedente é o `ConfiguracaoDeProdInvalida` do [`../../libs/py-core/src/kamba_core/destinos/golive.py`](../../libs/py-core/src/kamba_core/destinos/golive.py) | **Sem decisão**; a forma vai pelo KAM-274 |
-| **(i)** | Fora de `prod` só entram fotos declaradas sintéticas ([`../../libs/py-core/src/kamba_core/catalogo/pipeline.py`](../../libs/py-core/src/kamba_core/catalogo/pipeline.py), linha 676) | Entrariam fotos que não são sintéticas | Fundador | KAM-274 | **Por fazer (KAM-274):** a mesma recusa de arranque da (h) | **Sem decisão** |
-| **(j)** | Os *aliases* e a configuração do LiteLLM são os de `prod`, e o *compose* de `staging` pede três chaves de fornecedor (linhas 1084 e 1104 a 1106) | Ficheiros próprios de `staging`, com um só fornecedor e só os *aliases* da onda | Fundador (fornecedor e tecto) | KAM-275 | **Existe, por forma:** o `git diff` do `llm/` de `prod` vazio é critério de cada ticket da onda | **Sem decisão** |
-| **(k)** | *Compose* + redes Docker, com `data` sem rota de saída e `app` só pelo proxy (doc 09 §3.2, linhas 126 e 128); servidores por OpenTofu e cloud-init ([ADR-L007](ADR-L007-ferramenta-de-iac.md)) | k3s, políticas de rede do cluster no lugar das redes Docker, e servidores entregues pelo fundador, sem OpenTofu nem cloud-init | Fundador, a 2026-12-01 (o k3s); as políticas de rede e os servidores vêm com ele | KAM-271, KAM-272 | **Existe, por forma:** o `compose_prod lint` (*gate* 2) lê o *compose* de `prod` e não conhece outro orquestrador | **Decidida** no que toca ao k3s |
-| **(l)** | A borda é a de `prod` ([`../../infra/compose/caddy/Caddyfile`](../../infra/compose/caddy/Caddyfile)), com TLS do KAM-077 e administração só por VPN (doc 09 §3.2, linha 129) | Uma borda própria, com o prefixo do `/onboarding`, o *callback* do facilitador e TLS do cluster. A administração continua fora da Internet | Fundador | KAM-271, KAM-273, KAM-278 | **Existe, por forma:** o `git diff` do `infra/compose/caddy` vazio é critério de cada ticket da onda | **Sem decisão** |
-| **(m)** | Não há serviço de pagamentos, e as *flags* dele nascem desligadas | Um serviço só de `staging`, com as *flags* ligadas | Fundador | KAM-278 | **Existe:** um serviço novo no *compose* de `prod` fora do [`../../infra/compose/conjunto-reduzido.yaml`](../../infra/compose/conjunto-reduzido.yaml) sai com `conjunto-servico-nao-declarado` (§8, M10); o KAM-278 acrescenta o ensaio próprio | **Sem decisão** |
-| **(n)** | O adaptador não toca na *sandbox* real enquanto não houver contrato ([`../../packages/core-ts/src/pagamentos/proxypay/http.ts`](../../packages/core-ts/src/pagamentos/proxypay/http.ts), linhas 5 a 7; `ext:KAM-103`) | Toca-lhe com chaves da *sandbox* | Fundador | KAM-278 | **Existe, por forma:** em `prod` não há serviço que chame o adaptador, e a (e) fecha a saída | **Sem decisão** |
-| **(o)** | O acesso de excepção a um *host* de `staging` passa pela conta `breakglass` do `host-base`, com linha no `audit_log` ([`../../infra/ENVIRONMENTS.md`](../../infra/ENVIRONMENTS.md) §2.0) | Os servidores do fundador não nascem do `host-base`: o acesso é só da equipa, e o de excepção não se serve aqui | Fundador | KAM-271 | **Existe:** mudar o `acesso.modo` de `prod` sem a matriz sai com `matriz-divergente` (§8, M9) | **Sem decisão** |
-| **(p)** | O *deploy* de `staging` é um passo da *pipeline*, depois dos *gates* (doc 09 §7) | As imagens constroem-se e aplicam-se por comando, fora do CI | Fundador (`.github/`) | KAM-271, KAM-272 | **Existe, por forma:** o `.github/` não muda em nenhum ticket da onda, e o *deploy* de `prod` continua do KAM-078 | **Sem decisão** |
+| **(a)** | A loja só chega a `ativo` com os seis *gates*, K1, categoria decidida e aceite ([`../../db/migrations/versions/0058_eventos_do_tenant.py`](../../db/migrations/versions/0058_eventos_do_tenant.py), `aprovacao_em_falta`). Quem os escreve sem o percurso é a semente, que só corre em `dev` ([`../../db/semente_dev.py`](../../db/semente_dev.py), linha 159) | Um comando próprio de `staging` escreve as atestações de **uma** loja fictícia | Fundador | KAM-276 | **por fazer (KAM-276):** o comando recusa `prod` e `dev` antes de abrir ligação, com um ensaio por ambiente, e com **duas** travas independentes, como a semente (linhas 159 e 168): a variável do ambiente e outra coisa que a variável não diga. A base não sabe em que ambiente está | **Sem decisão** |
+| **(b)** | `staging` tem dados sintéticos ([`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §6, linha 225; `dados.classe` em [`../../infra/envs/staging/env.yaml`](../../infra/envs/staging/env.yaml), linha 19) | Entram os dados pessoais de quem testa: telefone, identificador da Meta e conversa | Fundador | KAM-276, KAM-281 | **recusa**, só para a classe: `dados.classe: real` em `prod` sai do *gate* 2 com `real-sem-d1` e `real-sem-apd-ref` (§8, M1). **por fazer (KAM-274 e KAM-276):** a excepção de quem testa, que fica em `synthetic`, é recusada em `prod` pelo arranque e pelo comando | **Sem decisão** |
+| **(c)** | O segredo chega por ficheiro em `tmpfs` e *lançador* em `prod` ([ADR-L002](ADR-L002-injeccao-de-segredos.md) §8), e pelo `environment:` no *compose* de `staging`. O cofre é o Doppler | O cluster não tem *compose*: o segredo entra por um objecto do cluster | Fundador | KAM-272, KAM-275 | **por fazer (KAM-272):** um ensaio em que o *compose* de `prod` não aceita o objecto do cluster. O que existe toca ao lado: o cofre fora do Doppler em `prod` sai com `cofre-divergente-do-projecto` (§8, M6), e o `compose_prod inspeccao` (*gate* 6, não corrido aqui) falha se um valor ficar no `environment:` de `prod` | **Sem decisão** |
+| **(d)** | `staging` é uma máquina de 4 vCPU e 16 GB (doc 09 §4.4, linha 183, e §6, linha 226; `compute.forma` na linha 29 do `env.yaml`) | Três ou mais servidores, com a pilha a somar mais do que 16 GB | Fundador | KAM-271 | **detecta:** mudar a forma de `prod` sem a matriz sai com `matriz-divergente` (§8, M8) | **Sem decisão** |
+| **(e)** | Há **uma** lista de saídas, a de `prod`, e o *compose* de `staging` monta a mesma ([`../../infra/compose/docker-compose.staging.yml`](../../infra/compose/docker-compose.staging.yml), linhas 121 a 124) | `staging` ganha uma lista própria, com o FQDN da *sandbox* e sem o que não usa | Fundador | KAM-278, KAM-272 | **recusa:** o FQDN da *sandbox* na lista de `prod` sai do *gate* 2 com `allowlist-sem-dono` (§8, M4) | **Sem decisão** |
+| **(f)** | O proxy de saída aplica uma lista única a todos os serviços que o alcançam ([`../../tools/compose_prod/envoy.py`](../../tools/compose_prod/envoy.py)) | Nada, a não ser que o fundador queira a lista por serviço | Fundador | KAM-272 | Não precisa: é um aperto e não um afrouxamento. O Envoy de `prod` não muda | **Sem decisão** |
+| **(g)** | `prod` tem pgBackRest fora do *host*, WAL, PITR e restauro mensal (doc 09 §8, linhas 277 a 283; [`../../infra/backup/cobertura.yaml`](../../infra/backup/cobertura.yaml)) | `staging` não tem backups | Fundador | KAM-271, KAM-281 | **detecta:** mudar o PITR de `prod` de um só lado sai com `pitr-divergente` (§8, M11). Nada em `infra/backup/` muda nesta onda | **Sem decisão** |
+| **(h)** | Um destino de LLM só se autoriza com `apd_ref`, contrato, retenção zero, não-treino e janela ([`../../db/migrations/versions/0036_destinos_de_transferencia.py`](../../db/migrations/versions/0036_destinos_de_transferencia.py), linhas 324 a 343; [`../../libs/py-core/src/kamba_core/destinos/porta.py`](../../libs/py-core/src/kamba_core/destinos/porta.py)), nos três ambientes | Um destino, para `classificacao_de_catalogo` e mais nenhuma finalidade | Fundador (ADR-008) | KAM-274 | **por fazer (KAM-274):** em `prod` a opção presente recusa o arranque. O precedente é o `ConfiguracaoDeProdInvalida` do [`../../libs/py-core/src/kamba_core/destinos/golive.py`](../../libs/py-core/src/kamba_core/destinos/golive.py) | **Sem decisão**; a forma vai pelo KAM-274 |
+| **(i)** | Fora de `prod` só entram fotos declaradas sintéticas ([`../../libs/py-core/src/kamba_core/catalogo/pipeline.py`](../../libs/py-core/src/kamba_core/catalogo/pipeline.py), linha 676) | Entrariam fotos que não são sintéticas | Fundador | KAM-274 | **por fazer (KAM-274):** a mesma recusa de arranque da (h) | **Sem decisão** |
+| **(j)** | Os *aliases*, os preços e a configuração do LiteLLM são os de `prod`. O *compose* de `staging` pede três chaves de fornecedor (linhas 1084 e 1104 a 1106), e o AGR traz os *aliases* e os preços **dentro da imagem** ([`../../services/agr/Dockerfile`](../../services/agr/Dockerfile), linha 77) | Ficheiros próprios de `staging`, montados com a `KAMBA_LLM_DIR` e sem outra imagem, com um só fornecedor e só os *aliases* da onda. O preço do modelo também é próprio | Fundador (fornecedor e tecto) | KAM-275 | **diff**, e só de dois dos três ficheiros: o `llm/precos.yaml` não está no critério. **por fazer (KAM-275):** um ensaio em que o *compose* de `prod` não monta nenhum dos ficheiros de `staging` | **Sem decisão** |
+| **(k)** | *Compose* no Piloto (doc 09 §3.2, linha 128), proposta | k3s de vários nós | Fundador, a 2026-12-01 | KAM-271, KAM-272 | **diff**. **por fazer (KAM-272):** um ensaio em que nada do *compose* de `prod` refere os manifestos | **Decidida** no que toca ao k3s, e a mais nada |
+| **(l)** | A borda é a de `prod` ([`../../infra/compose/caddy/Caddyfile`](../../infra/compose/caddy/Caddyfile)), com TLS do KAM-077 e administração só por VPN (doc 09 §3.2, linha 129) | Uma borda própria, com o prefixo do `/onboarding`, o *callback* do facilitador e TLS do cluster. A administração continua fora da Internet | Fundador | KAM-271, KAM-273, KAM-278 | **diff**. **por fazer (KAM-273):** um ensaio em que o *compose* de `prod` não monta a borda de `staging` | **Sem decisão** |
+| **(m)** | Não há serviço de pagamentos, e as *flags* dele nascem desligadas | Um serviço só de `staging`, com as *flags* ligadas | Fundador | KAM-278 | **detecta:** um serviço novo no *compose* de `prod` fora do [`../../infra/compose/conjunto-reduzido.yaml`](../../infra/compose/conjunto-reduzido.yaml) sai com `conjunto-servico-nao-declarado` (§8, M10); o KAM-278 acrescenta o ensaio próprio | **Sem decisão** |
+| **(n)** | O adaptador não toca na *sandbox* real enquanto não houver contrato ([`../../packages/core-ts/src/pagamentos/proxypay/http.ts`](../../packages/core-ts/src/pagamentos/proxypay/http.ts), linhas 5 a 7); o KAM-278 tem `ext:KAM-103` nas dependências | Toca-lhe com chaves da *sandbox* | Fundador | KAM-278 | **recusa** na rede: a prova da (e) fecha a saída de `prod` | **Sem decisão** |
+| **(o)** | O acesso de excepção a um *host* de `staging` passa pela conta `breakglass` do `host-base`, com linha no `audit_log` ([`../../infra/ENVIRONMENTS.md`](../../infra/ENVIRONMENTS.md) §2.0) | Os servidores do fundador não nascem do `host-base`: o acesso é só da equipa, e o de excepção não se serve aqui | Fundador | KAM-271 | **diff:** o `host-base` e o ambiente de `prod` não mudam. O `acesso.modo` de `prod` é verificado (§8, M9), mas não é esse o desvio | **Sem decisão** |
+| **(p)** | O *deploy* de `staging` é um passo da *pipeline*, depois dos *gates*, com *build* por *digest*, assinatura, inventário e análise das imagens (doc 09 §7) | As imagens constroem-se e aplicam-se por comando, fora do CI, e por isso sem essas provas automáticas | Fundador (`.github/`) | KAM-271, KAM-272 | **diff:** o `.github/` não muda, e o *deploy* de `prod` continua do KAM-078 | **Sem decisão** |
+| **(q)** | A conta da loja no facilitador só chega a `teste_sandbox_ok` depois de documentos, pedido ao banco, serviços, contrato e um pagamento **real** de teste ([`../../packages/core-ts/src/pagamentos/estados.ts`](../../packages/core-ts/src/pagamentos/estados.ts), linhas 122 a 134; [`../tecnica/04_Pagamentos_Liquidacao_AntiFraude.md`](../tecnica/04_Pagamentos_Liquidacao_AntiFraude.md) §10.2) | Nasce por comando, sem contrato e sem pagamento real: é uma atestação | Fundador | KAM-278, com o KAM-276 | **por fazer (KAM-278):** o comando recusa `prod` e `dev`, com as duas travas da (a) | **Sem decisão** |
+| **(r)** | O isolamento é por redes Docker: `data` sem rota de saída, `app` só pelo proxy (doc 09 §3.2, linha 126) | Políticas de rede do cluster no lugar das redes | Fundador | KAM-272 | **recusa**, do lado de `prod`: as redes do *compose* de `prod` são conferidas pelo `compose_prod` (*gate* 2; o canário dele exercitou as 17 regras, §8, M7). **por fazer (KAM-272):** a equivalência no cluster | **Sem decisão** |
+| **(s)** | Um *host* nasce por OpenTofu e cloud-init ([ADR-L007](ADR-L007-ferramenta-de-iac.md)) | Os servidores entrega-os o fundador, e a instalação do k3s é um procedimento versionado, sem Ansible nem Terraform | Fundador | KAM-271 | **diff:** nada muda em `infra/envs/prod` | **Sem decisão** |
+| **(t)** | A saída é só pelo proxy, com a lista | O certificado público e o registo de imagens (KAM-271) são saídas do cluster e não de um serviço, e não passam pelo proxy | Fundador | KAM-271 | **diff** | **Sem decisão** |
+| **(u)** | O armazenamento próprio é um perfil à parte, com a D6 aberta | O perfil `sto-proprio` liga-se, e o armazenamento corre no cluster | Fundador | KAM-272, KAM-273 | **diff.** A recusa de arranque em `prod` fora de Angola e sem `apd_ref` já existe ([`../../packages/core-ts/src/storage/config.ts`](../../packages/core-ts/src/storage/config.ts), linha 210) e não muda; em `staging` é só aviso | **Sem decisão** |
+| **(v)** | O *compose* de `staging` já difere do de `prod` sem o dizer: sem limite de *swap* por serviço, com as métricas guardadas 15 dias em vez de 31 (linha 1339) e com variáveis do `onboarding-web` opcionais | Os manifestos decidem se herdam a diferença | Fundador | KAM-272 | **recusa** para o *swap*: o `compose_prod` (KAM-242) exige-o em `prod`, com o mesmo canário | **Sem decisão** |
 
 **Diferenças que não são afrouxamento**, porque a matriz dos ambientes já as dá a `staging`: o número de
 teste da Meta, a *sandbox* do facilitador, a chave própria de LLM com *budget* baixo e o acesso da equipa
 ([`../../infra/ENVIRONMENTS.md`](../../infra/ENVIRONMENTS.md) §2). Os agendamentos do KAM-280 existem aqui e ainda não em `prod`:
-acrescentam e não tiram. O perfil `staging-obs` continua fora.
+acrescentam e não tiram.
 
-**O cabeçalho do *compose* de `staging` fica desactualizado** com esta lista: diz «as três diferenças face à
-produção, e só estas» (linha 10). Corrige-o quem mexer no ficheiro (KAM-273, KAM-275 ou KAM-278).
+O perfil `staging-obs` fica fora, como o KAM-272 e o KAM-273 pedem.
+
+**O cabeçalho do *compose* de `staging` já está desactualizado:** diz «as três diferenças face à produção, e só
+estas» (linha 10), e a linha (v) mostra outras. Corrige-o quem mexer no ficheiro (KAM-273, KAM-275 ou KAM-278).
 
 ## 5. As linhas, uma a uma
+
+### P0 — Que prova basta
+
+| Opção | Prós | Contras |
+|---|---|---|
+| **A. À letra:** só a **recusa** faz entrar uma linha. As outras esperam pelo ensaio do ticket que as executa | Nenhum desvio sem trava em `prod` | Cada ticket da onda traz um ensaio a mais, quase sempre o mesmo: o *compose* de `prod` não monta nem refere o ficheiro de `staging` |
+| **B. «Detecta» e «diff» bastam** onde não há código que `prod` possa correr | Menos trabalho | Uma linha entra com uma prova que não a recusa |
+
+**Recomendação: A.** O ensaio é pequeno e serve várias linhas.
 
 ### (a) As atestações da loja fictícia
 
@@ -111,22 +138,32 @@ humana. O percurso real não está disponível: o *Embedded Signup* não está m
 
 | Atestação | Linha | O que afirma sem ter acontecido |
 |---|---|---|
-| Documentos contratuais vigentes | 210 | Um documento de cada tipo. **É global**, e não da loja: só se insere se não houver vigente |
+| Primeira versão da chave de pesquisa do contacto | 196 | Nada fictício, mas é **global**: só se regista se não houver |
+| Documentos contratuais vigentes | 210 | Um documento de cada tipo. **É global**: só se insere se não houver vigente |
+| Identificadores do registo de comércio | 217 | Que a loja existe no Medusa |
+| Caso de adesão, com NIF e telefone | 223 | Que foram recolhidos; são octetos inventados |
 | Aceite contratual | 231 | Que um signatário aceitou, com um desafio de OTP inventado |
 | Verificação K1 | 248 | Que um documento de identidade foi verificado |
 | Categoria permitida, origem humana | 255 | Que uma pessoa reviu a categoria |
+| Canal em `ativo`, com a referência da credencial | 260 | Que houve *Embedded Signup* |
+| Conta de pagamento manual em `ativo` | 273 | Que a conta passou o percurso; no ambiente seria a da linha (q) |
+| Confirmador com o papel de dono | 280 | Que uma pessoa é dona da loja |
 | Seis *gates* com `ok` | 287 | `meta_es`, `meta_pagamento`, `catalogo_minimo`, `consentimento`, `dpa` e `e2e` |
+| O caminho do caso até `activo`, por `advance_case` | 294 | Cada evento, incluindo o OTP confirmado, com um actor de sistema |
 | Nível de confiança 0 | 297 | Que o K1 ficou completo |
+| Quantidade em stock, por `UPDATE` | 413 | Que alguém a contou |
 | Produtos permitidos, origem humana | 438 | Que uma pessoa reviu cada produto |
+| A publicação com a confirmação do dono | 444 | Que o dono confirmou |
 
 | Opção | Prós | Contras |
 |---|---|---|
 | **A. O comando escreve todas, marcadas.** As mesmas que a semente, só para a loja fictícia, com o actor e a referência da evidência a dizer que vêm desta linha do ADR | O caminho de produto fica intacto; nenhuma restrição se desliga; cada atestação é encontrável pela marca; reverte-se apagando a loja | Uma base de `staging` passa a ter «revisão humana» que não houve |
-| **B. A, menos as que se podem dar a sério.** Os produtos decidem-se pelo modelo (KAM-275), e nunca pela semente; a decisão da categoria é a resposta do fundador a esta linha, e a referência cita-a. O resto é atestado como na A | Deixa de haver «origem humana» sem humano: o humano é o fundador, uma vez e por escrito. O *screening* real fica provado | O catálogo depende do KAM-275 para publicar; sem modelo, os produtos ficam `condicional` |
+| **B. A, menos a origem humana inventada.** A decisão da categoria é a resposta do fundador a esta linha, e a referência cita-a. Os produtos passam pelo *screening* real, com uma categoria **da lista permitida** (`moda`, `electronica`, `servicos`, `restauracao_formal` ou `material_construcao`) | Deixa de haver «origem humana» sem humano: o humano é o fundador, uma vez e por escrito. O modelo real é consultado | O modelo **não concede**: quem permite é a regra da categoria, e ele só sobe a restrição até `condicional` ([`../../packages/core-ts/src/screening/classificador.ts`](../../packages/core-ts/src/screening/classificador.ts)). A categoria da semente, `mercearia`, dá `condicional` sem o consultar, e não serve. Sem modelo, os produtos ficam `condicional`: o KAM-276 passa a depender do KAM-275, aresta que o backlog não tem |
 | **C. Percurso real** (KYC, fila de revisão, *Embedded Signup*, *smoke*) | Nada atestado | Não existe hoje fora de `dev`: pede o *Embedded Signup* montado e um agregador de SMS. Atrasa a onda por um caminho que ela não valida |
 
-**Recomendação: B.** Duas condições propostas: o comando recusa uma segunda loja, e os documentos
-contratuais só se inserem se não houver nenhum vigente.
+**Recomendação: B.** Condições propostas: o comando recusa uma segunda loja; os dois registos globais só se
+escrevem se não houver nenhum; a categoria é da lista permitida; e a coordenação acrescenta a aresta do
+KAM-276 para o KAM-275, ou o fundador decide também os produtos por escrito até haver modelo.
 
 ### (b) Os dados pessoais de quem testa
 
@@ -137,13 +174,19 @@ com um número verdadeiro já está escrita, e por resolver, em [`../../infra/EN
 
 **O que se mediu** (CONFIRMADO por leitura e `git grep`, na `f9c789c7`):
 
-- A conversa de quem testa fica em claro na base e na fila, com os prazos do bloco do KAM-232. O telefone e
-  o identificador da Meta ficam cifrados.
-- Os prazos só correm quando o KAM-280 agendar a retenção.
-- O apagamento do cofre (`eraseContact`,
-  [`../../packages/core-ts/src/identity/contactos.ts`](../../packages/core-ts/src/identity/contactos.ts), linha 637) **não tem chamador** em `services/`, e nenhum serviço
-  consome o `privacy.erasure_requested`. O bloco do KAM-070 já o diz. O KAM-281 fecha com o apagamento
-  «pelo caminho do produto», que assim está por ligar.
+- A conversa de quem testa fica em claro na base e na fila (bloco do KAM-232). O telefone e o identificador da
+  Meta ficam cifrados.
+- **Agendar a retenção não apaga a conversa:** na classe `conversas` só uma tabela tem purga ligada; as outras,
+  incluindo a das mensagens e a das respostas, estão como pendentes em
+  [`../../libs/py-core/src/kamba_core/retencao/politica.py`](../../libs/py-core/src/kamba_core/retencao/politica.py).
+- O apagamento por contacto (`eraseContact`,
+  [`../../packages/core-ts/src/identity/contactos.ts`](../../packages/core-ts/src/identity/contactos.ts), linha 637) trata dos identificadores e **não** do texto, **não
+  tem chamador** em `services/`, e nenhum serviço consome o `privacy.erasure_requested`. O bloco do KAM-070 já o
+  diz.
+- O encerramento de uma loja inteira tem processo no *compose* de `staging` (`offboarding-dados`, linha 648), e o
+  bloco do KAM-232 diz o que ele ainda não apaga.
+- Logo, hoje, **só a destruição dos volumes apaga tudo**. O KAM-281 pede o apagamento «pelo caminho do produto»
+  com o *ledger* e a auditoria a ficar: assim escrito, não é executável.
 - **Nenhum processo lê o `KAMBA_DATA_CLASS`**: só os *compose*, os ensaios e os linters. Tem omissão
   `synthetic`, e o canário do `compose_prod` (*gate* 2) procura essa linha à letra no *compose* de `staging`: mudá-la lá deixa
   93 de 94 casos a morder (§8, M7).
@@ -155,12 +198,20 @@ com um número verdadeiro já está escrita, e por resolver, em [`../../infra/EN
 | **C. Um terceiro valor no domínio** | Distingue os dois casos por máquina | Muda o *gate* 2, a matriz e o canário; é regra de bloqueio |
 | **D. Nenhum dado pessoal.** Sem telemóveis verdadeiros | Nenhuma questão | Deixa de validar a compra por WhatsApp, que é o objectivo |
 
-**Recomendação: A**, com quatro condições a confirmar pelo fundador: **(b1)** quem testa é ele e quem ele
-nomear, com consentimento escrito; **(b2)** se os servidores ficarem fora de Angola, a campanha não corre
-antes de parecer, porque o ADR-008 fala de dados de produção e a leitura para `staging` é *(a confirmar por
-parecer)*; **(b3)** o comando do KAM-276 apaga pelo `eraseContact` e pelas rotinas de retenção, e no fim da
-onda o volume da base destrói-se; **(b4)** a marca de dados fictícios do KAM-274 é uma variável **nova**, sem
-omissão, só de `staging`, e não o `KAMBA_DATA_CLASS`, para não mexer no canário do *gate* 2.
+**E o apagamento, que é uma segunda pergunta (b3):**
+
+| Opção | Prós | Contras |
+|---|---|---|
+| **i. Destruir os volumes** (base, fila e armazenamento) no fim de cada campanha, depois de arquivar contagens e tempos | Apaga tudo, hoje | O *ledger* e a auditoria vão com eles: a frase do KAM-281 muda |
+| **ii. Um ticket que liga a purga antes da primeira campanha** | Prova o caminho do produto, e o *ledger* fica | Trabalho de retenção, que é do fundador, e atrasa a onda |
+| **iii. O encerramento da loja, mais o `eraseContact`** | Usa o que existe | Não apaga tudo, e não se pode dizer que apaga |
+
+**Recomendação: A, com i.** Condições a confirmar pelo fundador: **(b1)** quem testa é ele e quem ele nomear, com
+consentimento escrito guardado fora do repositório; **(b2)** se os servidores ficarem fora de Angola, a campanha
+não corre antes de parecer, porque o ADR-008 fala de dados de produção e a leitura para `staging` é *(a confirmar
+por parecer)*; **(b3)** a opção i, com o prazo de cada campanha escrito, e a coordenação a emendar o KAM-281;
+**(b4)** a marca de dados fictícios do KAM-274 é uma variável **nova**, sem omissão, só de `staging`, e não o
+`KAMBA_DATA_CLASS`, para não mexer no canário do *gate* 2.
 
 ### (c) O mecanismo de segredos no cluster
 
@@ -223,7 +274,9 @@ pelo que as duas coisas não são compatíveis hoje.
 | **B. Alargar o `compose_prod` a uma segunda lista** | O mesmo rigor de `prod` | Muda um *gate* |
 | **C. A mesma lista nos dois** | É o que o comentário diz | Abre a *sandbox* em `prod`, e o *gate* 2 recusa-o |
 
-**Recomendação: A.** A lista própria leva só o que a onda usa: a Graph, o FQDN da *sandbox* do ProxyPay (o do
+**Recomendação: A**, com uma condição: as declarações dos serviços são partilhadas com `prod` e nomeiam três
+fornecedores de LLM e a *media* da Meta, e tirá-los de lá avermelha `prod`. O ensaio compara com uma lista
+fechada de excepções, cada uma com a razão. A lista própria leva só o que a onda usa: a Graph, o FQDN da *sandbox* do ProxyPay (o do
 `env.yaml`, linha 51), **um** fornecedor de LLM e o Doppler. A de *media* da Meta só entra se a (i) entrar.
 
 ### (f) A separação das saídas por serviço
@@ -264,49 +317,66 @@ de paridade.
   a visão está fora do âmbito do KAM-275. **Sem modelo de visão, a foto fica bloqueada à mesma.**
   **Recomendação:** fica de fora da primeira onda; a loja publica-se sem fotos, como a semente faz.
 - **(j) LiteLLM próprio.** **Recomendação:** sim, com o fornecedor e o tecto do fundador (KAM-275).
-- **(k) k3s.** Decidido. **Recomendação:** o *Compose* de `prod` continua a única forma de `prod`, e nada do que
+- **(k) k3s.** Decidido. **Recomendação:** o *compose* de `prod` continua a única forma de `prod`, e nada do que
   aqui correr conta como prova da orquestração dele.
 - **(l) Borda própria.** **Recomendação:** sim. Só as rotas que os serviços servem, e a administração fora da
   Internet.
 - **(m) Serviço de pagamentos só em `staging`.** **Recomendação:** sim, com as *flags* ligadas só aqui.
 - **(n) Tocar na *sandbox* real.** A regra do KAM-056 fala de contrato e o KAM-278 espera por chaves.
-  **Recomendação:** as chaves da *sandbox* pedidas pelo fundador bastam para `staging`, e o fundador diz se as
-  condições com que as recebe o permitem.
+  **Recomendação:** as chaves da *sandbox* bastam para `staging`, se as condições com que o fundador as recebe o
+  permitirem. A resposta dele tem de dizer o que acontece ao `ext:KAM-103` nas dependências do KAM-278.
 - **(o) Acesso.** **Recomendação:** só a equipa, com contas pessoais, e ninguém de fora. A revisão externa do
   KAM-074 não usa este ambiente.
-- **(p) *Deploy* por comando.** **Recomendação:** sim, por *digest* e com o *commit* registado, até o KAM-078.
+- **(p) *Deploy* por comando.** **Recomendação:** sim, por *digest* e com o *commit* registado, até o KAM-078; a
+  análise das imagens corre-se à mão e fica na evidência.
+- **(q) A conta no facilitador.** Três opções. **A.** O comando da loja cria-a **antes** da activação, já em
+  `teste_sandbox_ok`, com a referência da credencial definitiva e o valor a entrar depois só no cofre. **B.** O
+  KAM-278 cria-a com a loja já activa. **C.** Percorre-se o diagrama, com contrato e pagamento real.
+  Medido: depois da activação, criar a conta ou mudar-lhe a referência grava um sinal `mudanca_de_conta` de
+  severidade alta ([`../../db/migrations/versions/0067_subscricoes_de_trust.py`](../../db/migrations/versions/0067_subscricoes_de_trust.py)), e a loja de ensaio vai à escada da
+  confiança. Também medido: `podeCobrar` admite `teste_sandbox_ok`, mas nada em `services/` o consulta, e a
+  reconciliação do ProxyPay só percorre contas activas, pelo que nesta conta não faz nada.
+  **Recomendação: A**, e o KAM-280 di-lo na linha da reconciliação.
+- **(r) Políticas de rede.** **Recomendação:** sim, com **entrada** e saída negadas por omissão; o KAM-272 só pede a
+  saída, e as redes Docker fecham as duas.
+- **(s) Servidores sem OpenTofu.** **Recomendação:** sim, só para este ambiente. O ADR-L007 não se emenda.
+- **(t) Saídas do cluster.** **Recomendação:** uma lista fechada, com o certificado e o registo, fora do alcance dos
+  serviços.
+- **(u) Armazenamento no cluster.** **Recomendação:** sim, a dizer por escrito que não decide a D6.
+- **(v) Diferenças já existentes.** **Recomendação:** os manifestos tomam o valor de `prod`, e as variáveis opcionais
+  ficam obrigatórias se o serviço estiver no caminho.
 
 ## 6. As peças da compra, do *webhook* à baixa do stock
 
-Três estados e mais nenhum. **«real»**: código do produto, ou a conta verdadeira do terceiro, já ligado no
-*compose* de `staging` e sem emulação. **«por ligar»**: vai ser real, e há um ticket. **«fora do caminho»**: não
-entra nesta onda, e não pode ser usado para dar um passo por feito. Uma peça emulada nunca está «real».
-Nenhuma foi medida a correr em `staging`: «real» é por leitura.
+Três estados e mais nenhum. **«real»**: código do produto, ou a conta verdadeira do terceiro, sem emulação e **já a
+correr neste ambiente**. **«por ligar»**: vai ser real, e há um ticket. **«fora do caminho»**: não entra nesta onda. Uma
+peça emulada nunca está «real». **Hoje nenhuma está «real»**: o cluster não existe, e todas as do caminho esperam
+pelo menos pelo KAM-272. O executor de cada ticket muda aqui o estado da peça dele, com a medição.
 
 | # | Peça | Estado | Porquê, ou quem a liga |
 |---|---|---|---|
 | 1 | O número e a app de teste da Meta | por ligar | KAM-276 |
 | 2 | Entrada HTTPS do *webhook* | por ligar | KAM-271 (TLS e domínio) |
 | 3 | GWY: assinatura, desduplicação e fila | por ligar | KAM-273: o bloco de `staging` não lhe dá o ambiente |
-| 4 | Fila | real | Com credencial, no *compose* |
+| 4 | Fila | por ligar | KAM-272; já tem credencial no *compose* |
 | 5 | PostgreSQL, com RLS | por ligar | KAM-273: falta o passo da base |
 | 6 | Resolução do contacto (`worker-canal-entrada`) | por ligar | KAM-276: o identificador de um telemóvel real é NÃO VERIFICADO |
 | 7 | AGR e turno do Vendedor, determinístico | por ligar | KAM-273: o AGR não recebe o que o arranque exige |
-| 8 | Pesquisa no índice, lexical | real | `idx` e `worker-canal-ponte-idx` no *compose*; ADR-L012 |
+| 8 | Pesquisa no índice, lexical | por ligar | KAM-272 e o passo da base (KAM-273); `idx` e `worker-canal-ponte-idx` estão no *compose*; ADR-L012 |
 | 9 | A loja, o canal, a credencial e o catálogo | por ligar | KAM-276 |
 | 10 | *Screening* do catálogo por LLM | por ligar | KAM-274 e KAM-275 |
 | 11 | LiteLLM com um modelo escolhido | por ligar | KAM-275: todos os *aliases* estão por decidir |
 | 12 | Carrinho que atravessa o turno | por ligar | KAM-283 |
-| 13 | Criação da encomenda (`/internal/create-order`) | real | O COM está no *compose* |
+| 13 | Criação da encomenda (`/internal/create-order`) | por ligar | KAM-272 e o passo da base (KAM-273); o COM está no *compose* |
 | 14 | Passagem a `aguarda_pagamento` | por ligar | KAM-277 e KAM-279 |
 | 15 | Reserva do stock | por ligar | KAM-279: sem chamador |
 | 16 | Criação da cobrança | por ligar | KAM-277, KAM-278 e KAM-279 |
-| 17 | API da *sandbox* do ProxyPay | por ligar | KAM-278, com as chaves do fundador |
-| 18 | O pagamento do cliente, que a *sandbox* simula | fora do caminho | É o facilitador que o emula: **não se paga dinheiro**, e o guião não o dá por provado. Ver a pergunta P1 |
+| 17 | API da *sandbox* do ProxyPay, conta real de teste do terceiro | por ligar | KAM-278, com as chaves do fundador |
+| 18 | O pagamento que a *sandbox* aceita | por ligar, com ressalva | KAM-278. É a *sandbox* que o simula, e por decisão do fundador faz parte dela: **não se paga dinheiro**, e o guião di-lo como não provado (pergunta P1) |
 | 19 | A referência no telemóvel | por ligar | KAM-284 |
 | 20 | *Callback* na borda, com assinatura | por ligar | KAM-278 |
 | 21 | G2 a G7 e o *ledger* | por ligar | KAM-278 |
-| 22 | Publicador do *outbox* | real | `worker-canal-publicador` no *compose* |
+| 22 | Publicador do *outbox* | por ligar | KAM-272 e o passo da base (KAM-273); está no *compose* |
 | 23 | Consumidor de pagamentos do COM, e `paga` | por ligar | KAM-279; não está em *compose* nenhum |
 | 24 | O `produtor` dos eventos | por ligar | KAM-282 |
 | 25 | Baixa do stock | por ligar | KAM-277 e KAM-279: sem escritor |
@@ -328,10 +398,14 @@ Nenhuma foi medida a correr em `staging`: «real» é por leitura.
 | 41 | Medusa | fora do caminho | Pendente no conjunto reduzido; o COM serve a compra sobre a `platform` |
 | 42 | Factura AGT | fora do caminho | Matriz, §3: depende da D7 |
 | 43 | Reembolso, entrega e recibo | fora do caminho | Fora do âmbito dos tickets da onda |
+| 44 | `worker-canal-agr-shim`, da fila ao AGR | por ligar | KAM-272; está no *compose* |
+| 45 | `worker-canal-ponte-agr`, dos eventos ao AGR | por ligar | KAM-272; é a base do KAM-284 |
+| 46 | As subscrições de eventos | por ligar | KAM-279 e KAM-284, por configuração de implantação |
+| 47 | As chaves de identidade e a versão da chave de pesquisa | por ligar | KAM-276, com a linha (c) |
 
-**Perguntas das peças, para o fundador:** **P1**, a linha 18: aceita que «sem simuladores» se leia com o
-pagamento simulado pela *sandbox*, e que o guião do KAM-281 o diga como não provado? Recomendação: sim, é a
-consequência de usar a *sandbox*. **P2**, a 39: o Chatwoot fica fora do caminho? Recomendação: sim. **P3**, a 40:
+**Perguntas das peças, para o fundador:** **P1**, a 18: aceita que «sem simuladores» se leia com o
+pagamento simulado pela própria *sandbox*, sem que isso torne a corrida inválida no KAM-281, e com o guião a
+dizê-lo como não provado? Recomendação: sim; sem isto nenhuma corrida pode dar verde. **P2**, a 39: o Chatwoot fica fora do caminho? Recomendação: sim. **P3**, a 40:
 fica com o KAM-277. **P4**, a 37: segue a (i).
 
 ## 7. O LLM só vê o catálogo
@@ -378,5 +452,5 @@ O `compose_prod inspeccao` e o `egress-dez` pedem Docker e **não se correram** 
   pedir no doc 09 §6, no `ENVIRONMENTS.md` §5.1 ou no ADR-008, que são canon.
 - **Reverte-se** desligando o ambiente: destrói-se o cluster e os volumes, e a `main` fica com manifestos e
   ficheiros de `staging` que nada em `prod` monta. Nenhuma linha deixa rasto em `prod`.
-- **Caduca** quando a primeira onda fechar (KAM-281) ou quando o fundador o disser. Uma segunda onda revê a
+- ***Proposta:* caduca** quando a primeira onda fechar (KAM-281) ou quando o fundador o disser. Uma segunda onda revê a
   lista e não a herda.
