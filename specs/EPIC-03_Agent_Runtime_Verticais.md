@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.32 |
+| Versão | 1.33 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -5733,7 +5733,7 @@ Testes: contrato contra os duplos, e a chave emitida, gravada, lida e usada cont
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-274, KAM-030, KAM-272, KAM-273 |
-| Bloqueia | KAM-281 |
+| Bloqueia | KAM-276, KAM-281 |
 | Responsável sugerido | Equipa do AGR (com Plataforma/SRE) |
 | Documentos de referência | `../llm/aliases.yaml`, `../llm/litellm.config.yaml`, `../llm/precos.yaml`, `../tools/llm_config/`, `../services/agr/src/kamba_agr/llm/cofre_das_chaves.py`, o bloco do KAM-040, o bloco do KAM-250 |
 
@@ -5758,6 +5758,7 @@ Que, em `staging`, o *screening* de um produto chame um modelo real pelo LiteLLM
 - [ ] **Um produto de ensaio passa o *screening* pelo modelo** em `staging`, e o resultado é o que o produto recebe (permitido, bloqueado ou condicional). Um produto que a política proíbe é bloqueado. Nos dois casos fica uma linha nova em `dat.llm_call_log`, com o modelo e o custo, e nenhuma linha leva conteúdo.
 - [ ] **O tecto morde:** com o gasto simulado acima dele, a chamada recusa e o produto fica `condicional`, sem despublicar nada que já estava publicado. O ensaio prova-o sem gastar dinheiro.
 - [ ] **Nenhuma chave passa pelo chat nem pelo repositório:** a chave vai directa para o cofre ou para o cluster, por quem a tem.
+- [ ] **O *compose* de `prod` não monta nem refere os *aliases*, a configuração nem os preços de `staging`:** um ensaio falha se nomear um dos três, com canário. Se outro ticket já tiver criado o ensaio, este acrescenta os seus ficheiros. Sem ele, a linha (j) do ADR não entra. *(Decisão reversível da coordenação, pelo §4.2 do `../docs/adr/ADR-L013-ambiente-de-validacao.md`.)*
 - [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
 
 ### Detalhes Técnicos
@@ -5772,6 +5773,7 @@ Que, em `staging`, o *screening* de um produto chame um modelo real pelo LiteLLM
 - O gerador e o lint dos modelos.
 - O *screening* real, permitido e bloqueado.
 - O tecto, sem gasto.
+- O *compose* de `prod` sem os ficheiros do LLM de `staging`, com canário.
 
 ### Definition of Done
 
@@ -6083,3 +6085,4 @@ Testes: a referência, a repetição e o contacto.
 | 1.30 | Novembro 2026 | **KAM-250 entregue**, pela decisão do fundador de 2026-11-24 (opção 1): o bloco ganha as «Decisões do fundador» e a «Verificação dos Critérios de Aceitação». Os **cinco** critérios e as duas caixas da DoD marcados; o limite do critério 2 (a saga do KAM-091 sem processo em `prod`) fica escrito. As chaves virtuais vivem num projecto Doppler próprio, o provisionamento grava-as antes de as criar no proxy, e o AGR lê-as pela API; emenda *proposta* ao `ADR-L002` (§7) e ao dicionário (1.149). | Equipa KAMBÁ |
 | 1.31 | Dezembro 2026 | **KAM-275, KAM-283, KAM-284** acrescentados: a primeira onda do ambiente real, por decisão do fundador de 2026-12-01 (`staging` em k3s, sem simuladores). Não são entregues no mesmo PR. O `Bloqueia` do KAM-030 e do KAM-031 ganha a aresta recíproca. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.32 | Dezembro 2026 | **KAM-283 entregue**: o bloco ganha a «Verificação dos Critérios de Aceitação», com as **dez** caixas marcadas. O `cart` sai do `estado_inicial`, e o botão do carrinho do turno anterior cria a encomenda. O achado da compra do KAM-040 fica corrigido e o ensaio dele trocado. Quatro achados fora do âmbito, com credor na coordenação. | Equipa KAMBÁ |
+| 1.33 | Dezembro 2026 | **KAM-270:** o `Bloqueia` do KAM-275 ganha o **KAM-276**, recíproco da dependência nova dele, e o bloco do KAM-275 ganha o ensaio do §4.2 do ADR-L013 como critério (decisões reversíveis da coordenação). Nenhuma caixa muda de estado. | Equipa KAMBÁ |

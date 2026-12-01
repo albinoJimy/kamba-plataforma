@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Pagamentos e Billing |
-| Versão | 1.21 |
+| Versão | 1.22 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` |
@@ -2500,6 +2500,8 @@ Que um serviço de pagamentos em `staging` crie uma referência na *sandbox* do 
 - [ ] **A *sandbox* responde:** uma referência cria-se, aparece na consulta, e o *mock* de pagamento da *sandbox* produz o *callback* que fecha o passo. Sem chaves, este critério fica por marcar, com os ensaios contra um servidor local a cobrir a mecânica.
 - [ ] **As *flags* continuam desligadas por omissão**, e só a configuração de `staging` as liga.
 - [ ] **O papel de base do serviço** é o que o KAM-277 decidir. Uma mudança de privilégios pede vaga de migração.
+- [ ] **O comando que cria a conta em `teste_sandbox_ok` tem duas travas independentes**, como a semente de `dev`: a variável do ambiente e outra coisa que a variável não diga. Recusa antes de abrir ligação, com um ensaio por ambiente e um por trava. Sem ele, a linha (q) do ADR não entra. *(Decisão reversível da coordenação, pelo §4.2 do `../docs/adr/ADR-L013-ambiente-de-validacao.md`.)*
+- [ ] **O *compose* de `prod` não monta nem refere nenhum ficheiro de `staging` deste ticket** (a borda, as saídas e a configuração do serviço): um ensaio falha se nomear um deles, com canário. Se outro ticket já tiver criado o ensaio, este acrescenta os seus ficheiros. *(Decisão reversível da coordenação, pelo §4.2 do `../docs/adr/ADR-L013-ambiente-de-validacao.md`.)*
 - [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
 
 ### Detalhes Técnicos
@@ -2518,6 +2520,7 @@ Que um serviço de pagamentos em `staging` crie uma referência na *sandbox* do 
 - A repetição do *callback*.
 - A saída medida de dentro do contentor.
 - A *sandbox* real, quando houver chaves.
+- As duas travas do comando, e o *compose* de `prod` sem ficheiros de `staging`.
 
 ### Definition of Done
 
@@ -2591,3 +2594,4 @@ Testes: a assinatura, a repetição, a saída e a sandbox.
 | 1.19 | Novembro 2026 | **KAM-098 fecha as duas caixas do KAM-058 que eram dele.** O critério 2 passa a **satisfeito** com o fim-a-fim do CHR com um AGR espião (a subscrição da suspensão na revisão do off-boarding, e o efeito do CHR a esquecer o tenant), e o 7 com a exportação ensaiada a partir de um tenant suspenso. Sete dos oito critérios; o 3 continua parcial, com o KAM-078. | Equipa KAMBÁ |
 | 1.20 | Novembro 2026 | **Aresta recíproca, sem alteração de conteúdo:** o `Bloqueia` do KAM-055 ganha o **KAM-267** (EPIC-08), o pagamento no ambiente de dev. Número provisório: renumera-se na integração | Equipa KAMBÁ |
 | 1.21 | Dezembro 2026 | **KAM-277, KAM-278** acrescentados: a primeira onda do ambiente real, por decisão do fundador de 2026-12-01 (`staging` em k3s, sem simuladores). Não são entregues no mesmo PR. O `Bloqueia` do KAM-055 e do KAM-056 ganha a aresta recíproca. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
+| 1.22 | Dezembro 2026 | **KAM-270:** o bloco do KAM-278 ganha os ensaios do §4.2 do `../docs/adr/ADR-L013-ambiente-de-validacao.md` como critério (decisão reversível da coordenação). Nenhuma caixa muda de estado. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
