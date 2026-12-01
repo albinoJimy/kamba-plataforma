@@ -1710,15 +1710,14 @@ def cart_build(deps: Dependencias):
         # deriva a `intent_key`, e o executor recebe-o pelo canal do
         # `Pedido.rascunho` em vez de pelos argumentos. Ver o `rascunho_do_turno`.
         rascunho = rascunho_do_turno(estado, itens)
-        proposta = await _com_retry(
-            lambda: _invocar(
-                deps,
-                estado,
-                "propose_cart",
-                {"items": itens},
-                rascunho=rascunho,
-            )
-        )
+        proposta = await _propor(deps, estado, itens, rascunho)
+        if _mudou_o_total(estado, rascunho, proposta):
+            # KAM-283. O mesmo rascunho com outro total: o `cart_id` deriva da
+            # identidade e nao do preco, e sem isto o botao da mensagem antiga
+            # confirmava ao preco novo. Sobe a versao e volta a propor, para esse
+            # botao deixar de citar o carrinho.
+            rascunho = dict(rascunho, draft_version=rascunho["draft_version"] + 1)
+            proposta = await _propor(deps, estado, itens, rascunho)
         if not proposta.ok:
             # Um `OUT_OF_STOCK` ou um `PRICE_CHANGED` **nao** e um carrinho: a
             # oferta fica no estado para o `compose` poder nomear o artigo e o
@@ -1756,6 +1755,33 @@ def cart_build(deps: Dependencias):
         }
 
     return no
+
+
+async def _propor(
+    deps: Dependencias,
+    estado: Mapping[str, Any],
+    itens: tuple[Mapping[str, Any], ...],
+    rascunho: Mapping[str, Any],
+) -> Any:
+    """O `propose_cart` com o rascunho dado e a repeticao do §6.5."""
+    return await _com_retry(
+        lambda: _invocar(
+            deps, estado, "propose_cart", {"items": itens}, rascunho=rascunho
+        )
+    )
+
+
+def _mudou_o_total(
+    estado: Mapping[str, Any], rascunho: Mapping[str, Any], proposta: Any
+) -> bool:
+    """Se a proposta repete o rascunho do carrinho anterior com outro total."""
+    anterior = estado.get("cart") or {}
+    if not proposta.ok or any(
+        anterior.get(campo) != rascunho[campo] for campo in ("draft_id", "draft_version")
+    ):
+        return False
+    total = next((f for f in proposta.facts if f.kind == "total"), None)
+    return total is not None and int(total.value) != anterior.get("total_minor")
 
 
 def confirm_gate(deps: Dependencias):
