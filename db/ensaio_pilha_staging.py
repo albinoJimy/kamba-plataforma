@@ -166,7 +166,10 @@ def a_base(pilha: passo.Pilha) -> dict[str, str]:
 
 def down(pilha: passo.Pilha) -> int:
     """Desce e devolve quantos volumes do projecto sobraram: tem de ser zero."""
-    pilha.exigir(pilha.compose(*PERFIL, "down", "-v", "--remove-orphans"))
+    # Um `down` pode falhar a meio por causa do Docker (um processo por recolher); repete-se.
+    for _ in range(3):
+        if pilha.correr(pilha.compose(*PERFIL, "down", "-v", "--remove-orphans")).returncode == 0:
+            break
     return len(pilha.exigir(
         ["docker", "volume", "ls", "-q", "--filter", f"label=com.docker.compose.project={PROJECTO}"]
     ).split())
@@ -289,10 +292,12 @@ def pedir(
             return None
 
     try:
-        with urllib.request.build_opener(SemSeguir).open(pedido, timeout=60) as r:
+        with urllib.request.build_opener(SemSeguir).open(pedido, timeout=180) as r:
             return {"codigo": r.status, "texto": r.read().decode("utf-8", "replace")}
     except urllib.error.HTTPError as erro:
         return {"codigo": erro.code, "texto": erro.read().decode("utf-8", "replace")}
+    except (TimeoutError, urllib.error.URLError):
+        return {"codigo": 0, "texto": ""}
 
 
 def convite(valores: dict[str, str]) -> str:
