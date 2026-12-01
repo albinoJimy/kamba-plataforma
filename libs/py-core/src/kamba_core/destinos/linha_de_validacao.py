@@ -21,8 +21,9 @@ a primeira, porque fechar uma linha nao depende de quantas lojas ha.
 
 **Nao corrige nem substitui.** Havendo outra linha da loja para a mesma finalidade,
 ou a mesma com outro conteudo, recusa; a linha que ja la esta igual da 0 sem
-escrever. O `--retirar` so apaga uma `pendente` sem `apd_ref` nem contrato: a que
-este comando escreve, e nunca a de um procedimento verdadeiro.
+escrever. O `--retirar` so apaga uma `pendente` sem `apd_ref` nem contrato **que
+tenha no `audit_log` a escrita deste comando**: a `pendente` de um procedimento
+por submeter tem a mesma forma, e essa nao se toca.
 
 Retirar tira o efeito em 60 s, que e o TTL da porta.
 
@@ -58,7 +59,11 @@ SQL_LOJAS: Final = "SELECT t.id::text FROM platform.tenants t"
 
 SQL_LINHAS: Final = """
   SELECT d.id::text, d.provider, d.country, d.status, d.retencao_zero, d.sem_treino,
-         d.apd_ref IS NULL AND d.contrato_ref IS NULL
+         d.apd_ref IS NULL AND d.contrato_ref IS NULL AND EXISTS (
+           SELECT 1 FROM platform.audit_log a
+            WHERE a.tenant_id = d.tenant_id AND a.actor_id = %s
+              AND a.entity = 'tenant_destinations' AND a.entity_id = d.id::text
+         )
     FROM platform.tenant_destinations d
    WHERE d.tenant_id = %s::uuid AND d.purpose = %s
 """
@@ -72,7 +77,8 @@ SQL_ESCREVER: Final = """
 
 SQL_RETIRAR: Final = """
   DELETE FROM platform.tenant_destinations
-   WHERE id = %s::uuid AND status = %s AND apd_ref IS NULL AND contrato_ref IS NULL
+   WHERE id = %s::uuid AND tenant_id = %s::uuid AND purpose = %s AND status = %s
+     AND apd_ref IS NULL AND contrato_ref IS NULL
   RETURNING id::text
 """
 
@@ -129,7 +135,7 @@ def _auditar(cursor: Any, pedido: Pedido, destino: str, accao: str) -> None:
 
 
 def _linhas(cursor: Any, pedido: Pedido) -> list[tuple]:
-    cursor.execute(SQL_LINHAS, (pedido.loja, FINALIDADE_CLASSIFICACAO))
+    cursor.execute(SQL_LINHAS, (ACTOR, pedido.loja, FINALIDADE_CLASSIFICACAO))
     return [tuple(linha) for linha in cursor.fetchall()]
 
 
@@ -171,9 +177,13 @@ def retirar(cursor: Any, pedido: Pedido) -> str:
     ]
     if not alvo:
         return NADA_A_RETIRAR
-    cursor.execute(SQL_RETIRAR, (alvo[0][0], ESTADO_PENDENTE))
+    if not alvo[0][6]:
+        raise Recusa("linha_de_procedimento", "a linha nao e a que este comando escreveu")
+    cursor.execute(
+        SQL_RETIRAR, (alvo[0][0], pedido.loja, FINALIDADE_CLASSIFICACAO, ESTADO_PENDENTE)
+    )
     if cursor.fetchone() is None:
-        raise Recusa("linha_de_procedimento", "a linha nao e a que este comando escreve")
+        raise Recusa("linha_de_procedimento", "a linha nao e a que este comando escreveu")
     _auditar(cursor, pedido, alvo[0][0], "retirar")
     return RETIRADA
 

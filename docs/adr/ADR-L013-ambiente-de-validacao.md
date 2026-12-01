@@ -345,8 +345,8 @@ de paridade.
 
 ### (h) a (p): as que a leitura encontrou
 
-- **(h) Destino do LLM.** A forma vai ao fundador pelo KAM-274 e não se decide aqui. Duas coisas medidas que
-  mudam a pergunta: a base exige **cinco** campos e não só o `apd_ref` (`0036`, linhas 324 a 343); e o mesmo
+- **(h) Destino do LLM.** A forma foi ao fundador pelo KAM-274, e a resposta está no fim deste ponto. Duas coisas medidas que
+  mudaram a pergunta: a base exige **cinco** campos e não só o `apd_ref` (`0036`, linhas 324 a 343); e o mesmo
   classificador lê também as condições de um orçamento e os textos do módulo social
   (`classificacao_de_condicoes` e `classificacao_de_conteudo`). **Recomendação:** autorizar só a
   `classificacao_de_catalogo`, que é o que faz «o LLM só vê o catálogo» ser verdade por máquina.

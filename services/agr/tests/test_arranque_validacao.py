@@ -2,7 +2,7 @@
 
 Mede-se no `main()` real: os tres ambientes com e sem a opcao, e a marca de dados
 ficticios. O que importa e o processo sair sem abrir porta nenhuma e com um
-`error_code` que nomeia a variavel, e a excepcao chegar a porta de destinos
+`error_code` que nomeia a variavel, antes de ler o registo e de abrir ligacao, e a excepcao chegar a porta de destinos
 quando e so quando o `ler_excepcao` a deu.
 """
 
@@ -89,8 +89,11 @@ class TestArranqueComAValidacao(unittest.TestCase):
         )
         for base, extra, esperado in casos:
             with self.subTest(ambiente=base["KAMBA_ENV"], extra=extra):
-                codigo, correu, dadas, codigos = self._arrancar({**base, **extra})
+                with mock.patch.object(arranque.registo, "directorio_do_registo") as depois:
+                    codigo, correu, dadas, codigos = self._arrancar({**base, **extra})
                 self.assertEqual((codigo, correu, dadas), (2, False, []))
+                # O primeiro passo a seguir a esta recusa: nada se leu nem se abriu.
+                depois.assert_not_called()
                 self.assertIn(f"{esperado.lower()}:ValidacaoRecusada", codigos)
                 self.assertNotIn(FORNECEDOR, self.saida.getvalue())
 

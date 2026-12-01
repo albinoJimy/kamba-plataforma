@@ -8,7 +8,9 @@ e uma regra:
               corre **antes** de cada transferencia e levanta
               `TransferenciaNegada` se nao houver destino `autorizado` com
               `apd_ref`. Negada por omissao, falha fechada em todos os
-              caminhos, *cache* com o tecto de 60 s do criterio 3.
+              caminhos, *cache* com o tecto de 60 s do criterio 3. A unica
+              excepcao e a do ambiente de validacao, so em `staging`
+              (`validacao.py`, KAM-274).
 
     go-live   `exigir_go_live(...)` corre na transicao `onboarding` -> `ativo`
               e recusa em `prod` se faltar destino autorizado, DPA aceite ou
@@ -17,7 +19,7 @@ e uma regra:
 **Nenhuma das duas olha para o pais**, e isso e o ponto: a lista de paises
 «adequados» nao existe publicamente (NAO VERIFICADO, `docs/tecnica/08` §8.3.1), e
 o codigo nunca infere adequacao. O que liberta uma chamada e a conjuncao de
-`status = 'autorizado'` com `apd_ref` nao nulo.
+`status = 'autorizado'` com `apd_ref` nao nulo, salvo essa excepcao.
 
 E **hoje nenhuma linha esta autorizada**: o `ext:KAM-105` fechou com **0 de 14**
 destinos com `apd_ref` (`docs/tecnica/evidencia/validacao/Seguimento_APD.md`).

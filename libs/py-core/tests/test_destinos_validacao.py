@@ -196,9 +196,9 @@ class CursorFalso:
         elif "DELETE FROM platform.tenant_destinations" in sql:
             self._resposta = [
                 (l[0],) for l in self.linhas
-                if l[0] == parametros[0]
-                and (l[3] == parametros[1] or "status = %s" not in sql)
-                and (l[6] or "apd_ref IS NULL AND contrato_ref IS NULL" not in sql)
+                if l[0] == parametros[0] and parametros[1:3] == (LOJA, FINALIDADE_CLASSIFICACAO)
+                and (l[3] == parametros[3] or "status = %s" not in sql)
+                and (l[6] or "AND apd_ref IS NULL AND contrato_ref IS NULL" not in " ".join(sql.split()))
             ]
         else:
             self._resposta = []
@@ -348,6 +348,18 @@ class TestOComando(unittest.TestCase):
         self.assertEqual((codigo, passos), (0, ["commit", "close"]))
         self.assertEqual(cursor.escritas(), ["DELETE", "audit_append"])
         self.assertEqual(registo[-1]["outcome"], "destino_de_validacao_retirado")
+
+    def test_a_auditoria_distingue_escrever_de_retirar(self) -> None:
+        """As duas linhas do `audit_log` so diferem pelo resumo."""
+        resumos = []
+        for pedido, funcao in (
+            (comando.Pedido(LOJA, FORNECEDOR, "US"), comando.escrever),
+            (comando.Pedido(LOJA, FORNECEDOR, "US"), comando.retirar),
+        ):
+            cursor = CursorFalso(linhas=[existente()] if funcao is comando.retirar else ())
+            funcao(cursor, pedido)
+            resumos.append(next(p for s, p in cursor.pedidos if "audit_append" in s)[3])
+        self.assertNotEqual(*resumos)
 
     def test_retirar_so_a_que_o_comando_escreve(self) -> None:
         for campos in ({"status": "negado"}, {"status": "autorizado"}, {"limpa": False}):
