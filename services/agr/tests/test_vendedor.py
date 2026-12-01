@@ -766,7 +766,8 @@ class TestErrosDeNegocio(unittest.TestCase):
         # nada. Um `OUT_OF_STOCK` repetido da o mesmo e gasta o orcamento de
         # latencia do §15.1 a espera da mesma resposta.
         self.assertEqual(backend.chamadas["propose_cart"], 1)
-        self.assertIsNone(final["cart"])
+        # `get`: desde o KAM-283 o `cart` nao nasce no `estado_inicial`.
+        self.assertIsNone(final.get("cart"))
         self.assertEqual(backend.chamadas.get("criar_pedido"), None)
         self.assertIn("unidades suficientes", conversa.saida.textos[-1])
 
