@@ -34,6 +34,13 @@
 #    `onboarding-web` leva opcionais do painel. Os segredos vem do ambiente, e nao
 #    dos ficheiros do KAM-260. Cada diferenca esta dita no bloco do servico.
 #
+# 6. **O `start_period` das sondas e mais largo** (KAM-273): 300 s, e 600 s no
+#    Chatwoot e no LiteLLM. Trinta contentores a arrancar a frio numa maquina de
+#    4 vCPU nao tem CPU para todos, e com 20 s o `up --wait` desistia de servicos
+#    que ja respondiam (medido, `docs/evidencia/KAM-273.md`). Nao atrasa ninguem: um
+#    servico fica saudavel na primeira sonda que passa. O `timeout`, o `interval` e o
+#    `retries` nao mudam.
+#
 # O PASSO DA BASE E O DO ARMAZENAMENTO, ANTES DE LEVANTAR TUDO
 #
 # Nenhum servico deste ficheiro migra a base, cria o papel do Chatwoot ou o
@@ -123,7 +130,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
 
   proxy-saida:
     image: envoyproxy/envoy:v1.36.3@sha256:d68fc27a15a17ae3b13df8c8631523a2fe1192b39ec867dffe870b666c55c2dd
@@ -162,7 +169,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 15s
+      start_period: 300s
 
   # ============================================================= aplicacao
   gwy:
@@ -203,7 +210,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy
@@ -272,7 +279,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy
@@ -313,7 +320,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
     depends_on:
       queue:
         condition: service_healthy
@@ -350,7 +357,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy
@@ -412,7 +419,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy
@@ -461,7 +468,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
     depends_on:
       queue:
         condition: service_healthy
@@ -505,7 +512,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
     depends_on:
       queue:
         condition: service_healthy
@@ -605,7 +612,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy
@@ -666,7 +673,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy
@@ -739,7 +746,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy
@@ -791,7 +798,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy
@@ -875,7 +882,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
 
   # ------------------------------------- processo de lote do onboarding (KAM-198)
   #
@@ -970,7 +977,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy
@@ -1027,7 +1034,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy
@@ -1066,7 +1073,7 @@ services:
       interval: 15s
       timeout: 10s
       retries: 10
-      start_period: 120s
+      start_period: 600s
     depends_on:
       postgres:
         condition: service_healthy
@@ -1107,7 +1114,7 @@ services:
       interval: 15s
       timeout: 10s
       retries: 10
-      start_period: 120s
+      start_period: 600s
     depends_on:
       postgres:
         condition: service_healthy
@@ -1227,7 +1234,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 20
-      start_period: 30s
+      start_period: 300s
 
   queue:
     image: ${KAMBA_QUEUE_IMAGE:-valkey/valkey:9.1.2-trixie@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd}
@@ -1256,7 +1263,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 20
-      start_period: 10s
+      start_period: 300s
 
   seaweedfs:
     image: chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
@@ -1299,7 +1306,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
-      start_period: 20s
+      start_period: 300s
 
   # =============================================================== operacao
   # KAM-225. O recolector do registo do PostgreSQL — `python -m
@@ -1363,7 +1370,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 60s
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy
@@ -1391,7 +1398,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 8
-      start_period: 30s
+      start_period: 300s
 
   # O Alertmanager (KAM-080). A razao de estar aqui com os **mesmos** `digest` e
   # `mem_limit` da producao e a do cabecalho deste ficheiro: *staging* existe
@@ -1417,7 +1424,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 8
-      start_period: 20s
+      start_period: 300s
 
   # ================================================= perfil `staging-obs`
   #
