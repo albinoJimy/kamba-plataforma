@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Pagamentos e Billing |
-| Versão | 1.22 |
+| Versão | 1.23 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` |
@@ -2457,8 +2457,8 @@ Escritas a 2026-12-01 sobre a `publico/main` em `b4a559e3`, para o fundador deci
 coordenação antes de haver resposta. As respostas estão em «Decisões do fundador», abaixo. Nada correu
 contra uma base nem contra a *sandbox*: são medições por leitura, e a única executada está marcada «corrida». As
 linhas citadas são as dessa ponta. Entre ela e a `f9c789c7`, base deste ramo, nada mudou em `services`,
-`packages`, `libs`, `db`, `contratos`, `registry` nem `docs/tecnica`. A integração da `80d5dde9` trouxe o KAM-283, que
-muda o AGR e ensaios de `db`, e nenhum dos ficheiros que mudou é citado aqui.
+`packages`, `libs`, `db`, `contratos`, `registry` nem `docs/tecnica`. A integração da `0b47a606` trouxe o
+KAM-282, o KAM-283 e o KAM-270, e nenhum dos ficheiros de código que mudaram é citado aqui.
 
 | Nome curto | Onde está |
 |---|---|
@@ -2802,7 +2802,7 @@ pagamentos sabe que o dono confirmou fica por decidir, com a 8.
 ### Verificação dos Critérios de Aceitação
 
 Oito caixas (5 critérios e 3 linhas de DoD), **oito marcadas**. Medido no ramo `feature/KAM-277-pagamento-proxypay`
-sobre a base `f9c789c7`, a 2026-12-01, e outra vez depois de integrar a `80d5dde9` (KAM-283). É um *spike* que desenha e não implementa.
+sobre a base `f9c789c7`, a 2026-12-01, e outra vez depois de integrar a `0b47a606`. É um *spike* que desenha e não implementa.
 
 | # | Critério | Estado | Evidência | Credor |
 |---|---|---|---|---|
@@ -2810,7 +2810,7 @@ sobre a base `f9c789c7`, a 2026-12-01, e outra vez depois de integrar a `80d5dde
 | 2 | O ProxyPay medido, com ficheiro e linha | **satisfeito** | «O que o ProxyPay faz, medido»: a ordem das chamadas, as seis falhas a meio (as duas do critério e quatro vizinhas), a expiração, a repetição do *callback* e o pagamento tardio. Por leitura; a *sandbox* não se tocou | **KAM-278** (a *sandbox*) |
 | 3 | As cinco versões do canon numa tabela e o que a decisão obriga a emendar | **satisfeito** | «As cinco versões do canon», com secção e linha, e a tabela «O que as recomendadas obrigam a emendar». O fundador autorizou as emendas dessa lista, e depois as três do `03` | — |
 | 4 | Nenhuma opção escolhida por este ticket; a resposta na secção «Decisões do fundador» | **satisfeito** | As nove linhas das perguntas, de 2026-12-01, e as duas da segunda resposta. O texto que foi ao fundador recomendava e não escolhia, e chegou-lhe pela coordenação | — |
-| 5 | Sem código; linters verdes | **satisfeito** | `git diff --name-only refs/remotes/publico/main` só lista `docs/` e `specs/`. O piso do `lint_bloco` fica em 104: mediram-se **209** emparelhados na árvore da integração, e `209 // 2` são 104. Os linters de documentação saem com 0 | — |
+| 5 | Sem código; linters verdes | **satisfeito** | `git diff --name-only refs/remotes/publico/main` só lista `docs/` e `specs/`. O piso do `lint_bloco` fica em 105: mediram-se **211** emparelhados na árvore da integração, e `211 // 2` são 105. Os linters de documentação saem com 0 | — |
 
 #### Definition of Done
 
@@ -2869,6 +2869,8 @@ Que um serviço de pagamentos em `staging` crie uma referência na *sandbox* do 
 - [ ] **A *sandbox* responde:** uma referência cria-se, aparece na consulta, e o *mock* de pagamento da *sandbox* produz o *callback* que fecha o passo. Sem chaves, este critério fica por marcar, com os ensaios contra um servidor local a cobrir a mecânica.
 - [ ] **As *flags* continuam desligadas por omissão**, e só a configuração de `staging` as liga.
 - [ ] **O papel de base do serviço** é o que o KAM-277 decidir. Uma mudança de privilégios pede vaga de migração.
+- [ ] **O comando que cria a conta em `teste_sandbox_ok` tem duas travas independentes**, como a semente de `dev`: a variável do ambiente e outra coisa que a variável não diga. Recusa antes de abrir ligação, com um ensaio por ambiente e um por trava. Sem ele, a linha (q) do ADR não entra. *(Decisão reversível da coordenação, pelo §4.2 do `../docs/adr/ADR-L013-ambiente-de-validacao.md`.)*
+- [ ] **O *compose* de `prod` não monta nem refere nenhum ficheiro de `staging` deste ticket** (a borda, as saídas e a configuração do serviço): um ensaio falha se nomear um deles, com canário. Se outro ticket já tiver criado o ensaio, este acrescenta os seus ficheiros. *(Decisão reversível da coordenação, pelo §4.2 do `../docs/adr/ADR-L013-ambiente-de-validacao.md`.)*
 - [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
 
 ### Detalhes Técnicos
@@ -2899,6 +2901,7 @@ Que um serviço de pagamentos em `staging` crie uma referência na *sandbox* do 
 - A repetição do *callback*.
 - A saída medida de dentro do contentor.
 - A *sandbox* real, quando houver chaves.
+- As duas travas do comando, e o *compose* de `prod` sem ficheiros de `staging`.
 
 ### Definition of Done
 
@@ -2972,4 +2975,5 @@ Testes: a assinatura, a repetição, a saída e a sandbox.
 | 1.19 | Novembro 2026 | **KAM-098 fecha as duas caixas do KAM-058 que eram dele.** O critério 2 passa a **satisfeito** com o fim-a-fim do CHR com um AGR espião (a subscrição da suspensão na revisão do off-boarding, e o efeito do CHR a esquecer o tenant), e o 7 com a exportação ensaiada a partir de um tenant suspenso. Sete dos oito critérios; o 3 continua parcial, com o KAM-078. | Equipa KAMBÁ |
 | 1.20 | Novembro 2026 | **Aresta recíproca, sem alteração de conteúdo:** o `Bloqueia` do KAM-055 ganha o **KAM-267** (EPIC-08), o pagamento no ambiente de dev. Número provisório: renumera-se na integração | Equipa KAMBÁ |
 | 1.21 | Dezembro 2026 | **KAM-277, KAM-278** acrescentados: a primeira onda do ambiente real, por decisão do fundador de 2026-12-01 (`staging` em k3s, sem simuladores). Não são entregues no mesmo PR. O `Bloqueia` do KAM-055 e do KAM-056 ganha a aresta recíproca. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
-| 1.22 | Dezembro 2026 | **KAM-277 entregue.** O bloco ganha as «Opções para o fundador», as nove «Decisões do fundador» de 2026-12-01 (as nove recomendadas: 1A, 2A, 3A, 4A, 5A, 6B, 7A, 8A, 9A), a segunda resposta dele (as duas migrações e mais três emendas ao `03`) e a «Verificação dos Critérios de Aceitação», com as oito caixas marcadas. O bloco do **KAM-278** ganha o que a decisão lhe dá e dois achados. Os dois credores por abrir (o papel antes de `prod` e a expiração automática) ficam escritos, sem número. Nenhum código muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
+| 1.22 | Dezembro 2026 | **KAM-270:** o bloco do KAM-278 ganha os ensaios do §4.2 do `../docs/adr/ADR-L013-ambiente-de-validacao.md` como critério (decisão reversível da coordenação). Nenhuma caixa muda de estado. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
+| 1.23 | Dezembro 2026 | **KAM-277 entregue.** O bloco ganha as «Opções para o fundador», as nove «Decisões do fundador» de 2026-12-01 (as nove recomendadas: 1A, 2A, 3A, 4A, 5A, 6B, 7A, 8A, 9A), a segunda resposta dele (as duas migrações e mais três emendas ao `03`) e a «Verificação dos Critérios de Aceitação», com as oito caixas marcadas. O bloco do **KAM-278** ganha o que a decisão lhe dá e dois achados. Os dois credores por abrir (o papel antes de `prod` e a expiração automática) ficam escritos, sem número. Nenhum código muda. | Equipa KAMBÁ |

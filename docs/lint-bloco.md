@@ -191,7 +191,7 @@ ela não existia, tendo-a. Vinte e seis eram `| CA | Estado | Evidência |`, que
 79**, e fez aparecer um oitavo bloco com divergência.
 
 Dois pisos: `MINIMO_DE_BLOCOS` (150) apanha um `glob` que deixe de casar;
-`MINIMO_DE_BLOCOS_MEDIDOS` (**104**) apanha o modo de falha mais perigoso deste
+`MINIMO_DE_BLOCOS_MEDIDOS` (**105**) apanha o modo de falha mais perigoso deste
 *lint* — uma mudança na forma do cabeçalho põe o emparelhamento a zero e a saída
 continua a dizer «0 achados». Abaixo de qualquer um deles o comando sai com **2**.
 
@@ -411,3 +411,5 @@ importações é mais longa do que parece.)
 | 1.21 | Novembro 2026 | **KAM-264: o piso sobe para 102, nas três superfícies.** Medido na árvore do ramo sobre a `main` em `4a12fad5`: **204** emparelhados (203 na `main`, mais a secção de verificação do KAM-264), e `204 // 2` são 102. O `lint.py` ganha a nota, o `mutacao.py` o literal, e a frase «Dois pisos» o número novo. | Equipa KAMBÁ |
 | 1.22 | Novembro 2026 | **KAM-266: o piso sobe para 103, nas três superfícies.** Medido na árvore da integração com a `main` em `cf14541e`: **206** emparelhados (205 na `main`, depois do KAM-265, mais a secção de verificação do KAM-266), e `206 // 2` são 103. O `lint.py` ganha a nota, o `mutacao.py` o literal, e a frase «Dois pisos» o número novo. | Equipa KAMBÁ |
 | 1.23 | Dezembro 2026 | **KAM-283: o piso sobe para 104, nas três superfícies.** Medido na árvore do ramo sobre a `main` em `f9c789c7`: **208** emparelhados (207 na `main`, mais a secção de verificação do KAM-283), e `208 // 2` são 104. O `lint.py` ganha a nota, o `mutacao.py` o literal, e a frase «Dois pisos» o número novo. | Equipa KAMBÁ |
+| 1.24 | Dezembro 2026 | **KAM-282: o piso fica em 104.** Medido na árvore da integração com a `main` em `80d5dde9`: **209** emparelhados (208 na `main`, depois do KAM-283, mais a secção de verificação do KAM-282), e `209 // 2` são 104. O `lint.py` ganha a nota; o literal e a frase «Dois pisos» não mudam. | Equipa KAMBÁ |
+| 1.25 | Dezembro 2026 | **KAM-270: o piso sobe para 105, nas três superfícies.** Medido na árvore da integração com a `main` em `b6f75876`: **210** emparelhados (209 na `main`, depois do KAM-282, mais a secção de verificação do KAM-270), e `210 // 2` são 105. O `lint.py` ganha a nota, o `mutacao.py` o literal, e a frase «Dois pisos» o número novo. | Equipa KAMBÁ |

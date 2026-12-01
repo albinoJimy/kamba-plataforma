@@ -3,8 +3,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | Infraestrutura — matriz de ambientes `dev` / `staging` / `prod` |
-| Versão | 1.1 |
-| Data | Novembro de 2026 |
+| Versão | 1.2 |
+| Data | Dezembro de 2026 |
 | Classificação | Documento de Referência — Interno; **verificado por máquina** |
 | Ticket | KAM-075 (EPIC-08) |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` §6 (a matriz), §4.4 (as formas de *compute*), §5.3 (portabilidade) |
@@ -176,6 +176,23 @@ onde declarar a excepção das três semanas, porque declará-la seria decidir q
 confirmação escrita pendente). É pergunta para quem conduzir o *spike* H3 e para
 o parecer jurídico, não para a infraestrutura.
 
+**Uma excepção escrita, e só uma, para o ambiente de validação (KAM-270).** O
+fundador autorizou-a a 2026-12-01, e o
+[`../docs/adr/ADR-L013-ambiente-de-validacao.md`](../docs/adr/ADR-L013-ambiente-de-validacao.md)
+§4.1 tem-na por extenso:
+
+- a loja é fictícia e o `dados.classe` **continua `synthetic`**; os únicos dados
+  pessoais são os de quem testa a compra com o próprio telemóvel, com
+  consentimento escrito guardado fora do repositório;
+- os volumes destroem-se no fim de cada campanha;
+- **se o ambiente estiver fora de Angola**, nenhuma campanha com telemóveis
+  verdadeiros corre antes de parecer, a não ser com o telemóvel do próprio
+  fundador e só com os dados dele. Ninguém confirmou a base legal disto: é risco
+  aceite pelo fundador, *(a confirmar por parecer)*. Qualquer outra pessoa espera.
+
+Isto **não** resolve a cláusula da semana 1–3 acima, que continua em aberto, e
+**não** vale para `prod`.
+
 ---
 
 ## 6. O que esta matriz **não** diz, e porquê
@@ -210,3 +227,4 @@ verificadas pelo `env_lint` como as outras.
 |---|---|---|---|
 | 1.0 | Novembro de 2026 | Emissão inicial, KAM-075. As sete linhas nomeadas pelo critério 1, com chave por linha e token canónico por célula, comparadas com `envs/*/env.yaml` pelo `tools/env_lint` no gate 2. A oitava linha do doc 09 §6 (Factura AGT) registada em §3 fora do conjunto verificado, com a razão e a divergência de contagem do critério declarada em §2.1. O `kamba_data_class` e as duas referências que a passagem a `real` exige em §5; o que a matriz não diz, e a razão (D1), em §6. | Equipa KAMBÁ |
 | 1.1 | Novembro de 2026 | KAM-259: §2.0 nova, o acesso de excepção em `staging` e `prod` pela conta `breakglass` e o portão que escreve `breakglass.open` e `breakglass.close` no `audit_log`. As sete linhas não mudam, e o `acesso.modo` de `staging` continua `equipa`. | Equipa KAMBÁ |
+| 1.2 | Dezembro de 2026 | KAM-270: o §5.1 ganha a excepção de quem testa a compra no ambiente de validação, autorizada pelo fundador a 2026-12-01 (`../docs/adr/ADR-L013-ambiente-de-validacao.md` §4.1). As sete linhas e os *tokens* não mudam, e o `dados.classe` de `staging` continua `synthetic`. | Equipa KAMBÁ |
