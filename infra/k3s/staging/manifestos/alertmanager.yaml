@@ -1,0 +1,108 @@
+# GERADO por `python -m k3s_staging gerar` do infra/compose/docker-compose.staging.yml
+# (KAM-272). Nao editar a mao: o ensaio do `tools/k3s_staging` compara-o com o gerado.
+apiVersion: "v1"
+kind: "List"
+items:
+  - apiVersion: "v1"
+    kind: "PersistentVolumeClaim"
+    metadata:
+      name: "alertmanager-data"
+      namespace: "kamba-staging"
+    spec:
+      accessModes:
+        - "ReadWriteOnce"
+      resources:
+        requests:
+          storage: "1Gi"
+  - apiVersion: "v1"
+    kind: "Service"
+    metadata:
+      name: "alertmanager"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "alertmanager"
+    spec:
+      clusterIP: "None"
+      selector:
+        app.kubernetes.io/name: "alertmanager"
+  - apiVersion: "apps/v1"
+    kind: "Deployment"
+    metadata:
+      name: "alertmanager"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "alertmanager"
+    spec:
+      replicas: 1
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: "alertmanager"
+      strategy:
+        type: "Recreate"
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: "alertmanager"
+            kamba/rede-ops: "sim"
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - name: "alertmanager"
+              image: "prom/alertmanager:v0.28.1@sha256:27c475db5fb156cab31d5c18a4251ac7ed567746a2483ff264516437a39b15ba"
+              imagePullPolicy: "IfNotPresent"
+              args:
+                - "--config.file=/etc/alertmanager/alertmanager.yml"
+                - "--storage.path=/alertmanager"
+                - "--web.listen-address=0.0.0.0:9093"
+              readinessProbe:
+                exec:
+                  command:
+                    - "/bin/sh"
+                    - "-c"
+                    - "wget -q -O /dev/null http://127.0.0.1:9093/-/healthy || exit 1"
+                failureThreshold: 8
+                periodSeconds: 15
+                timeoutSeconds: 5
+              resources:
+                limits:
+                  cpu: "250m"
+                  memory: "256Mi"
+                requests:
+                  cpu: "25m"
+                  memory: "256Mi"
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - "ALL"
+                readOnlyRootFilesystem: true
+                runAsGroup: 65534
+                runAsNonRoot: true
+                runAsUser: 65534
+                seccompProfile:
+                  type: "RuntimeDefault"
+              volumeMounts:
+                - mountPath: "/alertmanager"
+                  name: "alertmanager-data"
+                - mountPath: "/etc/alertmanager/alertmanager.yml"
+                  name: "ficheiros-0"
+                  readOnly: true
+                  subPath: "alertmanager.yml"
+          dnsPolicy: "None"
+          enableServiceLinks: false
+          securityContext:
+            fsGroup: 65534
+            runAsNonRoot: true
+            seccompProfile:
+              type: "RuntimeDefault"
+          volumes:
+            - name: "alertmanager-data"
+              persistentVolumeClaim:
+                claimName: "alertmanager-data"
+            - configMap:
+                items:
+                  - key: "0-alertmanager.yml"
+                    path: "alertmanager.yml"
+                name: "alertmanager-ficheiros"
+              name: "ficheiros-0"

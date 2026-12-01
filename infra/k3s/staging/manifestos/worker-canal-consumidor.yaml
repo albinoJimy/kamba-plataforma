@@ -1,0 +1,128 @@
+# GERADO por `python -m k3s_staging gerar` do infra/compose/docker-compose.staging.yml
+# (KAM-272). Nao editar a mao: o ensaio do `tools/k3s_staging` compara-o com o gerado.
+apiVersion: "v1"
+kind: "List"
+items:
+  - apiVersion: "v1"
+    kind: "Service"
+    metadata:
+      name: "worker-canal-consumidor"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "worker-canal-consumidor"
+    spec:
+      clusterIP: "None"
+      selector:
+        app.kubernetes.io/name: "worker-canal-consumidor"
+  - apiVersion: "apps/v1"
+    kind: "Deployment"
+    metadata:
+      name: "worker-canal-consumidor"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "worker-canal-consumidor"
+      annotations:
+        kamba/imagem: "services/worker-canal/Dockerfile"
+    spec:
+      replicas: 1
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: "worker-canal-consumidor"
+      strategy:
+        type: "Recreate"
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: "worker-canal-consumidor"
+            kamba/rede-app: "sim"
+            kamba/rede-data: "sim"
+            kamba/saida: "sim"
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - name: "worker-canal-consumidor"
+              imagePullPolicy: "IfNotPresent"
+              command:
+                - "/bin/sh"
+                - "/run/kamba/lancador.sh"
+                - "/usr/local/bin/docker-entrypoint.sh"
+              args:
+                - "node"
+                - "services/worker-canal/src/consumidor.ts"
+              env:
+                - name: "CONSUMIDOR_PORT"
+                  value: "3012"
+                - name: "HOST"
+                  value: "0.0.0.0"
+                - name: "HTTPS_PROXY"
+                  value: "http://proxy-saida:3128"
+                - name: "HTTP_PROXY"
+                  value: "http://proxy-saida:3128"
+                - name: "KAMBA_CONSUMER"
+                  value: "outbound"
+                - name: "KAMBA_ENV"
+                  value: "staging"
+                - name: "NODE_ENV"
+                  value: "production"
+                - name: "NODE_USE_ENV_PROXY"
+                  value: "1"
+                - name: "NO_PROXY"
+                  value: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,com,chatwoot,onboarding-web,worker-canal,prometheus,proxy-tls,langfuse,.internal"
+              readinessProbe:
+                exec:
+                  command:
+                    - "node"
+                    - "-e"
+                    - "fetch('http://127.0.0.1:3012/healthz') .then(r => process.exit(r.ok ? 0 : 1)) .catch(() => process.exit(1))"
+                failureThreshold: 6
+                periodSeconds: 10
+                timeoutSeconds: 5
+              resources:
+                limits:
+                  cpu: "250m"
+                  memory: "192Mi"
+                requests:
+                  cpu: "25m"
+                  memory: "192Mi"
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - "ALL"
+                readOnlyRootFilesystem: true
+                runAsGroup: 1000
+                runAsNonRoot: true
+                runAsUser: 1000
+                seccompProfile:
+                  type: "RuntimeDefault"
+              volumeMounts:
+                - mountPath: "/tmp"
+                  name: "memoria-0"
+                - mountPath: "/run/kamba"
+                  name: "segredos"
+                  readOnly: true
+          dnsPolicy: "None"
+          enableServiceLinks: false
+          securityContext:
+            fsGroup: 1000
+            runAsNonRoot: true
+            seccompProfile:
+              type: "RuntimeDefault"
+          volumes:
+            - emptyDir:
+                medium: "Memory"
+                sizeLimit: "64Mi"
+              name: "memoria-0"
+            - name: "segredos"
+              projected:
+                defaultMode: 288
+                sources:
+                  - secret:
+                      name: "worker-canal-consumidor-segredos"
+                  - configMap:
+                      name: "lancador"
+            - configMap:
+                name: "base-preparada"
+                optional: false
+              name: "base"

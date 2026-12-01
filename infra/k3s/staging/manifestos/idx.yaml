@@ -1,0 +1,119 @@
+# GERADO por `python -m k3s_staging gerar` do infra/compose/docker-compose.staging.yml
+# (KAM-272). Nao editar a mao: o ensaio do `tools/k3s_staging` compara-o com o gerado.
+apiVersion: "v1"
+kind: "List"
+items:
+  - apiVersion: "v1"
+    kind: "Service"
+    metadata:
+      name: "idx"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "idx"
+    spec:
+      clusterIP: "None"
+      selector:
+        app.kubernetes.io/name: "idx"
+  - apiVersion: "apps/v1"
+    kind: "Deployment"
+    metadata:
+      name: "idx"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "idx"
+      annotations:
+        kamba/imagem: "services/agr/Dockerfile"
+    spec:
+      replicas: 1
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: "idx"
+      strategy:
+        type: "Recreate"
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: "idx"
+            kamba/rede-app: "sim"
+            kamba/rede-data: "sim"
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - name: "idx"
+              imagePullPolicy: "IfNotPresent"
+              command:
+                - "/bin/sh"
+                - "/run/kamba/lancador.sh"
+              args:
+                - "python"
+                - "-m"
+                - "kamba_core.idx"
+              env:
+                - name: "HOST"
+                  value: "0.0.0.0"
+                - name: "IDX_PORT"
+                  value: "8061"
+                - name: "KAMBA_DB_HOST"
+                  value: "postgres"
+                - name: "KAMBA_DB_PORT"
+                  value: "5432"
+                - name: "KAMBA_ENV"
+                  value: "staging"
+              readinessProbe:
+                exec:
+                  command:
+                    - "python"
+                    - "-c"
+                    - "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen( 'http://127.0.0.1:8061/healthz', timeout=4).status == 200 else 1)"
+                failureThreshold: 6
+                periodSeconds: 10
+                timeoutSeconds: 5
+              resources:
+                limits:
+                  cpu: "250m"
+                  memory: "192Mi"
+                requests:
+                  cpu: "25m"
+                  memory: "192Mi"
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - "ALL"
+                readOnlyRootFilesystem: true
+                runAsGroup: 65534
+                runAsNonRoot: true
+                runAsUser: 65534
+                seccompProfile:
+                  type: "RuntimeDefault"
+              volumeMounts:
+                - mountPath: "/tmp"
+                  name: "memoria-0"
+                - mountPath: "/run/kamba"
+                  name: "segredos"
+                  readOnly: true
+          dnsPolicy: "None"
+          enableServiceLinks: false
+          securityContext:
+            fsGroup: 65534
+            runAsNonRoot: true
+            seccompProfile:
+              type: "RuntimeDefault"
+          volumes:
+            - emptyDir:
+                medium: "Memory"
+                sizeLimit: "64Mi"
+              name: "memoria-0"
+            - name: "segredos"
+              projected:
+                defaultMode: 288
+                sources:
+                  - secret:
+                      name: "idx-segredos"
+                  - configMap:
+                      name: "lancador"
+            - configMap:
+                name: "base-preparada"
+                optional: false
+              name: "base"

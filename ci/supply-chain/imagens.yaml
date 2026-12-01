@@ -154,6 +154,21 @@ imagens:
       testes locais, em tmpfs, sem dados reais. Em falta: SBOM por imagem e
       varrimento das camadas (KAM-078).
 
+  # KAM-272. O resolvedor de nomes do espaco da pilha no cluster: so os nomes do
+  # cluster, e nenhum de fora. E a imagem que o k3s v1.37.2+k3s1 ja traz.
+  - nome: rancher/mirrored-coredns-coredns
+    etiqueta: "1.14.7"
+    digest: "sha256:7efd3c635b03efd68c4e8398fc45f0d993d0e9ab016f72c1cefb0fd6d01aa286"
+    lido_em: "2026-12-01"
+    lido_de: "API do Docker Hub, /v2/repositories/rancher/mirrored-coredns-coredns/tags/1.14.7 (digest do indice); a etiqueta e a do k3s-images.txt da versao v1.37.2+k3s1"
+    componentes:
+      - coredns
+    cosign: por_apurar
+    cosign_razao: >-
+      Nao se apurou se o espelho da Rancher publica assinatura cosign para esta
+      imagem. Compensacao em vigor: digest fixado, e so corre no ambiente de
+      validacao, sem dados reais. Em falta: SBOM por imagem (KAM-078).
+
   # KAM-030. O proxy LiteLLM: unico caminho para modelos (ADR-005), e o
   # componente que o `E4` §2.7 chama «o de maior superficie de ataque do stack».
   #

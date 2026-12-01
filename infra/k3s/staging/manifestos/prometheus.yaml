@@ -1,0 +1,127 @@
+# GERADO por `python -m k3s_staging gerar` do infra/compose/docker-compose.staging.yml
+# (KAM-272). Nao editar a mao: o ensaio do `tools/k3s_staging` compara-o com o gerado.
+apiVersion: "v1"
+kind: "List"
+items:
+  - apiVersion: "v1"
+    kind: "PersistentVolumeClaim"
+    metadata:
+      name: "prometheus-data"
+      namespace: "kamba-staging"
+    spec:
+      accessModes:
+        - "ReadWriteOnce"
+      resources:
+        requests:
+          storage: "10Gi"
+  - apiVersion: "v1"
+    kind: "Service"
+    metadata:
+      name: "prometheus"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "prometheus"
+    spec:
+      clusterIP: "None"
+      selector:
+        app.kubernetes.io/name: "prometheus"
+  - apiVersion: "apps/v1"
+    kind: "Deployment"
+    metadata:
+      name: "prometheus"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "prometheus"
+    spec:
+      replicas: 1
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: "prometheus"
+      strategy:
+        type: "Recreate"
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: "prometheus"
+            kamba/rede-ops: "sim"
+            kamba/rede-app: "sim"
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - name: "prometheus"
+              image: "prom/prometheus:v3.7.3@sha256:49214755b6153f90a597adcbff0252cc61069f8ab69ce8411285cd4a560e8038"
+              imagePullPolicy: "IfNotPresent"
+              args:
+                - "--config.file=/etc/prometheus/prometheus.yml"
+                - "--storage.tsdb.path=/prometheus"
+                - "--storage.tsdb.retention.time=31d"
+                - "--web.listen-address=127.0.0.1:9090"
+              readinessProbe:
+                exec:
+                  command:
+                    - "/bin/sh"
+                    - "-c"
+                    - "wget -q -O /dev/null http://127.0.0.1:9090/-/healthy || exit 1"
+                failureThreshold: 8
+                periodSeconds: 15
+                timeoutSeconds: 5
+              resources:
+                limits:
+                  cpu: "500m"
+                  memory: "1024Mi"
+                requests:
+                  cpu: "50m"
+                  memory: "1024Mi"
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - "ALL"
+                readOnlyRootFilesystem: true
+                runAsGroup: 65534
+                runAsNonRoot: true
+                runAsUser: 65534
+                seccompProfile:
+                  type: "RuntimeDefault"
+              volumeMounts:
+                - mountPath: "/prometheus"
+                  name: "prometheus-data"
+                - mountPath: "/etc/prometheus/prometheus.yml"
+                  name: "ficheiros-0"
+                  readOnly: true
+                  subPath: "prometheus.yml"
+                - mountPath: "/etc/prometheus/regras"
+                  name: "ficheiros-1"
+                  readOnly: true
+          dnsPolicy: "None"
+          enableServiceLinks: false
+          securityContext:
+            fsGroup: 65534
+            runAsNonRoot: true
+            seccompProfile:
+              type: "RuntimeDefault"
+          volumes:
+            - name: "prometheus-data"
+              persistentVolumeClaim:
+                claimName: "prometheus-data"
+            - configMap:
+                items:
+                  - key: "0-prometheus.yml"
+                    path: "prometheus.yml"
+                name: "prometheus-ficheiros"
+              name: "ficheiros-0"
+            - configMap:
+                items:
+                  - key: "1-kamba-manutencao.yml"
+                    path: "kamba-manutencao.yml"
+                  - key: "1-kamba-offboarding.yml"
+                    path: "kamba-offboarding.yml"
+                  - key: "1-kamba-slo.yml"
+                    path: "kamba-slo.yml"
+                  - key: "1-kamba-trust.yml"
+                    path: "kamba-trust.yml"
+                  - key: "1-kamba.yml"
+                    path: "kamba.yml"
+                name: "prometheus-ficheiros"
+              name: "ficheiros-1"

@@ -1,0 +1,144 @@
+"""O leitor do compose, o YAML dos manifestos e o gerador (KAM-272)."""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+from k3s_staging import cli, fonte, gerar, yaml_estrito
+from supply_chain import arvore_yaml
+
+RAIZ = Path(__file__).resolve().parents[3]
+
+
+def correr(*args: str) -> tuple[int, str]:
+    saida, erro = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(saida), contextlib.redirect_stderr(erro):
+        codigo = cli.main(list(args))
+    return codigo, saida.getvalue() + erro.getvalue()
+
+
+class TestYaml(unittest.TestCase):
+    def test_ida_e_volta(self):
+        valor = {
+            "a": [{"b": 1, "c": [True, None, "x: y # z"]}, "- n", {"d": {}}, []], "0-x.sh": 'uma "aspa"\ne linha',
+            "kamba/rede-app": "sim",
+        }
+        self.assertEqual(yaml_estrito.ler(yaml_estrito.escrever(valor, "cabeca\n\nduas")), valor)
+
+    def test_recusa_outra_forma(self):
+        for texto in (
+            "", "a: &x 1", "a: nu", "a: {b: 1}", "a:\n", "a:\n    b: 1", "a: 1\na: 2", "a: 1\n  b: 2", "- a\nb: 1", "? x",
+        ):
+            with self.subTest(texto), self.assertRaises(yaml_estrito.YamlRecusado):
+                yaml_estrito.ler(texto)
+        with self.assertRaises(yaml_estrito.YamlRecusado):
+            yaml_estrito.escrever("x")
+
+    def test_o_supply_chain_le_cada_imagem(self):
+        """Uma `image:` que o leitor do gate nao visse ficava por conferir."""
+        for ficheiro in sorted((RAIZ / gerar.MANIFESTOS).glob("*.yaml")):
+            texto = ficheiro.read_text(encoding="utf-8")
+            vistas = [n.texto() for n in arvore_yaml.ler(texto).todos() if n.chave == "image"]
+            self.assertEqual(len(vistas), texto.count("image: "), ficheiro.name)
+            for imagem in vistas:
+                self.assertRegex(imagem, r"@sha256:[0-9a-f]{64}$")
+
+
+class TestFonte(unittest.TestCase):
+    def test_le_o_que_o_compose_diz(self):
+        servicos = fonte.ler(RAIZ)
+        self.assertEqual((servicos["queue"].uid, servicos["queue"].gid), (999, 1000))
+        self.assertEqual(servicos["registo-pg"].grupos, (999,))
+        self.assertEqual(servicos["onboarding-provisionamento"].memoria_mib, 54)
+        self.assertEqual(servicos["gwy"].comando, ("node", "services/gwy/src/server.ts"))
+        self.assertEqual(servicos["gwy"].entrada[:2], fonte.LANCADOR)
+        self.assertEqual(servicos["proxy-tls"].porta_publica, 8443)
+        self.assertEqual(servicos["chatwoot"].tmpfs[1], ("/app/tmp", "256Mi"))
+        self.assertIn('requirepass "${KAMBA_SECRET_QUEUE_PASSWORD}"\nFIM', servicos["queue"].comando[2])
+        self.assertNotIn("\n", servicos["gwy"].sonda[2])
+        self.assertIn("KAMBA_QUEUE_URL", servicos["gwy"].do_deploy)
+        self.assertEqual(servicos["gwy"].literais["KAMBA_AMBIENTE"], "staging")
+
+    def test_a_entrada_que_prod_nao_lanca(self):
+        """A do `gwy` e a dos outros Node, e a do `registo-pg` a dos outros da imagem do AGR."""
+        prod = fonte.entradas_de_prod(RAIZ)
+        self.assertEqual({prod["com"], prod["worker-canal-entrada"]}, {fonte.ENTRADAS["gwy"]})
+        self.assertEqual({prod["idx"], prod["offboarding-dados"]}, {fonte.ENTRADAS["registo-pg"]})
+
+    def test_uma_forma_nova_levanta(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            raiz = Path(pasta)
+            for c in (fonte.COMPOSE, fonte.PROD, fonte.LISTA):
+                (raiz / c).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(RAIZ / c, raiz / c)
+            shutil.copytree(RAIZ / "services/gwy", raiz / "services/gwy", ignore=shutil.ignore_patterns("node_modules"))
+            for servico in ("com", "onboarding-web", "agr", "worker-canal"):
+                (raiz / "services" / servico).mkdir()
+                shutil.copy(RAIZ / f"services/{servico}/Dockerfile", raiz / f"services/{servico}/Dockerfile")
+            alvo = raiz / fonte.COMPOSE
+            original = alvo.read_text(encoding="utf-8")
+            fonte.ler(raiz)
+            for antes, depois in (
+                ("    user: \"1000:1000\"\n", "    user: \"1000:1000\"\n    privileged: true\n"),
+                ('      - "443:8443"', '      - "80:8080"'),
+                ("    mem_limit: 512m", "    mem_limit: 1t"),
+                ('  user: "node"', '  user: "outro"'),
+                ('      test: ["CMD", "wget"', '      test: ["NONE", "wget"'),
+                ("      - ./staging/Caddyfile:/etc/caddy/Caddyfile:ro", "      - ./staging/Caddyfile:/etc/caddy/Caddyfile:z"),
+            ):
+                self.assertIn(antes, original)
+                alvo.write_text(original.replace(antes, depois, 1), encoding="utf-8")
+                with self.subTest(depois), self.assertRaises((fonte.FormaDesconhecida, KeyError)):
+                    fonte.ler(raiz)
+
+
+class TestGerar(unittest.TestCase):
+    def test_os_versionados_sao_os_gerados(self):
+        self.assertEqual(gerar.gerar(RAIZ, escrever=False), [])
+        self.assertEqual(correr("--root", str(RAIZ), "gerar", "--verificar")[0], 0)
+        self.assertEqual(correr("--root", str(RAIZ), "check"), (0, "k3s_staging: conforme\n"))
+
+    def test_a_borda_do_cluster_e_a_do_compose_mais_a_confianca(self):
+        borda = (RAIZ / gerar.BORDA).read_text(encoding="utf-8")
+        compose = (RAIZ / "infra/compose/staging/Caddyfile").read_text(encoding="utf-8")
+        self.assertEqual(borda.count(gerar.CONFIANCA), 1)
+        self.assertEqual(borda.replace(gerar.CONFIANCA, "").partition("#\n")[2], compose)
+
+    def test_as_diferencas_sao_as_da_lista(self):
+        """O que o manifesto diz diferente do compose e o que esta em duas tabelas, e mais nada."""
+        self.assertEqual(set(gerar.COMANDOS), {("prometheus", "--storage.tsdb.retention.time=15d")})
+        self.assertEqual(set(gerar.AMBIENTE), {("onboarding-web", "ONBOARDING_PROXIES_DE_CONFIANCA")})
+        self.assertEqual(set(gerar.TROCADOS), {"./envoy/envoy.yaml", "./staging/Caddyfile"})
+
+    def test_o_resolvedor_so_conhece_o_cluster(self):
+        self.assertNotIn("forward", gerar.COREFILE)
+        self.assertIn(f"namespaces {gerar.ESPACO}\n", gerar.COREFILE)
+        self.assertIn("rcode NXDOMAIN", gerar.COREFILE)
+
+    def test_gerar_escreve_e_apaga_o_que_sobra(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            raiz = Path(pasta)
+            for c in ("infra", "services", "ci", "llm"):
+                shutil.copytree(RAIZ / c, raiz / c, ignore=shutil.ignore_patterns(
+                    "node_modules", "dist", "src", "tests", "__pycache__", "coverage", "x11", "release"))
+            alvo = raiz / gerar.MANIFESTOS / "gwy.yaml"
+            alvo.write_text("a: 1\n", encoding="utf-8")
+            (raiz / gerar.MANIFESTOS / "a-mais.yaml").write_text("a: 1\n", encoding="utf-8")
+            esperado = [f"{gerar.MANIFESTOS}/gwy.yaml", f"{gerar.MANIFESTOS}/a-mais.yaml"]
+            self.assertEqual(gerar.gerar(raiz, escrever=False), esperado)
+            self.assertEqual(correr("--root", pasta, "gerar", "--verificar")[0], 1)
+            self.assertEqual(
+                correr("--root", pasta, "check"), (2, "k3s_staging: a-mais.yaml: um objecto sem tipo ou sem nome\n")
+            )
+            self.assertEqual(correr("--root", pasta, "gerar")[0], 0)
+            self.assertEqual(gerar.gerar(raiz, escrever=False), [])
+            self.assertFalse((raiz / gerar.MANIFESTOS / "a-mais.yaml").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

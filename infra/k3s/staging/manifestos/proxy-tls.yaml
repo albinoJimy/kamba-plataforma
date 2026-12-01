@@ -1,0 +1,117 @@
+# GERADO por `python -m k3s_staging gerar` do infra/compose/docker-compose.staging.yml
+# (KAM-272). Nao editar a mao: o ensaio do `tools/k3s_staging` compara-o com o gerado.
+apiVersion: "v1"
+kind: "List"
+items:
+  - apiVersion: "v1"
+    kind: "Service"
+    metadata:
+      name: "proxy-tls"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "proxy-tls"
+    spec:
+      selector:
+        app.kubernetes.io/name: "proxy-tls"
+      ports:
+        - name: "entrada"
+          port: 8443
+          protocol: "TCP"
+          targetPort: 8443
+  - apiVersion: "apps/v1"
+    kind: "Deployment"
+    metadata:
+      name: "proxy-tls"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "proxy-tls"
+    spec:
+      replicas: 1
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: "proxy-tls"
+      strategy:
+        type: "Recreate"
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: "proxy-tls"
+            kamba/rede-app: "sim"
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - name: "proxy-tls"
+              image: "caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d"
+              imagePullPolicy: "IfNotPresent"
+              ports:
+                - containerPort: 8443
+                  name: "entrada"
+              readinessProbe:
+                exec:
+                  command:
+                    - "wget"
+                    - "-q"
+                    - "-O"
+                    - "-"
+                    - "http://127.0.0.1:2019/config/"
+                failureThreshold: 6
+                periodSeconds: 10
+                timeoutSeconds: 5
+              resources:
+                limits:
+                  cpu: "500m"
+                  memory: "512Mi"
+                requests:
+                  cpu: "50m"
+                  memory: "512Mi"
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - "ALL"
+                  add:
+                    - "NET_BIND_SERVICE"
+                readOnlyRootFilesystem: true
+                runAsGroup: 1000
+                runAsNonRoot: true
+                runAsUser: 1000
+                seccompProfile:
+                  type: "RuntimeDefault"
+              volumeMounts:
+                - mountPath: "/tmp"
+                  name: "memoria-0"
+                - mountPath: "/data"
+                  name: "memoria-1"
+                - mountPath: "/config"
+                  name: "memoria-2"
+                - mountPath: "/etc/caddy/Caddyfile"
+                  name: "ficheiros-0"
+                  readOnly: true
+                  subPath: "Caddyfile"
+          dnsPolicy: "None"
+          enableServiceLinks: false
+          securityContext:
+            fsGroup: 1000
+            runAsNonRoot: true
+            seccompProfile:
+              type: "RuntimeDefault"
+          volumes:
+            - emptyDir:
+                medium: "Memory"
+                sizeLimit: "32Mi"
+              name: "memoria-0"
+            - emptyDir:
+                medium: "Memory"
+                sizeLimit: "32Mi"
+              name: "memoria-1"
+            - emptyDir:
+                medium: "Memory"
+                sizeLimit: "16Mi"
+              name: "memoria-2"
+            - configMap:
+                items:
+                  - key: "0-Caddyfile"
+                    path: "Caddyfile"
+                name: "proxy-tls-ficheiros"
+              name: "ficheiros-0"

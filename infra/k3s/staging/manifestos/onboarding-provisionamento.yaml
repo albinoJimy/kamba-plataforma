@@ -1,0 +1,119 @@
+# GERADO por `python -m k3s_staging gerar` do infra/compose/docker-compose.staging.yml
+# (KAM-272). Nao editar a mao: o ensaio do `tools/k3s_staging` compara-o com o gerado.
+apiVersion: "v1"
+kind: "List"
+items:
+  - apiVersion: "v1"
+    kind: "Service"
+    metadata:
+      name: "onboarding-provisionamento"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "onboarding-provisionamento"
+    spec:
+      clusterIP: "None"
+      selector:
+        app.kubernetes.io/name: "onboarding-provisionamento"
+  - apiVersion: "apps/v1"
+    kind: "Deployment"
+    metadata:
+      name: "onboarding-provisionamento"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "onboarding-provisionamento"
+      annotations:
+        kamba/imagem: "services/onboarding-web/Dockerfile"
+    spec:
+      replicas: 1
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: "onboarding-provisionamento"
+      strategy:
+        type: "Recreate"
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: "onboarding-provisionamento"
+            kamba/rede-app: "sim"
+            kamba/rede-data: "sim"
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - name: "onboarding-provisionamento"
+              imagePullPolicy: "IfNotPresent"
+              command:
+                - "/bin/sh"
+                - "/run/kamba/lancador.sh"
+                - "/usr/local/bin/docker-entrypoint.sh"
+              args:
+                - "node"
+                - "services/onboarding-web/dist/provisionamento.js"
+              env:
+                - name: "HOST"
+                  value: "0.0.0.0"
+                - name: "KAMBA_ENV"
+                  value: "staging"
+                - name: "NODE_ENV"
+                  value: "production"
+                - name: "NODE_OPTIONS"
+                  value: "--max-semi-space-size=1 --max-old-space-size=24"
+                - name: "PROVISIONAMENTO_PORT"
+                  value: "3015"
+              readinessProbe:
+                exec:
+                  command:
+                    - "bash"
+                    - "-c"
+                    - "{ printf 'GET /healthz HTTP/1.0\\r\\n\\r\\n' >&3 && head -c 12 <&3; } 3<>/dev/tcp/127.0.0.1/3015 | grep -q '^HTTP/1\\.[01] 200'"
+                failureThreshold: 6
+                periodSeconds: 10
+                timeoutSeconds: 5
+              resources:
+                limits:
+                  cpu: "250m"
+                  memory: "54Mi"
+                requests:
+                  cpu: "25m"
+                  memory: "54Mi"
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - "ALL"
+                readOnlyRootFilesystem: true
+                runAsGroup: 1000
+                runAsNonRoot: true
+                runAsUser: 1000
+                seccompProfile:
+                  type: "RuntimeDefault"
+              volumeMounts:
+                - mountPath: "/tmp"
+                  name: "memoria-0"
+                - mountPath: "/run/kamba"
+                  name: "segredos"
+                  readOnly: true
+          dnsPolicy: "None"
+          enableServiceLinks: false
+          securityContext:
+            fsGroup: 1000
+            runAsNonRoot: true
+            seccompProfile:
+              type: "RuntimeDefault"
+          volumes:
+            - emptyDir:
+                medium: "Memory"
+                sizeLimit: "64Mi"
+              name: "memoria-0"
+            - name: "segredos"
+              projected:
+                defaultMode: 288
+                sources:
+                  - secret:
+                      name: "onboarding-provisionamento-segredos"
+                  - configMap:
+                      name: "lancador"
+            - configMap:
+                name: "base-preparada"
+                optional: false
+              name: "base"

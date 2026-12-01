@@ -1,0 +1,544 @@
+"""Os manifestos versionados, gerados do `docker-compose.staging.yml`.
+
+    python -m k3s_staging --root .. gerar              escreve
+    python -m k3s_staging --root .. gerar --verificar  compara, e falha se divergir
+
+Tres coisas **nao** estao no ficheiro versionado, e poe-as o `aplicar`:
+
+* a `image:` das imagens nossas, porque o endereco do registo nao se versiona e o
+  `supply_chain` recusa uma imagem sem *digest*. Fica a anotacao com o Dockerfile;
+* o endereco do resolvedor de nomes do espaco, que so existe depois de criado;
+* o conteudo dos `ConfigMap` (os ficheiros do repositorio) e dos `Secret` (os
+  valores do cofre). Nenhum valor passa por um ficheiro versionado.
+"""
+
+from __future__ import annotations
+
+import tempfile
+from pathlib import Path, PurePosixPath
+
+from compose_prod import envoy
+from compose_prod import lint as compose_lint
+from compose_prod import segredos
+from kamba_yaml import load_file
+
+from . import fonte, yaml_estrito
+
+PASTA = "infra/k3s/staging"
+MANIFESTOS = f"{PASTA}/manifestos"
+SAIDAS = f"{PASTA}/saidas.yaml"
+ENVOY = f"{PASTA}/envoy.yaml"
+BORDA = f"{PASTA}/Caddyfile"
+LANCADOR = "infra/compose/lancador/lancador.sh"
+ESPACO = "kamba-staging"
+
+#: As etiquetas e as anotacoes dos objectos.
+NOME = "app.kubernetes.io/name"
+REDE = "kamba/rede-"
+SAIDA = "kamba/saida"
+ORIGEM = "kamba/imagem"
+GATILHO = "base"
+
+PROXY = "proxy-saida"
+BORDA_SERVICO = "proxy-tls"
+DNS = "dns"
+#: Os que guardam estado: sobem antes do passo da base, e nao esperam por ele.
+ESTADO = ("postgres", "queue", "seaweedfs")
+#: O `ConfigMap` que so existe quando o passo da base acabou bem.
+MARCA = "base-preparada"
+
+#: Os ficheiros que o compose monta e que o cluster troca por um proprio.
+TROCADOS = {"./envoy/envoy.yaml": ENVOY, "./staging/Caddyfile": BORDA}
+
+#: O que o manifesto diz diferente do compose, e porque. Mais nada.
+COMANDOS = {
+    # Linha (v) do ADR-L013: o manifesto toma o valor de `prod`.
+    ("prometheus", "--storage.tsdb.retention.time=15d"): "--storage.tsdb.retention.time=31d",
+}
+AMBIENTE = {
+    # A frente do `proxy-tls` ha o Traefik do cluster (KAM-271): sao dois saltos.
+    ("onboarding-web", "ONBOARDING_PROXIES_DE_CONFIANCA"): ("1", "2"),
+}
+
+#: O tamanho de cada volume. *Proposta*, sem medicao.
+VOLUMES = {
+    "postgres-data": "20Gi", "postgres-log": "2Gi", "queue-data": "2Gi",
+    "seaweedfs-data": "20Gi", "prometheus-data": "10Gi", "alertmanager-data": "1Gi",
+}
+
+DNS_IMAGEM = (
+    "rancher/mirrored-coredns-coredns:1.14.7"
+    "@sha256:7efd3c635b03efd68c4e8398fc45f0d993d0e9ab016f72c1cefb0fd6d01aa286"
+)
+COREFILE = """\
+cluster.local:1053 {
+    errors
+    health :8080
+    ready :8181
+    kubernetes cluster.local {
+        namespaces kamba-staging
+    }
+}
+.:1053 {
+    errors
+    template ANY ANY {
+        rcode NXDOMAIN
+    }
+}
+"""
+
+_CABECALHO = """\
+GERADO por `python -m k3s_staging gerar` do infra/compose/docker-compose.staging.yml
+(KAM-272). Nao editar a mao: o ensaio do `tools/k3s_staging` compara-o com o gerado."""
+
+_CABECALHO_DO_ENVOY = """\
+# Proxy de saida do ambiente de validacao — KAM-272, linha (e) do ADR-L013.
+#
+# FICHEIRO GERADO de `infra/k3s/staging/saidas.yaml` por `python -m k3s_staging gerar`.
+# O de `prod` e o `infra/compose/envoy/envoy.yaml`, que nao muda por causa deste.
+"""
+
+
+def endurecimento(uid: int, gid: int, acrescenta: tuple[str, ...] = ()) -> dict:
+    """O `securityContext` de qualquer contentor deste espaco."""
+    return {
+        "allowPrivilegeEscalation": False,
+        "capabilities": {"drop": ["ALL"]} | ({"add": list(acrescenta)} if acrescenta else {}),
+        "readOnlyRootFilesystem": True,
+        "runAsGroup": gid,
+        "runAsNonRoot": True,
+        "runAsUser": uid,
+        "seccompProfile": {"type": "RuntimeDefault"},
+    }
+
+
+def do_pod(gid: int) -> dict:
+    return {"fsGroup": gid, "runAsNonRoot": True, "seccompProfile": {"type": "RuntimeDefault"}}
+
+
+def recursos(memoria_mib: int, cpus: str) -> dict:
+    # O pedido de memoria e o limite: o no nao promete memoria que nao tem. O do CPU
+    # e um decimo (*proposta*): o `cpus` do compose e um tecto e nao uma reserva.
+    mili = round(float(cpus) * 1000)
+    return {
+        "limits": {"cpu": f"{mili}m", "memory": f"{memoria_mib}Mi"},
+        "requests": {"cpu": f"{max(mili // 10, 10)}m", "memory": f"{memoria_mib}Mi"},
+    }
+
+
+def etiquetas(nome: str, redes: tuple[str, ...], sai: bool) -> dict[str, str]:
+    """`edge` nao tem etiqueta: era a rede da rota para fora, que aqui e politica propria."""
+    dentro = () if nome == PROXY else redes
+    return (
+        {NOME: nome}
+        | {f"{REDE}{r}": "sim" for r in dentro if r != "edge"}
+        | ({SAIDA: "sim"} if sai else {})
+    )
+
+
+def ficheiros_de(raiz: Path, servico: fonte.Servico) -> list[tuple[str, dict[str, str], str, bool]]:
+    """(caminho no contentor, {chave do ConfigMap: ficheiro do repositorio}, nome do volume, e pasta)."""
+    resultado = []
+    for indice, (origem, destino, _) in enumerate(servico.volumes):
+        if not origem.startswith("."):
+            continue
+        caminho = TROCADOS.get(origem) or relativo(origem)
+        alvo = raiz / caminho
+        if alvo.is_dir():
+            chaves = {
+                f"{indice}-{f.name}": f"{caminho}/{f.name}" for f in sorted(alvo.iterdir()) if f.is_file()
+            }
+            resultado.append((destino, chaves, f"ficheiros-{indice}", True))
+        else:
+            resultado.append((destino, {f"{indice}-{alvo.name}": caminho}, f"ficheiros-{indice}", False))
+    return resultado
+
+
+def relativo(origem: str) -> str:
+    partes: list[str] = []
+    for parte in (*PurePosixPath(fonte.BASE_DO_COMPOSE).parts, *PurePosixPath(origem).parts):
+        if parte == "..":
+            partes.pop()
+        elif parte != ".":
+            partes.append(parte)
+    return "/".join(partes)
+
+
+def montagem_dos_segredos(nome: str) -> tuple[dict, dict]:
+    """(volume, montagem): o ficheiro do Secret e o lancador de `prod`, no mesmo sitio de la."""
+    pasta = str(PurePosixPath(segredos.FICHEIRO_NO_CONTENTOR).parent)
+    volume = {
+        "name": "segredos",
+        "projected": {
+            "defaultMode": 0o440,
+            "sources": [
+                {"secret": {"name": f"{nome}-segredos"}},
+                {"configMap": {"name": "lancador"}},
+            ],
+        },
+    }
+    return volume, {"mountPath": pasta, "name": "segredos", "readOnly": True}
+
+
+def memoria(nome: str, caminho: str, tamanho: str | None) -> tuple[dict, dict]:
+    volume = {"emptyDir": {"medium": "Memory"} | ({"sizeLimit": tamanho} if tamanho else {}), "name": nome}
+    return volume, {"mountPath": caminho, "name": nome}
+
+
+def _sonda(servico: fonte.Servico) -> dict:
+    comando = ["/bin/sh", "-c", *servico.sonda] if servico.sonda_em_shell else list(servico.sonda)
+    if servico.com_lancador and servico.sonda_em_shell:
+        # O `exec` da sonda nao herda o ambiente do PID 1: o lancador da-lho, como em `prod`.
+        comando = [*fonte.LANCADOR, *comando]
+    return {
+        "exec": {"command": comando},
+        "failureThreshold": servico.sonda_tempos["retries"],
+        "periodSeconds": servico.sonda_tempos["interval"],
+        "timeoutSeconds": servico.sonda_tempos["timeout"],
+    }
+
+
+def espera_pela_base(servico: fonte.Servico) -> bool:
+    return "data" in servico.redes and servico.nome not in ESTADO
+
+
+def pod(raiz: Path, servico: fonte.Servico, sai: bool) -> dict:
+    volumes: list[dict] = []
+    montagens: list[dict] = []
+
+    def montar(par: tuple[dict, dict]) -> None:
+        volumes.append(par[0])
+        montagens.append(par[1])
+
+    for indice, (caminho, tamanho) in enumerate(servico.tmpfs):
+        montar(memoria(f"memoria-{indice}", caminho, tamanho))
+    for origem, destino, so_leitura in servico.volumes:
+        if not origem.startswith("."):
+            montar((
+                {"name": origem, "persistentVolumeClaim": {"claimName": origem}
+                 | ({"readOnly": True} if so_leitura else {})},
+                {"mountPath": destino, "name": origem} | ({"readOnly": True} if so_leitura else {}),
+            ))
+    for destino, chaves, nome, pasta in ficheiros_de(raiz, servico):
+        itens = [{"key": k, "path": k.partition("-")[2]} for k in chaves]
+        volumes.append({"configMap": {"items": itens, "name": f"{servico.nome}-ficheiros"}, "name": nome})
+        montagens.append(
+            {"mountPath": destino, "name": nome, "readOnly": True} | ({} if pasta else {"subPath": itens[0]["path"]})
+        )
+    if servico.com_lancador:
+        montar(montagem_dos_segredos(servico.nome))
+    if espera_pela_base(servico):
+        volumes.append({"configMap": {"name": MARCA, "optional": False}, "name": GATILHO})
+
+    comando = [COMANDOS.get((servico.nome, x), x) for x in servico.comando or ()]
+    ambiente = [
+        {"name": k, "value": AMBIENTE[(servico.nome, k)][1] if (servico.nome, k) in AMBIENTE else v}
+        for k, v in sorted(servico.literais.items())
+    ]
+    contentor = {"name": servico.nome}
+    if servico.imagem:
+        contentor["image"] = servico.imagem
+    contentor |= {"imagePullPolicy": "IfNotPresent"}
+    if servico.entrada:
+        contentor["command"] = list(servico.entrada)
+    if comando:
+        contentor["args"] = comando
+    if ambiente:
+        contentor["env"] = ambiente
+    if servico.porta_publica:
+        contentor["ports"] = [{"containerPort": servico.porta_publica, "name": "entrada"}]
+    contentor |= {
+        "readinessProbe": _sonda(servico),
+        "resources": recursos(servico.memoria_mib, servico.cpus),
+        "securityContext": endurecimento(servico.uid, servico.gid, servico.acrescenta),
+        "volumeMounts": montagens,
+    }
+    if servico.volumes == () and not montagens:
+        raise fonte.FormaDesconhecida(f"`{servico.nome}`: sem nenhuma montagem")
+    especificacao: dict = {
+        "automountServiceAccountToken": False,
+        "containers": [contentor],
+        # So o proxy de saida resolve nomes de fora; os outros levam o resolvedor do espaco.
+        "dnsPolicy": "Default" if servico.nome == PROXY else "None",
+        "enableServiceLinks": False,
+        "securityContext": do_pod(servico.gid) | ({"supplementalGroups": list(servico.grupos)} if servico.grupos else {}),
+        "volumes": volumes,
+    }
+    if servico.nome == "queue":
+        # O `init: true` de `prod`: o servidor nao e o PID 1, e alguem recolhe os orfaos.
+        especificacao["shareProcessNamespace"] = True
+    return {"metadata": {"labels": etiquetas(servico.nome, servico.redes, sai)}, "spec": especificacao}
+
+
+def implantacao(raiz: Path, servico: fonte.Servico, sai: bool) -> dict:
+    meta: dict = {"name": servico.nome, "namespace": ESPACO, "labels": {NOME: servico.nome}}
+    if servico.dockerfile:
+        meta["annotations"] = {ORIGEM: servico.dockerfile}
+    return {
+        "apiVersion": "apps/v1",
+        "kind": "Deployment",
+        "metadata": meta,
+        "spec": {
+            "replicas": servico.replicas,
+            "revisionHistoryLimit": 3,
+            "selector": {"matchLabels": {NOME: servico.nome}},
+            # Uma replica e uma: duas ao mesmo tempo na troca partiam a ordem das filas.
+            "strategy": {"type": "Recreate" if servico.replicas == 1 else "RollingUpdate"},
+            "template": pod(raiz, servico, sai),
+        },
+    }
+
+
+def _servico_de_nomes(nome: str, porta: int | None) -> dict:
+    corpo: dict = {"selector": {NOME: nome}}
+    if porta is None:
+        # Sem endereco proprio: o nome da um endereco por replica, como no DNS do
+        # Docker, e e disso que o Prometheus e a borda vivem.
+        corpo = {"clusterIP": "None"} | corpo
+    else:
+        corpo["ports"] = [{"name": "entrada", "port": porta, "protocol": "TCP", "targetPort": porta}]
+    return {
+        "apiVersion": "v1", "kind": "Service",
+        "metadata": {"name": nome, "namespace": ESPACO, "labels": {NOME: nome}}, "spec": corpo,
+    }
+
+
+def _volume(nome: str) -> dict:
+    return {
+        "apiVersion": "v1", "kind": "PersistentVolumeClaim",
+        "metadata": {"name": nome, "namespace": ESPACO},
+        "spec": {"accessModes": ["ReadWriteOnce"], "resources": {"requests": {"storage": VOLUMES[nome]}}},
+    }
+
+
+def _lista(objectos: list[dict]) -> dict:
+    return {"apiVersion": "v1", "kind": "List", "items": objectos}
+
+
+def espaco() -> dict:
+    return {
+        "apiVersion": "v1", "kind": "Namespace",
+        "metadata": {
+            "name": ESPACO,
+            "labels": {f"pod-security.kubernetes.io/{m}": "restricted" for m in ("audit", "enforce", "warn")},
+        },
+    }
+
+
+def _politica(nome: str, quem: dict, **regras: list) -> dict:
+    tipos = [t for t, chave in (("Ingress", "ingress"), ("Egress", "egress")) if chave in regras]
+    return {
+        "apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy",
+        "metadata": {"name": nome, "namespace": ESPACO},
+        "spec": {"podSelector": quem, "policyTypes": tipos} | regras,
+    }
+
+
+def _com(**pares: str) -> dict:
+    return {"matchLabels": dict(pares)}
+
+
+def _tcp(*portas: int) -> list[dict]:
+    return [{"port": p, "protocol": "TCP"} for p in portas]
+
+
+def politicas(redes: list[str]) -> list[dict]:
+    """Tudo negado; cada rede do compose reaberta; o proxy, a borda e o DNS, um a um."""
+    objectos = [_politica("negar-tudo", {}, ingress=[], egress=[])]
+    for rede in redes:
+        membros = {"matchLabels": {f"{REDE}{rede}": "sim"}}
+        objectos.append(_politica(
+            f"rede-{rede}", membros,
+            ingress=[{"from": [{"podSelector": membros}]}], egress=[{"to": [{"podSelector": membros}]}],
+        ))
+    so_o_proxy = {"matchLabels": {NOME: PROXY}}
+    quem_sai = {"matchLabels": {SAIDA: "sim"}}
+    so_a_borda = {"matchLabels": {NOME: BORDA_SERVICO}}
+    so_o_dns = {"matchLabels": {NOME: DNS}}
+    resolver = [{"port": 1053, "protocol": p} for p in ("UDP", "TCP")]
+    objectos += [
+        _politica("saida-ao-proxy", quem_sai,
+                  egress=[{"ports": _tcp(envoy.PORTA), "to": [{"podSelector": so_o_proxy}]}]),
+        _politica("proxy-recebe", so_o_proxy,
+                  ingress=[{"from": [{"podSelector": quem_sai}], "ports": _tcp(envoy.PORTA)}]),
+        _politica("proxy-sai", so_o_proxy, egress=[
+            # Para fora, e nunca para uma rede privada: quem chega ao proxy nao volta para dentro.
+            {"ports": _tcp(443), "to": [{"ipBlock": {
+                "cidr": "0.0.0.0/0",
+                "except": ["10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16",
+                           "172.16.0.0/12", "192.168.0.0/16"],
+            }}]},
+            {"ports": [{"port": 53, "protocol": p} for p in ("UDP", "TCP")]},
+        ]),
+        # A entrada do cluster e do KAM-271: o Traefik termina o TLS e fala em claro com a borda.
+        _politica("entrada", so_a_borda, ingress=[{
+            "from": [{
+                "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "kube-system"}},
+                "podSelector": {"matchLabels": {NOME: "traefik"}},
+            }],
+            "ports": _tcp(8443),
+        }]),
+        _politica("nomes", {"matchExpressions": [{"key": NOME, "operator": "NotIn", "values": [DNS, PROXY]}]},
+                  egress=[{"ports": resolver, "to": [{"podSelector": so_o_dns}]}]),
+        # O resolvedor fala com a API do cluster, que depois da traducao e a 6443 de um no.
+        _politica("resolvedor", so_o_dns,
+                  ingress=[{"from": [{"podSelector": {}}], "ports": resolver}], egress=[{"ports": _tcp(443, 6443)}]),
+    ]
+    return objectos
+
+
+def resolvedor() -> list[dict]:
+    """O resolvedor do espaco: so os nomes do cluster, e nenhum de fora.
+
+    O do `kube-system` reencaminha para fora, e um Pod com a porta 53 aberta para ele
+    tirava dados por uma consulta. As redes `internal` do Docker nao deixam.
+    """
+    nome = f"{ESPACO}-{DNS}"
+    meta = {"name": DNS, "namespace": ESPACO, "labels": {NOME: DNS}}
+    conta = {"kind": "ServiceAccount", "name": DNS, "namespace": ESPACO}
+    http = lambda caminho, porta: {"httpGet": {"path": caminho, "port": porta}, "periodSeconds": 10}  # noqa: E731
+    return [
+        {"apiVersion": "v1", "kind": "ServiceAccount", "metadata": meta, "automountServiceAccountToken": False},
+        {
+            "apiVersion": "rbac.authorization.k8s.io/v1", "kind": "ClusterRole", "metadata": {"name": nome},
+            "rules": [
+                {"apiGroups": [""], "resources": ["namespaces", "services"], "verbs": ["list", "watch"]},
+                {"apiGroups": ["discovery.k8s.io"], "resources": ["endpointslices"], "verbs": ["list", "watch"]},
+            ],
+        },
+        {
+            "apiVersion": "rbac.authorization.k8s.io/v1", "kind": "ClusterRoleBinding", "metadata": {"name": nome},
+            "roleRef": {"apiGroup": "rbac.authorization.k8s.io", "kind": "ClusterRole", "name": nome},
+            "subjects": [conta],
+        },
+        {
+            "apiVersion": "v1", "kind": "Service", "metadata": meta,
+            "spec": {
+                "ports": [
+                    {"name": f"dns-{p.lower()}", "port": 53, "protocol": p, "targetPort": 1053} for p in ("UDP", "TCP")
+                ],
+                "selector": {NOME: DNS},
+            },
+        },
+        {
+            "apiVersion": "apps/v1", "kind": "Deployment", "metadata": meta,
+            "spec": {
+                "replicas": 2,
+                "revisionHistoryLimit": 3,
+                "selector": {"matchLabels": {NOME: DNS}},
+                "template": {
+                    "metadata": {"labels": {NOME: DNS}},
+                    "spec": {
+                        "automountServiceAccountToken": True,
+                        "containers": [{
+                            "name": DNS,
+                            "image": DNS_IMAGEM,
+                            "imagePullPolicy": "IfNotPresent",
+                            "args": ["-conf", "/etc/coredns/Corefile"],
+                            "livenessProbe": http("/health", 8080) | {"initialDelaySeconds": 30},
+                            "readinessProbe": http("/ready", 8181),
+                            "resources": recursos(96, "0.25"),
+                            # O binario traz a capacidade de ficheiro, como o do Caddy: sem ela
+                            # nao executa. Escuta na 1053 e nunca a exerce.
+                            "securityContext": endurecimento(65532, 65532, ("NET_BIND_SERVICE",)),
+                            "volumeMounts": [
+                                {"mountPath": "/etc/coredns", "name": "configuracao", "readOnly": True}
+                            ],
+                        }],
+                        "dnsPolicy": "Default",
+                        "enableServiceLinks": False,
+                        "securityContext": do_pod(65532),
+                        "serviceAccountName": DNS,
+                        "volumes": [{"configMap": {"name": f"{DNS}-ficheiros"}, "name": "configuracao"}],
+                    },
+                },
+            },
+        },
+    ]
+
+
+def redes_de(servicos: dict[str, fonte.Servico]) -> list[str]:
+    return sorted({r for s in servicos.values() for r in s.redes} - {"edge"})
+
+
+def com_saida(raiz: Path) -> set[str]:
+    """Os servicos cuja lista de saidas tem destinos."""
+    return {n for n, d in fonte.destinos(raiz).items() if d and n != PROXY}
+
+
+def compor(raiz: Path) -> dict[str, str]:
+    """{caminho relativo: texto} de tudo o que se gera."""
+    servicos = fonte.ler(raiz)
+    for (nome, chave), (antes, _) in AMBIENTE.items():
+        if servicos[nome].literais.get(chave) != antes:
+            raise fonte.FormaDesconhecida(f"`{nome}`: `{chave}` ja nao e `{antes}` no compose")
+    for nome, argumento in COMANDOS:
+        if argumento not in (servicos[nome].comando or ()):
+            raise fonte.FormaDesconhecida(f"`{nome}`: ja nao leva `{argumento}`")
+    saem = com_saida(raiz)
+    texto = lambda valor: yaml_estrito.escrever(valor, _CABECALHO)  # noqa: E731
+    resultado = {
+        f"{MANIFESTOS}/00-espaco.yaml": texto(espaco()),
+        f"{MANIFESTOS}/10-rede.yaml": texto(_lista(politicas(redes_de(servicos)))),
+        f"{MANIFESTOS}/20-dns.yaml": texto(_lista(resolvedor())),
+        ENVOY: compor_envoy(raiz),
+        BORDA: compor_borda(raiz),
+    }
+    for nome, servico in servicos.items():
+        meus = [v for v, _, so_leitura in servico.volumes if not v.startswith(".") and not so_leitura]
+        resultado[f"{MANIFESTOS}/{nome}.yaml"] = texto(_lista([
+            *(_volume(v) for v in meus),
+            _servico_de_nomes(nome, servico.porta_publica),
+            implantacao(raiz, servico, nome in saem),
+        ]))
+    return resultado
+
+
+def compor_envoy(raiz: Path) -> str:
+    """A configuracao do proxy, pelo gerador de `prod` e com a lista deste ambiente."""
+    with tempfile.TemporaryDirectory() as pasta:
+        alvo = Path(pasta) / compose_lint.ALLOWLIST
+        alvo.parent.mkdir(parents=True)
+        alvo.write_text((raiz / SAIDAS).read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
+        texto = envoy.compor(Path(pasta))
+    cabeca, corte, corpo = texto.partition("admin:\n")
+    if not corte:
+        raise fonte.FormaDesconhecida("o gerador do Envoy mudou de forma")
+    return _CABECALHO_DO_ENVOY + "\nadmin:\n" + corpo
+
+
+#: O que a borda do cluster tem a mais do que a do compose: confia no cabecalho de quem
+#: lhe pode falar, que e so o Traefik (a politica `entrada`).
+CONFIANCA = "\tservers {\n\t\ttrusted_proxies static private_ranges\n\t}\n"
+
+
+def compor_borda(raiz: Path) -> str:
+    texto = (raiz / "infra/compose/staging/Caddyfile").read_text(encoding="utf-8")
+    marca = "\tauto_https off\n"
+    if texto.count(marca) != 1:
+        raise fonte.FormaDesconhecida("a borda do compose ja nao tem um `auto_https off`")
+    aviso = "# GERADO por `python -m k3s_staging gerar` da borda do compose: o resto do texto e o dela.\n#\n"
+    return aviso + texto.replace(marca, marca + CONFIANCA)
+
+
+def destinos_do_proxy(raiz: Path) -> set[str]:
+    return {str(d["fqdn"]) for d in load_file(raiz / SAIDAS).get("destinos") or []}
+
+
+def gerar(raiz: Path, *, escrever: bool) -> list[str]:
+    """Os ficheiros que divergem do gerado (e que ficam escritos, se `escrever`)."""
+    novo = compor(raiz)
+    mudados = [
+        c for c, t in novo.items() if not (raiz / c).is_file() or (raiz / c).read_text(encoding="utf-8") != t
+    ]
+    a_mais = [
+        f for f in sorted((raiz / MANIFESTOS).glob("*"))
+        if f.relative_to(raiz).as_posix() not in novo
+    ]
+    if escrever:
+        for caminho in mudados:
+            (raiz / caminho).parent.mkdir(parents=True, exist_ok=True)
+            (raiz / caminho).write_text(novo[caminho], encoding="utf-8", newline="\n")
+        for ficheiro in a_mais:
+            ficheiro.unlink()
+    return mudados + [f.relative_to(raiz).as_posix() for f in a_mais]

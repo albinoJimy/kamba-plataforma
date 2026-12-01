@@ -1,0 +1,126 @@
+# GERADO por `python -m k3s_staging gerar` do infra/compose/docker-compose.staging.yml
+# (KAM-272). Nao editar a mao: o ensaio do `tools/k3s_staging` compara-o com o gerado.
+apiVersion: "v1"
+kind: "List"
+items:
+  - apiVersion: "v1"
+    kind: "Service"
+    metadata:
+      name: "agr"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "agr"
+    spec:
+      clusterIP: "None"
+      selector:
+        app.kubernetes.io/name: "agr"
+  - apiVersion: "apps/v1"
+    kind: "Deployment"
+    metadata:
+      name: "agr"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "agr"
+      annotations:
+        kamba/imagem: "services/agr/Dockerfile"
+    spec:
+      replicas: 2
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: "agr"
+      strategy:
+        type: "RollingUpdate"
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: "agr"
+            kamba/rede-app: "sim"
+            kamba/rede-data: "sim"
+            kamba/saida: "sim"
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - name: "agr"
+              imagePullPolicy: "IfNotPresent"
+              command:
+                - "/bin/sh"
+                - "/run/kamba/lancador.sh"
+              args:
+                - "python"
+                - "-m"
+                - "kamba_agr"
+              env:
+                - name: "HOST"
+                  value: "0.0.0.0"
+                - name: "HTTPS_PROXY"
+                  value: "http://proxy-saida:3128"
+                - name: "HTTP_PROXY"
+                  value: "http://proxy-saida:3128"
+                - name: "KAMBA_DB_HOST"
+                  value: "postgres"
+                - name: "KAMBA_DB_PORT"
+                  value: "5432"
+                - name: "KAMBA_ENV"
+                  value: "staging"
+                - name: "NO_PROXY"
+                  value: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,com,chatwoot,onboarding-web,worker-canal,prometheus,proxy-tls,langfuse,.internal"
+                - name: "PORT"
+                  value: "8000"
+              readinessProbe:
+                exec:
+                  command:
+                    - "python"
+                    - "-c"
+                    - "import os, sys, urllib.request; porta = os.environ.get('PORT', '8000'); sys.exit(0 if urllib.request.urlopen( f'http://127.0.0.1:{porta}/healthz', timeout=4).status == 200 else 1)"
+                failureThreshold: 6
+                periodSeconds: 10
+                timeoutSeconds: 5
+              resources:
+                limits:
+                  cpu: "2000m"
+                  memory: "1280Mi"
+                requests:
+                  cpu: "200m"
+                  memory: "1280Mi"
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - "ALL"
+                readOnlyRootFilesystem: true
+                runAsGroup: 65534
+                runAsNonRoot: true
+                runAsUser: 65534
+                seccompProfile:
+                  type: "RuntimeDefault"
+              volumeMounts:
+                - mountPath: "/tmp"
+                  name: "memoria-0"
+                - mountPath: "/run/kamba"
+                  name: "segredos"
+                  readOnly: true
+          dnsPolicy: "None"
+          enableServiceLinks: false
+          securityContext:
+            fsGroup: 65534
+            runAsNonRoot: true
+            seccompProfile:
+              type: "RuntimeDefault"
+          volumes:
+            - emptyDir:
+                medium: "Memory"
+                sizeLimit: "64Mi"
+              name: "memoria-0"
+            - name: "segredos"
+              projected:
+                defaultMode: 288
+                sources:
+                  - secret:
+                      name: "agr-segredos"
+                  - configMap:
+                      name: "lancador"
+            - configMap:
+                name: "base-preparada"
+                optional: false
+              name: "base"
