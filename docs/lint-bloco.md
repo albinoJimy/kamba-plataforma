@@ -191,7 +191,7 @@ ela não existia, tendo-a. Vinte e seis eram `| CA | Estado | Evidência |`, que
 79**, e fez aparecer um oitavo bloco com divergência.
 
 Dois pisos: `MINIMO_DE_BLOCOS` (150) apanha um `glob` que deixe de casar;
-`MINIMO_DE_BLOCOS_MEDIDOS` (**103**) apanha o modo de falha mais perigoso deste
+`MINIMO_DE_BLOCOS_MEDIDOS` (**104**) apanha o modo de falha mais perigoso deste
 *lint* — uma mudança na forma do cabeçalho põe o emparelhamento a zero e a saída
 continua a dizer «0 achados». Abaixo de qualquer um deles o comando sai com **2**.
 
@@ -410,3 +410,4 @@ importações é mais longa do que parece.)
 | 1.20 | Novembro 2026 | **KAM-259: o piso sobe para 101, nas três superfícies.** Medido na árvore da integração com a `main` em `cedfb1e4`: **202** emparelhados (201 na `main`, depois do KAM-260, mais a secção de verificação do KAM-259), e `202 // 2` são 101. O `lint.py` ganha a nota, o `mutacao.py` o literal, e a frase «Dois pisos» o número novo. | Equipa KAMBÁ |
 | 1.21 | Novembro 2026 | **KAM-264: o piso sobe para 102, nas três superfícies.** Medido na árvore do ramo sobre a `main` em `4a12fad5`: **204** emparelhados (203 na `main`, mais a secção de verificação do KAM-264), e `204 // 2` são 102. O `lint.py` ganha a nota, o `mutacao.py` o literal, e a frase «Dois pisos» o número novo. | Equipa KAMBÁ |
 | 1.22 | Novembro 2026 | **KAM-266: o piso sobe para 103, nas três superfícies.** Medido na árvore da integração com a `main` em `cf14541e`: **206** emparelhados (205 na `main`, depois do KAM-265, mais a secção de verificação do KAM-266), e `206 // 2` são 103. O `lint.py` ganha a nota, o `mutacao.py` o literal, e a frase «Dois pisos» o número novo. | Equipa KAMBÁ |
+| 1.23 | Dezembro 2026 | **KAM-282: o piso sobe para 104, nas três superfícies.** Medido na árvore do ramo sobre a `main` em `f9c789c7`: **208** emparelhados (207 na `main`, mais a secção de verificação do KAM-282), e `208 // 2` são 104. O `lint.py` ganha a nota, o `mutacao.py` o literal, e a frase «Dois pisos» o número novo. | Equipa KAMBÁ |

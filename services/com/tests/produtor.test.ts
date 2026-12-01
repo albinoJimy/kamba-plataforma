@@ -76,8 +76,10 @@ function dizONome(opcoes: ts.Expression | undefined, ajudantes: ReadonlyMap<stri
   if (opcoes === undefined) return false;
   if (ts.isCallExpression(opcoes)) {
     const ajudante = ts.isIdentifier(opcoes.expression) ? ajudantes.get(opcoes.expression.text) : undefined;
-    const devolve = (ajudante?.body?.statements ?? []).filter(ts.isReturnStatement);
-    return devolve.length === 1 && ajudante?.body?.statements.length === 1 && dizONome(devolve[0]?.expression, new Map());
+    // Só um corpo que é um `return`: com dois caminhos, um deles podia não o dizer.
+    const corpo = ajudante?.body?.statements;
+    const unico = corpo?.length === 1 ? corpo[0] : undefined;
+    return unico !== undefined && ts.isReturnStatement(unico) && dizONome(unico.expression, new Map());
   }
   if (!ts.isObjectLiteralExpression(opcoes)) return false;
   let diz = false;
@@ -171,8 +173,7 @@ function ler(
 const arvoresLidas = new Map<string, ts.SourceFile>();
 /** A árvore de um texto, lida uma vez: as trocas do ensaio só mudam um ficheiro. */
 function arvoreDe(ficheiro: string, texto: string): ts.SourceFile {
-  const chave = `${ficheiro}
-${texto}`;
+  const chave = `${ficheiro}:${texto}`;
   const lida = arvoresLidas.get(chave) ?? ts.createSourceFile(ficheiro, texto, ts.ScriptTarget.Latest, true);
   arvoresLidas.set(chave, lida);
   return lida;
@@ -182,7 +183,7 @@ ${texto}`;
 function verificar(fontes: Fontes, excepcoes: Readonly<Record<string, string>>): string[] {
   // Só se lê o que fala do `pg` ou do nome: um ficheiro sem nenhum dos dois não
   // abre ligação nem é ajudante, e ler os outros custava o ensaio inteiro.
-  const arvores = [...fontes].filter(([, t]) => /["']pg|application_name/.test(t)).map(([f, t]) => [f, arvoreDe(f, t)] as const);
+  const arvores = [...fontes].filter(([, t]) => /["']pg\b|application_name/.test(t)).map(([f, t]) => [f, arvoreDe(f, t)] as const);
   const problemas: string[] = [];
   const todas: Ligacao[] = [];
   for (const [ficheiro, fonte] of arvores) {
