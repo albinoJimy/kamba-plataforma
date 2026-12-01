@@ -3330,7 +3330,7 @@ recria o serviço porque o ambiente mudou, e abre a credencial lá dentro. Se a 
 - **O botão do carrinho não cria a encomenda.** O `estado_inicial` (`../services/agr/src/kamba_agr/estado.py`) põe
   `cart` a nulo em cada turno, e o turno do botão encontra o carrinho apagado: sai `STALE_CONFIRMATION`. Medido
   nos *checkpoints* da pilha. É o defeito que o KAM-035 corrigiu no `stage`. Bloqueia o circuito do KAM-268 e o
-  produto. Credor: a coordenação.
+  produto. Credor: o KAM-283, que o corrige.
 - **Antes do KAM-265, uma resposta a uma mensagem de dev saía para a Graph real**, com o *token* fictício: a
   semente dá ao consumidor a credencial que lhe faltava. Aconteceu uma vez nesta medição (um pedido, só com dados
   fictícios, recusado com o código 190). O KAM-265, já integrado, fecha a saída.

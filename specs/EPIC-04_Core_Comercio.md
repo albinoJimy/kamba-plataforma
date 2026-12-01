@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Core de Comércio |
-| Versão | 1.33 |
+| Versão | 1.34 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -3447,10 +3447,10 @@ Que todo o evento que estes dois processos emitam se publique.
 
 ### Critérios de Aceitação
 
-- [ ] **Cada ligação que emita um evento diz o `application_name`.** A lista das ligações dos processos do `worker-canal` e do COM, com as que emitem e as que não emitem, fica no bloco, e as que emitem levam o nome.
-- [ ] **Um `order.paid` e um `contact.merged` saem publicados**, num PostgreSQL real, com o `produtor` preenchido e zero linhas na DLQ. Cada ensaio corre vermelho com o `application_name` tirado, e a saída fica no bloco.
-- [ ] **Um ensaio impede a reincidência:** falha se um `new Client` ou `new Pool` no código de um serviço não der o `application_name`, salvo uma lista fechada de ligações que não emitem, com a razão de cada uma. Tem canário e a lista não pode ter entradas mortas.
-- [ ] **Só o nome muda.** Nenhuma outra opção de ligação, nenhum texto de consulta e nenhum papel. Nada em `.github/`, no `ci/thresholds.yaml` nem no *compose*.
+- [x] **Cada ligação que emita um evento diz o `application_name`.** A lista das ligações dos processos do `worker-canal` e do COM, com as que emitem e as que não emitem, fica no bloco, e as que emitem levam o nome.
+- [x] **Um `order.paid` e um `contact.merged` saem publicados**, num PostgreSQL real, com o `produtor` preenchido e zero linhas na DLQ. Cada ensaio corre vermelho com o `application_name` tirado, e a saída fica no bloco.
+- [x] **Um ensaio impede a reincidência:** falha se um `new Client` ou `new Pool` no código de um serviço não der o `application_name`, salvo uma lista fechada de ligações que não emitem, com a razão de cada uma. Tem canário e a lista não pode ter entradas mortas.
+- [x] **Só o nome muda.** Nenhuma outra opção de ligação, nenhum texto de consulta e nenhum papel. Nada em `.github/`, no `ci/thresholds.yaml` nem no *compose*.
 
 ### Detalhes Técnicos
 
@@ -3465,9 +3465,9 @@ Que todo o evento que estes dois processos emitam se publique.
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
 
 ### Handoff para Claude Code
 
@@ -3478,6 +3478,99 @@ Objectivo: os eventos destes dois processos publicam-se.
 Regras: só as ligações que emitem mudam; o ensaio tem de ficar vermelho sem o nome.
 Testes: os dois eventos e o de reincidência.
 ```
+
+### Verificação dos Critérios de Aceitação
+
+Sete caixas (4 critérios e 3 linhas de DoD): **sete marcadas**. Medido no ramo
+`fix/KAM-282-produtor-dos-eventos` sobre a base `f9c789c7`, a 2026-12-01. Os dois eventos mediram-se no *runner*,
+no *gate* 8 (PostgreSQL 18.6 e fila reais), porque a máquina de desenvolvimento não tinha CPU para o fazer. O
+`e5e35498` leva **só os ensaios** e deu o vermelho (corrida 46655036218); o `cd56d21e` leva a correcção e deu o verde
+(corrida 46663040913). O `db/tests_entrada/test_produtor.py` é o mesmo nos dois.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Cada ligação que emita diz o `application_name` | **satisfeito** | A lista está abaixo, com as que emitem e as que não emitem. Levaram o nome a do consumo de `../services/com/src/payments/consumidor.ts` (`com:pagamentos`, ou `com:reembolsos` no outro modo) e a `bd` de `../services/worker-canal/src/entrada.ts` (`worker-canal:entrada`) | — |
+| 2 | Um `order.paid` e um `contact.merged` saem publicados | **satisfeito** | `../db/tests_entrada/test_produtor.py`, com os processos de produção: o `payment.confirmed` passa pelo `publicador.ts`, pela fila e pelo `consumidor.ts` do COM; a fusão nasce de três mensagens assinadas pelo `gwy` e pelo `entrada.ts`. Cada um sai com o `produtor` certo, publicado à primeira, uma cópia no `events_log` e zero na DLQ. As duas saídas estão abaixo | — |
+| 3 | Um ensaio impede a reincidência | **satisfeito** | `../services/com/tests/produtor.test.ts`, no *gate* 4: lê pela árvore sintáctica o `src` de todos os serviços e pacotes. Lista fechada de nove ligações, cada uma com a razão, que servem uma ligação cada; entrada morta, ambígua ou sem razão é recusada. Canário de vinte e seis formas recusadas e sete aceites, mais a do ajudante com o nome repetido. Sobre o `src` da `f9c789c7` deu as duas linhas abaixo, e só essas; o ensaio tira também o nome a três que emitem e exige a recusa | — |
+| 4 | Só o nome muda | **satisfeito** | O `git diff` de `services/*/src` são as duas opções e o comentário de cada uma. `.github/`, `ci/thresholds.yaml` e `infra/` sem diferença | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição registados | **satisfeito** | A tabela acima e a saída abaixo; `python db/gate_bd.py --suite tests_entrada` e `node --test tests/produtor.test.ts` | — |
+| 2 | Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado | **satisfeito** | `python -m scan_secrets --root .. tree`: limpo. O telefone do ensaio é o da série 999 que a suite já usava | — |
+| 3 | Nenhum domínio, endereço, nome de nó, porta nem identificador de conta; a saída arquivada redigida | **satisfeito** | Os identificadores do ensaio geram-se por corrida, e a saída abaixo só leva o código e as contagens | — |
+
+#### As ligações do COM e do `worker-canal`
+
+O `evt_emitir` corre com os privilégios de quem o chama, e só o `kamba_app` (revisão `0004`) e o `kamba_batch` (`0058`)
+inserem no *outbox*. Há funções da base que emitem por dentro: `servicos.expirar_holds`, `append_payment_event` e as que
+a chamam (as `manual_*` e a `billing_confirmar_ops`, com o *trigger* `billing_cycle_pagar`), `transition_tenant` e
+`advance_case`. Nenhuma ligação sem nome chama alguma delas.
+
+| Processo | Ligação | Papel | Emite | Nome |
+|---|---|---|---|---|
+| `com` `server.ts` | `pool` | `kamba_app` | sim | `com` (KAM-266) |
+| `com` `server.ts` | `poolDaIdentidade` | `kamba_identity` | não | `com:identidade` (KAM-266) |
+| `com` `payments/consumidor.ts` | a do consumo | `kamba_app`; `kamba_pay` no modo `reembolsos` | **sim** (`order.paid`, `payment.failed` e os da excepção); não no modo `reembolsos` | **`com:pagamentos`, `com:reembolsos`** |
+| `com` `payments/consumidor.ts` | `operacao` | `kamba_batch` | não: lê a `evt_subscricoes` e fecha-se | — |
+| `worker-canal` `entrada.ts` | `bd` | `kamba_app` | **sim** (`contact.merged`) | **`worker-canal:entrada`** |
+| `worker-canal` `entrada.ts` | `resolvedorBd` | `kamba_resolver` | não: sem `INSERT` no *outbox* | — |
+| `worker-canal` `entrada.ts` | `identidadeBd` | `kamba_identity` | não: sem `INSERT` no *outbox* | — |
+| `worker-canal` `entrada.ts` | a do consumo da activação | `kamba_app` | não: esquece o tenant na *cache* | — |
+| `worker-canal` `consumidor.ts` | `operacao` | `kamba_batch` | não: lê, e repõe na fila o já emitido | — |
+| `worker-canal` `consumidor.ts` | `envios` | `kamba_app` | não: escreve na `outbound_messages` | — |
+| `worker-canal` `consumidor.ts` | `pool` | `kamba_identity` | não: sem `INSERT` no *outbox* | — |
+| `worker-canal` `consumidor.ts` | a do consumo | `kamba_app` | não: `events_consumed`, DLQ e o `entregue_at` da `agent_replies` | — |
+| `worker-canal` `publicador.ts` | `bd` | `kamba_batch` | não: lê, arquiva e marca | — |
+
+O `server.ts`, o `agr_shim.ts` e o `ponte.ts` do `worker-canal` não abrem ligação à base. O `onboarding-web` já
+dizia o nome nas suas, e a varredura passa a exigi-lo.
+
+#### As saídas, resumidas
+
+```text
+gate 8, e5e35498 (so os ensaios)
+  FAIL test_o_contact_merged_sai_publicado_com_o_produtor
+    lido      produtor ''                      publicado False  tentativas 6  events_log 0  dlq 0
+    esperado  produtor 'worker-canal:entrada'  publicado True   tentativas 0  events_log 1  dlq 0
+  FAIL test_o_order_paid_sai_publicado_com_o_produtor
+    lido      produtor ''                      publicado False  tentativas 6  events_log 0  dlq 0
+    esperado  produtor 'com:pagamentos'        publicado True   tentativas 0  events_log 1  dlq 0
+  publicador, nos dois: evt_bloqueado, envelope_invalido
+  Ran 40 tests, FAILED (failures=2)
+
+gate 8, cd56d21e (com a correccao)
+  test_o_contact_merged_sai_publicado_com_o_produtor ... ok
+  test_o_order_paid_sai_publicado_com_o_produtor ... ok
+  Ran 40 tests, OK
+
+varredura, com o src da f9c789c7 (local, contentor node 24.21.0): 35 passam e 3 falham
+  services/worker-canal/src/entrada.ts:563: ligação sem application_name (services/worker-canal/src/entrada.ts#bd)
+  services/com/src/payments/consumidor.ts:96: ligação sem application_name (services/com/src/payments/consumidor.ts#cliente)
+varredura, com a correccao: 38 passam e 0 falham
+```
+
+A varredura mediu-se localmente: a que o `e5e35498` levou tinha um carácter errado no filtro e lia menos ficheiros, pelo
+que o *gate* 4 dele não serve de vermelho. As três que falham sobre a `f9c789c7` são a das ligações e as duas que contam
+com o nome lá posto; os canários passam.
+
+**O INDÍCIO do contexto passa a CONFIRMADO.** Os dois eventos ficavam no *outbox* com `envelope_invalido`, sem linha
+na DLQ: a DLQ é de quem consome, e um evento que não sai não chega lá. Daí o ensaio exigir `publicado` e a cópia no
+`events_log`, e não só a DLQ vazia.
+
+#### O que o ensaio não vê
+
+Uma ligação cujas opções venham de uma variável é recusada, e não seguida. Um `application_name=` dentro da cadeia de
+ligação ganha ao da opção (é o `pg` que o faz), e nenhum *compose* o põe. Uma ligação da lista que passe a emitir
+continua na lista: a razão escrita é de quem revê.
+
+#### Revisão adversarial
+
+Independente, sobre a `cd56d21e`, só de leitura. Nenhuma ligação sem nome que emita. Corrigidos: a evidência deste bloco
+(a razão dos privilégios, as funções que emitem, o vermelho da varredura e as corridas), a reexportação em dois passos, o
+`pg.default` e o `pg.native`, o ajudante com o nome repetido, e a limpeza dos processos quando o arranque da classe falha.
 
 ---
 
@@ -3550,3 +3643,4 @@ Testes: os dois eventos e o de reincidência.
 | 1.31 | Novembro 2026 | **KAM-235 (EPIC-02) entregue, e a linha do critério 1 do KAM-202 revista com a evidência dele**, como a DoD do KAM-235 pede: os *statuses* e o nome da loja ficam ligados, e a caixa continua vazia pelo `consent_event`, que espera o `ConsentGate` no *worker* (KAM-022, linha 9b). Nenhum critério muda de estado | Equipa KAMBÁ |
 | 1.32 | Novembro 2026 | KAM-236 (EPIC-09): a linha do critério 2 do KAM-202 revista com a evidência dele (escrita como 1.31 e renumerada na integração, depois do KAM-235) — o caso na base sobrevive a um reinício, e o `onboarding-web` continua a recusar `prod`, agora pelo SMS falso. A caixa continua vazia. | Equipa KAMBÁ |
 | 1.33 | Dezembro 2026 | **KAM-279, KAM-282** acrescentados: a primeira onda do ambiente real, por decisão do fundador de 2026-12-01 (`staging` em k3s, sem simuladores). Não são entregues no mesmo PR. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
+| 1.34 | Dezembro 2026 | **KAM-282 entregue.** Verificação no bloco, com os quatro critérios e as três linhas de DoD satisfeitos: o `order.paid` e o `contact.merged` publicam-se, com o vermelho medido no *gate* 8 antes da correcção, e a varredura do *gate* 4 recusa uma ligação sem nome. O INDÍCIO do bloco passa a CONFIRMADO. | Equipa KAMBÁ |

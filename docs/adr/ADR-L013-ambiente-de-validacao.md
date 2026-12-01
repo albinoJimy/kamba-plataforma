@@ -402,7 +402,7 @@ pelo menos pelo KAM-272. O executor de cada ticket muda aqui o estado da peça d
 | 9 | A loja, o canal, a credencial e o catálogo | por ligar | KAM-276 |
 | 10 | *Screening* do catálogo por LLM | por ligar | KAM-274 e KAM-275 |
 | 11 | LiteLLM com um modelo escolhido | por ligar | KAM-275: todos os *aliases* estão por decidir |
-| 12 | Carrinho que atravessa o turno | por ligar | KAM-283 |
+| 12 | Carrinho que atravessa o turno | por ligar | KAM-272; o código entrou com o KAM-283 (`80d5dde9`) |
 | 13 | Criação da encomenda (`/internal/create-order`) | por ligar | KAM-272 e o passo da base (KAM-273); o COM está no *compose* |
 | 14 | Passagem a `aguarda_pagamento` | por ligar | KAM-277 e KAM-279 |
 | 15 | Reserva do stock | por ligar | KAM-279: sem chamador |
@@ -414,7 +414,7 @@ pelo menos pelo KAM-272. O executor de cada ticket muda aqui o estado da peça d
 | 21 | G2 a G7 e o *ledger* | por ligar | KAM-278 |
 | 22 | Publicador do *outbox* | por ligar | KAM-272 e o passo da base (KAM-273); está no *compose* |
 | 23 | Consumidor de pagamentos do COM, e `paga` | por ligar | KAM-279; não está em *compose* nenhum |
-| 24 | O `produtor` dos eventos | por ligar | KAM-282 |
+| 24 | O `produtor` dos eventos | por ligar | KAM-272 e KAM-279; o código entrou com o KAM-282 (`b6f75876`) |
 | 25 | Baixa do stock | por ligar | KAM-277 e KAM-279: sem escritor |
 | 26 | O aviso de paga | por ligar | KAM-284 |
 | 27 | Envio pela Graph (`worker-canal-consumidor`) | por ligar | KAM-276: falta a credencial do canal |
