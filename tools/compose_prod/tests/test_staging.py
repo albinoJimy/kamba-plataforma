@@ -410,7 +410,7 @@ class TestPapelDoChatwoot(unittest.TestCase):
             {"CHATWOOT_DB_USER": "admin_chatwoot"}, {"CHATWOOT_DB_USER": "postgres"},
             {"CHATWOOT_DB_USER": "medusa"}, {"CHATWOOT_DB_USER": 'chatwoot"; DROP'},
             {"CHATWOOT_DB_USER": "Chatwoot"}, {"CHATWOOT_DB_USER": "kamba_litellm"},
-            {"CHATWOOT_DB": "kamba_platform"}, {"CHATWOOT_DB": "kamba_litellm"}, {"CHATWOOT_DB": "kamba_medusa"},
+            {"CHATWOOT_DB": "kamba_platform"}, {"CHATWOOT_DB": "kamba_litellm"}, {"CHATWOOT_DB": "base_de_outro"},
             {"CHATWOOT_DB": "postgres"}, {"CHATWOOT_DB": "outra_chatwoot"},
             {"KAMBA_DB_NAME": "kamba_chatwoot"},
             *({"CHATWOOT_DB_USER": p} for p in ligacao.PAPEIS.values()),
