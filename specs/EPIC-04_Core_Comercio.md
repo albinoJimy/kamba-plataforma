@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Core de Comércio |
-| Versão | 1.34 |
+| Versão | 1.35 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -3361,7 +3361,7 @@ e correm na suite `tests_encomendas` do *gate* 8, contra um PostgreSQL real, sob
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-277, KAM-278, KAM-272, KAM-282 |
-| Bloqueia | KAM-280, KAM-281, KAM-284 |
+| Bloqueia | KAM-280, KAM-281, KAM-284, KAM-289 |
 | Responsável sugerido | Equipa de Comércio e Pagamentos |
 | Documentos de referência | `../services/com/src/orders/create_order.ts`, `../services/com/src/api/interna.ts`, `../services/com/src/payments/consumidor.ts`, `../services/com/src/payments/efeito.ts`, `../services/com/src/reservations/`, `../db/migrations/versions/0030_encomendas_e_estados.py`, `../db/migrations/versions/0032_confirmacao_manual_auditada.py` |
 
@@ -3644,3 +3644,4 @@ Independente, sobre a `cd56d21e`, só de leitura. Nenhuma ligação sem nome que
 | 1.32 | Novembro 2026 | KAM-236 (EPIC-09): a linha do critério 2 do KAM-202 revista com a evidência dele (escrita como 1.31 e renumerada na integração, depois do KAM-235) — o caso na base sobrevive a um reinício, e o `onboarding-web` continua a recusar `prod`, agora pelo SMS falso. A caixa continua vazia. | Equipa KAMBÁ |
 | 1.33 | Dezembro 2026 | **KAM-279, KAM-282** acrescentados: a primeira onda do ambiente real, por decisão do fundador de 2026-12-01 (`staging` em k3s, sem simuladores). Não são entregues no mesmo PR. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.34 | Dezembro 2026 | **KAM-282 entregue.** Verificação no bloco, com os quatro critérios e as três linhas de DoD satisfeitos: o `order.paid` e o `contact.merged` publicam-se, com o vermelho medido no *gate* 8 antes da correcção, e a varredura do *gate* 4 recusa uma ligação sem nome. O INDÍCIO do bloco passa a CONFIRMADO. | Equipa KAMBÁ |
+| 1.35 | Dezembro 2026 | O `Bloqueia` do KAM-279 ganha KAM-289. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
