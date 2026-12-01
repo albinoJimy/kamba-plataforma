@@ -2455,8 +2455,7 @@ Que o fundador receba opções para decidir a forma, antes de haver código, e q
 
 Escritas a 2026-12-01 sobre a `publico/main` em `b4a559e3`, para o fundador decidir, e entregues à
 coordenação antes de haver resposta. As respostas estão em «Decisões do fundador», abaixo. Nada correu
-contra uma base nem contra a *sandbox*: são medições por leitura, e a única executada está marcada «corrida». As
-linhas citadas são as dessa ponta. Entre ela e a `f9c789c7`, base deste ramo, nada mudou em `services`,
+contra uma base nem contra a *sandbox*: são medições por leitura. As linhas citadas são as dessa ponta. Entre ela e a `f9c789c7`, base deste ramo, nada mudou em `services`,
 `packages`, `libs`, `db`, `contratos`, `registry` nem `docs/tecnica`. A integração da `0b47a606` trouxe o
 KAM-282, o KAM-283 e o KAM-270, e nenhum dos ficheiros de código que mudaram é citado aqui.
 
@@ -2692,8 +2691,6 @@ AGR; a entidade, a referência, o valor, o prazo e o contacto vêm de uma leitur
 **7B. Uma versão 3 do evento, com a entidade.** Contrato novo, e continua a faltar o contacto.
 **7C. A resposta da própria conversa.** Só existe com a 1B.
 
-*Corrida:* a guarda de saída do AGR não bloqueia a mensagem da referência.
-
 #### 8. A confirmação do dono entra na primeira onda?
 
 **8A. Não (recomendada).** A loja de `staging` só tem ofertas `garantido`, e o serviço **recusa** cobrar uma encomenda
@@ -2745,7 +2742,6 @@ Os comandos, na ponta citada, e o que deram. Os de leitura são `git show b4a559
 | `git grep -nE "reserveStock\|reservar\(" -- services/com/src/orders` | O único chamador é o `late_payment.ts:178` |
 | `git grep -n '"payment.failed"' -- services packages libs` | O emissor (`efeito.ts:371`), os contratos gerados e ensaios: nenhum consumidor |
 | `git grep -n 'payment.reference_issued' -- services packages libs` | Os contratos gerados e nada mais: nenhum consumidor |
-| A guarda de saída do AGR sobre uma mensagem de referência fictícia («corrida») | Não bloqueia |
 
 ### Decisões do fundador
 
@@ -2818,7 +2814,7 @@ sobre a base `f9c789c7`, a 2026-12-01, e outra vez depois de integrar a `0b47a60
 |---|---|---|---|---|
 | 1 | Critérios satisfeitos, com o comando e a saída de cada medição registados | **satisfeito** | «Como se mediu», e cada afirmação com ficheiro e linha. A revisão adversarial, num agente independente, voltou a correr os seis comandos de `git grep` (saídas iguais), abriu as linhas citadas e devolveu treze achados, aplicados antes da fusão; os que tocam no que o fundador leu estão em «Corrigido depois da resposta» | — |
 | 2 | Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado | **satisfeito** | `scan_secrets` a 0, e a revisão adversarial procurou-os no *diff* | — |
-| 3 | Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número | **satisfeito** | O *diff* não traz nenhum; não traz número nenhum do ensaio do AGR | — |
+| 3 | Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número | **satisfeito** | O *diff* não traz nenhum | — |
 
 ### Handoff para Claude Code
 
