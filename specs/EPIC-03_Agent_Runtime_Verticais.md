@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.32 |
+| Versão | 1.33 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -4218,8 +4218,9 @@ as escritas são zero pelo achado da compra.
   carrinho do turno anterior. O botão legítimo responde «Essa confirmação já não
   está válida», e **nenhum pedido é criado** (`ven-cmp-001` a `ven-cmp-005`). As
   baterias do Vendedor mandam só o delta e não o vêem; os Serviços não sofrem.
-  `test_a_compra_do_vendedor_pelo_caminho_do_processo_nao_fecha` fixa-o, para quem
-  o corrigir o ver vermelho. Credor: por abrir.
+  `test_a_compra_do_vendedor_pelo_caminho_do_processo_nao_fecha` fixava-o, para quem
+  o corrigir o ver vermelho. **Corrigido pelo KAM-283**: o ensaio é agora o
+  `test_a_compra_do_vendedor_pelo_caminho_do_processo_fecha`.
 - **Léxico PT-AO.** «quero 3 camisas azuis», «a camisa azul é quantos kwanzas?» e
   «o corte tá quanto, mana?» não chegam ao produto. E nos Serviços, uma pergunta
   de preço com contra-proposta acaba na recusa de âmbito: **0/10** na citação
@@ -5816,13 +5817,13 @@ Que o botão de confirmação de um carrinho proposto no turno anterior crie a e
 
 ### Critérios de Aceitação
 
-- [ ] **Dois turnos sobre o mesmo `thread_id`** com um *checkpointer* real: o primeiro propõe o carrinho, o segundo traz o botão desse carrinho e cria a encomenda. O ensaio corre vermelho com o `cart` de volta ao `estado_inicial`.
-- [ ] **O que é velho continua a ser recusado:** um botão de um carrinho substituído por outro, gasto ou vencido sai `STALE_CONFIRMATION`, um ensaio por caso, e nenhuma encomenda se cria.
-- [ ] **Uma encomenda por confirmação:** repetir o mesmo botão não cria uma segunda, e o ensaio mede-o na base.
-- [ ] **A resposta do turno da confirmação passa o validador e sai**, e um turno de pesquisa depois da proposta não volta a mostrar o carrinho velho. Um ensaio por cada um.
-- [ ] **O que se reinicia por turno** continua a reiniciar-se: um ensaio por campo da tabela do `estado_inicial` que não seja o `cart`.
-- [ ] **As outras verticais não mudam:** as suites do Concierge, do Serviços e do dono correm inteiras e verdes, e o que o `estado.py` partilha está nomeado no bloco.
-- [ ] **Pela pilha de `dev`** do KAM-264 com a semente do KAM-266: a mensagem, o botão e a encomenda, com o comando e a saída. Sem LLM.
+- [x] **Dois turnos sobre o mesmo `thread_id`** com um *checkpointer* real: o primeiro propõe o carrinho, o segundo traz o botão desse carrinho e cria a encomenda. O ensaio corre vermelho com o `cart` de volta ao `estado_inicial`.
+- [x] **O que é velho continua a ser recusado:** um botão de um carrinho substituído por outro, gasto ou vencido sai `STALE_CONFIRMATION`, um ensaio por caso, e nenhuma encomenda se cria.
+- [x] **Uma encomenda por confirmação:** repetir o mesmo botão não cria uma segunda, e o ensaio mede-o na base.
+- [x] **A resposta do turno da confirmação passa o validador e sai**, e um turno de pesquisa depois da proposta não volta a mostrar o carrinho velho. Um ensaio por cada um.
+- [x] **O que se reinicia por turno** continua a reiniciar-se: um ensaio por campo da tabela do `estado_inicial` que não seja o `cart`.
+- [x] **As outras verticais não mudam:** as suites do Concierge, do Serviços e do dono correm inteiras e verdes, e o que o `estado.py` partilha está nomeado no bloco.
+- [x] **Pela pilha de `dev`** do KAM-264 com a semente do KAM-266: a mensagem, o botão e a encomenda, com o comando e a saída. Sem LLM.
 
 ### Detalhes Técnicos
 
@@ -5841,9 +5842,102 @@ Que o botão de confirmação de um carrinho proposto no turno anterior crie a e
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Verificação dos Critérios de Aceitação
+
+Dez caixas (7 critérios e 3 linhas de DoD): **dez marcadas**. Medido no ramo `fix/KAM-283-carrinho-entre-turnos`
+sobre a `main` em `f9c789c7`, a 2026-12-01, em Windows com o Docker Desktop. A pilha correu com o nome de projecto
+`kam283`, portas próprias e volumes limpos, e desceu com `down -v`.
+
+Três instrumentos. O `services/agr/tests/test_carrinho_entre_turnos.py` (24 ensaios) manda o `estado_inicial` inteiro
+e o botão na invocação em cada turno, que é o que o `turno.py` faz; as conversas do `test_vendedor` e do `test_com` só
+mandam o delta, e por isso nenhuma via o defeito. O `db/tests_agr/test_carrinho_entre_turnos.py` (4 ensaios) corre o
+`ExecutorDeTurnos` e o `CheckpointerDoAgr` contra um PostgreSQL real, com um executor, um grafo e uma ligação novos
+por turno. O `db/ensaio_compra_dev.py` corre na pilha e não no CI.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Dois turnos no mesmo *thread* | **satisfeito** | `test_o_botao_do_turno_anterior_cria_a_encomenda_e_a_resposta_sai`, contra o PostgreSQL, e `TestOsDoisTurnos`. Com o `cart` de volta à tabela, a bateria de unidade dá **12** falhas em 18 (a versão de então); `test_o_controlo_o_carrinho_de_volta_a_tabela_recusa_o_botao` fixa-o, e a mutação `carrinho: o cart volta ao estado inicial` também. Contra o PostgreSQL, o mesmo desfazer dá **2** falhas em 4 (a criação e a repetição). O golden fecha a compra: `test_a_compra_do_vendedor_pelo_caminho_do_processo_fecha` (oito casos), no lugar do ensaio que fixava o defeito desde o KAM-040 | — |
+| 2 | O que é velho é recusado | **satisfeito** | `TestOsBotoesVelhos`: substituído, gasto, gasto com outro à espera, vencido, vencido e reproposto, cancelado, e o mesmo artigo a outro preço. Cada um sai `STALE_CONFIRMATION` e não chega ao `create-order`. Os controlos: um segundo antes de vencer cria, e o mesmo artigo ao mesmo preço é o mesmo carrinho | — |
+| 3 | Uma encomenda por confirmação | **satisfeito** | Na `orders_mirror`, pela pilha: **uma** depois do botão e **uma** depois de o repetir. Na base do *gate* 8, `test_repetir_o_botao_nao_cria_outra`: três toques, **uma** linha de `criar_pedido` na `tool_audit` e uma na `tool_idempotency`, com o backend de ensaio. A repetição do mesmo turno pelo *job*: `test_a_repeticao_do_job_confirma_e_nao_cria_outra` | — |
+| 4 | A resposta sai, e a pesquisa não mostra o velho | **satisfeito** | `test_a_resposta_da_confirmacao_passa_o_validador_e_sai` (`draft.ok`, zero repetições, uma mensagem, sem algarismos) e, na pilha, a resposta entregue ao Graph falso. `test_uma_pesquisa_depois_da_proposta_nao_mostra_o_carrinho_velho` e o mesmo depois da encomenda: nem o artigo, nem o total, nem o botão; o carrinho continua a valer | — |
+| 5 | O que se reinicia por turno | **satisfeito** | `TestOQueSeReiniciaPorTurno` suja o *checkpoint* inteiro e lê o estado à entrada do `ingest`: um `subTest` por cada um dos **28** campos, com os valores escritos no ensaio. O `messages` é a janela, e acumula pelo redutor. O `cart`, os `slots` e o `stage` atravessam | — |
+| 6 | As outras verticais não mudam | **satisfeito** | As suites do Concierge, dos Serviços e do dono correm inteiras no `python -m unittest discover -s services/agr/tests -t services/agr/tests`. O que o `estado.py` partilha está abaixo | — |
+| 7 | Pela pilha de dev | **satisfeito** | `python db/semente_dev.py --projecto kam283` e depois `python db/ensaio_compra_dev.py --projecto kam283`: os dois saem com **0**. A saída está abaixo | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída | **satisfeito** | A tabela acima | — |
+| 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | `python -m scan_secrets --root .. tree`: limpo. Os números são da série 999, gerados em cada corrida | — |
+| 3 | Nenhum domínio, endereço, porta nem identificador de conta | **satisfeito** | O relatório do ensaio leva contagens e estados. Os identificadores do canal são os fictícios do `db/semente_dev.py` | — |
+
+#### A saída do ensaio na pilha
+
+```json
+{
+  "encomendas_antes": 0,
+  "llm_antes": 0,
+  "mensagem": { "tentativa": 1, "com_total": true, "saiu": true },
+  "encomendas_da_proposta": 0,
+  "botao": { "encomendas": 1, "registado": true, "recusado": false, "saiu": true },
+  "repeticao": { "encomendas": 1, "registado": false, "recusado": true, "saiu": true },
+  "llm_a_mais": 0,
+  "criterios": { "mensagem": true, "botao": true, "repeticao": true, "sem_llm": true }
+}
+```
+
+É a primeira corrida. Depois das correcções da revisão adversarial repetiu-se com a imagem do AGR reconstruída e um
+contacto novo: saiu com **0**, os quatro critérios a `true`, e mais **uma** encomenda. A proposta deu botão à terceira
+tentativa, com a máquina carregada por outra pilha (o tecto do `propose_cart` que o KAM-266 já tinha medido).
+
+#### O que o `estado.py` partilha
+
+O `estado_inicial`, o `CAMPOS_DO_TURNO` e o `ConversaState` são um só para o Vendedor, os Serviços, o Concierge e o
+dono. O `cart` só o Vendedor o lê e escreve (`cart_build`, `classify`, `confirm_gate`, `create_order`, `compose`),
+sempre por `estado.get`. Nenhuma outra vertical ganha nem perde chave.
+
+#### O que mudou, além de tirar o `cart` da tabela
+
+Com o `cart` a atravessar turnos, o rascunho do §6.3 passou a atravessá-los também, e três caminhos que antes não
+existiam tiveram de se fechar no nó do Vendedor. São escolhas técnicas e reversíveis; nenhuma regra do §6.3 muda.
+
+- **O mesmo artigo a outro preço larga o rascunho.** O `cart_id` deriva da identidade e não do preço: sem isto, o
+  botão da mensagem antiga confirmava ao preço novo. O `cart_build` volta a propor com um `draft_id` novo. A
+  `draft_version` não sobe por preço.
+- **Um carrinho vencido conta como ausente**, como o gasto: o botão da mensagem vencida voltava a valer quando o
+  cliente repetia o pedido, e uma recompra dias depois podia receber o recibo da primeira.
+- **A repetição do mesmo turno pelo *job* segue para o `create_order`.** O `draft_gasto` leva o `turn_id` que o
+  gastou. Se o envio falha depois de a encomenda nascer, o *job* repete o mesmo `turn_id`; recusá-lo dizia ao cliente
+  que a confirmação não valia, e a recompra dava uma segunda encomenda. Um toque novo é outro `turn_id` e é recusado.
+
+#### Achados fora do âmbito
+
+Nenhum cria uma encomenda a mais. Credor de todos: a coordenação, por abrir.
+
+- **Tocar no botão velho fecha também o novo.** O `confirm_gate` larga o `stage` em cada recusa, e o botão do carrinho
+  que estava à espera sai também `STALE_CONFIRMATION`. A frase promete mostrar o carrinho outra vez, e não o mostra: o
+  cliente tem de repetir o pedido. Já era assim, e agora é um caminho comum.
+- **O `PRICE_CHANGED` na confirmação pede para confirmar o novo valor e não mostra valor nem botão.** O mesmo botão
+  repete o erro até o cliente repetir o pedido.
+- **O `turn_seq` recomeça quando o *thread* se apaga**, e o `draft_id` deriva dele; a `order_intents` não se apaga. Um
+  cliente que volte depois da retenção e chegue ao mesmo ordinal pode receber o recibo de uma encomenda antiga. Medido
+  só com o COM de ensaio.
+- **A baseline do golden do Vendedor é a da 1.2.0** e regista `ven-cmp-001` a `ven-cmp-005` como falhados; o grafo está
+  na 1.3.0 e não há baseline dela. Não é *gate*, e não se regista aqui.
+
+#### Revisão adversarial
+
+Subagente independente, sobre a `55ec91cc`: três P1, cinco P2 e os outros P3. Corrigidos, cada um com o ensaio que morre
+sem a correcção: a repetição do *job*, o vencido reposto, a recompra depois de vencido, a subida da versão por preço
+(trocada por rascunho novo), os dois ensaios vermelhos do ramo, a mutação partida em duas linhas, o ensaio dos campos
+com o oráculo lido do alvo, o substituído medido com a frase idêntica, as respostas do ensaio da pilha lidas por loja
+em vez de por contacto, e a prosa falsa. Seis mutações novas no `db/mutacoes.py`; as seis mortes mediram-se à mão
+sobre a bateria de unidade. Os quatro achados fora do âmbito estão acima.
 
 ### Handoff para Claude Code
 
@@ -5995,4 +6089,5 @@ Testes: a referência, a repetição e o contacto.
 | 1.29 | Novembro 2026 | **KAM-247 entregue**, pela decisão do fundador de 2026-11-23 (opção A1, e o `start_period` a 600 s): o bloco ganha a «Decisão do fundador» e a «Verificação dos Critérios de Aceitação». Marcados os critérios 1 e 4 e a caixa dos segredos; os critérios 2 e 5 ficam **parciais**, à espera de *staging*, e o 3 não se aplica. **E o KAM-250 acrescentado**, credor das chaves virtuais no cofre, pela decisão do fundador de 2026-11-23; o `Bloqueia` do KAM-247 ganha o KAM-249 (EPIC-08) e o KAM-250. | Equipa KAMBÁ |
 | 1.30 | Novembro 2026 | **KAM-250 entregue**, pela decisão do fundador de 2026-11-24 (opção 1): o bloco ganha as «Decisões do fundador» e a «Verificação dos Critérios de Aceitação». Os **cinco** critérios e as duas caixas da DoD marcados; o limite do critério 2 (a saga do KAM-091 sem processo em `prod`) fica escrito. As chaves virtuais vivem num projecto Doppler próprio, o provisionamento grava-as antes de as criar no proxy, e o AGR lê-as pela API; emenda *proposta* ao `ADR-L002` (§7) e ao dicionário (1.149). | Equipa KAMBÁ |
 | 1.31 | Dezembro 2026 | **KAM-275, KAM-283, KAM-284** acrescentados: a primeira onda do ambiente real, por decisão do fundador de 2026-12-01 (`staging` em k3s, sem simuladores). Não são entregues no mesmo PR. O `Bloqueia` do KAM-030 e do KAM-031 ganha a aresta recíproca. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
-| 1.32 | Dezembro 2026 | **KAM-277 (EPIC-05):** o bloco do KAM-284 ganha a forma que o fundador decidiu a 2026-12-01 (7A) e o achado do `payment.confirmed` repetido. Nenhuma caixa muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
+| 1.32 | Dezembro 2026 | **KAM-283 entregue**: o bloco ganha a «Verificação dos Critérios de Aceitação», com as **dez** caixas marcadas. O `cart` sai do `estado_inicial`, e o botão do carrinho do turno anterior cria a encomenda. O achado da compra do KAM-040 fica corrigido e o ensaio dele trocado. Quatro achados fora do âmbito, com credor na coordenação. | Equipa KAMBÁ |
+| 1.33 | Dezembro 2026 | **KAM-277 (EPIC-05):** o bloco do KAM-284 ganha a forma que o fundador decidiu a 2026-12-01 (7A) e o achado do `payment.confirmed` repetido. Nenhuma caixa muda. | Equipa KAMBÁ |
