@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Técnica — Topologia, Operação e Escala |
-| Versão | 1.5 |
+| Versão | 1.6 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `00_Arquitectura_Solucao.md`, `../exploracao/11-arquitetura-detalhada-engenharia.md` §1, §10, §11, `../exploracao/08-arquitetura-tecnica-v2.md` §7–§8 |
@@ -211,7 +211,7 @@ Folga alvo: ≤ 65% de memória e ≤ 60% de CPU em hora de ponta; alarme a 80%.
 ### 5.3 Recomendação de trabalho (sujeita a D1)
 
 1. **Arquitectura portável desde o dia 1:** IaC, imagens por digest, `StorageProvider`, BD sem acoplamento a região (req. 24 do E3). Mudar de região não pode exigir reescrita.
-2. **`dev` e `staging` com dados sintéticos** em qualquer região (sem dados pessoais, fora do âmbito Arts. 33.º–34.º).
+2. **`dev` e `staging` com dados sintéticos** em qualquer região (sem dados pessoais, fora do âmbito Arts. 33.º–34.º). A excepção do §6 **não** está coberta por esta frase.
 3. **Produção com dados reais só após D1 e procedimento APD** (gate de go-live, `08` §8.6).
 4. **Preferência:** Luanda em colocation/IaaS **se** a cotação for ≤ 2× a de JNB e houver VMs com SLA e um **segundo local angolano** para backups; caso contrário JNB/CPT com notificação/autorização concluída. Com 5–10 PMEs a diferença de custo é pequena face ao risco regulatório.
 5. Pedir cotações a Raxio, Paratus, Angola Cables e Cloud Nacional (colocation vs IaaS, SLA, Kz, ligação a IXP, 2.º site) e a um hiperescalador em JNB/CPT; registar no repositório de provas.
@@ -222,7 +222,7 @@ Folga alvo: ≤ 65% de memória e ≤ 60% de CPU em hora de ponta; alarme a 80%.
 
 | Aspecto | `dev` | `staging` | `prod` |
 |---|---|---|---|
-| Dados | Sintéticos | **Sintéticos** (nunca cópia de prod) | Reais, após D1 e APD |
+| Dados | Sintéticos | **Sintéticos** (nunca cópia de prod), com **uma excepção**: no ambiente de validação, os dados de quem testa a compra com o próprio telemóvel, nas condições do `../adr/ADR-L013-ambiente-de-validacao.md` §4.1 (risco aceite pelo fundador a 2026-12-01, *a confirmar por parecer*) | Reais, após D1 e APD |
 | Compute | Compose local | 4 vCPU/16 GB (a pedido) | 8 vCPU/32 GB |
 | Meta | Mocks do webhook (corpo assinado com segredo de teste) | **Número de teste** da app Meta de *staging* (WABA de teste) e, na semana 1–3, 1–3 números +244 reais para o spike de coexistência (H3) | Números dos clientes via Embedded Signup v4 |
 | Facilitador | Mock | **Sandbox ProxyPay** (`api.sandbox.proxypay.co.ao`; OPG: `900000000` aceita, `900002004` timeout, `900003000` recusa — CONFIRMADO) e sandbox AppyPay (INDÍCIO) | Produção por PME |
@@ -621,3 +621,4 @@ Isto soma-se ao custo técnico do doc 09 §9; com 10 PMEs são ~13 a ~45 USD/mê
 | 1.3 | Outubro 2026 | KAM-130: a divergência (2) deixa de acusar a contagem de ADRs do `INDICE.md`. A metade do ADR-008 mantém-se aberta. | Equipa KAMBÁ |
 | 1.4 | Novembro 2026 | KAM-113: a linha RB-K10 do §13 remete para o runbook de resposta a incidentes (`docs/seguranca/resposta_incidentes.md`), que é o seu conteúdo. | Equipa KAMBÁ |
 | 1.5 | Novembro 2026 | **KAM-247**: o §3.1 dá ao `postgres` a quarta base, a `kamba_litellm`, e ao `litellm` a base dele, pela decisão do fundador de 2026-11-23 (opção A1): sem base, a imagem fixada não tem chaves virtuais (`../evidencia/KAM-233.md` §2), e o orçamento por *tenant* do `02` §13.3 não existia. O proxy passa a estar também na rede `data`; o que o separa da plataforma é o papel (`../evidencia/KAM-247.md`). | Equipa KAMBÁ |
+| 1.6 | Dezembro 2026 | **KAM-270**: a célula «Dados» de `staging` no §6 ganha a excepção de quem testa a compra com o próprio telemóvel no ambiente de validação, autorizada pelo fundador a 2026-12-01 como risco aceite por ele (*a confirmar por parecer*; `../adr/ADR-L013-ambiente-de-validacao.md` §4.1), e o §5.3 diz que a frase dos dados sintéticos em qualquer região não a cobre. O `dados.classe` continua `synthetic`. | Equipa KAMBÁ |
