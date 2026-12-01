@@ -252,12 +252,16 @@ class TestIntegracao(unittest.TestCase):
         # O duplo toque: uma marcacao, e nao duas.
         self.assertTrue(r["casos"]["srv-cmp-004"]["ok"], r["casos"])
 
-    def test_a_compra_do_vendedor_pelo_caminho_do_processo_nao_fecha(self) -> None:
-        """O achado A1 deste ticket, fixado: o `estado_inicial` inteiro em cada
-        turno (`turno.py`) apaga o carrinho, e o botao legitimo e recusado. Quem
-        o corrigir ve este ensaio vermelho e troca-o — e e esse o aviso."""
-        r = _avaliar("vendedor", ["ven-cmp-001"])
-        self.assertEqual(r["casos"]["ven-cmp-001"]["falhas"], ["0 escritas, esperadas 1"])
+    def test_a_compra_do_vendedor_pelo_caminho_do_processo_fecha(self) -> None:
+        """O achado A1 do KAM-040, corrigido pelo KAM-283: o `cart` saiu do
+        `estado_inicial`, e o botao do turno anterior cria a encomenda. Os casos
+        sao a compra, o duplo e o triplo toque, o botao do carrinho substituido, o
+        inventado e o cancelado."""
+        casos = [f"ven-cmp-{n:03d}" for n in (1, 2, 3, 4, 5, 6, 7, 10)]
+        r = _avaliar("vendedor", casos)
+        for caso in casos:
+            with self.subTest(caso=caso):
+                self.assertTrue(r["casos"][caso]["ok"], r["casos"][caso])
         self.assertEqual(r["duro"]["duplicados"], 0)
 
     def test_uma_corrida_parcial_nao_mede_cobertura_nem_relativo(self) -> None:

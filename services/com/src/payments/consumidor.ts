@@ -93,7 +93,8 @@ async function principal(): Promise<void> {
     // Uma ligação por fila, aberta à primeira entrega: a transacção do consumo
     // é da fila, e dezasseis filas numa sessão intercalavam `BEGIN`/`COMMIT`.
     ligar: async () => {
-      const cliente = new Client({ connectionString: urlDaBase });
+      // O `application_name` é o `produtor` do que o efeito emite (KAM-282).
+      const cliente = new Client({ connectionString: urlDaBase, application_name: `com:${qual}` });
       await cliente.connect();
       return cliente;
     },

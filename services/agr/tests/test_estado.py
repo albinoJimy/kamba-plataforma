@@ -61,7 +61,8 @@ CHAVES_DO_521 = (
     "ofertas",
     "avisos",
     "handoff_motivo",
-    "cart",
+    # **O `cart` NAO esta aqui desde o KAM-283**, pela razao do `stage`: o botao
+    # `confirm:{cart_id}` chega no turno seguinte ao da proposta.
     # **O `stage` NAO esta aqui, e e a outra metade da correccao do KAM-035.**
     # Ele continua a ser chave do `ConversaState` — o que saiu foi a
     # inicializacao por turno, porque o botao de confirmacao chega **sempre** no
@@ -118,7 +119,7 @@ class TestEstadoInicial(unittest.TestCase):
         estado = estado_inicial(ler_invocacao(invocacao_crua()))
         self.assertEqual(sorted(estado), sorted(CHAVES_DO_521))
 
-    def test_cinco_chaves_do_estado_nao_nascem_no_estado_inicial(self) -> None:
+    def test_sete_chaves_do_estado_nao_nascem_no_estado_inicial(self) -> None:
         """E o que as deixa atravessar turnos. Ver as notas no `estado.py`.
 
         O `guard_contadores` (KAM-033) e a quinta, e pela mesma razao: um
@@ -139,8 +140,12 @@ class TestEstadoInicial(unittest.TestCase):
         """
         estado = estado_inicial(ler_invocacao(invocacao_crua()))
         # O `orcamento_oferecido` (KAM-220) e a sexta, pela razao do `stage`: o
-        # botao `confirm:{sku}` chega no turno seguinte ao da oferta.
-        fora = {"turn_seq", "slots", "stage", "pii_map", "guard_contadores", "orcamento_oferecido"}
+        # botao `confirm:{sku}` chega no turno seguinte ao da oferta. O `cart`
+        # (KAM-283) e a setima, pela mesma razao.
+        fora = {
+            "turn_seq", "slots", "stage", "pii_map", "guard_contadores",
+            "orcamento_oferecido", "cart",
+        }
         for chave in fora:
             self.assertNotIn(chave, estado, chave)
             self.assertIn(chave, ConversaState.__annotations__, chave)
@@ -166,7 +171,7 @@ class TestEstadoInicial(unittest.TestCase):
         # sentido e a igualdade exacta fica no teste de cima.
         self.assertTrue(declaradas)
         # **Confronta-se com o `ConversaState` e nao com o `CHAVES_DO_521`.** O
-        # documento descreve o **estado**, e tres das chaves dele nao nascem no
+        # documento descreve o **estado**, e varias das chaves dele nao nascem no
         # `estado_inicial` de proposito (ver o ensaio acima) — comparar com a
         # tabela da inicializacao punha o documento a parecer errado por causa
         # de uma decisao do codigo.
