@@ -25,8 +25,8 @@ const RAIZ = fileURLToPath(new URL("../../../", import.meta.url));
  * chave é o ficheiro e a variável, cada uma serve **uma** ligação, e uma entrada
  * que não sirva nenhuma falha.
  *
- * Os papéis são os da revisão que dá o `EXECUTE` do `evt_emitir`: só o
- * `kamba_app` (`0004`) e o `kamba_batch` (`0058`) o têm.
+ * O `evt_emitir` corre com os privilégios de quem chama, e só o `kamba_app`
+ * (`0004`) e o `kamba_batch` (`0058`) inserem no *outbox*.
  */
 const NAO_EMITEM: Readonly<Record<string, string>> = {
   "services/com/src/payments/consumidor.ts#operacao":
@@ -36,13 +36,13 @@ const NAO_EMITEM: Readonly<Record<string, string>> = {
   "services/worker-canal/src/consumidor.ts#envios":
     "kamba_app: o Saida escreve na outbound_messages, e a saída não emite evento",
   "services/worker-canal/src/consumidor.ts#pool":
-    "kamba_identity: sem EXECUTE no evt_emitir; lê o destinatário",
+    "kamba_identity: sem INSERT no outbox; lê o destinatário",
   "services/worker-canal/src/consumidor.ts#cliente":
-    "kamba_app: o consumo do outbound escreve na events_consumed e na events_dlq",
+    "kamba_app: o consumo do outbound escreve na events_consumed, na events_dlq e o entregue_at da agent_replies",
   "services/worker-canal/src/entrada.ts#resolvedorBd":
-    "kamba_resolver: sem EXECUTE no evt_emitir; resolve o canal",
+    "kamba_resolver: sem INSERT no outbox; resolve o canal",
   "services/worker-canal/src/entrada.ts#identidadeBd":
-    "kamba_identity: sem EXECUTE no evt_emitir; quem emite a fusão é a ligação bd",
+    "kamba_identity: sem INSERT no outbox; quem emite a fusão é a ligação bd",
   "services/worker-canal/src/entrada.ts#cliente":
     "kamba_app: o consumo da activação só esquece o tenant na cache do CHR",
   "services/worker-canal/src/publicador.ts#bd":
@@ -120,6 +120,13 @@ function ler(
 
   for (const s of fonte.statements) {
     if (ts.isExportDeclaration(s) && ePg(s.moduleSpecifier) && !s.isTypeOnly) formas.push(`${onde(s)}: reexporta o pg`);
+    // Em dois passos: `import { Client } from "pg"; export { Client };`.
+    if (ts.isExportDeclaration(s) && !s.isTypeOnly && s.exportClause && ts.isNamedExports(s.exportClause) && !s.moduleSpecifier) {
+      for (const n of s.exportClause.elements) {
+        const local = (n.propertyName ?? n.name).text;
+        if (!n.isTypeOnly && (classes.has(local) || espacos.has(local))) formas.push(`${onde(n)}: reexporta ${local}`);
+      }
+    }
     if (!ts.isImportDeclaration(s) || !ePg(s.moduleSpecifier) || s.importClause === undefined) continue;
     if (s.importClause.isTypeOnly) continue;
     if (s.importClause.name) espacos.add(s.importClause.name.text);
@@ -160,14 +167,45 @@ function ler(
       formas.push(`${onde(no)}: usa ${no.getText(fonte)} sem ser num new`);
       return;
     }
-    if (ts.isPropertyAccessExpression(no)) return andar(no.expression.kind === ts.SyntaxKind.Identifier ? no.name : no.expression);
-    if (ts.isIdentifier(no) && espacos.has(no.text) && !(ts.isPropertyAccessExpression(no.parent) && no.parent.name === no)) {
-      formas.push(`${onde(no)}: usa ${no.text} inteiro`);
+    if (ts.isPropertyAccessExpression(no)) {
+      // `pg.default.Pool` e `pg.native.Client` são as mesmas classes por outro nome.
+      if (ts.isIdentifier(no.expression) && espacos.has(no.expression.text)) {
+        if (no.name.text !== "types") formas.push(`${onde(no)}: usa ${no.getText(fonte)}`);
+        return;
+      }
+      return andar(no.expression);
     }
+    if (ts.isIdentifier(no) && espacos.has(no.text)) formas.push(`${onde(no)}: usa ${no.text} inteiro`);
     ts.forEachChild(no, andar);
   };
   andar(fonte);
   return { ligacoes, formas };
+}
+
+function funcoesDe(fonte: ts.SourceFile, nome?: string): ts.FunctionDeclaration[] {
+  return fonte.statements.filter(ts.isFunctionDeclaration).filter((s) => s.name && (nome === undefined || s.name.text === nome));
+}
+
+/**
+ * Os ajudantes que um ficheiro vê: os que declara, e os que importa pelo nome do
+ * mesmo `src`, se lá só houver um. Um nome igual noutro ficheiro não serve.
+ */
+function ajudantesDe(
+  fonte: ts.SourceFile,
+  doMesmoSrc: readonly (readonly [string, ts.SourceFile])[],
+): ReadonlyMap<string, ts.FunctionDeclaration> {
+  const ajudantes = new Map<string, ts.FunctionDeclaration>();
+  for (const s of fonte.statements) {
+    if (!ts.isImportDeclaration(s) || !ts.isStringLiteral(s.moduleSpecifier) || !s.moduleSpecifier.text.startsWith(".")) continue;
+    const nomes = s.importClause?.namedBindings;
+    if (nomes === undefined || !ts.isNamedImports(nomes)) continue;
+    for (const n of nomes.elements) {
+      const achadas = n.propertyName ? [] : doMesmoSrc.flatMap(([, a]) => funcoesDe(a, n.name.text));
+      if (achadas.length === 1 && achadas[0]) ajudantes.set(n.name.text, achadas[0]);
+    }
+  }
+  for (const s of funcoesDe(fonte)) if (s.name) ajudantes.set(s.name.text, s);
+  return ajudantes;
 }
 
 const arvoresLidas = new Map<string, ts.SourceFile>();
@@ -183,18 +221,12 @@ function arvoreDe(ficheiro: string, texto: string): ts.SourceFile {
 function verificar(fontes: Fontes, excepcoes: Readonly<Record<string, string>>): string[] {
   // Só se lê o que fala do `pg` ou do nome: um ficheiro sem nenhum dos dois não
   // abre ligação nem é ajudante, e ler os outros custava o ensaio inteiro.
-  const arvores = [...fontes].filter(([, t]) => /["']pg\b|application_name/.test(t)).map(([f, t]) => [f, arvoreDe(f, t)] as const);
+  const arvores = [...fontes].filter(([, t]) => /["'`]pg\b|application_name/.test(t)).map(([f, t]) => [f, arvoreDe(f, t)] as const);
   const problemas: string[] = [];
   const todas: Ligacao[] = [];
   for (const [ficheiro, fonte] of arvores) {
-    // Os ajudantes são os do mesmo `src`: um nome igual noutro serviço não serve.
     const src = ficheiro.slice(0, ficheiro.indexOf("/src/") + 5);
-    const ajudantes = new Map<string, ts.FunctionDeclaration>();
-    for (const [outro, arvore] of arvores) {
-      if (!outro.startsWith(src)) continue;
-      for (const s of arvore.statements) if (ts.isFunctionDeclaration(s) && s.name) ajudantes.set(s.name.text, s);
-    }
-    const { ligacoes, formas } = ler(ficheiro, fonte, ajudantes);
+    const { ligacoes, formas } = ler(ficheiro, fonte, ajudantesDe(fonte, arvores.filter(([o]) => o.startsWith(src))));
     todas.push(...ligacoes);
     problemas.push(...formas);
   }
@@ -264,6 +296,13 @@ const RECUSADAS: readonly (readonly [string, string])[] = [
   ["a classe estendida", 'import { Client } from "pg"; class C extends Client {}'],
   ["importação em execução", 'const { Client } = await import("pg"); const c = new Client({});'],
   ["reexportação", 'export { Client } from "pg";'],
+  ["reexportação em dois passos", 'import { Client } from "pg"; export { Client };'],
+  ["reexportação do espaço de nomes", 'import pg from "pg"; export { pg as bd };'],
+  ["pg.default", 'import * as pg from "pg"; const c = new pg.default.Pool({});'],
+  ["pg.native", 'import pg from "pg"; const c = new pg.native.Client({});'],
+  ["desestruturada de pg.default", 'import * as pg from "pg"; const { Pool } = pg.default;'],
+  ["importação em execução com crases", "const { Client } = await import(`pg`);"],
+  ["ajudante que é uma seta", 'import pg from "pg"; const o = () => ({ application_name: "x" }); const c = new pg.Pool(o());'],
 ];
 const ACEITES: readonly (readonly [string, string])[] = [
   ["literal", 'import { Client } from "pg"; const c = new Client({ application_name: "x" });'],
@@ -281,6 +320,16 @@ for (const [nome, texto] of RECUSADAS) {
 for (const [nome, texto] of ACEITES) {
   test(`KAM-282: canário — aceita: ${nome}`, () => assert.deepEqual(verificar(f(texto), {}), []));
 }
+
+test("KAM-282: canário — um ajudante com o mesmo nome noutro ficheiro não serve", () => {
+  const bom = 'export function o() { return { application_name: "x" }; }';
+  const abre = 'import pg from "pg"; const c = new pg.Pool(o());';
+  const dois = (b: string) => verificar(new Map([["services/x/src/a.ts", bom], ["services/x/src/b.ts", b]]), {}).length;
+  assert.equal(dois(`import { o } from "./a.ts"; ${abre}`), 0);
+  assert.equal(dois(`const o = () => ({ max: 1 }); ${abre}`), 1);
+  assert.equal(dois(`import { o } from "outro"; ${abre}`), 1);
+  assert.equal(dois(`import { p as o } from "./a.ts"; ${abre}`), 1);
+});
 
 test("KAM-282: canário — a lista serve uma ligação cada, e não guarda entradas mortas", () => {
   const sem = 'import { Client } from "pg"; const c = new Client({});';

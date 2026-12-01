@@ -49,6 +49,13 @@ class ComPublicador(ComEntrada):
     """A `ComEntrada` com o `publicador.ts` de producao, e a leitura do outbox."""
 
     @classmethod
+    def setUpClass(cls) -> None:
+        # Se o `setUpClass` levantar, o `tearDownClass` nao corre; isto corre.
+        cls.processos = []
+        cls.addClassCleanup(lambda: [p.parar() for p in cls.processos if p.vivo()])
+        super().setUpClass()
+
+    @classmethod
     def _arrancar_processos(cls) -> None:
         super()._arrancar_processos()
         cls.publicador = cls._lancar(
@@ -116,6 +123,7 @@ class TestOrderPaid(ComPublicador):
     @classmethod
     def _arrancar_processos(cls) -> None:
         # **Antes** do processo: ele recusa arrancar sem a subscricao dele.
+        cls.addClassCleanup(cls._apagar_subscricao)
         cursor = cls._admin.cursor()
         for tipo in ("payment.confirmed", "payment.manual_confirmed"):
             cursor.execute(
@@ -135,11 +143,16 @@ class TestOrderPaid(ComPublicador):
         )
 
     @classmethod
-    def tearDownClass(cls) -> None:
-        cls._admin.cursor().execute(
-            "DELETE FROM platform.evt_subscricoes WHERE consumer = %s", (CONSUMER,)
-        )
-        super().tearDownClass()
+    def _apagar_subscricao(cls) -> None:
+        # Numa ligacao propria: a da classe ja fechou no `tearDownClass`.
+        admin = ligacao.ligar("admin")
+        try:
+            admin.cursor().execute(
+                "DELETE FROM platform.evt_subscricoes WHERE consumer = %s", (CONSUMER,)
+            )
+            admin.commit()
+        finally:
+            admin.close()
 
     def _encomenda(self) -> tuple[str, str]:
         """Um tenant com registo de comercio e uma encomenda em `aguarda_pagamento`."""
