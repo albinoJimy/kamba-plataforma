@@ -372,6 +372,7 @@ if [ "$PAPEL" = primeiro ]; then
       -e "$([ -n "$(c KAMBA_ACME_CA)" ] && echo 's|x|x|' || echo '/# so com KAMBA_ACME_CA$/d')"
   }
   publicar() { escrever "$M/kamba-$1" 600 < <(preencher < "$AQUI/manifestos/$1") || true; }
+  publicar ambiente.yaml
   publicar discos.yaml
   publicar registo.yaml
   publicar entrada.yaml

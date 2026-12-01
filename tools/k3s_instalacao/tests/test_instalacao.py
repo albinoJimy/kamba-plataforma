@@ -248,6 +248,17 @@ class TestOQueSeVersiona(unittest.TestCase):
         }.items():
             self.assertRegex(texto, rf"- name: {nome}\n\s+value: {re.escape(valor)}\n")
 
+    def test_o_cluster_diz_que_ambiente_e(self) -> None:
+        """O contrato com o KAM-272: nome, espaco, chave e valor."""
+        texto = (INSTALACAO / "manifestos" / "ambiente.yaml").read_text(encoding="utf-8")
+        corpo = "".join(li for li in texto.splitlines(keepends=True) if not li.startswith("#"))
+        self.assertEqual(
+            corpo,
+            "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: kamba-ambiente\n  namespace: kube-system\n"
+            "data:\n  ambiente: staging\n",
+        )
+        self.assertIn("  publicar ambiente.yaml\n", (INSTALACAO / "instalar.sh").read_text(encoding="utf-8"))
+
     def test_a_entrada_sem_credencial_nem_painel(self) -> None:
         texto = (INSTALACAO / "manifestos" / "entrada.yaml").read_text(encoding="utf-8")
         self.assertIn("automountServiceAccountToken: false", texto)

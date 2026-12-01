@@ -195,6 +195,8 @@ def instalar() -> None:
     for objecto in ("deploy/coredns", "deploy/local-path-provisioner", "deploy/traefik"):
         esperar(f"{objecto} pronto", lambda o=objecto: kubectl(
             "-n", "kube-system", "get", o, "-o", "jsonpath={.status.readyReplicas}", falha=False) == "1")
+    esperar("o cluster diz que e staging", lambda: kubectl(
+        "-n", "kube-system", "get", "cm", "kamba-ambiente", "-o", "jsonpath={.data.ambiente}", falha=False) == "staging")
     esperar("registo pronto", lambda: kubectl(
         "-n", "kamba-registo", "get", "deploy/registo", "-o", "jsonpath={.status.readyReplicas}", falha=False) == "1")
 
