@@ -40,6 +40,9 @@
 #    que ja respondiam (medido, `docs/evidencia/KAM-273.md`). Nao atrasa ninguem: um
 #    servico fica saudavel na primeira sonda que passa. O `timeout`, o `interval` e o
 #    `retries` nao mudam.
+# 7. **Sem limite de *swap*, e as metricas 15 dias em vez de 31**: e a linha (v) do
+#    `docs/adr/ADR-L013-ambiente-de-validacao.md`, e nos manifestos fica o valor de
+#    `prod` (KAM-272).
 #
 # O PASSO DA BASE E O DO ARMAZENAMENTO, ANTES DE LEVANTAR TUDO
 #

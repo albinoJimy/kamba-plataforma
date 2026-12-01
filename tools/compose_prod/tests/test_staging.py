@@ -266,6 +266,31 @@ class TestBorda(unittest.TestCase):
         self.assertEqual(_desacordos(BORDA, a_mais), ["gwy /nao-existe: na lista fechada, e nao existe"])
 
 
+def refere_staging(compose: str) -> list[str]:
+    """As linhas, fora dos comentarios, em que o compose de `prod` nomeia *staging*."""
+    return [x.strip() for x in compose.splitlines() if not x.lstrip().startswith("#") and "staging" in x.lower()]
+
+
+class TestProdNaoRefereStaging(unittest.TestCase):
+    """A recusa da linha (l) do ADR-L013: o compose de `prod` nao monta nada de `staging`."""
+
+    PROD = (RAIZ / "infra/compose/docker-compose.prod.yml").read_text(encoding="utf-8")
+
+    def test_o_compose_de_prod_nao_monta_nem_refere_ficheiro_de_staging(self):
+        self.assertEqual(refere_staging(self.PROD), [])
+
+    def test_canario(self):
+        borda = "      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro\n"
+        self.assertEqual(self.PROD.count(borda), 1)
+        for nova in (
+            "      - ./staging/Caddyfile:/etc/caddy/Caddyfile:ro\n",
+            "      - ./Staging/Caddyfile:/etc/caddy/Caddyfile:ro\n",
+            borda + "    env_file: ../envs/staging/x.env\n",
+        ):
+            with self.subTest(nova):
+                self.assertEqual(len(refere_staging(self.PROD.replace(borda, nova))), 1)
+
+
 # ------------------------------------------------------------ o passo da base
 
 
