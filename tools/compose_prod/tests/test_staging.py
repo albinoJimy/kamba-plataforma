@@ -37,6 +37,9 @@ finally:
     sys.path.remove(str(RAIZ / "db"))
 
 
+FILTRO = "\t\t\trequest>uri regexp \\?.*$ ?\n"
+
+
 def _servicos() -> tuple[arvore_yaml.Documento, dict]:
     documento = arvore_yaml.ler(COMPOSE)
     return documento, documento.mapa(documento.mapa(documento.raiz)["services"])
@@ -213,6 +216,7 @@ class TestBorda(unittest.TestCase):
         fim = "\t\thandle {\n\t\t\trespond 404\n\t\t}\n\t}\n"
         interior = "\t\t\thandle {\n\t\t\t\trespond 404\n\t\t\t}\n"
         gwy = "\t\t\treverse_proxy gwy:3000 {\n\t\t\t\tlb_policy round_robin\n\t\t\t\t#"
+        self.assertEqual(BORDA.count(FILTRO), 2)
         mutacoes = {
             "a porta interna do gwy": BORDA.replace("gwy:3000", "gwy:3010"),
             "uma porta errada": BORDA.replace("onboarding-web:3003", "onboarding-web:9999"),
@@ -228,7 +232,8 @@ class TestBorda(unittest.TestCase):
             "a recusa a encaminhar": BORDA.replace(
                 "handle @forma_estranha {\n\t\t\trespond 404", "handle @forma_estranha {\n\t\t\treverse_proxy gwy:3000"),
             "sem a ordem escrita": BORDA.replace("\troute {", "\thandle {"),
-            "a consulta no registo": BORDA.replace("\t\t\trequest>uri regexp \\?.*$ ?\n", ""),
+            "a consulta no registo dos erros": BORDA.replace(FILTRO, "", 1),
+            "a consulta no registo de acesso": BORDA[::-1].replace(FILTRO[::-1], "", 1)[::-1],
             "um asterisco a meio": BORDA.replace("/painel/entrar", "/pain*l/*"),
             "um matcher que nao e path": BORDA.replace("@{args[0]} path ", "@{args[0]} not path "),
         }

@@ -1045,9 +1045,12 @@ services:
     user: "1001:1001"
     tmpfs:
       - /tmp:size=128m,mode=1777
-      - /app/tmp:size=256m
-      - /app/log:size=64m
-      - /app/storage:size=256m
+      # Do utilizador da imagem (KAM-273): um `tmpfs` nasce com o dono e o modo da
+      # pasta que tapa, que la e do root, e o Rails saia no arranque a criar a
+      # `/app/tmp/cache` (`Errno::EACCES`).
+      - /app/tmp:size=256m,uid=1001,gid=1001
+      - /app/log:size=64m,uid=1001,gid=1001
+      - /app/storage:size=256m,uid=1001,gid=1001
     environment:
       <<: *saida
       RAILS_ENV: production
@@ -1086,9 +1089,9 @@ services:
     user: "1001:1001"
     tmpfs:
       - /tmp:size=128m,mode=1777
-      - /app/tmp:size=256m
-      - /app/log:size=64m
-      - /app/storage:size=256m
+      - /app/tmp:size=256m,uid=1001,gid=1001
+      - /app/log:size=64m,uid=1001,gid=1001
+      - /app/storage:size=256m,uid=1001,gid=1001
     environment:
       <<: *saida
       RAILS_ENV: production

@@ -210,7 +210,8 @@ def a_falha(pilha: passo.Pilha, pasta: Path) -> dict:
     medido["bootstrap"] = correr("bootstrap", KAMBA_DB_NAME="nao_existe")
     # A base diz estar numa revisao que nao existe: o `bootstrap.py` acaba, e o Alembic nao.
     sql("CREATE TABLE public.alembic_version (version_num varchar(32) PRIMARY KEY); "
-        "INSERT INTO public.alembic_version VALUES ('nao_existe')")
+        "INSERT INTO public.alembic_version VALUES ('nao_existe'); "
+        "ALTER TABLE public.alembic_version OWNER TO kamba_migrator")
     medido["alembic"] = correr("alembic")
     sql("DROP TABLE public.alembic_version")
     medido["papel"] = correr("papel", CHATWOOT_DB_USER=pilha.valores["POSTGRES_USER"])
@@ -387,6 +388,11 @@ def as_rotas(pilha: passo.Pilha, porta: int) -> dict[str, dict]:
 SAIDAS = {"gwy": {1}, "agr": {2, 4}}
 
 
+#: As rotas do painel que respondem 503 sem as cadeias opcionais (`ONBOARDING_APP_DB_URL`
+#: e `ONBOARDING_IDENTITY_DB_URL`), que o ensaio nao da: o servico di-lo, e nao a borda.
+POR_LIGAR = ("conversa", "foto", "telefone", "teste")
+
+
 def avaliar(r: dict) -> dict[str, bool]:
     nomes = list(passo.PASSOS)
     falha, rotas = r["falha"], r["rotas"]
@@ -425,7 +431,11 @@ def avaliar(r: dict) -> dict[str, bool]:
         and e("gwy GET /wa/webhook", 403, "gwy") and e("gwy POST /wa/webhook, assinado", 200, "gwy")
         and e("gwy POST /wa/webhook", 401, "gwy") and e("gwy GET /healthz", 200, "gwy"),
         "dono": len(dono) >= 2 * 28
-        and all(v["quem"] == ["onboarding-web"] and v["codigo"] < 500 and v["codigo"] != 404 for v in dono.values())
+        and all(
+            v["quem"] == ["onboarding-web"] and v["codigo"] != 404
+            and (v["codigo"] < 500 or (v["codigo"] == 503 and n.split("/painel/")[-1].split("/")[0] in POR_LIGAR))
+            for n, v in dono.items()
+        )
         and all(
             e(f"dono GET {p}/entrar, com convite", 200, "onboarding-web")
             and e(f"dono GET {p}/entrar", 403, "onboarding-web")
@@ -434,7 +444,8 @@ def avaliar(r: dict) -> dict[str, bool]:
         )
         and len(rotas["a pagina chama"]["rotas"]) >= 3
         and all(any(n.endswith(" " + x) for n in dono) for x in rotas["a pagina chama"]["rotas"]),
-        "chatwoot": e("chatwoot GET /app/login", 200, "chatwoot"),
+        # 302 para a pagina de instalacao dele, que ainda nao tem conta nenhuma.
+        "chatwoot": e("chatwoot GET /app/login", 302, "chatwoot"),
         "fora": len(fora) >= 2 * 20
         and all((v["codigo"], v["corpo_vazio"], v["quem"]) == (404, True, []) for v in fora.values()),
         "registo": rotas["o registo da borda"]["linhas"] > 100
@@ -449,6 +460,7 @@ def main() -> int:
     analisador.add_argument("--porta", type=int, default=18273)
     analisador.add_argument("--relatorio", type=Path, default=None)
     analisador.add_argument("--manter", action="store_true", help="nao faz down no fim do que fica de pe")
+    analisador.add_argument("--sem-construir", action="store_true", help="usa as imagens deste projecto que ja ca estao")
     argumentos = analisador.parse_args()
 
     relatorio: dict[str, object] = {}
@@ -466,8 +478,9 @@ def main() -> int:
         pilha = passo.Pilha(escrever(pasta / "staging.env", ambiente()), PROJECTO, sobrepor)
         assert set(ligacao.VARIAVEL_DA_SENHA.values()) <= set(pilha.valores)
         try:
-            pilha.construir()
-            pilha.exigir(pilha.compose(*PERFIL, "build"), tempo=7200)
+            if not argumentos.sem_construir:
+                pilha.construir()
+                pilha.exigir(pilha.compose(*PERFIL, "build"), tempo=7200)
             relatorio["falha"] = a_falha(pilha, pasta)
             guardar()
             voltas: list[dict] = []
@@ -482,7 +495,8 @@ def main() -> int:
             guardar()
             if not argumentos.manter:
                 relatorio["volumes_no_fim"] = down(pilha)
-                pilha.correr(["docker", "image", "rm", pilha.imagem])
+                if not argumentos.sem_construir:
+                    pilha.correr(["docker", "image", "rm", pilha.imagem])
 
     relatorio["criterios"] = avaliar(relatorio)
     print(guardar())

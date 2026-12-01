@@ -60,14 +60,11 @@ def _expandir(nos: list, fragmentos: dict[str, list]) -> list[tuple[str, list]]:
 #: Onde cada servico escuta: a borda so encaminha para esta porta.
 PORTAS = {"gwy": "3000", "onboarding-web": "3003", "chatwoot": "3000"}
 #: O bloco global e o registo do sitio, por inteiro: nenhum dos dois muda sem se ver.
-GLOBAL = [
-    ("auto_https off", []), ("admin 127.0.0.1:2019", []),
-    ("log", [("output stderr", []), ("format json", [])]),
-]
 REGISTO = [
     ("output stderr", []),
     ("format filter", [("request>uri regexp \\?.*$ ?", []), ("wrap json", [])]),
 ]
+GLOBAL = [("auto_https off", []), ("admin 127.0.0.1:2019", []), ("log", REGISTO)]
 FORMA = "vars_regexp {http.request.orig_uri} (?i)^[^?]*(%2f|%5c|%2e|\\\\|//|/\\.{1,2}(/|\\?|$))"
 DENTRO_DO_PROXY = {"lb_policy round_robin", "header_up X-Forwarded-Proto {scheme}"}
 

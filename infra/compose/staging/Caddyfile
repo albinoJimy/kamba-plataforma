@@ -27,15 +27,19 @@
 # codificado, com segmentos `.` ou `..` ou com barras repetidas lê-se de maneiras
 # diferentes em programas diferentes, e nenhuma rota precisa de um: é 404.
 #
-# **O registo de acesso não guarda a consulta do endereço**: o convite do
-# `/entrar` e o *token* da verificação da Meta vão nela.
+# **Nenhum dos dois registos guarda a consulta do endereço** — o de acesso, e o dos
+# erros do *proxy*, que é o global: o convite do `/entrar` e o *token* da verificação
+# da Meta vão nela.
 
 {
 	auto_https off
 	admin 127.0.0.1:2019
 	log {
 		output stderr
-		format json
+		format filter {
+			request>uri regexp \?.*$ ?
+			wrap json
+		}
 	}
 }
 
