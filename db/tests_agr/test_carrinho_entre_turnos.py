@@ -14,6 +14,7 @@ COM verdadeiro. O que aqui se conta na base e a invocacao que a cria: a linha da
 from __future__ import annotations
 
 import asyncio
+import os
 import time
 import uuid
 from unittest import mock
@@ -27,7 +28,11 @@ from kamba_agr.checkpointer import CheckpointerDoAgr
 from kamba_agr.contexto import InvocacaoDoAgente
 from kamba_agr.conversa import leitor
 from kamba_agr.mensagens import MensagemLida
-from kamba_agr.tls.camada import ToolLayer
+from kamba_agr.tls.camada import (
+    VARIAVEL_DE_TIMEOUT_ESCRITA,
+    VARIAVEL_DE_TIMEOUT_READ,
+    ToolLayer,
+)
 from kamba_agr.tls.catalogo import get_store_info
 from kamba_agr.tls.especificacoes import Catalogo, EspecificacaoDeTool
 from kamba_agr.tls.vendedor import especificacoes_do_vendedor
@@ -49,6 +54,13 @@ class _Saida:
 class TestOCarrinhoEntreTurnos(idem._ComIdempotencia):
     def setUp(self) -> None:
         super().setUp()
+        # Cada turno abre ligacoes novas: numa maquina carregada o tecto das
+        # *tools* (2 s e 8 s) mordia, e o ensaio media a carga e nao o carrinho.
+        tectos = mock.patch.dict(
+            os.environ, {VARIAVEL_DE_TIMEOUT_READ: "60000", VARIAVEL_DE_TIMEOUT_ESCRITA: "60000"}
+        )
+        tectos.start()
+        self.addCleanup(tectos.stop)
         self.loja = BackendDeEnsaio()
         self.saida = _Saida()
         self.thread = thread_id_de(self.conversa.tenant_id, self.conversa.contact_id)
