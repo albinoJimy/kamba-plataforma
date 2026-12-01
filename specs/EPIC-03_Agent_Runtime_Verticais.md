@@ -5891,8 +5891,9 @@ por turno. O `db/ensaio_compra_dev.py` corre na pilha e não no CI.
 }
 ```
 
-Depois das correcções da revisão adversarial repetiu-se com a imagem do AGR reconstruída e um contacto novo, com o
-mesmo resultado e as contagens uma encomenda acima.
+É a primeira corrida. Depois das correcções da revisão adversarial repetiu-se com a imagem do AGR reconstruída e um
+contacto novo: saiu com **0**, os quatro critérios a `true`, e mais **uma** encomenda. A proposta deu botão à terceira
+tentativa, com a máquina carregada por outra pilha (o tecto do `propose_cart` que o KAM-266 já tinha medido).
 
 #### O que o `estado.py` partilha
 
