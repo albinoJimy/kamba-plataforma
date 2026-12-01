@@ -10,8 +10,9 @@
 | `compose/docker-compose.dev.yml` | Pilha de **desenvolvimento local**: Postgres 18.6 + pgvector, fila compatível com Redis (AOF), os cinco serviços, os nove do perfil `consumidores`, o passo `migracoes`, que cria os papéis e migra a base antes deles (KAM-264), e o `graph-falso`, para onde o consumidor envia em vez da Graph real (KAM-265). A loja fictícia semeia-se com `python db/semente_dev.py`, que recusa qualquer outro ambiente (KAM-266) | KAM-001, KAM-264, KAM-265, KAM-266 |
 | [`compose/conjunto-reduzido.yaml`](compose/conjunto-reduzido.yaml) | **O conjunto reduzido declarado**: cada serviço `presente`, `pendente` (com ticket) ou `proibido` (com ADR), e a memória proposta. É o outro lado do «exactamente» do critério 1 | KAM-076 |
 | `compose/docker-compose.prod.yml` | Pilha de **produção**: o conjunto reduzido em quatro redes isoladas, contentores endurecidos e limites | KAM-076 |
-| `compose/docker-compose.staging.yml` | Pilha de ***staging***, **com as mesmas imagens**, mais o perfil `staging-obs` (Langfuse v4, dados sintéticos) | KAM-076 |
-| `compose/caddy/Caddyfile` | A borda: quem escuta e para onde encaminha. **Não** é o TLS — é o KAM-077 | KAM-076 |
+| `compose/docker-compose.staging.yml` | Pilha de ***staging***, **com as mesmas imagens**, mais o perfil `staging-obs` (Langfuse v4, dados sintéticos). Levanta-se em três passos, com o `../db/preparar_staging.py` no meio (§1.2) | KAM-076, KAM-273 |
+| `compose/caddy/Caddyfile` | A borda de `prod`: quem escuta e para onde encaminha. **Não** é o TLS — é o KAM-077 | KAM-076 |
+| `compose/staging/Caddyfile` | A borda de *staging*, com as rotas do `onboarding-web` sem o `/onboarding`; o `tools/compose_prod/tests/test_staging.py` compara-a com as rotas que os serviços declaram | KAM-273 |
 | `compose/envoy/envoy.yaml` | O proxy de saída. **Ficheiro gerado** de `egress/proxy-saida.yaml` por `python -m compose_prod gerar` | KAM-076 |
 | `compose/envoy/sonda.sh` | A sonda de saúde do proxy de saída (a imagem do Envoy não traz `curl` nem `wget`) | KAM-076 |
 | `compose/prometheus/prometheus.yml` | A recolha: sete alvos (`gwy`, `com`, `agr` e os quatro processos do `worker-canal`, KAM-187) por `dns_sd_configs`, `rule_files` e o Alertmanager | KAM-080, KAM-187 |
@@ -71,6 +72,30 @@ coisas que não se provam por leitura — o egress e o consumo — estão medida
 > `node`/`pnpm`, que não estão no `PATH` (ADR-L001). O `release.lock` que os
 > traria por *digest* é o **KAM-078**, que depende deste ticket —
 > `../docs/evidencia/KAM-076.md` §5.
+
+---
+
+## 1.2 Levantar a pilha de *staging*, e o passo da base
+
+Com as variáveis do compose num ficheiro de ambiente (nenhum valor se versiona):
+
+```bash
+docker compose --env-file <ficheiro> -f infra/compose/docker-compose.staging.yml --profile sto-proprio up -d --wait postgres queue seaweedfs
+```
+
+```bash
+python db/preparar_staging.py --env-file <ficheiro>
+```
+
+```bash
+docker compose --env-file <ficheiro> -f infra/compose/docker-compose.staging.yml --profile sto-proprio up -d --build --wait
+```
+
+Sem o perfil `sto-proprio`, o armazenamento é de fora e o passo do *bucket* di-lo e não
+cria nada. O segundo comando corre cinco passos, e o primeiro que falha pára tudo
+(`../db/migrations/README.md`); o terceiro só se corre com ele a sair com 0, porque os
+serviços abrem a base no arranque. O que foi medido está em
+`../docs/evidencia/KAM-273.md`.
 
 ---
 

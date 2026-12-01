@@ -30,7 +30,9 @@
  * e o `/metrics` fica na rede `app`, onde o Prometheus o raspa na 3003. **Aviso
  * a quem mexer no Caddy:** trocar aquele `handle` por um `handle_path` (que
  * corta o prefixo) põe o `/onboarding/metrics` na Internet; a borda tem de
- * recusar esse caminho no mesmo PR.
+ * recusar esse caminho no mesmo PR. A borda de `staging`
+ * (`infra/compose/staging/Caddyfile`, KAM-273) corta o prefixo e nomeia as rotas
+ * uma a uma, sem o `/metrics`; o ensaio dela lê as rotas deste pacote.
  */
 
 import { Hono } from "hono";

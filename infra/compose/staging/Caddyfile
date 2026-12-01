@@ -1,0 +1,81 @@
+# A borda de *staging* — KAM-273.
+#
+# Só o `docker-compose.staging.yml` a monta. A de `prod` é o
+# `../caddy/Caddyfile`, que não muda aqui: as razões do `auto_https off`, da porta
+# 8443 e do `respond 404` por omissão estão escritas lá e valem para as duas. O
+# TLS deste ambiente é do KAM-271.
+#
+# A DIFERENÇA, E SÓ ESTA: AS ROTAS DO `onboarding-web`
+#
+# O serviço serve as rotas na raiz (`/entrar`, `/painel/...`, `/api/...`), e a
+# borda de `prod` passa-lhe o `/onboarding/*` inteiro: o pedido chega com um
+# prefixo que nenhuma rota tem, e a resposta é 404 (medido,
+# `docs/evidencia/KAM-273.md`). Aqui há duas portas para as mesmas rotas:
+#
+# - **`/onboarding/<rota>`, sem o prefixo**, que é o que o bloco pede;
+# - **`/<rota>` na raiz**, porque as páginas chamam caminhos absolutos
+#   (`fetch('/api/registo')`, `href="/painel/produtos"`, e o 303 do
+#   `/painel/entrar`). Só com a primeira, a página abria e o formulário falhava
+#   no primeiro pedido.
+#
+# **Nenhum prefixo inteiro.** As rotas são estas, por nome (o aviso está no
+# `services/onboarding-web/src/app.ts`), e o
+# `tools/compose_prod/tests/test_staging.py` compara-as com as que os serviços
+# declaram no código: uma rota nova sem linha aqui ou na lista fechada de lá
+# avermelha, e uma linha sem rota também.
+
+{
+	auto_https off
+	admin 127.0.0.1:2019
+	log {
+		output stderr
+		format json
+	}
+}
+
+(onboarding) {
+	@{args[0]} path /entrar /ligar /api/registo /api/actividade /api/otp/* /api/es/* /api/lista/* /painel/*
+	handle @{args[0]} {
+		reverse_proxy onboarding-web:3003
+	}
+}
+
+:8443 {
+	log {
+		output stderr
+		format json
+	}
+
+	# O GWY é o único endpoint da Meta (ADR-001), pelo caminho exacto.
+	handle /wa/webhook {
+		reverse_proxy gwy:3000 {
+			lb_policy round_robin
+			# A assinatura é sobre o corpo bruto: nada aqui o reescreve.
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+
+	handle /healthz {
+		reverse_proxy gwy:3000 {
+			lb_policy round_robin
+		}
+	}
+
+	# O painel de atendimento. O resto das rotas dele está na lista fechada.
+	handle /app/* {
+		reverse_proxy chatwoot:3000
+	}
+
+	handle_path /onboarding/* {
+		import onboarding sem_prefixo
+		handle {
+			respond 404
+		}
+	}
+
+	import onboarding na_raiz
+
+	handle {
+		respond 404
+	}
+}

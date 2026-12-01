@@ -48,6 +48,15 @@ python -m alembic -c migrations/alembic.ini downgrade base
 `infra/compose/docker-compose.dev.yml`, com a imagem de `db/Dockerfile`, corre os dois
 primeiros comandos a cada `up`, e os serviços que abrem a base esperam por ele.
 
+**Em `staging` corre o `db/preparar_staging.py`** (KAM-273), entre o `up` dos dados e o
+`up` do resto. São cinco passos, por esta ordem: o `bootstrap.py` (com a senha do
+LiteLLM), o `alembic upgrade head`, o `db/papel_do_chatwoot.py`, o
+`rails db:chatwoot_prepare` na imagem do Chatwoot, e o *bucket* do STO se o `seaweedfs`
+correr. O primeiro que falha pára tudo: o código é 1, o nome dele sai no `stderr` com os
+que ficaram por correr, e a pilha não se levanta. Cada um é idempotente, pelo que se
+corrige a causa e se corre outra vez do princípio. Os comandos estão em
+`infra/README.md` §1.2, e a medição em `docs/evidencia/KAM-273.md`.
+
 Os nomes das palavras-passe dos papéis são os que o `EnvProvider` do KAM-010 lê
 (`KAMBA_SECRET_` + `id` do `ops/secrets-inventory.yaml`).
 
