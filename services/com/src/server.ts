@@ -219,8 +219,12 @@ try {
  * o `/healthz` tem de responder com a base em baixo. O que falha é o primeiro
  * pedido a `/internal/*`, com 500 e sem corpo revelador — que é a falha certa,
  * porque é onde a base é mesmo necessária.
+ *
+ * **O `application_name` não é enfeite**: é o `produtor` do envelope, por omissão
+ * do `evt_emitir` (revisão `0004`). Sem ele saía vazio, e o publicador bloqueava
+ * todos os eventos do COM com `envelope_invalido` (KAM-266).
  */
-const pool = new Pool({ connectionString: process.env[VARIAVEL_DA_BASE] });
+const pool = new Pool({ connectionString: process.env[VARIAVEL_DA_BASE], application_name: "com" });
 
 /** Uma transacção com contexto de tenant, numa ligação tomada ao `Pool`. */
 const transaccaoDeTenant: ComTenant = async (tenantId, trabalho) => {
