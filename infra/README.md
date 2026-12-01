@@ -91,8 +91,8 @@ python db/preparar_staging.py --env-file <ficheiro>
 docker compose --env-file <ficheiro> -f infra/compose/docker-compose.staging.yml --profile sto-proprio up -d --build --wait
 ```
 
-Sem o perfil `sto-proprio`, o armazenamento é de fora e o passo do *bucket* di-lo e não
-cria nada. O segundo comando corre cinco passos, e o primeiro que falha pára tudo
+Com o `KAMBA_STORAGE_ENDPOINT` fora da pilha, o passo do *bucket* di-lo e não cria nada; com
+ele no `seaweedfs` e sem o perfil `sto-proprio`, o passo falha. O segundo comando corre cinco passos, e o primeiro que falha pára tudo
 (`../db/migrations/README.md`); o terceiro só se corre com ele a sair com 0, porque os
 serviços abrem a base no arranque. O que foi medido está em
 `../docs/evidencia/KAM-273.md`.

@@ -54,7 +54,9 @@ LiteLLM), o `alembic upgrade head`, o `db/papel_do_chatwoot.py`, o
 `rails db:chatwoot_prepare` na imagem do Chatwoot, e o *bucket* do STO se o `seaweedfs`
 correr. O primeiro que falha pára tudo: o código é 1, o nome dele sai no `stderr` com os
 que ficaram por correr, e a pilha não se levanta. Cada um é idempotente, pelo que se
-corrige a causa e se corre outra vez do princípio. Os comandos estão em
+corrige a causa e se corre outra vez do princípio. Um ficheiro de ambiente que o compose
+leria de outra forma (um `$`, ou uma variável já no ambiente com outro valor) recusa-se com
+2, antes de tudo. Os comandos estão em
 `infra/README.md` §1.2, e a medição em `docs/evidencia/KAM-273.md`.
 
 Os nomes das palavras-passe dos papéis são os que o `EnvProvider` do KAM-010 lê

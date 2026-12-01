@@ -7,15 +7,19 @@ Levanta o `infra/compose/docker-compose.staging.yml` com o nome de projecto
 execucao, e mede o que os criterios do bloco pedem numa pilha a correr:
 
     sem o passo    com a base por preparar, o `db:chatwoot_prepare` nao sai com 0; e
-                   com cada passo da base a falhar, o codigo e 1 e os seguintes nao
-                   correm
+                   com cada um dos cinco passos a falhar, o codigo e 1 e os seguintes
+                   nao correm
     cada volta     volumes limpos, o passo da base (`db/preparar_staging.py`), o `up
                    --wait` sai com 0, e `--espera` segundos depois nenhum contentor
                    reiniciou nem parou
-    o passo, 2x    o esquema, os papeis, as revisoes e as contagens das tres bases, e
-                   o *bucket*, iguais antes e depois da segunda corrida
-    o arranque     o `gwy` e o `agr` saem com erro com **cada** variavel exigida vazia
-    as rotas       cada uma pela borda, com o codigo e o servico que respondeu
+    o passo, 2x    o esquema, as linhas (o conteudo, e nao so a conta), os papeis, as
+                   palavras-passe, as revisoes e o acesso das tres bases, e o *bucket*,
+                   antes e depois da segunda corrida: o que mudou sai pelo nome
+    o arranque     o `gwy` e o `agr` ficam de pe com o ambiente do compose (o
+                   controlo), e o **processo** sai com erro com cada variavel exigida
+                   vazia
+    as rotas       cada uma das que os servicos declaram, pelas duas portas: o codigo,
+                   e o servico que respondeu — o que, parado, a faz dar 502
 
 **So muda uma coisa face ao ficheiro**: a porta da borda sai em `127.0.0.1` e
 noutro numero (`--porta`), para nao tomar a 443 desta maquina. O relatorio leva
@@ -35,7 +39,6 @@ import hmac
 import json
 import re
 import secrets
-import subprocess
 import sys
 import tempfile
 import time
@@ -50,12 +53,14 @@ import ligacao  # noqa: E402
 import preparar_staging as passo  # noqa: E402
 
 sys.path.insert(0, str(RAIZ / "tools"))
-from compose_prod.tests import test_staging as contrato  # noqa: E402
+from compose_prod.tests import arranque_staging as contrato  # noqa: E402
+from compose_prod.tests import borda_staging as borda  # noqa: E402
 from env_dev import gerar  # noqa: E402
 
 PROJECTO = "kam273"
-PERFIL = ("--profile", "sto-proprio")
+PERFIL = passo.PERFIL_DO_STO
 BASE = "kamba_platform"
+BUCKET = "kamba-ensaio"
 ESPERA_DO_CRITERIO = 300
 VOLTAS_DO_CRITERIO = 2
 #: As cadeias de ligacao, e o papel de cada uma. As outras sao do `kamba_app`.
@@ -96,7 +101,7 @@ def ambiente() -> dict[str, str]:
         "CHATWOOT_SECRET_KEY_BASE": secrets.token_hex(64),
         "CHATWOOT_FRONTEND_URL": "http://localhost",
         "KAMBA_STORAGE_ENDPOINT": "http://seaweedfs:8333",
-        "KAMBA_STORAGE_BUCKET": "kamba-ensaio",
+        "KAMBA_STORAGE_BUCKET": BUCKET,
         "KAMBA_STORAGE_REGION": "ao-luanda-1",
         "KAMBA_STORAGE_DESTINO_COUNTRY": "AO",
         "KAMBA_STORAGE_DESTINO_PROVIDER": "seaweedfs",
@@ -127,47 +132,44 @@ def estado(pilha: passo.Pilha) -> dict[str, dict]:
 
 
 def a_base(pilha: passo.Pilha) -> dict[str, str]:
-    """O que a segunda corrida do passo nao pode mudar, em resumos e contagens."""
+    """O que a segunda corrida do passo nao pode mudar, em resumos e nomes."""
     admin = pilha.valores["POSTGRES_USER"]
 
     def no_postgres(*comando: str) -> str:
         return pilha.exigir(pilha.compose("exec", "-T", "postgres", *comando))
+
+    def sql(base: str, texto: str) -> str:
+        return no_postgres("psql", "-U", admin, "-d", base, "-Atc", texto)
 
     def resumo(texto: str) -> str:
         # O `\restrict` do `pg_dump` leva um valor ao acaso em cada corrida.
         linhas = [x for x in texto.splitlines() if not x.startswith(("\\restrict", "\\unrestrict"))]
         return hashlib.sha256("\n".join(linhas).encode()).hexdigest()[:16]
 
+    verificadores = sql(
+        BASE, "SELECT rolname, rolpassword FROM pg_authid WHERE rolpassword IS NOT NULL AND rolname <> current_user"
+    )
     medido = {
         "papeis": resumo(no_postgres("pg_dumpall", "-U", admin, "--roles-only", "--no-role-passwords")),
-        "alembic": no_postgres("psql", "-U", admin, "-d", BASE, "-Atc", "SELECT version_num FROM alembic_version").strip(),
-        "buckets": str(pilha.exigir(
-            pilha.compose(*PERFIL, "exec", "-T", "seaweedfs", "sh", "-c",
-                          "echo s3.bucket.list | weed shell -master=127.0.0.1:9333")
-        ).count(pilha.valores["KAMBA_STORAGE_BUCKET"])),
+        "alembic": sql(BASE, "SELECT version_num FROM alembic_version").strip(),
+        "buckets": " ".join(sorted(passo.buckets(pilha))),
+        **{f"verificador de {x.split('|')[0]}": resumo(x) for x in verificadores.splitlines()},
     }
-    contar = (
-        "SELECT coalesce(sum((xpath('/row/c/text()', query_to_xml(format("
-        "'SELECT count(*) AS c FROM %I.%I', schemaname, tablename), false, true, '')))[1]::text::bigint), 0) "
-        "FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema')"
-    )
     for base in (BASE, "kamba_chatwoot", "kamba_litellm"):
         medido[f"{base}: esquema"] = resumo(no_postgres("pg_dump", "-U", admin, "-d", base, "--schema-only"))
-        medido[f"{base}: linhas"] = no_postgres("psql", "-U", admin, "-d", base, "-Atc", contar).strip()
-        medido[f"{base}: acesso"] = resumo(no_postgres(
-            "psql", "-U", admin, "-d", base, "-Atc",
-            f"SELECT pg_get_userbyid(datdba), datacl FROM pg_database WHERE datname = '{base}'",
-        ))
-    # A palavra-passe do papel do Chatwoot nao se reescreve: o verificador e o mesmo.
-    medido["verificador do Chatwoot"] = resumo(no_postgres(
-        "psql", "-U", admin, "-d", BASE, "-Atc",
-        f"SELECT rolpassword FROM pg_authid WHERE rolname = '{pilha.valores['CHATWOOT_DB_USER']}'",
-    ))
+        medido[f"{base}: linhas"] = resumo(no_postgres("pg_dump", "-U", admin, "-d", base, "--data-only"))
+        medido[f"{base}: acesso"] = resumo(
+            sql(base, f"SELECT pg_get_userbyid(datdba), datacl FROM pg_database WHERE datname = '{base}'")
+        )
     return medido
 
 
-def down(pilha: passo.Pilha) -> None:
-    pilha.correr(pilha.compose(*PERFIL, "down", "-v", "--remove-orphans"))
+def down(pilha: passo.Pilha) -> int:
+    """Desce e devolve quantos volumes do projecto sobraram: tem de ser zero."""
+    pilha.exigir(pilha.compose(*PERFIL, "down", "-v", "--remove-orphans"))
+    return len(pilha.exigir(
+        ["docker", "volume", "ls", "-q", "--filter", f"label=com.docker.compose.project={PROJECTO}"]
+    ).split())
 
 
 def dados(pilha: passo.Pilha) -> int:
@@ -178,12 +180,13 @@ def dados(pilha: passo.Pilha) -> int:
 
 def a_falha(pilha: passo.Pilha, pasta: Path) -> dict:
     """Cada passo falha, um de cada vez, e os seguintes nao correm."""
-    down(pilha)
-    medido: dict[str, object] = {"dados": dados(pilha)}
+    medido: dict[str, object] = {"volumes_antes": down(pilha), "dados": dados(pilha)}
     # O `db:chatwoot_prepare` antes do papel dele: e o defeito que o passo fecha.
     antes = pilha.correr(pilha.compose("run", "--rm", "--no-deps", "-T", "chatwoot",
                                        "bundle", "exec", "rails", "db:chatwoot_prepare"))
-    medido["chatwoot_prepare_sem_o_papel"] = antes.returncode
+    medido["chatwoot_prepare_sem_o_papel"] = {
+        "codigo": antes.returncode, "motivo": "password authentication failed" in antes.stdout + antes.stderr,
+    }
 
     def correr(nome: str, **mudancas: str) -> dict:
         partida = passo.Pilha(
@@ -200,38 +203,37 @@ def a_falha(pilha: passo.Pilha, pasta: Path) -> dict:
         codigo = passo.preparar(partida, {n: espiar(n, f) for n, f in passo.PASSOS.items()})
         return {"codigo": codigo, "corridos": corridos}
 
-    medido["bootstrap"] = correr("bootstrap", KAMBA_DB_NAME="nao_existe")
-
     def sql(texto: str) -> None:
         pilha.exigir(pilha.compose("exec", "-T", "postgres", "psql", "-U", pilha.valores["POSTGRES_USER"],
                                    "-d", BASE, "-v", "ON_ERROR_STOP=1", "-c", texto))
 
+    medido["bootstrap"] = correr("bootstrap", KAMBA_DB_NAME="nao_existe")
     # A base diz estar numa revisao que nao existe: o `bootstrap.py` acaba, e o Alembic nao.
     sql("CREATE TABLE public.alembic_version (version_num varchar(32) PRIMARY KEY); "
         "INSERT INTO public.alembic_version VALUES ('nao_existe')")
     medido["alembic"] = correr("alembic")
     sql("DROP TABLE public.alembic_version")
     medido["papel"] = correr("papel", CHATWOOT_DB_USER=pilha.valores["POSTGRES_USER"])
-    medido["bucket"] = correr("bucket", KAMBA_STORAGE_BUCKET="Mal Formado")
-    down(pilha)
+    # O compose recusa o servico: os tres passos da base nao passam por ele, e fazem-se.
+    medido["chatwoot"] = correr("chatwoot", CHATWOOT_SECRET_KEY_BASE="")
+    medido["bucket"] = correr("bucket", KAMBA_STORAGE_BUCKET="Mal_Formado")
     return medido
 
 
 def uma_volta(pilha: passo.Pilha, espera: int) -> dict:
-    down(pilha)
-    medido: dict[str, object] = {"dados": dados(pilha)}
+    medido: dict[str, object] = {"volumes_antes": down(pilha), "dados": dados(pilha)}
     medido["passo"] = passo.preparar(pilha)
     antes = a_base(pilha)
     medido["passo_segunda_vez"] = passo.preparar(pilha)
     depois = a_base(pilha)
     medido["base"] = antes
-    medido["mudou_na_segunda"] = sorted(k for k in antes if antes[k] != depois[k])
+    medido["mudou_na_segunda"] = sorted(k for k in antes.keys() | depois.keys() if antes.get(k) != depois.get(k))
     inicio = time.monotonic()
-    r = pilha.correr(pilha.compose(*PERFIL, "up", "--detach", "--wait"), tempo=3600)
+    r = pilha.correr(pilha.compose(*PERFIL, "up", "--detach", "--wait"), tempo=7200)
     medido["up"] = r.returncode
     medido["up_s"] = round(time.monotonic() - inicio)
     if r.returncode != 0:
-        print(r.stderr[-3000:], file=sys.stderr)
+        print(pilha.sem_valores(r.stderr)[-3000:], file=sys.stderr)
     time.sleep(espera)
     visto = estado(pilha)
     medido["espera_s"] = espera
@@ -249,28 +251,35 @@ def uma_volta(pilha: passo.Pilha, espera: int) -> dict:
 
 
 def o_arranque(pilha: passo.Pilha) -> dict[str, dict]:
-    """Cada variavel que o arranque exige, vazia: o processo tem de sair com erro."""
+    """Cada variavel que o arranque exige, vazia: e o **processo** que tem de sair."""
     medido: dict[str, dict] = {}
     for servico, ler in contrato.EXIGIDO.items():
-        medido[servico] = {}
-        for nome in sorted(ler()):
-            try:
-                codigo: object = pilha.correr(
-                    pilha.compose("run", "--rm", "--no-deps", "-T", "-e", f"{nome}=", servico), tempo=900
-                ).returncode
-            except subprocess.TimeoutExpired:
-                codigo = "nao saiu"
-            medido[servico][nome] = codigo
-    # O `run` que nao saiu deixa o contentor: limpa-se, para nao contar na pilha.
-    for c in pilha.exigir(["docker", "ps", "-aq", "--filter", f"name={PROJECTO}-.*-run-"]).split():
-        pilha.correr(["docker", "rm", "-f", c])
+        nome = f"{PROJECTO}-controlo-{servico}"
+        pilha.correr(["docker", "rm", "-f", nome])
+        pilha.exigir(pilha.compose("run", "--detach", "--no-deps", "--name", nome, servico))
+        saude = ""
+        for _ in range(180):
+            saude = pilha.exigir(["docker", "inspect", "-f", "{{.State.Health.Status}}", nome]).strip()
+            if saude == "healthy":
+                break
+            time.sleep(5)
+        pilha.correr(["docker", "rm", "-f", nome])
+        medido[servico] = {"controlo": saude}
+        for variavel in sorted(ler()):
+            r = pilha.correr(pilha.compose("run", "--rm", "--no-deps", "-T", "-e", f"{variavel}=", servico))
+            medido[servico][variavel] = {
+                "codigo": r.returncode, "processo": f'"svc":"{servico}"' in r.stdout + r.stderr,
+            }
     return medido
 
 
-def pedir(porta: int, caminho: str, *, corpo: bytes | None = None, cabecalhos: dict[str, str] | None = None) -> dict:
+def pedir(
+    porta: int, caminho: str, *, verbo: str | None = None, corpo: bytes | None = None,
+    cabecalhos: dict[str, str] | None = None,
+) -> dict:
     pedido = urllib.request.Request(
         f"http://127.0.0.1:{porta}{caminho}", data=corpo, headers=cabecalhos or {},
-        method="GET" if corpo is None else "POST",
+        method=verbo or ("GET" if corpo is None else "POST"),
     )
 
     class SemSeguir(urllib.request.HTTPRedirectHandler):
@@ -278,7 +287,7 @@ def pedir(porta: int, caminho: str, *, corpo: bytes | None = None, cabecalhos: d
             return None
 
     try:
-        with urllib.request.build_opener(SemSeguir).open(pedido, timeout=30) as r:
+        with urllib.request.build_opener(SemSeguir).open(pedido, timeout=60) as r:
             return {"codigo": r.status, "texto": r.read().decode("utf-8", "replace")}
     except urllib.error.HTTPError as erro:
         return {"codigo": erro.code, "texto": erro.read().decode("utf-8", "replace")}
@@ -289,15 +298,23 @@ def convite(valores: dict[str, str]) -> str:
     def b64(dados: bytes) -> str:
         return base64.urlsafe_b64encode(dados).rstrip(b"=").decode("ascii")
 
-    texto = f"convite.{int(time.time()) + 3600}.{b64(secrets.token_bytes(8))}"
+    texto = f"convite.{int(time.time()) + 86400}.{b64(secrets.token_bytes(8))}"
     chave = base64.b64decode(valores["KAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA"])
     assinatura = hmac.new(chave, b"kamba/onboarding/entrar/v1\0" + texto.encode(), hashlib.sha256).digest()
     return f"{b64(texto.encode())}.{b64(assinatura)}"
 
 
-def as_rotas(pilha: passo.Pilha, porta: int) -> dict[str, dict]:
-    """Cada rota pela borda. Quem respondeu le-se no registo de acesso dela."""
-    valores = pilha.valores
+ALVOS = ("gwy", "onboarding-web", "chatwoot")
+JSON = {"content-type": "application/json"}
+#: Formas do mesmo caminho que a borda nao encaminha (ver o Caddyfile).
+FORMAS_ESTRANHAS = (
+    "/painel/produtos/x%2fy/../../../metrics", "/painel/produtos/%2e%2e/entrar", "//entrar", "/painel/./entrar",
+    "/equipa/casos//../../entrar", "/onboarding/painel/produtos/x%5cy",
+)
+
+
+def casos_da_borda(valores: dict[str, str]) -> dict[str, tuple[str, dict]]:
+    """Cada rota declarada nos servicos, e as que pedem um valor para responder."""
     corpo = json.dumps({"object": "whatsapp_business_account", "entry": []}).encode()
     assinatura = hmac.new(valores["KAMBA_SECRET_META_APP_SECRET"].encode(), corpo, hashlib.sha256).hexdigest()
     verificar = "/wa/webhook?" + urllib.parse.urlencode({
@@ -305,95 +322,123 @@ def as_rotas(pilha: passo.Pilha, porta: int) -> dict[str, dict]:
         "hub.challenge": "kam273",
     })
     entrar = "/entrar?" + urllib.parse.urlencode({"c": convite(valores)})
-    json_ = {"content-type": "application/json"}
     casos: dict[str, tuple[str, dict]] = {
         "gwy GET /wa/webhook, com o token": (verificar, {}),
-        "gwy GET /wa/webhook, sem token": ("/wa/webhook", {}),
         "gwy POST /wa/webhook, assinado": ("/wa/webhook", {
-            "corpo": corpo, "cabecalhos": {**json_, "x-hub-signature-256": f"sha256={assinatura}"}}),
-        "gwy POST /wa/webhook, sem assinatura": ("/wa/webhook", {"corpo": corpo, "cabecalhos": json_}),
-        "gwy GET /healthz": ("/healthz", {}),
+            "corpo": corpo, "cabecalhos": {**JSON, "x-hub-signature-256": f"sha256={assinatura}"}}),
+        "dono GET /entrar, com convite": (entrar, {}),
+        "dono GET /onboarding/entrar, com convite": ("/onboarding" + entrar, {}),
         "chatwoot GET /app/login": ("/app/login", {}),
-        "chatwoot GET /api/v1/accounts": ("/api/v1/accounts", {}),
-        "fora /metrics": ("/metrics", {}),
-        "fora /onboarding/metrics": ("/onboarding/metrics", {}),
-        "fora /onboarding/healthz": ("/onboarding/healthz", {}),
-        "fora /equipa/entrar": ("/equipa/entrar", {}),
-        "fora /onboarding/equipa/entrar": ("/onboarding/equipa/entrar", {}),
-        "fora /internal/channels": ("/internal/channels", {"corpo": b"{}", "cabecalhos": json_}),
-        "fora /nao-existe": ("/nao-existe", {}),
+        "fora GET /api/v1/accounts": ("/api/v1/accounts", {}),
+        "fora GET /onboarding/wa/webhook": ("/onboarding/wa/webhook", {}),
+        "fora GET /nao-existe": ("/nao-existe", {}),
+        **{f"fora GET {x}": (x, {}) for x in FORMAS_ESTRANHAS},
     }
-    for prefixo in ("", "/onboarding"):
-        casos.update({
-            f"dono GET {prefixo}/entrar, com convite": (prefixo + entrar, {}),
-            f"dono GET {prefixo}/entrar, sem convite": (prefixo + "/entrar", {}),
-            f"dono GET {prefixo}/ligar": (prefixo + "/ligar", {}),
-            f"dono POST {prefixo}/api/registo": (prefixo + "/api/registo", {"corpo": b"{}", "cabecalhos": json_}),
-            f"dono POST {prefixo}/api/otp/verificar": (prefixo + "/api/otp/verificar", {"corpo": b"{}", "cabecalhos": json_}),
-            f"dono GET {prefixo}/painel/entrar": (prefixo + "/painel/entrar", {}),
-            f"dono GET {prefixo}/painel/produtos": (prefixo + "/painel/produtos", {}),
-        })
-    medido = {}
-    for nome, (caminho, opcoes) in casos.items():
-        r = pedir(porta, caminho, **opcoes)
-        # Um 404 da borda vem vazio; um do servico traz corpo. E o que distingue
-        # «a borda nao encaminha» de «o servico nao tem a rota».
-        medido[nome] = {"codigo": r["codigo"], "corpo_vazio": r["texto"] == ""}
-    medido["gwy GET /wa/webhook, com o token"]["desafio"] = pedir(porta, verificar)["texto"] == "kam273"
-    pagina = pedir(porta, "/onboarding" + entrar)["texto"]
+    for servico, pasta in borda.PASTAS.items():
+        for verbo, rota in sorted(borda.chamadas_de(pasta)):
+            fora = rota in borda.FORA_DA_BORDA[servico]
+            for prefixo in borda.PREFIXOS[servico]:
+                if fora and prefixo + rota == "/healthz":
+                    continue  # na raiz, o `/healthz` e o do gwy, que esta na lista dele
+                grupo = "fora" if fora else "dono" if servico == "onboarding-web" else servico
+                casos[f"{grupo} {verbo} {prefixo}{rota}"] = (
+                    prefixo + rota,
+                    {"verbo": verbo, **({} if verbo == "GET" else {"corpo": b"{}", "cabecalhos": JSON})},
+                )
+    return casos
+
+
+def as_rotas(pilha: passo.Pilha, porta: int) -> dict[str, dict]:
+    """Cada rota pela borda: o codigo com a pilha inteira, e quem respondeu."""
+    casos = casos_da_borda(pilha.valores)
+
+    def medir() -> dict[str, dict]:
+        return {nome: pedir(porta, caminho, **opcoes) for nome, (caminho, opcoes) in casos.items()}
+
+    ligada = medir()
+    medido: dict[str, dict] = {
+        n: {"codigo": r["codigo"], "corpo_vazio": r["texto"] == "", "quem": []} for n, r in ligada.items()
+    }
+    for alvo in ALVOS:
+        pilha.exigir(pilha.compose(*PERFIL, "stop", alvo))
+        for nome, r in medir().items():
+            # Com o servico parado, a borda responde 502, e mais nenhuma rota muda.
+            if r["codigo"] == 502 != ligada[nome]["codigo"]:
+                medido[nome]["quem"].append(alvo)
+        pilha.exigir(pilha.compose(*PERFIL, "up", "--detach", "--wait", "--no-deps", alvo))
+    medido["gwy GET /wa/webhook, com o token"]["desafio"] = (
+        ligada["gwy GET /wa/webhook, com o token"]["texto"] == "kam273"
+    )
     #: O que a pagina do dono chama, e que tem de chegar ao servico.
-    medido["a pagina chama"] = sorted(set(re.findall(r"fetch\(\"(/[^\"]+)\"", pagina)))
+    pagina = ligada["dono GET /onboarding/entrar, com convite"]["texto"]
+    medido["a pagina chama"] = {"rotas": sorted(set(re.findall(r"fetch\(\"(/[^\"]+)\"", pagina)))}
+    registo = pilha.exigir(pilha.compose(*PERFIL, "logs", "--no-log-prefix", "proxy-tls"))
+    medido["o registo da borda"] = {
+        "linhas": registo.count("http.log.access"),
+        "com_o_convite": casos["dono GET /entrar, com convite"][0].split("c=")[1] in registo,
+        "com_o_token": pilha.valores["KAMBA_SECRET_META_VERIFY_TOKEN"] in registo,
+    }
     return medido
 
 
 # ---------------------------------------------------------------- o veredicto
+
+#: Os codigos com que cada processo recusa arrancar (`server.ts`; `SAIDA_*` do AGR).
+SAIDAS = {"gwy": {1}, "agr": {2, 4}}
 
 
 def avaliar(r: dict) -> dict[str, bool]:
     nomes = list(passo.PASSOS)
     falha, rotas = r["falha"], r["rotas"]
 
-    def codigo(nome: str) -> int:
-        return rotas[nome]["codigo"]
+    def e(nome: str, codigo: int, quem: str) -> bool:
+        return (rotas[nome]["codigo"], rotas[nome]["quem"]) == (codigo, [quem])
 
+    dono = {n: v for n, v in rotas.items() if n.startswith("dono ")}
+    fora = {n: v for n, v in rotas.items() if n.startswith("fora ")}
     return {
         "pilha": len(r["voltas"]) >= VOLTAS_DO_CRITERIO
         and all(
-            v["up"] == 0 and v["espera_s"] >= ESPERA_DO_CRITERIO and v["contentores"] >= 25
-            and not v["reinicios"] and not v["por_saude"] and not v["servicos_sem_contentor"]
-            and not v["langfuse"]
+            v["volumes_antes"] == 0 and v["up"] == 0 and v["espera_s"] >= ESPERA_DO_CRITERIO
+            and v["contentores"] >= 25 and not v["reinicios"] and not v["por_saude"]
+            and not v["servicos_sem_contentor"] and not v["langfuse"]
             for v in r["voltas"]
         ),
         "passo": all(
             (v["dados"], v["passo"], v["passo_segunda_vez"]) == (0, 0, 0)
-            and v["mudou_na_segunda"] == [] and re.fullmatch(r"\d{4}", v["base"]["alembic"])
-            and v["base"]["buckets"] == "1"
+            and re.fullmatch(r"\d{4}", v["base"]["alembic"]) is not None and v["base"]["buckets"] == BUCKET
+            # O `bootstrap.py` redefine sempre as senhas dos papeis dele, com a mesma
+            # senha e outro sal: e so isso que pode mudar, e le-se pelo nome.
+            and all(re.fullmatch(r"verificador de kamba_\w+", m) for m in v["mudou_na_segunda"])
             for v in r["voltas"]
         ),
-        "falha": falha["chatwoot_prepare_sem_o_papel"] != 0
+        "falha": falha["chatwoot_prepare_sem_o_papel"] == {"codigo": 1, "motivo": True}
+        and all(falha[n] == {"codigo": 1, "corridos": nomes[: nomes.index(n) + 1]} for n in nomes),
+        "arranque": set(r["arranque"]) == set(SAIDAS)
         and all(
-            falha[n] == {"codigo": 1, "corridos": nomes[: nomes.index(n) + 1]}
-            for n in ("bootstrap", "alembic", "papel", "bucket")
+            v["controlo"] == "healthy" and len(v) == len(contrato.EXIGIDO[s]()) + 1
+            and all(c["codigo"] in SAIDAS[s] and c["processo"] for n, c in v.items() if n != "controlo")
+            for s, v in r["arranque"].items()
         ),
-        "arranque": all(len(v) > 3 and all(isinstance(c, int) and c != 0 for c in v.values())
-                        for v in r["arranque"].values()) and set(r["arranque"]) == {"gwy", "agr"},
-        "gwy": codigo("gwy GET /wa/webhook, com o token") == 200
+        "gwy": e("gwy GET /wa/webhook, com o token", 200, "gwy")
         and rotas["gwy GET /wa/webhook, com o token"]["desafio"]
-        and codigo("gwy GET /wa/webhook, sem token") in (400, 403)
-        and codigo("gwy POST /wa/webhook, assinado") == 200
-        and codigo("gwy POST /wa/webhook, sem assinatura") == 401
-        and codigo("gwy GET /healthz") == 200,
-        "dono": all(
-            codigo(f"dono GET {p}/entrar, com convite") == 200
-            and codigo(f"dono GET {p}/entrar, sem convite") == 403
-            and codigo(f"dono GET {p}/painel/entrar") == 401
-            and all(codigo(f"dono POST {p}{x}") not in (404, 502) for x in ("/api/registo", "/api/otp/verificar"))
+        and e("gwy GET /wa/webhook", 403, "gwy") and e("gwy POST /wa/webhook, assinado", 200, "gwy")
+        and e("gwy POST /wa/webhook", 401, "gwy") and e("gwy GET /healthz", 200, "gwy"),
+        "dono": len(dono) >= 2 * 28
+        and all(v["quem"] == ["onboarding-web"] and v["codigo"] < 500 and v["codigo"] != 404 for v in dono.values())
+        and all(
+            e(f"dono GET {p}/entrar, com convite", 200, "onboarding-web")
+            and e(f"dono GET {p}/entrar", 403, "onboarding-web")
+            and e(f"dono GET {p}/painel/entrar", 401, "onboarding-web")
             for p in ("", "/onboarding")
         )
-        and len(rotas["a pagina chama"]) >= 3,
-        "fora": all(
-            v == {"codigo": 404, "corpo_vazio": True} for n, v in rotas.items() if n.startswith("fora ")
-        ),
+        and len(rotas["a pagina chama"]["rotas"]) >= 3
+        and all(any(n.endswith(" " + x) for n in dono) for x in rotas["a pagina chama"]["rotas"]),
+        "chatwoot": e("chatwoot GET /app/login", 200, "chatwoot"),
+        "fora": len(fora) >= 2 * 20
+        and all((v["codigo"], v["corpo_vazio"], v["quem"]) == (404, True, []) for v in fora.values()),
+        "registo": rotas["o registo da borda"]["linhas"] > 100
+        and not rotas["o registo da borda"]["com_o_convite"] and not rotas["o registo da borda"]["com_o_token"],
     }
 
 
@@ -407,6 +452,13 @@ def main() -> int:
     argumentos = analisador.parse_args()
 
     relatorio: dict[str, object] = {}
+
+    def guardar() -> str:
+        texto = json.dumps(relatorio, indent=2, ensure_ascii=False)
+        if argumentos.relatorio:
+            argumentos.relatorio.write_text(texto + "\n", encoding="utf-8", newline="\n")
+        return texto
+
     with tempfile.TemporaryDirectory(prefix="kam273-") as nome:
         pasta = Path(nome)
         sobrepor = pasta / "sobreposicao.yml"
@@ -417,25 +469,24 @@ def main() -> int:
             pilha.construir()
             pilha.exigir(pilha.compose(*PERFIL, "build"), tempo=7200)
             relatorio["falha"] = a_falha(pilha, pasta)
-            relatorio["voltas"] = [uma_volta(pilha, argumentos.espera) for _ in range(argumentos.voltas)]
+            guardar()
+            voltas: list[dict] = []
+            relatorio["voltas"] = voltas
+            for _ in range(argumentos.voltas):
+                voltas.append(uma_volta(pilha, argumentos.espera))
+                guardar()
             relatorio["rotas"] = as_rotas(pilha, argumentos.porta)
+            guardar()
             relatorio["arranque"] = o_arranque(pilha)
         finally:
-            if argumentos.relatorio:
-                argumentos.relatorio.write_text(
-                    json.dumps(relatorio, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n"
-                )
+            guardar()
             if not argumentos.manter:
-                down(pilha)
+                relatorio["volumes_no_fim"] = down(pilha)
                 pilha.correr(["docker", "image", "rm", pilha.imagem])
 
-    criterios = avaliar(relatorio)
-    relatorio["criterios"] = criterios
-    texto = json.dumps(relatorio, indent=2, ensure_ascii=False)
-    print(texto)
-    if argumentos.relatorio:
-        argumentos.relatorio.write_text(texto + "\n", encoding="utf-8", newline="\n")
-    return 0 if all(criterios.values()) else 1
+    relatorio["criterios"] = avaliar(relatorio)
+    print(guardar())
+    return 0 if all(relatorio["criterios"].values()) else 1
 
 
 if __name__ == "__main__":

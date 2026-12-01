@@ -1,0 +1,299 @@
+"""O leitor da borda de *staging* e das rotas que os servicos declaram (KAM-273).
+
+So leitura, e nunca adivinha: uma forma que nao conhece **levanta**, no Caddyfile e
+no codigo. Quem o usa e o `test_staging.py`, ao lado, e o `db/ensaio_pilha_staging.py`.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parents[3]
+GWY = RAIZ / "services/gwy/src"
+ONBOARDING = RAIZ / "services/onboarding-web/src"
+
+# ------------------------------------------------------------- o Caddyfile
+
+
+class BordaInesperada(AssertionError):
+    """O Caddyfile tem uma coisa que este leitor nao conhece: nao se adivinha."""
+
+
+def _exigir(condicao: bool, onde: str) -> None:
+    if not condicao:
+        raise BordaInesperada(onde)
+
+
+def _arvore(texto: str) -> list[tuple[str, list]]:
+    """Os blocos do Caddyfile: `(cabeca, filhos)`, pela ordem."""
+    raiz: list[tuple[str, list]] = []
+    pilha = [raiz]
+    for linha in texto.splitlines():
+        limpa = linha.strip()
+        if not limpa or limpa.startswith("#"):
+            continue
+        if limpa == "}":
+            pilha.pop()
+            continue
+        filhos: list = []
+        pilha[-1].append((limpa.removesuffix("{").strip(), filhos))
+        if limpa.endswith("{"):
+            pilha.append(filhos)
+    _exigir(len(pilha) == 1, "chavetas por fechar")
+    return raiz
+
+
+def _expandir(nos: list, fragmentos: dict[str, list]) -> list[tuple[str, list]]:
+    saida: list[tuple[str, list]] = []
+    for cabeca, filhos in nos:
+        palavras = cabeca.split()
+        if palavras[:1] == ["import"]:
+            def trocar(ns: list, arg: str) -> list:
+                return [(c.replace("{args[0]}", arg), trocar(f, arg)) for c, f in ns]
+            saida += trocar(fragmentos[palavras[1]], palavras[2])
+        else:
+            saida.append((cabeca, _expandir(filhos, fragmentos)))
+    return saida
+
+
+#: Onde cada servico escuta: a borda so encaminha para esta porta.
+PORTAS = {"gwy": "3000", "onboarding-web": "3003", "chatwoot": "3000"}
+#: O bloco global e o registo do sitio, por inteiro: nenhum dos dois muda sem se ver.
+GLOBAL = [
+    ("auto_https off", []), ("admin 127.0.0.1:2019", []),
+    ("log", [("output stderr", []), ("format json", [])]),
+]
+REGISTO = [
+    ("output stderr", []),
+    ("format filter", [("request>uri regexp \\?.*$ ?", []), ("wrap json", [])]),
+]
+FORMA = "vars_regexp {http.request.orig_uri} (?i)^[^?]*(%2f|%5c|%2e|\\\\|//|/\\.{1,2}(/|\\?|$))"
+DENTRO_DO_PROXY = {"lb_policy round_robin", "header_up X-Forwarded-Proto {scheme}"}
+
+Regra = tuple[str, str, str]  # (prefixo que se corta, padrao, servico)
+
+
+def regras(texto: str) -> list[Regra]:
+    """O que a borda encaminha. So a forma que este ficheiro usa; outra levanta.
+
+    Le-se o ficheiro **todo**: um segundo sitio, uma porta que nao e a do servico,
+    uma directiva a mais dentro de um `handle` ou a falta do `respond 404` do fim
+    levantam aqui, e nao passam caladas.
+    """
+    arvore = _arvore(texto)
+    fragmentos = {c.strip("()"): f for c, f in arvore if c.startswith("(")}
+    _exigir([c for c, _ in arvore] == ["", "(onboarding)", ":8443"], "os blocos de topo")
+    _exigir(arvore[0][1] == GLOBAL, "o bloco global")
+    sitio = _expandir(arvore[2][1], fragmentos)
+    _exigir([c for c, _ in sitio] == ["log", "route"], "o sitio")
+    _exigir(sitio[0][1] == REGISTO, "o registo do sitio")
+    dentro = sitio[1][1]
+    # A forma do caminho confere-se primeiro, e so depois se encaminha.
+    _exigir(
+        dentro[:2] == [(f"@forma_estranha {FORMA}", []), ("handle @forma_estranha", [("respond 404", [])])],
+        "a recusa da forma estranha, e em primeiro lugar",
+    )
+
+    def ler(nos: list, prefixo: str) -> list[Regra]:
+        # O que nao e nenhum dos acima nao existe, e vai no fim.
+        _exigir(nos[-1:] == [("handle", [("respond 404", [])])], f"o 404 do fim de {prefixo or 'o sitio'}")
+        nomes: dict[str, list[str]] = {}
+        saida: list[Regra] = []
+        for cabeca, filhos in nos[:-1]:
+            directiva, *resto = cabeca.split()
+            if directiva.startswith("@"):
+                _exigir(resto[:1] == ["path"] and len(resto) > 1 and not filhos, cabeca)
+                nomes[directiva] = resto[1:]
+            elif directiva == "handle_path":
+                _exigir(prefixo == "" and len(resto) == 1 and resto[0].endswith("/*"), cabeca)
+                saida += ler(filhos, resto[0].removesuffix("/*"))
+            else:
+                _exigir(directiva == "handle" and len(resto) == 1 and len(filhos) == 1, cabeca)
+                ((accao, opcoes),) = filhos
+                palavras = accao.split()
+                _exigir(len(palavras) == 2 and palavras[0] == "reverse_proxy", accao)
+                _exigir({c for c, _ in opcoes} <= DENTRO_DO_PROXY, accao)
+                servico, _, porta = palavras[1].partition(":")
+                _exigir(PORTAS.get(servico) == porta, accao)
+                for padrao in nomes[resto[0]] if resto[0].startswith("@") else resto:
+                    _exigir("*" not in padrao.removesuffix("/*"), padrao)
+                    saida.append((prefixo, padrao, servico))
+        return saida
+
+    return ler(dentro[2:], "")
+
+
+def casa(padrao: str, caminho: str) -> bool:
+    if padrao.endswith("/*"):
+        return caminho.startswith(padrao[:-1])
+    return caminho == padrao
+
+
+def destinos(lidas: list[Regra], caminho: str) -> list[str]:
+    """Os servicos para onde um pedido a este caminho vai. Mais de um e ambiguo."""
+    return [
+        servico for prefixo, padrao, servico in lidas
+        if caminho.startswith(prefixo) and casa(prefixo + padrao, caminho)
+    ]
+
+
+# ---------------------------------------------- as rotas, lidas do codigo
+
+
+class RotaPorLer(AssertionError):
+    """Uma chamada a uma aplicacao Hono que este leitor nao sabe ler. Nunca se ignora."""
+
+
+#: Os processos que nao sao o `server.ts` do pacote: outro servico, outra porta.
+OUTROS_PROCESSOS = {
+    ONBOARDING: ("lote", "lote.ts", "provisionamento", "provisionamento.ts"),
+    GWY: (),
+}
+VERBOS = ("get", "post", "put", "patch", "delete")
+#: O que uma aplicacao Hono tem e nao declara rota.
+SEM_ROTA = ("fetch", "onError", "notFound", "request")
+_CHAMADA = re.compile(r"\b(\w+)\.(\w+)\(\s*([^\s,()]*)")
+
+
+def _sem_comentarios(texto: str) -> str:
+    return re.sub(r"(?m)^\s*(//|\*|/\*).*$", "", texto)
+
+
+def _constante(nome: str, ficheiro: Path) -> str:
+    texto = ficheiro.read_text(encoding="utf-8")
+    achado = re.search(rf"(?m)^(?:export )?const {nome}(?:: \w+)? = \"([^\"]+)\"(?: as const)?;", texto)
+    if achado is not None:
+        return achado[1]
+    origem = re.search(rf"import \{{[^}}]*\b{nome}\b[^}}]*\}} from \"(\.[^\"]+)\"", texto)
+    if origem is None:
+        raise RotaPorLer(f"{ficheiro.name}: nao sei o que e {nome}")
+    return _constante(nome, (ficheiro.parent / origem[1]).resolve())
+
+
+def rotas_do_texto(texto: str, ficheiro: Path) -> set[tuple[str, str]]:
+    """`(verbo, caminho)` de cada rota, com `:id` trocado por `x`."""
+    limpo = _sem_comentarios(texto)
+    aplicacoes = set(re.findall(r"\b(?:const|let|var) (\w+)(?:: \w+)? = new Hono\b", limpo))
+    aplicacoes |= set(re.findall(r"\b(\w+): Hono\b", limpo))
+    if not aplicacoes and "new Hono" in limpo:
+        raise RotaPorLer(f"{ficheiro.name}: uma aplicacao Hono sem nome")
+    achadas: set[tuple[str, str]] = set()
+    for receptor, verbo, primeiro in _CHAMADA.findall(limpo):
+        if receptor not in aplicacoes or verbo in SEM_ROTA:
+            continue
+        if verbo == "route" and primeiro == '"/"':
+            continue
+        if verbo not in VERBOS:
+            raise RotaPorLer(f"{ficheiro.name}: {receptor}.{verbo}(")
+        literal = re.fullmatch(r"[\"'](/[^\"']*)[\"']", primeiro)
+        if literal is not None:
+            caminho = literal[1]
+        elif re.fullmatch(r"[A-Z][A-Z0-9_]*", primeiro):
+            caminho = _constante(primeiro, ficheiro)
+        else:
+            raise RotaPorLer(f"{ficheiro.name}: {receptor}.{verbo}({primeiro}")
+        achadas.add((verbo.upper(), re.sub(r":\w+", "x", caminho)))
+    return achadas
+
+
+def chamadas_de(pasta: Path) -> set[tuple[str, str]]:
+    return {
+        rota
+        for f in sorted(pasta.rglob("*.ts"))
+        if f.relative_to(pasta).parts[0] not in OUTROS_PROCESSOS[pasta]
+        for rota in rotas_do_texto(f.read_text(encoding="utf-8"), f)
+    }
+
+
+def rotas_de(pasta: Path) -> set[str]:
+    return {caminho for _, caminho in chamadas_de(pasta)}
+
+
+# ------------------------------------------------------ o que fica de fora
+
+_EQUIPA = "a consola da equipa nao se monta sem o fornecedor de identidade (KAM-196)"
+_GUIA = "o guia so se monta com as quatro variaveis dele, que staging nao passa; quem o ligar poe-no na borda"
+
+#: O que um servico serve e a borda **nao** encaminha, e porque. Fechada: uma rota
+#: nova sem linha na borda nem aqui avermelha, e uma linha daqui sem rota tambem.
+FORA_DA_BORDA: dict[str, dict[str, str]] = {
+    "gwy": {
+        "/metrics": "porta interna (3010), so para o Prometheus",
+        "/internal/channels": "API interna, so para o onboarding-web, na porta interna",
+    },
+    "onboarding-web": {
+        "/healthz": "a sonda e do compose; na borda, o `/healthz` e o do gwy",
+        "/metrics": "so para o Prometheus, na rede `app`",
+        **dict.fromkeys(
+            ("/equipa/entrar", "/equipa/sair", "/equipa/casos", "/equipa/casos/x",
+             "/equipa/casos/x/revelar", "/equipa/casos/x/documentos/x", "/equipa/casos/x/decisao",
+             "/equipa/casos/x/recurso", "/equipa/casos/x/recurso/decisao"),
+            _EQUIPA,
+        ),
+        **dict.fromkeys(
+            ("/ligar", "/api/es/estado", "/api/es/preflight", "/api/es/iniciar", "/api/es/cancelar",
+             "/api/es/concluir", "/api/es/pagamento", "/api/es/retoma", "/api/lista/posicao",
+             "/api/lista/convite", "/api/lista/recusar", "/api/lista/desistir"),
+            _GUIA,
+        ),
+    },
+}
+
+#: Os servicos da pilha a que a borda nao leva pedido nenhum.
+SERVICOS_FORA_DA_BORDA: dict[str, str] = {
+    "agr": "API interna, com credencial, na rede `app`",
+    "alertmanager": "consola de operacao: sem rota pela borda (criterio 5 do KAM-076)",
+    "chatwoot-worker": "nao serve HTTP",
+    "com": "API interna, com credencial; o callback do facilitador e o servico de pagamentos, do KAM-278",
+    "idx": "API interna, com credencial, na rede `app`",
+    "langfuse": "so no perfil `staging-obs`, que nao arranca inteiro (cabecalho do compose)",
+    "litellm": "so os servicos da rede `app` o chamam",
+    "offboarding-dados": "so a sonda",
+    "onboarding-lote": "so a sonda e as metricas",
+    "onboarding-provisionamento": "so a sonda e as metricas",
+    "postgres": "dados",
+    "prometheus": "consola de operacao: sem rota pela borda (criterio 5 do KAM-076)",
+    "proxy-saida": "a saida, e nao a entrada",
+    "proxy-tls": "a propria borda",
+    "queue": "dados",
+    "registo-pg": "so as metricas",
+    "seaweedfs": "dados",
+    "worker-canal-agr-shim": "so a sonda e as metricas",
+    "worker-canal-consumidor": "so a sonda e as metricas",
+    "worker-canal-entrada": "so a sonda e as metricas",
+    "worker-canal-ponte-agr": "so a sonda e as metricas",
+    "worker-canal-ponte-idx": "so a sonda e as metricas",
+    "worker-canal-publicador": "so a sonda e as metricas",
+}
+
+#: O Chatwoot e de terceiros e nao se le do codigo: aqui so o painel, como em `prod`.
+#: As outras rotas dele (`/api/*`, `/auth/*`, `/cable`, `/vite/*`...) ficam fora ate
+#: haver um nome proprio para ele na entrada (achado 11 do `docs/evidencia/KAM-076.md`).
+DO_CHATWOOT = [("", "/app/*", "chatwoot")]
+
+PASTAS = {"gwy": GWY, "onboarding-web": ONBOARDING}
+#: O `onboarding-web` tem duas portas para as mesmas rotas (ver o Caddyfile).
+PREFIXOS = {"gwy": ("",), "onboarding-web": ("", "/onboarding")}
+
+
+def desacordos(borda: str, fora: dict[str, dict[str, str]], lidas_do_codigo: dict[str, set[str]]) -> list[str]:
+    lidas = regras(borda)
+    achados: list[str] = []
+    usadas: set[Regra] = set()
+    for servico, rotas in lidas_do_codigo.items():
+        for rota in sorted(rotas):
+            caminhos = [p + rota for p in PREFIXOS[servico]]
+            chega = [destinos(lidas, c) == [servico] for c in caminhos]
+            usadas |= {r for r in lidas for c in caminhos if r[2] == servico and casa(r[0] + r[1], c)}
+            if rota in fora[servico]:
+                if any(chega):
+                    achados.append(f"{servico} {rota}: na lista fechada, e a borda encaminha-a")
+            elif not all(chega):
+                achados.append(f"{servico} {rota}: a borda nao a encaminha, e nao esta na lista")
+        achados += [f"{servico} {r}: na lista fechada, e nao existe" for r in sorted(set(fora[servico]) - rotas)]
+    achados += [
+        f"{r[0]}{r[1]}: a borda encaminha o que ninguem serve"
+        for r in lidas if r not in usadas and r not in DO_CHATWOOT
+    ]
+    return achados

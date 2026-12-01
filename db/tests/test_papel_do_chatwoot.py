@@ -101,25 +101,53 @@ class TestPapelDoChatwoot(unittest.TestCase):
             with self.subTest(papel):
                 self.assertFalse(self._admin("SELECT has_database_privilege(%s, %s, 'CONNECT')", papel, BASE)[0])
 
-    def test_repoe_o_que_alguem_mudou_a_mao(self) -> None:
-        self._admin(f"ALTER ROLE {PAPEL} CREATEROLE BYPASSRLS")
-        self._admin(f"ALTER ROLE {PAPEL} PASSWORD 'outra'")
-        self._admin(f"GRANT CONNECT ON DATABASE {BASE} TO PUBLIC")
-        self._admin(f"ALTER DATABASE {BASE} OWNER TO {os.environ['POSTGRES_USER']}")
-        self.assertEqual(
-            alvo.aplicar(self.ambiente),
-            [
-                "atributos do papel repostos", "palavra-passe do papel posta a do ambiente",
-                "base passada ao papel", "base fechada ao PUBLIC",
-            ],
+    def test_repoe_cada_coisa_que_alguem_mudou_a_mao(self) -> None:
+        """Uma de cada vez: cada reposicao diz o seu nome, e a seguir nao ha nada a mudar."""
+        plataforma, admin = ligacao.alvo().base, os.environ["POSTGRES_USER"]
+        casos = (
+            (f"ALTER ROLE {PAPEL} CREATEROLE BYPASSRLS", ["atributos do papel repostos"]),
+            (f"ALTER ROLE {PAPEL} SUPERUSER", ["atributos do papel repostos"]),
+            (f"ALTER ROLE {PAPEL} NOLOGIN", ["atributos do papel repostos"]),
+            (f"ALTER ROLE {PAPEL} CONNECTION LIMIT 0", ["atributos do papel repostos"]),
+            (f"ALTER ROLE {PAPEL} VALID UNTIL '2020-01-01'", ["prazo do papel tirado"]),
+            (f"ALTER ROLE {PAPEL} PASSWORD 'outra'", ["palavra-passe do papel posta a do ambiente"]),
+            (f"ALTER ROLE {PAPEL} SET search_path = pg_temp", ["configuracao do papel apagada"]),
+            (f"ALTER ROLE {PAPEL} IN DATABASE {BASE} SET search_path = pg_temp", ["configuracao do papel apagada"]),
+            (f"GRANT pg_read_all_data TO {PAPEL}", ["pertenca revogada"]),
+            (f"GRANT {PAPEL} TO kamba_app", ["pertenca revogada"]),
+            (f"GRANT CONNECT ON DATABASE {plataforma} TO {PAPEL}", ["privilegio noutra base revogado"]),
+            (f"GRANT CONNECT ON DATABASE {BASE} TO kamba_app", ["base fechada a outro papel"]),
+            (f"GRANT CONNECT ON DATABASE {BASE} TO PUBLIC", ["base fechada ao PUBLIC"]),
+            (f"ALTER DATABASE {BASE} OWNER TO {admin}", ["base passada ao papel"]),
         )
-        self.assertEqual(
-            tuple(self._admin(
-                "SELECT rolcreaterole, rolbypassrls, rolsuper FROM pg_roles WHERE rolname = %s", PAPEL
-            )),
-            (False, False, False),
-        )
-        self._como(BASE).close()
+        for mudanca, esperado in casos:
+            with self.subTest(mudanca):
+                self._admin(mudanca)
+                self.assertEqual(alvo.aplicar(self.ambiente), esperado)
+                self.assertEqual(alvo.aplicar(self.ambiente), [])
+                self._como(BASE).close()
+
+    def test_recusa_uma_base_de_outro_papel_e_nao_escreve_nada(self) -> None:
+        self._admin(f"ALTER DATABASE {BASE} OWNER TO kamba_migrator")
+        try:
+            antes = self._verificador()
+            with self.assertRaises(alvo.Recusa):
+                alvo.aplicar({**self.ambiente, alvo.VAR_ENTRADA: "outra"})
+            self.assertEqual(self._verificador(), antes)
+        finally:
+            self._admin(f"ALTER DATABASE {BASE} OWNER TO {PAPEL}")
+
+    def test_recusa_uma_base_com_objectos_de_outro_dono(self) -> None:
+        conexao = ligacao.ligar("admin", {**os.environ, "KAMBA_DB_NAME": BASE})
+        conexao.autocommit = True
+        try:
+            conexao.cursor().execute("CREATE TABLE public.ensaio_alheio (x integer)")
+            with self.assertRaises(alvo.Recusa):
+                alvo.aplicar(self.ambiente)
+            conexao.cursor().execute("DROP TABLE public.ensaio_alheio")
+        finally:
+            conexao.close()
+        self.assertEqual(alvo.aplicar(self.ambiente), [])
 
 
 if __name__ == "__main__":

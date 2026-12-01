@@ -7,7 +7,7 @@
 # ficheiros e falha se um digest de producao faltar aqui
 # (`staging-com-outras-imagens`).
 #
-# AS QUATRO DIFERENCAS FACE A PRODUCAO, E SO ESTAS
+# AS DIFERENCAS FACE A PRODUCAO
 #
 # 1. **O perfil `staging-obs`** (criterio 2): o Langfuse v4 corre aqui, com
 #    dados sinteticos, e **nunca** em producao. Nao e um servico ao lado — esta
@@ -29,6 +29,10 @@
 # 4. **A borda e um ficheiro proprio** (`staging/Caddyfile`, KAM-273): as rotas do
 #    `onboarding-web` chegam ao servico sem o `/onboarding`. O `caddy/Caddyfile`
 #    e o de `prod`, e nao muda por causa de *staging*.
+# 5. **O ambiente dos servicos**, e a sonda do `postgres`, que e pelo TCP (KAM-273):
+#    o `gwy` e o `agr` levam aqui o que o arranque deles exige, e o
+#    `onboarding-web` leva opcionais do painel. Os segredos vem do ambiente, e nao
+#    dos ficheiros do KAM-260. Cada diferenca esta dita no bloco do servico.
 #
 # O PASSO DA BASE E O DO ARMAZENAMENTO, ANTES DE LEVANTAR TUDO
 #

@@ -5,7 +5,7 @@
 # 8443 e do `respond 404` por omissão estão escritas lá e valem para as duas. O
 # TLS deste ambiente é do KAM-271.
 #
-# A DIFERENÇA, E SÓ ESTA: AS ROTAS DO `onboarding-web`
+# O QUE MUDA: AS ROTAS DO `onboarding-web`
 #
 # O serviço serve as rotas na raiz (`/entrar`, `/painel/...`, `/api/...`), e a
 # borda de `prod` passa-lhe o `/onboarding/*` inteiro: o pedido chega com um
@@ -18,11 +18,17 @@
 #   `/painel/entrar`). Só com a primeira, a página abria e o formulário falhava
 #   no primeiro pedido.
 #
-# **Nenhum prefixo inteiro.** As rotas são estas, por nome (o aviso está no
-# `services/onboarding-web/src/app.ts`), e o
+# **As rotas vão por nome, e `*` só no lugar de um identificador.** O
 # `tools/compose_prod/tests/test_staging.py` compara-as com as que os serviços
-# declaram no código: uma rota nova sem linha aqui ou na lista fechada de lá
+# declaram no código: uma rota nova sem linha aqui nem na lista fechada de lá
 # avermelha, e uma linha sem rota também.
+#
+# **Só se encaminha um caminho na forma simples.** Um caminho com separador
+# codificado, com segmentos `.` ou `..` ou com barras repetidas lê-se de maneiras
+# diferentes em programas diferentes, e nenhuma rota precisa de um: é 404.
+#
+# **O registo de acesso não guarda a consulta do endereço**: o convite do
+# `/entrar` e o *token* da verificação da Meta vão nela.
 
 {
 	auto_https off
@@ -34,7 +40,7 @@
 }
 
 (onboarding) {
-	@{args[0]} path /entrar /ligar /api/registo /api/actividade /api/otp/* /api/es/* /api/lista/* /painel/*
+	@{args[0]} path /entrar /api/registo /api/actividade /api/otp/reenviar /api/otp/verificar /painel/entrar /painel/sair /painel/produtos /painel/produtos/* /painel/encomendas /painel/encomendas/* /painel/canal /painel/social /painel/social/descarga /painel/ligar /painel/codigo /painel/verificar /painel/telefone /painel/telefone/verificar /painel/telefone/concluir /painel/telefone/cancelar /painel/conversa /painel/foto /painel/teste
 	handle @{args[0]} {
 		reverse_proxy onboarding-web:3003
 	}
@@ -43,39 +49,50 @@
 :8443 {
 	log {
 		output stderr
-		format json
-	}
-
-	# O GWY é o único endpoint da Meta (ADR-001), pelo caminho exacto.
-	handle /wa/webhook {
-		reverse_proxy gwy:3000 {
-			lb_policy round_robin
-			# A assinatura é sobre o corpo bruto: nada aqui o reescreve.
-			header_up X-Forwarded-Proto {scheme}
+		format filter {
+			request>uri regexp \?.*$ ?
+			wrap json
 		}
 	}
 
-	handle /healthz {
-		reverse_proxy gwy:3000 {
-			lb_policy round_robin
+	# O `route` mantém a ordem escrita: a forma do caminho confere-se primeiro.
+	route {
+		@forma_estranha vars_regexp {http.request.orig_uri} (?i)^[^?]*(%2f|%5c|%2e|\\|//|/\.{1,2}(/|\?|$))
+		handle @forma_estranha {
+			respond 404
 		}
-	}
 
-	# O painel de atendimento. O resto das rotas dele está na lista fechada.
-	handle /app/* {
-		reverse_proxy chatwoot:3000
-	}
+		# O GWY é o único endpoint da Meta (ADR-001), pelo caminho exacto.
+		handle /wa/webhook {
+			reverse_proxy gwy:3000 {
+				lb_policy round_robin
+				# A assinatura é sobre o corpo bruto: nada aqui o reescreve.
+				header_up X-Forwarded-Proto {scheme}
+			}
+		}
 
-	handle_path /onboarding/* {
-		import onboarding sem_prefixo
+		handle /healthz {
+			reverse_proxy gwy:3000 {
+				lb_policy round_robin
+			}
+		}
+
+		# O painel de atendimento. O resto das rotas dele está na lista fechada.
+		handle /app/* {
+			reverse_proxy chatwoot:3000
+		}
+
+		handle_path /onboarding/* {
+			import onboarding sem_prefixo
+			handle {
+				respond 404
+			}
+		}
+
+		import onboarding na_raiz
+
 		handle {
 			respond 404
 		}
-	}
-
-	import onboarding na_raiz
-
-	handle {
-		respond 404
 	}
 }
