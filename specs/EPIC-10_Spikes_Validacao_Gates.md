@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Spikes, Validação e Gates |
-| Versão | 1.20 |
+| Versão | 1.21 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/exploracao/14-tese-minima-e-plano-de-validacao.md` |
@@ -340,7 +340,7 @@ Não expandas escopo: o ES v4 em código é KAM-016. Testes: ensaio da app de de
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | — |
-| Bloqueia | KAM-056, KAM-057, KAM-110 |
+| Bloqueia | KAM-056, KAM-057, KAM-110, KAM-278 |
 | Responsável sugerido | Responsável de Produto (com apoio de advogado para a minuta) |
 | Documentos de referência | `../docs/tecnica/evidencia/E2_Pagamentos_Angola.md` (§1, §1.7, §8, §9 perguntas 1–18), `14` (§2 H5, §6), `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` (D4, D8), ADR-004, ADR-013 |
 
@@ -1219,3 +1219,4 @@ Não expandas escopo: escrever os epics da Fase 2 é trabalho posterior, só se 
 | 1.18 | Novembro 2026 | KAM-109, **preparação sem o mundo real (lote 24)**: o bloco ganha a secção «Preparação (sem o mundo real)», e **nenhuma caixa muda** — o ticket não fecha. Um ficheiro novo em `../docs/tecnica/evidencia/validacao/`: o protocolo pré-registado do Piloto, **por assinar**, com o preço real, o dia 1, a semente de H8 e as assinaturas em branco por serem do fundador. O instrumento em `db/piloto_export.py` lê só o esquema que existe, e o `tools/piloto/` faz as contas, o sorteio, o relatório semanal, o registo de horas e o congelamento. **8 ensaios verdes contra PostgreSQL** e **94 sem base** (89 no `tools/piloto`, 5 no `db`). A revisão adversarial devolveu **11 achados, os 11 confirmados e corrigidos**. | Coordenação do lote 24 |
 | 1.19 | Novembro 2026 | KAM-107, **preparação sem o mundo real** (lote 24): o bloco ganha a secção «Preparação (sem o mundo real)» e **não** a de verificação — o ticket não fecha e nenhuma caixa se marca, porque todas pedem corpus gravado, consentimentos, medições ou a decisão. Entregue o instrumento em [`../spikes/voz-stt/`](../spikes/voz-stt/README.md) — protocolo de gravação, texto do consentimento, roteiro de **220** enunciados PT-AO, esquema e verificador do manifesto, `transcodificar.sh` (ffmpeg, Opus/OGG), *harness* atrás de uma porta `SttProvider` com os dois adaptadores fechados por uma autorização que exige consentimentos, X1 e retenção, WER com normalizador de numerais, latência p50/p95, custo com o mínimo facturado, e o gerador das tabelas do relatório — e o modelo [`H7_Voz_STT.md`](../docs/tecnica/evidencia/validacao/H7_Voz_STT.md) com os limiares **datados a 2026-11-25**, antes de qualquer medição. Nenhuma chamada a fornecedor, nenhuma chave, nenhuma voz: **90 ensaios verdes e 1 saltado**, com áudio sintético e um duplo determinístico. **A revisão adversarial devolveu 11 achados, todos verificados contra a árvore e corrigidos ou devolvidos**: os mais graves eram dois ensaios que provavam as funções e não a ligação (16 mutações vivas, agora mortas), o artigo «um» e o «por cento» contados como números na precisão numérica, e áudio que os comandos documentados escreviam dentro da árvore. **A X1 do KAM-104 está aberta e não se decidiu aqui.** | Coordenação do lote 24 |
 | 1.20 | Novembro 2026 | KAM-110, **interface com o KAM-109 conferida** depois do #283: a secção «Preparação (sem o mundo real)» do bloco ganha um parágrafo datado, e o `tools/gate_piloto` passa a ler o manifesto `piloto_congelado.json` em vez da exportação e a aceitar o SHA-256 dele na coluna `fonte` de H1, H6, H8 e H9, como manda o §10 do `Piloto_Protocolo.md`, só com o manifesto conferido na árvore. O memorando e o pacote sobem a 1.1. **Nenhuma caixa muda** e o ticket continua aberto. | Equipa KAMBÁ (coordenação do lote 24) |
+| 1.21 | Dezembro 2026 | O `Bloqueia` do **KAM-103** ganha o **KAM-278** (EPIC-05), da primeira onda do ambiente real. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |

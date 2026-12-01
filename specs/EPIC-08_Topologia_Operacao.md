@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.48 |
+| Versão | 1.49 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -67,6 +67,13 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | KAM-267 | O pagamento no dev: o consumidor de pagamentos do COM no *compose* e a confirmação manual de uma encomenda | feature | L | P1 | KAM-264, KAM-266, KAM-055 |
 | KAM-268 | Um comando que corre o circuito ponta a ponta contra os simuladores, imprime o traço e diz se fechou | feature | M | P1 | KAM-264, KAM-265, KAM-266, KAM-267 |
 | KAM-269 | O alvo `uso` do inventário de segredos volta a dar verde: os falsos positivos, as marcas em falta e os nomes fora do inventário | fix | S | P2 | KAM-010 |
+| KAM-270 | O ambiente de validação decidido num ADR local: `staging` em k3s, e a lista fechada do que se afrouxa | chore | S | P1 | KAM-076 |
+| KAM-271 | O k3s nos servidores: instalação reproduzível, registo de imagens, entrada, TLS e discos | feature | M | P1 | KAM-270 |
+| KAM-272 | Os manifestos de toda a pilha de `staging` em k3s, com as mesmas regras da cadeia de abastecimento | feature | L | P1 | KAM-270, KAM-273 |
+| KAM-273 | A pilha de `staging` arranca: o `gwy`, o `agr` e o `onboarding-web`, e a borda que encaminha o que os serviços servem | fix | M | P1 | KAM-076 |
+| KAM-276 | A loja e o canal com o número de teste da Meta, fora de `dev` | feature | M | P1 | KAM-270, KAM-271, KAM-272, KAM-273, KAM-266 |
+| KAM-280 | Os lotes e os *jobs* agendados no cluster, e o fim do credor em círculo | feature | M | P1 | KAM-272, KAM-278, KAM-279 |
+| KAM-281 | O guião da compra real com um telemóvel: o que se corre, o que se mede e o que conta como verde | feature | M | P1 | KAM-271, KAM-272, KAM-273, KAM-274, KAM-275, KAM-276, KAM-277, KAM-278, KAM-279, KAM-280, KAM-282, KAM-283, KAM-284 |
 
 ---
 
@@ -188,7 +195,7 @@ do fundador. Os comandos e os números estão em
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-075 |
-| Bloqueia | KAM-078, KAM-079, KAM-080, KAM-084, KAM-187, KAM-242, KAM-249, KAM-260 |
+| Bloqueia | KAM-078, KAM-079, KAM-080, KAM-084, KAM-187, KAM-242, KAM-249, KAM-260, KAM-270, KAM-273 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `../docs/tecnica/09_Topologia_Operacao_Escala.md` (§3, §4, §20), `../docs/tecnica/08_Seguranca_Conformidade.md` (§4.4, §4.8), ADR-002, ADR-005, ADR-006, ADR-009, ADR-014, ADR-018, ADR-019 |
 
@@ -3201,7 +3208,7 @@ Testes: a omissão do ouvir(), o registo sem token, a recusa fora de dev, e a re
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-264 |
-| Bloqueia | KAM-267, KAM-268 |
+| Bloqueia | KAM-267, KAM-268, KAM-276, KAM-283 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `../db/tests/factories.py`, `../db/ensaio_idx.py`, `../db/tests_isolamento/sementes.py`, `../packages/core-ts/src/onboarding/cifra.ts`, `../packages/core-ts/src/resposta/credencial.ts`, `../packages/core-ts/src/chr/consultas.ts`, `../packages/core-ts/src/ten/consultas.ts`, `../services/com/src/api/interna.ts`, `../registry/plans.yaml`, `../ops/secrets-inventory.yaml` (`meta_client_token`) |
 
@@ -3365,6 +3372,8 @@ Testes: duas corridas iguais, as recusas fora de dev, o token aberto pelo consum
 
 ### Contexto
 
+> **Parado por decisão do fundador de 2026-12-01:** o ambiente ponta a ponta passa a ser o real, em `staging` (KAM-270 a KAM-284), sem simuladores. Nenhuma caixa muda, e a análise do pagamento serve de base ao KAM-277.
+
 Quarto dos cinco tickets do ambiente ponta a ponta de dev (KAM-264 a KAM-268).
 
 Entre a encomenda criada e a encomenda paga, o caminho está partido em quatro sítios (**CONFIRMADO** por leitura na `cb7ee4f2`):
@@ -3447,6 +3456,8 @@ Testes: o consumidor com e sem subscrição, o circuito até paga e a repetiçã
 | Documentos de referência | `../tools/gate_fase0/README.md`, `../tools/gate_fase0/cenario.py`, `../tools/gate_fase0/consulta.py`, `../tools/meta-sim/src/assinatura.ts`, `../services/agr/src/kamba_agr/verticais/vendedor/nos.py`, `../services/agr/src/kamba_agr/eventos/consumo.py`, `../services/agr/src/kamba_agr/eventos/handlers.py`, `../docs/logs.md`, os blocos do KAM-108 e do KAM-184 |
 
 ### Contexto
+
+> **Parado por decisão do fundador de 2026-12-01:** o circuito passa a ser o real, em `staging` (KAM-270 a KAM-284), sem simuladores. O guião do KAM-281 substitui-o como medição, e não como código. Nenhuma caixa muda.
 
 Quinto dos cinco tickets do ambiente ponta a ponta de dev (KAM-264 a KAM-268).
 
@@ -3704,6 +3715,484 @@ Testes: as duas direcções do obrigatorios, os quatro canários, e a árvore re
 
 ---
 
+## KAM-270 — O ambiente de validação decidido num ADR local: `staging` em k3s, e a lista fechada do que se afrouxa
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-08 — Topologia e Operação |
+| Fase | 1 |
+| Tipo | chore |
+| Prioridade | P1 |
+| Estimativa | S |
+| Dependências | KAM-076 |
+| Bloqueia | KAM-271, KAM-272, KAM-274, KAM-276 |
+| Responsável sugerido | Plataforma/SRE (com o Responsável de Segurança) |
+| Documentos de referência | `../docs/adr/README.md`, `../docs/tecnica/09_Topologia_Operacao_Escala.md` (§3.2, e a *proposta* ADR-P06 no §20), `../docs/adr/ADR-L007-ferramenta-de-iac.md`, `../infra/compose/docker-compose.staging.yml`, `../infra/envs/staging/env.yaml`, `../tools/env_lint/lint.py` |
+
+### Contexto
+
+Da primeira onda do ambiente real (KAM-270 a KAM-284): o fundador decidiu a 2026-12-01 um ambiente completo e sem simuladores, em `staging`, num k3s em servidores dele, com contas reais de teste, para validar a compra de ponta a ponta. Substitui, como caminho, o KAM-267 e o KAM-268, que ficam parados.
+
+O `../docs/tecnica/09_Topologia_Operacao_Escala.md` §3.2 propõe *Compose* no Piloto e k3s só depois, e a ADR-P06 está *proposta*, fora do canon. Nenhum ADR canónico decide a orquestração (**CONFIRMADO** por leitura na `da470668`). O fundador escolheu o k3s para este ambiente, e não para o Piloto. Escolheu também `staging`, e não um quarto ambiente: o domínio `dev`, `staging`, `prod` é canon e não muda.
+
+Um ambiente que se desvia da produção sem lista escrita passa a ser uma segunda produção sem dono. Este ticket escreve a lista, e os outros cumprem-na.
+
+### Objectivo
+
+Que a decisão, o âmbito dela e cada desvio face a `prod` estejam escritos num ADR local, por ratificar, antes de haver manifestos ou afrouxamentos.
+
+### Critérios de Aceitação
+
+- [ ] **Um ADR local no `../docs/adr/`**, com o número seguinte da sequência `L`, estado *proposta*, e a linha no `../docs/adr/README.md`. Só o fundador o passa a aceite, e o critério não fecha por ele: fica escrito o que falta ratificar.
+- [ ] **O âmbito está fechado:** vale para o ambiente de validação em `staging`. O ADR diz por escrito que não decide a orquestração do Piloto, que não altera a ADR-P06 e que não cria um quarto valor de ambiente.
+- [ ] **A lista dos afrouxamentos é fechada e tem forma de tabela:** por linha, a regra que existe e onde se impõe (ficheiro citado), o que muda aqui, quem decide (o fundador, nas de conformidade e segurança), o ticket que a executa, e a prova de que `prod` a recusa. Uma linha sem prova de recusa em `prod` não entra.
+- [ ] **O que não se afrouxa também está escrito:** assinatura do *webhook*, RLS e isolamento de *tenant*, *ledger* só de acréscimo, guarda do ADR-011, segredos fora do repositório e dados fictícios de loja.
+- [ ] **Linhas obrigatórias, que o fundador decide uma a uma:** (a) as atestações da loja fictícia fora de `dev` (nível de confiança, *gates* e revisão humana que a semente escreve); (b) os dados pessoais de quem testa, face ao `../docs/tecnica/09_Topologia_Operacao_Escala.md` §6 e ao `dados.classe` do `../infra/envs/staging/env.yaml`; (c) o mecanismo de segredos no cluster, face ao ADR-L002; (d) a forma da máquina de `staging` (4 vCPU e 16 GB) face à pilha, que soma cerca de 25 GB com réplicas e perfis; (e) a lista de saídas de `staging` própria, com o FQDN da *sandbox* e separada da de `prod`; (f) a separação de saídas por serviço, como proposta; (g) a ausência de backups, face à de `prod`. Uma linha sem decisão escrita é uma linha que não vale.
+- [ ] **A lista das peças reais da compra é fechada** e está aqui: do *webhook* da Meta à baixa do stock, cada peça com «real», «por ligar» ou «fora do caminho». O SMS falso fica «fora do caminho», e uma peça emulada não pode estar «real».
+- [ ] **O LLM da primeira onda só vê o catálogo**, e o ADR di-lo. O que muda ao ligá-lo às mensagens fica nomeado como pergunta futura ao fundador.
+- [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
+
+### Detalhes Técnicos
+
+- **Componentes:** só documentos.
+- **Esquema:** nenhum.
+- **Os servidores são do fundador** e ainda não estão entregues: o ADR não os nomeia nem lhes fixa a localização, que é da D1.
+- **Fora do âmbito:** instalar, escrever manifestos ou mudar código.
+
+### Testes Requeridos
+
+- `lint_refs` e `lint_contagens` verdes com o ADR novo.
+- Uma leitura por agente independente que procura um desvio sem linha na lista.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-270 da KAMBÁ (o ADR do ambiente de validação).
+Lê specs/EPIC-08_Topologia_Operacao.md (bloco KAM-270), docs/adr/README.md, docs/tecnica/09_Topologia_Operacao_Escala.md e infra/compose/docker-compose.staging.yml.
+Objectivo: a decisão e a lista fechada dos desvios escritas num ADR local proposto.
+Regras: não ratificas; não mudas a ADR-P06 nem o domínio dos ambientes; cada afrouxamento tem a prova de que prod o recusa.
+Testes: os linters de documentação e a leitura independente.
+```
+
+---
+
+## KAM-271 — O k3s nos servidores: instalação reproduzível, registo de imagens, entrada, TLS e discos
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-08 — Topologia e Operação |
+| Fase | 1 |
+| Tipo | feature |
+| Prioridade | P1 |
+| Estimativa | M |
+| Dependências | KAM-270 |
+| Bloqueia | KAM-276, KAM-278, KAM-281 |
+| Responsável sugerido | Plataforma/SRE |
+| Documentos de referência | `../docs/adr/ADR-L007-ferramenta-de-iac.md`, `../infra/README.md`, `../infra/modules/`, `../infra/compose/caddy/Caddyfile`, `../infra/compose/docker-compose.staging.yml`, o bloco do KAM-077 |
+
+### Contexto
+
+Da primeira onda do ambiente real (KAM-270 a KAM-284): o fundador decidiu a 2026-12-01 um ambiente completo e sem simuladores, em `staging`, num k3s em servidores dele, com contas reais de teste, para validar a compra de ponta a ponta. Substitui, como caminho, o KAM-267 e o KAM-268, que ficam parados.
+
+Não há cluster, manifestos, *Helm* nem registo de imagens no repositório: há OpenTofu para um *host* (**CONFIRMADO** por leitura na `da470668`). Os três ou mais servidores e o domínio são do fundador e **ainda não foram entregues**: o ticket escreve e ensaia a instalação sem eles, e fecha com eles.
+
+A soma dos `mem_limit` da pilha de `staging` é de cerca de 25 GB, sem o k3s (**INDÍCIO**: somada por leitura do *compose*, com réplicas e perfis, e não numa máquina).
+
+### Objectivo
+
+Que um k3s de vários nós se instale e se reinstale por um procedimento versionado, com entrada HTTPS pública, discos persistentes e imagens puxadas por *digest*.
+
+### Critérios de Aceitação
+
+- [ ] **A instalação é um procedimento versionado** e repetível: aplicado duas vezes, a segunda corrida não muda nada. Sem Ansible nem Terraform, pelo ADR-L007; a versão do k3s e de cada componente fica por *digest* ou soma de verificação.
+- [ ] **Ensaia-se sem os servidores**, em contentores ou máquinas virtuais locais, com três nós, e o comando e a saída ficam registados. Um nó que se desliga e volta não perde os volumes dos outros.
+- [ ] **As imagens próprias vêm de um registo por *digest*.** Que registo é, e se é privado, vai à coordenação com opções. Um comando constrói as imagens, envia-as e escreve os *digests* onde os manifestos os lêem, e repetido sobre a mesma árvore dá os mesmos. Ligá-lo ao CI é decisão do fundador. Nenhuma credencial do registo fica versionada.
+- [ ] **A entrada termina TLS com um certificado que uma cadeia pública valida**, no domínio que o fundador der. `openssl s_client -verify_return_error` sai com 0, e o comando fica registado. Sem domínio, este critério fica por marcar.
+- [ ] **Os volumes persistem:** um Pod do Postgres recriado noutro momento encontra os dados, e o ensaio prova-o. Não há promessa de alta disponibilidade da base.
+- [ ] **Administração fora da Internet:** a API do k3s e as consolas não têm porta pública. Um varrimento de portas a partir de fora só mostra as que o fundador aprovou; a lista não se versiona, e a saída arquivada fica redigida.
+- [ ] **A forma da máquina fica acertada:** o `../infra/envs/staging/env.yaml` e o `../infra/ENVIRONMENTS.md` dizem o que os servidores são, com o `env_lint` verde, ou o ticket devolve a diferença ao fundador. A decisão (d) do KAM-270 vem antes.
+- [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
+
+### Detalhes Técnicos
+
+- **Componentes:** ficheiros novos em `infra/`, a pasta é do executor.
+- **Esquema:** nenhum.
+- **O inventário de imagens** do `tools/supply_chain` cobre as imagens que o k3s puxar, por *digest*.
+- **O TLS de `prod`** continua a ser do KAM-077: aqui não se fecha nada dele.
+- **Fora do âmbito:** os manifestos da pilha (KAM-272) e backups.
+
+### Testes Requeridos
+
+- A instalação duas vezes, com a segunda sem mudanças.
+- O volume que sobrevive ao Pod.
+- O varrimento de portas e a cadeia TLS, quando houver servidores e domínio.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-271 da KAMBÁ (o k3s nos servidores).
+Lê specs/EPIC-08_Topologia_Operacao.md (bloco KAM-271), docs/adr/README.md, infra/README.md e o bloco KAM-270.
+Objectivo: um k3s de vários nós que se instala por procedimento versionado.
+Regras: sem Ansible nem Terraform; nenhuma credencial versionada; nenhuma porta de administração pública; o que depende dos servidores fica por marcar, dito.
+Testes: a instalação repetida, o volume e o varrimento.
+```
+
+---
+
+## KAM-272 — Os manifestos de toda a pilha de `staging` em k3s, com as mesmas regras da cadeia de abastecimento
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-08 — Topologia e Operação |
+| Fase | 1 |
+| Tipo | feature |
+| Prioridade | P1 |
+| Estimativa | L |
+| Dependências | KAM-270, KAM-273 |
+| Bloqueia | KAM-275, KAM-276, KAM-278, KAM-279, KAM-280, KAM-281 |
+| Responsável sugerido | Plataforma/SRE |
+| Documentos de referência | `../infra/compose/docker-compose.staging.yml`, `../infra/compose/conjunto-reduzido.yaml`, `../tools/supply_chain/`, `../tools/compose_prod/lint.py`, `../infra/egress/`, `../db/bootstrap.py`, `../db/migrations/README.md` |
+
+### Contexto
+
+Da primeira onda do ambiente real (KAM-270 a KAM-284): o fundador decidiu a 2026-12-01 um ambiente completo e sem simuladores, em `staging`, num k3s em servidores dele, com contas reais de teste, para validar a compra de ponta a ponta. Substitui, como caminho, o KAM-267 e o KAM-268, que ficam parados.
+
+A pilha de `staging` só existe em *compose*. O `tools/supply_chain` já exige *digest* em qualquer `image:` de um YAML (**CONFIRMADO** por leitura do `../tools/supply_chain/imagens.py`), mas o que confere por serviço (`read_only`, utilizador, lista de saídas) lê o *compose*.
+
+### Objectivo
+
+Que toda a pilha de `staging` corra no k3s a partir de manifestos versionados, sem perder nenhuma das propriedades que o *compose* já tem.
+
+### Critérios de Aceitação
+
+- [ ] **Todos os serviços do *compose* de `staging` têm manifesto**, ou uma linha numa lista fechada que diz porque não. Um ensaio compara as duas listas e falha se um serviço aparecer só de um lado, com canário.
+- [ ] **As mesmas propriedades por serviço:** imagem por *digest*, sistema de ficheiros só de leitura, utilizador sem privilégios, capacidades retiradas, limites de CPU e memória. Um ensaio confere-as em cada manifesto e um canário tira uma de cada vez.
+- [ ] **Saída negada por omissão:** cada serviço só alcança o proxy de saída se a sua lista em `../infra/egress/` tiver destinos, e o proxy só abre os FQDN da lista dele. Mede-se de dentro de dois Pods, um com destino e outro sem, e o comando fica registado. A separação por serviço dentro do proxy é proposta ao fundador, e não se faz sem decisão.
+- [ ] **A base prepara-se por passos únicos** antes dos serviços que a abrem: o `../db/bootstrap.py` e o Alembic, a preparação do Chatwoot (`db:chatwoot_prepare`) e a do armazenamento (o perfil `sto-proprio` e o *bucket*). Um segundo *apply* não aplica nada de novo. Se um passo falhar, os serviços que dependem dele não arrancam. O perfil `staging-obs` não entra.
+- [ ] **A pilha fica saudável** num cluster local de ensaio: todos os Pods prontos, zero reinícios ao fim de 10 minutos, e a prova de saúde de cada serviço responde, com os comandos registados. A mesma medição nos servidores é do KAM-281, que depende do KAM-271.
+- [ ] **O que ainda não funciona diz-se:** cada serviço por ligar (por exemplo o Chatwoot sem rotas) tem linha na lista, e nenhum é substituído por um simulador.
+- [ ] **Os portões desta superfície verdes:** `supply_chain` e `scan_secrets`. Alargar um *gate* existente para ler manifestos é decisão do fundador e volta por opções. Nada muda em `.github/`, no `ci/thresholds.yaml` nem no `../infra/compose/docker-compose.prod.yml`.
+
+### Detalhes Técnicos
+
+- **Componentes:** manifestos novos em `infra/`, e o `../infra/compose/docker-compose.staging.yml` fica fonte de verdade das variáveis.
+- **Esquema:** nenhum.
+- **Os segredos** entram por objectos do cluster criados à mão ou pelo cofre, e nunca por um ficheiro versionado.
+- **Fora do âmbito:** o *host* de `prod` e o *deploy rolling* (KAM-078).
+
+### Testes Requeridos
+
+- A comparação das duas listas, com canário.
+- As propriedades por manifesto, com canário.
+- As saídas, medidas de dentro de dois Pods.
+- A falha do passo da base.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-272 da KAMBÁ (os manifestos da pilha de staging).
+Lê specs/EPIC-08_Topologia_Operacao.md (bloco KAM-272), infra/compose/docker-compose.staging.yml, tools/supply_chain e o bloco KAM-273.
+Objectivo: toda a pilha de staging no k3s, com as propriedades que o compose já tem.
+Regras: nada por simulador; nenhum segredo versionado; alargar um gate é do fundador.
+Testes: as duas listas, as propriedades, as saídas e a falha da base.
+```
+
+---
+
+## KAM-273 — A pilha de `staging` arranca: o `gwy`, o `agr` e o `onboarding-web`, e a borda que encaminha o que os serviços servem
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-08 — Topologia e Operação |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P1 |
+| Estimativa | M |
+| Dependências | KAM-076 |
+| Bloqueia | KAM-272, KAM-275, KAM-276, KAM-278, KAM-281 |
+| Responsável sugerido | Plataforma/SRE (com as equipas de Canais e do AGR) |
+| Documentos de referência | `../infra/compose/docker-compose.staging.yml`, `../services/gwy/src/server.ts`, `../services/agr/src/kamba_agr/__main__.py`, `../services/onboarding-web/src/rotas.ts`, `../infra/compose/caddy/Caddyfile`, `../docs/evidencia/KAM-083.md`, `../docs/evidencia/KAM-187.md` |
+
+### Contexto
+
+Da primeira onda do ambiente real (KAM-270 a KAM-284): o fundador decidiu a 2026-12-01 um ambiente completo e sem simuladores, em `staging`, num k3s em servidores dele, com contas reais de teste, para validar a compra de ponta a ponta. Substitui, como caminho, o KAM-267 e o KAM-268, que ficam parados.
+
+Medido por leitura na `da470668`, sem levantar a pilha:
+
+- O bloco do `gwy` no *compose* de `staging` só lhe dá `PORT`, as âncoras do Node e as de saída. O `server.ts` exige a fila, o ambiente e os dois segredos da Meta (**CONFIRMADO**).
+- O bloco do `agr` não declara `KAMBA_DB_*`, as senhas da base nem `KAMBA_SECRET_AGR_INTERNAL_TOKEN`, que o arranque exige (**CONFIRMADO** por leitura; que o processo saia é **INDÍCIO** até se levantar a pilha).
+- O `onboarding-web` recusa arrancar em `prod` por o SMS ser o falso, e em `staging` não. O que lhe falte em `staging` é **NÃO VERIFICADO**.
+- A borda passa `/onboarding/*` sem cortar o prefixo, e as rotas do serviço não o têm (**CONFIRMADO**); que o resultado seja um 404 é **INDÍCIO**.
+- A borda não tem rota para o *callback* do facilitador; o Chatwoot só tem `/app/*` (**CONFIRMADO**).
+
+### Objectivo
+
+Que a pilha de `staging` arranque inteira com um ambiente de ensaio, e que a borda chegue a cada rota que os serviços servem hoje.
+
+### Critérios de Aceitação
+
+- [ ] **A pilha de `staging` fica verde:** com volumes limpos e variáveis de ensaio, o *compose* de `staging` sai com 0 e sem reinícios ao fim de 5 minutos, com o perfil `sto-proprio` e o *bucket* criado, e sem o `staging-obs`. O comando e a saída ficam registados.
+- [ ] **O passo da base está escrito** para `staging`: o `../db/bootstrap.py`, o Alembic e a preparação do Chatwoot (`db:chatwoot_prepare`), com a ordem e o que acontece se um falhar. Corre-se duas vezes, e a segunda não muda nada.
+- [ ] **O `gwy` e o `agr` recebem o que o arranque exige**, pelo *compose* e por variáveis sem valor por omissão. Um ensaio compara o que o *compose* dá com o que o serviço exige no arranque, e um canário tira uma variável.
+- [ ] **O `onboarding-web` responde** na rota que o dono abre, medida com `curl` através da borda, com o código e o destino registados.
+- [ ] **A borda de `staging` encaminha o prefixo certo** do `/onboarding/*`, num `Caddyfile` próprio de `staging` (o `../infra/compose/caddy/Caddyfile` é montado pelo *compose* de prod e não muda). O que o serviço serve e a borda não encaminha fica numa lista fechada com a razão, e um ensaio compara as duas.
+- [ ] **Nada é contornado:** o `NODE_ENV` continua `production`, e nenhuma regra de arranque que hoje recusa deixa de recusar.
+- [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
+
+### Detalhes Técnicos
+
+- **Componentes:** o *compose* de `staging`, um `Caddyfile` próprio dele, e só o código que a medição obrigar a mudar.
+- **Esquema:** nenhum.
+- **O TLS** não se liga aqui: é do KAM-271 neste ambiente e do KAM-077 em `prod`.
+- **Um defeito que apareça e não seja deste âmbito** vai à coordenação com o ficheiro e a linha.
+
+### Testes Requeridos
+
+- A pilha de raiz, duas vezes.
+- A comparação do ambiente dado com o exigido, com canário.
+- As rotas da borda, uma a uma.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-273 da KAMBÁ (a pilha de staging arranca).
+Lê specs/EPIC-08_Topologia_Operacao.md (bloco KAM-273), infra/compose/docker-compose.staging.yml, services/gwy/src/server.ts, services/agr/src/kamba_agr/__main__.py e infra/compose/caddy/Caddyfile.
+Objectivo: o gwy, o agr e o onboarding-web arrancam em staging e a borda encaminha o que servem.
+Regras: nenhuma regra de arranque afrouxa; o compose de prod não muda; o que for NÃO VERIFICADO mede-se antes de se afirmar.
+Testes: a pilha de raiz, o ambiente exigido e as rotas.
+```
+
+---
+
+## KAM-276 — A loja e o canal com o número de teste da Meta, fora de `dev`
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-08 — Topologia e Operação |
+| Fase | 1 |
+| Tipo | feature |
+| Prioridade | P1 |
+| Estimativa | M |
+| Dependências | KAM-270, KAM-271, KAM-272, KAM-273, KAM-266 |
+| Bloqueia | KAM-278, KAM-281 |
+| Responsável sugerido | Equipa de Canais (com Plataforma/SRE) |
+| Documentos de referência | `../db/semente_dev.py`, `../packages/core-ts/src/onboarding/cifra.ts`, `../packages/core-ts/src/resposta/credencial.ts`, `../services/gwy/src/webhook.ts`, `../infra/compose/docker-compose.staging.yml`, o bloco do KAM-266, o bloco do KAM-016 |
+
+### Contexto
+
+Da primeira onda do ambiente real (KAM-270 a KAM-284): o fundador decidiu a 2026-12-01 um ambiente completo e sem simuladores, em `staging`, num k3s em servidores dele, com contas reais de teste, para validar a compra de ponta a ponta. Substitui, como caminho, o KAM-267 e o KAM-268, que ficam parados.
+
+A semente do KAM-266 só corre na pilha local de `dev`, e tem de continuar assim. Fora de `dev`, a loja, o canal e a credencial do canal só nascem pelo *Embedded Signup*, que o GWY não monta (**CONFIRMADO** por leitura: o `server.ts` não passa a dependência). O *compose* de `staging` não passa ao consumidor a variável com a instância da credencial (**INDÍCIO**, por leitura; sem ela o envio sai `sem_credencial`, medido no KAM-266).
+
+O número é o de teste da app da Meta, do fundador, com os telemóveis de quem testa registados nela.
+
+### Objectivo
+
+Que um comando de operação deixe em `staging` uma loja fictícia com canal, credencial cifrada e catálogo, ligada ao número de teste, sem afrouxar a semente de `dev`.
+
+### Critérios de Aceitação
+
+- [ ] **A semente de `dev` não muda de âmbito:** o comando novo é outro, ou uma opção que a semente de `dev` não aceita. As recusas do KAM-266 continuam a passar na suite, sem edição.
+- [ ] **O comando recusa `prod` e `dev`** antes de abrir ligação, e nomeia o ambiente. Há ensaio de cada um.
+- [ ] **Sem a decisão (a) e (b) do KAM-270, o comando não corre:** recusa e diz o que falta. As atestações da loja fora de `dev` são as que o fundador aprovou, e cada uma fica marcada com a origem.
+- [ ] **Tudo o que o KAM-266 mediu como necessário fica semeado, e o comando é idempotente:** o *tenant* em `ativo` pelo caminho do produto, o canal, o *entitlement*, o nível de confiança com K1, a chave de pesquisa, os limites e a oferta com quantidade. O índice enche-se pelo caminho real. Duas corridas deixam as mesmas contagens e os mesmos identificadores.
+- [ ] **Só ofertas sem confirmação do dono** se publicam, a não ser que o KAM-277 decida que a primeira onda a inclui.
+- [ ] **A credencial cifra-se** com a KEK do ambiente, e a chave chega ao consumidor por uma variável com a instância fixa, escrita no *compose* ou no manifesto de `staging`. Um ensaio prova que o `clienteDaGraphPorCanal` a abre, e o *token* nunca fica na saída do comando, no registo nem num ficheiro versionado.
+- [ ] **O passo da Meta é humano e está escrito por extenso, sem identificadores:** apontar o *webhook* ao domínio, subscrever `messages`, e registar os telemóveis de quem testa na app. O *challenge* responde, um POST assinado com o segredo da app é aceite, e um com outro segredo é recusado. Sem app entregue, este critério fica por marcar.
+- [ ] **Uma mensagem de um telemóvel registado** chega ao GWY, ao AGR e tem resposta no mesmo telemóvel, com o tempo medido. Como o BSUID de um telemóvel real se resolve em contacto é **NÃO VERIFICADO** e mede-se aqui. Sem app, fica por marcar.
+- [ ] **Dados pessoais:** o telefone de quem testa não aparece em ficheiro versionado, na evidência, no nome de um recurso nem num registo de aplicação. A evidência leva contagens e identificadores internos. O comando diz no fim quantas linhas guardou, e um comando de limpeza apaga-as.
+- [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
+
+### Detalhes Técnicos
+
+- **Componentes:** um comando de operação, o *compose* e o manifesto de `staging`.
+- **Esquema:** nenhum.
+- **O catálogo** publica-se pelas rotas do COM, como na semente, e nenhuma guarda se salta.
+- **Fora do âmbito:** o *Embedded Signup*, o registo do número com PIN e os *templates*.
+
+### Testes Requeridos
+
+- As recusas de `prod` e `dev`.
+- A credencial aberta e o *token* fora da saída.
+- A suite da semente de `dev`, sem edição.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-276 da KAMBÁ (a loja e o canal fora de dev).
+Lê specs/EPIC-08_Topologia_Operacao.md (bloco KAM-276), db/semente_dev.py, packages/core-ts/src/resposta/credencial.ts e os blocos KAM-266 e KAM-273.
+Objectivo: uma loja fictícia com canal e credencial em staging, ligada ao número de teste.
+Regras: a semente de dev não se afrouxa; o token não sai; telefones de testadores não ficam versionados nem em registos.
+Testes: as recusas, a credencial, o webhook e a suite da semente.
+```
+
+---
+
+## KAM-280 — Os lotes e os *jobs* agendados no cluster, e o fim do credor em círculo
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-08 — Topologia e Operação |
+| Fase | 1 |
+| Tipo | feature |
+| Prioridade | P1 |
+| Estimativa | M |
+| Dependências | KAM-272, KAM-278, KAM-279 |
+| Bloqueia | KAM-281 |
+| Responsável sugerido | Plataforma/SRE |
+| Documentos de referência | `../services/agr/src/kamba_agr/retencao.py`, `../db/particoes.py`, `../services/com/src/reservations/scheduler.ts`, `../services/com/src/orders/reconcile.ts`, `../services/com/src/orders/owner_confirmation.ts`, `../packages/core-ts/src/pagamentos/proxypay/reconcile.ts`, `../packages/core-ts/src/screening/reanalise.ts`, os blocos KAM-045, KAM-046, KAM-048, KAM-071 e KAM-078 |
+
+### Contexto
+
+Da primeira onda do ambiente real (KAM-270 a KAM-284): o fundador decidiu a 2026-12-01 um ambiente completo e sem simuladores, em `staging`, num k3s em servidores dele, com contas reais de teste, para validar a compra de ponta a ponta. Substitui, como caminho, o KAM-267 e o KAM-268, que ficam parados.
+
+Vários *jobs* existem como código e nada os chama a horas. Os blocos do KAM-045, do KAM-046 e do KAM-048 nomeiam o KAM-071 como agendador; o KAM-071 está fundido e devolve-o ao KAM-078, que está aberto e trata de *deploy* (**CONFIRMADO** por leitura dos blocos). Dois processos já têm ciclo próprio em *compose*: o `onboarding-lote` e o `offboarding-dados`.
+
+A lista a seguir é a que se mediu por leitura. O que está marcado **NÃO VERIFICADO** não se afirma que esteja por agendar: mede-se primeiro.
+
+- Retenção e purga; partições dos meses seguintes; expiração de reservas; prazo da confirmação do dono; lembretes de marcação; reconciliação de encomendas; reconciliação do ProxyPay (com o KAM-278); `reanalisar` do *screening* quando a política muda.
+- **NÃO VERIFICADO** quem os chama: *billing* e régua; varredura de orçamento; reconciliação do provisionamento; reconciliador de eventos; restauro mensal.
+
+### Objectivo
+
+Que cada *job* da lista corra por si no ambiente de validação, ou esteja escrito porque não, e que os blocos deixem de apontar em círculo.
+
+### Critérios de Aceitação
+
+- [ ] **Um inventário versionado dos *jobs***, um por linha: ponto de entrada, papel da base, periodicidade com a fonte, onde corre hoje e quem o chama. As linhas NÃO VERIFICADO do Contexto saem resolvidas, com ficheiro e linha. Um ensaio compara o inventário com os pontos de entrada, com canário.
+- [ ] **Cada *job* que falte agendar tem um objecto de agendamento** no manifesto, com papel da base próprio, concorrência proibida onde o código a não suporte e prazo máximo. Um ensaio confere as três coisas em cada um.
+- [ ] **O *job* corre:** para cada um, duas execuções seguidas em dados fictícios com o código de saída, e a segunda sem efeito a mais onde o código é idempotente. A falha de um *job* fica visível, e nenhum repete sem limite.
+- [ ] **Uma linha vencida expira por si:** uma reserva e um prazo do dono vencidos são libertados pelo agendamento, e não por comando, dentro da periodicidade escrita.
+- [ ] **O círculo acaba:** as células de credor do KAM-045, do KAM-046 e do KAM-048 passam a apontar para este ticket no que toca ao agendamento de `staging`, e a frase do KAM-071 também. Nenhuma caixa desses blocos muda. O agendamento de `prod` continua do KAM-078.
+- [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
+
+### Detalhes Técnicos
+
+- **Componentes:** manifestos, e só o código que faltar para o ponto de entrada.
+- **Esquema:** nenhum.
+- **Um *job* que precise de segredo** recebe-o pelo cofre do cluster.
+- **Fora do âmbito:** o agendamento em `prod` e o canal dos alertas.
+
+### Testes Requeridos
+
+- O inventário comparado, com canário.
+- Duas execuções de cada *job*.
+- A linha vencida que expira sozinha.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-280 da KAMBÁ (os lotes agendados no cluster).
+Lê specs/EPIC-08_Topologia_Operacao.md (bloco KAM-280), services/com/src/reservations/scheduler.ts, db/particoes.py e o bloco KAM-078.
+Objectivo: cada job da lista corre por si no cluster, ou está escrito porque não.
+Regras: o que é NÃO VERIFICADO mede-se antes; prod não muda; nenhuma caixa dos blocos apontados muda.
+Testes: o inventário, as execuções e a linha vencida.
+```
+
+---
+
+## KAM-281 — O guião da compra real com um telemóvel: o que se corre, o que se mede e o que conta como verde
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-08 — Topologia e Operação |
+| Fase | 1 |
+| Tipo | feature |
+| Prioridade | P1 |
+| Estimativa | M |
+| Dependências | KAM-271, KAM-272, KAM-273, KAM-274, KAM-275, KAM-276, KAM-277, KAM-278, KAM-279, KAM-280, KAM-282, KAM-283, KAM-284 |
+| Bloqueia | — |
+| Responsável sugerido | Plataforma/SRE (com as equipas de Canais e de Pagamentos) |
+| Documentos de referência | `../tools/gate_fase0/README.md`, o bloco do KAM-078 (critério do *smoke*), o bloco do KAM-268, o bloco do KAM-108 |
+
+### Contexto
+
+Da primeira onda do ambiente real (KAM-270 a KAM-284): o fundador decidiu a 2026-12-01 um ambiente completo e sem simuladores, em `staging`, num k3s em servidores dele, com contas reais de teste, para validar a compra de ponta a ponta. Substitui, como caminho, o KAM-267 e o KAM-268, que ficam parados.
+
+É a medição que fecha a primeira onda. Não substitui o KAM-108 nem o *smoke* do KAM-078: corre numa loja fictícia, com o número de teste e a *sandbox*, e não abre a produção. O KAM-268, parado, media o mesmo circuito com simuladores; este não usa nenhum.
+
+### Objectivo
+
+Que um guião curto e repetível prove, com um telemóvel verdadeiro e a *sandbox* do ProxyPay, que a compra funciona no cluster, e que diga com clareza o que não prova.
+
+### Critérios de Aceitação
+
+- [ ] **O guião está escrito por passos**, cada um com o que se faz, quem o faz (pessoa ou comando), a prova e o prazo: mensagem ao número de teste, pesquisa, carrinho, confirmação, referência do ProxyPay, pagamento na *sandbox*, `paga` e stock descontado. Corre-o alguém que não o escreveu.
+- [ ] **Verde é cumprir tudo:** a primeira resposta ao cliente em 15 s ou menos em cada uma das três corridas (o mesmo tecto do KAM-078, e não o p95 de 20 execuções dele), a encomenda em `paga` em 60 s ou menos depois do pagamento (o prazo do KAM-078), a referência recebida no telemóvel igual à da cobrança, um só aviso de paga, o disponível a descer uma vez, e um só `order.paid`. Três corridas seguidas, com a tabela das medições.
+- [ ] **A pilha nos servidores:** todos os Pods prontos, zero reinícios ao fim de 10 minutos e a prova de saúde de cada serviço, com o comando registado e a saída redigida.
+- [ ] **Nenhum simulador:** o guião confere, antes de correr, que nenhuma peça da lista do ADR do KAM-270 está substituída, e uma substituição torna a corrida inválida e não verde.
+- [ ] **Os estados que não são verde estão escritos:** vermelho (um passo falhou), inconclusivo (a Meta ou o facilitador indisponíveis) e inválido (uma peça emulada ou dados reais). Um inconclusivo não conta como verde.
+- [ ] **O que não fica provado** está escrito na mesma página: carga, alta disponibilidade, backups, o Vendedor com LLM, voz, *handoff*, reembolso, a confirmação do dono se o KAM-277 a deixar de fora, e `prod`.
+- [ ] **Dados pessoais:** o telefone de quem testa não aparece no guião, na tabela nem num registo. A evidência leva contagens, tempos e identificadores internos. O guião termina com o apagamento dos dados pessoais **pelo caminho de apagamento do produto**; o *ledger* e a auditoria ficam, sem dado pessoal em claro, e a contagem das duas coisas fica na evidência. Um ensaio sobre a evidência arquivada procura padrões de telefone e falha se os achar.
+- [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
+
+### Detalhes Técnicos
+
+- **Componentes:** o guião e o que faltar para medir, sem mudar serviços.
+- **Esquema:** nenhum.
+- **Nesta onda o LLM só vê o catálogo.** Um passo do guião que leve mensagem de cliente a um modelo invalida a corrida.
+- **Quem testa** dá o telefone directamente na app da Meta: nunca por chat nem por ficheiro.
+
+### Testes Requeridos
+
+- Três corridas seguidas do guião.
+- O ensaio que procura telefones na evidência, com um canário fictício da série 999.
+- A corrida inválida por uma peça emulada, provada.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-281 da KAMBÁ (o guião da compra real).
+Lê specs/EPIC-08_Topologia_Operacao.md (bloco KAM-281), tools/gate_fase0/README.md e os blocos KAM-270 a KAM-284.
+Objectivo: um guião que prova a compra no cluster com um telemóvel verdadeiro.
+Regras: nenhum simulador; nenhum telefone versionado nem em registos; inconclusivo não é verde; não substitui o KAM-108.
+Testes: três corridas, a corrida inválida e o varrimento da evidência.
+```
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | Risco / item | Estado | Decisão | Tratamento no epic |
@@ -3792,3 +4281,4 @@ Testes: as duas direcções do obrigatorios, os quatro canários, e a árvore re
 | 1.46 | Novembro 2026 | **KAM-265 entregue.** O Graph falso do `../tools/meta-sim` é um serviço do *compose* de dev, o consumidor envia-lhe as respostas pela `KAMBA_META_GRAPH_BASE` (nome *proposta*) e fica só em redes internas, e em `staging` e `prod` a variável definida recusa o arranque. As nove caixas marcadas com evidência. | Equipa KAMBÁ |
 | 1.47 | Novembro 2026 | **KAM-266 entregue.** O `../db/semente_dev.py` deixa na pilha de dev uma loja fictícia pronta a receber mensagens, com o *token* do canal cifrado, o catálogo publicado pelas rotas do COM e o índice cheio pelos eventos. Recusa qualquer ambiente que não seja a pilha local de `dev`. O `Pool` do COM passa a dizer o `application_name`, sem o qual nenhum evento do COM se publicava. | Equipa KAMBÁ |
 | 1.48 | Novembro 2026 | **KAM-269 entregue.** O alvo `uso` do inventário de segredos sai com 0 na árvore real e continua a morder: a regra distingue o contrato de evento, o prefixo da instância e o dicionário, cada pedido de uma linha verifica-se por si, e trinta e quatro pedidos por constante, por referência da base ou por duplo levam a marca com a razão. As dez caixas marcadas com evidência. **Fecham a caixa 8 e a linha 1 do DoD do KAM-264.** Nenhum *gate* muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
+| 1.49 | Dezembro 2026 | **KAM-270, KAM-271, KAM-272, KAM-273, KAM-276, KAM-280, KAM-281** acrescentados: a primeira onda do ambiente real, por decisão do fundador de 2026-12-01 (`staging` em k3s, sem simuladores). Não são entregues no mesmo PR. O `Bloqueia` do KAM-076 e do KAM-266 ganha a aresta recíproca. O KAM-267 e o KAM-268 ganham a nota de que estão parados. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |

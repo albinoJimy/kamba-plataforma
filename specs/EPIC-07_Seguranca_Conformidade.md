@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Segurança e Conformidade |
-| Versão | 1.72 |
+| Versão | 1.73 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/08_Seguranca_Conformidade.md` |
@@ -58,6 +58,7 @@ Concretiza os ADRs **ADR-015** (isolamento), **ADR-008** (residência e transfer
 | KAM-149 | `docs/seguranca/validar.py` aborta com a contagem do canon fixada | fix | S | P1 | KAM-065 |
 | KAM-189 | Achados P3/P4 do red-team do AGR sem dono natural: regras de entrada e tecto de resposta do modelo | fix | M | P1 | KAM-073 |
 | KAM-205 | `kid` estável por versão nos *tokens* de cliente e re-cifra dos existentes | fix | M | P1 | KAM-072, KAM-016 |
+| KAM-274 | Os afrouxamentos do ambiente de validação, por opção explícita, recusados em `prod` e só com dados fictícios | feature | M | P1 | KAM-270, KAM-069 |
 
 ---
 
@@ -645,7 +646,7 @@ Testes: unit, varrimento X-11 sobre 1.000 fixtures, arquitectura. PR com o templ
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-008, ext:KAM-105 |
-| Bloqueia | KAM-030, KAM-033, KAM-036, KAM-049, KAM-063, KAM-087, KAM-109, KAM-110, KAM-120, KAM-195 |
+| Bloqueia | KAM-030, KAM-033, KAM-036, KAM-049, KAM-063, KAM-087, KAM-109, KAM-110, KAM-120, KAM-195, KAM-274 |
 | Responsável sugerido | Responsável de Segurança |
 | Documentos de referência | `../docs/tecnica/08_Seguranca_Conformidade.md` (§7.4, §8.2, §8.3, §8.6), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (§1.1, §2, requisitos 4, 5, 8, 9, 25), `../docs/tecnica/00_Arquitectura_Solucao.md` (ADR-008, D1, D9, D12), ADR-008 |
 
@@ -2092,7 +2093,7 @@ O `../docs/seguranca/validar.py` é a **única verificação por máquina** dos 
 assert len(KAM) == 138 and len(ADR) == 20 and len(DEC) == 13, (len(KAM), len(ADR), len(DEC))
 ```
 
-O *backlog* tem 269 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
+O *backlog* tem 284 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
 
 ```text
 AssertionError: (143, 20, 13)
@@ -2457,6 +2458,76 @@ Testes: unitários, integração contra a base, privacidade.
 
 ---
 
+## KAM-274 — Os afrouxamentos do ambiente de validação, por opção explícita, recusados em `prod` e só com dados fictícios
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-07 — Segurança e Conformidade |
+| Fase | 1 |
+| Tipo | feature |
+| Prioridade | P1 |
+| Estimativa | M |
+| Dependências | KAM-270, KAM-069 |
+| Bloqueia | KAM-275, KAM-281 |
+| Responsável sugerido | Responsável de Segurança e Conformidade (com a equipa do AGR) |
+| Documentos de referência | `../libs/py-core/src/kamba_core/destinos/porta.py`, `../services/agr/src/kamba_agr/llm/destinos.py`, `../db/migrations/versions/0036_destinos_de_transferencia.py`, `../libs/py-core/src/kamba_core/catalogo/pipeline.py`, `../services/agr/src/kamba_agr/catalogo/montagem.py`, o bloco do KAM-069, ADR-008 |
+
+### Contexto
+
+Da primeira onda do ambiente real (KAM-270 a KAM-284): o fundador decidiu a 2026-12-01 um ambiente completo e sem simuladores, em `staging`, num k3s em servidores dele, com contas reais de teste, para validar a compra de ponta a ponta. Substitui, como caminho, o KAM-267 e o KAM-268, que ficam parados.
+
+Duas regras de conformidade fecham hoje o ambiente de validação, e é por isso que existem:
+
+- **Os destinos do LLM.** A porta só autoriza com linha `autorizado` e `apd_ref`, em `dev` e em `staging` também, e a restrição da base exige o mesmo à linha (**CONFIRMADO** na `0036` e na `porta.py`). Não encontrei código de produto que escreva a `platform.tenant_destinations`: só ensaios (**INDÍCIO**, por `git grep`).
+- **As fotos.** Fora de `prod` só entram imagens declaradas sintéticas, e o chamador não as declara (**CONFIRMADO** por leitura).
+
+A forma de afrouxar mexe em protecção de dados e num ADR canónico (ADR-008). **Não a decide este ticket nem a coordenação.**
+
+### Objectivo
+
+Que o ambiente de validação possa usar um destino e fotos que não são sintéticas, com dados fictícios e por opção escrita, sem que `prod` possa fazer o mesmo.
+
+### Critérios de Aceitação
+
+- [ ] **A forma vai ao fundador antes do código**, com opções e um parágrafo por opção: o que se afrouxa, onde (código ou base), o que fica registado e o que prova que `prod` o recusa. A resposta fica no bloco. Nenhuma opção preenche um `apd_ref` inventado sem decisão escrita do fundador. Até lá, este critério e os quatro seguintes ficam por marcar.
+- [ ] **A opção é explícita e falha fechada:** ausente, o comportamento é o de hoje nos três ambientes. Em `prod`, presente com qualquer valor, o arranque recusa e nomeia a opção. Há ensaio dos três ambientes, com e sem ela.
+- [ ] **Só vale com dados fictícios.** A marca de dados fictícios declara-se sem valor por omissão, o processo lê-a no arranque, e a opção recusa com outro valor ou com a marca ausente. O ensaio prova os três casos. Como a marca convive com os dados pessoais de quem testa é a linha (b) do KAM-270.
+- [ ] **Quem escreve a `tenant_destinations`** no ambiente de validação é um comando versionado, com registo no `audit_log`, com o papel de lote `kamba_batch`, que a revisão `0036` já autoriza a escrever a tabela, e sem desligar restrição. A decisão do critério 1 diz se a linha precisa de mudança na base; se precisar, o ticket pára e pede vaga de migração.
+- [ ] **As fotos que entram** em `staging` pela opção ficam marcadas na linha da ingestão com a origem. Uma foto que entra sem a opção continua recusada, e um ensaio prova-o.
+- [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
+
+### Detalhes Técnicos
+
+- **Componentes:** AGR, `py-core`, um comando. Nenhuma outra porta muda.
+- **Esquema:** nenhum, a não ser por vaga de migração pedida à coordenação.
+- **O que o LLM vê** nesta onda é catálogo. Autorizar o envio de mensagens de clientes não é deste ticket.
+- **Regra de bloqueio:** qualquer mudança num *gate* existente é do fundador.
+
+### Testes Requeridos
+
+- Os três ambientes com e sem a opção.
+- A recusa em `prod`.
+- A recusa sem a marca de dados fictícios.
+- A foto que entra e a que não entra.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-274 da KAMBÁ (os afrouxamentos do ambiente de validação).
+Lê specs/EPIC-07_Seguranca_Conformidade.md (bloco KAM-274), libs/py-core/src/kamba_core/destinos/porta.py, services/agr/src/kamba_agr/llm/destinos.py e o bloco KAM-270.
+Objectivo: um destino e fotos não sintéticas em staging, por opção explícita, recusada em prod.
+Regras: a forma vai ao fundador antes do código; nada afrouxa por omissão; sem esquema sem vaga de migração.
+Testes: os três ambientes, a recusa em prod e a marca de dados fictícios.
+```
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | Risco / item | Estado | Impacto | Mitigação ou critério de saída | Decisão |
@@ -2563,3 +2634,4 @@ Testes: unitários, integração contra a base, privacidade.
 | 1.70 | Novembro 2026 | **KAM-263** (EPIC-08), credor do KAM-074, aberto no PR do KAM-262 pela decisão do fundador de 2026-11-27: as `Dependências` do KAM-074 ganham-no, aqui e no §4 do INDICE, a preparação do KAM-074 nomeia-o e regista a área 15 do pacote do revisor, e a contagem viva do backlog na nota do `assert` passa a **263**. Nenhuma caixa muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.71 | Novembro 2026 | **KAM-264 a KAM-268** (EPIC-08), o ambiente ponta a ponta de dev: a contagem viva do backlog na nota do `assert` passa a **268**. Nenhuma caixa muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.72 | Novembro 2026 | **KAM-269** (EPIC-08), credor da caixa 8 do KAM-264: a contagem viva do backlog na nota do `assert` passa a **269**. Nenhuma caixa muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
+| 1.73 | Dezembro 2026 | **KAM-274** acrescentado: a primeira onda do ambiente real, por decisão do fundador de 2026-12-01 (`staging` em k3s, sem simuladores). Não são entregues no mesmo PR. O `Bloqueia` do KAM-069 ganha a aresta recíproca, e a contagem viva do backlog na nota do `assert` passa a **284**. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
