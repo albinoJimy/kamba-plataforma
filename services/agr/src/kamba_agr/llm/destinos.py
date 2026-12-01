@@ -53,6 +53,7 @@ from kamba_core.destinos import (
     FINALIDADE_EMBEDDINGS,
     FINALIDADE_VISAO,
     CacheDeDestinos,
+    ExcepcaoDeValidacao,
     PortaSobreDestinos,
     TransferenciaNegada,
 )
@@ -200,7 +201,9 @@ class PortaDoNucleo:
 
 
 def arrancar(
-    ambiente: str, abrir_ligacao: Any | None = None
+    ambiente: str,
+    abrir_ligacao: Any | None = None,
+    excepcao: ExcepcaoDeValidacao | None = None,
 ) -> PortaDeDestinos:
     """A porta deste processo. Um ambiente desconhecido **nega**, nao cai em dev.
 
@@ -216,13 +219,23 @@ def arrancar(
     receber uma porta valida em vez de um `None` que o `cliente.py` teria de
     verificar. E a ausencia de ligacao nao afrouxa nada — a porta que se recebe
     sem ela e a **mais** restritiva das duas.
+
+    **A `excepcao` do ambiente de validacao (KAM-274) so entra em `staging`.** O
+    `ler_excepcao` do arranque ja a recusa noutro sitio; a verificacao repete-se
+    aqui porque e esta funcao que a entrega a porta.
     """
     conhecido = ambiente in (AMBIENTE_PROD, AMBIENTE_STAGING, AMBIENTE_DEV)
     efectivo = ambiente if conhecido else AMBIENTE_PROD
+    if excepcao is not None and efectivo != AMBIENTE_STAGING:
+        raise ValueError(
+            f"a excepcao de validacao so existe em `{AMBIENTE_STAGING}` (KAM-274)"
+        )
     if abrir_ligacao is None:
         return NegaTudoAteKam069(efectivo)
     return PortaDoNucleo(
-        PortaSobreDestinos(destinos_dbapi.leitor(abrir_ligacao), CacheDeDestinos())
+        PortaSobreDestinos(
+            destinos_dbapi.leitor(abrir_ligacao), CacheDeDestinos(), excepcao=excepcao
+        )
     )
 
 

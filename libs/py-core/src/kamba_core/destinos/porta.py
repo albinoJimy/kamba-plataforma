@@ -38,6 +38,13 @@ Para um pedido `(tenant, fornecedor, finalidade)`:
    guarda em *cache***. Uma indisponibilidade nao e uma politica, e grava-la por
    60 s transformava um blip da base num corte de servico com a duracao do TTL.
 
+**A unica excepcao e o ambiente de validacao (KAM-274, ADR-L013 (h)).** Uma
+`ExcepcaoDeValidacao` faz o passo 4 aceitar a linha **do tenant** que esteja
+`pendente` e sem `apd_ref`, para um fornecedor e so para
+`classificacao_de_catalogo`. Sem ela, que e a omissao, a regra e a de cima nos
+tres ambientes. Quem a constroi e o `validacao.py`, no arranque, e so em
+`staging`; a linha sozinha nao autoriza nada.
+
 **Nenhum passo olha para o pais.** Nao ha lista de paises adequados em codigo
 nenhum, e isto nao e uma omissao a corrigir: a lista nao existe publicamente
 (NAO VERIFICADO, `docs/tecnica/08` §8.3.1), a UE e a Africa do Sul sao hipoteses
@@ -230,6 +237,22 @@ class Decisao:
     motivo: str | None
 
 
+@dataclass(frozen=True)
+class ExcepcaoDeValidacao:
+    """A excepcao do ambiente de validacao: **um** fornecedor (KAM-274).
+
+    A finalidade nao e campo de proposito: esta fixa aqui, e nenhuma
+    configuracao a alarga a conversa de um cliente.
+    """
+
+    fornecedor: str
+
+    def cobre(self, fornecedor: str, finalidade: str) -> bool:
+        return (
+            fornecedor == self.fornecedor and finalidade == FINALIDADE_CLASSIFICACAO
+        )
+
+
 def agora_ms() -> float:
     """O relogio da *cache*, em milissegundos, **monotonico**.
 
@@ -404,9 +427,17 @@ def _tenant_ou_nega(tenant_id: object) -> str:
 
 
 def avaliar_destino(
-    linhas: Sequence[Mapping[str, object]], fornecedor: str, finalidade: str
+    linhas: Sequence[Mapping[str, object]],
+    fornecedor: str,
+    finalidade: str,
+    excepcao: ExcepcaoDeValidacao | None = None,
 ) -> Decisao:
     """A regra dos cinco passos, sobre as linhas que a consulta devolveu.
+
+    Com `excepcao`, o passo 4 aceita tambem a linha **do tenant** `pendente` sem
+    `apd_ref` (ver a nota do modulo). `negado`, `revogado`, uma linha global, uma
+    `pendente` com `apd_ref` (um procedimento a serio, por decidir), outro
+    fornecedor e outra finalidade continuam a negar.
 
     Funcao e nao metodo, e pura: e o unico sitio onde a decisao se toma, pelo que
     e tambem o unico sitio que a prova por mutacao tem de atingir. Um teste que
@@ -451,12 +482,18 @@ def avaliar_destino(
     # `apd_ref` seja exigido — se a barreira da base caisse numa revisao futura,
     # esta linha e a que mantem a propriedade. Defesa em profundidade, e com a
     # razao escrita para ninguem a apagar por parecer morta.
+    em_validacao = (
+        excepcao is not None
+        and bool(especificas)
+        and excepcao.cobre(fornecedor, finalidade)
+    )
     faltas = [
         f"`{pais}` esta `{status}`"
         if estado_bloqueia(status)
         else f"`{pais}` esta `{status}` sem `apd_ref`"
         for status, tem_apd_ref, pais in aplicaveis
-        if estado_bloqueia(status) or not tem_apd_ref
+        if (estado_bloqueia(status) or not tem_apd_ref)
+        and not (em_validacao and status == ESTADO_PENDENTE and not tem_apd_ref)
     ]
     if faltas:
         return Decisao(
@@ -493,8 +530,10 @@ class PortaSobreDestinos:
         ler: LeitorDeDestinos,
         cache: CacheDeDestinos | None = None,
         relogio: Callable[[], float] = agora_ms,
+        excepcao: ExcepcaoDeValidacao | None = None,
     ) -> None:
         self._ler = ler
+        self._excepcao = excepcao
         self._cache = cache if cache is not None else CacheDeDestinos()
         self._relogio = relogio
 
@@ -555,7 +594,7 @@ class PortaSobreDestinos:
                 f"({type(erro).__name__}): sem poder verificar o destino nao se "
                 "autoriza a transferencia (falha fechada, ADR-008, KAM-069)"
             ) from erro
-        decisao = avaliar_destino(linhas, fornecedor, finalidade)
+        decisao = avaliar_destino(linhas, fornecedor, finalidade, self._excepcao)
         self._cache.guardar(tenant, fornecedor, finalidade, decisao, agora=instante)
         return decisao
 
