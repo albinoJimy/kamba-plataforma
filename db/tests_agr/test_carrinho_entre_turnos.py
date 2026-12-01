@@ -134,8 +134,8 @@ class TestOCarrinhoEntreTurnos(idem._ComIdempotencia):
         self.assertEqual(desfecho.desfecho, "executado")
         return valores
 
-    def propor(self) -> str:
-        self.turno("quero comprar uma camisa azul")
+    def propor(self, texto: str = "quero comprar uma camisa azul") -> str:
+        self.turno(texto)
         botoes = [b for b in self.saida.enviadas[-1][1] if b.startswith("confirm:")]
         self.assertEqual(len(botoes), 1)
         return botoes[0]
@@ -177,7 +177,7 @@ class TestOCarrinhoEntreTurnos(idem._ComIdempotencia):
 
     def test_o_botao_de_um_carrinho_substituido_nao_cria(self) -> None:
         velho = self.propor()
-        self.assertNotEqual(self.propor(), velho)
+        self.assertNotEqual(self.propor("quero comprar 3 unidades da camisa azul"), velho)
         final = self.turno(botao=velho)
         self.assertIn("STALE_CONFIRMATION", final["avisos"])
         self.assertEncomendas(0)

@@ -5874,15 +5874,32 @@ MUTACOES = [
      AGR_UNIT),
     # KAM-283. O mesmo rascunho proposto a outro preco fica com o `cart_id` da
     # mensagem antiga, e o botao dela confirma ao preco novo.
-    ('carrinho: um total novo deixa de subir a versao', AG_VEN_NOS,
+    ('carrinho: um total novo deixa de largar o rascunho', AG_VEN_NOS,
      '        if _mudou_o_total(estado, rascunho, proposta):',
      '        if False:',
      AGR_UNIT),
-    # KAM-283. A reciproca: a versao sobe em cada proposta, e duas propostas do
-    # mesmo carrinho deixam de dar a mesma intencao (§6.3).
-    ('carrinho: a versao passa a subir em cada proposta', AG_VEN_NOS,
+    # KAM-283. A reciproca: o rascunho larga-se em cada proposta, e duas propostas
+    # do mesmo carrinho deixam de dar a mesma intencao (§6.3).
+    ('carrinho: o rascunho passa a largar-se em cada proposta', AG_VEN_NOS,
      'int(total.value) != anterior.get("total_minor")',
      'True',
+     AGR_UNIT),
+    # KAM-283. Um carrinho vencido volta a ser reusado, e o botao da mensagem
+    # vencida volta a valer.
+    ('carrinho: o rascunho vencido volta a valer', AG_VEN_NOS,
+     'float(anterior.get("expira_at", 0)) <= agora',
+     'False',
+     AGR_UNIT),
+    # KAM-283. A repeticao do mesmo turno volta a ser recusada: o cliente ouve que
+    # a confirmacao nao vale, e a recompra da a segunda encomenda.
+    ('carrinho: a repeticao do turno que gastou volta a ser recusada', AG_VEN_NOS,
+     'carrinho.get("draft_gasto") == estado["turn_id"]',
+     'False',
+     AGR_UNIT),
+    # KAM-283. E a reciproca: qualquer toque no botao gasto passa o portao.
+    ('carrinho: qualquer turno passa a repetir o carrinho gasto', AG_VEN_NOS,
+     'carrinho.get("draft_gasto") == estado["turn_id"]',
+     'carrinho.get("draft_gasto")',
      AGR_UNIT),
     # O `concierge` deixa de se repor por turno: a decisao de um turno sobrevive
     # ao seguinte, o `send` le-a como aprovacao, e a mensagem sai sem ninguem a

@@ -111,19 +111,32 @@ class Base:
     def encomendas(self) -> int:
         return self.um(f"SELECT count(*) FROM platform.orders_mirror WHERE {DO_TENANT}")
 
-    def respostas(self) -> list[dict]:
+    def contactos(self) -> set[str]:
+        return set(self.ler(f"SELECT contact_id FROM platform.contacts WHERE {DO_TENANT}"))
+
+    def esperar_contacto(self, antes: set[str], segundos: float) -> str | None:
+        """O contacto que a primeira mensagem criou: as respostas leem-se por ele."""
+        fim = time.monotonic() + segundos
+        while time.monotonic() < fim:
+            novos = self.contactos() - antes
+            if novos:
+                return novos.pop() if len(novos) == 1 else None
+            time.sleep(3)
+        return None
+
+    def respostas(self, contacto: str) -> list[dict]:
         linhas = self.ler(
             "SELECT json_build_object('texto', texto, 'botoes', botoes, 'entregue', entregue_at IS NOT NULL) "
-            f"FROM platform.agent_replies WHERE {DO_TENANT} ORDER BY criado_at"
+            f"FROM platform.agent_replies WHERE {DO_TENANT} AND contact_id = '{contacto}' ORDER BY criado_at"
         )
         return [json.loads(linha) for linha in linhas]
 
-    def esperar_resposta(self, antes: int, segundos: float) -> dict | None:
+    def esperar_resposta(self, contacto: str, antes: int, segundos: float) -> dict | None:
         """A resposta que veio depois das `antes`, ja entregue ao Graph falso."""
         fim = time.monotonic() + segundos
         nova = None
         while time.monotonic() < fim:
-            novas = self.respostas()[antes:]
+            novas = self.respostas(contacto)[antes:]
             nova = novas[0] if novas else None
             if nova and nova["entregue"]:
                 return nova
@@ -142,24 +155,25 @@ def medir(base: Base, valores: dict[str, str], *, espera: float, tentativas: int
         "encomendas_antes": base.encomendas(),
         "llm_antes": base.um("SELECT count(*) FROM dat.llm_call_log"),
     }
-    botao, cliente = None, None
+    botao, cliente, contacto = None, None, None
     for tentativa in range(1, tentativas + 1):
         cliente = Cliente(valores)
-        antes = len(base.respostas())
+        conhecidos = base.contactos()
         cliente.escrever(PEDIDO)
-        proposta = base.esperar_resposta(antes, espera)
+        contacto = base.esperar_contacto(conhecidos, espera)
+        proposta = base.esperar_resposta(contacto, 0, espera) if contacto else None
         confirmar = [b for b in _ids(proposta) if b.startswith("confirm:")]
         if len(confirmar) == 1:
             botao = confirmar[0]
             r["mensagem"] = {"tentativa": tentativa, "com_total": "Total:" in proposta["texto"], "saiu": proposta["entregue"]}
             break
     r["encomendas_da_proposta"] = base.encomendas() - r["encomendas_antes"]
-    if botao is None or cliente is None:
+    if botao is None or cliente is None or contacto is None:
         return r
     for nome in ("botao", "repeticao"):
-        antes = len(base.respostas())
+        antes = len(base.respostas(contacto))
         cliente.tocar(botao)
-        resposta = base.esperar_resposta(antes, espera) or {}
+        resposta = base.esperar_resposta(contacto, antes, espera) or {}
         r[nome] = {
             "encomendas": base.encomendas() - r["encomendas_antes"],
             "registado": "ficou registado" in resposta.get("texto", ""),

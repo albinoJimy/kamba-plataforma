@@ -150,8 +150,9 @@ def estado_inicial(invocacao: InvocacaoDoAgente) -> dict[str, Any]:
         # abaixo**: o botao `confirm:{cart_id}` chega sempre no turno seguinte ao
         # da proposta, e com `cart: None` aqui o `confirm_gate` encontrava o
         # carrinho apagado e nenhuma encomenda se criava. Quem o larga e o
-        # cancelamento; quem o substitui e a proposta seguinte; e quem o recusa
-        # depois de gasto ou vencido e o `confirm_gate`.
+        # cancelamento; quem o substitui e a proposta seguinte; e quem recusa o
+        # botao dele depois e o `confirm_gate`, pelo `stage`, pelo `cart_id` e pelo
+        # `expira_at`.
         # KAM-035. **O `stage` sai desta tabela, pela mesma razao dos `slots` — e
         # sem ele nenhum fluxo de dois turnos funciona em vertical nenhuma.**
         #
@@ -383,6 +384,8 @@ class ConversaState(TypedDict, total=False):
     ofertas: tuple[Any, ...]
     avisos: tuple[str, ...]
     handoff_motivo: str | None
+    #: O carrinho proposto (Vendedor). **Atravessa turnos** (KAM-283), e por isso
+    #: fica fora do `CAMPOS_DO_TURNO` e do `estado_inicial`, como o `stage`.
     cart: dict[str, Any] | None
     stage: str
     slots: dict[str, Any] | None

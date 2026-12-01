@@ -732,7 +732,7 @@ async def _invocar(
 
 
 def rascunho_do_turno(
-    estado: Mapping[str, Any], linhas: tuple[Mapping[str, Any], ...]
+    estado: Mapping[str, Any], linhas: tuple[Mapping[str, Any], ...], agora: float
 ) -> dict[str, Any]:
     """O rascunho `{draft_id, draft_version, linhas, entrega}` do §6.3.
 
@@ -770,6 +770,11 @@ def rascunho_do_turno(
     `stage` barra-o) e, quando corre, e sobre o mesmo *checkpoint* — o carrinho
     que ele le ainda nao esta gasto.
 
+    **E um carrinho vencido tambem conta como ausente** (KAM-283): desde que o
+    `cart` atravessa turnos, repropor o mesmo artigo dias depois reusava o
+    rascunho, e o botao da mensagem vencida voltava a valer com o `cart_id` de
+    antes.
+
     ## A forma e a canonica, e **nao se reescreve aqui**
 
     `draft_id = sha256(thread_id:turn_seq)` (§3.34), e quem o deriva e o
@@ -784,8 +789,10 @@ def rascunho_do_turno(
     """
     anterior = estado.get("cart") or {}
     anteriores = tuple(anterior.get("linhas") or ())
-    gasto = bool(anterior.get("draft_gasto"))
-    if not gasto and isinstance(anterior.get("draft_id"), str) and anterior["draft_id"]:
+    morto = bool(anterior.get("draft_gasto")) or (
+        float(anterior.get("expira_at", 0)) <= agora
+    )
+    if not morto and isinstance(anterior.get("draft_id"), str) and anterior["draft_id"]:
         draft_id = str(anterior["draft_id"])
         versao = int(anterior.get("draft_version") or 1)
         if _linhas_canonicas(anteriores) != _linhas_canonicas(linhas):
@@ -1709,14 +1716,15 @@ def cart_build(deps: Dependencias):
         # O rascunho do §6.3 **antes** da chamada, e nao depois: e dele que o COM
         # deriva a `intent_key`, e o executor recebe-o pelo canal do
         # `Pedido.rascunho` em vez de pelos argumentos. Ver o `rascunho_do_turno`.
-        rascunho = rascunho_do_turno(estado, itens)
+        agora = deps.relogio()
+        rascunho = rascunho_do_turno(estado, itens, agora)
         proposta = await _propor(deps, estado, itens, rascunho)
         if _mudou_o_total(estado, rascunho, proposta):
             # KAM-283. O mesmo rascunho com outro total: o `cart_id` deriva da
             # identidade e nao do preco, e sem isto o botao da mensagem antiga
-            # confirmava ao preco novo. Sobe a versao e volta a propor, para esse
-            # botao deixar de citar o carrinho.
-            rascunho = dict(rascunho, draft_version=rascunho["draft_version"] + 1)
+            # confirmava ao preco novo. Larga-se o rascunho e propoe-se um novo. A
+            # `draft_version` nao sobe por preco: o §6.3 nao o escreve.
+            rascunho = rascunho_do_turno(dict(estado, cart=None), itens, agora)
             proposta = await _propor(deps, estado, itens, rascunho)
         if not proposta.ok:
             # Um `OUT_OF_STOCK` ou um `PRICE_CHANGED` **nao** e um carrinho: a
@@ -1807,6 +1815,14 @@ def confirm_gate(deps: Dependencias):
         )
         if no_estagio and cita_o_carrinho and esta_valido:
             return {}
+        if cita_o_carrinho and carrinho.get("draft_gasto") == estado["turn_id"]:
+            # KAM-283. **O mesmo turno, repetido**: o *job* volta a fila quando o
+            # envio falha, e o `create_order` deste `turn_id` ja correu. Segue, e as
+            # duas idempotencias (a da TLS pelo `cart_id`, a do COM pela intencao)
+            # devolvem a encomenda que nasceu. Recusar dizia ao cliente que a
+            # confirmacao nao valia, e a recompra dava a segunda encomenda. Um toque
+            # novo no mesmo botao e outro `turn_id`, e continua recusado.
+            return {}
         # KAM-220. O botao `confirm:{oferta}` do orcamento oferecido no turno
         # anterior: as mesmas duas perguntas — cita-o, e esta dentro da validade.
         # O contacto e o turno sao os do `Confirmation` que o `quote_request`
@@ -1886,7 +1902,9 @@ def create_order(deps: Dependencias):
         # carrinho, e e por isso que o duplo toque continua barrado pelo `stage`.
         return {
             "stage": "awaiting_payment",
-            "cart": {**carrinho, "draft_gasto": True},
+            # O `turn_id` que o gastou, e nao `True`: e por ele que o `confirm_gate`
+            # distingue a repeticao do mesmo turno de um toque novo.
+            "cart": {**carrinho, "draft_gasto": estado["turn_id"]},
             "draft": {"dados": dict(resultado.data)},
         }
 
