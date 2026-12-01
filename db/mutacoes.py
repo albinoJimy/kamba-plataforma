@@ -5869,11 +5869,8 @@ MUTACOES = [
     # KAM-283. O `cart` volta ao `estado_inicial`: o turno do botao encontra o
     # carrinho apagado e nenhuma encomenda se cria.
     ('carrinho: o cart volta ao estado inicial', AG_ESTADO,
-     '        "concierge": None,
-    }',
-     '        "concierge": None,
-        "cart": None,
-    }',
+     '        "concierge": None,\n    }',
+     '        "concierge": None,\n        "cart": None,\n    }',
      AGR_UNIT),
     # KAM-283. O mesmo rascunho proposto a outro preco fica com o `cart_id` da
     # mensagem antiga, e o botao dela confirma ao preco novo.
