@@ -97,15 +97,15 @@ do repositório entra na análise sem que declarar `.` varresse tudo. As excepç
 de hoje são os ficheiros da própria porta e os seus testes: servem segredos ou
 montam cenários, não os pedem.
 
-**O estado de hoje:** sobre o repositório, `uso` encontra **784** pedidos em
-**65** ficheiros e sai com 0 (KAM-269, medido a 2026-11-30). A contagem muda com
+**O estado de hoje:** sobre o repositório, `uso` encontra **787** pedidos em
+**65** ficheiros e sai com 0 (KAM-269, medido a 2026-12-01). A contagem muda com
 cada serviço que pede um segredo; o comando é que diz a de agora. Essa execução
 faz-se por comando e não entra na suite (§4). A prova de que a ferramenta morde
 são os casos de `tests/test_uso.py` — positivos e negativos — e os canários do
 fim, que correm a linha de comandos sobre árvores temporárias com o inventário
 real.
 
-**O que ela não vê:** lê linha a linha e por texto. Escapam-lhe um `get` com
+**O que ela não vê:** só lê as `analise_raizes`, e a pasta `db/` não está lá. Lê linha a linha e por texto. Escapam-lhe um `get` com
 outro nome de receptor, o genérico (`secrets.get<T>("x")`), o opcional
 (`secrets?.get("x")`), o que tem o nome do receptor noutra linha, e a lista de
 obrigatórios que não seja literal a seguir ao nome do campo — a de um ternário,

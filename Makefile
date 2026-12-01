@@ -88,7 +88,7 @@ export PYTHONPATH := $(PYTHONPATH_ALL)
         ci-3 ci-4 ci-5 ci-6 ci-7 ci-8 ci-9 \
         ci-waivers clean coverage-node coverage-python doctor down help \
         hooks lint-arch lint-branch lock lock-check lock-verify logs \
-        nuke ps psql queue-cli smoke test test-py \
+        nuke ps psql queue-cli semente smoke test test-py \
         test-ts typecheck up \
         ci-3b ci-3c canon-lint chatwoot-spike dict-export supply-chain ruleset \
         log-lint money-lint env-lint x11 storage-contrato mermaid reuso \
@@ -352,6 +352,10 @@ smoke:
 	  exit 1; \
 	fi
 	@$(VENV_PYTHON) tools/healthz_check.py --retries 8 --delay 1.5 $(HEALTHZ_TARGETS)
+
+## semente: uma loja ficticia na pilha de dev, com o perfil `consumidores` de pe (KAM-266)
+semente:
+	@$(PYTHON) db/semente_dev.py
 
 ## psql: abre um psql na base da plataforma (a rede `data` e interna)
 psql:

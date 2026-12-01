@@ -49,6 +49,7 @@ from __future__ import annotations
 import ast
 import os
 import re
+import warnings
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -275,7 +276,10 @@ def _linhas_de_dicionario(texto: str) -> dict[str, set[int]]:
     (incluindo as funcoes de dentro), ou uma origem com nome de cofre ou de porta.
     """
     try:
-        arvore = ast.parse(texto)
+        with warnings.catch_warnings():
+            # Um escape antigo no ficheiro lido nao e um aviso desta ferramenta.
+            warnings.simplefilter("ignore")
+            arvore = ast.parse(texto)
     except (SyntaxError, ValueError):
         return {}
     linhas: dict[str, set[int]] = {}

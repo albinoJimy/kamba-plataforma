@@ -16,6 +16,7 @@ import io
 import shutil
 import tempfile
 import unittest
+import warnings
 from pathlib import Path
 
 from secrets_inventory.cli import main
@@ -392,6 +393,12 @@ class TestDicionarioComNomeDeCofre(unittest.TestCase):
         for nome, texto in casos.items():
             with self.subTest(caso=nome):
                 self.assertEqual(self._pedidos(texto), 1)
+
+    def test_um_escape_antigo_nao_e_um_aviso_da_ferramenta(self) -> None:
+        texto = "X = 'a" + chr(92) + "_b'\ndef f(bruto):\n" + self.LIGACAO + self.USO
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            self.assertEqual(self._pedidos(texto), 0)
 
     def test_so_em_python(self) -> None:
         texto = "def f(bruto):\n" + self.LIGACAO + self.USO

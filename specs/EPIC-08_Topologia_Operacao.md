@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.47 |
+| Versão | 1.48 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -3037,7 +3037,7 @@ corre.
 | 5 | O gerador local do `.env` | **satisfeito** | `python tools/env_dev/gerar.py`. Um `.env` que já exista só cresce no fim, o que o `test_gerar.py` mede octeto a octeto, também com BOM, CRLF, linhas repetidas e linhas que não se seguem. Nenhum valor sai na saída (`test_nenhum_valor_sai_na_saida`). O prefixo `ensaio-` confere-se com o literal do `tools/meta-sim`. O bloco `formas` do ensaio passa cada valor com forma pelo validador do serviço, dentro da imagem dele, com a `pepper_contact_hmac` e a `kek_contact_dek` incluídas; e o `formas_mordem` mede que o *placeholder* não passa nenhum | — |
 | 6 | Os valores do `.env.example` continuam a não servir | **satisfeito** | Bloco `copia_crua`: com a cópia crua, o `up` não sai com 0, o COM sai com **2** e `SegredoMalFormadoError` no registo, e o `onboarding-web` com **1** e `ChaveMalFormadaError`, sem o nome do segredo. O `.env.example` e o comentário do *compose* dizem-no. Sobre a cópia crua, o gerador sai com 1 e nomeia as 31 variáveis | — |
 | 7 | Os comentários acompanham | **satisfeito** | O cabeçalho do *compose* de dev, a razão dos perfis (hoje o tamanho da pilha), o comentário do AGR e o texto dos segredos no `.env.example`, que deixa de trazer uma contagem. Acertados também os documentos que diziam o estado antigo: `../README.md`, `../infra/README.md`, `../db/migrations/README.md`, `../docs/eventos.md`, `../docs/supply-chain.md` e `../docs/agr.md` | — |
-| 8 | Os portões desta superfície verdes, e nada muda nos ficheiros proibidos | **satisfeito** | Na entrega, `.github/`, `ci/thresholds.yaml` e o *compose* de prod sem diferença, e o `python -m secrets_inventory` saía com 1 e **180** erros de `uso`, já presentes na `4a12fad5`. O **KAM-269** limpou-os, por decisão do fundador de 2026-11-30, e os três comandos mediram-se de novo no ramo dele, a 2026-11-30 (a leitura da caixa por estes comandos é decisão reversível da coordenação, da mesma data): `python -m secrets_inventory --root .. all` sai com **0** (57 entradas, 11 de 11 linhas do doc 08, 784 pedidos em 65 ficheiros); `python -m scan_secrets --root .. tree`: limpo (3122 ficheiros); `python -m supply_chain --root .. check`: conforme, menos o `cosign-sem-binario`, que é da máquina e o *gate* 11 do CI não tem | — |
+| 8 | Os portões desta superfície verdes, e nada muda nos ficheiros proibidos | **satisfeito** | Na entrega, `.github/`, `ci/thresholds.yaml` e o *compose* de prod sem diferença, e o `python -m secrets_inventory` saía com 1 e **180** erros de `uso`, já presentes na `4a12fad5`. O **KAM-269** limpou-os, por decisão do fundador de 2026-11-30, e os três comandos mediram-se de novo no ramo dele, a 2026-12-01, sobre a `6040a79a` integrada (a leitura da caixa por estes comandos é decisão reversível da coordenação, de 2026-11-30): `python -m secrets_inventory --root .. all` sai com **0** (57 entradas, 11 de 11 linhas do doc 08, 787 pedidos em 65 ficheiros); `python -m scan_secrets --root .. tree`: limpo (3126 ficheiros); `python -m supply_chain --root .. check`: conforme, menos o `cosign-sem-binario`, que é da máquina e o *gate* 11 do CI não tem | — |
 
 #### Definition of Done
 
@@ -3226,14 +3226,14 @@ Que um comando deixe a base de dev com uma loja fictícia que recebe mensagens, 
 
 ### Critérios de Aceitação
 
-- [ ] **Um comando semeia tudo**, com a pilha do KAM-264 de pé e o perfil `consumidores`: o tenant, o canal, o *token* cifrado, os *entitlements*, o catálogo e o índice. Sai com 0 e imprime só identificadores e contagens.
-- [ ] **É idempotente.** Duas corridas seguidas deixam a mesma contagem de linhas em cada tabela semeada, e os mesmos identificadores. Um ensaio compara as duas.
-- [ ] **Recusa fora de `dev`.** Com `KAMBA_ENV` diferente de `dev` ou ausente, ou com a base num anfitrião que não seja o da pilha local, sai com 2 antes de abrir ligação. Há um ensaio por cada recusa.
-- [ ] **O *token* cifra-se aqui.** O criptograma produz-se na semente, com a `kek_token_cliente` do `.env` gerado, e chega ao consumidor pela variável da instância. Um ensaio prova que o `clienteDaGraphPorCanal` o abre. O bloco diz como o consumidor o recebe depois de semeado, e nenhum valor fica versionado.
-- [ ] **O índice enche-se pelo caminho real.** Depois da semente, cada oferta publicada tem a sua linha no `idx.search_doc`, escrita pelo IDX a partir do `catalog.product_changed`, e não por um `INSERT` da semente.
-- [ ] **O Piloto não se contorna.** A guarda do ADR-011 (`KAMBA_FASE=piloto`) arranca verde com a semente aplicada, e a semente não desliga gatilho, RLS nem restrição nenhuma.
-- [ ] **O que o pagamento precisa também se semeia:** a conta de pagamento, o nível de confiança com K1, um confirmador que não é o cliente, e os quatro limites manuais (`manual_max_minor`, `manual_daily_max_minor`, `manual_max_por_contacto_24h` e `manual_dupla_acima_minor`). Uma cobrança de uma encomenda do tenant semeado insere-se, e um ensaio prova-o. Assim o KAM-267 não escreve dados de loja.
-- [ ] **Só dados fictícios.** Telefones da série 999, nomes inventados, sem NIF nem IBAN. As colunas cifradas do caso de *onboarding* que a base obriga a encher levam octetos inventados, e nunca um NIF cifrado. O varrimento do *gate* 7 fica verde, e nada muda em `.github/`, no `ci/thresholds.yaml` nem no `../infra/compose/docker-compose.prod.yml`.
+- [x] **Um comando semeia tudo**, com a pilha do KAM-264 de pé e o perfil `consumidores`: o tenant, o canal, o *token* cifrado, os *entitlements*, o catálogo e o índice. Sai com 0 e imprime só identificadores e contagens.
+- [x] **É idempotente.** Duas corridas seguidas deixam a mesma contagem de linhas em cada tabela semeada, e os mesmos identificadores. Um ensaio compara as duas.
+- [x] **Recusa fora de `dev`.** Com `KAMBA_ENV` diferente de `dev` ou ausente, ou com a base num anfitrião que não seja o da pilha local, sai com 2 antes de abrir ligação. Há um ensaio por cada recusa.
+- [x] **O *token* cifra-se aqui.** O criptograma produz-se na semente, com a `kek_token_cliente` do `.env` gerado, e chega ao consumidor pela variável da instância. Um ensaio prova que o `clienteDaGraphPorCanal` o abre. O bloco diz como o consumidor o recebe depois de semeado, e nenhum valor fica versionado.
+- [x] **O índice enche-se pelo caminho real.** Depois da semente, cada oferta publicada tem a sua linha no `idx.search_doc`, escrita pelo IDX a partir do `catalog.product_changed`, e não por um `INSERT` da semente.
+- [x] **O Piloto não se contorna.** A guarda do ADR-011 (`KAMBA_FASE=piloto`) arranca verde com a semente aplicada, e a semente não desliga gatilho, RLS nem restrição nenhuma.
+- [x] **O que o pagamento precisa também se semeia:** a conta de pagamento, o nível de confiança com K1, um confirmador que não é o cliente, e os quatro limites manuais (`manual_max_minor`, `manual_daily_max_minor`, `manual_max_por_contacto_24h` e `manual_dupla_acima_minor`). Uma cobrança de uma encomenda do tenant semeado insere-se, e um ensaio prova-o. Assim o KAM-267 não escreve dados de loja.
+- [x] **Só dados fictícios.** Telefones da série 999, nomes inventados, sem NIF nem IBAN. As colunas cifradas do caso de *onboarding* que a base obriga a encher levam octetos inventados, e nunca um NIF cifrado. O varrimento do *gate* 7 fica verde, e nada muda em `.github/`, no `ci/thresholds.yaml` nem no `../infra/compose/docker-compose.prod.yml`.
 
 ### Detalhes Técnicos
 
@@ -3253,8 +3253,88 @@ Que um comando deixe a base de dev com uma loja fictícia que recebe mensagens, 
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando de cada medição registado.
-- [ ] Nenhum segredo, telefone real, NIF ou IBAN em ficheiro versionado.
+- [x] Critérios satisfeitos, com o comando de cada medição registado.
+- [x] Nenhum segredo, telefone real, NIF ou IBAN em ficheiro versionado.
+
+### Verificação dos Critérios de Aceitação
+
+Dez caixas (8 critérios e 2 linhas de DoD): **dez marcadas**. Medido no ramo
+`feature/KAM-266-semente-dev` sobre a base `cf14541e`, com o KAM-265 integrado, a 2026-11-30, em Windows com o Docker Desktop.
+A pilha correu com o nome de projecto `kam266`, de volumes limpos, e desceu com `down -v`.
+
+Dois instrumentos. O `python db/ensaio_semente_dev.py --projecto kam266` precisa da pilha e não corre no
+CI: saiu com 0, com os oito blocos a `true`, e o relatório leva só códigos, nomes e contagens. O
+`db/tests/test_semente_dev.py` corre no *gate* 8 (25 ensaios, contra um PostgreSQL real), com os papéis
+por `SET LOCAL ROLE` numa transacção que nunca confirma.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Um comando semeia tudo | **satisfeito** | `python db/semente_dev.py` (ou `make semente`), com a pilha de pé e o perfil `consumidores`: sai com **0** e imprime um JSON de identificadores e contagens (bloco `primeira`). As contagens das dezassete tabelas são todas maiores do que zero, e nenhum dos segredos do `.env` aparece na saída (32 procurados, 0 achados) | — |
+| 2 | É idempotente | **satisfeito** | Bloco `segunda`: os mesmos identificadores e contagens, o mesmo `.env`, e zero eventos a mais. O `test_duas_corridas_deixam_as_mesmas_linhas` compara linha a linha, com o `ctid`, que vê um `UPDATE` com os mesmos valores. Duas corridas ao mesmo tempo fazem-se uma a seguir à outra (tranca consultiva de sessão) | — |
+| 3 | Recusa fora de `dev` | **satisfeito** | Sai com **2** com `KAMBA_ENV` trocada, vazia ou ausente, com a base noutro anfitrião, com o Docker de outra máquina e com um projecto cujo `postgres` não é o do *compose* de dev. `TestRecusasDentro` mede que nenhuma ligação se abre, com o controlo que chega à base; `test_cada_recusa_trava_antes_do_contentor` mede a ligação de cada recusa do anfitrião; o bloco `recusas` repete quatro na pilha, cada uma com a mensagem dela | — |
+| 4 | O *token* cifra-se aqui | **satisfeito** | Bloco `token`: o `clienteDaGraphPorCanal` abre a credencial **no contentor do consumidor**, com o ambiente dele; outro tenant dá `sem_canal`, e sem a variável dá `sem_segredo`. Como o consumidor a recebe está abaixo. Nenhum valor versionado (`scan_secrets tree`: limpo) | — |
+| 5 | O índice enche-se pelo caminho real | **satisfeito** | Bloco `indice`: três ofertas publicadas, três linhas visíveis no `idx.search_doc`, três `catalog.product_changed` consumidos pelo `idx`, zero na DLQ e zero por publicar. A semente não escreve no `idx` (o `kamba_batch` nem tem privilégio nele) | — |
+| 6 | O Piloto não se contorna | **satisfeito** | Bloco `piloto`: com a semente, o `worker-canal-entrada` (`KAMBA_FASE=piloto`) reinicia-se e fica saudável. `test_a_guarda_do_piloto_arranca_verde` corre a guarda sobre a loja, e o controlo, com o canal em `origem = 'plataforma'`, é recusado. Nenhuma ligação é do administrador, e nada desliga *trigger*, RLS nem restrição | — |
+| 7 | O que o pagamento precisa | **satisfeito** | Conta `manual` activa, nível 0 de confiança com K1, confirmador `dono` que não é o cliente, e os quatro limites lidos pelo `ten_tecto`. `test_uma_cobranca_de_uma_encomenda_da_loja_insere_se`, pelo `kamba_app`; o controlo recusa acima do tecto, sem nível e sem a conta | — |
+| 8 | Só dados fictícios | **satisfeito** | Nenhum telefone na semente; as colunas cifradas levam um octeto nulo, e as de HMAC o `sha256` de um texto fixo. `scan_secrets tree` limpo. `.github/`, `ci/thresholds.yaml` e o *compose* de prod sem diferença | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando de cada medição registado | **satisfeito** | A tabela acima | — |
+| 2 | Nenhum segredo, telefone real, NIF ou IBAN em ficheiro versionado | **satisfeito** | `python -m scan_secrets --root .. tree`: limpo | — |
+
+#### Como o consumidor recebe o *token*
+
+A `token_ref` é `meta_client_token/DEV`, e a variável que o `EnvSecretProvider` lê por ela é a
+`KAMBA_SECRET_META_CLIENT_TOKEN__DEV`, que o *compose* de dev passa ao `worker-canal-consumidor`. A semente
+cifra um valor aleatório dentro da imagem do consumidor, pela cifra do `core-ts`, e acrescenta o criptograma ao
+fim do `.env`, onde vale a última linha. Depois corre `up --detach --wait --no-deps worker-canal-consumidor`, que
+recria o serviço porque o ambiente mudou, e abre a credencial lá dentro. Se a que lá está já abre, não muda nada.
+
+#### As formas que estavam NÃO VERIFICADO
+
+- **A publicação faz-se pelas rotas do COM**, e não pela receita do `../db/ensaio_idx.py`. Essa insere como
+  administrador uma oferta já `publicado` e emite o evento à mão: salta a guarda da `0080`, que só morde nos
+  papéis de serviço, e o evento deixava de ser o da publicação. A semente corre `upsert-product-draft`, `screen` e
+  `publish-product`. A categoria `mercearia` não está na lista da política, e o motor responde `condicional` por
+  regra, sem consultar modelo nenhum (`dat.llm_call_log` vazio). **A decisão humana que a levanta, os seis *gates*
+  de activação e o K1 são atestados pela semente**, pelo `kamba_batch`, e levam `semente_dev` ou `semente-dev`
+  escrito na linha.
+- **O tenant chega a `ativo` pelo `advance_case`** do KAM-092, de `registo` a `activo` numa transacção só.
+- **Os *entitlements*, os destinos de transferência e a conta não bloqueiam a pesquisa nem o carrinho.** Com um
+  *webhook* assinado pelo `tools/meta-sim`, «quero comprar arroz agulha» deu `search_catalog` e `propose_cart` com
+  `ok`, e a resposta com o preço semeado e o botão `confirm:`, sem destino de transferência nenhum e sem LLM. Não
+  se mediu o `criar_pedido`, pela razão do segundo ponto da lista seguinte.
+- **Faltava ao bloco uma linha de loja:** sem uma versão `actual` em `platform.hmac_key_versions`, nenhum contacto
+  se resolve, e a primeira mensagem falha com `SemChaveActualError`. A semente regista o `kid` do `.env`.
+- **O `stock_quantidade` não tem escritor em nenhum serviço**, e uma oferta `garantido` sem ele não se reserva. A
+  semente escreve-o, pelo `kamba_batch`.
+
+#### O que a medição encontrou fora da semente
+
+- **Os eventos do COM não se publicavam, em ambiente nenhum.** O `Pool` do `../services/com/src/server.ts` não dava
+  `application_name`, o `evt_emitir` gravava `produtor` vazio e o publicador bloqueava o evento com
+  `envelope_invalido`. Corrigido aqui, porque sem isso o critério 5 não fecha, com o
+  `../services/com/tests/produtor.test.ts`. **O mesmo defeito fica em dois sítios que este ticket não toca:** o
+  `../services/com/src/payments/consumidor.ts`, que emite o `order.paid` (credor: KAM-267, cujo critério não fecha
+  sem isso), e o `../services/worker-canal/src/entrada.ts`, que emite o `contact.merged` (credor: a coordenação).
+- **O botão do carrinho não cria a encomenda.** O `estado_inicial` (`../services/agr/src/kamba_agr/estado.py`) põe
+  `cart` a nulo em cada turno, e o turno do botão encontra o carrinho apagado: sai `STALE_CONFIRMATION`. Medido
+  nos *checkpoints* da pilha. É o defeito que o KAM-035 corrigiu no `stage`. Bloqueia o circuito do KAM-268 e o
+  produto. Credor: a coordenação.
+- **Antes do KAM-265, uma resposta a uma mensagem de dev saía para a Graph real**, com o *token* fictício: a
+  semente dá ao consumidor a credencial que lhe faltava. Aconteceu uma vez nesta medição (um pedido, só com dados
+  fictícios, recusado com o código 190). O KAM-265, já integrado, fecha a saída.
+
+#### Revisão adversarial
+
+Subagente independente, sobre a `bced7cfc`: cinco P2 e nove P3. Corrigidos, com ensaio: a oferta publicada sem stock
+depois de uma corrida que morre a meio, as recusas do anfitrião sem ensaio da ligação (quatro mutações, as quatro
+morrem), o `kid` partido sem se conferir a forma, o que a conferência da loja não lia, a ordem da verificação da
+chave, as corridas concorrentes, o *pipe* remoto, o proxy e a recusa do ensaio que passava pela razão errada. O
+`produtor` dos outros emissores fica com credor, acima.
 
 ### Handoff para Claude Code
 
@@ -3510,14 +3590,15 @@ Que o alvo `uso` saia com 0 na árvore real, e que continue a sair com 1 quando 
 ### Verificação dos Critérios de Aceitação
 
 Dez caixas (8 critérios e 2 linhas de DoD), **as dez marcadas**. Medido no ramo `fix/KAM-269-alvo-uso`
-a 2026-11-30, em Windows com o Python 3.13. Sobre a base `6e6147a7` o alvo `uso` sai com 1 e **180**
+a 2026-11-30 e a 2026-12-01, em Windows com o Python 3.13. Sobre a base `6e6147a7` o alvo `uso` sai com 1 e **180**
 erros, em 913 pedidos e 66 ficheiros: os números do Contexto, confirmados na árvore do ramo. O KAM-265
-fundiu entretanto, e sobre a `cf14541e` são **183**, em 917 pedidos e 67 ficheiros. Salvo onde se diz outra
-coisa, o que se segue foi medido depois de integrar a `cf14541e`.
+e o KAM-266 fundiram entretanto: sobre a `cf14541e` são **183**, em 917 pedidos e 67 ficheiros, e sobre a
+`6040a79a` os mesmos **183**, em 920 pedidos e 67 ficheiros. Salvo onde se diz outra coisa, o que se segue foi
+medido depois de integrar a `6040a79a`.
 
 | # | Critério | Estado | Evidência | Credor |
 |---|---|---|---|---|
-| 1 | Verde na árvore real | **satisfeito** | `python -m secrets_inventory --root .. uso`: `==> uso: 784 pedidos de segredo em 65 ficheiros`, `secrets_inventory: verde.`, saída **0**. `python -m secrets_inventory --root .. all`: saída **0**, com 57 entradas válidas e 11/11 linhas do doc 08 §5. A conta fecha: 917 menos os 132 dos contratos e os 4 do `env_lint` são 781, e as três variáveis do *compose* trocam uma ocorrência por duas (o nome no contentor passa a ser o mesmo) | — |
+| 1 | Verde na árvore real | **satisfeito** | `python -m secrets_inventory --root .. uso`: `==> uso: 787 pedidos de segredo em 65 ficheiros`, `secrets_inventory: verde.`, saída **0**. `python -m secrets_inventory --root .. all`: saída **0**, com 57 entradas válidas e 11/11 linhas do doc 08 §5. A conta fecha: 920 menos os 132 dos contratos e os 4 do `env_lint` são 784, e as três variáveis do *compose* trocam uma ocorrência por duas (o nome no contentor passa a ser o mesmo) | — |
 | 2 | Os 132 deixam de contar por a regra ficar certa | **satisfeito** | Nenhuma exclusão: o `../ops/secrets-inventory.yaml` não muda. A lista não conta quando os campos vizinhos, adjacentes, são `versoes: [números]` antes e `permitidos: [` depois (`ENTRADA_DE_CONTRATO` e `VERSOES_DE_CONTRATO`), que o arranque da porta não tem. `test_o_contrato_de_evento_nao_conta`, `test_o_arranque_da_porta_conta` (`.ts` e `.py`, numa linha e em várias) e `test_e_a_forma_que_decide_e_nao_o_ficheiro`, que põe um arranque dentro do ficheiro gerado e exige que conte, tira um dos dois vizinhos de cada vez, afasta-os da lista, e troca-os por um parecido | — |
 | 3 | Cada um dos 35 resolvido numa tabela, e nenhuma marca sem razão | **satisfeito** | A tabela «Os 35». `test_marca_sem_razao_nao_conta` tem uma linha por forma de comentário (`//`, `#`, `/* */` antes e depois da chamada, ` * ` e `<!-- -->`): o fecho do comentário, outro comentário a seguir (`# noqa`, `// eslint-disable-line`), a pontuação, um número e o código a seguir ao fecho não são razão. `test_marca_fora_de_um_comentario_nao_conta` inclui a cadeia que traz o seu `//` ou `#`. `test_cada_pedido_da_linha_e_verificado`: antes, um literal na linha escondia o dinâmico ao lado, e um literal com mais alguma coisa (`"a_" + nome`) não contava | — |
 | 4 | Cada um dos 13 classificado numa tabela | **satisfeito** | A tabela «Os 13». Nenhum segredo em falta, e nenhuma exclusão nova. Mais três ocorrências, que vieram com o KAM-265, na última linha | — |
@@ -3531,7 +3612,7 @@ coisa, o que se segue foi medido depois de integrar a `cf14541e`.
 | # | Linha | Estado | Evidência | Credor |
 |---|---|---|---|---|
 | 1 | Critérios satisfeitos, com o comando e a saída de cada medição registados | **satisfeito** | As tabelas desta secção | — |
-| 2 | Nenhum valor de segredo em ficheiro versionado | **satisfeito** | `python -m scan_secrets --root .. tree`: limpo (3122 ficheiros) | — |
+| 2 | Nenhum valor de segredo em ficheiro versionado | **satisfeito** | `python -m scan_secrets --root .. tree`: limpo (3126 ficheiros) | — |
 
 #### Os 35
 
@@ -3577,14 +3658,14 @@ A linha é a da árvore do ramo na entrega; a marca está na linha da chamada.
 
 #### Os canários sobre uma cópia da árvore real
 
-Sem defeito, a cópia (da `931e4963`) dá 784 pedidos, 65 ficheiros e saída 0. Cada linha é uma linha acrescentada ao fim do
+Sem defeito, a cópia (com a `6040a79a` integrada) dá 787 pedidos, 65 ficheiros e saída 0. Cada linha é uma linha acrescentada ao fim do
 ficheiro, e todas saem com 1 e um só erro.
 
 | Defeito | Saída |
 |---|---|
 | Pedido literal fora do inventário | `services/gwy/src/segredos.ts:34: o codigo pede o segredo 'chave_inventada', que nao esta em ops/secrets-inventory.yaml` |
 | Pedido dinâmico sem marca | `libs/py-core/src/kamba_core/idx/__main__.py:177: pedido de segredo com nome dinamico; …` |
-| Variável desconhecida | `infra/compose/docker-compose.dev.yml:1023: o codigo pede o segredo 'chave_inventada', …` |
+| Variável desconhecida | `infra/compose/docker-compose.dev.yml:1028: o codigo pede o segredo 'chave_inventada', …` |
 | `obrigatorios` do arranque com um nome desconhecido, em `.ts` | `packages/contracts/src/eventos.gerado.ts:946: o codigo pede o segredo 'chave_inventada', …` |
 | O mesmo, em `.py` | `services/agr/src/kamba_agr/__main__.py:1156: o codigo pede o segredo 'chave_inventada', …` |
 
@@ -3598,6 +3679,10 @@ ficheiro, e todas saem com 1 e um só erro.
 - **A lista de obrigatórios num ternário** (o `worker-canal`, em `consumidor.ts` e `entrada.ts`) não se lê,
   nem antes nem agora, e há outras formas que a leitura por texto não vê. Estão ditas no §3 do README da
   ferramenta.
+- **A pasta `db/` não está nas `analise_raizes`**, desde o KAM-010, e o `uso` não a lê: o `semente_dev.py` do
+  KAM-266 incluído. Corrida a regra sobre ela à parte, dá onze achados que hoje não contam: seis nomes
+  partidos (`KAMBA_SECRET_DB_` e o papel a seguir) e cinco pedidos dinâmicos sem marca. Alargar as raízes não
+  é deste ticket.
 - **Revisão adversarial** (subagente independente, sobre a `931e4963`): catorze achados, nenhum P1 e cinco
   P2. Corrigidos: o prefixo `__` numa declaração, as marcas com outro comentário por razão ou dentro de uma
   cadeia, o dicionário, que passou do texto para o `ast`, os ensaios que não seguravam as regras, e as três
@@ -3705,4 +3790,5 @@ Testes: as duas direcções do obrigatorios, os quatro canários, e a árvore re
 | 1.44 | Novembro 2026 | **KAM-264 entregue**, menos a caixa do `secrets_inventory`. A pilha de dev levanta-se de raiz com a base migrada (o serviço `migracoes`), com um `.env` gerado pelo `../tools/env_dev/gerar.py`, e o perfil `consumidores` fica verde. A imagem do AGR ganha o que lê no arranque e não trazia. | Equipa KAMBÁ |
 | 1.45 | Novembro 2026 | **KAM-269** acrescentado, credor da caixa 8 do KAM-264, aberto pela coordenação por decisão do fundador de 2026-11-30: o alvo `uso` do inventário de segredos limpa-se, e o critério do KAM-264 não se lê só por `esquema` e `cobertura`. O `Bloqueia` do KAM-010 ganha a aresta recíproca. Nenhuma caixa muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.46 | Novembro 2026 | **KAM-265 entregue.** O Graph falso do `../tools/meta-sim` é um serviço do *compose* de dev, o consumidor envia-lhe as respostas pela `KAMBA_META_GRAPH_BASE` (nome *proposta*) e fica só em redes internas, e em `staging` e `prod` a variável definida recusa o arranque. As nove caixas marcadas com evidência. | Equipa KAMBÁ |
-| 1.47 | Novembro 2026 | **KAM-269 entregue.** O alvo `uso` do inventário de segredos sai com 0 na árvore real e continua a morder: a regra distingue o contrato de evento, o prefixo da instância e o dicionário, cada pedido de uma linha verifica-se por si, e trinta e quatro pedidos por constante, por referência da base ou por duplo levam a marca com a razão. As dez caixas marcadas com evidência. **Fecham a caixa 8 e a linha 1 do DoD do KAM-264.** Nenhum *gate* muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
+| 1.47 | Novembro 2026 | **KAM-266 entregue.** O `../db/semente_dev.py` deixa na pilha de dev uma loja fictícia pronta a receber mensagens, com o *token* do canal cifrado, o catálogo publicado pelas rotas do COM e o índice cheio pelos eventos. Recusa qualquer ambiente que não seja a pilha local de `dev`. O `Pool` do COM passa a dizer o `application_name`, sem o qual nenhum evento do COM se publicava. | Equipa KAMBÁ |
+| 1.48 | Novembro 2026 | **KAM-269 entregue.** O alvo `uso` do inventário de segredos sai com 0 na árvore real e continua a morder: a regra distingue o contrato de evento, o prefixo da instância e o dicionário, cada pedido de uma linha verifica-se por si, e trinta e quatro pedidos por constante, por referência da base ou por duplo levam a marca com a razão. As dez caixas marcadas com evidência. **Fecham a caixa 8 e a linha 1 do DoD do KAM-264.** Nenhum *gate* muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
