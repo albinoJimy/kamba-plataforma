@@ -38,8 +38,9 @@ e mais nenhuma — e as duas estao no relatorio:
    migracoes correrem deste lado. A rede `data` e `internal: true` e nao publica.
 2. O `agr` recebe `KAMBA_ENV`, `KAMBA_SECRET_AGR_INTERNAL_TOKEN` e as quatro
    variaveis da base (`KAMBA_DB_HOST`, `KAMBA_DB_PORT`, `KAMBA_DB_NAME` e as duas
-   senhas). **O compose de staging nao lhas passa e o AGR nao fica saudavel sem
-   elas** — medido na primeira corrida deste ensaio:
+   senhas). **Ate ao KAM-273 o compose de staging nao lhas passava e o AGR nao
+   ficava saudavel sem elas** (hoje passa, e isto repete-as) — medido na primeira
+   corrida deste ensaio:
    `checkpointer_indisponivel:ConfiguracaoEmFalta`, e o contentor `unhealthy`. O
    compose de desenvolvimento passa-as todas. E um achado fora do escopo do
    KAM-187, registado no bloco; sem o AGR a responder nao ha
