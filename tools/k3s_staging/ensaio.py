@@ -1,6 +1,9 @@
 """O ensaio do KAM-272 num k3s de um no, em contentor: o que cabe, e o que se mede.
 
-    python -m k3s_staging.ensaio --k3s <binario> --relatorio <ficheiro.json> [--espera 600] [--manter]
+    python -m k3s_staging.ensaio --artefactos <volume> --relatorio <ficheiro.json> [--espera 600] [--manter]
+
+O volume e o que o ensaio do KAM-271 enche, com o binario do k3s ja obtido e conferido; monta-se
+so de leitura, e a soma confere-se outra vez antes de o executar.
 
 Nao corre no CI. Levanta **uma parte** da pilha (`PARTE`), porque a maquina de
 desenvolvimento nao tem memoria para ela toda, com os manifestos versionados e o
@@ -39,6 +42,8 @@ PAUSA = "kam272-pausa:1"
 PARTE = ("postgres", "queue", "seaweedfs", "proxy-saida", "proxy-tls", "gwy", "idx", "registo-pg", "worker-canal-ponte-idx")
 PROPRIAS = {"db/Dockerfile": "kam272-db", "services/agr/Dockerfile": "kam272-agr", "services/gwy/Dockerfile": "kam272-gwy",
             "services/worker-canal/Dockerfile": "kam272-worker-canal"}
+#: O binario do k3s v1.37.2+k3s1 (amd64), do `sha256sum-amd64.txt` da versao.
+SOMA_DO_K3S = "265b3ee6a3198ef14033c63ef46cbb32370d83795199fb6d1b01f21575eddbda"
 PORTA = 16443
 DENTRO = "/var/lib/rancher/k3s"
 
@@ -60,19 +65,19 @@ def k3s(*args: str, exige: bool = True) -> str:
 # ----------------------------------------------------------------- o cluster
 
 
-def levantar(binario: Path, pasta: Path) -> Path:
+def levantar(artefactos: str, pasta: Path) -> Path:
     descer()
     docker("build", "-q", "-t", PAUSA, "-", entrada=f'FROM {IMAGEM_DO_NO}\nCMD ["sleep", "infinity"]\n')
     docker("volume", "create", VOLUME)
     docker(
-        "create", "--name", CONTENTOR, "--privileged", "--tmpfs", "/run", "--hostname", "no-1",
-        "-v", f"{VOLUME}:{DENTRO}", "-v", "/var/lib/kubelet", "-p", f"127.0.0.1:{PORTA}:6443", IMAGEM_DO_NO,
-        "/usr/local/bin/k3s", "server", "--disable=traefik,servicelb,metrics-server,local-storage,coredns",
+        "run", "-d", "--name", CONTENTOR, "--privileged", "--tmpfs", "/run", "--hostname", "no-1",
+        "-v", f"{VOLUME}:{DENTRO}", "-v", "/var/lib/kubelet", "-v", f"{artefactos}:/artefactos:ro",
+        "-p", f"127.0.0.1:{PORTA}:6443", IMAGEM_DO_NO, "sh", "-c",
+        f'echo "{SOMA_DO_K3S}  /artefactos/k3s" | sha256sum -c && install -m 755 /artefactos/k3s /usr/local/bin/k3s'
+        ' && exec /usr/local/bin/k3s "$@"', "k3s", "server", "--disable=traefik,servicelb,metrics-server,local-storage,coredns",
         "--tls-san=127.0.0.1", f"--pause-image={PAUSA}", "--disable-helm-controller", "--disable-cloud-controller",
         "--kubelet-arg=eviction-hard=memory.available<50Mi", "--egress-selector-mode=disabled",
     )
-    docker("cp", str(binario), f"{CONTENTOR}:/usr/local/bin/k3s")
-    docker("start", CONTENTOR)
     ate(lambda: "Ready" in k3s("kubectl", "get", "nodes", exige=False).split(), 300, "o no pronto")
     texto = docker("exec", CONTENTOR, "cat", "/etc/rancher/k3s/k3s.yaml")
     caminho = pasta / "kubeconfig"
@@ -363,7 +368,7 @@ def ambiente(pasta: Path) -> tuple[Path, Path]:
 
 def main() -> int:
     analisador = argparse.ArgumentParser(description="O ensaio do KAM-272")
-    analisador.add_argument("--k3s", type=Path, required=True, help="o binario do k3s, ja conferido pela soma")
+    analisador.add_argument("--artefactos", required=True, help="o volume do Docker com o binario do k3s")
     analisador.add_argument("--relatorio", type=Path, required=True)
     analisador.add_argument("--espera", type=int, default=600)
     analisador.add_argument("--manter", action="store_true")
@@ -378,15 +383,16 @@ def main() -> int:
 
 
 def _correr(opcoes: argparse.Namespace, pasta: Path) -> int:
-    kubeconfig = levantar(opcoes.k3s, pasta)
+    kubeconfig = levantar(opcoes.artefactos, pasta)
     servicos = fonte.ler(RAIZ)
     de_terceiros = {s.imagem for n, s in servicos.items() if n in (*PARTE, "chatwoot") and s.imagem} | {gerar.DNS_IMAGEM}
-    nomes = importar([*de_terceiros, *PROPRIAS.values(), PAUSA])
+    importar([PAUSA])
+    k3s("ctr", "-n", "k8s.io", "images", "tag", "--force", "kam272.local/kam272-pausa:ensaio", f"docker.io/library/{PAUSA}")
+    nomes = importar([*de_terceiros, *PROPRIAS.values()])
     todas = {s.dockerfile for s in servicos.values() if s.dockerfile} | {aplicar.DB}
     imagens = pasta / "imagens.json"
     nossas = {o: nomes[PROPRIAS.get(o, PROPRIAS[aplicar.DB])] for o in todas}
     imagens.write_text(json.dumps(nossas), encoding="utf-8")
-    k3s("ctr", "-n", "k8s.io", "images", "tag", "--force", "kam272.local/kam272-pausa:ensaio", f"docker.io/library/{PAUSA}")
     cluster = ClusterDoEnsaio(kubeconfig, "default", 600)
     for nome, tamanho in gerar.VOLUMES.items():
         docker("exec", CONTENTOR, "sh", "-c", f"mkdir -p {DENTRO}/volumes/{nome} && chmod 0777 {DENTRO}/volumes/{nome}")
