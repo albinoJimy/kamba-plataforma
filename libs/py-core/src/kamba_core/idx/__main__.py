@@ -147,7 +147,7 @@ def main(ambiente: Any = None) -> int:
     http = servidor(
         porta,
         entrega,
-        lambda: segredos.get(SEGREDO_DA_API),
+        lambda: segredos.get(SEGREDO_DA_API),  # kamba:secrets-inventory dinamico a constante SEGREDO_DA_API do processo.py e a dona do nome; alcanca idx_internal_token
         anfitriao=ambiente.get("HOST", "127.0.0.1"),
         ao_responder=ao_responder,
     )

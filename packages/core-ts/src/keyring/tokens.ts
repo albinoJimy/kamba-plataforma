@@ -105,8 +105,8 @@ export function recifrarToken(anel: Anel, tenantId: string, criptograma: string)
  * sem `kid` de antes do KAM-205, e então responde por `KID_LEGADO`.
  */
 export async function anelDaKekNoCofre(cofre: Pick<Cofre, "getRing" | "versions">): Promise<Anel> {
-  const valores = await cofre.getRing(REF_DA_KEK);
-  const kids = await cofre.versions(REF_DA_KEK);
+  const valores = await cofre.getRing(REF_DA_KEK); // kamba:secrets-inventory dinamico a constante REF_DA_KEK e a dona do nome; alcanca kek_token_cliente
+  const kids = await cofre.versions(REF_DA_KEK); // kamba:secrets-inventory dinamico a constante REF_DA_KEK e a dona do nome; alcanca kek_token_cliente
   const [kidActual, kidAnterior] = kids;
   if (kidActual === undefined) throw new KekSemKidEstavelError();
   const actual = kekParaCifrar(kidActual, valores[0]);
@@ -247,7 +247,7 @@ export async function recifrarTokensGuardados(d: DependenciasDaRecifra): Promise
       vistos += 1;
       let recifra: Recifra;
       try {
-        recifra = recifrarToken(anel, canal.tenant_id, await d.cofre.get(canal.token_ref));
+        recifra = recifrarToken(anel, canal.tenant_id, await d.cofre.get(canal.token_ref)); // kamba:secrets-inventory dinamico o token_ref do canal, lido da base; alcanca meta_client_token, instancia do tenant
       } catch (erro) {
         // Um canal que não abre — versão fora do anel, criptograma alterado,
         // referência sem segredo ou mal formada — é deste canal, e não da

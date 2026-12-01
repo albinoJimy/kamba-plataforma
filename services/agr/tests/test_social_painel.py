@@ -299,7 +299,7 @@ class TestAMontagem(unittest.TestCase):
         fonte = (pathlib.Path(__file__).resolve().parents[1] / "src/kamba_agr/__main__.py").read_text(encoding="utf-8")
         inicio = fonte.index("*painel_social.rotas(")
         bloco = fonte[inicio : fonte.index("painel=", inicio)]
-        self.assertIn("segredos.get(SEGREDO_DO_PAINEL)", bloco)
+        self.assertIn("segredos.get(SEGREDO_DO_PAINEL)", bloco)  # kamba:secrets-inventory dinamico o texto do __main__ que o ensaio procura, e nao um pedido
         self.assertNotIn("SEGREDO_DA_API", bloco)
 
 

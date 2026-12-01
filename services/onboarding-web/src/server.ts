@@ -420,7 +420,7 @@ const casos: RepositorioDeCasos =
         pool: poolDaInscricao,
         cifra: cifraDoCaso(
           await lerAnelDoTelefone(secrets),
-          anelDosDados(REF_KEK_DOS_DADOS, await secrets.getRing(REF_KEK_DOS_DADOS)),
+          anelDosDados(REF_KEK_DOS_DADOS, await secrets.getRing(REF_KEK_DOS_DADOS)), // kamba:secrets-inventory dinamico a constante REF_KEK_DOS_DADOS deste ficheiro e a dona do nome; alcanca kek_dados_do_caso
         ),
         anelDoPepper: [pepper, pepperAnterior],
       });
@@ -480,7 +480,7 @@ const repositorioDoGuia: RepositorioDoGuia =
 
 /** O cliente da rota interna do lote, só com ela. A credencial lê-se a cada pedido: roda. */
 const clienteDoLote = GUIA_PELO_LOTE
-  ? new ClienteDoLote({ base: URL_DO_LOTE, credencial: () => secrets.get(REF_DA_CREDENCIAL_DO_LOTE) })
+  ? new ClienteDoLote({ base: URL_DO_LOTE, credencial: () => secrets.get(REF_DA_CREDENCIAL_DO_LOTE) }) // kamba:secrets-inventory dinamico a constante REF_DA_CREDENCIAL_DO_LOTE do lote/interno.ts e a dona do nome; alcanca onboarding_lote_token
   : null;
 
 function montarGuia(): OpcoesDoGuia | undefined {

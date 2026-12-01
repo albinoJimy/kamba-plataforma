@@ -90,8 +90,8 @@ function cofreDeEnsaio(): Cofre {
   const bao = new OpenBaoFakeProvider({ ambiente: "dev", dados: { [REF_DA_KEK]: [KEK] } });
   return {
     get: (ref) => bao.get(ref),
-    getRing: (ref) => bao.getRing(ref),
-    versions: (ref) => bao.versions(ref),
+    getRing: (ref) => bao.getRing(ref), // kamba:secrets-inventory dinamico um duplo de ensaio a delegar no OpenBaoFakeProvider; alcanca o que o ensaio semeia, kek_token_cliente
+    versions: (ref) => bao.versions(ref), // kamba:secrets-inventory dinamico um duplo de ensaio a delegar no OpenBaoFakeProvider; alcanca o que o ensaio semeia, kek_token_cliente
     cunhar: (familia, valor) => bao.cunhar(familia, valor),
     revogar: (ref) => bao.revogar(ref),
   };
@@ -845,7 +845,7 @@ describe("o token e o PIN: o dump grep nao os encontra (criterio 3)", () => {
     // e é isso que a KEK `kek_token_cliente` do inventário existe para fazer.
     const linha = (await tentativasDe(tenant))[0];
     const tokenRef = linha?.recursos_criados.find((r) => r.recurso === "token")?.ref ?? "";
-    const criptograma = await cofre.get(tokenRef);
+    const criptograma = await cofre.get(tokenRef); // kamba:secrets-inventory dinamico o ensaio le a ref que o onboarding guardou; alcanca meta_client_token, instancia do tenant
     assert.ok(!criptograma.includes(token));
     assert.equal(decifrarToken({ "1": KEK }, tenant, criptograma), token);
     await admin.query("DELETE FROM platform.channel_onboarding WHERE tenant_id = $1", [tenant]);
@@ -864,7 +864,7 @@ describe("o token e o PIN: o dump grep nao os encontra (criterio 3)", () => {
     await comTransaccao(batch, () => servico.ligar(e));
     const linha = (await tentativasDe(tenant))[0];
     assert.match(String(linha?.pin_ref), /^meta_pin_2fa\/[0-9a-f]{32}$/);
-    const pin = await cofre.get(String(linha?.pin_ref));
+    const pin = await cofre.get(String(linha?.pin_ref)); // kamba:secrets-inventory dinamico o ensaio le o pin_ref que o onboarding guardou; alcanca meta_pin_2fa, instancia do tenant
     assert.match(pin, /^\d{6}$/);
     // E o PIN **não** está na base.
     const { rows } = await admin.query(
@@ -1141,7 +1141,7 @@ describe("a re-cifra dos tokens guardados contra a base (KAM-205)", () => {
 
   /** Cada canal abre, com a KEK de agora, no token que lhe foi semeado. */
   async function todosAbrem(ids: readonly string[]): Promise<void> {
-    const anel = anelDaKek(await kek.getRing(REF_DA_KEK), await kek.versions(REF_DA_KEK));
+    const anel = anelDaKek(await kek.getRing(REF_DA_KEK), await kek.versions(REF_DA_KEK)); // kamba:secrets-inventory dinamico a constante REF_DA_KEK e a dona do nome; alcanca kek_token_cliente
     for (const [id, ref] of await refs(ids)) {
       const [tenant, token] = meus.get(id) as readonly [string, string];
       const guardado = await bao.get(ref);
@@ -1155,8 +1155,8 @@ describe("a re-cifra dos tokens guardados contra a base (KAM-205)", () => {
     bao = new OpenBaoFakeProvider({ ambiente: "dev" });
     cofreDaRecifra = {
       get: (ref) => (ref === REF_DA_KEK ? kek.get(ref) : bao.get(ref)),
-      getRing: () => kek.getRing(REF_DA_KEK),
-      versions: () => kek.versions(REF_DA_KEK),
+      getRing: () => kek.getRing(REF_DA_KEK), // kamba:secrets-inventory dinamico um duplo de ensaio a delegar no cofre da KEK; alcanca kek_token_cliente
+      versions: () => kek.versions(REF_DA_KEK), // kamba:secrets-inventory dinamico um duplo de ensaio a delegar no cofre da KEK; alcanca kek_token_cliente
       cunhar: (familia, valor) => bao.cunhar(familia, valor),
       revogar: (ref) => bao.revogar(ref),
     };

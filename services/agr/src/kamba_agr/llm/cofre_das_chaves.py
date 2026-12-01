@@ -89,11 +89,11 @@ class _ComRefresco:
         self._provedor.health()
 
     def get(self, ref: str) -> str:
-        return self.get_ring(ref)[0]
+        return self.get_ring(ref)[0]  # kamba:secrets-inventory dinamico a porta a delegar em si mesma; a ref vem do chamador e alcanca litellm_virtual_key e litellm_screening_key
 
     def get_ring(self, ref: str) -> tuple[str, str | None]:
         try:
-            return self._provedor.get_ring(ref)
+            return self._provedor.get_ring(ref)  # kamba:secrets-inventory dinamico a porta a delegar no provedor; a ref vem do chamador e alcanca litellm_virtual_key e litellm_screening_key
         except SecretAusenteError:
             agora = self._agora()
             ultimo = self._ultimo.get(ref)
@@ -101,10 +101,10 @@ class _ComRefresco:
                 raise
             self._ultimo[ref] = agora
             self._provedor.descartar_descarga()
-            return self._provedor.get_ring(ref)
+            return self._provedor.get_ring(ref)  # kamba:secrets-inventory dinamico a porta a delegar no provedor; a ref vem do chamador e alcanca litellm_virtual_key e litellm_screening_key
 
     def versions(self, ref: str) -> tuple[str, ...]:
-        return self._provedor.versions(ref)
+        return self._provedor.versions(ref)  # kamba:secrets-inventory dinamico a porta a delegar no provedor; a ref vem do chamador e alcanca litellm_virtual_key e litellm_screening_key
 
 
 def leitor_das_chaves(
@@ -125,7 +125,7 @@ def leitor_das_chaves(
     if ambiente not in AMBIENTES_COM_PROJECTO:
         return segredos.get, "chaves_do_ambiente_em_dev"
     try:
-        token = segredos.get(REF_DO_TOKEN_DE_LEITURA)
+        token = segredos.get(REF_DO_TOKEN_DE_LEITURA)  # kamba:secrets-inventory dinamico a constante REF_DO_TOKEN_DE_LEITURA deste ficheiro e a dona do nome; alcanca doppler_llm_chaves_leitura
     except SecretAusenteError:
         def sem_token(ref: str) -> str:
             raise SecretAusenteError(ref, "doppler")

@@ -208,7 +208,7 @@ describe("assinatura (criterio 4)", () => {
 
   it("aceita o segredo de ensaio quando o ambiente tem outros", () => {
     assert.doesNotThrow(() =>
-      exigirSegredoDeEnsaio(SEGREDO, { KAMBA_SECRET_META_APP_SECRET: "outro", KAMBA_SECRET_VAZIO: "" }),
+      exigirSegredoDeEnsaio(SEGREDO, { KAMBA_SECRET_META_APP_SECRET: "outro", KAMBA_SECRET_META_VERIFY_TOKEN: "" }),
     );
   });
 });
