@@ -1,0 +1,17 @@
+# As regras de entrada do servidor (KAM-271). Um servico proprio, e nao o
+# `nftables.service` da distribuicao, porque o desta faz `flush ruleset` ao parar
+# e apagava as regras do k3s.
+[Unit]
+Description=Regras de entrada do servidor k3s da KAMBA
+Before=network-pre.target k3s.service
+Wants=network-pre.target
+DefaultDependencies=no
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/kamba/k3s-firewall.nft
+
+[Install]
+WantedBy=multi-user.target

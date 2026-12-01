@@ -119,3 +119,8 @@ infra/envs/*/terraform.tfstate
 infra/envs/*/terraform.tfstate.*
 infra/envs/*/*.tfplan
 infra/envs/*/.terraform.tfstate.lock.info
+
+# Os digests das imagens proprias do k3s de staging (KAM-271): trazem o endereco
+# do registo, e escreve-os o `python -m k3s_instalacao imagens`.
+infra/k3s/imagens.local.json
+infra/k3s/imagens.local.parcial

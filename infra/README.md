@@ -20,6 +20,7 @@
 | `compose/alertmanager/alertmanager.yml` | Encaminhamento por severidade (P1/P2/P3), com inibição. **Não notifica**: o canal não está escolhido (KAM-069) | KAM-080 |
 | `compose/postgres/initdb/` | Bases e extensões do arranque local (sem tabelas) | KAM-001 |
 | `egress/` | As saídas declaradas por serviço (`por_omissao: negar`) | KAM-067 |
+| [`k3s/instalacao/`](k3s/instalacao/) | A instalação do k3s de `staging`, e só de `staging` (ADR-L013): registo de imagens, entrada, TLS e discos. **Nenhum servidor a correu ainda** | KAM-271 |
 
 A ferramenta está fixada em
 [`../docs/adr/ADR-L007-ferramenta-de-iac.md`](../docs/adr/ADR-L007-ferramenta-de-iac.md):

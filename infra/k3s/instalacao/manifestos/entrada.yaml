@@ -1,0 +1,153 @@
+# A entrada publica: o Traefik a terminar TLS na 443 de um servidor (KAM-271).
+#
+# Nao e o Traefik que o k3s traz, que se instala por Helm e puxa por etiqueta: e um
+# Deployment com a mesma imagem, por digest, e so com o fornecedor de `Ingress`.
+# Uma replica, porque o armazenamento do ACME e um ficheiro.
+#
+# So a 443. O certificado pede-se por TLS-ALPN-01, que nao precisa da 80. Sem
+# painel, sem API, sem registo de acesso (guardava a consulta do endereco, que leva
+# convites) e sem confiar em `X-Forwarded-*` de fora, que e a omissao do Traefik.
+#
+# Uma `List`, e nao documentos separados: o `supply_chain` le um por ficheiro.
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: v1
+    kind: ServiceAccount
+    metadata:
+      name: traefik
+      namespace: kube-system
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRole
+    metadata:
+      name: kamba-traefik
+    rules:
+      - apiGroups: [""]
+        resources: ["services", "nodes", "namespaces"]
+        verbs: ["get", "list", "watch"]
+      - apiGroups: ["discovery.k8s.io"]
+        resources: ["endpointslices"]
+        verbs: ["get", "list", "watch"]
+      - apiGroups: ["networking.k8s.io"]
+        resources: ["ingresses", "ingressclasses"]
+        verbs: ["get", "list", "watch"]
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRoleBinding
+    metadata:
+      name: kamba-traefik
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: ClusterRole
+      name: kamba-traefik
+    subjects:
+      - kind: ServiceAccount
+        name: traefik
+        namespace: kube-system
+  - apiVersion: networking.k8s.io/v1
+    kind: IngressClass
+    metadata:
+      name: traefik
+    spec:
+      controller: traefik.io/ingress-controller
+  - apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      name: traefik-acme
+      namespace: kube-system
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      resources:
+        requests:
+          storage: 128Mi
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: traefik
+      namespace: kube-system
+    spec:
+      replicas: 1
+      strategy:
+        type: Recreate
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: traefik
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: traefik
+        spec:
+          serviceAccountName: traefik
+          enableServiceLinks: false
+          nodeSelector:
+            kamba.entrada: "sim"
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: traefik
+              image: docker.io/rancher/mirrored-library-traefik:3.7.15@sha256:0f6150202bc1fed72a7bd2107460eaa510e5b8a905f3fdb5b84f2c8619c33368
+              args:
+                - --global.checknewversion=false
+                - --global.sendanonymoususage=false
+                - --log.level=INFO
+                - --ping=true
+                - --ping.entrypoint=saude
+                - --entrypoints.saude.address=:8081
+                - --entrypoints.websecure.address=:8443
+                - --entrypoints.websecure.asdefault=true
+                - --entrypoints.websecure.http.tls.certresolver=publico
+                - --providers.kubernetesingress=true
+                - --providers.kubernetesingress.ingressclass=traefik
+                - --certificatesresolvers.publico.acme.email=@ACME_EMAIL@
+                - --certificatesresolvers.publico.acme.caserver=@ACME_DIRECTORIO@
+                - --certificatesresolvers.publico.acme.storage=/acme/acme.json
+                - --certificatesresolvers.publico.acme.tlschallenge=true
+              env:
+                # So existe no ensaio, com a CA do servidor ACME local.
+                - name: LEGO_CA_CERTIFICATES
+                  value: /acme-ca/ca.pem
+                - name: LEGO_CA_SYSTEM_CERT_POOL
+                  value: "true"
+              ports:
+                - name: websecure
+                  containerPort: 8443
+                  hostPort: 443
+                - name: saude
+                  containerPort: 8081
+              readinessProbe:
+                httpGet:
+                  path: /ping
+                  port: saude
+              livenessProbe:
+                httpGet:
+                  path: /ping
+                  port: saude
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests: {cpu: 50m, memory: 64Mi}
+                limits: {cpu: "1", memory: 256Mi}
+              volumeMounts:
+                - name: acme
+                  mountPath: /acme
+                - name: acme-ca
+                  mountPath: /acme-ca
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: acme
+              persistentVolumeClaim:
+                claimName: traefik-acme
+            - name: acme-ca
+              configMap:
+                name: kamba-acme-ca
+                optional: true
+            - name: tmp
+              emptyDir: {}

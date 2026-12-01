@@ -1,0 +1,98 @@
+# O registo das imagens proprias, so na rede privada (KAM-271; decisao do fundador
+# de 2026-12-01, opcao B). Corre no servidor `primeiro`, com TLS de uma CA propria,
+# e so aceita quem traga um certificado de cliente dessa CA. O `instalar.sh` faz os
+# certificados e preenche o IP_DO_REGISTO: nada disso se versiona.
+#
+# O certificado de cliente e o mesmo para puxar e para enviar: o registo nao
+# distingue os dois. O que os manifestos correm e por digest.
+#
+# Uma `List`, e nao documentos separados: o `supply_chain` le um por ficheiro.
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: v1
+    kind: Namespace
+    metadata:
+      name: kamba-registo
+  - apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      name: registo
+      namespace: kamba-registo
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      resources:
+        requests:
+          storage: 40Gi
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: registo
+      namespace: kamba-registo
+    spec:
+      replicas: 1
+      strategy:
+        type: Recreate
+      selector:
+        matchLabels:
+          app: registo
+      template:
+        metadata:
+          labels:
+            app: registo
+        spec:
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          nodeSelector:
+            kamba.registo: "sim"
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: registo
+              image: docker.io/library/registry:3.0.0@sha256:6c5666b861f3505b116bb9aa9b25175e71210414bd010d92035ff64018f9457e
+              ports:
+                - name: https
+                  containerPort: 5000
+                  hostPort: 5000
+                  hostIP: "@IP_DO_REGISTO@"
+              env:
+                - name: REGISTRY_HTTP_TLS_CERTIFICATE
+                  value: /tls/servidor.crt
+                - name: REGISTRY_HTTP_TLS_KEY
+                  value: /tls/servidor.key
+                - name: REGISTRY_HTTP_TLS_CLIENTCAS
+                  value: "[/tls/ca.crt]"
+                - name: OTEL_TRACES_EXPORTER
+                  value: none
+              readinessProbe:
+                tcpSocket:
+                  port: https
+              livenessProbe:
+                tcpSocket:
+                  port: https
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests: {cpu: 50m, memory: 64Mi}
+                limits: {cpu: "1", memory: 512Mi}
+              volumeMounts:
+                - name: dados
+                  mountPath: /var/lib/registry
+                - name: tls
+                  mountPath: /tls
+                  readOnly: true
+          volumes:
+            - name: dados
+              persistentVolumeClaim:
+                claimName: registo
+            - name: tls
+              hostPath:
+                path: /etc/kamba/registo-tls
+                type: Directory

@@ -293,6 +293,85 @@ imagens:
       *staging*, atras de um perfil, com dados sinteticos e sem arrancar por
       completo. Em falta: SBOM por imagem e varrimento das camadas (KAM-078).
 
+  # KAM-271: o k3s de `staging`. As seis leram-se sem descarregar nada.
+  - nome: rancher/mirrored-coredns-coredns
+    etiqueta: 1.14.7
+    digest: "sha256:7efd3c635b03efd68c4e8398fc45f0d993d0e9ab016f72c1cefb0fd6d01aa286"
+    lido_em: "2026-12-01"
+    lido_de: "docker buildx imagetools inspect docker.io/rancher/mirrored-coredns-coredns:1.14.7 (indice multi-arquitectura)"
+    componentes:
+      - coredns
+    cosign: por_apurar
+    cosign_razao: >-
+      Nao se apurou se ha assinatura cosign publicada para esta imagem.
+      Compensacao em vigor: corre dentro do k3s e entra pelo arquivo de imagens da versao, fixado por soma em infra/k3s/instalacao/versoes.env: o no nao a puxa.
+      Em falta: SBOM por imagem e varrimento das camadas (KAM-078).
+
+  - nome: rancher/mirrored-pause
+    etiqueta: 3.10.2
+    digest: "sha256:f548e0e8e3dc1896ca956272154dde3314e8cc4fde0a57577ee9fa1c63f5baf4"
+    lido_em: "2026-12-01"
+    lido_de: "docker buildx imagetools inspect docker.io/rancher/mirrored-pause:3.10.2 (indice multi-arquitectura)"
+    componentes:
+      - pause
+    cosign: por_apurar
+    cosign_razao: >-
+      Nao se apurou se ha assinatura cosign publicada para esta imagem.
+      Compensacao em vigor: corre dentro do k3s e entra pelo arquivo de imagens da versao, fixado por soma em infra/k3s/instalacao/versoes.env: o no nao a puxa.
+      Em falta: SBOM por imagem e varrimento das camadas (KAM-078).
+
+  - nome: rancher/local-path-provisioner
+    etiqueta: v0.0.37
+    digest: "sha256:e757967a5ec338f6a9b371c5a9688bedaa8c3578ea3dd4db329ea0084be0a86f"
+    lido_em: "2026-12-01"
+    lido_de: "docker buildx imagetools inspect docker.io/rancher/local-path-provisioner:v0.0.37 (indice multi-arquitectura)"
+    componentes:
+      - local-path-provisioner
+    cosign: por_apurar
+    cosign_razao: >-
+      Nao se apurou se ha assinatura cosign publicada para esta imagem.
+      Compensacao em vigor: digest fixado no manifesto, e o processo corre sem privilegios.
+      Em falta: SBOM por imagem e varrimento das camadas (KAM-078).
+
+  - nome: rancher/mirrored-library-traefik
+    etiqueta: 3.7.15
+    digest: "sha256:0f6150202bc1fed72a7bd2107460eaa510e5b8a905f3fdb5b84f2c8619c33368"
+    lido_em: "2026-12-01"
+    lido_de: "docker buildx imagetools inspect docker.io/rancher/mirrored-library-traefik:3.7.15 (indice multi-arquitectura)"
+    componentes:
+      - traefik
+    cosign: por_apurar
+    cosign_razao: >-
+      Nao se apurou se ha assinatura cosign publicada para esta imagem.
+      Compensacao em vigor: digest fixado no manifesto, igual ao de docker.io/library/traefik:v3.7.15, e o processo corre sem privilegios.
+      Em falta: SBOM por imagem e varrimento das camadas (KAM-078).
+
+  - nome: registry
+    etiqueta: 3.0.0
+    digest: "sha256:6c5666b861f3505b116bb9aa9b25175e71210414bd010d92035ff64018f9457e"
+    lido_em: "2026-12-01"
+    lido_de: "docker buildx imagetools inspect docker.io/library/registry:3.0.0 (indice multi-arquitectura)"
+    componentes:
+      - distribution
+    cosign: por_apurar
+    cosign_razao: >-
+      Nao se apurou se ha assinatura cosign publicada para esta imagem.
+      Compensacao em vigor: digest fixado no manifesto, e o processo corre sem privilegios e so na rede privada.
+      Em falta: SBOM por imagem e varrimento das camadas (KAM-078).
+
+  - nome: ghcr.io/letsencrypt/pebble
+    etiqueta: 2.10.3
+    digest: "sha256:0c81f05db371f436c97fb894bd6d2ab8fc9c8e2ce40f8bef8a8e15941bcd75ef"
+    lido_em: "2026-12-01"
+    lido_de: "docker buildx imagetools inspect ghcr.io/letsencrypt/pebble:2.10.3 (indice multi-arquitectura)"
+    componentes:
+      - pebble
+    cosign: por_apurar
+    cosign_razao: >-
+      Nao se apurou se ha assinatura cosign publicada para esta imagem.
+      Compensacao em vigor: digest fixado, e so corre no ensaio local da instalacao.
+      Em falta: SBOM por imagem e varrimento das camadas (KAM-078).
+
 # Codigo que lanca contentores sem passar por um compose. Um
 # `subprocess.run(["docker", "run", imagem])` nao e um manifesto, e nenhum
 # leitor estruturado o encontra: o ficheiro declara-se aqui, com a constante de
@@ -528,3 +607,13 @@ fontes_adicionais:
       ja levantou (o nome vem de /etc/kamba/breakglass.env, escrito pelo
       cloud-init). Nao nomeia imagem nem cria contentor; a imagem e o digest
       sao os do compose.
+  # KAM-271: o ensaio da instalacao do k3s levanta tres nos descartaveis e o
+  # servidor ACME local. Duas imagens, e por isso dois ficheiros.
+  - ficheiro: infra/k3s/instalacao/ensaio/ensaio.py
+    constante: IMAGEM
+  - ficheiro: infra/k3s/instalacao/ensaio/imagem_pebble.py
+    constante: IMAGEM
+  - ficheiro: tools/k3s_instalacao/imagens.py
+    sem_imagem: >-
+      Constroi os Dockerfile do repositorio com `docker buildx build`, cujas bases
+      sao conferidas nos proprios Dockerfile; nao corre nem nomeia imagem nenhuma.
