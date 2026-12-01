@@ -149,11 +149,22 @@ class TestALinhaDeValidacao(ComBase):
 
     def test_a_pendente_que_o_comando_nao_escreveu_nao_se_toca(self) -> None:
         """A de um procedimento por submeter tem a mesma forma: distingue-a a auditoria."""
+        # A loja ja teve uma linha do comando, retirada, e a auditoria dela ficou.
+        self.executar()
+        self.executar(retirar=True)
         self.cursor.execute(self.SEMEAR, (self.loja, "classificacao_de_catalogo"))
+        # E esta tem auditoria, de outro actor.
+        self.cursor.execute(
+            "SELECT platform.audit_append(d.tenant_id, 'system', 'outro:actor', 'batch.run', "
+            "'tenant_destinations', d.id::text, NULL, sha256('x'::bytea)) "
+            "FROM platform.tenant_destinations d WHERE d.provider = %s",
+            (FORNECEDOR,),
+        )
+        self.cursor.fetchall()
         for retirar in (False, True):
             with self.subTest(retirar=retirar), self.assertRaises(comando.Recusa):
                 self.executar(retirar=retirar)
-        self.assertEqual((len(self.linhas()), self.auditadas()), (1, 0))
+        self.assertEqual((len(self.linhas()), self.auditadas()), (1, 2))
 
     def test_so_ve_a_loja_e_a_finalidade_dele(self) -> None:
         outra = factories.tenant(self.cursor)

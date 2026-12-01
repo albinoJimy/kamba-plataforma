@@ -2520,7 +2520,7 @@ Que o ambiente de validação possa usar um destino e fotos que não são sinté
 
 Nove caixas (6 critérios e 3 linhas de DoD): **sete marcadas**. Ficam por marcar a das fotos e a linha de DoD que
 pede todos os critérios. Medido no ramo `feature/KAM-274-afrouxamentos-validacao` sobre a base `0b47a606`, a
-2026-12-01 e 2026-12-02.
+2026-12-01.
 
 **A resposta do fundador, a 2026-12-01, à nota com quatro opções** (A, código e linha `pendente`; B, linha
 `autorizado` com referência marcada; C, estado novo na base; D, não afrouxar): **1) A**; **2) sim** a uma frase no
@@ -2536,7 +2536,7 @@ treino, mesmo que seja «não»; **4) sim** a deixar a caixa das fotos por marca
 | 1 | A forma vai ao fundador antes do código | **satisfeito** | A resposta acima. A nota foi entregue e o ramo não tinha *commits* quando ela chegou. Nenhum `apd_ref` se preenche | — |
 | 2 | A opção é explícita e falha fechada | **satisfeito** | `../services/agr/tests/test_arranque_validacao.py`, no `main()` real: os três ambientes sem a opção arrancam e a porta recebe `None`; em `prod` a opção e a marca, vazias ou não, saem com 2 e o `error_code` nomeia a variável. `../libs/py-core/tests/test_destinos_validacao.py` mede o mesmo na função, e um `KAMBA_ENV` desconhecido como `prod` | — |
 | 3 | Só vale com dados fictícios | **satisfeito** | Nos mesmos dois ensaios: sem a marca, com outro valor (sete formas, incluindo maiúscula e espaço) e com ela. `KAMBA_DATA_CLASS` não serve de marca | — |
-| 4 | Quem escreve a `tenant_destinations` é um comando versionado, com registo no `audit_log`, como `kamba_batch` | **satisfeito** | `../libs/py-core/src/kamba_core/destinos/linha_de_validacao.py`. Contra a base, em `../db/tests/test_destino_de_validacao.py`: o lote escreve a linha e a auditoria; sem `EXECUTE` no `audit_append` não há linha; o `kamba_app` não a escreve; com outra loja recusa; `--retirar` não apaga a de um procedimento. A linha não precisou de mudança na base | — |
+| 4 | Quem escreve a `tenant_destinations` é um comando versionado, com registo no `audit_log`, como `kamba_batch` | **satisfeito** | `../libs/py-core/src/kamba_core/destinos/linha_de_validacao.py`. Contra a base, em `../db/tests/test_destino_de_validacao.py`: o lote escreve a linha e a auditoria; sem `EXECUTE` no `audit_append` não há linha; o `kamba_app` não a escreve; com outra loja recusa; `--retirar` só apaga a que tem no `audit_log` a escrita do comando, e nunca a de outra finalidade, a global, a de outra loja nem a de um procedimento por submeter. A linha não precisou de mudança na base | — |
 | 5 | As fotos que entram em `staging` ficam marcadas com a origem | **não satisfeito** | Resposta 4 do fundador: a opção das fotos não se constrói. A recusa de hoje mantém o ensaio que já tinha (`../libs/py-core/tests/test_catalogo.py`, `so_sinteticas` em `staging` e em `dev`) | um ticket da segunda onda, que a coordenação abre |
 | 6 | Nada muda em `prod` | **satisfeito** | O `git diff --name-only` do critério sai vazio. `staging` também não muda: as variáveis ligam-se nos manifestos, pelo KAM-275 | — |
 
@@ -2552,15 +2552,22 @@ treino, mesmo que seja «não»; **4) sim** a deixar a caixa das fotos por marca
 
 ```text
 $ python -m unittest test_destinos_validacao            # libs/py-core/tests
-Ran 26 tests ... OK
+Ran 27 tests ... OK
 $ python -m unittest test_llm_destinos test_arranque_validacao test_arranque test_entrada_da_foto   # services/agr/tests
 Ran 44 tests ... OK
 $ python -m unittest tests.test_destino_de_validacao tests.test_destinos_schema   # db, base do gate 8 em contentor
-Ran 32 tests ... OK
-$ mutações: núcleo e comando 29 de 29 apanhadas; arranque e porta do AGR 5 de 5
+Ran 34 tests ... OK
+$ mutações: núcleo e comando 29 de 29 apanhadas; arranque e porta do AGR 5 de 5; as da revisão adversarial 8 de 8
 $ git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml     infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml
 (vazio)
 ```
+
+**A revisão adversarial independente** (uma, sobre a `94e4c862`) não encontrou caminho que abra uma transferência em
+`prod`, em `dev` ou com o ambiente desconhecido. Corrigido o que encontrou: a retirada apagava uma `pendente` com a
+mesma forma que o comando não tinha escrito; a loja e a finalidade da consulta não tinham ensaio; a ordem da recusa no
+arranque não estava provada; o resumo da auditoria também não; e uma data e três textos estavam errados. **Divergência
+conhecida e por corrigir:** o comentário do papel `screening` em `../llm/aliases.yaml` e o `COMMENT ON TABLE` da `0036`
+ainda dizem a regra sem a excepção; o primeiro está na lista do critério 6, e o segundo pedia migração.
 
 **O que fica a saber quem vier a seguir.** A `v_transfer_audit` não lê a finalidade de catálogo (a revisão
 `finalidade_do_screening` di-lo): em `staging` há nela uma linha por chamada de *screening*, e o KAM-281 não pode
