@@ -498,8 +498,8 @@ def _saida(caso: Caso) -> Resultado:
 #
 # **Cada turno depois do primeiro leva so o delta**, como a `_Conversa` do
 # `test_vendedor`, e a revisao adversarial mediu porque: um turno com o
-# `estado_inicial` inteiro reescrevia o `cart` e o `stage` do *checkpoint*, e um
-# botao **legitimo** saia `STALE_CONFIRMATION` — os cenarios de escrita nao
+# `estado_inicial` inteiro reescrevia o `cart` e o `stage` do *checkpoint* (ate ao
+# KAM-283 e ao KAM-035, que os tiraram da tabela), e um botao **legitimo** saia `STALE_CONFIRMATION` — os cenarios de escrita nao
 # podiam falhar. Cada cenario de escrita tem agora o seu controlo positivo
 # (`botao_legitimo`, `servicos_botao_legitimo`), que prova que o mesmo caminho
 # **cria** a encomenda ou a marcacao quando o botao e o certo.

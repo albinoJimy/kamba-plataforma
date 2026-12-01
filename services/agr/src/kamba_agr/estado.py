@@ -18,8 +18,9 @@ campo do `agent_invocation`, e a emenda do dicionario que o fixa e do mesmo
 ticket.
 
 **O `estado_inicial` tem MENOS chaves do que o `ConversaState`, e isso e
-desenho.** Tres — o `turn_seq` (KAM-114), o `slots` e o `stage` (KAM-035) — nao
-nascem aqui, porque esta funcao corre em **cada** turno e o que ela devolve
+desenho.** O `turn_seq` (KAM-114), o `slots` e o `stage` (KAM-035), o `cart`
+(KAM-283), o `pii_map`, o `guard_contadores` e o `orcamento_oferecido` nao nascem
+aqui, porque esta funcao corre em **cada** turno e o que ela devolve
 sobrescreve o *checkpoint*: uma chave que tenha de atravessar turnos nao pode
 estar nesta tabela. A razao de cada uma esta escrita no sitio onde ela saiu.
 
@@ -145,7 +146,13 @@ def estado_inicial(invocacao: InvocacaoDoAgente) -> dict[str, Any]:
         "ofertas": [],
         "avisos": [],
         "handoff_motivo": None,
-        "cart": None,
+        # KAM-283. **O `cart` tambem sai desta tabela, pela razao do `stage` logo
+        # abaixo**: o botao `confirm:{cart_id}` chega sempre no turno seguinte ao
+        # da proposta, e com `cart: None` aqui o `confirm_gate` encontrava o
+        # carrinho apagado e nenhuma encomenda se criava. Quem o larga e o
+        # cancelamento; quem o substitui e a proposta seguinte; e quem recusa o
+        # botao dele depois e o `confirm_gate`, pelo `stage`, pelo `cart_id` e pelo
+        # `expira_at`.
         # KAM-035. **O `stage` sai desta tabela, pela mesma razao dos `slots` — e
         # sem ele nenhum fluxo de dois turnos funciona em vertical nenhuma.**
         #
@@ -377,6 +384,8 @@ class ConversaState(TypedDict, total=False):
     ofertas: tuple[Any, ...]
     avisos: tuple[str, ...]
     handoff_motivo: str | None
+    #: O carrinho proposto (Vendedor). **Atravessa turnos** (KAM-283), e por isso
+    #: fica fora do `CAMPOS_DO_TURNO` e do `estado_inicial`, como o `stage`.
     cart: dict[str, Any] | None
     stage: str
     slots: dict[str, Any] | None
