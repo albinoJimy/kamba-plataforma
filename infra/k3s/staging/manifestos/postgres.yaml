@@ -44,6 +44,7 @@ items:
       labels:
         app.kubernetes.io/name: "postgres"
     spec:
+      progressDeadlineSeconds: 1200
       replicas: 1
       revisionHistoryLimit: 3
       selector:

@@ -40,6 +40,8 @@ class Falso(aplicar.Cluster):
         self.pedidos: list[tuple[str, ...]] = []
         self.aplicados: list[dict] = []
         self.espera = 1
+        self.ambiente = "staging"
+        self.rebenta = ""
         self.falha = falha
         self.registo = registo
         self.baldes = "  kamba-ensaio\n"
@@ -47,6 +49,8 @@ class Falso(aplicar.Cluster):
     def correr(self, *args: str, entrada: str | None = None, tempo: float = 0):
         self.pedidos.append(args)
         saida, codigo = "", 0
+        if self.rebenta and " ".join(args).startswith(self.rebenta):
+            raise subprocess.TimeoutExpired(args, 1)
         if args[0] == "apply":
             self.aplicados += json.loads(entrada or "")["items"]
         elif args[:2] == ("get", "job"):
@@ -55,6 +59,11 @@ class Falso(aplicar.Cluster):
             saida = json.dumps({"status": {"failed": 1} if mau else {"succeeded": 1}})
         elif args[:2] == ("get", "service"):
             saida = "192.0.2.53"
+        elif args[:2] == ("get", "configmap"):
+            saida = self.ambiente
+        elif args[:2] == ("get", "endpointslices"):
+            fatia = {"endpoints": [{"addresses": ["192.0.2.9"]}], "ports": [{"port": 6443}]}
+            saida = json.dumps({"items": [fatia]})
         elif args[:2] == ("get", "pods"):
             saida = "pod/x"
         elif args[0] == "exec":
@@ -91,7 +100,7 @@ class Ensaio(unittest.TestCase):
         with contextlib.redirect_stdout(saida), contextlib.redirect_stderr(saida):
             codigo = cli.main([
                 "--root", str(RAIZ), "aplicar", "--ambiente", ambiente, "--kubeconfig", str(self.kubeconfig),
-                "--imagens", str(self.imagens), "--env-file", str(env or self.env_file()), *extra,
+                "--contexto", "ensaio", "--imagens", str(self.imagens), "--env-file", str(env or self.env_file()), *extra,
             ])
         return codigo, saida.getvalue()
 
@@ -130,11 +139,23 @@ class TestRecusas(Ensaio):
     def test_o_kubeconfig_e_explicito(self):
         with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
             cli.main(["aplicar", "--ambiente", "staging"])
+        for onde in ({"KUBECONFIG": f"{self.pasta / 'outro'}{os.pathsep}{self.kubeconfig}"},):
+            with mock.patch.dict(os.environ, onde):
+                codigo, saida = self.correr()
+                self.assertEqual((codigo, "desta maquina" in saida), (2, True))
+        com_casa = self.pasta / ".kube"
+        com_casa.mkdir()
+        (com_casa / "config").write_text("", encoding="utf-8")
+        with mock.patch.object(Path, "home", return_value=self.pasta), mock.patch.object(
+            self, "kubeconfig", com_casa / "x" / ".." / "config"
+        ):
+            codigo, saida = self.correr()
+            self.assertEqual((codigo, "desta maquina" in saida), (2, True))
         self.kubeconfig.unlink()
         self.assertEqual(self.correr()[0], 2)
 
     def test_as_imagens_por_digest(self):
-        for mau in (None, {}, {**IMAGENS, aplicar.DB: "registo/x:etiqueta"}, {**IMAGENS, aplicar.DB: 1}, "{"):
+        for mau in (None, {}, {**IMAGENS, aplicar.DB: "registo/x:etiqueta"}, {**IMAGENS, aplicar.DB: 1}, "{", "[]", "null", "1"):
             with self.subTest(mau):
                 if mau is None:
                     self.imagens.unlink()
@@ -240,9 +261,53 @@ class TestAplicar(Ensaio):
         ])
         self.assertEqual(jobs[0]["spec"]["backoffLimit"], 0)
         self.assertEqual(jobs[3]["spec"]["template"]["spec"]["containers"][0]["image"], SERVICOS["chatwoot"].imagem)
+        # A marca sai antes do primeiro passo, e so volta depois do ultimo.
+        ordem = [p[:3] if p[0] == "delete" else p[:1] for p in cluster.pedidos]
+        self.assertEqual(ordem.count(("delete", "configmap", gerar.MARCA)), 1)
+        self.assertLess(ordem.index(("delete", "configmap", gerar.MARCA)), ordem.index(("delete", "job", "passo-1")))
         apagados = [p[2] for p in cluster.pedidos if p[:2] == ("delete", "secret")]
         self.assertEqual(apagados, [f"passo-{i}-segredos" for i in range(1, 5)])
-        self.assertFalse(any(p[:2] == ("delete", "configmap") for p in cluster.pedidos))
+
+    def test_o_que_rebenta_a_meio_deixa_a_base_por_preparar(self):
+        for onde in ("get job", "delete secret", "logs", "exec", "delete job passo-2", "apply"):
+            cluster = Falso()
+            original = cluster.correr
+
+            def correr(*args, _c=cluster, _o=onde, _f=original, **k):
+                # So depois de a marca sair: antes disso nao ha passo nenhum.
+                if ("delete", "configmap", gerar.MARCA, "--ignore-not-found") in _c.pedidos:
+                    _c.rebenta = _o
+                return _f(*args, **k)
+
+            cluster.correr = correr
+            codigo, saida = self.aplicar(cluster)
+            with self.subTest(onde):
+                marca = gerar.MARCA in self.nomes(cluster, "ConfigMap")
+                if onde == "delete secret":
+                    # O passo correu; o que sobra e o Secret, e diz-se.
+                    self.assertIn("ficou no cluster", saida)
+                else:
+                    self.assertEqual((codigo, marca), (1, False), saida)
+                    self.assertNotIn("gwy", self.nomes(cluster, "Deployment"))
+
+    def test_o_cluster_diz_que_ambiente_e_antes_de_se_escrever(self):
+        for ambiente in ("", "prod", "dev", "Staging"):
+            cluster = Falso()
+            cluster.ambiente = ambiente
+            codigo, saida = self.aplicar(cluster)
+            with self.subTest(ambiente):
+                self.assertEqual((codigo, cluster.aplicados), (2, []))
+                self.assertIn(f"`{ambiente or 'nenhum'}`", saida)
+                self.assertEqual({p[0] for p in cluster.pedidos}, {"get"})
+
+    def test_o_resolvedor_so_sai_para_a_api(self):
+        cluster = Falso()
+        self.aplicar(cluster)
+        politica = next(o for o in cluster.aplicados if o["metadata"]["name"] == "resolvedor-api")
+        self.assertEqual(politica["spec"]["egress"], [
+            {"ports": [{"port": 6443, "protocol": "TCP"}], "to": [{"ipBlock": {"cidr": "192.0.2.9/32"}}]}
+        ])
+        self.assertEqual(politica["spec"]["podSelector"], {"matchLabels": {gerar.NOME: gerar.DNS}})
 
     def test_cada_trabalho_leva_o_endurecimento(self):
         cluster = Falso()
@@ -251,7 +316,10 @@ class TestAplicar(Ensaio):
             modelo = j["spec"]["template"]
             modelo["spec"]["containers"][0]["readinessProbe"] = {}
             del modelo["spec"]["dnsConfig"], modelo["spec"]["restartPolicy"]
-            self.assertEqual(lint._comuns("passo", {"spec": {"template": modelo}}), [])
+            self.assertEqual(j["spec"]["activeDeadlineSeconds"], aplicar.TEMPO_DO_PASSO)
+            self.assertEqual(
+                lint._comuns("passo", {"spec": {"template": modelo, "progressDeadlineSeconds": gerar.PRAZO}}), []
+            )
             self.assertNotIn(gerar.SAIDA, modelo["metadata"]["labels"])
 
     def test_cada_passo_que_falha_para_tudo(self):
@@ -264,7 +332,6 @@ class TestAplicar(Ensaio):
                 self.assertEqual(len(self.nomes(cluster, "Job")), corridos)
                 self.assertEqual(set(self.nomes(cluster, "Deployment")), {gerar.DNS, *gerar.ESTADO})
                 self.assertNotIn(gerar.MARCA, self.nomes(cluster, "ConfigMap"))
-                self.assertIn(("delete", "configmap", gerar.MARCA, "--ignore-not-found"), cluster.pedidos)
                 self.assertIn("motivo ***", saida)
         cluster = Falso()
         cluster.baldes = ""
@@ -308,17 +375,18 @@ class TestAplicar(Ensaio):
 
 class TestCluster(Ensaio):
     def test_o_kubectl_leva_sempre_o_seu_ficheiro_e_o_espaco(self):
-        cluster = aplicar.Cluster(self.kubeconfig, 1)
+        cluster = aplicar.Cluster(self.kubeconfig, "ensaio", 1)
         with mock.patch.object(subprocess, "run") as run:
             run.return_value = subprocess.CompletedProcess([], 0, "ok", "")
             cluster.exigir("get", "pods")
             cabeca = run.call_args.args[0]
         self.assertEqual(
-            cabeca[:5], ["kubectl", "--kubeconfig", str(self.kubeconfig.resolve()), "-n", gerar.ESPACO]
+            cabeca[:7],
+            ["kubectl", "--kubeconfig", str(self.kubeconfig.resolve()), "--context", "ensaio", "-n", gerar.ESPACO],
         )
 
     def test_a_falha_e_o_tempo(self):
-        cluster = aplicar.Cluster(self.kubeconfig, 1)
+        cluster = aplicar.Cluster(self.kubeconfig, "ensaio", 1)
         with mock.patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 1, "segredo", "")):
             with self.assertRaises(aplicar.Falhou) as erro:
                 cluster.exigir("apply")

@@ -79,6 +79,7 @@ class TestPropriedades(unittest.TestCase):
             "falta sem contexto a mais": lambda c, p: contexto(c, "privileged", True),
             "falta memoria pedida e o limite": lambda c, p: c["resources"]["limits"].pop("memory"),
             "falta limite de cpu": lambda c, p: c["resources"]["limits"].pop("cpu"),
+            "falta prazo": lambda c, p: None,
             "falta sonda": lambda c, p: c.pop("readinessProbe"),
             "falta sem ligacoes por ambiente": lambda c, p: p.pop("enableServiceLinks"),
             "falta sem porta do no": lambda c, p: c.update(ports=[{"containerPort": 1, "hostPort": 1}]),
@@ -94,6 +95,8 @@ class TestPropriedades(unittest.TestCase):
                 objectos, por_nome = mexido()
                 pod = por_nome[nome]["spec"]["template"]["spec"]
                 mudar(pod["containers"][0], pod)
+                if achado == "falta prazo":
+                    del por_nome[nome]["spec"]["progressDeadlineSeconds"]
                 with self.subTest(nome, achado=achado):
                     self.exige(objectos, f"{nome}: {achado}")
 
@@ -123,6 +126,17 @@ class TestPropriedades(unittest.TestCase):
                 m["spec"]["volumes"].append({"name": "x", "persistentVolumeClaim": {"claimName": "x"}}),
                 c["volumeMounts"].append({"name": "x", "mountPath": "/x"}),
             ),
+            "o contexto do Pod": lambda i, m, c: m["spec"]["securityContext"].update(supplementalGroups=[0]),
+            "a sonda": lambda i, m, c: c.update(readinessProbe={}),
+            "uma montagem por volume": lambda i, m, c: m["spec"]["volumes"].append({"name": "x", "configMap": {}}),
+            "um ficheiro so": lambda i, m, c: (
+                m["spec"]["volumes"].append({"name": "x", "configMap": {"name": "x"}}),
+                c["volumeMounts"].append({"name": "x", "mountPath": "/x", "subPath": "y"}),
+            ),
+            "os pedidos de volume": lambda i, m, c: (
+                m["spec"]["volumes"].append({"name": "x", "persistentVolumeClaim": {"claimName": "y"}}),
+                c["volumeMounts"].append({"name": "x", "mountPath": "/x"}),
+            ),
             "as pastas em memoria": lambda i, m, c: (
                 m["spec"]["volumes"].append({"name": "x", "emptyDir": {}}),
                 c["volumeMounts"].append({"name": "x", "mountPath": "/x"}),
@@ -135,6 +149,14 @@ class TestPropriedades(unittest.TestCase):
                 modelo = implantacao["spec"]["template"]
                 mudar(implantacao, modelo, modelo["spec"]["containers"][0])
                 with self.subTest(nome, o_que=o_que):
+                    self.exige(objectos, f"{nome}: nao e como no compose: {o_que}")
+            # A marca por montar nao trava o Pod: o kubelet ignora um volume que ninguem usa.
+            for volume, o_que in ((gerar.GATILHO, "a espera pela base"), ("segredos", "a montagem dos segredos")):
+                objectos, por_nome = mexido()
+                contentor = por_nome[nome]["spec"]["template"]["spec"]["containers"][0]
+                antes = len(contentor["volumeMounts"])
+                contentor["volumeMounts"] = [m for m in contentor["volumeMounts"] if m["name"] != volume]
+                if len(contentor["volumeMounts"]) < antes:
                     self.exige(objectos, f"{nome}: nao e como no compose: {o_que}")
             if servico.com_lancador:
                 objectos, por_nome = mexido()
@@ -192,9 +214,11 @@ class TestRedes(unittest.TestCase):
         self.assertTrue(tem("gwy", "proxy-saida", 3128))
         for sem_destinos in ("com", "onboarding-web", "chatwoot", "idx", "prometheus"):
             self.assertFalse(tem(sem_destinos, "proxy-saida", 3128), sem_destinos)
-        self.assertEqual({a for a, b, p, _ in caminhos if b == "mundo" and p == 443}, {"proxy-saida", "dns"})
+        self.assertEqual({a for a, b, p, _ in caminhos if b == "mundo"}, {"proxy-saida"})
         self.assertEqual({b for a, b, _, _ in caminhos if a == "traefik"}, {"proxy-tls"})
-        self.assertEqual({b for a, b, _, _ in caminhos if a in ("mundo", "estranho")}, set())
+        self.assertEqual({b for a, b, _, _ in caminhos if a in ("mundo", "kube-system", "default")}, set())
+        self.assertEqual({b for a, b, _, _ in caminhos if a == lint.IMPREVISTO}, {gerar.DNS})
+        self.assertNotIn("proxy-saida", {b for a, b, _, _ in caminhos if a in lint.PASSOS})
 
     def test_canario_um_caminho_a_mais(self):
         politica = lambda quem, **regras: {  # noqa: E731
@@ -210,8 +234,26 @@ class TestRedes(unittest.TestCase):
             "aberto a mais: idx -> mundo:443/TCP": [
                 politica(aqui("idx"), egress=[{"ports": [{"port": 443, "protocol": "TCP"}]}]),
             ],
-            "aberto a mais: estranho -> com:4321/TCP": [
+            "aberto a mais: kube-system -> com:4321/TCP": [
                 politica(aqui("com"), ingress=[{"from": [{"namespaceSelector": {}}]}]),
+            ],
+            "aberto a mais: default -> postgres:4321/SCTP": [
+                politica(aqui("postgres"), ingress=[{"from": [{"namespaceSelector": {
+                    "matchLabels": {"kubernetes.io/metadata.name": "default"}}}]}]),
+            ],
+            "aberto a mais: default -> postgres:5432/TCP": [
+                politica(aqui("postgres"), ingress=[{
+                    "from": [{"namespaceSelector": {}}], "ports": [{"port": 5432, "protocol": "TCP"}]}]),
+            ],
+            "aberto a mais: idx -> mundo:80/TCP": [
+                politica(aqui("idx"), egress=[{"ports": [{"port": 80, "protocol": "TCP"}]}]),
+            ],
+            "aberto a mais: imprevisto -> mundo:8080/TCP": [
+                politica({}, egress=[{"ports": [{"port": 8080, "protocol": "TCP"}]}]),
+            ],
+            "aberto a mais: passo na base -> mundo:4321/TCP": [politica(aqui("passo-1"), egress=[{}])],
+            "aberto a mais: dns -> mundo:6443/TCP": [
+                politica(aqui("dns"), egress=[{"ports": [{"port": 6443, "protocol": "TCP"}]}]),
             ],
             "aberto a mais: proxy-tls -> postgres:4321/TCP": [
                 politica(aqui("proxy-tls"), egress=[{"to": [{"podSelector": {}}]}]),
@@ -233,10 +275,16 @@ class TestRedes(unittest.TestCase):
                 self.assertNotEqual(self.redes(objectos), [])
 
     def test_canario_o_proxy_para_dentro(self):
-        objectos, _ = mexido()
-        proxy = next(p for p in objectos["10-rede.yaml"] if p["metadata"]["name"] == "proxy-sai")
-        del proxy["spec"]["egress"][0]["to"][0]["ipBlock"]["except"]
-        self.assertIn("aberto a mais: proxy-saida -> estranho:443/TCP", self.redes(objectos))
+        """Uma rede privada a menos nas excepcoes, seja qual for, e o bloco deixa de se ler."""
+        self.assertEqual(gerar.PRIVADAS, (
+            "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16",
+        ))
+        for rede in gerar.PRIVADAS:
+            objectos, _ = mexido()
+            proxy = next(p for p in objectos["10-rede.yaml"] if p["metadata"]["name"] == "proxy-sai")
+            proxy["spec"]["egress"][0]["to"][0]["ipBlock"]["except"].remove(rede)
+            with self.subTest(rede), self.assertRaises(lint.FormaDesconhecida):
+                self.redes(objectos)
 
     def test_canario_um_servico_numa_rede_a_mais(self):
         objectos, por_nome = mexido()
@@ -247,7 +295,9 @@ class TestRedes(unittest.TestCase):
         for regra in (
             {"to": [{"outro": {}}]}, {"para": []}, {"ports": [{"port": 1, "protocol": "TCP", "endPort": 9}]},
             {"to": [{"podSelector": {"matchExpressions": [{"key": "x", "operator": "In", "values": []}]}}]},
-            {"to": [{"podSelector": {"outro": {}}}]},
+            {"to": [{"podSelector": {"outro": {}}}]}, {"to": [{}]},
+            {"ports": [{"port": "postgres", "protocol": "TCP"}]}, {"ports": [{"protocol": "TCP"}]},
+            {"to": [{"ipBlock": {"cidr": "0.0.0.0/0"}}]},
         ):
             objectos, _ = mexido()
             objectos["10-rede.yaml"].append(
@@ -310,18 +360,35 @@ class TestProdNaoRefereStaging(unittest.TestCase):
         for ficheiro in sorted(proprios):
             origem = "../../" + ficheiro
             with self.subTest(ficheiro):
-                self.assertEqual(len(lint.refere(PROD.replace(linha, f"      - {origem}:/x:ro\n"), proprios)), 1)
+                achados = lint.refere(PROD.replace(linha, f"      - {origem}:/x:ro\n"), proprios)
+                self.assertEqual(achados, [f"- {origem}:/x:ro", f"volume: {origem}"])
         for forma in (
             "      - ../k3s/staging:/x:ro\n", "      - ../k3s:/x:ro\n", "      - ./Staging/Caddyfile:/x:ro\n",
-            "      - ../k3s/../k3s/staging/envoy.yaml:/x:ro\n", "    env_file: ../envs/staging/env.yaml\n",
-            "include:\n  - docker-compose.staging.yml\n", '      - "../k3s/staging/saidas.yaml:/x"\n',
-            "        source: ../k3s/staging/manifestos/\n", "      - /opt/kamba/infra/k3s/staging/envoy.yaml:/x:ro\n",
+            "      - ../k3s/../k3s/staging/envoy.yaml:/x:ro\n", linha + "    env_file: ../envs/staging/env.yaml\n",
+            linha + "    extends:\n      file: docker-compose.staging.yml\n", '      - "../k3s/staging/saidas.yaml:/x"\n',
+            linha + "    x-y: ../k3s/staging/manifestos/\n", "      - /opt/kamba/infra/k3s/staging/envoy.yaml:/x:ro\n",
         ):
             with self.subTest(forma):
-                self.assertEqual(len(lint.refere(PROD.replace(linha, forma), proprios)), 1)
+                self.assertNotEqual(lint.refere(PROD.replace(linha, forma), proprios), [])
+
+    def test_canario_a_pasta_mae_e_a_origem_que_so_se_sabe_la(self):
+        """Montar uma pasta que os traz, sem os nomear; ou uma origem com omissao."""
+        proprios = lint.proprios(RAIZ)
+        linha = "      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro\n"
+        for origem in (
+            "./", ".", "..", "../", "../../infra", "../..", "./..", "../compose", "/", "${X:-.}/staging/Caddyfile",
+            "${X:-../k3s}/staging", "${X}/a", "$" + "{X:?y}/../k3s", "${X:?y}",
+        ):
+            for forma in (f"      - {origem}:/x:ro\n", f'      - "{origem}:/x"\n',
+                          f"      - type: bind\n        source: {origem}\n        target: /x\n"):
+                with self.subTest(forma):
+                    self.assertNotEqual(lint.refere(PROD.replace(linha, forma), proprios), [])
+        for limpa in ("./caddy", "${KAMBA_SEGREDOS_DIR:?o deploy}/com.env", "/etc/kamba", "volume-x"):
+            with self.subTest(limpa):
+                self.assertEqual(lint.refere(PROD.replace(linha, f"      - {limpa}:/x:ro\n"), proprios), [])
 
     def test_um_comentario_nao_conta(self):
-        self.assertEqual(lint.refere("# ../k3s/staging/envoy.yaml\n", lint.proprios(RAIZ)), [])
+        self.assertEqual(lint.refere(PROD + "# ../k3s/staging/envoy.yaml\n", lint.proprios(RAIZ)), [])
 
 
 class TestOsValoresDeProd(unittest.TestCase):

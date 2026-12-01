@@ -112,7 +112,10 @@ class TestGerar(unittest.TestCase):
     def test_as_diferencas_sao_as_da_lista(self):
         """O que o manifesto diz diferente do compose e o que esta em duas tabelas, e mais nada."""
         self.assertEqual(set(gerar.COMANDOS), {("prometheus", "--storage.tsdb.retention.time=15d")})
-        self.assertEqual(set(gerar.AMBIENTE), {("onboarding-web", "ONBOARDING_PROXIES_DE_CONFIANCA")})
+        # O valor, e nao so a chave: e o que diz que endereco conta para os limites de pedidos.
+        self.assertEqual(gerar.AMBIENTE, {("onboarding-web", "ONBOARDING_PROXIES_DE_CONFIANCA"): ("1", "2")})
+        texto = (RAIZ / gerar.MANIFESTOS / "onboarding-web.yaml").read_text(encoding="utf-8")
+        self.assertIn('name: "ONBOARDING_PROXIES_DE_CONFIANCA"\n                  value: "2"\n', texto)
         self.assertEqual(set(gerar.TROCADOS), {"./envoy/envoy.yaml", "./staging/Caddyfile"})
 
     def test_o_resolvedor_so_conhece_o_cluster(self):

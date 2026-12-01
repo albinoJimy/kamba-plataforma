@@ -22,6 +22,7 @@ items:
       labels:
         app.kubernetes.io/name: "chatwoot-worker"
     spec:
+      progressDeadlineSeconds: 1200
       replicas: 1
       revisionHistoryLimit: 3
       selector:
@@ -109,6 +110,9 @@ items:
                   name: "memoria-3"
                 - mountPath: "/run/kamba"
                   name: "segredos"
+                  readOnly: true
+                - mountPath: "/run/base-preparada"
+                  name: "base"
                   readOnly: true
           dnsPolicy: "None"
           enableServiceLinks: false

@@ -24,6 +24,7 @@ items:
       annotations:
         kamba/imagem: "services/agr/Dockerfile"
     spec:
+      progressDeadlineSeconds: 1200
       replicas: 2
       revisionHistoryLimit: 3
       selector:
@@ -99,6 +100,9 @@ items:
                   name: "memoria-0"
                 - mountPath: "/run/kamba"
                   name: "segredos"
+                  readOnly: true
+                - mountPath: "/run/base-preparada"
+                  name: "base"
                   readOnly: true
           dnsPolicy: "None"
           enableServiceLinks: false

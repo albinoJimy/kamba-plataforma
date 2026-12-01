@@ -5,9 +5,11 @@
 
 Antes de falar com o cluster: o ambiente tem de ser `staging`, dito no argumento **e**
 sem que os valores digam outro; os dados tem de ser sinteticos; o `--kubeconfig` e
-sempre explicito, e nunca o da maquina; cada imagem nossa tem de vir por *digest* do
+um ficheiro proprio, com o contexto pelo nome, e nunca o da maquina; cada imagem nossa tem de vir por *digest* do
 ficheiro que o comando das imagens escreve (KAM-271); e todas as variaveis que o compose
-exige tem de la estar. Qualquer falha recusa com 2, e nada se aplicou.
+exige tem de la estar. Qualquer falha recusa com 2, e nada se aplicou. A primeira coisa que se
+pede ao cluster e que diga que ambiente e (`kube-system/kamba-ambiente`, que a instalacao
+escreve, KAM-271): outro valor, ou nenhum, recusa antes de escrever.
 
 Depois, por esta ordem, e o primeiro que falha para tudo:
 
@@ -17,8 +19,9 @@ Depois, por esta ordem, e o primeiro que falha para tudo:
        um num `Job` ou dentro do Pod de quem guarda os dados;
     4. a marca `base-preparada`, e o resto da pilha.
 
-Um Pod que abre a base monta essa marca, e o cluster nao o arranca sem ela: um
-passo que falha apaga-a, e a falha vale tambem para quem aplicar os manifestos a mao.
+Um Pod que abre a base monta essa marca, e o cluster nao o arranca sem ela. Apaga-se antes do
+primeiro passo e so volta depois do ultimo: a falha vale tambem para quem aplicar os
+manifestos a mao, e para um Pod que reinicie entretanto.
 """
 
 from __future__ import annotations
@@ -61,6 +64,7 @@ class Falhou(RuntimeError):
 def argumentos(analisador: argparse.ArgumentParser) -> None:
     analisador.add_argument("--ambiente", required=True)
     analisador.add_argument("--kubeconfig", type=Path, required=True)
+    analisador.add_argument("--contexto", required=True, help="o contexto do ficheiro, pelo nome")
     analisador.add_argument("--env-file", type=Path, help="sem ele, os valores sao os do ambiente deste processo")
     analisador.add_argument("--imagens", type=Path, help=f"por omissao, {IMAGENS}")
     analisador.add_argument("--espera", type=int, default=900, help="segundos por cada servico a ficar pronto")
@@ -79,6 +83,33 @@ def exigir_staging(pedido: str, valores: dict[str, str]) -> None:
         raise Recusado("`KAMBA_DATA_CLASS` nao e `synthetic`: este ambiente nunca tem dados reais")
 
 
+def exigir_ficheiro_proprio(kubeconfig: Path) -> None:
+    """O acesso e um ficheiro dado para isto, e nunca o que esta maquina usa por omissao."""
+    if not kubeconfig.is_file():
+        raise Recusado("o ficheiro do --kubeconfig nao existe")
+    da_maquina = [Path.home() / ".kube" / "config"]
+    da_maquina += [Path(p) for p in os.environ.get("KUBECONFIG", "").split(os.pathsep) if p]
+    if kubeconfig.resolve() in [p.resolve() for p in da_maquina]:
+        raise Recusado("o --kubeconfig e o ficheiro desta maquina: da-se um proprio")
+
+
+#: Quanto um passo pode demorar. Acaba no cluster, e nao so aqui: um Alembic esquecido e a
+#: corrida seguinte eram dois ao mesmo tempo.
+TEMPO_DO_PASSO = 3600
+
+#: O que a instalacao (KAM-271) deixa no cluster, e que nenhum argumento diz por ela.
+IDENTIDADE = "kamba-ambiente"
+
+
+def exigir_cluster_de_staging(cluster: Cluster) -> None:
+    """A segunda trava: e o cluster que diz que ambiente e, e le-se antes de escrever."""
+    saida = cluster.exigir(
+        "get", "configmap", IDENTIDADE, "-n", "kube-system", "--ignore-not-found", "-o", "jsonpath={.data.ambiente}"
+    ).strip()
+    if saida != AMBIENTE:
+        raise Recusado(f"o cluster diz ser `{saida or 'nenhum'}` (kube-system/{IDENTIDADE}): so `{AMBIENTE}`")
+
+
 def ler_imagens(raiz: Path, caminho: Path | None, servicos: Iterable[fonte.Servico]) -> dict[str, str]:
     ficheiro = caminho or raiz / IMAGENS
     if not ficheiro.is_file():
@@ -87,6 +118,8 @@ def ler_imagens(raiz: Path, caminho: Path | None, servicos: Iterable[fonte.Servi
         dados = json.loads(ficheiro.read_text(encoding="utf-8"))
     except json.JSONDecodeError:
         raise Recusado(f"{ficheiro.name}: nao e JSON") from None
+    if not isinstance(dados, dict):
+        raise Recusado(f"{ficheiro.name}: nao e um objecto")
     for origem in sorted({s.dockerfile for s in servicos if s.dockerfile} | {DB}):
         if not isinstance(dados.get(origem), str) or not _POR_DIGEST.fullmatch(dados[origem]):
             raise Recusado(f"{ficheiro.name}: `{origem}` sem imagem por digest")
@@ -193,15 +226,14 @@ def completar(objecto: dict, imagens: dict[str, str], resolvedor: str, marcas: d
 class Cluster:
     """O `kubectl`, sempre com o ficheiro que lhe deram e o espaco desta pilha."""
 
-    def __init__(self, kubeconfig: Path, espera: int) -> None:
-        if not kubeconfig.is_file():
-            raise Recusado("o ficheiro do --kubeconfig nao existe")
+    def __init__(self, kubeconfig: Path, contexto: str, espera: int) -> None:
         self.kubeconfig = kubeconfig.resolve()
+        self.contexto = contexto
         self.espera = espera
 
     def correr(self, *args: str, entrada: str | None = None, tempo: float = 1800) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            ["kubectl", "--kubeconfig", str(self.kubeconfig), "-n", gerar.ESPACO, *args],
+            ["kubectl", "--kubeconfig", str(self.kubeconfig), "--context", self.contexto, "-n", gerar.ESPACO, *args],
             input=entrada, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=tempo,
         )
 
@@ -213,6 +245,13 @@ class Cluster:
         if r.returncode != 0:
             raise Falhou(f"kubectl {args[0]} saiu com {r.returncode}", r.stdout + r.stderr)
         return r.stdout
+
+    def tentar(self, *args: str) -> subprocess.CompletedProcess[str] | None:
+        """Para o que se faz mesmo depois de uma falha: nunca levanta."""
+        try:
+            return self.correr(*args)
+        except (subprocess.TimeoutExpired, OSError):
+            return None
 
     def aplicar(self, objectos: list[dict]) -> None:
         # Do lado do servidor: a outra forma guarda uma copia do Secret numa anotacao. E a
@@ -242,6 +281,7 @@ def trabalho(nome: str, imagem: str, comando: list[str], resolvedor: str, dono: 
         "spec": {
             # Um passo que falha para a preparacao: quem repete e quem a corre.
             "backoffLimit": 0,
+            "activeDeadlineSeconds": TEMPO_DO_PASSO,
             "template": {
                 "metadata": {"labels": gerar.etiquetas(nome, redes, False)},
                 "spec": {
@@ -326,24 +366,26 @@ class PilhaDoCluster:
         nome = f"passo-{self.feitos}"
         objecto = trabalho(nome, imagem, comando, self.resolvedor, dono, memoria, redes, recursos)
         # Um Job nao se altera: o da corrida anterior sai, e o mesmo passo corre outra vez.
-        self._cluster("delete", "job", nome, "--ignore-not-found", "--wait=true")
+        self._cluster("delete", "job", nome, "--ignore-not-found", "--cascade=foreground", "--wait=true")
         try:
             self.cluster.aplicar([_segredo(f"{nome}-segredos", segredos.conteudo(ambiente)), objecto])
             return self._esperar(nome)
         except Falhou as erro:
             raise self.passo.Falha(f"{erro}\n{self.sem_valores(erro.saida)[-1500:]}") from None
         finally:
-            self.cluster.correr("delete", "secret", f"{nome}-segredos", "--ignore-not-found")
+            saiu = self.cluster.tentar("delete", "secret", f"{nome}-segredos", "--ignore-not-found")
+            if saiu is None or saiu.returncode != 0:
+                print(f"k3s_staging: o Secret `{nome}-segredos` ficou no cluster: apague-o", file=sys.stderr)
 
-    def _esperar(self, nome: str, tempo: float = 3600) -> str:
+    def _esperar(self, nome: str, tempo: float = TEMPO_DO_PASSO + 60) -> str:
         fim = time.monotonic() + tempo
         while time.monotonic() < fim:
             estado = json.loads(self.cluster.exigir("get", "job", nome, "-o", "json")).get("status", {})
             if estado.get("succeeded"):
                 return self.cluster.exigir("logs", f"job/{nome}")
             if estado.get("failed"):
-                registo = self.cluster.correr("logs", f"job/{nome}")
-                raise Falhou("o trabalho falhou", registo.stdout + registo.stderr)
+                registo = self.cluster.tentar("logs", f"job/{nome}")
+                raise Falhou("o trabalho falhou", registo.stdout + registo.stderr if registo else "")
             time.sleep(self.intervalo)
         raise Falhou("o trabalho passou do tempo")
 
@@ -364,6 +406,18 @@ class PilhaDoCluster:
 # ------------------------------------------------------------------- correr
 
 
+def api_do_cluster(cluster: Cluster) -> dict:
+    """A saida do resolvedor, para os enderecos que a API tem agora."""
+    fatias = json.loads(cluster.exigir(
+        "get", "endpointslices", "-n", "default", "-l", "kubernetes.io/service-name=kubernetes", "-o", "json"
+    ))["items"]
+    enderecos = sorted({a for f in fatias for e in f["endpoints"] for a in e["addresses"] if ":" not in a})
+    portas = {p["port"] for f in fatias for p in f["ports"]}
+    if not enderecos or len(portas) != 1:
+        raise Falhou("a API do cluster nao diz onde esta")
+    return gerar.api_do_cluster(enderecos, portas.pop())
+
+
 def ler_valores(raiz: Path, ficheiro: Path | None) -> dict[str, str]:
     if ficheiro is None:
         return dict(os.environ)
@@ -376,6 +430,7 @@ def ler_valores(raiz: Path, ficheiro: Path | None) -> dict[str, str]:
 
 def correr(raiz: Path, opcoes: argparse.Namespace, cluster_de: Callable[..., Cluster] = Cluster) -> int:
     exigir_staging(opcoes.ambiente, dict(os.environ))
+    exigir_ficheiro_proprio(opcoes.kubeconfig)
     valores = ler_valores(raiz, opcoes.env_file)
     exigir_staging(opcoes.ambiente, valores)
     servicos = fonte.ler(raiz)
@@ -386,8 +441,9 @@ def correr(raiz: Path, opcoes: argparse.Namespace, cluster_de: Callable[..., Clu
     if divergentes:
         raise Recusado("os manifestos versionados nao sao os gerados: " + ", ".join(divergentes))
     objectos = lint.ler(raiz)
-    cluster = cluster_de(opcoes.kubeconfig, opcoes.espera)
+    cluster = cluster_de(opcoes.kubeconfig, opcoes.contexto, opcoes.espera)
     try:
+        exigir_cluster_de_staging(cluster)
         return _aplicar(raiz, cluster, objectos, servicos, imagens, textos, mapas, valores)
     except Falhou as erro:
         print(f"k3s_staging: {erro}", file=sys.stderr)
@@ -399,7 +455,7 @@ def _aplicar(raiz: Path, cluster: Cluster, objectos: lint.Objectos, servicos: di
     for ficheiro in ("00-espaco.yaml", "10-rede.yaml"):
         cluster.aplicar(objectos[ficheiro])
     cluster.aplicar([*mapas.values(), *(_segredo(f"{n}-segredos", t) for n, t in textos.items())])
-    cluster.aplicar(objectos["20-dns.yaml"])
+    cluster.aplicar([*objectos["20-dns.yaml"], api_do_cluster(cluster)])
     cluster.prontos([gerar.DNS])
     resolvedor = cluster.exigir("get", "service", gerar.DNS, "-o", "jsonpath={.spec.clusterIP}").strip()
     marcas = {
@@ -413,8 +469,10 @@ def _aplicar(raiz: Path, cluster: Cluster, objectos: lint.Objectos, servicos: di
     cluster.aplicar(dos(gerar.ESTADO))
     cluster.prontos(gerar.ESTADO)
     passo = preparar_staging(raiz)
+    # Antes do primeiro passo, e nao depois de um que falhe: assim, o que quer que corra mal
+    # daqui para a frente deixa a base por preparar, e nenhum Pod novo a abre.
+    cluster.exigir("delete", "configmap", gerar.MARCA, "--ignore-not-found")
     if passo.preparar(PilhaDoCluster(cluster, passo, valores, imagens, servicos, resolvedor)) != 0:
-        cluster.exigir("delete", "configmap", gerar.MARCA, "--ignore-not-found")
         return 1
     cluster.aplicar([_configuracao(gerar.MARCA, {"passos": " ".join(passo.PASSOS)})])
     resto = [n for n in servicos if n not in gerar.ESTADO]

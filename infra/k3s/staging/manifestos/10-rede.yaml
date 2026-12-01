@@ -207,7 +207,6 @@ items:
           app.kubernetes.io/name: "dns"
       policyTypes:
         - "Ingress"
-        - "Egress"
       ingress:
         - from:
             - podSelector: {}
@@ -215,10 +214,4 @@ items:
             - port: 1053
               protocol: "UDP"
             - port: 1053
-              protocol: "TCP"
-      egress:
-        - ports:
-            - port: 443
-              protocol: "TCP"
-            - port: 6443
               protocol: "TCP"

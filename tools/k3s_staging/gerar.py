@@ -38,6 +38,12 @@ REDE = "kamba/rede-"
 SAIDA = "kamba/saida"
 ORIGEM = "kamba/imagem"
 GATILHO = "base"
+#: Onde a marca se monta. **Tem de ser montada**: o kubelet nao espera por um volume que
+#: nenhum contentor usa.
+GATILHO_EM = "/run/base-preparada"
+#: O prazo de uma implantacao que nao progride. Maior do que a espera do `aplicar` (900 s): a
+#: omissao sao 600 s, que e o `start_period` do Chatwoot e do LiteLLM, sem o puxar da imagem.
+PRAZO = 1200
 
 PROXY = "proxy-saida"
 BORDA_SERVICO = "proxy-tls"
@@ -49,6 +55,9 @@ MARCA = "base-preparada"
 
 #: Os ficheiros que o compose monta e que o cluster troca por um proprio.
 TROCADOS = {"./envoy/envoy.yaml": ENVOY, "./staging/Caddyfile": BORDA}
+
+#: As redes que nao sao a Internet: o proxy de saida nao volta por elas para dentro.
+PRIVADAS = ("10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16")
 
 #: O que o manifesto diz diferente do compose, e porque. Mais nada.
 COMANDOS = {
@@ -228,7 +237,10 @@ def pod(raiz: Path, servico: fonte.Servico, sai: bool) -> dict:
     if servico.com_lancador:
         montar(montagem_dos_segredos(servico.nome))
     if espera_pela_base(servico):
-        volumes.append({"configMap": {"name": MARCA, "optional": False}, "name": GATILHO})
+        montar((
+            {"configMap": {"name": MARCA, "optional": False}, "name": GATILHO},
+            {"mountPath": GATILHO_EM, "name": GATILHO, "readOnly": True},
+        ))
 
     comando = [COMANDOS.get((servico.nome, x), x) for x in servico.comando or ()]
     ambiente = [
@@ -279,6 +291,7 @@ def implantacao(raiz: Path, servico: fonte.Servico, sai: bool) -> dict:
         "kind": "Deployment",
         "metadata": meta,
         "spec": {
+            "progressDeadlineSeconds": PRAZO,
             "replicas": servico.replicas,
             "revisionHistoryLimit": 3,
             "selector": {"matchLabels": {NOME: servico.nome}},
@@ -364,10 +377,9 @@ def politicas(redes: list[str]) -> list[dict]:
         _politica("proxy-sai", so_o_proxy, egress=[
             # Para fora, e nunca para uma rede privada: quem chega ao proxy nao volta para dentro.
             {"ports": _tcp(443), "to": [{"ipBlock": {
-                "cidr": "0.0.0.0/0",
-                "except": ["10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16",
-                           "172.16.0.0/12", "192.168.0.0/16"],
+                "cidr": "0.0.0.0/0", "except": list(PRIVADAS),
             }}]},
+            # O resolvedor do no pode estar em qualquer sitio: a 53 fica sem destino nomeado.
             {"ports": [{"port": 53, "protocol": p} for p in ("UDP", "TCP")]},
         ]),
         # A entrada do cluster e do KAM-271: o Traefik termina o TLS e fala em claro com a borda.
@@ -380,11 +392,18 @@ def politicas(redes: list[str]) -> list[dict]:
         }]),
         _politica("nomes", {"matchExpressions": [{"key": NOME, "operator": "NotIn", "values": [DNS, PROXY]}]},
                   egress=[{"ports": resolver, "to": [{"podSelector": so_o_dns}]}]),
-        # O resolvedor fala com a API do cluster, que depois da traducao e a 6443 de um no.
-        _politica("resolvedor", so_o_dns,
-                  ingress=[{"from": [{"podSelector": {}}], "ports": resolver}], egress=[{"ports": _tcp(443, 6443)}]),
+        # A saida dele, para a API do cluster e mais nada, poe-a o `aplicar`: os enderecos
+        # nao se versionam (`api_do_cluster`).
+        _politica("resolvedor", so_o_dns, ingress=[{"from": [{"podSelector": {}}], "ports": resolver}]),
     ]
     return objectos
+
+
+def api_do_cluster(enderecos: list[str], porta: int) -> dict:
+    """A unica saida do resolvedor. A porta e a de depois da traducao do endereco do servico."""
+    return _politica("resolvedor-api", {"matchLabels": {NOME: DNS}}, egress=[
+        {"ports": _tcp(porta), "to": [{"ipBlock": {"cidr": f"{e}/32"}} for e in enderecos]}
+    ])
 
 
 def resolvedor() -> list[dict]:
@@ -423,6 +442,7 @@ def resolvedor() -> list[dict]:
         {
             "apiVersion": "apps/v1", "kind": "Deployment", "metadata": meta,
             "spec": {
+                "progressDeadlineSeconds": PRAZO,
                 "replicas": 2,
                 "revisionHistoryLimit": 3,
                 "selector": {"matchLabels": {NOME: DNS}},
@@ -507,8 +527,9 @@ def compor_envoy(raiz: Path) -> str:
     return _CABECALHO_DO_ENVOY + "\nadmin:\n" + corpo
 
 
-#: O que a borda do cluster tem a mais do que a do compose: confia no cabecalho de quem
-#: lhe pode falar, que e so o Traefik (a politica `entrada`).
+#: O que a borda do cluster tem a mais do que a do compose: confia no cabecalho de quem lhe fala
+#: de uma rede privada. De fora so o Traefik la chega (a politica `entrada`); os servicos da
+#: rede `app` tambem, como no compose, e esses ja falam directamente com o `onboarding-web`.
 CONFIANCA = "\tservers {\n\t\ttrusted_proxies static private_ranges\n\t}\n"
 
 

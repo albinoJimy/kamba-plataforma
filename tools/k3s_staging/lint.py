@@ -7,25 +7,20 @@ desacordos, por extenso; a lista vazia e o conforme. Os canarios do
 
 from __future__ import annotations
 
+import collections
 import re
 from collections.abc import Iterator, Mapping
 from pathlib import Path, PurePosixPath
 
 from compose_prod import envoy
 from kamba_yaml import load_file
+from supply_chain import arvore_yaml
 from supply_chain import egress as egress_mod
 from supply_chain import imagens
 
 from . import fonte, gerar, yaml_estrito
 
 Objectos = dict[str, list[dict]]
-
-#: Os espacos e as etiquetas de fora com que se experimenta cada politica.
-TRAEFIK = ("kube-system", {gerar.NOME: "traefik"})
-ESTRANHO = ("kube-system", {gerar.NOME: "outro"})
-#: As portas com que se experimenta: as das regras, e uma que nenhuma nomeia.
-QUALQUER = 4321
-PORTAS = (QUALQUER, envoy.PORTA, 8443, 1053, 443, 53, 6443)
 
 
 class FormaDesconhecida(ValueError):
@@ -117,6 +112,7 @@ def _comuns(nome: str, implantacao: dict) -> list[str]:
         "sonda": "readinessProbe" in contentor,
         "memoria pedida e o limite": bool(limites.get("memory")) and pedidos.get("memory") == limites["memory"],
         "limite de cpu": bool(limites.get("cpu")),
+        "prazo": implantacao["spec"].get("progressDeadlineSeconds") == gerar.PRAZO,
         # O `kubelet` substitui `$(X)` num comando; nenhum nosso o usa.
         "sem $( no comando": not any("$(" in x for x in [*contentor.get("command", []), *contentor.get("args", [])]),
     }
@@ -155,6 +151,17 @@ def propriedades(objectos: Objectos, servicos: Mapping[str, fonte.Servico]) -> l
     return achados
 
 
+def _sonda_como(sonda: dict, servico: fonte.Servico) -> bool:
+    """O comando do compose no fim do da sonda, e os tempos dele."""
+    comando = sonda.get("exec", {}).get("command", [])
+    return (
+        set(sonda) == {"exec", "failureThreshold", "periodSeconds", "timeoutSeconds"}
+        and tuple(comando[len(comando) - len(servico.sonda):]) == servico.sonda
+        and (sonda["failureThreshold"], sonda["periodSeconds"], sonda["timeoutSeconds"])
+        == tuple(servico.sonda_tempos[k] for k in ("retries", "interval", "timeout"))
+    )
+
+
 def _como_no_compose(implantacao: dict, servico: fonte.Servico) -> list[str]:
     nome = servico.nome
     modelo = implantacao["spec"]["template"]
@@ -166,10 +173,13 @@ def _como_no_compose(implantacao: dict, servico: fonte.Servico) -> list[str]:
     esperado = {
         k: gerar.AMBIENTE[(nome, k)][1] if (nome, k) in gerar.AMBIENTE else v for k, v in servico.literais.items()
     }
-    volumes = {v["name"]: v for v in especificacao.get("volumes", [])}
+    # Uma montagem sem volume da um volume vazio, e o «uma montagem por volume» acusa-a.
+    volumes = collections.defaultdict(dict, {v["name"]: v for v in especificacao.get("volumes", [])})
     fontes = [x for f in volumes.get("segredos", {}).get("projected", {}).get("sources", []) for x in f.items()]
     marca = volumes.get(gerar.GATILHO, {}).get("configMap")
     montagens = contentor.get("volumeMounts", [])
+    por_volume = {m["name"]: m for m in montagens}
+    origens = {d: o for o, d, _ in servico.volumes}
     exigido = {
         "o compose endurece-o": servico.so_de_leitura and servico.sem_novos_privilegios and servico.retira == ("ALL",),
         "a imagem": contentor.get("image") == servico.imagem
@@ -187,8 +197,21 @@ def _como_no_compose(implantacao: dict, servico: fonte.Servico) -> list[str]:
             fontes == [("secret", {"name": f"{nome}-segredos"}), ("configMap", {"name": "lancador"})]
             if servico.com_lancador else "segredos" not in volumes
         ),
-        "a espera pela base": marca == (
-            {"name": gerar.MARCA, "optional": False} if gerar.espera_pela_base(servico) else None
+        # O volume **e** a montagem: um volume que ninguem monta nao trava o Pod.
+        "a espera pela base": (marca, por_volume.get(gerar.GATILHO)) == (
+            ({"name": gerar.MARCA, "optional": False},
+             {"mountPath": gerar.GATILHO_EM, "name": gerar.GATILHO, "readOnly": True})
+            if gerar.espera_pela_base(servico) else (None, None)
+        ),
+        "a montagem dos segredos": por_volume.get("segredos") == (
+            {"mountPath": "/run/kamba", "name": "segredos", "readOnly": True} if servico.com_lancador else None
+        ) and volumes.get("segredos", {}).get("projected", {}).get("defaultMode", 0o440) == 0o440,
+        "o contexto do Pod": especificacao.get("securityContext") == {
+            "fsGroup": servico.gid, "runAsNonRoot": True, "seccompProfile": {"type": "RuntimeDefault"},
+        } | ({"supplementalGroups": list(servico.grupos)} if servico.grupos else {}),
+        "a sonda": _sonda_como(contentor.get("readinessProbe", {}), servico),
+        "os pedidos de volume": all(
+            v["persistentVolumeClaim"]["claimName"] == n for n, v in volumes.items() if "persistentVolumeClaim" in v
         ),
         "as redes": {x.removeprefix(gerar.REDE) for x in modelo["metadata"]["labels"] if x.startswith(gerar.REDE)}
         == (set() if nome == gerar.PROXY else set(servico.redes) - {"edge"}),
@@ -202,13 +225,36 @@ def _como_no_compose(implantacao: dict, servico: fonte.Servico) -> list[str]:
             for m in montagens if "persistentVolumeClaim" in volumes[m["name"]]
         } == {(o, d, r) for o, d, r in servico.volumes if not o.startswith(".")},
         "os ficheiros": {
-            (m["mountPath"], m.get("readOnly", False)) for m in montagens if "configMap" in volumes[m["name"]]
+            (m["mountPath"], m.get("readOnly", False))
+            for m in montagens if "configMap" in volumes[m["name"]] and m["name"] != gerar.GATILHO
         } == {(d, True) for o, d, _ in servico.volumes if o.startswith(".")},
+        "uma montagem por volume": len(por_volume) == len(montagens)
+        and set(por_volume) == {v["name"] for v in especificacao.get("volumes", [])},
+        "um ficheiro so": all(
+            PurePosixPath(origens.get(m["mountPath"], "")).name == m["subPath"] for m in montagens if "subPath" in m
+        ),
     }
     return [f"{nome}: nao e como no compose: {o_que}" for o_que, certo in exigido.items() if not certo]
 
 
 # -------------------------------------------------------------- os caminhos
+
+Porta = tuple[int, str]
+#: Um lado de uma ligacao: (espaco, etiquetas), ou `None` para o mundo la fora.
+Lado = tuple[str, Mapping[str, str]] | None
+FORA: dict[str, Lado] = {
+    "mundo": None,
+    "traefik": ("kube-system", {gerar.NOME: "traefik"}),
+    "kube-system": ("kube-system", {gerar.NOME: "outro"}),
+    "default": ("default", {gerar.NOME: "traefik"}),
+}
+#: Um Pod deste espaco que ninguem previu: so ele mostra que o resto esta negado.
+IMPREVISTO = "imprevisto"
+#: Os passos da base, com as etiquetas que o `aplicar` lhes da.
+PASSOS = {"passo na base": ("data",), "passo num servico": ("app", "data")}
+#: Uma porta que nenhuma politica nomeia, e os protocolos que uma pode deixar passar.
+QUALQUER = 4321
+PROTOCOLOS = ("TCP", "UDP", "SCTP")
 
 
 def _casa(selector: dict, rotulos: Mapping[str, str]) -> bool:
@@ -222,19 +268,13 @@ def _casa(selector: dict, rotulos: Mapping[str, str]) -> bool:
     return all(rotulos.get(k) == v for k, v in selector.get("matchLabels", {}).items())
 
 
-def _porta(regra: dict, porta: int, protocolo: str) -> bool:
+def _portas(regra: dict, universo: frozenset[Porta]) -> frozenset[Porta]:
     if "ports" not in regra:
-        return True
+        return universo
     for p in regra["ports"]:
-        if set(p) != {"port", "protocol"}:
-            raise FormaDesconhecida(f"porta: {sorted(p)}")
-    return any(p["port"] == porta and p["protocol"] == protocolo for p in regra["ports"])
-
-
-#: Um lado de uma ligacao: (espaco, etiquetas), ou `None` para o mundo la fora.
-Lado = tuple[str, Mapping[str, str]] | None
-#: Os Pods e os servicos vivem em redes privadas: um bloco que as exceptua e so o mundo.
-PRIVADAS = frozenset({"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"})
+        if set(p) != {"port", "protocol"} or type(p["port"]) is not int or p["protocol"] not in PROTOCOLOS:
+            raise FormaDesconhecida(f"porta: {p}")
+    return frozenset((p["port"], p["protocol"]) for p in regra["ports"])
 
 
 def _e_o_par(regra: dict, chave: str, outro: Lado) -> bool:
@@ -243,10 +283,13 @@ def _e_o_par(regra: dict, chave: str, outro: Lado) -> bool:
     if chave not in regra:
         return True
     for par in regra[chave]:
-        if set(par) - {"podSelector", "namespaceSelector", "ipBlock"}:
+        if not par or set(par) - {"podSelector", "namespaceSelector", "ipBlock"}:
             raise FormaDesconhecida(f"par: {sorted(par)}")
         if "ipBlock" in par:
-            if outro is None or PRIVADAS - set(par["ipBlock"].get("except", [])):
+            # Um so bloco se sabe ler: a Internet sem as redes privadas, onde os Pods vivem.
+            if par != {"ipBlock": {"cidr": "0.0.0.0/0", "except": list(gerar.PRIVADAS)}}:
+                raise FormaDesconhecida(f"bloco de enderecos: {par['ipBlock']}")
+            if outro is None:
                 return True
             continue
         if outro is None:
@@ -261,45 +304,61 @@ def _e_o_par(regra: dict, chave: str, outro: Lado) -> bool:
     return False
 
 
-def _deixa(politicas: list[dict], sai: bool, eu: Mapping[str, str], outro: Lado, porta: int, protocolo: str) -> bool:
+def _deixa(
+    politicas: list[dict], sai: bool, eu: Mapping[str, str], outro: Lado, universo: frozenset[Porta]
+) -> frozenset[Porta]:
     tipo, regra_de, par = ("Egress", "egress", "to") if sai else ("Ingress", "ingress", "from")
-    minhas = [p["spec"] for p in politicas if tipo in p["spec"]["policyTypes"] and _casa(p["spec"]["podSelector"], eu)]
+    minhas = [p for p in politicas if tipo in p["policyTypes"] and _casa(p["podSelector"], eu)]
     if not minhas:
-        return True
-    return any(
-        _porta(regra, porta, protocolo) and _e_o_par(regra, par, outro) for m in minhas for regra in m.get(regra_de, [])
-    )
+        return universo
+    abertas: frozenset[Porta] = frozenset()
+    for politica in minhas:
+        for regra in politica.get(regra_de, []):
+            if _e_o_par(regra, par, outro):
+                abertas |= _portas(regra, universo)
+    return abertas
 
 
 Caminho = tuple[str, str, int, str]
-#: Um Pod deste espaco que ninguem previu: so ele mostra que o resto esta negado.
-IMPREVISTO = "imprevisto"
-FORA: dict[str, Lado] = {"mundo": None, "traefik": TRAEFIK, "estranho": ESTRANHO}
+
+
+def _politicas(objectos: Objectos) -> list[dict]:
+    especificacoes = [o["spec"] for o in do_tipo(objectos, "NetworkPolicy")]
+    for e in especificacoes:
+        if set(e) - {"podSelector", "policyTypes", "ingress", "egress"}:
+            raise FormaDesconhecida(f"politica: {sorted(e)}")
+    return especificacoes
+
+
+def universo(objectos: Objectos) -> frozenset[Porta]:
+    """As portas que as politicas versionadas nomeiam, e uma que nenhuma nomeia."""
+    nomeadas = {
+        p["port"] for e in _politicas(objectos) for k in ("ingress", "egress") for r in e.get(k, [])
+        for p in r.get("ports", []) if type(p.get("port")) is int
+    }
+    return frozenset((p, x) for p in nomeadas | {QUALQUER} for x in PROTOCOLOS)
 
 
 def caminhos(objectos: Objectos) -> set[Caminho]:
     """Quem chega a quem, e a que porta, pelo que as politicas versionadas dizem."""
-    politicas = list(do_tipo(objectos, "NetworkPolicy"))
+    politicas = _politicas(objectos)
+    portas = universo(objectos)
     pods = {n: i["spec"]["template"]["metadata"]["labels"] for n, i in implantacoes(objectos).items()}
     pods[IMPREVISTO] = {gerar.NOME: IMPREVISTO}
-    resultado: set[Caminho] = set()
-    for porta in PORTAS:
-        for protocolo in ("TCP", "UDP"):
-            for a, ra in pods.items():
-                for b, rb in pods.items():
-                    if a != b and _deixa(politicas, True, ra, (gerar.ESPACO, rb), porta, protocolo) and _deixa(
-                        politicas, False, rb, (gerar.ESPACO, ra), porta, protocolo
-                    ):
-                        resultado.add((a, b, porta, protocolo))
-                for nome, lado in FORA.items():
-                    if _deixa(politicas, True, ra, lado, porta, protocolo):
-                        resultado.add((a, nome, porta, protocolo))
-                    if _deixa(politicas, False, ra, lado, porta, protocolo):
-                        resultado.add((nome, a, porta, protocolo))
-    return resultado
+    pods |= {n: gerar.etiquetas("passo-1", redes_, False) for n, redes_ in PASSOS.items()}
+    lados: dict[str, Lado] = {n: (gerar.ESPACO, r) for n, r in pods.items()} | FORA
+    sai = {(a, b): _deixa(politicas, True, pods[a], lados[b], portas) for a in pods for b in lados if a != b}
+    entra = {(a, b): _deixa(politicas, False, pods[b], lados[a], portas) for a in lados for b in pods if a != b}
+    return {
+        (a, b, *porta)
+        for a, b in sai.keys() | entra.keys()
+        for porta in sai.get((a, b), portas) & entra.get((a, b), portas)
+    }
 
 
-def caminhos_do_compose(servicos: Mapping[str, fonte.Servico], saem: set[str]) -> set[Caminho]:
+def caminhos_do_compose(
+    servicos: Mapping[str, fonte.Servico], saem: set[str], portas: frozenset[Porta]
+) -> set[Caminho]:
     """O que as redes do compose deixam, com as quatro diferencas fechadas.
 
     1. o `proxy-saida` so recebe de quem tem destinos na lista dele, e so na porta dele;
@@ -308,25 +367,25 @@ def caminhos_do_compose(servicos: Mapping[str, fonte.Servico], saem: set[str]) -
        e nao fala com ele;
     3. o resolvedor de nomes, que no compose e do Docker;
     4. a entrada da borda vem so do Traefik, em vez de uma porta publicada.
+
+    Um passo da base fala com as redes do servico que o leva, e nunca sai.
     """
     dentro = {n: set(s.redes) - {"edge"} for n, s in servicos.items() if n != gerar.PROXY}
+    dentro |= {n: set(r) for n, r in PASSOS.items()}
     resultado: set[Caminho] = {
-        (a, b, p, x)
-        for a in dentro for b in dentro if a != b and dentro[a] & dentro[b] for p in PORTAS for x in ("TCP", "UDP")
+        (a, b, *p) for a in dentro for b in dentro if a != b and dentro[a] & dentro[b] for p in portas
     }
     resultado |= {(n, gerar.PROXY, envoy.PORTA, "TCP") for n in saem & set(servicos)}
     resultado |= {("traefik", gerar.BORDA_SERVICO, 8443, "TCP"), (gerar.PROXY, "mundo", 443, "TCP")}
     for x in ("TCP", "UDP"):
         resultado |= {(n, gerar.DNS, 1053, x) for n in (*dentro, IMPREVISTO)}
-        # So o proxy resolve nomes de fora, no resolvedor do no.
+        # So o proxy resolve nomes de fora, no resolvedor do no, que nao se sabe onde esta.
         resultado |= {(gerar.PROXY, o, 53, x) for o in FORA}
-    # A API do cluster: a politica nao sabe nomear o no, e fecha pela porta.
-    resultado |= {(gerar.DNS, o, p, "TCP") for o in FORA for p in (443, 6443)}
     return resultado
 
 
 def redes(objectos: Objectos, servicos: Mapping[str, fonte.Servico], saem: set[str]) -> list[str]:
-    real, esperado = caminhos(objectos), caminhos_do_compose(servicos, saem)
+    real, esperado = caminhos(objectos), caminhos_do_compose(servicos, saem, universo(objectos))
 
     def dizer(c: Caminho) -> str:
         return f"{c[0]} -> {c[1]}:{c[2]}/{c[3]}"
@@ -371,20 +430,55 @@ def proprios(raiz: Path) -> set[str]:
 
 
 def refere(compose: str, ficheiros: set[str]) -> list[str]:
-    """As linhas, fora dos comentarios, em que o compose nomeia um ficheiro, ou uma pasta dele."""
+    """Onde o compose nomeia um ficheiro destes, ou monta uma pasta que os traz.
+
+    Duas leituras: a do texto, fora dos comentarios, que apanha qualquer chave; e a dos
+    volumes, que apanha a pasta-mae (`./`, `..`) e recusa uma origem com uma omissao, porque
+    essa so se sabe na maquina de quem a corre.
+    """
     pastas = {str(p) for f in ficheiros for p in PurePosixPath(f).parents if len(p.parts) >= 2}
-    # Estas duas tem tambem o que e de todos os ambientes.
+    # Estas duas tem tambem o que e de todos os ambientes: nomea-las nao chega, monta-las sim.
     alvos = {x.lower() for x in ficheiros | pastas} - {"infra/compose", "infra/envs"}
     achados = []
     for linha in compose.splitlines():
         if linha.lstrip().startswith("#"):
             continue
         for palavra in re.findall(r"[\w./-]+", linha.lower()):
-            caminho = gerar.relativo(palavra) if not palavra.startswith("/") else palavra
+            # `${X:-.}/staging/x`: o que se segue a chaveta le-se como se fosse daqui.
+            caminho = gerar.relativo(palavra.lstrip("/")) if "}/" in linha else (
+                gerar.relativo(palavra) if not palavra.startswith("/") else palavra
+            )
             if caminho in alvos or any(caminho.endswith("/" + a) for a in alvos):
                 achados.append(linha.strip())
                 break
-    return achados
+    return achados + [f"volume: {o}" for o in _origens(compose) if _traz(o, ficheiros)]
+
+
+def _origens(compose: str) -> list[str]:
+    documento = arvore_yaml.ler(compose)
+    topo = documento.mapa(documento.raiz)
+    origens = []
+    for no in documento.mapa(topo["services"]).values() if "services" in topo else ():
+        volumes = documento.mapa(no).get("volumes")
+        for item in documento.resolver(volumes).filhos if volumes is not None else ():
+            item = documento.resolver(item)
+            if item.filhos:
+                origens.append(documento.mapa(item)["source"].texto())
+            else:
+                # A origem acaba no primeiro `:` fora de uma chaveta.
+                origens.append(re.match(r"(?:\$\{[^}]*\}|[^:])+", item.texto())[0])
+    return origens
+
+
+def _traz(origem: str, ficheiros: set[str]) -> bool:
+    if "${" in origem:
+        return re.fullmatch(r"\$\{\w+:\?[^}]*\}(/[\w.-]+)+", origem) is None or "/.." in origem
+    if origem in ("/", "~"):
+        return True
+    if not origem.startswith((".", "/", "~")):
+        return False
+    caminho = PurePosixPath(gerar.relativo(origem)) if origem.startswith(".") else PurePosixPath(origem)
+    return any(caminho == PurePosixPath(f) or caminho in PurePosixPath(f).parents for f in ficheiros)
 
 
 # ----------------------------------------------------------------- o todo
