@@ -83,7 +83,7 @@ items:
                   memory: "1280Mi"
                 requests:
                   cpu: "200m"
-                  memory: "1280Mi"
+                  memory: "640Mi"
               securityContext:
                 allowPrivilegeEscalation: false
                 capabilities:

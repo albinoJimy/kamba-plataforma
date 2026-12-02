@@ -4005,7 +4005,9 @@ contagens, e nenhum valor.
 - **Os segredos por ficheiro, com o lançador de `prod`** (linha (c), B). Um `Secret` por serviço.
 - **A marca `base-preparada`** monta-se em cada Pod que abre a base; sem ela, o cluster não o arranca.
 - **A segunda trava** é uma marca que a instalação escreve no cluster, e o `--kubeconfig` nunca é o da máquina.
-- **O pedido de memória é o limite**, e o de CPU um décimo do limite (*proposta*).
+- **O pedido de memória é metade do limite**, e o de CPU um décimo (*proposta*); o limite é o do *compose*. Da
+  coordenação, a 2026-12-02: o primeiro nó tem 23 GiB e a pilha soma 22,6 GiB de limites, pelo que com o pedido igual
+  ao limite ficavam Pods por arrancar. Com os três nós do ADR-L013, volta a ser o limite.
 
 #### O que a medição encontrou
 

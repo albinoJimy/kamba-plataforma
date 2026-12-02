@@ -77,7 +77,10 @@ class TestPropriedades(unittest.TestCase):
             "falta sem root": lambda c, p: contexto(c, "runAsUser", 0),
             "falta seccomp": lambda c, p: contexto(c, "seccompProfile"),
             "falta sem contexto a mais": lambda c, p: contexto(c, "privileged", True),
-            "falta memoria pedida e o limite": lambda c, p: c["resources"]["limits"].pop("memory"),
+            "falta memoria pedida e metade do limite": lambda c, p: c["resources"]["limits"].pop("memory"),
+            "falta memoria pedida e metade do limite ": lambda c, p: c["resources"]["requests"].update(
+                memory=c["resources"]["limits"]["memory"]
+            ),
             "falta limite de cpu": lambda c, p: c["resources"]["limits"].pop("cpu"),
             "falta prazo": lambda c, p: None,
             "falta sonda": lambda c, p: c.pop("readinessProbe"),
@@ -98,7 +101,7 @@ class TestPropriedades(unittest.TestCase):
                 if achado == "falta prazo":
                     del por_nome[nome]["spec"]["progressDeadlineSeconds"]
                 with self.subTest(nome, achado=achado):
-                    self.exige(objectos, f"{nome}: {achado}")
+                    self.exige(objectos, f"{nome}: {achado.strip()}")
 
     def test_canario_do_que_o_compose_diz(self):
         mutacoes = {

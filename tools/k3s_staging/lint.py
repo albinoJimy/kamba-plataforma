@@ -110,7 +110,8 @@ def _comuns(nome: str, implantacao: dict) -> list[str]:
         "sem porta do no": all(set(p) <= {"containerPort", "name"} for p in contentor.get("ports", [])),
         "sem ligacoes por ambiente": especificacao.get("enableServiceLinks") is False,
         "sonda": "readinessProbe" in contentor,
-        "memoria pedida e o limite": bool(limites.get("memory")) and pedidos.get("memory") == limites["memory"],
+        "memoria pedida e metade do limite": bool(re.fullmatch(r"\d+Mi", limites.get("memory", "")))
+        and pedidos.get("memory") == f"{gerar.pedido_de_memoria(int(limites['memory'][:-2]))}Mi",
         "limite de cpu": bool(limites.get("cpu")),
         "prazo": implantacao["spec"].get("progressDeadlineSeconds") == gerar.PRAZO,
         # O `kubelet` substitui `$(X)` num comando; nenhum nosso o usa.

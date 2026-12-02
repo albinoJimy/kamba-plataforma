@@ -125,13 +125,23 @@ def do_pod(gid: int) -> dict:
     return {"fsGroup": gid, "runAsNonRoot": True, "seccompProfile": {"type": "RuntimeDefault"}}
 
 
+def pedido_de_memoria(memoria_mib: int) -> int:
+    """Metade do limite, arredondada para cima.
+
+    Decisao reversivel da coordenacao (2026-12-02): o primeiro no tem 23 GiB, e a pilha pede
+    22,6 GiB de limites; com o pedido igual ao limite, o escalonador deixava Pods por
+    arrancar. O limite fica o do compose, e e ele que corta. Com os tres nos do ADR-L013
+    volta-se a pedir o limite.
+    """
+    return -(-memoria_mib // 2)
+
+
 def recursos(memoria_mib: int, cpus: str) -> dict:
-    # O pedido de memoria e o limite: o no nao promete memoria que nao tem. O do CPU
-    # e um decimo (*proposta*): o `cpus` do compose e um tecto e nao uma reserva.
+    # O do CPU e um decimo (*proposta*): o `cpus` do compose e um tecto e nao uma reserva.
     mili = round(float(cpus) * 1000)
     return {
         "limits": {"cpu": f"{mili}m", "memory": f"{memoria_mib}Mi"},
-        "requests": {"cpu": f"{max(mili // 10, 10)}m", "memory": f"{memoria_mib}Mi"},
+        "requests": {"cpu": f"{max(mili // 10, 10)}m", "memory": f"{pedido_de_memoria(memoria_mib)}Mi"},
     }
 
 
