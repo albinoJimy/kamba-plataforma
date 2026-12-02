@@ -139,18 +139,25 @@ def exigidas_em_prod(raiz: Path) -> set[tuple[str, str]]:
     }
 
 
-def exigir_valores_no_cluster(cluster: Cluster, classificacao: valores_mod.Classificacao) -> None:
-    """As chaves que os moldes leem, todas no Secret. Le os nomes, e nunca um valor."""
-    nomes_ = cluster.exigir(
-        "get", "secret", valores_mod.SEGREDO, "--ignore-not-found",
-        "-o", "go-template={{range $k, $v := .data}}{{$k}} {{end}}",
-    ).split()
+def exigir_valores_no_cluster(cluster: Cluster, classificacao: valores_mod.Classificacao) -> str:
+    """As chaves que os moldes leem, todas no Secret, e a versao dos valores.
+
+    **Nunca le o Secret**: mesmo com um modelo que so imprime os nomes, a API devolve o objecto
+    inteiro ao `kubectl` desta maquina (achado da revisao do KAM-294). Le o ConfigMap que o guiao
+    escreve ao lado, com os nomes e a versao.
+    """
+    lido = cluster.exigir(
+        "get", "configmap", valores_mod.NOMES, "--ignore-not-found", "-o", "jsonpath={.data.nomes}|{.data.versao}",
+    ).strip()
+    nomes_texto, _, versao = lido.partition("|")
+    nomes_ = nomes_texto.split()
     em_falta = sorted(set(classificacao.base) - set(nomes_))
     if em_falta:
         raise Recusado(
             f"o Secret `{valores_mod.SEGREDO}` nao tem {len(em_falta)} chave(s): corra antes o comando `segredos` "
             "no no (" + ", ".join(em_falta[:5]) + ("..." if len(em_falta) > 5 else "") + ")"
         )
+    return versao
 
 
 _TOKEN = re.compile(r"[A-Za-z0-9+/=_-]{20,}")
@@ -379,7 +386,7 @@ class PilhaDoCluster:
             raise self.passo.Falha("o passo pede o que nenhum molde le: " + ", ".join(sem_origem))
         lidas = sorted(n for n in pedidas if n in base)
         linhas = [f"IFS= read -r {n} < {valores_mod.PASTA}/{n} || :" for n in lidas]
-        linhas += [f'{n}="{self.valores[n]}"' for n in pedidas if n in self.valores]
+        linhas += [f'{n}="{valores_mod._aspas(self.valores[n])}"' for n in pedidas if n in self.valores]
         linhas += [f'{n}="${{{n}:?}}"' for n in lidas] + ['KAMBA_DB_HOST="postgres"', 'KAMBA_DB_PORT="5432"']
         uid = segredos.UID_POR_NOME["nobody"]
         return self._trabalho(
@@ -422,9 +429,9 @@ class PilhaDoCluster:
         while time.monotonic() < fim:
             estado = json.loads(self.cluster.exigir("get", "job", nome, "-o", "json")).get("status", {})
             if estado.get("succeeded"):
-                return self.cluster.exigir("logs", f"job/{nome}")
+                return self.cluster.exigir("logs", f"job/{nome}", "-c", nome)
             if estado.get("failed"):
-                registo = self.cluster.tentar("logs", f"job/{nome}")
+                registo = self.cluster.tentar("logs", f"job/{nome}", "-c", nome)
                 raise Falhou("o trabalho falhou", registo.stdout + registo.stderr if registo else "")
             time.sleep(self.intervalo)
         raise Falhou("o trabalho passou do tempo")
@@ -457,6 +464,9 @@ def correr(raiz: Path, opcoes: argparse.Namespace, cluster_de: Callable[..., Clu
     exigir_ficheiro_proprio(opcoes.kubeconfig)
     configuracao = valores_mod.Configuracao(raiz, opcoes.configuracao)
     exigir_staging(opcoes.ambiente, configuracao.valores)
+    if configuracao.valores != valores_mod.Configuracao(raiz).valores and not getattr(opcoes, "ensaio", False):
+        # Os moldes dos servicos levam os literais da versionada: outra so os passos a veriam.
+        raise Recusado("a --configuracao tem outros valores do que a versionada: os moldes nao os veriam")
     servicos = fonte.ler(raiz)
     classificacao = valores_mod.Classificacao(raiz, servicos, configuracao)
     imagens = ler_imagens(raiz, opcoes.imagens, servicos.values())
@@ -468,15 +478,16 @@ def correr(raiz: Path, opcoes: argparse.Namespace, cluster_de: Callable[..., Clu
     cluster = cluster_de(opcoes.kubeconfig, opcoes.contexto, opcoes.espera)
     try:
         exigir_cluster_de_staging(cluster)
-        exigir_valores_no_cluster(cluster, classificacao)
-        return _aplicar(raiz, cluster, objectos, servicos, imagens, mapas, classificacao)
+        versao = exigir_valores_no_cluster(cluster, classificacao)
+        return _aplicar(raiz, cluster, objectos, servicos, imagens, mapas, classificacao, versao)
     except Falhou as erro:
         print(f"k3s_staging: {erro}", file=sys.stderr)
         return 1
 
 
 def _aplicar(raiz: Path, cluster: Cluster, objectos: lint.Objectos, servicos: dict[str, fonte.Servico],
-             imagens: dict[str, str], mapas: dict[str, dict], classificacao: valores_mod.Classificacao) -> int:
+             imagens: dict[str, str], mapas: dict[str, dict], classificacao: valores_mod.Classificacao,
+             versao: str = "") -> int:
     for ficheiro in ("00-espaco.yaml", "10-rede.yaml"):
         cluster.aplicar(objectos[ficheiro])
     cluster.aplicar(list(mapas.values()))
@@ -485,7 +496,11 @@ def _aplicar(raiz: Path, cluster: Cluster, objectos: lint.Objectos, servicos: di
     resolvedor = cluster.exigir("get", "service", gerar.DNS, "-o", "jsonpath={.spec.clusterIP}").strip()
     moldes = {o["metadata"]["name"]: o["data"] for f in objectos.values() for o in f if o["kind"] == "ConfigMap"}
     marcas = {
-        n: resumo(moldes.get(f"{n}-segredos"), mapas["lancador"]["data"], mapas.get(f"{n}-ficheiros", {}).get("data"))
+        # A versao dos valores entra no resumo de quem le o Secret: um valor que muda troca os Pods.
+        n: resumo(
+            moldes.get(f"{n}-segredos"), mapas["lancador"]["data"], mapas.get(f"{n}-ficheiros", {}).get("data"),
+            versao if servicos[n].com_lancador else "",
+        )
         for n in servicos
     }
 

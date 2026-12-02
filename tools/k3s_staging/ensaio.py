@@ -206,7 +206,7 @@ class Medida:
     def preparar(self, configuracao: Path | None = None) -> int:
         opcoes = argparse.Namespace(
             ambiente="staging", kubeconfig=self.cluster.kubeconfig, contexto="default",
-            configuracao=configuracao or self.configuracao, imagens=self.imagens,
+            configuracao=configuracao or self.configuracao, imagens=self.imagens, ensaio=True,
             espera=600,
         )
         return aplicar.correr(RAIZ, opcoes, cluster_de=lambda *_: self.cluster)
@@ -233,7 +233,8 @@ class Medida:
         volume, o estado de uma implantacao), e isso nao e o `aplicar` a aplicar nada de novo.
         Uma aplicacao que nao muda nada nao escreve, e a hora fica.
         """
-        tipos = "deployments,services,configmaps,secrets,networkpolicies,persistentvolumeclaims,serviceaccounts"
+        # Sem `secrets`: pedi-los traz os valores para esta maquina (achado da revisao do KAM-294).
+        tipos = "deployments,services,configmaps,networkpolicies,persistentvolumeclaims,serviceaccounts"
         resultado = {}
         # Sem `--show-managed-fields` o `kubectl` nao devolve quem escreveu, e a medida ficava vazia.
         for o in self.objecto(tipos, "--show-managed-fields")["items"]:
@@ -429,6 +430,13 @@ def _correr(opcoes: argparse.Namespace, pasta: Path) -> int:
     sem_identidade = medida.preparar_recusado()
     k3s("kubectl", "-n", "kube-system", "create", "configmap", aplicar.IDENTIDADE, "--from-literal=ambiente=staging")
     medida.relatorio["sem a identidade do cluster"] = sem_identidade
+    # A entrada que a instalacao escreve (KAM-271), com um nome que nao existe: o guiao le dela
+    # o endereco publico do Chatwoot.
+    aplicar.Cluster.aplicar(cluster, [gerar.espaco(), {
+        "apiVersion": "networking.k8s.io/v1", "kind": "Ingress",
+        "metadata": {"name": "entrada", "namespace": gerar.ESPACO},
+        "spec": {"rules": [{"host": "kamba-staging.invalid"}]},
+    }])
     medida.relatorio["segredos no no"] = segredos_no_no()
     aplicar.Cluster.aplicar(cluster, [gerar.espaco()])
     for passo in (

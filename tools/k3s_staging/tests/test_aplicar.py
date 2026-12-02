@@ -41,6 +41,7 @@ class Falso(aplicar.Cluster):
         self.baldes = "  kamba-staging\n"
         #: As chaves que o Secret dos valores tem no cluster: os nomes, e nunca um valor.
         self.chaves = sorted(CLASSIFICACAO.base)
+        self.versao = "1"
 
     def correr(self, *args: str, entrada: str | None = None, tempo: float = 0):
         self.pedidos.append(args)
@@ -55,10 +56,12 @@ class Falso(aplicar.Cluster):
             saida = json.dumps({"status": {"failed": 1} if mau else {"succeeded": 1}})
         elif args[:2] == ("get", "service"):
             saida = "192.0.2.53"
+        elif args[:3] == ("get", "configmap", valores.NOMES):
+            saida = " ".join(self.chaves) + "|" + self.versao
         elif args[:2] == ("get", "configmap"):
             saida = self.ambiente
         elif args[:2] == ("get", "secret"):
-            saida = " ".join(self.chaves)
+            raise AssertionError("o comando leu o Secret dos valores")
         elif args[:2] == ("get", "endpointslices"):
             fatia = {"endpoints": [{"addresses": ["192.0.2.9"]}], "ports": [{"port": 6443}]}
             saida = json.dumps({"items": [fatia]})
@@ -228,10 +231,8 @@ class TestAplicar(Ensaio):
         cluster = Falso()
         self.aplicar(cluster)
         self.assertEqual(self.nomes(cluster, "Secret"), [])
-        self.assertEqual([p for p in cluster.pedidos if p[:2] == ("get", "secret")], [
-            ("get", "secret", valores.SEGREDO, "--ignore-not-found",
-             "-o", "go-template={{range $k, $v := .data}}{{$k}} {{end}}"),
-        ])
+        # O Secret nem se le: a API devolvia-o inteiro, valores incluidos, ao `kubectl` daqui.
+        self.assertEqual([p for p in cluster.pedidos if "secret" in p or "secrets" in p], [])
         moldes = {o["metadata"]["name"]: o["data"]["segredos.env"]
                   for o in cluster.aplicados if o["kind"] == "ConfigMap" and o["metadata"]["name"].endswith("-segredos")}
         self.assertIn("gwy-segredos", moldes)
@@ -372,6 +373,23 @@ class TestAplicar(Ensaio):
             pilha.exigir(pilha.compose("stop", "postgres"))
         with self.assertRaises(PASSO.Falha):
             pilha.na_base(("NINGUEM_A_LE",), "x")
+
+    def test_um_valor_que_muda_troca_o_pod_que_o_le(self):
+        def anotacoes(versao: str) -> dict[str, str]:
+            cluster = Falso()
+            cluster.versao = versao
+            self.aplicar(cluster)
+            return {o["metadata"]["name"]: o["spec"]["template"]["metadata"]["annotations"]["kamba/resumo"]
+                    for o in cluster.aplicados if o["kind"] == "Deployment" and o["metadata"]["name"] != gerar.DNS}
+
+        antes, depois = anotacoes("1"), anotacoes("2")
+        mudaram = {n for n in antes if antes[n] != depois[n]}
+        self.assertEqual(mudaram, {n for n, s in SERVICOS.items() if s.com_lancador})
+
+    def test_uma_configuracao_com_outros_valores_so_no_ensaio(self):
+        caminho = self.configuracao(KAMBA_DB_NAME="outra")
+        codigo, saida = self.correr("--configuracao", str(caminho))
+        self.assertEqual((codigo, "outros valores" in saida), (2, True))
 
     def test_um_molde_que_muda_troca_o_pod(self):
         mapas = {"lancador": {"data": {"x": "y"}}}

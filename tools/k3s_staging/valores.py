@@ -37,6 +37,9 @@ from . import fonte
 
 CONFIGURACAO = "infra/k3s/staging/configuracao.yaml"
 SEGREDO = "kamba-staging-valores"
+#: Os nomes das chaves e uma versao que sobe quando um valor muda: tudo o que se le de fora do no.
+#: Ler o Secret, mesmo so para os nomes, traz o objecto inteiro pela API (achado da revisao).
+NOMES = "kamba-staging-valores-nomes"
 #: Onde os valores aparecem dentro do contentor, um ficheiro por chave.
 PASTA = "/run/kamba/valores"
 #: O `--commit` e o `--pais` sao dados; o endereco publico le-o o guiao do `Ingress`.
@@ -78,6 +81,9 @@ def compostos(nome: str) -> str | None:
 
 def forma(nome: str) -> str:
     """A forma que o gerador do no usa: a mais estreita dos validadores que o leem."""
+    if nome.endswith("LITELLM_MASTER_KEY"):
+        # O LiteLLM so aceita chaves com o prefixo `sk-` (`infra/llm/chaves.py`).
+        return "sk"
     escolhida = env_dev.forma(nome)
     for chave, objecto in (
         ("senha", env_dev.SENHA), ("versionada", env_dev.VERSIONADA), ("base64_32", env_dev.BASE64_32),
@@ -140,12 +146,14 @@ def _converter(modelo: str, classificacao: Classificacao, exigida: bool, lidos: 
     fim = 0
     c = classificacao.configuracao
     for achado in _INTERPOLACAO.finditer(modelo):
-        partes.append(_aspas(modelo[fim:achado.start()]))
+        partes.append(_literal(modelo[fim:achado.start()], modelo))
         fim = achado.end()
         if achado.group(0) == "$$":
             partes.append("\\$")
             continue
         nome, op, resto = achado["nome"], achado["op"] or "", achado["resto"] or ""
+        if "$" in resto:
+            raise fonte.FormaDesconhecida(f"uma interpolacao dentro de outra, que o molde nao segue: `{modelo}`")
         if nome in c.valores:
             partes.append(_aspas(c.valores[nome]))
             continue
@@ -158,8 +166,15 @@ def _converter(modelo: str, classificacao: Classificacao, exigida: bool, lidos: 
             partes.append("${" + nome + op + _aspas(resto) + "}")
         else:
             partes.append("${" + nome + "}")
-    partes.append(_aspas(modelo[fim:]))
+    partes.append(_literal(modelo[fim:], modelo))
     return "".join(partes)
+
+
+def _literal(texto: str, modelo: str) -> str:
+    """Um pedaco sem interpolacao. Um `$` que sobre e uma forma que nao se traduziu: levanta."""
+    if "$" in texto:
+        raise fonte.FormaDesconhecida(f"um `$` que o molde nao sabe traduzir em `{modelo}`")
+    return _aspas(texto)
 
 
 def molde(servico: fonte.Servico, classificacao: Classificacao) -> tuple[str, list[str]]:
@@ -234,20 +249,33 @@ def b64(octetos):
     return base64.b64encode(secrets.token_bytes(octetos)).decode()
 
 
+def misto(gerar):
+    # Com letras e algarismos: um `token_urlsafe(24)` sai sem algarismos em ~0,4% das vezes, e
+    # o registo redigido do `aplicar` tapa so o que tem os dois (achado da revisao).
+    while True:
+        valor = gerar()
+        if any(c.isdigit() for c in valor) and any(c.isalpha() for c in valor):
+            return valor
+
+
 GERAR = {
-    "senha": lambda: secrets.token_urlsafe(24),
-    "opaco": lambda: secrets.token_urlsafe(32),
+    "senha": lambda: misto(lambda: secrets.token_urlsafe(24)),
+    "opaco": lambda: misto(lambda: secrets.token_urlsafe(32)),
     "versionada": lambda: "stg1:" + b64(32),
-    "base64_32": lambda: b64(32),
-    "longa": lambda: secrets.token_urlsafe(48),
-    "hex": lambda: secrets.token_hex(32),
+    "base64_32": lambda: misto(lambda: b64(32)),
+    "longa": lambda: misto(lambda: secrets.token_urlsafe(48)),
+    "hex": lambda: misto(lambda: secrets.token_hex(32)),
+    "sk": lambda: "sk-" + misto(lambda: secrets.token_hex(32)),
 }
 
 
 def do_no(como):
     if como == "entrada":
-        nome = kubectl("-n", ESPEC["espaco"]["metadata"]["name"], "get", "ingress", "entrada",
-                       "--ignore-not-found", "-o", "jsonpath={.spec.rules[0].host}").stdout.strip()
+        lida = kubectl("-n", ESPEC["espaco"]["metadata"]["name"], "get", "ingress", "entrada",
+                       "--ignore-not-found", "-o", "jsonpath={.spec.rules[0].host}")
+        if lida.returncode != 0:
+            sair(1, "a entrada nao se leu")
+        nome = lida.stdout.strip()
         return "https://" + nome if nome else ""
     return ESPEC["dados"].get(como, "")
 
@@ -264,7 +292,8 @@ for nome, (tipo, argumento) in sorted(ESPEC["nomes"].items()):
     elif tipo == "terceiro":
         valores[nome] = os.environ.get(nome) or actuais.get(nome, "")
     else:
-        valores[nome] = do_no(argumento)
+        # Um valor do no que hoje nao se le (a entrada a meio de uma reinstalacao) nao apaga o de ontem.
+        valores[nome] = do_no(argumento) or actuais.get(nome, "")
     if not valores[nome]:
         por_preencher.append(nome)
 
@@ -277,7 +306,27 @@ escrito = kubectl("apply", "--server-side", "--field-manager", "kamba-staging", 
                   entrada=json.dumps(objecto))
 if escrito.returncode != 0:
     sair(1, "o Secret nao se escreveu")
-print("segredos: %d chaves, %d geradas e %d mantidas" % (len(valores), contas["geradas"], contas["mantidas"]))
+
+# O que se le de fora: os nomes, e uma versao que sobe quando um valor muda. Os Pods trocam-se
+# por ela, e nenhum valor sai do no para se saber que mudou.
+espaco_nome = ESPEC["espaco"]["metadata"]["name"]
+lida = kubectl("-n", espaco_nome, "get", "configmap", ESPEC["nomes_cm"], "--ignore-not-found",
+               "-o", "jsonpath={.data.versao}")
+if lida.returncode != 0:
+    sair(1, "a versao dos valores nao se leu")
+versao = int(lida.stdout.strip() or "0")
+if valores != actuais:
+    versao += 1
+nomes_cm = {
+    "apiVersion": "v1", "kind": "ConfigMap",
+    "metadata": {"name": ESPEC["nomes_cm"], "namespace": espaco_nome},
+    "data": {"nomes": " ".join(sorted(valores)), "versao": str(versao)},
+}
+if kubectl("apply", "--server-side", "--field-manager", "kamba-staging", "-f", "-",
+           entrada=json.dumps(nomes_cm)).returncode != 0:
+    sair(1, "os nomes nao se escreveram")
+print("segredos: %d chaves, %d geradas e %d mantidas; versao %d" % (
+    len(valores), contas["geradas"], contas["mantidas"], versao))
 print("segredos: por preencher: " + (", ".join(por_preencher) or "nenhuma"))
 '''
 
@@ -289,6 +338,7 @@ def guiao(classificacao: Classificacao, ambiente: str, dados: Mapping[str, str],
         "ambiente": ambiente,
         "kubectl": kubectl,
         "segredo": SEGREDO,
+        "nomes_cm": NOMES,
         "espaco": gerar.espaco(),
         "dados": dict(dados),
         "nomes": {n: list(t) for n, t in sorted(classificacao.base.items())},
@@ -298,16 +348,27 @@ def guiao(classificacao: Classificacao, ambiente: str, dados: Mapping[str, str],
     return GUIAO.replace("@ESPEC@", codificada)
 
 
-def correr_no_no(transporte: list[str], texto: str) -> int:
-    """Manda o guiao pela entrada. O que volta sao nomes e contagens, e passa-se tal e qual."""
-    r = subprocess.run(transporte, input=texto, capture_output=True, text=True, encoding="utf-8", errors="replace")
+def correr_no_no(transporte: list[str], texto: str, tempo: float = 600) -> int:
+    """Manda o guiao pela entrada. O que volta sao nomes e contagens; um erro do `ssh` passa redigido."""
+    from .aplicar import redigir
+
+    try:
+        r = subprocess.run(
+            transporte, input=texto, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=tempo,
+        )
+    except subprocess.TimeoutExpired:
+        print("segredos: o no nao respondeu a tempo", file=sys.stderr)
+        return 1
     sys.stdout.write(r.stdout)
-    sys.stderr.write("".join(x + "\n" for x in r.stderr.splitlines() if x.startswith("segredos:")))
+    erros = [x for x in r.stderr.splitlines() if x.strip() and "post-quantum" not in x]
+    sys.stderr.write("".join(redigir(x)[:300] + "\n" for x in erros[-15:]))
     return r.returncode
 
 
-def transporte_ssh(destino: str, chave: Path) -> list[str]:
-    return ["ssh", "-i", str(chave), "-o", "BatchMode=yes", destino, "python3 -"]
+def transporte_ssh(destino: str, chave: Path, doppler: bool = False) -> list[str]:
+    # Com o Doppler, as chaves de terceiros chegam ao guiao pelo ambiente do no.
+    remoto = "doppler run -- python3 -" if doppler else "python3 -"
+    return ["ssh", "-i", str(chave), "-o", "BatchMode=yes", destino, remoto]
 
 
 def comando(raiz: Path, opcoes, servicos: Mapping[str, fonte.Servico] | None = None,
@@ -319,7 +380,7 @@ def comando(raiz: Path, opcoes, servicos: Mapping[str, fonte.Servico] | None = N
     classificacao = Classificacao(raiz, servicos, Configuracao(raiz, getattr(opcoes, "configuracao", None)))
     dados = {"pais": opcoes.pais, "commit": opcoes.commit or _commit(raiz)}
     if transporte is None:
-        transporte = transporte_ssh(opcoes.ssh, opcoes.chave)
+        transporte = transporte_ssh(opcoes.ssh, opcoes.chave, getattr(opcoes, "doppler", False))
     print(f"segredos: {len(classificacao.base)} chaves no Secret `{SEGREDO}`")
     return correr_no_no(transporte, guiao(classificacao, opcoes.ambiente, dados, ["k3s", "kubectl"]))
 
@@ -337,6 +398,7 @@ def argumentos(analisador) -> None:
     analisador.add_argument("--pais", required=True, help="o pais do armazenamento (ADR-008)")
     analisador.add_argument("--commit", help="por omissao, o HEAD")
     analisador.add_argument("--configuracao", type=Path)
+    analisador.add_argument("--doppler", action="store_true", help="corre o guiao no no com `doppler run --`")
 
 
 __all__ = ["Classificacao", "Configuracao", "molde", "guiao", "comando", "segredos_de_prod"]

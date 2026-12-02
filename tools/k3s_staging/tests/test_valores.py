@@ -25,6 +25,9 @@ KUBECTL_FALSO = textwrap.dedent('''
     estado = os.environ["KAMBA_ESTADO"]
     dados = json.load(open(estado)) if os.path.exists(estado) else {"ambiente": "staging", "objectos": {}}
     args = sys.argv[1:]
+    falha = os.environ.get("KAMBA_FALHA")
+    if falha and falha in " ".join(args):
+        sys.exit(1)
     def guardar():
         json.dump(dados, open(estado, "w"))
     if args[:1] == ["apply"]:
@@ -32,13 +35,16 @@ KUBECTL_FALSO = textwrap.dedent('''
         dados["objectos"][objecto["kind"] + "/" + objecto["metadata"]["name"]] = objecto
         dados.setdefault("escritas", []).append(objecto["kind"])
         guardar()
+    elif "kamba-staging-valores-nomes" in args:
+        objecto = dados["objectos"].get("ConfigMap/kamba-staging-valores-nomes")
+        print(objecto["data"]["versao"] if objecto else "", end="")
     elif "kamba-ambiente" in args:
         print(dados["ambiente"], end="")
     elif "secret" in args:
         objecto = dados["objectos"].get("Secret/kamba-staging-valores")
         print(json.dumps(objecto) if objecto else "", end="")
     elif "ingress" in args:
-        print("exemplo.invalid", end="")
+        print(dados.get("entrada", "exemplo.invalid"), end="")
 ''')
 
 
@@ -103,10 +109,15 @@ class TestGuiao(Guiao):
                 continue
             with self.subTest(nome, forma=forma):
                 exigida = valores.env_dev.forma(nome)
-                if exigida is not None:
+                if forma == "sk":
+                    self.assertRegex(segredo[nome], r"^sk-[0-9a-f]{64}$")
+                elif exigida is not None:
                     self.assertIsNone(exigida[1](segredo[nome]))
                 else:
                     self.assertRegex(segredo[nome], r"^[0-9a-f]{64}$")
+                # Letras e algarismos: o registo redigido do `aplicar` tapa so esses.
+                self.assertRegex(segredo[nome], r"[0-9]")
+                self.assertRegex(segredo[nome], r"[A-Za-z]")
 
     def test_recusa_outro_cluster_e_outro_pedido_antes_de_escrever(self):
         for marca in ("prod", "dev", ""):
@@ -120,6 +131,49 @@ class TestGuiao(Guiao):
         r = self.correr(ambiente="prod")
         self.assertEqual(r.returncode, 2)
         self.assertNotIn("escritas", json.loads(self.estado.read_text()))
+
+    def test_os_nomes_e_a_versao_ao_lado_sem_valores(self):
+        self.correr()
+        nomes = json.loads(self.estado.read_text())["objectos"]["ConfigMap/kamba-staging-valores-nomes"]["data"]
+        self.assertEqual((set(nomes["nomes"].split()), nomes["versao"]), (set(CLASSIFICACAO.base), "1"))
+        self.correr()
+        nomes = json.loads(self.estado.read_text())["objectos"]["ConfigMap/kamba-staging-valores-nomes"]["data"]
+        self.assertEqual(nomes["versao"], "1", "sem mudanca, a versao fica")
+        self.correr(**{"KAMBA_SECRET_META_APP_SECRET": "dada-pelo-cofre"})
+        nomes = json.loads(self.estado.read_text())["objectos"]["ConfigMap/kamba-staging-valores-nomes"]["data"]
+        self.assertEqual(nomes["versao"], "2", "um valor que muda sobe a versao")
+
+    def test_um_valor_vazio_guardado_gera_se_outra_vez(self):
+        self.correr()
+        dados = json.loads(self.estado.read_text())
+        segredo = dados["objectos"]["Secret/kamba-staging-valores"]["data"]
+        segredo["KAMBA_SECRET_AGR_INTERNAL_TOKEN"] = ""
+        self.estado.write_text(json.dumps(dados))
+        self.correr()
+        self.assertTrue(self.segredo()["KAMBA_SECRET_AGR_INTERNAL_TOKEN"])
+
+    def test_cada_leitura_ou_escrita_que_falha_para_sem_escrever_o_resto(self):
+        """Uma leitura do Secret que falhe nao pode passar por «nao ha», senao gerava as senhas outra vez."""
+        self.correr()
+        antes = self.segredo()
+        for falha in ("get secret", "get ingress", "get configmap kamba-staging-valores-nomes"):
+            with self.subTest(falha):
+                r = self.correr(KAMBA_FALHA=falha)
+                self.assertEqual(r.returncode, 1, r.stderr)
+                self.assertEqual(self.segredo(), antes)
+        for falha in ("apply",):
+            with self.subTest(falha):
+                self.assertEqual(self.correr(KAMBA_FALHA=falha).returncode, 1)
+        self.marcar("staging")
+        self.assertEqual(self.correr(KAMBA_FALHA="kamba-ambiente").returncode, 2)
+
+    def test_a_entrada_que_hoje_nao_se_le_guarda_a_de_ontem(self):
+        self.correr()
+        dados = json.loads(self.estado.read_text())
+        dados["entrada"] = ""
+        self.estado.write_text(json.dumps(dados))
+        self.correr()
+        self.assertEqual(self.segredo()["CHATWOOT_FRONTEND_URL"], "https://exemplo.invalid")
 
     def test_corre_em_python_3_8(self):
         """O no tem Python 3.8: nada de sintaxe mais nova no guiao."""
@@ -179,6 +233,20 @@ class TestMoldes(unittest.TestCase):
                 with self.subTest(nome):
                     r = self.carregar(nome)
                     self.assertEqual(r.returncode, 0, r.stderr)
+
+
+class TestConverter(unittest.TestCase):
+    def test_caracteres_do_sh_num_literal(self):
+        lidos: set[str] = set()
+        texto = valores._converter('a"b`c\d$$e ${KAMBA_X:-f"g}', CLASSIFICACAO, False, lidos)
+        r = subprocess.run(["sh", "-c", f'X="{texto}"; printf %s "$X"'], capture_output=True, text=True)             if shutil.which("sh") else None
+        if r is not None:
+            self.assertEqual(r.stdout, 'a"b`c\d$e f"g')
+
+    def test_uma_forma_que_nao_se_traduz_levanta(self):
+        for modelo in ("${A:-${B}}", "x$A", "${A}$"):
+            with self.subTest(modelo), self.assertRaises(fonte.FormaDesconhecida):
+                valores._converter(modelo, CLASSIFICACAO, False, set())
 
 
 class TestClassificacao(unittest.TestCase):
