@@ -25,6 +25,7 @@ import { Client } from "pg";
 
 import { SERVICE } from "../meta.ts";
 import type { ClienteSql } from "../port/contrato.ts";
+import type { ClienteSql as ClienteDasEncomendas } from "./contrato.ts";
 import { idsDoRegisto, repoBase } from "../repo-base/index.ts";
 import {
   JOB_DO_PRAZO_DO_DONO,
@@ -51,13 +52,16 @@ async function principal(): Promise<number> {
     // O `produtor` do `order.cancelled` que a expiração emite (KAM-266).
     application_name: `com:${JOB_DO_PRAZO_DO_DONO}`,
   });
-  await lote.connect();
-  await app.connect();
   try {
+    // **Dentro do `try`**: uma ligacao aberta que nao se fecha mantem o processo
+    // vivo, e o `Job` morria pelo prazo em vez de sair com 1 (revisao adversarial).
+    await lote.connect();
+    await app.connect();
     // O `pg` devolve `{ rows }`: e a forma do `ClienteSql` do COM, e a guarda so
     // precisa do `query`. O mesmo molde do `server.ts`.
     const bdLote = lote as unknown as ClienteSql;
     const bdApp = app as unknown as ClienteSql;
+    const emitirApp = app as unknown as ClienteDasEncomendas;
     const porta: PortaDoPrazo = {
       semTenant: (sql, params) =>
         comBatch(bdLote as ClienteDaGuarda, JOB_DO_PRAZO_DO_DONO, async () => {
@@ -70,7 +74,7 @@ async function principal(): Promise<number> {
           return trabalho({
             ctx: ctxDoPrazo(p),
             repo: repoBase(bdApp, p.tenantId, ids.merchantId),
-            emitir: bdApp,
+            emitir: emitirApp,
           });
         }),
       agora: () => new Date(),
@@ -91,10 +95,12 @@ async function principal(): Promise<number> {
 }
 
 if (import.meta.main) {
+  let codigo = 1;
   try {
-    process.exitCode = await principal();
+    codigo = await principal();
   } catch (erro) {
     log.excepcao(erro, "prazo_do_dono_falhou");
-    process.exitCode = 1;
   }
+  // Explicito: um *socket* que ficasse pendurado nao pode decidir quando o `Job` acaba.
+  process.exit(codigo);
 }

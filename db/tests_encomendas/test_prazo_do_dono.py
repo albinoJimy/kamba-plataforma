@@ -10,9 +10,11 @@ so as vencidas         o limite e o `atualizado_at`, e a fronteira e inclusiva
 expirada nao volta     depois do CAS do subestado, a segunda volta nao a ve
 ```
 
-A expiracao em si (`expirarConfirmacao`) e o CAS que ela usa ja tem ensaio no
-`test_idempotencia.py`; aqui confirma-se que a encomenda que o CAS fechou sai da
-leitura, que e o que torna a segunda volta do *job* um nada.
+O CAS do subestado que a expiracao usa (`SQL_CONFIRMACAO_DO_DONO`) tem ensaio no
+`test_idempotencia.py`; aqui confirma-se que a encomenda que ele fechou sai da
+leitura, que e o que torna a segunda volta do *job* um nada. A expiracao inteira
+(coluna, transicao para `cancelada` com causa `ttl` e actor `sistema`) mede-se no
+ensaio em cluster, `tools/k3s_staging/ensaio_jobs.py` (anexo `docs/evidencia/KAM-280.md`).
 """
 
 from __future__ import annotations

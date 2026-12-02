@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Segurança e Conformidade |
-| Versão | 1.75 |
+| Versão | 1.76 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/08_Seguranca_Conformidade.md` |
@@ -2761,3 +2761,4 @@ Testes: a varredura com dois canários, a subida e a descida, e as suites dos ch
 | 1.73 | Dezembro 2026 | **KAM-274** acrescentado: a primeira onda do ambiente real, por decisão do fundador de 2026-12-01 (`staging` em k3s, sem simuladores). Não são entregues no mesmo PR. O `Bloqueia` do KAM-069 ganha a aresta recíproca, e a contagem viva do backlog na nota do `assert` passa a **284**. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.74 | Dezembro 2026 | **KAM-274**: a forma decidida pelo fundador (A) e implementada, com a secção «Verificação dos Critérios de Aceitação». Cinco dos seis critérios e duas das três linhas de DoD marcados; a caixa das fotos fica para um ticket da segunda onda. A contagem viva do *backlog* não muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.75 | Dezembro 2026 | **KAM-286** acrescentado, por decisão do fundador a 2026-12-01 (respostas no chat da coordenação), e não entregue no mesmo PR. As `Dependências` do KAM-074 ganham KAM-285, KAM-286, KAM-287 (decisão reversível da coordenação: antes de `prod`). A contagem viva do backlog na nota do `assert` passa a **293**. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
+| 1.76 | Dezembro 2026 | **KAM-280 (EPIC-08):** a frase do KAM-071 sobre quem chama a purga a horas, e a caixa 2 da DoD, passam a dizer que o agendamento de `staging` é do KAM-280; o de `prod` continua do KAM-078. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |

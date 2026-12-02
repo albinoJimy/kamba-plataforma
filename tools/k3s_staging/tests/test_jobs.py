@@ -47,7 +47,7 @@ class TestOInventario(unittest.TestCase):
         self.assertEqual(por_estado["agendado"], [NOME])
         self.assertEqual(
             set(por_estado["ciclo_proprio"]),
-            {"onboarding-lote-ciclos", "offboarding-dados-ciclo", "reconciliador-de-eventos"},
+            {"onboarding-lote-ciclos", "offboarding-dados-ciclo", "reindexacao-do-idx", "reconciliador-de-eventos"},
         )
         self.assertGreaterEqual(len(por_estado["por_agendar"]), 15)
 
@@ -87,6 +87,13 @@ class TestOInventario(unittest.TestCase):
         dono = INVENTARIO[0].ambiente | {"X": "${POSTGRES_PASSWORD:?a do dono}"}
         self.assertIn(f"{NOME}: liga como dono da instancia", varrer(com(ambiente=dono)))
 
+    def test_canario_uma_credencial_opcional_ou_sem_papel(self):
+        """Uma credencial com `:-` passava calada, e o papel dela nao se via (revisao adversarial)."""
+        opcional = INVENTARIO[0].ambiente | {"KAMBA_COM_IDENTITY_DB_URL": "${KAMBA_COM_IDENTITY_DB_URL:-}"}
+        achados = varrer(com(ambiente=opcional))
+        self.assertIn(f"{NOME}: `KAMBA_COM_IDENTITY_DB_URL` nao e uma so variavel obrigatoria (`${{X:?...}}`)", achados)
+        self.assertIn(f"{NOME}: `KAMBA_COM_IDENTITY_DB_URL` e uma credencial da base sem papel conhecido", achados)
+
     def test_canario_uma_variavel_que_o_cofre_nao_tem(self):
         nova = INVENTARIO[0].ambiente | {"Y": "${KAMBA_NUNCA_VISTA:?nova}"}
         self.assertEqual(
@@ -99,7 +106,7 @@ class TestOInventario(unittest.TestCase):
 
     def test_canario_um_ciclo_proprio_sem_servico(self):
         mexido = [dataclasses.replace(j, servico="nao-existe") if j.estado == "ciclo_proprio" else j for j in INVENTARIO]
-        self.assertEqual(len([a for a in varrer(mexido) if "o servico `nao-existe` nao tem manifesto" in a]), 3)
+        self.assertEqual(len([a for a in varrer(mexido) if "o servico `nao-existe` nao tem manifesto" in a]), 4)
 
     def test_canario_duas_linhas_e_um_nome_de_servico(self):
         self.assertIn(f"{NOME}: duas entradas no inventario", varrer([*INVENTARIO, INVENTARIO[0]]))
@@ -128,7 +135,7 @@ class TestOsCronJobs(unittest.TestCase):
         def sem_prazo(o):
             del o["spec"]["jobTemplate"]["spec"]["activeDeadlineSeconds"]
         self.assertEqual(self.mexer(sem_prazo), [f"{NOME}: falta prazo"])
-        self.assertEqual(varrer(com(prazo=900)), [f"{NOME}: falta prazo"])
+        self.assertEqual(varrer(com(prazo=900)), [f"{NOME}: falta prazo", f"{NOME}: falta prazo de arranque"])
 
     def test_canario_a_repeticao(self):
         def repete(o):
@@ -141,7 +148,7 @@ class TestOsCronJobs(unittest.TestCase):
             next(v for v in pod["volumes"] if v["name"] == "segredos")["projected"]["sources"][0]["secret"]["name"] = (
                 "com-segredos"
             )
-        self.assertEqual(self.mexer(do_servico), [f"{NOME}: falta segredo proprio"])
+        self.assertEqual(self.mexer(do_servico), [f"{NOME}: falta nenhum segredo alheio", f"{NOME}: falta segredo proprio"])
 
     def test_canario_o_endurecimento_e_a_base(self):
         def com_root(o):
@@ -152,6 +159,44 @@ class TestOsCronJobs(unittest.TestCase):
             pod = o["spec"]["jobTemplate"]["spec"]["template"]["spec"]
             pod["volumes"] = [v for v in pod["volumes"] if v["name"] != "base"]
         self.assertEqual(self.mexer(sem_marca), [f"{NOME}: falta espera pela base"])
+
+    def test_canario_o_que_o_pod_nao_pode_ter(self):
+        """As listas fechadas do Pod e do contentor, como nos Deployment (revisao adversarial)."""
+        def pod(o):
+            return o["spec"]["jobTemplate"]["spec"]["template"]["spec"]
+
+        def rede_do_no(o):
+            pod(o)["hostNetwork"] = True
+        self.assertEqual(self.mexer(rede_do_no), [f"{NOME}: falta o Pod so com chaves conferidas"])
+
+        def conta(o):
+            pod(o)["serviceAccountName"] = "x"
+        self.assertEqual(self.mexer(conta), [f"{NOME}: falta o Pod so com chaves conferidas"])
+
+        def env_from(o):
+            pod(o)["containers"][0]["envFrom"] = [{"secretRef": {"name": "com-segredos"}}]
+        self.assertEqual(self.mexer(env_from), [f"{NOME}: falta o contentor so com chaves conferidas"])
+
+        def outro_segredo(o):
+            pod(o)["volumes"].append({"name": "alheio", "secret": {"secretName": "com-segredos"}})
+        self.assertEqual(sorted(self.mexer(outro_segredo)), sorted([
+            f"{NOME}: falta volumes so dos tipos conferidos", f"{NOME}: falta nenhum segredo alheio",
+        ]))
+
+        def segredo_projectado(o):
+            segredos = next(v for v in pod(o)["volumes"] if v["name"] == "segredos")
+            segredos["projected"]["sources"].append({"secret": {"name": "com-segredos"}})
+        self.assertEqual(sorted(self.mexer(segredo_projectado)), sorted([
+            f"{NOME}: falta nenhum segredo alheio", f"{NOME}: falta segredo proprio",
+        ]))
+
+        def substituicao(o):
+            pod(o)["containers"][0]["args"].append("$(KAMBA_COM_DB_URL)")
+        self.assertEqual(self.mexer(substituicao), [f"{NOME}: falta sem $( no comando"])
+
+        def arranque_zero(o):
+            o["spec"]["startingDeadlineSeconds"] = 0
+        self.assertEqual(self.mexer(arranque_zero), [f"{NOME}: falta prazo de arranque"])
 
     def test_canario_o_horario(self):
         self.assertEqual(varrer(com(cron="*/5 * * * *")), [f"{NOME}: falta o horario"])
@@ -191,6 +236,18 @@ class TestAplicarOsJobs(Ensaio):
         self.assertEqual(codigo, 2, saida)
         self.assertEqual(cluster.pedidos, [])
         self.assertNotIn("valor-inventado", saida)
+
+    def test_a_recusa_e_a_do_job(self):
+        """Nenhuma variavel do *job* e so dele, pelo que o ensaio acima recusa pelo servico.
+
+        Este mede a recusa do proprio `textos_dos_jobs`, pelo nome do *job* (revisao adversarial).
+        """
+        valores = aplicar.ler_valores(RAIZ, self.env_file(KAMBA_PUBLICADOR_DB_URL=None))
+        with self.assertRaises(aplicar.Recusado) as recusa:
+            aplicar.textos_dos_jobs(RAIZ, valores)
+        self.assertTrue(str(recusa.exception).startswith(f"{NOME}: "), str(recusa.exception))
+        self.assertIn("KAMBA_PUBLICADOR_DB_URL", str(recusa.exception))
+        self.assertNotIn("valor-inventado", str(recusa.exception))
 
 
 if __name__ == "__main__":

@@ -102,12 +102,25 @@ function lida(linha: Record<string, unknown>): PrazoVencido {
   };
 }
 
-/** Classifica o que o `expirarConfirmacao` devolveu. */
+/** A coluna mudou e a transicao nao: desfaz-se tudo, e a volta seguinte tenta outra vez. */
+export class TransicaoDoPrazoFalhou extends Error {
+  constructor(orderId: string) {
+    super(`a encomenda ${orderId} nao transitou depois de a coluna mudar`);
+    this.name = "TransicaoDoPrazoFalhou";
+  }
+}
+
+/**
+ * Classifica o que o `expirarConfirmacao` devolveu.
+ *
+ * So o conflito **da coluna** e benigno (outra volta, ou o dono, chegou primeiro).
+ * Depois de o CAS da coluna ganhar, um conflito ou um erro da transicao e uma
+ * anomalia, e conta como falha.
+ */
 export function desfecho(c: CancelamentoPeloDono): Desfecho {
   if (c.confirmacao.tipo === "conflito") return "conflito";
   if (c.confirmacao.tipo !== "ok" || c.transicao === null) return "falhada";
-  if (c.transicao.tipo === "ok") return "expirada";
-  return c.transicao.tipo === "conflito" ? "conflito" : "falhada";
+  return c.transicao.tipo === "ok" ? "expirada" : "falhada";
 }
 
 /**
@@ -138,9 +151,16 @@ export async function varrerPrazosDoDono(
     let d: Desfecho;
     try {
       d = desfecho(
-        await porta.noTenant(p, (e) =>
-          expirarConfirmacao(e, p.orderId, p.version),
-        ),
+        await porta.noTenant(p, async (e) => {
+          const c = await expirarConfirmacao(e, p.orderId, p.version);
+          // A coluna escreveu-se e a transicao nao: lanca, para a transacao
+          // desfazer a coluna. Sem isto a encomenda ficava `criada` com
+          // `expirada`, fora da leitura para sempre e sem ninguem a cancelar.
+          if (c.confirmacao.tipo === "ok" && c.transicao?.tipo !== "ok") {
+            throw new TransicaoDoPrazoFalhou(p.orderId);
+          }
+          return c;
+        }),
       );
     } catch {
       d = "falhada";

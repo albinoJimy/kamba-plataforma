@@ -19,6 +19,7 @@ def main(argv: list[str] | None = None) -> int:
     g = comandos.add_parser("gerar", help="os manifestos, a partir do compose")
     g.add_argument("--verificar", action="store_true")
     comandos.add_parser("check", help="os manifestos versionados contra o compose")
+    comandos.add_parser("jobs", help="o inventario dos jobs, com a linha de cada ponto de entrada (KAM-280)")
     a = comandos.add_parser("aplicar", help="prepara a base e aplica a pilha num cluster")
     aplicar.argumentos(a)
     opcoes = analisador.parse_args(argv)
@@ -26,6 +27,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if opcoes.comando == "aplicar":
             return aplicar.correr(raiz, opcoes)
+        if opcoes.comando == "jobs":
+            for linha in jobs.tabela(raiz):
+                print(linha)
+            return 0
         if opcoes.comando == "gerar":
             mudados = gerar.gerar(raiz, escrever=not opcoes.verificar)
             for ficheiro in mudados:

@@ -38,6 +38,19 @@ _NOME = re.compile(r"[a-z][a-z0-9-]{2,40}")
 _REFERENCIA = re.compile(r"\$\{(\w+)(?::?[?-][^}]*)?\}")
 _SENHA = re.compile(r"KAMBA_SECRET_DB_(\w+)_PASSWORD")
 _CADEIA = re.compile(r"cadeia de ligacao do (kamba_\w+)")
+_OBRIGATORIA = re.compile(r"\$\{\w+:\?[^}]*\}")
+#: O que tem cara de credencial da base: uma cadeia de ligacao ou uma senha.
+_CREDENCIAL = re.compile(r"_DB_URL$|_PASSWORD$|DATABASE_URL$")
+
+#: O que um Pod e um contentor de *job* podem ter. Outra chave fica por conferir, e recusa-se.
+DO_POD = frozenset({
+    "automountServiceAccountToken", "containers", "dnsPolicy", "enableServiceLinks", "restartPolicy",
+    "securityContext", "volumes", "dnsConfig",
+})
+DO_CONTENTOR = frozenset({
+    "name", "image", "imagePullPolicy", "command", "args", "env", "resources", "securityContext", "volumeMounts",
+})
+VOLUMES = frozenset({"configMap", "emptyDir", "projected"})
 
 #: Um *job* nunca liga como dono da instancia.
 PAPEIS_PROIBIDOS = frozenset({"admin", "postgres"})
@@ -115,6 +128,15 @@ def ler(raiz: Path) -> list[Job]:
             servico=str(entrada["servico"]) if estado == "ciclo_proprio" else None,
         ))
     return jobs
+
+
+def tabela(raiz: Path) -> list[str]:
+    """Uma linha por *job*: estado, nome, `ficheiro:linha` do ponto de entrada, papeis e quem chama."""
+    return [
+        f"{j.estado:<13} {j.nome:<36} {j.ficheiro}:{linha_do_simbolo(raiz, j) or '?'}  "
+        f"[{', '.join(j.papeis) or '-'}]  {j.quem_chama}"
+        for j in ler(raiz)
+    ]
 
 
 def agendados(jobs: list[Job]) -> list[Job]:
@@ -263,12 +285,17 @@ def varrer(raiz: Path, objectos: Mapping[str, list[dict]], servicos: Mapping[str
             achados.append(f"{job.nome}: redes que o modelo nao tem")
         papeis = set()
         for chave, valor in job.ambiente.items():
+            if "$" in valor and not _OBRIGATORIA.fullmatch(valor):
+                # Com `:-` ou sem nada, uma credencial em falta passava calada, e o papel nao se via.
+                achados.append(f"{job.nome}: `{chave}` nao e uma so variavel obrigatoria (`${{X:?...}}`)")
             for variavel in _REFERENCIA.findall(valor):
                 if f"${{{variavel}" not in compose:
                     achados.append(f"{job.nome}: `{variavel}` nao esta no compose de staging (o cofre nao a tem)")
                 papel = papel_de(variavel, do_compose)
                 if papel:
                     papeis.add(papel)
+                elif _CREDENCIAL.search(variavel):
+                    achados.append(f"{job.nome}: `{variavel}` e uma credencial da base sem papel conhecido")
         if papeis & PAPEIS_PROIBIDOS:
             achados.append(f"{job.nome}: liga como dono da instancia")
         if papeis != set(job.papeis):
@@ -312,11 +339,25 @@ def cronjobs(objectos: Mapping[str, list[dict]], jobs: list[Job]) -> list[str]:
         pod = trabalho.get("template", {}).get("spec", {})
         volumes = {v["name"]: v for v in pod.get("volumes", [])}
         fontes = [x for f in volumes.get("segredos", {}).get("projected", {}).get("sources", []) for x in f.items()]
+        contentores = pod.get("containers", [])
+        segredos_montados = [
+            s["secret"].get("name") or s["secret"].get("secretName") for v in pod.get("volumes", [])
+            for s in [v] + v.get("projected", {}).get("sources", []) if "secret" in s
+        ]
         exigido = {
+            "o Pod so com chaves conferidas": set(pod) <= DO_POD,
+            "o contentor so com chaves conferidas": all(set(c) <= DO_CONTENTOR for c in contentores),
+            "volumes so dos tipos conferidos": all(set(v) - {"name"} <= VOLUMES for v in pod.get("volumes", [])),
+            "nenhum segredo alheio": segredos_montados == [f"{nome}-segredos"],
+            "sem $( no comando": not any(
+                "$(" in x for c in contentores for x in [*c.get("command", []), *c.get("args", [])]
+            ),
             "concorrencia proibida": especificacao.get("concurrencyPolicy") == "Forbid",
             "prazo": isinstance(trabalho.get("activeDeadlineSeconds"), int)
             and (job is None or trabalho["activeDeadlineSeconds"] == job.prazo),
-            "prazo de arranque": isinstance(especificacao.get("startingDeadlineSeconds"), int),
+            "prazo de arranque": isinstance(especificacao.get("startingDeadlineSeconds"), int)
+            and especificacao["startingDeadlineSeconds"] > 0
+            and (job is None or especificacao["startingDeadlineSeconds"] == job.prazo),
             "sem repeticao sem limite": trabalho.get("backoffLimit") == TENTATIVAS
             and pod.get("restartPolicy") == "Never",
             "falhas no historico": especificacao.get("failedJobsHistoryLimit") == HISTORICO_FALHAS,

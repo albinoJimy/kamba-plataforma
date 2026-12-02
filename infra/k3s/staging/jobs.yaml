@@ -20,7 +20,7 @@ jobs:
     papeis:
       - kamba_app
       - kamba_batch
-    periodicidade: a cada minuto; o prazo é de 15 minutos de relógio (proposta), pelo que uma encomenda expira entre os 15 e os 16 minutos
+    periodicidade: a cada minuto; o prazo é de 15 minutos de relógio (proposta), e uma encomenda vencida espera no máximo um minuto e uma volta pela expiração
     fonte: >-
       Critério 7 do KAM-046 («silêncio ao fim de N → expirada + cancelada», 15 min proposta) e
       services/com/src/orders/owner_confirmation.ts (MINUTOS_PARA_O_DONO; «quem a chama de minuto a minuto
@@ -47,15 +47,15 @@ jobs:
     estado: ciclo_proprio
     servico: onboarding-lote
     ponto_de_entrada:
-      ficheiro: services/onboarding-web/src/lote.ts
-      simbolo: agendar
+      ficheiro: services/onboarding-web/src/lote/processo.ts
+      simbolo: LOTE_INTERVALO_MS
     papeis:
       - kamba_batch
       - kamba_app
       - kamba_identity
     periodicidade: o lote de 60 s em 60 s (LOTE_INTERVALO_MS), a confiança de 24 h, o trust de hora a hora e o offboarding de 15 min
     fonte: services/onboarding-web/src/lote/processo.ts (LOTE_INTERVALO_MS) e os ciclos de services/onboarding-web/src/lote.ts
-    corre_hoje: no Deployment onboarding-lote, seis ciclos com setInterval e uma primeira volta imediata
+    corre_hoje: no Deployment onboarding-lote, um ciclo com setInterval por lote (services/onboarding-web/src/lote.ts) e uma primeira volta imediata
     quem_chama: o próprio processo
   - nome: offboarding-dados-ciclo
     estado: ciclo_proprio
@@ -70,6 +70,19 @@ jobs:
     periodicidade: de 900 s em 900 s (KAMBA_OFFBOARDING_INTERVALO_S, proposta)
     fonte: libs/py-core/src/kamba_core/offboarding/servico.py (o intervalo por omissão)
     corre_hoje: no Deployment offboarding-dados, um ciclo com espera entre voltas
+    quem_chama: o próprio processo
+  - nome: reindexacao-do-idx
+    estado: ciclo_proprio
+    servico: idx
+    ponto_de_entrada:
+      ficheiro: libs/py-core/src/kamba_core/idx/processo.py
+      simbolo: INTERVALO_POR_OMISSAO_S
+    papeis:
+      - kamba_batch
+      - kamba_app
+    periodicidade: de 60 s em 60 s entre voltas (KAMBA_IDX_REINDEX_INTERVALO_S, proposta)
+    fonte: libs/py-core/src/kamba_core/idx/processo.py (INTERVALO_POR_OMISSAO_S, alvo do KAM-062)
+    corre_hoje: no Deployment idx, um ciclo com espera entre voltas
     quem_chama: o próprio processo
   - nome: reconciliador-de-eventos
     estado: ciclo_proprio
@@ -295,6 +308,7 @@ jobs:
       simbolo: def varrer
     papeis:
       - kamba_batch
+      - kamba_app
     periodicidade: não escrita
     fonte: bloco KAM-034 e services/agr/src/kamba_agr/__main__.py («nao os constroi»)
     corre_hoje: em lado nenhum
@@ -307,6 +321,7 @@ jobs:
       simbolo: def varrer
     papeis:
       - kamba_batch
+      - kamba_app
     periodicidade: não escrita
     fonte: bloco KAM-114
     corre_hoje: em lado nenhum

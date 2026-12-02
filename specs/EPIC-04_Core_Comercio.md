@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Core de Comércio |
-| Versão | 1.36 |
+| Versão | 1.37 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -3658,3 +3658,4 @@ Independente, sobre a `cd56d21e`, só de leitura. Nenhuma ligação sem nome que
 | 1.34 | Dezembro 2026 | **KAM-282 entregue.** Verificação no bloco, com os quatro critérios e as três linhas de DoD satisfeitos: o `order.paid` e o `contact.merged` publicam-se, com o vermelho medido no *gate* 8 antes da correcção, e a varredura do *gate* 4 recusa uma ligação sem nome. O INDÍCIO do bloco passa a CONFIRMADO. | Equipa KAMBÁ |
 | 1.35 | Dezembro 2026 | **KAM-277 (EPIC-05):** o bloco do KAM-279 ganha a forma que o fundador decidiu a 2026-12-01 e o achado do `payment.failed` sem consumidor. A célula do critério 3 do **KAM-045** passa a nomear o KAM-279 como dono do consumidor (dívida 198). Nenhuma caixa muda. | Equipa KAMBÁ |
 | 1.36 | Dezembro 2026 | O `Bloqueia` do KAM-279 ganha KAM-289. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
+| 1.37 | Dezembro 2026 | **KAM-280 (EPIC-08):** as células de credor do agendamento — no KAM-045 (critério 4 e a nota da secção de verificação), no KAM-046 (critérios 5 e 7 e a caixa 1 da DoD) e no KAM-048 (caixa 1 da DoD) — passam a dizer que o agendamento de `staging` é do KAM-280 e o de `prod` do KAM-078; o prazo do dono fica agendado, e a expiração das reservas e os lembretes ficam por agendar, com a razão no inventário. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |

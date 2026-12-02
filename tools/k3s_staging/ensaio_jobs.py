@@ -59,6 +59,7 @@ class Ensaio:
         self.cluster = cluster
         self.valores = valores
         self.relatorio: dict[str, object] = {}
+        self.vistas: dict[str, dict] = {}
 
     def psql(self, sql: str) -> str:
         return self.cluster.exigir(
@@ -125,7 +126,9 @@ class Ensaio:
     # -- os criterios
 
     def expira_por_si(self, encomenda: str, semeada: float) -> None:
-        self.esperar(lambda: self.estado(encomenda).startswith("cancelada/"), 240, "a encomenda vencida expirar")
+        # O `acabadas` em cada volta: a primeira execucao sai do historico quando a segunda acaba.
+        self.esperar(lambda: self.acabadas() is not None and self.estado(encomenda).startswith("cancelada/"), 240,
+                     "a encomenda vencida expirar")
         self.relatorio["1. a linha vencida expira por si"] = {
             "estado": self.estado(encomenda),
             "segundos desde o CronJob": round(time.monotonic() - semeada),
@@ -136,10 +139,16 @@ class Ensaio:
             "comandos dados a encomenda": 0,
         }
 
+    def acabadas(self) -> list[dict]:
+        """As execucoes acabadas que ja se viram: o historico do `CronJob` so guarda uma bem-sucedida."""
+        for e in self.execucoes():
+            if e["sucesso"] or e["falhas"]:
+                self.vistas.setdefault(e["job"], e)
+        return sorted(self.vistas.values(), key=lambda e: e["criado"])
+
     def duas_seguidas(self) -> None:
-        self.esperar(lambda: len([e for e in self.execucoes() if e["sucesso"] or e["falhas"]]) >= 2, 240,
-                     "duas execucoes acabadas")
-        self.relatorio["2. duas execucoes seguidas"] = self.execucoes()[:2]
+        self.esperar(lambda: len(self.acabadas()) >= 2, 240, "duas execucoes acabadas")
+        self.relatorio["2. duas execucoes seguidas"] = self.acabadas()[:2]
 
     def falha_visivel(self) -> None:
         texto = self.cluster.exigir("get", "secret", f"{JOB}-segredos", "-o", "jsonpath={.data.segredos\\.env}")
@@ -165,6 +174,29 @@ class Ensaio:
     def valores_do_job(self) -> dict[str, str]:
         job = next(j for j in jobs.agendados(jobs.ler(RAIZ)) if j.nome == JOB)
         return {k: segredos.interpolar(v, self.valores) for k, v in jobs.literais_e_segredos(job)[1].items()}
+
+
+def verificar(r: dict) -> list[str]:
+    """O que o relatorio tem de dizer. Um ensaio que so grava nao prova nada (revisao adversarial)."""
+    falhas = []
+    um = r.get("1. a linha vencida expira por si", {})
+    if um.get("estado") != "cancelada/expirada" or um.get("registo") != "criada>cancelada ttl sistema":
+        falhas.append("1: a vencida nao ficou cancelada/expirada pelo sistema, com causa ttl")
+    # O primeiro minuto cheio, mais o arranque do Pod e uma volta.
+    if not isinstance(um.get("segundos desde o CronJob"), int) or um["segundos desde o CronJob"] > 150:
+        falhas.append("1: a vencida nao expirou dentro do primeiro minuto do agendamento")
+    duas = r.get("2. duas execucoes seguidas", [])
+    if len(duas) != 2 or any((e["sucesso"], e["pods"], e["codigos"]) != (1, 1, [0]) for e in duas):
+        falhas.append("2: as duas execucoes nao acabaram ambas com 0, num Pod cada")
+    elif "prazo_do_dono_expirada" not in duas[0]["desfechos"] or duas[1]["desfechos"] != ["prazo_do_dono_ok"]:
+        falhas.append("2: a primeira nao expirou, ou a segunda fez alguma coisa")
+    tres = r.get("3. a falha fica visivel e nao repete", {})
+    falhada = tres.get("falhada", {})
+    if (falhada.get("falhas"), falhada.get("pods"), falhada.get("codigos"), tres.get("backoffLimit")) != (1, 1, [1], 0):
+        falhas.append("3: a execucao estragada nao falhou com 1, num Pod so e sem nova tentativa")
+    if r.get("a recente continua a espera") != "criada/pendente":
+        falhas.append("a encomenda ainda no prazo nao continuou pendente")
+    return falhas
 
 
 def _correr(opcoes: argparse.Namespace, pasta: Path) -> int:
@@ -215,7 +247,10 @@ def _correr(opcoes: argparse.Namespace, pasta: Path) -> int:
                 json.dumps(medida.relatorio, indent=1, ensure_ascii=False), encoding="utf-8", newline="\n"
             )
         medida.relatorio["a recente continua a espera"] = medida.estado(recente)
-        return 0
+        falhas = verificar(medida.relatorio)
+        medida.relatorio["conforme"] = not falhas
+        medida.relatorio["o que nao bateu"] = falhas
+        return 1 if falhas else 0
     except aplicar.Falhou as erro:
         medida.relatorio["falhou"] = f"{erro}: {pilha.sem_valores(erro.saida)[-1500:] if 'pilha' in dir() else ''}"
         return 1

@@ -10,12 +10,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { SQL_PRAZOS_DO_DONO_VENCIDOS } from "../src/orders/consultas.ts";
+import {
+  SQL_CONFIRMACAO_DO_DONO,
+  SQL_PRAZOS_DO_DONO_VENCIDOS,
+} from "../src/orders/consultas.ts";
 import { MINUTOS_PARA_O_DONO } from "../src/orders/owner_confirmation.ts";
 import type { CancelamentoPeloDono } from "../src/orders/owner_confirmation.ts";
 import {
   JOB_DO_PRAZO_DO_DONO,
   LOTE_DO_PRAZO_DO_DONO,
+  TransicaoDoPrazoFalhou,
   ctxDoPrazo,
   desfecho,
   varrerPrazosDoDono,
@@ -27,6 +31,7 @@ import {
 const AGORA = new Date("2026-12-02T10:00:00.000Z");
 const T1 = "11111111-1111-4111-8111-111111111111";
 const T2 = "22222222-2222-4222-8222-222222222222";
+const ID = "33333333-3333-4333-8333-333333333333";
 
 function linha(id: string, tenant: string, minutosAtras: number) {
   return {
@@ -36,6 +41,21 @@ function linha(id: string, tenant: string, minutosAtras: number) {
     atualizado_at: new Date(AGORA.getTime() - minutosAtras * 60_000).toISOString(),
   };
 }
+
+/**
+ * Encomendas em que o CAS da coluna ganha e a transicao nao encontra a
+ * encomenda: o caso em que a coluna mudou e o estado nao.
+ */
+const ENCOMENDAS_QUE_NAO_TRANSITAM = {
+  ctx: { tenantId: T1, actor: { kind: "sistema", id: "x" }, traceId: "t" },
+  repo: {
+    noTenant: async (sql: string) =>
+      sql === SQL_CONFIRMACAO_DO_DONO
+        ? [{ id: ID, numero_publico: "K-1", confirmacao_dono: "expirada", version: 1 }]
+        : [],
+  },
+  emitir: { query: async () => ({ rows: [], rowCount: 0 }) },
+};
 
 const OK: CancelamentoPeloDono = {
   confirmacao: { tipo: "ok", orderId: "x", numeroPublico: "K-1", confirmacaoDono: "expirada", version: 1 },
@@ -101,6 +121,24 @@ test("uma falha conta e não pára as outras", async () => {
   assert.deepEqual(await varrerPrazosDoDono(p), { lidas: 2, expiradas: 1, conflitos: 0, falhadas: 1 });
 });
 
+test("a transição que falha depois da coluna lança dentro da transacção", async () => {
+  let lancou = false;
+  const p: PortaDoPrazo = {
+    semTenant: async () => [linha(ID, T1, 20)],
+    noTenant: async <T>(_v: PrazoVencido, trabalho: (e: never) => Promise<T>) => {
+      try {
+        return await trabalho(ENCOMENDAS_QUE_NAO_TRANSITAM as never);
+      } catch (erro) {
+        lancou = erro instanceof TransicaoDoPrazoFalhou;
+        throw erro;
+      }
+    },
+    agora: () => AGORA,
+  };
+  assert.deepEqual(await varrerPrazosDoDono(p), { lidas: 1, expiradas: 0, conflitos: 0, falhadas: 1 });
+  assert.equal(lancou, true);
+});
+
 test("o desfecho distingue a expiração, o conflito e a falha", () => {
   assert.equal(desfecho(OK), "expirada");
   assert.equal(
@@ -112,9 +150,10 @@ test("o desfecho distingue a expiração, o conflito e a falha", () => {
     "falhada",
   );
   assert.equal(desfecho({ ...OK, transicao: null }), "falhada");
+  // Depois de a coluna ganhar o CAS, o conflito da transicao e uma anomalia.
   assert.equal(
     desfecho({ ...OK, transicao: { tipo: "conflito", estado: "cancelada" as never } }),
-    "conflito",
+    "falhada",
   );
   assert.equal(
     desfecho({ ...OK, transicao: { tipo: "erro", erro: "NOT_FOUND" as never } }),
