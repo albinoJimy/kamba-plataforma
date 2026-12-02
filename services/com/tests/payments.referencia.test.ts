@@ -79,6 +79,8 @@ interface Inicial {
   estado: string;
   confirmacaoDono?: string;
   reservas?: number;
+  /** O `SQL_CONFIRMAR` casa zero linhas: o prazo passa do tecto das 72 h. */
+  acimaDoTecto?: boolean;
 }
 
 function baseFalsa(inicial: Inicial) {
@@ -132,7 +134,9 @@ function baseFalsa(inicial: Inicial) {
       }
       if (sql === SQL_CONFIRMAR) {
         assert.ok(sql.includes("confirmada_at IS NULL"), "o SQL_CONFIRMAR perdeu a idempotência");
-        const mudadas = reservas.filter((r) => r.estado === "ativa" && r.confirmada_at === null);
+        const mudadas = inicial.acimaDoTecto
+          ? []
+          : reservas.filter((r) => r.estado === "ativa" && r.confirmada_at === null);
         for (const r of mudadas) {
           r.confirmada_at = AGORA.toISOString();
           r.expira_at = String(valores[2]);
@@ -251,6 +255,12 @@ test("uma referência com outro valor ou outra moeda vai à DLQ e não transita"
 test("sem reserva activa não se passa a aguarda_pagamento: pagava-se sem stock", async () => {
   const base = baseFalsa({ estado: "criada", reservas: 0 });
   await assert.rejects(efeito(base.cliente, envelope()), /sem reserva activa/);
+  assert.equal(base.estado, "criada");
+});
+
+test("uma referência com prazo acima do tecto não transita com o prazo provisório", async () => {
+  const base = baseFalsa({ estado: "criada", acimaDoTecto: true });
+  await assert.rejects(efeito(base.cliente, envelope()), /fora do tecto/);
   assert.equal(base.estado, "criada");
 });
 

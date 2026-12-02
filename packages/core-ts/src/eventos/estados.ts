@@ -64,7 +64,8 @@ export const TRANSICOES: Readonly<Record<EstadoDaEncomenda, readonly EstadoDaEnc
  *
  * O critério é um só, e é esse que decide a lista: estão aqui os eventos cujo
  * consumo **aplica** a transição, e é por isso que precisam da pré-condição de
- * estado. São os dois de pagamento, e a razão é o ADR-013 — o `paga` só é
+ * estado. São os dois de pagamento e, desde o KAM-279, a referência emitida
+ * (que causa o `aguarda_pagamento` no COM); a razão é o ADR-013 — o `paga` só é
  * alcançável por evento autenticado.
  *
  * **Não** estão aqui, e a primeira versão deste ficheiro tinha-os:

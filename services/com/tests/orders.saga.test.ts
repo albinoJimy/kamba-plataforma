@@ -151,6 +151,8 @@ interface Guiao {
    * quantidade declarada, que o `SQL_RESERVAR` só aceita fora do `garantido`.
    */
   readonly stock?: Readonly<Record<string, number | null>>;
+  /** O `reservarNaCriacao` da montagem. Ausente: ligado. */
+  readonly reservar?: boolean;
 }
 
 interface Observado {
@@ -301,12 +303,18 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
       // fora do `garantido` (a loja só tem ofertas `garantido`).
       const sku = String(valores[0]);
       const qty = Number(valores[1]);
+      // O nulo só passa fora do `garantido`, como o predicado do módulo.
+      const modo = String(
+        (guiao.termos ?? []).find((t) => t["sku"] === sku)?.["stock_modo"] ?? "garantido",
+      );
       const disponivel = o.stock.has(sku) ? o.stock.get(sku) : 100;
-      if (disponivel === null || disponivel === undefined || disponivel < qty) {
-        return [];
+      if (disponivel === null) {
+        if (modo === "garantido") return [];
+        return [{ sku, stock_modo: modo }];
       }
+      if (disponivel === undefined || disponivel < qty) return [];
       o.stock.set(sku, disponivel - qty);
-      return [{ sku, stock_modo: "garantido" }];
+      return [{ sku, stock_modo: modo }];
     }
     if (sql === SQL_LER_OFERTA) {
       return (guiao.termos ?? []).filter((t) => t["sku"] === valores[0]);
@@ -453,6 +461,7 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
     m: {
       abrir,
       anel: guiao.anel ?? ANEL,
+      reservarNaCriacao: guiao.reservar ?? true,
       // O relógio anda com o `dormir`: a saída do laço de espera compara o
       // relógio com um limite, e com um relógio **fixo** ela nunca acontece —
       // medido, pendurou a suite inteira do COM.
@@ -726,11 +735,31 @@ test("uma oferta garantido sem quantidade declarada não se encomenda: OUT_OF_ST
   assert.deepEqual(o.emitidos, []);
 });
 
+test("um indicativo sem quantidade reserva sem limite e a encomenda nasce", async () => {
+  // O par do caso acima: o nulo recusa só no `garantido`. Com o duplo a recusar
+  // qualquer nulo, o ensaio do `garantido` passava com o predicado errado.
+  const { m, o } = montar({
+    termos: [termos({ stock_modo: "indicativo" })],
+    stock: { "arroz-5kg": null },
+  });
+  const r = await createOrder(m, PEDIDO);
+  assert.equal(r.tipo, "ok", comoTexto(r));
+  assert.equal(o.reservas.length, 1);
+});
+
 test("a encomenda que espera pelo dono não reserva (critério 7 do KAM-046, 8A do KAM-277)", async () => {
   const { m, o } = montar({
     termos: [termos({ stock_modo: "confirmar_dono" })],
     stock: { "arroz-5kg": 0 },
   });
+  const r = await createOrder(m, PEDIDO);
+  assert.equal(r.tipo, "ok", comoTexto(r));
+  assert.equal(o.reservas.length, 0);
+  assert.equal(o.consultas.includes(SQL_RESERVAR), false);
+});
+
+test("com a bandeira desligada (prod) não se reserva: a encomenda nasce como antes do KAM-279", async () => {
+  const { m, o } = montar({ termos: [termos()], stock: { "arroz-5kg": 0 }, reservar: false });
   const r = await createOrder(m, PEDIDO);
   assert.equal(r.tipo, "ok", comoTexto(r));
   assert.equal(o.reservas.length, 0);

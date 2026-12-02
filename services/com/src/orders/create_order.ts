@@ -381,6 +381,15 @@ export interface MontagemDaCriacao {
   readonly anel: AnelDoSegredo;
   /** Ver a `AutoridadeDeStock`. Ausente na Fase 0. */
   readonly stockDisponivel?: AutoridadeDeStock;
+  /**
+   * KAM-279: reservar na T2, com a encomenda (2A e 3A do KAM-277). **Desligado
+   * por omissão**, e ligado só onde o caminho inteiro corre: em `staging`, pelo
+   * `COM_RESERVA_NA_CRIACAO` do *compose*. Onde ninguém declara a quantidade
+   * (5A: só o comando da loja de `staging` a escreve) nem consome a reserva (o
+   * consumidor de pagamentos não corre), reservar recusava toda a oferta
+   * `garantido` e prendia o stock do `indicativo` para sempre.
+   */
+  readonly reservarNaCriacao?: boolean;
   /** O relógio. Injectável para que a fronteira da janela seja um ensaio. */
   readonly agora?: () => Date;
   /** A espera. Injectável para que o ensaio do `em_curso` não durma 3 s. */
@@ -808,6 +817,7 @@ export async function concluirIntencao(
   proposta: Proposta,
   rascunho: RascunhoDoCarrinho,
   porPagar: PedidoPorPagar | null,
+  reservar = false,
 ): Promise<ResultadoDaCriacao> {
   const confirmacao: ConfirmacaoDoDono = proposta.exigeConfirmacaoDoDono
     ? "pendente"
@@ -870,16 +880,17 @@ export async function concluirIntencao(
   // `payment.reference_issued`, no consumidor de pagamentos (`fixarPrazo`).
   // Uma oferta `garantido` sem quantidade declarada recusa no `SQL_RESERVAR`,
   // e é o `OUT_OF_STOCK` da 3A.
-  if (confirmacao === "nao_aplicavel") {
+  if (reservar && confirmacao === "nao_aplicavel") {
     const reservada = await reserveStock(
       { repo: e.repo, ...(e.agora === undefined ? {} : { agora: e.agora }) },
       {
         orderId: estado.orderId,
-        linhas: proposta.linhas.map((linha, indice) => ({
-          lineNo: indice,
-          sku: linha.sku,
-          qty: linha.qty,
-        })),
+        // **Por SKU**, com o `line_no` do *snapshot*: a função do consumo
+        // (`0094`) tranca as ofertas pela mesma ordem, e duas transacções que
+        // trancam os mesmos SKU pela mesma ordem não fazem *deadlock*.
+        linhas: proposta.linhas
+          .map((linha, indice) => ({ lineNo: indice, sku: linha.sku, qty: linha.qty }))
+          .sort((a, b) => (a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : a.lineNo - b.lineNo)),
         ttlMs: TTL_OMISSAO_MS,
         provisoria: true,
       },
@@ -1080,6 +1091,7 @@ export async function createOrder(
       fase1.proposta,
       pedido.rascunho,
       porPagar,
+      m.reservarNaCriacao === true,
     );
   });
 }

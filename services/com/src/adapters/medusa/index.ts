@@ -399,6 +399,11 @@ export interface Dependencias {
    */
   readonly bandeiras?: readonly string[];
   /**
+   * KAM-279: o `createOrder` reserva com a encomenda. Ver o `reservarNaCriacao`
+   * do `../../orders/create_order.ts`; desligado por omissão.
+   */
+  readonly reservarNaCriacao?: boolean;
+  /**
    * A autoridade do stock. **Ausente na Fase 0**, e é dito.
    *
    * Ver a `AutoridadeDeStock` do `create_order.ts`: a `offer_terms` não tem
@@ -1132,6 +1137,7 @@ export function operacoesDoCom(
           comRegisto(deps, ctx, (r) => trabalho(encomendasDe(deps, r))),
         anel: deps.anel,
         agora: () => agora(),
+        reservarNaCriacao: deps.reservarNaCriacao === true,
         // **A fonte do `OUT_OF_STOCK`, e é a dívida que o KAM-045 vem pagar.**
         //
         // O `AutoridadeDeStock` do `../../orders/create_order.ts` é um *hook*

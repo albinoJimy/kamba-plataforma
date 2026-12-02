@@ -29,7 +29,9 @@ quantidade nula (`indicativo`) fica nula, e so os reservados descem.
 ## Porque `SECURITY DEFINER`, e porque isso nao alarga o isolamento
 
 O `kamba_app` tem `UPDATE (stock_reservada)` na `offer_terms` desde a `0033` e
-**nao** tem `UPDATE (stock_quantidade)`, e continua sem ele: com `SECURITY INVOKER`
+**nao** tem `UPDATE (stock_quantidade)`, e continua sem ele (o `INSERT` de tabela da
+`0028` deixa-o declarar a quantidade de uma oferta **nova**; nenhum codigo o faz, e
+fecha-lo e outra mudanca de privilegios, devolvida a coordenacao): com `SECURITY INVOKER`
 a funcao precisava dele, e com ele qualquer codigo da aplicacao subia ou descia o
 stock (a 6C, recusada). O `DEFINER` da o privilegio da coluna ao dono so dentro
 deste corpo. **Nao da isolamento**: o dono e `NOBYPASSRLS` e o `FORCE` aplica-se a
@@ -83,6 +85,16 @@ def upgrade() -> None:
             RAISE EXCEPTION 'stock_consumir_reservas: encomenda nula'
               USING ERRCODE = 'null_value_not_allowed';
           END IF;
+          -- As ofertas trancam-se primeiro, por SKU: o `createOrder` reserva pela
+          -- mesma ordem, e duas transaccoes que trancam pela mesma ordem nao
+          -- fazem *deadlock*. A ordem do `UPDATE ... RETURNING` nao e definida.
+          PERFORM 1 FROM platform.offer_terms o
+           WHERE o.tenant_id = v_tenant
+             AND o.sku IN (SELECT r.sku FROM platform.stock_reservations r
+                            WHERE r.tenant_id = v_tenant AND r.order_id = p_order_id
+                              AND r.estado = 'ativa')
+           ORDER BY o.sku
+             FOR UPDATE;
           FOR v_reserva IN
             UPDATE platform.stock_reservations
                SET estado = 'consumida',

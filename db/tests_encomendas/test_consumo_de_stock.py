@@ -18,7 +18,7 @@ from __future__ import annotations
 import concurrent.futures
 import uuid
 
-from tests_encomendas.consultas import SQL_CONSUMIR
+from tests_encomendas.consultas import SQL_CONSUMIR, SQL_RESERVAR
 from tests_encomendas.test_expiracao import ComUmaReserva
 from tests_encomendas.test_reservas import STOCK
 
@@ -84,19 +84,14 @@ class TestADescida(ComUmaReserva):
 
 class TestAConcorrencia(ComUmaReserva):
     def test_duas_encomendas_pela_ultima_unidade(self) -> None:
-        """A ultima unidade: o predicado da reserva deixa passar uma, e paga-se uma vez."""
+        """A ultima unidade: o `SQL_RESERVAR` do modulo deixa passar uma, e paga-se uma vez."""
         sku = self.criar_oferta(self.tenant, "ultima-1", quantidade=1)
         encomendas = [self.criar_encomenda(self.tenant) for _ in range(2)]
-        reservar = (
-            "UPDATE platform.offer_terms SET stock_reservada = stock_reservada + 1 "
-            " WHERE tenant_id = %s AND sku = %s AND stock_quantidade - stock_reservada >= 1 "
-            "RETURNING sku"
-        )
 
         def tentar(encomenda: str) -> bool:
             # A ligacao fecha-a o `tearDown` da base, que guarda as que abriu.
             conexao, cursor = self.ligar_app(self.tenant)
-            cursor.execute(reservar, (self.tenant, sku))
+            cursor.execute(SQL_RESERVAR.sql, SQL_RESERVAR.args(self.tenant, sku, 1))
             if not cursor.fetchall():
                 conexao.rollback()
                 return False

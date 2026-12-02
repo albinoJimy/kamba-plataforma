@@ -497,7 +497,7 @@ async function aplicarReferencia(
   if (String(antes["confirmacao_dono"]) !== "nao_aplicavel") {
     throw new EfeitoRecusadoError(
       "referencia",
-      "encomenda a espera do dono (a referencia so depois do sim, docs/tecnica/03 §7)",
+      "encomenda com confirmacao do dono: fora da primeira onda (8A do KAM-277)",
     );
   }
   const valor = BigInt(String(envelope.payload["valor_minor"]));
@@ -528,6 +528,13 @@ async function aplicarReferencia(
   );
   if (activas.length === 0) {
     throw new EfeitoRecusadoError("referencia", "encomenda sem reserva activa");
+  }
+  // O `SQL_CONFIRMAR` recusa um prazo acima do tecto das 72 h contadas da
+  // reserva: uma referência que viva mais deixava a reserva provisória, com o
+  // prazo dos dois minutos já passado, e a encomenda a herdá-lo. Não se
+  // transita com um prazo que não é o da cobrança.
+  if (activas.some((r) => r.confirmadaAt === null)) {
+    throw new EfeitoRecusadoError("fixarPrazo", "prazo da referencia fora do tecto das 72 h");
   }
   // O fim da encomenda é o da reserva que vive mais: é até lá que o stock está
   // guardado, e é esse o instante que o `order.expired` levará (KAM-280, 9A).

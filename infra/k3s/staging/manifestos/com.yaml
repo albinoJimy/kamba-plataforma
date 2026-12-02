@@ -51,6 +51,8 @@ items:
                 - "node"
                 - "services/com/src/server.ts"
               env:
+                - name: "COM_RESERVA_NA_CRIACAO"
+                  value: "1"
                 - name: "HOST"
                   value: "0.0.0.0"
                 - name: "HTTPS_PROXY"
