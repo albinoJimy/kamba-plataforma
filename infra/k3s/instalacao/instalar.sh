@@ -50,8 +50,8 @@ so_staging "$AMBIENTE" "--ambiente"
 
 declare -A CFG=()
 CHAVES=" KAMBA_ENV KAMBA_PAPEL KAMBA_NO_NOME KAMBA_IP_PRIVADO KAMBA_IF_PRIVADA KAMBA_PRIMEIRO_IP
- KAMBA_IFS_PUBLICAS KAMBA_PORTAS_PUBLICAS KAMBA_ENTRADA KAMBA_PORTA_DA_ENTRADA KAMBA_DOMINIO KAMBA_ACME_EMAIL
- KAMBA_ACME_DIRECTORIO KAMBA_ACME_CA "
+ KAMBA_IFS_PUBLICAS KAMBA_PORTAS_PUBLICAS KAMBA_ENTRADA KAMBA_PORTA_DA_ENTRADA KAMBA_PORTA_HTTP
+ KAMBA_DOMINIO KAMBA_ACME_EMAIL KAMBA_ACME_DIRECTORIO KAMBA_ACME_CA KAMBA_ACME_CONTA KAMBA_NOS "
 CHAVES=${CHAVES//$'\n'/}
 while IFS= read -r linha || [ -n "$linha" ]; do
   linha=${linha%$'\r'}
@@ -88,7 +88,8 @@ exigir KAMBA_IFS_PUBLICAS '[A-Za-z0-9._-]{1,15}( [A-Za-z0-9._-]{1,15})*'
 PORTA='[1-9][0-9]{0,4}'
 exigir KAMBA_PORTAS_PUBLICAS "($PORTA( $PORTA)*)?"
 exigir KAMBA_PORTA_DA_ENTRADA "($PORTA)?"
-for porta in $(c KAMBA_PORTAS_PUBLICAS) $(c KAMBA_PORTA_DA_ENTRADA); do
+exigir KAMBA_PORTA_HTTP "($PORTA)?"
+for porta in $(c KAMBA_PORTAS_PUBLICAS) $(c KAMBA_PORTA_DA_ENTRADA) $(c KAMBA_PORTA_HTTP); do
   [ "$porta" -le 65535 ] || falhar "porta invalida na configuracao" 2
 done
 exigir KAMBA_ENTRADA 'sim|nao'
@@ -96,17 +97,25 @@ exigir KAMBA_DOMINIO '([a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-
 exigir KAMBA_ACME_EMAIL '([A-Za-z0-9._+-]+@[A-Za-z0-9.-]+)?'
 exigir KAMBA_ACME_DIRECTORIO '(https://[A-Za-z0-9._:/-]+)?'
 exigir KAMBA_ACME_CA '(/[A-Za-z0-9._/-]+)?'
+exigir KAMBA_ACME_CONTA '(/[A-Za-z0-9._/-]+)?'
+# `1` e um servidor so, sem rede privada (decisao do fundador de 2026-12-02): a
+# interface da rede do cluster e a publica, e as regras fecham-na a tudo o que nao
+# esteja em KAMBA_PORTAS_PUBLICAS. Com mais do que um, a rede privada e obrigatoria.
+exigir KAMBA_NOS '[1-9][0-9]?'
+UM_SO=$([ "$(c KAMBA_NOS)" = 1 ] && echo sim || echo nao)
 
 PAPEL=$(c KAMBA_PAPEL)
 for interface in $(c KAMBA_IFS_PUBLICAS); do
-  [ "$interface" != "$(c KAMBA_IF_PRIVADA)" ] \
-    || falhar "a interface privada tambem esta nas publicas: sem rede privada nao se instala" 2
+  [ "$interface" != "$(c KAMBA_IF_PRIVADA)" ] || [ $UM_SO = sim ] \
+    || falhar "a interface privada tambem esta nas publicas: sem rede privada so se instala com KAMBA_NOS=1" 2
 done
+[ $UM_SO = nao ] || [ "$PAPEL" = primeiro ] || falhar "com KAMBA_NOS=1 nao ha nos a juntar" 2
 if [ "$PAPEL" = primeiro ]; then
   [ "$(c KAMBA_PRIMEIRO_IP)" = "$(c KAMBA_IP_PRIVADO)" ] || falhar "no primeiro, KAMBA_PRIMEIRO_IP e o dele" 2
   [ -n "$(c KAMBA_PORTA_DA_ENTRADA)" ] || falhar "no primeiro e preciso KAMBA_PORTA_DA_ENTRADA" 2
   if [ -n "$(c KAMBA_DOMINIO)" ]; then
     [ -n "$(c KAMBA_ACME_EMAIL)" ] || falhar "com dominio e preciso KAMBA_ACME_EMAIL" 2
+    [ -n "$(c KAMBA_PORTA_HTTP)" ] || falhar "com dominio e preciso KAMBA_PORTA_HTTP, onde o desafio HTTP-01 chega" 2
   fi
 else
   [ -z "$(c KAMBA_DOMINIO)" ] || falhar "o dominio so se da ao primeiro" 2
@@ -138,7 +147,7 @@ done
 # A lista das interfaces publicas e a barreira: uma esquecida deixava a API aberta.
 # Tem de la estar a da rota por omissao, e toda a que tenha um endereco publico.
 PRIVADOS='^(10\.|192\.168\.|169\.254\.|127\.|172\.(1[6-9]|2[0-9]|3[01])\.|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.|f[cd]|fe80:)'
-[[ "$(c KAMBA_IP_PRIVADO)" =~ $PRIVADOS ]] || falhar "o KAMBA_IP_PRIVADO nao e privado" 2
+[[ "$(c KAMBA_IP_PRIVADO)" =~ $PRIVADOS ]] || [ $UM_SO = sim ] || falhar "o KAMBA_IP_PRIVADO nao e privado" 2
 publica() { case " $(c KAMBA_IFS_PUBLICAS) " in *" $1 "*) return 0 ;; esac; return 1; }
 while read -r interface; do
   publica "$interface" || falhar "a rota por omissao sai por $interface, que nao esta em KAMBA_IFS_PUBLICAS" 2
@@ -161,7 +170,7 @@ while read -r local; do
 done < <(ss -Htnp state established | awk '/sshd/ {print $3}' | sort -u)
 M=/var/lib/rancher/k3s/server/manifests
 if [ -e $M/kamba-rota.yaml ] && [ -z "$(c KAMBA_DOMINIO)" ]; then
-  falhar "ha uma rota de entrada e a configuracao nao traz o dominio: apaga $M/kamba-rota.yaml e o ConfigMap kamba-rota, e corre outra vez" 2
+  falhar "ha uma rota de entrada e a configuracao nao traz o dominio: apaga $M/kamba-rota.yaml e o Ingress entrada do kamba-staging, e corre outra vez" 2
 fi
 
 # --- Os artefactos ----------------------------------------------------------
@@ -173,6 +182,14 @@ conferir() { # <ficheiro> <soma>
 }
 conferir "$ARTEFACTOS/k3s" "$(v K3S_SHA256)"
 conferir "$ARTEFACTOS/k3s-airgap-images-amd64.tar.zst" "$(v K3S_IMAGENS_SHA256)"
+if [ "$PAPEL" = primeiro ]; then
+  conferir "$ARTEFACTOS/cert-manager.yaml" "$(v CERT_MANAGER_SHA256)"
+fi
+if [ -n "$(c KAMBA_ACME_CONTA)" ]; then
+  # So a chave sai do ficheiro: o resto (dono, versao, anotacoes) era do cluster antigo.
+  CHAVE_DA_CONTA=$(sed -n 's/^  tls\.key: *//p' "$(c KAMBA_ACME_CONTA)" 2> /dev/null)
+  [[ $CHAVE_DA_CONTA =~ ^[A-Za-z0-9+/=]{40,}$ ]] || falhar "KAMBA_ACME_CONTA nao traz um tls.key" 2
+fi
 
 # --- Escrever so o que muda -------------------------------------------------
 
@@ -272,11 +289,17 @@ if [ "$PAPEL" = primeiro ]; then
   mkdir -p $J $R $T
   if [ ! -s $J/token ]; then escrever $J/token 600 < <(openssl rand -hex 32); fi
   chave() { openssl ecparam -name prime256v1 -genkey -noout; }
-  if [ ! -s $R/ca.key ] || [ ! -s $R/ca.crt ]; then
+  # A configuracao da CA e so esta, e nao a do sistema: o OpenSSL 1.1.1 (Ubuntu 20.04)
+  # juntava a extensao `basicConstraints` dele a nossa, e uma CA com a extensao repetida
+  # nao valida nada. Medido no primeiro servidor. Uma CA que nao se valide a si propria
+  # refaz-se, e os certificados dela com ela.
+  config_da_ca() {
+    printf '[req]\ndistinguished_name = dn\nx509_extensions = ca\nprompt = no\n[dn]\nCN = kamba-registo\n'
+    printf '[ca]\nbasicConstraints = critical,CA:TRUE\nkeyUsage = critical,keyCertSign\nsubjectKeyIdentifier = hash\n'
+  }
+  if [ ! -s $R/ca.key ] || [ ! -s $R/ca.crt ] || ! openssl verify -CAfile $R/ca.crt $R/ca.crt > /dev/null 2>&1; then
     escrever $R/ca.key 600 < <(chave)
-    escrever $R/ca.crt 644 < <(openssl req -x509 -new -key $R/ca.key -days 1825 \
-      -subj "/CN=kamba-registo" -addext basicConstraints=critical,CA:TRUE \
-      -addext keyUsage=critical,keyCertSign)
+    escrever $R/ca.crt 644 < <(openssl req -x509 -new -key $R/ca.key -days 1825 -config <(config_da_ca))
   fi
   assinar() { # <chave> <nome> <extensoes>
     openssl req -new -key "$1" -subj "/CN=$2" \
@@ -371,6 +394,8 @@ if [ "$PAPEL" = primeiro ]; then
       -e "s|@ACME_DIRECTORIO@|${DIRECTORIO:-https://acme-v02.api.letsencrypt.org/directory}|g" \
       -e "s|@IP_DO_REGISTO@|$(c KAMBA_IP_PRIVADO)|g" \
       -e "s|\"@PORTA_DA_ENTRADA@\"|$(c KAMBA_PORTA_DA_ENTRADA)|g" \
+      -e "s|\"@PORTA_HTTP@\"|$(c KAMBA_PORTA_HTTP)|g" \
+      -e "s|@ACME_CA_B64@|$([ -z "$(c KAMBA_ACME_CA)" ] || base64 -w0 "$(c KAMBA_ACME_CA)")|g" \
       -e "$([ -n "$(c KAMBA_ACME_CA)" ] && echo 's|x|x|' || echo '/# so com KAMBA_ACME_CA$/d')"
   }
   publicar() { escrever "$M/kamba-$1" 600 < <(preencher < "$AQUI/manifestos/$1") || true; }
@@ -378,14 +403,28 @@ if [ "$PAPEL" = primeiro ]; then
   publicar discos.yaml
   publicar registo.yaml
   publicar entrada.yaml
-  if [ -n "$(c KAMBA_ACME_CA)" ]; then
-    ca_do_acme() {
-      printf 'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: kamba-acme-ca\n  namespace: kube-system\ndata:\n  ca.pem: |\n'
-      sed 's/^/    /' "$(c KAMBA_ACME_CA)"
-    }
-    escrever "$M/kamba-acme-ca.yaml" 600 < <(ca_do_acme) || true
+  # O cert-manager e o manifesto da versao, fixado por soma, com cada imagem trocada pelo
+  # digest do `imagens-do-cert-manager.yaml`. Uma imagem que fique por etiqueta recusa.
+  cert_manager() {
+    local trocas=() imagem
+    while read -r imagem; do
+      trocas+=(-e "s#${imagem%@*}\([\"' ]\|\$\)#$imagem\1#g")
+    done < <(sed -n 's/^  - image: //p' "$AQUI/imagens-do-cert-manager.yaml")
+    sed "${trocas[@]}" "$ARTEFACTOS/cert-manager.yaml"
+  }
+  if cert_manager | grep -E 'jetstack/[a-z-]+:v[0-9.]+' | grep -qv '@sha256:'; then
+    falhar "uma imagem do cert-manager ficaria por etiqueta"
   fi
+  escrever "$M/kamba-cert-manager.yaml" 600 < <(cert_manager) || true
   if [ -n "$(c KAMBA_DOMINIO)" ]; then
+    if [ -n "${CHAVE_DA_CONTA:-}" ]; then
+      conta() {
+        printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: kamba-acme-conta\n  namespace: cert-manager\n'
+        printf 'type: Opaque\ndata:\n  tls.key: %s\n' "$CHAVE_DA_CONTA"
+      }
+      escrever "$M/kamba-acme-conta.yaml" 600 < <(conta) || true
+    fi
+    publicar emissor.yaml
     publicar rota.yaml
   fi
 fi

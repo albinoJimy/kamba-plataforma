@@ -129,7 +129,10 @@ class TestObter(unittest.TestCase):
         self.pedidos: list[str] = []
         self.cortados = 0
         certa = hashlib.sha256(b"certo").hexdigest()
-        self.fixadas = {"K3S_VERSAO": "v1+k3s1", "K3S_SHA256": certa, "K3S_IMAGENS_SHA256": certa}
+        self.fixadas = {
+            "K3S_VERSAO": "v1+k3s1", "K3S_SHA256": certa, "K3S_IMAGENS_SHA256": certa,
+            "CERT_MANAGER_VERSAO": "v2", "CERT_MANAGER_SHA256": certa,
+        }
 
     def abrir(self, conteudo: bytes):
         def responder(pedido, timeout):
@@ -143,9 +146,10 @@ class TestObter(unittest.TestCase):
         return responder
 
     def test_guarda_o_que_confere_e_nao_o_pede_outra_vez(self) -> None:
-        self.assertEqual(len(self.obter.obter(self.pasta, self.fixadas, self.abrir(b"certo"))), 2)
+        self.assertEqual(len(self.obter.obter(self.pasta, self.fixadas, self.abrir(b"certo"))), 3)
         self.assertEqual(self.obter.obter(self.pasta, self.fixadas, self.abrir(b"certo")), [])
-        self.assertEqual(len(self.pedidos), 2)
+        self.assertEqual(len(self.pedidos), 3)
+        self.assertIn("/cert-manager/releases/download/v2/cert-manager.yaml", self.pedidos[2])
         self.assertIn("/v1%2Bk3s1/k3s", self.pedidos[0])
 
     def test_recusa_a_soma_divergente(self) -> None:
@@ -155,7 +159,7 @@ class TestObter(unittest.TestCase):
 
     def test_continua_uma_descarga_a_meio(self) -> None:
         (self.pasta / "k3s.parcial").write_bytes(b"cer")
-        self.assertEqual(len(self.obter.obter(self.pasta, self.fixadas, self.abrir(b"certo"))), 2)
+        self.assertEqual(len(self.obter.obter(self.pasta, self.fixadas, self.abrir(b"certo"))), 3)
         self.assertEqual((self.pasta / "k3s").read_bytes(), b"certo")
 
     def test_uma_ligacao_cortada_nao_e_uma_soma_divergente(self) -> None:
@@ -187,7 +191,7 @@ class TestObter(unittest.TestCase):
     def test_as_somas_versionadas_tem_forma_de_soma(self) -> None:
         fixadas = self.obter.versoes()
         self.assertRegex(fixadas["K3S_VERSAO"], r"^v\d+\.\d+\.\d+\+k3s\d+$")
-        for chave in self.obter.ARTEFACTOS.values():
+        for _base, _versao, chave in self.obter.ARTEFACTOS.values():
             self.assertRegex(fixadas[chave], r"^[0-9a-f]{64}$")
 
 
@@ -235,9 +239,14 @@ class TestOQueSeVersiona(unittest.TestCase):
             for trecho in re.findall(r"hostPort: (\S+)(?:\n\s+(hostIP: \S+))?", texto):
                 self.assertIn(
                     (manifesto.name, *trecho),
-                    {("entrada.yaml", '"@PORTA_DA_ENTRADA@"', ""), ("registo.yaml", "5000", 'hostIP: "@IP_DO_REGISTO@"')},
+                    {
+                        ("entrada.yaml", '"@PORTA_HTTP@"', ""),
+                        ("entrada.yaml", '"@PORTA_DA_ENTRADA@"', ""),
+                        ("registo.yaml", "5000", 'hostIP: "@IP_DO_REGISTO@"'),
+                    },
                 )
-            self.assertEqual(len(re.findall("hostPort", texto)), 1 if manifesto.name in ("entrada.yaml", "registo.yaml") else 0)
+            esperadas = {"entrada.yaml": 2, "registo.yaml": 1}.get(manifesto.name, 0)
+            self.assertEqual(len(re.findall("hostPort", texto)), esperadas, manifesto.name)
 
     def test_o_registo_exige_certificado_de_cliente(self) -> None:
         texto = (INSTALACAO / "manifestos" / "registo.yaml").read_text(encoding="utf-8")
@@ -268,12 +277,37 @@ class TestOQueSeVersiona(unittest.TestCase):
         )
         self.assertIn("  publicar ambiente.yaml\n", (INSTALACAO / "instalar.sh").read_text(encoding="utf-8"))
 
-    def test_a_entrada_sem_credencial_nem_painel(self) -> None:
+    def test_a_entrada_le_so_o_kamba_staging_e_sem_painel(self) -> None:
+        """O HTTP-01 do cert-manager pede-lhe `Ingress` e `Secret`, e so no espaco da rota."""
         texto = (INSTALACAO / "manifestos" / "entrada.yaml").read_text(encoding="utf-8")
-        self.assertIn("automountServiceAccountToken: false", texto)
-        self.assertNotRegex(texto, r"kind: (Cluster)?Role|--api|--accesslog|insecure|trustedips|kubernetes(ingress|crd)")
+        self.assertNotRegex(texto, r"--api|--accesslog|insecure|trustedips|kubernetescrd")
+        self.assertEqual(texto.count("    kind: ClusterRole\n    metadata:"), 1)
+        self.assertIn("--providers.kubernetesingress.namespaces=kamba-staging", texto)
+        papel_global = re.search(r"kind: ClusterRole\n    metadata:\n      name: kamba-traefik\n    rules:\n((?:      .*\n)+)", texto).group(1)
+        self.assertEqual(re.findall(r"resources: \[(.*)\]", papel_global), ['"nodes"', '"ingressclasses"'])
+        self.assertIn("kind: Role\n    metadata:\n      name: kamba-traefik\n      namespace: kamba-staging\n", texto)
         pontos = set(re.findall(r"--entrypoints\.(\w+)\.address", texto))
-        self.assertEqual(pontos, {"saude", "websecure"})
+        self.assertEqual(pontos, {"saude", "web", "websecure"})
+
+    def test_a_rota_so_pelo_https_e_com_o_certificado_do_emissor(self) -> None:
+        texto = (INSTALACAO / "manifestos" / "rota.yaml").read_text(encoding="utf-8")
+        self.assertIn("cert-manager.io/cluster-issuer: kamba-http", texto)
+        self.assertIn("router.entrypoints: websecure", texto)
+        self.assertIn("name: proxy-tls\n", texto)
+        self.assertIn("number: 8443\n", texto)
+        emissor = (INSTALACAO / "manifestos" / "emissor.yaml").read_text(encoding="utf-8")
+        self.assertIn("name: kamba-http\n", emissor)
+        self.assertIn("ingressClassName: traefik", emissor)
+        self.assertRegex(emissor, r"caBundle: .*# so com KAMBA_ACME_CA\n")
+
+    def test_as_imagens_do_cert_manager_por_digest(self) -> None:
+        texto = (INSTALACAO / "imagens-do-cert-manager.yaml").read_text(encoding="utf-8")
+        imagens = re.findall(r"^  - image: (\S+)$", texto, flags=re.M)
+        self.assertEqual(len(imagens), 4)
+        versao = next(li for li in (INSTALACAO / "versoes.env").read_text(encoding="utf-8").splitlines()
+                      if li.startswith("CERT_MANAGER_VERSAO=")).split("=", 1)[1]
+        for imagem in imagens:
+            self.assertRegex(imagem, rf"^quay\.io/jetstack/cert-manager-[a-z]+:{re.escape(versao)}@sha256:[0-9a-f]{{64}}$")
 
 
 class TestOQueOGuiaoEscreve(unittest.TestCase):

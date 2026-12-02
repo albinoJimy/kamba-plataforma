@@ -165,10 +165,11 @@ def configurar(nome: str, dominio: bool = False) -> None:
         "KAMBA_NO_NOME": nome, "KAMBA_IP_PRIVADO": ip(nome, PRIVADA),
         "KAMBA_IF_PRIVADA": interface(nome, PRIVADA), "KAMBA_PRIMEIRO_IP": ip(NOS[0], PRIVADA),
         "KAMBA_IFS_PUBLICAS": interface(nome, PUBLICA),
-        "KAMBA_PORTAS_PUBLICAS": "443" if primeiro else "", "KAMBA_ENTRADA": "sim" if primeiro else "nao",
+        "KAMBA_PORTAS_PUBLICAS": "80 443" if primeiro else "", "KAMBA_ENTRADA": "sim" if primeiro else "nao",
+        "KAMBA_NOS": "3",
     }
     if primeiro:
-        linhas["KAMBA_PORTA_DA_ENTRADA"] = "443"
+        linhas |= {"KAMBA_PORTA_DA_ENTRADA": "443", "KAMBA_PORTA_HTTP": "80"}
     if dominio:
         linhas |= {
             "KAMBA_DOMINIO": DOMINIO, "KAMBA_ACME_EMAIL": f"ninguem@{DOMINIO}",
@@ -419,6 +420,20 @@ def entrada() -> None:
     ca = docker("run", "--rm", "-v", "kam271-pebble:/cfg:ro", IMAGEM, "cat", "/cfg/crt.pem")
     no(NOS[0], "sh", "-c", "cat > /acme-ca.pem", entrada=ca + "\n")
     kubectl("apply", "-f", "-", entrada=ECO % (IMAGEM, CODIGO_DO_ECO))
+    # So do ensaio: o DNS do cluster nao conhece o dominio `.test`, e o cert-manager
+    # confere o desafio por dentro antes de chamar o servidor ACME.
+    kubectl("apply", "-f", "-", entrada=json.dumps({
+        "apiVersion": "v1", "kind": "ConfigMap",
+        "metadata": {"name": "coredns-custom", "namespace": "kube-system"},
+        "data": {"ensaio.server": f"{DOMINIO}:53 {{\n  hosts {{\n    {ip(NOS[0], PUBLICA)} {DOMINIO}\n  }}\n}}\n"},
+    }))
+    kubectl("-n", "kube-system", "rollout", "restart", "deploy/coredns")
+    # O servidor ACME e novo em cada corrida: a conta e os pedidos da anterior nao valem nele.
+    kubectl("-n", "kamba-staging", "delete", "certificate,certificaterequest,order,challenge", "--all",
+            "--ignore-not-found", falha=False)
+    kubectl("-n", "kamba-staging", "delete", "secret", "entrada-tls", "--ignore-not-found", falha=False)
+    kubectl("-n", "cert-manager", "delete", "secret", "kamba-acme-conta", "--ignore-not-found", falha=False)
+    kubectl("-n", "cert-manager", "rollout", "restart", "deploy/cert-manager", falha=False)
     configurar(NOS[0], dominio=True)
     exigir(aplicar(NOS[0]) > 0, "o primeiro recebe o dominio")
     raiz = docker("run", "--rm", "--network", PUBLICA, IMAGEM, "python", "-c",
@@ -431,6 +446,12 @@ def entrada() -> None:
         return docker("run", "--rm", "-i", "--network", PUBLICA, IMAGEM, "sh", "-c", comando,
                       entrada=raiz + "\n").endswith("codigo=0")
 
+    esperar("cert-manager pronto", lambda: kubectl(
+        "-n", "cert-manager", "get", "deploy", "-o", "jsonpath={.items[*].status.readyReplicas}", falha=False) == "1 1 1",
+        900)
+    esperar("o certificado emitido pelo cert-manager, por HTTP-01", lambda: kubectl(
+        "-n", "kamba-staging", "get", "certificate", "entrada-tls", "-o",
+        "jsonpath={.status.conditions[?(@.type=='Ready')].status}", falha=False) == "True", 600)
     esperar("openssl s_client -verify_return_error sai com 0 (CA do ensaio)", cadeia, 240)
     exigir(not docker("run", "--rm", "-i", "--network", PUBLICA, IMAGEM, "sh", "-c",
                       comando.replace("-CAfile /raiz.pem", ""), entrada=raiz).endswith("codigo=0"),
@@ -465,7 +486,7 @@ def varrimento() -> None:
         no(nome, "sh", "-c", "python3 -m http.server 2222 >/dev/null 2>&1 &")
     for nome in NOS:
         lido = docker("run", "--rm", "--network", PUBLICA, IMAGEM, "python", "-c", VARRER, ip(nome, PUBLICA))
-        aprovadas = [443] if nome == NOS[0] else []
+        aprovadas = [80, 443] if nome == NOS[0] else []
         exigir(lido == str(aprovadas), f"{nome}: da Internet do ensaio so respondem {aprovadas}")
     dentro = docker("run", "--rm", "--network", PRIVADA, IMAGEM, "python", "-c", VARRER, ip(NOS[0], PRIVADA))
     exigir("6443" in dentro and "2222" in dentro and "5000" in dentro,
@@ -496,6 +517,45 @@ def reinstalar() -> None:
     exigir(psql(NOS[0], "select v from ficou") == NOS[0], "os dados dos outros nos la estao")
 
 
+SOLO = "kam271-solo"
+
+
+def um_so() -> None:
+    """Um servidor so, sem rede privada (KAMBA_NOS=1): instala, repete, e so a entrada responde."""
+    docker("rm", "-f", SOLO, falha=False)
+    docker("volume", "rm", SOLO, falha=False)
+    docker(
+        "run", "-d", "--name", SOLO, "--hostname", SOLO, "--privileged", "--cgroupns", "private",
+        "--network", PUBLICA, "--tmpfs", "/run", "--tmpfs", "/tmp",
+        "-v", f"{SOLO}:/var/lib/rancher", "-v", f"{ARTEFACTOS}:/artefactos:ro", "-v", "/lib/modules:/lib/modules:ro", NO,
+    )
+    docker("cp", f"{INSTALACAO}/.", f"{SOLO}:/instalacao")
+    no(SOLO, "sh", "-c", "mkdir -p /etc/kamba; echo KAMBA_ENV=staging > /etc/kamba/ambiente")
+    no(SOLO, "mkdir", "-p", "/etc/rancher/k3s/config.yaml.d")
+    no(SOLO, "sh", "-c", "cat > /etc/rancher/k3s/config.yaml.d/ensaio.yaml", entrada=json.dumps({
+        "etcd-arg": ["unsafe-no-fsync=true", "heartbeat-interval=500", "election-timeout=5000"]}))
+    esperar(f"systemd de pe em {SOLO}", lambda: no(SOLO, "systemctl", "is-system-running", falha=False)
+            in ("running", "degraded"), 60)
+    publica = interface(SOLO, PUBLICA)
+    linhas = {
+        "KAMBA_ENV": "staging", "KAMBA_PAPEL": "primeiro", "KAMBA_NO_NOME": SOLO, "KAMBA_NOS": "1",
+        "KAMBA_IP_PRIVADO": ip(SOLO, PUBLICA), "KAMBA_IF_PRIVADA": publica, "KAMBA_PRIMEIRO_IP": ip(SOLO, PUBLICA),
+        "KAMBA_IFS_PUBLICAS": publica, "KAMBA_PORTAS_PUBLICAS": "443", "KAMBA_ENTRADA": "sim",
+        "KAMBA_PORTA_DA_ENTRADA": "443",
+    }
+    no(SOLO, "sh", "-c", "cat > /no.env", entrada="".join(f"{k}={v}\n" for k, v in linhas.items()))
+    instalar_solo = ["bash", "/instalacao/instalar.sh", "--ambiente", "staging", "--config", "/no.env",
+                     "--artefactos", "/artefactos"]
+    exigir(no(SOLO, *instalar_solo).splitlines()[-1].endswith("mudancas=0") is False, "um so no instala-se")
+    exigir(no(SOLO, *instalar_solo).splitlines()[-1].endswith("mudancas=0"), "a segunda corrida nao muda nada")
+    esperar("o registo do no so de pe", lambda: no(SOLO, *KUBECTL, "-n", "kamba-registo", "get", "deploy/registo",
+                                                 "-o", "jsonpath={.status.readyReplicas}", falha=False) == "1", 600)
+    lido = docker("run", "--rm", "--network", PUBLICA, IMAGEM, "python", "-c", VARRER, ip(SOLO, PUBLICA))
+    exigir(lido == "[443]", f"da Internet do ensaio so responde a entrada ({lido})")
+    dentro = no(SOLO, "python3", "-c", VARRER, ip(SOLO, PUBLICA))
+    exigir("6443" in dentro and "5000" in dentro, "controlo: de dentro do no, no endereco dele, a API e o registo respondem")
+
+
 def limpar() -> None:
     for filtro, apagar in (
         (("ps", "-aq", "--filter", "name=^kam271-"), ("rm", "-f")),
@@ -510,7 +570,10 @@ def limpar() -> None:
 
 PASSOS = {
     f.__name__: f
-    for f in (preparar, recusar, instalar, repetir, interrompida, cifra, volumes, registo, entrada, varrimento, reinstalar, limpar)
+    for f in (
+        preparar, recusar, instalar, repetir, interrompida, cifra, volumes, registo, entrada, varrimento, reinstalar,
+        um_so, limpar,
+    )
 }
 
 

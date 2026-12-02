@@ -219,6 +219,63 @@ imagens:
       neste ticket (`auto_https off`). Em falta: SBOM por imagem e varrimento
       das camadas (KAM-078).
 
+  # KAM-271: o cert-manager do k3s de `staging` (decisao do fundador de 2026-12-02).
+  - nome: quay.io/jetstack/cert-manager-controller
+    etiqueta: v1.21.3
+    digest: "sha256:9f4f96a33c7774cef24466fcd85031997531a03a8d117f151126baa8d1290dcc"
+    lido_em: "2026-12-02"
+    lido_de: "docker buildx imagetools inspect quay.io/jetstack/cert-manager-controller:v1.21.3 (indice multi-arquitectura)"
+    componentes:
+      - cert-manager
+    cosign: por_apurar
+    cosign_razao: >-
+      Nao se apurou se o projecto cert-manager publica assinatura cosign para
+      esta imagem. Compensacao em vigor: digest fixado, trocado no manifesto
+      da versao pelo instalar.sh. Em falta: SBOM por imagem e varrimento das
+      camadas (KAM-078).
+
+  - nome: quay.io/jetstack/cert-manager-cainjector
+    etiqueta: v1.21.3
+    digest: "sha256:083d0e906f8eb44e255fe4ff817ae54e49f9ed82e22f1011bb4e9e4f4b8a641f"
+    lido_em: "2026-12-02"
+    lido_de: "docker buildx imagetools inspect quay.io/jetstack/cert-manager-cainjector:v1.21.3 (indice multi-arquitectura)"
+    componentes:
+      - cert-manager
+    cosign: por_apurar
+    cosign_razao: >-
+      Nao se apurou se o projecto cert-manager publica assinatura cosign para
+      esta imagem. Compensacao em vigor: digest fixado, trocado no manifesto
+      da versao pelo instalar.sh. Em falta: SBOM por imagem e varrimento das
+      camadas (KAM-078).
+
+  - nome: quay.io/jetstack/cert-manager-webhook
+    etiqueta: v1.21.3
+    digest: "sha256:055ac8e9de6a0ba6763794838fe38944acc650f68ebe1b01dd8be079e580f458"
+    lido_em: "2026-12-02"
+    lido_de: "docker buildx imagetools inspect quay.io/jetstack/cert-manager-webhook:v1.21.3 (indice multi-arquitectura)"
+    componentes:
+      - cert-manager
+    cosign: por_apurar
+    cosign_razao: >-
+      Nao se apurou se o projecto cert-manager publica assinatura cosign para
+      esta imagem. Compensacao em vigor: digest fixado, trocado no manifesto
+      da versao pelo instalar.sh. Em falta: SBOM por imagem e varrimento das
+      camadas (KAM-078).
+
+  - nome: quay.io/jetstack/cert-manager-acmesolver
+    etiqueta: v1.21.3
+    digest: "sha256:c8c1225bb2fe8ab37a330b77f0d8c2ee6a41210fcb54fc07ca606ab9a022b8b7"
+    lido_em: "2026-12-02"
+    lido_de: "docker buildx imagetools inspect quay.io/jetstack/cert-manager-acmesolver:v1.21.3 (indice multi-arquitectura)"
+    componentes:
+      - cert-manager
+    cosign: por_apurar
+    cosign_razao: >-
+      Nao se apurou se o projecto cert-manager publica assinatura cosign para
+      esta imagem. Compensacao em vigor: digest fixado, trocado no manifesto
+      da versao pelo instalar.sh. Em falta: SBOM por imagem e varrimento das
+      camadas (KAM-078).
+
   # O proxy de saida. **Nao e o Squid, e a razao e de licenca**: o Squid, o
   # HAProxy e o tinyproxy sao GPL-2.0, e o `ci/licenses.yaml` nega o prefixo
   # `GPL-` (so passa com waiver que cite um ADR). O Envoy e Apache-2.0 e faz as

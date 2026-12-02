@@ -542,3 +542,14 @@ componentes:
     ligacoes:
       - "imagem:ghcr.io/letsencrypt/pebble"
     nota: Servidor ACME do ensaio local da instalacao (KAM-271); nao corre em ambiente nenhum.
+
+  - componente: cert-manager
+    versao: "1.21.3"
+    licenca: Apache-2.0
+    data_verificacao: "2026-12-02"
+    fonte: "raw.githubusercontent.com/cert-manager/cert-manager/v1.21.3/LICENSE, lido na etiqueta da versao; so se leu o cabecalho"
+    estado_verificacao: INDÍCIO
+    estado: permitido
+    ligacoes:
+      - "imagem:quay.io/jetstack/cert-manager-controller"
+    nota: Os certificados da entrada do k3s de staging (KAM-271), por decisao do fundador de 2026-12-02.

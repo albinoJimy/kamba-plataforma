@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Documento | Infraestrutura — instalação do k3s do ambiente de validação |
-| Versão | 1.0 |
+| Versão | 1.1 |
 | Data | Dezembro de 2026 |
 | Ticket | KAM-271 (EPIC-08) |
 | Documento-fonte | [`../../../docs/adr/ADR-L013-ambiente-de-validacao.md`](../../../docs/adr/ADR-L013-ambiente-de-validacao.md) |
@@ -15,28 +15,36 @@ não chegaram. O que está aqui correu em três nós descartáveis (§6) e em ne
 
 | Ficheiro | O que faz |
 |---|---|
-| [`versoes.env`](versoes.env) | A versão do k3s e as somas do binário e do arquivo de imagens dele |
-| [`obter.py`](obter.py) | Descarrega os dois e recusa o que não tiver a soma |
+| [`versoes.env`](versoes.env) | A versão do k3s e do cert-manager, e as somas do binário, do arquivo de imagens e do manifesto do cert-manager |
+| [`obter.py`](obter.py) | Descarrega os três e recusa o que não tiver a soma. Corre em Python 3.8 ou mais |
 | [`instalar.sh`](instalar.sh) | Instala ou confirma **um** servidor. Corre como root, em cada um |
 | [`no.env.exemplo`](no.env.exemplo) | A configuração de um servidor, sem valores |
-| [`manifestos/`](manifestos/) | Os discos, o registo de imagens, a entrada e a rota |
+| [`manifestos/`](manifestos/) | Os discos, o registo de imagens, a entrada, o emissor do cert-manager, a rota e o ConfigMap que diz o ambiente |
 | [`imagens-do-k3s.yaml`](imagens-do-k3s.yaml) | As imagens que o próprio k3s corre |
-| [`ensaio/`](ensaio/) | O ensaio em três nós descartáveis, em Docker |
+| [`imagens-do-cert-manager.yaml`](imagens-do-cert-manager.yaml) | As imagens do cert-manager por *digest*, que o `instalar.sh` põe no lugar das etiquetas do manifesto |
+| [`ensaio/`](ensaio/) | O ensaio em três nós descartáveis e num nó só, em Docker |
 | [`../../../tools/k3s_instalacao/`](../../../tools/k3s_instalacao/) | O comando das imagens próprias, e a suite (*gate* 4) |
 
 ## 2. O que os servidores têm de ter
 
-- Linux amd64 com systemd, e `nft`, `ip`, `ss` e `openssl`. O ensaio correu em Debian 13.
-- **Uma rede privada entre eles**, em interface própria: do fornecedor, ou uma VPN. Sem ela o `instalar.sh`
-  recusa. Pela rede privada passam a API, o etcd, a rede dos Pods (cifrada, por WireGuard) e o registo.
+- Linux amd64 com systemd, **em cgroup v2**, e `nft`, `ip`, `ss` e `openssl`. O ensaio correu em Debian 13, e o
+  primeiro servidor é Ubuntu 20.04. Desde o Kubernetes 1.35 o kubelet não arranca em cgroup v1: o primeiro servidor
+  passou a cgroup v2 por uma linha no GRUB e um reinício (`systemd.unified_cgroup_hierarchy=1`).
+- **Com mais do que um servidor, uma rede privada entre eles**, em interface própria: do fornecedor, ou uma VPN.
+  Sem ela o `instalar.sh` recusa. Pela rede privada passam a API, o etcd, a rede dos Pods (cifrada, por WireGuard) e
+  o registo. **Com um só (`KAMBA_NOS=1`)**, a interface do cluster é a pública, e as regras fecham-na a tudo o que
+  não estiver em `KAMBA_PORTAS_PUBLICAS`: a API, o etcd e o registo ficam só para o próprio servidor.
 - **O SSH entra pela rede privada.** As regras fecham a Internet a tudo o que não estiver em
   `KAMBA_PORTAS_PUBLICAS`, e o `instalar.sh` recusa continuar se vir uma sessão SSH que ia ficar de fora, seja em que
   porta for.
-- O piso do ADR-L013 (d): três nós de 8 vCPU e 16 GB.
+- O piso do ADR-L013 (d): três nós de 8 vCPU e 16 GB. O primeiro servidor é um só, de 8 vCPU e 23 GiB.
 - O relógio certo: o TLS e o etcd dependem dele.
 - **A marca:** `/etc/kamba/ambiente` com a linha `KAMBA_ENV=staging`, escrita à mão por quem entrega o servidor. Sem
   ela o `instalar.sh` recusa.
 - Nada mais a correr: com outro Kubernetes no servidor, ou com o `nftables.service` da distribuição ligado, recusa.
+  Um k3s anterior desinstala-se antes com o `k3s-uninstall.sh` dele.
+- A ufw pode ficar: as regras do procedimento vivem ao lado dela, numa tabela `nftables` própria, e fecham também o
+  que a ufw não vê (uma porta de um Pod ou um `NodePort`, que entram pelo DNAT).
 
 ## 3. Instalar
 
@@ -74,9 +82,17 @@ registo e a CA, e os outros apontam para ele.
 | Outro Kubernetes, outro k3s, ou o `nftables.service` ligado | 1 |
 | Uma soma que não bate certo | 1 |
 
+### Chegar ao cluster
+
+A API não tem porta pública. Quem administra entra no servidor por SSH, com a chave dele, e usa o `k3s kubectl` de
+lá, ou leva o `/etc/rancher/k3s/k3s.yaml` para um ficheiro fora do repositório e chega à API por um túnel
+(`ssh -L 6443:<endereço do servidor>:6443`), com o `server:` desse ficheiro a apontar para o túnel. Nunca pelo
+contexto de outro cluster desta máquina, e nunca pelo `~/.kube/config`.
+
 ## 4. O registo e as imagens próprias
 
-Decisão do fundador de 2026-12-01: registo próprio num dos servidores, só na rede privada. Corre no `primeiro`,
+Decisão do fundador de 2026-12-01: registo próprio num dos servidores, só na rede privada; com um só servidor,
+fechado pelas regras como a API. Corre no `primeiro`,
 com TLS de uma CA que nasce lá, e recusa quem não traga um certificado de cliente dessa CA. O mesmo certificado
 serve para puxar e para enviar; o que os manifestos correm é por *digest*.
 
@@ -90,14 +106,19 @@ reconstrói, e os *digests* são os mesmos. Precisa de `git` e de `docker` com o
 Não está ligado ao CI.
 
 Os certificados valem 825 dias e o `instalar.sh` renova-os nos últimos 30, ou se não forem da CA ou do endereço que
-lá está, e reinicia o registo. A pasta de junção volta a levar-se aos outros à mão.
+lá está, e reinicia o registo. A pasta de junção volta a levar-se aos outros à mão. A CA faz-se com uma configuração
+própria: com a do sistema, o OpenSSL 1.1.1 da Ubuntu 20.04 repetia uma extensão e a CA não validava nada (medido no
+primeiro servidor). Uma CA que não se valide a si própria refaz-se.
 
 ## 5. A entrada e os discos
 
-- **Entrada:** Traefik no servidor com `KAMBA_ENTRADA=sim`, numa só porta, que vem da configuração. O
-  certificado pede-se por TLS-ALPN-01, que não precisa da porta do HTTP. Não tem credencial do cluster: a rota lê-a de
-  um ficheiro. Encaminha o domínio para o `proxy-tls` da pilha (KAM-272), que decide que
-  caminhos passam. Sem domínio não há rota nem pedido de certificado.
+- **Entrada:** Traefik no servidor com `KAMBA_ENTRADA=sim`, nas portas do HTTPS e do HTTP que vêm da configuração.
+  Encaminha o domínio, só pelo HTTPS, para o `proxy-tls` da pilha (KAM-272), que decide que caminhos passam; pela
+  porta do HTTP só passa o desafio do cert-manager. Lê `Ingress` e `Secret`, e só no `kamba-staging`; fora dele só lê
+  os nós e as `IngressClass`. Sem domínio não há rota nem pedido de certificado.
+- **Certificado:** o cert-manager v1.21.3, com um `ClusterIssuer` ACME por HTTP-01 pelo Traefik (decisão do fundador
+  de 2026-12-02). A conta ACME pode vir de uma chave preservada (`KAMBA_ACME_CONTA`, um ficheiro fora do repositório
+  com o `tls.key`): só a chave sai dele.
 - **Discos:** `local-path`, por omissão do cluster. Um volume vive no disco do nó onde nasceu, e o Pod dele só corre
   nesse nó. Não há backups (ADR-L013 (g)). Apagar um PVC apaga os dados.
 - **Segredos do cluster:** cifrados em repouso (`secrets-encryption`).
@@ -112,17 +133,18 @@ python infra/k3s/instalacao/ensaio/ensaio.py          # todos os passos; o últi
 python infra/k3s/instalacao/ensaio/ensaio.py volumes  # um só
 ```
 
-Precisa de Docker com cerca de 3 GiB livres. Só toca no que tem o prefixo `kam271-`, e o `kubectl` é sempre o de
+Precisa de Docker com cerca de 3 GiB livres, e de 4 para o nó só ao mesmo tempo. Só toca no que tem o prefixo `kam271-`, e o `kubectl` é sempre o de
 dentro do nó. A saída da corrida está em [`../../../docs/evidencia/KAM-271.md`](../../../docs/evidencia/KAM-271.md).
 
 Aos nós do ensaio, e só a eles, desliga-se o `fsync` do etcd: o disco partilhado do Docker demora mais de 1 s por
 escrita e o etcd perdia o líder. Os servidores precisam de disco próprio e rápido.
 
-Não prova os servidores verdadeiros, o disco deles, o domínio, uma cadeia de certificado pública nem um varrimento de portas vindo
-da Internet. Esses critérios esperam pelos servidores do fundador.
+Não prova os servidores verdadeiros, o disco deles, o domínio, uma cadeia de certificado pública nem um varrimento de
+portas vindo da Internet. Isso mediu-se no primeiro servidor do fundador (§9 do anexo).
 
 ## Controlo de versões
 
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
 | 1.0 | Dezembro de 2026 | Primeira versão (KAM-271) | Executor do KAM-271 |
+| 1.1 | Dezembro 2026 | O primeiro servidor: um nó só (`KAMBA_NOS=1`), o cert-manager por HTTP-01, cgroup v2, e a CA do registo feita com configuração própria | Executor do KAM-271 |

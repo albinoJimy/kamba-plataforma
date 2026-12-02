@@ -17,11 +17,16 @@ import urllib.request
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
-BASE = "https://github.com/k3s-io/k3s/releases/download"
-#: nome do ficheiro -> a chave do `versoes.env` que guarda a soma.
+K3S = "https://github.com/k3s-io/k3s/releases/download"
+#: nome do ficheiro -> (pagina das versoes, chave da versao, chave da soma) no `versoes.env`.
 ARTEFACTOS = {
-    "k3s": "K3S_SHA256",
-    "k3s-airgap-images-amd64.tar.zst": "K3S_IMAGENS_SHA256",
+    "k3s": (K3S, "K3S_VERSAO", "K3S_SHA256"),
+    "k3s-airgap-images-amd64.tar.zst": (K3S, "K3S_VERSAO", "K3S_IMAGENS_SHA256"),
+    "cert-manager.yaml": (
+        "https://github.com/cert-manager/cert-manager/releases/download",
+        "CERT_MANAGER_VERSAO",
+        "CERT_MANAGER_SHA256",
+    ),
 }
 
 
@@ -39,8 +44,12 @@ def versoes(caminho: Path = AQUI / "versoes.env") -> dict[str, str]:
 
 
 def soma(caminho: Path) -> str:
+    # Aos bocados, e nao `hashlib.file_digest`: o servidor pode ter um Python anterior ao 3.11.
+    resumo = hashlib.sha256()
     with caminho.open("rb") as ficheiro:
-        return hashlib.file_digest(ficheiro, "sha256").hexdigest()
+        for bocado in iter(lambda: ficheiro.read(1 << 20), b""):
+            resumo.update(bocado)
+    return resumo.hexdigest()
 
 
 def conferir(caminho: Path, esperada: str) -> None:
@@ -67,14 +76,14 @@ def _trazer(url: str, parcial: Path, abrir) -> None:
 def obter(pasta: Path, fixadas: dict[str, str], abrir=urllib.request.urlopen) -> list[str]:
     """Os nomes do que se descarregou. O que diverge apaga-se antes de falhar."""
     pasta.mkdir(parents=True, exist_ok=True)
-    versao = urllib.parse.quote(fixadas["K3S_VERSAO"], safe="")
     novos = []
-    for nome, chave in ARTEFACTOS.items():
+    for nome, (base, chave_da_versao, chave) in ARTEFACTOS.items():
+        versao = urllib.parse.quote(fixadas[chave_da_versao], safe="")
         destino = pasta / nome
         if destino.is_file() and soma(destino) == fixadas[chave]:
             continue
         parcial = pasta / f"{nome}.parcial"
-        _trazer(f"{BASE}/{versao}/{nome}", parcial, abrir)
+        _trazer(f"{base}/{versao}/{nome}", parcial, abrir)
         try:
             conferir(parcial, fixadas[chave])
         except SomaDivergenteError:

@@ -1,22 +1,36 @@
 # A rota publica: tudo o que chega ao dominio vai a borda da pilha, o `proxy-tls`
 # do KAM-272, em claro dentro do cluster. Quem decide que caminhos passam e a borda.
-# O dominio preenche-o o `instalar.sh`; sem dominio, este ficheiro nao se publica.
-#
-# A rota vai em TOML, que o Traefik le como le o YAML: em YAML a chave `services` faz
-# o `supply_chain` tomar o ficheiro por um compose.
+# So pelo HTTPS; o desafio do cert-manager entra pela porta do HTTP por uma rota que ele
+# proprio cria. O dominio preenche-o o `instalar.sh`; sem dominio, nao se publica.
 apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: kamba-rota
-  namespace: kube-system
-data:
-  rota.toml: |
-    [http.routers.loja]
-      entryPoints = ["websecure"]
-      rule = "Host(`@DOMINIO@`)"
-      service = "borda"
-      [http.routers.loja.tls]
-        certResolver = "publico"
-
-    [[http.services.borda.loadBalancer.servers]]
-      url = "http://proxy-tls.kamba-staging.svc.cluster.local:8443"
+kind: List
+items:
+  - apiVersion: v1
+    kind: Namespace
+    metadata:
+      name: kamba-staging
+  - apiVersion: networking.k8s.io/v1
+    kind: Ingress
+    metadata:
+      name: entrada
+      namespace: kamba-staging
+      annotations:
+        cert-manager.io/cluster-issuer: kamba-http
+        traefik.ingress.kubernetes.io/router.entrypoints: websecure
+        traefik.ingress.kubernetes.io/router.tls: "true"
+    spec:
+      ingressClassName: traefik
+      tls:
+        - hosts: ["@DOMINIO@"]
+          secretName: entrada-tls
+      rules:
+        - host: "@DOMINIO@"
+          http:
+            paths:
+              - path: /
+                pathType: Prefix
+                backend:
+                  service:
+                    name: proxy-tls
+                    port:
+                      number: 8443
