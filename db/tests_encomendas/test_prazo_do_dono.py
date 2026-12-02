@@ -104,14 +104,13 @@ class TestPrazoDoDono(ComEncomendas):
         """A segunda volta do *job*: o `pendente -> expirada` tira-a da leitura."""
         a = self.pendente(self.a, 20)
         self.assertIn(a, self.ler())
+        # A ligacao e da base (`ligar`): o `tearDown` fecha-a, e fecha-la aqui dava
+        # `connection is closed` no fim do ensaio.
         conexao, cursor = self.ligar_app(self.a)
-        try:
-            consulta = SQL_CONFIRMACAO_DO_DONO
-            cursor.execute(consulta.sql, consulta.args(self.a, a, "expirada", "pendente"))
-            self.assertEqual(len(list(cursor.fetchall())), 1)
-            conexao.commit()
-        finally:
-            conexao.close()
+        consulta = SQL_CONFIRMACAO_DO_DONO
+        cursor.execute(consulta.sql, consulta.args(self.a, a, "expirada", "pendente"))
+        self.assertEqual(len(list(cursor.fetchall())), 1)
+        conexao.commit()
         self.assertNotIn(a, self.ler())
 
     def test_o_lote_limita_e_vem_a_mais_antiga_primeiro(self) -> None:
