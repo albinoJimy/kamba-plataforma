@@ -270,9 +270,32 @@ class Cluster:
 # ------------------------------------------------------- os passos da base
 
 
+#: O que o contentor de entrada de cada passo corre: espera que a base responda.
+#:
+#: Medido no no (KAM-294): as regras de rede do k3s chegam a um Pod novo uns segundos depois de
+#: ele arrancar, e um passo que liga a base logo no inicio perdia essa corrida (`Can't create a
+#: connection to host postgres`). O contentor principal herda o endereco deste, e com ele as regras.
+ESPERA_PELA_BASE = """import socket, sys, time
+for _ in range(120):
+    try:
+        socket.create_connection(("postgres", 5432), 2).close()
+        sys.exit(0)
+    except OSError:
+        time.sleep(1)
+sys.exit("a base nao respondeu em 120 s")
+"""
+
+
 def trabalho(nome: str, imagem: str, comando: list[str], resolvedor: str, dono: tuple[int, int],
-             memoria: list[tuple[str, str]], redes: tuple[str, ...], recursos: dict, chaves: list[str]) -> dict:
+             memoria: list[tuple[str, str]], redes: tuple[str, ...], recursos: dict, chaves: list[str],
+             imagem_da_base: str = "") -> dict:
     """Um passo unico, com o mesmo endurecimento dos servicos, e o seu molde."""
+    uid = segredos.UID_POR_NOME["nobody"]
+    entrada = [{
+        "name": "espera-pela-base", "image": imagem_da_base or imagem, "imagePullPolicy": "IfNotPresent",
+        "command": ["python", "-c", ESPERA_PELA_BASE], "resources": gerar.recursos(64, "0.25"),
+        "securityContext": gerar.endurecimento(uid, uid),
+    }]
     pares = [gerar.memoria(f"memoria-{i}", c, t) for i, (c, t) in enumerate(memoria)]
     pares.append(gerar.montagem_dos_segredos(f"{nome}-segredos", chaves))
     return {
@@ -293,7 +316,7 @@ def trabalho(nome: str, imagem: str, comando: list[str], resolvedor: str, dono: 
                         "volumeMounts": [m for _, m in pares],
                     }],
                     "dnsConfig": nomes(resolvedor), "dnsPolicy": "None", "enableServiceLinks": False,
-                    "restartPolicy": "Never", "securityContext": gerar.do_pod(dono[1]),
+                    "initContainers": entrada, "restartPolicy": "Never", "securityContext": gerar.do_pod(dono[1]),
                     "volumes": [v for v, _ in pares],
                 },
             },
@@ -348,6 +371,9 @@ class PilhaDoCluster:
     def na_base(self, pedidas: tuple[str, ...], *comando: str) -> str:
         """Os passos da base: o que pedem, lido do Secret ou da configuracao, e mais nada."""
         base = self.classificacao.base
+        # O `DO_BOOTSTRAP` repete o `POSTGRES_PASSWORD` (e do admin e de um papel), e a API recusa
+        # dois itens com o mesmo caminho (medido no no).
+        pedidas = tuple(dict.fromkeys(pedidas))
         sem_origem = [n for n in pedidas if n not in self.valores and n not in base]
         if sem_origem:
             raise self.passo.Falha("o passo pede o que nenhum molde le: " + ", ".join(sem_origem))
@@ -374,7 +400,9 @@ class PilhaDoCluster:
                   literais: dict[str, str] | None = None) -> str:
         self.feitos += 1
         nome = f"passo-{self.feitos}"
-        objecto = trabalho(nome, imagem, comando, self.resolvedor, dono, memoria, redes, recursos, chaves)
+        objecto = trabalho(
+            nome, imagem, comando, self.resolvedor, dono, memoria, redes, recursos, chaves, self.imagens[DB]
+        )
         if literais:
             objecto["spec"]["template"]["spec"]["containers"][0]["env"] = [
                 {"name": k, "value": v} for k, v in sorted(literais.items())

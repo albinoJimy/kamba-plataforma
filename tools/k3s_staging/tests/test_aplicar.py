@@ -273,6 +273,12 @@ class TestAplicar(Ensaio):
         itens = [s["secret"]["items"] for v in jobs[0]["spec"]["template"]["spec"]["volumes"]
                  for s in v.get("projected", {}).get("sources", []) if "secret" in s]
         self.assertEqual({i["key"] for i in itens[0]}, set(PASSO.DO_BOOTSTRAP) & set(CLASSIFICACAO.base))
+        # A API recusa dois itens com o mesmo caminho: cada passo, cada chave uma vez.
+        for job in jobs:
+            for volume in job["spec"]["template"]["spec"]["volumes"]:
+                caminhos = [i["path"] for s in volume.get("projected", {}).get("sources", [])
+                            for i in s.get("secret", {}).get("items", [])]
+                self.assertEqual(len(caminhos), len(set(caminhos)), job["metadata"]["name"])
 
     def test_o_que_rebenta_a_meio_deixa_a_base_por_preparar(self):
         for onde in ("get job", "logs", "exec", "delete job passo-2", "apply"):
@@ -317,6 +323,10 @@ class TestAplicar(Ensaio):
         for j in (o for o in cluster.aplicados if o["kind"] == "Job"):
             modelo = j["spec"]["template"]
             modelo["spec"]["containers"][0]["readinessProbe"] = {}
+            espera = modelo["spec"].pop("initContainers")
+            self.assertEqual([c["name"] for c in espera], ["espera-pela-base"])
+            self.assertEqual(espera[0]["image"], IMAGENS[aplicar.DB])
+            self.assertEqual(espera[0]["securityContext"], gerar.endurecimento(65534, 65534))
             del modelo["spec"]["dnsConfig"], modelo["spec"]["restartPolicy"]
             self.assertEqual(j["spec"]["activeDeadlineSeconds"], aplicar.TEMPO_DO_PASSO)
             self.assertEqual(
