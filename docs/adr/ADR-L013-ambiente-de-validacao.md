@@ -427,7 +427,7 @@ pelo menos pelo KAM-272. O executor de cada ticket muda aqui o estado da peça d
 | 28 | Proxy de saída | por ligar | KAM-272 e KAM-278, com a lista da (e) |
 | 29 | Armazenamento de objectos | por ligar | KAM-272: com o KAM-273, o perfil `sto-proprio` corre no *compose* e o *bucket* cria-se |
 | 30 | Chave do *screening* pelo Doppler | por ligar | KAM-275, com a conta da (c1) |
-| 31 | Expiração da reserva por si | por ligar | KAM-280 |
+| 31 | Expiração da reserva por si | fora do caminho | Adiada pelo fundador a 2026-12-01 para fora da primeira onda: KAM-289, antes de `prod`. O prazo da confirmação do dono fica no KAM-280 |
 | 32 | O SMS falso do `onboarding-web` | fora do caminho | O percurso de adesão não se usa; a loja nasce por comando |
 | 33 | *Embedded Signup* e KYC | fora do caminho | A linha (a) |
 | 34 | O Graph falso do *compose* de `dev` | fora do caminho | Recusado fora de `dev` |
