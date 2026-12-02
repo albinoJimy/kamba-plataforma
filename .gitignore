@@ -60,6 +60,9 @@ ci/sbom/
 ci/coverage/
 # Copia temporaria do canario, criada e apagada pelo `make ci-9`.
 ci/prova-canario/
+# Os digests das imagens no registo do ambiente de validacao (KAM-271, KAM-272): o
+# endereco do registo nao se versiona.
+infra/k3s/imagens.local.json
 # O `release.lock`, os digests do build, os SBOM por imagem e o ensaio do
 # rolling (KAM-078). O lock arquiva-se com a tag (gate 18), nao no git: um lock
 # committado afirmava uma release que o commit seguinte ja nao implanta.

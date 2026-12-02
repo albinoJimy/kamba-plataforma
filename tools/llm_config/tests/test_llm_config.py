@@ -367,5 +367,104 @@ class TestAConfiguracaoGerada(_ComCopia):
                 self.assertIn(f"model_name: {alias}\n", self.config)
 
 
+class TestOConjuntoDeStaging(_ComCopia):
+    """Os ficheiros de `staging` passam pelo mesmo gerador e *lint* (KAM-275)."""
+
+    STAGING = llm_config.STAGING
+
+    def setUp(self) -> None:
+        super().setUp()
+        # O gerado de `prod` desta copia, escrito **antes** de haver `staging`:
+        # e contra ele que o `test_os_de_prod_nao_mudam` compara, e nao contra a
+        # arvore real, que a receita do gate 8 nao copia inteira (o `ci/`).
+        self.prod_sem_staging = {
+            rel: self._texto(rel) for rel in (llm_config.CONFIG, llm_config.LOCK)
+        }
+        origem = _raiz_do_repositorio() / self.STAGING.pasta
+        (self.raiz / self.STAGING.pasta).mkdir()
+        for nome in ("aliases.yaml", "precos.yaml"):
+            shutil.copy(origem / nome, self.raiz / self.STAGING.pasta / nome)
+        self._escrever_calado()
+
+    def test_o_real_esta_em_dia(self) -> None:
+        """Os ficheiros versionados de `staging` sao os que o gerador escreve."""
+        raiz = _raiz_do_repositorio()
+        for rel in (self.STAGING.config, self.STAGING.lock):
+            with self.subTest(rel):
+                self.assertEqual(self._texto(rel), (raiz / rel).read_text(encoding="utf-8"))
+
+    def test_os_de_prod_nao_mudam(self) -> None:
+        """Escrever com `staging` presente deixa o gerado de `prod` como estava sem ele."""
+        for rel, antes in self.prod_sem_staging.items():
+            with self.subTest(rel):
+                self.assertEqual(self._texto(rel), antes)
+
+    def test_conforme(self) -> None:
+        self.assertEqual(llm_cli.check(self.raiz), [])
+
+    def test_sem_a_fonte_de_staging_so_se_le_prod(self) -> None:
+        (self.raiz / self.STAGING.aliases).unlink()
+        self.assertEqual(llm_cli.check(self.raiz), [])
+
+    def test_um_segundo_fornecedor_e_recusado(self) -> None:
+        self._reescrever(
+            self.STAGING.aliases,
+            "  - alias: kamba-chat\n    ordem: 1\n    fornecedor: anthropic\n",
+            "  - alias: kamba-chat\n    ordem: 1\n    fornecedor: openai\n",
+        )
+        with self.assertRaisesRegex(llm_config.AliasesInvalidos, "um so fornecedor"):
+            llm_cli.check(self.raiz)
+
+    def test_em_prod_dois_fornecedores_continuam_a_passar(self) -> None:
+        dados = llm_config.ler(self.raiz)
+        self.assertGreater(len({f["fornecedor"] for f in dados["fornecedores"]}), 1)
+
+    def test_conteudo_mudado_sem_bump_falha(self) -> None:
+        """O canario do criterio 7, no *lock* de `staging`."""
+        self._reescrever(self.STAGING.aliases, "    timeout: 5\n", "    timeout: 6\n")
+        achados = llm_cli.check(self.raiz)
+        self.assertTrue(any(self.STAGING.aliases in a and "versao" in a for a in achados), achados)
+
+    def test_o_escrever_recusa_se_faltar_o_bump(self) -> None:
+        self._reescrever(self.STAGING.aliases, "    timeout: 5\n", "    timeout: 6\n")
+        with self.assertRaises(llm_config.BumpEmFalta):
+            llm_cli.escrever(self.raiz)
+
+    def test_o_gerado_de_staging_editado_e_achado(self) -> None:
+        self._reescrever(self.STAGING.config, "timeout: 5", "timeout: 50")
+        self.assertTrue(any(self.STAGING.config in a for a in llm_cli.check(self.raiz)))
+
+    def test_o_screening_leva_as_duas_opcoes_do_modelo(self) -> None:
+        """O modelo do fundador e o que o proxy tira do pedido (KAM-275, medido)."""
+        texto = self._texto(self.STAGING.config)
+        entrada = texto[texto.index("  - model_name: screening-nano\n"):].split("    model_info:")[0]
+        self.assertIn("model: anthropic/claude-haiku-5-5\n", entrada)
+        self.assertIn('      additional_drop_params: ["temperature"]\n', entrada)
+        self.assertIn('      thinking: {"type": "disabled"}\n', entrada)
+        self.assertEqual(texto.count("additional_drop_params"), 1, "so no screening-nano")
+
+    def test_prod_nao_tem_opcoes_do_modelo(self) -> None:
+        texto = self._texto(llm_config.CONFIG)
+        self.assertNotIn("additional_drop_params", texto)
+        self.assertNotIn("thinking", texto)
+
+    def test_tirar_uma_opcao_sem_bump_falha(self) -> None:
+        """O canario: a opcao entra no *hash*, e muda-la e um *release*."""
+        self._reescrever(self.STAGING.aliases, "    sem_raciocinio: true\n", "")
+        self.assertTrue(any("versao" in a for a in llm_cli.check(self.raiz)))
+
+    def test_uma_opcao_que_nao_e_true_e_recusada(self) -> None:
+        for valor in ("false", "1", "sim"):
+            with self.subTest(valor):
+                self._reescrever(self.STAGING.aliases, "    sem_temperatura: true\n", f"    sem_temperatura: {valor}\n")
+                with self.assertRaisesRegex(llm_config.AliasesInvalidos, "sem_temperatura"):
+                    llm_config.ler(self.raiz, self.STAGING)
+                self._reescrever(self.STAGING.aliases, f"    sem_temperatura: {valor}\n", "    sem_temperatura: true\n")
+
+    def test_os_precos_de_staging_passam_pelo_lint(self) -> None:
+        self._reescrever(f"{self.STAGING.pasta}/precos.yaml", 'entrada: "0.10"', 'entrada: "O.10"')
+        self.assertTrue(any(self.STAGING.pasta in a for a in llm_cli.check(self.raiz)))
+
+
 if __name__ == "__main__":
     unittest.main()

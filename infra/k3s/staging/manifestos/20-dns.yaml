@@ -1,0 +1,138 @@
+# GERADO por `python -m k3s_staging gerar` do infra/compose/docker-compose.staging.yml
+# (KAM-272). Nao editar a mao: o ensaio do `tools/k3s_staging` compara-o com o gerado.
+apiVersion: "v1"
+kind: "List"
+items:
+  - apiVersion: "v1"
+    kind: "ServiceAccount"
+    metadata:
+      name: "dns"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "dns"
+    automountServiceAccountToken: false
+  - apiVersion: "rbac.authorization.k8s.io/v1"
+    kind: "ClusterRole"
+    metadata:
+      name: "kamba-staging-dns"
+    rules:
+      - apiGroups:
+          - ""
+        resources:
+          - "namespaces"
+          - "services"
+        verbs:
+          - "list"
+          - "watch"
+      - apiGroups:
+          - "discovery.k8s.io"
+        resources:
+          - "endpointslices"
+        verbs:
+          - "list"
+          - "watch"
+  - apiVersion: "rbac.authorization.k8s.io/v1"
+    kind: "ClusterRoleBinding"
+    metadata:
+      name: "kamba-staging-dns"
+    roleRef:
+      apiGroup: "rbac.authorization.k8s.io"
+      kind: "ClusterRole"
+      name: "kamba-staging-dns"
+    subjects:
+      - kind: "ServiceAccount"
+        name: "dns"
+        namespace: "kamba-staging"
+  - apiVersion: "v1"
+    kind: "Service"
+    metadata:
+      name: "dns"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "dns"
+    spec:
+      ports:
+        - name: "dns-udp"
+          port: 53
+          protocol: "UDP"
+          targetPort: 1053
+        - name: "dns-tcp"
+          port: 53
+          protocol: "TCP"
+          targetPort: 1053
+      selector:
+        app.kubernetes.io/name: "dns"
+  - apiVersion: "apps/v1"
+    kind: "Deployment"
+    metadata:
+      name: "dns"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "dns"
+    spec:
+      progressDeadlineSeconds: 1200
+      replicas: 2
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: "dns"
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: "dns"
+        spec:
+          automountServiceAccountToken: true
+          containers:
+            - name: "dns"
+              image: "rancher/mirrored-coredns-coredns:1.14.7@sha256:7efd3c635b03efd68c4e8398fc45f0d993d0e9ab016f72c1cefb0fd6d01aa286"
+              imagePullPolicy: "IfNotPresent"
+              args:
+                - "-conf"
+                - "/etc/coredns/Corefile"
+              livenessProbe:
+                httpGet:
+                  path: "/health"
+                  port: 8080
+                periodSeconds: 10
+                initialDelaySeconds: 30
+              readinessProbe:
+                httpGet:
+                  path: "/ready"
+                  port: 8181
+                periodSeconds: 10
+              resources:
+                limits:
+                  cpu: "250m"
+                  memory: "96Mi"
+                requests:
+                  cpu: "25m"
+                  memory: "48Mi"
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - "ALL"
+                  add:
+                    - "NET_BIND_SERVICE"
+                readOnlyRootFilesystem: true
+                runAsGroup: 65532
+                runAsNonRoot: true
+                runAsUser: 65532
+                seccompProfile:
+                  type: "RuntimeDefault"
+              volumeMounts:
+                - mountPath: "/etc/coredns"
+                  name: "configuracao"
+                  readOnly: true
+          dnsPolicy: "Default"
+          enableServiceLinks: false
+          securityContext:
+            fsGroup: 65532
+            runAsNonRoot: true
+            seccompProfile:
+              type: "RuntimeDefault"
+          serviceAccountName: "dns"
+          volumes:
+            - configMap:
+                name: "dns-ficheiros"
+              name: "configuracao"

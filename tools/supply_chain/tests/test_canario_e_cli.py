@@ -58,14 +58,20 @@ class TestRepositorioReal(unittest.TestCase):
         # lido do `LICENSE` do projecto na etiqueta `v0.28.1` e **nao** da
         # imagem, que nao traz `/LICENSE` (medido) — a mesma armadilha que
         # o Envoy pregou neste ficheiro.
-        self.assertEqual(resumo["imagens"], 12)
+        #
+        # **KAM-272: a decima terceira e o CoreDNS** que o k3s v1.37.2 traz, por
+        # digest: o resolvedor de nomes do espaco da pilha no cluster, so com os
+        # nomes do cluster.
+        self.assertEqual(resumo["imagens"], 13)
         self.assertEqual(resumo["cosign"]["verificar"], 1)
         # As quatro novas entram todas `por_apurar`: ninguem verificou se os
         # projectos publicam assinatura, e `n/a` afirmaria que **nao** existe.
         # **KAM-080: de 10 para 11.** O Alertmanager entra `por_apurar`
         # pela razao das outras: ninguem apurou se o projecto publica
         # assinatura, e `n/a` afirmaria que **nao** existe.
-        self.assertEqual(resumo["cosign"]["por_apurar"], 11)
+        # **KAM-272: de 11 para 12.** O CoreDNS entra `por_apurar` pela mesma
+        # razao.
+        self.assertEqual(resumo["cosign"]["por_apurar"], 12)
 
         _, resumo = runtime.verificar(ROOT)
         # **KAM-264: de 5 para 6.** O `db/Dockerfile`, o passo da base do compose de

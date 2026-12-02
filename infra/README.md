@@ -20,6 +20,7 @@
 | `compose/prometheus/regras/testes/kamba_test.yml` | **17 casos de `promtool test rules`**: o que cada regra faz, contra o que devia fazer. Existe porque o `check rules` deixou passar três alertas que nunca disparavam | KAM-080 |
 | `compose/alertmanager/alertmanager.yml` | Encaminhamento por severidade (P1/P2/P3), com inibição. **Não notifica**: o canal não está escolhido (KAM-069) | KAM-080 |
 | `compose/postgres/initdb/` | Bases e extensões do arranque local (sem tabelas) | KAM-001 |
+| `k3s/staging/` | O ambiente de validação num k3s (ADR-L013): os `manifestos/`, o `envoy.yaml` e o `Caddyfile`, **gerados** do `compose/docker-compose.staging.yml`; a `lista.yaml` do que não entra e do que corre por ligar; e a `saidas.yaml`, a lista de saídas dele. Gera-os, confere-os e aplica-os o `../tools/k3s_staging/` (§1.3) | KAM-272 |
 | `egress/` | As saídas declaradas por serviço (`por_omissao: negar`) | KAM-067 |
 | [`k3s/instalacao/`](k3s/instalacao/) | A instalação do k3s de `staging`, e só de `staging` (ADR-L013): registo de imagens, entrada, TLS e discos. **Nenhum servidor a correu ainda** | KAM-271 |
 
@@ -97,6 +98,29 @@ ele no `seaweedfs` e sem o perfil `sto-proprio`, o passo falha. O segundo comand
 (`../db/migrations/README.md`); o terceiro só se corre com ele a sair com 0, porque os
 serviços abrem a base no arranque. O que foi medido está em
 `../docs/evidencia/KAM-273.md`.
+
+---
+
+## 1.3 A mesma pilha num k3s: o ambiente de validação
+
+O *compose* de *staging* é a fonte de verdade; os manifestos geram-se dele, e o ensaio do `../tools/k3s_staging/` falha
+se divergirem. De dentro de `tools/`:
+
+```bash
+python -m k3s_staging --root .. gerar
+python -m k3s_staging --root .. check
+doppler run -- python -m k3s_staging --root .. aplicar --ambiente staging --kubeconfig <ficheiro>
+```
+
+O `aplicar` recusa qualquer outro ambiente antes de falar com o cluster, e pede sempre o ficheiro de acesso. O que não
+se versiona põe-no ele: as imagens nossas, por *digest* e do `k3s/imagens.local.json` (KAM-271); o endereço do
+resolvedor de nomes; os ficheiros montados; e os segredos, um objecto por serviço, montado como ficheiro e carregado
+pelo lançador de `prod`. Prepara a base com os passos do `../db/preparar_staging.py`, e **sem a marca
+`base-preparada` o cluster não arranca nenhum Pod que abra a base**. Com a `--env-file <ficheiro>` lê os valores de um
+ficheiro; sem ela, do ambiente do processo.
+
+A instalação do k3s, a entrada com TLS e o registo das imagens são do KAM-271. O que foi medido está em
+`../docs/evidencia/KAM-272.md`.
 
 ---
 

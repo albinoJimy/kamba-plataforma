@@ -69,6 +69,47 @@ CONFIG: Final = "llm/litellm.config.yaml"
 #: O *lock* que fixa o par (versao, hash do conteudo). Criterio 7.
 LOCK: Final = "ci/llm-aliases.lock"
 
+
+class Conjunto:
+    """Um trio fonte, gerado e *lock*: o de `prod` e o de `staging` (KAM-275).
+
+    **`staging` tem ficheiros proprios** (linha (j) do ADR-L013): o *compose* de
+    `prod` monta o `llm/litellm.config.yaml`, e mudar o modelo de `staging` nele
+    mudava o de `prod`. O de `staging` vive em `llm/staging/`, com a mesma
+    `KAMBA_LLM_DIR` do AGR a apontar para la, e passa pelo mesmo gerador e pelo
+    mesmo *lint* — senao era um segundo artefacto comportamental sem *bump* nem
+    *hash*. O *lock* fica na pasta dele, para nao tocar no `ci/`.
+
+    **Uma classe simples, e nao um `dataclass`**: o AGR carrega este modulo pelo
+    caminho (`spec_from_file_location`) sem o registar em `sys.modules`, e o
+    `dataclass` com `from __future__ import annotations` procura o modulo la e
+    rebenta (`test_llm_aliases` e `test_llm_chaves`, no gate 4).
+    """
+
+    __slots__ = ("pasta", "lock", "um_so_fornecedor")
+
+    def __init__(self, pasta: str, lock: str, um_so_fornecedor: bool = False) -> None:
+        self.pasta = pasta
+        self.lock = lock
+        #: `staging` arranca o LiteLLM com a chave de **um** fornecedor (criterio
+        #: 3 do KAM-275): uma linha de outro fornecedor pedia uma segunda chave.
+        self.um_so_fornecedor = um_so_fornecedor
+
+    @property
+    def aliases(self) -> str:
+        return f"{self.pasta}/aliases.yaml"
+
+    @property
+    def config(self) -> str:
+        return f"{self.pasta}/litellm.config.yaml"
+
+
+PROD: Final = Conjunto("llm", LOCK)
+STAGING: Final = Conjunto("llm/staging", "llm/staging/aliases.lock", um_so_fornecedor=True)
+
+#: Os dois, pela ordem em que o *lint* os le. O de `staging` so entra se existir.
+CONJUNTOS: Final = (PROD, STAGING)
+
 #: A referencia de segredo da *master key*, do `ops/secrets-inventory.yaml`.
 REF_MASTER_KEY: Final = "litellm_master_key"
 
@@ -119,6 +160,19 @@ PAPEIS: Final = ("router", "chat", "vision", "embed", "screening")
 #: `embed` nao gera texto e nao o leva.
 PAPEIS_COM_TECTO: Final = ("router", "chat", "vision", "screening")
 
+#: O que um modelo recusa e o proxy tem de tirar do pedido, por linha de
+#: fornecedor (KAM-275). Os modelos 5.5 da Anthropic recusam com 400 uma
+#: temperatura que nao seja a de omissao, e o Haiku 5.5 corre com raciocinio
+#: ligado por omissao, que gasta do `max_tokens` (documentacao da Anthropic,
+#: INDICIO-forte; o screening manda `temperature: 0` e `max_tokens: 32`).
+#: **Medido** na imagem fixada (`docs/evidencia/KAM-275.md` §1): o
+#: `additional_drop_params` tira a temperatura do corpo e o `thinking` passa ao
+#: corpo tal como esta. Ausentes, o gerado fica como sempre foi.
+OPCOES_DO_MODELO: Final = {
+    "sem_temperatura": '      additional_drop_params: ["temperature"]',
+    "sem_raciocinio": '      thinking: {"type": "disabled"}',
+}
+
 #: Estados de um alias, no vocabulario do KAM-027 (dicionario §3.26).
 ESTADO_LIGADA: Final = "ligada"
 ESTADO_DECLARADA: Final = "declarada"
@@ -141,9 +195,9 @@ class BumpEmFalta(RuntimeError):
     """
 
 
-def ler(raiz: Path) -> dict[str, Any]:
+def ler(raiz: Path, conjunto: Conjunto = PROD) -> dict[str, Any]:
     """Le e **valida** os aliases. Levanta `AliasesInvalidos` se nao servirem."""
-    dados = load_file(raiz / ALIASES)
+    dados = load_file(raiz / conjunto.aliases)
 
     esperadas = {"version", "versao", "router_settings", "aliases", "fornecedores"}
     estranhas = sorted(set(dados) - esperadas)
@@ -231,6 +285,20 @@ def ler(raiz: Path) -> dict[str, Any]:
         por_alias[alias] = por_alias.get(alias, 0) + 1
         if not str(linha.get("modelo", "")):
             raise AliasesInvalidos(f"{alias}: `modelo` nao pode ser vazio")
+        for opcao in OPCOES_DO_MODELO:
+            if opcao in linha and linha[opcao] is not True:
+                raise AliasesInvalidos(
+                    f"{alias}: `{opcao}` so aceita `true`; ausente e o comportamento de sempre"
+                )
+
+    if conjunto.um_so_fornecedor:
+        usados = sorted({str(linha.get("fornecedor", "")) for linha in dados["fornecedores"]})
+        if len(usados) != 1:
+            raise AliasesInvalidos(
+                f"{conjunto.aliases}: um so fornecedor, e ha {usados}. O LiteLLM "
+                "deste ambiente arranca com a chave de um fornecedor, e uma linha "
+                "de outro pedia uma segunda chave (KAM-275)"
+            )
 
     sem_fornecedor = sorted(set(nomes) - set(por_alias))
     if sem_fornecedor:
@@ -307,13 +375,13 @@ def nome_da_chave(fornecedor: str) -> str:
     return nome_da_variavel(ref)
 
 
-def render(dados: dict[str, Any]) -> str:
+def render(dados: dict[str, Any], conjunto: Conjunto = PROD) -> str:
     """O texto da configuracao do proxy. Determinista: a mesma entrada, o mesmo texto."""
     aliases = {str(a["nome"]): a for a in dados["aliases"]}
     linhas: list[str] = [
         "# GERADO por `python -m llm_config --root . escrever`. NAO EDITAR A MAO.",
         "#",
-        f"# Fonte: {ALIASES} versao {dados['versao']}. Quem muda o comportamento e a",
+        f"# Fonte: {conjunto.aliases} versao {dados['versao']}. Quem muda o comportamento e a",
         "# fonte; este ficheiro e a traducao dela para o esquema do proxy LiteLLM.",
         "# O passo `aliases` do `lint_arch` falha se este ficheiro nao estiver em dia.",
         "",
@@ -331,6 +399,7 @@ def render(dados: dict[str, Any]) -> str:
             f"      model: {_prefixo(fornecedor)}/{linha['modelo']}",
             f"      api_key: os.environ/{nome_da_chave(fornecedor)}",
             f"      timeout: {alias['timeout']}",
+            *(texto for opcao, texto in OPCOES_DO_MODELO.items() if linha.get(opcao) is True),
             "    model_info:",
             # O `papel` e a `ordem` vao no `model_info` porque e o unico sitio
             # do esquema do proxy que aceita campos nossos, e porque e o que o
@@ -401,7 +470,7 @@ def _nome_master_key() -> str:
     return nome_da_variavel(REF_MASTER_KEY)
 
 
-def impressao(dados: dict[str, Any]) -> str:
+def impressao(dados: dict[str, Any], conjunto: Conjunto = PROD) -> str:
     """`sha256` do conteudo que **nao** e a versao.
 
     Exclui a `versao` de proposito: e isso que faz «mudou o conteudo e nao a
@@ -417,7 +486,7 @@ def impressao(dados: dict[str, Any]) -> str:
     """
     corpo = "\n".join(
         linha
-        for linha in render(dados).splitlines()
+        for linha in render(dados, conjunto).splitlines()
         if not linha.lstrip().startswith("#")
     )
     return hashlib.sha256(corpo.encode("utf-8")).hexdigest()

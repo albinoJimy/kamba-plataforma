@@ -176,7 +176,8 @@ def _check_aliases(root: Path) -> list[str]:
     try:
         return check_llm(root)
     except AliasesInvalidos as excepcao:
-        return [f"llm/aliases.yaml invalido: {excepcao}"]
+        # O `excepcao` ja nomeia o ficheiro quando e o de `staging` (KAM-275).
+        return [f"aliases de LLM invalidos: {excepcao}"]
 
 
 #: Variavel de ambiente de onde o `pr-title` le o titulo quando nenhum e passado

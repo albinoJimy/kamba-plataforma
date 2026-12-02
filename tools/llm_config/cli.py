@@ -16,11 +16,11 @@ import sys
 from pathlib import Path
 
 from . import (
-    ALIASES,
-    CONFIG,
-    LOCK,
+    CONJUNTOS,
+    PROD,
     AliasesInvalidos,
     BumpEmFalta,
+    Conjunto,
     impressao,
     ler,
     render,
@@ -33,16 +33,17 @@ def _escrever_lf(caminho: Path, texto: str) -> None:
     caminho.write_bytes(texto.encode("utf-8").replace(b"\r\n", b"\n"))
 
 
-def _texto_do_lock(versao: str, hash_: str) -> str:
+def _texto_do_lock(versao: str, hash_: str, conjunto: Conjunto = PROD) -> str:
+    f_aliases = conjunto.aliases
     return (
         "# GERADO por `python -m llm_config --root . escrever`. NAO EDITAR A MAO.\n"
         "#\n"
-        f"# Fixa o par (versao, hash do conteudo) de {ALIASES}. O hash **nao**\n"
+        f"# Fixa o par (versao, hash do conteudo) de {f_aliases}. O hash **nao**\n"
         "# inclui a `versao`: e isso que torna «mudou o conteudo e nao a versao»\n"
         "# detectavel, que e o criterio 7 do KAM-030.\n"
         "#\n"
         "# Mudar o modelo atras de um alias e um *release*: sobe-se a `versao` em\n"
-        f"# {ALIASES}, corre-se `escrever`, e os dois ficheiros gerados entram no\n"
+        f"# {f_aliases}, corre-se `escrever`, e os dois ficheiros gerados entram no\n"
         "# mesmo *commit*. O Gate 13 (eval golden PT-AO) e a outra metade do\n"
         "# criterio e nasce com o KAM-040.\n"
         "\n"
@@ -69,13 +70,27 @@ def escrever(raiz: Path) -> int:
     entao o conteudo mudou depois de aquela versao ter sido fixada — e isso e
     exactamente o que o criterio proibe. Subir a versao e o que o autoriza.
     """
+    for conjunto in _presentes(raiz):
+        _escrever_um(raiz, conjunto)
+    return 0
+
+
+def _presentes(raiz: Path) -> tuple[Conjunto, ...]:
+    """O de `prod` sempre; o de `staging` so se a fonte dele existir (KAM-275)."""
+    return tuple(
+        c for c in CONJUNTOS if c is PROD or (raiz / c.aliases).is_file()
+    )
+
+
+def _escrever_um(raiz: Path, conjunto: Conjunto) -> None:
     from kamba_yaml import YamlSubsetError, load_file
 
-    dados = ler(raiz)
+    f_aliases, f_config, f_lock = conjunto.aliases, conjunto.config, conjunto.lock
+    dados = ler(raiz, conjunto)
     versao = str(dados["versao"])
-    agora = impressao(dados)
+    agora = impressao(dados, conjunto)
 
-    caminho_lock = raiz / LOCK
+    caminho_lock = raiz / f_lock
     if caminho_lock.is_file():
         try:
             lock = load_file(caminho_lock)
@@ -83,76 +98,83 @@ def escrever(raiz: Path) -> int:
             lock = {}
         if str(lock.get("versao", "")) == versao and str(lock.get("sha256", "")) != agora:
             raise BumpEmFalta(
-                f"o conteudo de {ALIASES} mudou e a `versao` continua em {versao}. "
+                f"o conteudo de {f_aliases} mudou e a `versao` continua em {versao}. "
                 "Um alias e um artefacto comportamental: mudar o modelo atras dele "
                 "exige *bump* SemVer (criterio 7 do KAM-030). Suba a `versao` em "
-                f"{ALIASES} e volte a correr este comando"
+                f"{f_aliases} e volte a correr este comando"
             )
 
-    _escrever_lf(raiz / CONFIG, render(dados))
-    _escrever_lf(raiz / LOCK, _texto_do_lock(versao, agora))
-    print(f"llm_config: {CONFIG} e {LOCK} escritos (versao {versao})")
-    return 0
+    _escrever_lf(raiz / f_config, render(dados, conjunto))
+    _escrever_lf(raiz / f_lock, _texto_do_lock(versao, agora, conjunto))
+    print(f"llm_config: {f_config} e {f_lock} escritos (versao {versao})")
 
 
 def check(raiz: Path) -> list[str]:
-    """Os achados. Lista vazia significa conforme."""
+    """Os achados dos conjuntos presentes. Lista vazia significa conforme."""
+    achados: list[str] = []
+    for conjunto in _presentes(raiz):
+        achados += _check_um(raiz, conjunto)
+    return achados
+
+
+def _check_um(raiz: Path, conjunto: Conjunto) -> list[str]:
     from kamba_yaml import YamlSubsetError, load_file
 
+    f_aliases, f_config, f_lock = conjunto.aliases, conjunto.config, conjunto.lock
     achados: list[str] = []
-    dados = ler(raiz)
+    dados = ler(raiz, conjunto)
     versao = str(dados["versao"])
 
-    caminho_config = raiz / CONFIG
-    esperado = render(dados)
+    caminho_config = raiz / f_config
+    esperado = render(dados, conjunto)
     if not caminho_config.is_file():
         achados.append(
-            f"{CONFIG} nao existe. Corra `python -m llm_config --root . escrever`"
+            f"{f_config} nao existe. Corra `python -m llm_config --root . escrever`"
         )
     elif caminho_config.read_text(encoding="utf-8") != esperado:
         achados.append(
-            f"{CONFIG} nao corresponde a {ALIASES}: o proxy serviria um modelo que o "
+            f"{f_config} nao corresponde a {f_aliases}: o proxy serviria um modelo que o "
             "artefacto versionado nao nomeia. Corra "
             "`python -m llm_config --root . escrever`"
         )
 
-    caminho_lock = raiz / LOCK
+    caminho_lock = raiz / f_lock
     if not caminho_lock.is_file():
-        achados.append(f"{LOCK} nao existe. Corra `python -m llm_config --root . escrever`")
+        achados.append(f"{f_lock} nao existe. Corra `python -m llm_config --root . escrever`")
         return achados
     try:
         lock = load_file(caminho_lock)
     except YamlSubsetError as excepcao:
-        achados.append(f"{LOCK}: ilegivel: {excepcao}")
+        achados.append(f"{f_lock}: ilegivel: {excepcao}")
         return achados
 
-    achados += _achados_dos_precos(raiz)
+    achados += _achados_dos_precos(raiz, conjunto)
 
-    agora = impressao(dados)
+    agora = impressao(dados, conjunto)
     guardado = str(lock.get("sha256", ""))
     versao_guardada = str(lock.get("versao", ""))
     if guardado != agora:
         if versao_guardada == versao:
             achados.append(
-                f"o conteudo de {ALIASES} mudou e a `versao` continua em {versao}. "
+                f"o conteudo de {f_aliases} mudou e a `versao` continua em {versao}. "
                 "Um alias e um artefacto comportamental: mudar o modelo atras dele "
                 "exige *bump* SemVer (criterio 7 do KAM-030). Suba a versao e corra "
                 "`python -m llm_config --root . escrever`"
             )
         else:
             achados.append(
-                f"{LOCK} fixa a versao {versao_guardada} e {ALIASES} diz {versao}: "
+                f"{f_lock} fixa a versao {versao_guardada} e {f_aliases} diz {versao}: "
                 "o *lock* ficou atras. Corra `python -m llm_config --root . escrever`"
             )
     elif versao_guardada != versao:
         achados.append(
-            f"{LOCK} e {ALIASES} discordam na versao ({versao_guardada} contra "
+            f"{f_lock} e {f_aliases} discordam na versao ({versao_guardada} contra "
             f"{versao}) com o mesmo conteudo: uma das duas foi editada a mao"
         )
     return achados
 
 
-def _achados_dos_precos(raiz: Path) -> list[str]:
+def _achados_dos_precos(raiz: Path, conjunto: Conjunto = PROD) -> list[str]:
     """O `llm/precos.yaml` tambem passa por maquina antes do arranque.
 
     **Nao passava, e e o ficheiro que decide o `custo_usd` de toda a linha de
@@ -185,15 +207,15 @@ def _achados_dos_precos(raiz: Path) -> list[str]:
     except ImportError as excepcao:  # pragma: no cover — arvore incompleta
         return [f"nao se conseguiu ler o calculo de precos: {excepcao}"]
 
-    pasta = raiz / "llm"
+    pasta = raiz / conjunto.pasta
     if not (pasta / precos_mod.FICHEIRO).is_file():
-        return [f"llm/{precos_mod.FICHEIRO} nao existe"]
+        return [f"{conjunto.pasta}/{precos_mod.FICHEIRO} nao existe"]
     try:
         tabela = precos_mod.carregar(pasta)
     except Exception as excepcao:  # noqa: BLE001 — a razao vai na mensagem
-        return [f"llm/{precos_mod.FICHEIRO}: {excepcao}"]
+        return [f"{conjunto.pasta}/{precos_mod.FICHEIRO}: {excepcao}"]
 
-    dados = ler(raiz)
+    dados = ler(raiz, conjunto)
     em_uso = {
         (str(f["fornecedor"]), str(f["modelo"])) for f in dados["fornecedores"]
     }
@@ -221,7 +243,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"llm_config: {excepcao}", file=sys.stderr)
         return 1
     except AliasesInvalidos as excepcao:
-        print(f"llm_config: {ALIASES} invalido: {excepcao}", file=sys.stderr)
+        print(f"llm_config: aliases invalidos: {excepcao}", file=sys.stderr)
         return 2
     except OSError as excepcao:
         print(f"llm_config: erro de ficheiro: {excepcao}", file=sys.stderr)

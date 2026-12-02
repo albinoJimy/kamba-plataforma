@@ -294,6 +294,19 @@ componentes:
       A licenca passa. Se e SeaweedFS ou S3 gerido e a decisao D6, que esta
       aberta e nao e de licenca.
 
+  # ----------------------------------------------------------- KAM-272
+  - componente: coredns
+    versao: "1.14.7"
+    licenca: Apache-2.0
+    data_verificacao: "2026-12-01"
+    fonte: "API do GitHub, repos/coredns/coredns/license?ref=v1.14.7 (spdx_id)"
+    estado_verificacao: CONFIRMADO
+    estado: permitido
+    ligacoes:
+      - "imagem:rancher/mirrored-coredns-coredns"
+    nota: >-
+      A licenca e a do projecto; o espelho da Rancher reembala o mesmo binario.
+
   # ----------------------------------------------------------- KAM-076
   - componente: caddy
     versao: "2.10.2"
@@ -475,18 +488,7 @@ componentes:
     estado: bloqueado
     nota: Repositorio arquivado em 2026-04; bloqueado pelo ADR-014 antes de o ser pela licenca.
 
-  # KAM-271: o k3s de `staging`.
-
-  - componente: coredns
-    versao: "1.14.7"
-    licenca: Apache-2.0
-    data_verificacao: "2026-12-01"
-    fonte: "raw.githubusercontent.com/coredns/coredns/v1.14.7/LICENSE, lido na etiqueta da versao; so se leu o cabecalho"
-    estado_verificacao: INDÍCIO
-    estado: permitido
-    ligacoes:
-      - "imagem:rancher/mirrored-coredns-coredns"
-    nota: O DNS do cluster, que o k3s traz (KAM-271).
+  # KAM-271: o k3s de `staging`. O coredns esta na entrada do KAM-272.
 
   - componente: pause
     versao: "3.10.2"

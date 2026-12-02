@@ -1,0 +1,117 @@
+# GERADO por `python -m k3s_staging gerar` do infra/compose/docker-compose.staging.yml
+# (KAM-272). Nao editar a mao: o ensaio do `tools/k3s_staging` compara-o com o gerado.
+apiVersion: "v1"
+kind: "List"
+items:
+  - apiVersion: "v1"
+    kind: "PersistentVolumeClaim"
+    metadata:
+      name: "queue-data"
+      namespace: "kamba-staging"
+    spec:
+      accessModes:
+        - "ReadWriteOnce"
+      resources:
+        requests:
+          storage: "2Gi"
+  - apiVersion: "v1"
+    kind: "Service"
+    metadata:
+      name: "queue"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "queue"
+    spec:
+      clusterIP: "None"
+      selector:
+        app.kubernetes.io/name: "queue"
+  - apiVersion: "apps/v1"
+    kind: "Deployment"
+    metadata:
+      name: "queue"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "queue"
+    spec:
+      progressDeadlineSeconds: 1200
+      replicas: 1
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: "queue"
+      strategy:
+        type: "Recreate"
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: "queue"
+            kamba/rede-data: "sim"
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - name: "queue"
+              image: "valkey/valkey:9.1.2-trixie@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd"
+              imagePullPolicy: "IfNotPresent"
+              command:
+                - "/bin/sh"
+                - "/run/kamba/lancador.sh"
+                - "/usr/local/bin/docker-entrypoint.sh"
+              args:
+                - "sh"
+                - "-c"
+                - "exec /usr/local/bin/docker-entrypoint.sh - --appendonly yes --appendfsync everysec --dir /data --save \"\" --maxmemory 600mb --maxmemory-policy noeviction <<FIM\nrequirepass \"${KAMBA_SECRET_QUEUE_PASSWORD}\"\nFIM"
+              readinessProbe:
+                exec:
+                  command:
+                    - "/bin/sh"
+                    - "/run/kamba/lancador.sh"
+                    - "/bin/sh"
+                    - "-c"
+                    - "${KAMBA_QUEUE_CLI:-valkey-cli} ping | grep -q PONG"
+                failureThreshold: 20
+                periodSeconds: 10
+                timeoutSeconds: 5
+              resources:
+                limits:
+                  cpu: "1000m"
+                  memory: "768Mi"
+                requests:
+                  cpu: "100m"
+                  memory: "384Mi"
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - "ALL"
+                readOnlyRootFilesystem: true
+                runAsGroup: 1000
+                runAsNonRoot: true
+                runAsUser: 999
+                seccompProfile:
+                  type: "RuntimeDefault"
+              volumeMounts:
+                - mountPath: "/data"
+                  name: "queue-data"
+                - mountPath: "/run/kamba"
+                  name: "segredos"
+                  readOnly: true
+          dnsPolicy: "None"
+          enableServiceLinks: false
+          securityContext:
+            fsGroup: 1000
+            runAsNonRoot: true
+            seccompProfile:
+              type: "RuntimeDefault"
+          volumes:
+            - name: "queue-data"
+              persistentVolumeClaim:
+                claimName: "queue-data"
+            - name: "segredos"
+              projected:
+                defaultMode: 288
+                sources:
+                  - secret:
+                      name: "queue-segredos"
+                  - configMap:
+                      name: "lancador"
+          shareProcessNamespace: true
