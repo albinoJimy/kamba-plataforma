@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.57 |
+| Versão | 1.58 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -4409,10 +4409,10 @@ Que um guião curto e repetível prove, com um telemóvel verdadeiro e a *sandbo
 - [ ] **Verde é cumprir tudo:** a primeira resposta ao cliente em 15 s ou menos em cada uma das três corridas (o mesmo tecto do KAM-078, e não o p95 de 20 execuções dele), a encomenda em `paga` em 60 s ou menos depois do pagamento (o prazo do KAM-078), a referência recebida no telemóvel igual à da cobrança, um só aviso de paga, o disponível a descer uma vez, e um só `order.paid`. Três corridas seguidas, com a tabela das medições.
 - [ ] **A pilha nos servidores:** todos os Pods prontos, zero reinícios ao fim de 10 minutos e a prova de saúde de cada serviço, com o comando registado e a saída redigida.
 - [ ] **Nenhum simulador:** o guião confere, antes de correr, que nenhuma peça da lista do ADR do KAM-270 está substituída, e uma substituição torna a corrida inválida e não verde.
-- [ ] **Os estados que não são verde estão escritos:** vermelho (um passo falhou), inconclusivo (a Meta ou o facilitador indisponíveis) e inválido (uma peça emulada ou dados reais). Um inconclusivo não conta como verde.
-- [ ] **O que não fica provado** está escrito na mesma página: carga, alta disponibilidade, backups, o Vendedor com LLM, voz, *handoff*, reembolso, a confirmação do dono se o KAM-277 a deixar de fora, e `prod`.
+- [x] **Os estados que não são verde estão escritos:** vermelho (um passo falhou), inconclusivo (a Meta ou o facilitador indisponíveis) e inválido (uma peça emulada ou dados reais). Um inconclusivo não conta como verde.
+- [x] **O que não fica provado** está escrito na mesma página: carga, alta disponibilidade, backups, o Vendedor com LLM, voz, *handoff*, reembolso, a confirmação do dono se o KAM-277 a deixar de fora, e `prod`.
 - [ ] **Dados pessoais:** o telefone de quem testa não aparece no guião, na tabela nem num registo. A evidência leva contagens, tempos e identificadores internos. O guião termina em duas fases, por esta ordem: **exporta a evidência sem dados pessoais** (as contagens do *ledger* e da auditoria, os tempos e os identificadores internos) e **destrói os volumes** da base, da fila e do armazenamento, com o comando e a prova de que não existem (linha (b3) do `../docs/adr/ADR-L013-ambiente-de-validacao.md`; o caminho de apagamento do produto não apaga hoje a conversa). Testa quem a linha (b2) deixa: se o ambiente estiver fora de Angola e não houver parecer, só o telemóvel do próprio fundador. Um ensaio sobre a evidência arquivada procura padrões de telefone e falha se os achar.
-- [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
+- [x] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
 
 ### Detalhes Técnicos
 
@@ -4435,8 +4435,48 @@ Que um guião curto e repetível prove, com um telemóvel verdadeiro e a *sandbo
 ### Definition of Done
 
 - [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Verificação dos Critérios de Aceitação
+
+Medido a 2026-12-02 sobre a `eb64330e`, na máquina de desenvolvimento: os ensaios contra um cluster falso e um
+cursor falso, e as consultas num PostgreSQL descartável do *gate* 8 migrado até à cabeça. **Nada correu no nó**:
+as chaves de terceiros não estão no cofre, e o KAM-278, o KAM-279, o KAM-280 e o KAM-284 estão por fundir. O guião
+é `../docs/runbooks/compra-real-staging.md`; o comando é `../tools/compra_real/`; a medição está em
+`../docs/evidencia/KAM-281.md`.
+
+| # | Critério | Estado | Evidência |
+|---|---|---|---|
+| 1 | O guião por passos, com quem, prova e prazo, corrido por quem não o escreveu | **parcial** | Escrito: o guião, §1, §2 e §5, cada passo com quem, o que se faz, a prova e o prazo, da mensagem ao `paga` e ao stock. **Por fazer:** o pedido exacto do pagamento simulado na *sandbox* (NÃO VERIFICADO até haver chaves; credor o KAM-278), e a corrida por outra pessoa (credor: a campanha) |
+| 2 | Verde é cumprir tudo, três corridas seguidas, com a tabela | **parcial** | A regra está no comando e tem ensaio: `TestVerde`, um vermelho por passo que falha (`TestVermelho`, 16 casos), e a campanha com as últimas três seguidas (`TestCampanha`); os tectos são os do KAM-078, importados. **Por medir:** as três corridas e a tabela. Credor: as chaves do fundador e os PR da onda |
+| 3 | A pilha nos servidores: prontos, zero reinícios em 10 min, saúde de cada serviço | **não satisfeito** | O comando `saude` existe, com duas amostras separadas por dez minutos medidos pelo relógio, e uma sonda de prontidão exigida em cada serviço (`TestSaude`). Não correu no nó: o `gwy` e o `litellm` esperam pelas chaves (anexo do KAM-294, §3). Credor: as chaves do fundador |
+| 4 | Nenhum simulador: conferido antes de correr; uma substituição invalida | **parcial** | A conferência lê os Deployments e os ConfigMaps (nunca um Secret) e compara-os com os manifestos e as imagens, com um sinal por forma de emular (`TestConferir`); a corrida inválida por uma peça emulada está provada de ponta a ponta pelo CLI, com o controlo (`TestCorridaInvalida`). **Por medir:** a conferência no cluster real, que ainda não tem o serviço de pagamentos. Credor: o KAM-278 e a corrida no nó |
+| 5 | Os estados que não são verde escritos; inconclusivo não conta | **satisfeito** | O guião, §4, e o `classificar.py`: vermelho, inconclusivo (dito por quem testa ou pela base) e inválido (peça emulada, modelo chamado, outra pessoa, pagamento fora do facilitador, dados reais recusados pelas travas); `TestInconclusivo`, `TestInvalido`, e a campanha inconclusiva com uma inconclusiva nas três |
+| 6 | O que não fica provado, na mesma página | **satisfeito** | O guião, §6, com o pagamento real, carga, alta disponibilidade, backups, o Vendedor com LLM, voz, *handoff*, reembolso, a confirmação do dono (8A), a expiração automática (9A), o pagamento com valor diferente e `prod`; a mesma lista vai em cada exportação (`NAO_PROVADO`) |
+| 7 | Dados pessoais: fora do guião, da tabela e dos registos; exportar e só depois destruir; quem testa; o ensaio sobre a evidência | **parcial** | O comando não recebe telefone; as leituras devolvem identificadores internos, contagens e tempos, e a referência sai como booleano (`test_a_referencia_nao_sai`); tudo o que grava passa por um funil que recusa forma de telefone antes de abrir o ficheiro (`TestGravar`); o ensaio sobre a evidência arquivada corre no CI com o canário da série 999 montado em execução (`TestEvidenciaArquivada`, `TestCanario`). As duas fases e quem testa estão no guião (§5, cabeçalho). **Por medir:** a exportação e a destruição dos volumes, no fim da campanha |
+| 8 | Nada muda em `prod` | **satisfeito** | O comando do critério sai vazio |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência |
+|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **parcial** | Três de oito; os outros pedem a campanha |
+| 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | `scan_secrets` limpo, o `varrer` do próprio comando sobre o anexo e o guião, e leitura do `git diff` |
+| 3 | Nenhum domínio, endereço nem identificador | **satisfeito** | Leitura do `git diff`: o FQDN da *sandbox* lê-se do `env.yaml` e não se repete; nenhum nó, endereço, porta nem identificador da Meta |
+
+#### Decisões
+
+- **Deste ticket, reversíveis:** as leituras correm como o dono da base, numa transacção `READ ONLY` que a base
+  impõe; a primeira resposta mede-se da chegada ao GWY até a Meta aceitar a resposta; a `paga` do primeiro
+  `pagamento_recebido` ao `paga_at`; uma chamada a um modelo ou um segundo contacto na janela invalidam a corrida.
+  O porquê de cada uma está no anexo, §5.
+- **Para a coordenação:** o pedido do pagamento simulado na *sandbox* não existe em comando nenhum do repositório;
+  o guião deixa-o NÃO VERIFICADO até o KAM-278 ter as chaves.
+
+#### Revisão adversarial
+
+`PREENCHER-REVISAO-BLOCO`
 
 ### Handoff para Claude Code
 
@@ -4792,3 +4832,4 @@ Testes: a aplicação duas vezes, a saúde, as saídas e a entrada.
 | 1.55 | Dezembro 2026 | **KAM-276 entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **10 caixas, 5 marcadas**, e as cinco que faltam pedem o nó ou as chaves do fundador. A loja de `staging` nasce pelo `../db/loja_staging.py`, que recusa `prod` e `dev` com duas travas independentes, passa os produtos pelo *screening* real e só declara ou sobe o stock; o *compose* de `staging` passa ao consumidor a credencial com a instância fixa. Medido sem o nó (`../docs/evidencia/KAM-276.md`). Nada muda em `prod`. | Equipa KAMBÁ |
 | 1.56 | Dezembro 2026 | **KAM-271 entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **12 caixas, 10 marcadas e 2 vazias**. A instalação do k3s de `staging` ensaiou-se em três nós descartáveis e num nó só, e reinstalou o primeiro servidor do fundador como nó único, com o TLS pelo cert-manager validado por uma cadeia pública. A forma da máquina na matriz espera pelo fundador. A saída está em `../docs/evidencia/KAM-271.md`. | Equipa KAMBÁ |
 | 1.57 | Dezembro 2026 | **KAM-294 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **10 caixas, 8 marcadas**; a saúde espera as chaves de terceiros do fundador (os três contentores do `gwy` e do `litellm`), e a segunda aplicação conta pela leitura da coordenação: só muda a marca `base-preparada`, de propósito. A pilha de `staging` aplicada no primeiro nó real pelo comando versionado, com os segredos internos gerados no próprio nó (`../docs/evidencia/KAM-294.md`). | Equipa KAMBÁ |
+| 1.58 | Dezembro 2026 | **KAM-281 entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **8 caixas, 3 marcadas**, e as cinco que faltam pedem a campanha no nó, com as chaves do fundador e os PR da onda fundidos. O guião é o `../docs/runbooks/compra-real-staging.md` e o comando o `../tools/compra_real/`. | Equipa KAMBÁ |

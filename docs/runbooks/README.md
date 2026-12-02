@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.11 |
+| Versão | 1.12 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -32,14 +32,15 @@
 | RB-K09 | [`RB-K09-flood-e-denial-of-wallet.md`](RB-K09-flood-e-denial-of-wallet.md) | Pico de um contacto ou IP; custo de LLM anómalo | P3 → P1 | `llm_sem_budget` (via RB-K03); manual | N2 |
 | RB-K10 | [`RB-K10-incidente-de-seguranca.md`](RB-K10-incidente-de-seguranca.md) | Incidente de segurança | P1 | **manual**, por desenho | — |
 
-Fora da lista fechada do §13 há mais nove: quatro que alertas reais apontam,
+Fora da lista fechada do §13 há mais dez: quatro que alertas reais apontam,
 [`degradacao-do-agr.md`](degradacao-do-agr.md) (KAM-037),
 [`orcamento-de-erro.md`](orcamento-de-erro.md) (KAM-082),
 [`trust-e-safety.md`](trust-e-safety.md) (KAM-200) e
-[`offboarding.md`](offboarding.md) (KAM-210), quatro procedimentos sem
+[`offboarding.md`](offboarding.md) (KAM-210), cinco procedimentos sem
 alerta, [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md) (KAM-030),
 [`simulacro-de-dr.md`](simulacro-de-dr.md) (KAM-085),
-[`deploy-e-reversao.md`](deploy-e-reversao.md) (KAM-078) e
+[`deploy-e-reversao.md`](deploy-e-reversao.md) (KAM-078),
+[`compra-real-staging.md`](compra-real-staging.md) (KAM-281) e
 [`../../ops/runbooks/secrets-export.md`](../../ops/runbooks/secrets-export.md)
 (KAM-010), e um cujo alerta é uma linha de uma vista e não uma regra Prometheus,
 [`churn.md`](churn.md) (KAM-117). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
@@ -233,10 +234,12 @@ O **RB-K09** fica entre as duas listas: nenhuma regra aponta para ele, e o
 `llm_sem_budget` nomeia-o num comentário da regra. O runbook declara os dois
 caminhos (a partir do RB-K03, e manual).
 
-E fora da lista do §13, quatro procedimentos sem alerta:
+E fora da lista do §13, cinco procedimentos sem alerta:
 `rotacao-de-chaves-de-llm.md`, `simulacro-de-dr.md` e
 `../../ops/runbooks/secrets-export.md` — são calendário, não incidente — e
-`deploy-e-reversao.md` (KAM-078), que é de *release*. Este último **devia** ter
+`deploy-e-reversao.md` (KAM-078), que é de *release*, e
+`compra-real-staging.md` (KAM-281), que é uma campanha de medição em `staging` e
+não um incidente. Este último **devia** ter
 alerta para a reversão que falha (o `reversao_falhou` do `tools/release`), e
 não o tem: não há *pipeline* de deploy que o emita. **Não
 declaram gatilho manual** no formato deste modelo (medido), porque não o seguem;
@@ -286,3 +289,4 @@ procedimento.
 | 1.9 | Novembro 2026 | **KAM-247**: sai a linha «O LiteLLM do compose não tem base de dados». Tem a `kamba_litellm` desde a decisão do fundador de 2026-11-23 (opção A1), e o RB-K03 §0, ponto 3, diz o que mudou. | Equipa KAMBÁ |
 | 1.10 | Novembro 2026 | **KAM-078 (preparação do lote 24)**: entra o [`deploy-e-reversao.md`](deploy-e-reversao.md) na lista dos que ficam fora do §13 (passam a nove) e nos procedimentos sem alerta do §5 (passam a quatro), com a nota de que a reversão que falha devia ter alerta e não tem. | Equipa KAMBÁ |
 | 1.11 | Novembro 2026 | **KAM-260**: recriar um serviço de `prod` para ler um segredo novo passa a escrever primeiro o ficheiro do serviço que o lançador carrega (ADR-L002 §8, *proposta*). | Equipa KAMBÁ |
+| 1.12 | Dezembro 2026 | **KAM-281**: entra o [`compra-real-staging.md`](compra-real-staging.md), o guião da compra real em `staging`, na lista dos que ficam fora do §13 (passam a dez) e nos procedimentos sem alerta do §5 (passam a cinco). | Equipa KAMBÁ |
