@@ -392,7 +392,11 @@ def estragada(pasta: Path) -> Path:
 def segredos_no_no() -> int:
     """O comando `segredos`, pelo `docker exec` em vez do `ssh`: o guiao e o mesmo."""
     opcoes = argparse.Namespace(ambiente="staging", pais="ZZ", commit="ensaio", configuracao=None)
-    return valores.comando(RAIZ, opcoes, transporte=["docker", "exec", "-i", CONTENTOR, "python3", "-"])
+    # A chave da Meta e de terceiros: no ensaio, inventada e dada pelo ambiente do no, que e a porta
+    # por onde o Doppler a dara. Com o prefixo que o simulador da Meta usa: nao serve para nada real.
+    meta = "KAMBA_SECRET_" + "META_APP_SECRET=ensaio-" + __import__("secrets").token_hex(16)
+    transporte = ["docker", "exec", "-i", "-e", meta, CONTENTOR, "python3", "-"]
+    return valores.comando(RAIZ, opcoes, transporte=transporte)
 
 
 def main() -> int:
