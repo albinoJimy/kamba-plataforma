@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Core de Comércio |
-| Versão | 1.35 |
+| Versão | 1.36 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -3361,7 +3361,7 @@ e correm na suite `tests_encomendas` do *gate* 8, contra um PostgreSQL real, sob
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-277, KAM-278, KAM-272, KAM-282 |
-| Bloqueia | KAM-280, KAM-281, KAM-284 |
+| Bloqueia | KAM-280, KAM-281, KAM-284, KAM-289 |
 | Responsável sugerido | Equipa de Comércio e Pagamentos |
 | Documentos de referência | `../services/com/src/orders/create_order.ts`, `../services/com/src/api/interna.ts`, `../services/com/src/payments/consumidor.ts`, `../services/com/src/payments/efeito.ts`, `../services/com/src/reservations/`, `../db/migrations/versions/0030_encomendas_e_estados.py`, `../db/migrations/versions/0032_confirmacao_manual_auditada.py` |
 
@@ -3656,3 +3656,4 @@ Independente, sobre a `cd56d21e`, só de leitura. Nenhuma ligação sem nome que
 | 1.33 | Dezembro 2026 | **KAM-279, KAM-282** acrescentados: a primeira onda do ambiente real, por decisão do fundador de 2026-12-01 (`staging` em k3s, sem simuladores). Não são entregues no mesmo PR. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.34 | Dezembro 2026 | **KAM-282 entregue.** Verificação no bloco, com os quatro critérios e as três linhas de DoD satisfeitos: o `order.paid` e o `contact.merged` publicam-se, com o vermelho medido no *gate* 8 antes da correcção, e a varredura do *gate* 4 recusa uma ligação sem nome. O INDÍCIO do bloco passa a CONFIRMADO. | Equipa KAMBÁ |
 | 1.35 | Dezembro 2026 | **KAM-277 (EPIC-05):** o bloco do KAM-279 ganha a forma que o fundador decidiu a 2026-12-01 e o achado do `payment.failed` sem consumidor. A célula do critério 3 do **KAM-045** passa a nomear o KAM-279 como dono do consumidor (dívida 198). Nenhuma caixa muda. | Equipa KAMBÁ |
+| 1.36 | Dezembro 2026 | O `Bloqueia` do KAM-279 ganha KAM-289. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |

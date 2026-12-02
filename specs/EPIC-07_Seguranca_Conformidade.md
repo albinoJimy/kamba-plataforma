@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Segurança e Conformidade |
-| Versão | 1.74 |
+| Versão | 1.75 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/08_Seguranca_Conformidade.md` |
@@ -52,13 +52,14 @@ Concretiza os ADRs **ADR-015** (isolamento), **ADR-008** (residência e transfer
 | KAM-071 | Retenção e purga por classe de dados | feature | M | P1 | KAM-026, KAM-011, KAM-020, KAM-070 |
 | KAM-072 | Rotação de chaves Meta, facilitador e HMAC | feature | M | P1 | KAM-010, KAM-013, KAM-056, KAM-008 |
 | KAM-073 | Red-team do AGR: injecção directa e indirecta, exfiltração | chore | M | P0 | KAM-033 |
-| KAM-074 | Revisão de segurança independente pré-Piloto | chore | M | P0 | KAM-066, KAM-073, KAM-065, KAM-259, KAM-260, KAM-261, KAM-262, KAM-263 |
+| KAM-074 | Revisão de segurança independente pré-Piloto | chore | M | P0 | KAM-066, KAM-073, KAM-065, KAM-259, KAM-260, KAM-261, KAM-262, KAM-263, KAM-285, KAM-286, KAM-287 |
 | KAM-112 | Minimização de PII antes do LLM | feature | M | P0 | KAM-030, KAM-008, KAM-068 |
 | KAM-113 | Resposta a incidentes e notificação de violação de dados | chore | S | P0 | KAM-065, KAM-068 |
 | KAM-149 | `docs/seguranca/validar.py` aborta com a contagem do canon fixada | fix | S | P1 | KAM-065 |
 | KAM-189 | Achados P3/P4 do red-team do AGR sem dono natural: regras de entrada e tecto de resposta do modelo | fix | M | P1 | KAM-073 |
 | KAM-205 | `kid` estável por versão nos *tokens* de cliente e re-cifra dos existentes | fix | M | P1 | KAM-072, KAM-016 |
 | KAM-274 | Os afrouxamentos do ambiente de validação, por opção explícita, recusados em `prod` e só com dados fictícios | feature | M | P1 | KAM-270, KAM-069 |
+| KAM-286 | As permissões das funções da base: uma lista fechada por função, conferida por ensaio | fix | M | P0 | KAM-004 |
 
 ---
 
@@ -1686,7 +1687,7 @@ Uma revisão, por um subagente que não viu o raciocínio do autor, sobre `5e6a3
 | Tipo | chore |
 | Prioridade | P0 |
 | Estimativa | M |
-| Dependências | KAM-066, KAM-073, KAM-065, KAM-259, KAM-260, KAM-261, KAM-262, KAM-263 |
+| Dependências | KAM-066, KAM-073, KAM-065, KAM-259, KAM-260, KAM-261, KAM-262, KAM-263, KAM-285, KAM-286, KAM-287 |
 | Bloqueia | KAM-109, KAM-110 |
 | Responsável sugerido | Responsável de Segurança |
 | Documentos de referência | `../docs/tecnica/08_Seguranca_Conformidade.md` (§3, §4, §8.5 requisito 11, §10, §15), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (requisito 11), `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§5), `specs/01_Engineering_Standards_e_Handoff.md` (§3) |
@@ -2093,7 +2094,7 @@ O `../docs/seguranca/validar.py` é a **única verificação por máquina** dos 
 assert len(KAM) == 138 and len(ADR) == 20 and len(DEC) == 13, (len(KAM), len(ADR), len(DEC))
 ```
 
-O *backlog* tem 284 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
+O *backlog* tem 293 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
 
 ```text
 AssertionError: (143, 20, 13)
@@ -2586,6 +2587,71 @@ Testes: os três ambientes, a recusa em prod e a marca de dados fictícios.
 
 ---
 
+## KAM-286 — As permissões das funções da base: uma lista fechada por função, conferida por ensaio
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-07 — Segurança e Conformidade |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P0 |
+| Estimativa | M |
+| Dependências | KAM-004 |
+| Bloqueia | KAM-074 |
+| Responsável sugerido | Responsável de Segurança e Conformidade (com a equipa de dados) |
+| Documentos de referência | `../db/migrations/README.md`, `../db/tests/test_privilegios.py`, `../db/bootstrap.py`, `02_Dicionario_de_Dados_Canonico.md`, `tickets/KAM-004.md`; a entrada L-38 do registo interno de segurança, que não é deste repositório |
+
+### Contexto
+
+Aberto pela coordenação depois dos KAM-273, KAM-277, KAM-282 e KAM-283, por decisão do fundador a 2026-12-01 (respostas no chat da coordenação). Não é da primeira onda do ambiente real e não bloqueia o KAM-281.
+
+Este ticket é o reforço pedido pela L-38 do registo interno. O detalhe lê-se lá, e não se escreve aqui, no PR nem na evidência. Tem de estar feito antes de haver `prod`: o KAM-074 depende dele.
+
+### Objectivo
+
+Que cada função da base tenha uma lista fechada de quem a executa, e que uma função nova fora da lista avermelhe.
+
+### Critérios de Aceitação
+
+- [ ] **A forma vai ao fundador antes da migração:** mudar permissões é dele. As opções vão pela coordenação, pelo registo interno, com a lista medida por função e o que a descida da revisão faz. No bloco fica a opção escolhida, sem descrever a entrada, e até lá os critérios seguintes ficam por marcar.
+- [ ] **A L-38 fica fechada** por uma revisão nova, com vaga pedida à coordenação, e com a descida na forma aprovada.
+- [ ] **Varredura de todas as funções** dos esquemas da plataforma, lida do catálogo da base e não do texto das migrações: um ensaio compara-a com a lista fechada, por função e por papel. Uma função a mais, a menos ou com outro papel avermelha. Canário: uma função criada no ensaio sem entrada na lista, e uma permissão a mais numa que lá está.
+- [ ] **Quem chama continua a chamar:** cada função com chamador em `services/`, `packages/`, `libs/` ou `db/` corre com o papel dele depois da revisão, e as suites do *gate* 8 ficam verdes.
+- [ ] **As funções futuras:** o `../db/migrations/README.md` diz como uma revisão nova acrescenta a sua entrada à lista.
+- [ ] **A evidência de antes da correcção fica no registo interno.** No repositório, no PR e na saída arquivada só entra o verde; o ensaio e a correcção vão num só *commit*, e a coordenação lê a descrição do PR antes de ele abrir.
+- [ ] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
+
+### Detalhes Técnicos
+
+- **Componentes:** uma revisão, o ensaio e a lista. Nenhum serviço muda.
+- **Esquema:** uma migração, com vaga, e as listas fechadas do *gate* 8.
+- **Como se escreve:** a revisão diz a regra, e não o que havia antes.
+- **Fora do âmbito:** privilégios de tabela e políticas de linha, que têm ensaios próprios.
+
+### Testes Requeridos
+
+- A varredura, com os dois canários.
+- A subida e a descida da revisão.
+- As suites dos chamadores.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-286 da KAMBÁ (as permissões das funções da base).
+Lê specs/EPIC-07_Seguranca_Conformidade.md (bloco KAM-286), db/tests/test_privilegios.py, db/migrations/README.md e, no registo interno, a L-38.
+Objectivo: cada função tem uma lista fechada de quem a executa.
+Regras: a forma e a descida vão ao fundador antes da migração; vaga pedida à coordenação; nada no repositório, no PR nem na evidência descreve a entrada; a evidência de antes da correcção fica no registo interno, o ensaio e a correcção vão num só commit, e a coordenação lê o PR antes de abrir.
+Testes: a varredura com dois canários, a subida e a descida, e as suites dos chamadores.
+```
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | Risco / item | Estado | Impacto | Mitigação ou critério de saída | Decisão |
@@ -2694,3 +2760,4 @@ Testes: os três ambientes, a recusa em prod e a marca de dados fictícios.
 | 1.72 | Novembro 2026 | **KAM-269** (EPIC-08), credor da caixa 8 do KAM-264: a contagem viva do backlog na nota do `assert` passa a **269**. Nenhuma caixa muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.73 | Dezembro 2026 | **KAM-274** acrescentado: a primeira onda do ambiente real, por decisão do fundador de 2026-12-01 (`staging` em k3s, sem simuladores). Não são entregues no mesmo PR. O `Bloqueia` do KAM-069 ganha a aresta recíproca, e a contagem viva do backlog na nota do `assert` passa a **284**. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.74 | Dezembro 2026 | **KAM-274**: a forma decidida pelo fundador (A) e implementada, com a secção «Verificação dos Critérios de Aceitação». Cinco dos seis critérios e duas das três linhas de DoD marcados; a caixa das fotos fica para um ticket da segunda onda. A contagem viva do *backlog* não muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
+| 1.75 | Dezembro 2026 | **KAM-286** acrescentado, por decisão do fundador a 2026-12-01 (respostas no chat da coordenação), e não entregue no mesmo PR. As `Dependências` do KAM-074 ganham KAM-285, KAM-286, KAM-287 (decisão reversível da coordenação: antes de `prod`). A contagem viva do backlog na nota do `assert` passa a **293**. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |

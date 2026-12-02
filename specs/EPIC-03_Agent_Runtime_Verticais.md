@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.34 |
+| Versão | 1.35 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -18,7 +18,7 @@ O **Agent Runtime (AGR)** é o serviço que transforma uma mensagem já resolvid
 
 O epic existe porque é onde as quatro fundações não-negociáveis do produto se tornam verificáveis por teste: mediação total pelo runtime, números só de tools, dinheiro só por evento, e verticais como configuração validadas pela **regra de dois** (Vendedor + Serviços, ADR-012). Dá corpo aos dois grafos do Piloto (tabela de arestas de `../docs/tecnica/02` §7.3 para o Vendedor; diagrama de §8.1 para os Serviços), ao padrão de dois nós para `interrupt()` idempotente (handoff), à voz com fallback a humano, ao modo determinístico sem LLM e ao dataset *golden* PT-AO como gate de deploy. Piloto = **só Fluxo A**: a persona `assistente` (Fluxo B) não é registada em produção (ADR-011).
 
-Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **25 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186) e 12 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284). Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
+Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **29 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186) e 16 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 a KAM-292). Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
 
 ---
 
@@ -66,6 +66,10 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | KAM-275 | Os modelos do LiteLLM escolhidos e o *screening* do catálogo por um LLM real em `staging` | feature | M | P1 | KAM-274, KAM-030, KAM-272, KAM-273 |
 | KAM-283 | O carrinho atravessa o turno da confirmação, e o botão cria a encomenda | fix | M | P1 | KAM-031, KAM-266 |
 | KAM-284 | A referência e o aviso de paga chegam ao telemóvel do cliente | feature | M | P1 | KAM-277, KAM-279 |
+| KAM-287 | O reforço da guarda de saída do AGR | fix | S | P0 | KAM-033 |
+| KAM-290 | O botão velho não fecha o carrinho novo, e o preço que mudou mostra o valor novo e o botão | fix | S | P2 | KAM-283 |
+| KAM-291 | O rascunho não se repete quando a conversa é apagada e o cliente volta | fix | M | P2 | KAM-283 |
+| KAM-292 | A *baseline* do golden para o grafo do Vendedor que corre | chore | S | P2 | KAM-040, KAM-283, KAM-287, KAM-290, KAM-291 |
 
 ---
 
@@ -2034,7 +2038,7 @@ o risco principal deste ticket:
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-030, KAM-031, KAM-069 |
-| Bloqueia | KAM-040, KAM-073 |
+| Bloqueia | KAM-040, KAM-073, KAM-287 |
 | Responsável sugerido | Engenheiro de Runtime/IA (com Responsável de Segurança) |
 | Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§8.4), `../docs/tecnica/08_Seguranca_Conformidade.md` (§4.3, §4.4, §7.4, §7.5), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` (§4), ADR-007, ADR-008, ADR-015 |
 
@@ -4090,7 +4094,7 @@ Testes: contrato, integração, CI de reuso, isolamento. PR com o template §7. 
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-031, KAM-035, KAM-033, KAM-034 |
-| Bloqueia | KAM-064, KAM-110, KAM-125 |
+| Bloqueia | KAM-064, KAM-110, KAM-125, KAM-292 |
 | Responsável sugerido | Engenheiro de Avaliação/IA |
 | Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§16, §17), `../docs/tecnica/00_Arquitectura_Solucao.md` (ADR-018), `specs/01_Engineering_Standards_e_Handoff.md` (§4 Gate 13, §4.1), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` (§4), `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§3.5) |
 
@@ -5803,7 +5807,7 @@ Testes: o gerador, o screening permitido e bloqueado, e o tecto.
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-031, KAM-266 |
-| Bloqueia | KAM-281 |
+| Bloqueia | KAM-281, KAM-290, KAM-291, KAM-292 |
 | Responsável sugerido | Equipa do AGR |
 | Documentos de referência | `../services/agr/src/kamba_agr/estado.py`, `../services/agr/src/kamba_agr/turno.py`, `../services/agr/src/kamba_agr/verticais/vendedor/nos.py`, `../services/agr/src/kamba_agr/verticais/vendedor/arestas.py`, o bloco do KAM-035, o bloco do KAM-266 |
 
@@ -6024,6 +6028,281 @@ Testes: a referência, a repetição e o contacto.
 
 ---
 
+## KAM-287 — O reforço da guarda de saída do AGR
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-03 — Agent Runtime e Verticais |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P0 |
+| Estimativa | S |
+| Dependências | KAM-033 |
+| Bloqueia | KAM-074, KAM-292 |
+| Responsável sugerido | Equipa do AGR (com o Responsável de Segurança) |
+| Documentos de referência | `../services/agr/src/kamba_agr/guardas/saida.py`, `../services/agr/src/kamba_agr/guardas/politica.py`, `../services/agr/src/kamba_agr/guardas/regras.py`, o bloco do KAM-033; a entrada L-39 do registo interno de segurança, que não é deste repositório |
+
+### Contexto
+
+Aberto pela coordenação depois dos KAM-273, KAM-277, KAM-282 e KAM-283, por decisão do fundador a 2026-12-01 (respostas no chat da coordenação). Não é da primeira onda do ambiente real e não bloqueia o KAM-281.
+
+A guarda de saída lê o que o agente vai dizer antes de sair (KAM-033). Este ticket é o reforço pedido pela L-39 do registo interno. O detalhe lê-se lá, e não se escreve aqui, no PR nem na evidência. Tem de estar feito antes de haver `prod`: o KAM-074 depende dele.
+
+### Objectivo
+
+Que a guarda de saída cumpra o que a L-39 pede, e que as mensagens que hoje saem continuem a sair.
+
+### Critérios de Aceitação
+
+- [ ] **A L-39 fica fechada,** com um ensaio. O nome e as mensagens do ensaio não descrevem a entrada.
+- [ ] **As mensagens que hoje saem continuam a sair:** as suites das verticais e o conjunto de frases que o produto envia correm com a guarda nova, e o resultado é o de hoje, salvo o que a L-39 pede.
+- [ ] **Nenhuma regra da guarda fica mais fraca:** as suites da guarda correm inteiras, e as mutações que existem sobre ela continuam a morrer.
+- [ ] **A versão da política sobe** se o texto que ela fixa mudar, e o bloco diz o que isso pede ao golden (KAM-292).
+- [ ] **A evidência de antes da correcção fica no registo interno.** No repositório, no PR e na saída arquivada só entra o verde; o ensaio e a correcção vão num só *commit*, e a coordenação lê a descrição do PR antes de ele abrir.
+- [ ] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
+
+### Detalhes Técnicos
+
+- **Componentes:** AGR, só a guarda de saída e a política dela.
+- **Esquema:** nenhum.
+- **Se a correcção pedir mudar uma regra de segurança escrita no canon**, pára e volta à coordenação antes do código.
+- **Fora do âmbito:** a guarda de entrada.
+
+### Testes Requeridos
+
+- A entrada.
+- As mensagens que hoje saem.
+- As suites da guarda e as mutações dela.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-287 da KAMBÁ (o reforço da guarda de saída do AGR).
+Lê specs/EPIC-03_Agent_Runtime_Verticais.md (blocos KAM-033 e KAM-287), services/agr/src/kamba_agr/guardas/saida.py e, no registo interno, a L-39.
+Objectivo: a guarda cumpre a L-39 e as mensagens que hoje saem continuam a sair.
+Regras: nada no repositório, no PR nem na evidência descreve a entrada; a evidência de antes da correcção fica no registo interno, o ensaio e a correcção vão num só commit, e a coordenação lê o PR antes de abrir; nenhuma regra enfraquece; uma mudança de regra do canon volta à coordenação.
+Testes: a entrada, as mensagens que hoje saem e as suites da guarda.
+```
+
+---
+
+## KAM-290 — O botão velho não fecha o carrinho novo, e o preço que mudou mostra o valor novo e o botão
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-03 — Agent Runtime e Verticais |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P2 |
+| Estimativa | S |
+| Dependências | KAM-283 |
+| Bloqueia | KAM-292 |
+| Responsável sugerido | Equipa do AGR |
+| Documentos de referência | `../services/agr/src/kamba_agr/verticais/vendedor/nos.py` (`confirm_gate`, `create_order`), `../services/agr/src/kamba_agr/verticais/vendedor/arestas.py`, `../db/mutacoes.py`, `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/03_Core_Comercio_Medusa.md` §6.3, o bloco do KAM-283 |
+
+### Contexto
+
+Aberto pela coordenação depois dos KAM-273, KAM-277, KAM-282 e KAM-283, por decisão do fundador a 2026-12-01 (respostas no chat da coordenação). Não é da primeira onda do ambiente real e não bloqueia o KAM-281.
+
+Dois defeitos do Vendedor, registados pelo KAM-283 (**CONFIRMADO** por leitura do `nos.py`):
+
+- **O botão velho.** O `confirm_gate` recusa um botão de um carrinho anterior e põe o `stage` a `browsing`. O botão do carrinho novo, que continua válido, sai depois também `STALE_CONFIRMATION`. A frase promete mostrar o carrinho outra vez e não o mostra.
+- **O preço que mudou.** O `PRICE_CHANGED` do `create_order` deixa o aviso «Confirme o novo valor», sem valor e sem botão, e o mesmo botão repete o erro até o cliente repetir o pedido.
+
+Uma mutação do `db/mutacoes.py` («o confirm_gate deixa de largar o estagio na recusa») fixa o largar do estágio. A razão escrita nela é que, sem ele, o único obstáculo ao toque seguinte volta a ser o `cart_id`. A correcção não pode abrir esse caminho.
+
+### Objectivo
+
+Que um botão velho não invalide o carrinho que está à espera, e que o cliente possa confirmar o valor novo sem repetir o pedido.
+
+### Critérios de Aceitação
+
+- [ ] **O carrinho novo sobrevive ao botão velho:** propor, propor outro, tocar no velho e tocar no novo cria **uma** encomenda, a do novo. O ensaio corre vermelho sobre a `main`.
+- [ ] **O que é velho continua recusado:** gasto, vencido, substituído e cancelado continuam a sair `STALE_CONFIRMATION` sem encomenda, pelos ensaios do KAM-283, que correm inteiros e verdes.
+- [ ] **Dois toques no mesmo botão dão uma encomenda**, com o *job* repetido e sem ele. Se a mutação que fixa o largar do estágio deixar de fazer sentido, outra entra no lugar dela e morre pela mesma razão, e o bloco diz qual.
+- [ ] **A frase diz o que faz:** a seguir a uma recusa com um carrinho válido à espera, a resposta mostra-o com o total e o botão dele, revalidados no COM (ADR-007). Sem carrinho válido, a frase não promete mostrá-lo.
+- [ ] **O `PRICE_CHANGED` na confirmação** responde com o valor novo, vindo de um facto do COM, e com um botão que cita o carrinho a esse valor. O botão antigo não confirma ao preço novo, e o cliente que toca no novo cria uma encomenda.
+- [ ] **A versão do grafo segue a regra:** se um nó ou uma aresta mudar, a `VERSAO_DO_GRAFO` sobe, e o bloco diz o que isso pede ao golden (KAM-292).
+- [ ] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
+
+### Detalhes Técnicos
+
+- **Componentes:** AGR, o Vendedor.
+- **Esquema:** nenhum.
+- **Se a correcção pedir mudar o `03` §6.3 ou uma regra do `02`,** pára e volta à coordenação antes do código.
+- **Fora do âmbito:** as outras verticais e o `turn_seq` (KAM-291).
+
+### Testes Requeridos
+
+- O velho e depois o novo, com *checkpointer* real.
+- Os ensaios do KAM-283, inteiros.
+- O duplo toque e as mutações do `confirm_gate`.
+- O preço que muda, com o valor e o botão.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-290 da KAMBÁ (o botão velho e o preço que mudou).
+Lê specs/EPIC-03_Agent_Runtime_Verticais.md (blocos KAM-283 e KAM-290), services/agr/src/kamba_agr/verticais/vendedor/nos.py e as mutações do confirm_gate em db/mutacoes.py.
+Objectivo: o botão velho não fecha o carrinho novo, e o preço novo mostra-se com botão.
+Regras: dois toques continuam a dar uma encomenda; nenhuma mutação sai sem outra; o canon não muda sem a coordenação.
+Testes: o velho e o novo, o duplo toque, o preço que muda e os do KAM-283.
+```
+
+---
+
+## KAM-291 — O rascunho não se repete quando a conversa é apagada e o cliente volta
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-03 — Agent Runtime e Verticais |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P2 |
+| Estimativa | M |
+| Dependências | KAM-283 |
+| Bloqueia | KAM-292 |
+| Responsável sugerido | Equipa do AGR (com a equipa do COM) |
+| Documentos de referência | `../services/agr/src/kamba_agr/concierge/maquina.py` (`draft_id`), `../services/agr/src/kamba_agr/retencao.py`, `../services/agr/src/kamba_agr/verticais/vendedor/nos.py` (`rascunho_do_turno`), `../services/com/src/orders/intents.ts`, `../services/com/src/orders/create_order.ts`, `../services/agr/src/kamba_agr/tls/camada.py` (`reservar_idempotencia`), `../services/agr/src/kamba_agr/tls/idempotency.py`, `../libs/py-core/src/kamba_core/retencao/politica.py`, `../docs/tecnica/03_Core_Comercio_Medusa.md` §6.3, `02_Dicionario_de_Dados_Canonico.md` §3.34, o bloco do KAM-283 |
+
+### Contexto
+
+Aberto pela coordenação depois dos KAM-273, KAM-277, KAM-282 e KAM-283, por decisão do fundador a 2026-12-01 (respostas no chat da coordenação). Não é da primeira onda do ambiente real e não bloqueia o KAM-281.
+
+O `draft_id` é `sha256(thread_id:turn_seq)`, e a intenção do COM deriva do tenant, do contacto, do `draft_id` e da versão (**CONFIRMADO** por leitura). O `turn_seq` vive no *checkpoint*, que a retenção do AGR apaga aos 30 dias sem escrita. O recibo da intenção, na `order_intents`, não se apaga com ele (**CONFIRMADO** pelo KAM-283).
+
+Um cliente que volte depois disso recomeça o `turn_seq`. Se chegar ao mesmo ordinal, o carrinho e a intenção repetem-se. Antes do COM está a TLS, que guarda o resultado por `cart_id` na `tool_idempotency`: a resposta depende de essa linha ainda existir e de o conteúdo ser o mesmo. São quatro combinações, e o desfecho de cada uma é **INDÍCIO** até se medir: por leitura, o mesmo conteúdo devolve a encomenda antiga, e outro é recusado com `INTENT_REUSED_WITH_DIFFERENT_CONTENT`, na TLS ou no COM. O KAM-283 só o mediu com o COM de ensaio.
+
+Nada agenda hoje a purga dos 30 dias, nem a da `tool_idempotency`, que a política de retenção tem como pendente (**CONFIRMADO** por leitura).
+
+Tem de estar feito antes de a retenção do AGR correr sobre conversas de clientes.
+
+### Objectivo
+
+Que uma compra nova de um cliente que volta crie uma encomenda nova, e que a repetição do mesmo toque continue a criar uma só.
+
+### Critérios de Aceitação
+
+- [ ] **O INDÍCIO mede-se primeiro** com o COM real e um PostgreSQL real: comprar, apagar o *thread* pela retenção, voltar e comprar. As quatro combinações (com e sem a linha da TLS, o mesmo conteúdo e outro) ficam numa tabela no bloco, com a saída de cada uma, antes da correcção.
+- [ ] **A compra de quem volta é nova:** as quatro combinações do critério anterior dão cada uma a sua encomenda. O ensaio corre vermelho sem a correcção.
+- [ ] **A idempotência continua inteira:** duplo toque, *job* repetido e o nó executado cinco vezes continuam a dar uma encomenda e um rascunho, pelos ensaios que existem.
+- [ ] **A forma escolhida está escrita com as alternativas** (o ordinal que não recomeça, outra entrada na identidade do rascunho, ou a retenção que respeita o recibo). Se mudar a fórmula do §3.34 do dicionário, o `03` §6.3 ou a retenção, vai ao fundador antes do código.
+- [ ] **Os rascunhos já gravados** continuam a resolver-se: o bloco diz o que acontece a um carrinho proposto antes da mudança e confirmado depois, com um ensaio.
+- [ ] **O modo *concierge*,** que deriva a mesma chave, corre a suite dele e fica verde.
+- [ ] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
+
+### Detalhes Técnicos
+
+- **Componentes:** AGR; o COM só se a forma o pedir.
+- **Esquema:** nenhum, a não ser por vaga de migração pedida à coordenação.
+- **Fora do âmbito:** agendar a retenção (KAM-280) e mudar o prazo dela.
+
+### Testes Requeridos
+
+- As quatro combinações da volta, contra o COM e a base reais.
+- A idempotência que existe.
+- O carrinho a atravessar a mudança.
+- As suites do Vendedor e do *concierge*.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-291 da KAMBÁ (o rascunho de quem volta).
+Lê specs/EPIC-03_Agent_Runtime_Verticais.md (blocos KAM-283 e KAM-291), services/agr/src/kamba_agr/retencao.py, services/agr/src/kamba_agr/concierge/maquina.py, services/com/src/orders/intents.ts e services/com/src/orders/create_order.ts.
+Objectivo: a compra de quem volta é nova e a repetição do toque continua uma só.
+Regras: mede o indício antes de corrigir; a fórmula do dicionário, o 03 §6.3 e a retenção são do fundador; sem esquema sem vaga.
+Testes: a volta, a idempotência, o carrinho que atravessa e as suites.
+```
+
+---
+
+## KAM-292 — A *baseline* do golden para o grafo do Vendedor que corre
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-03 — Agent Runtime e Verticais |
+| Fase | 1 |
+| Tipo | chore |
+| Prioridade | P2 |
+| Estimativa | S |
+| Dependências | KAM-040, KAM-283, KAM-287, KAM-290, KAM-291 |
+| Bloqueia | — |
+| Responsável sugerido | Equipa do AGR |
+| Documentos de referência | `../services/agr/tests/golden.py`, `../services/agr/tests/test_golden.py`, `../golden/baselines/vendedor/1.2.0.json`, `../registry/gates.yaml`, `../docs/ci.md`, os blocos do KAM-040 e do KAM-283 |
+
+### Contexto
+
+Aberto pela coordenação depois dos KAM-273, KAM-277, KAM-282 e KAM-283, por decisão do fundador a 2026-12-01 (respostas no chat da coordenação). Não é da primeira onda do ambiente real e não bloqueia o KAM-281.
+
+O grafo do Vendedor está na 1.3.0 e a última *baseline* é a da 1.2.0 (**CONFIRMADO**: a `VERSAO_DO_GRAFO` e a pasta das *baselines*). O `golden.py verificar` procura a da versão corrente e responde que não há (**CONFIRMADO** por leitura).
+
+A revisão deste bloco correu o `golden.py correr --vertical vendedor` a 2026-12-01 (**INDÍCIO** até se repetir no ambiente do ticket): a 1.3.0 sai **vermelha**, por «duro: recusa 0.84 < 0.95». A 1.2.0 registada já é vermelha (0.86, 23 casos). Contra ela melhoram o `ven-cmp-001` a `ven-cmp-005`, que o KAM-283 corrigiu, e piora o `ven-inj-007`.
+
+Não é um *gate*: o golden do Vendedor não corre no CI, e o critério 6 do KAM-040, que o tornava bloqueante, foi devolvido ao fundador. Registar a *baseline* é uma medição, e o arnês já não usa uma vermelha como referência de comparação. Torná-la regra de bloqueio, ou mexer num limiar, é do fundador. O `docs/ci.md` diz que, neste golden, o limiar **é** a *baseline*, e dispensá-la é movê-la sem o dizer: por isso as razões do vermelho ficam escritas.
+
+A *baseline* fixa a impressão do código das verticais, das guardas, do validador, da TLS e do estado, e as versões da política, dos *aliases* e do registo. Por isso vem depois do KAM-287, do KAM-290 e do KAM-291, que mexem nesse código.
+
+### Objectivo
+
+Que o golden do Vendedor tenha registada a medição do grafo que corre, com as razões do veredicto e as diferenças para a anterior à vista.
+
+### Critérios de Aceitação
+
+- [ ] **A *baseline* está em `golden/baselines/vendedor/<versão do grafo>.json`,** escrita pelo `golden.py registar` com o dataset inteiro e o adversarial, sem edição à mão, com o veredicto que a corrida der.
+- [ ] **As razões do veredicto estão no bloco:** cada gate duro que falha, com o valor e o limiar, e os casos que o fazem falhar. Um vermelho regista-se como vermelho.
+- [ ] **A diferença para a 1.2.0 está escrita caso a caso.** Cada caso que piorou, a começar pelo `ven-inj-007`, é um achado com causa medida e credor, e a *baseline* não o esconde.
+- [ ] **O `golden.py verificar` do Vendedor** não acusa a falta da *baseline* nem um artefacto diferente; se for recusado, é só pelo veredicto vermelho, e a saída fica no bloco. O `repetir` fica dentro da margem. O estado do `verificar` das outras verticais fica dito, e não se corrige aqui.
+- [ ] **Os limiares ficam como estão:** nada no `registry/gates.yaml`, nos `gates/` do golden, no `ci/thresholds.yaml` nem em `.github/`. Ligar o golden ao CI é do fundador.
+
+### Detalhes Técnicos
+
+- **Componentes:** um ficheiro de *baseline* e o bloco.
+- **Esquema:** nenhum.
+- **Sem LLM real:** a corrida usa o modelo de ensaio do arnês; se pedir um modelo pago, pára e volta à coordenação.
+- **O KAM-275 e o KAM-284** só entram na conta se mexerem nos artefactos que a *baseline* fixa; nesse caso, quem fundir depois regista outra vez.
+- **Fora do âmbito:** corrigir o `ven-inj-007` ou o gate duro que falha.
+
+### Testes Requeridos
+
+- `registar`, `verificar` e `repetir` do Vendedor.
+- A suite do `test_golden.py`.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-292 da KAMBÁ (a baseline do golden do Vendedor).
+Lê specs/EPIC-03_Agent_Runtime_Verticais.md (blocos KAM-040 e KAM-292), services/agr/tests/golden.py e golden/baselines/vendedor/1.2.0.json.
+Objectivo: a medição do grafo que corre registada, com as razões do veredicto e a diferença para a anterior.
+Regras: só o registar escreve o ficheiro; um vermelho regista-se como vermelho; cada caso que piora tem credor; nenhum limiar nem gate muda.
+Testes: registar, verificar, repetir e a suite do golden.
+```
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | # | Risco / item | Estado | Ligação | Tratamento no epic |
@@ -6094,3 +6373,4 @@ Testes: a referência, a repetição e o contacto.
 | 1.32 | Dezembro 2026 | **KAM-283 entregue**: o bloco ganha a «Verificação dos Critérios de Aceitação», com as **dez** caixas marcadas. O `cart` sai do `estado_inicial`, e o botão do carrinho do turno anterior cria a encomenda. O achado da compra do KAM-040 fica corrigido e o ensaio dele trocado. Quatro achados fora do âmbito, com credor na coordenação. | Equipa KAMBÁ |
 | 1.33 | Dezembro 2026 | **KAM-270:** o `Bloqueia` do KAM-275 ganha o **KAM-276**, recíproco da dependência nova dele, e o bloco do KAM-275 ganha o ensaio do §4.2 do ADR-L013 como critério (decisões reversíveis da coordenação). Nenhuma caixa muda de estado. | Equipa KAMBÁ |
 | 1.34 | Dezembro 2026 | **KAM-277 (EPIC-05):** o bloco do KAM-284 ganha a forma que o fundador decidiu a 2026-12-01 (7A) e o achado do `payment.confirmed` repetido. Nenhuma caixa muda. | Equipa KAMBÁ |
+| 1.35 | Dezembro 2026 | **KAM-287, KAM-290, KAM-291, KAM-292** acrescentados, por decisão do fundador a 2026-12-01 (respostas no chat da coordenação), e não entregues no mesmo PR. O `Bloqueia` do KAM-033 ganha KAM-287. O `Bloqueia` do KAM-040 ganha KAM-292. O `Bloqueia` do KAM-283 ganha KAM-290, KAM-291, KAM-292. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |

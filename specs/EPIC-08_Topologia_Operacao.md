@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.53 |
+| Versão | 1.54 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -43,7 +43,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | KAM-075 | Ambientes dev/staging/prod e infraestrutura como código mínima | chore | M | P0 | KAM-001 |
 | KAM-076 | Compose de produção do conjunto reduzido e redes isoladas | feature | L | P0 | KAM-075 |
 | KAM-077 | Alojamento, TLS, edge e WAF (D1, D12) | chore | M | P0 | KAM-075, ext:KAM-105 |
-| KAM-078 | CI/CD completo: deploy rolling e smoke ponta a ponta com número de teste | feature | L | P0 | KAM-002, KAM-076, KAM-024 |
+| KAM-078 | CI/CD completo: deploy rolling e smoke ponta a ponta com número de teste | feature | L | P0 | KAM-002, KAM-076, KAM-024, KAM-293 |
 | KAM-079 | Backups pgBackRest fora do host, PITR e restauro mensal automático | feature | L | P0 | KAM-076, ext:KAM-105 |
 | KAM-080 | Métricas, logs JSON e alertas (Prometheus, Grafana, Loki) | feature | L | P0 | KAM-076 |
 | KAM-081 | Custo por tenant e dashboard de unit economics | feature | M | P1 | KAM-030, KAM-080, KAM-023 |
@@ -74,6 +74,8 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | KAM-276 | A loja e o canal com o número de teste da Meta, fora de `dev` | feature | M | P1 | KAM-270, KAM-271, KAM-272, KAM-273, KAM-266, KAM-275 |
 | KAM-280 | Os lotes e os *jobs* agendados no cluster, e o fim do credor em círculo | feature | M | P1 | KAM-272, KAM-278, KAM-279 |
 | KAM-281 | O guião da compra real com um telemóvel: o que se corre, o que se mede e o que conta como verde | feature | M | P1 | KAM-271, KAM-272, KAM-273, KAM-274, KAM-275, KAM-276, KAM-277, KAM-278, KAM-279, KAM-280, KAM-282, KAM-283, KAM-284 |
+| KAM-285 | O reforço da borda de `prod` | fix | S | P0 | KAM-076 |
+| KAM-293 | O *compose* de `prod` dá ao `gwy` e ao `agr` o que o arranque exige, e o Chatwoot arranca | fix | M | P0 | KAM-076, KAM-260 |
 
 ---
 
@@ -195,7 +197,7 @@ do fundador. Os comandos e os números estão em
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-075 |
-| Bloqueia | KAM-078, KAM-079, KAM-080, KAM-084, KAM-187, KAM-242, KAM-249, KAM-260, KAM-270, KAM-273 |
+| Bloqueia | KAM-078, KAM-079, KAM-080, KAM-084, KAM-187, KAM-242, KAM-249, KAM-260, KAM-270, KAM-273, KAM-285, KAM-293 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `../docs/tecnica/09_Topologia_Operacao_Escala.md` (§3, §4, §20), `../docs/tecnica/08_Seguranca_Conformidade.md` (§4.4, §4.8), ADR-002, ADR-005, ADR-006, ADR-009, ADR-014, ADR-018, ADR-019 |
 
@@ -428,7 +430,7 @@ coordenação.
 | Tipo | feature |
 | Prioridade | P0 |
 | Estimativa | L |
-| Dependências | KAM-002, KAM-076, KAM-024 |
+| Dependências | KAM-002, KAM-076, KAM-024, KAM-293 |
 | Bloqueia | KAM-248 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `specs/01_Engineering_Standards_e_Handoff.md` (§4, gates 14–18), `../docs/tecnica/09_Topologia_Operacao_Escala.md` (§6, §7), `../docs/tecnica/08_Seguranca_Conformidade.md` (§4.8), `../docs/tecnica/evidencia/E2_Pagamentos_Angola.md` (§1.2), ADR-005, ADR-009 |
@@ -2373,7 +2375,7 @@ Testes: abertura com e sem a escrita, contra PostgreSQL real; o encadeamento da 
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-010, KAM-076 |
-| Bloqueia | KAM-074 |
+| Bloqueia | KAM-074, KAM-293 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `../docs/adr/ADR-L002-injeccao-de-segredos.md` (Consequências), `../infra/compose/docker-compose.prod.yml`, `../ops/secrets-inventory.yaml`, `../docs/seguranca/revisao_independente/escopo.md` (§2, área 6) |
 
@@ -4349,6 +4351,142 @@ Testes: três corridas, a corrida inválida e o varrimento da evidência.
 
 ---
 
+## KAM-285 — O reforço da borda de `prod`
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-08 — Topologia e Operação |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P0 |
+| Estimativa | S |
+| Dependências | KAM-076 |
+| Bloqueia | KAM-074 |
+| Responsável sugerido | Plataforma/SRE (com o Responsável de Segurança) |
+| Documentos de referência | `../infra/compose/caddy/Caddyfile`, os blocos do KAM-076, do KAM-077 e do KAM-273; as entradas L-36 e L-37 do registo interno de segurança, que não são deste repositório |
+
+### Contexto
+
+Aberto pela coordenação depois dos KAM-273, KAM-277, KAM-282 e KAM-283, por decisão do fundador a 2026-12-01 (respostas no chat da coordenação). Não é da primeira onda do ambiente real e não bloqueia o KAM-281.
+
+Este ticket é o reforço da borda de `prod`, conforme a L-36 e a L-37 do registo interno. O detalhe lê-se lá, e não se escreve aqui, no PR nem na evidência. Tem de estar feito antes de haver `prod`: o KAM-074 depende dele.
+
+### Objectivo
+
+Que a borda de `prod` cumpra o que a L-36 e a L-37 pedem, com o mesmo serviço às páginas e ao *webhook*.
+
+### Critérios de Aceitação
+
+- [ ] **A forma vai ao fundador antes do código:** o ficheiro é o de `prod`. As opções vão pela coordenação, pelo registo interno, com o que muda para quem usa cada rota. O `/onboarding/*`, que o bloco do KAM-273 já descreve, entra na forma a aprovar. No bloco fica a opção escolhida, sem descrever as entradas, e até lá os critérios seguintes ficam por marcar.
+- [ ] **A L-36 e a L-37 ficam fechadas,** com um ensaio por entrada. O nome e as mensagens do ensaio não descrevem a entrada.
+- [ ] **As rotas legítimas continuam a servir-se:** uma lista fechada das rotas corre depois da correcção, e cada uma dá o código e o destino que a forma aprovada diz.
+- [ ] **O ficheiro é lido pelo próprio servidor:** a validação da imagem de `prod`, pelo *digest* dela, sai com 0, e o `python -m compose_prod --root .. check` também, com o canário a morder.
+- [ ] **A evidência de antes da correcção fica no registo interno.** No repositório, no PR e na saída arquivada só entra o verde; o ensaio e a correcção vão num só *commit*, e a coordenação lê a descrição do PR antes de ele abrir.
+- [ ] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
+
+### Detalhes Técnicos
+
+- **Componentes:** a borda de `prod` e o ensaio dela. Nenhum serviço muda.
+- **Esquema:** nenhum.
+- **Como se escreve:** o comentário do ficheiro diz a regra e não a razão.
+- **Fora do âmbito:** TLS, WAF e alojamento, que são do KAM-077.
+
+### Testes Requeridos
+
+- Um ensaio por entrada.
+- As rotas.
+- A validação do ficheiro e o canário do `compose_prod`.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-285 da KAMBÁ (o reforço da borda de prod).
+Lê specs/EPIC-08_Topologia_Operacao.md (bloco KAM-285), infra/compose/caddy/Caddyfile e, no registo interno, a L-36 e a L-37.
+Objectivo: a borda de prod cumpre a L-36 e a L-37 e serve as rotas aprovadas.
+Regras: a forma vai ao fundador antes do código; nada no repositório, no PR nem na evidência descreve as entradas; a evidência de antes da correcção fica no registo interno, o ensaio e a correcção vão num só commit, e a coordenação lê o PR antes de abrir; .github/ e ci/thresholds.yaml intocados.
+Testes: um por entrada, as rotas e a validação do ficheiro.
+```
+
+---
+
+## KAM-293 — O *compose* de `prod` dá ao `gwy` e ao `agr` o que o arranque exige, e o Chatwoot arranca
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-08 — Topologia e Operação |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P0 |
+| Estimativa | M |
+| Dependências | KAM-076, KAM-260 |
+| Bloqueia | KAM-078 |
+| Responsável sugerido | Plataforma/SRE |
+| Documentos de referência | `../infra/compose/docker-compose.prod.yml`, `../infra/compose/docker-compose.staging.yml`, `../services/gwy/src/server.ts`, `../services/agr/src/kamba_agr/__main__.py`, `../tools/compose_prod/`, `../docs/adr/ADR-L002-injeccao-de-segredos.md` §8, `../docs/evidencia/KAM-076.md` §12.2 (achado 8), os blocos do KAM-260 e do KAM-273 |
+
+### Contexto
+
+Aberto pela coordenação depois dos KAM-273, KAM-277, KAM-282 e KAM-283, por decisão do fundador a 2026-12-01 (respostas no chat da coordenação). Não é da primeira onda do ambiente real e não bloqueia o KAM-281.
+
+O KAM-273 (PR #299) fechou estas faltas em `staging` e não tocou em `prod`:
+
+- **`gwy`:** o arranque exige a fila e o ambiente do cofre, e lê os segredos da Meta. O bloco de `prod` só lhe dá a porta, as âncoras e a saída, e o serviço não tem ficheiro de segredos (**CONFIRMADO** por leitura do *compose* e do `server.ts`).
+- **`agr`:** o bloco de `prod` não lhe dá a base (`KAMBA_DB_*` e as duas senhas) nem a credencial da API interna (**CONFIRMADO** por leitura). Em `staging`, a mesma falta fez o processo sair antes de servir (medido pelo KAM-273).
+- **Chatwoot:** as três pastas temporárias de cada contentor montam-se sem dono, e em `staging` o processo não escrevia nelas (medido pelo KAM-273; em `prod` as linhas são as mesmas, **CONFIRMADO** por leitura).
+- **O papel do Chatwoot na base:** o *compose* exige um utilizador que nada cria (achado 8 do KAM-076). Em `staging` cria-o um passo próprio, do KAM-273 (`db/papel_do_chatwoot.py`); em `prod` é decisão do fundador.
+
+Nada disto correu em `prod`, porque ainda não há `prod`. Tem de estar feito antes de haver: o KAM-078 depende deste ticket.
+
+### Objectivo
+
+Que cada serviço do *compose* de `prod` receba o que o arranque exige, pelo mecanismo de segredos de `prod`.
+
+### Critérios de Aceitação
+
+- [ ] **O papel do Chatwoot vai ao fundador antes do código,** com opções (um passo como o de `staging`, o `bootstrap`, ou um procedimento à mão) e o privilégio de cada uma, incluindo quem cria as extensões que esse papel não pode criar. A resposta fica no bloco.
+- [ ] **O `gwy` e o `agr` recebem o que exigem,** com os segredos pelo ficheiro e pelo *lançador* do KAM-260, e nunca pelo `environment:`. O inventário de segredos fica conforme, e uma entrada nova passa antes pela coordenação.
+- [ ] **Um ensaio compara o *compose* de `prod` com o código:** o que cada serviço exige no arranque está no bloco dele ou no ficheiro de segredos. Tem canário (uma variável obrigatória a menos) e cobre todos os serviços de `prod` com imagem construída aqui, e não só estes dois. O que aparecer fora do `gwy`, do `agr` e do Chatwoot fica numa lista fechada no bloco, com credor, e não se corrige aqui.
+- [ ] **O `gwy` e o `agr` ficam saudáveis** com o *compose* de `prod` e valores fictícios, com o comando e a saída, e sem ligação a nenhum terceiro.
+- [ ] **As pastas do Chatwoot são dele:** `uid`, `gid` e modo nos `tmpfs` dos dois contentores, e o processo chega a saudável com a base preparada pela forma que o fundador escolher.
+- [ ] **Os limites não mudam:** a memória, o *swap* e o CPU de cada serviço e o total ficam iguais, medidos pelo `compose_prod`, e não há serviço permanente novo. Um passo que corre e sai só entra se for a forma que o fundador escolher para o Chatwoot. O canário dele continua a morder.
+- [ ] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
+
+### Detalhes Técnicos
+
+- **Componentes:** o *compose* de `prod`, o passo do Chatwoot que o fundador escolher e o ensaio. Nenhum serviço muda de código.
+- **Esquema:** nenhum; o papel do Chatwoot é de outra base.
+- **Os verificadores que lêem o *compose* de `prod`** (`compose_prod`, `supply_chain` e o ensaio do *egress*) têm literais e marcadores: uma variável obrigatória nova muda-os no mesmo PR, sem afrouxar nenhuma regra deles.
+- **Fora do âmbito:** a borda de `prod` (KAM-285), o alojamento (KAM-077) e o *deploy* (KAM-078).
+
+### Testes Requeridos
+
+- O ensaio do *compose* contra o código, com canário.
+- O `gwy`, o `agr` e o Chatwoot saudáveis com valores fictícios.
+- O `compose_prod` com o canário, e o inventário de segredos.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-293 da KAMBÁ (o arranque do gwy, do agr e do Chatwoot no compose de prod).
+Lê specs/EPIC-08_Topologia_Operacao.md (blocos KAM-273 e KAM-293), infra/compose/docker-compose.prod.yml, services/gwy/src/server.ts e docs/adr/ADR-L002-injeccao-de-segredos.md.
+Objectivo: cada serviço de prod recebe o que o arranque exige, pelo mecanismo de segredos de prod.
+Regras: o papel do Chatwoot vai ao fundador antes do código; segredos só pelo ficheiro; nem limites nem serviços permanentes novos; .github/ e ci/thresholds.yaml intocados.
+Testes: o ensaio com canário, os três saudáveis e o compose_prod.
+```
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | Risco / item | Estado | Decisão | Tratamento no epic |
@@ -4441,4 +4579,5 @@ Testes: três corridas, a corrida inválida e o varrimento da evidência.
 | 1.50 | Dezembro 2026 | **KAM-270 entregue**, com as caixas marcadas com evidência; das sete linhas obrigatórias, quatro foram aceites em bloco, e o fundador confirmou que basta. O `../docs/adr/ADR-L013-ambiente-de-validacao.md`, proposto, tem a lista fechada dos desvios do ambiente de validação, o que não se afrouxa, as peças da compra e as decisões do fundador de 2026-12-01. Por decisão reversível da coordenação, o KAM-272 ganha o critério do `git diff`, o KAM-276 a dependência do KAM-275, e o KAM-281 a frase do apagamento; os ensaios do §4.2 do ADR passam a critério no KAM-271 e no KAM-272. Só documentos. | Equipa KAMBÁ |
 | 1.51 | Dezembro 2026 | **KAM-273 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **10 caixas, as 10 marcadas**; a letra do critério 2 leu-a o fundador: a mesma senha com outro sal SCRAM não é mudança. A pilha de `staging` sai com 0 duas vezes, de volumes limpos, sem reinícios ao fim de 5 minutos; o `gwy` e o `agr` recebem o que o arranque exige; a borda tem um `Caddyfile` próprio, comparado por ensaio com as rotas que os serviços declaram; e o passo da base é o `../db/preparar_staging.py`. Medido em `../docs/evidencia/KAM-273.md`. Nada muda em `prod`. | Equipa KAMBÁ |
 | 1.52 | Dezembro 2026 | **KAM-277 (EPIC-05):** os blocos do KAM-276 e do KAM-281 ganham o que o fundador decidiu a 2026-12-01 e os achados que lhes cabem (o tecto manual e o `payment.failed` sem consumidor). O **KAM-280** deixa de agendar a expiração das reservas e fica com o prazo do dono, por decisão do fundador da mesma data. Nenhuma caixa muda. | Equipa KAMBÁ |
-| 1.53 | Dezembro 2026 | **KAM-271 entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **12 caixas, 10 marcadas e 2 vazias**. A instalação do k3s de `staging` ensaiou-se em três nós descartáveis e num nó só, e reinstalou o primeiro servidor do fundador como nó único, com o TLS pelo cert-manager validado por uma cadeia pública. A forma da máquina na matriz espera pelo fundador. A saída está em `../docs/evidencia/KAM-271.md`. | Equipa KAMBÁ |
+| 1.53 | Dezembro 2026 | **KAM-285, KAM-293** acrescentados, por decisão do fundador a 2026-12-01 (respostas no chat da coordenação), e não entregues no mesmo PR. O `Bloqueia` do KAM-076 ganha KAM-285, KAM-293. O `Bloqueia` do KAM-260 ganha KAM-293. As `Dependências` do KAM-078 ganham KAM-293 (decisão reversível da coordenação: antes de `prod`). Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
+| 1.54 | Dezembro 2026 | **KAM-271 entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **12 caixas, 10 marcadas e 2 vazias**. A instalação do k3s de `staging` ensaiou-se em três nós descartáveis e num nó só, e reinstalou o primeiro servidor do fundador como nó único, com o TLS pelo cert-manager validado por uma cadeia pública. A forma da máquina na matriz espera pelo fundador. A saída está em `../docs/evidencia/KAM-271.md`. | Equipa KAMBÁ |
