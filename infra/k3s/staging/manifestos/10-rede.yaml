@@ -1,0 +1,215 @@
+# GERADO por `python -m k3s_staging gerar` do infra/compose/docker-compose.staging.yml
+# (KAM-272). Nao editar a mao: o ensaio do `tools/k3s_staging` compara-o com o gerado.
+apiVersion: "v1"
+kind: "List"
+items:
+  - apiVersion: "networking.k8s.io/v1"
+    kind: "NetworkPolicy"
+    metadata:
+      name: "negar-tudo"
+      namespace: "kamba-staging"
+    spec:
+      podSelector: {}
+      policyTypes:
+        - "Ingress"
+        - "Egress"
+  - apiVersion: "networking.k8s.io/v1"
+    kind: "NetworkPolicy"
+    metadata:
+      name: "rede-app"
+      namespace: "kamba-staging"
+    spec:
+      podSelector:
+        matchLabels:
+          kamba/rede-app: "sim"
+      policyTypes:
+        - "Ingress"
+        - "Egress"
+      ingress:
+        - from:
+            - podSelector:
+                matchLabels:
+                  kamba/rede-app: "sim"
+      egress:
+        - to:
+            - podSelector:
+                matchLabels:
+                  kamba/rede-app: "sim"
+  - apiVersion: "networking.k8s.io/v1"
+    kind: "NetworkPolicy"
+    metadata:
+      name: "rede-data"
+      namespace: "kamba-staging"
+    spec:
+      podSelector:
+        matchLabels:
+          kamba/rede-data: "sim"
+      policyTypes:
+        - "Ingress"
+        - "Egress"
+      ingress:
+        - from:
+            - podSelector:
+                matchLabels:
+                  kamba/rede-data: "sim"
+      egress:
+        - to:
+            - podSelector:
+                matchLabels:
+                  kamba/rede-data: "sim"
+  - apiVersion: "networking.k8s.io/v1"
+    kind: "NetworkPolicy"
+    metadata:
+      name: "rede-ops"
+      namespace: "kamba-staging"
+    spec:
+      podSelector:
+        matchLabels:
+          kamba/rede-ops: "sim"
+      policyTypes:
+        - "Ingress"
+        - "Egress"
+      ingress:
+        - from:
+            - podSelector:
+                matchLabels:
+                  kamba/rede-ops: "sim"
+      egress:
+        - to:
+            - podSelector:
+                matchLabels:
+                  kamba/rede-ops: "sim"
+  - apiVersion: "networking.k8s.io/v1"
+    kind: "NetworkPolicy"
+    metadata:
+      name: "saida-ao-proxy"
+      namespace: "kamba-staging"
+    spec:
+      podSelector:
+        matchLabels:
+          kamba/saida: "sim"
+      policyTypes:
+        - "Egress"
+      egress:
+        - ports:
+            - port: 3128
+              protocol: "TCP"
+          to:
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: "proxy-saida"
+  - apiVersion: "networking.k8s.io/v1"
+    kind: "NetworkPolicy"
+    metadata:
+      name: "proxy-recebe"
+      namespace: "kamba-staging"
+    spec:
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: "proxy-saida"
+      policyTypes:
+        - "Ingress"
+      ingress:
+        - from:
+            - podSelector:
+                matchLabels:
+                  kamba/saida: "sim"
+          ports:
+            - port: 3128
+              protocol: "TCP"
+  - apiVersion: "networking.k8s.io/v1"
+    kind: "NetworkPolicy"
+    metadata:
+      name: "proxy-sai"
+      namespace: "kamba-staging"
+    spec:
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: "proxy-saida"
+      policyTypes:
+        - "Egress"
+      egress:
+        - ports:
+            - port: 443
+              protocol: "TCP"
+          to:
+            - ipBlock:
+                cidr: "0.0.0.0/0"
+                except:
+                  - "10.0.0.0/8"
+                  - "100.64.0.0/10"
+                  - "127.0.0.0/8"
+                  - "169.254.0.0/16"
+                  - "172.16.0.0/12"
+                  - "192.168.0.0/16"
+        - ports:
+            - port: 53
+              protocol: "UDP"
+            - port: 53
+              protocol: "TCP"
+  - apiVersion: "networking.k8s.io/v1"
+    kind: "NetworkPolicy"
+    metadata:
+      name: "entrada"
+      namespace: "kamba-staging"
+    spec:
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: "proxy-tls"
+      policyTypes:
+        - "Ingress"
+      ingress:
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: "kube-system"
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: "traefik"
+          ports:
+            - port: 8443
+              protocol: "TCP"
+  - apiVersion: "networking.k8s.io/v1"
+    kind: "NetworkPolicy"
+    metadata:
+      name: "nomes"
+      namespace: "kamba-staging"
+    spec:
+      podSelector:
+        matchExpressions:
+          - key: "app.kubernetes.io/name"
+            operator: "NotIn"
+            values:
+              - "dns"
+              - "proxy-saida"
+      policyTypes:
+        - "Egress"
+      egress:
+        - ports:
+            - port: 1053
+              protocol: "UDP"
+            - port: 1053
+              protocol: "TCP"
+          to:
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: "dns"
+  - apiVersion: "networking.k8s.io/v1"
+    kind: "NetworkPolicy"
+    metadata:
+      name: "resolvedor"
+      namespace: "kamba-staging"
+    spec:
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: "dns"
+      policyTypes:
+        - "Ingress"
+      ingress:
+        - from:
+            - podSelector: {}
+          ports:
+            - port: 1053
+              protocol: "UDP"
+            - port: 1053
+              protocol: "TCP"

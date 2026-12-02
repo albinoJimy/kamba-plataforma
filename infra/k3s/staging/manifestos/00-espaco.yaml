@@ -1,0 +1,10 @@
+# GERADO por `python -m k3s_staging gerar` do infra/compose/docker-compose.staging.yml
+# (KAM-272). Nao editar a mao: o ensaio do `tools/k3s_staging` compara-o com o gerado.
+apiVersion: "v1"
+kind: "Namespace"
+metadata:
+  name: "kamba-staging"
+  labels:
+    pod-security.kubernetes.io/audit: "restricted"
+    pod-security.kubernetes.io/enforce: "restricted"
+    pod-security.kubernetes.io/warn: "restricted"

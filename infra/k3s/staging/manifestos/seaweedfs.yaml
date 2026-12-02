@@ -1,0 +1,129 @@
+# GERADO por `python -m k3s_staging gerar` do infra/compose/docker-compose.staging.yml
+# (KAM-272). Nao editar a mao: o ensaio do `tools/k3s_staging` compara-o com o gerado.
+apiVersion: "v1"
+kind: "List"
+items:
+  - apiVersion: "v1"
+    kind: "PersistentVolumeClaim"
+    metadata:
+      name: "seaweedfs-data"
+      namespace: "kamba-staging"
+    spec:
+      accessModes:
+        - "ReadWriteOnce"
+      resources:
+        requests:
+          storage: "20Gi"
+  - apiVersion: "v1"
+    kind: "Service"
+    metadata:
+      name: "seaweedfs"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "seaweedfs"
+    spec:
+      clusterIP: "None"
+      selector:
+        app.kubernetes.io/name: "seaweedfs"
+  - apiVersion: "apps/v1"
+    kind: "Deployment"
+    metadata:
+      name: "seaweedfs"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "seaweedfs"
+    spec:
+      progressDeadlineSeconds: 1200
+      replicas: 1
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: "seaweedfs"
+      strategy:
+        type: "Recreate"
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: "seaweedfs"
+            kamba/rede-data: "sim"
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - name: "seaweedfs"
+              image: "chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d"
+              imagePullPolicy: "IfNotPresent"
+              command:
+                - "/bin/sh"
+                - "/run/kamba/lancador.sh"
+                - "/entrypoint.sh"
+              args:
+                - "server"
+                - "-dir=/data"
+                - "-s3"
+                - "-s3.port=8333"
+                - "-master.volumeSizeLimitMB=256"
+                - "-ip=127.0.0.1"
+                - "-ip.bind=127.0.0.1"
+                - "-s3.ip.bind=0.0.0.0"
+                - "-s3.port.iceberg=0"
+                - "-s3.port.lance=0"
+              readinessProbe:
+                exec:
+                  command:
+                    - "/bin/sh"
+                    - "/run/kamba/lancador.sh"
+                    - "/bin/sh"
+                    - "-c"
+                    - "wget -q -O /dev/null http://127.0.0.1:9333/cluster/status && wget -q -O /dev/null http://127.0.0.1:8333/healthz || exit 1"
+                failureThreshold: 12
+                periodSeconds: 10
+                timeoutSeconds: 5
+              resources:
+                limits:
+                  cpu: "1000m"
+                  memory: "1024Mi"
+                requests:
+                  cpu: "100m"
+                  memory: "512Mi"
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - "ALL"
+                readOnlyRootFilesystem: true
+                runAsGroup: 1000
+                runAsNonRoot: true
+                runAsUser: 1000
+                seccompProfile:
+                  type: "RuntimeDefault"
+              volumeMounts:
+                - mountPath: "/tmp"
+                  name: "memoria-0"
+                - mountPath: "/data"
+                  name: "seaweedfs-data"
+                - mountPath: "/run/kamba"
+                  name: "segredos"
+                  readOnly: true
+          dnsPolicy: "None"
+          enableServiceLinks: false
+          securityContext:
+            fsGroup: 1000
+            runAsNonRoot: true
+            seccompProfile:
+              type: "RuntimeDefault"
+          volumes:
+            - emptyDir:
+                medium: "Memory"
+                sizeLimit: "64Mi"
+              name: "memoria-0"
+            - name: "seaweedfs-data"
+              persistentVolumeClaim:
+                claimName: "seaweedfs-data"
+            - name: "segredos"
+              projected:
+                defaultMode: 288
+                sources:
+                  - secret:
+                      name: "seaweedfs-segredos"
+                  - configMap:
+                      name: "lancador"

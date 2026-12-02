@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.53 |
+| Versão | 1.54 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -73,9 +73,10 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | KAM-273 | A pilha de `staging` arranca: o `gwy`, o `agr` e o `onboarding-web`, e a borda que encaminha o que os serviços servem | fix | M | P1 | KAM-076 |
 | KAM-276 | A loja e o canal com o número de teste da Meta, fora de `dev` | feature | M | P1 | KAM-270, KAM-271, KAM-272, KAM-273, KAM-266, KAM-275 |
 | KAM-280 | Os lotes e os *jobs* agendados no cluster, e o fim do credor em círculo | feature | M | P1 | KAM-272, KAM-278, KAM-279 |
-| KAM-281 | O guião da compra real com um telemóvel: o que se corre, o que se mede e o que conta como verde | feature | M | P1 | KAM-271, KAM-272, KAM-273, KAM-274, KAM-275, KAM-276, KAM-277, KAM-278, KAM-279, KAM-280, KAM-282, KAM-283, KAM-284 |
+| KAM-281 | O guião da compra real com um telemóvel: o que se corre, o que se mede e o que conta como verde | feature | M | P1 | KAM-271, KAM-272, KAM-273, KAM-274, KAM-275, KAM-276, KAM-277, KAM-278, KAM-279, KAM-280, KAM-282, KAM-283, KAM-284, KAM-294 |
 | KAM-285 | O reforço da borda de `prod` | fix | S | P0 | KAM-076 |
 | KAM-293 | O *compose* de `prod` dá ao `gwy` e ao `agr` o que o arranque exige, e o Chatwoot arranca | fix | M | P0 | KAM-076, KAM-260 |
+| KAM-294 | A pilha de `staging` aplicada no primeiro nó pelo comando versionado, e a saúde medida | feature | S | P1 | KAM-271, KAM-272 |
 
 ---
 
@@ -3845,7 +3846,7 @@ Testes: os linters de documentação e a leitura independente.
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-270 |
-| Bloqueia | KAM-276, KAM-278, KAM-281 |
+| Bloqueia | KAM-276, KAM-278, KAM-281, KAM-294 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `../docs/adr/ADR-L007-ferramenta-de-iac.md`, `../infra/README.md`, `../infra/modules/`, `../infra/compose/caddy/Caddyfile`, `../infra/compose/docker-compose.staging.yml`, o bloco do KAM-077 |
 
@@ -3916,7 +3917,7 @@ Testes: a instalação repetida, o volume e o varrimento.
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-270, KAM-273 |
-| Bloqueia | KAM-275, KAM-276, KAM-278, KAM-279, KAM-280, KAM-281 |
+| Bloqueia | KAM-275, KAM-276, KAM-278, KAM-279, KAM-280, KAM-281, KAM-294 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `../infra/compose/docker-compose.staging.yml`, `../infra/compose/conjunto-reduzido.yaml`, `../tools/supply_chain/`, `../tools/compose_prod/lint.py`, `../infra/egress/`, `../db/bootstrap.py`, `../db/migrations/README.md` |
 
@@ -3932,17 +3933,17 @@ Que toda a pilha de `staging` corra no k3s a partir de manifestos versionados, s
 
 ### Critérios de Aceitação
 
-- [ ] **Todos os serviços do *compose* de `staging` têm manifesto**, ou uma linha numa lista fechada que diz porque não. Um ensaio compara as duas listas e falha se um serviço aparecer só de um lado, com canário.
-- [ ] **As mesmas propriedades por serviço:** imagem por *digest*, sistema de ficheiros só de leitura, utilizador sem privilégios, capacidades retiradas, limites de CPU e memória. Um ensaio confere-as em cada manifesto e um canário tira uma de cada vez.
-- [ ] **Saída negada por omissão:** cada serviço só alcança o proxy de saída se a sua lista em `../infra/egress/` tiver destinos, e o proxy só abre os FQDN da lista dele. Mede-se de dentro de dois Pods, um com destino e outro sem, e o comando fica registado. A separação por serviço dentro do proxy é proposta ao fundador, e não se faz sem decisão.
-- [ ] **A base prepara-se por passos únicos** antes dos serviços que a abrem: o `../db/bootstrap.py` e o Alembic, a preparação do Chatwoot (`db:chatwoot_prepare`) e a do armazenamento (o perfil `sto-proprio` e o *bucket*). Um segundo *apply* não aplica nada de novo. Se um passo falhar, os serviços que dependem dele não arrancam. O perfil `staging-obs` não entra.
+- [x] **Todos os serviços do *compose* de `staging` têm manifesto**, ou uma linha numa lista fechada que diz porque não. Um ensaio compara as duas listas e falha se um serviço aparecer só de um lado, com canário.
+- [x] **As mesmas propriedades por serviço:** imagem por *digest*, sistema de ficheiros só de leitura, utilizador sem privilégios, capacidades retiradas, limites de CPU e memória. Um ensaio confere-as em cada manifesto e um canário tira uma de cada vez.
+- [x] **Saída negada por omissão:** cada serviço só alcança o proxy de saída se a sua lista em `../infra/egress/` tiver destinos, e o proxy só abre os FQDN da lista dele. Mede-se de dentro de dois Pods, um com destino e outro sem, e o comando fica registado. A separação por serviço dentro do proxy é proposta ao fundador, e não se faz sem decisão.
+- [x] **A base prepara-se por passos únicos** antes dos serviços que a abrem: o `../db/bootstrap.py` e o Alembic, a preparação do Chatwoot (`db:chatwoot_prepare`) e a do armazenamento (o perfil `sto-proprio` e o *bucket*). Um segundo *apply* não aplica nada de novo. Se um passo falhar, os serviços que dependem dele não arrancam. O perfil `staging-obs` não entra.
 - [ ] **A pilha fica saudável** num cluster local de ensaio: todos os Pods prontos, zero reinícios ao fim de 10 minutos, e a prova de saúde de cada serviço responde, com os comandos registados. A mesma medição nos servidores é do KAM-281, que depende do KAM-271.
-- [ ] **O que ainda não funciona diz-se:** cada serviço por ligar (por exemplo o Chatwoot sem rotas) tem linha na lista, e nenhum é substituído por um simulador.
-- [ ] **Os portões desta superfície verdes:** `supply_chain` e `scan_secrets`. Alargar um *gate* existente para ler manifestos é decisão do fundador e volta por opções. Nada muda em `.github/`, no `ci/thresholds.yaml` nem no `../infra/compose/docker-compose.prod.yml`.
-- [ ] **O *compose* de `prod` não monta nem refere nenhum ficheiro de `staging`:** um ensaio percorre os ficheiros próprios de `staging` (manifestos, políticas de rede e objectos de segredo) e falha se o *compose* de `prod` nomear um deles, com um canário que o faz. Se outro ticket já tiver criado o ensaio, este acrescenta os seus ficheiros. Sem ele, as linhas (c), (j), (k), (l), (m), (r), (u) e o resto da (v) do ADR não entram. *(Decisão reversível da coordenação, pelo §4.2 do `../docs/adr/ADR-L013-ambiente-de-validacao.md`.)*
-- [ ] **O comando que aplica os manifestos recusa qualquer ambiente que não seja `staging`**, antes de falar com o cluster, e nomeia o ambiente recusado. Há um ensaio por ambiente. *(Decisão reversível da coordenação, pelo §4.2 do `../docs/adr/ADR-L013-ambiente-de-validacao.md`.)*
-- [ ] **As políticas de rede equivalem às redes do *compose* de `staging`:** entrada e saída negadas por omissão, e um ensaio compara, por serviço, com quem fala de um lado e do outro, com um canário que abre um caminho a mais. É a linha (r) do ADR. *(Decisão reversível da coordenação, pelo §4.2 do `../docs/adr/ADR-L013-ambiente-de-validacao.md`.)*
-- [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
+- [x] **O que ainda não funciona diz-se:** cada serviço por ligar (por exemplo o Chatwoot sem rotas) tem linha na lista, e nenhum é substituído por um simulador.
+- [x] **Os portões desta superfície verdes:** `supply_chain` e `scan_secrets`. Alargar um *gate* existente para ler manifestos é decisão do fundador e volta por opções. Nada muda em `.github/`, no `ci/thresholds.yaml` nem no `../infra/compose/docker-compose.prod.yml`.
+- [x] **O *compose* de `prod` não monta nem refere nenhum ficheiro de `staging`:** um ensaio percorre os ficheiros próprios de `staging` (manifestos, políticas de rede e objectos de segredo) e falha se o *compose* de `prod` nomear um deles, com um canário que o faz. Se outro ticket já tiver criado o ensaio, este acrescenta os seus ficheiros. Sem ele, as linhas (c), (j), (k), (l), (m), (r), (u) e o resto da (v) do ADR não entram. *(Decisão reversível da coordenação, pelo §4.2 do `../docs/adr/ADR-L013-ambiente-de-validacao.md`.)*
+- [x] **O comando que aplica os manifestos recusa qualquer ambiente que não seja `staging`**, antes de falar com o cluster, e nomeia o ambiente recusado. Há um ensaio por ambiente. *(Decisão reversível da coordenação, pelo §4.2 do `../docs/adr/ADR-L013-ambiente-de-validacao.md`.)*
+- [x] **As políticas de rede equivalem às redes do *compose* de `staging`:** entrada e saída negadas por omissão, e um ensaio compara, por serviço, com quem fala de um lado e do outro, com um canário que abre um caminho a mais. É a linha (r) do ADR. *(Decisão reversível da coordenação, pelo §4.2 do `../docs/adr/ADR-L013-ambiente-de-validacao.md`.)*
+- [x] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
 
 ### Detalhes Técnicos
 
@@ -3964,8 +3965,63 @@ Que toda a pilha de `staging` corra no k3s a partir de manifestos versionados, s
 ### Definition of Done
 
 - [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Verificação dos Critérios de Aceitação
+
+Catorze caixas (11 critérios e 3 linhas de DoD): **doze marcadas**, e duas por marcar, que são a mesma: a pilha inteira
+num cluster, com credor no KAM-294, aberto neste PR. Medido no ramo `feature/KAM-272-manifestos` sobre a `6f66b274`, a 2026-12-02, em Windows com o Docker
+Desktop, num k3s v1.37.2+k3s1 de um nó dentro de um contentor, com o ficheiro de acesso dele e nenhum outro.
+
+Dois instrumentos. O `../tools/k3s_staging/` gera, confere e aplica, e os ensaios dele correm no *gate* 4 (61). O
+`python -m k3s_staging.ensaio` levanta o cluster e não corre no CI. As saídas estão em `../docs/evidencia/KAM-272.md`, que leva códigos, nomes e
+contagens, e nenhum valor.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Todos os serviços têm manifesto, ou linha numa lista fechada | **satisfeito** | 25 manifestos e o `langfuse` em `../infra/k3s/staging/lista.yaml`, com a razão. `TestListas` falha com cada um dos 25 tirado de um lado e do outro | — |
+| 2 | As mesmas propriedades por serviço, com canário | **satisfeito** | `TestPropriedades` compara cada manifesto com o *compose*: imagem por *digest* (ou o Dockerfile, para as nossas), só de leitura, utilizador, capacidades, limites, ambiente, comando, sonda, montagens e redes; 18 mutações comuns em cada uma das 26 implantações e 19 do *compose* em cada serviço. No cluster: utilizador, raiz só de leitura, capacidades a zero, `NoNewPrivs`, `memory.max` e `memory.swap.max` a 0, medidos dentro de quatro contentores (anexo §3.3) | — |
+| 3 | Saída negada por omissão, medida de dentro de dois Pods | **satisfeito** | Do `gwy` (com destinos): o proxy deixa a Graph e o Doppler e dá 403 ao resto; a ligação directa a fora é recusada. Do `idx` (sem destinos): nem chega ao proxy. A lista própria é a `../infra/k3s/staging/saidas.yaml` (linha (e) do ADR-L013), e a separação por serviço dentro do proxy não se fez: é a (f), decidida «como hoje». Anexo §3.2 | — |
+| 4 | A base prepara-se por passos únicos, e a falha pára os serviços | **satisfeito** | Os cinco passos do `../db/preparar_staging.py`, sem cópia, cada um num `Job` ou no Pod do dono dos dados. Com um passo a falhar: código 1, os seguintes não correm, e um `gwy` aplicado à mão fica sem arrancar, porque monta a marca `base-preparada` que só o fim da preparação cria. Numa segunda aplicação, nenhum dos 99 objectos que o comando escreve muda, medido pela hora da última escrita; a primeira medida apanhou uma política que mudava sempre, já corrigida, e a da corrida final saiu vazia e não conta (anexo §3.1). Os passos dizem «nada a mudar». O `staging-obs` não entra | — |
+| 5 | A pilha fica saudável num cluster local de ensaio | **parcial** | Num k3s local, **10 dos 26 Pods** (a máquina não tem memória para todos): 11 contentores prontos e **0 reinícios** ao fim de 600 s, com as sondas a responder. «Todos os Pods prontos» fica por medir | KAM-294 |
+| 6 | O que ainda não funciona diz-se | **satisfeito** | `por_ligar` na `lista.yaml`: oito serviços, cada um com a razão e o ticket. Nenhum simulador | — |
+| 7 | Os portões desta superfície verdes; nenhum *gate* alargado | **satisfeito** | `supply_chain` e `scan_secrets` conformes (o achado `cosign-sem-binario` é desta máquina, que não tem o binário). Nenhum *gate* lê os manifestos de novo: o `supply_chain` já lia qualquer `image:`. Nada muda em `.github/`, no `ci/thresholds.yaml` nem no *compose* de `prod` | — |
+| 8 | O *compose* de `prod` não monta nem refere ficheiro de `staging` | **satisfeito** | `TestProdNaoRefereStaging`, com um canário por ficheiro próprio, nove formas de o nomear, e a pasta-mãe ou uma origem com omissão | — |
+| 9 | O comando que aplica recusa qualquer ambiente que não seja `staging` | **satisfeito** | `TestRecusas`: seis ambientes, um ensaio cada, e o que os valores e o processo dizem, tudo antes de falar com o cluster. A segunda trava é o cluster dizer que é `staging` (`kube-system/kamba-ambiente`, escrito pela instalação do KAM-271): sem ela, recusa antes de escrever (anexo §3) | — |
+| 10 | As políticas de rede equivalem às redes do *compose* | **satisfeito** | `TestRedes` avalia as políticas versionadas e compara-as, porta a porta, com as redes do *compose* e quatro diferenças escritas (todas mais fechadas, menos o resolvedor, que no *compose* é o do Docker); dez caminhos a mais, cada um apanhado. No cluster, as ligações do anexo §3.2 | — |
+| 11 | Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta | **satisfeito** | O `git diff --name-only` do critério sai vazio | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **parcial** | Dez dos onze; o 5 fica parcial | KAM-294 |
+| 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | `scan_secrets` limpo em cada *commit*; os segredos chegam ao cluster por objectos que o `aplicar` cria, e nenhum vai a argumento, anotação ou registo | — |
+| 3 | Nenhum domínio, endereço, nó, porta exposta nem identificador | **satisfeito** | Os FQDN que há são de terceiros; o registo das imagens e o endereço da API não se versionam (o `imagens.local.json` está no `.gitignore`), e o anexo diz de quem é um endereço em vez de o escrever | — |
+
+#### Decisões técnicas, reversíveis
+
+- **Os manifestos geram-se do *compose***, e o ensaio falha se divergirem: duas fontes escritas à mão divergiam.
+- **Um resolvedor de nomes próprio do espaço**: o do `kube-system` resolve nomes de fora, e uma consulta tirava dados
+  de um Pod sem saída. Só o proxy de saída resolve fora.
+- **Os segredos por ficheiro, com o lançador de `prod`** (linha (c), B). Um `Secret` por serviço.
+- **A marca `base-preparada`** monta-se em cada Pod que abre a base; sem ela, o cluster não o arranca.
+- **A segunda trava** é uma marca que a instalação escreve no cluster, e o `--kubeconfig` nunca é o da máquina.
+- **O pedido de memória é metade do limite**, e o de CPU um décimo (*proposta*); o limite é o do *compose*. Da
+  coordenação, a 2026-12-02: o primeiro nó tem 23 GiB e a pilha soma 22,6 GiB de limites, pelo que com o pedido igual
+  ao limite ficavam Pods por arrancar. Com os três nós do ADR-L013, volta a ser o limite.
+
+#### O que a medição encontrou
+
+- **A marca da base não travava nada**, na primeira versão: o volume existia e nenhum contentor o montava, e o
+  kubelet ignora esses volumes. Achado da revisão adversarial; corrigido e medido no cluster.
+- **A política que nega tudo mudava a cada aplicação**, por levar listas vazias. Corrigido.
+- **A medida da segunda corrida saía vazia**: o `kubectl` não devolve quem escreveu sem `--show-managed-fields`.
+  Corrigida, e medida outra vez com um canário que a faz morder.
+
+A revisão adversarial (uma, independente) levantou onze achados e quatro hipóteses: os onze confirmados, todos
+corrigidos ou escritos. Das hipóteses, duas ficaram medidas (anexo §4), a janela entre um Pod arrancar e as regras de rede chegarem não se mediu, e a do SNAT do balanceador é do KAM-271.
 
 ### Handoff para Claude Code
 
@@ -4248,7 +4304,7 @@ Testes: o inventário, as execuções e a linha vencida.
 | Tipo | feature |
 | Prioridade | P1 |
 | Estimativa | M |
-| Dependências | KAM-271, KAM-272, KAM-273, KAM-274, KAM-275, KAM-276, KAM-277, KAM-278, KAM-279, KAM-280, KAM-282, KAM-283, KAM-284 |
+| Dependências | KAM-271, KAM-272, KAM-273, KAM-274, KAM-275, KAM-276, KAM-277, KAM-278, KAM-279, KAM-280, KAM-282, KAM-283, KAM-284, KAM-294 |
 | Bloqueia | — |
 | Responsável sugerido | Plataforma/SRE (com as equipas de Canais e de Pagamentos) |
 | Documentos de referência | `../tools/gate_fase0/README.md`, o bloco do KAM-078 (critério do *smoke*), o bloco do KAM-268, o bloco do KAM-108 |
@@ -4446,6 +4502,72 @@ Testes: o ensaio com canário, os três saudáveis e o compose_prod.
 
 ---
 
+## KAM-294 — A pilha de `staging` aplicada no primeiro nó pelo comando versionado, e a saúde medida
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-08 — Topologia e Operação |
+| Fase | 1 |
+| Tipo | feature |
+| Prioridade | P1 |
+| Estimativa | S |
+| Dependências | KAM-271, KAM-272 |
+| Bloqueia | KAM-281 |
+| Responsável sugerido | Plataforma/SRE |
+| Documentos de referência | `../infra/k3s/staging/`, `../tools/k3s_staging/`, `../infra/README.md`, `../docs/evidencia/KAM-272.md`, `../docs/adr/ADR-L013-ambiente-de-validacao.md` |
+
+### Contexto
+
+Aberto no PR do KAM-272, por decisão reversível da coordenação de 2026-12-02. O KAM-272 escreveu os manifestos e o comando que os aplica, e mediu-os num k3s local com 10 dos 26 Pods, por falta de memória: a caixa da pilha inteira ficou parcial. O fundador decidiu a 2026-12-02 conformar o primeiro nó real com o repositório: o KAM-271 reinstala-o pelo procedimento dele. Este ticket aplica lá a pilha, e mede-a.
+
+O nó é **um**, e não os três do ADR-L013. O pedido de memória de cada contentor é metade do limite, para a pilha caber nele (decisão reversível da coordenação de 2026-12-02, no bloco do KAM-272); o limite é o do *compose*.
+
+### Objectivo
+
+Que a pilha inteira de `staging` corra no primeiro nó, aplicada pelo comando versionado, e que se saiba com números que fica saudável.
+
+### Critérios de Aceitação
+
+- [ ] **Aplicada pelo comando versionado**, `python -m k3s_staging aplicar`, com os segredos do cofre e as imagens do registo do KAM-271 por *digest*; nenhum objecto escrito à mão além do que a instalação escreve. O comando, o código de saída e a cabeça do repositório ficam registados.
+- [ ] **A pilha fica saudável:** os 26 Pods prontos, **zero reinícios ao fim de 10 minutos**, e a sonda de cada serviço a responder, com os comandos registados.
+- [ ] **Uma segunda aplicação não muda nada**, medido pela hora da última escrita do comando em cada objecto, como no anexo do KAM-272 (§3.1).
+- [ ] **As saídas medem-se de dentro de dois Pods**, um com destinos e outro sem, como no KAM-272, agora num nó com Internet verdadeira.
+- [ ] **A entrada chega à borda:** um pedido pelo nome público, com TLS, chega ao `proxy-tls` e a uma rota de um serviço; quem responde mede-se como no KAM-273.
+- [ ] **O que não arranca diz-se**, com a causa e o ticket que a fecha; nenhum serviço é substituído por um simulador.
+- [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio.
+
+### Detalhes Técnicos
+
+- **Componentes:** nenhum ficheiro novo à partida; o que a medição pedir para corrigir nos manifestos corrige-se no gerador do KAM-272.
+- **Esquema:** nenhum.
+- **O acesso ao nó** é um ficheiro próprio, com o contexto pelo nome, e nunca entra no repositório. Nenhum endereço, domínio, nome de nó nem identificador vai ao repositório nem à saída arquivada.
+- **Fora do âmbito:** a compra ponta a ponta (KAM-281), o número da Meta (KAM-276), o pagamento (KAM-278).
+
+### Testes Requeridos
+
+- A aplicação e a segunda aplicação.
+- A saúde ao fim de 10 minutos.
+- As saídas de dentro de dois Pods.
+- A entrada pela borda.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-294 da KAMBÁ (a pilha de staging aplicada no primeiro nó).
+Lê specs/EPIC-08_Topologia_Operacao.md (blocos KAM-294, KAM-272 e KAM-271), infra/README.md §1.3 e docs/evidencia/KAM-272.md.
+Objectivo: a pilha inteira aplicada pelo comando versionado no primeiro nó, e a saúde medida.
+Regras: nada à mão além da instalação; nenhum endereço, domínio nem acesso no repositório; nenhum simulador.
+Testes: a aplicação duas vezes, a saúde, as saídas e a entrada.
+```
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | Risco / item | Estado | Decisão | Tratamento no epic |
@@ -4539,3 +4661,4 @@ Testes: o ensaio com canário, os três saudáveis e o compose_prod.
 | 1.51 | Dezembro 2026 | **KAM-273 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **10 caixas, as 10 marcadas**; a letra do critério 2 leu-a o fundador: a mesma senha com outro sal SCRAM não é mudança. A pilha de `staging` sai com 0 duas vezes, de volumes limpos, sem reinícios ao fim de 5 minutos; o `gwy` e o `agr` recebem o que o arranque exige; a borda tem um `Caddyfile` próprio, comparado por ensaio com as rotas que os serviços declaram; e o passo da base é o `../db/preparar_staging.py`. Medido em `../docs/evidencia/KAM-273.md`. Nada muda em `prod`. | Equipa KAMBÁ |
 | 1.52 | Dezembro 2026 | **KAM-277 (EPIC-05):** os blocos do KAM-276 e do KAM-281 ganham o que o fundador decidiu a 2026-12-01 e os achados que lhes cabem (o tecto manual e o `payment.failed` sem consumidor). O **KAM-280** deixa de agendar a expiração das reservas e fica com o prazo do dono, por decisão do fundador da mesma data. Nenhuma caixa muda. | Equipa KAMBÁ |
 | 1.53 | Dezembro 2026 | **KAM-285, KAM-293** acrescentados, por decisão do fundador a 2026-12-01 (respostas no chat da coordenação), e não entregues no mesmo PR. O `Bloqueia` do KAM-076 ganha KAM-285, KAM-293. O `Bloqueia` do KAM-260 ganha KAM-293. As `Dependências` do KAM-078 ganham KAM-293 (decisão reversível da coordenação: antes de `prod`). Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
+| 1.54 | Dezembro 2026 | **KAM-272 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **14 caixas, 12 marcadas**; a pilha inteira num cluster fica por medir, com credor no **KAM-294**, acrescentado no mesmo PR por decisão reversível da coordenação de 2026-12-02 (depende do KAM-271 e do KAM-272, com o `Bloqueia` recíproco; o KAM-281 passa a depender dele). Os manifestos da pilha de `staging` geram-se do *compose* (`../tools/k3s_staging/`), conferem-se contra ele e aplicam-se por um comando que recusa outro ambiente e prepara a base pelos passos do `../db/preparar_staging.py`. Medido num k3s local (`../docs/evidencia/KAM-272.md`). | Equipa KAMBÁ |
