@@ -255,9 +255,17 @@ function baseFalsa(inicial: Inicial) {
         return { rows: [linhaDaReserva(r)], rowCount: 1 };
       }
       if (sql === SQL_CONSUMIR) {
-        assert.ok(sql.includes("estado = 'ativa'"));
+        // KAM-279: o consumo é a função da base (6B), que consome as `ativa` e
+        // desce a quantidade e os reservados do mesmo número. O predicado dela
+        // mede-se contra o PostgreSQL (`test_consumo_de_stock.py`).
+        assert.ok(sql.includes("stock_consumir_reservas($2)"));
+        assert.ok(sql.includes("WHERE tenant_id = $1"));
         const mudadas = reservas.filter((r) => r.estado === "ativa");
-        for (const r of mudadas) r.estado = "consumida";
+        for (const r of mudadas) {
+          r.estado = "consumida";
+          const s = stock[r.sku];
+          if (s !== undefined) stock[r.sku] = [s[0] - r.qty, s[1] - r.qty];
+        }
         return { rows: mudadas.map(linhaDaReserva), rowCount: mudadas.length };
       }
       if (sql === SQL_ABRIR_RERESERVA) {
@@ -396,7 +404,8 @@ test("regra 1: expirada com stock re-reserva, paga e consome, e emite só o orde
 
   assert.equal(base.encomenda.estado, "paga");
   assert.equal(base.encomenda.excepcao, null);
-  assert.deepEqual(base.stock, { "SKU-A": [5, 2], "SKU-B": [1, 1] });
+  // KAM-279 (6B): consumir desce a quantidade e os reservados do mesmo número.
+  assert.deepEqual(base.stock, { "SKU-A": [3, 0], "SKU-B": [0, 0] });
   const vivas = base.reservas.filter((r) => r.estado !== "libertada");
   assert.deepEqual(
     vivas.map((r) => [r.line_no, r.estado]),
@@ -423,6 +432,7 @@ test("regra 1: uma linha com reserva ainda activa consome-se e não se re-reserv
   assert.equal(base.encomenda.estado, "paga");
   assert.equal(base.vistas.filter((v) => v.sql === SQL_RESERVAR).length, 0);
   assert.equal(base.reservas[0]?.estado, "consumida");
+  assert.deepEqual(base.stock, { "SKU-A": [0, 0] });
 });
 
 test("regra 1: uma encomenda sem reservas (serviço) paga sem re-reserva nenhuma", async () => {

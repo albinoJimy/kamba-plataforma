@@ -737,6 +737,18 @@ test("a encomenda que espera pelo dono não reserva (critério 7 do KAM-046, 8A 
   assert.equal(o.consultas.includes(SQL_RESERVAR), false);
 });
 
+test("repetir a mesma intenção devolve a encomenda e não reserva outra vez", async () => {
+  // O disponível desce uma vez por encomenda: a repetição é o recibo
+  // `concluida`, que não passa pela T2.
+  const { m, o } = montar({ termos: [termos()], stock: { "arroz-5kg": 5 } });
+  const a = await createOrder(m, PEDIDO);
+  const b = await createOrder(m, PEDIDO);
+  assert.equal(a.tipo, "ok");
+  assert.equal(b.tipo === "ok" && b.valor.repeticao, true);
+  assert.equal(o.reservas.length, 1);
+  assert.equal(o.stock.get("arroz-5kg"), 3);
+});
+
 test("duas encomendas pela última unidade: uma nasce, a outra é OUT_OF_STOCK", async () => {
   // A concorrência real (o `UPDATE` com o predicado aritmético a serializar)
   // mede-se contra PostgreSQL; aqui mede-se o que a saga faz com a resposta.

@@ -23,8 +23,11 @@ import pg8000.dbapi
 from tests.base import VIOLACAO_DE_CHECK, VIOLACAO_DE_UNICIDADE, sqlstate
 from tests_encomendas.base import PAGA_SEM_EVENTO
 from tests_encomendas.consultas import (
+    SQL_ABRIR_CRIACAO,
     SQL_ABRIR_RERESERVA,
     SQL_AUDITAR_REEMBOLSO,
+    SQL_DESFAZER_CRIACAO,
+    SQL_FECHAR_CRIACAO,
     SQL_DESFAZER_RERESERVA,
     SQL_FECHAR_RERESERVA,
     SQL_LIBERTAR,
@@ -207,6 +210,23 @@ class TestReReserva(ComReservas):
         cursor.execute(SQL_FECHAR_RERESERVA.sql)
         conexao.commit()
         self.assertEqual(self.stock_de(self.tenant, self.sku)[1], 2)
+
+
+class TestOSavepointDaCriacao(ComReservas):
+    """KAM-279: a T2 do `createOrder` desfaz a reserva e segue viva sem stock."""
+
+    def test_desfaz_o_que_reservou_e_a_transaccao_continua(self) -> None:
+        tenant = self.criar_tenant()
+        sku = self.criar_oferta(tenant)
+        conexao, cursor = self.ligar_app(tenant)
+        cursor.execute(SQL_ABRIR_CRIACAO.sql)
+        cursor.execute(SQL_RESERVAR.sql, SQL_RESERVAR.args(tenant, sku, 4))
+        self.assertIsNotNone(cursor.fetchone())
+        cursor.execute(SQL_DESFAZER_CRIACAO.sql)
+        cursor.execute(SQL_RESERVAR.sql, SQL_RESERVAR.args(tenant, sku, 1))
+        cursor.execute(SQL_FECHAR_CRIACAO.sql)
+        conexao.commit()
+        self.assertEqual(self.stock_de(tenant, sku)[1], 1, "so a segunda ficou")
 
 
 class TestPagamentoTardioNaBase(ComReservas):
