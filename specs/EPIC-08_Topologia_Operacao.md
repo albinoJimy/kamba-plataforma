@@ -4559,15 +4559,17 @@ Que a pilha inteira de `staging` corra no primeiro nó, aplicada pelo comando ve
 ### Verificação dos Critérios de Aceitação
 
 Dez caixas (7 critérios e 3 linhas de DoD): **oito marcadas**. Medido no primeiro nó real (k3s v1.37.2, um só nó) a
-2026-12-02, com o ramo `feature/KAM-294-pilha-no-no` sobre a `a9871831`, por autorização do utilizador nesta sessão.
+2026-12-02, com o ramo `feature/KAM-294-pilha-no-no` sobre a `a9871831`, por autorização do utilizador nesta sessão;
+depois da correcção da revisão adversarial, os valores rodaram e a pilha foi aplicada de raiz na `47caacb7`, com a `main`
+em `790417e3`. Os números abaixo são dessa instalação.
 O endereço, o nome público e o acesso não se escrevem; as saídas estão em `../docs/evidencia/KAM-294.md`, com códigos, nomes e contagens.
 
 | # | Critério | Estado | Evidência | Credor |
 |---|---|---|---|---|
-| 1 | Aplicada pelo comando versionado | **satisfeito** | `segredos` (42 chaves, 35 geradas no nó) e `aplicar`; os cinco passos, a marca e os 26 serviços aplicados. O `aplicar` sai com **1** porque o `gwy` não fica pronto (critério 2). Nada escrito à mão além da instalação do KAM-271. Anexo §1 e §2 | — |
-| 2 | A pilha fica saudável | **parcial** | **29 dos 32** contentores prontos e **0 reinícios** 15 e 25 minutos depois. Os três de fora são os do `gwy` (2) e do `litellm`, cada um a dizer no arranque a chave que lhe falta. Anexo §3 | chaves do fundador |
-| 3 | Uma segunda aplicação não muda nada | **satisfeito, pela leitura da coordenação** | Duas corridas seguidas: dos 132 e 133 objectos muda **só** a `base-preparada`, a marca do próprio protocolo, que se apaga antes do primeiro passo e volta depois do último, de propósito (achado da revisão adversarial do KAM-272); o estado final é igual. **Leitura rotulada**, decisão reversível da coordenação de 2026-12-02, no precedente do KAM-264: essa marca não conta como mudança. Anexo §4 | — |
-| 4 | As saídas, de dentro de dois Pods | **satisfeito** | Do `agr` (com destinos): o proxy deixa a Graph e o Doppler e dá 403 ao resto; a ligação directa é recusada. Do `idx` (sem destinos): nem chega ao proxy. Anexo §5 | — |
+| 1 | Aplicada pelo comando versionado | **satisfeito** | `segredos` (40 chaves, 35 geradas no nó, versão 1; a segunda corrida não gera nenhuma) e `aplicar`, de raiz: os cinco passos (as 93 migrações), a marca e os 26 serviços aplicados. O `aplicar` sai com **1** porque o `gwy` não fica pronto (critério 2). Nada escrito à mão além da instalação do KAM-271. Anexo §1 e §2 | — |
+| 2 | A pilha fica saudável | **parcial** | **29 dos 32** contentores prontos e **0 reinícios** em três amostras, a última 26 minutos depois de os Pods nascerem. Os três de fora são os do `gwy` (2) e do `litellm`, cada um a dizer no arranque a chave que lhe falta. Anexo §3 | chaves do fundador |
+| 3 | Uma segunda aplicação não muda nada | **satisfeito, pela leitura da coordenação** | Duas corridas seguidas: dos 134 objectos (sem Secrets) muda **só** a `base-preparada`, e nenhum Pod é substituído. A `base-preparada` é a marca do próprio protocolo: apaga-se antes do primeiro passo e volta depois do último, de propósito (achado da revisão adversarial do KAM-272); o estado final é igual. **Leitura rotulada**, decisão reversível da coordenação de 2026-12-02, no precedente do KAM-264: essa marca não conta como mudança. Anexo §4 | — |
+| 4 | As saídas, de dentro de dois Pods | **satisfeito** | Do `agr` (com destinos): o proxy deixa a Graph, o Doppler e o fornecedor de LLM (que o KAM-275 juntou) e dá 403 ao resto; a ligação directa é recusada. Do `idx` (sem destinos): nem chega ao proxy. Anexo §5 | — |
 | 5 | A entrada chega à borda | **satisfeito** | `openssl s_client -verify_return_error` sai com 0 (Let's Encrypt). Pelo nome público: o `onboarding-web` responde 403 e 401, o Chatwoot 302, e o `/healthz` dá 502 por o `gwy` estar em baixo. As formas recusadas dão 404. Anexo §6 | — |
 | 6 | O que não arranca diz-se | **satisfeito** | O `gwy` e o `litellm`, com a variável e o ticket. Nenhum simulador | — |
 | 7 | Nada muda em `prod` | **satisfeito** | O `git diff --name-only` do critério sai vazio | — |
