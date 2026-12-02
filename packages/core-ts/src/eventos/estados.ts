@@ -81,6 +81,10 @@ export const TRANSICOES: Readonly<Record<EstadoDaEncomenda, readonly EstadoDaEnc
 export const ESTADO_PRETENDIDO: Readonly<Record<string, EstadoDaEncomenda>> = {
   'payment.confirmed': 'paga',
   'payment.manual_confirmed': 'paga',
+  // KAM-279 (1A do KAM-277): o COM passa a encomenda a `aguarda_pagamento` ao
+  // ler a referência, no consumidor que já trata os pagamentos. Não é notícia
+  // de uma transição feita: é a causa dela, e por isso tem pré-condição.
+  'payment.reference_issued': 'aguarda_pagamento',
 };
 
 /**
@@ -119,6 +123,7 @@ export const ESTADO_PRETENDIDO: Readonly<Record<string, EstadoDaEncomenda>> = {
 export const ESTADOS_INCOMPATIVEIS: Readonly<Record<string, readonly EstadoDaEncomenda[]>> = {
   'payment.confirmed': [],
   'payment.manual_confirmed': [],
+  'payment.reference_issued': [],
 };
 
 /**
@@ -156,6 +161,29 @@ export const ESTADOS_DE_EXCEPCAO: Readonly<Record<string, readonly EstadoDaEncom
   'payment.manual_confirmed': [
     'cancelada',
     'paga',
+    'em_entrega',
+    'entregue',
+    'entrega_falhada',
+    'em_disputa',
+    'reembolso_pendente',
+    'reembolsada',
+  ],
+  /**
+   * KAM-279. A referência só **transita** a partir de `criada`; nos outros onze
+   * estados vai ao efeito sem a aresta, e o efeito não muda nada. Sem a lista,
+   * três deles caíam no sítio errado: `aguarda_pagamento` (uma segunda
+   * referência da mesma encomenda) e os já pagos adiavam seis vezes até à DLQ,
+   * e `expirada` e `pendente_confirmacao` **transitavam** pelo `podeTransitar`
+   * — o primeiro para `aguarda_pagamento` sem reserva nenhuma (a expiração
+   * libertou-a), o segundo desfazendo a declaração do dono. O pagamento sobre
+   * uma `expirada` com cobrança emitida é o tardio do KAM-050, que re-reserva.
+   */
+  'payment.reference_issued': [
+    'aguarda_pagamento',
+    'pendente_confirmacao',
+    'paga',
+    'expirada',
+    'cancelada',
     'em_entrega',
     'entregue',
     'entrega_falhada',

@@ -24,7 +24,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { CAUSAS_QUE_PAGAM } from "../src/orders/contrato.ts";
+import {
+  CAUSAS_QUE_PAGAM,
+  TIPOS_DO_CONSUMIDOR_DE_PAGAMENTOS,
+} from "../src/orders/contrato.ts";
 import {
   ArranqueSemOrdemError,
   PORTA_POR_OMISSAO,
@@ -111,6 +114,25 @@ test("com uma das duas em falta, o arranque é recusado", async () => {
       return true;
     },
   );
+});
+
+test("KAM-279: sem a linha da referência emitida, o arranque é recusado", async () => {
+  // O consumidor lê três tipos desde o KAM-279 (1A do KAM-277). Com as duas
+  // linhas que pagam e sem a da referência, arrancava e nenhuma encomenda
+  // passava de `criada`.
+  await assert.rejects(
+    () => exigirSubscricaoComOrdem(baseFalsa(asDuas()), CONSUMER, TIPOS_DO_CONSUMIDOR_DE_PAGAMENTOS),
+    (erro: unknown) => {
+      assert.ok(erro instanceof SubscricaoEmFaltaError);
+      assert.match(erro.message, /não tem linha para payment\.reference_issued/);
+      return true;
+    },
+  );
+  const tres = baseFalsa([
+    ...asDuas(),
+    subscricao({ tipo: "payment.reference_issued" }),
+  ]);
+  await exigirSubscricaoComOrdem(tres, CONSUMER, TIPOS_DO_CONSUMIDOR_DE_PAGAMENTOS);
 });
 
 test("com a subscrição inactiva, o arranque é recusado", async () => {

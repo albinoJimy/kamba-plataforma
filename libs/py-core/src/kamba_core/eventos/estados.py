@@ -85,6 +85,10 @@ TRANSICOES: Mapping[str, tuple[str, ...]] = {
 ESTADO_PRETENDIDO: Mapping[str, str] = {
     "payment.confirmed": "paga",
     "payment.manual_confirmed": "paga",
+    # KAM-279: a causa do `aguarda_pagamento`, no consumidor do COM. Os
+    # consumidores Python (AGR, IDX) nao aplicam transicao
+    # (`aplica_transicao=False`), pelo que nao lhes muda nada.
+    "payment.reference_issued": "aguarda_pagamento",
 }
 
 

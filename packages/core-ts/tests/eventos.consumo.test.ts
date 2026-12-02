@@ -191,6 +191,8 @@ describe("a máquina de estados do §6.1", () => {
   it("os tipos com estado pretendido são os que mexem na encomenda", () => {
     assert.equal(ESTADO_PRETENDIDO["payment.confirmed"], "paga");
     assert.equal(ESTADO_PRETENDIDO["payment.manual_confirmed"], "paga");
+    // KAM-279: a referência é a causa do `aguarda_pagamento` no COM.
+    assert.equal(ESTADO_PRETENDIDO["payment.reference_issued"], "aguarda_pagamento");
     assert.equal(ESTADO_PRETENDIDO["order.created"], undefined);
   });
 });
@@ -601,10 +603,11 @@ describe("processar(): a política das seis tentativas", () => {
 });
 
 describe("o estado incompatível do KAM-055, esvaziado pelo KAM-050", () => {
-  it("as listas existem para os dois eventos que pagam, e estão vazias", () => {
+  it("as listas existem para os três eventos que transitam, e estão vazias", () => {
     assert.deepEqual(Object.keys(ESTADOS_INCOMPATIVEIS).sort(), [
       "payment.confirmed",
       "payment.manual_confirmed",
+      "payment.reference_issued",
     ]);
     for (const tipo of Object.keys(ESTADOS_INCOMPATIVEIS)) {
       // **Vazias**, e isso é o KAM-050: os dois estados que o KAM-055 mandava
@@ -655,8 +658,9 @@ describe("os estados de excepção do KAM-050", () => {
     assert.deepEqual(Object.keys(ESTADOS_DE_EXCEPCAO).sort(), [
       "payment.confirmed",
       "payment.manual_confirmed",
+      "payment.reference_issued",
     ]);
-    for (const tipo of Object.keys(ESTADOS_DE_EXCEPCAO)) {
+    for (const tipo of ["payment.confirmed", "payment.manual_confirmed"]) {
       assert.deepEqual([...(ESTADOS_DE_EXCEPCAO[tipo] ?? [])].sort(), esperados);
     }
   });
@@ -680,6 +684,20 @@ describe("os estados de excepção do KAM-050", () => {
       assert.ok(!(pode && excepcao), `${estado} esta nos dois`);
       if (!pode && !excepcao) assert.equal(estado, "criada");
     }
+  });
+
+  it("a referência só transita a partir de criada: os outros onze são de excepção (KAM-279)", () => {
+    // Escrito à mão. `expirada` e `pendente_confirmacao` têm a aresta para
+    // `aguarda_pagamento` no grafo, e é por isso que têm de estar aqui: sem a
+    // lista, a referência transitava-as.
+    for (const estado of ESTADOS_DA_ENCOMENDA) {
+      assert.equal(
+        estadoDeExcepcao("payment.reference_issued", estado),
+        estado !== "criada",
+        estado,
+      );
+    }
+    assert.ok(podeTransitar("criada", "aguarda_pagamento"));
   });
 
   it("um estado desconhecido lança", () => {
