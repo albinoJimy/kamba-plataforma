@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.36 |
+| Versão | 1.37 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -6112,6 +6112,7 @@ Que a guarda de saída cumpra o que a L-39 pede, e que as mensagens que hoje sae
 - **Componentes:** AGR, só a guarda de saída e a política dela.
 - **Esquema:** nenhum.
 - **Se a correcção pedir mudar uma regra de segurança escrita no canon**, pára e volta à coordenação antes do código.
+- **Decisão reversível da coordenação (2026-12-02):** medido pelo KAM-284, a guarda de saída dá `promessa` ao texto de «paga» que já existe; hoje as notificações por evento não passam por ela. Se o reforço a ligar às notificações, esse aviso tem de continuar a sair (ensaio do KAM-284 sobre o texto renderizado).
 - **Fora do âmbito:** a guarda de entrada.
 
 ### Testes Requeridos
@@ -6421,3 +6422,4 @@ Testes: registar, verificar, repetir e a suite do golden.
 | 1.34 | Dezembro 2026 | **KAM-277 (EPIC-05):** o bloco do KAM-284 ganha a forma que o fundador decidiu a 2026-12-01 (7A) e o achado do `payment.confirmed` repetido. Nenhuma caixa muda. | Equipa KAMBÁ |
 | 1.35 | Dezembro 2026 | **KAM-287, KAM-290, KAM-291, KAM-292** acrescentados, por decisão do fundador a 2026-12-01 (respostas no chat da coordenação), e não entregues no mesmo PR. O `Bloqueia` do KAM-033 ganha KAM-287. O `Bloqueia` do KAM-040 ganha KAM-292. O `Bloqueia` do KAM-283 ganha KAM-290, KAM-291, KAM-292. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.36 | Dezembro 2026 | **KAM-275, entrega parcial**: o bloco ganha a «Verificação dos Critérios de Aceitação», com **oito** das doze caixas marcadas. `staging` tem o trio do LLM em `llm/staging/`, com o modelo e o tecto que o fundador decidiu a 2026-12-02 (Anthropic `claude-haiku-5-5`, 5 USD por mês), uma chave de fornecedor e a excepção do destino ligada; o tecto medido sem gastar. O *screening* real espera pelas chaves e pelo cluster, e a saída para o cofre de dentro do `agr` pelo KAM-294; o fornecedor entra na lista de saídas do k3s, com os manifestos regenerados depois do KAM-272; a letra do critério 5 volta a quem a escreveu. | Equipa KAMBÁ |
+| 1.37 | Dezembro 2026 | **KAM-284 (no mesmo PR):** o bloco do KAM-287 ganha nos Detalhes Técnicos uma linha, decisão reversível da coordenação de 2026-12-02: o aviso de «paga» tem de continuar a sair se o reforço ligar a guarda às notificações por evento. Nenhuma caixa muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
