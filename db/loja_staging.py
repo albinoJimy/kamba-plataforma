@@ -49,6 +49,12 @@ repoe o disponivel no alvo sem libertar reserva nenhuma.
 criptograma, nem senha, nem telefone, nem o identificador do numero ou da conta da
 Meta, que chegam pelos valores (`KAMBA_LOJA_PHONE_NUMBER_ID`, `KAMBA_LOJA_WABA_ID`).
 
+**Os segredos estao no no** (KAM-294). O `--env-file` leva so o que nao e segredo: o
+ambiente, a marca e os identificadores da Meta. As senhas dos papeis, o token interno
+do COM e o pepper le-os cada trabalho da base do Secret do no, pelo mesmo molde do
+`aplicar`; do pepper, so o `kid`. A `credencial` ainda le a KEK dos valores, a forma de
+antes do KAM-294, e espera por redesenho: o token da Meta entra pelo `segredos` do no.
+
 Codigo de saida: 0 feito, 1 alguma coisa nao ficou como devia, 2 recusa.
 """
 
@@ -547,6 +553,8 @@ PASSOS_DENTRO = ("semear", "semear-sem-activar", "indice", "contar", "pagaveis")
 def dentro(passo: str, espera: float, kid: str, ambiente: Mapping[str, str] = os.environ) -> dict:
     exigir_dentro(ambiente)
     numero, conta_meta = ("", "")
+    # O `kid` le-o o molde do Secret do no, e so ele (KAM-294): a chave nao chega ao ambiente.
+    kid = kid or ambiente.get(VARIAVEL_DO_KID, "")
     if passo.startswith("semear"):
         numero, conta_meta = identificadores_da_meta(ambiente)
         if not ambiente.get("KAMBA_SECRET_COM_INTERNAL_TOKEN"):
@@ -587,6 +595,10 @@ RAIZ = Path(__file__).resolve().parents[1] if "__file__" in globals() else Path(
 #: O token chega ao passo por esta variavel, so no Secret transitorio dele. Montada
 #: em duas metades: o `scan_secrets` le o nome inteiro como uma atribuicao de segredo.
 VARIAVEL_DO_TOKEN = "LOJA_" + "TOKEN_DO_CANAL"
+
+#: O pepper do contacto, no Secret do no: o molde le dele so o `kid`, para esta variavel.
+PEPPER = "KAMBA_SECRET_PEPPER_CONTACT_HMAC"
+VARIAVEL_DO_KID = "KAMBA_LOJA_KID"
 
 #: O `token` dado, ou ruido desta execucao com o prefixo dos segredos de ensaio. Um
 #: criptograma que ja abra fica, se nao vier outro. Sai so o criptograma.
@@ -707,24 +719,50 @@ class Loja:
         self.servicos = servicos
         resolvedor = cluster.exigir("get", "service", gerar.DNS, "-o", "jsonpath={.spec.clusterIP}").strip()
         self.pilha = aplicar.PilhaDoCluster(cluster, _Passo, None, imagens, servicos, resolvedor)
+        # De onde vem cada valor que a pilha le (KAM-294): os segredos estao no Secret do no, e daqui
+        # so se sabe o nome deles.
+        from k3s_staging import valores as valores_do_no
+
+        self.configuracao = valores_do_no.Configuracao(RAIZ)
+        self.do_no = {
+            n for n, (tipo, _) in valores_do_no.Classificacao(RAIZ, servicos, self.configuracao).base.items()
+            if tipo == "gerado"
+        }
         self.feitos = 0
 
     # -------------------------------------------------- os trabalhos
 
     def _trabalho(self, imagem: str, comando: list[str], dono: tuple[int, int], memoria: list,
-                  redes: tuple[str, ...], recursos: dict, ambiente: dict[str, str]) -> str:
+                  redes: tuple[str, ...], recursos: dict, ambiente: dict[str, str],
+                  do_no: list[str] | None = None) -> str:
         """Um `Job` com o endurecimento do `aplicar`, e com nome proprio (`loja-N`).
 
         O nome nao e o dos passos do `aplicar` (`passo-N`), que um `Job` com o mesmo nome
         apagava a meio. O `Secret` e o `Job` saem no fim, e com o `Job` o registo dele:
         o do passo da credencial leva o criptograma. O que o `aplicar` imprime vai para
         o `stderr`; o `stdout` e so o resultado.
+
+        Com `do_no`, o trabalho monta tambem essas chaves do Secret do no, onde o molde do
+        `aplicar` as le (KAM-294), e espera que a base responda. O `Secret` proprio leva so
+        o que esta maquina sabe e as leituras: nenhum valor do no passa por aqui.
         """
         aplicar, _, _ = _ferramentas()
         self.feitos += 1
         nome = f"loja-{self.feitos}"
-        objecto = aplicar.trabalho(nome, imagem, comando, self.pilha.resolvedor, dono, memoria, redes, recursos)
-        segredo = aplicar._segredo(f"{nome}-segredos", aplicar.segredos.conteudo(ambiente))
+        texto = aplicar.segredos.conteudo(ambiente)
+        if do_no is None:
+            objecto = aplicar.trabalho(nome, imagem, comando, self.pilha.resolvedor, dono, memoria, redes, recursos)
+        else:
+            objecto = aplicar.trabalho(nome, imagem, comando, self.pilha.resolvedor, dono, memoria, redes, recursos,
+                                       do_no, self.imagens[aplicar.DB])
+            # O molde do `aplicar` e um ConfigMap; o desta loja leva os identificadores, e vai num Secret.
+            for volume in objecto["spec"]["template"]["spec"]["volumes"]:
+                for fonte_ in volume.get("projected", {}).get("sources", []):
+                    if fonte_.get("configMap", {}).get("name") == f"{nome}-segredos":
+                        fonte_.pop("configMap")
+                        fonte_["secret"] = {"name": f"{nome}-segredos"}
+            texto += molde_do_no(do_no)
+        segredo = aplicar._segredo(f"{nome}-segredos", texto)
         tirar = sorted({v for v in ambiente.values() if len(v) >= 8} | {
             v for v in self.valores.values() if len(v) >= 8}, key=len, reverse=True)
         try:
@@ -759,13 +797,21 @@ class Loja:
         import ligacao
 
         _, _, gerar = _ferramentas()
-        pedidas = ["KAMBA_DB_NAME", *(ligacao.VARIAVEL_DA_SENHA[p] for p in ("batch", "identity", "app"))]
+        # Do Secret do no (KAM-294): as senhas dos papeis e, para semear, o token do COM e o pepper.
+        do_no = [ligacao.VARIAVEL_DA_SENHA[p] for p in ("batch", "identity", "app")]
+        # Desta maquina: nada que seja segredo.
+        daqui: list[str] = []
         if args[1].startswith("semear"):
-            pedidas += ["KAMBA_SECRET_COM_INTERNAL_TOKEN", VARIAVEL_DO_NUMERO, VARIAVEL_DA_CONTA_META]
-        em_falta = [n for n in pedidas if not self.valores.get(n)]
+            do_no += ["KAMBA_SECRET_COM_INTERNAL_TOKEN", PEPPER]
+            daqui += [VARIAVEL_DO_NUMERO, VARIAVEL_DA_CONTA_META]
+        sem_origem = [n for n in do_no if n not in self.do_no]
+        if sem_origem:
+            raise Recusa("o Secret do no nao tem: " + ", ".join(sem_origem))
+        em_falta = [n for n in daqui if not self.valores.get(n)]
         if em_falta:
             raise Recusa("faltam nos valores: " + ", ".join(em_falta))
-        ambiente = {n: self.valores[n] for n in pedidas} | {
+        ambiente = {n: self.valores[n] for n in daqui} | {
+            "KAMBA_DB_NAME": self.configuracao.valores["KAMBA_DB_NAME"],
             "KAMBA_DB_HOST": ANFITRIAO_DA_BASE, "KAMBA_DB_PORT": "5432",
             # Os que o anfitriao leu e a primeira trava aceitou, e nao constantes: la
             # dentro confere-se o que ele viu.
@@ -776,7 +822,7 @@ class Loja:
         ninguem = 65534
         return self._json(self._trabalho(
             self.imagens["db/Dockerfile"], ["python", "-c", fonte_deste, *args], (ninguem, ninguem),
-            [("/tmp", "64Mi")], ("data", "app"), gerar.recursos(512, "0.5"), ambiente,
+            [("/tmp", "64Mi")], ("data", "app"), gerar.recursos(512, "0.5"), ambiente, do_no,
         ))
 
     def no_consumidor(self, codigo: str, *args: str, extra: Mapping[str, str] | None = None) -> dict:
@@ -795,15 +841,14 @@ class Loja:
     # -------------------------------------------------- os comandos
 
     def semear(self, espera: float, activar: bool = True) -> dict:
-        kid = kid_do_pepper(self.valores)
         if not activar:
-            contagens = self.na_base("--dentro", "semear-sem-activar", "--kid", kid)
+            contagens = self.na_base("--dentro", "semear-sem-activar")
             return {
                 "tenant_id": TENANT, "onboarding_id": CASO, "fase": FASE_ANTES_DE_ACTIVAR,
                 "linhas_guardadas": sum(contagens.values()), "contagens": contagens,
                 "seguinte": "a conta do KAM-278; depois, `semear`, que activa",
             }
-        self.na_base("--dentro", "semear", "--kid", kid)
+        self.na_base("--dentro", "semear")
         contagens = self.na_base("--dentro", "indice", "--espera", str(espera))
         return {
             "tenant_id": TENANT, "channel_id": CANAL, "onboarding_id": CASO, "dono_contact_id": DONO,
@@ -886,15 +931,23 @@ def volumes_que_restam(cluster) -> list[str]:
     return restam
 
 
-def kid_do_pepper(valores: Mapping[str, str]) -> str:
-    """So o `kid`, que fica em claro em cada linha da `contacts`; a chave nao sai daqui."""
-    _ferramentas()
-    from env_dev import gerar
+def molde_do_no(chaves: list[str]) -> str:
+    """As leituras do Secret do no, como as do molde do `aplicar` (KAM-294), sem nenhum valor.
 
-    nome = "KAMBA_SECRET_PEPPER_CONTACT_HMAC"
-    if gerar.VERSIONADA[1](valores.get(nome, "")) is not None:
-        raise Recusa(f"{nome} nao tem a forma <kid>:<base64>")
-    return valores[nome].partition(":")[0]
+    Do pepper le-se so o `kid`, que fica em claro em cada linha da `contacts`: a chave
+    nao chega ao ambiente do passo. Uma chave vazia ou em falta para o lancador.
+    """
+    _ferramentas()
+    from k3s_staging import valores as valores_do_no
+
+    linhas = []
+    for n in chaves:
+        if n == PEPPER:
+            linhas += [f"IFS=: read -r {VARIAVEL_DO_KID} _resto < {valores_do_no.PASTA}/{n} || :",
+                       "unset _resto", f'{VARIAVEL_DO_KID}="${{{VARIAVEL_DO_KID}:?}}"']
+        else:
+            linhas += [f"IFS= read -r {n} < {valores_do_no.PASTA}/{n} || :", f'{n}="${{{n}:?}}"']
+    return "".join(linha + "\n" for linha in linhas)
 
 
 def guardar_criptograma(env: Path, criptograma: str) -> None:
