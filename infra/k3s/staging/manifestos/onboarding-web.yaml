@@ -1,0 +1,133 @@
+# GERADO por `python -m k3s_staging gerar` do infra/compose/docker-compose.staging.yml
+# (KAM-272). Nao editar a mao: o ensaio do `tools/k3s_staging` compara-o com o gerado.
+apiVersion: "v1"
+kind: "List"
+items:
+  - apiVersion: "v1"
+    kind: "Service"
+    metadata:
+      name: "onboarding-web"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "onboarding-web"
+    spec:
+      clusterIP: "None"
+      selector:
+        app.kubernetes.io/name: "onboarding-web"
+  - apiVersion: "apps/v1"
+    kind: "Deployment"
+    metadata:
+      name: "onboarding-web"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "onboarding-web"
+      annotations:
+        kamba/imagem: "services/onboarding-web/Dockerfile"
+    spec:
+      progressDeadlineSeconds: 1200
+      replicas: 1
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: "onboarding-web"
+      strategy:
+        type: "Recreate"
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: "onboarding-web"
+            kamba/rede-app: "sim"
+            kamba/rede-data: "sim"
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - name: "onboarding-web"
+              imagePullPolicy: "IfNotPresent"
+              command:
+                - "/bin/sh"
+                - "/run/kamba/lancador.sh"
+                - "/usr/local/bin/docker-entrypoint.sh"
+              args:
+                - "node"
+                - "services/onboarding-web/src/server.ts"
+              env:
+                - name: "HOST"
+                  value: "0.0.0.0"
+                - name: "HTTPS_PROXY"
+                  value: "http://proxy-saida:3128"
+                - name: "HTTP_PROXY"
+                  value: "http://proxy-saida:3128"
+                - name: "KAMBA_AMBIENTE"
+                  value: "staging"
+                - name: "KAMBA_ENV"
+                  value: "staging"
+                - name: "NODE_ENV"
+                  value: "production"
+                - name: "NO_PROXY"
+                  value: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,com,chatwoot,onboarding-web,worker-canal,prometheus,proxy-tls,langfuse,.internal"
+                - name: "ONBOARDING_COM_INTERNO_URL"
+                  value: "http://com:3002"
+                - name: "ONBOARDING_PROXIES_DE_CONFIANCA"
+                  value: "2"
+                - name: "PORT"
+                  value: "3003"
+              readinessProbe:
+                exec:
+                  command:
+                    - "node"
+                    - "-e"
+                    - "fetch('http://127.0.0.1:3003/healthz') .then(r => process.exit(r.ok ? 0 : 1)) .catch(() => process.exit(1))"
+                failureThreshold: 6
+                periodSeconds: 10
+                timeoutSeconds: 5
+              resources:
+                limits:
+                  cpu: "500m"
+                  memory: "768Mi"
+                requests:
+                  cpu: "50m"
+                  memory: "384Mi"
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - "ALL"
+                readOnlyRootFilesystem: true
+                runAsGroup: 1000
+                runAsNonRoot: true
+                runAsUser: 1000
+                seccompProfile:
+                  type: "RuntimeDefault"
+              volumeMounts:
+                - mountPath: "/tmp"
+                  name: "memoria-0"
+                - mountPath: "/run/kamba"
+                  name: "segredos"
+                  readOnly: true
+                - mountPath: "/run/base-preparada"
+                  name: "base"
+                  readOnly: true
+          dnsPolicy: "None"
+          enableServiceLinks: false
+          securityContext:
+            fsGroup: 1000
+            runAsNonRoot: true
+            seccompProfile:
+              type: "RuntimeDefault"
+          volumes:
+            - emptyDir:
+                medium: "Memory"
+                sizeLimit: "64Mi"
+              name: "memoria-0"
+            - name: "segredos"
+              projected:
+                defaultMode: 288
+                sources:
+                  - secret:
+                      name: "onboarding-web-segredos"
+                  - configMap:
+                      name: "lancador"
+            - configMap:
+                name: "base-preparada"
+                optional: false
+              name: "base"

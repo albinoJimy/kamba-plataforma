@@ -1,0 +1,34 @@
+# A lista fechada dos serviços do *compose* de `staging` no k3s (KAM-272).
+#
+# `fora`: os que não têm manifesto. `por_ligar`: os que correm e ainda não servem
+# para o que existem; nenhum é substituído por um simulador. O `tools/k3s_staging`
+# compara as duas com o `docker-compose.staging.yml` e com os manifestos, e falha se
+# um serviço aparecer só de um lado.
+
+version: 1
+fora:
+  - nome: langfuse
+    razao: >-
+      O perfil `staging-obs` não entra (bloco do KAM-272; ADR-018): faltam-lhe o ClickHouse e o S3, e não
+      arranca por completo nem no *compose*.
+por_ligar:
+  - nome: chatwoot
+    razao: >-
+      A borda só lhe encaminha o `/app/*`; as outras rotas precisam de um nome próprio na entrada (KAM-271). Está
+      fora do caminho da compra (decisão P2 do ADR-L013).
+  - nome: chatwoot-worker
+    razao: O mesmo do `chatwoot`; sem conta nem caixa de entrada, não tem trabalho.
+  - nome: litellm
+    razao: >-
+      O fornecedor está na lista de saídas (KAM-275), mas a chave dele põe-na o fundador no cofre. Arranca e não
+      responde a um modelo enquanto ela não estiver lá.
+  - nome: agr
+    razao: Arranca e responde à sonda; sem a chave do fornecedor e sem a chave virtual do screening, o screening degrada (KAM-275).
+  - nome: worker-canal-entrada
+    razao: Arranca; o número de teste e a credencial do canal são do KAM-276, e a *media* da Meta fica fora (linha (i) do ADR-L013).
+  - nome: worker-canal-consumidor
+    razao: Arranca; não há canal com credencial enquanto o KAM-276 não a escrever.
+  - nome: onboarding-web
+    razao: Arranca; a conversa, a foto, o telefone e o teste do painel dão 503 sem as cadeias opcionais, e o SMS é o falso.
+  - nome: alertmanager
+    razao: As regras avaliam e ninguém é avisado, porque o canal de alertas não está escolhido (KAM-080).

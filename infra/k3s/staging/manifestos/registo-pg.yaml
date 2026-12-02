@@ -1,0 +1,116 @@
+# GERADO por `python -m k3s_staging gerar` do infra/compose/docker-compose.staging.yml
+# (KAM-272). Nao editar a mao: o ensaio do `tools/k3s_staging` compara-o com o gerado.
+apiVersion: "v1"
+kind: "List"
+items:
+  - apiVersion: "v1"
+    kind: "Service"
+    metadata:
+      name: "registo-pg"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "registo-pg"
+    spec:
+      clusterIP: "None"
+      selector:
+        app.kubernetes.io/name: "registo-pg"
+  - apiVersion: "apps/v1"
+    kind: "Deployment"
+    metadata:
+      name: "registo-pg"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "registo-pg"
+      annotations:
+        kamba/imagem: "services/agr/Dockerfile"
+    spec:
+      progressDeadlineSeconds: 1200
+      replicas: 1
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: "registo-pg"
+      strategy:
+        type: "Recreate"
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: "registo-pg"
+            kamba/rede-ops: "sim"
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - name: "registo-pg"
+              imagePullPolicy: "IfNotPresent"
+              command:
+                - "/bin/sh"
+                - "/run/kamba/lancador.sh"
+              args:
+                - "python"
+                - "-m"
+                - "kamba_core.registo_pg"
+              env:
+                - name: "HOST"
+                  value: "0.0.0.0"
+                - name: "KAMBA_ENV"
+                  value: "staging"
+                - name: "KAMBA_REGISTO_PG_DIR"
+                  value: "/var/log/postgresql"
+                - name: "REGISTO_PG_PORT"
+                  value: "8225"
+              readinessProbe:
+                exec:
+                  command:
+                    - "bash"
+                    - "-c"
+                    - "{ printf 'GET /healthz HTTP/1.0\\r\\n\\r\\n' >&3 && head -c 12 <&3; } 3<>/dev/tcp/127.0.0.1/8225 | grep -q '^HTTP/1.0 200'"
+                failureThreshold: 6
+                periodSeconds: 10
+                timeoutSeconds: 5
+              resources:
+                limits:
+                  cpu: "250m"
+                  memory: "48Mi"
+                requests:
+                  cpu: "25m"
+                  memory: "24Mi"
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - "ALL"
+                readOnlyRootFilesystem: true
+                runAsGroup: 65534
+                runAsNonRoot: true
+                runAsUser: 65534
+                seccompProfile:
+                  type: "RuntimeDefault"
+              volumeMounts:
+                - mountPath: "/var/log/postgresql"
+                  name: "postgres-log"
+                  readOnly: true
+                - mountPath: "/run/kamba"
+                  name: "segredos"
+                  readOnly: true
+          dnsPolicy: "None"
+          enableServiceLinks: false
+          securityContext:
+            fsGroup: 65534
+            runAsNonRoot: true
+            seccompProfile:
+              type: "RuntimeDefault"
+            supplementalGroups:
+              - 999
+          volumes:
+            - name: "postgres-log"
+              persistentVolumeClaim:
+                claimName: "postgres-log"
+                readOnly: true
+            - name: "segredos"
+              projected:
+                defaultMode: 288
+                sources:
+                  - secret:
+                      name: "registo-pg-segredos"
+                  - configMap:
+                      name: "lancador"

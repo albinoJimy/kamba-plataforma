@@ -1,0 +1,129 @@
+# GERADO por `python -m k3s_staging gerar` do infra/compose/docker-compose.staging.yml
+# (KAM-272). Nao editar a mao: o ensaio do `tools/k3s_staging` compara-o com o gerado.
+apiVersion: "v1"
+kind: "List"
+items:
+  - apiVersion: "v1"
+    kind: "Service"
+    metadata:
+      name: "com"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "com"
+    spec:
+      clusterIP: "None"
+      selector:
+        app.kubernetes.io/name: "com"
+  - apiVersion: "apps/v1"
+    kind: "Deployment"
+    metadata:
+      name: "com"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "com"
+      annotations:
+        kamba/imagem: "services/com/Dockerfile"
+    spec:
+      progressDeadlineSeconds: 1200
+      replicas: 1
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: "com"
+      strategy:
+        type: "Recreate"
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: "com"
+            kamba/rede-app: "sim"
+            kamba/rede-data: "sim"
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - name: "com"
+              imagePullPolicy: "IfNotPresent"
+              command:
+                - "/bin/sh"
+                - "/run/kamba/lancador.sh"
+                - "/usr/local/bin/docker-entrypoint.sh"
+              args:
+                - "node"
+                - "services/com/src/server.ts"
+              env:
+                - name: "HOST"
+                  value: "0.0.0.0"
+                - name: "HTTPS_PROXY"
+                  value: "http://proxy-saida:3128"
+                - name: "HTTP_PROXY"
+                  value: "http://proxy-saida:3128"
+                - name: "KAMBA_AGR_URL"
+                  value: "http://agr:8000"
+                - name: "KAMBA_ENV"
+                  value: "staging"
+                - name: "NODE_ENV"
+                  value: "production"
+                - name: "NO_PROXY"
+                  value: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,com,chatwoot,onboarding-web,worker-canal,prometheus,proxy-tls,langfuse,.internal"
+                - name: "PORT"
+                  value: "3002"
+              readinessProbe:
+                exec:
+                  command:
+                    - "node"
+                    - "-e"
+                    - "fetch('http://127.0.0.1:3002/healthz') .then(r => process.exit(r.ok ? 0 : 1)) .catch(() => process.exit(1))"
+                failureThreshold: 6
+                periodSeconds: 10
+                timeoutSeconds: 5
+              resources:
+                limits:
+                  cpu: "1000m"
+                  memory: "512Mi"
+                requests:
+                  cpu: "100m"
+                  memory: "256Mi"
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - "ALL"
+                readOnlyRootFilesystem: true
+                runAsGroup: 1000
+                runAsNonRoot: true
+                runAsUser: 1000
+                seccompProfile:
+                  type: "RuntimeDefault"
+              volumeMounts:
+                - mountPath: "/tmp"
+                  name: "memoria-0"
+                - mountPath: "/run/kamba"
+                  name: "segredos"
+                  readOnly: true
+                - mountPath: "/run/base-preparada"
+                  name: "base"
+                  readOnly: true
+          dnsPolicy: "None"
+          enableServiceLinks: false
+          securityContext:
+            fsGroup: 1000
+            runAsNonRoot: true
+            seccompProfile:
+              type: "RuntimeDefault"
+          volumes:
+            - emptyDir:
+                medium: "Memory"
+                sizeLimit: "64Mi"
+              name: "memoria-0"
+            - name: "segredos"
+              projected:
+                defaultMode: 288
+                sources:
+                  - secret:
+                      name: "com-segredos"
+                  - configMap:
+                      name: "lancador"
+            - configMap:
+                name: "base-preparada"
+                optional: false
+              name: "base"

@@ -294,6 +294,19 @@ componentes:
       A licenca passa. Se e SeaweedFS ou S3 gerido e a decisao D6, que esta
       aberta e nao e de licenca.
 
+  # ----------------------------------------------------------- KAM-272
+  - componente: coredns
+    versao: "1.14.7"
+    licenca: Apache-2.0
+    data_verificacao: "2026-12-01"
+    fonte: "API do GitHub, repos/coredns/coredns/license?ref=v1.14.7 (spdx_id)"
+    estado_verificacao: CONFIRMADO
+    estado: permitido
+    ligacoes:
+      - "imagem:rancher/mirrored-coredns-coredns"
+    nota: >-
+      A licenca e a do projecto; o espelho da Rancher reembala o mesmo binario.
+
   # ----------------------------------------------------------- KAM-076
   - componente: caddy
     versao: "2.10.2"

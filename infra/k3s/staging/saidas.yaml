@@ -1,0 +1,33 @@
+# A lista de saídas do ambiente de validação — KAM-272, linha (e) do ADR-L013.
+#
+# Vive fora de `infra/egress/`, que é a de `prod` e que nenhum ticket da onda muda.
+# O `envoy.yaml` desta pasta é gerado daqui, e o ensaio do `tools/k3s_staging` compara-a
+# com o que os serviços declaram, nos dois sentidos: um destino que ninguém declara
+# falha, e um declarado que aqui falte tem de estar em `sem_destino`, com a razão.
+
+version: 1
+servico: proxy-saida
+por_omissao: negar
+destinos:
+  - fqdn: graph.facebook.com
+    porta: 443
+    protocolo: https
+    razao: A Graph da Meta, com o número de teste (KAM-276). Declarado por quatro serviços.
+    ticket: KAM-276
+  - fqdn: api.anthropic.com
+    porta: 443
+    protocolo: https
+    razao: O fornecedor do LLM de staging, pelo litellm, só com o screening-nano; escolhido pelo fundador a 2026-12-02 (KAM-275).
+    ticket: KAM-275
+  - fqdn: api.doppler.com
+    porta: 443
+    protocolo: https
+    razao: A leitura das chaves virtuais do LiteLLM, pelo agr (KAM-275).
+    ticket: KAM-275
+sem_destino:
+  - fqdn: lookaside.fbsbx.com
+    razao: A media da Meta só entra se entrarem fotos, e a linha (i) do ADR-L013 deixou-as fora da primeira onda.
+  - fqdn: api.openai.com
+    razao: Um só fornecedor de LLM nesta onda, e o fundador escolheu a Anthropic a 2026-12-02 (KAM-275).
+  - fqdn: generativelanguage.googleapis.com
+    razao: Um só fornecedor de LLM nesta onda, e o fundador escolheu a Anthropic a 2026-12-02 (KAM-275).
