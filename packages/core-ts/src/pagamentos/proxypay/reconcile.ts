@@ -16,9 +16,8 @@
  * (b) **So reconhecer cobrancas nossas.** Se a PME usar a mesma conta ProxyPay
  *     noutra integracao (uma loja web), um `DELETE` do nosso *job* roubava-lhe o
  *     pagamento. Um pagamento sem cobranca nossa — ou com um `charge` nos
- *     `custom_fields` que nao e o nosso — e **orfao**: passa pelo `processar`
- *     (que o regista como `pagamento_orfao`, G3) e pelo alerta, e nunca pelo
- *     `DELETE`.
+ *     `custom_fields` que nao e o nosso — e **orfao**: alerta, fica na fila, e
+ *     nao chega ao `processar` nem ao `DELETE`.
  *
  * ## O que este ficheiro nao e
  *
@@ -189,16 +188,17 @@ async function _umPagamento(
   // CONFIRMADO que passa para o pagamento. Uma referencia com o mesmo numero
   // posta por outra integracao da PME, sem ele, ia ser apagada da fila dela.
   const ehNossa = nossa !== undefined && pagamento.chargeId === nossa.chargeId;
+  if (!ehNossa) {
+    // O que nao e nosso nao chega ao *worker*: alerta, e fica na fila (regra b).
+    resultado.orfaos += 1;
+    await deps.alertarOrfao(acct.accountId, pagamento);
+    return;
+  }
   try {
     await deps.processar(acct, eventoDoPagamento(pagamento, "consulta"), pagamento);
   } catch {
     // Sem *commit* nao ha `DELETE` (regra a). O pagamento fica na fila e volta.
     resultado.falhasDeProcessamento += 1;
-    return;
-  }
-  if (!ehNossa) {
-    resultado.orfaos += 1;
-    await deps.alertarOrfao(acct.accountId, pagamento);
     return;
   }
   resultado.lagsMs.push(agora() - Date.parse(pagamento.ocorridoEm));

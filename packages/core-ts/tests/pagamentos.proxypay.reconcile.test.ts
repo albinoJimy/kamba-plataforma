@@ -100,7 +100,7 @@ describe("proxypay/reconcile: criterio 4 — commit antes do DELETE, e so cobran
     assert.deepEqual(a.servidor.fila(_chave(CONTA_A.credenciaisRef)), []);
   });
 
-  it("um pagamento desconhecido gera alerta, passa pelo ledger (orfao) e NAO e reconhecido", async () => {
+  it("um pagamento desconhecido gera alerta, NAO chega ao processar e NAO e reconhecido", async () => {
     const l = ledger();
     const orfaos: string[] = [];
     a.servidor.pagar(_chave(CONTA_A.credenciaisRef), {
@@ -114,7 +114,7 @@ describe("proxypay/reconcile: criterio 4 — commit antes do DELETE, e so cobran
     assert.equal(r.orfaos, 1);
     assert.equal(r.reconhecidos, 0);
     assert.deepEqual(orfaos, ["500000002"]);
-    assert.ok(l.efeitos.has("rps:500000002"), "o orfao fica no ledger (G3 -> pagamento_orfao)");
+    assert.equal(l.efeitos.has("rps:500000002"), false, "o orfao nao chega ao worker");
     assert.equal(a.servidor.registo.slice(antes).some((p) => p.startsWith("DELETE")), false);
     assert.deepEqual(a.servidor.fila(_chave(CONTA_A.credenciaisRef)), ["500000002"]);
   });
@@ -132,6 +132,23 @@ describe("proxypay/reconcile: criterio 4 — commit antes do DELETE, e so cobran
     assert.deepEqual(orfaos, ["500000005"]);
     assert.deepEqual(a.servidor.fila(chave), ["500000005"]);
     a.servidor.conta(chave).reconhecidos.add("500000005");
+  });
+
+  it("o charge de outra integracao, ou nenhum, nunca chega ao processar", async () => {
+    const l = ledger();
+    const chave = _chave(CONTA_B.credenciaisRef);
+    for (const id of a.servidor.fila(chave)) a.servidor.conta(chave).reconhecidos.add(id);
+    const { referencia } = await cobrar(a, CONTA_B);
+    const alheio = a.servidor.pagar(chave, { id: "500000006", referencia, amount: "1500.00", datetime: "2026-10-29T12:00:00.000Z", charge: "outra" });
+    const semCharge = a.servidor.pagar(chave, { id: "500000007", referencia, amount: "1500.00", datetime: "2026-10-29T12:00:00.000Z" });
+    semCharge.custom_fields = {};
+    assert.ok(alheio !== undefined);
+    const orfaos: string[] = [];
+    const r = await proxypay.reconciliarConta(CONTA_B, deps(a, l, { agora: AGORA_MAIS(1) }, orfaos));
+    assert.equal(r.orfaos, 2);
+    assert.deepEqual(l.ordem, [], "nem commit nem DELETE");
+    assert.equal(l.efeitos.size, 0);
+    for (const id of ["500000006", "500000007"]) a.servidor.conta(chave).reconhecidos.add(id);
   });
 
   it("a mesma referencia com o charge de outra integracao e orfao", async () => {
