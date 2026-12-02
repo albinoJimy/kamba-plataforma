@@ -248,6 +248,15 @@ class TestOQueSeVersiona(unittest.TestCase):
         }.items():
             self.assertRegex(texto, rf"- name: {nome}\n\s+value: {re.escape(valor)}\n")
 
+    def test_a_conta_dos_discos_tem_o_nome_que_o_provisionador_procura(self) -> None:
+        """O provisionador poe nos Pods auxiliares esta conta, pelo nome; outra deixa os volumes por criar."""
+        texto = (INSTALACAO / "manifestos" / "discos.yaml").read_text(encoding="utf-8")
+        nome = "local-path-provisioner-service-account"
+        self.assertIn(f"kind: ServiceAccount\n    metadata:\n", texto)
+        self.assertEqual(texto.count(f"serviceAccountName: {nome}\n"), 1)
+        self.assertRegex(texto, rf"kind: ServiceAccount\n    metadata:\n(      #.*\n)*      name: {nome}\n")
+        self.assertEqual(texto.count(f"kind: ServiceAccount\n        name: {nome}\n"), 2)
+
     def test_o_cluster_diz_que_ambiente_e(self) -> None:
         """O contrato com o KAM-272: nome, espaco, chave e valor."""
         texto = (INSTALACAO / "manifestos" / "ambiente.yaml").read_text(encoding="utf-8")

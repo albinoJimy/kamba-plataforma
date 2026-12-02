@@ -13,7 +13,8 @@ items:
   - apiVersion: v1
     kind: ServiceAccount
     metadata:
-      name: local-path-provisioner
+      # O nome do manifesto de origem: o provisionador poe-no nos Pods auxiliares.
+      name: local-path-provisioner-service-account
       namespace: kube-system
   - apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRole
@@ -56,7 +57,7 @@ items:
       name: kamba-local-path
     subjects:
       - kind: ServiceAccount
-        name: local-path-provisioner
+        name: local-path-provisioner-service-account
         namespace: kube-system
   - apiVersion: rbac.authorization.k8s.io/v1
     kind: RoleBinding
@@ -69,7 +70,7 @@ items:
       name: kamba-local-path
     subjects:
       - kind: ServiceAccount
-        name: local-path-provisioner
+        name: local-path-provisioner-service-account
         namespace: kube-system
   - apiVersion: apps/v1
     kind: Deployment
@@ -88,7 +89,7 @@ items:
             app: local-path-provisioner
         spec:
           priorityClassName: system-node-critical
-          serviceAccountName: local-path-provisioner
+          serviceAccountName: local-path-provisioner-service-account
           tolerations:
             - key: node-role.kubernetes.io/control-plane
               operator: Exists
