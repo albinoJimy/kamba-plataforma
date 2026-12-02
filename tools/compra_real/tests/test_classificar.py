@@ -20,7 +20,7 @@ VERDE = {
     "encomendas": 1,
     "contactos": 1,
     "chamadas_a_modelos": 0,
-    "resposta": {"aceite_pela_meta_s": 4.2},
+    "resposta": {"aceite_pela_meta_s": 4.2, "entregue_no_telemovel_s": 5.0},
     "stock": {
         "stg-cabo": {"quantidade": 19, "reservada": 0, "disponivel": 19},
         "stg-carregador": {"quantidade": 20, "reservada": 0, "disponivel": 20},
@@ -37,6 +37,7 @@ VERDE = {
         "ledger": [{"tipo_evento": "pagamento_confirmado", "authn_method": "hmac", "decisao": "aceite", "eventos": 1}],
         "order_paid": 1,
         "avisos_de_paga": 1,
+        "avisos_de_paga_enviados": 1,
     },
 }
 
@@ -62,7 +63,7 @@ class TestVerde(unittest.TestCase):
         self.assertEqual(corrida().estado, k.VERDE)
 
     def test_no_limite_ainda_e_verde(self):
-        self.assertEqual(corrida(com(resposta={"aceite_pela_meta_s": 15.0})).estado, k.VERDE)
+        self.assertEqual(corrida(com(resposta={"entregue_no_telemovel_s": 15.0})).estado, k.VERDE)
         self.assertEqual(corrida(com(encomenda__paga_desde_o_pagamento_s=60.0)).estado, k.VERDE)
 
     def test_os_limites_sao_os_do_kam_078(self):
@@ -73,10 +74,17 @@ class TestVerde(unittest.TestCase):
 
 class TestVermelho(unittest.TestCase):
     CASOS = {
-        "resposta lenta": com(resposta={"aceite_pela_meta_s": 15.1}),
-        "sem resposta": com(resposta={"aceite_pela_meta_s": None}),
-        "tempo NaN": com(resposta={"aceite_pela_meta_s": math.nan}),
-        "tempo negativo": com(resposta={"aceite_pela_meta_s": -1.0}),
+        "resposta lenta": com(resposta={"aceite_pela_meta_s": 4.0, "entregue_no_telemovel_s": 15.1}),
+        "sem resposta": com(resposta={"aceite_pela_meta_s": None, "entregue_no_telemovel_s": None}),
+        "aceite pela Meta e nao entregue": com(resposta={"aceite_pela_meta_s": 3.0, "entregue_no_telemovel_s": None}),
+        "tempo NaN": com(resposta={"entregue_no_telemovel_s": math.nan}),
+        "tempo negativo": com(resposta={"entregue_no_telemovel_s": -1.0}),
+        "pago pela reconciliacao": com(encomenda__ledger=[{"tipo_evento": "pagamento_confirmado",
+                                                           "authn_method": "consulta", "decisao": "aceite",
+                                                           "eventos": 1}]),
+        "sem confirmacao": com(encomenda__ledger=[]),
+        "um aviso gravado e dois enviados": com(encomenda__avisos_de_paga_enviados=2),
+        "um aviso gravado e nenhum enviado": com(encomenda__avisos_de_paga_enviados=0),
         "paga lenta": com(encomenda__paga_desde_o_pagamento_s=60.5),
         "nao paga": com(encomenda__estado="aguarda_pagamento"),
         "duas encomendas": com(encomendas=2),
@@ -128,6 +136,9 @@ class TestInvalido(unittest.TestCase):
         self.assertEqual(corrida(com(encomenda__ledger=ledger)).estado, k.INVALIDO)
         self.assertEqual(corrida(com(encomenda__paga_via="manual_auditado")).estado, k.INVALIDO)
 
+    def test_dados_reais_ditos_por_quem_testa(self):
+        self.assertEqual(k.classificar_corrida(INICIO, VERDE, [], True, None, dados_reais=True).estado, k.INVALIDO)
+
     def test_invalido_vence_o_verde_e_o_vermelho(self):
         achado = [{"peca": "34", "onde": "meta-sim", "razao": "simulador"}]
         self.assertEqual(corrida(com(encomendas=2), achados=achado).estado, k.INVALIDO)
@@ -137,6 +148,11 @@ class TestInconclusivo(unittest.TestCase):
     def test_dito_por_quem_testa(self):
         self.assertEqual(corrida(indisponivel="meta").estado, k.INCONCLUSIVO)
         self.assertEqual(corrida(indisponivel="facilitador").estado, k.INCONCLUSIVO)
+
+    def test_o_inconclusivo_guarda_o_que_falhou(self):
+        v = corrida(com(encomenda__avisos_de_paga=2), indisponivel="meta")
+        self.assertEqual(v.estado, k.INCONCLUSIVO)
+        self.assertTrue(any("aviso" in r for r in v.razoes))
 
     def test_dito_pela_base(self):
         em_baixo = dict(VERDE["encomenda"]["cobrancas"][0], motivo_falha="provider_indisponivel")

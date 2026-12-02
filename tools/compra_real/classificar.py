@@ -2,11 +2,13 @@
 
 Uma corrida e uma compra feita por quem testa, com o telemovel, do primeiro «ola» ao
 aviso de paga. Classifica-se pelo que a base registou (`base.medir`), pela conferencia
-das pecas (`cluster.conferir`) e por duas coisas que so a pessoa sabe: a referencia que
-viu no telemovel, e se a Meta ou o facilitador estiveram em baixo.
+das pecas (`cluster.conferir`) e por tres coisas que so a pessoa sabe: a referencia que
+viu no telemovel, se a Meta ou o facilitador estiveram em baixo, e se entraram dados
+reais de loja.
 
     invalido      uma peca emulada, um modelo chamado na janela, outra pessoa a escrever
-                  a loja, ou o pagamento por outro caminho que nao o facilitador
+                  a loja, o pagamento por outro caminho que nao o facilitador, ou dados
+                  reais de loja ditos por quem testa
     inconclusivo  a Meta ou o facilitador indisponiveis, ditos por quem testa ou pela base
     vermelho      um passo que falhou
     verde         todos os criterios do bloco, e nenhum dos de cima
@@ -39,6 +41,11 @@ INDISPONIVEIS = ("meta", "facilitador")
 #: Os motivos de falha de uma cobranca que dizem que o facilitador nao respondeu
 #: (`payment_charges.motivo_falha`, dicionario §3.42).
 FACILITADOR_EM_BAIXO = ("provider_indisponivel", "criacao_incerta")
+
+#: O *callback* do facilitador, que e o caminho que a onda prova (pecas 20 e 21). Uma
+#: confirmacao por `consulta` e a reconciliacao a apanhar o que o *callback* nao trouxe:
+#: e autenticada, e conta como pagamento do facilitador, mas a corrida nao e verde.
+CALLBACK = "hmac"
 
 #: O unico caminho que esta onda prova: o facilitador, autenticado (ADR-013). Os dois
 #: adaptadores do ProxyPay, pelos identificadores do `core-ts`
@@ -110,8 +117,9 @@ def _falhas(inicio: Mapping, medido: Mapping, referencia_vista: bool | None) -> 
     razoes = []
     if medido.get("encomendas") != 1:
         razoes.append(f"{medido.get('encomendas')} encomenda(s) na janela, e a corrida e uma")
-    resposta = (medido.get("resposta") or {}).get("aceite_pela_meta_s")
-    if (r := _tempo(resposta, LIMITE_DA_RESPOSTA_S, "primeira resposta")) is not None:
+    # Ate ao telemovel, e nao so ate a Meta aceitar: o KAM-078 mede «envia e recebe».
+    resposta = (medido.get("resposta") or {}).get("entregue_no_telemovel_s")
+    if (r := _tempo(resposta, LIMITE_DA_RESPOSTA_S, "primeira resposta no telemovel")) is not None:
         razoes.append(r)
     encomenda = medido.get("encomenda")
     if not encomenda:
@@ -120,6 +128,10 @@ def _falhas(inicio: Mapping, medido: Mapping, referencia_vista: bool | None) -> 
         razoes.append(f"a encomenda acabou em `{encomenda.get('estado')}` e nao em `paga`")
     if (r := _tempo(encomenda.get("paga_desde_o_pagamento_s"), LIMITE_DO_PAGAMENTO_S, "`paga`")) is not None:
         razoes.append(r)
+    pelo_callback = [e for e in encomenda.get("ledger", []) if e.get("tipo_evento") == "pagamento_confirmado"
+                     and e.get("decisao") == "aceite" and e.get("authn_method") == CALLBACK]
+    if not pelo_callback:
+        razoes.append("o pagamento nao foi confirmado pelo callback do facilitador (so pela reconciliacao, ou nada)")
     pagas = [c for c in encomenda.get("cobrancas", []) if c.get("estado") == "paga"]
     if len(pagas) != 1:
         razoes.append(f"{len(pagas)} cobranca(s) pagas, e a corrida paga uma")
@@ -130,7 +142,9 @@ def _falhas(inicio: Mapping, medido: Mapping, referencia_vista: bool | None) -> 
     if not encomenda.get("referencia_na_mensagem"):
         razoes.append("nenhuma resposta ao cliente leva a referencia da cobranca")
     if encomenda.get("avisos_de_paga") != 1:
-        razoes.append(f"{encomenda.get('avisos_de_paga')} aviso(s) de paga, e e um")
+        razoes.append(f"{encomenda.get('avisos_de_paga')} aviso(s) de paga gravados, e e um")
+    if encomenda.get("avisos_de_paga_enviados") != 1:
+        razoes.append(f"{encomenda.get('avisos_de_paga_enviados')} aviso(s) de paga aceites pela Meta, e e um")
     if encomenda.get("order_paid") != 1:
         razoes.append(f"{encomenda.get('order_paid')} `order.paid`, e e um")
     partidos = sum(c.get("elos_partidos", 0) for c in encomenda.get("cobrancas", []))
@@ -141,13 +155,16 @@ def _falhas(inicio: Mapping, medido: Mapping, referencia_vista: bool | None) -> 
 
 
 def classificar_corrida(inicio: Mapping, medido: Mapping | None, achados: Sequence[Mapping],
-                        referencia_vista: bool | None, indisponivel: str | None) -> Veredicto:
+                        referencia_vista: bool | None, indisponivel: str | None,
+                        dados_reais: bool = False) -> Veredicto:
     """Uma corrida. `achados` junta as conferencias do inicio e do fim."""
     if indisponivel is not None and indisponivel not in INDISPONIVEIS:
         raise ValueError(f"indisponivel: {indisponivel!r}")
     if medido is None:
         return Veredicto(VERMELHO, ("a corrida comecou e nao foi medida",))
     invalida = _invalidez(medido, achados)
+    if dados_reais:
+        invalida.append("dados reais de loja, ditos por quem testa")
     if invalida:
         return Veredicto(INVALIDO, tuple(invalida))
     em_baixo = []
@@ -156,9 +173,10 @@ def classificar_corrida(inicio: Mapping, medido: Mapping | None, achados: Sequen
     for c in (medido.get("encomenda") or {}).get("cobrancas", []):
         if c.get("motivo_falha") in FACILITADOR_EM_BAIXO:
             em_baixo.append(f"cobranca {c.get('charge_id')}: `{c['motivo_falha']}`")
-    if em_baixo:
-        return Veredicto(INCONCLUSIVO, tuple(em_baixo))
     falhas = _falhas(inicio, medido, referencia_vista)
+    if em_baixo:
+        # As falhas ficam escritas: o inconclusivo diz porque, e nao apaga o que falhou.
+        return Veredicto(INCONCLUSIVO, tuple(em_baixo + [f"e falhou: {f}" for f in falhas]))
     if falhas:
         return Veredicto(VERMELHO, tuple(falhas))
     return Veredicto(VERDE, ("todos os criterios",))
@@ -172,7 +190,7 @@ def classificar_campanha(corridas: Sequence[Veredicto], saude: str | None, confe
     a do produto.
     """
     if not conferida:
-        return Veredicto(INVALIDO, ("a pilha nao foi conferida antes da primeira corrida",))
+        return Veredicto(INVALIDO, ("a pilha nao foi conferida, ou a conferencia tem achados",))
     if any(c.estado == INVALIDO for c in corridas):
         return Veredicto(INVALIDO, tuple(f"corrida {i}: invalida" for i, c in enumerate(corridas, 1)
                                          if c.estado == INVALIDO))

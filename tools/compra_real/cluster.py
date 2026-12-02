@@ -1,9 +1,11 @@
 """O que o guiao da compra real pede ao cluster: as travas, a conferencia, a saude e a base.
 
-Nada aqui escreve no cluster a nao ser o `Job` das leituras (`base.py`), que a
-`PilhaDoCluster` do KAM-294 cria e apaga. **Nunca se pede um Secret:** a API devolve-o
-inteiro, valores incluidos, a quem o pede (achado da revisao do KAM-294). Os Deployments
-e os ConfigMaps nao levam valores de segredo: os moldes leem-nos do Secret no Pod.
+Nada aqui escreve no cluster a nao ser o `Job` das leituras (`base.py`), que se chama
+`compra-N` (nunca o `passo-N` do `aplicar` nem o `loja-N` da loja, que um `Job` com o mesmo
+nome apagava a meio) e sai do cluster no fim, com o molde dele. **Nunca se pede um
+Secret:** a API devolve-o inteiro, valores incluidos, a quem o pede (achado da revisao do
+KAM-294). Os Deployments, os Pods e os ConfigMaps nao levam valores de segredo: os moldes
+leem-nos do Secret, dentro do Pod.
 """
 
 from __future__ import annotations
@@ -12,33 +14,41 @@ import dataclasses
 import json
 import os
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from k3s_staging import aplicar, fonte, gerar, lint
 from k3s_staging import valores as valores_mod
 
-#: O que o Job das leituras le do Secret do no: o nome da base e o dono dela.
-DA_BASE = ("KAMBA_DB_NAME", "POSTGRES_USER", "POSTGRES_PASSWORD")
+#: O que o Job das leituras le do Secret do no: o nome da base e as senhas dos dois papeis
+#: de `base.PAPEIS`. O dono da base nao: o `db/ligacao.py` reserva-o ao `bootstrap.py`.
+DA_BASE = ("KAMBA_DB_NAME", "KAMBA_SECRET_DB_BATCH_PASSWORD", "KAMBA_SECRET_DB_APP_PASSWORD")
 
-#: Os sinais de uma peca emulada, um por linha, com a peca do §6 do ADR-L013 que cada um
-#: substitui. **Lista fechada:** uma emulacao nova que nenhum destes apanhe entra aqui, com
-#: ensaio, antes da corrida seguinte.
+#: As cargas que podem correr uma peca. Cada uma compara-se com o manifesto versionado do
+#: mesmo nome; uma que nao esteja la e um achado.
+CARGAS = ("deployments", "statefulsets", "daemonsets", "cronjobs")
+_TIPO = {"deployments": "Deployment", "statefulsets": "StatefulSet", "daemonsets": "DaemonSet",
+         "cronjobs": "CronJob"}
+
+#: Os nomes que dao a peca do §6 do ADR-L013 a um achado. **Nao sao a conferencia**: a
+#: conferencia e a comparacao inteira com o versionado (`conferir`), e estes so nomeiam.
 #:
 #: * o simulador da Meta (`tools/meta-sim`) e o Graph falso do *compose* de `dev` (peca 34);
-#: * a variavel que troca a base da Graph (`KAMBA_META_GRAPH_BASE`, peca 27): o consumidor
-#:   recusa-a fora de `dev`, e aqui procura-se em todo o lado, porque um Pod que nao arranca
-#:   com ela tambem nao devia estar a correr;
-#: * a base do facilitador diferente da *sandbox* que o `env.yaml` de `staging` declara
-#:   (`facilitador.proxypay_base`, peca 17), ou o adaptador desligado (pecas 16 e 35).
+#: * a variavel que troca a base da Graph (`KAMBA_META_GRAPH_BASE`, peca 27), procurada
+#:   tambem nas chaves e nos valores de todos os ConfigMaps;
+#: * a base do facilitador e o adaptador (pecas 17 e 16).
 SIMULADORES = ("meta-sim", "graph-falso")
 VARIAVEL_DA_GRAPH = "KAMBA_META_GRAPH_BASE"
 VARIAVEL_DO_FACILITADOR = "KAMBA_PAY_PROXYPAY_BASE"
 VARIAVEL_DO_ADAPTADOR = "KAMBA_PAY_PROXYPAY_ENABLED"
+PECA_DA_VARIAVEL = {VARIAVEL_DA_GRAPH: "27", VARIAVEL_DO_FACILITADOR: "17", VARIAVEL_DO_ADAPTADOR: "16"}
 
 #: Quanto tempo de pe a pilha tem de mostrar sem reiniciar (critério do bloco).
 MINUTOS_DE_SAUDE = 10
+
+#: Os donos de um Pod que a pilha tem: as replicas de um Deployment e os passos (`Job`).
+DONOS_DE_POD = ("ReplicaSet", "Job")
 
 
 class Recusado(ValueError):
@@ -47,7 +57,7 @@ class Recusado(ValueError):
 
 @dataclasses.dataclass(frozen=True)
 class Achado:
-    """Uma peca que nao e a do produto. `peca` e o numero do §6 do ADR-L013."""
+    """Uma peca que nao e a do produto. `peca` e o numero do §6 do ADR-L013, ou `-`."""
 
     peca: str
     onde: str
@@ -66,7 +76,7 @@ def abrir(raiz: Path, ambiente: str, kubeconfig: Path, contexto: str, espera: in
     """As duas travas do `aplicar`, pela mesma ordem, e so depois o cluster.
 
     1. o ambiente: `staging` no argumento, sem que o processo nem a configuracao versionada
-       digam outro, e os dados sinteticos;
+       digam outro, e os dados declarados sinteticos;
     2. o cluster: o `--kubeconfig` e um ficheiro proprio, e o `kube-system/kamba-ambiente`
        diz `staging` (KAM-271).
     """
@@ -88,64 +98,159 @@ def abrir(raiz: Path, ambiente: str, kubeconfig: Path, contexto: str, espera: in
 # ---------------------------------------------------------- a conferencia
 
 
-def esperado(raiz: Path, imagens: Mapping[str, str]) -> dict[str, list[str]]:
-    """{Deployment: [imagem de cada contentor]}, como o `aplicar` os completa."""
-    resultado: dict[str, list[str]] = {}
+@dataclasses.dataclass(frozen=True)
+class Versionado:
+    """O que o `aplicar` poe no cluster a partir desta arvore, na forma que se compara."""
+
+    cargas: dict[tuple[str, str], list]
+    configmaps: dict[str, dict]
+
+
+def _modelo(objecto: dict) -> dict:
+    spec = objecto.get("spec", {})
+    if objecto.get("kind") == "CronJob":
+        spec = spec.get("jobTemplate", {}).get("spec", {})
+    return spec.get("template", {}).get("spec", {})
+
+
+def _fonte(volume: dict) -> list:
+    """De onde vem um volume, sem os campos que a API acrescenta por omissao."""
+    if "projected" in volume:
+        return sorted(
+            (tipo, (fonte_.get(tipo) or {}).get("name", ""))
+            for fonte_ in volume["projected"].get("sources", []) for tipo in fonte_
+        )
+    for tipo in ("configMap", "secret", "persistentVolumeClaim", "emptyDir", "hostPath"):
+        if tipo in volume:
+            corpo = volume[tipo] or {}
+            return [(tipo, corpo.get("name") or corpo.get("secretName") or corpo.get("claimName")
+                     or corpo.get("path") or corpo.get("medium") or "")]
+    return [("outro", sorted(volume))]
+
+
+def _origem(valor_de: Mapping | None):
+    if not valor_de:
+        return None
+    return sorted((tipo, (corpo or {}).get("name"), (corpo or {}).get("key"), (corpo or {}).get("fieldPath"))
+                  for tipo, corpo in valor_de.items())
+
+
+def forma(objecto: dict) -> list:
+    """A forma de uma carga que decide que peca corre: contentores, comandos, variaveis e volumes.
+
+    Fica de fora so o que a API acrescenta por omissao ou o `aplicar` muda de corrida para
+    corrida (recursos, sondas, anotacoes, o `dnsConfig` com o endereco do resolvedor).
+    """
+    spec = _modelo(objecto)
+    contentores = []
+    for grupo in ("initContainers", "containers"):
+        for c in spec.get(grupo, []) or []:
+            contentores.append({
+                "grupo": grupo, "nome": c.get("name"), "imagem": c.get("image", ""),
+                "command": c.get("command") or [], "args": c.get("args") or [],
+                "env": [(v.get("name"), v.get("value"), _origem(v.get("valueFrom"))) for v in c.get("env") or []],
+                "envFrom": sorted((tipo, (corpo or {}).get("name")) for e in c.get("envFrom") or []
+                                  for tipo, corpo in e.items() if tipo != "prefix"),
+                "montagens": sorted((m.get("name"), m.get("mountPath"), m.get("subPath")) for m in c.get("volumeMounts") or []),
+            })
+    volumes = sorted((v.get("name"), _fonte(v)) for v in spec.get("volumes") or [])
+    return json.loads(json.dumps([contentores, volumes, spec.get("hostNetwork", False)]))
+
+
+def versionado(raiz: Path, imagens: Mapping[str, str]) -> Versionado:
+    """As cargas e os ConfigMaps da arvore, com a imagem que o `aplicar` lhes da."""
+    cargas: dict[tuple[str, str], list] = {}
+    configmaps: dict[str, dict] = {}
     for objectos in lint.ler(raiz).values():
         for o in objectos:
-            if o.get("kind") != "Deployment":
+            nome = o["metadata"]["name"]
+            if o.get("kind") == "ConfigMap":
+                configmaps[nome] = dict(o.get("data") or {})
+            if o.get("kind") not in _TIPO.values():
                 continue
+            o = json.loads(json.dumps(o))
             origem = o["metadata"].get("annotations", {}).get(gerar.ORIGEM)
-            contentores = o["spec"]["template"]["spec"]["containers"]
-            resultado[o["metadata"]["name"]] = [
-                imagens[origem] if origem and i == 0 else c.get("image", "") for i, c in enumerate(contentores)
-            ]
-    return resultado
+            if origem:
+                _modelo(o)["containers"][0]["image"] = imagens[origem]
+            cargas[(o["kind"], nome)] = forma(o)
+    for nome, mapa in aplicar.configuracoes(raiz, fonte.ler(raiz)).items():
+        configmaps[mapa["metadata"]["name"]] = dict(mapa.get("data") or {})
+    return Versionado(cargas, configmaps)
 
 
-def _variaveis(objecto: dict) -> Iterable[tuple[str, str, str | None]]:
-    """(contentor, nome, valor literal ou None) de cada variavel declarada no Pod."""
-    spec = objecto.get("spec", {}).get("template", {}).get("spec", {})
-    for c in [*spec.get("initContainers", []), *spec.get("containers", [])]:
-        for v in c.get("env", []) or []:
-            yield c.get("name", "?"), v.get("name", ""), v.get("value")
+def _nomear(nome: str, esperada: list, vista: list) -> Achado:
+    """Que peca e, quando a diferenca a diz; senao, `-`, com o que difere."""
+    def variaveis(f):
+        return {(c["nome"], v[0]): v for c in f[0] for v in c["env"]}
+
+    antes, depois = variaveis(esperada), variaveis(vista)
+    for (contentor, variavel), v in sorted(depois.items(), key=str):
+        if antes.get((contentor, variavel)) != v and variavel in PECA_DA_VARIAVEL:
+            return Achado(PECA_DA_VARIAVEL[variavel], f"{nome}/{contentor}", f"`{variavel}` mudada")
+    if [c["imagem"] for c in esperada[0]] != [c["imagem"] for c in vista[0]]:
+        return Achado("-", nome, "a imagem nao e a dos manifestos e do comando das imagens")
+    partes = [k for k in ("command", "args", "env", "envFrom", "montagens")
+              if [c.get(k) for c in esperada[0]] != [c.get(k) for c in vista[0]]]
+    if esperada[1] != vista[1]:
+        partes.append("volumes")
+    return Achado("-", nome, "difere do manifesto versionado em: " + ", ".join(partes or ["contentores"]))
+
+
+def conferir(cargas: Mapping[str, list[dict]], configmaps: list[dict], pods: list[dict],
+             esperado: Versionado, base_do_facilitador: str) -> list[Achado]:
+    """As pecas emuladas ou substituidas. Vazio e «nenhuma»: so entao a corrida pode ser valida.
+
+    Cada carga do cluster compara-se, inteira, com a do mesmo nome nos manifestos; cada
+    ConfigMap versionado compara-se pelo conteudo; e um Pod que nao seja de um Deployment nem
+    de um passo e um achado. A variavel da Graph procura-se em qualquer ConfigMap, nas chaves
+    e nos valores, e o facilitador confere-se contra a *sandbox* declarada mesmo quando o
+    manifesto o traz assim.
+    """
+    achados: list[Achado] = []
+    vistas: dict[tuple[str, str], dict] = {}
+    for tipo, objectos in cargas.items():
+        for o in objectos:
+            vistas[(_TIPO[tipo], o["metadata"]["name"])] = o
+    for (tipo, nome), o in sorted(vistas.items()):
+        f = forma(o)
+        if any(s in nome or s in c["imagem"] for c in f[0] for s in SIMULADORES):
+            achados.append(Achado("34", nome, "um simulador da Meta corre na pilha"))
+            continue
+        if (tipo, nome) not in esperado.cargas:
+            achados.append(Achado("-", f"{tipo}/{nome}", "uma carga fora dos manifestos versionados"))
+            continue
+        if f != esperado.cargas[(tipo, nome)]:
+            achados.append(_nomear(nome, esperado.cargas[(tipo, nome)], f))
+        for c in f[0]:
+            for variavel, valor, _ in c["env"]:
+                if variavel == VARIAVEL_DO_FACILITADOR and _anfitriao(valor or "") != base_do_facilitador:
+                    achados.append(Achado("17", f"{nome}/{c['nome']}", "a base do facilitador nao e a sandbox declarada"))
+                if variavel == VARIAVEL_DO_ADAPTADOR and (valor or "").strip().lower() != "true":
+                    achados.append(Achado("16", f"{nome}/{c['nome']}", "o adaptador do facilitador nao esta ligado"))
+    for chave in sorted(set(esperado.cargas) - set(vistas)):
+        achados.append(Achado("-", f"{chave[0]}/{chave[1]}", "uma carga dos manifestos nao esta no cluster"))
+    for mapa in configmaps:
+        nome = mapa.get("metadata", {}).get("name", "?")
+        dados = mapa.get("data") or {}
+        if any(VARIAVEL_DA_GRAPH in f"{k}\n{v}" for k, v in dados.items()):
+            achados.append(Achado("27", f"configmap/{nome}", f"`{VARIAVEL_DA_GRAPH}` num ConfigMap"))
+        elif nome in esperado.configmaps and dados != esperado.configmaps[nome]:
+            achados.append(Achado("-", f"configmap/{nome}", "o conteudo nao e o versionado"))
+    for p in pods:
+        nome = p.get("metadata", {}).get("name", "?")
+        dono = (p["metadata"].get("ownerReferences") or [{}])[0].get("kind")
+        imagens = [c.get("image", "") for g in ("initContainers", "containers")
+                   for c in p.get("spec", {}).get(g, []) or []]
+        if any(s in i for i in imagens for s in SIMULADORES):
+            achados.append(Achado("34", f"pod/{nome}", "um simulador da Meta corre na pilha"))
+        elif dono not in DONOS_DE_POD:
+            achados.append(Achado("-", f"pod/{nome}", "um Pod que nao e de um Deployment nem de um passo"))
+    return achados
 
 
 def _anfitriao(valor: str) -> str:
     texto = valor.strip()
     return ((urlsplit(texto).hostname if "//" in texto else texto.split("/")[0]) or "").lower().rstrip(".")
-
-
-def conferir(deployments: list[dict], configmaps: list[dict], esperados: Mapping[str, list[str]],
-             base_do_facilitador: str) -> list[Achado]:
-    """As pecas emuladas ou substituidas. Vazio e «nenhuma»: so entao a corrida pode ser valida."""
-    achados: list[Achado] = []
-    vistos = {d["metadata"]["name"]: d for d in deployments}
-    for nome, d in sorted(vistos.items()):
-        imagens = [c.get("image", "") for c in d["spec"]["template"]["spec"].get("containers", [])]
-        if any(s in nome or any(s in i for i in imagens) for s in SIMULADORES):
-            achados.append(Achado("34", nome, "um simulador da Meta corre na pilha"))
-            continue
-        if nome not in esperados:
-            achados.append(Achado("-", nome, "um Deployment fora dos manifestos versionados"))
-            continue
-        if imagens != list(esperados[nome]):
-            achados.append(Achado("-", nome, "a imagem nao e a dos manifestos e do comando das imagens"))
-        for contentor, variavel, valor in _variaveis(d):
-            onde = f"{nome}/{contentor}"
-            if variavel == VARIAVEL_DA_GRAPH:
-                achados.append(Achado("27", onde, f"`{VARIAVEL_DA_GRAPH}` troca a Graph da Meta"))
-            elif variavel == VARIAVEL_DO_FACILITADOR and _anfitriao(valor or "") != base_do_facilitador:
-                achados.append(Achado("17", onde, "a base do facilitador nao e a sandbox declarada"))
-            elif variavel == VARIAVEL_DO_ADAPTADOR and (valor or "").strip().lower() != "true":
-                achados.append(Achado("16", onde, "o adaptador do facilitador nao esta ligado"))
-    for nome in sorted(set(esperados) - set(vistos)):
-        achados.append(Achado("-", nome, "um Deployment dos manifestos nao esta no cluster"))
-    for mapa in configmaps:
-        nome = mapa.get("metadata", {}).get("name", "?")
-        if any(VARIAVEL_DA_GRAPH in str(texto) for texto in (mapa.get("data") or {}).values()):
-            achados.append(Achado("27", f"configmap/{nome}", f"`{VARIAVEL_DA_GRAPH}` num molde ou ficheiro"))
-    return achados
 
 
 def base_do_facilitador(raiz: Path) -> str:
@@ -160,9 +265,26 @@ def base_do_facilitador(raiz: Path) -> str:
 
 
 def ler_do_cluster(cluster, tipo: str) -> list[dict]:
-    if tipo not in ("deployments", "configmaps", "pods"):
+    if tipo not in (*CARGAS, "configmaps", "pods"):
         raise ValueError(tipo)
     return json.loads(cluster.exigir("get", tipo, "-o", "json"))["items"]
+
+
+def esperado_da_arvore(raiz: Path, imagens_de: Path | None) -> Versionado:
+    servicos = fonte.ler(raiz)
+    try:
+        return versionado(raiz, aplicar.ler_imagens(raiz, imagens_de, servicos.values()))
+    except aplicar.Recusado as erro:
+        raise Recusado(str(erro)) from None
+
+
+def conferencia(raiz: Path, cluster, imagens_de: Path | None) -> list[dict]:
+    """A conferencia inteira, lida do cluster agora."""
+    achados = conferir(
+        {tipo: ler_do_cluster(cluster, tipo) for tipo in CARGAS}, ler_do_cluster(cluster, "configmaps"),
+        ler_do_cluster(cluster, "pods"), esperado_da_arvore(raiz, imagens_de), base_do_facilitador(raiz),
+    )
+    return [a.como_dict() for a in achados]
 
 
 # --------------------------------------------------------------- a saude
@@ -219,6 +341,8 @@ def julgar_saude(primeira: Amostra, segunda: Amostra) -> list[str]:
 
 def resumo_da_saude(primeira: Amostra, segunda: Amostra, minutos: float) -> dict:
     falhas = julgar_saude(primeira, segunda)
+    if minutos < MINUTOS_DE_SAUDE:
+        falhas.append(f"{minutos:.1f} min entre as amostras, e sao {MINUTOS_DE_SAUDE}")
     return {
         "deployments": len(segunda.prontos),
         "replicas_prontas": sum(p for p, _ in segunda.prontos.values()),
@@ -231,7 +355,7 @@ def resumo_da_saude(primeira: Amostra, segunda: Amostra, minutos: float) -> dict
             for s, (p, q) in sorted(segunda.prontos.items())
         },
         "falhas": falhas,
-        "estado": "verde" if not falhas and minutos >= MINUTOS_DE_SAUDE else "vermelho",
+        "estado": "verde" if not falhas else "vermelho",
     }
 
 
@@ -247,11 +371,38 @@ class _Passo:
     PERFIL_DO_STO: tuple[str, ...] = ()
 
 
+class Pilha(aplicar.PilhaDoCluster):
+    """A `PilhaDoCluster` do KAM-294, com o `Job` chamado `compra-N` e apagado no fim.
+
+    O do `aplicar` chama-se `passo-N` e fica no cluster com o registo; aqui o registo leva
+    o resumo da referencia, e o `Job` sai com ele.
+    """
+
+    PREFIXO = "compra"
+
+    def _trabalho(self, imagem, comando, dono, memoria, redes, recursos, molde, chaves, literais=None) -> str:
+        self.feitos += 1
+        nome = f"{self.PREFIXO}-{self.feitos}"
+        objecto = aplicar.trabalho(nome, imagem, comando, self.resolvedor, dono, memoria, redes, recursos, chaves,
+                                   self.imagens[aplicar.DB])
+        self._cluster("delete", "job", nome, "--ignore-not-found", "--cascade=foreground", "--wait=true")
+        try:
+            self.cluster.aplicar([gerar.configmap_do_molde(nome, molde), objecto])
+            return self._esperar(nome)
+        except aplicar.Falhou as erro:
+            raise self.passo.Falha(f"{erro}\n{aplicar.redigir(erro.saida)[-1500:]}") from None
+        finally:
+            for tipo, quem in (("job", nome), ("configmap", f"{nome}-segredos")):
+                saiu = self.cluster.tentar("delete", tipo, quem, "--ignore-not-found", "--cascade=foreground")
+                if saiu is None or saiu.returncode != 0:
+                    print(f"compra_real: o {tipo} `{quem}` ficou no cluster: apague-o", flush=True)
+
+
 FONTE = Path(__file__).with_name("base.py")
 
 
 def ler_base(raiz: Path, cluster, configuracao, imagens_de: Path | None, passo: str, *args: str) -> dict:
-    """`base.py` num Job na imagem da base, com o dono da base lido do Secret do no."""
+    """`base.py` num Job na imagem da base, com as senhas dos dois papeis lidas do Secret do no."""
     servicos = fonte.ler(raiz)
     classificacao = valores_mod.Classificacao(raiz, servicos, configuracao)
     try:
@@ -260,17 +411,9 @@ def ler_base(raiz: Path, cluster, configuracao, imagens_de: Path | None, passo: 
     except aplicar.Recusado as erro:
         raise Recusado(str(erro)) from None
     resolvedor = cluster.exigir("get", "service", gerar.DNS, "-o", "jsonpath={.spec.clusterIP}").strip()
-    pilha = aplicar.PilhaDoCluster(cluster, _Passo, classificacao, imagens, servicos, resolvedor)
+    pilha = Pilha(cluster, _Passo, classificacao, imagens, servicos, resolvedor)
     saida = pilha.na_base(DA_BASE, "python", "-c", FONTE.read_text(encoding="utf-8"), passo, *args)
     try:
         return json.loads(saida.strip().splitlines()[-1])
     except (IndexError, json.JSONDecodeError):
         raise _Passo.Falha("o trabalho da base nao devolveu o que se esperava") from None
-
-
-def imagens_esperadas(raiz: Path, imagens_de: Path | None) -> dict[str, list[str]]:
-    servicos = fonte.ler(raiz)
-    try:
-        return esperado(raiz, aplicar.ler_imagens(raiz, imagens_de, servicos.values()))
-    except aplicar.Recusado as erro:
-        raise Recusado(str(erro)) from None

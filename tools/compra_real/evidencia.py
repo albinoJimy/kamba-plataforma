@@ -8,7 +8,8 @@ grava passa por `gravar`**, e o `gravar` varre o texto antes de o escrever. A li
 guarda.
 
 Os detectores sao os do `gate_fase0/traco.py`, importados e nao recopiados: o `+244`, o
-E.164 entre aspas, o movel de nove digitos nu, o movel com separadores e o `wamid`. Mais a
+E.164 entre aspas, o movel de nove digitos nu, o movel com separadores e o `wamid`; e um
+sexto, so deste pacote, para o movel agrupado de outra forma (`MOVEL_AGRUPADO`). Mais a
 regra do `docs/logs.md` §2, aplicada a cada valor e a cada chave: **sete ou mais digitos
 recusam**, menos nos carimbos ISO e nos UUID, que sao de forma fechada. Um inteiro com sete
 ou mais digitos tambem: nove digitos sao um carimbo Unix e um movel angolano.
@@ -32,15 +33,24 @@ class EvidenciaRecusada(ValueError):
     """O texto tem forma de dado pessoal. Diz onde e que detector, nunca o valor."""
 
 
-#: Um carimbo como o `base.py` o escreve: ISO-8601 em UTC, com `Z`.
-_CARIMBO = CARIMBO
-_UUID = UUID
-#: Um numero decimal curto: segundos, com tres casas.
-_DECIMAL = re.compile(r"^-?\d{1,6}(\.\d{1,6})?$")
+#: As formas fechadas, que tem os digitos que tiverem: o carimbo ISO-8601 em UTC com `Z`, o
+#: UUID, e o *commit* da arvore (40 hexadecimais) que o `inicio` regista.
+_COMMIT = re.compile(r"^[0-9a-f]{40}$")
+
+#: Um movel angolano com os separadores onde calharem: nove digitos a comecar por 9, com um
+#: espaco, um ponto ou um hifen entre quaisquer dois, e o indicativo opcional. Apanha o que os
+#: detectores do `gate_fase0` nao apanham (achado da revisao do KAM-281): `923 45 67 89`,
+#: `99912 3456`, `999123.456`, `+244 999-123456`. Uma data comeca por 2, e nao casa.
+MOVEL_AGRUPADO = re.compile(r"(?<![\w+])(?:\+?244[ .\-]?)?9\d(?:[ .\-]?\d){7}(?![\w])")
 
 
 def _fechado(texto: str) -> bool:
-    return bool(_CARIMBO.match(texto) or _UUID.match(texto))
+    return bool(CARIMBO.match(texto) or UUID.match(texto) or _COMMIT.match(texto))
+
+
+def detectar_tudo(texto: str) -> list[str]:
+    """Os detectores do `gate_fase0`, e o do movel agrupado."""
+    return detectar(texto) + (["movel_agrupado"] if MOVEL_AGRUPADO.search(texto) else [])
 
 
 def _valores(objecto: Any, caminho: str = "$") -> Iterable[tuple[str, Any]]:
@@ -70,10 +80,10 @@ def achados_em(objecto: Any) -> list[str]:
                 achados.append(f"{caminho}: numero com sete ou mais digitos")
             continue
         texto = str(valor)
-        for detector in detectar(texto):
+        for detector in detectar_tudo(texto):
             achados.append(f"{caminho}: {detector}")
         for palavra in _palavras(texto):
-            if not _fechado(palavra) and not _DECIMAL.match(palavra) and digitos_de_mais(palavra):
+            if not _fechado(palavra) and digitos_de_mais(palavra):
                 achados.append(f"{caminho}: uma palavra com {digitos_de_mais(palavra)} digitos")
     return achados
 
@@ -91,7 +101,7 @@ def _palavras(texto: str) -> list[str]:
 
 def achados_no_texto(texto: str) -> list[str]:
     """Os detectores sobre um texto corrido (o anexo em Markdown), linha a linha."""
-    return [f"linha {n}: {d}" for n, linha in enumerate(texto.splitlines(), 1) for d in detectar(linha)]
+    return [f"linha {n}: {d}" for n, linha in enumerate(texto.splitlines(), 1) for d in detectar_tudo(linha)]
 
 
 def gravar(objecto: Any, destino: Path) -> Path:

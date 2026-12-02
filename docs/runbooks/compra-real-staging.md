@@ -33,7 +33,9 @@
    entra passa pelo mesmo funil, que recusa forma de telefone antes de gravar.
 
 Nos comandos abaixo, `<kubeconfig>` é o ficheiro de acesso próprio da campanha (nunca o da máquina), `<contexto>`
-o nome do contexto dentro dele, e `<pasta>` a pasta da campanha. Nenhum dos três se escreve no repositório.
+o nome do contexto dentro dele, `<pasta>` a pasta da campanha (fora de qualquer repositório; o comando recusa uma
+com um `.git` acima) e `<valores>` o ficheiro de valores da loja do KAM-276 (o ambiente, a marca de dados fictícios
+e os identificadores da Meta, sem segredos). Nenhum dos quatro se escreve no repositório.
 
 ```bash
 cd tools
@@ -76,7 +78,7 @@ decidem o verde.
 | 2.7 | O pagamento | operador | Simula o pagamento dessa referência na *sandbox* do facilitador, pelo pagamento simulado que a *sandbox* oferece (E2, CONFIRMADO). **Não se paga dinheiro** | A *sandbox* aceita o pagamento | assim que 2.6 chega |
 | 2.8 | A `paga` | sistema | O *callback* assinado chega à borda, o ledger regista-o e a encomenda passa a `paga` | Medido em 2.10 | **60 s** depois do pagamento (critério) |
 | 2.9 | O aviso | quem testa | Espera o aviso de paga | **Um** aviso no telemóvel, e não dois | 60 s, *proposta* |
-| 2.10 | Fechar | operador e quem testa | `python -m compra_real --root .. medir $A --referencia-stdin`; quem testa **dita a referência que viu no telemóvel**, e o operador escreve-a na entrada do comando (nunca num argumento). Se a Meta ou o facilitador estiveram em baixo, junta-se `--indisponivel meta` ou `--indisponivel facilitador` | `corrida-N.json`, com o estado da corrida (§4). A referência compara-se e sai: na pasta fica só se era igual | logo depois de 2.9 |
+| 2.10 | Fechar | operador e quem testa | `python -m compra_real --root .. medir $A --referencia-stdin`; quem testa **dita a referência que viu no telemóvel**, e o operador escreve-a na entrada do comando (nunca num argumento). Se a Meta ou o facilitador estiveram em baixo, junta-se `--indisponivel meta` ou `--indisponivel facilitador`; se entraram dados reais de loja, `--dados-reais` | `corrida-N.json`, com o estado da corrida (§4). A referência compara-se e sai: na pasta fica só se era igual | logo depois de 2.9 |
 
 **O pedido exacto do pagamento simulado (2.7) não está escrito aqui**, e não por esquecimento: ainda não houve
 chaves da *sandbox*, e a forma do pedido é a da documentação do facilitador, que o KAM-278 lê quando as tiver.
@@ -91,29 +93,36 @@ limpeza recusa enquanto uma referência da loja ainda se puder pagar (o prazo de
 
 ## 3. Nenhum simulador: o que se confere, e quando
 
-O `conferir`, o `inicio` e o `medir` lêem do cluster os Deployments e os ConfigMaps — **nunca um Secret** — e
-comparam-nos com os manifestos versionados e com o ficheiro das imagens. Uma peça da lista do §6 do ADR-L013
-substituída aparece como achado, com o número da peça:
+O `conferir`, o `inicio` e o `medir` lêem do cluster as cargas (Deployments, StatefulSets, DaemonSets e
+CronJobs), os ConfigMaps e os Pods — **nunca um Secret** — e comparam-nos **inteiros** com o que o `aplicar` põe
+no cluster a partir da árvore do *commit* registado em cada corrida:
 
-| Sinal | Peça | O que quer dizer |
-|---|---|---|
-| Um Deployment ou uma imagem do simulador da Meta | 34 | o Graph falso de `dev` está na pilha |
-| `KAMBA_META_GRAPH_BASE` declarada num contentor ou num molde | 27 | o envio vai para outro sítio que não a Meta |
-| A base do facilitador diferente da *sandbox* do `env.yaml` de `staging` | 17 | o pagamento vai para outro sítio |
-| O adaptador do facilitador desligado | 16, 35 | a cobrança não passa pelo facilitador |
-| Uma imagem que não é a dos manifestos e do comando das imagens | — | uma peça trocada por outra |
-| Um Deployment a mais, ou a menos | — | a pilha não é a versionada |
+| Comparação | O que apanha |
+|---|---|
+| Cada carga contra o manifesto do mesmo nome: imagens (também dos contentores de arranque), comando, argumentos, variáveis, `envFrom`, montagens e volumes | uma peça trocada por outra imagem ou outro programa, um *proxy* de saída trocado, uma variável a mais |
+| Cada ConfigMap versionado (os moldes, os ficheiros dos serviços, o do resolvedor) pelo conteúdo | um molde que muda a base do facilitador, um resolvedor que manda um nome para outro sítio |
+| Uma carga a mais ou a menos, e um Pod que não seja de um Deployment nem de um passo | uma peça posta ao lado da pilha |
+
+E dá o número da peça do §6 do ADR-L013 quando a diferença o diz:
+
+| Sinal | Peça |
+|---|---|
+| Um Deployment, um Pod ou uma imagem do simulador da Meta | 34 |
+| `KAMBA_META_GRAPH_BASE` num contentor, ou numa chave ou num valor de qualquer ConfigMap | 27 |
+| A base do facilitador diferente da *sandbox* do `env.yaml` de `staging` | 17 |
+| O adaptador do facilitador desligado | 16, 35 |
 
 E na base, depois da corrida (`medir`):
 
 | Sinal | O que quer dizer |
 |---|---|
 | Uma chamada a um modelo na janela | o LLM viu mais do que o catálogo |
-| Mais de um contacto a escrever à loja | não foi só quem testa |
+| Mais de um contacto, além do dono, a receber resposta da loja pelo WhatsApp | não foi só quem testa |
 | A cobrança por outro adaptador, a confirmação sem autenticação do facilitador, ou a `paga` por outra via | o pagamento não foi o do facilitador (o `ManualProvider`, peça 35) |
 
-**A lista é fechada.** Uma forma de emular que nenhum destes sinais apanhe entra no `tools/compra_real/cluster.py`,
-com ensaio, antes da corrida seguinte.
+**O que a conferência não vê, e fica dito:** uma chamada a um modelo que não passe pelo registo de chamadas
+(`dat.llm_call_log`), e uma segunda pessoa que escreva à loja e não receba resposta nenhuma. Uma forma de emular
+que nenhuma das comparações apanhe entra no `tools/compra_real/cluster.py`, com ensaio, antes da corrida seguinte.
 
 ---
 
@@ -121,11 +130,14 @@ com ensaio, antes da corrida seguinte.
 
 **Uma corrida é verde** quando cumpre tudo, e só então:
 
-- a primeira resposta ao cliente sai em **15 s ou menos** (da chegada da mensagem ao GWY até a Meta aceitar a
-  resposta; o tecto do KAM-078, em cada corrida e não o p95 de 20 execuções dele);
-- a encomenda chega a `paga` em **60 s ou menos** depois de a plataforma receber o pagamento (o prazo do KAM-078);
+- a primeira resposta chega ao telemóvel em **15 s ou menos**: da chegada da mensagem ao GWY até a Meta dizer que a
+  entregou (o tecto do KAM-078, em cada corrida e não o p95 de 20 execuções dele);
+- a encomenda chega a `paga` em **60 s ou menos** depois de o *callback* do facilitador trazer o pagamento (o prazo
+  do KAM-078), e o pagamento foi confirmado **pelo *callback***: apanhado só pela reconciliação, a corrida não é
+  verde;
 - a referência que quem testa viu no telemóvel é **igual** à da cobrança, e a mensagem enviada leva-a;
-- **um** aviso de paga, **um** `order.paid`, e a cadeia do ledger intacta;
+- **um** aviso de paga (gravado uma vez, e aceite pela Meta uma vez, contando o reenvio), **um** `order.paid`, e a
+  cadeia do ledger intacta;
 - o disponível de cada produto desce **uma vez**, e só a quantidade pedida, sem reserva presa;
 - **uma** encomenda na janela.
 
@@ -133,13 +145,14 @@ com ensaio, antes da corrida seguinte.
 |---|---|---|
 | **verde** | Todos os critérios de cima, e nenhum dos de baixo | sim |
 | **vermelho** | Um passo falhou: um tempo acima do tecto ou sem tempo, a encomenda fora de `paga`, a referência diferente, dois avisos, o stock errado, ou a corrida aberta e não medida | não |
-| **inconclusivo** | A Meta ou o facilitador indisponíveis: dito por quem testa (`--indisponivel`) ou pela base (`provider_indisponivel`, `criacao_incerta`) | **não** |
-| **inválido** | Uma peça emulada (§3), um modelo chamado na janela, outra pessoa a escrever à loja, ou o pagamento por outro caminho; e **dados reais** de loja, que o comando nem deixa correr | não |
+| **inconclusivo** | A Meta ou o facilitador indisponíveis: dito por quem testa (`--indisponivel`) ou pela base (`provider_indisponivel`, `criacao_incerta`). As falhas que houver ficam escritas ao lado | **não** |
+| **inválido** | Uma peça emulada (§3), um modelo chamado na janela, outra pessoa a escrever à loja, o pagamento por outro caminho, ou **dados reais** de loja. As travas só deixam correr num ambiente que se declara sintético e com a marca de dados fictícios da loja, e as leituras só olham para a loja fictícia; o resto não se vê por máquina, e quem testa declara-o (`--dados-reais`) | não |
 
 **A campanha é verde** com a pilha saudável (1.6), conferida (1.7), e as **últimas três corridas seguidas
 verdes**. As anteriores ficam na evidência com o estado que tiveram. Uma corrida inválida em qualquer ponto
-torna a campanha inválida. Os tempos medem-se na base, pelo relógio dela; a parte da Meta à ida e à volta não
-está neles, e o `entregue_no_telemovel_s` (quando a Meta diz que entregou) vai na tabela como informação.
+torna a campanha inválida, e também um buraco na numeração das corridas da pasta. Os tempos medem-se na base,
+pelo relógio dela: a ida do telemóvel até ao GWY é da Meta e não está no número; o tempo até a Meta aceitar a
+resposta e o tempo desde o instante do facilitador vão na tabela como informação.
 
 **A `v_transfer_audit` não tem de ficar vazia.** Lista cada chamada do *screening* do catálogo como violação, porque
 não lê a finalidade de catálogo (KAM-274). A tabela leva a contagem, e não é critério.

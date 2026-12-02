@@ -17,8 +17,9 @@ Codigo de saida: 0 conforme (ou verde), 1 achados (ou nao verde), 2 recusado.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import re
+import secrets
+import subprocess
 import sys
 import time
 from collections.abc import Callable
@@ -26,7 +27,7 @@ from pathlib import Path
 
 from k3s_staging import aplicar
 
-from . import classificar, cluster, evidencia
+from . import base, classificar, cluster, evidencia
 
 _CORRIDA = re.compile(r"corrida-(\d+)\.inicio\.json")
 
@@ -35,18 +36,28 @@ def _numeros(pasta: Path) -> list[int]:
     return sorted(int(m.group(1)) for p in pasta.glob("corrida-*.inicio.json") if (m := _CORRIDA.fullmatch(p.name)))
 
 
-def _resumo(texto: str) -> str:
-    return hashlib.sha256(re.sub(r"\s", "", texto).encode()).hexdigest()
-
-
-def _referencia(entrada) -> bool | None:
-    """A referencia vista no telemovel, pela entrada: compara-se, e nao se guarda."""
+def _referencia(entrada) -> str | None:
+    """A referencia vista no telemovel, pela entrada. Compara-se com sal, e nao se guarda."""
     if entrada is None:
         return None
-    texto = entrada.readline().strip()
+    texto = "".join(entrada.readline().split())
     if not texto:
         raise cluster.Recusado("a entrada nao traz a referencia vista no telemovel")
-    return _resumo(texto)
+    return texto
+
+
+def _commit(raiz: Path) -> str:
+    """O *commit* da arvore contra a qual se confere: fica em cada corrida."""
+    r = subprocess.run(["git", "-C", str(raiz), "rev-parse", "HEAD"], capture_output=True, text=True)
+    valor = r.stdout.strip()
+    if r.returncode != 0 or not re.fullmatch(r"[0-9a-f]{40}", valor):
+        raise cluster.Recusado("nao se sabe o commit da arvore: corra o comando dentro do repositorio")
+    return valor
+
+
+def _dentro_de_um_repositorio(pasta: Path) -> bool:
+    """Uma pasta com um `.git` acima dela: este repositorio, outro worktree ou o checkout principal."""
+    return any((d / ".git").exists() for d in (pasta.resolve(), *pasta.resolve().parents))
 
 
 def _sessao(raiz: Path, opcoes, cluster_de):
@@ -54,11 +65,7 @@ def _sessao(raiz: Path, opcoes, cluster_de):
 
 
 def _conferencia(raiz: Path, c, imagens: Path | None) -> list[dict]:
-    achados = cluster.conferir(
-        cluster.ler_do_cluster(c, "deployments"), cluster.ler_do_cluster(c, "configmaps"),
-        cluster.imagens_esperadas(raiz, imagens), cluster.base_do_facilitador(raiz),
-    )
-    return [a.como_dict() for a in achados]
+    return cluster.conferencia(raiz, c, imagens)
 
 
 def conferir(raiz: Path, opcoes, cluster_de) -> int:
@@ -96,7 +103,8 @@ def inicio(raiz: Path, opcoes, cluster_de) -> int:
     achados = _conferencia(raiz, c, opcoes.imagens)
     lido = cluster.ler_base(raiz, c, configuracao, opcoes.imagens, "inicio")
     numero = (numeros[-1] if numeros else 0) + 1
-    evidencia.gravar(lido | {"corrida": numero, "achados": achados}, opcoes.pasta / f"corrida-{numero}.inicio.json")
+    evidencia.gravar(lido | {"corrida": numero, "achados": achados, "commit": _commit(raiz)},
+                     opcoes.pasta / f"corrida-{numero}.inicio.json")
     if achados:
         print(f"compra_real: corrida {numero} INVALIDA antes de comecar: {len(achados)} peca(s) emulada(s)")
         return 1
@@ -113,18 +121,20 @@ def medir(raiz: Path, opcoes, cluster_de, entrada=None) -> int:
     c, configuracao = _sessao(raiz, opcoes, cluster_de)
     aberta = evidencia.ler(opcoes.pasta / f"corrida-{numero}.inicio.json")
     achados = aberta.get("achados", []) + _conferencia(raiz, c, opcoes.imagens)
-    medido = cluster.ler_base(raiz, c, configuracao, opcoes.imagens, "medir", aberta["desde"])
-    encomenda = medido.get("encomenda")
-    if encomenda is not None:
-        # A referencia compara-se aqui e sai: na pasta fica o booleano, nunca o resumo.
-        resumos = encomenda.pop("referencias_sha256", [])
-        referencia_vista = None if vista is None else vista in resumos
-    else:
-        referencia_vista = None
-    veredicto = classificar.classificar_corrida(aberta, medido, achados, referencia_vista, opcoes.indisponivel)
+    # Um sal por medicao: o resumo da referencia que sai do Job nao se parte por forca bruta
+    # sem ele, e ele nao sai desta maquina a nao ser no argumento do Job, que se apaga.
+    sal = secrets.token_hex(16)
+    medido = cluster.ler_base(raiz, c, configuracao, opcoes.imagens, "medir", aberta["desde"], sal)
+    encomenda = medido.get("encomenda") or {}
+    # A referencia compara-se aqui e sai: na pasta fica o booleano, nunca o resumo.
+    resumos = encomenda.pop("referencias_pagas", [])
+    referencia_vista = None if vista is None or not medido.get("encomenda") else base.resumo(vista, sal) in resumos
+    veredicto = classificar.classificar_corrida(aberta, medido, achados, referencia_vista, opcoes.indisponivel,
+                                                opcoes.dados_reais)
     registo = {
         "corrida": numero, "medido": medido, "achados": achados, "referencia_vista_igual": referencia_vista,
-        "indisponivel": opcoes.indisponivel, "veredicto": veredicto.como_dict(),
+        "indisponivel": opcoes.indisponivel, "dados_reais": opcoes.dados_reais, "commit": _commit(raiz),
+        "veredicto": veredicto.como_dict(),
     }
     evidencia.gravar(registo, opcoes.pasta / f"corrida-{numero}.json")
     for razao in veredicto.razoes:
@@ -139,7 +149,12 @@ def exportar(opcoes) -> int:
     conferencia = pasta / "conferencia.json"
     saude_ = evidencia.ler(pasta / "saude.json") if (pasta / "saude.json").is_file() else {}
     corridas, linhas = [], []
-    for n in _numeros(pasta):
+    numeros = _numeros(pasta)
+    if numeros != list(range(1, len(numeros) + 1)):
+        # Uma corrida apagada da pasta muda o estado da campanha: o buraco e um achado.
+        corridas.append(classificar.Veredicto(classificar.INVALIDO, (
+            f"a numeracao das corridas tem buracos: {numeros}",)))
+    for n in numeros:
         aberta = evidencia.ler(pasta / f"corrida-{n}.inicio.json")
         medida = pasta / f"corrida-{n}.json"
         registo = evidencia.ler(medida) if medida.is_file() else None
@@ -174,21 +189,24 @@ NAO_PROVADO = (
 
 def _linha(n: int, aberta: dict, registo: dict | None, veredicto: classificar.Veredicto) -> dict:
     """Uma linha da tabela das medicoes: tempos, contagens e identificadores internos."""
-    linha = {"corrida": n, "desde": aberta.get("desde"), "estado": veredicto.estado, "razoes": list(veredicto.razoes)}
+    linha = {"corrida": n, "desde": aberta.get("desde"), "commit": aberta.get("commit"), "estado": veredicto.estado,
+             "razoes": list(veredicto.razoes)}
     if registo is None:
         return linha
     m = registo["medido"]
     e = m.get("encomenda") or {}
     return linha | {
         "fim": m.get("fim"),
-        "primeira_resposta_s": (m.get("resposta") or {}).get("aceite_pela_meta_s"),
-        "entregue_no_telemovel_s": (m.get("resposta") or {}).get("entregue_no_telemovel_s"),
+        "primeira_resposta_no_telemovel_s": (m.get("resposta") or {}).get("entregue_no_telemovel_s"),
+        "primeira_resposta_aceite_pela_meta_s": (m.get("resposta") or {}).get("aceite_pela_meta_s"),
         "paga_s": e.get("paga_desde_o_pagamento_s"),
+        "paga_desde_o_facilitador_s": e.get("paga_desde_o_facilitador_s"),
         "order_id": e.get("order_id"),
         "charge_ids": [c.get("charge_id") for c in e.get("cobrancas", [])],
         "referencia_igual": registo.get("referencia_vista_igual"),
         "referencia_na_mensagem": e.get("referencia_na_mensagem"),
         "avisos_de_paga": e.get("avisos_de_paga"),
+        "avisos_de_paga_enviados": e.get("avisos_de_paga_enviados"),
         "order_paid": e.get("order_paid"),
         "stock": {sku: v.get("disponivel") for sku, v in (m.get("stock") or {}).items()},
         "ledger": e.get("ledger", []),
@@ -225,6 +243,8 @@ def analisador() -> argparse.ArgumentParser:
     no_cluster["medir"].add_argument("--referencia-stdin", action="store_true",
                                      help="a referencia que quem testa viu no telemovel, pela entrada")
     no_cluster["medir"].add_argument("--indisponivel", choices=classificar.INDISPONIVEIS)
+    no_cluster["medir"].add_argument("--dados-reais", action="store_true",
+                                     help="quem testa diz que entraram dados reais de loja: a corrida e invalida")
     e = sub.add_parser("exportar", help="a campanha classificada, sem dados pessoais")
     e.add_argument("--pasta", type=Path, required=True)
     e.add_argument("--saida", type=Path, required=True)
@@ -241,8 +261,8 @@ def main(argv: list[str] | None = None, cluster_de=aplicar.Cluster, entrada=None
             return exportar(opcoes)
         if opcoes.comando == "varrer":
             return varrer(opcoes)
-        if raiz in opcoes.pasta.resolve().parents or opcoes.pasta.resolve() == raiz:
-            raise cluster.Recusado("a --pasta da campanha fica fora do repositorio")
+        if _dentro_de_um_repositorio(opcoes.pasta):
+            raise cluster.Recusado("a --pasta da campanha fica fora de qualquer repositorio")
         if opcoes.comando == "conferir":
             return conferir(raiz, opcoes, cluster_de)
         if opcoes.comando == "saude":

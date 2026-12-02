@@ -60,6 +60,19 @@ class TestCanario(unittest.TestCase):
     def test_com_indicativo(self):
         self.assertTrue(evidencia.achados_em(LIMPO | {"nota": "+244" + canario()}))
 
+    def test_agrupado_de_outras_formas(self):
+        n = canario()
+        formas = (
+            " ".join((n[:3], n[3:5], n[5:7], n[7:])),  # 3-2-2-2
+            n[:5] + " " + n[5:],
+            n[:6] + "." + n[6:],
+            "+244 " + n[:3] + "-" + n[3:],
+        )
+        for forma in formas:
+            with self.subTest(forma=len(forma)):
+                self.assertTrue(evidencia.achados_em({"nota": forma}))
+                self.assertTrue(evidencia.achados_no_texto(f"| 1 | {forma} |"))
+
     def test_o_achado_nao_leva_o_valor(self):
         achados = " ".join(evidencia.achados_em({"nota": canario()}))
         self.assertNotIn(canario(), achados)
@@ -72,6 +85,10 @@ class TestLimpo(unittest.TestCase):
     def test_sete_digitos_soltos_recusam(self):
         self.assertTrue(evidencia.achados_em({"ref": "ab1234567"}))
         self.assertTrue(evidencia.achados_em({"nota": "o contacto e ab_123_4567, como disse"}))
+
+    def test_datas_versoes_e_o_commit_passam(self):
+        self.assertEqual(evidencia.achados_no_texto("| 1.58 | 2026-12-02 13:08 UTC | 93 revisoes |"), [])
+        self.assertEqual(evidencia.achados_em({"commit": "0123456789abcdef0123456789abcdef01234567"}), [])
 
     def test_um_uuid_e_uma_lista_de_tickets_numa_frase_passam(self):
         razao = f"cobranca {LIMPO['order_id']}: `provider_indisponivel` (KAM-277, 9A; KAM-289)"
@@ -122,7 +139,7 @@ class TestEvidenciaArquivada(unittest.TestCase):
             md.write_text(f"| 1 | {com_separadores()} |\n", encoding="utf-8")
             js = Path(pasta) / "KAM-281-campanha.json"
             js.write_text(json.dumps({"contactos": int(canario())}), encoding="utf-8")
-            self.assertEqual(len(evidencia.varrer_ficheiros([md])), 1)
+            self.assertTrue(evidencia.varrer_ficheiros([md]))
             self.assertTrue(evidencia.varrer_ficheiros([js]))
 
 

@@ -4441,7 +4441,8 @@ Que um guião curto e repetível prove, com um telemóvel verdadeiro e a *sandbo
 ### Verificação dos Critérios de Aceitação
 
 Medido a 2026-12-02 sobre a `eb64330e`, na máquina de desenvolvimento: os ensaios contra um cluster falso e um
-cursor falso, e as consultas num PostgreSQL descartável do *gate* 8 migrado até à cabeça. **Nada correu no nó**:
+cursor falso, 27 mutações às guardas, e as consultas num PostgreSQL descartável do *gate* 8 migrado até à
+cabeça, pelos dois papéis das leituras. **Nada correu no nó**:
 as chaves de terceiros não estão no cofre, e o KAM-278, o KAM-279, o KAM-280 e o KAM-284 estão por fundir. O guião
 é `../docs/runbooks/compra-real-staging.md`; o comando é `../tools/compra_real/`; a medição está em
 `../docs/evidencia/KAM-281.md`.
@@ -4449,12 +4450,12 @@ as chaves de terceiros não estão no cofre, e o KAM-278, o KAM-279, o KAM-280 e
 | # | Critério | Estado | Evidência |
 |---|---|---|---|
 | 1 | O guião por passos, com quem, prova e prazo, corrido por quem não o escreveu | **parcial** | Escrito: o guião, §1, §2 e §5, cada passo com quem, o que se faz, a prova e o prazo, da mensagem ao `paga` e ao stock. **Por fazer:** o pedido exacto do pagamento simulado na *sandbox* (NÃO VERIFICADO até haver chaves; credor o KAM-278), e a corrida por outra pessoa (credor: a campanha) |
-| 2 | Verde é cumprir tudo, três corridas seguidas, com a tabela | **parcial** | A regra está no comando e tem ensaio: `TestVerde`, um vermelho por passo que falha (`TestVermelho`, 16 casos), e a campanha com as últimas três seguidas (`TestCampanha`); os tectos são os do KAM-078, importados. **Por medir:** as três corridas e a tabela. Credor: as chaves do fundador e os PR da onda |
+| 2 | Verde é cumprir tudo, três corridas seguidas, com a tabela | **parcial** | A regra está no comando e tem ensaio: a primeira resposta até a Meta dizer que chegou ao telemóvel, a `paga` só pelo *callback*, a referência da cobrança paga, o aviso gravado e aceite uma vez (`TestVerde`, `TestVermelho` com 21 casos, `TestCampanha`, e a campanha verde pelo CLI em `TestCampanhaPeloCli`); os tectos são os do KAM-078, importados. **Por medir:** as três corridas e a tabela. Credor: as chaves do fundador e os PR da onda |
 | 3 | A pilha nos servidores: prontos, zero reinícios em 10 min, saúde de cada serviço | **não satisfeito** | O comando `saude` existe, com duas amostras separadas por dez minutos medidos pelo relógio, e uma sonda de prontidão exigida em cada serviço (`TestSaude`). Não correu no nó: o `gwy` e o `litellm` esperam pelas chaves (anexo do KAM-294, §3). Credor: as chaves do fundador |
-| 4 | Nenhum simulador: conferido antes de correr; uma substituição invalida | **parcial** | A conferência lê os Deployments e os ConfigMaps (nunca um Secret) e compara-os com os manifestos e as imagens, com um sinal por forma de emular (`TestConferir`); a corrida inválida por uma peça emulada está provada de ponta a ponta pelo CLI, com o controlo (`TestCorridaInvalida`). **Por medir:** a conferência no cluster real, que ainda não tem o serviço de pagamentos. Credor: o KAM-278 e a corrida no nó |
-| 5 | Os estados que não são verde escritos; inconclusivo não conta | **satisfeito** | O guião, §4, e o `classificar.py`: vermelho, inconclusivo (dito por quem testa ou pela base) e inválido (peça emulada, modelo chamado, outra pessoa, pagamento fora do facilitador, dados reais recusados pelas travas); `TestInconclusivo`, `TestInvalido`, e a campanha inconclusiva com uma inconclusiva nas três |
+| 4 | Nenhum simulador: conferido antes de correr; uma substituição invalida | **parcial** | A conferência lê as cargas, os ConfigMaps e os Pods (nunca um Secret) e compara-os inteiros com o que o `aplicar` põe no cluster (`TestConferir`, uma forma de emular por ensaio); a corrida inválida por uma peça emulada está provada de ponta a ponta pelo CLI, também com a peça só no início ou só no fim, e com o controlo verde (`TestCorridaInvalida`, `TestCampanhaPeloCli`). **Por medir:** a conferência no cluster real, que ainda não tem o serviço de pagamentos. Credor: o KAM-278 e a corrida no nó |
+| 5 | Os estados que não são verde escritos; inconclusivo não conta | **satisfeito** | O guião, §4, e o `classificar.py`: vermelho, inconclusivo (dito por quem testa ou pela base) e inválido (peça emulada, modelo chamado, outra pessoa, pagamento fora do facilitador, dados reais declarados por quem testa, com as travas a só deixar correr num ambiente sintético e com a marca da loja fictícia); `TestInconclusivo`, `TestInvalido`, e a campanha inconclusiva com uma inconclusiva nas três |
 | 6 | O que não fica provado, na mesma página | **satisfeito** | O guião, §6, com o pagamento real, carga, alta disponibilidade, backups, o Vendedor com LLM, voz, *handoff*, reembolso, a confirmação do dono (8A), a expiração automática (9A), o pagamento com valor diferente e `prod`; a mesma lista vai em cada exportação (`NAO_PROVADO`) |
-| 7 | Dados pessoais: fora do guião, da tabela e dos registos; exportar e só depois destruir; quem testa; o ensaio sobre a evidência | **parcial** | O comando não recebe telefone; as leituras devolvem identificadores internos, contagens e tempos, e a referência sai como booleano (`test_a_referencia_nao_sai`); tudo o que grava passa por um funil que recusa forma de telefone antes de abrir o ficheiro (`TestGravar`); o ensaio sobre a evidência arquivada corre no CI com o canário da série 999 montado em execução (`TestEvidenciaArquivada`, `TestCanario`). As duas fases e quem testa estão no guião (§5, cabeçalho). **Por medir:** a exportação e a destruição dos volumes, no fim da campanha |
+| 7 | Dados pessoais: fora do guião, da tabela e dos registos; exportar e só depois destruir; quem testa; o ensaio sobre a evidência | **parcial** | O comando não recebe telefone; as leituras devolvem identificadores internos, contagens e tempos, e a referência sai como booleano, comparada com sal num `Job` que sai do cluster (`test_a_referencia_nao_sai`, `TestJobDasLeituras`); tudo o que grava passa por um funil que recusa forma de telefone antes de abrir o ficheiro (`TestGravar`); o ensaio sobre a evidência arquivada corre no CI com o canário da série 999 montado em execução, também agrupado de outras formas (`TestEvidenciaArquivada`, `TestCanario`). As duas fases e quem testa estão no guião (§5, cabeçalho). **Por medir:** a exportação e a destruição dos volumes, no fim da campanha |
 | 8 | Nada muda em `prod` | **satisfeito** | O comando do critério sai vazio |
 
 #### Definition of Done
@@ -4467,16 +4468,22 @@ as chaves de terceiros não estão no cofre, e o KAM-278, o KAM-279, o KAM-280 e
 
 #### Decisões
 
-- **Deste ticket, reversíveis:** as leituras correm como o dono da base, numa transacção `READ ONLY` que a base
-  impõe; a primeira resposta mede-se da chegada ao GWY até a Meta aceitar a resposta; a `paga` do primeiro
-  `pagamento_recebido` ao `paga_at`; uma chamada a um modelo ou um segundo contacto na janela invalidam a corrida.
-  O porquê de cada uma está no anexo, §5.
+- **Deste ticket, reversíveis:** as leituras correm com o `kamba_batch` e o `kamba_app`, nunca com o dono, cada um
+  numa transacção `READ ONLY` que a base impõe; a primeira resposta mede-se da chegada ao GWY até a Meta dizer que a
+  entregou; a `paga` do primeiro `pagamento_recebido` ao `paga_at`, e só pelo *callback*; uma chamada a um modelo ou
+  um segundo contacto na janela invalidam a corrida; a conferência compara tudo com o versionado. O porquê de cada
+  uma está no anexo, §5.
 - **Para a coordenação:** o pedido do pagamento simulado na *sandbox* não existe em comando nenhum do repositório;
   o guião deixa-o NÃO VERIFICADO até o KAM-278 ter as chaves.
 
 #### Revisão adversarial
 
-`PREENCHER-REVISAO-BLOCO`
+Uma, por agente independente, sobre a `8283b07c`: **um P1, seis P2 e oito P3**, todos tratados numa passagem, com
+ensaio e com 27 mutações apanhadas. O P1: a referência nunca casava com a mensagem, porque o AGR a escreve em grupos
+de três; nenhuma corrida podia dar verde. Os P2: a conferência por lista de sinais deixava passar seis formas de
+emular; o `Job` tinha o nome do primeiro passo do `aplicar` e ficava no cluster; os tempos eram mais estreitos do que
+o critério; um aviso podia chegar duas vezes pelo reenvio; guardas sem ensaio; e as leituras com o dono da base. Dois
+P3 ficam escritos como limites (contactos sem resposta; chamadas fora do registo). A lista está no anexo, §7.
 
 ### Handoff para Claude Code
 

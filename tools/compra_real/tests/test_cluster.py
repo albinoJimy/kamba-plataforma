@@ -1,8 +1,9 @@
-"""A conferencia das pecas, a saude e as travas (KAM-281, criterios 3 e 4).
+"""A conferencia das pecas, a saude, as travas e o Job das leituras (KAM-281, criterios 3 e 4).
 
 A corrida invalida por uma peca emulada prova-se aqui de ponta a ponta pelo CLI, com um
 cluster falso: o `inicio` acusa a peca e sai com 1, o `medir` classifica a corrida
-`invalido` e o `exportar` da a campanha `invalido`, e nao verde.
+`invalido` e o `exportar` da a campanha `invalido`, e nao verde. O controlo e a mesma
+campanha sem a peca, que da verde pelo CLI.
 """
 
 from __future__ import annotations
@@ -11,12 +12,13 @@ import copy
 import io
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from compra_real import cli, cluster
+from compra_real import base, cli, cluster
 from compra_real.tests.test_classificar import VERDE
 from k3s_staging import aplicar, gerar, lint
 
@@ -25,94 +27,142 @@ SANDBOX = cluster.base_do_facilitador(RAIZ)
 
 
 def imagens_falsas() -> dict[str, str]:
-    """Uma imagem por *digest* para cada origem que os manifestos pedem."""
+    """Uma imagem por *digest* para cada origem que os manifestos pedem, e a da base."""
     origens = {
         o["metadata"].get("annotations", {}).get(gerar.ORIGEM)
         for objectos in lint.ler(RAIZ).values() for o in objectos if o.get("kind") == "Deployment"
-    }
+    } | {aplicar.DB}
     return {o: f"registo.local/{o.split('/')[1]}@sha256:{'a' * 64}" for o in origens if o}
 
 
-def vivos(esperados: dict[str, list[str]]) -> list[dict]:
-    """Os Deployments como o cluster os devolveria, a partir dos versionados completos."""
+IMAGENS = imagens_falsas()
+ESPERADO = cluster.versionado(RAIZ, IMAGENS)
+
+
+def vivos() -> list[dict]:
+    """Os Deployments como o cluster os devolveria: os versionados, com a imagem e o estado."""
     resultado = []
     for objectos in lint.ler(RAIZ).values():
         for o in objectos:
             if o.get("kind") == "Deployment":
                 d = copy.deepcopy(o)
-                for i, c in enumerate(d["spec"]["template"]["spec"]["containers"]):
-                    c["image"] = esperados[d["metadata"]["name"]][i]
+                origem = d["metadata"].get("annotations", {}).get(gerar.ORIGEM)
+                if origem:
+                    d["spec"]["template"]["spec"]["containers"][0]["image"] = IMAGENS[origem]
                 d["status"] = {"readyReplicas": d["spec"].get("replicas", 1)}
                 resultado.append(d)
     return resultado
 
 
-class TestConferir(unittest.TestCase):
-    def setUp(self):
-        self.esperados = cluster.esperado(RAIZ, imagens_falsas())
-        self.vivos = vivos(self.esperados)
-
-    def conferir(self, deployments=None, configmaps=()):
-        return cluster.conferir(deployments if deployments is not None else self.vivos, list(configmaps),
-                                self.esperados, SANDBOX)
-
-    def mudar(self, nome: str):
-        d = next(d for d in self.vivos if d["metadata"]["name"] == nome)
-        return d["spec"]["template"]["spec"]["containers"][0]
-
-    def test_a_pilha_versionada_nao_tem_achados(self):
-        self.assertGreater(len(self.esperados), 20)
-        self.assertEqual(self.conferir(), [])
-
-    def test_a_sandbox_e_a_do_env_yaml(self):
-        self.assertEqual(cluster.base_do_facilitador(RAIZ), SANDBOX)
-
-    def test_o_simulador_da_meta(self):
-        falso = copy.deepcopy(self.vivos[0])
-        falso["metadata"]["name"] = "graph-falso"
-        self.assertEqual([a.peca for a in self.conferir(self.vivos + [falso])], ["34"])
-
-    def test_a_graph_trocada_por_variavel(self):
-        self.mudar("worker-canal-consumidor").setdefault("env", []).append(
-            {"name": cluster.VARIAVEL_DA_GRAPH, "value": "http://outro:1"})
-        self.assertEqual([a.peca for a in self.conferir()], ["27"])
-
-    def test_a_graph_trocada_num_molde(self):
-        mapa = {"metadata": {"name": "x-segredos"}, "data": {"molde": f"{cluster.VARIAVEL_DA_GRAPH}=x"}}
-        self.assertEqual([a.peca for a in self.conferir(configmaps=[mapa])], ["27"])
-
-    def test_o_facilitador_fora_da_sandbox(self):
-        self.mudar("gwy").setdefault("env", []).append(
-            {"name": cluster.VARIAVEL_DO_FACILITADOR, "value": "http://facilitador-falso:8080"})
-        self.assertEqual([a.peca for a in self.conferir()], ["17"])
-        self.mudar("gwy")["env"][-1]["value"] = f"https://{SANDBOX}"
-        self.assertEqual(self.conferir(), [])
-
-    def test_o_adaptador_desligado(self):
-        self.mudar("gwy").setdefault("env", []).append({"name": cluster.VARIAVEL_DO_ADAPTADOR, "value": "false"})
-        self.assertEqual([a.peca for a in self.conferir()], ["16"])
-
-    def test_outra_imagem(self):
-        self.mudar("agr")["image"] = "outra/agr:latest"
-        self.assertEqual([a.onde for a in self.conferir()], ["agr"])
-
-    def test_um_deployment_a_mais_e_um_a_menos(self):
-        extra = copy.deepcopy(self.vivos[0])
-        extra["metadata"]["name"] = "pagamentos-de-ensaio"
-        achados = self.conferir([d for d in self.vivos if d["metadata"]["name"] != "agr"] + [extra])
-        self.assertEqual(sorted(a.onde for a in achados), ["agr", "pagamentos-de-ensaio"])
+def mapas() -> list[dict]:
+    return [{"metadata": {"name": n}, "data": dict(d)} for n, d in ESPERADO.configmaps.items()]
 
 
-def pod(servico: str, uid: str, reinicios: int = 0) -> dict:
+def pod(servico: str, uid: str, reinicios: int = 0, dono: str = "ReplicaSet", imagem: str = "x") -> dict:
     return {
-        "metadata": {"uid": uid, "labels": {gerar.NOME: servico}, "ownerReferences": [{"kind": "ReplicaSet"}]},
+        "metadata": {"name": f"{servico}-{uid}", "uid": uid, "labels": {gerar.NOME: servico},
+                     "ownerReferences": [{"kind": dono}]},
+        "spec": {"containers": [{"image": imagem}]},
         "status": {"containerStatuses": [{"restartCount": reinicios}]},
     }
 
 
+class TestConferir(unittest.TestCase):
+    def setUp(self):
+        self.deps = vivos()
+        self.mapas = mapas()
+        self.pods = [pod(d["metadata"]["name"], str(i)) for i, d in enumerate(self.deps)]
+        self.cronjobs: list[dict] = []
+
+    def conferir(self):
+        cargas = {"deployments": self.deps, "statefulsets": [], "daemonsets": [], "cronjobs": self.cronjobs}
+        return cluster.conferir(cargas, self.mapas, self.pods, ESPERADO, SANDBOX)
+
+    def dep(self, nome: str) -> dict:
+        return next(d for d in self.deps if d["metadata"]["name"] == nome)
+
+    def contentor(self, nome: str) -> dict:
+        return self.dep(nome)["spec"]["template"]["spec"]["containers"][0]
+
+    def test_a_pilha_versionada_nao_tem_achados(self):
+        self.assertGreater(len(ESPERADO.cargas), 20)
+        self.assertGreater(len(ESPERADO.configmaps), 20)
+        self.assertEqual(self.conferir(), [])
+
+    def test_o_simulador_da_meta(self):
+        falso = copy.deepcopy(self.deps[0])
+        falso["metadata"]["name"] = "graph-falso"
+        self.deps.append(falso)
+        self.assertEqual([a.peca for a in self.conferir()], ["34"])
+
+    def test_o_simulador_num_contentor_de_arranque(self):
+        self.dep("agr")["spec"]["template"]["spec"]["initContainers"] = [{"name": "i", "image": "meta-sim:1"}]
+        self.assertEqual([a.peca for a in self.conferir()], ["34"])
+
+    def test_a_graph_trocada_por_variavel(self):
+        self.contentor("worker-canal-consumidor").setdefault("env", []).append(
+            {"name": cluster.VARIAVEL_DA_GRAPH, "value": "http://outro:1"})
+        self.assertEqual([a.peca for a in self.conferir()], ["27"])
+
+    def test_a_graph_numa_chave_de_um_configmap_por_envfrom(self):
+        self.contentor("worker-canal-consumidor").setdefault("envFrom", []).append({"configMapRef": {"name": "x"}})
+        self.mapas.append({"metadata": {"name": "x"}, "data": {cluster.VARIAVEL_DA_GRAPH: "http://outro:1"}})
+        self.assertEqual(sorted(a.peca for a in self.conferir()), ["-", "27"])
+
+    def test_o_facilitador_num_molde(self):
+        molde = next(m for m in self.mapas if m["metadata"]["name"].endswith("-segredos"))
+        chave = next(iter(molde["data"]))
+        molde["data"][chave] += '\nKAMBA_PAY_PROXYPAY_BASE="http://facilitador-falso"\n'
+        self.assertEqual([a.onde for a in self.conferir()], [f"configmap/{molde['metadata']['name']}"])
+
+    def test_o_resolvedor_mudado(self):
+        corefile = next(m for m in self.mapas if m["metadata"]["name"] == f"{gerar.DNS}-ficheiros")
+        corefile["data"]["Corefile"] += "\nhosts { 10.0.0.1 graph.facebook.com }\n"
+        self.assertEqual([a.onde for a in self.conferir()], [f"configmap/{gerar.DNS}-ficheiros"])
+
+    def test_outro_programa_com_a_mesma_imagem(self):
+        self.contentor("agr")["args"] = ["python", "-m", "outro"]
+        achados = self.conferir()
+        self.assertEqual([a.onde for a in achados], ["agr"])
+        self.assertIn("args", achados[0].razao)
+
+    def test_o_proxy_de_saida_trocado(self):
+        for v in self.contentor("agr").get("env", []):
+            if v["name"] in ("HTTPS_PROXY", "https_proxy"):
+                v["value"] = "http://outro-proxy:3128"
+        self.contentor("agr").setdefault("env", []).append({"name": "HTTPS_PROXY", "value": "http://outro:1"})
+        self.assertEqual([a.onde for a in self.conferir()], ["agr"])
+
+    def test_o_facilitador_fora_da_sandbox_e_o_adaptador_desligado(self):
+        env = self.contentor("gwy").setdefault("env", [])
+        env.append({"name": cluster.VARIAVEL_DO_FACILITADOR, "value": "http://facilitador-falso:8080"})
+        env.append({"name": cluster.VARIAVEL_DO_ADAPTADOR, "value": "false"})
+        self.assertEqual(sorted(a.peca for a in self.conferir()), ["16", "17", "17"])
+
+    def test_outra_imagem(self):
+        self.contentor("agr")["image"] = "outra/agr:latest"
+        self.assertEqual([a.onde for a in self.conferir()], ["agr"])
+
+    def test_cargas_a_mais_e_a_menos(self):
+        extra = copy.deepcopy(self.deps[0])
+        extra["metadata"]["name"] = "pagamentos-de-ensaio"
+        self.deps = [d for d in self.deps if d["metadata"]["name"] != "agr"] + [extra]
+        self.cronjobs.append({"metadata": {"name": "tarefa"}, "spec": {"jobTemplate": {"spec": {"template": {
+            "spec": {"containers": [{"name": "t", "image": "y"}]}}}}}})
+        self.assertEqual(sorted(a.onde for a in self.conferir()),
+                         ["CronJob/tarefa", "Deployment/agr", "Deployment/pagamentos-de-ensaio"])
+
+    def test_um_pod_solto_e_um_passo(self):
+        self.pods.append(pod("solto", "s", dono="Node"))
+        self.pods.append(pod("passo-1", "p", dono="Job"))
+        self.assertEqual([a.onde for a in self.conferir()], ["pod/solto-s"])
+        self.pods.append(pod("passo-2", "q", dono="Job", imagem="meta-sim:1"))
+        self.assertIn("34", [a.peca for a in self.conferir()])
+
+
 class TestSaude(unittest.TestCase):
     def setUp(self):
-        self.deps = vivos(cluster.esperado(RAIZ, imagens_falsas()))
+        self.deps = vivos()
         self.pods = [pod(d["metadata"]["name"], f"u{i}") for i, d in enumerate(self.deps)]
 
     def test_verde(self):
@@ -131,33 +181,52 @@ class TestSaude(unittest.TestCase):
         b = cluster.amostrar(self.deps, self.pods[:-1] + [pod("agr", "novo")])
         self.assertIn("trocados", " ".join(cluster.julgar_saude(a, b)))
 
-    def test_um_por_pronto(self):
+    def test_uma_replica_por_pronta(self):
         deps = copy.deepcopy(self.deps)
         deps[0]["status"] = {"readyReplicas": 0}
         a = cluster.amostrar(deps, self.pods)
         self.assertEqual(cluster.resumo_da_saude(a, a, 10)["estado"], "vermelho")
 
+    def test_um_servico_sem_sonda(self):
+        deps = copy.deepcopy(self.deps)
+        deps[0]["spec"]["template"]["spec"]["containers"][0].pop("readinessProbe")
+        a = cluster.amostrar(deps, self.pods)
+        self.assertEqual(cluster.resumo_da_saude(a, a, 10)["estado"], "vermelho")
+
     def test_menos_de_dez_minutos(self):
         a = cluster.amostrar(self.deps, self.pods)
-        self.assertEqual(cluster.resumo_da_saude(a, a, 9.9)["estado"], "vermelho")
+        self.assertIn("min entre as amostras", " ".join(cluster.resumo_da_saude(a, a, 9.9)["falhas"]))
 
     def test_os_pods_dos_passos_nao_contam(self):
-        passo = pod("passo-1", "j", 3)
-        passo["metadata"]["ownerReferences"] = [{"kind": "Job"}]
-        a = cluster.amostrar(self.deps, self.pods + [passo])
+        a = cluster.amostrar(self.deps, self.pods + [pod("passo-1", "j", 3, dono="Job")])
         self.assertEqual(cluster.resumo_da_saude(a, a, 10)["reinicios"], 0)
 
 
 class ClusterFalso:
-    """O `kubectl`, com o que a pilha teria. Recusa pedir um Secret."""
+    """O `kubectl`, com o que a pilha teria. Falha o ensaio se lhe pedirem um Secret."""
 
-    def __init__(self, deployments: list[dict], ambiente: str = "staging") -> None:
+    def __init__(self, deployments: list[dict], ambiente: str = "staging", leituras=None) -> None:
         self.deployments = deployments
         self.ambiente = ambiente
+        self.leituras = leituras or {}
         self.pedidos: list[tuple[str, ...]] = []
+        self.aplicados: list[dict] = []
+        self.jobs: set[str] = set()
 
     def __call__(self, kubeconfig, contexto, espera):
         return self
+
+    def tentar(self, *args, **_):
+        self.exigir(*args)
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    def aplicar(self, objectos):
+        for o in objectos:
+            if o["kind"] == "Secret":
+                raise AssertionError("o Job das leituras nao escreve Secrets")
+            if o["kind"] == "Job":
+                self.jobs.add(o["metadata"]["name"])
+        self.aplicados += objectos
 
     def exigir(self, *args: str, **_) -> str:
         self.pedidos.append(args)
@@ -165,13 +234,57 @@ class ClusterFalso:
             raise AssertionError("a medicao nunca pede um Secret")
         if args[:2] == ("get", "configmap") and aplicar.IDENTIDADE in args:
             return self.ambiente
+        if args[:2] == ("get", "configmap"):  # o dos nomes do Secret (KAM-294)
+            return " ".join(self.nomes) + "|1"
+        if args[:2] == ("get", "service"):
+            return "10.0.0.10"
         if args[:2] == ("get", "deployments"):
             return json.dumps({"items": self.deployments})
         if args[:2] == ("get", "configmaps"):
+            return json.dumps({"items": mapas()})
+        if args[:2] in (("get", "statefulsets"), ("get", "daemonsets"), ("get", "cronjobs")):
             return json.dumps({"items": []})
         if args[:2] == ("get", "pods"):
             return json.dumps({"items": [pod(d["metadata"]["name"], d["metadata"]["name"]) for d in self.deployments]})
+        if args[:2] == ("get", "job"):
+            return json.dumps({"status": {"succeeded": 1}})
+        if args[0] == "logs":
+            return "linha do arranque\n" + json.dumps(self.leituras.get("resposta", {}))
+        if args[0] == "delete":
+            if args[1] == "job":
+                self.jobs.discard(args[2])
+            return ""
         raise AssertionError(f"pedido inesperado: {args}")
+
+    @property
+    def nomes(self) -> list[str]:
+        from k3s_staging import fonte, valores
+
+        return sorted(valores.Classificacao(RAIZ, fonte.ler(RAIZ), valores.Configuracao(RAIZ)).base)
+
+
+class TestJobDasLeituras(unittest.TestCase):
+    def test_compra_n_sem_secret_e_apagado(self):
+        falso = ClusterFalso([], leituras={"resposta": {"desde": "x"}})
+        with tempfile.TemporaryDirectory() as pasta:
+            imagens = Path(pasta) / "imagens.json"
+            imagens.write_text(json.dumps(IMAGENS), encoding="utf-8")
+            from k3s_staging import valores
+
+            lido = cluster.ler_base(RAIZ, falso, valores.Configuracao(RAIZ), imagens, "inicio")
+        self.assertEqual(lido, {"desde": "x"})
+        jobs = [o["metadata"]["name"] for o in falso.aplicados if o["kind"] == "Job"]
+        self.assertEqual(jobs, ["compra-1"])
+        self.assertEqual(falso.jobs, set(), "o Job ficou no cluster")
+        apagados = [p[2] for p in falso.pedidos if p[0] == "delete"]
+        self.assertIn("compra-1-segredos", apagados)
+        job = next(o for o in falso.aplicados if o["kind"] == "Job")
+        self.assertIn(json.dumps(cluster.FONTE.read_text(encoding="utf-8"))[1:-1], json.dumps(job))
+        molde = next(o for o in falso.aplicados if o["kind"] == "ConfigMap")
+        texto = json.dumps(molde)
+        for nome in cluster.DA_BASE[1:]:
+            self.assertIn(nome, texto)
+        self.assertNotIn("POSTGRES_PASSWORD", texto)
 
 
 class TestTravas(unittest.TestCase):
@@ -196,74 +309,140 @@ class TestTravas(unittest.TestCase):
             self.abrir(processo={"KAMBA_ENV": "prod"})
 
     def test_o_cluster_diz_outro(self):
-        falso = ClusterFalso([], ambiente="prod")
         with self.assertRaises(cluster.Recusado):
-            self.abrir(cluster_de=falso)
+            self.abrir(cluster_de=ClusterFalso([], ambiente="prod"))
 
     def test_o_kubeconfig_da_maquina(self):
         with mock.patch.dict(os.environ, {"KUBECONFIG": str(self.kube)}), self.assertRaises(cluster.Recusado):
             self.abrir()
 
 
-class TestCorridaInvalida(unittest.TestCase):
-    """O teste requerido: a corrida invalida por uma peca emulada, provada."""
+class Campanha(unittest.TestCase):
+    """O CLI de ponta a ponta, com o cluster falso e as leituras da base substituidas."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        base = Path(self.tmp.name)
-        self.kube = base / "kubeconfig"
+        raiz_tmp = Path(self.tmp.name)
+        self.kube = raiz_tmp / "kubeconfig"
         self.kube.write_text("{}", encoding="utf-8")
-        self.pasta = base / "campanha"
-        self.imagens = imagens_falsas()
-        deps = vivos(cluster.esperado(RAIZ, self.imagens))
-        consumidor = next(d for d in deps if d["metadata"]["name"] == "worker-canal-consumidor")
-        consumidor["spec"]["template"]["spec"]["containers"][0].setdefault("env", []).append(
-            {"name": cluster.VARIAVEL_DA_GRAPH, "value": "http://graph-de-ensaio:1"})
-        self.falso = ClusterFalso(deps)
-        medido = copy.deepcopy(VERDE)
-        medido["encomenda"]["referencias_sha256"] = [cli._resumo("REF")]
-        self.lido = {
-            "inicio": {"desde": "2026-12-02T13:00:00.000000Z", "tenant_id": "t", "stock": {}},
-            "medir": medido,
-        }
+        self.pasta = raiz_tmp / "campanha"
+        self.falso = ClusterFalso(vivos())
+        self.stock = {"stg-cabo": {"quantidade": 20, "reservada": 0, "disponivel": 20},
+                      "stg-carregador": {"quantidade": 20, "reservada": 0, "disponivel": 20}}
+        self.vista = "REF"
 
     def tearDown(self):
         self.tmp.cleanup()
 
-    def correr(self, *argv, entrada=None):
+    def ler_base(self, raiz, c, conf, de, passo, *args):
+        if passo == "inicio":
+            return {"desde": "2026-12-02T13:00:00.000000Z", "tenant_id": "t", "stock": copy.deepcopy(self.stock)}
+        medido = copy.deepcopy(VERDE)
+        medido["encomenda"]["referencias_pagas"] = [base.resumo("REF", args[1])]
+        return medido
+
+    def correr(self, comando, *extra, entrada=None):
         comuns = ["--ambiente", "staging", "--kubeconfig", str(self.kube), "--contexto", "c", "--pasta", str(self.pasta)]
-        with mock.patch.object(cluster, "imagens_esperadas", lambda raiz, de: cluster.esperado(raiz, self.imagens)), \
-             mock.patch.object(cluster, "ler_base", lambda raiz, c, conf, de, passo, *a: copy.deepcopy(self.lido[passo])), \
+        with mock.patch.object(cluster, "esperado_da_arvore", lambda raiz, de: ESPERADO), \
+             mock.patch.object(cluster, "ler_base", self.ler_base), \
              mock.patch.dict(os.environ, {}, clear=False):
             os.environ.pop("KAMBA_ENV", None)
             os.environ.pop("KAMBA_AMBIENTE", None)
-            return cli.main(["--root", str(RAIZ), argv[0], *comuns, *argv[1:]], cluster_de=self.falso, entrada=entrada)
+            if comando == "saude":
+                opcoes = cli.analisador().parse_args(["--root", str(RAIZ), "saude", *comuns])
+                relogio = iter([0.0, 600.0])
+                return cli.saude(RAIZ, opcoes, self.falso, dormir=lambda s: None, relogio=lambda: next(relogio))
+            return cli.main(["--root", str(RAIZ), comando, *comuns, *extra], cluster_de=self.falso, entrada=entrada)
+
+    def corrida(self, vista="REF\n"):
+        self.assertEqual(self.correr("inicio"), 0)
+        return self.correr("medir", "--referencia-stdin", entrada=io.StringIO(vista))
+
+    def exportar(self) -> str:
+        saida = Path(self.tmp.name) / "campanha.json"
+        cli.main(["--root", str(RAIZ), "exportar", "--pasta", str(self.pasta), "--saida", str(saida)])
+        return json.loads(saida.read_text(encoding="utf-8"))["campanha"]["estado"]
+
+    def emular(self):
+        consumidor = next(d for d in self.falso.deployments if d["metadata"]["name"] == "worker-canal-consumidor")
+        consumidor["spec"]["template"]["spec"]["containers"][0].setdefault("env", []).append(
+            {"name": cluster.VARIAVEL_DA_GRAPH, "value": "http://graph-de-ensaio:1"})
+
+
+class TestCorridaInvalida(Campanha):
+    """O teste requerido: a corrida invalida por uma peca emulada, provada."""
 
     def test_a_peca_emulada_torna_a_campanha_invalida(self):
+        self.emular()
         self.assertEqual(self.correr("conferir"), 1)
         self.assertEqual(self.correr("inicio"), 1)
         self.assertEqual(self.correr("medir", "--referencia-stdin", entrada=io.StringIO("REF\n")), 1)
         registo = json.loads((self.pasta / "corrida-1.json").read_text(encoding="utf-8"))
         self.assertEqual(registo["veredicto"]["estado"], "invalido")
         self.assertIs(registo["referencia_vista_igual"], True)
-        self.assertNotIn("referencias_sha256", registo["medido"]["encomenda"])
-        saida = Path(self.tmp.name) / "campanha.json"
-        self.assertEqual(cli.main(["--root", str(RAIZ), "exportar", "--pasta", str(self.pasta),
-                                   "--saida", str(saida)]), 1)
-        self.assertEqual(json.loads(saida.read_text(encoding="utf-8"))["campanha"]["estado"], "invalido")
+        self.assertNotIn("referencias_pagas", registo["medido"]["encomenda"])
+        self.assertEqual(self.exportar(), "invalido")
 
-    def test_sem_a_peca_emulada_a_mesma_corrida_e_verde(self):
-        """O controlo: a mesma corrida, sem a variavel, da verde. Sem ele, o de cima nao prova nada."""
-        for d in self.falso.deployments:
-            for c in d["spec"]["template"]["spec"]["containers"]:
-                c["env"] = [v for v in c.get("env", []) if v["name"] != cluster.VARIAVEL_DA_GRAPH]
-        self.lido["inicio"]["stock"] = {"stg-cabo": {"quantidade": 20, "reservada": 0, "disponivel": 20},
-                                        "stg-carregador": {"quantidade": 20, "reservada": 0, "disponivel": 20}}
-        self.assertEqual(self.correr("conferir"), 0)
+    def test_a_peca_emulada_so_no_fim_da_corrida(self):
         self.assertEqual(self.correr("inicio"), 0)
-        self.assertEqual(self.correr("medir", "--referencia-stdin", entrada=io.StringIO("REF\n")), 0)
+        self.emular()
+        self.assertEqual(self.correr("medir", "--referencia-stdin", entrada=io.StringIO("REF\n")), 1)
+        registo = json.loads((self.pasta / "corrida-1.json").read_text(encoding="utf-8"))
+        self.assertEqual(registo["veredicto"]["estado"], "invalido")
 
-    def test_a_pasta_dentro_do_repositorio_recusa(self):
+    def test_a_peca_emulada_so_no_inicio(self):
+        self.emular()
+        self.assertEqual(self.correr("inicio"), 1)
+        consumidor = next(d for d in self.falso.deployments if d["metadata"]["name"] == "worker-canal-consumidor")
+        consumidor["spec"]["template"]["spec"]["containers"][0]["env"].pop()
+        self.assertEqual(self.correr("medir", "--referencia-stdin", entrada=io.StringIO("REF\n")), 1)
+        registo = json.loads((self.pasta / "corrida-1.json").read_text(encoding="utf-8"))
+        self.assertEqual(registo["veredicto"]["estado"], "invalido")
+
+
+class TestCampanhaPeloCli(Campanha):
+    def test_verde_com_tres_corridas(self):
+        """O controlo: sem a peca, a campanha inteira da verde pelo CLI."""
+        self.assertEqual(self.correr("conferir"), 0)
+        self.assertEqual(self.correr("saude"), 0)
+        for _ in range(3):
+            self.assertEqual(self.corrida(), 0)
+        self.assertEqual(self.exportar(), "verde")
+        registo = json.loads((self.pasta / "corrida-1.inicio.json").read_text(encoding="utf-8"))
+        self.assertRegex(registo["commit"], r"^[0-9a-f]{40}$")
+
+    def test_a_referencia_vista_e_outra(self):
+        self.assertEqual(self.correr("conferir"), 0)
+        self.assertEqual(self.corrida(vista="OUTRA\n"), 1)
+        registo = json.loads((self.pasta / "corrida-1.json").read_text(encoding="utf-8"))
+        self.assertIs(registo["referencia_vista_igual"], False)
+        self.assertEqual(registo["veredicto"]["estado"], "vermelho")
+
+    def test_a_referencia_com_espacos_e_a_mesma(self):
+        self.assertEqual(self.correr("conferir"), 0)
+        self.assertEqual(self.corrida(vista=" R E F \n"), 0)
+
+    def test_uma_corrida_apagada_da_pasta(self):
+        self.assertEqual(self.correr("conferir"), 0)
+        self.assertEqual(self.correr("saude"), 0)
+        for _ in range(4):
+            self.corrida()
+        for nome in ("corrida-2.inicio.json", "corrida-2.json"):
+            (self.pasta / nome).unlink()
+        self.assertEqual(self.exportar(), "invalido")
+
+    def test_sem_saude_nao_e_verde(self):
+        self.assertEqual(self.correr("conferir"), 0)
+        for _ in range(3):
+            self.corrida()
+        self.assertEqual(self.exportar(), "vermelho")
+
+    def test_dados_reais_ditos_por_quem_testa(self):
+        self.assertEqual(self.correr("inicio"), 0)
+        self.assertEqual(self.correr("medir", "--referencia-stdin", "--dados-reais",
+                                     entrada=io.StringIO("REF\n")), 1)
+
+    def test_a_pasta_dentro_de_um_repositorio_recusa(self):
         self.pasta = RAIZ / "campanha-de-ensaio"
         self.assertEqual(self.correr("conferir"), 2)
         self.assertFalse(self.pasta.exists())
