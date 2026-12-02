@@ -215,10 +215,14 @@ class TestTls(unittest.TestCase):
         for ca in ("ca", "outra"):
             openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", f"{ca}.key", "-out", f"{ca}.crt",
                     "-days", "2", "-subj", "/CN=ca", "-addext", "keyUsage=critical,keyCertSign")
+        cls.openssl = staticmethod(openssl)
         for nome, ca, san in (("certo", "ca", imagens.NOME_TLS), ("nome", "ca", "outro.kamba.internal"),
                               ("ca-errada", "outra", imagens.NOME_TLS), ("cliente", "ca", "no"),
                               ("alheio", "outra", "no")):
-            (cls.pasta / "ext").write_text(f"subjectAltName=DNS:{san}\n", encoding="utf-8")
+            (cls.pasta / "ext").write_text(
+                f"subjectAltName=DNS:{san}\nauthorityKeyIdentifier=keyid,issuer\nsubjectKeyIdentifier=hash\n",
+                encoding="utf-8",
+            )
             openssl("req", "-newkey", "rsa:2048", "-nodes", "-keyout", f"{nome}.key", "-out", f"{nome}.csr", "-subj", "/CN=x")
             openssl("x509", "-req", "-in", f"{nome}.csr", "-CA", f"{ca}.crt", "-CAkey", f"{ca}.key", "-CAcreateserial",
                     "-days", "2", "-extfile", "ext", "-out", f"{nome}.crt")
@@ -257,6 +261,20 @@ class TestTls(unittest.TestCase):
 
     def test_o_caso_certo(self) -> None:
         self.assertIsNone(self.pedir("certo"))
+
+    def test_o_modo_estrito_vale_em_qualquer_python(self) -> None:
+        """Sem o identificador da chave de quem assina, recusa-se, como o Python 3.13 recusa."""
+        # O OpenSSL 3 junta-o sozinho; o 1.1.1 do primeiro servidor nao o juntava.
+        (self.pasta / "ext").write_text(
+            f"subjectAltName=DNS:{imagens.NOME_TLS}\nauthorityKeyIdentifier=none\nsubjectKeyIdentifier=none\n",
+            encoding="utf-8",
+        )
+        self.openssl("req", "-newkey", "rsa:2048", "-nodes", "-keyout", "sem-aki.key", "-out", "sem-aki.csr",
+                     "-subj", "/CN=x")
+        self.openssl("x509", "-req", "-in", "sem-aki.csr", "-CA", "ca.crt", "-CAkey", "ca.key", "-CAcreateserial",
+                     "-days", "2", "-extfile", "ext", "-out", "sem-aki.crt")
+        with self.assertRaises(ssl.SSLCertVerificationError):
+            self.pedir("sem-aki")
 
     def test_recusa_outro_nome(self) -> None:
         with self.assertRaises(ssl.SSLCertVerificationError):

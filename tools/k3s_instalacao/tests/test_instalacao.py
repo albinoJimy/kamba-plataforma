@@ -392,6 +392,18 @@ class TestAOrdemDoGuiao(unittest.TestCase):
         self.assertIn("ligar kamba-k3s-firewall.service", self.texto)
         self.assertLess(self.texto.index("regras de entrada em vigor"), self.texto.index("systemctl restart k3s.service"))
 
+    def test_os_certificados_levam_o_identificador_de_quem_assina(self) -> None:
+        """O Python 3.13 recusa-os sem ele; e o que nao o tenha reemite-se."""
+        assinar = re.search(r"^  assinar\(\) \{.*?^  \}", self.texto, flags=re.M | re.S).group(0)
+        self.assertIn("authorityKeyIdentifier = keyid,issuer", assinar)
+        presta = re.search(r"^  presta\(\) \{.*?^  \}", self.texto, flags=re.M | re.S).group(0)
+        self.assertIn("Authority Key Identifier", presta)
+
+    def test_so_as_sessoes_que_entram_no_sshd_contam(self) -> None:
+        """Um tunel aberto pelo `sshd` nao e uma sessao de administracao."""
+        self.assertIn("ss -Htlnp | awk '/sshd/", self.texto)
+        self.assertIn('[[ $ESCUTA_DO_SSHD == *" $porta "* ]] || continue', self.texto)
+
     def test_recusa_outro_kubernetes(self) -> None:
         self.assertIn("[ -e /etc/kubernetes ] || systemctl cat kubelet.service", self.texto)
         self.assertLess(self.texto.index("/etc/kubernetes"), self.texto.index("# --- Escrever so o que muda"))

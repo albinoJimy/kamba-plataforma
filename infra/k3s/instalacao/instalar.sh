@@ -159,8 +159,13 @@ while read -r interface endereco; do
   fi
 done < <(ip -o addr show scope global | awk '{sub(/\/.*/, "", $4); print $2, $4}')
 # Quem administra por uma interface publica fica de fora quando as regras entrarem.
+# So contam as ligacoes que entram numa porta onde o `sshd` escuta: as que ele abre
+# para fora (um tunel ate a API, por exemplo) tem uma porta qualquer do lado de ca, e
+# nao sao sessoes de ninguem. Medido no primeiro servidor, com um tunel aberto.
+ESCUTA_DO_SSHD=" $(ss -Htlnp | awk '/sshd/ {sub(/.*:/, "", $4); print $4}' | sort -u | tr '\n' ' ')"
 while read -r local; do
   porta=${local##*:}
+  [[ $ESCUTA_DO_SSHD == *" $porta "* ]] || continue
   endereco=${local%:*}
   endereco=${endereco#[}; endereco=${endereco%]}; endereco=${endereco#::ffff:}; endereco=${endereco%%%*}
   interface=$(ip -o addr show | awk -v e="$endereco" '{sub(/\/.*/, "", $4)} $4 == e {print $2; exit}')
@@ -301,16 +306,19 @@ if [ "$PAPEL" = primeiro ]; then
     escrever $R/ca.key 600 < <(chave)
     escrever $R/ca.crt 644 < <(openssl req -x509 -new -key $R/ca.key -days 1825 -config <(config_da_ca))
   fi
+  # Com o identificador da chave de quem assina e da propria: o Python 3.13 valida em modo
+  # estrito e recusa um certificado sem o primeiro (medido pelo KAM-294).
   assinar() { # <chave> <nome> <extensoes>
     openssl req -new -key "$1" -subj "/CN=$2" \
-      | openssl x509 -req -CA $R/ca.crt -CAkey $R/ca.key -CAserial $R/ca.srl -CAcreateserial \
-          -days 825 -extfile <(printf '%s\n' "$3") 2> /dev/null
+      | openssl x509 -req -CA $R/ca.crt -CAkey $R/ca.key -CAserial $R/ca.srl -CAcreateserial -days 825 \
+          -extfile <(printf '%s\nauthorityKeyIdentifier = keyid,issuer\nsubjectKeyIdentifier = hash\n' "$3") 2> /dev/null
   }
   # Renova-se o que falte, acabe em 30 dias, nao seja desta CA ou nao de o endereco.
   presta() { # <certificado> <chave>
     [ -s "$1" ] && [ -s "$2" ] && openssl x509 -checkend 2592000 -noout -in "$1" > /dev/null \
       && openssl verify -CAfile $R/ca.crt "$1" > /dev/null 2>&1 \
-      && [ "$(openssl x509 -in "$1" -noout -pubkey)" = "$(openssl pkey -in "$2" -pubout)" ]
+      && [ "$(openssl x509 -in "$1" -noout -pubkey)" = "$(openssl pkey -in "$2" -pubout)" ] \
+      && openssl x509 -in "$1" -noout -text | grep -q 'X509v3 Authority Key Identifier'
   }
   if ! presta $T/servidor.crt $T/servidor.key \
     || [[ "$(openssl x509 -in $T/servidor.crt -noout -checkip "$(c KAMBA_IP_PRIVADO)")" != *"does match"* ]]; then

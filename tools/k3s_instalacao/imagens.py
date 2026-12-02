@@ -195,6 +195,9 @@ def _manifesto(tar: tarfile.TarFile) -> tuple[bytes, str]:
 
 def contexto_tls(juncao: Path) -> ssl.SSLContext:
     contexto = ssl.create_default_context(cafile=str(juncao / "ca.crt"))
+    # Estrito em qualquer Python, e nao so a partir do 3.13, que o liga por omissao: um
+    # certificado que so passasse aqui nas versoes antigas avariava nas novas.
+    contexto.verify_flags |= ssl.VERIFY_X509_STRICT
     contexto.load_cert_chain(str(juncao / "cliente.crt"), str(juncao / "cliente.key"))
     return contexto
 
