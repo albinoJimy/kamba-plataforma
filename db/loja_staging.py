@@ -1,7 +1,7 @@
 """A loja ficticia de `staging`, no cluster: canal, credencial e catalogo (KAM-276).
 
-    python db/loja_staging.py --kubeconfig F --contexto C --env-file E semear
-    python db/loja_staging.py ... --env-file E credencial [--token-stdin]
+    python db/loja_staging.py --kubeconfig F --contexto C --env-file E semear [--sem-activar]
+    python db/loja_staging.py ... --env-file E credencial (--token-stdin | --token-de-ensaio)
     python db/loja_staging.py ... verificar
     python db/loja_staging.py ... contar
     python db/loja_staging.py ... limpar --destruir-volumes
@@ -18,7 +18,12 @@ recusa com 2 e nomeia o ambiente:
        proprio e nunca o desta maquina
 
 Uma variavel errada nao passa a segunda, e um cluster errado nao passa a primeira.
-Dentro do cluster, o passo da base confere outra vez o ambiente e a marca.
+
+**O passo de dentro (`--dentro`) nao e uma porta.** So corre em `python -c`, que e
+como o anfitriao o manda ao cluster, e num Pod (`KUBERNETES_SERVICE_HOST`, que o
+kubelet poe e nenhum compose): `python db/loja_staging.py --dentro ...` recusa, em
+qualquer imagem que traga este ficheiro (a da base copia `db/*.py`). La dentro confere
+outra vez o ambiente e a marca que o anfitriao leu dos valores.
 
 **O que cada passo faz.** `semear`: as linhas da loja, cada uma pelo papel que a
 escreve; o *tenant* chega a `ativo` pelo `advance_case`; as ofertas publicam-se
@@ -142,6 +147,8 @@ CAMINHO_DO_CASO = (
     "otp_enviado", "otp_confirmado", "aprovar", "saga_iniciada", "saga_concluida",
     "es_concluido", "catalogo_minimo", "activar",
 )
+#: A fase em que o caso fica sem o `activar` (revisao `0058`).
+FASE_ANTES_DE_ACTIVAR = "aguarda_teste"
 GATES = ("meta_es", "meta_pagamento", "catalogo_minimo", "consentimento", "dpa", "e2e")
 DOCUMENTOS = ("dpa", "privacidade", "subprocessadores", "tos")
 
@@ -169,7 +176,9 @@ GLOBAIS = ("platform.contract_document", "platform.hmac_key_versions")
 #: A limpeza nao corre com uma referencia ainda pagavel: sem a base, o pagamento
 #: dela ficava sem stock e sem registo. *Proposta*: a folga calibra-se no KAM-281.
 FOLGA_DA_REFERENCIA_H = 2
-ESTADOS_PAGAVEIS = ("iniciada", "emitida")
+#: Os estados de onde a base ainda leva a `paga` (`next_state`, revisao `0029`): os
+#: activos, e a `expirada`, pelo pagamento tardio.
+ESTADOS_PAGAVEIS = ("iniciada", "emitida", "aguarda_cliente", "pendente_confirmacao", "expirada")
 
 
 class Recusa(RuntimeError):
@@ -200,6 +209,8 @@ def exigir_dentro(ambiente: Mapping[str, str]) -> None:
         raise Recusa(f"{VARIAVEL_DA_MARCA} nao e `{MARCA}` (KAM-274)")
     if ambiente.get("KAMBA_DB_HOST", "") != ANFITRIAO_DA_BASE:
         raise Recusa(f"KAMBA_DB_HOST nao e o da pilha ({ANFITRIAO_DA_BASE})")
+    if not ambiente.get("KUBERNETES_SERVICE_HOST"):
+        raise Recusa("o passo de dentro so corre num Pod do cluster: use o comando no anfitriao")
 
 
 def identificadores_da_meta(ambiente: Mapping[str, str]) -> tuple[str, str]:
@@ -221,11 +232,13 @@ def _octetos(texto: str) -> bytes:
     return hashlib.sha256(f"loja-staging/{texto}".encode()).digest()
 
 
-def semear_base(como: Como, kid: str, numero: str, conta_meta: str) -> None:
+def semear_base(como: Como, kid: str, numero: str, conta_meta: str, activar: bool = True) -> None:
     """As linhas da loja, cada uma pelo papel que a escreve. So insere o que falta.
 
     As mesmas que a semente de dev mede como necessarias (KAM-266), menos a conta de
-    pagamento e o confirmador, que sao do KAM-278 (ADR-L013 (q)).
+    pagamento e o confirmador, que sao do KAM-278. Com `activar=False` o caso para em
+    `aguarda_teste`: a conta do KAM-278 nasce antes da activacao, sem sinal de T&S
+    (ADR-L013 (q), opcao A), e a corrida seguinte activa.
     """
     with como("identity") as c:
         c.execute(
@@ -316,8 +329,11 @@ def semear_base(como: Como, kid: str, numero: str, conta_meta: str) -> None:
                     "VALUES (%s, %s, %s, true, %s) ON CONFLICT (onboarding_id, gate) DO NOTHING",
                     (CASO, TENANT, gate, EVIDENCIA),
                 )
-            for evento in CAMINHO_DO_CASO:
+            for evento in CAMINHO_DO_CASO[:-1]:
                 c.execute("SELECT platform.advance_case(%s, %s, %s)", (CASO, evento, ACTOR))
+        c.execute("SELECT fase FROM platform.onboarding_case WHERE id = %s", (CASO,))
+        if activar and c.fetchone()[0] == FASE_ANTES_DE_ACTIVAR:
+            c.execute("SELECT platform.advance_case(%s, %s, %s)", (CASO, CAMINHO_DO_CASO[-1], ACTOR))
         c.execute(
             "INSERT INTO platform.trust_level (tenant_id, nivel, tecto_pedido_minor, motivo, actor, "
             " versao_config) VALUES (%s, 0, %s, 'k1_completo', %s, %s) ON CONFLICT (tenant_id) DO NOTHING",
@@ -525,13 +541,13 @@ def ligacoes() -> Iterator[Como]:
             conexao.close()
 
 
-PASSOS_DENTRO = ("semear", "indice", "contar", "pagaveis")
+PASSOS_DENTRO = ("semear", "semear-sem-activar", "indice", "contar", "pagaveis")
 
 
 def dentro(passo: str, espera: float, kid: str, ambiente: Mapping[str, str] = os.environ) -> dict:
     exigir_dentro(ambiente)
     numero, conta_meta = ("", "")
-    if passo == "semear":
+    if passo.startswith("semear"):
         numero, conta_meta = identificadores_da_meta(ambiente)
         if not ambiente.get("KAMBA_SECRET_COM_INTERNAL_TOKEN"):
             raise Recusa("KAMBA_SECRET_COM_INTERNAL_TOKEN nao esta definida")
@@ -541,7 +557,11 @@ def dentro(passo: str, espera: float, kid: str, ambiente: Mapping[str, str] = os
 
     try:
         with ligacoes() as como:
-            if passo == "semear":
+            if passo == "semear-sem-activar":
+                with como("batch") as c:
+                    c.execute("SELECT pg_advisory_lock(hashtextextended('loja-staging', 0))")
+                semear_base(como, kid, numero, conta_meta, activar=False)
+            elif passo == "semear":
                 # De sessao: duas corridas ao mesmo tempo fazem-se uma a seguir a outra.
                 with como("batch") as c:
                     c.execute("SELECT pg_advisory_lock(hashtextextended('loja-staging', 0))")
@@ -687,13 +707,41 @@ class Loja:
         self.servicos = servicos
         resolvedor = cluster.exigir("get", "service", gerar.DNS, "-o", "jsonpath={.spec.clusterIP}").strip()
         self.pilha = aplicar.PilhaDoCluster(cluster, _Passo, valores, imagens, servicos, resolvedor)
+        self.feitos = 0
 
     # -------------------------------------------------- os trabalhos
 
-    def _trabalho(self, *args) -> str:
-        """O passo do `aplicar`, com o que ele imprime no `stderr`: o `stdout` e so o resultado."""
-        with contextlib.redirect_stdout(sys.stderr):
-            return self.pilha._trabalho(*args)
+    def _trabalho(self, imagem: str, comando: list[str], dono: tuple[int, int], memoria: list,
+                  redes: tuple[str, ...], recursos: dict, ambiente: dict[str, str]) -> str:
+        """Um `Job` com o endurecimento do `aplicar`, e com nome proprio (`loja-N`).
+
+        O nome nao e o dos passos do `aplicar` (`passo-N`), que um `Job` com o mesmo nome
+        apagava a meio. O `Secret` e o `Job` saem no fim, e com o `Job` o registo dele:
+        o do passo da credencial leva o criptograma. O que o `aplicar` imprime vai para
+        o `stderr`; o `stdout` e so o resultado.
+        """
+        aplicar, _, _ = _ferramentas()
+        self.feitos += 1
+        nome = f"loja-{self.feitos}"
+        objecto = aplicar.trabalho(nome, imagem, comando, self.pilha.resolvedor, dono, memoria, redes, recursos)
+        segredo = aplicar._segredo(f"{nome}-segredos", aplicar.segredos.conteudo(ambiente))
+        tirar = sorted({v for v in ambiente.values() if len(v) >= 8} | {
+            v for v in self.valores.values() if len(v) >= 8}, key=len, reverse=True)
+        try:
+            with contextlib.redirect_stdout(sys.stderr):
+                self.cluster.exigir("delete", "job", nome, "--ignore-not-found", "--cascade=foreground", "--wait=true")
+                self.cluster.aplicar([segredo, objecto])
+                return self.pilha._esperar(nome)
+        except aplicar.Falhou as erro:
+            saida = erro.saida
+            for valor in tirar:
+                saida = saida.replace(valor, "***")
+            raise Falha(f"{erro}\n{saida[-1500:]}") from None
+        finally:
+            for tipo, quem in (("secret", f"{nome}-segredos"), ("job", nome)):
+                saiu = self.cluster.tentar("delete", tipo, quem, "--ignore-not-found")
+                if saiu is None or saiu.returncode != 0:
+                    print(f"loja_staging: o {tipo} `{quem}` ficou no cluster: apague-o", file=sys.stderr)
 
     @staticmethod
     def _json(saida: str) -> dict:
@@ -712,14 +760,17 @@ class Loja:
 
         _, _, gerar = _ferramentas()
         pedidas = ["KAMBA_DB_NAME", *(ligacao.VARIAVEL_DA_SENHA[p] for p in ("batch", "identity", "app"))]
-        if args[:2] == ("--dentro", "semear"):
+        if args[1].startswith("semear"):
             pedidas += ["KAMBA_SECRET_COM_INTERNAL_TOKEN", VARIAVEL_DO_NUMERO, VARIAVEL_DA_CONTA_META]
         em_falta = [n for n in pedidas if not self.valores.get(n)]
         if em_falta:
             raise Recusa("faltam nos valores: " + ", ".join(em_falta))
         ambiente = {n: self.valores[n] for n in pedidas} | {
             "KAMBA_DB_HOST": ANFITRIAO_DA_BASE, "KAMBA_DB_PORT": "5432",
-            "KAMBA_ENV": AMBIENTE, VARIAVEL_DA_MARCA: MARCA,
+            # Os que o anfitriao leu e a primeira trava aceitou, e nao constantes: la
+            # dentro confere-se o que ele viu.
+            "KAMBA_ENV": self.valores.get("KAMBA_ENV", ""),
+            VARIAVEL_DA_MARCA: self.valores.get(VARIAVEL_DA_MARCA, ""),
         }
         fonte_deste = (RAIZ / "db" / "loja_staging.py").read_text(encoding="utf-8")
         ninguem = 65534
@@ -743,8 +794,15 @@ class Loja:
 
     # -------------------------------------------------- os comandos
 
-    def semear(self, espera: float) -> dict:
+    def semear(self, espera: float, activar: bool = True) -> dict:
         kid = kid_do_pepper(self.valores)
+        if not activar:
+            contagens = self.na_base("--dentro", "semear-sem-activar", "--kid", kid)
+            return {
+                "tenant_id": TENANT, "onboarding_id": CASO, "fase": FASE_ANTES_DE_ACTIVAR,
+                "linhas_guardadas": sum(contagens.values()), "contagens": contagens,
+                "seguinte": "a conta do KAM-278; depois, `semear`, que activa",
+            }
         self.na_base("--dentro", "semear", "--kid", kid)
         contagens = self.na_base("--dentro", "indice", "--espera", str(espera))
         return {
@@ -753,17 +811,18 @@ class Loja:
             "linhas_guardadas": sum(contagens.values()), "contagens": contagens,
         }
 
-    def credencial(self, env_file: Path | None, token: str | None) -> dict:
+    def credencial(self, env_file: Path | None, token: str | None, ensaio: bool) -> dict:
         if env_file is None:
             raise Recusa("a credencial pede o --env-file: e la que o criptograma fica")
-        if token is not None:
-            # Para o caso de um erro do passo repetir o valor: o `sem_valores` tira-o.
-            self.pilha.valores = {**self.valores, VARIAVEL_DO_TOKEN: token}
+        if (token is None) == (not ensaio):
+            raise Recusa("diga --token-stdin (o da Meta) ou --token-de-ensaio (ruido, que a Meta recusa)")
         feito = self.no_consumidor(CIFRAR, REF_DO_CANAL, TENANT, extra={VARIAVEL_DO_TOKEN: token or ""})
         if feito.get("criptograma"):
             guardar_criptograma(env_file, feito["criptograma"])
         return {
             "credencial": feito.get("origem"),
+            # O `verificar` so diz que o consumidor o abre; quem diz se serve e a Meta.
+            "da_meta": feito.get("origem") == "dado",
             "variavel": VARIAVEL_DO_CANAL,
             "seguinte": "o aplicar do KAM-272 entrega-a ao consumidor; depois, `verificar`",
         }
@@ -783,7 +842,14 @@ class Loja:
 
     def limpar(self, espera: int) -> dict:
         _, _, gerar = _ferramentas()
-        antes = self.na_base("--dentro", "pagaveis")
+        replicas = self.cluster.exigir("get", "deployment", "postgres", "--ignore-not-found",
+                                       "-o", "jsonpath={.spec.replicas}").strip()
+        if replicas == "0":
+            # Uma limpeza anterior parou a meio, depois de parar a base: sem ela nenhum
+            # pagamento se regista, e o que falta e acabar.
+            antes = {"pagaveis": 0, "contagens": {}}
+        else:
+            antes = self.na_base("--dentro", "pagaveis")
         if antes["pagaveis"]:
             raise Recusa(
                 f"{antes['pagaveis']} cobranca(s) da loja ainda se podem pagar (prazo mais "
@@ -794,7 +860,10 @@ class Loja:
         c.exigir("scale", "deployment", "--all", "--replicas=0")
         c.exigir("wait", "--for=delete", "pod", "-l", QUEM_MONTA, f"--timeout={espera}s", tempo=espera + 60)
         c.exigir("delete", "pvc", *VOLUMES, "--ignore-not-found", "--wait=true", tempo=espera + 60)
-        restam = volumes_que_restam(c)
+        # O PV sai depois do PVC: o provisionador apaga-o, e leva uns segundos.
+        fim = time.monotonic() + espera
+        while (restam := volumes_que_restam(c)) and time.monotonic() < fim:
+            time.sleep(2)
         if restam:
             raise Falha("os volumes nao sairam todos do cluster: " + ", ".join(restam))
         return {
@@ -868,9 +937,9 @@ def correr(opcoes: argparse.Namespace, cluster_de=None, entrada=None) -> dict:
         raise Recusa(str(erro)) from None
     loja = Loja(cluster, valores, imagens, servicos)
     if opcoes.comando == "semear":
-        return loja.semear(opcoes.espera)
+        return loja.semear(opcoes.espera, activar=not opcoes.sem_activar)
     if opcoes.comando == "credencial":
-        return loja.credencial(opcoes.env_file, token)
+        return loja.credencial(opcoes.env_file, token, opcoes.token_de_ensaio)
     if opcoes.comando == "verificar":
         return loja.verificar()
     if opcoes.comando == "contar":
@@ -890,9 +959,12 @@ def analisador() -> argparse.ArgumentParser:
     a.add_argument("--kid", default="", help=argparse.SUPPRESS)
     a.add_argument("--dentro", choices=PASSOS_DENTRO, default=None, help=argparse.SUPPRESS)
     sub = a.add_subparsers(dest="comando")
-    sub.add_parser("semear", help="a loja, o canal e o catalogo")
+    semear = sub.add_parser("semear", help="a loja, o canal e o catalogo")
+    semear.add_argument("--sem-activar", action="store_true",
+                        help="para antes do activar, para a conta do KAM-278 nascer antes (ADR-L013 (q))")
     cred = sub.add_parser("credencial", help="o criptograma do token do canal, no --env-file")
     cred.add_argument("--token-stdin", action="store_true", help="o token da Meta pela entrada")
+    cred.add_argument("--token-de-ensaio", action="store_true", help="ruido, so para medir a abertura")
     sub.add_parser("verificar", help="o consumidor abre a credencial")
     sub.add_parser("contar", help="as linhas da loja")
     limpa = sub.add_parser("limpar", help="destroi os volumes da base, da fila e do armazenamento")
@@ -904,6 +976,8 @@ def main(argv: list[str] | None = None, cluster_de=None, entrada=None) -> int:
     opcoes = analisador().parse_args(argv)
     try:
         if opcoes.dentro:
+            if "__file__" in globals():
+                raise Recusa("o passo de dentro nao se corre pelo ficheiro: use o comando no anfitriao")
             print(json.dumps(dentro(opcoes.dentro, opcoes.espera, opcoes.kid)))
             return 0
         if opcoes.comando is None or opcoes.kubeconfig is None or not opcoes.contexto:

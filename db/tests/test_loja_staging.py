@@ -63,12 +63,15 @@ def valores(**mudancas: str | None) -> dict[str, str]:
 class Falso(aplicar.Cluster):
     """Um cluster que regista o que lhe pedem. Os trabalhos devolvem `registo`."""
 
-    def __init__(self, ambiente: str = "staging", registo: str = "{}") -> None:
+    def __init__(self, ambiente: str = "staging", registo: str = "{}", falha: bool = False) -> None:
         self.pedidos: list[tuple[str, ...]] = []
         self.entradas: list[str] = []
         self.aplicados: list[dict] = []
         self.ambiente = ambiente
         self.registo = registo
+        self.falha = falha
+        self.replicas = ""
+        self.discos: list[list[dict]] = []
         self.espera = 1
         self.kubeconfig = Path("kubeconfig")
         self.contexto = "ensaio"
@@ -84,10 +87,14 @@ class Falso(aplicar.Cluster):
         elif args[:2] == ("get", "service"):
             saida = "192.0.2.53"
         elif args[:2] == ("get", "job"):
-            saida = json.dumps({"status": {"succeeded": 1}})
+            saida = json.dumps({"status": {"failed": 1} if self.falha else {"succeeded": 1}})
+        elif args[:2] == ("get", "deployment"):
+            saida = self.replicas
         elif args[0] in ("logs", "exec"):
             saida = self.registo
-        elif args[:2] in (("get", "pvc"), ("get", "pv")):
+        elif args[:2] == ("get", "pv"):
+            saida = json.dumps({"items": self.discos.pop(0) if self.discos else []})
+        elif args[:2] == ("get", "pvc"):
             saida = json.dumps({"items": []})
         return subprocess.CompletedProcess(args, 0, saida, "")
 
@@ -112,10 +119,11 @@ class Ensaio(unittest.TestCase):
         caminho.write_text("".join(f"{k}={v}\n" for k, v in valores(**mudancas).items()), encoding="utf-8")
         return caminho
 
-    def correr(self, *comando: str, env: Path | None = None, entrada: str = "") -> tuple[int, str, str]:
+    def correr(self, *comando: str, env: Path | None = None, entrada: str = "", espera: int = 600) -> tuple[int, str, str]:
         saida, erro = io.StringIO(), io.StringIO()
         argv = [
             "--kubeconfig", str(self.kubeconfig), "--contexto", "ensaio", "--imagens", str(self.imagens),
+            "--espera", str(espera),
             "--env-file", str(env or self.env_file()), *comando,
         ]
         with contextlib.redirect_stdout(saida), contextlib.redirect_stderr(erro):
@@ -191,13 +199,53 @@ class TestTravas(Ensaio):
         self.assertEqual(self.cluster.pedidos, [])
 
     def test_dentro_recusa_prod_e_dev_sem_abrir_ligacao(self) -> None:
-        dentro = valores() | {"KAMBA_DB_HOST": "postgres"}
+        dentro = valores() | {"KAMBA_DB_HOST": "postgres", "KUBERNETES_SERVICE_HOST": "192.0.2.1"}
         with mock.patch.object(ligacao, "ligar", side_effect=AssertionError("abriu uma ligacao")):
             for passo in loja.PASSOS_DENTRO:
                 for mudanca in ({"KAMBA_ENV": "prod"}, {"KAMBA_ENV": "dev"}, {loja.VARIAVEL_DA_MARCA: ""},
-                                {"KAMBA_DB_HOST": "base.de.outro.sitio"}):
+                                {"KAMBA_DB_HOST": "base.de.outro.sitio"}, {"KUBERNETES_SERVICE_HOST": ""}):
                     with self.subTest(passo=passo, mudanca=mudanca), self.assertRaises(loja.Recusa):
                         loja.dentro(passo, 1, KID, dentro | mudanca)
+
+    def test_o_passo_de_dentro_nao_e_uma_porta(self) -> None:
+        """Pelo ficheiro, numa imagem que o traga, recusa sem cluster e sem base (revisao, achado 1)."""
+        tudo = valores() | {"KAMBA_DB_HOST": "postgres", "KUBERNETES_SERVICE_HOST": "192.0.2.1"}
+        with (
+            mock.patch.object(ligacao, "ligar", side_effect=AssertionError("abriu uma ligacao")),
+            mock.patch.dict(os.environ, tudo),
+        ):
+            for passo in loja.PASSOS_DENTRO:
+                with self.subTest(passo=passo):
+                    erro = io.StringIO()
+                    with contextlib.redirect_stderr(erro), contextlib.redirect_stdout(io.StringIO()):
+                        codigo = loja.main(["--dentro", passo, "--kid", KID], cluster_de=lambda *_: self.cluster)
+                    self.assertEqual((codigo, "pelo ficheiro" in erro.getvalue()), (2, True))
+        self.assertEqual(self.cluster.pedidos, [])
+
+    def test_o_ambiente_de_dentro_e_o_que_o_anfitriao_leu(self) -> None:
+        self.cluster = Falso(registo=json.dumps({"platform.tenants": 1}))
+        self.assertEqual(self.correr("contar")[0], 0)
+        (segredo,) = [o for o in self.cluster.aplicados if o["kind"] == "Secret"]
+        texto = base64.b64decode(segredo["data"]["segredos.env"]).decode()
+        self.assertIn("KAMBA_ENV=staging", texto.replace("'", ""))
+        self.assertIn(f"{loja.VARIAVEL_DA_MARCA}={loja.MARCA}", texto.replace("'", ""))
+
+    def test_os_trabalhos_tem_nome_proprio_e_saem_no_fim(self) -> None:
+        self.cluster = Falso(registo=json.dumps({"platform.tenants": 1}))
+        self.assertEqual(self.correr("semear")[0], 0)
+        nomes = [o["metadata"]["name"] for o in self.trabalhos()]
+        self.assertEqual(nomes, ["loja-1", "loja-2"])
+        for nome in nomes:
+            self.assertIn(("delete", "job", nome, "--ignore-not-found"), self.cluster.pedidos)
+            self.assertIn(("delete", "secret", f"{nome}-segredos", "--ignore-not-found"), self.cluster.pedidos)
+
+    def test_semear_sem_activar(self) -> None:
+        self.cluster = Falso(registo=json.dumps({"platform.tenants": 1}))
+        codigo, saida, erro = self.correr("semear", "--sem-activar")
+        self.assertEqual(codigo, 0, erro)
+        (job,) = self.trabalhos()
+        self.assertIn("semear-sem-activar", job["spec"]["template"]["spec"]["containers"][0]["args"])
+        self.assertEqual(json.loads(saida)["fase"], loja.FASE_ANTES_DE_ACTIVAR)
 
     def test_a_limpeza_pede_a_palavra(self) -> None:
         codigo, _, erro = self.correr("limpar")
@@ -239,9 +287,28 @@ class TestCredencial(Ensaio):
         self.cluster = Falso(registo=json.dumps({"criptograma": None, "origem": "ja_abria"}))
         env = self.env_file()
         antes = env.read_bytes()
-        codigo, saida, _ = self.correr("credencial", env=env)
+        codigo, saida, _ = self.correr("credencial", "--token-de-ensaio", env=env)
         self.assertEqual((codigo, json.loads(saida)["credencial"]), (0, "ja_abria"))
         self.assertEqual(env.read_bytes(), antes)
+
+    def test_o_ruido_e_pedido_por_extenso(self) -> None:
+        """Sem `--token-de-ensaio`, nada de ruido que o `verificar` daria como aberto (achado 8)."""
+        for extra, entrada in (((), ""), (("--token-stdin", "--token-de-ensaio"), EM_CLARO)):
+            with self.subTest(extra=extra):
+                self.cluster = Falso(registo=json.dumps({"criptograma": "x", "origem": "ensaio"}))
+                codigo, _, erro = self.correr("credencial", *extra, entrada=entrada)
+                self.assertEqual((codigo, "--token-de-ensaio" in erro), (2, True))
+                self.assertEqual(self.trabalhos(), [])
+        self.cluster = Falso(registo=json.dumps({"criptograma": "x", "origem": "ensaio"}))
+        codigo, saida, _ = self.correr("credencial", "--token-de-ensaio")
+        self.assertEqual((codigo, json.loads(saida)["da_meta"]), (0, False))
+
+    def test_um_passo_que_falha_nao_repete_o_token(self) -> None:
+        self.cluster = Falso(registo=f"Error: falhou com {EM_CLARO} no meio", falha=True)
+        codigo, saida, erro = self.correr("credencial", "--token-stdin", entrada=EM_CLARO)
+        self.assertEqual(codigo, 1)
+        self.assertNotIn(EM_CLARO, saida + erro)
+        self.assertIn("***", erro)
 
     def test_entrada_vazia_recusa_antes_do_trabalho(self) -> None:
         codigo, _, erro = self.correr("credencial", "--token-stdin", entrada="\n")
@@ -285,10 +352,28 @@ class TestLimpar(Ensaio):
 
     def test_destroi_os_volumes_e_confere_que_sairam(self) -> None:
         self.cluster = Falso(registo=json.dumps({"pagaveis": 0, "contagens": {"platform.tenants": 1}}))
-        codigo, saida, erro = self.correr("limpar", "--destruir-volumes")
+        retido = {"metadata": {"name": "pvc-x"}, "status": {"phase": "Released"},
+                  "spec": {"claimRef": {"namespace": "kamba-staging", "name": "postgres-data"}}}
+        # O PV ainda la esta na primeira leitura, e sai na segunda: o provisionador demora.
+        self.cluster.discos = [[retido]]
+        codigo, saida, erro = self.correr("limpar", "--destruir-volumes", espera=30)
         self.assertEqual(codigo, 0, erro)
-        self.assertIn(("delete", "pvc", *loja.VOLUMES, "--ignore-not-found", "--wait=true"), self.cluster.pedidos)
+        pedidos = [p for p in self.cluster.pedidos if p[0] in ("delete", "scale", "wait")
+                   and p[1] not in ("job", "secret")]
+        self.assertEqual(pedidos, [
+            ("delete", "configmap", "base-preparada", "--ignore-not-found"),
+            ("scale", "deployment", "--all", "--replicas=0"),
+            ("wait", "--for=delete", "pod", "-l", loja.QUEM_MONTA, "--timeout=30s"),
+            ("delete", "pvc", *loja.VOLUMES, "--ignore-not-found", "--wait=true"),
+        ])
         self.assertEqual(json.loads(saida)["volumes_destruidos"], list(loja.VOLUMES))
+
+    def test_uma_limpeza_a_meio_acaba_sem_a_base(self) -> None:
+        self.cluster = Falso(registo=json.dumps({"pagaveis": 1, "contagens": {}}))
+        self.cluster.replicas = "0"
+        codigo, _, erro = self.correr("limpar", "--destruir-volumes")
+        self.assertEqual(codigo, 0, erro)
+        self.assertEqual(self.trabalhos(), [])
 
     def test_um_disco_retido_e_falha(self) -> None:
         self.cluster = Falso(registo=json.dumps({"pagaveis": 0, "contagens": {}}))
@@ -302,7 +387,7 @@ class TestLimpar(Ensaio):
             return original(*args, **opcoes)
 
         self.cluster.correr = com_disco
-        codigo, _, erro = self.correr("limpar", "--destruir-volumes")
+        codigo, _, erro = self.correr("limpar", "--destruir-volumes", espera=1)
         self.assertEqual((codigo, "pv/pvc-x" in erro), (1, True))
 
 
@@ -331,6 +416,13 @@ class TestValores(unittest.TestCase):
         politica = kamba_yaml.load_file(RAIZ / "policy" / "categorias" / "politica.yaml")
         texto = json.dumps(politica)
         self.assertIn(f'"id": "{loja.CATEGORIA}", "decisao": "permitida"', texto)
+
+    def test_os_estados_pagaveis_sao_os_da_base(self) -> None:
+        """Os activos da revisao `0029`, e a `expirada`, que o pagamento tardio paga (achado 4)."""
+        texto = (RAIZ / "db/migrations/versions/0029_ledger_de_pagamentos.py").read_text(encoding="utf-8")
+        bloco = texto.split("ESTADOS_ACTIVOS = (", 1)[1].split(")", 1)[0]
+        activos = set(re.findall(r"'([a-z_]+)'", bloco))
+        self.assertEqual(set(loja.ESTADOS_PAGAVEIS), activos | {"expirada"})
 
     def test_so_ofertas_garantidas(self) -> None:
         self.assertEqual(loja.STOCK_MODO, "garantido")
@@ -406,6 +498,33 @@ class TestBase(ComBase):
             self.assertEqual(
                 self._ler("SELECT platform.ten_tecto(%s, %s)", (loja.TENANT, limite)), [[loja.LIMITES[limite]]]
             )
+
+    def test_a_conta_do_kam_278_nasce_antes_da_activacao_sem_sinal(self) -> None:
+        """ADR-L013 (q), opcao A: a loja para em `aguarda_teste`, a conta nasce, e depois activa."""
+        loja.semear_base(self.como, KID, NUMERO, CONTA_META, activar=False)
+        estado = ("SELECT t.estado, c.fase FROM platform.tenants t JOIN platform.onboarding_case c "
+                  "ON c.tenant_id = t.id WHERE t.id = %s")
+        (antes,) = self._ler(estado, (loja.TENANT,))
+        self.assertNotEqual(antes[0], "ativo")
+        self.assertEqual(antes[1], loja.FASE_ANTES_DE_ACTIVAR)
+        with self.como("batch") as c:
+            c.execute(
+                "INSERT INTO platform.payment_accounts (id, beneficiary_kind, tenant_id, provider, webhook_token, "
+                " liquidacao_destino, estado) VALUES (%s, 'pme', %s, 'manual', gen_random_uuid()::text, "
+                " 'conta_pme_fora_plataforma', 'ativo')",
+                (str(uuid.uuid4()), loja.TENANT),
+            )
+        self.semear()
+        self.assertEqual(self._ler(estado, (loja.TENANT,))[0][0], "ativo")
+        self.assertEqual(self._ler("SELECT count(*) FROM platform.ts_signal WHERE tenant_id = %s", (loja.TENANT,)),
+                         [[0]])
+        # O controlo: depois da activacao, mudar para onde vai o dinheiro e um sinal.
+        self.cursor.execute(
+            "UPDATE platform.payment_accounts SET manual_instrucoes = 'outra conta' WHERE tenant_id = %s",
+            (loja.TENANT,),
+        )
+        self.assertEqual(self._ler("SELECT count(*) FROM platform.ts_signal WHERE tenant_id = %s", (loja.TENANT,)),
+                         [[1]])
 
     def test_as_atestacoes_vao_marcadas_e_so_a_categoria_e_humana(self) -> None:
         self.semear()

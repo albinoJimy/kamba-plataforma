@@ -4220,12 +4220,12 @@ e as acções no servidor pedem autorização. O comando é o `../db/loja_stagin
 
 | # | Critério | Estado | Evidência |
 |---|---|---|---|
-| 1 | A semente de `dev` não muda de âmbito | **satisfeito** | Comando novo; o `git diff` da `publico/main` para o `../db/semente_dev.py` e o ensaio dele sai vazio, e os 21 ensaios dele passam na mesma corrida (56, OK) |
-| 2 | Recusa `prod` e `dev` antes de abrir ligação, e nomeia o ambiente | **satisfeito** | `TestTravas`: um ensaio por ambiente e por trava, zero pedidos ao cluster na primeira, só a pergunta do ambiente na segunda, e nenhum `ligar` dentro. Mutação: sem a primeira trava, 14 falhas; sem a segunda, 3; sem a de dentro, 16 |
+| 1 | A semente de `dev` não muda de âmbito | **satisfeito** | Comando novo; o `git diff` da `publico/main` para o `../db/semente_dev.py` e o ensaio dele sai vazio, e os 25 ensaios dele passam na mesma corrida (65, OK) |
+| 2 | Recusa `prod` e `dev` antes de abrir ligação, e nomeia o ambiente | **satisfeito** | `TestTravas`: um ensaio por ambiente e por trava, zero pedidos ao cluster na primeira, só a pergunta do ambiente na segunda, e nenhum `ligar` dentro; o passo de dentro recusa pelo ficheiro e fora de um Pod. Mutação: sem a primeira trava, 14 falhas; sem a segunda, 3; sem a de dentro, 25 |
 | 3 | Sem as decisões (a) e (b), não corre; atestações aprovadas e marcadas | **satisfeito** | As duas estão decididas (`../docs/adr/ADR-L013-ambiente-de-validacao.md` §4.1: (a) B, (b) A). Sem a marca da (b4), recusa e nomeia a variável. As atestações levam o actor e a evidência da linha (a), e a única de origem humana é a da categoria, do fundador (`test_as_atestacoes_vao_marcadas_e_so_a_categoria_e_humana`) |
-| 4 | Tudo semeado, idempotente, índice pelo caminho real | **parcial** | A base: duas corridas deixam as mesmas linhas, com o `ctid` (`test_duas_corridas_deixam_as_mesmas_linhas`), e o stock só se declara ou sobe. **Por medir:** a oferta publicada e o índice, que pedem o *screening* real e o modelo; sem chave o produto fica `condicional` e o comando pára, como deve. Credor: as chaves do fundador (Anthropic) e a corrida no nó |
+| 4 | Tudo semeado, idempotente, índice pelo caminho real | **parcial** | A base: duas corridas deixam as mesmas linhas, com o `ctid` (`test_duas_corridas_deixam_as_mesmas_linhas`), e o stock só se declara ou sobe; com `--sem-activar` a loja pára antes do `activar`, para a conta do KAM-278 nascer antes, sem sinal (linha (q)). **Por medir:** a oferta publicada e o índice, que pedem o *screening* real e o modelo; sem chave o produto fica `condicional` e o comando pára, como deve. Credor: as chaves do fundador (Anthropic) e a corrida no nó |
 | 5 | Só ofertas sem confirmação do dono | **satisfeito** | As três ofertas são `garantido`; a confirmação do dono nasce só do `stock_modo` `confirmar_dono` (`../services/com/src/orders/cart.ts`), e o comando recusa uma oferta com outro modo |
-| 6 | A credencial cifra-se, chega ao consumidor, e o *token* não sai | **parcial** | A variável com a instância fixa está no *compose* de `staging` e não no de `prod`; o *token* não aparece no `stdout`, no `stderr`, no `Job` nem no ficheiro, só no `Secret` transitório, que se apaga (`TestCredencial`). **Por medir:** a abertura pelo `clienteDaGraphPorCanal` **no cluster** (`verificar`). Credor: a corrida no nó, e as chaves do fundador (Meta) para o *token* verdadeiro |
+| 6 | A credencial cifra-se, chega ao consumidor, e o *token* não sai | **parcial** | A variável com a instância fixa está no *compose* de `staging` e não no de `prod`; o *token* não aparece no `stdout`, no `stderr`, no `Job` nem no ficheiro, só no `Secret` transitório, que se apaga com o `Job` e o registo dele, e um passo que falha sai redigido; ruído em vez do *token* só por extenso (`TestCredencial`). **Por medir:** a abertura pelo `clienteDaGraphPorCanal` **no cluster** (`verificar`). Credor: a corrida no nó, e as chaves do fundador (Meta) para o *token* verdadeiro |
 | 7 | O passo da Meta, escrito e medido | **parcial** | Escrito por extenso e sem identificadores na evidência, §5. O *challenge* e os dois POST ficam por medir. Credor: chaves do fundador (Meta) |
 | 8 | Uma mensagem de um telemóvel registado | **não satisfeito** | Sem app. Credor: chaves do fundador (Meta) |
 | 9 | Dados pessoais, contagens e limpeza | **parcial** | O comando não recebe telefone nenhum, e a saída leva identificadores internos e contagens (`linhas_guardadas`). A limpeza destrói os volumes da base, da fila e do armazenamento, e recusa com uma referência pagável (`TestLimpar`, `test_pagaveis_conta_o_prazo_e_a_folga`). **Por medir:** a destruição no nó |
@@ -4245,8 +4245,14 @@ e as acções no servidor pedem autorização. O comando é o `../db/loja_stagin
   pode ser anterior; o *token* entra pela entrada; o `limpar` é a destruição dos volumes da linha (b3), porque
   nenhuma linha da loja se apaga pelos papéis do produto (três tabelas só de acréscimo, e nenhum `DELETE` nas outras);
   a folga da referência é de 2 h, *proposta*; a loja não tem conta de pagamento nem confirmador, que são do KAM-278.
-- **Para a coordenação:** a ordem da linha (q) — a conta antes da activação — pede que o KAM-278 a acrescente a este
-  comando antes do `activar`, e que a loja nasça depois de um `limpar` (evidência, §7).
+- **Para a coordenação:** a ordem da linha (q) — a conta antes da activação — fica possível com
+  `semear --sem-activar`, a conta do KAM-278, e `semear`; o bloco do KAM-278 pode dizê-lo (evidência, §7).
+
+#### Revisão adversarial
+
+Uma, por agente independente, sobre a `dc3c19c5`: dois P2 e sete P3, nenhum P1, todos corrigidos numa passagem com
+ensaio. Os dois P2: o passo de dentro aceite pelo ficheiro, com uma só trava, em qualquer imagem da base; e a limpeza,
+que falhava com o PV ainda a sair. A lista está na evidência, §8.
 
 ### Handoff para Claude Code
 
