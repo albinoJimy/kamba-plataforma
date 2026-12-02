@@ -395,6 +395,12 @@ services:
       KAMBA_CONSUMIDOR_IDENTITY_DB_URL: ${KAMBA_CONSUMIDOR_IDENTITY_DB_URL:?o deploy passa a cadeia de ligacao do kamba_identity}
       KAMBA_SECRET_KEK_TOKEN_CLIENTE: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE:?o cofre entrega a KEK dos tokens de cliente}
       KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR:-}
+      # KAM-276: o *token* do canal da loja de ensaio, cifrado com a KEK acima. A
+      # `token_ref` desse canal e `meta_client_token/STAGING`, e o nome da
+      # variavel deriva dela: por isso a instancia e fixa. Escreve-o no ficheiro
+      # de valores o `db/loja_staging.py credencial`. Vazia, o envio desse canal
+      # sai `sem_credencial`. O compose de `prod` nao a tem.
+      KAMBA_SECRET_META_CLIENT_TOKEN__STAGING: ${KAMBA_SECRET_META_CLIENT_TOKEN__STAGING:-}
       KAMBA_SECRET_KEK_CONTACT_DEK: ${KAMBA_SECRET_KEK_CONTACT_DEK:?o cofre entrega a KEK das DEK de contacto}
       KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR: ${KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR:-}
       # KAM-246: o consumidor le a arte do STO (`head` e `get`, classe `arte`)
