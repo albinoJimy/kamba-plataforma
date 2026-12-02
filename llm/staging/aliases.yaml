@@ -1,0 +1,103 @@
+# Aliases de modelo de `staging` — KAM-275, linha (j) do ADR-L013.
+#
+# **Nao e o `llm/aliases.yaml`, e nao o substitui.** O *compose* de `prod` monta o
+# `llm/litellm.config.yaml`, gerado daquele: mudar o modelo de `staging` la era
+# mudar o de `prod`. Este ficheiro e o de `staging`, passa pelo mesmo gerador e
+# pelo mesmo *lint* (`python -m llm_config --root . check` le os dois), tem
+# `versao` e *lock* proprios (`llm/staging/aliases.lock`), e o AGR le-o pela
+# `KAMBA_LLM_DIR` montada no *compose* de `staging`. Um ensaio
+# (`tools/compose_prod/tests/test_staging.py`) recusa que o *compose* de `prod` o
+# monte ou o nomeie.
+#
+# **Um so fornecedor**, e o gerador recusa um segundo: o LiteLLM deste ambiente
+# arranca com a chave de um fornecedor e nao pede as outras duas (criterio 3 do
+# KAM-275). Por isso o `kamba-chat` tem aqui uma linha so, sem *fallback*.
+#
+# **So o `screening-nano` e usado nesta onda** (ADR-L013 §7): o Vendedor nao
+# recebe o modelo, o `kamba-embed` esta fora pela ADR-L012, a visao esta fora
+# pela linha (i), e o classificador de guarda ninguem o constroi. Os outros cinco
+# ficam `declarada`, com o credor que ja tinham no `llm/aliases.yaml`.
+#
+# **O fornecedor e o modelo sao do fundador** (KAM-275, criterio 1). Ate ele
+# responder, o `screening-nano` fica `por_decidir` aqui tambem, e o fornecedor
+# e o que o `llm/aliases.yaml` ja punha a frente deste papel.
+
+version: 1
+versao: "1.0.0"
+
+router_settings:
+  num_retries: 1
+  allowed_fails: 3
+  cooldown_time: 30
+
+aliases:
+  - nome: kamba-router
+    papel: router
+    timeout: 8
+    max_tokens: 16
+    estado: declarada
+    credor: KAM-040
+    razao: >-
+      Nao usado na primeira onda. O mesmo papel e tecto do llm/aliases.yaml.
+  - nome: kamba-chat
+    papel: chat
+    timeout: 20
+    max_tokens: 512
+    estado: declarada
+    credor: KAM-040
+    razao: >-
+      Nao usado na primeira onda (o Vendedor nao recebe o modelo). Sem o
+      fallback de prod: aqui ha um so fornecedor.
+  - nome: kamba-vision
+    papel: vision
+    timeout: 20
+    max_tokens: 512
+    estado: declarada
+    credor: KAM-033
+    razao: >-
+      Fora da primeira onda (linha (i) do ADR-L013).
+  - nome: kamba-embed
+    papel: embed
+    timeout: 20
+    estado: declarada
+    credor: KAM-063
+    razao: >-
+      Fora: a pesquisa e lexical no Piloto (ADR-L012).
+  - nome: screening-nano
+    papel: screening
+    timeout: 5
+    max_tokens: 32
+    estado: declarada
+    credor: KAM-275
+    razao: >-
+      O classificador do screening do catalogo, o unico papel que a primeira
+      onda chama, pela rota POST /internal/screening do AGR, com a finalidade
+      classificacao_de_catalogo e a chave virtual do screening (KAM-250).
+      O modelo e do fundador (KAM-275).
+
+fornecedores:
+  - alias: kamba-router
+    ordem: 1
+    fornecedor: anthropic
+    modelo: por_decidir
+    credor: KAM-040
+  - alias: kamba-chat
+    ordem: 1
+    fornecedor: anthropic
+    modelo: por_decidir
+    credor: KAM-040
+  - alias: kamba-vision
+    ordem: 1
+    fornecedor: anthropic
+    modelo: por_decidir
+    credor: KAM-033
+  - alias: kamba-embed
+    ordem: 1
+    fornecedor: anthropic
+    modelo: por_decidir
+    credor: KAM-063
+  - alias: screening-nano
+    ordem: 1
+    fornecedor: anthropic
+    modelo: por_decidir
+    credor: KAM-275

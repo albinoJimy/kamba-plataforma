@@ -42,7 +42,7 @@ from kamba_agr.llm import destinos as destinos_mod
 from kamba_agr.llm import precos as precos_mod
 from kamba_agr.llm import screening
 from kamba_agr.llm.cliente import ClienteDeLlm
-from kamba_agr.llm.erros import RESULTADO_DESTINO, RESULTADO_OK, DestinoNegado
+from kamba_agr.llm.erros import RESULTADO_BUDGET, RESULTADO_DESTINO, RESULTADO_OK, DestinoNegado
 from kamba_core.destinos import (
     FINALIDADE_CLASSIFICACAO,
     FINALIDADE_CONDICOES,
@@ -255,6 +255,76 @@ class TestComODestinoAutorizado(unittest.TestCase):
             {"outcome": "classificado", "conteudo": '{"decisao":"permitida","confianca":0.9}'},
         )
         self.assertEqual(len(lig.linhas()), 1)
+
+
+class TestOTectoDoScreening(unittest.TestCase):
+    """O tecto morde (KAM-275, criterio 6): o orcamento da chave do screening esgotado.
+
+    O proxy recusa com o 422 `budget_exceeded` **antes** de chamar o fornecedor
+    (medido na imagem fixada: `docs/evidencia/KAM-030-litellm.md` §4 e
+    `docs/evidencia/KAM-247.md`); aqui o transporte faz de proxy, e nada se gasta.
+    A rota responde 503 com o `budget_exhausted`, que o `classificadorPeloAgr` le
+    como indisponivel e o `screen` como `condicional` (os ensaios do TypeScript).
+
+    Canario: `test_o_controlo_com_orcamento_classifica`, o mesmo pedido com o
+    proxy a responder 200. Sem ele, uma rota que devolvesse sempre 503 passava.
+    """
+
+    ORCAMENTO = {"error": {"message": "Budget has been exceeded! Key=plataforma-screening",
+                           "type": "budget_exceeded", "code": "422"}}
+
+    def _pedir(self, *respostas: tuple[int, Any, dict[str, str]]) -> tuple[int, bytes, _Transporte, _Ligacao]:
+        transporte = _Transporte(*respostas)
+        cliente, lig, _ = _cliente(transporte)
+        estado, _, corpo = _pedir(_app(screening.ClassificadorDeScreening(cliente, ALIAS)), _corpo_valido())
+        return estado, corpo, transporte, lig
+
+    def test_a_rota_responde_503_com_o_orcamento_esgotado(self) -> None:
+        estado, corpo, transporte, _ = self._pedir((422, self.ORCAMENTO, {}))
+        self.assertEqual(estado, 503)
+        self.assertEqual(json.loads(corpo), {"outcome": RESULTADO_BUDGET})
+        self.assertEqual(len(transporte.chamadas), 1, "uma recusa do proxy nao se repete")
+
+    def test_a_recusa_grava_a_linha_sem_custo_nem_conteudo(self) -> None:
+        _, _, _, lig = self._pedir((422, self.ORCAMENTO, {}))
+        (linha,) = lig.linhas()
+        self.assertEqual(linha["papel"], "screening")
+        self.assertEqual(linha["resultado"], RESULTADO_BUDGET)
+        self.assertIsNone(linha["custo_usd"])
+        self.assertNotIn("camisola", json.dumps(linha, default=str))
+
+    def test_o_controlo_com_orcamento_classifica(self) -> None:
+        estado, corpo, _, lig = self._pedir((200, _resposta_do_modelo(), {}))
+        self.assertEqual(estado, 200)
+        self.assertEqual(json.loads(corpo)["outcome"], "classificado")
+        self.assertEqual(lig.linhas()[0]["resultado"], RESULTADO_OK)
+
+
+class TestOsAliasesDeStaging(unittest.TestCase):
+    """O AGR de `staging` le `llm/staging/` pela `KAMBA_LLM_DIR` (KAM-275).
+
+    As duas premissas do `TENTATIVAS` valem tambem ali: o `screening-nano` tem um
+    fornecedor so e o `num_retries` e 1. E o fornecedor e um so em todo o
+    ficheiro, que e o que deixa o LiteLLM de `staging` arrancar com uma chave.
+    """
+
+    PASTA = RAIZ / "llm" / "staging"
+
+    def test_le_os_cinco_papeis(self) -> None:
+        self.assertEqual(set(aliases_mod.ler(self.PASTA)), set(aliases_mod.PAPEIS))
+
+    def test_o_screening_tem_um_fornecedor_e_o_tecto_de_prod(self) -> None:
+        alias = aliases_mod.ler(self.PASTA)["screening"]
+        self.assertEqual(len(alias.fornecedores), 1)
+        self.assertEqual((alias.timeout, alias.max_tokens), (REAIS["screening"].timeout, REAIS["screening"].max_tokens))
+        self.assertEqual(load_file(self.PASTA / "aliases.yaml")["router_settings"]["num_retries"], 1)
+
+    def test_um_so_fornecedor_em_todos_os_papeis(self) -> None:
+        fornecedores = {f for a in aliases_mod.ler(self.PASTA).values() for f in a.fornecedores}
+        self.assertEqual(len(fornecedores), 1)
+
+    def test_os_precos_leem_se(self) -> None:
+        self.assertTrue(precos_mod.carregar(self.PASTA))
 
 
 class TestOCorpoExtraEFechado(unittest.TestCase):
