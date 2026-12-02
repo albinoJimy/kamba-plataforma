@@ -82,17 +82,17 @@ faz. O critério do `git diff` está nos blocos do KAM-270, 271, 272 (posto por 
 | # | Regra de hoje, e onde se impõe | O que muda aqui | Decide | Executa | Prova de recusa em `prod` | Decisão |
 |---|---|---|---|---|---|---|
 | **(a)** | A loja só chega a `ativo` com os seis *gates*, K1, categoria decidida e aceite ([`../../db/migrations/versions/0058_eventos_do_tenant.py`](../../db/migrations/versions/0058_eventos_do_tenant.py), `aprovacao_em_falta`). Quem os escreve sem o percurso é a semente, que só corre em `dev` ([`../../db/semente_dev.py`](../../db/semente_dev.py), linha 159) | Um comando próprio de `staging` escreve as atestações de **uma** loja fictícia | Fundador | KAM-276 | **por fazer (KAM-276):** o comando recusa `prod` e `dev` antes de abrir ligação, com um ensaio por ambiente, e com **duas** travas independentes, como a semente (linhas 159 e 168): a variável do ambiente e outra coisa que a variável não diga. A base não sabe em que ambiente está | **B** |
-| **(b)** | `staging` tem dados sintéticos ([`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §6, linha 225; `dados.classe` em [`../../infra/envs/staging/env.yaml`](../../infra/envs/staging/env.yaml), linha 19) | Entram os dados pessoais de quem testa: telefone, identificador da Meta e conversa | Fundador | KAM-276, KAM-281 | **recusa**, só para a classe: `dados.classe: real` em `prod` sai do *gate* 2 com `real-sem-d1` e `real-sem-apd-ref` (§8, M1). **por fazer (KAM-274 e KAM-276):** a excepção de quem testa, que fica em `synthetic`, é recusada em `prod` pelo arranque e pelo comando | **A**, com excepção |
+| **(b)** | `staging` tem dados sintéticos ([`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §6, linha 225; `dados.classe` em [`../../infra/envs/staging/env.yaml`](../../infra/envs/staging/env.yaml), linha 19) | Entram os dados pessoais de quem testa: telefone, identificador da Meta e conversa | Fundador | KAM-276, KAM-281 | **recusa**, só para a classe: `dados.classe: real` em `prod` sai do *gate* 2 com `real-sem-d1` e `real-sem-apd-ref` (§8, M1). **recusa, no arranque do AGR (KAM-274):** a marca `KAMBA_DADOS_DA_LOJA` presente em `prod`. **por fazer (KAM-276):** o comando que cria a loja recusa o mesmo | **A**, com excepção |
 | **(c)** | O segredo chega por ficheiro em `tmpfs` e *lançador* em `prod` ([ADR-L002](ADR-L002-injeccao-de-segredos.md) §8), e pelo `environment:` no *compose* de `staging`. O cofre é o Doppler | O cluster não tem *compose*: o segredo entra por um objecto do cluster | Fundador | KAM-272, KAM-275 | **por fazer (KAM-272):** um ensaio em que o *compose* de `prod` não aceita o objecto do cluster. O que existe toca ao lado: o cofre fora do Doppler em `prod` sai com `cofre-divergente-do-projecto` (§8, M6), e o `compose_prod inspeccao` (*gate* 6, não corrido aqui) falha se um valor ficar no `environment:` de `prod` | **B** |
 | **(d)** | `staging` é uma máquina de 4 vCPU e 16 GB (doc 09 §4.4, linha 183, e §6, linha 226; `compute.forma` na linha 29 do `env.yaml`) | Três ou mais servidores, com a pilha a somar mais do que 16 GB | Fundador | KAM-271 | **detecta:** mudar a forma de `prod` sem a matriz sai com `matriz-divergente` (§8, M8) | **B agora, A com os servidores** (em bloco) |
-| **(e)** | Há **uma** lista de saídas, a de `prod`, e o *compose* de `staging` monta a mesma ([`../../infra/compose/docker-compose.staging.yml`](../../infra/compose/docker-compose.staging.yml), linhas 121 a 124) | `staging` ganha uma lista própria, com o FQDN da *sandbox* e sem o que não usa | Fundador | KAM-278, KAM-272 | **recusa:** o FQDN da *sandbox* na lista de `prod` sai do *gate* 2 com `allowlist-sem-dono` (§8, M4) | **A** (em bloco) |
+| **(e)** | Há **uma** lista de saídas, a de `prod`, e o *compose* de `staging` monta a mesma ([`../../infra/compose/docker-compose.staging.yml`](../../infra/compose/docker-compose.staging.yml), linhas 144 a 147) | `staging` ganha uma lista própria, com o FQDN da *sandbox* e sem o que não usa | Fundador | KAM-278, KAM-272 | **recusa:** o FQDN da *sandbox* na lista de `prod` sai do *gate* 2 com `allowlist-sem-dono` (§8, M4) | **A** (em bloco) |
 | **(f)** | O proxy de saída aplica uma lista única a todos os serviços que o alcançam ([`../../tools/compose_prod/envoy.py`](../../tools/compose_prod/envoy.py)) | Nada, a não ser que o fundador queira a lista por serviço | Fundador | KAM-272 | Não precisa: é um aperto e não um afrouxamento. O Envoy de `prod` não muda | **A** (em bloco) |
 | **(g)** | `prod` tem pgBackRest fora do *host*, WAL, PITR e restauro mensal (doc 09 §8, linhas 277 a 283; [`../../infra/backup/cobertura.yaml`](../../infra/backup/cobertura.yaml)) | `staging` não tem backups | Fundador | KAM-271, KAM-281 | **detecta:** mudar o PITR de `prod` de um só lado sai com `pitr-divergente` (§8, M11). Nada em `infra/backup/` muda nesta onda | **A** (em bloco) |
-| **(h)** | Um destino de LLM só se autoriza com `apd_ref`, contrato, retenção zero, não-treino e janela ([`../../db/migrations/versions/0036_destinos_de_transferencia.py`](../../db/migrations/versions/0036_destinos_de_transferencia.py), linhas 324 a 343; [`../../libs/py-core/src/kamba_core/destinos/porta.py`](../../libs/py-core/src/kamba_core/destinos/porta.py)), nos três ambientes | Um destino, para `classificacao_de_catalogo` e mais nenhuma finalidade | Fundador (ADR-008) | KAM-274 | **por fazer (KAM-274):** em `prod` a opção presente recusa o arranque. O precedente é o `ConfiguracaoDeProdInvalida` do [`../../libs/py-core/src/kamba_core/destinos/golive.py`](../../libs/py-core/src/kamba_core/destinos/golive.py) | **Só a finalidade de catálogo** (em bloco); a forma vai pelo KAM-274 |
-| **(i)** | Fora de `prod` só entram fotos declaradas sintéticas ([`../../libs/py-core/src/kamba_core/catalogo/pipeline.py`](../../libs/py-core/src/kamba_core/catalogo/pipeline.py), linha 676) | Entrariam fotos que não são sintéticas | Fundador | KAM-274 | **por fazer (KAM-274):** a mesma recusa de arranque da (h) | **Fora da primeira onda** (em bloco) |
-| **(j)** | Os *aliases*, os preços e a configuração do LiteLLM são os de `prod`. O *compose* de `staging` pede três chaves de fornecedor (linhas 1084 e 1104 a 1106), e o AGR traz os *aliases* e os preços **dentro da imagem** ([`../../services/agr/Dockerfile`](../../services/agr/Dockerfile), linha 77) | Ficheiros próprios de `staging`, montados com a `KAMBA_LLM_DIR` e sem outra imagem, com um só fornecedor e só os *aliases* da onda. O preço do modelo também é próprio | Fundador (fornecedor e tecto) | KAM-275 | **diff**, e só de dois dos três ficheiros: o `llm/precos.yaml` não está no critério. **por fazer (KAM-275):** um ensaio em que o *compose* de `prod` não monta nenhum dos ficheiros de `staging` | **Sim** (em bloco) |
+| **(h)** | Um destino de LLM só se autoriza com `apd_ref`, contrato, retenção zero, não-treino e janela ([`../../db/migrations/versions/0036_destinos_de_transferencia.py`](../../db/migrations/versions/0036_destinos_de_transferencia.py), linhas 324 a 343; [`../../libs/py-core/src/kamba_core/destinos/porta.py`](../../libs/py-core/src/kamba_core/destinos/porta.py)), nos três ambientes | Um destino, para `classificacao_de_catalogo` e mais nenhuma finalidade | Fundador (ADR-008) | KAM-274 | **recusa** (KAM-274): em `prod` a opção ou a marca presentes, com qualquer valor, recusam o arranque do AGR ([`../../libs/py-core/src/kamba_core/destinos/validacao.py`](../../libs/py-core/src/kamba_core/destinos/validacao.py); ensaio em [`../../services/agr/tests/test_arranque_validacao.py`](../../services/agr/tests/test_arranque_validacao.py)) | **Só a finalidade de catálogo** (em bloco). **A forma: A**, a linha `pendente` da loja com a opção e a marca (fundador, 2026-12-01, §5) |
+| **(i)** | Fora de `prod` só entram fotos declaradas sintéticas ([`../../libs/py-core/src/kamba_core/catalogo/pipeline.py`](../../libs/py-core/src/kamba_core/catalogo/pipeline.py), linha 676) | Entrariam fotos que não são sintéticas | Fundador | a segunda onda | **por fazer:** a opção não existe. O KAM-274 não a construiu (fundador, 2026-12-01) | **Fora da primeira onda** (em bloco) |
+| **(j)** | Os *aliases*, os preços e a configuração do LiteLLM são os de `prod`. O *compose* de `staging` pede três chaves de fornecedor (linhas 1136 e 1156 a 1158), e o AGR traz os *aliases* e os preços **dentro da imagem** ([`../../services/agr/Dockerfile`](../../services/agr/Dockerfile), linha 77) | Ficheiros próprios de `staging`, montados com a `KAMBA_LLM_DIR` e sem outra imagem, com um só fornecedor e só os *aliases* da onda. O preço do modelo também é próprio | Fundador (fornecedor e tecto) | KAM-275 | **diff**, e só de dois dos três ficheiros: o `llm/precos.yaml` não está no critério. **por fazer (KAM-275):** um ensaio em que o *compose* de `prod` não monta nenhum dos ficheiros de `staging` | **Sim** (em bloco) |
 | **(k)** | *Compose* no Piloto (doc 09 §3.2, linha 128), proposta | k3s de vários nós | Fundador, a 2026-12-01 | KAM-271, KAM-272 | **diff**. **por fazer (KAM-272):** um ensaio em que nada do *compose* de `prod` refere os manifestos | **Decidida** no que toca ao k3s, e a mais nada |
-| **(l)** | A borda é a de `prod` ([`../../infra/compose/caddy/Caddyfile`](../../infra/compose/caddy/Caddyfile)), com TLS do KAM-077 e administração só por VPN (doc 09 §3.2, linha 129) | Uma borda própria, com o prefixo do `/onboarding`, o *callback* do facilitador e TLS do cluster. A administração continua fora da Internet | Fundador | KAM-271, KAM-273, KAM-278 | **diff**. **por fazer (KAM-273):** um ensaio em que o *compose* de `prod` não monta a borda de `staging` | **Sim** (em bloco) |
+| **(l)** | A borda é a de `prod` ([`../../infra/compose/caddy/Caddyfile`](../../infra/compose/caddy/Caddyfile)), com TLS do KAM-077 e administração só por VPN (doc 09 §3.2, linha 129) | Uma borda própria, com o prefixo do `/onboarding`, o *callback* do facilitador e TLS do cluster. A administração continua fora da Internet | Fundador | KAM-271, KAM-273, KAM-278 | **diff**. **detecta:** `TestProdNaoRefereStaging` ([`../../tools/compose_prod/tests/test_staging.py`](../../tools/compose_prod/tests/test_staging.py)), em que o *compose* de `prod` não monta nem refere nenhum ficheiro de `staging`, com canário | **Sim** (em bloco) |
 | **(m)** | Não há serviço de pagamentos, e as *flags* dele nascem desligadas | Um serviço só de `staging`, com as *flags* ligadas | Fundador | KAM-278 | **detecta:** um serviço novo no *compose* de `prod` fora do [`../../infra/compose/conjunto-reduzido.yaml`](../../infra/compose/conjunto-reduzido.yaml) sai com `conjunto-servico-nao-declarado` (§8, M10); o KAM-278 acrescenta o ensaio próprio | **Sim** (em bloco) |
 | **(n)** | O adaptador não toca na *sandbox* real enquanto não houver contrato ([`../../packages/core-ts/src/pagamentos/proxypay/http.ts`](../../packages/core-ts/src/pagamentos/proxypay/http.ts), linhas 5 a 7); o KAM-278 tem `ext:KAM-103` nas dependências | Toca-lhe com chaves da *sandbox* | Fundador | KAM-278 | **recusa** na rede: a prova da (e) fecha a saída de `prod` | **Sim, com condição** |
 | **(o)** | O acesso de excepção a um *host* de `staging` passa pela conta `breakglass` do `host-base`, com linha no `audit_log` ([`../../infra/ENVIRONMENTS.md`](../../infra/ENVIRONMENTS.md) §2.0) | Os servidores do fundador não nascem do `host-base`: o acesso é só da equipa, e o de excepção não se serve aqui | Fundador | KAM-271 | **diff:** o `host-base` e o ambiente de `prod` não mudam. O `acesso.modo` de `prod` é verificado (§8, M9), mas não é esse o desvio | **Só a equipa** (em bloco) |
@@ -102,7 +102,7 @@ faz. O critério do `git diff` está nos blocos do KAM-270, 271, 272 (posto por 
 | **(s)** | Um *host* nasce por OpenTofu e cloud-init ([ADR-L007](ADR-L007-ferramenta-de-iac.md)) | Os servidores entrega-os o fundador, e a instalação do k3s é um procedimento versionado, sem Ansible nem Terraform | Fundador | KAM-271 | **diff:** nada muda em `infra/envs/prod` | **Sim** (em bloco) |
 | **(t)** | A saída é só pelo proxy, com a lista | O certificado público e o registo de imagens (KAM-271) são saídas do cluster e não de um serviço, e não passam pelo proxy | Fundador | KAM-271 | **diff** | **Lista fechada** (em bloco) |
 | **(u)** | O armazenamento próprio é um perfil à parte, com a D6 aberta | O perfil `sto-proprio` liga-se, e o armazenamento corre no cluster | Fundador | KAM-272, KAM-273 | **diff.** A recusa de arranque em `prod` fora de Angola e sem `apd_ref` já existe ([`../../packages/core-ts/src/storage/config.ts`](../../packages/core-ts/src/storage/config.ts), linha 210) e não muda; em `staging` é só aviso | **Sim** (em bloco) |
-| **(v)** | O *compose* de `staging` já difere do de `prod` sem o dizer: sem limite de *swap* por serviço, com as métricas guardadas 15 dias em vez de 31 (linha 1339) e com variáveis do `onboarding-web` opcionais | Os manifestos decidem se herdam a diferença | Fundador | KAM-272 | **recusa** para o *swap*: o `compose_prod` (KAM-242) exige-o em `prod`, com o mesmo canário | **O valor de `prod`** (em bloco) |
+| **(v)** | O *compose* de `staging` já difere do de `prod` sem o dizer: sem limite de *swap* por serviço, com as métricas guardadas 15 dias em vez de 31 (linha 1394) e com variáveis do `onboarding-web` opcionais | Os manifestos decidem se herdam a diferença | Fundador | KAM-272 | **recusa** para o *swap*: o `compose_prod` (KAM-242) exige-o em `prod`, com o mesmo canário | **O valor de `prod`** (em bloco) |
 
 **Diferenças que não são afrouxamento**, porque a matriz dos ambientes já as dá a `staging`: o número de
 teste da Meta, a *sandbox* do facilitador, a chave própria de LLM com *budget* baixo e o acesso da equipa
@@ -111,8 +111,8 @@ acrescentam e não tiram.
 
 O perfil `staging-obs` fica fora, como o KAM-272 e o KAM-273 pedem.
 
-**O cabeçalho do *compose* de `staging` já está desactualizado:** diz «as três diferenças face à produção, e só
-estas» (linha 10), e a linha (v) mostra outras. Corrige-o quem mexer no ficheiro (KAM-273, KAM-275 ou KAM-278).
+O cabeçalho do *compose* de `staging` dizia «as três diferenças face à produção, e só estas», e a linha (v) mostra
+outras. O KAM-273 corrigiu-o: diz sete, e já não diz que são só essas.
 
 ### 4.1 As decisões do fundador, de 2026-12-01
 
@@ -141,13 +141,14 @@ obrigatórias (d) a (g). A confirmação não ratifica este ADR.
 | (e), (n), e o *swap* da (v) | **Entram**, com a decisão e a recusa que já existe. A (n) entra com a condição da decisão | — |
 | (f) | Não é afrouxamento | — |
 | (a), (q) | Em espera | O comando recusa `prod` e `dev`, com duas travas e um ensaio por ambiente: KAM-276 e KAM-278 |
-| (b) | Em espera. A recusa da classe existe e não chega | O arranque (KAM-274) e o comando (KAM-276) recusam a excepção em `prod` |
-| (h), (i) | Em espera. A (i) não se usa nesta onda | O arranque recusa a opção em `prod`: KAM-274 |
+| (b) | Em espera. A recusa da classe e a do arranque existem e não chegam | O comando (KAM-276) recusa a excepção em `prod`; o arranque recusa-a desde o KAM-274 |
+| (h) | **Entra** com o KAM-274: a decisão, a forma A e a recusa em `prod` com ensaio | — |
+| (i) | Em espera. Não se usa nesta onda e a opção não existe | A da segunda onda, se a houver |
 | (c), (j), (k), (l), (m), (r), (u) e o resto da (v) | Em espera | Um ensaio em que o *compose* de `prod` não monta nem refere nenhum ficheiro de `staging`, com canário: o primeiro ticket que criar um (KAM-272, KAM-273, KAM-275 ou KAM-278), e os seguintes acrescentam os seus. E o comando que aplica os manifestos recusa qualquer ambiente que não seja `staging`: KAM-272 |
 | (d), (g), (o), (p), (s), (t) | Em espera | O procedimento de instalação e o de *deploy* recusam qualquer ambiente que não seja `staging`, com ensaio: KAM-271 e KAM-272 |
 
-Estes ensaios são critério nos blocos do KAM-271, KAM-272, KAM-275 e KAM-278 (decisão reversível da coordenação). No do
-KAM-273, o da borda (linha (l)) ainda não é: tem PR aberto. O KAM-276 já tinha a recusa por ambiente, sem as duas travas.
+Estes ensaios são critério nos blocos do KAM-271, KAM-272, KAM-275 e KAM-278 (decisão reversível da coordenação). O da
+borda (linha (l)) entrou com o KAM-273, que foi o primeiro a criar um ficheiro de `staging`. O KAM-276 já tinha a recusa por ambiente, sem as duas travas.
 
 ## 5. As linhas, uma a uma
 
@@ -344,11 +345,16 @@ de paridade.
 
 ### (h) a (p): as que a leitura encontrou
 
-- **(h) Destino do LLM.** A forma vai ao fundador pelo KAM-274 e não se decide aqui. Duas coisas medidas que
-  mudam a pergunta: a base exige **cinco** campos e não só o `apd_ref` (`0036`, linhas 324 a 343); e o mesmo
+- **(h) Destino do LLM.** A forma foi ao fundador pelo KAM-274, e a resposta está no fim deste ponto. Duas coisas medidas que
+  mudaram a pergunta: a base exige **cinco** campos e não só o `apd_ref` (`0036`, linhas 324 a 343); e o mesmo
   classificador lê também as condições de um orçamento e os textos do módulo social
   (`classificacao_de_condicoes` e `classificacao_de_conteudo`). **Recomendação:** autorizar só a
   `classificacao_de_catalogo`, que é o que faz «o LLM só vê o catálogo» ser verdade por máquina.
+  **A forma, decidida pelo fundador a 2026-12-01: A.** A porta aceita a linha `pendente` da loja, sem
+  `apd_ref`, só em `staging` e só com a opção `KAMBA_VALIDACAO_DESTINO_LLM` (um fornecedor) e a marca
+  `KAMBA_DADOS_DA_LOJA=ficticios`. Recusadas a linha `autorizado` com referência marcada, o estado novo na base e
+  não afrouxar. A linha regista o que o fornecedor confirmou sobre retenção e treino, mesmo que seja «não». A
+  `v_transfer_audit` não lê a finalidade de catálogo e lista cada chamada de *screening* como violação.
 - **(i) Fotos.** Depois da declaração de sintética, o *pipeline* pede um destino de visão (linhas 678 a 685), e
   a visão está fora do âmbito do KAM-275. **Sem modelo de visão, a foto fica bloqueada à mesma.**
   **Recomendação:** fica de fora da primeira onda; a loja publica-se sem fotos, como a semente faz.
@@ -393,11 +399,11 @@ pelo menos pelo KAM-272. O executor de cada ticket muda aqui o estado da peça d
 |---|---|---|---|
 | 1 | O número e a app de teste da Meta | por ligar | KAM-276 |
 | 2 | Entrada HTTPS do *webhook* | por ligar | KAM-271 (TLS e domínio) |
-| 3 | GWY: assinatura, desduplicação e fila | por ligar | KAM-273: o bloco de `staging` não lhe dá o ambiente |
+| 3 | GWY: assinatura, desduplicação e fila | por ligar | KAM-272: com o KAM-273, arranca e responde pela borda no *compose* de `staging` ([`../evidencia/KAM-273.md`](../evidencia/KAM-273.md) §3) |
 | 4 | Fila | por ligar | KAM-272; já tem credencial no *compose* |
-| 5 | PostgreSQL, com RLS | por ligar | KAM-273: falta o passo da base |
+| 5 | PostgreSQL, com RLS | por ligar | KAM-272: o passo da base está escrito e medido no *compose* (KAM-273) |
 | 6 | Resolução do contacto (`worker-canal-entrada`) | por ligar | KAM-276: o identificador de um telemóvel real é NÃO VERIFICADO |
-| 7 | AGR e turno do Vendedor, determinístico | por ligar | KAM-273: o AGR não recebe o que o arranque exige |
+| 7 | AGR e turno do Vendedor, determinístico | por ligar | KAM-272: com o KAM-273, arranca no *compose* de `staging`; o turno não se mediu lá |
 | 8 | Pesquisa no índice, lexical | por ligar | KAM-272 e o passo da base (KAM-273); `idx` e `worker-canal-ponte-idx` estão no *compose*; ADR-L012 |
 | 9 | A loja, o canal, a credencial e o catálogo | por ligar | KAM-276 |
 | 10 | *Screening* do catálogo por LLM | por ligar | KAM-274 e KAM-275 |
@@ -419,7 +425,7 @@ pelo menos pelo KAM-272. O executor de cada ticket muda aqui o estado da peça d
 | 26 | O aviso de paga | por ligar | KAM-284 |
 | 27 | Envio pela Graph (`worker-canal-consumidor`) | por ligar | KAM-276: falta a credencial do canal |
 | 28 | Proxy de saída | por ligar | KAM-272 e KAM-278, com a lista da (e) |
-| 29 | Armazenamento de objectos | por ligar | KAM-273; serviços do caminho não arrancam sem ele |
+| 29 | Armazenamento de objectos | por ligar | KAM-272: com o KAM-273, o perfil `sto-proprio` corre no *compose* e o *bucket* cria-se |
 | 30 | Chave do *screening* pelo Doppler | por ligar | KAM-275, com a conta da (c1) |
 | 31 | Expiração da reserva por si | fora do caminho | Adiada pelo fundador a 2026-12-01 para fora da primeira onda: KAM-289, antes de `prod`. O prazo da confirmação do dono fica no KAM-280 |
 | 32 | O SMS falso do `onboarding-web` | fora do caminho | O percurso de adesão não se usa; a loja nasce por comando |

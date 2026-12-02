@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Técnica — Pagamentos, Liquidação e Anti-Fraude (PAY): `PaymentProvider`, ledger, reconciliação, BNA, comissão, billing, e-factura |
-| Versão | 1.4 |
+| Versão | 1.5 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `00_Arquitectura_Solucao.md` (âncora), `../exploracao/11-arquitetura-detalhada-engenharia.md` §2, §5.1, §6; `../exploracao/14-tese-minima-e-plano-de-validacao.md` §4 |
@@ -155,8 +155,12 @@ sequenceDiagram
     participant P as PAY
     participant D as Dono no canal autenticado
     participant K as COM
-    A->>P: createCharge (manual, instrucoes da PME)
-    P-->>A: instrucoes de pagamento da PME
+    K->>P: order.created (pelo EVT)
+    P->>P: createCharge (manual, instrucoes da PME)
+    P-->>A: payment.reference_issued (pelo EVT)
+    A->>K: le a cobranca
+    K-->>A: valor, numero do pedido e prazo
+    Note over A,P: a leitura das instrucoes da PME pelo AGR fica por desenhar
     A-->>C: valor, numero do pedido, dados da PME e aviso anti-fraude
     C->>A: paguei (texto ou imagem)
     A->>P: registar declaracao do cliente (nao e prova)
@@ -764,3 +768,4 @@ Fluxo: `payment.confirmed` ⇒ (se o tenant tem a vertical activa e obrigação 
 | 1.2 | Outubro 2026 | **Emendas KAM-139 e KAM-141** (contradições do dicionário): §3.4, §4.1, §4.2, §5, §5.1, §6.2, §7.1, §7.2, §8, §9 e §15 — os valores de `authn_method` passam às formas canónicas `hmac`, `manual` e `consulta` (dicionário §3.4, emenda 1.13; o algoritmo **HMAC-SHA256** mantém o nome); os `REVOKE`/`GRANT` do ledger passam a usar `kamba_batch` (dicionário §3.2); a reserva de F-18 mantém-se até `expira_at` (dicionário §3.3, emenda 1.12); o quarto valor `sistema` do `CHECK` fica assinalado como decisão em aberto para o KAM-053. | Equipa KAMBÁ |
 | 1.3 | Outubro 2026 | KAM-140: §2 (ADR-009) — «`payment.confirmed` é o **único** evento que faz avançar a encomenda» era a afirmação mais forte do conjunto, e falsa desde que o `ManualProvider` existe. §7.1 — a correspondência encaminhava o estado manual (`pendente_confirmacao`) pelo evento do facilitador; passa a um evento por caminho. §14 — o SLO media só o caminho autenticado, pelo que o manual não tinha alvo nenhum. | Equipa KAMBÁ |
 | 1.4 | Outubro 2026 | KAM-130: o registo de divergência (f) deixa de acusar a contagem de ADRs do `INDICE.md`, que este ticket corrigiu. O que resta da linha — a descrição desactualizada do ADR-004 — mantém-se. | Equipa KAMBÁ |
+| 1.5 | Dezembro 2026 | KAM-277: §4.1 — quem pede a cobrança é o serviço de pagamentos, ao ler o `order.created`, e não o AGR; o AGR lê os números no COM, e a leitura das instruções da PME na via manual fica por desenhar. Decisão do fundador de 2026-12-01, no bloco do KAM-277 (EPIC-05), 1A e 7A. | Equipa KAMBÁ |

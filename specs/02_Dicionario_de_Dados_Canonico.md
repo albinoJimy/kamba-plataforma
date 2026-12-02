@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.152 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.153 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -3622,7 +3622,9 @@ VERIFICADA (a APD não a publica), a UE e a África do Sul são **hipóteses** e
 EUA provavelmente exigem autorização (INDÍCIO, `../docs/tecnica/08` §8.3.1). Não
 há coluna `adequado`, nem lista de países em código nenhum: o que liberta uma
 chamada é a conjunção de `status = 'autorizado'` com `apd_ref` não nulo, e
-qualquer das duas em falta nega.
+qualquer das duas em falta nega. Há **uma** excepção, só em staging, por opção
+explícita que prod recusa no arranque: a do ADR-L013 (h), que aceita a linha
+pendente da loja fictícia para um fornecedor e para a classificação de catálogo.
 
 **E hoje nenhuma linha está autorizada, por uma razão medida e não por
 cautela.** O `ext:KAM-105` fechou com a folha de seguimento à APD em
@@ -5580,3 +5582,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.150 | Novembro 2026 | **Emenda (*proposta*), KAM-253: a re-análise que bloqueia um publicado também o tira do catálogo visível.** Sobre a 1.149 do KAM-250. Escrita como 1.147 e renumerada na integração, depois do KAM-246, do KAM-249 e do KAM-250. No §3.58, a linha «Rota do `screen` no COM» deixa de dizer que a re-análise de uma mudança de política não despublica: pela decisão A do fundador de 2026-11-24, ela tira de publicado para rascunho o produto que bloqueia e emite o evento de produto alterado, na transacção por produto e só quando a regra do assertPublishable dá bloqueada. A tranca, a saída de publicado e a categoria do tenant mudam do COM para o screening do core-ts, e servem os dois caminhos. Sem nome novo, sem tabela, sem coluna e sem evento novo. | Equipa KAMBÁ |
 | 1.151 | Novembro 2026 | **Emenda (*proposta*), KAM-254: o que ficou do guia pelo lote.** Sobre a 1.150 do KAM-253. Escrita como 1.147 e renumerada na integração, depois do KAM-246, do KAM-249, do KAM-250 e do KAM-253. No §3.85, a linha da volta do guia no lote ganha a reconciliação dos efeitos remotos (`reconciliarMetaEsNaBase`, `abrirRevisoesEmFaltaNaBase`, `guia_efeitos_reconciliados`) e o convite por entregar, que vence sem gastar tentativa (decisão do fundador de 2026-11-24, A; recusadas o mesmo lugar na fila e o convite sem prazo). Na linha das métricas da lista, o desfecho `por_entregar` (decisão da coordenação do lote 22 do mesmo dia, A: a marca é do processo e não do convite). Sem esquema e sem contrato novo. Número **provisório**: renumera-se na integração | Equipa KAMBÁ |
 | 1.152 | Novembro 2026 | **Emenda (*proposta*), KAM-259: o acesso de excepção a um host no `audit_log`.** Sobre a 1.151 do KAM-254. §3.87 nova, com quatro linhas — o papel `kamba_breakglass` (o décimo da plataforma, decisão do fundador de 2026-11-25, opção A), a porta `platform.breakglass_registar`, a política `breakglass_registo` do dono e o fecho `breakglass.close`. No §3.2, a linha «Acções auditadas» ganha a vigésima segunda. Revisão `0093`. | Equipa KAMBÁ |
+| 1.153 | Dezembro 2026 | **Emenda (*proposta*), KAM-274: a excepção do ambiente de validação.** Sobre a 1.152 do KAM-259. Uma frase no §3.49, autorizada pelo fundador a 2026-12-01: a regra da porta de destinos tem uma excepção, só em staging, escrita no ADR-L013 (h). Sem nome novo, sem tabela, sem coluna e sem estado novo. Número **provisório**: renumera-se na integração | Equipa KAMBÁ |
