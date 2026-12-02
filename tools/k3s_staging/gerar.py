@@ -22,7 +22,7 @@ from compose_prod import lint as compose_lint
 from compose_prod import segredos
 from kamba_yaml import load_file
 
-from . import fonte, yaml_estrito
+from . import fonte, valores, yaml_estrito
 
 PASTA = "infra/k3s/staging"
 MANIFESTOS = f"{PASTA}/manifestos"
@@ -183,20 +183,31 @@ def relativo(origem: str) -> str:
     return "/".join(partes)
 
 
-def montagem_dos_segredos(nome: str) -> tuple[dict, dict]:
-    """(volume, montagem): o ficheiro do Secret e o lancador de `prod`, no mesmo sitio de la."""
+def montagem_dos_segredos(molde: str, chaves: list[str]) -> tuple[dict, dict]:
+    """(volume, montagem): o molde, as chaves do Secret que ele le, e o lancador de `prod`.
+
+    No sitio de `prod`: o lancador carrega `/run/kamba/segredos.env`, que aqui e o molde (sem
+    valores, num ConfigMap); os valores estao ao lado, em `/run/kamba/valores/`, so os que o
+    molde le (KAM-294).
+    """
     pasta = str(PurePosixPath(segredos.FICHEIRO_NO_CONTENTOR).parent)
-    volume = {
-        "name": "segredos",
-        "projected": {
-            "defaultMode": 0o440,
-            "sources": [
-                {"secret": {"name": f"{nome}-segredos"}},
-                {"configMap": {"name": "lancador"}},
-            ],
-        },
-    }
+    fontes: list[dict] = [{"configMap": {"name": molde}}]
+    if chaves:
+        prefixo = PurePosixPath(valores.PASTA).relative_to(pasta)
+        fontes.append({"secret": {
+            "items": [{"key": c, "path": f"{prefixo}/{c}"} for c in chaves], "name": valores.SEGREDO,
+        }})
+    fontes.append({"configMap": {"name": "lancador"}})
+    volume = {"name": "segredos", "projected": {"defaultMode": 0o440, "sources": fontes}}
     return volume, {"mountPath": pasta, "name": "segredos", "readOnly": True}
+
+
+def configmap_do_molde(nome: str, texto: str) -> dict:
+    return {
+        "apiVersion": "v1", "kind": "ConfigMap",
+        "metadata": {"name": f"{nome}-segredos", "namespace": ESPACO, "labels": {NOME: nome}},
+        "data": {PurePosixPath(segredos.FICHEIRO_NO_CONTENTOR).name: texto},
+    }
 
 
 def memoria(nome: str, caminho: str, tamanho: str | None) -> tuple[dict, dict]:
@@ -221,7 +232,7 @@ def espera_pela_base(servico: fonte.Servico) -> bool:
     return "data" in servico.redes and servico.nome not in ESTADO
 
 
-def pod(raiz: Path, servico: fonte.Servico, sai: bool) -> dict:
+def pod(raiz: Path, servico: fonte.Servico, sai: bool, chaves: list[str] | None = None) -> dict:
     volumes: list[dict] = []
     montagens: list[dict] = []
 
@@ -238,14 +249,14 @@ def pod(raiz: Path, servico: fonte.Servico, sai: bool) -> dict:
                  | ({"readOnly": True} if so_leitura else {})},
                 {"mountPath": destino, "name": origem} | ({"readOnly": True} if so_leitura else {}),
             ))
-    for destino, chaves, nome, pasta in ficheiros_de(raiz, servico):
-        itens = [{"key": k, "path": k.partition("-")[2]} for k in chaves]
+    for destino, do_mapa, nome, pasta in ficheiros_de(raiz, servico):
+        itens = [{"key": k, "path": k.partition("-")[2]} for k in do_mapa]
         volumes.append({"configMap": {"items": itens, "name": f"{servico.nome}-ficheiros"}, "name": nome})
         montagens.append(
             {"mountPath": destino, "name": nome, "readOnly": True} | ({} if pasta else {"subPath": itens[0]["path"]})
         )
     if servico.com_lancador:
-        montar(montagem_dos_segredos(servico.nome))
+        montar(montagem_dos_segredos(f"{servico.nome}-segredos", chaves or []))
     if espera_pela_base(servico):
         montar((
             {"configMap": {"name": MARCA, "optional": False}, "name": GATILHO},
@@ -292,7 +303,7 @@ def pod(raiz: Path, servico: fonte.Servico, sai: bool) -> dict:
     return {"metadata": {"labels": etiquetas(servico.nome, servico.redes, sai)}, "spec": especificacao}
 
 
-def implantacao(raiz: Path, servico: fonte.Servico, sai: bool) -> dict:
+def implantacao(raiz: Path, servico: fonte.Servico, sai: bool, chaves: list[str] | None = None) -> dict:
     meta: dict = {"name": servico.nome, "namespace": ESPACO, "labels": {NOME: servico.nome}}
     if servico.dockerfile:
         meta["annotations"] = {ORIGEM: servico.dockerfile}
@@ -307,7 +318,7 @@ def implantacao(raiz: Path, servico: fonte.Servico, sai: bool) -> dict:
             "selector": {"matchLabels": {NOME: servico.nome}},
             # Uma replica e uma: duas ao mesmo tempo na troca partiam a ordem das filas.
             "strategy": {"type": "Recreate" if servico.replicas == 1 else "RollingUpdate"},
-            "template": pod(raiz, servico, sai),
+            "template": pod(raiz, servico, sai, chaves),
         },
     }
 
@@ -508,6 +519,7 @@ def compor(raiz: Path) -> dict[str, str]:
         if argumento not in (servicos[nome].comando or ()):
             raise fonte.FormaDesconhecida(f"`{nome}`: ja nao leva `{argumento}`")
     saem = com_saida(raiz)
+    classificacao = valores.Classificacao(raiz, servicos, valores.Configuracao(raiz))
     texto = lambda valor: yaml_estrito.escrever(valor, _CABECALHO)  # noqa: E731
     resultado = {
         f"{MANIFESTOS}/00-espaco.yaml": texto(espaco()),
@@ -518,10 +530,15 @@ def compor(raiz: Path) -> dict[str, str]:
     }
     for nome, servico in servicos.items():
         meus = [v for v, _, so_leitura in servico.volumes if not v.startswith(".") and not so_leitura]
+        moldes, chaves = [], None
+        if servico.com_lancador:
+            corpo, chaves = valores.molde(servico, classificacao)
+            moldes = [configmap_do_molde(nome, corpo)]
         resultado[f"{MANIFESTOS}/{nome}.yaml"] = texto(_lista([
             *(_volume(v) for v in meus),
+            *moldes,
             _servico_de_nomes(nome, servico.porta_publica),
-            implantacao(raiz, servico, nome in saem),
+            implantacao(raiz, servico, nome in saem, chaves),
         ]))
     return resultado
 

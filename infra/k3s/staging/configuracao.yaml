@@ -1,0 +1,33 @@
+# A configuração da pilha de `staging` no cluster que não é segredo nem diz onde ela está (KAM-294).
+#
+# O *compose* de `staging` pede estes valores ao `--env-file`. No cluster, os nomes entram aqui, por escrito,
+# e os segredos geram-se no próprio nó (`python -m k3s_staging segredos`), num Secret que nunca sai de lá.
+#
+# `valores`: literais, que os moldes dos serviços escrevem tal e qual.
+# `terceiros`: as chaves de fora (Meta, fornecedor de LLM, Doppler). Ninguém as gera: ficam vazias até o fundador
+#   as dar, e o serviço que as exige não arranca, pelo `:?` do *compose*. Quando houver conta no Doppler, o comando
+#   corre-se no nó com `doppler run --`, e lê-as do ambiente.
+# `do_no`: o que só o nó sabe, e não se versiona: o endereço público (o nome do `Ingress` `entrada`), o país do
+#   armazenamento (dado no comando) e o *commit* que se aplica.
+
+version: 1
+valores:
+  KAMBA_DB_NAME: kamba_platform
+  POSTGRES_DB: kamba_platform
+  POSTGRES_USER: kamba_admin
+  CHATWOOT_DB: kamba_chatwoot
+  CHATWOOT_DB_USER: kamba_chatwoot
+  KAMBA_STORAGE_ENDPOINT: http://seaweedfs:8333
+  KAMBA_STORAGE_BUCKET: kamba-staging
+  KAMBA_STORAGE_REGION: staging
+  KAMBA_STORAGE_DESTINO_PROVIDER: seaweedfs
+  KAMBA_DATA_CLASS: synthetic
+terceiros:
+  - KAMBA_SECRET_META_APP_SECRET
+  - KAMBA_SECRET_LLM_PROVIDER_KEY__anthropic
+  - KAMBA_SECRET_LLM_PROVIDER_KEY__openai
+  - KAMBA_SECRET_LLM_PROVIDER_KEY__google
+do_no:
+  CHATWOOT_FRONTEND_URL: entrada
+  KAMBA_STORAGE_DESTINO_COUNTRY: pais
+  KAMBA_COMMIT_SHA: commit

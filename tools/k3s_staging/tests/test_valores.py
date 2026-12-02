@@ -1,0 +1,213 @@
+"""Os moldes e o guiao que gera os segredos no no (KAM-294)."""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import textwrap
+import unittest
+from pathlib import Path
+
+from k3s_staging import fonte, valores
+
+RAIZ = Path(__file__).resolve().parents[3]
+SERVICOS = fonte.ler(RAIZ)
+CLASSIFICACAO = valores.Classificacao(RAIZ, SERVICOS, valores.Configuracao(RAIZ))
+
+#: Um `kubectl` falso: guarda os objectos num ficheiro JSON, e responde ao que o guiao pede.
+KUBECTL_FALSO = textwrap.dedent('''
+    import json, os, sys
+    estado = os.environ["KAMBA_ESTADO"]
+    dados = json.load(open(estado)) if os.path.exists(estado) else {"ambiente": "staging", "objectos": {}}
+    args = sys.argv[1:]
+    def guardar():
+        json.dump(dados, open(estado, "w"))
+    if args[:1] == ["apply"]:
+        objecto = json.loads(sys.stdin.read())
+        dados["objectos"][objecto["kind"] + "/" + objecto["metadata"]["name"]] = objecto
+        dados.setdefault("escritas", []).append(objecto["kind"])
+        guardar()
+    elif "kamba-ambiente" in args:
+        print(dados["ambiente"], end="")
+    elif "secret" in args:
+        objecto = dados["objectos"].get("Secret/kamba-staging-valores")
+        print(json.dumps(objecto) if objecto else "", end="")
+    elif "ingress" in args:
+        print("exemplo.invalid", end="")
+''')
+
+
+class Guiao(unittest.TestCase):
+    def setUp(self) -> None:
+        pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(pasta.cleanup)
+        self.pasta = Path(pasta.name)
+        (self.pasta / "kubectl.py").write_text(KUBECTL_FALSO, encoding="utf-8")
+        self.estado = self.pasta / "estado.json"
+
+    def correr(self, ambiente: str = "staging", **ambiente_do_no: str) -> subprocess.CompletedProcess[str]:
+        texto = valores.guiao(
+            CLASSIFICACAO, ambiente, {"pais": "XX", "commit": "abc"}, [sys.executable, str(self.pasta / "kubectl.py")]
+        )
+        processo = {**os.environ, "KAMBA_ESTADO": str(self.estado), **ambiente_do_no}
+        return subprocess.run([sys.executable, "-"], input=texto, capture_output=True, text=True, env=processo)
+
+    def segredo(self) -> dict[str, str]:
+        objecto = json.loads(self.estado.read_text())["objectos"]["Secret/kamba-staging-valores"]
+        return {k: base64.b64decode(v).decode() for k, v in objecto["data"].items()}
+
+    def marcar(self, ambiente: str) -> None:
+        self.estado.write_text(json.dumps({"ambiente": ambiente, "objectos": {}}))
+
+
+class TestGuiao(Guiao):
+    def test_gera_todas_as_chaves_e_nao_as_imprime(self):
+        r = self.correr()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        segredo = self.segredo()
+        self.assertEqual(set(segredo), set(CLASSIFICACAO.base))
+        for nome, valor in segredo.items():
+            if len(valor) >= 8:
+                self.assertNotIn(valor, r.stdout + r.stderr, nome)
+        self.assertIn("por preencher: ", r.stdout)
+        self.assertEqual(segredo["CHATWOOT_FRONTEND_URL"], "https://exemplo.invalid")
+        self.assertEqual(segredo["KAMBA_STORAGE_DESTINO_COUNTRY"], "XX")
+
+    def test_a_segunda_corrida_guarda_o_que_la_esta(self):
+        self.correr()
+        antes = self.segredo()
+        r = self.correr()
+        self.assertEqual(self.segredo(), antes)
+        geradas = sum(1 for t, _ in CLASSIFICACAO.base.values() if t == "gerado")
+        self.assertIn(f"0 geradas e {geradas} mantidas", r.stdout)
+
+    def test_as_de_terceiros_ficam_vazias_ou_vem_do_ambiente_do_no(self):
+        terceiros = sorted(n for n, (t, _) in CLASSIFICACAO.base.items() if t == "terceiro")
+        self.assertIn("KAMBA_SECRET_META_APP_SECRET", terceiros)
+        r = self.correr()
+        self.assertIn(", ".join(terceiros), r.stdout)
+        self.assertEqual({n: self.segredo()[n] for n in terceiros}, dict.fromkeys(terceiros, ""))
+        self.correr(**{terceiros[0]: "dada-pelo-cofre"})
+        self.assertEqual(self.segredo()[terceiros[0]], "dada-pelo-cofre")
+
+    def test_as_formas_que_os_servicos_exigem(self):
+        self.correr()
+        segredo = self.segredo()
+        for nome, (tipo, forma) in CLASSIFICACAO.base.items():
+            if tipo != "gerado":
+                continue
+            with self.subTest(nome, forma=forma):
+                exigida = valores.env_dev.forma(nome)
+                if exigida is not None:
+                    self.assertIsNone(exigida[1](segredo[nome]))
+                else:
+                    self.assertRegex(segredo[nome], r"^[0-9a-f]{64}$")
+
+    def test_recusa_outro_cluster_e_outro_pedido_antes_de_escrever(self):
+        for marca in ("prod", "dev", ""):
+            with self.subTest(marca):
+                self.marcar(marca)
+                r = self.correr()
+                self.assertEqual(r.returncode, 2)
+                self.assertIn(f"`{marca or 'nenhum'}`", r.stderr)
+                self.assertNotIn("escritas", json.loads(self.estado.read_text()))
+        self.marcar("staging")
+        r = self.correr(ambiente="prod")
+        self.assertEqual(r.returncode, 2)
+        self.assertNotIn("escritas", json.loads(self.estado.read_text()))
+
+    def test_corre_em_python_3_8(self):
+        """O no tem Python 3.8: nada de sintaxe mais nova no guiao."""
+        import ast
+
+        texto = valores.guiao(CLASSIFICACAO, "staging", {}, ["k"])
+        ast.parse(texto, feature_version=(3, 8))
+
+
+@unittest.skipIf(shutil.which("sh") is None, "sem `sh` nesta maquina")
+class TestMoldes(unittest.TestCase):
+    """O molde carregado por um `sh` verdadeiro, como o lancador de `prod` o carrega."""
+
+    def carregar(self, servico: str, sem: str = "") -> subprocess.CompletedProcess[str]:
+        texto, chaves = valores.molde(SERVICOS[servico], CLASSIFICACAO)
+        pasta = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, pasta)
+        dentro = pasta / "valores"
+        dentro.mkdir()
+        for nome in chaves:
+            (dentro / nome).write_text("" if nome == sem else f"v-{nome}", encoding="utf-8")
+        molde = pasta / "segredos.env"
+        molde.write_text(texto.replace(valores.PASTA, dentro.as_posix()), encoding="utf-8", newline="\n")
+        return subprocess.run(
+            ["sh", "-c", f'set -eu; set -a; . "{molde.as_posix()}"; set +a; env'],
+            capture_output=True, text=True, env={"PATH": os.environ.get("PATH", "")},
+        )
+
+    def test_o_gwy_recebe_o_que_o_compose_lhe_da(self):
+        r = self.carregar("gwy")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        ambiente = dict(x.split("=", 1) for x in r.stdout.splitlines() if "=" in x)
+        self.assertEqual(ambiente["KAMBA_QUEUE_URL"], "redis://:v-KAMBA_SECRET_QUEUE_PASSWORD@queue:6379")
+        self.assertEqual(ambiente["KAMBA_DATA_CLASS"], "synthetic")
+        self.assertEqual(ambiente["KAMBA_SECRET_META_APP_SECRET_ANTERIOR"], "")
+        # A senha da fila so entra no URL: nao fica no ambiente do processo.
+        self.assertNotIn("KAMBA_SECRET_QUEUE_PASSWORD", ambiente)
+
+    def test_a_cadeia_de_ligacao_monta_se_da_senha_do_papel(self):
+        r = self.carregar("com")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        ambiente = dict(x.split("=", 1) for x in r.stdout.splitlines() if "=" in x)
+        self.assertEqual(
+            ambiente["KAMBA_COM_DB_URL"],
+            "postgresql://kamba_app:v-KAMBA_SECRET_" + "DB_APP_PASSWORD@postgres:5432/kamba_platform",
+        )
+        self.assertNotIn("KAMBA_SECRET_DB_APP_PASSWORD", ambiente)
+
+    def test_sem_uma_chave_exigida_o_arranque_recusa_e_diz_qual(self):
+        r = self.carregar("gwy", sem="KAMBA_SECRET_META_APP_SECRET")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("KAMBA_SECRET_META_APP_SECRET", r.stderr)
+
+    def test_cada_molde_carrega_com_todas_as_chaves(self):
+        for nome, servico in SERVICOS.items():
+            if servico.com_lancador:
+                with self.subTest(nome):
+                    r = self.carregar(nome)
+                    self.assertEqual(r.returncode, 0, r.stderr)
+
+
+class TestClassificacao(unittest.TestCase):
+    def test_o_que_vai_ao_secret(self):
+        tipos = {}
+        for nome, (tipo, _) in CLASSIFICACAO.base.items():
+            tipos.setdefault(tipo, set()).add(nome)
+        self.assertEqual(tipos["do_no"], {"CHATWOOT_FRONTEND_URL", "KAMBA_STORAGE_DESTINO_COUNTRY", "KAMBA_COMMIT_SHA"})
+        self.assertIn("KAMBA_SECRET_" + "DB_MIGRATOR_PASSWORD", tipos["gerado"])
+        configuracao = valores.Configuracao(RAIZ)
+        self.assertEqual(set(CLASSIFICACAO.base) & set(configuracao.valores), set())
+        self.assertFalse(any(n.endswith("_DB_URL") for n in CLASSIFICACAO.base))
+        self.assertFalse(any(n.endswith("_ANTERIOR") for n in CLASSIFICACAO.base))
+
+    def test_o_molde_nao_leva_valores(self):
+        """So nomes, literais da configuracao e o texto do compose."""
+        configuracao = valores.Configuracao(RAIZ)
+        for nome, servico in SERVICOS.items():
+            if not servico.com_lancador:
+                continue
+            texto, _ = valores.molde(servico, CLASSIFICACAO)
+            with self.subTest(nome):
+                self.assertNotIn("stg1:", texto)
+                for literal in configuracao.valores.values():
+                    texto = texto.replace(literal, "")
+                # Os nomes e o caminho deles nao sao valores.
+                texto = __import__("re").sub(r"[A-Z][A-Z0-9_]+|/run/kamba/valores/", "", texto)
+                self.assertNotRegex(texto, r"[A-Za-z0-9+/=_-]{24,}")
+
+
+if __name__ == "__main__":
+    unittest.main()

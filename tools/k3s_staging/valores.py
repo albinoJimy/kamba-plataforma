@@ -1,0 +1,342 @@
+"""Os valores da pilha no cluster: os moldes que se versionam, e os segredos que nascem no no (KAM-294).
+
+    python -m k3s_staging --root .. segredos --ambiente staging --ssh root@<no> --chave <ficheiro> --pais <XX>
+
+Decisao reversivel da coordenacao de 2026-12-02: **os segredos internos de `staging` geram-se no proprio
+no** e nunca passam por esta maquina. O comando manda ao no um guiao, pela entrada do `ssh`, e o guiao:
+
+1. recusa um cluster que nao diga `staging` (`kube-system/kamba-ambiente`), e um pedido que nao o diga;
+2. le o Secret `kamba-staging-valores`, se existir, e **guarda** o que la esta: uma segunda corrida nao
+   muda nada, e as senhas da base continuam as que a base conhece;
+3. gera o que falta, com a forma que o servico que o le exige;
+4. deixa vazias as chaves de terceiros, a nao ser que venham do ambiente do no (a porta do Doppler:
+   `doppler run -- python3 -`);
+5. escreve o Secret, e diz so nomes e contagens.
+
+Do lado do cluster, cada servico monta um **molde** (um ConfigMap versionado, sem valores) e, do Secret,
+so as chaves que o molde le. O lancador de `prod` carrega o molde; o molde le os valores dos ficheiros e
+monta as variaveis como o compose as monta. Um `:?` do compose fica `:?` no molde: sem o valor, o arranque
+recusa, e diz que variavel falta.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import re
+import subprocess
+import sys
+from collections.abc import Mapping
+from pathlib import Path
+
+from compose_prod import segredos as segredos_de_prod
+from env_dev import gerar as env_dev
+from kamba_yaml import load_file
+
+from . import fonte
+
+CONFIGURACAO = "infra/k3s/staging/configuracao.yaml"
+SEGREDO = "kamba-staging-valores"
+#: Onde os valores aparecem dentro do contentor, um ficheiro por chave.
+PASTA = "/run/kamba/valores"
+#: O `--commit` e o `--pais` sao dados; o endereco publico le-o o guiao do `Ingress`.
+COMO_DO_NO = {"entrada", "pais", "commit"}
+
+#: As cadeias de ligacao do `kamba_batch` (as outras sao do papel que o nome diz, ou do `kamba_app`).
+DO_BATCH = ("KAMBA_PUBLICADOR_DB_URL", "KAMBA_CONSUMIDOR_OPS_DB_URL", "KAMBA_LOTE_DB_URL")
+
+_INTERPOLACAO = re.compile(
+    r"\$\$|\$\{(?P<nome>[A-Za-z_][A-Za-z0-9_]*)(?:(?P<op>:?[-?])(?P<resto>[^}]*))?\}"
+)
+
+
+class Configuracao:
+    def __init__(self, raiz: Path, caminho: Path | None = None) -> None:
+        dados = load_file(caminho or raiz / CONFIGURACAO)
+        self.valores: dict[str, str] = {str(k): str(v) for k, v in (dados.get("valores") or {}).items()}
+        self.terceiros: set[str] = {str(x) for x in dados.get("terceiros") or []}
+        self.do_no: dict[str, str] = {str(k): str(v) for k, v in (dados.get("do_no") or {}).items()}
+        estranhos = set(self.do_no.values()) - COMO_DO_NO
+        if estranhos:
+            raise fonte.FormaDesconhecida(f"{CONFIGURACAO}: `do_no` com {sorted(estranhos)}")
+
+
+def _papel(nome: str) -> str:
+    return "resolver" if "RESOLVER" in nome else "identity" if "IDENTITY" in nome else (
+        "batch" if nome in DO_BATCH else "app"
+    )
+
+
+def compostos(nome: str) -> str | None:
+    """Uma cadeia de ligacao, montada da senha do papel: nunca um segredo a parte."""
+    if not nome.endswith("_DB_URL"):
+        return None
+    papel = _papel(nome)
+    senha = "KAMBA_SECRET_" + f"DB_{papel.upper()}_PASSWORD"
+    return "postgresql://kamba_" + papel + ":${" + senha + ":?}@postgres:5432/${KAMBA_DB_NAME:?}"
+
+
+def forma(nome: str) -> str:
+    """A forma que o gerador do no usa: a mais estreita dos validadores que o leem."""
+    escolhida = env_dev.forma(nome)
+    for chave, objecto in (
+        ("senha", env_dev.SENHA), ("versionada", env_dev.VERSIONADA), ("base64_32", env_dev.BASE64_32),
+        ("opaco", env_dev.OPACO), ("longa", env_dev.LONGA),
+    ):
+        if escolhida is objecto:
+            return chave
+    # Sem forma declarada: hexadecimal, que vai num URL e entre aspas sem escapar (a da fila e assim).
+    return "hex"
+
+
+class Classificacao:
+    """Para cada nome que um molde le: de onde vem o valor."""
+
+    def __init__(self, raiz: Path, servicos: Mapping[str, fonte.Servico], configuracao: Configuracao) -> None:
+        from . import aplicar  # o que `prod` exige vale aqui (linha (v) do ADR-L013)
+
+        self.configuracao = configuracao
+        self.exigidas = {(s, v) for s, v in aplicar.exigidas_em_prod(raiz)}
+        #: nome -> (tipo, argumento), so para os que vao ao Secret.
+        self.base: dict[str, tuple[str, str]] = {}
+        for servico in servicos.values():
+            for chave, modelo in servico.do_deploy.items():
+                for achado in _INTERPOLACAO.finditer(modelo):
+                    if achado.group(0) != "$$":
+                        self._classificar(achado["nome"], self._exigida(servico.nome, chave, achado))
+        # E o que os passos da base pedem: as senhas de todos os papeis, mesmo os que nenhum
+        # servico desta pilha usa (o `migrator`, o `audit`, os do pagamento, o de excepcao).
+        passo = aplicar.preparar_staging(raiz)
+        for nome in (*passo.DO_BOOTSTRAP, *passo.DO_ALEMBIC, *passo.DO_PAPEL):
+            self._classificar(nome, True)
+
+    def _exigida(self, servico: str, chave: str, achado: re.Match) -> bool:
+        return (achado["op"] or "").endswith("?") or (servico, chave) in self.exigidas
+
+    def _classificar(self, nome: str, exigida: bool) -> None:
+        c = self.configuracao
+        if nome in c.valores or not exigida and nome not in c.terceiros:
+            return
+        composto = compostos(nome)
+        if composto is not None:
+            for dentro in _INTERPOLACAO.finditer(composto):
+                self._classificar(dentro["nome"], True)
+        elif nome in c.terceiros:
+            self.base[nome] = ("terceiro", "")
+        elif nome in c.do_no:
+            self.base[nome] = ("do_no", c.do_no[nome])
+        else:
+            self.base[nome] = ("gerado", forma(nome))
+
+
+def _aspas(texto: str) -> str:
+    """Um literal dentro de aspas duplas do `sh`."""
+    return re.sub(r'([\\"`$])', r"\\\1", texto)
+
+
+def _converter(modelo: str, classificacao: Classificacao, exigida: bool, lidos: set[str]) -> str:
+    """O texto do compose como o `sh` o expande, dentro de aspas duplas."""
+    partes: list[str] = []
+    fim = 0
+    c = classificacao.configuracao
+    for achado in _INTERPOLACAO.finditer(modelo):
+        partes.append(_aspas(modelo[fim:achado.start()]))
+        fim = achado.end()
+        if achado.group(0) == "$$":
+            partes.append("\\$")
+            continue
+        nome, op, resto = achado["nome"], achado["op"] or "", achado["resto"] or ""
+        if nome in c.valores:
+            partes.append(_aspas(c.valores[nome]))
+            continue
+        if nome in classificacao.base:
+            lidos.add(nome)
+        if (op.endswith("?") or exigida) and (nome in classificacao.base or compostos(nome) is not None):
+            # A mensagem do compose nao vai: o `sh` ja diz o nome que falta.
+            partes.append("${" + nome + ":?}")
+        elif op in (":-", "-"):
+            partes.append("${" + nome + op + _aspas(resto) + "}")
+        else:
+            partes.append("${" + nome + "}")
+    partes.append(_aspas(modelo[fim:]))
+    return "".join(partes)
+
+
+def molde(servico: fonte.Servico, classificacao: Classificacao) -> tuple[str, list[str]]:
+    """(o texto que o lancador carrega, as chaves do Secret que ele le)."""
+    lidos: set[str] = set()
+    corpo: list[str] = []
+    for chave, modelo in sorted(servico.do_deploy.items()):
+        exigida = (servico.nome, chave) in classificacao.exigidas
+        corpo.append(f'{chave}="{_converter(modelo, classificacao, exigida, lidos)}"')
+    # As cadeias de ligacao montam-se antes de quem as usa, da senha do papel.
+    montados: dict[str, str] = {}
+    for linha in corpo:
+        for nome in re.findall(r"\$\{([A-Za-z_][A-Za-z0-9_]*):\?\}", linha):
+            composto = compostos(nome)
+            if composto is not None and nome not in montados:
+                montados[nome] = _converter(composto, classificacao, True, lidos)
+    cabeca = [
+        "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.",
+        f"# Os valores leem-se de {PASTA}, um ficheiro por chave, do Secret `{SEGREDO}`.",
+    ]
+    leituras = [f"IFS= read -r {n} < {PASTA}/{n} || :" for n in sorted(lidos)]
+    sobra = sorted((lidos | set(montados)) - set(servico.do_deploy))
+    fecho = [f"unset {' '.join(sobra)}"] if sobra else []
+    linhas = [*cabeca, *leituras, *(f'{n}="{t}"' for n, t in montados.items()), *corpo, *fecho]
+    return "\n".join(linhas) + "\n", sorted(lidos)
+
+
+# ---------------------------------------------------------------- o no
+
+
+#: O guiao que corre no no, em Python 3.8, e so com a biblioteca padrao. Nao imprime valores.
+GUIAO = r'''
+import base64, json, os, secrets, subprocess, sys
+
+ESPEC = json.loads(base64.b64decode("@ESPEC@").decode())
+
+
+def kubectl(*args, entrada=None):
+    return subprocess.run(
+        ESPEC["kubectl"] + list(args), input=entrada, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        universal_newlines=True,
+    )
+
+
+def sair(codigo, mensagem):
+    print("segredos: " + mensagem, file=sys.stderr)
+    sys.exit(codigo)
+
+
+if ESPEC["ambiente"] != "staging":
+    sair(2, "o ambiente `%s` nao se aplica aqui: so `staging`" % ESPEC["ambiente"])
+marca = kubectl("-n", "kube-system", "get", "configmap", "kamba-ambiente", "--ignore-not-found",
+                "-o", "jsonpath={.data.ambiente}")
+if marca.returncode != 0 or marca.stdout.strip() != "staging":
+    sair(2, "o cluster diz ser `%s` (kube-system/kamba-ambiente): so `staging`" % (marca.stdout.strip() or "nenhum"))
+
+espaco = kubectl("apply", "--server-side", "--field-manager", "kamba-staging", "-f", "-",
+                 entrada=json.dumps(ESPEC["espaco"]))
+if espaco.returncode != 0:
+    sair(1, "o espaco nao se criou")
+lido = kubectl("-n", ESPEC["espaco"]["metadata"]["name"], "get", "secret", ESPEC["segredo"],
+               "--ignore-not-found", "-o", "json")
+if lido.returncode != 0:
+    sair(1, "o Secret nao se leu")
+actuais = {}
+if lido.stdout.strip():
+    for chave, valor in (json.loads(lido.stdout).get("data") or {}).items():
+        actuais[chave] = base64.b64decode(valor).decode()
+
+
+def b64(octetos):
+    return base64.b64encode(secrets.token_bytes(octetos)).decode()
+
+
+GERAR = {
+    "senha": lambda: secrets.token_urlsafe(24),
+    "opaco": lambda: secrets.token_urlsafe(32),
+    "versionada": lambda: "stg1:" + b64(32),
+    "base64_32": lambda: b64(32),
+    "longa": lambda: secrets.token_urlsafe(48),
+    "hex": lambda: secrets.token_hex(32),
+}
+
+
+def do_no(como):
+    if como == "entrada":
+        nome = kubectl("-n", ESPEC["espaco"]["metadata"]["name"], "get", "ingress", "entrada",
+                       "--ignore-not-found", "-o", "jsonpath={.spec.rules[0].host}").stdout.strip()
+        return "https://" + nome if nome else ""
+    return ESPEC["dados"].get(como, "")
+
+
+valores, contas, por_preencher = {}, {"geradas": 0, "mantidas": 0}, []
+for nome, (tipo, argumento) in sorted(ESPEC["nomes"].items()):
+    if tipo == "gerado":
+        if actuais.get(nome):
+            valores[nome] = actuais[nome]
+            contas["mantidas"] += 1
+        else:
+            valores[nome] = GERAR[argumento]()
+            contas["geradas"] += 1
+    elif tipo == "terceiro":
+        valores[nome] = os.environ.get(nome) or actuais.get(nome, "")
+    else:
+        valores[nome] = do_no(argumento)
+    if not valores[nome]:
+        por_preencher.append(nome)
+
+objecto = {
+    "apiVersion": "v1", "kind": "Secret", "type": "Opaque",
+    "metadata": {"name": ESPEC["segredo"], "namespace": ESPEC["espaco"]["metadata"]["name"]},
+    "data": {n: base64.b64encode(v.encode()).decode() for n, v in valores.items()},
+}
+escrito = kubectl("apply", "--server-side", "--field-manager", "kamba-staging", "-f", "-",
+                  entrada=json.dumps(objecto))
+if escrito.returncode != 0:
+    sair(1, "o Secret nao se escreveu")
+print("segredos: %d chaves, %d geradas e %d mantidas" % (len(valores), contas["geradas"], contas["mantidas"]))
+print("segredos: por preencher: " + (", ".join(por_preencher) or "nenhuma"))
+'''
+
+
+def guiao(classificacao: Classificacao, ambiente: str, dados: Mapping[str, str], kubectl: list[str]) -> str:
+    from . import gerar
+
+    especificacao = {
+        "ambiente": ambiente,
+        "kubectl": kubectl,
+        "segredo": SEGREDO,
+        "espaco": gerar.espaco(),
+        "dados": dict(dados),
+        "nomes": {n: list(t) for n, t in sorted(classificacao.base.items())},
+    }
+    # Em base64: o texto da especificacao nao se mistura com o do guiao.
+    codificada = base64.b64encode(json.dumps(especificacao).encode()).decode()
+    return GUIAO.replace("@ESPEC@", codificada)
+
+
+def correr_no_no(transporte: list[str], texto: str) -> int:
+    """Manda o guiao pela entrada. O que volta sao nomes e contagens, e passa-se tal e qual."""
+    r = subprocess.run(transporte, input=texto, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    sys.stdout.write(r.stdout)
+    sys.stderr.write("".join(x + "\n" for x in r.stderr.splitlines() if x.startswith("segredos:")))
+    return r.returncode
+
+
+def transporte_ssh(destino: str, chave: Path) -> list[str]:
+    return ["ssh", "-i", str(chave), "-o", "BatchMode=yes", destino, "python3 -"]
+
+
+def comando(raiz: Path, opcoes, servicos: Mapping[str, fonte.Servico] | None = None,
+            transporte: list[str] | None = None) -> int:
+    from . import aplicar
+
+    aplicar.exigir_staging(opcoes.ambiente, {})
+    servicos = servicos if servicos is not None else fonte.ler(raiz)
+    classificacao = Classificacao(raiz, servicos, Configuracao(raiz, getattr(opcoes, "configuracao", None)))
+    dados = {"pais": opcoes.pais, "commit": opcoes.commit or _commit(raiz)}
+    if transporte is None:
+        transporte = transporte_ssh(opcoes.ssh, opcoes.chave)
+    print(f"segredos: {len(classificacao.base)} chaves no Secret `{SEGREDO}`")
+    return correr_no_no(transporte, guiao(classificacao, opcoes.ambiente, dados, ["k3s", "kubectl"]))
+
+
+def _commit(raiz: Path) -> str:
+    return subprocess.run(
+        ["git", "-C", str(raiz), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+
+def argumentos(analisador) -> None:
+    analisador.add_argument("--ambiente", required=True)
+    analisador.add_argument("--ssh", required=True, help="o destino do ssh; nao se versiona")
+    analisador.add_argument("--chave", type=Path, required=True)
+    analisador.add_argument("--pais", required=True, help="o pais do armazenamento (ADR-008)")
+    analisador.add_argument("--commit", help="por omissao, o HEAD")
+    analisador.add_argument("--configuracao", type=Path)
+
+
+__all__ = ["Classificacao", "Configuracao", "molde", "guiao", "comando", "segredos_de_prod"]
