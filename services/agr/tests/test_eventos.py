@@ -55,6 +55,7 @@ OUTRO_TENANT = "11111111-2222-4333-8444-555555555555"
 CONTACTO = "9b2f6c1a-7e3d-4c80-b5a1-2d9e8f7a6b50"
 CONVERSA = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
 EVENTO = "0192f1c4-7b1e-7d2a-9c3e-5a1f0b6e2d44"
+OUTRO_EVENTO = "0192f1c4-7b1e-7d2a-9c3e-5a1f0b6e2d45"
 #: O `booking_id` da marcacao que a `AgendaDeEnsaio` semeia (KAM-184). **Nao vem
 #: do envelope**, e e esse o ponto: os quatro esquemas dos dois eventos de
 #: pagamento nao admitem `booking_id` no *payload*.
@@ -82,11 +83,35 @@ def subscricao_de(vertical: str, tipo: str, *notifica: str) -> subscricoes.Consu
     )
 
 
+#: O *payload* v1 do `payment.confirmed`, para os ensaios que falam dele.
+PAYLOAD_DO_PAGAMENTO = {
+    "order_id": CONTACTO,
+    "provider": "facilitador_x",
+    "referencia": "102345678",
+    "valor_minor": 24500000,
+    "currency": "AOA",
+    "autenticacao": {"authn_ok": True},
+}
+
+
+def envelope_do_pagamento(**mudancas) -> dict:
+    """Um envelope v1 valido de `payment.confirmed`: o tipo que so avisa o dono no Vendedor."""
+    return envelope_cru(**{"tipo": "payment.confirmed", "payload": dict(PAYLOAD_DO_PAGAMENTO), **mudancas})
+
+
 def envelope_cru(**mudancas) -> dict:
-    """Um envelope v1 valido de `payment.confirmed`, com os catorze campos."""
+    """Um envelope v1 valido de `order.paid`, com os catorze campos.
+
+    **Era `payment.confirmed` ate ao KAM-284**, e mudou porque o mecanismo que
+    esta bateria mede — a notificacao ao cliente, a tranca, a idempotencia, a
+    DLQ — corre sobre o tipo que fala com o cliente no Vendedor real, e esse
+    passou a ser o `order.paid` (o aviso de paga, uma vez por encomenda). O
+    `payment.confirmed` so avisa o dono, e os ensaios que falam dele passam-no
+    por extenso (`envelope_do_pagamento`).
+    """
     base = {
         "id": EVENTO,
-        "tipo": "payment.confirmed",
+        "tipo": "order.paid",
         "versao": 1,
         "tenant_id": TENANT,
         "ocorrido_em": "2026-11-02T14:03:11.482+00:00",
@@ -100,11 +125,9 @@ def envelope_cru(**mudancas) -> dict:
         "finalidades": ["transacao"],
         "payload": {
             "order_id": CONTACTO,
-            "provider": "facilitador_x",
-            "referencia": "102345678",
             "valor_minor": 24500000,
             "currency": "AOA",
-            "autenticacao": {"authn_ok": True},
+            "paga_via": "provider_autenticado",
         },
     }
     base.update(mudancas)
@@ -455,7 +478,7 @@ class TestEnvelope(unittest.TestCase):
 
     def test_le_tambem_o_texto_json(self) -> None:
         envelope = env.ler_envelope(json.dumps(envelope_cru()))
-        self.assertEqual(envelope.tipo, "payment.confirmed")
+        self.assertEqual(envelope.tipo, "order.paid")
 
     def test_recusa_campo_de_topo_desconhecido(self) -> None:
         with self.assertRaises(env.EnvelopeInvalidoError) as erro:
@@ -1056,7 +1079,7 @@ class TestCriterio5TurnoPorEvento(unittest.TestCase):
         self.assertEqual(desfecho.desfecho, "entregue_ao_hnd")
         self.assertEqual(outbound.chamadas, [])
         self.assertEqual(len(hnd.chamadas), 1)
-        self.assertEqual(hnd.chamadas[0]["motivo"], "payment.confirmed")
+        self.assertEqual(hnd.chamadas[0]["motivo"], "order.paid")
 
     def test_nao_corre_com_handoff_em_waiting_e_notifica_o_hnd(self) -> None:
         servidor = com_conversa(handoff_a_espera=True)
@@ -1289,7 +1312,7 @@ class TestCriterio6Notificacao(unittest.TestCase):
         outbound = OutboundEspiao()
         asyncio.run(monta(servidor, outbound=outbound).entregar(corpo()))
         self.assertEqual(
-            outbound.chamadas[0]["notificacao"].template, "payment.confirmed"
+            outbound.chamadas[0]["notificacao"].template, "order.paid"
         )
 
     def test_nenhum_texto_de_notificacao_leva_numeros(self) -> None:
@@ -1358,11 +1381,19 @@ class TestCriterio7AvisoAoDono(unittest.TestCase):
         m.METRICAS.repor()
 
     def test_o_pagamento_avisa_o_cliente_e_o_dono(self) -> None:
+        """No Vendedor real os dois avisos sao de eventos diferentes (KAM-284).
+
+        O dono pelo `payment.confirmed`, o cliente pelo `order.paid` da mesma
+        encomenda: um de cada, e nenhum pelo outro evento.
+        """
         servidor = com_conversa()
         outbound, hnd = OutboundEspiao(), HndEspiao()
-        asyncio.run(monta(servidor, outbound=outbound, hnd=hnd).entregar(corpo()))
-        self.assertEqual(len(outbound.chamadas), 1)
-        self.assertEqual(len(hnd.chamadas), 1)
+        consumidor = monta(servidor, outbound=outbound, hnd=hnd)
+        asyncio.run(consumidor.entregar(corpo(envelope_do_pagamento(), event_id=EVENTO)))
+        self.assertEqual((len(outbound.chamadas), len(hnd.chamadas)), (0, 1))
+        pago = envelope_cru(id=OUTRO_EVENTO)
+        asyncio.run(consumidor.entregar(corpo(pago, event_id=OUTRO_EVENTO)))
+        self.assertEqual((len(outbound.chamadas), len(hnd.chamadas)), (1, 1))
 
     def test_o_stock_baixo_avisa_so_o_dono(self) -> None:
         servidor = com_conversa()
@@ -1381,7 +1412,7 @@ class TestCriterio7AvisoAoDono(unittest.TestCase):
     def test_o_aviso_ao_dono_tem_chave_propria(self) -> None:
         servidor = com_conversa()
         hnd = HndEspiao()
-        asyncio.run(monta(servidor, hnd=hnd).entregar(corpo()))
+        asyncio.run(monta(servidor, hnd=hnd).entregar(corpo(envelope_do_pagamento())))
         self.assertEqual(
             hnd.chamadas[0]["chave"], f"agr_vendedor:{EVENTO}:notificar_dono"
         )
@@ -1726,6 +1757,17 @@ class TestRoteamentoPorEntitlement(unittest.TestCase):
         self.assertEqual(desfecho.desfecho, "aplicado")
         self.assertEqual(len(outbound.chamadas), 1)
         self.assertEqual([n for n, _ in desfecho.por_consumidor], ["agr_vendedor"])
+        # O pagamento, que as duas verticais subscrevem: so a activa consome.
+        hnd = HndEspiao()
+        so_vendedor = com_conversa()
+        so_vendedor.entitlements[(TENANT, "servicos")] = False
+        pagamento = asyncio.run(
+            monta(so_vendedor, hnd=hnd, tabela=tabela_do_registo()).entregar(
+                corpo(envelope_do_pagamento())
+            )
+        )
+        self.assertEqual([n for n, _ in pagamento.por_consumidor], ["agr_vendedor"])
+        self.assertEqual(len(hnd.chamadas), 1)
 
     def test_a_vertical_inactiva_fica_marcada_sem_efeito_ao_lado_da_activa(self) -> None:
         """KAM-194: sem a marca, o reconciliador repunha o par para sempre.
@@ -1738,14 +1780,16 @@ class TestRoteamentoPorEntitlement(unittest.TestCase):
         """
         servidor = com_conversa()
         servidor.entitlements[(TENANT, "servicos")] = False
-        outbound = OutboundEspiao()
+        hnd = HndEspiao()
         asyncio.run(
-            monta(servidor, outbound=outbound, tabela=tabela_do_registo()).entregar(corpo())
+            monta(servidor, hnd=hnd, tabela=tabela_do_registo()).entregar(
+                corpo(envelope_do_pagamento())
+            )
         )
         self.assertEqual(
             {c for c, _ in servidor.consumidos}, {"agr_vendedor", "agr_servicos"}
         )
-        self.assertEqual(len(outbound.chamadas), 1, "a inactiva nao notifica")
+        self.assertEqual(len(hnd.chamadas), 1, "a inactiva nao avisa")
         self.assertEqual(servidor.dlq, [])
 
     def test_sem_vertical_activa_nao_se_consome_nem_se_abre_dlq(self) -> None:
@@ -1755,7 +1799,7 @@ class TestRoteamentoPorEntitlement(unittest.TestCase):
         outbound = OutboundEspiao()
         desfecho = asyncio.run(
             monta(servidor, outbound=outbound, tabela=tabela_do_registo()).entregar(
-                corpo()
+                corpo(envelope_do_pagamento())
             )
         )
         self.assertEqual(desfecho.desfecho, "sem_entitlement")
@@ -1790,13 +1834,15 @@ class TestRoteamentoPorEntitlement(unittest.TestCase):
                 hnd=hnd,
                 marcacoes=agenda,
                 tabela=tabela_do_registo(),
-            ).entregar(corpo())
+            ).entregar(corpo(envelope_do_pagamento()))
         )
         self.assertEqual(
             sorted(desfecho.por_consumidor),
             [("agr_servicos", "aplicado"), ("agr_vendedor", "aplicado")],
         )
-        self.assertEqual(len(outbound.chamadas), 1)
+        # Desde o KAM-284 o pagamento nao fala com o cliente em vertical
+        # nenhuma: o aviso de paga e do `order.paid`, que so o Vendedor subscreve.
+        self.assertEqual(len(outbound.chamadas), 0)
         self.assertEqual(len(hnd.chamadas), 1)
         self.assertEqual(len(servidor.consumidos), 2)
         # E a accao de Servicos nao fala com o cliente: o que ela produz esta na
@@ -1816,7 +1862,7 @@ class TestRoteamentoPorEntitlement(unittest.TestCase):
         agenda = AgendaDeEnsaio().com_marcacao(booking_id=MARCACAO, order_id=CONTACTO)
         desfecho = asyncio.run(
             monta(servidor, marcacoes=agenda, tabela=tabela_do_registo()).entregar(
-                corpo()
+                corpo(envelope_do_pagamento())
             )
         )
         self.assertEqual(desfecho.desfecho, "aplicado")
@@ -1843,7 +1889,7 @@ class TestAccaoDeMarcacaoDosServicos(unittest.TestCase):
 
     def envelope_de(self, tipo: str) -> dict:
         """Um envelope valido **para este tipo**: o manual nao leva provedor."""
-        bruto = envelope_cru(tipo=tipo)
+        bruto = envelope_do_pagamento(tipo=tipo)
         if tipo == "payment.manual_confirmed":
             bruto["payload"] = {
                 chave: valor
@@ -1989,7 +2035,7 @@ class TestAccaoDeMarcacaoDosServicos(unittest.TestCase):
                 marcacoes=self.agenda,
                 tabela=(subscricao,),
             )
-            desfecho = asyncio.run(consumidor.entregar(corpo()))
+            desfecho = asyncio.run(consumidor.entregar(corpo(envelope_do_pagamento())))
 
         self.assertEqual(desfecho.por_consumidor, (("agr_servicos", "entregue_ao_hnd"),))
         # Quem foi avisado e o HND e nao o cliente — isso nao mudou...
@@ -2314,7 +2360,7 @@ class TestHandlers(unittest.TestCase):
 
     def test_a_porta_por_omissao_levanta(self) -> None:
         with self.assertRaises(handlers.ContactoPorResolver):
-            handlers.ContactoPorLigar().contacto_de("order", "x")
+            handlers.ContactoPorLigar().contacto_de("order", "x", tenant_id=TENANT)
 
     def test_sem_conversa_as_accoes_levantam(self) -> None:
         envelope = env.ler_envelope(envelope_cru())
@@ -2322,21 +2368,24 @@ class TestHandlers(unittest.TestCase):
             handlers.accoes_de(
                 envelope,
                 subscricao=subscricao_de(
-                    "vendedor", "payment.confirmed", "cliente", "dono"
+                    "vendedor", "order.paid", "cliente", "dono"
                 ),
                 contact_id=CONTACTO,
                 conversation_id=None,
             )
 
     def test_o_pagamento_leva_cliente_e_dono_no_vendedor(self) -> None:
+        # Uma subscricao com os dois destinatarios, ao `order.paid` (o tipo com
+        # texto ao cliente desde o KAM-284): o que se mede e que o `accoes_de`
+        # le os dois do `notifica`.
         accoes = handlers.accoes_de(
             env.ler_envelope(envelope_cru()),
-            subscricao=subscricao_de("vendedor", "payment.confirmed", "cliente", "dono"),
+            subscricao=subscricao_de("vendedor", "order.paid", "cliente", "dono"),
             contact_id=CONTACTO,
             conversation_id=CONVERSA,
         )
         self.assertIsNotNone(accoes.cliente)
-        self.assertEqual(accoes.dono_por, "payment.confirmed")
+        self.assertEqual(accoes.dono_por, "order.paid")
 
     def test_sem_o_dono_declarado_o_pagamento_nao_avisa_o_dono(self) -> None:
         """**O canario da extraccao, e e ele que a torna uma medicao.**
@@ -2348,7 +2397,7 @@ class TestHandlers(unittest.TestCase):
         """
         accoes = handlers.accoes_de(
             env.ler_envelope(envelope_cru()),
-            subscricao=subscricao_de("vendedor", "payment.confirmed", "cliente"),
+            subscricao=subscricao_de("vendedor", "order.paid", "cliente"),
             contact_id=CONTACTO,
             conversation_id=CONVERSA,
         )
@@ -2364,7 +2413,7 @@ class TestHandlers(unittest.TestCase):
         `TestAccaoDeMarcacaoDosServicos`.
         """
         accoes = handlers.accoes_de(
-            env.ler_envelope(envelope_cru()),
+            env.ler_envelope(envelope_do_pagamento()),
             subscricao=subscricao_de("servicos", "payment.confirmed"),
             contact_id=CONTACTO,
             conversation_id=CONVERSA,

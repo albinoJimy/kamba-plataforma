@@ -80,4 +80,7 @@ from typing import Final
 
 #: O SemVer do artefacto comportamental (DoD «Eval-gate»). Ver a nota acima: quem
 #: o le e o *gate* 13 do KAM-040, e a regra de incremento esta la escrita.
-VERSAO: Final = "1.0.0"
+#: **2.0.0** (KAM-284): entra o sexto bloco, `referencia_pagamento`, e com ele
+#: os `kind` `payment_entity` e `payment_reference` passam a sustentar um numero
+#: `outro` na linha do seu rotulo. Um bloco que entra e *maior*, pela regra acima.
+VERSAO: Final = "2.0.0"

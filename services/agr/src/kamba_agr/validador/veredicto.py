@@ -57,6 +57,7 @@ from .normalizacao import sem_acento
 from .render import (
     PRECO_A_PARTIR_DE,
     PRECO_SOB_CONSULTA,
+    ROTULOS_DE_PAGAMENTO,
     Oferta,
     formas_de_datahora,
     inteiro_do_fact as _inteiro,
@@ -286,6 +287,27 @@ def _nomes(linha: Linha, ofertas: tuple[Oferta, ...], erros: list[Erro]) -> None
             )
 
 
+def _identificador_de_pagamento(linha: Linha, valor: int, facts: tuple[Any, ...]) -> bool:
+    """Um numero `outro` sustentado pela entidade ou pela referencia (KAM-284).
+
+    **Vinculo pelo rotulo, e nao so pelo valor**: a linha tem de comecar pelo
+    rotulo que o *renderer* escreve para aquele `kind` («Entidade:» so num
+    `payment_entity`, «Referencia:» so num `payment_reference`). Sem isto, a
+    entidade e a referencia trocadas de linha passavam — o mesmo «numero certo no
+    sitio errado» que o vinculo `sku`<->preco fecha para o preco. O valor
+    compara-se como inteiro, que e como o extractor o le: «09999» e 9999 nos dois
+    lados, e «999 000 123» e 999000123.
+    """
+    inicio = sem_acento(linha.texto).strip().lower()
+    for kind, rotulo in ROTULOS_DE_PAGAMENTO:
+        if not inicio.startswith(f"{rotulo.lower()}:"):
+            continue
+        for f in facts:
+            if f.kind == kind and isinstance(f.value, str) and f.value.isdigit() and int(f.value) == valor:
+                return True
+    return False
+
+
 def validar(
     texto: str,
     facts: tuple[Any, ...] = (),
@@ -362,7 +384,10 @@ def validar(
                 # deste veredicto e inverificavel ate o `kind` existir.
                 erros.append(Erro("discount_unbacked"))
             elif numero.classe == "outro":
-                if numero.valor is None or numero.valor not in policy.allowed_literals:
+                if numero.valor is None or (
+                    numero.valor not in policy.allowed_literals
+                    and not _identificador_de_pagamento(linha, numero.valor, facts)
+                ):
                     erros.append(Erro("number_unbacked"))
 
     return Verdict(ok=not erros, errors=tuple(erros))

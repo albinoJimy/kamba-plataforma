@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Técnica — Core de Comércio (COM): Medusa v2 sujeito a spike, modelo de dados `platform`, encomendas, reservas, Catálogo AI, reviews |
-| Versão | 1.11 |
+| Versão | 1.12 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `00_Arquitectura_Solucao.md` (âncora), `../exploracao/11-arquitetura-detalhada-engenharia.md` §2–§5, `../exploracao/14-tese-minima-e-plano-de-validacao.md` §3A |
@@ -952,9 +952,9 @@ Envelope único versionado do documento 11 §3 (`id`, `tipo`, `versao`, `tenant_
 | `order.owner_confirmed` / `order.owner_rejected` | COM | COM (reservar/cancelar) | `order_id` | P |
 | `order.reserved` | COM | DAT, AGR | `order_id`, `expira_at` | P |
 | `payment.reference_issued` | PAY | COM (`criada → aguarda_pagamento`), AGR (aviso; lê os números no COM e envia a referência), DAT | `order_id`, `provider`, `referencia`, `valor_minor`, `currency`, `expira_at` | P |
-| `payment.confirmed` (facilitador autenticado) / `payment.manual_confirmed` (`ManualProvider`) — dois eventos distintos | PAY | COM (transição), AGR (notifica cliente e dono), Cobranças, DAT | `order_id`, `charge_id`, `valor_minor`, `paga_via` | P |
+| `payment.confirmed` (facilitador autenticado) / `payment.manual_confirmed` (`ManualProvider`) — dois eventos distintos | PAY | COM (transição), AGR (avisa o dono; o cliente é avisado pelo `order.paid`, KAM-284), Cobranças, DAT | `order_id`, `charge_id`, `valor_minor`, `paga_via` | P |
 | `payment.failed` / `payment.mismatch` | PAY | COM (mantém estado), AGR/HND (humano) | `order_id`, `motivo` | P |
-| `order.paid` | COM | AGR, EVT→Factura (C), Reputação, DAT | `order_id`, `paga_via` | P |
+| `order.paid` | COM | AGR (o aviso de paga ao cliente, uma vez por encomenda — o `payment.confirmed` sai também num pagamento em duplicado; KAM-284), EVT→Factura (C), Reputação, DAT | `order_id`, `paga_via` | P |
 | `order.expired` | COM/Scheduler | PAY (cancela referência), AGR, Cobranças (C) | `order_id` | P |
 | `order.cancelled` | COM | PAY, AGR | `order_id`, `causa` | P |
 | `order.exception` | COM | HND/ops | `order_id`, `excepcao` | P |
@@ -1142,3 +1142,4 @@ Convenção: nomes `dominio.acao` em minúsculas; versões `v1`; campos novos s�
 | 1.9 | Novembro 2026 | **KAM-197:** o parágrafo das regras 3 e 4 do §6.6 deixa de dizer que não se abre `refund_cases` e que a regra 4 só dispara pela segunda cobrança — o PAY abre o caso com o papel `kamba_pay` (revisão `0051`), e o `pagamento_duplicado` passa a chegar ao COM. | Equipa KAMBÁ |
 | 1.10 | Novembro 2026 | **KAM-120:** o último item do §17 deixa de ser a tabela *proposta* e passa a descrever a `image_jobs` da revisão `foto_de_produtos` (provisória), com as duas divergências do esboço — as referências do STO em vez do identificador de `media_assets` e o custo em USD em vez de unidade menor inteira — e a finalidade `imagem`. | Equipa KAMBÁ |
 | 1.11 | Dezembro 2026 | KAM-277: §6.2, §6.3, §6.4, §7.3, §10.2 e §12 — o stock reserva-se na transacção que cria a encomenda, e sem ele ela não se cria; o `charge.requested` e o `charge.issued`, que nunca tiveram contrato, saem a favor do `payment.reference_issued` que o `06` §5 já dava. O §7.3 (a confirmação do dono) fica marcado fora da primeira onda, e o §12 deixa de dar a confirmação do dono ao `order.created`, que o contrato nunca teve. Decisões do fundador de 2026-12-01, no bloco do KAM-277 (EPIC-05): 1A, 2A, 3A, 8A e 9A, e as emendas ao §6.3, ao §7.3 e a essa linha do §12, autorizadas depois. | Equipa KAMBÁ |
+| 1.12 | Dezembro 2026 | KAM-284: §12 — o aviso de paga ao cliente sai do `order.paid`, que sai uma só vez por encomenda, e não do `payment.confirmed`, que desde a revisão `0051` sai também num pagamento em duplicado; o dono continua avisado pelo pagamento. Achado do KAM-277, escrito no bloco do KAM-284. | Equipa KAMBÁ |

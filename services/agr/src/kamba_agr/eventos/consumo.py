@@ -99,6 +99,7 @@ from .desfechos import (
     MOTIVO_VERSAO_DESCONHECIDA,
 )
 from .dlq import TENTATIVAS_ESGOTADAS, FilaDeMortos
+from .encomenda import EncomendaPorLigar, LeituraDaEncomenda, PortaDaEncomenda
 from .envelope import Envelope, EnvelopeInvalidoError, ler_envelope
 from .notificacao import NotificacaoNaoEntregue, Notificador
 from .subscricoes import Consumidor, por_tipo_e_versao, versoes_subscritas
@@ -330,6 +331,7 @@ class ConsumidorDeEventos:
         ler_entitlement: Callable[[str, str], _Entitlement],
         contactos: handlers.PortaDeContacto | None = None,
         marcacoes: handlers.PortaDeMarcacao | None = None,
+        encomendas: PortaDaEncomenda | None = None,
         metricas: MetricasDoAgr | None = None,
         aviso: Callable[[str, str], None] | None = None,
         relogio: Callable[[], float] = time.time,
@@ -349,6 +351,7 @@ class ConsumidorDeEventos:
         self._marcacoes = (
             handlers.MarcacaoPorLigar() if marcacoes is None else marcacoes
         )
+        self._encomendas = EncomendaPorLigar() if encomendas is None else encomendas
         self._metricas = metricas
         self._aviso = aviso
         self._agora = relogio
@@ -659,13 +662,45 @@ class ConsumidorDeEventos:
             # `thread_id`, e nao ha nada para serializar. Ver o `turnos.py`.
             return await self._consumir(consumidor, envelope, entrega, conversa=None)
 
-        contact_id = handlers.contacto_do_evento(envelope, self._contactos)
+        encomenda: LeituraDaEncomenda | None = None
+        if handlers.e_de_referencia(envelope.tipo):
+            # **A referencia le a encomenda no COM antes da tranca** (KAM-284):
+            # e dela que vem o contacto, e o estado decide se se espera. Uma
+            # leitura que falha segue a escada, como um contacto por resolver.
+            try:
+                encomenda = await asyncio.to_thread(self._ler_encomenda, envelope)
+            except Exception:
+                return await self._falhou(consumidor, envelope, entrega)
+            if handlers.referencia_adiada(encomenda):
+                return await self._adiar(
+                    consumidor, envelope, entrega, ADIAMENTO_POR_OMISSAO * 1_000
+                )
+            contact_id = encomenda.contact_id
+        else:
+            contact_id = handlers.contacto_do_evento(envelope, self._contactos)
         thread_id = thread_do_evento(envelope.tenant_id, contact_id)
         async with self._trancas.tomar(thread_id):
             conversa = await self._conversas.ler(envelope.tenant_id, contact_id)
             return await self._consumir(
-                consumidor, envelope, entrega, conversa=conversa, contact_id=contact_id
+                consumidor,
+                envelope,
+                entrega,
+                conversa=conversa,
+                contact_id=contact_id,
+                encomenda=encomenda,
             )
+
+    def _ler_encomenda(self, envelope: Envelope) -> LeituraDaEncomenda:
+        """A encomenda do evento, pelo `order_id` do *payload*, na *thread*.
+
+        O `order_id` e campo obrigatorio do contrato e o `validar_payload` ja
+        correu; o tenant e o do envelope validado, nunca o do *payload*.
+        """
+        return self._encomendas.ler(
+            tenant_id=envelope.tenant_id,
+            order_id=str(envelope.payload.get("order_id", "")),
+            event_id=envelope.id,
+        )
 
     async def _consumir(
         self,
@@ -675,6 +710,7 @@ class ConsumidorDeEventos:
         *,
         conversa,
         contact_id: str | None = None,
+        encomenda: LeituraDaEncomenda | None = None,
     ) -> str:
         """A transaccao do KAM-006, com o efeito deste ticket dentro dela."""
         do_humano = conversa is not None and conversa.do_humano
@@ -685,6 +721,7 @@ class ConsumidorDeEventos:
             conversa=conversa,
             contact_id=contact_id,
             do_humano=do_humano,
+            encomenda=encomenda,
         )
         tarefa = asyncio.ensure_future(
             asyncio.to_thread(self._correr_consumo, consumidor, envelope, efeito)
@@ -772,6 +809,7 @@ class ConsumidorDeEventos:
         conversa,
         contact_id: str | None,
         do_humano: bool,
+        encomenda: LeituraDaEncomenda | None = None,
     ):
         """O efeito que corre **dentro** da transaccao do consumo.
 
@@ -839,6 +877,7 @@ class ConsumidorDeEventos:
                 subscricao=consumidor,
                 contact_id=contact_id,
                 conversation_id=None if conversa is None else conversa.id,
+                encomenda=encomenda,
             )
             if accoes.cliente is not None:
                 self._notificador.ao_cliente(

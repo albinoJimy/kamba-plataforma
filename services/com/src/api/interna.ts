@@ -4,7 +4,7 @@
  * A forma é a do `/internal/turn` e `/internal/resume` do AGR (KAM-025):
  * credencial no cabeçalho, comparação em **tempo constante**, autenticação
  * **antes** de se ler o corpo, e o segredo no inventário. «Mínima» é o
- * adjectivo, e cumpre-se: quinze rotas, nenhuma de administração, nenhuma que
+ * adjectivo, e cumpre-se: dezasseis rotas, nenhuma de administração, nenhuma que
  * exista «para depois». A `/healthz` fica onde estava e **não** leva credencial
  * — é a sonda do *rolling deploy*, e uma sonda que precisa de segredo é uma
  * sonda que falha no dia em que o segredo roda.
@@ -130,14 +130,17 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
 }
 
 /**
- * As quinze rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
+ * As dezasseis rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
  * toca, as duas do painel do dono (KAM-099), as duas leituras que o KAM-190 lhe
  * acrescenta — uma oferta só, e o estado do canal —, o `screen` do KAM-088
  * para quem não é TypeScript (KAM-222, `../screening/index.ts`) e as duas do
  * Catálogo AI (KAM-119): o rascunho de um produto e a publicação com a decisão
  * do screening conferida. **E a décima quinta** (KAM-206): o contacto de uma
  * encomenda ao dono, mascarado e auditado — o telefone decifra-se dentro do COM
- * e sai só a máscara.
+ * e sai só a máscara. **E a décima sexta** (KAM-284, forma 7A do KAM-277): a
+ * referência de pagamento de uma encomenda ao consumidor de eventos do AGR —
+ * a entidade, a referência, o valor, o prazo e o `contact_id`, lidos da
+ * cobrança emitida e sem telefone (`../payments/referencia_ao_cliente.ts`).
  *
  * **As duas do painel não são administração**, e é a distinção que o «nenhuma
  * de administração» acima defende: servem um dono a ler e a corrigir o **seu**
@@ -161,6 +164,7 @@ export const ROTAS = [
   "/internal/upsert-product-draft",
   "/internal/publish-product",
   "/internal/order-contact",
+  "/internal/order-payment-reference",
 ] as const;
 
 /**
@@ -518,7 +522,7 @@ export function apiInterna(deps: DependenciasDaApi): Hono {
   /**
    * A autenticação, **antes** de o corpo ser lido.
    *
-   * Um `app.use` e não uma linha em cada rota: quinze rotas e quinze
+   * Um `app.use` e não uma linha em cada rota: dezasseis rotas e dezasseis
    * verificações era a décima quinta a nascer sem ela. O `/metrics` não passa por aqui — ver a nota
    * da rota.
    */
@@ -599,7 +603,7 @@ function responder(
   );
 }
 
-/** As quinze rotas, uma a uma. O despacho é por igualdade e não por padrão. */
+/** As dezasseis rotas, uma a uma. O despacho é por igualdade e não por padrão. */
 async function despachar(
   rota: (typeof ROTAS)[number],
   ctx: Ctx,
@@ -739,6 +743,15 @@ async function despachar(
     // O telefone em claro nunca chega aqui: a operação devolve só a máscara, e
     // nenhum *log* desta rota leva o identificador, o contacto ou a máscara.
     return responder(await deps.operacoes.contactoDaEncomenda(ctx, orderId));
+  }
+
+  if (rota === "/internal/order-payment-reference") {
+    const orderId = corpo["order_id"];
+    if (typeof orderId !== "string") {
+      return json({ tipo: "erro", erro: "VALIDATION_ERROR" }, 400);
+    }
+    // Sem telefone: a resposta leva o `contact_id`, e o Outbound resolve-o.
+    return responder(await deps.operacoes.referenciaDaEncomenda(ctx, orderId));
   }
 
   if (rota === "/internal/update-offer") {

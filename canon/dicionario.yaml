@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.153"
+versao_dicionario: "1.154"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -6514,7 +6514,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.27"
     conceito: "Natureza de um fact"
-    canonico: "kind ∈ {price, stock, total, datetime, quote_price}"
+    canonico: "kind ∈ {price, stock, total, datetime, quote_price, count, payment_entity, payment_reference}"
     literais:
       - "kind"
       - "price"
@@ -6522,6 +6522,9 @@ entradas:
       - "total"
       - "datetime"
       - "quote_price"
+      - "count"
+      - "payment_entity"
+      - "payment_reference"
     nomes:
       - "kind"
       - "price"
@@ -6529,6 +6532,9 @@ entradas:
       - "total"
       - "datetime"
       - "quote_price"
+      - "count"
+      - "payment_entity"
+      - "payment_reference"
     nomes_nota:
       - "quote_price"
       - "kind"
@@ -6538,6 +6544,10 @@ entradas:
       - "sob_consulta"
       - "count"
       - "get_catalog_status"
+      - "payment_entity"
+      - "payment_reference"
+      - "id"
+      - "referencia_pagamento"
     variantes_literais: []
   - seccao: "3.27"
     conceito: "Prova de confirmação por botão"
@@ -7743,7 +7753,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.30"
     conceito: "Bloco do renderer"
-    canonico: "blocks[].type ∈ {text, item, total, buttons, datetime}"
+    canonico: "blocks[].type ∈ {text, item, total, buttons, datetime, referencia_pagamento}"
     literais:
       - "blocks[].type"
       - "text"
@@ -7751,6 +7761,7 @@ entradas:
       - "total"
       - "buttons"
       - "datetime"
+      - "referencia_pagamento"
     nomes:
       - "blocks"
       - "type"
@@ -7759,7 +7770,16 @@ entradas:
       - "total"
       - "buttons"
       - "datetime"
-    nomes_nota: []
+      - "referencia_pagamento"
+    nomes_nota:
+      - "referencia_pagamento"
+      - "Entidade"
+      - "Referencia"
+      - "payment_entity"
+      - "payment_reference"
+      - "fact_id"
+      - "total"
+      - "datetime"
     variantes_literais: []
   - seccao: "3.30"
     conceito: "Literais permitidos fora de facts"
@@ -10287,13 +10307,15 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "As rotas da API interna do COM"
-    canonico: "Quinze, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact"
+    canonico: "Dezasseis, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference"
     literais:
       - "ROTAS"
     nomes:
       - "ROTAS"
     nomes_nota:
       - "order"
+      - "payment"
+      - "reference"
       - "contact"
       - "upsert"
       - "product"
@@ -15266,6 +15288,51 @@ entradas:
       - "antes"
       - "soTelefones"
       - "null"
+    variantes_literais: []
+  - seccao: "3.76"
+    conceito: "A referência de pagamento da encomenda no COM"
+    canonico: "referenciaDaEncomenda, servido por POST /internal/order-payment-reference (order_id no corpo), com a resposta ReferenciaDaEncomenda = orderId, estado, contactId, cobranca (chargeId, entidade, referencia, valorMinor, currency, validaAte, ou nulo) e lidoEm"
+    literais:
+      - "referenciaDaEncomenda"
+      - "order_id"
+      - "ReferenciaDaEncomenda"
+      - "orderId"
+      - "estado"
+      - "contactId"
+      - "cobranca"
+      - "chargeId"
+      - "entidade"
+      - "referencia"
+      - "valorMinor"
+      - "currency"
+      - "validaAte"
+      - "lidoEm"
+    nomes:
+      - "referenciaDaEncomenda"
+      - "order_id"
+      - "ReferenciaDaEncomenda"
+      - "orderId"
+      - "estado"
+      - "contactId"
+      - "cobranca"
+      - "chargeId"
+      - "entidade"
+      - "referencia"
+      - "valorMinor"
+      - "currency"
+      - "validaAte"
+      - "lidoEm"
+    nomes_nota:
+      - "OperacoesDoCom"
+      - "actor.kind"
+      - "agente"
+      - "payment.reference_issued"
+      - "kamba_app"
+      - "emitida"
+      - "payment_charges_activa_uq"
+      - "entidade"
+      - "NOT_FOUND"
+      - "contact_id"
     variantes_literais: []
   - seccao: "3.76"
     conceito: "A regra do contacto"
@@ -26904,6 +26971,9 @@ dominios:
       - "total"
       - "datetime"
       - "quote_price"
+      - "count"
+      - "payment_entity"
+      - "payment_reference"
     seccao: "3.27"
     conceito: "Natureza de um fact"
     so_no_registo: false
@@ -27004,6 +27074,7 @@ dominios:
       - "total"
       - "buttons"
       - "datetime"
+      - "referencia_pagamento"
     seccao: "3.30"
     conceito: "Bloco do renderer"
     so_no_registo: false

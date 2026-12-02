@@ -88,6 +88,7 @@ const filtrosDasEncomendas: unknown[] = [];
 
 /** Os pedidos de contacto do duplo (KAM-206), com o tenant e o actor. */
 const contactosPedidos: { tenantId: string; actor: string; orderId: string }[] = [];
+const referenciasPedidas: { tenantId: string; actor: string; orderId: string }[] = [];
 
 function operacoesDeEnsaio(): { operacoes: OperacoesDoCom; chamadas: Chamadas } {
   const contagem = new Map<string, number>();
@@ -271,6 +272,25 @@ function operacoesDeEnsaio(): { operacoes: OperacoesDoCom; chamadas: Chamadas } 
       contactosPedidos.push({ tenantId: ctx.tenantId, actor: ctx.actor.kind, orderId });
       return ok({ orderId, telefoneMascarado: "••• ••• 789" });
     },
+    // KAM-284: a referência da encomenda. O duplo devolve uma cobrança fixa.
+    async referenciaDaEncomenda(ctx: Ctx, orderId: string) {
+      contar("referenciaDaEncomenda");
+      referenciasPedidas.push({ tenantId: ctx.tenantId, actor: ctx.actor.kind, orderId });
+      return ok({
+        orderId,
+        estado: "aguarda_pagamento",
+        contactId: CONTACTO,
+        cobranca: {
+          chargeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+          entidade: "99999",
+          referencia: "999000123",
+          valorMinor: 2_450_000n,
+          currency: "AOA",
+          validaAte: "2026-12-03T13:30:00.000Z",
+        },
+        lidoEm: "2026-12-02T10:00:00.000Z",
+      });
+    },
   };
   return { operacoes, chamadas: { contagem } };
 }
@@ -310,8 +330,8 @@ const BONS = {
 
 // ------------------------------------------------------------------- a credencial
 
-test("criterio 2: as quinze rotas sem credencial dao 401, e nenhuma operacao corre", async () => {
-  assert.equal(ROTAS.length, 15);
+test("criterio 2: as dezasseis rotas sem credencial dao 401, e nenhuma operacao corre", async () => {
+  assert.equal(ROTAS.length, 16);
   const { aplicacao, chamadas } = app();
   for (const rota of ROTAS) {
     const r = await aplicacao.fetch(
@@ -614,7 +634,7 @@ test("um corpo com caracteres multi-octeto conta em octetos e nao em UTF-16", as
 });
 
 test("um GET numa rota /internal/* nao e servido, e nao devolve 200", async () => {
-  // As quinze rotas são `POST`. Um `GET` que respondesse era uma superfície que
+  // As dezasseis rotas são `POST`. Um `GET` que respondesse era uma superfície que
   // ninguém desenhou — e um `GET` é o que um *crawler* tenta primeiro.
   const { aplicacao } = app();
   for (const rota of ROTAS) {
@@ -1272,4 +1292,24 @@ test("KAM-206: adversarial - o telefone em claro nao sai na resposta, nos logs n
   }
   assert.doesNotMatch(escrito, /999|789/, escrito);
   assert.doesNotMatch(JSON.stringify(consola), /999|789/);
+});
+
+// ------------------------------------ KAM-284: /internal/order-payment-reference
+
+test("KAM-284: o order-payment-reference leva o tenant do cabecalho e devolve a cobranca sem telefone", async () => {
+  referenciasPedidas.length = 0;
+  const { aplicacao, chamadas } = app();
+  const r = await aplicacao.fetch(
+    pedido("/internal/order-payment-reference", { ...CTX_DO_CORPO, order_id: ORDER, tenant_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }, BONS),
+  );
+  assert.equal(r.status, 200);
+  const corpo = (await r.json()) as { tipo: string; valor: Record<string, unknown> };
+  assert.equal(corpo.tipo, "ok");
+  assert.equal(corpo.valor["contactId"], CONTACTO);
+  // O `bigint` sai como cadeia, pela regra do `semBigInt`: o AGR lê-o inteiro.
+  assert.deepEqual((corpo.valor["cobranca"] as Record<string, unknown>)["valorMinor"], "2450000");
+  assert.deepEqual(referenciasPedidas, [{ tenantId: TENANT, actor: "agente", orderId: ORDER }]);
+  const semId = await aplicacao.fetch(pedido("/internal/order-payment-reference", { ...CTX_DO_CORPO }, BONS));
+  assert.equal(semId.status, 400);
+  assert.equal(chamadas.contagem.get("referenciaDaEncomenda"), 1);
 });

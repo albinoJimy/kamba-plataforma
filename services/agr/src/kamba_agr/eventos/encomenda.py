@@ -1,0 +1,194 @@
+"""A encomenda de um evento, lida no COM: o contacto e a cobranca emitida (KAM-284).
+
+E a forma **7A** do KAM-277 (decisao do fundador de 2026-12-01): o
+`payment.reference_issued` acorda o AGR, e a entidade, a referencia, o valor, o
+prazo e o contacto leem-se no COM, pela rota `/internal/order-payment-reference`,
+e nao do *payload*. O contrato do evento nao tem a entidade, e o valor dele
+ninguem o confere (divida 200); a cobranca e a fonte (ADR-007).
+
+## Duas portas, uma leitura
+
+* `PortaDaEncomenda.ler` devolve a encomenda inteira — o estado, o `contact_id`
+  e a cobranca emitida, se houver. E o que o *handler* da referencia precisa
+  para decidir (adiar, mandar, ou nao mandar) e para escrever os numeros;
+* a mesma classe e a `PortaDeContacto` do KAM-038 para os eventos cujo
+  agregado e uma encomenda (`order.paid`, `order.expired`): o `contact_id` sai
+  da mesma leitura, **sem telefone** (ADR-010). Os outros agregados (`booking`)
+  continuam por resolver, com o credor que ja tinham.
+
+## O que falhar sobe, e segue a escada do §6.4
+
+Um COM em baixo, uma encomenda que o COM nao ve e uma resposta fora da forma
+levantam `EncomendaPorLer`, que **e** um `ContactoPorResolver`: sem a leitura nao
+se sabe a quem falar, e a entrega e tentada outra vez, ate a DLQ. Nao se confunde
+com «a conversa nao existe» (`conversa_nao_encontrada`, no `accoes_de`): o codigo
+da excepcao diz qual das duas e.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any, Final, Protocol
+
+from .handlers import ContactoPorResolver
+
+#: A rota do COM (KAM-284). Sem telefone na resposta.
+ROTA_DA_REFERENCIA: Final = "/internal/order-payment-reference"
+
+#: O tecto da leitura, em milissegundos. *Proposta*: e uma leitura de uma linha
+#: por chave primaria, e o consumo repete-se pela escada se o COM demorar mais.
+TECTO_DA_LEITURA_MS: Final = 2_000
+
+#: O agregado que o COM resolve. Os outros nao sao dele.
+AGREGADO_DA_ENCOMENDA: Final = "order"
+
+
+class EncomendaPorLer(ContactoPorResolver):
+    """A leitura no COM nao deu uma resposta utilizavel. Ver a *docstring* do modulo."""
+
+
+@dataclass(frozen=True, slots=True)
+class Cobranca:
+    """A cobranca emitida: os quatro numeros da mensagem e a chave que os prova."""
+
+    charge_id: str
+    #: `None` numa conta sem entidade: a referencia nao se manda sem ela.
+    entidade: str | None
+    referencia: str
+    valor_minor: int
+    currency: str
+    #: O `valid_until` da cobranca, ISO UTC.
+    valida_ate: str
+
+
+@dataclass(frozen=True, slots=True)
+class LeituraDaEncomenda:
+    """O que o COM devolveu sobre uma encomenda, com o instante da leitura."""
+
+    order_id: str
+    estado: str
+    contact_id: str
+    cobranca: Cobranca | None
+    #: O instante da leitura, na base do COM: o `retrieved_at` dos *facts*.
+    lido_em: str
+
+
+class PortaDaEncomenda(Protocol):
+    """`(tenant, order_id) -> LeituraDaEncomenda`. Levanta `EncomendaPorLer`."""
+
+    def ler(self, *, tenant_id: str, order_id: str, event_id: str) -> LeituraDaEncomenda: ...
+
+
+class EncomendaPorLigar:
+    """A porta por omissao: levanta, pela razao do `ContactoPorLigar`."""
+
+    __slots__ = ()
+
+    def ler(self, *, tenant_id: str, order_id: str, event_id: str) -> LeituraDaEncomenda:
+        raise EncomendaPorLer("com_por_ligar")
+
+
+@dataclass(frozen=True, slots=True)
+class _CtxDoEvento:
+    """O que o `ClienteDoCom.chamar` le de um contexto: o tenant, a vertical e o fio.
+
+    O `turn_id` e o `event_id`: e o fio que liga a leitura ao evento que a pediu,
+    na reconciliacao, como o `turn_id` liga uma tool ao turno.
+    """
+
+    tenant_id: str
+    vertical: str
+    turn_id: str
+
+
+def _texto(corpo: Mapping[str, Any], campo: str) -> str:
+    valor = corpo.get(campo)
+    if not isinstance(valor, str) or not valor:
+        raise EncomendaPorLer(f"resposta_sem_{campo}")
+    return valor
+
+
+def _cobranca(corpo: Any) -> Cobranca | None:
+    if corpo is None:
+        return None
+    if not isinstance(corpo, Mapping):
+        raise EncomendaPorLer("resposta_sem_cobranca")
+    entidade = corpo.get("entidade")
+    if entidade is not None and (not isinstance(entidade, str) or not entidade):
+        raise EncomendaPorLer("resposta_sem_entidade")
+    valor = corpo.get("valorMinor")
+    # O `bigint` do COM chega como cadeia (`semBigInt`); um `bool` nao e valor.
+    if isinstance(valor, str) and valor.isdigit():
+        valor_minor = int(valor)
+    elif isinstance(valor, int) and not isinstance(valor, bool) and valor >= 0:
+        valor_minor = valor
+    else:
+        raise EncomendaPorLer("resposta_sem_valorMinor")
+    return Cobranca(
+        charge_id=_texto(corpo, "chargeId"),
+        entidade=entidade,
+        referencia=_texto(corpo, "referencia"),
+        valor_minor=valor_minor,
+        currency=_texto(corpo, "currency"),
+        valida_ate=_texto(corpo, "validaAte"),
+    )
+
+
+def ler_resposta(corpo: Mapping[str, Any], order_id: str) -> LeituraDaEncomenda:
+    """O `valor` da rota, na forma da `LeituraDaEncomenda`. Levanta `EncomendaPorLer`.
+
+    **A encomenda devolvida tem de ser a pedida.** Uma resposta sobre outra
+    encomenda e um COM a responder outra coisa, e mandar a referencia dela a este
+    cliente era falar do pagamento de uma pessoa a outra.
+    """
+    leitura = LeituraDaEncomenda(
+        order_id=_texto(corpo, "orderId"),
+        estado=_texto(corpo, "estado"),
+        contact_id=_texto(corpo, "contactId"),
+        cobranca=_cobranca(corpo.get("cobranca")),
+        lido_em=_texto(corpo, "lidoEm"),
+    )
+    if leitura.order_id.lower() != order_id.lower():
+        raise EncomendaPorLer("resposta_de_outra_encomenda")
+    return leitura
+
+
+class EncomendaPeloCom:
+    """As duas portas pela API interna do COM (`tls/com.py`).
+
+    E o mesmo `ClienteDoCom` das tools de comercio: o mesmo segredo, os mesmos
+    cabecalhos, e a mesma traducao de erros. O actor e `agente`, que e o unico
+    que a rota aceita.
+    """
+
+    __slots__ = ("_cliente", "_tecto_ms")
+
+    #: A «vertical» do contexto: nao ha grafo nenhum, e o actor diz-o.
+    VERTICAL: Final = "eventos"
+
+    def __init__(self, cliente: Any, tecto_ms: int = TECTO_DA_LEITURA_MS) -> None:
+        self._cliente = cliente
+        self._tecto_ms = tecto_ms
+
+    def ler(self, *, tenant_id: str, order_id: str, event_id: str) -> LeituraDaEncomenda:
+        from ..tls.especificacoes import ErroDeBackend
+
+        ctx = _CtxDoEvento(tenant_id=tenant_id, vertical=self.VERTICAL, turn_id=event_id)
+        try:
+            corpo = self._cliente.chamar(
+                ROTA_DA_REFERENCIA, ctx, {"order_id": order_id}, self._tecto_ms
+            )
+        except ErroDeBackend as erro:
+            # O codigo do COM vai no motivo, e nada mais: nem o corpo nem o id.
+            raise EncomendaPorLer(f"com_{erro.codigo}") from erro
+        except Exception as erro:  # noqa: BLE001 — o transporte, a rede, um JSON partido
+            raise EncomendaPorLer("com_indisponivel") from erro
+        return ler_resposta(corpo, order_id)
+
+    def contacto_de(self, agregado_tipo: str, agregado_id: str, *, tenant_id: str) -> str:
+        """A `PortaDeContacto` do KAM-038, para os agregados `order`."""
+        if agregado_tipo != AGREGADO_DA_ENCOMENDA:
+            raise ContactoPorResolver(f"contacto_por_resolver_{agregado_tipo}")
+        # O `event_id` nao chega a esta porta; o fio fica o proprio agregado.
+        return self.ler(tenant_id=tenant_id, order_id=agregado_id, event_id=agregado_id).contact_id

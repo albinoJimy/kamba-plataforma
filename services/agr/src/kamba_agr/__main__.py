@@ -88,6 +88,7 @@ from .handoff.servico import ServicoDeHandoff
 from .concierge.substituicao import Substituidor
 from .handoff.retoma import Retomador
 from .orcamento.porta import PortaDeOrcamento
+from .eventos.encomenda import EncomendaPeloCom
 from .eventos.pela_resposta import NotificacaoPelaResposta
 from .mensagens import LeitorDeMensagens
 from .saida import SaidaPorEvento, canal_do_turno
@@ -1009,12 +1010,10 @@ def main() -> int:
         metricas=METRICAS,
     )
     # O consumidor de eventos (KAM-038). As portas que ainda nao existem ficam
-    # por omissao e **nenhuma delas finge**: o Outbound devolve `sem_template`
-    # (nao ha catalogo de templates aprovados, KAM-024), o HND nao faz nada
-    # (KAM-019), e a resolucao do contacto a partir do agregado **levanta**
-    # (KAM-041 e KAM-047) — pelo que um `payment.confirmed` esgota a escada e
-    # abre entrada na DLQ, que e Sev1 e esta certo: sem contacto, e cliente que
-    # pagou sem confirmacao.
+    # por omissao e **nenhuma delas finge**: o HND nao faz nada (KAM-019), e a
+    # resolucao do contacto de um agregado que nao e `order` **levanta**
+    # (KAM-047) — pelo que um evento de marcacao que fale com o cliente esgota a
+    # escada e abre entrada na DLQ, que e o alarme certo.
     #
     # **O leitor de entitlements nao tem omissao**, e por isso constroi-se
     # aqui: e ele que decide **qual** das verticais consome o evento deste
@@ -1025,7 +1024,18 @@ def main() -> int:
     # fila». Um consumidor sem consumidores devolvia 200 «tratado» sem escrever
     # linha nenhuma, e o evento desaparecia em silencio. Achado da revisao
     # adversarial.
+    #
+    # **KAM-284: o cliente e a encomenda ligam-se.** A porta do cliente passa a
+    # ser a resposta do AGR (`NotificacaoPelaResposta`, KAM-221 sobre o KAM-224),
+    # a mesma da proposta de orcamento: com a janela aberta sai o texto, com ela
+    # fechada o *template*, e fora do modo `bot` nada. E, havendo COM, a
+    # encomenda le-se nele (`EncomendaPeloCom`): o contacto de um agregado
+    # `order` e a cobranca da referencia, sem telefone. Sem COM ficam as
+    # omissoes que levantam, e a escada leva a entrega a DLQ.
     conversas_de_eventos = evt.LeitorDeConversas(ligar_para_eventos)
+    encomendas_pelo_com = (
+        None if cliente_do_com is None else EncomendaPeloCom(cliente_do_com)
+    )
     consumidor_de_eventos = None if not subscricoes else evt.ConsumidorDeEventos(
         tabela=subscricoes,
         trancas=trancas,
@@ -1037,9 +1047,12 @@ def main() -> int:
             aviso=lambda onde, motivo: log.warn(outcome=onde, error_code=motivo),
         ),
         notificador=evt.Notificador(
+            cliente=NotificacaoPelaResposta(ligar_para_saida),
             metricas=METRICAS,
             aviso=lambda onde, desfecho: log.warn(outcome=onde, error_code=desfecho),
         ),
+        contactos=encomendas_pelo_com,
+        encomendas=encomendas_pelo_com,
         ler_entitlement=evt.LeitorDeEntitlements(ligar_para_eventos).ler,
         metricas=METRICAS,
         aviso=lambda onde, desfecho: log.warn(outcome=onde, error_code=desfecho),

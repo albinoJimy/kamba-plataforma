@@ -340,9 +340,12 @@ class ContactoFixo:
     def __init__(self, contact_id: str) -> None:
         self.contact_id = contact_id
         self.pedidos: list[tuple[str, str]] = []
+        #: O tenant de cada pedido (KAM-284): o do envelope, nunca o do *payload*.
+        self.tenants: list[str] = []
 
-    def contacto_de(self, agregado_tipo: str, agregado_id: str) -> str:
+    def contacto_de(self, agregado_tipo: str, agregado_id: str, *, tenant_id: str) -> str:
         self.pedidos.append((agregado_tipo, agregado_id))
+        self.tenants.append(tenant_id)
         return self.contact_id
 
 
