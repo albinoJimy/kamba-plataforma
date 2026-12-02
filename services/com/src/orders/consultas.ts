@@ -418,6 +418,33 @@ export const SQL_LER_CONFIRMACAO = `
 `;
 
 /**
+ * As encomendas cujo prazo do dono venceu, **de todos os tenants** (KAM-280).
+ *
+ * Lida pelo `kamba_batch`, como o `SQL_VENCIDAS` das reservas: o varrimento do
+ * `./prazo_do_dono.ts` atravessa tenants por desenho, e o que o autoriza é o
+ * papel, com `BYPASSRLS`. **Não escreve nada:** quem expira é o
+ * `expirarConfirmacao`, tenant a tenant e como `kamba_app`, com o CAS do
+ * subestado e o da `version` — por isso esta leitura não tranca linhas, e dois
+ * varrimentos ao mesmo tempo dão uma escrita e um conflito.
+ *
+ * **O instante do pedido é o `atualizado_at`**, porque não há coluna própria e o
+ * ticket não muda o esquema. É um limite inferior seguro: a omissão da coluna
+ * (`now()`, revisão `0030`) no `INSERT` do `createOrder` e o
+ * `SQL_CONFIRMACAO_DO_DONO` escrevem-no no instante em que a confirmação fica
+ * `pendente`, pelo que uma encomenda nunca expira **antes** do prazo; pode
+ * expirar depois, se outra escrita lhe subir o `atualizado_at` (um segundo
+ * pedido ao dono sobe-o, e recomeça a contar).
+ */
+export const SQL_PRAZOS_DO_DONO_VENCIDOS = `
+  SELECT id, tenant_id, version, atualizado_at
+    FROM platform.orders_mirror
+   WHERE estado = 'criada' AND confirmacao_dono = 'pendente'
+     AND deleted_at IS NULL AND atualizado_at <= $1::timestamptz
+   ORDER BY atualizado_at
+   LIMIT $2
+`;
+
+/**
  * A encomenda de uma `intent_key`. É a releitura que fecha a corrida perdida.
  *
  * **Existe por causa de um achado da revisão adversarial**, e vale escrever a

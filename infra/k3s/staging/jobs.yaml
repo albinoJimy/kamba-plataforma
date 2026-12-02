@@ -1,0 +1,326 @@
+# O inventário dos *jobs* de `staging` (KAM-280). Um por entrada.
+#
+# `estado`: `agendado` (um `CronJob` do `manifestos/30-jobs.yaml`, gerado daqui, chama-o),
+# `ciclo_proprio` (corre dentro de um serviço com manifesto, que tem o seu ciclo) ou
+# `por_agendar` (ninguém o chama aqui, e a `razao` diz porquê e de quem é o passo que falta).
+#
+# `ponto_de_entrada`: o ficheiro e um texto que está nele; o `tools/k3s_staging` calcula a
+# linha e falha se o texto lá não estiver. `papeis`: os papéis da base com que liga; num
+# `agendado`, o lint confere-os contra as variáveis do `ambiente`, e o `Secret` do *job* só
+# leva essas. `periodicidade` com a `fonte` que a escreve. O agendamento de `prod` é do KAM-078.
+
+version: 1
+jobs:
+  # ------------------------------------------------------------------ agendados
+  - nome: prazo-do-dono
+    estado: agendado
+    ponto_de_entrada:
+      ficheiro: services/com/src/orders/varrer_prazo_do_dono.ts
+      simbolo: async function principal
+    papeis:
+      - kamba_app
+      - kamba_batch
+    periodicidade: a cada minuto; o prazo é de 15 minutos de relógio (proposta), pelo que uma encomenda expira entre os 15 e os 16 minutos
+    fonte: >-
+      Critério 7 do KAM-046 («silêncio ao fim de N → expirada + cancelada», 15 min proposta) e
+      services/com/src/orders/owner_confirmation.ts (MINUTOS_PARA_O_DONO; «quem a chama de minuto a minuto
+      é o varrimento»)
+    corre_hoje: em lado nenhum até este ticket; a decisão (decidirPorSilencio) era pura e sem chamador
+    quem_chama: o CronJob prazo-do-dono
+    modelo: com
+    comando:
+      - node
+      - services/com/src/orders/varrer_prazo_do_dono.ts
+    redes:
+      - data
+    cron: "* * * * *"
+    prazo_s: 50
+    ambiente:
+      NODE_ENV: production
+      KAMBA_ENV: staging
+      KAMBA_COM_DB_URL: ${KAMBA_COM_DB_URL:?o cofre entrega a cadeia do kamba_app}
+      # A cadeia do kamba_batch que o cofre de staging já tem; o nome do lado de dentro é o do COM.
+      KAMBA_COM_OPS_DB_URL: ${KAMBA_PUBLICADOR_DB_URL:?o cofre entrega a cadeia do kamba_batch}
+
+  # ------------------------------------------------------ com ciclo próprio
+  - nome: onboarding-lote-ciclos
+    estado: ciclo_proprio
+    servico: onboarding-lote
+    ponto_de_entrada:
+      ficheiro: services/onboarding-web/src/lote.ts
+      simbolo: agendar
+    papeis:
+      - kamba_batch
+      - kamba_app
+      - kamba_identity
+    periodicidade: o lote de 60 s em 60 s (LOTE_INTERVALO_MS), a confiança de 24 h, o trust de hora a hora e o offboarding de 15 min
+    fonte: services/onboarding-web/src/lote/processo.ts (LOTE_INTERVALO_MS) e os ciclos de services/onboarding-web/src/lote.ts
+    corre_hoje: no Deployment onboarding-lote, seis ciclos com setInterval e uma primeira volta imediata
+    quem_chama: o próprio processo
+  - nome: offboarding-dados-ciclo
+    estado: ciclo_proprio
+    servico: offboarding-dados
+    ponto_de_entrada:
+      ficheiro: libs/py-core/src/kamba_core/offboarding/servico.py
+      simbolo: parar.wait
+    papeis:
+      - kamba_batch
+      - kamba_app
+      - kamba_identity
+    periodicidade: de 900 s em 900 s (KAMBA_OFFBOARDING_INTERVALO_S, proposta)
+    fonte: libs/py-core/src/kamba_core/offboarding/servico.py (o intervalo por omissão)
+    corre_hoje: no Deployment offboarding-dados, um ciclo com espera entre voltas
+    quem_chama: o próprio processo
+  - nome: reconciliador-de-eventos
+    estado: ciclo_proprio
+    servico: worker-canal-consumidor
+    ponto_de_entrada:
+      ficheiro: packages/core-ts/src/eventos/reconciliador.ts
+      simbolo: INTERVALO_POR_OMISSAO
+    papeis:
+      - kamba_batch
+    periodicidade: de 5 em 5 minutos, um só líder por pg_try_advisory_lock
+    fonte: packages/core-ts/src/eventos/reconciliador.ts (INTERVALO_POR_OMISSAO) e docs/tecnica/06_Dados_Eventos_Analytics.md
+    corre_hoje: no Deployment worker-canal-consumidor (services/worker-canal/src/consumidor.ts, o ciclo do reconciliador)
+    quem_chama: o próprio processo
+
+  # ------------------------------------------------------------ por agendar
+  - nome: retencao-e-purga
+    estado: por_agendar
+    ponto_de_entrada:
+      ficheiro: libs/py-core/src/kamba_core/retencao/jobs.py
+      simbolo: def executar
+    papeis:
+      - kamba_batch
+    periodicidade: diária (proposta); o bloco não escreve cadência, só a «verificação nocturna» do áudio
+    fonte: bloco KAM-071 (EPIC-07) e libs/py-core/src/kamba_core/retencao/jobs.py
+    corre_hoje: em lado nenhum; é biblioteca sem ponto de entrada
+    quem_chama: ninguém
+    razao: >-
+      Apaga dados de todas as classes pelos prazos da política, e a retenção é do fundador: as opções foram à
+      coordenação a 2026-12-02 (ponto de entrada na imagem do AGR, só as partições, ou nada). Leva a varredura
+      do lg (services/agr/src/kamba_agr/retencao.py) como delegado.
+  - nome: particoes-dos-meses-seguintes
+    estado: por_agendar
+    ponto_de_entrada:
+      ficheiro: db/particoes.py
+      simbolo: class GestorDeParticoes
+    papeis:
+      - kamba_migrator
+    periodicidade: mensal; cria as partições M+1 e M+2
+    fonte: docs/tecnica/06_Dados_Eventos_Analytics.md («job repetível cria a partição M+2 no dia 1»)
+    corre_hoje: em lado nenhum; é o retencao-e-purga que a chama
+    quem_chama: ninguém
+    razao: >-
+      Corre dentro do retencao-e-purga, e nenhuma imagem tem o db/particoes.py e o libs/py-core ao mesmo tempo;
+      vai com a decisão da retenção.
+  - nome: verificacao-da-auditoria
+    estado: por_agendar
+    ponto_de_entrada:
+      ficheiro: db/auditoria.py
+      simbolo: def verificar
+    papeis:
+      - kamba_batch
+    periodicidade: nocturna
+    fonte: db/auditoria.py (a verificação nocturna da cadeia)
+    corre_hoje: em lado nenhum; tem linha de comando na imagem db/Dockerfile
+    quem_chama: ninguém
+    razao: >-
+      É uma barreira de segurança, que é do fundador: as opções foram à coordenação a 2026-12-02 (agendar só a
+      verificação, que lê; as duas; ou nenhuma).
+  - nome: ancora-da-auditoria
+    estado: por_agendar
+    ponto_de_entrada:
+      ficheiro: db/auditoria.py
+      simbolo: def ancorar
+    papeis:
+      - kamba_batch
+    periodicidade: diária
+    fonte: db/auditoria.py (a âncora diária)
+    corre_hoje: em lado nenhum
+    quem_chama: ninguém
+    razao: >-
+      Escreve a âncora numa pasta que tem de estar fora do nó para ser prova, e esse destino é do KAM-079; vai
+      com a decisão da verificação.
+  - nome: expiracao-das-reservas
+    estado: por_agendar
+    ponto_de_entrada:
+      ficheiro: services/com/src/reservations/expire.ts
+      simbolo: export async function varrer
+    papeis:
+      - kamba_batch
+    periodicidade: a cada minuto, mais um job adiado por reserva
+    fonte: critério 4 do KAM-045 e services/com/src/reservations/scheduler.ts (INTERVALO_DO_VARRIMENTO_MS)
+    corre_hoje: em lado nenhum; a fila adiada só tem a implementação em memória
+    quem_chama: ninguém
+    razao: >-
+      Decisão do fundador de 2026-12-01: a expiração automática das reservas não se agenda nesta onda e vai
+      para o ticket dela (KAM-289).
+  - nome: lembretes-de-marcacao
+    estado: por_agendar
+    ponto_de_entrada:
+      ficheiro: services/com/src/servicos/reminders/schedule.ts
+      simbolo: FilaDeLembretesEmMemoria
+    papeis:
+      - kamba_app
+    periodicidade: um job adiado por marcação, a T−24 h (proposta); não é periódico
+    fonte: bloco KAM-048 e services/com/src/servicos/reminders/schedule.ts
+    corre_hoje: em lado nenhum; a fila adiada só tem a implementação em memória
+    quem_chama: ninguém
+    razao: >-
+      Não é um CronJob: é um job adiado de fila (BullMQ), e falta a fila com atraso e o processo que a consome
+      (a decisão de onde corre é a que o KAM-045 deixou escrita). Fora do caminho da compra; ticket a abrir pela
+      coordenação.
+  - nome: reconciliacao-de-encomendas
+    estado: por_agendar
+    ponto_de_entrada:
+      ficheiro: services/com/src/orders/reconcile.ts
+      simbolo: export function reconciliar
+    papeis:
+      - kamba_app
+    periodicidade: a cada 5 minutos por tenant activo
+    fonte: docs/tecnica/03_Core_Comercio_Medusa.md §10.3 e o critério 7 do KAM-044
+    corre_hoje: em lado nenhum
+    quem_chama: ninguém
+    razao: >-
+      Compara o Registo com o espelho, e o Registo (Medusa) não existe em staging; agendá-la era comparar o
+      espelho com nada.
+  - nome: reconciliacao-do-proxypay
+    estado: por_agendar
+    ponto_de_entrada:
+      ficheiro: packages/core-ts/src/pagamentos/proxypay/reconcile.ts
+      simbolo: export class Reconciliador
+    papeis: []
+    periodicidade: a cada 5 minutos por conta activa (PERIODO_DA_RECONCILIACAO_MS)
+    fonte: packages/core-ts/src/pagamentos/proxypay/reconcile.ts e docs/tecnica/04 (5 min por conta activa)
+    corre_hoje: em lado nenhum; o agendar existe e ninguém instancia o Reconciliador
+    quem_chama: ninguém
+    razao: Vive no serviço de pagamentos do KAM-278, que está por fundir; entra aqui quando ele fundir.
+  - nome: cobranca-e-regua
+    estado: por_agendar
+    ponto_de_entrada:
+      ficheiro: packages/core-ts/src/pagamentos/processo.ts
+      simbolo: class ProcessoDaCobranca
+    papeis:
+      - kamba_pay
+      - kamba_batch
+    periodicidade: a régua de 30 s em 30 s e o ciclo de cobrança uma vez por dia de Luanda
+    fonte: packages/core-ts/src/pagamentos/processo.ts (INTERVALO_DA_REGUA_MS) e blocos KAM-058/KAM-059
+    corre_hoje: em lado nenhum; nenhum processo corre o agendar
+    quem_chama: ninguém
+    razao: É o mesmo serviço de pagamentos do KAM-278, por fundir; entra com ele.
+  - nome: reanalise-do-screening
+    estado: por_agendar
+    ponto_de_entrada:
+      ficheiro: packages/core-ts/src/screening/reanalise.ts
+      simbolo: export async function reanalisar
+    papeis:
+      - kamba_app
+      - kamba_batch
+    periodicidade: por evento, quando a versão da política muda; não é periódico
+    fonte: bloco KAM-078 («jobs que o deploy liga ao agendador», o reanalisar)
+    corre_hoje: em lado nenhum; sem ponto de entrada e sem chamador fora dos ensaios
+    quem_chama: ninguém
+    razao: >-
+      Dispara-se com a mudança da política, que é um passo do deploy (KAM-078), e precisa do classificador do
+      AGR, que em staging degrada enquanto a chave do screening não estiver no cofre (KAM-275).
+  - nome: varredura-dos-orcamentos-llm
+    estado: por_agendar
+    ponto_de_entrada:
+      ficheiro: infra/llm/chaves.py
+      simbolo: def orcamentos
+    papeis: []
+    periodicidade: não escrita; «falta agendar o orcamentos» (bloco KAM-275 no EPIC-03)
+    fonte: infra/llm/chaves.py (o subcomando orcamentos, que sai com 1 acima de 80 %)
+    corre_hoje: em lado nenhum
+    quem_chama: ninguém
+    razao: >-
+      Tem linha de comando mas não está em imagem nenhuma (infra/ não é copiado), e precisa da chave mestra do
+      LiteLLM; o tecto que conta em staging é o da conta do fornecedor (KAM-275).
+  - nome: churn-e-orcamento-do-tenant
+    estado: por_agendar
+    ponto_de_entrada:
+      ficheiro: libs/py-core/src/kamba_core/kpis/churn.py
+      simbolo: def executar
+    papeis:
+      - kamba_batch
+    periodicidade: uma vez por dia, e o reactivar a cada minuto
+    fonte: bloco do churn-daily no EPIC-09 e libs/py-core/src/kamba_core/kpis/churn.py
+    corre_hoje: em lado nenhum; é biblioteca sem ponto de entrada
+    quem_chama: ninguém
+    razao: Fora do caminho da compra (zera e repõe o orçamento de um tenant inactivo); sem ponto de entrada.
+  - nome: varredura-do-orcamento-expresso
+    estado: por_agendar
+    ponto_de_entrada:
+      ficheiro: services/agr/src/kamba_agr/orcamento/varredura.py
+      simbolo: class VarreduraDeOrcamentos
+    papeis:
+      - kamba_batch
+      - kamba_app
+    periodicidade: não escrita
+    fonte: services/agr/src/kamba_agr/orcamento/varredura.py («o __main__ nao o constroi»)
+    corre_hoje: em lado nenhum
+    quem_chama: ninguém
+    razao: Fora do caminho da compra; é biblioteca sem ponto de entrada.
+  - nome: reconciliacao-do-provisionamento
+    estado: por_agendar
+    ponto_de_entrada:
+      ficheiro: packages/core-ts/src/provisioning/reconciliacao.ts
+      simbolo: export async function reconciliar
+    papeis: []
+    periodicidade: nocturna
+    fonte: bloco KAM-091 (EPIC-09) e docs/tecnica/10
+    corre_hoje: >-
+      em lado nenhum; o avanço dos provisionamentos (varrerProvisionamentos), que é outra coisa, corre no
+      onboarding-lote
+    quem_chama: ninguém
+    razao: >-
+      Compensa recursos no Chatwoot, no LiteLLM e no Medusa, que em staging não estão ligados (lista.yaml) ou
+      não existem; sem ponto de entrada.
+  - nome: restauro-mensal
+    estado: por_agendar
+    ponto_de_entrada:
+      ficheiro: tools/backup_lint/politica.py
+      simbolo: def restauro_devido
+    papeis: []
+    periodicidade: mensal (periodo_dias 30 em infra/backup/cobertura.yaml)
+    fonte: docs/tecnica/09 («mensal automático») e infra/backup/cobertura.yaml
+    corre_hoje: em lado nenhum; só existe o predicado, que diz agendador ausente
+    quem_chama: ninguém
+    razao: Precisa de um host descartável e do repositório das cópias, que são do KAM-079.
+  - nome: prazos-do-handoff
+    estado: por_agendar
+    ponto_de_entrada:
+      ficheiro: services/agr/src/kamba_agr/handoff/prazos.py
+      simbolo: def varrer
+    papeis:
+      - kamba_batch
+    periodicidade: não escrita
+    fonte: bloco KAM-034 e services/agr/src/kamba_agr/__main__.py («nao os constroi»)
+    corre_hoje: em lado nenhum
+    quem_chama: ninguém
+    razao: O handoff humano passa pelo Chatwoot, que em staging não está ligado (lista.yaml); sem ponto de entrada.
+  - nome: prazos-do-concierge
+    estado: por_agendar
+    ponto_de_entrada:
+      ficheiro: services/agr/src/kamba_agr/concierge/prazos.py
+      simbolo: def varrer
+    papeis:
+      - kamba_batch
+    periodicidade: não escrita
+    fonte: bloco KAM-114
+    corre_hoje: em lado nenhum
+    quem_chama: ninguém
+    razao: Fora do caminho da compra; sem ponto de entrada.
+  - nome: idempotencia-das-tools
+    estado: por_agendar
+    ponto_de_entrada:
+      ficheiro: services/agr/src/kamba_agr/tls/idempotency.py
+      simbolo: def varrer
+    papeis:
+      - kamba_batch
+    periodicidade: não escrita
+    fonte: services/agr/src/kamba_agr/tls/idempotency.py («quem a chama a horas e o KAM-071… com o KAM-079»)
+    corre_hoje: em lado nenhum
+    quem_chama: ninguém
+    razao: Apaga registos de idempotência vencidos; é retenção, e vai com a decisão do retencao-e-purga.

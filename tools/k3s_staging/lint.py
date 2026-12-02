@@ -18,7 +18,7 @@ from supply_chain import arvore_yaml
 from supply_chain import egress as egress_mod
 from supply_chain import imagens
 
-from . import fonte, gerar, yaml_estrito
+from . import fonte, gerar, jobs, yaml_estrito
 
 Objectos = dict[str, list[dict]]
 
@@ -71,7 +71,7 @@ def listas(
 #: Os tipos que este espaco tem. Outro qualquer corre fora do que aqui se confere.
 TIPOS = frozenset({
     "Namespace", "NetworkPolicy", "ServiceAccount", "ClusterRole", "ClusterRoleBinding", "Service", "Deployment",
-    "PersistentVolumeClaim",
+    "PersistentVolumeClaim", "CronJob",
 })
 VOLUMES = frozenset({"configMap", "emptyDir", "persistentVolumeClaim", "projected"})
 DO_POD = frozenset({
@@ -497,6 +497,7 @@ def varrer(raiz: Path) -> list[str]:
     achados += [f"{n}: sem lista de saidas" for n in sorted(set(servicos) - set(egress_mod.servicos_esperados(raiz)))]
     prod = (raiz / fonte.PROD).read_text(encoding="utf-8")
     achados += [f"prod refere staging: {x}" for x in refere(prod, proprios(raiz))]
+    achados += jobs.varrer(raiz, objectos, servicos)
     inventario = imagens.ler_inventario(raiz)
     for nome, implantacao in implantacoes(objectos).items():
         imagem = implantacao["spec"]["template"]["spec"]["containers"][0].get("image")

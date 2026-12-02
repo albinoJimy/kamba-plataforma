@@ -1,0 +1,243 @@
+"""O ensaio do KAM-280 num k3s de um no, em contentor: o `CronJob` corre por si.
+
+    python -m k3s_staging.ensaio_jobs --artefactos <volume> --relatorio <ficheiro.json> [--manter]
+
+Nao corre no CI. Levanta o minimo para o *job* abrir a base, pelas pecas do `aplicar`
+verdadeiro: o espaco, as politicas de rede, o resolvedor, o `postgres` e os passos
+`bootstrap` e `alembic` do `db/preparar_staging.py`, a marca da base e os `CronJob` do
+manifesto versionado. Os outros servicos nao sobem: a maquina de desenvolvimento nao tem
+memoria para eles, e o *job* nao fala com nenhum. As imagens nossas sao as desta arvore,
+construidas antes (`kam280-db:ensaio`, `kam280-com:ensaio`) e passadas ao no por `ctr`.
+
+Mede, por esta ordem, e com dados ficticios (um tenant, um contacto e encomendas de ensaio):
+
+1. **a linha vencida expira por si:** uma encomenda `pendente` ha 20 minutos, semeada antes
+   de o `CronJob` existir, passa a `expirada` + `cancelada` sem comando nenhum, e quando;
+2. **duas execucoes seguidas:** o codigo de saida de cada Pod, e o que cada uma fez (a
+   segunda nao encontra nada);
+3. **a falha fica visivel e nao repete:** com a cadeia do `kamba_app` estragada no Secret,
+   a execucao seguinte fica `Failed`, com um Pod so, e fica no historico.
+
+O relatorio leva codigos, nomes, contagens e instantes, e nenhum valor.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import sys
+import tempfile
+import time
+import uuid
+from pathlib import Path
+
+from compose_prod import segredos
+
+from . import aplicar, ensaio, fonte, gerar, jobs, lint
+
+RAIZ = ensaio.RAIZ
+JOB = "prazo-do-dono"
+PROPRIAS = {"db/Dockerfile": "kam280-db:ensaio", "services/com/Dockerfile": "kam280-com:ensaio"}
+
+# Os nomes deste ensaio, para nao pisar o do KAM-272 no Docker partilhado.
+ensaio.CONTENTOR = "kam280-k3s"
+ensaio.VOLUME = "kam280-k3s"
+ensaio.PORTA = 16480
+
+
+def sem_pedidos(objecto: dict) -> dict:
+    objecto = ensaio.sem_pedidos(objecto)
+    if objecto["kind"] == "CronJob":
+        for c in objecto["spec"]["jobTemplate"]["spec"]["template"]["spec"]["containers"]:
+            c["resources"]["requests"] = {"cpu": "10m", "memory": "16Mi"}
+    return objecto
+
+
+class Ensaio:
+    def __init__(self, cluster: aplicar.Cluster, valores: dict[str, str]) -> None:
+        self.cluster = cluster
+        self.valores = valores
+        self.relatorio: dict[str, object] = {}
+
+    def psql(self, sql: str) -> str:
+        return self.cluster.exigir(
+            "exec", "deployment/postgres", "--", "psql", "-U", self.valores["POSTGRES_USER"],
+            "-d", self.valores["KAMBA_DB_NAME"], "-v", "ON_ERROR_STOP=1", "-Atqc", sql,
+        ).strip()
+
+    def semear(self, minutos: int) -> tuple[str, str]:
+        """Um tenant ficticio com uma encomenda `pendente` ha `minutos`. Devolve (tenant, encomenda)."""
+        tenant = str(uuid.uuid4())
+        linhas = json.dumps([{
+            "sku": "arroz-5kg", "nome": "Arroz 5 kg", "qty": 1, "preco_minor": 1_250_000,
+            "preco_tipo": "fixo", "origem_preco": "offer_terms",
+        }])
+        encomenda = self.psql(
+            f"INSERT INTO platform.tenants (id, tipo, nome, medusa_merchant_id) "
+            f"VALUES ('{tenant}', 'pme', 'Loja ficticia KAM-280', 'merchant-ficticio');"
+            f"WITH c AS (INSERT INTO platform.contacts (tenant_id) VALUES ('{tenant}') RETURNING contact_id) "
+            f"INSERT INTO platform.orders_mirror (tenant_id, contact_id, intent_key, total_minor, lines_snapshot, "
+            f"confirmacao_dono, atualizado_at) SELECT '{tenant}', contact_id, 'ik-kam280-{uuid.uuid4().hex[:12]}', "
+            f"1250000, '{linhas}'::jsonb, 'pendente', now() - interval '{minutos} minutes' FROM c RETURNING id;"
+        )
+        return tenant, encomenda.splitlines()[-1]
+
+    def estado(self, encomenda: str) -> str:
+        return self.psql(f"SELECT estado || '/' || confirmacao_dono FROM platform.orders_mirror WHERE id = '{encomenda}'")
+
+    def execucoes(self) -> list[dict]:
+        """Os `Job` do `CronJob`, pela ordem em que nasceram, com o desfecho e o codigo de cada Pod."""
+        lista = json.loads(self.cluster.exigir("get", "jobs", "-o", "json"))["items"]
+        dele = sorted(
+            (j for j in lista if j["metadata"].get("ownerReferences", [{}])[0].get("name") == JOB),
+            key=lambda j: j["metadata"]["creationTimestamp"],
+        )
+        pods = json.loads(self.cluster.exigir("get", "pods", "-o", "json"))["items"]
+        resultado = []
+        for j in dele:
+            nome = j["metadata"]["name"]
+            seus = [p for p in pods if p["metadata"].get("labels", {}).get("job-name") == nome]
+            codigos = [
+                s.get("state", {}).get("terminated", {}).get("exitCode")
+                for p in seus for s in p.get("status", {}).get("containerStatuses", [])
+            ]
+            registo = self.cluster.correr("logs", f"job/{nome}").stdout if seus else ""
+            resultado.append({
+                "job": nome, "criado": j["metadata"]["creationTimestamp"],
+                "sucesso": j.get("status", {}).get("succeeded", 0), "falhas": j.get("status", {}).get("failed", 0),
+                "pods": len(seus), "codigos": codigos,
+                "desfechos": sorted({
+                    json.loads(x).get("outcome", "") for x in registo.splitlines() if x.startswith("{")
+                }),
+            })
+        return resultado
+
+    def esperar(self, condicao, segundos: float, o_que: str):
+        fim = time.monotonic() + segundos
+        while time.monotonic() < fim:
+            valor = condicao()
+            if valor:
+                return valor
+            time.sleep(5)
+        raise RuntimeError(f"passou do tempo: {o_que}")
+
+    # -- os criterios
+
+    def expira_por_si(self, encomenda: str, semeada: float) -> None:
+        self.esperar(lambda: self.estado(encomenda).startswith("cancelada/"), 240, "a encomenda vencida expirar")
+        self.relatorio["1. a linha vencida expira por si"] = {
+            "estado": self.estado(encomenda),
+            "segundos desde o CronJob": round(time.monotonic() - semeada),
+            "registo": self.psql(
+                f"SELECT de || '>' || para || ' ' || causa || ' ' || actor_kind FROM platform.order_state_log "
+                f"WHERE order_id = '{encomenda}'"
+            ),
+            "comandos dados a encomenda": 0,
+        }
+
+    def duas_seguidas(self) -> None:
+        self.esperar(lambda: len([e for e in self.execucoes() if e["sucesso"] or e["falhas"]]) >= 2, 240,
+                     "duas execucoes acabadas")
+        self.relatorio["2. duas execucoes seguidas"] = self.execucoes()[:2]
+
+    def falha_visivel(self) -> None:
+        texto = self.cluster.exigir("get", "secret", f"{JOB}-segredos", "-o", "jsonpath={.data.segredos\\.env}")
+        bom = base64.b64decode(texto).decode()
+        estragado = segredos.conteudo(
+            {k: v for k, v in (self.valores_do_job() | {"KAMBA_COM_DB_URL": "postgresql://nao:existe@postgres:5432/nao"}).items()}
+        )
+        antes = len(self.execucoes())
+        self.cluster.aplicar([aplicar._segredo(f"{JOB}-segredos", estragado)])
+        try:
+            self.esperar(lambda: any(e["falhas"] for e in self.execucoes()[antes:]), 240, "uma execucao falhada")
+            time.sleep(20)
+            falhadas = [e for e in self.execucoes()[antes:] if e["falhas"]]
+            cronjob = json.loads(self.cluster.exigir("get", "cronjob", JOB, "-o", "json"))
+            self.relatorio["3. a falha fica visivel e nao repete"] = {
+                "falhada": falhadas[0],
+                "backoffLimit": cronjob["spec"]["jobTemplate"]["spec"]["backoffLimit"],
+                "falhadas no historico": len(falhadas),
+            }
+        finally:
+            self.cluster.aplicar([aplicar._segredo(f"{JOB}-segredos", bom)])
+
+    def valores_do_job(self) -> dict[str, str]:
+        job = next(j for j in jobs.agendados(jobs.ler(RAIZ)) if j.nome == JOB)
+        return {k: segredos.interpolar(v, self.valores) for k, v in jobs.literais_e_segredos(job)[1].items()}
+
+
+def _correr(opcoes: argparse.Namespace, pasta: Path) -> int:
+    kubeconfig = ensaio.levantar(opcoes.artefactos, pasta)
+    servicos = fonte.ler(RAIZ)
+    so_a_base = {"postgres": servicos["postgres"]}
+    nomes = ensaio.importar([servicos["postgres"].imagem or "", *PROPRIAS.values()])
+    imagens = {o: nomes[PROPRIAS.get(o, PROPRIAS[aplicar.DB])] for o in
+               {s.dockerfile for s in servicos.values() if s.dockerfile} | {aplicar.DB}}
+    env, _ = ensaio.ambiente(pasta)
+    valores = aplicar.ler_valores(RAIZ, env)
+    cluster = aplicar.Cluster(kubeconfig, "default", 600)
+    objectos = lint.ler(RAIZ)
+    textos = aplicar.textos_dos_segredos(RAIZ, so_a_base, valores)
+    dos_jobs = aplicar.textos_dos_jobs(RAIZ, valores)
+    mapas = aplicar.configuracoes(RAIZ, so_a_base)
+    medida = Ensaio(cluster, valores)
+    try:
+        # O resolvedor e a imagem que o k3s ja trouxe, com o nome por digest.
+        ensaio.imagem_do_k3s(gerar.DNS_IMAGEM)
+        cluster.aplicar(objectos["00-espaco.yaml"])
+        cluster.aplicar(objectos["10-rede.yaml"])
+        cluster.aplicar([*mapas.values(), *(aplicar._segredo(f"{n}-segredos", t) for n, t in {**textos, **dos_jobs}.items())])
+        cluster.aplicar([*(sem_pedidos(o) for o in objectos["20-dns.yaml"]), aplicar.api_do_cluster(cluster)])
+        cluster.prontos([gerar.DNS])
+        resolvedor = cluster.exigir("get", "service", gerar.DNS, "-o", "jsonpath={.spec.clusterIP}").strip()
+        marcas = {"postgres": aplicar.resumo(textos.get("postgres"), mapas["lancador"]["data"])} | {
+            n: aplicar.resumo(t, mapas["lancador"]["data"]) for n, t in dos_jobs.items()
+        }
+        cluster.aplicar([sem_pedidos(aplicar.completar(o, imagens, resolvedor, marcas)) for o in objectos["postgres.yaml"]])
+        cluster.prontos(["postgres"])
+        passo = aplicar.preparar_staging(RAIZ)
+        pilha = aplicar.PilhaDoCluster(cluster, passo, valores, imagens, servicos, resolvedor)
+        for nome in ("bootstrap", "alembic"):
+            passo.PASSOS[nome](pilha)
+        cluster.aplicar([aplicar._configuracao(gerar.MARCA, {"passos": "bootstrap alembic"})])
+        _, encomenda = medida.semear(20)
+        _, recente = medida.semear(1)
+        medida.relatorio["antes"] = {"vencida": medida.estado(encomenda), "recente": medida.estado(recente)}
+        agenda = [sem_pedidos(aplicar.completar(o, imagens, resolvedor, marcas)) for o in objectos["30-jobs.yaml"]]
+        cluster.aplicar(agenda)
+        semeada = time.monotonic()
+        for passo_do_ensaio in (
+            lambda: medida.expira_por_si(encomenda, semeada), medida.duas_seguidas, medida.falha_visivel,
+        ):
+            passo_do_ensaio()
+            opcoes.relatorio.write_text(
+                json.dumps(medida.relatorio, indent=1, ensure_ascii=False), encoding="utf-8", newline="\n"
+            )
+        medida.relatorio["a recente continua a espera"] = medida.estado(recente)
+        return 0
+    except aplicar.Falhou as erro:
+        medida.relatorio["falhou"] = f"{erro}: {pilha.sem_valores(erro.saida)[-1500:] if 'pilha' in dir() else ''}"
+        return 1
+    finally:
+        opcoes.relatorio.write_text(
+            json.dumps(medida.relatorio, indent=1, ensure_ascii=False), encoding="utf-8", newline="\n"
+        )
+
+
+def main() -> int:
+    analisador = argparse.ArgumentParser(description="O ensaio do KAM-280")
+    analisador.add_argument("--artefactos", required=True, help="o volume do Docker com o binario do k3s")
+    analisador.add_argument("--relatorio", type=Path, required=True)
+    analisador.add_argument("--manter", action="store_true")
+    opcoes = analisador.parse_args()
+    with tempfile.TemporaryDirectory() as bruta:
+        try:
+            return _correr(opcoes, Path(bruta))
+        finally:
+            if not opcoes.manter:
+                ensaio.descer()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

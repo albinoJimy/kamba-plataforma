@@ -516,6 +516,10 @@ def compor(raiz: Path) -> dict[str, str]:
         ENVOY: compor_envoy(raiz),
         BORDA: compor_borda(raiz),
     }
+    # KAM-280: os `CronJob` do inventario dos *jobs*, todos num ficheiro.
+    from . import jobs
+
+    resultado[jobs.MANIFESTO] = texto(jobs.compor(raiz, servicos))
     for nome, servico in servicos.items():
         meus = [v for v, _, so_leitura in servico.volumes if not v.startswith(".") and not so_leitura]
         resultado[f"{MANIFESTOS}/{nome}.yaml"] = texto(_lista([

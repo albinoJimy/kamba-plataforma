@@ -40,7 +40,7 @@ from pathlib import Path
 
 from compose_prod import segredos
 
-from . import fonte, gerar, lint
+from . import fonte, gerar, jobs, lint
 
 IMAGENS = "infra/k3s/imagens.local.json"
 DB = "db/Dockerfile"
@@ -158,6 +158,21 @@ def textos_dos_segredos(raiz: Path, servicos: dict[str, fonte.Servico], valores:
     return textos
 
 
+def textos_dos_jobs(raiz: Path, valores: dict[str, str]) -> dict[str, str]:
+    """{job: o texto do ficheiro que o lancador carrega}, so com as variaveis dele (KAM-280)."""
+    textos = {}
+    for job in jobs.agendados(jobs.ler(raiz)):
+        _, modelos = jobs.literais_e_segredos(job)
+        do_job = {}
+        for chave, modelo in modelos.items():
+            try:
+                do_job[chave] = segredos.interpolar(modelo, valores)
+            except segredos.ConfiguracaoInvalida as erro:
+                raise Recusado(f"{job.nome}: {erro}") from None
+        textos[job.nome] = segredos.conteudo(do_job)
+    return textos
+
+
 # -------------------------------------------------------------- os objectos
 
 
@@ -207,10 +222,13 @@ def nomes(resolvedor: str) -> dict:
 
 def completar(objecto: dict, imagens: dict[str, str], resolvedor: str, marcas: dict[str, str]) -> dict:
     """O manifesto versionado, com o que nao se versiona."""
-    if objecto["kind"] != "Deployment" or objecto["metadata"]["name"] == gerar.DNS:
+    if objecto["kind"] not in ("Deployment", "CronJob") or objecto["metadata"]["name"] == gerar.DNS:
         return objecto
     objecto = json.loads(json.dumps(objecto))
-    modelo = objecto["spec"]["template"]
+    if objecto["kind"] == "CronJob":
+        modelo = objecto["spec"]["jobTemplate"]["spec"]["template"]
+    else:
+        modelo = objecto["spec"]["template"]
     origem = objecto["metadata"].get("annotations", {}).get(gerar.ORIGEM)
     if origem:
         modelo["spec"]["containers"][0]["image"] = imagens[origem]
@@ -436,6 +454,7 @@ def correr(raiz: Path, opcoes: argparse.Namespace, cluster_de: Callable[..., Clu
     servicos = fonte.ler(raiz)
     imagens = ler_imagens(raiz, opcoes.imagens, servicos.values())
     textos = textos_dos_segredos(raiz, servicos, valores)
+    dos_jobs = textos_dos_jobs(raiz, valores)
     mapas = configuracoes(raiz, servicos)
     divergentes = gerar.gerar(raiz, escrever=False)
     if divergentes:
@@ -444,24 +463,25 @@ def correr(raiz: Path, opcoes: argparse.Namespace, cluster_de: Callable[..., Clu
     cluster = cluster_de(opcoes.kubeconfig, opcoes.contexto, opcoes.espera)
     try:
         exigir_cluster_de_staging(cluster)
-        return _aplicar(raiz, cluster, objectos, servicos, imagens, textos, mapas, valores)
+        return _aplicar(raiz, cluster, objectos, servicos, imagens, textos, mapas, valores, dos_jobs)
     except Falhou as erro:
         print(f"k3s_staging: {erro}", file=sys.stderr)
         return 1
 
 
 def _aplicar(raiz: Path, cluster: Cluster, objectos: lint.Objectos, servicos: dict[str, fonte.Servico],
-             imagens: dict[str, str], textos: dict[str, str], mapas: dict[str, dict], valores: dict[str, str]) -> int:
+             imagens: dict[str, str], textos: dict[str, str], mapas: dict[str, dict], valores: dict[str, str],
+             dos_jobs: dict[str, str] | None = None) -> int:
     for ficheiro in ("00-espaco.yaml", "10-rede.yaml"):
         cluster.aplicar(objectos[ficheiro])
-    cluster.aplicar([*mapas.values(), *(_segredo(f"{n}-segredos", t) for n, t in textos.items())])
+    cluster.aplicar([*mapas.values(), *(_segredo(f"{n}-segredos", t) for n, t in {**textos, **(dos_jobs or {})}.items())])
     cluster.aplicar([*objectos["20-dns.yaml"], api_do_cluster(cluster)])
     cluster.prontos([gerar.DNS])
     resolvedor = cluster.exigir("get", "service", gerar.DNS, "-o", "jsonpath={.spec.clusterIP}").strip()
     marcas = {
         n: resumo(textos.get(n), mapas["lancador"]["data"], mapas.get(f"{n}-ficheiros", {}).get("data"))
         for n in servicos
-    }
+    } | {n: resumo(t, mapas["lancador"]["data"]) for n, t in (dos_jobs or {}).items()}
 
     def dos(quais: Iterable[str]) -> list[dict]:
         return [completar(o, imagens, resolvedor, marcas) for n in quais for o in objectos[f"{n}.yaml"]]
@@ -479,4 +499,9 @@ def _aplicar(raiz: Path, cluster: Cluster, objectos: lint.Objectos, servicos: di
     cluster.aplicar(dos(resto))
     cluster.prontos(resto)
     print(f"k3s_staging: {len(servicos)} servicos prontos")
+    # KAM-280: os *jobs* por ultimo, quando o que eles abrem ja responde.
+    agenda = [completar(o, imagens, resolvedor, marcas) for o in objectos.get(jobs.MANIFESTO.rsplit("/", 1)[1], [])]
+    if agenda:
+        cluster.aplicar(agenda)
+        print(f"k3s_staging: {len(agenda)} jobs agendados")
     return 0

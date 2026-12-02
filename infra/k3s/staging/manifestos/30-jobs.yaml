@@ -1,0 +1,99 @@
+# GERADO por `python -m k3s_staging gerar` do infra/compose/docker-compose.staging.yml
+# (KAM-272). Nao editar a mao: o ensaio do `tools/k3s_staging` compara-o com o gerado.
+apiVersion: "v1"
+kind: "List"
+items:
+  - apiVersion: "batch/v1"
+    kind: "CronJob"
+    metadata:
+      name: "prazo-do-dono"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "prazo-do-dono"
+      annotations:
+        kamba/imagem: "services/com/Dockerfile"
+    spec:
+      schedule: "* * * * *"
+      timeZone: "Etc/UTC"
+      concurrencyPolicy: "Forbid"
+      startingDeadlineSeconds: 50
+      successfulJobsHistoryLimit: 1
+      failedJobsHistoryLimit: 3
+      jobTemplate:
+        spec:
+          backoffLimit: 0
+          activeDeadlineSeconds: 50
+          template:
+            metadata:
+              labels:
+                app.kubernetes.io/name: "prazo-do-dono"
+                kamba/rede-data: "sim"
+            spec:
+              automountServiceAccountToken: false
+              containers:
+                - name: "prazo-do-dono"
+                  imagePullPolicy: "IfNotPresent"
+                  command:
+                    - "/bin/sh"
+                    - "/run/kamba/lancador.sh"
+                    - "/usr/local/bin/docker-entrypoint.sh"
+                  args:
+                    - "node"
+                    - "services/com/src/orders/varrer_prazo_do_dono.ts"
+                  env:
+                    - name: "KAMBA_ENV"
+                      value: "staging"
+                    - name: "NODE_ENV"
+                      value: "production"
+                  resources:
+                    limits:
+                      cpu: "1000m"
+                      memory: "512Mi"
+                    requests:
+                      cpu: "100m"
+                      memory: "256Mi"
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                      drop:
+                        - "ALL"
+                    readOnlyRootFilesystem: true
+                    runAsGroup: 1000
+                    runAsNonRoot: true
+                    runAsUser: 1000
+                    seccompProfile:
+                      type: "RuntimeDefault"
+                  volumeMounts:
+                    - mountPath: "/tmp"
+                      name: "memoria-0"
+                    - mountPath: "/run/kamba"
+                      name: "segredos"
+                      readOnly: true
+                    - mountPath: "/run/base-preparada"
+                      name: "base"
+                      readOnly: true
+              dnsPolicy: "None"
+              enableServiceLinks: false
+              restartPolicy: "Never"
+              securityContext:
+                fsGroup: 1000
+                runAsNonRoot: true
+                seccompProfile:
+                  type: "RuntimeDefault"
+              volumes:
+                - emptyDir:
+                    medium: "Memory"
+                    sizeLimit: "64Mi"
+                  name: "memoria-0"
+                - name: "segredos"
+                  projected:
+                    defaultMode: 288
+                    sources:
+                      - secret:
+                          name: "prazo-do-dono-segredos"
+                      - configMap:
+                          name: "lancador"
+                - configMap:
+                    name: "base-preparada"
+                    optional: false
+                  name: "base"

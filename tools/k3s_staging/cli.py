@@ -9,7 +9,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import aplicar, fonte, gerar, lint, yaml_estrito
+from . import aplicar, fonte, gerar, jobs, lint, yaml_estrito
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -33,7 +33,8 @@ def main(argv: list[str] | None = None) -> int:
             return 1 if mudados and opcoes.verificar else 0
         achados = lint.varrer(raiz)
     except (
-        fonte.FormaDesconhecida, lint.FormaDesconhecida, aplicar.Recusado, yaml_estrito.YamlRecusado
+        fonte.FormaDesconhecida, lint.FormaDesconhecida, aplicar.Recusado, yaml_estrito.YamlRecusado,
+        jobs.InventarioInvalido,
     ) as erro:
         print(f"k3s_staging: {erro}", file=sys.stderr)
         return 2
