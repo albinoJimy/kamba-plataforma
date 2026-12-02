@@ -2948,6 +2948,9 @@ do `db/preparar_staging.py`) e não por revisão. **Decisão do fundador de 2026
 `../docs/tecnica/09_Topologia_Operacao_Escala.md` §3.1, que o `tools/lint_arch` e o enum do `/healthz` espelham; não entra
 no *compose* de `prod`.
 
+**Decisão do fundador de 2026-12-02 (pela coordenação):** as duas linhas de registo do `services/pay` ficam autorizadas —
+o `PACOTES_NODE` do `../Makefile`, para o *gate* 4 o medir, e os `proprios` do `../ci/licenses.yaml`, para o *gate* 11.
+
 #### Definition of Done
 
 | # | Linha | Estado | Evidência | Credor |
