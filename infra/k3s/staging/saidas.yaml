@@ -14,6 +14,11 @@ destinos:
     protocolo: https
     razao: A Graph da Meta, com o número de teste (KAM-276). Declarado por quatro serviços.
     ticket: KAM-276
+  - fqdn: api.anthropic.com
+    porta: 443
+    protocolo: https
+    razao: O fornecedor do LLM de staging, pelo litellm, só com o screening-nano; escolhido pelo fundador a 2026-12-02 (KAM-275).
+    ticket: KAM-275
   - fqdn: api.doppler.com
     porta: 443
     protocolo: https
@@ -22,9 +27,7 @@ destinos:
 sem_destino:
   - fqdn: lookaside.fbsbx.com
     razao: A media da Meta só entra se entrarem fotos, e a linha (i) do ADR-L013 deixou-as fora da primeira onda.
-  - fqdn: api.anthropic.com
-    razao: Um só fornecedor de LLM nesta onda, por escolher; entra com o KAM-275.
   - fqdn: api.openai.com
-    razao: Um só fornecedor de LLM nesta onda, por escolher; entra com o KAM-275.
+    razao: Um só fornecedor de LLM nesta onda, e o fundador escolheu a Anthropic a 2026-12-02 (KAM-275).
   - fqdn: generativelanguage.googleapis.com
-    razao: Um só fornecedor de LLM nesta onda, por escolher; entra com o KAM-275.
+    razao: Um só fornecedor de LLM nesta onda, e o fundador escolheu a Anthropic a 2026-12-02 (KAM-275).

@@ -368,7 +368,10 @@ class TestSaidas(unittest.TestCase):
         permitidos = texto.partition("name: permitidos")[2].partition("routes:")[0]
         self.assertEqual(
             sorted(x.strip(' -"') for x in permitidos.splitlines() if x.strip().startswith('- "')),
-            ["api.doppler.com", "api.doppler.com:443", "graph.facebook.com", "graph.facebook.com:443"],
+            [
+                "api.anthropic.com", "api.anthropic.com:443",
+                "api.doppler.com", "api.doppler.com:443", "graph.facebook.com", "graph.facebook.com:443",
+            ],
         )
         montado = lint.implantacoes(OBJECTOS)["proxy-saida"]["spec"]["template"]["spec"]["volumes"]
         self.assertIn({"key": "0-envoy.yaml", "path": "envoy.yaml"}, [i for v in montado for i in v.get("configMap", {}).get("items", [])])

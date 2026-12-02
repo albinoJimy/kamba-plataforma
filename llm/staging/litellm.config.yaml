@@ -1,0 +1,70 @@
+# GERADO por `python -m llm_config --root . escrever`. NAO EDITAR A MAO.
+#
+# Fonte: llm/staging/aliases.yaml versao 1.1.0. Quem muda o comportamento e a
+# fonte; este ficheiro e a traducao dela para o esquema do proxy LiteLLM.
+# O passo `aliases` do `lint_arch` falha se este ficheiro nao estiver em dia.
+
+model_list:
+  - model_name: kamba-chat
+    litellm_params:
+      model: anthropic/por_decidir
+      api_key: os.environ/KAMBA_SECRET_LLM_PROVIDER_KEY__anthropic
+      timeout: 20
+    model_info:
+      papel: chat
+      ordem: 1
+      fornecedor: anthropic
+      tecto_de_resposta: 512
+  - model_name: kamba-embed
+    litellm_params:
+      model: anthropic/por_decidir
+      api_key: os.environ/KAMBA_SECRET_LLM_PROVIDER_KEY__anthropic
+      timeout: 20
+    model_info:
+      papel: embed
+      ordem: 1
+      fornecedor: anthropic
+  - model_name: kamba-router
+    litellm_params:
+      model: anthropic/por_decidir
+      api_key: os.environ/KAMBA_SECRET_LLM_PROVIDER_KEY__anthropic
+      timeout: 8
+    model_info:
+      papel: router
+      ordem: 1
+      fornecedor: anthropic
+      tecto_de_resposta: 16
+  - model_name: kamba-vision
+    litellm_params:
+      model: anthropic/por_decidir
+      api_key: os.environ/KAMBA_SECRET_LLM_PROVIDER_KEY__anthropic
+      timeout: 20
+    model_info:
+      papel: vision
+      ordem: 1
+      fornecedor: anthropic
+      tecto_de_resposta: 512
+  - model_name: screening-nano
+    litellm_params:
+      model: anthropic/claude-haiku-5-5
+      api_key: os.environ/KAMBA_SECRET_LLM_PROVIDER_KEY__anthropic
+      timeout: 5
+      additional_drop_params: ["temperature"]
+      thinking: {"type": "disabled"}
+    model_info:
+      papel: screening
+      ordem: 1
+      fornecedor: anthropic
+      tecto_de_resposta: 32
+
+router_settings:
+  allowed_fails: 3
+  cooldown_time: 30
+  num_retries: 1
+
+general_settings:
+  master_key: os.environ/KAMBA_SECRET_LITELLM_MASTER_KEY
+  disable_spend_logs: true
+
+litellm_settings:
+  turn_off_message_logging: true

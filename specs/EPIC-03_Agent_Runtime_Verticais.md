@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.35 |
+| Versão | 1.36 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -5755,15 +5755,15 @@ Que, em `staging`, o *screening* de um produto chame um modelo real pelo LiteLLM
 
 ### Critérios de Aceitação
 
-- [ ] **O fornecedor e o tecto são do fundador**, e a pergunta vai pela coordenação com os custos por mil pedidos de *screening*, medidos ou estimados com a fonte. Sem resposta, este critério fica por marcar e o resto avança.
-- [ ] **`staging` usa um `aliases` e uma configuração gerada próprios**, e o `../llm/aliases.yaml` e o `../llm/litellm.config.yaml`, que o *compose* de prod monta, não mudam. Só os *aliases* da primeira onda deixam de estar `por_decidir`; os outros ficam com o credor dito. O gerador e o `lint` dos modelos correm sobre os dois e ficam verdes. Um fornecedor fora dos três que o código aceita é canon e volta ao fundador.
-- [ ] **O LiteLLM de `staging` arranca com a chave de um só fornecedor**, sem chave inventada para os outros dois. O *compose* de hoje pede as três, e um ensaio prova as duas direcções: com a chave escolhida arranca, e sem ela recusa.
+- [x] **O fornecedor e o tecto são do fundador**, e a pergunta vai pela coordenação com os custos por mil pedidos de *screening*, medidos ou estimados com a fonte. Sem resposta, este critério fica por marcar e o resto avança.
+- [x] **`staging` usa um `aliases` e uma configuração gerada próprios**, e o `../llm/aliases.yaml` e o `../llm/litellm.config.yaml`, que o *compose* de prod monta, não mudam. Só os *aliases* da primeira onda deixam de estar `por_decidir`; os outros ficam com o credor dito. O gerador e o `lint` dos modelos correm sobre os dois e ficam verdes. Um fornecedor fora dos três que o código aceita é canon e volta ao fundador.
+- [x] **O LiteLLM de `staging` arranca com a chave de um só fornecedor**, sem chave inventada para os outros dois. O *compose* de hoje pede as três, e um ensaio prova as duas direcções: com a chave escolhida arranca, e sem ela recusa.
 - [ ] **As duas chaves são distintas e ficam separadas:** a do fornecedor é do *proxy* do LiteLLM, e a do *screening* é a chave virtual da plataforma, que vive no projecto Doppler próprio (KAM-250). A saída de rede para o cofre é pré-requisito e mede-se antes; sem ela o AGR degrada, e o ticket não se dá por verde.
 - [ ] **Um produto de ensaio passa o *screening* pelo modelo** em `staging`, e o resultado é o que o produto recebe (permitido, bloqueado ou condicional). Um produto que a política proíbe é bloqueado. Nos dois casos fica uma linha nova em `dat.llm_call_log`, com o modelo e o custo, e nenhuma linha leva conteúdo.
-- [ ] **O tecto morde:** com o gasto simulado acima dele, a chamada recusa e o produto fica `condicional`, sem despublicar nada que já estava publicado. O ensaio prova-o sem gastar dinheiro.
+- [x] **O tecto morde:** com o gasto simulado acima dele, a chamada recusa e o produto fica `condicional`, sem despublicar nada que já estava publicado. O ensaio prova-o sem gastar dinheiro.
 - [ ] **Nenhuma chave passa pelo chat nem pelo repositório:** a chave vai directa para o cofre ou para o cluster, por quem a tem.
-- [ ] **O *compose* de `prod` não monta nem refere os *aliases*, a configuração nem os preços de `staging`:** um ensaio falha se nomear um dos três, com canário. Se outro ticket já tiver criado o ensaio, este acrescenta os seus ficheiros. Sem ele, a linha (j) do ADR não entra. *(Decisão reversível da coordenação, pelo §4.2 do `../docs/adr/ADR-L013-ambiente-de-validacao.md`.)*
-- [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
+- [x] **O *compose* de `prod` não monta nem refere os *aliases*, a configuração nem os preços de `staging`:** um ensaio falha se nomear um dos três, com canário. Se outro ticket já tiver criado o ensaio, este acrescenta os seus ficheiros. Sem ele, a linha (j) do ADR não entra. *(Decisão reversível da coordenação, pelo §4.2 do `../docs/adr/ADR-L013-ambiente-de-validacao.md`.)*
+- [x] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
 
 ### Detalhes Técnicos
 
@@ -5782,8 +5782,54 @@ Que, em `staging`, o *screening* de um produto chame um modelo real pelo LiteLLM
 ### Definition of Done
 
 - [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Verificação dos Critérios de Aceitação
+
+Doze caixas (9 critérios e 3 linhas de DoD): **oito marcadas**. Medido no ramo `feature/KAM-275-modelos-e-screening-real`
+sobre a base `6f66b274`, a 2026-12-02. Os comandos e as saídas das medições vivas estão no
+[`../docs/evidencia/KAM-275.md`](../docs/evidencia/KAM-275.md), sem credencial real.
+
+**O que ficou feito.** `staging` tem o seu trio do LLM em `../llm/staging/` (*aliases*, preços, configuração gerada e
+*lock*), que o mesmo gerador escreve e o mesmo *lint* confere; o gerador recusa ali um segundo fornecedor. O AGR de
+`staging` lê-o pela `KAMBA_LLM_DIR` montada, o LiteLLM monta o gerado de lá e pede **uma** chave, e o AGR liga a
+excepção do destino do KAM-274 para esse fornecedor. Nada de `prod` mudou.
+
+**A resposta do fundador, a 2026-12-02, à nota com quatro opções** (Anthropic Haiku 5.5, Haiku 4.5, OpenAI, Google;
+custo por mil *screenings* e por mês, com a fonte de cada preço): **1) A**, Anthropic `claude-haiku-5-5`, passando a
+`claude-haiku-4-5` sem nova pergunta se o LiteLLM não largasse a temperatura e o raciocínio — largou (medido, §1 do
+anexo), e fica A; **2)** tecto de **5 USD por mês** na chave do *screening* (`KAMBA_LLM_ORCAMENTO_USD_SCREENING`, que o
+`../infra/llm/chaves.py provisionar-screening` lê), e ele põe um limite de 10 USD na conta do fornecedor, fora do
+repositório; **3)** sem confirmação escrita, a linha `pendente` do KAM-274 regista `retencao_zero = false` e
+`sem_treino = false`; **4)** as chaves põe-nas ele no cofre.
+
+**Uma leitura que diverge da letra, e volta a quem escreveu o critério 5.** «Um produto que a política proíbe é
+bloqueado. Nos dois casos fica uma linha nova em `dat.llm_call_log`.» Pelo KAM-088, uma `bloqueada` das regras é final
+e **não chama o modelo** (`../packages/core-ts/src/screening/motor.ts`): o produto proibido é bloqueado sem linha. E o
+modelo nunca bloqueia: o que ele diz passa no máximo a `condicional` (`tecto` do `classificador.ts`). A caixa não se
+marca pela letra; a leitura proposta é «o proibido é bloqueado pelas regras, sem chamada; o permitido passa pelo modelo
+e deixa a linha».
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | O fornecedor e o tecto são do fundador | **satisfeito** | A resposta acima, à nota com as quatro opções, o custo por mil *screenings* (0,13 USD no Haiku 5.5, com 1000 *tokens* de entrada e 50 de saída; fonte `../llm/precos.yaml`, E4 §3.1) e o volume da loja fictícia | — |
+| 2 | `staging` usa *aliases* e configuração próprios | **satisfeito** | `../llm/staging/`: o `screening-nano` passa a `ligada` com `claude-haiku-5-5` e as duas opções do modelo (`sem_temperatura`, `sem_raciocinio`), e os outros quatro ficam `declarada` com o credor de sempre. O `../llm/aliases.yaml` e o `../llm/litellm.config.yaml` não mudam (`TestOConjuntoDeStaging.test_os_de_prod_nao_mudam`); `python -m llm_config --root .. check` e `python -m lint_arch --root .. all` conformes sobre os dois | — |
+| 3 | O LiteLLM de `staging` arranca com a chave de um só fornecedor | **satisfeito** | `docker compose … config` com só a chave da Anthropic: a `main` sai com 1 (pede a da OpenAI e a da Google), este ramo com 0; sem a chave, sai com 1 e nomeia-a. O LiteLLM fixado, com o gerado de `staging` e uma chave, fica saudável. `TestUmaSoChave` (`../tools/compose_prod/tests/test_llm_staging.py`) prende a lista aos fornecedores dos *aliases*, com canário | — |
+| 4 | As duas chaves são distintas, e a saída para o cofre mede-se antes | **não satisfeito** | A chave do fornecedor só vai ao `litellm`; a do *screening* é a chave virtual do projecto Doppler próprio (KAM-250), e o LiteLLM medido recusa-a noutro modelo (403). **A saída do cluster para o cofre está medida pela metade:** com o KAM-272 (`a9871831`), num k3s local, o proxy de saída de `staging` deixa passar `api.doppler.com:443` (`HTTP/1.1 200 OK` de dentro do `gwy`, [`../docs/evidencia/KAM-272.md`](../docs/evidencia/KAM-272.md) §3.2), e o `api.anthropic.com` entrou na lista (`infra/k3s/staging/saidas.yaml`) com o `envoy.yaml` regenerado. **Não se mediu de dentro do `agr`**, nem num nó com Internet verdadeira | o KAM-294, que mede as saídas no primeiro nó |
+| 5 | Um produto de ensaio passa o *screening* pelo modelo em `staging` | **não satisfeito** | Precisa da chave real e do cluster. É também a primeira chamada que confirma que o fornecedor aceita o pedido que o LiteLLM traduz (§1 do anexo) e que o `max_tokens: 32` chega para a ferramenta forçada com `{decisao, confianca}`: se não chegar, a resposta sai vazia ou cortada, o COM não a lê e tudo fica `condicional` sem erro à vista — olha-se para o `resultado` das linhas de `dat.llm_call_log`. E a leitura acima, que diverge da letra | «chaves do fundador»; a leitura, a quem escreveu o critério |
+| 6 | O tecto morde, sem gastar | **satisfeito** | No LiteLLM fixado, com o gerado de `staging`: a chave com o gasto acima do tecto recebe 422 `budget_exceeded` e o fornecedor **zero** pedidos; o controlo passa. Daí em diante, em ensaio: `TestOTectoDoScreening` (`../services/agr/tests/test_llm_screening.py`: 503 `budget_exhausted`, linha sem custo) e o caso «(KAM-275)» de `../packages/core-ts/tests/screening.test.ts` (tudo `condicional`, nenhuma violação, nada sai de publicado) | — |
+| 7 | Nenhuma chave passa pelo chat nem pelo repositório | **parcial** | A metade negativa está medida: `python -m scan_secrets --root .. staged` limpo, e as medições usaram valores inventados. A positiva — a chave a ir directa para o cofre por quem a tem — ainda não aconteceu: o fundador decidiu pô-la ele no cofre, e não há chave real | «chaves do fundador» |
+| 8 | O *compose* de `prod` não monta nem refere os três ficheiros de `staging` | **satisfeito** | `TestProdNaoMontaOLlmDeStaging`, com canário (o gerado, uma cópia com outro nome, a pasta, os *aliases* e os preços); e `TestAExcepcaoDoDestino`: `prod` não nomeia as duas variáveis do KAM-274. O ADR-L013 (j) passa a «detecta» | — |
+| 9 | Nada muda em `prod` | **satisfeito** | O `git diff --name-only` do critério sai vazio | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **não satisfeito** | Seis dos nove; os outros têm credor | os dos critérios 4, 5 e 7 |
+| 2 | Nenhum segredo, telefone, NIF, IBAN nem dado pessoal | **satisfeito** | `scan_secrets staged`: limpo | — |
+| 3 | Nenhum domínio, endereço, nome de nó, porta nem identificador de conta | **satisfeito** | O anexo diz «o fornecedor falso» e «o cofre», sem endereços; os contentores são locais | — |
 
 ### Handoff para Claude Code
 
@@ -6374,3 +6420,4 @@ Testes: registar, verificar, repetir e a suite do golden.
 | 1.33 | Dezembro 2026 | **KAM-270:** o `Bloqueia` do KAM-275 ganha o **KAM-276**, recíproco da dependência nova dele, e o bloco do KAM-275 ganha o ensaio do §4.2 do ADR-L013 como critério (decisões reversíveis da coordenação). Nenhuma caixa muda de estado. | Equipa KAMBÁ |
 | 1.34 | Dezembro 2026 | **KAM-277 (EPIC-05):** o bloco do KAM-284 ganha a forma que o fundador decidiu a 2026-12-01 (7A) e o achado do `payment.confirmed` repetido. Nenhuma caixa muda. | Equipa KAMBÁ |
 | 1.35 | Dezembro 2026 | **KAM-287, KAM-290, KAM-291, KAM-292** acrescentados, por decisão do fundador a 2026-12-01 (respostas no chat da coordenação), e não entregues no mesmo PR. O `Bloqueia` do KAM-033 ganha KAM-287. O `Bloqueia` do KAM-040 ganha KAM-292. O `Bloqueia` do KAM-283 ganha KAM-290, KAM-291, KAM-292. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
+| 1.36 | Dezembro 2026 | **KAM-275, entrega parcial**: o bloco ganha a «Verificação dos Critérios de Aceitação», com **oito** das doze caixas marcadas. `staging` tem o trio do LLM em `llm/staging/`, com o modelo e o tecto que o fundador decidiu a 2026-12-02 (Anthropic `claude-haiku-5-5`, 5 USD por mês), uma chave de fornecedor e a excepção do destino ligada; o tecto medido sem gastar. O *screening* real espera pelas chaves e pelo cluster, e a saída para o cofre de dentro do `agr` pelo KAM-294; o fornecedor entra na lista de saídas do k3s, com os manifestos regenerados depois do KAM-272; a letra do critério 5 volta a quem a escreveu. | Equipa KAMBÁ |

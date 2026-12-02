@@ -42,6 +42,8 @@ static_resources:
                   virtual_hosts:
                     - name: permitidos
                       domains:
+                        - "api.anthropic.com"
+                        - "api.anthropic.com:443"
                         - "api.doppler.com"
                         - "api.doppler.com:443"
                         - "graph.facebook.com"
@@ -80,6 +82,8 @@ static_resources:
                         dns_refresh_rate: 60s
                         dns_query_timeout: 5s
                         preresolve_hostnames:
+                          - address: api.anthropic.com
+                            port_value: 443
                           - address: api.doppler.com
                             port_value: 443
                           - address: graph.facebook.com
@@ -100,6 +104,8 @@ static_resources:
             dns_refresh_rate: 60s
             dns_query_timeout: 5s
             preresolve_hostnames:
+              - address: api.anthropic.com
+                port_value: 443
               - address: api.doppler.com
                 port_value: 443
               - address: graph.facebook.com

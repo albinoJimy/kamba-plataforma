@@ -604,6 +604,44 @@ describe("reanalisar", () => {
     // KAM-253: so a bloqueada pede a retirada, e uma vez.
     assert.deepEqual(retirados, ["s3"]);
   });
+
+  it("(KAM-275) com o orcamento do screening esgotado no AGR, fica tudo condicional e nada sai de publicado", async () => {
+    // A resposta da rota do AGR quando o proxy recusa com o 422 do orcamento
+    // (`TestOTectoDoScreening` do AGR). O tecto morde sem chamar o fornecedor.
+    const b = base();
+    const cat = catalogo([{ sku: "s1", nome: "camisola" }, { sku: "s2", nome: "camisola azul" }], b.linhas);
+    const urls: string[] = [];
+    const esgotado = (async (u: string) => {
+      urls.push(u);
+      return new Response(JSON.stringify({ outcome: "budget_exhausted" }), { status: 503 });
+    }) as unknown as typeof fetch;
+    const violacoes: unknown[] = [];
+    const retirados: string[] = [];
+    const r = await reanalisar(
+      {
+        politica: politicaCorrente(),
+        classificador: classificadorPeloAgr({ url: "http://agr:8080", credencial: () => "k", fetch: esgotado }),
+        escritor: b.escritor,
+        catalogo: cat,
+        emissor: { emitir: async (v: unknown) => void violacoes.push(v) },
+        retirada: {
+          retirar: async (p: { sku: string }) => {
+            retirados.push(p.sku);
+            return true;
+          },
+        },
+      },
+      { tamanhoDoLote: 5, maximoPorExecucao: 5 },
+    );
+    assert.deepEqual(r, { analisados: 2, violacoes: 0, terminou: true });
+    assert.deepEqual(b.linhas.map((l) => l.decisao), ["condicional", "condicional"]);
+    assert.ok(b.linhas.every((l) => l.regras.includes(REGRA_CLASSIFICADOR_INDISPONIVEL)));
+    // O canario do «so chama quando as regras deixam»: os dois foram ao AGR.
+    assert.equal(urls.length, 2);
+    // Uma condicional nao e violacao nem retirada (KAM-253): o publicado fica.
+    assert.deepEqual(retirados, []);
+    assert.deepEqual(violacoes, []);
+  });
   it("(KAM-253) a retirada corre na transaccao do produto, antes da violacao, e uma falha dela desfaz a decisao", async () => {
     const confirmadas: LinhaDeDecisao[] = [];
     let pendentes: LinhaDeDecisao[] = [];
