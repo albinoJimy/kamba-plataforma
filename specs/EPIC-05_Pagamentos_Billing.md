@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Pagamentos e Billing |
-| Versão | 1.23 |
+| Versão | 1.24 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` |
@@ -54,6 +54,8 @@ Concretiza os ADRs **ADR-004** (plataforma sem fundos; guardas G-1..G-6), **ADR-
 | KAM-197 | PAY: abre a `refund_cases` ao consumir `order.refund_requested` | feature | L | P1 | KAM-050, KAM-053 |
 | KAM-277 | O desenho do caminho de produto do pagamento com o ProxyPay: quem cria a cobrança, quem transita e quem reserva o stock | spike | S | P1 | KAM-055 |
 | KAM-278 | O serviço de pagamentos em `staging`: o *callback* na borda, o ProxyPay em *sandbox* e a saída de rede | feature | L | P1 | KAM-277, KAM-056, KAM-273, KAM-271, KAM-272, KAM-276, ext:KAM-103 |
+| KAM-288 | O papel de base próprio do serviço de pagamentos, antes de `prod` | feature | M | P1 | KAM-278 |
+| KAM-289 | A expiração automática da encomenda, da reserva e da cobrança, e o pagamento que chega depois | feature | L | P1 | KAM-278, KAM-279 |
 
 ---
 
@@ -2838,7 +2840,7 @@ Testes: a refutação independente e os linters.
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-277, KAM-056, KAM-273, KAM-271, KAM-272, KAM-276, ext:KAM-103 |
-| Bloqueia | KAM-279, KAM-280, KAM-281 |
+| Bloqueia | KAM-279, KAM-280, KAM-281, KAM-288, KAM-289 |
 | Responsável sugerido | Equipa de Comércio e Pagamentos (com Plataforma/SRE) |
 | Documentos de referência | `../packages/core-ts/src/pagamentos/hooks.ts`, `../packages/core-ts/src/pagamentos/proxypay/`, `../packages/core-ts/src/pagamentos/registo.ts`, `../infra/compose/caddy/Caddyfile`, `../infra/egress/proxy-saida.yaml`, `../tools/compose_prod/README.md`, o bloco do KAM-056 |
 
@@ -2861,6 +2863,9 @@ Que um serviço de pagamentos em `staging` crie uma referência na *sandbox* do 
 - [ ] **O *callback* é servido** no caminho do *handler*, só pela borda de `staging`, com o *token* no caminho e a assinatura do corpo bruto. Assinatura ou corpo inválidos respondem 401; um *token* que não resolve responde 404, com o corpo uniforme do `hooks.ts`. Nenhum deixa linha no *ledger*, e a entrega fica no *inbox* como a tabela prevê.
 - [ ] **O *worker* avalia G2 a G7** e escreve pela porta do *ledger*, com o papel que a decisão do KAM-277 der. Valor diferente, referência desconhecida e pagamento tardio têm ensaio cada um. Um processo que reinicia entre o 2xx e a escrita não perde a entrega. O `payment.confirmed` sai com o `produtor` preenchido.
 - [ ] **A idempotência:** o mesmo *callback* duas vezes produz um só facto no *ledger* e um só evento.
+- [ ] **O reforço da confirmação, conforme a L-40 do registo interno de segurança.** O detalhe lê-se lá e não se escreve aqui, no PR nem na evidência; o ensaio e a correcção vão num só *commit*, e a evidência de antes da correcção fica no registo interno. *(Decisão do fundador de 2026-12-02.)*
+- [ ] **Um pagamento que o adaptador não lê não pára os outros:** a reconciliação lê pagamento a pagamento, e o ilegível dá alerta, nunca é reconhecido e a volta conta como não limpa; o *callback* com essa forma também não se perde. Um ensaio com cinco pagamentos legíveis e um ilegível (valor como número, hora sem fuso) prova que os cinco se processam. *(Medido pelo KAM-267 na `0b47a606`; decisão reversível da coordenação.)*
+- [ ] **As formas que só a *sandbox* mostra ficam medidas:** a primeira coisa feita com as chaves é criar, tornar pagável, simular o pagamento e consultar os pagamentos, com o corpo redigido no bloco. O identificador da entidade com zero à esquerda, o valor e a comissão como número, a hora sem fuso ou noutro fuso e uma validade dada só ao dia ficam tratados ou recusados com ensaio. *(Medido pelo KAM-267; decisão reversível da coordenação.)*
 - [ ] **A saída é só para a *sandbox*:** a lista de `prod` não muda, e o `git diff` dela é vazio; a de `staging`, própria, acrescenta só o FQDN da *sandbox*. Mede-se de dentro do contentor que o da *sandbox* abre e o de produção não. A separação das listas é um desvio listado no KAM-270.
 - [ ] **A *sandbox* responde:** uma referência cria-se, aparece na consulta, e o *mock* de pagamento da *sandbox* produz o *callback* que fecha o passo. Sem chaves, este critério fica por marcar, com os ensaios contra um servidor local a cobrir a mecânica.
 - [ ] **As *flags* continuam desligadas por omissão**, e só a configuração de `staging` as liga.
@@ -2897,6 +2902,7 @@ Que um serviço de pagamentos em `staging` crie uma referência na *sandbox* do 
 - A repetição do *callback*.
 - A saída medida de dentro do contentor.
 - A *sandbox* real, quando houver chaves.
+- O reforço da confirmação, e o pagamento ilegível no meio de cinco legíveis.
 - As duas travas do comando, e o *compose* de `prod` sem ficheiros de `staging`.
 
 ### Definition of Done
@@ -2913,6 +2919,153 @@ Lê specs/EPIC-05_Pagamentos_Billing.md (bloco KAM-278), packages/core-ts/src/pa
 Objectivo: uma referência na sandbox e o callback assinado recebido pela borda.
 Regras: só staging; nenhum serviço novo em prod; nenhuma chave no repo nem no chat; sem esquema sem vaga.
 Testes: a assinatura, a repetição, a saída e a sandbox.
+```
+
+---
+
+## KAM-288 — O papel de base próprio do serviço de pagamentos, antes de `prod`
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-05 — Pagamentos e Billing |
+| Fase | 1 |
+| Tipo | feature |
+| Prioridade | P1 |
+| Estimativa | M |
+| Dependências | KAM-278 |
+| Bloqueia | — |
+| Responsável sugerido | Equipa de pagamentos (com o Responsável de Segurança) |
+| Documentos de referência | `../db/bootstrap.py`, `../db/ligacao.py`, `../db/migrations/versions/0029_ledger_de_pagamentos.py`, `../db/migrations/versions/0055_billing_da_plataforma.py`, `../packages/core-ts/src/pagamentos/`, os blocos do KAM-277 (4A a 4C) e do KAM-278 |
+
+### Contexto
+
+Aberto pela coordenação depois dos KAM-273, KAM-277, KAM-282 e KAM-283, por decisão do fundador a 2026-12-01 (respostas no chat da coordenação). Não é da primeira onda do ambiente real e não bloqueia o KAM-281.
+
+Decisão 4A do KAM-277: em `staging` o serviço de pagamentos corre com os papéis que já existem, e revêem-se antes de `prod`. A opção 4C, que este ticket executa, é um papel só para cobranças de encomenda.
+
+O papel da aplicação vê, no tenant em que está, mais tabelas do que o serviço precisa, e o `kamba_pay` está barrado por desenho das cobranças de encomenda (**CONFIRMADO** por leitura, no KAM-277). Enquanto este ticket não fechar, **nenhum serviço de pagamentos corre em `prod`**.
+
+### Objectivo
+
+Que o serviço de pagamentos corra com um papel que faz o que o desenho lhe dá e mais nada, sem desfazer a separação entre a facturação da KAMBÁ e o dinheiro das lojas.
+
+### Critérios de Aceitação
+
+- [ ] **A lista dos privilégios vai ao fundador antes da migração:** por tabela, coluna e função, com quem a usa no código do KAM-278. A resposta fica no bloco, e até lá os critérios seguintes ficam por marcar.
+- [ ] **O papel existe** por uma revisão nova, com vaga pedida à coordenação, e pelo `bootstrap`. Não é o `kamba_pay`, não herda dele, e o `kamba_pay` não ganha nada.
+- [ ] **O serviço corre com ele:** o circuito do KAM-278 (cobrança, facto, *callback*, reconciliação) fica verde com o papel novo, e nenhum passo corre com o da aplicação. Os *callbacks* continuam a receber-se com o papel estreito deles.
+- [ ] **O que não pode, não faz:** um ensaio por recusa, pelo menos a tabela de outro tenant, o *ledger* fora da função da base, as cobranças de assinatura e a escrita da encomenda. Cada um corre vermelho com o papel antigo no lugar do novo, ou o bloco diz porque é que o antigo já o recusava.
+- [ ] **A lista de contas a reconciliar**, que atravessa lojas, tem um caminho que não dá ao papel leitura entre lojas; a escolha vai na mesma lista do primeiro critério.
+- [ ] **As listas fechadas do *gate* 8** ganham o papel e as permissões, com a contagem medida.
+- [ ] **`prod` fica fechado até aqui:** o serviço não está no *compose* de `prod`, e o `compose_prod` continua a recusar um serviço não declarado. Um ensaio prova as duas coisas. Deixa de valer só no PR que puser o serviço em `prod`, com a autorização do fundador, e é esse PR que o tira.
+- [ ] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
+
+### Detalhes Técnicos
+
+- **Componentes:** uma revisão, o `bootstrap`, a ligação do serviço e os ensaios.
+- **Esquema:** uma migração, com vaga, e o dicionário onde nomeia os papéis.
+- **Ordem com o KAM-289:** este papel não escreve a encomenda. Se o KAM-289 pedir ao serviço de pagamentos que o faça, a fronteira é a que o fundador aprovar lá, e quem fundir em segundo corre as recusas do outro.
+- **Se o KAM-286 já tiver fundido,** a lista das funções ganha o papel novo.
+- **Fora do âmbito:** pôr o serviço em `prod`, que é do fundador.
+
+### Testes Requeridos
+
+- As recusas, uma por linha.
+- O circuito inteiro com o papel novo.
+- As listas fechadas do *gate* 8, e a subida e a descida.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-288 da KAMBÁ (o papel de base do serviço de pagamentos).
+Lê specs/EPIC-05_Pagamentos_Billing.md (blocos KAM-277, KAM-278 e KAM-288), db/bootstrap.py, db/ligacao.py e as revisões 0029 e 0055.
+Objectivo: o serviço de pagamentos corre com um papel só dele.
+Regras: a lista dos privilégios vai ao fundador antes da migração; vaga pedida à coordenação; o kamba_pay não ganha nada; o serviço não entra em prod.
+Testes: as recusas, o circuito com o papel novo e as listas do gate 8.
+```
+
+---
+
+## KAM-289 — A expiração automática da encomenda, da reserva e da cobrança, e o pagamento que chega depois
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-05 — Pagamentos e Billing |
+| Fase | 1 |
+| Tipo | feature |
+| Prioridade | P1 |
+| Estimativa | L |
+| Dependências | KAM-278, KAM-279 |
+| Bloqueia | — |
+| Responsável sugerido | Equipa de pagamentos (com a equipa do COM) |
+| Documentos de referência | `../services/com/src/reservations/expire.ts`, `../services/com/src/reservations/scheduler.ts`, `../packages/core-ts/src/pagamentos/proxypay/reconcile.ts`, `../packages/core-ts/src/pagamentos/gates.ts`, `../docs/tecnica/03_Core_Comercio_Medusa.md` §6.2, §6.4 e §6.5, os blocos KAM-045, KAM-056, KAM-277 (9A e 9B) e KAM-280 |
+
+### Contexto
+
+Aberto pela coordenação depois dos KAM-273, KAM-277, KAM-282 e KAM-283, por decisão do fundador a 2026-12-01 (respostas no chat da coordenação). Não é da primeira onda do ambiente real e não bloqueia o KAM-281.
+
+Decisão 9A do KAM-277: na primeira onda nenhum processo liberta reservas nem escreve `cobranca_expirada`. A referência vence no facilitador, e um pedido por pagar prende o stock da loja de teste. É a opção 9B que este ticket executa, e é **condição para `prod`**.
+
+Medido no KAM-277, por leitura (**CONFIRMADO** lá, e mede-se outra vez aqui):
+
+- O varrimento de reservas existe e nada o corre. Liberta a reserva e não passa a encomenda a `expirada`.
+- Uma reserva sem confirmação é provisória, e o varrimento liberta-a **sem consultar** ninguém (`expire.ts`, `provisoria` e `desfechoDe`). Com a decisão 2A é o caso normal: a reserva nasce com a encomenda, e quem a confirma espera por um evento sem contrato.
+- A consulta final ao facilitador que o varrimento usa não sabe dizer «não foi paga», e por isso adia. A peça que lê a fila e depois o *ledger* existe e ninguém a chama.
+- Nenhum código de produto escreve `cobranca_expirada`. No dia em que alguém o escrever, o pagamento que chegar depois fica só no registo.
+- O `../docs/tecnica/03` §6.2 manda libertar a reserva dois minutos depois, se a referência não nascer. Com a decisão 1A, a referência nasce por evento e pode nascer depois: ligada assim, a regra liberta o stock de um pedido que ainda se pode pagar.
+
+**A fronteira com o KAM-280:** o fundador decidiu a 2026-12-01 (respostas no chat da coordenação) **adiar** a expiração da reserva para fora da primeira onda e manter nela o prazo da confirmação do dono. O PR #300, do KAM-277, emendou o critério do KAM-280: a expiração das reservas não se agenda lá, e passa a ser deste ticket.
+
+### Objectivo
+
+Que uma encomenda por pagar expire por si, com a reserva e a cobrança, e que um pagamento que chegue depois tenha sempre um destino visível.
+
+### Critérios de Aceitação
+
+- [ ] **O desenho vai ao fundador antes do código,** com opções: a ordem (reconciliar, libertar, expirar) e em que transacção; a regra dos dois minutos do `03` §6.2; o que acontece ao pagamento tardio em cada estado da cobrança; e se há contrato de evento novo, que é dele. A resposta fica no bloco, e até lá os critérios seguintes ficam por marcar.
+- [ ] **Uma encomenda vencida expira por si:** o processo reconcilia primeiro e depois, na fronteira aprovada no critério 1, liberta a reserva, passa a encomenda a `expirada` e escreve o facto da cobrança. Nenhuma paragem a meio deixa a reserva libertada com a encomenda por expirar e pagável. Duas corridas seguidas fazem-no uma vez. O ensaio corre vermelho com a encomenda deixada em `aguarda_pagamento`.
+- [ ] **O pagamento que existe ganha sempre:** com um pagamento na fila do facilitador ou no *ledger*, a encomenda não expira. Sem resposta do facilitador, adia, com tecto e alerta, e nunca expira por falta de resposta.
+- [ ] **A referência que ainda pode nascer não perde o stock:** uma encomenda sem cobrança emitida não é libertada enquanto o serviço de pagamentos puder emiti-la, e um ensaio prova-o com o serviço parado e depois de pé.
+- [ ] **O pagamento tardio é visível:** cada linha da tabela do pagamento tardio do KAM-277 tem um ensaio e um desfecho (paga, excepção ou devolução a tratar), e nenhuma acaba só no registo. A fila do facilitador só se limpa depois de o desfecho estar escrito.
+- [ ] **A limpeza manual do KAM-276** fica com a regra que tem enquanto este processo não estiver ligado, e o bloco diz o que muda nela e no guião do KAM-281 quando estiver.
+- [ ] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
+
+### Detalhes Técnicos
+
+- **Componentes:** COM, o serviço de pagamentos do KAM-278, o `@kamba/core-ts` dos pagamentos e o processo que corre o varrimento.
+- **Esquema:** provavelmente o mapa de eventos do *ledger*, com vaga pedida à coordenação; um contrato novo é do fundador.
+- **Ordem com o KAM-288:** o papel próprio dos pagamentos não escreve a encomenda, e quem a passa a `expirada` é o COM ou a função que a fronteira aprovada disser. Quem fundir em segundo corre os ensaios do outro.
+- **Canon:** o `03` §6.2, §6.4 e §6.5 muda só com a resposta do fundador.
+- **Fora do âmbito:** o prazo da confirmação do dono e o agendamento em `prod`.
+
+### Testes Requeridos
+
+- A expiração na fronteira aprovada, com a paragem a meio e as duas corridas.
+- A reserva provisória.
+- O pagamento na fila, no *ledger* e o facilitador sem resposta.
+- A referência que nasce tarde.
+- A tabela do pagamento tardio, linha a linha.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-289 da KAMBÁ (a expiração automática).
+Lê specs/EPIC-05_Pagamentos_Billing.md (blocos KAM-277, KAM-278 e KAM-289), services/com/src/reservations/expire.ts, packages/core-ts/src/pagamentos/proxypay/reconcile.ts e docs/tecnica/03_Core_Comercio_Medusa.md §6.2 a §6.5.
+Objectivo: a encomenda por pagar expira por si, e o pagamento tardio tem sempre um destino visível.
+Regras: o desenho vai ao fundador antes do código; nunca expira por falta de resposta do facilitador; contrato e canon são do fundador; migração com vaga.
+Testes: a expiração na fronteira aprovada, a reserva provisória, o pagamento que ganha, a referência tardia e a tabela do pagamento tardio.
 ```
 
 ---
@@ -2973,3 +3126,4 @@ Testes: a assinatura, a repetição, a saída e a sandbox.
 | 1.21 | Dezembro 2026 | **KAM-277, KAM-278** acrescentados: a primeira onda do ambiente real, por decisão do fundador de 2026-12-01 (`staging` em k3s, sem simuladores). Não são entregues no mesmo PR. O `Bloqueia` do KAM-055 e do KAM-056 ganha a aresta recíproca. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.22 | Dezembro 2026 | **KAM-270:** o bloco do KAM-278 ganha os ensaios do §4.2 do `../docs/adr/ADR-L013-ambiente-de-validacao.md` como critério (decisão reversível da coordenação). Nenhuma caixa muda de estado. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.23 | Dezembro 2026 | **KAM-277 entregue.** O bloco ganha as «Opções para o fundador», as nove «Decisões do fundador» de 2026-12-01 (as nove recomendadas: 1A, 2A, 3A, 4A, 5A, 6B, 7A, 8A, 9A), a segunda resposta dele (as duas migrações e mais três emendas ao `03`) e a «Verificação dos Critérios de Aceitação», com as oito caixas marcadas. O bloco do **KAM-278** ganha o que a decisão lhe dá e dois achados. Os dois credores por abrir (o papel antes de `prod` e a expiração automática) ficam escritos, sem número. Nenhum código muda. | Equipa KAMBÁ |
+| 1.24 | Dezembro 2026 | **KAM-288, KAM-289** acrescentados, por decisão do fundador a 2026-12-01 (respostas no chat da coordenação), e não entregues no mesmo PR. O `Bloqueia` do KAM-278 ganha KAM-288, KAM-289. O bloco do KAM-278 ganha três critérios por medição do KAM-267: o reforço da confirmação (decisão do fundador de 2026-12-02), o pagamento ilegível que não pára os outros e as formas que só a *sandbox* mostra (decisões reversíveis da coordenação). Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
