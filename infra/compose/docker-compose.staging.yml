@@ -1165,13 +1165,13 @@ services:
     environment:
       <<: *saida
       # Chave propria e *budget* baixo em *staging* (doc 09 §6).
-      # **Os nomes sao os que o `llm/litellm.config.yaml` **gerado** le**, e nao
-      # os do `docker-compose.llm.yml`: aquele ficheiro define
+      # **Os nomes sao os que o `llm/staging/litellm.config.yaml` **gerado** le**, e
+      # nao os do `docker-compose.llm.yml`: aquele ficheiro define
       # `LITELLM_MASTER_KEY` e `LLM_KEY_P1..P3`, que o config gerado **nao**
       # procura. Medido a 2026-11-03: com aqueles nomes o proxy recusa arrancar
       # com `UnsafeMasterKeyError: no master key is set` e fica a 100% de CPU em
-      # ciclo de reinicio. Os quatro nomes certos saem de
-      # `grep -o 'os.environ/[A-Z_]*' llm/litellm.config.yaml` e estao no
+      # ciclo de reinicio. Os nomes certos saem de
+      # `grep -o 'os.environ/[A-Za-z_]*' llm/staging/litellm.config.yaml` e estao no
       # runbook `docs/runbooks/rotacao-de-chaves-de-llm.md`.
       KAMBA_SECRET_LITELLM_MASTER_KEY: ${KAMBA_SECRET_LITELLM_MASTER_KEY:?do cofre (KAM-010), projecto staging}
       # **Uma chave so** (KAM-275): a do fornecedor que o `llm/staging/aliases.yaml`
