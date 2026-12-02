@@ -407,7 +407,7 @@ pelo menos pelo KAM-272. O executor de cada ticket muda aqui o estado da peça d
 | 8 | Pesquisa no índice, lexical | por ligar | KAM-272 e o passo da base (KAM-273); `idx` e `worker-canal-ponte-idx` estão no *compose*; ADR-L012 |
 | 9 | A loja, o canal, a credencial e o catálogo | por ligar | KAM-276 |
 | 10 | *Screening* do catálogo por LLM | por ligar | KAM-274 e KAM-275 |
-| 11 | LiteLLM com um modelo escolhido | por ligar | KAM-275: os ficheiros de `staging` e a chave única existem; o modelo e o tecto esperam pelo fundador |
+| 11 | LiteLLM com um modelo escolhido | por ligar | KAM-275: o modelo (Anthropic `claude-haiku-5-5`) e o tecto (5 USD por mês) decididos pelo fundador a 2026-12-02, os ficheiros de `staging` e a chave única existem; falta a chave real e a primeira chamada |
 | 12 | Carrinho que atravessa o turno | por ligar | KAM-272; o código entrou com o KAM-283 (`80d5dde9`) |
 | 13 | Criação da encomenda (`/internal/create-order`) | por ligar | KAM-272 e o passo da base (KAM-273); o COM está no *compose* |
 | 14 | Passagem a `aguarda_pagamento` | por ligar | KAM-277 e KAM-279 |

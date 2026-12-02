@@ -323,8 +323,12 @@ class TestOsAliasesDeStaging(unittest.TestCase):
         fornecedores = {f for a in aliases_mod.ler(self.PASTA).values() for f in a.fornecedores}
         self.assertEqual(len(fornecedores), 1)
 
-    def test_os_precos_leem_se(self) -> None:
-        self.assertTrue(precos_mod.carregar(self.PASTA))
+    def test_o_modelo_do_screening_tem_preco(self) -> None:
+        """Sem a linha, o `custo_usd` sairia nulo em todas as chamadas de `staging`."""
+        alias = aliases_mod.ler(self.PASTA)["screening"]
+        tabela = precos_mod.carregar(self.PASTA)
+        self.assertEqual(alias.modelos, ("claude-haiku-5-5",))
+        self.assertIn((alias.fornecedores[0], alias.modelos[0]), tabela)
 
 
 class TestOCorpoExtraEFechado(unittest.TestCase):

@@ -15,15 +15,20 @@
 #
 # **So o `screening-nano` e usado nesta onda** (ADR-L013 §7): o Vendedor nao
 # recebe o modelo, o `kamba-embed` esta fora pela ADR-L012, a visao esta fora
-# pela linha (i), e o classificador de guarda ninguem o constroi. Os outros cinco
+# pela linha (i), e o classificador de guarda ninguem o constroi. Os outros quatro
 # ficam `declarada`, com o credor que ja tinham no `llm/aliases.yaml`.
 #
-# **O fornecedor e o modelo sao do fundador** (KAM-275, criterio 1). Ate ele
-# responder, o `screening-nano` fica `por_decidir` aqui tambem, e o fornecedor
-# e o que o `llm/aliases.yaml` ja punha a frente deste papel.
+# **O fornecedor, o modelo e o tecto sao do fundador** (KAM-275, criterio 1), e
+# decidiu-os a 2026-12-02: Anthropic, `claude-haiku-5-5`, e 5 USD por mes na
+# chave do screening (`KAMBA_LLM_ORCAMENTO_USD_SCREENING`, que o
+# `infra/llm/chaves.py provisionar-screening` le). As duas opcoes do modelo
+# (`sem_temperatura`, `sem_raciocinio`) existem porque o screening manda
+# `temperature: 0` e `max_tokens: 32`, que o Haiku 5.5 recusaria ou gastaria a
+# pensar; a traducao do proxy esta medida no `docs/evidencia/KAM-275.md` §1, e a
+# resposta do fornecedor so a mede a primeira chamada com a chave verdadeira.
 
 version: 1
-versao: "1.0.0"
+versao: "1.1.0"
 
 router_settings:
   num_retries: 1
@@ -67,13 +72,12 @@ aliases:
     papel: screening
     timeout: 5
     max_tokens: 32
-    estado: declarada
-    credor: KAM-275
+    estado: ligada
     razao: >-
       O classificador do screening do catalogo, o unico papel que a primeira
       onda chama, pela rota POST /internal/screening do AGR, com a finalidade
       classificacao_de_catalogo e a chave virtual do screening (KAM-250).
-      O modelo e do fundador (KAM-275).
+      Modelo escolhido pelo fundador a 2026-12-02 (KAM-275).
 
 fornecedores:
   - alias: kamba-router
@@ -99,5 +103,6 @@ fornecedores:
   - alias: screening-nano
     ordem: 1
     fornecedor: anthropic
-    modelo: por_decidir
-    credor: KAM-275
+    modelo: claude-haiku-5-5
+    sem_temperatura: true
+    sem_raciocinio: true

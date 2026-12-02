@@ -154,6 +154,19 @@ PAPEIS: Final = ("router", "chat", "vision", "embed", "screening")
 #: `embed` nao gera texto e nao o leva.
 PAPEIS_COM_TECTO: Final = ("router", "chat", "vision", "screening")
 
+#: O que um modelo recusa e o proxy tem de tirar do pedido, por linha de
+#: fornecedor (KAM-275). Os modelos 5.5 da Anthropic recusam com 400 uma
+#: temperatura que nao seja a de omissao, e o Haiku 5.5 corre com raciocinio
+#: ligado por omissao, que gasta do `max_tokens` (documentacao da Anthropic,
+#: INDICIO-forte; o screening manda `temperature: 0` e `max_tokens: 32`).
+#: **Medido** na imagem fixada (`docs/evidencia/KAM-275.md` §1): o
+#: `additional_drop_params` tira a temperatura do corpo e o `thinking` passa ao
+#: corpo tal como esta. Ausentes, o gerado fica como sempre foi.
+OPCOES_DO_MODELO: Final = {
+    "sem_temperatura": '      additional_drop_params: ["temperature"]',
+    "sem_raciocinio": '      thinking: {"type": "disabled"}',
+}
+
 #: Estados de um alias, no vocabulario do KAM-027 (dicionario §3.26).
 ESTADO_LIGADA: Final = "ligada"
 ESTADO_DECLARADA: Final = "declarada"
@@ -266,6 +279,11 @@ def ler(raiz: Path, conjunto: Conjunto = PROD) -> dict[str, Any]:
         por_alias[alias] = por_alias.get(alias, 0) + 1
         if not str(linha.get("modelo", "")):
             raise AliasesInvalidos(f"{alias}: `modelo` nao pode ser vazio")
+        for opcao in OPCOES_DO_MODELO:
+            if opcao in linha and linha[opcao] is not True:
+                raise AliasesInvalidos(
+                    f"{alias}: `{opcao}` so aceita `true`; ausente e o comportamento de sempre"
+                )
 
     if conjunto.um_so_fornecedor:
         usados = sorted({str(linha.get("fornecedor", "")) for linha in dados["fornecedores"]})
@@ -375,6 +393,7 @@ def render(dados: dict[str, Any], conjunto: Conjunto = PROD) -> str:
             f"      model: {_prefixo(fornecedor)}/{linha['modelo']}",
             f"      api_key: os.environ/{nome_da_chave(fornecedor)}",
             f"      timeout: {alias['timeout']}",
+            *(texto for opcao, texto in OPCOES_DO_MODELO.items() if linha.get(opcao) is True),
             "    model_info:",
             # O `papel` e a `ordem` vao no `model_info` porque e o unico sitio
             # do esquema do proxy que aceita campos nossos, e porque e o que o

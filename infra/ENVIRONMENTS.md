@@ -224,6 +224,13 @@ ligam-se no *compose* de `staging`, de onde nascem os manifestos (KAM-275)**, co
 fornecedor do `llm/staging/aliases.yaml`, e em nenhum ficheiro que `prod` monte: um
 ensaio confere as duas coisas (`tools/compose_prod/tests/test_llm_staging.py`).
 
+O que o fundador decidiu a 2026-12-02 para esta onda (KAM-275): o fornecedor é a
+Anthropic e o modelo do *screening* o `claude-haiku-5-5` (`llm/staging/`); a chave
+virtual do *screening* tem tecto de **5 USD por mês**, passado ao
+`python infra/llm/chaves.py provisionar-screening` em
+`KAMBA_LLM_ORCAMENTO_USD_SCREENING`; e, sem confirmação escrita do fornecedor, a linha
+do comando acima vai com `--retencao-zero nao --sem-treino nao`.
+
 ---
 
 ## 6. O que esta matriz **não** diz, e porquê
@@ -260,4 +267,4 @@ verificadas pelo `env_lint` como as outras.
 | 1.1 | Novembro de 2026 | KAM-259: §2.0 nova, o acesso de excepção em `staging` e `prod` pela conta `breakglass` e o portão que escreve `breakglass.open` e `breakglass.close` no `audit_log`. As sete linhas não mudam, e o `acesso.modo` de `staging` continua `equipa`. | Equipa KAMBÁ |
 | 1.2 | Dezembro de 2026 | KAM-270: o §5.1 ganha a excepção de quem testa a compra no ambiente de validação, autorizada pelo fundador a 2026-12-01 (`../docs/adr/ADR-L013-ambiente-de-validacao.md` §4.1). As sete linhas e os *tokens* não mudam, e o `dados.classe` de `staging` continua `synthetic`. | Equipa KAMBÁ |
 | 1.3 | Dezembro de 2026 | KAM-274: §5.2 nova, o destino do LLM em `staging` (linha (h) do ADR-L013): as duas variáveis, a linha da loja e o comando. As sete linhas e os *tokens* não mudam | Equipa KAMBÁ |
-| 1.4 | Dezembro de 2026 | KAM-275: §5.2, as duas variáveis ligam-se no *compose* de `staging`, com o fornecedor dos *aliases* de `staging`. As sete linhas e os *tokens* não mudam | Equipa KAMBÁ |
+| 1.4 | Dezembro de 2026 | KAM-275: §5.2, as duas variáveis ligam-se no *compose* de `staging`, com o fornecedor dos *aliases* de `staging`; o fornecedor, o modelo, o tecto e os dois booleanos que o fundador decidiu. As sete linhas e os *tokens* não mudam | Equipa KAMBÁ |
