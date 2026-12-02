@@ -20,9 +20,10 @@ envelhecer.
 from __future__ import annotations
 
 import unittest
+from unittest import mock
 
 from kamba_core.destinos import FINALIDADES as FINALIDADES_DO_NUCLEO
-from kamba_core.destinos import PortaSobreDestinos, TransferenciaNegada
+from kamba_core.destinos import ExcepcaoDeValidacao, PortaSobreDestinos, TransferenciaNegada
 from kamba_agr.llm import destinos as destinos_mod
 from kamba_agr.llm.erros import DestinoNegado, ErroDeLlm
 
@@ -81,6 +82,38 @@ class TestArrancar(unittest.TestCase):
             destinos_mod.arrancar(destinos_mod.AMBIENTE_DEV, lambda: None),
             destinos_mod.PortaDeDestinos,
         )
+
+
+class TestAExcepcaoDeValidacao(unittest.TestCase):
+    """KAM-274: a excepcao so entra em `staging`, e chega a porta que decide."""
+
+    EXCEPCAO = ExcepcaoDeValidacao("fornecedor_de_teste")
+
+    def _autorizar(self, excepcao, finalidade: str = "classificacao_de_catalogo") -> None:
+        da_loja = {**PENDENTE, "especifica": True}
+        with mock.patch.object(
+            destinos_mod.destinos_dbapi, "leitor", lambda _abrir: lambda _t, _f, _p: [da_loja]
+        ):
+            porta = destinos_mod.arrancar("staging", lambda: None, excepcao)
+            porta.autorizar(TENANT, "fornecedor_de_teste", finalidade)
+
+    def test_em_staging_a_porta_autoriza_a_linha_pendente_da_loja(self) -> None:
+        self._autorizar(self.EXCEPCAO)
+        with self.assertRaises(DestinoNegado):
+            self._autorizar(None)
+
+    def test_as_outras_finalidades_do_servico_continuam_negadas(self) -> None:
+        for finalidade in destinos_mod.FINALIDADES:
+            if finalidade == "classificacao_de_catalogo":
+                continue
+            with self.subTest(finalidade), self.assertRaises(DestinoNegado):
+                self._autorizar(self.EXCEPCAO, finalidade)
+
+    def test_fora_de_staging_nao_ha_porta_com_excepcao(self) -> None:
+        for ambiente in ("dev", "prod", "producao", ""):
+            for abrir in (None, lambda: None):
+                with self.subTest(ambiente=ambiente), self.assertRaises(ValueError):
+                    destinos_mod.arrancar(ambiente, abrir, self.EXCEPCAO)
 
 
 class TestTraducaoDoErro(unittest.TestCase):

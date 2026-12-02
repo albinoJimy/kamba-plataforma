@@ -53,6 +53,7 @@ from typing import Any
 
 import uvicorn
 from kamba_core import host, port
+from kamba_core.destinos import ValidacaoRecusada, ler_excepcao
 from kamba_core.logger import Logger, instalar
 from kamba_core.secrets import AMBIENTES, EnvSecretProvider, Secrets
 from kamba_core.storage import criar_storage_s3
@@ -467,6 +468,15 @@ def main() -> int:
         log.excepcao(exc, "arranque_invalido")
         return 2
 
+    # **A excepcao do ambiente de validacao (KAM-274, ADR-L013 (h)).** Le-se aqui,
+    # antes de abrir o que quer que seja: em `prod`, a opcao ou a marca presentes,
+    # com qualquer valor, recusam o arranque, e o codigo nomeia a variavel.
+    try:
+        excepcao_de_validacao = ler_excepcao(ambiente, os.environ)
+    except ValidacaoRecusada as exc:
+        log.excepcao(exc, exc.codigo)
+        return 2
+
     # **O registo das verticais valida-se aqui, e invalido falha o deploy**
     # (KAM-027, criterio 1; `docs/tecnica/02` §5.2). E a primeira coisa depois
     # da configuracao porque e a mais barata — le ficheiros do disco, nao abre
@@ -732,7 +742,7 @@ def main() -> int:
     # respondesse, o arranque tinha abortado com `SAIDA_SEM_GATEWAY_LLM`. Sem
     # ligacao a porta devolvida seria a `NegaTudoAteKam069`, que e a **mais**
     # restritiva — a ausencia de base nunca afrouxa o *gate*.
-    destinos = llm_destinos.arrancar(ambiente, ligar_para_llm)
+    destinos = llm_destinos.arrancar(ambiente, ligar_para_llm, excepcao_de_validacao)
     # **O aviso em `staging` nao e enfeite.** O criterio 8 do KAM-030 diz «so
     # dados sinteticos em `staging`», e nenhum codigo consegue verificar que os
     # dados sao sinteticos. Um aviso por arranque torna a condicao visivel; o
@@ -747,6 +757,8 @@ def main() -> int:
         log.warn(outcome="llm_destinos", error_code="so_destino_autorizado")
     else:
         log.warn(outcome="llm_destinos", error_code="so_dados_sinteticos")
+    if excepcao_de_validacao is not None:
+        log.warn(outcome="llm_destinos", error_code="excepcao_de_validacao_ligada")
     # **As chaves virtuais leem-se do projecto Doppler delas (KAM-250)**, e nao
     # do ambiente: a do tenant tem a instancia no nome
     # (`litellm_virtual_key/<tenant_id>`) e nenhum compose a consegue declarar.
