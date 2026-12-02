@@ -256,17 +256,19 @@ class TestAplicar(Ensaio):
         self.assertEqual(comandos, [
             ["python", "db/bootstrap.py"],
             ["python", "-m", "alembic", "-c", "db/migrations/alembic.ini", "upgrade", "head"],
+            # KAM-278: a subscricao do `pay` ao `order.created`, so neste ambiente.
+            ["python", "db/subscricao_do_pay.py"],
             ["python", "db/papel_do_chatwoot.py"],
             ["bundle", "exec", "rails", "db:chatwoot_prepare"],
         ])
         self.assertEqual(jobs[0]["spec"]["backoffLimit"], 0)
-        self.assertEqual(jobs[3]["spec"]["template"]["spec"]["containers"][0]["image"], SERVICOS["chatwoot"].imagem)
+        self.assertEqual(jobs[4]["spec"]["template"]["spec"]["containers"][0]["image"], SERVICOS["chatwoot"].imagem)
         # A marca sai antes do primeiro passo, e so volta depois do ultimo.
         ordem = [p[:3] if p[0] == "delete" else p[:1] for p in cluster.pedidos]
         self.assertEqual(ordem.count(("delete", "configmap", gerar.MARCA)), 1)
         self.assertLess(ordem.index(("delete", "configmap", gerar.MARCA)), ordem.index(("delete", "job", "passo-1")))
         apagados = [p[2] for p in cluster.pedidos if p[:2] == ("delete", "secret")]
-        self.assertEqual(apagados, [f"passo-{i}-segredos" for i in range(1, 5)])
+        self.assertEqual(apagados, [f"passo-{i}-segredos" for i in range(1, 6)])
 
     def test_o_que_rebenta_a_meio_deixa_a_base_por_preparar(self):
         for onde in ("get job", "delete secret", "logs", "exec", "delete job passo-2", "apply"):
@@ -323,7 +325,8 @@ class TestAplicar(Ensaio):
             self.assertNotIn(gerar.SAIDA, modelo["metadata"]["labels"])
 
     def test_cada_passo_que_falha_para_tudo(self):
-        casos = {"db/bootstrap.py": 1, "alembic": 2, "db/papel_do_chatwoot.py": 3, "db:chatwoot_prepare": 4}
+        casos = {"db/bootstrap.py": 1, "alembic": 2, "db/subscricao_do_pay.py": 3, "db/papel_do_chatwoot.py": 4,
+                 "db:chatwoot_prepare": 5}
         for comando, corridos in casos.items():
             cluster = Falso(falha=comando, registo="motivo valor-inventado-001")
             codigo, saida = self.aplicar(cluster)
