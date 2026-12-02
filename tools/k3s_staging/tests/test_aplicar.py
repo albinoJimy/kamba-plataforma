@@ -144,7 +144,7 @@ class TestRecusas(Ensaio):
                 codigo, saida = self.correr()
                 self.assertEqual((codigo, "desta maquina" in saida), (2, True))
         com_casa = self.pasta / ".kube"
-        com_casa.mkdir()
+        (com_casa / "x").mkdir(parents=True)
         (com_casa / "config").write_text("", encoding="utf-8")
         with mock.patch.object(Path, "home", return_value=self.pasta), mock.patch.object(
             self, "kubeconfig", com_casa / "x" / ".." / "config"
