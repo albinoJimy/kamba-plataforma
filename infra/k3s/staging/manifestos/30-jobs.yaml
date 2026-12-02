@@ -97,3 +97,195 @@ items:
                     name: "base-preparada"
                     optional: false
                   name: "base"
+  - apiVersion: "batch/v1"
+    kind: "CronJob"
+    metadata:
+      name: "retencao-e-purga"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "retencao-e-purga"
+      annotations:
+        kamba/imagem: "services/agr/Dockerfile"
+    spec:
+      schedule: "0 3 * * *"
+      timeZone: "Etc/UTC"
+      concurrencyPolicy: "Forbid"
+      startingDeadlineSeconds: 3600
+      successfulJobsHistoryLimit: 1
+      failedJobsHistoryLimit: 3
+      jobTemplate:
+        spec:
+          backoffLimit: 0
+          activeDeadlineSeconds: 3600
+          template:
+            metadata:
+              labels:
+                app.kubernetes.io/name: "retencao-e-purga"
+                kamba/rede-data: "sim"
+            spec:
+              automountServiceAccountToken: false
+              containers:
+                - name: "retencao-e-purga"
+                  imagePullPolicy: "IfNotPresent"
+                  command:
+                    - "/bin/sh"
+                    - "/run/kamba/lancador.sh"
+                  args:
+                    - "python"
+                    - "-m"
+                    - "kamba_agr.retencao_diaria"
+                  env:
+                    - name: "KAMBA_DATA_CLASS"
+                      value: "synthetic"
+                    - name: "KAMBA_DB_HOST"
+                      value: "postgres"
+                    - name: "KAMBA_DB_PORT"
+                      value: "5432"
+                    - name: "KAMBA_ENV"
+                      value: "staging"
+                  resources:
+                    limits:
+                      cpu: "2000m"
+                      memory: "1280Mi"
+                    requests:
+                      cpu: "200m"
+                      memory: "640Mi"
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                      drop:
+                        - "ALL"
+                    readOnlyRootFilesystem: true
+                    runAsGroup: 65534
+                    runAsNonRoot: true
+                    runAsUser: 65534
+                    seccompProfile:
+                      type: "RuntimeDefault"
+                  volumeMounts:
+                    - mountPath: "/tmp"
+                      name: "memoria-0"
+                    - mountPath: "/run/kamba"
+                      name: "segredos"
+                      readOnly: true
+                    - mountPath: "/run/base-preparada"
+                      name: "base"
+                      readOnly: true
+              dnsPolicy: "None"
+              enableServiceLinks: false
+              restartPolicy: "Never"
+              securityContext:
+                fsGroup: 65534
+                runAsNonRoot: true
+                seccompProfile:
+                  type: "RuntimeDefault"
+              volumes:
+                - emptyDir:
+                    medium: "Memory"
+                    sizeLimit: "64Mi"
+                  name: "memoria-0"
+                - name: "segredos"
+                  projected:
+                    defaultMode: 288
+                    sources:
+                      - secret:
+                          name: "retencao-e-purga-segredos"
+                      - configMap:
+                          name: "lancador"
+                - configMap:
+                    name: "base-preparada"
+                    optional: false
+                  name: "base"
+  - apiVersion: "batch/v1"
+    kind: "CronJob"
+    metadata:
+      name: "verificacao-da-auditoria"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "verificacao-da-auditoria"
+      annotations:
+        kamba/imagem: "db/Dockerfile"
+    spec:
+      schedule: "30 2 * * *"
+      timeZone: "Etc/UTC"
+      concurrencyPolicy: "Forbid"
+      startingDeadlineSeconds: 1800
+      successfulJobsHistoryLimit: 1
+      failedJobsHistoryLimit: 3
+      jobTemplate:
+        spec:
+          backoffLimit: 0
+          activeDeadlineSeconds: 1800
+          template:
+            metadata:
+              labels:
+                app.kubernetes.io/name: "verificacao-da-auditoria"
+                kamba/rede-data: "sim"
+            spec:
+              automountServiceAccountToken: false
+              containers:
+                - name: "verificacao-da-auditoria"
+                  imagePullPolicy: "IfNotPresent"
+                  command:
+                    - "/bin/sh"
+                    - "/run/kamba/lancador.sh"
+                  args:
+                    - "python"
+                    - "db/auditoria.py"
+                    - "verificar"
+                  env:
+                    - name: "KAMBA_DB_HOST"
+                      value: "postgres"
+                    - name: "KAMBA_DB_PORT"
+                      value: "5432"
+                  resources:
+                    limits:
+                      cpu: "500m"
+                      memory: "512Mi"
+                    requests:
+                      cpu: "50m"
+                      memory: "256Mi"
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                      drop:
+                        - "ALL"
+                    readOnlyRootFilesystem: true
+                    runAsGroup: 65534
+                    runAsNonRoot: true
+                    runAsUser: 65534
+                    seccompProfile:
+                      type: "RuntimeDefault"
+                  volumeMounts:
+                    - mountPath: "/tmp"
+                      name: "memoria-0"
+                    - mountPath: "/run/kamba"
+                      name: "segredos"
+                      readOnly: true
+                    - mountPath: "/run/base-preparada"
+                      name: "base"
+                      readOnly: true
+              dnsPolicy: "None"
+              enableServiceLinks: false
+              restartPolicy: "Never"
+              securityContext:
+                fsGroup: 65534
+                runAsNonRoot: true
+                seccompProfile:
+                  type: "RuntimeDefault"
+              volumes:
+                - emptyDir:
+                    medium: "Memory"
+                    sizeLimit: "64Mi"
+                  name: "memoria-0"
+                - name: "segredos"
+                  projected:
+                    defaultMode: 288
+                    sources:
+                      - secret:
+                          name: "verificacao-da-auditoria-segredos"
+                      - configMap:
+                          name: "lancador"
+                - configMap:
+                    name: "base-preparada"
+                    optional: false
+                  name: "base"

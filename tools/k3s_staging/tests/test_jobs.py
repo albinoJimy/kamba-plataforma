@@ -44,7 +44,8 @@ class TestOInventario(unittest.TestCase):
     def test_ha_o_que_conferir(self):
         """Um verde sobre nada nao prova nada: os tres estados estao la."""
         por_estado = {e: [j.nome for j in INVENTARIO if j.estado == e] for e in jobs.ESTADOS}
-        self.assertEqual(por_estado["agendado"], [NOME])
+        self.assertEqual(por_estado["agendado"], [NOME, "retencao-e-purga", "verificacao-da-auditoria"])
+        self.assertEqual(por_estado["dentro_de"], ["particoes-dos-meses-seguintes"])
         self.assertEqual(
             set(por_estado["ciclo_proprio"]),
             {"onboarding-lote-ciclos", "offboarding-dados-ciclo", "reindexacao-do-idx", "reconciliador-de-eventos"},
@@ -108,6 +109,21 @@ class TestOInventario(unittest.TestCase):
         mexido = [dataclasses.replace(j, servico="nao-existe") if j.estado == "ciclo_proprio" else j for j in INVENTARIO]
         self.assertEqual(len([a for a in varrer(mexido) if "o servico `nao-existe` nao tem manifesto" in a]), 4)
 
+    def test_canario_dentro_de_um_job_que_nao_e_agendado(self):
+        mexido = [dataclasses.replace(j, dentro_de="expiracao-das-reservas") if j.estado == "dentro_de" else j
+                  for j in INVENTARIO]
+        self.assertEqual(varrer(mexido), [
+            "particoes-dos-meses-seguintes: `expiracao-das-reservas` nao e um job agendado",
+        ])
+
+    def test_a_retencao_e_a_auditoria_como_o_fundador_decidiu(self):
+        """2026-12-02, opcao A nas duas: a purga diaria com as particoes, e so o `verificar`."""
+        por_nome = {j.nome: j for j in INVENTARIO}
+        self.assertEqual((por_nome["retencao-e-purga"].cron, por_nome["retencao-e-purga"].modelo), ("0 3 * * *", "agr"))
+        self.assertEqual(set(por_nome["retencao-e-purga"].papeis), {"kamba_batch", "kamba_migrator"})
+        self.assertEqual(por_nome["verificacao-da-auditoria"].comando[-1], "verificar")
+        self.assertEqual(por_nome["ancora-da-auditoria"].estado, "por_agendar")
+
     def test_canario_duas_linhas_e_um_nome_de_servico(self):
         self.assertIn(f"{NOME}: duas entradas no inventario", varrer([*INVENTARIO, INVENTARIO[0]]))
         self.assertIn("com: tem o nome de um servico", varrer([*INVENTARIO, dataclasses.replace(
@@ -122,7 +138,9 @@ class TestOsCronJobs(unittest.TestCase):
 
     def test_canario_um_lado_so(self):
         sem = {f: o for f, o in OBJECTOS.items() if f != "30-jobs.yaml"}
-        self.assertEqual(varrer(objectos=sem), [f"{NOME}: agendado no inventario e sem CronJob"])
+        self.assertEqual(varrer(objectos=sem), [
+            f"{j.nome}: agendado no inventario e sem CronJob" for j in sorted(jobs.agendados(INVENTARIO), key=lambda j: j.nome)
+        ])
         por_agendar = com(estado="por_agendar", razao="uma razao qualquer para o ensaio")
         self.assertEqual(varrer(por_agendar), [f"{NOME}: CronJob sem linha `agendado` no inventario"])
 
@@ -213,9 +231,13 @@ class TestAplicarOsJobs(Ensaio):
         codigo, saida = self.aplicar(cluster)
         self.assertEqual(codigo, 0, saida)
         ordem = [f"{o['kind']}/{o['metadata']['name']}" for o in cluster.aplicados]
-        self.assertEqual(ordem[-1], f"CronJob/{NOME}")
+        agendados = [f"CronJob/{j.nome}" for j in jobs.agendados(INVENTARIO)]
+        self.assertEqual(ordem[-len(agendados):], agendados)
         self.assertLess(ordem.index("ConfigMap/base-preparada"), ordem.index(f"CronJob/{NOME}"))
-        cronjob = cluster.aplicados[-1]
+        for cronjob in cluster.aplicados[-len(agendados):]:
+            imagem = cronjob["spec"]["jobTemplate"]["spec"]["template"]["spec"]["containers"][0]["image"]
+            self.assertRegex(imagem, r"@sha256:[0-9a-f]{64}$", cronjob["metadata"]["name"])
+        cronjob = next(o for o in cluster.aplicados if o["metadata"]["name"] == NOME and o["kind"] == "CronJob")
         pod = cronjob["spec"]["jobTemplate"]["spec"]["template"]
         self.assertRegex(pod["spec"]["containers"][0]["image"], r"@sha256:[0-9a-f]{64}$")
         self.assertEqual(pod["spec"]["dnsConfig"]["nameservers"], ["192.0.2.53"])
@@ -229,6 +251,18 @@ class TestAplicarOsJobs(Ensaio):
         self.assertEqual({x.split("=")[0] for x in texto.splitlines()}, {"KAMBA_COM_DB_URL", "KAMBA_COM_OPS_DB_URL"})
         fora = json.dumps([o for o in cluster.aplicados if o["kind"] != "Secret"])
         self.assertNotIn("valor-inventado", fora)
+
+    def test_cada_job_leva_so_os_segredos_dele(self):
+        cluster = Falso()
+        self.aplicar(cluster)
+        for job in jobs.agendados(INVENTARIO):
+            segredo = next(o for o in cluster.aplicados if o["metadata"]["name"] == f"{job.nome}-segredos")
+            texto = base64.b64decode(segredo["data"]["segredos.env"]).decode()
+            self.assertEqual(
+                {x.split("=")[0] for x in texto.splitlines()}, set(jobs.literais_e_segredos(job)[1]), job.nome,
+            )
+        auditoria = next(o for o in cluster.aplicados if o["metadata"]["name"] == "verificacao-da-auditoria-segredos")
+        self.assertNotIn("MIGRATOR", base64.b64decode(auditoria["data"]["segredos.env"]).decode())
 
     def test_uma_variavel_do_job_em_falta_recusa_antes_do_cluster(self):
         cluster = Falso()

@@ -99,48 +99,83 @@ jobs:
 
   # ------------------------------------------------------------ por agendar
   - nome: retencao-e-purga
-    estado: por_agendar
+    estado: agendado
     ponto_de_entrada:
-      ficheiro: libs/py-core/src/kamba_core/retencao/jobs.py
-      simbolo: def executar
+      ficheiro: services/agr/src/kamba_agr/retencao_diaria.py
+      simbolo: def montar
     papeis:
       - kamba_batch
-    periodicidade: diária (proposta); o bloco não escreve cadência, só a «verificação nocturna» do áudio
-    fonte: bloco KAM-071 (EPIC-07) e libs/py-core/src/kamba_core/retencao/jobs.py
-    corre_hoje: em lado nenhum; é biblioteca sem ponto de entrada
-    quem_chama: ninguém
-    razao: >-
-      Apaga dados de todas as classes pelos prazos da política, e a retenção é do fundador: as opções foram à
-      coordenação a 2026-12-02 (ponto de entrada na imagem do AGR, só as partições, ou nada). Leva a varredura
-      do lg (services/agr/src/kamba_agr/retencao.py) como delegado.
+      - kamba_migrator
+    periodicidade: diária, às 03:00 UTC
+    fonte: >-
+      Decisão do fundador de 2026-12-02 (opção A, trazida pela coordenação); o corpo é o
+      libs/py-core/src/kamba_core/retencao/jobs.py (KAM-071), com prazos que ainda são proposta
+    corre_hoje: em lado nenhum até este ticket; o corpo era biblioteca sem ponto de entrada
+    quem_chama: o CronJob retencao-e-purga
+    modelo: agr
+    comando:
+      - python
+      - -m
+      - kamba_agr.retencao_diaria
+    redes:
+      - data
+    cron: "0 3 * * *"
+    prazo_s: 3600
+    ambiente:
+      KAMBA_ENV: staging
+      KAMBA_DATA_CLASS: synthetic
+      KAMBA_DB_HOST: postgres
+      KAMBA_DB_PORT: "5432"
+      KAMBA_DB_NAME: ${KAMBA_DB_NAME:?o deploy nomeia a base da plataforma}
+      KAMBA_SECRET_DB_BATCH_PASSWORD: ${KAMBA_SECRET_DB_BATCH_PASSWORD:?o cofre entrega a senha do kamba_batch}
+      # O dono das tabelas particionadas: o bootstrap já a exige ao cofre.
+      KAMBA_SECRET_DB_MIGRATOR_PASSWORD: ${KAMBA_SECRET_DB_MIGRATOR_PASSWORD:?o cofre entrega a senha do kamba_migrator}
+      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento}
+      KAMBA_STORAGE_BUCKET: ${KAMBA_STORAGE_BUCKET:?o deploy nomeia o bucket}
+      KAMBA_STORAGE_REGION: ${KAMBA_STORAGE_REGION:?o deploy nomeia a regiao}
+      KAMBA_STORAGE_DESTINO_COUNTRY: ${KAMBA_STORAGE_DESTINO_COUNTRY:?o deploy diz o pais do armazenamento}
+      KAMBA_STORAGE_DESTINO_PROVIDER: ${KAMBA_STORAGE_DESTINO_PROVIDER:?o deploy diz o fornecedor do armazenamento}
+      KAMBA_SECRET_STORAGE_ACCESS_KEY_ID: ${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?o cofre entrega a chave de acesso do armazenamento}
+      KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY: ${KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY:?o cofre entrega o segredo do armazenamento}
   - nome: particoes-dos-meses-seguintes
-    estado: por_agendar
+    estado: dentro_de
+    job: retencao-e-purga
     ponto_de_entrada:
       ficheiro: db/particoes.py
       simbolo: class GestorDeParticoes
     papeis:
       - kamba_migrator
-    periodicidade: mensal; cria as partições M+1 e M+2
-    fonte: docs/tecnica/06_Dados_Eventos_Analytics.md («job repetível cria a partição M+2 no dia 1»)
-    corre_hoje: em lado nenhum; é o retencao-e-purga que a chama
-    quem_chama: ninguém
-    razao: >-
-      Corre dentro do retencao-e-purga, e nenhuma imagem tem o db/particoes.py e o libs/py-core ao mesmo tempo;
-      vai com a decisão da retenção.
+    periodicidade: a cada volta da retenção; cria as partições M+1 e M+2 (idempotente)
+    fonte: docs/tecnica/06_Dados_Eventos_Analytics.md (as partições do mês seguinte) e o _criar_meses do kamba_core.retencao.jobs
+    corre_hoje: dentro do retencao-e-purga, na imagem do AGR, que passa a copiar o db/particoes.py e o db/rls.py
+    quem_chama: o CronJob retencao-e-purga
   - nome: verificacao-da-auditoria
-    estado: por_agendar
+    estado: agendado
     ponto_de_entrada:
       ficheiro: db/auditoria.py
       simbolo: def verificar
     papeis:
       - kamba_batch
-    periodicidade: nocturna
-    fonte: db/auditoria.py (a verificação nocturna da cadeia)
-    corre_hoje: em lado nenhum; tem linha de comando na imagem db/Dockerfile
-    quem_chama: ninguém
-    razao: >-
-      É uma barreira de segurança, que é do fundador: as opções foram à coordenação a 2026-12-02 (agendar só a
-      verificação, que lê; as duas; ou nenhuma).
+    periodicidade: nocturna, às 02:30 UTC
+    fonte: >-
+      Decisão do fundador de 2026-12-02 (opção A, só o verificar); a verificação nocturna da cadeia do
+      docs/tecnica/08 §6 e do KAM-012 (db/auditoria.py)
+    corre_hoje: em lado nenhum até este ticket; tinha linha de comando na imagem db/Dockerfile
+    quem_chama: o CronJob verificacao-da-auditoria
+    modelo: db
+    comando:
+      - python
+      - db/auditoria.py
+      - verificar
+    redes:
+      - data
+    cron: "30 2 * * *"
+    prazo_s: 1800
+    ambiente:
+      KAMBA_DB_HOST: postgres
+      KAMBA_DB_PORT: "5432"
+      KAMBA_DB_NAME: ${KAMBA_DB_NAME:?o deploy nomeia a base da plataforma}
+      KAMBA_SECRET_DB_BATCH_PASSWORD: ${KAMBA_SECRET_DB_BATCH_PASSWORD:?o cofre entrega a senha do kamba_batch}
   - nome: ancora-da-auditoria
     estado: por_agendar
     ponto_de_entrada:
@@ -153,8 +188,8 @@ jobs:
     corre_hoje: em lado nenhum
     quem_chama: ninguém
     razao: >-
-      Escreve a âncora numa pasta que tem de estar fora do nó para ser prova, e esse destino é do KAM-079; vai
-      com a decisão da verificação.
+      Escreve a âncora numa pasta que tem de estar fora do nó para ser prova (WORM), e esse destino é do
+      KAM-079; o fundador decidiu a 2026-12-02 agendar só a verificação.
   - nome: expiracao-das-reservas
     estado: por_agendar
     ponto_de_entrada:
@@ -338,4 +373,6 @@ jobs:
     fonte: services/agr/src/kamba_agr/tls/idempotency.py («quem a chama a horas e o KAM-071… com o KAM-079»)
     corre_hoje: em lado nenhum
     quem_chama: ninguém
-    razao: Apaga registos de idempotência vencidos; é retenção, e vai com a decisão do retencao-e-purga.
+    razao: >-
+      Não é delegado da retenção (o kamba_core.retencao.jobs não a chama) e não tem ponto de entrada; ligá-la
+      ao retencao-e-purga é emenda ao corpo do KAM-071.

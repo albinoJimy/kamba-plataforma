@@ -38,7 +38,12 @@ from . import aplicar, ensaio, fonte, gerar, jobs, lint
 
 RAIZ = ensaio.RAIZ
 JOB = "prazo-do-dono"
-PROPRIAS = {"db/Dockerfile": "kam280-db:ensaio", "services/com/Dockerfile": "kam280-com:ensaio"}
+PROPRIAS = {
+    "db/Dockerfile": "kam280-db:ensaio", "services/com/Dockerfile": "kam280-com:ensaio",
+    "services/agr/Dockerfile": "kam280-agr:ensaio",
+}
+#: Os *jobs* diarios: corre-se cada um duas vezes a mao, a partir do `CronJob` versionado.
+DIARIOS = ("retencao-e-purga", "verificacao-da-auditoria")
 
 # Os nomes deste ensaio, para nao pisar o do KAM-272 no Docker partilhado.
 ensaio.CONTENTOR = "kam280-k3s"
@@ -87,11 +92,12 @@ class Ensaio:
     def estado(self, encomenda: str) -> str:
         return self.psql(f"SELECT estado || '/' || confirmacao_dono FROM platform.orders_mirror WHERE id = '{encomenda}'")
 
-    def execucoes(self) -> list[dict]:
+    def execucoes(self, cronjob: str = JOB) -> list[dict]:
         """Os `Job` do `CronJob`, pela ordem em que nasceram, com o desfecho e o codigo de cada Pod."""
         lista = json.loads(self.cluster.exigir("get", "jobs", "-o", "json"))["items"]
         dele = sorted(
-            (j for j in lista if j["metadata"].get("ownerReferences", [{}])[0].get("name") == JOB),
+            (j for j in lista if j["metadata"].get("ownerReferences", [{}])[0].get("name") == cronjob
+             or j["metadata"]["name"].startswith(f"{cronjob}-mao-")),
             key=lambda j: j["metadata"]["creationTimestamp"],
         )
         pods = json.loads(self.cluster.exigir("get", "pods", "-o", "json"))["items"]
@@ -110,7 +116,7 @@ class Ensaio:
                 "pods": len(seus), "codigos": codigos,
                 "desfechos": sorted({
                     json.loads(x).get("outcome", "") for x in registo.splitlines() if x.startswith("{")
-                }),
+                } | {x.strip() for x in registo.splitlines() if x.startswith("auditoria:")}),
             })
         return resultado
 
@@ -171,9 +177,40 @@ class Ensaio:
         finally:
             self.cluster.aplicar([aplicar._segredo(f"{JOB}-segredos", bom)])
 
+    def particoes(self) -> list[str]:
+        """As particoes mensais que existem, das duas tabelas do `db/particoes.py`."""
+        return self.psql(
+            "SELECT string_agg(c.relname, ' ' ORDER BY c.relname) FROM pg_inherits i "
+            "JOIN pg_class c ON c.oid = i.inhrelid JOIN pg_class p ON p.oid = i.inhparent "
+            "WHERE p.relname IN ('events_log', 'llm_call_log') AND c.relname ~ '_[0-9]{4}_[0-9]{2}$'"
+        ).split()
+
+    def duas_a_mao(self) -> None:
+        """Os diarios, duas vezes seguidas a partir do `CronJob` (o horario e de um dia)."""
+        for nome in DIARIOS:
+            antes = self.particoes()
+            corridas = []
+            for vez in (1, 2):
+                self.cluster.exigir("create", "job", f"--from=cronjob/{nome}", f"{nome}-mao-{vez}")
+                self.esperar(
+                    lambda: any(e["job"] == f"{nome}-mao-{vez}" and (e["sucesso"] or e["falhas"])
+                                for e in self.execucoes(nome)), 900, f"{nome}, vez {vez}",
+                )
+                corridas.append(next(e for e in self.execucoes(nome) if e["job"] == f"{nome}-mao-{vez}")
+                                | {"particoes": len(self.particoes())})
+            self.relatorio[f"4. {nome}, duas vezes"] = {"particoes antes": len(antes), "corridas": corridas,
+                                                        "particoes depois": self.particoes()}
+
     def valores_do_job(self) -> dict[str, str]:
         job = next(j for j in jobs.agendados(jobs.ler(RAIZ)) if j.nome == JOB)
         return {k: segredos.interpolar(v, self.valores) for k, v in jobs.literais_e_segredos(job)[1].items()}
+
+
+def _mes(avanco: int) -> str:
+    """`AAAA_MM` do mes `avanco` meses a frente do de hoje, em UTC."""
+    hoje = time.gmtime()
+    total = hoje.tm_year * 12 + hoje.tm_mon - 1 + avanco
+    return f"{total // 12:04d}_{total % 12 + 1:02d}"
 
 
 def verificar(r: dict) -> list[str]:
@@ -194,6 +231,20 @@ def verificar(r: dict) -> list[str]:
     falhada = tres.get("falhada", {})
     if (falhada.get("falhas"), falhada.get("pods"), falhada.get("codigos"), tres.get("backoffLimit")) != (1, 1, [1], 0):
         falhas.append("3: a execucao estragada nao falhou com 1, num Pod so e sem nova tentativa")
+    for nome in DIARIOS:
+        corridas = r.get(f"4. {nome}, duas vezes", {}).get("corridas", [])
+        if len(corridas) != 2 or any((e["sucesso"], e["pods"], e["codigos"]) != (1, 1, [0]) for e in corridas):
+            falhas.append(f"4: {nome} nao correu duas vezes com 0, num Pod cada")
+    retencao = r.get("4. retencao-e-purga, duas vezes", {})
+    meses = [_mes(1), _mes(2)]
+    if not all(f"events_log_{m}" in retencao.get("particoes depois", []) for m in meses):
+        falhas.append("4: a retencao nao criou as particoes M+1 e M+2")
+    corridas = retencao.get("corridas", [])
+    if len(corridas) == 2 and corridas[0]["particoes"] != corridas[1]["particoes"]:
+        falhas.append("4: a segunda volta da retencao mudou as particoes")
+    auditoria = r.get("4. verificacao-da-auditoria, duas vezes", {}).get("corridas", [])
+    if any("auditoria: cadeia intacta" not in e["desfechos"] for e in auditoria):
+        falhas.append("4: a verificacao nao disse cadeia intacta")
     if r.get("a recente continua a espera") != "criada/pendente":
         falhas.append("a encomenda ainda no prazo nao continuou pendente")
     return falhas
@@ -241,6 +292,7 @@ def _correr(opcoes: argparse.Namespace, pasta: Path) -> int:
         semeada = time.monotonic()
         for passo_do_ensaio in (
             lambda: medida.expira_por_si(encomenda, semeada), medida.duas_seguidas, medida.falha_visivel,
+            medida.duas_a_mao,
         ):
             passo_do_ensaio()
             opcoes.relatorio.write_text(

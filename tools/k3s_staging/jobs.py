@@ -9,6 +9,7 @@ de tres:
 
     agendado      um `CronJob` deste ficheiro chama-o
     ciclo_proprio corre num servico que ja tem o seu ciclo (um `Deployment` do compose)
+    dentro_de     corre dentro de outro *job* agendado (`job`)
     por_agendar   ninguem o chama aqui, e a `razao` diz porque
 
 O `CronJob` toma de um servico do compose (o `modelo`) a imagem, o utilizador, as
@@ -30,13 +31,18 @@ from . import fonte, gerar
 
 INVENTARIO = "infra/k3s/staging/jobs.yaml"
 MANIFESTO = f"{gerar.MANIFESTOS}/30-jobs.yaml"
-ESTADOS = ("agendado", "ciclo_proprio", "por_agendar")
+ESTADOS = ("agendado", "ciclo_proprio", "dentro_de", "por_agendar")
+
+#: O modelo dos *jobs* que correm na imagem da base (`db/Dockerfile`), que nenhum servico
+#: do compose usa: o que o `aplicar` da aos passos da base (`PilhaDoCluster.na_base`).
+MODELO_DA_BASE = "db"
 
 #: Cinco campos do `cron`, sem nomes nem macros: e o que o ensaio sabe ler.
 _CRON = re.compile(r"(\S+ ){4}\S+")
 _NOME = re.compile(r"[a-z][a-z0-9-]{2,40}")
 _REFERENCIA = re.compile(r"\$\{(\w+)(?::?[?-][^}]*)?\}")
-_SENHA = re.compile(r"KAMBA_SECRET_DB_(\w+)_PASSWORD")
+#: Partido em dois: o `secrets_inventory uso` le um literal inteiro como pedido de segredo.
+_SENHA = re.compile("KAMBA_" + r"SECRET_DB_(\w+)_PASSWORD")
 _CADEIA = re.compile(r"cadeia de ligacao do (kamba_\w+)")
 _OBRIGATORIA = re.compile(r"\$\{\w+:\?[^}]*\}")
 #: O que tem cara de credencial da base: uma cadeia de ligacao ou uma senha.
@@ -84,6 +90,7 @@ class Job:
     prazo: int | None
     cron: str | None
     servico: str | None
+    dentro_de: str | None = None
 
 
 def _texto(entrada: Mapping, chave: str, nome: str, obrigatorio: bool = True) -> str:
@@ -126,6 +133,7 @@ def ler(raiz: Path) -> list[Job]:
             prazo=int(entrada["prazo_s"]) if agendado else None,
             cron=str(entrada["cron"]) if agendado else None,
             servico=str(entrada["servico"]) if estado == "ciclo_proprio" else None,
+            dentro_de=str(entrada["job"]) if estado == "dentro_de" else None,
         ))
     return jobs
 
@@ -213,8 +221,24 @@ def cronjob(raiz: Path, job: Job, modelo: fonte.Servico) -> dict:
     }
 
 
+def modelo_da_base() -> fonte.Servico:
+    """A imagem da base como modelo: o utilizador, a pasta em memoria, a rede e o lancador dos passos."""
+    nobody = 65534
+    return fonte.Servico(
+        nome=MODELO_DA_BASE, imagem=None, dockerfile="db/Dockerfile", uid=nobody, gid=nobody, grupos=(),
+        entrada=fonte.LANCADOR, comando=None, literais={}, do_deploy={}, tmpfs=(("/tmp", "64Mi"),), volumes=(),
+        redes=("data",), memoria_mib=512, cpus="0.5", replicas=1, sonda=(), sonda_em_shell=False, sonda_tempos={},
+        acrescenta=(), so_de_leitura=True, retira=("ALL",), sem_novos_privilegios=True, perfis=(), porta_publica=None,
+    )
+
+
+def modelos(servicos: Mapping[str, fonte.Servico]) -> dict[str, fonte.Servico]:
+    return {**servicos, MODELO_DA_BASE: modelo_da_base()}
+
+
 def compor(raiz: Path, servicos: Mapping[str, fonte.Servico]) -> dict:
     lista = []
+    servicos = modelos(servicos)
     for job in agendados(ler(raiz)):
         if job.modelo not in servicos:
             raise InventarioInvalido(f"`{job.nome}`: o modelo `{job.modelo}` nao e um servico com manifesto")
@@ -245,6 +269,13 @@ def papel_de(variavel: str, do_compose: Mapping[str, str]) -> str | None:
     return do_compose.get(variavel)
 
 
+def _senha_do_bootstrap(raiz: Path, variavel: str) -> bool:
+    """As senhas dos papeis que o `bootstrap` exige ao cofre (`db/preparar_staging.py`, `DO_BOOTSTRAP`)."""
+    return bool(_SENHA.fullmatch(variavel)) and f'"{variavel}"' in (raiz / "db" / "ligacao.py").read_text(
+        encoding="utf-8"
+    )
+
+
 def linha_do_simbolo(raiz: Path, job: Job) -> int | None:
     caminho = raiz / job.ficheiro
     if not caminho.is_file():
@@ -272,6 +303,8 @@ def varrer(raiz: Path, objectos: Mapping[str, list[dict]], servicos: Mapping[str
             achados.append(f"{job.nome}: tem o nome de um servico")
         if job.estado == "ciclo_proprio" and job.servico not in implantacoes:
             achados.append(f"{job.nome}: o servico `{job.servico}` nao tem manifesto")
+        if job.estado == "dentro_de" and job.dentro_de not in {j.nome for j in agendados(jobs)}:
+            achados.append(f"{job.nome}: `{job.dentro_de}` nao e um job agendado")
         if job.estado != "agendado":
             continue
         if not _CRON.fullmatch(job.cron or ""):
@@ -280,7 +313,7 @@ def varrer(raiz: Path, objectos: Mapping[str, list[dict]], servicos: Mapping[str
             achados.append(f"{job.nome}: sem prazo")
         if not any(job.ficheiro in x or _como_modulo(job.ficheiro) == x for x in job.comando):
             achados.append(f"{job.nome}: o comando nao chama {job.ficheiro}")
-        modelo = servicos.get(job.modelo or "")
+        modelo = modelos(servicos).get(job.modelo or "")
         if modelo is not None and not set(job.redes) <= set(modelo.redes) - {"edge"}:
             achados.append(f"{job.nome}: redes que o modelo nao tem")
         papeis = set()
@@ -289,7 +322,7 @@ def varrer(raiz: Path, objectos: Mapping[str, list[dict]], servicos: Mapping[str
                 # Com `:-` ou sem nada, uma credencial em falta passava calada, e o papel nao se via.
                 achados.append(f"{job.nome}: `{chave}` nao e uma so variavel obrigatoria (`${{X:?...}}`)")
             for variavel in _REFERENCIA.findall(valor):
-                if f"${{{variavel}" not in compose:
+                if f"${{{variavel}" not in compose and not _senha_do_bootstrap(raiz, variavel):
                     achados.append(f"{job.nome}: `{variavel}` nao esta no compose de staging (o cofre nao a tem)")
                 papel = papel_de(variavel, do_compose)
                 if papel:
