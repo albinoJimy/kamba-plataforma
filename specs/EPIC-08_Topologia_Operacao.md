@@ -4530,7 +4530,7 @@ Que a pilha inteira de `staging` corra no primeiro nó, aplicada pelo comando ve
 
 - [x] **Aplicada pelo comando versionado**, `python -m k3s_staging aplicar`, com os segredos do cofre e as imagens do registo do KAM-271 por *digest*; nenhum objecto escrito à mão além do que a instalação escreve. O comando, o código de saída e a cabeça do repositório ficam registados.
 - [ ] **A pilha fica saudável:** os 26 Pods prontos, **zero reinícios ao fim de 10 minutos**, e a sonda de cada serviço a responder, com os comandos registados.
-- [ ] **Uma segunda aplicação não muda nada**, medido pela hora da última escrita do comando em cada objecto, como no anexo do KAM-272 (§3.1).
+- [x] **Uma segunda aplicação não muda nada**, medido pela hora da última escrita do comando em cada objecto, como no anexo do KAM-272 (§3.1).
 - [x] **As saídas medem-se de dentro de dois Pods**, um com destinos e outro sem, como no KAM-272, agora num nó com Internet verdadeira.
 - [x] **A entrada chega à borda:** um pedido pelo nome público, com TLS, chega ao `proxy-tls` e a uma rota de um serviço; quem responde mede-se como no KAM-273.
 - [x] **O que não arranca diz-se**, com a causa e o ticket que a fecha; nenhum serviço é substituído por um simulador.
@@ -4558,15 +4558,15 @@ Que a pilha inteira de `staging` corra no primeiro nó, aplicada pelo comando ve
 
 ### Verificação dos Critérios de Aceitação
 
-Dez caixas (7 critérios e 3 linhas de DoD): **sete marcadas**. Medido no primeiro nó real (k3s v1.37.2, um só nó) a
+Dez caixas (7 critérios e 3 linhas de DoD): **oito marcadas**. Medido no primeiro nó real (k3s v1.37.2, um só nó) a
 2026-12-02, com o ramo `feature/KAM-294-pilha-no-no` sobre a `a9871831`, por autorização do utilizador nesta sessão.
 O endereço, o nome público e o acesso não se escrevem; as saídas estão em `../docs/evidencia/KAM-294.md`, com códigos, nomes e contagens.
 
 | # | Critério | Estado | Evidência | Credor |
 |---|---|---|---|---|
 | 1 | Aplicada pelo comando versionado | **satisfeito** | `segredos` (42 chaves, 35 geradas no nó) e `aplicar`; os cinco passos, a marca e os 26 serviços aplicados. O `aplicar` sai com **1** porque o `gwy` não fica pronto (critério 2). Nada escrito à mão além da instalação do KAM-271. Anexo §1 e §2 | — |
-| 2 | A pilha fica saudável | **parcial** | **29 dos 32** contentores prontos e **0 reinícios** 15 e 25 minutos depois. Os três de fora são os do `gwy` (2) e do `litellm`, cada um a dizer no arranque a chave que lhe falta. Anexo §3 | chaves do fundador (KAM-276, KAM-275) |
-| 3 | Uma segunda aplicação não muda nada | **por decidir** | Duas corridas seguidas: dos 132 e 133 objectos muda **só** a `base-preparada`, que se apaga antes do primeiro passo e volta depois do último, de propósito (achado da revisão adversarial do KAM-272). À letra, um objecto muda: a leitura vai à coordenação. Anexo §4 | coordenação |
+| 2 | A pilha fica saudável | **parcial** | **29 dos 32** contentores prontos e **0 reinícios** 15 e 25 minutos depois. Os três de fora são os do `gwy` (2) e do `litellm`, cada um a dizer no arranque a chave que lhe falta. Anexo §3 | chaves do fundador |
+| 3 | Uma segunda aplicação não muda nada | **satisfeito, pela leitura da coordenação** | Duas corridas seguidas: dos 132 e 133 objectos muda **só** a `base-preparada`, a marca do próprio protocolo, que se apaga antes do primeiro passo e volta depois do último, de propósito (achado da revisão adversarial do KAM-272); o estado final é igual. **Leitura rotulada**, decisão reversível da coordenação de 2026-12-02, no precedente do KAM-264: essa marca não conta como mudança. Anexo §4 | — |
 | 4 | As saídas, de dentro de dois Pods | **satisfeito** | Do `agr` (com destinos): o proxy deixa a Graph e o Doppler e dá 403 ao resto; a ligação directa é recusada. Do `idx` (sem destinos): nem chega ao proxy. Anexo §5 | — |
 | 5 | A entrada chega à borda | **satisfeito** | `openssl s_client -verify_return_error` sai com 0 (Let's Encrypt). Pelo nome público: o `onboarding-web` responde 403 e 401, o Chatwoot 302, e o `/healthz` dá 502 por o `gwy` estar em baixo. As formas recusadas dão 404. Anexo §6 | — |
 | 6 | O que não arranca diz-se | **satisfeito** | O `gwy` e o `litellm`, com a variável e o ticket. Nenhum simulador | — |
@@ -4576,14 +4576,15 @@ O endereço, o nome público e o acesso não se escrevem; as saídas estão em `
 
 | # | Linha | Estado | Evidência | Credor |
 |---|---|---|---|---|
-| 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **parcial** | Cinco dos sete; o 2 espera as chaves e o 3 a leitura | chaves do fundador; coordenação |
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **parcial** | Seis dos sete; o 2 espera as chaves | chaves do fundador |
 | 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | Os valores nascem no nó e não saem: o guião imprime nomes e contagens, e os moldes versionados não levam valores (`TestClassificacao`, `TestGuiao`) | — |
 | 3 | Nenhum domínio, endereço, nó, porta exposta nem identificador | **satisfeito** | O destino do `ssh`, o país e o *commit* passam no comando e não se versionam; o anexo diz de quem é cada coisa em vez de a nomear | — |
 
 #### Decisões técnicas, reversíveis
 
 - **Da coordenação, 2026-12-02:** os segredos internos geram-se no nó, e os de terceiros ficam vazios até o
-  fundador os dar; o país do armazenamento é `ZZ` até se saber.
+  fundador os dar; o país do armazenamento é `ZZ` até se saber; e a `base-preparada` não conta como mudança no
+  critério 3 (leitura rotulada, como no KAM-264).
 - **Um Secret só, e um molde por serviço** no lugar de um Secret por serviço: os manifestos dizem por nome que chaves
   cada serviço lê, e o `lint` confere-as contra o molde.
 - **Cada passo espera pela base** num contentor de entrada (§7 do anexo).
@@ -4700,4 +4701,4 @@ Testes: a aplicação duas vezes, a saúde, as saídas e a entrada.
 | 1.52 | Dezembro 2026 | **KAM-277 (EPIC-05):** os blocos do KAM-276 e do KAM-281 ganham o que o fundador decidiu a 2026-12-01 e os achados que lhes cabem (o tecto manual e o `payment.failed` sem consumidor). O **KAM-280** deixa de agendar a expiração das reservas e fica com o prazo do dono, por decisão do fundador da mesma data. Nenhuma caixa muda. | Equipa KAMBÁ |
 | 1.53 | Dezembro 2026 | **KAM-285, KAM-293** acrescentados, por decisão do fundador a 2026-12-01 (respostas no chat da coordenação), e não entregues no mesmo PR. O `Bloqueia` do KAM-076 ganha KAM-285, KAM-293. O `Bloqueia` do KAM-260 ganha KAM-293. As `Dependências` do KAM-078 ganham KAM-293 (decisão reversível da coordenação: antes de `prod`). Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.54 | Dezembro 2026 | **KAM-272 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **14 caixas, 12 marcadas**; a pilha inteira num cluster fica por medir, com credor no **KAM-294**, acrescentado no mesmo PR por decisão reversível da coordenação de 2026-12-02 (depende do KAM-271 e do KAM-272, com o `Bloqueia` recíproco; o KAM-281 passa a depender dele). Os manifestos da pilha de `staging` geram-se do *compose* (`../tools/k3s_staging/`), conferem-se contra ele e aplicam-se por um comando que recusa outro ambiente e prepara a base pelos passos do `../db/preparar_staging.py`. Medido num k3s local (`../docs/evidencia/KAM-272.md`). | Equipa KAMBÁ |
-| 1.55 | Dezembro 2026 | **KAM-294 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **10 caixas, 7 marcadas**; a saúde espera as chaves de terceiros do fundador, e a leitura da segunda aplicação vai à coordenação. A pilha de `staging` aplicada no primeiro nó real pelo comando versionado, com os segredos internos gerados no próprio nó (`../docs/evidencia/KAM-294.md`). | Equipa KAMBÁ |
+| 1.55 | Dezembro 2026 | **KAM-294 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **10 caixas, 8 marcadas**; a saúde espera as chaves de terceiros do fundador (os três contentores do `gwy` e do `litellm`), e a segunda aplicação conta pela leitura da coordenação: só muda a marca `base-preparada`, de propósito. A pilha de `staging` aplicada no primeiro nó real pelo comando versionado, com os segredos internos gerados no próprio nó (`../docs/evidencia/KAM-294.md`). | Equipa KAMBÁ |
