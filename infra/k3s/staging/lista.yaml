@@ -30,5 +30,10 @@ por_ligar:
     razao: Arranca; não há canal com credencial enquanto o KAM-276 não a escrever.
   - nome: onboarding-web
     razao: Arranca; a conversa, a foto, o telefone e o teste do painel dão 503 sem as cadeias opcionais, e o SMS é o falso.
+  - nome: onboarding-lote
+    razao: >-
+      Arranca; a revogacao no Chatwoot, na fase `revogacao` do off-boarding, usa um token de plataforma que o
+      Chatwoot tem de emitir, e o que o comando `segredos` gera ele nao conhece (HIPOTESE da revisao do KAM-294, por
+      medir). Nenhum tenant e desligado nesta onda.
   - nome: alertmanager
     razao: As regras avaliam e ninguém é avisado, porque o canal de alertas não está escolhido (KAM-080).

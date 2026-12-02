@@ -4,6 +4,15 @@ apiVersion: "v1"
 kind: "List"
 items:
   - apiVersion: "v1"
+    kind: "ConfigMap"
+    metadata:
+      name: "worker-canal-entrada-segredos"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "worker-canal-entrada"
+    data:
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_COMMIT_SHA < /run/kamba/valores/KAMBA_COMMIT_SHA || :\nIFS= read -r KAMBA_SECRET_DB_APP_PASSWORD < /run/kamba/valores/KAMBA_SECRET_DB_APP_PASSWORD || :\nIFS= read -r KAMBA_SECRET_DB_IDENTITY_PASSWORD < /run/kamba/valores/KAMBA_SECRET_DB_IDENTITY_PASSWORD || :\nIFS= read -r KAMBA_SECRET_DB_RESOLVER_PASSWORD < /run/kamba/valores/KAMBA_SECRET_DB_RESOLVER_PASSWORD || :\nIFS= read -r KAMBA_SECRET_KEK_CONTACT_DEK < /run/kamba/valores/KAMBA_SECRET_KEK_CONTACT_DEK || :\nIFS= read -r KAMBA_SECRET_KEK_TOKEN_CLIENTE < /run/kamba/valores/KAMBA_SECRET_KEK_TOKEN_CLIENTE || :\nIFS= read -r KAMBA_SECRET_PEPPER_CONTACT_HMAC < /run/kamba/valores/KAMBA_SECRET_PEPPER_CONTACT_HMAC || :\nIFS= read -r KAMBA_SECRET_QUEUE_PASSWORD < /run/kamba/valores/KAMBA_SECRET_QUEUE_PASSWORD || :\nIFS= read -r KAMBA_SECRET_STORAGE_ACCESS_KEY_ID < /run/kamba/valores/KAMBA_SECRET_STORAGE_ACCESS_KEY_ID || :\nIFS= read -r KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY < /run/kamba/valores/KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY || :\nIFS= read -r KAMBA_STORAGE_DESTINO_COUNTRY < /run/kamba/valores/KAMBA_STORAGE_DESTINO_COUNTRY || :\nKAMBA_CHR_IDENTITY_DB_URL=\"postgresql://kamba_identity:${KAMBA_SECRET_DB_IDENTITY_PASSWORD:?}@postgres:5432/kamba_platform\"\nKAMBA_CHR_RESOLVER_DB_URL=\"postgresql://kamba_resolver:${KAMBA_SECRET_DB_RESOLVER_PASSWORD:?}@postgres:5432/kamba_platform\"\nKAMBA_ENTRADA_DB_URL=\"postgresql://kamba_app:${KAMBA_SECRET_DB_APP_PASSWORD:?}@postgres:5432/kamba_platform\"\nKAMBA_CHR_IDENTITY_DB_URL=\"${KAMBA_CHR_IDENTITY_DB_URL:?}\"\nKAMBA_CHR_RESOLVER_DB_URL=\"${KAMBA_CHR_RESOLVER_DB_URL:?}\"\nKAMBA_COMMIT_SHA=\"${KAMBA_COMMIT_SHA:?}\"\nKAMBA_DATA_CLASS=\"synthetic\"\nKAMBA_ENTRADA_DB_URL=\"${KAMBA_ENTRADA_DB_URL:?}\"\nKAMBA_QUEUE_URL=\"redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?}@queue:6379\"\nKAMBA_SECRET_KEK_CONTACT_DEK=\"${KAMBA_SECRET_KEK_CONTACT_DEK:?}\"\nKAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR=\"${KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR:-}\"\nKAMBA_SECRET_KEK_TOKEN_CLIENTE=\"${KAMBA_SECRET_KEK_TOKEN_CLIENTE:?}\"\nKAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR=\"${KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR:-}\"\nKAMBA_SECRET_PEPPER_CONTACT_HMAC=\"${KAMBA_SECRET_PEPPER_CONTACT_HMAC:?}\"\nKAMBA_SECRET_PEPPER_CONTACT_HMAC_ANTERIOR=\"${KAMBA_SECRET_PEPPER_CONTACT_HMAC_ANTERIOR:-}\"\nKAMBA_SECRET_STORAGE_ACCESS_KEY_ID=\"${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?}\"\nKAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY=\"${KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY:?}\"\nKAMBA_STORAGE_BUCKET=\"kamba-staging\"\nKAMBA_STORAGE_DESTINO_APD_REF=\"${KAMBA_STORAGE_DESTINO_APD_REF:-}\"\nKAMBA_STORAGE_DESTINO_COUNTRY=\"${KAMBA_STORAGE_DESTINO_COUNTRY:?}\"\nKAMBA_STORAGE_DESTINO_PROVIDER=\"seaweedfs\"\nKAMBA_STORAGE_ENDPOINT=\"http://seaweedfs:8333\"\nKAMBA_STORAGE_REGION=\"staging\"\nunset KAMBA_SECRET_DB_APP_PASSWORD KAMBA_SECRET_DB_IDENTITY_PASSWORD KAMBA_SECRET_DB_RESOLVER_PASSWORD KAMBA_SECRET_QUEUE_PASSWORD\n"
+  - apiVersion: "v1"
     kind: "Service"
     metadata:
       name: "worker-canal-entrada"
@@ -122,8 +131,33 @@ items:
               projected:
                 defaultMode: 288
                 sources:
-                  - secret:
+                  - configMap:
                       name: "worker-canal-entrada-segredos"
+                  - secret:
+                      items:
+                        - key: "KAMBA_COMMIT_SHA"
+                          path: "valores/KAMBA_COMMIT_SHA"
+                        - key: "KAMBA_SECRET_DB_APP_PASSWORD"
+                          path: "valores/KAMBA_SECRET_DB_APP_PASSWORD"
+                        - key: "KAMBA_SECRET_DB_IDENTITY_PASSWORD"
+                          path: "valores/KAMBA_SECRET_DB_IDENTITY_PASSWORD"
+                        - key: "KAMBA_SECRET_DB_RESOLVER_PASSWORD"
+                          path: "valores/KAMBA_SECRET_DB_RESOLVER_PASSWORD"
+                        - key: "KAMBA_SECRET_KEK_CONTACT_DEK"
+                          path: "valores/KAMBA_SECRET_KEK_CONTACT_DEK"
+                        - key: "KAMBA_SECRET_KEK_TOKEN_CLIENTE"
+                          path: "valores/KAMBA_SECRET_KEK_TOKEN_CLIENTE"
+                        - key: "KAMBA_SECRET_PEPPER_CONTACT_HMAC"
+                          path: "valores/KAMBA_SECRET_PEPPER_CONTACT_HMAC"
+                        - key: "KAMBA_SECRET_QUEUE_PASSWORD"
+                          path: "valores/KAMBA_SECRET_QUEUE_PASSWORD"
+                        - key: "KAMBA_SECRET_STORAGE_ACCESS_KEY_ID"
+                          path: "valores/KAMBA_SECRET_STORAGE_ACCESS_KEY_ID"
+                        - key: "KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY"
+                          path: "valores/KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY"
+                        - key: "KAMBA_STORAGE_DESTINO_COUNTRY"
+                          path: "valores/KAMBA_STORAGE_DESTINO_COUNTRY"
+                      name: "kamba-staging-valores"
                   - configMap:
                       name: "lancador"
             - configMap:

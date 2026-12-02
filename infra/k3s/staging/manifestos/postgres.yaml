@@ -26,6 +26,15 @@ items:
         requests:
           storage: "2Gi"
   - apiVersion: "v1"
+    kind: "ConfigMap"
+    metadata:
+      name: "postgres-segredos"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "postgres"
+    data:
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r POSTGRES_PASSWORD < /run/kamba/valores/POSTGRES_PASSWORD || :\nPOSTGRES_DB=\"kamba_platform\"\nPOSTGRES_PASSWORD=\"${POSTGRES_PASSWORD:?}\"\nPOSTGRES_USER=\"kamba_admin\"\n"
+  - apiVersion: "v1"
     kind: "Service"
     metadata:
       name: "postgres"
@@ -167,7 +176,12 @@ items:
               projected:
                 defaultMode: 288
                 sources:
-                  - secret:
+                  - configMap:
                       name: "postgres-segredos"
+                  - secret:
+                      items:
+                        - key: "POSTGRES_PASSWORD"
+                          path: "valores/POSTGRES_PASSWORD"
+                      name: "kamba-staging-valores"
                   - configMap:
                       name: "lancador"

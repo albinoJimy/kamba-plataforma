@@ -1,0 +1,10 @@
+# As imagens que o proprio k3s corre, e que nenhum manifesto daqui nomeia (KAM-271).
+#
+# Entram no servidor pelo `k3s-airgap-images-amd64.tar.zst`, fixado por soma no
+# `versoes.env`: o k3s nao as puxa. O digest abaixo e o do registo publico para a
+# mesma etiqueta, para o inventario e para quem as quiser reler. O resto do arquivo
+# (Traefik, klipper, metrics-server, local-path, busybox) vem la dentro e nao corre:
+# o `config.yaml` desliga-os, ou um manifesto daqui traz o seu por digest.
+imagens:
+  - image: docker.io/rancher/mirrored-coredns-coredns:1.14.7@sha256:7efd3c635b03efd68c4e8398fc45f0d993d0e9ab016f72c1cefb0fd6d01aa286
+  - image: docker.io/rancher/mirrored-pause:3.10.2@sha256:f548e0e8e3dc1896ca956272154dde3314e8cc4fde0a57577ee9fa1c63f5baf4

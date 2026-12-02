@@ -1,8 +1,7 @@
-"""O comando que aplica: as recusas antes do cluster, a ordem, e a falha de um passo (KAM-272)."""
+"""O comando que aplica: as recusas antes do cluster, a ordem, e a falha de um passo (KAM-272, KAM-294)."""
 
 from __future__ import annotations
 
-import base64
 import contextlib
 import io
 import json
@@ -14,7 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from k3s_staging import aplicar, cli, fonte, gerar, lint
+from k3s_staging import aplicar, cli, fonte, gerar, lint, valores
 
 RAIZ = Path(__file__).resolve().parents[3]
 SERVICOS = fonte.ler(RAIZ)
@@ -23,14 +22,9 @@ IMAGEM = "registo.exemplo/kamba/x@sha256:" + "a" * 64
 IMAGENS = {o: IMAGEM for o in {s.dockerfile for s in SERVICOS.values() if s.dockerfile} | {aplicar.DB}}
 
 
-def valores() -> dict[str, str]:
-    """Tudo o que os dois compose exigem, com valores inventados."""
-    texto = "".join((RAIZ / c).read_text(encoding="utf-8") for c in (fonte.COMPOSE, fonte.PROD))
-    nomes = set(re.findall(r"\$\{([A-Za-z0-9_]+):\?", texto)) | set(PASSO.SENHAS)
-    return {n: f"valor-inventado-{i:03d}" for i, n in enumerate(sorted(nomes))} | {
-        "KAMBA_STORAGE_ENDPOINT": "http://seaweedfs:8333", "KAMBA_STORAGE_BUCKET": "kamba-ensaio",
-        "POSTGRES_USER": "kamba_admin",
-    }
+CLASSIFICACAO = valores.Classificacao(RAIZ, SERVICOS, valores.Configuracao(RAIZ))
+#: Um valor que, se aparecesse fora do no, o ensaio apanhava.
+VALOR = "s3gr3d0" + "x" * 20
 
 
 class Falso(aplicar.Cluster):
@@ -44,7 +38,10 @@ class Falso(aplicar.Cluster):
         self.rebenta = ""
         self.falha = falha
         self.registo = registo
-        self.baldes = "  kamba-ensaio\n"
+        self.baldes = "  kamba-staging\n"
+        #: As chaves que o Secret dos valores tem no cluster: os nomes, e nunca um valor.
+        self.chaves = sorted(CLASSIFICACAO.base)
+        self.versao = "1"
 
     def correr(self, *args: str, entrada: str | None = None, tempo: float = 0):
         self.pedidos.append(args)
@@ -59,8 +56,12 @@ class Falso(aplicar.Cluster):
             saida = json.dumps({"status": {"failed": 1} if mau else {"succeeded": 1}})
         elif args[:2] == ("get", "service"):
             saida = "192.0.2.53"
+        elif args[:3] == ("get", "configmap", valores.NOMES):
+            saida = " ".join(self.chaves) + "|" + self.versao
         elif args[:2] == ("get", "configmap"):
             saida = self.ambiente
+        elif args[:2] == ("get", "secret"):
+            raise AssertionError("o comando leu o Secret dos valores")
         elif args[:2] == ("get", "endpointslices"):
             fatia = {"endpoints": [{"addresses": ["192.0.2.9"]}], "ports": [{"port": 6443}]}
             saida = json.dumps({"items": [fatia]})
@@ -89,18 +90,20 @@ class Ensaio(unittest.TestCase):
         remendo.start()
         self.addCleanup(remendo.stop)
 
-    def env_file(self, **mudancas: str | None) -> Path:
-        texto = {**valores(), **mudancas}
-        caminho = self.pasta / "env"
-        caminho.write_text("".join(f"{k}={v}\n" for k, v in texto.items() if v is not None), encoding="utf-8")
+    def configuracao(self, **mudancas: str) -> Path:
+        texto = (RAIZ / valores.CONFIGURACAO).read_text(encoding="utf-8")
+        for nome, valor in mudancas.items():
+            texto = __import__("re").sub(rf"(?m)^  {nome}: .*$", f"  {nome}: {valor}", texto)
+        caminho = self.pasta / "configuracao.yaml"
+        caminho.write_text(texto, encoding="utf-8")
         return caminho
 
-    def correr(self, *extra: str, ambiente: str = "staging", env: Path | None = None) -> tuple[int, str]:
+    def correr(self, *extra: str, ambiente: str = "staging") -> tuple[int, str]:
         saida = io.StringIO()
         with contextlib.redirect_stdout(saida), contextlib.redirect_stderr(saida):
             codigo = cli.main([
                 "--root", str(RAIZ), "aplicar", "--ambiente", ambiente, "--kubeconfig", str(self.kubeconfig),
-                "--contexto", "ensaio", "--imagens", str(self.imagens), "--env-file", str(env or self.env_file()), *extra,
+                "--contexto", "ensaio", "--imagens", str(self.imagens), *extra,
             ])
         return codigo, saida.getvalue()
 
@@ -122,18 +125,15 @@ class TestRecusas(Ensaio):
                 self.assertEqual(codigo, 2)
                 self.assertIn(f"`{ambiente}`", saida)
 
-    def test_o_que_os_valores_dizem_tambem_recusa(self):
+    def test_o_que_o_processo_diz_tambem_recusa(self):
         for nome in ("KAMBA_ENV", "KAMBA_AMBIENTE"):
             for ambiente in ("dev", "prod"):
-                with self.subTest(nome, ambiente=ambiente, onde="ficheiro"):
-                    codigo, saida = self.correr(env=self.env_file(**{nome: ambiente}))
-                    self.assertEqual((codigo, f"`{nome}` diz `{ambiente}`" in saida), (2, True))
-                with self.subTest(nome, ambiente=ambiente, onde="processo"), mock.patch.dict(os.environ, {nome: ambiente}):
+                with self.subTest(nome, ambiente=ambiente), mock.patch.dict(os.environ, {nome: ambiente}):
                     codigo, saida = self.correr()
                     self.assertEqual((codigo, f"`{nome}` diz `{ambiente}`" in saida), (2, True))
 
     def test_os_dados_sao_sinteticos(self):
-        codigo, saida = self.correr(env=self.env_file(KAMBA_DATA_CLASS="real"))
+        codigo, saida = self.correr("--configuracao", str(self.configuracao(KAMBA_DATA_CLASS="real")))
         self.assertEqual((codigo, "KAMBA_DATA_CLASS" in saida), (2, True))
 
     def test_o_kubeconfig_e_explicito(self):
@@ -163,30 +163,19 @@ class TestRecusas(Ensaio):
                     self.imagens.write_text(mau if isinstance(mau, str) else json.dumps(mau), encoding="utf-8")
                 self.assertEqual(self.correr()[0], 2)
 
-    def test_cada_variavel_exigida(self):
-        """As do compose, e as tres que o de `prod` exige e o de `staging` nao (linha (v))."""
-        de_prod = {"ONBOARDING_APP_DB_URL", "KAMBA_SECRET_KEK_DADOS_DO_CASO", "KAMBA_SECRET_KEK_TELEFONE_DO_CASO"}
-        compose = (RAIZ / fonte.COMPOSE).read_text(encoding="utf-8")
-        so_do_langfuse = {"LANGFUSE_NEXTAUTH_SECRET", "LANGFUSE_SALT", "LANGFUSE_URL"}
-        exigidas = set(re.findall(r"\$\{([A-Za-z0-9_]+):\?", compose)) - so_do_langfuse
-        for nome in sorted(exigidas | de_prod):
-            for valor in (None, ""):
-                with self.subTest(nome, valor=valor):
-                    codigo, saida = self.correr(env=self.env_file(**{nome: valor}))
-                    self.assertEqual((codigo, nome in saida), (2, True), saida)
-
-    def test_um_ficheiro_que_o_compose_leria_de_outra_forma(self):
-        self.assertEqual(self.correr(env=self.env_file(KAMBA_DB_NAME="a$b"))[0], 2)
-
-    def test_nenhuma_recusa_diz_um_valor(self):
-        codigo, saida = self.correr(env=self.env_file(KAMBA_DB_NAME=""))
-        self.assertEqual((codigo, "valor-inventado" in saida), (2, False))
+    def test_uma_configuracao_com_outra_forma(self):
+        for mau in (self.configuracao(KAMBA_COMMIT_SHA="outra"), self.pasta / "nao-existe.yaml"):
+            with self.subTest(mau.name):
+                self.assertEqual(self.correr("--configuracao", str(mau))[0], 2)
+        caminho = self.configuracao()
+        caminho.write_text(caminho.read_text(encoding="utf-8") + "do_no:\n  X: y\n", encoding="utf-8")
+        self.assertEqual(self.correr("--configuracao", str(caminho))[0], 2)
 
 
 class TestAplicar(Ensaio):
-    def aplicar(self, cluster: Falso, **mudancas: str | None) -> tuple[int, str]:
+    def aplicar(self, cluster: Falso, *extra: str) -> tuple[int, str]:
         with mock.patch.object(aplicar, "correr", _com(cluster)), mock.patch.object(aplicar.time, "sleep"):
-            return self.correr(env=self.env_file(**mudancas))
+            return self.correr(*extra)
 
     def nomes(self, cluster: Falso, tipo: str) -> list[str]:
         return [o["metadata"]["name"] for o in cluster.aplicados if o["kind"] == tipo]
@@ -197,7 +186,7 @@ class TestAplicar(Ensaio):
         self.assertEqual(codigo, 0, saida)
         ordem = [f"{o['kind']}/{o['metadata']['name']}" for o in cluster.aplicados]
         marcos = [
-            "Namespace/kamba-staging", "NetworkPolicy/negar-tudo", "Secret/gwy-segredos", "Deployment/dns",
+            "Namespace/kamba-staging", "NetworkPolicy/negar-tudo", "ConfigMap/lancador", "Deployment/dns",
             "Deployment/postgres", "Job/passo-1", "Job/passo-2", "Job/passo-3", "Job/passo-4",
             "ConfigMap/base-preparada", "Deployment/gwy",
         ]
@@ -225,7 +214,8 @@ class TestAplicar(Ensaio):
                 if "configMap" in v:
                     self.assertIn(v["configMap"]["name"], mapas)
                 for f in v.get("projected", {}).get("sources", []):
-                    self.assertIn(f.get("secret", f.get("configMap"))["name"], segredos | mapas)
+                    # O Secret dos valores e o unico que o comando nao escreve: escreve-o o `segredos`.
+                    self.assertIn(f.get("secret", f.get("configMap"))["name"], segredos | mapas | {valores.SEGREDO})
 
     def test_cada_ficheiro_montado_esta_no_seu_mapa(self):
         mapas = aplicar.configuracoes(RAIZ, SERVICOS)
@@ -236,17 +226,30 @@ class TestAplicar(Ensaio):
         regras = {p.name for p in (RAIZ / "infra/compose/prometheus/regras").glob("*.yml")}
         self.assertEqual({k.partition("-")[2] for k in mapas["prometheus-ficheiros"]["data"]}, regras | {"prometheus.yml"})
 
-    def test_os_valores_so_vao_em_segredos(self):
+    def test_nenhum_valor_passa_por_aqui(self):
+        """O comando nao escreve Secret nenhum, e o molde de cada servico nao leva um valor."""
         cluster = Falso()
-        _, saida = self.aplicar(cluster)
-        fora = json.dumps([o for o in cluster.aplicados if o["kind"] != "Secret"]) + json.dumps(cluster.pedidos) + saida
-        self.assertNotIn("valor-inventado", fora)
-        gwy = next(o for o in cluster.aplicados if o["metadata"]["name"] == "gwy-segredos")
-        texto = base64.b64decode(gwy["data"]["segredos.env"]).decode()
-        self.assertEqual(
-            {x.split("=")[0] for x in texto.splitlines()}, set(SERVICOS["gwy"].do_deploy),
-        )
-        self.assertIn("KAMBA_QUEUE_URL='redis://:valor-inventado-", texto)
+        self.aplicar(cluster)
+        self.assertEqual(self.nomes(cluster, "Secret"), [])
+        # O Secret nem se le: a API devolvia-o inteiro, valores incluidos, ao `kubectl` daqui.
+        self.assertEqual([p for p in cluster.pedidos if "secret" in p or "secrets" in p], [])
+        moldes = {o["metadata"]["name"]: o["data"]["segredos.env"]
+                  for o in cluster.aplicados if o["kind"] == "ConfigMap" and o["metadata"]["name"].endswith("-segredos")}
+        self.assertIn("gwy-segredos", moldes)
+        for nome, texto in moldes.items():
+            for linha in texto.splitlines():
+                if linha.startswith(("#", "IFS= read", "unset ")):
+                    continue
+                with self.subTest(nome, linha=linha):
+                    self.assertRegex(linha, r'^[A-Za-z_][A-Za-z0-9_]*=".*"$')
+
+    def test_um_secret_sem_as_chaves_recusa_antes_de_escrever(self):
+        cluster = Falso()
+        cluster.chaves = cluster.chaves[1:]
+        codigo, saida = self.aplicar(cluster)
+        self.assertEqual((codigo, cluster.aplicados), (2, []))
+        self.assertIn("corra antes o comando `segredos`", saida)
+        self.assertIn(sorted(CLASSIFICACAO.base)[0], saida)
 
     def test_os_passos_sao_os_do_preparar_staging(self):
         cluster = Falso()
@@ -266,11 +269,21 @@ class TestAplicar(Ensaio):
         ordem = [p[:3] if p[0] == "delete" else p[:1] for p in cluster.pedidos]
         self.assertEqual(ordem.count(("delete", "configmap", gerar.MARCA)), 1)
         self.assertLess(ordem.index(("delete", "configmap", gerar.MARCA)), ordem.index(("delete", "job", "passo-1")))
-        apagados = [p[2] for p in cluster.pedidos if p[:2] == ("delete", "secret")]
+        apagados = [p[2] for p in cluster.pedidos if p[:2] == ("delete", "configmap") and p[2] != gerar.MARCA]
         self.assertEqual(apagados, [f"passo-{i}-segredos" for i in range(1, 6)])
+        # O passo da base le do Secret so o que o `preparar_staging` lhe pede.
+        itens = [s["secret"]["items"] for v in jobs[0]["spec"]["template"]["spec"]["volumes"]
+                 for s in v.get("projected", {}).get("sources", []) if "secret" in s]
+        self.assertEqual({i["key"] for i in itens[0]}, set(PASSO.DO_BOOTSTRAP) & set(CLASSIFICACAO.base))
+        # A API recusa dois itens com o mesmo caminho: cada passo, cada chave uma vez.
+        for job in jobs:
+            for volume in job["spec"]["template"]["spec"]["volumes"]:
+                caminhos = [i["path"] for s in volume.get("projected", {}).get("sources", [])
+                            for i in s.get("secret", {}).get("items", [])]
+                self.assertEqual(len(caminhos), len(set(caminhos)), job["metadata"]["name"])
 
     def test_o_que_rebenta_a_meio_deixa_a_base_por_preparar(self):
-        for onde in ("get job", "delete secret", "logs", "exec", "delete job passo-2", "apply"):
+        for onde in ("get job", "logs", "exec", "delete job passo-2", "apply"):
             cluster = Falso()
             original = cluster.correr
 
@@ -284,12 +297,8 @@ class TestAplicar(Ensaio):
             codigo, saida = self.aplicar(cluster)
             with self.subTest(onde):
                 marca = gerar.MARCA in self.nomes(cluster, "ConfigMap")
-                if onde == "delete secret":
-                    # O passo correu; o que sobra e o Secret, e diz-se.
-                    self.assertIn("ficou no cluster", saida)
-                else:
-                    self.assertEqual((codigo, marca), (1, False), saida)
-                    self.assertNotIn("gwy", self.nomes(cluster, "Deployment"))
+                self.assertEqual((codigo, marca), (1, False), saida)
+                self.assertNotIn("gwy", self.nomes(cluster, "Deployment"))
 
     def test_o_cluster_diz_que_ambiente_e_antes_de_se_escrever(self):
         for ambiente in ("", "prod", "dev", "Staging"):
@@ -316,6 +325,10 @@ class TestAplicar(Ensaio):
         for j in (o for o in cluster.aplicados if o["kind"] == "Job"):
             modelo = j["spec"]["template"]
             modelo["spec"]["containers"][0]["readinessProbe"] = {}
+            espera = modelo["spec"].pop("initContainers")
+            self.assertEqual([c["name"] for c in espera], ["espera-pela-base"])
+            self.assertEqual(espera[0]["image"], IMAGENS[aplicar.DB])
+            self.assertEqual(espera[0]["securityContext"], gerar.endurecimento(65534, 65534))
             del modelo["spec"]["dnsConfig"], modelo["spec"]["restartPolicy"]
             self.assertEqual(j["spec"]["activeDeadlineSeconds"], aplicar.TEMPO_DO_PASSO)
             self.assertEqual(
@@ -329,7 +342,7 @@ class TestAplicar(Ensaio):
             "db/papel_do_chatwoot.py": 4, "db:chatwoot_prepare": 5,
         }
         for comando, corridos in casos.items():
-            cluster = Falso(falha=comando, registo="motivo valor-inventado-001")
+            cluster = Falso(falha=comando, registo=f"motivo {VALOR}")
             codigo, saida = self.aplicar(cluster)
             with self.subTest(comando):
                 self.assertEqual(codigo, 1)
@@ -344,11 +357,11 @@ class TestAplicar(Ensaio):
 
     def test_um_cluster_que_recusa(self):
         for falha, sobra in ((f"rollout status deployment/{gerar.DNS}", 0), ("rollout status deployment/postgres", 0)):
-            cluster = Falso(falha=falha, registo="valor-inventado-001")
+            cluster = Falso(falha=falha, registo=VALOR)
             codigo, saida = self.aplicar(cluster)
             with self.subTest(falha):
                 self.assertEqual((codigo, len(self.nomes(cluster, "Job"))), (1, sobra))
-                self.assertNotIn("valor-inventado", saida)
+                self.assertNotIn(VALOR, saida)
 
     def test_quem_abre_a_base_espera_pela_marca(self):
         """Derivado das redes do compose: quem esta na `data`, menos quem guarda o estado."""
@@ -359,22 +372,37 @@ class TestAplicar(Ensaio):
         )
 
     def test_uma_forma_que_o_cluster_nao_traduz_levanta(self):
-        pilha = aplicar.PilhaDoCluster(Falso(), PASSO, {}, IMAGENS, SERVICOS, "192.0.2.53")
+        pilha = aplicar.PilhaDoCluster(Falso(), PASSO, CLASSIFICACAO, IMAGENS, SERVICOS, "192.0.2.53")
         with self.assertRaises(PASSO.Falha):
             pilha.exigir(pilha.compose("stop", "postgres"))
         with self.assertRaises(PASSO.Falha):
-            pilha.na_base(("POSTGRES_USER",), "x")
+            pilha.na_base(("NINGUEM_A_LE",), "x")
 
-    def test_um_segredo_que_muda_troca_o_pod(self):
-        def anotacao(cluster: Falso, nome: str) -> str:
-            o = next(o for o in cluster.aplicados if o["kind"] == "Deployment" and o["metadata"]["name"] == nome)
-            return o["spec"]["template"]["metadata"]["annotations"]["kamba/resumo"]
+    def test_um_valor_que_muda_troca_o_pod_que_o_le(self):
+        def anotacoes(versao: str) -> dict[str, str]:
+            cluster = Falso()
+            cluster.versao = versao
+            self.aplicar(cluster)
+            return {o["metadata"]["name"]: o["spec"]["template"]["metadata"]["annotations"]["kamba/resumo"]
+                    for o in cluster.aplicados if o["kind"] == "Deployment" and o["metadata"]["name"] != gerar.DNS}
 
-        antes, depois = Falso(), Falso()
-        self.aplicar(antes)
-        self.aplicar(depois, **{"KAMBA_SECRET_" + "META_APP_SECRET": "outro"})
-        self.assertNotEqual(anotacao(antes, "gwy"), anotacao(depois, "gwy"))
-        self.assertEqual(anotacao(antes, "com"), anotacao(depois, "com"))
+        antes, depois = anotacoes("1"), anotacoes("2")
+        mudaram = {n for n in antes if antes[n] != depois[n]}
+        self.assertEqual(mudaram, {n for n, s in SERVICOS.items() if s.com_lancador})
+
+    def test_uma_configuracao_com_outros_valores_so_no_ensaio(self):
+        caminho = self.configuracao(KAMBA_DB_NAME="outra")
+        codigo, saida = self.correr("--configuracao", str(caminho))
+        self.assertEqual((codigo, "outros valores" in saida), (2, True))
+
+    def test_um_molde_que_muda_troca_o_pod(self):
+        mapas = {"lancador": {"data": {"x": "y"}}}
+        antes = aplicar.resumo("molde", mapas["lancador"]["data"], None)
+        self.assertNotEqual(antes, aplicar.resumo("outro molde", mapas["lancador"]["data"], None))
+        self.assertEqual(antes, aplicar.resumo("molde", {"x": "y"}, None))
+
+    def test_o_registo_de_uma_falha_sai_redigido(self):
+        self.assertEqual(aplicar.redigir(f"x {VALOR} DatabaseError pg8000.core"), "x *** DatabaseError pg8000.core")
 
 
 class TestCluster(Ensaio):
@@ -401,21 +429,56 @@ class TestCluster(Ensaio):
 
     def test_um_trabalho_que_nao_acaba(self):
         cluster = Falso()
-        pilha = aplicar.PilhaDoCluster(cluster, PASSO, {}, IMAGENS, SERVICOS, "x", intervalo=0)
+        pilha = aplicar.PilhaDoCluster(cluster, PASSO, CLASSIFICACAO, IMAGENS, SERVICOS, "x", intervalo=0)
         with mock.patch.object(Falso, "exigir", return_value="{}"), self.assertRaises(aplicar.Falhou):
             pilha._esperar("passo-1", tempo=0.01)
-
-    def test_sem_ficheiro_valem_os_do_processo(self):
-        with mock.patch.dict(os.environ, {"KAMBA_X": "y"}):
-            self.assertEqual(aplicar.ler_valores(RAIZ, None)["KAMBA_X"], "y")
-        with self.assertRaises(aplicar.Recusado):
-            aplicar.ler_valores(RAIZ, self.pasta / "nao-existe")
 
 
 def _com(cluster: Falso):
     original = aplicar.correr
     return lambda raiz, opcoes: original(raiz, opcoes, cluster_de=lambda *_: cluster)
 
+
+
+class TestFormaDaLoja(unittest.TestCase):
+    """A forma de antes do KAM-294, que o `db/loja_staging.py` (KAM-276) ainda usa.
+
+    A loja traz os valores num ficheiro de ambiente e escreve um Secret proprio por trabalho;
+    sem esta porta, o gate 8 dava 37 erros na integracao com a `main` (AttributeError no
+    `ler_valores`, TypeError no `trabalho`).
+    """
+
+    def test_sem_chaves_o_trabalho_monta_o_segredo_proprio_e_nao_espera(self):
+        job = aplicar.trabalho("loja-1", "img", ["x"], "10.0.0.10", (1000, 1000), [], ("data",), {})
+        spec = job["spec"]["template"]["spec"]
+        self.assertNotIn("initContainers", spec)
+        fontes = next(v for v in spec["volumes"] if v["name"] == "segredos")["projected"]["sources"]
+        self.assertEqual(fontes, [{"secret": {"name": "loja-1-segredos"}}, {"configMap": {"name": "lancador"}}])
+
+    def test_com_chaves_o_trabalho_le_o_secret_da_pilha(self):
+        job = aplicar.trabalho("passo-1", "img", ["x"], "10.0.0.10", (1000, 1000), [], ("data",), {}, ["A"])
+        spec = job["spec"]["template"]["spec"]
+        self.assertIn("initContainers", spec)
+        fontes = next(v for v in spec["volumes"] if v["name"] == "segredos")["projected"]["sources"]
+        self.assertEqual(fontes[1]["secret"]["name"], valores.SEGREDO)
+
+    def test_o_segredo_proprio_leva_o_ficheiro_inteiro(self):
+        s = aplicar._segredo("loja-1-segredos", "A=1\n")
+        self.assertEqual((s["kind"], s["metadata"]["name"]), ("Secret", "loja-1-segredos"))
+        self.assertEqual(s["data"], {"segredos.env": "QT0xCg=="})
+
+    def test_a_pilha_sem_classificacao_nao_traz_valores(self):
+        pilha = aplicar.PilhaDoCluster(Falso(), object(), None, {}, {}, "10.0.0.10")
+        self.assertEqual((pilha.valores, pilha.resolvedor), ({}, "10.0.0.10"))
+
+    def test_ler_valores_le_o_ficheiro(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            f = Path(pasta) / "v.env"
+            f.write_text("KAMBA_ENV=staging\nKAMBA_DB_NAME=kamba\n", encoding="utf-8")
+            lidos = aplicar.ler_valores(RAIZ, f)
+        self.assertEqual(lidos["KAMBA_DB_NAME"], "kamba")
+        with self.assertRaises(aplicar.Recusado):
+            aplicar.ler_valores(RAIZ, Path("nao/existe.env"))
 
 if __name__ == "__main__":
     unittest.main()

@@ -4,6 +4,15 @@ apiVersion: "v1"
 kind: "List"
 items:
   - apiVersion: "v1"
+    kind: "ConfigMap"
+    metadata:
+      name: "com-pagamentos-segredos"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "com-pagamentos"
+    data:
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_COMMIT_SHA < /run/kamba/valores/KAMBA_COMMIT_SHA || :\nIFS= read -r KAMBA_SECRET_DB_APP_PASSWORD < /run/kamba/valores/KAMBA_SECRET_DB_APP_PASSWORD || :\nIFS= read -r KAMBA_SECRET_DB_BATCH_PASSWORD < /run/kamba/valores/KAMBA_SECRET_DB_BATCH_PASSWORD || :\nIFS= read -r KAMBA_SECRET_QUEUE_PASSWORD < /run/kamba/valores/KAMBA_SECRET_QUEUE_PASSWORD || :\nKAMBA_COM_DB_URL=\"postgresql://kamba_app:${KAMBA_SECRET_DB_APP_PASSWORD:?}@postgres:5432/kamba_platform\"\nKAMBA_CONSUMIDOR_OPS_DB_URL=\"postgresql://kamba_batch:${KAMBA_SECRET_DB_BATCH_PASSWORD:?}@postgres:5432/kamba_platform\"\nKAMBA_COMMIT_SHA=\"${KAMBA_COMMIT_SHA:?}\"\nKAMBA_COM_DB_URL=\"${KAMBA_COM_DB_URL:?}\"\nKAMBA_COM_OPS_DB_URL=\"${KAMBA_CONSUMIDOR_OPS_DB_URL:?}\"\nKAMBA_DATA_CLASS=\"synthetic\"\nKAMBA_QUEUE_URL=\"redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?}@queue:6379\"\nunset KAMBA_CONSUMIDOR_OPS_DB_URL KAMBA_SECRET_DB_APP_PASSWORD KAMBA_SECRET_DB_BATCH_PASSWORD KAMBA_SECRET_QUEUE_PASSWORD\n"
+  - apiVersion: "v1"
     kind: "Service"
     metadata:
       name: "com-pagamentos"
@@ -112,8 +121,19 @@ items:
               projected:
                 defaultMode: 288
                 sources:
-                  - secret:
+                  - configMap:
                       name: "com-pagamentos-segredos"
+                  - secret:
+                      items:
+                        - key: "KAMBA_COMMIT_SHA"
+                          path: "valores/KAMBA_COMMIT_SHA"
+                        - key: "KAMBA_SECRET_DB_APP_PASSWORD"
+                          path: "valores/KAMBA_SECRET_DB_APP_PASSWORD"
+                        - key: "KAMBA_SECRET_DB_BATCH_PASSWORD"
+                          path: "valores/KAMBA_SECRET_DB_BATCH_PASSWORD"
+                        - key: "KAMBA_SECRET_QUEUE_PASSWORD"
+                          path: "valores/KAMBA_SECRET_QUEUE_PASSWORD"
+                      name: "kamba-staging-valores"
                   - configMap:
                       name: "lancador"
             - configMap:

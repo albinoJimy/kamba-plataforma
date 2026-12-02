@@ -4,6 +4,15 @@ apiVersion: "v1"
 kind: "List"
 items:
   - apiVersion: "v1"
+    kind: "ConfigMap"
+    metadata:
+      name: "chatwoot-worker-segredos"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "chatwoot-worker"
+    data:
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r CHATWOOT_DB_PASSWORD < /run/kamba/valores/CHATWOOT_DB_PASSWORD || :\nIFS= read -r CHATWOOT_FRONTEND_URL < /run/kamba/valores/CHATWOOT_FRONTEND_URL || :\nIFS= read -r CHATWOOT_SECRET_KEY_BASE < /run/kamba/valores/CHATWOOT_SECRET_KEY_BASE || :\nIFS= read -r KAMBA_SECRET_QUEUE_PASSWORD < /run/kamba/valores/KAMBA_SECRET_QUEUE_PASSWORD || :\nFRONTEND_URL=\"${CHATWOOT_FRONTEND_URL:?}\"\nPOSTGRES_DATABASE=\"kamba_chatwoot\"\nPOSTGRES_PASSWORD=\"${CHATWOOT_DB_PASSWORD:?}\"\nPOSTGRES_USERNAME=\"kamba_chatwoot\"\nREDIS_URL=\"redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?}@queue:6379/1\"\nSECRET_KEY_BASE=\"${CHATWOOT_SECRET_KEY_BASE:?}\"\nunset CHATWOOT_DB_PASSWORD CHATWOOT_FRONTEND_URL CHATWOOT_SECRET_KEY_BASE KAMBA_SECRET_QUEUE_PASSWORD\n"
+  - apiVersion: "v1"
     kind: "Service"
     metadata:
       name: "chatwoot-worker"
@@ -142,8 +151,19 @@ items:
               projected:
                 defaultMode: 288
                 sources:
-                  - secret:
+                  - configMap:
                       name: "chatwoot-worker-segredos"
+                  - secret:
+                      items:
+                        - key: "CHATWOOT_DB_PASSWORD"
+                          path: "valores/CHATWOOT_DB_PASSWORD"
+                        - key: "CHATWOOT_FRONTEND_URL"
+                          path: "valores/CHATWOOT_FRONTEND_URL"
+                        - key: "CHATWOOT_SECRET_KEY_BASE"
+                          path: "valores/CHATWOOT_SECRET_KEY_BASE"
+                        - key: "KAMBA_SECRET_QUEUE_PASSWORD"
+                          path: "valores/KAMBA_SECRET_QUEUE_PASSWORD"
+                      name: "kamba-staging-valores"
                   - configMap:
                       name: "lancador"
             - configMap:

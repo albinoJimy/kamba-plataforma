@@ -1,0 +1,10 @@
+# O que este cluster e. O comando que aplica os manifestos da pilha (KAM-272) le-o
+# antes de escrever, e recusa um cluster que nao o diga: o `--ambiente` de quem corre
+# e so a palavra de quem corre. So o `instalar.sh` o escreve, e ele so instala `staging`.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kamba-ambiente
+  namespace: kube-system
+data:
+  ambiente: staging
