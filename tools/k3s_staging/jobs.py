@@ -27,7 +27,7 @@ from pathlib import Path
 
 from kamba_yaml import YamlSubsetError, load_file
 
-from . import fonte, gerar
+from . import fonte, gerar, valores
 
 INVENTARIO = "infra/k3s/staging/jobs.yaml"
 MANIFESTO = f"{gerar.MANIFESTOS}/30-jobs.yaml"
@@ -160,12 +160,19 @@ def literais_e_segredos(job: Job) -> tuple[dict[str, str], dict[str, str]]:
     return {k: v for k, v in job.ambiente.items() if k not in segredos}, segredos
 
 
-def cronjob(raiz: Path, job: Job, modelo: fonte.Servico) -> dict:
+def molde(job: Job, modelo: fonte.Servico, classificacao: valores.Classificacao) -> tuple[str, list[str]]:
+    """O molde do *job* e as chaves do Secret dos valores que ele le, pela regra dos servicos (KAM-294)."""
+    _, do_deploy = literais_e_segredos(job)
+    return valores.molde(dataclasses.replace(modelo, nome=job.nome, do_deploy=do_deploy), classificacao)
+
+
+def cronjob(raiz: Path, job: Job, modelo: fonte.Servico, chaves: list[str]) -> dict:
     literais, _ = literais_e_segredos(job)
     volumes: list[dict] = []
     montagens: list[dict] = []
     pares = [gerar.memoria(f"memoria-{i}", c, t) for i, (c, t) in enumerate(modelo.tmpfs)]
-    pares.append(gerar.montagem_dos_segredos(job.nome))
+    # O molde do *job* e so as chaves que ele le, como num servico: o papel da base e o dele.
+    pares.append(gerar.montagem_dos_segredos(f"{job.nome}-segredos", chaves))
     pares.append((
         {"configMap": {"name": gerar.MARCA, "optional": False}, "name": gerar.GATILHO},
         {"mountPath": gerar.GATILHO_EM, "name": gerar.GATILHO, "readOnly": True},
@@ -236,43 +243,43 @@ def modelos(servicos: Mapping[str, fonte.Servico]) -> dict[str, fonte.Servico]:
     return {**servicos, MODELO_DA_BASE: modelo_da_base()}
 
 
+def classificacao_de(raiz: Path, servicos: Mapping[str, fonte.Servico]) -> valores.Classificacao:
+    return valores.Classificacao(raiz, servicos, valores.Configuracao(raiz))
+
+
 def compor(raiz: Path, servicos: Mapping[str, fonte.Servico]) -> dict:
+    """Os moldes e os `CronJob`, num ficheiro so."""
     lista = []
-    servicos = modelos(servicos)
+    classificacao = classificacao_de(raiz, servicos)
+    todos = modelos(servicos)
     for job in agendados(ler(raiz)):
-        if job.modelo not in servicos:
+        if job.modelo not in todos:
             raise InventarioInvalido(f"`{job.nome}`: o modelo `{job.modelo}` nao e um servico com manifesto")
-        lista.append(cronjob(raiz, job, servicos[job.modelo]))
+        corpo, chaves = molde(job, todos[job.modelo], classificacao)
+        lista += [gerar.configmap_do_molde(job.nome, corpo), cronjob(raiz, job, todos[job.modelo], chaves)]
     return {"apiVersion": "v1", "kind": "List", "items": lista}
 
 
 # -------------------------------------------------------------------- o lint
 
 
-def papeis_do_compose(raiz: Path) -> dict[str, str]:
-    """{variavel do cofre: papel} das cadeias e senhas que o compose de `staging` pede."""
-    texto = (raiz / fonte.COMPOSE).read_text(encoding="utf-8")
-    resultado = {}
-    for achado in re.finditer(r"\$\{(\w+):\?([^}]*)\}", texto):
-        papel = _CADEIA.search(achado[2])
-        if papel:
-            resultado[achado[1]] = papel[1]
-    return resultado
-
-
-def papel_de(variavel: str, do_compose: Mapping[str, str]) -> str | None:
+def papel_de(variavel: str) -> str | None:
+    """O papel de uma senha, ou o da cadeia que o `valores` monta da senha do papel (KAM-294)."""
     if variavel == "POSTGRES_PASSWORD":
         return "admin"
     senha = _SENHA.fullmatch(variavel)
     if senha:
         return f"kamba_{senha[1].lower()}"
-    return do_compose.get(variavel)
+    composto = valores.compostos(variavel)
+    papel = re.search(r"//(kamba_\w+):", composto) if composto else None
+    return papel[1] if papel else None
 
 
-def _senha_do_bootstrap(raiz: Path, variavel: str) -> bool:
-    """As senhas dos papeis que o `bootstrap` exige ao cofre (`db/preparar_staging.py`, `DO_BOOTSTRAP`)."""
-    return bool(_SENHA.fullmatch(variavel)) and f'"{variavel}"' in (raiz / "db" / "ligacao.py").read_text(
-        encoding="utf-8"
+def do_cofre(variavel: str, classificacao: valores.Classificacao) -> bool:
+    """O valor existe em `staging`: no Secret dos valores, na configuracao, ou montado de uma senha."""
+    return (
+        variavel in classificacao.base or variavel in classificacao.configuracao.valores
+        or valores.compostos(variavel) is not None
     )
 
 
@@ -293,8 +300,7 @@ def varrer(raiz: Path, objectos: Mapping[str, list[dict]], servicos: Mapping[str
     achados: list[str] = []
     nomes = [j.nome for j in jobs]
     achados += [f"{n}: duas entradas no inventario" for n in sorted({n for n in nomes if nomes.count(n) > 1})]
-    compose = (raiz / fonte.COMPOSE).read_text(encoding="utf-8")
-    do_compose = papeis_do_compose(raiz)
+    classificacao = classificacao_de(raiz, servicos)
     implantacoes = {o["metadata"]["name"] for x in objectos.values() for o in x if o["kind"] == "Deployment"}
     for job in jobs:
         if linha_do_simbolo(raiz, job) is None:
@@ -322,9 +328,9 @@ def varrer(raiz: Path, objectos: Mapping[str, list[dict]], servicos: Mapping[str
                 # Com `:-` ou sem nada, uma credencial em falta passava calada, e o papel nao se via.
                 achados.append(f"{job.nome}: `{chave}` nao e uma so variavel obrigatoria (`${{X:?...}}`)")
             for variavel in _REFERENCIA.findall(valor):
-                if f"${{{variavel}" not in compose and not _senha_do_bootstrap(raiz, variavel):
-                    achados.append(f"{job.nome}: `{variavel}` nao esta no compose de staging (o cofre nao a tem)")
-                papel = papel_de(variavel, do_compose)
+                if not do_cofre(variavel, classificacao):
+                    achados.append(f"{job.nome}: `{variavel}` nao esta nos valores de staging (o cofre nao a tem)")
+                papel = papel_de(variavel)
                 if papel:
                     papeis.add(papel)
                 elif _CREDENCIAL.search(variavel):
@@ -377,11 +383,18 @@ def cronjobs(objectos: Mapping[str, list[dict]], jobs: list[Job]) -> list[str]:
             s["secret"].get("name") or s["secret"].get("secretName") for v in pod.get("volumes", [])
             for s in [v] + v.get("projected", {}).get("sources", []) if "secret" in s
         ]
+        # As chaves que o Pod le do Secret dos valores: e por elas que o papel da base se ve.
+        chaves = [
+            i["key"] for x in volumes.get("segredos", {}).get("projected", {}).get("sources", [])
+            for i in x.get("secret", {}).get("items", [])
+        ]
+        papeis_montados = {p for p in map(papel_de, chaves) if p}
         exigido = {
             "o Pod so com chaves conferidas": set(pod) <= DO_POD,
             "o contentor so com chaves conferidas": all(set(c) <= DO_CONTENTOR for c in contentores),
             "volumes so dos tipos conferidos": all(set(v) - {"name"} <= VOLUMES for v in pod.get("volumes", [])),
-            "nenhum segredo alheio": segredos_montados == [f"{nome}-segredos"],
+            "nenhum segredo alheio": set(segredos_montados) <= {valores.SEGREDO} and len(segredos_montados) <= 1,
+            "o papel da base e o declarado": job is None or papeis_montados == set(job.papeis),
             "sem $( no comando": not any(
                 "$(" in x for c in contentores for x in [*c.get("command", []), *c.get("args", [])]
             ),
@@ -395,7 +408,10 @@ def cronjobs(objectos: Mapping[str, list[dict]], jobs: list[Job]) -> list[str]:
             and pod.get("restartPolicy") == "Never",
             "falhas no historico": especificacao.get("failedJobsHistoryLimit") == HISTORICO_FALHAS,
             # O papel da base: o `Secret` e o do *job*, e nunca o de um servico.
-            "segredo proprio": fontes == [("secret", {"name": f"{nome}-segredos"}), ("configMap", {"name": "lancador"})],
+            # O molde do *job*, as chaves dele do Secret dos valores, e o lancador: a forma dos servicos.
+            "segredo proprio": fontes[:1] == [("configMap", {"name": f"{nome}-segredos"})]
+            and fontes[-1:] == [("configMap", {"name": "lancador"})]
+            and [k for k, _ in fontes[1:-1]] in ([], ["secret"]),
             "espera pela base": volumes.get(gerar.GATILHO, {}).get("configMap") == {"name": gerar.MARCA, "optional": False},
             "o horario": job is None or (especificacao.get("schedule"), especificacao.get("timeZone")) == (job.cron, "Etc/UTC"),
             "sem credencial do cluster": pod.get("automountServiceAccountToken") is False,

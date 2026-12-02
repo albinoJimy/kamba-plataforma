@@ -4,6 +4,15 @@ apiVersion: "v1"
 kind: "List"
 items:
   - apiVersion: "v1"
+    kind: "ConfigMap"
+    metadata:
+      name: "idx-segredos"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "idx"
+    data:
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_COMMIT_SHA < /run/kamba/valores/KAMBA_COMMIT_SHA || :\nIFS= read -r KAMBA_SECRET_DB_APP_PASSWORD < /run/kamba/valores/KAMBA_SECRET_DB_APP_PASSWORD || :\nIFS= read -r KAMBA_SECRET_DB_BATCH_PASSWORD < /run/kamba/valores/KAMBA_SECRET_DB_BATCH_PASSWORD || :\nIFS= read -r KAMBA_SECRET_IDX_INTERNAL_TOKEN < /run/kamba/valores/KAMBA_SECRET_IDX_INTERNAL_TOKEN || :\nKAMBA_COMMIT_SHA=\"${KAMBA_COMMIT_SHA:?}\"\nKAMBA_DATA_CLASS=\"synthetic\"\nKAMBA_DB_NAME=\"kamba_platform\"\nKAMBA_SECRET_DB_APP_PASSWORD=\"${KAMBA_SECRET_DB_APP_PASSWORD:?}\"\nKAMBA_SECRET_DB_BATCH_PASSWORD=\"${KAMBA_SECRET_DB_BATCH_PASSWORD:?}\"\nKAMBA_SECRET_IDX_INTERNAL_TOKEN=\"${KAMBA_SECRET_IDX_INTERNAL_TOKEN:?}\"\n"
+  - apiVersion: "v1"
     kind: "Service"
     metadata:
       name: "idx"
@@ -113,8 +122,19 @@ items:
               projected:
                 defaultMode: 288
                 sources:
-                  - secret:
+                  - configMap:
                       name: "idx-segredos"
+                  - secret:
+                      items:
+                        - key: "KAMBA_COMMIT_SHA"
+                          path: "valores/KAMBA_COMMIT_SHA"
+                        - key: "KAMBA_SECRET_DB_APP_PASSWORD"
+                          path: "valores/KAMBA_SECRET_DB_APP_PASSWORD"
+                        - key: "KAMBA_SECRET_DB_BATCH_PASSWORD"
+                          path: "valores/KAMBA_SECRET_DB_BATCH_PASSWORD"
+                        - key: "KAMBA_SECRET_IDX_INTERNAL_TOKEN"
+                          path: "valores/KAMBA_SECRET_IDX_INTERNAL_TOKEN"
+                      name: "kamba-staging-valores"
                   - configMap:
                       name: "lancador"
             - configMap:

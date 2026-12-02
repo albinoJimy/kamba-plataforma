@@ -24,7 +24,6 @@ O relatorio leva codigos, nomes, contagens e instantes, e nenhum valor.
 from __future__ import annotations
 
 import argparse
-import base64
 import json
 import sys
 import tempfile
@@ -32,9 +31,8 @@ import time
 import uuid
 from pathlib import Path
 
-from compose_prod import segredos
-
-from . import aplicar, ensaio, fonte, gerar, jobs, lint
+from . import aplicar, ensaio, fonte, gerar, jobs, lint, valores
+from .ensaio import k3s
 
 RAIZ = ensaio.RAIZ
 JOB = "prazo-do-dono"
@@ -60,16 +58,18 @@ def sem_pedidos(objecto: dict) -> dict:
 
 
 class Ensaio:
-    def __init__(self, cluster: aplicar.Cluster, valores: dict[str, str]) -> None:
+    def __init__(self, cluster: aplicar.Cluster, configuracao: dict[str, str]) -> None:
         self.cluster = cluster
-        self.valores = valores
+        #: So os literais versionados (`configuracao.yaml`): os segredos nasceram no no e nao saem de la.
+        self.admin = configuracao["POSTGRES_USER"]
+        self.base = configuracao["KAMBA_DB_NAME"]
         self.relatorio: dict[str, object] = {}
         self.vistas: dict[str, dict] = {}
 
     def psql(self, sql: str) -> str:
         return self.cluster.exigir(
-            "exec", "deployment/postgres", "--", "psql", "-U", self.valores["POSTGRES_USER"],
-            "-d", self.valores["KAMBA_DB_NAME"], "-v", "ON_ERROR_STOP=1", "-Atqc", sql,
+            "exec", "deployment/postgres", "--", "psql", "-U", self.admin,
+            "-d", self.base, "-v", "ON_ERROR_STOP=1", "-Atqc", sql,
         ).strip()
 
     def semear(self, minutos: int) -> tuple[str, str]:
@@ -157,13 +157,18 @@ class Ensaio:
         self.relatorio["2. duas execucoes seguidas"] = self.acabadas()[:2]
 
     def falha_visivel(self) -> None:
-        texto = self.cluster.exigir("get", "secret", f"{JOB}-segredos", "-o", "jsonpath={.data.segredos\\.env}")
-        bom = base64.b64decode(texto).decode()
-        estragado = segredos.conteudo(
-            {k: v for k, v in (self.valores_do_job() | {"KAMBA_COM_DB_URL": "postgresql://nao:existe@postgres:5432/nao"}).items()}
-        )
+        """A cadeia do `kamba_app` aponta para uma base que nao existe, no molde do *job* (KAM-294)."""
+        nome = f"{JOB}-segredos"
+        molde = json.loads(self.cluster.exigir("get", "configmap", nome, "-o", "json"))
+        bom = {"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": nome, "namespace": gerar.ESPACO},
+               "data": molde["data"]}
+        texto = bom["data"]["segredos.env"]
+        estragado = texto.replace("kamba_app:${KAMBA_SECRET_DB_APP_PASSWORD:?}@postgres:5432/" + self.base,
+                                  "kamba_app:${KAMBA_SECRET_DB_APP_PASSWORD:?}@postgres:5432/nao_existe")
+        if estragado == texto:
+            raise RuntimeError("o molde do job ja nao tem a cadeia do kamba_app que o ensaio estraga")
         antes = len(self.execucoes())
-        self.cluster.aplicar([aplicar._segredo(f"{JOB}-segredos", estragado)])
+        self.cluster.aplicar([bom | {"data": {"segredos.env": estragado}}])
         try:
             self.esperar(lambda: any(e["falhas"] for e in self.execucoes()[antes:]), 240, "uma execucao falhada")
             time.sleep(20)
@@ -175,7 +180,7 @@ class Ensaio:
                 "falhadas no historico": len(falhadas),
             }
         finally:
-            self.cluster.aplicar([aplicar._segredo(f"{JOB}-segredos", bom)])
+            self.cluster.aplicar([bom])
 
     def particoes(self) -> list[str]:
         """As particoes mensais que existem, das duas tabelas do `db/particoes.py`."""
@@ -200,10 +205,6 @@ class Ensaio:
                                 | {"particoes": len(self.particoes())})
             self.relatorio[f"4. {nome}, duas vezes"] = {"particoes antes": len(antes), "corridas": corridas,
                                                         "particoes depois": self.particoes()}
-
-    def valores_do_job(self) -> dict[str, str]:
-        job = next(j for j in jobs.agendados(jobs.ler(RAIZ)) if j.nome == JOB)
-        return {k: segredos.interpolar(v, self.valores) for k, v in jobs.literais_e_segredos(job)[1].items()}
 
 
 def _mes(avanco: int) -> str:
@@ -257,30 +258,35 @@ def _correr(opcoes: argparse.Namespace, pasta: Path) -> int:
     nomes = ensaio.importar([servicos["postgres"].imagem or "", *PROPRIAS.values()])
     imagens = {o: nomes[PROPRIAS.get(o, PROPRIAS[aplicar.DB])] for o in
                {s.dockerfile for s in servicos.values() if s.dockerfile} | {aplicar.DB}}
-    env, _ = ensaio.ambiente(pasta)
-    valores = aplicar.ler_valores(RAIZ, env)
     cluster = aplicar.Cluster(kubeconfig, "default", 600)
     objectos = lint.ler(RAIZ)
-    textos = aplicar.textos_dos_segredos(RAIZ, so_a_base, valores)
-    dos_jobs = aplicar.textos_dos_jobs(RAIZ, valores)
     mapas = aplicar.configuracoes(RAIZ, so_a_base)
-    medida = Ensaio(cluster, valores)
+    configuracao = valores.Configuracao(RAIZ)
+    classificacao = valores.Classificacao(RAIZ, servicos, configuracao)
+    medida = Ensaio(cluster, configuracao.valores)
     try:
         # O resolvedor e a imagem que o k3s ja trouxe, com o nome por digest.
         ensaio.imagem_do_k3s(gerar.DNS_IMAGEM)
+        # Os valores nascem no no, pelo guiao do comando `segredos` (KAM-294), e nao passam por aqui.
+        k3s("kubectl", "-n", "kube-system", "create", "configmap", aplicar.IDENTIDADE, "--from-literal=ambiente=staging")
         cluster.aplicar(objectos["00-espaco.yaml"])
+        if ensaio.segredos_no_no() != 0:
+            raise aplicar.Falhou("o guiao dos segredos falhou no no")
+        versao = aplicar.exigir_valores_no_cluster(cluster, classificacao)
         cluster.aplicar(objectos["10-rede.yaml"])
-        cluster.aplicar([*mapas.values(), *(aplicar._segredo(f"{n}-segredos", t) for n, t in {**textos, **dos_jobs}.items())])
+        cluster.aplicar(list(mapas.values()))
         cluster.aplicar([*(sem_pedidos(o) for o in objectos["20-dns.yaml"]), aplicar.api_do_cluster(cluster)])
         cluster.prontos([gerar.DNS])
         resolvedor = cluster.exigir("get", "service", gerar.DNS, "-o", "jsonpath={.spec.clusterIP}").strip()
-        marcas = {"postgres": aplicar.resumo(textos.get("postgres"), mapas["lancador"]["data"])} | {
-            n: aplicar.resumo(t, mapas["lancador"]["data"]) for n, t in dos_jobs.items()
+        moldes = {o["metadata"]["name"]: o["data"] for f in objectos.values() for o in f if o["kind"] == "ConfigMap"}
+        marcas = {
+            n: aplicar.resumo(moldes.get(f"{n}-segredos"), mapas["lancador"]["data"], versao)
+            for n in ("postgres", *(j.nome for j in jobs.agendados(jobs.ler(RAIZ))))
         }
         cluster.aplicar([sem_pedidos(aplicar.completar(o, imagens, resolvedor, marcas)) for o in objectos["postgres.yaml"]])
         cluster.prontos(["postgres"])
         passo = aplicar.preparar_staging(RAIZ)
-        pilha = aplicar.PilhaDoCluster(cluster, passo, valores, imagens, servicos, resolvedor)
+        pilha = aplicar.PilhaDoCluster(cluster, passo, classificacao, imagens, servicos, resolvedor)
         for nome in ("bootstrap", "alembic"):
             passo.PASSOS[nome](pilha)
         cluster.aplicar([aplicar._configuracao(gerar.MARCA, {"passos": "bootstrap alembic"})])

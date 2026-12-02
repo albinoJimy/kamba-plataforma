@@ -18,7 +18,7 @@ from supply_chain import arvore_yaml
 from supply_chain import egress as egress_mod
 from supply_chain import imagens
 
-from . import fonte, gerar, jobs, yaml_estrito
+from . import fonte, gerar, jobs, valores, yaml_estrito
 
 Objectos = dict[str, list[dict]]
 
@@ -71,7 +71,7 @@ def listas(
 #: Os tipos que este espaco tem. Outro qualquer corre fora do que aqui se confere.
 TIPOS = frozenset({
     "Namespace", "NetworkPolicy", "ServiceAccount", "ClusterRole", "ClusterRoleBinding", "Service", "Deployment",
-    "PersistentVolumeClaim", "CronJob",
+    "PersistentVolumeClaim", "ConfigMap", "CronJob",
 })
 VOLUMES = frozenset({"configMap", "emptyDir", "persistentVolumeClaim", "projected"})
 DO_POD = frozenset({
@@ -136,7 +136,7 @@ def propriedades(objectos: Objectos, servicos: Mapping[str, fonte.Servico]) -> l
     for nome, implantacao in implantacoes(objectos).items():
         achados += _comuns(nome, implantacao)
         if nome in servicos:
-            achados += _como_no_compose(implantacao, servicos[nome])
+            achados += _como_no_compose(implantacao, servicos[nome], moldes(objectos))
     for conta in do_tipo(objectos, "ClusterRole"):
         for regra in conta["rules"]:
             if set(regra["verbs"]) - {"list", "watch"} or set(regra["resources"]) - {
@@ -163,7 +163,31 @@ def _sonda_como(sonda: dict, servico: fonte.Servico) -> bool:
     )
 
 
-def _como_no_compose(implantacao: dict, servico: fonte.Servico) -> list[str]:
+def moldes(objectos: Objectos) -> dict[str, str]:
+    return {o["metadata"]["name"]: o.get("data", {}).get("segredos.env", "") for o in do_tipo(objectos, "ConfigMap")}
+
+
+def _segredo_como(fontes: list, nome: str, molde: str | None) -> bool:
+    """O molde do servico, as chaves que ele le e mais nenhuma, e o lancador de `prod`."""
+    if molde is None or len(fontes) not in (2, 3):
+        return False
+    if fontes[0] != ("configMap", {"name": f"{nome}-segredos"}) or fontes[-1] != ("configMap", {"name": "lancador"}):
+        return False
+    lidas = set(re.findall(rf"read -r (\w+) < {re.escape(valores.PASTA)}/(\w+)", molde))
+    if any(a != b for a, b in lidas):
+        return False
+    if len(fontes) == 2:
+        return not lidas
+    tipo, segredo = fontes[1]
+    itens = segredo.get("items", [])
+    return (
+        tipo == "secret" and set(segredo) == {"name", "items"} and segredo["name"] == valores.SEGREDO
+        and all(i["path"] == f"valores/{i['key']}" for i in itens)
+        and {i["key"] for i in itens} == {a for a, _ in lidas}
+    )
+
+
+def _como_no_compose(implantacao: dict, servico: fonte.Servico, moldes_: Mapping[str, str]) -> list[str]:
     nome = servico.nome
     modelo = implantacao["spec"]["template"]
     especificacao = modelo["spec"]
@@ -195,7 +219,7 @@ def _como_no_compose(implantacao: dict, servico: fonte.Servico) -> list[str]:
         "o comando": tuple(contentor.get("args", ()))
         == tuple(gerar.COMANDOS.get((nome, x), x) for x in servico.comando or ()),
         "o segredo por ficheiro": (
-            fontes == [("secret", {"name": f"{nome}-segredos"}), ("configMap", {"name": "lancador"})]
+            _segredo_como(fontes, nome, moldes_.get(f"{nome}-segredos"))
             if servico.com_lancador else "segredos" not in volumes
         ),
         # O volume **e** a montagem: um volume que ninguem monta nao trava o Pod.

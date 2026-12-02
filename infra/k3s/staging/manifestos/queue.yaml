@@ -15,6 +15,15 @@ items:
         requests:
           storage: "2Gi"
   - apiVersion: "v1"
+    kind: "ConfigMap"
+    metadata:
+      name: "queue-segredos"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "queue"
+    data:
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_SECRET_QUEUE_PASSWORD < /run/kamba/valores/KAMBA_SECRET_QUEUE_PASSWORD || :\nKAMBA_SECRET_QUEUE_PASSWORD=\"${KAMBA_SECRET_QUEUE_PASSWORD:?}\"\nREDISCLI_AUTH=\"${KAMBA_SECRET_QUEUE_PASSWORD:?}\"\n"
+  - apiVersion: "v1"
     kind: "Service"
     metadata:
       name: "queue"
@@ -110,8 +119,13 @@ items:
               projected:
                 defaultMode: 288
                 sources:
-                  - secret:
+                  - configMap:
                       name: "queue-segredos"
+                  - secret:
+                      items:
+                        - key: "KAMBA_SECRET_QUEUE_PASSWORD"
+                          path: "valores/KAMBA_SECRET_QUEUE_PASSWORD"
+                      name: "kamba-staging-valores"
                   - configMap:
                       name: "lancador"
           shareProcessNamespace: true

@@ -5,7 +5,6 @@ Cada coisa que o lint confere tem um canario: mexe-se numa so, e exige-se o acha
 
 from __future__ import annotations
 
-import base64
 import copy
 import dataclasses
 import json
@@ -33,8 +32,14 @@ def varrer(inventario=None, objectos=None) -> list[str]:
     return jobs.varrer(RAIZ, OBJECTOS if objectos is None else objectos, SERVICOS, inventario or INVENTARIO)
 
 
+def o_cronjob_de(objectos, nome: str) -> dict:
+    return next(
+        o for o in objectos[jobs.MANIFESTO.rsplit("/", 1)[1]] if o["metadata"]["name"] == nome and o["kind"] == "CronJob"
+    )
+
+
 def o_cronjob(objectos) -> dict:
-    return next(o for o in objectos[jobs.MANIFESTO.rsplit("/", 1)[1]] if o["metadata"]["name"] == NOME)
+    return o_cronjob_de(objectos, NOME)
 
 
 class TestOInventario(unittest.TestCase):
@@ -93,13 +98,20 @@ class TestOInventario(unittest.TestCase):
         opcional = INVENTARIO[0].ambiente | {"KAMBA_COM_IDENTITY_DB_URL": "${KAMBA_COM_IDENTITY_DB_URL:-}"}
         achados = varrer(com(ambiente=opcional))
         self.assertIn(f"{NOME}: `KAMBA_COM_IDENTITY_DB_URL` nao e uma so variavel obrigatoria (`${{X:?...}}`)", achados)
-        self.assertIn(f"{NOME}: `KAMBA_COM_IDENTITY_DB_URL` e uma credencial da base sem papel conhecido", achados)
+        # O papel dela ve-se agora pela cadeia que os valores montam (KAM-294), e nao bate com o declarado.
+        self.assertIn(
+            f"{NOME}: o ambiente da os papeis ['kamba_app', 'kamba_batch', 'kamba_identity'] e o inventario diz "
+            "['kamba_app', 'kamba_batch']", achados,
+        )
+        sem_papel = INVENTARIO[0].ambiente | {"KAMBA_X_PASSWORD": "${KAMBA_X_PASSWORD:?}"}
+        self.assertIn(f"{NOME}: `KAMBA_X_PASSWORD` e uma credencial da base sem papel conhecido",
+                      varrer(com(ambiente=sem_papel)))
 
     def test_canario_uma_variavel_que_o_cofre_nao_tem(self):
         nova = INVENTARIO[0].ambiente | {"Y": "${KAMBA_NUNCA_VISTA:?nova}"}
         self.assertEqual(
             varrer(com(ambiente=nova)),
-            [f"{NOME}: `KAMBA_NUNCA_VISTA` nao esta no compose de staging (o cofre nao a tem)"],
+            [f"{NOME}: `KAMBA_NUNCA_VISTA` nao esta nos valores de staging (o cofre nao a tem)"],
         )
 
     def test_canario_as_redes(self):
@@ -161,12 +173,19 @@ class TestOsCronJobs(unittest.TestCase):
         self.assertEqual(self.mexer(repete), [f"{NOME}: falta sem repeticao sem limite"])
 
     def test_canario_o_segredo_e_o_do_job(self):
-        def do_servico(o):
+        def segredos(o):
             pod = o["spec"]["jobTemplate"]["spec"]["template"]["spec"]
-            next(v for v in pod["volumes"] if v["name"] == "segredos")["projected"]["sources"][0]["secret"]["name"] = (
-                "com-segredos"
+            return next(v for v in pod["volumes"] if v["name"] == "segredos")["projected"]["sources"]
+
+        def molde_do_servico(o):
+            segredos(o)[0]["configMap"]["name"] = "com-segredos"
+        self.assertEqual(self.mexer(molde_do_servico), [f"{NOME}: falta segredo proprio"])
+
+        def mais_um_papel(o):
+            segredos(o)[1]["secret"]["items"].append(
+                {"key": "KAMBA_SECRET_DB_IDENTITY_PASSWORD", "path": "valores/KAMBA_SECRET_DB_IDENTITY_PASSWORD"}
             )
-        self.assertEqual(self.mexer(do_servico), [f"{NOME}: falta nenhum segredo alheio", f"{NOME}: falta segredo proprio"])
+        self.assertEqual(self.mexer(mais_um_papel), [f"{NOME}: falta o papel da base e o declarado"])
 
     def test_canario_o_endurecimento_e_a_base(self):
         def com_root(o):
@@ -222,9 +241,9 @@ class TestOsCronJobs(unittest.TestCase):
 
 
 class TestAplicarOsJobs(Ensaio):
-    def aplicar(self, cluster: Falso, **mudancas) -> tuple[int, str]:
+    def aplicar(self, cluster: Falso) -> tuple[int, str]:
         with mock.patch.object(aplicar, "correr", _com(cluster)), mock.patch.object(aplicar.time, "sleep"):
-            return self.correr(env=self.env_file(**mudancas))
+            return self.correr()
 
     def test_os_jobs_vao_no_fim_completos(self):
         cluster = Falso()
@@ -232,56 +251,38 @@ class TestAplicarOsJobs(Ensaio):
         self.assertEqual(codigo, 0, saida)
         ordem = [f"{o['kind']}/{o['metadata']['name']}" for o in cluster.aplicados]
         agendados = [f"CronJob/{j.nome}" for j in jobs.agendados(INVENTARIO)]
-        self.assertEqual(ordem[-len(agendados):], agendados)
+        self.assertEqual([x for x in ordem if x.startswith("CronJob/")], agendados)
         self.assertLess(ordem.index("ConfigMap/base-preparada"), ordem.index(f"CronJob/{NOME}"))
-        for cronjob in cluster.aplicados[-len(agendados):]:
-            imagem = cronjob["spec"]["jobTemplate"]["spec"]["template"]["spec"]["containers"][0]["image"]
-            self.assertRegex(imagem, r"@sha256:[0-9a-f]{64}$", cronjob["metadata"]["name"])
-        cronjob = next(o for o in cluster.aplicados if o["metadata"]["name"] == NOME and o["kind"] == "CronJob")
-        pod = cronjob["spec"]["jobTemplate"]["spec"]["template"]
-        self.assertRegex(pod["spec"]["containers"][0]["image"], r"@sha256:[0-9a-f]{64}$")
-        self.assertEqual(pod["spec"]["dnsConfig"]["nameservers"], ["192.0.2.53"])
-        self.assertIn("kamba/resumo", pod["metadata"]["annotations"])
+        for nome in (j.nome for j in jobs.agendados(INVENTARIO)):
+            self.assertLess(ordem.index(f"ConfigMap/{nome}-segredos"), ordem.index(f"CronJob/{nome}"))
+        for cronjob in (o for o in cluster.aplicados if o["kind"] == "CronJob"):
+            pod = cronjob["spec"]["jobTemplate"]["spec"]["template"]
+            self.assertRegex(pod["spec"]["containers"][0]["image"], r"@sha256:[0-9a-f]{64}$")
+            self.assertEqual(pod["spec"]["dnsConfig"]["nameservers"], ["192.0.2.53"])
+            self.assertIn("kamba/resumo", pod["metadata"]["annotations"])
 
-    def test_o_segredo_do_job_so_leva_as_variaveis_dele(self):
+    def test_nenhum_segredo_sai_daqui(self):
+        """Os valores vivem no Secret do no (KAM-294): o comando nao o le, e os *jobs* nao trazem nenhum."""
         cluster = Falso()
         self.aplicar(cluster)
-        segredo = next(o for o in cluster.aplicados if o["metadata"]["name"] == f"{NOME}-segredos")
-        texto = base64.b64decode(segredo["data"]["segredos.env"]).decode()
-        self.assertEqual({x.split("=")[0] for x in texto.splitlines()}, {"KAMBA_COM_DB_URL", "KAMBA_COM_OPS_DB_URL"})
-        fora = json.dumps([o for o in cluster.aplicados if o["kind"] != "Secret"])
-        self.assertNotIn("valor-inventado", fora)
+        self.assertEqual([o for o in cluster.aplicados if o["kind"] == "Secret"], [])
 
-    def test_cada_job_leva_so_os_segredos_dele(self):
-        cluster = Falso()
-        self.aplicar(cluster)
+    def test_cada_job_le_so_as_chaves_do_seu_molde(self):
+        classificacao = jobs.classificacao_de(RAIZ, SERVICOS)
+        todos = jobs.modelos(SERVICOS)
         for job in jobs.agendados(INVENTARIO):
-            segredo = next(o for o in cluster.aplicados if o["metadata"]["name"] == f"{job.nome}-segredos")
-            texto = base64.b64decode(segredo["data"]["segredos.env"]).decode()
-            self.assertEqual(
-                {x.split("=")[0] for x in texto.splitlines()}, set(jobs.literais_e_segredos(job)[1]), job.nome,
+            _, chaves = jobs.molde(job, todos[job.modelo], classificacao)
+            cronjob = o_cronjob_de(OBJECTOS, job.nome)
+            segredos = next(
+                v for v in cronjob["spec"]["jobTemplate"]["spec"]["template"]["spec"]["volumes"] if v["name"] == "segredos"
             )
-        auditoria = next(o for o in cluster.aplicados if o["metadata"]["name"] == "verificacao-da-auditoria-segredos")
-        self.assertNotIn("MIGRATOR", base64.b64decode(auditoria["data"]["segredos.env"]).decode())
-
-    def test_uma_variavel_do_job_em_falta_recusa_antes_do_cluster(self):
-        cluster = Falso()
-        codigo, saida = self.aplicar(cluster, KAMBA_PUBLICADOR_DB_URL=None)
-        self.assertEqual(codigo, 2, saida)
-        self.assertEqual(cluster.pedidos, [])
-        self.assertNotIn("valor-inventado", saida)
-
-    def test_a_recusa_e_a_do_job(self):
-        """Nenhuma variavel do *job* e so dele, pelo que o ensaio acima recusa pelo servico.
-
-        Este mede a recusa do proprio `textos_dos_jobs`, pelo nome do *job* (revisao adversarial).
-        """
-        valores = aplicar.ler_valores(RAIZ, self.env_file(KAMBA_PUBLICADOR_DB_URL=None))
-        with self.assertRaises(aplicar.Recusado) as recusa:
-            aplicar.textos_dos_jobs(RAIZ, valores)
-        self.assertTrue(str(recusa.exception).startswith(f"{NOME}: "), str(recusa.exception))
-        self.assertIn("KAMBA_PUBLICADOR_DB_URL", str(recusa.exception))
-        self.assertNotIn("valor-inventado", str(recusa.exception))
+            lidas = [i["key"] for s in segredos["projected"]["sources"] for i in s.get("secret", {}).get("items", [])]
+            self.assertEqual(lidas, chaves, job.nome)
+        self.assertNotIn("KAMBA_SECRET_DB_MIGRATOR_PASSWORD", [
+            i["key"] for v in o_cronjob_de(OBJECTOS, "verificacao-da-auditoria")["spec"]["jobTemplate"]["spec"]
+            ["template"]["spec"]["volumes"] for s in v.get("projected", {}).get("sources", [])
+            for i in s.get("secret", {}).get("items", [])
+        ])
 
 
 if __name__ == "__main__":

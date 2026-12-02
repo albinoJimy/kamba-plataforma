@@ -15,6 +15,15 @@ items:
         requests:
           storage: "20Gi"
   - apiVersion: "v1"
+    kind: "ConfigMap"
+    metadata:
+      name: "seaweedfs-segredos"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "seaweedfs"
+    data:
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_SECRET_STORAGE_ACCESS_KEY_ID < /run/kamba/valores/KAMBA_SECRET_STORAGE_ACCESS_KEY_ID || :\nIFS= read -r KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY < /run/kamba/valores/KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY || :\nAWS_ACCESS_KEY_ID=\"${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?}\"\nAWS_SECRET_ACCESS_KEY=\"${KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY:?}\"\nunset KAMBA_SECRET_STORAGE_ACCESS_KEY_ID KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY\n"
+  - apiVersion: "v1"
     kind: "Service"
     metadata:
       name: "seaweedfs"
@@ -123,7 +132,14 @@ items:
               projected:
                 defaultMode: 288
                 sources:
-                  - secret:
+                  - configMap:
                       name: "seaweedfs-segredos"
+                  - secret:
+                      items:
+                        - key: "KAMBA_SECRET_STORAGE_ACCESS_KEY_ID"
+                          path: "valores/KAMBA_SECRET_STORAGE_ACCESS_KEY_ID"
+                        - key: "KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY"
+                          path: "valores/KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY"
+                      name: "kamba-staging-valores"
                   - configMap:
                       name: "lancador"

@@ -9,7 +9,9 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import aplicar, fonte, gerar, jobs, lint, yaml_estrito
+from kamba_yaml import YamlSubsetError
+
+from . import aplicar, fonte, gerar, jobs, lint, valores, yaml_estrito
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -22,6 +24,8 @@ def main(argv: list[str] | None = None) -> int:
     comandos.add_parser("jobs", help="o inventario dos jobs, com a linha de cada ponto de entrada (KAM-280)")
     a = comandos.add_parser("aplicar", help="prepara a base e aplica a pilha num cluster")
     aplicar.argumentos(a)
+    s = comandos.add_parser("segredos", help="gera no no os segredos internos de staging, sem os trazer de la")
+    valores.argumentos(s)
     opcoes = analisador.parse_args(argv)
     raiz = opcoes.root.resolve()
     try:
@@ -31,6 +35,8 @@ def main(argv: list[str] | None = None) -> int:
             for linha in jobs.tabela(raiz):
                 print(linha)
             return 0
+        if opcoes.comando == "segredos":
+            return valores.comando(raiz, opcoes)
         if opcoes.comando == "gerar":
             mudados = gerar.gerar(raiz, escrever=not opcoes.verificar)
             for ficheiro in mudados:
@@ -39,7 +45,7 @@ def main(argv: list[str] | None = None) -> int:
         achados = lint.varrer(raiz)
     except (
         fonte.FormaDesconhecida, lint.FormaDesconhecida, aplicar.Recusado, yaml_estrito.YamlRecusado,
-        jobs.InventarioInvalido,
+        jobs.InventarioInvalido, YamlSubsetError, OSError,
     ) as erro:
         print(f"k3s_staging: {erro}", file=sys.stderr)
         return 2
