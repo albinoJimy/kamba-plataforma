@@ -343,7 +343,9 @@ def _politica(nome: str, quem: dict, **regras: list) -> dict:
     return {
         "apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy",
         "metadata": {"name": nome, "namespace": ESPACO},
-        "spec": {"podSelector": quem, "policyTypes": tipos} | regras,
+        # Uma lista vazia nao se escreve: o servidor nao a guarda, e cada aplicacao seguinte via
+        # uma diferenca e subia a geracao (medido no ensaio).
+        "spec": {"podSelector": quem, "policyTypes": tipos} | {k: v for k, v in regras.items() if v},
     }
 
 

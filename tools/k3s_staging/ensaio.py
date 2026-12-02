@@ -2,15 +2,14 @@
 
     python -m k3s_staging.ensaio --artefactos <volume> --relatorio <ficheiro.json> [--espera 600] [--manter]
 
-O volume e o que o ensaio do KAM-271 enche, com o binario do k3s ja obtido e conferido; monta-se
-so de leitura, e a soma confere-se outra vez antes de o executar.
+O volume e o que o ensaio do KAM-271 enche, com o binario e as imagens do k3s ja obtidos e
+conferidos; monta-se so de leitura, e as somas conferem-se outra vez antes de os usar.
 
 Nao corre no CI. Levanta **uma parte** da pilha (`PARTE`), porque a maquina de
 desenvolvimento nao tem memoria para ela toda, com os manifestos versionados e o
-`aplicar` verdadeiro. Mudam tres coisas, e so no ensaio: o pedido de memoria de cada
-contentor (o limite fica), o conjunto dos servicos, e os volumes, que sao pastas do no
-porque o provisionador nao esta la. As imagens entram por `ctr`, ja com o nome por
-*digest*: o ensaio nao prova o registo, que e do KAM-271.
+`aplicar` verdadeiro. Mudam duas coisas, e so no ensaio: o pedido de memoria de cada
+contentor (o limite fica), e o conjunto dos servicos. As imagens entram por `ctr`, ja com o
+nome por *digest*: o ensaio nao prova o registo, que e do KAM-271.
 
 Mede: todos os manifestos aceites pela API (`--dry-run=server`); um passo que falha e o
 servico que por isso nao arranca; a preparacao e uma segunda corrida; as sondas e os
@@ -34,16 +33,17 @@ from . import aplicar, fonte, gerar, lint
 RAIZ = Path(__file__).resolve().parents[2]
 CONTENTOR = "kam272-k3s"
 VOLUME = "kam272-k3s"
-#: A base do no e a das imagens Python do repositorio, e a pausa tambem.
+#: A base do no e a das imagens Python do repositorio.
 IMAGEM_DO_NO = (
     "python:3.12-slim-trixie@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1"
 )
-PAUSA = "kam272-pausa:1"
 PARTE = ("postgres", "queue", "seaweedfs", "proxy-saida", "proxy-tls", "gwy", "idx", "registo-pg", "worker-canal-ponte-idx")
 PROPRIAS = {"db/Dockerfile": "kam272-db", "services/agr/Dockerfile": "kam272-agr", "services/gwy/Dockerfile": "kam272-gwy",
             "services/worker-canal/Dockerfile": "kam272-worker-canal"}
 #: O binario do k3s v1.37.2+k3s1 (amd64), do `sha256sum-amd64.txt` da versao.
 SOMA_DO_K3S = "265b3ee6a3198ef14033c63ef46cbb32370d83795199fb6d1b01f21575eddbda"
+IMAGENS_DO_K3S = "k3s-airgap-images-amd64.tar.zst"
+SOMA_DAS_IMAGENS = "35a5af1e69b57b8b627a4f6b1c29ea104209b661067b8c97fd40dc3f860bfcd2"
 PORTA = 16443
 DENTRO = "/var/lib/rancher/k3s"
 
@@ -67,18 +67,19 @@ def k3s(*args: str, exige: bool = True) -> str:
 
 def levantar(artefactos: str, pasta: Path) -> Path:
     descer()
-    docker("build", "-q", "-t", PAUSA, "-", entrada=f'FROM {IMAGEM_DO_NO}\nCMD ["sleep", "infinity"]\n')
     docker("volume", "create", VOLUME)
     docker(
         "run", "-d", "--name", CONTENTOR, "--privileged", "--tmpfs", "/run", "--hostname", "no-1",
         "-v", f"{VOLUME}:{DENTRO}", "-v", "/var/lib/kubelet", "-v", f"{artefactos}:/artefactos:ro",
         "-p", f"127.0.0.1:{PORTA}:6443", IMAGEM_DO_NO, "sh", "-c",
-        f'echo "{SOMA_DO_K3S}  /artefactos/k3s" | sha256sum -c && install -m 755 /artefactos/k3s /usr/local/bin/k3s'
-        ' && exec /usr/local/bin/k3s "$@"', "k3s", "server", "--disable=traefik,servicelb,metrics-server,local-storage,coredns",
-        "--tls-san=127.0.0.1", f"--pause-image={PAUSA}", "--disable-helm-controller", "--disable-cloud-controller",
+        f'(echo "{SOMA_DO_K3S}  /artefactos/k3s"; echo "{SOMA_DAS_IMAGENS}  /artefactos/{IMAGENS_DO_K3S}")'
+        f' | sha256sum -c && install -m 755 /artefactos/k3s /usr/local/bin/k3s && mkdir -p {DENTRO}/agent/images'
+        f' && cp /artefactos/{IMAGENS_DO_K3S} {DENTRO}/agent/images/ && exec /usr/local/bin/k3s "$@"', "k3s", "server",
+        "--disable=traefik,servicelb,metrics-server,coredns", "--tls-san=127.0.0.1",
+        "--disable-helm-controller", "--disable-cloud-controller",
         "--kubelet-arg=eviction-hard=memory.available<50Mi", "--egress-selector-mode=disabled",
     )
-    ate(lambda: "Ready" in k3s("kubectl", "get", "nodes", exige=False).split(), 300, "o no pronto")
+    ate(lambda: "Ready" in k3s("kubectl", "get", "nodes", exige=False).split(), 600, "o no pronto")
     texto = docker("exec", CONTENTOR, "cat", "/etc/rancher/k3s/k3s.yaml")
     caminho = pasta / "kubeconfig"
     caminho.write_text(texto.replace("127.0.0.1:6443", f"127.0.0.1:{PORTA}"), encoding="utf-8", newline="\n")
@@ -90,6 +91,16 @@ def descer() -> None:
     docker("volume", "rm", VOLUME, exige=False)
 
 
+def imagem_do_k3s(imagem: str) -> str:
+    """Da a imagem que o k3s ja trouxe o nome por digest, e devolve o digest que la tem."""
+    etiqueta, _, fixado = imagem.partition("@")
+    completa = f"docker.io/{etiqueta}"
+    for nome in (f"{completa}@{fixado}", f"{completa.rpartition(':')[0]}@{fixado}"):
+        k3s("ctr", "-n", "k8s.io", "images", "tag", "--force", completa, nome)
+    linha = next(x for x in k3s("ctr", "-n", "k8s.io", "images", "ls").splitlines() if x.startswith(completa + " "))
+    return next(x for x in linha.split() if x.startswith("sha256:"))
+
+
 def ate(condicao, segundos: float, o_que: str) -> None:
     fim = time.monotonic() + segundos
     while time.monotonic() < fim:
@@ -99,32 +110,59 @@ def ate(condicao, segundos: float, o_que: str) -> None:
     raise RuntimeError(f"passou do tempo: {o_que}")
 
 
+def _passar(imagem: str) -> None:
+    """Uma imagem local, do Docker para o no. Levanta `CalledProcessError` se nao entrar."""
+    guardar = ["docker", "save", "--platform", "linux/amd64", imagem]
+    with subprocess.Popen(guardar, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as sair:
+        subprocess.run(
+            ["docker", "exec", "-i", CONTENTOR, "k3s", "ctr", "-n", "k8s.io", "images", "import", "-"],
+            stdin=sair.stdout, check=True, capture_output=True,
+        )
+
+
+def _plana(imagem: str, nome: str) -> None:
+    """A mesma arvore de ficheiros numa camada so: o Docker local perdeu uma camada comprimida."""
+    configuracao = json.loads(docker("image", "inspect", imagem))[0]["Config"]
+    mudancas = [f"ENV {v.partition('=')[0]}={json.dumps(v.partition('=')[2])}" for v in configuracao.get("Env") or []]
+    mudancas += [f"WORKDIR {configuracao['WorkingDir']}"] if configuracao.get("WorkingDir") else []
+    for chave in ("Entrypoint", "Cmd"):
+        if configuracao.get(chave):
+            mudancas.append(f"{chave.upper()} {json.dumps(configuracao[chave])}")
+    contentor = docker("create", "--pull=never", imagem).strip()
+    try:
+        args = [x for m in mudancas for x in ("--change", m)]
+        with subprocess.Popen(["docker", "export", contentor], stdout=subprocess.PIPE) as sair:
+            subprocess.run(["docker", "import", *args, "-", nome], stdin=sair.stdout, check=True, capture_output=True)
+    finally:
+        docker("rm", "-f", contentor)
+
+
 def importar(imagens: Iterable[str]) -> dict[str, str]:
     """{imagem local: o nome por digest com que fica no no}."""
     nomes = {}
     for imagem in sorted(set(imagens)):
-        limpa = imagem.split("@")[0]
-        docker("tag", imagem, f"kam272.local/{limpa.split(':')[0]}:ensaio")
-        with subprocess.Popen(["docker", "save", f"kam272.local/{limpa.split(':')[0]}:ensaio"], stdout=subprocess.PIPE) as sair:
-            subprocess.run(
-                ["docker", "exec", "-i", CONTENTOR, "k3s", "ctr", "-n", "k8s.io", "images", "import", "-"],
-                stdin=sair.stdout, check=True, capture_output=True,
-            )
-        importada = f"kam272.local/{limpa.split(':')[0]}:ensaio"
-        linha = next(x for x in k3s("ctr", "-n", "k8s.io", "images", "ls").splitlines() if x.startswith(importada + " "))
+        etiqueta, _, fixado = imagem.partition("@")
+        repositorio = etiqueta.split(":")[0]
+        local = f"kam272.local/{repositorio}:ensaio"
+        docker("tag", f"{repositorio}@{fixado}" if fixado else imagem, local)
+        try:
+            _passar(local)
+        except subprocess.CalledProcessError:
+            _plana(imagem, local)
+            _passar(local)
+        linha = next(x for x in k3s("ctr", "-n", "k8s.io", "images", "ls").splitlines() if x.startswith(local + " "))
         digest = next(p for p in linha.split() if p.startswith("sha256:"))
-        if "@" in imagem:
-            repositorio, _, etiquetas = limpa.partition(":")
+        if fixado:
             completo = repositorio if "." in repositorio.split("/")[0] else (
                 f"docker.io/{repositorio}" if "/" in repositorio else f"docker.io/library/{repositorio}"
             )
-            nome = f"{completo}:{etiquetas}@{imagem.split('@')[1]}"
-            referencias = [nome, f"{completo}@{imagem.split('@')[1]}"]
+            nome = f"{completo}:{etiqueta.partition(':')[2]}@{fixado}"
+            referencias = [nome, f"{completo}@{fixado}"]
         else:
-            nome = f"kam272.local/{limpa}@{digest}"
+            nome = f"kam272.local/{repositorio}@{digest}"
             referencias = [nome]
         for referencia in referencias:
-            k3s("ctr", "-n", "k8s.io", "images", "tag", "--force", importada, referencia)
+            k3s("ctr", "-n", "k8s.io", "images", "tag", "--force", local, referencia)
         nomes[imagem] = nome
     return nomes
 
@@ -140,21 +178,7 @@ def sem_pedidos(objecto: dict) -> dict:
             c["resources"]["requests"] = {"cpu": "10m", "memory": "16Mi"}
     if objecto["kind"] == "Deployment" and objecto["metadata"]["name"] == gerar.DNS:
         objecto["spec"]["replicas"] = 1
-    if objecto["kind"] == "PersistentVolumeClaim":
-        objecto["spec"]["storageClassName"] = ""
-        objecto["spec"]["volumeName"] = objecto["metadata"]["name"]
     return objecto
-
-
-def volume_do_no(nome: str, tamanho: str) -> dict:
-    return {
-        "apiVersion": "v1", "kind": "PersistentVolume", "metadata": {"name": nome},
-        "spec": {
-            "accessModes": ["ReadWriteOnce"], "capacity": {"storage": tamanho},
-            "hostPath": {"path": f"{DENTRO}/volumes/{nome}", "type": "Directory"},
-            "persistentVolumeReclaimPolicy": "Retain",
-        },
-    }
 
 
 class ClusterDoEnsaio(aplicar.Cluster):
@@ -202,14 +226,21 @@ class Medida:
         }
 
     def versoes(self) -> dict[str, str]:
-        """A versao de cada objecto que o `aplicar` escreve: o que nao muda numa segunda corrida."""
+        """O que o `aplicar` escreveu em cada objecto: a hora da ultima escrita dele, e a geracao.
+
+        Nao a `resourceVersion`: o cluster muda-a sozinho depois de criar (a proteccao de um
+        volume, o estado de uma implantacao), e isso nao e o `aplicar` a aplicar nada de novo.
+        Uma aplicacao que nao muda nada nao escreve, e a hora fica.
+        """
         tipos = "deployments,services,configmaps,secrets,networkpolicies,persistentvolumeclaims,serviceaccounts"
-        return {
-            f"{o['kind']}/{o['metadata']['name']}": (
-                str(o["metadata"].get("generation")) if o["kind"] == "Deployment" else o["metadata"]["resourceVersion"]
-            )
-            for o in self.objecto(tipos)["items"] if not o["metadata"]["name"].startswith("passo-")
-        } | {p: x["metadata"]["uid"] for p, x in self.pods().items()}
+        resultado = {}
+        for o in self.objecto(tipos)["items"]:
+            meta = o["metadata"]
+            if meta["name"].startswith("passo-"):
+                continue
+            horas = [m.get("time") for m in meta.get("managedFields", []) if m.get("manager") == aplicar.GESTOR]
+            resultado[f"{o['kind']}/{meta['name']}"] = f"{max(horas, default='-')} {meta.get('generation', '-')}"
+        return resultado | {p: x["metadata"]["uid"] for p, x in self.pods().items()}
 
     def dentro(self, servico: str, *comando: str) -> tuple[int, str]:
         r = self.cluster.correr("exec", f"deployment/{servico}", "--", *comando)
@@ -385,20 +416,18 @@ def main() -> int:
 def _correr(opcoes: argparse.Namespace, pasta: Path) -> int:
     kubeconfig = levantar(opcoes.artefactos, pasta)
     servicos = fonte.ler(RAIZ)
-    de_terceiros = {s.imagem for n, s in servicos.items() if n in (*PARTE, "chatwoot") and s.imagem} | {gerar.DNS_IMAGEM}
-    importar([PAUSA])
-    k3s("ctr", "-n", "k8s.io", "images", "tag", "--force", "kam272.local/kam272-pausa:ensaio", f"docker.io/library/{PAUSA}")
+    de_terceiros = {s.imagem for n, s in servicos.items() if n in (*PARTE, "chatwoot") and s.imagem}
     nomes = importar([*de_terceiros, *PROPRIAS.values()])
     todas = {s.dockerfile for s in servicos.values() if s.dockerfile} | {aplicar.DB}
     imagens = pasta / "imagens.json"
     nossas = {o: nomes[PROPRIAS.get(o, PROPRIAS[aplicar.DB])] for o in todas}
     imagens.write_text(json.dumps(nossas), encoding="utf-8")
     cluster = ClusterDoEnsaio(kubeconfig, "default", 600)
-    for nome, tamanho in gerar.VOLUMES.items():
-        docker("exec", CONTENTOR, "sh", "-c", f"mkdir -p {DENTRO}/volumes/{nome} && chmod 0777 {DENTRO}/volumes/{nome}")
-        aplicar.Cluster.aplicar(cluster, [volume_do_no(nome, tamanho)])
     env, estragado = ambiente(pasta)
     medida = Medida(cluster, env, imagens)
+    medida.relatorio["o resolvedor, no k3s"] = {
+        "fixado": gerar.DNS_IMAGEM.partition("@")[2], "o que o k3s traz": imagem_do_k3s(gerar.DNS_IMAGEM),
+    }
     # O que a instalacao escreve (KAM-271): sem isto, o `aplicar` recusa.
     sem_identidade = medida.preparar_recusado()
     k3s("kubectl", "-n", "kube-system", "create", "configmap", aplicar.IDENTIDADE, "--from-literal=ambiente=staging")
