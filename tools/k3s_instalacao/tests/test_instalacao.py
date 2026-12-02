@@ -311,7 +311,7 @@ class TestOQueOGuiaoEscreve(unittest.TestCase):
             "node-name: no", "node-ip: IPP", "advertise-address: IPP", "bind-address: IPP", "tls-san:", "  - IPP",
             "  - IPQ", "flannel-iface: priv", "flannel-backend: wireguard-native", "token-file: /j/token",
             'write-kubeconfig-mode: "0600"', "secrets-encryption: true", "disable:", "  - traefik", "  - servicelb",
-            "  - metrics-server", "  - local-storage",
+            "  - metrics-server", "  - local-storage", "  - gateway-api-crd", "  - runtimes",
         ]
         self.assertEqual(self.correr("config_k3s").splitlines(), [*comum, "cluster-init: true"])
         self.assertEqual(

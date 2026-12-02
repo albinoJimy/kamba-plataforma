@@ -115,7 +115,10 @@ python infra/k3s/instalacao/ensaio/ensaio.py volumes  # um só
 Precisa de Docker com cerca de 3 GiB livres. Só toca no que tem o prefixo `kam271-`, e o `kubectl` é sempre o de
 dentro do nó. A saída da corrida está em [`../../../docs/evidencia/KAM-271.md`](../../../docs/evidencia/KAM-271.md).
 
-Não prova os servidores verdadeiros, o domínio, uma cadeia de certificado pública nem um varrimento de portas vindo
+Aos nós do ensaio, e só a eles, desliga-se o `fsync` do etcd: o disco partilhado do Docker demora mais de 1 s por
+escrita e o etcd perdia o líder. Os servidores precisam de disco próprio e rápido.
+
+Não prova os servidores verdadeiros, o disco deles, o domínio, uma cadeia de certificado pública nem um varrimento de portas vindo
 da Internet. Esses critérios esperam pelos servidores do fundador.
 
 ## Controlo de versões

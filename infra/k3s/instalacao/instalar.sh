@@ -335,6 +335,8 @@ disable:
   - servicelb
   - metrics-server
   - local-storage
+  - gateway-api-crd
+  - runtimes
 FIM
   if [ "$PAPEL" = primeiro ]; then
     echo "cluster-init: true"
@@ -393,20 +395,24 @@ fi
 ligar k3s.service
 if [ -e $REINICIO ]; then
   systemctl daemon-reload
-  systemctl restart k3s.service
-  rm -f $REINICIO
+  # Um arranque que falha volta a tentar-se sozinho (`Restart=always`): o primeiro pode
+  # estar ocupado. Quem decide se ficou pronto e a espera abaixo, e a marca so se apaga
+  # depois dela.
+  systemctl restart k3s.service || echo "o k3s ainda nao arrancou: espero por ele"
   mudou "k3s reiniciado"
 elif ! systemctl is-active --quiet k3s.service; then
-  systemctl start k3s.service
+  systemctl start k3s.service || echo "o k3s ainda nao arrancou: espero por ele"
   mudou "k3s arrancado"
 fi
 
 no() { k3s kubectl "$1" node "$(c KAMBA_NO_NOME)" "${@:2}"; }
-for volta in $(seq 1 100); do
-  if [ "$(no get -o 'jsonpath={.status.conditions[?(@.type=="Ready")].status}' 2> /dev/null)" = True ]; then break; fi
-  [ "$volta" != 100 ] || falhar "o no nao ficou pronto em 5 minutos: journalctl -u k3s"
+for volta in $(seq 1 200); do
+  if systemctl is-active --quiet k3s.service && [ "$(no get -o 'jsonpath={.status.conditions[?(@.type=="Ready")].status}' 2> /dev/null)" = True ]; then break; fi
+  [ "$volta" != 200 ] || falhar "o no nao ficou pronto em 10 minutos: journalctl -u k3s"
   sleep 3
 done
+
+rm -f $REINICIO
 
 # As etiquetas por aqui, e nao no `config.yaml`: la so contam no registo do no.
 etiqueta() { # <nome> <valor>

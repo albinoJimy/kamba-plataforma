@@ -143,6 +143,17 @@ def criar_no(nome: str) -> None:
     )
     docker("cp", f"{INSTALACAO}/.", f"{nome}:/instalacao")
     no(nome, "sh", "-c", "mkdir -p /etc/kamba; echo KAMBA_ENV=staging > /etc/kamba/ambiente")
+    # So do ensaio: nesta maquina um `fdatasync` demora mais de 1 s e o processador e
+    # partilhado, e o k3s reinicia-se por perder a lideranca. A instalacao nao leva isto.
+    lideranca = ["leader-elect-lease-duration=120s", "leader-elect-renew-deadline=100s", "leader-elect-retry-period=10s"]
+    folga = {
+        "etcd-arg": ["unsafe-no-fsync=true", "heartbeat-interval=500", "election-timeout=5000"],
+        "kube-controller-manager-arg": lideranca,
+        "kube-scheduler-arg": lideranca,
+        "kube-cloud-controller-manager-arg": lideranca,
+    }
+    no(nome, "mkdir", "-p", "/etc/rancher/k3s/config.yaml.d")
+    no(nome, "sh", "-c", "cat > /etc/rancher/k3s/config.yaml.d/ensaio.yaml", entrada=json.dumps(folga))
     esperar(f"systemd de pe em {nome}", lambda: no(nome, "systemctl", "is-system-running", falha=False)
             in ("running", "degraded"), 60)
 
