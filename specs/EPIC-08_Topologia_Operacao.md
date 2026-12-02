@@ -4577,7 +4577,7 @@ O endereço, o nome público e o acesso não se escrevem; as saídas estão em `
 | # | Linha | Estado | Evidência | Credor |
 |---|---|---|---|---|
 | 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **parcial** | Seis dos sete; o 2 espera as chaves | chaves do fundador |
-| 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | Os valores nascem no nó e não saem: o guião imprime nomes e contagens, e os moldes versionados não levam valores (`TestClassificacao`, `TestGuiao`) | — |
+| 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | Os valores nascem no nó, e o guião imprime só nomes e contagens; os moldes versionados não levam valores (`TestClassificacao`, `TestGuiao`). De fora do nó só se lê o ConfigMap dos nomes: a revisão adversarial encontrou duas leituras que traziam o Secret inteiro à memória do `kubectl` local, corrigidas, e o `Falso` reprova qualquer pedido de Secret. Anexo §7 | — |
 | 3 | Nenhum domínio, endereço, nó, porta exposta nem identificador | **satisfeito** | O destino do `ssh`, o país e o *commit* passam no comando e não se versionam; o anexo diz de quem é cada coisa em vez de a nomear | — |
 
 #### Decisões técnicas, reversíveis
@@ -4594,6 +4594,8 @@ O endereço, o nome público e o acesso não se escrevem; as saídas estão em `
 - **A API recusa dois itens com o mesmo caminho**: o `bootstrap` pedia o `POSTGRES_PASSWORD` duas vezes.
 - **As regras de rede chegam a um Pod novo depois de ele arrancar**: um passo perdia a corrida para a base.
 - **O comando de imagens do KAM-271 falhava em Python 3.13**; corrigido no #305.
+- **Ler um Secret de fora traz os valores**, porque a API devolve o objecto inteiro: a confirmação e a medição
+  passaram a ler um ConfigMap só com os nomes e uma versão, que também reinicia os serviços quando um valor muda.
 
 ### Handoff para Claude Code
 
