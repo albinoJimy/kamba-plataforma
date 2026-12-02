@@ -22,6 +22,7 @@
 | `compose/postgres/initdb/` | Bases e extensões do arranque local (sem tabelas) | KAM-001 |
 | `k3s/staging/` | O ambiente de validação num k3s (ADR-L013): os `manifestos/`, o `envoy.yaml` e o `Caddyfile`, **gerados** do `compose/docker-compose.staging.yml`; a `lista.yaml` do que não entra e do que corre por ligar; e a `saidas.yaml`, a lista de saídas dele. Gera-os, confere-os e aplica-os o `../tools/k3s_staging/` (§1.3) | KAM-272 |
 | `egress/` | As saídas declaradas por serviço (`por_omissao: negar`) | KAM-067 |
+| [`k3s/instalacao/`](k3s/instalacao/) | A instalação do k3s de `staging`, e só de `staging` (ADR-L013): registo de imagens, entrada, TLS e discos. **Nenhum servidor a correu ainda** | KAM-271 |
 
 A ferramenta está fixada em
 [`../docs/adr/ADR-L007-ferramenta-de-iac.md`](../docs/adr/ADR-L007-ferramenta-de-iac.md):
