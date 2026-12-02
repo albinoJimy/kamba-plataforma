@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.51 |
+| Versão | 1.52 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -4009,13 +4009,13 @@ Que a pilha de `staging` arranque inteira com um ambiente de ensaio, e que a bor
 
 ### Critérios de Aceitação
 
-- [ ] **A pilha de `staging` fica verde:** com volumes limpos e variáveis de ensaio, o *compose* de `staging` sai com 0 e sem reinícios ao fim de 5 minutos, com o perfil `sto-proprio` e o *bucket* criado, e sem o `staging-obs`. O comando e a saída ficam registados.
-- [ ] **O passo da base está escrito** para `staging`: o `../db/bootstrap.py`, o Alembic e a preparação do Chatwoot (`db:chatwoot_prepare`), com a ordem e o que acontece se um falhar. Corre-se duas vezes, e a segunda não muda nada.
-- [ ] **O `gwy` e o `agr` recebem o que o arranque exige**, pelo *compose* e por variáveis sem valor por omissão. Um ensaio compara o que o *compose* dá com o que o serviço exige no arranque, e um canário tira uma variável.
-- [ ] **O `onboarding-web` responde** na rota que o dono abre, medida com `curl` através da borda, com o código e o destino registados.
-- [ ] **A borda de `staging` encaminha o prefixo certo** do `/onboarding/*`, num `Caddyfile` próprio de `staging` (o `../infra/compose/caddy/Caddyfile` é montado pelo *compose* de prod e não muda). O que o serviço serve e a borda não encaminha fica numa lista fechada com a razão, e um ensaio compara as duas.
-- [ ] **Nada é contornado:** o `NODE_ENV` continua `production`, e nenhuma regra de arranque que hoje recusa deixa de recusar.
-- [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
+- [x] **A pilha de `staging` fica verde:** com volumes limpos e variáveis de ensaio, o *compose* de `staging` sai com 0 e sem reinícios ao fim de 5 minutos, com o perfil `sto-proprio` e o *bucket* criado, e sem o `staging-obs`. O comando e a saída ficam registados.
+- [x] **O passo da base está escrito** para `staging`: o `../db/bootstrap.py`, o Alembic e a preparação do Chatwoot (`db:chatwoot_prepare`), com a ordem e o que acontece se um falhar. Corre-se duas vezes, e a segunda não muda nada.
+- [x] **O `gwy` e o `agr` recebem o que o arranque exige**, pelo *compose* e por variáveis sem valor por omissão. Um ensaio compara o que o *compose* dá com o que o serviço exige no arranque, e um canário tira uma variável.
+- [x] **O `onboarding-web` responde** na rota que o dono abre, medida com `curl` através da borda, com o código e o destino registados.
+- [x] **A borda de `staging` encaminha o prefixo certo** do `/onboarding/*`, num `Caddyfile` próprio de `staging` (o `../infra/compose/caddy/Caddyfile` é montado pelo *compose* de prod e não muda). O que o serviço serve e a borda não encaminha fica numa lista fechada com a razão, e um ensaio compara as duas.
+- [x] **Nada é contornado:** o `NODE_ENV` continua `production`, e nenhuma regra de arranque que hoje recusa deixa de recusar.
+- [x] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
 
 ### Detalhes Técnicos
 
@@ -4032,9 +4032,49 @@ Que a pilha de `staging` arranque inteira com um ambiente de ensaio, e que a bor
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Verificação dos Critérios de Aceitação
+
+Dez caixas (7 critérios e 3 linhas de DoD): **dez marcadas**. Medido no ramo `feature/KAM-273-staging-arranca` sobre a base `f9c789c7`, com o KAM-282 e o KAM-283 integrados, a 2026-12-01, em Windows com o Docker Desktop. A pilha correu com o projecto `kam273`, de volumes limpos, e desceu com `down -v`.
+
+Dois instrumentos. O `python db/ensaio_pilha_staging.py` precisa da pilha e não corre no CI; o `../tools/compose_prod/tests/test_staging.py` corre no *gate* 4 (36 ensaios). As saídas estão em `../docs/evidencia/KAM-273.md`, que leva códigos, nomes e contagens, e nenhum valor.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | A pilha de `staging` fica verde | **satisfeito** | `docker compose … --profile sto-proprio up -d --wait` sai com **0** duas vezes, de volumes limpos (zero volumes do projecto antes); 300 s depois, 30 contentores `healthy`, **0 reinícios**, nenhum serviço do *compose* sem contentor, o `langfuse` de fora e o *bucket* criado. Anexo §3.1 | — |
+| 2 | O passo da base está escrito | **satisfeito** | O `../db/preparar_staging.py` corre os cinco passos pela ordem, e o primeiro que falha pára tudo com 1: medido com cada um a falhar (anexo §3.2). Corrido duas vezes, o esquema, o conteúdo, o acesso, os papéis, as revisões e os *buckets* ficam iguais. **Leitura da letra, decidida pelo fundador:** o `../db/bootstrap.py` redefine sempre as onze palavras-passe que cria, com a mesma senha e outro sal SCRAM, e isso conta como «não muda nada». O ensaio compara os verificadores e só aceita essa diferença, pelo nome | — |
+| 3 | O `gwy` e o `agr` recebem o que o arranque exige | **satisfeito** | `TestArranque`: o exigido lê-se do `server.ts` e do `__main__.py` (4 e 16 variáveis), cada segredo é a própria variável com `:?`, e o canário tira cada uma e dá-lhe omissão. Na pilha: o controlo fica `healthy`, e com cada variável vazia o processo sai com 1 (`gwy`) e com 2, 4 ou 6 (`agr`). Anexo §3.3 | — |
+| 4 | O `onboarding-web` responde | **satisfeito** | Pela borda, com um convite assinado: `GET /onboarding/entrar` e `GET /entrar` dão **200** e quem responde é o `onboarding-web` (parado, dá 502). As 58 chamadas às rotas do dono chegam-lhe todas, nenhuma 404. Anexo §3.4 | — |
+| 5 | A borda de `staging` encaminha o prefixo certo | **satisfeito** | O `../infra/compose/staging/Caddyfile`, com as rotas por nome e o prefixo cortado. `TestBorda` compara-o com as rotas que os serviços declaram: uma rota nova sem linha avermelha, uma forma que o leitor não conhece levanta, e o que fica de fora está numa lista fechada com a razão. Na pilha, 55 pedidos ao que fica de fora dão 404 da borda | — |
+| 6 | Nada é contornado | **satisfeito** | `NODE_ENV=production` em todos os serviços Node (`test_nenhum_servico_node_sai_de_production`); nenhuma linha de código de serviço muda, só um comentário. As sondas mudam o `start_period`, e não o que verificam | — |
+| 7 | Nada muda em `prod` | **satisfeito** | O `git diff --name-only` do critério sai vazio | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição registados | **satisfeito** | Os sete acima, com as medições no anexo | — |
+| 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | `python -m scan_secrets --root .. tree`: limpo. Os valores geram-se em cada execução, e o convite e a assinatura também | — |
+| 3 | Nenhum domínio, endereço, nó, porta exposta nem identificador | **satisfeito** | Os ficheiros levam nomes de serviço da pilha; a borda do ensaio sai em `127.0.0.1` | — |
+
+#### O que a medição encontrou
+
+- **O Chatwoot não arrancava em `staging`**, e nada o dizia: o `tmpfs` da `/app/tmp` nasce do root, e o Rails saía em ciclo (8 reinícios em dez minutos). Passa a ser do utilizador da imagem.
+- **Com 20 s de `start_period`, o `up --wait` desistia** de serviços que já tinham arrancado. Passa a 300 s.
+- **Ninguém criava o papel do Chatwoot** (achado 8 do `../docs/evidencia/KAM-076.md`): em `staging` cria-o o `../db/papel_do_chatwoot.py`.
+- **O `onboarding-web` não montava o painel do dono** em `staging`, e monta-o em `prod`: faltavam o COM interno e o *proxy* de confiança.
+
+#### Decisões técnicas, reversíveis
+
+- **As rotas do dono têm duas portas**, com o prefixo e na raiz, porque as páginas chamam caminhos absolutos. Dar ao serviço um caminho de base era mudar código que `prod` corre.
+- **O guia do ES e a consola da equipa ficam fora da borda**, porque `staging` não os monta. Um ensaio avermelha se o *compose* passar a dar as quatro variáveis do guia.
+- **O Chatwoot fica com `/app/*`**, como em `prod`: as outras rotas dele pedem um nome próprio na entrada (KAM-271).
+- **O passo da base é um guião e não um serviço do *compose***, para a pilha ter os serviços de `prod` e nenhum a mais. O KAM-272 leva os mesmos comandos para um passo único do cluster.
+
+A revisão adversarial (uma, independente) levantou 17 achados e matou 6 hipóteses: 14 confirmados e 3 plausíveis. Doze dos confirmados e os três plausíveis estão corrigidos aqui; o da letra do critério 2 é o que o fundador decidiu, e o que faltava era este anexo.
 
 ### Handoff para Claude Code
 
@@ -4358,4 +4398,5 @@ Testes: três corridas, a corrida inválida e o varrimento da evidência.
 | 1.48 | Novembro 2026 | **KAM-269 entregue.** O alvo `uso` do inventário de segredos sai com 0 na árvore real e continua a morder: a regra distingue o contrato de evento, o prefixo da instância e o dicionário, cada pedido de uma linha verifica-se por si, e trinta e quatro pedidos por constante, por referência da base ou por duplo levam a marca com a razão. As dez caixas marcadas com evidência. **Fecham a caixa 8 e a linha 1 do DoD do KAM-264.** Nenhum *gate* muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.49 | Dezembro 2026 | **KAM-270, KAM-271, KAM-272, KAM-273, KAM-276, KAM-280, KAM-281** acrescentados: a primeira onda do ambiente real, por decisão do fundador de 2026-12-01 (`staging` em k3s, sem simuladores). Não são entregues no mesmo PR. O `Bloqueia` do KAM-076 e do KAM-266 ganha a aresta recíproca. O KAM-267 e o KAM-268 ganham a nota de que estão parados. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.50 | Dezembro 2026 | **KAM-270 entregue**, com as caixas marcadas com evidência; das sete linhas obrigatórias, quatro foram aceites em bloco, e o fundador confirmou que basta. O `../docs/adr/ADR-L013-ambiente-de-validacao.md`, proposto, tem a lista fechada dos desvios do ambiente de validação, o que não se afrouxa, as peças da compra e as decisões do fundador de 2026-12-01. Por decisão reversível da coordenação, o KAM-272 ganha o critério do `git diff`, o KAM-276 a dependência do KAM-275, e o KAM-281 a frase do apagamento; os ensaios do §4.2 do ADR passam a critério no KAM-271 e no KAM-272. Só documentos. | Equipa KAMBÁ |
-| 1.51 | Dezembro 2026 | **KAM-277 (EPIC-05):** os blocos do KAM-276 e do KAM-281 ganham o que o fundador decidiu a 2026-12-01 e os achados que lhes cabem (o tecto manual e o `payment.failed` sem consumidor). O **KAM-280** deixa de agendar a expiração das reservas e fica com o prazo do dono, por decisão do fundador da mesma data. Nenhuma caixa muda. | Equipa KAMBÁ |
+| 1.51 | Dezembro 2026 | **KAM-273 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **10 caixas, as 10 marcadas**; a letra do critério 2 leu-a o fundador: a mesma senha com outro sal SCRAM não é mudança. A pilha de `staging` sai com 0 duas vezes, de volumes limpos, sem reinícios ao fim de 5 minutos; o `gwy` e o `agr` recebem o que o arranque exige; a borda tem um `Caddyfile` próprio, comparado por ensaio com as rotas que os serviços declaram; e o passo da base é o `../db/preparar_staging.py`. Medido em `../docs/evidencia/KAM-273.md`. Nada muda em `prod`. | Equipa KAMBÁ |
+| 1.52 | Dezembro 2026 | **KAM-277 (EPIC-05):** os blocos do KAM-276 e do KAM-281 ganham o que o fundador decidiu a 2026-12-01 e os achados que lhes cabem (o tecto manual e o `payment.failed` sem consumidor). O **KAM-280** deixa de agendar a expiração das reservas e fica com o prazo do dono, por decisão do fundador da mesma data. Nenhuma caixa muda. | Equipa KAMBÁ |

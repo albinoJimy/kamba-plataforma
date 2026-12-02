@@ -2456,8 +2456,8 @@ Que o fundador receba opções para decidir a forma, antes de haver código, e q
 Escritas a 2026-12-01 sobre a `publico/main` em `b4a559e3`, para o fundador decidir, e entregues à
 coordenação antes de haver resposta. As respostas estão em «Decisões do fundador», abaixo. Nada correu
 contra uma base nem contra a *sandbox*: são medições por leitura. As linhas citadas são as dessa ponta. Entre ela e a `f9c789c7`, base deste ramo, nada mudou em `services`,
-`packages`, `libs`, `db`, `contratos`, `registry` nem `docs/tecnica`. A integração da `0b47a606` trouxe o
-KAM-282, o KAM-283 e o KAM-270, e nenhum dos ficheiros de código que mudaram é citado aqui.
+`packages`, `libs`, `db`, `contratos`, `registry` nem `docs/tecnica`. A integração da `6f66b274` trouxe o
+KAM-282, o KAM-283, o KAM-270, o KAM-273 e o KAM-274, e nenhum dos ficheiros de código que mudaram é citado aqui.
 
 | Nome curto | Onde está |
 |---|---|
@@ -2798,7 +2798,7 @@ pagamentos sabe que o dono confirmou fica por decidir, com a 8.
 ### Verificação dos Critérios de Aceitação
 
 Oito caixas (5 critérios e 3 linhas de DoD), **oito marcadas**. Medido no ramo `feature/KAM-277-pagamento-proxypay`
-sobre a base `f9c789c7`, a 2026-12-01, e outra vez depois de integrar a `0b47a606`. É um *spike* que desenha e não implementa.
+sobre a base `f9c789c7`, a 2026-12-01, e outra vez depois de integrar a `6f66b274`. É um *spike* que desenha e não implementa.
 
 | # | Critério | Estado | Evidência | Credor |
 |---|---|---|---|---|
@@ -2806,7 +2806,7 @@ sobre a base `f9c789c7`, a 2026-12-01, e outra vez depois de integrar a `0b47a60
 | 2 | O ProxyPay medido, com ficheiro e linha | **satisfeito** | «O que o ProxyPay faz, medido»: a ordem das chamadas, as seis falhas a meio (as duas do critério e quatro vizinhas), a expiração, a repetição do *callback* e o pagamento tardio. Por leitura; a *sandbox* não se tocou | **KAM-278** (a *sandbox*) |
 | 3 | As cinco versões do canon numa tabela e o que a decisão obriga a emendar | **satisfeito** | «As cinco versões do canon», com secção e linha, e a tabela «O que as recomendadas obrigam a emendar». O fundador autorizou as emendas dessa lista, e depois as três do `03` | — |
 | 4 | Nenhuma opção escolhida por este ticket; a resposta na secção «Decisões do fundador» | **satisfeito** | As nove linhas das perguntas, de 2026-12-01, e as duas da segunda resposta. O texto que foi ao fundador recomendava e não escolhia, e chegou-lhe pela coordenação | — |
-| 5 | Sem código; linters verdes | **satisfeito** | `git diff --name-only refs/remotes/publico/main` só lista `docs/` e `specs/`. O piso do `lint_bloco` fica em 105: mediram-se **211** emparelhados na árvore da integração, e `211 // 2` são 105. Os linters de documentação saem com 0 | — |
+| 5 | Sem código; linters verdes | **satisfeito** | `git diff --name-only refs/remotes/publico/main` só lista `docs/`, `specs/` e a nota do piso no `tools/lint_bloco/lint.py`. O piso do `lint_bloco` fica em 106: mediram-se **213** emparelhados na árvore da integração, e `213 // 2` são 106. Os linters de documentação saem com 0 | — |
 
 #### Definition of Done
 
