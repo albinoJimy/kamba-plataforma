@@ -12829,7 +12829,6 @@ entradas:
     nomes_nota:
       - "charge.issued"
       - "createOrder"
-      - "payment.reference_issued"
       - "confirmada_at"
       - "ativa"
       - "MINUTOS_PARA_RETOMAR"
@@ -13201,7 +13200,6 @@ entradas:
       - "consumer"
       - "events_consumed"
       - "events_dlq"
-      - "payment.reference_issued"
       - "filasDe"
       - "evt_subscricoes"
       - "staging"

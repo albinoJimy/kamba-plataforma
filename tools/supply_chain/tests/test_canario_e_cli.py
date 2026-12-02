@@ -142,7 +142,11 @@ class TestRepositorioReal(unittest.TestCase):
         # em *staging* e em producao as migracoes correm fora da pilha.
         #
         # **KAM-265: de 74 para 75.** O `graph-falso`, **+1 so em desenvolvimento**.
-        self.assertEqual(resumo["servicos"], 75)
+        #
+        # **KAM-279: de 75 para 76.** O `com-pagamentos` (imagem do COM, o
+        # consumidor dos eventos de pagamento), **+1 so em *staging***: em
+        # desenvolvimento e em producao nao entra nesta onda.
+        self.assertEqual(resumo["servicos"], 76)
 
         _, resumo = egress.verificar(ROOT)
         # Idem: as quatro listas de saidas sao **vazias** com `por_omissao:
@@ -188,7 +192,10 @@ class TestRepositorioReal(unittest.TestCase):
         # **KAM-271: de 33 para 34.** A imagem do no do ensaio da instalacao do k3s
         # (`infra/k3s/instalacao/ensaio/egress.yaml`), com `destinos: []`: nao e
         # servico de ambiente nenhum.
-        self.assertEqual(resumo["servicos"], 34)
+        # **KAM-279: de 34 para 35.** O servico `com-pagamentos`
+        # (`infra/egress/`), com `destinos: []`: consome da fila e escreve na
+        # base, os dois em `data`.
+        self.assertEqual(resumo["servicos"], 35)
         # **E os destinos de 3 para 8**, que e a conta que importa ler devagar:
         # os 3 do `litellm` continuam, o `gwy` passa a declarar
         # `graph.facebook.com` (ADR-001 faz dele o unico servico que fala com a
