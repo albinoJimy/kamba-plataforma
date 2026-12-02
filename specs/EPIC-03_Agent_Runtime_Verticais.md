@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.34 |
+| Versão | 1.35 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -6036,6 +6036,13 @@ Que o cliente receba no WhatsApp a referência da cobrança da encomenda dele e,
 
 - **Componentes:** AGR e o COM só onde a leitura do contacto obrigar.
 - **Esquema:** nenhum sem vaga de migração.
+- **O que o KAM-277 decidiu** (fundador, 2026-12-01, 7A): o AGR consome o `payment.reference_issued` como aviso, e a
+  entidade, a referência, o valor, o prazo e o contacto leem-se no COM, por uma rota interna nova, com proveniência. O
+  contrato não muda. Pede uma revisão de dados com a subscrição; em `prod` ela não dispara, porque nada emite o evento.
+- **O COM e o AGR leem o mesmo evento em filas independentes.** O AGR lê o estado da encomenda no COM e adia se ela ainda
+  não estiver em `aguarda_pagamento`, para não mandar a referência de uma encomenda que não transitou.
+- **O aviso de «paga»** sai hoje do `payment.confirmed`, que desde a revisão `0051` (`:361-362`) também sai num pagamento
+  em duplicado. O `order.paid` sai uma só vez por encomenda, e é ele que cumpre o «um só aviso».
 - **O LLM não escreve nada disto:** é a proveniência e o *renderer* determinístico.
 - **Fora do âmbito:** lembretes de pagamento, o recibo e os avisos de entrega.
 
@@ -6132,4 +6139,5 @@ Testes: a referência, a repetição e o contacto.
 | 1.31 | Dezembro 2026 | **KAM-275, KAM-283, KAM-284** acrescentados: a primeira onda do ambiente real, por decisão do fundador de 2026-12-01 (`staging` em k3s, sem simuladores). Não são entregues no mesmo PR. O `Bloqueia` do KAM-030 e do KAM-031 ganha a aresta recíproca. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.32 | Dezembro 2026 | **KAM-283 entregue**: o bloco ganha a «Verificação dos Critérios de Aceitação», com as **dez** caixas marcadas. O `cart` sai do `estado_inicial`, e o botão do carrinho do turno anterior cria a encomenda. O achado da compra do KAM-040 fica corrigido e o ensaio dele trocado. Quatro achados fora do âmbito, com credor na coordenação. | Equipa KAMBÁ |
 | 1.33 | Dezembro 2026 | **KAM-270:** o `Bloqueia` do KAM-275 ganha o **KAM-276**, recíproco da dependência nova dele, e o bloco do KAM-275 ganha o ensaio do §4.2 do ADR-L013 como critério (decisões reversíveis da coordenação). Nenhuma caixa muda de estado. | Equipa KAMBÁ |
-| 1.34 | Dezembro 2026 | **KAM-275, entrega parcial**: o bloco ganha a «Verificação dos Critérios de Aceitação», com **oito** das doze caixas marcadas. `staging` tem o trio do LLM em `llm/staging/`, com o modelo e o tecto que o fundador decidiu a 2026-12-02 (Anthropic `claude-haiku-5-5`, 5 USD por mês), uma chave de fornecedor e a excepção do destino ligada; o tecto medido sem gastar. O *screening* real espera pelas chaves e pelo cluster, e a saída para o cofre pelo cluster; a letra do critério 5 volta a quem a escreveu. | Equipa KAMBÁ |
+| 1.34 | Dezembro 2026 | **KAM-277 (EPIC-05):** o bloco do KAM-284 ganha a forma que o fundador decidiu a 2026-12-01 (7A) e o achado do `payment.confirmed` repetido. Nenhuma caixa muda. | Equipa KAMBÁ |
+| 1.35 | Dezembro 2026 | **KAM-275, entrega parcial**: o bloco ganha a «Verificação dos Critérios de Aceitação», com **oito** das doze caixas marcadas. `staging` tem o trio do LLM em `llm/staging/`, com o modelo e o tecto que o fundador decidiu a 2026-12-02 (Anthropic `claude-haiku-5-5`, 5 USD por mês), uma chave de fornecedor e a excepção do destino ligada; o tecto medido sem gastar. O *screening* real espera pelas chaves e pelo cluster, e a saída para o cofre pelo cluster; a letra do critério 5 volta a quem a escreveu. | Equipa KAMBÁ |

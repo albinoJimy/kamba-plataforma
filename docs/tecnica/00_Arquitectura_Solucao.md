@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Arquitectura de Solução — Documento de Arquitectura de Solução |
-| Versão | 1.7 |
+| Versão | 1.8 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../exploracao/13-big-picture-ecossistema.md`, `../exploracao/14-tese-minima-e-plano-de-validacao.md` |
@@ -309,10 +309,15 @@ sequenceDiagram
     C->>A: confirma compra
     A->>T: criar pedido (idempotency key)
     T->>K: cria encomenda e reserva stock
-    T->>P: cria cobranca
+    K->>B: order.created (outbox)
+    B->>P: order.created
     P->>F: emite referencia
     F-->>P: referencia
-    P-->>A: referencia
+    P->>B: payment.reference_issued (outbox)
+    B->>K: passa a aguarda pagamento
+    B->>A: payment.reference_issued (aviso)
+    A->>K: le a cobranca
+    K-->>A: entidade, referencia, valor e prazo
     A-->>C: referencia e prazo
     C->>F: paga (ATM ou Express)
     F->>G: callback assinado
@@ -527,3 +532,4 @@ Não se salta K1→K3: sem isolamento testado e pagamento autenticado, escalar �
 | 1.5 | Novembro 2026 | KAM-230: a célula do **ADR-008** no §8 passa a dizer que cada transferência tem a finalidade do tratamento, consultada pelo *gate* de destino, e que as condições de um orçamento têm finalidade própria (`classificacao_de_condicoes`), por decisão do fundador a 2026-11-20 (opção B do bloco do KAM-228). | Equipa KAMBÁ |
 | 1.6 | Novembro 2026 | KAM-121: a célula do **ADR-008** no §8 acrescenta a `classificacao_de_conteudo`, a finalidade dos temas e das legendas do módulo `social`, pelo precedente da opção B do KAM-228 e pela decisão do fundador de 2026-11-21. | Equipa KAMBÁ |
 | 1.7 | Novembro 2026 | KAM-122: a célula do **ADR-008** no §8 acrescenta a `geracao_de_imagem`, a finalidade do fundo gerado das artes do módulo `social`, distinta da `imagem` da Foto AI (KAM-120): gerar uma cena de raiz é outro tratamento, e um destino autorizado para melhorar a foto do produto não o cobre. Decisão do fundador de 2026-11-21, opção A da D3 do bloco do KAM-122. | Equipa KAMBÁ |
+| 1.8 | Dezembro 2026 | KAM-277: §7 — quem pede a cobrança é o serviço de pagamentos, ao ler o `order.created`, e não a TLS; o `payment.reference_issued` passa a encomenda a `aguarda_pagamento` e acorda o AGR, que lê os números no COM. Decisão do fundador de 2026-12-01, no bloco do KAM-277 (EPIC-05), 1A e 7A. | Equipa KAMBÁ |
