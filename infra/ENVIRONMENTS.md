@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Documento | Infraestrutura — matriz de ambientes `dev` / `staging` / `prod` |
-| Versão | 1.3 |
+| Versão | 1.4 |
 | Data | Dezembro de 2026 |
 | Classificação | Documento de Referência — Interno; **verificado por máquina** |
 | Ticket | KAM-075 (EPIC-08) |
@@ -220,8 +220,9 @@ python -m kamba_core.destinos.linha_de_validacao --loja <uuid> \
 Os dois booleanos são o que o fornecedor confirmou, mesmo que seja «não». O
 comando audita na mesma transacção, recusa fora de `staging` e sem a marca,
 recusa uma base com outra loja, e retirar tem efeito em 60 s. **As variáveis
-ligam-se nos manifestos de `staging` (KAM-275)**, e em nenhum ficheiro que `prod`
-monte.
+ligam-se no *compose* de `staging`, de onde nascem os manifestos (KAM-275)**, com o
+fornecedor do `llm/staging/aliases.yaml`, e em nenhum ficheiro que `prod` monte: um
+ensaio confere as duas coisas (`tools/compose_prod/tests/test_llm_staging.py`).
 
 ---
 
@@ -259,3 +260,4 @@ verificadas pelo `env_lint` como as outras.
 | 1.1 | Novembro de 2026 | KAM-259: §2.0 nova, o acesso de excepção em `staging` e `prod` pela conta `breakglass` e o portão que escreve `breakglass.open` e `breakglass.close` no `audit_log`. As sete linhas não mudam, e o `acesso.modo` de `staging` continua `equipa`. | Equipa KAMBÁ |
 | 1.2 | Dezembro de 2026 | KAM-270: o §5.1 ganha a excepção de quem testa a compra no ambiente de validação, autorizada pelo fundador a 2026-12-01 (`../docs/adr/ADR-L013-ambiente-de-validacao.md` §4.1). As sete linhas e os *tokens* não mudam, e o `dados.classe` de `staging` continua `synthetic`. | Equipa KAMBÁ |
 | 1.3 | Dezembro de 2026 | KAM-274: §5.2 nova, o destino do LLM em `staging` (linha (h) do ADR-L013): as duas variáveis, a linha da loja e o comando. As sete linhas e os *tokens* não mudam | Equipa KAMBÁ |
+| 1.4 | Dezembro de 2026 | KAM-275: §5.2, as duas variáveis ligam-se no *compose* de `staging`, com o fornecedor dos *aliases* de `staging`. As sete linhas e os *tokens* não mudam | Equipa KAMBÁ |

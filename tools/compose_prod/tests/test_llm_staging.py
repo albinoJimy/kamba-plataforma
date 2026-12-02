@@ -131,6 +131,55 @@ class TestStagingMontaOSeu(unittest.TestCase):
         self.assertNotIn(f"../../{llm_config.STAGING.pasta}:{alvo}:ro", _volumes(noutro, "agr"))
 
 
+#: As duas variaveis da excepcao do destino (KAM-274, `kamba_core.destinos.validacao`).
+VARIAVEIS_DA_EXCEPCAO = ("KAMBA_DADOS_DA_LOJA", "KAMBA_VALIDACAO_DESTINO_LLM")
+
+
+def excepcao_de(compose: str) -> list[str]:
+    """O que separa o `agr` de `staging` da excepcao do KAM-274 para o fornecedor dos aliases."""
+    ambiente = _ambiente(compose, "agr")
+    [fornecedor] = {str(f["fornecedor"]) for f in llm_config.ler(RAIZ, llm_config.STAGING)["fornecedores"]}
+    achados = []
+    if ambiente.get("KAMBA_DADOS_DA_LOJA") != "ficticios":
+        achados.append(f"KAMBA_DADOS_DA_LOJA: {ambiente.get('KAMBA_DADOS_DA_LOJA')!r}")
+    if ambiente.get("KAMBA_VALIDACAO_DESTINO_LLM") != fornecedor:
+        achados.append(f"KAMBA_VALIDACAO_DESTINO_LLM: {ambiente.get('KAMBA_VALIDACAO_DESTINO_LLM')!r} e nao {fornecedor}")
+    return achados
+
+
+def excepcao_em_prod(compose: str) -> list[str]:
+    """As linhas, fora dos comentarios, em que o *compose* de `prod` nomeia uma das duas."""
+    return [
+        linha.strip()
+        for linha in compose.splitlines()
+        if not linha.lstrip().startswith("#") and any(v in linha for v in VARIAVEIS_DA_EXCEPCAO)
+    ]
+
+
+class TestAExcepcaoDoDestino(unittest.TestCase):
+    """A excepcao do KAM-274 liga-se em `staging`, para o fornecedor dos aliases, e nunca em `prod`."""
+
+    def test_staging_liga_a_marca_e_o_fornecedor_dos_aliases(self):
+        self.assertEqual(excepcao_de(STAGING), [])
+
+    def test_prod_nao_nomeia_nenhuma(self):
+        self.assertEqual(excepcao_em_prod(PROD), [])
+
+    def test_canario(self):
+        for velho, novo in (
+            ("      KAMBA_VALIDACAO_DESTINO_LLM: anthropic\n", "      KAMBA_VALIDACAO_DESTINO_LLM: openai\n"),
+            ("      KAMBA_DADOS_DA_LOJA: ficticios\n", "      KAMBA_DADOS_DA_LOJA: reais\n"),
+            ("      KAMBA_DADOS_DA_LOJA: ficticios\n", ""),
+        ):
+            with self.subTest(novo or "sem a marca"):
+                self.assertEqual(STAGING.count(velho), 1)
+                self.assertEqual(len(excepcao_de(STAGING.replace(velho, novo))), 1)
+        config = f"      - ../../{llm_config.PROD.config}:/etc/litellm/config.yaml:ro\n"
+        for linha in ("      KAMBA_DADOS_DA_LOJA: ficticios\n", "      KAMBA_VALIDACAO_DESTINO_LLM: ${X:-}\n"):
+            with self.subTest(linha):
+                self.assertEqual(len(excepcao_em_prod(PROD.replace(config, config + linha))), 1)
+
+
 class TestProdNaoMontaOLlmDeStaging(unittest.TestCase):
     """O criterio 8 do KAM-275 e a recusa que a linha (j) do ADR-L013 pede."""
 

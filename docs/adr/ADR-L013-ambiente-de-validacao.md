@@ -90,7 +90,7 @@ faz. O critério do `git diff` está nos blocos do KAM-270, 271, 272 (posto por 
 | **(g)** | `prod` tem pgBackRest fora do *host*, WAL, PITR e restauro mensal (doc 09 §8, linhas 277 a 283; [`../../infra/backup/cobertura.yaml`](../../infra/backup/cobertura.yaml)) | `staging` não tem backups | Fundador | KAM-271, KAM-281 | **detecta:** mudar o PITR de `prod` de um só lado sai com `pitr-divergente` (§8, M11). Nada em `infra/backup/` muda nesta onda | **A** (em bloco) |
 | **(h)** | Um destino de LLM só se autoriza com `apd_ref`, contrato, retenção zero, não-treino e janela ([`../../db/migrations/versions/0036_destinos_de_transferencia.py`](../../db/migrations/versions/0036_destinos_de_transferencia.py), linhas 324 a 343; [`../../libs/py-core/src/kamba_core/destinos/porta.py`](../../libs/py-core/src/kamba_core/destinos/porta.py)), nos três ambientes | Um destino, para `classificacao_de_catalogo` e mais nenhuma finalidade | Fundador (ADR-008) | KAM-274 | **recusa** (KAM-274): em `prod` a opção ou a marca presentes, com qualquer valor, recusam o arranque do AGR ([`../../libs/py-core/src/kamba_core/destinos/validacao.py`](../../libs/py-core/src/kamba_core/destinos/validacao.py); ensaio em [`../../services/agr/tests/test_arranque_validacao.py`](../../services/agr/tests/test_arranque_validacao.py)) | **Só a finalidade de catálogo** (em bloco). **A forma: A**, a linha `pendente` da loja com a opção e a marca (fundador, 2026-12-01, §5) |
 | **(i)** | Fora de `prod` só entram fotos declaradas sintéticas ([`../../libs/py-core/src/kamba_core/catalogo/pipeline.py`](../../libs/py-core/src/kamba_core/catalogo/pipeline.py), linha 676) | Entrariam fotos que não são sintéticas | Fundador | a segunda onda | **por fazer:** a opção não existe. O KAM-274 não a construiu (fundador, 2026-12-01) | **Fora da primeira onda** (em bloco) |
-| **(j)** | Os *aliases*, os preços e a configuração do LiteLLM são os de `prod`. O *compose* de `staging` pede três chaves de fornecedor (linhas 1136 e 1156 a 1158), e o AGR traz os *aliases* e os preços **dentro da imagem** ([`../../services/agr/Dockerfile`](../../services/agr/Dockerfile), linha 77) | Ficheiros próprios de `staging`, montados com a `KAMBA_LLM_DIR` e sem outra imagem, com um só fornecedor e só os *aliases* da onda. O preço do modelo também é próprio | Fundador (fornecedor e tecto) | KAM-275 | **diff**, e só de dois dos três ficheiros: o `llm/precos.yaml` não está no critério. **por fazer (KAM-275):** um ensaio em que o *compose* de `prod` não monta nenhum dos ficheiros de `staging` | **Sim** (em bloco) |
+| **(j)** | Os *aliases*, os preços e a configuração do LiteLLM são os de `prod`. O *compose* de `staging` pede três chaves de fornecedor (linhas 1136 e 1156 a 1158), e o AGR traz os *aliases* e os preços **dentro da imagem** ([`../../services/agr/Dockerfile`](../../services/agr/Dockerfile), linha 77) | Ficheiros próprios de `staging`, montados com a `KAMBA_LLM_DIR` e sem outra imagem, com um só fornecedor e só os *aliases* da onda. O preço do modelo também é próprio | Fundador (fornecedor e tecto) | KAM-275 | **diff**, e só de dois dos três ficheiros: o `llm/precos.yaml` não está no critério. **detecta (KAM-275):** `TestProdNaoMontaOLlmDeStaging` ([`../../tools/compose_prod/tests/test_llm_staging.py`](../../tools/compose_prod/tests/test_llm_staging.py)), em que o *compose* de `prod` não monta nem nomeia os três ficheiros de `llm/staging/`, com canário; e o gerador recusa um segundo fornecedor em `staging` | **Sim** (em bloco) |
 | **(k)** | *Compose* no Piloto (doc 09 §3.2, linha 128), proposta | k3s de vários nós | Fundador, a 2026-12-01 | KAM-271, KAM-272 | **diff**. **por fazer (KAM-272):** um ensaio em que nada do *compose* de `prod` refere os manifestos | **Decidida** no que toca ao k3s, e a mais nada |
 | **(l)** | A borda é a de `prod` ([`../../infra/compose/caddy/Caddyfile`](../../infra/compose/caddy/Caddyfile)), com TLS do KAM-077 e administração só por VPN (doc 09 §3.2, linha 129) | Uma borda própria, com o prefixo do `/onboarding`, o *callback* do facilitador e TLS do cluster. A administração continua fora da Internet | Fundador | KAM-271, KAM-273, KAM-278 | **diff**. **detecta:** `TestProdNaoRefereStaging` ([`../../tools/compose_prod/tests/test_staging.py`](../../tools/compose_prod/tests/test_staging.py)), em que o *compose* de `prod` não monta nem refere nenhum ficheiro de `staging`, com canário | **Sim** (em bloco) |
 | **(m)** | Não há serviço de pagamentos, e as *flags* dele nascem desligadas | Um serviço só de `staging`, com as *flags* ligadas | Fundador | KAM-278 | **detecta:** um serviço novo no *compose* de `prod` fora do [`../../infra/compose/conjunto-reduzido.yaml`](../../infra/compose/conjunto-reduzido.yaml) sai com `conjunto-servico-nao-declarado` (§8, M10); o KAM-278 acrescenta o ensaio próprio | **Sim** (em bloco) |
@@ -112,7 +112,7 @@ acrescentam e não tiram.
 O perfil `staging-obs` fica fora, como o KAM-272 e o KAM-273 pedem.
 
 O cabeçalho do *compose* de `staging` dizia «as três diferenças face à produção, e só estas», e a linha (v) mostra
-outras. O KAM-273 corrigiu-o: diz sete, e já não diz que são só essas.
+outras. O KAM-273 corrigiu-o: diz sete, e já não diz que são só essas. O KAM-275 acrescentou a oitava, o LLM de `staging`.
 
 ### 4.1 As decisões do fundador, de 2026-12-01
 
@@ -148,7 +148,7 @@ obrigatórias (d) a (g). A confirmação não ratifica este ADR.
 | (d), (g), (o), (p), (s), (t) | Em espera | O procedimento de instalação e o de *deploy* recusam qualquer ambiente que não seja `staging`, com ensaio: KAM-271 e KAM-272 |
 
 Estes ensaios são critério nos blocos do KAM-271, KAM-272, KAM-275 e KAM-278 (decisão reversível da coordenação). O da
-borda (linha (l)) entrou com o KAM-273, que foi o primeiro a criar um ficheiro de `staging`. O KAM-276 já tinha a recusa por ambiente, sem as duas travas.
+borda (linha (l)) entrou com o KAM-273, que foi o primeiro a criar um ficheiro de `staging`, e o do LLM (linha (j)) com o KAM-275. O KAM-276 já tinha a recusa por ambiente, sem as duas travas.
 
 ## 5. As linhas, uma a uma
 
@@ -407,7 +407,7 @@ pelo menos pelo KAM-272. O executor de cada ticket muda aqui o estado da peça d
 | 8 | Pesquisa no índice, lexical | por ligar | KAM-272 e o passo da base (KAM-273); `idx` e `worker-canal-ponte-idx` estão no *compose*; ADR-L012 |
 | 9 | A loja, o canal, a credencial e o catálogo | por ligar | KAM-276 |
 | 10 | *Screening* do catálogo por LLM | por ligar | KAM-274 e KAM-275 |
-| 11 | LiteLLM com um modelo escolhido | por ligar | KAM-275: todos os *aliases* estão por decidir |
+| 11 | LiteLLM com um modelo escolhido | por ligar | KAM-275: os ficheiros de `staging` e a chave única existem; o modelo e o tecto esperam pelo fundador |
 | 12 | Carrinho que atravessa o turno | por ligar | KAM-272; o código entrou com o KAM-283 (`80d5dde9`) |
 | 13 | Criação da encomenda (`/internal/create-order`) | por ligar | KAM-272 e o passo da base (KAM-273); o COM está no *compose* |
 | 14 | Passagem a `aguarda_pagamento` | por ligar | KAM-277 e KAM-279 |

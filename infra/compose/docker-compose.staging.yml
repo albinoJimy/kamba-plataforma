@@ -42,6 +42,10 @@
 # 7. **Sem limite de *swap*, e as metricas 15 dias em vez de 31**: e a linha (v) do
 #    `docs/adr/ADR-L013-ambiente-de-validacao.md`, e nos manifestos fica o valor de
 #    `prod` (KAM-272).
+# 8. **O LLM tem ficheiros proprios** (`llm/staging/`, linha (j) do ADR-L013,
+#    KAM-275): o AGR le os aliases e os precos de la pela `KAMBA_LLM_DIR`, o
+#    LiteLLM monta o gerado de la, e pede a chave de **um** fornecedor. O compose de
+#    `prod` nao os monta (`tools/compose_prod/tests/test_llm_staging.py`).
 #
 # O PASSO DA BASE E O DO ARMAZENAMENTO, ANTES DE LEVANTAR TUDO
 #
@@ -599,6 +603,14 @@ services:
       # cima. O LiteLLM abaixo monta o gerado da mesma pasta, e os dois sobem
       # juntos (divida 120).
       KAMBA_LLM_DIR: /etc/kamba/llm
+      # KAM-275 liga a excepcao do destino do KAM-274 (linha (h) do ADR-L013, forma
+      # A; `infra/ENVIRONMENTS.md` §5.2): a marca de dados ficticios e o fornecedor
+      # do `llm/staging/aliases.yaml` (um ensaio confere que e o mesmo). Sozinhas
+      # nao abrem nada: falta a linha `pendente` da loja, que o comando escreve. Em
+      # `prod` o AGR recusa arrancar com qualquer das duas, e o compose de `prod`
+      # nao as nomeia (`tools/compose_prod/tests/test_llm_staging.py`).
+      KAMBA_DADOS_DA_LOJA: ficticios
+      KAMBA_VALIDACAO_DESTINO_LLM: anthropic
     volumes:
       - ../../llm/staging:/etc/kamba/llm:ro
     deploy:
