@@ -4,6 +4,15 @@ apiVersion: "v1"
 kind: "List"
 items:
   - apiVersion: "v1"
+    kind: "ConfigMap"
+    metadata:
+      name: "registo-pg-segredos"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "registo-pg"
+    data:
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_COMMIT_SHA < /run/kamba/valores/KAMBA_COMMIT_SHA || :\nKAMBA_COMMIT_SHA=\"${KAMBA_COMMIT_SHA:?}\"\n"
+  - apiVersion: "v1"
     kind: "Service"
     metadata:
       name: "registo-pg"
@@ -110,7 +119,12 @@ items:
               projected:
                 defaultMode: 288
                 sources:
-                  - secret:
+                  - configMap:
                       name: "registo-pg-segredos"
+                  - secret:
+                      items:
+                        - key: "KAMBA_COMMIT_SHA"
+                          path: "valores/KAMBA_COMMIT_SHA"
+                      name: "kamba-staging-valores"
                   - configMap:
                       name: "lancador"
