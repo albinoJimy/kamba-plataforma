@@ -12,6 +12,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[3]
 GWY = RAIZ / "services/gwy/src"
 ONBOARDING = RAIZ / "services/onboarding-web/src"
+PAY = RAIZ / "services/pay/src"
 
 # ------------------------------------------------------------- o Caddyfile
 
@@ -58,7 +59,7 @@ def _expandir(nos: list, fragmentos: dict[str, list]) -> list[tuple[str, list]]:
 
 
 #: Onde cada servico escuta: a borda so encaminha para esta porta.
-PORTAS = {"gwy": "3000", "onboarding-web": "3003", "chatwoot": "3000"}
+PORTAS = {"gwy": "3000", "onboarding-web": "3003", "chatwoot": "3000", "pay": "3030"}
 #: O bloco global e o registo do sitio, por inteiro: nenhum dos dois muda sem se ver.
 REGISTO = [
     ("output stderr", []),
@@ -146,6 +147,7 @@ class RotaPorLer(AssertionError):
 OUTROS_PROCESSOS = {
     ONBOARDING: ("lote", "lote.ts", "provisionamento", "provisionamento.ts"),
     GWY: (),
+    PAY: (),
 }
 VERBOS = ("get", "post", "put", "patch", "delete")
 #: O que uma aplicacao Hono tem e nao declara rota.
@@ -235,6 +237,9 @@ FORA_DA_BORDA: dict[str, dict[str, str]] = {
             _GUIA,
         ),
     },
+    "pay": {
+        "/healthz": "a sonda e do compose; na borda, o `/healthz` e o do gwy",
+    },
 }
 
 #: Os servicos da pilha a que a borda nao leva pedido nenhum.
@@ -242,7 +247,7 @@ SERVICOS_FORA_DA_BORDA: dict[str, str] = {
     "agr": "API interna, com credencial, na rede `app`",
     "alertmanager": "consola de operacao: sem rota pela borda (criterio 5 do KAM-076)",
     "chatwoot-worker": "nao serve HTTP",
-    "com": "API interna, com credencial; o callback do facilitador e o servico de pagamentos, do KAM-278",
+    "com": "API interna, com credencial; o callback do facilitador vai ao `pay` (KAM-278)",
     "idx": "API interna, com credencial, na rede `app`",
     "langfuse": "so no perfil `staging-obs`, que nao arranca inteiro (cabecalho do compose)",
     "litellm": "so os servicos da rede `app` o chamam",
@@ -269,9 +274,9 @@ SERVICOS_FORA_DA_BORDA: dict[str, str] = {
 #: haver um nome proprio para ele na entrada (achado 11 do `docs/evidencia/KAM-076.md`).
 DO_CHATWOOT = [("", "/app/*", "chatwoot")]
 
-PASTAS = {"gwy": GWY, "onboarding-web": ONBOARDING}
+PASTAS = {"gwy": GWY, "onboarding-web": ONBOARDING, "pay": PAY}
 #: O `onboarding-web` tem duas portas para as mesmas rotas (ver o Caddyfile).
-PREFIXOS = {"gwy": ("",), "onboarding-web": ("", "/onboarding")}
+PREFIXOS = {"gwy": ("",), "onboarding-web": ("", "/onboarding"), "pay": ("",)}
 
 
 def desacordos(borda: str, fora: dict[str, dict[str, str]], lidas_do_codigo: dict[str, set[str]]) -> list[str]:

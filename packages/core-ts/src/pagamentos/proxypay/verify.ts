@@ -41,7 +41,7 @@
  * Recusa-se em vez de se converter.
  */
 
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 import { minorDeDecimal2 } from "../dinheiro.ts";
 import { AuthError, type Minor, ProviderError, type VerifiedEvent } from "../tipos.ts";
@@ -195,6 +195,45 @@ export function lerPagamentoRps(lido: unknown): PagamentoRps {
 }
 
 /**
+ * Uma entrada da fila `GET /payments`, lida **por si** (KAM-278).
+ *
+ * A fila lia-se com um `map(lerPagamentoRps)` sobre a lista inteira, e um so
+ * pagamento com uma forma que o adaptador nao conhece levantava a leitura toda:
+ * zero processados e zero reconhecidos, e a conta parada ate alguem tirar esse
+ * pagamento a mao. Medido pelo KAM-267 contra um servidor local. Recusar o
+ * ilegivel esta certo — um valor adivinhado e um pagamento inventado —; parar os
+ * outros por causa dele nao esta.
+ *
+ * O ilegivel leva uma `chave` estavel, para a volta o reconhecer quando a mesma
+ * pagina se repete: o `id` do facilitador quando ele se le, e senao um resumo do
+ * objecto. **O motivo nao leva o objecto**: e a mensagem da `ProviderError`, que
+ * nomeia o campo e nunca o valor.
+ */
+export type EntradaDaFila =
+  | { readonly legivel: true; readonly pagamento: PagamentoRps }
+  | { readonly legivel: false; readonly chave: string; readonly motivo: string };
+
+export function lerEntradaDaFila(lido: unknown): EntradaDaFila {
+  try {
+    return { legivel: true, pagamento: lerPagamentoRps(lido) };
+  } catch (erro) {
+    if (!(erro instanceof ProviderError)) throw erro;
+    return { legivel: false, chave: _chaveDoIlegivel(lido), motivo: erro.message };
+  }
+}
+
+function _chaveDoIlegivel(lido: unknown): string {
+  const id =
+    typeof lido === "object" && lido !== null && !Array.isArray(lido)
+      ? (lido as Record<string, unknown>).id
+      : undefined;
+  if ((typeof id === "string" && id.length > 0 && id.length <= 64) || (typeof id === "number" && Number.isSafeInteger(id))) {
+    return `id:${id}`;
+  }
+  return `resumo:${createHash("sha256").update(JSON.stringify(lido) ?? "undefined").digest("hex")}`;
+}
+
+/**
  * O pagamento como `VerifiedEvent`.
  *
  * `authnMethod` diz **por que via** o facto chegou: `hmac` para o callback,
@@ -280,12 +319,23 @@ function _decimal2(lido: unknown, campo: string): Minor {
   }
 }
 
-/** ISO-8601 com fuso. Devolve-se a cadeia lida, normalizada para UTC. */
+/**
+ * ISO-8601 **com fuso**. Devolve-se a cadeia lida, normalizada para UTC.
+ *
+ * O fuso aceita-se nas duas formas da norma, `+01:00` e `+0100` (KAM-278: a
+ * segunda e a de varias bibliotecas, e e tao inequivoca como a primeira).
+ * **Uma hora sem fuso recusa-se**, e nao se le como UTC nem como Luanda: as
+ * duas leituras distam uma hora, e o instante do pagamento decide o tardio.
+ */
 function _instante(lido: unknown): string {
-  if (typeof lido !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/.test(lido)) {
-    throw new ProviderError("VALIDATION", "o campo 'datetime' do pagamento nao e um instante ISO-8601");
+  const forma = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?)(Z|[+-]\d{2}:?\d{2})$/;
+  const partes = typeof lido === "string" ? forma.exec(lido) : null;
+  if (partes === null) {
+    throw new ProviderError("VALIDATION", "o campo 'datetime' do pagamento nao e um instante ISO-8601 com fuso");
   }
-  const ms = Date.parse(lido);
+  const fuso = partes[2] ?? "Z";
+  const normalizado = `${partes[1]}${fuso === "Z" || fuso.includes(":") ? fuso : `${fuso.slice(0, 3)}:${fuso.slice(3)}`}`;
+  const ms = Date.parse(normalizado);
   if (Number.isNaN(ms)) {
     throw new ProviderError("VALIDATION", "o campo 'datetime' do pagamento nao e um instante valido");
   }

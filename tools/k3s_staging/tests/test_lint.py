@@ -28,11 +28,11 @@ class TestOTodo(unittest.TestCase):
 
     def test_ha_o_que_conferir(self):
         """Um verde sobre nada nao prova nada."""
-        self.assertEqual(len(SERVICOS), 25)
+        self.assertEqual(len(SERVICOS), 26)
         self.assertEqual(set(lint.implantacoes(OBJECTOS)), set(SERVICOS) | {gerar.DNS})
         self.assertEqual(
             SAEM & set(SERVICOS),
-            {"gwy", "agr", "litellm", "onboarding-lote", "worker-canal-entrada", "worker-canal-consumidor"},
+            {"gwy", "agr", "litellm", "onboarding-lote", "worker-canal-entrada", "worker-canal-consumidor", "pay"},
         )
 
 
@@ -342,7 +342,9 @@ class TestSaidas(unittest.TestCase):
             sorted(x.strip(' -"') for x in permitidos.splitlines() if x.strip().startswith('- "')),
             [
                 "api.anthropic.com", "api.anthropic.com:443",
-                "api.doppler.com", "api.doppler.com:443", "graph.facebook.com", "graph.facebook.com:443",
+                "api.doppler.com", "api.doppler.com:443",
+                "api.sandbox.proxypay.co.ao", "api.sandbox.proxypay.co.ao:443",
+                "graph.facebook.com", "graph.facebook.com:443",
             ],
         )
         montado = lint.implantacoes(OBJECTOS)["proxy-saida"]["spec"]["template"]["spec"]["volumes"]

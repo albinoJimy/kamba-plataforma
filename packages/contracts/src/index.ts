@@ -33,6 +33,8 @@ export const SERVICES = [
   "agr",
   "com",
   "onboarding-web",
+  // KAM-278: so em `staging` (ADR-L013, linha (m)).
+  "pay",
 ] as const;
 
 export type ServiceName = (typeof SERVICES)[number];

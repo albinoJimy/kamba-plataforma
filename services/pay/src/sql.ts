@@ -1,0 +1,109 @@
+/**
+ * O SQL do serviço de pagamentos (KAM-278).
+ *
+ * Constantes exportadas, e não cadeias dentro das funções, pela razão do
+ * `hooks.ts` do KAM-053: a suite de base de dados lê **este** texto
+ * (`db/tests_pagamentos/test_servico_pay.py`, pelo `ConsultaDoTypeScript`) e
+ * corre-o com o papel que o serviço usa. Uma cópia provaria que a cópia funciona.
+ *
+ * Os papéis são os da decisão 4A do KAM-277, **só em `staging`**: `kamba_app` para
+ * cobrar, ler e escrever pela porta do *ledger*, sob RLS e com o contexto do
+ * tenant; `kamba_pay_hooks` para o *inbox* e a resolução do *token* (as três
+ * cadeias desse papel são as do `hooks.ts`, e não se repetem aqui).
+ */
+
+/** A encomenda que o `order.created` anuncia, como `kamba_app` no tenant dela. */
+export const SQL_ENCOMENDA_A_COBRAR = `
+  SELECT id, total_minor, currency, estado, confirmacao_dono, numero_publico
+    FROM platform.orders_mirror
+   WHERE id = $1
+`;
+
+/**
+ * A conta do facilitador da loja que pode cobrar. Os estados vêm do chamador
+ * (`ESTADOS_QUE_OCUPAM` do `estados.ts`), e não de um literal aqui: são os do
+ * índice único parcial da `0027`, pelo que há no máximo uma.
+ */
+export const SQL_CONTA_DA_LOJA = `
+  SELECT id, credenciais_ref, entidade, pos_id, estado
+    FROM platform.payment_accounts
+   WHERE tenant_id = $1 AND provider = $2 AND estado = ANY($3::text[])
+`;
+
+/** O tecto de confiança da loja (revisão `0065`): o *trigger* recusa acima dele. */
+export const SQL_TECTO_DA_LOJA = `
+  SELECT tecto_pedido_minor, currency
+    FROM platform.trust_level
+   WHERE tenant_id = $1
+`;
+
+/** A primeira tentativa de cobrança da encomenda. Só há uma nesta onda. */
+export const SQL_COBRANCA_DA_ENCOMENDA = `
+  SELECT id, account_id, referencia, amount_minor, valid_until, estado
+    FROM platform.payment_charges
+   WHERE order_id = $1 AND tentativa = 1
+`;
+
+/** A cobrança pelo seu id: a memória do `ReferenciasEmitidas` do `rps.ts`. */
+export const SQL_COBRANCA_POR_ID = `
+  SELECT id, account_id, referencia, amount_minor, valid_until, estado
+    FROM platform.payment_charges
+   WHERE id = $1
+`;
+
+/**
+ * A cobrança **já com a referência** (KAM-277, «a ordem das chamadas só pode ser
+ * uma»): nenhum papel tem `UPDATE` na `payment_charges`, pelo que a referência
+ * entra no `INSERT` ou não entra.
+ *
+ * `ON CONFLICT DO NOTHING` sem alvo: um segundo `INSERT` da mesma encomenda
+ * (`UNIQUE (order_id, tentativa)`) ou uma cobrança activa já existente não
+ * levantam, e quem chama relê a que ficou. O *trigger* do tecto e o do
+ * beneficiário **levantam** na mesma — não são conflitos de unicidade.
+ */
+export const SQL_INSERIR_COBRANCA = `
+  INSERT INTO platform.payment_charges
+    (id, tenant_id, order_id, tentativa, account_id, provider, metodo,
+     referencia, amount_minor, currency, valid_until)
+  VALUES ($1, $2, $3, 1, $4, $5, 'referencia', $6, $7, 'AOA', $8)
+  ON CONFLICT DO NOTHING
+`;
+
+/** G3: a cobrança nossa para `(conta, referência)`. */
+export const SQL_COBRANCA_POR_REFERENCIA = `
+  SELECT id, account_id, referencia, amount_minor, currency, estado
+    FROM platform.payment_charges
+   WHERE account_id = $1 AND referencia = $2
+`;
+
+/** G7: esta entrega já está no *ledger*? É o predicado do `payment_events_entrega_uq`. */
+export const SQL_JA_REGISTADO = `
+  SELECT EXISTS (
+    SELECT 1 FROM platform.payment_events
+     WHERE provider = $1 AND account_id = $2 AND provider_event_id = $3
+       AND tipo_evento = 'pagamento_recebido'
+  ) AS registado
+`;
+
+/**
+ * A referência da chave da conta que o *token* resolveu (achado do KAM-277): o
+ * papel dos *hooks* não vê esta coluna, e lê-se como `kamba_app` no tenant dela.
+ */
+export const SQL_SEGREDOS_DA_CONTA = `
+  SELECT credenciais_ref
+    FROM platform.payment_accounts
+   WHERE id = $1
+`;
+
+/** Os nomes que a suite de base de dados exercita, nos dois sentidos. */
+export const CADEIAS_DO_PAY = [
+  "SQL_ENCOMENDA_A_COBRAR",
+  "SQL_CONTA_DA_LOJA",
+  "SQL_TECTO_DA_LOJA",
+  "SQL_COBRANCA_DA_ENCOMENDA",
+  "SQL_COBRANCA_POR_ID",
+  "SQL_INSERIR_COBRANCA",
+  "SQL_COBRANCA_POR_REFERENCIA",
+  "SQL_JA_REGISTADO",
+  "SQL_SEGREDOS_DA_CONTA",
+] as const;

@@ -6,13 +6,15 @@
     docker compose --env-file F -f infra/compose/docker-compose.staging.yml \\
         --profile sto-proprio up -d --wait
 
-Cinco passos, por esta ordem, e **o primeiro que falha para tudo**: o codigo de
+Seis passos, por esta ordem, e **o primeiro que falha para tudo**: o codigo de
 saida e 1, o nome dele sai no `stderr` com os que ficaram por correr, e a pilha nao
 se levanta. Cada passo repete-se sem estragar o que esta feito: corrige-se a causa e
 corre-se outra vez do principio.
 
     bootstrap   `db/bootstrap.py`: os papeis da plataforma e a base do LiteLLM
     alembic     `alembic upgrade head`: o esquema da plataforma
+    subscricoes `db/subscricao_do_pay.py`: o `pay` subscreve o `order.created` (KAM-278),
+                so aqui e nao por revisao, porque o servico so corre em `staging`
     papel       `db/papel_do_chatwoot.py`: o papel, a base e as extensoes do Chatwoot
     chatwoot    `rails db:chatwoot_prepare`, na imagem e com o ambiente do servico;
                 e a semente dele conferida, porque uma segunda corrida nao a repoe
@@ -155,6 +157,11 @@ def alembic(pilha: Pilha) -> str:
     )
 
 
+def subscricoes(pilha: Pilha) -> str:
+    """KAM-278: a subscricao do `pay` ao `order.created`, so neste ambiente."""
+    return pilha.na_base(DO_ALEMBIC, "python", "db/subscricao_do_pay.py")
+
+
 def papel(pilha: Pilha) -> str:
     nomes = DO_PAPEL + tuple(n for n in DO_PAPEL_SE_HOUVER if pilha.valores.get(n))
     return pilha.na_base(nomes, "python", "db/papel_do_chatwoot.py")
@@ -215,6 +222,7 @@ def buckets(pilha: Pilha) -> set[str]:
 PASSOS: dict[str, Callable[[Pilha], str]] = {
     "bootstrap": bootstrap,
     "alembic": alembic,
+    "subscricoes": subscricoes,
     "papel": papel,
     "chatwoot": chatwoot,
     "bucket": bucket,

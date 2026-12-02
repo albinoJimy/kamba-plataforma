@@ -3,8 +3,8 @@
  *
  * Os «Detalhes Tecnicos» do bloco escrevem
  * `services/pay/src/adapters/proxypay/{rps,opg,verify,reconcile}.ts`, e
- * `services/pay/` **nao existe** nesta arvore: e a divida documental 148, e a
- * mesma decisao do KAM-052, que pos o `pay-core` em `packages/core-ts/src/pagamentos/`.
+ * `services/pay/` **nao existia** nesta arvore (divida documental 148, paga pelo
+ * KAM-278, que o monta daqui): e a mesma decisao do KAM-052, que pos o `pay-core` em `packages/core-ts/src/pagamentos/`.
  * Os quatro modulos tem os nomes do bloco, e o `http.ts` e o transporte que
  * os tres primeiros partilham.
  *
@@ -133,8 +133,10 @@ export {
   chaveUtilizavel,
   eventoDoPagamento,
   exigirAssinatura,
+  lerEntradaDaFila,
   lerPagamentoRps,
   payloadDoPagamento,
+  type EntradaDaFila,
   type PagamentoRps,
 } from "./verify.ts";
 export {

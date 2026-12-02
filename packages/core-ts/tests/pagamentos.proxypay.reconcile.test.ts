@@ -10,6 +10,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
+import * as pagamentos from "../src/pagamentos/index.ts";
 import { type AccountSecrets, type VerifiedEvent, proxypay } from "../src/pagamentos/index.ts";
 import { type Ambiente, CONTA_A, CONTA_B, _chave, ambiente } from "./pagamentos.proxypay.banco.ts";
 
@@ -30,9 +31,10 @@ function deps(
   l: Ledger,
   relogio: { agora: number },
   orfaos: string[] = [],
+  ilegiveis: string[] = [],
 ): proxypay.DependenciasDaReconciliacao {
   const fila: proxypay.FilaRps = {
-    pagamentosPorReconhecer: (acct) => a.adaptador.pagamentosPorReconhecer(acct),
+    entradasPorReconhecer: (acct) => a.adaptador.entradasPorReconhecer(acct),
     acknowledge: async (acct, id) => {
       l.ordem.push(`delete ${id}`);
       await a.adaptador.acknowledge(acct, id);
@@ -58,6 +60,9 @@ function deps(
     },
     alertarOrfao: async (_conta, pagamento) => {
       orfaos.push(pagamento.id);
+    },
+    alertarIlegivel: async (_conta, chave, motivo) => {
+      ilegiveis.push(`${chave} ${motivo}`);
     },
     agora: () => relogio.agora,
     dormir: async () => undefined,
@@ -181,8 +186,8 @@ describe("proxypay/reconcile: criterio 5 — 100 pagamentos perdidos, lag p99 <=
     const chave = _chave(CONTA_A.credenciaisRef);
     const relogio = { agora: AGORA_MAIS(0) };
     const reconciliador = new proxypay.Reconciliador(deps(a, l, relogio), async () => [
-      { segredos: CONTA_A, estado: "activa" },
-      { segredos: CONTA_B, estado: "suspensa" },
+      { segredos: CONTA_A, estado: "ativo" },
+      { segredos: CONTA_B, estado: "suspenso" },
     ]);
     let tique: (() => void) | undefined;
     let periodo = 0;
@@ -271,15 +276,15 @@ describe("proxypay/reconcile: criterio 5 — 100 pagamentos perdidos, lag p99 <=
     const revogada: AccountSecrets = { accountId: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", credenciaisRef: "cofre/proxypay/conta-a" };
     const d = deps(a, l, { agora: AGORA_MAIS(42) });
     const fila: proxypay.FilaRps = {
-      pagamentosPorReconhecer: async (acct) => {
+      entradasPorReconhecer: async (acct) => {
         if (acct.accountId === revogada.accountId) throw new Error("AUTH");
-        return d.fila.pagamentosPorReconhecer(acct);
+        return d.fila.entradasPorReconhecer(acct);
       },
       acknowledge: d.fila.acknowledge,
     };
     const reconciliador = new proxypay.Reconciliador({ ...d, fila }, async () => [
-      { segredos: revogada, estado: "activa" },
-      { segredos: CONTA_B, estado: "activa" },
+      { segredos: revogada, estado: "ativo" },
+      { segredos: CONTA_B, estado: "ativo" },
     ]);
     const { resultados, falhas } = await reconciliador.volta();
     assert.deepEqual([...falhas.keys()], [revogada.accountId]);
@@ -390,5 +395,87 @@ describe("proxypay/reconcile: a expiracao reconcilia antes de expirar", () => {
     const reconciliador = new proxypay.Reconciliador(deps(a, l, { agora: AGORA_MAIS(10) }), async () => []);
     await a.fechar();
     await assert.rejects(proxypay.antesDeExpirar(reconciliador, CONTA_A, async () => false));
+  });
+});
+
+describe("proxypay/reconcile: os estados que se reconciliam sao os da base (KAM-278)", () => {
+  it("reconcilia as contas que podem cobrar, com as palavras do dominio da base", async () => {
+    const a = await ambiente();
+    try {
+      const l = ledger();
+      const contas = pagamentos.ESTADOS_DA_CONTA.map((estado, i) => ({
+        segredos: { ...CONTA_A, accountId: `aaaaaaaa-aaaa-4aaa-8aaa-${String(i).padStart(12, "0")}` },
+        estado,
+      }));
+      const reconciliador = new proxypay.Reconciliador(deps(a, l, { agora: AGORA_MAIS(1) }), async () => [
+        ...contas,
+        // A palavra antiga, que nao existe no dominio da `0027`: nao se reconcilia,
+        // e o ensaio diz que nao.
+        { segredos: { ...CONTA_A, accountId: "aaaaaaaa-aaaa-4aaa-8aaa-ffffffffffff" }, estado: "activa" },
+      ]);
+      const { resultados, falhas } = await reconciliador.volta();
+      assert.equal(falhas.size, 0);
+      const estados = contas.filter((c) => resultados.has(c.segredos.accountId)).map((c) => c.estado);
+      assert.deepEqual(estados.sort(), ["ativo", "teste_sandbox_ok"]);
+      assert.equal(resultados.has("aaaaaaaa-aaaa-4aaa-8aaa-ffffffffffff"), false);
+    } finally {
+      await a.fechar();
+    }
+  });
+});
+
+describe("proxypay/reconcile: um pagamento ilegivel nao para os outros (KAM-278)", () => {
+  it("cinco legiveis e dois ilegiveis: os cinco processam-se, os ilegiveis alertam e ficam", async () => {
+    const a = await ambiente();
+    try {
+      const l = ledger();
+      const chave = _chave(CONTA_A.credenciaisRef);
+      const ids: string[] = [];
+      for (let i = 0; i < 5; i += 1) {
+        const { referencia } = await cobrar(a);
+        const id = `${910_000_000 + i}`;
+        ids.push(id);
+        a.servidor.pagar(chave, { id, referencia, amount: "1500.00", datetime: "2026-10-29T12:00:00.000Z" });
+        if (i === 2) {
+          // No meio dos legiveis: o valor como numero JSON, e a hora sem fuso.
+          const comoNumero = a.servidor.pagar(chave, { id: "919999998", referencia, amount: "1500.00", datetime: "2026-10-29T12:00:00.000Z" });
+          comoNumero.amount = 1500;
+          const semFuso = a.servidor.pagar(chave, { id: "919999999", referencia, amount: "1500.00", datetime: "2026-10-29T12:00:00.000Z" });
+          semFuso.datetime = "2026-10-29T12:00:00";
+        }
+      }
+      const ilegiveis: string[] = [];
+      const r = await proxypay.reconciliarConta(CONTA_A, deps(a, l, { agora: AGORA_MAIS(2) }, [], ilegiveis));
+      assert.equal(r.lidos, 7);
+      assert.equal(r.reconhecidos, 5, "os cinco legiveis processam-se e reconhecem-se");
+      assert.equal(r.ilegiveis, 2);
+      for (const id of ids) assert.ok(l.efeitos.has(`rps:${id}`), id);
+      assert.equal(l.efeitos.has("rps:919999998"), false, "o ilegivel nunca entra no ledger");
+      assert.deepEqual(a.servidor.fila(chave).sort(), ["919999998", "919999999"], "os ilegiveis nunca se reconhecem");
+      assert.equal(ilegiveis.length, 2);
+      assert.ok(ilegiveis.every((t) => !t.includes("1500")), "o alerta nomeia o campo, nao o valor");
+      // A volta nao e limpa: a expiracao adia.
+      const reconciliador = new proxypay.Reconciliador(deps(a, l, { agora: AGORA_MAIS(3) }), async () => []);
+      await assert.rejects(proxypay.antesDeExpirar(reconciliador, CONTA_A, async () => false), proxypay.ExpiracaoAdiada);
+    } finally {
+      await a.fechar();
+    }
+  });
+
+  it("o status() e o listUnacknowledged nao levantam por causa de um ilegivel", async () => {
+    const a = await ambiente();
+    try {
+      const chave = _chave(CONTA_A.credenciaisRef);
+      const paga = await cobrar(a);
+      const mau = a.servidor.pagar(chave, { id: "920000001", referencia: "300000009", amount: "1.00", datetime: "2026-10-29T12:00:00.000Z" });
+      mau.amount = 1;
+      a.servidor.pagar(chave, { id: "920000002", referencia: paga.referencia, amount: "1500.00", datetime: "2026-10-29T12:00:00.000Z" });
+      const estado = await a.adaptador.status({ providerId: proxypay.ID_PROXYPAY_RPS, providerChargeId: paga.chargeId, referencia: paga.referencia });
+      assert.equal(estado.estado, "paga");
+      const pagina = await a.adaptador.listUnacknowledged(CONTA_A);
+      assert.deepEqual(pagina.eventos.map((e) => e.providerEventId), ["rps:920000002"]);
+    } finally {
+      await a.fechar();
+    }
   });
 });

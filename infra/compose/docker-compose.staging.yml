@@ -830,6 +830,71 @@ services:
       postgres:
         condition: service_healthy
 
+  # KAM-278. O servico de pagamentos, **so aqui** (ADR-L013, linha (m)): o
+  # compose de `prod` nao o tem, e o `tools/compose_prod/tests/test_staging.py`
+  # confere que `prod` nao nomeia nada de `staging`. As *flags* ligam-se nesta
+  # linha e em mais nenhuma: noutro ambiente o servico recusa arrancar com elas
+  # (`services/pay/src/config.ts`). O adaptador so activa com a suite de
+  # conformidade verde na *sandbox* (`KAMBA_PAY_CONFORMIDADE`), que e a primeira
+  # coisa feita com as chaves; ate la o servico guarda os *callbacks* e nao cobra.
+  #
+  # A saida para a *sandbox* e a da lista propria de `staging` no k3s
+  # (`infra/k3s/staging/saidas.yaml`, linha (e)). Neste compose o `proxy-saida`
+  # monta a lista de `prod`, que nao muda: aqui o servico nao chega ao
+  # facilitador, e a prova da saida faz-se no cluster.
+  pay:
+    <<: *node
+    build:
+      context: ../..
+      dockerfile: services/pay/Dockerfile
+      args:
+        KAMBA_COMMIT_SHA: ${KAMBA_COMMIT_SHA:?o deploy passa o SHA da release}
+    environment:
+      <<: [*node-env, *saida]
+      PORT: "3030"
+      # O `fetch` do Node 24 ignora o `HTTPS_PROXY` sem esta (KAM-227).
+      NODE_USE_ENV_PROXY: "1"
+      KAMBA_ENV: staging
+      # Decisao 4A do KAM-277, so em `staging`: `kamba_app` para cobrar e
+      # escrever pela porta do *ledger*, `kamba_pay_hooks` para o *inbox*.
+      KAMBA_PAY_DB_URL: ${KAMBA_PAY_DB_URL:?o deploy passa a cadeia de ligacao do kamba_app}
+      KAMBA_PAY_HOOKS_DB_URL: ${KAMBA_PAY_HOOKS_DB_URL:?o deploy passa a cadeia de ligacao do kamba_pay_hooks}
+      KAMBA_QUEUE_URL: redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?o cofre entrega a credencial da fila}@queue:6379
+      KAMBA_PAY_PROXYPAY_ENABLED: "true"
+      KAMBA_PAY_PROXYPAY_BASE: https://api.sandbox.proxypay.co.ao
+      KAMBA_PAY_CONFORMIDADE: ${KAMBA_PAY_CONFORMIDADE:-}
+      # As lojas a reconciliar: `kamba_app` nao ve contas de outro tenant, e em
+      # `staging` a lista vem da configuracao (4A). Escreve-a o `db/loja_staging.py`.
+      KAMBA_PAY_TENANTS: ${KAMBA_PAY_TENANTS:-}
+      # A chave da conta da loja de ensaio, pela `credenciais_ref`
+      # `proxypay_api_key` (`ops/secrets-inventory.yaml`). Escreve-a o
+      # `db/loja_staging.py conta-proxypay` quando houver chaves; vazia, nada se
+      # cobra nem se verifica. O compose de `prod` nao a tem.
+      KAMBA_SECRET_PROXYPAY_API_KEY: ${KAMBA_SECRET_PROXYPAY_API_KEY:-}
+    networks:
+      - app
+      - data
+    mem_limit: 256m
+    cpus: 0.25
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3030/healthz')
+          .then(r => process.exit(r.ok ? 0 : 1))
+          .catch(() => process.exit(1))
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 300s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      queue:
+        condition: service_healthy
+
   onboarding-web:
     <<: *node
     build:

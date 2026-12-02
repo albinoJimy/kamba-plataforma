@@ -82,6 +82,14 @@
 			}
 		}
 
+		# KAM-278: o callback do facilitador, no caminho do §5.1, para o servico
+		# de pagamentos, que so existe em `staging` (ADR-L013, linhas (l) e (m)). O
+		# *token* vai no caminho e a assinatura e sobre o corpo bruto: nada aqui o
+		# reescreve. A borda de `prod` nao muda.
+		handle /hooks/pay/* {
+			reverse_proxy pay:3030
+		}
+
 		# O painel de atendimento. O resto das rotas dele está na lista fechada.
 		handle /app/* {
 			reverse_proxy chatwoot:3000

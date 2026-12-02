@@ -24,14 +24,15 @@
  *
  * Nao e o *worker* do §5.1, nem escreve no ledger: a reconciliacao «nao tem
  * poder especial» (§8) e passa pelos mesmos G1-G8 que o callback. O agendador
- * de producao vive no servico `pay`, que nao existe nesta arvore (divida 148);
- * o `agendarReconciliacao` daqui e a forma que ele tem de chamar.
+ * vive no servico `pay` (`services/pay/src/reconciliacao.ts`, KAM-278), e o
+ * `Reconciliador.agendar` daqui e a forma que ele chama.
  */
 
+import { ESTADOS_DA_CONTA, type EstadoDaConta, podeCobrar } from "../estados.ts";
 import { type AccountSecrets, type Uuid, type VerifiedEvent } from "../tipos.ts";
 import { comRecuo, type ParametrosDeRecuo, RECUO_PROPOSTO } from "./http.ts";
 import { PAGINA_DA_FILA } from "./rps.ts";
-import { eventoDoPagamento, type PagamentoRps } from "./verify.ts";
+import { type EntradaDaFila, eventoDoPagamento, type PagamentoRps } from "./verify.ts";
 
 /** «De 5 em 5 min por conta activa» (§8). */
 export const PERIODO_DA_RECONCILIACAO_MS = 5 * 60_000;
@@ -49,7 +50,11 @@ export const PAGINAS_POR_VOLTA = 10;
 export type CobrancaNossa = { readonly chargeId: Uuid };
 
 export type FilaRps = {
-  pagamentosPorReconhecer(acct: AccountSecrets): Promise<readonly PagamentoRps[]>;
+  /**
+   * A fila entrada a entrada (KAM-278): um pagamento com forma desconhecida
+   * chega como ilegivel e nao levanta a leitura dos outros.
+   */
+  entradasPorReconhecer(acct: AccountSecrets): Promise<readonly EntradaDaFila[]>;
   acknowledge(acct: AccountSecrets, providerPaymentId: string): Promise<void>;
 };
 
@@ -64,6 +69,12 @@ export type DependenciasDaReconciliacao = {
   processar(acct: AccountSecrets, evento: VerifiedEvent, pagamento: PagamentoRps): Promise<void>;
   /** F-03: alerta a ops. Sem PII: o pagamento RPS nao tem pagador. */
   alertarOrfao(accountId: Uuid, pagamento: PagamentoRps): Promise<void>;
+  /**
+   * Um pagamento que o adaptador nao le (KAM-278). **Nunca se reconhece** — nao
+   * se sabe de quem e nem quanto vale —, e fica na fila ate o adaptador o ler ou
+   * ops decidir. Leva a `chave` e o motivo, que nomeia o campo e nao o valor.
+   */
+  alertarIlegivel(accountId: Uuid, chave: string, motivo: string): Promise<void>;
   readonly agora?: () => number;
   readonly recuo?: ParametrosDeRecuo;
   readonly dormir?: (ms: number) => Promise<void>;
@@ -86,6 +97,12 @@ export type ResultadoDaReconciliacao = {
   readonly orfaos: number;
   readonly falhasDeProcessamento: number;
   readonly falhasDeReconhecimento: number;
+  /**
+   * Pagamentos que o adaptador nao leu (KAM-278). Cada um da alerta e fica na
+   * fila; **a volta nao conta como limpa** enquanto houver algum — o pagamento
+   * desta cobranca pode ser precisamente esse —, e o `antesDeExpirar` adia.
+   */
+  readonly ilegiveis: number;
   /**
    * `reconciliation_lag` de cada pagamento **nosso** processado: do instante do
    * pagamento ao *commit*. Os orfaos ficam de fora — nao tem lag, ficam na fila
@@ -110,30 +127,46 @@ export async function reconciliarConta(
     orfaos: 0,
     falhasDeProcessamento: 0,
     falhasDeReconhecimento: 0,
+    ilegiveis: 0,
     lagsMs,
   };
   for (let pagina = 0; pagina < PAGINAS_POR_VOLTA; pagina += 1) {
     const fila = await comRecuo(
-      () => deps.fila.pagamentosPorReconhecer(acct),
+      () => deps.fila.entradasPorReconhecer(acct),
       deps.recuo ?? RECUO_PROPOSTO,
       deps.dormir,
     );
-    const novos = fila.filter((p) => !vistos.has(p.id));
+    const novos = fila.filter((e) => !vistos.has(_chaveDaEntrada(e)));
     if (novos.length === 0) {
       // A pagina repetiu-se inteira: se estava cheia, ha mais fila atras dela
       // que nao se consegue ler.
       resultado.filaBloqueada = fila.length >= PAGINA_DA_FILA;
       break;
     }
-    for (const pagamento of novos) {
-      vistos.add(pagamento.id);
+    for (const entrada of novos) {
+      vistos.add(_chaveDaEntrada(entrada));
       resultado.lidos += 1;
-      await _umPagamento(acct, pagamento, deps, agora, resultado);
+      if (!entrada.legivel) {
+        // **Um so, e nao a volta inteira.** Alerta, nao se reconhece, e a volta
+        // segue para o seguinte.
+        resultado.ilegiveis += 1;
+        await deps.alertarIlegivel(acct.accountId, entrada.chave, entrada.motivo);
+        continue;
+      }
+      await _umPagamento(acct, entrada.pagamento, deps, agora, resultado);
     }
     // Uma pagina incompleta e a fila inteira: nao ha mais nada para ler.
     if (fila.length < PAGINA_DA_FILA) break;
   }
   return resultado;
+}
+
+/**
+ * A chave com que a volta reconhece uma entrada ja vista. O prefixo separa os
+ * dois espacos: um ilegivel com o `id` de um legivel nao o tapa.
+ */
+function _chaveDaEntrada(e: EntradaDaFila): string {
+  return e.legivel ? `ok:${e.pagamento.id}` : `ilegivel:${e.chave}`;
 }
 
 async function _umPagamento(
@@ -193,8 +226,11 @@ export function percentil(valores: readonly number[], p: number): number {
 /** Uma conta de pagamento, como o agendador a ve. */
 export type ContaParaReconciliar = {
   readonly segredos: AccountSecrets;
-  /** `payment_accounts.estado` (§10.2). So `activa` se reconcilia. */
-  readonly estado: string;
+  /**
+   * `payment_accounts.estado` (§10.2). Reconcilia-se a conta que **pode
+   * cobrar** (`podeCobrar`): onde pode haver referencia, pode chegar pagamento.
+   */
+  readonly estado: EstadoDaConta | string;
 };
 
 /**
@@ -228,7 +264,12 @@ export class Reconciliador {
     const resultados = new Map<Uuid, ResultadoDaReconciliacao>();
     const falhas = new Map<Uuid, unknown>();
     for (const conta of await this.#contas()) {
-      if (conta.estado !== "activa") continue;
+      // **Era `"activa"`, que nao existe no dominio da base** (`0027`: `'ativo'`),
+      // e os ensaios usavam a mesma palavra, pelo que passavam: em producao a
+      // volta nao veria conta nenhuma (achado do KAM-277). E nao e so o `ativo`:
+      // a conta de `staging` fica em `teste_sandbox_ok` (ADR-L013, linha (q)), e
+      // o `podeCobrar` ja a admite. A pergunta certa e «pode ter referencias?».
+      if (!_reconciliavel(conta.estado)) continue;
       try {
         resultados.set(conta.segredos.accountId, await this.conta(conta.segredos));
       } catch (erro) {
@@ -275,6 +316,10 @@ export class Reconciliador {
   }
 }
 
+function _reconciliavel(estado: string): boolean {
+  return (ESTADOS_DA_CONTA as readonly string[]).includes(estado) && podeCobrar(estado as EstadoDaConta);
+}
+
 function _setInterval(fn: () => void, ms: number): () => void {
   const id = setInterval(fn, ms);
   return () => clearInterval(id);
@@ -304,8 +349,11 @@ export async function antesDeExpirar(
 ): Promise<DecisaoDeExpiracao> {
   const volta = await reconciliador.conta(acct, true);
   if (await estaPaga()) return "paga";
-  if (volta.falhasDeProcessamento > 0 || volta.filaBloqueada) {
-    throw new ExpiracaoAdiada(acct.accountId, volta.filaBloqueada ? "fila bloqueada" : "processamento falhado");
+  if (volta.falhasDeProcessamento > 0 || volta.filaBloqueada || volta.ilegiveis > 0) {
+    throw new ExpiracaoAdiada(
+      acct.accountId,
+      volta.filaBloqueada ? "fila bloqueada" : volta.ilegiveis > 0 ? "pagamento ilegivel na fila" : "processamento falhado",
+    );
   }
   return "expirar";
 }

@@ -253,6 +253,53 @@ class TestTravas(Ensaio):
         self.assertEqual(self.trabalhos(), [])
 
 
+class TestContaProxyPay(Ensaio):
+    """KAM-278: as duas travas valem para a conta, e nem a chave nem o token se mostram."""
+
+    CHAVE = "chave-da-sandbox-de-ensaio-278"
+    TOKEN = "w" * 43  # so a forma: sem entropia de segredo
+
+    def test_prod_e_dev_recusam_antes_do_cluster(self) -> None:
+        for ambiente in ("prod", "dev"):
+            with self.subTest(ambiente=ambiente):
+                self.cluster = Falso()
+                codigo, _, erro = self.correr("conta-proxypay", env=self.env_file(KAMBA_ENV=ambiente))
+                self.assertEqual((codigo, f"KAMBA_ENV={ambiente}" in erro), (2, True))
+                self.assertEqual(self.cluster.pedidos, [])
+
+    def test_o_cluster_que_nao_e_de_staging_recusa(self) -> None:
+        for ambiente in ("prod", "dev"):
+            with self.subTest(cluster=ambiente):
+                self.cluster = Falso(ambiente=ambiente)
+                codigo, _, _ = self.correr("conta-proxypay")
+                self.assertEqual(codigo, 2)
+                self.assertEqual([p[:2] for p in self.cluster.pedidos], [("get", "configmap")])
+
+    def test_a_chave_e_o_token_vao_para_o_ficheiro_e_nao_para_a_saida(self) -> None:
+        self.cluster = Falso(registo=json.dumps(
+            {"conta_id": loja.CONTA_PROXYPAY, "estado": "teste_sandbox_ok", "criada": True, "webhook_token": self.TOKEN}))
+        env = self.env_file()
+        codigo, saida, erro = self.correr("conta-proxypay", "--chave-stdin", env=env, entrada=self.CHAVE + "\n")
+        self.assertEqual(codigo, 0, erro)
+        texto = env.read_text(encoding="utf-8")
+        self.assertIn(f"{loja.VARIAVEL_DA_CHAVE_PROXYPAY}={self.CHAVE}", texto)
+        self.assertIn(f"{loja.VARIAVEL_DO_WEBHOOK}={self.TOKEN}", texto)
+        self.assertIn(f"{loja.VARIAVEL_DAS_LOJAS}={loja.TENANT}", texto)
+        for segredo in (self.CHAVE, self.TOKEN):
+            self.assertNotIn(segredo, saida + erro)
+        # A chave nao vai ao cluster: nem ao Secret do passo, nem a um argumento.
+        self.assertNotIn(self.CHAVE, json.dumps(self.cluster.aplicados) + "".join(self.cluster.entradas))
+        self.assertIn("conta-proxypay", self.trabalhos()[0]["spec"]["template"]["spec"]["containers"][0]["args"])
+        self.assertEqual(json.loads(saida)["chave"], "guardada")
+
+    def test_sem_chaves_a_conta_nasce_e_a_chave_fica_por_entrar(self) -> None:
+        self.cluster = Falso(registo=json.dumps(
+            {"conta_id": loja.CONTA_PROXYPAY, "estado": "teste_sandbox_ok", "criada": False, "webhook_token": None}))
+        codigo, saida, erro = self.correr("conta-proxypay")
+        self.assertEqual(codigo, 0, erro)
+        self.assertEqual(json.loads(saida)["chave"], "por entrar (chaves do fundador)")
+
+
 class TestCredencial(Ensaio):
     """O *token* entra pela entrada, so no Secret transitorio do passo, e sai cifrado."""
 
@@ -507,13 +554,8 @@ class TestBase(ComBase):
         (antes,) = self._ler(estado, (loja.TENANT,))
         self.assertNotEqual(antes[0], "ativo")
         self.assertEqual(antes[1], loja.FASE_ANTES_DE_ACTIVAR)
-        with self.como("batch") as c:
-            c.execute(
-                "INSERT INTO platform.payment_accounts (id, beneficiary_kind, tenant_id, provider, webhook_token, "
-                " liquidacao_destino, estado) VALUES (%s, 'pme', %s, 'manual', gen_random_uuid()::text, "
-                " 'conta_pme_fora_plataforma', 'ativo')",
-                (str(uuid.uuid4()), loja.TENANT),
-            )
+        feita = loja.criar_conta_proxypay(self.como, None)
+        self.assertEqual((feita["criada"], feita["estado"]), (True, "teste_sandbox_ok"))
         self.semear()
         self.assertEqual(self._ler(estado, (loja.TENANT,))[0][0], "ativo")
         self.assertEqual(self._ler("SELECT count(*) FROM platform.ts_signal WHERE tenant_id = %s", (loja.TENANT,)),
@@ -525,6 +567,33 @@ class TestBase(ComBase):
         )
         self.assertEqual(self._ler("SELECT count(*) FROM platform.ts_signal WHERE tenant_id = %s", (loja.TENANT,)),
                          [[1]])
+
+    def test_a_conta_proxypay_e_a_que_o_pay_le_e_nao_nasce_depois_de_activar(self) -> None:
+        """KAM-278: a linha que o `pay` le (estado, referencia da chave), e as duas recusas."""
+        self.semear()
+        with self.assertRaises(loja.Recusa):
+            loja.criar_conta_proxypay(self.como, None)
+        self.assertEqual(self._ler("SELECT count(*) FROM platform.payment_accounts WHERE tenant_id = %s",
+                                   (loja.TENANT,)), [[0]])
+        with self.assertRaises(loja.Recusa):
+            loja.criar_conta_proxypay(self.como, "entidade-que-nao-e-numero")
+
+    def test_a_conta_proxypay_repetida_nao_gera_outro_token(self) -> None:
+        loja.semear_base(self.como, KID, NUMERO, CONTA_META, activar=False)
+        primeira = loja.criar_conta_proxypay(self.como, "99999")
+        segunda = loja.criar_conta_proxypay(self.como, "99999")
+        self.assertTrue(primeira["webhook_token"])
+        self.assertEqual((segunda["criada"], segunda["webhook_token"]), (False, None))
+        self.assertEqual(
+            self._ler("SELECT provider, estado, credenciais_ref, entidade, webhook_token = %s "
+                      "  FROM platform.payment_accounts WHERE id = %s", (primeira["webhook_token"], loja.CONTA_PROXYPAY)),
+            [["proxypay_rps", "teste_sandbox_ok", loja.REF_DA_CHAVE_PROXYPAY, "99999", True]],
+        )
+        # O `pay` resolve o *token* pelo papel estreito, e ve a conta.
+        self.cursor.execute("SET LOCAL ROLE kamba_pay_hooks")
+        self.cursor.execute("SELECT account_id, estado FROM platform.resolve_webhook_token(%s)", (primeira["webhook_token"],))
+        self.assertEqual([list(x) for x in self.cursor.fetchall()], [[uuid.UUID(loja.CONTA_PROXYPAY), "teste_sandbox_ok"]])
+        self.cursor.execute("RESET ROLE")
 
     def test_as_atestacoes_vao_marcadas_e_so_a_categoria_e_humana(self) -> None:
         self.semear()
