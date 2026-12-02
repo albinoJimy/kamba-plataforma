@@ -161,6 +161,12 @@ export type EntradaDosGates = {
   readonly cobranca: CobrancaParaGates | null;
   /** O G7: esta entrega já está no ledger? */
   readonly jaRegistado: boolean;
+  /**
+   * O facilitador devolve sempre o `chargeId` nos `custom_fields` (o RPS:
+   * enviamo-lo em cada referência, e o `E2` §1.2 dá como CONFIRMADO que passa
+   * para o pagamento). Com `true`, um evento sem ele não é de cobrança nossa.
+   */
+  readonly exigeChargeId?: boolean;
 };
 
 /**
@@ -182,6 +188,15 @@ export function avaliarGates(entrada: EntradaDosGates): VeredictoDosGates {
 
   // G3: cobrança existente para `(provider, account_id, referencia)`.
   if (cobranca === null) {
+    return { tipo: "orfao" };
+  }
+  // G3 e G5: a cobrança é a do `chargeId` dos `custom_fields`, quando o
+  // facilitador o devolve (§5: «e `chargeId` em `custom_fields`»). O mesmo
+  // critério do `reconcile.ts` para «é nossa»: as duas vias dizem o mesmo.
+  if (
+    (evento.providerChargeId != null && evento.providerChargeId !== cobranca.chargeId) ||
+    (entrada.exigeChargeId === true && evento.providerChargeId == null)
+  ) {
     return { tipo: "orfao" };
   }
 

@@ -200,6 +200,33 @@ describe("callback: G2-G7 pela porta do ledger", () => {
     assert.deepEqual(cena.entregas.map((e) => e.estado), ["ignorado"]);
   });
 
+  it("o charge de outra integracao, ou nenhum: orfao, nada no ledger, e a cobranca nao se move", async () => {
+    for (const charge of ["loja-web-da-mesma-conta", null]) {
+      await cena?.m.fechar();
+      cena = await preparar();
+      const pagamento = cena.m.servidor.pagar(CHAVE, {
+        id: "700000017",
+        referencia: cena.referencia,
+        amount: "1500.00",
+        datetime: "2026-12-02T10:05:00.000Z",
+      });
+      pagamento.entity_id = "00123";
+      pagamento.custom_fields = charge === null ? {} : { charge };
+      const fim = cena.proximo();
+      await cena.enviar(JSON.stringify(pagamento));
+      const r = await fim;
+      assert.ok(!(r instanceof Error));
+      assert.equal(r.veredicto.tipo, "orfao", String(charge));
+      assert.equal(recebidos(cena), 0);
+      assert.equal([...cena.m.base.estado.cobrancas.values()][0]?.estado, "emitida");
+      assert.equal(cena.m.base.eventos.includes("payment.confirmed"), false);
+      // E pela fila: nem se escreve, nem se reconhece.
+      await reconciliadorNaBase({ tenants: [TENANT], transaccao: cena.m.base.transaccao, fila: cena.m.rps, alertar: () => undefined }).volta();
+      assert.equal(recebidos(cena), 0);
+      assert.deepEqual(cena.m.servidor.fila(CHAVE), ["700000017"]);
+    }
+  });
+
   it("a entidade de outra conta: divergente (G2); a mesma como numero JSON: confirma", async () => {
     cena = await preparar();
     let fim = cena.proximo();

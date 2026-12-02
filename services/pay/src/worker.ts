@@ -71,6 +71,7 @@ export async function processarPagamento(
     ...(pagamento?.entidade === undefined ? {} : { destino: { entidade: pagamento.entidade } }),
     cobranca,
     jaRegistado: registado.rows[0]?.registado === true,
+    exigeChargeId: conta.provider === pagamentos.proxypay.ID_PROXYPAY_RPS,
   });
   const escritas = pagamentos.escritasDoVeredicto(veredicto);
   const payload = pagamento === undefined ? {} : pagamentos.proxypay.payloadDoPagamento(pagamento);
