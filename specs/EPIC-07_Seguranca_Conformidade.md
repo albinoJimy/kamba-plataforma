@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Segurança e Conformidade |
-| Versão | 1.73 |
+| Versão | 1.74 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/08_Seguranca_Conformidade.md` |
@@ -2489,12 +2489,12 @@ Que o ambiente de validação possa usar um destino e fotos que não são sinté
 
 ### Critérios de Aceitação
 
-- [ ] **A forma vai ao fundador antes do código**, com opções e um parágrafo por opção: o que se afrouxa, onde (código ou base), o que fica registado e o que prova que `prod` o recusa. A resposta fica no bloco. Nenhuma opção preenche um `apd_ref` inventado sem decisão escrita do fundador. Até lá, este critério e os quatro seguintes ficam por marcar.
-- [ ] **A opção é explícita e falha fechada:** ausente, o comportamento é o de hoje nos três ambientes. Em `prod`, presente com qualquer valor, o arranque recusa e nomeia a opção. Há ensaio dos três ambientes, com e sem ela.
-- [ ] **Só vale com dados fictícios.** A marca de dados fictícios declara-se sem valor por omissão, o processo lê-a no arranque, e a opção recusa com outro valor ou com a marca ausente. O ensaio prova os três casos. Como a marca convive com os dados pessoais de quem testa é a linha (b) do KAM-270.
-- [ ] **Quem escreve a `tenant_destinations`** no ambiente de validação é um comando versionado, com registo no `audit_log`, com o papel de lote `kamba_batch`, que a revisão `0036` já autoriza a escrever a tabela, e sem desligar restrição. A decisão do critério 1 diz se a linha precisa de mudança na base; se precisar, o ticket pára e pede vaga de migração.
+- [x] **A forma vai ao fundador antes do código**, com opções e um parágrafo por opção: o que se afrouxa, onde (código ou base), o que fica registado e o que prova que `prod` o recusa. A resposta fica no bloco. Nenhuma opção preenche um `apd_ref` inventado sem decisão escrita do fundador. Até lá, este critério e os quatro seguintes ficam por marcar.
+- [x] **A opção é explícita e falha fechada:** ausente, o comportamento é o de hoje nos três ambientes. Em `prod`, presente com qualquer valor, o arranque recusa e nomeia a opção. Há ensaio dos três ambientes, com e sem ela.
+- [x] **Só vale com dados fictícios.** A marca de dados fictícios declara-se sem valor por omissão, o processo lê-a no arranque, e a opção recusa com outro valor ou com a marca ausente. O ensaio prova os três casos. Como a marca convive com os dados pessoais de quem testa é a linha (b) do KAM-270.
+- [x] **Quem escreve a `tenant_destinations`** no ambiente de validação é um comando versionado, com registo no `audit_log`, com o papel de lote `kamba_batch`, que a revisão `0036` já autoriza a escrever a tabela, e sem desligar restrição. A decisão do critério 1 diz se a linha precisa de mudança na base; se precisar, o ticket pára e pede vaga de migração.
 - [ ] **As fotos que entram** em `staging` pela opção ficam marcadas na linha da ingestão com a origem. Uma foto que entra sem a opção continua recusada, e um ensaio prova-o.
-- [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
+- [x] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
 
 ### Detalhes Técnicos
 
@@ -2513,8 +2513,66 @@ Que o ambiente de validação possa usar um destino e fotos que não são sinté
 ### Definition of Done
 
 - [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Verificação dos Critérios de Aceitação
+
+Nove caixas (6 critérios e 3 linhas de DoD): **sete marcadas**. Ficam por marcar a das fotos e a linha de DoD que
+pede todos os critérios. Medido no ramo `feature/KAM-274-afrouxamentos-validacao` sobre a base `0b47a606`, a
+2026-12-01.
+
+**A resposta do fundador, a 2026-12-01, à nota com quatro opções** (A, código e linha `pendente`; B, linha
+`autorizado` com referência marcada; C, estado novo na base; D, não afrouxar): **1) A**; **2) sim** a uma frase no
+dicionário §3.49 e outra no `../docs/tecnica/08` §8.3.1; **3) registar** o que o fornecedor confirmou sobre retenção e
+treino, mesmo que seja «não»; **4) sim** a deixar a caixa das fotos por marcar e não construir a opção delas.
+
+**O que a forma A faz.** Em `staging`, com a opção `KAMBA_VALIDACAO_DESTINO_LLM` (um fornecedor) e a marca
+`KAMBA_DADOS_DA_LOJA=ficticios`, a porta aceita a linha da loja `pendente` e sem `apd_ref`, só para
+`classificacao_de_catalogo`. Nenhum campo inventado, nenhuma migração, e a linha sozinha não abre nada.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | A forma vai ao fundador antes do código | **satisfeito** | A resposta acima. A nota foi entregue e o ramo não tinha *commits* quando ela chegou. Nenhum `apd_ref` se preenche | — |
+| 2 | A opção é explícita e falha fechada | **satisfeito** | `../services/agr/tests/test_arranque_validacao.py`, no `main()` real: os três ambientes sem a opção arrancam e a porta recebe `None`; em `prod` a opção e a marca, vazias ou não, saem com 2 e o `error_code` nomeia a variável. `../libs/py-core/tests/test_destinos_validacao.py` mede o mesmo na função, e um `KAMBA_ENV` desconhecido como `prod` | — |
+| 3 | Só vale com dados fictícios | **satisfeito** | Nos mesmos dois ensaios: sem a marca, com outro valor (sete formas, incluindo maiúscula e espaço) e com ela. `KAMBA_DATA_CLASS` não serve de marca | — |
+| 4 | Quem escreve a `tenant_destinations` é um comando versionado, com registo no `audit_log`, como `kamba_batch` | **satisfeito** | `../libs/py-core/src/kamba_core/destinos/linha_de_validacao.py`. Contra a base, em `../db/tests/test_destino_de_validacao.py`: o lote escreve a linha e a auditoria; sem `EXECUTE` no `audit_append` não há linha; o `kamba_app` não a escreve; com outra loja recusa; `--retirar` só apaga a que tem no `audit_log` a escrita do comando, e nunca a de outra finalidade, a global, a de outra loja nem a de um procedimento por submeter. A linha não precisou de mudança na base | — |
+| 5 | As fotos que entram em `staging` ficam marcadas com a origem | **não satisfeito** | Resposta 4 do fundador: a opção das fotos não se constrói. A recusa de hoje mantém o ensaio que já tinha (`../libs/py-core/tests/test_catalogo.py`, `so_sinteticas` em `staging` e em `dev`) | um ticket da segunda onda, que a coordenação abre |
+| 6 | Nada muda em `prod` | **satisfeito** | O `git diff --name-only` do critério sai vazio. `staging` também não muda: as variáveis ligam-se nos manifestos, pelo KAM-275 | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição registados | **não satisfeito** | Cinco dos seis; o 5 tem credor. Os comandos e as saídas estão abaixo | o do critério 5 |
+| 2 | Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado | **satisfeito** | `python -m scan_secrets --root .. tree`: limpo. Os UUID dos ensaios são inventados | — |
+| 3 | Nenhum domínio, endereço, nome de nó, porta nem identificador de conta | **satisfeito** | O fornecedor e o país são argumentos, e os ensaios usam nomes inventados | — |
+
+#### As medições
+
+```text
+$ python -m unittest test_destinos_validacao            # libs/py-core/tests
+Ran 27 tests ... OK
+$ python -m unittest test_llm_destinos test_arranque_validacao test_arranque test_entrada_da_foto   # services/agr/tests
+Ran 44 tests ... OK
+$ python -m unittest tests.test_destino_de_validacao tests.test_destinos_schema   # db, base do gate 8 em contentor
+Ran 34 tests ... OK
+$ mutações: núcleo e comando 29 de 29 apanhadas; arranque e porta do AGR 5 de 5; as da revisão adversarial 8 de 8
+$ git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml     infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml
+(vazio)
+```
+
+**A revisão adversarial independente** (uma, sobre a `94e4c862`) não encontrou caminho que abra uma transferência em
+`prod`, em `dev` ou com o ambiente desconhecido. Corrigido o que encontrou: a retirada apagava uma `pendente` com a
+mesma forma que o comando não tinha escrito; a loja e a finalidade da consulta não tinham ensaio; a ordem da recusa no
+arranque não estava provada; o resumo da auditoria também não; e uma data e três textos estavam errados. **Divergência
+conhecida e por corrigir:** o comentário do papel `screening` em `../llm/aliases.yaml` e o `COMMENT ON TABLE` da `0036`
+ainda dizem a regra sem a excepção; o primeiro está na lista do critério 6, e o segundo pedia migração.
+
+**O que fica a saber quem vier a seguir.** A `v_transfer_audit` não lê a finalidade de catálogo (a revisão
+`finalidade_do_screening` di-lo): em `staging` há nela uma linha por chamada de *screening*, e o KAM-281 não pode
+pedir zero. A porta tem *cache* de 60 s, logo retirar a linha demora até isso. Uma segunda loja criada **depois** da
+linha não a fecha: quem a recusa é o comando do KAM-276, e a linha só vale para a loja dela.
 
 ### Handoff para Claude Code
 
@@ -2635,3 +2693,4 @@ Testes: os três ambientes, a recusa em prod e a marca de dados fictícios.
 | 1.71 | Novembro 2026 | **KAM-264 a KAM-268** (EPIC-08), o ambiente ponta a ponta de dev: a contagem viva do backlog na nota do `assert` passa a **268**. Nenhuma caixa muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.72 | Novembro 2026 | **KAM-269** (EPIC-08), credor da caixa 8 do KAM-264: a contagem viva do backlog na nota do `assert` passa a **269**. Nenhuma caixa muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.73 | Dezembro 2026 | **KAM-274** acrescentado: a primeira onda do ambiente real, por decisão do fundador de 2026-12-01 (`staging` em k3s, sem simuladores). Não são entregues no mesmo PR. O `Bloqueia` do KAM-069 ganha a aresta recíproca, e a contagem viva do backlog na nota do `assert` passa a **284**. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
+| 1.74 | Dezembro 2026 | **KAM-274**: a forma decidida pelo fundador (A) e implementada, com a secção «Verificação dos Critérios de Aceitação». Cinco dos seis critérios e duas das três linhas de DoD marcados; a caixa das fotos fica para um ticket da segunda onda. A contagem viva do *backlog* não muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |

@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Técnica — Segurança e Conformidade |
-| Versão | 1.5 |
+| Versão | 1.6 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `00_Arquitectura_Solucao.md`, `../exploracao/11-arquitetura-detalhada-engenharia.md` §9 |
@@ -430,7 +430,7 @@ Por defeito cada PME é responsável e a KAMBÁ é subcontratada (Art. 5.º, 23.
 
 #### 8.3.1 Gate de transferência
 
-- Configuração por tenant e destino: `tenant_destinations(tenant_id, provider, country, purpose, apd_ref, status)`; por defeito **negado** (fail closed).
+- Configuração por tenant e destino: `tenant_destinations(tenant_id, provider, country, purpose, apd_ref, status)`; por defeito **negado** (fail closed). Há **uma** excepção, só em `staging` e por opção explícita que `prod` recusa no arranque: a do ADR-L013 (h), para o catálogo da loja fictícia.
 - Aplica-se a: provedores LLM/STT, alojamento fora de Angola, backups fora de Angola, CDN, ferramentas de observabilidade, e-mail/SMS.
 - Evidência arquivada por destino: contrato, retenção zero, não-treino (`E1` §4: a Meta proíbe dados da plataforma para treinar ML; `E3` req. 8), referência APD.
 - País «adequado» não tem lista pública (NÃO VERIFICADO): UE e África do Sul são **hipóteses** (INDÍCIO), EUA provavelmente exige autorização (INDÍCIO). Cláusulas-tipo oficiais da APD: não encontradas (NÃO VERIFICADO); não assumir as da UE.
@@ -744,3 +744,4 @@ Não fazem parte do cânone até aprovação.
 | 1.3 | Outubro 2026 | KAM-012: o esboço de DDL do §6 passa a `criado_at` e a `IDENTITY`, e ganha a nota dos quatro pontos em que a revisão `0006` entregue difere dele. | Equipa KAMBÁ |
 | 1.4 | Outubro 2026 | KAM-140: §8.1 — a assinatura de `consent_event` escrevia `contact`, `ts` e `channel`, que não são os nomes de nenhuma das cinco formas do conjunto; passa a remeter para `10` §7.2. §4.2 (PAY) — «só consumer de `payment.confirmed`» era a quinta afirmação de exclusividade, e o ticket só nomeava quatro. | Equipa KAMBÁ |
 | 1.5 | Novembro 2026 | KAM-113: §10 remete para o runbook de resposta a incidentes (`docs/seguranca/resposta_incidentes.md`), que passa a ser o conteúdo do RB-K10. Nenhum prazo nem exemplo do §10 muda. | Equipa KAMBÁ |
+| 1.6 | Dezembro 2026 | KAM-274: uma frase no §8.3.1, autorizada pelo fundador a 2026-12-01, a dizer que a regra tem uma excepção só de `staging` e a remeter para o ADR-L013 (h). | Equipa KAMBÁ |

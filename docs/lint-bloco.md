@@ -191,7 +191,7 @@ ela não existia, tendo-a. Vinte e seis eram `| CA | Estado | Evidência |`, que
 79**, e fez aparecer um oitavo bloco com divergência.
 
 Dois pisos: `MINIMO_DE_BLOCOS` (150) apanha um `glob` que deixe de casar;
-`MINIMO_DE_BLOCOS_MEDIDOS` (**105**) apanha o modo de falha mais perigoso deste
+`MINIMO_DE_BLOCOS_MEDIDOS` (**106**) apanha o modo de falha mais perigoso deste
 *lint* — uma mudança na forma do cabeçalho põe o emparelhamento a zero e a saída
 continua a dizer «0 achados». Abaixo de qualquer um deles o comando sai com **2**.
 
@@ -414,3 +414,4 @@ importações é mais longa do que parece.)
 | 1.24 | Dezembro 2026 | **KAM-282: o piso fica em 104.** Medido na árvore da integração com a `main` em `80d5dde9`: **209** emparelhados (208 na `main`, depois do KAM-283, mais a secção de verificação do KAM-282), e `209 // 2` são 104. O `lint.py` ganha a nota; o literal e a frase «Dois pisos» não mudam. | Equipa KAMBÁ |
 | 1.25 | Dezembro 2026 | **KAM-270: o piso sobe para 105, nas três superfícies.** Medido na árvore da integração com a `main` em `b6f75876`: **210** emparelhados (209 na `main`, depois do KAM-282, mais a secção de verificação do KAM-270), e `210 // 2` são 105. O `lint.py` ganha a nota, o `mutacao.py` o literal, e a frase «Dois pisos» o número novo. | Equipa KAMBÁ |
 | 1.26 | Dezembro 2026 | **KAM-273: o piso fica em 105.** Medido na árvore da integração com a `main` em `0b47a606`: **211** emparelhados (210 na `main`, depois do KAM-270, mais a secção de verificação do KAM-273), e `211 // 2` são 105. O `lint.py` ganha a nota; o literal e a frase «Dois pisos» não mudam. | Equipa KAMBÁ |
+| 1.27 | Dezembro 2026 | **KAM-274: o piso sobe para 106, nas três superfícies.** Medido na árvore da integração com a `main` em `f07aa5bb`: **212** emparelhados (211 na `main`, depois do KAM-273, mais a secção de verificação do KAM-274), e `212 // 2` são 106. O `lint.py` ganha a nota, o `mutacao.py` o literal, e a frase «Dois pisos» o número novo. | Equipa KAMBÁ |
