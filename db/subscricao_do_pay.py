@@ -16,8 +16,9 @@ A linha e a da forma do `0052`: `exige_ordem` falso (o `order.created` nao e de
 `payment.%`, e a ordem por encomenda que a decisao 1A do KAM-277 pede e a do
 consumidor do COM, nao esta), a `finalidade` `transacao`, a versao 1 que o COM emite.
 
-Repetir nao estraga: `ON CONFLICT` sobre a chave `(consumer, tipo)` deixa a linha
-activa como esta.
+Repetir nao estraga: `ON CONFLICT` sobre a chave `(consumer, tipo)` nao duplica a
+linha, e **reactiva-a** se alguem a desligou a mao (`activo = false`): correr o
+passo e pedir a subscricao. Para a desligar de vez, apaga-se a linha.
 
     python db/subscricao_do_pay.py      # com KAMBA_DB_NAME e a senha do migrator
 """

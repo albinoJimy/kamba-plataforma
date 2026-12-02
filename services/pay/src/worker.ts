@@ -89,8 +89,9 @@ export async function processarPagamento(
       veredicto.tipo === "divergente" && !facto ? veredicto.motivo : null,
       "provider",
       null,
-      // A chave da entrega só no facto: é nele que o G7 a procura, e a decisão
-      // que dele decorre leva-a também, para a auditoria ligar as duas linhas.
+      // A chave da entrega vai no facto, onde o G7 a procura (o índice de
+      // unicidade só vale para o `pagamento_recebido`), e também na decisão que
+      // dele decorre, para a auditoria ligar as duas linhas.
       evento.providerEventId,
       JSON.stringify(payload),
       evento.ocorridoEm,

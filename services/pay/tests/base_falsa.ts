@@ -4,9 +4,11 @@
  * **Não é a prova da base.** O que só o PostgreSQL diz — os papéis, a RLS, os
  * *triggers*, a porta do *ledger* e o `produtor` do envelope — mede-o o
  * `db/tests_pagamentos/test_servico_pay.py` com o mesmo SQL. Isto mede a ordem
- * das chamadas, as repetições e o que se escreve, e despacha **pelo texto
- * exacto** das constantes do serviço: uma consulta que o serviço deixe de usar,
- * ou que mude de texto, deixa de ter resposta e o ensaio falha.
+ * das chamadas, as repetições e o que se escreve. Despacha pelo **nome** da
+ * constante, e o mapa dos nomes faz-se das mesmas constantes: **uma consulta que
+ * mude de texto continua a ter resposta aqui**. Quem prova o texto (o `ON
+ * CONFLICT`, os predicados) é a suite de base; esta só apanha uma consulta que o
+ * serviço deixe de importar das constantes.
  *
  * As regras que imita são as que os ensaios dependem, e mais nenhuma: a
  * unicidade da entrega (G7, `23505`), a única cobrança por encomenda, e as

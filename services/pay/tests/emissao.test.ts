@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 
 import { VALIDADE_DA_REFERENCIA_MS, emitirReferencia } from "../src/emissao.ts";
-import { AGORA, CHAVE, ENCOMENDA, TENANT, type Montagem, montar } from "./montagem.ts";
+import { AGORA, CHAVE, CONTA, ENCOMENDA, TENANT, type Montagem, montar } from "./montagem.ts";
 
 let m: Montagem | undefined;
 afterEach(async () => {
@@ -64,6 +64,21 @@ describe("emissao: a ordem das chamadas", () => {
     await m.servidor.fechar();
     await assert.rejects(emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao));
     assert.equal(m.base.estado.cobrancas.size, 0);
+  });
+});
+
+describe("emissao: o numero que colide com outra cobranca da conta", () => {
+  it("o INSERT nao entra, levanta antes do PUT, e a repeticao pede outro numero", async () => {
+    m = await montar();
+    // Outra cobranca da mesma conta ja tem o numero que o facilitador vai dar a seguir.
+    m.base.estado.cobrancas.set("outra", {
+      id: "outra", tenant_id: TENANT, order_id: "outra-encomenda", account_id: CONTA, provider: "proxypay_rps",
+      referencia: "100000001", amount_minor: 1n, valid_until: new Date(AGORA).toISOString(), estado: "emitida",
+    });
+    await assert.rejects(emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao), /colide/);
+    assert.deepEqual(m.servidor.registo, ["POST /reference_ids"], "sem PUT: o numero nunca ficou pagavel");
+    const r = await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao);
+    assert.equal(r.tipo === "emitida" ? r.referencia : "", "100000002");
   });
 });
 

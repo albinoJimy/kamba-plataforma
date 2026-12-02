@@ -23,7 +23,7 @@
  * vez** (a assinatura não se guarda, e não deve). Quem a recupera é a fila do
  * facilitador: o pagamento só sai dela quando a reconciliação o reconhece, e a
  * reconciliação só reconhece depois do *commit* (regra a do §8). Mede-o o
- * `recepcao.test.ts`, com o *worker* a não correr.
+ * `callback.test.ts`, com o *worker* a não correr.
  */
 
 import * as pagamentos from "@kamba/core-ts/pagamentos";

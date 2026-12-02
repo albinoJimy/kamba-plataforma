@@ -14,7 +14,7 @@
  * O caminho está escrito por extenso, e não pela constante `CAMINHO_DO_HOOK`: o
  * ensaio da borda (`tools/compose_prod/tests/borda_staging.py`) lê as rotas do
  * texto, e uma variável é uma rota que ele não sabe ler. A igualdade com a
- * constante confere-a o `app.test.ts`.
+ * constante confere-a o `callback.test.ts`.
  */
 
 import { Hono } from "hono";

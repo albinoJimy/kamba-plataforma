@@ -228,7 +228,10 @@ export type ContaParaReconciliar = {
   readonly segredos: AccountSecrets;
   /**
    * `payment_accounts.estado` (§10.2). Reconcilia-se a conta que **pode
-   * cobrar** (`podeCobrar`): onde pode haver referencia, pode chegar pagamento.
+   * cobrar** (`podeCobrar`). **Uma conta `suspenso` fica de fora**, e com ela uma
+   * referencia emitida antes da suspensao que ainda nao venceu: e a escolha do
+   * KAM-056 («conta suspensa nao se reconcilia», com ensaio), e o pagamento dela
+   * so se recupera pelo *callback*. Revisto pela expiracao automatica (KAM-289).
    */
   readonly estado: EstadoDaConta | string;
 };
@@ -268,7 +271,7 @@ export class Reconciliador {
       // e os ensaios usavam a mesma palavra, pelo que passavam: em producao a
       // volta nao veria conta nenhuma (achado do KAM-277). E nao e so o `ativo`:
       // a conta de `staging` fica em `teste_sandbox_ok` (ADR-L013, linha (q)), e
-      // o `podeCobrar` ja a admite. A pergunta certa e «pode ter referencias?».
+      // o `podeCobrar` ja a admite. A pergunta e «pode cobrar?».
       if (!_reconciliavel(conta.estado)) continue;
       try {
         resultados.set(conta.segredos.accountId, await this.conta(conta.segredos));

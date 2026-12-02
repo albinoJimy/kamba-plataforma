@@ -14,7 +14,7 @@ import * as pagamentos from "@kamba/core-ts/pagamentos";
 import { ROTA_DO_CALLBACK, criarApp } from "../src/app.ts";
 import { emitirReferencia } from "../src/emissao.ts";
 import { reconciliadorNaBase } from "../src/reconciliacao.ts";
-import { ALERTA_CALLBACK_ILEGIVEL, ALERTA_FILA_ILEGIVEL, adaptadorDoHook, encaminhador, type Lidos } from "../src/recepcao.ts";
+import { ALERTA_CALLBACK_ILEGIVEL, ALERTA_FILA_ILEGIVEL, adaptadorDoHook, encaminhador, processarComRepeticao, type Lidos } from "../src/recepcao.ts";
 import type { ResultadoDoWorker } from "../src/worker.ts";
 import { CHAVE, CONTA, ENCOMENDA, REF_DA_CHAVE, TENANT, TOKEN, type Montagem, montar } from "./montagem.ts";
 
@@ -289,6 +289,40 @@ describe("callback: o que o 2xx nao pode perder", () => {
     await fim;
     assert.equal(recebidos(cena), 1);
     assert.deepEqual(cena.m.base.eventos.filter((e) => e === "payment.confirmed"), ["payment.confirmed"]);
+  });
+
+  it("a outra via escreveu primeiro (23505): o worker repete uma vez e sai duplicado", async () => {
+    cena = await preparar();
+    const base = cena.m.base;
+    // A outra via (a fila) confirma o pagamento entre a leitura do G7 e a escrita
+    // desta: a base levanta 23505 a esta transaccao, que reverte.
+    pagar(cena, "700000022");
+    await reconciliadorNaBase({ tenants: [TENANT], transaccao: base.transaccao, fila: cena.m.rps, alertar: () => undefined }).volta();
+    let primeira = true;
+    const transaccao: typeof base.transaccao = async (tenant, trabalho) => {
+      if (primeira) {
+        primeira = false;
+        throw Object.assign(new Error("payment_events_entrega_uq"), { code: "23505" });
+      }
+      return base.transaccao(tenant, trabalho);
+    };
+    const evento = proxypay.eventoDoPagamento(
+      proxypay.lerPagamentoRps({ id: "700000022", reference_id: cena.referencia, amount: "1500.00", datetime: "2026-12-02T10:05:00.000Z", custom_fields: { charge: [...base.estado.cobrancas.values()][0]?.id } }),
+      "hmac",
+    );
+    const r = await processarComRepeticao(transaccao, TENANT, { accountId: CONTA, provider: proxypay.ID_PROXYPAY_RPS, entidade: "00123", posId: null }, evento, undefined);
+    assert.equal(primeira, false);
+    assert.equal(r.veredicto.tipo, "duplicado");
+    assert.equal(recebidos(cena), 1);
+    // Outro erro nao se repete.
+    let chamadas = 0;
+    await assert.rejects(
+      processarComRepeticao(async () => {
+        chamadas += 1;
+        throw Object.assign(new Error("outra"), { code: "23514" });
+      }, TENANT, { accountId: CONTA, provider: proxypay.ID_PROXYPAY_RPS, entidade: "00123", posId: null }, evento, undefined),
+    );
+    assert.equal(chamadas, 1);
   });
 
   it("um corpo assinado que o adaptador nao le: 200, fica em erro, alerta, e nao para os outros", async () => {
