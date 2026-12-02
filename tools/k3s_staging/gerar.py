@@ -202,6 +202,18 @@ def montagem_dos_segredos(molde: str, chaves: list[str]) -> tuple[dict, dict]:
     return volume, {"mountPath": pasta, "name": "segredos", "readOnly": True}
 
 
+def montagem_do_segredo_proprio(nome: str) -> tuple[dict, dict]:
+    """(volume, montagem): um Secret `<nome>-segredos` com o ficheiro inteiro, e o lancador.
+
+    A forma de antes do KAM-294, para quem traz os proprios valores num ficheiro de ambiente:
+    o `db/loja_staging.py` do KAM-276. Os servicos e os passos do `aplicar` nao a usam.
+    """
+    pasta = str(PurePosixPath(segredos.FICHEIRO_NO_CONTENTOR).parent)
+    fontes = [{"secret": {"name": f"{nome}-segredos"}}, {"configMap": {"name": "lancador"}}]
+    volume = {"name": "segredos", "projected": {"defaultMode": 0o440, "sources": fontes}}
+    return volume, {"mountPath": pasta, "name": "segredos", "readOnly": True}
+
+
 def configmap_do_molde(nome: str, texto: str) -> dict:
     return {
         "apiVersion": "v1", "kind": "ConfigMap",

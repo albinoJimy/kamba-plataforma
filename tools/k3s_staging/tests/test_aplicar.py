@@ -435,5 +435,46 @@ def _com(cluster: Falso):
     return lambda raiz, opcoes: original(raiz, opcoes, cluster_de=lambda *_: cluster)
 
 
+
+class TestFormaDaLoja(unittest.TestCase):
+    """A forma de antes do KAM-294, que o `db/loja_staging.py` (KAM-276) ainda usa.
+
+    A loja traz os valores num ficheiro de ambiente e escreve um Secret proprio por trabalho;
+    sem esta porta, o gate 8 dava 37 erros na integracao com a `main` (AttributeError no
+    `ler_valores`, TypeError no `trabalho`).
+    """
+
+    def test_sem_chaves_o_trabalho_monta_o_segredo_proprio_e_nao_espera(self):
+        job = aplicar.trabalho("loja-1", "img", ["x"], "10.0.0.10", (1000, 1000), [], ("data",), {})
+        spec = job["spec"]["template"]["spec"]
+        self.assertNotIn("initContainers", spec)
+        fontes = next(v for v in spec["volumes"] if v["name"] == "segredos")["projected"]["sources"]
+        self.assertEqual(fontes, [{"secret": {"name": "loja-1-segredos"}}, {"configMap": {"name": "lancador"}}])
+
+    def test_com_chaves_o_trabalho_le_o_secret_da_pilha(self):
+        job = aplicar.trabalho("passo-1", "img", ["x"], "10.0.0.10", (1000, 1000), [], ("data",), {}, ["A"])
+        spec = job["spec"]["template"]["spec"]
+        self.assertIn("initContainers", spec)
+        fontes = next(v for v in spec["volumes"] if v["name"] == "segredos")["projected"]["sources"]
+        self.assertEqual(fontes[1]["secret"]["name"], valores.SEGREDO)
+
+    def test_o_segredo_proprio_leva_o_ficheiro_inteiro(self):
+        s = aplicar._segredo("loja-1-segredos", "A=1\n")
+        self.assertEqual((s["kind"], s["metadata"]["name"]), ("Secret", "loja-1-segredos"))
+        self.assertEqual(s["data"], {"segredos.env": "QT0xCg=="})
+
+    def test_a_pilha_sem_classificacao_nao_traz_valores(self):
+        pilha = aplicar.PilhaDoCluster(Falso(), object(), None, {}, {}, "10.0.0.10")
+        self.assertEqual((pilha.valores, pilha.resolvedor), ({}, "10.0.0.10"))
+
+    def test_ler_valores_le_o_ficheiro(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            f = Path(pasta) / "v.env"
+            f.write_text("KAMBA_ENV=staging\nKAMBA_DB_NAME=kamba\n", encoding="utf-8")
+            lidos = aplicar.ler_valores(RAIZ, f)
+        self.assertEqual(lidos["KAMBA_DB_NAME"], "kamba")
+        with self.assertRaises(aplicar.Recusado):
+            aplicar.ler_valores(RAIZ, Path("nao/existe.env"))
+
 if __name__ == "__main__":
     unittest.main()

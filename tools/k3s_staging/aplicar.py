@@ -28,6 +28,7 @@ manifestos a mao, e para um Pod que reinicie entretanto.
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -294,17 +295,29 @@ sys.exit("a base nao respondeu em 120 s")
 
 
 def trabalho(nome: str, imagem: str, comando: list[str], resolvedor: str, dono: tuple[int, int],
-             memoria: list[tuple[str, str]], redes: tuple[str, ...], recursos: dict, chaves: list[str],
+             memoria: list[tuple[str, str]], redes: tuple[str, ...], recursos: dict, chaves: list[str] | None = None,
              imagem_da_base: str = "") -> dict:
-    """Um passo unico, com o mesmo endurecimento dos servicos, e o seu molde."""
+    """Um passo unico, com o mesmo endurecimento dos servicos, e o seu molde.
+
+    Sem `chaves`, a forma de antes do KAM-294: o trabalho monta um Secret proprio (`_segredo`),
+    que quem o chama escreve, e nao espera pela base. E a do `db/loja_staging.py` (KAM-276).
+    """
+    pares = [gerar.memoria(f"memoria-{i}", c, t) for i, (c, t) in enumerate(memoria)]
+    if chaves is None:
+        pares.append(gerar.montagem_do_segredo_proprio(nome))
+        return _job(nome, imagem, comando, resolvedor, dono, redes, recursos, pares, [])
+    pares.append(gerar.montagem_dos_segredos(f"{nome}-segredos", chaves))
     uid = segredos.UID_POR_NOME["nobody"]
     entrada = [{
         "name": "espera-pela-base", "image": imagem_da_base or imagem, "imagePullPolicy": "IfNotPresent",
         "command": ["python", "-c", ESPERA_PELA_BASE], "resources": gerar.recursos(64, "0.25"),
         "securityContext": gerar.endurecimento(uid, uid),
     }]
-    pares = [gerar.memoria(f"memoria-{i}", c, t) for i, (c, t) in enumerate(memoria)]
-    pares.append(gerar.montagem_dos_segredos(f"{nome}-segredos", chaves))
+    return _job(nome, imagem, comando, resolvedor, dono, redes, recursos, pares, entrada)
+
+
+def _job(nome: str, imagem: str, comando: list[str], resolvedor: str, dono: tuple[int, int],
+         redes: tuple[str, ...], recursos: dict, pares: list[tuple[dict, dict]], entrada: list[dict]) -> dict:
     return {
         "apiVersion": "batch/v1", "kind": "Job",
         "metadata": {"name": nome, "namespace": gerar.ESPACO, "labels": {gerar.NOME: nome}},
@@ -323,12 +336,36 @@ def trabalho(nome: str, imagem: str, comando: list[str], resolvedor: str, dono: 
                         "volumeMounts": [m for _, m in pares],
                     }],
                     "dnsConfig": nomes(resolvedor), "dnsPolicy": "None", "enableServiceLinks": False,
-                    "initContainers": entrada, "restartPolicy": "Never", "securityContext": gerar.do_pod(dono[1]),
+                    **({"initContainers": entrada} if entrada else {}),
+                    "restartPolicy": "Never", "securityContext": gerar.do_pod(dono[1]),
                     "volumes": [v for v, _ in pares],
                 },
             },
         },
     }
+
+
+def _segredo(nome: str, texto: str) -> dict:
+    """O Secret proprio de um trabalho sem `chaves` (a forma de antes do KAM-294)."""
+    return {
+        "apiVersion": "v1", "kind": "Secret", "type": "Opaque",
+        "metadata": {"name": nome, "namespace": gerar.ESPACO},
+        "data": {"segredos.env": base64.b64encode(texto.encode()).decode()},
+    }
+
+
+def ler_valores(raiz: Path, ficheiro: Path | None) -> dict[str, str]:
+    """Os valores de um ficheiro de ambiente, ou do processo: so para o `db/loja_staging.py`.
+
+    O `aplicar` deixou de os ler (KAM-294): os da pilha geram-se no no e nao saem de la.
+    """
+    if ficheiro is None:
+        return dict(os.environ)
+    passo = preparar_staging(raiz)
+    try:
+        return passo.ler_ambiente(ficheiro.read_text(encoding="utf-8"), os.environ)
+    except (passo.AmbienteRecusado, passo.gerar.ConfiguracaoInvalida, OSError) as erro:
+        raise Recusado(f"o ficheiro de ambiente nao serve: {erro}") from None
 
 
 def preparar_staging(raiz: Path):
@@ -349,13 +386,14 @@ class PilhaDoCluster:
     forma do `compose` que aqui nao se traduza levanta.
     """
 
-    def __init__(self, cluster: Cluster, passo, classificacao: valores_mod.Classificacao, imagens: dict[str, str],
+    def __init__(self, cluster: Cluster, passo, classificacao: valores_mod.Classificacao | None, imagens: dict[str, str],
                  servicos: dict[str, fonte.Servico], resolvedor: str, intervalo: float = 2) -> None:
         self.cluster = cluster
         self.passo = passo
         self.classificacao = classificacao
         #: So o que nao e segredo (os nomes da base e do *bucket*): os passos leem-nos daqui.
-        self.valores = dict(classificacao.configuracao.valores)
+        #: Sem classificacao (o `db/loja_staging.py`), so o `exigir` e o `_esperar` servem.
+        self.valores = dict(classificacao.configuracao.valores) if classificacao is not None else {}
         self.imagens = imagens
         self.servicos = servicos
         self.resolvedor = resolvedor
