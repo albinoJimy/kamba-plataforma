@@ -674,7 +674,8 @@ ESTADO_A_PAGAR: Final = "aguarda_pagamento"
 ESTADOS_ANTES_DE_PAGAR: Final = ("criada", "pendente_confirmacao")
 
 #: As linhas fixas da mensagem. Sem numeros e sem acentos, como os do `TEXTOS`:
-#: os numeros vem dos *facts*. Texto levado ao fundador (opcao 1A).
+#: os numeros vem dos *facts*. Texto aprovado pelo fundador a 2026-12-02 (opcao 1A,
+#: sem acentos): muda-se so com outra decisao dele.
 TEXTO_DE_ABERTURA: Final = (
     "Para pagar o seu pedido, use Pagamentos por Referencia no Multicaixa Express ou num ATM."
 )

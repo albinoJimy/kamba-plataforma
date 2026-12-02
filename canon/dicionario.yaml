@@ -7773,8 +7773,6 @@ entradas:
       - "referencia_pagamento"
     nomes_nota:
       - "referencia_pagamento"
-      - "Entidade"
-      - "Referencia"
       - "payment_entity"
       - "payment_reference"
       - "fact_id"

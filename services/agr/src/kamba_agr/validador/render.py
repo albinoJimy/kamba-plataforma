@@ -9,7 +9,8 @@ Os cinco blocos sao os do §3.30 do dicionario (emenda 1.39): `text`, `item`,
 `total`, `buttons` e `datetime`. O exemplo do §9.1 tem quatro; o quinto vem do
 §8.2, que estende o validador a «datas, horas e duracoes».
 
-**O sexto e o `referencia_pagamento`** (KAM-284, opcao 1A levada ao fundador):
+**O sexto e o `referencia_pagamento`** (KAM-284, opcao 1A, aprovada pelo
+fundador a 2026-12-02):
 a entidade e a referencia de uma cobranca emitida, uma linha cada, dos *facts*
 `payment_entity` e `payment_reference` com o mesmo `fact_id` (o `id` da
 cobranca). Nenhum dos cinco escrevia um identificador: o `text` recusa digitos,

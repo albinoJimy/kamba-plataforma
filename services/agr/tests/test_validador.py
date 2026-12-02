@@ -605,7 +605,7 @@ class TestModosDePreco(_ComCatalogo):
 # --------------------------------------------------------------- o renderer
 class TestRenderer(_ComCatalogo):
     def test_os_seis_blocos(self) -> None:
-        # O sexto, `referencia_pagamento`, e do KAM-284 (opcao 1A ao fundador).
+        # O sexto, `referencia_pagamento`, e do KAM-284 (opcao 1A, fundador, 2026-12-02).
         self.assertEqual(
             render.BLOCOS,
             ("text", "item", "total", "buttons", "datetime", "referencia_pagamento"),
