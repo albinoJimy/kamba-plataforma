@@ -54,7 +54,6 @@ que descreve producao.
 
 from __future__ import annotations
 
-import dataclasses
 import hashlib
 from pathlib import Path
 from typing import Any, Final
@@ -71,7 +70,6 @@ CONFIG: Final = "llm/litellm.config.yaml"
 LOCK: Final = "ci/llm-aliases.lock"
 
 
-@dataclasses.dataclass(frozen=True)
 class Conjunto:
     """Um trio fonte, gerado e *lock*: o de `prod` e o de `staging` (KAM-275).
 
@@ -81,13 +79,21 @@ class Conjunto:
     `KAMBA_LLM_DIR` do AGR a apontar para la, e passa pelo mesmo gerador e pelo
     mesmo *lint* — senao era um segundo artefacto comportamental sem *bump* nem
     *hash*. O *lock* fica na pasta dele, para nao tocar no `ci/`.
+
+    **Uma classe simples, e nao um `dataclass`**: o AGR carrega este modulo pelo
+    caminho (`spec_from_file_location`) sem o registar em `sys.modules`, e o
+    `dataclass` com `from __future__ import annotations` procura o modulo la e
+    rebenta (`test_llm_aliases` e `test_llm_chaves`, no gate 4).
     """
 
-    pasta: str
-    lock: str
-    #: `staging` arranca o LiteLLM com a chave de **um** fornecedor (criterio 3
-    #: do KAM-275): uma linha de outro fornecedor pedia uma segunda chave.
-    um_so_fornecedor: bool = False
+    __slots__ = ("pasta", "lock", "um_so_fornecedor")
+
+    def __init__(self, pasta: str, lock: str, um_so_fornecedor: bool = False) -> None:
+        self.pasta = pasta
+        self.lock = lock
+        #: `staging` arranca o LiteLLM com a chave de **um** fornecedor (criterio
+        #: 3 do KAM-275): uma linha de outro fornecedor pedia uma segunda chave.
+        self.um_so_fornecedor = um_so_fornecedor
 
     @property
     def aliases(self) -> str:

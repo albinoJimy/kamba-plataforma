@@ -374,6 +374,12 @@ class TestOConjuntoDeStaging(_ComCopia):
 
     def setUp(self) -> None:
         super().setUp()
+        # O gerado de `prod` desta copia, escrito **antes** de haver `staging`:
+        # e contra ele que o `test_os_de_prod_nao_mudam` compara, e nao contra a
+        # arvore real, que a receita do gate 8 nao copia inteira (o `ci/`).
+        self.prod_sem_staging = {
+            rel: self._texto(rel) for rel in (llm_config.CONFIG, llm_config.LOCK)
+        }
         origem = _raiz_do_repositorio() / self.STAGING.pasta
         (self.raiz / self.STAGING.pasta).mkdir()
         for nome in ("aliases.yaml", "precos.yaml"):
@@ -388,11 +394,10 @@ class TestOConjuntoDeStaging(_ComCopia):
                 self.assertEqual(self._texto(rel), (raiz / rel).read_text(encoding="utf-8"))
 
     def test_os_de_prod_nao_mudam(self) -> None:
-        """Escrever com `staging` presente deixa o gerado de `prod` como esta na arvore."""
-        raiz = _raiz_do_repositorio()
-        for rel in (llm_config.CONFIG, llm_config.LOCK):
+        """Escrever com `staging` presente deixa o gerado de `prod` como estava sem ele."""
+        for rel, antes in self.prod_sem_staging.items():
             with self.subTest(rel):
-                self.assertEqual(self._texto(rel), (raiz / rel).read_text(encoding="utf-8"))
+                self.assertEqual(self._texto(rel), antes)
 
     def test_conforme(self) -> None:
         self.assertEqual(llm_cli.check(self.raiz), [])
