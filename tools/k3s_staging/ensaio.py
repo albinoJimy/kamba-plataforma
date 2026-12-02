@@ -234,12 +234,15 @@ class Medida:
         """
         tipos = "deployments,services,configmaps,secrets,networkpolicies,persistentvolumeclaims,serviceaccounts"
         resultado = {}
-        for o in self.objecto(tipos)["items"]:
+        # Sem `--show-managed-fields` o `kubectl` nao devolve quem escreveu, e a medida ficava vazia.
+        for o in self.objecto(tipos, "--show-managed-fields")["items"]:
             meta = o["metadata"]
             if meta["name"].startswith("passo-"):
                 continue
             horas = [m.get("time") for m in meta.get("managedFields", []) if m.get("manager") == aplicar.GESTOR]
-            resultado[f"{o['kind']}/{meta['name']}"] = f"{max(horas, default='-')} {meta.get('generation', '-')}"
+            if not horas:
+                continue
+            resultado[f"{o['kind']}/{meta['name']}"] = f"{max(horas)} {meta.get('generation', '-')}"
         return resultado | {p: x["metadata"]["uid"] for p, x in self.pods().items()}
 
     def dentro(self, servico: str, *comando: str) -> tuple[int, str]:
