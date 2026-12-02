@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Documento | Infraestrutura — matriz de ambientes `dev` / `staging` / `prod` |
-| Versão | 1.2 |
+| Versão | 1.3 |
 | Data | Dezembro de 2026 |
 | Classificação | Documento de Referência — Interno; **verificado por máquina** |
 | Ticket | KAM-075 (EPIC-08) |
@@ -193,6 +193,36 @@ fundador autorizou-a a 2026-12-01, e o
 Isto **não** resolve a cláusula da semana 1–3 acima, que continua em aberto, e
 **não** vale para `prod`.
 
+### 5.2 O destino do LLM em `staging`: duas variáveis e uma linha (KAM-274)
+
+A linha (h) do ADR-L013, pela forma A que o fundador decidiu a 2026-12-01. O
+classificador de catálogo só chama o modelo em `staging` com as três coisas:
+
+| Peça | Valor | Ausente | Em `prod` |
+|---|---|---|---|
+| `KAMBA_DADOS_DA_LOJA` | `ficticios`, e mais nenhum | Com a opção posta, o AGR não arranca | O AGR não arranca, com qualquer valor |
+| `KAMBA_VALIDACAO_DESTINO_LLM` | O nome de **um** fornecedor | Tudo como antes: nega | O AGR não arranca, com qualquer valor |
+| A linha da loja em `tenant_destinations` | `pendente`, escrita pelo comando | Nega | A linha sozinha nega, em qualquer ambiente |
+
+Vazia conta como presente. Em `dev` a opção recusa-se também. **Não é o
+`KAMBA_DATA_CLASS`**, que fica como estava.
+
+O comando corre com a imagem do AGR e a palavra-passe do `kamba_batch`, depois de
+a loja existir e antes do primeiro *screening*:
+
+```text
+python -m kamba_core.destinos.linha_de_validacao --loja <uuid> \
+    --fornecedor <nome> --pais <AA> --retencao-zero sim|nao --sem-treino sim|nao
+python -m kamba_core.destinos.linha_de_validacao --loja <uuid> \
+    --fornecedor <nome> --pais <AA> --retirar
+```
+
+Os dois booleanos são o que o fornecedor confirmou, mesmo que seja «não». O
+comando audita na mesma transacção, recusa fora de `staging` e sem a marca,
+recusa uma base com outra loja, e retirar tem efeito em 60 s. **As variáveis
+ligam-se nos manifestos de `staging` (KAM-275)**, e em nenhum ficheiro que `prod`
+monte.
+
 ---
 
 ## 6. O que esta matriz **não** diz, e porquê
@@ -228,3 +258,4 @@ verificadas pelo `env_lint` como as outras.
 | 1.0 | Novembro de 2026 | Emissão inicial, KAM-075. As sete linhas nomeadas pelo critério 1, com chave por linha e token canónico por célula, comparadas com `envs/*/env.yaml` pelo `tools/env_lint` no gate 2. A oitava linha do doc 09 §6 (Factura AGT) registada em §3 fora do conjunto verificado, com a razão e a divergência de contagem do critério declarada em §2.1. O `kamba_data_class` e as duas referências que a passagem a `real` exige em §5; o que a matriz não diz, e a razão (D1), em §6. | Equipa KAMBÁ |
 | 1.1 | Novembro de 2026 | KAM-259: §2.0 nova, o acesso de excepção em `staging` e `prod` pela conta `breakglass` e o portão que escreve `breakglass.open` e `breakglass.close` no `audit_log`. As sete linhas não mudam, e o `acesso.modo` de `staging` continua `equipa`. | Equipa KAMBÁ |
 | 1.2 | Dezembro de 2026 | KAM-270: o §5.1 ganha a excepção de quem testa a compra no ambiente de validação, autorizada pelo fundador a 2026-12-01 (`../docs/adr/ADR-L013-ambiente-de-validacao.md` §4.1). As sete linhas e os *tokens* não mudam, e o `dados.classe` de `staging` continua `synthetic`. | Equipa KAMBÁ |
+| 1.3 | Dezembro de 2026 | KAM-274: §5.2 nova, o destino do LLM em `staging` (linha (h) do ADR-L013): as duas variáveis, a linha da loja e o comando. As sete linhas e os *tokens* não mudam | Equipa KAMBÁ |

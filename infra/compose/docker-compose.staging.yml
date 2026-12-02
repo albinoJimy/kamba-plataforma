@@ -7,7 +7,7 @@
 # ficheiros e falha se um digest de producao faltar aqui
 # (`staging-com-outras-imagens`).
 #
-# AS TRES DIFERENCAS FACE A PRODUCAO, E SO ESTAS
+# AS DIFERENCAS FACE A PRODUCAO
 #
 # 1. **O perfil `staging-obs`** (criterio 2): o Langfuse v4 corre aqui, com
 #    dados sinteticos, e **nunca** em producao. Nao e um servico ao lado — esta
@@ -26,6 +26,29 @@
 #    Com o Langfuse ligado a soma passa os 16 GB da maquina de *staging*, e e
 #    por isso que o perfil se liga para um ensaio e se desliga a seguir — esta
 #    dito aqui e medido no KAM-084.
+# 4. **A borda e um ficheiro proprio** (`staging/Caddyfile`, KAM-273): as rotas do
+#    `onboarding-web` chegam ao servico sem o `/onboarding`. O `caddy/Caddyfile`
+#    e o de `prod`, e nao muda por causa de *staging*.
+# 5. **O ambiente dos servicos**, e a sonda do `postgres`, que e pelo TCP (KAM-273).
+#    Os segredos vem do ambiente, e nao dos ficheiros do KAM-260. Cada diferenca
+#    esta dita no bloco do servico.
+#
+# 6. **O `start_period` das sondas e mais largo** (KAM-273): 300 s, e 600 s no
+#    Chatwoot e no LiteLLM. Trinta contentores a arrancar a frio numa maquina de
+#    4 vCPU nao tem CPU para todos, e com 20 s o `up --wait` desistia de servicos
+#    que ja respondiam (medido, `docs/evidencia/KAM-273.md`). Nao atrasa ninguem: um
+#    servico fica saudavel na primeira sonda que passa. O `timeout`, o `interval` e o
+#    `retries` nao mudam.
+# 7. **Sem limite de *swap*, e as metricas 15 dias em vez de 31**: e a linha (v) do
+#    `docs/adr/ADR-L013-ambiente-de-validacao.md`, e nos manifestos fica o valor de
+#    `prod` (KAM-272).
+#
+# O PASSO DA BASE E O DO ARMAZENAMENTO, ANTES DE LEVANTAR TUDO
+#
+# Nenhum servico deste ficheiro migra a base, cria o papel do Chatwoot ou o
+# *bucket*. Fa-lo o `db/preparar_staging.py`, entre o `up` do `postgres`, da
+# `queue` e do `seaweedfs` e o `up` do resto; a ordem, e o que acontece se um passo
+# falhar, estao escritos nele e no `db/migrations/README.md`.
 #
 # O QUE NAO ESTA AQUI
 #
@@ -86,7 +109,7 @@ services:
       - /data:size=32m
       - /config:size=16m
     volumes:
-      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./staging/Caddyfile:/etc/caddy/Caddyfile:ro
     # A **unica** capacidade concedida em toda a pilha, e e para o `exec`
     # funcionar e nao para ser usada: `/usr/bin/caddy` traz
     # `cap_net_bind_service=ep` como capacidade de **ficheiro**, e com
@@ -109,7 +132,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
 
   proxy-saida:
     image: envoyproxy/envoy:v1.36.3@sha256:d68fc27a15a17ae3b13df8c8631523a2fe1192b39ec867dffe870b666c55c2dd
@@ -148,7 +171,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 15s
+      start_period: 300s
 
   # ============================================================= aplicacao
   gwy:
@@ -161,6 +184,15 @@ services:
     environment:
       <<: [*node-env, *saida]
       PORT: "3000"
+      # KAM-273: o que o `server.ts` exige no arranque — a fila, o ambiente do
+      # cofre e os dois segredos da Meta. Sem um deles o processo sai com 1. O
+      # ensaio que compara este bloco com o codigo e o
+      # `tools/compose_prod/tests/test_staging.py`.
+      KAMBA_QUEUE_URL: redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?o cofre entrega a credencial da fila}@queue:6379
+      KAMBA_AMBIENTE: staging
+      KAMBA_SECRET_META_APP_SECRET: ${KAMBA_SECRET_META_APP_SECRET:?o cofre entrega o App Secret da app da Meta de staging}
+      KAMBA_SECRET_META_APP_SECRET_ANTERIOR: ${KAMBA_SECRET_META_APP_SECRET_ANTERIOR:-}
+      KAMBA_SECRET_META_VERIFY_TOKEN: ${KAMBA_SECRET_META_VERIFY_TOKEN:?o cofre entrega o verify_token do webhook}
     deploy:
       replicas: 2
     networks:
@@ -180,7 +212,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy
@@ -249,7 +281,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy
@@ -290,7 +322,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
     depends_on:
       queue:
         condition: service_healthy
@@ -327,7 +359,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy
@@ -389,7 +421,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy
@@ -438,7 +470,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
     depends_on:
       queue:
         condition: service_healthy
@@ -482,7 +514,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
     depends_on:
       queue:
         condition: service_healthy
@@ -505,6 +537,17 @@ services:
       PORT: "8000"
       KAMBA_COMMIT_SHA: ${KAMBA_COMMIT_SHA:?o deploy passa o SHA da release}
       KAMBA_DATA_CLASS: ${KAMBA_DATA_CLASS:-synthetic}
+      # KAM-273: o que o arranque exige e este bloco nao dava — a credencial da API
+      # interna (saida 2 sem ela) e a base, que abre como `kamba_agr` (o
+      # *checkpointer*, saida 4) e como `kamba_app` (a auditoria das tools, saida
+      # 6, e o registo das chamadas ao LLM, saida 7). O `NO_PROXY` do `*saida` ja
+      # nomeia o `postgres`.
+      KAMBA_SECRET_AGR_INTERNAL_TOKEN: ${KAMBA_SECRET_AGR_INTERNAL_TOKEN:?o cofre entrega a credencial da API interna do AGR}
+      KAMBA_DB_HOST: postgres
+      KAMBA_DB_PORT: "5432"
+      KAMBA_DB_NAME: ${KAMBA_DB_NAME:?o deploy nomeia a base da plataforma}
+      KAMBA_SECRET_DB_APP_PASSWORD: ${KAMBA_SECRET_DB_APP_PASSWORD:?o cofre entrega a senha do kamba_app}
+      KAMBA_SECRET_DB_AGR_PASSWORD: ${KAMBA_SECRET_DB_AGR_PASSWORD:?o cofre entrega a senha do kamba_agr}
       # KAM-178. O AGR apresenta a credencial da API interna do COM e o COM
       # verifica-a: tem de ser o mesmo valor, e e obrigatoria ao arranque dos dois.
       KAMBA_SECRET_COM_INTERNAL_TOKEN: ${KAMBA_SECRET_COM_INTERNAL_TOKEN:?o cofre entrega a credencial da API interna do COM}
@@ -571,7 +614,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy
@@ -632,7 +675,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy
@@ -705,7 +748,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy
@@ -757,7 +800,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy
@@ -772,6 +815,12 @@ services:
     environment:
       <<: [*node-env, *saida]
       PORT: "3003"
+      # KAM-273: os dois valores de `prod` que faltavam aqui. Ha um *proxy* de
+      # confianca a frente, o `proxy-tls`; e o painel do dono (`/painel/*`) so se
+      # monta com o COM interno, com a mesma credencial que o COM verifica.
+      ONBOARDING_PROXIES_DE_CONFIANCA: "1"
+      ONBOARDING_COM_INTERNO_URL: http://com:3002
+      KAMBA_SECRET_COM_INTERNAL_TOKEN: ${KAMBA_SECRET_COM_INTERNAL_TOKEN:?o cofre entrega a credencial da API interna do COM}
       # KAM-223: o ambiente do cofre e os tres segredos da inscricao, sem os quais
       # o `server.ts` sai no arranque. **Obrigatorios**: um registo sem a chave
       # de assinatura nao serve pedidos (a regra 1 do `Secrets.arrancar`).
@@ -835,7 +884,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
 
   # ------------------------------------- processo de lote do onboarding (KAM-198)
   #
@@ -930,7 +979,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy
@@ -987,7 +1036,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 20s
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy
@@ -998,9 +1047,12 @@ services:
     user: "1001:1001"
     tmpfs:
       - /tmp:size=128m,mode=1777
-      - /app/tmp:size=256m
-      - /app/log:size=64m
-      - /app/storage:size=256m
+      # Do utilizador da imagem (KAM-273): um `tmpfs` nasce com o dono e o modo da
+      # pasta que tapa, que la e do root, e o Rails saia no arranque a criar a
+      # `/app/tmp/cache` (`Errno::EACCES`).
+      - /app/tmp:size=256m,uid=1001,gid=1001
+      - /app/log:size=64m,uid=1001,gid=1001
+      - /app/storage:size=256m,uid=1001,gid=1001
     environment:
       <<: *saida
       RAILS_ENV: production
@@ -1026,7 +1078,7 @@ services:
       interval: 15s
       timeout: 10s
       retries: 10
-      start_period: 120s
+      start_period: 600s
     depends_on:
       postgres:
         condition: service_healthy
@@ -1039,9 +1091,9 @@ services:
     user: "1001:1001"
     tmpfs:
       - /tmp:size=128m,mode=1777
-      - /app/tmp:size=256m
-      - /app/log:size=64m
-      - /app/storage:size=256m
+      - /app/tmp:size=256m,uid=1001,gid=1001
+      - /app/log:size=64m,uid=1001,gid=1001
+      - /app/storage:size=256m,uid=1001,gid=1001
     environment:
       <<: *saida
       RAILS_ENV: production
@@ -1067,7 +1119,7 @@ services:
       interval: 15s
       timeout: 10s
       retries: 10
-      start_period: 120s
+      start_period: 600s
     depends_on:
       postgres:
         condition: service_healthy
@@ -1180,11 +1232,14 @@ services:
     mem_limit: 5120m
     cpus: 2.0
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kamba} -d ${POSTGRES_DB:-kamba_platform}"]
+      # Pelo TCP, como em `dev` (KAM-264): o servidor temporario do `initdb` so
+      # escuta no *socket*, e a sonda por ele dava a base por pronta a meio do
+      # `initdb`, quando o passo da base ainda nao a alcanca (KAM-273).
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-kamba} -d ${POSTGRES_DB:-kamba_platform}"]
       interval: 10s
       timeout: 5s
       retries: 20
-      start_period: 30s
+      start_period: 300s
 
   queue:
     image: ${KAMBA_QUEUE_IMAGE:-valkey/valkey:9.1.2-trixie@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd}
@@ -1213,7 +1268,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 20
-      start_period: 10s
+      start_period: 300s
 
   seaweedfs:
     image: chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
@@ -1256,7 +1311,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
-      start_period: 20s
+      start_period: 300s
 
   # =============================================================== operacao
   # KAM-225. O recolector do registo do PostgreSQL — `python -m
@@ -1320,7 +1375,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 60s
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy
@@ -1348,7 +1403,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 8
-      start_period: 30s
+      start_period: 300s
 
   # O Alertmanager (KAM-080). A razao de estar aqui com os **mesmos** `digest` e
   # `mem_limit` da producao e a do cabecalho deste ficheiro: *staging* existe
@@ -1374,7 +1429,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 8
-      start_period: 20s
+      start_period: 300s
 
   # ================================================= perfil `staging-obs`
   #

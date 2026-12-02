@@ -1,10 +1,11 @@
 # O passo da base da pilha de desenvolvimento (KAM-264).
 #
 # Corre uma vez por `up` e sai: o `db/bootstrap.py`, que cria os papeis de
-# `db/ligacao.py`, e o Alembic ate a cabeca. So o compose de desenvolvimento a
-# constroi. Em `staging` e `prod` as migracoes correm fora da pilha
+# `db/ligacao.py`, e o Alembic ate a cabeca. So o compose de desenvolvimento a tem
+# como servico. Em `staging` e `prod` as migracoes correm fora da pilha
 # (`db/migrations/README.md`), e as dependencias do Alembic nao entram na imagem
-# do AGR, que e a de `prod`.
+# do AGR, que e a de `prod`. Em `staging` quem a corre e o
+# `db/preparar_staging.py`, um comando por passo (KAM-273).
 #
 # O que aqui e igual aos outros Dockerfile, pela razao que la esta escrita: a base
 # por digest (KAM-067), o `pip` so do *lockfile* com `--require-hashes`, o `COPY`
