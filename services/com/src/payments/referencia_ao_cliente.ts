@@ -115,7 +115,7 @@ export function comoReferencia(linha: Readonly<Record<string, unknown>>): Refere
  * A referência de **uma** encomenda do tenant do `ctx`, ao agente.
  *
  * `NOT_FOUND` cobre o actor fora da regra, o identificador que não é UUID, a
- * encomenda que não existe e a de outro tenant (a RLS dá zero linhas): as quatro
+ * encomenda que não existe e a de outro tenant (o predicado do tenant e a RLS dão zero linhas): as quatro
  * são a mesma resposta, pela razão do `getOrder`.
  */
 export async function referenciaDaEncomenda(

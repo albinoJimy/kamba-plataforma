@@ -4,7 +4,7 @@
 |---|---|
 | `normalizacao.py` | os nove formatos monetarios PT-AO -> `value_minor` em centimos, e o `kz_display` |
 | `extraccao.py` | o extractor: dinheiro, percentagens, datas/horas, quantidades, `sku` e numeros por extenso |
-| `render.py` | a **camada 1**: os cinco blocos, preenchidos com *facts* (proposta 02-A) |
+| `render.py` | a **camada 1**: os seis blocos, preenchidos com *facts* (proposta 02-A; o sexto e do KAM-284) |
 | `veredicto.py` | a **camada 2**: os sete veredictos, o vinculo `sku`<->preco, e as cinco metricas |
 
 O ADR-007 manda que cada numero citado exista no *output* real de uma tool. A

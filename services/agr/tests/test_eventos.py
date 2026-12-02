@@ -1312,7 +1312,7 @@ class TestCriterio6Notificacao(unittest.TestCase):
         outbound = OutboundEspiao()
         asyncio.run(monta(servidor, outbound=outbound).entregar(corpo()))
         self.assertEqual(
-            outbound.chamadas[0]["notificacao"].template, "order.paid"
+            outbound.chamadas[0]["notificacao"].template, "order_paid"
         )
 
     def test_nenhum_texto_de_notificacao_leva_numeros(self) -> None:

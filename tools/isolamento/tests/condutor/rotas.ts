@@ -1316,10 +1316,11 @@ async function lerPorContacto(
 
 // ------------------------------------------------------ a API interna do COM
 //
-// As dezassete superficies da API interna do COM: as quinze rotas
+// As dezoito superficies da API interna do COM: as dezasseis rotas
 // `POST /internal/*` (sete do KAM-178, as duas do painel do dono do KAM-099, as
 // duas leituras do KAM-190, o `screen` do KAM-222, as duas do Catalogo AI do
-// KAM-119 e o contacto da encomenda do KAM-206), o `GET /metrics` e o
+// KAM-119, o contacto da encomenda do KAM-206 e a referencia de pagamento do
+// KAM-284), o `GET /metrics` e o
 // `ALL /internal/*` da app construida **sem** a API montada.
 //
 // ## A propriedade que este grupo mede, e a que ele **nao** mede

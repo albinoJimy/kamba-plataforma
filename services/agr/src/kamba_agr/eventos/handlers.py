@@ -648,8 +648,11 @@ def accoes_de(
             # nome Meta de um *template* e por *tenant* (`message_templates`,
             # `PRIMARY KEY (tenant_id, name, lang)`, §3.14) e quem o resolve e
             # o Outbound com o catalogo do KAM-024. Escrever aqui nomes de
-            # *template* era inventar canon de outro ticket.
-            template=envelope.tipo,
+            # *template* era inventar canon de outro ticket. **Com o ponto
+            # trocado por `_`** (KAM-284): a resposta do AGR recusa um nome fora
+            # da forma da Meta (`saida.FORMA_DO_TEMPLATE`), e com a janela
+            # fechada a notificacao rebentava na escada ate a DLQ.
+            template=template_do_evento(envelope.tipo),
         ),
         dono_por=dono_por,
     )
@@ -665,13 +668,17 @@ TIPOS_DA_REFERENCIA: Final = ("payment.reference_issued",)
 #: O estado em que a referencia se manda: a encomenda ja transitou no COM.
 ESTADO_A_PAGAR: Final = "aguarda_pagamento"
 
-#: Os estados de **antes** do pagamento. Uma referencia que chega com a
-#: encomenda num deles **adia**: o COM e o AGR leem o mesmo evento em filas
-#: independentes, e o COM pode ainda nao a ter passado a `aguarda_pagamento`.
-#: Mandar a referencia de uma encomenda que nao transitou era mandar pagar o que
-#: o COM ainda nao aceita. Qualquer outro estado (paga, expirada, cancelada…)
-#: e uma referencia que ja nao se manda.
-ESTADOS_ANTES_DE_PAGAR: Final = ("criada", "pendente_confirmacao")
+#: Os estados de onde o **mesmo** `payment.reference_issued` leva a encomenda a
+#: `aguarda_pagamento` (`docs/tecnica/03` §6.2): `criada` com a primeira
+#: referencia, e `expirada` com a referencia de uma tentativa nova. Uma
+#: referencia que chega com a encomenda num deles e com a cobranca **deste**
+#: evento ainda emitida **adia**: o COM e o AGR leem o evento em filas
+#: independentes, e o COM pode ainda nao ter transitado. Qualquer outro estado
+#: (paga, pendente de confirmacao do dono, cancelada…) e uma referencia que ja
+#: nao se manda. O `pendente_confirmacao` **nao** esta aqui: vem depois de
+#: `aguarda_pagamento` (o dono a declarar que recebeu), e adiar nele era um
+#: alarme falso ao fim da escada. Achado da revisao adversarial.
+ESTADOS_ANTES_DE_PAGAR: Final = ("criada", "expirada")
 
 #: As linhas fixas da mensagem. Sem numeros e sem acentos, como os do `TEXTOS`:
 #: os numeros vem dos *facts*. Texto aprovado pelo fundador a 2026-12-02 (opcao 1A,
@@ -691,14 +698,57 @@ class ReferenciaRecusada(RuntimeError):
     """
 
 
+def template_do_evento(tipo: str) -> str:
+    """O nome do *template* de um tipo: o proprio tipo, com `_` no lugar do ponto.
+
+    `order.paid` -> `order_paid`. Nao e um nome inventado: e o tipo, na forma que
+    a Meta aceita (`saida.FORMA_DO_TEMPLATE`). Quem o resolve contra o catalogo
+    aprovado continua a ser o Outbound (KAM-024).
+    """
+    return tipo.replace(".", "_")
+
+
 def e_de_referencia(tipo: str) -> bool:
     """O texto deste tipo sai do *renderer*? (KAM-284.)"""
     return tipo in TIPOS_DA_REFERENCIA
 
 
-def referencia_adiada(encomenda: LeituraDaEncomenda) -> bool:
-    """A encomenda ainda nao chegou a `aguarda_pagamento`: espera-se."""
-    return encomenda.estado in ESTADOS_ANTES_DE_PAGAR
+def e_a_cobranca_do_evento(envelope: Envelope, encomenda: LeituraDaEncomenda) -> bool:
+    """A cobranca lida e a que o evento anunciou? Pela referencia do *payload*.
+
+    **A referencia do *payload* serve de correlador e nunca se cita**: o numero
+    que sai e o da leitura. Sem isto, um evento da tentativa 1 re-entregue
+    depois de a tentativa 2 estar emitida mandava a referencia 2 — e o evento da
+    tentativa 2 mandava-a outra vez, com outra chave. Achado da revisao
+    adversarial.
+    """
+    cobranca = encomenda.cobranca
+    return cobranca is not None and cobranca.referencia == envelope.payload.get("referencia")
+
+
+def referencia_adiada(envelope: Envelope, encomenda: LeituraDaEncomenda) -> bool:
+    """O COM ainda nao transitou a encomenda por causa **deste** evento: espera-se."""
+    return encomenda.estado in ESTADOS_ANTES_DE_PAGAR and e_a_cobranca_do_evento(envelope, encomenda)
+
+
+def _instante(iso: str):
+    import datetime
+
+    return datetime.datetime.fromisoformat(iso.strip().replace("Z", "+00:00"))
+
+
+def _ainda_paga(cobranca: Cobranca, lido_em: str) -> bool:
+    """O prazo da cobranca ainda nao passou, no relogio **da base** (o `lido_em`).
+
+    Com a expiracao automatica fora da primeira onda (KAM-277, 9A), nada passa a
+    cobranca a `expirada`: um reprocessamento da DLQ dias depois mandava «pode
+    pagar ate» uma data passada. Mede-se contra o instante da leitura, que e o
+    relogio do COM, e nao contra o deste processo. Achado da revisao adversarial.
+    """
+    try:
+        return _instante(cobranca.valida_ate) > _instante(lido_em)
+    except ValueError as erro:
+        raise ReferenciaRecusada("prazo_ilegivel") from erro
 
 
 def _facts_da_cobranca(cobranca: Cobranca, lido_em: str) -> tuple:
@@ -770,11 +820,18 @@ def _accoes_da_referencia(
     *payload*, que e o que a forma 7A recusa. **Sem cobranca emitida, ou com a
     encomenda fora de `aguarda_pagamento`, nao se manda nada**: a referencia ja
     nao paga esta encomenda (paga, expirada, outra tentativa). O consumo adia
-    antes de chegar aqui quando a encomenda ainda nao transitou.
+    antes de chegar aqui quando a encomenda ainda nao transitou. **Tambem nao se
+    manda** a referencia que nao e a deste evento (outra tentativa) nem a de prazo
+    ja passado.
     """
     if encomenda is None:
         raise ContactoPorResolver("referencia_sem_leitura")
-    if encomenda.estado != ESTADO_A_PAGAR or encomenda.cobranca is None:
+    if (
+        encomenda.estado != ESTADO_A_PAGAR
+        or encomenda.cobranca is None
+        or not e_a_cobranca_do_evento(envelope, encomenda)
+        or not _ainda_paga(encomenda.cobranca, encomenda.lido_em)
+    ):
         return AccoesDoEvento(cliente=None, dono_por=dono_por)
     texto, parametros = texto_da_referencia(encomenda.cobranca, encomenda.lido_em)
     return AccoesDoEvento(
@@ -782,7 +839,7 @@ def _accoes_da_referencia(
             contact_id=contact_id,
             conversation_id=conversation_id,
             texto=texto,
-            template=envelope.tipo,
+            template=template_do_evento(envelope.tipo),
             parametros=parametros,
         ),
         dono_por=dono_por,

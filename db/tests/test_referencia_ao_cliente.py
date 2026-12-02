@@ -161,11 +161,12 @@ class TestReferenciaDaEncomenda(unittest.TestCase):
             admin.close()
         return {"tenant": tenant, "contacto": contacto, "encomenda": encomenda, "cobranca": cobranca}
 
-    def _ler(self, tenant: str, encomenda: str) -> list[tuple]:
+    def _ler(self, tenant: str, encomenda: str, contexto: str | None = None) -> list[tuple]:
+        """O SQL como `kamba_app`. O `contexto` e o `app.tenant_id` (omissao: o tenant)."""
         app = base.ligacao.ligar("app")
         try:
             c = app.cursor()
-            factories.contexto(c, tenant)
+            factories.contexto(c, tenant if contexto is None else contexto)
             q = ConsultaDoTypeScript("SQL_REFERENCIA_DA_ENCOMENDA", REFERENCIA_TS)
             c.execute(q.sql, q.args(tenant, encomenda))
             linhas = [tuple(linha) for linha in c.fetchall()]
@@ -202,7 +203,11 @@ class TestReferenciaDaEncomenda(unittest.TestCase):
     def test_o_contexto_de_outro_tenant_ve_zero_linhas(self) -> None:
         a = self._semear(entidade="09999", referencia="999000125", valor=1_000)
         b = self._semear(entidade="09998", referencia="999000125", valor=2_000)
+        # O predicado e o tenant de A: zero, mesmo sem RLS.
         self.assertEqual(self._ler(a["tenant"], b["encomenda"]), [])
+        # **A RLS**: o predicado e o tenant de B (o da encomenda), e o contexto e
+        # o de A. So a politica da zero aqui; sem ela, a linha de B aparecia.
+        self.assertEqual(self._ler(b["tenant"], b["encomenda"], contexto=a["tenant"]), [])
         # A mesma referencia em duas contas: cada encomenda le a entidade da sua.
         [linha_b] = self._ler(b["tenant"], b["encomenda"])
         self.assertEqual((linha_b[4], linha_b[5], linha_b[8]), ("999000125", 2_000, "09998"))

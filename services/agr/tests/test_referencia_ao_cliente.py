@@ -87,9 +87,10 @@ def envelope_da_referencia(**mudancas) -> dict:
         payload={
             "order_id": ORDEM,
             "provider": "proxypay",
-            # **O payload mente de proposito**: os numeros que saem sao os da
-            # leitura, e um ensaio que os visse no texto apanhava a forma errada.
-            "referencia": "999000777",
+            # **O payload mente de proposito** no valor e no prazo: os numeros que
+            # saem sao os da leitura. A referencia e a da cobranca porque e o
+            # correlador (`e_a_cobranca_do_evento`), e nunca se cita.
+            "referencia": "999000123",
             "valor_minor": 1,
             "currency": "AOA",
             "expira_at": "2026-12-09T09:00:00.000Z",
@@ -234,8 +235,10 @@ class TestConsumoDaReferencia(unittest.TestCase):
         self.assertEqual(chamada["notificacao"].texto, TEXTO_ESPERADO)
         self.assertEqual(chamada["notificacao"].contact_id, CONTACTO)
         self.assertEqual(chamada["notificacao"].conversation_id, CONVERSA)
-        self.assertEqual(chamada["notificacao"].template, "payment.reference_issued")
-        self.assertNotIn("999 000 777", chamada["notificacao"].texto)
+        # O nome do *template* e o tipo na forma da Meta (`saida.FORMA_DO_TEMPLATE`).
+        self.assertEqual(chamada["notificacao"].template, "payment_reference_issued")
+        self.assertNotIn("09/12/2026", chamada["notificacao"].texto, "o prazo do payload nao sai")
+        self.assertNotIn("0,01 Kz", chamada["notificacao"].texto, "o valor do payload nao sai")
         self.assertEqual(chamada["chave"], f"agr_vendedor:{EVENTO}:notificar_cliente")
         # A leitura vai com o tenant do envelope e o `order_id` do payload.
         self.assertEqual(encomendas.pedidos, [{"tenant_id": TENANT, "order_id": ORDEM, "event_id": EVENTO}])
@@ -270,6 +273,8 @@ class TestConsumoDaReferencia(unittest.TestCase):
         self.assertEqual(servidor.dlq, [])
 
     def test_a_encomenda_que_ainda_nao_transitou_adia(self) -> None:
+        """`criada` (a primeira referencia) e `expirada` (a de uma tentativa nova)."""
+        self.assertEqual(handlers.ESTADOS_ANTES_DE_PAGAR, ("criada", "expirada"))
         for estado in handlers.ESTADOS_ANTES_DE_PAGAR:
             with self.subTest(estado=estado):
                 servidor = com_conversa()
@@ -289,11 +294,18 @@ class TestConsumoDaReferencia(unittest.TestCase):
         self.assertEqual(len(servidor.dlq), 1)
 
     def test_a_referencia_que_ja_nao_paga_nao_se_manda(self) -> None:
-        """Paga, expirada, ou sem cobranca emitida: consome-se, e nao se manda nada."""
+        """Consome-se, e nao se manda nada: a referencia ja nao paga esta encomenda."""
         casos = {
             "paga": leitura("paga"),
-            "expirada": leitura("expirada"),
+            "pendente de confirmacao do dono": leitura("pendente_confirmacao"),
+            "cancelada": leitura("cancelada"),
             "sem cobranca emitida": leitura(com_cobranca=False),
+            # Outra tentativa ja emitida: o evento e da anterior, e a nova tem o seu.
+            "a cobranca e de outra tentativa": leitura(referencia="999000124"),
+            # O prazo passou no relogio da base: «pode pagar ate» uma data passada.
+            "prazo passado": leitura(valida_ate="2026-12-02T09:59:59.000Z"),
+            # A expirada sem a cobranca deste evento nao espera por nada.
+            "expirada de outra tentativa": leitura("expirada", referencia="999000124"),
         }
         for nome, resposta in casos.items():
             with self.subTest(caso=nome):
@@ -338,9 +350,47 @@ class TestAvisoDePaga(unittest.TestCase):
         self.assertEqual((primeiro.desfecho, segundo.desfecho), ("aplicado", "duplicado"))
         [chamada] = outbound.chamadas
         self.assertEqual(chamada["notificacao"].texto, "O seu pagamento foi confirmado. Vamos preparar o seu pedido.")
-        self.assertEqual(chamada["notificacao"].template, "order.paid")
+        self.assertEqual(chamada["notificacao"].template, "order_paid")
         # O contacto pelo agregado `order`, com o tenant do envelope.
         self.assertEqual(set(contactos.tenants), {TENANT})
+
+    def test_o_contacto_que_falha_no_order_paid_segue_a_escada_ate_a_dlq(self) -> None:
+        """O aviso de paga tambem: nao sobe do `entregar`, recua, e acaba na DLQ."""
+
+        class ContactoQueFalha:
+            def contacto_de(self, agregado_tipo, agregado_id, *, tenant_id):
+                raise enc.EncomendaPorLer("com_indisponivel")
+
+        servidor = com_conversa()
+        outbound = OutboundEspiao()
+        consumidor = monta(servidor, encomendas=EncomendaFixa(), outbound=outbound, contactos=ContactoQueFalha())
+        with self.assertRaises(EntregaPorRepetir) as repetir:
+            asyncio.run(consumidor.entregar(corpo(envelope_de_paga())))
+        self.assertEqual(repetir.exception.codigo, "falhou")
+        desfecho = asyncio.run(consumidor.entregar(corpo(envelope_de_paga(), tentativas=TENTATIVAS)))
+        self.assertEqual(desfecho.desfecho, "para_dlq")
+        self.assertEqual(len(servidor.dlq), 1)
+        self.assertEqual(outbound.chamadas, [])
+
+    def test_o_contacto_do_order_paid_resolve_se_fora_da_event_loop(self) -> None:
+        """A porta vai ao COM por HTTP sincrono: na loop, parava o `/internal/turn`."""
+        import threading
+
+        principal = threading.get_ident()
+        threads: list[int] = []
+
+        class ContactoQueRegista(ContactoFixo):
+            def contacto_de(self, agregado_tipo, agregado_id, *, tenant_id):
+                threads.append(threading.get_ident())
+                return super().contacto_de(agregado_tipo, agregado_id, tenant_id=tenant_id)
+
+        asyncio.run(
+            monta(com_conversa(), encomendas=EncomendaFixa(), contactos=ContactoQueRegista(CONTACTO)).entregar(
+                corpo(envelope_de_paga())
+            )
+        )
+        self.assertEqual(len(threads), 1)
+        self.assertNotEqual(threads[0], principal)
 
     def test_o_payment_confirmed_e_o_manual_so_avisam_o_dono(self) -> None:
         for tipo in ("payment.confirmed", "payment.manual_confirmed"):
@@ -454,6 +504,72 @@ RESPOSTA = {
     },
     "lidoEm": LIDO_EM,
 }
+
+
+class TestPelaRespostaDoAgr(unittest.TestCase):
+    """A porta real do cliente (a resposta do AGR), com a janela aberta e fechada.
+
+    Os ensaios do consumo usam o `OutboundEspiao`, que aceita qualquer nome de
+    *template*; a resposta do AGR recusa um fora da forma da Meta, e com a janela
+    fechada as duas notificacoes deste ticket rebentavam ate a DLQ. Achado da
+    revisao adversarial.
+    """
+
+    def test_as_duas_notificacoes_saem_com_a_janela_aberta_e_fechada(self) -> None:
+        import datetime
+
+        from kamba_agr.eventos.notificacao import Notificacao
+        from kamba_agr.eventos.pela_resposta import NotificacaoPelaResposta
+        from test_pela_resposta import AGORA, Base, Ligacao
+        from test_pela_resposta import CONTACTO as CONTACTO_PR, CONVERSA as CONVERSA_PR, TENANT as TENANT_PR
+
+        texto, parametros = handlers.texto_da_referencia(cobranca(), LIDO_EM)
+        casos = (
+            ("payment.reference_issued", texto, parametros),
+            ("order.paid", handlers.TEXTOS[("vendedor", "order.paid")], ()),
+        )
+        for tipo, corpo_, params in casos:
+            for janela, expira, esperado in (
+                ("aberta", AGORA + datetime.timedelta(hours=3), "livre"),
+                ("fechada", AGORA - datetime.timedelta(hours=1), "template"),
+            ):
+                with self.subTest(tipo=tipo, janela=janela):
+                    base = Base(expira)
+                    porta = NotificacaoPelaResposta(lambda base=base: Ligacao(base), relogio=lambda: AGORA)
+                    notificacao = Notificacao(
+                        contact_id=CONTACTO_PR,
+                        conversation_id=CONVERSA_PR,
+                        texto=corpo_,
+                        template=handlers.template_do_evento(tipo),
+                        parametros=params,
+                    )
+                    self.assertEqual(porta.notificar(tenant_id=TENANT_PR, notificacao=notificacao, chave="k"), esperado)
+
+
+class TestContratoComOCom(unittest.TestCase):
+    """As chaves que o AGR le sao as que o COM escreve, lidas do proprio TypeScript.
+
+    Os dois lados tem duplos escritos a mao (o `RESPOSTA` daqui e a `LINHA` do
+    ensaio TypeScript), e renomear uma chave so de um lado deixava as duas
+    suites verdes. Achado da revisao adversarial.
+    """
+
+    def test_cada_chave_lida_esta_nas_interfaces_e_no_comoReferencia(self) -> None:
+        from pathlib import Path
+
+        fonte = (
+            Path(__file__).resolve().parents[3] / "services" / "com" / "src" / "payments" / "referencia_ao_cliente.ts"
+        ).read_text(encoding="utf-8")
+        inicio = fonte.index("export function comoReferencia")
+        projector = fonte[inicio : fonte.index("\n}\n", inicio)]
+        for chave in (*RESPOSTA, *RESPOSTA["cobranca"]):
+            with self.subTest(chave=chave):
+                self.assertIn(f"readonly {chave}:", fonte)
+                # `chave: valor` ou a forma curta `chave,` do TypeScript.
+                self.assertRegex(projector, rf"\b{chave}\b\s*[:,]")
+        # E o AGR le exactamente estas, nem mais nem menos.
+        lida = enc.EncomendaPeloCom(ClienteDoComFalso(RESPOSTA)).ler(tenant_id=TENANT, order_id=ORDEM, event_id=EVENTO)
+        self.assertEqual(lida, leitura())
 
 
 class TestEncomendaPeloCom(unittest.TestCase):

@@ -671,13 +671,29 @@ class ConsumidorDeEventos:
                 encomenda = await asyncio.to_thread(self._ler_encomenda, envelope)
             except Exception:
                 return await self._falhou(consumidor, envelope, entrega)
-            if handlers.referencia_adiada(encomenda):
+            if handlers.referencia_adiada(envelope, encomenda):
+                # O atraso e o da escada do §6.4, e nao o de omissao: o COM pode
+                # estar ele proprio a recuar na sua escada, e cinco esperas de
+                # cinco segundos acabavam na DLQ antes da primeira volta dele.
                 return await self._adiar(
-                    consumidor, envelope, entrega, ADIAMENTO_POR_OMISSAO * 1_000
+                    consumidor,
+                    envelope,
+                    entrega,
+                    atraso_da_tentativa_do_consumidor(entrega.tentativas),
                 )
             contact_id = encomenda.contact_id
         else:
-            contact_id = handlers.contacto_do_evento(envelope, self._contactos)
+            # **Na *thread* e dentro da escada** (KAM-284): a porta do contacto
+            # passou a ir ao COM por HTTP, e um `httpx` sincrono na *event loop*
+            # parava o `/internal/turn`; e um contacto que nao se resolve sobia
+            # do `entregar` como 500, sem nunca chegar a DLQ. Achados da revisao
+            # adversarial.
+            try:
+                contact_id = await asyncio.to_thread(
+                    handlers.contacto_do_evento, envelope, self._contactos
+                )
+            except Exception:
+                return await self._falhou(consumidor, envelope, entrega)
         thread_id = thread_do_evento(envelope.tenant_id, contact_id)
         async with self._trancas.tomar(thread_id):
             conversa = await self._conversas.ler(envelope.tenant_id, contact_id)
