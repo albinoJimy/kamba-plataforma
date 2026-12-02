@@ -687,10 +687,10 @@ fontes_adicionais:
       cloud-init). Nao nomeia imagem nem cria contentor; a imagem e o digest
       sao os do compose.
   # KAM-271: o ensaio da instalacao do k3s levanta tres nos descartaveis e o
-  # servidor ACME local. Duas imagens, e por isso dois ficheiros.
+  # servidor ACME local. A imagem dos nos e esta constante; a do servidor ACME
+  # le-se de `infra/k3s/instalacao/ensaio/imagens-do-ensaio.yaml`, onde o
+  # inventario a ve sem passar por aqui.
   - ficheiro: infra/k3s/instalacao/ensaio/ensaio.py
-    constante: IMAGEM
-  - ficheiro: infra/k3s/instalacao/ensaio/imagem_pebble.py
     constante: IMAGEM
   - ficheiro: tools/k3s_instalacao/imagens.py
     sem_imagem: >-

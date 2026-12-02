@@ -15,18 +15,19 @@ from __future__ import annotations
 
 import ast
 import json
+import re
 import subprocess
 import sys
 import tempfile
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from imagem_pebble import IMAGEM as IMAGEM_PEBBLE  # noqa: E402
-
 AQUI = Path(__file__).resolve().parent
 INSTALACAO = AQUI.parent
 RAIZ = INSTALACAO.parents[2]
+# O servidor ACME: le-se do YAML, onde o inventario das imagens tambem o ve.
+(IMAGEM_PEBBLE,) = re.findall(r"^  - image: (\S+@sha256:[0-9a-f]{64})$",
+                              (AQUI / "imagens-do-ensaio.yaml").read_text(encoding="utf-8"), flags=re.M)
 IMAGEM = "python:3.12-slim-trixie@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1"
 NO = "kam271-no"
 NOS = ["kam271-a", "kam271-b", "kam271-c"]
