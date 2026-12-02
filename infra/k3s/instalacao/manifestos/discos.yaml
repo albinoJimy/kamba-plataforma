@@ -1,0 +1,169 @@
+# Os discos persistentes: o `local-path`, por omissao do cluster (KAM-271).
+#
+# E o manifesto que o k3s v1.37.2+k3s1 traz (manifests/local-storage.yaml, lido na
+# etiqueta da versao), com tres diferencas: as imagens por digest; o Pod auxiliar
+# com a imagem `python` do inventario em vez do busybox, que e GPL-2.0 e o
+# `ci/licenses.yaml` nega; e o teardown sem mais nada. Um volume vive no disco do
+# no onde nasceu: nao ha replica nem alta disponibilidade.
+#
+# Uma `List`, e nao documentos separados: o `supply_chain` le um por ficheiro.
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: v1
+    kind: ServiceAccount
+    metadata:
+      # O nome do manifesto de origem: o provisionador poe-no nos Pods auxiliares.
+      name: local-path-provisioner-service-account
+      namespace: kube-system
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRole
+    metadata:
+      name: kamba-local-path
+    rules:
+      - apiGroups: [""]
+        resources: ["nodes", "persistentvolumeclaims", "configmaps", "pods/log"]
+        verbs: ["get", "list", "watch"]
+      - apiGroups: [""]
+        resources: ["persistentvolumes"]
+        verbs: ["get", "list", "watch", "create", "patch", "update", "delete"]
+      - apiGroups: [""]
+        resources: ["events"]
+        verbs: ["create", "patch"]
+      - apiGroups: ["storage.k8s.io"]
+        resources: ["storageclasses"]
+        verbs: ["get", "list", "watch"]
+  # Os Pods auxiliares montam uma pasta do no: so no `kube-system`, e nao em todo o
+  # cluster como no manifesto de origem.
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: Role
+    metadata:
+      name: kamba-local-path
+      namespace: kube-system
+    rules:
+      - apiGroups: [""]
+        resources: ["pods"]
+        verbs: ["get", "list", "watch", "create", "patch", "update", "delete"]
+      - apiGroups: ["", "coordination.k8s.io"]
+        resources: ["endpoints", "leases"]
+        verbs: ["get", "list", "watch", "create", "patch", "update", "delete"]
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRoleBinding
+    metadata:
+      name: kamba-local-path
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: ClusterRole
+      name: kamba-local-path
+    subjects:
+      - kind: ServiceAccount
+        name: local-path-provisioner-service-account
+        namespace: kube-system
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: RoleBinding
+    metadata:
+      name: kamba-local-path
+      namespace: kube-system
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: Role
+      name: kamba-local-path
+    subjects:
+      - kind: ServiceAccount
+        name: local-path-provisioner-service-account
+        namespace: kube-system
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: local-path-provisioner
+      namespace: kube-system
+    spec:
+      replicas: 1
+      revisionHistoryLimit: 0
+      selector:
+        matchLabels:
+          app: local-path-provisioner
+      template:
+        metadata:
+          labels:
+            app: local-path-provisioner
+        spec:
+          priorityClassName: system-node-critical
+          serviceAccountName: local-path-provisioner-service-account
+          tolerations:
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists
+              effect: NoSchedule
+          containers:
+            - name: local-path-provisioner
+              image: docker.io/rancher/local-path-provisioner:v0.0.37@sha256:e757967a5ec338f6a9b371c5a9688bedaa8c3578ea3dd4db329ea0084be0a86f
+              command: ["local-path-provisioner", "start", "--config", "/etc/config/config.json"]
+              env:
+                - name: POD_NAMESPACE
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.namespace
+                - name: CONFIG_MOUNT_PATH
+                  value: /etc/config/
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                runAsNonRoot: true
+                runAsUser: 65532
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests: {cpu: 10m, memory: 32Mi}
+                limits: {cpu: 250m, memory: 128Mi}
+              volumeMounts:
+                - name: config-volume
+                  mountPath: /etc/config/
+          volumes:
+            - name: config-volume
+              configMap:
+                name: local-path-config
+  - apiVersion: storage.k8s.io/v1
+    kind: StorageClass
+    metadata:
+      name: local-path
+      annotations:
+        defaultVolumeType: local
+        storageclass.kubernetes.io/is-default-class: "true"
+    provisioner: rancher.io/local-path
+    volumeBindingMode: WaitForFirstConsumer
+    reclaimPolicy: Delete
+  - apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: local-path-config
+      namespace: kube-system
+    data:
+      config.json: |-
+        {
+          "nodePathMap": [
+            {
+              "node": "DEFAULT_PATH_FOR_NON_LISTED_NODES",
+              "paths": ["/var/lib/rancher/k3s/storage"]
+            }
+          ]
+        }
+      setup: |-
+        #!/bin/sh
+        set -eu
+        mkdir -m 0777 -p "${VOL_DIR}"
+        chmod 700 "${VOL_DIR}/.."
+      teardown: |-
+        #!/bin/sh
+        set -eu
+        rm -rf "${VOL_DIR}"
+      helperPod.yaml: |-
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: helper-pod
+        spec:
+          priorityClassName: system-node-critical
+          containers:
+            - name: helper-pod
+              image: docker.io/library/python:3.12-slim-trixie@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1
+              imagePullPolicy: IfNotPresent

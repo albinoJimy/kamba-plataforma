@@ -1,0 +1,20 @@
+# O emissor dos certificados: ACME por HTTP-01, pelo Traefik (KAM-271; decisao do
+# fundador de 2026-12-02). A conta ACME e o Secret `kamba-acme-conta`: o `instalar.sh`
+# escreve-o a partir da chave preservada (KAMBA_ACME_CONTA), ou o cert-manager cria uma
+# nova. O endereco de correio e o servidor ACME vem da configuracao, fora do repositorio.
+# As linhas marcadas «so com KAMBA_ACME_CA» so existem no ensaio, com outra CA.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: kamba-http
+spec:
+  acme:
+    email: "@ACME_EMAIL@"
+    server: "@ACME_DIRECTORIO@"
+    caBundle: "@ACME_CA_B64@"  # so com KAMBA_ACME_CA
+    privateKeySecretRef:
+      name: kamba-acme-conta
+    solvers:
+      - http01:
+          ingress:
+            ingressClassName: traefik
