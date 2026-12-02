@@ -16,6 +16,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -188,7 +189,7 @@ class TestTravas(Ensaio):
         codigo, saida, erro = self.correr("semear")
         self.assertEqual(codigo, 0, erro)
         (primeiro, segundo) = self.trabalhos()
-        self.assertEqual(primeiro["spec"]["template"]["spec"]["containers"][0]["args"][-4:-2], ["--dentro", "semear"])
+        self.assertEqual(primeiro["spec"]["template"]["spec"]["containers"][0]["args"][-2:], ["--dentro", "semear"])
         self.assertIn("indice", segundo["spec"]["template"]["spec"]["containers"][0]["args"])
         self.assertEqual(json.loads(saida)["tenant_id"], loja.TENANT)
 
@@ -238,6 +239,69 @@ class TestTravas(Ensaio):
         for nome in nomes:
             self.assertIn(("delete", "job", nome, "--ignore-not-found"), self.cluster.pedidos)
             self.assertIn(("delete", "secret", f"{nome}-segredos", "--ignore-not-found"), self.cluster.pedidos)
+
+    def test_os_segredos_da_base_vem_do_no_e_nao_desta_maquina(self) -> None:
+        """KAM-294: as senhas, o token do COM e o pepper montam-se do Secret do no."""
+        self.cluster = Falso(registo=json.dumps({"platform.tenants": 1}))
+        self.assertEqual(self.correr("semear", "--sem-activar")[0], 0)
+        (job,) = self.trabalhos()
+        spec = job["spec"]["template"]["spec"]
+        (projectado,) = [v["projected"]["sources"] for v in spec["volumes"] if "projected" in v]
+        (do_no,) = [f["secret"] for f in projectado if f.get("secret", {}).get("name") == aplicar.valores_mod.SEGREDO]
+        pedidas = {*(ligacao.VARIAVEL_DA_SENHA[p] for p in ("batch", "identity", "app")),
+                   "KAMBA_SECRET_COM_INTERNAL_TOKEN", loja.PEPPER}
+        self.assertEqual({i["key"] for i in do_no["items"]}, pedidas)
+        self.assertIn({"secret": {"name": "loja-1-segredos"}}, projectado)
+        self.assertEqual([c["name"] for c in spec["initContainers"]], ["espera-pela-base"])
+        (segredo,) = [o for o in self.cluster.aplicados if o["kind"] == "Secret"]
+        texto = base64.b64decode(segredo["data"]["segredos.env"]).decode()
+        locais = valores()
+        for nome in pedidas:
+            with self.subTest(nome=nome):
+                self.assertNotIn(locais[nome], texto, "um valor desta maquina foi para o trabalho")
+        for nome in pedidas - {loja.PEPPER}:
+            self.assertIn(f"IFS= read -r {nome} < {aplicar.valores_mod.PASTA}/{nome}", texto)
+        self.assertIn(f"IFS=: read -r {loja.VARIAVEL_DO_KID} _resto < {aplicar.valores_mod.PASTA}/{loja.PEPPER}", texto)
+        self.assertIn(f"{loja.VARIAVEL_DO_NUMERO}='{NUMERO}'", texto)
+        self.assertIn("KAMBA_DB_NAME='kamba_platform'", texto)
+
+    def test_contar_nao_pede_o_pepper_nem_o_token(self) -> None:
+        self.cluster = Falso(registo=json.dumps({"platform.tenants": 1}))
+        self.assertEqual(self.correr("contar")[0], 0)
+        (job,) = self.trabalhos()
+        montadas = {
+            i["key"] for v in job["spec"]["template"]["spec"]["volumes"] for f in v.get("projected", {}).get("sources", [])
+            for i in f.get("secret", {}).get("items", [])
+        }
+        self.assertEqual(montadas, {ligacao.VARIAVEL_DA_SENHA[p] for p in ("batch", "identity", "app")})
+
+    @unittest.skipUnless(shutil.which("sh"), "sem sh")
+    def test_o_molde_le_so_o_kid_do_pepper(self) -> None:
+        pasta = self.pasta / "valores"
+        pasta.mkdir()
+        chave = base64.b64encode(b"k" * 32).decode()
+        (pasta / loja.PEPPER).write_text(f"{KID}:{chave}", encoding="utf-8")
+        (pasta / "KAMBA_SECRET_DB_APP_PASSWORD").write_text("senha-do-no\n", encoding="utf-8")
+        molde = loja.molde_do_no([loja.PEPPER, "KAMBA_SECRET_DB_APP_PASSWORD"])
+        molde = molde.replace(aplicar.valores_mod.PASTA, pasta.as_posix())
+        r = subprocess.run(["sh", "-c", "set -eu\nset -a\n" + molde + "set +a\nenv"],
+                           capture_output=True, text=True, check=True)
+        self.assertIn(f"{loja.VARIAVEL_DO_KID}={KID}\n", r.stdout)
+        self.assertIn("KAMBA_SECRET_DB_APP_PASSWORD=senha-do-no\n", r.stdout)
+        self.assertNotIn(chave, r.stdout)
+        # Sem a chave no Secret, o lancador para.
+        (pasta / "KAMBA_SECRET_DB_APP_PASSWORD").unlink()
+        r = subprocess.run(["sh", "-c", "set -eu\nset -a\n" + molde + "env"], capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0)
+
+    def test_dentro_le_o_kid_do_molde(self) -> None:
+        tudo = valores() | {"KAMBA_DB_HOST": "postgres", "KUBERNETES_SERVICE_HOST": "192.0.2.1",
+                            "KAMBA_SECRET_COM_INTERNAL_TOKEN": "t"}
+        with mock.patch.object(loja, "ligacoes", side_effect=AssertionError("chegou a base")):
+            with self.assertRaises(loja.Recusa):
+                loja.dentro("semear", 1, "", tudo)
+            with self.assertRaises(AssertionError):
+                loja.dentro("semear", 1, "", tudo | {loja.VARIAVEL_DO_KID: KID})
 
     def test_semear_sem_activar(self) -> None:
         self.cluster = Falso(registo=json.dumps({"platform.tenants": 1}))
