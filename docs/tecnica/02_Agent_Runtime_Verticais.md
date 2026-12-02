@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Técnica — Agent Runtime e Verticais |
-| Versão | 1.15 |
+| Versão | 1.16 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `00_Arquitectura_Solucao.md`, `evidencia/E4_Stack_Licencas.md`, `evidencia/E1_Meta_WhatsApp.md`, `../exploracao/11-arquitetura-detalhada-engenharia.md` §4, `../exploracao/12-diagramas-c4-fluxogramas.md` C4.1, `../exploracao/14-tese-minima-e-plano-de-validacao.md` §3A |
@@ -333,7 +333,7 @@ Pipeline de `invoke` (falha-fecha em cada passo): (1) a tool pertence à lista `
 | `search_catalog(query, filtros)` | Vendedor | read | — | tenant | IDX com `iterative_scan`/partição (ADR-006); devolve candidatos (sku, nome) **sem preço no ranking** |
 | `get_price_stock(skus[])` | Vendedor | read | — | tenant | Facts `price`, `stock` (com `retrieved_at`) |
 | `propose_cart(items[])` | Vendedor | read | — | tenant + contacto | Calcula total no backend; devolve `cart_id` e fact `total`; sem efeitos |
-| `criar_pedido(cart_id)` | Vendedor | **money** | botão `confirm:{cart_id}` | tenant + contacto | Reserva stock 24–72 h (COM) + `createCharge` (PAY); respeita `valor_max_pedido_minor` (ManualProvider, ADR-013) |
+| `criar_pedido(cart_id)` | Vendedor | **money** | botão `confirm:{cart_id}` | tenant + contacto | Cria a encomenda e reserva stock 24–72 h na mesma transacção (COM); a cobrança pede-a o PAY ao ler o `order.created`, e não a tool; respeita `valor_max_pedido_minor` (ManualProvider, ADR-013) |
 | `get_order_status(order_id)` | Vendedor | read | — | tenant **e contacto** | Só encomendas do próprio contacto (evita fuga intra-tenant) |
 | `get_store_info()` | ambas | read | — | tenant | Horário, morada, Plus Code |
 | `list_services()`, `get_availability(serviço, intervalo)` | Serviços | read | — | tenant | Slots como facts `datetime` |
@@ -1069,3 +1069,4 @@ Metering por módulo (KAM-124); budgets LiteLLM por tenant incluem o custo de im
 | 1.13 | Novembro 2026 | **KAM-231**: o §6.5 ganha a excepção fechada `TECTOS_POR_TOOL`, só com o `create_product_draft` a 25 s (o de uma foto passa pela visão), e o turno avisa o dono antes de a chamar. Decisão do fundador de 2026-11-21 (opção A); recusadas as duas fases e subir o tecto de todas as escritas. | Equipa KAMBÁ |
 | 1.14 | Novembro 2026 | **KAM-122**: o §6.1 passo 4 ganha as quatro de escrita da arte e da entrega do módulo `social` na `DISPENSAS_DO_PASSO_4` (`generate_art`, `request_approval`, `reject_content`, `deliver_content`: só gravam no próprio tenant, e nada se publica nem se envia a terceiros); a `approve_content` fica fora e corre com o botão `confirm:{action_id}` da acção `aprovar_conteudo` (decisão D4 do fundador, 2026-11-21, opção A). O §21.3 dá ao `social` as cinco do KAM-122 com a classe e a confirmação de cada uma, e diz que a aprovação fica ligada ao `hash(legenda, arte, versao)` e que a `SocialPublisher` só tem a `ManualDelivery` | Equipa KAMBÁ |
 | 1.15 | Novembro 2026 | **KAM-244**: o §6.5 diz o que se passa dentro dos 25 s do `create_product_draft`: a visão e o *screening* sem a tomada da camada, o `Pedido.prazo` repartido pelas etapas lentas do pipeline do KAM-049, e a retoma de um *screening* que não decidiu pelo toque do dono. Dentro da decisão do fundador de 2026-11-21 (P3, opção A): uma chamada, o aviso antes, e nenhum turno sintético | Equipa KAMBÁ |
+| 1.16 | Dezembro 2026 | KAM-277: §6.2 — a tool `criar_pedido` deixa de chamar o `createCharge`: cria e reserva no COM, e o PAY pede a cobrança ao ler o `order.created`. Decisão do fundador de 2026-12-01, no bloco do KAM-277 (EPIC-05), 1A e 2A. | Equipa KAMBÁ |
