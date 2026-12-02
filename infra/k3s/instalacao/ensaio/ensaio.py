@@ -239,7 +239,7 @@ spec:
   template:
     metadata: {labels: {app: pg-%(n)s}}
     spec:
-      nodeName: %(n)s
+      nodeSelector: {kubernetes.io/hostname: %(n)s}
       terminationGracePeriodSeconds: 5
       containers:
         - name: pg
@@ -362,7 +362,7 @@ def registo() -> None:
     kubectl("create", "namespace", "kam271", falha=False)
     kubectl("-n", "kam271", "delete", "pod", "propria", "--ignore-not-found", "--wait=true")
     kubectl("-n", "kam271", "run", "propria", f"--image={imagem}", "--restart=Never", "--overrides",
-            json.dumps({"spec": {"nodeName": NOS[2]}}), "--command", "--", "python", "-c", "print('corri')")
+            json.dumps({"spec": {"nodeSelector": {"kubernetes.io/hostname": NOS[2]}}}), "--command", "--", "python", "-c", "print('corri')")
     esperar("um Pod noutro no corre a imagem do registo, por digest", lambda: kubectl(
         "-n", "kam271", "logs", "propria", falha=False) == "corri")
     docker("rm", "-f", relais)
