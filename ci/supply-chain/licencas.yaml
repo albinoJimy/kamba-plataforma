@@ -487,3 +487,71 @@ componentes:
     estado_verificacao: CONFIRMADO
     estado: bloqueado
     nota: Repositorio arquivado em 2026-04; bloqueado pelo ADR-014 antes de o ser pela licenca.
+
+  # KAM-271: o k3s de `staging`. O coredns esta na entrada do KAM-272.
+
+  - componente: pause
+    versao: "3.10.2"
+    licenca: Apache-2.0
+    data_verificacao: "2026-12-01"
+    fonte: "raw.githubusercontent.com/kubernetes/kubernetes/v1.37.2/LICENSE (a pausa vive em build/pause do mesmo repositorio), lido na etiqueta da versao; so se leu o cabecalho"
+    estado_verificacao: INDÍCIO
+    estado: permitido
+    ligacoes:
+      - "imagem:rancher/mirrored-pause"
+    nota: O contentor de pausa de cada Pod, que o k3s traz (KAM-271).
+
+  - componente: local-path-provisioner
+    versao: "0.0.37"
+    licenca: Apache-2.0
+    data_verificacao: "2026-12-01"
+    fonte: "raw.githubusercontent.com/rancher/local-path-provisioner/v0.0.37/LICENSE, lido na etiqueta da versao; so se leu o cabecalho"
+    estado_verificacao: INDÍCIO
+    estado: permitido
+    ligacoes:
+      - "imagem:rancher/local-path-provisioner"
+    nota: Os discos persistentes do k3s de staging (KAM-271).
+
+  - componente: traefik
+    versao: "3.7.15"
+    licenca: MIT
+    data_verificacao: "2026-12-01"
+    fonte: "raw.githubusercontent.com/traefik/traefik/v3.7.15/LICENSE.md, lido na etiqueta da versao; so se leu o cabecalho"
+    estado_verificacao: INDÍCIO
+    estado: permitido
+    ligacoes:
+      - "imagem:rancher/mirrored-library-traefik"
+    nota: A entrada publica do k3s de staging (KAM-271).
+
+  - componente: distribution
+    versao: "3.0.0"
+    licenca: Apache-2.0
+    data_verificacao: "2026-12-01"
+    fonte: "raw.githubusercontent.com/distribution/distribution/v3.0.0/LICENSE, lido na etiqueta da versao; so se leu o cabecalho"
+    estado_verificacao: INDÍCIO
+    estado: permitido
+    ligacoes:
+      - "imagem:registry"
+    nota: O registo das imagens proprias do k3s de staging (KAM-271).
+
+  - componente: pebble
+    versao: "2.10.3"
+    licenca: MPL-2.0
+    data_verificacao: "2026-12-01"
+    fonte: "raw.githubusercontent.com/letsencrypt/pebble/v2.10.3/LICENSE, lido na etiqueta da versao; so se leu o cabecalho"
+    estado_verificacao: INDÍCIO
+    estado: permitido
+    ligacoes:
+      - "imagem:ghcr.io/letsencrypt/pebble"
+    nota: Servidor ACME do ensaio local da instalacao (KAM-271); nao corre em ambiente nenhum.
+
+  - componente: cert-manager
+    versao: "1.21.3"
+    licenca: Apache-2.0
+    data_verificacao: "2026-12-02"
+    fonte: "raw.githubusercontent.com/cert-manager/cert-manager/v1.21.3/LICENSE, lido na etiqueta da versao; so se leu o cabecalho"
+    estado_verificacao: INDÍCIO
+    estado: permitido
+    ligacoes:
+      - "imagem:quay.io/jetstack/cert-manager-controller"
+    nota: Os certificados da entrada do k3s de staging (KAM-271), por decisao do fundador de 2026-12-02.

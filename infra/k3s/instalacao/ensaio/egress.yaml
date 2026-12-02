@@ -1,0 +1,6 @@
+# Lista de saidas do no descartavel do ensaio (KAM-271). Vazia: nao e um servico,
+# nenhum ambiente o corre, e a lista de `staging` nao sabe que ele existe.
+version: 1
+servico: ensaio
+por_omissao: negar
+destinos: []
