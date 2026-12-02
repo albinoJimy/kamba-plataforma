@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.52 |
+| Versão | 1.53 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -4183,6 +4183,13 @@ Que um comando de operação deixe em `staging` uma loja fictícia com canal, cr
 - **Componentes:** um comando de operação, o *compose* e o manifesto de `staging`.
 - **Esquema:** nenhum.
 - **O catálogo** publica-se pelas rotas do COM, como na semente, e nenhuma guarda se salta.
+- **O que o KAM-277 decidiu** (fundador, 2026-12-01): este comando é o **único** que declara ou sobe a
+  `stock_quantidade`, com o papel de lote (5A; a função da 6B só a baixa), e a loja só tem ofertas `garantido`, sem confirmação do dono (8A).
+- **O tecto manual vale para todos os pedidos**, também com ProxyPay (`create_order.ts:668-674`): o limite da loja de
+  `staging` fica acima dos valores de teste. O tecto de confiança (revisão `0065`) também, porque a base recusa a cobrança
+  acima dele com a encomenda já criada.
+- **A limpeza só liberta stock** depois do fim da referência (24 h) mais a folga, ou passando a encomenda a `expirada` na
+  mesma operação: uma reserva libertada com a referência ainda pagável deixa pagar sem stock.
 - **Fora do âmbito:** o *Embedded Signup*, o registo do número com PIN e os *templates*.
 
 ### Testes Requeridos
@@ -4243,7 +4250,7 @@ Que cada *job* da lista corra por si no ambiente de validação, ou esteja escri
 - [ ] **Um inventário versionado dos *jobs***, um por linha: ponto de entrada, papel da base, periodicidade com a fonte, onde corre hoje e quem o chama. As linhas NÃO VERIFICADO do Contexto saem resolvidas, com ficheiro e linha. Um ensaio compara o inventário com os pontos de entrada, com canário.
 - [ ] **Cada *job* que falte agendar tem um objecto de agendamento** no manifesto, com papel da base próprio, concorrência proibida onde o código a não suporte e prazo máximo. Um ensaio confere as três coisas em cada um.
 - [ ] **O *job* corre:** para cada um, duas execuções seguidas em dados fictícios com o código de saída, e a segunda sem efeito a mais onde o código é idempotente. A falha de um *job* fica visível, e nenhum repete sem limite.
-- [ ] **Uma linha vencida expira por si:** uma reserva e um prazo do dono vencidos são libertados pelo agendamento, e não por comando, dentro da periodicidade escrita.
+- [ ] **Uma linha vencida expira por si:** um prazo do dono vencido é tratado pelo agendamento, e não por comando, dentro da periodicidade escrita. A expiração das reservas **não** se agenda aqui.
 - [ ] **O círculo acaba:** as células de credor do KAM-045, do KAM-046 e do KAM-048 passam a apontar para este ticket no que toca ao agendamento de `staging`, e a frase do KAM-071 também. Nenhuma caixa desses blocos muda. O agendamento de `prod` continua do KAM-078.
 - [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
 
@@ -4251,6 +4258,9 @@ Que cada *job* da lista corra por si no ambiente de validação, ou esteja escri
 
 - **Componentes:** manifestos, e só o código que faltar para o ponto de entrada.
 - **Esquema:** nenhum.
+- **A expiração das reservas fica adiada** (fundador, 2026-12-01, trazida pela coordenação): vai para o ticket da
+  expiração automática, a abrir pela coordenação (a 9B do KAM-277). O inventário escreve-a como não agendada, com a
+  razão. O prazo do dono mantém-se.
 - **Um *job* que precise de segredo** recebe-o pelo cofre do cluster.
 - **Fora do âmbito:** o agendamento em `prod` e o canal dos alertas.
 
@@ -4317,6 +4327,11 @@ Que um guião curto e repetível prove, com um telemóvel verdadeiro e a *sandbo
 
 - **Componentes:** o guião e o que faltar para medir, sem mudar serviços.
 - **Esquema:** nenhum.
+- **O que o KAM-277 deixou de fora** (fundador, 2026-12-01), e o guião lista como não provado: a confirmação do dono
+  (8A) e a expiração automática (9A). Um pedido por pagar prende o stock da loja de teste: o guião diz como se repõe
+  entre corridas, pela limpeza do KAM-276 e com a regra dela.
+- **Um pagamento com valor diferente** não tem quem o trate: ninguém consome o `payment.failed`, e a encomenda fica à
+  espera só com alerta. Se o KAM-279 não o mudar, fica escrito como não provado.
 - **Nesta onda o LLM só vê o catálogo.** Um passo do guião que leve mensagem de cliente a um modelo invalida a corrida.
 - **Quem testa** dá o telefone directamente na app da Meta: nunca por chat nem por ficheiro.
 
@@ -4435,4 +4450,5 @@ Testes: três corridas, a corrida inválida e o varrimento da evidência.
 | 1.49 | Dezembro 2026 | **KAM-270, KAM-271, KAM-272, KAM-273, KAM-276, KAM-280, KAM-281** acrescentados: a primeira onda do ambiente real, por decisão do fundador de 2026-12-01 (`staging` em k3s, sem simuladores). Não são entregues no mesmo PR. O `Bloqueia` do KAM-076 e do KAM-266 ganha a aresta recíproca. O KAM-267 e o KAM-268 ganham a nota de que estão parados. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.50 | Dezembro 2026 | **KAM-270 entregue**, com as caixas marcadas com evidência; das sete linhas obrigatórias, quatro foram aceites em bloco, e o fundador confirmou que basta. O `../docs/adr/ADR-L013-ambiente-de-validacao.md`, proposto, tem a lista fechada dos desvios do ambiente de validação, o que não se afrouxa, as peças da compra e as decisões do fundador de 2026-12-01. Por decisão reversível da coordenação, o KAM-272 ganha o critério do `git diff`, o KAM-276 a dependência do KAM-275, e o KAM-281 a frase do apagamento; os ensaios do §4.2 do ADR passam a critério no KAM-271 e no KAM-272. Só documentos. | Equipa KAMBÁ |
 | 1.51 | Dezembro 2026 | **KAM-273 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **10 caixas, as 10 marcadas**; a letra do critério 2 leu-a o fundador: a mesma senha com outro sal SCRAM não é mudança. A pilha de `staging` sai com 0 duas vezes, de volumes limpos, sem reinícios ao fim de 5 minutos; o `gwy` e o `agr` recebem o que o arranque exige; a borda tem um `Caddyfile` próprio, comparado por ensaio com as rotas que os serviços declaram; e o passo da base é o `../db/preparar_staging.py`. Medido em `../docs/evidencia/KAM-273.md`. Nada muda em `prod`. | Equipa KAMBÁ |
-| 1.52 | Dezembro 2026 | **KAM-272 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **14 caixas, 12 marcadas**; a pilha inteira num cluster fica por medir, com credor no KAM-281. Os manifestos da pilha de `staging` geram-se do *compose* (`../tools/k3s_staging/`), conferem-se contra ele e aplicam-se por um comando que recusa outro ambiente e prepara a base pelos passos do `../db/preparar_staging.py`. Medido num k3s local (`../docs/evidencia/KAM-272.md`). | Equipa KAMBÁ |
+| 1.52 | Dezembro 2026 | **KAM-277 (EPIC-05):** os blocos do KAM-276 e do KAM-281 ganham o que o fundador decidiu a 2026-12-01 e os achados que lhes cabem (o tecto manual e o `payment.failed` sem consumidor). O **KAM-280** deixa de agendar a expiração das reservas e fica com o prazo do dono, por decisão do fundador da mesma data. Nenhuma caixa muda. | Equipa KAMBÁ |
+| 1.53 | Dezembro 2026 | **KAM-272 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **14 caixas, 12 marcadas**; a pilha inteira num cluster fica por medir, com credor no KAM-281. Os manifestos da pilha de `staging` geram-se do *compose* (`../tools/k3s_staging/`), conferem-se contra ele e aplicam-se por um comando que recusa outro ambiente e prepara a base pelos passos do `../db/preparar_staging.py`. Medido num k3s local (`../docs/evidencia/KAM-272.md`). | Equipa KAMBÁ |
