@@ -109,18 +109,24 @@ se divergirem. De dentro de `tools/`:
 ```bash
 python -m k3s_staging --root .. gerar
 python -m k3s_staging --root .. check
-doppler run -- python -m k3s_staging --root .. aplicar --ambiente staging --kubeconfig <ficheiro>
+python -m k3s_staging --root .. segredos --ambiente staging --ssh <destino> --chave <ficheiro> --pais <XX>
+python -m k3s_staging --root .. aplicar --ambiente staging --kubeconfig <ficheiro> --contexto <nome>
 ```
 
 O `aplicar` recusa qualquer outro ambiente antes de falar com o cluster, e pede sempre o ficheiro de acesso. O que não
 se versiona põe-no ele: as imagens nossas, por *digest* e do `k3s/imagens.local.json` (KAM-271); o endereço do
-resolvedor de nomes; os ficheiros montados; e os segredos, um objecto por serviço, montado como ficheiro e carregado
-pelo lançador de `prod`. Prepara a base com os passos do `../db/preparar_staging.py`, e **sem a marca
-`base-preparada` o cluster não arranca nenhum Pod que abra a base**. Com a `--env-file <ficheiro>` lê os valores de um
-ficheiro; sem ela, do ambiente do processo.
+resolvedor de nomes; e os ficheiros montados. Prepara a base com os passos do `../db/preparar_staging.py`, e **sem a
+marca `base-preparada` o cluster não arranca nenhum Pod que abra a base**.
+
+**Os segredos nunca passam por esta máquina** (KAM-294). O `segredos` manda ao nó, pelo `ssh`, um guião que gera lá
+os internos, guarda os que já existem e escreve o Secret `kamba-staging-valores`; imprime nomes e contagens. Os de
+terceiros (Meta, fornecedor de LLM) ficam vazios até o fundador os dar: com o Doppler, corre-se no nó com
+`doppler run --`. Cada serviço monta um molde sem valores, versionado com os manifestos, e só as chaves do Secret que
+o molde lê; a configuração que não é segredo está em `k3s/staging/configuracao.yaml`. O `aplicar` confere as chaves
+do Secret pelo nome, sem ler um valor. Um Pod lê o Secret quando arranca: depois de mudar um valor, reinicia-se.
 
 A instalação do k3s, a entrada com TLS e o registo das imagens são do KAM-271. O que foi medido está em
-`../docs/evidencia/KAM-272.md`.
+`../docs/evidencia/KAM-272.md` (num k3s local) e `../docs/evidencia/KAM-294.md` (no primeiro nó).
 
 ---
 

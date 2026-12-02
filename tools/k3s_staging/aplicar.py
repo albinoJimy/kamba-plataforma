@@ -1,15 +1,16 @@
-"""Prepara a base e aplica a pilha num cluster (KAM-272).
+"""Prepara a base e aplica a pilha num cluster (KAM-272, KAM-294).
 
-    doppler run -- python -m k3s_staging --root .. aplicar --ambiente staging --kubeconfig F
-    python -m k3s_staging --root .. aplicar --ambiente staging --kubeconfig F --env-file E
+    python -m k3s_staging --root .. segredos --ambiente staging --ssh root@<no> --chave F --pais XX
+    python -m k3s_staging --root .. aplicar --ambiente staging --kubeconfig F --contexto C
 
 Antes de falar com o cluster: o ambiente tem de ser `staging`, dito no argumento **e**
-sem que os valores digam outro; os dados tem de ser sinteticos; o `--kubeconfig` e
-um ficheiro proprio, com o contexto pelo nome, e nunca o da maquina; cada imagem nossa tem de vir por *digest* do
-ficheiro que o comando das imagens escreve (KAM-271); e todas as variaveis que o compose
-exige tem de la estar. Qualquer falha recusa com 2, e nada se aplicou. A primeira coisa que se
-pede ao cluster e que diga que ambiente e (`kube-system/kamba-ambiente`, que a instalacao
-escreve, KAM-271): outro valor, ou nenhum, recusa antes de escrever.
+sem que o processo diga outro; os dados tem de ser sinteticos; o `--kubeconfig` e
+um ficheiro proprio, com o contexto pelo nome, e nunca o da maquina; e cada imagem nossa tem de vir
+por *digest* do ficheiro que o comando das imagens escreve (KAM-271). Qualquer falha recusa com 2, e
+nada se aplicou. A primeira coisa que se pede ao cluster e que diga que ambiente e
+(`kube-system/kamba-ambiente`, que a instalacao escreve, KAM-271): outro valor, ou nenhum, recusa
+antes de escrever. A segunda e que o Secret dos valores tenha todas as chaves que os moldes leem:
+pelos **nomes**, sem ler um valor. Esse Secret escreve-o o comando `segredos`, no proprio no.
 
 Depois, por esta ordem, e o primeiro que falha para tudo:
 
@@ -41,6 +42,7 @@ from pathlib import Path
 from compose_prod import segredos
 
 from . import fonte, gerar, lint
+from . import valores as valores_mod
 
 IMAGENS = "infra/k3s/imagens.local.json"
 DB = "db/Dockerfile"
@@ -65,7 +67,7 @@ def argumentos(analisador: argparse.ArgumentParser) -> None:
     analisador.add_argument("--ambiente", required=True)
     analisador.add_argument("--kubeconfig", type=Path, required=True)
     analisador.add_argument("--contexto", required=True, help="o contexto do ficheiro, pelo nome")
-    analisador.add_argument("--env-file", type=Path, help="sem ele, os valores sao os do ambiente deste processo")
+    analisador.add_argument("--configuracao", type=Path, help=f"por omissao, {valores_mod.CONFIGURACAO}")
     analisador.add_argument("--imagens", type=Path, help=f"por omissao, {IMAGENS}")
     analisador.add_argument("--espera", type=int, default=900, help="segundos por cada servico a ficar pronto")
 
@@ -138,24 +140,38 @@ def exigidas_em_prod(raiz: Path) -> set[tuple[str, str]]:
     }
 
 
-def textos_dos_segredos(raiz: Path, servicos: dict[str, fonte.Servico], valores: dict[str, str]) -> dict[str, str]:
-    """{servico: o texto do ficheiro que o lancador carrega}."""
-    exigidas = exigidas_em_prod(raiz)
-    textos = {}
-    for nome, servico in servicos.items():
-        if not servico.com_lancador:
-            continue
-        do_servico = {}
-        for chave, modelo in servico.do_deploy.items():
-            try:
-                valor = segredos.interpolar(modelo, valores)
-            except segredos.ConfiguracaoInvalida as erro:
-                raise Recusado(f"{nome}: {erro}") from None
-            if not valor and (nome, chave) in exigidas:
-                raise Recusado(f"{nome}: `{chave}` em falta: o manifesto toma o valor de `prod`, que a exige")
-            do_servico[chave] = valor
-        textos[nome] = segredos.conteudo(do_servico)
-    return textos
+def exigir_valores_no_cluster(cluster: Cluster, classificacao: valores_mod.Classificacao) -> str:
+    """As chaves que os moldes leem, todas no Secret, e a versao dos valores.
+
+    **Nunca le o Secret**: mesmo com um modelo que so imprime os nomes, a API devolve o objecto
+    inteiro ao `kubectl` desta maquina (achado da revisao do KAM-294). Le o ConfigMap que o guiao
+    escreve ao lado, com os nomes e a versao.
+    """
+    lido = cluster.exigir(
+        "get", "configmap", valores_mod.NOMES, "--ignore-not-found", "-o", "jsonpath={.data.nomes}|{.data.versao}",
+    ).strip()
+    nomes_texto, _, versao = lido.partition("|")
+    nomes_ = nomes_texto.split()
+    em_falta = sorted(set(classificacao.base) - set(nomes_))
+    if em_falta:
+        raise Recusado(
+            f"o Secret `{valores_mod.SEGREDO}` nao tem {len(em_falta)} chave(s): corra antes o comando `segredos` "
+            "no no (" + ", ".join(em_falta[:5]) + ("..." if len(em_falta) > 5 else "") + ")"
+        )
+    return versao
+
+
+_TOKEN = re.compile(r"[A-Za-z0-9+/=_-]{20,}")
+
+
+def redigir(texto: str) -> str:
+    """Um registo de falha sem nada com forma de segredo: letras e algarismos juntos, 20 ou mais."""
+    def trocar(achado: re.Match) -> str:
+        palavra = achado.group(0)
+        tem = re.search(r"[0-9]", palavra) and re.search(r"[A-Za-z]", palavra)
+        return "***" if tem else palavra
+
+    return _TOKEN.sub(trocar, texto)
 
 
 # -------------------------------------------------------------- os objectos
@@ -164,14 +180,6 @@ def textos_dos_segredos(raiz: Path, servicos: dict[str, fonte.Servico], valores:
 def _configuracao(nome: str, dados: dict[str, str]) -> dict:
     return {
         "apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": nome, "namespace": gerar.ESPACO}, "data": dados,
-    }
-
-
-def _segredo(nome: str, texto: str) -> dict:
-    return {
-        "apiVersion": "v1", "kind": "Secret", "type": "Opaque",
-        "metadata": {"name": nome, "namespace": gerar.ESPACO},
-        "data": {"segredos.env": base64.b64encode(texto.encode()).decode()},
     }
 
 
@@ -270,11 +278,46 @@ class Cluster:
 # ------------------------------------------------------- os passos da base
 
 
+#: O que o contentor de entrada de cada passo corre: espera que a base responda.
+#:
+#: Medido no no (KAM-294): as regras de rede do k3s chegam a um Pod novo uns segundos depois de
+#: ele arrancar, e um passo que liga a base logo no inicio perdia essa corrida (`Can't create a
+#: connection to host postgres`). O contentor principal herda o endereco deste, e com ele as regras.
+ESPERA_PELA_BASE = """import socket, sys, time
+for _ in range(120):
+    try:
+        socket.create_connection(("postgres", 5432), 2).close()
+        sys.exit(0)
+    except OSError:
+        time.sleep(1)
+sys.exit("a base nao respondeu em 120 s")
+"""
+
+
 def trabalho(nome: str, imagem: str, comando: list[str], resolvedor: str, dono: tuple[int, int],
-             memoria: list[tuple[str, str]], redes: tuple[str, ...], recursos: dict) -> dict:
-    """Um passo unico, com o mesmo endurecimento dos servicos."""
+             memoria: list[tuple[str, str]], redes: tuple[str, ...], recursos: dict, chaves: list[str] | None = None,
+             imagem_da_base: str = "") -> dict:
+    """Um passo unico, com o mesmo endurecimento dos servicos, e o seu molde.
+
+    Sem `chaves`, a forma de antes do KAM-294: o trabalho monta um Secret proprio (`_segredo`),
+    que quem o chama escreve, e nao espera pela base. E a do `db/loja_staging.py` (KAM-276).
+    """
     pares = [gerar.memoria(f"memoria-{i}", c, t) for i, (c, t) in enumerate(memoria)]
-    pares.append(gerar.montagem_dos_segredos(nome))
+    if chaves is None:
+        pares.append(gerar.montagem_do_segredo_proprio(nome))
+        return _job(nome, imagem, comando, resolvedor, dono, redes, recursos, pares, [])
+    pares.append(gerar.montagem_dos_segredos(f"{nome}-segredos", chaves))
+    uid = segredos.UID_POR_NOME["nobody"]
+    entrada = [{
+        "name": "espera-pela-base", "image": imagem_da_base or imagem, "imagePullPolicy": "IfNotPresent",
+        "command": ["python", "-c", ESPERA_PELA_BASE], "resources": gerar.recursos(64, "0.25"),
+        "securityContext": gerar.endurecimento(uid, uid),
+    }]
+    return _job(nome, imagem, comando, resolvedor, dono, redes, recursos, pares, entrada)
+
+
+def _job(nome: str, imagem: str, comando: list[str], resolvedor: str, dono: tuple[int, int],
+         redes: tuple[str, ...], recursos: dict, pares: list[tuple[dict, dict]], entrada: list[dict]) -> dict:
     return {
         "apiVersion": "batch/v1", "kind": "Job",
         "metadata": {"name": nome, "namespace": gerar.ESPACO, "labels": {gerar.NOME: nome}},
@@ -293,12 +336,36 @@ def trabalho(nome: str, imagem: str, comando: list[str], resolvedor: str, dono: 
                         "volumeMounts": [m for _, m in pares],
                     }],
                     "dnsConfig": nomes(resolvedor), "dnsPolicy": "None", "enableServiceLinks": False,
+                    **({"initContainers": entrada} if entrada else {}),
                     "restartPolicy": "Never", "securityContext": gerar.do_pod(dono[1]),
                     "volumes": [v for v, _ in pares],
                 },
             },
         },
     }
+
+
+def _segredo(nome: str, texto: str) -> dict:
+    """O Secret proprio de um trabalho sem `chaves` (a forma de antes do KAM-294)."""
+    return {
+        "apiVersion": "v1", "kind": "Secret", "type": "Opaque",
+        "metadata": {"name": nome, "namespace": gerar.ESPACO},
+        "data": {"segredos.env": base64.b64encode(texto.encode()).decode()},
+    }
+
+
+def ler_valores(raiz: Path, ficheiro: Path | None) -> dict[str, str]:
+    """Os valores de um ficheiro de ambiente, ou do processo: so para o `db/loja_staging.py`.
+
+    O `aplicar` deixou de os ler (KAM-294): os da pilha geram-se no no e nao saem de la.
+    """
+    if ficheiro is None:
+        return dict(os.environ)
+    passo = preparar_staging(raiz)
+    try:
+        return passo.ler_ambiente(ficheiro.read_text(encoding="utf-8"), os.environ)
+    except (passo.AmbienteRecusado, passo.gerar.ConfiguracaoInvalida, OSError) as erro:
+        raise Recusado(f"o ficheiro de ambiente nao serve: {erro}") from None
 
 
 def preparar_staging(raiz: Path):
@@ -319,11 +386,14 @@ class PilhaDoCluster:
     forma do `compose` que aqui nao se traduza levanta.
     """
 
-    def __init__(self, cluster: Cluster, passo, valores: dict[str, str], imagens: dict[str, str],
+    def __init__(self, cluster: Cluster, passo, classificacao: valores_mod.Classificacao | None, imagens: dict[str, str],
                  servicos: dict[str, fonte.Servico], resolvedor: str, intervalo: float = 2) -> None:
         self.cluster = cluster
         self.passo = passo
-        self.valores = valores
+        self.classificacao = classificacao
+        #: So o que nao e segredo (os nomes da base e do *bucket*): os passos leem-nos daqui.
+        #: Sem classificacao (o `db/loja_staging.py`), so o `exigir` e o `_esperar` servem.
+        self.valores = dict(classificacao.configuracao.valores) if classificacao is not None else {}
         self.imagens = imagens
         self.servicos = servicos
         self.resolvedor = resolvedor
@@ -344,47 +414,62 @@ class PilhaDoCluster:
         raise self.passo.Falha(f"o passo pede uma forma que o cluster nao traduz: {comando[0]}")
 
     def na_base(self, pedidas: tuple[str, ...], *comando: str) -> str:
-        em_falta = [n for n in pedidas if not self.valores.get(n)]
-        if em_falta:
-            raise self.passo.Falha("faltam no ambiente: " + ", ".join(em_falta))
+        """Os passos da base: o que pedem, lido do Secret ou da configuracao, e mais nada."""
+        base = self.classificacao.base
+        # O `DO_BOOTSTRAP` repete o `POSTGRES_PASSWORD` (e do admin e de um papel), e a API recusa
+        # dois itens com o mesmo caminho (medido no no).
+        pedidas = tuple(dict.fromkeys(pedidas))
+        sem_origem = [n for n in pedidas if n not in self.valores and n not in base]
+        if sem_origem:
+            raise self.passo.Falha("o passo pede o que nenhum molde le: " + ", ".join(sem_origem))
+        lidas = sorted(n for n in pedidas if n in base)
+        linhas = [f"IFS= read -r {n} < {valores_mod.PASTA}/{n} || :" for n in lidas]
+        linhas += [f'{n}="{valores_mod._aspas(self.valores[n])}"' for n in pedidas if n in self.valores]
+        linhas += [f'{n}="${{{n}:?}}"' for n in lidas] + ['KAMBA_DB_HOST="postgres"', 'KAMBA_DB_PORT="5432"']
         uid = segredos.UID_POR_NOME["nobody"]
         return self._trabalho(
             self.imagens[DB], list(comando), (uid, uid), [("/tmp", "64Mi")], ("data",), gerar.recursos(1024, "1.0"),
-            {n: self.valores[n] for n in pedidas} | {"KAMBA_DB_HOST": "postgres", "KAMBA_DB_PORT": "5432"},
+            "\n".join(linhas) + "\n", lidas,
         )
 
     def _no_servico(self, s: fonte.Servico, comando: list[str]) -> str:
+        texto, chaves = valores_mod.molde(s, self.classificacao)
         return self._trabalho(
             s.imagem or self.imagens[s.dockerfile or ""], [*s.entrada[len(fonte.LANCADOR):], *comando], (s.uid, s.gid),
-            [(c, t or "64Mi") for c, t in s.tmpfs], s.redes, gerar.recursos(s.memoria_mib, s.cpus),
-            {k: segredos.interpolar(v, self.valores) for k, v in s.do_deploy.items()} | s.literais,
+            [(c, t or "64Mi") for c, t in s.tmpfs], s.redes, gerar.recursos(s.memoria_mib, s.cpus), texto, chaves,
+            s.literais,
         )
 
     def _trabalho(self, imagem: str, comando: list[str], dono: tuple[int, int], memoria: list[tuple[str, str]],
-                  redes: tuple[str, ...], recursos: dict, ambiente: dict[str, str]) -> str:
+                  redes: tuple[str, ...], recursos: dict, molde: str, chaves: list[str],
+                  literais: dict[str, str] | None = None) -> str:
         self.feitos += 1
         nome = f"passo-{self.feitos}"
-        objecto = trabalho(nome, imagem, comando, self.resolvedor, dono, memoria, redes, recursos)
+        objecto = trabalho(
+            nome, imagem, comando, self.resolvedor, dono, memoria, redes, recursos, chaves, self.imagens[DB]
+        )
+        if literais:
+            objecto["spec"]["template"]["spec"]["containers"][0]["env"] = [
+                {"name": k, "value": v} for k, v in sorted(literais.items())
+            ]
         # Um Job nao se altera: o da corrida anterior sai, e o mesmo passo corre outra vez.
         self._cluster("delete", "job", nome, "--ignore-not-found", "--cascade=foreground", "--wait=true")
         try:
-            self.cluster.aplicar([_segredo(f"{nome}-segredos", segredos.conteudo(ambiente)), objecto])
+            self.cluster.aplicar([gerar.configmap_do_molde(nome, molde), objecto])
             return self._esperar(nome)
         except Falhou as erro:
-            raise self.passo.Falha(f"{erro}\n{self.sem_valores(erro.saida)[-1500:]}") from None
+            raise self.passo.Falha(f"{erro}\n{redigir(erro.saida)[-1500:]}") from None
         finally:
-            saiu = self.cluster.tentar("delete", "secret", f"{nome}-segredos", "--ignore-not-found")
-            if saiu is None or saiu.returncode != 0:
-                print(f"k3s_staging: o Secret `{nome}-segredos` ficou no cluster: apague-o", file=sys.stderr)
+            self.cluster.tentar("delete", "configmap", f"{nome}-segredos", "--ignore-not-found")
 
     def _esperar(self, nome: str, tempo: float = TEMPO_DO_PASSO + 60) -> str:
         fim = time.monotonic() + tempo
         while time.monotonic() < fim:
             estado = json.loads(self.cluster.exigir("get", "job", nome, "-o", "json")).get("status", {})
             if estado.get("succeeded"):
-                return self.cluster.exigir("logs", f"job/{nome}")
+                return self.cluster.exigir("logs", f"job/{nome}", "-c", nome)
             if estado.get("failed"):
-                registo = self.cluster.tentar("logs", f"job/{nome}")
+                registo = self.cluster.tentar("logs", f"job/{nome}", "-c", nome)
                 raise Falhou("o trabalho falhou", registo.stdout + registo.stderr if registo else "")
             time.sleep(self.intervalo)
         raise Falhou("o trabalho passou do tempo")
@@ -393,14 +478,7 @@ class PilhaDoCluster:
         try:
             return self.cluster.exigir(*args)
         except Falhou as erro:
-            raise self.passo.Falha(f"{erro}\n{self.sem_valores(erro.saida)[-1500:]}") from None
-
-    def sem_valores(self, texto: str) -> str:
-        """O texto sem os valores: um erro do Rails pode repetir um URL."""
-        for valor in sorted(set(self.valores.values()), key=len, reverse=True):
-            if len(valor) >= 8:
-                texto = texto.replace(valor, "***")
-        return texto
+            raise self.passo.Falha(f"{erro}\n{redigir(erro.saida)[-1500:]}") from None
 
 
 # ------------------------------------------------------------------- correr
@@ -418,24 +496,18 @@ def api_do_cluster(cluster: Cluster) -> dict:
     return gerar.api_do_cluster(enderecos, portas.pop())
 
 
-def ler_valores(raiz: Path, ficheiro: Path | None) -> dict[str, str]:
-    if ficheiro is None:
-        return dict(os.environ)
-    passo = preparar_staging(raiz)
-    try:
-        return passo.ler_ambiente(ficheiro.read_text(encoding="utf-8"), os.environ)
-    except (passo.AmbienteRecusado, passo.gerar.ConfiguracaoInvalida, OSError) as erro:
-        raise Recusado(f"o ficheiro de ambiente nao serve: {erro}") from None
-
 
 def correr(raiz: Path, opcoes: argparse.Namespace, cluster_de: Callable[..., Cluster] = Cluster) -> int:
     exigir_staging(opcoes.ambiente, dict(os.environ))
     exigir_ficheiro_proprio(opcoes.kubeconfig)
-    valores = ler_valores(raiz, opcoes.env_file)
-    exigir_staging(opcoes.ambiente, valores)
+    configuracao = valores_mod.Configuracao(raiz, opcoes.configuracao)
+    exigir_staging(opcoes.ambiente, configuracao.valores)
+    if configuracao.valores != valores_mod.Configuracao(raiz).valores and not getattr(opcoes, "ensaio", False):
+        # Os moldes dos servicos levam os literais da versionada: outra so os passos a veriam.
+        raise Recusado("a --configuracao tem outros valores do que a versionada: os moldes nao os veriam")
     servicos = fonte.ler(raiz)
+    classificacao = valores_mod.Classificacao(raiz, servicos, configuracao)
     imagens = ler_imagens(raiz, opcoes.imagens, servicos.values())
-    textos = textos_dos_segredos(raiz, servicos, valores)
     mapas = configuracoes(raiz, servicos)
     divergentes = gerar.gerar(raiz, escrever=False)
     if divergentes:
@@ -444,22 +516,29 @@ def correr(raiz: Path, opcoes: argparse.Namespace, cluster_de: Callable[..., Clu
     cluster = cluster_de(opcoes.kubeconfig, opcoes.contexto, opcoes.espera)
     try:
         exigir_cluster_de_staging(cluster)
-        return _aplicar(raiz, cluster, objectos, servicos, imagens, textos, mapas, valores)
+        versao = exigir_valores_no_cluster(cluster, classificacao)
+        return _aplicar(raiz, cluster, objectos, servicos, imagens, mapas, classificacao, versao)
     except Falhou as erro:
         print(f"k3s_staging: {erro}", file=sys.stderr)
         return 1
 
 
 def _aplicar(raiz: Path, cluster: Cluster, objectos: lint.Objectos, servicos: dict[str, fonte.Servico],
-             imagens: dict[str, str], textos: dict[str, str], mapas: dict[str, dict], valores: dict[str, str]) -> int:
+             imagens: dict[str, str], mapas: dict[str, dict], classificacao: valores_mod.Classificacao,
+             versao: str = "") -> int:
     for ficheiro in ("00-espaco.yaml", "10-rede.yaml"):
         cluster.aplicar(objectos[ficheiro])
-    cluster.aplicar([*mapas.values(), *(_segredo(f"{n}-segredos", t) for n, t in textos.items())])
+    cluster.aplicar(list(mapas.values()))
     cluster.aplicar([*objectos["20-dns.yaml"], api_do_cluster(cluster)])
     cluster.prontos([gerar.DNS])
     resolvedor = cluster.exigir("get", "service", gerar.DNS, "-o", "jsonpath={.spec.clusterIP}").strip()
+    moldes = {o["metadata"]["name"]: o["data"] for f in objectos.values() for o in f if o["kind"] == "ConfigMap"}
     marcas = {
-        n: resumo(textos.get(n), mapas["lancador"]["data"], mapas.get(f"{n}-ficheiros", {}).get("data"))
+        # A versao dos valores entra no resumo de quem le o Secret: um valor que muda troca os Pods.
+        n: resumo(
+            moldes.get(f"{n}-segredos"), mapas["lancador"]["data"], mapas.get(f"{n}-ficheiros", {}).get("data"),
+            versao if servicos[n].com_lancador else "",
+        )
         for n in servicos
     }
 
@@ -472,7 +551,7 @@ def _aplicar(raiz: Path, cluster: Cluster, objectos: lint.Objectos, servicos: di
     # Antes do primeiro passo, e nao depois de um que falhe: assim, o que quer que corra mal
     # daqui para a frente deixa a base por preparar, e nenhum Pod novo a abre.
     cluster.exigir("delete", "configmap", gerar.MARCA, "--ignore-not-found")
-    if passo.preparar(PilhaDoCluster(cluster, passo, valores, imagens, servicos, resolvedor)) != 0:
+    if passo.preparar(PilhaDoCluster(cluster, passo, classificacao, imagens, servicos, resolvedor)) != 0:
         return 1
     cluster.aplicar([_configuracao(gerar.MARCA, {"passos": " ".join(passo.PASSOS)})])
     resto = [n for n in servicos if n not in gerar.ESTADO]

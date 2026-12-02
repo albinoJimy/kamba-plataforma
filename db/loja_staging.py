@@ -777,7 +777,7 @@ class Loja:
         self.imagens = imagens
         self.servicos = servicos
         resolvedor = cluster.exigir("get", "service", gerar.DNS, "-o", "jsonpath={.spec.clusterIP}").strip()
-        self.pilha = aplicar.PilhaDoCluster(cluster, _Passo, valores, imagens, servicos, resolvedor)
+        self.pilha = aplicar.PilhaDoCluster(cluster, _Passo, None, imagens, servicos, resolvedor)
         self.feitos = 0
 
     # -------------------------------------------------- os trabalhos

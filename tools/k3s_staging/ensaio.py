@@ -28,7 +28,7 @@ import time
 from collections.abc import Iterable
 from pathlib import Path
 
-from . import aplicar, fonte, gerar, lint
+from . import aplicar, fonte, gerar, lint, valores
 
 RAIZ = Path(__file__).resolve().parents[2]
 CONTENTOR = "kam272-k3s"
@@ -197,15 +197,16 @@ class ClusterDoEnsaio(aplicar.Cluster):
 
 
 class Medida:
-    def __init__(self, cluster: aplicar.Cluster, env: Path, imagens: Path) -> None:
+    def __init__(self, cluster: aplicar.Cluster, configuracao: Path | None, imagens: Path) -> None:
         self.cluster = cluster
-        self.env = env
+        self.configuracao = configuracao
         self.imagens = imagens
         self.relatorio: dict[str, object] = {}
 
-    def preparar(self, env: Path | None = None) -> int:
+    def preparar(self, configuracao: Path | None = None) -> int:
         opcoes = argparse.Namespace(
-            ambiente="staging", kubeconfig=self.cluster.kubeconfig, contexto="default", env_file=env or self.env, imagens=self.imagens,
+            ambiente="staging", kubeconfig=self.cluster.kubeconfig, contexto="default",
+            configuracao=configuracao or self.configuracao, imagens=self.imagens, ensaio=True,
             espera=600,
         )
         return aplicar.correr(RAIZ, opcoes, cluster_de=lambda *_: self.cluster)
@@ -232,7 +233,8 @@ class Medida:
         volume, o estado de uma implantacao), e isso nao e o `aplicar` a aplicar nada de novo.
         Uma aplicacao que nao muda nada nao escreve, e a hora fica.
         """
-        tipos = "deployments,services,configmaps,secrets,networkpolicies,persistentvolumeclaims,serviceaccounts"
+        # Sem `secrets`: pedi-los traz os valores para esta maquina (achado da revisao do KAM-294).
+        tipos = "deployments,services,configmaps,networkpolicies,persistentvolumeclaims,serviceaccounts"
         resultado = {}
         # Sem `--show-managed-fields` o `kubectl` nao devolve quem escreveu, e a medida ficava vazia.
         for o in self.objecto(tipos, "--show-managed-fields")["items"]:
@@ -382,25 +384,22 @@ class Medida:
 # ------------------------------------------------------------------- correr
 
 
-def ambiente(pasta: Path) -> tuple[Path, Path]:
-    """(o ficheiro com valores desta execucao, o mesmo com a base errada)."""
-    sys.path.insert(0, str(RAIZ / "db"))
-    import ensaio_pilha_staging as pilha
+def estragada(pasta: Path) -> Path:
+    """A configuracao com a base errada: o primeiro passo falha, e os outros nao correm."""
+    texto = (RAIZ / valores.CONFIGURACAO).read_text(encoding="utf-8")
+    caminho = pasta / "configuracao-estragada.yaml"
+    caminho.write_text(texto.replace("KAMBA_DB_NAME: kamba_platform", "KAMBA_DB_NAME: nao_existe"), encoding="utf-8")
+    return caminho
 
-    import secrets
 
-    from env_dev import gerar as env_dev
-
-    valores = pilha.ambiente()
-    for nome in ("KAMBA_SECRET_" + "KEK_DADOS_DO_CASO", "KAMBA_SECRET_" + "KEK_TELEFONE_DO_CASO"):
-        forma = env_dev.forma(nome)
-        valores[nome] = forma[0]() if forma else secrets.token_urlsafe(24)
-    valores["ONBOARDING_APP_DB_URL"] = valores["KAMBA_COM_DB_URL"]
-    for nome in ("LANGFUSE_NEXTAUTH_SECRET", "LANGFUSE_SALT", "LANGFUSE_URL"):
-        valores.pop(nome, None)
-    return pilha.escrever(pasta / "env", valores), pilha.escrever(
-        pasta / "env-estragado", valores | {"KAMBA_DB_NAME": "nao_existe"}
-    )
+def segredos_no_no() -> int:
+    """O comando `segredos`, pelo `docker exec` em vez do `ssh`: o guiao e o mesmo."""
+    opcoes = argparse.Namespace(ambiente="staging", pais="ZZ", commit="ensaio", configuracao=None)
+    # A chave da Meta e de terceiros: no ensaio, inventada e dada pelo ambiente do no, que e a porta
+    # por onde o Doppler a dara. Com o prefixo que o simulador da Meta usa: nao serve para nada real.
+    meta = "KAMBA_SECRET_" + "META_APP_SECRET=ensaio-" + __import__("secrets").token_hex(16)
+    transporte = ["docker", "exec", "-i", "-e", meta, CONTENTOR, "python3", "-"]
+    return valores.comando(RAIZ, opcoes, transporte=transporte)
 
 
 def main() -> int:
@@ -429,8 +428,8 @@ def _correr(opcoes: argparse.Namespace, pasta: Path) -> int:
     nossas = {o: nomes[PROPRIAS.get(o, PROPRIAS[aplicar.DB])] for o in todas}
     imagens.write_text(json.dumps(nossas), encoding="utf-8")
     cluster = ClusterDoEnsaio(kubeconfig, "default", 600)
-    env, estragado = ambiente(pasta)
-    medida = Medida(cluster, env, imagens)
+    estragado = estragada(pasta)
+    medida = Medida(cluster, None, imagens)
     medida.relatorio["o resolvedor, no k3s"] = {
         "fixado": gerar.DNS_IMAGEM.partition("@")[2], "o que o k3s traz": imagem_do_k3s(gerar.DNS_IMAGEM),
     }
@@ -438,6 +437,14 @@ def _correr(opcoes: argparse.Namespace, pasta: Path) -> int:
     sem_identidade = medida.preparar_recusado()
     k3s("kubectl", "-n", "kube-system", "create", "configmap", aplicar.IDENTIDADE, "--from-literal=ambiente=staging")
     medida.relatorio["sem a identidade do cluster"] = sem_identidade
+    # A entrada que a instalacao escreve (KAM-271), com um nome que nao existe: o guiao le dela
+    # o endereco publico do Chatwoot.
+    aplicar.Cluster.aplicar(cluster, [gerar.espaco(), {
+        "apiVersion": "networking.k8s.io/v1", "kind": "Ingress",
+        "metadata": {"name": "entrada", "namespace": gerar.ESPACO},
+        "spec": {"rules": [{"host": "kamba-staging.invalid"}]},
+    }])
+    medida.relatorio["segredos no no"] = segredos_no_no()
     aplicar.Cluster.aplicar(cluster, [gerar.espaco()])
     for passo in (
         medida.esquema, lambda: medida.passo_que_falha(estragado), medida.duas_vezes, medida.endurecimento,
