@@ -1,0 +1,32 @@
+# Tabela de precos de `staging` — KAM-275, linha (j) do ADR-L013.
+#
+# A mesma forma do `llm/precos.yaml` (o `kamba_agr.llm.precos` le as duas), e
+# as mesmas regras: USD por 1M de tokens, e o `estado` e o da evidencia. So as
+# linhas do fornecedor de `staging`: um modelo sem linha da `custo_usd` nulo e
+# conta na `agr_llm_sem_preco_total`, e e isso que se quer ver se o modelo
+# escolhido nao estiver aqui.
+#
+# **Nao e o `llm/precos.yaml` de `prod`**, que o AGR traz na imagem: o de
+# `staging` chega pela `KAMBA_LLM_DIR` montada, com o `aliases.yaml` ao lado.
+
+version: 1
+
+# A data em que as linhas foram lidas da fonte (o `E4` §3, consultado a
+# 2026-10-08, e a tabela da Anthropic de 2026-11-03, que da os mesmos valores).
+lido_em: "2026-10-08"
+
+precos:
+  - fornecedor: anthropic
+    modelo: claude-haiku-5-5
+    entrada: "0.10"
+    cache: "0.01"
+    saida: "0.50"
+    estado: CONFIRMADO
+    fonte: "E4 §3.1 (prompts <= 100k; acima disso 0,50 / 0,05 / 2,50)"
+  - fornecedor: anthropic
+    modelo: claude-sonnet-5-5
+    entrada: "2.00"
+    cache: "0.10"
+    saida: "10.00"
+    estado: CONFIRMADO
+    fonte: "E4 §3.1"

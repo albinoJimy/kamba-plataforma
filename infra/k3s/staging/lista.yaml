@@ -20,10 +20,10 @@ por_ligar:
     razao: O mesmo do `chatwoot`; sem conta nem caixa de entrada, não tem trabalho.
   - nome: litellm
     razao: >-
-      A lista de saídas do ambiente ainda não tem o FQDN de um fornecedor, e as chaves e o único fornecedor são do
-      KAM-275. Arranca e não responde a um modelo.
+      O fornecedor está na lista de saídas (KAM-275), mas a chave dele põe-na o fundador no cofre. Arranca e não
+      responde a um modelo enquanto ela não estiver lá.
   - nome: agr
-    razao: Arranca e responde à sonda; sem fornecedor de LLM e sem chaves virtuais, o turno degrada (KAM-275).
+    razao: Arranca e responde à sonda; sem a chave do fornecedor e sem a chave virtual do screening, o screening degrada (KAM-275).
   - nome: worker-canal-entrada
     razao: Arranca; o número de teste e a credencial do canal são do KAM-276, e a *media* da Meta fica fora (linha (i) do ADR-L013).
   - nome: worker-canal-consumidor

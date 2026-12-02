@@ -42,6 +42,10 @@
 # 7. **Sem limite de *swap*, e as metricas 15 dias em vez de 31**: e a linha (v) do
 #    `docs/adr/ADR-L013-ambiente-de-validacao.md`, e nos manifestos fica o valor de
 #    `prod` (KAM-272).
+# 8. **O LLM tem ficheiros proprios** (`llm/staging/`, linha (j) do ADR-L013,
+#    KAM-275): o AGR le os aliases e os precos de la pela `KAMBA_LLM_DIR`, o
+#    LiteLLM monta o gerado de la, e pede a chave de **um** fornecedor. O compose de
+#    `prod` nao os monta (`tools/compose_prod/tests/test_llm_staging.py`).
 #
 # O PASSO DA BASE E O DO ARMAZENAMENTO, ANTES DE LEVANTAR TUDO
 #
@@ -594,6 +598,21 @@ services:
       # Fecha, e nao abre (`services/agr/src/kamba_agr/llm/cofre_das_chaves.py`).
       KAMBA_SECRET_DOPPLER_LLM_CHAVES_LEITURA: ${KAMBA_SECRET_DOPPLER_LLM_CHAVES_LEITURA:-}
       KAMBA_LLM_CHAVES_PROJECTO: ${KAMBA_LLM_CHAVES_PROJECTO:-kamba-llm-chaves}
+      # KAM-275 (linha (j) do ADR-L013). Os aliases e os precos de `staging`, e nao
+      # os de `prod` que a imagem traz: a mesma imagem, com a pasta montada por
+      # cima. O LiteLLM abaixo monta o gerado da mesma pasta, e os dois sobem
+      # juntos (divida 120).
+      KAMBA_LLM_DIR: /etc/kamba/llm
+      # KAM-275 liga a excepcao do destino do KAM-274 (linha (h) do ADR-L013, forma
+      # A; `infra/ENVIRONMENTS.md` §5.2): a marca de dados ficticios e o fornecedor
+      # do `llm/staging/aliases.yaml` (um ensaio confere que e o mesmo). Sozinhas
+      # nao abrem nada: falta a linha `pendente` da loja, que o comando escreve. Em
+      # `prod` o AGR recusa arrancar com qualquer das duas, e o compose de `prod`
+      # nao as nomeia (`tools/compose_prod/tests/test_llm_staging.py`).
+      KAMBA_DADOS_DA_LOJA: ficticios
+      KAMBA_VALIDACAO_DESTINO_LLM: anthropic
+    volumes:
+      - ../../llm/staging:/etc/kamba/llm:ro
     deploy:
       replicas: 2
     networks:
@@ -1133,7 +1152,9 @@ services:
     tmpfs:
       - /tmp:size=64m,mode=1777
     volumes:
-      - ../../llm/litellm.config.yaml:/etc/litellm/config.yaml:ro
+      # KAM-275: o gerado de `staging` (`llm/staging/`), com um so fornecedor e os
+      # modelos de `staging`. O de `prod` nao se monta aqui.
+      - ../../llm/staging/litellm.config.yaml:/etc/litellm/config.yaml:ro
     command:
       - "--config"
       - "/etc/litellm/config.yaml"
@@ -1144,18 +1165,20 @@ services:
     environment:
       <<: *saida
       # Chave propria e *budget* baixo em *staging* (doc 09 §6).
-      # **Os nomes sao os que o `llm/litellm.config.yaml` **gerado** le**, e nao
-      # os do `docker-compose.llm.yml`: aquele ficheiro define
+      # **Os nomes sao os que o `llm/staging/litellm.config.yaml` **gerado** le**, e
+      # nao os do `docker-compose.llm.yml`: aquele ficheiro define
       # `LITELLM_MASTER_KEY` e `LLM_KEY_P1..P3`, que o config gerado **nao**
       # procura. Medido a 2026-11-03: com aqueles nomes o proxy recusa arrancar
       # com `UnsafeMasterKeyError: no master key is set` e fica a 100% de CPU em
-      # ciclo de reinicio. Os quatro nomes certos saem de
-      # `grep -o 'os.environ/[A-Z_]*' llm/litellm.config.yaml` e estao no
+      # ciclo de reinicio. Os nomes certos saem de
+      # `grep -o 'os.environ/[A-Za-z_]*' llm/staging/litellm.config.yaml` e estao no
       # runbook `docs/runbooks/rotacao-de-chaves-de-llm.md`.
       KAMBA_SECRET_LITELLM_MASTER_KEY: ${KAMBA_SECRET_LITELLM_MASTER_KEY:?do cofre (KAM-010), projecto staging}
+      # **Uma chave so** (KAM-275): a do fornecedor que o `llm/staging/aliases.yaml`
+      # nomeia, e o gerador recusa um segundo. Sem chave inventada para os outros
+      # dois; um ensaio (`tools/compose_prod/tests/test_llm_staging.py`) confronta
+      # esta lista com os fornecedores daquele ficheiro.
       KAMBA_SECRET_LLM_PROVIDER_KEY__anthropic: ${KAMBA_SECRET_LLM_PROVIDER_KEY__anthropic:?do cofre (KAM-010), projecto staging}
-      KAMBA_SECRET_LLM_PROVIDER_KEY__openai: ${KAMBA_SECRET_LLM_PROVIDER_KEY__openai:?do cofre (KAM-010), projecto staging}
-      KAMBA_SECRET_LLM_PROVIDER_KEY__google: ${KAMBA_SECRET_LLM_PROVIDER_KEY__google:?do cofre (KAM-010), projecto staging}
       LITELLM_LOCAL_MODEL_COST_MAP: "True"
       # A base das chaves virtuais (KAM-247, decisao do fundador de 2026-11-23,
       # opcao A1), como em `prod`: a `kamba_litellm` no cluster `postgres`, com o

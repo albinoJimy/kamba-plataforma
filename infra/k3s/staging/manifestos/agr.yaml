@@ -58,12 +58,18 @@ items:
                   value: "http://proxy-saida:3128"
                 - name: "HTTP_PROXY"
                   value: "http://proxy-saida:3128"
+                - name: "KAMBA_DADOS_DA_LOJA"
+                  value: "ficticios"
                 - name: "KAMBA_DB_HOST"
                   value: "postgres"
                 - name: "KAMBA_DB_PORT"
                   value: "5432"
                 - name: "KAMBA_ENV"
                   value: "staging"
+                - name: "KAMBA_LLM_DIR"
+                  value: "/etc/kamba/llm"
+                - name: "KAMBA_VALIDACAO_DESTINO_LLM"
+                  value: "anthropic"
                 - name: "NO_PROXY"
                   value: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,com,chatwoot,onboarding-web,worker-canal,prometheus,proxy-tls,langfuse,.internal"
                 - name: "PORT"
@@ -98,6 +104,9 @@ items:
               volumeMounts:
                 - mountPath: "/tmp"
                   name: "memoria-0"
+                - mountPath: "/etc/kamba/llm"
+                  name: "ficheiros-0"
+                  readOnly: true
                 - mountPath: "/run/kamba"
                   name: "segredos"
                   readOnly: true
@@ -116,6 +125,18 @@ items:
                 medium: "Memory"
                 sizeLimit: "64Mi"
               name: "memoria-0"
+            - configMap:
+                items:
+                  - key: "0-aliases.lock"
+                    path: "aliases.lock"
+                  - key: "0-aliases.yaml"
+                    path: "aliases.yaml"
+                  - key: "0-litellm.config.yaml"
+                    path: "litellm.config.yaml"
+                  - key: "0-precos.yaml"
+                    path: "precos.yaml"
+                name: "agr-ficheiros"
+              name: "ficheiros-0"
             - name: "segredos"
               projected:
                 defaultMode: 288
