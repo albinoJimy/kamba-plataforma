@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.54 |
+| Versão | 1.55 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -4174,16 +4174,16 @@ Que um comando de operação deixe em `staging` uma loja fictícia com canal, cr
 
 ### Critérios de Aceitação
 
-- [ ] **A semente de `dev` não muda de âmbito:** o comando novo é outro, ou uma opção que a semente de `dev` não aceita. As recusas do KAM-266 continuam a passar na suite, sem edição.
-- [ ] **O comando recusa `prod` e `dev`** antes de abrir ligação, e nomeia o ambiente. Há ensaio de cada um.
-- [ ] **Sem a decisão (a) e (b) do KAM-270, o comando não corre:** recusa e diz o que falta. As atestações da loja fora de `dev` são as que o fundador aprovou, e cada uma fica marcada com a origem.
+- [x] **A semente de `dev` não muda de âmbito:** o comando novo é outro, ou uma opção que a semente de `dev` não aceita. As recusas do KAM-266 continuam a passar na suite, sem edição.
+- [x] **O comando recusa `prod` e `dev`** antes de abrir ligação, e nomeia o ambiente. Há ensaio de cada um.
+- [x] **Sem a decisão (a) e (b) do KAM-270, o comando não corre:** recusa e diz o que falta. As atestações da loja fora de `dev` são as que o fundador aprovou, e cada uma fica marcada com a origem.
 - [ ] **Tudo o que o KAM-266 mediu como necessário fica semeado, e o comando é idempotente:** o *tenant* em `ativo` pelo caminho do produto, o canal, o *entitlement*, o nível de confiança com K1, a chave de pesquisa, os limites e a oferta com quantidade. O índice enche-se pelo caminho real. Duas corridas deixam as mesmas contagens e os mesmos identificadores.
-- [ ] **Só ofertas sem confirmação do dono** se publicam, a não ser que o KAM-277 decida que a primeira onda a inclui.
+- [x] **Só ofertas sem confirmação do dono** se publicam, a não ser que o KAM-277 decida que a primeira onda a inclui.
 - [ ] **A credencial cifra-se** com a KEK do ambiente, e a chave chega ao consumidor por uma variável com a instância fixa, escrita no *compose* ou no manifesto de `staging`. Um ensaio prova que o `clienteDaGraphPorCanal` a abre, e o *token* nunca fica na saída do comando, no registo nem num ficheiro versionado.
 - [ ] **O passo da Meta é humano e está escrito por extenso, sem identificadores:** apontar o *webhook* ao domínio, subscrever `messages`, e registar os telemóveis de quem testa na app. O *challenge* responde, um POST assinado com o segredo da app é aceite, e um com outro segredo é recusado. Sem app entregue, este critério fica por marcar.
 - [ ] **Uma mensagem de um telemóvel registado** chega ao GWY, ao AGR e tem resposta no mesmo telemóvel, com o tempo medido. Como o BSUID de um telemóvel real se resolve em contacto é **NÃO VERIFICADO** e mede-se aqui. Sem app, fica por marcar.
 - [ ] **Dados pessoais:** o telefone de quem testa não aparece em ficheiro versionado, na evidência, no nome de um recurso nem num registo de aplicação. A evidência leva contagens e identificadores internos. O comando diz no fim quantas linhas guardou, e um comando de limpeza apaga-as.
-- [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
+- [x] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
 
 ### Detalhes Técnicos
 
@@ -4208,8 +4208,45 @@ Que um comando de operação deixe em `staging` uma loja fictícia com canal, cr
 ### Definition of Done
 
 - [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Verificação dos Critérios de Aceitação
+
+Medido a 2026-12-02 sobre a `790417e3`, na máquina de desenvolvimento: os ensaios sem base contra um cluster falso, e
+os da base num PostgreSQL descartável do *gate* 8. **Nada correu no nó**: as chaves da Meta e da Anthropic não existem,
+e as acções no servidor pedem autorização. O comando é o `../db/loja_staging.py`; os ensaios são o
+`../db/tests/test_loja_staging.py`; a medição está em `../docs/evidencia/KAM-276.md`.
+
+| # | Critério | Estado | Evidência |
+|---|---|---|---|
+| 1 | A semente de `dev` não muda de âmbito | **satisfeito** | Comando novo; o `git diff` da `publico/main` para o `../db/semente_dev.py` e o ensaio dele sai vazio, e os 21 ensaios dele passam na mesma corrida (56, OK) |
+| 2 | Recusa `prod` e `dev` antes de abrir ligação, e nomeia o ambiente | **satisfeito** | `TestTravas`: um ensaio por ambiente e por trava, zero pedidos ao cluster na primeira, só a pergunta do ambiente na segunda, e nenhum `ligar` dentro. Mutação: sem a primeira trava, 14 falhas; sem a segunda, 3; sem a de dentro, 16 |
+| 3 | Sem as decisões (a) e (b), não corre; atestações aprovadas e marcadas | **satisfeito** | As duas estão decididas (`../docs/adr/ADR-L013-ambiente-de-validacao.md` §4.1: (a) B, (b) A). Sem a marca da (b4), recusa e nomeia a variável. As atestações levam o actor e a evidência da linha (a), e a única de origem humana é a da categoria, do fundador (`test_as_atestacoes_vao_marcadas_e_so_a_categoria_e_humana`) |
+| 4 | Tudo semeado, idempotente, índice pelo caminho real | **parcial** | A base: duas corridas deixam as mesmas linhas, com o `ctid` (`test_duas_corridas_deixam_as_mesmas_linhas`), e o stock só se declara ou sobe. **Por medir:** a oferta publicada e o índice, que pedem o *screening* real e o modelo; sem chave o produto fica `condicional` e o comando pára, como deve. Credor: as chaves do fundador (Anthropic) e a corrida no nó |
+| 5 | Só ofertas sem confirmação do dono | **satisfeito** | As três ofertas são `garantido`; a confirmação do dono nasce só do `stock_modo` `confirmar_dono` (`../services/com/src/orders/cart.ts`), e o comando recusa uma oferta com outro modo |
+| 6 | A credencial cifra-se, chega ao consumidor, e o *token* não sai | **parcial** | A variável com a instância fixa está no *compose* de `staging` e não no de `prod`; o *token* não aparece no `stdout`, no `stderr`, no `Job` nem no ficheiro, só no `Secret` transitório, que se apaga (`TestCredencial`). **Por medir:** a abertura pelo `clienteDaGraphPorCanal` **no cluster** (`verificar`). Credor: a corrida no nó, e as chaves do fundador (Meta) para o *token* verdadeiro |
+| 7 | O passo da Meta, escrito e medido | **parcial** | Escrito por extenso e sem identificadores na evidência, §5. O *challenge* e os dois POST ficam por medir. Credor: chaves do fundador (Meta) |
+| 8 | Uma mensagem de um telemóvel registado | **não satisfeito** | Sem app. Credor: chaves do fundador (Meta) |
+| 9 | Dados pessoais, contagens e limpeza | **parcial** | O comando não recebe telefone nenhum, e a saída leva identificadores internos e contagens (`linhas_guardadas`). A limpeza destrói os volumes da base, da fila e do armazenamento, e recusa com uma referência pagável (`TestLimpar`, `test_pagaveis_conta_o_prazo_e_a_folga`). **Por medir:** a destruição no nó |
+| 10 | Nada muda em `prod` | **satisfeito** | O comando do critério sai vazio |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência |
+|---|---|---|---|
+| 1 | Critérios satisfeitos | **parcial** | Cinco de dez; os cinco que faltam pedem o nó ou as chaves |
+| 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | `scan_secrets staged` limpo, e leitura do `git diff` |
+| 3 | Nenhum domínio, endereço nem identificador | **satisfeito** | Leitura do `git diff`: os identificadores da Meta chegam pelos valores e não se imprimem; os dos ensaios são fictícios, da série do ticket |
+
+#### Decisões
+
+- **Deste ticket, reversíveis:** o comando corre no cluster por `Job`s, com o código em `python -c`, porque a imagem
+  pode ser anterior; o *token* entra pela entrada; o `limpar` é a destruição dos volumes da linha (b3), porque
+  nenhuma linha da loja se apaga pelos papéis do produto (três tabelas só de acréscimo, e nenhum `DELETE` nas outras);
+  a folga da referência é de 2 h, *proposta*; a loja não tem conta de pagamento nem confirmador, que são do KAM-278.
+- **Para a coordenação:** a ordem da linha (q) — a conta antes da activação — pede que o KAM-278 a acrescente a este
+  comando antes do `activar`, e que a loja nasça depois de um `limpar` (evidência, §7).
 
 ### Handoff para Claude Code
 
@@ -4662,3 +4699,4 @@ Testes: a aplicação duas vezes, a saúde, as saídas e a entrada.
 | 1.52 | Dezembro 2026 | **KAM-277 (EPIC-05):** os blocos do KAM-276 e do KAM-281 ganham o que o fundador decidiu a 2026-12-01 e os achados que lhes cabem (o tecto manual e o `payment.failed` sem consumidor). O **KAM-280** deixa de agendar a expiração das reservas e fica com o prazo do dono, por decisão do fundador da mesma data. Nenhuma caixa muda. | Equipa KAMBÁ |
 | 1.53 | Dezembro 2026 | **KAM-285, KAM-293** acrescentados, por decisão do fundador a 2026-12-01 (respostas no chat da coordenação), e não entregues no mesmo PR. O `Bloqueia` do KAM-076 ganha KAM-285, KAM-293. O `Bloqueia` do KAM-260 ganha KAM-293. As `Dependências` do KAM-078 ganham KAM-293 (decisão reversível da coordenação: antes de `prod`). Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.54 | Dezembro 2026 | **KAM-272 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **14 caixas, 12 marcadas**; a pilha inteira num cluster fica por medir, com credor no **KAM-294**, acrescentado no mesmo PR por decisão reversível da coordenação de 2026-12-02 (depende do KAM-271 e do KAM-272, com o `Bloqueia` recíproco; o KAM-281 passa a depender dele). Os manifestos da pilha de `staging` geram-se do *compose* (`../tools/k3s_staging/`), conferem-se contra ele e aplicam-se por um comando que recusa outro ambiente e prepara a base pelos passos do `../db/preparar_staging.py`. Medido num k3s local (`../docs/evidencia/KAM-272.md`). | Equipa KAMBÁ |
+| 1.55 | Dezembro 2026 | **KAM-276 entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **10 caixas, 5 marcadas**, e as cinco que faltam pedem o nó ou as chaves do fundador. A loja de `staging` nasce pelo `../db/loja_staging.py`, que recusa `prod` e `dev` com duas travas independentes, passa os produtos pelo *screening* real e só declara ou sobe o stock; o *compose* de `staging` passa ao consumidor a credencial com a instância fixa. Medido sem o nó (`../docs/evidencia/KAM-276.md`). Nada muda em `prod`. | Equipa KAMBÁ |
