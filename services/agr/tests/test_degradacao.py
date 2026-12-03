@@ -706,9 +706,10 @@ class TestContratoDoSubGrafo(unittest.TestCase):
     def test_o_semver_do_grafo_subiu_no_minor(self) -> None:
         """Um nó entrou: sobe no *minor*. É a metade do eval-gate que se entrega.
 
-        O KAM-220 acrescentou o `quote_request` e subiu-o outra vez, a 1.3.0.
+        O KAM-220 acrescentou o `quote_request` e subiu-o outra vez, a 1.3.0. O
+        KAM-290 mudou dois nos sem acrescentar nenhum, e subiu so a *correccao*.
         """
-        self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.3.0")
+        self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.3.1")
 
     def test_o_grafo_compilado_tem_as_arestas_novas(self) -> None:
         grafo, _, _, _, _ = montar()
