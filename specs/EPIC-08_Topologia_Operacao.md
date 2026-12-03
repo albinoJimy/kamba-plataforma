@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.55 |
+| Versão | 1.58 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -3864,15 +3864,15 @@ Que um k3s de vários nós se instale e se reinstale por um procedimento version
 
 ### Critérios de Aceitação
 
-- [ ] **A instalação é um procedimento versionado** e repetível: aplicado duas vezes, a segunda corrida não muda nada. Sem Ansible nem Terraform, pelo ADR-L007; a versão do k3s e de cada componente fica por *digest* ou soma de verificação.
-- [ ] **Ensaia-se sem os servidores**, em contentores ou máquinas virtuais locais, com três nós, e o comando e a saída ficam registados. Um nó que se desliga e volta não perde os volumes dos outros.
-- [ ] **As imagens próprias vêm de um registo por *digest*.** Que registo é, e se é privado, vai à coordenação com opções. Um comando constrói as imagens, envia-as e escreve os *digests* onde os manifestos os lêem, e repetido sobre a mesma árvore dá os mesmos. Ligá-lo ao CI é decisão do fundador. Nenhuma credencial do registo fica versionada.
-- [ ] **A entrada termina TLS com um certificado que uma cadeia pública valida**, no domínio que o fundador der. `openssl s_client -verify_return_error` sai com 0, e o comando fica registado. Sem domínio, este critério fica por marcar.
-- [ ] **Os volumes persistem:** um Pod do Postgres recriado noutro momento encontra os dados, e o ensaio prova-o. Não há promessa de alta disponibilidade da base.
-- [ ] **Administração fora da Internet:** a API do k3s e as consolas não têm porta pública. Um varrimento de portas a partir de fora só mostra as que o fundador aprovou; a lista não se versiona, e a saída arquivada fica redigida.
+- [x] **A instalação é um procedimento versionado** e repetível: aplicado duas vezes, a segunda corrida não muda nada. Sem Ansible nem Terraform, pelo ADR-L007; a versão do k3s e de cada componente fica por *digest* ou soma de verificação.
+- [x] **Ensaia-se sem os servidores**, em contentores ou máquinas virtuais locais, com três nós, e o comando e a saída ficam registados. Um nó que se desliga e volta não perde os volumes dos outros.
+- [x] **As imagens próprias vêm de um registo por *digest*.** Que registo é, e se é privado, vai à coordenação com opções. Um comando constrói as imagens, envia-as e escreve os *digests* onde os manifestos os lêem, e repetido sobre a mesma árvore dá os mesmos. Ligá-lo ao CI é decisão do fundador. Nenhuma credencial do registo fica versionada.
+- [x] **A entrada termina TLS com um certificado que uma cadeia pública valida**, no domínio que o fundador der. `openssl s_client -verify_return_error` sai com 0, e o comando fica registado. Sem domínio, este critério fica por marcar.
+- [x] **Os volumes persistem:** um Pod do Postgres recriado noutro momento encontra os dados, e o ensaio prova-o. Não há promessa de alta disponibilidade da base.
+- [x] **Administração fora da Internet:** a API do k3s e as consolas não têm porta pública. Um varrimento de portas a partir de fora só mostra as que o fundador aprovou; a lista não se versiona, e a saída arquivada fica redigida.
 - [ ] **A forma da máquina fica acertada:** o `../infra/envs/staging/env.yaml` e o `../infra/ENVIRONMENTS.md` dizem o que os servidores são, com o `env_lint` verde, ou o ticket devolve a diferença ao fundador. A decisão (d) do KAM-270 vem antes.
-- [ ] **A instalação e o comando das imagens recusam qualquer ambiente que não seja `staging`**, antes de tocar num nó ou no registo, e nomeiam o ambiente recusado. Há um ensaio por ambiente. Sem ele, as linhas (d), (g), (o), (p), (s) e (t) do ADR não entram. *(Decisão reversível da coordenação, pelo §4.2 do `../docs/adr/ADR-L013-ambiente-de-validacao.md`.)*
-- [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
+- [x] **A instalação e o comando das imagens recusam qualquer ambiente que não seja `staging`**, antes de tocar num nó ou no registo, e nomeiam o ambiente recusado. Há um ensaio por ambiente. Sem ele, as linhas (d), (g), (o), (p), (s) e (t) do ADR não entram. *(Decisão reversível da coordenação, pelo §4.2 do `../docs/adr/ADR-L013-ambiente-de-validacao.md`.)*
+- [x] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
 
 ### Detalhes Técnicos
 
@@ -3892,8 +3892,49 @@ Que um k3s de vários nós se instale e se reinstale por um procedimento version
 ### Definition of Done
 
 - [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Verificação dos Critérios de Aceitação
+
+Doze caixas (9 critérios e 3 linhas de DoD): **10 marcadas e 2 vazias**. Medido no ramo `feature/KAM-271-k3s`, integrado com a `ad4c00e9`, a 2026-12-02: em três nós descartáveis e num nó só, em Docker, e no **primeiro servidor do fundador**, reinstalado pelo procedimento como nó único (decisões do fundador de 2026-12-02: cgroup v2, nó único, TLS pelo cert-manager). O servidor, o domínio e o endereço não se escrevem aqui. A saída de cada passo está em `../docs/evidencia/KAM-271.md`; o ensaio é `../infra/k3s/instalacao/ensaio/ensaio.py`, e a suite `../tools/k3s_instalacao/tests` corre no *gate* 4.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | A instalação é um procedimento versionado e repetível | **satisfeito** | `../infra/k3s/instalacao/instalar.sh`, em *bash*, sem Ansible nem Terraform. A segunda corrida dá `mudancas=0` nos três nós, com os ficheiros, os processos e as regras iguais (anexo §2), no nó só (§7.1) e no primeiro servidor, depois de corrigida a CA que o OpenSSL 1.1.1 estragava (§9). O k3s e o arquivo das imagens dele vão por soma no `versoes.env`, conferida antes de escrever (`TestAOrdemDoGuiao`), e cada componente que corre vai por *digest* nos manifestos. Uma corrida interrompida acaba na seguinte | — |
+| 2 | Ensaia-se sem os servidores, com três nós; um nó que cai não perde os volumes dos outros | **satisfeito** | Três nós em contentores com systemd, comando e saída no anexo §2. Com o `kam271-b` desligado, os dados dos outros dois lêem-se; quando volta, estão os três (anexo §3). Um nó perdido reinstala-se pelo mesmo comando (§7). O ensaio desliga o `fsync` do etcd, e por isso não prova o disco | — |
+| 3 | As imagens próprias vêm de um registo por *digest*, por um comando que dá os mesmos sobre a mesma árvore | **satisfeito** | O registo foi à coordenação com opções, e o fundador escolheu a B (próprio, num servidor, só na rede privada). O `python -m k3s_instalacao imagens` constrói as seis imagens do commit, envia-as e escreve `../infra/k3s/imagens.local.json`, que não se versiona; a segunda volta não envia nada e o ficheiro sai igual (anexo §4). O registo recusa quem não traga certificado de cliente; os certificados nascem no servidor. Não está ligado ao CI | — |
+| 4 | A entrada termina TLS com uma cadeia pública, no domínio do fundador | **satisfeito** | No primeiro servidor, com o nome que o fundador escolheu no domínio dele: o cert-manager emite por HTTP-01 pelo Traefik, com a conta ACME preservada, e de fora `openssl s_client -verify_return_error` sai com 0, emitido por Let's Encrypt, válido até 2 de Março de 2027 (anexo §9). Ensaiado antes com um servidor ACME local (§5) | — |
+| 5 | Os volumes persistem quando o Pod do Postgres é recriado | **satisfeito** | Um Postgres por nó, com PVC: o Pod recriado é outro e encontra os dados (anexo §3) | — |
+| 6 | A administração fica fora da Internet, provado por um varrimento de fora | **satisfeito** | As 65 535 portas TCP do primeiro servidor, a partir de uma máquina na Internet: só respondem as que o fundador aprovou, e a lista não se escreve aqui; a API, o etcd e o kubelet escutam lá e não respondem (anexo §9). Ensaiado antes com isca e controlo (§6) | — |
+| 7 | A forma da máquina fica acertada na matriz | **não satisfeito** | Chegou um servidor de 8 vCPU e 23 GiB, e não os três do piso. A linha (d) do ADR-L013 decidiu A quando os servidores chegarem; mudar a matriz (doc 09, `ENVIRONMENTS.md` e `env.yaml`) é do fundador, e a diferença vai-lhe pela coordenação. A matriz continua a dizer uma máquina de 4 vCPU e 16 GB, com o `env_lint` verde | Fundador |
+| 8 | A instalação e o comando das imagens recusam qualquer ambiente que não seja `staging` | **satisfeito** | Recusam pela opção, pela configuração e pela marca do servidor (a instalação) e pela opção e pela `KAMBA_ENV` (as imagens), antes de tocar no nó, no `git`, no `docker` ou no registo, e nomeiam o ambiente. Um ensaio por ambiente em `TestRecusa` (as duas suites) e num nó (anexo §1). Um servidor sem a marca recusa-se | — |
+| 9 | Nada muda em `prod` | **satisfeito** | O `git diff --name-only refs/remotes/publico/main` do critério sai vazio. `TestProdNaoUsaOK3s` confere que o *compose* de `prod` e os ficheiros que ele monta não nomeiam o k3s, com canário | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição registados | **parcial** | Oito dos nove, com as saídas no anexo; o 7 espera pelo fundador | Fundador |
+| 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | `python -m scan_secrets --root .. tree`: limpo. O *token*, a CA e os certificados nascem no servidor | — |
+| 3 | Nenhum domínio, endereço, nome de nó, porta exposta nem identificador; a saída arquivada redigida | **satisfeito** | A configuração de cada servidor fica fora do repositório (`no.env.exemplo` vazio), e a porta da entrada vem dela; `TestOQueSeVersiona` recusa endereços, chaves e portas nos manifestos. Os nomes do ensaio são os dos contentores dele, e o domínio do ensaio é da zona reservada `.test`. O anexo não leva endereços | — |
+
+#### O que a medição encontrou
+
+- **O k3s 1.37 traz dois componentes que a documentação dele não lista no `--disable` antigo**: o `gateway-api-crd`, que corre Helm, e o `runtimes`. A instalação desliga-os.
+- **O provisionador dos discos procura a conta de serviço pelo nome do manifesto de origem**, e com outro nome nenhum volume se criava. Tem ensaio.
+- **Com o etcd e o processador lentos, o k3s perde a liderança e reinicia-se.** A instalação espera por um arranque que falhe até ficar pronto, em vez de desistir.
+- **No primeiro servidor:** estava em cgroup v1, e o kubelet do Kubernetes 1.35 em diante não arranca assim (CHANGELOG-1.35, #134298); passou a cgroup v2 por decisão do fundador. E o OpenSSL 1.1.1 da Ubuntu 20.04 estragava a CA do registo, que o ensaio (OpenSSL 3) não mostrava.
+- **O Traefik sem permissão de ler os nós não monta rota nenhuma**: o desafio do cert-manager dava 404.
+- **A revisão adversarial levantou 21 achados**, corrigidos antes do ensaio: entre eles uma corrida interrompida que se dava por feita, regras de entrada que só se confirmavam pela tabela existir, e uma entrada com credencial do cluster.
+
+#### Decisões técnicas, reversíveis
+
+- **O Traefik e o `local-path` não são os que o k3s traz**: são manifestos próprios, com as imagens por *digest*. O `local-path` de origem usa o busybox, que é GPL-2.0 e a política nega. O Traefik lê `Ingress` e `Secret` só no `kamba-staging`, porque o HTTP-01 do cert-manager o pede (decisão do fundador).
+- **O cert-manager é o manifesto da versão, fixado por soma**, com as imagens trocadas pelos *digests* do `imagens-do-cert-manager.yaml`; uma imagem que ficasse por etiqueta recusa a instalação.
+- **Um nó só (`KAMBA_NOS=1`) sem rede privada**: a interface do cluster é a pública, e as regras fecham-na a tudo o que não esteja aprovado. **Com mais, etcd embebido nos três**, rede dos Pods cifrada por WireGuard, e os segredos do cluster cifrados em repouso.
+- **As regras de entrada fecham as interfaces públicas antes do DNAT**, para que uma porta de um Pod ou um `NodePort` caia na mesma regra. Fecham o que entra e não o que sai: a lista de saídas do cluster (linha (t)) não se impõe por elas.
+- **A etiqueta das imagens é o resumo da árvore do git**, e o registo é a memória: não se mediu que duas construções dêem o mesmo *digest*.
 
 ### Handoff para Claude Code
 
@@ -4218,14 +4259,18 @@ os da base num PostgreSQL descartável do *gate* 8. **Nada correu no nó**: as c
 e as acções no servidor pedem autorização. O comando é o `../db/loja_staging.py`; os ensaios são o
 `../db/tests/test_loja_staging.py`; a medição está em `../docs/evidencia/KAM-276.md`.
 
+A 2026-12-02, sobre a `eb64330e`, correu no nó de `staging` a parte que o utilizador autorizou: `semear --sem-activar`
+e `contar`, com identificadores da Meta **fictícios** por decisão do fundador. A loja lê agora os segredos da base do
+Secret do nó, pelo molde do KAM-294 (evidência, §9). Nenhuma caixa muda.
+
 | # | Critério | Estado | Evidência |
 |---|---|---|---|
 | 1 | A semente de `dev` não muda de âmbito | **satisfeito** | Comando novo; o `git diff` da `publico/main` para o `../db/semente_dev.py` e o ensaio dele sai vazio, e os 25 ensaios dele passam na mesma corrida (65, OK) |
 | 2 | Recusa `prod` e `dev` antes de abrir ligação, e nomeia o ambiente | **satisfeito** | `TestTravas`: um ensaio por ambiente e por trava, zero pedidos ao cluster na primeira, só a pergunta do ambiente na segunda, e nenhum `ligar` dentro; o passo de dentro recusa pelo ficheiro e fora de um Pod. Mutação: sem a primeira trava, 14 falhas; sem a segunda, 3; sem a de dentro, 25 |
 | 3 | Sem as decisões (a) e (b), não corre; atestações aprovadas e marcadas | **satisfeito** | As duas estão decididas (`../docs/adr/ADR-L013-ambiente-de-validacao.md` §4.1: (a) B, (b) A). Sem a marca da (b4), recusa e nomeia a variável. As atestações levam o actor e a evidência da linha (a), e a única de origem humana é a da categoria, do fundador (`test_as_atestacoes_vao_marcadas_e_so_a_categoria_e_humana`) |
-| 4 | Tudo semeado, idempotente, índice pelo caminho real | **parcial** | A base: duas corridas deixam as mesmas linhas, com o `ctid` (`test_duas_corridas_deixam_as_mesmas_linhas`), e o stock só se declara ou sobe; com `--sem-activar` a loja pára antes do `activar`, para a conta do KAM-278 nascer antes, sem sinal (linha (q)). **Por medir:** a oferta publicada e o índice, que pedem o *screening* real e o modelo; sem chave o produto fica `condicional` e o comando pára, como deve. Credor: as chaves do fundador (Anthropic) e a corrida no nó |
+| 4 | Tudo semeado, idempotente, índice pelo caminho real | **parcial** | A base: duas corridas deixam as mesmas linhas, com o `ctid` (`test_duas_corridas_deixam_as_mesmas_linhas`), e o stock só se declara ou sobe; com `--sem-activar` a loja pára antes do `activar`, para a conta do KAM-278 nascer antes, sem sinal (linha (q)). **No nó** (§9): `semear --sem-activar` duas vezes, com as mesmas 23 linhas e as mesmas contagens, e a `tenant_state_log` a zero. **Por medir:** a oferta publicada e o índice, que pedem o *screening* real e o modelo; sem chave o produto fica `condicional` e o comando pára, como deve. Credor: as chaves do fundador (Anthropic) e a corrida no nó |
 | 5 | Só ofertas sem confirmação do dono | **satisfeito** | As três ofertas são `garantido`; a confirmação do dono nasce só do `stock_modo` `confirmar_dono` (`../services/com/src/orders/cart.ts`), e o comando recusa uma oferta com outro modo |
-| 6 | A credencial cifra-se, chega ao consumidor, e o *token* não sai | **parcial** | A variável com a instância fixa está no *compose* de `staging` e não no de `prod`; o *token* não aparece no `stdout`, no `stderr`, no `Job` nem no ficheiro, só no `Secret` transitório, que se apaga com o `Job` e o registo dele, e um passo que falha sai redigido; ruído em vez do *token* só por extenso (`TestCredencial`). **Por medir:** a abertura pelo `clienteDaGraphPorCanal` **no cluster** (`verificar`). Credor: a corrida no nó, e as chaves do fundador (Meta) para o *token* verdadeiro |
+| 6 | A credencial cifra-se, chega ao consumidor, e o *token* não sai | **parcial** | A variável com a instância fixa está no *compose* de `staging` e não no de `prod`; o *token* não aparece no `stdout`, no `stderr`, no `Job` nem no ficheiro, só no `Secret` transitório, que se apaga com o `Job` e o registo dele, e um passo que falha sai redigido; ruído em vez do *token* só por extenso (`TestCredencial`). **Por medir:** a abertura pelo `clienteDaGraphPorCanal` **no cluster** (`verificar`). Credor: a corrida no nó, e as chaves do fundador (Meta) para o *token* verdadeiro. **Achado** (§9.3): depois do KAM-294, a `credencial` não tem a KEK nesta máquina, e o *token* passa a entrar pelo comando `segredos` do nó. Credor: esse comando, com o *token* real da Meta |
 | 7 | O passo da Meta, escrito e medido | **parcial** | Escrito por extenso e sem identificadores na evidência, §5. O *challenge* e os dois POST ficam por medir. Credor: chaves do fundador (Meta) |
 | 8 | Uma mensagem de um telemóvel registado | **não satisfeito** | Sem app. Credor: chaves do fundador (Meta) |
 | 9 | Dados pessoais, contagens e limpeza | **parcial** | O comando não recebe telefone nenhum, e a saída leva identificadores internos e contagens (`linhas_guardadas`). A limpeza destrói os volumes da base, da fila e do armazenamento, e recusa com uma referência pagável (`TestLimpar`, `test_pagaveis_conta_o_prazo_e_a_folga`). **Por medir:** a destruição no nó |
@@ -4571,13 +4616,13 @@ Que a pilha inteira de `staging` corra no primeiro nó, aplicada pelo comando ve
 
 ### Critérios de Aceitação
 
-- [ ] **Aplicada pelo comando versionado**, `python -m k3s_staging aplicar`, com os segredos do cofre e as imagens do registo do KAM-271 por *digest*; nenhum objecto escrito à mão além do que a instalação escreve. O comando, o código de saída e a cabeça do repositório ficam registados.
+- [x] **Aplicada pelo comando versionado**, `python -m k3s_staging aplicar`, com os segredos do cofre e as imagens do registo do KAM-271 por *digest*; nenhum objecto escrito à mão além do que a instalação escreve. O comando, o código de saída e a cabeça do repositório ficam registados.
 - [ ] **A pilha fica saudável:** os 26 Pods prontos, **zero reinícios ao fim de 10 minutos**, e a sonda de cada serviço a responder, com os comandos registados.
-- [ ] **Uma segunda aplicação não muda nada**, medido pela hora da última escrita do comando em cada objecto, como no anexo do KAM-272 (§3.1).
-- [ ] **As saídas medem-se de dentro de dois Pods**, um com destinos e outro sem, como no KAM-272, agora num nó com Internet verdadeira.
-- [ ] **A entrada chega à borda:** um pedido pelo nome público, com TLS, chega ao `proxy-tls` e a uma rota de um serviço; quem responde mede-se como no KAM-273.
-- [ ] **O que não arranca diz-se**, com a causa e o ticket que a fecha; nenhum serviço é substituído por um simulador.
-- [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio.
+- [x] **Uma segunda aplicação não muda nada**, medido pela hora da última escrita do comando em cada objecto, como no anexo do KAM-272 (§3.1).
+- [x] **As saídas medem-se de dentro de dois Pods**, um com destinos e outro sem, como no KAM-272, agora num nó com Internet verdadeira.
+- [x] **A entrada chega à borda:** um pedido pelo nome público, com TLS, chega ao `proxy-tls` e a uma rota de um serviço; quem responde mede-se como no KAM-273.
+- [x] **O que não arranca diz-se**, com a causa e o ticket que a fecha; nenhum serviço é substituído por um simulador.
+- [x] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio.
 
 ### Detalhes Técnicos
 
@@ -4596,8 +4641,51 @@ Que a pilha inteira de `staging` corra no primeiro nó, aplicada pelo comando ve
 ### Definition of Done
 
 - [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Verificação dos Critérios de Aceitação
+
+Dez caixas (7 critérios e 3 linhas de DoD): **oito marcadas**. Medido no primeiro nó real (k3s v1.37.2, um só nó) a
+2026-12-02, com o ramo `feature/KAM-294-pilha-no-no` sobre a `a9871831`, por autorização do utilizador nesta sessão;
+depois da correcção da revisão adversarial, os valores rodaram e a pilha foi aplicada de raiz na `47caacb7`, com a `main`
+em `790417e3`. Os números abaixo são dessa instalação.
+O endereço, o nome público e o acesso não se escrevem; as saídas estão em `../docs/evidencia/KAM-294.md`, com códigos, nomes e contagens.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Aplicada pelo comando versionado | **satisfeito** | `segredos` (40 chaves, 35 geradas no nó, versão 1; a segunda corrida não gera nenhuma) e `aplicar`, de raiz: os cinco passos (as 93 migrações), a marca e os 26 serviços aplicados. O `aplicar` sai com **1** porque o `gwy` não fica pronto (critério 2). Nada escrito à mão além da instalação do KAM-271. Anexo §1 e §2 | — |
+| 2 | A pilha fica saudável | **parcial** | **29 dos 32** contentores prontos e **0 reinícios** em três amostras, a última 26 minutos depois de os Pods nascerem. Os três de fora são os do `gwy` (2) e do `litellm`, cada um a dizer no arranque a chave que lhe falta. Anexo §3 | chaves do fundador |
+| 3 | Uma segunda aplicação não muda nada | **satisfeito, pela leitura da coordenação** | Duas corridas seguidas: dos 134 objectos (sem Secrets) muda **só** a `base-preparada`, e nenhum Pod é substituído. A `base-preparada` é a marca do próprio protocolo: apaga-se antes do primeiro passo e volta depois do último, de propósito (achado da revisão adversarial do KAM-272); o estado final é igual. **Leitura rotulada**, decisão reversível da coordenação de 2026-12-02, no precedente do KAM-264: essa marca não conta como mudança. Anexo §4 | — |
+| 4 | As saídas, de dentro de dois Pods | **satisfeito** | Do `agr` (com destinos): o proxy deixa a Graph, o Doppler e o fornecedor de LLM (que o KAM-275 juntou) e dá 403 ao resto; a ligação directa é recusada. Do `idx` (sem destinos): nem chega ao proxy. Anexo §5 | — |
+| 5 | A entrada chega à borda | **satisfeito** | `openssl s_client -verify_return_error` sai com 0 (Let's Encrypt). Pelo nome público: o `onboarding-web` responde 403 e 401, o Chatwoot 302, e o `/healthz` dá 502 por o `gwy` estar em baixo. As formas recusadas dão 404. Anexo §6 | — |
+| 6 | O que não arranca diz-se | **satisfeito** | O `gwy` e o `litellm`, com a variável e o ticket. Nenhum simulador | — |
+| 7 | Nada muda em `prod` | **satisfeito** | O `git diff --name-only` do critério sai vazio | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **parcial** | Seis dos sete; o 2 espera as chaves | chaves do fundador |
+| 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | Os valores nascem no nó, e o guião imprime só nomes e contagens; os moldes versionados não levam valores (`TestClassificacao`, `TestGuiao`). De fora do nó só se lê o ConfigMap dos nomes: a revisão adversarial encontrou duas leituras que traziam o Secret inteiro à memória do `kubectl` local, corrigidas, e o `Falso` reprova qualquer pedido de Secret. Anexo §7 | — |
+| 3 | Nenhum domínio, endereço, nó, porta exposta nem identificador | **satisfeito** | O destino do `ssh`, o país e o *commit* passam no comando e não se versionam; o anexo diz de quem é cada coisa em vez de a nomear | — |
+
+#### Decisões técnicas, reversíveis
+
+- **Da coordenação, 2026-12-02:** os segredos internos geram-se no nó, e os de terceiros ficam vazios até o
+  fundador os dar; o país do armazenamento é `ZZ` até se saber; e a `base-preparada` não conta como mudança no
+  critério 3 (leitura rotulada, como no KAM-264).
+- **Um Secret só, e um molde por serviço** no lugar de um Secret por serviço: os manifestos dizem por nome que chaves
+  cada serviço lê, e o `lint` confere-as contra o molde.
+- **Cada passo espera pela base** num contentor de entrada (§7 do anexo).
+
+#### O que a medição encontrou
+
+- **A API recusa dois itens com o mesmo caminho**: o `bootstrap` pedia o `POSTGRES_PASSWORD` duas vezes.
+- **As regras de rede chegam a um Pod novo depois de ele arrancar**: um passo perdia a corrida para a base.
+- **O comando de imagens do KAM-271 falhava em Python 3.13**; corrigido no #305.
+- **Ler um Secret de fora traz os valores**, porque a API devolve o objecto inteiro: a confirmação e a medição
+  passaram a ler um ConfigMap só com os nomes e uma versão, que também reinicia os serviços quando um valor muda.
 
 ### Handoff para Claude Code
 
@@ -4706,3 +4794,6 @@ Testes: a aplicação duas vezes, a saúde, as saídas e a entrada.
 | 1.53 | Dezembro 2026 | **KAM-285, KAM-293** acrescentados, por decisão do fundador a 2026-12-01 (respostas no chat da coordenação), e não entregues no mesmo PR. O `Bloqueia` do KAM-076 ganha KAM-285, KAM-293. O `Bloqueia` do KAM-260 ganha KAM-293. As `Dependências` do KAM-078 ganham KAM-293 (decisão reversível da coordenação: antes de `prod`). Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.54 | Dezembro 2026 | **KAM-272 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **14 caixas, 12 marcadas**; a pilha inteira num cluster fica por medir, com credor no **KAM-294**, acrescentado no mesmo PR por decisão reversível da coordenação de 2026-12-02 (depende do KAM-271 e do KAM-272, com o `Bloqueia` recíproco; o KAM-281 passa a depender dele). Os manifestos da pilha de `staging` geram-se do *compose* (`../tools/k3s_staging/`), conferem-se contra ele e aplicam-se por um comando que recusa outro ambiente e prepara a base pelos passos do `../db/preparar_staging.py`. Medido num k3s local (`../docs/evidencia/KAM-272.md`). | Equipa KAMBÁ |
 | 1.55 | Dezembro 2026 | **KAM-276 entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **10 caixas, 5 marcadas**, e as cinco que faltam pedem o nó ou as chaves do fundador. A loja de `staging` nasce pelo `../db/loja_staging.py`, que recusa `prod` e `dev` com duas travas independentes, passa os produtos pelo *screening* real e só declara ou sobe o stock; o *compose* de `staging` passa ao consumidor a credencial com a instância fixa. Medido sem o nó (`../docs/evidencia/KAM-276.md`). Nada muda em `prod`. | Equipa KAMBÁ |
+| 1.56 | Dezembro 2026 | **KAM-271 entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **12 caixas, 10 marcadas e 2 vazias**. A instalação do k3s de `staging` ensaiou-se em três nós descartáveis e num nó só, e reinstalou o primeiro servidor do fundador como nó único, com o TLS pelo cert-manager validado por uma cadeia pública. A forma da máquina na matriz espera pelo fundador. A saída está em `../docs/evidencia/KAM-271.md`. | Equipa KAMBÁ |
+| 1.57 | Dezembro 2026 | **KAM-294 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **10 caixas, 8 marcadas**; a saúde espera as chaves de terceiros do fundador (os três contentores do `gwy` e do `litellm`), e a segunda aplicação conta pela leitura da coordenação: só muda a marca `base-preparada`, de propósito. A pilha de `staging` aplicada no primeiro nó real pelo comando versionado, com os segredos internos gerados no próprio nó (`../docs/evidencia/KAM-294.md`). | Equipa KAMBÁ |
+| 1.58 | Dezembro 2026 | **KAM-276, a primeira corrida no nó:** `semear --sem-activar` e `contar` no nó de `staging`, com identificadores da Meta fictícios por decisão do fundador, idempotente (23 linhas nas duas corridas). A loja passa a ler os segredos da base do Secret do nó, pelo molde do KAM-294; a `credencial` fica como achado, com credor no comando `segredos` do nó (`../docs/evidencia/KAM-276.md` §9). Nenhuma caixa muda. | Equipa KAMBÁ |

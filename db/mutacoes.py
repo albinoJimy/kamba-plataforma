@@ -390,6 +390,10 @@ REV_CANAL_DO_DONO = _revisao_por_glob("*_canal_do_dono.py")
 #: o numero (`0071`) e provisorio. O ensaio que a prova e o
 #: `db/tests_encomendas/test_entrega_presa.py`.
 REV_ENTREGA_PRESA = _revisao_por_glob("*_entrega_presa_ao_actor.py")
+#: KAM-279: a funcao do consumo que desce o stock (6B do KAM-277), pela razao da do
+#: Catalogo AI — o numero (`0094`) e provisorio. O ensaio que a prova e o
+#: `db/tests_encomendas/test_consumo_de_stock.py`.
+REV_CONSUMO_DE_STOCK = _revisao_por_glob("*_stock_consumir_reservas.py")
 AUDITORIA = "db/auditoria.py"
 #: KAM-009: a revisao do consumo de limites e a suite que a prova.
 REV7 = "db/migrations/versions/0007_ten_uso_e_limites.py"
@@ -6891,6 +6895,35 @@ MUTACOES = [
      "tests_encomendas"),
     # O KAM-050: o fim de uma disputa nao e entrega nova. O
     # `test_o_instante_e_o_papel_ficam_os_da_entrega` tem de morder.
+    # ------------------------------ KAM-279, o consumo que desce o stock (6B)
+    #
+    # Quatro, uma por barreira da funcao. Correm na suite `tests_encomendas`.
+    ("consumo de stock: a repeticao volta a descer", REV_CONSUMO_DE_STOCK,
+     "             WHERE tenant_id = v_tenant AND order_id = p_order_id AND estado = 'ativa'",
+     "             WHERE tenant_id = v_tenant AND order_id = p_order_id",
+     "tests_encomendas"),
+    # Sem o `estado = 'ativa'` a funcao tenta consumir as ja consumidas: o
+    # `stock_reserva_transicao` recusa com `KA009` e a repeticao deixa de ser um
+    # nao-evento. O `test_desce_a_quantidade_e_os_reservados_uma_vez` tem de morder.
+    ("consumo de stock: a quantidade deixa de descer", REV_CONSUMO_DE_STOCK,
+     "               SET stock_quantidade = stock_quantidade - v_reserva.qty,",
+     "               SET stock_quantidade = stock_quantidade,",
+     "tests_encomendas"),
+    # O 6B inteiro: o numero do dono fica como antes do KAM-279. O
+    # `test_desce_a_quantidade_e_os_reservados_uma_vez` tem de morder.
+    ("consumo de stock: a divergencia passa calada", REV_CONSUMO_DE_STOCK,
+     "            IF NOT FOUND THEN",
+     "            IF false THEN",
+     "tests_encomendas"),
+    # Com reservados abaixo da reserva, a funcao consumia sem descer nada. O
+    # `test_reservados_abaixo_da_reserva_levanta_e_nada_muda` tem de morder.
+    ("consumo de stock: o EXECUTE vai para todos", REV_CONSUMO_DE_STOCK,
+     'op.execute(f"REVOKE ALL ON FUNCTION {FUNCAO} FROM PUBLIC")',
+     "pass  # sem REVOKE",
+     "tests_encomendas"),
+    # A funcao nasce com `EXECUTE` para o `PUBLIC`: o lote, o PAY e a
+    # identidade passavam a descer stock. O `test_execute_so_do_kamba_app` tem de
+    # morder.
     # ------------------------------------------- KAM-053, o ledger de pagamentos
     #
     # Nove, e cada uma ataca **uma** barreira do ticket. A ordem e a do que custa

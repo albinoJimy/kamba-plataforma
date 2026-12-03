@@ -28,7 +28,7 @@ class TestOTodo(unittest.TestCase):
 
     def test_ha_o_que_conferir(self):
         """Um verde sobre nada nao prova nada."""
-        self.assertEqual(len(SERVICOS), 25)
+        self.assertEqual(len(SERVICOS), 26)
         self.assertEqual(set(lint.implantacoes(OBJECTOS)), set(SERVICOS) | {gerar.DNS})
         self.assertEqual(
             SAEM & set(SERVICOS),
@@ -162,10 +162,38 @@ class TestPropriedades(unittest.TestCase):
                 if len(contentor["volumeMounts"]) < antes:
                     self.exige(objectos, f"{nome}: nao e como no compose: {o_que}")
             if servico.com_lancador:
-                objectos, por_nome = mexido()
-                volumes = por_nome[nome]["spec"]["template"]["spec"]["volumes"]
-                segredos = next(v for v in volumes if v["name"] == "segredos")
-                segredos["projected"]["sources"][0]["secret"]["name"] = "outro-segredos"
+                self._canarios_do_segredo(nome)
+
+    def _canarios_do_segredo(self, nome: str) -> None:
+        """O molde, o Secret dos valores com as chaves que o molde le e mais nenhuma, e o lancador."""
+        def fontes(por_nome):
+            volumes = por_nome[nome]["spec"]["template"]["spec"]["volumes"]
+            return next(v for v in volumes if v["name"] == "segredos")["projected"]["sources"]
+
+        def itens(f):
+            return next(x["secret"]["items"] for x in f if "secret" in x)
+
+        def molde(objectos):
+            return next(o for o in objectos[f"{nome}.yaml"] if o["kind"] == "ConfigMap")["data"]
+
+        mutacoes = {
+            "outro molde": lambda o, f: f[0]["configMap"].update(name="outro-segredos"),
+            "sem lancador": lambda o, f: f.pop(),
+            "outro Secret": lambda o, f: next(x for x in f if "secret" in x)["secret"].update(name="outro"),
+            "uma chave a mais": lambda o, f: itens(f).append({"key": "X", "path": "valores/X"}),
+            "uma chave a menos": lambda o, f: itens(f).pop(),
+            "outro caminho": lambda o, f: itens(f)[0].update(path="outro/" + itens(f)[0]["key"]),
+            "o molde le outra": lambda o, f: molde(o).update(
+                {"segredos.env": molde(o)["segredos.env"] + "IFS= read -r Y < /run/kamba/valores/Y || :\n"}
+            ),
+            "sem o molde": lambda o, f: o[f"{nome}.yaml"].remove(
+                next(x for x in o[f"{nome}.yaml"] if x["kind"] == "ConfigMap")
+            ),
+        }
+        for o_que, mudar in mutacoes.items():
+            objectos, por_nome = mexido()
+            mudar(objectos, fontes(por_nome))
+            with self.subTest(nome, segredo=o_que):
                 self.exige(objectos, f"{nome}: nao e como no compose: o segredo por ficheiro")
 
     def test_canario_de_um_compose_menos_endurecido(self):

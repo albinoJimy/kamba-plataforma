@@ -236,15 +236,10 @@ export async function reserveStock(
  *
  * **Não devolve stock**, e é a diferença inteira face ao `releaseReservation`:
  * uma reserva consumida é stock que saiu — o cliente pagou e vai levar o
- * produto. O `stock_reservada` fica como está, e o que desce é a
- * `stock_quantidade`, que é do Registo e não deste ticket (o §5.4 põe o stock
- * lá, e o inventário do Registo tem credor próprio).
- *
- * **NÃO VERIFICADO:** que a `stock_quantidade` desça ao consumir. Hoje não
- * desce, pelo que uma oferta com stock 10 e dez encomendas pagas fica com
- * `stock_quantidade = 10` e `stock_reservada = 10` — e a décima primeira
- * reserva é recusada, o que é o comportamento certo. O que falta é a baixa do
- * inventário, e obtém-se ligando o Registo.
+ * produto. **Desde o KAM-279** a função da base `stock_consumir_reservas` (6B
+ * do KAM-277) desce a `stock_quantidade` e a `stock_reservada` do mesmo número
+ * na mesma transacção: o disponível não mexe, e o número do dono passa a ser o
+ * que sobra. Ver o `SQL_CONSUMIR`.
  *
  * Idempotente pelo `WHERE estado = 'ativa'`: a segunda chamada muda zero linhas
  * e devolve `ok`. **`ok` e não `NOT_FOUND`**, porque «já estava consumida» é o

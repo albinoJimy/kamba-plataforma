@@ -1,0 +1,14 @@
+# Lista de saidas de `com-pagamentos` — KAM-067 criterio 9; servico do KAM-279.
+#
+# Negado por omissao: o que nao esta em `destinos` nao sai.
+#
+# O `com-pagamentos` corre `services/com/src/payments/consumidor.ts` com a imagem
+# do COM, e o nome do servico nao e o de uma pasta de `services/`: o
+# `services/com/egress.yaml` nao o cobre, e o `supply_chain` pede esta lista.
+# **Vazia**: o processo consome os eventos de pagamento da fila e escreve na base,
+# os dois na rede `data`; nao fala com o facilitador nem com servico nenhum fora
+# da pilha, e nao tem `HTTPS_PROXY` (so de `staging`, 1A do KAM-277).
+version: 1
+servico: com-pagamentos
+por_omissao: negar
+destinos: []

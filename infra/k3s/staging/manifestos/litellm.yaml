@@ -4,6 +4,15 @@ apiVersion: "v1"
 kind: "List"
 items:
   - apiVersion: "v1"
+    kind: "ConfigMap"
+    metadata:
+      name: "litellm-segredos"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "litellm"
+    data:
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_SECRET_DB_LITELLM_PASSWORD < /run/kamba/valores/KAMBA_SECRET_DB_LITELLM_PASSWORD || :\nIFS= read -r KAMBA_SECRET_LITELLM_MASTER_KEY < /run/kamba/valores/KAMBA_SECRET_LITELLM_MASTER_KEY || :\nIFS= read -r KAMBA_SECRET_LLM_PROVIDER_KEY__anthropic < /run/kamba/valores/KAMBA_SECRET_LLM_PROVIDER_KEY__anthropic || :\nDATABASE_PASSWORD=\"${KAMBA_SECRET_DB_LITELLM_PASSWORD:?}\"\nKAMBA_SECRET_LITELLM_MASTER_KEY=\"${KAMBA_SECRET_LITELLM_MASTER_KEY:?}\"\nKAMBA_SECRET_LLM_PROVIDER_KEY__anthropic=\"${KAMBA_SECRET_LLM_PROVIDER_KEY__anthropic:?}\"\nunset KAMBA_SECRET_DB_LITELLM_PASSWORD\n"
+  - apiVersion: "v1"
     kind: "Service"
     metadata:
       name: "litellm"
@@ -133,8 +142,17 @@ items:
               projected:
                 defaultMode: 288
                 sources:
-                  - secret:
+                  - configMap:
                       name: "litellm-segredos"
+                  - secret:
+                      items:
+                        - key: "KAMBA_SECRET_DB_LITELLM_PASSWORD"
+                          path: "valores/KAMBA_SECRET_DB_LITELLM_PASSWORD"
+                        - key: "KAMBA_SECRET_LITELLM_MASTER_KEY"
+                          path: "valores/KAMBA_SECRET_LITELLM_MASTER_KEY"
+                        - key: "KAMBA_SECRET_LLM_PROVIDER_KEY__anthropic"
+                          path: "valores/KAMBA_SECRET_LLM_PROVIDER_KEY__anthropic"
+                      name: "kamba-staging-valores"
                   - configMap:
                       name: "lancador"
             - configMap:

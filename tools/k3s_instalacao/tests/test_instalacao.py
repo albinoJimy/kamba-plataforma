@@ -1,0 +1,446 @@
+"""A instalacao do k3s (KAM-271): a recusa do ambiente, as somas e o que nao se versiona.
+
+A instalacao inteira ensaia-se em tres nos, fora do CI, pelo
+`infra/k3s/instalacao/ensaio/ensaio.py`.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import io
+import os
+import re
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parents[3]
+INSTALACAO = RAIZ / "infra" / "k3s" / "instalacao"
+#: O que nao e `staging`, e o que a recusa tem de nomear.
+OUTROS = {"prod": "prod", "dev": "dev", "": "vazio", "Staging": "Staging", "staging ": "staging ", "stagingx": "stagingx"}
+
+
+def _obter():
+    especificacao = importlib.util.spec_from_file_location("obter", INSTALACAO / "obter.py")
+    modulo = importlib.util.module_from_spec(especificacao)
+    especificacao.loader.exec_module(modulo)
+    return modulo
+
+
+@unittest.skipIf(os.name == "nt", "o `instalar.sh` corre em Linux; no Windows corre-se em contentor")
+class TestRecusa(unittest.TestCase):
+    """Cada ambiente recusado em cada um dos tres sitios, antes de qualquer comando."""
+
+    def setUp(self) -> None:
+        pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(pasta.cleanup)
+        self.pasta = Path(pasta.name)
+        self.registo = self.pasta / "chamados"
+        falsos = self.pasta / "bin"
+        falsos.mkdir()
+        for nome in ("ip", "nft", "ss", "openssl", "sha256sum", "systemctl", "mkdir", "mktemp", "id", "uname",
+                     "cp", "mv", "tee", "install", "touch", "chmod", "chown", "curl", "k3s"):
+            falso = falsos / nome
+            falso.write_text(f"#!/bin/sh\necho {nome} >> {self.registo}\nexit 1\n", encoding="utf-8")
+            falso.chmod(0o755)
+        self.ambiente = {**os.environ, "PATH": f"{falsos}:{os.environ['PATH']}", "KAMBA_RAIZ_DE_ENSAIO": str(self.pasta)}
+
+    def correr(self, opcao: str, config: str, marca: str = "staging") -> subprocess.CompletedProcess:
+        ficheiro = self.pasta / "no.env"
+        ficheiro.write_text(f"KAMBA_ENV={config}\n", encoding="utf-8")
+        (self.pasta / "etc" / "kamba").mkdir(parents=True, exist_ok=True)
+        (self.pasta / "etc" / "kamba" / "ambiente").write_text(f"KAMBA_ENV={marca}\nOUTRA=1\n", encoding="utf-8")
+        return subprocess.run(
+            ["bash", str(INSTALACAO / "instalar.sh"), "--ambiente", opcao, "--config", str(ficheiro),
+             "--artefactos", str(self.pasta)],
+            capture_output=True, text=True, env=self.ambiente,
+        )
+
+    def recusou(self, feito: subprocess.CompletedProcess, nome: str) -> None:
+        self.assertEqual(feito.returncode, 3, feito.stderr)
+        self.assertIn(f"ambiente recusado: '{nome}'", feito.stderr)
+        self.assertFalse(self.registo.exists(), "correu um comando antes de recusar")
+
+    def test_pela_opcao(self) -> None:
+        for outro, nome in OUTROS.items():
+            with self.subTest(outro):
+                self.recusou(self.correr(outro, "staging"), nome)
+
+    def test_pela_configuracao(self) -> None:
+        for outro, nome in OUTROS.items():
+            with self.subTest(outro):
+                self.recusou(self.correr("staging", outro), nome)
+
+    def test_pela_marca_do_servidor(self) -> None:
+        for outro, nome in OUTROS.items():
+            with self.subTest(outro):
+                self.recusou(self.correr("staging", "staging", outro), nome)
+
+    def test_marca_com_duas_linhas(self) -> None:
+        for marca in ("staging\nKAMBA_ENV=prod", "prod\nKAMBA_ENV=staging"):
+            with self.subTest(marca):
+                feito = self.correr("staging", "staging", marca)
+                self.assertEqual(feito.returncode, 3, feito.stderr)
+                self.assertFalse(self.registo.exists())
+
+    def test_servidor_sem_marca(self) -> None:
+        ficheiro = self.pasta / "no.env"
+        ficheiro.write_text("KAMBA_ENV=staging\n", encoding="utf-8")
+        self.recusou(subprocess.run(
+            ["bash", str(INSTALACAO / "instalar.sh"), "--ambiente", "staging", "--config", str(ficheiro),
+             "--artefactos", str(self.pasta)],
+            capture_output=True, text=True, env=self.ambiente,
+        ), "vazio")
+
+    def test_staging_nos_tres_passa_a_recusa(self) -> None:
+        """O controlo: sem ele, um guiao que recusasse tudo passava os de cima."""
+        feito = self.correr("staging", "staging")
+        self.assertEqual(feito.returncode, 4, feito.stderr)
+
+    def test_configuracao_que_nao_se_executa(self) -> None:
+        ficheiro = self.pasta / "no.env"
+        for linha in ("KAMBA_ENV=staging; touch x", "OUTRA=1", "KAMBA_ENV=staging\nKAMBA_ENV=staging", "sem igual"):
+            with self.subTest(linha):
+                ficheiro.write_text(linha + "\n", encoding="utf-8")
+                feito = subprocess.run(
+                    ["bash", str(INSTALACAO / "instalar.sh"), "--ambiente", "staging", "--config", str(ficheiro),
+                     "--artefactos", "."],
+                    capture_output=True, text=True, env=self.ambiente, cwd=self.pasta,
+                )
+                self.assertIn(feito.returncode, (2, 3), feito.stderr)
+                self.assertFalse((self.pasta / "x").exists())
+
+
+class _Corpo(io.BytesIO):
+    status = 200
+    headers: dict[str, str] = {}
+
+
+class TestObter(unittest.TestCase):
+    """O que nao tem a soma fixada nao fica na pasta."""
+
+    def setUp(self) -> None:
+        pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(pasta.cleanup)
+        self.pasta = Path(pasta.name)
+        self.obter = _obter()
+        self.pedidos: list[str] = []
+        self.cortados = 0
+        certa = hashlib.sha256(b"certo").hexdigest()
+        self.fixadas = {
+            "K3S_VERSAO": "v1+k3s1", "K3S_SHA256": certa, "K3S_IMAGENS_SHA256": certa,
+            "CERT_MANAGER_VERSAO": "v2", "CERT_MANAGER_SHA256": certa,
+        }
+
+    def abrir(self, conteudo: bytes):
+        def responder(pedido, timeout):
+            self.pedidos.append(pedido.full_url)
+            inicio = pedido.get_header("Range")
+            corpo = _Corpo(conteudo[int(inicio[6:-1]):] if inicio else conteudo)
+            corpo.status = 206 if inicio else 200
+            corpo.headers = {"Content-Length": str(len(corpo.getvalue()) + self.cortados)}
+            return corpo
+
+        return responder
+
+    def test_guarda_o_que_confere_e_nao_o_pede_outra_vez(self) -> None:
+        self.assertEqual(len(self.obter.obter(self.pasta, self.fixadas, self.abrir(b"certo"))), 3)
+        self.assertEqual(self.obter.obter(self.pasta, self.fixadas, self.abrir(b"certo")), [])
+        self.assertEqual(len(self.pedidos), 3)
+        self.assertIn("/cert-manager/releases/download/v2/cert-manager.yaml", self.pedidos[2])
+        self.assertIn("/v1%2Bk3s1/k3s", self.pedidos[0])
+
+    def test_recusa_a_soma_divergente(self) -> None:
+        with self.assertRaises(self.obter.SomaDivergenteError):
+            self.obter.obter(self.pasta, self.fixadas, self.abrir(b"outro"))
+        self.assertEqual(list(self.pasta.iterdir()), [])
+
+    def test_continua_uma_descarga_a_meio(self) -> None:
+        (self.pasta / "k3s.parcial").write_bytes(b"cer")
+        self.assertEqual(len(self.obter.obter(self.pasta, self.fixadas, self.abrir(b"certo"))), 3)
+        self.assertEqual((self.pasta / "k3s").read_bytes(), b"certo")
+
+    def test_uma_ligacao_cortada_nao_e_uma_soma_divergente(self) -> None:
+        self.cortados = 3
+        with self.assertRaises(self.obter.DescargaIncompletaError):
+            self.obter.obter(self.pasta, self.fixadas, self.abrir(b"cer"))
+        self.assertEqual([f.name for f in self.pasta.iterdir()], ["k3s.parcial"])
+        self.cortados = 0
+        self.obter.obter(self.pasta, self.fixadas, self.abrir(b"certo"))
+        self.assertEqual((self.pasta / "k3s").read_bytes(), b"certo")
+
+    def test_um_servidor_que_ignora_o_pedido_de_continuar(self) -> None:
+        (self.pasta / "k3s.parcial").write_bytes(b"cer")
+
+        def responder(pedido, timeout):
+            corpo = _Corpo(b"certo")
+            corpo.headers = {"Content-Length": "5"}
+            return corpo
+
+        self.obter.obter(self.pasta, self.fixadas, responder)
+        self.assertEqual((self.pasta / "k3s").read_bytes(), b"certo")
+
+    def test_uma_metade_estragada_nao_passa(self) -> None:
+        (self.pasta / "k3s.parcial").write_bytes(b"XXX")
+        with self.assertRaises(self.obter.SomaDivergenteError):
+            self.obter.obter(self.pasta, self.fixadas, self.abrir(b"certo"))
+        self.assertEqual(list(self.pasta.iterdir()), [])
+
+    def test_as_somas_versionadas_tem_forma_de_soma(self) -> None:
+        fixadas = self.obter.versoes()
+        self.assertRegex(fixadas["K3S_VERSAO"], r"^v\d+\.\d+\.\d+\+k3s\d+$")
+        for _base, _versao, chave in self.obter.ARTEFACTOS.values():
+            self.assertRegex(fixadas[chave], r"^[0-9a-f]{64}$")
+
+
+class TestOQueSeVersiona(unittest.TestCase):
+    def textos(self) -> dict[str, str]:
+        return {
+            str(f.relative_to(RAIZ)): f.read_text(encoding="utf-8")
+            for f in sorted((RAIZ / "infra" / "k3s" / "instalacao").rglob("*"))
+            if f.is_file() and "__pycache__" not in f.parts
+        }
+
+    def test_todas_as_imagens_por_digest(self) -> None:
+        """Inclui a do Pod auxiliar dos discos, que vai num ConfigMap e o `supply_chain` nao le."""
+        vistas = 0
+        for nome, texto in self.textos().items():
+            if not nome.endswith(".yaml"):
+                continue
+            for imagem in re.findall(r"^\s*(?:- )?image:\s*(\S+)\s*$", texto, flags=re.M):
+                vistas += 1
+                self.assertRegex(imagem, r":[\w.-]+@sha256:[0-9a-f]{64}$", nome)
+        self.assertGreaterEqual(vistas, 6)
+
+    def test_a_imagem_do_pod_auxiliar_esta_no_inventario(self) -> None:
+        texto = (INSTALACAO / "manifestos" / "discos.yaml").read_text(encoding="utf-8")
+        digest = re.search(r"python:\S+@(sha256:[0-9a-f]{64})", texto).group(1)
+        self.assertIn(digest, (RAIZ / "ci" / "supply-chain" / "imagens.yaml").read_text(encoding="utf-8"))
+
+    def test_nenhum_endereco_na_instalacao(self) -> None:
+        # `0.0.0.0`, o laco local e a rede de documentacao do ensaio nao sao de ninguem.
+        permitidos = {"0.0.0.0", "127.0.0.1", "192.0.2.9"}
+        for nome, texto in self.textos().items():
+            vistos = set(re.findall(r"(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.])", texto))
+            self.assertLessEqual(vistos, permitidos, nome)
+
+    def test_a_configuracao_de_exemplo_nao_traz_valores(self) -> None:
+        linhas = (INSTALACAO / "no.env.exemplo").read_text(encoding="utf-8").splitlines()
+        com_valor = {li for li in linhas if "=" in li and not li.startswith("#") and not li.endswith("=")}
+        self.assertEqual(com_valor, {"KAMBA_ENV=staging", "KAMBA_ENTRADA=nao"})
+
+    def test_nenhuma_chave_privada_nem_porta_publica(self) -> None:
+        """A porta publica vem da configuracao: no manifesto so ha a marca dela."""
+        for manifesto in sorted((INSTALACAO / "manifestos").glob("*.yaml")):
+            texto = manifesto.read_text(encoding="utf-8")
+            self.assertNotRegex(texto, r"hostNetwork|NodePort|LoadBalancer|privileged: true|PRIVATE KEY")
+            for trecho in re.findall(r"hostPort: (\S+)(?:\n\s+(hostIP: \S+))?", texto):
+                self.assertIn(
+                    (manifesto.name, *trecho),
+                    {
+                        ("entrada.yaml", '"@PORTA_HTTP@"', ""),
+                        ("entrada.yaml", '"@PORTA_DA_ENTRADA@"', ""),
+                        ("registo.yaml", "5000", 'hostIP: "@IP_DO_REGISTO@"'),
+                    },
+                )
+            esperadas = {"entrada.yaml": 2, "registo.yaml": 1}.get(manifesto.name, 0)
+            self.assertEqual(len(re.findall("hostPort", texto)), esperadas, manifesto.name)
+
+    def test_o_registo_exige_certificado_de_cliente(self) -> None:
+        texto = (INSTALACAO / "manifestos" / "registo.yaml").read_text(encoding="utf-8")
+        for nome, valor in {
+            "REGISTRY_HTTP_TLS_CERTIFICATE": "/tls/servidor.crt",
+            "REGISTRY_HTTP_TLS_KEY": "/tls/servidor.key",
+            "REGISTRY_HTTP_TLS_CLIENTCAS": '"[/tls/ca.crt]"',
+        }.items():
+            self.assertRegex(texto, rf"- name: {nome}\n\s+value: {re.escape(valor)}\n")
+
+    def test_a_conta_dos_discos_tem_o_nome_que_o_provisionador_procura(self) -> None:
+        """O provisionador poe nos Pods auxiliares esta conta, pelo nome; outra deixa os volumes por criar."""
+        texto = (INSTALACAO / "manifestos" / "discos.yaml").read_text(encoding="utf-8")
+        nome = "local-path-provisioner-service-account"
+        self.assertIn(f"kind: ServiceAccount\n    metadata:\n", texto)
+        self.assertEqual(texto.count(f"serviceAccountName: {nome}\n"), 1)
+        self.assertRegex(texto, rf"kind: ServiceAccount\n    metadata:\n(      #.*\n)*      name: {nome}\n")
+        self.assertEqual(texto.count(f"kind: ServiceAccount\n        name: {nome}\n"), 2)
+
+    def test_o_cluster_diz_que_ambiente_e(self) -> None:
+        """O contrato com o KAM-272: nome, espaco, chave e valor."""
+        texto = (INSTALACAO / "manifestos" / "ambiente.yaml").read_text(encoding="utf-8")
+        corpo = "".join(li for li in texto.splitlines(keepends=True) if not li.startswith("#"))
+        self.assertEqual(
+            corpo,
+            "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: kamba-ambiente\n  namespace: kube-system\n"
+            "data:\n  ambiente: staging\n",
+        )
+        self.assertIn("  publicar ambiente.yaml\n", (INSTALACAO / "instalar.sh").read_text(encoding="utf-8"))
+
+    def test_a_entrada_le_so_o_kamba_staging_e_sem_painel(self) -> None:
+        """O HTTP-01 do cert-manager pede-lhe `Ingress` e `Secret`, e so no espaco da rota."""
+        texto = (INSTALACAO / "manifestos" / "entrada.yaml").read_text(encoding="utf-8")
+        self.assertNotRegex(texto, r"--api|--accesslog|insecure|trustedips|kubernetescrd")
+        self.assertEqual(texto.count("    kind: ClusterRole\n    metadata:"), 1)
+        self.assertIn("--providers.kubernetesingress.namespaces=kamba-staging", texto)
+        papel_global = re.search(r"kind: ClusterRole\n    metadata:\n      name: kamba-traefik\n    rules:\n((?:      .*\n)+)", texto).group(1)
+        self.assertEqual(re.findall(r"resources: \[(.*)\]", papel_global), ['"nodes"', '"ingressclasses"'])
+        self.assertIn("kind: Role\n    metadata:\n      name: kamba-traefik\n      namespace: kamba-staging\n", texto)
+        pontos = set(re.findall(r"--entrypoints\.(\w+)\.address", texto))
+        self.assertEqual(pontos, {"saude", "web", "websecure"})
+
+    def test_a_rota_so_pelo_https_e_com_o_certificado_do_emissor(self) -> None:
+        texto = (INSTALACAO / "manifestos" / "rota.yaml").read_text(encoding="utf-8")
+        self.assertIn("cert-manager.io/cluster-issuer: kamba-http", texto)
+        self.assertIn("router.entrypoints: websecure", texto)
+        self.assertIn("name: proxy-tls\n", texto)
+        self.assertIn("number: 8443\n", texto)
+        emissor = (INSTALACAO / "manifestos" / "emissor.yaml").read_text(encoding="utf-8")
+        self.assertIn("name: kamba-http\n", emissor)
+        self.assertIn("ingressClassName: traefik", emissor)
+        self.assertRegex(emissor, r"caBundle: .*# so com KAMBA_ACME_CA\n")
+
+    def test_as_imagens_do_cert_manager_por_digest(self) -> None:
+        texto = (INSTALACAO / "imagens-do-cert-manager.yaml").read_text(encoding="utf-8")
+        imagens = re.findall(r"^  - image: (\S+)$", texto, flags=re.M)
+        self.assertEqual(len(imagens), 4)
+        versao = next(li for li in (INSTALACAO / "versoes.env").read_text(encoding="utf-8").splitlines()
+                      if li.startswith("CERT_MANAGER_VERSAO=")).split("=", 1)[1]
+        for imagem in imagens:
+            self.assertRegex(imagem, rf"^quay\.io/jetstack/cert-manager-[a-z]+:{re.escape(versao)}@sha256:[0-9a-f]{{64}}$")
+
+
+class TestOQueOGuiaoEscreve(unittest.TestCase):
+    """As funcoes puras do `instalar.sh`, corridas com uma configuracao de ensaio."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        if os.name == "nt":
+            raise unittest.SkipTest("o `instalar.sh` corre em Linux")
+
+    def correr(self, funcao: str, **config: str) -> str:
+        texto = (INSTALACAO / "instalar.sh").read_text(encoding="utf-8")
+        corpo = re.search(rf"^{funcao}\(\) \{{\n.*?^(?:FIM|  fi)\n\}}\n", texto, flags=re.M | re.S).group(0)
+        base = {"KAMBA_NO_NOME": "no", "KAMBA_IP_PRIVADO": "IPP", "KAMBA_PRIMEIRO_IP": "IPQ", "KAMBA_IF_PRIVADA": "priv"}
+        valores = " ".join(f'[{k}]="{v}"' for k, v in {**base, **config}.items())
+        guiao = f'declare -A CFG=({valores}); c() {{ printf %s "${{CFG[$1]:-}}"; }}\n'
+        guiao += f'JUNCAO_DO_NO=/j; PAPEL={config.get("KAMBA_PAPEL", "primeiro")}\n{corpo}\n{funcao}\n'
+        return subprocess.run(["bash", "-euc", guiao], check=True, capture_output=True, text=True).stdout
+
+    def test_as_regras_de_entrada(self) -> None:
+        linhas = [li.strip() for li in self.correr(
+            "regras", KAMBA_IFS_PUBLICAS="pub0 pub1", KAMBA_PORTAS_PUBLICAS="1111 2222").splitlines()]
+        self.assertEqual(linhas, [
+            "table inet kamba_k3s",
+            "delete table inet kamba_k3s",
+            "table inet kamba_k3s {",
+            "chain entrada_publica {",
+            "type filter hook prerouting priority -150; policy accept;",
+            'iifname != { "pub0", "pub1" } accept',
+            "ct state established,related accept",
+            "ip protocol icmp accept",
+            "meta l4proto ipv6-icmp accept",
+            "udp sport 67 udp dport 68 accept",
+            "ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept",
+            "tcp dport { 1111, 2222 } accept",
+            "counter drop",
+            "}",
+            "}",
+        ])
+        self.assertNotIn("tcp dport", self.correr("regras", KAMBA_IFS_PUBLICAS="pub0", KAMBA_PORTAS_PUBLICAS=""))
+
+    def test_a_configuracao_do_k3s(self) -> None:
+        comum = [
+            "node-name: no", "node-ip: IPP", "advertise-address: IPP", "bind-address: IPP", "tls-san:", "  - IPP",
+            "  - IPQ", "flannel-iface: priv", "flannel-backend: wireguard-native", "token-file: /j/token",
+            'write-kubeconfig-mode: "0600"', "secrets-encryption: true", "disable:", "  - traefik", "  - servicelb",
+            "  - metrics-server", "  - local-storage", "  - gateway-api-crd", "  - runtimes",
+        ]
+        self.assertEqual(self.correr("config_k3s").splitlines(), [*comum, "cluster-init: true"])
+        self.assertEqual(
+            self.correr("config_k3s", KAMBA_PAPEL="junta").splitlines(), [*comum, "server: https://IPQ:6443"])
+
+    def test_os_registos(self) -> None:
+        texto = self.correr("config_registos")
+        self.assertIn('"registo.kamba.internal:5000":\n    endpoint:\n      - "https://IPQ:5000"', texto)
+        self.assertIn("cert_file: /j/cliente.crt", texto)
+        self.assertNotIn("insecure", texto)
+
+
+class TestAOrdemDoGuiao(unittest.TestCase):
+    """O que se garante por ordem, e que so os tres nos exercitam por inteiro."""
+
+    def setUp(self) -> None:
+        self.texto = (INSTALACAO / "instalar.sh").read_text(encoding="utf-8")
+
+    def test_as_somas_conferem_se_antes_de_escrever(self) -> None:
+        conferir = re.search(r"^conferir\(\) \{.*?^\}", self.texto, flags=re.M | re.S).group(0)
+        self.assertIn('[ "$(sha256sum "$1" | cut -d\' \' -f1)" = "$2" ] || falhar', conferir)
+        for artefacto, soma in (("k3s", "K3S_SHA256"), ("k3s-airgap-images-amd64.tar.zst", "K3S_IMAGENS_SHA256")):
+            chamada = f'conferir "$ARTEFACTOS/{artefacto}" "$(v {soma})"'
+            self.assertIn(chamada, self.texto)
+            self.assertLess(self.texto.index(chamada), self.texto.index(f'copiar "$ARTEFACTOS/{artefacto}"'))
+
+    def test_o_nft_confere_antes_de_trocar(self) -> None:
+        self.assertLess(
+            self.texto.index("nft -c -f <(regras)"), self.texto.index("escrever /etc/kamba/k3s-firewall.nft"))
+
+    def test_o_k3s_nao_arranca_sem_as_regras(self) -> None:
+        unidade = (INSTALACAO / "k3s.service").read_text(encoding="utf-8")
+        self.assertIn("Requires=kamba-k3s-firewall.service", unidade)
+        self.assertRegex(unidade, r"After=.*kamba-k3s-firewall\.service")
+        self.assertIn("ligar kamba-k3s-firewall.service", self.texto)
+        self.assertLess(self.texto.index("regras de entrada em vigor"), self.texto.index("systemctl restart k3s.service"))
+
+    def test_os_certificados_levam_o_identificador_de_quem_assina(self) -> None:
+        """O Python 3.13 recusa-os sem ele; e o que nao o tenha reemite-se."""
+        assinar = re.search(r"^  assinar\(\) \{.*?^  \}", self.texto, flags=re.M | re.S).group(0)
+        self.assertIn("authorityKeyIdentifier = keyid,issuer", assinar)
+        presta = re.search(r"^  presta\(\) \{.*?^  \}", self.texto, flags=re.M | re.S).group(0)
+        self.assertIn("Authority Key Identifier", presta)
+
+    def test_so_as_sessoes_que_entram_no_sshd_contam(self) -> None:
+        """Um tunel aberto pelo `sshd` nao e uma sessao de administracao."""
+        self.assertIn("ss -Htlnp | awk '/sshd/", self.texto)
+        self.assertIn('[[ $ESCUTA_DO_SSHD == *" $porta "* ]] || continue', self.texto)
+
+    def test_recusa_outro_kubernetes(self) -> None:
+        self.assertIn("[ -e /etc/kubernetes ] || systemctl cat kubelet.service", self.texto)
+        self.assertLess(self.texto.index("/etc/kubernetes"), self.texto.index("# --- Escrever so o que muda"))
+
+    def test_o_guiao_e_executavel(self) -> None:
+        modo = subprocess.run(
+            ["git", "-C", str(RAIZ), "ls-files", "-s", "infra/k3s/instalacao/instalar.sh"],
+            check=True, capture_output=True, text=True,
+        ).stdout
+        self.assertTrue(modo.startswith("100755"), modo)
+
+
+class TestProdNaoUsaOK3s(unittest.TestCase):
+    """O compose de `prod`, e o que ele monta, nao nomeia nada de `infra/k3s`."""
+
+    COMPOSE = RAIZ / "infra" / "compose" / "docker-compose.prod.yml"
+
+    @staticmethod
+    def refere(texto: str) -> bool:
+        return re.search(r"(?<![\w-])k3s(?![\w-])", texto) is not None
+
+    def test_o_compose_e_os_ficheiros_dele(self) -> None:
+        texto = self.COMPOSE.read_text(encoding="utf-8")
+        self.assertFalse(self.refere(texto))
+        montados = re.findall(r"^\s+- (\.{1,2}/[^:]+):", texto, flags=re.M)
+        self.assertGreater(len(montados), 3)
+        for montado in montados:
+            caminho = (self.COMPOSE.parent / montado).resolve()
+            self.assertNotIn("k3s", caminho.parts)
+            if caminho.is_file():
+                self.assertFalse(self.refere(caminho.read_text(encoding="utf-8", errors="replace")), montado)
+
+    def test_canario(self) -> None:
+        texto = self.COMPOSE.read_text(encoding="utf-8")
+        for linha in ("      - ../k3s/instalacao/manifestos/entrada.yaml:/x:ro", "  # ver infra/k3s/staging"):
+            self.assertTrue(self.refere(texto + "\n" + linha + "\n"), linha)
+
+
+if __name__ == "__main__":
+    unittest.main()

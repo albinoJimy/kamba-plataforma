@@ -62,7 +62,13 @@ class TestRepositorioReal(unittest.TestCase):
         # **KAM-272: a decima terceira e o CoreDNS** que o k3s v1.37.2 traz, por
         # digest: o resolvedor de nomes do espaco da pilha no cluster, so com os
         # nomes do cluster.
-        self.assertEqual(resumo["imagens"], 13)
+        #
+        # **KAM-271: de 13 para 22.** O k3s de *staging*: a pausa, o `local-path`, o
+        # Traefik e o registo, que os manifestos do `infra/k3s/instalacao/` nomeiam
+        # por digest; as quatro do cert-manager, de `imagens-do-cert-manager.yaml`;
+        # e o Pebble, o servidor ACME do ensaio, de `imagens-do-ensaio.yaml`. O
+        # CoreDNS e o mesmo do KAM-272.
+        self.assertEqual(resumo["imagens"], 22)
         self.assertEqual(resumo["cosign"]["verificar"], 1)
         # As quatro novas entram todas `por_apurar`: ninguem verificou se os
         # projectos publicam assinatura, e `n/a` afirmaria que **nao** existe.
@@ -71,7 +77,8 @@ class TestRepositorioReal(unittest.TestCase):
         # assinatura, e `n/a` afirmaria que **nao** existe.
         # **KAM-272: de 11 para 12.** O CoreDNS entra `por_apurar` pela mesma
         # razao.
-        self.assertEqual(resumo["cosign"]["por_apurar"], 12)
+        # **KAM-271: de 12 para 21.** As nove entram `por_apurar` pela mesma razao.
+        self.assertEqual(resumo["cosign"]["por_apurar"], 21)
 
         _, resumo = runtime.verificar(ROOT)
         # **KAM-264: de 5 para 6.** O `db/Dockerfile`, o passo da base do compose de
@@ -79,7 +86,10 @@ class TestRepositorioReal(unittest.TestCase):
         #
         # **KAM-265: de 6 para 7.** O `tools/meta-sim/Dockerfile`, o Graph falso do
         # compose de desenvolvimento, com a mesma base Node dos servicos.
-        self.assertEqual(resumo["dockerfiles"], 7)
+        #
+        # **KAM-271: de 7 para 8.** O `infra/k3s/instalacao/ensaio/Dockerfile`, o
+        # no descartavel do ensaio da instalacao, com a base Python do inventario.
+        self.assertEqual(resumo["dockerfiles"], 8)
         # KAM-019: oito mais os quatro do compose do spike, todos `read_only`.
         # **KAM-030: mais um**, o proxy LiteLLM do `make llm-proxy` — tambem
         # `read_only`, com `cap_drop: ALL` e `no-new-privileges`.
@@ -132,7 +142,11 @@ class TestRepositorioReal(unittest.TestCase):
         # em *staging* e em producao as migracoes correm fora da pilha.
         #
         # **KAM-265: de 74 para 75.** O `graph-falso`, **+1 so em desenvolvimento**.
-        self.assertEqual(resumo["servicos"], 75)
+        #
+        # **KAM-279: de 75 para 76.** O `com-pagamentos` (imagem do COM, o
+        # consumidor dos eventos de pagamento), **+1 so em *staging***: em
+        # desenvolvimento e em producao nao entra nesta onda.
+        self.assertEqual(resumo["servicos"], 76)
 
         _, resumo = egress.verificar(ROOT)
         # Idem: as quatro listas de saidas sao **vazias** com `por_omissao:
@@ -175,7 +189,13 @@ class TestRepositorioReal(unittest.TestCase):
         # Dockerfile fora de `services/`), os dois com `destinos: []`.
         # **KAM-265: de 31 para 33.** O servico `graph-falso` e a imagem de
         # `tools/meta-sim/Dockerfile`, os dois com `destinos: []`.
-        self.assertEqual(resumo["servicos"], 33)
+        # **KAM-271: de 33 para 34.** A imagem do no do ensaio da instalacao do k3s
+        # (`infra/k3s/instalacao/ensaio/egress.yaml`), com `destinos: []`: nao e
+        # servico de ambiente nenhum.
+        # **KAM-279: de 34 para 35.** O servico `com-pagamentos`
+        # (`infra/egress/`), com `destinos: []`: consome da fila e escreve na
+        # base, os dois em `data`.
+        self.assertEqual(resumo["servicos"], 35)
         # **E os destinos de 3 para 8**, que e a conta que importa ler devagar:
         # os 3 do `litellm` continuam, o `gwy` passa a declarar
         # `graph.facebook.com` (ADR-001 faz dele o unico servico que fala com a

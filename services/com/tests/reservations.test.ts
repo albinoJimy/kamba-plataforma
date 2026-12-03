@@ -522,7 +522,8 @@ test("KAM-045 critério 6: consumir não devolve stock", async () => {
   const repo = {
     tenantId: TENANT,
     async noTenant(sql: string, valores: readonly unknown[] = []) {
-      if (sql.includes("estado = 'consumida'")) {
+      // KAM-279: o consumo é a função da base (6B), e não um `UPDATE` da app.
+      if (sql.includes("stock_consumir_reservas($2)")) {
         return [
           {
             id: RESERVA,
@@ -548,6 +549,7 @@ test("KAM-045 critério 6: consumir não devolve stock", async () => {
   };
   const resultado = await commitReservation({ repo, agora: () => AGORA }, ENCOMENDA);
   assert.equal(resultado.tipo, "ok");
+  assert.equal(resultado.tipo === "ok" ? resultado.valor.length : -1, 1, "consumiu a reserva");
   assert.equal(
     devolucoes.length,
     0,
@@ -645,8 +647,9 @@ test("KAM-045 critério 5: callback atrasado durante a varredura NÃO expira", a
     "não devolveu stock: a encomenda foi paga, o stock saiu",
   );
   assert.equal(
-    feitas.some((sql) => sql.includes("estado = 'consumida'")),
+    feitas.some((sql) => sql.includes("stock_consumir_reservas($2)")),
     true,
+    "consumiu pela função da base (KAM-279, 6B)",
   );
 });
 

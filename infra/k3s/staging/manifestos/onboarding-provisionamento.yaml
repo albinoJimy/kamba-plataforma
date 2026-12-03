@@ -4,6 +4,15 @@ apiVersion: "v1"
 kind: "List"
 items:
   - apiVersion: "v1"
+    kind: "ConfigMap"
+    metadata:
+      name: "onboarding-provisionamento-segredos"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "onboarding-provisionamento"
+    data:
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_COMMIT_SHA < /run/kamba/valores/KAMBA_COMMIT_SHA || :\nIFS= read -r KAMBA_SECRET_DB_APP_PASSWORD < /run/kamba/valores/KAMBA_SECRET_DB_APP_PASSWORD || :\nIFS= read -r KAMBA_SECRET_DB_IDENTITY_PASSWORD < /run/kamba/valores/KAMBA_SECRET_DB_IDENTITY_PASSWORD || :\nIFS= read -r KAMBA_SECRET_KEK_CONTACT_DEK < /run/kamba/valores/KAMBA_SECRET_KEK_CONTACT_DEK || :\nIFS= read -r KAMBA_SECRET_KEK_TELEFONE_DO_CASO < /run/kamba/valores/KAMBA_SECRET_KEK_TELEFONE_DO_CASO || :\nIFS= read -r KAMBA_SECRET_PEPPER_CONTACT_HMAC < /run/kamba/valores/KAMBA_SECRET_PEPPER_CONTACT_HMAC || :\nIFS= read -r KAMBA_SECRET_QUEUE_PASSWORD < /run/kamba/valores/KAMBA_SECRET_QUEUE_PASSWORD || :\nKAMBA_PROVISIONAMENTO_APP_DB_URL=\"postgresql://kamba_app:${KAMBA_SECRET_DB_APP_PASSWORD:?}@postgres:5432/kamba_platform\"\nKAMBA_PROVISIONAMENTO_IDENTITY_DB_URL=\"postgresql://kamba_identity:${KAMBA_SECRET_DB_IDENTITY_PASSWORD:?}@postgres:5432/kamba_platform\"\nKAMBA_COMMIT_SHA=\"${KAMBA_COMMIT_SHA:?}\"\nKAMBA_DATA_CLASS=\"synthetic\"\nKAMBA_PROVISIONAMENTO_APP_DB_URL=\"${KAMBA_PROVISIONAMENTO_APP_DB_URL:?}\"\nKAMBA_PROVISIONAMENTO_IDENTITY_DB_URL=\"${KAMBA_PROVISIONAMENTO_IDENTITY_DB_URL:?}\"\nKAMBA_QUEUE_URL=\"redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?}@queue:6379\"\nKAMBA_SECRET_KEK_CONTACT_DEK=\"${KAMBA_SECRET_KEK_CONTACT_DEK:?}\"\nKAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR=\"${KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR:-}\"\nKAMBA_SECRET_KEK_TELEFONE_DO_CASO=\"${KAMBA_SECRET_KEK_TELEFONE_DO_CASO:?}\"\nKAMBA_SECRET_KEK_TELEFONE_DO_CASO_ANTERIOR=\"${KAMBA_SECRET_KEK_TELEFONE_DO_CASO_ANTERIOR:-}\"\nKAMBA_SECRET_PEPPER_CONTACT_HMAC=\"${KAMBA_SECRET_PEPPER_CONTACT_HMAC:?}\"\nKAMBA_SECRET_PEPPER_CONTACT_HMAC_ANTERIOR=\"${KAMBA_SECRET_PEPPER_CONTACT_HMAC_ANTERIOR:-}\"\nunset KAMBA_SECRET_DB_APP_PASSWORD KAMBA_SECRET_DB_IDENTITY_PASSWORD KAMBA_SECRET_QUEUE_PASSWORD\n"
+  - apiVersion: "v1"
     kind: "Service"
     metadata:
       name: "onboarding-provisionamento"
@@ -113,8 +122,25 @@ items:
               projected:
                 defaultMode: 288
                 sources:
-                  - secret:
+                  - configMap:
                       name: "onboarding-provisionamento-segredos"
+                  - secret:
+                      items:
+                        - key: "KAMBA_COMMIT_SHA"
+                          path: "valores/KAMBA_COMMIT_SHA"
+                        - key: "KAMBA_SECRET_DB_APP_PASSWORD"
+                          path: "valores/KAMBA_SECRET_DB_APP_PASSWORD"
+                        - key: "KAMBA_SECRET_DB_IDENTITY_PASSWORD"
+                          path: "valores/KAMBA_SECRET_DB_IDENTITY_PASSWORD"
+                        - key: "KAMBA_SECRET_KEK_CONTACT_DEK"
+                          path: "valores/KAMBA_SECRET_KEK_CONTACT_DEK"
+                        - key: "KAMBA_SECRET_KEK_TELEFONE_DO_CASO"
+                          path: "valores/KAMBA_SECRET_KEK_TELEFONE_DO_CASO"
+                        - key: "KAMBA_SECRET_PEPPER_CONTACT_HMAC"
+                          path: "valores/KAMBA_SECRET_PEPPER_CONTACT_HMAC"
+                        - key: "KAMBA_SECRET_QUEUE_PASSWORD"
+                          path: "valores/KAMBA_SECRET_QUEUE_PASSWORD"
+                      name: "kamba-staging-valores"
                   - configMap:
                       name: "lancador"
             - configMap:

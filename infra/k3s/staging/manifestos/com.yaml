@@ -4,6 +4,15 @@ apiVersion: "v1"
 kind: "List"
 items:
   - apiVersion: "v1"
+    kind: "ConfigMap"
+    metadata:
+      name: "com-segredos"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "com"
+    data:
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_COMMIT_SHA < /run/kamba/valores/KAMBA_COMMIT_SHA || :\nIFS= read -r KAMBA_SECRET_AGR_SCREENING_TOKEN < /run/kamba/valores/KAMBA_SECRET_AGR_SCREENING_TOKEN || :\nIFS= read -r KAMBA_SECRET_COM_INTERNAL_TOKEN < /run/kamba/valores/KAMBA_SECRET_COM_INTERNAL_TOKEN || :\nIFS= read -r KAMBA_SECRET_DB_APP_PASSWORD < /run/kamba/valores/KAMBA_SECRET_DB_APP_PASSWORD || :\nIFS= read -r KAMBA_SECRET_KEK_CONTACT_DEK < /run/kamba/valores/KAMBA_SECRET_KEK_CONTACT_DEK || :\nIFS= read -r KAMBA_SECRET_SEGREDO_INTENTS < /run/kamba/valores/KAMBA_SECRET_SEGREDO_INTENTS || :\nKAMBA_COM_DB_URL=\"postgresql://kamba_app:${KAMBA_SECRET_DB_APP_PASSWORD:?}@postgres:5432/kamba_platform\"\nKAMBA_COMMIT_SHA=\"${KAMBA_COMMIT_SHA:?}\"\nKAMBA_COM_DB_URL=\"${KAMBA_COM_DB_URL:?}\"\nKAMBA_COM_IDENTITY_DB_URL=\"${KAMBA_COM_IDENTITY_DB_URL:-}\"\nKAMBA_DATA_CLASS=\"synthetic\"\nKAMBA_SECRET_AGR_SCREENING_TOKEN=\"${KAMBA_SECRET_AGR_SCREENING_TOKEN:?}\"\nKAMBA_SECRET_COM_INTERNAL_TOKEN=\"${KAMBA_SECRET_COM_INTERNAL_TOKEN:?}\"\nKAMBA_SECRET_KEK_CONTACT_DEK=\"${KAMBA_SECRET_KEK_CONTACT_DEK:-}\"\nKAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR=\"${KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR:-}\"\nKAMBA_SECRET_SEGREDO_INTENTS=\"${KAMBA_SECRET_SEGREDO_INTENTS:?}\"\nKAMBA_SECRET_SEGREDO_INTENTS_ANTERIOR=\"${KAMBA_SECRET_SEGREDO_INTENTS_ANTERIOR:-}\"\nunset KAMBA_SECRET_DB_APP_PASSWORD\n"
+  - apiVersion: "v1"
     kind: "Service"
     metadata:
       name: "com"
@@ -51,6 +60,8 @@ items:
                 - "node"
                 - "services/com/src/server.ts"
               env:
+                - name: "COM_RESERVA_NA_CRIACAO"
+                  value: "1"
                 - name: "HOST"
                   value: "0.0.0.0"
                 - name: "HTTPS_PROXY"
@@ -119,8 +130,23 @@ items:
               projected:
                 defaultMode: 288
                 sources:
-                  - secret:
+                  - configMap:
                       name: "com-segredos"
+                  - secret:
+                      items:
+                        - key: "KAMBA_COMMIT_SHA"
+                          path: "valores/KAMBA_COMMIT_SHA"
+                        - key: "KAMBA_SECRET_AGR_SCREENING_TOKEN"
+                          path: "valores/KAMBA_SECRET_AGR_SCREENING_TOKEN"
+                        - key: "KAMBA_SECRET_COM_INTERNAL_TOKEN"
+                          path: "valores/KAMBA_SECRET_COM_INTERNAL_TOKEN"
+                        - key: "KAMBA_SECRET_DB_APP_PASSWORD"
+                          path: "valores/KAMBA_SECRET_DB_APP_PASSWORD"
+                        - key: "KAMBA_SECRET_KEK_CONTACT_DEK"
+                          path: "valores/KAMBA_SECRET_KEK_CONTACT_DEK"
+                        - key: "KAMBA_SECRET_SEGREDO_INTENTS"
+                          path: "valores/KAMBA_SECRET_SEGREDO_INTENTS"
+                      name: "kamba-staging-valores"
                   - configMap:
                       name: "lancador"
             - configMap:
