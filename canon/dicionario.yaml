@@ -24629,17 +24629,17 @@ entradas:
     variantes_literais: []
   - seccao: "3.88"
     conceito: "Porta das lojas a reconciliar"
-    canonico: "platform.pay_lojas_a_reconciliar(p_provider, p_estados)"
+    canonico: "platform.pay_lojas_a_reconciliar(p_provider)"
     literais:
-      - "platform.pay_lojas_a_reconciliar(p_provider, p_estados)"
+      - "platform.pay_lojas_a_reconciliar(p_provider)"
     nomes:
       - "platform.pay_lojas_a_reconciliar"
       - "p_provider"
-      - "p_estados"
     nomes_nota:
       - "tenant_id"
       - "pme"
-      - "ESTADOS_QUE_OCUPAM"
+      - "ativo"
+      - "teste_sandbox_ok"
       - "kamba_pay_encomendas"
     variantes_literais:
       - "KAMBA_PAY_TENANTS"
@@ -26595,9 +26595,8 @@ tabelas:
     esquema: "platform"
     colunas:
       - "p_provider"
-      - "p_estados"
     aberta: false
-    assinatura: "platform.pay_lojas_a_reconciliar(p_provider, p_estados)"
+    assinatura: "platform.pay_lojas_a_reconciliar(p_provider)"
     seccao: "3.88"
     conceito: "Porta das lojas a reconciliar"
 

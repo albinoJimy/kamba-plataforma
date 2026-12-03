@@ -3054,7 +3054,7 @@ KAM-278, e com a escolha da lista de contas a reconciliar e da descida.
 ### Verificação dos Critérios de Aceitação
 
 Onze caixas (8 critérios e 3 linhas de DoD), **onze marcadas**. Medido no ramo `feature/KAM-288-papel-pay` sobre a
-`publico/main` em `b2de6516` (com o KAM-286 e a `0096` fundidos), a 2026-12-03, na máquina de desenvolvimento,
+`publico/main` em `82aec055` (com o KAM-286, a `0096`, e o KAM-297 fundidos), a 2026-12-03, na máquina de desenvolvimento,
 contra um PostgreSQL descartável do `db/gate_bd.py`. **Nada correu no nó de `staging`.**
 
 | # | Critério | Estado | Evidência |
