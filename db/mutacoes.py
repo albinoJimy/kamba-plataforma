@@ -6011,10 +6011,18 @@ MUTACOES = [
      '        "concierge": None,\n    }',
      '        "concierge": {"decisao": "aprovado"},\n    }',
      AGR_UNIT),
-    # O `turn_seq` deixa de subir: o mesmo efeito por outra porta.
+    # O `turn_seq` deixa de subir: o mesmo efeito por outra porta. Desde o
+    # KAM-291 a linha chama o `ordinal_seguinte`, e a mutacao e a mesma.
     ('concierge: o ingest deixa de subir o turn_seq', AG_VEN_NOS,
-     '        delta["turn_seq"] = int(estado.get("turn_seq") or 0) + 1',
+     '        delta["turn_seq"] = ordinal_seguinte(estado)',
      '        delta["turn_seq"] = 1',
+     AGR_UNIT),
+    # KAM-291. O primeiro ordinal de um *thread* volta a ser 1: o cliente que
+    # volta depois da retencao repete o `draft_id`, o `cart_id` e a `intent_key`,
+    # e o toque devolve a encomenda antiga.
+    ('concierge: o primeiro ordinal volta a ser 1', AG_CON_MAQUINA,
+     '    return primeiro_ordinal(str(turn_id)) if turn_id else 1',
+     '    return 1',
      AGR_UNIT),
     # O `draft_id` deixa de depender do turno: todos os turnos partilham o
     # rascunho.

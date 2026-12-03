@@ -97,6 +97,63 @@ def draft_id(thread_id: str, turn_seq: int) -> str:
     return hashlib.sha256(f"{thread_id}:{int(turn_seq)}".encode()).hexdigest()
 
 
+#: O tecto do primeiro ordinal de um *thread* (KAM-291). O `turn_seq` vai para a
+#: `draft_decisions.turn_seq`, que e `integer` (revisao `0024`): com o primeiro
+#: abaixo de 2^30 sobram mais de mil milhoes de turnos ate ao tecto do tipo.
+TECTO_DO_PRIMEIRO_ORDINAL: Final = 2**30
+
+
+def primeiro_ordinal(turn_id: str) -> int:
+    """O `turn_seq` do primeiro turno de um *thread* que nasce (KAM-291).
+
+    **O ordinal nao recomeca em 1.** O `thread_id` e `tenant_id:contact_id` e
+    sobrevive a tudo, mas o `turn_seq` vive no *checkpoint*, que a retencao do
+    AGR (`retencao.py`) apaga. Recomecado em 1, o
+    cliente que volta chegava ao mesmo ordinal, ao mesmo `draft_id`, ao mesmo
+    `cart_id` e a mesma `intent_key` — e o COM devolvia o recibo da encomenda
+    antiga, ou recusava a nova com `INTENT_REUSED_WITH_DIFFERENT_CONTENT`.
+    Medido na pilha: as quatro combinacoes da volta estao no bloco do KAM-291.
+
+    **Sai do `turn_id` e nao do relogio**, para ficar estavel quando o turno se
+    repete (`turno.py`: o *job* repete o turno desde o inicio). Um primeiro
+    ordinal pelo relogio dava, a um primeiro turno repetido antes de o
+    *checkpoint* do `ingest` chegar a base, dois `draft_id` para o mesmo turno —
+    dois rascunhos do *concierge* a espera do operador, e um botao enviado que
+    ja nao era o do carrinho. O `turn_id` e o `wamid` (§3.24) da cabeca do lote,
+    o mesmo nas duas voltas — **salvo** se o lote coalescido se refizer com
+    outra cabeca antes de o *checkpoint* do `ingest` chegar a base. O ensaio
+    `test_o_primeiro_turno_repetido_da_o_mesmo_rascunho` mede o caso comum.
+
+    A formula do `draft_id` (§3.34) **nao muda**: muda o sitio onde o ordinal
+    comeca. O custo e probabilistico: um rascunho de quem volta so repete um
+    antigo se o ordinal dele for o de um rascunho do *thread* apagado, e cada par
+    acerta com probabilidade 1/2^30. Com dez rascunhos de cada lado, uma volta em
+    cerca de dez milhoes.
+    """
+    resumo = hashlib.sha256(f"turn_seq:{turn_id}".encode()).digest()
+    return int.from_bytes(resumo[:8], "big") % TECTO_DO_PRIMEIRO_ORDINAL + 1
+
+
+def ordinal_seguinte(estado: Any) -> int:
+    """O `turn_seq` deste turno: o do *checkpoint* mais um, ou o primeiro.
+
+    Um *thread* sem `turn_seq` e um *thread* que nasce — a primeira mensagem do
+    contacto, ou a primeira depois de a retencao o ter apagado — e o ordinal
+    sai do `primeiro_ordinal`. Os que ja o tem continuam a subir de um em um,
+    e e isso que faz os rascunhos ja gravados continuarem a resolver-se: o
+    `draft_id` deles esta no `cart` do *checkpoint* e nao se rederiva.
+
+    Sem `turn_id` no estado — so um ensaio que monte o estado a mao o faz; o
+    `estado_inicial` copia-o da invocacao, onde e obrigatorio — fica o 1 de
+    antes.
+    """
+    anterior = estado.get("turn_seq")
+    if anterior:
+        return int(anterior) + 1
+    turn_id = estado.get("turn_id")
+    return primeiro_ordinal(str(turn_id)) if turn_id else 1
+
+
 def exigir_decisao(decisao: object, *, do_operador: bool = False) -> str:
     """Valida a `decisao` contra o dominio fechado, ou levanta.
 
