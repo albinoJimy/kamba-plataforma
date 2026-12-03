@@ -49,11 +49,19 @@ class TestOInventario(unittest.TestCase):
     def test_ha_o_que_conferir(self):
         """Um verde sobre nada nao prova nada: os tres estados estao la."""
         por_estado = {e: [j.nome for j in INVENTARIO if j.estado == e] for e in jobs.ESTADOS}
-        self.assertEqual(por_estado["agendado"], [NOME, "retencao-e-purga", "verificacao-da-auditoria"])
+        # KAM-289: o cancelamento das encomendas sem referencia, a seguir ao prazo do dono.
+        self.assertEqual(
+            por_estado["agendado"],
+            [NOME, "encomendas-sem-referencia", "retencao-e-purga", "verificacao-da-auditoria"],
+        )
         self.assertEqual(por_estado["dentro_de"], ["particoes-dos-meses-seguintes"])
         self.assertEqual(
             set(por_estado["ciclo_proprio"]),
-            {"onboarding-lote-ciclos", "offboarding-dados-ciclo", "reindexacao-do-idx", "reconciliador-de-eventos"},
+            {
+                "onboarding-lote-ciclos", "offboarding-dados-ciclo", "reindexacao-do-idx", "reconciliador-de-eventos",
+                # KAM-289: a expiracao das cobrancas, no processo do servico de pagamentos.
+                "expiracao-das-cobrancas",
+            },
         )
         self.assertGreaterEqual(len(por_estado["por_agendar"]), 15)
 
@@ -119,7 +127,7 @@ class TestOInventario(unittest.TestCase):
 
     def test_canario_um_ciclo_proprio_sem_servico(self):
         mexido = [dataclasses.replace(j, servico="nao-existe") if j.estado == "ciclo_proprio" else j for j in INVENTARIO]
-        self.assertEqual(len([a for a in varrer(mexido) if "o servico `nao-existe` nao tem manifesto" in a]), 4)
+        self.assertEqual(len([a for a in varrer(mexido) if "o servico `nao-existe` nao tem manifesto" in a]), 5)
 
     def test_canario_dentro_de_um_job_que_nao_e_agendado(self):
         mexido = [dataclasses.replace(j, dentro_de="expiracao-das-reservas") if j.estado == "dentro_de" else j

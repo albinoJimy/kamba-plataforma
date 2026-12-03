@@ -204,9 +204,10 @@ function baseFalsa(inicial: Inicial) {
 
 const efeito = efeitoDePagamento({ consumer: "com_pagamentos", agora: () => AGORA });
 
-test("o consumidor lê três tipos: os dois que pagam e a referência", () => {
+test("o consumidor lê quatro tipos: os dois que pagam, a referência e a expiração (KAM-289)", () => {
   assert.deepEqual([...TIPOS_DO_CONSUMIDOR_DE_PAGAMENTOS].sort(), [
     "payment.confirmed",
+    "payment.expired",
     "payment.manual_confirmed",
     "payment.reference_issued",
   ]);

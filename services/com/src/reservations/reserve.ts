@@ -113,6 +113,14 @@ export interface PedidoDeReserva {
    * pode nunca chegar ao PAY. Quem quiser o prazo cheio de uma vez pede-o.
    */
   readonly provisoria?: boolean;
+  /**
+   * Quanto vive a reserva provisória antes de a referência lhe fixar o prazo.
+   * A omissão são os dois minutos do critério 3 (`PROVISORIA_MS`). A criação da
+   * encomenda pede **24 h + 15 min** desde o KAM-289 (2A): com a referência a
+   * nascer por evento (1A do KAM-277), dois minutos libertavam o stock de um
+   * pedido cuja referência ainda podia chegar.
+   */
+  readonly prazoProvisorioMs?: Duration;
 }
 
 const UUID_CANONICO =
@@ -190,7 +198,9 @@ export async function reserveStock(
   const agora = (r.agora ?? (() => new Date()))();
   const provisoria = pedido.provisoria ?? true;
   const expiraAt = provisoria
-    ? prazoProvisorio(agora)
+    ? pedido.prazoProvisorioMs === undefined
+      ? prazoProvisorio(agora)
+      : new Date(agora.getTime() + pedido.prazoProvisorioMs)
     : prazoDaReserva(agora, pedido.ttlMs);
 
   const criadas: Reserva[] = [];

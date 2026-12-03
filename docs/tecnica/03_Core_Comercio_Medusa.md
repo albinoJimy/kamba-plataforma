@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Técnica — Core de Comércio (COM): Medusa v2 sujeito a spike, modelo de dados `platform`, encomendas, reservas, Catálogo AI, reviews |
-| Versão | 1.12 |
+| Versão | 1.13 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `00_Arquitectura_Solucao.md` (âncora), `../exploracao/11-arquitetura-detalhada-engenharia.md` §2–§5, `../exploracao/14-tese-minima-e-plano-de-validacao.md` §3A |
@@ -615,13 +615,13 @@ stateDiagram-v2
 | De | Para | Disparador | Guarda | Efeitos | Evento |
 |---|---|---|---|---|---|
 | — | criada | `createOrder` | rascunho confirmado pelo cliente; preços resolvidos pelo Registo; stock disponível nas linhas que o levam, sem o qual a encomenda não se cria (as `confirmar_dono` reservam depois, §7.3) | `orders_mirror` + `order_intents` + linhas + `reserveStock` (reservas `ativa` com `expira_at` provisório), na mesma transacção; se houver itens `confirmar_dono`: `confirmacao_dono='pendente'`, e a reserva espera pelo dono (§7.3) | `order.created`, `order.reserved` (sem contrato publicado; nenhum componente o emite) |
-| criada | aguarda_pagamento | `payment.reference_issued` (PAY) | `confirmacao_dono IN ('nao_aplicavel','confirmada')`; as linhas que levam stock reservadas | fixa `expira_at` = validade da cobrança + folga (§6.4); sem `payment.reference_issued` em 2 min liberta a reserva (a libertação automática fica fora da primeira onda: KAM-277, 9A) | — |
-| criada | cancelada | cliente desiste / dono recusa | — | libertar reservas (se existirem) | `order.cancelled` |
+| criada | aguarda_pagamento | `payment.reference_issued` (PAY) | `confirmacao_dono IN ('nao_aplicavel','confirmada')`; as linhas que levam stock reservadas | fixa `expira_at` = validade da cobrança + folga (§6.4). A regra dos 2 min saiu (KAM-289, 2A): a referência nasce por evento e pode nascer tarde; a encomenda que fica sem cobrança cancela-se por prazo (linha seguinte) | — |
+| criada | cancelada | cliente desiste / dono recusa / **sem cobrança ao fim de 24 h 15 min** (KAM-289, 2A: o varrimento do COM) | por prazo: `confirmacao_dono='nao_aplicavel'` e **nenhuma cobrança** da encomenda, lida depois da tranca consultiva da encomenda que o PAY também toma ao inserir a cobrança (e o PAY só insere sobre uma `criada`) | libertar reservas (se existirem) | `order.cancelled` (por prazo, `motivo` `sem_referencia`) |
 | aguarda_pagamento | paga | `payment.confirmed` | PAY garante `authn_ok`, valor, referência (04 §5); `paga_via` definido pelo evento | reservas `consumida`; `paga_at` | `order.paid` |
 | aguarda_pagamento | pendente_confirmacao | dono declara «recebi» (Manual) | `total_minor <= limite_manual` do tenant | cobrança passa a `pendente_confirmacao` (PAY) | `order.manual_confirmation_requested` |
 | pendente_confirmacao | paga | `payment.manual_confirmed` | dupla verificação cumprida (04 §4) | idem `paga`, `paga_via='manual_auditado'` | `order.paid` |
 | pendente_confirmacao | aguarda_pagamento | dono rejeita / TTL da confirmação | — | cobrança volta a `emitida` | `order.manual_confirmation_rejected` |
-| aguarda_pagamento | expirada | TTL | `now() >= expira_at`; **reconciliação final** com PAY feita | reservas `expirada`; stock libertado | `order.expired` |
+| aguarda_pagamento | expirada | `payment.expired` (PAY, KAM-289) | o PAY fez a **reconciliação final** da conta (volta limpa e por pagar) e escreveu `cobranca_expirada` 15 min depois do fim da validade; sem resposta do facilitador adia, e nunca expira por isso (§6.5) | reservas `libertada` (motivo `expirada`) e stock de volta, na mesma transacção que a transição | `order.expired` |
 | expirada | aguarda_pagamento | nova referência | stock ainda disponível (re-reserva) | nova reserva e nova cobrança (`tentativa+1`) | `order.reserved` |
 | expirada | cancelada | 2.ª expiração ou pedido do cliente | — | — | `order.cancelled` |
 | expirada | paga | pagamento tardio autenticado | ver §6.6 | tenta re-reservar; senão `excepcao` | `order.paid` (+ `order.exception`) |
@@ -668,7 +668,7 @@ Propriedades: duplo toque ⇒ mesma chave ⇒ 1 encomenda (também na fronteira 
 | Aspecto | Regra |
 |---|---|
 | Quando reserva | Na transacção que cria a encomenda; sem stock, a encomenda não se cria. Itens `confirmar_dono`: só **depois** de `confirmacao_dono='confirmada'` (§7.3). |
-| Quanto dura | `expira_at = fim_validade_cobranca + folga`, com `fim_validade_cobranca = min(now + ttl_tenant, now + 72 h)`; `ttl_tenant ∈ [24 h, 72 h]` (omissão 48 h). Referência AppyPay tem 72 h por omissão (CONFIRMADO, `evidencia/E2` §1.3); no ProxyPay `end_datetime` é nosso (CONFIRMADO). Express (push) dura minutos: reserva curta (omissão 30 min, correspondente à expiração de 30 min do OPG, `evidencia/E2` §1.2). |
+| Quanto dura | Até a referência chegar, a reserva da criação vive **24 h + 15 min** (KAM-289, 2A; era 2 min), e a encomenda que fica sem cobrança cancela-se nesse prazo (§6.2). Com a referência, `expira_at = fim_validade_cobranca + folga`, com `fim_validade_cobranca = min(now + ttl_tenant, now + 72 h)`; `ttl_tenant ∈ [24 h, 72 h]` (omissão 48 h). Referência AppyPay tem 72 h por omissão (CONFIRMADO, `evidencia/E2` §1.3); no ProxyPay `end_datetime` é nosso (CONFIRMADO). Express (push) dura minutos: reserva curta (omissão 30 min, correspondente à expiração de 30 min do OPG, `evidencia/E2` §1.2). |
 | Folga | 15 min após o fim da validade no facilitador, para absorver callbacks atrasados antes de libertar stock. |
 | Atomicidade | `reserveStock` é tudo-ou-nada por encomenda; sobrevenda impedida por `UPDATE ... SET reservada = reservada + :q WHERE quantidade - reservada >= :q`. **A alternativa «ou *reservation items* do Medusa» foi validada em AC-3 e reprovou** (KAM-041, 2026-10-27): mil tentativas concorrentes sobre stock 10 deram **mais de cem reservas** pela camada do módulo, e a protecção que existe vive no passo de *workflow* com um provider de locking *in-memory* que a documentação limita a uma instância. A autoridade da reserva é do `platform` (§10.1). |
 | Stock indicativo | Reserva interna existe, mas **não é promessa de exclusividade** perante o dono (§7.3). |
@@ -676,28 +676,49 @@ Propriedades: duplo toque ⇒ mesma chave ⇒ 1 encomenda (também na fronteira 
 
 ### 6.5 Expiração
 
+Desenho do KAM-289, aprovado pelo fundador a 2026-12-03 (decisões 1A, 2A, 3A e 4A, no bloco do ticket). A ordem
+«reconciliar, libertar, expirar» reparte-se por dois serviços: o PAY decide, porque é ele que tem a fila do
+facilitador e o *ledger*; o COM aplica, porque é ele que tem a encomenda e a reserva.
+
 ```mermaid
 sequenceDiagram
-    participant S as Scheduler BullMQ
-    participant C as COM
-    participant P as PAY
-    participant R as Registo
+    participant P as PAY (volta de 1 min)
+    participant F as Facilitador
+    participant L as Ledger
+    participant C as COM (consumidor)
     participant B as EVT
-    S->>C: varre reservas activas com expira_at vencido (FOR UPDATE SKIP LOCKED)
-    C->>P: reconciliar cobranca (consulta final ao facilitador)
-    alt pagamento autenticado encontrado
-        P-->>C: payment.confirmed
-        C->>C: segue para paga (nao expira)
-    else sem pagamento
-        P-->>C: sem pagamento, cancelar referencia se suportado
-        C->>R: libertar reserva
-        C->>C: transition aguarda_pagamento para expirada (CAS por version)
+    P->>P: cobranças emitida com valid_until + 15 min vencido
+    P->>F: reconciliação fresca da conta (a fila por reconhecer)
+    alt pagamento na fila ou já no ledger
+        P->>L: pagamento_recebido e pagamento_confirmado
+        L-->>C: payment.confirmed (segue para paga, não expira)
+    else volta suja ou facilitador sem resposta
+        P->>P: adia (alerta ao fim de 1 h), e nunca expira por isso
+    else volta limpa e por pagar
+        P->>L: cobranca_expirada (a cobrança passa a expirada)
+        L-->>C: payment.expired (outbox)
+        C->>C: liberta a reserva e passa a encomenda a expirada, na mesma transacção
         C->>B: order.expired (outbox)
     end
-    B-->>S: Cobrancas (C) pode iniciar regua de recuperacao
 ```
 
-Mecanismo duplo: *job* repetível a cada minuto (garantia) + *delayed job* por reserva (precisão). Ambos idempotentes (CAS por `version`). A expiração **nunca** liberta stock sem a consulta final a PAY (evita libertar stock de uma encomenda já paga cujo callback se atrasou).
+- **Quem corre:** a volta vive no processo do PAY, de minuto a minuto (*proposta*); o `payment.expired` chega ao COM
+  pela fila ordenada da encomenda, a mesma da referência e do pagamento. Não há contrato novo: o
+  `payment.expired` e o mapa `cobranca_expirada → payment.expired` são da revisão `0035`.
+- **Paragem a meio:** com a cobrança já `expirada` e o evento no *outbox*, a encomenda continua `aguarda_pagamento`
+  com o stock guardado até o COM o aplicar; o COM liberta e expira na **mesma** transacção do consumo. Nenhuma
+  paragem deixa a reserva libertada com a encomenda por expirar.
+- **Duas voltas:** a porta do *ledger* só aceita `cobranca_expirada` a partir de `emitida`, e o consumo tem o recibo
+  do evento.
+- **Sem resposta do facilitador** (fila bloqueada, pagamento ilegível, processamento falhado, ou sem resposta): adia
+  sem tecto de tentativas, e alerta uma vez quando a cobrança devia ter expirado há mais de 1 h (*proposta*). Uma
+  conta `suspenso` também se reconcilia antes de expirar.
+- **O pagamento que chega depois** é o tardio do §6.6: o PAY confirma-o sobre a cobrança `expirada` (F-07 do `04`), e
+  o COM aplica as regras do §6.6 sobre a encomenda.
+- **A encomenda `criada` sem cobrança** não tem `payment.expired`: cancela-se por prazo (§6.2).
+
+O mecanismo duplo do KAM-045 (*job* repetível sobre as reservas e *delayed job* por reserva) fica como biblioteca e
+não se liga à compra: libertava a reserva sem expirar a encomenda, e a provisória sem consulta nenhuma.
 
 ### 6.6 Pagamento tardio (callback depois da expiração)
 
@@ -954,9 +975,10 @@ Envelope único versionado do documento 11 §3 (`id`, `tipo`, `versao`, `tenant_
 | `payment.reference_issued` | PAY | COM (`criada → aguarda_pagamento`), AGR (aviso; lê os números no COM e envia a referência), DAT | `order_id`, `provider`, `referencia`, `valor_minor`, `currency`, `expira_at` | P |
 | `payment.confirmed` (facilitador autenticado) / `payment.manual_confirmed` (`ManualProvider`) — dois eventos distintos | PAY | COM (transição), AGR (avisa o dono; o cliente é avisado pelo `order.paid`, KAM-284), Cobranças, DAT | `order_id`, `charge_id`, `valor_minor`, `paga_via` | P |
 | `payment.failed` / `payment.mismatch` | PAY | COM (mantém estado), AGR/HND (humano) | `order_id`, `motivo` | P |
+| `payment.expired` | PAY (a cobrança vencida, depois de reconciliar: KAM-289) | COM (`aguarda_pagamento → expirada`, liberta a reserva na mesma transacção) | `order_id`, `provider`, `referencia`, `expira_at` | P |
 | `order.paid` | COM | AGR (o aviso de paga ao cliente, uma vez por encomenda — o `payment.confirmed` sai também num pagamento em duplicado; KAM-284), EVT→Factura (C), Reputação, DAT | `order_id`, `paga_via` | P |
-| `order.expired` | COM/Scheduler | PAY (cancela referência), AGR, Cobranças (C) | `order_id` | P |
-| `order.cancelled` | COM | PAY, AGR | `order_id`, `causa` | P |
+| `order.expired` | COM (ao aplicar o `payment.expired`, KAM-289) | PAY (cancela referência), AGR, Cobranças (C) | `order_id` | P |
+| `order.cancelled` | COM (também o cancelamento por prazo da encomenda sem cobrança, com o `motivo` `sem_referencia`: KAM-289) | PAY, AGR | `order_id`, `causa` | P |
 | `order.exception` | COM | HND/ops | `order_id`, `excepcao` | P |
 | `order.delivered` | COM / GEO (C) | Reputação (review +2 h), Revendedores (D), DAT | `order_id`, `entrega_confirmada_por` | P |
 | `order.refund_requested` | COM | HND/ops, PAY (caso manual) | `order_id`, `motivo` | P |
@@ -1143,3 +1165,4 @@ Convenção: nomes `dominio.acao` em minúsculas; versões `v1`; campos novos s�
 | 1.10 | Novembro 2026 | **KAM-120:** o último item do §17 deixa de ser a tabela *proposta* e passa a descrever a `image_jobs` da revisão `foto_de_produtos` (provisória), com as duas divergências do esboço — as referências do STO em vez do identificador de `media_assets` e o custo em USD em vez de unidade menor inteira — e a finalidade `imagem`. | Equipa KAMBÁ |
 | 1.11 | Dezembro 2026 | KAM-277: §6.2, §6.3, §6.4, §7.3, §10.2 e §12 — o stock reserva-se na transacção que cria a encomenda, e sem ele ela não se cria; o `charge.requested` e o `charge.issued`, que nunca tiveram contrato, saem a favor do `payment.reference_issued` que o `06` §5 já dava. O §7.3 (a confirmação do dono) fica marcado fora da primeira onda, e o §12 deixa de dar a confirmação do dono ao `order.created`, que o contrato nunca teve. Decisões do fundador de 2026-12-01, no bloco do KAM-277 (EPIC-05): 1A, 2A, 3A, 8A e 9A, e as emendas ao §6.3, ao §7.3 e a essa linha do §12, autorizadas depois. | Equipa KAMBÁ |
 | 1.12 | Dezembro 2026 | KAM-284: §12 — o aviso de paga ao cliente sai do `order.paid`, que sai uma só vez por encomenda, e não do `payment.confirmed`, que desde a revisão `0051` sai também num pagamento em duplicado; o dono continua avisado pelo pagamento. Achado do KAM-277, escrito no bloco do KAM-284. | Equipa KAMBÁ |
+| 1.13 | Dezembro 2026 | KAM-289: §6.2, §6.4, §6.5 e §12, autorizados pelo fundador a 2026-12-03 (decisões 1A, 2A, 3A e 4A). A expiração passa a ser do PAY, que reconcilia e escreve `cobranca_expirada`, e do COM, que ao ler o `payment.expired` liberta a reserva e expira a encomenda na mesma transacção; o §6.5 troca o diagrama do varrimento das reservas por este. A regra dos 2 min sai: a reserva da criação espera 24 h 15 min pela referência, e a encomenda que fica sem cobrança cancela-se nesse prazo, com o `motivo` `sem_referencia` e a tranca que o PAY também toma. §12: o `payment.expired` ganha o COM como consumidor, e o produtor do `order.expired` é o COM. | Equipa KAMBÁ (redigido por agente) |
