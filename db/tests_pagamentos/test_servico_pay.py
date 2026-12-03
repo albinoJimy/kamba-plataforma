@@ -21,6 +21,12 @@ a chave           a referencia da chave le-se com o papel do servico; o papel do
 as lojas          a reconciliacao acha-as pela porta que devolve so o tenant
 o estado          as contas leem-se com a palavra do dominio da base, e a de
                   `staging` esta em `teste_sandbox_ok`
+a expiracao       (KAM-289) as vencidas leem-se pelo limite; o `cobranca_expirada`
+                  do sistema leva a `expirada` e publica o `payment.expired`; o
+                  tardio (`pagamento_confirmado` sobre `expirada`) paga
+a barreira        (KAM-289) o INSERT so entra sobre uma encomenda `criada`, e a
+                  tranca da encomenda serializa-o com o cancelamento do COM, nas
+                  duas ordens
 ```
 """
 
@@ -31,11 +37,14 @@ import re
 import uuid
 from pathlib import Path
 
+from tests import factories
 from tests.base import PRIVILEGIO_INSUFICIENTE, VIOLACAO_DE_CHECK, VIOLACAO_DE_UNICIDADE, ConsultaDoTypeScript
 from tests_pagamentos.base import VALOR, ComLedger
 
 RAIZ = Path(__file__).resolve().parents[2]
 SQL_DO_PAY = RAIZ / "services" / "pay" / "src" / "sql.ts"
+EXPIRACAO_DO_CORE = RAIZ / "packages" / "core-ts" / "src" / "pagamentos" / "expiracao.ts"
+CONSULTAS_DO_COM = RAIZ / "services" / "com" / "src" / "orders" / "consultas.ts"
 RECONCILIACAO = RAIZ / "services" / "pay" / "src" / "reconciliacao.ts"
 HOOKS = RAIZ / "packages" / "core-ts" / "src" / "pagamentos" / "hooks.ts"
 
@@ -61,6 +70,16 @@ SEGREDOS = _consulta("SQL_SEGREDOS_DA_CONTA")
 CONTAS = _consulta("SQL_CONTAS_DO_FACILITADOR", RECONCILIACAO)
 LOJAS = _consulta("SQL_LOJAS_A_RECONCILIAR", RECONCILIACAO)
 APPEND = _consulta("SQL_APPEND_PAYMENT_EVENT", HOOKS)
+VENCIDAS = _consulta("SQL_COBRANCAS_VENCIDAS")
+ESTADO_DA_COBRANCA = _consulta("SQL_ESTADO_DA_COBRANCA")
+TRANCAR = _consulta("SQL_TRANCAR_COBRANCA_DA_ENCOMENDA", EXPIRACAO_DO_CORE)
+#: A metade do COM da barreira: ha cobranca desta encomenda?
+COBRANCA_EXISTE = _consulta("SQL_COBRANCA_DA_ENCOMENDA_EXISTE", CONSULTAS_DO_COM)
+#: A leitura do cancelamento por prazo, como `kamba_batch` (KAM-289, 2A).
+SEM_REFERENCIA = _consulta("SQL_ENCOMENDAS_SEM_REFERENCIA", CONSULTAS_DO_COM)
+
+#: `lock_not_available`: a tranca nao veio dentro do `lock_timeout`.
+TRANCA_OCUPADA = "55P03"
 
 
 class ComServicoPay(ComLedger):
@@ -197,5 +216,249 @@ class TestCadeias(ComServicoPay):
         exportadas = set(re.findall(r"^export const (SQL_[A-Z_]+) = `", texto, re.M))
         self.assertEqual(declaradas, exportadas)
         exercitadas = {c.nome for c in (ENCOMENDA, CONTA_DA_LOJA, TECTO, DA_ENCOMENDA, POR_ID, INSERIR,
-                                        POR_REFERENCIA, JA_REGISTADO, SEGREDOS)}
+                                        POR_REFERENCIA, JA_REGISTADO, SEGREDOS, VENCIDAS, ESTADO_DA_COBRANCA)}
         self.assertEqual(exercitadas, exportadas)
+
+
+class TestExpiracao(ComServicoPay):
+    """KAM-289 (1A, 3A): a leitura das vencidas, a escrita da expiracao e o tardio."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.cobranca = str(uuid.uuid4())
+        self.inserir(self.cobranca, "100000040")
+        self.facto(self.cobranca, "referencia_emitida", "sistema", "informativo")
+        self.validade = self.correr(POR_ID, self.cobranca)[0][4]
+
+    def vencidas(self, limite) -> list[str]:
+        return [str(l[0]) for l in self.correr(VENCIDAS, self.tenant, PROVIDER, limite, 100)]
+
+    def test_as_vencidas_leem_se_pelo_limite_e_so_as_emitidas(self) -> None:
+        um_segundo = datetime.timedelta(seconds=1)
+        self.assertEqual(self.vencidas(self.validade), [], "o limite e estrito")
+        self.assertEqual(self.vencidas(self.validade + um_segundo), [self.cobranca])
+        (linha,) = self.correr(VENCIDAS, self.tenant, PROVIDER, self.validade + um_segundo, 100)
+        self.assertEqual((str(linha[1]), linha[2]), (self.conta, VALOR))
+        self.assertEqual(self.correr(ESTADO_DA_COBRANCA, self.cobranca), [["emitida", VALOR]])
+        # Outra loja nao ve esta.
+        outro = self.criar_tenant()
+        self.contexto(self.app, outro)
+        self.assertEqual(self.correr(VENCIDAS, self.tenant, PROVIDER, self.validade + um_segundo, 100), [])
+
+    def test_a_expiracao_do_sistema_leva_a_expirada_e_publica_o_payment_expired(self) -> None:
+        (feito,) = self.facto(self.cobranca, "cobranca_expirada", "sistema", "informativo")
+        self.assertEqual(feito[3], "expirada")
+        self.assertEqual(self.envelopes("payment.expired"), [[PRODUTOR]])
+        self.assertEqual(self.vencidas(self.validade + datetime.timedelta(days=1)), [], "ja nao e vencida")
+        # Duas voltas, uma escrita: a porta recusa a segunda.
+        self.assertErroSql(
+            VIOLACAO_DE_CHECK, self.app, APPEND.sql,
+            APPEND.args(self.cobranca, "cobranca_expirada", self.conta, VALOR, "sistema", True, "informativo",
+                        None, "sistema", None, None, "{}", None),
+        )
+
+    def test_o_tardio_sobre_a_expirada_paga_e_publica_o_payment_confirmed(self) -> None:
+        self.facto(self.cobranca, "cobranca_expirada", "sistema", "informativo")
+        self.facto(self.cobranca, "pagamento_recebido", "hmac", "informativo", "rps:40")
+        (feito,) = self.facto(self.cobranca, "pagamento_confirmado", "hmac", "aceite", "rps:40")
+        self.assertEqual(feito[3], "paga")
+        self.assertEqual(self.envelopes("payment.confirmed"), [[PRODUTOR]])
+
+    def test_a_expiracao_sobre_uma_paga_e_recusada(self) -> None:
+        """Um pagamento que entrou entre a reconciliacao e a escrita ganha: a porta recusa a aresta."""
+        self.facto(self.cobranca, "pagamento_recebido", "hmac", "informativo", "rps:41")
+        self.facto(self.cobranca, "pagamento_confirmado", "hmac", "aceite", "rps:41")
+        self.assertErroSql(
+            VIOLACAO_DE_CHECK, self.app, APPEND.sql,
+            APPEND.args(self.cobranca, "cobranca_expirada", self.conta, VALOR, "sistema", True, "informativo",
+                        None, "sistema", None, None, "{}", None),
+        )
+
+
+class TestBarreira(ComServicoPay):
+    """KAM-289 (2A): a cobranca e o cancelamento por prazo, com a mesma tranca, nas duas ordens.
+
+    Duas ligacoes do `kamba_app`, cada uma com o seu contexto: a do servico (a
+    `reservar` da emissao) e a do COM (o `cancelarSemReferencia`). O
+    `lock_timeout` curto mostra que a segunda espera pela primeira; depois de a
+    primeira confirmar, a segunda repete e decide com o que a primeira escreveu.
+    """
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.validade = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=24)
+
+    def ligacao_do_tenant(self):
+        conexao = self.ligar("app")
+        cursor = conexao.cursor()
+        self.contexto(cursor, self.tenant)
+        return conexao, cursor
+
+    def trancar(self, cursor) -> None:
+        cursor.execute(TRANCAR.sql, TRANCAR.args(self.encomenda))
+        cursor.fetchall()
+
+    def tranca_ocupada(self, cursor) -> None:
+        """A tranca esta com a outra ligacao: com o `lock_timeout` curto, a espera da `55P03`."""
+        cursor.execute("SET lock_timeout = '300ms'")
+        self.assertErroSql(TRANCA_OCUPADA, cursor, TRANCAR.sql, TRANCAR.args(self.encomenda))
+
+    def cancelar(self, cursor) -> None:
+        """O que o `transition` do COM escreve: o CAS da encomenda e o registo, na mesma transaccao."""
+        cursor.execute(
+            "UPDATE platform.orders_mirror SET estado = 'cancelada', version = version + 1, "
+            "       atualizado_at = now() "
+            " WHERE tenant_id = %s AND id = %s AND estado = 'criada' RETURNING version",
+            (self.tenant, self.encomenda),
+        )
+        (versao,) = cursor.fetchone()
+        cursor.execute(
+            "INSERT INTO platform.order_state_log "
+            "       (tenant_id, order_id, de, para, version, causa, evento_id, actor_kind, actor_id) "
+            "VALUES (%s, %s, 'criada', 'cancelada', %s, 'sem_referencia', NULL, 'sistema', 'sem_referencia')",
+            (self.tenant, self.encomenda, versao),
+        )
+
+    def inserir_em(self, cursor, cobranca: str) -> None:
+        self.correr(INSERIR, cobranca, self.tenant, self.encomenda, self.conta, PROVIDER, "100000050", VALOR,
+                    self.validade, cursor=cursor)
+
+    def test_a_cobranca_primeiro_o_cancelamento_espera_e_ja_nao_cancela(self) -> None:
+        pay, cp = self.ligacao_do_tenant()
+        self.trancar(cp)
+        cobranca = str(uuid.uuid4())
+        self.inserir_em(cp, cobranca)
+
+        com, cc = self.ligacao_do_tenant()
+        self.tranca_ocupada(cc)
+        com.rollback()
+        pay.commit()
+
+        self.contexto(cc, self.tenant)
+        self.trancar(cc)
+        self.assertEqual([str(l[0]) for l in self.correr(COBRANCA_EXISTE, self.tenant, self.encomenda, cursor=cc)],
+                         [cobranca], "o COM ve a cobranca e nao cancela")
+        com.rollback()
+
+    def test_o_cancelamento_primeiro_a_cobranca_espera_e_nao_entra(self) -> None:
+        com, cc = self.ligacao_do_tenant()
+        self.trancar(cc)
+        self.assertEqual(self.correr(COBRANCA_EXISTE, self.tenant, self.encomenda, cursor=cc), [])
+        self.cancelar(cc)
+
+        pay, cp = self.ligacao_do_tenant()
+        self.tranca_ocupada(cp)
+        pay.rollback()
+        com.commit()
+
+        self.contexto(cp, self.tenant)
+        self.trancar(cp)
+        self.inserir_em(cp, str(uuid.uuid4()))
+        self.assertEqual(self.correr(DA_ENCOMENDA, self.encomenda, cursor=cp), [], "a cobranca nao entrou")
+        (encomenda,) = self.correr(ENCOMENDA, self.encomenda, cursor=cp)
+        self.assertEqual(encomenda[3], "cancelada", "e o servico le-o como recusa")
+        pay.rollback()
+
+    def test_a_instrucao_que_espera_pela_tranca_ve_o_cancelamento(self) -> None:
+        """A espera a serio, e nao o `lock_timeout`: o servico bloqueia na tranca, o COM
+        confirma, e o `INSERT` que vem a seguir a tranca ja ve a encomenda `cancelada`
+        (READ COMMITTED: cada instrucao tem o seu instantaneo). Achado da revisao."""
+        import threading
+
+        com, cc = self.ligacao_do_tenant()
+        self.trancar(cc)
+        self.cancelar(cc)
+        pay, cp = self.ligacao_do_tenant()
+        resultado: dict = {}
+
+        def servico() -> None:
+            try:
+                self.trancar(cp)  # espera aqui pelo COMMIT do COM
+                resultado["inseridas"] = self.correr(
+                    INSERIR, str(uuid.uuid4()), self.tenant, self.encomenda, self.conta, PROVIDER,
+                    "100000051", VALOR, self.validade, cursor=cp,
+                )
+                resultado["cobrancas"] = self.correr(DA_ENCOMENDA, self.encomenda, cursor=cp)
+            except Exception as erro:  # noqa: BLE001 - devolve-se ao ensaio
+                resultado["erro"] = erro
+
+        fio = threading.Thread(target=servico)
+        fio.start()
+        fio.join(timeout=1.5)
+        self.assertTrue(fio.is_alive(), "o servico devia estar a espera da tranca")
+        com.commit()
+        fio.join(timeout=30)
+        self.assertFalse(fio.is_alive(), "o servico nao acordou depois do COMMIT do COM")
+        self.assertNotIn("erro", resultado, resultado.get("erro"))
+        self.assertEqual(resultado["cobrancas"], [], "a cobranca nao entrou")
+        pay.rollback()
+
+    def test_sem_a_tranca_as_duas_confirmavam(self) -> None:
+        """O controlo: o *write skew* que a tranca fecha existe, e e por isso que ela esta la.
+
+        Sem tranca, o COM le «sem cobranca» antes de o servico confirmar a dele, e
+        cancela depois: as duas leituras foram verdadeiras no seu instante.
+        """
+        com, cc = self.ligacao_do_tenant()
+        self.assertEqual(self.correr(COBRANCA_EXISTE, self.tenant, self.encomenda, cursor=cc), [])
+        pay, cp = self.ligacao_do_tenant()
+        self.inserir_em(cp, str(uuid.uuid4()))  # a encomenda ainda esta `criada`
+        pay.commit()
+        self.cancelar(cc)
+        com.commit()
+        (encomenda,) = self.consultar(
+            "SELECT o.estado, count(c.id) FROM platform.orders_mirror o "
+            "  LEFT JOIN platform.payment_charges c ON c.order_id = o.id "
+            " WHERE o.id = %s GROUP BY o.estado",
+            (self.encomenda,),
+        )
+        self.assertEqual(encomenda, ("cancelada", 1), "cancelada e com cobranca: o defeito sem a tranca")
+
+
+
+class TestSemReferencia(ComServicoPay):
+    """KAM-289 (2A): a leitura do cancelamento por prazo, como `kamba_batch`.
+
+    Esta aqui e nao em `tests_encomendas` porque precisa de cobrancas, e as
+    sementes delas (conta, nivel de confianca, a porta) sao desta suite. As
+    sementes sao confirmadas (a `semente` e do administrador, em *autocommit*):
+    a ligacao do lote nao veria o que outra ainda nao confirmou.
+    """
+
+    def ler(self, limite, papel: str = "batch") -> set[str]:
+        cursor = self.ligar(papel).cursor()
+        # O lote largo: a base da suite e partilhada pelos ensaios dela.
+        cursor.execute(SEM_REFERENCIA.sql, SEM_REFERENCIA.args(limite, 100_000))
+        return {str(l[0]) for l in cursor.fetchall()}
+
+    def futuro(self):
+        return datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=2)
+
+    def test_ve_a_criada_sem_cobranca_e_so_depois_do_prazo(self) -> None:
+        self.assertIn(self.encomenda, self.ler(self.futuro()))
+        passado = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=1)
+        self.assertNotIn(self.encomenda, self.ler(passado))
+
+    def test_a_que_tem_cobranca_nao_sai(self) -> None:
+        com_cobranca = self.criar_encomenda(self.tenant)
+        self.criar_cobranca(self.tenant, self.conta, order_id=com_cobranca)
+        vistas = self.ler(self.futuro())
+        self.assertNotIn(com_cobranca, vistas)
+        self.assertIn(self.encomenda, vistas)
+
+    def test_a_que_espera_pelo_dono_nao_sai(self) -> None:
+        contacto = factories.contacto(self.semente, self.tenant)
+        self.semente.execute(
+            "INSERT INTO platform.orders_mirror "
+            "(tenant_id, contact_id, intent_key, total_minor, lines_snapshot, confirmacao_dono) "
+            "VALUES (%s, %s, %s, %s, '[]'::jsonb, 'pendente') RETURNING id",
+            (self.tenant, contacto, f"intent-{uuid.uuid4().hex[:12]}", VALOR),
+        )
+        do_dono = str(self.semente.fetchone()[0])
+        self.assertNotIn(do_dono, self.ler(self.futuro()))
+
+    def test_atravessa_tenants_pelo_lote_e_nao_pela_app_sem_contexto(self) -> None:
+        outro = self.criar_tenant()
+        segunda = self.criar_encomenda(outro)
+        self.assertLessEqual({self.encomenda, segunda}, self.ler(self.futuro()))
+        self.assertEqual(self.ler(self.futuro(), "app"), set())

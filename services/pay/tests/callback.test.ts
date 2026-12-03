@@ -243,7 +243,7 @@ describe("callback: G2-G7 pela porta do ledger", () => {
     assert.equal(r.veredicto.tipo, "confirmado", "00123 e 123 sao a mesma entidade");
   });
 
-  it("pagamento tardio (cobranca expirada): fica so o facto, e a decisao e do COM", async () => {
+  it("pagamento tardio (cobranca expirada): o facto e a confirmacao, e a cobranca fica paga (KAM-289, 3A)", async () => {
     cena = await preparar();
     const cobranca = [...cena.m.base.estado.cobrancas.values()][0];
     assert.ok(cobranca !== undefined);
@@ -253,8 +253,8 @@ describe("callback: G2-G7 pela porta do ledger", () => {
     const r = await fim;
     assert.ok(!(r instanceof Error));
     assert.equal(r.veredicto.tipo, "tardio");
-    assert.deepEqual(r.escritos, ["pagamento_recebido"]);
-    assert.equal(cobranca.estado, "expirada");
+    assert.deepEqual(r.escritos, ["pagamento_recebido", "pagamento_confirmado"]);
+    assert.equal(cobranca.estado, "paga");
   });
 });
 

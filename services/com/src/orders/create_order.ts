@@ -77,6 +77,7 @@
  *   `order_nasce_criada`) e esta função não chama a `transition`.
  */
 
+import { PRAZO_SEM_REFERENCIA_MS } from "@kamba/core-ts/pagamentos";
 import { checkCeiling } from "@kamba/core-ts/ten";
 
 import {
@@ -878,6 +879,10 @@ export async function concluirIntencao(
   // KAM-046 deixa essa «sem referência nem reserva», e a confirmação do dono
   // está fora da primeira onda (8A do KAM-277). Provisória: o prazo fixa-o o
   // `payment.reference_issued`, no consumidor de pagamentos (`fixarPrazo`).
+  // Até lá vive **24 h + 15 min** e não dois minutos (KAM-289, 2A): a
+  // referência nasce por evento e pode nascer tarde, e quem liberta uma
+  // encomenda sem cobrança é o cancelamento por prazo (`./sem_referencia.ts`),
+  // com a tranca que o serviço de pagamentos também toma.
   // Uma oferta `garantido` sem quantidade declarada recusa no `SQL_RESERVAR`,
   // e é o `OUT_OF_STOCK` da 3A.
   if (reservar && confirmacao === "nao_aplicavel") {
@@ -893,6 +898,7 @@ export async function concluirIntencao(
           .sort((a, b) => (a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : a.lineNo - b.lineNo)),
         ttlMs: TTL_OMISSAO_MS,
         provisoria: true,
+        prazoProvisorioMs: PRAZO_SEM_REFERENCIA_MS,
       },
     );
     if (reservada.tipo === "erro") {

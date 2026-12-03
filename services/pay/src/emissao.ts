@@ -30,11 +30,11 @@
  * facto escrito                    a cobrança já não está `iniciada`: nada a fazer
  * ```
  *
- * ## As três recusas definitivas
+ * ## As quatro recusas definitivas
  *
  * Repetir não as resolve, e por isso **não levantam**: o evento consome-se, a
  * recusa regista-se e alerta-se, e a encomenda fica `criada` com o stock que o
- * COM reservou (a expiração é do KAM-289).
+ * COM reservou, até o COM a cancelar por prazo (KAM-289, 2A).
  *
  * ```text
  * confirmacao_dono   a encomenda espera pelo dono (8A: fora da primeira onda;
@@ -42,7 +42,17 @@
  * sem_conta          a loja não tem conta do facilitador que possa cobrar
  * tecto              sem nível de confiança, ou o valor acima do tecto: o
  *                    *trigger* da `0065` recusaria o INSERT depois do POST
+ * encomenda_fechada  a encomenda já não está `criada`: o COM cancelou-a por
+ *                    prazo (KAM-289), e não se emite para ela
  * ```
+ *
+ * ## A barreira com o cancelamento por prazo (KAM-289)
+ *
+ * O COM cancela a encomenda `criada` que ficou sem cobrança. O `INSERT` da
+ * cobrança (passo 2) toma a mesma tranca da encomenda que o cancelamento toma,
+ * e só entra sobre uma encomenda `criada`: ou a cobrança entra primeiro e o COM
+ * já não cancela, ou o cancelamento entra primeiro e a cobrança não entra — e
+ * então o número pedido no passo 1 nunca chega a ser pagável (não há `PUT`).
  *
  * O tecto confere-se **antes** do `POST`, e não se deixa ao *trigger*: com o
  * *trigger*, o número já tinha sido pedido.
@@ -84,7 +94,22 @@ export type DependenciasDaEmissao = {
 export type ResultadoDaEmissao =
   | { readonly tipo: "emitida"; readonly chargeId: string; readonly referencia: string }
   | { readonly tipo: "ja_emitida"; readonly chargeId: string }
-  | { readonly tipo: "recusada"; readonly motivo: "confirmacao_dono" | "sem_conta" | "tecto" };
+  | {
+      readonly tipo: "recusada";
+      readonly motivo: "confirmacao_dono" | "sem_conta" | "tecto" | "encomenda_fechada";
+    };
+
+/**
+ * A encomenda deixou de estar `criada` entre a leitura e o `INSERT` da cobrança
+ * (o COM cancelou-a por prazo). Lança-o o `reservar`, e o `emitirReferencia`
+ * lê-o como a recusa `encomenda_fechada`.
+ */
+export class EncomendaFechada extends Error {
+  constructor(orderId: string) {
+    super(`a encomenda ${orderId} ja nao esta criada: nao se emite referencia para ela`);
+    this.name = "EncomendaFechada";
+  }
+}
 
 /**
  * Emite a referência de uma encomenda. `bdDoConsumo` é a ligação da transacção
@@ -118,6 +143,13 @@ export async function emitirReferencia(
   if (lido.cobranca !== undefined && String(lido.cobranca.estado) !== "iniciada") {
     return { tipo: "ja_emitida", chargeId: String(lido.cobranca.id) };
   }
+  // Sem cobrança, só uma encomenda `criada` se cobra (KAM-289): uma cancelada
+  // pelo COM por prazo, ou num estado a que já não chega referência, não. Com
+  // cobrança `iniciada` retoma-se sempre — a barreira garante que o COM não
+  // cancelou uma encomenda que já tinha cobrança.
+  if (lido.cobranca === undefined && String(lido.encomenda.estado) !== "criada") {
+    return { tipo: "recusada", motivo: "encomenda_fechada" };
+  }
   if (lido.conta === undefined) return { tipo: "recusada", motivo: "sem_conta" };
   const total = BigInt(String(lido.encomenda.total_minor));
   if (
@@ -140,17 +172,23 @@ export async function emitirReferencia(
       ? new Date(agora() + VALIDADE_DA_REFERENCIA_MS).toISOString()
       : new Date(lido.cobranca.valid_until as string | Date).toISOString();
   const referencias = new ReferenciasDaEncomenda(deps.transaccao, tenantId, orderId);
-  const resultado = await deps.adaptador(conta, referencias).createCharge({
-    chargeId,
-    tenantId,
-    accountId,
-    numeroPublico: String(lido.encomenda.numero_publico),
-    amount: total,
-    currency: "AOA",
-    metodo: "referencia",
-    validUntil,
-    customFields: { charge: chargeId },
-  });
+  let resultado: Awaited<ReturnType<pagamentos.PaymentProvider["createCharge"]>>;
+  try {
+    resultado = await deps.adaptador(conta, referencias).createCharge({
+      chargeId,
+      tenantId,
+      accountId,
+      numeroPublico: String(lido.encomenda.numero_publico),
+      amount: total,
+      currency: "AOA",
+      metodo: "referencia",
+      validUntil,
+      customFields: { charge: chargeId },
+    });
+  } catch (erro) {
+    if (erro instanceof EncomendaFechada) return { tipo: "recusada", motivo: "encomenda_fechada" };
+    throw erro;
+  }
   if (resultado.kind !== "referencia") {
     throw new Error("o adaptador nao devolveu uma referencia");
   }
@@ -204,6 +242,9 @@ export class ReferenciasDaEncomenda implements pagamentos.proxypay.ReferenciasEm
 
   async reservar(nova: pagamentos.proxypay.ReferenciaEmitida): Promise<pagamentos.proxypay.ReferenciaEmitida> {
     return this.#transaccao(this.#tenantId, async (bd) => {
+      // A tranca antes do `INSERT`, que lê o estado da encomenda: ver a nota do
+      // módulo, «a barreira com o cancelamento por prazo».
+      await bd.query(pagamentos.SQL_TRANCAR_COBRANCA_DA_ENCOMENDA, [this.#orderId]);
       await bd.query(SQL_INSERIR_COBRANCA, [
         nova.chargeId,
         this.#tenantId,
@@ -216,9 +257,14 @@ export class ReferenciasDaEncomenda implements pagamentos.proxypay.ReferenciasEm
       ]);
       const ficou = _emitida((await bd.query(SQL_COBRANCA_DA_ENCOMENDA, [this.#orderId])).rows[0]);
       if (ficou === undefined) {
-        // O `INSERT` não entrou e não há cobrança da encomenda: o conflito foi
-        // noutro índice (o mesmo número noutra cobrança da conta). Levanta, e a
-        // repetição pede outro número.
+        // O `INSERT` não entrou e não há cobrança da encomenda. Ou a encomenda
+        // já não está `criada` (o COM cancelou-a por prazo: recusa definitiva),
+        // ou o conflito foi noutro índice (o mesmo número noutra cobrança da
+        // conta): levanta, e a repetição pede outro número.
+        const encomenda = (await bd.query(SQL_ENCOMENDA_A_COBRAR, [this.#orderId])).rows[0];
+        if (encomenda === undefined || String(encomenda.estado) !== "criada") {
+          throw new EncomendaFechada(this.#orderId);
+        }
         throw new Error("a cobranca nao ficou gravada: o numero colide com outra cobranca da conta");
       }
       return ficou;

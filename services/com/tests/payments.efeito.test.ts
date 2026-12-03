@@ -53,7 +53,7 @@ import {
   payloadDeFalha,
 } from "../src/payments/efeito.ts";
 import { CORTES_DO_LAG, Lag } from "../src/payments/metricas.ts";
-import { SQL_CONSUMIR } from "../src/reservations/consultas.ts";
+import { SQL_CONSUMIR, SQL_LER_RESERVAS } from "../src/reservations/consultas.ts";
 import { SQL_MERCHANT_DO_TENANT } from "../src/repo-base/index.ts";
 
 const TENANT = "3f1c2a9e-0d4b-4e55-9a7c-1b2c3d4e5f60";
@@ -227,6 +227,11 @@ function baseFalsa(inicial: Estado, depoisDeLer?: () => void) {
       }
       if (sql === SQL_CONSUMIR) {
         reservasConsumidas += 1;
+        return { rows: [], rowCount: 0 };
+      }
+      // KAM-289: o caminho normal pergunta se ha linhas com a reserva libertada.
+      // Sem reservas (uma venda de servico), nao ha nada a refazer.
+      if (sql === SQL_LER_RESERVAS) {
         return { rows: [], rowCount: 0 };
       }
       if (sql === SQL_EMITIR) {
@@ -511,7 +516,8 @@ test("um tipo que nao paga e recusado em vez de transitar", async () => {
     total_minor: String(VALOR),
   });
   await assert.rejects(() =>
-    efeito()(base.cliente, envelopeDe("payment.expired", { order_id: ORDEM })),
+    // Era o `payment.expired`, que desde o KAM-289 tem efeito próprio.
+    efeito()(base.cliente, envelopeDe("payment.failed", { order_id: ORDEM })),
   );
   assert.equal(base.vistas.length, 0);
 });

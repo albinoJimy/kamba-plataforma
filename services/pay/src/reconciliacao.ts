@@ -38,7 +38,7 @@ export const SQL_CONTAS_DO_FACILITADOR = `
  * As lojas com conta deste facilitador num estado que pode cobrar: só o tenant,
  * pela porta `SECURITY DEFINER` da `0097`. **Os estados são da função**, e são os
  * do `ESTADOS_QUE_OCUPAM`: com eles livres, o papel listava as lojas com conta em
- * qualquer estado (achado da revisão).
+ * qualquer estado (achado da revisão do KAM-288).
  */
 export const SQL_LOJAS_A_RECONCILIAR = `
   SELECT tenant_id FROM platform.pay_lojas_a_reconciliar($1) AS lojas(tenant_id)
@@ -59,36 +59,54 @@ export type DependenciasDaReconciliacaoNaBase = {
   readonly agora?: () => number;
 };
 
+/**
+ * O `Reconciliador` com as portas sobre a base, e a forma de conhecer as contas
+ * de uma loja fora de uma volta.
+ *
+ * O `conhecerLoja` existe por causa da expiração (KAM-289): o `antesDeExpirar`
+ * pede uma volta fresca de **uma** conta (`conta(acct, true)`), sem passar pelo
+ * `volta()` que enche o mapa das contas — e sem o mapa, o G3 e o *worker* não
+ * sabem de que loja a conta é. Lê **todas** as contas da loja, em qualquer
+ * estado: uma conta `suspenso`, que a volta de 5 min salta, também se
+ * reconcilia antes de expirar (4A).
+ */
+export type ReconciliadorNaBase = pagamentos.proxypay.Reconciliador & {
+  conhecerLoja(tenantId: string): Promise<readonly pagamentos.proxypay.ContaParaReconciliar[]>;
+};
+
 /** O `Reconciliador` com as portas sobre a base. */
-export function reconciliadorNaBase(deps: DependenciasDaReconciliacaoNaBase): pagamentos.proxypay.Reconciliador {
+export function reconciliadorNaBase(deps: DependenciasDaReconciliacaoNaBase): ReconciliadorNaBase {
   const conhecidas = new Map<string, ContaConhecida>();
   const daConta = (accountId: string): ContaConhecida => {
     const conta = conhecidas.get(accountId);
     if (conta === undefined) throw new Error("conta fora da lista desta volta");
     return conta;
   };
-  const contas = async (): Promise<readonly pagamentos.proxypay.ContaParaReconciliar[]> => {
+  const conhecerLoja = async (tenantId: string): Promise<readonly pagamentos.proxypay.ContaParaReconciliar[]> => {
+    const linhas = await deps.transaccao(tenantId, async (bd) =>
+      (await bd.query(SQL_CONTAS_DO_FACILITADOR, [tenantId, proxypay.ID_PROXYPAY_RPS])).rows,
+    );
     const todas: pagamentos.proxypay.ContaParaReconciliar[] = [];
-    for (const tenantId of await deps.lojas()) {
-      const linhas = await deps.transaccao(tenantId, async (bd) =>
-        (await bd.query(SQL_CONTAS_DO_FACILITADOR, [tenantId, proxypay.ID_PROXYPAY_RPS])).rows,
-      );
-      for (const linha of linhas) {
-        const accountId = String(linha.id);
-        conhecidas.set(accountId, {
-          tenantId,
-          entidade: linha.entidade === null ? null : String(linha.entidade),
-          posId: linha.pos_id === null ? null : String(linha.pos_id),
-        });
-        todas.push({
-          segredos: { accountId, credenciaisRef: String(linha.credenciais_ref) },
-          estado: String(linha.estado),
-        });
-      }
+    for (const linha of linhas) {
+      const accountId = String(linha.id);
+      conhecidas.set(accountId, {
+        tenantId,
+        entidade: linha.entidade === null ? null : String(linha.entidade),
+        posId: linha.pos_id === null ? null : String(linha.pos_id),
+      });
+      todas.push({
+        segredos: { accountId, credenciaisRef: String(linha.credenciais_ref) },
+        estado: String(linha.estado),
+      });
     }
     return todas;
   };
-  return new proxypay.Reconciliador(
+  const contas = async (): Promise<readonly pagamentos.proxypay.ContaParaReconciliar[]> => {
+    const todas: pagamentos.proxypay.ContaParaReconciliar[] = [];
+    for (const tenantId of await deps.lojas()) todas.push(...(await conhecerLoja(tenantId)));
+    return todas;
+  };
+  const reconciliador = new proxypay.Reconciliador(
     {
       fila: deps.fila,
       cobrancaNossa: async (accountId, referencia) => {
@@ -118,4 +136,5 @@ export function reconciliadorNaBase(deps: DependenciasDaReconciliacaoNaBase): pa
     },
     contas,
   );
+  return Object.assign(reconciliador, { conhecerLoja });
 }

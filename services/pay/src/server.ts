@@ -3,12 +3,13 @@
  * *flags* ligadas (ADR-L013, linha (m)); noutro ambiente serve só a sonda e
  * guarda os *callbacks* sem os verificar.
  *
- * ## Três peças num processo
+ * ## Quatro peças num processo
  *
  * ```text
  * HTTP           /healthz e o callback (§5.1), pela borda de staging
  * consumidor     order.created -> a referência (decisão 1A do KAM-277)
  * reconciliação  a fila do facilitador, de 5 em 5 min (§8)
+ * expiração      as cobranças vencidas, de minuto a minuto (KAM-289)
  * ```
  *
  * Num processo, e não em três, porque a primeira onda tem uma loja.
@@ -43,6 +44,7 @@ import { comTenant } from "@kamba/core-ts/tenant_guard";
 import { criarApp } from "./app.ts";
 import { ConfiguracaoRecusada, VARIAVEIS, lerConfiguracao, type Configuracao } from "./config.ts";
 import { emitirReferencia, type TransaccaoDeTenant } from "./emissao.ts";
+import { agendarExpiracao } from "./expiracao.ts";
 import { SERVICE } from "./meta.ts";
 import { SQL_LOJAS_A_RECONCILIAR, reconciliadorNaBase } from "./reconciliacao.ts";
 import { adaptadorDoHook, encaminhador, type Lidos } from "./recepcao.ts";
@@ -225,11 +227,17 @@ async function lojasAReconciliar(): Promise<readonly string[]> {
   return rows.map((linha) => String(linha.tenant_id));
 }
 
+// Um só reconciliador para a volta de 5 min e para a expiração: é ele que não
+// deixa correr duas voltas sobre a mesma conta ao mesmo tempo, neste processo.
+const reconciliador =
+  rps === null ? null : reconciliadorNaBase({ lojas: lojasAReconciliar, transaccao, fila: rps, alertar });
 const pararReconciliacao =
-  rps === null
+  reconciliador === null ? () => undefined : reconciliador.agendar((erro) => log.excepcao(erro, "reconciliacao_falhou"));
+const pararExpiracao =
+  reconciliador === null
     ? () => undefined
-    : reconciliadorNaBase({ lojas: lojasAReconciliar, transaccao, fila: rps, alertar }).agendar((erro) =>
-        log.excepcao(erro, "reconciliacao_falhou"),
+    : agendarExpiracao({ lojas: lojasAReconciliar, transaccao, reconciliador, alertar }, (erro) =>
+        log.excepcao(erro, "expiracao_falhou"),
       );
 
 const servidor = serve({ fetch: criarApp(hooks, log).fetch, port: configuracao.porta, hostname: process.env.HOST ?? "127.0.0.1" });
@@ -238,6 +246,7 @@ log.info({ outcome: rps === null ? "service_started_sem_adaptador" : "service_st
 for (const sinal of ["SIGTERM", "SIGINT"] as const) {
   process.on(sinal, () => {
     pararReconciliacao();
+    pararExpiracao();
     void (consumo?.fechar() ?? Promise.resolve()).finally(() => {
       servidor.close();
       void Promise.allSettled([poolDaApp.end(), poolDosHooks.end()]);

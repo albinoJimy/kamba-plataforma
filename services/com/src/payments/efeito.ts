@@ -1,6 +1,7 @@
 /**
  * O efeito do consumidor de `payment.*` no COM (KAM-055), e desde o KAM-279
- * também da referência emitida (`aplicarReferencia`, no fim do ficheiro).
+ * também da referência emitida (`aplicarReferencia`, no fim do ficheiro) e desde
+ * o KAM-289 da cobrança expirada (`aplicarExpiracao`, a seguir a ela).
  *
  * É a peça que faltava: o `packages/core-ts/src/eventos/` traz a transacção
  * idempotente, a ordem, o adiamento e a DLQ; o `../orders/transition.ts` traz o
@@ -60,6 +61,7 @@ import type { ClienteSql, Efeito, Envelope } from "@kamba/core-ts/eventos";
 
 import {
   ACTOR_DO_PAGAMENTO,
+  CAUSA_DA_EXPIRACAO,
   CAUSA_DA_REFERENCIA,
   CAUSAS_QUE_PAGAM,
   VIA_POR_CAUSA,
@@ -70,6 +72,7 @@ import { emitir } from "../orders/eventos.ts";
 import {
   aplicarPagamentoExcedente,
   aplicarPagamentoTardio,
+  linhasARefazer,
   ramoDoPagamento,
   type PagamentoRecebido,
 } from "../orders/late_payment.ts";
@@ -80,7 +83,11 @@ import {
 } from "../orders/transition.ts";
 import { fixarPrazo } from "../reservations/consumers.ts";
 import { ATIVA, TTL_OMISSAO_MS } from "../reservations/contrato.ts";
-import { commitReservation, lerReservas } from "../reservations/reserve.ts";
+import {
+  commitReservation,
+  lerReservas,
+  releaseReservation,
+} from "../reservations/reserve.ts";
 import { idsDoRegisto, repoBase } from "../repo-base/index.ts";
 
 /**
@@ -279,10 +286,14 @@ export function efeitoDePagamento(deps: DependenciasDoPagamento): Efeito {
       await aplicarReferencia(bd, envelope, deps.consumer, agora);
       return;
     }
+    if (tipo === CAUSA_DA_EXPIRACAO) {
+      await aplicarExpiracao(bd, envelope, deps.consumer, agora);
+      return;
+    }
     if (!eCausaQuePaga(tipo)) {
       // Fail-closed. A subscrição deste consumidor são os dois eventos de
-      // pagamento e a referência (KAM-279), tratada acima; um quarto tipo a
-      // chegar aqui é configuração errada, e
+      // pagamento, a referência (KAM-279) e a expiração (KAM-289), as duas
+      // tratadas acima; um quinto tipo a chegar aqui é configuração errada, e
       // aplicar-lhe o caminho do `paga` era transitar uma encomenda por um
       // evento que ninguém decidiu que paga.
       throw new EfeitoRecusadoError("despacho", `tipo inesperado ${tipo}`);
@@ -387,8 +398,18 @@ export function efeitoDePagamento(deps: DependenciasDoPagamento): Efeito {
 
     // O pagamento tardio (regras 1 e 2) re-reserva **antes** de transitar e
     // consome as reservas por dentro; o caminho normal transita e consome aqui.
+    //
+    // **KAM-289: e o mesmo sobre uma encomenda à espera de pagamento cuja
+    // reserva já foi libertada** (a segunda linha da tabela do pagamento tardio
+    // do KAM-277). Consumir zero reservas devolvia `ok`, e a encomenda ficava
+    // paga sem stock e sem excepção. Nenhum processo automático deixa hoje essa
+    // encomenda assim — a expiração liberta e expira na mesma transacção —, mas
+    // uma limpeza à mão (KAM-276) deixa. Re-reserva, ou paga com a excepção
+    // `pagamento_tardio_sem_stock`, como a regra 2 do `03` §6.6.
+    const semReservaViva =
+      ramo === "normal" && (await linhasARefazer(e, orderId)).length > 0;
     const resultado =
-      ramo === "tardio"
+      ramo === "tardio" || semReservaViva
         ? (
             await aplicarPagamentoTardio(
               e,
@@ -549,6 +570,84 @@ async function aplicarReferencia(
     expectedVersion: Number(antes["version"]),
     causa: { causa: envelope.tipo, eventoId: envelope.id },
     expiraAt,
+  });
+  if (resultado.tipo === "conflito") {
+    throw new ConflitoDeTransicaoError(orderId, resultado.estado.version);
+  }
+  if (resultado.tipo === "erro") {
+    throw new EfeitoRecusadoError("transition", resultado.erro);
+  }
+}
+
+/**
+ * **KAM-289 (1A): a cobrança expirada passa a encomenda a `expirada`**, na
+ * transacção do consumo, e liberta a reserva na mesma.
+ *
+ * ```text
+ * 0  o payload contra o contrato, e o order_id contra o agregado
+ * 1  ler a encomenda; só `aguarda_pagamento` expira (os outros dez chegam pela
+ *    `ESTADOS_DE_EXCEPCAO` e não mudam nada: paga entretanto, já expirada,
+ *    cancelada; a `criada` adia no consumo e não chega aqui)
+ * 2  libertar as reservas activas, com o stock de volta (`releaseReservation`)
+ * 3  `transition(... para: "expirada" ...)`, que emite o `order.expired`
+ * ```
+ *
+ * **A ordem «reconciliar, libertar, expirar» está repartida por dois serviços, e
+ * é a decisão do fundador.** O serviço de pagamentos reconciliou antes de
+ * escrever o `cobranca_expirada`: este evento só existe sobre uma cobrança que
+ * a volta limpa disse por pagar. Os passos 2 e 3 correm na **mesma** transacção,
+ * com o recibo de consumo: ou a reserva sai e a encomenda expira, ou nenhuma
+ * das duas — nenhuma paragem deixa a reserva libertada com a encomenda à espera
+ * de pagamento. Uma segunda entrega é `duplicado` no consumo, e uma encomenda
+ * já `expirada` não volta a libertar nada.
+ *
+ * Um pagamento que chegue depois é o `tardio` do serviço, que confirma (3A): o
+ * `payment.confirmed` passa na mesma fila, a seguir a este, e encontra a
+ * encomenda `expirada` — as regras 1 e 2 do `03` §6.6.
+ */
+async function aplicarExpiracao(
+  bd: ClienteSql,
+  envelope: Envelope,
+  consumer: string,
+  agora: () => Date,
+): Promise<void> {
+  validarPayload(envelope.tipo, envelope.versao, envelope.payload);
+  const orderId = String(envelope.payload["order_id"]);
+  if (orderId !== envelope.agregado.id) {
+    throw new PagamentoIncoerenteError(envelope, orderId);
+  }
+  const ids = await idsDoRegisto(bd, envelope.tenant_id);
+  const repo = repoBase(bd, envelope.tenant_id, ids.merchantId);
+  const e: Encomendas = {
+    ctx: {
+      tenantId: envelope.tenant_id,
+      actor: { kind: ACTOR_DO_PAGAMENTO, id: consumer },
+      traceId: envelope.trace_id ?? envelope.id,
+    },
+    repo,
+    emitir: bd,
+    agora,
+  };
+
+  const antes = await lerEncomenda(e, orderId);
+  if (antes === null) throw new EncomendaAusenteError(orderId);
+  if (String(antes["estado"]) !== "aguarda_pagamento") return;
+
+  const libertadas = await releaseReservation({ repo, agora }, orderId, "expirada");
+  if (libertadas.tipo === "erro") {
+    throw new EfeitoRecusadoError("releaseReservation", libertadas.erro);
+  }
+  // O `order.expired` leva o fim da encomenda, que a referência fixou; só se a
+  // encomenda não o tiver (não devia: o `aplicarReferencia` fixa-o) entra o do
+  // evento, que é o fim da validade da cobrança.
+  const resultado = await transition(e, {
+    orderId,
+    para: "expirada",
+    expectedVersion: Number(antes["version"]),
+    causa: { causa: envelope.tipo, eventoId: envelope.id },
+    ...(antes["expira_at"] === null || antes["expira_at"] === undefined
+      ? { expiraAt: String(envelope.payload["expira_at"]) }
+      : {}),
   });
   if (resultado.tipo === "conflito") {
     throw new ConflitoDeTransicaoError(orderId, resultado.estado.version);

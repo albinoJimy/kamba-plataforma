@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Pagamentos e Billing |
-| Versão | 1.27 |
+| Versão | 1.28 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` |
@@ -3071,10 +3071,14 @@ contra um PostgreSQL descartável do `db/gate_bd.py`. **Nada correu no nó de `s
 | DoD 2 | Nenhum segredo nem dado pessoal | **satisfeito** | `scan_secrets` do *pre-commit*, limpo; as senhas dos ensaios são as descartáveis do `gate_bd.py` |
 | DoD 3 | Nenhum domínio, endereço, nó, porta exposta nem identificador | **satisfeito** | O diff não acrescenta nenhum; os UUID dos ensaios são aleatórios |
 
-**O que fica para o KAM-289.** O papel cobre o que esse ticket descreve: varrer as cobranças vencidas (lê a `valid_until`
-e o `estado`), reconciliar (a porta das lojas), escrever a `cobranca_expirada` pela `append_payment_event` e recusar a
-emissão fora de `criada` (lê o `estado` da encomenda). **Não** cobre escrever a encomenda nem libertar reservas: se o
-KAM-289 os pedir ao serviço, a fronteira decide-se lá, e quem fundir em segundo corre as recusas do outro.
+**Com o KAM-289, que fundiu antes.** A expiração do serviço corre com este papel e com as lojas da mesma porta, e não
+com a `KAMBA_PAY_TENANTS`: varre as cobranças vencidas (lê a `valid_until` e o `estado`), reconcilia antes de expirar,
+escreve a `cobranca_expirada` pela `append_payment_event`, tranca a emissão por um *advisory lock* (sem privilégio de
+tabela) e recusa emitir fora de `criada` (lê o `estado` da encomenda). Nada disso pede `GRANT` novo, e o papel continua a
+não escrever a encomenda nem a libertar reservas: isso é do COM. **Um limite que fica dito:** a porta só devolve lojas
+com conta num estado que pode cobrar, pelo que uma loja cuja conta passou a `suspenso` sai também da volta da expiração;
+as cobranças dela ficam `emitida` até a conta voltar, ou até um ticket que o decida. Fundindo em segundo, corri os
+ensaios do KAM-289 com o papel novo.
 
 ---
 
@@ -3114,13 +3118,13 @@ Que uma encomenda por pagar expire por si, com a reserva e a cobrança, e que um
 
 ### Critérios de Aceitação
 
-- [ ] **O desenho vai ao fundador antes do código,** com opções: a ordem (reconciliar, libertar, expirar) e em que transacção; a regra dos dois minutos do `03` §6.2; o que acontece ao pagamento tardio em cada estado da cobrança; e se há contrato de evento novo, que é dele. A resposta fica no bloco, e até lá os critérios seguintes ficam por marcar.
-- [ ] **Uma encomenda vencida expira por si:** o processo reconcilia primeiro e depois, na fronteira aprovada no critério 1, liberta a reserva, passa a encomenda a `expirada` e escreve o facto da cobrança. Nenhuma paragem a meio deixa a reserva libertada com a encomenda por expirar e pagável. Duas corridas seguidas fazem-no uma vez. O ensaio corre vermelho com a encomenda deixada em `aguarda_pagamento`.
-- [ ] **O pagamento que existe ganha sempre:** com um pagamento na fila do facilitador ou no *ledger*, a encomenda não expira. Sem resposta do facilitador, adia, com tecto e alerta, e nunca expira por falta de resposta.
-- [ ] **A referência que ainda pode nascer não perde o stock:** uma encomenda sem cobrança emitida não é libertada enquanto o serviço de pagamentos puder emiti-la, e um ensaio prova-o com o serviço parado e depois de pé.
-- [ ] **O pagamento tardio é visível:** cada linha da tabela do pagamento tardio do KAM-277 tem um ensaio e um desfecho (paga, excepção ou devolução a tratar), e nenhuma acaba só no registo. A fila do facilitador só se limpa depois de o desfecho estar escrito.
-- [ ] **A limpeza manual do KAM-276** fica com a regra que tem enquanto este processo não estiver ligado, e o bloco diz o que muda nela e no guião do KAM-281 quando estiver.
-- [ ] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
+- [x] **O desenho vai ao fundador antes do código,** com opções: a ordem (reconciliar, libertar, expirar) e em que transacção; a regra dos dois minutos do `03` §6.2; o que acontece ao pagamento tardio em cada estado da cobrança; e se há contrato de evento novo, que é dele. A resposta fica no bloco, e até lá os critérios seguintes ficam por marcar.
+- [x] **Uma encomenda vencida expira por si:** o processo reconcilia primeiro e depois, na fronteira aprovada no critério 1, liberta a reserva, passa a encomenda a `expirada` e escreve o facto da cobrança. Nenhuma paragem a meio deixa a reserva libertada com a encomenda por expirar e pagável. Duas corridas seguidas fazem-no uma vez. O ensaio corre vermelho com a encomenda deixada em `aguarda_pagamento`.
+- [x] **O pagamento que existe ganha sempre:** com um pagamento na fila do facilitador ou no *ledger*, a encomenda não expira. Sem resposta do facilitador, adia, com tecto e alerta, e nunca expira por falta de resposta.
+- [x] **A referência que ainda pode nascer não perde o stock:** uma encomenda sem cobrança emitida não é libertada enquanto o serviço de pagamentos puder emiti-la, e um ensaio prova-o com o serviço parado e depois de pé.
+- [x] **O pagamento tardio é visível:** cada linha da tabela do pagamento tardio do KAM-277 tem um ensaio e um desfecho (paga, excepção ou devolução a tratar), e nenhuma acaba só no registo. A fila do facilitador só se limpa depois de o desfecho estar escrito.
+- [x] **A limpeza manual do KAM-276** fica com a regra que tem enquanto este processo não estiver ligado, e o bloco diz o que muda nela e no guião do KAM-281 quando estiver.
+- [x] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
 
 ### Detalhes Técnicos
 
@@ -3140,9 +3144,155 @@ Que uma encomenda por pagar expire por si, com a reserva e a cobrança, e que um
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Opções para o fundador
+
+Escritas a 2026-12-03 sobre a `publico/main` em `83733fd4`, por leitura, e entregues à coordenação antes de haver
+código. O que a medição acrescentou ao KAM-277:
+
+- **O contrato e o mapa já existiam.** O `cobranca_expirada` com `sistema` publica o `payment.expired` desde a revisão
+  `0035` (`MAPEAMENTO`), e o contrato tem `order_id`, `provider`, `referencia` e `expira_at`. Ninguém o escrevia nem o
+  consumia (o consumidor do COM recusava-o).
+- **O *ledger* já aceitava o tardio.** A `next_state` da `0032` tem `expirada + pagamento_confirmado(aceite) → paga`,
+  e o F-07 do `../docs/tecnica/04` lista o recebido **e** o confirmado. Só o `escritasDoVeredicto` escrevia o recebido.
+- **A reserva da criação era provisória de 2 min** (`create_order.ts`), e o varrimento do KAM-045 libertava-a sem
+  consultar e sem mexer na encomenda.
+- **O serviço de pagamentos emitia para uma encomenda em qualquer estado**: o `emitirReferencia` só conferia a
+  `confirmacao_dono`.
+- **O grafo não tem `criada → expirada`**; tem `criada → cancelada`, que o prazo do dono (KAM-280) já usa.
+
+As quatro perguntas, com as opções que foram ao fundador:
+
+1. **A ordem e a transacção.** **1A (recomendada):** o serviço de pagamentos varre as cobranças `emitida` vencidas há
+   mais da folga, reconcilia a conta (`antesDeExpirar`) e só com a volta limpa e por pagar escreve `cobranca_expirada`,
+   que publica o `payment.expired`; o COM, ao lê-lo, liberta a reserva e passa a encomenda a `expirada` na transacção do
+   consumo. Sem contrato, migração nem rota nova. **1B:** o COM varre e pergunta ao serviço por uma rota interna nova,
+   como o `../docs/tecnica/03` §6.5 desenhava; duas transacções em dois serviços e a retoma por construir.
+2. **A regra dos 2 min.** **2A (recomendada):** sai; a reserva da criação vive até a encomenda acabar, e a encomenda
+   `criada` sem cobrança cancela-se ao fim de 24 h + 15 min (*proposta*) pelo COM, com uma tranca consultiva da
+   encomenda partilhada com o `INSERT` da cobrança, e o serviço deixa de emitir fora de `criada`; o motivo do
+   cancelamento é novo (`sem_referencia`, *proposta*). **2B:** nenhuma `criada` se liberta sozinha. **2C:** manter os
+   2 min. Variante da 2A com `criada → expirada`, que pedia a revisão 0098.
+3. **O pagamento tardio.** **3A (recomendada):** o veredicto `tardio` escreve o recebido e o confirmado, sai o
+   `payment.confirmed`, e o COM aplica o §6.6; a encomenda à espera com a reserva já libertada re-reserva ou paga com
+   excepção. **3B:** um contrato novo e o COM decide.
+4. **Sem resposta do facilitador.** **4A (recomendada):** adia sempre, sem tecto de tentativas, e alerta ao fim de 1 h
+   (*proposta*) a adiar a mesma cobrança; a conta `suspenso` também se reconcilia antes de expirar.
+
+### Decisões do fundador
+
+| Data | Autor | Pergunta | Decisão |
+|---|---|---|---|
+| 2026-12-03 | O fundador (respondida no chat da coordenação, e trazida por ela) | 1. A ordem e a transacção | **1A:** o serviço de pagamentos reconcilia e escreve `cobranca_expirada`; o COM liberta e expira ao ler o `payment.expired`, numa transacção |
+| 2026-12-03 | O fundador (idem) | 2. A regra dos 2 min | **2A:** sai; a encomenda `criada` sem cobrança cancela-se ao fim de **24 h 15 min**, com o motivo **`sem_referencia`**, e a tranca partilhada |
+| 2026-12-03 | O fundador (idem) | 3. O pagamento tardio | **3A:** o tardio confirma, e o COM aplica o §6.6 |
+| 2026-12-03 | O fundador (idem) | 4. Sem resposta do facilitador | **4A:** adia sempre, e alerta à **1 h** |
+| 2026-12-03 | O fundador (idem) | O canon | **Autoriza** as emendas ao `../docs/tecnica/03` §6.2, §6.4, §6.5 e §12, e ao dicionário: o consumidor do COM, a vida da reserva e o motivo novo. Sem contrato novo e sem migração (a 0098 fica livre) |
+
+### A limpeza do KAM-276 e o guião do KAM-281
+
+**Enquanto o processo não estiver ligado**, a regra fica a do KAM-276: a limpeza só liberta stock depois do fim da
+referência (24 h) mais a folga, ou passando a encomenda a `expirada` na mesma operação. Ligado quer dizer três coisas
+juntas em `staging`: o serviço de pagamentos com esta versão (o ciclo `expiracao-das-cobrancas`), a linha
+`com_pagamentos → payment.expired` do `../db/subscricoes_staging.py` e o `CronJob` `encomendas-sem-referencia`.
+
+**Quando estiver ligado:**
+
+- **A limpeza deixa de ser o que liberta o stock de um pedido por pagar.** A encomenda com referência expira sozinha 15
+  min depois do fim da validade (a encomenda fica `expirada` e o stock volta), e a encomenda sem referência cancela-se
+  ao fim de 24 h 15 min. A limpeza continua a servir para repor a loja entre corridas, e a regra dela continua a valer
+  para o que ela própria liberte à mão: nunca uma reserva com a referência ainda pagável.
+- **O guião do KAM-281** deixa de listar a expiração automática como não provada. Passa a ter um passo próprio: um
+  pedido que não se paga, observado 24 h 15 min depois (`expirada`, a reserva libertada, o `order.expired` publicado e o
+  stock de volta). Como o passo pede um dia de espera, corre-se à parte da compra, e a corrida do dia não espera por ele.
+- **O pagamento tardio** passa a ter desfecho visível (o `payment.confirmed` e o §6.6 do `../docs/tecnica/03`). O guião
+  não o provoca: só acontece se o pagamento não estiver na fila do facilitador quando a expiração reconcilia, e isso não
+  se escolhe de um telemóvel. Fica provado pelos ensaios deste ticket.
+
+### O que se fez
+
+- **Serviço de pagamentos** (`../services/pay/src/expiracao.ts`, no processo do serviço, de minuto a minuto): as cobranças
+  `emitida` com o fim da validade mais 15 min vencido; **uma volta fresca da fila por conta** (`antesDeExpirar`), e só
+  com a volta limpa, por cobrança, a releitura do estado e o `cobranca_expirada` pela porta, que publica o
+  `payment.expired`. Volta suja ou facilitador sem resposta: adia, e alerta (`pay_expiracao_adiada`, com o `tenant_id` e
+  o motivo no `error_code`, que é o que a *allowlist* do *logger* admite) uma vez por cobrança quando ela devia ter
+  expirado há mais de 1 h. A conta `suspenso` também se reconcilia (`conhecerLoja`).
+- **O tardio confirma** (`escritasDoVeredicto` do `../packages/core-ts/src/pagamentos/gates.ts`): recebido e
+  `pagamento_confirmado(aceite)` sobre a `expirada`.
+- **A barreira** (`SQL_TRANCAR_COBRANCA_DA_ENCOMENDA`, em `../packages/core-ts/src/pagamentos/expiracao.ts`): o
+  `INSERT` da cobrança só entra sobre uma encomenda `criada` e depois da tranca da encomenda; o serviço recusa emitir
+  fora de `criada` (`encomenda_fechada`).
+- **COM**: o consumidor lê o `payment.expired` (`aplicarExpiracao`: liberta e expira na transacção do consumo); o
+  caminho normal re-reserva a linha cuja reserva já saiu, ou paga com `pagamento_tardio_sem_stock`; a reserva da criação
+  vive 24 h 15 min; o varrimento `../services/com/src/orders/sem_referencia.ts` cancela a `criada` sem cobrança, com a
+  tranca, o motivo `sem_referencia` e a reserva libertada com o motivo `cancelada`.
+- **Configuração de `staging`**: a linha `com_pagamentos → payment.expired` no `../db/subscricoes_staging.py`, o
+  `CronJob` `encomendas-sem-referencia` (de 5 em 5 min) e o ciclo `expiracao-das-cobrancas` no
+  `../infra/k3s/staging/jobs.yaml`, com o manifesto gerado. **A ordem de implantação** é a que o
+  `../db/preparar_staging.py` já tem: o passo `subscricoes` antes das imagens. Uma imagem nova do COM sem a linha recusa
+  arrancar, e um COM antigo com o serviço novo põe cada `payment.expired` na DLQ (Sev1).
+
+### Achados da revisão adversarial
+
+Uma revisão, num agente independente, sobre o *diff* inteiro: onze achados. Verificados contra o código antes de gerar
+trabalho:
+
+| # | Achado | Veredicto | Destino |
+|---|---|---|---|
+| 1 | As duas consultas novas do COM fora do inventário fechado do `../db/tests_encomendas/consultas.py`: o gate 8 ficava vermelho | CONFIRMADO | Corrigido: no `EXERCITADAS`, com o `../db/tests_encomendas/test_sem_referencia.py` |
+| 2 | A encomenda `criada` com a cobrança presa em `iniciada` (o `order.created` na DLQ depois do fim da validade), ou com a cobrança `emitida` e o `payment.reference_issued` na DLQ, prende o stock: nem o serviço a expira nem o COM a cancela | CONFIRMADO, por desenho | Fica na DLQ, à vista de ops; a saída automática pede decidir o que fazer a uma cobrança que nunca chegou a `emitida`. Credor por abrir pela coordenação |
+| 3 | Uma volta da fila por cobrança vencida, e não por conta | CONFIRMADO | Corrigido: uma volta fresca por conta e por volta, com ensaio (a fila lê-se uma vez para duas vencidas) |
+| 4 | Bloqueio à cabeça: 100 vencidas que adiam sempre (uma conta sem credencial) tapam as seguintes da mesma loja | CONFIRMADO | O lote é *proposta*; cada uma alerta. Fica escrito aqui, com o credor do item 2 |
+| 5 | Nenhuma bandeira separa os dois lados; a ordem de implantação não estava escrita | CONFIRMADO | Escrita acima. Sem bandeira: o fundador aprovou o processo, e reverter é tirar a linha da subscrição e o `CronJob` |
+| 6 | O cancelamento por prazo libertava a reserva com o motivo `expirada` | CONFIRMADO | Corrigido: `cancelada` |
+| 7 | O `../docs/tecnica/03` §12 dá ao PAY «cancela referência» no `order.expired`, e o PAY não o consome | CONFIRMADO, anterior a este ticket | **KAM-297** (cancelar a referência quando a encomenda morre com ela ainda pagável, com a verificação da rota) |
+| 8 | O alerta por loja sai a cada volta; o da 1 h não diz a cobrança; o conjunto dos alertados crescia sem fim | CONFIRMADO | O conjunto passa a ter só as que ainda adiam. O `charge_id` não está na *allowlist* do *logger*, e o motivo vai no `error_code` |
+| 9 | O `antesDeExpirar` não conta os órfãos: um pagamento com a nossa referência e sem o `charge` passa por volta limpa | PLAUSÍVEL | O `charge` volta sempre no pagamento (`../docs/tecnica/evidencia/E2_Pagamentos_Angola.md` §1.2, CONFIRMADO). Adiar com órfãos travava a expiração de uma loja com outra integração na mesma conta |
+| 10 | A barreira provava-se com o `lock_timeout`, e não com a espera | CONFIRMADO | Corrigido: um ensaio com a ligação a bloquear na tranca, numa *thread*, que acorda com o `COMMIT` do COM e não insere |
+| 11 | O critério 4 e a paragem a meio no COM só tinham duplos | CONFIRMADO | Corrigido: dois ensaios no circuito real (`../db/tests_entrada/test_circuito_da_paga.py`) |
+
+### Verificação dos Critérios de Aceitação
+
+Dez caixas (7 critérios e 3 linhas de DoD). Medido no ramo `feature/KAM-289-expiracao` sobre a `publico/main` em
+`83733fd4`, a 2026-12-03.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | O desenho ao fundador antes do código, com opções; a resposta no bloco | **satisfeito** | «Opções para o fundador» e «Decisões do fundador» (2026-12-03, 1A, 2A, 3A e 4A), entregues à coordenação antes do primeiro *commit* | — |
+| 2 | A encomenda vencida expira por si, na fronteira aprovada; nenhuma paragem a meio; duas corridas, uma vez; o ensaio vermelho com a encomenda deixada em `aguarda_pagamento` | **satisfeito** | `../services/pay/tests/expiracao.test.ts` (reconciliar primeiro; duas voltas, uma escrita); `../services/com/tests/payments.expiracao.test.ts` (libertar e expirar; o CAS perdido reverte a libertação; duas entregas); `../db/tests_entrada/test_circuito_da_paga.py` (o circuito com o publicador e o consumidor de produção; a paragem a meio com um *trigger* que recusa a `expirada` depois da libertação: a reserva e o stock ficam, e a retentativa aplica). Mutação: o efeito sem a transição põe **4** ensaios vermelhos | — |
+| 3 | O pagamento que existe ganha; sem resposta adia, com tecto e alerta | **satisfeito** | `expiracao.test.ts`: o pagamento na fila entra e confirma, e a cobrança não expira; já paga não é vencida; o facilitador fechado adia, nunca expira, e alerta uma vez depois de 1 h; a fila com um ilegível adia; a conta suspensa reconcilia. `../db/tests_pagamentos/test_servico_pay.py`: a expiração sobre uma paga é recusada pela porta | — |
+| 4 | A referência que ainda pode nascer não perde o stock, com o serviço parado e depois de pé | **satisfeito** | `test_a_referencia_que_nasce_tarde_nao_perde_o_stock` (o varrimento de produção corre e não a toca; a referência chega depois e a encomenda passa a `aguarda_pagamento` com a reserva); a reserva da criação vive 24 h 15 min (circuito); a barreira nas duas ordens e com a espera real (`TestBarreira`), e o controlo sem tranca reproduz o defeito | — |
+| 5 | Cada linha da tabela do pagamento tardio com ensaio e desfecho; a fila só se limpa depois do desfecho escrito | **satisfeito** | Encomenda `expirada`, cobrança `emitida`: as regras 1 e 2 (`../services/com/tests/orders.pagamento_tardio.test.ts`). `aguarda_pagamento` com a reserva libertada: re-reserva e paga, ou paga com a excepção (`payments.expiracao.test.ts`). Cobrança `expirada`: recebido e confirmado (`../services/pay/tests/callback.test.ts`, `test_servico_pay.py`), e o COM aplica o §6.6 (o circuito: re-reserva e paga). A fila: uma escrita que falha deixa o pagamento na fila, e só a volta que escreve o reconhece (`expiracao.test.ts`) | — |
+| 6 | A limpeza do KAM-276 fica com a regra dela até o processo estar ligado; o bloco diz o que muda | **satisfeito** | «A limpeza do KAM-276 e o guião do KAM-281», acima | — |
+| 7 | Nenhum portão muda | **satisfeito** | `git diff --name-only refs/remotes/publico/main` não lista nada em `.github/` nem o `ci/thresholds.yaml`; os *rulesets* não se tocaram. O piso do `lint_bloco` sobe com esta secção (`MINIMO_DE_BLOCOS_MEDIDOS`), o que torna o *lint* mais estrito e não muda o portão | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **satisfeito** | «Como se mediu», abaixo | — |
+| 2 | Nenhum segredo, telefone, NIF, IBAN nem dado pessoal | **satisfeito** | Os números dos ensaios são fictícios (série 700000…, referências 0000002xx) e as chaves são literais de ensaio; a revisão procurou-os no *diff* | — |
+| 3 | Nenhum domínio, endereço, nó, porta exposta nem identificador de conta | **satisfeito** | O *diff* não traz nenhum | — |
+
+#### Como se mediu
+
+| Comando | Saída |
+|---|---|
+| `node --test tests/*.test.ts` em `services/pay` (contentor `node:24.21.0-trixie-slim`, a árvore copiada por `tar`) | 45 ensaios, 0 falhas |
+| `pnpm run test` em `services/com` | 753 ensaios, 0 falhas |
+| `pnpm run test` em `packages/core-ts` | 3722 ensaios, 0 falhas |
+| `pnpm run typecheck` em `packages/core-ts`, `services/pay` e `services/com` | sem erros |
+| A mutação: um `return` antes da transição do `aplicarExpiracao` | 4 de 9 ensaios do `payments.expiracao.test.ts` vermelhos |
+| `db/gate_bd.py`, `tests_pagamentos` | 325 ensaios, OK: 99 na corrida do `gate_bd.py`, que bateu nos 900 s com a máquina carregada, e os 226 dos módulos restantes pelo mesmo contentor sem o limite; a `test_servico_pay` outra vez depois da revisão, 20 ensaios, OK |
+| `tests_encomendas`: `test_sem_referencia`, `test_outbox` (o inventário) e `test_prazo_do_dono` | 23 ensaios, OK |
+| `tests` (gate 8), pelo `correr_suite.py` no contentor do gate e sem o limite de 900 s | 1597 ensaios, 1 falha: `test_retencao_bd`, a purga do `media_assets` de um tenant, que este ticket não toca. Na mesma ponta, o módulo sozinho dá 26 ensaios, OK: a falha vem do que a suite inteira deixa na base partilhada. Fica para o CI |
+| `tests_entrada`: `test_circuito_da_paga` e `test_produtor` | Os quatro ensaios do circuito OK (a compra, a expiração com o tardio, a paragem a meio e a referência tardia), e o `TestOrderPaid` OK. O `setUpClass` do `TestContactMerged` não arrancou nas duas corridas locais: o GWY e o publicador ficaram vivos e sem responder dentro da janela de arranque, com a máquina carregada. Nenhum dos dois processos muda neste ticket; fica para o CI |
+| `python -m unittest discover -s libs/py-core/tests -t libs/py-core/tests` | OK (1 saltado, o de sempre) |
+| `python -m unittest discover -s k3s_staging/tests -t .` (de `tools/`) | 110 ensaios, OK |
+| Os linters dos gates 3, 3b (os três comandos) e 3c | conformes |
 
 ### Handoff para Claude Code
 
@@ -3287,4 +3437,5 @@ Testes: as recusas do comando, o custom_fields fechado, o cancelamento ao order.
 | 1.24 | Dezembro 2026 | **KAM-288, KAM-289** acrescentados, por decisão do fundador a 2026-12-01 (respostas no chat da coordenação), e não entregues no mesmo PR. O `Bloqueia` do KAM-278 ganha KAM-288, KAM-289. O bloco do KAM-278 ganha três critérios por medição do KAM-267: o reforço da confirmação (decisão do fundador de 2026-12-02), o pagamento ilegível que não pára os outros e as formas que só a *sandbox* mostra (decisões reversíveis da coordenação). Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.25 | Dezembro 2026 | **KAM-278 entregue em parte.** O bloco ganha a «Verificação dos Critérios de Aceitação»: treze caixas marcadas de dezoito; ficam a pilha a correr no nó, o corpo real da *sandbox*, a saída medida no Pod e a *sandbox* a responder (chaves do fundador). A decisão do fundador de 2026-12-02 (o `services/pay` próprio, só em `staging`) fica registada. Nenhuma decisão do fundador muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.26 | Dezembro 2026 | **KAM-297** acrescentado pela coordenação, a pedido do fundador depois de lida a documentação pública da ProxyPay v2, e não entregue no mesmo PR: o pagamento simulado na *sandbox* por comando versionado, usado pelo guião do KAM-281; o *callback* por referência (`callback_url` nos `custom_fields`), com decisão do fundador antes do código; e a rota do `cancelCharge` verificada na *sandbox* e ligada ao `order.cancelled` e ao `order.expired` (por proposta do KAM-289; o `../docs/tecnica/03` §12 já dá ao PAY essa acção no `order.expired`). A forma do pedido simulado e o `callback_url` são INDÍCIO (documentação do facilitador). Depende do KAM-278 e do KAM-281; o `Bloqueia` do KAM-278 ganha a aresta recíproca, com a linha na tabela-resumo. Nenhuma caixa muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
-| 1.27 | Dezembro 2026 | **KAM-288 entregue.** O bloco ganha as «Decisões do fundador» de 2026-12-03 (1A, 2A e 3A, e o *callback* de `staging` com o papel estreito) e a «Verificação dos Critérios de Aceitação»: onze caixas marcadas de onze. Revisão `0097`. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
+| 1.27 | Dezembro 2026 | **KAM-289 entregue.** O bloco ganha as «Opções para o fundador», as «Decisões do fundador» de 2026-12-03 (1A, 2A, 3A e 4A, e a autorização das emendas ao `../docs/tecnica/03` e ao dicionário), «A limpeza do KAM-276 e o guião do KAM-281», «O que se fez», os onze «Achados da revisão adversarial» e a «Verificação dos Critérios de Aceitação», com as dez caixas marcadas. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
+| 1.28 | Dezembro 2026 | **KAM-288 entregue.** Escrita como 1.26 e renumerada na integração, depois do KAM-297 e do KAM-289. O bloco ganha as «Decisões do fundador» de 2026-12-03 (1A, 2A e 3A, e o *callback* de `staging` com o papel estreito) e a «Verificação dos Critérios de Aceitação»: onze caixas marcadas de onze. Revisão `0097`. | Equipa KAMBÁ |

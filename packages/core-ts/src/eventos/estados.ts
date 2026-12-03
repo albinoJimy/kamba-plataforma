@@ -86,6 +86,10 @@ export const ESTADO_PRETENDIDO: Readonly<Record<string, EstadoDaEncomenda>> = {
   // ler a referência, no consumidor que já trata os pagamentos. Não é notícia
   // de uma transição feita: é a causa dela, e por isso tem pré-condição.
   'payment.reference_issued': 'aguarda_pagamento',
+  // KAM-289 (1A): a cobrança expirou no serviço de pagamentos, e o COM passa a
+  // encomenda a `expirada` ao ler o evento, libertando a reserva na mesma
+  // transacção. É a causa da transição, como a referência.
+  'payment.expired': 'expirada',
 };
 
 /**
@@ -125,6 +129,7 @@ export const ESTADOS_INCOMPATIVEIS: Readonly<Record<string, readonly EstadoDaEnc
   'payment.confirmed': [],
   'payment.manual_confirmed': [],
   'payment.reference_issued': [],
+  'payment.expired': [],
 };
 
 /**
@@ -181,6 +186,27 @@ export const ESTADOS_DE_EXCEPCAO: Readonly<Record<string, readonly EstadoDaEncom
    */
   'payment.reference_issued': [
     'aguarda_pagamento',
+    'pendente_confirmacao',
+    'paga',
+    'expirada',
+    'cancelada',
+    'em_entrega',
+    'entregue',
+    'entrega_falhada',
+    'em_disputa',
+    'reembolso_pendente',
+    'reembolsada',
+  ],
+  /**
+   * KAM-289. A expiração da cobrança só **transita** a partir de
+   * `aguarda_pagamento`; nos outros dez estados vai ao efeito sem a aresta, e o
+   * efeito não muda nada — a encomenda já foi paga (o pagamento ganhou a
+   * corrida), já expirou (uma segunda entrega), ou foi cancelada. Fica de fora
+   * a `criada`: uma cobrança que expira sobre uma encomenda cuja referência o COM
+   * nunca aplicou é o `payment.reference_issued` na DLQ, e o consumo **adia** até
+   * à DLQ também, que é Sev1 para `payment.` — ops vê as duas juntas.
+   */
+  'payment.expired': [
     'pendente_confirmacao',
     'paga',
     'expirada',

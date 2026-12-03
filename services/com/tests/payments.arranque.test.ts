@@ -128,11 +128,30 @@ test("KAM-279: sem a linha da referência emitida, o arranque é recusado", asyn
       return true;
     },
   );
-  const tres = baseFalsa([
+  const quatro = baseFalsa([
     ...asDuas(),
     subscricao({ tipo: "payment.reference_issued" }),
+    subscricao({ tipo: "payment.expired" }),
   ]);
-  await exigirSubscricaoComOrdem(tres, CONSUMER, TIPOS_DO_CONSUMIDOR_DE_PAGAMENTOS);
+  await exigirSubscricaoComOrdem(quatro, CONSUMER, TIPOS_DO_CONSUMIDOR_DE_PAGAMENTOS);
+});
+
+test("KAM-289: sem a linha da cobrança expirada, o arranque é recusado", async () => {
+  // Sem ela, o serviço de pagamentos expirava a cobrança e a encomenda ficava
+  // `aguarda_pagamento` com o stock preso, sem ninguém a ler o evento.
+  await assert.rejects(
+    () =>
+      exigirSubscricaoComOrdem(
+        baseFalsa([...asDuas(), subscricao({ tipo: "payment.reference_issued" })]),
+        CONSUMER,
+        TIPOS_DO_CONSUMIDOR_DE_PAGAMENTOS,
+      ),
+    (erro: unknown) => {
+      assert.ok(erro instanceof SubscricaoEmFaltaError);
+      assert.match(erro.message, /não tem linha para payment\.expired/);
+      return true;
+    },
+  );
 });
 
 test("com a subscrição inactiva, o arranque é recusado", async () => {
