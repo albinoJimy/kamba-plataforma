@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.59 |
+| Versão | 1.60 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -4342,12 +4342,12 @@ Que cada *job* da lista corra por si no ambiente de validação, ou esteja escri
 
 ### Critérios de Aceitação
 
-- [ ] **Um inventário versionado dos *jobs***, um por linha: ponto de entrada, papel da base, periodicidade com a fonte, onde corre hoje e quem o chama. As linhas NÃO VERIFICADO do Contexto saem resolvidas, com ficheiro e linha. Um ensaio compara o inventário com os pontos de entrada, com canário.
+- [x] **Um inventário versionado dos *jobs***, um por linha: ponto de entrada, papel da base, periodicidade com a fonte, onde corre hoje e quem o chama. As linhas NÃO VERIFICADO do Contexto saem resolvidas, com ficheiro e linha. Um ensaio compara o inventário com os pontos de entrada, com canário.
 - [ ] **Cada *job* que falte agendar tem um objecto de agendamento** no manifesto, com papel da base próprio, concorrência proibida onde o código a não suporte e prazo máximo. Um ensaio confere as três coisas em cada um.
-- [ ] **O *job* corre:** para cada um, duas execuções seguidas em dados fictícios com o código de saída, e a segunda sem efeito a mais onde o código é idempotente. A falha de um *job* fica visível, e nenhum repete sem limite.
-- [ ] **Uma linha vencida expira por si:** um prazo do dono vencido é tratado pelo agendamento, e não por comando, dentro da periodicidade escrita. A expiração das reservas **não** se agenda aqui.
-- [ ] **O círculo acaba:** as células de credor do KAM-045, do KAM-046 e do KAM-048 passam a apontar para este ticket no que toca ao agendamento de `staging`, e a frase do KAM-071 também. Nenhuma caixa desses blocos muda. O agendamento de `prod` continua do KAM-078.
-- [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
+- [x] **O *job* corre:** para cada um, duas execuções seguidas em dados fictícios com o código de saída, e a segunda sem efeito a mais onde o código é idempotente. A falha de um *job* fica visível, e nenhum repete sem limite.
+- [x] **Uma linha vencida expira por si:** um prazo do dono vencido é tratado pelo agendamento, e não por comando, dentro da periodicidade escrita. A expiração das reservas **não** se agenda aqui.
+- [x] **O círculo acaba:** as células de credor do KAM-045, do KAM-046 e do KAM-048 passam a apontar para este ticket no que toca ao agendamento de `staging`, e a frase do KAM-071 também. Nenhuma caixa desses blocos muda. O agendamento de `prod` continua do KAM-078.
+- [x] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
 
 ### Detalhes Técnicos
 
@@ -4368,8 +4368,46 @@ Que cada *job* da lista corra por si no ambiente de validação, ou esteja escri
 ### Definition of Done
 
 - [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Verificação dos Critérios de Aceitação
+
+Entregue no PR #308 (`feature/KAM-280-jobs-agendados`). A evidência, com os comandos e as saídas, está em
+`../docs/evidencia/KAM-280.md`. As caixas acima marcam-se por esta tabela; a do critério 2 e a primeira da DoD ficam vazias. **Seis critérios, cinco
+satisfeitos**; a reconciliação do ProxyPay e a cobrança esperam pelo serviço do KAM-278, e o nó de `staging` não foi
+tocado. A retenção e a auditoria seguem a decisão do fundador de 2026-12-02 (opção A nas duas, trazida pela
+coordenação).
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Inventário versionado, as linhas NÃO VERIFICADO resolvidas, e um ensaio que o compara com os pontos de entrada, com canário | **satisfeito** | `../infra/k3s/staging/jobs.yaml`: 23 *jobs*: três agendados, um dentro de outro (as partições, na retenção), quatro em ciclo próprio e 15 por agendar, cada um com a razão. `python -m k3s_staging --root .. jobs` dá o `ficheiro:linha` de cada ponto de entrada, e o lint falha se o texto lá não estiver ou se o comando não o chamar (`TestOInventario`, com canário). A comparação ao contrário (um ponto de entrada novo sem linha) não se faz | — |
+| 2 | Cada *job* que falte agendar tem um objecto de agendamento, com papel da base próprio, concorrência proibida e prazo, e um ensaio confere as três coisas | **parcial** | Três `CronJob` em `../infra/k3s/staging/manifestos/30-jobs.yaml`, gerados do inventário: o `prazo-do-dono` (a cada minuto), a `retencao-e-purga` (03:00 UTC, na imagem do AGR, com as partições M+1 e M+2 dentro dela) e a `verificacao-da-auditoria` (02:30 UTC, na imagem da base). Cada um com o seu molde (o mecanismo do KAM-294: um ConfigMap sem valores) e só as chaves do Secret dos valores que esse molde lê, pelo que o papel da base é o dele (o lint deriva o papel dessas chaves e compara com o declarado), `concurrencyPolicy: Forbid`, `activeDeadlineSeconds` e `startingDeadlineSeconds`; `TestOsCronJobs` confere-as, com canário cada uma. Dos outros, 15 ficam escritos porque não (a âncora da auditoria espera pelo destino WORM do KAM-079). **O que falta à letra:** a reconciliação do ProxyPay e a cobrança, que vivem no serviço do KAM-278, por fundir | KAM-278 |
+| 3 | Duas execuções seguidas em dados fictícios, com o código de saída; a falha visível e sem repetição sem limite | **satisfeito** | No k3s de ensaio (`../tools/k3s_staging/ensaio_jobs.py`), os três: o `prazo-do-dono` pelo horário, código 0 e 0 e a segunda sem efeito; a `retencao-e-purga` e a `verificacao-da-auditoria` a partir do `CronJob` (o horário é diário), código 0 e 0 cada, a segunda volta da retenção sem partição nova e a verificação a dizer «cadeia intacta» as duas vezes. Com a cadeia do `kamba_app` estragada no molde, o `prazo-do-dono` fica `Failed`, um Pod, código 1, `backoffLimit: 0`, no histórico; os três têm o mesmo `backoffLimit` e histórico | — |
+| 4 | Um prazo do dono vencido expira pelo agendamento, dentro da periodicidade; as reservas não se agendam | **satisfeito** | No k3s de ensaio, uma encomenda `pendente` há 20 minutos passou a `cancelada/expirada` 46 s depois de o `CronJob` existir, sem comando, com causa `ttl` e actor `sistema`; a que estava no prazo ficou `pendente`. A expiração das reservas está por agendar no inventário, com o KAM-289. O nó de `staging` fica por medir | — |
+| 5 | As células de credor do KAM-045, KAM-046, KAM-048 e a frase do KAM-071 apontam para este ticket no agendamento de `staging` | **satisfeito** | Sete células reapontadas no EPIC-04 (1.38) e no EPIC-07 (1.76), com o de `prod` no KAM-078. Nenhuma caixa desses blocos mudou | — |
+| 6 | Nada muda em `prod` nem nos ficheiros que o *compose* de `prod` monta | **satisfeito** | O `git diff --name-only refs/remotes/publico/main` sobre a lista do critério sai vazio | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **parcial** | Cinco dos seis; o 2 fica parcial | KAM-278 |
+| 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | `scan_secrets` limpo em cada *commit*; os moldes dos *jobs* não levam valores, os valores nascem no nó (o comando `segredos` do KAM-294) e o `aplicar` não cria Secret nenhum para os *jobs* (`TestAplicarOsJobs`) | — |
+| 3 | Nenhum domínio, endereço, nó, porta exposta nem identificador | **satisfeito** | O ensaio correu num k3s em contentor, com endereços de documentação nos ensaios; o anexo não leva nenhum | — |
+
+#### Decisões técnicas, reversíveis
+
+- **O instante do pedido ao dono é o `atualizado_at`**, por não haver coluna própria e o ticket não mudar o esquema:
+  nunca expira antes do prazo, e um segundo pedido ao dono recomeça a contar.
+- **O *job* usa a cadeia do `kamba_batch` que os valores de `staging` já montam** (a do publicador), com o nome do COM
+  do lado de dentro; não há valor novo no nó, e o lint recusa uma variável que os valores não tenham.
+- **`backoffLimit: 0` e prazo de 50 s:** uma volta falhada não se repete; a seguinte é a do minuto seguinte.
+- **As partições correm dentro da retenção**, como o `kamba_core.retencao.jobs` já as chama, e não num `CronJob`
+  próprio: o inventário di-lo com o estado `dentro_de`. A imagem do AGR passa a copiar o `db/particoes.py` e o
+  `db/rls.py`, e o `db/rls.py` tolera a falta do Alembic, que só as migrações usam.
+- **A âncora da auditoria fica por agendar** (decisão do fundador): escrevê-la num disco do nó não é prova fora do
+  sistema, e o destino é do KAM-079.
 
 ### Handoff para Claude Code
 
@@ -4844,4 +4882,5 @@ Testes: a aplicação duas vezes, a saúde, as saídas e a entrada.
 | 1.56 | Dezembro 2026 | **KAM-271 entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **12 caixas, 10 marcadas e 2 vazias**. A instalação do k3s de `staging` ensaiou-se em três nós descartáveis e num nó só, e reinstalou o primeiro servidor do fundador como nó único, com o TLS pelo cert-manager validado por uma cadeia pública. A forma da máquina na matriz espera pelo fundador. A saída está em `../docs/evidencia/KAM-271.md`. | Equipa KAMBÁ |
 | 1.57 | Dezembro 2026 | **KAM-294 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **10 caixas, 8 marcadas**; a saúde espera as chaves de terceiros do fundador (os três contentores do `gwy` e do `litellm`), e a segunda aplicação conta pela leitura da coordenação: só muda a marca `base-preparada`, de propósito. A pilha de `staging` aplicada no primeiro nó real pelo comando versionado, com os segredos internos gerados no próprio nó (`../docs/evidencia/KAM-294.md`). | Equipa KAMBÁ |
 | 1.58 | Dezembro 2026 | **KAM-276, a primeira corrida no nó:** `semear --sem-activar` e `contar` no nó de `staging`, com identificadores da Meta fictícios por decisão do fundador, idempotente (23 linhas nas duas corridas). A loja passa a ler os segredos da base do Secret do nó, pelo molde do KAM-294; a `credencial` fica como achado, com credor no comando `segredos` do nó (`../docs/evidencia/KAM-276.md` §9). Nenhuma caixa muda. | Equipa KAMBÁ |
-| 1.59 | Dezembro 2026 | **KAM-281 entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **8 caixas, 3 marcadas**, e as cinco que faltam pedem a campanha no nó, com as chaves do fundador e os PR da onda fundidos. O guião é o `../docs/runbooks/compra-real-staging.md` e o comando o `../tools/compra_real/`. | Equipa KAMBÁ |
+| 1.59 | Dezembro 2026 | **KAM-280 entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **seis critérios, cinco satisfeitos**; o 2 fica parcial (a reconciliação do ProxyPay e a cobrança esperam pelo KAM-278). O inventário dos *jobs* (`infra/k3s/staging/jobs.yaml`) e três `CronJob` entram — o prazo do dono, a retenção com as partições e a verificação da auditoria, estas duas pela decisão do fundador de 2026-12-02 (A e A) —, medidos num k3s de ensaio; anexo `docs/evidencia/KAM-280.md`. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
+| 1.60 | Dezembro 2026 | **KAM-281 entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **8 caixas, 3 marcadas**, e as cinco que faltam pedem a campanha no nó, com as chaves do fundador e os PR da onda fundidos. O guião é o `../docs/runbooks/compra-real-staging.md` e o comando o `../tools/compra_real/`. | Equipa KAMBÁ |
