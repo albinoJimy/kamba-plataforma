@@ -6390,7 +6390,7 @@ Que uma compra nova de um cliente que volta crie uma encomenda nova, e que a rep
 
 Dez caixas (7 critérios e 3 linhas de DoD): **dez marcadas**. Medido no ramo `fix/KAM-291-rascunho` sobre a `main` em
 `83733fd4`, a 2026-12-03, em Windows com o Docker Desktop. A fórmula do `draft_id` (§3.34 do `02`), o `03` §6.3 e a
-retenção não mudam: muda o sítio onde o ordinal de um *thread* começa.
+retenção não mudam: muda o sítio onde o ordinal de um *thread* começa. Integrado depois com a `main` em `b2de6516` (o KAM-296 e o KAM-286 fundidos), sem conflito no código.
 
 Três instrumentos. O `db/ensaio_volta_dev.py` corre na pilha de dev, com o COM e o PostgreSQL reais: um contacto
 compra, a retenção do AGR (`kamba_agr.retencao.varrer`, com o `kamba_batch`, dentro do contentor do AGR e com o relógio
@@ -6444,7 +6444,7 @@ python db/ensaio_volta_dev.py --projecto kam291 --espera 120
 | 4 | A forma escolhida está escrita com as alternativas | **satisfeito** | A tabela acima. Nem a fórmula do `draft_id` no §3.34, nem o `03` §6.3, nem a retenção mudam. **O que fica incompleto é a linha do `turn_seq` no §3.34:** diz «Ordinal do turno na conversa» e «sobe no `ingest`, uma vez por turno», o que continua certo, mas não diz que o primeiro sai do `turn_id`. A emenda ao dicionário é canon e não vai neste PR: está nos achados abaixo | — |
 | 5 | Os rascunhos já gravados continuam a resolver-se | **satisfeito** | Um *thread* que já tem `turn_seq` continua a subir de um em um, e o `draft_id` do carrinho está no `cart` do *checkpoint* — não se rederiva. `TestORascunhoGravadoAntesDaMudanca`: o carrinho proposto com o `ingest` de antes (o primeiro turno a 1, e o `draft_id` dele) é confirmado com o de agora, e cria **uma** encomenda, com aquele `draft_id` | — |
 | 6 | O modo *concierge* corre a suite dele | **satisfeito** | `test_concierge` verde na suite inteira. Duas asserções fixavam o 1 do primeiro turno e passam a afirmar o primeiro ordinal e a subida de um em um; a barreira do KAM-114 (o `turn_seq` fora do `estado_inicial` e do `CAMPOS_DO_TURNO`) fica intacta | — |
-| 7 | Nenhum portão muda | **satisfeito** | `git diff --stat` contra a `main`: nada em `.github/` nem no `ci/thresholds.yaml`, e nenhum *ruleset* tocado. O `db/mutacoes.py` acerta o texto da mutação do `ingest` à linha nova e ganha uma; `python db/mutacoes.py --aplicaveis` dá 1352 conferidas e 0 não aplicáveis. O piso do `lint_bloco` sobe para 113 nas três superfícies (226 emparelhados nesta árvore, 225 na `main`); o mecanismo não muda | — |
+| 7 | Nenhum portão muda | **satisfeito** | `git diff --stat` contra a `main`: nada em `.github/` nem no `ci/thresholds.yaml`, e nenhum *ruleset* tocado. O `db/mutacoes.py` acerta o texto da mutação do `ingest` à linha nova e ganha uma; `python db/mutacoes.py --aplicaveis` dá 1352 conferidas e 0 não aplicáveis. O piso do `lint_bloco` fica em 113: **227** emparelhados na árvore da integração com a `main` em `b2de6516` (226 com o KAM-286, que já o tinha subido a 113), e `227 // 2` são 113. A nota do `lint.py` e a linha de versões do `docs/lint-bloco.md` acertam-se; o mecanismo não muda | — |
 
 #### Definition of Done
 

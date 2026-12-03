@@ -13,6 +13,8 @@ tenta o que nao deve.
 
 from __future__ import annotations
 
+from unittest import mock
+
 import bootstrap
 import ligacao
 from tests import factories
@@ -24,6 +26,7 @@ from tests.base import (
     TABELAS_SERVICOS_COM_MATRIZ,
     VIOLACAO_DE_CHECK,
     ComBase,
+    alembic_ok,
 )
 
 PRIVILEGIOS_DE_TABELA = (
@@ -3762,3 +3765,346 @@ class TestOBatch(ComBase):
         cursor.execute("UPDATE platform.tenants SET tipo = 'pme' WHERE id = %s", (tenant,))
         cursor.execute("DELETE FROM platform.entitlements WHERE tenant_id = %s", (tenant,))
         cursor.execute("DELETE FROM platform.tenants WHERE id = %s", (tenant,))
+
+
+#: **Quem executa cada funcao da base, e mais ninguem** (KAM-286).
+#:
+#: Uma entrada por funcao, com a chave `esquema.nome`, dos esquemas que as
+#: revisoes criam; as funcoes de extensoes (`vector`, `pg_trgm`) nao entram,
+#: porque nao sao desta base. O valor sao os papeis com `EXECUTE` **alem do
+#: dono** (`kamba_migrator`, que o tem sempre). `public` nunca aparece: nenhuma
+#: funcao da plataforma fica com a omissao do PostgreSQL, que da o `EXECUTE` a
+#: todos os papeis da instancia.
+#:
+#: As funcoes de *trigger* ficam com `set()`: o PostgreSQL nao verifica o
+#: `EXECUTE` quando um *trigger* dispara, e uma funcao de *trigger* nao se chama
+#: directamente.
+#:
+#: **Uma revisao que cria uma funcao acrescenta aqui a sua entrada** — e o que
+#: o `db/migrations/README.md` pede. Sem ela, o
+#: `TestExecutePorFuncao.test_cada_funcao_tem_exactamente_os_papeis_da_lista`
+#: avermelha: uma funcao a mais, a menos ou com outro papel e uma divergencia.
+EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
+    # dat
+    "dat.llm_call_log_imutavel": set(),
+    # idx
+    "idx.candidatos": {"kamba_app"},
+    "idx.f_exigir_termo_medido": set(),
+    "idx.f_recusar_alteracao_de_relatorio": set(),
+    "idx.f_recusar_alteracao_de_versao": set(),
+    "idx.f_registar_norm_versao": set(),
+    "idx.f_unaccent": {"kamba_app"},
+    # platform
+    "platform.abrir_caso_de_reembolso": {"kamba_pay"},
+    "platform.advance_case": {"kamba_batch"},
+    "platform.append_payment_event": {"kamba_app", "kamba_pay"},
+    "platform.aprovacao_em_falta": {"kamba_batch"},
+    "platform.assert_beneficiary": set(),
+    "platform.audit_append": {"kamba_app", "kamba_batch", "kamba_identity"},
+    "platform.audit_encadear": set(),
+    "platform.audit_log_imutavel": set(),
+    "platform.audit_row_hash": {"kamba_audit", "kamba_batch"},
+    "platform.billing_cobranca_de_ciclo_vivo": set(),
+    "platform.billing_confirmar_ops": {"kamba_pay"},
+    "platform.billing_cycle_pagar": set(),
+    "platform.billing_cycle_transitar": set(),
+    "platform.billing_papel_no_ledger": set(),
+    "platform.breakglass_registar": {"kamba_breakglass"},
+    "platform.catalog_ingestions_transicao": set(),
+    "platform.churn_dono_at": {"kamba_batch"},
+    "platform.churn_sinais": {"kamba_batch"},
+    "platform.commission_accrual_verificar": set(),
+    "platform.contact_xtenant_esquecer": set(),
+    "platform.contact_xtenant_purgar": {"kamba_batch"},
+    "platform.content_items_transicao": set(),
+    "platform.conteudo_sha256_do_produto": {"kamba_app", "kamba_batch"},
+    "platform.contract_acceptance_imutavel": set(),
+    "platform.contract_acceptance_preparar": set(),
+    "platform.contract_document_imutavel": set(),
+    "platform.contrato_em_falta": {"kamba_app", "kamba_audit", "kamba_batch"},
+    "platform.contrato_evidencia": {"kamba_app"},
+    "platform.conversations_is_test_nasce_falso": set(),
+    "platform.definir_dono": {"kamba_identity"},
+    "platform.deny_mutation": set(),
+    "platform.dpa_em_falta": {"kamba_batch"},
+    "platform.evento_emitido": {"kamba_batch"},
+    "platform.evt_emitir": {"kamba_app", "kamba_batch"},
+    "platform.evt_limpar_consumidos": {"kamba_batch"},
+    "platform.evt_limpar_dlq": {"kamba_batch"},
+    "platform.exigir_dupla_de_ops": set(),
+    "platform.exigir_fase_manual": set(),
+    "platform.experimento_coorte": {"kamba_batch"},
+    "platform.experimento_h10": {"kamba_batch"},
+    "platform.experimento_h11": {"kamba_batch"},
+    "platform.experimento_so_acrescenta": set(),
+    "platform.experimento_valores": {"kamba_batch"},
+    "platform.guia_caso_por_phone_number_id": {"kamba_app"},
+    "platform.image_jobs_transicao": set(),
+    "platform.manual_confirmar": {"kamba_app"},
+    "platform.manual_declarar": {"kamba_app"},
+    "platform.manual_expirar_confirmacao": {"kamba_app", "kamba_batch"},
+    "platform.manual_janela": {"kamba_app", "kamba_batch"},
+    "platform.manual_reverter": {"kamba_app"},
+    "platform.manual_so_encomenda": set(),
+    "platform.module_cost_gravar": {"kamba_batch"},
+    "platform.module_cost_ledger_recusar": set(),
+    "platform.next_state": {"kamba_app", "kamba_batch"},
+    "platform.oferta_publicavel": {"kamba_app", "kamba_batch"},
+    "platform.offer_terms_categoria_na_publicacao": set(),
+    "platform.offer_terms_publicacao_segura": set(),
+    "platform.onboarding_case_fase_at": set(),
+    "platform.onboarding_gate_em": set(),
+    "platform.onboarding_gates_em_falta": {"kamba_app", "kamba_batch"},
+    "platform.onboarding_smoke_transicao": set(),
+    "platform.onboarding_transicoes": {"kamba_batch"},
+    "platform.order_entrega_exige_papel": set(),
+    "platform.order_entrega_presa": set(),
+    "platform.order_estado_exige_log": set(),
+    "platform.order_nasce_criada": set(),
+    "platform.order_numero_publico": {"kamba_app", "kamba_batch"},
+    "platform.order_transicao_valida": set(),
+    "platform.payment_charge_dentro_do_tecto": set(),
+    "platform.payment_charge_nasce_iniciada": set(),
+    "platform.payment_event_row_hash": {"kamba_batch"},
+    "platform.payment_evt_payload": set(),
+    "platform.payment_instante": set(),
+    "platform.price_book_auditar": set(),
+    "platform.quote_requests_transicao": set(),
+    "platform.rebuild_charge_state": {"kamba_audit", "kamba_batch"},
+    "platform.registar_sinal_de_anomalia": {"kamba_batch"},
+    "platform.registo_caso_por_chave": {"kamba_app"},
+    "platform.registo_caso_vivo_por_nif": {"kamba_app"},
+    "platform.registo_casos_vivos_por_telefone": {"kamba_app"},
+    "platform.registo_contar_por_dispositivo": {"kamba_app"},
+    "platform.registo_tenant_do_caso": {"kamba_app"},
+    "platform.resolve_webhook_token": {"kamba_pay_hooks"},
+    "platform.review_case_transicao": set(),
+    "platform.review_decision_log_imutavel": set(),
+    "platform.revisao_aprovada": {"kamba_batch"},
+    "platform.screening_decision_humano_so_do_lote": set(),
+    "platform.screening_decision_imutavel": set(),
+    "platform.stock_consumir_reservas": {"kamba_app"},
+    "platform.stock_reserva_transicao_valida": set(),
+    "platform.ten_consumir": {"kamba_app", "kamba_batch"},
+    "platform.ten_periodo": {"kamba_app", "kamba_batch"},
+    "platform.ten_tecto": {"kamba_app", "kamba_batch"},
+    "platform.ten_usage_so_sobe": set(),
+    "platform.tenant_state_log_imutavel": set(),
+    "platform.tenant_transicoes": {"kamba_batch"},
+    "platform.tenants_exige_aceite": set(),
+    "platform.tool_audit_imutavel": set(),
+    "platform.transition_tenant": {"kamba_batch"},
+    "platform.trust_level_auditar": set(),
+    "platform.trust_level_guardar": set(),
+    "platform.ts_compradores_noutra_loja_do_dono": {"kamba_batch"},
+    "platform.ts_imutavel": set(),
+    "platform.ts_limitacao_do_catalogo": set(),
+    "platform.ts_mudanca_de_conta": set(),
+    "platform.ts_sanction_regras": set(),
+    "platform.ts_signal_instante": set(),
+    "platform.verify_ledger_chain": {"kamba_audit", "kamba_batch"},
+    "platform.waitlist_entry_do_caso": set(),
+    # servicos
+    "servicos.expirar_holds": {"kamba_app"},
+    "servicos.validar_fuso": set(),
+}
+
+#: Funcoes do catalogo, lidas da ACL e nao do texto das migracoes. A omissao
+#: (`proacl` nulo) le-se pelo `acldefault`, que e o dono e o `PUBLIC`.
+_SQL_EXECUTE_NO_CATALOGO = r"""
+SELECT n.nspname || '.' || p.proname,
+       pg_get_userbyid(p.proowner),
+       coalesce(array(
+         SELECT CASE a.grantee WHEN 0 THEN 'public'
+                ELSE pg_get_userbyid(a.grantee) END
+           FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+          WHERE a.privilege_type = 'EXECUTE' AND a.grantee <> p.proowner
+          ORDER BY 1), '{}')
+  FROM pg_proc p
+  JOIN pg_namespace n ON n.oid = p.pronamespace
+ WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+   AND n.nspname NOT LIKE 'pg\_%'
+   AND NOT EXISTS (SELECT 1 FROM pg_depend d
+                    WHERE d.classid = 'pg_proc'::regclass
+                      AND d.objid = p.oid AND d.deptype = 'e')
+ ORDER BY 1
+"""
+
+
+def execute_no_catalogo(cursor) -> list[tuple[str, str, set[str]]]:
+    """`(funcao, dono, papeis com EXECUTE alem do dono)`, lido do catalogo."""
+    cursor.execute(_SQL_EXECUTE_NO_CATALOGO)
+    return [(chave, dono, set(concedidos)) for chave, dono, concedidos in cursor.fetchall()]
+
+
+def divergencias_de_execute(cursor) -> list[tuple[str, str, str]]:
+    """O catalogo contra `EXECUTE_POR_FUNCAO`: `(tipo, funcao, detalhe)`.
+
+    Vazio quando batem. Os tipos: `a mais` (funcao sem entrada), `a menos`
+    (entrada sem funcao), `sobrecarga` (duas funcoes com o mesmo nome, que a
+    chave nao distingue), `dono` (outro dono que nao o `kamba_migrator`) e
+    `papeis` (outro conjunto de papeis com `EXECUTE`).
+    """
+    vistas: dict[str, set[str]] = {}
+    achados: list[tuple[str, str, str]] = []
+    for chave, dono, concedidos in execute_no_catalogo(cursor):
+        if chave in vistas:
+            achados.append(("sobrecarga", chave, ""))
+            continue
+        vistas[chave] = set(concedidos)
+        if dono != "kamba_migrator":
+            achados.append(("dono", chave, dono))
+        if chave not in EXECUTE_POR_FUNCAO:
+            achados.append(("a mais", chave, ", ".join(sorted(concedidos))))
+        elif vistas[chave] != EXECUTE_POR_FUNCAO[chave]:
+            achados.append(
+                ("papeis", chave, f"{sorted(vistas[chave])} != "
+                 f"{sorted(EXECUTE_POR_FUNCAO[chave])}")
+            )
+    for chave in sorted(set(EXECUTE_POR_FUNCAO) - set(vistas)):
+        achados.append(("a menos", chave, ""))
+    return achados
+
+
+class TestExecutePorFuncao(ComBase):
+    """Cada funcao da base tem uma lista fechada de quem a executa (KAM-286)."""
+
+    def test_cada_funcao_tem_exactamente_os_papeis_da_lista(self) -> None:
+        cursor = self.ligar("admin").cursor()
+        self.assertEqual(divergencias_de_execute(cursor), [])
+
+    def test_a_lista_nao_tem_public(self) -> None:
+        """Nenhuma entrada da a omissao a todos: seria a lista a dar-lhe razao."""
+        self.assertEqual(
+            sorted(f for f, papeis in EXECUTE_POR_FUNCAO.items() if "public" in papeis),
+            [],
+        )
+
+    def test_canario_funcao_sem_entrada_avermelha(self) -> None:
+        """Uma funcao nova, criada aqui e desfeita no fim, sem entrada na lista."""
+        cursor = self.ligar("admin").cursor()
+        cursor.execute(
+            "CREATE FUNCTION platform.canario_kam286() RETURNS integer "
+            "LANGUAGE sql AS 'SELECT 1'"
+        )
+        # Com o dono do admin que a criou, a mesma funcao e tambem de outro dono.
+        self.assertIn(
+            ("dono", "platform.canario_kam286"),
+            [(tipo, funcao) for tipo, funcao, _ in divergencias_de_execute(cursor)],
+        )
+        cursor.execute("ALTER FUNCTION platform.canario_kam286() OWNER TO kamba_migrator")
+        self.assertIn(
+            ("a mais", "platform.canario_kam286", "public"),
+            divergencias_de_execute(cursor),
+        )
+
+    def test_canario_sobrecarga_avermelha(self) -> None:
+        """Uma segunda funcao com o nome de uma da lista, que a chave nao separa."""
+        cursor = self.ligar("admin").cursor()
+        cursor.execute(
+            "CREATE FUNCTION platform.ten_periodo(integer) RETURNS integer "
+            "LANGUAGE sql AS 'SELECT 1'"
+        )
+        cursor.execute("ALTER FUNCTION platform.ten_periodo(integer) OWNER TO kamba_migrator")
+        cursor.execute("REVOKE ALL ON FUNCTION platform.ten_periodo(integer) FROM PUBLIC")
+        self.assertIn(
+            ("sobrecarga", "platform.ten_periodo", ""), divergencias_de_execute(cursor)
+        )
+
+    def test_canario_entrada_sem_funcao_avermelha(self) -> None:
+        """Uma entrada na lista que o catalogo nao tem: a lista a afirmar o que nao ha."""
+        cursor = self.ligar("admin").cursor()
+        with mock.patch.dict(EXECUTE_POR_FUNCAO, {"platform.canario_kam286": set()}):
+            self.assertEqual(
+                divergencias_de_execute(cursor),
+                [("a menos", "platform.canario_kam286", "")],
+            )
+
+    def test_canario_permissao_a_mais_avermelha(self) -> None:
+        """Um `GRANT` a mais numa funcao que esta na lista, desfeito no fim."""
+        cursor = self.ligar("admin").cursor()
+        cursor.execute(
+            "GRANT EXECUTE ON FUNCTION platform.ten_periodo(timestamptz) TO kamba_identity"
+        )
+        self.assertIn(
+            ("papeis", "platform.ten_periodo",
+             "['kamba_app', 'kamba_batch', 'kamba_identity'] != "
+             "['kamba_app', 'kamba_batch']"),
+            divergencias_de_execute(cursor),
+        )
+
+    def test_canario_permissao_a_menos_avermelha(self) -> None:
+        """E um `REVOKE` a um chamador, que e a outra metade do mesmo defeito."""
+        cursor = self.ligar("admin").cursor()
+        cursor.execute(
+            "REVOKE EXECUTE ON FUNCTION platform.order_numero_publico() FROM kamba_batch"
+        )
+        self.assertIn(
+            ("papeis", "platform.order_numero_publico",
+             "['kamba_app'] != ['kamba_app', 'kamba_batch']"),
+            divergencias_de_execute(cursor),
+        )
+
+    def _divergencias_numa_ligacao_propria(self) -> list[tuple[str, str, str]]:
+        """Abre, le e fecha: o Alembic nao pode esperar por uma transaccao aberta."""
+        conexao = ligacao.ligar("admin")
+        try:
+            return divergencias_de_execute(conexao.cursor())
+        finally:
+            conexao.rollback()
+            conexao.close()
+
+    def test_a_descida_da_0096_repoe_a_0095_e_a_subida_volta_a_fechar(self) -> None:
+        """A revisao do KAM-286 desce para o estado da `0095` e volta a subir.
+
+        Desce **ate a `0095`** e nao um passo: com uma revisao nova por cima, o
+        Alembic desce-a primeiro, e a base fica na `0095` na mesma. Por isso
+        so se afirmam as dezasseis funcoes da `0096`, papel a papel, e nao a
+        lista inteira, que pode ter entradas de revisoes posteriores.
+        """
+        alembic_ok("downgrade", "0095")
+        try:
+            conexao = ligacao.ligar("admin")
+            try:
+                cursor = conexao.cursor()
+                cursor.execute("SELECT version_num FROM public.alembic_version")
+                self.assertEqual([tuple(linha) for linha in cursor.fetchall()], [("0095",)])
+            finally:
+                conexao.rollback()
+                conexao.close()
+            conexao = ligacao.ligar("admin")
+            try:
+                medido = {
+                    funcao: papeis
+                    for funcao, _, papeis in execute_no_catalogo(conexao.cursor())
+                    if funcao in EXECUTE_NA_0095
+                }
+            finally:
+                conexao.rollback()
+                conexao.close()
+            self.assertEqual(medido, EXECUTE_NA_0095)
+        finally:
+            alembic_ok("upgrade", "head")
+        self.assertEqual(self._divergencias_numa_ligacao_propria(), [])
+
+
+#: O `EXECUTE` das funcoes da revisao `0096` (KAM-286) numa base descida ate a
+#: `0095`: e o que o `downgrade` dela tem de repor, papel a papel.
+EXECUTE_NA_0095 = {
+    "platform.contrato_evidencia": {"public"},
+    "platform.evt_emitir": {"kamba_app", "kamba_batch", "public"},
+    "platform.evt_limpar_consumidos": {"kamba_batch", "public"},
+    "platform.evt_limpar_dlq": {"kamba_batch", "public"},
+    "platform.onboarding_case_fase_at": {"public"},
+    "platform.order_entrega_exige_papel": {"public"},
+    "platform.order_entrega_presa": {"public"},
+    "platform.order_estado_exige_log": {"public"},
+    "platform.order_nasce_criada": {"public"},
+    "platform.order_numero_publico": {"kamba_app", "public"},
+    "platform.order_transicao_valida": {"public"},
+    "platform.stock_reserva_transicao_valida": {"public"},
+    "platform.ten_consumir": {"kamba_app", "kamba_batch", "public"},
+    "platform.ten_periodo": {"kamba_app", "kamba_batch", "public"},
+    "platform.ten_tecto": {"kamba_app", "kamba_batch", "public"},
+    "platform.ten_usage_so_sobe": {"public"},
+}
