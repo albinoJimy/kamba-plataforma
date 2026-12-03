@@ -127,6 +127,9 @@ class TestReferenciaDaEncomenda(unittest.TestCase):
         try:
             c = admin.cursor()
             tenant = factories.tenant(c)
+            # Sem nivel de confianca, a `payment_charges_dentro_do_tecto` recusa
+            # a cobranca da encomenda (KAM-096).
+            factories.confianca(c, tenant)
             contacto = factories.contacto(c, tenant)
             conta = str(uuid.uuid4())
             c.execute(
