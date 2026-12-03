@@ -6,13 +6,14 @@
  * KAM-277: um *callback* que se perdeu, ou que chegou e não se escreveu, está na
  * fila do facilitador até a volta o pôr no *ledger*.
  *
- * ## As contas vêm da configuração, e o estado vem da base
+ * ## As lojas vêm de uma porta da base, e o estado vem da conta
  *
- * `kamba_app` não vê contas de outros tenants (RLS), e a decisão 4A do KAM-277
- * diz que em `staging` a lista de lojas vem da configuração (com muitas, pede o
- * papel de lote: KAM-288). Mas o **estado** de cada conta lê-se da base, e é o
- * `Reconciliador` que decide com ele: o defeito do `"activa"` era exactamente
- * uma palavra que não existe no domínio da `0027`.
+ * O papel do serviço (`kamba_pay_encomendas`, KAM-288) não vê contas de outros
+ * tenants (RLS). As lojas a percorrer dá-as a `pay_lojas_a_reconciliar`
+ * (decisão 2A do fundador, revisão `0097`), que devolve **só** o tenant; cada
+ * conta lê-se depois com o contexto da loja, como sempre. O **estado** de cada
+ * conta lê-se da base, e é o `Reconciliador` que decide com ele: o defeito do
+ * `"activa"` era exactamente uma palavra que não existe no domínio da `0027`.
  */
 
 import * as pagamentos from "@kamba/core-ts/pagamentos";
@@ -33,6 +34,16 @@ export const SQL_CONTAS_DO_FACILITADOR = `
    WHERE tenant_id = $1 AND provider = $2
 `;
 
+/**
+ * As lojas com conta deste facilitador num estado que pode cobrar: só o tenant,
+ * pela porta `SECURITY DEFINER` da `0097`. **Os estados são da função**, e são os
+ * do `ESTADOS_QUE_OCUPAM`: com eles livres, o papel listava as lojas com conta em
+ * qualquer estado (achado da revisão).
+ */
+export const SQL_LOJAS_A_RECONCILIAR = `
+  SELECT tenant_id FROM platform.pay_lojas_a_reconciliar($1) AS lojas(tenant_id)
+`;
+
 type ContaConhecida = {
   readonly tenantId: string;
   readonly entidade: string | null;
@@ -40,7 +51,8 @@ type ContaConhecida = {
 };
 
 export type DependenciasDaReconciliacaoNaBase = {
-  readonly tenants: readonly string[];
+  /** As lojas desta volta: a `SQL_LOJAS_A_RECONCILIAR`, lida a cada volta. */
+  readonly lojas: () => Promise<readonly string[]>;
   readonly transaccao: TransaccaoDeTenant;
   readonly fila: pagamentos.proxypay.FilaRps;
   readonly alertar: Alertar;
@@ -57,7 +69,7 @@ export function reconciliadorNaBase(deps: DependenciasDaReconciliacaoNaBase): pa
   };
   const contas = async (): Promise<readonly pagamentos.proxypay.ContaParaReconciliar[]> => {
     const todas: pagamentos.proxypay.ContaParaReconciliar[] = [];
-    for (const tenantId of deps.tenants) {
+    for (const tenantId of await deps.lojas()) {
       const linhas = await deps.transaccao(tenantId, async (bd) =>
         (await bd.query(SQL_CONTAS_DO_FACILITADOR, [tenantId, proxypay.ID_PROXYPAY_RPS])).rows,
       );

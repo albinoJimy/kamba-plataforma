@@ -358,7 +358,9 @@ class TestContaProxyPay(Ensaio):
         texto = env.read_text(encoding="utf-8")
         self.assertIn(f"{loja.VARIAVEL_DA_CHAVE_PROXYPAY}={self.CHAVE}", texto)
         self.assertIn(f"{loja.VARIAVEL_DO_WEBHOOK}={token}", texto)
-        self.assertIn(f"{loja.VARIAVEL_DAS_LOJAS}={loja.TENANT}", texto)
+        # KAM-288: as lojas que o `pay` reconcilia ja nao vao para os valores:
+        # vem da porta `pay_lojas_a_reconciliar` da base.
+        self.assertNotIn("KAMBA_PAY_TENANTS", texto)
         for segredo in (self.CHAVE, token):
             self.assertNotIn(segredo, saida + erro)
         self.assertIn(("delete", "secret", "loja-1-segredos", "--ignore-not-found"), self.cluster.pedidos)

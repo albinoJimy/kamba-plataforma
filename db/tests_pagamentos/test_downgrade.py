@@ -200,13 +200,18 @@ class TestDowngradeDa0029(unittest.TestCase):
         self.assertEqual(self.vistas_existentes(), sorted(VISTAS))
         self.assertEqual(self.funcoes_existentes(), sorted(FUNCOES))
         self.assertEqual(self.indices_existentes(), sorted(INDICES))
-        self.assertEqual(self.politicas("payment_charges"), ["tenant_iso"])
-        self.assertEqual(self.politicas("payment_events"), ["tenant_iso"])
+        # KAM-288 (0097): a restritiva do servico de pagamentos nas duas.
+        self.assertEqual(
+            self.politicas("payment_charges"), ["pay_encomendas_sem_ciclos", "tenant_iso"]
+        )
+        self.assertEqual(
+            self.politicas("payment_events"), ["pay_encomendas_sem_ciclos", "tenant_iso"]
+        )
         self.assertEqual(
             self.politicas("payment_accounts"),
             # KAM-059: a `pay_receita_propria`, a leitura da conta da KAMBA
-            # pelo papel de billing.
-            ["pay_hooks_token", "pay_receita_propria", "tenant_iso"],
+            # pelo papel de billing. KAM-288: a `pay_lojas_busca` do dono.
+            ["pay_hooks_token", "pay_lojas_busca", "pay_receita_propria", "tenant_iso"],
         )
         self.assertTrue(self.tem_papel())
 
@@ -279,8 +284,8 @@ class TestDowngradeDa0029(unittest.TestCase):
         self.assertEqual(
             self.politicas("payment_accounts"),
             # KAM-059: a `pay_receita_propria`, a leitura da conta da KAMBA
-            # pelo papel de billing.
-            ["pay_hooks_token", "pay_receita_propria", "tenant_iso"],
+            # pelo papel de billing. KAM-288: a `pay_lojas_busca` do dono.
+            ["pay_hooks_token", "pay_lojas_busca", "pay_receita_propria", "tenant_iso"],
         )
         # **O `ENABLE ALWAYS` medido onde nenhum vizinho lhe chega.**
         #

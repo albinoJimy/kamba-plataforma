@@ -10,7 +10,7 @@ import { describe, it } from "node:test";
 import { HEALTHZ_RESPONSE_V1_PATH } from "@kamba/contracts";
 
 import { criarApp } from "../src/app.ts";
-import { ConfiguracaoRecusada, lerConfiguracao } from "../src/config.ts";
+import { ConfiguracaoRecusada, VARIAVEIS, lerConfiguracao } from "../src/config.ts";
 
 const BASE = "https://facilitador.invalid";
 
@@ -39,16 +39,15 @@ describe("config: as flags", () => {
     assert.throws(() => lerConfiguracao({ KAMBA_ENV: "staging", KAMBA_PAY_PROXYPAY_ENABLED: "true" }), ConfiguracaoRecusada);
   });
 
-  it("a suite de conformidade e as lojas leem-se em lista; a omissao e vazia", () => {
-    const c = lerConfiguracao({
-      KAMBA_ENV: "staging",
-      KAMBA_PAY_CONFORMIDADE: " proxypay_rps ,",
-      KAMBA_PAY_TENANTS: "11111111-1111-4111-8111-111111111111",
-    });
+  it("a suite de conformidade le-se em lista; a omissao e vazia", () => {
+    const c = lerConfiguracao({ KAMBA_ENV: "staging", KAMBA_PAY_CONFORMIDADE: " proxypay_rps ," });
     assert.deepEqual(c.conformidade, ["proxypay_rps"]);
-    assert.deepEqual(c.lojas, ["11111111-1111-4111-8111-111111111111"]);
     assert.deepEqual(lerConfiguracao({}).conformidade, []);
-    assert.throws(() => lerConfiguracao({ KAMBA_PAY_TENANTS: "loja-1" }), ConfiguracaoRecusada);
+  });
+
+  it("as lojas a reconciliar ja nao vem do ambiente (KAM-288: vem da porta da base)", () => {
+    assert.equal("lojas" in VARIAVEIS, false);
+    assert.equal("lojas" in lerConfiguracao({ KAMBA_PAY_TENANTS: "loja-1" }), false);
   });
 });
 

@@ -14,7 +14,7 @@
  * ## A referência da chave lê-se depois de resolver o *token*
  *
  * O papel dos *hooks* não vê `credenciais_ref` (`0029`: `GRANT SELECT` por
- * colunas, sem ela), e é bom que não veja. Lê-se como `kamba_app` no tenant que
+ * colunas, sem ela), e é bom que não veja. Lê-se com o papel do serviço no tenant que
  * o *token* resolveu — o que o bloco pede, e dentro dos 300 ms do `hooks.ts`.
  *
  * ## Se o processo morrer entre o 2xx e a escrita

@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.157 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.158 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -5411,6 +5411,30 @@ acções de break-glass.
 (sudo, docker), e a revisão periódica dos acessos (KAM-080): não estão nesta revisão. A
 correspondência entre uma impressão digital e uma pessoa vive fora do repositório.
 
+### 3.88 O papel do serviço de pagamentos: o papel, as lojas a reconciliar e a restritiva (KAM-288)
+
+*Emenda 1.158, **proposta**.* Decisões 1A, 2A e 3A do fundador de 2026-12-03 (bloco do KAM-288). O
+[serviço de pagamentos](../services/pay/) do KAM-278 cobrava, lia o *ledger* e consumia o
+`order.created` como `kamba_app` (decisão 4A do KAM-277, só `staging`). Passa a correr com um papel
+só dele, que faz o que o desenho lhe dá e mais nada. A revisão é a
+[`0097`](../db/migrations/versions/0097_papel_do_pay.py).
+
+**Não é o `kamba_pay` nem herda dele.** O `kamba_pay` (§3.64, §3.67) é o do billing da plataforma e
+está barrado por desenho das cobranças de encomenda; o papel novo está barrado das de assinatura. A
+separação entre a facturação da KAMBÁ e o dinheiro das lojas fica como estava, e o `kamba_pay` não
+ganha nada.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Papel do serviço de pagamentos | `kamba_pay_encomendas` | — | *proposta* (emenda 1.158, KAM-288). O **décimo primeiro** papel da plataforma (o décimo segundo com o do proxy de LLM, §3.29), criado pelo [bootstrap](../db/bootstrap.py). `NOBYPASSRLS`, e por coluna: lê a encomenda (sete colunas, sem escrita), a conta da loja (oito, sem o `webhook_token` nem os dados de liquidação), o tecto, a cobrança (doze) e as quatro colunas do G7 do *ledger*; insere cobranças **sem** o `billing_cycle_id`; consome como o `kamba_pay` (`events_log`, `events_consumed`, a DLQ); EXECUTE na `append_payment_event` e na porta abaixo. Palavra-passe `KAMBA_SECRET_DB_PAY_ENCOMENDAS_PASSWORD` (`db_pay_encomendas_password` no [inventário](../ops/secrets-inventory.yaml)). Substitui o `kamba_app` no `KAMBA_PAY_DB_URL`; os *callbacks* continuam com o `kamba_pay_hooks` |
+| Porta das lojas a reconciliar | `platform.pay_lojas_a_reconciliar(p_provider)` | a lista `KAMBA_PAY_TENANTS` da configuração | *proposta* (emenda 1.158, KAM-288). SECURITY DEFINER, com o search_path fixo e sem public, na forma da D1-A do KAM-236 (§3.83): devolve **só** o `tenant_id` das lojas com conta `pme` desse facilitador num estado que pode cobrar (`ativo` e `teste_sandbox_ok`, fixos na função e não de quem chama), nunca uma coluna da conta. EXECUTE só do `kamba_pay_encomendas` |
+| Política das lojas a reconciliar | `pay_lojas_busca` em `platform.payment_accounts`, `FOR SELECT TO kamba_migrator USING (current_setting('app.pay_lojas_busca', true) = 'on')` | — | *proposta* (emenda 1.158, KAM-288). A forma da `registo_busca` (§3.83): o DEFINER não atravessa o FORCE, e a política dá ao dono a leitura das contas de todas as lojas **só** com a variável que a porta liga antes da consulta e desliga depois. Um ensaio fixa as funções que leem a `payment_accounts` e recusa uma SECURITY DEFINER ou uma vista do dono que lhes chegue |
+| Restritiva do serviço de pagamentos | `pay_encomendas_sem_ciclos` em `platform.payment_charges` e `platform.payment_events`, `AS RESTRICTIVE FOR ALL TO kamba_pay_encomendas USING (billing_cycle_id IS NULL)` | — | *proposta* (emenda 1.158, KAM-288). A `tenant_iso` é `TO public` e mostrava-lhe as cobranças de assinatura da própria loja e o *ledger* delas; a restritiva tira-as. Não abre nada. O *ledger* de um ciclo já estava fechado pelo `payment_events_billing_papel` (§3.67) |
+
+**O que esta emenda não decide, e a quem.** Pôr o serviço em `prod` é do fundador (ADR-L013, linha
+(m)): até esse PR, o serviço não está no *compose* de `prod`, e um ensaio do `compose_prod` prova-o.
+Se o KAM-289 pedir ao serviço que escreva a encomenda, a fronteira decide-se lá.
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -5589,3 +5613,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.155 | Dezembro 2026 | **Emenda (*proposta*), KAM-284: a referência e o aviso de paga ao cliente.** Sobre a 1.154 do KAM-279. Escrita como 1.154 e renumerada na integração, depois do KAM-279. §3.30: o sexto bloco do *renderer*, `referencia_pagamento` (opção 1A, sem acentos e com o texto proposto, aprovada pelo fundador a 2026-12-02, que autorizou esta emenda ao §3.30 e ao §3.27). §3.27: o `kind` passa a oito, com o `payment_entity` e o `payment_reference`. §3.39: as rotas da API interna do COM passam a dezasseis, com o `order-payment-reference` da forma 7A do KAM-277 (decisão do fundador de 2026-12-01, que pediu «uma rota interna nova»); §3.76: a linha da operação `referenciaDaEncomenda`. **Sem DDL**: a revisão do ticket é só de dados (duas linhas em `evt_subscricoes`) | Equipa KAMBÁ |
 | 1.156 | Dezembro 2026 | **Emenda (*proposta*), KAM-287: a versão da política de guardas.** Sobre a 1.155 do KAM-284. Autorizada pelo fundador a 2026-12-03 (respondida à coordenação). §3.51: a `VERSAO_DA_POLITICA` passa de **1.2.0** a **1.3.0** (*minor*, pela regra de subida do §3.31: a guarda de saída ganha uma regra). Nenhum nome novo. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
 | 1.157 | Dezembro 2026 | **Emenda (*proposta*), KAM-285: o que a borda encaminha ao `onboarding-web`.** Sobre a 1.156 do KAM-287. Autorizada pelo fundador a 2026-12-03 (respondida à coordenação). §3.76, a linha das métricas do painel: a borda de `prod` passa a encaminhar ao serviço as rotas que nomeia, pelas duas portas, e não o `/onboarding/*` inteiro; o `/metrics` continua fora. Nenhum nome novo. |
+| 1.158 | Dezembro 2026 | **Emenda (*proposta*), KAM-288: o papel do serviço de pagamentos.** Sobre a 1.157 do KAM-285. Autorizada pelo fundador a 2026-12-03 (respostas 1A, 2A e 3A, dadas à coordenação). §3.88 nova, com quatro linhas — o papel `kamba_pay_encomendas` (o décimo primeiro da plataforma), a porta `platform.pay_lojas_a_reconciliar`, a política `pay_lojas_busca` do dono e a restritiva `pay_encomendas_sem_ciclos`. Revisão `0097`. Número provisório: renumera-se na integração. | Equipa KAMBÁ |

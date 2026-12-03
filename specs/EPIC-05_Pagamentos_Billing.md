@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Pagamentos e Billing |
-| Versão | 1.25 |
+| Versão | 1.26 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` |
@@ -2999,14 +2999,14 @@ Que o serviço de pagamentos corra com um papel que faz o que o desenho lhe dá 
 
 ### Critérios de Aceitação
 
-- [ ] **A lista dos privilégios vai ao fundador antes da migração:** por tabela, coluna e função, com quem a usa no código do KAM-278. A resposta fica no bloco, e até lá os critérios seguintes ficam por marcar.
-- [ ] **O papel existe** por uma revisão nova, com vaga pedida à coordenação, e pelo `bootstrap`. Não é o `kamba_pay`, não herda dele, e o `kamba_pay` não ganha nada.
-- [ ] **O serviço corre com ele:** o circuito do KAM-278 (cobrança, facto, *callback*, reconciliação) fica verde com o papel novo, e nenhum passo corre com o da aplicação. Os *callbacks* continuam a receber-se com o papel estreito deles.
-- [ ] **O que não pode, não faz:** um ensaio por recusa, pelo menos a tabela de outro tenant, o *ledger* fora da função da base, as cobranças de assinatura e a escrita da encomenda. Cada um corre vermelho com o papel antigo no lugar do novo, ou o bloco diz porque é que o antigo já o recusava.
-- [ ] **A lista de contas a reconciliar**, que atravessa lojas, tem um caminho que não dá ao papel leitura entre lojas; a escolha vai na mesma lista do primeiro critério.
-- [ ] **As listas fechadas do *gate* 8** ganham o papel e as permissões, com a contagem medida.
-- [ ] **`prod` fica fechado até aqui:** o serviço não está no *compose* de `prod`, e o `compose_prod` continua a recusar um serviço não declarado. Um ensaio prova as duas coisas. Deixa de valer só no PR que puser o serviço em `prod`, com a autorização do fundador, e é esse PR que o tira.
-- [ ] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
+- [x] **A lista dos privilégios vai ao fundador antes da migração:** por tabela, coluna e função, com quem a usa no código do KAM-278. A resposta fica no bloco, e até lá os critérios seguintes ficam por marcar.
+- [x] **O papel existe** por uma revisão nova, com vaga pedida à coordenação, e pelo `bootstrap`. Não é o `kamba_pay`, não herda dele, e o `kamba_pay` não ganha nada.
+- [x] **O serviço corre com ele:** o circuito do KAM-278 (cobrança, facto, *callback*, reconciliação) fica verde com o papel novo, e nenhum passo corre com o da aplicação. Os *callbacks* continuam a receber-se com o papel estreito deles.
+- [x] **O que não pode, não faz:** um ensaio por recusa, pelo menos a tabela de outro tenant, o *ledger* fora da função da base, as cobranças de assinatura e a escrita da encomenda. Cada um corre vermelho com o papel antigo no lugar do novo, ou o bloco diz porque é que o antigo já o recusava.
+- [x] **A lista de contas a reconciliar**, que atravessa lojas, tem um caminho que não dá ao papel leitura entre lojas; a escolha vai na mesma lista do primeiro critério.
+- [x] **As listas fechadas do *gate* 8** ganham o papel e as permissões, com a contagem medida.
+- [x] **`prod` fica fechado até aqui:** o serviço não está no *compose* de `prod`, e o `compose_prod` continua a recusar um serviço não declarado. Um ensaio prova as duas coisas. Deixa de valer só no PR que puser o serviço em `prod`, com a autorização do fundador, e é esse PR que o tira.
+- [x] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
 
 ### Detalhes Técnicos
 
@@ -3024,9 +3024,9 @@ Que o serviço de pagamentos corra com um papel que faz o que o desenho lhe dá 
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
 
 ### Handoff para Claude Code
 
@@ -3037,6 +3037,43 @@ Objectivo: o serviço de pagamentos corre com um papel só dele.
 Regras: a lista dos privilégios vai ao fundador antes da migração; vaga pedida à coordenação; o kamba_pay não ganha nada; o serviço não entra em prod.
 Testes: as recusas, o circuito com o papel novo e as listas do gate 8.
 ```
+
+### Decisões do fundador
+
+A lista dos privilégios foi ao fundador antes da migração, por tabela, coluna e função e com quem a usa no código do
+KAM-278, e com a escolha da lista de contas a reconciliar e da descida.
+
+| Data | Autor | Pergunta | Decisão |
+|---|---|---|---|
+| 2026-12-03 | O fundador (respondida no chat da coordenação, e trazida por ela) | 1. O papel e a lista | **1A:** `kamba_pay_encomendas`, pelo `bootstrap`, sem herdar de ninguém, `NOBYPASSRLS`. Lê por coluna a encomenda (sem escrita), a conta (sem o `webhook_token` nem os dados de liquidação), o tecto, a cobrança e as quatro colunas do G7 do *ledger*; insere cobranças sem o `billing_cycle_id`; consome como o `kamba_pay` da `0051`; `EXECUTE` só na `append_payment_event`. Uma política restritiva tira-lhe as cobranças de assinatura. O `kamba_pay` não ganha nada |
+| 2026-12-03 | O fundador (idem) | 2. A lista de contas a reconciliar | **2A:** uma função `SECURITY DEFINER` que devolve só o `tenant_id`, no padrão da `0084` (D1-A do KAM-236), com `EXECUTE` só do papel novo. A `KAMBA_PAY_TENANTS` sai da configuração |
+| 2026-12-03 | O fundador (idem) | 3. A descida | **3A:** a `0097` desce para a `0096` exacta; o papel fica, sem privilégio nenhum |
+| 2026-12-03 | O fundador (idem) | O *callback* em `staging` | O manifesto do k3s ligava também o *callback* como `kamba_app`: passa ao `kamba_pay_hooks` no mesmo PR |
+
+### Verificação dos Critérios de Aceitação
+
+Onze caixas (8 critérios e 3 linhas de DoD), **onze marcadas**. Medido no ramo `feature/KAM-288-papel-pay` sobre a
+`publico/main` em `83733fd4` com o #320 (KAM-286, a `0096`) integrado, a 2026-12-03, na máquina de desenvolvimento,
+contra um PostgreSQL descartável do `db/gate_bd.py`. **Nada correu no nó de `staging`.**
+
+| # | Critério | Estado | Evidência |
+|---|---|---|---|
+| 1 | A lista ao fundador antes da migração | **satisfeito** | «Decisões do fundador» acima; a nota com a lista medida no catálogo foi à coordenação antes de a `0097` existir |
+| 2 | O papel existe, pela revisão e pelo `bootstrap`; não é nem herda do `kamba_pay`, que não ganha nada | **satisfeito** | `db/migrations/versions/0097_papel_do_pay.py` e `db/bootstrap.py`; `test_existem_os_doze_e_so_os_doze` e `test_nenhum_dos_tres_papeis_pertence_a_outro_nem_tem_membros` (lê o `ligacao.PAPEIS`); a matriz do `kamba_pay` no `test_privilegios` não mudou |
+| 3 | O serviço corre com ele, e o *callback* com o papel estreito | **satisfeito** | `test_servico_pay.py` corre as nove cadeias do `sql.ts`, a do `reconciliacao.ts` e a porta do *ledger* como `kamba_pay_encomendas` (cobrança, facto, G7 e as lojas); `callback.test.ts` e `config.test.ts` do `services/pay`; o `KAMBA_PAY_DB_URL` do *compose* e do k3s com o papel novo e o `KAMBA_PAY_HOOKS_DB_URL` com o `kamba_pay_hooks` (`test_o_pay_liga_se_com_os_dois_papeis_dele_e_nao_com_o_da_aplicacao`) |
+| 4 | O que não pode, não faz, vermelho com o papel antigo | **satisfeito** | `test_papel_do_pay.py`: uma tabela que não usa e escrever a encomenda (`42501`; o `kamba_app` lê e escreve), a cobrança e o *ledger* de assinatura (zero linhas; o `kamba_app` vê-os). **Já recusados pelo antigo, e por isso iguais nos dois:** o *ledger* fora da porta (o `kamba_app` nunca teve `INSERT` na `payment_events`, `0029`), a linha de outro tenant (a `tenant_iso`) e criar uma cobrança de ciclo (o novo leva `42501`; o `kamba_app` leva o `23514` do G-1, porque a conta da KAMBÁ não lhe é visível) |
+| 5 | A lista de contas a reconciliar sem leitura entre lojas | **satisfeito** | `platform.pay_lojas_a_reconciliar` e a política `pay_lojas_busca`; `TestLojasAReconciliar`: só o tenant e só das lojas com conta `pme` num estado que pode cobrar (fixos na função: com os estados livres, o papel listava as lojas em qualquer estado, achado da revisão), só o papel novo a executa, a variável ligada à mão não abre nada, e três listas fechadas — as funções que leem a conta, as `SECURITY DEFINER` entre elas, e as que lhes chegam — guardam a política do dono. O papel continua a poder pôr o contexto de qualquer loja que a porta devolva: é o que a decisão 2A aceita, e o que a RLS lhe mostra é o de uma loja de cada vez |
+| 6 | As listas fechadas do *gate* 8 ganham o papel e as permissões, com a contagem | **satisfeito** | Papéis: de onze para **doze** (`test_catalogo`). `EXECUTE_POR_FUNCAO`: de 118 para **119** funções, e a `append_payment_event` de dois para três papéis (`test_privilegios`). Políticas do X-05: mais três. A matriz por tabela e por coluna com o papel novo, e a `allowlist` dos `SECURITY DEFINER` com a porta |
+| 7 | `prod` fechado: fora do *compose* de `prod`, e um serviço não declarado recusado | **satisfeito** | `tools/compose_prod/tests/test_pay_fora_de_prod.py`. Deixa de valer no PR que puser o serviço em `prod`, que o tira |
+| 8 | Nenhum portão muda | **satisfeito** | `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml` vazio. O `ci/secdef_allowlist.yaml` ganha a entrada da porta da decisão 2A, que é o dado que o *gate* 6 lê e não o critério dele |
+| DoD 1 | Critérios com o comando e a saída | **satisfeito** | `python db/gate_bd.py --suite tests`, `--suite tests_pagamentos` e `--suite tests_isolamento` (aqui, por um corredor sem o limite de 900 s sobre o mesmo `gate_bd.com_contentor`); `pnpm --filter @kamba/pay run typecheck` e `run test`; `python -m unittest discover -s <ferramenta>/tests -t .` em `tools/` para o `compose_prod`, o `k3s_staging` e as ferramentas que leem os ficheiros tocados. As contagens e os resultados estão na descrição do PR |
+| DoD 2 | Nenhum segredo nem dado pessoal | **satisfeito** | `scan_secrets` do *pre-commit*, limpo; as senhas dos ensaios são as descartáveis do `gate_bd.py` |
+| DoD 3 | Nenhum domínio, endereço, nó, porta exposta nem identificador | **satisfeito** | O diff não acrescenta nenhum; os UUID dos ensaios são aleatórios |
+
+**O que fica para o KAM-289.** O papel cobre o que esse ticket descreve: varrer as cobranças vencidas (lê a `valid_until`
+e o `estado`), reconciliar (a porta das lojas), escrever a `cobranca_expirada` pela `append_payment_event` e recusar a
+emissão fora de `criada` (lê o `estado` da encomenda). **Não** cobre escrever a encomenda nem libertar reservas: se o
+KAM-289 os pedir ao serviço, a fronteira decide-se lá, e quem fundir em segundo corre as recusas do outro.
 
 ---
 
@@ -3176,3 +3213,4 @@ Testes: a expiração na fronteira aprovada, a reserva provisória, o pagamento 
 | 1.23 | Dezembro 2026 | **KAM-277 entregue.** O bloco ganha as «Opções para o fundador», as nove «Decisões do fundador» de 2026-12-01 (as nove recomendadas: 1A, 2A, 3A, 4A, 5A, 6B, 7A, 8A, 9A), a segunda resposta dele (as duas migrações e mais três emendas ao `03`) e a «Verificação dos Critérios de Aceitação», com as oito caixas marcadas. O bloco do **KAM-278** ganha o que a decisão lhe dá e dois achados. Os dois credores por abrir (o papel antes de `prod` e a expiração automática) ficam escritos, sem número. Nenhum código muda. | Equipa KAMBÁ |
 | 1.24 | Dezembro 2026 | **KAM-288, KAM-289** acrescentados, por decisão do fundador a 2026-12-01 (respostas no chat da coordenação), e não entregues no mesmo PR. O `Bloqueia` do KAM-278 ganha KAM-288, KAM-289. O bloco do KAM-278 ganha três critérios por medição do KAM-267: o reforço da confirmação (decisão do fundador de 2026-12-02), o pagamento ilegível que não pára os outros e as formas que só a *sandbox* mostra (decisões reversíveis da coordenação). Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.25 | Dezembro 2026 | **KAM-278 entregue em parte.** O bloco ganha a «Verificação dos Critérios de Aceitação»: treze caixas marcadas de dezoito; ficam a pilha a correr no nó, o corpo real da *sandbox*, a saída medida no Pod e a *sandbox* a responder (chaves do fundador). A decisão do fundador de 2026-12-02 (o `services/pay` próprio, só em `staging`) fica registada. Nenhuma decisão do fundador muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
+| 1.26 | Dezembro 2026 | **KAM-288 entregue.** O bloco ganha as «Decisões do fundador» de 2026-12-03 (1A, 2A e 3A, e o *callback* de `staging` com o papel estreito) e a «Verificação dos Critérios de Aceitação»: onze caixas marcadas de onze. Revisão `0097`. Número provisório: renumera-se na integração. | Equipa KAMBÁ |

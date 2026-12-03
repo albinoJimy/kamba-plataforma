@@ -2135,6 +2135,27 @@ ESPERADO_POR_TABELA = {
     for tabela, por_papel in ESPERADO_POR_TABELA.items()
 }
 
+#: O `kamba_pay_encomendas` (KAM-288, decisao 1A do fundador de 2026-12-03) em
+#: **todas** as tabelas. De tabela inteira, so o consumo do `order.created`,
+#: igual ao do `kamba_pay`: o envelope no `events_log`, o recibo em
+#: `events_consumed` e a DLQ. O resto e **por coluna**, no `COLUNAS_POR_PAPEL` —
+#: a encomenda, a conta, o tecto, a cobranca e as quatro colunas do G7 do
+#: ledger —, e e la que se ve o que **nao** esta: o `billing_cycle_id` no
+#: `INSERT` da cobranca, o `webhook_token` da conta e qualquer escrita na
+#: encomenda. A forma e a do `kamba_pay`: uma compreensao no fim, porque o zero e
+#: a regra.
+PRIVILEGIOS_DO_PAY_ENCOMENDAS = {
+    "events_log": {"SELECT"},
+    "events_consumed": {"SELECT", "INSERT"},
+    "events_dlq": {"INSERT"},
+}
+ESPERADO_POR_TABELA = {
+    tabela: dict(
+        por_papel, kamba_pay_encomendas=PRIVILEGIOS_DO_PAY_ENCOMENDAS.get(tabela, set())
+    )
+    for tabela, por_papel in ESPERADO_POR_TABELA.items()
+}
+
 #: (papel, tabela, privilegio) -> colunas concedidas **por coluna** nas tabelas
 #: da revisao 0003. O que nao esta aqui nao tem privilegio de coluna nenhum.
 COLUNAS_POR_PAPEL = {
@@ -2263,6 +2284,8 @@ COLUNAS_POR_PAPEL = {
     # KAM-197: o consumidor do PAY escreve na DLQ pelo mesmo `paraDlq()`, e
     # precisa das mesmas tres colunas e de nenhuma outra.
     ("kamba_pay", "events_dlq", "SELECT"): {"consumer", "event_id", "estado"},
+    # KAM-288: o servico de pagamentos consome pelo mesmo trabalhador.
+    ("kamba_pay_encomendas", "events_dlq", "SELECT"): {"consumer", "event_id", "estado"},
     # KAM-013: uma coluna, e e a unica que o *worker* escreve depois de
     # inserir. Mudar `kind` ou `event_key` era reescrever a chave de
     # deduplicacao de um evento que ja passou — isto e, fazer com que ele
@@ -2695,6 +2718,39 @@ COLUNAS_POR_PAPEL = {
     ("kamba_pay", "payment_charges", "INSERT"): {
         "id", "tenant_id", "billing_cycle_id", "tentativa", "account_id", "provider",
         "metodo", "referencia", "amount_minor", "currency", "valid_until",
+    },
+    # KAM-288 (0097): o servico de pagamentos, decisao 1A do fundador. O espelho
+    # do `kamba_pay`: cobra **encomendas** e de mais nada, com o `INSERT` por
+    # coluna **sem o `billing_cycle_id`** (a politica restritiva
+    # `pay_encomendas_sem_ciclos` tira-lhe tambem a leitura das cobrancas de
+    # assinatura da propria loja). A referencia entra no `INSERT`, porque
+    # ninguem tem `UPDATE` na cobranca.
+    ("kamba_pay_encomendas", "payment_charges", "INSERT"): {
+        "id", "tenant_id", "order_id", "tentativa", "account_id", "provider",
+        "metodo", "referencia", "amount_minor", "currency", "valid_until",
+    },
+    ("kamba_pay_encomendas", "payment_charges", "SELECT"): {
+        "id", "tenant_id", "order_id", "tentativa", "account_id", "provider",
+        "metodo", "referencia", "amount_minor", "currency", "valid_until", "estado",
+    },
+    # O G7 e mais nada: o servico nao le o payload, os hashes nem o actor.
+    ("kamba_pay_encomendas", "payment_events", "SELECT"): {
+        "provider", "account_id", "provider_event_id", "tipo_evento",
+    },
+    # A conta da loja: as que cobrar e verificar o callback pedem, e o
+    # `beneficiary_kind` que o G-1 (`INVOKER`) compara. **Sem o
+    # `webhook_token`**, nem os dados de liquidacao, nem o `checklist`.
+    ("kamba_pay_encomendas", "payment_accounts", "SELECT"): {
+        "id", "tenant_id", "provider", "estado", "beneficiary_kind", "entidade",
+        "pos_id", "credenciais_ref",
+    },
+    # A encomenda: so leitura, e so o que a emissao e o gatilho do tecto leem.
+    ("kamba_pay_encomendas", "orders_mirror", "SELECT"): {
+        "id", "tenant_id", "total_minor", "currency", "estado", "confirmacao_dono",
+        "numero_publico",
+    },
+    ("kamba_pay_encomendas", "trust_level", "SELECT"): {
+        "tenant_id", "tecto_pedido_minor", "currency",
     },
     # KAM-089 (0048): o lote muda o estado e o prazo de um caso, e reforca um
     # caso pendente com o que a porta sabe agora — a prioridade, o motivo
@@ -3797,7 +3853,7 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     # platform
     "platform.abrir_caso_de_reembolso": {"kamba_pay"},
     "platform.advance_case": {"kamba_batch"},
-    "platform.append_payment_event": {"kamba_app", "kamba_pay"},
+    "platform.append_payment_event": {"kamba_app", "kamba_pay", "kamba_pay_encomendas"},
     "platform.aprovacao_em_falta": {"kamba_batch"},
     "platform.assert_beneficiary": set(),
     "platform.audit_append": {"kamba_app", "kamba_batch", "kamba_identity"},
@@ -3863,6 +3919,7 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.order_nasce_criada": set(),
     "platform.order_numero_publico": {"kamba_app", "kamba_batch"},
     "platform.order_transicao_valida": set(),
+    "platform.pay_lojas_a_reconciliar": {"kamba_pay_encomendas"},
     "platform.payment_charge_dentro_do_tecto": set(),
     "platform.payment_charge_nasce_iniciada": set(),
     "platform.payment_event_row_hash": {"kamba_batch"},

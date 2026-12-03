@@ -858,17 +858,14 @@ services:
       # O `fetch` do Node 24 ignora o `HTTPS_PROXY` sem esta (KAM-227).
       NODE_USE_ENV_PROXY: "1"
       KAMBA_ENV: staging
-      # Decisao 4A do KAM-277, so em `staging`: `kamba_app` para cobrar e
-      # escrever pela porta do *ledger*, `kamba_pay_hooks` para o *inbox*.
-      KAMBA_PAY_DB_URL: ${KAMBA_PAY_DB_URL:?o deploy passa a cadeia de ligacao do kamba_app}
+      # KAM-288 (revisao 0097): `kamba_pay_encomendas` para cobrar e escrever
+      # pela porta do *ledger*, `kamba_pay_hooks` para o *inbox*.
+      KAMBA_PAY_DB_URL: ${KAMBA_PAY_DB_URL:?o deploy passa a cadeia de ligacao do kamba_pay_encomendas}
       KAMBA_PAY_HOOKS_DB_URL: ${KAMBA_PAY_HOOKS_DB_URL:?o deploy passa a cadeia de ligacao do kamba_pay_hooks}
       KAMBA_QUEUE_URL: redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?o cofre entrega a credencial da fila}@queue:6379
       KAMBA_PAY_PROXYPAY_ENABLED: "true"
       KAMBA_PAY_PROXYPAY_BASE: https://api.sandbox.proxypay.co.ao
       KAMBA_PAY_CONFORMIDADE: ${KAMBA_PAY_CONFORMIDADE:-}
-      # As lojas a reconciliar: `kamba_app` nao ve contas de outro tenant, e em
-      # `staging` a lista vem da configuracao (4A). Escreve-a o `db/loja_staging.py`.
-      KAMBA_PAY_TENANTS: ${KAMBA_PAY_TENANTS:-}
       # A chave da conta da loja de ensaio, pela `credenciais_ref`
       # `proxypay_api_key` (`ops/secrets-inventory.yaml`). Escreve-a o
       # `db/loja_staging.py conta-proxypay` quando houver chaves; vazia, nada se

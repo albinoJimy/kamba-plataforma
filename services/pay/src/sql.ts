@@ -6,13 +6,13 @@
  * (`db/tests_pagamentos/test_servico_pay.py`, pelo `ConsultaDoTypeScript`) e
  * corre-o com o papel que o serviço usa. Uma cópia provaria que a cópia funciona.
  *
- * Os papéis são os da decisão 4A do KAM-277, **só em `staging`**: `kamba_app` para
+ * Os papéis são os do KAM-288 (revisão `0097`): `kamba_pay_encomendas` para
  * cobrar, ler e escrever pela porta do *ledger*, sob RLS e com o contexto do
  * tenant; `kamba_pay_hooks` para o *inbox* e a resolução do *token* (as três
  * cadeias desse papel são as do `hooks.ts`, e não se repetem aqui).
  */
 
-/** A encomenda que o `order.created` anuncia, como `kamba_app` no tenant dela. */
+/** A encomenda que o `order.created` anuncia, com o papel do serviço no tenant dela. */
 export const SQL_ENCOMENDA_A_COBRAR = `
   SELECT id, total_minor, currency, estado, confirmacao_dono, numero_publico
     FROM platform.orders_mirror
@@ -87,7 +87,7 @@ export const SQL_JA_REGISTADO = `
 
 /**
  * A referência da chave da conta que o *token* resolveu (achado do KAM-277): o
- * papel dos *hooks* não vê esta coluna, e lê-se como `kamba_app` no tenant dela.
+ * papel dos *hooks* não vê esta coluna, e lê-se com o papel do serviço no tenant dela.
  */
 export const SQL_SEGREDOS_DA_CONTA = `
   SELECT credenciais_ref
