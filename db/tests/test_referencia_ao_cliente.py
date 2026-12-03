@@ -48,6 +48,34 @@ def _revisao() -> tuple[str, str, list[tuple[str, ...]]]:
 REVISAO, ANTERIOR, LINHAS = _revisao()
 
 
+def _pela_porta(tenant: str, cobranca: str, conta: str, valor: int, *tipos: str) -> None:
+    """Move a cobranca pela `append_payment_event`, como `kamba_app` no tenant.
+
+    Uma cobranca nasce `iniciada` (o *trigger* `payment_charge_nasce_iniciada`)
+    e o estado e projeccao do ledger: chega a `emitida` ou a `cancelada` so por
+    aqui, com um evento informativo de sistema por passo — a receita do
+    `CAMINHOS` de `db/tests_pagamentos/base.py`.
+    """
+    app = base.ligacao.ligar("app")
+    try:
+        c = app.cursor()
+        factories.contexto(c, tenant)
+        for tipo in tipos:
+            c.execute(
+                "SELECT * FROM platform.append_payment_event("
+                " p_charge_id => %s, p_tipo_evento => %s, p_account_id => %s,"
+                " p_valor_minor => %s, p_authn_method => 'sistema', p_authn_ok => true,"
+                " p_decisao => 'informativo', p_motivo => NULL, p_actor_kind => 'provider',"
+                " p_actor_id => NULL, p_provider_event_id => NULL, p_payload => '{}'::jsonb,"
+                " p_ocorrido_at => NULL)",
+                (cobranca, tipo, conta, valor),
+            )
+            c.fetchall()
+        app.commit()
+    finally:
+        app.close()
+
+
 def _consultar(sql: str, parametros: tuple = ()) -> list[tuple]:
     conexao = base.ligacao.ligar("admin")
     try:
@@ -117,11 +145,12 @@ class TestReferenciaDaEncomenda(unittest.TestCase):
         base.bootstrap.aplicar()
         alembic_ok("upgrade", "head")
 
-    def _semear(self, *, entidade: str, referencia: str, valor: int) -> dict[str, str]:
-        """Um tenant com uma encomenda, uma cobranca `falhada` e uma `emitida`.
+    def _semear(self, *, entidade: str, referencia: str, valor: int) -> dict:
+        """Um tenant com uma encomenda, uma cobranca `cancelada` e uma `emitida`.
 
-        Como administrador: o que se mede e a leitura, e nao quem escreve a
-        cobranca (a `append_payment_event` e do KAM-053).
+        As linhas nascem como administrador, e o estado chega pela porta
+        (`_pela_porta`): o que se mede e a leitura, mas a semente tem de passar
+        pelas guardas da `payment_charges` como qualquer escritor.
         """
         admin = base.ligacao.ligar("admin")
         try:
@@ -144,25 +173,38 @@ class TestReferenciaDaEncomenda(unittest.TestCase):
                 (tenant, contacto, f"intent-{uuid.uuid4().hex[:12]}", valor),
             )
             encomenda = c.fetchone()[0]
-            prazo = datetime.datetime(2026, 12, 3, 13, 30, tzinfo=datetime.UTC)
-            # A primeira tentativa falhou, com outro numero: nao e a que se manda.
+            # Um prazo por vir, e nao uma data literal: a cobranca emitida tem de
+            # continuar valida no dia em que a suite correr.
+            prazo = datetime.datetime.now(datetime.UTC).replace(microsecond=0) + datetime.timedelta(days=1)
+            # A primeira tentativa foi cancelada, com outro numero: nao e a que se manda.
             c.execute(
                 "INSERT INTO platform.payment_charges (tenant_id, order_id, account_id, provider, metodo, "
-                " amount_minor, valid_until, estado, referencia, tentativa) "
-                " VALUES (%s, %s, %s, 'manual', 'manual', %s, %s, 'falhada', %s, 1)",
+                " amount_minor, valid_until, referencia, tentativa) "
+                " VALUES (%s, %s, %s, 'manual', 'manual', %s, %s, %s, 1) RETURNING id::text",
                 (tenant, encomenda, conta, valor + 1, prazo, "999000777"),
             )
+            primeira = c.fetchone()[0]
+            admin.commit()
+        finally:
+            admin.close()
+        _pela_porta(tenant, primeira, conta, valor + 1, "referencia_emitida", "cobranca_cancelada")
+        admin = base.ligacao.ligar("admin")
+        try:
+            c = admin.cursor()
             c.execute(
                 "INSERT INTO platform.payment_charges (tenant_id, order_id, account_id, provider, metodo, "
-                " amount_minor, valid_until, estado, referencia, tentativa) "
-                " VALUES (%s, %s, %s, 'manual', 'manual', %s, %s, 'emitida', %s, 2) RETURNING id::text",
+                " amount_minor, valid_until, referencia, tentativa) "
+                " VALUES (%s, %s, %s, 'manual', 'manual', %s, %s, %s, 2) RETURNING id::text",
                 (tenant, encomenda, conta, valor, prazo, referencia),
             )
             cobranca = c.fetchone()[0]
             admin.commit()
         finally:
             admin.close()
-        return {"tenant": tenant, "contacto": contacto, "encomenda": encomenda, "cobranca": cobranca}
+        _pela_porta(tenant, cobranca, conta, valor, "referencia_emitida")
+        s = {"tenant": tenant, "contacto": contacto, "encomenda": encomenda, "cobranca": cobranca}
+        s["conta"], s["valor"] = conta, valor
+        return s
 
     def _ler(self, tenant: str, encomenda: str, contexto: str | None = None) -> list[tuple]:
         """O SQL como `kamba_app`. O `contexto` e o `app.tenant_id` (omissao: o tenant)."""
@@ -198,7 +240,7 @@ class TestReferenciaDaEncomenda(unittest.TestCase):
 
     def test_sem_cobranca_emitida_a_linha_sai_com_a_cobranca_a_nulo(self) -> None:
         s = self._semear(entidade="09999", referencia="999000124", valor=1_000)
-        _consultar("UPDATE platform.payment_charges SET estado = 'paga' WHERE id = %s", (s["cobranca"],))
+        _pela_porta(s["tenant"], s["cobranca"], s["conta"], s["valor"], "cobranca_cancelada")
         [linha] = self._ler(s["tenant"], s["encomenda"])
         self.assertEqual(str(linha[2]), s["contacto"])
         self.assertEqual(linha[3:9], (None, None, None, None, None, None))
