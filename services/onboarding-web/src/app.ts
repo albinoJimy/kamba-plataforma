@@ -25,14 +25,13 @@
  * não tem segredo nosso, e as duas séries são contagens por rota e motivo, de
  * domínios fechados e sem tenant (`./painel/metricas.ts`, `OBS-I`). Sem painel
  * montado, saem a zero — o que distingue «ninguém pediu» de «o processo não
- * arrancou» é a série existir. **Não é barreira de rede**: o `proxy-tls` só
- * encaminha `/onboarding/*` para este serviço (`infra/compose/caddy/Caddyfile`),
- * e o `/metrics` fica na rede `app`, onde o Prometheus o raspa na 3003. **Aviso
- * a quem mexer no Caddy:** trocar aquele `handle` por um `handle_path` (que
- * corta o prefixo) põe o `/onboarding/metrics` na Internet; a borda tem de
- * recusar esse caminho no mesmo PR. A borda de `staging`
- * (`infra/compose/staging/Caddyfile`, KAM-273) corta o prefixo e nomeia as rotas;
- * o ensaio dela lê as rotas deste pacote e avermelha numa nova.
+ * arrancou» é a série existir. **Não é barreira de rede**: as duas bordas
+ * (`infra/compose/caddy/Caddyfile` e `infra/compose/staging/Caddyfile`) só
+ * encaminham para este serviço as rotas que nomeiam, e o `/metrics` fica na rede
+ * `app`, onde o Prometheus o raspa na 3003. Os ensaios delas (`test_staging.py` e
+ * `test_borda_prod.py`, em `tools/compose_prod/tests/`) leem as rotas deste
+ * pacote e avermelham numa nova que não esteja na borda nem na lista do que fica
+ * de fora.
  */
 
 import { Hono } from "hono";

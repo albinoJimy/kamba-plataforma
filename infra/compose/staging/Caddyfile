@@ -1,16 +1,18 @@
 # A borda de *staging* — KAM-273.
 #
 # Só o `docker-compose.staging.yml` a monta. A de `prod` é o
-# `../caddy/Caddyfile`, que não muda aqui: as razões do `auto_https off`, da porta
-# 8443 e do `respond 404` por omissão estão escritas lá e valem para as duas. O
-# TLS deste ambiente é do KAM-271.
+# `../caddy/Caddyfile`: as razões do `auto_https off`, da porta 8443 e do
+# `respond 404` por omissão estão escritas lá e valem para as duas, e a forma das
+# rotas, a recusa e o registo são os mesmos nas duas (KAM-285). A diferença é o
+# `/hooks/pay/*`, porque o serviço de pagamentos só existe aqui. O TLS deste
+# ambiente é do KAM-271.
 #
-# O QUE MUDA: AS ROTAS DO `onboarding-web`
+# AS ROTAS DO `onboarding-web`
 #
-# O serviço serve as rotas na raiz (`/entrar`, `/painel/...`, `/api/...`), e a
-# borda de `prod` passa-lhe o `/onboarding/*` inteiro: o pedido chega com um
-# prefixo que nenhuma rota tem, e a resposta é 404 (medido,
-# `docs/evidencia/KAM-273.md`). Aqui há duas portas para as mesmas rotas:
+# O serviço serve as rotas na raiz (`/entrar`, `/painel/...`, `/api/...`); com o
+# `/onboarding/*` inteiro, o pedido chegava com um prefixo que nenhuma rota tem, e
+# a resposta era 404 (medido, `docs/evidencia/KAM-273.md`). Há duas portas para as
+# mesmas rotas:
 #
 # - **`/onboarding/<rota>`, sem o prefixo**, que é o que o bloco pede;
 # - **`/<rota>` na raiz**, porque as páginas chamam caminhos absolutos
@@ -25,7 +27,8 @@
 #
 # **Só se encaminha um caminho na forma simples**; a forma recusada é 404.
 #
-# **O registo de acesso guarda só o caminho**, e o dos erros também.
+# **O registo de acesso guarda o caminho e o `Location` sem a consulta, e não
+# guarda o `Referer`**; o dos erros também.
 
 {
 	auto_https off
@@ -34,6 +37,8 @@
 		output stderr
 		format filter {
 			request>uri regexp \?.*$ ?
+			request>headers>Referer delete
+			resp_headers>Location regexp \?.*$ ?
 			wrap json
 		}
 	}
@@ -51,6 +56,8 @@
 		output stderr
 		format filter {
 			request>uri regexp \?.*$ ?
+			request>headers>Referer delete
+			resp_headers>Location regexp \?.*$ ?
 			wrap json
 		}
 	}

@@ -313,11 +313,8 @@ def convite(valores: dict[str, str]) -> str:
 
 ALVOS = ("gwy", "onboarding-web", "chatwoot")
 JSON = {"content-type": "application/json"}
-#: Formas do mesmo caminho que a borda nao encaminha (ver o Caddyfile).
-FORMAS_ESTRANHAS = (
-    "/painel/produtos/x%2fy", "/painel/produtos/%2e%2e/entrar", "//entrar", "/painel/./entrar",
-    "/painel/../entrar", "/onboarding/painel/produtos/x%5cy",
-)
+#: Formas do mesmo caminho que a borda nao encaminha: a lista vive no leitor da borda.
+FORMAS_ESTRANHAS = borda.FORMAS_ESTRANHAS
 
 
 def casos_da_borda(valores: dict[str, str]) -> dict[str, tuple[str, dict]]:

@@ -1,0 +1,175 @@
+"""A borda de `prod` (KAM-285): a forma de *staging*, sem o `pay`.
+
+Le-se com o mesmo leitor da borda de *staging* (`borda_staging.py`), que levanta com
+qualquer forma que nao conhece. O que precisa da imagem a correr esta no
+`ensaio_borda_prod.py`, ao lado.
+"""
+
+from __future__ import annotations
+
+import re
+import unittest
+from pathlib import Path
+
+from compose_prod.tests import arranque_staging as arranque
+from compose_prod.tests import borda_staging as borda
+from supply_chain import arvore_yaml
+
+RAIZ = Path(__file__).resolve().parents[3]
+PROD = (RAIZ / "infra/compose/caddy/Caddyfile").read_text(encoding="utf-8")
+STAGING = (RAIZ / "infra/compose/staging/Caddyfile").read_text(encoding="utf-8")
+COMPOSE = (RAIZ / "infra/compose/docker-compose.prod.yml").read_text(encoding="utf-8")
+
+#: O que `prod` serve pela borda: o `pay` so existe em *staging* (ADR-L013).
+DE_PROD = ("gwy", "onboarding-web")
+FORA = {s: borda.FORA_DA_BORDA[s] for s in DE_PROD}
+URI = "\t\t\trequest>uri regexp \\?.*$ ?\n"
+REFERER = "\t\t\trequest>headers>Referer delete\n"
+LOCATION = "\t\t\tresp_headers>Location regexp \\?.*$ ?\n"
+
+
+def _desacordos(texto: str, fora=FORA, rotas: dict | None = None) -> list[str]:
+    rotas = {s: borda.rotas_de(borda.PASTAS[s]) for s in DE_PROD} if rotas is None else rotas
+    return borda.desacordos(texto, fora, rotas)
+
+
+def _mal_classificadas(texto: str) -> list[str]:
+    """Os caminhos que a expressao da recusa, lida do Caddyfile, classifica mal.
+
+    A expressao e RE2 no Caddy; a desta forma le-se igual no `re` (o `caddy adapt`
+    da a mesma cadeia, com `\\\\` a ser a barra invertida).
+    """
+    expressao = re.search(r"@forma_estranha vars_regexp \{http\.request\.orig_uri\} (\S+)", texto)
+    padrao = re.compile(expressao[1])
+    simples = list(borda.FORMAS_SIMPLES) + [p.replace("*", "x") + "?c=a.b/c" for _, p, _ in borda.regras(PROD)]
+    return [f for f in borda.FORMAS_ESTRANHAS if not padrao.search(f)] + [s for s in simples if padrao.search(s)]
+
+
+def _servicos() -> dict:
+    documento = arvore_yaml.ler(COMPOSE)
+    return documento.mapa(documento.mapa(documento.raiz)["services"])
+
+
+class TestFormaDoCaminho(unittest.TestCase):
+    """So um caminho na forma simples se encaminha, e a recusa vem antes de qualquer rota."""
+
+    def test_a_recusa_vem_primeiro(self):
+        borda.regras(PROD)  # levanta sem a recusa, ou com ela fora do primeiro lugar
+
+    def test_a_recusa_casa_as_formas_e_deixa_as_simples(self):
+        self.assertEqual(_mal_classificadas(PROD), [])
+
+    def test_canario_do_comportamento(self):
+        """Cada peca da expressao tem um caso que a mede, e nao so o texto."""
+        mutacoes = {
+            "sem a caixa": ("(?i)^", "^"),
+            "sem a barra invertida": ("|\\\\|", "|"),
+            "sem o fim do segmento": ("(/|\\?|$)", "/"),
+            "sem a ancora": ("(?i)^[^?]*(", "(?i)("),
+            "sem a barra dupla": ("|//", ""),
+            "sem o ponto codificado": ("|%2e", ""),
+        }
+        for nome, (velho, novo) in mutacoes.items():
+            with self.subTest(nome):
+                self.assertEqual(PROD.count(velho), 1)
+                self.assertNotEqual(_mal_classificadas(PROD.replace(velho, novo)), [])
+
+    def test_canario(self):
+        mutacoes = {
+            "sem a recusa": re.sub(r"(?s)\t\t@forma_estranha.*?\n\t\t\}\n", "", PROD),
+            "a recusa mais fraca": PROD.replace("|//", ""),
+            "a recusa a encaminhar": PROD.replace(
+                "handle @forma_estranha {\n\t\t\trespond 404", "handle @forma_estranha {\n\t\t\treverse_proxy gwy:3000"),
+            "a recusa depois do webhook": PROD.replace("\troute {", "\thandle {"),
+        }
+        for nome, mutada in mutacoes.items():
+            with self.subTest(nome):
+                self.assertNotEqual(mutada, PROD)
+                with self.assertRaises(borda.BordaInesperada):
+                    borda.regras(mutada)
+
+
+class TestRegisto(unittest.TestCase):
+    """Os dois registos, o global e o do sitio, guardam o caminho e o `Location` sem a consulta, e sem o `Referer`."""
+
+    def test_os_dois_registos(self):
+        for linha in (URI, REFERER, LOCATION):
+            with self.subTest(linha):
+                self.assertEqual(PROD.count(linha), 2)
+                self.assertEqual(STAGING.count(linha), 2)
+        borda.regras(PROD)
+
+    def test_canario(self):
+        for nome, mutada in {
+            "global sem a consulta": PROD.replace(URI, "", 1),
+            "sitio sem a consulta": PROD[::-1].replace(URI[::-1], "", 1)[::-1],
+            "global com o Referer": PROD.replace(REFERER, "", 1),
+            "sitio com o Referer": PROD[::-1].replace(REFERER[::-1], "", 1)[::-1],
+            "global com a consulta do Location": PROD.replace(LOCATION, "", 1),
+            "sitio com a consulta do Location": PROD[::-1].replace(LOCATION[::-1], "", 1)[::-1],
+            "o Location apagado": PROD.replace(LOCATION, "\t\t\tresp_headers>Location delete\n"),
+            "o registo sem filtro": PROD.replace("format filter {", "format json {", 1),
+        }.items():
+            with self.subTest(nome):
+                self.assertNotEqual(mutada, PROD)
+                with self.assertRaises(borda.BordaInesperada):
+                    borda.regras(mutada)
+
+
+class TestRotas(unittest.TestCase):
+    """A borda de `prod` chega ao que os servicos servem, e so a isso."""
+
+    def test_e_a_de_staging_sem_o_pay(self):
+        self.assertEqual(borda.regras(PROD), [r for r in borda.regras(STAGING) if r[2] != "pay"])
+
+    def test_a_borda_encaminha_o_que_os_servicos_servem(self):
+        self.assertEqual(_desacordos(PROD), [])
+
+    def test_as_portas_sao_as_do_compose(self):
+        for servico in DE_PROD:
+            self.assertEqual(arranque.ambiente_de(COMPOSE, servico)["PORT"].strip('"'), borda.PORTAS[servico])
+
+    def test_cada_servico_de_prod_tem_rota_ou_razao(self):
+        alvos = {s for _, _, s in borda.regras(PROD)}
+        self.assertEqual(alvos, {"gwy", "onboarding-web", "chatwoot"})
+        self.assertLessEqual(set(_servicos()) - alvos, set(borda.SERVICOS_FORA_DA_BORDA))
+
+    def test_prod_monta_esta_borda(self):
+        self.assertEqual(COMPOSE.count("      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro\n"), 1)
+
+    def test_canario(self):
+        casos = (
+            (" /painel/foto ", " ", ["onboarding-web /painel/foto: a borda nao a encaminha, e nao esta na lista"]),
+            (" /entrar ", " /entrar /metrics ", ["onboarding-web /metrics: na lista fechada, e a borda encaminha-a"]),
+            ("handle /wa/webhook", "handle /webhooks", [
+                "gwy /wa/webhook: a borda nao a encaminha, e nao esta na lista",
+                "/webhooks: a borda encaminha o que ninguem serve",
+            ]),
+        )
+        for velho, novo, esperado in casos:
+            with self.subTest(novo):
+                self.assertEqual(PROD.count(velho), 1)
+                self.assertEqual(_desacordos(PROD.replace(velho, novo)), esperado)
+        rotas = {s: borda.rotas_de(borda.PASTAS[s]) for s in DE_PROD}
+        rotas["onboarding-web"] |= {"/painel/interno"}
+        self.assertEqual(
+            _desacordos(PROD, rotas=rotas),
+            ["onboarding-web /painel/interno: a borda nao a encaminha, e nao esta na lista"],
+        )
+
+    def test_canario_sem_cortar_o_prefixo(self):
+        inteiro = PROD.replace("handle_path /onboarding/*", "handle /onboarding/*")
+        self.assertNotEqual(inteiro, PROD)
+        with self.assertRaises(borda.BordaInesperada):
+            borda.regras(inteiro)
+
+    def test_canario_o_pay_em_prod(self):
+        com_pay = PROD.replace(
+            "\t\t# O painel de atendimento", "\t\thandle /hooks/pay/* {\n\t\t\treverse_proxy pay:3030\n\t\t}\n\n\t\t# O painel de atendimento"
+        )
+        self.assertNotEqual(com_pay, PROD)
+        self.assertNotEqual(borda.regras(com_pay), [r for r in borda.regras(STAGING) if r[2] != "pay"])
+
+
+if __name__ == "__main__":
+    unittest.main()
