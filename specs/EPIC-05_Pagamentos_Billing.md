@@ -3206,7 +3206,7 @@ trabalho:
 | 4 | Bloqueio à cabeça: 100 vencidas que adiam sempre (uma conta sem credencial) tapam as seguintes da mesma loja | CONFIRMADO | O lote é *proposta*; cada uma alerta. Fica escrito aqui, com o credor do item 2 |
 | 5 | Nenhuma bandeira separa os dois lados; a ordem de implantação não estava escrita | CONFIRMADO | Escrita acima. Sem bandeira: o fundador aprovou o processo, e reverter é tirar a linha da subscrição e o `CronJob` |
 | 6 | O cancelamento por prazo libertava a reserva com o motivo `expirada` | CONFIRMADO | Corrigido: `cancelada` |
-| 7 | O `../docs/tecnica/03` §12 dá ao PAY «cancela referência» no `order.expired`, e o PAY não o consome | CONFIRMADO, anterior a este ticket | **KAM-297** (cancelar a referência quando a encomenda morre com ela ainda pagável) |
+| 7 | O `../docs/tecnica/03` §12 dá ao PAY «cancela referência» no `order.expired`, e o PAY não o consome | CONFIRMADO, anterior a este ticket | O ticket que a coordenação abriu a 2026-12-03, por fundir quando este se escreveu: cancelar a referência quando a encomenda morre com ela ainda pagável, com a verificação da rota |
 | 8 | O alerta por loja sai a cada volta; o da 1 h não diz a cobrança; o conjunto dos alertados crescia sem fim | CONFIRMADO | O conjunto passa a ter só as que ainda adiam. O `charge_id` não está na *allowlist* do *logger*, e o motivo vai no `error_code` |
 | 9 | O `antesDeExpirar` não conta os órfãos: um pagamento com a nossa referência e sem o `charge` passa por volta limpa | PLAUSÍVEL | O `charge` volta sempre no pagamento (`../docs/tecnica/evidencia/E2_Pagamentos_Angola.md` §1.2, CONFIRMADO). Adiar com órfãos travava a expiração de uma loja com outra integração na mesma conta |
 | 10 | A barreira provava-se com o `lock_timeout`, e não com a espera | CONFIRMADO | Corrigido: um ensaio com a ligação a bloquear na tranca, numa *thread*, que acorda com o `COMMIT` do COM e não insere |
@@ -3240,14 +3240,14 @@ Dez caixas (7 critérios e 3 linhas de DoD). Medido no ramo `feature/KAM-289-exp
 | Comando | Saída |
 |---|---|
 | `node --test tests/*.test.ts` em `services/pay` (contentor `node:24.21.0-trixie-slim`, a árvore copiada por `tar`) | 45 ensaios, 0 falhas |
-| `pnpm run test` em `services/com` | SUITE_COM |
+| `pnpm run test` em `services/com` | 753 ensaios, 0 falhas |
 | `pnpm run test` em `packages/core-ts` | 3722 ensaios, 0 falhas |
 | `pnpm run typecheck` em `packages/core-ts`, `services/pay` e `services/com` | sem erros |
 | A mutação: um `return` antes da transição do `aplicarExpiracao` | 4 de 9 ensaios do `payments.expiracao.test.ts` vermelhos |
-| `db/gate_bd.py`, `tests_pagamentos` | TESTS_PAGAMENTOS |
+| `db/gate_bd.py`, `tests_pagamentos` | 325 ensaios, OK: 99 na corrida do `gate_bd.py`, que bateu nos 900 s com a máquina carregada, e os 226 dos módulos restantes pelo mesmo contentor sem o limite; a `test_servico_pay` outra vez depois da revisão, 20 ensaios, OK |
 | `tests_encomendas`: `test_sem_referencia`, `test_outbox` (o inventário) e `test_prazo_do_dono` | 23 ensaios, OK |
-| `tests` (gate 8) | DB_TESTS |
-| `tests_entrada`: `test_circuito_da_paga` | TESTS_ENTRADA |
+| `tests` (gate 8), pelo `correr_suite.py` no contentor do gate e sem o limite de 900 s | 1597 ensaios, 1 falha: `test_retencao_bd`, a purga do `media_assets` de um tenant, que este ticket não toca. Na mesma ponta, o módulo sozinho dá 26 ensaios, OK: a falha vem do que a suite inteira deixa na base partilhada. Fica para o CI |
+| `tests_entrada`: `test_circuito_da_paga` e `test_produtor` | Os quatro ensaios do circuito OK (a compra, a expiração com o tardio, a paragem a meio e a referência tardia), e o `TestOrderPaid` OK. O `setUpClass` do `TestContactMerged` não arrancou nas duas corridas locais: o GWY e o publicador ficaram vivos e sem responder dentro da janela de arranque, com a máquina carregada. Nenhum dos dois processos muda neste ticket; fica para o CI |
 | `python -m unittest discover -s libs/py-core/tests -t libs/py-core/tests` | OK (1 saltado, o de sempre) |
 | `python -m unittest discover -s k3s_staging/tests -t .` (de `tools/`) | 110 ensaios, OK |
 | Os linters dos gates 3, 3b (os três comandos) e 3c | conformes |

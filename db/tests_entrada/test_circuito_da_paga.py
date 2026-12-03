@@ -322,7 +322,8 @@ class TestOCircuitoDaPaga(ComConsumidorDePagamentos):
         fim = self._fotografia(tenant, encomenda)
         self.assertEqual(self._estado(encomenda), "paga", fim)
         # As duas reservas tem a mesma linha (a re-reserva, `0046`); a leitura ordena-as pelo estado.
-        self.assertEqual(fim["reservas"], [("consumida", QTY, True), ("libertada", QTY, True)], fim)
+        # A re-reserva do tardio (KAM-050) nasce sem `confirmada_at`: consome-se na mesma transaccao.
+        self.assertEqual(fim["reservas"], [("consumida", QTY, False), ("libertada", QTY, True)], fim)
         self.assertEqual(fim["stock"], (STOCK - QTY, 0), fim)
         self.assertNotIn("order.exception", fim["eventos"], fim)
         self.assertEqual(fim["dlq"], 0, fim)
