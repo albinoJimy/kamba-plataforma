@@ -54,6 +54,11 @@ import {
   getValidQuote,
   searchOffers,
 } from "../src/produtos/index.ts";
+import {
+  SQL_ABRIR_CRIACAO,
+  SQL_DESFAZER_CRIACAO,
+  SQL_FECHAR_CRIACAO,
+} from "../src/orders/consultas.ts";
 
 const TENANT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const CONTACTO = "0c0c0c0c-0c0c-4c0c-8c0c-0c0c0c0c0c0c";
@@ -857,6 +862,74 @@ test("o Registo.emitir deixa passar as duas chamadas, e so as duas", async () =>
   });
   assert.deepEqual(visto.eventos, [TIPO_PRODUCT_CHANGED]);
   assert.equal(visto.auditorias.length, 1);
+});
+
+test("o Registo.emitir deixa passar o savepoint da criacao (KAM-279)", async () => {
+  // **O defeito que o circuito com o servidor real apanhou.** A criação abre,
+  // desfaz e fecha o *savepoint* `com_criacao` pelo `emitir`, e com a lista nas
+  // quatro chamadas de função toda a criação pela API interna morria com 500 —
+  // os ensaios da saga não o viam, porque o duplo do `emitir` não tem a barreira.
+  // Mede-se pelas constantes do módulo das encomendas e não por cópias delas.
+  const { cliente } = base();
+  const passados: string[] = [];
+  const espiao: ClienteSql = {
+    async query(sql: string, parametros: readonly unknown[] = []) {
+      passados.push(sql);
+      return cliente.query(sql, parametros);
+    },
+  };
+  await comRegisto(deps(espiao), ctx(), async (r) => {
+    for (const sql of [SQL_ABRIR_CRIACAO, SQL_DESFAZER_CRIACAO, SQL_FECHAR_CRIACAO]) {
+      await r.emitir.query(sql, []);
+    }
+  });
+  assert.deepEqual(
+    passados.filter((sql) => /SAVEPOINT/.test(sql)),
+    [SQL_ABRIR_CRIACAO, SQL_DESFAZER_CRIACAO, SQL_FECHAR_CRIACAO],
+  );
+  assert.deepEqual(
+    [SQL_ABRIR_CRIACAO, SQL_DESFAZER_CRIACAO, SQL_FECHAR_CRIACAO],
+    [
+      "SAVEPOINT com_criacao",
+      "ROLLBACK TO SAVEPOINT com_criacao",
+      "RELEASE SAVEPOINT com_criacao",
+    ],
+    "as tres cadeias sao estas, com o nome fixo",
+  );
+});
+
+test("o Registo.emitir recusa o que so se parece com o savepoint da criacao", async () => {
+  // **A lista compara por igualdade de texto, e não por prefixo.** Outro nome,
+  // outro comando de transacção, uma segunda instrução colada a um savepoint
+  // legítimo, espaços ou caixa diferentes: tudo recusado, e nada chega à base.
+  const { cliente } = base();
+  const passados: string[] = [];
+  const espiao: ClienteSql = {
+    async query(sql: string, parametros: readonly unknown[] = []) {
+      passados.push(sql);
+      return cliente.query(sql, parametros);
+    },
+  };
+  await comRegisto(deps(espiao), ctx(), async (r) => {
+    for (const sql of [
+      "SAVEPOINT outro",
+      "SAVEPOINT com_criacao2",
+      "ROLLBACK TO SAVEPOINT com_rereserva",
+      "RELEASE SAVEPOINT com_criacao; SELECT * FROM platform.offer_terms",
+      `${SQL_ABRIR_CRIACAO} `,
+      " SAVEPOINT com_criacao",
+      "savepoint com_criacao",
+      "ROLLBACK",
+      "COMMIT",
+      "SET LOCAL ROLE kamba_batch",
+    ]) {
+      await assert.rejects(() => r.emitir.query(sql, []), ChamadaNaoPermitidaError, sql);
+    }
+  });
+  assert.deepEqual(
+    passados.filter((sql) => /SAVEPOINT|ROLLBACK|COMMIT|ROLE/i.test(sql)),
+    [],
+  );
 });
 
 // --------------------------------- critério 6: a cotação vencida nao se aceita
