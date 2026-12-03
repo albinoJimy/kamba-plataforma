@@ -42,6 +42,11 @@ mesmo turno — e o criterio 2 nao a nomeia; o que o criterio **3** nomeia e o
 toque em `confirm:{cart_id}` de um carrinho **ja construido**, que e outra coisa.
 Servir a compra sem servir a pesquisa dava um carrinho sobre um produto que o
 cliente nao pode ter visto neste turno.
+
+**Desde o KAM-290 o `confirmar` tambem chama o `propose_cart`**, e nao contradiz
+o paragrafo de cima: propoe outra vez o carrinho **que ja existe**, com as linhas
+dele, para o mostrar com um total deste turno depois de um botao velho ou de um
+`PRICE_CHANGED`. Nao constroi carrinho de um produto novo.
 """
 
 from __future__ import annotations

@@ -1704,13 +1704,16 @@ class TestContratoDoConcierge(unittest.TestCase):
         cada ticket que acrescente um no, o que o fazia medir a aritmetica de
         outro ticket em vez da sua propria regra. O que tem de continuar
         verdadeiro aqui e que o *major* nao subiu — o estado continua compativel
-        com um `interrupt` pendente — e que a *correccao* ficou a zero, porque um
-        no que entra nao e uma correccao.
+        com um `interrupt` pendente — e que o *minor* subiu.
+
+        **A *correccao* deixou de se afirmar a zero** (KAM-290): um no que muda
+        sem entrar nem sair sobe a *correccao*, como o 1.0.1 do dono, e a 1.3.1 e
+        isso. Que um no que entra sobe o *minor*, e nao a *correccao*, mede-o o
+        `test_o_semver_do_grafo_subiu_no_minor` do `test_degradacao`.
         """
-        maior, menor, correccao = tabela.VERSAO_DO_GRAFO.split(".")
+        maior, menor, _correccao = tabela.VERSAO_DO_GRAFO.split(".")
         self.assertEqual(maior, "1")
         self.assertGreaterEqual(int(menor), 1)
-        self.assertEqual(correccao, "0")
 
     def test_os_dois_nos_estao_na_lista_e_no_grafo(self) -> None:
         for nome in ("draft_prepare", "draft_wait"):

@@ -5932,8 +5932,8 @@ MUTACOES = [
     # KAM-283. O mesmo rascunho proposto a outro preco fica com o `cart_id` da
     # mensagem antiga, e o botao dela confirma ao preco novo.
     ('carrinho: um total novo deixa de largar o rascunho', AG_VEN_NOS,
-     '        if _mudou_o_total(estado, rascunho, proposta):',
-     '        if False:',
+     '    if _mudou_o_total(estado, rascunho, proposta):',
+     '    if False:',
      AGR_UNIT),
     # KAM-283. A reciproca: o rascunho larga-se em cada proposta, e duas propostas
     # do mesmo carrinho deixam de dar a mesma intencao (§6.3).
@@ -5957,6 +5957,52 @@ MUTACOES = [
     ('carrinho: qualquer turno passa a repetir o carrinho gasto', AG_VEN_NOS,
      'carrinho.get("draft_gasto") == estado["turn_id"]',
      'carrinho.get("draft_gasto")',
+     AGR_UNIT),
+    # KAM-290. O botao velho volta a largar o carrinho que esta a espera: o botao
+    # do carrinho novo sai tambem `STALE_CONFIRMATION`, e nenhuma encomenda nasce.
+    ('carrinho: o botao velho volta a largar o carrinho a espera', AG_VEN_NOS,
+     '        if no_estagio and esta_valido:',
+     '        if False:',
+     AGR_UNIT),
+    # KAM-290. Um carrinho vencido passa a mostrar-se na recusa, proposto outra
+    # vez: a frase promete o carrinho de um botao que o cliente ja nao tem.
+    ('carrinho: o carrinho vencido passa a mostrar-se na recusa', AG_VEN_NOS,
+     '        if no_estagio and esta_valido:',
+     '        if no_estagio:',
+     AGR_UNIT),
+    # KAM-290. O `PRICE_CHANGED` na confirmacao deixa de propor outra vez: o
+    # cliente ouve que o preco mudou, sem valor e sem botao.
+    ('carrinho: o preco que mudou deixa de mostrar o valor novo', AG_VEN_NOS,
+     '        if not resultado.ok and _aviso_do_erro(resultado) == PRICE_CHANGED:',
+     '        if False:',
+     AGR_UNIT),
+    # KAM-290. O `create_order` deixa de passar o `stage` a `awaiting_payment`: o
+    # segundo toque no mesmo botao encontra `awaiting_confirm` e o unico obstaculo
+    # volta a ser o `cart_id`. **E a razao que a mutacao «o confirm_gate deixa de
+    # largar o estagio na recusa» tinha**, e que desde o KAM-290 passou para aqui:
+    # a recusa que larga o estagio ja so apanha o gasto, o vencido e o sem
+    # carrinho, e o carrinho valido a espera fica de proposito.
+    ('carrinho: o create_order deixa de mudar o estagio', AG_VEN_NOS,
+     '            "stage": "awaiting_payment",',
+     '            "stage": "awaiting_confirm",',
+     AGR_UNIT),
+    # KAM-290. O carrinho com a criacao incerta volta a propor-se: com o preco
+    # mudado, o rascunho novo da um botao que cria a segunda encomenda.
+    ('carrinho: a criacao incerta volta a propor-se', AG_VEN_NOS,
+     '    if not itens or carrinho.get("criacao_incerta"):',
+     '    if not itens:',
+     AGR_UNIT),
+    # KAM-290. O mesmo rascunho proposto outra vez troca o `cart_id`: depois de uma
+    # rotacao do segredo do COM, o botao do carrinho a espera deixa de o citar.
+    ('carrinho: o mesmo rascunho deixa de guardar o botao', AG_VEN_NOS,
+     '        novo["cart"]["cart_id"] = carrinho["cart_id"]',
+     '        pass',
+     AGR_UNIT),
+    # KAM-290. A frase que promete o carrinho passa a sair num turno que nao o
+    # mostra.
+    ('carrinho: a frase que promete o carrinho sai sem ele', AG_VEN_NOS,
+     '            frase = FRASE_COM_O_CARRINHO.get(aviso) if com_o_botao else None',
+     '            frase = FRASE_COM_O_CARRINHO.get(aviso)',
      AGR_UNIT),
     # O `concierge` deixa de se repor por turno: a decisao de um turno sobrevive
     # ao seguinte, o `send` le-a como aprovacao, e a mensagem sai sem ninguem a

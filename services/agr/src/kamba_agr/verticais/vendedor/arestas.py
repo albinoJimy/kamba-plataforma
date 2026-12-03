@@ -73,7 +73,14 @@ from langgraph.graph import END, START
 #: **1.3.0 e nao 1.2.1:** o KAM-220 acrescenta **um** no (`quote_request`), e a
 #: regra e a mesma. Nao e *major*: o `orcamento_oferecido` que ele le e um campo
 #: novo e opcional, e um *checkpoint* escrito pela 1.2.0 le-se sem ele.
-VERSAO_DO_GRAFO: Final = "1.3.0"
+#:
+#: **1.3.1:** o KAM-290 muda o que dois nos fazem — o `confirm_gate` guarda o
+#: carrinho valido a espera e mostra-o outra vez, e o `create_order` propoe outra
+#: vez no `PRICE_CHANGED` — e o criterio 6 do bloco manda subir quando um no muda.
+#: E *patch*, como o 1.0.1 do dono (KAM-237): nenhum no nem aresta entra ou sai, e
+#: nenhum campo do estado nasce (a marca `criacao_incerta` vive dentro do `cart`,
+#: que ja existia). Um *checkpoint* da 1.3.0 le-se sem ela.
+VERSAO_DO_GRAFO: Final = "1.3.1"
 
 #: O numero de linhas da tabela de §7.3. Afirma-se para que o numero do criterio
 #: 1 continue verificavel depois de alguem perceber que as arestas sao mais.

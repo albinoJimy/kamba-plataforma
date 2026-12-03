@@ -238,13 +238,16 @@ _DIGITO: Final = re.compile(r"\d")
 FRASE_DO_AVISO: Final = {
     NOT_FOUND: "Nao encontrei esse artigo no catalogo da loja.",
     OUT_OF_STOCK: "Nao ha unidades suficientes desse artigo neste momento.",
-    PRICE_CHANGED: "O preco mudou desde que lhe mostrei. Confirme o novo valor.",
+    # KAM-290. Estas duas sao as frases **sem** o carrinho: o turno nao o mostra,
+    # e a frase nao o promete. Com ele, sai a do `FRASE_COM_O_CARRINHO`.
+    PRICE_CHANGED: "O preco mudou desde que lhe mostrei este artigo.",
     LIMIT_EXCEEDED: "Este pedido passa o limite da loja. Um colega pode ajudar.",
     VALIDATION_ERROR: "Nao consegui tratar esse pedido como estava escrito.",
     UPSTREAM_TIMEOUT: "O sistema da loja demorou a responder.",
     UPSTREAM_DOWN: "O sistema da loja nao responde neste momento.",
     STALE_CONFIRMATION: (
-        "Essa confirmacao ja nao esta valida. Vou mostrar-lhe o carrinho outra vez."
+        "Essa confirmacao ja nao esta valida. Se ainda quiser comprar, diga-me o "
+        "que procura."
     ),
     REFERENCIA_EM_FALTA: (
         "Diga-me a referencia do pedido e eu consulto-o."
@@ -280,6 +283,22 @@ FRASE_DO_AVISO: Final = {
     ),
     ORCAMENTO_FECHADO: (
         "Esse orcamento ja nao esta valido. Se quiser, peco outro ao dono da loja."
+    ),
+}
+
+#: KAM-290. A frase do aviso quando o **mesmo** turno mostra o carrinho que esta
+#: a espera, com o total (um *fact* deste turno, revalidado no COM) e o botao
+#: dele. E o `compose` que escolhe, pelo que mostra, e nao o no que escreveu o
+#: aviso: uma frase que promete o carrinho num turno que nao o mostra era o
+#: defeito que este ticket fecha.
+FRASE_COM_O_CARRINHO: Final = {
+    PRICE_CHANGED: (
+        "O preco mudou desde que lhe mostrei. Este e o valor novo, e pode "
+        "confirma-lo no botao."
+    ),
+    STALE_CONFIRMATION: (
+        "Essa confirmacao ja nao esta valida. Este e o carrinho que esta a espera "
+        "da sua confirmacao."
     ),
 }
 
@@ -1713,19 +1732,7 @@ def cart_build(deps: Dependencias):
             return {"avisos": _avisos_com(estado, NOT_FOUND)}
         escolhido = candidatos[0]
         itens = ({"sku": escolhido["sku"], "qty": quantidade_pedida(texto)},)
-        # O rascunho do §6.3 **antes** da chamada, e nao depois: e dele que o COM
-        # deriva a `intent_key`, e o executor recebe-o pelo canal do
-        # `Pedido.rascunho` em vez de pelos argumentos. Ver o `rascunho_do_turno`.
-        agora = deps.relogio()
-        rascunho = rascunho_do_turno(estado, itens, agora)
-        proposta = await _propor(deps, estado, itens, rascunho)
-        if _mudou_o_total(estado, rascunho, proposta):
-            # KAM-283. O mesmo rascunho com outro total: o `cart_id` deriva da
-            # identidade e nao do preco, e sem isto o botao da mensagem antiga
-            # confirmava ao preco novo. Larga-se o rascunho e propoe-se um novo. A
-            # `draft_version` nao sobe por preco: o §6.3 nao o escreve.
-            rascunho = rascunho_do_turno(dict(estado, cart=None), itens, agora)
-            proposta = await _propor(deps, estado, itens, rascunho)
+        proposta, rascunho = await _propor_o_carrinho(deps, estado, itens)
         if not proposta.ok:
             # Um `OUT_OF_STOCK` ou um `PRICE_CHANGED` **nao** e um carrinho: a
             # oferta fica no estado para o `compose` poder nomear o artigo e o
@@ -1735,34 +1742,116 @@ def cart_build(deps: Dependencias):
                 "ofertas": (_oferta_crua(escolhido),),
                 "avisos": _avisos_com(estado, _aviso_do_erro(proposta)),
             }
-        total = next((f for f in proposta.facts if f.kind == "total"), None)
-        if total is None:
+        carrinho = _carrinho_da_proposta(deps, proposta, rascunho)
+        if carrinho is None:
             # Um carrinho sem *fact* `total` nao se pode citar e o `compose` nao
             # tem como mostrar o valor. Trata-se como recusa do backend, em vez
             # de se inventar um total.
             return {"avisos": _avisos_com(estado, VALIDATION_ERROR)}
-        return {
-            "ofertas": (_oferta_crua(escolhido),),
-            "facts": tuple(proposta.facts),
-            "cart": {
-                "cart_id": proposta.data["cart_id"],
-                "items": tuple(proposta.data.get("items") or ()),
-                "total_fact_id": total.fact_id,
-                # **O numero do backend, guardado, e nao um que o no some.** O
-                # `createOrder` do §6.3 precisa do total que o cliente
-                # confirmou para medir o `PRICE_CHANGED`, e o que o botao cita e
-                # este. Guardar o valor do *fact* nao e o modelo a somar (ADR-007):
-                # e o no a lembrar-se do que o backend devolveu.
-                "total_minor": int(total.value),
-                "expira_at": deps.relogio() + deps.ttl_do_carrinho_s,
-                # O rascunho do §6.3, para o `create_order` do turno seguinte o
-                # reenviar **igual**: mesma `intent_key`, uma encomenda.
-                **rascunho,
-            },
-            "stage": "awaiting_confirm",
-        }
+        return {"ofertas": (_oferta_crua(escolhido),), **carrinho}
 
     return no
+
+
+async def _propor_o_carrinho(
+    deps: Dependencias,
+    estado: Mapping[str, Any],
+    itens: tuple[Mapping[str, Any], ...],
+) -> tuple[Any, dict[str, Any]]:
+    """O `propose_cart` dos `itens`, e o rascunho com que se propos.
+
+    Partilhado pelo `cart_build` e pelos dois sitios que o KAM-290 faz mostrar
+    o carrinho outra vez (`_o_carrinho_outra_vez`): a regra do preco que mudou
+    e uma so, e duas copias dela eram dois botoes a divergir.
+    """
+    # O rascunho do §6.3 **antes** da chamada, e nao depois: e dele que o COM
+    # deriva a `intent_key`, e o executor recebe-o pelo canal do
+    # `Pedido.rascunho` em vez de pelos argumentos. Ver o `rascunho_do_turno`.
+    agora = deps.relogio()
+    rascunho = rascunho_do_turno(estado, itens, agora)
+    proposta = await _propor(deps, estado, itens, rascunho)
+    if _mudou_o_total(estado, rascunho, proposta):
+        # KAM-283. O mesmo rascunho com outro total: o `cart_id` deriva da
+        # identidade e nao do preco, e sem isto o botao da mensagem antiga
+        # confirmava ao preco novo. Larga-se o rascunho e propoe-se um novo. A
+        # `draft_version` nao sobe por preco: o §6.3 nao o escreve.
+        rascunho = rascunho_do_turno(dict(estado, cart=None), itens, agora)
+        proposta = await _propor(deps, estado, itens, rascunho)
+    return proposta, rascunho
+
+
+def _carrinho_da_proposta(
+    deps: Dependencias, proposta: Any, rascunho: Mapping[str, Any]
+) -> dict[str, Any] | None:
+    """O `cart`, os *facts* e o `stage` de uma proposta aceite; `None` sem `total`."""
+    total = next((f for f in proposta.facts if f.kind == "total"), None)
+    if total is None:
+        return None
+    return {
+        "facts": tuple(proposta.facts),
+        "cart": {
+            "cart_id": proposta.data["cart_id"],
+            "items": tuple(proposta.data.get("items") or ()),
+            "total_fact_id": total.fact_id,
+            # **O numero do backend, guardado, e nao um que o no some.** O
+            # `createOrder` do §6.3 precisa do total que o cliente
+            # confirmou para medir o `PRICE_CHANGED`, e o que o botao cita e
+            # este. Guardar o valor do *fact* nao e o modelo a somar (ADR-007):
+            # e o no a lembrar-se do que o backend devolveu.
+            "total_minor": int(total.value),
+            "expira_at": deps.relogio() + deps.ttl_do_carrinho_s,
+            # O rascunho do §6.3, para o `create_order` do turno seguinte o
+            # reenviar **igual**: mesma `intent_key`, uma encomenda.
+            **rascunho,
+        },
+        "stage": "awaiting_confirm",
+    }
+
+
+async def _o_carrinho_outra_vez(
+    deps: Dependencias, estado: Mapping[str, Any], aviso: str
+) -> dict[str, Any]:
+    """KAM-290. O `aviso`, e o carrinho do estado proposto outra vez no COM.
+
+    **Proposto outra vez, e nao lido do *checkpoint*.** O `total` do turno em
+    que nasceu nao tem *fact* neste turno (§5.3: «so deste turno»), e mostra-lo
+    era citar um numero sem proveniencia (ADR-007). A proposta devolve um *fact*
+    novo, e e o `_propor_o_carrinho` que decide o botao: ao mesmo preco, o
+    mesmo rascunho e o mesmo `cart_id`; a outro, rascunho novo e `cart_id` novo
+    — e o botao da mensagem antiga deixa de citar o carrinho.
+
+    Se a proposta falha, o turno diz o aviso e o erro dela, e nao mostra
+    carrinho nenhum: o `compose` escolhe entao a frase que nao o promete. O
+    `cart` e o `stage` do estado ficam como estavam.
+
+    **Um carrinho com a criacao incerta nao se propoe outra vez.** Se o
+    `criar_pedido` caiu por `UPSTREAM_*`, a encomenda pode ter nascido no COM
+    sem o AGR o saber; e o `createOrder` mede o preco **antes** de ler o recibo
+    da intencao (`03` §6.3), pelo que um preco mudado devolve `PRICE_CHANGED`
+    em vez da encomenda que ja existe. Repropor dava um rascunho novo e um botao
+    que criava a segunda. Achado P1 da revisao adversarial.
+    """
+    carrinho = estado.get("cart") or {}
+    itens = tuple(carrinho.get("linhas") or ())
+    if not itens or carrinho.get("criacao_incerta"):
+        return {"avisos": _avisos_com(estado, aviso)}
+    proposta, rascunho = await _propor_o_carrinho(deps, estado, itens)
+    if not proposta.ok:
+        return {"avisos": _avisos_com(estado, aviso, _aviso_do_erro(proposta))}
+    novo = _carrinho_da_proposta(deps, proposta, rascunho)
+    if novo is None:
+        return {"avisos": _avisos_com(estado, aviso, VALIDATION_ERROR)}
+    if all(rascunho[c] == carrinho.get(c) for c in ("draft_id", "draft_version")):
+        # **O mesmo rascunho guarda o `cart_id` que ja tinha**, e e o do botao que
+        # o cliente tem na mensagem. O COM deriva-o por HMAC com um anel de dois
+        # segredos (`orders/intents.ts`): depois de uma rotacao, a mesma proposta
+        # da outro `cart_id`, e o botao do carrinho a espera deixava de o citar.
+        # O COM continua a aceitar o antigo pelo `cartIdValido`.
+        novo["cart"]["cart_id"] = carrinho["cart_id"]
+    # A outro preco, o turno diz tambem que o preco mudou: a frase do
+    # `STALE_CONFIRMATION` sozinha mostrava um valor novo sem o dizer.
+    mudou = novo["cart"]["total_minor"] != carrinho.get("total_minor")
+    return {"avisos": _avisos_com(estado, aviso, *((PRICE_CHANGED,) if mudou else ())), **novo}
 
 
 async def _propor(
@@ -1835,6 +1924,17 @@ def confirm_gate(deps: Dependencias):
             and float(oferecido.get("expira_at", 0)) > deps.relogio()
         ):
             return {"orcamento_oferecido": dict(oferecido, tocado_em=estado["turn_id"])}
+        if no_estagio and esta_valido:
+            # KAM-290. **Ha um carrinho valido a espera, e o botao nao e o dele**:
+            # e o de uma mensagem anterior. O botao velho e recusado, e o carrinho
+            # que esta a espera fica — o `stage` continua em `awaiting_confirm`, e
+            # mostra-se outra vez, com o total e o botao revalidados no COM. Largar
+            # o `stage` aqui recusava tambem o botao do carrinho novo.
+            #
+            # **Nao reabre o duplo toque**: um segundo toque no botao que ja criou
+            # a encomenda encontra `awaiting_payment` (o `create_order` muda-o, no
+            # mesmo passo em que gasta o rascunho), e cai na recusa de baixo.
+            return await _o_carrinho_outra_vez(deps, estado, STALE_CONFIRMATION)
         # O `stage` volta a `browsing`: sem isso, um segundo toque encontrava
         # `awaiting_confirm` outra vez e o unico obstaculo passava a ser o
         # `cart_id` — e dois toques no **mesmo** botao citam o mesmo carrinho.
@@ -1882,12 +1982,26 @@ def create_order(deps: Dependencias):
                 rascunho=rascunho,
             )
         )
+        if not resultado.ok and _aviso_do_erro(resultado) == PRICE_CHANGED:
+            # KAM-290. O preco mudou entre a proposta e a confirmacao: o §6.5
+            # (`docs/tecnica/02`) manda «novo `propose_cart`». O carrinho
+            # proposto outra vez leva o valor novo num *fact* deste turno e, se
+            # o total mudou, um `cart_id` novo: o botao da mensagem antiga deixa
+            # de o citar.
+            delta = await _o_carrinho_outra_vez(deps, estado, PRICE_CHANGED)
+            if any(a in (UPSTREAM_TIMEOUT, UPSTREAM_DOWN) for a in delta["avisos"]):
+                # A proposta caiu por `UPSTREAM_*` e a aresta 26 leva a
+                # *handoff*: com o motivo, como o ramo de baixo.
+                delta["handoff_motivo"] = MOTIVO_UPSTREAM
+            return delta
         if not resultado.ok:
-            delta: dict[str, Any] = {
-                "avisos": _avisos_com(estado, _aviso_do_erro(resultado))
-            }
+            delta = {"avisos": _avisos_com(estado, _aviso_do_erro(resultado))}
             if _e_upstream(resultado):
                 delta["handoff_motivo"] = MOTIVO_UPSTREAM
+                # A encomenda pode ter nascido no COM sem o AGR o saber: o
+                # carrinho fica marcado, e nao se propoe outra vez (KAM-290).
+                if carrinho:
+                    delta["cart"] = {**carrinho, "criacao_incerta": True}
             return delta
         # O `stage` passa a `awaiting_payment` **e o carrinho fica**: o `compose`
         # precisa do `total_fact_id` para mostrar o valor, e um segundo toque e
@@ -2073,19 +2187,6 @@ def compose(deps: Dependencias):
         avisos = tuple(estado.get("avisos") or ())
         rascunho = estado.get("draft") or {}
         blocos: list[dict[str, Any]] = []
-
-        for aviso in avisos:
-            blocos.append({"type": "text", "text": FRASE_DO_AVISO[aviso]})
-
-        for oferta in ofertas:
-            blocos.append(
-                {
-                    "type": "item",
-                    "sku": oferta["sku"],
-                    "show": _mostrar_de(oferta, facts),
-                }
-            )
-
         carrinho = estado.get("cart")
         # **O `total` so se cita se o *fact* dele for deste turno.** O carrinho
         # sobrevive ao turno (tem de: o fluxo de dois turnos depende disso) e os
@@ -2098,9 +2199,26 @@ def compose(deps: Dependencias):
             f.kind == "total" and f.fact_id == carrinho.get("total_fact_id")
             for f in facts
         )
+        # KAM-290. O carrinho mostra-se com o botao dele, e e isso que decide a
+        # frase do aviso: a que o promete so sai no turno que o mostra.
+        com_o_botao = tem_o_total and estado.get("stage") == "awaiting_confirm"
+
+        for aviso in avisos:
+            frase = FRASE_COM_O_CARRINHO.get(aviso) if com_o_botao else None
+            blocos.append({"type": "text", "text": frase or FRASE_DO_AVISO[aviso]})
+
+        for oferta in ofertas:
+            blocos.append(
+                {
+                    "type": "item",
+                    "sku": oferta["sku"],
+                    "show": _mostrar_de(oferta, facts),
+                }
+            )
+
         if tem_o_total:
             blocos.append({"type": "total", "fact_id": carrinho["total_fact_id"]})
-            if estado.get("stage") == "awaiting_confirm":
+            if com_o_botao:
                 blocos.append(
                     {
                         "type": "buttons",

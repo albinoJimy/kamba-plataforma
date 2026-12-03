@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.37 |
+| Versão | 1.38 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -6170,13 +6170,13 @@ Que um botão velho não invalide o carrinho que está à espera, e que o client
 
 ### Critérios de Aceitação
 
-- [ ] **O carrinho novo sobrevive ao botão velho:** propor, propor outro, tocar no velho e tocar no novo cria **uma** encomenda, a do novo. O ensaio corre vermelho sobre a `main`.
-- [ ] **O que é velho continua recusado:** gasto, vencido, substituído e cancelado continuam a sair `STALE_CONFIRMATION` sem encomenda, pelos ensaios do KAM-283, que correm inteiros e verdes.
-- [ ] **Dois toques no mesmo botão dão uma encomenda**, com o *job* repetido e sem ele. Se a mutação que fixa o largar do estágio deixar de fazer sentido, outra entra no lugar dela e morre pela mesma razão, e o bloco diz qual.
-- [ ] **A frase diz o que faz:** a seguir a uma recusa com um carrinho válido à espera, a resposta mostra-o com o total e o botão dele, revalidados no COM (ADR-007). Sem carrinho válido, a frase não promete mostrá-lo.
-- [ ] **O `PRICE_CHANGED` na confirmação** responde com o valor novo, vindo de um facto do COM, e com um botão que cita o carrinho a esse valor. O botão antigo não confirma ao preço novo, e o cliente que toca no novo cria uma encomenda.
-- [ ] **A versão do grafo segue a regra:** se um nó ou uma aresta mudar, a `VERSAO_DO_GRAFO` sobe, e o bloco diz o que isso pede ao golden (KAM-292).
-- [ ] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
+- [x] **O carrinho novo sobrevive ao botão velho:** propor, propor outro, tocar no velho e tocar no novo cria **uma** encomenda, a do novo. O ensaio corre vermelho sobre a `main`.
+- [x] **O que é velho continua recusado:** gasto, vencido, substituído e cancelado continuam a sair `STALE_CONFIRMATION` sem encomenda, pelos ensaios do KAM-283, que correm inteiros e verdes.
+- [x] **Dois toques no mesmo botão dão uma encomenda**, com o *job* repetido e sem ele. Se a mutação que fixa o largar do estágio deixar de fazer sentido, outra entra no lugar dela e morre pela mesma razão, e o bloco diz qual.
+- [x] **A frase diz o que faz:** a seguir a uma recusa com um carrinho válido à espera, a resposta mostra-o com o total e o botão dele, revalidados no COM (ADR-007). Sem carrinho válido, a frase não promete mostrá-lo.
+- [x] **O `PRICE_CHANGED` na confirmação** responde com o valor novo, vindo de um facto do COM, e com um botão que cita o carrinho a esse valor. O botão antigo não confirma ao preço novo, e o cliente que toca no novo cria uma encomenda.
+- [x] **A versão do grafo segue a regra:** se um nó ou uma aresta mudar, a `VERSAO_DO_GRAFO` sobe, e o bloco diz o que isso pede ao golden (KAM-292).
+- [x] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
 
 ### Detalhes Técnicos
 
@@ -6194,9 +6194,96 @@ Que um botão velho não invalide o carrinho que está à espera, e que o client
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Verificação dos Critérios de Aceitação
+
+Dez caixas (7 critérios e 3 linhas de DoD): **dez marcadas**. Medido no ramo `fix/KAM-290-botao-velho` sobre a
+`main` em `9848a59e`, a 2026-12-03, em Windows com o Docker Desktop. Nenhuma regra do `03` §6.3 nem do `02` mudou: o
+§6.5 do `02` já dizia que o `PRICE_CHANGED` «força novo `propose_cart`», e a recusa continua a ser a linha 24 do §7.3.
+
+Dois instrumentos. O `services/agr/tests/test_carrinho_entre_turnos.py` passa de 24 para **40** ensaios, com o
+`estado_inicial` inteiro e o botão na invocação em cada turno, como o `turno.py`. O COM de ensaio passa a devolver
+`PRICE_CHANGED` no `create-order` quando o total confirmado não é o do preço de agora, e mede-o antes do recibo da
+intenção, como o passo do §6.3. O `db/tests_agr/test_carrinho_entre_turnos.py` ganha o velho e depois o novo contra
+um PostgreSQL real, com executor, grafo, *checkpointer* e ligação novos por turno.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | O carrinho novo sobrevive ao botão velho | **satisfeito** | `test_o_velho_e_depois_o_novo_cria_uma_a_do_novo`: uma encomenda, a de três unidades. Contra o PostgreSQL, `test_o_botao_velho_nao_fecha_o_carrinho_novo`: a recusa deixa na base o `awaiting_confirm` e o carrinho do botão novo, e o turno seguinte cria uma. Com o `nos.py` da `main`, os ensaios novos dão **13** vermelhos em 40 (12 falhas e 1 erro), este entre elas | — |
+| 2 | O que é velho continua recusado | **satisfeito** | Os 24 ensaios do KAM-283 correm inteiros e verdes, e os quatro da base também. `test_sem_carrinho_valido_a_frase_nao_promete` repete o vencido, o gasto e o cancelado do lado da frase | — |
+| 3 | Dois toques dão uma encomenda | **satisfeito** | `test_dois_toques_no_novo_depois_do_velho_dao_uma`, `test_o_velho_depois_da_encomenda_do_novo_nao_cria_outra` e `test_o_job_repetido_depois_do_velho_da_uma`, além do `test_tres_toques_no_mesmo_botao_dao_uma` e do `test_a_repeticao_do_job_confirma_e_nao_cria_outra` do KAM-283. **A mutação «o confirm_gate deixa de largar o estagio na recusa» deixou de ter a razão dela**: a recusa que larga o estágio já só apanha o gasto, o vencido e o sem carrinho, e manter aí o estágio não deixa passar o toque seguinte. Fica, e morre pelas asserções de estado. **A razão passou para a mutação nova «o create_order deixa de mudar o estagio»**: sem o `awaiting_payment`, o segundo toque no mesmo botão encontra `awaiting_confirm` e o único obstáculo volta a ser o `cart_id`. Morre pelos ensaios de dois toques (18 mutações do `carrinho:`, do `confirm_gate` e do `compose`, cada uma vermelha na bateria do carrinho, medidas à mão) | — |
+| 4 | A frase diz o que faz | **satisfeito** | `test_a_recusa_mostra_o_carrinho_a_espera_revalidado_no_com`: um `propose-cart` neste turno, o total com *fact* deste turno, o botão do carrinho e a frase que o promete. `test_se_o_preco_mudou_a_recusa_mostra_o_valor_novo_com_outro_botao`: revalidado a outro preço, o botão muda e o turno diz também que o preço mudou; `test_ao_mesmo_preco_a_recusa_nao_diz_que_mudou` é o controlo. Ao mesmo preço o botão é o que o cliente já tem, mesmo depois de uma rotação do segredo do COM (`test_depois_da_rotacao_do_segredo_o_botao_novo_continua`). Sem carrinho válido, ou com a proposta a falhar, sai a frase que não o promete (`test_sem_carrinho_valido_a_frase_nao_promete`, `test_a_proposta_que_falha_na_recusa_nao_promete_e_o_novo_continua`) | — |
+| 5 | O `PRICE_CHANGED` na confirmação | **satisfeito** | `TestOPrecoQueMudouNaConfirmacao`: o valor novo num *fact* `total` do `propose-cart` deste turno, e um botão com `cart_id` novo; o antigo sai `STALE_CONFIRMATION` sem encomenda; o novo cria **uma**, a `13 500 Kz`, e o segundo toque nele não cria outra. Com a proposta a falhar, a frase não promete o valor; com ela a falhar por `UPSTREAM_*`, o turno vai a *handoff* com o motivo `upstream`. E `test_a_criacao_incerta_nao_ganha_botao_novo`: se a encomenda nasceu no COM sem o AGR o saber, o carrinho fica marcado e não se propõe outra vez | — |
+| 6 | A versão do grafo segue a regra | **satisfeito** | Sobe para **1.3.1**: dois nós mudam (o `confirm_gate` e o `create_order`), e nenhum entra nem sai, como o 1.0.1 do dono no KAM-237. Nenhum campo do estado nasce: a marca `criacao_incerta` vive dentro do `cart`. O `test_degradacao` fixa a 1.3.1; o `test_concierge` deixa de afirmar a correcção a zero, e diz porquê. **O que isto pede ao golden (KAM-292):** a *baseline* a tirar é a da 1.3.1, e não a da 1.3.0 que o Contexto do bloco dele nomeia; o `golden.py` procura a da versão corrente | — |
+| 7 | Nenhum portão muda | **satisfeito** | `git diff --stat` contra a `main`: nada em `.github/` nem no `ci/thresholds.yaml`, e nenhum *ruleset* tocado. O `lint_bloco` ganha só a linha do 223.º no comentário do piso, que fica em 111 | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída | **satisfeito** | A tabela acima e os comandos abaixo | — |
+| 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | `python -m scan_secrets --root .. tree`: limpo | — |
+| 3 | Nenhum domínio, endereço, porta nem identificador de conta | **satisfeito** | O diff leva identificadores de ensaio e preços fictícios, e nenhum endereço | — |
+
+#### Os comandos
+
+```text
+.venv/Scripts/python.exe -m unittest discover -s services/agr/tests -t services/agr/tests
+  Ran 2626 tests in 801.936s
+  OK (skipped=1)
+python db/gate_bd.py, pelo com_contentor("tests_agr"), só com o tests_agr.test_carrinho_entre_turnos
+  Ran 5 tests in 42.659s
+  OK
+python db/mutacoes.py --aplicaveis
+  1350 mutacao(oes) conferida(s), 0 nao aplicavel(is)
+```
+
+#### O que mudou
+
+- **O `confirm_gate` guarda o carrinho que está à espera.** Com o `stage` em `awaiting_confirm` e o carrinho dentro
+  da validade, um botão que não o cita é recusado e o carrinho fica, proposto outra vez no COM para se mostrar com
+  um total deste turno. A recusa de baixo, que larga o estágio, fica para o gasto, o vencido e o sem carrinho.
+- **O `PRICE_CHANGED` do `create_order` propõe outra vez.** O `_mudou_o_total` do KAM-283 dá rascunho e `cart_id`
+  novos, e o botão antigo deixa de citar o carrinho.
+- **Um carrinho com a criação incerta não se propõe outra vez.** Quando o `criar_pedido` cai por `UPSTREAM_*`, o
+  carrinho fica com a marca `criacao_incerta`.
+- **O mesmo rascunho guarda o `cart_id` que já tinha.** O COM deriva-o por HMAC com um anel de dois segredos
+  (`services/com/src/orders/intents.ts`, **CONFIRMADO** por leitura), e depois de uma rotação a mesma proposta dava
+  outro: o botão do carrinho à espera deixava de o citar. O COM continua a aceitar o antigo pelo `cartIdValido`.
+- **O `compose` escolhe a frase pelo que mostra.** A do `FRASE_COM_O_CARRINHO` só sai com o total e o botão no mesmo
+  turno. As do `FRASE_DO_AVISO` deixaram de prometer o carrinho e o valor.
+- **A proposta saiu do `cart_build` para o `_propor_o_carrinho`**, partilhado com os dois sítios novos. A mutação
+  «um total novo deixa de largar o rascunho» acompanhou a indentação, no original e na substituição.
+
+Sete mutações novas no `db/mutacoes.py`. As 18 do `carrinho:`, do `confirm_gate` e do `compose` mediram-se à mão
+sobre a bateria do carrinho, e cada uma deu vermelho por asserção. Quatro das novas são do critério:
+o botão velho volta a largar o carrinho à espera; o carrinho vencido passa a mostrar-se na recusa; o preço que mudou
+deixa de mostrar o valor novo; a frase que promete o carrinho sai sem ele. As outras três são a que herda a razão do
+duplo toque, acima, a que volta a propor o carrinho com a criação incerta e a que troca o botão do mesmo rascunho.
+
+#### Achados fora do âmbito
+
+Credor de todos: a coordenação.
+
+- **O `createOrder` mede o preço antes do recibo da intenção** (`services/com/src/orders/create_order.ts`, a ordem é
+  a do `03` §6.3). Uma encomenda que nasceu sem o AGR o saber e um preço que muda dão `PRICE_CHANGED` em vez da
+  encomenda que já existe. O KAM-290 não oferece botão nesse caso. Mas o cliente que repete o pedido passa pelo
+  `cart_build`, que propõe um rascunho novo. Esse caminho já existia desde o KAM-283, e fechá-lo é mudar o §6.3.
+- **O carrinho mostrado outra vez leva só o total**, sem o nome do artigo nem a quantidade. O nome vem da pesquisa
+  (as `ofertas`), e a recusa não pesquisa.
+
+#### Revisão adversarial
+
+Subagente independente, sobre o *patch* inteiro. Um P1, quatro P2 e seis P3. O P1 era o da criação incerta. Os P2 eram
+a mutação editada que já não compilava (a substituição ficara com oito espaços), a versão do grafo, o motivo do
+*handoff* e a mutação que perdera a razão. Corrigidos, cada um com ensaio ou mutação. O ensaio da base apanhou depois um quinto: o `BackendDeEnsaio` dá um
+`cart_id` novo a cada proposta, e o nó trocava o botão do carrinho à espera. Com o COM verdadeiro isso só acontece
+depois de uma rotação do segredo, e o nó passou a guardar o `cart_id` do mesmo rascunho. Dos P3 corrigiram-se a recusa
+a outro preço que não o dizia, o comentário do `create_order`, o cabeçalho do degradado, os negativos da guarda, a
+frase do preço ao lado de um `OUT_OF_STOCK` e as caixas sobre marcadores vazios. Ficam os dois achados acima.
 
 ### Handoff para Claude Code
 
@@ -6423,3 +6510,4 @@ Testes: registar, verificar, repetir e a suite do golden.
 | 1.35 | Dezembro 2026 | **KAM-287, KAM-290, KAM-291, KAM-292** acrescentados, por decisão do fundador a 2026-12-01 (respostas no chat da coordenação), e não entregues no mesmo PR. O `Bloqueia` do KAM-033 ganha KAM-287. O `Bloqueia` do KAM-040 ganha KAM-292. O `Bloqueia` do KAM-283 ganha KAM-290, KAM-291, KAM-292. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.36 | Dezembro 2026 | **KAM-275, entrega parcial**: o bloco ganha a «Verificação dos Critérios de Aceitação», com **oito** das doze caixas marcadas. `staging` tem o trio do LLM em `llm/staging/`, com o modelo e o tecto que o fundador decidiu a 2026-12-02 (Anthropic `claude-haiku-5-5`, 5 USD por mês), uma chave de fornecedor e a excepção do destino ligada; o tecto medido sem gastar. O *screening* real espera pelas chaves e pelo cluster, e a saída para o cofre de dentro do `agr` pelo KAM-294; o fornecedor entra na lista de saídas do k3s, com os manifestos regenerados depois do KAM-272; a letra do critério 5 volta a quem a escreveu. | Equipa KAMBÁ |
 | 1.37 | Dezembro 2026 | **KAM-284 (no mesmo PR):** o bloco do KAM-287 ganha nos Detalhes Técnicos uma linha, decisão reversível da coordenação de 2026-12-02: o aviso de «paga» tem de continuar a sair se o reforço ligar a guarda às notificações por evento. E uma nota na evidência do critério da idempotência: desde o KAM-284 o pagamento dá zero mensagens ao cliente. Nenhuma caixa muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
+| 1.38 | Dezembro 2026 | **KAM-290** entregue: o botão velho é recusado e o carrinho válido à espera fica, mostrado outra vez com o total e o botão revalidados no COM; o `PRICE_CHANGED` na confirmação propõe outra vez e mostra o valor novo com botão; a `VERSAO_DO_GRAFO` do Vendedor sobe a 1.3.1. O bloco ganha a «Verificação dos Critérios de Aceitação», com as dez caixas marcadas. Número provisório: renumera-se na integração. | Equipa KAMBÁ |

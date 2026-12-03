@@ -401,6 +401,8 @@ class TestRegrasDeSaida(unittest.TestCase):
             for nome, valor in vars(modulo).items()
             if nome.startswith("MSG_") and isinstance(valor, str)
         ] + list(nos_mod.FRASE_DO_AVISO.values())
+        # KAM-290: as frases que so saem com o carrinho mostrado.
+        textos += list(nos_mod.FRASE_COM_O_CARRINHO.values())
         self.assertGreater(len(textos), 15)
         for texto in textos:
             with self.subTest(texto=texto[:50]):
