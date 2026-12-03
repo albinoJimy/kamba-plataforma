@@ -210,8 +210,11 @@ class TestTextoDaReferencia(unittest.TestCase):
                 handlers.texto_da_referencia(cobranca(referencia=mau), LIDO_EM)
 
     def test_a_guarda_de_saida_deixa_sair_o_texto(self) -> None:
-        """A guarda nao corre nas notificacoes; mede-se para que o KAM-287 o veja."""
-        self.assertEqual(veredicto_de_saida(TEXTO_ESPERADO), "ok")
+        """A guarda nao corre nas notificacoes; mede-se para que o KAM-287 o veja.
+
+        Se vier a correr, recebe a referencia da cobranca como *fact* (KAM-287).
+        """
+        self.assertEqual(veredicto_de_saida(TEXTO_ESPERADO, referencias=("999000123",)), "ok")
 
 
 # ===========================================================================

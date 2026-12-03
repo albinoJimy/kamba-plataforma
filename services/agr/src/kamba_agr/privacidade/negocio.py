@@ -489,7 +489,7 @@ def _contexto_de_negocio(dobrado: str, inicio: int, fim: int) -> bool:
 
 
 def reclamar(
-    texto: str, protegidos: tuple[tuple[int, int], ...] = ()
+    texto: str, protegidos: tuple[tuple[int, int], ...] = (), *, contexto: bool = True
 ) -> tuple[Intervalo, ...]:
     """Os intervalos de `texto` que sao numeros de negocio e nao se mascaram.
 
@@ -506,6 +506,12 @@ def reclamar(
     `_sem_digitos_colados` nao o apanhava (`joao123` tem tres digitos, nao nove).
     E o desenho certo: um `@` nao e ambiguo, e quem tem marcador proprio decide
     primeiro.
+
+    `contexto=False` deixa de fora o contexto de negocio: um numero e de
+    negocio pela forma dele (moeda, unidade, hora...). E o que a guarda de
+    saida usa (KAM-287): o texto que sai e o do *renderer*, que escreve os
+    valores com a moeda. Por omissao reclama-se tambem o contexto, que e o que
+    a minimizacao do texto do cliente precisa.
 
     Levanta `ReclamouDemais` quando a cobertura passa o `FRACCAO_MAXIMA`.
     """
@@ -529,7 +535,8 @@ def reclamar(
     encontrados.extend(
         Intervalo(achado.start(), achado.end(), "contexto")
         for achado in NUMERO_SOZINHO.finditer(dobrado)
-        if _na_fronteira(dobrado, achado.start(), achado.end())
+        if contexto
+        and _na_fronteira(dobrado, achado.start(), achado.end())
         and livre(achado.start(), achado.end())
         and _contexto_de_negocio(dobrado, achado.start(), achado.end())
     )
