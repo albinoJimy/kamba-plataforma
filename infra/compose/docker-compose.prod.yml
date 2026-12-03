@@ -246,6 +246,32 @@ services:
     environment:
       <<: [*node-env, *saida]
       PORT: "3000"
+      # KAM-293: o que o `server.ts` exige no arranque e este bloco nao dava — o
+      # ambiente do cofre, a fila e os dois segredos da Meta. Sem um deles o
+      # processo sai com 1. O ensaio que compara este bloco com o codigo e o
+      # `tools/compose_prod/tests/test_arranque_prod.py`.
+      KAMBA_AMBIENTE: prod
+    # KAM-260: os segredos vao no ficheiro que o lancador carrega, e nao no
+    # `environment:` (ADR-L002 §1, emenda *proposta*). A URL da fila leva a
+    # credencial, e por isso vai aqui, como nos *workers*.
+    x-segredos:
+      KAMBA_QUEUE_URL: redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?o cofre entrega a credencial da fila}@queue:6379
+      KAMBA_SECRET_META_APP_SECRET: ${KAMBA_SECRET_META_APP_SECRET:?o cofre entrega o App Secret da app da Meta}
+      KAMBA_SECRET_META_APP_SECRET_ANTERIOR: ${KAMBA_SECRET_META_APP_SECRET_ANTERIOR:-}
+      KAMBA_SECRET_META_VERIFY_TOKEN: ${KAMBA_SECRET_META_VERIFY_TOKEN:?o cofre entrega o verify_token do webhook}
+    # O `command:` e o `CMD` da imagem, escrito: sobrepor o `entrypoint` apaga o
+    # `CMD`, e sem ele o lancador fazia `exec` do `docker-entrypoint.sh` sem
+    # nada para correr.
+    entrypoint: ["/bin/sh", "/run/kamba/lancador.sh", "/usr/local/bin/docker-entrypoint.sh"]
+    command: ["node", "services/gwy/src/server.ts"]
+    volumes:
+      - *lancador
+      - type: bind
+        source: ${KAMBA_SEGREDOS_DIR:?o deploy escreve os ficheiros de segredos (KAM-260)}/gwy.env
+        target: /run/kamba/segredos.env
+        read_only: true
+        bind:
+          create_host_path: false
     # Duas replicas, criterio 5. Sem `ports:`: quem publica e o `proxy-tls`, e e
     # ele que reparte entre as replicas pelo DNS do compose.
     deploy:
@@ -740,6 +766,13 @@ services:
       KAMBA_COMMIT_SHA: ${KAMBA_COMMIT_SHA:?o deploy passa o SHA da release}
       KAMBA_DATA_CLASS: ${KAMBA_DATA_CLASS:-synthetic}
       KAMBA_COM_URL: ${KAMBA_COM_URL:-http://com:3002}
+      # KAM-293: a base, que o arranque abre como `kamba_agr` (o *checkpointer*)
+      # e como `kamba_app` (a auditoria das tools e o registo das chamadas ao
+      # LLM). As duas senhas vao no `x-segredos:`. O `NO_PROXY` do `*saida` ja
+      # nomeia o `postgres`.
+      KAMBA_DB_HOST: postgres
+      KAMBA_DB_PORT: "5432"
+      KAMBA_DB_NAME: ${KAMBA_DB_NAME:?o deploy nomeia a base da plataforma}
       # KAM-231 (decisao do fundador de 2026-11-21, P4 opcao A). O ambiente
       # e o deste compose: sem ele o AGR lia `dev`, e nem a recusa de arranque
       # sem o STO nem o «so imagens sinteticas fora de prod» do pipeline do
@@ -762,6 +795,11 @@ services:
     # KAM-260: os segredos vao no ficheiro que o lancador carrega, e nao no
     # `environment:` (ADR-L002 §1, emenda *proposta*).
     x-segredos:
+      # KAM-293: a credencial que o `agr` verifica nas `/internal/*` (sem ela o
+      # arranque sai com 2) e as senhas dos dois papeis da base (saidas 4, 6 e 7).
+      KAMBA_SECRET_AGR_INTERNAL_TOKEN: ${KAMBA_SECRET_AGR_INTERNAL_TOKEN:?o cofre entrega a credencial da API interna do AGR}
+      KAMBA_SECRET_DB_APP_PASSWORD: ${KAMBA_SECRET_DB_APP_PASSWORD:?o cofre entrega a senha do kamba_app}
+      KAMBA_SECRET_DB_AGR_PASSWORD: ${KAMBA_SECRET_DB_AGR_PASSWORD:?o cofre entrega a senha do kamba_agr}
       # KAM-178. O AGR apresenta a credencial da API interna do COM e o COM
       # verifica-a: tem de ser o mesmo valor, e e obrigatoria ao arranque dos dois.
       KAMBA_SECRET_COM_INTERNAL_TOKEN: ${KAMBA_SECRET_COM_INTERNAL_TOKEN:?o cofre entrega a credencial da API interna do COM}
@@ -1363,9 +1401,13 @@ services:
     user: "1001:1001"
     tmpfs:
       - /tmp:size=128m,mode=1777
-      - /app/tmp:size=256m
-      - /app/log:size=64m
-      - /app/storage:size=256m
+      # Do utilizador da imagem, e so dele (KAM-293; decisao do fundador de
+      # 2026-12-03, modo 0700). Sem `uid`/`gid` um `tmpfs` nasce com o dono da
+      # pasta que tapa, que e o root, e o Rails saia em ciclo a criar a
+      # `/app/tmp/cache` (`Errno::EACCES`, medido em `staging` pelo KAM-273).
+      - /app/tmp:size=256m,uid=1001,gid=1001,mode=0700
+      - /app/log:size=64m,uid=1001,gid=1001,mode=0700
+      - /app/storage:size=256m,uid=1001,gid=1001,mode=0700
     environment:
       <<: *saida
       RAILS_ENV: production
@@ -1423,9 +1465,9 @@ services:
     user: "1001:1001"
     tmpfs:
       - /tmp:size=128m,mode=1777
-      - /app/tmp:size=256m
-      - /app/log:size=64m
-      - /app/storage:size=256m
+      - /app/tmp:size=256m,uid=1001,gid=1001,mode=0700
+      - /app/log:size=64m,uid=1001,gid=1001,mode=0700
+      - /app/storage:size=256m,uid=1001,gid=1001,mode=0700
     environment:
       <<: *saida
       RAILS_ENV: production

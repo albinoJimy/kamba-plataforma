@@ -228,16 +228,18 @@ PASSOS: dict[str, Callable[[Pilha], str]] = {
 }
 
 
-def preparar(pilha: Pilha, passos: Mapping[str, Callable[[Pilha], str]] = PASSOS) -> int:
+def preparar(
+    pilha: Pilha, passos: Mapping[str, Callable[[Pilha], str]] = PASSOS, quem: str = "preparar_staging"
+) -> int:
     """Corre os passos pela ordem. O primeiro que falha para, e diz-se qual."""
     for nome, passo in passos.items():
         try:
             saida = passo(pilha)
         except Falha as erro:
             por_correr = list(passos)[list(passos).index(nome) + 1:]
-            print(f"preparar_staging: o passo `{nome}` falhou: {erro}", file=sys.stderr)
+            print(f"{quem}: o passo `{nome}` falhou: {erro}", file=sys.stderr)
             if por_correr:
-                print(f"preparar_staging: por correr: {', '.join(por_correr)}", file=sys.stderr)
+                print(f"{quem}: por correr: {', '.join(por_correr)}", file=sys.stderr)
             return 1
         print(f"== {nome}")
         print(saida.rstrip())

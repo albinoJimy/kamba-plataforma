@@ -602,6 +602,19 @@ fontes_adicionais:
       Chama o `db/preparar_staging.py` e o mesmo compose pela mesma porta, e
       `docker inspect`, `docker ps` e `docker rm` sobre os contentores dessa pilha.
       Nao puxa nada por conta propria.
+  # KAM-293: o papel e a base do Chatwoot em `prod`, e o ensaio que levanta o compose
+  # de `prod` para os medir. Mesma forma dos dois de `staging`.
+  - ficheiro: db/preparar_prod.py
+    sem_imagem: >-
+      Chama `docker compose -f infra/compose/docker-compose.prod.yml`, que e onde as
+      imagens e os digests estao declarados, e `docker build`/`docker run` sobre o
+      `db/Dockerfile` desta arvore, pela classe do `db/preparar_staging.py`. Nao puxa
+      nada por conta propria.
+  - ficheiro: db/ensaio_pilha_prod.py
+    sem_imagem: >-
+      Chama o `db/preparar_prod.py` e o mesmo compose pela mesma porta, e `docker
+      inspect` e `docker image rm` sobre os contentores e a imagem dessa pilha. Nao
+      puxa nada por conta propria.
   # KAM-272: o ensaio da pilha num k3s em contentor. A imagem do no e a da pausa sao a
   # base Python do repositorio; as outras sao as dos manifestos, e passam para o no por
   # `docker save`, sem puxar nada.

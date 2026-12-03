@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.61 |
+| Versão | 1.62 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -4660,13 +4660,13 @@ Que cada serviço do *compose* de `prod` receba o que o arranque exige, pelo mec
 
 ### Critérios de Aceitação
 
-- [ ] **O papel do Chatwoot vai ao fundador antes do código,** com opções (um passo como o de `staging`, o `bootstrap`, ou um procedimento à mão) e o privilégio de cada uma, incluindo quem cria as extensões que esse papel não pode criar. A resposta fica no bloco.
-- [ ] **O `gwy` e o `agr` recebem o que exigem,** com os segredos pelo ficheiro e pelo *lançador* do KAM-260, e nunca pelo `environment:`. O inventário de segredos fica conforme, e uma entrada nova passa antes pela coordenação.
-- [ ] **Um ensaio compara o *compose* de `prod` com o código:** o que cada serviço exige no arranque está no bloco dele ou no ficheiro de segredos. Tem canário (uma variável obrigatória a menos) e cobre todos os serviços de `prod` com imagem construída aqui, e não só estes dois. O que aparecer fora do `gwy`, do `agr` e do Chatwoot fica numa lista fechada no bloco, com credor, e não se corrige aqui.
-- [ ] **O `gwy` e o `agr` ficam saudáveis** com o *compose* de `prod` e valores fictícios, com o comando e a saída, e sem ligação a nenhum terceiro.
-- [ ] **As pastas do Chatwoot são dele:** `uid`, `gid` e modo nos `tmpfs` dos dois contentores, e o processo chega a saudável com a base preparada pela forma que o fundador escolher.
-- [ ] **Os limites não mudam:** a memória, o *swap* e o CPU de cada serviço e o total ficam iguais, medidos pelo `compose_prod`, e não há serviço permanente novo. Um passo que corre e sai só entra se for a forma que o fundador escolher para o Chatwoot. O canário dele continua a morder.
-- [ ] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
+- [x] **O papel do Chatwoot vai ao fundador antes do código,** com opções (um passo como o de `staging`, o `bootstrap`, ou um procedimento à mão) e o privilégio de cada uma, incluindo quem cria as extensões que esse papel não pode criar. A resposta fica no bloco.
+- [x] **O `gwy` e o `agr` recebem o que exigem,** com os segredos pelo ficheiro e pelo *lançador* do KAM-260, e nunca pelo `environment:`. O inventário de segredos fica conforme, e uma entrada nova passa antes pela coordenação.
+- [x] **Um ensaio compara o *compose* de `prod` com o código:** o que cada serviço exige no arranque está no bloco dele ou no ficheiro de segredos. Tem canário (uma variável obrigatória a menos) e cobre todos os serviços de `prod` com imagem construída aqui, e não só estes dois. O que aparecer fora do `gwy`, do `agr` e do Chatwoot fica numa lista fechada no bloco, com credor, e não se corrige aqui.
+- [x] **O `gwy` e o `agr` ficam saudáveis** com o *compose* de `prod` e valores fictícios, com o comando e a saída, e sem ligação a nenhum terceiro.
+- [x] **As pastas do Chatwoot são dele:** `uid`, `gid` e modo nos `tmpfs` dos dois contentores, e o processo chega a saudável com a base preparada pela forma que o fundador escolher.
+- [x] **Os limites não mudam:** a memória, o *swap* e o CPU de cada serviço e o total ficam iguais, medidos pelo `compose_prod`, e não há serviço permanente novo. Um passo que corre e sai só entra se for a forma que o fundador escolher para o Chatwoot. O canário dele continua a morder.
+- [x] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
 
 ### Detalhes Técnicos
 
@@ -4683,9 +4683,81 @@ Que cada serviço do *compose* de `prod` receba o que o arranque exige, pelo mec
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Verificação dos Critérios de Aceitação
+
+Dez caixas (7 critérios e 3 linhas de DoD): **dez marcadas**. Medido no ramo `fix/KAM-293-compose-prod` sobre a base `83733fd4` (com o KAM-285), a 2026-12-03, em Windows com o Docker Desktop. Dois instrumentos: o `../tools/compose_prod/tests/test_arranque_prod.py` corre no *gate* 4 (27 ensaios), e o `python db/ensaio_pilha_prod.py` precisa da pilha e não corre no CI. As saídas estão em `../docs/evidencia/KAM-293.md`, que leva códigos, nomes e contagens, e nenhum valor.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | O papel do Chatwoot vai ao fundador antes do código | **satisfeito** | Seis decisões, levadas pela coordenação antes do primeiro *commit*, com as opções e o privilégio de cada uma; a resposta está na tabela abaixo (D1-A) | — |
+| 2 | O `gwy` e o `agr` recebem o que exigem, pelo ficheiro e pelo lançador | **satisfeito** | `TestExactos`: o exigido lê-se do `server.ts` e do `__main__.py` (4 e 16), cada segredo é a própria variável com `:?` e está no `x-segredos:`; o `gwy` passa pelo lançador, com o `command:` do `CMD` da imagem. O inventário não ganha entrada (as cinco já tinham `prod`); só a nota da `queue_password` muda (D5). `secrets_inventory esquema` e `cobertura` verdes | — |
+| 3 | Um ensaio compara o *compose* de `prod` com o código, com canário, em todos os serviços com imagem daqui | **satisfeito** | `TestFormas`: os 15 serviços (2 exactos, 13 por formas), cada um lido pelo que o `command:` corre; uma forma que o leitor não conhece levanta. Canário: 106 variáveis tiradas uma a uma, a omissão, um segredo no `environment:`, uma leitura nova em treze formas e um serviço novo. A lista fechada está abaixo: 22 entradas, nove com credor por decidir | — |
+| 4 | O `gwy` e o `agr` ficam saudáveis com o *compose* de `prod` e valores fictícios | **satisfeito** | Três corridas da pilha: nas três, os dois `gwy` e os dois `agr` ficam `healthy`, sem reinícios, 300 s depois; o `up --wait` sai com 0 na 2.ª e na 3.ª e com 1 na 1.ª, que o anexo §4 regista. Só o `postgres` e a `queue` sobem com eles: sem `proxy-saida`, e `app` e `data` são internas | — |
+| 5 | As pastas do Chatwoot são dele, e o processo chega a saudável com a base preparada | **satisfeito** | `uid=1001,gid=1001,mode=0700` nas três pastas dos dois contentores (`TestChatwoot`); vistas de dentro, `1001 1001 700`. Sem o passo, o `db:chatwoot_prepare` sai com 1 e `password authentication failed`; com o `../db/preparar_prod.py`, os dois contentores ficam `healthy`, e a segunda volta não cria nada | — |
+| 6 | Os limites não mudam | **satisfeito** | `compose_prod lint`: 0 achados, com a soma e o tecto da base; o diff não toca em `mem_limit`, `memswap_limit`, `cpus` nem `replicas`, e não há serviço novo no *compose*. O canário do `compose_prod` morde 94 de 94 (dois casos passam a mutar o bloco do `worker-canal-entrada` pelo nome, porque o primeiro `entrypoint:` do lançador passou a ser o do `gwy`) | — |
+| 7 | Nenhum portão muda | **satisfeito** | `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml` sai vazio. O `../ci/supply-chain/imagens.yaml` ganha os dois guiões novos, com a razão, como o `supply_chain` exige a quem chama o Docker | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição registados | **satisfeito** | Os sete acima, com as medições no anexo | — |
+| 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | `python -m scan_secrets --root .. tree`: limpo. Os valores geram-se em cada execução | — |
+| 3 | Nenhum domínio, endereço, nó, porta exposta nem identificador | **satisfeito** | Os ficheiros levam nomes de serviço da pilha e domínios `.invalid`; o ensaio não publica portas | — |
+
+#### O que a medição encontrou
+
+- **O canário do `compose_prod` deixava de morder em dois casos** (92 de 94): mutava o primeiro `entrypoint:` do lançador do ficheiro, que passou a ser o do `gwy`. Corrigido no `canario.py`, sem afrouxar a regra (achado da revisão adversarial).
+- **Três funcionalidades do `onboarding-web` não estão ligadas em `prod`**: a conversa do dono com o Assistente, a troca do número e o guia do ES. O serviço arranca sem elas. Ficam na lista fechada com credor por decidir; não se corrigem aqui.
+- **O `up --wait` saiu com 1 numa de três corridas**, com tudo saudável depois. INDÍCIO de um `start_period` curto com a máquina carregada; não se mudou (anexo §4).
+
+A revisão adversarial (uma, independente) levantou nove achados e matou dez hipóteses. Os nove são confirmados ou plausíveis, e estão todos corrigidos aqui, menos um, que vai à coordenação: a correcção da nota da `queue_password` muda a frase inteira, onde o COM também estava errado (só o compose de `staging` lhe liga a fila), e não só a parte do GWY.
+
+#### Decisões do fundador (2026-12-03, pela coordenação)
+
+| # | Pergunta | Resposta |
+|---|---|---|
+| D1 | Quem cria o papel e a base do Chatwoot em `prod` | **A:** o passo de `staging`, no *deploy*. O `../db/preparar_prod.py` corre o `../db/papel_do_chatwoot.py` e o `db:chatwoot_prepare` antes do `up`, como admin, e é o admin quem cria as extensões que o papel não pode (`vector`, `pg_stat_statements`). Recusadas: o `bootstrap`, o procedimento à mão (pedia entrar na base como admin, que o acesso de excepção do KAM-262 exclui) e o serviço de uma só corrida |
+| D2 | A forma do ensaio | **B:** exactos no `gwy` e no `agr` (os leitores do KAM-273), e formas nos outros treze serviços com imagem construída aqui |
+| D3 | O modo das pastas do Chatwoot | `0700`, só o processo |
+| D4 | As alterações ao *compose* | Aprovadas como propostas: o `gwy` pelo lançador, com `command:` explícito; os segredos dos dois pelo `x-segredos:`. O `agr_painel_token` fica de fora, na lista fechada, com credor por decidir |
+| D5 | A nota da `queue_password` no inventário | Corrigir só a frase sobre o GWY |
+| D6 | A medição do critério 4 | Um guião versionado em `db/`, fora do CI, com a saída redigida no anexo |
+
+#### A lista fechada do critério 3
+
+O que os treze serviços leem do ambiente e o *compose* de `prod` não dá, ou dá com omissão. É a `LISTA_FECHADA` do `../tools/compose_prod/tests/arranque_prod.py`, e um ensaio compara as duas: uma entrada que deixe de ser achado avermelha, e uma linha que falte aqui também. Credor «—» quer dizer «assim por desenho». As nove «por decidir» são três funcionalidades do `onboarding-web` que `prod` não liga (a conversa com o Assistente, a troca do número e o guia do ES); não se corrigem aqui.
+
+| Serviço | Variável | Razão | Credor |
+|---|---|---|---|
+| `worker-canal-consumidor` | `KAMBA_META_GRAPH_BASE` | Só existe em `dev`; fora dele o consumidor recusa-a | — |
+| `com` | `COM_DELIVERY_ENABLED` | Bandeira que só «1» liga, desligada no Piloto | — |
+| `com` | `COM_RESERVA_NA_CRIACAO` | Bandeira do KAM-279, que `prod` não liga | — |
+| `com` | `KAMBA_SECRET_KEK_CONTACT_DEK` | Obrigatória só com a `KAMBA_COM_IDENTITY_DB_URL`, que é opcional (KAM-206) | — |
+| `onboarding-web` | `PAINEL_PRECO_MAXIMO_KZ` | Tem omissão no código | — |
+| `onboarding-web` | `KAMBA_AGR_URL` | A conversa do dono com o Assistente (KAM-223) não está ligada em `prod` | por decidir |
+| `onboarding-web` | `KAMBA_SECRET_AGR_PAINEL_TOKEN` | Idem: só se exige com a conversa ligada (D4) | por decidir |
+| `onboarding-web` | `ONBOARDING_IDENTITY_DB_URL` | A troca do número do dono (KAM-217) não está ligada em `prod` | por decidir |
+| `onboarding-web` | `KAMBA_SECRET_PEPPER_CONTACT_HMAC` | Idem: só se exige com a troca ligada | por decidir |
+| `onboarding-web` | `KAMBA_SECRET_KEK_CONTACT_DEK` | Idem | por decidir |
+| `onboarding-web` | `KAMBA_META_APP_ID` | O guia do ES (KAM-239) não monta em `prod` sem as quatro, e o serviço arranca sem ele (`es_guia_desligado`) | por decidir |
+| `onboarding-web` | `KAMBA_META_ES_CONFIG_ID` | Idem | por decidir |
+| `onboarding-web` | `ONBOARDING_ORIGEM` | Idem | por decidir |
+| `onboarding-web` | `ONBOARDING_GWY_INTERNO_URL` | Idem | por decidir |
+| `onboarding-lote` | `KAMBA_CORRELACAO_ENTRE_TENANTS` | Interruptor desligado por omissão, e trancado em `prod` (KAM-208) | — |
+| `onboarding-lote` | `ONBOARDING_LOTE_AMOSTRAGEM_DESDE` | Opcional: vazia, não há amostragem | — |
+| `onboarding-lote` | `LOTE_INTERVALO_MS` | Tem omissão no código | — |
+| `onboarding-lote` | `LOTE_TRUST_INTERVALO_MS` | Tem omissão no código | — |
+| `onboarding-lote` | `LOTE_OFFBOARDING_INTERVALO_MS` | Tem omissão no código | — |
+| `idx` | `KAMBA_IDX_REINDEX_INTERVALO_S` | Tem omissão no código (60 s) | — |
+| `idx` | `KAMBA_IDX_REINDEX_LOTE` | Tem omissão no código | — |
+| `offboarding-dados` | `KAMBA_OFFBOARDING_INTERVALO_S` | Tem omissão no código | — |
+
+**O limite do leitor por formas:** o que uma biblioteca lê de um ambiente que recebe inteiro (`Identidade.arrancar`, a configuração do armazenamento) não se vê daqui. Essas exigências estão nos ensaios das bibliotecas, e o *compose* dá-as; este leitor não as prova.
 
 ### Handoff para Claude Code
 
@@ -4909,3 +4981,4 @@ Testes: a aplicação duas vezes, a saúde, as saídas e a entrada.
 | 1.59 | Dezembro 2026 | **KAM-280 entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **seis critérios, cinco satisfeitos**; o 2 fica parcial (a reconciliação do ProxyPay e a cobrança esperam pelo KAM-278). O inventário dos *jobs* (`infra/k3s/staging/jobs.yaml`) e três `CronJob` entram — o prazo do dono, a retenção com as partições e a verificação da auditoria, estas duas pela decisão do fundador de 2026-12-02 (A e A) —, medidos num k3s de ensaio; anexo `docs/evidencia/KAM-280.md`. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.60 | Dezembro 2026 | **KAM-281 entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **8 caixas, 3 marcadas**, e as cinco que faltam pedem a campanha no nó, com as chaves do fundador e os PR da onda fundidos. O guião é o `../docs/runbooks/compra-real-staging.md` e o comando o `../tools/compra_real/`. | Equipa KAMBÁ |
 | 1.61 | Dezembro 2026 | **KAM-285 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **nove caixas, nove marcadas**. A borda de `prod` toma a forma da de `staging` sem o `pay`, pela opção que o fundador escolheu a 2026-12-03 e que a caixa 1 regista; a forma dos registos é a mesma em `staging`. A linha (l) do ADR-L013 deixa de dar o prefixo do `/onboarding` como diferença de `staging`, e o dicionário emenda a 1.157 (§3.76). A letra do critério 4 passa de `check` a `lint` e `canario`, que são os comandos do CLI (emenda da coordenação). | Equipa KAMBÁ |
+| 1.62 | Dezembro 2026 | **KAM-293 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **dez caixas, dez marcadas**. O *compose* de `prod` dá ao `gwy` e ao `agr` o que o arranque exige, pelo ficheiro de segredos do KAM-260, e o Chatwoot arranca com as pastas dele e o papel criado pelo passo de `staging` no *deploy* (`../db/preparar_prod.py`), pelas seis decisões do fundador de 2026-12-03 que o bloco regista. Um ensaio compara os quinze serviços com imagem daqui com o código, e a lista fechada do que fica de fora está no bloco. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
