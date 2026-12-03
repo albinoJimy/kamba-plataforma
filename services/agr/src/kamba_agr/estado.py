@@ -222,7 +222,7 @@ def estado_inicial(invocacao: InvocacaoDoAgente) -> dict[str, Any]:
         #
         # Fora daqui, a chave **nao vem no input** e o canal do LangGraph guarda
         # o valor do *checkpoint*; o `ingest` le-o e sobe-o. O `total=False` do
-        # `ConversaState` e o `estado.get("turn_seq") or 0` do `ingest` tratam a
+        # `ConversaState` e o `ordinal_seguinte` do `ingest` (KAM-291) tratam a
         # ausencia no primeiro turno.
         #
         # O `concierge` fica, e o reinicio por turno e **a propriedade que
