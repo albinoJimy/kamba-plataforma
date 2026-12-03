@@ -154,7 +154,7 @@ menu depois de o modelo recuperar tem de ser atendido pelo que tocou.
 |---|---|
 | pesquisa de catálogo e preços | a lista do critério 2 não a enumera. O IDX não é o LLM e não está em baixo quando o modelo está, pelo que isto é a **letra do critério** e não uma limitação técnica — e está devolvido ao fundador |
 | construir um carrinho novo | pede o `propose_cart`, que o critério 2 não nomeia. Servir a compra sem servir a pesquisa dava um carrinho sobre um produto que o cliente não pôde ver neste turno |
-| repetir a **referência de pagamento** com os dígitos | uma referência é uma cadeia opaca com dígitos e nenhum dos cinco blocos do §9.1 a leva. É a **dívida 124**, credor **KAM-032**. Serve-se em espécie — a palavra do estado do pedido — e não em detalhe |
+| repetir a **referência de pagamento** com os dígitos | uma referência é uma cadeia opaca com dígitos. Desde o KAM-284 há o bloco `referencia_pagamento`, que o aviso por evento usa, mas o modo determinístico não o liga. É a **dívida 124**, credor **KAM-032**. Serve-se em espécie — a palavra do estado do pedido — e não em detalhe |
 | o perfil de **Serviços** | fora de âmbito do KAM-037; abre-se como ticket próprio quando o **KAM-035** estiver `Done` |
 
 **Nada sai sem passar pelo validador.** O menu escreve blocos e a aresta leva-o

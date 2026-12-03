@@ -9,6 +9,17 @@ Os cinco blocos sao os do §3.30 do dicionario (emenda 1.39): `text`, `item`,
 `total`, `buttons` e `datetime`. O exemplo do §9.1 tem quatro; o quinto vem do
 §8.2, que estende o validador a «datas, horas e duracoes».
 
+**O sexto e o `referencia_pagamento`** (KAM-284, opcao 1A, aprovada pelo
+fundador a 2026-12-02):
+a entidade e a referencia de uma cobranca emitida, uma linha cada, dos *facts*
+`payment_entity` e `payment_reference` com o mesmo `fact_id` (o `id` da
+cobranca). Nenhum dos cinco escrevia um identificador: o `text` recusa digitos,
+o `total` escreve dinheiro e o `datetime` datas. O valor e o prazo da mesma
+cobranca saem pelo `total` e pelo `datetime`, que ja existem. **Cada linha leva o
+seu rotulo**, e e por ele que a camada 2 vincula o numero ao `kind`: a entidade
+so se sustenta num `payment_entity` e a referencia num `payment_reference`
+(`ROTULOS_DE_PAGAMENTO`), pela razao do vinculo `sku`<->preco.
+
 ## Tres decisoes que o exemplo do §9.1 nao escreve
 
 **1. Os `buttons` saiem ao lado do texto, e nao dentro dele.** Um id de botao e
@@ -47,8 +58,19 @@ from typing import Any, Final
 
 from .normalizacao import kz_display
 
-#: Os cinco blocos do dicionario §3.30. Lista **fechada**.
-BLOCOS: Final = ("text", "item", "total", "buttons", "datetime")
+#: Os seis blocos do dicionario §3.30. Lista **fechada**.
+BLOCOS: Final = ("text", "item", "total", "buttons", "datetime", "referencia_pagamento")
+
+#: O rotulo de cada linha do `referencia_pagamento`, pelo `kind` que a sustenta,
+#: e pela ordem em que saem (KAM-284). Sem acentos, como os textos fixos do AGR.
+#: E a mesma tabela que a camada 2 le para vincular cada numero ao seu `kind`.
+ROTULOS_DE_PAGAMENTO: Final = (
+    ("payment_entity", "Entidade"),
+    ("payment_reference", "Referencia"),
+)
+
+#: Um identificador de pagamento: so digitos, e pelo menos um.
+_IDENTIFICADOR_DE_PAGAMENTO: Final = re.compile(r"[0-9]+")
 
 #: Os campos que um `item` pode mostrar (§9.1, `show`). **Nao tem
 #: `description`**, e e isso que torna o criterio 5 estrutural em vez de uma
@@ -224,6 +246,37 @@ def _exigir_fact_id(bloco: dict) -> str:
     return fact_id
 
 
+def referencia_display(digitos: str) -> str:
+    """«999000123» -> «999 000 123»: grupos de tres, como o Multicaixa a mostra.
+
+    Os grupos contam-se **da esquerda**, e um resto curto fica no fim: um numero
+    de dez digitos sai «999 000 123 4». A entidade nao passa por aqui — sai como
+    esta, zeros a esquerda incluidos.
+    """
+    return " ".join(digitos[i : i + 3] for i in range(0, len(digitos), 3))
+
+
+def _referencia_pagamento(bloco: dict, facts: tuple[Any, ...]) -> list[str]:
+    """As duas linhas do bloco: a entidade e a referencia, com o rotulo.
+
+    **Levanta** sem os dois *facts* ou com um valor que nao seja so digitos, pela
+    razao do `BlocoInvalidoError`: uma referencia de pagamento a que falte um
+    digito e uma referencia que paga outra coisa, ou nada.
+    """
+    fact_id = _exigir_fact_id(bloco)
+    linhas: list[str] = []
+    for kind, rotulo in ROTULOS_DE_PAGAMENTO:
+        fact = _fact(facts, kind=kind, fact_id=fact_id)
+        valor = fact.value if fact is not None else None
+        if not isinstance(valor, str) or not _IDENTIFICADOR_DE_PAGAMENTO.fullmatch(valor):
+            raise BlocoInvalidoError(
+                f"sem *fact* `{kind}` so de digitos com `fact_id` {fact_id!r}"
+            )
+        mostrado = valor if kind == "payment_entity" else referencia_display(valor)
+        linhas.append(f"{rotulo}: {mostrado}")
+    return linhas
+
+
 def preco_display(centimos: int, preco_tipo: str) -> str:
     """O `precoDisplay` do `docs/tecnica/03` §7.1, **com o modo**."""
     if preco_tipo == PRECO_SOB_CONSULTA:
@@ -326,6 +379,8 @@ def renderizar(
                     f"sem *fact* `datetime` com `fact_id` {bloco.get('fact_id')!r}"
                 )
             linhas.append(datahora_display(fact.value))
+        elif tipo == "referencia_pagamento":
+            linhas.extend(_referencia_pagamento(bloco, facts))
         else:  # buttons
             ids = bloco.get("ids", [])
             if not isinstance(ids, (list, tuple)) or not all(isinstance(i, str) for i in ids):

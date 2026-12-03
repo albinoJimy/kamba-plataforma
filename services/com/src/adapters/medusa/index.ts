@@ -154,6 +154,10 @@ import {
   type LeitorDeContactos,
 } from "../../orders/contacto.ts";
 import {
+  referenciaDaEncomenda as referenciaDaEncomendaDoModulo,
+  type ReferenciaDaEncomenda,
+} from "../../payments/referencia_ao_cliente.ts";
+import {
   SQL_ABRIR_CRIACAO,
   SQL_DESFAZER_CRIACAO,
   SQL_FECHAR_CRIACAO,
@@ -1075,6 +1079,12 @@ export interface OperacoesDoCom {
    * `../../orders/contacto.ts`.
    */
   contactoDaEncomenda(ctx: Ctx, orderId: string): Promise<ResultadoFinal<ContactoDaEncomenda>>;
+  /**
+   * A referência de pagamento de uma encomenda, ao agente (KAM-284, forma 7A do
+   * KAM-277). **Não é método da porta**, pela razão do `proposeCart`. A nota
+   * está no `../../payments/referencia_ao_cliente.ts`.
+   */
+  referenciaDaEncomenda(ctx: Ctx, orderId: string): Promise<ResultadoFinal<ReferenciaDaEncomenda>>;
 }
 
 /**
@@ -1234,6 +1244,14 @@ export function operacoesDoCom(
         ctx,
         orderId,
       );
+    },
+
+    async referenciaDaEncomenda(ctx: Ctx, orderId: string) {
+      // O `ctx` primeiro, pela ordem do ISO-09, e o identificador antes de
+      // custar uma ligação: as duas recusas não dependem da base.
+      const validado = exigirCtx(ctx);
+      if (validado.actor.kind !== "agente" || !eUuid(orderId)) return erro("NOT_FOUND");
+      return comRegisto(deps, ctx, (r) => referenciaDaEncomendaDoModulo({ ctx: r.ctx, repo: r.repo }, orderId));
     },
   };
 }

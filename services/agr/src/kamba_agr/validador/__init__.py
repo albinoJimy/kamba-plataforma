@@ -4,7 +4,7 @@
 |---|---|
 | `normalizacao.py` | os nove formatos monetarios PT-AO -> `value_minor` em centimos, e o `kz_display` |
 | `extraccao.py` | o extractor: dinheiro, percentagens, datas/horas, quantidades, `sku` e numeros por extenso |
-| `render.py` | a **camada 1**: os cinco blocos, preenchidos com *facts* (proposta 02-A) |
+| `render.py` | a **camada 1**: os seis blocos, preenchidos com *facts* (proposta 02-A; o sexto e do KAM-284) |
 | `veredicto.py` | a **camada 2**: os sete veredictos, o vinculo `sku`<->preco, e as cinco metricas |
 
 O ADR-007 manda que cada numero citado exista no *output* real de uma tool. A
@@ -80,4 +80,7 @@ from typing import Final
 
 #: O SemVer do artefacto comportamental (DoD «Eval-gate»). Ver a nota acima: quem
 #: o le e o *gate* 13 do KAM-040, e a regra de incremento esta la escrita.
-VERSAO: Final = "1.0.0"
+#: **2.0.0** (KAM-284): entra o sexto bloco, `referencia_pagamento`, e com ele
+#: os `kind` `payment_entity` e `payment_reference` passam a sustentar um numero
+#: `outro` na linha do seu rotulo. Um bloco que entra e *maior*, pela regra acima.
+VERSAO: Final = "2.0.0"

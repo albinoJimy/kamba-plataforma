@@ -1,0 +1,133 @@
+/**
+ * A referência de pagamento de uma encomenda, para o aviso ao cliente (KAM-284).
+ *
+ * É a leitura da forma **7A** do KAM-277 (decisão do fundador de 2026-12-01): o
+ * `payment.reference_issued` acorda o AGR, e a entidade, a referência, o valor,
+ * o prazo e o contacto **leem-se aqui**, e não do evento. Três razões, e a
+ * primeira é a que obriga:
+ *
+ * - o contrato do evento **não tem a entidade**, que o cliente precisa para
+ *   pagar (uma referência Multicaixa é Entidade + Referência, `evidencia/E2` §2);
+ * - os números citados ao cliente vêm do Registo, com proveniência (ADR-007): a
+ *   cobrança é a fonte, e o valor do *payload* não é conferido por ninguém
+ *   (dívida 200);
+ * - a mesma leitura dá o `contact_id`, **sem telefone** (ADR-010). O telefone
+ *   resolve-o o Outbound.
+ *
+ * ## O que se devolve, e o que não
+ *
+ * O estado da encomenda vai sempre: é com ele que o AGR **adia** uma referência
+ * de uma encomenda que o COM ainda não passou a `aguarda_pagamento` (o COM e o
+ * AGR leem o mesmo evento em filas independentes). A cobrança vai só se houver
+ * uma **`emitida` com referência**: o índice `payment_charges_activa_uq` da
+ * revisão `0029` garante no máximo uma activa por encomenda, e uma `paga`,
+ * `falhada` ou `expirada` não é uma referência que se mande pagar.
+ *
+ * ## Só o agente
+ *
+ * O único chamador é o consumidor de eventos do AGR. O dono tem o painel, e um
+ * `sistema` ou `ops` não manda mensagens a clientes; um actor fora da regra dá o
+ * mesmo `NOT_FOUND` de uma encomenda que não existe, pela razão do
+ * `contacto.ts`.
+ */
+
+import { eUuid, erro, exigirCtx, ok, type ResultadoFinal } from "../port/index.ts";
+import type { Leitura } from "../orders/cart.ts";
+
+/**
+ * A encomenda, a cobrança emitida dela e a entidade da conta, num só `SELECT`
+ * como `kamba_app` e com a RLS do tenant do `ctx`. `$1` é o tenant (posto pelo
+ * repo-base) e `$2` a encomenda.
+ *
+ * **O `LEFT JOIN` é deliberado**: uma encomenda sem cobrança emitida devolve a
+ * linha com as colunas da cobrança a nulo, e o AGR decide com o estado. Um
+ * `JOIN` devolvia zero linhas, que é a resposta de uma encomenda que não existe.
+ *
+ * **A conta junta-se pelo tenant e pelo `id`**: a mesma referência pode existir
+ * em duas contas (`payment_charges_ref_uq`), e a entidade é a da
+ * conta **desta** cobrança.
+ */
+export const SQL_REFERENCIA_DA_ENCOMENDA = `
+  SELECT o.id AS order_id, o.estado, o.contact_id,
+         c.id AS charge_id, c.referencia, c.amount_minor, c.currency, c.valid_until,
+         a.entidade, now() AS lido_em
+    FROM platform.orders_mirror o
+    LEFT JOIN platform.payment_charges c
+           ON c.tenant_id = o.tenant_id AND c.order_id = o.id
+          AND c.estado = 'emitida' AND c.referencia IS NOT NULL
+    LEFT JOIN platform.payment_accounts a
+           ON a.tenant_id = c.tenant_id AND a.id = c.account_id
+   WHERE o.tenant_id = $1 AND o.id = $2 AND o.deleted_at IS NULL
+`;
+
+/** A cobrança emitida: os quatro números da mensagem e a chave que os prova. */
+export interface CobrancaEmitida {
+  /** O `id` da cobrança: o `fact_id` dos números no AGR. */
+  readonly chargeId: string;
+  /** `null` numa conta sem entidade: o AGR não manda uma referência sem ela. */
+  readonly entidade: string | null;
+  readonly referencia: string;
+  /** Unidade menor, `bigint` pela razão da `OrderView`. */
+  readonly valorMinor: bigint;
+  readonly currency: string;
+  /** O `valid_until` da cobrança, em ISO UTC. */
+  readonly validaAte: string;
+}
+
+/** O que sai do COM. **Sem telefone**: o contacto é o `contact_id`. */
+export interface ReferenciaDaEncomenda {
+  readonly orderId: string;
+  readonly estado: string;
+  readonly contactId: string;
+  readonly cobranca: CobrancaEmitida | null;
+  /** O instante da leitura, na base: o `retrieved_at` dos *facts* no AGR. */
+  readonly lidoEm: string;
+}
+
+function instante(valor: unknown): string {
+  return valor instanceof Date ? valor.toISOString() : String(valor);
+}
+
+/** A linha lida, na forma da resposta. Exportada para o ensaio. */
+export function comoReferencia(linha: Readonly<Record<string, unknown>>): ReferenciaDaEncomenda {
+  const chargeId = linha["charge_id"];
+  const cobranca =
+    chargeId === null || chargeId === undefined
+      ? null
+      : {
+          chargeId: String(chargeId),
+          entidade: linha["entidade"] === null || linha["entidade"] === undefined ? null : String(linha["entidade"]),
+          referencia: String(linha["referencia"]),
+          valorMinor: BigInt(String(linha["amount_minor"])),
+          currency: String(linha["currency"]),
+          validaAte: instante(linha["valid_until"]),
+        };
+  return {
+    orderId: String(linha["order_id"]),
+    estado: String(linha["estado"]),
+    contactId: String(linha["contact_id"]),
+    cobranca,
+    lidoEm: instante(linha["lido_em"]),
+  };
+}
+
+/**
+ * A referência de **uma** encomenda do tenant do `ctx`, ao agente.
+ *
+ * `NOT_FOUND` cobre o actor fora da regra, o identificador que não é UUID, a
+ * encomenda que não existe e a de outro tenant (o predicado do tenant e a RLS dão zero linhas): as quatro
+ * são a mesma resposta, pela razão do `getOrder`.
+ */
+export async function referenciaDaEncomenda(
+  l: Leitura,
+  orderId: string,
+): Promise<ResultadoFinal<ReferenciaDaEncomenda>> {
+  const validado = exigirCtx(l.ctx);
+  if (validado.actor.kind !== "agente") return erro("NOT_FOUND");
+  if (!eUuid(orderId)) return erro("NOT_FOUND");
+  const linhas = await l.repo.noTenant(SQL_REFERENCIA_DA_ENCOMENDA, [orderId.toLowerCase()]);
+  const linha = linhas[0];
+  if (linha === undefined) return erro("NOT_FOUND");
+  return ok(comoReferencia(linha));
+}
+

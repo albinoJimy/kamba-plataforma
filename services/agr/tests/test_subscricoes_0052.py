@@ -48,6 +48,21 @@ def linhas_da_revisao() -> list[tuple[str, str, str, str, str]]:
     raise AssertionError(f"{ficheiro.name} nao tem a constante LINHAS")
 
 
+#: A revisao de dados que acrescenta ao `agr_vendedor` a referencia e o
+#: `order.paid` (KAM-284). As linhas `agr_*` das duas sao, juntas, as que o
+#: registo deriva.
+SUFIXO_DA_REFERENCIA = "_referencia_e_paga_ao_cliente.py"
+
+
+def linhas_da_referencia() -> list[tuple[str, str, str, str, str]]:
+    [ficheiro] = sorted((RAIZ / "db" / "migrations" / "versions").glob(f"*{SUFIXO_DA_REFERENCIA}"))
+    arvore = ast.parse(ficheiro.read_text(encoding="utf-8"))
+    for no in arvore.body:
+        if isinstance(no, ast.Assign) and [getattr(a, "id", None) for a in no.targets] == ["LINHAS"]:
+            return [tuple(linha) for linha in ast.literal_eval(no.value)]
+    raise AssertionError(f"{ficheiro.name} nao tem a constante LINHAS")
+
+
 def _bool(texto: str) -> bool:
     if texto not in ("true", "false"):
         raise AssertionError(f"exige_ordem {texto!r} nao e um literal booleano do PostgreSQL")
@@ -65,7 +80,7 @@ class TestRevisaoContraORegisto(unittest.TestCase):
     def test_as_linhas_do_agr_sao_as_que_o_registo_deriva(self) -> None:
         da_revisao = {
             (consumer, tipo, int(versao), _bool(ordem))
-            for consumer, tipo, versao, _finalidade, ordem in self.linhas
+            for consumer, tipo, versao, _finalidade, ordem in [*self.linhas, *linhas_da_referencia()]
             if consumer.startswith(subscricoes.PREFIXO_DO_CONSUMIDOR)
         }
         do_registo = {(c.nome, c.tipo, c.versao, c.exige_ordem) for c in self.tabela}
@@ -113,7 +128,7 @@ class TestRevisaoContraORegisto(unittest.TestCase):
         do_registo.add(("agr_vendedor", "order.created", 1, False))
         da_revisao = {
             (consumer, tipo, int(versao), _bool(ordem))
-            for consumer, tipo, versao, _finalidade, ordem in self.linhas
+            for consumer, tipo, versao, _finalidade, ordem in [*self.linhas, *linhas_da_referencia()]
             if consumer.startswith(subscricoes.PREFIXO_DO_CONSUMIDOR)
         }
         self.assertNotEqual(da_revisao, do_registo)
@@ -137,6 +152,33 @@ def linhas_do_chr() -> list[tuple[str, str, str, str, str]]:
         else:
             raise AssertionError(f"{ficheiro.name} nao tem a constante LINHAS")
     return linhas
+
+
+class TestRevisaoDaReferencia(unittest.TestCase):
+    """A revisao do KAM-284: duas linhas do `agr_vendedor`, nenhuma da `0052`."""
+
+    def test_sao_as_duas_do_vendedor_e_a_de_pagamento_exige_ordem(self) -> None:
+        self.assertEqual(
+            sorted(linhas_da_referencia()),
+            [
+                ("agr_vendedor", "order.paid", "1", "transacao", "false"),
+                ("agr_vendedor", "payment.reference_issued", "1", "transacao", "true"),
+            ],
+        )
+        for _consumer, tipo, _versao, _finalidade, ordem in linhas_da_referencia():
+            self.assertEqual(_bool(ordem), subscricoes.e_de_pagamento(tipo), tipo)
+
+    def test_a_finalidade_esta_nas_do_contrato(self) -> None:
+        for _consumer, tipo, _versao, finalidade, _ordem in linhas_da_referencia():
+            with self.subTest(tipo=tipo):
+                exemplo = json.loads(
+                    (RAIZ / "contratos" / "eventos" / tipo / "exemplo.json").read_text(encoding="utf-8")
+                )
+                self.assertIn(finalidade, exemplo["finalidades"])
+
+    def test_nenhuma_chave_repete_uma_da_0052(self) -> None:
+        da_0052 = {(c, t) for c, t, *_ in linhas_da_revisao()}
+        self.assertFalse(da_0052 & {(c, t) for c, t, *_ in linhas_da_referencia()})
 
 
 class TestRevisaoDoChrContraORegisto(unittest.TestCase):

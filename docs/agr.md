@@ -1098,6 +1098,12 @@ e o Plus Code da loja (`get_store_info`), a referência de uma encomenda
 (`get_order_status`) e a referência de pagamento que o §14 manda repetir no modo
 determinístico.
 
+**Desde o KAM-284 há um sexto bloco, `referencia_pagamento`**, que escreve a
+entidade e a referência de uma cobrança a partir de dois *facts* lidos no COM; a
+camada 2 só aceita cada número na linha do seu rótulo. Serve o aviso da
+referência por evento (`eventos/handlers.py`). O modo determinístico do §14 ainda
+não o usa, e a morada e a referência de uma encomenda continuam sem bloco.
+
 A proibição de dígitos num `text` **é** a regra que impede prosa numérica
 (ADR-007) e não se desliga. Em Fase 0 sai o que não tem dígitos — o nome e a zona
 da loja, a palavra do estado da encomenda — e o resto fica calado: mutilar o valor
@@ -2274,3 +2280,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.26 | 2026-11-21 | KAM-121 | §1: o `POST /internal/screening` admite a `classificacao_de_conteudo`, a finalidade dos temas e das legendas do módulo `social`. |
 | 1.27 | 2026-11-24 | KAM-250 | §5 (a tabela das guardas do ADR-002): o egresso do AGR deixa de ser `destinos: []` — lê as chaves virtuais do LiteLLM do projecto Doppler delas, pelo `proxy-saida`, por decisão do fundador de 2026-11-24 (`adr/ADR-L002-injeccao-de-segredos.md` §7, *proposta*). |
 | 1.28 | 2026-11-30 | KAM-264 | §5: de `tools/`, a imagem do AGR traz o `kamba_yaml.py`, que o gateway de LLM lê no arranque com os dois ficheiros de `llm/`. |
+| 1.29 | 2026-12-02 | KAM-284 | O sexto bloco do *renderer*, `referencia_pagamento`, na secção dos blocos: serve o aviso da referência por evento; o modo determinístico ainda não o usa |

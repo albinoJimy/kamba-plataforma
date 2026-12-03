@@ -4994,8 +4994,61 @@ MUTACOES = [
      "                pass",
      AGR_UNIT),
     ('cit: o numero solto passa a aceitar-se', AG_VAL_VER,
-     "                if numero.valor is None or numero.valor not in policy.allowed_literals:",
-     "                if False:",
+     "                if numero.valor is None or (",
+     "                if False and (",
+     AGR_UNIT),
+    # KAM-284: a linha mudou com o vinculo da entidade e da referencia, e a
+    # mutacao com ela. O que se mede e o mesmo.
+    ('cit: a entidade e a referencia deixam de se vincular ao rotulo', AG_VAL_VER,
+     '        if not inicio.startswith(f"{rotulo.lower()}:"):\n            continue',
+     "        if False:\n            continue",
+     AGR_UNIT),
+    # Sem o rotulo, a entidade e a referencia trocadas de linha passavam a
+    # camada 2: o numero certo no sitio errado.
+    ('cit: a referencia passa a sair sem grupos de tres', AG_VAL_REND,
+     '        mostrado = valor if kind == "payment_entity" else referencia_display(valor)',
+     "        mostrado = valor",
+     AGR_UNIT),
+    ('eventos_agr: a referencia deixa de esperar pela encomenda', AG_EVT_CONSUMO,
+     "            if handlers.referencia_adiada(envelope, encomenda):",
+     "            if False:",
+     AGR_UNIT),
+    # O COM e o AGR leem o mesmo evento em filas independentes: sem isto, a
+    # referencia de uma encomenda que o COM ainda nao passou a
+    # `aguarda_pagamento` saia na mesma.
+    ('eventos_agr: a referencia de uma encomenda ja paga sai na mesma', AG_EVT_HANDLERS,
+     "        encomenda.estado != ESTADO_A_PAGAR\n        or encomenda.cobranca is None",
+     "        encomenda.cobranca is None",
+     AGR_UNIT),
+    ('eventos_agr: a referencia de outra tentativa sai na mesma', AG_EVT_HANDLERS,
+     "        or not e_a_cobranca_do_evento(envelope, encomenda)\n",
+     "",
+     AGR_UNIT),
+    # Um evento da tentativa anterior re-entregue tarde mandava a referencia da
+    # nova, e o evento da nova mandava-a outra vez: dois avisos.
+    ('eventos_agr: a referencia de prazo passado sai na mesma', AG_EVT_HANDLERS,
+     "        or not _ainda_paga(encomenda.cobranca, encomenda.lido_em)\n",
+     "",
+     AGR_UNIT),
+    ('eventos_agr: o pendente de confirmacao volta a adiar a referencia', AG_EVT_HANDLERS,
+     'ESTADOS_ANTES_DE_PAGAR: Final = ("criada", "expirada")',
+     'ESTADOS_ANTES_DE_PAGAR: Final = ("criada", "pendente_confirmacao")',
+     AGR_UNIT),
+    ('eventos_agr: o contacto que falha volta a subir do entregar', AG_EVT_CONSUMO,
+     "            except Exception:\n                return await self._falhou(consumidor, envelope, entrega)\n        thread_id",
+     "            except ZeroDivisionError:\n                return await self._falhou(consumidor, envelope, entrega)\n        thread_id",
+     AGR_UNIT),
+    ('eventos_agr: o template volta a levar o ponto do tipo', AG_EVT_HANDLERS,
+     '    return tipo.replace(".", "_")',
+     "    return tipo",
+     AGR_UNIT),
+    ('eventos_agr: a referencia deixa de passar a camada 2', AG_EVT_HANDLERS,
+     "    if not validar(texto, facts).ok:",
+     "    if False:",
+     AGR_UNIT),
+    ('eventos_agr: a referencia passa a ler-se do payload', AG_EVT_CONSUMO,
+     "            contact_id = encomenda.contact_id",
+     "            contact_id = handlers.contacto_do_evento(envelope, self._contactos)",
      AGR_UNIT),
     # O `outro` e o saco *fail-closed* do extractor: sem esta regra, tudo o que
     # ele nao reconhece passa — e e exactamente o que ele nao reconhece que
@@ -9729,6 +9782,9 @@ MODULOS_DO_AGR_UNIT = (
     # As seis ultimas entraram depois da revisao adversarial, que as encontrou
     # vivas contra a primeira versao desta bateria.
     "test_grafos",
+    # KAM-284, pela mesma razao de sempre: sem esta linha as mutacoes da
+    # referencia e do aviso de paga sobreviviam com a suite verde.
+    "test_referencia_ao_cliente",
 )
 
 

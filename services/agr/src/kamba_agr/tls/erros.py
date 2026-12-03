@@ -133,7 +133,24 @@ VIOLACOES: Final = (ENTITLEMENT_DENIED, TOOL_NOT_ALLOWED, TENANT_MISMATCH)
 #: **O `count` e o sexto** (KAM-119): uma contagem do catalogo do dono
 #: (rascunhos, publicados, bloqueados), que o `get_catalog_status` devolve como
 #: *fact* pelo criterio 9 do bloco. Nao e dinheiro nem stock, e nao tem `sku`.
-KINDS: Final = ("price", "stock", "total", "datetime", "quote_price", "count")
+#:
+#: **O `payment_entity` e o `payment_reference` sao o setimo e o oitavo**
+#: (KAM-284, forma 7A do KAM-277): a entidade da conta e a referencia de uma
+#: cobranca emitida, lidas no COM. O `value` e a cadeia de digitos tal como a
+#: base a guarda — a entidade com o zero a esquerda —, e o `fact_id` e o `id` da
+#: cobranca. Nao e dinheiro: o valor da mesma cobranca e um `total`. So os
+#: produz a leitura do `eventos/encomenda.py`, e so o bloco
+#: `referencia_pagamento` do *renderer* os escreve.
+KINDS: Final = (
+    "price",
+    "stock",
+    "total",
+    "datetime",
+    "quote_price",
+    "count",
+    "payment_entity",
+    "payment_reference",
+)
 
 
 class CodigoDesconhecidoError(ValueError):

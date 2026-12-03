@@ -1417,10 +1417,11 @@ async function lerPorContacto(
 
 // ------------------------------------------------------ a API interna do COM
 //
-// As dezassete superficies da API interna do COM: as quinze rotas
+// As dezoito superficies da API interna do COM: as dezasseis rotas
 // `POST /internal/*` (sete do KAM-178, as duas do painel do dono do KAM-099, as
 // duas leituras do KAM-190, o `screen` do KAM-222, as duas do Catalogo AI do
-// KAM-119 e o contacto da encomenda do KAM-206), o `GET /metrics` e o
+// KAM-119, o contacto da encomenda do KAM-206 e a referencia de pagamento do
+// KAM-284), o `GET /metrics` e o
 // `ALL /internal/*` da app construida **sem** a API montada.
 //
 // ## A propriedade que este grupo mede, e a que ele **nao** mede
@@ -1464,10 +1465,11 @@ async function lerPorContacto(
 // `nota`.
 
 /**
- * As quinze rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
+ * As dezasseis rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
  * KAM-178, as duas do painel do KAM-099, as duas leituras do KAM-190, o
  * `screen` do KAM-222, as duas do Catalogo AI do KAM-119 (o rascunho e a
- * publicacao) e o contacto da encomenda do KAM-206.
+ * publicacao), o contacto da encomenda do KAM-206 e a referencia de pagamento
+ * da encomenda do KAM-284.
  */
 const ROTAS_DO_COM = [
   "/internal/offer-view",
@@ -1485,9 +1487,10 @@ const ROTAS_DO_COM = [
   "/internal/upsert-product-draft",
   "/internal/publish-product",
   "/internal/order-contact",
+  "/internal/order-payment-reference",
 ] as const;
 
-/** O `item` enumerado de uma das quinze. Copiado do caso, nao derivado dele. */
+/** O `item` enumerado de uma das dezasseis. Copiado do caso, nao derivado dele. */
 function itemDoCom(rota: string): string {
   return `rota:com:api/interna:apiInterna:POST:${rota}`;
 }
@@ -1732,6 +1735,21 @@ function operacoesDeEnsaioDoCom(
     // campo que a resposta leva; o real nunca devolve o telefone em claro.
     async contactoDaEncomenda(ctx: unknown) {
       return servir("contactoDaEncomenda", ctx, valorDeA({ orderId: ORDER_DE_A, telefoneMascarado: canarioDeA }));
+    },
+    // KAM-284: a referencia de pagamento. O canario de A vai na referencia da
+    // cobranca, que e o campo que o AGR cita ao cliente.
+    async referenciaDaEncomenda(ctx: unknown) {
+      return servir(
+        "referenciaDaEncomenda",
+        ctx,
+        valorDeA({
+          orderId: ORDER_DE_A,
+          estado: "aguarda_pagamento",
+          contactId: ORDER_DE_A,
+          cobranca: { chargeId: ORDER_DE_A, entidade: "99999", referencia: canarioDeA, valorMinor: "100", currency: "AOA", validaAte: "2026-12-03T13:30:00.000Z" },
+          lidoEm: "2026-12-02T10:00:00.000Z",
+        }),
+      );
     },
     async alterarOferta(ctx: unknown) {
       return servir(

@@ -437,9 +437,9 @@ class TestCriterioBOsDoisEventosDePagamento(_ComConsumidorDasDuas):
         DLQ — e o teste falhava a dizer «o consumo cruzado nao funciona» quando
         o que nao funcionava era o ensaio. Medido ao escrever esta bateria.
         """
-        from test_eventos import envelope_cru
+        from test_eventos import envelope_do_pagamento
 
-        bruto = envelope_cru(tipo=tipo)
+        bruto = envelope_do_pagamento(tipo=tipo)
         if tipo == "payment.manual_confirmed":
             bruto["payload"] = {
                 chave: valor
@@ -453,8 +453,10 @@ class TestCriterioBOsDoisEventosDePagamento(_ComConsumidorDasDuas):
 
         Ate ao KAM-184 a vertical Servicos dava `sem_accao` aqui, com o credor
         nomeado. Com a accao escrita os dois desfechos sao `aplicado` e o que os
-        distingue e o efeito: o Vendedor fala com o cliente, os Servicos
-        confirmam a marcacao com sinal.
+        distingue e o efeito: o Vendedor avisa o dono, os Servicos confirmam a
+        marcacao com sinal. **O Vendedor falava tambem com o cliente ate ao
+        KAM-284**, que passou o aviso de paga ao `order.paid` (uma vez por
+        encomenda): nenhuma mensagem ao cliente sai do pagamento.
         """
         from test_eventos import MARCACAO, corpo
 
@@ -466,7 +468,8 @@ class TestCriterioBOsDoisEventosDePagamento(_ComConsumidorDasDuas):
                     sorted(desfecho.por_consumidor),
                     [("agr_servicos", "aplicado"), ("agr_vendedor", "aplicado")],
                 )
-                self.assertEqual(len(self.outbound.chamadas), 1)
+                self.assertEqual(len(self.outbound.chamadas), 0)
+                self.assertEqual(len(self.hnd.chamadas), 1)
                 self.assertEqual(self.agenda.estado_de(MARCACAO), "confirmada")
 
     def test_os_dois_tipos_estao_subscritos_pelas_duas_verticais(self) -> None:
@@ -481,9 +484,9 @@ class TestCriterioBOsDoisEventosDePagamento(_ComConsumidorDasDuas):
         Duas linhas e nao uma: o `consumer` e por vertical (dicionario §3.33), e
         e isso que torna verdadeira a contagem «1 linha por vertical».
         """
-        from test_eventos import corpo
+        from test_eventos import corpo, envelope_do_pagamento
 
-        self.entregar(corpo())
+        self.entregar(corpo(envelope_do_pagamento()))
         self.assertEqual(
             {consumidor for consumidor, _ in self.servidor.consumidos},
             {"agr_vendedor", "agr_servicos"},
@@ -495,12 +498,13 @@ class TestCriterioBOsDoisEventosDePagamento(_ComConsumidorDasDuas):
         Cinco e nao duas, porque e o numero que a linha do DoD escreve — e «>= 5
         execucoes» com duas nao esta cumprido.
         """
-        from test_eventos import corpo
+        from test_eventos import corpo, envelope_do_pagamento
 
-        desfechos = [self.entregar(corpo()) for _ in range(5)]
+        desfechos = [self.entregar(corpo(envelope_do_pagamento())) for _ in range(5)]
 
         self.assertEqual(len(self.servidor.consumidos), 2, "uma linha por vertical")
-        self.assertEqual(len(self.outbound.chamadas), 1, "uma mensagem ao cliente")
+        # Zero desde o KAM-284: o aviso de paga ao cliente sai do `order.paid`.
+        self.assertEqual(len(self.outbound.chamadas), 0, "nenhuma mensagem ao cliente")
         self.assertEqual(len(self.hnd.chamadas), 1, "um aviso ao dono")
         self.assertEqual(len(self.agenda.pedidos), 1, "uma confirmacao de marcacao")
         # A primeira entrega aplica; as quatro seguintes dizem `duplicado`.

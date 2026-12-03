@@ -1,9 +1,10 @@
 """Os consumidores EVT — o que um consumidor de A ve do que e de B.
 
 Criterio 2 do KAM-066 nomeia os «consumidores EVT» entre as quatro superficies
-enumeradas, e a enumeracao encontra oito: um por `{tipo, versao}` de cada
-vertical, com `consumer = "agr_" + id` (KAM-038, criterio 1). Cada um precisa
-de caso, e este modulo escreve-o.
+enumeradas, e a enumeracao encontrava oito: um por `{tipo, versao}` de cada
+vertical, com `consumer = "agr_" + id` (KAM-038, criterio 1). Sao dez desde o
+KAM-284, que da ao Vendedor a referencia emitida e a encomenda paga. Cada um
+precisa de caso, e este modulo escreve-o.
 
 ## Qual e a propriedade de isolamento de um consumidor
 
@@ -47,12 +48,14 @@ from __future__ import annotations
 
 from ..casos import registar_caso
 
-#: Os oito consumidores que a enumeracao encontra. Literais de proposito.
+#: Os dez consumidores que a enumeracao encontra. Literais de proposito.
 CONSUMIDORES = (
     "consumidor:agr_vendedor:payment.confirmed@1",
     "consumidor:agr_vendedor:payment.manual_confirmed@1",
     "consumidor:agr_vendedor:order.expired@1",
     "consumidor:agr_vendedor:stock.low@1",
+    "consumidor:agr_vendedor:payment.reference_issued@1",
+    "consumidor:agr_vendedor:order.paid@1",
     "consumidor:agr_servicos:booking.created@1",
     "consumidor:agr_servicos:booking.reminder_due@1",
     "consumidor:agr_servicos:payment.confirmed@1",

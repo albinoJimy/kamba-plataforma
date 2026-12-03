@@ -203,7 +203,8 @@ class TestMoeda(unittest.TestCase):
         KAM-031 (divida 105), e este teste existe para que a afirmacao nao se
         leia como mais forte do que e.
         """
-        self.assertEqual(KINDS, ("price", "stock", "total", "datetime", "quote_price", "count"))
+        # Os dois de pagamento do KAM-284 sao identificadores, e nao moeda.
+        self.assertEqual(KINDS, ("price", "stock", "total", "datetime", "quote_price", "count", "payment_entity", "payment_reference"))
         self.assertNotIn("currency", KINDS)
         self.assertNotIn("discount", KINDS)
 
@@ -603,8 +604,12 @@ class TestModosDePreco(_ComCatalogo):
 
 # --------------------------------------------------------------- o renderer
 class TestRenderer(_ComCatalogo):
-    def test_os_cinco_blocos(self) -> None:
-        self.assertEqual(render.BLOCOS, ("text", "item", "total", "buttons", "datetime"))
+    def test_os_seis_blocos(self) -> None:
+        # O sexto, `referencia_pagamento`, e do KAM-284 (opcao 1A, fundador, 2026-12-02).
+        self.assertEqual(
+            render.BLOCOS,
+            ("text", "item", "total", "buttons", "datetime", "referencia_pagamento"),
+        )
 
     def test_rende_os_cinco(self) -> None:
         out = render.renderizar(

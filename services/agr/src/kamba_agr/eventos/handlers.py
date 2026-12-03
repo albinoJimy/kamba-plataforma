@@ -46,6 +46,15 @@ encomenda, que o AGR nao tem, e um valor citado errado numa confirmacao de
 pagamento e pior do que um valor omitido. O cliente que quiser o detalhe
 pergunta, e ai ha turno, grafo, *facts* e validador.
 
+**A excepcao e uma, e nao e prosa: a referencia de pagamento** (KAM-284, forma
+7A do KAM-277). O cliente nao paga sem a entidade, a referencia, o valor e o
+prazo, e por isso eles **tem** de ir na mensagem. Nao vem do *payload* nem de
+texto escrito aqui: leem-se na cobranca, no COM (`encomenda.py`), entram como
+*facts* com o `id` da cobranca, e o texto sai do *renderer* da camada 1
+(`validador/render.py`, bloco `referencia_pagamento`) e passa a camada 2 antes
+de sair. Um numero que nao bata com os *facts* nao sai: a entrega levanta e segue
+a escada ate a DLQ. Continua a nao haver modelo no caminho.
+
 ## O `contact_id` nao esta em cinco dos seis contratos, e isso e um achado
 
 Os Detalhes Tecnicos do bloco dizem «os *payloads* trazem `contact_id`, nunca
@@ -113,11 +122,14 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from typing import Final, Protocol
+from typing import TYPE_CHECKING, Final, Protocol
 
 from ..registo.esquema import DESTINATARIO_CLIENTE, DESTINATARIO_DONO, DESTINATARIOS
 from .envelope import Envelope
 from .notificacao import Notificacao
+
+if TYPE_CHECKING:  # o `encomenda.py` importa este modulo
+    from .encomenda import Cobranca, LeituraDaEncomenda
 
 
 class SubscricaoDeVertical(Protocol):
@@ -151,12 +163,16 @@ class ContactoPorResolver(RuntimeError):
 class PortaDeContacto(Protocol):
     """`(agregado.tipo, agregado.id) -> contact_id`. Credores: KAM-041, KAM-047.
 
+    **Recebe o `tenant_id`** (KAM-284): o `order` resolve-se no COM, e a API
+    interna dele exige o tenant no cabecalho. Vem do envelope validado, nunca do
+    *payload*.
+
     **Nao devolve telefone.** O `contact_id` e a referencia a uma pessoa que o
     ADR-010 admite, e a resolucao dele para um numero e do Outbound («a
     resolucao de destinatario e do Outbound», Detalhes Tecnicos do bloco).
     """
 
-    def contacto_de(self, agregado_tipo: str, agregado_id: str) -> str: ...
+    def contacto_de(self, agregado_tipo: str, agregado_id: str, *, tenant_id: str) -> str: ...
 
 
 class ContactoPorLigar:
@@ -169,7 +185,7 @@ class ContactoPorLigar:
 
     __slots__ = ()
 
-    def contacto_de(self, agregado_tipo: str, agregado_id: str) -> str:
+    def contacto_de(self, agregado_tipo: str, agregado_id: str, *, tenant_id: str) -> str:
         raise ContactoPorResolver(f"contacto_por_resolver_{agregado_tipo}")
 
 
@@ -276,11 +292,12 @@ class AccoesDoEvento:
 #: dois `registry/*.yaml` escreve «cordial, directo, portugues de Angola; sem
 #: emojis em excesso». Num mapa e nao em `if`s porque o que distingue as
 #: entradas e so o texto, e um `if` por par convidava a por logica entre eles.
+#:
+#: **O aviso de paga e do `order.paid`** (KAM-284), e saiu dos dois pagamentos:
+#: o `payment.confirmed` sai tambem num pagamento em duplicado (revisao `0051`),
+#: e o `order.paid` sai uma so vez por encomenda. O texto e o que ja era.
 TEXTOS: Final[Mapping[tuple[str, str], str]] = {
-    ("vendedor", "payment.confirmed"): (
-        "O seu pagamento foi confirmado. Vamos preparar o seu pedido."
-    ),
-    ("vendedor", "payment.manual_confirmed"): (
+    ("vendedor", "order.paid"): (
         "O seu pagamento foi confirmado. Vamos preparar o seu pedido."
     ),
     ("vendedor", "order.expired"): (
@@ -444,7 +461,11 @@ def exigir_handlers(subscricoes: Iterable[SubscricaoDeVertical]) -> None:
             if not tem_credor and not tem_accao:
                 sem_handler.append(par)
             continue
-        if DESTINATARIO_CLIENTE in subscricao.notifica and par not in AO_CLIENTE:
+        if (
+            DESTINATARIO_CLIENTE in subscricao.notifica
+            and par not in AO_CLIENTE
+            and not e_de_referencia(subscricao.tipo)
+        ):
             sem_texto.append(par)
     problemas: list[str] = []
     if sem_handler:
@@ -566,7 +587,9 @@ def contacto_do_evento(envelope: Envelope, contactos: PortaDeContacto) -> str:
     do_payload = envelope.payload.get("contact_id")
     if isinstance(do_payload, str) and do_payload:
         return do_payload
-    return contactos.contacto_de(envelope.agregado.tipo, envelope.agregado.id)
+    return contactos.contacto_de(
+        envelope.agregado.tipo, envelope.agregado.id, tenant_id=envelope.tenant_id
+    )
 
 
 def accoes_de(
@@ -575,6 +598,7 @@ def accoes_de(
     subscricao: SubscricaoDeVertical,
     contact_id: str | None,
     conversation_id: str | None,
+    encomenda: LeituraDaEncomenda | None = None,
 ) -> AccoesDoEvento:
     """O que **esta subscricao** faz com este evento, com a conversa ja lida.
 
@@ -607,6 +631,14 @@ def accoes_de(
         # notificar ninguem. Sobe, e a entrega e tentada outra vez; um
         # `AccoesDoEvento` vazio aqui dizia que o cliente foi avisado.
         raise ContactoPorResolver("conversa_nao_encontrada")
+    if e_de_referencia(envelope.tipo):
+        return _accoes_da_referencia(
+            envelope,
+            encomenda,
+            contact_id=contact_id,
+            conversation_id=conversation_id,
+            dono_por=dono_por,
+        )
     return AccoesDoEvento(
         cliente=Notificacao(
             contact_id=contact_id,
@@ -616,8 +648,199 @@ def accoes_de(
             # nome Meta de um *template* e por *tenant* (`message_templates`,
             # `PRIMARY KEY (tenant_id, name, lang)`, §3.14) e quem o resolve e
             # o Outbound com o catalogo do KAM-024. Escrever aqui nomes de
-            # *template* era inventar canon de outro ticket.
-            template=envelope.tipo,
+            # *template* era inventar canon de outro ticket. **Com o ponto
+            # trocado por `_`** (KAM-284): a resposta do AGR recusa um nome fora
+            # da forma da Meta (`saida.FORMA_DO_TEMPLATE`), e com a janela
+            # fechada a notificacao rebentava na escada ate a DLQ.
+            template=template_do_evento(envelope.tipo),
+        ),
+        dono_por=dono_por,
+    )
+
+
+# ---------------------------------------------------- a referencia (KAM-284)
+
+#: Os tipos cujo texto ao cliente sai do *renderer* com os numeros da cobranca,
+#: e nao do `TEXTOS`. Lista fechada, sem vertical: a referencia e a mesma em
+#: qualquer vertical que a subscreva.
+TIPOS_DA_REFERENCIA: Final = ("payment.reference_issued",)
+
+#: O estado em que a referencia se manda: a encomenda ja transitou no COM.
+ESTADO_A_PAGAR: Final = "aguarda_pagamento"
+
+#: Os estados de onde o **mesmo** `payment.reference_issued` leva a encomenda a
+#: `aguarda_pagamento` (`docs/tecnica/03` §6.2): `criada` com a primeira
+#: referencia, e `expirada` com a referencia de uma tentativa nova. Uma
+#: referencia que chega com a encomenda num deles e com a cobranca **deste**
+#: evento ainda emitida **adia**: o COM e o AGR leem o evento em filas
+#: independentes, e o COM pode ainda nao ter transitado. Qualquer outro estado
+#: (paga, pendente de confirmacao do dono, cancelada…) e uma referencia que ja
+#: nao se manda. O `pendente_confirmacao` **nao** esta aqui: vem depois de
+#: `aguarda_pagamento` (o dono a declarar que recebeu), e adiar nele era um
+#: alarme falso ao fim da escada. Achado da revisao adversarial.
+ESTADOS_ANTES_DE_PAGAR: Final = ("criada", "expirada")
+
+#: As linhas fixas da mensagem. Sem numeros e sem acentos, como os do `TEXTOS`:
+#: os numeros vem dos *facts*. Texto aprovado pelo fundador a 2026-12-02 (opcao 1A,
+#: sem acentos): muda-se so com outra decisao dele.
+TEXTO_DE_ABERTURA: Final = (
+    "Para pagar o seu pedido, use Pagamentos por Referencia no Multicaixa Express ou num ATM."
+)
+TEXTO_DO_PRAZO: Final = "Pode pagar ate:"
+
+
+class ReferenciaRecusada(RuntimeError):
+    """A mensagem da referencia nao passou o *renderer* ou a camada 2.
+
+    **Sobe, e a entrega segue a escada ate a DLQ**: um numero que nao bate com a
+    cobranca nao sai, e o alarme e o certo — um cliente sem referencia nao paga.
+    O motivo e de lista fechada e nunca leva os numeros.
+    """
+
+
+def template_do_evento(tipo: str) -> str:
+    """O nome do *template* de um tipo: o proprio tipo, com `_` no lugar do ponto.
+
+    `order.paid` -> `order_paid`. Nao e um nome inventado: e o tipo, na forma que
+    a Meta aceita (`saida.FORMA_DO_TEMPLATE`). Quem o resolve contra o catalogo
+    aprovado continua a ser o Outbound (KAM-024).
+    """
+    return tipo.replace(".", "_")
+
+
+def e_de_referencia(tipo: str) -> bool:
+    """O texto deste tipo sai do *renderer*? (KAM-284.)"""
+    return tipo in TIPOS_DA_REFERENCIA
+
+
+def e_a_cobranca_do_evento(envelope: Envelope, encomenda: LeituraDaEncomenda) -> bool:
+    """A cobranca lida e a que o evento anunciou? Pela referencia do *payload*.
+
+    **A referencia do *payload* serve de correlador e nunca se cita**: o numero
+    que sai e o da leitura. Sem isto, um evento da tentativa 1 re-entregue
+    depois de a tentativa 2 estar emitida mandava a referencia 2 — e o evento da
+    tentativa 2 mandava-a outra vez, com outra chave. Achado da revisao
+    adversarial.
+    """
+    cobranca = encomenda.cobranca
+    return cobranca is not None and cobranca.referencia == envelope.payload.get("referencia")
+
+
+def referencia_adiada(envelope: Envelope, encomenda: LeituraDaEncomenda) -> bool:
+    """O COM ainda nao transitou a encomenda por causa **deste** evento: espera-se."""
+    return encomenda.estado in ESTADOS_ANTES_DE_PAGAR and e_a_cobranca_do_evento(envelope, encomenda)
+
+
+def _instante(iso: str):
+    import datetime
+
+    return datetime.datetime.fromisoformat(iso.strip().replace("Z", "+00:00"))
+
+
+def _ainda_paga(cobranca: Cobranca, lido_em: str) -> bool:
+    """O prazo da cobranca ainda nao passou, no relogio **da base** (o `lido_em`).
+
+    Com a expiracao automatica fora da primeira onda (KAM-277, 9A), nada passa a
+    cobranca a `expirada`: um reprocessamento da DLQ dias depois mandava «pode
+    pagar ate» uma data passada. Mede-se contra o instante da leitura, que e o
+    relogio do COM, e nao contra o deste processo. Achado da revisao adversarial.
+    """
+    try:
+        return _instante(cobranca.valida_ate) > _instante(lido_em)
+    except ValueError as erro:
+        raise ReferenciaRecusada("prazo_ilegivel") from erro
+
+
+def _facts_da_cobranca(cobranca: Cobranca, lido_em: str) -> tuple:
+    """Os quatro *facts* da cobranca, todos com o `id` dela como `fact_id`."""
+    from ..tls.erros import Fact
+
+    if cobranca.entidade is None:
+        # Uma conta sem entidade: a referencia nao se paga sem ela.
+        raise ReferenciaRecusada("sem_entidade")
+    return (
+        Fact(cobranca.charge_id, "payment_entity", cobranca.entidade, lido_em),
+        Fact(cobranca.charge_id, "payment_reference", cobranca.referencia, lido_em),
+        Fact(cobranca.charge_id, "total", cobranca.valor_minor, lido_em),
+        Fact(cobranca.charge_id, "datetime", cobranca.valida_ate, lido_em),
+    )
+
+
+def texto_da_referencia(cobranca: Cobranca, lido_em: str) -> tuple[str, tuple[str, ...]]:
+    """O texto da referencia e os parametros do *template*, dos *facts* da cobranca.
+
+    A camada 1 escreve, a camada 2 confere, e so o que passa as duas sai. Os
+    parametros sao os mesmos quatro valores, pela ordem do texto, para o
+    *template utility* que o Outbound usa com a janela fechada (KAM-024).
+    """
+    from ..validador.normalizacao import kz_display
+    from ..validador.render import (
+        BlocoInvalidoError,
+        datahora_display,
+        referencia_display,
+        renderizar,
+    )
+    from ..validador.veredicto import validar
+
+    facts = _facts_da_cobranca(cobranca, lido_em)
+    blocos = [
+        {"type": "text", "text": TEXTO_DE_ABERTURA},
+        {"type": "referencia_pagamento", "fact_id": cobranca.charge_id},
+        {"type": "total", "fact_id": cobranca.charge_id},
+        {"type": "text", "text": TEXTO_DO_PRAZO},
+        {"type": "datetime", "fact_id": cobranca.charge_id},
+    ]
+    try:
+        texto = renderizar(blocos, facts).texto
+        parametros = (
+            cobranca.entidade or "",
+            referencia_display(cobranca.referencia),
+            kz_display(cobranca.valor_minor),
+            datahora_display(cobranca.valida_ate),
+        )
+    except (BlocoInvalidoError, ValueError) as erro:
+        raise ReferenciaRecusada("bloco_invalido") from erro
+    if not validar(texto, facts).ok:
+        raise ReferenciaRecusada("numero_sem_fact")
+    return texto, parametros
+
+
+def _accoes_da_referencia(
+    envelope: Envelope,
+    encomenda: LeituraDaEncomenda | None,
+    *,
+    contact_id: str,
+    conversation_id: str,
+    dono_por: str | None,
+) -> AccoesDoEvento:
+    """A referencia ao cliente, com os numeros da cobranca lida no COM.
+
+    **Sem leitura levanta**: chegar aqui sem ela e um chamador que nao passou pelo
+    consumo, e mandar a referencia sem a cobranca era mandar os numeros do
+    *payload*, que e o que a forma 7A recusa. **Sem cobranca emitida, ou com a
+    encomenda fora de `aguarda_pagamento`, nao se manda nada**: a referencia ja
+    nao paga esta encomenda (paga, expirada, outra tentativa). O consumo adia
+    antes de chegar aqui quando a encomenda ainda nao transitou. **Tambem nao se
+    manda** a referencia que nao e a deste evento (outra tentativa) nem a de prazo
+    ja passado.
+    """
+    if encomenda is None:
+        raise ContactoPorResolver("referencia_sem_leitura")
+    if (
+        encomenda.estado != ESTADO_A_PAGAR
+        or encomenda.cobranca is None
+        or not e_a_cobranca_do_evento(envelope, encomenda)
+        or not _ainda_paga(encomenda.cobranca, encomenda.lido_em)
+    ):
+        return AccoesDoEvento(cliente=None, dono_por=dono_por)
+    texto, parametros = texto_da_referencia(encomenda.cobranca, encomenda.lido_em)
+    return AccoesDoEvento(
+        cliente=Notificacao(
+            contact_id=contact_id,
+            conversation_id=conversation_id,
+            texto=texto,
+            template=template_do_evento(envelope.tipo),
+            parametros=parametros,
         ),
         dono_por=dono_por,
     )
