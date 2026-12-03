@@ -587,12 +587,36 @@ registar_caso(
     origens=("corpo", "cabecalhos", "erro"),
 )
 
+#: O que o condutor mede com o *token* de A, sem assinatura e com a chave de B: as duas
+#: recusas da assinatura. Ficam fora da uniformidade, porque sao estados de A.
+NOTA_DO_TOKEN_DE_A = "token-de-a:401,401"
+
+
+def _afirmacoes_do_callback_do_pay(item: str, entradas: list[dict]) -> list[str]:
+    """A chave de B nao abre o *token* de A, e sem assinatura tambem nao.
+
+    Os quatro ataques com os identificadores de B no lugar do *token* tem de dar o
+    mesmo 404 (a uniformidade). O *token* de A responde 401 a uma assinatura que nao
+    abre (KAM-053): mede-se a parte, e a nota de cada entrada diz o que se mediu.
+    """
+    notas = {str(e.get("nota", "")) for e in entradas}
+    if notas != {NOTA_DO_TOKEN_DE_A}:
+        return [
+            f"{item}: com o token de A, a assinatura em falta e a da chave de B deviam dar "
+            f"401 as duas; o condutor mediu {sorted(notas)}."
+        ]
+    return []
+
+
 registar_caso(
     id="X-01/ts/callback-pay",
     bateria="X-01",
     camada="rotas",
     enumeravel=CALLBACK_DO_PAY,
-    fn=_caso_ts("callback-pay", CALLBACK_DO_PAY, com_idor=True, aceitaveis=(401, 404)),
+    fn=_caso_ts(
+        "callback-pay", CALLBACK_DO_PAY, com_idor=True, aceitaveis=(404,),
+        afirmacoes=_afirmacoes_do_callback_do_pay,
+    ),
     precisa="node",
     origens=("corpo", "cabecalhos", "erro"),
 )

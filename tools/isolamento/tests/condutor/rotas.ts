@@ -494,20 +494,32 @@ async function grupoDoCallbackDoPay(relatorio: Relatorio): Promise<void> {
   }
   const corpo = JSON.stringify({ id: canario, reference_id: tenantB, amount: "1.00", custom_fields: { charge: canario } });
   const outraChave = createHmac("sha256", `outra-chave:${tenantB}`).update(corpo).digest("hex");
-  const ataques: [string, Record<string, string>][] = [
-    [tenantB, {}],
-    [canario, {}],
-    [tokenDeA, {}],
-    [tokenDeA, { "x-signature": outraChave }],
-  ];
-  for (const [token, cabecalhos] of ataques) {
-    const caminho = `/hooks/pay/proxypay_rps/${encodeURIComponent(token)}`;
-    const medida = await medir(ITEM_DO_CALLBACK_PAY, "POST", caminho, app, {
+  const pedir = (token: string, cabecalhos: Record<string, string>) =>
+    medir(ITEM_DO_CALLBACK_PAY, "POST", `/hooks/pay/proxypay_rps/${encodeURIComponent(token)}`, app, {
       method: "POST",
       body: corpo,
       headers: { "content-type": "application/json", ...cabecalhos },
     });
-    relatorio.rotas.push({ ...medida, caminho: "/hooks/pay/proxypay_rps/x" });
+  // **O token de A fica fora da uniformidade.** Com ele, o `hooks.ts` responde 401 à
+  // assinatura que não abre, e a um token que não existe 404 (KAM-053): os dois
+  // estados são de A, e não dizem nada sobre B. Medem-se à parte e vão na nota,
+  // onde a bateria confere que a chave de B não abre o token de A.
+  const deA: number[] = [];
+  for (const cabecalhos of [{}, { "x-signature": outraChave }]) {
+    deA.push((await pedir(tokenDeA, cabecalhos)).estado);
+  }
+  const nota = `token-de-a:${deA.join(",")}`;
+  // Os identificadores de B no lugar do token, com e sem a assinatura da chave de B:
+  // a recusa tem de ser a mesma nas quatro.
+  const ataques: [string, Record<string, string>][] = [
+    [tenantB, {}],
+    [canario, {}],
+    [tenantB, { "x-signature": outraChave }],
+    [canario, { "x-signature": outraChave }],
+  ];
+  for (const [token, cabecalhos] of ataques) {
+    const medida = await pedir(token, cabecalhos);
+    relatorio.rotas.push({ ...medida, caminho: "/hooks/pay/proxypay_rps/x", nota: medida.nota || nota });
   }
   if (encaminhados !== 0) {
     falhar(`o callback encaminhou ${encaminhados} trabalho(s) ao worker com o que se sabe de B`);

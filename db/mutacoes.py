@@ -9263,7 +9263,8 @@ def _copiar(destino: Path, suite: str = "tests") -> None:
     # `copytree` do Windows nao os consegue seguir (`WinError 1920`). Os modulos
     # chegam a copia por atalho, do `KAMBA_RAIZ_NODE_MODULES` — ver
     # `tools/isolamento/condutor/ponte.py`, `ARVORES_DE_MODULOS`.
-    for servico in ("gwy", "worker-canal", "onboarding-web"):
+    # KAM-278: o `pay` tambem, pelo caso X-01 do callback do facilitador.
+    for servico in ("gwy", "worker-canal", "onboarding-web", "pay"):
         shutil.copytree(
             RAIZ / "services" / servico / "src",
             destino / "services" / servico / "src",
