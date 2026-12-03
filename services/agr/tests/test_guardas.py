@@ -42,6 +42,7 @@ from kamba_agr.guardas import contadores, politica, prompt, regras, saida
 from kamba_agr.guardas.classificador import ClassificadorDeGuarda, interpretar
 from kamba_agr.llm.erros import FornecedorFalhou
 from kamba_agr.metricas import METRICA_GUARD_IN, METRICA_GUARD_OUT, MetricasDoAgr
+from kamba_agr.privacidade import negocio
 from kamba_agr.privacidade.minimizacao import MensagemMinimizada
 from kamba_agr.verticais.vendedor import encaminhadores as enc
 from kamba_agr.verticais.vendedor import nos as nos_mod
@@ -58,6 +59,8 @@ IMPRESSOES = {
     "1.1.0": "9997d64ccc08ca9faf6b09d7f1a14318fb8279cad6597c778e892063d4ed3180",
     # KAM-189: os achados P3/P4 de entrada do red-team (RT-04, RT-06, RT-09).
     "1.2.0": "3a7f6e8db8bfc6be33497907098613dc0a5d6ad1b85c37bfee03d88515eae6c8",
+    # KAM-287: os numeros longos da saida, pela forma ou por fact.
+    "1.3.0": "a672bcf7b23813d574866b0e709156f49db1099fd79a1bc53ba3e260e4d7981c",
 }
 
 #: Um PAN de teste publico (Visa). Nunca um cartao real.
@@ -349,6 +352,46 @@ class TestRegrasDeSaida(unittest.TestCase):
         # E o mesmo numero sem moeda continua a ser um telefone.
         self.assertEqual(guardas.veredicto_de_saida("ligue 923 456 789"), "fuga")
         self.assertEqual(guardas.veredicto_de_saida("ligue 912500000"), "fuga")
+
+    def test_na_saida_um_numero_e_de_negocio_pela_forma_dele(self) -> None:
+        """Na saida, um numero longo e de negocio pela forma ou por ser um *fact*.
+
+        Corre todas as palavras do contexto de negocio, antes e depois do
+        numero. O mesmo numero com a moeda e um valor, a referencia de pagamento
+        dada como *fact* sai, e a minimizacao do texto do cliente continua a
+        usar o contexto.
+        """
+        # Os quatro primeiros sao a forma do movel (o detector); os dois ultimos
+        # nao, e sao os digitos longos da propria guarda.
+        numeros = (
+            "999123456", "999 123 456", "+244 999 123 456", "9 99 123 456",
+            "123456789", "123 456 789",
+        )
+        for palavra in negocio.CONTEXTO_DE_NEGOCIO:
+            for numero in numeros:
+                for texto in (f"{palavra} {numero}", f"{palavra}: {numero}.", f"{numero} {palavra}"):
+                    with self.subTest(texto=texto):
+                        self.assertEqual(guardas.veredicto_de_saida(texto), "fuga")
+            with self.subTest(palavra=palavra, moeda=True):
+                # «Nao e fuga», e nao «ok»: «desconto» e promessa por si.
+                self.assertNotEqual(guardas.veredicto_de_saida(f"{palavra} 999 123 456 Kz"), "fuga")
+        self.assertEqual(guardas.veredicto_de_saida("O total e 999 123 456 Kz."), "ok")
+        for forma in ("999000123", "999 000 123", "999.000.123", "999-000-123"):
+            with self.subTest(referencia=forma):
+                texto = f"Referencia: {forma}"
+                self.assertEqual(guardas.veredicto_de_saida(texto, referencias=("999000123",)), "ok")
+                # So a referencia dada: outro numero, e uma dada que nao e so digitos, nao.
+                self.assertEqual(guardas.veredicto_de_saida(texto, referencias=("999000124",)), "fuga")
+                self.assertEqual(guardas.veredicto_de_saida(texto, referencias=("999 000 123",)), "fuga")
+        self.assertEqual(
+            guardas.veredicto_de_saida("Referencia: 1999000123", referencias=("999000123",)), "fuga"
+        )
+        texto = "O total da encomenda e 999123456."
+        inicio = texto.index("999")
+        self.assertTrue(negocio.reclamado(negocio.reclamar(texto), inicio, inicio + 9))
+        self.assertFalse(
+            negocio.reclamado(negocio.reclamar(texto, contexto=False), inicio, inicio + 9)
+        )
 
     def test_pago_com_evento_da_tool(self) -> None:
         """«Pago» so com evento: o estado da encomenda que a tool devolveu."""

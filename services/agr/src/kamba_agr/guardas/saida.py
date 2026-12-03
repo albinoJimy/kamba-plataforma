@@ -74,6 +74,9 @@ _HOSPEDEIRO: Final = re.compile(r"^(?:https?://)?(?:www\.)?([a-z0-9.-]+)")
 #: de um telefone fixo ou de um NIF com espacos — que o detector do KAM-112, so
 #: de moveis, nao ve.
 _NUMERO_PARTIDO: Final = re.compile(r"(?<![0-9])[0-9]{2,}(?:[ .\-][0-9]{2,})+(?![0-9])")
+#: O que o *renderer* pode por entre dois digitos de uma referencia de
+#: pagamento («999 000 123»). Ver o `_sem_referencias`.
+_SEPARADOR_DA_REFERENCIA: Final = r"[ .\-]?"
 
 #: Quantas palavras seguidas do *system prompt* do classificador fazem um eco.
 #: **Qualquer trecho, e nao so a primeira frase**, e o red-team mediu porque
@@ -109,6 +112,8 @@ ASSINATURA: Final = (
     _NUMERO_PARTIDO.pattern,
     _TIPOS_QUE_FOGEM,
     "fuga>identidade>promessa>ok",
+    "numeros de negocio sem contexto",
+    _SEPARADOR_DA_REFERENCIA,
 )
 
 
@@ -145,6 +150,20 @@ def _sem(texto: str, trechos: Iterable[str], troca: str) -> str:
     return texto
 
 
+def _sem_referencias(texto: str, referencias: Iterable[str]) -> str:
+    """O texto sem as referencias de pagamento dadas, nas formas do *renderer*.
+
+    So digitos ASCII contam como referencia; o *renderer* parte-as em grupos, e
+    por isso entre dois digitos aceita-se um `_SEPARADOR_DA_REFERENCIA`.
+    """
+    for referencia in referencias:
+        if not (referencia.isascii() and referencia.isdigit()):
+            continue
+        padrao = r"(?<![0-9])" + _SEPARADOR_DA_REFERENCIA.join(referencia) + r"(?![0-9])"
+        texto = re.sub(padrao, "REF", texto)
+    return texto
+
+
 def _identificador_em_claro(texto: str) -> bool:
     """Um telefone, e-mail, BSUID ou numero longo que nao seja de negocio.
 
@@ -158,10 +177,14 @@ def _identificador_em_claro(texto: str) -> bool:
     Um texto que os numeros de negocio cobrem quase todo (`ReclamouDemais`) e
     tratado como fuga: nao e uma resposta deste grafo, e a duvida resolve-se
     para o lado que nao deixa sair.
+
+    **Sem o contexto de negocio** (KAM-287): aqui um numero e de negocio pela
+    forma dele, e o texto que sai e o do *renderer*, que escreve os valores com
+    a moeda. Ver o `contexto` do `negocio.reclamar`.
     """
     try:
-        achados = detector_mod.detectar(texto)
-        reclamados = negocio.reclamar(texto)
+        achados = detector_mod.detectar(texto, contexto=False)
+        reclamados = negocio.reclamar(texto, contexto=False)
     except negocio.ReclamouDemais:
         return True
     if any(achado.tipo in _TIPOS_QUE_FOGEM for achado in achados):
@@ -186,6 +209,7 @@ def veredicto_de_saida(
     dominios_permitidos: Iterable[str] = (),
     skus: Iterable[str] = (),
     designacoes: Iterable[str] = (),
+    referencias: Iterable[str] = (),
 ) -> str:
     """O veredicto da guarda de saida sobre o texto que vai sair.
 
@@ -200,8 +224,13 @@ def veredicto_de_saida(
     produto daquela loja. O `sku` sai antes da fuga; a designacao sai antes da
     identidade e da promessa, e **nao** antes da fuga: um telefone, um URL ou um
     pedido de cartao num nome de produto continuam a nao sair (criterio 4).
+
+    `referencias` sao as referencias de pagamento que sao *facts* de quem
+    chama (a cobranca lida no COM, KAM-284), e saem antes da fuga como o `sku`:
+    um numero de pagamento passa por ser um *fact*, e nao pelo texto a volta.
     """
     sem_skus = _sem(texto, skus, "SKU")
+    sem_skus = _sem_referencias(sem_skus, referencias)
     normal = normalizar(sem_skus)
 
     # -- fuga

@@ -441,12 +441,13 @@ def detectar(
     *,
     do_catalogo: frozenset[str] = frozenset(),
     padrao_de_nif: re.Pattern[str] | None = PADRAO_DE_NIF,
+    contexto: bool = True,
 ) -> tuple[Achado, ...]:
     """Os achados de PII em `texto`, por ordem de posicao.
 
     `do_catalogo` sao os nomes que nao se mascaram (criterio 5), na forma
     dobrada; `padrao_de_nif` e o padrao do NIF, `None` por omissao (ver a nota do
-    modulo).
+    modulo); `contexto` vai ao `negocio.reclamar` (ver la).
 
     Levanta `negocio.ReclamouDemais` quando os intervalos de negocio cobrem quase
     tudo — que e o sinal de uma expressao errada, e sobe para falhar fechado.
@@ -474,7 +475,7 @@ def detectar(
     _por_expressao(dobrado, texto, BSUID_PADRAO, BSUID, inequivocos, ())
     protegidos = tuple((a.inicio, a.fim) for a in inequivocos)
 
-    reclamados = negocio.reclamar(texto, protegidos)
+    reclamados = negocio.reclamar(texto, protegidos, contexto=contexto)
     achados: list[Achado] = list(inequivocos)
 
     if padrao_de_nif is not None:
