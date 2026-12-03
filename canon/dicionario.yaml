@@ -10312,8 +10312,6 @@ entradas:
       - "ROTAS"
     nomes_nota:
       - "order"
-      - "payment"
-      - "reference"
       - "contact"
       - "upsert"
       - "product"
@@ -15356,7 +15354,6 @@ entradas:
       - "OperacoesDoCom"
       - "actor.kind"
       - "agente"
-      - "payment.reference_issued"
       - "kamba_app"
       - "emitida"
       - "payment_charges_activa_uq"
