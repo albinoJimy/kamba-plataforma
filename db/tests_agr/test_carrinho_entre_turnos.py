@@ -200,3 +200,27 @@ class TestOCarrinhoEntreTurnos(idem._ComIdempotencia):
             final = self.turno(botao=botao)
         self.assertIn("STALE_CONFIRMATION", final["avisos"])
         self.assertEncomendas(0)
+
+    def test_o_botao_velho_nao_fecha_o_carrinho_novo(self) -> None:
+        """KAM-290: propor, propor outro, tocar no velho e no novo da **uma**, a do novo.
+
+        Com o *checkpointer* verdadeiro: o `stage` e o `cart` que a recusa deixa
+        sao os que a base guarda, e o turno do botao novo le-os num processo novo.
+        """
+        velho = self.propor()
+        novo = self.propor("quero comprar 3 unidades da camisa azul")
+        self.assertNotEqual(novo, velho)
+
+        recusa = self.turno(botao=velho)
+        self.assertIn("STALE_CONFIRMATION", recusa["avisos"])
+        self.assertEqual(recusa["stage"], "awaiting_confirm")
+        self.assertEqual(f"confirm:{recusa['cart']['cart_id']}", novo)
+        self.assertIn(novo, self.saida.enviadas[-1][1])
+        self.assertEncomendas(0)
+
+        final = self.turno(botao=novo)
+        self.assertEqual(final["stage"], "awaiting_payment")
+        self.assertEncomendas(1)
+        # E o segundo toque no novo continua barrado.
+        self.assertIn("STALE_CONFIRMATION", self.turno(botao=novo)["avisos"])
+        self.assertEncomendas(1)

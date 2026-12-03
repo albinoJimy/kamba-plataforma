@@ -41,12 +41,14 @@ class ComDoCarrinho(test_com.ComDeEnsaio):
         super().__init__()
         self.preco_minor = 1_250_000
         self.perder_a_resposta = False
+        #: KAM-290. O segredo do HMAC do `cart_id`; mudar e a rotacao do anel.
+        self.segredo = "s1"
 
     def transporte(self, url, cabecalhos, corpo, timeout) -> RespostaDoCom:
-        resposta = super().transporte(url, cabecalhos, corpo, timeout)
+        resposta = self._transporte_base(url, cabecalhos, corpo, timeout)
         if url.endswith("/internal/propose-cart") and resposta.estado == 200:
             valor = resposta.corpo["valor"]
-            cru = f"{corpo['contact_id']}:{corpo['draft_id']}:{corpo['draft_version']}"
+            cru = f"{self.segredo}:{corpo['contact_id']}:{corpo['draft_id']}:{corpo['draft_version']}"
             valor["cart_id"] = hashlib.sha256(cru.encode()).hexdigest()[:26].upper()
             valor["total_minor"] = str(
                 sum(self.preco_minor * int(linha["qty"]) for linha in corpo["linhas"])
@@ -54,6 +56,20 @@ class ComDoCarrinho(test_com.ComDeEnsaio):
         if url.endswith("/internal/create-order") and self.perder_a_resposta:
             return RespostaDoCom(503, {"tipo": "erro", "erro": "UPSTREAM_DOWN"})
         return resposta
+
+    def _transporte_base(self, url, cabecalhos, corpo, timeout) -> RespostaDoCom:
+        """KAM-290. O `createOrder` mede o total confirmado contra o preco de agora.
+
+        E o passo do §6.3 que devolve `PRICE_CHANGED`; o `ComDeEnsaio` nao o
+        tem. Mede-se **antes** de gravar a encomenda, como no COM.
+        """
+        if url.endswith("/internal/create-order") and "total_esperado_minor" in corpo:
+            agora = sum(self.preco_minor * int(linha["qty"]) for linha in corpo["linhas"])
+            if str(corpo["total_esperado_minor"]) != str(agora):
+                rota = url[url.index("/internal/") :]
+                self.pedidos.append({"rota": rota, "corpo": dict(corpo)})
+                return RespostaDoCom(409, {"tipo": "erro", "erro": "PRICE_CHANGED"})
+        return super().transporte(url, cabecalhos, corpo, timeout)
 
     def contar(self, rota: str) -> int:
         return len([p for p in self.pedidos if p["rota"] == f"/internal/{rota}"])
@@ -407,6 +423,253 @@ class TestOQueSeReiniciaPorTurno(ComConversa):
             with self.subTest(atravessa=campo):
                 self.assertNotIn(campo, entrada)
                 self.assertEqual(a_entrada[campo], sujo[campo])
+
+
+class ComAMensagem(ComConversa):
+    """KAM-290. O que a ultima mensagem enviada diz, e que botoes leva."""
+
+    def ultima(self) -> tuple[str, list[str]]:
+        texto, _chave, botoes = self.conversa.saida.enviadas[-1]
+        return texto, [b for b in botoes if b.startswith("confirm:")]
+
+    def assertMostraOCarrinho(self, final: dict[str, Any], aviso: str) -> str:
+        """A frase que promete o carrinho, o total e **um** botao: o do carrinho do estado."""
+        texto, botoes = self.ultima()
+        self.assertIn(nos_mod.FRASE_COM_O_CARRINHO[aviso], texto)
+        self.assertIn("Total", texto)
+        self.assertEqual(botoes, [f"confirm:{final['cart']['cart_id']}"])
+        self.assertEqual(final["stage"], "awaiting_confirm")
+        self.assertTrue(final["draft"]["ok"], final["draft"])
+        # O total e um *fact* **deste** turno, e o do carrinho.
+        totais = [f for f in final["facts"] if f.kind == "total"]
+        self.assertEqual([f.fact_id for f in totais], [final["cart"]["total_fact_id"]])
+        return botoes[0]
+
+    def assertNaoPromete(self, aviso: str) -> None:
+        texto, botoes = self.ultima()
+        self.assertIn(nos_mod.FRASE_DO_AVISO[aviso], texto)
+        self.assertNotIn(nos_mod.FRASE_COM_O_CARRINHO[aviso], texto)
+        self.assertNotIn("Total", texto)
+        self.assertEqual(botoes, [])
+
+
+class TestOBotaoVelhoNaoFechaONovo(ComAMensagem):
+    """KAM-290, criterios 1, 3 e 4: o botao velho e recusado, e o carrinho a espera fica."""
+
+    def _velho_e_novo(self) -> tuple[str, str]:
+        velho = self.conversa.propor()
+        novo = self.conversa.propor("quero comprar 3 unidades da camisa azul")
+        self.assertNotEqual(velho, novo)
+        return velho, novo
+
+    def test_o_velho_e_depois_o_novo_cria_uma_a_do_novo(self) -> None:
+        velho, novo = self._velho_e_novo()
+        self.assertRecusado(self.conversa.turno(botao=velho))
+        final = self.conversa.turno(botao=novo)
+
+        self.assertNotIn("STALE_CONFIRMATION", final["avisos"])
+        self.assertEqual(final["stage"], "awaiting_payment")
+        criacoes = [p for p in self.com.pedidos if p["rota"] == "/internal/create-order"]
+        self.assertEqual([c["corpo"]["linhas"][0]["qty"] for c in criacoes], [3])
+        self.assertEqual(len(self.com.encomendas), 1)
+
+    def test_a_recusa_mostra_o_carrinho_a_espera_revalidado_no_com(self) -> None:
+        _velho, novo = self._velho_e_novo()
+        propostas = self.com.contar("propose-cart")
+        final = self.conversa.turno(botao=_velho)
+
+        self.assertRecusado(final)
+        # Revalidado no COM: uma proposta neste turno, e ao mesmo preco o mesmo botao.
+        self.assertEqual(self.com.contar("propose-cart"), propostas + 1)
+        self.assertEqual(self.assertMostraOCarrinho(final, "STALE_CONFIRMATION"), novo)
+
+    def test_se_o_preco_mudou_a_recusa_mostra_o_valor_novo_com_outro_botao(self) -> None:
+        velho, novo = self._velho_e_novo()
+        self.com.preco_minor += 100_000
+        final = self.conversa.turno(botao=velho)
+        mostrado = self.assertMostraOCarrinho(final, "STALE_CONFIRMATION")
+
+        self.assertNotEqual(mostrado, novo)
+        # E diz que o preco mudou, com a frase que o mostra.
+        self.assertIn("PRICE_CHANGED", final["avisos"])
+        self.assertIn(nos_mod.FRASE_COM_O_CARRINHO["PRICE_CHANGED"], self.ultima()[0])
+        self.assertIn("Total: 40 500 Kz", self.ultima()[0])
+        # O botao da proposta de antes ja nao confirma ao preco de agora.
+        self.assertRecusado(self.conversa.turno(botao=novo))
+        self.conversa.turno(botao=mostrado)
+        criacoes = [p for p in self.com.pedidos if p["rota"] == "/internal/create-order"]
+        self.assertEqual([c["corpo"]["total_esperado_minor"] for c in criacoes], ["4050000"])
+        self.assertEqual(len(self.com.encomendas), 1)
+
+    def test_depois_da_rotacao_do_segredo_o_botao_novo_continua(self) -> None:
+        """O COM deriva o `cart_id` por HMAC, e a rotacao do anel muda-o.
+
+        A mesma proposta, depois da rotacao, da outro `cart_id`; o botao que o
+        cliente tem e o de antes, e o COM aceita-o pelo `cartIdValido`.
+        """
+        velho, novo = self._velho_e_novo()
+        self.com.segredo = "s2"
+        final = self.conversa.turno(botao=velho)
+        self.assertEqual(self.assertMostraOCarrinho(final, "STALE_CONFIRMATION"), novo)
+        self.conversa.turno(botao=novo)
+        self.assertEqual(len(self.com.encomendas), 1)
+
+    def test_dois_toques_no_novo_depois_do_velho_dao_uma(self) -> None:
+        velho, novo = self._velho_e_novo()
+        self.conversa.turno(botao=velho)
+        self.conversa.turno(botao=novo)
+        final = self.conversa.turno(botao=novo)
+
+        self.assertRecusado(final, encomendas=1)
+        self.assertEqual(final["stage"], "browsing")
+        self.assertNaoPromete("STALE_CONFIRMATION")
+
+    def test_o_velho_depois_da_encomenda_do_novo_nao_cria_outra(self) -> None:
+        velho, novo = self._velho_e_novo()
+        self.conversa.turno(botao=novo)
+        self.assertRecusado(self.conversa.turno(botao=velho), encomendas=1)
+        self.assertRecusado(self.conversa.turno(botao=novo), encomendas=1)
+        self.assertNaoPromete("STALE_CONFIRMATION")
+
+    def test_o_job_repetido_depois_do_velho_da_uma(self) -> None:
+        velho, novo = self._velho_e_novo()
+        self.conversa.turno(botao=velho)
+        entrada = TestUmaEncomendaPorConfirmacao._confirmar_com_o_envio_a_falhar(self, novo)
+        final = asyncio.run(self.conversa.grafo.ainvoke(entrada, self.conversa.config))
+
+        self.assertNotIn("STALE_CONFIRMATION", final["avisos"])
+        self.assertEqual(len(self.com.encomendas), 1)
+        self.assertRecusado(self.conversa.turno(botao=novo), encomendas=1)
+
+    def test_sem_carrinho_valido_a_frase_nao_promete(self) -> None:
+        """Vencido, gasto, cancelado: a recusa nao mostra nem promete carrinho."""
+        casos = {
+            "vencido": lambda b: self.conversa.relogio.avancar(nos_mod.TTL_DO_CARRINHO_S),
+            "gasto": lambda b: self.conversa.turno(botao=b),
+            "cancelado": lambda b: self.conversa.turno(botao="cancelar"),
+        }
+        for nome, tornar_velho in casos.items():
+            with self.subTest(caso=nome):
+                self.setUp()
+                botao = self.conversa.propor()
+                tornar_velho(botao)
+                propostas = self.com.contar("propose-cart")
+                final = self.conversa.turno(botao=botao)
+
+                self.assertIn("STALE_CONFIRMATION", final["avisos"])
+                self.assertEqual(final["stage"], "browsing")
+                self.assertEqual(self.com.contar("propose-cart"), propostas)
+                self.assertNaoPromete("STALE_CONFIRMATION")
+
+    def test_a_proposta_que_falha_na_recusa_nao_promete_e_o_novo_continua(self) -> None:
+        velho, novo = self._velho_e_novo()
+        self.com.avarias["/internal/propose-cart"] = [(409, "OUT_OF_STOCK")]
+        final = self.conversa.turno(botao=velho)
+
+        self.assertRecusado(final)
+        self.assertIn("OUT_OF_STOCK", final["avisos"])
+        self.assertEqual(final["stage"], "awaiting_confirm")
+        self.assertNaoPromete("STALE_CONFIRMATION")
+        self.conversa.turno(botao=novo)
+        self.assertEqual(len(self.com.encomendas), 1)
+
+
+class TestOPrecoQueMudouNaConfirmacao(ComAMensagem):
+    """KAM-290, criterio 5: o valor novo, de um *fact* do COM, e um botao que o cita."""
+
+    def _o_preco_muda_e_toca(self) -> tuple[str, dict[str, Any]]:
+        antigo = self.conversa.propor()
+        self.com.preco_minor += 100_000
+        return antigo, self.conversa.turno(botao=antigo)
+
+    def test_responde_com_o_valor_novo_e_o_botao(self) -> None:
+        antigo, final = self._o_preco_muda_e_toca()
+
+        self.assertIn("PRICE_CHANGED", final["avisos"])
+        self.assertEqual(len(self.com.encomendas), 0)
+        novo = self.assertMostraOCarrinho(final, "PRICE_CHANGED")
+        self.assertNotEqual(novo, antigo)
+        self.assertEqual(final["cart"]["total_minor"], 1_350_000)
+        self.assertIn("Total: 13 500 Kz", self.ultima()[0])
+
+    def test_o_botao_antigo_nao_confirma_ao_preco_novo(self) -> None:
+        antigo, _final = self._o_preco_muda_e_toca()
+        final = self.conversa.turno(botao=antigo)
+
+        self.assertRecusado(final)
+        self.assertEqual(self.com.contar("create-order"), 1)  # so o do PRICE_CHANGED
+        # E o carrinho ao preco novo continua a espera, mostrado outra vez.
+        self.assertMostraOCarrinho(final, "STALE_CONFIRMATION")
+
+    def assertRecusado(self, final: dict[str, Any], encomendas: int = 0) -> None:
+        # Aqui o `create-order` do `PRICE_CHANGED` conta como chamada sem encomenda.
+        self.assertIn("STALE_CONFIRMATION", final["avisos"])
+        self.assertEqual(len(self.com.encomendas), encomendas)
+
+    def test_o_botao_novo_cria_uma_ao_preco_novo(self) -> None:
+        _antigo, final = self._o_preco_muda_e_toca()
+        novo = f"confirm:{final['cart']['cart_id']}"
+        self.conversa.turno(botao=novo)
+        self.conversa.turno(botao=novo)
+
+        self.assertEqual(len(self.com.encomendas), 1)
+        aceites = [
+            p["corpo"]["total_esperado_minor"]
+            for p in self.com.pedidos
+            if p["rota"] == "/internal/create-order"
+        ]
+        self.assertEqual(aceites, ["1250000", "1350000"])
+
+    def test_ao_mesmo_preco_a_recusa_nao_diz_que_mudou(self) -> None:
+        velho = self.conversa.propor()
+        self.conversa.propor("quero comprar 3 unidades da camisa azul")
+        final = self.conversa.turno(botao=velho)
+        self.assertNotIn("PRICE_CHANGED", final["avisos"])
+
+    def test_a_criacao_incerta_nao_ganha_botao_novo(self) -> None:
+        """A encomenda nasceu no COM e o AGR nao o soube; depois o preco muda.
+
+        O COM mede o preco antes do recibo da intencao, e devolve `PRICE_CHANGED`
+        em vez da encomenda que ja existe. Um botao novo criava a segunda.
+        """
+        botao = self.conversa.propor()
+        self.com.perder_a_resposta = True
+        perdido = self.conversa.turno(botao=botao)
+        self.com.perder_a_resposta = False
+        self.assertEqual(len(self.com.encomendas), 1)
+        self.assertTrue(perdido["cart"]["criacao_incerta"])
+
+        self.com.preco_minor += 100_000
+        propostas = self.com.contar("propose-cart")
+        final = self.conversa.turno(botao=botao)
+        for tocar in [b for b in self.ultima()[1]]:
+            self.conversa.turno(botao=tocar)
+
+        self.assertEqual(self.com.contar("propose-cart"), propostas)
+        self.assertEqual(len(self.com.encomendas), 1)
+        if "PRICE_CHANGED" in final["avisos"]:
+            self.assertNaoPromete("PRICE_CHANGED")
+
+    def test_um_upstream_na_proposta_vai_a_handoff_com_o_motivo(self) -> None:
+        antigo = self.conversa.propor()
+        self.com.preco_minor += 100_000
+        self.com.avarias["/internal/propose-cart"] = [(503, "UPSTREAM_DOWN")] * 2
+        final = self.conversa.turno(botao=antigo)
+
+        self.assertIn("UPSTREAM_DOWN", final["avisos"])
+        self.assertEqual(final["handoff_motivo"], nos_mod.MOTIVO_UPSTREAM)
+        self.assertEqual(len(self.com.encomendas), 0)
+
+    def test_sem_proposta_a_frase_nao_promete(self) -> None:
+        antigo = self.conversa.propor()
+        self.com.preco_minor += 100_000
+        self.com.avarias["/internal/propose-cart"] = [(409, "OUT_OF_STOCK")]
+        final = self.conversa.turno(botao=antigo)
+
+        self.assertIn("PRICE_CHANGED", final["avisos"])
+        self.assertIn("OUT_OF_STOCK", final["avisos"])
+        self.assertEqual(len(self.com.encomendas), 0)
+        self.assertNaoPromete("PRICE_CHANGED")
 
 
 if __name__ == "__main__":
