@@ -235,8 +235,8 @@ MUTACOES: tuple[tuple[str, str, str, str], ...] = (
     # KAM-256).
     # **E 111 -> 112 com o KAM-290** (224 medidos, na arvore integrada com o
     # KAM-287).
-    # **E 112 -> 113 com o KAM-286** (226 medidos, na arvore integrada com o
-    # KAM-290 e o KAM-285).
+    # **E 112 -> 113 com o KAM-286** (226 medidos, na arvore da `main` com o
+    # KAM-290 e o KAM-285 fundidos).
     #
     # **Desde o KAM-258 ha um ensaio que o compara**, e o «NAO APLICOU» deixa
     # de depender de alguem correr esta varredura: o `tests/test_mutacao.py`,
