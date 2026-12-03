@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Core de Comércio |
-| Versão | 1.37 |
+| Versão | 1.38 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -3380,15 +3380,15 @@ Que, em `staging`, uma encomenda confirmada pelo cliente chegue a `paga` pelo ca
 
 ### Critérios de Aceitação
 
-- [ ] **A forma decidida cita-se** no bloco, com a data, antes do código. Sem ela, os critérios seguintes ficam por marcar.
-- [ ] **A reserva é parte do caminho:** uma encomenda confirmada reserva; sem stock suficiente a encomenda segue o que a decisão disser, e nunca chega a `paga` sem reserva. O ensaio cobre stock suficiente, insuficiente e duas encomendas a concorrer pela última unidade.
-- [ ] **Os escritores do `stock_quantidade` são os que a decisão do KAM-277 nomear**, numa lista fechada, e cada um com o seu privilégio. A concessão que faltar pede vaga de migração. Uma oferta `garantido` sem quantidade continua a não se reservar, e o ensaio prova-o.
-- [ ] **O disponível desce exactamente uma vez por encomenda paga**, medido na base, com a repetição de cada evento e com duas encomendas a concorrer.
+- [x] **A forma decidida cita-se** no bloco, com a data, antes do código. Sem ela, os critérios seguintes ficam por marcar.
+- [x] **A reserva é parte do caminho:** uma encomenda confirmada reserva; sem stock suficiente a encomenda segue o que a decisão disser, e nunca chega a `paga` sem reserva. O ensaio cobre stock suficiente, insuficiente e duas encomendas a concorrer pela última unidade.
+- [x] **Os escritores do `stock_quantidade` são os que a decisão do KAM-277 nomear**, numa lista fechada, e cada um com o seu privilégio. A concessão que faltar pede vaga de migração. Uma oferta `garantido` sem quantidade continua a não se reservar, e o ensaio prova-o.
+- [x] **O disponível desce exactamente uma vez por encomenda paga**, medido na base, com a repetição de cada evento e com duas encomendas a concorrer.
 - [ ] **O circuito `criada → aguarda_pagamento → paga`** corre num PostgreSQL e numa fila reais, com a linha no `order_state_log` de cada passo e um só `order.paid`. Repetir cada evento não acrescenta transição, reserva nem evento.
-- [ ] **O consumidor do COM está implantado** no *compose* e no manifesto de `staging`, com a subscrição semeada por configuração de implantação. Sem a subscrição recusa arrancar.
-- [ ] **As barreiras da base mantêm-se:** corre com o papel da aplicação, sem `BYPASSRLS`, sem `UPDATE` directo ao estado e sem `INSERT` no *ledger* fora das funções.
+- [x] **O consumidor do COM está implantado** no *compose* e no manifesto de `staging`, com a subscrição semeada por configuração de implantação. Sem a subscrição recusa arrancar.
+- [x] **As barreiras da base mantêm-se:** corre com o papel da aplicação, sem `BYPASSRLS`, sem `UPDATE` directo ao estado e sem `INSERT` no *ledger* fora das funções.
 - [ ] **O evento publica-se:** o `order.paid` sai do *outbox* com o `produtor` preenchido (KAM-282).
-- [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
+- [x] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
 
 ### Detalhes Técnicos
 
@@ -3418,8 +3418,8 @@ Que, em `staging`, uma encomenda confirmada pelo cliente chegue a `paga` pelo ca
 ### Definition of Done
 
 - [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
 
 ### Handoff para Claude Code
 
@@ -3430,6 +3430,51 @@ Objectivo: uma encomenda do cliente chega a paga pelo caminho do produto, com re
 Regras: a forma é a decidida; nada contorna a base; sem contrato novo sem o fundador.
 Testes: o stock, o circuito, a repetição e o consumidor.
 ```
+
+### Decisões do fundador
+
+| Data | Autor | Pergunta | Decisão |
+|---|---|---|---|
+| 2026-12-01 | O fundador, no KAM-277 | A forma (1A, 2A, 3A, 5A, 6B, 8A, 9A) | As recomendadas; citadas nos *Detalhes Técnicos* acima, antes do código |
+| 2026-12-02 | O fundador (6B), confirmado pela coordenação antes da migração | Os privilégios e a descida da 6B | Uma função `SECURITY DEFINER` que consome as reservas e desce a quantidade e os reservados; o `kamba_app` só ganha `EXECUTE` nela, sem escrita livre da coluna; idempotente; a descida apaga a função e o que já desceu não se repõe |
+
+**Decisões técnicas reversíveis, deste ticket:** a reserva na criação fica atrás da bandeira `COM_RESERVA_NA_CRIACAO`,
+ligada só no *compose* de `staging` (fora dele ninguém declara a quantidade nem consome a reserva, e reservar
+recusava toda a oferta `garantido`); a encomenda que espera pelo dono não reserva (critério 7 do KAM-046); a cadeia
+de operação do consumidor em `staging` reusa a do consumidor do canal (`kamba_batch`, só para ler a subscrição).
+
+### Verificação dos Critérios de Aceitação
+
+Nove critérios, **sete marcados**. Medido no ramo `feature/KAM-279-reserva-na-criacao`, sobre a `publico/main` em
+`70eb0c14`. Ensaios TypeScript do COM em contentor (`node:24.21.0`): **`tests 720`, `pass 720`**, `tsc` limpo.
+Base: a suite `tests_encomendas` do *gate* 8 contra um PostgreSQL real (módulos tocados, **`OK`**), os módulos
+`test_catalogo`, `test_inventario`, `test_privilegios`, `test_migracao` e `test_modos_privilegios` de `db/tests`
+(**`Ran 82`, `OK`**) e o X-05 do *gate* 6 (**`Ran 34`, `OK`**). As quatro mutações da revisão `0094` em
+`../db/mutacoes.py`, corridas uma a uma sobre a suite: **quatro apanhadas em quatro** (o corredor do ficheiro recusa
+correr por um ensaio alheio, o `packages/core-ts/tests_bd/confianca.bd.test.ts`, que importa por especificador).
+
+| Critério | Estado | Evidência nomeada |
+|---|---|---|
+| 1 | marcado | A forma está nos *Detalhes Técnicos* (2026-12-01) e na tabela «Decisões do fundador» acima, escrita antes da migração |
+| 2 | marcado | `../services/com/src/orders/create_order.ts`: a encomenda, o `order.created` e a reserva sob o *savepoint* `com_criacao`; sem stock desfaz-se e o recibo fecha `falhada`. Ensaios em `../services/com/tests/orders.saga.test.ts` (suficiente, insuficiente, repetição depois de repor, duas encomendas pela última unidade) e, contra a base, `test_duas_encomendas_pela_ultima_unidade` (`../db/tests_encomendas/test_consumo_de_stock.py`, pelo `SQL_RESERVAR` do módulo, em paralelo) mais o `test_mil_paralelas_sobre_stock_dez_dao_dez_reservas_e_zero_acima` do KAM-045. «Nunca chega a `paga` sem reserva»: a referência sobre uma encomenda sem reserva activa vai à DLQ e não transita (`payments.referencia.test.ts`) |
+| 3 | marcado | Os escritores por `UPDATE`, lista fechada no dicionário §3.46 (emenda 1.154): o comando da loja (`kamba_batch`), a semente de dev (`kamba_batch`) e a função da `0094` (só desce). `test_a_aplicacao_nao_escreve_a_quantidade_directamente` (`42501`) e `test_execute_so_do_kamba_app`. O `garantido` sem quantidade não se encomenda: `uma oferta garantido sem quantidade declarada não se encomenda: OUT_OF_STOCK` e o `test_um_garantido_sem_quantidade_nao_se_reserva` do KAM-045. **O limite, devolvido à coordenação:** o `INSERT` de tabela da `0028` deixa o `kamba_app` declarar a quantidade de uma oferta **nova**; nenhum código o faz |
+| 4 | marcado | `test_desce_a_quantidade_e_os_reservados_uma_vez`: (10, 3) passa a (7, 0), o disponível fica em 7, e três repetições descem zero. A repetição da criação não reserva outra vez (`repetir a mesma intenção…`), e a da referência é `duplicado` no `consumir`. As duas encomendas pela última unidade: (1, 1) depois de reservar, (0, 0) depois de pagar duas vezes |
+| 5 | **vazia**, `parcial` | Os passos estão medidos em separado: a criação com reserva, a transição `criada → aguarda_pagamento` pelo `payment.reference_issued` com a linha no registo e a causa (`payments.referencia.test.ts`, também pelo `consumir`), a `paga` e o consumo pela função contra a base. **O circuito inteiro num PostgreSQL e numa fila reais não correu**: precisa do serviço de pagamentos do KAM-278, e o ensaio corre depois de ele fundir |
+| 6 | marcado | `../infra/compose/docker-compose.staging.yml` (serviço `com-pagamentos`) e `../infra/k3s/staging/manifestos/com-pagamentos.yaml`, gerado (`python -m k3s_staging gerar --verificar` conforme). A subscrição `com_pagamentos` dos três tipos semeia-a o passo `subscricoes` do `../db/preparar_staging.py`. Sem a linha da referência recusa arrancar: `KAM-279: sem a linha da referência emitida, o arranque é recusado` (`payments.arranque.test.ts`). **Não aplicado** ainda no cluster |
+| 7 | marcado | O consumidor corre com a cadeia do `kamba_app` (`KAMBA_COM_DB_URL`). A transição passa pelo `transition` (CAS e registo); o consumo de stock só pela função, com `EXECUTE`; o *ledger* não é tocado. O `kamba_app` é recusado no `UPDATE` da `stock_quantidade` (`42501`), e a função só vê o tenant do contexto: `test_sem_contexto_recusa` (`42501`) e `test_com_o_contexto_de_outro_tenant_nao_encontra_nada` |
+| 8 | **vazia**, `parcial` | O processo dá `application_name = com:pagamentos` à ligação do consumo (KAM-282, `produtor.test.ts`), e o `order.paid` emite-se pelo `transition`. A publicação medida no *outbox* real fica com o critério 5 |
+| 9 | marcado | `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. A reserva na criação está atrás da bandeira, que o *compose* de `prod` não tem |
+
+**O `payment.failed` sem consumidor** fica como estava: a encomenda espera, só com alerta, e o guião do KAM-281 já o
+lista como não provado.
+
+### Verificação da Definition of Done
+
+| DoD | Estado | Evidência nomeada |
+|---|---|---|
+| 1 | **vazia**, `parcial` | Os critérios 5 e 8 |
+| 2 | marcado | O `scan_secrets` do *hook* de *commit* limpo; os ensaios usam UUID gerados e nenhum telefone |
+| 3 | marcado | Nenhum domínio, endereço, nó nem identificador de conta nos ficheiros novos; os nomes das cadeias de ligação são variáveis que o *deploy* já dá |
 
 ---
 
@@ -3658,4 +3703,5 @@ Independente, sobre a `cd56d21e`, só de leitura. Nenhuma ligação sem nome que
 | 1.34 | Dezembro 2026 | **KAM-282 entregue.** Verificação no bloco, com os quatro critérios e as três linhas de DoD satisfeitos: o `order.paid` e o `contact.merged` publicam-se, com o vermelho medido no *gate* 8 antes da correcção, e a varredura do *gate* 4 recusa uma ligação sem nome. O INDÍCIO do bloco passa a CONFIRMADO. | Equipa KAMBÁ |
 | 1.35 | Dezembro 2026 | **KAM-277 (EPIC-05):** o bloco do KAM-279 ganha a forma que o fundador decidiu a 2026-12-01 e o achado do `payment.failed` sem consumidor. A célula do critério 3 do **KAM-045** passa a nomear o KAM-279 como dono do consumidor (dívida 198). Nenhuma caixa muda. | Equipa KAMBÁ |
 | 1.36 | Dezembro 2026 | O `Bloqueia` do KAM-279 ganha KAM-289. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
-| 1.37 | Dezembro 2026 | **KAM-280 (EPIC-08):** as células de credor do agendamento — no KAM-045 (critério 4 e a nota da secção de verificação), no KAM-046 (critérios 5 e 7 e a caixa 1 da DoD) e no KAM-048 (caixa 1 da DoD) — passam a dizer que o agendamento de `staging` é do KAM-280 e o de `prod` do KAM-078; o prazo do dono fica agendado, e a expiração das reservas e os lembretes ficam por agendar, com a razão no inventário. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
+| 1.37 | Dezembro 2026 | **KAM-279 entregue, com dois critérios por fechar.** Verificação no bloco: sete dos nove critérios e duas das três linhas de DoD marcados; o 5 e o 8 esperam pelo ensaio de ponta a ponta com o serviço de pagamentos do KAM-278. Decisões do fundador e técnicas registadas no bloco. Número **provisório**: renumera-se na integração | Equipa KAMBÁ |
+| 1.38 | Dezembro 2026 | **KAM-280 (EPIC-08):** as células de credor do agendamento — no KAM-045 (critério 4 e a nota da secção de verificação), no KAM-046 (critérios 5 e 7 e a caixa 1 da DoD) e no KAM-048 (caixa 1 da DoD) — passam a dizer que o agendamento de `staging` é do KAM-280 e o de `prod` do KAM-078; o prazo do dono fica agendado, e a expiração das reservas e os lembretes ficam por agendar, com a razão no inventário. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |

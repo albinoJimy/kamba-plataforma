@@ -153,25 +153,22 @@ export const SQL_LER_RESERVAS = `
 `;
 
 /**
- * **O critério 5 e o 6, lado `consumida`.** Marca as reservas activas da
- * encomenda.
+ * **O critério 5 e o 6, lado `consumida`**, e desde o KAM-279 **pela função da
+ * base** `platform.stock_consumir_reservas` (revisão `0094`, 6B do KAM-277).
  *
- * O `estado = 'ativa'` no predicado é a idempotência do critério 4: a segunda
- * chamada casa zero linhas e devolve zero linhas, pelo que quem chama não
- * devolve stock duas vezes. **Não é uma convenção deste módulo** — o *trigger*
- * `stock_reserva_terminal` da `0033` recusa com `KA009` quem o tentasse forçar.
+ * A função passa a `consumida` as reservas `ativa` da encomenda e desce a
+ * `stock_quantidade` e a `stock_reservada` delas do mesmo número, na transacção
+ * de quem chama. A aplicação não tem `UPDATE` na `stock_quantidade`; tem só
+ * `EXECUTE` aqui. O `estado = 'ativa'` dentro dela é a idempotência do critério
+ * 4: a segunda chamada consome zero e desce zero.
  *
- * O `version = version + 1` satisfaz o `stock_reserva_exige_version`, que
- * levanta `KA008` se a versão não subir.
+ * O `WHERE tenant_id = $1` é o filtro do repo-base sobre as linhas devolvidas,
+ * que são `stock_reservations`: a função já só vê o tenant do contexto.
  */
 export const SQL_CONSUMIR = `
-  UPDATE platform.stock_reservations
-     SET estado = 'consumida',
-         consumida_at = now(),
-         version = version + 1,
-         atualizado_at = now()
-   WHERE tenant_id = $1 AND order_id = $2 AND estado = 'ativa'
-  RETURNING id, line_no, sku, qty, estado, expira_at, confirmada_at, version
+  SELECT id, line_no, sku, qty, estado, expira_at, confirmada_at, version
+    FROM platform.stock_consumir_reservas($2)
+   WHERE tenant_id = $1
 `;
 
 /**

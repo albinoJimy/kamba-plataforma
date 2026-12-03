@@ -105,11 +105,13 @@ class TestPodeTransitar(unittest.TestCase):
 
 
 class TestEstadoPretendido(unittest.TestCase):
-    def test_sao_os_dois_tipos_que_causam_a_transicao(self) -> None:
+    def test_sao_os_tres_tipos_que_causam_a_transicao(self) -> None:
+        """Os dois que pagam e, desde o KAM-279, a referencia emitida."""
         self.assertEqual(
             set(ESTADO_PRETENDIDO),
-            {"payment.confirmed", "payment.manual_confirmed"},
+            {"payment.confirmed", "payment.manual_confirmed", "payment.reference_issued"},
         )
+        self.assertEqual(ESTADO_PRETENDIDO["payment.reference_issued"], "aguarda_pagamento")
 
     def test_os_eventos_que_o_com_emite_depois_nao_estao_aqui(self) -> None:
         """Quem os consome esta a ser informado, nao a decidir.
@@ -218,7 +220,7 @@ class TestParidadeDoTypeScript(unittest.TestCase):
     def test_os_estados_pretendidos_sao_os_mesmos(self) -> None:
         bloco = self._bloco("ESTADO_PRETENDIDO")
         do_ts = dict(re.findall(r"'([\w.]+)': '([a-z_]+)'", bloco))
-        self.assertEqual(len(do_ts), 2, do_ts)
+        self.assertEqual(len(do_ts), 3, do_ts)
         self.assertEqual(do_ts, dict(ESTADO_PRETENDIDO))
 
 

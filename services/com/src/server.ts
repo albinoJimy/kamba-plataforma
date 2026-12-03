@@ -127,6 +127,13 @@ export const VARIAVEL_DO_AMBIENTE = "KAMBA_ENV";
  */
 export const BANDEIRA_DA_ENTREGA = "COM_DELIVERY_ENABLED";
 
+/**
+ * KAM-279: reservar o stock com a encomenda (2A e 3A do KAM-277). Só `"1"` liga,
+ * e só o *compose* de `staging` o põe: ver o `reservarNaCriacao` do
+ * `orders/create_order.ts`.
+ */
+export const BANDEIRA_DA_RESERVA = "COM_RESERVA_NA_CRIACAO";
+
 /** As bandeiras ligadas, lidas do ambiente. Vazio no Piloto. */
 function bandeirasDoAmbiente(): readonly string[] {
   return process.env[BANDEIRA_DA_ENTREGA]?.trim() === "1"
@@ -286,6 +293,7 @@ const operacoes = operacoesDoCom({
   comTenant: transaccaoDeTenant,
   anel,
   bandeiras: bandeirasDoAmbiente(),
+  reservarNaCriacao: process.env[BANDEIRA_DA_RESERVA]?.trim() === "1",
   classificador,
   contactos,
 });

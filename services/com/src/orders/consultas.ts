@@ -318,6 +318,28 @@ export const SQL_FALHAR_INTENCAO = `
   RETURNING intent_key, criado_at
 `;
 
+/**
+ * Fecha `falhada` o recibo cuja reserva não passou (KAM-279, 3A do KAM-277).
+ *
+ * Sem o `criado_at` do `SQL_FALHAR_INTENCAO`: aqui não se mede abandono, é a
+ * própria saga a dizer que acabou sem encomenda. Com ele ficava `em_curso`, e o
+ * cliente que repete esperava dois minutos pelo `UPSTREAM_TIMEOUT`.
+ */
+export const SQL_FALHAR_INTENCAO_SEM_STOCK = `
+  UPDATE platform.order_intents
+     SET estado = 'falhada'
+   WHERE tenant_id = $1 AND intent_key = $2 AND estado = 'em_curso'
+  RETURNING intent_key
+`;
+
+/**
+ * O *savepoint* da T2 do `createOrder` (KAM-279): encomenda e reserva, ou nada.
+ * O nome é outro do `com_rereserva`, que vive noutra transacção (a do consumo).
+ */
+export const SQL_ABRIR_CRIACAO = `SAVEPOINT com_criacao`;
+export const SQL_DESFAZER_CRIACAO = `ROLLBACK TO SAVEPOINT com_criacao`;
+export const SQL_FECHAR_CRIACAO = `RELEASE SAVEPOINT com_criacao`;
+
 /** Reabre um recibo `falhada`. A segunda metade do critério 5. */
 export const SQL_RETOMAR_INTENCAO = `
   UPDATE platform.order_intents

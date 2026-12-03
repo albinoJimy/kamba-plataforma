@@ -125,7 +125,9 @@ class TestOrderPaid(ComPublicador):
         # **Antes** do processo: ele recusa arrancar sem a subscricao dele.
         cls.addClassCleanup(cls._apagar_subscricao)
         cursor = cls._admin.cursor()
-        for tipo in ("payment.confirmed", "payment.manual_confirmed"):
+        # Os tres tipos que o consumidor exige desde o KAM-279: os dois que pagam
+        # e a referencia emitida (1A do KAM-277).
+        for tipo in ("payment.confirmed", "payment.manual_confirmed", "payment.reference_issued"):
             cursor.execute(
                 "INSERT INTO platform.evt_subscricoes "
                 "(consumer, tipo, versao_max, finalidade, activo, exige_ordem) "
