@@ -77,6 +77,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | KAM-285 | O reforço da borda de `prod` | fix | S | P0 | KAM-076 |
 | KAM-293 | O *compose* de `prod` dá ao `gwy` e ao `agr` o que o arranque exige, e o Chatwoot arranca | fix | M | P0 | KAM-076, KAM-260 |
 | KAM-294 | A pilha de `staging` aplicada no primeiro nó pelo comando versionado, e a saúde medida | feature | S | P1 | KAM-271, KAM-272 |
+| KAM-296 | O token do canal da loja de `staging` instalado no nó, para a loja responder | feature | M | P1 | KAM-276, KAM-294 |
 
 ---
 
@@ -4197,7 +4198,7 @@ Testes: a pilha de raiz, o ambiente exigido e as rotas.
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-270, KAM-271, KAM-272, KAM-273, KAM-266, KAM-275 |
-| Bloqueia | KAM-278, KAM-281 |
+| Bloqueia | KAM-278, KAM-281, KAM-296 |
 | Responsável sugerido | Equipa de Canais (com Plataforma/SRE) |
 | Documentos de referência | `../db/semente_dev.py`, `../packages/core-ts/src/onboarding/cifra.ts`, `../packages/core-ts/src/resposta/credencial.ts`, `../services/gwy/src/webhook.ts`, `../infra/compose/docker-compose.staging.yml`, o bloco do KAM-266, o bloco do KAM-016 |
 
@@ -4781,7 +4782,7 @@ Testes: o ensaio com canário, os três saudáveis e o compose_prod.
 | Prioridade | P1 |
 | Estimativa | S |
 | Dependências | KAM-271, KAM-272 |
-| Bloqueia | KAM-281 |
+| Bloqueia | KAM-281, KAM-296 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `../infra/k3s/staging/`, `../tools/k3s_staging/`, `../infra/README.md`, `../docs/evidencia/KAM-272.md`, `../docs/adr/ADR-L013-ambiente-de-validacao.md` |
 
@@ -4876,6 +4877,72 @@ Lê specs/EPIC-08_Topologia_Operacao.md (blocos KAM-294, KAM-272 e KAM-271), inf
 Objectivo: a pilha inteira aplicada pelo comando versionado no primeiro nó, e a saúde medida.
 Regras: nada à mão além da instalação; nenhum endereço, domínio nem acesso no repositório; nenhum simulador.
 Testes: a aplicação duas vezes, a saúde, as saídas e a entrada.
+```
+
+---
+
+## KAM-296 — O token do canal da loja de `staging` instalado no nó, para a loja responder
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-08 — Topologia e Operação |
+| Fase | 1 |
+| Tipo | feature |
+| Prioridade | P1 |
+| Estimativa | M |
+| Dependências | KAM-276, KAM-294 |
+| Bloqueia | — |
+| Responsável sugerido | Equipa de Canais (com Plataforma/SRE) |
+| Documentos de referência | `../db/loja_staging.py`, `../tools/k3s_staging/`, `../docs/evidencia/KAM-276.md`, `../docs/evidencia/KAM-294.md`, `../packages/core-ts/src/resposta/credencial.ts`, `../packages/core-ts/src/onboarding/cifra.ts`, o bloco do KAM-276, o bloco do KAM-294 |
+
+### Contexto
+
+A loja de `staging` do KAM-276 **recebe** no GWY — o webhook está ligado à app da Meta do fundador, com o número de teste, e a subscrição da app ao WABA foi feita — mas **não responde** pela Graph API. O token do canal (`meta_client_token/STAGING`, na variável `KAMBA_SECRET_META_CLIENT_TOKEN__STAGING`) é um criptograma cifrado com a KEK, e **não tem via de instalação** depois do KAM-294.
+
+O KAM-276 deixou-o escrito no «O que fica» (`../docs/evidencia/KAM-276.md` §9.3): a `credencial` do `db/loja_staging.py` ainda monta o ambiente do consumidor a partir dos valores desta máquina, que já não têm a KEK, e guarda o criptograma num `--env-file` que o `aplicar` deixou de ler (KAM-294). O token da Meta passa a entrar pelo comando `segredos` do nó, e **o credor é esse comando** — por atribuir até existir este ticket.
+
+No modelo do KAM-294, os segredos internos geram-se no nó e os **externos reais** ficam vazios para o operador os preencher (um Secret só, `kamba-staging-valores`, com um molde por serviço). O token do canal é um desses externos reais: a diferença é que não entra em claro — entra **cifrado com a KEK da loja**, para o consumidor o decifrar ao responder.
+
+### Objectivo
+
+Que o token do canal da loja de `staging` tenha uma via de instalação no modelo do KAM-294 — cifrado com a KEK e guardado no Secret do nó, sob `KAMBA_SECRET_META_CLIENT_TOKEN__STAGING` — e que a loja, com o token real, **responda** pela Graph API; e que a `credencial` obsoleta do `db/loja_staging.py` deixe de prometer o que já não faz.
+
+### Critérios de Aceitação
+
+- [ ] **Via de instalação do token do canal no nó**, no modelo do KAM-294: o operador dá o token real do canal, ele é **cifrado com a KEK da loja** e guardado como criptograma sob `KAMBA_SECRET_META_CLIENT_TOKEN__STAGING` no Secret `kamba-staging-valores`, sem passar por ficheiro versionado nem pela memória do `kubectl` local. O comando, o código de saída e a cabeça do repositório ficam registados.
+- [ ] **O `segredos`/`aplicar` não o sobrescreve:** o token do canal é um externo real (classificado como os outros externos do KAM-294), fica vazio até o operador o dar, e uma segunda corrida do `segredos` não o apaga nem o regenera. Medido como no KAM-294 (§3.1).
+- [ ] **A loja responde:** com o token real instalado, uma resposta de saída da loja de `staging` chega à Graph API da Meta, medida com o token redigido. (Espera pelo token real do canal; marca-se `parcial` enquanto ele não existir, como o critério 2 do KAM-294.)
+- [ ] **A `credencial` obsoleta deixa de enganar:** o subcomando `credencial` do `db/loja_staging.py` é removido ou redireccionado para a via nova, e deixa de ler a KEK dos valores desta máquina e de escrever no `--env-file` que o `aplicar` já não lê. A docstring do ficheiro e o `../docs/evidencia/KAM-276.md` §9.3 passam a descrever a via real, não a prometida.
+- [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio.
+
+### Detalhes Técnicos
+
+- **Componentes:** `tools/k3s_staging/` (a classificação e a instalação dos segredos externos, no modelo do KAM-294), `db/loja_staging.py` (a `credencial` obsoleta), `docs/evidencia/KAM-276.md` §9.3 (a nota do «O que fica»). A cifra reutiliza a KEK e a forma do criptograma já existentes (`../packages/core-ts/src/onboarding/cifra.ts`, `../packages/core-ts/src/resposta/credencial.ts`); nada de esquema de cifra novo.
+- **Esquema:** nenhum.
+- **Nomes:** reutiliza `meta_client_token/STAGING` e a variável `KAMBA_SECRET_META_CLIENT_TOKEN__STAGING`, já canónicos/derivados; nenhum nome novo no dicionário.
+- **O token real do canal é do fundador**, da app da Meta dele; nunca entra no repositório nem na saída arquivada, e nenhum endereço, domínio, nome de nó, app, WABA ou número vai a ficheiro versionado.
+- **Fora do âmbito:** o número e a app da Meta (KAM-276); o guião da compra de ponta a ponta (KAM-281), que esta via desbloqueia na perna da resposta mas não implementa.
+
+### Testes Requeridos
+
+- A instalação do token cifrado no Secret do nó, e a segunda corrida que não o toca.
+- O consumidor a ler o criptograma e a responder pela Graph API (com o token real; `parcial` enquanto não existir).
+- A `credencial` removida ou redireccionada, com o teste que prova que já não lê a KEK local nem escreve o `--env-file` morto.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-296 da KAMBÁ (o token do canal da loja de staging instalado no nó).
+Lê specs/EPIC-08_Topologia_Operacao.md (blocos KAM-296, KAM-276 e KAM-294), docs/evidencia/KAM-276.md §9.3 e docs/evidencia/KAM-294.md.
+Objectivo: o token do canal cifrado com a KEK e guardado no Secret do nó, a loja a responder pela Graph API, e a credencial obsoleta do db/loja_staging.py removida ou redireccionada.
+Regras: nada à mão além da instalação; o token real é do fundador e nunca entra no repositório; nenhum endereço, domínio, app, WABA nem número versionado; nenhum simulador.
+Testes: a instalação e a segunda corrida, a resposta pela Graph API, e a credencial que deixa de ler a KEK local.
 ```
 
 ---
