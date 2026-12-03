@@ -76,6 +76,11 @@ COPY policy/alegacoes policy/alegacoes
 # `litellm.config.yaml` e do proxy.
 COPY llm/aliases.yaml llm/precos.yaml llm/
 COPY tools/kamba_yaml.py tools/kamba_yaml.py
+# O gestor das particoes mensais e o predicado da RLS que ele aplica (KAM-280,
+# decisao do fundador de 2026-12-02): o *job* diario da retencao corre nesta
+# imagem (`python -m kamba_agr.retencao_diaria`) e cria as particoes M+1 e M+2
+# com o `kamba_migrator`. So os dois ficheiros, e nao a pasta `db/`.
+COPY db/particoes.py db/rls.py db/
 # `nobody` existe na imagem base; nao se cria utilizador para nao fixar um UID
 # que a infraestrutura do KAM-075 possa querer escolher.
 USER nobody

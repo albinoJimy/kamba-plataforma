@@ -11,7 +11,7 @@ from pathlib import Path
 
 from kamba_yaml import YamlSubsetError
 
-from . import aplicar, fonte, gerar, lint, valores, yaml_estrito
+from . import aplicar, fonte, gerar, jobs, lint, valores, yaml_estrito
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -21,6 +21,7 @@ def main(argv: list[str] | None = None) -> int:
     g = comandos.add_parser("gerar", help="os manifestos, a partir do compose")
     g.add_argument("--verificar", action="store_true")
     comandos.add_parser("check", help="os manifestos versionados contra o compose")
+    comandos.add_parser("jobs", help="o inventario dos jobs, com a linha de cada ponto de entrada (KAM-280)")
     a = comandos.add_parser("aplicar", help="prepara a base e aplica a pilha num cluster")
     aplicar.argumentos(a)
     s = comandos.add_parser("segredos", help="gera no no os segredos internos de staging, sem os trazer de la")
@@ -30,6 +31,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if opcoes.comando == "aplicar":
             return aplicar.correr(raiz, opcoes)
+        if opcoes.comando == "jobs":
+            for linha in jobs.tabela(raiz):
+                print(linha)
+            return 0
         if opcoes.comando == "segredos":
             return valores.comando(raiz, opcoes)
         if opcoes.comando == "gerar":
@@ -40,7 +45,7 @@ def main(argv: list[str] | None = None) -> int:
         achados = lint.varrer(raiz)
     except (
         fonte.FormaDesconhecida, lint.FormaDesconhecida, aplicar.Recusado, yaml_estrito.YamlRecusado,
-        YamlSubsetError, OSError,
+        jobs.InventarioInvalido, YamlSubsetError, OSError,
     ) as erro:
         print(f"k3s_staging: {erro}", file=sys.stderr)
         return 2

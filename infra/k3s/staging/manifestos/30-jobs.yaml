@@ -1,0 +1,343 @@
+# GERADO por `python -m k3s_staging gerar` do infra/compose/docker-compose.staging.yml
+# (KAM-272). Nao editar a mao: o ensaio do `tools/k3s_staging` compara-o com o gerado.
+apiVersion: "v1"
+kind: "List"
+items:
+  - apiVersion: "v1"
+    kind: "ConfigMap"
+    metadata:
+      name: "prazo-do-dono-segredos"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "prazo-do-dono"
+    data:
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_SECRET_DB_APP_PASSWORD < /run/kamba/valores/KAMBA_SECRET_DB_APP_PASSWORD || :\nIFS= read -r KAMBA_SECRET_DB_BATCH_PASSWORD < /run/kamba/valores/KAMBA_SECRET_DB_BATCH_PASSWORD || :\nKAMBA_COM_DB_URL=\"postgresql://kamba_app:${KAMBA_SECRET_DB_APP_PASSWORD:?}@postgres:5432/kamba_platform\"\nKAMBA_PUBLICADOR_DB_URL=\"postgresql://kamba_batch:${KAMBA_SECRET_DB_BATCH_PASSWORD:?}@postgres:5432/kamba_platform\"\nKAMBA_COM_DB_URL=\"${KAMBA_COM_DB_URL:?}\"\nKAMBA_COM_OPS_DB_URL=\"${KAMBA_PUBLICADOR_DB_URL:?}\"\nunset KAMBA_PUBLICADOR_DB_URL KAMBA_SECRET_DB_APP_PASSWORD KAMBA_SECRET_DB_BATCH_PASSWORD\n"
+  - apiVersion: "batch/v1"
+    kind: "CronJob"
+    metadata:
+      name: "prazo-do-dono"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "prazo-do-dono"
+      annotations:
+        kamba/imagem: "services/com/Dockerfile"
+    spec:
+      schedule: "* * * * *"
+      timeZone: "Etc/UTC"
+      concurrencyPolicy: "Forbid"
+      startingDeadlineSeconds: 50
+      successfulJobsHistoryLimit: 1
+      failedJobsHistoryLimit: 3
+      jobTemplate:
+        spec:
+          backoffLimit: 0
+          activeDeadlineSeconds: 50
+          template:
+            metadata:
+              labels:
+                app.kubernetes.io/name: "prazo-do-dono"
+                kamba/rede-data: "sim"
+            spec:
+              automountServiceAccountToken: false
+              containers:
+                - name: "prazo-do-dono"
+                  imagePullPolicy: "IfNotPresent"
+                  command:
+                    - "/bin/sh"
+                    - "/run/kamba/lancador.sh"
+                    - "/usr/local/bin/docker-entrypoint.sh"
+                  args:
+                    - "node"
+                    - "services/com/src/orders/varrer_prazo_do_dono.ts"
+                  env:
+                    - name: "KAMBA_ENV"
+                      value: "staging"
+                    - name: "NODE_ENV"
+                      value: "production"
+                  resources:
+                    limits:
+                      cpu: "1000m"
+                      memory: "512Mi"
+                    requests:
+                      cpu: "100m"
+                      memory: "256Mi"
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                      drop:
+                        - "ALL"
+                    readOnlyRootFilesystem: true
+                    runAsGroup: 1000
+                    runAsNonRoot: true
+                    runAsUser: 1000
+                    seccompProfile:
+                      type: "RuntimeDefault"
+                  volumeMounts:
+                    - mountPath: "/tmp"
+                      name: "memoria-0"
+                    - mountPath: "/run/kamba"
+                      name: "segredos"
+                      readOnly: true
+                    - mountPath: "/run/base-preparada"
+                      name: "base"
+                      readOnly: true
+              dnsPolicy: "None"
+              enableServiceLinks: false
+              restartPolicy: "Never"
+              securityContext:
+                fsGroup: 1000
+                runAsNonRoot: true
+                seccompProfile:
+                  type: "RuntimeDefault"
+              volumes:
+                - emptyDir:
+                    medium: "Memory"
+                    sizeLimit: "64Mi"
+                  name: "memoria-0"
+                - name: "segredos"
+                  projected:
+                    defaultMode: 288
+                    sources:
+                      - configMap:
+                          name: "prazo-do-dono-segredos"
+                      - secret:
+                          items:
+                            - key: "KAMBA_SECRET_DB_APP_PASSWORD"
+                              path: "valores/KAMBA_SECRET_DB_APP_PASSWORD"
+                            - key: "KAMBA_SECRET_DB_BATCH_PASSWORD"
+                              path: "valores/KAMBA_SECRET_DB_BATCH_PASSWORD"
+                          name: "kamba-staging-valores"
+                      - configMap:
+                          name: "lancador"
+                - configMap:
+                    name: "base-preparada"
+                    optional: false
+                  name: "base"
+  - apiVersion: "v1"
+    kind: "ConfigMap"
+    metadata:
+      name: "retencao-e-purga-segredos"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "retencao-e-purga"
+    data:
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_SECRET_DB_BATCH_PASSWORD < /run/kamba/valores/KAMBA_SECRET_DB_BATCH_PASSWORD || :\nIFS= read -r KAMBA_SECRET_DB_MIGRATOR_PASSWORD < /run/kamba/valores/KAMBA_SECRET_DB_MIGRATOR_PASSWORD || :\nIFS= read -r KAMBA_SECRET_STORAGE_ACCESS_KEY_ID < /run/kamba/valores/KAMBA_SECRET_STORAGE_ACCESS_KEY_ID || :\nIFS= read -r KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY < /run/kamba/valores/KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY || :\nIFS= read -r KAMBA_STORAGE_DESTINO_COUNTRY < /run/kamba/valores/KAMBA_STORAGE_DESTINO_COUNTRY || :\nKAMBA_DB_NAME=\"kamba_platform\"\nKAMBA_SECRET_DB_BATCH_PASSWORD=\"${KAMBA_SECRET_DB_BATCH_PASSWORD:?}\"\nKAMBA_SECRET_DB_MIGRATOR_PASSWORD=\"${KAMBA_SECRET_DB_MIGRATOR_PASSWORD:?}\"\nKAMBA_SECRET_STORAGE_ACCESS_KEY_ID=\"${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?}\"\nKAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY=\"${KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY:?}\"\nKAMBA_STORAGE_BUCKET=\"kamba-staging\"\nKAMBA_STORAGE_DESTINO_COUNTRY=\"${KAMBA_STORAGE_DESTINO_COUNTRY:?}\"\nKAMBA_STORAGE_DESTINO_PROVIDER=\"seaweedfs\"\nKAMBA_STORAGE_ENDPOINT=\"http://seaweedfs:8333\"\nKAMBA_STORAGE_REGION=\"staging\"\n"
+  - apiVersion: "batch/v1"
+    kind: "CronJob"
+    metadata:
+      name: "retencao-e-purga"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "retencao-e-purga"
+      annotations:
+        kamba/imagem: "services/agr/Dockerfile"
+    spec:
+      schedule: "0 3 * * *"
+      timeZone: "Etc/UTC"
+      concurrencyPolicy: "Forbid"
+      startingDeadlineSeconds: 3600
+      successfulJobsHistoryLimit: 1
+      failedJobsHistoryLimit: 3
+      jobTemplate:
+        spec:
+          backoffLimit: 0
+          activeDeadlineSeconds: 3600
+          template:
+            metadata:
+              labels:
+                app.kubernetes.io/name: "retencao-e-purga"
+                kamba/rede-data: "sim"
+            spec:
+              automountServiceAccountToken: false
+              containers:
+                - name: "retencao-e-purga"
+                  imagePullPolicy: "IfNotPresent"
+                  command:
+                    - "/bin/sh"
+                    - "/run/kamba/lancador.sh"
+                  args:
+                    - "python"
+                    - "-m"
+                    - "kamba_agr.retencao_diaria"
+                  env:
+                    - name: "KAMBA_DATA_CLASS"
+                      value: "synthetic"
+                    - name: "KAMBA_DB_HOST"
+                      value: "postgres"
+                    - name: "KAMBA_DB_PORT"
+                      value: "5432"
+                    - name: "KAMBA_ENV"
+                      value: "staging"
+                  resources:
+                    limits:
+                      cpu: "2000m"
+                      memory: "1280Mi"
+                    requests:
+                      cpu: "200m"
+                      memory: "640Mi"
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                      drop:
+                        - "ALL"
+                    readOnlyRootFilesystem: true
+                    runAsGroup: 65534
+                    runAsNonRoot: true
+                    runAsUser: 65534
+                    seccompProfile:
+                      type: "RuntimeDefault"
+                  volumeMounts:
+                    - mountPath: "/tmp"
+                      name: "memoria-0"
+                    - mountPath: "/run/kamba"
+                      name: "segredos"
+                      readOnly: true
+                    - mountPath: "/run/base-preparada"
+                      name: "base"
+                      readOnly: true
+              dnsPolicy: "None"
+              enableServiceLinks: false
+              restartPolicy: "Never"
+              securityContext:
+                fsGroup: 65534
+                runAsNonRoot: true
+                seccompProfile:
+                  type: "RuntimeDefault"
+              volumes:
+                - emptyDir:
+                    medium: "Memory"
+                    sizeLimit: "64Mi"
+                  name: "memoria-0"
+                - name: "segredos"
+                  projected:
+                    defaultMode: 288
+                    sources:
+                      - configMap:
+                          name: "retencao-e-purga-segredos"
+                      - secret:
+                          items:
+                            - key: "KAMBA_SECRET_DB_BATCH_PASSWORD"
+                              path: "valores/KAMBA_SECRET_DB_BATCH_PASSWORD"
+                            - key: "KAMBA_SECRET_DB_MIGRATOR_PASSWORD"
+                              path: "valores/KAMBA_SECRET_DB_MIGRATOR_PASSWORD"
+                            - key: "KAMBA_SECRET_STORAGE_ACCESS_KEY_ID"
+                              path: "valores/KAMBA_SECRET_STORAGE_ACCESS_KEY_ID"
+                            - key: "KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY"
+                              path: "valores/KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY"
+                            - key: "KAMBA_STORAGE_DESTINO_COUNTRY"
+                              path: "valores/KAMBA_STORAGE_DESTINO_COUNTRY"
+                          name: "kamba-staging-valores"
+                      - configMap:
+                          name: "lancador"
+                - configMap:
+                    name: "base-preparada"
+                    optional: false
+                  name: "base"
+  - apiVersion: "v1"
+    kind: "ConfigMap"
+    metadata:
+      name: "verificacao-da-auditoria-segredos"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "verificacao-da-auditoria"
+    data:
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_SECRET_DB_BATCH_PASSWORD < /run/kamba/valores/KAMBA_SECRET_DB_BATCH_PASSWORD || :\nKAMBA_DB_NAME=\"kamba_platform\"\nKAMBA_SECRET_DB_BATCH_PASSWORD=\"${KAMBA_SECRET_DB_BATCH_PASSWORD:?}\"\n"
+  - apiVersion: "batch/v1"
+    kind: "CronJob"
+    metadata:
+      name: "verificacao-da-auditoria"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "verificacao-da-auditoria"
+      annotations:
+        kamba/imagem: "db/Dockerfile"
+    spec:
+      schedule: "30 2 * * *"
+      timeZone: "Etc/UTC"
+      concurrencyPolicy: "Forbid"
+      startingDeadlineSeconds: 1800
+      successfulJobsHistoryLimit: 1
+      failedJobsHistoryLimit: 3
+      jobTemplate:
+        spec:
+          backoffLimit: 0
+          activeDeadlineSeconds: 1800
+          template:
+            metadata:
+              labels:
+                app.kubernetes.io/name: "verificacao-da-auditoria"
+                kamba/rede-data: "sim"
+            spec:
+              automountServiceAccountToken: false
+              containers:
+                - name: "verificacao-da-auditoria"
+                  imagePullPolicy: "IfNotPresent"
+                  command:
+                    - "/bin/sh"
+                    - "/run/kamba/lancador.sh"
+                  args:
+                    - "python"
+                    - "db/auditoria.py"
+                    - "verificar"
+                  env:
+                    - name: "KAMBA_DB_HOST"
+                      value: "postgres"
+                    - name: "KAMBA_DB_PORT"
+                      value: "5432"
+                  resources:
+                    limits:
+                      cpu: "500m"
+                      memory: "512Mi"
+                    requests:
+                      cpu: "50m"
+                      memory: "256Mi"
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                      drop:
+                        - "ALL"
+                    readOnlyRootFilesystem: true
+                    runAsGroup: 65534
+                    runAsNonRoot: true
+                    runAsUser: 65534
+                    seccompProfile:
+                      type: "RuntimeDefault"
+                  volumeMounts:
+                    - mountPath: "/tmp"
+                      name: "memoria-0"
+                    - mountPath: "/run/kamba"
+                      name: "segredos"
+                      readOnly: true
+                    - mountPath: "/run/base-preparada"
+                      name: "base"
+                      readOnly: true
+              dnsPolicy: "None"
+              enableServiceLinks: false
+              restartPolicy: "Never"
+              securityContext:
+                fsGroup: 65534
+                runAsNonRoot: true
+                seccompProfile:
+                  type: "RuntimeDefault"
+              volumes:
+                - emptyDir:
+                    medium: "Memory"
+                    sizeLimit: "64Mi"
+                  name: "memoria-0"
+                - name: "segredos"
+                  projected:
+                    defaultMode: 288
+                    sources:
+                      - configMap:
+                          name: "verificacao-da-auditoria-segredos"
+                      - secret:
+                          items:
+                            - key: "KAMBA_SECRET_DB_BATCH_PASSWORD"
+                              path: "valores/KAMBA_SECRET_DB_BATCH_PASSWORD"
+                          name: "kamba-staging-valores"
+                      - configMap:
+                          name: "lancador"
+                - configMap:
+                    name: "base-preparada"
+                    optional: false
+                  name: "base"

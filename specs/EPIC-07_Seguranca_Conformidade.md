@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Segurança e Conformidade |
-| Versão | 1.75 |
+| Versão | 1.76 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/08_Seguranca_Conformidade.md` |
@@ -1302,7 +1302,7 @@ configuração versionada, o *job* que purga por quatro mecanismos (`apagar`,
 `ttl_sto`, `largar_particao` e a recusa `fiscal`) com *dry-run* e *hold* legal,
 o `purge_log` sem conteúdo, as partições mensais com a RLS delas, e a
 reaplicação da purga depois de um restauro. **O que ele não entrega:** o
-agendador que o chama a horas (KAM-078), o encaminhamento do alerta Sev2
+agendador que o chama a horas (KAM-078; em `staging`, KAM-280), o encaminhamento do alerta Sev2
 (KAM-080), o caminho de purga das tabelas fiscais (o fundador, com o prazo do
 CGT) e a eliminação ordenada no encerramento de um tenant (KAM-098).
 
@@ -1338,7 +1338,7 @@ está no dicionário §3.55.
 | # | Linha | Estado | Evidência | Credor |
 |---|---|---|---|---|
 | 1 | Todos os Critérios de Aceitação satisfeitos e demonstráveis | **não satisfeito** | **4 de 9** satisfeitos (1, 2, 4, 6), **4 parciais** (3, 5, 7, 8) e **1 vazio** (9) | os credores de cada critério |
-| 2 | Privacidade: purga automática e log de eliminação sem conteúdo; áudio sem retenção para além do prazo | **parcial** | O log sem conteúdo está (critério 5) e o áudio sai pelo `retain_until` (critério 3). **«Automática» precisa de quem a chame a horas** | **KAM-078** |
+| 2 | Privacidade: purga automática e log de eliminação sem conteúdo; áudio sem retenção para além do prazo | **parcial** | O log sem conteúdo está (critério 5) e o áudio sai pelo `retain_until` (critério 3). **«Automática» precisa de quem a chame a horas** | **KAM-078** (em `staging`, **KAM-280**) |
 | 3 | Idempotência: cada janela de purga corre uma vez efectiva e repetida não altera o resultado | **satisfeito** | Repetir uma janela apaga zero (`test_repetir_a_janela_apaga_zero_e_nao_altera_o_resultado`); a unidade é uma transacção; e a idempotência **não** é saltar a janela — é o predicado do tempo, que é o que faz o restauro funcionar (critério 7) | — |
 | 4 | Isolamento: o papel `kamba_batch` é auditado; a purga respeita o tenant | **satisfeito** | `batch.run` por execução (critério 8). **O primeiro caso que o bloco manda ficar vermelho, contra a base:** dois tenants com linhas na janela e *hold* em B — as de B ficam (`test_a_purga_de_a_nao_toca_em_b`). O `kamba_batch` tem `BYPASSRLS`, pelo que o `tenant_id = %s` de cada instrução é a **única** barreira, e o canário do mesmo ensaio troca a instrução por uma sem ele e exige a fuga (`test_canario_sem_o_tenant_a_fuga_acontece_na_base`). **E em cada um dos seis caminhos, e não só num**: uma linha por tabela em dois tenants com *hold* em B, e nada de B sai (`test_tudo_o_que_e_de_a_sai_e_nada_do_que_e_de_b`), com as cinco mutações `OR true` que a revisão mediu verdes e que agora morrem. Os *holds* lêem-se **na transacção de cada unidade** (`test_um_hold_aplicado_a_meio_da_corrida_e_visto`), e a sessão recusa uma ligação sem `BYPASSRLS`, que leria os *holds* vazios (`test_sem_bypassrls_a_sessao_recusa`) | — |
 | 5 | Observabilidade: métricas por classe e alerta de falha | **parcial** | Por classe, o contador do `tenant_guard` (`kamba_batch_tx_total:retencao_<classe>`) e as linhas do `purge_log`; o alerta é o sinal do critério 5. **Exportar a métrica e encaminhar o alerta** não é deste ramo | **KAM-080** |
@@ -2761,3 +2761,4 @@ Testes: a varredura com dois canários, a subida e a descida, e as suites dos ch
 | 1.73 | Dezembro 2026 | **KAM-274** acrescentado: a primeira onda do ambiente real, por decisão do fundador de 2026-12-01 (`staging` em k3s, sem simuladores). Não são entregues no mesmo PR. O `Bloqueia` do KAM-069 ganha a aresta recíproca, e a contagem viva do backlog na nota do `assert` passa a **284**. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.74 | Dezembro 2026 | **KAM-274**: a forma decidida pelo fundador (A) e implementada, com a secção «Verificação dos Critérios de Aceitação». Cinco dos seis critérios e duas das três linhas de DoD marcados; a caixa das fotos fica para um ticket da segunda onda. A contagem viva do *backlog* não muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.75 | Dezembro 2026 | **KAM-286** acrescentado, por decisão do fundador a 2026-12-01 (respostas no chat da coordenação), e não entregue no mesmo PR. As `Dependências` do KAM-074 ganham KAM-285, KAM-286, KAM-287 (decisão reversível da coordenação: antes de `prod`). A contagem viva do backlog na nota do `assert` passa a **293**. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
+| 1.76 | Dezembro 2026 | **KAM-280 (EPIC-08):** a frase do KAM-071 sobre quem chama a purga a horas, e a caixa 2 da DoD, passam a dizer que o agendamento de `staging` é do KAM-280; o de `prod` continua do KAM-078. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |

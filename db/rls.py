@@ -60,7 +60,13 @@ from __future__ import annotations
 
 import re
 
-from alembic import op
+try:
+    from alembic import op
+except ModuleNotFoundError:  # pragma: no cover - so na imagem do AGR
+    # O *job* da retencao (KAM-280) corre o `db/particoes.py` na imagem do AGR, que
+    # nao traz o Alembic e so usa o `predicado`. As funcoes que escrevem pelo `op`
+    # sao das migracoes, e so correm na imagem da base, que o traz.
+    op = None
 
 POLITICA = "tenant_iso"
 VARIAVEL = "app.tenant_id"
