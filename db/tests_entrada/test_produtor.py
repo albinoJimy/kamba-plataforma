@@ -117,8 +117,8 @@ class ComPublicador(ComEntrada):
         return "".join(processo.diagnostico(600) for processo in self.processos)
 
 
-class TestOrderPaid(ComPublicador):
-    """O consumidor de `payment.*` do COM, no modo `pagamentos`."""
+class ComConsumidorDePagamentos(ComPublicador):
+    """O consumidor de `payment.*` do COM, no modo `pagamentos`, com a subscricao dele."""
 
     @classmethod
     def _arrancar_processos(cls) -> None:
@@ -155,6 +155,10 @@ class TestOrderPaid(ComPublicador):
             admin.commit()
         finally:
             admin.close()
+
+
+class TestOrderPaid(ComConsumidorDePagamentos):
+    """O `order.paid` do consumidor, com o `produtor` preenchido."""
 
     def _encomenda(self) -> tuple[str, str]:
         """Um tenant com registo de comercio e uma encomenda em `aguarda_pagamento`."""

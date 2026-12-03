@@ -157,7 +157,12 @@ import {
   referenciaDaEncomenda as referenciaDaEncomendaDoModulo,
   type ReferenciaDaEncomenda,
 } from "../../payments/referencia_ao_cliente.ts";
-import { SQL_GRAFO } from "../../orders/consultas.ts";
+import {
+  SQL_ABRIR_CRIACAO,
+  SQL_DESFAZER_CRIACAO,
+  SQL_FECHAR_CRIACAO,
+  SQL_GRAFO,
+} from "../../orders/consultas.ts";
 import type { ClienteSql as ClienteSqlDoModulo } from "../../orders/contrato.ts";
 import {
   RELOGIO_DO_SISTEMA,
@@ -212,12 +217,24 @@ import {
  * A comparação continua a ser por **igualdade com a constante**, pelo que
  * acrescentar um nome aqui é uma linha visível em revisão — e não um padrão que
  * passa a aceitar uma família de consultas.
+ *
+ * **KAM-279: as três do *savepoint* da criação** (`SAVEPOINT com_criacao`, o
+ * `ROLLBACK TO` e o `RELEASE`). A encomenda e a reserva nascem juntas ou nenhuma
+ * (2A do KAM-277), e o `concluirIntencao` volta ao *savepoint* pelo `emitir`. São
+ * controlo de transacção e não lêem tabela nenhuma, que é o que esta lista
+ * protege. Sem elas toda a criação pela API interna morria aqui com 500 — os
+ * ensaios TS da saga não o viam, porque o duplo do `emitir` não tem esta
+ * barreira; apanhou-o o circuito com o servidor real
+ * (`db/tests_entrada/test_circuito_da_paga.py`).
  */
 const CHAMADAS_PERMITIDAS: readonly string[] = [
   SQL_EMITIR,
   SQL_AUDITAR,
   SQL_TECTO,
   SQL_GRAFO,
+  SQL_ABRIR_CRIACAO,
+  SQL_DESFAZER_CRIACAO,
+  SQL_FECHAR_CRIACAO,
 ];
 
 /** Uma consulta chegou ao `Registo.emitir` que não é uma das duas chamadas. */
@@ -225,9 +242,10 @@ export class ChamadaNaoPermitidaError extends Error {
   override readonly name = "ChamadaNaoPermitidaError";
   constructor(sql: string) {
     super(
-      "o Registo.emitir aceita quatro cadeias e mais nenhuma: o " +
-        "platform.evt_emitir, o platform.audit_append, o platform.ten_tecto e " +
-        "o SELECT do platform.order_state_graph. Nao e um cliente " +
+      "o Registo.emitir aceita sete cadeias e mais nenhuma: o " +
+        "platform.evt_emitir, o platform.audit_append, o platform.ten_tecto, " +
+        "o SELECT do platform.order_state_graph e as tres do savepoint " +
+        "com_criacao. Nao e um cliente " +
         "SQL — e a porta estreita para as duas chamadas de funcao que o " +
         "repo-base nao pode verificar, porque nao tem WHERE. Uma leitura de " +
         "tabela por aqui saia sem filtro de tenant, sem o contador de recusas " +
@@ -238,7 +256,7 @@ export class ChamadaNaoPermitidaError extends Error {
 }
 
 /**
- * O cliente embrulhado: só as **quatro** cadeias da lista passam.
+ * O cliente embrulhado: só as **sete** cadeias da lista passam.
  *
  * A comparação é por **igualdade com a constante** e não por padrão: um
  * `includes("evt_emitir")` deixava passar
@@ -255,9 +273,10 @@ export class ChamadaNaoPermitidaError extends Error {
  * assinatura — com a estreita, o `tsc` recusa a passagem (`TS2345`, medido no
  * *gate* 2 e escrito naquele ficheiro). O `pg` devolve as duas; quando o
  * cliente por baixo não der `rowCount`, usa-se o número de linhas, e isso é
- * exacto para as quatro cadeias desta lista porque **as quatro são `SELECT`**.
- * Nenhuma é um `UPDATE` sem `RETURNING`, que é o único caso em que as duas
- * contagens divergem.
+ * exacto para as quatro chamadas de função desta lista porque **as quatro são
+ * `SELECT`**; as três do *savepoint* não devolvem linhas e ninguém lhes lê a
+ * contagem. Nenhuma é um `UPDATE` sem `RETURNING`, que é o único caso em que as
+ * duas contagens divergem.
  */
 function chamadasDeFuncao(cliente: ClienteSql): ClienteSqlDoModulo {
   return {
@@ -979,7 +998,7 @@ export function adaptadorMedusa(
  * O `Encomendas` que os módulos do KAM-044 e do KAM-046 recebem.
  *
  * O `Registo` do `comRegisto` já tem as três peças — `ctx` validado, `repo` que
- * recusa uma consulta sem filtro, `emitir` estreito às quatro cadeias — e esta
+ * recusa uma consulta sem filtro, `emitir` estreito às sete cadeias — e esta
  * função só lhes dá o nome que aqueles módulos esperam. As bandeiras vêm das
  * dependências porque são **configuração do serviço** e não argumento de
  * negócio, e entram **só se vierem**: com `exactOptionalPropertyTypes`,

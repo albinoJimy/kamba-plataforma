@@ -69,11 +69,11 @@
  * relógio, e a diferença está dita: fora de horas, quinze minutos de relógio
  * expiram uma encomenda que o dono nunca teve oportunidade de ver.
  *
- * E **quem corre o prazo não existe**: não há agendador. A `decidirPorSilencio`
- * é pura e devolve o que se deve fazer; quem a chama de minuto a minuto é o
- * varrimento, cujo credor é o **KAM-071** (retenção e *jobs*), com o aviso ao
- * dono no **KAM-115**. Está escrito na verificação do bloco e a caixa fica
- * `parcial`.
+ * A `decidirPorSilencio` é pura e devolve o que se deve fazer; quem a chama de
+ * minuto a minuto é o varrimento do `./prazo_do_dono.ts`, que em `staging` o
+ * `CronJob` `prazo-do-dono` corre (**KAM-280**; o agendamento de `prod` é do
+ * **KAM-078**). O aviso ao dono continua do **KAM-115**, e o varrimento não o
+ * envia.
  */
 
 import {
