@@ -154,8 +154,11 @@ def medir_uma(base: compra.Base, pilha: semente.Pilha, valores: dict[str, str], 
 def avaliar(r: dict) -> bool:
     """A correccao: a volta da botao novo e uma encomenda nova, registada."""
     volta = r.get("volta") or {}
+    # Sem *thread* apagado, a volta era um turno seguinte do mesmo *thread*, e a
+    # compra nova nao dizia nada sobre a correccao (revisao adversarial).
     return (
-        volta.get("deu_botao") is True and volta.get("mesmo_botao") is False
+        int(r.get("threads_apagados") or 0) >= 1
+        and volta.get("deu_botao") is True and volta.get("mesmo_botao") is False
         and volta.get("encomendas_novas") == 1 and volta.get("resposta") == "registado"
         and volta.get("cita_a_encomenda_antiga") is False
     )

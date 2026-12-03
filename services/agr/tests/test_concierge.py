@@ -1567,6 +1567,21 @@ class TestConversaComVariosTurnos(unittest.TestCase):
         # *thread* —, e os seguintes sobem de um em um.
         self.assertEqual(vistos, [vistos[0], vistos[0] + 1, vistos[0] + 2])
 
+    def test_o_primeiro_turno_repetido_sem_checkpoint_da_um_rascunho(self) -> None:
+        """KAM-291: o *thread* que volta a nascer com o mesmo `wamid` da o mesmo rascunho.
+
+        E o *job* que repete o primeiro turno depois de o processo morrer antes
+        de o *checkpoint* do `ingest` chegar a base. Um primeiro ordinal que
+        nao saisse do `turn_id` (pelo relogio, por exemplo) dava dois
+        `draft_id` e **dois** rascunhos a espera do operador.
+        """
+        grafo, config, _saida, base, _p = self._montar()
+        turno = dict(self._turno("p1"))
+        asyncio.run(grafo.ainvoke(turno, config))
+        asyncio.run(grafo.checkpointer.adelete_thread(THREAD))
+        asyncio.run(grafo.ainvoke(dict(turno), config))
+        self.assertEqual(len(base.linhas), 1, "o primeiro turno repetido abriu outro rascunho")
+
     def test_o_turn_seq_nao_entra_no_estado_inicial(self) -> None:
         """A barreira do defeito, no sitio onde ele nascia.
 

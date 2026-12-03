@@ -87,6 +87,36 @@ class TestQuemVoltaCompraDeNovo(unittest.TestCase):
         self.assertEqual(len(self.com.encomendas), 2)
 
 
+class TestOPrimeiroTurnoRepetido(unittest.TestCase):
+    """O primeiro turno de um *thread* que nasce, repetido antes de o *checkpoint* chegar.
+
+    O *job* repete o turno desde o inicio (`turno.py`), e se o processo morreu
+    antes de o *checkpoint* do `ingest` chegar a base o *thread* volta a nascer,
+    com o mesmo `wamid`. O primeiro ordinal tem de ser o mesmo nas duas voltas:
+    um primeiro ordinal pelo relogio — a alternativa que o bloco recusa — dava
+    outro rascunho e outro botao, e este ensaio fica vermelho com ela (medido
+    pela revisao adversarial, que pos o relogio no lugar do `turn_id`).
+    """
+
+    def test_o_primeiro_turno_repetido_da_o_mesmo_rascunho(self) -> None:
+        conversa = Conversa()
+        thread = conversa.config["configurable"]["thread_id"]
+        wamid = "wamid.HBgMMjQ0OTAwMDAwMDAwFQIAEhggREPETIDO"
+        primeira = conversa.turno(PEDIDO, wamid=wamid)
+        botao = conversa.saida.enviadas[-1][2]
+        # O *checkpoint* que nunca chegou a base: o *thread* volta a nascer.
+        asyncio.run(conversa.grafo.checkpointer.adelete_thread(thread))
+        segunda = conversa.turno(PEDIDO, wamid=wamid)
+
+        self.assertEqual(segunda["turn_seq"], primeira["turn_seq"])
+        self.assertEqual(segunda["cart"]["draft_id"], primeira["cart"]["draft_id"])
+        self.assertEqual(conversa.saida.enviadas[-1][2], botao)
+        # E o botao da primeira volta, que pode ja ter saido, cria a encomenda.
+        final = conversa.turno(botao=next(b for b in botao if b.startswith("confirm:")))
+        self.assertEqual(final["stage"], "awaiting_payment")
+        self.assertEqual(len(conversa.com.encomendas), 1)
+
+
 class TestORascunhoGravadoAntesDaMudanca(unittest.TestCase):
     """O carrinho proposto com o ordinal de antes, e confirmado depois.
 

@@ -6395,7 +6395,7 @@ retenção não mudam: muda o sítio onde o ordinal de um *thread* começa.
 Três instrumentos. O `db/ensaio_volta_dev.py` corre na pilha de dev, com o COM e o PostgreSQL reais: um contacto
 compra, a retenção do AGR (`kamba_agr.retencao.varrer`, com o `kamba_batch`, dentro do contentor do AGR e com o relógio
 31 dias à frente) apaga o *thread*, a `tool_idempotency` do tenant apaga-se ou fica, e o mesmo contacto volta e compra o
-mesmo ou outro. Não corre no CI. O `services/agr/tests/test_volta_depois_da_retencao.py` (10 ensaios) corre as mesmas
+mesmo ou outro. Não corre no CI. O `services/agr/tests/test_volta_depois_da_retencao.py` (11 ensaios) corre as mesmas
 quatro combinações sem a pilha, com o COM de ensaio do KAM-283 (o `cart_id` e o recibo derivam da identidade do
 rascunho) e a TLS falsa do `test_tls`. E as suites que já existiam, inteiras.
 
@@ -6412,9 +6412,9 @@ que põe as duas no mesmo ordinal.
 | apagada | o mesmo | **o mesmo** | **0** | «ficou registado» — a encomenda antiga, pelo recibo da intenção no COM |
 | apagada | outro (dois sacos) | **o mesmo** | **0** | «Nao consegui tratar esse pedido como estava escrito.» — o COM recusou |
 
-O INDÍCIO do Contexto confirma-se em três linhas e **não** na segunda: com a linha da TLS, outro conteúdo **não** é
+O resumo acima é do JSON que o ensaio imprime. O INDÍCIO do Contexto confirma-se em três linhas e **não** na segunda: com a linha da TLS, outro conteúdo **não** é
 recusado. O `cart_id` não leva as linhas (`intents.ts`), a TLS guarda o resultado por ele, e devolve a encomenda antiga
-ao cliente que pediu outra coisa, com a frase de sucesso. A saída, redigida (o relatório não leva identificadores):
+ao cliente que pediu outra coisa, com a frase de sucesso. A saída, resumida (o relatório não leva identificadores):
 
 ```text
 python db/ensaio_volta_dev.py --projecto kam291 --espera 120
@@ -6423,6 +6423,7 @@ python db/ensaio_volta_dev.py --projecto kam291 --espera 120
   sem_linha igual  primeira: 1 encomenda, registado | volta: mesmo botao, 0 encomendas, registado
   sem_linha outro  primeira: 1 encomenda, registado | volta: mesmo botao, 0 encomendas,
                    "Nao consegui tratar esse pedido como estava escrito."
+  threads_apagados pela retencao: 1, 2, 2, 2; linhas da TLS apagadas: 6 e 3
   saiu com 1 (as quatro "compra_nova": false)
 ```
 
@@ -6433,14 +6434,14 @@ python db/ensaio_volta_dev.py --projecto kam291 --espera 120
 | **O ordinal que não recomeça** (escolhida) | O `ingest` dá ao primeiro turno de um *thread* que nasce um `turn_seq` tirado do `turn_id` (`primeiro_ordinal`: `sha256` do `wamid`, entre 1 e 2^30); os seguintes sobem de um em um, como antes | A fórmula do §3.34 fica. Corrige de uma vez as três identidades que saem do ordinal: o rascunho do Vendedor, o do *concierge* (a `draft_decisions` tem `ON CONFLICT (draft_id) DO NOTHING`, e o rascunho de quem volta era engolido) e a oferta de orçamento (`orc_…`, que leva `thread_id:turn_seq:sku`). É estável quando o turno se repete, porque o `wamid` é o mesmo. **O custo é probabilístico:** um rascunho de quem volta repete um antigo se o ordinal dele for o de um rascunho do *thread* apagado, com probabilidade 1/2^30 por par — com dez rascunhos de cada lado, uma volta em cerca de dez milhões. Cabe na `draft_decisions.turn_seq` (`integer`), com mais de mil milhões de turnos de folga |
 | O ordinal pelo relógio | O primeiro `turn_seq` seria o instante | **Recusado.** Um primeiro turno repetido antes de o *checkpoint* do `ingest` chegar à base (`turno.py`: o *job* repete o turno desde o início) dava dois `draft_id` ao mesmo turno — dois rascunhos do *concierge* para o operador, e um botão enviado que já não era o do carrinho. E em segundos o `integer` acaba em 2038 |
 | Outra entrada na identidade do rascunho | `draft_id = sha256(thread_id:turn_id)`, por exemplo | Zero colisões, mas muda a fórmula do §3.34, que é do fundador, e o `orc_…` precisava da mesma mudança à parte |
-| A retenção que respeita o recibo | A varredura não apagaria *threads* com intenção no COM | Muda a retenção, que é do fundador e fora do âmbito; guarda conversa além do prazo para proteger uma chave; e não cobre o outro caminho que apaga o *thread*, o `adelete_thread` do *checkpointer* |
+| A retenção que respeita o recibo | A varredura não apagaria *threads* com intenção no COM | Muda a retenção, que é do fundador e fora do âmbito; guarda conversa além do prazo para proteger uma chave; e deixava qualquer outro apagamento do *checkpoint* com o defeito — hoje o `adelete_thread` do *checkpointer* só os ensaios o chamam |
 
 | # | Critério | Estado | Evidência | Credor |
 |---|---|---|---|---|
 | 1 | O INDÍCIO mede-se primeiro | **satisfeito** | A tabela acima, com o COM e o PostgreSQL da pilha, antes de o AGR da pilha ser reconstruído com a correcção | — |
-| 2 | A compra de quem volta é nova | **satisfeito** | Na pilha, com o AGR reconstruído: as quatro combinações dão **botão novo, uma encomenda nova e «ficou registado»**, e nenhuma resposta cita a encomenda antiga; o ensaio sai com **0**. Sem a pilha, `test_as_quatro_combinacoes_da_volta_dao_cada_uma_a_sua_encomenda` (um `subTest` por combinação). Com o `ordinal_seguinte` a devolver 1 — a mutação nova `concierge: o primeiro ordinal volta a ser 1` —, o ficheiro dá **9** falhas em 10, as quatro combinações entre elas | — |
-| 3 | A idempotência continua inteira | **satisfeito** | Os ensaios que existem, verdes na suite inteira: `test_tres_toques_no_mesmo_botao_dao_uma`, `test_a_repeticao_do_job_confirma_e_nao_cria_outra`, `test_cinquenta_confirmacoes_concorrentes_dao_um_pedido`, `test_a_segunda_execucao_do_no_reenvia_a_mesma_intencao` e, do rascunho, `test_cinco_execucoes_dao_uma_linha_e_uma_publicacao` e `test_as_cinco_execucoes_pedem_sempre_a_mesma_chave`. Depois da volta, `test_a_repeticao_do_toque_depois_da_volta_continua_uma_encomenda`. Na pilha corrigida, o `db/ensaio_compra_dev.py` do KAM-283 sai com **0**: uma encomenda depois do botão e uma depois de o repetir | — |
-| 4 | A forma escolhida está escrita com as alternativas | **satisfeito** | A tabela acima. Nem a fórmula do §3.34, nem o `03` §6.3, nem a retenção mudam; o que o dicionário diz do `turn_seq` («sobe no `ingest`, uma vez por turno») continua certo | — |
+| 2 | A compra de quem volta é nova | **satisfeito** | Na pilha, com o AGR reconstruído: as quatro combinações dão **botão novo, uma encomenda nova e «ficou registado»**, e nenhuma resposta cita a encomenda antiga; a retenção apagou dois *threads* em cada uma, e o ensaio sai com **0**. Desde a revisão adversarial o ensaio só conta uma compra nova se a retenção tiver apagado pelo menos um *thread*: sem isso, a volta era um turno seguinte do mesmo *thread* e não dizia nada sobre a correcção. Sem a pilha, `test_as_quatro_combinacoes_da_volta_dao_cada_uma_a_sua_encomenda` (um `subTest` por combinação). Com o `ordinal_seguinte` a devolver 1 — a mutação nova `concierge: o primeiro ordinal volta a ser 1` —, o ficheiro dá **9** falhas em 11, as quatro combinações entre elas | — |
+| 3 | A idempotência continua inteira | **satisfeito** | Os ensaios que existem, verdes na suite inteira: `test_tres_toques_no_mesmo_botao_dao_uma`, `test_a_repeticao_do_job_confirma_e_nao_cria_outra`, `test_cinquenta_confirmacoes_concorrentes_dao_um_pedido`, `test_a_segunda_execucao_do_no_reenvia_a_mesma_intencao` e, do rascunho, `test_cinco_execucoes_dao_uma_linha_e_uma_publicacao` e `test_as_cinco_execucoes_pedem_sempre_a_mesma_chave`. Depois da volta, `test_a_repeticao_do_toque_depois_da_volta_continua_uma_encomenda`. **O primeiro turno de um *thread* que nasce, repetido** antes de o *checkpoint* chegar à base (o *thread* volta a nascer com o mesmo `wamid`): `test_o_primeiro_turno_repetido_da_o_mesmo_rascunho` (o mesmo `turn_seq`, o mesmo `draft_id`, o mesmo botão, e uma encomenda) e `test_o_primeiro_turno_repetido_sem_checkpoint_da_um_rascunho` (um rascunho do *concierge*). Com o primeiro ordinal pelo relógio, a forma recusada, os dois ficam vermelhos Na pilha corrigida, o `db/ensaio_compra_dev.py` do KAM-283 sai com **0**: uma encomenda depois do botão e uma depois de o repetir | — |
+| 4 | A forma escolhida está escrita com as alternativas | **satisfeito** | A tabela acima. Nem a fórmula do `draft_id` no §3.34, nem o `03` §6.3, nem a retenção mudam. **O que fica incompleto é a linha do `turn_seq` no §3.34:** diz «Ordinal do turno na conversa» e «sobe no `ingest`, uma vez por turno», o que continua certo, mas não diz que o primeiro sai do `turn_id`. A emenda ao dicionário é canon e não vai neste PR: está nos achados abaixo | — |
 | 5 | Os rascunhos já gravados continuam a resolver-se | **satisfeito** | Um *thread* que já tem `turn_seq` continua a subir de um em um, e o `draft_id` do carrinho está no `cart` do *checkpoint* — não se rederiva. `TestORascunhoGravadoAntesDaMudanca`: o carrinho proposto com o `ingest` de antes (o primeiro turno a 1, e o `draft_id` dele) é confirmado com o de agora, e cria **uma** encomenda, com aquele `draft_id` | — |
 | 6 | O modo *concierge* corre a suite dele | **satisfeito** | `test_concierge` verde na suite inteira. Duas asserções fixavam o 1 do primeiro turno e passam a afirmar o primeiro ordinal e a subida de um em um; a barreira do KAM-114 (o `turn_seq` fora do `estado_inicial` e do `CAMPOS_DO_TURNO`) fica intacta | — |
 | 7 | Nenhum portão muda | **satisfeito** | `git diff --stat` contra a `main`: nada em `.github/` nem no `ci/thresholds.yaml`, e nenhum *ruleset* tocado. O `db/mutacoes.py` acerta o texto da mutação do `ingest` à linha nova e ganha uma; `python db/mutacoes.py --aplicaveis` dá 1352 conferidas e 0 não aplicáveis. O piso do `lint_bloco` sobe para 113 nas três superfícies (226 emparelhados nesta árvore, 225 na `main`); o mecanismo não muda | — |
@@ -6457,9 +6458,18 @@ python db/ensaio_volta_dev.py --projecto kam291 --espera 120
 
 ```text
 .venv/Scripts/python.exe -m unittest discover -s services/agr/tests -t services/agr/tests
-{AGR}
+  Ran 2637 tests in 10479.356s
+  OK (skipped=1)
+  (depois da revisao adversarial, os quatro modulos tocados por ela:
+   test_volta_depois_da_retencao, test_concierge, test_carrinho_entre_turnos e test_estado,
+   Ran 160 tests, OK)
 python db/gate_bd.py --suite tests_agr
-{BASE}
+  nao terminou nos 900 s com a maquina carregada, duas vezes, sem nenhuma falha antes do corte
+  (136 ok na segunda); os modulos que ficaram por correr, pelo com_contentor("tests_agr"):
+  test_carrinho_entre_turnos e os catorze de test_idempotencia a test_tranca
+  Ran 310 tests in 2293.730s
+  OK
+  test_handoff_retoma, sozinho: Ran 23 tests in 88.101s, OK
 python db/ensaio_volta_dev.py --projecto kam291 --espera 120      (depois da correcção)
   as quatro: botao novo, 1 encomenda nova, registado, sem citar a antiga; saiu com 0
 python db/ensaio_compra_dev.py --projecto kam291 --espera 120     (depois da correcção)
@@ -6474,6 +6484,22 @@ Credor: a coordenação.
   linha da tabela de cima. Com este ticket o `cart_id` de quem volta já não se repete, mas a regra da TLS
   (`tls/idempotency.py`: `args_hash` diferente dá `INTENT_REUSED_WITH_DIFFERENT_CONTENT`) não viu a diferença, porque o
   `create_order` só manda o `cart_id`. Hoje nenhum outro caminho repete um `cart_id` com linhas diferentes.
+- **A linha do `turn_seq` no §3.34 do dicionário** pede uma emenda: o primeiro valor de um *thread* que nasce sai do
+  `turn_id` (`primeiro_ordinal`, entre 1 e 2^30), e deixou de ser 1.
+- **O primeiro ordinal muda se o lote coalescido se refizer com outra cabeça** antes de o *checkpoint* do `ingest`
+  chegar à base: o `turn_id` do estado é o da primeira invocação do lote. É uma janela estreita (o processo tem de
+  morrer com efeitos antes do *checkpoint*), e plausível, não medida.
+
+#### Revisão adversarial
+
+Subagente independente, sobre o *diff* e os requisitos. Nenhum defeito no código; um P1 no registo, três P2 e cinco P3.
+O P1 eram as saídas das suites por escrever nesta secção. Os P2: nenhum ensaio repetia o primeiro turno de um *thread*
+que nasce, e a forma recusada (pelo relógio) passava a bateria — ganhou os dois ensaios do critério 3, vermelhos com
+ela; o ensaio da pilha não exigia que a retenção tivesse apagado alguma coisa — passou a exigir; e o dicionário — vai
+aos achados. Dos P3 corrigiram-se o comentário do `estado.py`, a docstring que citava um apagamento do titular que o
+AGR não tem, o argumento contra a retenção que respeita o recibo, e o resumo da saída, que passa a levar os *threads*
+apagados. Fica o da coalescência, nos achados, e o da `orders_mirror` (um espelho atrasado daria um falso «repete»;
+o botão, que não depende dele, mudou nas quatro).
 
 ### Handoff para Claude Code
 

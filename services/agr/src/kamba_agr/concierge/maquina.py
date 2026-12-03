@@ -108,7 +108,7 @@ def primeiro_ordinal(turn_id: str) -> int:
 
     **O ordinal nao recomeca em 1.** O `thread_id` e `tenant_id:contact_id` e
     sobrevive a tudo, mas o `turn_seq` vive no *checkpoint*, que a retencao do
-    AGR (`retencao.py`) e o apagamento do titular apagam. Recomecado em 1, o
+    AGR (`retencao.py`) apaga. Recomecado em 1, o
     cliente que volta chegava ao mesmo ordinal, ao mesmo `draft_id`, ao mesmo
     `cart_id` e a mesma `intent_key` — e o COM devolvia o recibo da encomenda
     antiga, ou recusava a nova com `INTENT_REUSED_WITH_DIFFERENT_CONTENT`.
@@ -119,8 +119,10 @@ def primeiro_ordinal(turn_id: str) -> int:
     ordinal pelo relogio dava, a um primeiro turno repetido antes de o
     *checkpoint* do `ingest` chegar a base, dois `draft_id` para o mesmo turno —
     dois rascunhos do *concierge* a espera do operador, e um botao enviado que
-    ja nao era o do carrinho. O `turn_id` e o `wamid` (§3.24), o mesmo nas duas
-    voltas.
+    ja nao era o do carrinho. O `turn_id` e o `wamid` (§3.24) da cabeca do lote,
+    o mesmo nas duas voltas — **salvo** se o lote coalescido se refizer com
+    outra cabeca antes de o *checkpoint* do `ingest` chegar a base. O ensaio
+    `test_o_primeiro_turno_repetido_da_o_mesmo_rascunho` mede o caso comum.
 
     A formula do `draft_id` (§3.34) **nao muda**: muda o sitio onde o ordinal
     comeca. O custo e probabilistico: um rascunho de quem volta so repete um
