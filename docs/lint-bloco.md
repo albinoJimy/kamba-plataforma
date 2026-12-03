@@ -191,7 +191,7 @@ ela não existia, tendo-a. Vinte e seis eram `| CA | Estado | Evidência |`, que
 79**, e fez aparecer um oitavo bloco com divergência.
 
 Dois pisos: `MINIMO_DE_BLOCOS` (150) apanha um `glob` que deixe de casar;
-`MINIMO_DE_BLOCOS_MEDIDOS` (**110**) apanha o modo de falha mais perigoso deste
+`MINIMO_DE_BLOCOS_MEDIDOS` (**111**) apanha o modo de falha mais perigoso deste
 *lint* — uma mudança na forma do cabeçalho põe o emparelhamento a zero e a saída
 continua a dizer «0 achados». Abaixo de qualquer um deles o comando sai com **2**.
 
@@ -423,3 +423,4 @@ importações é mais longa do que parece.)
 | 1.33 | Dezembro 2026 | **KAM-294: o piso sobe para 109, nas três superfícies.** Medido na árvore da integração com a `main` em `f6a4a617`: **218** emparelhados (217 na `main`, depois do KAM-271, mais a secção de verificação do KAM-294), e `218 // 2` são 109. O `lint.py` ganha a nota, o `mutacao.py` o literal, e a frase «Dois pisos» o número novo. | Equipa KAMBÁ |
 | 1.34 | Dezembro 2026 | **KAM-280: o piso sobe para 110, nas três superfícies.** Medido na árvore da integração com a `main` em `a662890c` e a cabeça do KAM-279 (`bc5436ca`): **220** emparelhados (219 com a secção de verificação do KAM-279, mais a do KAM-280), e `220 // 2` são 110. O `lint.py` ganha a nota; a frase «Dois pisos» e o literal do `mutacao.py` passam a 110. | Equipa KAMBÁ |
 | 1.35 | Dezembro 2026 | **KAM-278: o piso fica em 110.** Escrita como 1.34 e renumerada na integração, depois do KAM-279 e do KAM-280. Medido na árvore da integração com a `main` em `c805e1d2`: **221** emparelhados (220 na `main`, depois do KAM-280, mais a secção de verificação do KAM-278), e `221 // 2` são 110. O `lint.py` ganha a nota; o literal e a frase «Dois pisos» não mudam. | Equipa KAMBÁ |
+| 1.36 | Dezembro 2026 | **KAM-281: o piso sobe para 111, nas três superfícies.** Medido na árvore da integração com a `main` em `c8fe47ef`: **222** emparelhados (221 na `main`, depois do KAM-278, mais a secção de verificação do KAM-281), e `222 // 2` são 111. O `lint.py` ganha a nota; a frase «Dois pisos» e o literal do `mutacao.py` passam a 111. | Equipa KAMBÁ |
