@@ -77,7 +77,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | KAM-285 | O reforço da borda de `prod` | fix | S | P0 | KAM-076 |
 | KAM-293 | O *compose* de `prod` dá ao `gwy` e ao `agr` o que o arranque exige, e o Chatwoot arranca | fix | M | P0 | KAM-076, KAM-260 |
 | KAM-294 | A pilha de `staging` aplicada no primeiro nó pelo comando versionado, e a saúde medida | feature | S | P1 | KAM-271, KAM-272 |
-| KAM-295 | O token do canal da loja de `staging` instalado no nó, para a loja responder | feature | M | P1 | KAM-276, KAM-294 |
+| KAM-296 | O token do canal da loja de `staging` instalado no nó, para a loja responder | feature | M | P1 | KAM-276, KAM-294 |
 
 ---
 
@@ -4198,7 +4198,7 @@ Testes: a pilha de raiz, o ambiente exigido e as rotas.
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-270, KAM-271, KAM-272, KAM-273, KAM-266, KAM-275 |
-| Bloqueia | KAM-278, KAM-281, KAM-295 |
+| Bloqueia | KAM-278, KAM-281, KAM-296 |
 | Responsável sugerido | Equipa de Canais (com Plataforma/SRE) |
 | Documentos de referência | `../db/semente_dev.py`, `../packages/core-ts/src/onboarding/cifra.ts`, `../packages/core-ts/src/resposta/credencial.ts`, `../services/gwy/src/webhook.ts`, `../infra/compose/docker-compose.staging.yml`, o bloco do KAM-266, o bloco do KAM-016 |
 
@@ -4686,7 +4686,7 @@ Testes: o ensaio com canário, os três saudáveis e o compose_prod.
 | Prioridade | P1 |
 | Estimativa | S |
 | Dependências | KAM-271, KAM-272 |
-| Bloqueia | KAM-281, KAM-295 |
+| Bloqueia | KAM-281, KAM-296 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `../infra/k3s/staging/`, `../tools/k3s_staging/`, `../infra/README.md`, `../docs/evidencia/KAM-272.md`, `../docs/adr/ADR-L013-ambiente-de-validacao.md` |
 
@@ -4785,7 +4785,7 @@ Testes: a aplicação duas vezes, a saúde, as saídas e a entrada.
 
 ---
 
-## KAM-295 — O token do canal da loja de `staging` instalado no nó, para a loja responder
+## KAM-296 — O token do canal da loja de `staging` instalado no nó, para a loja responder
 
 | Campo | Valor |
 |---|---|
@@ -4842,8 +4842,8 @@ Que o token do canal da loja de `staging` tenha uma via de instalação no model
 ### Handoff para Claude Code
 
 ```text
-És o executor do ticket KAM-295 da KAMBÁ (o token do canal da loja de staging instalado no nó).
-Lê specs/EPIC-08_Topologia_Operacao.md (blocos KAM-295, KAM-276 e KAM-294), docs/evidencia/KAM-276.md §9.3 e docs/evidencia/KAM-294.md.
+És o executor do ticket KAM-296 da KAMBÁ (o token do canal da loja de staging instalado no nó).
+Lê specs/EPIC-08_Topologia_Operacao.md (blocos KAM-296, KAM-276 e KAM-294), docs/evidencia/KAM-276.md §9.3 e docs/evidencia/KAM-294.md.
 Objectivo: o token do canal cifrado com a KEK e guardado no Secret do nó, a loja a responder pela Graph API, e a credencial obsoleta do db/loja_staging.py removida ou redireccionada.
 Regras: nada à mão além da instalação; o token real é do fundador e nunca entra no repositório; nenhum endereço, domínio, app, WABA nem número versionado; nenhum simulador.
 Testes: a instalação e a segunda corrida, a resposta pela Graph API, e a credencial que deixa de ler a KEK local.
