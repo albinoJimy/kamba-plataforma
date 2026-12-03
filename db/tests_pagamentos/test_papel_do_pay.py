@@ -23,6 +23,7 @@ consumo do `order.created`, com o SQL do trabalhador do `core-ts`, corre com ele
 
 from __future__ import annotations
 
+import datetime
 import json
 import uuid
 from pathlib import Path
@@ -30,7 +31,16 @@ from pathlib import Path
 import ligacao
 from tests.base import PRIVILEGIO_INSUFICIENTE, VIOLACAO_DE_CHECK, ConsultaDoTypeScript, alembic_ok
 from tests_pagamentos.base import ComLedger
-from tests_pagamentos.test_subscricao_e_billing import ComBilling
+from tests_pagamentos.test_subscricao_e_billing import (
+    ABRIR,
+    COBRANCA,
+    CONTEXTO,
+    EMITIR,
+    FIM,
+    INICIO,
+    PRECO,
+    ComBilling,
+)
 
 RAIZ = Path(__file__).resolve().parents[2]
 TRABALHADOR = RAIZ / "packages" / "core-ts" / "src" / "eventos" / "trabalhador_bullmq.ts"
@@ -104,30 +114,54 @@ class TestRecusas(ComDoisPapeis):
 
 
 class TestCobrancasDeAssinatura(ComBilling):
-    """O ciclo e a cobranca dele, abertos pelo `kamba_pay` como o *job* do billing."""
+    """O ciclo, a cobranca dele e o facto da emissao, **numa transaccao que nunca
+    se confirma**: o ledger e append-only, e um ciclo com eventos que ficasse na
+    base partia as descidas abaixo da `0055` que a suite corre depois (o
+    `TestDowngradeDa0051`). Uma ligacao de administrador muda de papel para cada
+    leitura (`SET LOCAL ROLE`), como no `test_dlq_reabertura`: o contexto da RLS
+    vale para a transaccao inteira."""
 
     def setUp(self) -> None:
         super().setUp()
-        self.ciclo = self.abrir()
-        self.cobranca = self.cobranca_do_ciclo(self.ciclo)
+        self.cur = self.ligar("admin").cursor()
+        self.cur.execute(CONTEXTO.sql, CONTEXTO.args(self.tenant))
+        self.cur.execute(ABRIR.sql, ABRIR.args(self.subscricao, self.tenant, INICIO, FIM, PRECO))
+        self.ciclo = str(self.cur.fetchone()[0])
+        self.cobranca = str(uuid.uuid4())
+        validade = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=72)
+        self.cur.execute(
+            COBRANCA.sql,
+            COBRANCA.args(self.cobranca, self.tenant, self.ciclo, self.conta, "manual", None, PRECO, validade),
+        )
+        self.cur.fetchall()
+        self.cur.execute(EMITIR.sql, EMITIR.args(self.cobranca, self.conta, PRECO))
+        self.cur.fetchall()
+
+    def como(self, papel: str, sql: str, parametros: tuple = ()) -> int:
+        self.cur.execute(f"SET LOCAL ROLE {papel}")
+        try:
+            self.cur.execute(sql, parametros)
+            return int(self.cur.fetchone()[0])
+        finally:
+            self.cur.execute("RESET ROLE")
 
     def test_o_papel_novo_nao_ve_a_cobranca_nem_o_ledger_do_ciclo(self) -> None:
-        novo = self.cursor_papel("pay_encomendas", self.tenant)
-        antigo = self.cursor_papel("app", self.tenant)
         cobrancas = "SELECT count(*) FROM platform.payment_charges WHERE id = %s"
-        ledger = "SELECT count(*) FROM platform.payment_events WHERE charge_id = %s"
-        antigo.execute(cobrancas, (self.cobranca,))
-        self.assertEqual(antigo.fetchone()[0], 1, "o kamba_app ve a cobranca de assinatura")
-        novo.execute(cobrancas, (self.cobranca,))
-        self.assertEqual(novo.fetchone()[0], 0)
-        # O ledger do ciclo: pelas colunas do G7, o antigo ve o facto da emissao e
+        self.assertEqual(self.como("kamba_app", cobrancas, (self.cobranca,)), 1,
+                         "o kamba_app ve a cobranca de assinatura")
+        self.assertEqual(self.como(PAPEL, cobrancas, (self.cobranca,)), 0)
+        # O ledger do ciclo, pelas colunas do G7: o antigo ve o facto da emissao,
         # o novo nao ve nada; e o `charge_id` nem se le.
         do_ciclo = "SELECT count(*) FROM platform.payment_events WHERE account_id = %s"
-        antigo.execute(do_ciclo, (self.conta,))
-        self.assertGreater(antigo.fetchone()[0], 0, "o kamba_app ve o ledger do ciclo")
-        novo.execute(do_ciclo, (self.conta,))
-        self.assertEqual(novo.fetchone()[0], 0)
-        self.assertErroSql(PRIVILEGIO_INSUFICIENTE, novo, ledger, (self.cobranca,))
+        self.assertGreater(self.como("kamba_app", do_ciclo, (self.conta,)), 0,
+                           "o kamba_app ve o ledger do ciclo")
+        self.assertEqual(self.como(PAPEL, do_ciclo, (self.conta,)), 0)
+        self.cur.execute(f"SET LOCAL ROLE {PAPEL}")
+        self.assertErroSql(
+            PRIVILEGIO_INSUFICIENTE, self.cur,
+            "SELECT count(*) FROM platform.payment_events WHERE charge_id = %s", (self.cobranca,),
+        )
+        self.cur.execute("RESET ROLE")
 
     def test_o_papel_novo_nao_cria_uma_cobranca_de_ciclo(self) -> None:
         sql = (
@@ -136,11 +170,12 @@ class TestCobrancasDeAssinatura(ComBilling):
             "VALUES (%s, %s, %s, 2, %s, 'manual', 'transferencia', 100, 'AOA')"
         )
         args = (str(uuid.uuid4()), self.tenant, self.ciclo, self.conta)
-        self.assertErroSql(
-            PRIVILEGIO_INSUFICIENTE, self.cursor_papel("pay_encomendas", self.tenant), sql, args
-        )
+        self.cur.execute(f"SET LOCAL ROLE {PAPEL}")
+        self.assertErroSql(PRIVILEGIO_INSUFICIENTE, self.cur, sql, args)
         # O `kamba_app` ja nao a criava: a conta da KAMBA nao lhe e visivel, e o G-1 recusa.
-        self.assertErroSql(VIOLACAO_DE_CHECK, self.cursor_papel("app", self.tenant), sql, args)
+        self.cur.execute("SET LOCAL ROLE kamba_app")
+        self.assertErroSql(VIOLACAO_DE_CHECK, self.cur, sql, args)
+        self.cur.execute("RESET ROLE")
 
 
 class TestLojasAReconciliar(ComLedger):
@@ -257,8 +292,10 @@ class TestLojasAReconciliar(ComLedger):
                 "WHERE p.prosecdef AND n.nspname NOT IN ('pg_catalog', 'information_schema') "
                 "AND p.proname <> 'pay_lojas_a_reconciliar' "
                 "AND (pg_get_functiondef(p.oid) ~* 'INSERT\\s+INTO\\s+(platform\\.)?payment_charges' "
-                "     OR pg_get_functiondef(p.oid) ~* 'resolve_webhook_token' "
-                "     OR pg_get_functiondef(p.oid) ~* 'assert_beneficiary') ORDER BY 1"
+                # Chamadas, e nao mencoes: a `append_payment_event` cita o
+                # `assert_beneficiary` num comentario, e nao o chama.
+                "     OR pg_get_functiondef(p.oid) ~* 'resolve_webhook_token\\s*\\(' "
+                "     OR pg_get_functiondef(p.oid) ~* 'assert_beneficiary\\s*\\(') ORDER BY 1"
             ),
             [],
         )
