@@ -19,8 +19,9 @@
  * ## Mora em `pagamentos/` e não em `services/pay/`
  *
  * O bloco escreve `services/pay/src/billing/{cycles,price_book,accruals}.ts`, e
- * `services/pay/` não existe — é a mesma divergência que o `index.ts` deste
- * directório regista para o KAM-052 (dívida documental 148). Um ficheiro e não
+ * `services/pay/` não existia — é a mesma divergência que o `index.ts` deste
+ * directório regista para o KAM-052 (dívida documental 148, paga pelo KAM-278,
+ * cujo serviço não corre a facturação). Um ficheiro e não
  * três, porque os três são o mesmo ciclo e o `ci/thresholds.yaml` já põe este
  * directório no estrato `critico`.
  *

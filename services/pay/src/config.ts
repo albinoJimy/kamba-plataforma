@@ -1,0 +1,113 @@
+/**
+ * A configuração do serviço de pagamentos, lida do ambiente (KAM-278).
+ *
+ * ## As *flags* nascem desligadas, e só `staging` as liga
+ *
+ * O critério do bloco: «as *flags* continuam desligadas por omissão, e só a
+ * configuração de `staging` as liga». A omissão é a do `FLAGS_PROXYPAY_OMISSAO`
+ * do KAM-056 — as duas a `false` —, e ligá-las fora de `staging` **recusa o
+ * arranque**: um serviço novo em `prod` não se decide aqui (ADR-L013, linha (m)),
+ * e em `dev` não há chaves de *sandbox* nenhumas a usar.
+ *
+ * Só `"true"` liga. `"1"`, `"sim"` ou `"TRUE"` recusam, em vez de serem lidos
+ * como desligados: um valor que alguém escreveu a pensar que ligava e que o
+ * serviço lê como desligado é uma configuração errada em silêncio.
+ *
+ * ## A suite de conformidade
+ *
+ * O `registo.activar` do KAM-052 recusa um adaptador sem a suite verde no
+ * *sandbox* (§3.5). Quem sabe o veredicto é quem corre a suite: a lista de
+ * adaptadores verdes vem do ambiente (`KAMBA_PAY_CONFORMIDADE`), e a omissão é
+ * a lista vazia — o `CONFORMIDADE_VAZIA`. Em `staging` entra depois da corrida
+ * contra a *sandbox*, que é a primeira coisa feita com as chaves.
+ */
+
+import type { Ambiente } from "@kamba/core-ts/secrets";
+import { isAmbiente } from "@kamba/core-ts/secrets";
+
+export const VARIAVEIS = {
+  ambiente: "KAMBA_ENV",
+  porta: "PORT",
+  base: "KAMBA_PAY_DB_URL",
+  baseDosHooks: "KAMBA_PAY_HOOKS_DB_URL",
+  fila: "KAMBA_QUEUE_URL",
+  proxypay: "KAMBA_PAY_PROXYPAY_ENABLED",
+  baseDoFacilitador: "KAMBA_PAY_PROXYPAY_BASE",
+  conformidade: "KAMBA_PAY_CONFORMIDADE",
+  lojas: "KAMBA_PAY_TENANTS",
+} as const;
+
+export const PORTA_POR_OMISSAO = 3030;
+
+/** O único ambiente em que as *flags* ligam. */
+export const AMBIENTE_DAS_FLAGS: Ambiente = "staging";
+
+export type Configuracao = {
+  readonly ambiente: Ambiente;
+  readonly porta: number;
+  readonly proxypayEnabled: boolean;
+  /** Obrigatória com a *flag* ligada. */
+  readonly baseDoFacilitador: string | null;
+  readonly conformidade: readonly string[];
+  readonly lojas: readonly string[];
+};
+
+export class ConfiguracaoRecusada extends Error {
+  constructor(mensagem: string) {
+    super(mensagem);
+    this.name = "ConfiguracaoRecusada";
+  }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export function lerConfiguracao(env: Readonly<Record<string, string | undefined>>): Configuracao {
+  const bruto = env[VARIAVEIS.ambiente]?.trim() ?? "";
+  const ambiente: Ambiente = bruto === "" ? "dev" : (isAmbiente(bruto) ? bruto : _recusa(`${VARIAVEIS.ambiente} desconhecido`));
+
+  const flag = env[VARIAVEIS.proxypay]?.trim() ?? "";
+  if (flag !== "" && flag !== "true" && flag !== "false") {
+    _recusa(`${VARIAVEIS.proxypay} so aceita "true" ou "false"`);
+  }
+  const proxypayEnabled = flag === "true";
+  if (proxypayEnabled && ambiente !== AMBIENTE_DAS_FLAGS) {
+    _recusa(
+      `${VARIAVEIS.proxypay}=true so em ${AMBIENTE_DAS_FLAGS} (ADR-L013, linha (m)); ` +
+        "um servico de pagamentos noutro ambiente e decisao do fundador",
+    );
+  }
+
+  const baseBruta = env[VARIAVEIS.baseDoFacilitador]?.trim() ?? "";
+  if (proxypayEnabled && baseBruta === "") {
+    _recusa(`${VARIAVEIS.proxypay}=true pede ${VARIAVEIS.baseDoFacilitador}`);
+  }
+
+  const lojas = _lista(env[VARIAVEIS.lojas]);
+  for (const loja of lojas) {
+    if (!UUID.test(loja)) _recusa(`${VARIAVEIS.lojas} leva identificadores de tenant`);
+  }
+
+  const portaBruta = env[VARIAVEIS.porta]?.trim() ?? "";
+  const porta = portaBruta === "" ? PORTA_POR_OMISSAO : Number(portaBruta);
+  if (!Number.isInteger(porta) || porta < 1 || porta > 65_535) _recusa(`${VARIAVEIS.porta} invalida`);
+
+  return {
+    ambiente,
+    porta,
+    proxypayEnabled,
+    baseDoFacilitador: baseBruta === "" ? null : baseBruta,
+    conformidade: _lista(env[VARIAVEIS.conformidade]),
+    lojas,
+  };
+}
+
+function _lista(bruto: string | undefined): readonly string[] {
+  return (bruto ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s !== "");
+}
+
+function _recusa(mensagem: string): never {
+  throw new ConfiguracaoRecusada(mensagem);
+}

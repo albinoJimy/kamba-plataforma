@@ -10,6 +10,11 @@ entra aqui, pelo passo `subscricoes` do `db/preparar_staging.py`.
     com_pagamentos   os dois eventos que pagam e a referencia emitida (1A do
                      KAM-277), activos e com ordem. Sem eles o consumidor do COM
                      recusa arrancar (`exigirSubscricaoComOrdem`).
+    pay              o `order.created` (KAM-278), que o servico de pagamentos le
+                     para emitir a referencia. Sem ordem: o `order.created` nao e
+                     de `payment.%`, e a ordem por encomenda que a 1A pede e a do
+                     consumidor do COM, nao esta. O `pay` tambem so corre aqui
+                     (ADR-L013, linha (m)).
 
 Idempotente: uma linha que ja existe fica activa, com ordem e com a versao daqui. O
 dono (`kamba_migrator`) e o unico papel que escreve a tabela: o `kamba_batch` so a le
@@ -27,6 +32,7 @@ LINHAS = (
     ("com_pagamentos", "payment.confirmed", 1, "transacao", True),
     ("com_pagamentos", "payment.manual_confirmed", 1, "transacao", True),
     ("com_pagamentos", "payment.reference_issued", 2, "transacao", True),
+    ("pay", "order.created", 1, "transacao", False),
 )
 
 SQL = (

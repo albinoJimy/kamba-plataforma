@@ -34,8 +34,8 @@
  *
  * A porta e a costura para a base: em producao a reserva vive na
  * `payment_charges` (o `referencia` da cobranca), e quem a escreve e o servico
- * `pay`, que nao existe nesta arvore (divida 148). A `ReferenciasEmMemoria` e a
- * implementacao dos ensaios.
+ * `pay` (`ReferenciasDaEncomenda` em `services/pay/src/emissao.ts`, KAM-278). A
+ * `ReferenciasEmMemoria` e a implementacao dos ensaios.
  *
  * ## O `status()` le a fila, e o limite disso
  *
@@ -80,9 +80,11 @@ import {
 import { pedir, type Transporte } from "./http.ts";
 import {
   chaveUtilizavel,
+  type EntradaDaFila,
   eventoDoPagamento,
   exigirAssinatura,
   idDoPagamento,
+  lerEntradaDaFila,
   lerJson,
   lerPagamentoRps,
   type PagamentoRps,
@@ -374,6 +376,14 @@ export class ProxyPayRps implements PaymentProvider {
   }
 
   /**
+   * A fila **entrada a entrada**, com as ilegiveis a parte (KAM-278). E a que o
+   * `reconcile.ts` le: um pagamento com forma desconhecida nao para os outros.
+   */
+  async entradasPorReconhecer(acct: AccountSecrets): Promise<readonly EntradaDaFila[]> {
+    return this.#lerEntradas(acct);
+  }
+
+  /**
    * `DELETE /payments/{id}`. Um 404 e sucesso: o pagamento ja nao esta na
    * fila, que e o que se pedia — e e o que acontece quando a resposta de um
    * `DELETE` anterior se perdeu.
@@ -419,7 +429,17 @@ export class ProxyPayRps implements PaymentProvider {
     );
   }
 
+  /**
+   * Os pagamentos legiveis da fila. Os ilegiveis ficam de fora daqui — o
+   * `status()` e o `listUnacknowledged` so respondem sobre o que se le — e quem
+   * os ve e alerta e a reconciliacao, pelo `entradasPorReconhecer`.
+   */
   async #lerFila(acct: AccountSecrets): Promise<readonly PagamentoRps[]> {
+    const entradas = await this.#lerEntradas(acct);
+    return entradas.flatMap((e) => (e.legivel ? [e.pagamento] : []));
+  }
+
+  async #lerEntradas(acct: AccountSecrets): Promise<readonly EntradaDaFila[]> {
     const chave = _chaveOuRecusa(await this.#chaves(acct.credenciaisRef));
     const resposta = await pedir(this.#transporte, {
       metodo: "GET",
@@ -431,7 +451,7 @@ export class ProxyPayRps implements PaymentProvider {
     if (!Array.isArray(lido)) {
       throw new ProviderError("VALIDATION", "a fila GET /payments nao devolveu uma lista");
     }
-    return lido.map(lerPagamentoRps);
+    return lido.map(lerEntradaDaFila);
   }
 
   async #conta(accountId: Uuid): Promise<ContaProxyPay> {

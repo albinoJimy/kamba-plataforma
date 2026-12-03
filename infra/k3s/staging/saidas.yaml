@@ -14,6 +14,11 @@ destinos:
     protocolo: https
     razao: A Graph da Meta, com o número de teste (KAM-276). Declarado por quatro serviços.
     ticket: KAM-276
+  - fqdn: api.sandbox.proxypay.co.ao
+    porta: 443
+    protocolo: https
+    razao: A sandbox do ProxyPay, só pelo pay, com as chaves de teste do fundador (KAM-278, linhas (e) e (n)). A de produção não entra.
+    ticket: KAM-278
   - fqdn: api.anthropic.com
     porta: 443
     protocolo: https

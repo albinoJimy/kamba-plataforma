@@ -80,6 +80,30 @@ describe("gates do worker: o caminho que confirma", () => {
     }
   });
 
+  it("test_o_charge_dos_custom_fields_tem_de_ser_o_da_cobranca", () => {
+    // §5: «Referência bate com a cobrança (e `chargeId` em `custom_fields`, se o
+    // facilitador o devolve)». A cobrança achou-se pela referência; o `chargeId`
+    // é o que diz se é a nossa.
+    const comCharge = (providerChargeId: string): EntradaDosGates =>
+      entrada({ evento: { ...EVENTO, providerChargeId } });
+    assert.deepEqual(avaliarGates(comCharge(COBRANCA.chargeId)), { tipo: "confirmado" });
+    assert.deepEqual(avaliarGates(comCharge("outra-integracao")), { tipo: "orfao" });
+    assert.deepEqual(
+      avaliarGates({ ...comCharge("outra-integracao"), jaRegistado: true }),
+      { tipo: "orfao" },
+    );
+  });
+
+  it("test_sem_charge_e_orfao_so_onde_o_facilitador_o_devolve_sempre", () => {
+    assert.deepEqual(avaliarGates(entrada({ exigeChargeId: true })), { tipo: "orfao" });
+    assert.deepEqual(
+      avaliarGates(entrada({ exigeChargeId: true, evento: { ...EVENTO, providerChargeId: COBRANCA.chargeId } })),
+      { tipo: "confirmado" },
+    );
+    // Sem a exigência (o manual, o falso), o evento sem charge segue os outros gates.
+    assert.deepEqual(avaliarGates(entrada()), { tipo: "confirmado" });
+  });
+
   it("test_a_lista_dos_gates_e_a_do_§5", () => {
     // O G1 é do *handler* e o G8 é do KAM-054 — ver o cabeçalho do módulo. Que
     // esta lista tenha **seis** e não oito é uma afirmação sobre o escopo, e

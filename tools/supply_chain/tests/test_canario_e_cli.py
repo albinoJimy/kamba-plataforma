@@ -89,7 +89,10 @@ class TestRepositorioReal(unittest.TestCase):
         #
         # **KAM-271: de 7 para 8.** O `infra/k3s/instalacao/ensaio/Dockerfile`, o
         # no descartavel do ensaio da instalacao, com a base Python do inventario.
-        self.assertEqual(resumo["dockerfiles"], 8)
+        #
+        # **KAM-278: de 8 para 9.** O `services/pay/Dockerfile`, o servico de
+        # pagamentos, com a mesma base Node dos servicos.
+        self.assertEqual(resumo["dockerfiles"], 9)
         # KAM-019: oito mais os quatro do compose do spike, todos `read_only`.
         # **KAM-030: mais um**, o proxy LiteLLM do `make llm-proxy` — tambem
         # `read_only`, com `cap_drop: ALL` e `no-new-privileges`.
@@ -146,7 +149,10 @@ class TestRepositorioReal(unittest.TestCase):
         # **KAM-279: de 75 para 76.** O `com-pagamentos` (imagem do COM, o
         # consumidor dos eventos de pagamento), **+1 so em *staging***: em
         # desenvolvimento e em producao nao entra nesta onda.
-        self.assertEqual(resumo["servicos"], 76)
+        #
+        # **KAM-278: de 76 para 77.** O `pay`, o servico de pagamentos, **+1 so em
+        # *staging*** (ADR-L013, linha (m)): o compose de producao nao o tem.
+        self.assertEqual(resumo["servicos"], 77)
 
         _, resumo = egress.verificar(ROOT)
         # Idem: as quatro listas de saidas sao **vazias** com `por_omissao:
@@ -195,7 +201,9 @@ class TestRepositorioReal(unittest.TestCase):
         # **KAM-279: de 34 para 35.** O servico `com-pagamentos`
         # (`infra/egress/`), com `destinos: []`: consome da fila e escreve na
         # base, os dois em `data`.
-        self.assertEqual(resumo["servicos"], 35)
+        # **KAM-278: de 35 para 36.** O `services/pay/egress.yaml`, e e o unico
+        # destes com destino: a *sandbox* do facilitador de pagamentos.
+        self.assertEqual(resumo["servicos"], 36)
         # **E os destinos de 3 para 8**, que e a conta que importa ler devagar:
         # os 3 do `litellm` continuam, o `gwy` passa a declarar
         # `graph.facebook.com` (ADR-001 faz dele o unico servico que fala com a
@@ -230,7 +238,10 @@ class TestRepositorioReal(unittest.TestCase):
         # leitura das chaves virtuais do projecto Doppler delas, decisao do
         # fundador de 2026-11-24), e o proxy passa a abri-lo: um FQDN novo,
         # contado dos dois lados.
-        self.assertEqual(resumo["destinos"], 15)
+        # **KAM-278: de 15 para 16.** O `pay` declara a *sandbox* do ProxyPay. O
+        # proxy de producao nao a abre: so a lista de saidas de *staging* no k3s
+        # (`infra/k3s/staging/saidas.yaml`) a tem.
+        self.assertEqual(resumo["destinos"], 16)
 
         _, resumo = licencas.verificar(ROOT)
         self.assertEqual(resumo["estados"]["pendente_de_decisao"], 2)  # redis e valkey: D12

@@ -1,13 +1,11 @@
 /**
  * O *handler* genérico `POST /hooks/pay/{provider}/{webhook_token}` (KAM-053).
  *
- * Corre no serviço `pay` atrás do GWY. **O serviço `pay` não existe nesta
- * árvore** — os cinco são `agr`, `com`, `gwy`, `onboarding-web` e
- * `worker-canal` —, e é a dívida documental 148, que o KAM-052 abriu quando pôs
- * o `pay-core` aqui em vez de em `services/pay/`. Este módulo segue a mesma
- * decisão por consistência e por uma razão que não é só essa: o que ele
- * entrega é uma **fábrica de rotas** sobre portas, e é essa forma que deixa o
- * serviço montá-lo quando existir sem o reescrever.
+ * Corre no serviço `pay` (`services/pay/`, KAM-278, só em `staging`), que o
+ * monta sobre as suas portas. Vive aqui e não lá pela decisão do KAM-052 que pôs
+ * o `pay-core` em `packages/core-ts/` (dívida documental 148, paga pelo KAM-278):
+ * o que ele entrega é uma **fábrica de rotas** sobre portas, e é essa forma que
+ * deixou o serviço montá-lo sem o reescrever.
  *
  * ## A ordem é o ticket, e não uma preferência
  *
@@ -167,7 +165,9 @@ export type Inbox = {
   }): Promise<bigint>;
   marcar(
     recibo: bigint,
-    estado: EstadoDaEntrega,
+    // O `processado` e o `duplicado` sao do *worker* (KAM-278), que marca pela
+    // mesma porta depois de escrever no ledger.
+    estado: EstadoDaEntrega | "processado" | "duplicado",
     campos?: { readonly authnOk?: boolean; readonly erro?: string },
   ): Promise<void>;
 };

@@ -1,0 +1,152 @@
+# GERADO por `python -m k3s_staging gerar` do infra/compose/docker-compose.staging.yml
+# (KAM-272). Nao editar a mao: o ensaio do `tools/k3s_staging` compara-o com o gerado.
+apiVersion: "v1"
+kind: "List"
+items:
+  - apiVersion: "v1"
+    kind: "ConfigMap"
+    metadata:
+      name: "pay-segredos"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "pay"
+    data:
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_COMMIT_SHA < /run/kamba/valores/KAMBA_COMMIT_SHA || :\nIFS= read -r KAMBA_SECRET_DB_APP_PASSWORD < /run/kamba/valores/KAMBA_SECRET_DB_APP_PASSWORD || :\nIFS= read -r KAMBA_SECRET_QUEUE_PASSWORD < /run/kamba/valores/KAMBA_SECRET_QUEUE_PASSWORD || :\nKAMBA_PAY_DB_URL=\"postgresql://kamba_app:${KAMBA_SECRET_DB_APP_PASSWORD:?}@postgres:5432/kamba_platform\"\nKAMBA_PAY_HOOKS_DB_URL=\"postgresql://kamba_app:${KAMBA_SECRET_DB_APP_PASSWORD:?}@postgres:5432/kamba_platform\"\nKAMBA_COMMIT_SHA=\"${KAMBA_COMMIT_SHA:?}\"\nKAMBA_DATA_CLASS=\"synthetic\"\nKAMBA_PAY_CONFORMIDADE=\"${KAMBA_PAY_CONFORMIDADE:-}\"\nKAMBA_PAY_DB_URL=\"${KAMBA_PAY_DB_URL:?}\"\nKAMBA_PAY_HOOKS_DB_URL=\"${KAMBA_PAY_HOOKS_DB_URL:?}\"\nKAMBA_PAY_TENANTS=\"${KAMBA_PAY_TENANTS:-}\"\nKAMBA_QUEUE_URL=\"redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?}@queue:6379\"\nKAMBA_SECRET_PROXYPAY_API_KEY=\"${KAMBA_SECRET_PROXYPAY_API_KEY:-}\"\nunset KAMBA_SECRET_DB_APP_PASSWORD KAMBA_SECRET_QUEUE_PASSWORD\n"
+  - apiVersion: "v1"
+    kind: "Service"
+    metadata:
+      name: "pay"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "pay"
+    spec:
+      clusterIP: "None"
+      selector:
+        app.kubernetes.io/name: "pay"
+  - apiVersion: "apps/v1"
+    kind: "Deployment"
+    metadata:
+      name: "pay"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "pay"
+      annotations:
+        kamba/imagem: "services/pay/Dockerfile"
+    spec:
+      progressDeadlineSeconds: 1200
+      replicas: 1
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: "pay"
+      strategy:
+        type: "Recreate"
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: "pay"
+            kamba/rede-app: "sim"
+            kamba/rede-data: "sim"
+            kamba/saida: "sim"
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - name: "pay"
+              imagePullPolicy: "IfNotPresent"
+              command:
+                - "/bin/sh"
+                - "/run/kamba/lancador.sh"
+                - "/usr/local/bin/docker-entrypoint.sh"
+              args:
+                - "node"
+                - "services/pay/src/server.ts"
+              env:
+                - name: "HOST"
+                  value: "0.0.0.0"
+                - name: "HTTPS_PROXY"
+                  value: "http://proxy-saida:3128"
+                - name: "HTTP_PROXY"
+                  value: "http://proxy-saida:3128"
+                - name: "KAMBA_ENV"
+                  value: "staging"
+                - name: "KAMBA_PAY_PROXYPAY_BASE"
+                  value: "https://api.sandbox.proxypay.co.ao"
+                - name: "KAMBA_PAY_PROXYPAY_ENABLED"
+                  value: "true"
+                - name: "NODE_ENV"
+                  value: "production"
+                - name: "NODE_USE_ENV_PROXY"
+                  value: "1"
+                - name: "NO_PROXY"
+                  value: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,com,chatwoot,onboarding-web,worker-canal,prometheus,proxy-tls,langfuse,.internal"
+                - name: "PORT"
+                  value: "3030"
+              readinessProbe:
+                exec:
+                  command:
+                    - "node"
+                    - "-e"
+                    - "fetch('http://127.0.0.1:3030/healthz') .then(r => process.exit(r.ok ? 0 : 1)) .catch(() => process.exit(1))"
+                failureThreshold: 6
+                periodSeconds: 10
+                timeoutSeconds: 5
+              resources:
+                limits:
+                  cpu: "250m"
+                  memory: "256Mi"
+                requests:
+                  cpu: "25m"
+                  memory: "128Mi"
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - "ALL"
+                readOnlyRootFilesystem: true
+                runAsGroup: 1000
+                runAsNonRoot: true
+                runAsUser: 1000
+                seccompProfile:
+                  type: "RuntimeDefault"
+              volumeMounts:
+                - mountPath: "/tmp"
+                  name: "memoria-0"
+                - mountPath: "/run/kamba"
+                  name: "segredos"
+                  readOnly: true
+                - mountPath: "/run/base-preparada"
+                  name: "base"
+                  readOnly: true
+          dnsPolicy: "None"
+          enableServiceLinks: false
+          securityContext:
+            fsGroup: 1000
+            runAsNonRoot: true
+            seccompProfile:
+              type: "RuntimeDefault"
+          volumes:
+            - emptyDir:
+                medium: "Memory"
+                sizeLimit: "64Mi"
+              name: "memoria-0"
+            - name: "segredos"
+              projected:
+                defaultMode: 288
+                sources:
+                  - configMap:
+                      name: "pay-segredos"
+                  - secret:
+                      items:
+                        - key: "KAMBA_COMMIT_SHA"
+                          path: "valores/KAMBA_COMMIT_SHA"
+                        - key: "KAMBA_SECRET_DB_APP_PASSWORD"
+                          path: "valores/KAMBA_SECRET_DB_APP_PASSWORD"
+                        - key: "KAMBA_SECRET_QUEUE_PASSWORD"
+                          path: "valores/KAMBA_SECRET_QUEUE_PASSWORD"
+                      name: "kamba-staging-valores"
+                  - configMap:
+                      name: "lancador"
+            - configMap:
+                name: "base-preparada"
+                optional: false
+              name: "base"

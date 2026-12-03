@@ -8,8 +8,8 @@
  * ## Porque é pura, e porque é que isso não é uma fuga
  *
  * A orquestração do *worker* — ler o *inbox*, abrir transacção, chamar a porta,
- * marcar o recibo — é I/O, e vive no serviço `pay`, que **não existe nesta
- * árvore** (dívida documental 148). O que **não** tem de esperar pelo serviço é
+ * marcar o recibo — é I/O, e vive no serviço `pay` (`services/pay/src/worker.ts`,
+ * KAM-278). O que **não** tem de esperar pelo serviço é
  * a decisão: dado o estado da cobrança e um evento já autenticado, que *gate*
  * falha e o que se escreve. Essa é uma função da tabela do §5 e de nada mais, e
  * uma função dessas prova-se sem base de dados nem fila.
@@ -161,6 +161,12 @@ export type EntradaDosGates = {
   readonly cobranca: CobrancaParaGates | null;
   /** O G7: esta entrega já está no ledger? */
   readonly jaRegistado: boolean;
+  /**
+   * O facilitador devolve sempre o `chargeId` nos `custom_fields` (o RPS:
+   * enviamo-lo em cada referência, e o `E2` §1.2 dá como CONFIRMADO que passa
+   * para o pagamento). Com `true`, um evento sem ele não é de cobrança nossa.
+   */
+  readonly exigeChargeId?: boolean;
 };
 
 /**
@@ -182,6 +188,15 @@ export function avaliarGates(entrada: EntradaDosGates): VeredictoDosGates {
 
   // G3: cobrança existente para `(provider, account_id, referencia)`.
   if (cobranca === null) {
+    return { tipo: "orfao" };
+  }
+  // G3 e G5: a cobrança é a do `chargeId` dos `custom_fields`, quando o
+  // facilitador o devolve (§5: «e `chargeId` em `custom_fields`»). O mesmo
+  // critério do `reconcile.ts` para «é nossa»: as duas vias dizem o mesmo.
+  if (
+    (evento.providerChargeId != null && evento.providerChargeId !== cobranca.chargeId) ||
+    (entrada.exigeChargeId === true && evento.providerChargeId == null)
+  ) {
     return { tipo: "orfao" };
   }
 
@@ -210,7 +225,7 @@ export function avaliarGates(entrada: EntradaDosGates): VeredictoDosGates {
   if (
     destino?.entidade != null &&
     conta.entidade != null &&
-    destino.entidade !== conta.entidade
+    !mesmaEntidade(destino.entidade, conta.entidade)
   ) {
     return divergente("G2", "entidade_divergente");
   }
@@ -243,6 +258,27 @@ export function avaliarGates(entrada: EntradaDosGates): VeredictoDosGates {
     return { tipo: "tardio" };
   }
   return { tipo: "duplo", gate: "G6", estadoDaCobranca: cobranca.estado };
+}
+
+/**
+ * A mesma entidade, dita de duas formas (KAM-278).
+ *
+ * A entidade EMIS e um numero de cinco algarismos que a conta guarda como
+ * texto (`00123`). O facilitador pode devolve-la como numero JSON (`123`), e o
+ * `lerPagamentoRps` le-a como `"123"`: comparada como texto, um pagamento certo
+ * saia `divergente` no G2 (medido pelo KAM-267 contra um servidor local). **So
+ * se tiram os zeros a esquerda quando os dois lados sao so algarismos**; tudo o
+ * resto compara-se como esta, e `"00123"` contra `"12300"` continua diferente.
+ *
+ * A forma real so a *sandbox* a mostra; isto trata as duas que se conhecem, e
+ * reverte-se aqui se a forma real for outra.
+ */
+export function mesmaEntidade(a: string, b: string): boolean {
+  if (a === b) return true;
+  const algarismos = /^[0-9]+$/;
+  if (!algarismos.test(a) || !algarismos.test(b)) return false;
+  const semZeros = (t: string): string => t.replace(/^0+(?=[0-9])/, "");
+  return semZeros(a) === semZeros(b);
 }
 
 /**

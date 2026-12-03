@@ -66,7 +66,7 @@ type Montagem = {
   }[];
   readonly marcacoes: {
     recibo: bigint;
-    estado: EstadoDaEntrega;
+    estado: EstadoDaEntrega | "processado" | "duplicado";
     authnOk?: boolean | undefined;
     erro?: string | undefined;
   }[];
