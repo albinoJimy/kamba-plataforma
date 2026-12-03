@@ -831,19 +831,19 @@ export async function concluirIntencao(
   await e.emitir.query(SQL_ABRIR_CRIACAO);
   let estado;
   try {
-      estado = await registar(e, {
+    estado = await registar(e, {
       intentKey: chaveActual,
       contactId: rascunho.contactId,
       totalMinor: proposta.totalMinor,
       currency: proposta.currency,
       entregaModo: rascunho.entregaModo,
       linhas: proposta.linhas.map((linha) => ({
-      sku: linha.sku,
-      nome: linha.nome,
-      qty: linha.qty,
-      precoMinor: linha.precoMinor,
-      precoTipo: linha.precoTipo,
-      origemPreco: linha.origemPreco,
+        sku: linha.sku,
+        nome: linha.nome,
+        qty: linha.qty,
+        precoMinor: linha.precoMinor,
+        precoTipo: linha.precoTipo,
+        origemPreco: linha.origemPreco,
       })),
       confirmacaoDono: confirmacao,
       // Nulo em toda a Fase 0: não há Medusa em `infra/compose/` (KAM-042). É a

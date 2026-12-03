@@ -3383,10 +3383,10 @@ Que, em `staging`, uma encomenda confirmada pelo cliente chegue a `paga` pelo ca
 - [x] **A reserva é parte do caminho:** uma encomenda confirmada reserva; sem stock suficiente a encomenda segue o que a decisão disser, e nunca chega a `paga` sem reserva. O ensaio cobre stock suficiente, insuficiente e duas encomendas a concorrer pela última unidade.
 - [x] **Os escritores do `stock_quantidade` são os que a decisão do KAM-277 nomear**, numa lista fechada, e cada um com o seu privilégio. A concessão que faltar pede vaga de migração. Uma oferta `garantido` sem quantidade continua a não se reservar, e o ensaio prova-o.
 - [x] **O disponível desce exactamente uma vez por encomenda paga**, medido na base, com a repetição de cada evento e com duas encomendas a concorrer.
-- [ ] **O circuito `criada → aguarda_pagamento → paga`** corre num PostgreSQL e numa fila reais, com a linha no `order_state_log` de cada passo e um só `order.paid`. Repetir cada evento não acrescenta transição, reserva nem evento.
+- [x] **O circuito `criada → aguarda_pagamento → paga`** corre num PostgreSQL e numa fila reais, com a linha no `order_state_log` de cada passo e um só `order.paid`. Repetir cada evento não acrescenta transição, reserva nem evento.
 - [x] **O consumidor do COM está implantado** no *compose* e no manifesto de `staging`, com a subscrição semeada por configuração de implantação. Sem a subscrição recusa arrancar.
 - [x] **As barreiras da base mantêm-se:** corre com o papel da aplicação, sem `BYPASSRLS`, sem `UPDATE` directo ao estado e sem `INSERT` no *ledger* fora das funções.
-- [ ] **O evento publica-se:** o `order.paid` sai do *outbox* com o `produtor` preenchido (KAM-282).
+- [x] **O evento publica-se:** o `order.paid` sai do *outbox* com o `produtor` preenchido (KAM-282).
 - [x] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
 
 ### Detalhes Técnicos
@@ -3416,7 +3416,7 @@ Que, em `staging`, uma encomenda confirmada pelo cliente chegue a `paga` pelo ca
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
 - [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
 - [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
 
@@ -3444,13 +3444,25 @@ de operação do consumidor em `staging` reusa a do consumidor do canal (`kamba_
 
 ### Verificação dos Critérios de Aceitação
 
-Nove critérios, **sete marcados**. Medido no ramo `feature/KAM-279-reserva-na-criacao`, sobre a `publico/main` em
-`70eb0c14`. Ensaios TypeScript do COM em contentor (`node:24.21.0`): **`tests 720`, `pass 720`**, `tsc` limpo.
+Nove critérios, **nove marcados**. Medido no ramo `feature/KAM-279-reserva-na-criacao` (PR #310) e, para os critérios 5
+e 8, no `fix/KAM-279-savepoint-da-criacao`, sobre a `publico/main` em `bdfde51f`. Ensaios TypeScript do COM em
+contentor (`node:24.21.0`): **`tests 722`, `pass 722`**, `tsc` limpo.
 Base: a suite `tests_encomendas` do *gate* 8 contra um PostgreSQL real (módulos tocados, **`OK`**), os módulos
 `test_catalogo`, `test_inventario`, `test_privilegios`, `test_migracao` e `test_modos_privilegios` de `db/tests`
 (**`Ran 82`, `OK`**) e o X-05 do *gate* 6 (**`Ran 34`, `OK`**). As quatro mutações da revisão `0094` em
 `../db/mutacoes.py`, corridas uma a uma sobre a suite: **quatro apanhadas em quatro** (o corredor do ficheiro recusa
 correr por um ensaio alheio, o `packages/core-ts/tests_bd/confianca.bd.test.ts`, que importa por especificador).
+O circuito dos critérios 5 e 8, na suite `tests_entrada` (`python db/gate_bd.py --suite tests_entrada`, focado no
+módulo): **`Ran 1`, `OK`**, com os processos de produção contra PostgreSQL e fila reais.
+
+**O circuito apanhou um defeito do ramo que os ensaios TS não viam.** A primeira corrida deu 500 na criação
+(`tratador_falhou:ChamadaNaoPermitidaError`): o *savepoint* `com_criacao` passa pelo `emitir`, e o adaptador do COM
+só deixava passar quatro cadeias por esse cliente. Corria **com ou sem a bandeira**, pelo que toda a criação pela API
+interna estava partida. O duplo dos ensaios da saga não tem a barreira. Correcção: as três cadeias do *savepoint*
+entram na lista do adaptador (`../services/com/src/adapters/medusa/index.ts`), com o ensaio do caminho legítimo
+`o Registo.emitir deixa passar o savepoint da criacao` e o da recusa de tudo o que só se parece com ele (outro nome,
+uma segunda instrução colada, caixa ou espaços diferentes) em `produtos.operacoes.test.ts`; a comparação continua a
+ser por igualdade de texto. A segunda corrida do circuito passou.
 
 | Critério | Estado | Evidência nomeada |
 |---|---|---|
@@ -3458,10 +3470,10 @@ correr por um ensaio alheio, o `packages/core-ts/tests_bd/confianca.bd.test.ts`,
 | 2 | marcado | `../services/com/src/orders/create_order.ts`: a encomenda, o `order.created` e a reserva sob o *savepoint* `com_criacao`; sem stock desfaz-se e o recibo fecha `falhada`. Ensaios em `../services/com/tests/orders.saga.test.ts` (suficiente, insuficiente, repetição depois de repor, duas encomendas pela última unidade) e, contra a base, `test_duas_encomendas_pela_ultima_unidade` (`../db/tests_encomendas/test_consumo_de_stock.py`, pelo `SQL_RESERVAR` do módulo, em paralelo) mais o `test_mil_paralelas_sobre_stock_dez_dao_dez_reservas_e_zero_acima` do KAM-045. «Nunca chega a `paga` sem reserva»: a referência sobre uma encomenda sem reserva activa vai à DLQ e não transita (`payments.referencia.test.ts`) |
 | 3 | marcado | Os escritores por `UPDATE`, lista fechada no dicionário §3.46 (emenda 1.154): o comando da loja (`kamba_batch`), a semente de dev (`kamba_batch`) e a função da `0094` (só desce). `test_a_aplicacao_nao_escreve_a_quantidade_directamente` (`42501`) e `test_execute_so_do_kamba_app`. O `garantido` sem quantidade não se encomenda: `uma oferta garantido sem quantidade declarada não se encomenda: OUT_OF_STOCK` e o `test_um_garantido_sem_quantidade_nao_se_reserva` do KAM-045. **O limite, devolvido à coordenação:** o `INSERT` de tabela da `0028` deixa o `kamba_app` declarar a quantidade de uma oferta **nova**; nenhum código o faz |
 | 4 | marcado | `test_desce_a_quantidade_e_os_reservados_uma_vez`: (10, 3) passa a (7, 0), o disponível fica em 7, e três repetições descem zero. A repetição da criação não reserva outra vez (`repetir a mesma intenção…`), e a da referência é `duplicado` no `consumir`. As duas encomendas pela última unidade: (1, 1) depois de reservar, (0, 0) depois de pagar duas vezes |
-| 5 | **vazia**, `parcial` | Os passos estão medidos em separado: a criação com reserva, a transição `criada → aguarda_pagamento` pelo `payment.reference_issued` com a linha no registo e a causa (`payments.referencia.test.ts`, também pelo `consumir`), a `paga` e o consumo pela função contra a base. **O circuito inteiro num PostgreSQL e numa fila reais não correu**: precisa do serviço de pagamentos do KAM-278, e o ensaio corre depois de ele fundir |
+| 5 | marcado | `test_da_encomenda_a_paga_e_a_repeticao_nao_muda_nada` (`../db/tests_entrada/test_circuito_da_paga.py`), com os processos de produção — o `server.ts` do COM com `COM_RESERVA_NA_CRIACAO=1`, o `consumidor.ts` de pagamentos e o `publicador.ts` — contra PostgreSQL e fila reais. A encomenda nasce pela API interna (proposta e criação) com a reserva provisória e o stock em (5, 2); a referência leva-a a `aguarda_pagamento` e o pagamento confirmado a `paga`, com **duas** linhas no `order_state_log` (`payment.reference_issued` e `payment.confirmed`, actor `sistema`), a reserva `consumida`, o stock em (3, 0), um `order.created`, um `order.paid`, dois recibos de consumo e zero na DLQ. **A repetição:** os três eventos voltam a publicar-se pelo *outbox*, e nada muda — transições, reservas, stock, eventos e recibos. Dentro da janela do `removeOnComplete` quem a absorve é a fila, pelo `jobId`; fora dela é o `events_consumed`, medido em `payments.referencia.test.ts` e `orders.pagamento_tardio.test.ts`. **Limite:** os dois `payment.*` emite-os o ensaio pelo `evt_emitir`; o circuito com o serviço de pagamentos do KAM-278 é o guião do KAM-281 |
 | 6 | marcado | `../infra/compose/docker-compose.staging.yml` (serviço `com-pagamentos`) e `../infra/k3s/staging/manifestos/com-pagamentos.yaml`, gerado (`python -m k3s_staging gerar --verificar` conforme). A subscrição `com_pagamentos` dos três tipos semeia-a o passo `subscricoes` do `../db/preparar_staging.py`. Sem a linha da referência recusa arrancar: `KAM-279: sem a linha da referência emitida, o arranque é recusado` (`payments.arranque.test.ts`). **Não aplicado** ainda no cluster |
 | 7 | marcado | O consumidor corre com a cadeia do `kamba_app` (`KAMBA_COM_DB_URL`). A transição passa pelo `transition` (CAS e registo); o consumo de stock só pela função, com `EXECUTE`; o *ledger* não é tocado. O `kamba_app` é recusado no `UPDATE` da `stock_quantidade` (`42501`), e a função só vê o tenant do contexto: `test_sem_contexto_recusa` (`42501`) e `test_com_o_contexto_de_outro_tenant_nao_encontra_nada` |
-| 8 | **vazia**, `parcial` | O processo dá `application_name = com:pagamentos` à ligação do consumo (KAM-282, `produtor.test.ts`), e o `order.paid` emite-se pelo `transition`. A publicação medida no *outbox* real fica com o critério 5 |
+| 8 | marcado | No mesmo ensaio, o `order.paid` sai do *outbox* publicado à primeira, com `produtor = com:pagamentos`, uma cópia no `events_log` e zero tentativas falhadas (o `exigir_publicado` do KAM-282) |
 | 9 | marcado | `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. A reserva na criação está atrás da bandeira, que o *compose* de `prod` não tem |
 
 **O `payment.failed` sem consumidor** fica como estava: a encomenda espera, só com alerta, e o guião do KAM-281 já o
@@ -3471,7 +3483,7 @@ lista como não provado.
 
 | DoD | Estado | Evidência nomeada |
 |---|---|---|
-| 1 | **vazia**, `parcial` | Os critérios 5 e 8 |
+| 1 | marcado | As duas tabelas acima, com o comando e a saída de cada medição no parágrafo de abertura |
 | 2 | marcado | O `scan_secrets` do *hook* de *commit* limpo; os ensaios usam UUID gerados e nenhum telefone |
 | 3 | marcado | Nenhum domínio, endereço, nó nem identificador de conta nos ficheiros novos; os nomes das cadeias de ligação são variáveis que o *deploy* já dá |
 
