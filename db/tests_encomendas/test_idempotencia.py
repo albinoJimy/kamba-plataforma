@@ -65,6 +65,7 @@ from tests_encomendas.consultas import (
     SQL_CONFIRMACAO_DO_DONO,
     SQL_EMITIR,
     SQL_FALHAR_INTENCAO,
+    SQL_FALHAR_INTENCAO_SEM_STOCK,
     SQL_LER_CONFIRMACAO,
     SQL_LER_INTENCAO,
     SQL_PEDIDO_POR_PAGAR,
@@ -598,6 +599,29 @@ class TestFalhaERetoma(ComEncomendas):
             (self.tenant, self.chave),
         )
         self.assertEqual(int(self.semente.fetchone()[0]), 0)
+
+    def test_sem_stock_o_recibo_fecha_falhada_sem_esperar_os_dois_minutos(self) -> None:
+        """KAM-279 (3A do KAM-277): a saga que nao reserva fecha o seu recibo.
+
+        Sem o instante no predicado, ao contrario do `SQL_FALHAR_INTENCAO`: nao se
+        mede abandono, e a propria saga a dizer que acabou sem encomenda. Fecha
+        so um `em_curso`, e a segunda vez casa zero linhas.
+        """
+        _saga_noutra_ligacao(
+            self.tenant,
+            self.contacto,
+            self.chave,
+            self.hash,
+            falhar_antes_do_espelho=True,
+        )
+        self.assertEqual(self._recibo()[0], "em_curso")
+        self.assertEqual(
+            len(_no_app(self.tenant, SQL_FALHAR_INTENCAO_SEM_STOCK, self.tenant, self.chave)), 1
+        )
+        self.assertEqual(self._recibo(), ("falhada", None))
+        self.assertEqual(
+            _no_app(self.tenant, SQL_FALHAR_INTENCAO_SEM_STOCK, self.tenant, self.chave), []
+        )
 
     def test_um_em_curso_recente_nao_se_retoma(self) -> None:
         """A barreira dos dois minutos, pelo lado que protege.

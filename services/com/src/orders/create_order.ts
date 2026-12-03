@@ -59,8 +59,9 @@
  *
  * ## O que esta função **não** faz, e o credor de cada um
  *
- * * **não reserva stock** — o `reserveStock` e a `stock_reservations` são do
- *   **KAM-045**, e o critério 7 deste bloco diz por extenso que a encomenda do
+ * * **reserva stock desde o KAM-279, e só na encomenda que não espera pelo
+ *   dono** — na T2, sob *savepoint*, pelo `reserveStock` do KAM-045 (2A e 3A do
+ *   KAM-277); o critério 7 deste bloco continua a valer: a encomenda do
  *   `confirmar_dono` fica «sem referência nem reserva»;
  * * **não emite `charge.requested`** — esse tipo **não existe** no catálogo
  *   publicado (nenhuma pasta de `contratos/eventos/` é ele; o §3.5 do
@@ -93,13 +94,19 @@ import {
   type OrderState,
 } from "./contrato.ts";
 import {
+  SQL_ABRIR_CRIACAO,
   SQL_CONCLUIR_INTENCAO,
+  SQL_DESFAZER_CRIACAO,
   SQL_ENCOMENDA_DA_CHAVE,
   SQL_FALHAR_INTENCAO,
+  SQL_FALHAR_INTENCAO_SEM_STOCK,
+  SQL_FECHAR_CRIACAO,
   SQL_LER_INTENCAO,
   SQL_PEDIDO_POR_PAGAR,
   SQL_RETOMAR_INTENCAO,
 } from "./consultas.ts";
+import { TTL_OMISSAO_MS } from "../reservations/contrato.ts";
+import { reserveStock } from "../reservations/reserve.ts";
 import {
   cartIdValido,
   chavesDoAnel,
@@ -374,6 +381,15 @@ export interface MontagemDaCriacao {
   readonly anel: AnelDoSegredo;
   /** Ver a `AutoridadeDeStock`. Ausente na Fase 0. */
   readonly stockDisponivel?: AutoridadeDeStock;
+  /**
+   * KAM-279: reservar na T2, com a encomenda (2A e 3A do KAM-277). **Desligado
+   * por omissão**, e ligado só onde o caminho inteiro corre: em `staging`, pelo
+   * `COM_RESERVA_NA_CRIACAO` do *compose*. Onde ninguém declara a quantidade
+   * (5A: só o comando da loja de `staging` a escreve) nem consome a reserva (o
+   * consumidor de pagamentos não corre), reservar recusava toda a oferta
+   * `garantido` e prendia o stock do `indicativo` para sempre.
+   */
+  readonly reservarNaCriacao?: boolean;
   /** O relógio. Injectável para que a fronteira da janela seja um ensaio. */
   readonly agora?: () => Date;
   /** A espera. Injectável para que o ensaio do `em_curso` não durma 3 s. */
@@ -801,11 +817,18 @@ export async function concluirIntencao(
   proposta: Proposta,
   rascunho: RascunhoDoCarrinho,
   porPagar: PedidoPorPagar | null,
+  reservar = false,
 ): Promise<ResultadoDaCriacao> {
   const confirmacao: ConfirmacaoDoDono = proposta.exigeConfirmacaoDoDono
     ? "pendente"
     : "nao_aplicavel";
 
+  // **KAM-279 (2A e 3A do KAM-277): a encomenda e a reserva nascem juntas, ou
+  // nenhuma.** O *savepoint* abre antes da encomenda e fecha depois da reserva:
+  // sem stock, desfaz-se a encomenda, o `order.created` do *outbox* e as linhas
+  // já reservadas, e o recibo fecha-se `falhada` **nesta** transacção — senão
+  // ficava `em_curso` e o cliente esperava dois minutos para poder repetir.
+  await e.emitir.query(SQL_ABRIR_CRIACAO);
   let estado;
   try {
       estado = await registar(e, {
@@ -843,10 +866,42 @@ export async function concluirIntencao(
     // Achado da revisão adversarial. O que ele apanhou não foi a corrida — essa
     // está travada —, foi a **forma** com que o travão chega.
     if (sqlstateDe(erro) !== SQLSTATE_UNICIDADE) throw erro;
+    // O `23505` abortou o que corria desde o *savepoint*; sem voltar a ele, a
+    // leitura seguinte morria com `25P02` (transacção abortada).
+    await e.emitir.query(SQL_DESFAZER_CRIACAO);
     const existente = await encomendaDaChave(e, chaveActual, porPagar);
     if (existente === null) throw erro;
     return { tipo: "ok", valor: existente };
   }
+
+  // A reserva, **só** quando a encomenda não espera pelo dono: o critério 7 do
+  // KAM-046 deixa essa «sem referência nem reserva», e a confirmação do dono
+  // está fora da primeira onda (8A do KAM-277). Provisória: o prazo fixa-o o
+  // `payment.reference_issued`, no consumidor de pagamentos (`fixarPrazo`).
+  // Uma oferta `garantido` sem quantidade declarada recusa no `SQL_RESERVAR`,
+  // e é o `OUT_OF_STOCK` da 3A.
+  if (reservar && confirmacao === "nao_aplicavel") {
+    const reservada = await reserveStock(
+      { repo: e.repo, ...(e.agora === undefined ? {} : { agora: e.agora }) },
+      {
+        orderId: estado.orderId,
+        // **Por SKU**, com o `line_no` do *snapshot*: a função do consumo
+        // (`0094`) tranca as ofertas pela mesma ordem, e duas transacções que
+        // trancam os mesmos SKU pela mesma ordem não fazem *deadlock*.
+        linhas: proposta.linhas
+          .map((linha, indice) => ({ lineNo: indice, sku: linha.sku, qty: linha.qty }))
+          .sort((a, b) => (a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : a.lineNo - b.lineNo)),
+        ttlMs: TTL_OMISSAO_MS,
+        provisoria: true,
+      },
+    );
+    if (reservada.tipo === "erro") {
+      await e.emitir.query(SQL_DESFAZER_CRIACAO);
+      await e.repo.noTenant(SQL_FALHAR_INTENCAO_SEM_STOCK, [chaveActual]);
+      return recusar(doDominio(reservada.erro));
+    }
+  }
+  await e.emitir.query(SQL_FECHAR_CRIACAO);
 
   const fechadas = await e.repo.noTenant(SQL_CONCLUIR_INTENCAO, [
     chaveActual,
@@ -1036,6 +1091,7 @@ export async function createOrder(
       fase1.proposta,
       pedido.rascunho,
       porPagar,
+      m.reservarNaCriacao === true,
     );
   });
 }

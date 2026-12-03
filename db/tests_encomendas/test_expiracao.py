@@ -608,7 +608,11 @@ class TestAIdempotenciaDaLibertacao(ComUmaReserva):
 
 
 class TestOConsumo(ComUmaReserva):
-    """Criterio 6, lado `consumida`: marca, e **nao** devolve stock."""
+    """Criterio 6, lado `consumida`: marca, e **nao** devolve stock.
+
+    Desde o KAM-279 (6B do KAM-277) o consumo desce a quantidade e os reservados
+    do mesmo numero: o disponivel fica igual, que e o «nao devolve stock».
+    """
 
     def test_consumir_marca_e_nao_devolve_stock(self) -> None:
         self.criar_reserva(qty=3)
@@ -618,9 +622,9 @@ class TestOConsumo(ComUmaReserva):
         self.assertEqual(len(linhas), 1)
         self.assertEqual(
             self.stock_de(self.tenant, self.sku),
-            (STOCK, 3),
+            (STOCK - 3, 0),
             "uma reserva consumida e stock que saiu: devolve-lo era po-lo outra "
-            "vez a venda depois de o cliente o ter pago",
+            "vez a venda depois de o cliente o ter pago; e o disponivel e o mesmo",
         )
 
         self.assertEqual(

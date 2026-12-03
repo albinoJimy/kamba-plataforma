@@ -69,6 +69,14 @@ import {
 // `cart.ts` importa-as de lá: reuso e não cópia. Ver a nota daquele ficheiro.
 import { SQL_COTACAO_VALIDA, SQL_TERMOS } from "../src/produtos/consultas.ts";
 import { FiltroEmFaltaError, repoBase } from "../src/repo-base/index.ts";
+import {
+  SQL_ABRIR_CRIACAO,
+  SQL_DESFAZER_CRIACAO,
+  SQL_FALHAR_INTENCAO_SEM_STOCK,
+  SQL_FECHAR_CRIACAO,
+} from "../src/orders/consultas.ts";
+import { SQL_LER_OFERTA, SQL_RESERVAR } from "../src/reservations/consultas.ts";
+import { TABELA_DAS_RESERVAS } from "../src/reservations/reserve.ts";
 
 const TENANT = "3f1c2a9e-0d4b-4e55-9a7c-1b2c3d4e5f60";
 const CONTACTO = "7c1d5e3a-2b4f-4a6c-8d0e-1f2a3b4c5d6e";
@@ -138,6 +146,13 @@ interface Guiao {
   /** Encomendas já na loja, por `intent_key`. */
   readonly encomendas?: readonly { intentKey: string; numero: string }[];
   readonly anel?: [string, string | null];
+  /**
+   * O disponível por SKU (KAM-279). Ausente: cem. `null`: a oferta sem
+   * quantidade declarada, que o `SQL_RESERVAR` só aceita fora do `garantido`.
+   */
+  readonly stock?: Readonly<Record<string, number | null>>;
+  /** O `reservarNaCriacao` da montagem. Ausente: ligado. */
+  readonly reservar?: boolean;
 }
 
 interface Observado {
@@ -152,6 +167,9 @@ interface Observado {
   readonly intents: Map<string, ReciboNaLoja>;
   readonly orders: Map<string, Record<string, unknown>>;
   readonly porIntent: Map<string, string>;
+  /** O disponível por SKU, e as reservas escritas (KAM-279). */
+  readonly stock: Map<string, number | null>;
+  readonly reservas: Record<string, unknown>[];
 }
 
 const BASE_DO_RELOGIO = new Date("2026-11-04T10:00:00.000Z").getTime();
@@ -174,8 +192,18 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
     intents: new Map(),
     orders: new Map(),
     porIntent: new Map(),
+    stock: new Map(Object.entries(guiao.stock ?? {})),
+    reservas: [],
   };
   let n = 0;
+  /** O que o `SAVEPOINT com_criacao` guardou, para o `ROLLBACK TO` repor. */
+  let marca: {
+    orders: Map<string, Record<string, unknown>>;
+    porIntent: Map<string, string>;
+    stock: Map<string, number | null>;
+    reservas: number;
+    emitidos: number;
+  } | null = null;
 
   for (const recibo of guiao.recibos ?? []) {
     o.intents.set(recibo.intent_key, { ...recibo });
@@ -263,6 +291,34 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
       recibo.estado = "falhada";
       return [{ intent_key: recibo.intent_key, criado_at: recibo.criado_at }];
     }
+    if (sql === SQL_FALHAR_INTENCAO_SEM_STOCK) {
+      // `WHERE … AND estado = 'em_curso'`, sem idade.
+      const recibo = o.intents.get(String(valores[0]));
+      if (recibo === undefined || recibo.estado !== "em_curso") return [];
+      recibo.estado = "falhada";
+      return [{ intent_key: recibo.intent_key }];
+    }
+    if (sql === SQL_RESERVAR) {
+      // O predicado aritmético: `quantidade - reservada >= $3`, e o nulo só
+      // fora do `garantido` (a loja só tem ofertas `garantido`).
+      const sku = String(valores[0]);
+      const qty = Number(valores[1]);
+      // O nulo só passa fora do `garantido`, como o predicado do módulo.
+      const modo = String(
+        (guiao.termos ?? []).find((t) => t["sku"] === sku)?.["stock_modo"] ?? "garantido",
+      );
+      const disponivel = o.stock.has(sku) ? o.stock.get(sku) : 100;
+      if (disponivel === null) {
+        if (modo === "garantido") return [];
+        return [{ sku, stock_modo: modo }];
+      }
+      if (disponivel === undefined || disponivel < qty) return [];
+      o.stock.set(sku, disponivel - qty);
+      return [{ sku, stock_modo: modo }];
+    }
+    if (sql === SQL_LER_OFERTA) {
+      return (guiao.termos ?? []).filter((t) => t["sku"] === valores[0]);
+    }
     if (sql === SQL_RETOMAR_INTENCAO) {
       // `WHERE … AND estado = 'falhada'`.
       const recibo = o.intents.get(String(valores[0]));
@@ -286,6 +342,18 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
         noTenant,
         async inserirNoTenant(insercao) {
           o.inseridas.push({ tabela: insercao.tabela, ...insercao.valores });
+          if (insercao.tabela === TABELA_DAS_RESERVAS) {
+            const reserva = {
+              id: `33333333-0000-4000-8000-${String(++n).padStart(12, "0")}`,
+              ...insercao.valores,
+              estado: "ativa",
+              motivo: null,
+              confirmada_at: null,
+              version: 1,
+            };
+            o.reservas.push(reserva);
+            return [reserva];
+          }
           const chave = String(insercao.valores["intent_key"]);
           if (insercao.tabela === TABELA_DAS_INTENCOES) {
             // A chave primária `(tenant_id, intent_key)` mais o
@@ -348,6 +416,32 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
               rowCount: 1,
             };
           }
+          if (sql === SQL_ABRIR_CRIACAO) {
+            marca = {
+              orders: new Map(o.orders),
+              porIntent: new Map(o.porIntent),
+              stock: new Map(o.stock),
+              reservas: o.reservas.length,
+              emitidos: o.emitidos.length,
+            };
+            return { rows: [], rowCount: 0 };
+          }
+          if (sql === SQL_DESFAZER_CRIACAO && marca !== null) {
+            const m = marca;
+            o.orders.clear();
+            for (const [k, v] of m.orders) o.orders.set(k, v);
+            o.porIntent.clear();
+            for (const [k, v] of m.porIntent) o.porIntent.set(k, v);
+            o.stock.clear();
+            for (const [k, v] of m.stock) o.stock.set(k, v);
+            o.reservas.length = m.reservas;
+            o.emitidos.length = m.emitidos;
+            return { rows: [], rowCount: 0 };
+          }
+          if (sql === SQL_FECHAR_CRIACAO) {
+            marca = null;
+            return { rows: [], rowCount: 0 };
+          }
           if (sql === SQL_EMITIR) {
             o.emitidos.push(String(valores[0]));
             return {
@@ -367,6 +461,7 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
     m: {
       abrir,
       anel: guiao.anel ?? ANEL,
+      reservarNaCriacao: guiao.reservar ?? true,
       // O relógio anda com o `dormir`: a saída do laço de espera compara o
       // relógio com um limite, e com um relógio **fixo** ela nunca acontece —
       // medido, pendurou a suite inteira do COM.
@@ -431,7 +526,7 @@ test("a saga corre em duas transacções e escreve o recibo antes do espelho", a
   assert.ok(o.transaccoes >= 2, `transacções: ${o.transaccoes}`);
   assert.deepEqual(
     o.inseridas.map((i) => i["tabela"]),
-    [TABELA_DAS_INTENCOES, TABELA_DO_ESPELHO],
+    [TABELA_DAS_INTENCOES, TABELA_DO_ESPELHO, TABELA_DAS_RESERVAS],
   );
   const guardado = o.intents.get(intentKey(ACTUAL, PARTES));
   assert.equal(guardado?.estado, "concluida");
@@ -574,6 +669,126 @@ test("sem autoridade de stock não se recusa, e isso é consciente", async () =>
   // toda a Fase 0. O que protege o cliente entretanto é o `stock_modo`.
   const { m } = montar({ termos: [termos()] });
   assert.equal((await createOrder(m, PEDIDO)).tipo, "ok");
+});
+
+// ------------------------------- KAM-279: a reserva nasce com a encomenda
+
+test("a encomenda nasce com a reserva das suas linhas, provisória, na mesma transacção", async () => {
+  // 2A do KAM-277: o COM reserva na transacção que cria a encomenda. A reserva
+  // é a da linha pedida, com o `line_no` do `lines_snapshot` e sem prazo fixado
+  // (o `payment.reference_issued` é que o fixa).
+  const { m, o } = montar({ termos: [termos()], stock: { "arroz-5kg": 5 } });
+  const r = await createOrder(m, PEDIDO);
+  assert.equal(r.tipo, "ok", comoTexto(r));
+  if (r.tipo !== "ok") return;
+  assert.equal(o.reservas.length, 1);
+  assert.equal(o.reservas[0]?.["order_id"], r.valor.orderId);
+  assert.equal(o.reservas[0]?.["line_no"], 0);
+  assert.equal(o.reservas[0]?.["qty"], 2);
+  assert.equal(o.reservas[0]?.["confirmada_at"], null);
+  assert.equal(o.stock.get("arroz-5kg"), 3);
+  // O *savepoint* abre antes do espelho e fecha depois da reserva, e o recibo
+  // só fecha depois disso.
+  const abre = o.consultas.indexOf(SQL_ABRIR_CRIACAO);
+  const fecha = o.consultas.indexOf(SQL_FECHAR_CRIACAO);
+  const conclui = o.consultas.indexOf(SQL_CONCLUIR_INTENCAO);
+  assert.ok(abre >= 0 && abre < fecha && fecha < conclui, "ordem do savepoint");
+  assert.equal(o.consultas.includes(SQL_DESFAZER_CRIACAO), false);
+});
+
+test("sem stock suficiente não há encomenda: OUT_OF_STOCK, nada emitido e o recibo falhada", async () => {
+  // 3A do KAM-277. O recibo fecha `falhada` na mesma transacção, e não fica
+  // `em_curso`: senão o cliente que repete esperava dois minutos.
+  const { m, o } = montar({ termos: [termos()], stock: { "arroz-5kg": 1 } });
+  assert.deepEqual(await createOrder(m, PEDIDO), {
+    tipo: "erro",
+    erro: "OUT_OF_STOCK",
+  });
+  assert.deepEqual(encomendas(o), []);
+  assert.deepEqual(o.emitidos, [], "o order.created desfez-se com o savepoint");
+  assert.equal(o.reservas.length, 0);
+  assert.equal(o.stock.get("arroz-5kg"), 1);
+  assert.equal(o.intents.get(intentKey(ACTUAL, PARTES))?.estado, "falhada");
+});
+
+test("depois de um OUT_OF_STOCK, com stock reposto, a mesma intenção cria à primeira", async () => {
+  // O recibo `falhada` retoma-se pelo `UPDATE` condicional, sem espera.
+  const { m, o } = montar({ termos: [termos()], stock: { "arroz-5kg": 1 } });
+  assert.equal((await createOrder(m, PEDIDO)).tipo, "erro");
+  o.stock.set("arroz-5kg", 2);
+  const r = await createOrder(m, PEDIDO);
+  assert.equal(r.tipo, "ok", comoTexto(r));
+  assert.deepEqual(o.dormidas, [], "não esperou pelo em_curso");
+  assert.equal(encomendas(o).length, 1);
+  assert.equal(o.stock.get("arroz-5kg"), 0);
+});
+
+test("uma oferta garantido sem quantidade declarada não se encomenda: OUT_OF_STOCK", async () => {
+  // A 3A inclui-a: o `SQL_RESERVAR` recusa o nulo no `garantido`, e a encomenda
+  // que antes nascia sem reserva já não nasce.
+  const { m, o } = montar({ termos: [termos()], stock: { "arroz-5kg": null } });
+  assert.deepEqual(await createOrder(m, PEDIDO), {
+    tipo: "erro",
+    erro: "OUT_OF_STOCK",
+  });
+  assert.deepEqual(encomendas(o), []);
+  assert.deepEqual(o.emitidos, []);
+});
+
+test("um indicativo sem quantidade reserva sem limite e a encomenda nasce", async () => {
+  // O par do caso acima: o nulo recusa só no `garantido`. Com o duplo a recusar
+  // qualquer nulo, o ensaio do `garantido` passava com o predicado errado.
+  const { m, o } = montar({
+    termos: [termos({ stock_modo: "indicativo" })],
+    stock: { "arroz-5kg": null },
+  });
+  const r = await createOrder(m, PEDIDO);
+  assert.equal(r.tipo, "ok", comoTexto(r));
+  assert.equal(o.reservas.length, 1);
+});
+
+test("a encomenda que espera pelo dono não reserva (critério 7 do KAM-046, 8A do KAM-277)", async () => {
+  const { m, o } = montar({
+    termos: [termos({ stock_modo: "confirmar_dono" })],
+    stock: { "arroz-5kg": 0 },
+  });
+  const r = await createOrder(m, PEDIDO);
+  assert.equal(r.tipo, "ok", comoTexto(r));
+  assert.equal(o.reservas.length, 0);
+  assert.equal(o.consultas.includes(SQL_RESERVAR), false);
+});
+
+test("com a bandeira desligada (prod) não se reserva: a encomenda nasce como antes do KAM-279", async () => {
+  const { m, o } = montar({ termos: [termos()], stock: { "arroz-5kg": 0 }, reservar: false });
+  const r = await createOrder(m, PEDIDO);
+  assert.equal(r.tipo, "ok", comoTexto(r));
+  assert.equal(o.reservas.length, 0);
+  assert.equal(o.consultas.includes(SQL_RESERVAR), false);
+});
+
+test("repetir a mesma intenção devolve a encomenda e não reserva outra vez", async () => {
+  // O disponível desce uma vez por encomenda: a repetição é o recibo
+  // `concluida`, que não passa pela T2.
+  const { m, o } = montar({ termos: [termos()], stock: { "arroz-5kg": 5 } });
+  const a = await createOrder(m, PEDIDO);
+  const b = await createOrder(m, PEDIDO);
+  assert.equal(a.tipo, "ok");
+  assert.equal(b.tipo === "ok" && b.valor.repeticao, true);
+  assert.equal(o.reservas.length, 1);
+  assert.equal(o.stock.get("arroz-5kg"), 3);
+});
+
+test("duas encomendas pela última unidade: uma nasce, a outra é OUT_OF_STOCK", async () => {
+  // A concorrência real (o `UPDATE` com o predicado aritmético a serializar)
+  // mede-se contra PostgreSQL; aqui mede-se o que a saga faz com a resposta.
+  const { m, o } = montar({ termos: [termos()], stock: { "arroz-5kg": 2 } });
+  const outro = { ...RASCUNHO, draftId: "e".repeat(64) };
+  const a = await createOrder(m, PEDIDO);
+  const b = await createOrder(m, { ...PEDIDO, rascunho: outro });
+  assert.equal(a.tipo, "ok");
+  assert.deepEqual(b, { tipo: "erro", erro: "OUT_OF_STOCK" });
+  assert.equal(encomendas(o).length, 1);
+  assert.deepEqual(o.emitidos, ["order.created"]);
 });
 
 test("o total acima do tecto do tenant devolve LIMIT_EXCEEDED sem rasto", async () => {

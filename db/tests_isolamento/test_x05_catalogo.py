@@ -1597,6 +1597,12 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "p_accao text, p_actor text, p_host text, p_payload_hash bytea)"
     )
 
+    #: O consumo das reservas de uma encomenda paga (KAM-279, 6B do KAM-277). Da
+    #: privilegio e nao da isolamento, como as outras: o `kamba_app` nao tem
+    #: `UPDATE` na `stock_quantidade`, e o `FORCE` prende o dono ao tenant do
+    #: contexto. `../tests_encomendas/test_consumo_de_stock.py` mede-o.
+    STOCK_NA_ALLOWLIST = "platform.stock_consumir_reservas(p_order_id uuid)"
+
     def test_os_ficheiros_reais_leem_se_e_tem_o_que_esta_declarado(self) -> None:
         """Os dois nasceram vazios e deixaram de o estar no KAM-012.
 
@@ -1646,7 +1652,8 @@ class TestFicheirosDePolitica(unittest.TestCase):
             | set(self.REGISTO_NA_ALLOWLIST)
             | set(self.CORRELACAO_NA_ALLOWLIST)
             | {self.GUIA_NA_ALLOWLIST}
-            | {self.BREAKGLASS_NA_ALLOWLIST},
+            | {self.BREAKGLASS_NA_ALLOWLIST}
+            | {self.STOCK_NA_ALLOWLIST},
         )
 
 

@@ -1,5 +1,6 @@
 /**
- * O efeito do consumidor de `payment.*` no COM (KAM-055).
+ * O efeito do consumidor de `payment.*` no COM (KAM-055), e desde o KAM-279
+ * também da referência emitida (`aplicarReferencia`, no fim do ficheiro).
  *
  * É a peça que faltava: o `packages/core-ts/src/eventos/` traz a transacção
  * idempotente, a ordem, o adiamento e a DLQ; o `../orders/transition.ts` traz o
@@ -59,6 +60,7 @@ import type { ClienteSql, Efeito, Envelope } from "@kamba/core-ts/eventos";
 
 import {
   ACTOR_DO_PAGAMENTO,
+  CAUSA_DA_REFERENCIA,
   CAUSAS_QUE_PAGAM,
   VIA_POR_CAUSA,
   type CausaQuePaga,
@@ -76,7 +78,9 @@ import {
   transition,
   type Encomendas,
 } from "../orders/transition.ts";
-import { commitReservation } from "../reservations/reserve.ts";
+import { fixarPrazo } from "../reservations/consumers.ts";
+import { ATIVA, TTL_OMISSAO_MS } from "../reservations/contrato.ts";
+import { commitReservation, lerReservas } from "../reservations/reserve.ts";
 import { idsDoRegisto, repoBase } from "../repo-base/index.ts";
 
 /**
@@ -271,9 +275,14 @@ export function efeitoDePagamento(deps: DependenciasDoPagamento): Efeito {
     // depende de regras que mudaram entre versões. O `VIA_POR_CAUSA[tipo]` lá
     // abaixo precisa do tipo estreitado.
     const tipo = envelope.tipo;
+    if (tipo === CAUSA_DA_REFERENCIA) {
+      await aplicarReferencia(bd, envelope, deps.consumer, agora);
+      return;
+    }
     if (!eCausaQuePaga(tipo)) {
       // Fail-closed. A subscrição deste consumidor são os dois eventos de
-      // pagamento; um terceiro tipo a chegar aqui é configuração errada, e
+      // pagamento e a referência (KAM-279), tratada acima; um quarto tipo a
+      // chegar aqui é configuração errada, e
       // aplicar-lhe o caminho do `paga` era transitar uma encomenda por um
       // evento que ninguém decidiu que paga.
       throw new EfeitoRecusadoError("despacho", `tipo inesperado ${tipo}`);
@@ -434,4 +443,117 @@ export function efeitoDePagamento(deps: DependenciasDoPagamento): Efeito {
       );
     }
   };
+}
+
+/**
+ * **KAM-279 (1A do KAM-277): a referência emitida passa a encomenda a
+ * `aguarda_pagamento`**, na transacção do consumo, e fixa o prazo das reservas.
+ *
+ * ```text
+ * 0  o payload contra o contrato, e o order_id contra o agregado
+ * 1  ler a encomenda; só `criada` transita (os outros onze chegam pela
+ *    `ESTADOS_DE_EXCEPCAO` e não mudam nada: uma segunda referência, uma
+ *    encomenda já paga, uma `expirada` cujo pagamento é o tardio do KAM-050)
+ * 2  recusar o que não pode ter referência: à espera do dono (8A), ou com valor
+ *    ou moeda diferentes do total — vai à DLQ, que é Sev1 para `payment.`
+ * 3  `fixarPrazo` das reservas provisórias, com o `expira_at` da referência
+ * 4  sem reserva activa, recusar: uma encomenda em `aguarda_pagamento` sem
+ *    stock guardado pagava-se sem stock (a tabela do pagamento tardio do KAM-277)
+ * 5  `transition(... para: "aguarda_pagamento" ...)`, com a causa e o evento
+ * ```
+ *
+ * **Não emite nada**: o `aguarda_pagamento` não tem evento no `EVENTO_POR_ESTADO`,
+ * e quem leva a referência ao cliente lê o próprio `payment.reference_issued`
+ * (7A, KAM-284).
+ */
+async function aplicarReferencia(
+  bd: ClienteSql,
+  envelope: Envelope,
+  consumer: string,
+  agora: () => Date,
+): Promise<void> {
+  validarPayload(envelope.tipo, envelope.versao, envelope.payload);
+  const orderId = String(envelope.payload["order_id"]);
+  if (orderId !== envelope.agregado.id) {
+    throw new PagamentoIncoerenteError(envelope, orderId);
+  }
+  const ids = await idsDoRegisto(bd, envelope.tenant_id);
+  const repo = repoBase(bd, envelope.tenant_id, ids.merchantId);
+  const e: Encomendas = {
+    ctx: {
+      tenantId: envelope.tenant_id,
+      actor: { kind: ACTOR_DO_PAGAMENTO, id: consumer },
+      traceId: envelope.trace_id ?? envelope.id,
+    },
+    repo,
+    emitir: bd,
+    agora,
+  };
+
+  const antes = await lerEncomenda(e, orderId);
+  if (antes === null) throw new EncomendaAusenteError(orderId);
+  if (String(antes["estado"]) !== "criada") return;
+
+  if (String(antes["confirmacao_dono"]) !== "nao_aplicavel") {
+    throw new EfeitoRecusadoError(
+      "referencia",
+      "encomenda com confirmacao do dono: fora da primeira onda (8A do KAM-277)",
+    );
+  }
+  const valor = BigInt(String(envelope.payload["valor_minor"]));
+  if (
+    valor !== BigInt(String(antes["total_minor"])) ||
+    String(envelope.payload["currency"]) !== String(antes["currency"])
+  ) {
+    throw new EfeitoRecusadoError("referencia", "valor ou moeda diferentes do total");
+  }
+
+  const reservas = { repo, agora };
+  const fixadas = await fixarPrazo(
+    reservas,
+    {
+      orderId,
+      validaAte:
+        typeof envelope.payload["expira_at"] === "string"
+          ? envelope.payload["expira_at"]
+          : null,
+    },
+    TTL_OMISSAO_MS,
+  );
+  if (fixadas.tipo === "erro") {
+    throw new EfeitoRecusadoError("fixarPrazo", fixadas.erro);
+  }
+  const activas = (await lerReservas(reservas, orderId)).filter(
+    (r) => r.estado === ATIVA,
+  );
+  if (activas.length === 0) {
+    throw new EfeitoRecusadoError("referencia", "encomenda sem reserva activa");
+  }
+  // O `SQL_CONFIRMAR` recusa um prazo acima do tecto das 72 h contadas da
+  // reserva: uma referência que viva mais deixava a reserva provisória, com o
+  // prazo dos dois minutos já passado, e a encomenda a herdá-lo. Não se
+  // transita com um prazo que não é o da cobrança.
+  if (activas.some((r) => r.confirmadaAt === null)) {
+    throw new EfeitoRecusadoError("fixarPrazo", "prazo da referencia fora do tecto das 72 h");
+  }
+  // O fim da encomenda é o da reserva que vive mais: é até lá que o stock está
+  // guardado, e é esse o instante que o `order.expired` levará (KAM-280, 9A).
+  const expiraAt = activas
+    .map((r) => new Date(r.expiraAt))
+    .reduce((a, b) => (a.getTime() >= b.getTime() ? a : b))
+    .toISOString();
+
+  const resultado = await transition(e, {
+    orderId,
+    para: "aguarda_pagamento",
+    expectedVersion: Number(antes["version"]),
+    causa: { causa: envelope.tipo, eventoId: envelope.id },
+    expiraAt,
+  });
+  if (resultado.tipo === "conflito") {
+    throw new ConflitoDeTransicaoError(orderId, resultado.estado.version);
+  }
+  if (resultado.tipo === "erro") {
+    throw new EfeitoRecusadoError("transition", resultado.erro);
+  }
 }

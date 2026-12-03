@@ -259,17 +259,18 @@ class TestAplicar(Ensaio):
         self.assertEqual(comandos, [
             ["python", "db/bootstrap.py"],
             ["python", "-m", "alembic", "-c", "db/migrations/alembic.ini", "upgrade", "head"],
+            ["python", "db/subscricoes_staging.py"],
             ["python", "db/papel_do_chatwoot.py"],
             ["bundle", "exec", "rails", "db:chatwoot_prepare"],
         ])
         self.assertEqual(jobs[0]["spec"]["backoffLimit"], 0)
-        self.assertEqual(jobs[3]["spec"]["template"]["spec"]["containers"][0]["image"], SERVICOS["chatwoot"].imagem)
+        self.assertEqual(jobs[4]["spec"]["template"]["spec"]["containers"][0]["image"], SERVICOS["chatwoot"].imagem)
         # A marca sai antes do primeiro passo, e so volta depois do ultimo.
         ordem = [p[:3] if p[0] == "delete" else p[:1] for p in cluster.pedidos]
         self.assertEqual(ordem.count(("delete", "configmap", gerar.MARCA)), 1)
         self.assertLess(ordem.index(("delete", "configmap", gerar.MARCA)), ordem.index(("delete", "job", "passo-1")))
         apagados = [p[2] for p in cluster.pedidos if p[:2] == ("delete", "configmap") and p[2] != gerar.MARCA]
-        self.assertEqual(apagados, [f"passo-{i}-segredos" for i in range(1, 5)])
+        self.assertEqual(apagados, [f"passo-{i}-segredos" for i in range(1, 6)])
         # O passo da base le do Secret so o que o `preparar_staging` lhe pede.
         itens = [s["secret"]["items"] for v in jobs[0]["spec"]["template"]["spec"]["volumes"]
                  for s in v.get("projected", {}).get("sources", []) if "secret" in s]
@@ -336,7 +337,10 @@ class TestAplicar(Ensaio):
             self.assertNotIn(gerar.SAIDA, modelo["metadata"]["labels"])
 
     def test_cada_passo_que_falha_para_tudo(self):
-        casos = {"db/bootstrap.py": 1, "alembic": 2, "db/papel_do_chatwoot.py": 3, "db:chatwoot_prepare": 4}
+        casos = {
+            "db/bootstrap.py": 1, "alembic": 2, "db/subscricoes_staging.py": 3,
+            "db/papel_do_chatwoot.py": 4, "db:chatwoot_prepare": 5,
+        }
         for comando, corridos in casos.items():
             cluster = Falso(falha=comando, registo=f"motivo {VALOR}")
             codigo, saida = self.aplicar(cluster)
