@@ -59,6 +59,7 @@ from ... import metricas as metricas_mod
 from ...estado import ESTAGIO_INICIAL, ESTAGIOS, reiniciar, versao_lida
 from ...concierge.maquina import DECISOES_QUE_ENVIAM, MOTIVOS
 from ...concierge.maquina import draft_id as derivar_draft_id
+from ...concierge.maquina import ordinal_seguinte
 from ...concierge.politica import SemPolitica
 from ...degradacao import MOTIVO_BREAKER, SemDegradacao
 from ...guardas import contadores as contadores_mod
@@ -1228,7 +1229,10 @@ def ingest(deps: Dependencias):
         # segunda metade do `draft_id`. Sobe antes da recusa de propósito: um
         # turno recusado na admissao e um turno que aconteceu, e dar o mesmo
         # ordinal ao seguinte fazia dois turnos partilharem o `draft_id`.
-        delta["turn_seq"] = int(estado.get("turn_seq") or 0) + 1
+        # KAM-291: num *thread* que nasce, o primeiro nao e 1 — ver o
+        # `ordinal_seguinte`. A retencao apaga o *checkpoint* e o `thread_id`
+        # fica, e recomecar em 1 repetia o rascunho de quem volta.
+        delta["turn_seq"] = ordinal_seguinte(estado)
         # KAM-035: o `stage` nasce **aqui** e nao no `estado_inicial`, e e o que
         # o deixa atravessar turnos. A razao por extenso esta no `estado.py`:
         # inicializado por turno, o `awaiting_confirm` que o turno anterior
