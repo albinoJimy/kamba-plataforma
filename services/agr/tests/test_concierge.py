@@ -380,7 +380,8 @@ class TestDraftId(unittest.TestCase):
         estado = estado_de("ola")
         self.assertNotIn("turn_seq", estado)
         final = correr(grafo, estado)
-        self.assertEqual(final["turn_seq"], 1)
+        # KAM-291: o primeiro ordinal de um *thread* sai do `turn_id`, e nao e 1.
+        self.assertEqual(final["turn_seq"], maquina.primeiro_ordinal(final["turn_id"]))
 
 
 # ---------------------------------------------------------- a politica AST
@@ -1562,7 +1563,9 @@ class TestConversaComVariosTurnos(unittest.TestCase):
                     config,
                 )
             )
-        self.assertEqual(vistos, [1, 2, 3])
+        # KAM-291: o primeiro nao e 1 — sai do `turn_id` do turno que abre o
+        # *thread* —, e os seguintes sobem de um em um.
+        self.assertEqual(vistos, [vistos[0], vistos[0] + 1, vistos[0] + 2])
 
     def test_o_turn_seq_nao_entra_no_estado_inicial(self) -> None:
         """A barreira do defeito, no sitio onde ele nascia.

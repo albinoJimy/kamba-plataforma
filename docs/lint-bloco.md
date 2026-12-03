@@ -191,7 +191,7 @@ ela não existia, tendo-a. Vinte e seis eram `| CA | Estado | Evidência |`, que
 79**, e fez aparecer um oitavo bloco com divergência.
 
 Dois pisos: `MINIMO_DE_BLOCOS` (150) apanha um `glob` que deixe de casar;
-`MINIMO_DE_BLOCOS_MEDIDOS` (**112**) apanha o modo de falha mais perigoso deste
+`MINIMO_DE_BLOCOS_MEDIDOS` (**113**) apanha o modo de falha mais perigoso deste
 *lint* — uma mudança na forma do cabeçalho põe o emparelhamento a zero e a saída
 continua a dizer «0 achados». Abaixo de qualquer um deles o comando sai com **2**.
 
@@ -426,3 +426,4 @@ importações é mais longa do que parece.)
 | 1.36 | Dezembro 2026 | **KAM-281: o piso sobe para 111, nas três superfícies.** Medido na árvore da integração com a `main` em `c8fe47ef`: **222** emparelhados (221 na `main`, depois do KAM-278, mais a secção de verificação do KAM-281), e `222 // 2` são 111. O `lint.py` ganha a nota; a frase «Dois pisos» e o literal do `mutacao.py` passam a 111. | Equipa KAMBÁ |
 | 1.37 | Dezembro 2026 | **KAM-290: o piso sobe para 112, nas três superfícies.** Medido na árvore da integração com a `main` em `9848a59e` e a cabeça do KAM-287 (`683f7f21`): **224** emparelhados (223 com o KAM-287, mais a secção de verificação do KAM-290), e `224 // 2` são 112. O `lint.py` ganha a nota; a frase «Dois pisos» e o literal do `mutacao.py` passam a 112. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.38 | Dezembro 2026 | **KAM-285: o piso fica em 112.** Medido na árvore da integração com a `main` em `9848a59e` e a cabeça do KAM-290 (`611cfce3`, com o KAM-287): **225** emparelhados (224 com o KAM-287 e o KAM-290, mais a secção de verificação do KAM-285), e `225 // 2` são 112. O `lint.py` ganha a nota; o literal e a frase «Dois pisos» não mudam. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
+| 1.39 | Dezembro 2026 | **KAM-291: o piso sobe para 113, nas três superfícies.** Medido na árvore do ramo sobre a `main` em `83733fd4` (com o KAM-285): **226** emparelhados (225 na `main`, mais a secção de verificação do KAM-291), e `226 // 2` são 113. O `lint.py` ganha a nota; a frase «Dois pisos» e o literal do `mutacao.py` passam a 113. Número provisório: renumera-se na integração. | Equipa KAMBÁ |

@@ -100,6 +100,8 @@ class Conversa:
             )
         )
         ligacao = _Ligacao(outro=tv.LOJA)
+        #: KAM-291. A `tool_idempotency` falsa vive nela, e o ensaio da volta apaga-a.
+        self.ligacao = ligacao
         self.grafo = build_graph(
             Dependencias(
                 tools=ToolLayer(catalogo, abrir_ligacao=ligacao.nova_vaga),
