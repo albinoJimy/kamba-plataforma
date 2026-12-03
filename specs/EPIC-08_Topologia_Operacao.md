@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.61 |
+| Versão | 1.62 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -4431,7 +4431,7 @@ Testes: o inventário, as execuções e a linha vencida.
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-271, KAM-272, KAM-273, KAM-274, KAM-275, KAM-276, KAM-277, KAM-278, KAM-279, KAM-280, KAM-282, KAM-283, KAM-284, KAM-294 |
-| Bloqueia | — |
+| Bloqueia | KAM-297 |
 | Responsável sugerido | Plataforma/SRE (com as equipas de Canais e de Pagamentos) |
 | Documentos de referência | `../tools/gate_fase0/README.md`, o bloco do KAM-078 (critério do *smoke*), o bloco do KAM-268, o bloco do KAM-108 |
 
@@ -4909,3 +4909,4 @@ Testes: a aplicação duas vezes, a saúde, as saídas e a entrada.
 | 1.59 | Dezembro 2026 | **KAM-280 entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **seis critérios, cinco satisfeitos**; o 2 fica parcial (a reconciliação do ProxyPay e a cobrança esperam pelo KAM-278). O inventário dos *jobs* (`infra/k3s/staging/jobs.yaml`) e três `CronJob` entram — o prazo do dono, a retenção com as partições e a verificação da auditoria, estas duas pela decisão do fundador de 2026-12-02 (A e A) —, medidos num k3s de ensaio; anexo `docs/evidencia/KAM-280.md`. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.60 | Dezembro 2026 | **KAM-281 entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **8 caixas, 3 marcadas**, e as cinco que faltam pedem a campanha no nó, com as chaves do fundador e os PR da onda fundidos. O guião é o `../docs/runbooks/compra-real-staging.md` e o comando o `../tools/compra_real/`. | Equipa KAMBÁ |
 | 1.61 | Dezembro 2026 | **KAM-285 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **nove caixas, nove marcadas**. A borda de `prod` toma a forma da de `staging` sem o `pay`, pela opção que o fundador escolheu a 2026-12-03 e que a caixa 1 regista; a forma dos registos é a mesma em `staging`. A linha (l) do ADR-L013 deixa de dar o prefixo do `/onboarding` como diferença de `staging`, e o dicionário emenda a 1.157 (§3.76). A letra do critério 4 passa de `check` a `lint` e `canario`, que são os comandos do CLI (emenda da coordenação). | Equipa KAMBÁ |
+| 1.62 | Dezembro 2026 | **Aresta recíproca, sem alteração de conteúdo:** o `Bloqueia` do KAM-281 ganha o **KAM-297** (EPIC-05), o pagamento simulado na *sandbox* que o guião passa a usar. Nenhuma caixa muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |

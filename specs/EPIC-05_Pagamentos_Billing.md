@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Pagamentos e Billing |
-| Versão | 1.25 |
+| Versão | 1.26 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` |
@@ -56,6 +56,7 @@ Concretiza os ADRs **ADR-004** (plataforma sem fundos; guardas G-1..G-6), **ADR-
 | KAM-278 | O serviço de pagamentos em `staging`: o *callback* na borda, o ProxyPay em *sandbox* e a saída de rede | feature | L | P1 | KAM-277, KAM-056, KAM-273, KAM-271, KAM-272, KAM-276, ext:KAM-103 |
 | KAM-288 | O papel de base próprio do serviço de pagamentos, antes de `prod` | feature | M | P1 | KAM-278 |
 | KAM-289 | A expiração automática da encomenda, da reserva e da cobrança, e o pagamento que chega depois | feature | L | P1 | KAM-278, KAM-279 |
+| KAM-297 | O pagamento simulado na *sandbox* para o guião, o *callback* por referência e a rota do cancelamento | feature | M | P1 | KAM-278, KAM-281 |
 
 ---
 
@@ -2840,7 +2841,7 @@ Testes: a refutação independente e os linters.
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-277, KAM-056, KAM-273, KAM-271, KAM-272, KAM-276, ext:KAM-103 |
-| Bloqueia | KAM-279, KAM-280, KAM-281, KAM-288, KAM-289 |
+| Bloqueia | KAM-279, KAM-280, KAM-281, KAM-288, KAM-289, KAM-297 |
 | Responsável sugerido | Equipa de Comércio e Pagamentos (com Plataforma/SRE) |
 | Documentos de referência | `../packages/core-ts/src/pagamentos/hooks.ts`, `../packages/core-ts/src/pagamentos/proxypay/`, `../packages/core-ts/src/pagamentos/registo.ts`, `../infra/compose/caddy/Caddyfile`, `../infra/egress/proxy-saida.yaml`, `../tools/compose_prod/README.md`, o bloco do KAM-056 |
 
@@ -3118,6 +3119,76 @@ Testes: a expiração na fronteira aprovada, a reserva provisória, o pagamento 
 
 ---
 
+## KAM-297 — O pagamento simulado na *sandbox* para o guião, o *callback* por referência e a rota do cancelamento
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-05 — Pagamentos e Billing |
+| Fase | 1 |
+| Tipo | feature |
+| Prioridade | P1 |
+| Estimativa | M |
+| Dependências | KAM-278, KAM-281 |
+| Bloqueia | — |
+| Responsável sugerido | Equipa de pagamentos (com Plataforma/SRE) |
+| Documentos de referência | `../packages/core-ts/src/pagamentos/proxypay/rps.ts`, `../packages/core-ts/src/pagamentos/proxypay/verify.ts`, `../packages/core-ts/src/pagamentos/proxypay/reconcile.ts`, `../services/pay/`, `../tools/compra_real/`, `../docs/evidencia/KAM-281.md` §6, `../docs/tecnica/evidencia/E2_Pagamentos_Angola.md` §1, os blocos do KAM-056 e do KAM-278 e, no EPIC-08, o do KAM-281 |
+
+### Contexto
+
+Aberto pela coordenação a pedido do fundador, depois de lida a documentação pública da ProxyPay v2 (RPS). Não é entregue no mesmo PR.
+
+O adaptador (`rps.ts`, `verify.ts`, `reconcile.ts`) e o `services/pay` existem desde o KAM-278, e o guião da compra real é o KAM-281 (`tools/compra_real`), que espera pelas chaves da *sandbox*. O que este ticket junta são três coisas que a documentação do facilitador mostra e que o repositório ainda não usa nem verificou:
+
+- **O pagamento simulado.** Que existe um pagamento simulado só na *sandbox* é **CONFIRMADO** no E2 §1. A forma do pedido — `POST /payments` com `reference_id` (inteiro) e `amount` (texto), só no anfitrião da *sandbox*, que simula um pagamento Multicaixa e dispara o *webhook* ou o deixa na fila do `GET /payments` — é **INDÍCIO** (documentação pública da v2 do facilitador, lida pela coordenação a 2026-12-03; nenhum pedido feito). O `../docs/evidencia/KAM-281.md` §6 dá o pedido exacto como **NÃO VERIFICADO**.
+- **O *webhook* por referência.** A documentação v2 indica que um `callback_url` nos `custom_fields` da referência substitui, para essa referência, o *webhook* configurado na conta (**INDÍCIO**, mesma fonte). Hoje o `rps.ts` recusa qualquer campo além de `charge` (`createCharge`, critério 1 do KAM-056), e o *webhook* configura-se de forma estática pelo suporte do facilitador.
+- **O cancelamento.** O `cancelCharge` (`DELETE /references/{id}`) está marcado **NÃO VERIFICADO** no próprio `rps.ts`, e um 404 lá é erro e não «já cancelada». O uso dele na expiração é do KAM-289; aqui só se verifica a rota.
+
+### Objectivo
+
+Que o guião da compra real prove o circuito encomenda → referência → pagamento → confirmação → aviso ao cliente na *sandbox*, sem dinheiro real, e que o adaptador fique com o *callback* por referência decidido e a rota do cancelamento verificada.
+
+### Critérios de Aceitação
+
+- [ ] **Um comando versionado paga, na *sandbox*, a referência de uma encomenda de `staging`** pelo pagamento simulado (em `tools/compra_real` ou no `services/pay`, à escolha do desenho, com a escolha escrita no bloco). Recusa fora da *sandbox* e fora de `staging`, antes de abrir ligação, com um ensaio por recusa. A chave vem do cofre do nó e não é impressa.
+- [ ] **O guião do KAM-281 usa-o** para provar o circuito encomenda → referência → pagamento → confirmação → aviso ao cliente, sem dinheiro real. A linha «O pedido exacto do pagamento simulado na *sandbox*» do `../docs/evidencia/KAM-281.md` §6 passa a verificada com a saída redigida da corrida, e a forma do pedido sobe de INDÍCIO a CONFIRMADO só com essa saída.
+- [ ] **O *callback* por referência vai ao fundador antes do código,** com opções: manter só a configuração estática pelo suporte do facilitador; enviar `callback_url` por referência só em `staging`, com o URL do ambiente; ou enviá-lo em todos os ambientes. A resposta fica no bloco, e até lá o critério seguinte fica por marcar.
+- [ ] **O `custom_fields` continua fechado:** seja qual for a decisão, um ensaio prova que o `rps.ts` recusa qualquer campo além dos que a decisão permite, e que nenhum segredo (chave, *token* do *webhook*) vai nele. Se a decisão admitir o `callback_url`, o URL vem da configuração do ambiente e nunca do pedido, e um ensaio recusa o campo fora de `staging` se a decisão o limitar a `staging`.
+- [ ] **A rota do cancelamento verifica-se na *sandbox*:** com o comando do primeiro critério, uma referência criada e cancelada deixa de ser pagável, e o pagamento simulado sobre ela é recusado. A saída redigida fica no bloco, e o comentário NÃO VERIFICADO do `rps.ts` muda com ela. A regra do 404 só muda com a medição.
+- [ ] **Nada real no repositório:** nenhuma chave, entidade, referência real, domínio nosso, endereço nem telefone fora da série fictícia 999 em ficheiro versionado; a saída arquivada fica redigida.
+- [ ] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
+
+### Detalhes Técnicos
+
+- **Componentes:** o comando do pagamento simulado, o adaptador `rps.ts` (só o `custom_fields` e o comentário do cancelamento) e o guião do KAM-281.
+- **Esquema:** nenhum.
+- **As formas por confirmar:** o `reference_id` inteiro e o `amount` em texto vêm da documentação e são INDÍCIO; se a *sandbox* mostrar outra forma, o comando segue a medida e o bloco diz qual. As formas que só a *sandbox* mostra são do critério do KAM-278, e este ticket não as duplica.
+- **O cancelamento na expiração** é do KAM-289. Se o KAM-289 fundir antes, este ticket só lhe confirma a rota.
+- **Fora do âmbito:** o OPG, a AppyPay, a expiração e qualquer coisa em `prod`.
+
+### Testes Requeridos
+
+- As recusas do comando, fora da *sandbox* e fora de `staging`.
+- O `custom_fields` fechado, com e sem o `callback_url` que a decisão permitir, e sem segredo nenhum.
+- A corrida na *sandbox*: pagar, receber o *callback* (ou ler a fila) e confirmar; criar, cancelar e ver o pagamento recusado.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-297 da KAMBÁ (o pagamento simulado, o callback por referência e a rota do cancelamento).
+Lê specs/EPIC-05_Pagamentos_Billing.md (blocos KAM-056, KAM-278 e KAM-297), specs/EPIC-08_Topologia_Operacao.md (bloco KAM-281), packages/core-ts/src/pagamentos/proxypay/rps.ts, tools/compra_real/ e docs/evidencia/KAM-281.md §6.
+Objectivo: o guião prova a compra na sandbox sem dinheiro real; o callback por referência fica decidido; a rota do cancelamento fica verificada.
+Regras: o callback por referência vai ao fundador antes do código; o custom_fields fica fechado e sem segredos; o comando recusa fora da sandbox e de staging; a chave vem do cofre do nó; nada real no repositório.
+Testes: as recusas do comando, o custom_fields fechado e a corrida na sandbox.
+```
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | Risco / item | Estado | Impacto | Mitigação ou critério de saída | Decisão |
@@ -3176,3 +3247,4 @@ Testes: a expiração na fronteira aprovada, a reserva provisória, o pagamento 
 | 1.23 | Dezembro 2026 | **KAM-277 entregue.** O bloco ganha as «Opções para o fundador», as nove «Decisões do fundador» de 2026-12-01 (as nove recomendadas: 1A, 2A, 3A, 4A, 5A, 6B, 7A, 8A, 9A), a segunda resposta dele (as duas migrações e mais três emendas ao `03`) e a «Verificação dos Critérios de Aceitação», com as oito caixas marcadas. O bloco do **KAM-278** ganha o que a decisão lhe dá e dois achados. Os dois credores por abrir (o papel antes de `prod` e a expiração automática) ficam escritos, sem número. Nenhum código muda. | Equipa KAMBÁ |
 | 1.24 | Dezembro 2026 | **KAM-288, KAM-289** acrescentados, por decisão do fundador a 2026-12-01 (respostas no chat da coordenação), e não entregues no mesmo PR. O `Bloqueia` do KAM-278 ganha KAM-288, KAM-289. O bloco do KAM-278 ganha três critérios por medição do KAM-267: o reforço da confirmação (decisão do fundador de 2026-12-02), o pagamento ilegível que não pára os outros e as formas que só a *sandbox* mostra (decisões reversíveis da coordenação). Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.25 | Dezembro 2026 | **KAM-278 entregue em parte.** O bloco ganha a «Verificação dos Critérios de Aceitação»: treze caixas marcadas de dezoito; ficam a pilha a correr no nó, o corpo real da *sandbox*, a saída medida no Pod e a *sandbox* a responder (chaves do fundador). A decisão do fundador de 2026-12-02 (o `services/pay` próprio, só em `staging`) fica registada. Nenhuma decisão do fundador muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
+| 1.26 | Dezembro 2026 | **KAM-297** acrescentado pela coordenação, a pedido do fundador depois de lida a documentação pública da ProxyPay v2, e não entregue no mesmo PR: o pagamento simulado na *sandbox* por comando versionado, usado pelo guião do KAM-281; o *callback* por referência (`callback_url` nos `custom_fields`), com decisão do fundador antes do código; e a rota do `cancelCharge` verificada na *sandbox*. A forma do pedido simulado e o `callback_url` são INDÍCIO (documentação do facilitador). Depende do KAM-278 e do KAM-281; o `Bloqueia` do KAM-278 ganha a aresta recíproca, com a linha na tabela-resumo. Nenhuma caixa muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
