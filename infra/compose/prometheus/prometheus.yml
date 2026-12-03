@@ -203,8 +203,8 @@ scrape_configs:
 
   # O painel do dono no `onboarding-web` (KAM-190): `painel_pedidos_total{rota}`
   # e `painel_erros_total{rota,motivo}`, de dominios fechados e sem tenant. Na
-  # mesma porta das paginas, porque o `proxy-tls` so lhe encaminha `/onboarding/*`
-  # e o `/metrics` fica na rede `app`. O `job` leva `_` pela gramatica das
+  # mesma porta das paginas, porque o `proxy-tls` so lhe encaminha as rotas que
+  # nomeia, e o `/metrics` fica na rede `app`. O `job` leva `_` pela gramatica das
   # etiquetas, como o `agr_shim`.
   # KAM-225: o recolector do registo do PostgreSQL, em `ops` como este
   # processo. Serve a recusa `42501` sobre `platform.trust_level` lida do
