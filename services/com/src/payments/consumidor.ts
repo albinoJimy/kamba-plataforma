@@ -45,7 +45,7 @@ import { instalar } from "@kamba/core-ts/logger";
 import { Client } from "pg";
 
 import { SERVICE } from "../meta.ts";
-import { CAUSAS_QUE_PAGAM } from "../orders/contrato.ts";
+import { TIPOS_DO_CONSUMIDOR_DE_PAGAMENTOS } from "../orders/contrato.ts";
 import {
   TABELA_DO_ESTADO,
   VARIAVEL_DA_BASE_POR_MODO,
@@ -81,7 +81,7 @@ async function principal(): Promise<void> {
   try {
     await exigirOrdemNosPagamentos(operacao);
     if (pagamentos) {
-      await exigirSubscricaoComOrdem(operacao, consumer, CAUSAS_QUE_PAGAM);
+      await exigirSubscricaoComOrdem(operacao, consumer, TIPOS_DO_CONSUMIDOR_DE_PAGAMENTOS);
     } else {
       await exigirSubscricaoActiva(operacao, consumer, [TIPO_DO_PEDIDO]);
     }

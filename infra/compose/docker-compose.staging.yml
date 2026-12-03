@@ -806,6 +806,9 @@ services:
       # passa a cadeia do papel; sem ela o contacto responde UPSTREAM_DOWN e o
       # resto do COM serve igual, e com ela a KEK e obrigatoria no arranque.
       KAMBA_COM_IDENTITY_DB_URL: ${KAMBA_COM_IDENTITY_DB_URL:-}
+      # KAM-279: a encomenda nasce com a reserva (2A e 3A do KAM-277). So em
+      # `staging`, onde a loja declara a quantidade e o `com-pagamentos` consome.
+      COM_RESERVA_NA_CRIACAO: "1"
       KAMBA_SECRET_KEK_CONTACT_DEK: ${KAMBA_SECRET_KEK_CONTACT_DEK:-}
       KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR: ${KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR:-}
     networks:
@@ -883,6 +886,52 @@ services:
         - -e
         - >-
           fetch('http://127.0.0.1:3030/healthz')
+          .then(r => process.exit(r.ok ? 0 : 1))
+          .catch(() => process.exit(1))
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 300s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      queue:
+        condition: service_healthy
+
+  # KAM-279. O consumidor de pagamentos do COM (`com_pagamentos`): passa a
+  # encomenda a `aguarda_pagamento` ao ler o `payment.reference_issued` e a
+  # `paga` ao ler o `payment.confirmed` (1A do KAM-277). So de `staging`: o
+  # compose de `prod` nao o tem. A subscricao semeia-a o `db/preparar_staging.py`
+  # (passo `subscricoes`), e sem ela o processo recusa arrancar. As cadeias sao
+  # as que o deploy ja da: a do `kamba_app` do COM e a do `kamba_batch` do
+  # consumidor do canal, so para ler a `evt_subscricoes` no arranque.
+  com-pagamentos:
+    <<: *node
+    build:
+      context: ../..
+      dockerfile: services/com/Dockerfile
+      args:
+        KAMBA_COMMIT_SHA: ${KAMBA_COMMIT_SHA:?o deploy passa o SHA da release}
+    command: ["node", "services/com/src/payments/consumidor.ts"]
+    environment:
+      <<: *node-env
+      COM_PAGAMENTOS_PORT: "3013"
+      COM_PAGAMENTOS_MODO: pagamentos
+      KAMBA_COM_PAGAMENTOS_CONSUMER: com_pagamentos
+      KAMBA_QUEUE_URL: redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?o cofre entrega a credencial da fila}@queue:6379
+      KAMBA_COM_DB_URL: ${KAMBA_COM_DB_URL:?o deploy passa a cadeia de ligacao do kamba_app}
+      KAMBA_COM_OPS_DB_URL: ${KAMBA_CONSUMIDOR_OPS_DB_URL:?o deploy passa a cadeia de ligacao do kamba_batch}
+    networks:
+      - data
+    mem_limit: 192m
+    cpus: 0.25
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3013/healthz')
           .then(r => process.exit(r.ok ? 0 : 1))
           .catch(() => process.exit(1))
       interval: 10s

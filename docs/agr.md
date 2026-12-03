@@ -1734,8 +1734,8 @@ gastar treze minutos para chegar à mesma conclusão era adiar o alerta.
 
 ### `aplica_transicao`: o AGR é informado, não é quem decide
 
-O `ESTADO_PRETENDIDO` do KAM-006 põe os dois eventos de pagamento a exigir
-pré-condição de estado, e a nota dele diz porquê: «estão aqui os eventos cujo
+O `ESTADO_PRETENDIDO` do KAM-006 põe os dois eventos de pagamento (e, desde o
+KAM-279, a referência emitida) a exigir pré-condição de estado, e a nota dele diz porquê: «estão aqui os eventos cujo
 consumo **aplica** a transição». O AGR não aplica transição nenhuma — quem
 transita a encomenda é o COM (`03` §6) e quem decide o pagamento é o PAY
 (ADR-013).

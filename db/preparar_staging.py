@@ -13,8 +13,8 @@ corre-se outra vez do principio.
 
     bootstrap   `db/bootstrap.py`: os papeis da plataforma e a base do LiteLLM
     alembic     `alembic upgrade head`: o esquema da plataforma
-    subscricoes `db/subscricao_do_pay.py`: o `pay` subscreve o `order.created` (KAM-278),
-                so aqui e nao por revisao, porque o servico so corre em `staging`
+    subscricoes `db/subscricoes_staging.py`: as linhas de `evt_subscricoes` dos
+                consumidores que so `staging` corre (KAM-279)
     papel       `db/papel_do_chatwoot.py`: o papel, a base e as extensoes do Chatwoot
     chatwoot    `rails db:chatwoot_prepare`, na imagem e com o ambiente do servico;
                 e a semente dele conferida, porque uma segunda corrida nao a repoe
@@ -25,7 +25,7 @@ interpole (`$`) ou desescape, e uma variavel que ja esteja no ambiente deste pro
 com outro valor (o ambiente ganha ao `--env-file` no compose), recusam-se com 2: a
 base ficava com uma senha e os servicos com outra.
 
-Os tres primeiros correm num contentor da imagem de `db/Dockerfile`, na rede
+Os quatro primeiros correm num contentor da imagem de `db/Dockerfile`, na rede
 `data` do projecto, com **so** as variaveis que leem e pelo nome (`-e NOME`): nenhum
 valor vai em argumento, e o que se imprime sai sem os valores do ficheiro. O `dev`
 tem o servico `migracoes` para isto; `staging` nao, para que a pilha que se ensaia
@@ -158,8 +158,7 @@ def alembic(pilha: Pilha) -> str:
 
 
 def subscricoes(pilha: Pilha) -> str:
-    """KAM-278: a subscricao do `pay` ao `order.created`, so neste ambiente."""
-    return pilha.na_base(DO_ALEMBIC, "python", "db/subscricao_do_pay.py")
+    return pilha.na_base(DO_ALEMBIC, "python", "db/subscricoes_staging.py")
 
 
 def papel(pilha: Pilha) -> str:

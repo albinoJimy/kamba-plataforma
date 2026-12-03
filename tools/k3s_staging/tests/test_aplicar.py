@@ -259,8 +259,7 @@ class TestAplicar(Ensaio):
         self.assertEqual(comandos, [
             ["python", "db/bootstrap.py"],
             ["python", "-m", "alembic", "-c", "db/migrations/alembic.ini", "upgrade", "head"],
-            # KAM-278: a subscricao do `pay` ao `order.created`, so neste ambiente.
-            ["python", "db/subscricao_do_pay.py"],
+            ["python", "db/subscricoes_staging.py"],
             ["python", "db/papel_do_chatwoot.py"],
             ["bundle", "exec", "rails", "db:chatwoot_prepare"],
         ])
@@ -338,8 +337,10 @@ class TestAplicar(Ensaio):
             self.assertNotIn(gerar.SAIDA, modelo["metadata"]["labels"])
 
     def test_cada_passo_que_falha_para_tudo(self):
-        casos = {"db/bootstrap.py": 1, "alembic": 2, "db/subscricao_do_pay.py": 3, "db/papel_do_chatwoot.py": 4,
-                 "db:chatwoot_prepare": 5}
+        casos = {
+            "db/bootstrap.py": 1, "alembic": 2, "db/subscricoes_staging.py": 3,
+            "db/papel_do_chatwoot.py": 4, "db:chatwoot_prepare": 5,
+        }
         for comando, corridos in casos.items():
             cluster = Falso(falha=comando, registo=f"motivo {VALOR}")
             codigo, saida = self.aplicar(cluster)

@@ -2942,8 +2942,8 @@ alerta `pay_cobranca_recusada_<motivo>`, e a encomenda fica `criada` com o stock
 **A reconciliação** corrige o `"activa"` lendo o estado da base pelo `podeCobrar`: reconciliam-se `ativo` e
 `teste_sandbox_ok`, que é o estado da conta de `staging` (linha (q)). Com só o `ativo`, a volta não lhe tocava.
 
-**Decisão técnica minha, reversível:** a subscrição ao `order.created` entra por ambiente (`db/subscricao_do_pay.py`, passo
-do `db/preparar_staging.py`) e não por revisão. **Decisão do fundador de 2026-12-02 (opção A, pela coordenação):** o
+**Decisão técnica minha, reversível:** a subscrição ao `order.created` entra por ambiente (a linha do `pay` no `db/subscricoes_staging.py`,
+passo do `db/preparar_staging.py`) e não por revisão. **Decisão do fundador de 2026-12-02 (opção A, pela coordenação):** o
 `services/pay` é um serviço próprio, com a linha «só `staging`, ADR-L013 (m)» no
 `../docs/tecnica/09_Topologia_Operacao_Escala.md` §3.1, que o `tools/lint_arch` e o enum do `/healthz` espelham; não entra
 no *compose* de `prod`.
