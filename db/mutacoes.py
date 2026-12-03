@@ -9396,7 +9396,8 @@ def _copiar_para_o_isolamento(destino: Path, ignorar) -> None:
     # caracteres. Medido no gate 8 (`db/tests/test_mutacoes.py` exercita esta
     # funcao). No Windows o mesmo caminho dava `WinError 1920`, por nao
     # conseguir seguir as ligacoes — o mesmo defeito a falhar de duas maneiras.
-    for servico in ("agr", "com", "gwy", "worker-canal", "onboarding-web"):
+    # KAM-278: e o `pay`, cujas rotas a enumeracao varre (a sonda e o callback).
+    for servico in ("agr", "com", "gwy", "worker-canal", "onboarding-web", "pay"):
         shutil.copytree(
             RAIZ / "services" / servico / "src",
             destino / "services" / servico / "src",
