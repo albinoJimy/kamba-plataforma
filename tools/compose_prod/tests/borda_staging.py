@@ -1,7 +1,9 @@
-"""O leitor da borda de *staging* e das rotas que os servicos declaram (KAM-273).
+"""O leitor da borda e das rotas que os servicos declaram (KAM-273, KAM-285).
 
+Le as duas bordas, a de *staging* e a de `prod`, que tem a mesma forma sem o `pay`.
 So leitura, e nunca adivinha: uma forma que nao conhece **levanta**, no Caddyfile e
-no codigo. Quem o usa e o `test_staging.py`, ao lado, e o `db/ensaio_pilha_staging.py`.
+no codigo. Quem o usa e o `test_staging.py` e o `test_borda_prod.py`, ao lado, o
+`ensaio_borda_prod.py` e o `db/ensaio_pilha_staging.py`.
 """
 
 from __future__ import annotations
@@ -63,10 +65,23 @@ PORTAS = {"gwy": "3000", "onboarding-web": "3003", "chatwoot": "3000", "pay": "3
 #: O bloco global e o registo do sitio, por inteiro: nenhum dos dois muda sem se ver.
 REGISTO = [
     ("output stderr", []),
-    ("format filter", [("request>uri regexp \\?.*$ ?", []), ("wrap json", [])]),
+    ("format filter", [
+        ("request>uri regexp \\?.*$ ?", []), ("request>headers>Referer delete", []),
+        ("resp_headers>Location regexp \\?.*$ ?", []), ("wrap json", []),
+    ]),
 ]
 GLOBAL = [("auto_https off", []), ("admin 127.0.0.1:2019", []), ("log", REGISTO)]
 FORMA = "vars_regexp {http.request.orig_uri} (?i)^[^?]*(%2f|%5c|%2e|\\\\|//|/\\.{1,2}(/|\\?|$))"
+#: Formas do mesmo caminho que a borda nao encaminha (ver o Caddyfile). Os dois
+#: ensaios que correm a imagem pedem-nas.
+FORMAS_ESTRANHAS = (
+    "/painel/produtos/x%2fy", "/painel/produtos/%2e%2e/entrar", "//entrar", "/painel/./entrar",
+    "/painel/../entrar", "/onboarding/painel/produtos/x%5cy",
+    "/painel/produtos/x%2Fy", "/painel/produtos/%2E%2E/entrar", "/painel/produtos/x\\..\\entrar",
+    "/painel/produtos/.", "/painel/produtos/..", "/painel/produtos/..?a=b",
+)
+#: E as que passam: a consulta nao conta para a forma.
+FORMAS_SIMPLES = ("/entrar?c=a%2fb/../c", "/wa/webhook?hub.mode=subscribe&x=%2E%5c", "/painel/produtos/x.y")
 DENTRO_DO_PROXY = {"lb_policy round_robin", "header_up X-Forwarded-Proto {scheme}"}
 
 Regra = tuple[str, str, str]  # (prefixo que se corta, padrao, servico)

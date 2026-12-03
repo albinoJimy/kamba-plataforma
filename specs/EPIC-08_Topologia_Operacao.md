@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.60 |
+| Versão | 1.61 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -4565,12 +4565,13 @@ Que a borda de `prod` cumpra o que a L-36 e a L-37 pedem, com o mesmo serviço �
 
 ### Critérios de Aceitação
 
-- [ ] **A forma vai ao fundador antes do código:** o ficheiro é o de `prod`. As opções vão pela coordenação, pelo registo interno, com o que muda para quem usa cada rota. O `/onboarding/*`, que o bloco do KAM-273 já descreve, entra na forma a aprovar. No bloco fica a opção escolhida, sem descrever as entradas, e até lá os critérios seguintes ficam por marcar.
-- [ ] **A L-36 e a L-37 ficam fechadas,** com um ensaio por entrada. O nome e as mensagens do ensaio não descrevem a entrada.
-- [ ] **As rotas legítimas continuam a servir-se:** uma lista fechada das rotas corre depois da correcção, e cada uma dá o código e o destino que a forma aprovada diz.
-- [ ] **O ficheiro é lido pelo próprio servidor:** a validação da imagem de `prod`, pelo *digest* dela, sai com 0, e o `python -m compose_prod --root .. check` também, com o canário a morder.
-- [ ] **A evidência de antes da correcção fica no registo interno.** No repositório, no PR e na saída arquivada só entra o verde; o ensaio e a correcção vão num só *commit*, e a coordenação lê a descrição do PR antes de ele abrir.
-- [ ] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
+- [x] **A forma vai ao fundador antes do código:** o ficheiro é o de `prod`. As opções vão pela coordenação, pelo registo interno, com o que muda para quem usa cada rota. O `/onboarding/*`, que o bloco do KAM-273 já descreve, entra na forma a aprovar. No bloco fica a opção escolhida, sem descrever as entradas, e até lá os critérios seguintes ficam por marcar.
+  **Opção escolhida (fundador, 2026-12-03):** a borda de `prod` toma a forma da de `staging`, sem o `/hooks/pay/*` — a recusa da forma do caminho antes de qualquer rota, o `onboarding-web` pelas duas portas (`/onboarding/<rota>` sem o prefixo, e `/<rota>`) com as rotas por nome, e os dois registos com o caminho e o `Location` sem a consulta, e sem o `Referer` (o `Location` pela mesma decisão, à revisão adversarial). A forma dos registos é a mesma em `staging` (o `../infra/compose/staging/Caddyfile` e o gerado do k3s).
+- [x] **A L-36 e a L-37 ficam fechadas,** com um ensaio por entrada. O nome e as mensagens do ensaio não descrevem a entrada.
+- [x] **As rotas legítimas continuam a servir-se:** uma lista fechada das rotas corre depois da correcção, e cada uma dá o código e o destino que a forma aprovada diz.
+- [x] **O ficheiro é lido pelo próprio servidor:** a validação da imagem de `prod`, pelo *digest* dela, sai com 0, e o `python -m compose_prod --root .. lint` e o `python -m compose_prod --root .. canario` também, este com os casos a morder (letra emendada pela coordenação a 2026-12-03: o CLI não tem `check`).
+- [x] **A evidência de antes da correcção fica no registo interno.** No repositório, no PR e na saída arquivada só entra o verde; o ensaio e a correcção vão num só *commit*, e a coordenação lê a descrição do PR antes de ele abrir.
+- [x] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
 
 ### Detalhes Técnicos
 
@@ -4587,9 +4588,32 @@ Que a borda de `prod` cumpra o que a L-36 e a L-37 pedem, com o mesmo serviço �
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Verificação dos Critérios de Aceitação
+
+Nove caixas (6 critérios e 3 linhas de DoD): **nove marcadas**. Medido no ramo `fix/KAM-285-borda-prod` sobre a base `9848a59e`, a 2026-12-03, em Windows com o Docker Desktop.
+
+Dois instrumentos. O `../tools/compose_prod/tests/test_borda_prod.py` corre no *gate* 4, sem Docker; o `python tools/compose_prod/tests/ensaio_borda_prod.py` corre a borda na imagem do `proxy-tls`, pelo *digest*, com um Caddy da mesma imagem no lugar de cada serviço, e não corre no CI. A saída abaixo leva códigos e contagens, e nenhum endereço, porta ou valor.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | A forma vai ao fundador antes do código | **satisfeito** | A opção escolhida está na caixa, com a data; o ficheiro de `prod` não mudou antes dela | — |
+| 2 | A L-36 e a L-37 ficam fechadas | **satisfeito** | Um ensaio por entrada: `TestFormaDoCaminho` e `TestRegisto`, cada um com canário: as mutações do texto levantam no leitor, e seis mutações da expressão classificam mal pelo menos um caminho. Na imagem, os veredictos `forma` (31 pedidos, todos **404** da borda) e `registo` (142 linhas de acesso, número que depende das sondas do arranque; a do pedido guarda `/entrar?` e o `Location` `/destino?`, nenhuma guarda o valor da consulta, o do `Referer` nem o da consulta do `Location`, e nenhuma tem `Referer`) | — |
+| 3 | As rotas legítimas continuam a servir-se | **satisfeito** | A lista fechada lê-se do código (`borda_staging.chamadas_de`) e corre pelas portas da borda: `gwy` 3 pedidos, `onboarding-web` 56 e `chatwoot` 1, todos **200** e no serviço e caminho certos (o `/onboarding/<rota>` chega sem o prefixo); o que fica de fora, 49 pedidos, todos **404** da borda. `TestRotas`: a borda de `prod` é a de `staging` sem o `pay`, e compara-se com as rotas do código e com a lista fechada | — |
+| 4 | O ficheiro é lido pelo próprio servidor | **satisfeito** | `caddy validate` na imagem `caddy:2.10.2-alpine@sha256:4c6e91c6…` sai com **0** nas três bordas (`prod`, `staging` e a gerada do k3s). `python -m compose_prod --root .. lint`: 0 achados, sai 0; `python -m compose_prod --root .. canario`: 94 de 94 casos a morder, 17 de 17 regras, sai 0 | — |
+| 5 | A evidência de antes fica no registo interno | **satisfeito** | No registo interno, versão 0.1.9; aqui só o verde. O ensaio e a correcção vão no mesmo *commit*, e a descrição do PR foi lida pela coordenação antes de ele abrir | — |
+| 6 | Nenhum portão muda | **satisfeito** | `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml` sai vazio; os *rulesets* não se tocaram | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição registados | **satisfeito** | Os seis acima | — |
+| 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | `python -m scan_secrets --root .. tree`: limpo. Os valores do ensaio do registo geram-se em cada execução e não se imprimem | — |
+| 3 | Nenhum domínio, endereço, nó, porta exposta nem identificador | **satisfeito** | Os ficheiros levam nomes de serviço da pilha; a borda do ensaio sai em `127.0.0.1` numa porta que o Docker escolhe, e o relatório não a leva | — |
 
 ### Handoff para Claude Code
 
@@ -4884,3 +4908,4 @@ Testes: a aplicação duas vezes, a saúde, as saídas e a entrada.
 | 1.58 | Dezembro 2026 | **KAM-276, a primeira corrida no nó:** `semear --sem-activar` e `contar` no nó de `staging`, com identificadores da Meta fictícios por decisão do fundador, idempotente (23 linhas nas duas corridas). A loja passa a ler os segredos da base do Secret do nó, pelo molde do KAM-294; a `credencial` fica como achado, com credor no comando `segredos` do nó (`../docs/evidencia/KAM-276.md` §9). Nenhuma caixa muda. | Equipa KAMBÁ |
 | 1.59 | Dezembro 2026 | **KAM-280 entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **seis critérios, cinco satisfeitos**; o 2 fica parcial (a reconciliação do ProxyPay e a cobrança esperam pelo KAM-278). O inventário dos *jobs* (`infra/k3s/staging/jobs.yaml`) e três `CronJob` entram — o prazo do dono, a retenção com as partições e a verificação da auditoria, estas duas pela decisão do fundador de 2026-12-02 (A e A) —, medidos num k3s de ensaio; anexo `docs/evidencia/KAM-280.md`. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.60 | Dezembro 2026 | **KAM-281 entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **8 caixas, 3 marcadas**, e as cinco que faltam pedem a campanha no nó, com as chaves do fundador e os PR da onda fundidos. O guião é o `../docs/runbooks/compra-real-staging.md` e o comando o `../tools/compra_real/`. | Equipa KAMBÁ |
+| 1.61 | Dezembro 2026 | **KAM-285 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **nove caixas, nove marcadas**. A borda de `prod` toma a forma da de `staging` sem o `pay`, pela opção que o fundador escolheu a 2026-12-03 e que a caixa 1 regista; a forma dos registos é a mesma em `staging`. A linha (l) do ADR-L013 deixa de dar o prefixo do `/onboarding` como diferença de `staging`, e o dicionário emenda a 1.157 (§3.76). A letra do critério 4 passa de `check` a `lint` e `canario`, que são os comandos do CLI (emenda da coordenação). | Equipa KAMBÁ |

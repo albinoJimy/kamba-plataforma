@@ -32,12 +32,34 @@
 	# reescreve a configuracao do proxy.
 	admin 127.0.0.1:2019
 
-	# Logs em JSON, como o resto da pilha (ADR-010, `docs/logs.md`). Sem corpo
-	# e sem cabecalhos: um proxy que registe o corpo dos webhooks guarda
-	# conversas, e isso e conteudo (`docs/tecnica/08` §7.3).
+	# Logs em JSON, como o resto da pilha (ADR-010, `docs/logs.md`). Sem corpo:
+	# um proxy que registe o corpo dos webhooks guarda conversas, e isso e
+	# conteudo (`docs/tecnica/08` §7.3).
+	#
+	# Os dois registos, este e o do sitio, guardam o caminho e o `Location` sem a
+	# consulta, e nao guardam o `Referer`.
 	log {
 		output stderr
-		format json
+		format filter {
+			request>uri regexp \?.*$ ?
+			request>headers>Referer delete
+			resp_headers>Location regexp \?.*$ ?
+			wrap json
+		}
+	}
+}
+
+# ------------------------------------------------- as rotas do onboarding-web
+#
+# O servico serve as rotas na raiz. Chegam-lhe por duas portas: `/<rota>` e
+# `/onboarding/<rota>`, esta sem o prefixo. As rotas vao por nome, e `*` so no
+# lugar de um identificador. O `tools/compose_prod/tests/test_borda_prod.py`
+# compara-as com as que o servico declara no codigo e com a lista fechada do que
+# fica de fora.
+(onboarding) {
+	@{args[0]} path /entrar /api/registo /api/actividade /api/otp/reenviar /api/otp/verificar /painel/entrar /painel/sair /painel/produtos /painel/produtos/* /painel/encomendas /painel/encomendas/* /painel/canal /painel/social /painel/social/descarga /painel/ligar /painel/codigo /painel/verificar /painel/telefone /painel/telefone/verificar /painel/telefone/concluir /painel/telefone/cancelar /painel/conversa /painel/foto /painel/teste
+	handle @{args[0]} {
+		reverse_proxy onboarding-web:3003
 	}
 }
 
@@ -79,40 +101,60 @@
 :8443 {
 	log {
 		output stderr
-		format json
-	}
-
-	# O GWY e o unico endpoint da Meta (ADR-001). Duas replicas: o Caddy
-	# reparte por elas pelo DNS do compose, que devolve os dois enderecos.
-	handle /wa/webhook {
-		reverse_proxy gwy:3000 {
-			lb_policy round_robin
-			# A assinatura `X-Hub-Signature-256` e calculada sobre o **corpo
-			# bruto** (E1 §5). O Caddy nao reescreve o corpo; esta linha e
-			# aqui para que ninguem acrescente um `request_body` que o faca.
-			header_up X-Forwarded-Proto {scheme}
+		format filter {
+			request>uri regexp \?.*$ ?
+			request>headers>Referer delete
+			resp_headers>Location regexp \?.*$ ?
+			wrap json
 		}
 	}
 
-	handle /healthz {
-		reverse_proxy gwy:3000 {
-			lb_policy round_robin
+	# O `route` mantem a ordem escrita: a forma do caminho confere-se primeiro, e
+	# so um caminho na forma simples se encaminha. A forma recusada e 404, em
+	# todas as rotas.
+	route {
+		@forma_estranha vars_regexp {http.request.orig_uri} (?i)^[^?]*(%2f|%5c|%2e|\\|//|/\.{1,2}(/|\?|$))
+		handle @forma_estranha {
+			respond 404
 		}
-	}
 
-	# O painel de atendimento, para operadores e PMEs.
-	handle /app/* {
-		reverse_proxy chatwoot:3000
-	}
+		# O GWY e o unico endpoint da Meta (ADR-001). Duas replicas: o Caddy
+		# reparte por elas pelo DNS do compose, que devolve os dois enderecos.
+		handle /wa/webhook {
+			reverse_proxy gwy:3000 {
+				lb_policy round_robin
+				# A assinatura `X-Hub-Signature-256` e calculada sobre o **corpo
+				# bruto** (E1 §5). O Caddy nao reescreve o corpo; esta linha e
+				# aqui para que ninguem acrescente um `request_body` que o faca.
+				header_up X-Forwarded-Proto {scheme}
+			}
+		}
 
-	# O onboarding self-service da PME (ADR-019).
-	handle /onboarding/* {
-		reverse_proxy onboarding-web:3003
-	}
+		handle /healthz {
+			reverse_proxy gwy:3000 {
+				lb_policy round_robin
+			}
+		}
 
-	# O que nao e nenhum dos acima nao existe. Um proxy que encaminhe por
-	# omissao expoe o que alguem acrescentar ao compose sem pensar na borda.
-	handle {
-		respond 404
+		# O painel de atendimento, para operadores e PMEs.
+		handle /app/* {
+			reverse_proxy chatwoot:3000
+		}
+
+		# O onboarding self-service da PME (ADR-019), pelas duas portas.
+		handle_path /onboarding/* {
+			import onboarding sem_prefixo
+			handle {
+				respond 404
+			}
+		}
+
+		import onboarding na_raiz
+
+		# O que nao e nenhum dos acima nao existe. Um proxy que encaminhe por
+		# omissao expoe o que alguem acrescentar ao compose sem pensar na borda.
+		handle {
+			respond 404
+		}
 	}
 }
