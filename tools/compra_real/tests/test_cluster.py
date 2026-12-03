@@ -30,7 +30,7 @@ def imagens_falsas() -> dict[str, str]:
     """Uma imagem por *digest* para cada origem que os manifestos pedem, e a da base."""
     origens = {
         o["metadata"].get("annotations", {}).get(gerar.ORIGEM)
-        for objectos in lint.ler(RAIZ).values() for o in objectos if o.get("kind") == "Deployment"
+        for objectos in lint.ler(RAIZ).values() for o in objectos if o.get("kind") in ("Deployment", "CronJob")
     } | {aplicar.DB}
     return {o: f"registo.local/{o.split('/')[1]}@sha256:{'a' * 64}" for o in origens if o}
 
@@ -39,17 +39,22 @@ IMAGENS = imagens_falsas()
 ESPERADO = cluster.versionado(RAIZ, IMAGENS)
 
 
-def vivos() -> list[dict]:
-    """Os Deployments como o cluster os devolveria: os versionados, com a imagem e o estado."""
+def vivos(tipo: str = "Deployment") -> list[dict]:
+    """As cargas de um tipo como o cluster as devolveria: as versionadas, com a imagem e o estado.
+
+    Os `CronJob` (KAM-280) levam a imagem no Pod do `jobTemplate`, como no `aplicar.completar`.
+    """
     resultado = []
     for objectos in lint.ler(RAIZ).values():
         for o in objectos:
-            if o.get("kind") == "Deployment":
+            if o.get("kind") == tipo:
                 d = copy.deepcopy(o)
+                modelo = d["spec"]["jobTemplate"]["spec"] if tipo == "CronJob" else d["spec"]
                 origem = d["metadata"].get("annotations", {}).get(gerar.ORIGEM)
                 if origem:
-                    d["spec"]["template"]["spec"]["containers"][0]["image"] = IMAGENS[origem]
-                d["status"] = {"readyReplicas": d["spec"].get("replicas", 1)}
+                    modelo["template"]["spec"]["containers"][0]["image"] = IMAGENS[origem]
+                if tipo == "Deployment":
+                    d["status"] = {"readyReplicas": d["spec"].get("replicas", 1)}
                 resultado.append(d)
     return resultado
 
@@ -72,7 +77,7 @@ class TestConferir(unittest.TestCase):
         self.deps = vivos()
         self.mapas = mapas()
         self.pods = [pod(d["metadata"]["name"], str(i)) for i, d in enumerate(self.deps)]
-        self.cronjobs: list[dict] = []
+        self.cronjobs = vivos("CronJob")
 
     def conferir(self):
         cargas = {"deployments": self.deps, "statefulsets": [], "daemonsets": [], "cronjobs": self.cronjobs}
@@ -151,6 +156,15 @@ class TestConferir(unittest.TestCase):
             "spec": {"containers": [{"name": "t", "image": "y"}]}}}}}})
         self.assertEqual(sorted(a.onde for a in self.conferir()),
                          ["CronJob/tarefa", "Deployment/agr", "Deployment/pagamentos-de-ensaio"])
+
+    def test_um_cronjob_versionado_com_outra_imagem(self):
+        """Os `CronJob` do KAM-280 comparam-se pelo Pod do `jobTemplate`, como o `aplicar` os completa."""
+        self.assertTrue(self.cronjobs)
+        alvo = self.cronjobs[0]
+        alvo["spec"]["jobTemplate"]["spec"]["template"]["spec"]["containers"][0]["image"] = "outra@sha256:" + "b" * 64
+        self.assertEqual([a.onde for a in self.conferir()], [alvo["metadata"]["name"]])
+        self.cronjobs = self.cronjobs[1:]
+        self.assertEqual([a.razao for a in self.conferir()], ["uma carga dos manifestos nao esta no cluster"])
 
     def test_um_pod_solto_e_um_passo(self):
         self.pods.append(pod("solto", "s", dono="Node"))
@@ -242,7 +256,9 @@ class ClusterFalso:
             return json.dumps({"items": self.deployments})
         if args[:2] == ("get", "configmaps"):
             return json.dumps({"items": mapas()})
-        if args[:2] in (("get", "statefulsets"), ("get", "daemonsets"), ("get", "cronjobs")):
+        if args[:2] == ("get", "cronjobs"):
+            return json.dumps({"items": vivos("CronJob")})
+        if args[:2] in (("get", "statefulsets"), ("get", "daemonsets")):
             return json.dumps({"items": []})
         if args[:2] == ("get", "pods"):
             return json.dumps({"items": [pod(d["metadata"]["name"], d["metadata"]["name"]) for d in self.deployments]})
