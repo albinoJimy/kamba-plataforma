@@ -41,7 +41,7 @@ from pathlib import Path
 
 from compose_prod import segredos
 
-from . import fonte, gerar, lint
+from . import fonte, gerar, jobs, lint
 from . import valores as valores_mod
 
 IMAGENS = "infra/k3s/imagens.local.json"
@@ -215,10 +215,14 @@ def nomes(resolvedor: str) -> dict:
 
 def completar(objecto: dict, imagens: dict[str, str], resolvedor: str, marcas: dict[str, str]) -> dict:
     """O manifesto versionado, com o que nao se versiona."""
-    if objecto["kind"] != "Deployment" or objecto["metadata"]["name"] == gerar.DNS:
+    if objecto["kind"] not in ("Deployment", "CronJob") or objecto["metadata"]["name"] == gerar.DNS:
         return objecto
     objecto = json.loads(json.dumps(objecto))
-    modelo = objecto["spec"]["template"]
+    if objecto["kind"] == "CronJob":
+        # KAM-280: o Pod de cada execucao, com a imagem, o resumo e o resolvedor dos servicos.
+        modelo = objecto["spec"]["jobTemplate"]["spec"]["template"]
+    else:
+        modelo = objecto["spec"]["template"]
     origem = objecto["metadata"].get("annotations", {}).get(gerar.ORIGEM)
     if origem:
         modelo["spec"]["containers"][0]["image"] = imagens[origem]
@@ -540,6 +544,10 @@ def _aplicar(raiz: Path, cluster: Cluster, objectos: lint.Objectos, servicos: di
             versao if servicos[n].com_lancador else "",
         )
         for n in servicos
+    } | {
+        # Os *jobs* (KAM-280): o molde deles e a versao dos valores, como os servicos.
+        j.nome: resumo(moldes.get(f"{j.nome}-segredos"), mapas["lancador"]["data"], versao)
+        for j in jobs.agendados(jobs.ler(raiz))
     }
 
     def dos(quais: Iterable[str]) -> list[dict]:
@@ -558,4 +566,9 @@ def _aplicar(raiz: Path, cluster: Cluster, objectos: lint.Objectos, servicos: di
     cluster.aplicar(dos(resto))
     cluster.prontos(resto)
     print(f"k3s_staging: {len(servicos)} servicos prontos")
+    # KAM-280: os *jobs* por ultimo, quando o que eles abrem ja responde: os moldes e os `CronJob`.
+    agenda = [completar(o, imagens, resolvedor, marcas) for o in objectos.get(jobs.MANIFESTO.rsplit("/", 1)[1], [])]
+    if agenda:
+        cluster.aplicar(agenda)
+        print(f"k3s_staging: {sum(o['kind'] == 'CronJob' for o in agenda)} jobs agendados")
     return 0
