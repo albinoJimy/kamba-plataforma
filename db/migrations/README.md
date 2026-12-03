@@ -109,6 +109,21 @@ um teste que o confirma. Quem acrescentar uma coluna tem de a declarar em
 `db/tests/test_inventario.py`, com a resposta a «guarda dados pessoais?», e de
 decidir se `kamba_app` a pode alterar (`db/tests/test_privilegios.py`).
 
+**Funções: uma lista fechada de quem as executa** (KAM-286). O PostgreSQL dá o
+`EXECUTE` de uma função nova a `PUBLIC`, e esta base não usa `ALTER DEFAULT
+PRIVILEGES` (o `test_nao_ha_privilegios_por_omissao` confirma-o). Por isso a revisão que cria uma função faz, na mesma revisão:
+
+1. `REVOKE ALL ON FUNCTION <assinatura> FROM PUBLIC`;
+2. `GRANT EXECUTE` a cada papel que a chama, e a nenhum outro. Uma função
+   `SECURITY INVOKER` só serve a quem tem os privilégios das tabelas que ela toca;
+   uma função de *trigger* fica só com o dono, porque o PostgreSQL não verifica o
+   `EXECUTE` quando um *trigger* dispara;
+3. a entrada `"esquema.nome": {papéis}` em `EXECUTE_POR_FUNCAO`, no
+   `db/tests/test_privilegios.py`.
+
+O `TestExecutePorFuncao` lê o catálogo e compara-o com a lista: uma função sem
+entrada, uma entrada sem função ou outro conjunto de papéis avermelha o gate 8.
+
 **Os papéis são globais à instância.** O `bootstrap.py` redefine as três
 palavras-passe para as do ambiente, sempre. Corrê-lo contra uma instância que
 outros serviços usam troca-lhes as credenciais.

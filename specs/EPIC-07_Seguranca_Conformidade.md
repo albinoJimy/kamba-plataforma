@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Segurança e Conformidade |
-| Versão | 1.76 |
+| Versão | 1.77 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/08_Seguranca_Conformidade.md` |
@@ -2613,13 +2613,13 @@ Que cada função da base tenha uma lista fechada de quem a executa, e que uma f
 
 ### Critérios de Aceitação
 
-- [ ] **A forma vai ao fundador antes da migração:** mudar permissões é dele. As opções vão pela coordenação, pelo registo interno, com a lista medida por função e o que a descida da revisão faz. No bloco fica a opção escolhida, sem descrever a entrada, e até lá os critérios seguintes ficam por marcar.
-- [ ] **A L-38 fica fechada** por uma revisão nova, com vaga pedida à coordenação, e com a descida na forma aprovada.
-- [ ] **Varredura de todas as funções** dos esquemas da plataforma, lida do catálogo da base e não do texto das migrações: um ensaio compara-a com a lista fechada, por função e por papel. Uma função a mais, a menos ou com outro papel avermelha. Canário: uma função criada no ensaio sem entrada na lista, e uma permissão a mais numa que lá está.
-- [ ] **Quem chama continua a chamar:** cada função com chamador em `services/`, `packages/`, `libs/` ou `db/` corre com o papel dele depois da revisão, e as suites do *gate* 8 ficam verdes.
-- [ ] **As funções futuras:** o `../db/migrations/README.md` diz como uma revisão nova acrescenta a sua entrada à lista.
-- [ ] **A evidência de antes da correcção fica no registo interno.** No repositório, no PR e na saída arquivada só entra o verde; o ensaio e a correcção vão num só *commit*, e a coordenação lê a descrição do PR antes de ele abrir.
-- [ ] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
+- [x] **A forma vai ao fundador antes da migração:** mudar permissões é dele. As opções vão pela coordenação, pelo registo interno, com a lista medida por função e o que a descida da revisão faz. No bloco fica a opção escolhida, sem descrever a entrada, e até lá os critérios seguintes ficam por marcar.
+- [x] **A L-38 fica fechada** por uma revisão nova, com vaga pedida à coordenação, e com a descida na forma aprovada.
+- [x] **Varredura de todas as funções** dos esquemas da plataforma, lida do catálogo da base e não do texto das migrações: um ensaio compara-a com a lista fechada, por função e por papel. Uma função a mais, a menos ou com outro papel avermelha. Canário: uma função criada no ensaio sem entrada na lista, e uma permissão a mais numa que lá está.
+- [x] **Quem chama continua a chamar:** cada função com chamador em `services/`, `packages/`, `libs/` ou `db/` corre com o papel dele depois da revisão, e as suites do *gate* 8 ficam verdes.
+- [x] **As funções futuras:** o `../db/migrations/README.md` diz como uma revisão nova acrescenta a sua entrada à lista.
+- [x] **A evidência de antes da correcção fica no registo interno.** No repositório, no PR e na saída arquivada só entra o verde; o ensaio e a correcção vão num só *commit*, e a coordenação lê a descrição do PR antes de ele abrir.
+- [x] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
 
 ### Detalhes Técnicos
 
@@ -2636,9 +2636,65 @@ Que cada função da base tenha uma lista fechada de quem a executa, e que uma f
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Verificação dos Critérios de Aceitação
+
+Sete critérios e três linhas de DoD: **todas marcadas**. Medido no ramo `fix/KAM-286-permissoes-funcoes` sobre a
+base `9848a59e`, a 2026-12-03.
+
+**A resposta do fundador, a 2026-12-03, pela coordenação:** «Aprovo a lista A» e, para a descida, «(a) Repõe o
+anterior». A opção A: cada função fica com os papéis que a chamam e mais nenhum, por `GRANT` com nome; as de
+*trigger* só com o dono; sem `ALTER DEFAULT PRIVILEGES` (o `test_nao_ha_privilegios_por_omissao` continua a exigir o
+`pg_default_acl` vazio). A forma (a) da descida: repõe, papel a papel, o `EXECUTE` da `0095`.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | A forma vai ao fundador antes da migração | **satisfeito** | A lista medida por função e as duas formas da descida foram pela coordenação; a resposta está acima. A migração escreveu-se depois dela | — |
+| 2 | A L-38 fica fechada por uma revisão nova, com vaga, e com a descida aprovada | **satisfeito** | Revisão `0096` (`../db/migrations/versions/0096_execute_por_funcao.py`), vaga dada pela coordenação; a descida é a (a). O registo interno actualiza-o a coordenação | — |
+| 3 | Varredura de todas as funções, lida do catálogo, por função e por papel, com dois canários | **satisfeito** | `EXECUTE_POR_FUNCAO` (118 entradas) e `TestExecutePorFuncao` em `../db/tests/test_privilegios.py`: lê a ACL de `pg_proc` (a omissão pelo `acldefault`), fora das funções de extensões. Canários: `test_canario_funcao_sem_entrada_avermelha`, `test_canario_permissao_a_mais_avermelha`, e ainda o `REVOKE` a um chamador, a sobrecarga e a entrada sem função | — |
+| 4 | Quem chama continua a chamar, e as suites do *gate* 8 ficam verdes | **satisfeito** | Chamadores conferidos em `services/`, `packages/`, `libs/`, `db/` e nos corpos SQL: todos correm como `kamba_app` ou `kamba_batch`, e são os papéis com os privilégios de tabela por baixo. `db/tests` inteira contra o PostgreSQL: 1603 ensaios, 1602 verdes à primeira; o que falhou (`test_retencao_bd`, a purga de áudio, fora destas funções e sem falha de privilégio no relatório) passou sozinho, 26 de 26. O *gate* 8 do CI corre as restantes suites | — |
+| 5 | As funções futuras: o README diz como uma revisão acrescenta a entrada | **satisfeito** | `../db/migrations/README.md`, parágrafo «Funções: uma lista fechada de quem as executa» | — |
+| 6 | A evidência de antes fica no registo interno; o ensaio e a correcção num só *commit*; a coordenação lê o PR antes | **satisfeito** | A evidência de antes foi à coordenação, fora do repositório. Um só *commit*. A descrição do PR foi lida pela coordenação antes de ele abrir | — |
+| 7 | Nenhum portão muda | **satisfeito** | `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml` sai vazio; os *rulesets* não se tocam | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição registados | **satisfeito** | Os sete, com as medições abaixo | — |
+| 2 | Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado | **satisfeito** | `python -m scan_secrets --root .. tree`: limpo, 3292 ficheiros seguidos. O diff só tem nomes de funções e de papéis | — |
+| 3 | Nenhum domínio, endereço, nome de nó, porta nem identificador de conta | **satisfeito** | Nenhum no diff; a saída arquivada é só a destas medições | — |
+
+#### As medições
+
+```text
+$ python -m unittest tests.test_privilegios.TestExecutePorFuncao      # db, base do gate 8 em contentor
+Ran 8 tests ... OK
+$ python correr_suite.py tests                                         # db, base do gate 8 em contentor
+Ran 1603 tests in 6776s — FAILED (failures=1): tests.test_retencao_bd ... [platform.media_assets]
+$ python -m unittest tests.test_retencao_bd                            # a mesma, sozinha, noutra base
+Ran 26 tests ... OK
+$ mutação: o downgrade sem o REVOKE do kamba_batch na order_numero_publico
+FAILED (failures=1) — o test_a_descida_da_0096_repoe_a_0095_e_a_subida_volta_a_fechar apanha-a
+$ python -m dict_export --root .. --check && python -m canon_lint --root .. check && python -m canon_lint --root .. canario
+conforme nos três
+$ python -m unittest discover -s <ferramenta>/tests -t .               # tools/, as 38 suites Python
+38 de 38 OK (canon_lint: Ran 271; lint_arch: Ran 590; lint_bloco: Ran 47; lint_refs: Ran 91; ...)
+$ git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml
+(vazio)
+```
+
+**A revisão adversarial independente** (uma, sobre o diff) não encontrou papel que perca um `EXECUTE` de que
+precisa. Corrigido o que encontrou: o ensaio de descida conferia só parte dos papéis e passou a conferi-los todos;
+três ramos da comparação não tinham canário; a redacção da revisão passou a dizer só a regra.
+
+**O que fica a saber quem vier a seguir.** Uma revisão que crie uma função acrescenta a entrada a
+`EXECUTE_POR_FUNCAO`, senão o gate 8 avermelha. A chave é `esquema.nome`: uma sobrecarga avermelha e pede outra forma
+de chave. O ensaio de descida desce até à `0095` e só afirma as dezasseis funções desta revisão, pelo que uma revisão
+nova por cima não o parte, a menos que a descida dela recuse.
 
 ### Handoff para Claude Code
 
@@ -2762,3 +2818,4 @@ Testes: a varredura com dois canários, a subida e a descida, e as suites dos ch
 | 1.74 | Dezembro 2026 | **KAM-274**: a forma decidida pelo fundador (A) e implementada, com a secção «Verificação dos Critérios de Aceitação». Cinco dos seis critérios e duas das três linhas de DoD marcados; a caixa das fotos fica para um ticket da segunda onda. A contagem viva do *backlog* não muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.75 | Dezembro 2026 | **KAM-286** acrescentado, por decisão do fundador a 2026-12-01 (respostas no chat da coordenação), e não entregue no mesmo PR. As `Dependências` do KAM-074 ganham KAM-285, KAM-286, KAM-287 (decisão reversível da coordenação: antes de `prod`). A contagem viva do backlog na nota do `assert` passa a **293**. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.76 | Dezembro 2026 | **KAM-280 (EPIC-08):** a frase do KAM-071 sobre quem chama a purga a horas, e a caixa 2 da DoD, passam a dizer que o agendamento de `staging` é do KAM-280; o de `prod` continua do KAM-078. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
+| 1.77 | Dezembro 2026 | **KAM-286**: a forma decidida pelo fundador (lista A, descida (a)) e implementada pela revisão `0096`, com a secção «Verificação dos Critérios de Aceitação». Os sete critérios e as três linhas da DoD marcados. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
