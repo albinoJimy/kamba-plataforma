@@ -153,6 +153,8 @@ METRICAS_DO_AGR = ("rota:agr:kamba_agr/app:create_app:GET:/metrics",)
 #: `criarApp` daquele ficheiro constroi-se **sem argumentos**, como as outras
 #: catorze, pelo que o condutor a levanta sem fila e sem segredos.
 SONDAS_TS = (
+    # KAM-278: o servico de pagamentos, so em `staging`.
+    "rota:pay:app:criarApp:GET:/healthz",
     "rota:com:app:createApp:GET:/healthz",
     "rota:com:payments/arranque:criarApp:GET:/healthz",
     "rota:com:payments/arranque:criarApp:GET:/metrics",
@@ -188,6 +190,9 @@ WEBHOOK_DO_GWY = (
     "rota:gwy:webhook:montarWebhook:GET:/wa/webhook",
     "rota:gwy:webhook:montarWebhook:POST:/wa/webhook",
 )
+
+#: O *callback* do facilitador (KAM-278): o *token* no caminho e a assinatura do corpo.
+CALLBACK_DO_PAY = ("rota:pay:app:criarApp:POST:/hooks/pay/:provider/:webhook_token",)
 
 #: `POST /internal/channels` — o `tenant_id` vem **no corpo**, e por isso e o
 #: alvo de IDOR mais directo do conjunto.
@@ -578,6 +583,40 @@ registar_caso(
     camada="rotas",
     enumeravel=WEBHOOK_DO_GWY,
     fn=_caso_ts("webhook", WEBHOOK_DO_GWY, com_idor=True),
+    precisa="node",
+    origens=("corpo", "cabecalhos", "erro"),
+)
+
+#: O que o condutor mede com o *token* de A, sem assinatura e com a chave de B: as duas
+#: recusas da assinatura. Ficam fora da uniformidade, porque sao estados de A.
+NOTA_DO_TOKEN_DE_A = "token-de-a:401,401"
+
+
+def _afirmacoes_do_callback_do_pay(item: str, entradas: list[dict]) -> list[str]:
+    """A chave de B nao abre o *token* de A, e sem assinatura tambem nao.
+
+    Os quatro ataques com os identificadores de B no lugar do *token* tem de dar o
+    mesmo 404 (a uniformidade). O *token* de A responde 401 a uma assinatura que nao
+    abre (KAM-053): mede-se a parte, e a nota de cada entrada diz o que se mediu.
+    """
+    notas = {str(e.get("nota", "")) for e in entradas}
+    if notas != {NOTA_DO_TOKEN_DE_A}:
+        return [
+            f"{item}: com o token de A, a assinatura em falta e a da chave de B deviam dar "
+            f"401 as duas; o condutor mediu {sorted(notas)}."
+        ]
+    return []
+
+
+registar_caso(
+    id="X-01/ts/callback-pay",
+    bateria="X-01",
+    camada="rotas",
+    enumeravel=CALLBACK_DO_PAY,
+    fn=_caso_ts(
+        "callback-pay", CALLBACK_DO_PAY, com_idor=True, aceitaveis=(404,),
+        afirmacoes=_afirmacoes_do_callback_do_pay,
+    ),
     precisa="node",
     origens=("corpo", "cabecalhos", "erro"),
 )

@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Técnica — Topologia, Operação e Escala |
-| Versão | 1.6 |
+| Versão | 1.7 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `00_Arquitectura_Solucao.md`, `../exploracao/11-arquitetura-detalhada-engenharia.md` §1, §10, §11, `../exploracao/08-arquitetura-tecnica-v2.md` §7–§8 |
@@ -80,6 +80,7 @@ Princípios do doc 00: 11 (custo medido por tenant), 12 (degradar, nunca calar),
 | `minio` | **Excluído** (arquivado 2026-04-24). `StorageProvider` → **SeaweedFS 4.48** (Apache-2.0) *single node* ou **S3 gerido** conforme D1/D6 | P | `E4` §2.11 |
 | `nominatim` | **Fora do Piloto** (GEO é Clusters); mínimo oficial 2 GB, planear 4–8 GB | C | `E4` §2.12 |
 | `typebot` | **Fora de produção**; uso interno apenas (FSL «Competing Use»); fluxos determinísticos dos tenants em LangGraph | — | `E4` §2.3 |
+| — (novo) `pay` | **Só em `staging`** (ADR-L013, linha (m)): o serviço de pagamentos, com o *callback* do facilitador pela borda de `staging`, a referência ProxyPay na *sandbox* e a reconciliação. **Não entra no *compose* de `prod`**; antes de `prod` revê-se o papel de base (KAM-288). A lista do `tools/lint_arch` e o enum do `/healthz` acompanham esta linha | — (só `staging`) | KAM-278; ADR-L013; decisão do fundador de 2026-12-02 |
 | — (novo) | Proxy inverso com TLS (Caddy ou Traefik), **proxy de saída com allowlist de FQDN**, Prometheus, Alertmanager, Grafana, Loki + Alloy/Vector, *exporters*, **pgBackRest** (§8), **sonda sintética externa** | P | `08` §4.4 |
 
 ```mermaid
@@ -622,3 +623,4 @@ Isto soma-se ao custo técnico do doc 09 §9; com 10 PMEs são ~13 a ~45 USD/mê
 | 1.4 | Novembro 2026 | KAM-113: a linha RB-K10 do §13 remete para o runbook de resposta a incidentes (`docs/seguranca/resposta_incidentes.md`), que é o seu conteúdo. | Equipa KAMBÁ |
 | 1.5 | Novembro 2026 | **KAM-247**: o §3.1 dá ao `postgres` a quarta base, a `kamba_litellm`, e ao `litellm` a base dele, pela decisão do fundador de 2026-11-23 (opção A1): sem base, a imagem fixada não tem chaves virtuais (`../evidencia/KAM-233.md` §2), e o orçamento por *tenant* do `02` §13.3 não existia. O proxy passa a estar também na rede `data`; o que o separa da plataforma é o papel (`../evidencia/KAM-247.md`). | Equipa KAMBÁ |
 | 1.6 | Dezembro 2026 | **KAM-270**: a célula «Dados» de `staging` no §6 ganha a excepção de quem testa a compra com o próprio telemóvel no ambiente de validação, autorizada pelo fundador a 2026-12-01 como risco aceite por ele (*a confirmar por parecer*; `../adr/ADR-L013-ambiente-de-validacao.md` §4.1), e o §5.3 diz que a frase dos dados sintéticos em qualquer região não a cobre. O `dados.classe` continua `synthetic`. | Equipa KAMBÁ |
+| 1.7 | Dezembro 2026 | **KAM-278**: o §3.1 ganha a linha do `pay`, só em `staging` (ADR-L013, linha (m)), por decisão do fundador de 2026-12-02 (opção A, pela coordenação). Não entra no *compose* de `prod`. | Equipa KAMBÁ |

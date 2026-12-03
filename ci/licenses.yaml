@@ -190,6 +190,8 @@ proprios:
   - "@kamba/worker-canal"
   - "@kamba/com"
   - "@kamba/onboarding-web"
+  # KAM-278: o servico de pagamentos, so em `staging`.
+  - "@kamba/pay"
   # O simulador de webhooks da Meta (KAM-024). Este **esta** no `pnpm-workspace`
   # — ao contrario do `mermaid-lint` — porque nao acrescenta dependencia
   # nenhuma: usa o `node:crypto` e o `node:http` da biblioteca padrao. Entra

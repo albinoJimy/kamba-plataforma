@@ -266,6 +266,28 @@ importers:
         specifier: 8.23.1
         version: 8.23.1
 
+  services/pay:
+    dependencies:
+      '@hono/node-server':
+        specifier: 2.1.4
+        version: 2.1.4(hono@4.13.13)
+      '@kamba/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@kamba/core-ts':
+        specifier: workspace:*
+        version: link:../../packages/core-ts
+      hono:
+        specifier: 4.13.13
+        version: 4.13.13
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+    devDependencies:
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+
   services/worker-canal:
     dependencies:
       '@hono/node-server':

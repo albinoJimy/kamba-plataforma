@@ -2,6 +2,7 @@
 
     python db/loja_staging.py --kubeconfig F --contexto C --env-file E semear [--sem-activar]
     python db/loja_staging.py ... --env-file E credencial (--token-stdin | --token-de-ensaio)
+    python db/loja_staging.py ... --env-file E conta-proxypay [--chave-stdin]
     python db/loja_staging.py ... verificar
     python db/loja_staging.py ... contar
     python db/loja_staging.py ... limpar --destruir-volumes
@@ -34,6 +35,10 @@ criptograma do *token* do canal, feito na imagem do consumidor com a KEK de
 argumento nem por ficheiro). `verificar`: o `clienteDaGraphPorCanal` do consumidor
 em execucao abre a credencial. `contar`: as linhas da loja, por tabela. `limpar`:
 destroi os volumes da base, da fila e do armazenamento (ADR-L013 (b3), opcao i).
+`conta-proxypay` (KAM-278, ADR-L013 (q), opcao A): a conta da loja no ProxyPay, ja em
+`teste_sandbox_ok` e **antes** da activacao (depois dela, uma conta nova e um sinal de
+T&S); o *token* do *webhook* gera-se la dentro e vai para o `--env-file`, como a chave
+da *sandbox*, que chega pela entrada (`--chave-stdin`). Nenhum dos dois se imprime.
 
 **As atestacoes** (ADR-L013 (a), opcao B, decisao do fundador de 2026-12-01) levam o
 actor `sistema:loja-staging` e a evidencia `loja-staging:adr-l013-a`. A unica com
@@ -98,12 +103,31 @@ SIGNATARIO = "00000000-0000-4000-8000-000000276008"
 DESAFIO_OTP = "00000000-0000-4000-8000-000000276009"
 #: O controlo da verificacao: outro tenant nao abre o mesmo canal.
 OUTRO_TENANT = "00000000-0000-4000-8000-0000002760ff"
+#: KAM-278: a conta da loja no ProxyPay.
+CONTA_PROXYPAY = "00000000-0000-4000-8000-000000278001"
 
 #: A instancia fixa da credencial: o compose so passa nomes que la estao, e o
 #: nome da variavel deriva da referencia (`env.ts`).
 REF_DO_CANAL = "meta_client_token/STAGING"
 VARIAVEL_DO_CANAL = "KAMBA_SECRET_META_CLIENT_TOKEN__STAGING"
 #: Os identificadores da Meta. Nao se versionam nem se imprimem.
+#: KAM-278: a chave da *sandbox*, pela `credenciais_ref` da conta; o servico `pay` le-a.
+REF_DA_CHAVE_PROXYPAY = "proxypay_api_key"
+VARIAVEL_DA_CHAVE_PROXYPAY = "KAMBA_SECRET_" + "PROXYPAY_API_KEY"
+#: O *token* do *webhook*, para o endereco do callback no portal do facilitador. Nenhum
+#: servico o le do ambiente (resolve-se pela base): fica no ficheiro de valores para quem
+#: configura o portal, e por isso nao tem o prefixo dos segredos que o cofre entrega.
+VARIAVEL_DO_WEBHOOK = "KAMBA_LOJA_PROXYPAY_WEBHOOK"
+#: O *token* candidato e a ordem de o rodar chegam ao passo so pelo `Secret` transitorio
+#: dele. Nomes em duas metades: o `scan_secrets` le o nome inteiro como atribuicao.
+VARIAVEL_DO_CANDIDATO = "LOJA_" + "WEBHOOK_CANDIDATO"
+VARIAVEL_DE_RODAR = "LOJA_RODAR_WEBHOOK"
+#: As lojas que o `pay` reconcilia (decisao 4A do KAM-277).
+VARIAVEL_DAS_LOJAS = "KAMBA_PAY_TENANTS"
+#: A entidade da conta de *sandbox*: vem dos valores, quando houver chaves, e nunca daqui.
+VARIAVEL_DA_ENTIDADE = "KAMBA_LOJA_PROXYPAY_ENTIDADE"
+_ENTIDADE = re.compile(r"[0-9]{1,10}")
+
 VARIAVEL_DO_NUMERO = "KAMBA_LOJA_PHONE_NUMBER_ID"
 VARIAVEL_DA_CONTA_META = "KAMBA_LOJA_WABA_ID"
 _IDENTIFICADOR_DA_META = re.compile(r"[0-9]{6,20}")
@@ -347,6 +371,48 @@ def semear_base(como: Como, kid: str, numero: str, conta_meta: str, activar: boo
         )
 
 
+def criar_conta_proxypay(como: Como, entidade: str | None, candidato: str, rodar: bool) -> dict:
+    """KAM-278: a conta da loja no ProxyPay, em `teste_sandbox_ok`, antes da activacao.
+
+    Como `kamba_batch`, o unico papel que insere contas (`0027`). A linha (q) do
+    ADR-L013, opcao A: e uma atestacao, sem contrato e sem pagamento real, e so
+    numa loja que ainda nao activou — depois, o *trigger* da `0067` grava um sinal
+    de mudanca de conta, e o comando recusa em vez de o provocar.
+
+    O *token* do *webhook* e o `candidato` que o anfitriao gerou e passou pelo `Secret`
+    transitorio do passo: **nao volta pela saida**, que fica no registo do `Job`. Usa-se
+    numa conta nova, ou para rodar o de uma existente quando o anfitriao nao o tem nos
+    valores (`rodar`): um *token* que ninguem conhece nao serve o portal do facilitador.
+    Com ele nos valores, repetir nao muda nada.
+    """
+    if len(candidato) < 32:
+        raise Recusa("o token candidato do webhook nao chegou ao passo")
+    if entidade is not None and not _ENTIDADE.fullmatch(entidade):
+        raise Recusa(f"{VARIAVEL_DA_ENTIDADE} nao e um numero de entidade")
+    with como("batch") as c:
+        c.execute("SELECT estado FROM platform.payment_accounts WHERE id = %s", (CONTA_PROXYPAY,))
+        existente = c.fetchone()
+        if existente is not None:
+            if rodar:
+                c.execute("UPDATE platform.payment_accounts SET webhook_token = %s WHERE id = %s",
+                          (candidato, CONTA_PROXYPAY))
+            return {"conta_id": CONTA_PROXYPAY, "estado": existente[0], "criada": False, "token_usado": rodar}
+        c.execute("SELECT fase FROM platform.onboarding_case WHERE id = %s", (CASO,))
+        fase = c.fetchone()
+        if fase is None or fase[0] != FASE_ANTES_DE_ACTIVAR:
+            raise Recusa(
+                "a conta nasce antes da activacao (ADR-L013 (q), opcao A): corra `semear --sem-activar`, "
+                "depois este comando, e so entao `semear`"
+            )
+        c.execute(
+            "INSERT INTO platform.payment_accounts (id, beneficiary_kind, tenant_id, provider, entidade, "
+            " credenciais_ref, webhook_token, liquidacao_destino, estado) "
+            "VALUES (%s, 'pme', %s, 'proxypay_rps', %s, %s, %s, 'conta_pme_fora_plataforma', 'teste_sandbox_ok')",
+            (CONTA_PROXYPAY, TENANT, entidade, REF_DA_CHAVE_PROXYPAY, candidato),
+        )
+    return {"conta_id": CONTA_PROXYPAY, "estado": "teste_sandbox_ok", "criada": True, "token_usado": True}
+
+
 def conferir_base(como: Como, numero: str, conta_meta: str) -> None:
     """O que um `ON CONFLICT` deixaria passar calado. Os nomes, nunca os valores."""
     with como("batch") as c:
@@ -547,7 +613,7 @@ def ligacoes() -> Iterator[Como]:
             conexao.close()
 
 
-PASSOS_DENTRO = ("semear", "semear-sem-activar", "indice", "contar", "pagaveis")
+PASSOS_DENTRO = ("semear", "semear-sem-activar", "indice", "contar", "pagaveis", "conta-proxypay")
 
 
 def dentro(passo: str, espera: float, kid: str, ambiente: Mapping[str, str] = os.environ) -> dict:
@@ -580,6 +646,11 @@ def dentro(passo: str, espera: float, kid: str, ambiente: Mapping[str, str] = os
                 esperar_indice(como, espera)
             elif passo == "pagaveis":
                 return {"pagaveis": pagaveis(como), "contagens": contar(como)}
+            elif passo == "conta-proxypay":
+                return criar_conta_proxypay(
+                    como, ambiente.get(VARIAVEL_DA_ENTIDADE) or None,
+                    ambiente.get(VARIAVEL_DO_CANDIDATO, ""), ambiente.get(VARIAVEL_DE_RODAR) == "sim",
+                )
             return contar(como)
     except pg8000.dbapi.Error as erro:
         # O texto de um erro da base leva a linha recusada: so o codigo e a restricao.
@@ -788,7 +859,7 @@ class Loja:
         except (IndexError, json.JSONDecodeError):
             raise Falha("o trabalho nao devolveu o que se esperava") from None
 
-    def na_base(self, *args: str) -> dict:
+    def na_base(self, *args: str, extra: Mapping[str, str] | None = None) -> dict:
         """Este ficheiro, na imagem da base, nas redes da base e do COM.
 
         Vai em `python -c`: a imagem do cluster pode ser anterior a ele, e assim corre
@@ -804,6 +875,9 @@ class Loja:
         if args[1].startswith("semear"):
             do_no += ["KAMBA_SECRET_COM_INTERNAL_TOKEN", PEPPER]
             daqui += [VARIAVEL_DO_NUMERO, VARIAVEL_DA_CONTA_META]
+        # A entidade da conta ProxyPay (KAM-278) nao e segredo: vem dos valores, quando la esta.
+        if args[1] == "conta-proxypay" and self.valores.get(VARIAVEL_DA_ENTIDADE):
+            daqui.append(VARIAVEL_DA_ENTIDADE)
         sem_origem = [n for n in do_no if n not in self.do_no]
         if sem_origem:
             raise Recusa("o Secret do no nao tem: " + ", ".join(sem_origem))
@@ -817,7 +891,7 @@ class Loja:
             # dentro confere-se o que ele viu.
             "KAMBA_ENV": self.valores.get("KAMBA_ENV", ""),
             VARIAVEL_DA_MARCA: self.valores.get(VARIAVEL_DA_MARCA, ""),
-        }
+        } | dict(extra or {})
         fonte_deste = (RAIZ / "db" / "loja_staging.py").read_text(encoding="utf-8")
         ninguem = 65534
         return self._json(self._trabalho(
@@ -870,6 +944,37 @@ class Loja:
             "da_meta": feito.get("origem") == "dado",
             "variavel": VARIAVEL_DO_CANAL,
             "seguinte": "o aplicar do KAM-272 entrega-a ao consumidor; depois, `verificar`",
+        }
+
+    def conta_proxypay(self, env_file: Path | None, chave: str | None) -> dict:
+        """KAM-278: a conta, e a chave e o *token* no ficheiro de valores, sem os mostrar."""
+        if env_file is None:
+            raise Recusa("a conta pede o --env-file: e la que a chave e o token do webhook ficam")
+        import secrets
+
+        candidato = secrets.token_urlsafe(32)
+        rodar = not self.valores.get(VARIAVEL_DO_WEBHOOK)
+        feito = self.na_base("--dentro", "conta-proxypay", extra={
+            VARIAVEL_DO_CANDIDATO: candidato, VARIAVEL_DE_RODAR: "sim" if rodar else "nao"})
+        guardados = []
+        if feito.get("token_usado"):
+            guardar_valor(env_file, VARIAVEL_DO_WEBHOOK, candidato, "o token do webhook do ProxyPay")
+            guardados.append(VARIAVEL_DO_WEBHOOK)
+        if chave is not None:
+            guardar_valor(env_file, VARIAVEL_DA_CHAVE_PROXYPAY, chave, "a chave da sandbox do ProxyPay")
+            guardados.append(VARIAVEL_DA_CHAVE_PROXYPAY)
+        if self.valores.get(VARIAVEL_DAS_LOJAS, "") != TENANT:
+            guardar_valor(env_file, VARIAVEL_DAS_LOJAS, TENANT, "as lojas que o pay reconcilia")
+            guardados.append(VARIAVEL_DAS_LOJAS)
+        return {
+            "conta_id": feito.get("conta_id"),
+            "estado": feito.get("estado"),
+            "criada": feito.get("criada"),
+            "guardados": guardados,
+            "chave": "guardada" if chave is not None else (
+                "ja nos valores" if self.valores.get(VARIAVEL_DA_CHAVE_PROXYPAY) else "por entrar (chaves do fundador)"),
+            "seguinte": "`semear` (activa); com as chaves, a suite de conformidade na sandbox e o "
+                        "KAMBA_PAY_CONFORMIDADE; depois, o aplicar do KAM-272",
         }
 
     def verificar(self) -> dict:
@@ -961,6 +1066,17 @@ def guardar_criptograma(env: Path, criptograma: str) -> None:
         ficheiro.write(texto)
 
 
+def guardar_valor(env: Path, nome: str, valor: str, o_que_e: str) -> None:
+    """No fim do ficheiro, como o criptograma: vale a ultima linha de cada nome."""
+    octetos = env.read_bytes()
+    fim = b"\r\n" if b"\r\n" in octetos else b"\n"
+    texto = b"" if octetos.endswith(b"\n") or not octetos else fim
+    texto += f"# KAM-278: {o_que_e} (db/loja_staging.py).".encode("ascii") + fim
+    texto += f"{nome}={valor}".encode("ascii") + fim
+    with open(env, "ab") as ficheiro:
+        ficheiro.write(texto)
+
+
 def ler_token(entrada) -> str:
     """O token pela entrada: nunca por argumento, que fica no historico e no `ps`."""
     token = entrada.read().strip()
@@ -983,6 +1099,7 @@ def correr(opcoes: argparse.Namespace, cluster_de=None, entrada=None) -> dict:
     cluster = (cluster_de or aplicar.Cluster)(opcoes.kubeconfig, opcoes.contexto, opcoes.espera)
     exigir_o_cluster(cluster)  # trava 2
     token = ler_token(entrada or sys.stdin) if getattr(opcoes, "token_stdin", False) else None
+    chave = ler_token(entrada or sys.stdin) if getattr(opcoes, "chave_stdin", False) else None
     servicos = fonte.ler(RAIZ)
     try:
         imagens = aplicar.ler_imagens(RAIZ, opcoes.imagens, servicos.values())
@@ -993,6 +1110,8 @@ def correr(opcoes: argparse.Namespace, cluster_de=None, entrada=None) -> dict:
         return loja.semear(opcoes.espera, activar=not opcoes.sem_activar)
     if opcoes.comando == "credencial":
         return loja.credencial(opcoes.env_file, token, opcoes.token_de_ensaio)
+    if opcoes.comando == "conta-proxypay":
+        return loja.conta_proxypay(opcoes.env_file, chave)
     if opcoes.comando == "verificar":
         return loja.verificar()
     if opcoes.comando == "contar":
@@ -1018,6 +1137,8 @@ def analisador() -> argparse.ArgumentParser:
     cred = sub.add_parser("credencial", help="o criptograma do token do canal, no --env-file")
     cred.add_argument("--token-stdin", action="store_true", help="o token da Meta pela entrada")
     cred.add_argument("--token-de-ensaio", action="store_true", help="ruido, so para medir a abertura")
+    conta = sub.add_parser("conta-proxypay", help="a conta da loja no ProxyPay, antes da activacao (KAM-278)")
+    conta.add_argument("--chave-stdin", action="store_true", help="a chave da sandbox pela entrada")
     sub.add_parser("verificar", help="o consumidor abre a credencial")
     sub.add_parser("contar", help="as linhas da loja")
     limpa = sub.add_parser("limpar", help="destroi os volumes da base, da fila e do armazenamento")

@@ -232,6 +232,14 @@ interface Sonda {
 }
 
 const SONDAS: readonly Sonda[] = [
+  // KAM-278: o servico de pagamentos de `staging`. Sem argumentos, so a sonda e o
+  // callback a responder 503 (este grupo nao enumera o callback: e o `callback-pay`).
+  {
+    item: "rota:pay:app:criarApp:GET:/healthz",
+    modulo: "services/pay/src/app.ts",
+    fabrica: "criarApp",
+    caminho: "/healthz",
+  },
   {
     item: "rota:com:app:createApp:GET:/healthz",
     modulo: "services/com/src/app.ts",
@@ -422,6 +430,99 @@ async function grupoDasSondas(relatorio: Relatorio): Promise<void> {
       continue;
     }
     relatorio.rotas.push(await medir(sonda.item, "GET", sonda.caminho, app));
+  }
+}
+
+// --------------------------------------------------------- o callback do pay
+
+const ITEM_DO_CALLBACK_PAY = "rota:pay:app:criarApp:POST:/hooks/pay/:provider/:webhook_token";
+
+/**
+ * O callback do facilitador (KAM-278), atacado com o que se sabe de B.
+ *
+ * A app monta-se com o `hooks.ts` real e duplos em memoria: o *inbox* guarda, o
+ * *token* de A resolve a conta de A e mais nenhum, e o adaptador verifica a
+ * assinatura com a chave de A (`exigirAssinatura` do RPS). Os ataques: o UUID e o
+ * canario de B como *token* (404 uniforme), e o *token* de A com um corpo que leva
+ * os identificadores de B, sem assinatura e assinado com outra chave (401). Nenhum
+ * chega ao *worker*: o `encaminhar` conta, e o caso exige zero.
+ */
+async function grupoDoCallbackDoPay(relatorio: Relatorio): Promise<void> {
+  const canario = canarioOuSubstituto();
+  const tenantB = ambiente("KAMBA_X01_TENANT_B") || "sem-tenant-b";
+  const tokenDeA = "a".repeat(43);
+  const chaveDeA = "chave-de-ensaio-x01-a";
+  const falhar = (nota: string): void => {
+    relatorio.rotas.push({
+      item: ITEM_DO_CALLBACK_PAY, metodo: "POST", caminho: "/hooks/pay/proxypay_rps/x",
+      estado: 0, corpo: "", cabecalhos: {}, executado: false, nota,
+    });
+  };
+  let app: AppHono;
+  let encaminhados = 0;
+  try {
+    // O **mesmo** modulo que o `pay` importa (o `dist` do pacote, pelo
+    // `node_modules` dele): a `AuthError` do `src` e outra classe, o `instanceof`
+    // do `hooks.ts` nao a reconhecia, e o 401 saia 200.
+    const pagamentos = await importarDoRepo("services/pay/node_modules/@kamba/core-ts/dist/pagamentos/index.js");
+    const proxypay = pagamentos["proxypay"] as Record<string, unknown>;
+    const exigirAssinatura = proxypay["exigirAssinatura"] as (c: Uint8Array, h: Record<string, string>, k: string[]) => void;
+    const { criarApp } = (await importarDoRepo("services/pay/src/app.ts")) as {
+      criarApp: (hooks: unknown) => AppHono;
+    };
+    app = criarApp({
+      inbox: { inserir: async () => 1n, marcar: async () => undefined },
+      resolverToken: async (token: string) =>
+        token === tokenDeA
+          ? { accountId: randomUUID(), tenantId: randomUUID(), provider: "proxypay_rps", entidade: null, posId: null, estado: "teste_sandbox_ok" }
+          : null,
+      adaptador: () => ({
+        callbackAuth: "hmac",
+        verifyCallback: async (raw: { corpo: Uint8Array; cabecalhos: Record<string, string> }) => {
+          exigirAssinatura(raw.corpo, raw.cabecalhos, [chaveDeA]);
+          return [];
+        },
+      }),
+      encaminhar: () => {
+        encaminhados += 1;
+      },
+      sha256: (corpo: Uint8Array) => new Uint8Array(createHash("sha256").update(corpo).digest()),
+    });
+  } catch (erro) {
+    falhar(`nao se conseguiu montar o pay com o callback: ${razao(erro)}`);
+    return;
+  }
+  const corpo = JSON.stringify({ id: canario, reference_id: tenantB, amount: "1.00", custom_fields: { charge: canario } });
+  const outraChave = createHmac("sha256", `outra-chave:${tenantB}`).update(corpo).digest("hex");
+  const pedir = (token: string, cabecalhos: Record<string, string>) =>
+    medir(ITEM_DO_CALLBACK_PAY, "POST", `/hooks/pay/proxypay_rps/${encodeURIComponent(token)}`, app, {
+      method: "POST",
+      body: corpo,
+      headers: { "content-type": "application/json", ...cabecalhos },
+    });
+  // **O token de A fica fora da uniformidade.** Com ele, o `hooks.ts` responde 401 à
+  // assinatura que não abre, e a um token que não existe 404 (KAM-053): os dois
+  // estados são de A, e não dizem nada sobre B. Medem-se à parte e vão na nota,
+  // onde a bateria confere que a chave de B não abre o token de A.
+  const deA: number[] = [];
+  for (const cabecalhos of [{}, { "x-signature": outraChave }]) {
+    deA.push((await pedir(tokenDeA, cabecalhos)).estado);
+  }
+  const nota = `token-de-a:${deA.join(",")}`;
+  // Os identificadores de B no lugar do token, com e sem a assinatura da chave de B:
+  // a recusa tem de ser a mesma nas quatro.
+  const ataques: [string, Record<string, string>][] = [
+    [tenantB, {}],
+    [canario, {}],
+    [tenantB, { "x-signature": outraChave }],
+    [canario, { "x-signature": outraChave }],
+  ];
+  for (const [token, cabecalhos] of ataques) {
+    const medida = await pedir(token, cabecalhos);
+    relatorio.rotas.push({ ...medida, caminho: "/hooks/pay/proxypay_rps/x", nota: medida.nota || nota });
+  }
+  if (encaminhados !== 0) {
+    falhar(`o callback encaminhou ${encaminhados} trabalho(s) ao worker com o que se sabe de B`);
   }
 }
 
@@ -4321,6 +4422,7 @@ async function grupoDoGuiaInterno(relatorio: Relatorio): Promise<void> {
 const GRUPOS: Record<string, (relatorio: Relatorio) => Promise<void>> = {
   sondas: grupoDasSondas,
   webhook: grupoDoWebhook,
+  "callback-pay": grupoDoCallbackDoPay,
   canais: grupoDosCanais,
   contacto: grupoDoContacto,
   // O nome tem de ser o mesmo do `GRUPOS` do `condutor/ponte.py`: um grupo que

@@ -79,7 +79,7 @@ HEALTHZ_TARGETS := gwy=3000 worker-canal=3025 com=3002 onboarding-web=3003 agr=8
 # injecta a 0% o que nenhum relatorio mediu. Fora desta lista, os seus ficheiros
 # entravam no denominador com zero e afundavam o estrato.
 PACOTES_NODE := packages/contracts packages/core-ts services/gwy \
-                services/worker-canal services/com services/onboarding-web \
+                services/worker-canal services/com services/onboarding-web services/pay \
                 tools/meta-sim
 
 export PYTHONPATH := $(PYTHONPATH_ALL)

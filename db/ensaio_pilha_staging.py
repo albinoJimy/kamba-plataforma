@@ -7,7 +7,7 @@ Levanta o `infra/compose/docker-compose.staging.yml` com o nome de projecto
 execucao, e mede o que os criterios do bloco pedem numa pilha a correr:
 
     sem o passo    com a base por preparar, o `db:chatwoot_prepare` nao sai com 0; e
-                   com cada um dos cinco passos a falhar, o codigo e 1 e os seguintes
+                   com cada um dos passos a falhar, o codigo e 1 e os seguintes
                    nao correm
     cada volta     volumes limpos, o passo da base (`db/preparar_staging.py`), o `up
                    --wait` sai com 0, e `--espera` segundos depois nenhum contentor

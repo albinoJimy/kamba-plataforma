@@ -205,9 +205,9 @@ export const REGRA_POR_CONTACTO = "manual_limite_por_contacto_24h";
  *
  * **Emitida por quem escreve as fases**, como o `payment_events_total` do
  * `hooks.ts`: as funcoes de fase vivem na revisao `0032` e a emissao e I/O, que
- * este pacote nao faz. O servico que a emite e o `pay`, que **nao existe** nesta
- * arvore — e isso diz-se aqui e na secao de verificacao do bloco em vez de se
- * marcar a caixa.
+ * este pacote nao faz. O servico que a emitiria e o `pay`, que desde o KAM-278
+ * existe so em `staging` e so com o ProxyPay — nao corre o `ManualProvider`, e
+ * isso diz-se aqui e na secao de verificacao do bloco em vez de se marcar a caixa.
  */
 export const METRICA_CONFIRMACOES = "manual_confirmations_total";
 
