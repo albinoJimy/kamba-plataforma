@@ -409,3 +409,18 @@ funcoes:
       depois. O encadeamento continua do trigger `audit_encadear`.
       `db/tests/test_breakglass.py` mede as duas accoes, a recusa das outras e
       o `42501` dos outros papeis.
+
+  - funcao: platform.stock_consumir_reservas(p_order_id uuid)
+    adr: ADR-013
+    razao: >-
+      O consumo das reservas de uma encomenda paga (KAM-279; 6B do KAM-277,
+      decisao do fundador de 2026-12-01): passa a `consumida` as reservas `ativa`
+      da encomenda e desce a `stock_quantidade` e a `stock_reservada` dessas
+      linhas do mesmo numero. So subtrai, nao recebe quantidade, e e idempotente
+      pelo `estado = 'ativa'`. O `kamba_app` nao tem `UPDATE` na
+      `stock_quantidade`, e com `SECURITY INVOKER` era preciso dar-lho, e com ele
+      qualquer codigo da aplicacao subia ou descia o stock (a 6C, recusada). O
+      `DEFINER` nao atravessa o `FORCE`: so ve o tenant do contexto, levanta sem
+      ele, e com o de outro tenant nao encontra a reserva; nenhuma politica nova.
+      `EXECUTE` so do `kamba_app`. `db/tests_encomendas/test_consumo_de_stock.py`
+      mede a descida, a repeticao, os tenants e o `42501` dos outros papeis.

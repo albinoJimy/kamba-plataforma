@@ -33,7 +33,9 @@ GRUPO_POR_NOME = {"node": 1000, "nobody": 65534}
 
 #: A entrada de origem das imagens que o compose de `prod` nao lanca pelo lancador.
 ENTRADA_DO_NODE = ("/usr/local/bin/docker-entrypoint.sh",)
-ENTRADAS = {"gwy": ENTRADA_DO_NODE, "registo-pg": ()}
+#: O `com-pagamentos` (KAM-279) e so de `staging`, como o `registo-pg`: o compose de
+#: `prod` nao o tem, e a entrada e a da imagem do Node.
+ENTRADAS = {"gwy": ENTRADA_DO_NODE, "registo-pg": (), "com-pagamentos": ENTRADA_DO_NODE}
 LANCADOR = ("/bin/sh", segredos.LANCADOR_NO_CONTENTOR)
 
 

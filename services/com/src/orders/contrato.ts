@@ -194,6 +194,23 @@ export const CAUSAS_QUE_PAGAM = [
 ] as const;
 export type CausaQuePaga = (typeof CAUSAS_QUE_PAGAM)[number];
 
+/**
+ * O evento que leva a encomenda de `criada` a `aguarda_pagamento` (KAM-279, 1A
+ * do KAM-277): a referência emitida pelo serviço de pagamentos, publicada pela
+ * porta do *ledger* (`referencia_emitida`, revisão `0035`).
+ */
+export const CAUSA_DA_REFERENCIA = "payment.reference_issued";
+
+/**
+ * Os **três** tipos que o consumidor de pagamentos do COM lê e que a
+ * subscrição dele tem de ter, activa e com ordem. A referência e o pagamento da
+ * mesma encomenda passam na mesma fila e pela ordem do agregado.
+ */
+export const TIPOS_DO_CONSUMIDOR_DE_PAGAMENTOS = [
+  ...CAUSAS_QUE_PAGAM,
+  CAUSA_DA_REFERENCIA,
+] as const;
+
 /** A `paga_via` que cada causa autenticada determina (§6.2). */
 export const VIA_POR_CAUSA: Readonly<Record<CausaQuePaga, string>> = {
   "payment.confirmed": "provider_autenticado",

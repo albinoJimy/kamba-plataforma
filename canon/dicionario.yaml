@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.153"
+versao_dicionario: "1.154"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -12828,10 +12828,40 @@ entradas:
       - "PROVISORIA_MS"
     nomes_nota:
       - "charge.issued"
+      - "createOrder"
       - "confirmada_at"
       - "ativa"
       - "MINUTOS_PARA_RETOMAR"
     variantes_literais: []
+  - seccao: "3.46"
+    conceito: "Consumo das reservas de uma encomenda paga"
+    canonico: "platform.stock_consumir_reservas(order_id)"
+    literais:
+      - "platform.stock_consumir_reservas(order_id)"
+    nomes:
+      - "platform.stock_consumir_reservas"
+      - "order_id"
+    nomes_nota:
+      - "SECURITY"
+      - "DEFINER"
+      - "consumida"
+      - "ativa"
+      - "stock_quantidade"
+      - "stock_reservada"
+      - "estado"
+      - "app.tenant_id"
+      - "FORCE"
+      - "createOrder"
+      - "kamba_app"
+      - "EXECUTE"
+      - "UPDATE"
+      - "staging"
+      - "kamba_batch"
+      - "GRANT"
+      - "INSERT"
+      - "upsertProductDraft"
+    variantes_literais:
+      - "SQL_CONSUMIR"
   - seccao: "3.46"
     conceito: "Intervalo do varrimento da expiração"
     canonico: "INTERVALO_DO_VARRIMENTO_MS (60 s)"
@@ -13172,6 +13202,8 @@ entradas:
       - "events_dlq"
       - "filasDe"
       - "evt_subscricoes"
+      - "staging"
+      - "subscricoes"
       - "evt_subscricoes_payment_exige_ordem"
     variantes_literais: []
   - seccao: "3.48"
@@ -25550,6 +25582,14 @@ tabelas:
     assinatura: "next_state('paga', 'confirmacao_manual_revertida', 'rejeitada')"
     seccao: "3.45"
     conceito: "A quinta aresta da reversão"
+  - nome: "stock_consumir_reservas"
+    esquema: "platform"
+    colunas:
+      - "order_id"
+    aberta: false
+    assinatura: "platform.stock_consumir_reservas(order_id)"
+    seccao: "3.46"
+    conceito: "Consumo das reservas de uma encomenda paga"
   - nome: "payment_evt_payload"
     esquema: "platform"
     colunas:
