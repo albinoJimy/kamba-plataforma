@@ -318,7 +318,7 @@ class Medida:
         self.relatorio["saude"] = {"segundos": segundos, "contentores": estados}
 
     def saidas(self) -> None:
-        """De dentro de dois Pods: o `gwy` tem destino, e o `idx` nao."""
+        """De dentro dos Pods: o `gwy` e o `pay` tem destino, e o `idx` nao."""
         node = (
             "const n=require('net');const [h,p,c]=process.argv.slice(1);const s=n.connect(+p,h);"
             "s.setTimeout(8000,()=>{console.log('sem resposta');process.exit(0)});"
@@ -336,6 +336,9 @@ class Medida:
         resultado = {}
         for destino in ("graph.facebook.com:443", "api.doppler.com:443", "api.anthropic.com:443", "example.com:443"):
             resultado[f"gwy, pelo proxy, {destino}"] = self.dentro("gwy", "node", "-e", node, "proxy-saida", "3128", destino)[1]
+        # KAM-278: do `pay`, a *sandbox* do facilitador abre e a producao dele nao.
+        for destino in ("api.sandbox.proxypay.co.ao:443", "api.proxypay.co.ao:443"):
+            resultado[f"pay, pelo proxy, {destino}"] = self.dentro("pay", "node", "-e", node, "proxy-saida", "3128", destino)[1]
         proxy = self.endereco("proxy-saida")
         casos = (
             ("gwy", "proxy-saida", "3128"), ("gwy", "postgres", "5432"), ("gwy", "example.com", "443"),

@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Pagamentos e Billing |
-| Versão | 1.24 |
+| Versão | 1.25 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` |
@@ -2859,20 +2859,20 @@ Que um serviço de pagamentos em `staging` crie uma referência na *sandbox* do 
 ### Critérios de Aceitação
 
 - [ ] **O serviço corre no *compose* e no manifesto de `staging`**, saudável, com a imagem e a sonda do padrão da casa. Não existe no *compose* de `prod`, e um ensaio confere-o.
-- [ ] **A conta ProxyPay da loja nasce por comando**, sobre a loja do KAM-276, com a chave e o *token* do *webhook* no cofre. O comando não imprime nenhum dos dois, e recusa `prod` e `dev`.
-- [ ] **O *callback* é servido** no caminho do *handler*, só pela borda de `staging`, com o *token* no caminho e a assinatura do corpo bruto. Assinatura ou corpo inválidos respondem 401; um *token* que não resolve responde 404, com o corpo uniforme do `hooks.ts`. Nenhum deixa linha no *ledger*, e a entrega fica no *inbox* como a tabela prevê.
-- [ ] **O *worker* avalia G2 a G7** e escreve pela porta do *ledger*, com o papel que a decisão do KAM-277 der. Valor diferente, referência desconhecida e pagamento tardio têm ensaio cada um. Um processo que reinicia entre o 2xx e a escrita não perde a entrega. O `payment.confirmed` sai com o `produtor` preenchido.
-- [ ] **A idempotência:** o mesmo *callback* duas vezes produz um só facto no *ledger* e um só evento.
-- [ ] **O reforço da confirmação, conforme a L-40 do registo interno de segurança.** O detalhe lê-se lá e não se escreve aqui, no PR nem na evidência; o ensaio e a correcção vão num só *commit*, e a evidência de antes da correcção fica no registo interno. *(Decisão do fundador de 2026-12-02.)*
-- [ ] **Um pagamento que o adaptador não lê não pára os outros:** a reconciliação lê pagamento a pagamento, e o ilegível dá alerta, nunca é reconhecido e a volta conta como não limpa; o *callback* com essa forma também não se perde. Um ensaio com cinco pagamentos legíveis e um ilegível (valor como número, hora sem fuso) prova que os cinco se processam. *(Medido pelo KAM-267 na `0b47a606`; decisão reversível da coordenação.)*
+- [x] **A conta ProxyPay da loja nasce por comando**, sobre a loja do KAM-276, com a chave e o *token* do *webhook* no cofre. O comando não imprime nenhum dos dois, e recusa `prod` e `dev`.
+- [x] **O *callback* é servido** no caminho do *handler*, só pela borda de `staging`, com o *token* no caminho e a assinatura do corpo bruto. Assinatura ou corpo inválidos respondem 401; um *token* que não resolve responde 404, com o corpo uniforme do `hooks.ts`. Nenhum deixa linha no *ledger*, e a entrega fica no *inbox* como a tabela prevê.
+- [x] **O *worker* avalia G2 a G7** e escreve pela porta do *ledger*, com o papel que a decisão do KAM-277 der. Valor diferente, referência desconhecida e pagamento tardio têm ensaio cada um. Um processo que reinicia entre o 2xx e a escrita não perde a entrega. O `payment.confirmed` sai com o `produtor` preenchido.
+- [x] **A idempotência:** o mesmo *callback* duas vezes produz um só facto no *ledger* e um só evento.
+- [x] **O reforço da confirmação, conforme a L-40 do registo interno de segurança.** O detalhe lê-se lá e não se escreve aqui, no PR nem na evidência; o ensaio e a correcção vão num só *commit*, e a evidência de antes da correcção fica no registo interno. *(Decisão do fundador de 2026-12-02.)*
+- [x] **Um pagamento que o adaptador não lê não pára os outros:** a reconciliação lê pagamento a pagamento, e o ilegível dá alerta, nunca é reconhecido e a volta conta como não limpa; o *callback* com essa forma também não se perde. Um ensaio com cinco pagamentos legíveis e um ilegível (valor como número, hora sem fuso) prova que os cinco se processam. *(Medido pelo KAM-267 na `0b47a606`; decisão reversível da coordenação.)*
 - [ ] **As formas que só a *sandbox* mostra ficam medidas:** a primeira coisa feita com as chaves é criar, tornar pagável, simular o pagamento e consultar os pagamentos, com o corpo redigido no bloco. O identificador da entidade com zero à esquerda, o valor e a comissão como número, a hora sem fuso ou noutro fuso e uma validade dada só ao dia ficam tratados ou recusados com ensaio. *(Medido pelo KAM-267; decisão reversível da coordenação.)*
 - [ ] **A saída é só para a *sandbox*:** a lista de `prod` não muda, e o `git diff` dela é vazio; a de `staging`, própria, acrescenta só o FQDN da *sandbox*. Mede-se de dentro do contentor que o da *sandbox* abre e o de produção não. A separação das listas é um desvio listado no KAM-270.
 - [ ] **A *sandbox* responde:** uma referência cria-se, aparece na consulta, e o *mock* de pagamento da *sandbox* produz o *callback* que fecha o passo. Sem chaves, este critério fica por marcar, com os ensaios contra um servidor local a cobrir a mecânica.
-- [ ] **As *flags* continuam desligadas por omissão**, e só a configuração de `staging` as liga.
-- [ ] **O papel de base do serviço** é o que o KAM-277 decidir. Uma mudança de privilégios pede vaga de migração.
-- [ ] **O comando que cria a conta em `teste_sandbox_ok` tem duas travas independentes**, como a semente de `dev`: a variável do ambiente e outra coisa que a variável não diga. Recusa antes de abrir ligação, com um ensaio por ambiente e um por trava. Sem ele, a linha (q) do ADR não entra. *(Decisão reversível da coordenação, pelo §4.2 do `../docs/adr/ADR-L013-ambiente-de-validacao.md`.)*
-- [ ] **O *compose* de `prod` não monta nem refere nenhum ficheiro de `staging` deste ticket** (a borda, as saídas e a configuração do serviço): um ensaio falha se nomear um deles, com canário. Se outro ticket já tiver criado o ensaio, este acrescenta os seus ficheiros. *(Decisão reversível da coordenação, pelo §4.2 do `../docs/adr/ADR-L013-ambiente-de-validacao.md`.)*
-- [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
+- [x] **As *flags* continuam desligadas por omissão**, e só a configuração de `staging` as liga.
+- [x] **O papel de base do serviço** é o que o KAM-277 decidir. Uma mudança de privilégios pede vaga de migração.
+- [x] **O comando que cria a conta em `teste_sandbox_ok` tem duas travas independentes**, como a semente de `dev`: a variável do ambiente e outra coisa que a variável não diga. Recusa antes de abrir ligação, com um ensaio por ambiente e um por trava. Sem ele, a linha (q) do ADR não entra. *(Decisão reversível da coordenação, pelo §4.2 do `../docs/adr/ADR-L013-ambiente-de-validacao.md`.)*
+- [x] **O *compose* de `prod` não monta nem refere nenhum ficheiro de `staging` deste ticket** (a borda, as saídas e a configuração do serviço): um ensaio falha se nomear um deles, com canário. Se outro ticket já tiver criado o ensaio, este acrescenta os seus ficheiros. *(Decisão reversível da coordenação, pelo §4.2 do `../docs/adr/ADR-L013-ambiente-de-validacao.md`.)*
+- [x] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
 
 ### Detalhes Técnicos
 
@@ -2908,8 +2908,56 @@ Que um serviço de pagamentos em `staging` crie uma referência na *sandbox* do 
 ### Definition of Done
 
 - [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Verificação dos Critérios de Aceitação
+
+Dezoito caixas (15 critérios e 3 linhas de DoD), **treze marcadas**. Medido no ramo `feature/KAM-278-servico-de-pagamentos`
+sobre a base `70eb0c14`, a 2026-12-02, na máquina de desenvolvimento; o detalhe e os comandos estão em
+`../docs/evidencia/KAM-278.md`. **Nada correu no nó de `staging` nem tocou na *sandbox*:** não há chaves.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | O serviço no *compose* e no manifesto, saudável; fora de `prod`, com ensaio | **parcial** | `services/pay/` no *compose* de `staging` e em `infra/k3s/staging/manifestos/pay.yaml`, gerado (`k3s_staging: conforme`); a imagem constrói e a sonda do *compose* responde 200 com `service: pay`; fora de `prod` pelo `TestProdNaoRefereStaging`. **Falta** o serviço saudável na pilha a correr, que pede o nó | o primeiro `aplicar` no nó, com a autorização do utilizador |
+| 2 | A conta nasce por comando, com a chave e o *token* no cofre, sem os imprimir; recusa `prod` e `dev` | **satisfeito** | `db/loja_staging.py conta-proxypay`, `TestContaProxyPay` e três ensaios da `TestBase`; o cofre de `staging` é o ficheiro de valores, como no KAM-276 | — |
+| 3 | O *callback* servido só pela borda de `staging`; 401, 404 uniforme, nenhum facto | **satisfeito** | A rota `/hooks/pay/*` no `Caddyfile` de `staging`, conferida contra o código pelo `TestBorda`; os três códigos no `callback.test.ts` | — |
+| 4 | G2 a G7 pela porta, com o papel decidido; valor, referência e tardio; o reinício; o `produtor` | **satisfeito** | `services/pay/src/worker.ts`; `callback.test.ts` (um caso por veredicto, o reinício reposto pela fila, e a repetição por `23505`); `TestWorker` contra PostgreSQL com `produtor = pay`. | — |
+| 5 | O mesmo *callback* duas vezes: um facto, um evento | **satisfeito** | `callback.test.ts`; o `23505` da outra via no `TestWorker` | — |
+| 6 | O reforço da confirmação (L-40) | **satisfeito** | Os dois *commits* `fix(KAM-278): o reforço da confirmação (L-40)`, cada um com o seu ensaio e a sua correcção; a evidência de antes e de depois está no registo interno. Confirmado pela coordenação a 2026-12-02 | — |
+| 7 | Um ilegível não pára os outros | **satisfeito** | `entradasPorReconhecer` no `rps.ts` e o `reconcile.ts`; cinco legíveis e dois ilegíveis (valor como número, hora sem fuso); o *callback* com essa forma fica em `erro`, com alerta, e a fila não o reconhece | — |
+| 8 | As formas que só a *sandbox* mostra | **parcial** | Tratadas ou recusadas com ensaio (`pagamentos.proxypay.formas.test.ts`); **falta** o corpo real da *sandbox* | chaves do fundador |
+| 9 | A saída só para a *sandbox*, medida de dentro do contentor | **parcial** | `saidas.yaml` de `staging` com um FQDN a mais; `git diff` da lista de `prod` vazio; o `envoy` gerado, num contentor, dá 200 à *sandbox* e 403 à produção do facilitador, e o de `prod` 403 aos dois. **Falta** a medição de dentro do contentor do `pay`, no cluster: está escrita no `tools/k3s_staging/ensaio.py` (`saidas()`) e não correu | o `ensaio.py` no nó, com a autorização do utilizador |
+| 10 | A *sandbox* responde | **por marcar** | Sem chaves. A mecânica coberta contra o servidor local (critérios 3 a 5 e 7) | chaves do fundador |
+| 11 | As *flags* desligadas por omissão; só `staging` as liga | **satisfeito** | `config.test.ts`; a única linha `KAMBA_PAY_PROXYPAY_ENABLED: "true"` está no *compose* de `staging` | — |
+| 12 | O papel do serviço é o decidido | **satisfeito** | `kamba_app` e `kamba_pay_hooks` (4A), sem migração; o `kamba_pay_hooks` não lê a `credenciais_ref` (`TestConta`) | — |
+| 13 | O comando com duas travas, um ensaio por ambiente e por trava | **satisfeito** | As travas do comando da loja; `TestContaProxyPay` (valores de `prod` e `dev`, cluster de `prod` e `dev`) e o passo de dentro | — |
+| 14 | `prod` não refere ficheiro de `staging` deste ticket, com canário | **satisfeito** | `TestProdNaoRefereStaging` acrescentado com o serviço (`services/pay/`, `KAMBA_PAY_`); a borda e as saídas de `staging` já estavam nas recusas do KAM-273 e do KAM-272 | — |
+| 15 | Nada muda em `prod` | **satisfeito** | O `git diff --name-only` do critério sai vazio | — |
+
+**A recusa definitiva** (o detalhe que os «Detalhes Técnicos» pedem): uma encomenda que espera pelo dono, uma loja sem
+conta que possa cobrar, ou sem nível de confiança ou acima do tecto, **não pede número**. O evento consome-se, sai o
+alerta `pay_cobranca_recusada_<motivo>`, e a encomenda fica `criada` com o stock reservado; a expiração é do KAM-289.
+
+**A reconciliação** corrige o `"activa"` lendo o estado da base pelo `podeCobrar`: reconciliam-se `ativo` e
+`teste_sandbox_ok`, que é o estado da conta de `staging` (linha (q)). Com só o `ativo`, a volta não lhe tocava.
+
+**Decisão técnica minha, reversível:** a subscrição ao `order.created` entra por ambiente (a linha do `pay` no `db/subscricoes_staging.py`,
+passo do `db/preparar_staging.py`) e não por revisão. **Decisão do fundador de 2026-12-02 (opção A, pela coordenação):** o
+`services/pay` é um serviço próprio, com a linha «só `staging`, ADR-L013 (m)» no
+`../docs/tecnica/09_Topologia_Operacao_Escala.md` §3.1, que o `tools/lint_arch` e o enum do `/healthz` espelham; não entra
+no *compose* de `prod`.
+
+**Decisão do fundador de 2026-12-02 (pela coordenação):** as duas linhas de registo do `services/pay` ficam autorizadas —
+o `PACOTES_NODE` do `../Makefile`, para o *gate* 4 o medir, e os `proprios` do `../ci/licenses.yaml`, para o *gate* 11.
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **parcial** | Onze dos quinze, com comando e saída em `../docs/evidencia/KAM-278.md`; faltam o 1, o 8, o 9 e o 10 | os credores acima |
+| 2 | Nenhum segredo nem dado pessoal | **satisfeito** | `scan_secrets staged` limpo; as chaves e os *tokens* dos ensaios são literais sem entropia | — |
+| 3 | Nenhum domínio, endereço, nó, porta exposta nem identificador de conta | **satisfeito** | Só o FQDN público da *sandbox* do facilitador, que o `E2` e a lista de `prod` já nomeavam; a entidade da conta vem dos valores e nunca do repositório | — |
 
 ### Handoff para Claude Code
 
@@ -3127,3 +3175,4 @@ Testes: a expiração na fronteira aprovada, a reserva provisória, o pagamento 
 | 1.22 | Dezembro 2026 | **KAM-270:** o bloco do KAM-278 ganha os ensaios do §4.2 do `../docs/adr/ADR-L013-ambiente-de-validacao.md` como critério (decisão reversível da coordenação). Nenhuma caixa muda de estado. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.23 | Dezembro 2026 | **KAM-277 entregue.** O bloco ganha as «Opções para o fundador», as nove «Decisões do fundador» de 2026-12-01 (as nove recomendadas: 1A, 2A, 3A, 4A, 5A, 6B, 7A, 8A, 9A), a segunda resposta dele (as duas migrações e mais três emendas ao `03`) e a «Verificação dos Critérios de Aceitação», com as oito caixas marcadas. O bloco do **KAM-278** ganha o que a decisão lhe dá e dois achados. Os dois credores por abrir (o papel antes de `prod` e a expiração automática) ficam escritos, sem número. Nenhum código muda. | Equipa KAMBÁ |
 | 1.24 | Dezembro 2026 | **KAM-288, KAM-289** acrescentados, por decisão do fundador a 2026-12-01 (respostas no chat da coordenação), e não entregues no mesmo PR. O `Bloqueia` do KAM-278 ganha KAM-288, KAM-289. O bloco do KAM-278 ganha três critérios por medição do KAM-267: o reforço da confirmação (decisão do fundador de 2026-12-02), o pagamento ilegível que não pára os outros e as formas que só a *sandbox* mostra (decisões reversíveis da coordenação). Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
+| 1.25 | Dezembro 2026 | **KAM-278 entregue em parte.** O bloco ganha a «Verificação dos Critérios de Aceitação»: treze caixas marcadas de dezoito; ficam a pilha a correr no nó, o corpo real da *sandbox*, a saída medida no Pod e a *sandbox* a responder (chaves do fundador). A decisão do fundador de 2026-12-02 (o `services/pay` próprio, só em `staging`) fica registada. Nenhuma decisão do fundador muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |

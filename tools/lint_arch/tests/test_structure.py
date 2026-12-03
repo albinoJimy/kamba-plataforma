@@ -15,12 +15,14 @@ class TestRepositorio(unittest.TestCase):
     def test_a_arvore_do_repositorio_esta_conforme(self) -> None:
         self.assertEqual(structure.check(ROOT), [])
 
-    def test_os_cinco_servicos_sao_os_da_topologia(self) -> None:
+    def test_os_servicos_sao_os_da_topologia(self) -> None:
         # docs/tecnica/09 §3.1: a vitrine Next.js fica para Clusters (ADR-019) e por
-        # isso nao esta aqui; o onboarding-web entra em seu lugar.
+        # isso nao esta aqui; o onboarding-web entra em seu lugar. O `pay` (KAM-278)
+        # so corre em `staging`, pela linha (m) do ADR-L013, e tem a linha dele no
+        # §3.1 (decisao do fundador de 2026-12-02).
         self.assertEqual(
             structure.SERVICES,
-            ("gwy", "worker-canal", "agr", "com", "onboarding-web"),
+            ("gwy", "worker-canal", "agr", "com", "onboarding-web", "pay"),
         )
 
 

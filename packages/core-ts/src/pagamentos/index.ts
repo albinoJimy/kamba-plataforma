@@ -7,8 +7,8 @@
  *
  * * os «Detalhes Tecnicos» do bloco escrevem
  *   `services/pay/src/provider/{types,registry,capabilities}.ts`, e
- *   `services/pay/` **nao existe** nesta arvore — os cinco servicos sao `agr`,
- *   `com`, `gwy`, `onboarding-web` e `worker-canal`;
+ *   `services/pay/` **nao existia** nesta arvore (o KAM-278 criou-o, so para
+ *   `staging`, e ele monta este modulo em vez de o copiar);
  * * a convencao desta arvore para um modulo partilhado e um directorio de
  *   `packages/core-ts/src/` com export por subcaminho, e e assim que vivem o
  *   `ten` (KAM-009), o `chr` (KAM-014), os `modos` (KAM-018) e o `identity`
@@ -244,6 +244,7 @@ export {
   type VeredictoDosGates,
   avaliarGates,
   escritasDoVeredicto,
+  mesmaEntidade,
   reciboDoVeredicto,
 } from "./gates.ts";
 

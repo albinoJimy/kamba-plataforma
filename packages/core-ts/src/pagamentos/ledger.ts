@@ -123,8 +123,8 @@ export type LeituraDoLedger = {
  * inventado numa chave de armazenamento é pior do que uma porta estreita.
  *
  * Quem liga as duas pontas é o adaptador do serviço, que escolhe o balde de
- * plataforma. Isso fica por fazer aqui — não há `services/pay/` nesta árvore
- * (dívida documental 148) — e está dito no relatório.
+ * plataforma. Isso fica por fazer aqui — o `services/pay/` do KAM-278 não emite
+ * esta métrica — e está dito no relatório.
  */
 export type EscritaDaAncora = {
   put(

@@ -91,6 +91,9 @@ GUIAO = "tools/isolamento/tests/condutor/rotas.ts"
 GRUPOS = (
     "sondas",
     "webhook",
+    # KAM-278: o callback do facilitador no servico de pagamentos de `staging`,
+    # sem base: o `hooks.ts` real sobre duplos, atacado com o que se sabe de B.
+    "callback-pay",
     "canais",
     "contacto",
     "com-interna",
@@ -157,6 +160,7 @@ ARVORES_DE_MODULOS = (
     Path("services/com"),
     Path("services/worker-canal"),
     Path("services/onboarding-web"),
+    Path("services/pay"),
 )
 
 

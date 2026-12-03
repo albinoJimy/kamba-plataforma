@@ -162,13 +162,13 @@ class TestBorda(unittest.TestCase):
                 self.assertTrue(razao.strip(), (servico, rota))
 
     def test_as_portas_sao_as_do_compose(self):
-        for servico in ("gwy", "onboarding-web"):
+        for servico in ("gwy", "onboarding-web", "pay"):
             self.assertEqual(arranque.ambiente_de(COMPOSE, servico)["PORT"].strip('"'), borda.PORTAS[servico])
         self.assertIn('"rails", "server", "-b", "0.0.0.0", "-p", "3000"', COMPOSE)
 
     def test_cada_servico_da_pilha_tem_rota_ou_razao(self):
         alvos = {s for _, _, s in borda.regras(BORDA)}
-        self.assertEqual(alvos, {"gwy", "onboarding-web", "chatwoot"})
+        self.assertEqual(alvos, {"gwy", "onboarding-web", "chatwoot", "pay"})
         self.assertEqual(set(_servicos()[1]) - alvos, set(borda.SERVICOS_FORA_DA_BORDA))
 
     def test_o_guia_so_esta_fora_enquanto_staging_nao_o_montar(self):
@@ -289,6 +289,40 @@ class TestProdNaoRefereStaging(unittest.TestCase):
         ):
             with self.subTest(nova):
                 self.assertEqual(len(refere_staging(self.PROD.replace(borda, nova))), 1)
+
+    # KAM-278: o servico de pagamentos so existe em `staging` (ADR-L013, linha (m)), e o
+    # compose de `prod` nao nomeia nem o servico, nem a imagem, nem a configuracao dele.
+
+    def test_o_servico_de_pagamentos_nao_existe_em_prod(self):
+        self.assertNotIn("pay", _nomes_dos_servicos(self.PROD))
+        self.assertIn("pay", _nomes_dos_servicos(COMPOSE))
+        self.assertEqual(refere_o_pay(self.PROD), [])
+
+    def test_canario_do_servico_de_pagamentos(self):
+        servicos = "\nservices:\n"
+        self.assertEqual(self.PROD.count(servicos), 1)
+        for nova in (
+            servicos + "  pay:\n    build:\n      dockerfile: services/pay/Dockerfile\n",
+            servicos + "  outro:\n    environment:\n      KAMBA_PAY_PROXYPAY_ENABLED: \"true\"\n",
+        ):
+            with self.subTest(nova):
+                self.assertEqual(len(refere_o_pay(self.PROD.replace(servicos, nova))), 1)
+        self.assertIn("pay", _nomes_dos_servicos(self.PROD.replace(servicos, servicos + "  pay:\n")))
+
+
+def _nomes_dos_servicos(texto: str) -> set[str]:
+    corpo = texto.partition("\nservices:\n")[2]
+    for fim in ("\nvolumes:\n", "\nnetworks:\n", "\nsecrets:\n"):
+        corpo = corpo.split(fim)[0]
+    return set(re.findall(r"(?m)^  ([a-z][a-z0-9-]*):\s*$", corpo))
+
+
+def refere_o_pay(texto: str) -> list[str]:
+    """As linhas nao comentadas que nomeiam o servico de pagamentos ou a configuracao dele."""
+    return [
+        linha for linha in texto.splitlines()
+        if not linha.lstrip().startswith("#") and re.search(r"services/pay/|KAMBA_PAY_", linha)
+    ]
 
 
 # ------------------------------------------------------------ o passo da base

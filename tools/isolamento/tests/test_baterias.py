@@ -120,6 +120,7 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
         declaradas = (
             x01_rotas.SONDAS_TS
             + x01_rotas.WEBHOOK_DO_GWY
+            + x01_rotas.CALLBACK_DO_PAY
             + x01_rotas.CANAIS_DO_GWY
             + x01_rotas.ROTAS_DA_API_INTERNA_DO_COM
             + x01_rotas.ROTAS_DA_INSCRICAO

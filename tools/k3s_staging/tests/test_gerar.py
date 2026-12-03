@@ -77,7 +77,7 @@ class TestFonte(unittest.TestCase):
                 (raiz / c).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy(RAIZ / c, raiz / c)
             shutil.copytree(RAIZ / "services/gwy", raiz / "services/gwy", ignore=shutil.ignore_patterns("node_modules"))
-            for servico in ("com", "onboarding-web", "agr", "worker-canal"):
+            for servico in ("com", "onboarding-web", "agr", "worker-canal", "pay"):
                 (raiz / "services" / servico).mkdir()
                 shutil.copy(RAIZ / f"services/{servico}/Dockerfile", raiz / f"services/{servico}/Dockerfile")
             alvo = raiz / fonte.COMPOSE

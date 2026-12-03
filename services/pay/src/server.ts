@@ -1,0 +1,239 @@
+/**
+ * Arranque do serviço de pagamentos (KAM-278). Só corre em `staging` com as
+ * *flags* ligadas (ADR-L013, linha (m)); noutro ambiente serve só a sonda e
+ * guarda os *callbacks* sem os verificar.
+ *
+ * ## Três peças num processo
+ *
+ * ```text
+ * HTTP           /healthz e o callback (§5.1), pela borda de staging
+ * consumidor     order.created -> a referência (decisão 1A do KAM-277)
+ * reconciliação  a fila do facilitador, de 5 em 5 min (§8)
+ * ```
+ *
+ * Num processo, e não em três, porque a primeira onda tem uma loja: escalar
+ * cada peça à parte é do KAM-288, que revê o serviço antes de `prod`.
+ *
+ * ## Duas ligações, dois papéis (decisão 4A)
+ *
+ * `KAMBA_PAY_DB_URL` é o `kamba_app` (cobrar, ler, a porta do *ledger*) e
+ * `KAMBA_PAY_HOOKS_DB_URL` é o `kamba_pay_hooks` (o *inbox* e o *token*). O
+ * `application_name` é o `produtor` do envelope (KAM-282): o
+ * `payment.reference_issued` e o `payment.confirmed` saem com `pay`.
+ *
+ * ## Sem a suite de conformidade, o adaptador não activa
+ *
+ * O `registo.activar` recusa-o (§3.5), e este processo **segue** sem ele: a
+ * sonda responde, os *callbacks* gravam-se (em `erro`, sem adaptador) e nada se
+ * cobra. É *fail-closed* sem derrubar a borda.
+ */
+
+import { createHash } from "node:crypto";
+
+import { serve } from "@hono/node-server";
+import { Pool, Client } from "pg";
+import { METRICAS, filasDe, validarPayload, type Efeito } from "@kamba/core-ts/eventos";
+import { criarTrabalhadores } from "@kamba/core-ts/eventos/trabalhador_bullmq";
+import { instalar } from "@kamba/core-ts/logger";
+import * as pagamentos from "@kamba/core-ts/pagamentos";
+import { EnvSecretProvider, Secrets } from "@kamba/core-ts/secrets";
+import { comTenant } from "@kamba/core-ts/tenant_guard";
+
+import { criarApp } from "./app.ts";
+import { ConfiguracaoRecusada, VARIAVEIS, lerConfiguracao, type Configuracao } from "./config.ts";
+import { emitirReferencia, type TransaccaoDeTenant } from "./emissao.ts";
+import { SERVICE } from "./meta.ts";
+import { reconciliadorNaBase } from "./reconciliacao.ts";
+import { adaptadorDoHook, encaminhador, type Lidos } from "./recepcao.ts";
+import { SQL_SEGREDOS_DA_CONTA } from "./sql.ts";
+import type { Sql } from "./worker.ts";
+
+const { proxypay } = pagamentos;
+
+/** O consumidor do `order.created` em `evt_subscricoes`. */
+export const CONSUMIDOR = "pay";
+
+/** Prazo de cada pedido ao facilitador, em ms. *Proposta*, como o do `http.ts`. */
+const PRAZO_DO_FACILITADOR_MS = 10_000;
+
+const log = instalar(SERVICE);
+
+let configuracao: Configuracao;
+try {
+  configuracao = lerConfiguracao(process.env);
+} catch (erro) {
+  log.excepcao(erro, erro instanceof ConfiguracaoRecusada ? "configuracao_recusada" : "configuracao_ilegivel");
+  process.exit(2);
+}
+
+const poolDaApp = new Pool({ connectionString: process.env[VARIAVEIS.base], application_name: "pay" });
+const poolDosHooks = new Pool({ connectionString: process.env[VARIAVEIS.baseDosHooks], application_name: "pay:hooks" });
+
+const transaccao: TransaccaoDeTenant = async (tenantId, trabalho) => {
+  const cliente = await poolDaApp.connect();
+  try {
+    return await comTenant(cliente, tenantId, () => trabalho(cliente as unknown as Sql));
+  } finally {
+    cliente.release();
+  }
+};
+
+const segredos = await Secrets.arrancar({
+  servico: SERVICE,
+  provider: new EnvSecretProvider({ ambiente: configuracao.ambiente }),
+  obrigatorios: [],
+  aviso: () => log.warn({ outcome: "cofre_indisponivel_no_arranque" }),
+});
+
+const alertar = (alerta: string, detalhe: Readonly<Record<string, unknown>>): void => {
+  log.warn({ outcome: alerta, ...detalhe });
+};
+
+const inbox: pagamentos.Inbox = {
+  async inserir(e) {
+    const { rows } = await poolDosHooks.query(pagamentos.SQL_INBOX_INSERT, [
+      e.accountId,
+      Buffer.from(e.corpo),
+      Buffer.from(e.corpoHash),
+      JSON.stringify(e.cabecalhos),
+      e.sourceIp ?? null,
+      e.estado,
+    ]);
+    return BigInt(String(rows[0]?.id));
+  },
+  async marcar(recibo, estado, campos) {
+    await poolDosHooks.query(pagamentos.SQL_INBOX_MARK, [
+      recibo.toString(),
+      estado,
+      campos?.authnOk ?? null,
+      campos?.erro ?? null,
+    ]);
+  },
+};
+
+/** O RPS, só com a *flag* ligada e a suite verde. `null` noutro caso. */
+function activarRps(c: Configuracao): pagamentos.proxypay.ProxyPayRps | null {
+  if (!c.proxypayEnabled || c.baseDoFacilitador === null) return null;
+  const rps = new proxypay.ProxyPayRps({
+    base: c.baseDoFacilitador,
+    transporte: proxypay.transporteFetch(PRAZO_DO_FACILITADOR_MS),
+    // Não usadas pela verificação nem pela fila: a emissão cria o seu por encomenda.
+    contas: { conta: async () => undefined },
+    chaves: (ref) => segredos.get(ref), // kamba:secrets-inventory dinamico a referencia e a credenciais_ref da conta, lida da base
+    referencias: new proxypay.ReferenciasEmMemoria(),
+  });
+  const registo = new pagamentos.RegistoDeProviders({ green: (id) => c.conformidade.includes(id) });
+  try {
+    proxypay.activarProxyPay(registo, { proxypayEnabled: true, proxypayOpgEnabled: false }, { rps });
+  } catch (erro) {
+    log.excepcao(erro, "proxypay_por_activar");
+    return null;
+  }
+  return rps;
+}
+
+const rps = activarRps(configuracao);
+const lidos: Lidos = new WeakMap();
+
+const hooks: pagamentos.DependenciasDoHook = {
+  inbox,
+  async resolverToken(token) {
+    const { rows } = await poolDosHooks.query(pagamentos.SQL_RESOLVE_WEBHOOK_TOKEN, [token]);
+    const l = rows[0];
+    if (l === undefined) return null;
+    return {
+      accountId: String(l.account_id),
+      tenantId: l.tenant_id === null ? null : String(l.tenant_id),
+      provider: String(l.provider),
+      entidade: l.entidade === null ? null : String(l.entidade),
+      posId: l.pos_id === null ? null : String(l.pos_id),
+      estado: String(l.estado),
+    };
+  },
+  adaptador: (provider) =>
+    rps !== null && provider === proxypay.ID_PROXYPAY_RPS
+      ? adaptadorDoHook(
+          rps,
+          async (conta) => {
+            if (conta.tenantId === null) throw new Error("conta sem loja");
+            const ref = await transaccao(conta.tenantId, async (bd) =>
+              (await bd.query(SQL_SEGREDOS_DA_CONTA, [conta.accountId])).rows[0]?.credenciais_ref,
+            );
+            if (typeof ref !== "string") throw new Error("conta sem credenciais_ref");
+            return { accountId: conta.accountId, credenciaisRef: ref };
+          },
+          lidos,
+          alertar,
+        )
+      : null,
+  encaminhar: encaminhador({
+    transaccao,
+    inbox,
+    lidos,
+    alertar,
+    aoTerminar: (_recibo, r) =>
+      r instanceof Error ? log.excepcao(r, "callback_por_escrever") : log.info({ outcome: `callback_${r.veredicto.tipo}` }),
+  }),
+  alertar,
+  sha256: (corpo) => new Uint8Array(createHash("sha256").update(corpo).digest()),
+};
+
+const efeito: Efeito = async (bd, envelope) => {
+  if (envelope.tipo !== "order.created") {
+    // Fail-closed: uma subscrição que não é esta é configuração errada.
+    throw new Error(`o servico de pagamentos so consome order.created, e chegou ${envelope.tipo}`);
+  }
+  validarPayload(envelope.tipo, envelope.versao, envelope.payload);
+  if (rps === null) throw new Error("o adaptador nao esta activo: o evento volta a fila");
+  const orderId = String((envelope.payload as { order_id: unknown }).order_id);
+  const resultado = await emitirReferencia(bd as unknown as Sql, envelope.tenant_id, orderId, {
+    transaccao,
+    adaptador: (conta, referencias) =>
+      new proxypay.ProxyPayRps({
+        base: configuracao.baseDoFacilitador ?? "",
+        transporte: proxypay.transporteFetch(PRAZO_DO_FACILITADOR_MS),
+        contas: { conta: async (id) => (id === conta.segredos.accountId ? conta : undefined) },
+        chaves: (ref) => segredos.get(ref), // kamba:secrets-inventory dinamico a referencia e a credenciais_ref da conta, lida da base
+        referencias,
+      }),
+  });
+  if (resultado.tipo === "recusada") alertar(`pay_cobranca_recusada_${resultado.motivo}`, {});
+  log.info({ outcome: `referencia_${resultado.tipo}` });
+};
+
+const consumo =
+  rps === null || process.env[VARIAVEIS.fila] === undefined
+    ? null
+    : criarTrabalhadores({
+        ligar: async () => {
+          const cliente = new Client({ connectionString: process.env[VARIAVEIS.base], application_name: "pay" });
+          await cliente.connect();
+          return cliente;
+        },
+        subscricao: { consumer: CONSUMIDOR, exigeOrdem: false },
+        filas: filasDe(CONSUMIDOR),
+        efeito,
+        metricas: METRICAS,
+        url: process.env[VARIAVEIS.fila] ?? "",
+        log: (dados) => log.info({ outcome: `consumo_${String(dados.desfecho)}` }),
+      });
+
+const pararReconciliacao =
+  rps === null
+    ? () => undefined
+    : reconciliadorNaBase({ tenants: configuracao.lojas, transaccao, fila: rps, alertar }).agendar((erro) =>
+        log.excepcao(erro, "reconciliacao_falhou"),
+      );
+
+const servidor = serve({ fetch: criarApp(hooks, log).fetch, port: configuracao.porta, hostname: process.env.HOST ?? "127.0.0.1" });
+log.info({ outcome: rps === null ? "service_started_sem_adaptador" : "service_started" });
+
+for (const sinal of ["SIGTERM", "SIGINT"] as const) {
+  process.on(sinal, () => {
+    pararReconciliacao();
+    void (consumo?.fechar() ?? Promise.resolve()).finally(() => {
+      servidor.close();
+      void Promise.allSettled([poolDaApp.end(), poolDosHooks.end()]);
+    });
+  });
+}
