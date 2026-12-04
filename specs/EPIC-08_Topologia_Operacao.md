@@ -4944,7 +4944,7 @@ da app da Meta do fundador. As saídas estão em `../docs/evidencia/KAM-296.md`.
 | # | Critério | Estado | Evidência | Credor |
 |---|---|---|---|---|
 | 1 | Via de instalação do token do canal no nó | **parcial** | A via existe: os `cifrados` de `../infra/k3s/staging/configuracao.yaml` e o passo no guião do `segredos`, que lê o *token* em claro do ambiente do nó (`LOJA_TOKEN_DO_CANAL`, pela porta do Doppler), o cifra **dentro do consumidor em execução** com a KEK dele, pelo `kubectl exec` do próprio nó e pela entrada, e guarda só o criptograma em `KAMBA_SECRET_META_CLIENT_TOKEN__STAGING`; o *token* não passa por esta máquina nem pelo `kubectl` local (`TestCifrado`, e a cifra medida na imagem do consumidor, anexo §4). Falta a instalação no nó com o comando, o código e a cabeça registados (anexo §2) | a coordenação, com o fundador |
-| 2 | O `segredos`/`aplicar` não o sobrescreve | **parcial** | Vazio até ser dado, e uma segunda corrida, com o mesmo *token* ou sem nenhum, não muda o Secret nem a versão; o controlo: um *token* novo cifra-se e sobe a versão (`TestCifrado.test_a_segunda_corrida_nao_o_apaga_nem_o_regenera`). A medição no nó, como no KAM-294 (§3.1), espera a instalação | a coordenação, com o fundador |
+| 2 | O `segredos`/`aplicar` não o sobrescreve | **parcial** | Classificado como `cifrado`, e não como terceiro à letra: vazio até o operador o dar e nunca gerado, como os externos, mas sem entrar em claro (critério 1; leitura no anexo §1). Vazio até ser dado, e uma segunda corrida, com o mesmo *token* ou sem nenhum, não muda o Secret nem a versão; o controlo: um *token* novo cifra-se e sobe a versão (`TestCifrado.test_a_segunda_corrida_nao_o_apaga_nem_o_regenera`). A medição no nó, como no KAM-294 (§3.1), espera a instalação | a coordenação, com o fundador |
 | 3 | A loja responde | **parcial** | Espera o *token* real do canal. O criptograma feito pelo passo abre pela mesma `decifrarToken` do `clienteDaGraphPorCanal` (anexo §4, linha 2) | o fundador (Meta) e a coordenação |
 | 4 | A `credencial` obsoleta deixa de enganar | **satisfeito** | O subcomando só diz por onde o *token* entra e sai com 2, antes de ler os valores, a entrada ou o `--env-file` e antes de falar com o cluster; saíram a cifra local, a escrita no `--env-file` e a leitura do *token* (`TestCredencial.test_a_credencial_recusa_sem_ler_a_kek_nem_escrever_o_env_file`, com controlo, e `test_o_caminho_de_antes_saiu`). A docstring e o §9.3 do `../docs/evidencia/KAM-276.md` descrevem a via nova | — |
 | 5 | Nada muda em `prod` | **satisfeito** | O `git diff --name-only` do critério sai vazio (anexo §6) | — |
@@ -4964,6 +4964,8 @@ da app da Meta do fundador. As saídas estão em `../docs/evidencia/KAM-296.md`.
   *token* já dado, o `segredos` sai com 1 até o consumidor correr, e corre-se outra vez depois do `aplicar`.
 - **O *token* em claro entra pelo ambiente do nó**, a porta que o KAM-294 deixou para os terceiros (`--doppler`).
 - **A `credencial` fica a recusar, em vez de sair do analisador**, para quem a corra ler por onde o *token* entra.
+- **Da revisão adversarial:** o guião só guarda um criptograma com o formato do `cifra.ts` e sem o valor dado dentro,
+  e só mantém um criptograma da versão actual da KEK (anexo §8).
 
 ### Handoff para Claude Code
 

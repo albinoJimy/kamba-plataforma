@@ -404,7 +404,8 @@ class TestCredencial(Ensaio):
         entrada = mock.Mock(read=mock.Mock(side_effect=AssertionError("leu a entrada")))
         lidos = mock.Mock(side_effect=AssertionError("leu os valores desta maquina"))
         for extra in ((), ("--token-stdin",), ("--token-de-ensaio",)):
-            with self.subTest(extra=extra), mock.patch.object(aplicar, "ler_valores", lidos),                     mock.patch.object(sys, "stdin", entrada):
+            with self.subTest(extra=extra), mock.patch.object(aplicar, "ler_valores", lidos), \
+                    mock.patch.object(sys, "stdin", entrada):
                 codigo, saida, erro = self.correr("credencial", *extra, env=env)
                 self.assertEqual((codigo, saida), (2, ""))
                 self.assertIn("segredos", erro)
@@ -414,6 +415,15 @@ class TestCredencial(Ensaio):
         # O controlo: o mesmo `ler_valores` falso morde um comando que le os valores.
         with mock.patch.object(aplicar, "ler_valores", lidos), self.assertRaises(AssertionError):
             self.correr("contar", env=env)
+
+    def test_as_opcoes_antigas_so_passam_na_credencial(self) -> None:
+        """Os outros comandos recusam um argumento que nao conhecem, como antes (achado da revisao)."""
+        for comando in (("contar", "--token-stdin"), ("verificar", "--bogus")):
+            with self.subTest(comando), contextlib.redirect_stderr(io.StringIO()), \
+                    self.assertRaises(SystemExit) as saida:
+                self.correr(*comando)
+            self.assertEqual(saida.exception.code, 2)
+            self.assertEqual(self.cluster.pedidos, [])
 
     def test_o_caminho_de_antes_saiu(self) -> None:
         for nome in ("CIFRAR", "VARIAVEL_DO_TOKEN", "guardar_criptograma", "ler_token"):

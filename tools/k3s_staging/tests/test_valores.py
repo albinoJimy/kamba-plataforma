@@ -58,19 +58,28 @@ KUBECTL_FALSO = textwrap.dedent('''
         if modo == "lixo":
             print("Error from server: " + pedido["token"])
             sys.exit(1)
-        resumo = hashlib.sha256(pedido["token"].encode()).hexdigest()[:16]
+        if modo == "claro":
+            # Um CIFRAR com defeito que devolve o valor dado como se fosse o criptograma.
+            print(json.dumps({"criptograma": pedido["token"], "origem": "cifrado"}))
+            sys.exit(0)
+        # A forma do `cifra.ts`: versao 1, o kid, IV e etiqueta, e o corpo (aqui, o resumo do valor).
+        resumo = hashlib.sha256(pedido["token"].encode()).digest()[:16]
         actual = pedido["actual"]
-        if actual and base64.b64decode(actual).decode().startswith(resumo):
+        if actual and base64.b64decode(actual).endswith(resumo):
             print(json.dumps({"criptograma": actual, "origem": "mantido"}))
         else:
-            feito = base64.b64encode((resumo + os.urandom(12).hex()).encode()).decode()
+            feito = base64.b64encode(bytes([1, 4]) + b"stg1" + os.urandom(28) + resumo).decode()
             print(json.dumps({"criptograma": feito, "origem": "cifrado"}))
+        if modo == "codigo":
+            sys.exit(1)
 ''')
 
 #: O cifrado da configuracao (KAM-296) e o valor em claro de ensaio, que nunca pode aparecer.
 CANAL = "KAMBA_SECRET_" + "META_CLIENT_TOKEN__STAGING"
 COMO = valores.Configuracao(RAIZ).cifrados[CANAL]
 EM_CLARO = "ensaio-dado-do-fundador-296"
+#: Com a forma de um token da Meta: so letras e algarismos, que passam numa expressao de base64.
+EM_CLARO_DA_META = "EAAB" + "Zq7" * 20
 
 
 class Guiao(unittest.TestCase):
@@ -233,7 +242,7 @@ class TestCifrado(Guiao):
         r = self.correr_com(None)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.segredo()[CANAL], "")
-        self.assertIn(CANAL, r.stdout.split("por preencher: ", 1)[1])
+        self.assertIn(CANAL, r.stdout.split("por preencher: ", 1)[1].splitlines()[0])
         self.assertEqual(self.execs(), [], "sem valor, nada se pede ao consumidor")
 
     def test_o_valor_dado_entra_so_cifrado_e_nao_se_imprime(self):
@@ -246,7 +255,7 @@ class TestCifrado(Guiao):
         self.assertNotIn(EM_CLARO, r.stdout + r.stderr)
         self.assertNotIn(segredo[CANAL], r.stdout + r.stderr)
         self.assertIn(f"cifrados: {CANAL} cifrado", r.stdout)
-        self.assertNotIn(CANAL, r.stdout.split("por preencher: ", 1)[1])
+        self.assertNotIn(CANAL, r.stdout.split("por preencher: ", 1)[1].splitlines()[0])
         # Cifra-se no consumidor, pelo lancador (que lhe da a KEK), para o tenant da loja; o valor
         # em claro vai pela entrada do `exec`, nunca num argumento.
         (pedido,) = self.execs()
@@ -274,13 +283,19 @@ class TestCifrado(Guiao):
     def test_o_que_nao_se_cifra_nao_fica_nem_em_claro_e_sai_com_1(self):
         self.correr_com()
         antes = self.segredo()
-        for modo, motivo in (("erro", "TokenCifradoInvalidoError"), ("lixo", "codigo 1")):
+        for modo, motivo, valor in (
+            ("erro", "TokenCifradoInvalidoError", EM_CLARO + "-outro"), ("lixo", "codigo 1", EM_CLARO + "-outro"),
+            # Achados da revisao adversarial: um valor em claro devolvido como criptograma, e um codigo que nao
+            # e 0 com uma saida que parece boa.
+            ("claro", "codigo 0", EM_CLARO_DA_META), ("codigo", "codigo 1", EM_CLARO + "-outro"),
+        ):
             with self.subTest(modo):
-                r = self.correr_com(EM_CLARO + "-outro", KAMBA_CIFRA=modo)
+                r = self.correr_com(valor, KAMBA_CIFRA=modo)
                 self.assertEqual(r.returncode, 1, r.stdout)
                 self.assertIn(f"por cifrar: {CANAL}", r.stderr)
                 self.assertIn(motivo, r.stderr)
-                self.assertNotIn(EM_CLARO, r.stdout + r.stderr)
+                self.assertNotIn(valor, r.stdout + r.stderr)
+                self.assertNotIn(valor, json.dumps(self.segredo()))
                 self.assertEqual(self.segredo(), antes, "fica o criptograma de antes")
         # Sem um anterior, fica vazio; o resto do Secret escreve-se na mesma.
         self.estado.unlink()
@@ -296,6 +311,8 @@ class TestCifrado(Guiao):
         self.assertIn("r = { erro: (e && e.name) || 'Error' }", valores.CIFRAR)
         for funcao in ("kekParaCifrar", "cifrarToken", "decifrarToken", "anelDaKek"):
             self.assertIn(f"o.{funcao}(", valores.CIFRAR)
+        # So fica um criptograma da versao actual da KEK (achado da revisao adversarial).
+        self.assertIn("o.kidDoCriptograma(actual) === kids[0]", valores.CIFRAR)
 
 
 class TestConfiguracaoDoCifrado(unittest.TestCase):
@@ -315,6 +332,7 @@ class TestConfiguracaoDoCifrado(unittest.TestCase):
             ("pasta", lambda t: t.replace(COMO["pasta"], "/app; rm -rf /")),
             ("de", lambda t: t.replace(f"de: {COMO['de']}", "de: KAMBA_SECRET_META_APP_SECRET")),
             ("campo", lambda t: t.replace(f"    pasta: {COMO['pasta']}\n", "")),
+            ("mapa", lambda t: t.replace(f"  {CANAL}:\n", f"  {CANAL}: texto\n  OUTRO:\n")),
         ):
             with self.subTest(nome), self.assertRaises(fonte.FormaDesconhecida):
                 valores.Configuracao(RAIZ, self.configuracao(mudar))

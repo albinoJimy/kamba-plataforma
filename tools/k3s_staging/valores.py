@@ -97,8 +97,11 @@ class Configuracao:
         #: Os que o no gera e nenhum servico le, so um passo da base (o token do webhook do KAM-278).
         self.gerados: list[str] = [str(x) for x in dados.get("gerados") or []]
         #: Os que entram cifrados com a KEK da loja (KAM-296): nome -> {de, no, pasta, tenant}.
+        cifrados = dados.get("cifrados") or {}
+        if not isinstance(cifrados, dict) or not all(isinstance(c, dict) for c in cifrados.values()):
+            raise fonte.FormaDesconhecida(f"{CONFIGURACAO}: `cifrados` e um mapa de nome para mapa")
         self.cifrados: dict[str, dict[str, str]] = {
-            str(k): {str(c): str(v) for c, v in (como or {}).items()} for k, como in (dados.get("cifrados") or {}).items()
+            str(k): {str(c): str(v) for c, v in como.items()} for k, como in cifrados.items()
         }
         estranhos = set(self.do_no.values()) - COMO_DO_NO
         if estranhos:
@@ -258,8 +261,9 @@ def molde(servico: fonte.Servico, classificacao: Classificacao) -> tuple[str, li
 
 #: KAM-296: o que corre dentro do servico que le um cifrado, com o ambiente dele (a KEK incluida). Pela
 #: entrada, `{token, actual}`; pela saida, so `{criptograma, origem}` ou `{erro}`, com o nome do erro e
-#: nunca a mensagem. Um criptograma que ja abre para o mesmo valor fica: uma segunda corrida nao muda nada.
-#: A cifra e a do KAM-016 (`onboarding/cifra.ts`), pela versao actual da KEK com `kid` estavel.
+#: nunca a mensagem. Um criptograma da versao actual da KEK que ja abre para o mesmo valor fica: uma segunda
+#: corrida nao muda nada. A cifra e a do KAM-016 (`onboarding/cifra.ts`), pela versao actual da KEK com `kid`
+#: estavel; um criptograma da versao anterior re-cifra-se (achado da revisao adversarial).
 CIFRAR = """
 let r;
 try {
@@ -273,9 +277,11 @@ try {
   const kids = await cofre.versions(o.REF_DA_KEK);
   const anel = await cofre.getRing(o.REF_DA_KEK);
   let abre = false;
+  // So fica um criptograma da versao actual da KEK: um da anterior re-cifra-se, para a anterior poder sair.
   if (actual) {
     try {
-      abre = o.decifrarToken(o.anelDaKek(anel, kids), tenant, actual) === token;
+      abre = o.kidDoCriptograma(actual) === kids[0]
+        && o.decifrarToken(o.anelDaKek(anel, kids), tenant, actual) === token;
     } catch {
       abre = false;
     }
@@ -301,11 +307,14 @@ import base64, json, os, re, secrets, subprocess, sys
 ESPEC = json.loads(base64.b64decode("@ESPEC@").decode())
 
 
-def kubectl(*args, entrada=None):
-    return subprocess.run(
-        ESPEC["kubectl"] + list(args), input=entrada, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        universal_newlines=True,
-    )
+def kubectl(*args, entrada=None, tempo=None):
+    try:
+        return subprocess.run(
+            ESPEC["kubectl"] + list(args), input=entrada, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            universal_newlines=True, timeout=tempo,
+        )
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(args, 124, "", "")
 
 
 def sair(codigo, mensagem):
@@ -374,6 +383,18 @@ NA_PASTA = 'cd "$1" && shift && exec node --input-type=module -e "$0" "$@"'
 CRIPTOGRAMA = re.compile(r"^[A-Za-z0-9+/]{16,}={0,2}$")
 
 
+def criptograma_valido(texto, dado):
+    # O formato do `cifra.ts`: versao(1) | comprimento do kid(1) | kid | IV(12) | etiqueta(16) | cifra. Um valor
+    # em claro com forma de base64 (um token da Meta) nao passa: e a ultima porta antes do Secret.
+    if not CRIPTOGRAMA.match(texto) or dado in texto:
+        return False
+    try:
+        octetos = base64.b64decode(texto, validate=True)
+    except ValueError:
+        return False
+    return len(octetos) > 2 and octetos[0] == 1 and octetos[1] > 0 and len(octetos) > 2 + octetos[1] + 28
+
+
 def cifrar(como, actual):
     """(o valor que fica, o que aconteceu). O valor em claro so vai pela entrada do `exec`."""
     dado = os.environ.get(como["de"], "").strip()
@@ -381,7 +402,7 @@ def cifrar(como, actual):
         return actual, None
     feito = kubectl("-n", ESPEC["espaco"]["metadata"]["name"], "exec", "-i", "deployment/" + como["no"],
                     "-c", como["no"], "--", *(ESPEC["lancador"] + ["/bin/sh", "-c", NA_PASTA, ESPEC["cifrar"],
-                    como["pasta"], como["tenant"]]), entrada=json.dumps({"token": dado, "actual": actual}))
+                    como["pasta"], como["tenant"]]), entrada=json.dumps({"token": dado, "actual": actual}), tempo=180)
     # O erro do `exec` nao se repete: so o nome do erro que o servico deu, ou o codigo.
     try:
         r = json.loads(feito.stdout.strip().splitlines()[-1])
@@ -389,7 +410,7 @@ def cifrar(como, actual):
         r = {}
     r = r if isinstance(r, dict) else {}
     criptograma = r.get("criptograma") or ""
-    if feito.returncode != 0 or r.get("origem") not in ("cifrado", "mantido") or not CRIPTOGRAMA.match(criptograma):
+    if feito.returncode != 0 or r.get("origem") not in ("cifrado", "mantido") or not criptograma_valido(criptograma, dado):
         erro = r.get("erro")
         if not isinstance(erro, str) or not re.match(r"^[A-Za-z]{1,40}$", erro):
             erro = "codigo %d" % feito.returncode
