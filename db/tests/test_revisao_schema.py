@@ -28,7 +28,7 @@ import json
 import re
 import unittest
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import ligacao
@@ -53,15 +53,26 @@ CASO = "platform.review_case"
 LOG = "platform.review_decision_log"
 #: O `RAISE` do *trigger* de imutabilidade (`object_not_in_prerequisite_state`).
 RECUSADO_PELO_TRIGGER = "55000"
-#: **Relativo ao relogio, e nao uma data escrita.** Os prazos dos casos
-#: (`sla_due_at = AGORA + 24 h`) sao comparados pela vista `v_review_sla` com o
-#: instante da decisao, que o `decidir` grava com o `now()` da base. Com uma
-#: data fixa (era 2026-11-13 09:00 UTC), o caso «a tempo» passou a ser decidido
-#: depois do prazo a partir de 2026-11-14, e o gate 8 da `main` ficou vermelho
-#: para todos (corrigido no PR do KAM-120). Uma hora atras, para que os prazos
-#: em `AGORA + n h` fiquem no futuro e os de `AGORA - n` no passado. Nenhum
-#: ensaio deste modulo depende do dia da semana nem do mes.
-AGORA = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(hours=1)
+
+
+def agora(cursor) -> datetime:
+    """O instante do ensaio: uma hora antes do `now()` da transaccao do cursor.
+
+    **Relativo ao relogio da base, e nao a uma data escrita nem ao relogio da
+    importacao.** Os prazos dos casos (`sla_due_at = agora + 24 h`) sao
+    comparados pela vista `v_review_sla` com o instante da decisao, que o
+    `decidir` grava com o `now()` da base. Com uma data fixa (era 2026-11-13
+    09:00 UTC), o caso «a tempo» passou a ser decidido depois do prazo a partir
+    de 2026-11-14 (corrigido no PR do KAM-120). Com o relogio da importacao, o
+    mesmo caso falhava num modulo corrido mais de 25 h depois de importado
+    (KAM-300). O `now()` e o do inicio da transaccao, fixo durante o ensaio, e o
+    `decidir` parte do mesmo. Uma hora atras, para que os prazos em
+    `agora + n h` fiquem no futuro e os de `agora - n` no passado; truncado ao
+    segundo, como a constante que substitui. Nenhum ensaio deste modulo depende
+    do dia da semana nem do mes.
+    """
+    cursor.execute("SELECT date_trunc('second', now()) - interval '1 hour'")
+    return cursor.fetchone()[0]
 
 
 def _lista_ts(nome: str) -> tuple[str, ...]:
@@ -112,6 +123,7 @@ def onboarding(cursor, rede: bytes | None = None, dispositivo: bytes | None = No
 
 def abrir(cursor, tenant_id: str, onboarding_id: str | None = None, **campos):
     """Um caso pelo `SQL_ABRIR` do modulo. Devolve a linha, ou `None` se ja existia."""
+    instante = agora(cursor)
     valores = {
         "tipo": "kyc",
         "onboarding_id": onboarding_id,
@@ -123,9 +135,9 @@ def abrir(cursor, tenant_id: str, onboarding_id: str | None = None, **campos):
         "recomendacao": "investigar",
         "estado": "aberto",
         "prioridade": 5,
-        "fila_at": AGORA,
-        "sla_alerta_at": AGORA + timedelta(hours=19),
-        "sla_due_at": AGORA + timedelta(hours=24),
+        "fila_at": instante,
+        "sla_alerta_at": instante + timedelta(hours=19),
+        "sla_due_at": instante + timedelta(hours=24),
     }
     valores.update(campos)
     q = ConsultaDoTypeScript("SQL_ABRIR", SQL_TS)
@@ -199,17 +211,19 @@ class TestAbertura(ComBase):
 
     def test_o_onboarding_tem_de_ser_do_tenant_da_linha(self) -> None:
         cursor = self.ligar("admin").cursor()
+        instante = agora(cursor)
         onb, _ = onboarding(cursor)
         q = ConsultaDoTypeScript("SQL_ABRIR", SQL_TS)
         args = q.args("kyc", onb, str(uuid.uuid4()), "kyc_k1", "x", "nao_foi_possivel_validar",
-                      "[]", None, "aberto", 5, AGORA, AGORA, AGORA)
+                      "[]", None, "aberto", 5, instante, instante, instante)
         self.assertErroSql(VIOLACAO_DE_FK, cursor, q.sql, args)
 
     def test_restricoes_do_caso(self) -> None:
         cursor = self.ligar("admin").cursor()
+        instante = agora(cursor)
         q = ConsultaDoTypeScript("SQL_ABRIR", SQL_TS)
         base = ["kyc", None, str(uuid.uuid4()), "kyc_k1", "x", "nao_foi_possivel_validar", "[]",
-                None, "aberto", 5, AGORA, AGORA, AGORA]
+                None, "aberto", 5, instante, instante, instante]
         for indice, valor, porque in (
             (5, "nif_divergente", "motivo publico fora da lista"),
             (3, "Kyc K1", "motivo_codigo fora da forma"),
@@ -218,7 +232,7 @@ class TestAbertura(ComBase):
             (6, '{"a": 1}', "evidencias que nao sao lista"),
             (9, 0, "prioridade 0"),
             (9, 10, "prioridade 10"),
-            (11, AGORA + timedelta(hours=2), "alerta depois do prazo"),
+            (11, instante + timedelta(hours=2), "alerta depois do prazo"),
         ):
             with self.subTest(porque=porque):
                 args = list(base)
@@ -372,6 +386,7 @@ class TestConsultas(ComBase):
         # Como administrador: o lote nao tem `INSERT` na `onboarding_case` (e do
         # registo), e os privilegios medem-se no `TestPrivilegios`.
         lote = self.ligar("admin").cursor()
+        instante = agora(lote)
         rede = _sha(str(uuid.uuid4()))
         dispositivo = _sha(str(uuid.uuid4()))
         for _ in range(3):
@@ -380,21 +395,22 @@ class TestConsultas(ComBase):
         onb, tenant = onboarding(lote, rede=rede)
         abrir(lote, tenant, onb, estado="em_triagem_automatica")
         onb, tenant = onboarding(lote, rede=rede)
-        abrir(lote, tenant, onb, fila_at=AGORA - timedelta(days=1),
-              sla_alerta_at=AGORA, sla_due_at=AGORA)
+        abrir(lote, tenant, onb, fila_at=instante - timedelta(days=1),
+              sla_alerta_at=instante, sla_due_at=instante)
         for _ in range(2):
             onb, tenant = onboarding(lote, rede=None, dispositivo=dispositivo)
             abrir(lote, tenant, onb)
         q = ConsultaDoTypeScript("SQL_CONTAR_NA_FILA", SQL_TS)
-        lote.execute(q.sql, q.args(rede, AGORA - timedelta(hours=1)))
+        lote.execute(q.sql, q.args(rede, instante - timedelta(hours=1)))
         self.assertEqual(lote.fetchone()[0], 3, "a triagem e o dia anterior nao contam")
-        lote.execute(q.sql, q.args(dispositivo, AGORA - timedelta(hours=1)))
+        lote.execute(q.sql, q.args(dispositivo, instante - timedelta(hours=1)))
         self.assertEqual(lote.fetchone()[0], 2)
 
     def test_pagina_alertas_pendentes_e_triagem(self) -> None:
         # Como administrador: o lote nao tem `INSERT` na `onboarding_case` (e do
         # registo), e os privilegios medem-se no `TestPrivilegios`.
         lote = self.ligar("admin").cursor()
+        instante = agora(lote)
         onb, tenant = onboarding(lote)
         urgente = abrir(lote, tenant, onb, prioridade=1, motivo_codigo="a")
         normal = abrir(lote, tenant, onb, prioridade=5, motivo_codigo="b")
@@ -412,29 +428,30 @@ class TestConsultas(ComBase):
         self.assertEqual(len(lote.fetchall()), 3)
 
         q = ConsultaDoTypeScript("SQL_ALERTAS_DEVIDOS", SQL_TS)
-        lote.execute(q.sql, q.args(AGORA + timedelta(hours=20)))
+        lote.execute(q.sql, q.args(instante + timedelta(hours=20)))
         devidos = {l[0] for l in lote.fetchall()}
         self.assertIn(urgente[0], devidos)
         self.assertNotIn(triagem[0], devidos, "a triagem nao e vista humana")
         q = ConsultaDoTypeScript("SQL_MARCAR_ALERTADO", SQL_TS)
-        lote.execute(q.sql, q.args(urgente[0], AGORA))
+        lote.execute(q.sql, q.args(urgente[0], instante))
         q = ConsultaDoTypeScript("SQL_ALERTAS_DEVIDOS", SQL_TS)
-        lote.execute(q.sql, q.args(AGORA + timedelta(hours=20)))
+        lote.execute(q.sql, q.args(instante + timedelta(hours=20)))
         self.assertNotIn(urgente[0], {l[0] for l in lote.fetchall()}, "o alerta sai uma vez")
 
         q = ConsultaDoTypeScript("SQL_TRANSITAR_COM_SLA", SQL_TS)
-        dia = AGORA + timedelta(days=1)
+        dia = instante + timedelta(days=1)
         lote.execute(q.sql, q.args(triagem[0], "em_triagem_automatica", "aberto", dia,
                                    dia + timedelta(hours=19), dia + timedelta(hours=24)))
         self.assertEqual(len(lote.fetchall()), 1)
 
     def test_as_origens_nulas_partilham_a_quota_e_a_do_tenant_conta_so_sem_onboarding(self) -> None:
         admin = self.ligar("admin").cursor()
+        instante = agora(admin)
         for _ in range(2):
             onb, tenant = onboarding(admin, rede=None, dispositivo=None)
             abrir(admin, tenant, onb)
         q = ConsultaDoTypeScript("SQL_CONTAR_NA_FILA", SQL_TS)
-        admin.execute(q.sql, q.args(None, AGORA - timedelta(hours=1)))
+        admin.execute(q.sql, q.args(None, instante - timedelta(hours=1)))
         self.assertGreaterEqual(admin.fetchone()[0], 2, "as nulas contam juntas")
         tenant = str(uuid.uuid4())
         for i in range(3):
@@ -443,14 +460,15 @@ class TestConsultas(ComBase):
         abrir(admin, tenant, None, tipo="catalogo", motivo_codigo="screening:t",
               estado="em_triagem_automatica")
         q = ConsultaDoTypeScript("SQL_CONTAR_NA_FILA_DO_TENANT", SQL_TS)
-        admin.execute(q.sql, q.args(tenant, AGORA - timedelta(hours=1)))
+        admin.execute(q.sql, q.args(tenant, instante - timedelta(hours=1)))
         self.assertEqual(admin.fetchone()[0], 3, "sem a auditoria nem a triagem")
 
     def test_a_pagina_filtra_pelo_estado_e_os_alertas_cobrem_todos_os_pendentes(self) -> None:
         admin = self.ligar("admin").cursor()
+        instante = agora(admin)
         tenant = str(uuid.uuid4())
-        vencido = {"fila_at": AGORA - timedelta(days=2), "sla_alerta_at": AGORA - timedelta(days=1),
-                   "sla_due_at": AGORA - timedelta(hours=1)}
+        vencido = {"fila_at": instante - timedelta(days=2), "sla_alerta_at": instante - timedelta(days=1),
+                   "sla_due_at": instante - timedelta(hours=1)}
         casos = {estado: abrir(admin, tenant, None, tipo="trust", motivo_codigo=f"e_{estado}",
                                estado=estado, **vencido)[0]
                  for estado in ("aberto", "em_analise", "escalado", "recurso_aberto", "decidido")}
@@ -460,7 +478,7 @@ class TestConsultas(ComBase):
         self.assertIn(casos["escalado"], ids)
         self.assertNotIn(casos["aberto"], ids, "o filtro de estado filtra")
         q = ConsultaDoTypeScript("SQL_ALERTAS_DEVIDOS", SQL_TS)
-        admin.execute(q.sql, q.args(AGORA))
+        admin.execute(q.sql, q.args(instante))
         devidos = {l[0] for l in admin.fetchall()}
         for estado in ("aberto", "em_analise", "escalado", "recurso_aberto"):
             self.assertIn(casos[estado], devidos, estado)
@@ -468,17 +486,18 @@ class TestConsultas(ComBase):
 
     def test_reiniciar_o_prazo_repoe_o_alerta_e_o_recurso_mantem_a_entrada(self) -> None:
         admin = self.ligar("admin").cursor()
+        instante = agora(admin)
         caso = abrir(admin, str(uuid.uuid4()), None, tipo="trust", motivo_codigo="prazo",
                      estado="decidido")
         alertar = ConsultaDoTypeScript("SQL_MARCAR_ALERTADO", SQL_TS)
-        admin.execute(alertar.sql, alertar.args(caso[0], AGORA))
+        admin.execute(alertar.sql, alertar.args(caso[0], instante))
         q = ConsultaDoTypeScript("SQL_TRANSITAR_COM_SLA", SQL_TS)
-        novo = AGORA + timedelta(days=3)
+        novo = instante + timedelta(days=3)
         admin.execute(q.sql, q.args(caso[0], "decidido", "recurso_aberto", None,
                                     novo, novo + timedelta(hours=5)))
         admin.execute(f"SELECT fila_at, sla_alertado_at, sla_due_at FROM {CASO} WHERE id = %s", (caso[0],))
         fila_at, alertado, due = admin.fetchone()
-        self.assertEqual(fila_at, AGORA, "o recurso nao apaga a entrada")
+        self.assertEqual(fila_at, instante, "o recurso nao apaga a entrada")
         self.assertIsNone(alertado, "o alerta volta a poder sair")
         self.assertEqual(due, novo + timedelta(hours=5))
 
@@ -493,9 +512,10 @@ class TestConsultas(ComBase):
 
     def test_dentro_do_sla_e_da_instancia_em_curso(self) -> None:
         admin = self.ligar("admin").cursor()
+        instante = agora(admin)
         tenant = str(uuid.uuid4())
-        passado = {"fila_at": AGORA - timedelta(days=3), "sla_alerta_at": AGORA - timedelta(days=2),
-                   "sla_due_at": AGORA - timedelta(days=1)}
+        passado = {"fila_at": instante - timedelta(days=3), "sla_alerta_at": instante - timedelta(days=2),
+                   "sla_due_at": instante - timedelta(days=1)}
         atrasado = abrir(admin, tenant, None, tipo="trust", motivo_codigo="atrasado", **passado)
         a_tempo = abrir(admin, tenant, None, tipo="trust", motivo_codigo="a_tempo")
         decidir(admin, a_tempo[0], "pedir_info")

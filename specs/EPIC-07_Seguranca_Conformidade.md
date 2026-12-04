@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Segurança e Conformidade |
-| Versão | 1.77 |
+| Versão | 1.78 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/08_Seguranca_Conformidade.md` |
@@ -60,6 +60,7 @@ Concretiza os ADRs **ADR-015** (isolamento), **ADR-008** (residência e transfer
 | KAM-205 | `kid` estável por versão nos *tokens* de cliente e re-cifra dos existentes | fix | M | P1 | KAM-072, KAM-016 |
 | KAM-274 | Os afrouxamentos do ambiente de validação, por opção explícita, recusados em `prod` e só com dados fictícios | feature | M | P1 | KAM-270, KAM-069 |
 | KAM-286 | As permissões das funções da base: uma lista fechada por função, conferida por ensaio | fix | M | P0 | KAM-004 |
+| KAM-300 | O `AGORA` dos ensaios da base lê-se da transacção do ensaio, e não do relógio da importação | fix | S | P2 | KAM-071 |
 
 ---
 
@@ -1244,7 +1245,7 @@ Testes: E2E com canários, idempotência, BSUID alheio, restauro. PR com o templ
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-026, KAM-011, KAM-020, KAM-070 |
-| Bloqueia | KAM-098 |
+| Bloqueia | KAM-098, KAM-300 |
 | Responsável sugerido | Engenheiro de Plataforma |
 | Documentos de referência | `../docs/tecnica/08_Seguranca_Conformidade.md` (§7.1, §7.5, §8.8, §11), `../docs/tecnica/06_Dados_Eventos_Analytics.md` (§7.4), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (§6, requisitos 7, 14), ADR-010 |
 
@@ -2094,7 +2095,7 @@ O `../docs/seguranca/validar.py` é a **única verificação por máquina** dos 
 assert len(KAM) == 138 and len(ADR) == 20 and len(DEC) == 13, (len(KAM), len(ADR), len(DEC))
 ```
 
-O *backlog* tem 298 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
+O *backlog* tem 300 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
 
 ```text
 AssertionError: (143, 20, 13)
@@ -2704,6 +2705,72 @@ Lê specs/EPIC-07_Seguranca_Conformidade.md (bloco KAM-286), db/tests/test_privi
 Objectivo: cada função tem uma lista fechada de quem a executa.
 Regras: a forma e a descida vão ao fundador antes da migração; vaga pedida à coordenação; nada no repositório, no PR nem na evidência descreve a entrada; a evidência de antes da correcção fica no registo interno, o ensaio e a correcção vão num só commit, e a coordenação lê o PR antes de abrir.
 Testes: a varredura com dois canários, a subida e a descida, e as suites dos chamadores.
+```
+
+---
+
+## KAM-300 — O `AGORA` dos ensaios da base lê-se da transacção do ensaio, e não do relógio da importação
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-07 — Segurança e Conformidade |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P2 |
+| Estimativa | S |
+| Dependências | KAM-071 |
+| Bloqueia | — |
+| Responsável sugerido | Engenharia de plataforma (dados) |
+| Documentos de referência | `../db/tests/test_retencao_bd.py`, `../db/tests/base.py`, bloco KAM-071 |
+
+### Contexto
+
+Achado de passagem pela sessão do KAM-286, numa `db/tests` local de 8346 s: o
+`TestCadaCaminhoFicaNoSeuTenant` falhou em `platform.media_assets` com «a purga nao apagou o que devia» (1 != 0),
+e passou sozinho. A causa: o `AGORA` de `../db/tests/test_retencao_bd.py` fixava-se com o relógio do anfitrião
+quando o módulo era **importado**, e a linha de áudio semeava-se com `retain_until = now() - interval '1 hour'`,
+o relógio da base no início da transacção do ensaio. A descoberta do `unittest` importa todos os módulos antes de
+correr o primeiro; se este correr mais de uma hora depois de importado, a linha fica mais recente do que o corte
+que o *job* recebe, e a purga não a apanha. O *gate* 8 tem 900 s por suite e nunca o vê.
+
+É o defeito da memória «data literal com `today()` é bomba-relógio» na forma de relógio, e não de data: dois
+relógios (o da importação e o da transacção) comparados como se fossem o mesmo.
+
+### Objectivo
+
+Que nenhum ensaio da base dependa do tempo que passa entre importar o módulo e correr o ensaio.
+
+### Critérios de Aceitação
+
+- [ ] **O defeito provado antes da correcção:** com o relógio recuado mais de uma hora durante a importação, o `TestCadaCaminhoFicaNoSeuTenant` dá vermelho em `platform.media_assets`; o mesmo instrumento, sem recuo, dá verde.
+- [ ] **A correcção:** o `AGORA` do `test_retencao_bd.py` lê-se da transacção do ensaio, no `setUp`, e é o mesmo instante de que partem as sementes `now() - interval`. Com o mesmo recuo, o ensaio dá verde.
+- [ ] **Os vizinhos:** as constantes de relógio fixadas à importação nas suites de `../db/` são procuradas, e as que se comparam com o `now()` da base corrigem-se no mesmo PR, com a mesma prova de antes e depois.
+- [ ] **Os módulos tocados correm verdes** contra o PostgreSQL do *gate* 8.
+- [ ] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
+
+### Detalhes Técnicos
+
+- **Componentes:** só ensaios de `../db/`. Nenhum serviço nem migração muda.
+- **Como se mede o recuo:** um corredor que carrega os módulos com `datetime.now()` recuado H horas e o devolve ao relógio real antes de os ensaios correrem — o que a descoberta do `unittest` faz a um módulo que só corre H horas depois de importado. Fica fora do repositório.
+- **Fora do âmbito:** datas literais em ensaios (o KAM do `canon_lint`), e ensaios que não falam com a base.
+
+### Testes Requeridos
+
+- Os módulos tocados, sem recuo e com recuo, antes e depois da correcção.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-300 da KAMBÁ (o AGORA dos ensaios da base).
+Lê specs/EPIC-07_Seguranca_Conformidade.md (bloco KAM-300), db/tests/test_retencao_bd.py e db/tests/base.py.
+Objectivo: nenhum ensaio da base depende do tempo entre importar o módulo e correr o ensaio.
+Regras: prova o vermelho antes da correcção, com o relógio recuado na importação; o AGORA lê-se da transacção do ensaio; procura o mesmo defeito nos vizinhos.
+Testes: os módulos tocados, com e sem recuo, antes e depois.
 ```
 
 ---
