@@ -16,7 +16,9 @@
  * **O que este falso nao imita, dito:** a cache do `Idempotency-Key` nao
  * expira (no fornecedor sao 5 min); quem mede a janela e o adaptador, que nao
  * repete o POST depois dela. E implementa o `DELETE /references/{id}`, que e
- * NAO VERIFICADO — o ensaio do `cancelCharge` mede o adaptador, nao a rota.
+ * NAO VERIFICADO — o ensaio do `cancelCharge` mede o adaptador, nao a rota —, e
+ * o `POST /payments` do pagamento simulado da sandbox (KAM-297), cuja forma e
+ * INDICIO.
  *
  * Os numeros OPG sao **ficticios, com o prefixo 999**: os do *sandbox* estao no
  * E2 e nao se repetem aqui.
@@ -54,6 +56,7 @@ export class ServidorProxyPay {
   /** Quantas transaccoes OPG novas se criaram. */
   criacoesOpg = 0;
   #proximoId = 100_000_000;
+  #proximoPagamento = 900_000_000_000;
   #falha: FalhaDoServidor = null;
   #servidor: Server | undefined;
   #base = "";
@@ -186,6 +189,27 @@ export class ServidorProxyPay {
     if (metodo === "DELETE" && segmentos[1] === "references" && segmentos.length === 3) {
       const existia = conta.referencias.delete(segmentos[2] ?? "");
       return existia ? void resposta.writeHead(204).end() : _responder(resposta, 404, { erro: "desconhecida" });
+    }
+    if (metodo === "POST" && caminho === "/payments") {
+      // O pagamento simulado da sandbox (KAM-297). A forma do pedido e a da
+      // documentacao v2 (INDICIO): `reference_id` inteiro e `amount` em texto.
+      // Sobre uma referencia que nao existe (nunca criada ou ja apagada) este
+      // falso responde 404: e a hipotese que a corrida na sandbox confirma ou
+      // desmente, e nao o que o fornecedor faz.
+      const corpo = JSON.parse(bruto) as { reference_id?: unknown; amount?: unknown };
+      if (!Number.isSafeInteger(corpo.reference_id) || typeof corpo.amount !== "string") {
+        return _responder(resposta, 400, { erro: "reference_id inteiro e amount em texto" });
+      }
+      const referencia = String(corpo.reference_id);
+      if (!conta.referencias.has(referencia)) return _responder(resposta, 404, { erro: "referencia desconhecida" });
+      this.#proximoPagamento += 1;
+      const pagamento = this.pagar(conta.chave, {
+        id: `${this.#proximoPagamento}`,
+        referencia,
+        amount: corpo.amount,
+        datetime: new Date(0).toISOString(),
+      });
+      return _responder(resposta, 200, pagamento);
     }
     if (metodo === "GET" && caminho === "/payments") {
       const n = Number.parseInt(url.searchParams.get("n") ?? "100", 10);

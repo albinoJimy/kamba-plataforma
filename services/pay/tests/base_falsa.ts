@@ -167,6 +167,19 @@ export class BaseFalsa {
           )
           .sort((a, b) => Date.parse(a.valid_until) - Date.parse(b.valid_until))
           .slice(0, Number(v[3]));
+      case "SQL_COBRANCAS_PAGAVEIS":
+        return [...e.cobrancas.values()]
+          .filter(
+            (c) =>
+              doTenant(c) &&
+              c.tenant_id === v[0] &&
+              c.provider === v[1] &&
+              c.estado === "emitida" &&
+              c.order_id !== null &&
+              c.referencia !== null &&
+              Date.parse(c.valid_until) > Date.parse(String(v[2])),
+          )
+          .sort((a, b) => Date.parse(a.valid_until) - Date.parse(b.valid_until));
       case "SQL_ESTADO_DA_COBRANCA":
         return [...e.cobrancas.values()].filter((c) => doTenant(c) && c.id === v[0]);
       default:

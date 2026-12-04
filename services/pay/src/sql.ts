@@ -129,6 +129,21 @@ export const SQL_ESTADO_DA_COBRANCA = `
    WHERE id = $1
 `;
 
+/**
+ * As cobranças de encomenda que ainda se podem pagar numa loja (KAM-297): o
+ * comando do pagamento simulado da *sandbox* paga a única, e recusa se houver
+ * zero ou mais do que uma. Só com as colunas que a `0097` dá ao papel do
+ * serviço: o `criado_at` não é delas, e o prazo (`valid_until`) diz o mesmo.
+ */
+export const SQL_COBRANCAS_PAGAVEIS = `
+  SELECT id, referencia, amount_minor, estado
+    FROM platform.payment_charges
+   WHERE tenant_id = $1 AND provider = $2 AND estado = 'emitida'
+     AND order_id IS NOT NULL AND referencia IS NOT NULL
+     AND valid_until > $3::timestamptz
+   ORDER BY valid_until, id
+`;
+
 /** Os nomes que a suite de base de dados exercita, nos dois sentidos. */
 export const CADEIAS_DO_PAY = [
   "SQL_ENCOMENDA_A_COBRAR",
@@ -142,4 +157,5 @@ export const CADEIAS_DO_PAY = [
   "SQL_SEGREDOS_DA_CONTA",
   "SQL_COBRANCAS_VENCIDAS",
   "SQL_ESTADO_DA_COBRANCA",
+  "SQL_COBRANCAS_PAGAVEIS",
 ] as const;
