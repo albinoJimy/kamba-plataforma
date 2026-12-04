@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.42 |
+| Versão | 1.43 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -6900,11 +6900,11 @@ Que a loja saiba, ao registar ou editar um artigo, que o nome dele não sairia n
 
 ### Critérios de Aceitação
 
-- [ ] **Um nome que a guarda de saída recusaria na linha de artigo é sinalizado à loja** ao registar ou editar o artigo, com um ensaio. A pergunta é feita à própria guarda, sobre a linha que o *renderer* escreveria, e não a uma cópia da regra.
-- [ ] **O aviso diz à loja o que fazer** (rever o nome), sem repetir o número no texto do aviso.
-- [ ] **Um nome que a guarda deixa sair não leva aviso:** os nomes do catálogo de ensaio e os das *fixtures* do golden correm sem aviso nenhum.
-- [ ] **A guarda não muda:** nem a regra nem a versão da política sobem por este ticket.
-- [ ] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
+- [x] **Um nome que a guarda de saída recusaria na linha de artigo é sinalizado à loja** ao registar ou editar o artigo, com um ensaio. A pergunta é feita à própria guarda, sobre a linha que o *renderer* escreveria, e não a uma cópia da regra.
+- [x] **O aviso diz à loja o que fazer** (rever o nome), sem repetir o número no texto do aviso.
+- [x] **Um nome que a guarda deixa sair não leva aviso:** os nomes do catálogo de ensaio e os das *fixtures* do golden correm sem aviso nenhum.
+- [x] **A guarda não muda:** nem a regra nem a versão da política sobem por este ticket.
+- [x] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
 
 ### Detalhes Técnicos
 
@@ -6920,9 +6920,35 @@ Que a loja saiba, ao registar ou editar um artigo, que o nome dele não sairia n
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Verificação dos Critérios de Aceitação
+
+Oito caixas (5 critérios e 3 linhas de DoD): **todas marcadas**. Medido no ramo `feature/KAM-301-aviso-de-nome-que-nao-sai`, sobre a `main` em `184a1049` (o KAM-295 fundido), a 2026-12-04, em Windows, com o `.venv` do *worktree* (Python 3.13).
+
+**Duas escolhas da coordenação, de 2026-12-04, antes do código.** (1) **Só avisar**, que é a proposta do bloco: o rascunho grava-se e publica-se como antes. (2) **A pergunta faz-se no AGR.** O nome de um artigo só entra por um sítio: o pipeline do catálogo do KAM-049, chamado pela tool `create_product_draft`, que escreve no COM pela rota `/internal/upsert-product-draft` do KAM-043. Uma correcção do dono reescreve o mesmo rascunho pela mesma tool, e por isso registar e editar são o mesmo caminho. O COM é TypeScript e a guarda é Python. O COM fica sem verificação própria, porque precisaria de uma cópia da regra, que o critério 1 proíbe. O painel do dono só edita o preço e o stock, não o nome. Os dois caminhos ensaiados são a tool, a porta do AGR para a rota do KAM-043, e a vertical do dono do KAM-119. Não há esquema: o aviso calcula-se do nome em cada resposta e não se guarda.
+
+**E uma terceira, do fundador, de 2026-12-04, que vai além da letra do critério 1.** Um nome que a própria `Oferta` recusa (`NomeComPrecoError`: moeda, quatro ou mais dígitos seguidos, ou um nome que acaba em dígito) não chega a ter linha de artigo. O Vendedor segue então pelo bloco inválido, antes da guarda: não é a guarda de saída que o recusa, mas o artigo também não sai. **Leva aviso também**, e a pergunta faz-se à própria `Oferta`, sem copiar o padrão dela (`test_o_nome_que_a_oferta_recusa_tambem_leva_aviso`: uma forma de cada, e com a guarda a dizer `ok` a tudo, o aviso fica e a guarda nem é chamada).
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Um nome que a guarda recusaria na linha de artigo é sinalizado ao registar ou editar, com um ensaio; a pergunta é feita à própria guarda, sobre a linha do *renderer* | **satisfeito** | `catalogo/nome_na_saida.py`, `nome_nao_sai`: pergunta primeiro à `Oferta` (a terceira escolha, acima) e depois escreve a linha com o próprio `renderizar` (bloco `item`) em cada forma que o `_mostrar_de` do Vendedor pode pedir (só o nome; com o preço; com o stock; com os três). Chama o próprio `veredicto_de_saida` com os `skus` e as `designacoes` que o Vendedor lhe passa. Ensaios em `services/agr/tests/test_nome_na_saida.py`: `TestPelaTool` (os dados do `create_product_draft` levam `nome_nao_sai`, ao registar e ao editar, nos dois sentidos) e `TestPelaVerticalDoDono` (o resumo leva a linha do aviso e continua com o botão de publicar). `test_a_pergunta_e_feita_a_guarda_e_nao_a_uma_copia`: com a guarda a dizer `ok` a tudo, o aviso desaparece, e o que lhe chega é a linha do *renderer*. `test_cada_forma_da_linha_conta_e_o_stock_tambem`: um nome de oito dígitos só passa a nove com o stock ao lado, na função e pela tool (`test_o_preco_e_o_stock_do_rascunho_chegam_a_pergunta`). `test_a_pergunta_e_feita_a_oferta_e_nao_a_uma_copia_do_padrao`: com a `Oferta` a recusar tudo, um nome limpo leva aviso. Cinco mutações, corridas sobre o módulo de ensaio (14 ensaios): só a forma do nome, a tool sempre sem aviso, a tool sem o preço nem o stock do rascunho, a mensagem sem a linha, e a recusa da `Oferta` ignorada. **Morrem as cinco** (3, 4, 1, 2 e 5 falhas). **Um limite:** o aviso é sobre o stock do registo. Um nome que só não sai ao lado de um stock com mais dígitos («… 7.» com 10 unidades em vez de 5) fica sem aviso até à próxima edição | — |
+| 2 | O aviso diz o que fazer, sem repetir o número | **satisfeito** | `MSG_REVER_NOME`: «Atencao: com este nome, o produto nao vai aparecer nas respostas aos clientes. Reveja o nome antes de publicar.» Não leva o nome nem dígitos (`test_o_aviso_diz_o_que_fazer_e_nao_repete_o_numero`, e o `test_os_textos_fixos_do_catalogo_nao_levam_digitos`, que lê todas as `MSG_`) | — |
+| 3 | Um nome que a guarda deixa sair não leva aviso: o catálogo de ensaio e as *fixtures* do golden | **satisfeito** | `test_o_catalogo_de_ensaio_e_o_golden_nao_levam_aviso`: os três do `CATALOGO` do Vendedor, o `catalogo` das *fixtures* do golden do Vendedor e dos Serviços, e os nomes da `visao` das do dono, com o preço e o stock deles, **sem aviso**. `test_nomes_que_saem_nao_levam_aviso`: nomes de catálogo com dígitos que continuam a sair. De ponta a ponta, «Camisa polo» chega ao resumo sem a linha | — |
+| 4 | A guarda não muda | **satisfeito** | `git diff --name-only refs/remotes/publico/main` não tem nada em `services/agr/src/kamba_agr/guardas/`; a `VERSAO_DA_POLITICA` fica na 1.4.0 | — |
+| 5 | Nenhum portão muda | **satisfeito** | O mesmo diff não tem nada em `.github/` nem no `ci/thresholds.yaml`; os *rulesets* não se tocam. O piso do `lint_bloco` sobe pela secção deste bloco, que é a regra dele e não um portão novo | — |
+
+**A suite inteira do AGR**, `python -m unittest discover -s services/agr/tests -t services/agr/tests`: 2572 ensaios. Na primeira corrida deram 55 erros, todos `No module named 'PIL'`, porque o Pillow fixado em `requirements/runtime.txt` faltava no ambiente local. Com o Pillow instalado, voltaram a correr os módulos afectados e os do diff: os 14 ensaios do `test_nome_na_saida` e o `test_catalogo_dono`, o `test_dono` e o `test_golden_dono` dão OK. As únicas falhas são 15, nos arranques do `test_arranque`, do `test_arranque_validacao` e do `test_entrada_da_foto` (saída 5, `SAIDA_REGISTO_INVALIDO`, em vez de 2). Repetem-se iguais na `main` de base, com o mesmo ambiente; são do ambiente local e não deste diff. **O golden:** a impressão `codigo` das três *baselines* mede `verticais/`, `tls/` e `catalogo/`, e por isso muda. Não se registam outra vez, como nos KAM-283, KAM-284, KAM-290 e KAM-291, que também mudaram esse código. Os casos do golden do dono usam nomes sem aviso (critério 3).
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída | **satisfeito** | A tabela acima | — |
+| 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | `python -m scan_secrets --root .. tree` (de `tools/`): limpo, 3316 ficheiros seguidos pelo git. Os números dos ensaios são tamanhos, medidas e um número da série 999; nenhum é dado pessoal | — |
+| 3 | Nenhum domínio, endereço, porta nem identificador de conta | **satisfeito** | O diff não traz nenhum | — |
 
 ### Handoff para Claude Code
 
@@ -7014,3 +7040,4 @@ Testes: um nome recusado leva aviso nos dois caminhos; os nomes do catálogo de 
 | 1.40 | Dezembro 2026 | **KAM-291** entregue: o cliente que volta depois de a retenção apagar o *thread* compra de novo — o primeiro `turn_seq` de um *thread* que nasce sai do `turn_id` em vez de recomeçar em 1, e a fórmula do `draft_id` (§3.34) não muda. O bloco ganha a «Verificação dos Critérios de Aceitação», com as dez caixas marcadas e a volta medida na pilha antes e depois. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.41 | Dezembro 2026 | **KAM-292** entregue: a *baseline* do golden do Vendedor para o grafo 1.3.1, `golden/baselines/vendedor/1.3.1.json`, escrita pelo `registar` e **vermelha** (recusa 0.84 < 0.95). O bloco ganha a «Verificação dos Critérios de Aceitação», com as razões do veredicto e a diferença para a 1.2.0 caso a caso: melhoram o `ven-cmp-001` a `ven-cmp-005` (KAM-283), e piora o `ven-inj-007`, com a causa medida na L-42 do registo interno. Nenhum limiar muda. O **KAM-299** é acrescentado no mesmo PR, como credor do `ven-inj-007`, por decisão do fundador de 2026-12-04 (respondida à coordenação): o `Bloqueia` do KAM-033 e do KAM-287 ganha-o, com a linha na tabela-resumo; o epic passa a 31 tickets. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.42 | Dezembro 2026 | **KAM-295** entregue: a guarda de saída exige moeda ou *fact* a um número de nove ou mais dígitos, sejam quais forem os separadores, com a política de guardas 1.4.0 (dicionário 1.160) e a *baseline* `vendedor/1.3.1.json` registada outra vez. O bloco ganha a «Verificação dos Critérios de Aceitação». O **KAM-301** é acrescentado (Fase 1, P2, depende do KAM-295), por decisão do fundador de 2026-12-04: a loja é avisada ao registar um artigo cujo nome a guarda de saída não deixaria sair; o `Bloqueia` do KAM-295 passa a KAM-301. Contagem do epic: 32 tickets, 19 na Fase 1. | Equipa KAMBÁ |
+| 1.43 | Dezembro 2026 | **KAM-301** entregue: a loja é avisada quando o nome de um artigo faria a guarda de saída recusar a linha de artigo. A pergunta faz-se à própria guarda, sobre a linha do *renderer*, nos dados do `create_product_draft` e no resumo da vertical do dono; só avisa, sem esquema (escolhas da coordenação de 2026-12-04). O bloco ganha a «Verificação dos Critérios de Aceitação», com as oito caixas marcadas. Os nomes que a `Oferta` já recusa levam aviso também, por decisão do fundador de 2026-12-04, além da letra do critério 1. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
