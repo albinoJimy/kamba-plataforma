@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Técnica — Core de Comércio (COM): Medusa v2 sujeito a spike, modelo de dados `platform`, encomendas, reservas, Catálogo AI, reviews |
-| Versão | 1.13 |
+| Versão | 1.14 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `00_Arquitectura_Solucao.md` (âncora), `../exploracao/11-arquitetura-detalhada-engenharia.md` §2–§5, `../exploracao/14-tese-minima-e-plano-de-validacao.md` §3A |
@@ -977,8 +977,8 @@ Envelope único versionado do documento 11 §3 (`id`, `tipo`, `versao`, `tenant_
 | `payment.failed` / `payment.mismatch` | PAY | COM (mantém estado), AGR/HND (humano) | `order_id`, `motivo` | P |
 | `payment.expired` | PAY (a cobrança vencida, depois de reconciliar: KAM-289) | COM (`aguarda_pagamento → expirada`, liberta a reserva na mesma transacção) | `order_id`, `provider`, `referencia`, `expira_at` | P |
 | `order.paid` | COM | AGR (o aviso de paga ao cliente, uma vez por encomenda — o `payment.confirmed` sai também num pagamento em duplicado; KAM-284), EVT→Factura (C), Reputação, DAT | `order_id`, `paga_via` | P |
-| `order.expired` | COM (ao aplicar o `payment.expired`, KAM-289) | PAY (cancela referência), AGR, Cobranças (C) | `order_id` | P |
-| `order.cancelled` | COM (também o cancelamento por prazo da encomenda sem cobrança, com o `motivo` `sem_referencia`: KAM-289) | PAY, AGR | `order_id`, `causa` | P |
+| `order.expired` | COM (ao aplicar o `payment.expired`, KAM-289) | PAY (cancela a referência ainda pagável, KAM-297), AGR, Cobranças (C) | `order_id` | P |
+| `order.cancelled` | COM (também o cancelamento por prazo da encomenda sem cobrança, com o `motivo` `sem_referencia`: KAM-289) | PAY (cancela a referência ainda pagável, KAM-297), AGR | `order_id`, `causa` | P |
 | `order.exception` | COM | HND/ops | `order_id`, `excepcao` | P |
 | `order.delivered` | COM / GEO (C) | Reputação (review +2 h), Revendedores (D), DAT | `order_id`, `entrega_confirmada_por` | P |
 | `order.refund_requested` | COM | HND/ops, PAY (caso manual) | `order_id`, `motivo` | P |
@@ -1166,3 +1166,4 @@ Convenção: nomes `dominio.acao` em minúsculas; versões `v1`; campos novos s�
 | 1.11 | Dezembro 2026 | KAM-277: §6.2, §6.3, §6.4, §7.3, §10.2 e §12 — o stock reserva-se na transacção que cria a encomenda, e sem ele ela não se cria; o `charge.requested` e o `charge.issued`, que nunca tiveram contrato, saem a favor do `payment.reference_issued` que o `06` §5 já dava. O §7.3 (a confirmação do dono) fica marcado fora da primeira onda, e o §12 deixa de dar a confirmação do dono ao `order.created`, que o contrato nunca teve. Decisões do fundador de 2026-12-01, no bloco do KAM-277 (EPIC-05): 1A, 2A, 3A, 8A e 9A, e as emendas ao §6.3, ao §7.3 e a essa linha do §12, autorizadas depois. | Equipa KAMBÁ |
 | 1.12 | Dezembro 2026 | KAM-284: §12 — o aviso de paga ao cliente sai do `order.paid`, que sai uma só vez por encomenda, e não do `payment.confirmed`, que desde a revisão `0051` sai também num pagamento em duplicado; o dono continua avisado pelo pagamento. Achado do KAM-277, escrito no bloco do KAM-284. | Equipa KAMBÁ |
 | 1.13 | Dezembro 2026 | KAM-289: §6.2, §6.4, §6.5 e §12, autorizados pelo fundador a 2026-12-03 (decisões 1A, 2A, 3A e 4A). A expiração passa a ser do PAY, que reconcilia e escreve `cobranca_expirada`, e do COM, que ao ler o `payment.expired` liberta a reserva e expira a encomenda na mesma transacção; o §6.5 troca o diagrama do varrimento das reservas por este. A regra dos 2 min sai: a reserva da criação espera 24 h 15 min pela referência, e a encomenda que fica sem cobrança cancela-se nesse prazo, com o `motivo` `sem_referencia` e a tranca que o PAY também toma. §12: o `payment.expired` ganha o COM como consumidor, e o produtor do `order.expired` é o COM. | Equipa KAMBÁ (redigido por agente) |
+| 1.14 | Dezembro 2026 | KAM-297: §12 — o PAY cancela a referência ainda pagável (`emitida`, antes do `valid_until`) pelo `cancelCharge` (`DELETE /references/{id}`) ao `order.cancelled`, que até aqui o listava sem acção, e ao `order.expired`, que já lha dava. Uma falha do facilitador levanta e o evento repete-se; a encomenda já está cancelada ou expirada, e nada a bloqueia. Proposta do KAM-289, aceite pela coordenação. | Equipa KAMBÁ (redigido por agente) |

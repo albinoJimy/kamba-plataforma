@@ -10,6 +10,13 @@
  * sem resposta       adia, nunca expira, e alerta uma vez depois de 1 h
  * o tardio           depois de expirar, o pagamento confirma (3A), e a fila
  *                    só se limpa depois de o desfecho estar escrito
+ * a suspensa         (KAM-298) a loja só com conta `suspenso`: com a fila limpa
+ *                    expira, sem resposta adia, e a volta de 5 min continua a
+ *                    saltá-la. São ensaios de não-regressão: as lojas aqui são
+ *                    uma lista fixa, e a correcção (a porta que passa a
+ *                    devolvê-la) mede-se no PostgreSQL, em
+ *                    `db/tests_pagamentos/test_servico_pay.py`. O pagamento da
+ *                    fila numa conta suspensa é o ensaio da 4A, acima
  * ```
  */
 
@@ -38,6 +45,7 @@ type Cena = {
   readonly m: Montagem;
   readonly alertas: [string, Readonly<Record<string, unknown>>][];
   readonly referencia: string;
+  readonly reconciliador: ReturnType<typeof reconciliadorNaBase>;
   cobranca(): pagamentos.proxypay.ReferenciaEmitida & { estado: string };
   expirar(agora: number, alertadas?: Set<string>): ReturnType<typeof expirarVencidas>;
 };
@@ -57,6 +65,7 @@ async function preparar(): Promise<Cena> {
     m,
     alertas,
     referencia: emitida.referencia,
+    reconciliador,
     cobranca() {
       const c = [...base.estado.cobrancas.values()][0];
       if (c === undefined) throw new Error("sem cobranca");
@@ -234,6 +243,45 @@ describe("expiracao: sem resposta do facilitador", () => {
     const volta = await c.expirar(DEPOIS_DA_FOLGA);
     assert.equal(volta.pagas, 1);
     assert.equal(c.cobranca().estado, "paga");
+  });
+});
+
+describe("expiracao: a loja so com conta suspensa (KAM-298)", () => {
+  function suspender(c: Cena): void {
+    const conta = c.m.base.estado.contas[0];
+    assert.ok(conta !== undefined);
+    assert.equal(c.m.base.estado.contas.length, 1, "a unica conta da loja");
+    conta.estado = "suspenso";
+  }
+
+  it("sem resposta do facilitador, adia e nao expira", async () => {
+    const c = await preparar();
+    suspender(c);
+    await c.m.servidor.fechar();
+    const volta = await c.expirar(DEPOIS_DA_FOLGA);
+    assert.deepEqual(volta, { vistas: 1, expiradas: 0, pagas: 0, adiadas: 1 });
+    assert.equal(c.cobranca().estado, "emitida");
+  });
+
+  it("com a fila limpa, expira", async () => {
+    const c = await preparar();
+    suspender(c);
+    const volta = await c.expirar(DEPOIS_DA_FOLGA);
+    assert.deepEqual(volta, { vistas: 1, expiradas: 1, pagas: 0, adiadas: 0 });
+    assert.equal(c.cobranca().estado, "expirada");
+    assert.deepEqual(factos(c).slice(-1), ["cobranca_expirada:sistema"]);
+  });
+
+  it("a volta de 5 min continua a salta-la: nao le a fila, e o pagamento la fica", async () => {
+    const c = await preparar();
+    suspender(c);
+    pagar(c, { id: "700000104", referencia: c.referencia, amount: "1500.00", datetime: "2026-12-03T09:00:00.000Z" });
+    const antes = c.m.servidor.registo.filter((p) => p.startsWith("GET")).length;
+    const { resultados, falhas } = await c.reconciliador.volta();
+    assert.equal(resultados.size, 0, "a conta suspensa nao se reconcilia na volta de 5 min");
+    assert.equal(falhas.size, 0);
+    assert.equal(c.m.servidor.registo.filter((p) => p.startsWith("GET")).length - antes, 0, "a fila nao se le");
+    assert.equal(c.cobranca().estado, "emitida");
   });
 });
 

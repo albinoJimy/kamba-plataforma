@@ -202,7 +202,7 @@ export type OpcoesRps = {
  * O `Accept` da versao 2 do RPS. **INDICIO** (documentacao do fornecedor lida
  * de memoria de integracoes publicas, nao no E2); confirma-se no *sandbox*.
  */
-const ACEITA_V2 = "application/vnd.proxypay.v2+json";
+export const ACEITA_V2 = "application/vnd.proxypay.v2+json";
 
 export class ProxyPayRps implements PaymentProvider {
   readonly id = ID_PROXYPAY_RPS;
@@ -411,6 +411,12 @@ export class ProxyPayRps implements PaymentProvider {
    * «rota desconhecida» e indistinguivel do de «referencia desconhecida», e
    * le-lo como sucesso dava todos os cancelamentos por feitos com a referencia
    * ainda pagavel.
+   *
+   * **Mede-se com o comando da *sandbox*** (KAM-297, `services/pay/src/sandbox.ts
+   * cancelamento`): cria, cancela, cancela outra vez e tenta pagar. A documentacao
+   * v2 da o `DELETE` com 204 (INDICIO); o que o segundo `DELETE` devolve, e se o
+   * pagamento sobre a referencia apagada e recusado, so a corrida com a chave
+   * diz. Ate la a rota fica NAO VERIFICADA, e esta regra do 404 nao muda.
    */
   async cancelCharge(ref: ProviderRef): Promise<void> {
     const emitida = await this.#emitida(ref);

@@ -15,7 +15,9 @@ entra aqui, pelo passo `subscricoes` do `db/preparar_staging.py`.
                      para emitir a referencia. Sem ordem: o `order.created` nao e
                      de `payment.%`, e a ordem por encomenda que a 1A pede e a do
                      consumidor do COM, nao esta. O `pay` tambem so corre aqui
-                     (ADR-L013, linha (m)).
+                     (ADR-L013, linha (m)). E o `order.cancelled` e o
+                     `order.expired` (KAM-297), para cancelar a referencia ainda
+                     pagavel; sem ordem, pela mesma razao.
 
 Idempotente: uma linha que ja existe fica activa, com ordem e com a versao daqui. O
 dono (`kamba_migrator`) e o unico papel que escreve a tabela: o `kamba_batch` so a le
@@ -35,6 +37,8 @@ LINHAS = (
     ("com_pagamentos", "payment.reference_issued", 2, "transacao", True),
     ("com_pagamentos", "payment.expired", 1, "transacao", True),
     ("pay", "order.created", 1, "transacao", False),
+    ("pay", "order.cancelled", 1, "transacao", False),
+    ("pay", "order.expired", 1, "transacao", False),
 )
 
 SQL = (

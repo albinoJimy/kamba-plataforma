@@ -35,10 +35,12 @@ export const SQL_CONTAS_DO_FACILITADOR = `
 `;
 
 /**
- * As lojas com conta deste facilitador num estado que pode cobrar: só o tenant,
- * pela porta `SECURITY DEFINER` da `0097`. **Os estados são da função**, e são os
- * do `ESTADOS_QUE_OCUPAM`: com eles livres, o papel listava as lojas com conta em
- * qualquer estado (achado da revisão do KAM-288).
+ * As lojas com conta deste facilitador num estado que se reconcilia: só o tenant,
+ * pela porta `SECURITY DEFINER` da `0097`. **Os estados são da função**: com eles
+ * livres, o papel listava as lojas com conta em qualquer estado (achado da revisão
+ * do KAM-288). Desde a `0098` (KAM-298) são os dois que cobram e o `suspenso`,
+ * para que a expiração chegue à loja cuja única conta está suspensa; a volta de
+ * 5 min continua a saltar essa conta, pelo estado que o `conhecerLoja` lê.
  */
 export const SQL_LOJAS_A_RECONCILIAR = `
   SELECT tenant_id FROM platform.pay_lojas_a_reconciliar($1) AS lojas(tenant_id)
