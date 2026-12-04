@@ -1,7 +1,6 @@
 """A loja ficticia de `staging`, no cluster: canal, credencial e catalogo (KAM-276).
 
     python db/loja_staging.py --kubeconfig F --contexto C --env-file E semear [--sem-activar]
-    python db/loja_staging.py ... --env-file E credencial (--token-stdin | --token-de-ensaio)
     python db/loja_staging.py ... conta-proxypay
     python db/loja_staging.py ... verificar
     python db/loja_staging.py ... contar
@@ -29,12 +28,9 @@ outra vez o ambiente e a marca que o anfitriao leu dos valores.
 **O que cada passo faz.** `semear`: as linhas da loja, cada uma pelo papel que a
 escreve; o *tenant* chega a `ativo` pelo `advance_case`; as ofertas publicam-se
 pelas rotas do COM, com o *screening* real (KAM-275) e nenhuma revisao humana
-inventada; espera pelo indice, que se enche pelos eventos. `credencial`: o
-criptograma do *token* do canal, feito na imagem do consumidor com a KEK de
-`staging`, e acrescentado ao `--env-file` (o *token* chega pela entrada, nunca por
-argumento nem por ficheiro). `verificar`: o `clienteDaGraphPorCanal` do consumidor
-em execucao abre a credencial. `contar`: as linhas da loja, por tabela. `limpar`:
-destroi os volumes da base, da fila e do armazenamento (ADR-L013 (b3), opcao i).
+inventada; espera pelo indice, que se enche pelos eventos. `verificar`: o
+`clienteDaGraphPorCanal` do consumidor em execucao abre a credencial. `contar`: as
+linhas da loja, por tabela. `limpar`: destroi os volumes da base, da fila e do armazenamento (ADR-L013 (b3), opcao i).
 `conta-proxypay` (KAM-278, ADR-L013 (q), opcao A): a conta da loja no ProxyPay, ja em
 `teste_sandbox_ok` e **antes** da activacao (depois dela, uma conta nova e um sinal de
 T&S). O *token* do *webhook* gera-o o `segredos` no Secret do no (`gerados` da
@@ -58,8 +54,14 @@ Meta, que chegam pelos valores (`KAMBA_LOJA_PHONE_NUMBER_ID`, `KAMBA_LOJA_WABA_I
 **Os segredos estao no no** (KAM-294). O `--env-file` leva so o que nao e segredo: o
 ambiente, a marca e os identificadores da Meta. As senhas dos papeis, o token interno
 do COM e o pepper le-os cada trabalho da base do Secret do no, pelo mesmo molde do
-`aplicar`; do pepper, so o `kid`. A `credencial` ainda le a KEK dos valores, a forma de
-antes do KAM-294, e espera por redesenho: o token da Meta entra pelo `segredos` do no.
+`aplicar`; do pepper, so o `kid`.
+
+**O *token* do canal nao passa por aqui** (KAM-296). Entra pelo `segredos` do no, que o le
+em claro do ambiente de la (`LOJA_TOKEN_DO_CANAL`, pela porta do Doppler) e o cifra dentro
+do consumidor em execucao, com a KEK dele, para o `TENANT` desta loja; no Secret do no fica
+so o criptograma, sob `KAMBA_SECRET_META_CLIENT_TOKEN__STAGING` (os `cifrados` de
+`infra/k3s/staging/configuracao.yaml`). O antigo subcomando `credencial`, que lia a KEK dos
+valores desta maquina e escrevia no `--env-file`, so diz isto e sai com 2.
 
 Codigo de saida: 0 feito, 1 alguma coisa nao ficou como devia, 2 recusa.
 """
@@ -655,42 +657,9 @@ def dentro(passo: str, espera: float, kid: str, ambiente: Mapping[str, str] = os
 #: `python -c` nao define o `__file__`: dentro do cluster esta constante nao serve.
 RAIZ = Path(__file__).resolve().parents[1] if "__file__" in globals() else Path("/app")
 
-#: O token chega ao passo por esta variavel, so no Secret transitorio dele. Montada
-#: em duas metades: o `scan_secrets` le o nome inteiro como uma atribuicao de segredo.
-VARIAVEL_DO_TOKEN = "LOJA_" + "TOKEN_DO_CANAL"
-
 #: O pepper do contacto, no Secret do no: o molde le dele so o `kid`, para esta variavel.
 PEPPER = "KAMBA_SECRET_PEPPER_CONTACT_HMAC"
 VARIAVEL_DO_KID = "KAMBA_LOJA_KID"
-
-#: O `token` dado, ou ruido desta execucao com o prefixo dos segredos de ensaio. Um
-#: criptograma que ja abra fica, se nao vier outro. Sai so o criptograma.
-CIFRAR = """
-const { EnvSecretProvider } = await import('@kamba/core-ts/secrets');
-const o = await import('@kamba/core-ts/onboarding');
-const { randomBytes } = await import('node:crypto');
-const cofre = new EnvSecretProvider({ ambiente: 'staging' });
-const [ref, tenant] = process.argv.slice(1);
-const dado = process.env.LOJA_TOKEN_DO_CANAL ?? '';
-const kids = await cofre.versions(o.REF_DA_KEK);
-const anel = await cofre.getRing(o.REF_DA_KEK);
-const cifrar = (token) => {
-  const kek = o.kekParaCifrar(kids[0], anel[0]);
-  return o.cifrarToken(kek.chave, kek.kid, tenant, token);
-};
-let r;
-if (dado) {
-  r = { criptograma: cifrar(dado), origem: 'dado' };
-} else {
-  try {
-    o.decifrarToken(o.anelDaKek(anel, kids), tenant, await cofre.get(ref));
-    r = { criptograma: null, origem: 'ja_abria' };
-  } catch {
-    r = { criptograma: cifrar('ensaio-' + randomBytes(24).toString('hex')), origem: 'ensaio' };
-  }
-}
-process.stdout.write(JSON.stringify(r));
-"""
 
 #: O cliente do consumidor em execucao, com o ambiente dele. O numero le-se da base,
 #: para nao andar em argumento. O segundo caso e o controlo.
@@ -801,9 +770,8 @@ class Loja:
         """Um `Job` com o endurecimento do `aplicar`, e com nome proprio (`loja-N`).
 
         O nome nao e o dos passos do `aplicar` (`passo-N`), que um `Job` com o mesmo nome
-        apagava a meio. O `Secret` e o `Job` saem no fim, e com o `Job` o registo dele:
-        o do passo da credencial leva o criptograma. O que o `aplicar` imprime vai para
-        o `stderr`; o `stdout` e so o resultado.
+        apagava a meio. O `Secret` e o `Job` saem no fim, e com o `Job` o registo dele.
+        O que o `aplicar` imprime vai para o `stderr`; o `stdout` e so o resultado.
 
         Com `do_no`, o trabalho monta tambem essas chaves do Secret do no, onde o molde do
         `aplicar` as le (KAM-294), e espera que a base responda. O `Secret` proprio leva so
@@ -904,19 +872,6 @@ class Loja:
             [("/tmp", "64Mi")], ("data", "app"), gerar.recursos(512, "0.5"), ambiente, do_no,
         ))
 
-    def no_consumidor(self, codigo: str, *args: str, extra: Mapping[str, str] | None = None) -> dict:
-        """Um passo na imagem do consumidor, com o ambiente dele (a KEK incluida)."""
-        aplicar, fonte, gerar = _ferramentas()
-        s = self.servicos[CONSUMIDOR]
-        ambiente = {k: aplicar.segredos.interpolar(v, self.valores) for k, v in s.do_deploy.items()}
-        ambiente |= s.literais | dict(extra or {})
-        return self._json(self._trabalho(
-            s.imagem or self.imagens[s.dockerfile or ""],
-            [*s.entrada[len(fonte.LANCADOR):], "/bin/sh", "-c", NODE_NA_PASTA, codigo, *args],
-            (s.uid, s.gid), [(c, t or "64Mi") for c, t in s.tmpfs], s.redes,
-            gerar.recursos(s.memoria_mib, s.cpus), ambiente,
-        ))
-
     # -------------------------------------------------- os comandos
 
     def semear(self, espera: float, activar: bool = True) -> dict:
@@ -933,22 +888,6 @@ class Loja:
             "tenant_id": TENANT, "channel_id": CANAL, "onboarding_id": CASO, "dono_contact_id": DONO,
             "categoria": CATEGORIA, "skus": [sku for sku, _, _ in OFERTAS],
             "linhas_guardadas": sum(contagens.values()), "contagens": contagens,
-        }
-
-    def credencial(self, env_file: Path | None, token: str | None, ensaio: bool) -> dict:
-        if env_file is None:
-            raise Recusa("a credencial pede o --env-file: e la que o criptograma fica")
-        if (token is None) == (not ensaio):
-            raise Recusa("diga --token-stdin (o da Meta) ou --token-de-ensaio (ruido, que a Meta recusa)")
-        feito = self.no_consumidor(CIFRAR, REF_DO_CANAL, TENANT, extra={VARIAVEL_DO_TOKEN: token or ""})
-        if feito.get("criptograma"):
-            guardar_criptograma(env_file, feito["criptograma"])
-        return {
-            "credencial": feito.get("origem"),
-            # O `verificar` so diz que o consumidor o abre; quem diz se serve e a Meta.
-            "da_meta": feito.get("origem") == "dado",
-            "variavel": VARIAVEL_DO_CANAL,
-            "seguinte": "o aplicar do KAM-272 entrega-a ao consumidor; depois, `verificar`",
         }
 
     def conta_proxypay(self) -> dict:
@@ -1042,26 +981,16 @@ def molde_do_no(chaves: list[str]) -> str:
     return "".join(linha + "\n" for linha in linhas)
 
 
-def guardar_criptograma(env: Path, criptograma: str) -> None:
-    """No fim do ficheiro, e so no fim: vale a ultima linha de cada nome."""
-    octetos = env.read_bytes()
-    fim = b"\r\n" if b"\r\n" in octetos else b"\n"
-    texto = b"" if octetos.endswith(b"\n") or not octetos else fim
-    texto += b"# KAM-276: o criptograma do token do canal da loja de staging (db/loja_staging.py)." + fim
-    texto += f"{VARIAVEL_DO_CANAL}={criptograma}".encode("ascii") + fim
-    with open(env, "ab") as ficheiro:
-        ficheiro.write(texto)
+#: O que o antigo `credencial` diz agora (KAM-296), antes de ler o que quer que seja.
+CREDENCIAL_SAIU = (
+    "a `credencial` saiu (KAM-296): o token do canal ja nao passa por esta maquina nem pelo --env-file. "
+    "Entra cifrado pelo `segredos` no no: com LOJA_TOKEN_DO_CANAL no ambiente de la (o Doppler, "
+    "`segredos --doppler`), o guiao cifra-o no consumidor com a KEK dele e guarda so o criptograma em "
+    f"{VARIAVEL_DO_CANAL}; depois, o `aplicar` e o `verificar`"
+)
 
 
-def ler_token(entrada) -> str:
-    """O token pela entrada: nunca por argumento, que fica no historico e no `ps`."""
-    token = entrada.read().strip()
-    if not token or any(ch.isspace() for ch in token):
-        raise Recusa("a entrada nao traz um token")
-    return token
-
-
-def correr(opcoes: argparse.Namespace, cluster_de=None, entrada=None) -> dict:
+def correr(opcoes: argparse.Namespace, cluster_de=None) -> dict:
     aplicar, fonte, _ = _ferramentas()
     try:
         valores = aplicar.ler_valores(RAIZ, opcoes.env_file)
@@ -1074,7 +1003,6 @@ def correr(opcoes: argparse.Namespace, cluster_de=None, entrada=None) -> dict:
         raise Recusa(str(erro)) from None
     cluster = (cluster_de or aplicar.Cluster)(opcoes.kubeconfig, opcoes.contexto, opcoes.espera)
     exigir_o_cluster(cluster)  # trava 2
-    token = ler_token(entrada or sys.stdin) if getattr(opcoes, "token_stdin", False) else None
     servicos = fonte.ler(RAIZ)
     try:
         imagens = aplicar.ler_imagens(RAIZ, opcoes.imagens, servicos.values())
@@ -1083,8 +1011,6 @@ def correr(opcoes: argparse.Namespace, cluster_de=None, entrada=None) -> dict:
     loja = Loja(cluster, valores, imagens, servicos)
     if opcoes.comando == "semear":
         return loja.semear(opcoes.espera, activar=not opcoes.sem_activar)
-    if opcoes.comando == "credencial":
-        return loja.credencial(opcoes.env_file, token, opcoes.token_de_ensaio)
     if opcoes.comando == "conta-proxypay":
         return loja.conta_proxypay()
     if opcoes.comando == "verificar":
@@ -1109,9 +1035,8 @@ def analisador() -> argparse.ArgumentParser:
     semear = sub.add_parser("semear", help="a loja, o canal e o catalogo")
     semear.add_argument("--sem-activar", action="store_true",
                         help="para antes do activar, para a conta do KAM-278 nascer antes (ADR-L013 (q))")
-    cred = sub.add_parser("credencial", help="o criptograma do token do canal, no --env-file")
-    cred.add_argument("--token-stdin", action="store_true", help="o token da Meta pela entrada")
-    cred.add_argument("--token-de-ensaio", action="store_true", help="ruido, so para medir a abertura")
+    # KAM-296: so para dizer por onde o token entra agora; as opcoes antigas aceitam-se e nao se leem (`main`).
+    sub.add_parser("credencial", help="saiu: o token do canal entra pelo `segredos` no no (KAM-296)")
     sub.add_parser("conta-proxypay", help="a conta da loja no ProxyPay, antes da activacao (KAM-278)")
     sub.add_parser("verificar", help="o consumidor abre a credencial")
     sub.add_parser("contar", help="as linhas da loja")
@@ -1120,17 +1045,22 @@ def analisador() -> argparse.ArgumentParser:
     return a
 
 
-def main(argv: list[str] | None = None, cluster_de=None, entrada=None) -> int:
-    opcoes = analisador().parse_args(argv)
+def main(argv: list[str] | None = None, cluster_de=None) -> int:
+    a = analisador()
+    opcoes, antigas = a.parse_known_args(argv)
+    if antigas and opcoes.comando != "credencial":
+        a.error("argumentos que nao se conhecem: " + " ".join(antigas))
     try:
         if opcoes.dentro:
             if "__file__" in globals():
                 raise Recusa("o passo de dentro nao se corre pelo ficheiro: use o comando no anfitriao")
             print(json.dumps(dentro(opcoes.dentro, opcoes.espera, opcoes.kid)))
             return 0
+        if opcoes.comando == "credencial":
+            raise Recusa(CREDENCIAL_SAIU)
         if opcoes.comando is None or opcoes.kubeconfig is None or not opcoes.contexto:
             raise Recusa("diga o comando, o --kubeconfig e o --contexto")
-        print(json.dumps(correr(opcoes, cluster_de, entrada), indent=2))
+        print(json.dumps(correr(opcoes, cluster_de), indent=2))
     except Recusa as erro:
         print(f"loja_staging: {erro}", file=sys.stderr)
         return 2
