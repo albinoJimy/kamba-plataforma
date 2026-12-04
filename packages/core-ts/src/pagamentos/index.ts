@@ -563,6 +563,16 @@ export {
   type VerifiedEvent,
 } from "./tipos.ts";
 
+/** A expiracao automatica (KAM-289): a tranca partilhada e os prazos. */
+export {
+  ALERTA_DA_EXPIRACAO_ADIADA,
+  ALERTA_DA_EXPIRACAO_ADIADA_MS,
+  FOLGA_DA_EXPIRACAO_MS,
+  MOTIVO_SEM_REFERENCIA,
+  PRAZO_SEM_REFERENCIA_MS,
+  SQL_TRANCAR_COBRANCA_DA_ENCOMENDA,
+} from "./expiracao.ts";
+
 /**
  * O adaptador ProxyPay (KAM-056): RPS, OPG atras da segunda *flag*, a
  * reconciliacao e a expiracao. Exporta-se como espaco de nomes para nao

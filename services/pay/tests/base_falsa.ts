@@ -12,9 +12,11 @@
  *
  * As regras que imita são as que os ensaios dependem, e mais nenhuma: a
  * unicidade da entrega (G7, `23505`), a única cobrança por encomenda, e as
- * arestas da máquina que o *worker* percorre (`iniciada -> emitida -> paga`, e
- * `emitida -> falhada` no divergente). Uma escrita fora delas levanta, como a
- * porta da base levantaria.
+ * arestas da máquina que o *worker* percorre (`iniciada -> emitida -> paga`,
+ * `emitida -> falhada` no divergente, e desde o KAM-289 `emitida -> expirada`
+ * e `expirada -> paga` no tardio). Uma escrita fora delas levanta, como a porta
+ * da base levantaria. O `INSERT` da cobrança só entra sobre uma encomenda
+ * `criada`, como o da base (KAM-289).
  */
 
 import * as pagamentos from "@kamba/core-ts/pagamentos";
@@ -49,7 +51,10 @@ export type Facto = {
 };
 
 type Estado = {
-  encomendas: Map<string, { tenant_id: string; total_minor: bigint; confirmacao_dono: string; numero_publico: string }>;
+  encomendas: Map<
+    string,
+    { tenant_id: string; total_minor: bigint; confirmacao_dono: string; numero_publico: string; estado?: string }
+  >;
   contas: { id: string; tenant_id: string; provider: string; credenciais_ref: string; entidade: string | null; pos_id: string | null; estado: string }[];
   tectos: Map<string, bigint | null>;
   cobrancas: Map<string, Cobranca>;
@@ -64,8 +69,15 @@ export class BaseFalsa {
   readonly consultas: string[] = [];
   /** Os factos que entraram por transacção confirmada, para o `events_log` falso. */
   get eventos(): readonly string[] {
-    return this.estado.factos.flatMap((f) => (f.tipo === "pagamento_confirmado" ? ["payment.confirmed"] : f.tipo === "referencia_emitida" ? ["payment.reference_issued"] : []));
+    const mapa: Readonly<Record<string, string>> = {
+      pagamento_confirmado: "payment.confirmed",
+      referencia_emitida: "payment.reference_issued",
+      cobranca_expirada: "payment.expired",
+    };
+    return this.estado.factos.flatMap((f) => (mapa[f.tipo] === undefined ? [] : [mapa[f.tipo] as string]));
   }
+  /** As trancas da encomenda pedidas, pela ordem (`SQL_TRANCAR_COBRANCA_DA_ENCOMENDA`). */
+  readonly trancas: string[] = [];
 
   /** Uma transacção: o estado copia-se à entrada e repõe-se se o trabalho levantar. */
   readonly transaccao = async <T>(tenantId: string, trabalho: (bd: Sql) => Promise<T>): Promise<T> => {
@@ -91,7 +103,7 @@ export class BaseFalsa {
     switch (nome) {
       case "SQL_ENCOMENDA_A_COBRAR": {
         const o = e.encomendas.get(String(v[0]));
-        return o === undefined || o.tenant_id !== tenant ? [] : [{ id: v[0], ...o, estado: "criada", currency: "AOA" }];
+        return o === undefined || o.tenant_id !== tenant ? [] : [{ id: v[0], ...o, estado: o.estado ?? "criada", currency: "AOA" }];
       }
       case "SQL_CONTA_DA_LOJA":
         return e.contas.filter((c) => c.tenant_id === v[0] && c.provider === v[1] && (v[2] as string[]).includes(c.estado));
@@ -125,6 +137,9 @@ export class BaseFalsa {
         if (tecto === undefined || tecto === null || nova.amount_minor > tecto) {
           throw Object.assign(new Error("tecto"), { code: "23514" });
         }
+        // A condição do `INSERT … SELECT … WHERE EXISTS` (KAM-289).
+        const encomenda = e.encomendas.get(nova.order_id);
+        if (encomenda === undefined || (encomenda.estado ?? "criada") !== "criada") return [];
         const colide = [...e.cobrancas.values()].some(
           (c) => c.order_id === nova.order_id || (c.account_id === nova.account_id && c.referencia === nova.referencia),
         );
@@ -141,6 +156,19 @@ export class BaseFalsa {
         ];
       case "SQL_APPEND_PAYMENT_EVENT":
         return this.#append(tenant, v);
+      case "SQL_TRANCAR_COBRANCA_DA_ENCOMENDA":
+        this.trancas.push(String(v[0]));
+        return [{}];
+      case "SQL_COBRANCAS_VENCIDAS":
+        return [...e.cobrancas.values()]
+          .filter(
+            (c) =>
+              doTenant(c) && c.provider === v[1] && c.estado === "emitida" && Date.parse(c.valid_until) < Date.parse(String(v[2])),
+          )
+          .sort((a, b) => Date.parse(a.valid_until) - Date.parse(b.valid_until))
+          .slice(0, Number(v[3]));
+      case "SQL_ESTADO_DA_COBRANCA":
+        return [...e.cobrancas.values()].filter((c) => doTenant(c) && c.id === v[0]);
       default:
         throw new Error(`a base falsa nao conhece esta consulta: ${texto.slice(0, 80)}`);
     }
@@ -177,7 +205,12 @@ export class BaseFalsa {
         break;
       case "pagamento_confirmado":
         if (facto.authn === "sistema") throw Object.assign(new Error("confirmar_exige_autenticacao"), { code: "23514" });
-        seguinte((e) => ACEITAM.has(e), "paga");
+        // `expirada -> paga` é o tardio (`0032`), e é a aresta que a 3A usa.
+        seguinte((e) => ACEITAM.has(e) || e === "expirada", "paga");
+        break;
+      case "cobranca_expirada":
+        if (facto.authn !== "sistema") throw Object.assign(new Error("a expiracao e do sistema"), { code: "23514" });
+        seguinte((e) => e === "emitida" || e === "aguarda_cliente", "expirada");
         break;
       case "pagamento_divergente":
         seguinte((e) => e === "emitida", "falhada");
@@ -196,6 +229,7 @@ const NOMES = new Map<string, string>([
   ...sql.CADEIAS_DO_PAY.map((n) => [(sql as unknown as Record<string, string>)[n] ?? "", n] as [string, string]),
   [SQL_CONTAS_DO_FACILITADOR, "SQL_CONTAS_DO_FACILITADOR"],
   [pagamentos.SQL_APPEND_PAYMENT_EVENT, "SQL_APPEND_PAYMENT_EVENT"],
+  [pagamentos.SQL_TRANCAR_COBRANCA_DA_ENCOMENDA, "SQL_TRANCAR_COBRANCA_DA_ENCOMENDA"],
 ]);
 
 function _nome(texto: string): string {
@@ -204,7 +238,7 @@ function _nome(texto: string): string {
 
 function _copia(e: Estado): Estado {
   return {
-    encomendas: new Map(e.encomendas),
+    encomendas: new Map([...e.encomendas].map(([k, o]) => [k, { ...o }])),
     contas: e.contas.map((c) => ({ ...c })),
     tectos: new Map(e.tectos),
     cobrancas: new Map([...e.cobrancas].map(([k, c]) => [k, { ...c }])),

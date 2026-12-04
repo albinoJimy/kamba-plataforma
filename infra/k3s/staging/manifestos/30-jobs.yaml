@@ -116,6 +116,116 @@ items:
   - apiVersion: "v1"
     kind: "ConfigMap"
     metadata:
+      name: "encomendas-sem-referencia-segredos"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "encomendas-sem-referencia"
+    data:
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_SECRET_DB_APP_PASSWORD < /run/kamba/valores/KAMBA_SECRET_DB_APP_PASSWORD || :\nIFS= read -r KAMBA_SECRET_DB_BATCH_PASSWORD < /run/kamba/valores/KAMBA_SECRET_DB_BATCH_PASSWORD || :\nKAMBA_COM_DB_URL=\"postgresql://kamba_app:${KAMBA_SECRET_DB_APP_PASSWORD:?}@postgres:5432/kamba_platform\"\nKAMBA_PUBLICADOR_DB_URL=\"postgresql://kamba_batch:${KAMBA_SECRET_DB_BATCH_PASSWORD:?}@postgres:5432/kamba_platform\"\nKAMBA_COM_DB_URL=\"${KAMBA_COM_DB_URL:?}\"\nKAMBA_COM_OPS_DB_URL=\"${KAMBA_PUBLICADOR_DB_URL:?}\"\nunset KAMBA_PUBLICADOR_DB_URL KAMBA_SECRET_DB_APP_PASSWORD KAMBA_SECRET_DB_BATCH_PASSWORD\n"
+  - apiVersion: "batch/v1"
+    kind: "CronJob"
+    metadata:
+      name: "encomendas-sem-referencia"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "encomendas-sem-referencia"
+      annotations:
+        kamba/imagem: "services/com/Dockerfile"
+    spec:
+      schedule: "*/5 * * * *"
+      timeZone: "Etc/UTC"
+      concurrencyPolicy: "Forbid"
+      startingDeadlineSeconds: 240
+      successfulJobsHistoryLimit: 1
+      failedJobsHistoryLimit: 3
+      jobTemplate:
+        spec:
+          backoffLimit: 0
+          activeDeadlineSeconds: 240
+          template:
+            metadata:
+              labels:
+                app.kubernetes.io/name: "encomendas-sem-referencia"
+                kamba/rede-data: "sim"
+            spec:
+              automountServiceAccountToken: false
+              containers:
+                - name: "encomendas-sem-referencia"
+                  imagePullPolicy: "IfNotPresent"
+                  command:
+                    - "/bin/sh"
+                    - "/run/kamba/lancador.sh"
+                    - "/usr/local/bin/docker-entrypoint.sh"
+                  args:
+                    - "node"
+                    - "services/com/src/orders/varrer_sem_referencia.ts"
+                  env:
+                    - name: "KAMBA_ENV"
+                      value: "staging"
+                    - name: "NODE_ENV"
+                      value: "production"
+                  resources:
+                    limits:
+                      cpu: "1000m"
+                      memory: "512Mi"
+                    requests:
+                      cpu: "100m"
+                      memory: "256Mi"
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                      drop:
+                        - "ALL"
+                    readOnlyRootFilesystem: true
+                    runAsGroup: 1000
+                    runAsNonRoot: true
+                    runAsUser: 1000
+                    seccompProfile:
+                      type: "RuntimeDefault"
+                  volumeMounts:
+                    - mountPath: "/tmp"
+                      name: "memoria-0"
+                    - mountPath: "/run/kamba"
+                      name: "segredos"
+                      readOnly: true
+                    - mountPath: "/run/base-preparada"
+                      name: "base"
+                      readOnly: true
+              dnsPolicy: "None"
+              enableServiceLinks: false
+              restartPolicy: "Never"
+              securityContext:
+                fsGroup: 1000
+                runAsNonRoot: true
+                seccompProfile:
+                  type: "RuntimeDefault"
+              volumes:
+                - emptyDir:
+                    medium: "Memory"
+                    sizeLimit: "64Mi"
+                  name: "memoria-0"
+                - name: "segredos"
+                  projected:
+                    defaultMode: 288
+                    sources:
+                      - configMap:
+                          name: "encomendas-sem-referencia-segredos"
+                      - secret:
+                          items:
+                            - key: "KAMBA_SECRET_DB_APP_PASSWORD"
+                              path: "valores/KAMBA_SECRET_DB_APP_PASSWORD"
+                            - key: "KAMBA_SECRET_DB_BATCH_PASSWORD"
+                              path: "valores/KAMBA_SECRET_DB_BATCH_PASSWORD"
+                          name: "kamba-staging-valores"
+                      - configMap:
+                          name: "lancador"
+                - configMap:
+                    name: "base-preparada"
+                    optional: false
+                  name: "base"
+  - apiVersion: "v1"
+    kind: "ConfigMap"
+    metadata:
       name: "retencao-e-purga-segredos"
       namespace: "kamba-staging"
       labels:

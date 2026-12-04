@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.157"
+versao_dicionario: "1.158"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -11971,6 +11971,20 @@ entradas:
       - "reconciliacao"
     variantes_literais: []
   - seccao: "3.43"
+    conceito: "Causa do cancelamento sem referência"
+    canonico: "causa = 'sem_referencia'"
+    literais:
+      - "causa = 'sem_referencia'"
+    nomes:
+      - "causa"
+      - "sem_referencia"
+    nomes_nota:
+      - "criada"
+      - "motivo"
+      - "reconciliacao"
+      - "ttl"
+    variantes_literais: []
+  - seccao: "3.43"
     conceito: "Número público da encomenda"
     canonico: "numero_publico: base32 de Crockford, oito caracteres, único por (tenant_id, numero_publico)"
     literais:
@@ -12847,6 +12861,10 @@ entradas:
     nomes_nota:
       - "charge.issued"
       - "createOrder"
+      - "PRAZO_SEM_REFERENCIA_MS"
+      - "sem_referencia"
+      - "PROVISORIA_MS"
+      - "reserveStock"
       - "confirmada_at"
       - "ativa"
       - "MINUTOS_PARA_RETOMAR"
@@ -13218,6 +13236,7 @@ entradas:
       - "consumer"
       - "events_consumed"
       - "events_dlq"
+      - "expirada"
       - "filasDe"
       - "evt_subscricoes"
       - "staging"

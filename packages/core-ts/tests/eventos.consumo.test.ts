@@ -193,6 +193,8 @@ describe("a máquina de estados do §6.1", () => {
     assert.equal(ESTADO_PRETENDIDO["payment.manual_confirmed"], "paga");
     // KAM-279: a referência é a causa do `aguarda_pagamento` no COM.
     assert.equal(ESTADO_PRETENDIDO["payment.reference_issued"], "aguarda_pagamento");
+    // KAM-289: a cobrança expirada é a causa da `expirada` no COM.
+    assert.equal(ESTADO_PRETENDIDO["payment.expired"], "expirada");
     assert.equal(ESTADO_PRETENDIDO["order.created"], undefined);
   });
 });
@@ -603,9 +605,10 @@ describe("processar(): a política das seis tentativas", () => {
 });
 
 describe("o estado incompatível do KAM-055, esvaziado pelo KAM-050", () => {
-  it("as listas existem para os três eventos que transitam, e estão vazias", () => {
+  it("as listas existem para os quatro eventos que transitam, e estão vazias", () => {
     assert.deepEqual(Object.keys(ESTADOS_INCOMPATIVEIS).sort(), [
       "payment.confirmed",
+      "payment.expired",
       "payment.manual_confirmed",
       "payment.reference_issued",
     ]);
@@ -657,6 +660,7 @@ describe("os estados de excepção do KAM-050", () => {
     ];
     assert.deepEqual(Object.keys(ESTADOS_DE_EXCEPCAO).sort(), [
       "payment.confirmed",
+      "payment.expired",
       "payment.manual_confirmed",
       "payment.reference_issued",
     ]);
@@ -698,6 +702,17 @@ describe("os estados de excepção do KAM-050", () => {
       );
     }
     assert.ok(podeTransitar("criada", "aguarda_pagamento"));
+  });
+
+  it("a expiração só transita a partir de aguarda_pagamento; a criada adia (KAM-289)", () => {
+    // Escrito à mão. A `criada` não é de excepção e não tem a aresta: o consumo
+    // adia até à DLQ, ao lado da referência que lá está.
+    for (const estado of ESTADOS_DA_ENCOMENDA) {
+      const esperado = estado !== "criada" && estado !== "aguarda_pagamento";
+      assert.equal(estadoDeExcepcao("payment.expired", estado), esperado, estado);
+    }
+    assert.ok(podeTransitar("aguarda_pagamento", "expirada"));
+    assert.ok(!podeTransitar("criada", "expirada"));
   });
 
   it("um estado desconhecido lança", () => {

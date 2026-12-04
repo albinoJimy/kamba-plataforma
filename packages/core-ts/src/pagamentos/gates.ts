@@ -50,8 +50,8 @@ export const ESTADOS_QUE_ACEITAM = [
  * Fica à parte e não dentro de `ESTADOS_QUE_ACEITAM` porque não é o mesmo
  * facto: o §7.1 desenha `expirada --> paga: pagamento tardio autenticado`, e o
  * §6.6 do documento 03 põe condições que **este módulo não conhece** — se a
- * reserva se consegue refazer. Quem decide é o COM; aqui o veredicto diz
- * `tardio` e passa a decisão em vez de a tomar.
+ * reserva se consegue refazer. O *ledger* confirma (o dinheiro é real), e o
+ * que fazer à encomenda decide-o o COM ao ler o `payment.confirmed` (KAM-289).
  */
 export const ESTADO_TARDIO = "expirada" as const;
 
@@ -107,7 +107,7 @@ export type DestinoDoEvento = {
 export type VeredictoDosGates =
   /** G2–G7 todos cumpridos: confirma. */
   | { readonly tipo: "confirmado" }
-  /** G6 em `expirada`: autenticado, mas a decisão é do COM (`03` §6.6). */
+  /** G6 em `expirada`: autenticado; confirma, e o COM aplica o `03` §6.6. */
   | { readonly tipo: "tardio" }
   /** G7: já registado. 200 sem efeito, recibo `duplicado`. */
   | { readonly tipo: "duplicado" }
@@ -300,9 +300,18 @@ export function escritasDoVeredicto(
         { tipo: "pagamento_confirmado", decisao: "aceite" },
       ];
     case "tardio":
-      // F-07: o facto fica registado; a decisão é do COM (`03` §6.6), que
-      // chama a porta outra vez com `pagamento_confirmado` se re-reservar.
-      return [{ tipo: "pagamento_recebido", decisao: "informativo" }];
+      // F-07 do `04`: o recebido **e** a confirmação, que a `next_state` aceita
+      // de `expirada` (`0032`). A primeira versão escrevia só o facto e dizia
+      // que o COM chamaria a porta outra vez; ninguém a chamava, e a fila do
+      // facilitador limpava-se a seguir — o pagamento ficava só no registo
+      // (achado do KAM-277). Decisão 3A do fundador (KAM-289, 2026-12-03): o
+      // `payment.confirmed` sai, e o COM aplica o `03` §6.6 — re-reserva ou
+      // paga com excepção sobre a `expirada`, excepção e reembolso sobre a
+      // `cancelada`.
+      return [
+        { tipo: "pagamento_recebido", decisao: "informativo" },
+        { tipo: "pagamento_confirmado", decisao: "aceite" },
+      ];
     case "divergente":
       // **A decisão só se escreve de onde o §7.1 a desenha.**
       //

@@ -338,19 +338,22 @@ describe("gates do worker: as divergências", () => {
 });
 
 describe("gates do worker: o pagamento tardio", () => {
-  it("test_uma_cobranca_expirada_da_tardio_e_nao_confirmado", () => {
+  it("test_uma_cobranca_expirada_da_tardio_e_confirma", () => {
     // O §7.1 desenha `expirada --> paga: pagamento tardio autenticado`, e o
     // §6.6 do documento 03 põe condições que **este módulo não conhece** — se a
-    // reserva se consegue refazer. O veredicto diz `tardio` e passa a decisão
-    // ao COM em vez de a tomar.
+    // reserva se consegue refazer. O veredicto diz `tardio`.
     const veredicto = avaliarGates(
       entrada({ cobranca: { ...COBRANCA, estado: "expirada" } }),
     );
     assert.deepEqual(veredicto, { tipo: "tardio" });
-    // E escreve **só o facto**: a confirmação vem depois, se o COM a mandar.
+    // KAM-289 (3A): o facto **e** a confirmação, como o F-07 do `04`. Só com o
+    // facto, o pagamento ficava no registo e a fila limpava-se a seguir.
     assert.deepEqual(
-      escritasDoVeredicto(veredicto).map((e) => e.tipo),
-      ["pagamento_recebido"],
+      escritasDoVeredicto(veredicto).map((e) => [e.tipo, e.decisao]),
+      [
+        ["pagamento_recebido", "informativo"],
+        ["pagamento_confirmado", "aceite"],
+      ],
     );
     assert.equal(reciboDoVeredicto(veredicto), "processado");
   });
@@ -428,7 +431,7 @@ describe("gates do worker: nenhum veredicto escreve paga directamente", () => {
     }
   });
 
-  it("test_so_o_veredicto_confirmado_produz_pagamento_confirmado", () => {
+  it("test_so_o_confirmado_e_o_tardio_produzem_pagamento_confirmado", () => {
     const todos = [
       ["confirmado", avaliarGates(entrada())],
       ["duplicado", avaliarGates(entrada({ jaRegistado: true }))],
@@ -443,7 +446,7 @@ describe("gates do worker: nenhum veredicto escreve paga directamente", () => {
       );
       assert.equal(
         confirma,
-        nome === "confirmado",
+        nome === "confirmado" || nome === "tardio",
         `o veredicto ${nome} ${confirma ? "confirma" : "nao confirma"} e devia ser o contrario`,
       );
     }

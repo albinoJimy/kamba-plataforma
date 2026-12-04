@@ -1,6 +1,14 @@
 /**
  * A expiração das reservas, com a consulta final ao PAY (KAM-045).
  *
+ * **Desde o KAM-289 ninguém o deve ligar à compra.** O varrimento liberta uma
+ * reserva sem passar a encomenda a `expirada` — que é a paragem a meio que o
+ * critério 2 do KAM-289 proíbe —, e liberta a provisória sem consultar ninguém.
+ * A expiração da compra passou a ser do serviço de pagamentos (que reconcilia e
+ * escreve `cobranca_expirada`) e do consumidor do COM (que, numa transacção,
+ * liberta e expira a encomenda); a encomenda sem referência cancela-se por prazo
+ * (`../orders/sem_referencia.ts`). Fica como biblioteca, por agendar.
+ *
  * ```text
  * varrer   lê as vencidas (FOR UPDATE SKIP LOCKED), consulta o PAY, decide
  * decidir  função PURA: o que fazer com uma reserva vencida e um estado do PAY

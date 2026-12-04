@@ -125,9 +125,11 @@ class ComConsumidorDePagamentos(ComPublicador):
         # **Antes** do processo: ele recusa arrancar sem a subscricao dele.
         cls.addClassCleanup(cls._apagar_subscricao)
         cursor = cls._admin.cursor()
-        # Os tres tipos que o consumidor exige desde o KAM-279: os dois que pagam
-        # e a referencia emitida (1A do KAM-277).
-        for tipo in ("payment.confirmed", "payment.manual_confirmed", "payment.reference_issued"):
+        # Os quatro tipos que o consumidor exige: os dois que pagam, a referencia
+        # emitida (KAM-279, 1A do KAM-277) e a cobranca expirada (KAM-289).
+        for tipo in (
+            "payment.confirmed", "payment.manual_confirmed", "payment.reference_issued", "payment.expired",
+        ):
             cursor.execute(
                 "INSERT INTO platform.evt_subscricoes "
                 "(consumer, tipo, versao_max, finalidade, activo, exige_ordem) "

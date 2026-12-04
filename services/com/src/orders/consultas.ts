@@ -467,6 +467,40 @@ export const SQL_PRAZOS_DO_DONO_VENCIDOS = `
 `;
 
 /**
+ * As encomendas `criada` **sem cobrança** há mais do prazo (KAM-289, 2A), de
+ * todos os tenants, como `kamba_batch` (que lê a `payment_charges`, `0029`).
+ *
+ * O prazo conta do `criado_at` (24 h + 15 min, que quem chama subtrai) e não do
+ * `atualizado_at`: nenhuma escrita sobre uma encomenda `criada` sem cobrança
+ * deve adiar o fim dela. Fica de fora a que espera pelo dono, que tem o prazo
+ * dela (`SQL_PRAZOS_DO_DONO_VENCIDOS`). O `NOT EXISTS` só poupa trabalho: quem
+ * decide é a releitura, com a tranca, na transacção que cancela.
+ */
+export const SQL_ENCOMENDAS_SEM_REFERENCIA = `
+  SELECT o.id, o.tenant_id, o.version, o.criado_at
+    FROM platform.orders_mirror o
+   WHERE o.estado = 'criada' AND o.confirmacao_dono = 'nao_aplicavel'
+     AND o.deleted_at IS NULL AND o.criado_at <= $1::timestamptz
+     AND NOT EXISTS (
+       SELECT 1 FROM platform.payment_charges c WHERE c.order_id = o.id
+     )
+   ORDER BY o.criado_at, o.id
+   LIMIT $2
+`;
+
+/**
+ * Há alguma cobrança desta encomenda, em qualquer estado? Lida **depois** da
+ * tranca da encomenda, na transacção que a cancela (KAM-289): é a metade do COM
+ * da barreira com o `INSERT` da cobrança do serviço de pagamentos.
+ */
+export const SQL_COBRANCA_DA_ENCOMENDA_EXISTE = `
+  SELECT id
+    FROM platform.payment_charges
+   WHERE tenant_id = $1 AND order_id = $2
+   LIMIT 1
+`;
+
+/**
  * A encomenda de uma `intent_key`. É a releitura que fecha a corrida perdida.
  *
  * **Existe por causa de um achado da revisão adversarial**, e vale escrever a
