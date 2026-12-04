@@ -1,8 +1,8 @@
-"""O papel e a base do Chatwoot em `staging` (KAM-273). Corre como admin.
+"""O papel e a base do Chatwoot em `staging` (KAM-273) e em `prod` (KAM-293). Corre como admin.
 
     python db/papel_do_chatwoot.py
 
-O `docker-compose.staging.yml` da ao Chatwoot um `CHATWOOT_DB_USER` proprio, e
+Os dois compose (`staging` e `prod`) dao ao Chatwoot um `CHATWOOT_DB_USER` proprio, e
 nada o criava: o `initdb` cria a base `kamba_chatwoot` vazia e mais nada, e o
 `db:chatwoot_prepare` nao entrava. O que este passo garante:
 
@@ -13,7 +13,9 @@ nada o criava: o `initdb` cria a base `kamba_chatwoot` vazia e mais nada, e o
                 `pg_stat_statements` nao sao *trusted*, e o papel nao as cria;
                 com elas ja criadas, o `enable_extension` dele nao pede privilegio
 
-**So em `staging`.** Quem o chama e o `db/preparar_staging.py`.
+**Quem o chama:** em `staging`, o `db/preparar_staging.py`; em `prod`, o
+`db/preparar_prod.py`, que o *deploy* corre antes do `up` (decisao do fundador de
+2026-12-03, D1-A do KAM-293).
 
 **Recusa o que nao e do Chatwoot**, antes de escrever: os dois nomes tem de o dizer
 (`chatwoot`), e uma base que ja exista tem de ser do admin ou do papel, sem

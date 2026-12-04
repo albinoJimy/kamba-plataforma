@@ -86,6 +86,23 @@ class Copia:
             )
         self.escrever(ficheiro, resultado)
 
+    def trocar_no_servico(self, ficheiro: str, servico: str, padrao: str, novo: str) -> None:
+        """Troca `padrao` so dentro do bloco de `servico` (KAM-293). Exige que bata uma vez.
+
+        O «primeiro do ficheiro» deixa de ser o do servico quando outro ganha a
+        mesma linha mais acima: foi o que o `gwy` fez ao `entrypoint:` do lancador.
+        """
+        texto = self.ler(ficheiro)
+        bloco = re.search(rf"^  {re.escape(servico)}:\n(?:(?!  \S).*\n|\n)*", texto, flags=re.MULTILINE)
+        if bloco is None:
+            raise NaoSeAplica(f"{ficheiro}: nao ha servico `{servico}`")
+        mudado, encontradas = re.subn(
+            padrao, novo.replace("\\", "\\\\"), bloco[0], flags=re.MULTILINE
+        )
+        if encontradas != 1:
+            raise NaoSeAplica(f"{ficheiro}: /{padrao}/ bateu {encontradas} vez(es) em `{servico}`, e esperava-se 1")
+        self.escrever(ficheiro, texto[: bloco.start()] + mudado + texto[bloco.end() :])
+
     def acrescentar(self, ficheiro: str, texto: str) -> None:
         self.escrever(ficheiro, self.ler(ficheiro).rstrip("\n") + "\n" + texto)
 
@@ -398,16 +415,19 @@ def _casos_dos_consumidores() -> tuple[Caso, ...]:
             "consumidor-com-entrypoint",
             frozenset({"consumidor-mal-ligado"}),
             "o servico do `entrada.ts` troca o `entrypoint:` do lancador por outra coisa",
-            # O primeiro `entrypoint:` do lancador no ficheiro e o do `entrada.ts`
-            # (KAM-260): e o unico `entrypoint:` que um consumidor pode ter.
-            lambda c: c.trocar(lint.PROD, LANCADOR_DO_NODE, '    entrypoint: ["true"]'),
+            # O `entrypoint:` do lancador do `entrada.ts` (KAM-260), no bloco dele: e o
+            # unico `entrypoint:` que um consumidor pode ter. Ate ao KAM-293 era o
+            # primeiro do ficheiro; o `gwy` passou a ter um mais acima.
+            lambda c: c.trocar_no_servico(
+                lint.PROD, "worker-canal-entrada", LANCADOR_DO_NODE, '    entrypoint: ["true"]'
+            ),
         ),
         Caso(
             "consumidor-com-lancador-e-comando",
             frozenset({"consumidor-mal-ligado"}),
             "o `entrypoint:` do lancador ganha um comando a seguir, que corre em vez do `command:`",
-            lambda c: c.trocar(
-                lint.PROD, LANCADOR_DO_NODE,
+            lambda c: c.trocar_no_servico(
+                lint.PROD, "worker-canal-entrada", LANCADOR_DO_NODE,
                 '    entrypoint: ["/bin/sh", "/run/kamba/lancador.sh", "true"]',
             ),
         ),

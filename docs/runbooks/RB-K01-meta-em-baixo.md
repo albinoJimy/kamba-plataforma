@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K01** |
-| Versão | 1.1 |
+| Versão | 1.2 |
 | Cenário | A Cloud API da Meta não aceita envios, ou deixámos de receber *webhooks* |
 | Severidade | **P1** |
 | Alertas que o activam | `ingress_parado` (P1) e `alvo_em_baixo` (P1), em [`../../infra/compose/prometheus/regras/kamba.yml`](../../infra/compose/prometheus/regras/kamba.yml). **Por escrever:** a metade «sonda falha 2×» do §9.2, que exige a sonda externa (D1/KAM-105) |
@@ -21,14 +21,12 @@
 
 Quatro factos medidos que mudam o que este runbook consegue fazer hoje:
 
-1. **O GWY, tal como está escrito no compose, não arranca.** O
-   `services/gwy/src/server.ts` exige `KAMBA_QUEUE_URL` e `KAMBA_AMBIENTE`
-   (`exigir(...)`, linhas 75–76 e 99–107) e os segredos `meta_app_secret` e
-   `meta_verify_token`; **nenhum** dos três compose define as duas variáveis, e o
-   bloco `environment` do `gwy` de produção só tem `PORT`, o ambiente Node e o
-   *proxy* de saída. Numa pilha levantada assim, o `ingress_parado` dispara e a
-   causa é nossa. Está registado como achado fora de âmbito (ver
-   [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) §5).
+1. **O GWY arranca nos três compose.** O `services/gwy/src/server.ts` exige
+   `KAMBA_QUEUE_URL` e `KAMBA_AMBIENTE` e os segredos `meta_app_secret` e
+   `meta_verify_token`, que nenhum compose dava quando este runbook se escreveu
+   ([`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) §5). O de `dev` dá-os, o de
+   `staging` desde o KAM-273, e o de `prod` desde o KAM-293, pelo ficheiro de
+   segredos do KAM-260. Um `ingress_parado` com o GWY de pé já não é este defeito.
 2. **Nada envia para a Meta.** O cliente da Graph API (`ClienteDaGraph`,
    `packages/core-ts/src/outbound/`) existe e nenhum serviço o instancia; o
    nenhum dos quatro processos que o compose corre desde o KAM-187 envia. O ramo «envio» deste
@@ -236,3 +234,4 @@ correr** — em `prod` hoje não há: em `prod` o `entrada.ts` não arranca — 
 |---|---|---|---|
 | 1.0 | Novembro 2026 | O *stub* do KAM-080 passa a runbook no modelo comum (**KAM-083**): encaminhamento do `alvo_em_baixo` por `job`, diagnóstico «nós contra a Meta» com comandos marcados, mitigação por ramo, critério de recuperação, e o texto à PME por aprovar. O §0 regista que o GWY do compose não arranca tal como está escrito | KAM-083 |
 | 1.1 | Novembro 2026 | **KAM-187**, integrado depois deste: a falta de consumidor da `wa-inbound` deixa de ser atribuída ao KAM-187, que pôs os quatro processos do `worker-canal` no compose; em `prod` continua, porque o `entrada.ts` não arranca (`../identidade.md` §8, linha 2) | Equipa KAMBÁ |
+| 1.2 | Dezembro 2026 | **KAM-293:** o facto 1 do §0 deixa de dizer que o GWY não arranca: os três compose dão-lhe o que o arranque exige (o de `prod` pelo ficheiro de segredos do KAM-260). | Equipa KAMBÁ |
