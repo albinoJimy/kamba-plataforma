@@ -11,6 +11,11 @@
 #   armazenamento (dado no comando) e o *commit* que se aplica.
 # `gerados`: segredos que o nó gera e que nenhum serviço lê, só um passo da base. O *token* do *webhook* da conta
 #   ProxyPay (KAM-278) lê-o o `db/loja_staging.py conta-proxypay`, e quem configura o portal lê-o no nó.
+# `cifrados` (KAM-296): segredos que entram **cifrados com a KEK da loja**, e não em claro. O fundador dá o valor em
+#   claro ao nó, pelo ambiente do `segredos` (a variável `de`, pela porta do Doppler), e o guião cifra-o dentro do
+#   serviço que o lê (`no`, na `pasta` de onde ele resolve o `@kamba/core-ts`), com a KEK dele, para o `tenant` da
+#   loja (`db/loja_staging.py`). No Secret fica só o criptograma; vazio até o valor ser dado, e uma segunda corrida
+#   não o muda. O *token* do canal da loja de `staging` é o único.
 #
 # KAM-278: a `KAMBA_PAY_CONFORMIDADE` fica vazia até a suite de conformidade correr verde na *sandbox*; então
 # passa a `proxypay_rps`, num PR. A chave da *sandbox* é de terceiros: o fundador dá-a ao `segredos`.
@@ -34,6 +39,12 @@ terceiros:
   - KAMBA_SECRET_PROXYPAY_API_KEY
 gerados:
   - KAMBA_LOJA_PROXYPAY_WEBHOOK
+cifrados:
+  KAMBA_SECRET_META_CLIENT_TOKEN__STAGING:
+    de: LOJA_TOKEN_DO_CANAL
+    no: worker-canal-consumidor
+    pasta: /app/services/worker-canal
+    tenant: 00000000-0000-4000-8000-000000276001
 do_no:
   CHATWOOT_FRONTEND_URL: entrada
   KAMBA_STORAGE_DESTINO_COUNTRY: pais
