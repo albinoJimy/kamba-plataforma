@@ -1,6 +1,6 @@
 """A loja de staging (KAM-276): as duas travas, a credencial, os valores e a base.
 
-As travas e a credencial correm contra um cluster falso, que regista o que lhe pedem:
+As travas e a recusa da credencial (KAM-296) correm contra um cluster falso, que regista o que lhe pedem:
 nenhuma base, nenhum Docker. A base corre como a da semente de dev, numa transaccao
 do administrador que nunca confirma, com os papeis por `SET LOCAL ROLE`.
 
@@ -40,8 +40,6 @@ from k3s_staging import aplicar, fonte  # noqa: E402
 KID = "kid-da-loja-staging"
 NUMERO = "120000000276001"
 CONTA_META = "100000000276001"
-EM_CLARO = "dado-da-meta-que-nunca-sai-276"
-CRIPTOGRAMA = "criptograma-de-ensaio-276"
 
 SERVICOS = fonte.ler(RAIZ)
 IMAGEM = "registo.exemplo/kamba/x@sha256:" + "a" * 64
@@ -126,7 +124,7 @@ class Ensaio(unittest.TestCase):
         caminho.write_text("".join(f"{k}={v}\n" for k, v in valores(**mudancas).items()), encoding="utf-8")
         return caminho
 
-    def correr(self, *comando: str, env: Path | None = None, entrada: str = "", espera: int = 600) -> tuple[int, str, str]:
+    def correr(self, *comando: str, env: Path | None = None, espera: int = 600) -> tuple[int, str, str]:
         saida, erro = io.StringIO(), io.StringIO()
         argv = [
             "--kubeconfig", str(self.kubeconfig), "--contexto", "ensaio", "--imagens", str(self.imagens),
@@ -134,7 +132,7 @@ class Ensaio(unittest.TestCase):
             "--env-file", str(env or self.env_file()), *comando,
         ]
         with contextlib.redirect_stdout(saida), contextlib.redirect_stderr(erro):
-            codigo = loja.main(argv, cluster_de=lambda *_: self.cluster, entrada=io.StringIO(entrada))
+            codigo = loja.main(argv, cluster_de=lambda *_: self.cluster)
         return codigo, saida.getvalue(), erro.getvalue()
 
     def trabalhos(self) -> list[dict]:
@@ -398,72 +396,43 @@ class TestContaProxyPay(Ensaio):
 
 
 class TestCredencial(Ensaio):
-    """O *token* entra pela entrada, so no Secret transitorio do passo, e sai cifrado."""
+    """KAM-296: o *token* do canal entra cifrado pelo `segredos` no no; a `credencial` so o diz."""
 
-    def setUp(self) -> None:
-        super().setUp()
-        self.cluster = Falso(registo=json.dumps({"criptograma": CRIPTOGRAMA, "origem": "dado"}))
-
-    def test_o_token_nao_fica_na_saida_nem_no_trabalho_nem_no_ficheiro(self) -> None:
-        env = self.env_file()
-        codigo, saida, erro = self.correr("credencial", "--token-stdin", env=env, entrada=EM_CLARO + "\n")
-        self.assertEqual(codigo, 0, erro)
-        self.assertNotIn(EM_CLARO, saida + erro)
-        self.assertNotIn(CRIPTOGRAMA, saida + erro)
-        self.assertEqual(json.loads(saida)["credencial"], "dado")
-        (job,) = self.trabalhos()
-        self.assertNotIn(EM_CLARO, json.dumps(job))
-        (segredo,) = [o for o in self.cluster.aplicados if o["kind"] == "Secret"]
-        linhas = base64.b64decode(segredo["data"]["segredos.env"]).decode().splitlines()
-        # Pelo nome que o codigo do passo le, e por nenhum outro.
-        self.assertEqual([x.split("=", 1)[0] for x in linhas if EM_CLARO in x], [loja.VARIAVEL_DO_TOKEN])
-        # O Secret do passo sai no fim, com o token dentro.
-        self.assertIn(("delete", "secret", segredo["metadata"]["name"], "--ignore-not-found"), self.cluster.pedidos)
-        texto = env.read_text(encoding="utf-8")
-        self.assertNotIn(EM_CLARO, texto)
-        self.assertTrue(texto.endswith(f"{loja.VARIAVEL_DO_CANAL}={CRIPTOGRAMA}\n"))
-        # O passo corre na imagem do consumidor, com a KEK dele.
-        argumentos = job["spec"]["template"]["spec"]["containers"][0]["args"]
-        self.assertIn(loja.CIFRAR, argumentos)
-        self.assertIn("KAMBA_SECRET_KEK_TOKEN_CLIENTE", base64.b64decode(segredo["data"]["segredos.env"]).decode())
-
-    def test_sem_token_um_criptograma_que_abre_fica(self) -> None:
-        self.cluster = Falso(registo=json.dumps({"criptograma": None, "origem": "ja_abria"}))
-        env = self.env_file()
+    def test_a_credencial_recusa_sem_ler_a_kek_nem_escrever_o_env_file(self) -> None:
+        env = self.env_file(KAMBA_SECRET_KEK_TOKEN_CLIENTE="stg1:" + base64.b64encode(b"k" * 32).decode())
         antes = env.read_bytes()
-        codigo, saida, _ = self.correr("credencial", "--token-de-ensaio", env=env)
-        self.assertEqual((codigo, json.loads(saida)["credencial"]), (0, "ja_abria"))
-        self.assertEqual(env.read_bytes(), antes)
+        entrada = mock.Mock(read=mock.Mock(side_effect=AssertionError("leu a entrada")))
+        lidos = mock.Mock(side_effect=AssertionError("leu os valores desta maquina"))
+        for extra in ((), ("--token-stdin",), ("--token-de-ensaio",)):
+            with self.subTest(extra=extra), mock.patch.object(aplicar, "ler_valores", lidos),                     mock.patch.object(sys, "stdin", entrada):
+                codigo, saida, erro = self.correr("credencial", *extra, env=env)
+                self.assertEqual((codigo, saida), (2, ""))
+                self.assertIn("segredos", erro)
+                self.assertIn(loja.VARIAVEL_DO_CANAL, erro)
+                self.assertEqual(self.cluster.pedidos, [])
+                self.assertEqual(env.read_bytes(), antes)
+        # O controlo: o mesmo `ler_valores` falso morde um comando que le os valores.
+        with mock.patch.object(aplicar, "ler_valores", lidos), self.assertRaises(AssertionError):
+            self.correr("contar", env=env)
 
-    def test_o_ruido_e_pedido_por_extenso(self) -> None:
-        """Sem `--token-de-ensaio`, nada de ruido que o `verificar` daria como aberto (achado 8)."""
-        for extra, entrada in (((), ""), (("--token-stdin", "--token-de-ensaio"), EM_CLARO)):
-            with self.subTest(extra=extra):
-                self.cluster = Falso(registo=json.dumps({"criptograma": "x", "origem": "ensaio"}))
-                codigo, _, erro = self.correr("credencial", *extra, entrada=entrada)
-                self.assertEqual((codigo, "--token-de-ensaio" in erro), (2, True))
-                self.assertEqual(self.trabalhos(), [])
-        self.cluster = Falso(registo=json.dumps({"criptograma": "x", "origem": "ensaio"}))
-        codigo, saida, _ = self.correr("credencial", "--token-de-ensaio")
-        self.assertEqual((codigo, json.loads(saida)["da_meta"]), (0, False))
+    def test_o_caminho_de_antes_saiu(self) -> None:
+        for nome in ("CIFRAR", "VARIAVEL_DO_TOKEN", "guardar_criptograma", "ler_token"):
+            self.assertFalse(hasattr(loja, nome), nome)
+        for nome in ("credencial", "no_consumidor"):
+            self.assertFalse(hasattr(loja.Loja, nome), nome)
 
-    def test_um_passo_que_falha_nao_repete_o_token(self) -> None:
-        self.cluster = Falso(registo=f"Error: falhou com {EM_CLARO} no meio", falha=True)
-        codigo, saida, erro = self.correr("credencial", "--token-stdin", entrada=EM_CLARO)
-        self.assertEqual(codigo, 1)
-        self.assertNotIn(EM_CLARO, saida + erro)
-        self.assertIn("***", erro)
-
-    def test_entrada_vazia_recusa_antes_do_trabalho(self) -> None:
-        codigo, _, erro = self.correr("credencial", "--token-stdin", entrada="\n")
-        self.assertEqual((codigo, "token" in erro), (2, True))
-        self.assertEqual(self.trabalhos(), [])
-
-    def test_o_codigo_do_passo_le_o_token_pelo_nome_e_nao_o_imprime(self) -> None:
-        self.assertIn(f"process.env.{loja.VARIAVEL_DO_TOKEN}", loja.CIFRAR)
-        self.assertEqual(loja.CIFRAR.count("process.stdout.write"), 1)
-        self.assertIn("process.stdout.write(JSON.stringify(r))", loja.CIFRAR)
-        self.assertNotIn("dado }", loja.CIFRAR)
+    def test_o_segredos_cifra_para_o_tenant_desta_loja_no_consumidor(self) -> None:
+        """A configuracao do no e esta loja dizem o mesmo: outro tenant dava um criptograma que nao abre."""
+        configuracao = aplicar.valores_mod.Configuracao(RAIZ)
+        como = configuracao.cifrados[loja.VARIAVEL_DO_CANAL]
+        self.assertEqual(
+            (como["tenant"], como["no"], como["pasta"]), (loja.TENANT, loja.CONSUMIDOR, loja.PASTA_DO_CONSUMIDOR))
+        base = aplicar.valores_mod.Classificacao(RAIZ, SERVICOS, configuracao).base
+        self.assertEqual(base[loja.VARIAVEL_DO_CANAL], ("cifrado", loja.CONSUMIDOR))
+        # E o consumidor le-o do Secret do no, onde o `segredos` o escreve.
+        _, chaves = aplicar.valores_mod.molde(SERVICOS[loja.CONSUMIDOR], aplicar.valores_mod.Classificacao(
+            RAIZ, SERVICOS, configuracao))
+        self.assertIn(loja.VARIAVEL_DO_CANAL, chaves)
 
     def test_verificar_abre_no_consumidor_e_o_outro_tenant_nao(self) -> None:
         self.cluster = Falso(registo=json.dumps(loja.ABRIU))

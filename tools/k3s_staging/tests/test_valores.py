@@ -45,7 +45,32 @@ KUBECTL_FALSO = textwrap.dedent('''
         print(json.dumps(objecto) if objecto else "", end="")
     elif "ingress" in args:
         print(dados.get("entrada", "exemplo.invalid"), end="")
+    elif "exec" in args:
+        # O consumidor falso (KAM-296): o criptograma leva o resumo do valor, e abre se o resumo bater.
+        import base64, hashlib
+        pedido = json.loads(sys.stdin.read())
+        dados.setdefault("execs", []).append(args)
+        guardar()
+        modo = os.environ.get("KAMBA_CIFRA", "")
+        if modo == "erro":
+            print(json.dumps({"erro": "TokenCifradoInvalidoError"}))
+            sys.exit(1)
+        if modo == "lixo":
+            print("Error from server: " + pedido["token"])
+            sys.exit(1)
+        resumo = hashlib.sha256(pedido["token"].encode()).hexdigest()[:16]
+        actual = pedido["actual"]
+        if actual and base64.b64decode(actual).decode().startswith(resumo):
+            print(json.dumps({"criptograma": actual, "origem": "mantido"}))
+        else:
+            feito = base64.b64encode((resumo + os.urandom(12).hex()).encode()).decode()
+            print(json.dumps({"criptograma": feito, "origem": "cifrado"}))
 ''')
+
+#: O cifrado da configuracao (KAM-296) e o valor em claro de ensaio, que nunca pode aparecer.
+CANAL = "KAMBA_SECRET_" + "META_CLIENT_TOKEN__STAGING"
+COMO = valores.Configuracao(RAIZ).cifrados[CANAL]
+EM_CLARO = "ensaio-dado-do-fundador-296"
 
 
 class Guiao(unittest.TestCase):
@@ -96,7 +121,8 @@ class TestGuiao(Guiao):
         terceiros = sorted(n for n, (t, _) in CLASSIFICACAO.base.items() if t == "terceiro")
         self.assertIn("KAMBA_SECRET_META_APP_SECRET", terceiros)
         r = self.correr()
-        self.assertIn(", ".join(terceiros), r.stdout)
+        (linha,) = [x for x in r.stdout.splitlines() if "por preencher: " in x]
+        self.assertLessEqual(set(terceiros), set(linha.split(": ", 2)[2].split(", ")))
         self.assertEqual({n: self.segredo()[n] for n in terceiros}, dict.fromkeys(terceiros, ""))
         self.correr(**{terceiros[0]: "dada-pelo-cofre"})
         self.assertEqual(self.segredo()[terceiros[0]], "dada-pelo-cofre")
@@ -181,6 +207,122 @@ class TestGuiao(Guiao):
 
         texto = valores.guiao(CLASSIFICACAO, "staging", {}, ["k"])
         ast.parse(texto, feature_version=(3, 8))
+
+
+class TestCifrado(Guiao):
+    """KAM-296: o token do canal, dado em claro ao ambiente do no, so entra no Secret cifrado."""
+
+    def correr_com(self, valor: str | None = EM_CLARO, **mais: str) -> subprocess.CompletedProcess[str]:
+        return self.correr(**({COMO["de"]: valor} if valor is not None else {}), **mais)
+
+    def execs(self) -> list[list[str]]:
+        return json.loads(self.estado.read_text()).get("execs", [])
+
+    def versao(self) -> str:
+        return json.loads(self.estado.read_text())["objectos"]["ConfigMap/kamba-staging-valores-nomes"]["data"]["versao"]
+
+    def test_e_um_cifrado_e_o_consumidor_o_le_do_secret(self):
+        self.assertEqual(CLASSIFICACAO.base[CANAL], ("cifrado", "worker-canal-consumidor"))
+        _, chaves = valores.molde(SERVICOS["worker-canal-consumidor"], CLASSIFICACAO)
+        self.assertIn(CANAL, chaves)
+        # Nem o nome do valor em claro vai ao Secret, nem o cifrado e um terceiro (que entrava em claro).
+        self.assertNotIn(COMO["de"], CLASSIFICACAO.base)
+        self.assertNotIn(CANAL, valores.Configuracao(RAIZ).terceiros)
+
+    def test_sem_o_valor_dado_fica_vazio_e_por_preencher(self):
+        r = self.correr_com(None)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.segredo()[CANAL], "")
+        self.assertIn(CANAL, r.stdout.split("por preencher: ", 1)[1])
+        self.assertEqual(self.execs(), [], "sem valor, nada se pede ao consumidor")
+
+    def test_o_valor_dado_entra_so_cifrado_e_nao_se_imprime(self):
+        r = self.correr_com()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        segredo = self.segredo()
+        self.assertTrue(segredo[CANAL])
+        self.assertNotIn(EM_CLARO, json.dumps(segredo))
+        self.assertNotIn(COMO["de"], segredo)
+        self.assertNotIn(EM_CLARO, r.stdout + r.stderr)
+        self.assertNotIn(segredo[CANAL], r.stdout + r.stderr)
+        self.assertIn(f"cifrados: {CANAL} cifrado", r.stdout)
+        self.assertNotIn(CANAL, r.stdout.split("por preencher: ", 1)[1])
+        # Cifra-se no consumidor, pelo lancador (que lhe da a KEK), para o tenant da loja; o valor
+        # em claro vai pela entrada do `exec`, nunca num argumento.
+        (pedido,) = self.execs()
+        self.assertEqual(pedido[pedido.index("exec"):pedido.index("exec") + 6],
+                         ["exec", "-i", "deployment/worker-canal-consumidor", "-c", "worker-canal-consumidor", "--"])
+        self.assertEqual(pedido[pedido.index("--") + 1:pedido.index("--") + 3], list(fonte.LANCADOR))
+        self.assertEqual(pedido[-3:], [valores.CIFRAR, COMO["pasta"], COMO["tenant"]])
+        self.assertNotIn(EM_CLARO, " ".join(pedido))
+
+    def test_a_segunda_corrida_nao_o_apaga_nem_o_regenera(self):
+        self.correr_com()
+        antes, versao = self.segredo(), self.versao()
+        for valor in (EM_CLARO, None):
+            with self.subTest(dado=valor is not None):
+                r = self.correr_com(valor)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(self.segredo(), antes)
+                self.assertEqual(self.versao(), versao, "sem mudanca, os Pods nao reiniciam")
+        self.assertIn(f"cifrados: {CANAL} mantido", self.correr_com().stdout)
+        # O controlo: um valor novo cifra-se outra vez e sobe a versao.
+        self.correr_com(EM_CLARO + "-novo")
+        self.assertNotEqual(self.segredo()[CANAL], antes[CANAL])
+        self.assertEqual(self.versao(), str(int(versao) + 1))
+
+    def test_o_que_nao_se_cifra_nao_fica_nem_em_claro_e_sai_com_1(self):
+        self.correr_com()
+        antes = self.segredo()
+        for modo, motivo in (("erro", "TokenCifradoInvalidoError"), ("lixo", "codigo 1")):
+            with self.subTest(modo):
+                r = self.correr_com(EM_CLARO + "-outro", KAMBA_CIFRA=modo)
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertIn(f"por cifrar: {CANAL}", r.stderr)
+                self.assertIn(motivo, r.stderr)
+                self.assertNotIn(EM_CLARO, r.stdout + r.stderr)
+                self.assertEqual(self.segredo(), antes, "fica o criptograma de antes")
+        # Sem um anterior, fica vazio; o resto do Secret escreve-se na mesma.
+        self.estado.unlink()
+        r = self.correr_com(KAMBA_CIFRA="erro")
+        self.assertEqual(r.returncode, 1)
+        segredo = self.segredo()
+        self.assertEqual(segredo[CANAL], "")
+        self.assertTrue(segredo["KAMBA_SECRET_KEK_TOKEN_CLIENTE"])
+
+    def test_o_codigo_da_cifra_so_devolve_o_criptograma_ou_o_nome_do_erro(self):
+        self.assertEqual(valores.CIFRAR.count("process.stdout.write"), 1)
+        self.assertIn("process.stdout.write(JSON.stringify(r))", valores.CIFRAR)
+        self.assertIn("r = { erro: (e && e.name) || 'Error' }", valores.CIFRAR)
+        for funcao in ("kekParaCifrar", "cifrarToken", "decifrarToken", "anelDaKek"):
+            self.assertIn(f"o.{funcao}(", valores.CIFRAR)
+
+
+class TestConfiguracaoDoCifrado(unittest.TestCase):
+    def configuracao(self, mudar) -> Path:
+        texto = (RAIZ / valores.CONFIGURACAO).read_text(encoding="utf-8")
+        pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(pasta.cleanup)
+        caminho = Path(pasta.name) / "configuracao.yaml"
+        caminho.write_text(mudar(texto), encoding="utf-8")
+        return caminho
+
+    def test_recusa_um_cifrado_sem_forma_ou_que_e_tambem_terceiro(self):
+        for nome, mudar in (
+            ("terceiro", lambda t: t.replace("  - KAMBA_SECRET_PROXYPAY_API_KEY\n",
+                                             f"  - KAMBA_SECRET_PROXYPAY_API_KEY\n  - {CANAL}\n")),
+            ("tenant", lambda t: t.replace(COMO["tenant"], "outro")),
+            ("pasta", lambda t: t.replace(COMO["pasta"], "/app; rm -rf /")),
+            ("de", lambda t: t.replace(f"de: {COMO['de']}", "de: KAMBA_SECRET_META_APP_SECRET")),
+            ("campo", lambda t: t.replace(f"    pasta: {COMO['pasta']}\n", "")),
+        ):
+            with self.subTest(nome), self.assertRaises(fonte.FormaDesconhecida):
+                valores.Configuracao(RAIZ, self.configuracao(mudar))
+
+    def test_recusa_um_cifrado_que_o_servico_dele_nao_le(self):
+        caminho = self.configuracao(lambda t: t.replace("no: worker-canal-consumidor", "no: worker-canal-entrada"))
+        with self.assertRaises(fonte.FormaDesconhecida):
+            valores.Classificacao(RAIZ, SERVICOS, valores.Configuracao(RAIZ, caminho))
 
 
 @unittest.skipIf(shutil.which("sh") is None, "sem `sh` nesta maquina")
