@@ -3467,7 +3467,7 @@ Entregues à coordenação a 2026-12-04, antes de qualquer código deste ponto.
 
 ### Verificação dos Critérios de Aceitação
 
-Onze caixas: 8 critérios e 3 linhas de DoD. Medido no ramo `feature/KAM-297-sandbox` sobre a `publico/main` em `28415191`, a 2026-12-04, e com a `publico/main` em `a5a8a1c1` e a cabeça do KAM-295 (`5b53040d`) integradas.
+Onze caixas: 8 critérios e 3 linhas de DoD. Medido no ramo `feature/KAM-297-sandbox` sobre a `publico/main` em `28415191`, a 2026-12-04, e com a `publico/main` em `184a1049` integrada.
 
 **A chave da *sandbox* ainda não existe.** Por isso nenhum pedido foi feito ao facilitador. Tudo o que depende da corrida real fica por marcar, com o credor nomeado, e nada aqui o dá por verde. O mesmo vale para o ramo HTTP do *callback*, que espera pelo *webhook* estático da conta da *sandbox* (decisão A).
 
@@ -3501,7 +3501,7 @@ Onze caixas: 8 critérios e 3 linhas de DoD. Medido no ramo `feature/KAM-297-san
 | `db/gate_bd.py`, `tests_pagamentos`, só a `test_servico_pay` (o contentor do gate, com um corredor focado) | 23 ensaios, OK, com o `TestPagaveis` novo; o `TestCadeias` vê a `SQL_COBRANCAS_PAGAVEIS` |
 | `python -m unittest discover -s compra_real/tests -t .` (de `tools/`) | 109 ensaios, OK |
 | `python -m unittest discover -s k3s_staging/tests -t .` (de `tools/`) | 111 ensaios, OK (o `test_aplicar` lê o `subscricoes_staging.py`) |
-| Os linters dos gates 3, 3b (os três comandos) e 3c, de `tools/` com `--root ..` | conformes: `lint_refs`, `lint_handoff`, `lint_contagens`, `lint_backlog`, `lint_bloco` (235 emparelhados na árvore integrada com a `main` em `a5a8a1c1` e a cabeça do KAM-295, 0 achados, e o canário; `235 // 2` são 117), `canon_lint` (`check` e `canario`) e `dict_export --check` |
+| Os linters dos gates 3, 3b (os três comandos) e 3c, de `tools/` com `--root ..` | conformes: `lint_refs`, `lint_handoff`, `lint_contagens`, `lint_backlog`, `lint_bloco` (235 emparelhados na árvore integrada com a `main` em `184a1049`, 0 achados, e o canário; `235 // 2` são 117), `canon_lint` (`check` e `canario`) e `dict_export --check` |
 | `log_policy lint` e `canario`, `obs_lint`, `money_lint`, `env_lint`, `contract_diff check`, `scan_secrets tree` | 0 achados. O `log_policy` deu 1 achado na primeira versão, porque o comando escrevia no `stdout`; é por isso que o comando só fala pelo *logger* |
 | `python -m unittest discover -s lint_bloco/tests -t .` (de `tools/`) | 47 ensaios, OK |
 
