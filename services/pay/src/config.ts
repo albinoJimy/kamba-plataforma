@@ -34,7 +34,6 @@ export const VARIAVEIS = {
   proxypay: "KAMBA_PAY_PROXYPAY_ENABLED",
   baseDoFacilitador: "KAMBA_PAY_PROXYPAY_BASE",
   conformidade: "KAMBA_PAY_CONFORMIDADE",
-  lojas: "KAMBA_PAY_TENANTS",
 } as const;
 
 export const PORTA_POR_OMISSAO = 3030;
@@ -49,7 +48,6 @@ export type Configuracao = {
   /** Obrigatória com a *flag* ligada. */
   readonly baseDoFacilitador: string | null;
   readonly conformidade: readonly string[];
-  readonly lojas: readonly string[];
 };
 
 export class ConfiguracaoRecusada extends Error {
@@ -58,8 +56,6 @@ export class ConfiguracaoRecusada extends Error {
     this.name = "ConfiguracaoRecusada";
   }
 }
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export function lerConfiguracao(env: Readonly<Record<string, string | undefined>>): Configuracao {
   const bruto = env[VARIAVEIS.ambiente]?.trim() ?? "";
@@ -82,11 +78,6 @@ export function lerConfiguracao(env: Readonly<Record<string, string | undefined>
     _recusa(`${VARIAVEIS.proxypay}=true pede ${VARIAVEIS.baseDoFacilitador}`);
   }
 
-  const lojas = _lista(env[VARIAVEIS.lojas]);
-  for (const loja of lojas) {
-    if (!UUID.test(loja)) _recusa(`${VARIAVEIS.lojas} leva identificadores de tenant`);
-  }
-
   const portaBruta = env[VARIAVEIS.porta]?.trim() ?? "";
   const porta = portaBruta === "" ? PORTA_POR_OMISSAO : Number(portaBruta);
   if (!Number.isInteger(porta) || porta < 1 || porta > 65_535) _recusa(`${VARIAVEIS.porta} invalida`);
@@ -97,7 +88,6 @@ export function lerConfiguracao(env: Readonly<Record<string, string | undefined>
     proxypayEnabled,
     baseDoFacilitador: baseBruta === "" ? null : baseBruta,
     conformidade: _lista(env[VARIAVEIS.conformidade]),
-    lojas,
   };
 }
 

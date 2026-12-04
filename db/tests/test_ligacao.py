@@ -95,6 +95,9 @@ class TestCredenciais(unittest.TestCase):
                 # KAM-259: o papel do portao do acesso de excepcao a um host,
                 # o decimo da plataforma. Id `db_breakglass_password`.
                 "KAMBA_SECRET_DB_BREAKGLASS_PASSWORD",
+                # KAM-288: o papel do servico de pagamentos, o decimo primeiro
+                # da plataforma. Id `db_pay_encomendas_password`.
+                "KAMBA_SECRET_DB_PAY_ENCOMENDAS_PASSWORD",
             },
         )
 

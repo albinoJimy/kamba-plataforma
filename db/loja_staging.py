@@ -122,8 +122,6 @@ VARIAVEL_DO_WEBHOOK = "KAMBA_LOJA_PROXYPAY_WEBHOOK"
 #: dele. Nomes em duas metades: o `scan_secrets` le o nome inteiro como atribuicao.
 VARIAVEL_DO_CANDIDATO = "LOJA_" + "WEBHOOK_CANDIDATO"
 VARIAVEL_DE_RODAR = "LOJA_RODAR_WEBHOOK"
-#: As lojas que o `pay` reconcilia (decisao 4A do KAM-277).
-VARIAVEL_DAS_LOJAS = "KAMBA_PAY_TENANTS"
 #: A entidade da conta de *sandbox*: vem dos valores, quando houver chaves, e nunca daqui.
 VARIAVEL_DA_ENTIDADE = "KAMBA_LOJA_PROXYPAY_ENTIDADE"
 _ENTIDADE = re.compile(r"[0-9]{1,10}")
@@ -963,9 +961,6 @@ class Loja:
         if chave is not None:
             guardar_valor(env_file, VARIAVEL_DA_CHAVE_PROXYPAY, chave, "a chave da sandbox do ProxyPay")
             guardados.append(VARIAVEL_DA_CHAVE_PROXYPAY)
-        if self.valores.get(VARIAVEL_DAS_LOJAS, "") != TENANT:
-            guardar_valor(env_file, VARIAVEL_DAS_LOJAS, TENANT, "as lojas que o pay reconcilia")
-            guardados.append(VARIAVEL_DAS_LOJAS)
         return {
             "conta_id": feito.get("conta_id"),
             "estado": feito.get("estado"),

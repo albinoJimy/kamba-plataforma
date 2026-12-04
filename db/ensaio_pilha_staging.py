@@ -65,6 +65,9 @@ ESPERA_DO_CRITERIO = 300
 VOLTAS_DO_CRITERIO = 2
 #: As cadeias de ligacao, e o papel de cada uma. As outras sao do `kamba_app`.
 DO_BATCH = ("KAMBA_PUBLICADOR_DB_URL", "KAMBA_CONSUMIDOR_OPS_DB_URL", "KAMBA_LOTE_DB_URL")
+#: As do servico de pagamentos (KAM-288): o papel proprio e o estreito dos *callbacks*,
+#: como o `tools/k3s_staging/valores.py`.
+DO_PAY = {"KAMBA_PAY_DB_URL": "pay_encomendas", "KAMBA_PAY_HOOKS_DB_URL": "pay_hooks"}
 
 SOBREPOSICAO = """\
 services:
@@ -89,7 +92,8 @@ def ambiente() -> dict[str, str]:
 
     for nome in [n for n in env if n.endswith("_DB_URL")]:
         env[nome] = cadeia(
-            "resolver" if "RESOLVER" in nome else "identity" if "IDENTITY" in nome
+            DO_PAY[nome] if nome in DO_PAY
+            else "resolver" if "RESOLVER" in nome else "identity" if "IDENTITY" in nome
             else "batch" if nome in DO_BATCH else "app"
         )
     env.update({

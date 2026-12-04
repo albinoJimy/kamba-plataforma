@@ -1,9 +1,11 @@
 """KAM-278: o SQL do servico de pagamentos contra PostgreSQL, com os papeis dele.
 
 O texto e o que o TypeScript envia (`services/pay/src/sql.ts`, o `reconciliacao.ts`
-e as cadeias do `hooks.ts`), pelo `ConsultaDoTypeScript`; o papel e o da decisao 4A
-do KAM-277, so em `staging`: `kamba_app` para cobrar e escrever, `kamba_pay_hooks`
-para receber. O que aqui se mede e o que so a base pode dizer:
+e as cadeias do `hooks.ts`), pelo `ConsultaDoTypeScript`; o papel e o do servico:
+desde o KAM-288 (revisao `0097`, decisao 1A do fundador) o `kamba_pay_encomendas`
+para cobrar e escrever, e nao o `kamba_app`; o `kamba_pay_hooks` para receber. O
+que o papel novo **nao** pode mede-se em `test_papel_do_pay.py`. O que aqui se mede
+e o que so a base pode dizer:
 
 ```text
 a ordem           a cobranca entra **com** a referencia, e repetir o INSERT nao
@@ -14,8 +16,9 @@ o tecto           acima do tecto o INSERT e recusado (23514): por isso o servico
 o worker          recebido e confirmado na mesma transaccao; o mesmo pagamento
                   outra vez e o G7 (`SQL_JA_REGISTADO`) e o 23505
 o produtor        o envelope sai com o `application_name` da ligacao (KAM-282)
-a chave           a referencia da chave le-se como `kamba_app`; o papel dos hooks
-                  nao a ve
+a chave           a referencia da chave le-se com o papel do servico; o papel dos
+                  hooks nao a ve
+as lojas          a reconciliacao acha-as pela porta que devolve so o tenant
 o estado          as contas leem-se com a palavra do dominio da base, e a de
                   `staging` esta em `teste_sandbox_ok`
 a expiracao       (KAM-289) as vencidas leem-se pelo limite; o `cobranca_expirada`
@@ -65,6 +68,7 @@ POR_REFERENCIA = _consulta("SQL_COBRANCA_POR_REFERENCIA")
 JA_REGISTADO = _consulta("SQL_JA_REGISTADO")
 SEGREDOS = _consulta("SQL_SEGREDOS_DA_CONTA")
 CONTAS = _consulta("SQL_CONTAS_DO_FACILITADOR", RECONCILIACAO)
+LOJAS = _consulta("SQL_LOJAS_A_RECONCILIAR", RECONCILIACAO)
 APPEND = _consulta("SQL_APPEND_PAYMENT_EVENT", HOOKS)
 VENCIDAS = _consulta("SQL_COBRANCAS_VENCIDAS")
 ESTADO_DA_COBRANCA = _consulta("SQL_ESTADO_DA_COBRANCA")
@@ -88,7 +92,8 @@ class ComServicoPay(ComLedger):
             self.tenant, provider=PROVIDER, estado="teste_sandbox_ok", credenciais_ref="proxypay_api_key"
         )
         self.encomenda = self.criar_encomenda(self.tenant)
-        self.app = self.ligar("app").cursor()
+        # KAM-288: o papel do servico, e nao o `kamba_app`.
+        self.app = self.ligar("pay_encomendas").cursor()
         self.app.execute("SET application_name TO 'pay'")
         self.contexto(self.app, self.tenant)
 
@@ -112,11 +117,15 @@ class ComServicoPay(ComLedger):
         )
 
     def envelopes(self, tipo: str) -> list[list]:
-        self.app.execute(
+        # O papel do servico nao le o *outbox* (escreve-o so pela porta do
+        # ledger): confirma-se e le-se como administrador. A limpeza do
+        # `ComLedger` apaga o *outbox* dos tenants do ensaio.
+        self.confirmar(self.app, self.tenant)
+        self.semente.execute(
             "SELECT envelope->>'produtor' FROM platform.events_outbox WHERE tenant_id = %s AND tipo = %s",
             (self.tenant, tipo),
         )
-        return [list(x) for x in self.app.fetchall()]
+        return [list(x) for x in self.semente.fetchall()]
 
 
 class TestEmissao(ComServicoPay):
@@ -182,7 +191,7 @@ class TestWorker(ComServicoPay):
 
 
 class TestConta(ComServicoPay):
-    def test_a_referencia_da_chave_le_se_como_app_e_nao_como_hooks(self) -> None:
+    def test_a_referencia_da_chave_le_se_com_o_papel_do_servico_e_nao_como_hooks(self) -> None:
         self.assertEqual(self.correr(SEGREDOS, self.conta), [["proxypay_api_key"]])
         hooks = self.ligar("pay_hooks").cursor()
         self.assertErroSql(
@@ -193,6 +202,10 @@ class TestConta(ComServicoPay):
         (linha,) = self.correr(CONTAS, self.tenant, PROVIDER)
         self.assertEqual(linha[4], "teste_sandbox_ok")
         self.assertNotIn("activa", {x[4] for x in self.correr(CONTAS, self.tenant, PROVIDER)})
+
+    def test_as_lojas_a_reconciliar_vem_da_porta(self) -> None:
+        lojas = {str(x[0]) for x in self.correr(LOJAS, PROVIDER)}
+        self.assertIn(self.tenant, lojas)
 
 
 class TestCadeias(ComServicoPay):
