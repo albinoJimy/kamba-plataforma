@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.63 |
+| Versão | 1.64 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -4912,8 +4912,8 @@ Que o token do canal da loja de `staging` tenha uma via de instalação no model
 - [ ] **Via de instalação do token do canal no nó**, no modelo do KAM-294: o operador dá o token real do canal, ele é **cifrado com a KEK da loja** e guardado como criptograma sob `KAMBA_SECRET_META_CLIENT_TOKEN__STAGING` no Secret `kamba-staging-valores`, sem passar por ficheiro versionado nem pela memória do `kubectl` local. O comando, o código de saída e a cabeça do repositório ficam registados.
 - [ ] **O `segredos`/`aplicar` não o sobrescreve:** o token do canal é um externo real (classificado como os outros externos do KAM-294), fica vazio até o operador o dar, e uma segunda corrida do `segredos` não o apaga nem o regenera. Medido como no KAM-294 (§3.1).
 - [ ] **A loja responde:** com o token real instalado, uma resposta de saída da loja de `staging` chega à Graph API da Meta, medida com o token redigido. (Espera pelo token real do canal; marca-se `parcial` enquanto ele não existir, como o critério 2 do KAM-294.)
-- [ ] **A `credencial` obsoleta deixa de enganar:** o subcomando `credencial` do `db/loja_staging.py` é removido ou redireccionado para a via nova, e deixa de ler a KEK dos valores desta máquina e de escrever no `--env-file` que o `aplicar` já não lê. A docstring do ficheiro e o `../docs/evidencia/KAM-276.md` §9.3 passam a descrever a via real, não a prometida.
-- [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio.
+- [x] **A `credencial` obsoleta deixa de enganar:** o subcomando `credencial` do `db/loja_staging.py` é removido ou redireccionado para a via nova, e deixa de ler a KEK dos valores desta máquina e de escrever no `--env-file` que o `aplicar` já não lê. A docstring do ficheiro e o `../docs/evidencia/KAM-276.md` §9.3 passam a descrever a via real, não a prometida.
+- [x] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio.
 
 ### Detalhes Técnicos
 
@@ -4932,8 +4932,40 @@ Que o token do canal da loja de `staging` tenha uma via de instalação no model
 ### Definition of Done
 
 - [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Verificação dos Critérios de Aceitação
+
+Oito caixas (5 critérios e 3 linhas de DoD): **quatro marcadas**. Medido na máquina de desenvolvimento a 2026-12-04, no
+ramo `feature/KAM-296-token-canal` sobre a `28415191`; **nada correu no nó**, e o *token* real do canal não existe fora
+da app da Meta do fundador. As saídas estão em `../docs/evidencia/KAM-296.md`.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Via de instalação do token do canal no nó | **parcial** | A via existe: os `cifrados` de `../infra/k3s/staging/configuracao.yaml` e o passo no guião do `segredos`, que lê o *token* em claro do ambiente do nó (`LOJA_TOKEN_DO_CANAL`, pela porta do Doppler), o cifra **dentro do consumidor em execução** com a KEK dele, pelo `kubectl exec` do próprio nó e pela entrada, e guarda só o criptograma em `KAMBA_SECRET_META_CLIENT_TOKEN__STAGING`; o *token* não passa por esta máquina nem pelo `kubectl` local (`TestCifrado`, e a cifra medida na imagem do consumidor, anexo §4). Falta a instalação no nó com o comando, o código e a cabeça registados (anexo §2) | a coordenação, com o fundador |
+| 2 | O `segredos`/`aplicar` não o sobrescreve | **parcial** | Classificado como `cifrado`, e não como terceiro à letra: vazio até o operador o dar e nunca gerado, como os externos, mas sem entrar em claro (critério 1; leitura no anexo §1). Vazio até ser dado, e uma segunda corrida, com o mesmo *token* ou sem nenhum, não muda o Secret nem a versão; o controlo: um *token* novo cifra-se e sobe a versão (`TestCifrado.test_a_segunda_corrida_nao_o_apaga_nem_o_regenera`). A medição no nó, como no KAM-294 (§3.1), espera a instalação | a coordenação, com o fundador |
+| 3 | A loja responde | **parcial** | Espera o *token* real do canal. O criptograma feito pelo passo abre pela mesma `decifrarToken` do `clienteDaGraphPorCanal` (anexo §4, linha 2) | o fundador (Meta) e a coordenação |
+| 4 | A `credencial` obsoleta deixa de enganar | **satisfeito** | O subcomando só diz por onde o *token* entra e sai com 2, antes de ler os valores, a entrada ou o `--env-file` e antes de falar com o cluster; saíram a cifra local, a escrita no `--env-file` e a leitura do *token* (`TestCredencial.test_a_credencial_recusa_sem_ler_a_kek_nem_escrever_o_env_file`, com controlo, e `test_o_caminho_de_antes_saiu`). A docstring e o §9.3 do `../docs/evidencia/KAM-276.md` descrevem a via nova | — |
+| 5 | Nada muda em `prod` | **satisfeito** | O `git diff --name-only` do critério sai vazio (anexo §6) | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **parcial** | Dois dos cinco; o 1, o 2 e o 3 esperam a instalação no nó e o *token* real | a coordenação, com o fundador |
+| 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | O *token* nasce na app da Meta e vai ao ambiente do nó; o guião não o imprime nem imprime o criptograma, e o *token* não vai em argumento (`TestCifrado`); o *token* da medição do anexo §4 é inventado | — |
+| 3 | Nenhum domínio, endereço, nó, porta exposta nem identificador | **satisfeito** | O destino do `ssh`, o país e os valores passam no comando; o tenant versionado é o fixo e sintético da loja | — |
+
+#### Decisões técnicas, reversíveis
+
+- **Cifrar no consumidor em execução, e não no guião.** O nó tem Python 3.8 só com a biblioteca padrão, sem AES-GCM, e
+  uma cifra escrita à mão era um esquema novo, que este bloco proíbe. O custo: na primeira instalação de raiz, com o
+  *token* já dado, o `segredos` sai com 1 até o consumidor correr, e corre-se outra vez depois do `aplicar`.
+- **O *token* em claro entra pelo ambiente do nó**, a porta que o KAM-294 deixou para os terceiros (`--doppler`).
+- **A `credencial` fica a recusar, em vez de sair do analisador**, para quem a corra ler por onde o *token* entra.
+- **Da revisão adversarial:** o guião só guarda um criptograma com o formato do `cifra.ts` e sem o valor dado dentro,
+  e só mantém um criptograma da versão actual da KEK (anexo §8).
 
 ### Handoff para Claude Code
 
@@ -5050,3 +5082,4 @@ Testes: a instalação e a segunda corrida, a resposta pela Graph API, e a crede
 | 1.61 | Dezembro 2026 | **KAM-285 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **nove caixas, nove marcadas**. A borda de `prod` toma a forma da de `staging` sem o `pay`, pela opção que o fundador escolheu a 2026-12-03 e que a caixa 1 regista; a forma dos registos é a mesma em `staging`. A linha (l) do ADR-L013 deixa de dar o prefixo do `/onboarding` como diferença de `staging`, e o dicionário emenda a 1.157 (§3.76). A letra do critério 4 passa de `check` a `lint` e `canario`, que são os comandos do CLI (emenda da coordenação). | Equipa KAMBÁ |
 | 1.62 | Dezembro 2026 | **Aresta recíproca, sem alteração de conteúdo:** o `Bloqueia` do KAM-281 ganha o **KAM-297** (EPIC-05), o pagamento simulado na *sandbox* que o guião passa a usar. Nenhuma caixa muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.63 | Dezembro 2026 | **KAM-293 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **dez caixas, dez marcadas**. O *compose* de `prod` dá ao `gwy` e ao `agr` o que o arranque exige, pelo ficheiro de segredos do KAM-260, e o Chatwoot arranca com as pastas dele e o papel criado pelo passo de `staging` no *deploy* (`../db/preparar_prod.py`), pelas seis decisões do fundador de 2026-12-03 que o bloco regista. Um ensaio compara os quinze serviços com imagem daqui com o código, e a lista fechada do que fica de fora está no bloco. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
+| 1.64 | Dezembro 2026 | **KAM-296 entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **oito caixas, quatro marcadas**; a instalação no nó e a resposta pela Graph API esperam o *token* real do canal e a coordenação com o fundador. O *token* do canal da loja de `staging` ganha uma via no modelo do KAM-294: a secção `cifrados` da configuração do k3s, e o `segredos` cifra-o no consumidor em execução, com a KEK dele, sem o *token* passar por esta máquina; a `credencial` do `../db/loja_staging.py` passa a recusar e a dizer por onde ele entra (`../docs/evidencia/KAM-296.md`). Número provisório: renumera-se na integração. | Equipa KAMBÁ |

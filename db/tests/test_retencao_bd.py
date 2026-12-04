@@ -36,7 +36,7 @@ from __future__ import annotations
 import re
 import sys
 import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -66,7 +66,6 @@ from tests.base import (  # noqa: E402
 
 PURGE_LOG = "platform.purge_log"
 VALOR_INVALIDO = "22023"
-AGORA = datetime.now(timezone.utc)
 
 
 class LigacaoDeEnsaio:
@@ -102,13 +101,18 @@ class ComRetencao(ComBase):
         super().setUp()
         self.conexao = self.ligar("admin")
         self.cursor = self.conexao.cursor()
+        # O instante do ensaio e o `now()` da transaccao dele, e nao o relogio de
+        # quando o modulo foi importado: as sementes `now() - interval` partem
+        # deste mesmo instante, por mais que a suite demore (KAM-300).
+        self.cursor.execute("SELECT now()")
+        self.agora = self.cursor.fetchone()[0]
 
     def tenant(self) -> str:
         return factories.tenant(self.cursor)
 
     def execucao(self, *classes: str, **kw) -> jobs.Execucao:
         kw.setdefault("politica", tuple(c for c in politica.POLITICA if c.nome in classes))
-        kw.setdefault("agora", AGORA)
+        kw.setdefault("agora", self.agora)
         return jobs.Execucao(abrir_ligacao=lambda: LigacaoDeEnsaio(self.conexao), **kw)
 
     def consumido(self, tenant: str, dias: int) -> None:
@@ -146,7 +150,7 @@ class TestOPurgeLog(ComRetencao):
         valores = dict(execucao_id=str(uuid.uuid4()), classe="events_outbox",
                        tabela="platform.events_outbox", tenant_id=None, modo="efectiva",
                        resultado="ok", motivo=None, linhas=1, objectos=0,
-                       janela_ate=None, politica_versao="v", iniciado_at=AGORA)
+                       janela_ate=None, politica_versao="v", iniciado_at=self.agora)
         valores.update(kw)
         cursor.execute(purge_log.SQL_ESCREVER, tuple(valores.values()))
 
@@ -298,9 +302,9 @@ class TestORestauro(ComRetencao):
         # A copia: a linha volta, e o `purge_log` diz que a janela ja correu.
         self.consumido(a, 100)
         contacto = str(uuid.uuid4())
-        ledger_de_fora = (SujeitoApagado(contact_id=contacto, erased_at=AGORA - timedelta(days=2)),)
+        ledger_de_fora = (SujeitoApagado(contact_id=contacto, erased_at=self.agora - timedelta(days=2)),)
         relatorio, sujeitos = jobs.reaplicar_apos_restauro(
-            self.execucao("events_consumed"), AGORA - timedelta(days=5),
+            self.execucao("events_consumed"), self.agora - timedelta(days=5),
             ledger_externo=ledger_de_fora, holds_externos=hold.Holds(),
         )
         self.assertEqual(self.consumidos(a), 0)
@@ -313,7 +317,7 @@ class TestORestauro(ComRetencao):
         for t in (a, b):
             self.consumido(t, 100)
         jobs.reaplicar_apos_restauro(
-            self.execucao("events_consumed"), AGORA - timedelta(days=5),
+            self.execucao("events_consumed"), self.agora - timedelta(days=5),
             ledger_externo=(), holds_externos=hold.Holds(tenants=frozenset({b})),
         )
         self.assertEqual((self.consumidos(a), self.consumidos(b)), (0, 1))
@@ -436,7 +440,7 @@ class TestAsParticoes(ComRetencao):
         self.assertEqual(self.cursor.fetchone()[0], 1, "a linha nao caiu na particao do mes")
         relatorio = jobs.executar(self.execucao("events_log", particoes=self.gestor))
         self.assertFalse(self._existe("platform.events_log_2020_01"))
-        seguinte = jobs._primeiro_do_mes(AGORA, 2)
+        seguinte = jobs._primeiro_do_mes(self.agora, 2)
         self.assertTrue(self._existe(f"platform.events_log_{seguinte:%Y_%m}"))
         self.assertIn(("events_log", "platform.events_log_2020_01", None, "efectiva", "ok", None, 1),
                       self.linhas_do_log(relatorio.execucao_id))
@@ -472,7 +476,7 @@ class TestAsParticoes(ComRetencao):
         self.assertGreaterEqual(self.cursor.fetchone()[0], 1)
 
     def test_o_gestor_recusa_o_que_nao_e_dele(self) -> None:
-        este_mes = jobs._primeiro_do_mes(AGORA).date()
+        este_mes = jobs._primeiro_do_mes(self.agora).date()
         casos = (
             lambda: self.gestor.largar("platform.events_log", este_mes),
             lambda: self.gestor.largar("platform.audit_log", self.MES),
@@ -519,7 +523,7 @@ class TestAPoliticaInteiraCorreNaBase(ComRetencao):
                 self.assertEqual(relatorio.falhas, [])
 
     def test_a_verificacao_do_audio_corre(self) -> None:
-        alvo, maximo = jobs.verificar_audio(lambda: LigacaoDeEnsaio(self.conexao), AGORA)
+        alvo, maximo = jobs.verificar_audio(lambda: LigacaoDeEnsaio(self.conexao), self.agora)
         self.assertIsInstance(alvo + maximo, int)
 
     def test_o_fiscal_sem_prazo_apaga_zero(self) -> None:

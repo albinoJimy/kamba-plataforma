@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-281** — O guião da compra real com um telemóvel: o que se corre, o que se mede e o que conta como verde ([`../../specs/EPIC-08_Topologia_Operacao.md`](../../specs/EPIC-08_Topologia_Operacao.md)) |
-| Versão | 1.1 |
+| Versão | 1.2 |
 | Ambiente | `staging`, no k3s do fundador ([`../adr/ADR-L013-ambiente-de-validacao.md`](../adr/ADR-L013-ambiente-de-validacao.md)). **Nunca `prod`**: os comandos recusam outro ambiente antes de falar com o cluster |
 | Comando | `python -m compra_real` ([`../../tools/compra_real/`](../../tools/compra_real/)), a partir de `tools/`, com `PYTHONIOENCODING=utf-8` |
 | Quem o corre | **Alguém que não o escreveu**: um operador, com o acesso da equipa ao cluster (linha (o) do ADR-L013), e quem testa, com o telemóvel |
@@ -54,7 +54,7 @@ Cada passo diz o que se faz, quem o faz, a prova e o prazo. Um passo sem prova n
 | 1.1 | Consentimento | fundador | Escreve e guarda, fora do repositório, o consentimento para usar o telemóvel dele nesta campanha | Diz à coordenação que existe; o texto não entra aqui | antes de 1.2 |
 | 1.2 | As chaves de terceiros | fundador | Põe no cofre as chaves da app de teste da Meta, do *token* do canal, da *sandbox* do facilitador e do fornecedor do LLM | Os nomes no ConfigMap dos nomes; nenhum valor sai do nó | antes de 1.3 |
 | 1.3 | Os segredos e a pilha | operador | `python -m k3s_staging --root .. segredos …` no nó, com o cofre, e `python -m k3s_staging --root .. aplicar --ambiente staging --kubeconfig <kubeconfig> --contexto <contexto>` | O `aplicar` sai com 0: todos os serviços prontos | 30 min |
-| 1.4 | A loja, de raiz | operador | A primeira corrida da loja usou identificadores fictícios da Meta: `python ../db/loja_staging.py … limpar --destruir-volumes`, `aplicar` outra vez (base nova), e a ordem do KAM-276 com os identificadores reais: `semear --sem-activar`, a conta do facilitador (KAM-278), `semear`, a credencial, `aplicar` e `verificar` | O `verificar` abre a credencial; o `contar` diz as linhas da loja | 30 min |
+| 1.4 | A loja, de raiz | operador | A primeira corrida da loja usou identificadores fictícios da Meta: `python ../db/loja_staging.py … limpar --destruir-volumes`, `aplicar` outra vez (base nova), e a ordem do KAM-276 com os identificadores reais: `semear --sem-activar`, a conta do facilitador (KAM-278), `semear`, o `segredos` outra vez se o 1.3 saiu com 1 por o consumidor ainda não correr (o *token* do canal cifra-se nele, KAM-296), `aplicar` e `verificar` | O `verificar` abre a credencial; o `contar` diz as linhas da loja | 30 min |
 | 1.5 | O telemóvel na app | quem testa | Regista o próprio telemóvel como destinatário de teste na app da Meta, pela consola da Meta | A primeira mensagem do §2 tem resposta | antes de 1.6 |
 | 1.6 | A saúde | operador | `python -m compra_real --root .. saude $A` | `saude.json` com `estado: verde`: todos os Deployments prontos nas duas amostras, **zero reinícios** e os mesmos Pods ao fim de **10 minutos**, e uma sonda de prontidão em cada serviço (a prova de saúde dele) | 10 min |
 | 1.7 | Nenhum simulador | operador | `python -m compra_real --root .. conferir $A` | `conferencia.json` sem achados (§3); com um achado, **pára aqui** | 1 min |
@@ -219,4 +219,5 @@ Sai vazio. Corre-se antes da campanha, sobre a árvore que se aplicou.
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
 | 1.0 | Dezembro 2026 | Guião criado pelo **KAM-281**: os passos, os prazos, as provas, os quatro estados, a ordem do fim e o que fica por provar | KAM-281 |
-| 1.1 | Dezembro 2026 | **KAM-297:** o passo 2.7 passa a ser o comando `pagar` (o pagamento simulado da *sandbox*, no Pod do `pay`), e a rota do cancelamento mede-se com o `cancelamento` antes da campanha. A forma do pedido continua INDÍCIO até à primeira corrida com as chaves | KAM-297 |
+| 1.1 | Dezembro 2026 | **KAM-296:** o passo 1.4 deixa de pedir a `credencial` da loja, que saiu; o *token* do canal entra cifrado pelo `segredos` do nó, e numa pilha de raiz corre-se outra vez depois do `aplicar` | KAM-296 |
+| 1.2 | Dezembro 2026 | **KAM-297:** o passo 2.7 passa a ser o comando `pagar` (o pagamento simulado da *sandbox*, no Pod do `pay`), e a rota do cancelamento mede-se com o `cancelamento` antes da campanha. A forma do pedido continua INDÍCIO até à primeira corrida com as chaves. Escrita como 1.1 e renumerada na integração, depois do KAM-296 | KAM-297 |

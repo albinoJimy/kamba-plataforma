@@ -721,11 +721,21 @@ REGRAS_OBRIGATORIAS = ("estado_contra_caixa",)
 #: `f73f991a` e a cabeca do KAM-293 (`9e76bc39`): o bloco do KAM-292 ganha a
 #: verificacao. **231 medidos**, e `231 // 2` sao 115. Fica em 115; o 232.o pede 116.
 #:
-#: **O 232.o e o do KAM-297**, escrito como 231.o e renumerado na integracao, depois
-#: do KAM-292. Medido na arvore da integracao com a `publico/main` em `e0cc5eb2`: o
-#: bloco do KAM-297 ganha a verificacao. **232 medidos**, e `232 // 2` sao 116. Sobe
-#: para 116, que serve ate aos 233.
-MINIMO_DE_BLOCOS_MEDIDOS = 116
+#: **O 232.o e o do KAM-296.** Medido na arvore da integracao com a `publico/main` em
+#: `e0cc5eb2` (o KAM-292 fundido): o bloco do KAM-296 ganha a verificacao. **232
+#: medidos**, e `232 // 2` sao 116. Sobe para 116, que serve ate aos 233.
+#:
+#: **O 233.o e o do KAM-300**, escrito como 231.o e renumerado na integracao, depois
+#: do KAM-292 e do KAM-296. Medido na arvore da integracao com a `publico/main` em
+#: `85b604fa` (o KAM-296 fundido): o bloco do KAM-300 ganha a verificacao. **233
+#: medidos**, e `233 // 2` sao 116. Fica em 116; o 234.o pede 117.
+#:
+#: **O 234.o e o do KAM-297**, escrito como 231.o e renumerado duas vezes na
+#: integracao, depois do KAM-292, do KAM-296 e do KAM-300. Medido na arvore da
+#: integracao com a `publico/main` em `a5a8a1c1` (o KAM-300 fundido): o bloco do
+#: KAM-297 ganha a verificacao. **234 medidos**, e `234 // 2` sao 117. Sobe para 117,
+#: que serve ate aos 235.
+MINIMO_DE_BLOCOS_MEDIDOS = 117
 
 #: Quantos blocos existem, no minimo. O mesmo argumento, para a camada de baixo:
 #: se o `ler_blocos` deixar de ver a populacao, o piso de cima podia continuar a
