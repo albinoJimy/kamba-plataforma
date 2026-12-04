@@ -308,6 +308,9 @@ def _resposta_da_ingestao(dados: Mapping[str, Any]) -> dict[str, Any]:
         return _resposta_estatica("\n".join(_linhas_das_perguntas(dados)))
     if estado_da_ingestao == "rascunho" and dados.get("resumo") and dados.get("action_id"):
         linhas = [MSG_RESUMO, str(dados["resumo"]), MSG_CONFIRMAR_PUBLICAR]
+        if dados.get("nome_nao_sai"):
+            # KAM-301: so avisa; o botao de publicar continua a servir.
+            linhas.append(MSG_REVER_NOME)
         if dados.get("melhorar_foto"):
             linhas.append(MSG_MELHORAR_FOTO)
         resposta = _resposta_estatica("\n".join(linhas))
@@ -403,6 +406,12 @@ MSG_PERGUNTAS_ESGOTADAS: Final = (
 MSG_RESUMO: Final = "O produto fica assim:"
 MSG_CONFIRMAR_PUBLICAR: Final = "Se estiver certo, confirme no botao para o publicar."
 MSG_MELHORAR_FOTO: Final = "Tambem posso melhorar a foto do produto, quando quiser."
+#: KAM-301: com este nome, a linha de artigo nao sairia. Diz o que
+#: fazer e nao repete o nome nem o numero.
+MSG_REVER_NOME: Final = (
+    "Atencao: com este nome, o produto nao vai aparecer nas respostas aos clientes. "
+    "Reveja o nome antes de publicar."
+)
 MSG_PUBLICADO: Final = "Produto publicado no catalogo."
 MSG_CATEGORIA_RECUSADA: Final = (
     "Este produto nao pode ser publicado no catalogo. Se achar que e engano, fale com a nossa equipa."
