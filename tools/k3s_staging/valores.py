@@ -47,6 +47,13 @@ COMO_DO_NO = {"entrada", "pais", "commit"}
 
 #: As cadeias de ligacao do `kamba_batch` (as outras sao do papel que o nome diz, ou do `kamba_app`).
 DO_BATCH = ("KAMBA_PUBLICADOR_DB_URL", "KAMBA_CONSUMIDOR_OPS_DB_URL", "KAMBA_LOTE_DB_URL")
+#: As do servico de pagamentos (KAM-288): o papel proprio dele (revisao `0097`) e o estreito
+#: dos *callbacks* (`0029`). Ate aqui as duas caiam no `kamba_app`, e o *callback* em `staging`
+#: nao corria com o papel estreito.
+DO_PAY = {"KAMBA_PAY_DB_URL": "pay_encomendas", "KAMBA_PAY_HOOKS_DB_URL": "pay_hooks"}
+#: shortcut: o mapa e por nome, e o modo `reembolsos` do COM le o mesmo `KAMBA_PAY_DB_URL` como
+#: `kamba_pay` (emenda 1.90). Nenhum manifesto o monta hoje; quando o montar, o mapa passa a ser
+#: por (servico, nome), e o `test_valores` desse PR prova-o.
 
 _INTERPOLACAO = re.compile(
     r"\$\$|\$\{(?P<nome>[A-Za-z_][A-Za-z0-9_]*)(?:(?P<op>:?[-?])(?P<resto>[^}]*))?\}"
@@ -65,6 +72,8 @@ class Configuracao:
 
 
 def _papel(nome: str) -> str:
+    if nome in DO_PAY:
+        return DO_PAY[nome]
     return "resolver" if "RESOLVER" in nome else "identity" if "IDENTITY" in nome else (
         "batch" if nome in DO_BATCH else "app"
     )

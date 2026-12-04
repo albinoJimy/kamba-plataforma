@@ -48,6 +48,8 @@ PAPEIS = {
     # KAM-259: o portao do acesso de excepcao a um host, decisao (A) do
     # fundador de 2026-11-25.
     "breakglass": "kamba_breakglass",
+    # KAM-288: o servico de pagamentos, decisao 1A do fundador de 2026-12-03.
+    "pay_encomendas": "kamba_pay_encomendas",
 }
 
 #: Variavel de ambiente da palavra-passe de cada identidade.
@@ -63,6 +65,7 @@ VARIAVEL_DA_SENHA = {
     "pay_hooks": "KAMBA_SECRET_DB_PAY_HOOKS_PASSWORD",
     "pay": "KAMBA_SECRET_DB_PAY_PASSWORD",
     "breakglass": "KAMBA_SECRET_DB_BREAKGLASS_PASSWORD",
+    "pay_encomendas": "KAMBA_SECRET_DB_PAY_ENCOMENDAS_PASSWORD",
 }
 
 

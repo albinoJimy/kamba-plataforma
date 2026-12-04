@@ -2333,7 +2333,7 @@ class TestPapeis(ComBase):
         )
         return {linha[0]: linha[1:] for linha in linhas}
 
-    def test_existem_os_onze_e_so_os_onze(self) -> None:
+    def test_existem_os_doze_e_so_os_doze(self) -> None:
         """Os tres do KAM-003, o `kamba_resolver` do KAM-004, o `kamba_identity`
         do KAM-008, o `kamba_audit` do KAM-012, o `kamba_agr` do KAM-026 e o
         `kamba_pay_hooks` do KAM-053.
@@ -2376,12 +2376,18 @@ class TestPapeis(ComBase):
         host. Nao tem privilegio em tabela nenhuma; tem `USAGE` no `platform` e
         `EXECUTE` na porta que escreve as duas accoes de *break-glass*, e o que
         isso alcanca mede-se em `test_breakglass.py`.
+
+        **O decimo segundo e o `kamba_pay_encomendas` do KAM-288**, por decisao
+        1A do fundador de 2026-12-03: o servico de pagamentos, que deixa de
+        correr como `kamba_app`. Por coluna, sem escrever encomendas nem ver
+        cobrancas de assinatura; o que alcanca mede-se em
+        `tests_pagamentos/test_papel_do_pay.py`.
         """
         self.assertEqual(
             set(self.atributos()),
             {"kamba_migrator", "kamba_app", "kamba_batch", "kamba_resolver",
              "kamba_identity", "kamba_audit", "kamba_agr", "kamba_pay_hooks",
-             "kamba_pay", "kamba_litellm", "kamba_breakglass"},
+             "kamba_pay", "kamba_litellm", "kamba_breakglass", "kamba_pay_encomendas"},
         )
 
     def test_nenhum_e_superutilizador_nem_cria_bases_ou_papeis(self) -> None:
@@ -2436,6 +2442,10 @@ class TestPapeis(ComBase):
                 # `breakglass_registo` do dono que o deixa. Com `BYPASSRLS`
                 # alcancava tudo; assim alcanca duas accoes.
                 "kamba_breakglass": False,
+                # KAM-288: o servico de pagamentos trabalha um tenant de cada
+                # vez; as lojas a reconciliar acha-as pela porta que devolve so
+                # o tenant.
+                "kamba_pay_encomendas": False,
             },
         )
 

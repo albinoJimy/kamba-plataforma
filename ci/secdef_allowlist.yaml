@@ -391,6 +391,25 @@ funcoes:
       `EXECUTE` so para o `kamba_app`. `db/tests/test_guia_na_base_schema.py`
       mede as colunas devolvidas e o `42501` dos outros papeis.
 
+  - funcao: platform.pay_lojas_a_reconciliar(p_provider text)
+    adr: ADR-015
+    razao: >-
+      As lojas que o servico de pagamentos reconcilia (KAM-288, decisao 2A do
+      fundador de 2026-12-03, no padrao D1-A do KAM-236). A reconciliacao
+      atravessa lojas, e o `kamba_pay_encomendas` e `NOBYPASSRLS`: a funcao
+      devolve **so** o `tenant_id` das lojas com conta `pme` desse facilitador
+      num estado que pode cobrar (fixos na funcao, e nao de quem chama), nunca
+      uma coluna da conta; o servico le cada conta depois, sob a RLS e com o
+      contexto da loja. O `DEFINER`
+      sozinho nao atravessa o `FORCE`: a politica `pay_lojas_busca` da
+      `payment_accounts`, so de `SELECT`, so para o `kamba_migrator` e so com a
+      variavel `app.pay_lojas_busca` que a funcao liga antes da consulta e
+      desliga depois. O `EXECUTE` e so do `kamba_pay_encomendas`.
+      `db/tests_pagamentos/test_papel_do_pay.py` mede o que devolve, o `42501`
+      dos outros papeis, as funcoes que leem a `payment_accounts` (lista
+      fechada) e que nenhuma outra `SECURITY DEFINER` nem vista do dono lhes
+      chega.
+
   - funcao: platform.breakglass_registar(p_accao text, p_actor text, p_host text, p_payload_hash bytea)
     adr: ADR-015
     razao: >-

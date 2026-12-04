@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.158"
+versao_dicionario: "1.159"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -24625,6 +24625,94 @@ entradas:
       - "payload_hash"
       - "downgrade"
     variantes_literais: []
+  - seccao: "3.88"
+    conceito: "Papel do serviço de pagamentos"
+    canonico: "kamba_pay_encomendas"
+    literais:
+      - "kamba_pay_encomendas"
+    nomes:
+      - "kamba_pay_encomendas"
+    nomes_nota:
+      - "NOBYPASSRLS"
+      - "webhook_token"
+      - "billing_cycle_id"
+      - "kamba_pay"
+      - "events_log"
+      - "events_consumed"
+      - "append_payment_event"
+      - "KAMBA_SECRET_DB_PAY_ENCOMENDAS_PASSWORD"
+      - "db_pay_encomendas_password"
+      - "kamba_app"
+      - "KAMBA_PAY_DB_URL"
+      - "kamba_pay_hooks"
+    variantes_literais: []
+  - seccao: "3.88"
+    conceito: "Porta das lojas a reconciliar"
+    canonico: "platform.pay_lojas_a_reconciliar(p_provider)"
+    literais:
+      - "platform.pay_lojas_a_reconciliar(p_provider)"
+    nomes:
+      - "platform.pay_lojas_a_reconciliar"
+      - "p_provider"
+    nomes_nota:
+      - "tenant_id"
+      - "pme"
+      - "ativo"
+      - "teste_sandbox_ok"
+      - "kamba_pay_encomendas"
+    variantes_literais:
+      - "KAMBA_PAY_TENANTS"
+  - seccao: "3.88"
+    conceito: "Política das lojas a reconciliar"
+    canonico: "pay_lojas_busca em platform.payment_accounts, FOR SELECT TO kamba_migrator USING (current_setting('app.pay_lojas_busca', true) = 'on')"
+    literais:
+      - "pay_lojas_busca"
+      - "platform.payment_accounts"
+      - "FOR SELECT TO kamba_migrator USING (current_setting('app.pay_lojas_busca', true) = 'on')"
+    nomes:
+      - "pay_lojas_busca"
+      - "platform.payment_accounts"
+      - "FOR"
+      - "SELECT"
+      - "TO"
+      - "kamba_migrator"
+      - "USING"
+      - "current_setting"
+      - "app.pay_lojas_busca"
+      - "true"
+      - "on"
+    nomes_nota:
+      - "registo_busca"
+      - "payment_accounts"
+    variantes_literais: []
+  - seccao: "3.88"
+    conceito: "Restritiva do serviço de pagamentos"
+    canonico: "pay_encomendas_sem_ciclos em platform.payment_charges e platform.payment_events, AS RESTRICTIVE FOR ALL TO kamba_pay_encomendas USING (billing_cycle_id IS NULL)"
+    literais:
+      - "pay_encomendas_sem_ciclos"
+      - "platform.payment_charges"
+      - "platform.payment_events"
+      - "AS RESTRICTIVE FOR ALL TO kamba_pay_encomendas USING (billing_cycle_id IS NULL)"
+    nomes:
+      - "pay_encomendas_sem_ciclos"
+      - "platform.payment_charges"
+      - "platform.payment_events"
+      - "AS"
+      - "RESTRICTIVE"
+      - "FOR"
+      - "ALL"
+      - "TO"
+      - "kamba_pay_encomendas"
+      - "USING"
+      - "billing_cycle_id"
+      - "IS"
+      - "NULL"
+    nomes_nota:
+      - "tenant_iso"
+      - "TO"
+      - "public"
+      - "payment_events_billing_papel"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -26522,6 +26610,14 @@ tabelas:
     assinatura: "platform.breakglass_registar(p_accao, p_actor, p_host, p_payload_hash)"
     seccao: "3.87"
     conceito: "Porta do acesso de excepção"
+  - nome: "pay_lojas_a_reconciliar"
+    esquema: "platform"
+    colunas:
+      - "p_provider"
+    aberta: false
+    assinatura: "platform.pay_lojas_a_reconciliar(p_provider)"
+    seccao: "3.88"
+    conceito: "Porta das lojas a reconciliar"
 
 dominios:
   - coluna: "consent_event.purpose"

@@ -222,6 +222,23 @@ class TestMoldes(unittest.TestCase):
         )
         self.assertNotIn("KAMBA_SECRET_DB_APP_PASSWORD", ambiente)
 
+    def test_o_pay_liga_se_com_os_dois_papeis_dele_e_nao_com_o_da_aplicacao(self):
+        """KAM-288: o papel proprio para cobrar, e o estreito para os *callbacks*."""
+        r = self.carregar("pay")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        ambiente = dict(x.split("=", 1) for x in r.stdout.splitlines() if "=" in x)
+        self.assertEqual(
+            ambiente["KAMBA_PAY_DB_URL"],
+            "postgresql://kamba_pay_encomendas:v-KAMBA_SECRET_" + "DB_PAY_ENCOMENDAS_PASSWORD"
+            "@postgres:5432/kamba_platform",
+        )
+        self.assertEqual(
+            ambiente["KAMBA_PAY_HOOKS_DB_URL"],
+            "postgresql://kamba_pay_hooks:v-KAMBA_SECRET_" + "DB_PAY_HOOKS_PASSWORD@postgres:5432/kamba_platform",
+        )
+        self.assertNotIn("kamba_app", ambiente["KAMBA_PAY_DB_URL"] + ambiente["KAMBA_PAY_HOOKS_DB_URL"])
+        self.assertNotIn("KAMBA_PAY_TENANTS", ambiente)
+
     def test_sem_uma_chave_exigida_o_arranque_recusa_e_diz_qual(self):
         r = self.carregar("gwy", sem="KAMBA_SECRET_META_APP_SECRET")
         self.assertNotEqual(r.returncode, 0)

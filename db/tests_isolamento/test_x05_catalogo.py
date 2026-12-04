@@ -740,6 +740,12 @@ class TestCatalogoReal(ComBase):
                 # `FOR SELECT` e nao `ALL`, e ordena **antes** da `tenant_iso`
                 # pelo nome («pay» < «ten»).
                 ("payment_accounts", "pay_hooks_token", "SELECT", "{kamba_pay_hooks}"),
+                # KAM-288 (decisao 2A do fundador): a das lojas a reconciliar,
+                # na forma da `registo_busca` da `0084` — so `SELECT`, so para o
+                # dono e so com a variavel que a porta `SECURITY DEFINER`
+                # `pay_lojas_a_reconciliar` liga e desliga, e que devolve so o
+                # tenant («pay_h» < «pay_l» < «pay_r»).
+                ("payment_accounts", "pay_lojas_busca", "SELECT", "{kamba_migrator}"),
                 # KAM-059: a politica de billing que o secao 6.2 pedia e que a
                 # nota acima dava por inexistente (divida 154). **So `SELECT`,
                 # so ao `kamba_pay` e so as linhas de
@@ -765,8 +771,14 @@ class TestCatalogoReal(ComBase):
                 # `append_payment_event` avalia a politica com o `app.tenant_id`
                 # de quem chamou, e nao escreve um evento de outro tenant
                 # **mesmo sendo `DEFINER`**.
+                # KAM-288: a restritiva do servico de pagamentos, que lhe tira
+                # as cobrancas de assinatura da propria loja e o ledger delas
+                # («pay» < «ten»). Restritiva, e por isso nao abre nada: so
+                # corta o que a `tenant_iso` lhe mostrava.
+                ("payment_charges", "pay_encomendas_sem_ciclos", "ALL", "{kamba_pay_encomendas}"),
                 ("payment_charges", "tenant_iso", "ALL", "{public}"),
                 ("payment_confirmers", "tenant_iso", "ALL", "{public}"),
+                ("payment_events", "pay_encomendas_sem_ciclos", "ALL", "{kamba_pay_encomendas}"),
                 ("payment_events", "tenant_iso", "ALL", "{public}"),
                 # KAM-043: a cotacao, depois das de pagamento.
                 ("price_quotes", "tenant_iso", "ALL", "{public}"),
@@ -1603,6 +1615,11 @@ class TestFicheirosDePolitica(unittest.TestCase):
     #: contexto. `../tests_encomendas/test_consumo_de_stock.py` mede-o.
     STOCK_NA_ALLOWLIST = "platform.stock_consumir_reservas(p_order_id uuid)"
 
+    #: As lojas a reconciliar (KAM-288, decisao 2A do fundador de 2026-12-03),
+    #: na forma da D1-A do KAM-236: devolve so o tenant, e o `EXECUTE` e so do
+    #: `kamba_pay_encomendas`. `../tests_pagamentos/test_papel_do_pay.py` mede-o.
+    PAY_NA_ALLOWLIST = "platform.pay_lojas_a_reconciliar(p_provider text)"
+
     def test_os_ficheiros_reais_leem_se_e_tem_o_que_esta_declarado(self) -> None:
         """Os dois nasceram vazios e deixaram de o estar no KAM-012.
 
@@ -1653,7 +1670,8 @@ class TestFicheirosDePolitica(unittest.TestCase):
             | set(self.CORRELACAO_NA_ALLOWLIST)
             | {self.GUIA_NA_ALLOWLIST}
             | {self.BREAKGLASS_NA_ALLOWLIST}
-            | {self.STOCK_NA_ALLOWLIST},
+            | {self.STOCK_NA_ALLOWLIST}
+            | {self.PAY_NA_ALLOWLIST},
         )
 
 
