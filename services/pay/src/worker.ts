@@ -3,7 +3,8 @@
  *
  * É o que o `gates.ts` do KAM-053 deixou por ligar («o processo que liga isto ao
  * `append_payment_event`»). Corre **dentro de uma transacção** que quem chama
- * abre como `kamba_app`, com o contexto do tenant da conta: o *callback* depois
+ * abre com o papel do serviço (`kamba_pay_encomendas`, KAM-288), com o contexto do
+ * tenant da conta: o *callback* depois
  * do 2xx, e a reconciliação para cada pagamento da fila. As duas vias passam
  * por aqui, e é por isso que o mesmo pagamento dá o mesmo efeito.
  *

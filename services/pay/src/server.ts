@@ -12,13 +12,14 @@
  * expiração      as cobranças vencidas, de minuto a minuto (KAM-289)
  * ```
  *
- * Num processo, e não em três, porque a primeira onda tem uma loja: escalar
- * cada peça à parte é do KAM-288, que revê o serviço antes de `prod`.
+ * Num processo, e não em três, porque a primeira onda tem uma loja.
  *
- * ## Duas ligações, dois papéis (decisão 4A)
+ * ## Duas ligações, dois papéis (KAM-288)
  *
- * `KAMBA_PAY_DB_URL` é o `kamba_app` (cobrar, ler, a porta do *ledger*) e
- * `KAMBA_PAY_HOOKS_DB_URL` é o `kamba_pay_hooks` (o *inbox* e o *token*). O
+ * `KAMBA_PAY_DB_URL` é o `kamba_pay_encomendas` (cobrar, ler, a porta do
+ * *ledger*, as lojas a reconciliar; revisão `0097`, decisão 1A do fundador), que
+ * substituiu o `kamba_app` da decisão 4A do KAM-277, e `KAMBA_PAY_HOOKS_DB_URL`
+ * é o `kamba_pay_hooks` (o *inbox* e o *token*). O
  * `application_name` é o `produtor` do envelope (KAM-282): o
  * `payment.reference_issued` e o `payment.confirmed` saem com `pay`.
  *
@@ -45,7 +46,7 @@ import { ConfiguracaoRecusada, VARIAVEIS, lerConfiguracao, type Configuracao } f
 import { emitirReferencia, type TransaccaoDeTenant } from "./emissao.ts";
 import { agendarExpiracao } from "./expiracao.ts";
 import { SERVICE } from "./meta.ts";
-import { reconciliadorNaBase } from "./reconciliacao.ts";
+import { SQL_LOJAS_A_RECONCILIAR, reconciliadorNaBase } from "./reconciliacao.ts";
 import { adaptadorDoHook, encaminhador, type Lidos } from "./recepcao.ts";
 import { SQL_SEGREDOS_DA_CONTA } from "./sql.ts";
 import type { Sql } from "./worker.ts";
@@ -220,16 +221,22 @@ const consumo =
         log: (dados) => log.info({ outcome: `consumo_${String(dados.desfecho)}` }),
       });
 
+/** As lojas de cada volta, pela porta da base: só o tenant (decisão 2A do KAM-288). */
+async function lojasAReconciliar(): Promise<readonly string[]> {
+  const { rows } = await poolDaApp.query(SQL_LOJAS_A_RECONCILIAR, [proxypay.ID_PROXYPAY_RPS]);
+  return rows.map((linha) => String(linha.tenant_id));
+}
+
 // Um só reconciliador para a volta de 5 min e para a expiração: é ele que não
 // deixa correr duas voltas sobre a mesma conta ao mesmo tempo, neste processo.
 const reconciliador =
-  rps === null ? null : reconciliadorNaBase({ tenants: configuracao.lojas, transaccao, fila: rps, alertar });
+  rps === null ? null : reconciliadorNaBase({ lojas: lojasAReconciliar, transaccao, fila: rps, alertar });
 const pararReconciliacao =
   reconciliador === null ? () => undefined : reconciliador.agendar((erro) => log.excepcao(erro, "reconciliacao_falhou"));
 const pararExpiracao =
   reconciliador === null
     ? () => undefined
-    : agendarExpiracao({ tenants: configuracao.lojas, transaccao, reconciliador, alertar }, (erro) =>
+    : agendarExpiracao({ lojas: lojasAReconciliar, transaccao, reconciliador, alertar }, (erro) =>
         log.excepcao(erro, "expiracao_falhou"),
       );
 

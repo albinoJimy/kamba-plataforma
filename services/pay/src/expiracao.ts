@@ -52,7 +52,11 @@ export const PERIODO_DA_EXPIRACAO_MS = 60_000;
 export const LOTE_DA_EXPIRACAO = 100;
 
 export type DependenciasDaExpiracao = {
-  readonly tenants: readonly string[];
+  /**
+   * As lojas desta volta: as da `pay_lojas_a_reconciliar` (KAM-288, 2A), as
+   * mesmas da reconciliação, e não uma lista da configuração.
+   */
+  readonly lojas: () => Promise<readonly string[]>;
   readonly transaccao: TransaccaoDeTenant;
   readonly reconciliador: ReconciliadorNaBase;
   readonly alertar: Alertar;
@@ -102,7 +106,7 @@ export async function expirarVencidas(
   let pagas = 0;
   let adiadas = 0;
   const aindaAdiadas = new Set<string>();
-  for (const tenantId of deps.tenants) {
+  for (const tenantId of await deps.lojas()) {
     let contas: readonly pagamentos.proxypay.ContaParaReconciliar[];
     let vencidas: readonly Vencida[];
     try {
