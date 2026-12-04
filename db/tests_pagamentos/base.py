@@ -185,12 +185,16 @@ class ComLedger(ComBase):
                 # **As duas condicoes, e nao uma**: uma cobranca sem eventos foi
                 # apagada acima, mas uma cobranca **com** eventos ficou, e a FK
                 # dela tambem prende a encomenda.
+                # E o `order_state_log` (KAM-289): a barreira com o cancelamento
+                # por prazo cancela uma encomenda e confirma, e o registo dela
+                # nao se apaga — a encomenda fica, como na suite das encomendas.
                 self.semente.execute(
                     "DELETE FROM platform.orders_mirror WHERE tenant_id = %s "
                     "  AND id NOT IN (SELECT order_id FROM platform.payment_events "
                     "                  WHERE order_id IS NOT NULL) "
                     "  AND id NOT IN (SELECT order_id FROM platform.payment_charges "
-                    "                  WHERE order_id IS NOT NULL)",
+                    "                  WHERE order_id IS NOT NULL) "
+                    "  AND id NOT IN (SELECT order_id FROM platform.order_state_log)",
                     (tenant,),
                 )
                 # **Os contactos nao se apagam aqui, e isso e desenho.**

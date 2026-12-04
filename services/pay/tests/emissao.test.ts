@@ -105,3 +105,46 @@ describe("emissao: as tres recusas definitivas nao pedem numero", () => {
     assert.deepEqual(m.servidor.registo, []);
   });
 });
+
+describe("emissao: a barreira com o cancelamento por prazo (KAM-289, 2A)", () => {
+  it("a encomenda ja cancelada pelo COM: recusa, sem pedir numero", async () => {
+    m = await montar();
+    const encomenda = m.base.estado.encomendas.get(ENCOMENDA);
+    assert.ok(encomenda !== undefined);
+    encomenda.estado = "cancelada";
+    const r = await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao);
+    assert.deepEqual(r, { tipo: "recusada", motivo: "encomenda_fechada" });
+    assert.deepEqual(m.servidor.registo, []);
+  });
+
+  it("cancelada entre a leitura e o INSERT: a cobranca nao entra, nao ha PUT, e a recusa e definitiva", async () => {
+    m = await montar();
+    const base = m.base;
+    let n = 0;
+    // A terceira transaccao da emissao (ler, `porCobranca`, `reservar`) e a do
+    // INSERT, depois do POST: o COM cancelou a encomenda antes de ela tomar a tranca.
+    const transaccao: typeof base.transaccao = async (tenant, trabalho) => {
+      n += 1;
+      if (n === 3) {
+        const encomenda = base.estado.encomendas.get(ENCOMENDA);
+        if (encomenda !== undefined) encomenda.estado = "cancelada";
+      }
+      return base.transaccao(tenant, trabalho);
+    };
+    const r = await emitirReferencia(base.ligacao(TENANT), TENANT, ENCOMENDA, { ...m.emissao, transaccao });
+    assert.deepEqual(r, { tipo: "recusada", motivo: "encomenda_fechada" });
+    assert.deepEqual(m.servidor.registo, ["POST /reference_ids"], "o numero pedido nunca ficou pagavel");
+    assert.equal(base.estado.cobrancas.size, 0);
+    assert.deepEqual(base.eventos, []);
+  });
+
+  it("a tranca da encomenda vem antes do INSERT, na mesma transaccao", async () => {
+    m = await montar();
+    await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao);
+    const consultas = m.base.consultas;
+    const tranca = consultas.indexOf("SQL_TRANCAR_COBRANCA_DA_ENCOMENDA");
+    assert.ok(tranca >= 0);
+    assert.equal(consultas[tranca + 1], "SQL_INSERIR_COBRANCA");
+    assert.deepEqual(m.base.trancas, [ENCOMENDA]);
+  });
+});

@@ -60,12 +60,24 @@ export const SQL_COBRANCA_POR_ID = `
  * (`UNIQUE (order_id, tentativa)`) ou uma cobrança activa já existente não
  * levantam, e quem chama relê a que ficou. O *trigger* do tecto e o do
  * beneficiário **levantam** na mesma — não são conflitos de unicidade.
+ *
+ * **Só sobre uma encomenda `criada`** (KAM-289, 2A). O COM cancela a encomenda
+ * que ficou sem cobrança, e esta condição, lida **depois** da tranca da
+ * encomenda (`SQL_TRANCAR_COBRANCA_DA_ENCOMENDA`, na mesma transacção), é a
+ * metade do serviço da barreira: com a encomenda já cancelada não entra nada, e
+ * quem chama lê-o como recusa. Os moldes são explícitos porque num
+ * `INSERT … SELECT` os parâmetros não herdam o tipo das colunas.
  */
 export const SQL_INSERIR_COBRANCA = `
   INSERT INTO platform.payment_charges
     (id, tenant_id, order_id, tentativa, account_id, provider, metodo,
      referencia, amount_minor, currency, valid_until)
-  VALUES ($1, $2, $3, 1, $4, $5, 'referencia', $6, $7, 'AOA', $8)
+  SELECT $1::uuid, $2::uuid, $3::uuid, 1, $4::uuid, $5::text, 'referencia',
+         $6::text, $7::bigint, 'AOA', $8::timestamptz
+   WHERE EXISTS (
+     SELECT 1 FROM platform.orders_mirror
+      WHERE id = $3::uuid AND estado = 'criada'
+   )
   ON CONFLICT DO NOTHING
 `;
 
@@ -95,6 +107,28 @@ export const SQL_SEGREDOS_DA_CONTA = `
    WHERE id = $1
 `;
 
+/**
+ * As cobranças de encomenda vencidas de uma loja (KAM-289, 1A): `emitida`, com o
+ * `valid_until` antes do limite que quem chama dá (o instante menos a folga de
+ * 15 min do `03` §6.4). Como `kamba_app`, no tenant da loja; as mais antigas
+ * primeiro, e um lote por volta.
+ */
+export const SQL_COBRANCAS_VENCIDAS = `
+  SELECT id, account_id, amount_minor, valid_until
+    FROM platform.payment_charges
+   WHERE tenant_id = $1 AND provider = $2 AND estado = 'emitida'
+     AND order_id IS NOT NULL AND valid_until < $3::timestamptz
+   ORDER BY valid_until, id
+   LIMIT $4
+`;
+
+/** O estado de uma cobrança, relido antes de escrever a expiração. */
+export const SQL_ESTADO_DA_COBRANCA = `
+  SELECT estado, amount_minor
+    FROM platform.payment_charges
+   WHERE id = $1
+`;
+
 /** Os nomes que a suite de base de dados exercita, nos dois sentidos. */
 export const CADEIAS_DO_PAY = [
   "SQL_ENCOMENDA_A_COBRAR",
@@ -106,4 +140,6 @@ export const CADEIAS_DO_PAY = [
   "SQL_COBRANCA_POR_REFERENCIA",
   "SQL_JA_REGISTADO",
   "SQL_SEGREDOS_DA_CONTA",
+  "SQL_COBRANCAS_VENCIDAS",
+  "SQL_ESTADO_DA_COBRANCA",
 ] as const;

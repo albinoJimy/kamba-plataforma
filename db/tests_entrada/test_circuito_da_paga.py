@@ -26,6 +26,13 @@ estado. Dentro da janela do `removeOnComplete` a fila absorve-a pelo `jobId`
 `payments.referencia.test.ts` e `orders.pagamento_tardio.test.ts`). O que se mede aqui
 e o efeito: nenhuma transicao, reserva nem evento a mais, e o stock no mesmo sitio.
 
+E, desde o KAM-289, o circuito da expiracao (decisoes 1A, 2A e 3A do fundador):
+
+    a reserva da criacao vive 24 h 15 min a espera da referencia, e nao 2 min
+    payment.expired no outbox -> fila -> consumidor.ts -> a reserva libertada, o
+        stock de volta e `expirada`, na mesma transaccao; o order.expired publicado
+    payment.confirmed tardio -> re-reserva e `paga` (regra 1 do `03` §6.6)
+
 Nada aqui e um dado real.
 """
 
@@ -39,6 +46,7 @@ import urllib.error
 import urllib.request
 import uuid
 
+import ligacao
 from tests import factories
 from tests_entrada import node
 from tests_entrada.test_entrada import ARRANQUE, _sonda, esperar_por, porta_livre
@@ -163,7 +171,7 @@ class TestOCircuitoDaPaga(ComConsumidorDePagamentos):
         passos = [tuple(linha) for linha in c.fetchall()]
         c.execute(
             "SELECT estado, qty, (confirmada_at IS NOT NULL) FROM platform.stock_reservations "
-            " WHERE tenant_id = %s AND order_id = %s ORDER BY line_no",
+            " WHERE tenant_id = %s AND order_id = %s ORDER BY line_no, estado",
             (tenant, encomenda),
         )
         reservas = [tuple(linha) for linha in c.fetchall()]
@@ -261,3 +269,176 @@ class TestOCircuitoDaPaga(ComConsumidorDePagamentos):
             (tenant,),
         )
         return int(self.cursor.fetchone()[0])
+
+
+    def test_a_cobranca_expirada_liberta_e_expira_e_o_tardio_paga(self) -> None:
+        """KAM-289: o circuito da expiracao e do pagamento tardio, com os processos de producao.
+
+        Corre vermelho com a encomenda deixada em `aguarda_pagamento`: o passo 3 espera
+        pela `expirada`, e a reserva e o stock tem de ter voltado na mesma volta.
+        """
+        tenant, contacto = self._loja()
+
+        # 1. A reserva da criacao espera pela referencia 24 h 15 min (2A), e nao 2 min.
+        encomenda = self._criar_encomenda(tenant, contacto)
+        self.cursor.execute(
+            "SELECT extract(epoch FROM r.expira_at - o.criado_at) FROM platform.stock_reservations r "
+            "  JOIN platform.orders_mirror o ON o.id = r.order_id WHERE r.order_id = %s",
+            (encomenda,),
+        )
+        (segundos,) = self.cursor.fetchone()
+        self.assertAlmostEqual(float(segundos), 24 * 3600 + 15 * 60, delta=60)
+
+        # 2. A referencia emitida: `aguarda_pagamento`.
+        self._emitir(tenant, encomenda, "payment.reference_issued", {
+            "provider": "proxypay", "referencia": "000000289", "valor_minor": TOTAL, "currency": "AOA",
+            "expira_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 24 * 3600)),
+        })
+        self.assertTrue(
+            esperar_por(lambda: self._estado(encomenda) == "aguarda_pagamento", PUBLICACAO),
+            f"a referencia nao foi aplicada: {self._fotografia(tenant, encomenda)}{self._registos()}",
+        )
+
+        # 3. A cobranca expirada (o servico de pagamentos reconciliou antes de a escrever).
+        self._emitir(tenant, encomenda, "payment.expired", {
+            "provider": "proxypay", "referencia": "000000289",
+            "expira_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time())),
+        })
+        self.exigir_publicado(tenant, "order.expired", "com:pagamentos")
+        expirada = self._fotografia(tenant, encomenda)
+        self.assertEqual(self._estado(encomenda), "expirada", expirada)
+        self.assertEqual(expirada["reservas"], [("libertada", QTY, True)], expirada)
+        self.assertEqual(expirada["stock"], (STOCK, 0), expirada)
+        self.assertEqual(
+            expirada["passos"][-1], ("aguarda_pagamento", "expirada", "payment.expired", "sistema"), expirada,
+        )
+
+        # 4. O pagamento tardio: re-reserva e paga, sem excepcao (ha stock).
+        self._emitir(tenant, encomenda, "payment.confirmed", {
+            "provider": "proxypay", "referencia": "000000289", "valor_minor": TOTAL, "currency": "AOA",
+            "autenticacao": {"authn_method": "hmac", "authn_ok": True},
+        })
+        self.exigir_publicado(tenant, "order.paid", "com:pagamentos")
+        fim = self._fotografia(tenant, encomenda)
+        self.assertEqual(self._estado(encomenda), "paga", fim)
+        # As duas reservas tem a mesma linha (a re-reserva, `0046`); a leitura ordena-as pelo estado.
+        # A re-reserva do tardio (KAM-050) nasce sem `confirmada_at`: consome-se na mesma transaccao.
+        self.assertEqual(fim["reservas"], [("consumida", QTY, False), ("libertada", QTY, True)], fim)
+        self.assertEqual(fim["stock"], (STOCK - QTY, 0), fim)
+        self.assertNotIn("order.exception", fim["eventos"], fim)
+        self.assertEqual(fim["dlq"], 0, fim)
+
+        # 5. A repeticao da expiracao nao liberta nem expira outra vez.
+        self.cursor.execute(
+            "UPDATE platform.events_outbox SET publicado_at = NULL, proxima_tentativa_at = now() "
+            " WHERE tenant_id = %s AND tipo = 'payment.expired'",
+            (tenant,),
+        )
+        self.assertTrue(
+            esperar_por(lambda: self._nao_publicados(tenant) == 0, PUBLICACAO),
+            f"o publicador nao republicou{self._registos()}",
+        )
+        time.sleep(PUBLICACAO / 4)
+        self.assertEqual(self._fotografia(tenant, encomenda), fim)
+
+    def _referencia(self, tenant: str, encomenda: str, numero: str) -> None:
+        self._emitir(tenant, encomenda, "payment.reference_issued", {
+            "provider": "proxypay", "referencia": numero, "valor_minor": TOTAL, "currency": "AOA",
+            "expira_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 24 * 3600)),
+        })
+        self.assertTrue(
+            esperar_por(lambda: self._estado(encomenda) == "aguarda_pagamento", PUBLICACAO),
+            f"a referencia nao foi aplicada: {self._fotografia(tenant, encomenda)}{self._registos()}",
+        )
+
+    def test_a_paragem_a_meio_nao_deixa_a_reserva_libertada_com_a_encomenda_por_expirar(self) -> None:
+        """KAM-289, criterio 2: a libertacao e a transicao na mesma transaccao, contra a base.
+
+        Um *trigger* de ensaio recusa a passagem desta encomenda a `expirada`, que
+        e o passo **depois** da libertacao. A transaccao do consumo reverte inteira:
+        a reserva continua activa e o stock no sitio. Tirado o *trigger*, a escada
+        de retentativas do consumidor aplica o evento.
+        """
+        tenant, contacto = self._loja()
+        encomenda = self._criar_encomenda(tenant, contacto)
+        self._referencia(tenant, encomenda, "000000290")
+        antes = self._fotografia(tenant, encomenda)
+
+        admin = ligacao.ligar("admin")
+        admin.autocommit = True
+        nome = f"kam289_paragem_{encomenda.replace('-', '')[:12]}"
+        cursor = admin.cursor()
+        cursor.execute(
+            f"CREATE FUNCTION platform.{nome}() RETURNS trigger LANGUAGE plpgsql AS $$ "
+            "BEGIN RAISE EXCEPTION 'paragem a meio (ensaio do KAM-289)'; END $$"
+        )
+        cursor.execute(
+            f"CREATE TRIGGER {nome} BEFORE UPDATE ON platform.orders_mirror FOR EACH ROW "
+            f"WHEN (NEW.id = '{encomenda}'::uuid AND NEW.estado = 'expirada') "
+            f"EXECUTE FUNCTION platform.{nome}()"
+        )
+        try:
+            self._emitir(tenant, encomenda, "payment.expired", {
+                "provider": "proxypay", "referencia": "000000290",
+                "expira_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time())),
+            })
+            self.assertTrue(
+                esperar_por(lambda: self._nao_publicados(tenant) == 0, PUBLICACAO),
+                f"o payment.expired nao saiu{self._registos()}",
+            )
+            # A primeira tentativa e a de 1 s: as duas primeiras ja falharam aqui.
+            time.sleep(4)
+            meio = self._fotografia(tenant, encomenda)
+            self.assertEqual(self._estado(encomenda), "aguarda_pagamento", meio)
+            self.assertEqual(meio["reservas"], antes["reservas"], meio)
+            self.assertEqual(meio["stock"], antes["stock"], meio)
+            self.assertNotIn("order.expired", meio["eventos"], meio)
+        finally:
+            cursor.execute(f"DROP TRIGGER {nome} ON platform.orders_mirror")
+            cursor.execute(f"DROP FUNCTION platform.{nome}()")
+            admin.close()
+
+        # A retentativa seguinte (a dos 30 s) aplica-o, e uma so vez.
+        self.assertTrue(
+            esperar_por(lambda: self._estado(encomenda) == "expirada", 90),
+            f"a retentativa nao aplicou: {self._fotografia(tenant, encomenda)}{self._registos()}",
+        )
+        fim = self._fotografia(tenant, encomenda)
+        self.assertEqual(fim["reservas"], [("libertada", QTY, True)], fim)
+        self.assertEqual(fim["stock"], (STOCK, 0), fim)
+        self.assertEqual(fim["dlq"], 0, fim)
+
+    def test_a_referencia_que_nasce_tarde_nao_perde_o_stock(self) -> None:
+        """KAM-289, criterio 4: com o servico de pagamentos parado e depois de pe.
+
+        O servico de pagamentos nao corre nesta suite: a encomenda fica `criada`. O
+        varrimento de producao (`varrer_sem_referencia.ts`, o do `CronJob`) corre e
+        nao a toca, porque ainda esta no prazo. A referencia chega depois (o servico
+        «de pe»), e a encomenda passa a `aguarda_pagamento` com o stock guardado.
+        """
+        tenant, contacto = self._loja()
+        encomenda = self._criar_encomenda(tenant, contacto)
+        varrimento = node.lancar(
+            "services/com",
+            "src/orders/varrer_sem_referencia.ts",
+            {
+                "KAMBA_COM_DB_URL": node.url_da_base("app"),
+                "KAMBA_COM_OPS_DB_URL": node.url_da_base("batch"),
+                "KAMBA_ENV": "dev",
+            },
+            "semref",
+        )
+        try:
+            self.assertTrue(esperar_por(lambda: not varrimento.vivo(), ARRANQUE), varrimento.diagnostico())
+            self.assertEqual(varrimento.popen.poll(), 0, varrimento.diagnostico())
+        finally:
+            varrimento.parar()
+        depois_do_varrimento = self._fotografia(tenant, encomenda)
+        self.assertEqual(self._estado(encomenda), "criada", depois_do_varrimento)
+        self.assertEqual(depois_do_varrimento["reservas"], [("ativa", QTY, False)], depois_do_varrimento)
+        self.assertEqual(depois_do_varrimento["stock"], (STOCK, QTY), depois_do_varrimento)
+
+        self._referencia(tenant, encomenda, "000000291")
+        fim = self._fotografia(tenant, encomenda)
+        self.assertEqual(fim["reservas"], [("ativa", QTY, True)], fim)
+        self.assertEqual(fim["stock"], (STOCK, QTY), fim)

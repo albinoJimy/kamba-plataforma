@@ -105,13 +105,14 @@ class TestPodeTransitar(unittest.TestCase):
 
 
 class TestEstadoPretendido(unittest.TestCase):
-    def test_sao_os_tres_tipos_que_causam_a_transicao(self) -> None:
-        """Os dois que pagam e, desde o KAM-279, a referencia emitida."""
+    def test_sao_os_quatro_tipos_que_causam_a_transicao(self) -> None:
+        """Os dois que pagam, a referencia emitida (KAM-279) e a cobranca expirada (KAM-289)."""
         self.assertEqual(
             set(ESTADO_PRETENDIDO),
-            {"payment.confirmed", "payment.manual_confirmed", "payment.reference_issued"},
+            {"payment.confirmed", "payment.manual_confirmed", "payment.reference_issued", "payment.expired"},
         )
         self.assertEqual(ESTADO_PRETENDIDO["payment.reference_issued"], "aguarda_pagamento")
+        self.assertEqual(ESTADO_PRETENDIDO["payment.expired"], "expirada")
 
     def test_os_eventos_que_o_com_emite_depois_nao_estao_aqui(self) -> None:
         """Quem os consome esta a ser informado, nao a decidir.
@@ -220,7 +221,7 @@ class TestParidadeDoTypeScript(unittest.TestCase):
     def test_os_estados_pretendidos_sao_os_mesmos(self) -> None:
         bloco = self._bloco("ESTADO_PRETENDIDO")
         do_ts = dict(re.findall(r"'([\w.]+)': '([a-z_]+)'", bloco))
-        self.assertEqual(len(do_ts), 3, do_ts)
+        self.assertEqual(len(do_ts), 4, do_ts)  # KAM-289: com o `payment.expired`
         self.assertEqual(do_ts, dict(ESTADO_PRETENDIDO))
 
 

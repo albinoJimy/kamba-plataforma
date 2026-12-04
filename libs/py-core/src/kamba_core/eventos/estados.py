@@ -70,9 +70,10 @@ TRANSICOES: Mapping[str, tuple[str, ...]] = {
 #:
 #: O criterio e um so, e e esse que decide a lista: estao aqui os eventos cujo
 #: consumo **aplica** a transicao, e e por isso que precisam da pre-condicao de
-#: estado. Sao os dois de pagamento e, desde o KAM-279, a referencia emitida
-#: (que causa o `aguarda_pagamento` no COM); a razao e o ADR-013 — o `paga` so e
-#: alcancavel por evento autenticado.
+#: estado. Sao os dois de pagamento, desde o KAM-279 a referencia emitida (que
+#: causa o `aguarda_pagamento` no COM) e desde o KAM-289 a cobranca expirada (que
+#: causa a `expirada`); a razao e o ADR-013 — o `paga` so e alcancavel por evento
+#: autenticado.
 #:
 #: **Nao** estao aqui: `order.expired`, `order.delivered` e `order.paid`. Esses
 #: sao emitidos pelo COM **depois** da transicao (`docs/tecnica/03` §6): quem os
@@ -90,6 +91,9 @@ ESTADO_PRETENDIDO: Mapping[str, str] = {
     # consumidores Python (AGR, IDX) nao aplicam transicao
     # (`aplica_transicao=False`), pelo que nao lhes muda nada.
     "payment.reference_issued": "aguarda_pagamento",
+    # KAM-289 (1A): a cobranca expirou, e o COM passa a encomenda a `expirada`
+    # ao ler o evento. Tambem so o consumidor do COM o aplica.
+    "payment.expired": "expirada",
 }
 
 

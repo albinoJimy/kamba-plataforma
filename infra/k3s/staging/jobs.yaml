@@ -41,6 +41,35 @@ jobs:
       KAMBA_COM_DB_URL: ${KAMBA_COM_DB_URL:?o cofre entrega a cadeia do kamba_app}
       # A cadeia do kamba_batch que o cofre de staging já tem; o nome do lado de dentro é o do COM.
       KAMBA_COM_OPS_DB_URL: ${KAMBA_PUBLICADOR_DB_URL:?o cofre entrega a cadeia do kamba_batch}
+  - nome: encomendas-sem-referencia
+    estado: agendado
+    ponto_de_entrada:
+      ficheiro: services/com/src/orders/varrer_sem_referencia.ts
+      simbolo: async function principal
+    papeis:
+      - kamba_app
+      - kamba_batch
+    periodicidade: a cada 5 minutos; o prazo é de 24 h 15 min desde a criação (proposta aprovada), e cinco minutos não lhe mudam nada
+    fonte: >-
+      Decisão 2A do fundador de 2026-12-03 (bloco do KAM-289): a encomenda criada sem cobrança cancela-se ao fim de
+      24 h 15 min, com a tranca que o serviço de pagamentos também toma; services/com/src/orders/sem_referencia.ts
+      (PRAZO_SEM_REFERENCIA_MS)
+    corre_hoje: em lado nenhum até este ticket
+    quem_chama: o CronJob encomendas-sem-referencia
+    modelo: com
+    comando:
+      - node
+      - services/com/src/orders/varrer_sem_referencia.ts
+    redes:
+      - data
+    cron: "*/5 * * * *"
+    prazo_s: 240
+    ambiente:
+      NODE_ENV: production
+      KAMBA_ENV: staging
+      KAMBA_COM_DB_URL: ${KAMBA_COM_DB_URL:?o cofre entrega a cadeia do kamba_app}
+      # A cadeia do kamba_batch que o cofre de staging já tem; o nome do lado de dentro é o do COM.
+      KAMBA_COM_OPS_DB_URL: ${KAMBA_PUBLICADOR_DB_URL:?o cofre entrega a cadeia do kamba_batch}
 
   # ------------------------------------------------------ com ciclo próprio
   - nome: onboarding-lote-ciclos
@@ -202,8 +231,23 @@ jobs:
     corre_hoje: em lado nenhum; a fila adiada só tem a implementação em memória
     quem_chama: ninguém
     razao: >-
-      Decisão do fundador de 2026-12-01: a expiração automática das reservas não se agenda nesta onda e vai
-      para o ticket dela (KAM-289).
+      Substituída pelo KAM-289 (decisões 1A e 2A do fundador, 2026-12-03): este varrimento liberta a reserva sem
+      passar a encomenda a expirada, e a expiração da compra passou a ser a expiracao-das-cobrancas do serviço de
+      pagamentos, com o consumidor do COM, e o cancelamento encomendas-sem-referencia.
+  - nome: expiracao-das-cobrancas
+    estado: ciclo_proprio
+    servico: pay
+    ponto_de_entrada:
+      ficheiro: services/pay/src/expiracao.ts
+      simbolo: PERIODO_DA_EXPIRACAO_MS
+    papeis:
+      - kamba_app
+    periodicidade: de 60 s em 60 s (PERIODO_DA_EXPIRACAO_MS, proposta); expira 15 min depois do fim da validade
+    fonte: >-
+      Decisões 1A e 4A do fundador de 2026-12-03 (bloco do KAM-289) e services/pay/src/expiracao.ts; a folga é a do
+      docs/tecnica/03 §6.4
+    corre_hoje: no Deployment pay, um ciclo com setInterval (agendarExpiracao), com o adaptador ProxyPay activo
+    quem_chama: o próprio processo
   - nome: lembretes-de-marcacao
     estado: por_agendar
     ponto_de_entrada:
