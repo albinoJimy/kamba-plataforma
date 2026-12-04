@@ -9,6 +9,11 @@
 #   corre-se no nó com `doppler run --`, e lê-as do ambiente.
 # `do_no`: o que só o nó sabe, e não se versiona: o endereço público (o nome do `Ingress` `entrada`), o país do
 #   armazenamento (dado no comando) e o *commit* que se aplica.
+# `gerados`: segredos que o nó gera e que nenhum serviço lê, só um passo da base. O *token* do *webhook* da conta
+#   ProxyPay (KAM-278) lê-o o `db/loja_staging.py conta-proxypay`, e quem configura o portal lê-o no nó.
+#
+# KAM-278: a `KAMBA_PAY_CONFORMIDADE` fica vazia até a suite de conformidade correr verde na *sandbox*; então
+# passa a `proxypay_rps`, num PR. A chave da *sandbox* é de terceiros: o fundador dá-a ao `segredos`.
 
 version: 1
 valores:
@@ -22,9 +27,13 @@ valores:
   KAMBA_STORAGE_REGION: staging
   KAMBA_STORAGE_DESTINO_PROVIDER: seaweedfs
   KAMBA_DATA_CLASS: synthetic
+  KAMBA_PAY_CONFORMIDADE: ""
 terceiros:
   - KAMBA_SECRET_META_APP_SECRET
   - KAMBA_SECRET_LLM_PROVIDER_KEY__anthropic
+  - KAMBA_SECRET_PROXYPAY_API_KEY
+gerados:
+  - KAMBA_LOJA_PROXYPAY_WEBHOOK
 do_no:
   CHATWOOT_FRONTEND_URL: entrada
   KAMBA_STORAGE_DESTINO_COUNTRY: pais

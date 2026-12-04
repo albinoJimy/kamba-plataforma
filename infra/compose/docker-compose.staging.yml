@@ -867,9 +867,9 @@ services:
       KAMBA_PAY_PROXYPAY_BASE: https://api.sandbox.proxypay.co.ao
       KAMBA_PAY_CONFORMIDADE: ${KAMBA_PAY_CONFORMIDADE:-}
       # A chave da conta da loja de ensaio, pela `credenciais_ref`
-      # `proxypay_api_key` (`ops/secrets-inventory.yaml`). Escreve-a o
-      # `db/loja_staging.py conta-proxypay` quando houver chaves; vazia, nada se
-      # cobra nem se verifica. O compose de `prod` nao a tem.
+      # `proxypay_api_key` (`ops/secrets-inventory.yaml`). No cluster entra pelo
+      # `segredos` do no, como chave de terceiros (`infra/k3s/staging/configuracao.yaml`);
+      # vazia, nada se cobra nem se verifica. O compose de `prod` nao a tem.
       KAMBA_SECRET_PROXYPAY_API_KEY: ${KAMBA_SECRET_PROXYPAY_API_KEY:-}
     networks:
       - app

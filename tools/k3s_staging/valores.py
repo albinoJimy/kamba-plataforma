@@ -66,6 +66,8 @@ class Configuracao:
         self.valores: dict[str, str] = {str(k): str(v) for k, v in (dados.get("valores") or {}).items()}
         self.terceiros: set[str] = {str(x) for x in dados.get("terceiros") or []}
         self.do_no: dict[str, str] = {str(k): str(v) for k, v in (dados.get("do_no") or {}).items()}
+        #: Os que o no gera e nenhum servico le, so um passo da base (o token do webhook do KAM-278).
+        self.gerados: list[str] = [str(x) for x in dados.get("gerados") or []]
         estranhos = set(self.do_no.values()) - COMO_DO_NO
         if estranhos:
             raise fonte.FormaDesconhecida(f"{CONFIGURACAO}: `do_no` com {sorted(estranhos)}")
@@ -122,7 +124,7 @@ class Classificacao:
         # E o que os passos da base pedem: as senhas de todos os papeis, mesmo os que nenhum
         # servico desta pilha usa (o `migrator`, o `audit`, os do pagamento, o de excepcao).
         passo = aplicar.preparar_staging(raiz)
-        for nome in (*passo.DO_BOOTSTRAP, *passo.DO_ALEMBIC, *passo.DO_PAPEL):
+        for nome in (*passo.DO_BOOTSTRAP, *passo.DO_ALEMBIC, *passo.DO_PAPEL, *configuracao.gerados):
             self._classificar(nome, True)
 
     def _exigida(self, servico: str, chave: str, achado: re.Match) -> bool:
