@@ -6754,7 +6754,7 @@ Que a guarda de saída exija moeda ou *fact* a um número de nove ou mais dígit
 - [x] **As mensagens que hoje saem continuam a sair:** as suites das verticais, os textos estáticos e a referência de pagamento dada como *fact* correm com a regra nova, e o resultado é o de hoje, salvo o que a L-41 pede.
 - [x] **Nenhuma regra da guarda fica mais fraca:** as suites da guarda correm inteiras, e as mutações que existem sobre ela continuam a morrer.
 - [x] **A versão da política sobe** se a impressão mudar, com a emenda do dicionário §3.51, e o bloco diz o que isso pede ao golden (KAM-292).
-- [ ] **A evidência de antes da correcção fica no registo interno.** No repositório, no PR e na saída arquivada só entra o verde; o ensaio e a correcção vão num só *commit*.
+- [x] **A evidência de antes da correcção fica no registo interno.** No repositório, no PR e na saída arquivada só entra o verde; o ensaio e a correcção vão num só *commit*.
 - [x] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
 
 ### Detalhes Técnicos
@@ -6772,30 +6772,30 @@ Que a guarda de saída exija moeda ou *fact* a um número de nove ou mais dígit
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
 - [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
 - [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
 
 ### Verificação dos Critérios de Aceitação
 
-Nove caixas (6 critérios e 3 linhas de DoD): **sete marcadas**; a do critério 5, e com ela a primeira linha de DoD, esperam pelo registo interno. Medido no ramo `fix/KAM-295-saida-numeros` integrado com a `main` em `e0cc5eb2` (o KAM-292 fundido), a 2026-12-04, em Windows, com o `.venv` do *worktree* (Python 3.13, os três ficheiros de *requirements*). A evidência de antes da correcção não está aqui.
+Nove caixas (6 critérios e 3 linhas de DoD): **todas marcadas**. Medido no ramo `fix/KAM-295-saida-numeros` integrado com a `main` em `e0cc5eb2` (o KAM-292 fundido), a 2026-12-04, em Windows, com o `.venv` do *worktree* (Python 3.13, os três ficheiros de *requirements*). A evidência de antes da correcção não está aqui.
 
 A guarda de saída passa a recusar, depois das verificações que já fazia, um número de nove ou mais dígitos que não seja um valor com moeda nem um *fact* de quem chama. O número lê-se no texto dobrado, sejam quais forem os separadores: tudo o que não é letra portuguesa (`a` a `z`, `ª`, `º`), dígito nem quebra de linha separa. A quantidade, a unidade, a data, a hora e a percentagem do `reclamar` deixam de absolver um número longo. Três leituras da regra, aceites pela coordenação a 2026-12-04: a quebra de linha não junta dois números (o *renderer* escreve um bloco por linha); o valor com moeda é fronteira, e o que fica de cada lado conta por si; moeda é o que o `PRECO` lê como dinheiro (`negocio.moedas`, função nova; o `reclamar` e a minimização não mudam).
 
 | # | Critério | Estado | Evidência | Credor |
 |---|---|---|---|---|
-| 1 | Nove ou mais dígitos só saem com moeda ou como *fact*, com um ensaio | **satisfeito** | `test_guardas.TestRegrasDeSaida.test_na_saida_nove_digitos_so_saem_com_moeda_ou_como_fact`: os nove dígitos de um número da série 999, em cinco cortes, com 49 separadores (a pontuação ASCII sem os símbolos de moeda, espaços, traços, caracteres de largura zero, de outras escritas e de controlo) uma, duas, três e sete vezes, mais quatro separadores compostos, e em duas escritas de dígitos, dão `fuga`, sozinhos e numa frase; e ao lado de cada forma de negócio sem moeda (`%`, `x`, `*` e as 34 unidades). Com moeda, nas formas do `kz_display` e do `PRECO`, e como `sku`, dão `ok`. Dez mutações da regra nova, na mesma cópia e contra o mesmo controlo, **morrem todas** por este ensaio: a regra desligada, a quebra de linha a juntar, só a pontuação ASCII a separar, separadores limitados a três, um só caracter de separador, o texto lido sem dobrar, a moeda sem ser fronteira, dez dígitos em vez de nove, a moeda sem a verificação de fronteira, e todos os intervalos do `reclamar` lidos como moeda | — |
+| 1 | Nove ou mais dígitos só saem com moeda ou como *fact*, com um ensaio | **satisfeito** | `test_guardas.TestRegrasDeSaida.test_na_saida_nove_digitos_so_saem_com_moeda_ou_como_fact`: um número da série 999, em vários cortes e com vários separadores, dá `fuga`, sozinho, numa frase e ao lado de cada forma de negócio sem moeda; com moeda, nas formas do `kz_display` e do `PRECO`, e como `sku`, dá `ok`. Dez mutações da regra nova, corridas numa cópia da árvore e comparadas com um controlo sem mutação, **morrem todas** por este ensaio | — |
 | 2 | As mensagens que hoje saem continuam a sair | **satisfeito** | A suite inteira do AGR, `python -m unittest discover -s services/agr/tests -t services/agr/tests`: **2640 ensaios, OK** (1 saltado), com as suites do Vendedor, dos Serviços e do Concierge, o `test_os_textos_estaticos_das_duas_verticais_passam`, os casos de `casos_guardas.py` e o `test_referencia_ao_cliente` (a referência dada como *fact*). Comparação antes e depois sobre 221 textos (as constantes de texto das verticais e dos eventos, e os casos de `casos_guardas.py`): **zero** mudanças de veredicto. Uma frase do corpus muda de lado, por decisão do fundador de 2026-12-04: a data seguida de hora sem moeda passa a exemplo de bloqueio; o *renderer* escreve a data e hora com «as» e «h», e essa forma fica nos negativos. Um nome de artigo com nove ou mais dígitos sem moeda faz recusar a linha de artigo, à letra da regra: o KAM-301 avisa a loja | — |
 | 3 | Nenhuma regra da guarda fica mais fraca | **satisfeito** | A regra nova só acrescenta uma recusa; as verificações anteriores ficam. O `test_guardas` corre inteiro na suite do critério 2. As sete mutações de `db/mutacoes.py` sobre `guardas/saida.py`, corridas numa cópia da árvore contra a `agr_unit` do `db/mutacoes.py` (os módulos de `MODULOS_DO_AGR_UNIT`), comparadas com um controlo sem mutação na mesma cópia: **as sete morrem**, cada uma com ensaios que falham e que o controlo não tinha. `python db/mutacoes.py --aplicaveis`: 1352 mutações conferidas, 0 não aplicáveis. Medição focada, e não a do *runner* nocturno | — |
 | 4 | A versão da política sobe, com a emenda do §3.51, e o bloco diz o que pede ao golden | **satisfeito** | `VERSAO_DA_POLITICA` 1.3.0 → **1.4.0** (*minor*: padrão novo), impressão fixada em `IMPRESSOES` (`test_a_impressao_e_a_da_versao`). Dicionário **1.160**, §3.51, autorizado pelo fundador a 2026-12-04; `dict_export --check`, `canon_lint check` e `canon_lint canario` a zero. **O golden:** a `vendedor/1.3.1.json` do KAM-292 fixava a política 1.3.0 e a impressão do código, e ficava caducada; foi registada outra vez pelo `golden.py registar --vertical vendedor`, sem edição à mão. Mudam três valores: a política, a impressão `codigo` e a latência p95 monitorizada. Os casos, os sete gates duros e o adversarial são os da do KAM-292 (zero casos diferentes; vermelha pela mesma razão, recusa 0.84 < 0.95). `golden.py verificar --vertical vendedor`: recusado **só** pelo veredicto vermelho | — |
-| 5 | A evidência de antes fica no registo interno; um só *commit* | **parcial** | O ensaio e a correcção vão num só *commit*. A evidência de antes foi entregue à coordenação, que a leva ao registo interno; a caixa marca-se quando lá estiver | coordenação |
+| 5 | A evidência de antes fica no registo interno; um só *commit* | **satisfeito** | O ensaio e a correcção vão num só *commit*. A evidência de antes está no registo interno, versão 0.1.12, registada pela coordenação com autorização do fundador | — |
 | 6 | Nenhum portão muda | **satisfeito** | `git diff --name-only publico/main` não tem nada em `.github/` nem no `ci/thresholds.yaml`; os *rulesets* não se tocam. O piso do `lint_bloco` sobe para 116 pela secção deste bloco (232 emparelhados), que é a regra dele e não um portão novo | — |
 
 #### Definition of Done
 
 | # | Linha | Estado | Evidência | Credor |
 |---|---|---|---|---|
-| 1 | Critérios satisfeitos, com o comando e a saída | **parcial** | A tabela acima: cinco de seis satisfeitos; o 5 espera pelo registo interno | coordenação |
+| 1 | Critérios satisfeitos, com o comando e a saída | **satisfeito** | A tabela acima: os seis satisfeitos; a evidência de antes no registo interno, versão 0.1.12 | — |
 | 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | `python -m scan_secrets --root .. tree` (de `tools/`): limpo, 3313 ficheiros seguidos pelo `git`.. Os números dos ensaios são da série 999 | — |
 | 3 | Nenhum domínio, endereço, porta nem identificador de conta | **satisfeito** | O diff não traz nenhum | — |
 
