@@ -46,6 +46,9 @@ CRIPTOGRAMA = "criptograma-de-ensaio-276"
 SERVICOS = fonte.ler(RAIZ)
 IMAGEM = "registo.exemplo/kamba/x@sha256:" + "a" * 64
 IMAGENS = {o: IMAGEM for o in {s.dockerfile for s in SERVICOS.values() if s.dockerfile} | {aplicar.DB}}
+#: Os nomes que o `segredos` escreveu no no: todos os que a configuracao pede.
+NO_NO = frozenset(aplicar.valores_mod.Classificacao(
+    RAIZ, SERVICOS, aplicar.valores_mod.Configuracao(RAIZ)).base)
 
 
 def valores(**mudancas: str | None) -> dict[str, str]:
@@ -76,6 +79,7 @@ class Falso(aplicar.Cluster):
         self.espera = 1
         self.kubeconfig = Path("kubeconfig")
         self.contexto = "ensaio"
+        self.no_no = NO_NO
 
     def correr(self, *args: str, entrada: str | None = None, tempo: float = 0):
         self.pedidos.append(args)
@@ -83,6 +87,8 @@ class Falso(aplicar.Cluster):
         saida = ""
         if args[0] == "apply":
             self.aplicados += json.loads(entrada or "")["items"]
+        elif args[:3] == ("get", "configmap", aplicar.valores_mod.NOMES):
+            saida = " ".join(sorted(self.no_no))
         elif args[:2] == ("get", "configmap"):
             saida = self.ambiente
         elif args[:2] == ("get", "service"):
@@ -344,41 +350,51 @@ class TestContaProxyPay(Ensaio):
                 self.assertEqual(codigo, 2)
                 self.assertEqual([p[:2] for p in self.cluster.pedidos], [("get", "configmap")])
 
-    def test_a_chave_e_o_token_vao_para_o_ficheiro_e_nao_para_a_saida(self) -> None:
+    def test_o_token_vem_do_secret_do_no_e_nada_fica_nesta_maquina(self) -> None:
+        """Depois do KAM-294 o `--env-file` ja nao alimenta o no: o token e do Secret dele."""
         self.cluster = Falso(registo=json.dumps(
-            {"conta_id": loja.CONTA_PROXYPAY, "estado": "teste_sandbox_ok", "criada": True, "token_usado": True}))
+            {"conta_id": loja.CONTA_PROXYPAY, "estado": "teste_sandbox_ok", "criada": True, "token_rodado": False}))
         env = self.env_file()
-        codigo, saida, erro = self.correr("conta-proxypay", "--chave-stdin", env=env, entrada=self.CHAVE + "\n")
-        self.assertEqual(codigo, 0, erro)
-        # O token nasce no anfitriao e chega ao passo so pelo Secret transitorio.
-        passo = self.segredo_do_passo()
-        token = passo[loja.VARIAVEL_DO_CANDIDATO]
-        self.assertGreaterEqual(len(token), 32)
-        self.assertEqual(passo[loja.VARIAVEL_DE_RODAR], "sim")
-        texto = env.read_text(encoding="utf-8")
-        self.assertIn(f"{loja.VARIAVEL_DA_CHAVE_PROXYPAY}={self.CHAVE}", texto)
-        self.assertIn(f"{loja.VARIAVEL_DO_WEBHOOK}={token}", texto)
-        # KAM-288: as lojas que o `pay` reconcilia ja nao vao para os valores:
-        # vem da porta `pay_lojas_a_reconciliar` da base.
-        self.assertNotIn("KAMBA_PAY_TENANTS", texto)
-        for segredo in (self.CHAVE, token):
-            self.assertNotIn(segredo, saida + erro)
-        self.assertIn(("delete", "secret", "loja-1-segredos", "--ignore-not-found"), self.cluster.pedidos)
-        # A chave nao vai ao cluster: nem ao Secret do passo, nem a um argumento.
-        self.assertNotIn(self.CHAVE, json.dumps(self.cluster.aplicados) + "".join(self.cluster.entradas))
-        self.assertIn("conta-proxypay", self.trabalhos()[0]["spec"]["template"]["spec"]["containers"][0]["args"])
-        self.assertEqual(json.loads(saida)["chave"], "guardada")
-
-    def test_sem_chaves_a_conta_nasce_e_a_chave_fica_por_entrar(self) -> None:
-        self.cluster = Falso(registo=json.dumps(
-            {"conta_id": loja.CONTA_PROXYPAY, "estado": "teste_sandbox_ok", "criada": False, "token_usado": False}))
-        env = self.env_file(**{loja.VARIAVEL_DO_WEBHOOK: "t" * 43})
+        antes = env.read_bytes()
         codigo, saida, erro = self.correr("conta-proxypay", env=env)
         self.assertEqual(codigo, 0, erro)
-        self.assertEqual(json.loads(saida)["chave"], "por entrar (chaves do fundador)")
-        # Com o token nos valores, nao se roda: o portal ja o tem.
-        self.assertEqual(self.segredo_do_passo()[loja.VARIAVEL_DE_RODAR], "nao")
-        self.assertNotIn(loja.VARIAVEL_DO_WEBHOOK, json.loads(saida)["guardados"])
+        self.assertEqual(env.read_bytes(), antes, "o comando escreveu no ficheiro de valores")
+        (job,) = self.trabalhos()
+        self.assertIn("conta-proxypay", job["spec"]["template"]["spec"]["containers"][0]["args"])
+        projectado = [f for v in job["spec"]["template"]["spec"]["volumes"] if "projected" in v
+                      for f in v["projected"]["sources"]]
+        (do_no,) = [f["secret"] for f in projectado if f.get("secret", {}).get("name") == aplicar.valores_mod.SEGREDO]
+        self.assertIn(loja.VARIAVEL_DO_WEBHOOK, {i["key"] for i in do_no["items"]})
+        # O Secret transitorio do passo le o token do no; nao o leva.
+        passo = base64.b64decode(
+            [o for o in self.cluster.aplicados if o["kind"] == "Secret"][0]["data"]["segredos.env"]).decode()
+        leitura = f"IFS= read -r {loja.VARIAVEL_DO_WEBHOOK} < {aplicar.valores_mod.PASTA}/{loja.VARIAVEL_DO_WEBHOOK}"
+        self.assertIn(leitura, passo)
+        self.assertIn(f'{loja.VARIAVEL_DO_WEBHOOK}="${{{loja.VARIAVEL_DO_WEBHOOK}:?}}"', passo)
+        self.assertNotIn("CANDIDATO", passo)
+        self.assertEqual(json.loads(saida)["token_rodado"], False)
+        self.assertIn(loja.VARIAVEL_DA_CHAVE_PROXYPAY, json.loads(saida)["seguinte"])
+
+    def test_o_token_e_um_gerado_do_no_e_a_chave_de_terceiros(self) -> None:
+        """A classificacao do k3s: sem ela o Secret nao os teria, e o passo recusava."""
+        configuracao = aplicar.valores_mod.Configuracao(loja.RAIZ)
+        base = aplicar.valores_mod.Classificacao(loja.RAIZ, fonte.ler(loja.RAIZ), configuracao).base
+        self.assertEqual(base[loja.VARIAVEL_DO_WEBHOOK][0], "gerado")
+        self.assertEqual(base[loja.VARIAVEL_DA_CHAVE_PROXYPAY], ("terceiro", ""))
+
+    def test_sem_o_token_no_secret_o_passo_recusa_antes_do_trabalho(self) -> None:
+        """A configuracao ja pede o token e o no ainda nao o gerou: recusa, sem um `Job` pendurado."""
+        self.cluster = Falso(registo="{}")
+        self.cluster.no_no = NO_NO - {loja.VARIAVEL_DO_WEBHOOK}
+        codigo, _, erro = self.correr("conta-proxypay")
+        self.assertEqual(codigo, 2)
+        self.assertIn(loja.VARIAVEL_DO_WEBHOOK, erro)
+        self.assertIn("segredos", erro)
+        self.assertEqual(self.trabalhos(), [])
+        # O controlo: com ele no no, o mesmo comando cria o trabalho.
+        self.cluster.no_no = NO_NO
+        self.assertEqual(self.correr("conta-proxypay")[0], 0)
+        self.assertEqual(len(self.trabalhos()), 1)
 
 
 class TestCredencial(Ensaio):
@@ -635,7 +651,7 @@ class TestBase(ComBase):
         (antes,) = self._ler(estado, (loja.TENANT,))
         self.assertNotEqual(antes[0], "ativo")
         self.assertEqual(antes[1], loja.FASE_ANTES_DE_ACTIVAR)
-        feita = loja.criar_conta_proxypay(self.como, None, "a" * 43, rodar=True)
+        feita = loja.criar_conta_proxypay(self.como, None, "a" * 43)
         self.assertEqual((feita["criada"], feita["estado"]), (True, "teste_sandbox_ok"))
         self.semear()
         self.assertEqual(self._ler(estado, (loja.TENANT,))[0][0], "ativo")
@@ -653,19 +669,35 @@ class TestBase(ComBase):
         """KAM-278: a linha que o `pay` le (estado, referencia da chave), e as duas recusas."""
         self.semear()
         with self.assertRaises(loja.Recusa):
-            loja.criar_conta_proxypay(self.como, None, "a" * 43, rodar=True)
+            loja.criar_conta_proxypay(self.como, None, "a" * 43)
         self.assertEqual(self._ler("SELECT count(*) FROM platform.payment_accounts WHERE tenant_id = %s",
                                    (loja.TENANT,)), [[0]])
         with self.assertRaises(loja.Recusa):
-            loja.criar_conta_proxypay(self.como, "entidade-que-nao-e-numero", "a" * 43, rodar=True)
+            loja.criar_conta_proxypay(self.como, "entidade-que-nao-e-numero", "a" * 43)
+        with self.assertRaises(loja.Recusa):
+            loja.criar_conta_proxypay(self.como, None, "")
 
-    def test_a_conta_proxypay_repetida_nao_gera_outro_token(self) -> None:
+    def test_o_passo_de_dentro_grava_o_token_do_no_e_nao_outra_variavel(self) -> None:
+        """A ligacao `dentro` -> `criar_conta_proxypay`: o token gravado e o da variavel do Secret."""
+        loja.semear_base(self.como, KID, NUMERO, CONTA_META, activar=False)
+        token = "c" * 64
+        ambiente = valores() | {"KAMBA_DB_HOST": "postgres", "KUBERNETES_SERVICE_HOST": "192.0.2.1",
+                                loja.VARIAVEL_DO_WEBHOOK: token, loja.VARIAVEL_DA_ENTIDADE: "99999"}
+        with mock.patch.object(loja, "ligacoes", lambda: contextlib.nullcontext(self.como)):
+            feita = loja.dentro("conta-proxypay", 1, "", ambiente)
+        self.assertEqual((feita["criada"], feita["estado"]), (True, "teste_sandbox_ok"))
+        self.assertNotIn(token, json.dumps(feita))
+        self.assertEqual(
+            self._ler("SELECT webhook_token = %s, entidade FROM platform.payment_accounts WHERE id = %s",
+                      (token, loja.CONTA_PROXYPAY)), [[True, "99999"]])
+
+    def test_a_conta_proxypay_repetida_fica_com_o_token_do_no(self) -> None:
         loja.semear_base(self.como, KID, NUMERO, CONTA_META, activar=False)
         um, outro = "a" * 43, "b" * 43
-        primeira = loja.criar_conta_proxypay(self.como, "99999", um, rodar=True)
-        segunda = loja.criar_conta_proxypay(self.como, "99999", outro, rodar=False)
-        self.assertEqual((primeira["criada"], primeira["token_usado"]), (True, True))
-        self.assertEqual((segunda["criada"], segunda["token_usado"]), (False, False))
+        primeira = loja.criar_conta_proxypay(self.como, "99999", um)
+        segunda = loja.criar_conta_proxypay(self.como, "99999", um)
+        self.assertEqual((primeira["criada"], primeira["token_rodado"]), (True, False))
+        self.assertEqual((segunda["criada"], segunda["token_rodado"]), (False, False))
         self.assertNotIn("webhook_token", primeira, "o token nao volta pela saida do passo")
         self.assertEqual(
             self._ler("SELECT provider, estado, credenciais_ref, entidade, webhook_token = %s "
@@ -677,9 +709,9 @@ class TestBase(ComBase):
         self.cursor.execute("SELECT account_id, estado FROM platform.resolve_webhook_token(%s)", (um,))
         self.assertEqual([list(x) for x in self.cursor.fetchall()], [[uuid.UUID(loja.CONTA_PROXYPAY), "teste_sandbox_ok"]])
         self.cursor.execute("RESET ROLE")
-        # Perdido o token nos valores, a corrida seguinte roda-o.
-        terceira = loja.criar_conta_proxypay(self.como, "99999", outro, rodar=True)
-        self.assertEqual(terceira["token_usado"], True)
+        # Com outro token no Secret do no (refeito), a corrida seguinte passa a conta a ele.
+        terceira = loja.criar_conta_proxypay(self.como, "99999", outro)
+        self.assertEqual(terceira["token_rodado"], True)
         self.assertEqual(self._ler("SELECT webhook_token = %s FROM platform.payment_accounts WHERE id = %s",
                                    (outro, loja.CONTA_PROXYPAY)), [[True]])
 
