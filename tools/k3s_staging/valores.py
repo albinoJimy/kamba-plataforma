@@ -11,7 +11,10 @@ no** e nunca passam por esta maquina. O comando manda ao no um guiao, pela entra
 3. gera o que falta, com a forma que o servico que o le exige;
 4. deixa vazias as chaves de terceiros, a nao ser que venham do ambiente do no (a porta do Doppler:
    `doppler run -- python3 -`);
-5. escreve o Secret, e diz so nomes e contagens.
+5. cifra os `cifrados` (KAM-296): o valor em claro vem do ambiente do no, pela mesma porta, e cifra-se
+   **dentro do servico que o le**, com a KEK dele, pelo `kubectl exec` do proprio no; no Secret fica so o
+   criptograma, e um criptograma que ja abre para o mesmo valor fica como esta;
+6. escreve o Secret, e diz so nomes e contagens.
 
 Do lado do cluster, cada servico monta um **molde** (um ConfigMap versionado, sem valores) e, do Secret,
 so as chaves que o molde le. O lancador de `prod` carrega o molde; o molde le os valores dos ficheiros e
@@ -60,6 +63,31 @@ _INTERPOLACAO = re.compile(
 )
 
 
+#: O que um cifrado diz, e a forma de cada campo: o guiao poe-nos num comando do no.
+_DO_CIFRADO = {
+    # A variavel do ambiente do no com o valor em claro (a porta do Doppler).
+    "de": re.compile(r"[A-Z][A-Z0-9_]*"),
+    # O servico que o le e que tem a KEK: e la dentro que se cifra.
+    "no": re.compile(r"[a-z][a-z0-9-]*"),
+    # A pasta de onde o `@kamba/core-ts` se resolve nesse servico.
+    "pasta": re.compile(r"/[A-Za-z0-9/_-]+"),
+    # O tenant do contexto autenticado da cifra (`contextoDaCifra`).
+    "tenant": re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"),
+}
+
+
+def _exigir_cifrado(nome: str, como: Mapping[str, str], configuracao: "Configuracao") -> None:
+    if set(como) != set(_DO_CIFRADO):
+        raise fonte.FormaDesconhecida(f"{CONFIGURACAO}: o cifrado `{nome}` pede {sorted(_DO_CIFRADO)}")
+    for campo, forma_ in _DO_CIFRADO.items():
+        if not forma_.fullmatch(como[campo]):
+            raise fonte.FormaDesconhecida(f"{CONFIGURACAO}: o cifrado `{nome}` tem `{campo}` sem forma")
+    outros = configuracao.terceiros | set(configuracao.valores) | set(configuracao.do_no) | set(configuracao.gerados)
+    if nome in outros or como["de"] in outros:
+        # Um cifrado que fosse tambem terceiro entrava em claro pelo ambiente do no.
+        raise fonte.FormaDesconhecida(f"{CONFIGURACAO}: o cifrado `{nome}` esta noutra seccao")
+
+
 class Configuracao:
     def __init__(self, raiz: Path, caminho: Path | None = None) -> None:
         dados = load_file(caminho or raiz / CONFIGURACAO)
@@ -68,9 +96,18 @@ class Configuracao:
         self.do_no: dict[str, str] = {str(k): str(v) for k, v in (dados.get("do_no") or {}).items()}
         #: Os que o no gera e nenhum servico le, so um passo da base (o token do webhook do KAM-278).
         self.gerados: list[str] = [str(x) for x in dados.get("gerados") or []]
+        #: Os que entram cifrados com a KEK da loja (KAM-296): nome -> {de, no, pasta, tenant}.
+        cifrados = dados.get("cifrados") or {}
+        if not isinstance(cifrados, dict) or not all(isinstance(c, dict) for c in cifrados.values()):
+            raise fonte.FormaDesconhecida(f"{CONFIGURACAO}: `cifrados` e um mapa de nome para mapa")
+        self.cifrados: dict[str, dict[str, str]] = {
+            str(k): {str(c): str(v) for c, v in como.items()} for k, como in cifrados.items()
+        }
         estranhos = set(self.do_no.values()) - COMO_DO_NO
         if estranhos:
             raise fonte.FormaDesconhecida(f"{CONFIGURACAO}: `do_no` com {sorted(estranhos)}")
+        for nome, como in self.cifrados.items():
+            _exigir_cifrado(nome, como, self)
 
 
 def _papel(nome: str) -> str:
@@ -126,13 +163,18 @@ class Classificacao:
         passo = aplicar.preparar_staging(raiz)
         for nome in (*passo.DO_BOOTSTRAP, *passo.DO_ALEMBIC, *passo.DO_PAPEL, *configuracao.gerados):
             self._classificar(nome, True)
+        # Um cifrado que o servico dele nao le era um criptograma que ninguem abre (KAM-296).
+        for nome, como in configuracao.cifrados.items():
+            servico = servicos.get(como["no"])
+            if servico is None or nome not in servico.do_deploy:
+                raise fonte.FormaDesconhecida(f"{CONFIGURACAO}: o `{como['no']}` nao le o cifrado `{nome}`")
 
     def _exigida(self, servico: str, chave: str, achado: re.Match) -> bool:
         return (achado["op"] or "").endswith("?") or (servico, chave) in self.exigidas
 
     def _classificar(self, nome: str, exigida: bool) -> None:
         c = self.configuracao
-        if nome in c.valores or not exigida and nome not in c.terceiros:
+        if nome in c.valores or not exigida and nome not in c.terceiros and nome not in c.cifrados:
             return
         composto = compostos(nome)
         if composto is not None:
@@ -140,6 +182,8 @@ class Classificacao:
                 self._classificar(dentro["nome"], True)
         elif nome in c.terceiros:
             self.base[nome] = ("terceiro", "")
+        elif nome in c.cifrados:
+            self.base[nome] = ("cifrado", c.cifrados[nome]["no"])
         elif nome in c.do_no:
             self.base[nome] = ("do_no", c.do_no[nome])
         else:
@@ -215,19 +259,62 @@ def molde(servico: fonte.Servico, classificacao: Classificacao) -> tuple[str, li
 
 # ---------------------------------------------------------------- o no
 
+#: KAM-296: o que corre dentro do servico que le um cifrado, com o ambiente dele (a KEK incluida). Pela
+#: entrada, `{token, actual}`; pela saida, so `{criptograma, origem}` ou `{erro}`, com o nome do erro e
+#: nunca a mensagem. Um criptograma da versao actual da KEK que ja abre para o mesmo valor fica: uma segunda
+#: corrida nao muda nada. A cifra e a do KAM-016 (`onboarding/cifra.ts`), pela versao actual da KEK com `kid`
+#: estavel; um criptograma da versao anterior re-cifra-se (achado da revisao adversarial).
+CIFRAR = """
+let r;
+try {
+  const o = await import('@kamba/core-ts/onboarding');
+  const { EnvSecretProvider } = await import('@kamba/core-ts/secrets');
+  let texto = '';
+  for await (const pedaco of process.stdin) texto += pedaco;
+  const { token, actual } = JSON.parse(texto);
+  const [tenant] = process.argv.slice(1);
+  const cofre = new EnvSecretProvider({ ambiente: 'staging' });
+  const kids = await cofre.versions(o.REF_DA_KEK);
+  const anel = await cofre.getRing(o.REF_DA_KEK);
+  let abre = false;
+  // So fica um criptograma da versao actual da KEK: um da anterior re-cifra-se, para a anterior poder sair.
+  if (actual) {
+    try {
+      abre = o.kidDoCriptograma(actual) === kids[0]
+        && o.decifrarToken(o.anelDaKek(anel, kids), tenant, actual) === token;
+    } catch {
+      abre = false;
+    }
+  }
+  if (abre) {
+    r = { criptograma: actual, origem: 'mantido' };
+  } else {
+    const kek = o.kekParaCifrar(kids[0], anel[0]);
+    r = { criptograma: o.cifrarToken(kek.chave, kek.kid, tenant, token), origem: 'cifrado' };
+  }
+} catch (e) {
+  r = { erro: (e && e.name) || 'Error' };
+  process.exitCode = 1;
+}
+process.stdout.write(JSON.stringify(r));
+"""
+
 
 #: O guiao que corre no no, em Python 3.8, e so com a biblioteca padrao. Nao imprime valores.
 GUIAO = r'''
-import base64, json, os, secrets, subprocess, sys
+import base64, json, os, re, secrets, subprocess, sys
 
 ESPEC = json.loads(base64.b64decode("@ESPEC@").decode())
 
 
-def kubectl(*args, entrada=None):
-    return subprocess.run(
-        ESPEC["kubectl"] + list(args), input=entrada, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        universal_newlines=True,
-    )
+def kubectl(*args, entrada=None, tempo=None):
+    try:
+        return subprocess.run(
+            ESPEC["kubectl"] + list(args), input=entrada, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            universal_newlines=True, timeout=tempo,
+        )
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(args, 124, "", "")
 
 
 def sair(codigo, mensagem):
@@ -291,7 +378,48 @@ def do_no(como):
     return ESPEC["dados"].get(como, "")
 
 
+# KAM-296: o `sh -c` do servico; a pasta e o tenant vao em argumento, e o valor pela entrada.
+NA_PASTA = 'cd "$1" && shift && exec node --input-type=module -e "$0" "$@"'
+CRIPTOGRAMA = re.compile(r"^[A-Za-z0-9+/]{16,}={0,2}$")
+
+
+def criptograma_valido(texto, dado):
+    # O formato do `cifra.ts`: versao(1) | comprimento do kid(1) | kid | IV(12) | etiqueta(16) | cifra. Um valor
+    # em claro com forma de base64 (um token da Meta) nao passa: e a ultima porta antes do Secret.
+    if not CRIPTOGRAMA.match(texto) or dado in texto:
+        return False
+    try:
+        octetos = base64.b64decode(texto, validate=True)
+    except ValueError:
+        return False
+    return len(octetos) > 2 and octetos[0] == 1 and octetos[1] > 0 and len(octetos) > 2 + octetos[1] + 28
+
+
+def cifrar(como, actual):
+    """(o valor que fica, o que aconteceu). O valor em claro so vai pela entrada do `exec`."""
+    dado = os.environ.get(como["de"], "").strip()
+    if not dado:
+        return actual, None
+    feito = kubectl("-n", ESPEC["espaco"]["metadata"]["name"], "exec", "-i", "deployment/" + como["no"],
+                    "-c", como["no"], "--", *(ESPEC["lancador"] + ["/bin/sh", "-c", NA_PASTA, ESPEC["cifrar"],
+                    como["pasta"], como["tenant"]]), entrada=json.dumps({"token": dado, "actual": actual}), tempo=180)
+    # O erro do `exec` nao se repete: so o nome do erro que o servico deu, ou o codigo.
+    try:
+        r = json.loads(feito.stdout.strip().splitlines()[-1])
+    except (IndexError, ValueError):
+        r = {}
+    r = r if isinstance(r, dict) else {}
+    criptograma = r.get("criptograma") or ""
+    if feito.returncode != 0 or r.get("origem") not in ("cifrado", "mantido") or not criptograma_valido(criptograma, dado):
+        erro = r.get("erro")
+        if not isinstance(erro, str) or not re.match(r"^[A-Za-z]{1,40}$", erro):
+            erro = "codigo %d" % feito.returncode
+        return actual, "o `%s` nao o cifrou (%s)" % (como["no"], erro)
+    return criptograma, r["origem"]
+
+
 valores, contas, por_preencher = {}, {"geradas": 0, "mantidas": 0}, []
+cifrados, por_cifrar = [], []
 for nome, (tipo, argumento) in sorted(ESPEC["nomes"].items()):
     if tipo == "gerado":
         if actuais.get(nome):
@@ -302,6 +430,12 @@ for nome, (tipo, argumento) in sorted(ESPEC["nomes"].items()):
             contas["geradas"] += 1
     elif tipo == "terceiro":
         valores[nome] = os.environ.get(nome) or actuais.get(nome, "")
+    elif tipo == "cifrado":
+        valores[nome], feito = cifrar(ESPEC["cifrados"][nome], actuais.get(nome, ""))
+        if feito in ("cifrado", "mantido"):
+            cifrados.append("%s %s" % (nome, feito))
+        elif feito:
+            por_cifrar.append("%s: %s" % (nome, feito))
     else:
         # Um valor do no que hoje nao se le (a entrada a meio de uma reinstalacao) nao apaga o de ontem.
         valores[nome] = do_no(argumento) or actuais.get(nome, "")
@@ -339,6 +473,12 @@ if kubectl("apply", "--server-side", "--field-manager", "kamba-staging", "-f", "
 print("segredos: %d chaves, %d geradas e %d mantidas; versao %d" % (
     len(valores), contas["geradas"], contas["mantidas"], versao))
 print("segredos: por preencher: " + (", ".join(por_preencher) or "nenhuma"))
+if cifrados:
+    print("segredos: cifrados: " + ", ".join(cifrados))
+if por_cifrar:
+    # O resto ficou escrito; o que se deu em claro e nao se cifrou nao fica, nem em claro.
+    sair(1, "por cifrar: " + "; ".join(por_cifrar) + ". Com o servico a correr (o `aplicar`), corra o "
+         "`segredos` outra vez")
 '''
 
 
@@ -353,6 +493,11 @@ def guiao(classificacao: Classificacao, ambiente: str, dados: Mapping[str, str],
         "espaco": gerar.espaco(),
         "dados": dict(dados),
         "nomes": {n: list(t) for n, t in sorted(classificacao.base.items())},
+        # KAM-296: os cifrados, o codigo que cifra no servico, e o lancador que lhe da o ambiente.
+        "cifrados": {n: classificacao.configuracao.cifrados[n] for n, (t, _) in classificacao.base.items()
+                     if t == "cifrado"},
+        "cifrar": CIFRAR,
+        "lancador": list(fonte.LANCADOR),
     }
     # Em base64: o texto da especificacao nao se mistura com o do guiao.
     codificada = base64.b64encode(json.dumps(especificacao).encode()).decode()

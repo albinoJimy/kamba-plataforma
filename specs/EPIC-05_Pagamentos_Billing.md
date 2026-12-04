@@ -3487,7 +3487,7 @@ Uma revisão adversarial independente, read-only, sobre o *diff* (a migração, 
 
 ### Verificação dos Critérios de Aceitação
 
-Dez caixas (7 critérios e 3 linhas de DoD). Medido no ramo `fix/KAM-298-conta-suspensa` sobre a `publico/main` em `e0cc5eb2`, a 2026-12-04.
+Dez caixas (7 critérios e 3 linhas de DoD). Medido no ramo `fix/KAM-298-conta-suspensa` sobre a `publico/main` em `e0cc5eb2`, a 2026-12-04, e integrado depois com a `main` em `85b604fa` (o KAM-296, que não toca nesta superfície além do piso do `lint_bloco`).
 
 | # | Critério | Estado | Evidência | Credor |
 |---|---|---|---|---|
@@ -3497,7 +3497,7 @@ Dez caixas (7 critérios e 3 linhas de DoD). Medido no ramo `fix/KAM-298-conta-s
 | 4 | O papel não ganha mais do que a forma aprovada: as recusas da porta verdes; uma loja num estado de fora não sai, vermelho com os estados livres | **satisfeito** | `../db/tests_pagamentos/test_papel_do_pay.py`, `TestLojasAReconciliar`: os seis ensaios de recusa da `0097` verdes (a assinatura só aceita o facilitador, só o papel novo a executa, a variável à mão não abre nada, a política só do dono, e as três listas fechadas das funções que leem a conta); `test_os_estados_que_a_forma_deixa_de_fora_nao_saem` (uma loja só com conta `nao_iniciado` e outra só com `revogado` não saem, e o `IN` medido na definição); e `test_a_descida_da_0098_repoe_os_dois_estados_e_o_execute_fica` | — |
 | 5 | A volta de 5 min não muda de comportamento: a conta `suspenso` continua saltada, com ensaio | **satisfeito** | `expiracao.test.ts`, «a volta de 5 min continua a salta-la»: com a loja na lista e um pagamento na fila, o `volta()` do `reconciliadorNaBase` não reconcilia a conta, não lê a fila (zero `GET`) e a cobrança fica `emitida` | — |
 | 6 | As listas fechadas do *gate* 8, se a forma mexer em função, política ou `EXECUTE`; a *allowlist* ganha a porta nova, se a houver | **satisfeito** | Muda o corpo de uma função e nenhum `EXECUTE`, política ou porta: `TestExecutePorFuncao` (`../db/tests/test_privilegios.py`) verde sem alterar a lista; o inventário do `../db/tests_isolamento/test_x05_catalogo.py` verde sem alteração; a chave da *allowlist* igual, com a prosa da `razao` emendada | — |
-| 7 | Nenhum portão muda | **satisfeito** | `git diff --name-only refs/remotes/publico/main` não lista nada em `.github/` nem o `ci/thresholds.yaml`; os *rulesets* não se tocaram. O piso do `lint_bloco` sobe com esta secção (`MINIMO_DE_BLOCOS_MEDIDOS`, 232 medidos), que é a regra dele e não uma mudança de portão | — |
+| 7 | Nenhum portão muda | **satisfeito** | `git diff --name-only refs/remotes/publico/main` não lista nada em `.github/` nem o `ci/thresholds.yaml`; os *rulesets* não se tocaram. O piso do `lint_bloco` conta esta secção (`MINIMO_DE_BLOCOS_MEDIDOS`: 233 medidos na árvore integrada com o KAM-296, e fica em 116), que é a regra dele e não uma mudança de portão | — |
 
 #### Definition of Done
 
