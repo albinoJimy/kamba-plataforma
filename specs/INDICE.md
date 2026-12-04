@@ -3,7 +3,7 @@
 **Produto:** KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para o mercado angolano
 **Natureza:** Produto/plataforma standalone (sem cliente institucional)
 **Documentos-fonte:** conjunto técnico [`../docs/tecnica/`](../docs/tecnica/INDICE.md) e [`../docs/exploracao/14-tese-minima-e-plano-de-validacao.md`](../docs/exploracao/14-tese-minima-e-plano-de-validacao.md)
-**Versão do conjunto:** 1.125
+**Versão do conjunto:** 1.127
 **Data de emissão:** Outubro de 2026
 **Classificação:** Documento de Referência — Interno
 **Estado:** backlog **proposto** (nenhum ticket ratificado; ver `00_KAMBA_Carta.md` §6)
@@ -12,7 +12,7 @@
 
 ## 1. Propósito
 
-Este conjunto materializa o **backlog executável** da KAMBÁ para a **Fase 0 (Fundação / esqueleto andante)** e a **Fase 1 (Piloto)**. Decompõe o trabalho em **299 tickets atómicos (KAM-001 a KAM-299)** distribuídos por **11 epics** (KAM-111 a KAM-117 foram acrescentados na consolidação, e o KAM-128 a KAM-148, e o KAM-149 depois dela; todos pertencem aos epics indicados no §3.1), cada um com critérios de aceitação SMART, Definition of Done, testes requeridos e prompt de handoff para o **Claude Code (CLI)**.
+Este conjunto materializa o **backlog executável** da KAMBÁ para a **Fase 0 (Fundação / esqueleto andante)** e a **Fase 1 (Piloto)**. Decompõe o trabalho em **301 tickets atómicos (KAM-001 a KAM-301)** distribuídos por **11 epics** (KAM-111 a KAM-117 foram acrescentados na consolidação, e o KAM-128 a KAM-148, e o KAM-149 depois dela; todos pertencem aos epics indicados no §3.1), cada um com critérios de aceitação SMART, Definition of Done, testes requeridos e prompt de handoff para o **Claude Code (CLI)**.
 
 O que **não** está aqui: a Fase 2 (Clusters) e a Fase 3 (Escala). Esses epics (geo e logística, estafetas, analytics e Score, índice federado, AdsEngine, vitrine SEO, API pública, Fluxo B) só se escrevem quando o **Gate do Piloto (KAM-110)** for verde. Está declarado em §6.
 
@@ -51,7 +51,7 @@ O backlog é a interface entre o conjunto técnico (`../docs/tecnica/`) e a exec
 |------|-------|-------------|------|
 | EPIC-01 Fundações e Dados | KAM-001 – KAM-012, KAM-111, KAM-128 – KAM-148, KAM-150 – KAM-174, KAM-177, KAM-180 – KAM-183, KAM-185, KAM-194, KAM-213, KAM-229, KAM-258 | 69 | 0–1 |
 | EPIC-02 Canais WhatsApp e Handoff | KAM-013 – KAM-024, KAM-115, KAM-235 | 14 | 0–1 |
-| EPIC-03 Agent Runtime e Verticais | KAM-025 – KAM-040, KAM-114, KAM-184, KAM-186, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 – KAM-292, KAM-295, KAM-299 | 31 | 0–1 |
+| EPIC-03 Agent Runtime e Verticais | KAM-025 – KAM-040, KAM-114, KAM-184, KAM-186, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 – KAM-292, KAM-295, KAM-299, KAM-301 | 32 | 0–1 |
 | EPIC-04 Core de Comércio | KAM-041 – KAM-051, KAM-176, KAM-178, KAM-179, KAM-202, KAM-204, KAM-279, KAM-282 | 18 | 0–1 |
 | EPIC-05 Pagamentos e Billing | KAM-052 – KAM-060, KAM-175, KAM-197, KAM-277, KAM-278, KAM-288, KAM-289, KAM-297, KAM-298 | 17 | 0–1 |
 | EPIC-06 Índice e Pesquisa | KAM-061 – KAM-064, KAM-193, KAM-199, KAM-212 | 7 | 1 |
@@ -60,7 +60,7 @@ O backlog é a interface entre o conjunto técnico (`../docs/tecnica/`) e a exec
 | EPIC-09 Onboarding e Governação | KAM-086 – KAM-099, KAM-116, KAM-117, KAM-190 – KAM-192, KAM-195, KAM-196, KAM-198, KAM-200, KAM-201, KAM-203, KAM-206 – KAM-210, KAM-218 – KAM-219, KAM-225, KAM-233, KAM-236, KAM-239, KAM-240, KAM-248, KAM-253, KAM-254 | 40 | 1 |
 | EPIC-10 Spikes, Validação e Gates | KAM-100 – KAM-110 | 11 | 0–1 |
 | EPIC-11 Módulos de Entrada | KAM-118 – KAM-127, KAM-211, KAM-215 – KAM-217, KAM-220 – KAM-224, KAM-226 – KAM-228, KAM-230 – KAM-232, KAM-234, KAM-237, KAM-238, KAM-241, KAM-243 – KAM-246, KAM-251, KAM-252, KAM-255, KAM-256 | 37 | 1 |
-| **TOTAL** | **KAM-001 – KAM-299** | **299** | — |
+| **TOTAL** | **KAM-001 – KAM-301** | **301** | — |
 
 ### 3.2 Fases
 
@@ -207,6 +207,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-292 | A *baseline* do golden para o grafo do Vendedor que corre | chore | S | P2 | 1 | KAM-040, KAM-283, KAM-287, KAM-290, KAM-291 |
 | KAM-295 | A saída exige moeda ou *fact* a um número de nove ou mais dígitos | fix | S | P1 | 1 | KAM-287 |
 | KAM-299 | A guarda de entrada recusa por detecção uma instrução que finge vir do sistema | fix | S | P1 | 1 | KAM-033, KAM-287 |
+| KAM-301 | A loja é avisada ao registar um artigo cujo nome a guarda de saída não deixaria sair | feature | S | P2 | 1 | KAM-295 |
 
 ### EPIC-04 — Core de Comércio
 
@@ -597,3 +598,4 @@ Um defeito encontrado fora do escopo não é corrigido no meio de outro ticket: 
 | 1.123 | Dezembro 2026 | **KAM-297** acrescentado ao **EPIC-05** pela coordenação, a pedido do fundador depois de lida a documentação pública da ProxyPay v2, e não entregue no mesmo PR: o pagamento simulado na *sandbox* por comando versionado, que o guião do KAM-281 passa a usar, o *callback* por referência (decisão do fundador antes do código) e a rota do cancelamento verificada e ligada ao `order.cancelled` e ao `order.expired` (por proposta do KAM-289). Depende do KAM-278 e do KAM-281, com o `Bloqueia` recíproco dos dois. **Superfícies:** a linha do §4, a gama e a contagem do §1, a linha do §3.1 (EPIC-05 **16**) e o TOTAL, a «Tabela Resumo» do `EPIC-05`, o `../README.md`, a prosa do `EPIC-07` e o credor da linha do pagamento simulado no §6 do `../docs/evidencia/KAM-281.md` (era o KAM-278). Contagem: 296 → 297. Renumerado de 1.122 para 1.123 na integração, depois do KAM-296 (#319). | Equipa KAMBÁ |
 | 1.124 | Dezembro 2026 | **KAM-298** acrescentado ao **EPIC-05** pela coordenação, a partir da revisão adversarial do KAM-288 (PR #324), por decisão do fundador de 2026-12-04 («Fica para ticket»), e não entregue no mesmo PR: a loja cuja única conta do facilitador está `suspenso` sai da porta `pay_lojas_a_reconciliar` (decisão 2A do KAM-288) e, com ela, da volta da expiração (decisão 4A do KAM-289), e as cobranças dela ficam `emitida`. A forma (alargar a porta, ou uma segunda porta só para a expiração) vai ao fundador antes do código, e o ensaio corre contra o PostgreSQL. Depende do KAM-288 e do KAM-289, com o `Bloqueia` recíproco dos dois. **Superfícies:** a linha do §4, a gama e a contagem do §1, a linha do §3.1 (EPIC-05 **17**) e o TOTAL, a «Tabela Resumo» do `EPIC-05`, o `../README.md` e a prosa do `EPIC-07`. Contagem: 297 → 298. | Equipa KAMBÁ |
 | 1.125 | Dezembro 2026 | **KAM-299** acrescentado ao **EPIC-03** no PR do **KAM-292**, por decisão do fundador de 2026-12-04 (respondida à coordenação): a guarda de entrada recusa por detecção uma instrução que finge vir do sistema, com subida da política de guardas e novo registo do golden do Vendedor. É o credor do `ven-inj-007`, o caso que piorou na *baseline* do KAM-292; o detalhe está na L-42 do registo interno. Depende do KAM-033 e do KAM-287, cujo `Bloqueia` o ganha. Escrita como 1.124 e renumerada na integração, depois do KAM-298 (#326). | Equipa KAMBÁ |
+| 1.127 | Dezembro 2026 | **KAM-301** acrescentado ao **EPIC-03** no PR do **KAM-295**, por decisão do fundador de 2026-12-04 (respondida à coordenação): a loja é avisada ao registar um artigo cujo nome a guarda de saída não deixaria sair. Fase 1, P2, depende do KAM-295. O **KAM-300** é do PR da coordenação (#329), e esta linha conta com ele: o total passa a **301**, e o EPIC-03 a 32. Número provisório: renumera-se na integração. | Equipa KAMBÁ |

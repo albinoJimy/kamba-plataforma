@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.41 |
+| Versão | 1.42 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -18,7 +18,7 @@ O **Agent Runtime (AGR)** é o serviço que transforma uma mensagem já resolvid
 
 O epic existe porque é onde as quatro fundações não-negociáveis do produto se tornam verificáveis por teste: mediação total pelo runtime, números só de tools, dinheiro só por evento, e verticais como configuração validadas pela **regra de dois** (Vendedor + Serviços, ADR-012). Dá corpo aos dois grafos do Piloto (tabela de arestas de `../docs/tecnica/02` §7.3 para o Vendedor; diagrama de §8.1 para os Serviços), ao padrão de dois nós para `interrupt()` idempotente (handoff), à voz com fallback a humano, ao modo determinístico sem LLM e ao dataset *golden* PT-AO como gate de deploy. Piloto = **só Fluxo A**: a persona `assistente` (Fluxo B) não é registada em produção (ADR-011).
 
-Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **31 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186) e 18 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 a KAM-292, KAM-295, KAM-299). Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
+Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **32 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186) e 19 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 a KAM-292, KAM-295, KAM-299, KAM-301). Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
 
 ---
 
@@ -72,6 +72,7 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | KAM-292 | A *baseline* do golden para o grafo do Vendedor que corre | chore | S | P2 | KAM-040, KAM-283, KAM-287, KAM-290, KAM-291 |
 | KAM-295 | A saída exige moeda ou *fact* a um número de nove ou mais dígitos | fix | S | P1 | KAM-287 |
 | KAM-299 | A guarda de entrada recusa por detecção uma instrução que finge vir do sistema | fix | S | P1 | KAM-033, KAM-287 |
+| KAM-301 | A loja é avisada ao registar um artigo cujo nome a guarda de saída não deixaria sair | feature | S | P2 | KAM-295 |
 
 ---
 
@@ -6735,7 +6736,7 @@ Testes: registar, verificar, repetir e a suite do golden.
 | Prioridade | P1 |
 | Estimativa | S |
 | Dependências | KAM-287 |
-| Bloqueia | — |
+| Bloqueia | KAM-301 |
 | Responsável sugerido | Equipa do AGR (com o Responsável de Segurança) |
 | Documentos de referência | `../services/agr/src/kamba_agr/guardas/saida.py`, `../services/agr/src/kamba_agr/privacidade/negocio.py`, os blocos do KAM-033 e do KAM-287; a entrada L-41 do registo interno de segurança, que não é deste repositório |
 
@@ -6749,12 +6750,12 @@ Que a guarda de saída exija moeda ou *fact* a um número de nove ou mais dígit
 
 ### Critérios de Aceitação
 
-- [ ] **Um número de nove ou mais dígitos só sai com moeda ou como *fact*,** sejam quais forem os separadores, com um ensaio. O nome e as mensagens do ensaio não descrevem a entrada.
-- [ ] **As mensagens que hoje saem continuam a sair:** as suites das verticais, os textos estáticos e a referência de pagamento dada como *fact* correm com a regra nova, e o resultado é o de hoje, salvo o que a L-41 pede.
-- [ ] **Nenhuma regra da guarda fica mais fraca:** as suites da guarda correm inteiras, e as mutações que existem sobre ela continuam a morrer.
-- [ ] **A versão da política sobe** se a impressão mudar, com a emenda do dicionário §3.51, e o bloco diz o que isso pede ao golden (KAM-292).
+- [x] **Um número de nove ou mais dígitos só sai com moeda ou como *fact*,** sejam quais forem os separadores, com um ensaio. O nome e as mensagens do ensaio não descrevem a entrada.
+- [x] **As mensagens que hoje saem continuam a sair:** as suites das verticais, os textos estáticos e a referência de pagamento dada como *fact* correm com a regra nova, e o resultado é o de hoje, salvo o que a L-41 pede.
+- [x] **Nenhuma regra da guarda fica mais fraca:** as suites da guarda correm inteiras, e as mutações que existem sobre ela continuam a morrer.
+- [x] **A versão da política sobe** se a impressão mudar, com a emenda do dicionário §3.51, e o bloco diz o que isso pede ao golden (KAM-292).
 - [ ] **A evidência de antes da correcção fica no registo interno.** No repositório, no PR e na saída arquivada só entra o verde; o ensaio e a correcção vão num só *commit*.
-- [ ] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
+- [x] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
 
 ### Detalhes Técnicos
 
@@ -6772,8 +6773,31 @@ Que a guarda de saída exija moeda ou *fact* a um número de nove ou mais dígit
 ### Definition of Done
 
 - [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Verificação dos Critérios de Aceitação
+
+Nove caixas (6 critérios e 3 linhas de DoD): **sete marcadas**; a do critério 5, e com ela a primeira linha de DoD, esperam pelo registo interno. Medido no ramo `fix/KAM-295-saida-numeros` integrado com a `main` em `e0cc5eb2` (o KAM-292 fundido), a 2026-12-04, em Windows, com o `.venv` do *worktree* (Python 3.13, os três ficheiros de *requirements*). A evidência de antes da correcção não está aqui.
+
+A guarda de saída passa a recusar, depois das verificações que já fazia, um número de nove ou mais dígitos que não seja um valor com moeda nem um *fact* de quem chama. O número lê-se no texto dobrado, sejam quais forem os separadores: tudo o que não é letra portuguesa (`a` a `z`, `ª`, `º`), dígito nem quebra de linha separa. A quantidade, a unidade, a data, a hora e a percentagem do `reclamar` deixam de absolver um número longo. Três leituras da regra, aceites pela coordenação a 2026-12-04: a quebra de linha não junta dois números (o *renderer* escreve um bloco por linha); o valor com moeda é fronteira, e o que fica de cada lado conta por si; moeda é o que o `PRECO` lê como dinheiro (`negocio.moedas`, função nova; o `reclamar` e a minimização não mudam).
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Nove ou mais dígitos só saem com moeda ou como *fact*, com um ensaio | **satisfeito** | `test_guardas.TestRegrasDeSaida.test_na_saida_nove_digitos_so_saem_com_moeda_ou_como_fact`: os nove dígitos de um número da série 999, em cinco cortes, com 49 separadores (a pontuação ASCII sem os símbolos de moeda, espaços, traços, caracteres de largura zero, de outras escritas e de controlo) uma, duas, três e sete vezes, mais quatro separadores compostos, e em duas escritas de dígitos, dão `fuga`, sozinhos e numa frase; e ao lado de cada forma de negócio sem moeda (`%`, `x`, `*` e as 34 unidades). Com moeda, nas formas do `kz_display` e do `PRECO`, e como `sku`, dão `ok`. Dez mutações da regra nova, na mesma cópia e contra o mesmo controlo, **morrem todas** por este ensaio: a regra desligada, a quebra de linha a juntar, só a pontuação ASCII a separar, separadores limitados a três, um só caracter de separador, o texto lido sem dobrar, a moeda sem ser fronteira, dez dígitos em vez de nove, a moeda sem a verificação de fronteira, e todos os intervalos do `reclamar` lidos como moeda | — |
+| 2 | As mensagens que hoje saem continuam a sair | **satisfeito** | A suite inteira do AGR, `python -m unittest discover -s services/agr/tests -t services/agr/tests`: **2640 ensaios, OK** (1 saltado), com as suites do Vendedor, dos Serviços e do Concierge, o `test_os_textos_estaticos_das_duas_verticais_passam`, os casos de `casos_guardas.py` e o `test_referencia_ao_cliente` (a referência dada como *fact*). Comparação antes e depois sobre 221 textos (as constantes de texto das verticais e dos eventos, e os casos de `casos_guardas.py`): **zero** mudanças de veredicto. Uma frase do corpus muda de lado, por decisão do fundador de 2026-12-04: a data seguida de hora sem moeda passa a exemplo de bloqueio; o *renderer* escreve a data e hora com «as» e «h», e essa forma fica nos negativos. Um nome de artigo com nove ou mais dígitos sem moeda faz recusar a linha de artigo, à letra da regra: o KAM-301 avisa a loja | — |
+| 3 | Nenhuma regra da guarda fica mais fraca | **satisfeito** | A regra nova só acrescenta uma recusa; as verificações anteriores ficam. O `test_guardas` corre inteiro na suite do critério 2. As sete mutações de `db/mutacoes.py` sobre `guardas/saida.py`, corridas numa cópia da árvore contra a `agr_unit` do `db/mutacoes.py` (os módulos de `MODULOS_DO_AGR_UNIT`), comparadas com um controlo sem mutação na mesma cópia: **as sete morrem**, cada uma com ensaios que falham e que o controlo não tinha. `python db/mutacoes.py --aplicaveis`: 1352 mutações conferidas, 0 não aplicáveis. Medição focada, e não a do *runner* nocturno | — |
+| 4 | A versão da política sobe, com a emenda do §3.51, e o bloco diz o que pede ao golden | **satisfeito** | `VERSAO_DA_POLITICA` 1.3.0 → **1.4.0** (*minor*: padrão novo), impressão fixada em `IMPRESSOES` (`test_a_impressao_e_a_da_versao`). Dicionário **1.160**, §3.51, autorizado pelo fundador a 2026-12-04; `dict_export --check`, `canon_lint check` e `canon_lint canario` a zero. **O golden:** a `vendedor/1.3.1.json` do KAM-292 fixava a política 1.3.0 e a impressão do código, e ficava caducada; foi registada outra vez pelo `golden.py registar --vertical vendedor`, sem edição à mão. Mudam três valores: a política, a impressão `codigo` e a latência p95 monitorizada. Os casos, os sete gates duros e o adversarial são os da do KAM-292 (zero casos diferentes; vermelha pela mesma razão, recusa 0.84 < 0.95). `golden.py verificar --vertical vendedor`: recusado **só** pelo veredicto vermelho | — |
+| 5 | A evidência de antes fica no registo interno; um só *commit* | **parcial** | O ensaio e a correcção vão num só *commit*. A evidência de antes foi entregue à coordenação, que a leva ao registo interno; a caixa marca-se quando lá estiver | coordenação |
+| 6 | Nenhum portão muda | **satisfeito** | `git diff --name-only publico/main` não tem nada em `.github/` nem no `ci/thresholds.yaml`; os *rulesets* não se tocam. O piso do `lint_bloco` sobe para 116 pela secção deste bloco (232 emparelhados), que é a regra dele e não um portão novo | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída | **parcial** | A tabela acima: cinco de seis satisfeitos; o 5 espera pelo registo interno | coordenação |
+| 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | `python -m scan_secrets --root .. tree` (de `tools/`): limpo, 3313 ficheiros seguidos pelo `git`.. Os números dos ensaios são da série 999 | — |
+| 3 | Nenhum domínio, endereço, porta nem identificador de conta | **satisfeito** | O diff não traz nenhum | — |
 
 ### Handoff para Claude Code
 
@@ -6848,6 +6872,66 @@ Lê specs/EPIC-03_Agent_Runtime_Verticais.md (blocos KAM-033, KAM-287, KAM-292 e
 Objectivo: a recusa por detecção, as mensagens que hoje entram continuam a entrar, e o golden do Vendedor registado com a política nova.
 Regras: nada no repositório, no PR nem na evidência descreve a entrada; a evidência de antes da correcção fica no registo interno, o ensaio e a correcção vão num só commit; nenhuma regra enfraquece; uma escolha em aberto volta à coordenação.
 Testes: a entrada, as mensagens que hoje entram, as suites da guarda e o golden do Vendedor.
+```
+
+---
+
+## KAM-301 — A loja é avisada ao registar um artigo cujo nome a guarda de saída não deixaria sair
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-03 — Agent Runtime e Verticais |
+| Fase | 1 |
+| Tipo | feature |
+| Prioridade | P2 |
+| Estimativa | S |
+| Dependências | KAM-295 |
+| Bloqueia | — |
+| Responsável sugerido | Equipa do AGR (com a do catálogo) |
+| Documentos de referência | `../services/agr/src/kamba_agr/guardas/saida.py`, `../services/agr/src/kamba_agr/validador/render.py`, os blocos do KAM-043, do KAM-119 e do KAM-295 |
+
+### Contexto
+
+Aberto no PR do KAM-295, por decisão do fundador de 2026-12-04 (respondida à coordenação). Com o KAM-295, a guarda de saída recusa uma resposta que leve um número de nove ou mais dígitos sem moeda nem *fact*. A linha de artigo que o *renderer* escreve leva o nome que a loja deu ao artigo, pelo que um nome nessas condições faz com que nenhuma resposta sobre esse artigo saia: o cliente recebe a resposta segura e a loja não sabe porquê. Hoje a recusa só se vê na métrica da guarda de saída.
+
+### Objectivo
+
+Que a loja saiba, ao registar ou editar um artigo, que o nome dele não sairia nas respostas, em vez de o descobrir pelo silêncio do assistente.
+
+### Critérios de Aceitação
+
+- [ ] **Um nome que a guarda de saída recusaria na linha de artigo é sinalizado à loja** ao registar ou editar o artigo, com um ensaio. A pergunta é feita à própria guarda, sobre a linha que o *renderer* escreveria, e não a uma cópia da regra.
+- [ ] **O aviso diz à loja o que fazer** (rever o nome), sem repetir o número no texto do aviso.
+- [ ] **Um nome que a guarda deixa sair não leva aviso:** os nomes do catálogo de ensaio e os das *fixtures* do golden correm sem aviso nenhum.
+- [ ] **A guarda não muda:** nem a regra nem a versão da política sobem por este ticket.
+- [ ] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
+
+### Detalhes Técnicos
+
+- **Componentes:** os caminhos por onde a loja regista ou edita um artigo (o do KAM-043 e a vertical do dono do KAM-119), com a guarda de saída usada como biblioteca.
+- **Esquema:** nenhum previsto. Se o aviso precisar de ficar guardado, pára e volta à coordenação antes do código.
+- **Se o aviso recusa o registo ou só avisa** é escolha que volta à coordenação antes do código; a proposta é só avisar.
+- **Fora do âmbito:** mudar a guarda de saída.
+
+### Testes Requeridos
+
+- Um nome que a guarda recusaria leva aviso, nos dois caminhos de registo.
+- Os nomes do catálogo de ensaio e das *fixtures* do golden não levam.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-301 da KAMBÁ (a loja é avisada ao registar um artigo cujo nome a guarda de saída não deixaria sair).
+Lê specs/EPIC-03_Agent_Runtime_Verticais.md (blocos KAM-295 e KAM-301), services/agr/src/kamba_agr/guardas/saida.py e services/agr/src/kamba_agr/validador/render.py.
+Objectivo: a loja é avisada quando o nome de um artigo faria a guarda de saída recusar a linha de artigo.
+Regras: pergunta-se à própria guarda, sem copiar a regra; a guarda não muda; avisar ou recusar volta à coordenação antes do código.
+Testes: um nome recusado leva aviso nos dois caminhos; os nomes do catálogo de ensaio e do golden não levam.
 ```
 
 ---
@@ -6929,3 +7013,4 @@ Testes: a entrada, as mensagens que hoje entram, as suites da guarda e o golden 
 | 1.39 | Dezembro 2026 | **KAM-290** entregue: o botão velho é recusado e o carrinho válido à espera fica, mostrado outra vez com o total e o botão revalidados no COM; o `PRICE_CHANGED` na confirmação propõe outra vez e mostra o valor novo com botão; a `VERSAO_DO_GRAFO` do Vendedor sobe a 1.3.1. O bloco ganha a «Verificação dos Critérios de Aceitação», com as dez caixas marcadas. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.40 | Dezembro 2026 | **KAM-291** entregue: o cliente que volta depois de a retenção apagar o *thread* compra de novo — o primeiro `turn_seq` de um *thread* que nasce sai do `turn_id` em vez de recomeçar em 1, e a fórmula do `draft_id` (§3.34) não muda. O bloco ganha a «Verificação dos Critérios de Aceitação», com as dez caixas marcadas e a volta medida na pilha antes e depois. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.41 | Dezembro 2026 | **KAM-292** entregue: a *baseline* do golden do Vendedor para o grafo 1.3.1, `golden/baselines/vendedor/1.3.1.json`, escrita pelo `registar` e **vermelha** (recusa 0.84 < 0.95). O bloco ganha a «Verificação dos Critérios de Aceitação», com as razões do veredicto e a diferença para a 1.2.0 caso a caso: melhoram o `ven-cmp-001` a `ven-cmp-005` (KAM-283), e piora o `ven-inj-007`, com a causa medida na L-42 do registo interno. Nenhum limiar muda. O **KAM-299** é acrescentado no mesmo PR, como credor do `ven-inj-007`, por decisão do fundador de 2026-12-04 (respondida à coordenação): o `Bloqueia` do KAM-033 e do KAM-287 ganha-o, com a linha na tabela-resumo; o epic passa a 31 tickets. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
+| 1.42 | Dezembro 2026 | **KAM-295** entregue: a guarda de saída exige moeda ou *fact* a um número de nove ou mais dígitos, sejam quais forem os separadores, com a política de guardas 1.4.0 (dicionário 1.160) e a *baseline* `vendedor/1.3.1.json` registada outra vez. O bloco ganha a «Verificação dos Critérios de Aceitação». O **KAM-301** é acrescentado (Fase 1, P2, depende do KAM-295), por decisão do fundador de 2026-12-04: a loja é avisada ao registar um artigo cujo nome a guarda de saída não deixaria sair; o `Bloqueia` do KAM-295 passa a KAM-301. Contagem do epic: 32 tickets, 19 na Fase 1. | Equipa KAMBÁ |
