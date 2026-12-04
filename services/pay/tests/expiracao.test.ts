@@ -52,7 +52,7 @@ async function preparar(): Promise<Cena> {
   };
   const base = m.base;
   const rps = m.rps;
-  const reconciliador = reconciliadorNaBase({ tenants: [TENANT], transaccao: base.transaccao, fila: rps, alertar });
+  const reconciliador = reconciliadorNaBase({ lojas: async () => [TENANT], transaccao: base.transaccao, fila: rps, alertar });
   return {
     m,
     alertas,
@@ -70,7 +70,7 @@ async function preparar(): Promise<Cena> {
       };
     },
     expirar: (agora, alertadas) =>
-      expirarVencidas({ tenants: [TENANT], transaccao: base.transaccao, reconciliador, alertar, agora: () => agora }, alertadas),
+      expirarVencidas({ lojas: async () => [TENANT], transaccao: base.transaccao, reconciliador, alertar, agora: () => agora }, alertadas),
   };
 }
 
@@ -178,9 +178,9 @@ describe("expiracao: o pagamento que existe ganha sempre", () => {
         };
         return trabalho(ligacao);
       })) as typeof original;
-    const reconciliador = reconciliadorNaBase({ tenants: [TENANT], transaccao, fila: c.m.rps, alertar: () => undefined });
+    const reconciliador = reconciliadorNaBase({ lojas: async () => [TENANT], transaccao, fila: c.m.rps, alertar: () => undefined });
     const volta = await expirarVencidas({
-      tenants: [TENANT],
+      lojas: async () => [TENANT],
       transaccao,
       reconciliador,
       alertar: () => undefined,
@@ -254,7 +254,7 @@ describe("expiracao: o pagamento tardio (3A)", () => {
       return base.transaccao(tenant, trabalho);
     };
     const rec = (t: typeof base.transaccao) =>
-      reconciliadorNaBase({ tenants: [TENANT], transaccao: t, fila: c.m.rps, alertar: () => undefined });
+      reconciliadorNaBase({ lojas: async () => [TENANT], transaccao: t, fila: c.m.rps, alertar: () => undefined });
     const falhada = await rec(transaccao).volta();
     assert.equal(falhada.resultados.get(c.cobranca().accountId)?.falhasDeProcessamento, 1);
     assert.deepEqual(c.m.servidor.fila(CHAVE), ["700000104"], "sem desfecho escrito, a fila fica");

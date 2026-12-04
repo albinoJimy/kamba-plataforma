@@ -6,13 +6,13 @@
  * (`db/tests_pagamentos/test_servico_pay.py`, pelo `ConsultaDoTypeScript`) e
  * corre-o com o papel que o serviço usa. Uma cópia provaria que a cópia funciona.
  *
- * Os papéis são os da decisão 4A do KAM-277, **só em `staging`**: `kamba_app` para
+ * Os papéis são os do KAM-288 (revisão `0097`): `kamba_pay_encomendas` para
  * cobrar, ler e escrever pela porta do *ledger*, sob RLS e com o contexto do
  * tenant; `kamba_pay_hooks` para o *inbox* e a resolução do *token* (as três
  * cadeias desse papel são as do `hooks.ts`, e não se repetem aqui).
  */
 
-/** A encomenda que o `order.created` anuncia, como `kamba_app` no tenant dela. */
+/** A encomenda que o `order.created` anuncia, com o papel do serviço no tenant dela. */
 export const SQL_ENCOMENDA_A_COBRAR = `
   SELECT id, total_minor, currency, estado, confirmacao_dono, numero_publico
     FROM platform.orders_mirror
@@ -99,7 +99,7 @@ export const SQL_JA_REGISTADO = `
 
 /**
  * A referência da chave da conta que o *token* resolveu (achado do KAM-277): o
- * papel dos *hooks* não vê esta coluna, e lê-se como `kamba_app` no tenant dela.
+ * papel dos *hooks* não vê esta coluna, e lê-se com o papel do serviço no tenant dela.
  */
 export const SQL_SEGREDOS_DA_CONTA = `
   SELECT credenciais_ref
@@ -110,8 +110,8 @@ export const SQL_SEGREDOS_DA_CONTA = `
 /**
  * As cobranças de encomenda vencidas de uma loja (KAM-289, 1A): `emitida`, com o
  * `valid_until` antes do limite que quem chama dá (o instante menos a folga de
- * 15 min do `03` §6.4). Como `kamba_app`, no tenant da loja; as mais antigas
- * primeiro, e um lote por volta.
+ * 15 min do `03` §6.4). Com o papel do serviço (`kamba_pay_encomendas`,
+ * KAM-288), no tenant da loja; as mais antigas primeiro, e um lote por volta.
  */
 export const SQL_COBRANCAS_VENCIDAS = `
   SELECT id, account_id, amount_minor, valid_until

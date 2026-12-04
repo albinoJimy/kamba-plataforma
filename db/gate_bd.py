@@ -323,6 +323,8 @@ def _ambiente_da_suite(host: str, porta: str, senha_admin: str) -> dict[str, str
             "KAMBA_SECRET_DB_PAY_PASSWORD": secrets.token_urlsafe(24),
             # KAM-259: o papel do portao do acesso de excepcao a um host.
             "KAMBA_SECRET_DB_BREAKGLASS_PASSWORD": secrets.token_urlsafe(24),
+            # KAM-288: o papel do servico de pagamentos.
+            "KAMBA_SECRET_DB_PAY_ENCOMENDAS_PASSWORD": secrets.token_urlsafe(24),
             # KAM-247: o papel do proxy de LLM, fora da plataforma. Opcional no
             # `bootstrap.py`, e dado aqui para que o gate 8 o crie e o meca.
             "KAMBA_SECRET_DB_LITELLM_PASSWORD": secrets.token_urlsafe(24),
@@ -494,6 +496,10 @@ def com_bd_existente(suite: str) -> int:
             "AGR",
             "PAY_HOOKS",
             "PAY",
+            # KAM-259 e KAM-288: o portao do acesso de excepcao e o servico de
+            # pagamentos, que o `bootstrap.py` exige como os outros.
+            "BREAKGLASS",
+            "PAY_ENCOMENDAS",
             # KAM-247: o papel do proxy de LLM, que o `test_papel_do_litellm`
             # mede e exige.
             "LITELLM",
@@ -502,7 +508,7 @@ def com_bd_existente(suite: str) -> int:
     ]
     if em_falta:
         print(
-            "gate de BD: --bd-existente exige as palavras-passe dos dez papeis no "
+            "gate de BD: --bd-existente exige as palavras-passe dos doze papeis no "
             f"ambiente; faltam: {', '.join(em_falta)}.\n"
             "    Os papeis sao globais a instancia: gera-las aqui trocava as "
             "credenciais de todos os servicos que a usam.",

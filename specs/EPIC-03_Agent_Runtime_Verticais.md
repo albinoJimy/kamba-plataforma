@@ -6696,13 +6696,12 @@ python -m unittest test_golden                        (em services/agr/tests)
   OK (skipped=1)
 python -m unittest discover -s lint_bloco/tests -t .  (em tools/)
 python -m lint_bloco --root .. check                  (em tools/)
-  298 bloco(s), 229 emparelhado(s), 0 achado(s); o piso fica em 114
+  299 bloco(s), 230 emparelhado(s), 0 achado(s); o piso sobe para 115
 python -m lint_handoff --root .. check; dict_export --check; canon_lint check e canario
 python -m scan_secrets --root .. tree
   conforme, e limpo
 python -m lint_backlog|lint_refs|lint_contagens --root .. check
-  vermelhos so pelo KAM-298, que este ramo conta e que funde antes dele (#326): o §4 tem
-  298 linhas e a gama diz KAM-001 a KAM-299. Voltam a medir-se na integracao.
+  conforme, na arvore integrada com a main em f73f991a (o KAM-298 fundido)
 ```
 
 #### Revisão adversarial

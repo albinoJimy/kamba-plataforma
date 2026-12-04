@@ -11,7 +11,7 @@ items:
       labels:
         app.kubernetes.io/name: "pay"
     data:
-      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_COMMIT_SHA < /run/kamba/valores/KAMBA_COMMIT_SHA || :\nIFS= read -r KAMBA_SECRET_DB_APP_PASSWORD < /run/kamba/valores/KAMBA_SECRET_DB_APP_PASSWORD || :\nIFS= read -r KAMBA_SECRET_QUEUE_PASSWORD < /run/kamba/valores/KAMBA_SECRET_QUEUE_PASSWORD || :\nKAMBA_PAY_DB_URL=\"postgresql://kamba_app:${KAMBA_SECRET_DB_APP_PASSWORD:?}@postgres:5432/kamba_platform\"\nKAMBA_PAY_HOOKS_DB_URL=\"postgresql://kamba_app:${KAMBA_SECRET_DB_APP_PASSWORD:?}@postgres:5432/kamba_platform\"\nKAMBA_COMMIT_SHA=\"${KAMBA_COMMIT_SHA:?}\"\nKAMBA_DATA_CLASS=\"synthetic\"\nKAMBA_PAY_CONFORMIDADE=\"${KAMBA_PAY_CONFORMIDADE:-}\"\nKAMBA_PAY_DB_URL=\"${KAMBA_PAY_DB_URL:?}\"\nKAMBA_PAY_HOOKS_DB_URL=\"${KAMBA_PAY_HOOKS_DB_URL:?}\"\nKAMBA_PAY_TENANTS=\"${KAMBA_PAY_TENANTS:-}\"\nKAMBA_QUEUE_URL=\"redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?}@queue:6379\"\nKAMBA_SECRET_PROXYPAY_API_KEY=\"${KAMBA_SECRET_PROXYPAY_API_KEY:-}\"\nunset KAMBA_SECRET_DB_APP_PASSWORD KAMBA_SECRET_QUEUE_PASSWORD\n"
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_COMMIT_SHA < /run/kamba/valores/KAMBA_COMMIT_SHA || :\nIFS= read -r KAMBA_SECRET_DB_PAY_ENCOMENDAS_PASSWORD < /run/kamba/valores/KAMBA_SECRET_DB_PAY_ENCOMENDAS_PASSWORD || :\nIFS= read -r KAMBA_SECRET_DB_PAY_HOOKS_PASSWORD < /run/kamba/valores/KAMBA_SECRET_DB_PAY_HOOKS_PASSWORD || :\nIFS= read -r KAMBA_SECRET_QUEUE_PASSWORD < /run/kamba/valores/KAMBA_SECRET_QUEUE_PASSWORD || :\nKAMBA_PAY_DB_URL=\"postgresql://kamba_pay_encomendas:${KAMBA_SECRET_DB_PAY_ENCOMENDAS_PASSWORD:?}@postgres:5432/kamba_platform\"\nKAMBA_PAY_HOOKS_DB_URL=\"postgresql://kamba_pay_hooks:${KAMBA_SECRET_DB_PAY_HOOKS_PASSWORD:?}@postgres:5432/kamba_platform\"\nKAMBA_COMMIT_SHA=\"${KAMBA_COMMIT_SHA:?}\"\nKAMBA_DATA_CLASS=\"synthetic\"\nKAMBA_PAY_CONFORMIDADE=\"${KAMBA_PAY_CONFORMIDADE:-}\"\nKAMBA_PAY_DB_URL=\"${KAMBA_PAY_DB_URL:?}\"\nKAMBA_PAY_HOOKS_DB_URL=\"${KAMBA_PAY_HOOKS_DB_URL:?}\"\nKAMBA_QUEUE_URL=\"redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?}@queue:6379\"\nKAMBA_SECRET_PROXYPAY_API_KEY=\"${KAMBA_SECRET_PROXYPAY_API_KEY:-}\"\nunset KAMBA_SECRET_DB_PAY_ENCOMENDAS_PASSWORD KAMBA_SECRET_DB_PAY_HOOKS_PASSWORD KAMBA_SECRET_QUEUE_PASSWORD\n"
   - apiVersion: "v1"
     kind: "Service"
     metadata:
@@ -139,8 +139,10 @@ items:
                       items:
                         - key: "KAMBA_COMMIT_SHA"
                           path: "valores/KAMBA_COMMIT_SHA"
-                        - key: "KAMBA_SECRET_DB_APP_PASSWORD"
-                          path: "valores/KAMBA_SECRET_DB_APP_PASSWORD"
+                        - key: "KAMBA_SECRET_DB_PAY_ENCOMENDAS_PASSWORD"
+                          path: "valores/KAMBA_SECRET_DB_PAY_ENCOMENDAS_PASSWORD"
+                        - key: "KAMBA_SECRET_DB_PAY_HOOKS_PASSWORD"
+                          path: "valores/KAMBA_SECRET_DB_PAY_HOOKS_PASSWORD"
                         - key: "KAMBA_SECRET_QUEUE_PASSWORD"
                           path: "valores/KAMBA_SECRET_QUEUE_PASSWORD"
                       name: "kamba-staging-valores"

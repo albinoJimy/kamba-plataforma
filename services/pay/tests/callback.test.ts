@@ -221,7 +221,7 @@ describe("callback: G2-G7 pela porta do ledger", () => {
       assert.equal([...cena.m.base.estado.cobrancas.values()][0]?.estado, "emitida");
       assert.equal(cena.m.base.eventos.includes("payment.confirmed"), false);
       // E pela fila: nem se escreve, nem se reconhece.
-      await reconciliadorNaBase({ tenants: [TENANT], transaccao: cena.m.base.transaccao, fila: cena.m.rps, alertar: () => undefined }).volta();
+      await reconciliadorNaBase({ lojas: async () => [TENANT], transaccao: cena.m.base.transaccao, fila: cena.m.rps, alertar: () => undefined }).volta();
       assert.equal(recebidos(cena), 0);
       assert.deepEqual(cena.m.servidor.fila(CHAVE), ["700000017"]);
     }
@@ -266,14 +266,14 @@ describe("callback: o que o 2xx nao pode perder", () => {
     assert.deepEqual(cena.entregas.map((e) => e.estado), ["recebido"]);
     assert.equal(recebidos(cena), 0, "nada escrito: o worker nao correu");
     // O processo novo: a volta de reconciliacao le a fila, escreve e so entao reconhece.
-    const volta = await reconciliadorNaBase({ tenants: [TENANT], transaccao: cena.m.base.transaccao, fila: cena.m.rps, alertar: () => undefined }).volta();
+    const volta = await reconciliadorNaBase({ lojas: async () => [TENANT], transaccao: cena.m.base.transaccao, fila: cena.m.rps, alertar: () => undefined }).volta();
     assert.equal(volta.falhas.size, 0);
     assert.equal(volta.resultados.get(CONTA)?.reconhecidos, 1);
     assert.equal(recebidos(cena), 1);
     assert.equal([...cena.m.base.estado.cobrancas.values()][0]?.estado, "paga");
     assert.deepEqual(cena.m.servidor.fila(CHAVE), [], "reconhecido depois do commit");
     // E uma segunda volta nao escreve outra vez.
-    await reconciliadorNaBase({ tenants: [TENANT], transaccao: cena.m.base.transaccao, fila: cena.m.rps, alertar: () => undefined }).volta();
+    await reconciliadorNaBase({ lojas: async () => [TENANT], transaccao: cena.m.base.transaccao, fila: cena.m.rps, alertar: () => undefined }).volta();
     assert.equal(recebidos(cena), 1);
   });
 
@@ -283,7 +283,7 @@ describe("callback: o que o 2xx nao pode perder", () => {
     const corpo = pagar(cena, "700000021");
     const [resposta] = await Promise.all([
       cena.enviar(corpo),
-      reconciliadorNaBase({ tenants: [TENANT], transaccao: cena.m.base.transaccao, fila: cena.m.rps, alertar: () => undefined }).volta(),
+      reconciliadorNaBase({ lojas: async () => [TENANT], transaccao: cena.m.base.transaccao, fila: cena.m.rps, alertar: () => undefined }).volta(),
     ]);
     assert.equal(resposta.status, 200);
     await fim;
@@ -297,7 +297,7 @@ describe("callback: o que o 2xx nao pode perder", () => {
     // A outra via (a fila) confirma o pagamento entre a leitura do G7 e a escrita
     // desta: a base levanta 23505 a esta transaccao, que reverte.
     pagar(cena, "700000022");
-    await reconciliadorNaBase({ tenants: [TENANT], transaccao: base.transaccao, fila: cena.m.rps, alertar: () => undefined }).volta();
+    await reconciliadorNaBase({ lojas: async () => [TENANT], transaccao: base.transaccao, fila: cena.m.rps, alertar: () => undefined }).volta();
     let primeira = true;
     const transaccao: typeof base.transaccao = async (tenant, trabalho) => {
       if (primeira) {
@@ -338,7 +338,7 @@ describe("callback: o que o 2xx nao pode perder", () => {
     pagar(cena, "700000031");
     const alertas: string[] = [];
     const volta = await reconciliadorNaBase({
-      tenants: [TENANT],
+      lojas: async () => [TENANT],
       transaccao: cena.m.base.transaccao,
       fila: cena.m.rps,
       alertar: (a) => alertas.push(a),
@@ -355,7 +355,7 @@ describe("reconciliacao na base: o estado vem da base", () => {
   it("uma conta em teste_sandbox_ok reconcilia-se; em credenciais_recebidas nao", async () => {
     cena = await preparar();
     const reconciliador = (): ReturnType<typeof reconciliadorNaBase> =>
-      reconciliadorNaBase({ tenants: [TENANT], transaccao: cena!.m.base.transaccao, fila: cena!.m.rps, alertar: () => undefined });
+      reconciliadorNaBase({ lojas: async () => [TENANT], transaccao: cena!.m.base.transaccao, fila: cena!.m.rps, alertar: () => undefined });
     assert.ok((await reconciliador().volta()).resultados.has(CONTA));
     const conta = cena.m.base.estado.contas[0];
     assert.ok(conta !== undefined);

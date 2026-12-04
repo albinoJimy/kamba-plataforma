@@ -58,6 +58,11 @@ O que cada papel pode, e a razao:
                     (revisao 0093, KAM-259): `USAGE` no `platform` e `EXECUTE`
                     na `breakglass_registar`, e nenhum privilegio de tabela.
                     Nao contorna a RLS.
+    kamba_pay_encomendas CONNECT. O servico de pagamentos (revisao 0097,
+                    KAM-288): cobra encomendas, le as colunas que cobrar pede,
+                    escreve o ledger so pela `append_payment_event` e consome
+                    o `order.created`. Nao escreve encomendas nem ve cobrancas
+                    de assinatura. Nao contorna a RLS.
 
 Nenhum e superutilizador, nenhum cria bases nem papeis.
 
@@ -136,6 +141,11 @@ ATRIBUTOS = {
     # que o portao le no host so pode escrever linhas de *break-glass*. O que
     # pode e concedido pela revisao `0093`.
     "kamba_breakglass": "LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS",
+    # O papel do servico de pagamentos (KAM-288, decisao 1A do fundador de
+    # 2026-12-03). Existe para que o `services/pay` deixe de correr como
+    # `kamba_app`, que escreve encomendas e cobrancas de assinatura; nao herda
+    # do `kamba_pay` nem de ninguem. O que pode e concedido pela revisao `0097`.
+    "kamba_pay_encomendas": "LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS",
 }
 
 
