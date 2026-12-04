@@ -3466,7 +3466,7 @@ Entregues à coordenação a 2026-12-04, antes de qualquer código deste ponto.
 
 ### Verificação dos Critérios de Aceitação
 
-Onze caixas: 8 critérios e 3 linhas de DoD. Medido no ramo `feature/KAM-297-sandbox` sobre a `publico/main` em `28415191`, a 2026-12-04.
+Onze caixas: 8 critérios e 3 linhas de DoD. Medido no ramo `feature/KAM-297-sandbox` sobre a `publico/main` em `28415191`, a 2026-12-04, e com a `publico/main` em `e0cc5eb2` integrada.
 
 **A chave da *sandbox* ainda não existe.** Por isso nenhum pedido foi feito ao facilitador. Tudo o que depende da corrida real fica por marcar, com o credor nomeado, e nada aqui o dá por verde. O mesmo vale para o ramo HTTP do *callback*, que espera pelo *webhook* estático da conta da *sandbox* (decisão A).
 
@@ -3479,7 +3479,7 @@ Onze caixas: 8 critérios e 3 linhas de DoD. Medido no ramo `feature/KAM-297-san
 | 5 | A rota do cancelamento verifica-se na *sandbox*: a referência cancelada deixa de ser pagável; a saída fica no bloco, e o comentário do `rps.ts` muda com ela; a regra do 404 só muda com a medição | **parcial** | Feito: o modo `cancelamento` do comando mede a rota com controlo positivo: uma referência paga-se, a outra cancela-se duas vezes e tenta pagar-se, e os pagamentos aceites saem da fila. Os ensaios correm contra o servidor falso, incluindo a rota que não cancela, o `DELETE` que falha e o pagamento com forma errada (400, 401, 404, 415 e 422), que dá `sem_controlo` e não `verificado`. O comentário do `rps.ts` diz como se mede, e a regra do 404 não mudou. Por medir: a saída da *sandbox* real | a corrida com as chaves da *sandbox* |
 | 6 | A referência pagável cancela-se com a encomenda, ao `order.cancelled` e ao `order.expired`; a falha do facilitador não bloqueia a encomenda e fica para repetir | **satisfeito** | `../services/pay/tests/cancelamento.test.ts`: os dois eventos com a forma dos contratos fazem `DELETE /references/{id}`, e a base não muda; o payload inválido e o tipo errado não chegam ao facilitador; a cobrança vencida, paga, expirada, falhada ou inexistente não pede nada; a `iniciada` levanta e a repetição cancela; o 429 levanta sem mudar a base, e a repetição cancela; o facilitador em baixo levanta sem mudar a base; o 404 continua a ser erro. A ligação: `../services/pay/tests/consumo.test.ts` passa os eventos pelo efeito que o `server.ts` usa e cruza-os com as subscrições de `staging`. Com o COM de hoje a acção está adormecida (ver «O desenho»). O `../docs/tecnica/03` §12 passa a 1.14 | — |
 | 7 | Nada real no repositório | **satisfeito** | O anfitrião da *sandbox* é o público do facilitador, que o E2 §1 e o `../docs/tecnica/09` já citam. As referências e os pagamentos dos ensaios são fictícios (`9000…`, `1000000…`), e as chaves são literais de ensaio. A saída do comando e do guião sai redigida, pelo funil da evidência | — |
-| 8 | Nenhum portão muda | **satisfeito** | `git diff --name-only refs/remotes/publico/main` não lista nada em `.github/` nem o `ci/thresholds.yaml`, e os *rulesets* não se tocaram. O piso do `lint_bloco` sobe com esta secção (`MINIMO_DE_BLOCOS_MEDIDOS`): isso torna o *lint* mais estrito, e o portão fica igual | — |
+| 8 | Nenhum portão muda | **satisfeito** | `git diff --name-only refs/remotes/publico/main` não lista nada em `.github/` nem o `ci/thresholds.yaml`, e os *rulesets* não se tocaram. O piso do `lint_bloco` sobe com esta secção (`MINIMO_DE_BLOCOS_MEDIDOS`, de 115 para 116): isso torna o *lint* mais estrito, e o portão fica igual | — |
 
 #### Definition of Done
 
@@ -3500,7 +3500,7 @@ Onze caixas: 8 critérios e 3 linhas de DoD. Medido no ramo `feature/KAM-297-san
 | `db/gate_bd.py`, `tests_pagamentos`, só a `test_servico_pay` (o contentor do gate, com um corredor focado) | 23 ensaios, OK, com o `TestPagaveis` novo; o `TestCadeias` vê a `SQL_COBRANCAS_PAGAVEIS` |
 | `python -m unittest discover -s compra_real/tests -t .` (de `tools/`) | 109 ensaios, OK |
 | `python -m unittest discover -s k3s_staging/tests -t .` (de `tools/`) | 111 ensaios, OK (o `test_aplicar` lê o `subscricoes_staging.py`) |
-| Os linters dos gates 3, 3b (os três comandos) e 3c, de `tools/` com `--root ..` | conformes: `lint_refs`, `lint_handoff`, `lint_contagens`, `lint_backlog`, `lint_bloco` (231 emparelhados, 0 achados, e o canário), `canon_lint` (`check` e `canario`) e `dict_export --check` |
+| Os linters dos gates 3, 3b (os três comandos) e 3c, de `tools/` com `--root ..` | conformes: `lint_refs`, `lint_handoff`, `lint_contagens`, `lint_backlog`, `lint_bloco` (232 emparelhados na árvore integrada com a `main` em `e0cc5eb2`, 0 achados, e o canário; `232 // 2` são 116), `canon_lint` (`check` e `canario`) e `dict_export --check` |
 | `log_policy lint` e `canario`, `obs_lint`, `money_lint`, `env_lint`, `contract_diff check`, `scan_secrets tree` | 0 achados. O `log_policy` deu 1 achado na primeira versão, porque o comando escrevia no `stdout`; é por isso que o comando só fala pelo *logger* |
 | `python -m unittest discover -s lint_bloco/tests -t .` (de `tools/`) | 47 ensaios, OK |
 
