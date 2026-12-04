@@ -212,6 +212,31 @@ describe("proxypay/rps: criterio 1 — createCharge", () => {
     assert.ok(erro instanceof ProviderError && erro.codigo === "VALIDATION");
   });
 
+  // KAM-297, decisao A do fundador (2026-12-04): so o webhook estatico. O
+  // `callback_url` por referencia nao se envia em ambiente nenhum, e nenhum
+  // segredo viaja nos `custom_fields`, que o facilitador copia para o pagamento.
+  for (const campo of ["callback_url", "webhook_token", "token", "api_key", "Authorization"]) {
+    it(`recusa ${campo} nos custom_fields, sem pedido nenhum (KAM-297, decisao A)`, async () => {
+      const antes = a.servidor.registo.length;
+      const pedido = a.pedido();
+      const customFields = { charge: pedido.chargeId, [campo]: "https://pay.exemplo.test/hooks/x" };
+      const erro = await erroDe(a.adaptador.createCharge({ ...pedido, customFields }));
+      assert.ok(erro instanceof ProviderError && erro.codigo === "VALIDATION");
+      assert.equal(a.servidor.registo.length, antes);
+    });
+  }
+
+  it("o PUT leva so {charge} nos custom_fields, e nem a chave nem outro segredo (KAM-297, decisao A)", async () => {
+    const pedido = a.pedido();
+    const cobranca = await a.adaptador.createCharge(pedido);
+    assert.equal(cobranca.kind, "referencia");
+    if (cobranca.kind !== "referencia") return;
+    const guardada = a.servidor.conta(_chave(CONTA_A.credenciaisRef)).referencias.get(cobranca.referencia);
+    assert.deepEqual(Object.keys(guardada ?? {}).sort(), ["amount", "custom_fields", "end_datetime"]);
+    assert.deepEqual(guardada?.custom_fields, { charge: pedido.chargeId });
+    assert.ok(!JSON.stringify(guardada).includes(_chave(CONTA_A.credenciaisRef)));
+  });
+
   it("os limites do amount: 0,01 e 99.999.999,99 aceitam, 0 e 100.000.000,00 recusam", async () => {
     for (const ok of [1n, 9_999_999_999n]) {
       await a.adaptador.createCharge(a.pedido(CONTA_A, ok));
