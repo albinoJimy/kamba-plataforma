@@ -226,9 +226,19 @@ class ClusterFalso:
         self.pedidos: list[tuple[str, ...]] = []
         self.aplicados: list[dict] = []
         self.jobs: set[str] = set()
+        #: O que o comando da sandbox responde no Pod do `pay` (KAM-297): saida e stdout.
+        self.sandbox: tuple[int, str] = (0, "")
+        self.execs: list[tuple[str, ...]] = []
 
     def __call__(self, kubeconfig, contexto, espera):
         return self
+
+    def correr(self, *args: str, entrada=None, tempo=1800) -> subprocess.CompletedProcess:
+        if args[:2] != ("exec", "deployment/pay"):
+            raise AssertionError(f"correr inesperado: {args}")
+        self.execs.append(args)
+        saida, texto = self.sandbox
+        return subprocess.CompletedProcess(args, saida, texto, "um erro com a chave abcdefghijklmnopqrstu0123")
 
     def tentar(self, *args, **_):
         self.exigir(*args)
@@ -383,6 +393,131 @@ class Campanha(unittest.TestCase):
         consumidor = next(d for d in self.falso.deployments if d["metadata"]["name"] == "worker-canal-consumidor")
         consumidor["spec"]["template"]["spec"]["containers"][0].setdefault("env", []).append(
             {"name": cluster.VARIAVEL_DA_GRAPH, "value": "http://graph-de-ensaio:1"})
+
+
+class TestPagamentoSimulado(Campanha):
+    """KAM-297: o `pagar` e o `cancelamento`, pelo CLI, com o Pod do `pay` falso."""
+
+    PAGO = ["sandbox_cobranca_emitida", "sandbox_post_payments_200", "sandbox_pagar_aceite"]
+
+    def responder(self, saida: int, outcomes: list[str]) -> None:
+        """O stdout do comando: linhas do *logger* do `pay`, entre outras que nao sao dele."""
+        linhas = ["o node escreveu isto antes",
+                  json.dumps({"level": "info", "svc": "outro", "outcome": "sandbox_pagar_aceite"}),
+                  json.dumps({"level": "info", "svc": "pay", "outcome": "cofre_indisponivel_no_arranque"})]
+        linhas += [json.dumps({"ts": "2026-12-04T00:00:00.000Z", "level": "info", "svc": "pay", "outcome": o})
+                   for o in outcomes]
+        self.falso.sandbox = (saida, "\n".join(linhas) + "\n")
+
+    def test_paga_a_corrida_aberta_pelo_pod_do_pay(self):
+        self.assertEqual(self.correr("inicio"), 0)
+        self.responder(0, self.PAGO)
+        self.assertEqual(self.correr("pagar"), 0)
+        (exe,) = self.falso.execs
+        self.assertEqual(exe[: len(cluster.NO_POD_DO_PAY)], cluster.NO_POD_DO_PAY)
+        self.assertEqual(exe[len(cluster.NO_POD_DO_PAY):], ("pagar", "--loja", base.TENANT))
+        gravado = json.loads((self.pasta / "corrida-1.pagamento.json").read_text(encoding="utf-8"))
+        self.assertEqual(gravado, {"outcomes": self.PAGO, "corrida": 1})
+        # Uma corrida paga-se uma vez.
+        self.assertEqual(self.correr("pagar"), 2)
+        self.assertEqual(len(self.falso.execs), 1)
+
+    def test_a_cobranca_nomeada_vai_ao_comando(self):
+        self.assertEqual(self.correr("inicio"), 0)
+        self.responder(0, self.PAGO)
+        cobranca = "00000000-0000-4000-8000-000000000297"
+        self.assertEqual(self.correr("pagar", "--cobranca", cobranca), 0)
+        self.assertEqual(self.falso.execs[0][-2:], ("--cobranca", cobranca))
+
+    def test_a_cobranca_que_nao_e_uuid_nao_chega_ao_cluster(self):
+        self.assertEqual(self.correr("inicio"), 0)
+        with self.assertRaises(SystemExit), mock.patch("sys.stderr", io.StringIO()):
+            self.correr("pagar", "--cobranca", "1; rm -rf /")
+        self.assertEqual(self.falso.execs, [])
+
+    def test_sem_corrida_aberta_recusa_sem_ir_ao_cluster(self):
+        self.assertEqual(self.correr("pagar"), 2)
+        self.assertEqual(self.falso.pedidos, [])
+
+    def test_fora_de_staging_recusa_sem_ir_ao_cluster(self):
+        self.assertEqual(self.correr("inicio"), 0)
+        pedidos = len(self.falso.pedidos)
+        comuns = ["--ambiente", "prod", "--kubeconfig", str(self.kube), "--contexto", "c", "--pasta", str(self.pasta)]
+        for comando in ("pagar", "cancelamento"):
+            with self.subTest(comando):
+                self.assertEqual(cli.main(["--root", str(RAIZ), comando, *comuns], cluster_de=self.falso), 2)
+        self.assertEqual(len(self.falso.pedidos), pedidos)
+        self.assertEqual(self.falso.execs, [])
+
+    def test_o_cluster_que_nao_e_de_staging_recusa_antes_do_exec(self):
+        self.assertEqual(self.correr("inicio"), 0)
+        self.falso.ambiente = "prod"
+        self.assertEqual(self.correr("pagar"), 2)
+        self.assertEqual(self.falso.execs, [])
+
+    def test_a_recusa_do_comando_fora_da_sandbox_nao_grava(self):
+        self.assertEqual(self.correr("inicio"), 0)
+        self.responder(2, ["sandbox_recusado_fora_da_sandbox"])
+        with mock.patch("sys.stderr", io.StringIO()) as erro:
+            self.assertEqual(self.correr("pagar"), 2)
+        self.assertIn("sandbox_recusado_fora_da_sandbox", erro.getvalue())
+        self.assertFalse((self.pasta / "corrida-1.pagamento.json").exists())
+
+    def test_o_pagamento_recusado_pela_sandbox_nao_grava_e_pode_repetir(self):
+        self.assertEqual(self.correr("inicio"), 0)
+        self.responder(1, ["sandbox_cobranca_emitida", "sandbox_post_payments_404", "sandbox_pagar_recusado"])
+        self.assertEqual(self.correr("pagar"), 1)
+        self.assertFalse((self.pasta / "corrida-1.pagamento.json").exists())
+        self.responder(0, self.PAGO)
+        self.assertEqual(self.correr("pagar"), 0)
+
+    def test_uma_resposta_que_nao_e_a_linha_e_falha_redigida(self):
+        self.assertEqual(self.correr("inicio"), 0)
+        self.falso.sandbox = (1, "Error: Cannot find module services/pay/src/sandbox.ts\n")
+        with mock.patch("sys.stderr", io.StringIO()) as erro:
+            self.assertEqual(self.correr("pagar"), 1)
+        self.assertIn("nao respondeu", erro.getvalue())
+        self.assertNotIn("abcdefghijklmnopqrstu0123", erro.getvalue())
+
+    def test_sem_desfecho_do_comando_e_falha(self):
+        """Linhas do `pay` sem o `outcome` que fecha (um pedido a meio, e o processo morreu)."""
+        self.assertEqual(self.correr("inicio"), 0)
+        self.responder(0, ["sandbox_cobranca_emitida", "sandbox_post_payments_200"])
+        with mock.patch("sys.stderr", io.StringIO()) as erro:
+            self.assertEqual(self.correr("pagar"), 1)
+        self.assertIn("nao respondeu", erro.getvalue())
+        self.assertFalse((self.pasta / "corrida-1.pagamento.json").exists())
+
+    def test_o_tempo_esgotado_e_falha(self):
+        self.assertEqual(self.correr("inicio"), 0)
+
+        def lento(*args, **_):
+            raise subprocess.TimeoutExpired(args, 1)
+
+        with mock.patch.object(self.falso, "correr", lento), mock.patch("sys.stderr", io.StringIO()):
+            self.assertEqual(self.correr("pagar"), 1)
+
+    def test_o_cancelamento_grava_cada_medicao(self):
+        pedidos = ["sandbox_post_reference_ids_200", "sandbox_put_references_204", "sandbox_delete_references_204"]
+        self.responder(0, pedidos + ["sandbox_delete_references_404", "sandbox_post_payments_404",
+                                     "sandbox_cancelamento_verificado"])
+        self.assertEqual(self.correr("cancelamento"), 0)
+        self.responder(1, pedidos + ["sandbox_delete_references_204", "sandbox_post_payments_200",
+                                     "sandbox_cancelamento_orfao"])
+        with mock.patch("sys.stdout", io.StringIO()) as saida:
+            self.assertEqual(self.correr("cancelamento"), 1)
+        self.assertIn("nao e nossa", saida.getvalue())
+        um = json.loads((self.pasta / "cancelamento-1.json").read_text(encoding="utf-8"))
+        dois = json.loads((self.pasta / "cancelamento-2.json").read_text(encoding="utf-8"))
+        self.assertEqual((um["saida"], dois["saida"]), (0, 1))
+        self.assertEqual(um["outcomes"][-1], "sandbox_cancelamento_verificado")
+        self.assertEqual(self.falso.execs[0][len(cluster.NO_POD_DO_PAY):], ("cancelamento", "--loja", base.TENANT))
+
+    def test_o_cancelamento_recusado_nao_grava(self):
+        self.responder(2, ["sandbox_recusado_chave_vazia"])
+        with mock.patch("sys.stderr", io.StringIO()):
+            self.assertEqual(self.correr("cancelamento"), 2)
+        self.assertEqual(list(self.pasta.glob("cancelamento-*.json")), [])
 
 
 class TestCorridaInvalida(Campanha):

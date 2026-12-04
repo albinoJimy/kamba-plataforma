@@ -7,7 +7,9 @@
  *
  * ```text
  * HTTP           /healthz e o callback (§5.1), pela borda de staging
- * consumidor     order.created -> a referência (decisão 1A do KAM-277)
+ * consumidor     order.created -> a referência (decisão 1A do KAM-277);
+ *                order.cancelled e order.expired -> cancela a referência
+ *                ainda pagável (KAM-297)
  * reconciliação  a fila do facilitador, de 5 em 5 min (§8)
  * expiração      as cobranças vencidas, de minuto a minuto (KAM-289)
  * ```
@@ -43,7 +45,8 @@ import { comTenant } from "@kamba/core-ts/tenant_guard";
 
 import { criarApp } from "./app.ts";
 import { ConfiguracaoRecusada, VARIAVEIS, lerConfiguracao, type Configuracao } from "./config.ts";
-import { emitirReferencia, type TransaccaoDeTenant } from "./emissao.ts";
+import { EVENTOS_DO_CANCELAMENTO, consumirFechoDaEncomenda } from "./cancelamento.ts";
+import { emitirReferencia, type DependenciasDaEmissao, type TransaccaoDeTenant } from "./emissao.ts";
 import { agendarExpiracao } from "./expiracao.ts";
 import { SERVICE } from "./meta.ts";
 import { SQL_LOJAS_A_RECONCILIAR, reconciliadorNaBase } from "./reconciliacao.ts";
@@ -53,7 +56,7 @@ import type { Sql } from "./worker.ts";
 
 const { proxypay } = pagamentos;
 
-/** O consumidor do `order.created` em `evt_subscricoes`. */
+/** O consumidor do `order.created`, do `order.cancelled` e do `order.expired` em `evt_subscricoes`. */
 export const CONSUMIDOR = "pay";
 
 /** Prazo de cada pedido ao facilitador, em ms. *Proposta*, como o do `http.ts`. */
@@ -181,24 +184,38 @@ const hooks: pagamentos.DependenciasDoHook = {
   sha256: (corpo) => new Uint8Array(createHash("sha256").update(corpo).digest()),
 };
 
+/** O adaptador de uma conta, para a emissão e para o cancelamento. */
+const adaptadorDaConta: DependenciasDaEmissao["adaptador"] = (conta, referencias) =>
+  new proxypay.ProxyPayRps({
+    base: configuracao.baseDoFacilitador ?? "",
+    transporte: proxypay.transporteFetch(PRAZO_DO_FACILITADOR_MS),
+    contas: { conta: async (id) => (id === conta.segredos.accountId ? conta : undefined) },
+    chaves: (ref) => segredos.get(ref), // kamba:secrets-inventory dinamico a referencia e a credenciais_ref da conta, lida da base
+    referencias,
+  });
+
 const efeito: Efeito = async (bd, envelope) => {
+  if ((EVENTOS_DO_CANCELAMENTO as readonly string[]).includes(envelope.tipo)) {
+    if (rps === null) throw new Error("o adaptador nao esta activo: o evento volta a fila");
+    // KAM-297: uma falha do facilitador levanta e o evento repete-se; a
+    // encomenda já está cancelada ou expirada no COM, e nada aqui a bloqueia.
+    const cancelado = await consumirFechoDaEncomenda(bd as unknown as Sql, envelope, {
+      transaccao,
+      adaptador: adaptadorDaConta,
+    });
+    log.info({ outcome: cancelado.tipo === "cancelada" ? "referencia_cancelada" : `cancelamento_${cancelado.motivo}` });
+    return;
+  }
   if (envelope.tipo !== "order.created") {
-    // Fail-closed: uma subscrição que não é esta é configuração errada.
-    throw new Error(`o servico de pagamentos so consome order.created, e chegou ${envelope.tipo}`);
+    // Fail-closed: uma subscrição que não é uma destas é configuração errada.
+    throw new Error(`o servico de pagamentos nao consome ${envelope.tipo}`);
   }
   validarPayload(envelope.tipo, envelope.versao, envelope.payload);
   if (rps === null) throw new Error("o adaptador nao esta activo: o evento volta a fila");
   const orderId = String((envelope.payload as { order_id: unknown }).order_id);
   const resultado = await emitirReferencia(bd as unknown as Sql, envelope.tenant_id, orderId, {
     transaccao,
-    adaptador: (conta, referencias) =>
-      new proxypay.ProxyPayRps({
-        base: configuracao.baseDoFacilitador ?? "",
-        transporte: proxypay.transporteFetch(PRAZO_DO_FACILITADOR_MS),
-        contas: { conta: async (id) => (id === conta.segredos.accountId ? conta : undefined) },
-        chaves: (ref) => segredos.get(ref), // kamba:secrets-inventory dinamico a referencia e a credenciais_ref da conta, lida da base
-        referencias,
-      }),
+    adaptador: adaptadorDaConta,
   });
   if (resultado.tipo === "recusada") alertar(`pay_cobranca_recusada_${resultado.motivo}`, {});
   log.info({ outcome: `referencia_${resultado.tipo}` });

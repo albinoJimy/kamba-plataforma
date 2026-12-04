@@ -3,12 +3,15 @@
     conferir  --ambiente staging --kubeconfig F --contexto C --pasta P   nenhuma peca emulada
     saude     --ambiente staging --kubeconfig F --contexto C --pasta P   prontos, zero reinicios em 10 min
     inicio    --ambiente staging --kubeconfig F --contexto C --pasta P   o instante e o stock, antes da mensagem
+    pagar     --ambiente staging --kubeconfig F --contexto C --pasta P [--cobranca ID]   o pagamento simulado (KAM-297)
     medir     --ambiente staging --kubeconfig F --contexto C --pasta P [--referencia-stdin] [--indisponivel X]
+    cancelamento --ambiente staging --kubeconfig F --contexto C --pasta P   a rota do cancelamento, medida
     exportar  --pasta P --saida F                                       a campanha classificada, sem dados pessoais
     varrer    F [F ...]                                                  o ensaio sobre a evidencia arquivada
 
-A `--pasta` e da campanha, **fora do repositorio**: guarda a conferencia, a saude e, por
-corrida, o `corrida-N.inicio.json` e o `corrida-N.json`. Tudo o que la entra passa pelo
+A `--pasta` e da campanha, **fora do repositorio**: guarda a conferencia, a saude, por
+corrida, o `corrida-N.inicio.json`, o `corrida-N.pagamento.json` e o `corrida-N.json`, e as
+medicoes do cancelamento (`cancelamento-N.json`). Tudo o que la entra passa pelo
 funil do `evidencia.py`. O guiao e `docs/runbooks/compra-real-staging.md`.
 
 Codigo de saida: 0 conforme (ou verde), 1 achados (ou nao verde), 2 recusado.
@@ -110,6 +113,53 @@ def inicio(raiz: Path, opcoes, cluster_de) -> int:
         return 1
     print(f"compra_real: corrida {numero} aberta. Quem testa manda agora a primeira mensagem.")
     return 0
+
+
+def _aberta(pasta: Path) -> int:
+    numeros = _numeros(pasta)
+    if not numeros or (pasta / f"corrida-{numeros[-1]}.json").is_file():
+        raise cluster.Recusado("nenhuma corrida aberta: corra `inicio` primeiro")
+    return numeros[-1]
+
+
+def pagar(raiz: Path, opcoes, cluster_de) -> int:
+    """O passo 2.7: a referencia da encomenda paga-se na *sandbox*, pelo pagamento simulado.
+
+    Uma corrida paga-se uma vez: o `corrida-N.pagamento.json` so se grava com o pagamento
+    aceite, e com ele o segundo `pagar` recusa. Uma recusa da *sandbox* nao grava, e pode
+    repetir-se.
+    """
+    numero = _aberta(opcoes.pasta)
+    destino = opcoes.pasta / f"corrida-{numero}.pagamento.json"
+    if destino.is_file():
+        raise cluster.Recusado(f"a corrida {numero} ja foi paga: `medir` a seguir")
+    c, _ = _sessao(raiz, opcoes, cluster_de)
+    saida, lido = cluster.na_sandbox(c, "pagar", *(["--cobranca", opcoes.cobranca] if opcoes.cobranca else []))
+    if saida == 2:
+        raise cluster.Recusado(f"a sandbox recusou: {lido['outcomes'][-1]}")
+    if saida == 0:
+        evidencia.gravar(lido | {"corrida": numero}, destino)
+    print(f"compra_real: corrida {numero}: pagamento {'aceite' if saida == 0 else 'NAO aceite'} "
+          f"({', '.join(lido['outcomes'])})")
+    return saida
+
+
+def cancelamento(raiz: Path, opcoes, cluster_de) -> int:
+    """A rota do `cancelCharge` medida na *sandbox* (KAM-297): cria, cancela, cancela outra
+    vez e tenta pagar. Cada medicao fica num `cancelamento-N.json` seu."""
+    c, _ = _sessao(raiz, opcoes, cluster_de)
+    saida, lido = cluster.na_sandbox(c, "cancelamento")
+    if saida == 2:
+        raise cluster.Recusado(f"a sandbox recusou: {lido['outcomes'][-1]}")
+    n = 1 + max((int(m.group(1)) for p in opcoes.pasta.glob("cancelamento-*.json")
+                 if (m := re.fullmatch(r"cancelamento-(\d+)\.json", p.name))), default=0)
+    evidencia.gravar(lido | {"saida": saida}, opcoes.pasta / f"cancelamento-{n}.json")
+    for outcome in lido["outcomes"]:
+        print(f"  - {outcome}")
+    if "sandbox_cancelamento_orfao" in lido["outcomes"]:
+        print("  - o pagamento foi aceite: ficou na fila da sandbox um pagamento de uma cobranca que nao e nossa")
+    print(f"compra_real: cancelamento {'verificado' if saida == 0 else 'NAO verificado'} (cancelamento-{n}.json)")
+    return saida
 
 
 def medir(raiz: Path, opcoes, cluster_de, entrada=None) -> int:
@@ -224,13 +274,21 @@ def varrer(opcoes) -> int:
     return 1 if achados else 0
 
 
+def _uuid(texto: str) -> str:
+    if not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", texto):
+        raise argparse.ArgumentTypeError("um uuid em minusculas")
+    return texto
+
+
 def analisador() -> argparse.ArgumentParser:
     a = argparse.ArgumentParser(prog="compra_real", description=__doc__.splitlines()[0])
     a.add_argument("--root", type=Path, default=Path("."))
     sub = a.add_subparsers(dest="comando", required=True)
     no_cluster = {}
     for nome, ajuda in (("conferir", "nenhuma peca emulada"), ("saude", "prontos e sem reinicios"),
-                        ("inicio", "abre uma corrida"), ("medir", "fecha e classifica a corrida aberta")):
+                        ("inicio", "abre uma corrida"), ("pagar", "o pagamento simulado na sandbox"),
+                        ("medir", "fecha e classifica a corrida aberta"),
+                        ("cancelamento", "a rota do cancelamento, medida na sandbox")):
         p = sub.add_parser(nome, help=ajuda)
         p.add_argument("--ambiente", required=True)
         p.add_argument("--kubeconfig", type=Path, required=True)
@@ -240,6 +298,8 @@ def analisador() -> argparse.ArgumentParser:
         p.add_argument("--espera", type=int, default=900)
         no_cluster[nome] = p
     no_cluster["saude"].add_argument("--minutos", type=float, default=cluster.MINUTOS_DE_SAUDE)
+    no_cluster["pagar"].add_argument("--cobranca", type=_uuid,
+                                     help="a cobranca a pagar, quando a loja tem mais do que uma pagavel")
     no_cluster["medir"].add_argument("--referencia-stdin", action="store_true",
                                      help="a referencia que quem testa viu no telemovel, pela entrada")
     no_cluster["medir"].add_argument("--indisponivel", choices=classificar.INDISPONIVEIS)
@@ -269,6 +329,10 @@ def main(argv: list[str] | None = None, cluster_de=aplicar.Cluster, entrada=None
             return saude(raiz, opcoes, cluster_de)
         if opcoes.comando == "inicio":
             return inicio(raiz, opcoes, cluster_de)
+        if opcoes.comando == "pagar":
+            return pagar(raiz, opcoes, cluster_de)
+        if opcoes.comando == "cancelamento":
+            return cancelamento(raiz, opcoes, cluster_de)
         return medir(raiz, opcoes, cluster_de, entrada if entrada is not None else sys.stdin)
     except (cluster.Recusado, evidencia.EvidenciaRecusada) as erro:
         print(f"compra_real: {erro}", file=sys.stderr)

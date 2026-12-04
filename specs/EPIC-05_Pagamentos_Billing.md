@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Pagamentos e Billing |
-| Versão | 1.29 |
+| Versão | 1.30 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` |
@@ -3342,9 +3342,9 @@ Que o guião da compra real prove o circuito encomenda → referência → pagam
 - [ ] **O *callback* por referência vai ao fundador antes do código,** com opções: manter só a configuração estática pelo suporte do facilitador; enviar `callback_url` por referência só em `staging`, com o URL do ambiente; ou enviá-lo em todos os ambientes. A resposta fica no bloco, e até lá o critério seguinte fica por marcar.
 - [ ] **O `custom_fields` continua fechado:** seja qual for a decisão, um ensaio prova que o `rps.ts` recusa qualquer campo além dos que a decisão permite, e que nenhum segredo (chave, *token* do *webhook*) vai nele. Se a decisão admitir o `callback_url`, o URL vem da configuração do ambiente e nunca do pedido, e um ensaio recusa o campo fora de `staging` se a decisão o limitar a `staging`.
 - [ ] **A rota do cancelamento verifica-se na *sandbox*:** com o comando do primeiro critério, uma referência criada e cancelada deixa de ser pagável, e o pagamento simulado sobre ela é recusado. A saída redigida fica no bloco, e o comentário NÃO VERIFICADO do `rps.ts` muda com ela. A regra do 404 só muda com a medição.
-- [ ] **A referência pagável cancela-se com a encomenda:** quando uma encomenda é cancelada (`order.cancelled`) ou recebe o `order.expired` com a referência ainda pagável (antes do `end_datetime`), o serviço de pagamentos cancela-a pelo `cancelCharge` (`DELETE /references/{id}`). O `../docs/tecnica/03` §12 já dá ao PAY essa acção no `order.expired` («cancela referência»); no `order.cancelled` lista o PAY como consumidor sem dizer a acção, e é este critério que lha dá. Um ensaio prova que uma falha do facilitador nessa chamada não bloqueia o cancelamento da encomenda e fica para repetir. *(Proposta do KAM-289, aceite pela coordenação.)*
-- [ ] **Nada real no repositório:** nenhuma chave, entidade, referência real, domínio nosso, endereço nem telefone fora da série fictícia 999 em ficheiro versionado; a saída arquivada fica redigida.
-- [ ] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
+- [x] **A referência pagável cancela-se com a encomenda:** quando uma encomenda é cancelada (`order.cancelled`) ou recebe o `order.expired` com a referência ainda pagável (antes do `end_datetime`), o serviço de pagamentos cancela-a pelo `cancelCharge` (`DELETE /references/{id}`). O `../docs/tecnica/03` §12 já dá ao PAY essa acção no `order.expired` («cancela referência»); no `order.cancelled` lista o PAY como consumidor sem dizer a acção, e é este critério que lha dá. Um ensaio prova que uma falha do facilitador nessa chamada não bloqueia o cancelamento da encomenda e fica para repetir. *(Proposta do KAM-289, aceite pela coordenação.)*
+- [x] **Nada real no repositório:** nenhuma chave, entidade, referência real, domínio nosso, endereço nem telefone fora da série fictícia 999 em ficheiro versionado; a saída arquivada fica redigida.
+- [x] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
 
 ### Detalhes Técnicos
 
@@ -3364,8 +3364,111 @@ Que o guião da compra real prove o circuito encomenda → referência → pagam
 ### Definition of Done
 
 - [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### O desenho: o comando vive no `services/pay`, e o guião chama-o
+
+O comando é o `../services/pay/src/sandbox.ts`. Tem dois modos, `pagar` e `cancelamento`, e corre **dentro do Pod do `pay` de `staging`**, pelo lançador que carrega os segredos do nó (`kubectl exec deployment/pay -c pay -- /bin/sh /run/kamba/lancador.sh node services/pay/src/sandbox.ts <modo> --loja <uuid>`). O guião do KAM-281 chama-o depois das travas do `cluster.abrir`:
+
+- `python -m compra_real pagar <corrida> [--cobranca <uuid>]` grava `corrida-N.pagamento.json`;
+- `python -m compra_real cancelamento` grava `cancelamento-N.json`.
+
+As duas gravações passam pelo funil da evidência.
+
+Ficou no `services/pay` e não no `tools/compra_real` por três razões:
+
+- **A chave fica onde já está,** no `Secret` do nó (KAM-278). O comando lê-a pelo `EnvSecretProvider`, com a `credenciais_ref` da conta da loja. Não sai do Pod, não se imprime, e a linha de saída não a leva.
+- **A saída de rede é a do serviço,** pelo `proxy-saida`, cuja lista de `staging` já só tem o anfitrião da *sandbox*. Não há Pod, Job nem destino novo para a conferência do KAM-281 explicar.
+- **A cobrança lê-se com o papel do serviço** (`kamba_pay_encomendas`), sob RLS e no contexto da loja, pela consulta nova `SQL_COBRANCAS_PAGAVEIS`. Só conta a cobrança `emitida`, com referência e antes do `valid_until`. Se houver mais de uma, o comando pede `--cobranca`.
+
+As recusas vêm antes de qualquer ligação:
+
+- o `KAMBA_ENV` tem de ser exactamente `staging`;
+- o `KAMBA_PAY_PROXYPAY_BASE` tem de ser exactamente o anfitrião da *sandbox* do E2 §1, sem porta, credenciais, caminho nem *query*;
+- os argumentos são uuids e não se repetem.
+
+O processo sai com:
+
+- **2** na recusa;
+- **1** quando o facilitador recusa ou não responde;
+- **0** quando aceita.
+
+**O que sai é só o *logger* do serviço.** O comando corre num serviço, e o `log_policy` (KAM-068) não lhe deixa outro caminho até ao `stdout`. Cada linha leva um `outcome` de vocabulário fechado:
+
+- `sandbox_cobranca_<estado>`;
+- um por pedido, `sandbox_<metodo>_<rota>_<estado>`, com a rota só em palavras;
+- o desfecho: `sandbox_pagar_aceite` ou `sandbox_pagar_recusado`; `sandbox_cancelamento_verificado`, `sandbox_cancelamento_orfao` ou `sandbox_cancelamento_por_verificar`; `sandbox_recusado_<motivo>`; ou `sandbox_falhou`, com a classe do erro no `error_code`.
+
+O *logger* recusa um valor com mais de seis algarismos. Por isso a chave, a referência e o corpo da resposta não têm por onde sair. O guião lê esses `outcome` e grava-os.
+
+O `cancelamento` cria uma referência própria de 1,00 Kz pelo `createCharge` do adaptador, cancela-a duas vezes pelo `cancelCharge` e tenta pagá-la. Regista o método, a rota e o estado de cada pedido, e diz se a referência ficou órfã na fila. Não toca na base.
+
+**A referência pagável cancela-se com a encomenda** no `../services/pay/src/cancelamento.ts`. O consumidor do `pay` passa a receber o `order.cancelled` e o `order.expired` (`../db/subscricoes_staging.py`). Os dois eventos são validados contra o contrato, e a cobrança só se cancela pelo `cancelCharge` se estiver `emitida` e antes do `valid_until`. Os outros casos:
+
+- **Cobrança `iniciada`:** levanta, porque o `PUT` seguinte da emissão tornava pagável o que se apagasse agora. A repetição cancela-a.
+- **Cobrança vencida, paga, expirada ou sem referência:** não pede nada.
+
+**Não escreve na base:** o *ledger* não tem facto de cancelamento e o ticket não traz esquema. A cobrança fica `emitida` até a expiração do KAM-289 a passar a `expirada`.
+
+**A falha do facilitador levanta:** o consumo reverte e o BullMQ repete o evento, até à DLQ. A encomenda já está fechada no COM, numa transacção que não é esta. O `../docs/tecnica/03` §12 passa a dar ao PAY a acção nos dois eventos (versão 1.14).
+
+**Um limite que fica dito.** Se o `DELETE` responder 2xx e o consumo não chegar a confirmar, a re-entrega recebe 404, e o evento repete-se até à DLQ. Isto acontece porque a regra do 404 continua a ser «erro» (`rps.ts`), e o critério diz que só muda com a medição na *sandbox*.
+
+### Opções para o fundador: o *callback* por referência
+
+Entregues à coordenação a 2026-12-04, antes de qualquer código deste ponto.
+
+**O facto que decide:** o nosso *callback* é `POST /hooks/pay/:provider/:webhook_token`, e o `webhook_token` é um segredo por conta. A documentação v2 diz que os `custom_fields` são copiados para o pagamento (**INDÍCIO**). Logo, um `callback_url` com o nosso URL levaria o *token* para cada pagamento, para a fila e para o painel da conta. O critério do `custom_fields` proíbe isso.
+
+| | Opção | O que custa | O que dá |
+|---|---|---|---|
+| **A** | Só a configuração estática pelo suporte do facilitador; o `custom_fields` continua `{charge}` | o ensaio de fecho | o circuito prova-se na *sandbox* pela fila `GET /payments`, que a reconciliação lê; a corrida **verde** do runbook (o *callback*) espera que o suporte configure o *webhook* da conta da *sandbox*, como já esperava no KAM-278 |
+| **B** | `callback_url` só em `staging`, com o URL da configuração do ambiente | o *token* da conta nos `custom_fields` (contra o critério), ou uma rota nova sem *token*, que reabre a autenticação do `hooks.ts` (KAM-053) | o ramo do *callback* prova-se sem esperar pelo suporte |
+| **C** | `callback_url` em todos os ambientes | o mesmo de B, mais `prod`, que está fora do âmbito | não depender do suporte em cada conta nova |
+
+**Recomendação: A.** B e C põem um segredo nos `custom_fields` ou reabrem a autenticação do *callback*, e nenhum dos dois cabe neste ticket. A documentação também não diz se o campo substitui o *webhook* da conta ou coexiste com ele, nem confirma a assinatura. Se o fundador quiser o *callback* sem o suporte, a forma limpa é um ticket próprio para uma rota por referência sem segredo no URL.
+
+**Decisão do fundador: por chegar.** Até lá, o critério do `custom_fields` fica por marcar, e o `rps.ts` continua a recusar qualquer campo além de `charge`, como desde o KAM-056.
+
+### Verificação dos Critérios de Aceitação
+
+Onze caixas: 8 critérios e 3 linhas de DoD. Medido no ramo `feature/KAM-297-sandbox` sobre a `publico/main` em `28415191`, a 2026-12-04.
+
+**A chave da *sandbox* ainda não existe.** Por isso nenhum pedido foi feito ao facilitador. Tudo o que depende da corrida real fica por marcar, com o credor nomeado, e nada aqui o dá por verde.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Um comando versionado paga, na *sandbox*, a referência de uma encomenda de `staging`; recusa fora da *sandbox* e de `staging`, antes de abrir ligação; a chave vem do cofre do nó | **parcial** | Feito: o comando, as recusas e a chave, ver «O desenho» acima. `../services/pay/tests/sandbox.test.ts` tem um ensaio por recusa (seis valores de `KAMBA_ENV`, onze de base e oito formas de argumentos), cada um sem criar as dependências. O pagamento corre contra o servidor ProxyPay falso. Por medir: o pedido à *sandbox* real | a corrida com as chaves da *sandbox* (KAM-278) |
+| 2 | O guião do KAM-281 usa-o para provar o circuito; a linha do `../docs/evidencia/KAM-281.md` §6 passa a verificada com a saída redigida, e a forma sobe a CONFIRMADO só com essa saída | **por marcar** | O guião já chama o comando: `pagar` e `cancelamento` em `../tools/compra_real/cli.py`, ensaiados em `TestPagamentoSimulado`, e o runbook passa a dizê-lo (1.1). A linha do §6 diz que o comando existe e que a forma continua INDÍCIO. Falta a corrida | a corrida com as chaves da *sandbox*, e o *webhook* estático da conta configurado pelo suporte |
+| 3 | O *callback* por referência vai ao fundador antes do código, com opções; a resposta fica no bloco | **parcial** | «Opções para o fundador», acima. Foram entregues antes de qualquer código deste ponto; a resposta ainda não chegou | o fundador |
+| 4 | O `custom_fields` continua fechado, com o ensaio que a decisão pedir, e sem segredo nenhum | **por marcar** | O critério 3 manda deixá-lo por marcar até haver decisão | a decisão do fundador |
+| 5 | A rota do cancelamento verifica-se na *sandbox*: a referência cancelada deixa de ser pagável; a saída fica no bloco, e o comentário do `rps.ts` muda com ela; a regra do 404 só muda com a medição | **parcial** | Feito: o modo `cancelamento` do comando mede a rota (cria, cancela duas vezes e tenta pagar) e diz se fica um órfão. Os ensaios correm contra o servidor falso, incluindo o caso em que a rota não cancela. O comentário do `rps.ts` diz como se mede, e a regra do 404 não mudou. Por medir: a saída da *sandbox* real | a corrida com as chaves da *sandbox* |
+| 6 | A referência pagável cancela-se com a encomenda, ao `order.cancelled` e ao `order.expired`; a falha do facilitador não bloqueia a encomenda e fica para repetir | **satisfeito** | `../services/pay/tests/cancelamento.test.ts`: os dois eventos com a forma dos contratos fazem `DELETE /references/{id}`, e a base não muda; o payload inválido e o tipo errado não chegam ao facilitador; a cobrança vencida, paga, expirada, falhada ou inexistente não pede nada; a `iniciada` levanta e a repetição cancela; o 429 e o facilitador em baixo levantam sem mudar a base, e a repetição cancela; o 404 continua a ser erro. O `../docs/tecnica/03` §12 passa a 1.14 | — |
+| 7 | Nada real no repositório | **satisfeito** | O anfitrião da *sandbox* é o público do facilitador, que o E2 §1 e o `../docs/tecnica/09` já citam. As referências e os pagamentos dos ensaios são fictícios (`9000…`, `1000000…`), e as chaves são literais de ensaio. A saída do comando e do guião sai redigida, pelo funil da evidência | — |
+| 8 | Nenhum portão muda | **satisfeito** | `git diff --name-only refs/remotes/publico/main` não lista nada em `.github/` nem o `ci/thresholds.yaml`, e os *rulesets* não se tocaram. O piso do `lint_bloco` sobe com esta secção (`MINIMO_DE_BLOCOS_MEDIDOS`): isso torna o *lint* mais estrito, e o portão fica igual | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **por marcar** | Os critérios 1 a 5 esperam pela corrida e pela decisão | as chaves da *sandbox* e o fundador |
+| 2 | Nenhum segredo, telefone, NIF, IBAN nem dado pessoal | **satisfeito** | A revisão procurou-os no *diff*. O comando só escreve `outcome` pelo *logger*, e o ensaio corre-o com o *logger* em modo estrito; a chave, a referência, a cobrança e a mensagem do erro não aparecem nas linhas (`../services/pay/tests/sandbox.test.ts`) | — |
+| 3 | Nenhum domínio, endereço, nó, porta exposta nem identificador de conta | **satisfeito** | O único anfitrião é o público do facilitador, já no canon. O *diff* não traz domínio nosso, endereço, nó nem conta | — |
+
+#### Como se mediu
+
+| Comando | Saída |
+|---|---|
+| `pnpm run typecheck` e `pnpm run test` em `services/pay` (contentor `node:24.21.0-trixie-slim`) | sem erros; 103 ensaios, 0 falhas |
+| `pnpm run typecheck` e `pnpm run test` em `packages/core-ts` (o servidor ProxyPay falso responde ao `POST /payments`) | sem erros; 3722 ensaios, 0 falhas |
+| `pnpm run typecheck` e `pnpm run test` em `services/com` | sem erros; 753 ensaios, 0 falhas |
+| `db/gate_bd.py`, `tests_pagamentos`, só a `test_servico_pay` (o contentor do gate, com um corredor focado) | 23 ensaios, OK, com o `TestPagaveis` novo; o `TestCadeias` vê a `SQL_COBRANCAS_PAGAVEIS` |
+| `python -m unittest discover -s compra_real/tests -t .` (de `tools/`) | 109 ensaios, OK |
+| `python -m unittest discover -s k3s_staging/tests -t .` (de `tools/`) | 111 ensaios, OK (o `test_aplicar` lê o `subscricoes_staging.py`) |
+| Os linters dos gates 3, 3b (os três comandos) e 3c, de `tools/` com `--root ..` | conformes: `lint_refs`, `lint_handoff`, `lint_contagens`, `lint_backlog`, `lint_bloco` (231 emparelhados, 0 achados, e o canário), `canon_lint` (`check` e `canario`) e `dict_export --check` |
+| `log_policy lint` e `canario`, `obs_lint`, `money_lint`, `env_lint`, `contract_diff check`, `scan_secrets tree` | 0 achados. O `log_policy` deu 1 achado na primeira versão, porque o comando escrevia no `stdout`; é por isso que o comando só fala pelo *logger* |
+| `python -m unittest discover -s lint_bloco/tests -t .` (de `tools/`) | 47 ensaios, OK |
 
 ### Handoff para Claude Code
 
@@ -3513,3 +3616,4 @@ Testes: a loja só com conta suspensa contra o PostgreSQL, vermelho sobre a port
 | 1.27 | Dezembro 2026 | **KAM-289 entregue.** O bloco ganha as «Opções para o fundador», as «Decisões do fundador» de 2026-12-03 (1A, 2A, 3A e 4A, e a autorização das emendas ao `../docs/tecnica/03` e ao dicionário), «A limpeza do KAM-276 e o guião do KAM-281», «O que se fez», os onze «Achados da revisão adversarial» e a «Verificação dos Critérios de Aceitação», com as dez caixas marcadas. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
 | 1.28 | Dezembro 2026 | **KAM-288 entregue.** Escrita como 1.26 e renumerada na integração, depois do KAM-297 e do KAM-289. O bloco ganha as «Decisões do fundador» de 2026-12-03 (1A, 2A e 3A, e o *callback* de `staging` com o papel estreito) e a «Verificação dos Critérios de Aceitação»: onze caixas marcadas de onze. Revisão `0097`. | Equipa KAMBÁ |
 | 1.29 | Dezembro 2026 | **KAM-298** acrescentado pela coordenação, a partir da revisão adversarial do KAM-288 (PR #324), por decisão do fundador de 2026-12-04 («Fica para ticket»), e não entregue no mesmo PR: a porta `pay_lojas_a_reconciliar` (decisão 2A do KAM-288) só devolve lojas com conta num estado que cobra, pelo que uma loja cuja única conta está `suspenso` sai da volta da expiração (decisão 4A do KAM-289) e as cobranças dela ficam `emitida`. A forma vai ao fundador antes do código. Depende do KAM-288 e do KAM-289; o `Bloqueia` dos dois ganha a aresta recíproca, com a linha na tabela-resumo. Nenhuma caixa muda. Renumerado de 1.28 para 1.29 na integração, depois do KAM-288 (#324). | Equipa KAMBÁ |
+| 1.30 | Dezembro 2026 | **KAM-297 entregue em parte.** O bloco ganha «O desenho» (o comando do pagamento simulado no `services/pay`, corrido no Pod pelo guião do KAM-281, e o cancelamento da referência ao `order.cancelled` e ao `order.expired`), as «Opções para o fundador» sobre o *callback* por referência (recomendação A, decisão por chegar) e a «Verificação dos Critérios de Aceitação»: três critérios e duas linhas de DoD satisfeitos; os que dependem da *sandbox* real e da decisão ficam por marcar, com credor. | Equipa KAMBÁ |

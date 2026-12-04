@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-281** — O guião da compra real com um telemóvel: o que se corre, o que se mede e o que conta como verde ([`../../specs/EPIC-08_Topologia_Operacao.md`](../../specs/EPIC-08_Topologia_Operacao.md)) |
-| Versão | 1.0 |
+| Versão | 1.1 |
 | Ambiente | `staging`, no k3s do fundador ([`../adr/ADR-L013-ambiente-de-validacao.md`](../adr/ADR-L013-ambiente-de-validacao.md)). **Nunca `prod`**: os comandos recusam outro ambiente antes de falar com o cluster |
 | Comando | `python -m compra_real` ([`../../tools/compra_real/`](../../tools/compra_real/)), a partir de `tools/`, com `PYTHONIOENCODING=utf-8` |
 | Quem o corre | **Alguém que não o escreveu**: um operador, com o acesso da equipa ao cluster (linha (o) do ADR-L013), e quem testa, com o telemóvel |
@@ -75,14 +75,21 @@ decidem o verde.
 | 2.4 | O carrinho | quem testa | Pede **uma** unidade | A resposta traz o botão de confirmação | 15 s, *proposta* |
 | 2.5 | A confirmação | quem testa | Toca no botão | Uma encomenda criada (a medição conta-a) | 15 s, *proposta* |
 | 2.6 | A referência | quem testa | Espera a mensagem com a entidade, a referência e o valor, e **apenas lê** a referência | A mensagem chega | 60 s, *proposta* |
-| 2.7 | O pagamento | operador | Simula o pagamento dessa referência na *sandbox* do facilitador, pelo pagamento simulado que a *sandbox* oferece (E2, CONFIRMADO). **Não se paga dinheiro** | A *sandbox* aceita o pagamento | assim que 2.6 chega |
+| 2.7 | O pagamento | operador | `python -m compra_real --root .. pagar $A`: o pagamento simulado da *sandbox* (E2, CONFIRMADO) sobre a referência pagável da loja, pelo comando do KAM-297, que corre no Pod do `pay` com a chave do cofre do nó e recusa fora da *sandbox* e de `staging`. Com mais do que uma referência pagável, `--cobranca <id>`. **Não se paga dinheiro** | `corrida-N.pagamento.json`, com a *sandbox* a aceitar (`POST /payments` 2xx); sem ele, o passo repete-se | assim que 2.6 chega |
 | 2.8 | A `paga` | sistema | O *callback* assinado chega à borda, o ledger regista-o e a encomenda passa a `paga` | Medido em 2.10 | **60 s** depois do pagamento (critério) |
 | 2.9 | O aviso | quem testa | Espera o aviso de paga | **Um** aviso no telemóvel, e não dois | 60 s, *proposta* |
 | 2.10 | Fechar | operador e quem testa | `python -m compra_real --root .. medir $A --referencia-stdin`; quem testa **dita a referência que viu no telemóvel**, e o operador escreve-a na entrada do comando (nunca num argumento). Se a Meta ou o facilitador estiveram em baixo, junta-se `--indisponivel meta` ou `--indisponivel facilitador`; se entraram dados reais de loja, `--dados-reais` | `corrida-N.json`, com o estado da corrida (§4). A referência compara-se e sai: na pasta fica só se era igual | logo depois de 2.9 |
 
-**O pedido exacto do pagamento simulado (2.7) não está escrito aqui**, e não por esquecimento: ainda não houve
-chaves da *sandbox*, e a forma do pedido é a da documentação do facilitador, que o KAM-278 lê quando as tiver.
-Até lá é **NÃO VERIFICADO**, e o passo escreve-se na primeira corrida, antes de ela contar.
+**O pedido do pagamento simulado (2.7) é o do comando do KAM-297** (`services/pay/src/sandbox.ts`): `POST /payments`
+com o `reference_id` inteiro e o `amount` em texto, na forma da documentação v2 do facilitador. Essa forma é
+**INDÍCIO** até a primeira corrida com as chaves: se a *sandbox* mostrar outra, o comando segue a medida, antes de a
+corrida contar.
+
+**A rota do cancelamento mede-se uma vez, antes da campanha:** `python -m compra_real --root .. cancelamento $A`
+cria uma referência de 1,00 Kz, cancela-a, cancela-a outra vez e tenta pagá-la, e grava `cancelamento-N.json`.
+Sai com **0** quando o primeiro cancelamento é aceite e o pagamento recusado. Se o pagamento for aceite, a rota não
+cancelou, e fica na fila da *sandbox* um pagamento de uma cobrança que não é nossa: a reconciliação alerta-o como
+órfão, e quem o destapa é ops (KAM-056, §8 regra b).
 
 **Entre corridas.** Uma corrida paga desce uma unidade a um stock de vinte: as três cabem. Uma corrida que fica
 por pagar prende a unidade (não há expiração automática nesta onda, 9A): o stock repõe-se com
@@ -206,3 +213,4 @@ Sai vazio. Corre-se antes da campanha, sobre a árvore que se aplicou.
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
 | 1.0 | Dezembro 2026 | Guião criado pelo **KAM-281**: os passos, os prazos, as provas, os quatro estados, a ordem do fim e o que fica por provar | KAM-281 |
+| 1.1 | Dezembro 2026 | **KAM-297:** o passo 2.7 passa a ser o comando `pagar` (o pagamento simulado da *sandbox*, no Pod do `pay`), e a rota do cancelamento mede-se com o `cancelamento` antes da campanha. A forma do pedido continua INDÍCIO até à primeira corrida com as chaves | KAM-297 |
