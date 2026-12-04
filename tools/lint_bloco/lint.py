@@ -707,7 +707,7 @@ REGRAS_OBRIGATORIAS = ("estado_contra_caixa",)
 #:
 #: **O 229.o e o do KAM-288**, escrito como 227.o e renumerado na integracao, depois
 #: do KAM-291 e do KAM-289. Medido na arvore da integracao com a `publico/main` em
-#: `83601a65` e a cabeca do KAM-289 (`40047217`): o bloco do KAM-288 ganha a
+#: `af5bea6d` (o KAM-291 e o KAM-289 fundidos): o bloco do KAM-288 ganha a
 #: verificacao. **229 medidos**, e `229 // 2` sao 114. Fica em 114; o 230.o pede 115.
 MINIMO_DE_BLOCOS_MEDIDOS = 114
 
