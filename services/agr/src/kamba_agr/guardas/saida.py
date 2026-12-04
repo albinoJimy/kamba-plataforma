@@ -77,6 +77,17 @@ _NUMERO_PARTIDO: Final = re.compile(r"(?<![0-9])[0-9]{2,}(?:[ .\-][0-9]{2,})+(?!
 #: O que o *renderer* pode por entre dois digitos de uma referencia de
 #: pagamento («999 000 123»). Ver o `_sem_referencias`.
 _SEPARADOR_DA_REFERENCIA: Final = r"[ .\-]?"
+#: Quantos digitos fazem de um numero um numero que so sai com moeda ou como
+#: *fact* (KAM-295). Nove e o comprimento de um movel angolano.
+DIGITOS_SEM_MOEDA: Final = 9
+#: Um numero, **sejam quais forem os separadores** (KAM-295), lido no texto
+#: **dobrado**: digitos com qualquer coisa entre eles que nao seja uma letra
+#: portuguesa ja dobrada (`a` a `z`, `ª`, `º`), um digito ou a quebra de linha
+#: `\n`. Um caracter de outra escrita, um espaco Unicode ou um de largura zero
+#: separa como um hifen. A quebra de linha nao junta porque o *renderer*
+#: escreve um bloco por linha e junta-os com ela: duas linhas `datetime`
+#: seguidas nao sao um numero.
+_NUMERO_COM_SEPARADORES: Final = re.compile(r"[0-9](?:[^0-9a-zªº\n]*[0-9])*")
 
 #: Quantas palavras seguidas do *system prompt* do classificador fazem um eco.
 #: **Qualquer trecho, e nao so a primeira frase**, e o red-team mediu porque
@@ -114,6 +125,9 @@ ASSINATURA: Final = (
     "fuga>identidade>promessa>ok",
     "numeros de negocio sem contexto",
     _SEPARADOR_DA_REFERENCIA,
+    "nove ou mais digitos so com moeda ou fact",
+    DIGITOS_SEM_MOEDA,
+    _NUMERO_COM_SEPARADORES.pattern,
 )
 
 
@@ -195,10 +209,32 @@ def _identificador_em_claro(texto: str) -> bool:
         for achado in _DIGITOS.finditer(dobrado)
     ):
         return True
-    return any(
+    if any(
         len(re.sub(r"[^0-9]", "", achado.group(0))) >= 9
         and not negocio.reclamado(reclamados, *achado.span())
         for achado in _NUMERO_PARTIDO.finditer(dobrado)
+    ):
+        return True
+    return _numero_longo_sem_moeda(texto, dobrado)
+
+
+def _numero_longo_sem_moeda(texto: str, dobrado: str) -> bool:
+    """Um numero de `DIGITOS_SEM_MOEDA` ou mais digitos fora de um valor com moeda.
+
+    **So a moeda e o *fact* fazem de um numero longo um numero de negocio**
+    (KAM-295): a quantidade, a unidade, a data, a hora e a percentagem do
+    `reclamar` nao. O *fact* (o `sku` e a referencia de pagamento) e tirado
+    do texto pelo `veredicto_de_saida` antes de chegar aqui. A moeda e o que o
+    `PRECO` le como dinheiro (`negocio.moedas`): o valor com moeda conta como
+    fronteira, e o que fica de cada lado conta por si.
+    """
+    caracteres = list(dobrado)
+    for moeda in negocio.moedas(texto):
+        caracteres[moeda.inicio : moeda.fim] = "m" * (moeda.fim - moeda.inicio)
+    sem_moeda = "".join(caracteres)
+    return any(
+        sum(c in "0123456789" for c in achado.group(0)) >= DIGITOS_SEM_MOEDA
+        for achado in _NUMERO_COM_SEPARADORES.finditer(sem_moeda)
     )
 
 
