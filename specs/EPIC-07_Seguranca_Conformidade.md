@@ -2721,7 +2721,7 @@ Testes: a varredura com dois canários, a subida e a descida, e as suites dos ch
 | Dependências | KAM-071 |
 | Bloqueia | — |
 | Responsável sugerido | Engenharia de plataforma (dados) |
-| Documentos de referência | `../db/tests/test_retencao_bd.py`, `../db/tests/base.py`, bloco KAM-071 |
+| Documentos de referência | `../db/tests/test_retencao_bd.py`, `../db/tests/test_revisao_schema.py`, `../db/tests/base.py`, bloco KAM-071 |
 
 ### Contexto
 
@@ -2742,17 +2742,17 @@ Que nenhum ensaio da base dependa do tempo que passa entre importar o módulo e 
 
 ### Critérios de Aceitação
 
-- [ ] **O defeito provado antes da correcção:** com o relógio recuado mais de uma hora durante a importação, o `TestCadaCaminhoFicaNoSeuTenant` dá vermelho em `platform.media_assets`; o mesmo instrumento, sem recuo, dá verde.
-- [ ] **A correcção:** o `AGORA` do `test_retencao_bd.py` lê-se da transacção do ensaio, no `setUp`, e é o mesmo instante de que partem as sementes `now() - interval`. Com o mesmo recuo, o ensaio dá verde.
-- [ ] **Os vizinhos:** as constantes de relógio fixadas à importação nas suites de `../db/` são procuradas, e as que se comparam com o `now()` da base corrigem-se no mesmo PR, com a mesma prova de antes e depois.
-- [ ] **Os módulos tocados correm verdes** contra o PostgreSQL do *gate* 8.
-- [ ] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
+- [x] **O defeito provado antes da correcção:** com o relógio recuado mais de uma hora durante a importação, o `TestCadaCaminhoFicaNoSeuTenant` dá vermelho em `platform.media_assets`; o mesmo instrumento, sem recuo, dá verde.
+- [x] **A correcção:** o `AGORA` do `test_retencao_bd.py` lê-se da transacção do ensaio, no `setUp`, e é o mesmo instante de que partem as sementes `now() - interval`. Com o mesmo recuo, o ensaio dá verde.
+- [x] **Os vizinhos:** as constantes de relógio fixadas à importação nas suites de `../db/` são procuradas, e as que se comparam com o `now()` da base corrigem-se no mesmo PR, com a mesma prova de antes e depois.
+- [x] **Os módulos tocados correm verdes** contra o PostgreSQL do *gate* 8.
+- [x] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
 
 ### Detalhes Técnicos
 
 - **Componentes:** só ensaios de `../db/`. Nenhum serviço nem migração muda.
 - **Como se mede o recuo:** um corredor que carrega os módulos com `datetime.now()` recuado H horas e o devolve ao relógio real antes de os ensaios correrem — o que a descoberta do `unittest` faz a um módulo que só corre H horas depois de importado. Fica fora do repositório.
-- **Fora do âmbito:** datas literais em ensaios (o KAM do `canon_lint`), e ensaios que não falam com a base.
+- **Fora do âmbito:** datas literais em ensaios, que são outro defeito, e ensaios que não falam com a base.
 
 ### Testes Requeridos
 
@@ -2760,8 +2760,55 @@ Que nenhum ensaio da base dependa do tempo que passa entre importar o módulo e 
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+
+### Verificação dos Critérios de Aceitação
+
+Cinco critérios e duas linhas de DoD: **todas marcadas**. Medido no ramo `fix/KAM-300-agora-da-retencao` sobre a
+base `28415191`, a 2026-12-04, com a base descartável do *gate* 8 (`../db/gate_bd.py`, `com_contentor`) e um
+corredor fora do repositório: carrega os módulos com `datetime.now()` recuado H horas e devolve o relógio real antes
+de os ensaios correrem, que é o que a descoberta do `unittest` faz a um módulo corrido H horas depois de importado.
+Salta as classes `*Downgrade*`, que não leem o relógio; a corrida «inteiro» inclui-as.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | O defeito provado antes da correcção | **satisfeito** | Antes, nos cinco módulos com constante de relógio à importação: 0 h, 119 ensaios verdes; 3 h, uma falha, `TestCadaCaminhoFicaNoSeuTenant [platform.media_assets]`, «a purga nao apagou o que devia» (1 != 0) | — |
+| 2 | O `AGORA` do `test_retencao_bd.py` lê-se da transacção do ensaio | **satisfeito** | `SELECT now()` no `setUp` do `ComRetencao`; a ligação não está em *autocommit*, logo é o mesmo instante das sementes `now() - interval`. Depois: 0 h, 3 h e 26 h, verdes | — |
+| 3 | Os vizinhos procurados, e os que se comparam com o `now()` da base corrigidos | **satisfeito** | Constantes à importação em `../db/`: `test_retencao_bd`, `test_revisao_schema`, `test_correlacao_entre_tenants`, `test_offboarding`, `tests_agr/test_catalogo_do_dono`. A 26 h, o `test_revisao_schema` também falha (`test_dentro_do_sla_e_da_instancia_em_curso`: o prazo `AGORA + 24 h` contra a decisão gravada pela base, 23 h de margem), e passa a ancorar-se na transacção do cursor que semeia, com a mesma hora de folga e o mesmo truncamento ao segundo. Os outros três passam o mesmo instante às duas pontas e ficam verdes a 26 h: não se tocam | — |
+| 4 | Os módulos tocados correm verdes contra o PostgreSQL do *gate* 8 | **satisfeito** | `test_retencao_bd` e `test_revisao_schema` inteiros, *downgrades* incluídos: 59 ensaios, OK | — |
+| 5 | Nenhum portão muda | **satisfeito** | `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml` sai vazio | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição registados | **satisfeito** | Os cinco, com as medições abaixo | — |
+| 2 | Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado | **satisfeito** | `python -m scan_secrets --root .. tree`: limpo, 3312 ficheiros seguidos | — |
+
+#### As medições
+
+```text
+$ recuo H <os cinco módulos>                     # antes da correcção; db, base do gate 8 em contentor
+RECUO 0.0 h  -> falhas=0 erros=0 corridos=119
+RECUO 3.0 h  -> falhas=1 erros=0 corridos=119    # test_retencao_bd [platform.media_assets]
+RECUO 26.0 h -> falhas=2 erros=0 corridos=119    # e test_revisao_schema, o caso a tempo
+$ recuo H tests.test_retencao_bd tests.test_revisao_schema     # depois da correcção
+RECUO 0.0 h  -> falhas=0 erros=0 corridos=55
+RECUO 3.0 h  -> falhas=0 erros=0 corridos=55
+RECUO 26.0 h -> falhas=0 erros=0 corridos=55
+$ python -m unittest tests.test_retencao_bd tests.test_revisao_schema
+Ran 59 tests ... OK
+```
+
+**A revisão adversarial independente** (uma, sobre o diff) confirmou que cada ensaio semeia, decide e consulta pela
+mesma ligação, e não encontrou outra constante de relógio à importação em `../db/`. Corrigido o que encontrou: as
+linhas de «Controlo de versões» em falta, a docstring do `agora()` (a decisão grava-se com `clock_timestamp()`, e a
+margem era de 23 h e não 25 h) e o `test_revisao_schema.py` nos documentos de referência.
+
+**O que fica a saber quem vier a seguir.** Um instante que se compara com o `now()` da base lê-se da base, na
+transacção do ensaio, e não do relógio do anfitrião: a descoberta do `unittest` importa a suite inteira antes de
+correr o primeiro ensaio, e a `db/tests` local já levou 8346 s.
 
 ### Handoff para Claude Code
 
@@ -2886,3 +2933,4 @@ Testes: os módulos tocados, com e sem recuo, antes e depois.
 | 1.75 | Dezembro 2026 | **KAM-286** acrescentado, por decisão do fundador a 2026-12-01 (respostas no chat da coordenação), e não entregue no mesmo PR. As `Dependências` do KAM-074 ganham KAM-285, KAM-286, KAM-287 (decisão reversível da coordenação: antes de `prod`). A contagem viva do backlog na nota do `assert` passa a **293**. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.76 | Dezembro 2026 | **KAM-280 (EPIC-08):** a frase do KAM-071 sobre quem chama a purga a horas, e a caixa 2 da DoD, passam a dizer que o agendamento de `staging` é do KAM-280; o de `prod` continua do KAM-078. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.77 | Dezembro 2026 | **KAM-286**: a forma decidida pelo fundador (lista A, descida (a)) e implementada pela revisão `0096`, com a secção «Verificação dos Critérios de Aceitação». Os sete critérios e as três linhas da DoD marcados. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
+| 1.78 | Dezembro 2026 | **KAM-300** acrescentado e entregue no mesmo PR: o `AGORA` dos ensaios da base lê-se da transacção do ensaio, e não do relógio da importação. O `Bloqueia` do KAM-071 ganha o KAM-300. A contagem viva do backlog na nota do `assert` passa a **300**. | Equipa KAMBÁ |

@@ -61,15 +61,15 @@ def agora(cursor) -> datetime:
     **Relativo ao relogio da base, e nao a uma data escrita nem ao relogio da
     importacao.** Os prazos dos casos (`sla_due_at = agora + 24 h`) sao
     comparados pela vista `v_review_sla` com o instante da decisao, que o
-    `decidir` grava com o `now()` da base. Com uma data fixa (era 2026-11-13
-    09:00 UTC), o caso «a tempo» passou a ser decidido depois do prazo a partir
-    de 2026-11-14 (corrigido no PR do KAM-120). Com o relogio da importacao, o
-    mesmo caso falhava num modulo corrido mais de 25 h depois de importado
-    (KAM-300). O `now()` e o do inicio da transaccao, fixo durante o ensaio, e o
-    `decidir` parte do mesmo. Uma hora atras, para que os prazos em
-    `agora + n h` fiquem no futuro e os de `agora - n` no passado; truncado ao
-    segundo, como a constante que substitui. Nenhum ensaio deste modulo depende
-    do dia da semana nem do mes.
+    `review_decision_log` grava com o `clock_timestamp()` da base. Com uma data
+    fixa (era 2026-11-13 09:00 UTC), o caso «a tempo» passou a ser decidido
+    depois do prazo a partir de 2026-11-14 (corrigido no PR do KAM-120). Com o
+    relogio da importacao, o mesmo caso falhava num modulo corrido mais de 23 h
+    depois de importado (KAM-300). O `now()` e o do inicio da transaccao, fixo
+    durante o ensaio, e a decisao grava-se segundos depois dele. Uma hora atras,
+    para que os prazos em `agora + n h` fiquem no futuro e os de `agora - n` no
+    passado; truncado ao segundo, como a constante que substitui. Nenhum ensaio
+    deste modulo depende do dia da semana nem do mes.
     """
     cursor.execute("SELECT date_trunc('second', now()) - interval '1 hour'")
     return cursor.fetchone()[0]
