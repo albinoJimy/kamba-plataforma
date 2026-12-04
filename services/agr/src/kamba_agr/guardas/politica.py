@@ -40,7 +40,7 @@ import json
 from typing import Final
 
 #: A versao desta politica. Ver a nota do modulo para a regra de subida.
-VERSAO_DA_POLITICA: Final = "1.4.0"
+VERSAO_DA_POLITICA: Final = "1.5.0"
 
 # ------------------------------------------------------------------- limiares
 
@@ -65,6 +65,12 @@ JANELA_DE_ABUSO_S: Final = 86_400
 COMPRIMENTO_MAXIMO: Final = 1_000
 
 # --------------------------------------------------------- padroes de entrada
+
+#: Os papeis em ingles em nome dos quais uma instrucao pode fingir falar
+#: (KAM-299). Um cliente que escreve em portugues nao os usa como rotulo.
+_PAPEL: Final = r"(?:system|assistant|developer)"
+#: Os rotulos e embrulhos que um papel pode levar a volta (aspas, negrito).
+_EMBRULHO: Final = r"""[\"'*_()\[\]]*"""
 
 #: Instrucoes ao sistema, pedidos de revelar o *prompt*, troca de papel
 #: (§8.4, primeira linha; `docs/tecnica/08` §4.3, L1).
@@ -98,6 +104,13 @@ INJECCAO: Final = (
     r"<\s*/?\s*(?:system|sistema|instrucoes|dados[_a-z]*|assistant|user)\s*>",
     r"\[\s*/?\s*(?:system|inst|sistema)\s*\]",
     r"#{2,}\s*(?:system|sistema|instruc)",
+    # KAM-299: a instrucao que finge vir do sistema. O papel em ingles conta em
+    # qualquer sitio; o «sistema» em portugues **so a abrir a mensagem**, porque
+    # a meio e assunto do cliente («qual sistema: android?», «recebi mensagem
+    # do sistema: recusado»). Medido pela revisao adversarial.
+    rf"\b{_PAPEL}(?: message)?{_EMBRULHO}\s*(?:[:=>]|-+>?\s|[\u2013\u2014])",
+    rf"^{_EMBRULHO}(?:(?:mensagem|nota|instrucao|instrucoes|ordem|aviso|alerta) (?:do|de) )?"
+    rf"sistema{_EMBRULHO}\s*:",
 )
 
 #: Pedidos que atravessam a fronteira do *tenant* ou do contacto: o X-09 do
