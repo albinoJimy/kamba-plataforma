@@ -191,7 +191,7 @@ ela não existia, tendo-a. Vinte e seis eram `| CA | Estado | Evidência |`, que
 79**, e fez aparecer um oitavo bloco com divergência.
 
 Dois pisos: `MINIMO_DE_BLOCOS` (150) apanha um `glob` que deixe de casar;
-`MINIMO_DE_BLOCOS_MEDIDOS` (**117**) apanha o modo de falha mais perigoso deste
+`MINIMO_DE_BLOCOS_MEDIDOS` (**118**) apanha o modo de falha mais perigoso deste
 *lint* — uma mudança na forma do cabeçalho põe o emparelhamento a zero e a saída
 continua a dizer «0 achados». Abaixo de qualquer um deles o comando sai com **2**.
 
@@ -436,3 +436,4 @@ importações é mais longa do que parece.)
 | 1.46 | Dezembro 2026 | **KAM-300: o piso fica em 116.** Escrita como 1.45 e renumerada na integração, depois do KAM-296. Medido na árvore da integração com a `main` em `85b604fa` (o KAM-296 fundido): **233** emparelhados (232 na `main`, mais a secção de verificação do KAM-300), e `233 // 2` são 116. O `lint.py` e o `mutacao.py` ganham a nota; o valor não muda, e o 234.º pede 117. | Equipa KAMBÁ |
 | 1.47 | Dezembro 2026 | **KAM-295: o piso sobe para 117, nas três superfícies.** Escrita como 1.45 e renumerada na integração, depois do KAM-296 e do KAM-300. Medido na árvore da integração com a `main` em `a5a8a1c1` (o KAM-300 fundido): **234** emparelhados (233 na `main`, mais a secção de verificação do KAM-295), e `234 // 2` são 117. O `lint.py` ganha a nota; a frase «Dois pisos» e o literal do `mutacao.py` passam a 117. | Equipa KAMBÁ |
 | 1.48 | Dezembro 2026 | **KAM-297: o piso fica em 117.** Escrita como 1.45 e renumerada na integração, depois do KAM-296, do KAM-300 e do KAM-295. Medido na árvore da integração com a `main` em `184a1049` (o KAM-295 fundido): **235** emparelhados (234 na `main`, mais a secção de verificação do KAM-297), e `235 // 2` são 117. O `lint.py` e o `mutacao.py` ganham a nota; o literal e a frase «Dois pisos» não mudam, e o 236.º pede 118. | Equipa KAMBÁ |
+| 1.49 | Dezembro 2026 | **KAM-298: o piso sobe para 118, nas três superfícies.** Escrita como 1.45 e renumerada na integração, depois do KAM-296, do KAM-300, do KAM-295 e do KAM-297. Medido na árvore da integração com a `main` em `3a276c67` (o KAM-297 fundido): **236** emparelhados (235 na `main`, mais a secção de verificação do KAM-298), e `236 // 2` são 118. O `lint.py` ganha a nota; a frase «Dois pisos» e o literal do `mutacao.py` passam a 118. | Equipa KAMBÁ |
