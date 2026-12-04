@@ -11981,7 +11981,6 @@ entradas:
     nomes_nota:
       - "criada"
       - "motivo"
-      - "order.cancelled"
       - "reconciliacao"
       - "ttl"
     variantes_literais: []
@@ -13237,7 +13236,6 @@ entradas:
       - "consumer"
       - "events_consumed"
       - "events_dlq"
-      - "payment.expired"
       - "expirada"
       - "filasDe"
       - "evt_subscricoes"
