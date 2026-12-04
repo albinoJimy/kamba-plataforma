@@ -156,8 +156,9 @@ def cancelamento(raiz: Path, opcoes, cluster_de) -> int:
     evidencia.gravar(lido | {"saida": saida}, opcoes.pasta / f"cancelamento-{n}.json")
     for outcome in lido["outcomes"]:
         print(f"  - {outcome}")
-    if "sandbox_cancelamento_orfao" in lido["outcomes"]:
-        print("  - o pagamento foi aceite: ficou na fila da sandbox um pagamento de uma cobranca que nao e nossa")
+    if "sandbox_fila_por_limpar" in lido["outcomes"]:
+        print("  - ficaram na fila da sandbox pagamentos desta medicao, que nao sao de cobranca nossa: "
+              "a reconciliacao alerta-os como orfaos ate ops os tirar")
     print(f"compra_real: cancelamento {'verificado' if saida == 0 else 'NAO verificado'} (cancelamento-{n}.json)")
     return saida
 

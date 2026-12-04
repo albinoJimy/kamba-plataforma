@@ -1,0 +1,93 @@
+/**
+ * A ligacao do consumidor `pay` (KAM-297): o efeito que o `server.ts` entrega ao
+ * BullMQ encaminha cada evento para a accao dele, e as subscricoes de `staging`
+ * dizem os mesmos eventos. Os ensaios do `cancelamento.ts` chamam as funcoes
+ * directamente; estes passam pelo efeito, que e o que corre em producao.
+ */
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { afterEach, describe, it } from "node:test";
+
+import type { ClienteSql, Envelope } from "@kamba/core-ts/eventos";
+
+import { EVENTOS_DO_PAY, criarEfeito } from "../src/consumo.ts";
+import { emitirReferencia } from "../src/emissao.ts";
+import { CHAVE, ENCOMENDA, TENANT, type Montagem, montar } from "./montagem.ts";
+
+const RAIZ = new URL("../../../", import.meta.url);
+
+/** O exemplo do contrato, com a encomenda e a loja dos ensaios. */
+function envelope(tipo: string): Envelope {
+  const exemplo = JSON.parse(readFileSync(new URL(`contratos/eventos/${tipo}/exemplo.json`, RAIZ), "utf8")) as {
+    payload: Record<string, unknown>;
+  };
+  return { ...exemplo, tenant_id: TENANT, payload: { ...exemplo.payload, order_id: ENCOMENDA } } as unknown as Envelope;
+}
+
+let m: Montagem | undefined;
+afterEach(async () => {
+  await m?.fechar();
+  m = undefined;
+});
+
+function efeitoDe(montagem: Montagem, activo = true): { efeito: ReturnType<typeof criarEfeito>; outcomes: string[] } {
+  const outcomes: string[] = [];
+  const efeito = criarEfeito({
+    activo,
+    emissao: montagem.emissao,
+    relatar: (o) => outcomes.push(o),
+    alertar: (a) => outcomes.push(`alerta:${a}`),
+  });
+  return { efeito, outcomes };
+}
+
+const bd = (montagem: Montagem): ClienteSql => montagem.base.ligacao(TENANT) as unknown as ClienteSql;
+
+describe("consumo: o efeito encaminha cada evento do pay", () => {
+  it("order.created emite a referencia", async () => {
+    m = await montar();
+    const { efeito, outcomes } = efeitoDe(m);
+    await efeito(bd(m), envelope("order.created"));
+    assert.deepEqual(outcomes, ["referencia_emitida"]);
+    assert.deepEqual(m.servidor.registo.map((r) => r.split(" ")[0]), ["POST", "PUT"]);
+  });
+
+  for (const tipo of ["order.cancelled", "order.expired"]) {
+    it(`${tipo} cancela a referencia pagavel pelo DELETE`, async () => {
+      m = await montar();
+      const r = await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao);
+      if (r.tipo !== "emitida") throw new Error("a emissao nao emitiu");
+      m.servidor.registo.length = 0;
+      const { efeito, outcomes } = efeitoDe(m);
+      await efeito(bd(m), envelope(tipo));
+      assert.deepEqual(outcomes, ["referencia_cancelada"]);
+      assert.deepEqual(m.servidor.registo, [`DELETE /references/${r.referencia}`]);
+      assert.equal(m.servidor.conta(CHAVE).referencias.has(r.referencia), false);
+    });
+  }
+
+  it("um evento que o pay nao consome levanta, sem pedido", async () => {
+    m = await montar();
+    const { efeito } = efeitoDe(m);
+    await assert.rejects(efeito(bd(m), { ...envelope("order.cancelled"), tipo: "order.paid" }), /nao consome order\.paid/);
+    assert.deepEqual(m.servidor.registo, []);
+  });
+
+  it("sem o adaptador activo, os tres eventos voltam a fila", async () => {
+    m = await montar();
+    const { efeito } = efeitoDe(m, false);
+    for (const tipo of EVENTOS_DO_PAY) {
+      await assert.rejects(efeito(bd(m), envelope(tipo)), /nao esta activo/);
+    }
+    assert.deepEqual(m.servidor.registo, []);
+  });
+});
+
+describe("consumo: as subscricoes de staging dizem os mesmos eventos", () => {
+  it("cada evento do efeito tem a linha do pay, e o pay nao subscreve mais nenhum", () => {
+    const texto = readFileSync(new URL("db/subscricoes_staging.py", RAIZ), "utf8");
+    const subscritos = [...texto.matchAll(/^\s*\("pay", "([a-z_.]+)", 1, "transacao", False\),$/gm)].map((l) => l[1]);
+    assert.deepEqual([...subscritos].sort(), [...EVENTOS_DO_PAY].sort());
+  });
+});

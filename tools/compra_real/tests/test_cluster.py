@@ -498,15 +498,18 @@ class TestPagamentoSimulado(Campanha):
             self.assertEqual(self.correr("pagar"), 1)
 
     def test_o_cancelamento_grava_cada_medicao(self):
-        pedidos = ["sandbox_post_reference_ids_200", "sandbox_put_references_204", "sandbox_delete_references_204"]
+        pedidos = ["sandbox_post_reference_ids_200", "sandbox_put_references_204", "sandbox_post_payments_200",
+                   "sandbox_delete_references_204"]
         self.responder(0, pedidos + ["sandbox_delete_references_404", "sandbox_post_payments_404",
-                                     "sandbox_cancelamento_verificado"])
+                                     "sandbox_get_payments_200", "sandbox_delete_payments_204",
+                                     "sandbox_fila_limpa", "sandbox_cancelamento_verificado"])
         self.assertEqual(self.correr("cancelamento"), 0)
         self.responder(1, pedidos + ["sandbox_delete_references_204", "sandbox_post_payments_200",
-                                     "sandbox_cancelamento_orfao"])
+                                     "sandbox_get_payments_503", "sandbox_fila_por_limpar",
+                                     "sandbox_cancelamento_nao_cancela"])
         with mock.patch("sys.stdout", io.StringIO()) as saida:
             self.assertEqual(self.correr("cancelamento"), 1)
-        self.assertIn("nao e nossa", saida.getvalue())
+        self.assertIn("nao sao de cobranca nossa", saida.getvalue())
         um = json.loads((self.pasta / "cancelamento-1.json").read_text(encoding="utf-8"))
         dois = json.loads((self.pasta / "cancelamento-2.json").read_text(encoding="utf-8"))
         self.assertEqual((um["saida"], dois["saida"]), (0, 1))

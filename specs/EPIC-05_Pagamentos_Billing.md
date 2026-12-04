@@ -3371,7 +3371,7 @@ Que o guião da compra real prove o circuito encomenda → referência → pagam
 
 O comando é o `../services/pay/src/sandbox.ts`. Tem dois modos, `pagar` e `cancelamento`, e corre **dentro do Pod do `pay` de `staging`**, pelo lançador que carrega os segredos do nó (`kubectl exec deployment/pay -c pay -- /bin/sh /run/kamba/lancador.sh node services/pay/src/sandbox.ts <modo> --loja <uuid>`). O guião do KAM-281 chama-o depois das travas do `cluster.abrir`:
 
-- `python -m compra_real pagar <corrida> [--cobranca <uuid>]` grava `corrida-N.pagamento.json`;
+- `python -m compra_real pagar [--cobranca <uuid>]` paga na corrida aberta e grava `corrida-N.pagamento.json`;
 - `python -m compra_real cancelamento` grava `cancelamento-N.json`.
 
 As duas gravações passam pelo funil da evidência.
@@ -3398,11 +3398,21 @@ O processo sai com:
 
 - `sandbox_cobranca_<estado>`;
 - um por pedido, `sandbox_<metodo>_<rota>_<estado>`, com a rota só em palavras;
-- o desfecho: `sandbox_pagar_aceite` ou `sandbox_pagar_recusado`; `sandbox_cancelamento_verificado`, `sandbox_cancelamento_orfao` ou `sandbox_cancelamento_por_verificar`; `sandbox_recusado_<motivo>`; ou `sandbox_falhou`, com a classe do erro no `error_code`.
+- `sandbox_fila_limpa` ou `sandbox_fila_por_limpar`, no `cancelamento`, quando houve pagamentos a tirar da fila;
+- o desfecho: `sandbox_pagar_aceite`, `sandbox_pagar_recusado` ou `sandbox_pagar_ja_na_fila`; `sandbox_cancelamento_verificado`, `_sem_controlo`, `_delete_falhou`, `_nao_cancela` ou `_por_verificar`; `sandbox_recusado_<motivo>`; ou `sandbox_falhou`, com a classe do erro no `error_code`.
 
 O *logger* recusa um valor com mais de seis algarismos. Por isso a chave, a referência e o corpo da resposta não têm por onde sair. O guião lê esses `outcome` e grava-os.
 
-O `cancelamento` cria uma referência própria de 1,00 Kz pelo `createCharge` do adaptador, cancela-a duas vezes pelo `cancelCharge` e tenta pagá-la. Regista o método, a rota e o estado de cada pedido, e diz se a referência ficou órfã na fila. Não toca na base.
+**O `pagar` lê a fila antes de pagar** (`GET /payments`). Se a referência já lá tem um pagamento, não paga outra vez (`sandbox_pagar_ja_na_fila`). É o caso de um pagamento aceite cuja resposta se perdeu, a que o operador responde a repetir.
+
+**O `cancelamento` mede a rota com controlo positivo.** Cria duas referências próprias de 1,00 Kz pelo `createCharge` do adaptador:
+
+- **a de controlo paga-se,** e prova que o pedido do pagamento tem a forma que a *sandbox* aceita;
+- **a outra cancela-se duas vezes** pelo `cancelCharge` e tenta pagar-se.
+
+Só dá `verificado` com o controlo aceite, o primeiro `DELETE` aceite e o pagamento da cancelada recusado. Sem o controlo, uma forma errada do pedido (400, 401, 415, 422) passava por «referência cancelada». Com o primeiro `DELETE` falhado não se paga a cancelada. No fim, os pagamentos aceites tiram-se da fila (`DELETE /payments/{id}`), para não ficarem órfãos. Não toca na base.
+
+**O que o guião não resolve.** O `outcome` não leva uuids, porque o *logger* recusa mais de seis algarismos. Por isso o guião não mostra que cobrança pagou. Com uma referência pagável de outra corrida, o `pagar` pagava essa: antes do 2.7 confirma-se no painel que só a da corrida está por pagar. Outro risco: o `kubectl exec` arranca um segundo `node` no contentor do `pay` (limite de 256Mi). Não se mediu, e a `saude` da corrida apanha um reinício.
 
 **A referência pagável cancela-se com a encomenda** no `../services/pay/src/cancelamento.ts`. O consumidor do `pay` passa a receber o `order.cancelled` e o `order.expired` (`../db/subscricoes_staging.py`). Os dois eventos são validados contra o contrato, e a cobrança só se cancela pelo `cancelCharge` se estiver `emitida` e antes do `valid_until`. Os outros casos:
 
@@ -3413,7 +3423,22 @@ O `cancelamento` cria uma referência própria de 1,00 Kz pelo `createCharge` do
 
 **A falha do facilitador levanta:** o consumo reverte e o BullMQ repete o evento, até à DLQ. A encomenda já está fechada no COM, numa transacção que não é esta. O `../docs/tecnica/03` §12 passa a dar ao PAY a acção nos dois eventos (versão 1.14).
 
-**Um limite que fica dito.** Se o `DELETE` responder 2xx e o consumo não chegar a confirmar, a re-entrega recebe 404, e o evento repete-se até à DLQ. Isto acontece porque a regra do 404 continua a ser «erro» (`rps.ts`), e o critério diz que só muda com a medição na *sandbox*.
+**A ligação ensaia-se,** e não só as funções. O efeito do consumidor vive em `../services/pay/src/consumo.ts`, que o `server.ts` usa. `../services/pay/tests/consumo.test.ts` passa os três eventos por ele e cruza o `EVENTOS_DO_PAY` com as linhas do `pay` no `../db/subscricoes_staging.py`, nos dois sentidos.
+
+**Hoje a acção está adormecida.** Com o COM de hoje, nenhum evento chega com a referência ainda pagável:
+
+- o `order.expired` sai depois de a cobrança passar a `expirada` (KAM-289);
+- o `order.cancelled` sai da encomenda `criada` sem cobrança, da confirmação do dono ou de `expirada → cancelada`;
+- o `aguarda_pagamento` não tem aresta para `cancelada`.
+
+O consumidor fica ligado para quando houver um cancelamento com a referência viva. É isso que o `03` §12 lhe dá.
+
+**Dois limites que ficam ditos.** A regra do 404 continua a ser «erro» (`rps.ts`), e o critério diz que só muda com a medição na *sandbox*. Por isso:
+
+- se o `DELETE` foi feito no facilitador e a resposta se perdeu no prazo, cada repetição recebe 404;
+- se respondeu 2xx e o consumo não chegou a confirmar, a re-entrega recebe 404.
+
+Nos dois casos o evento repete-se até à DLQ, onde fica visível.
 
 ### Opções para o fundador: o *callback* por referência
 
@@ -3451,8 +3476,8 @@ Onze caixas: 8 critérios e 3 linhas de DoD. Medido no ramo `feature/KAM-297-san
 | 2 | O guião do KAM-281 usa-o para provar o circuito; a linha do `../docs/evidencia/KAM-281.md` §6 passa a verificada com a saída redigida, e a forma sobe a CONFIRMADO só com essa saída | **por marcar** | O guião já chama o comando: `pagar` e `cancelamento` em `../tools/compra_real/cli.py`, ensaiados em `TestPagamentoSimulado`, e o runbook passa a dizê-lo (1.1). A linha do §6 diz que o comando existe e que a forma continua INDÍCIO. Falta a corrida. Pela decisão A, o circuito prova-se pela fila do `GET /payments`, e o ramo HTTP do *callback* espera que o suporte configure o *webhook* da conta da *sandbox* | a corrida com as chaves da *sandbox*; e o *webhook* estático da conta, pelo suporte do facilitador, para o ramo do *callback* |
 | 3 | O *callback* por referência vai ao fundador antes do código, com opções; a resposta fica no bloco | **satisfeito** | «Opções para o fundador» e «Decisão do fundador», acima. As opções foram entregues antes de qualquer código deste ponto, e a resposta foi a opção A, a 2026-12-04 | — |
 | 4 | O `custom_fields` continua fechado, com o ensaio que a decisão pedir, e sem segredo nenhum | **satisfeito** | Decisão A: só `{charge}`. `../packages/core-ts/tests/pagamentos.proxypay.rps.test.ts`: o `callback_url`, o `webhook_token`, o `token`, o `api_key` e o `Authorization` recusam sem pedido nenhum, e o `PUT` leva só `amount`, `end_datetime` e `custom_fields = {charge}`, sem a chave. Como a decisão não admite o `callback_url`, a recusa fora de `staging` não se aplica | — |
-| 5 | A rota do cancelamento verifica-se na *sandbox*: a referência cancelada deixa de ser pagável; a saída fica no bloco, e o comentário do `rps.ts` muda com ela; a regra do 404 só muda com a medição | **parcial** | Feito: o modo `cancelamento` do comando mede a rota (cria, cancela duas vezes e tenta pagar) e diz se fica um órfão. Os ensaios correm contra o servidor falso, incluindo o caso em que a rota não cancela. O comentário do `rps.ts` diz como se mede, e a regra do 404 não mudou. Por medir: a saída da *sandbox* real | a corrida com as chaves da *sandbox* |
-| 6 | A referência pagável cancela-se com a encomenda, ao `order.cancelled` e ao `order.expired`; a falha do facilitador não bloqueia a encomenda e fica para repetir | **satisfeito** | `../services/pay/tests/cancelamento.test.ts`: os dois eventos com a forma dos contratos fazem `DELETE /references/{id}`, e a base não muda; o payload inválido e o tipo errado não chegam ao facilitador; a cobrança vencida, paga, expirada, falhada ou inexistente não pede nada; a `iniciada` levanta e a repetição cancela; o 429 e o facilitador em baixo levantam sem mudar a base, e a repetição cancela; o 404 continua a ser erro. O `../docs/tecnica/03` §12 passa a 1.14 | — |
+| 5 | A rota do cancelamento verifica-se na *sandbox*: a referência cancelada deixa de ser pagável; a saída fica no bloco, e o comentário do `rps.ts` muda com ela; a regra do 404 só muda com a medição | **parcial** | Feito: o modo `cancelamento` do comando mede a rota com controlo positivo: uma referência paga-se, a outra cancela-se duas vezes e tenta pagar-se, e os pagamentos aceites saem da fila. Os ensaios correm contra o servidor falso, incluindo a rota que não cancela, o `DELETE` que falha e o pagamento com forma errada (400, 401, 404, 415 e 422), que dá `sem_controlo` e não `verificado`. O comentário do `rps.ts` diz como se mede, e a regra do 404 não mudou. Por medir: a saída da *sandbox* real | a corrida com as chaves da *sandbox* |
+| 6 | A referência pagável cancela-se com a encomenda, ao `order.cancelled` e ao `order.expired`; a falha do facilitador não bloqueia a encomenda e fica para repetir | **satisfeito** | `../services/pay/tests/cancelamento.test.ts`: os dois eventos com a forma dos contratos fazem `DELETE /references/{id}`, e a base não muda; o payload inválido e o tipo errado não chegam ao facilitador; a cobrança vencida, paga, expirada, falhada ou inexistente não pede nada; a `iniciada` levanta e a repetição cancela; o 429 levanta sem mudar a base, e a repetição cancela; o facilitador em baixo levanta sem mudar a base; o 404 continua a ser erro. A ligação: `../services/pay/tests/consumo.test.ts` passa os eventos pelo efeito que o `server.ts` usa e cruza-os com as subscrições de `staging`. Com o COM de hoje a acção está adormecida (ver «O desenho»). O `../docs/tecnica/03` §12 passa a 1.14 | — |
 | 7 | Nada real no repositório | **satisfeito** | O anfitrião da *sandbox* é o público do facilitador, que o E2 §1 e o `../docs/tecnica/09` já citam. As referências e os pagamentos dos ensaios são fictícios (`9000…`, `1000000…`), e as chaves são literais de ensaio. A saída do comando e do guião sai redigida, pelo funil da evidência | — |
 | 8 | Nenhum portão muda | **satisfeito** | `git diff --name-only refs/remotes/publico/main` não lista nada em `.github/` nem o `ci/thresholds.yaml`, e os *rulesets* não se tocaram. O piso do `lint_bloco` sobe com esta secção (`MINIMO_DE_BLOCOS_MEDIDOS`): isso torna o *lint* mais estrito, e o portão fica igual | — |
 
@@ -3468,7 +3493,7 @@ Onze caixas: 8 critérios e 3 linhas de DoD. Medido no ramo `feature/KAM-297-san
 
 | Comando | Saída |
 |---|---|
-| `pnpm run typecheck` e `pnpm run test` em `services/pay` (contentor `node:24.21.0-trixie-slim`) | sem erros; 103 ensaios, 0 falhas |
+| `pnpm run typecheck` e `pnpm run test` em `services/pay` (contentor `node:24.21.0-trixie-slim`) | sem erros; 117 ensaios, 0 falhas |
 | `pnpm run typecheck` e `pnpm run test` em `packages/core-ts` (o servidor ProxyPay falso responde ao `POST /payments`) | sem erros; 3722 ensaios, 0 falhas, antes do ensaio de fecho |
 | `node --test tests/pagamentos.proxypay.rps.test.ts` em `packages/core-ts`, com o ensaio de fecho da decisão A | 50 ensaios, 0 falhas (os seis novos incluídos) |
 | `pnpm run typecheck` e `pnpm run test` em `services/com` | sem erros; 753 ensaios, 0 falhas |
@@ -3478,6 +3503,22 @@ Onze caixas: 8 critérios e 3 linhas de DoD. Medido no ramo `feature/KAM-297-san
 | Os linters dos gates 3, 3b (os três comandos) e 3c, de `tools/` com `--root ..` | conformes: `lint_refs`, `lint_handoff`, `lint_contagens`, `lint_backlog`, `lint_bloco` (231 emparelhados, 0 achados, e o canário), `canon_lint` (`check` e `canario`) e `dict_export --check` |
 | `log_policy lint` e `canario`, `obs_lint`, `money_lint`, `env_lint`, `contract_diff check`, `scan_secrets tree` | 0 achados. O `log_policy` deu 1 achado na primeira versão, porque o comando escrevia no `stdout`; é por isso que o comando só fala pelo *logger* |
 | `python -m unittest discover -s lint_bloco/tests -t .` (de `tools/`) | 47 ensaios, OK |
+
+#### O que a revisão adversarial mudou
+
+Uma revisão independente, sem o raciocínio de quem escreveu, sobre `3ae957ae`:
+
+| # | Achado | Veredicto | O que se fez |
+|---|---|---|---|
+| 1 | O `cancelamento` dava `verificado` sem controlo positivo. Um 400, 401, 404, 415 ou 422 do `POST /payments` contava como «referência cancelada» | CONFIRMADO | Uma referência de controlo paga-se primeiro. Sem ela aceite, o desfecho é `sem_controlo`. Os cinco estados têm ensaio |
+| 2 | Nenhum ensaio passava pela ligação (o `efeito` do `server.ts` e as subscrições) | CONFIRMADO | O efeito passa para o `consumo.ts`, com ensaio, e o cruzamento com o `subscricoes_staging.py` faz-se nos dois sentidos |
+| 3 | O bloco dava o `pagar` com a corrida por argumento, e o critério 6 dizia que o facilitador em baixo também repetia e cancelava | CONFIRMADO | Corrigido no bloco |
+| 4 | A acção do critério 6 está adormecida com o COM de hoje | PLAUSÍVEL | Dito no bloco e no `cancelamento.ts` |
+| 5 | O `pagar` não diz que cobrança pagou, e com uma referência antiga pagável pagava essa | PLAUSÍVEL | O runbook manda confirmar no painel antes do 2.7, e o bloco di-lo |
+| 6 | Um pagamento aceite cuja resposta se perdeu levava um segundo pagamento na repetição | PLAUSÍVEL | O `pagar` lê a fila antes de pagar (`sandbox_pagar_ja_na_fila`) |
+| 7 | O `cancelamento` pagava depois de um `DELETE` falhado e criava um órfão | PLAUSÍVEL | Não paga. Os pagamentos aceites saem da fila no fim |
+| 8 | A resposta perdida do `DELETE` também acaba na DLQ | PLAUSÍVEL | Dito no bloco |
+| 9 | Um segundo `node` no contentor do `pay`, com o limite de 256Mi | PLAUSÍVEL | Não se mediu: dito no bloco, e a `saude` da corrida apanha um reinício |
 
 ### Handoff para Claude Code
 

@@ -86,10 +86,16 @@ com o `reference_id` inteiro e o `amount` em texto, na forma da documentação v
 corrida contar.
 
 **A rota do cancelamento mede-se uma vez, antes da campanha:** `python -m compra_real --root .. cancelamento $A`
-cria uma referência de 1,00 Kz, cancela-a, cancela-a outra vez e tenta pagá-la, e grava `cancelamento-N.json`.
-Sai com **0** quando o primeiro cancelamento é aceite e o pagamento recusado. Se o pagamento for aceite, a rota não
-cancelou, e fica na fila da *sandbox* um pagamento de uma cobrança que não é nossa: a reconciliação alerta-o como
-órfão, e quem o destapa é ops (KAM-056, §8 regra b).
+cria duas referências de 1,00 Kz e grava `cancelamento-N.json`. A de controlo paga-se, e prova a forma do pedido.
+A outra cancela-se, cancela-se outra vez e tenta pagar-se. Sai com **0** (`sandbox_cancelamento_verificado`) só com
+o controlo aceite, o primeiro cancelamento aceite e o pagamento da cancelada recusado. Os pagamentos aceites tiram-se
+da fila no fim. Se a saída disser `sandbox_fila_por_limpar`, ficaram na fila da *sandbox* pagamentos que não são de
+cobrança nossa: a reconciliação alerta-os como órfãos, e quem os destapa é ops (KAM-056, §8 regra b).
+
+**Antes do 2.7, confirme no painel que a única referência por pagar da loja é a da corrida.** O comando paga a
+única pagável e não diz qual (o *logger* não leva uuids). Uma referência de outra corrida ainda pagável seria paga
+no lugar da desta. Se o `pagar` sair com `sandbox_pagar_ja_na_fila`, o pagamento anterior foi aceite e a resposta
+perdeu-se: não se repete.
 
 **Entre corridas.** Uma corrida paga desce uma unidade a um stock de vinte: as três cabem. Uma corrida que fica
 por pagar prende a unidade (não há expiração automática nesta onda, 9A): o stock repõe-se com

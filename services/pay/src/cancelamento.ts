@@ -32,6 +32,15 @@
  * o `PUT` seguinte tornava pagável outra vez. Por isso levanta, e a repetição
  * encontra-a `emitida` e cancela-a. Hoje não acontece: a barreira do KAM-289
  * impede o COM de cancelar por prazo uma encomenda com cobrança.
+ *
+ * ## Hoje, adormecido
+ *
+ * Com o COM de hoje nenhum evento chega com a referência ainda pagável: o
+ * `order.expired` sai depois de a cobrança passar a `expirada` (KAM-289), e o
+ * `order.cancelled` sai de encomendas sem referência pagável (a `criada` sem
+ * cobrança, a confirmação do dono, `expirada → cancelada`); o
+ * `aguarda_pagamento` não tem aresta para `cancelada`. O consumidor fica ligado
+ * para o dia em que houver, e é isso que o `03` §12 lhe dá.
  */
 
 import { validarPayload } from "@kamba/core-ts/eventos";

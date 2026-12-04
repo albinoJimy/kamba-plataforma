@@ -43,7 +43,10 @@ function dependencias(montagem: Montagem, chave = CHAVE): DependenciasDaSandbox 
     },
     transporte: (pedido) => fetch({ ...pedido, url: pedido.url.replace(BASE_DA_SANDBOX, montagem.servidor.base) }),
     agora: () => AGORA,
-    gerarId: () => "55555555-5555-4555-8555-555555555555",
+    gerarId: (() => {
+      let n = 0;
+      return () => `55555555-5555-4555-8555-55555555555${(n += 1)}`;
+    })(),
   };
 }
 
@@ -158,7 +161,12 @@ describe("sandbox: pagar", () => {
     m = c.m;
     const r = await correr(["pagar", "--loja", TENANT], STAGING, () => dependencias(c.m));
     assert.equal(r.saida, 0);
-    assert.deepEqual(r.outcomes, ["sandbox_cobranca_emitida", "sandbox_post_payments_200", "sandbox_pagar_aceite"]);
+    assert.deepEqual(r.outcomes, [
+      "sandbox_cobranca_emitida",
+      "sandbox_get_payments_200",
+      "sandbox_post_payments_200",
+      "sandbox_pagar_aceite",
+    ]);
     const fila = m.servidor.fila(CHAVE);
     assert.equal(fila.length, 1);
     const pagamento = m.servidor.conta(CHAVE).pagamentos.get(fila[0] ?? "");
@@ -169,7 +177,17 @@ describe("sandbox: pagar", () => {
     assert.ok(!r.texto.includes(CHAVE));
     assert.ok(!r.texto.includes(c.referencia));
     assert.ok(!r.texto.includes(c.chargeId));
-    assert.deepEqual(r.linhas.map((l) => l.level), ["info", "info", "info"]);
+    assert.deepEqual(r.linhas.map((l) => l.level), ["info", "info", "info", "info"]);
+  });
+
+  it("o pagamento ja na fila nao se repete (a resposta do primeiro perdeu-se)", async () => {
+    const c = await comReferencia();
+    m = c.m;
+    assert.equal((await correr(["pagar", "--loja", TENANT], STAGING, () => dependencias(c.m))).saida, 0);
+    const r = await correr(["pagar", "--loja", TENANT], STAGING, () => dependencias(c.m));
+    assert.equal(r.saida, 1);
+    assert.deepEqual(r.outcomes, ["sandbox_cobranca_emitida", "sandbox_get_payments_200", "sandbox_pagar_ja_na_fila"]);
+    assert.equal(m.servidor.fila(CHAVE).length, 1, "um pagamento so");
   });
 
   it("sem referencia pagavel, ou com uma vencida: recusa, sem pedido", async () => {
@@ -226,7 +244,12 @@ describe("sandbox: pagar", () => {
     m.servidor.conta(CHAVE).referencias.delete(c.referencia);
     const r = await correr(["pagar", "--loja", TENANT, "--cobranca", c.chargeId], STAGING, () => dependencias(c.m));
     assert.equal(r.saida, 1);
-    assert.deepEqual(r.outcomes, ["sandbox_cobranca_emitida", "sandbox_post_payments_404", "sandbox_pagar_recusado"]);
+    assert.deepEqual(r.outcomes, [
+      "sandbox_cobranca_emitida",
+      "sandbox_get_payments_200",
+      "sandbox_post_payments_404",
+      "sandbox_pagar_recusado",
+    ]);
     assert.equal(r.linhas.at(-1)?.level, "warn");
     assert.deepEqual(m.servidor.fila(CHAVE), []);
   });
@@ -247,14 +270,31 @@ describe("sandbox: pagar", () => {
     assert.deepEqual(r.outcomes, ["sandbox_recusado_sem_conta"]);
   });
 
-  it("o facilitador em baixo: saida 1, sem estado no pedido", async () => {
+  it("o facilitador em baixo: a fila nao se le, e nao se paga (saida 1)", async () => {
     const c = await comReferencia();
     m = c.m;
     await m.servidor.fechar();
     const r = await correr(["pagar", "--loja", TENANT], STAGING, () => dependencias(c.m));
     assert.equal(r.saida, 1);
+    assert.deepEqual(r.outcomes, ["sandbox_falhou"]);
+  });
+
+  it("o POST sem resposta: saida 1, sem estado no pedido", async () => {
+    const c = await comReferencia();
+    m = c.m;
+    const base = dependencias(c.m);
+    const semResposta: DependenciasDaSandbox = {
+      ...base,
+      transporte: async (pedido) => {
+        if (pedido.metodo === "POST") throw new pagamentos.proxypay.ErroDeTransporte("caiu", false);
+        return base.transporte(pedido);
+      },
+    };
+    const r = await correr(["pagar", "--loja", TENANT], STAGING, () => semResposta);
+    assert.equal(r.saida, 1);
     assert.deepEqual(r.outcomes, [
       "sandbox_cobranca_emitida",
+      "sandbox_get_payments_200",
       "sandbox_post_payments_sem_resposta",
       "sandbox_pagar_recusado",
     ]);
@@ -271,84 +311,113 @@ describe("sandbox: pagar", () => {
   });
 });
 
-describe("sandbox: cancelamento, a rota do cancelCharge medida", () => {
-  it("cria, cancela, cancela outra vez e o pagamento e recusado", async () => {
+/** O transporte dos ensaios, com uma resposta trocada para os pedidos que `quais` escolhe. */
+function trocar(
+  base: DependenciasDaSandbox,
+  quais: (pedido: pagamentos.proxypay.PedidoHttp, n: number) => boolean,
+  resposta: () => Promise<pagamentos.proxypay.RespostaHttp>,
+): DependenciasDaSandbox {
+  let n = 0;
+  return {
+    ...base,
+    transporte: async (pedido) => (quais(pedido, (n += 1)) ? resposta() : base.transporte(pedido)),
+  };
+}
+
+const ePagamento = (p: pagamentos.proxypay.PedidoHttp): boolean =>
+  p.metodo === "POST" && new URL(p.url).pathname === "/payments";
+const eDeleteDeReferencia = (p: pagamentos.proxypay.PedidoHttp): boolean =>
+  p.metodo === "DELETE" && new URL(p.url).pathname.startsWith("/references/");
+
+describe("sandbox: cancelamento, a rota do cancelCharge medida com controlo", () => {
+  it("o controlo paga, a cancelada recusa, e a fila fica limpa", async () => {
     m = await montar();
     const r = await correr(["cancelamento", "--loja", TENANT], STAGING, () => dependencias(m as Montagem));
     assert.equal(r.saida, 0);
     assert.deepEqual(r.outcomes, [
       "sandbox_post_reference_ids_200",
       "sandbox_put_references_204",
+      "sandbox_post_reference_ids_200",
+      "sandbox_put_references_204",
+      "sandbox_post_payments_200",
       "sandbox_delete_references_204",
       "sandbox_delete_references_404",
       "sandbox_post_payments_404",
+      "sandbox_get_payments_200",
+      "sandbox_delete_payments_204",
+      "sandbox_fila_limpa",
       "sandbox_cancelamento_verificado",
     ]);
-    // A referencia de 1,00 Kz foi emitida com o chargeId do comando, e a base nao mudou.
+    // As referencias de 1,00 Kz sao do comando, a base nao mudou, e a fila nao guarda nada.
     assert.deepEqual(m.base.consultas, ["SQL_CONTA_DA_LOJA"]);
     assert.equal(m.base.estado.cobrancas.size, 0);
     assert.deepEqual(m.servidor.fila(CHAVE), []);
   });
 
-  it("uma rota que nao cancela: o pagamento e aceite, a saida e 1 e o orfao e dito", async () => {
+  for (const estado of [400, 401, 404, 415, 422]) {
+    it(`o pagamento com forma errada (${estado}) nao da a rota por medida`, async () => {
+      m = await montar();
+      // O DELETE nao apaga nada, e o POST /payments recusa por outra razao: sem o
+      // controlo, a recusa parecia a da referencia cancelada.
+      let deps = trocar(dependencias(m), ePagamento, async () => ({ estado, corpo: "" }));
+      deps = trocar(deps, eDeleteDeReferencia, async () => ({ estado: 204, corpo: "" }));
+      const r = await correr(["cancelamento", "--loja", TENANT], STAGING, () => deps);
+      assert.equal(r.saida, 1);
+      assert.equal(fim(r), "sandbox_cancelamento_sem_controlo");
+      assert.equal(r.outcomes.filter((o) => o.startsWith("sandbox_post_payments_")).length, 1, "a cancelada nao se paga");
+    });
+  }
+
+  it("uma rota que nao cancela: o pagamento e aceite, a saida e 1, e os dois saem da fila", async () => {
     m = await montar();
-    const base = dependencias(m);
-    const semDelete: DependenciasDaSandbox = {
-      ...base,
-      // O DELETE responde 204 e nao apaga nada: a referencia continua pagavel.
-      transporte: async (pedido) => (pedido.metodo === "DELETE" ? { estado: 204, corpo: "" } : base.transporte(pedido)),
-    };
-    const r = await correr(["cancelamento", "--loja", TENANT], STAGING, () => semDelete);
+    const deps = trocar(dependencias(m), eDeleteDeReferencia, async () => ({ estado: 204, corpo: "" }));
+    const r = await correr(["cancelamento", "--loja", TENANT], STAGING, () => deps);
     assert.equal(r.saida, 1);
-    assert.equal(fim(r), "sandbox_cancelamento_orfao");
-    assert.ok(r.outcomes.includes("sandbox_post_payments_200"));
-    assert.equal(m.servidor.fila(CHAVE).length, 1);
+    assert.equal(fim(r), "sandbox_cancelamento_nao_cancela");
+    assert.equal(r.outcomes.at(-2), "sandbox_fila_limpa");
+    assert.deepEqual(m.servidor.fila(CHAVE), []);
   });
 
-  it("o primeiro DELETE falha: saida 1, com o estado dele", async () => {
-    m = await montar();
-    const base = dependencias(m);
-    const comFalha: DependenciasDaSandbox = {
-      ...base,
-      transporte: async (pedido) => (pedido.metodo === "DELETE" ? { estado: 500, corpo: "" } : base.transporte(pedido)),
-    };
-    const r = await correr(["cancelamento", "--loja", TENANT], STAGING, () => comFalha);
-    assert.equal(r.saida, 1);
-    assert.equal(r.outcomes[2], "sandbox_delete_references_500");
-    // A referencia nao se apagou: o pagamento entra, e fica um orfao na fila.
-    assert.equal(fim(r), "sandbox_cancelamento_orfao");
-  });
+  for (const [nome, resposta] of [
+    ["responde 500", async () => ({ estado: 500, corpo: "" })],
+    ["nao responde", async () => Promise.reject(new pagamentos.proxypay.ErroDeTransporte("caiu", false))],
+  ] as const) {
+    it(`o primeiro DELETE ${nome}: nao se paga a referencia, e nao fica orfao`, async () => {
+      m = await montar();
+      const deps = trocar(dependencias(m), eDeleteDeReferencia, resposta);
+      const r = await correr(["cancelamento", "--loja", TENANT], STAGING, () => deps);
+      assert.equal(r.saida, 1);
+      assert.equal(fim(r), "sandbox_cancelamento_delete_falhou");
+      assert.equal(r.outcomes.filter((o) => o.startsWith("sandbox_post_payments_")).length, 1, "so o controlo");
+      assert.deepEqual(m.servidor.fila(CHAVE), []);
+    });
+  }
 
-  it("sem resposta ao DELETE: o estado e nulo", async () => {
+  it("o DELETE aceite e o pagamento da cancelada sem resposta: por verificar", async () => {
     m = await montar();
-    const base = dependencias(m);
-    const semResposta: DependenciasDaSandbox = {
-      ...base,
-      transporte: async (pedido) => {
-        if (pedido.metodo === "DELETE") throw new pagamentos.proxypay.ErroDeTransporte("caiu", false);
-        return base.transporte(pedido);
-      },
-    };
-    const r = await correr(["cancelamento", "--loja", TENANT], STAGING, () => semResposta);
-    assert.equal(r.saida, 1);
-    assert.equal(r.outcomes[2], "sandbox_delete_references_sem_resposta");
-    assert.equal(fim(r), "sandbox_cancelamento_orfao");
-  });
-
-  it("o DELETE aceite e o pagamento sem resposta: por verificar", async () => {
-    m = await montar();
-    const base = dependencias(m);
-    const semPagamento: DependenciasDaSandbox = {
-      ...base,
-      transporte: async (pedido) => {
-        if (pedido.url.endsWith("/payments")) throw new pagamentos.proxypay.ErroDeTransporte("caiu", false);
-        return base.transporte(pedido);
-      },
-    };
-    const r = await correr(["cancelamento", "--loja", TENANT], STAGING, () => semPagamento);
+    let pagamentosPedidos = 0;
+    const deps = trocar(
+      dependencias(m),
+      (p) => ePagamento(p) && (pagamentosPedidos += 1) === 2,
+      async () => Promise.reject(new pagamentos.proxypay.ErroDeTransporte("caiu", false)),
+    );
+    const r = await correr(["cancelamento", "--loja", TENANT], STAGING, () => deps);
     assert.equal(r.saida, 1);
     assert.equal(fim(r), "sandbox_cancelamento_por_verificar");
-    assert.equal(r.outcomes.at(-2), "sandbox_post_payments_sem_resposta");
+    assert.ok(r.outcomes.includes("sandbox_post_payments_sem_resposta"));
+  });
+
+  it("a fila que nao se le no fim: fila por limpar", async () => {
+    m = await montar();
+    const deps = trocar(
+      dependencias(m),
+      (p) => p.metodo === "GET" && new URL(p.url).pathname === "/payments",
+      async () => ({ estado: 503, corpo: "" }),
+    );
+    const r = await correr(["cancelamento", "--loja", TENANT], STAGING, () => deps);
+    assert.equal(r.saida, 0, "a medicao vale; a limpeza e a parte");
+    assert.equal(r.outcomes.at(-2), "sandbox_fila_por_limpar");
+    assert.equal(m.servidor.fila(CHAVE).length, 1);
   });
 });
 

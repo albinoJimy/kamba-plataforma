@@ -31,13 +31,13 @@
  *
  * ## `cancelamento`: a rota do `cancelCharge`, medida
  *
- * Cria uma referência de 1,00 Kz pelo `createCharge` do adaptador, com um
- * `chargeId` que não é de cobrança nenhuma da base; cancela-a pelo
- * `cancelCharge`; cancela-a **outra vez** (o segundo `DELETE` mede o que o 404
- * quer dizer); e tenta pagá-la pelo pagamento simulado. Nada disto toca na
- * base. Se o pagamento for aceite, a rota não cancelou, e fica na fila da
- * *sandbox* um pagamento de uma cobrança que não é nossa: a reconciliação
- * alerta-o como órfão (§8 regra b), e a saída di-lo (`sandbox_cancelamento_orfao`).
+ Cria duas referências de 1,00 Kz pelo `createCharge` do adaptador, com
+ * `chargeId` que não são de cobrança nenhuma da base. A de **controlo** paga-se:
+ * prova que o pedido do pagamento tem a forma que a *sandbox* aceita. A outra
+ * cancela-se pelo `cancelCharge`, cancela-se **outra vez** (o segundo `DELETE`
+ * mede o que o 404 quer dizer) e tenta pagar-se. Os pagamentos aceites tiram-se
+ * da fila no fim (`DELETE /payments/{id}`), para não ficarem órfãos. Nada disto
+ * toca na base.
  *
  * ## O que sai: só o *logger*, com `outcome` de vocabulário fechado
  *
@@ -48,8 +48,10 @@
  * ```text
  * sandbox_cobranca_<estado>                o estado da cobrança paga (pagar)
  * sandbox_<metodo>_<rota>_<estado|sem_resposta>   um por pedido, pela ordem
- * sandbox_pagar_aceite | _recusado         o desfecho do pagar
- * sandbox_cancelamento_verificado | _orfao | _por_verificar
+ * sandbox_pagar_aceite | _recusado | _ja_na_fila   o desfecho do pagar
+ * sandbox_fila_limpa | _por_limpar         os pagamentos da medição, tirados da fila
+ * sandbox_cancelamento_verificado | _sem_controlo | _delete_falhou
+ *                      | _nao_cancela | _por_verificar   o desfecho do cancelamento
  * sandbox_recusado_<motivo>                a recusa, sem pedido nenhum
  * sandbox_falhou                           o resto, com a classe no error_code
  * ```
@@ -238,10 +240,34 @@ function _aceite(estado: number | null): boolean {
   return estado !== null && estado >= 200 && estado < 300;
 }
 
+/** O adaptador desta corrida, sobre a conta da loja, a chave já lida e o transporte que regista. */
+function _rpsDaSandbox(
+  base: string,
+  deps: DependenciasDaSandbox,
+  conta: Conta,
+  chave: string,
+  transporte: pagamentos.proxypay.Transporte,
+): { readonly rps: pagamentos.proxypay.ProxyPayRps; readonly segredos: pagamentos.AccountSecrets } {
+  const segredos: pagamentos.AccountSecrets = { accountId: conta.accountId, credenciaisRef: conta.credenciaisRef };
+  const rps = new proxypay.ProxyPayRps({
+    base,
+    transporte,
+    contas: { conta: async (id) => (id === conta.accountId ? { segredos, entidade: "" } : undefined) },
+    chaves: async () => chave,
+    referencias: new proxypay.ReferenciasEmMemoria(),
+    ...(deps.agora === undefined ? {} : { agora: deps.agora }),
+  });
+  return { rps, segredos };
+}
+
 /**
  * Paga a cobrança pagável da loja, ou a que `--cobranca` nomeia. Com o nome, a
- * cobrança paga-se seja qual for o estado, e é a *sandbox* que diz se aceita: é
- * assim que se vê uma referência cancelada a recusar o pagamento.
+ * cobrança paga-se seja qual for o estado, e é a *sandbox* que diz se aceita.
+ *
+ * **Antes de pagar, lê a fila** (`GET /payments`): se já lá está um pagamento
+ * desta referência, não paga outra vez. É o caso de um `POST /payments` aceite
+ * cuja resposta se perdeu no prazo, a que o operador responde a repetir; sem
+ * isto, a mesma referência levava dois pagamentos.
  */
 export async function pagar(
   base: string,
@@ -266,15 +292,13 @@ export async function pagar(
   if (linha.referencia === null || linha.referencia === undefined) {
     throw new SandboxRecusada("sem_referencia", "a cobranca ainda nao tem referencia");
   }
+  const referencia = String(linha.referencia);
   const chave = await _chave(deps, conta);
   const registo: PedidoFeito[] = [];
-  const estado = await _pagar(
-    base,
-    transporteQueRegista(deps.transporte, registo),
-    chave,
-    String(linha.referencia),
-    BigInt(String(linha.amount_minor)),
-  );
+  const transporte = transporteQueRegista(deps.transporte, registo);
+  const { rps, segredos } = _rpsDaSandbox(base, deps, conta, chave, transporte);
+  const naFila = (await rps.pagamentosPorReconhecer(segredos)).some((p) => p.referencia === referencia);
+  const estado = naFila ? null : await _pagar(base, transporte, chave, referencia, BigInt(String(linha.amount_minor)));
   return {
     saida: _aceite(estado) ? 0 : 1,
     linha: {
@@ -282,45 +306,29 @@ export async function pagar(
       estado_da_cobranca: String(linha.estado),
       pedidos: registo,
       pagamento_aceite: _aceite(estado),
+      ja_na_fila: naFila,
     },
   };
 }
 
-/** Um `cancelCharge`, com o estado do `DELETE` lido do registo. */
-async function _cancelar(
-  rps: pagamentos.proxypay.ProxyPayRps,
-  chargeId: string,
-  registo: readonly PedidoFeito[],
-): Promise<{ readonly ok: boolean; readonly estado: number | null }> {
-  const antes = registo.length;
+/** Um `cancelCharge`; `ok` quando o adaptador o deu por feito. */
+async function _cancelar(rps: pagamentos.proxypay.ProxyPayRps, chargeId: string): Promise<boolean> {
   try {
     await rps.cancelCharge({ providerId: rps.id, providerChargeId: chargeId });
-    return { ok: true, estado: registo[antes]?.estado ?? null };
+    return true;
   } catch {
-    return { ok: false, estado: registo.length > antes ? (registo[registo.length - 1]?.estado ?? null) : null };
+    return false;
   }
 }
 
-/**
- * Cria, cancela, cancela outra vez e tenta pagar. O desfecho esperado é o
- * primeiro `DELETE` aceite e o pagamento recusado; o segundo `DELETE` só se
- * mede (é o que decide a regra do 404 do `rps.ts`).
- */
-export async function cancelamento(base: string, deps: DependenciasDaSandbox, loja: string): Promise<Desfecho> {
+/** Uma referência de 1,00 Kz desta medição, com um `chargeId` que não é de cobrança nenhuma da base. */
+async function _referencia(
+  rps: pagamentos.proxypay.ProxyPayRps,
+  deps: DependenciasDaSandbox,
+  loja: string,
+  conta: Conta,
+): Promise<{ readonly chargeId: string; readonly referencia: string }> {
   const agora = deps.agora ?? Date.now;
-  const conta = await _contaDaLoja(deps, loja);
-  const chave = await _chave(deps, conta);
-  const registo: PedidoFeito[] = [];
-  const transporte = transporteQueRegista(deps.transporte, registo);
-  const segredos: pagamentos.AccountSecrets = { accountId: conta.accountId, credenciaisRef: conta.credenciaisRef };
-  const rps = new proxypay.ProxyPayRps({
-    base,
-    transporte,
-    contas: { conta: async (id) => (id === conta.accountId ? { segredos, entidade: "" } : undefined) },
-    chaves: async () => chave,
-    referencias: new proxypay.ReferenciasEmMemoria(),
-    agora,
-  });
   const chargeId = (deps.gerarId ?? randomUUID)();
   const criada = await rps.createCharge({
     chargeId,
@@ -334,20 +342,75 @@ export async function cancelamento(base: string, deps: DependenciasDaSandbox, lo
     customFields: { charge: chargeId },
   });
   if (criada.kind !== "referencia") throw new Error("o adaptador nao devolveu uma referencia");
-  const primeiro = await _cancelar(rps, chargeId, registo);
-  const segundo = await _cancelar(rps, chargeId, registo);
-  const pagamento = await _pagar(base, transporte, chave, criada.referencia, VALOR_DO_CANCELAMENTO);
-  const recusado = pagamento !== null && !_aceite(pagamento);
+  return { chargeId, referencia: criada.referencia };
+}
+
+/**
+ * Tira da fila da *sandbox* os pagamentos destas referências (`DELETE
+ * /payments/{id}`): não são de cobrança nenhuma da base, e ficavam lá como
+ * órfãos que a reconciliação alerta. `true` quando os encontrou todos.
+ */
+async function _limparDaFila(
+  rps: pagamentos.proxypay.ProxyPayRps,
+  segredos: pagamentos.AccountSecrets,
+  referencias: readonly string[],
+): Promise<boolean> {
+  try {
+    const nossos = (await rps.pagamentosPorReconhecer(segredos)).filter((p) => referencias.includes(p.referencia));
+    for (const p of nossos) await rps.acknowledge(segredos, p.id);
+    return new Set(nossos.map((p) => p.referencia)).size === referencias.length;
+  } catch {
+    return false;
+  }
+}
+
+/** O desfecho do `cancelamento`: só `verificado` conta como a rota medida. */
+export type FimDoCancelamento =
+  | "verificado"
+  | "sem_controlo"
+  | "delete_falhou"
+  | "nao_cancela"
+  | "por_verificar";
+
+/**
+ * A rota do `cancelCharge`, medida com **controlo positivo**. Duas referências
+ * de 1,00 Kz: a de controlo paga-se, e prova que o `POST /payments` tem a forma
+ * que a *sandbox* aceita; a outra cancela-se, cancela-se outra vez (o segundo
+ * `DELETE` é o que decide a regra do 404 do `rps.ts`) e tenta pagar-se.
+ *
+ * Sem o controlo, uma forma errada do pedido (400, 401, 415, 422) recusava o
+ * pagamento da referência cancelada pela razão errada, e a rota dava-se por
+ * medida. Com o primeiro `DELETE` falhado não se paga: não se mede nada, e
+ * ficava um órfão. Os pagamentos aceites tiram-se da fila no fim.
+ */
+export async function cancelamento(base: string, deps: DependenciasDaSandbox, loja: string): Promise<Desfecho> {
+  const conta = await _contaDaLoja(deps, loja);
+  const chave = await _chave(deps, conta);
+  const registo: PedidoFeito[] = [];
+  const transporte = transporteQueRegista(deps.transporte, registo);
+  const { rps, segredos } = _rpsDaSandbox(base, deps, conta, chave, transporte);
+  const controlo = await _referencia(rps, deps, loja, conta);
+  const alvo = await _referencia(rps, deps, loja, conta);
+  const pagos: string[] = [];
+
+  const pagamentoDoControlo = await _pagar(base, transporte, chave, controlo.referencia, VALOR_DO_CANCELAMENTO);
+  if (_aceite(pagamentoDoControlo)) pagos.push(controlo.referencia);
+  const cancelada = await _cancelar(rps, alvo.chargeId);
+  await _cancelar(rps, alvo.chargeId);
+  let fim: FimDoCancelamento;
+  if (!_aceite(pagamentoDoControlo)) {
+    fim = "sem_controlo";
+  } else if (!cancelada) {
+    fim = "delete_falhou";
+  } else {
+    const pagamentoDoAlvo = await _pagar(base, transporte, chave, alvo.referencia, VALOR_DO_CANCELAMENTO);
+    if (_aceite(pagamentoDoAlvo)) pagos.push(alvo.referencia);
+    fim = _aceite(pagamentoDoAlvo) ? "nao_cancela" : pagamentoDoAlvo === null ? "por_verificar" : "verificado";
+  }
+  const filaLimpa = pagos.length === 0 ? null : await _limparDaFila(rps, segredos, pagos);
   return {
-    saida: primeiro.ok && recusado ? 0 : 1,
-    linha: {
-      modo: "cancelamento",
-      pedidos: registo,
-      primeiro_delete: primeiro,
-      segundo_delete: segundo,
-      pagamento_recusado: recusado,
-      orfao_na_fila: _aceite(pagamento),
-    },
+    saida: fim === "verificado" ? 0 : 1,
+    linha: { modo: "cancelamento", pedidos: registo, fim, fila_limpa: filaLimpa },
   };
 }
 
@@ -394,17 +457,15 @@ export function outcomes(linha: Desfecho["linha"]): string[] {
     return [
       `sandbox_cobranca_${/^[a-z]+$/.test(estado) ? estado : "desconhecida"}`,
       ...pedidos,
-      linha.pagamento_aceite === true ? "sandbox_pagar_aceite" : "sandbox_pagar_recusado",
+      linha.pagamento_aceite === true
+        ? "sandbox_pagar_aceite"
+        : linha.ja_na_fila === true
+          ? "sandbox_pagar_ja_na_fila"
+          : "sandbox_pagar_recusado",
     ];
   }
-  const primeiro = linha.primeiro_delete as { readonly ok: boolean };
-  const fim =
-    linha.orfao_na_fila === true
-      ? "sandbox_cancelamento_orfao"
-      : primeiro.ok && linha.pagamento_recusado === true
-        ? "sandbox_cancelamento_verificado"
-        : "sandbox_cancelamento_por_verificar";
-  return [...pedidos, fim];
+  const fila = linha.fila_limpa === null ? [] : [linha.fila_limpa === true ? "sandbox_fila_limpa" : "sandbox_fila_por_limpar"];
+  return [...pedidos, ...fila, `sandbox_cancelamento_${String(linha.fim)}`];
 }
 
 /** Por onde o comando escreve: o *logger* do serviço, e só o `outcome`. */

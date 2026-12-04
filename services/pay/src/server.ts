@@ -36,7 +36,7 @@ import { createHash } from "node:crypto";
 
 import { serve } from "@hono/node-server";
 import { Pool, Client } from "pg";
-import { METRICAS, filasDe, validarPayload, type Efeito } from "@kamba/core-ts/eventos";
+import { METRICAS, filasDe } from "@kamba/core-ts/eventos";
 import { criarTrabalhadores } from "@kamba/core-ts/eventos/trabalhador_bullmq";
 import { instalar } from "@kamba/core-ts/logger";
 import * as pagamentos from "@kamba/core-ts/pagamentos";
@@ -45,8 +45,8 @@ import { comTenant } from "@kamba/core-ts/tenant_guard";
 
 import { criarApp } from "./app.ts";
 import { ConfiguracaoRecusada, VARIAVEIS, lerConfiguracao, type Configuracao } from "./config.ts";
-import { EVENTOS_DO_CANCELAMENTO, consumirFechoDaEncomenda } from "./cancelamento.ts";
-import { emitirReferencia, type DependenciasDaEmissao, type TransaccaoDeTenant } from "./emissao.ts";
+import { criarEfeito } from "./consumo.ts";
+import { type DependenciasDaEmissao, type TransaccaoDeTenant } from "./emissao.ts";
 import { agendarExpiracao } from "./expiracao.ts";
 import { SERVICE } from "./meta.ts";
 import { SQL_LOJAS_A_RECONCILIAR, reconciliadorNaBase } from "./reconciliacao.ts";
@@ -194,32 +194,12 @@ const adaptadorDaConta: DependenciasDaEmissao["adaptador"] = (conta, referencias
     referencias,
   });
 
-const efeito: Efeito = async (bd, envelope) => {
-  if ((EVENTOS_DO_CANCELAMENTO as readonly string[]).includes(envelope.tipo)) {
-    if (rps === null) throw new Error("o adaptador nao esta activo: o evento volta a fila");
-    // KAM-297: uma falha do facilitador levanta e o evento repete-se; a
-    // encomenda já está cancelada ou expirada no COM, e nada aqui a bloqueia.
-    const cancelado = await consumirFechoDaEncomenda(bd as unknown as Sql, envelope, {
-      transaccao,
-      adaptador: adaptadorDaConta,
-    });
-    log.info({ outcome: cancelado.tipo === "cancelada" ? "referencia_cancelada" : `cancelamento_${cancelado.motivo}` });
-    return;
-  }
-  if (envelope.tipo !== "order.created") {
-    // Fail-closed: uma subscrição que não é uma destas é configuração errada.
-    throw new Error(`o servico de pagamentos nao consome ${envelope.tipo}`);
-  }
-  validarPayload(envelope.tipo, envelope.versao, envelope.payload);
-  if (rps === null) throw new Error("o adaptador nao esta activo: o evento volta a fila");
-  const orderId = String((envelope.payload as { order_id: unknown }).order_id);
-  const resultado = await emitirReferencia(bd as unknown as Sql, envelope.tenant_id, orderId, {
-    transaccao,
-    adaptador: adaptadorDaConta,
-  });
-  if (resultado.tipo === "recusada") alertar(`pay_cobranca_recusada_${resultado.motivo}`, {});
-  log.info({ outcome: `referencia_${resultado.tipo}` });
-};
+const efeito = criarEfeito({
+  activo: rps !== null,
+  emissao: { transaccao, adaptador: adaptadorDaConta },
+  relatar: (outcome) => log.info({ outcome }),
+  alertar: (alerta) => alertar(alerta, {}),
+});
 
 const consumo =
   rps === null || process.env[VARIAVEIS.fila] === undefined
