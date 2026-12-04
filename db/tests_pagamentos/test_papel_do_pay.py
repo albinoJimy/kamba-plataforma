@@ -17,8 +17,11 @@ outro tenant           zero linhas nos dois: a tenant_iso ja o fazia
 ```
 
 E a porta das lojas a reconciliar (2A): devolve so o tenant, so a quem a pode
-chamar, e a variavel da politica do dono nao abre nada a quem a ligue a mao. E o
-consumo do `order.created`, com o SQL do trabalhador do `core-ts`, corre com ele.
+chamar, e a variavel da politica do dono nao abre nada a quem a ligue a mao. Desde
+a `0098` (KAM-298, opcao a do fundador de 2026-12-04) os estados fixos sao os tres
+que se reconciliam, `ativo`, `teste_sandbox_ok` e `suspenso`; o `revogado` e os de
+*onboarding* ficam de fora. E o consumo do `order.created`, com o SQL do
+trabalhador do `core-ts`, corre com ele.
 """
 
 from __future__ import annotations
@@ -189,17 +192,38 @@ class TestLojasAReconciliar(ComLedger):
         self.criar_conta(self.suspensa, provider=PROVIDER, estado="suspenso")
         self.manual = self.criar_tenant()
         self.criar_conta(self.manual, provider="manual", estado="ativo")
+        # KAM-298: os estados que a forma aprovada deixa de fora.
+        self.por_iniciar = self.criar_tenant()
+        self.criar_conta(self.por_iniciar, provider=PROVIDER, estado="nao_iniciado")
+        self.revogada = self.criar_tenant()
+        self.criar_conta(self.revogada, provider=PROVIDER, estado="revogado")
 
     def lojas(self, cursor, provider: str = PROVIDER) -> set[str]:
         cursor.execute(LOJAS, (provider,))
         return {str(linha[0]) for linha in cursor.fetchall()}
 
-    def test_devolve_so_o_tenant_das_lojas_que_cobram(self) -> None:
+    def test_devolve_so_o_tenant_das_lojas_que_se_reconciliam(self) -> None:
+        """Os dois estados que cobram e o `suspenso` (KAM-298): a loja cuja unica
+        conta esta suspensa entra na volta da expiracao. Vermelho
+        sobre a porta da `0097`, que a deixava de fora."""
         cursor = self.cursor_papel("pay_encomendas")
         tenants = self.lojas(cursor)
-        self.assertLessEqual({self.sandbox, self.activa}, tenants)
-        self.assertNotIn(self.suspensa, tenants)
+        self.assertLessEqual({self.sandbox, self.activa, self.suspensa}, tenants)
         self.assertNotIn(self.manual, tenants)
+
+    def test_os_estados_que_a_forma_deixa_de_fora_nao_saem(self) -> None:
+        """Uma loja so com conta `nao_iniciado`, e outra so com conta `revogado`,
+        nao saem da porta (KAM-298: o papel nao volta a listar as lojas em
+        qualquer estado). **Vermelho com os estados livres**: sem o `IN` da
+        funcao, ou com ele vindo de quem chama, as duas saiam."""
+        tenants = self.lojas(self.cursor_papel("pay_encomendas"))
+        self.assertNotIn(self.por_iniciar, tenants)
+        self.assertNotIn(self.revogada, tenants)
+        # A lista e a da funcao, e nada mais: medida na definicao.
+        (definicao,) = self.consultar(
+            "SELECT pg_get_functiondef('platform.pay_lojas_a_reconciliar(text)'::regprocedure)"
+        )
+        self.assertIn("a.estado IN ('ativo', 'teste_sandbox_ok', 'suspenso')", definicao[0])
         # A forma: um `uuid` por linha, e nenhuma coluna da conta.
         self.assertEqual(
             self.consultar(
@@ -219,7 +243,8 @@ class TestLojasAReconciliar(ComLedger):
             ),
             [("p_provider text",)],
         )
-        # Por outro facilitador, so as lojas que cobram por ele, e a suspensa nunca.
+        # Por outro facilitador, so as lojas com conta dele: a suspensa do
+        # ProxyPay nao sai pelo `manual`.
         cursor = self.cursor_papel("pay_encomendas")
         self.assertIn(self.manual, self.lojas(cursor, "manual"))
         self.assertNotIn(self.suspensa, self.lojas(cursor, "manual"))
@@ -377,6 +402,41 @@ class TestARestritiva(ComLedger):
 
 
 class TestDescida(ComLedger):
+    def test_a_descida_da_0098_repoe_os_dois_estados_e_o_execute_fica(self) -> None:
+        """A `0098` desce para a `0097`: a porta volta a deixar a conta suspensa
+        de fora, e a ACL fica (o `CREATE OR REPLACE` guarda-a)."""
+        alembic_ok("downgrade", "0097")
+        try:
+            conexao = ligacao.ligar("admin")
+            try:
+                c = conexao.cursor()
+                c.execute("SELECT version_num FROM public.alembic_version")
+                self.assertEqual([tuple(x) for x in c.fetchall()], [("0097",)])
+                c.execute(
+                    "SELECT pg_get_functiondef('platform.pay_lojas_a_reconciliar(text)'::regprocedure)"
+                )
+                definicao = c.fetchone()[0]
+                self.assertIn("a.estado IN ('ativo', 'teste_sandbox_ok')", definicao)
+                self.assertNotIn("suspenso", definicao)
+                c.execute(
+                    "SELECT prosecdef FROM pg_proc "
+                    "WHERE oid = 'platform.pay_lojas_a_reconciliar(text)'::regprocedure"
+                )
+                self.assertTrue(c.fetchone()[0])
+                for papel, pode in ((PAPEL, True), ("kamba_app", False), ("public", False)):
+                    with self.subTest(papel=papel):
+                        c.execute(
+                            "SELECT has_function_privilege(%s, "
+                            "'platform.pay_lojas_a_reconciliar(text)', 'EXECUTE')",
+                            (papel,),
+                        )
+                        self.assertEqual(c.fetchone()[0], pode)
+            finally:
+                conexao.rollback()
+                conexao.close()
+        finally:
+            alembic_ok("upgrade", "head")
+
     def test_a_descida_repoe_a_0096_e_o_papel_fica_sem_nada(self) -> None:
         """Desce **ate a `0096`** e nao um passo, pela razao do KAM-286: com uma
         revisao nova por cima, o Alembic desce-a primeiro e a base fica na `0096`

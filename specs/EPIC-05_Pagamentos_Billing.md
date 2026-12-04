@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Pagamentos e Billing |
-| Versão | 1.29 |
+| Versão | 1.30 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` |
@@ -3410,13 +3410,13 @@ Que uma cobrança `emitida` vencida de uma loja cuja única conta está `suspens
 
 ### Critérios de Aceitação
 
-- [ ] **A forma vai ao fundador antes do código,** com opções e o que cada uma abre ao papel `kamba_pay_encomendas`. Pelo menos: **(a)** alargar a porta aos estados que se reconciliam (os dois que cobram e o `suspenso`), fixos na função como hoje, com a volta de reconciliação a continuar a filtrar pelo estado de cada conta; **(b)** uma segunda porta só para a expiração, que devolve as lojas com cobrança `emitida` vencida, seja qual for o estado da conta; e se o `revogado` entra ou fica de fora, e porquê. A resposta fica no bloco, e até lá os critérios seguintes ficam por marcar.
-- [ ] **A loja só com conta suspensa expira:** um ensaio contra o PostgreSQL, com o papel `kamba_pay_encomendas`, monta uma loja cuja única conta do facilitador está `suspenso`, com uma cobrança `emitida` vencida há mais da folga e a fila do facilitador limpa, e a cobrança passa a `expirada` com o `payment.expired` publicado. O ensaio corre **vermelho** sobre a porta da `main` de hoje.
-- [ ] **O pagamento que existe continua a ganhar:** a mesma loja com um pagamento na fila do facilitador não expira, e com o facilitador sem resposta adia (decisão 4A do KAM-289).
-- [ ] **O papel não ganha mais do que a forma aprovada:** o ensaio de recusa da porta (a variável ligada à mão não abre nada, só o papel novo a executa, e as listas fechadas das funções que leem a conta) continua verde; uma loja num estado que a forma aprovada deixa de fora (pelo menos uma conta `nao_iniciado`) não é devolvida, e o ensaio diz que corre vermelho com os estados livres.
-- [ ] **A volta de reconciliação de 5 min não muda de comportamento** para as contas que não cobram: uma conta `suspenso` continua a ser saltada lá, com um ensaio que o prove.
-- [ ] **As listas fechadas do *gate* 8**, se a forma aprovada mexer em função, política ou `EXECUTE`, ganham a alteração com a contagem medida; a `ci/secdef_allowlist.yaml` ganha a porta nova, se a houver.
-- [ ] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
+- [x] **A forma vai ao fundador antes do código,** com opções e o que cada uma abre ao papel `kamba_pay_encomendas`. Pelo menos: **(a)** alargar a porta aos estados que se reconciliam (os dois que cobram e o `suspenso`), fixos na função como hoje, com a volta de reconciliação a continuar a filtrar pelo estado de cada conta; **(b)** uma segunda porta só para a expiração, que devolve as lojas com cobrança `emitida` vencida, seja qual for o estado da conta; e se o `revogado` entra ou fica de fora, e porquê. A resposta fica no bloco, e até lá os critérios seguintes ficam por marcar.
+- [x] **A loja só com conta suspensa expira:** um ensaio contra o PostgreSQL, com o papel `kamba_pay_encomendas`, monta uma loja cuja única conta do facilitador está `suspenso`, com uma cobrança `emitida` vencida há mais da folga e a fila do facilitador limpa, e a cobrança passa a `expirada` com o `payment.expired` publicado. O ensaio corre **vermelho** sobre a porta da `main` de hoje.
+- [x] **O pagamento que existe continua a ganhar:** a mesma loja com um pagamento na fila do facilitador não expira, e com o facilitador sem resposta adia (decisão 4A do KAM-289).
+- [x] **O papel não ganha mais do que a forma aprovada:** o ensaio de recusa da porta (a variável ligada à mão não abre nada, só o papel novo a executa, e as listas fechadas das funções que leem a conta) continua verde; uma loja num estado que a forma aprovada deixa de fora (pelo menos uma conta `nao_iniciado`) não é devolvida, e o ensaio diz que corre vermelho com os estados livres.
+- [x] **A volta de reconciliação de 5 min não muda de comportamento** para as contas que não cobram: uma conta `suspenso` continua a ser saltada lá, com um ensaio que o prove.
+- [x] **As listas fechadas do *gate* 8**, se a forma aprovada mexer em função, política ou `EXECUTE`, ganham a alteração com a contagem medida; a `ci/secdef_allowlist.yaml` ganha a porta nova, se a houver.
+- [x] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
 
 ### Detalhes Técnicos
 
@@ -3435,9 +3435,87 @@ Que uma cobrança `emitida` vencida de uma loja cuja única conta está `suspens
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Opções para o fundador
+
+Levadas à coordenação a 2026-12-04, antes do primeiro *commit*, com o defeito medido por leitura na `main` de então: a volta da expiração e a de 5 min tiram as lojas da mesma porta (`deps.lojas`), e a porta só devolvia as lojas com conta em `ativo` ou `teste_sandbox_ok`.
+
+- **(a) Alargar a porta (recomendada):** os estados fixos passam a `ativo`, `teste_sandbox_ok` e `suspenso`, por `CREATE OR REPLACE` com a mesma assinatura. Nenhum GRANT muda (o `CREATE OR REPLACE` guarda a ACL), a entrada do `EXECUTE_POR_FUNCAO` fica igual, a chave da `../ci/secdef_allowlist.yaml` também, e a lista fechada das funções que leem a conta como dono continua a ter uma porta. O papel passa a saber também o `tenant_id` das lojas com conta suspensa, e mais nada.
+- **(b) Uma segunda porta pelas cobranças vencidas, seja qual for o estado da conta:** pedia uma política nova do dono na `payment_charges`, presa a uma variável que qualquer papel liga à mão. O que essa variável abre é código do dono a ler a cobrança na mesma transacção, e a `append_payment_event`, que o próprio `kamba_pay_encomendas` executa, lê a cobrança só pelo `id` e deixa o isolamento à RLS (`0035`). Mais uma entrada no `EXECUTE_POR_FUNCAO`, na *allowlist*, no inventário do X-05 e no dicionário.
+- **(c) Uma segunda porta sobre a conta, só com o `suspenso`:** o papel executa as duas, pelo que sabe a união, que é a (a); custa uma segunda função que lê a conta como dono e as entradas novas da (b).
+- **O `revogado` (recomendado: fica de fora):** nenhum escritor leva hoje uma conta a `revogado` (só a máquina pura de `../packages/core-ts/src/pagamentos/estados.ts` tem a aresta, e a `suspenso → revogado` não existe, dívida 152); o estado é terminal e ficaria na porta para sempre; e com a credencial revogada a reconciliação falha sempre, pelo que a cobrança adiava (4A) e não expirava na mesma.
+
+### Decisões do fundador
+
+| Data | Autor | Pergunta | Decisão |
+|---|---|---|---|
+| 2026-12-04 | O fundador (respondida no chat da coordenação, e trazida por ela) | 1. A forma | **(a):** alargar a porta ao `suspenso`, com os estados fixos na função; revisão `0098` por `CREATE OR REPLACE`, e o `downgrade` repõe o corpo da `0097` |
+| 2026-12-04 | O fundador (idem) | 2. O `revogado` | **Fica de fora.** O limite fica escrito no bloco, com os credores |
+| 2026-12-04 | O fundador (idem) | O canon | **Autoriza** a emenda ao §3.88 do dicionário e a prosa da `razao` na `../ci/secdef_allowlist.yaml` |
+
+### O limite que fica: a cobrança viva de uma conta `revogado`
+
+Uma cobrança `emitida` cuja única conta da loja chegue a `revogado` continua fora da volta da expiração, e fica `emitida`. Hoje não é alcançável — nenhum escritor faz a transição —, e o sítio certo para a fechar é o encerramento drenar ou cancelar as cobranças vivas antes de revogar: a aresta `suspenso → revogado` é a **dívida 152**, e o cancelamento da referência no facilitador é o `cancelCharge` do **KAM-297**. Ficam esses os credores.
+
+### O que se fez
+
+- **A revisão `0098`** (`../db/migrations/versions/0098_lojas_com_conta_suspensa.py`): o `CREATE OR REPLACE` da `pay_lojas_a_reconciliar` com o `IN` em `ativo`, `teste_sandbox_ok` e `suspenso`, e o resto do corpo igual ao da `0097`; o `downgrade` repõe o corpo da `0097`. Os dois corpos estão por extenso, porque o *gate* 3b lê a revisão sem a correr.
+- **Nenhum código de produção muda de comportamento.** O `../services/pay/src/reconciliacao.ts` muda só o comentário da porta; a expiração já reconciliava a conta suspensa (4A), e a volta de 5 min já a saltava pelo `podeCobrar`. O que faltava era a loja chegar à volta.
+- **O canon:** a linha da porta no §3.88 do dicionário (emenda 1.160, com o `canon/dicionario.yaml` regenerado) e a prosa da `razao` da porta na `../ci/secdef_allowlist.yaml`. A chave da *allowlist*, o `EXECUTE_POR_FUNCAO` e o inventário do X-05 ficam iguais.
+
+### Achados da revisão adversarial
+
+Uma revisão adversarial independente, read-only, sobre o *diff* (a migração, os ensaios, o TypeScript e o canon). Nenhum defeito bloqueante. Os corpos da função comparados por *script* (o da `0098` é o da `0097` com o `IN` alargado; o `downgrade` é o da `0097` exacto), o `CREATE OR REPLACE` a guardar a ACL e o dono, as listas fechadas presas à assinatura e não ao corpo, e o *gate* 3b corrido: **MORTOS**, medidos.
+
+| # | Achado | Estado | O que se fez |
+|---|---|---|---|
+| 1 | A loja só com conta suspensa só expira se o facilitador ainda responder pela chave dessa conta: sem resposta, adia sem tecto (4A), com o alerta da 1 h. A prosa prometia «expiram» | PLAUSÍVEL (depende do que o facilitador faz à chave numa suspensão, NÃO VERIFICADO) | A prosa da `0098`, do §3.88 e da *allowlist* passa a dizer «entram na volta da expiração», e o limite fica escrito abaixo |
+| 2 | A volta de 5 min aborta inteira se o `conhecerLoja` de uma loja falhar (o `contas()` não tem `try` por loja); a `0098` só acrescenta lojas a essa lista | PLAUSÍVEL, anterior a este ticket | Fica escrito abaixo como limite; não se muda aqui (fora do âmbito, e não é deste defeito) |
+| 3 | Os três ensaios novos do `expiracao.test.ts` ficam verdes também sobre a `main`: as lojas são uma lista fixa | CONFIRMADO (cosmético) | O cabeçalho diz que são de não-regressão e onde se mede a correcção |
+| 4 | Um ensaio PostgreSQL novo não passava pela porta, e a docstring descrevia uma volta que não corre | CONFIRMADO (cosmético) | Os dois ensaios começam pela porta (os dois vermelhos sobre a `0097`), e a docstring diz o que o ensaio escreve |
+| 5 | A semente levava a conta de `teste_sandbox_ok` a `suspenso`, aresta que a máquina não tem | CONFIRMADO (baixo) | A semente passa por `ativo` |
+| 6 | O PR do KAM-295 toma também a versão 1.160 do dicionário; o do KAM-297 toca no `test_servico_pay.py` | CONFIRMADO (integração) | Renumera quem fundir em segundo |
+
+### Os limites que ficam
+
+- **A suspensão que corta a chave no facilitador:** a cobrança adia e alerta, e não expira (4A). Se o facilitador recusar a chave de uma conta suspensa, a loja volta a ter cobranças `emitida` paradas, agora com alerta. NÃO VERIFICADO: o que o ProxyPay faz à chave numa suspensão.
+- **A volta de 5 min sem `try` por loja**, anterior a este ticket: uma loja cuja leitura das contas falhe deixa a volta inteira por fazer nesse ciclo.
+- **O `revogado`**, na secção acima, com os credores dívida 152 e KAM-297.
+
+### Verificação dos Critérios de Aceitação
+
+Dez caixas (7 critérios e 3 linhas de DoD). Medido no ramo `fix/KAM-298-conta-suspensa` sobre a `publico/main` em `e0cc5eb2`, a 2026-12-04.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | A forma ao fundador antes do código, com opções e o que cada uma abre ao papel; o `revogado` decidido; a resposta no bloco | **satisfeito** | «Opções para o fundador» e «Decisões do fundador» (2026-12-04, opção a e o `revogado` de fora), entregues à coordenação antes do primeiro *commit* | — |
+| 2 | A loja só com conta suspensa expira, contra o PostgreSQL e com o papel `kamba_pay_encomendas`; vermelho sobre a porta de hoje | **satisfeito** | `../db/tests_pagamentos/test_servico_pay.py`, `TestLojaSoComContaSuspensa.test_entra_pela_porta_e_a_cobranca_vencida_expira`: a porta devolve a loja, o `conhecerLoja` lê a conta `suspenso`, a vencida lê-se, o `cobranca_expirada` do sistema leva a `expirada` e o `payment.expired` sai com o produtor. A fila limpa: `../services/pay/tests/expiracao.test.ts`, «com a fila limpa, expira» (não-regressão: as lojas são uma lista fixa). **Vermelho** com o corpo da `0097` reposto à mão na mesma base | — |
+| 3 | O pagamento que existe continua a ganhar; sem resposta adia (4A) | **satisfeito** | `test_o_pagamento_da_fila_ganha_e_a_expiracao_e_recusada` (PostgreSQL: o pagamento confirma numa conta suspensa, a cobrança deixa de ser vencida e a porta recusa a expiração); `expiracao.test.ts`, «sem resposta do facilitador, adia e nao expira», e o ensaio do KAM-289 «uma conta suspensa tambem se reconcilia antes de expirar» | — |
+| 4 | O papel não ganha mais do que a forma aprovada: as recusas da porta verdes; uma loja num estado de fora não sai, vermelho com os estados livres | **satisfeito** | `../db/tests_pagamentos/test_papel_do_pay.py`, `TestLojasAReconciliar`: os seis ensaios de recusa da `0097` verdes (a assinatura só aceita o facilitador, só o papel novo a executa, a variável à mão não abre nada, a política só do dono, e as três listas fechadas das funções que leem a conta); `test_os_estados_que_a_forma_deixa_de_fora_nao_saem` (uma loja só com conta `nao_iniciado` e outra só com `revogado` não saem, e o `IN` medido na definição); e `test_a_descida_da_0098_repoe_os_dois_estados_e_o_execute_fica` | — |
+| 5 | A volta de 5 min não muda de comportamento: a conta `suspenso` continua saltada, com ensaio | **satisfeito** | `expiracao.test.ts`, «a volta de 5 min continua a salta-la»: com a loja na lista e um pagamento na fila, o `volta()` do `reconciliadorNaBase` não reconcilia a conta, não lê a fila (zero `GET`) e a cobrança fica `emitida` | — |
+| 6 | As listas fechadas do *gate* 8, se a forma mexer em função, política ou `EXECUTE`; a *allowlist* ganha a porta nova, se a houver | **satisfeito** | Muda o corpo de uma função e nenhum `EXECUTE`, política ou porta: `TestExecutePorFuncao` (`../db/tests/test_privilegios.py`) verde sem alterar a lista; o inventário do `../db/tests_isolamento/test_x05_catalogo.py` verde sem alteração; a chave da *allowlist* igual, com a prosa da `razao` emendada | — |
+| 7 | Nenhum portão muda | **satisfeito** | `git diff --name-only refs/remotes/publico/main` não lista nada em `.github/` nem o `ci/thresholds.yaml`; os *rulesets* não se tocaram. O piso do `lint_bloco` sobe com esta secção (`MINIMO_DE_BLOCOS_MEDIDOS`, 232 medidos), que é a regra dele e não uma mudança de portão | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **satisfeito** | «Como se mediu», abaixo | — |
+| 2 | Nenhum segredo, telefone, NIF, IBAN nem dado pessoal | **satisfeito** | As referências e os identificadores dos ensaios são fictícios (série 100000050, 700000104) e as chaves são literais de ensaio | — |
+| 3 | Nenhum domínio, endereço, nó, porta exposta nem identificador de conta | **satisfeito** | O *diff* não traz nenhum | — |
+
+#### Como se mediu
+
+| Comando | Saída |
+|---|---|
+| `db/gate_bd.py` (`com_contentor`, sem o limite de 900 s), os módulos tocados: `tests_pagamentos.test_papel_do_pay`, `test_servico_pay`, `test_downgrade`, `tests.test_privilegios` e `tests_isolamento.test_x05_catalogo` | 117 ensaios, OK. A suite inteira fica para o CI |
+| Na mesma base, o corpo da `0097` reposto à mão e os ensaios novos outra vez | 4 vermelhos de 10: `test_devolve_so_o_tenant_das_lojas_que_se_reconciliam`, `test_os_estados_que_a_forma_deixa_de_fora_nao_saem`, `test_entra_pela_porta_e_a_cobranca_vencida_expira` e `test_o_pagamento_da_fila_ganha_e_a_expiracao_e_recusada`. Corrido outra vez depois dos achados da revisão: os mesmos 117, OK |
+| `node --test tests/*.test.ts` em `services/pay` (contentor `node:24.21.0-trixie-slim`), depois do `tsc` do `packages/contracts`, do `packages/core-ts` e do `services/pay` | 49 ensaios, 0 falhas; sem erros de tipos |
+| `node --test tests/*.test.ts` em `services/com` | 753 ensaios, 0 falhas |
+| Os linters dos gates 3, 3b (os três comandos) e 3c, e as suites das ferramentas tocadas | conformes |
 
 ### Handoff para Claude Code
 
@@ -3513,3 +3591,4 @@ Testes: a loja só com conta suspensa contra o PostgreSQL, vermelho sobre a port
 | 1.27 | Dezembro 2026 | **KAM-289 entregue.** O bloco ganha as «Opções para o fundador», as «Decisões do fundador» de 2026-12-03 (1A, 2A, 3A e 4A, e a autorização das emendas ao `../docs/tecnica/03` e ao dicionário), «A limpeza do KAM-276 e o guião do KAM-281», «O que se fez», os onze «Achados da revisão adversarial» e a «Verificação dos Critérios de Aceitação», com as dez caixas marcadas. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
 | 1.28 | Dezembro 2026 | **KAM-288 entregue.** Escrita como 1.26 e renumerada na integração, depois do KAM-297 e do KAM-289. O bloco ganha as «Decisões do fundador» de 2026-12-03 (1A, 2A e 3A, e o *callback* de `staging` com o papel estreito) e a «Verificação dos Critérios de Aceitação»: onze caixas marcadas de onze. Revisão `0097`. | Equipa KAMBÁ |
 | 1.29 | Dezembro 2026 | **KAM-298** acrescentado pela coordenação, a partir da revisão adversarial do KAM-288 (PR #324), por decisão do fundador de 2026-12-04 («Fica para ticket»), e não entregue no mesmo PR: a porta `pay_lojas_a_reconciliar` (decisão 2A do KAM-288) só devolve lojas com conta num estado que cobra, pelo que uma loja cuja única conta está `suspenso` sai da volta da expiração (decisão 4A do KAM-289) e as cobranças dela ficam `emitida`. A forma vai ao fundador antes do código. Depende do KAM-288 e do KAM-289; o `Bloqueia` dos dois ganha a aresta recíproca, com a linha na tabela-resumo. Nenhuma caixa muda. Renumerado de 1.28 para 1.29 na integração, depois do KAM-288 (#324). | Equipa KAMBÁ |
+| 1.30 | Dezembro 2026 | **KAM-298 entregue.** O bloco ganha as «Opções para o fundador», as «Decisões do fundador» de 2026-12-04 (a forma (a), alargar a porta ao `suspenso`, e o `revogado` de fora), o limite do `revogado` com os credores, «O que se fez», os seis «Achados da revisão adversarial», «Os limites que ficam» e a «Verificação dos Critérios de Aceitação», com as dez caixas marcadas. Revisão `0098`. Número provisório: o KAM-297 reclama também a 1.30, e renumera-se na integração quem fundir em segundo. | Equipa KAMBÁ |

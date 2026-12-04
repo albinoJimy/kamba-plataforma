@@ -24,6 +24,8 @@ o estado          as contas leem-se com a palavra do dominio da base, e a de
 a expiracao       (KAM-289) as vencidas leem-se pelo limite; o `cobranca_expirada`
                   do sistema leva a `expirada` e publica o `payment.expired`; o
                   tardio (`pagamento_confirmado` sobre `expirada`) paga
+a suspensa        (KAM-298) a loja so com conta `suspenso` sai da porta, e a
+                  cobranca vencida dela expira; o pagamento da fila ganha
 a barreira        (KAM-289) o INSERT so entra sobre uma encomenda `criada`, e a
                   tranca da encomenda serializa-o com o cancelamento do COM, nas
                   duas ordens
@@ -268,6 +270,70 @@ class TestExpiracao(ComServicoPay):
         """Um pagamento que entrou entre a reconciliacao e a escrita ganha: a porta recusa a aresta."""
         self.facto(self.cobranca, "pagamento_recebido", "hmac", "informativo", "rps:41")
         self.facto(self.cobranca, "pagamento_confirmado", "hmac", "aceite", "rps:41")
+        self.assertErroSql(
+            VIOLACAO_DE_CHECK, self.app, APPEND.sql,
+            APPEND.args(self.cobranca, "cobranca_expirada", self.conta, VALOR, "sistema", True, "informativo",
+                        None, "sistema", None, None, "{}", None),
+        )
+
+
+class TestLojaSoComContaSuspensa(ComServicoPay):
+    """KAM-298 (opcao a do fundador, 2026-12-04): a loja cuja **unica** conta do
+    facilitador esta `suspenso` entra na volta da expiracao, pela porta, e a
+    cobranca vencida dela expira como as outras. **Os dois ensaios ficam
+    vermelhos sobre a porta da `0097`**, que so devolvia as lojas com conta em
+    `ativo` ou `teste_sandbox_ok`: os dois comecam pela porta.
+
+    A volta e a do `expiracao.ts`, consulta a consulta: as lojas pela porta, as
+    contas da loja, as vencidas, a releitura do estado e a escrita. A fila do
+    facilitador (limpa, com um pagamento, ou sem resposta) esta no
+    `services/pay/tests/expiracao.test.ts`, com uma base falsa.
+    """
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.cobranca = str(uuid.uuid4())
+        self.inserir(self.cobranca, "100000050")
+        self.facto(self.cobranca, "referencia_emitida", "sistema", "informativo")
+        self.validade = self.correr(POR_ID, self.cobranca)[0][4]
+        # A unica conta da loja passa a suspensa depois de emitir (a conta
+        # suspensa nao emite: o servico so cobra por uma conta que cobra), pelas
+        # arestas do `estados.ts`: `teste_sandbox_ok -> ativo -> suspenso`. A
+        # base nao as impoe; a semente segue-as na mesma.
+        for estado in ("ativo", "suspenso"):
+            self.semente.execute(
+                "UPDATE platform.payment_accounts SET estado = %s WHERE id = %s", (estado, self.conta)
+            )
+        self.semente.execute(
+            "SELECT estado FROM platform.payment_accounts WHERE tenant_id = %s AND provider = %s",
+            (self.tenant, PROVIDER),
+        )
+        self.assertEqual([tuple(x) for x in self.semente.fetchall()], [("suspenso",)], "a unica conta")
+        self.limite = self.validade + datetime.timedelta(seconds=1)
+
+    def test_entra_pela_porta_e_a_cobranca_vencida_expira(self) -> None:
+        self.assertIn(self.tenant, {str(x[0]) for x in self.correr(LOJAS, PROVIDER)}, "a porta devolve-a")
+        # O `conhecerLoja`: a conta suspensa le-se, com o estado da base.
+        self.assertEqual([[str(c[0]), c[4]] for c in self.correr(CONTAS, self.tenant, PROVIDER)],
+                         [[self.conta, "suspenso"]])
+        (vencida,) = self.correr(VENCIDAS, self.tenant, PROVIDER, self.limite, 100)
+        self.assertEqual((str(vencida[0]), str(vencida[1])), (self.cobranca, self.conta))
+        self.assertEqual(self.correr(ESTADO_DA_COBRANCA, self.cobranca), [["emitida", VALOR]])
+        (feito,) = self.facto(self.cobranca, "cobranca_expirada", "sistema", "informativo")
+        self.assertEqual(feito[3], "expirada")
+        self.assertEqual(self.envelopes("payment.expired"), [[PRODUTOR]])
+
+    def test_o_pagamento_da_fila_ganha_e_a_expiracao_e_recusada(self) -> None:
+        """O pagamento que a volta limpa traz da fila (4A do KAM-289) escreve-se
+        aqui pela porta do *ledger*, como o *worker* o escreve, numa conta
+        suspensa: a cobranca deixa de ser vencida, e a escrita da expiracao que
+        vem a seguir e recusada pela porta. A volta em si (a leitura da fila)
+        esta no `expiracao.test.ts`."""
+        self.assertIn(self.tenant, {str(x[0]) for x in self.correr(LOJAS, PROVIDER)}, "a porta devolve-a")
+        self.facto(self.cobranca, "pagamento_recebido", "hmac", "informativo", "rps:50")
+        (feito,) = self.facto(self.cobranca, "pagamento_confirmado", "hmac", "aceite", "rps:50")
+        self.assertEqual(feito[3], "paga")
+        self.assertEqual(self.correr(VENCIDAS, self.tenant, PROVIDER, self.limite, 100), [])
         self.assertErroSql(
             VIOLACAO_DE_CHECK, self.app, APPEND.sql,
             APPEND.args(self.cobranca, "cobranca_expirada", self.conta, VALOR, "sistema", True, "informativo",
