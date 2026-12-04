@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Pagamentos e Billing |
-| Versão | 1.27 |
+| Versão | 1.28 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` |
@@ -57,6 +57,7 @@ Concretiza os ADRs **ADR-004** (plataforma sem fundos; guardas G-1..G-6), **ADR-
 | KAM-288 | O papel de base próprio do serviço de pagamentos, antes de `prod` | feature | M | P1 | KAM-278 |
 | KAM-289 | A expiração automática da encomenda, da reserva e da cobrança, e o pagamento que chega depois | feature | L | P1 | KAM-278, KAM-279 |
 | KAM-297 | O pagamento simulado na *sandbox* para o guião, o *callback* por referência e a rota do cancelamento | feature | M | P1 | KAM-278, KAM-281 |
+| KAM-298 | A loja cuja única conta está `suspenso` sai da volta da expiração, e as cobranças dela ficam `emitida` | fix | S | P1 | KAM-288, KAM-289 |
 
 ---
 
@@ -2982,7 +2983,7 @@ Testes: a assinatura, a repetição, a saída e a sandbox.
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-278 |
-| Bloqueia | — |
+| Bloqueia | KAM-298 |
 | Responsável sugerido | Equipa de pagamentos (com o Responsável de Segurança) |
 | Documentos de referência | `../db/bootstrap.py`, `../db/ligacao.py`, `../db/migrations/versions/0029_ledger_de_pagamentos.py`, `../db/migrations/versions/0055_billing_da_plataforma.py`, `../packages/core-ts/src/pagamentos/`, os blocos do KAM-277 (4A a 4C) e do KAM-278 |
 
@@ -3051,7 +3052,7 @@ Testes: as recusas, o circuito com o papel novo e as listas do gate 8.
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-278, KAM-279 |
-| Bloqueia | — |
+| Bloqueia | KAM-298 |
 | Responsável sugerido | Equipa de pagamentos (com a equipa do COM) |
 | Documentos de referência | `../services/com/src/reservations/expire.ts`, `../services/com/src/reservations/scheduler.ts`, `../packages/core-ts/src/pagamentos/proxypay/reconcile.ts`, `../packages/core-ts/src/pagamentos/gates.ts`, `../docs/tecnica/03_Core_Comercio_Medusa.md` §6.2, §6.4 e §6.5, os blocos KAM-045, KAM-056, KAM-277 (9A e 9B) e KAM-280 |
 
@@ -3337,6 +3338,78 @@ Testes: as recusas do comando, o custom_fields fechado, o cancelamento ao order.
 
 ---
 
+## KAM-298 — A loja cuja única conta está `suspenso` sai da volta da expiração, e as cobranças dela ficam `emitida`
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-05 — Pagamentos e Billing |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P1 |
+| Estimativa | S |
+| Dependências | KAM-288, KAM-289 |
+| Bloqueia | — |
+| Responsável sugerido | Equipa de pagamentos (com o Responsável de Segurança) |
+| Documentos de referência | `../services/pay/src/expiracao.ts`, `../services/pay/src/reconciliacao.ts`, `../packages/core-ts/src/pagamentos/estados.ts`, `../db/tests_pagamentos/`, `specs/02_Dicionario_de_Dados_Canonico.md` (o estado da conta de pagamento e os estados em que a conta cobra), os blocos do KAM-288 (decisão 2A) e do KAM-289 (decisão 4A) |
+
+### Contexto
+
+Aberto pela coordenação a partir da revisão adversarial do KAM-288 (PR #324), por decisão do fundador de 2026-12-04 («Fica para ticket», respondida no chat da coordenação). Não é entregue no mesmo PR.
+
+As duas decisões que se cruzam, as duas do fundador:
+
+- **Decisão 2A do KAM-288:** as lojas que o serviço de pagamentos percorre vêm de uma porta `SECURITY DEFINER`, a `pay_lojas_a_reconciliar`, que devolve só o `tenant_id`. Os estados da conta estão **fixos dentro dela** (os dois em que a conta cobra, `ativo` e `teste_sandbox_ok`), porque com os estados livres o papel listava as lojas em qualquer estado: é o achado da revisão do KAM-288 que os fixou.
+- **Decisão 4A do KAM-289:** a cobrança só expira depois de a conta se reconciliar, e a conta `suspenso` também se reconcilia antes de expirar.
+
+Medido por leitura sobre o ramo do KAM-288 (**CONFIRMADO** lá, e mede-se outra vez aqui): a volta da expiração percorre as lojas que a porta devolve e, dentro de cada uma, reconcilia todas as contas do facilitador em qualquer estado. Logo a conta `suspenso` reconcilia-se quando a loja tem **outra** conta num estado que cobra. Uma loja cuja **única** conta do facilitador está `suspenso` não sai da porta, não entra na volta, e as cobranças `emitida` dela ficam `emitida` para sempre: a encomenda não expira, a reserva não se liberta e o `payment.expired` não sai. O bloco do KAM-288 já o diz como limite («até a conta voltar, ou até um ticket que o decida»). Este é o ticket.
+
+### Objectivo
+
+Que uma cobrança `emitida` vencida de uma loja cuja única conta está `suspenso` se reconcilie e expire como as outras, sem devolver ao papel do serviço de pagamentos a lista das lojas em qualquer estado.
+
+### Critérios de Aceitação
+
+- [ ] **A forma vai ao fundador antes do código,** com opções e o que cada uma abre ao papel `kamba_pay_encomendas`. Pelo menos: **(a)** alargar a porta aos estados que se reconciliam (os dois que cobram e o `suspenso`), fixos na função como hoje, com a volta de reconciliação a continuar a filtrar pelo estado de cada conta; **(b)** uma segunda porta só para a expiração, que devolve as lojas com cobrança `emitida` vencida, seja qual for o estado da conta; e se o `revogado` entra ou fica de fora, e porquê. A resposta fica no bloco, e até lá os critérios seguintes ficam por marcar.
+- [ ] **A loja só com conta suspensa expira:** um ensaio contra o PostgreSQL, com o papel `kamba_pay_encomendas`, monta uma loja cuja única conta do facilitador está `suspenso`, com uma cobrança `emitida` vencida há mais da folga e a fila do facilitador limpa, e a cobrança passa a `expirada` com o `payment.expired` publicado. O ensaio corre **vermelho** sobre a porta da `main` de hoje.
+- [ ] **O pagamento que existe continua a ganhar:** a mesma loja com um pagamento na fila do facilitador não expira, e com o facilitador sem resposta adia (decisão 4A do KAM-289).
+- [ ] **O papel não ganha mais do que a forma aprovada:** o ensaio de recusa da porta (a variável ligada à mão não abre nada, só o papel novo a executa, e as listas fechadas das funções que leem a conta) continua verde; uma loja num estado que a forma aprovada deixa de fora (pelo menos uma conta `nao_iniciado`) não é devolvida, e o ensaio diz que corre vermelho com os estados livres.
+- [ ] **A volta de reconciliação de 5 min não muda de comportamento** para as contas que não cobram: uma conta `suspenso` continua a ser saltada lá, com um ensaio que o prove.
+- [ ] **As listas fechadas do *gate* 8**, se a forma aprovada mexer em função, política ou `EXECUTE`, ganham a alteração com a contagem medida; a `ci/secdef_allowlist.yaml` ganha a porta nova, se a houver.
+- [ ] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
+
+### Detalhes Técnicos
+
+- **Componentes:** a porta da `0097` (ou uma nova), o `../services/pay/src/expiracao.ts` e os ensaios da base.
+- **Esquema:** provavelmente uma revisão, com vaga pedida à coordenação; nenhum contrato de evento novo.
+- **Ordem:** depende do KAM-288 e do KAM-289 estarem na `main`. A porta nasce no KAM-288.
+- **Canon:** o dicionário só muda se a forma aprovada nomear uma porta ou um conjunto de estados novo.
+- **Fora do âmbito:** o que acontece à conta `suspenso` em si (a transição `suspenso → revogado` é a dívida 152), e cancelar a referência no facilitador, que é do KAM-297.
+
+### Testes Requeridos
+
+- A loja só com conta suspensa, contra o PostgreSQL, vermelho sobre a porta de hoje.
+- O pagamento na fila e o facilitador sem resposta, na mesma loja.
+- As recusas da porta, e uma loja num estado que a forma aprovada deixa de fora.
+- As listas fechadas do *gate* 8, se mudarem.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-298 da KAMBÁ (a loja só com conta suspensa na expiração).
+Lê specs/EPIC-05_Pagamentos_Billing.md (blocos KAM-288, KAM-289 e KAM-298), services/pay/src/expiracao.ts, services/pay/src/reconciliacao.ts e a revisão 0097.
+Objectivo: a cobrança vencida de uma loja cuja única conta está suspenso reconcilia-se e expira.
+Regras: a forma vai ao fundador antes do código; o papel não volta a listar lojas em qualquer estado; migração com vaga.
+Testes: a loja só com conta suspensa contra o PostgreSQL, vermelho sobre a porta de hoje; o pagamento que ganha; as recusas da porta.
+```
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | Risco / item | Estado | Impacto | Mitigação ou critério de saída | Decisão |
@@ -3397,3 +3470,4 @@ Testes: as recusas do comando, o custom_fields fechado, o cancelamento ao order.
 | 1.25 | Dezembro 2026 | **KAM-278 entregue em parte.** O bloco ganha a «Verificação dos Critérios de Aceitação»: treze caixas marcadas de dezoito; ficam a pilha a correr no nó, o corpo real da *sandbox*, a saída medida no Pod e a *sandbox* a responder (chaves do fundador). A decisão do fundador de 2026-12-02 (o `services/pay` próprio, só em `staging`) fica registada. Nenhuma decisão do fundador muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.26 | Dezembro 2026 | **KAM-297** acrescentado pela coordenação, a pedido do fundador depois de lida a documentação pública da ProxyPay v2, e não entregue no mesmo PR: o pagamento simulado na *sandbox* por comando versionado, usado pelo guião do KAM-281; o *callback* por referência (`callback_url` nos `custom_fields`), com decisão do fundador antes do código; e a rota do `cancelCharge` verificada na *sandbox* e ligada ao `order.cancelled` e ao `order.expired` (por proposta do KAM-289; o `../docs/tecnica/03` §12 já dá ao PAY essa acção no `order.expired`). A forma do pedido simulado e o `callback_url` são INDÍCIO (documentação do facilitador). Depende do KAM-278 e do KAM-281; o `Bloqueia` do KAM-278 ganha a aresta recíproca, com a linha na tabela-resumo. Nenhuma caixa muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.27 | Dezembro 2026 | **KAM-289 entregue.** O bloco ganha as «Opções para o fundador», as «Decisões do fundador» de 2026-12-03 (1A, 2A, 3A e 4A, e a autorização das emendas ao `../docs/tecnica/03` e ao dicionário), «A limpeza do KAM-276 e o guião do KAM-281», «O que se fez», os onze «Achados da revisão adversarial» e a «Verificação dos Critérios de Aceitação», com as dez caixas marcadas. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
+| 1.28 | Dezembro 2026 | **KAM-298** acrescentado pela coordenação, a partir da revisão adversarial do KAM-288 (PR #324), por decisão do fundador de 2026-12-04 («Fica para ticket»), e não entregue no mesmo PR: a porta `pay_lojas_a_reconciliar` (decisão 2A do KAM-288) só devolve lojas com conta num estado que cobra, pelo que uma loja cuja única conta está `suspenso` sai da volta da expiração (decisão 4A do KAM-289) e as cobranças dela ficam `emitida`. A forma vai ao fundador antes do código. Depende do KAM-288 e do KAM-289; o `Bloqueia` dos dois ganha a aresta recíproca, com a linha na tabela-resumo. Nenhuma caixa muda. | Equipa KAMBÁ |
