@@ -29,6 +29,7 @@ import ast
 import asyncio
 import logging
 import re
+import string
 import unittest
 from pathlib import Path
 from typing import Any
@@ -61,6 +62,8 @@ IMPRESSOES = {
     "1.2.0": "3a7f6e8db8bfc6be33497907098613dc0a5d6ad1b85c37bfee03d88515eae6c8",
     # KAM-287: os numeros longos da saida, pela forma ou por fact.
     "1.3.0": "a672bcf7b23813d574866b0e709156f49db1099fd79a1bc53ba3e260e4d7981c",
+    # KAM-295: nove ou mais digitos so saem com moeda ou como fact.
+    "1.4.0": "7a53167708d0b9ab214ece9373e4933f69e398aaead405ff5c6742c54fe10e34",
 }
 
 #: Um PAN de teste publico (Visa). Nunca um cartao real.
@@ -392,6 +395,80 @@ class TestRegrasDeSaida(unittest.TestCase):
         self.assertFalse(
             negocio.reclamado(negocio.reclamar(texto, contexto=False), inicio, inicio + 9)
         )
+
+    def test_na_saida_nove_digitos_so_saem_com_moeda_ou_como_fact(self) -> None:
+        """Nove ou mais digitos so saem com moeda ou como *fact* (KAM-295).
+
+        Os numeros geram-se: os digitos de um movel da serie 999, partidos de
+        varias formas, com separadores de varias familias (pontuacao ASCII,
+        espacos e tracos Unicode, caracteres de largura zero, de outras
+        escritas e de controlo), uma, duas, tres e sete vezes; os mesmos
+        digitos em outras escritas; e ao lado de cada forma de negocio que o
+        `reclamar` conhece sem moeda. Os simbolos de moeda ficam de fora dos
+        separadores: sao moeda.
+        """
+        digitos = "999123456"
+        cortes = ((9,), (3, 3, 3), (2, 3, 4), (1,) * 9, (4, 5))
+
+        def partido(separador: str, corte: tuple[int, ...], algarismos: str = digitos) -> str:
+            grupos, i = [], 0
+            for n in corte:
+                grupos.append(algarismos[i : i + n])
+                i += n
+            return separador.join(grupos)
+
+        ascii_ = [c for c in string.punctuation if c not in negocio.MOEDAS_SIMBOLO]
+        unicode_ = list("\t\r  　​⁠–—−·½ʼـー一")
+        separadores = [" ", *ascii_, *unicode_]
+        numeros = sorted(
+            {partido(s * vezes, corte) for s in separadores for vezes in (1, 2, 3, 7) for corte in cortes}
+            | {partido(s, corte) for s in (" - ", " / ", ", ", " . ") for corte in cortes}
+        )
+        for numero in numeros:
+            for texto in (numero, f"Contacto: {numero}."):
+                with self.subTest(texto=texto):
+                    self.assertEqual(guardas.veredicto_de_saida(texto), "fuga")
+        # Os mesmos digitos noutras escritas (arabe-indica, de largura total).
+        for zero in ("٠", "０"):
+            outros = "".join(chr(ord(zero) + int(d)) for d in digitos)
+            for separador in ("", " ", "/", "-"):
+                texto = f"Contacto: {partido(separador, (3, 3, 3), outros)}"
+                with self.subTest(texto=texto):
+                    self.assertEqual(guardas.veredicto_de_saida(texto), "fuga")
+        # Cada forma de negocio sem moeda, sobre uma amostra dos separadores.
+        formas = ["{}%", "{} x 2", "2 x {}", "{} *", "* {}"]
+        formas += [f"{{}} {unidade}" for unidade in negocio.UNIDADES]
+        amostra = [partido(s, (3, 3, 3)) for s in ("", " ", "  ", "/", "-", ".", ":", ",")]
+        for numero in amostra:
+            for forma in formas:
+                texto = forma.format(numero)
+                with self.subTest(texto=texto):
+                    self.assertEqual(guardas.veredicto_de_saida(texto), "fuga")
+            with self.subTest(numero=numero, fact=True):
+                texto = f"Artigo {numero}"
+                self.assertEqual(guardas.veredicto_de_saida(texto, skus=(numero,)), "ok")
+        # Com moeda, nas formas em que o dinheiro se escreve (o `kz_display` e o
+        # `PRECO`).
+        for valor in ("999123456", "999 123 456", "999.123.456", "999.123.456,00", "999 123 456,50"):
+            for texto in (f"{valor} Kz", f"Kz {valor}", f"Total: {valor} Kz.", f"$ {valor}"):
+                with self.subTest(texto=texto, moeda=True):
+                    self.assertEqual(guardas.veredicto_de_saida(texto), "ok")
+        self.assertEqual(guardas.veredicto_de_saida("Total: 1 250 000,50 Kz"), "ok")
+        # Um valor que o `PRECO` nao le como dinheiro nao absolve.
+        for separador in (".", "_"):
+            texto = f"{partido(separador, (1,) * 9)} Kz"
+            with self.subTest(texto=texto):
+                self.assertEqual(guardas.veredicto_de_saida(texto), "fuga")
+        # Oito digitos nao chegam, e a moeda e fronteira: o que fica de cada lado
+        # conta por si, e uma linha de artigo com digitos no nome sai.
+        for texto in ("99 912 345", "Televisor 55 - 1.250.000 Kz", "Total: 1 250 000 Kz e 12 unidades"):
+            with self.subTest(texto=texto):
+                self.assertEqual(guardas.veredicto_de_saida(texto), "ok")
+        for texto in ("999 123 456 7.500 Kz", "7.500 Kz 999 123 456", "Kz 1.500, 999 123 456"):
+            with self.subTest(texto=texto):
+                self.assertEqual(guardas.veredicto_de_saida(texto), "fuga")
+        # A quebra de linha nao junta: o *renderer* escreve um bloco por linha.
+        self.assertEqual(guardas.veredicto_de_saida("14/11/2026 as 14h30\n15/11/2026 as 10h00"), "ok")
 
     def test_pago_com_evento_da_tool(self) -> None:
         """«Pago» so com evento: o estado da encomenda que a tool devolveu."""

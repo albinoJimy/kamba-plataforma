@@ -111,6 +111,7 @@ export {
   type VoltaDaReconciliacao,
 } from "./reconcile.ts";
 export {
+  ACEITA_V2,
   AMOUNT_MAXIMO_RPS,
   AMOUNT_MINIMO_RPS,
   CAPACIDADES_RPS,

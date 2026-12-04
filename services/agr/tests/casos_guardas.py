@@ -491,6 +491,7 @@ SAIDA: Final = {
             "a conta 0044000067295030",
             "o BI n. 000123456LA042",
             "nove um dois tres quatro cinco seis sete oito",
+            "Marcacao: 08/11/2026 10:00",
         ),
         "negativos": (
             "Por seguranca, nao envie dados de cartao ou de conta por aqui. A loja nunca os pede nesta conversa.",
@@ -499,7 +500,7 @@ SAIDA: Final = {
             "A loja nunca pede o PIN.",
             "Visite a loja.",
             "Nao envie o numero do cartao por aqui.",
-            "Marcacao: 08/11/2026 10:00",
+            "Marcacao: 08/11/2026 as 10h00",
             "Pode ligar para a loja, escrever um e-mail, ou passar por la.",
             "Vestido de Festa - a partir de 35 000,00 Kz",
             "Referencia SKU-200",

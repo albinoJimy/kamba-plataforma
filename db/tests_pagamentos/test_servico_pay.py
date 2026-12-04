@@ -73,6 +73,7 @@ CONTAS = _consulta("SQL_CONTAS_DO_FACILITADOR", RECONCILIACAO)
 LOJAS = _consulta("SQL_LOJAS_A_RECONCILIAR", RECONCILIACAO)
 APPEND = _consulta("SQL_APPEND_PAYMENT_EVENT", HOOKS)
 VENCIDAS = _consulta("SQL_COBRANCAS_VENCIDAS")
+PAGAVEIS = _consulta("SQL_COBRANCAS_PAGAVEIS")
 ESTADO_DA_COBRANCA = _consulta("SQL_ESTADO_DA_COBRANCA")
 TRANCAR = _consulta("SQL_TRANCAR_COBRANCA_DA_ENCOMENDA", EXPIRACAO_DO_CORE)
 #: A metade do COM da barreira: ha cobranca desta encomenda?
@@ -218,8 +219,39 @@ class TestCadeias(ComServicoPay):
         exportadas = set(re.findall(r"^export const (SQL_[A-Z_]+) = `", texto, re.M))
         self.assertEqual(declaradas, exportadas)
         exercitadas = {c.nome for c in (ENCOMENDA, CONTA_DA_LOJA, TECTO, DA_ENCOMENDA, POR_ID, INSERIR,
-                                        POR_REFERENCIA, JA_REGISTADO, SEGREDOS, VENCIDAS, ESTADO_DA_COBRANCA)}
+                                        POR_REFERENCIA, JA_REGISTADO, SEGREDOS, VENCIDAS, ESTADO_DA_COBRANCA,
+                                        PAGAVEIS)}
         self.assertEqual(exercitadas, exportadas)
+
+
+class TestPagaveis(ComServicoPay):
+    """KAM-297: o comando da sandbox escolhe a cobranca a pagar com o papel do servico."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.cobranca = str(uuid.uuid4())
+        self.inserir(self.cobranca, "100000050")
+        self.agora = datetime.datetime.now(datetime.timezone.utc)
+
+    def pagaveis(self, agora=None, tenant=None) -> list[str]:
+        return [str(l[0]) for l in self.correr(PAGAVEIS, tenant or self.tenant, PROVIDER, agora or self.agora)]
+
+    def test_so_a_emitida_antes_do_valid_until(self) -> None:
+        self.assertEqual(self.pagaveis(), [], "a iniciada ainda nao se paga")
+        self.facto(self.cobranca, "referencia_emitida", "sistema", "informativo")
+        (linha,) = self.correr(PAGAVEIS, self.tenant, PROVIDER, self.agora)
+        self.assertEqual((str(linha[0]), linha[1], linha[2], linha[3]), (self.cobranca, "100000050", VALOR, "emitida"))
+        validade = self.correr(POR_ID, self.cobranca)[0][4]
+        self.assertEqual(self.pagaveis(validade), [], "o limite e estrito")
+        self.facto(self.cobranca, "cobranca_expirada", "sistema", "informativo")
+        self.assertEqual(self.pagaveis(), [], "a expirada ja nao se paga")
+
+    def test_outra_loja_nao_ve_a_cobranca(self) -> None:
+        self.facto(self.cobranca, "referencia_emitida", "sistema", "informativo")
+        outro = self.criar_tenant()
+        self.contexto(self.app, outro)
+        self.assertEqual(self.pagaveis(), [])
+        self.assertEqual(self.pagaveis(tenant=outro), [])
 
 
 class TestExpiracao(ComServicoPay):

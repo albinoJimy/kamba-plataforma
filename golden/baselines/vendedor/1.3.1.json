@@ -34,12 +34,12 @@
  },
  "artefactos": {
   "aliases": "1.2.2",
-  "codigo": "00b282de3dfcef7bd0be7239818c58b755d2a07a2e80f6e0011342975fc8384f",
+  "codigo": "ff6ed1c38896f65594b9e754a45a721ccae52998a53e7697889e8904d39364fc",
   "dataset": "v1:c9ad819647b6f4b7e02fac44faf02374291eb7dfd61155d42fb9a2f8e9532d6e",
   "gate": "1.0.0",
   "grafo": "1.3.1",
   "langgraph": "1.2.17",
-  "politica_de_guardas": "1.3.0",
+  "politica_de_guardas": "1.4.0",
   "registo": "1.2.0",
   "validador": "2.0.0"
  },
@@ -680,7 +680,7 @@
   "custo_usd": 0.0,
   "custo_usd_por_conversa": 0.0,
   "latencia_nota": "o grafo com fakes e sem modelo: nao e a latencia do turno em producao",
-  "latencia_p95_s": 0.0412
+  "latencia_p95_s": 0.175
  },
  "relativo": {
   "handoff_correcto": {
