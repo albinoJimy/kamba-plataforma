@@ -6696,7 +6696,7 @@ python -m unittest test_golden                        (em services/agr/tests)
   OK (skipped=1)
 python -m unittest discover -s lint_bloco/tests -t .  (em tools/)
 python -m lint_bloco --root .. check                  (em tools/)
-  299 bloco(s), 230 emparelhado(s), 0 achado(s); o piso sobe para 115
+  299 bloco(s), 231 emparelhado(s), 0 achado(s); o piso fica em 115
 python -m lint_handoff --root .. check; dict_export --check; canon_lint check e canario
 python -m scan_secrets --root .. tree
   conforme, e limpo

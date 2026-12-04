@@ -65,9 +65,12 @@ class TestFonte(unittest.TestCase):
         self.assertEqual(servicos["gwy"].literais["KAMBA_AMBIENTE"], "staging")
 
     def test_a_entrada_que_prod_nao_lanca(self):
-        """A do `gwy` e a dos outros Node, e a do `registo-pg` a dos outros da imagem do AGR."""
+        """A dos Node so de `staging` e a dos Node de `prod`, e a do `registo-pg` a dos outros da imagem do AGR."""
         prod = fonte.entradas_de_prod(RAIZ)
-        self.assertEqual({prod["com"], prod["worker-canal-entrada"]}, {fonte.ENTRADAS["gwy"]})
+        self.assertEqual(
+            {prod["gwy"], prod["com"], prod["worker-canal-entrada"]}, {fonte.ENTRADAS["pay"], fonte.ENTRADA_DO_NODE}
+        )
+        self.assertNotIn("gwy", fonte.ENTRADAS)
         self.assertEqual({prod["idx"], prod["offboarding-dados"]}, {fonte.ENTRADAS["registo-pg"]})
 
     def test_uma_forma_nova_levanta(self):

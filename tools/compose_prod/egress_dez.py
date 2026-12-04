@@ -317,6 +317,11 @@ MARCADORES = {
     # ligacoes dele (`kamba_app` e `kamba_identity`). Mesma razao e mesmo sintoma.
     "KAMBA_PROVISIONAMENTO_APP_DB_URL": "postgresql://marcador@marcador.invalid:5432/marcador",
     "KAMBA_PROVISIONAMENTO_IDENTITY_DB_URL": "postgresql://marcador@marcador.invalid:5432/marcador",
+    # KAM-293: o `gwy` passa a receber os dois segredos da Meta, e o `agr` a senha
+    # do `kamba_agr`. Mesma razao e mesmo sintoma.
+    "KAMBA_SECRET_META_APP_SECRET": "marcador",
+    "KAMBA_SECRET_META_VERIFY_TOKEN": "marcador",
+    "KAMBA_SECRET_DB_AGR_PASSWORD": "marcador",
 }
 
 
