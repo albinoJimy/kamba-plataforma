@@ -14,12 +14,15 @@ import dataclasses
 import json
 import os
 import re
+import subprocess
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from k3s_staging import aplicar, fonte, gerar, lint
 from k3s_staging import valores as valores_mod
+
+from . import base
 
 #: O que o Job das leituras le do Secret do no: o nome da base e as senhas dos dois papeis
 #: de `base.PAPEIS`. O dono da base nao: o `db/ligacao.py` reserva-o ao `bootstrap.py`.
@@ -417,3 +420,60 @@ def ler_base(raiz: Path, cluster, configuracao, imagens_de: Path | None, passo: 
         return json.loads(saida.strip().splitlines()[-1])
     except (IndexError, json.JSONDecodeError):
         raise _Passo.Falha("o trabalho da base nao devolveu o que se esperava") from None
+
+
+# ------------------------------------------------- o pagamento simulado (KAM-297)
+
+#: O comando do pagamento simulado, **dentro** do Pod do `pay` e pelo lancador dele
+#: (`services/pay/src/sandbox.ts`). La dentro estao a chave da *sandbox* (do Secret do no), a
+#: base com o papel do servico e a saida de rede para a *sandbox*; daqui nao sai nenhuma das
+#: tres, e o `exec` nao cria Pod nem Job que a conferencia tivesse de explicar.
+NO_POD_DO_PAY = (
+    "exec", "deployment/pay", "-c", "pay", "--", "/bin/sh", "/run/kamba/lancador.sh",
+    "node", "services/pay/src/sandbox.ts",
+)
+
+#: Quanto espera o `exec`: tres pedidos a *sandbox* de 10 s cada, e a ligacao a base.
+TEMPO_DA_SANDBOX = 180
+
+
+#: O prefixo dos `outcome` do comando, e os que fecham a corrida dele.
+PREFIXO_DA_SANDBOX = "sandbox_"
+FINS_DA_SANDBOX = ("sandbox_pagar_", "sandbox_cancelamento_", "sandbox_recusado_", "sandbox_falhou")
+
+
+def _outcomes(stdout: str) -> list[str]:
+    """Os `outcome` do comando, pela ordem: as linhas do *logger* do `pay` que os levam."""
+    lidos = []
+    for linha in stdout.splitlines():
+        try:
+            objecto = json.loads(linha)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(objecto, dict) or objecto.get("svc") != "pay":
+            continue
+        outcome = objecto.get("outcome")
+        if isinstance(outcome, str) and outcome.startswith(PREFIXO_DA_SANDBOX):
+            lidos.append(outcome)
+    return lidos
+
+
+def na_sandbox(c, modo: str, *args: str) -> tuple[int, dict]:
+    """O comando da *sandbox* para a loja ficticia: a saida dele e os `outcome` que registou.
+
+    O comando corre num servico e so escreve pelo *logger* (`log_policy`, KAM-068): cada linha
+    dele leva um `outcome` de vocabulario fechado (`services/pay/src/sandbox.ts`), e o ultimo e
+    o desfecho. A saida e a do processo no Pod (o `kubectl exec` devolve-a): 0 o esperado, 1
+    nao, 2 recusado. Sem um desfecho reconhecido, e uma falha do passo, redigida.
+    """
+    try:
+        r = c.correr(*NO_POD_DO_PAY, modo, "--loja", base.TENANT, *args, tempo=TEMPO_DA_SANDBOX)
+    except subprocess.TimeoutExpired:
+        raise _Passo.Falha("o comando da sandbox passou do tempo") from None
+    lidos = _outcomes(r.stdout or "")
+    if not lidos or not lidos[-1].startswith(FINS_DA_SANDBOX) or r.returncode not in (0, 1, 2):
+        raise _Passo.Falha(
+            f"o comando da sandbox nao respondeu (kubectl saiu com {r.returncode}): "
+            + aplicar.redigir((r.stderr or "")[-800:])
+        )
+    return r.returncode, {"outcomes": lidos}
