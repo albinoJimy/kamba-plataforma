@@ -101,6 +101,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from ..catalogo import regras
 from ..catalogo.fonte import ler_asset
 from ..catalogo.montagem import FotoPorLigarError, PortasDoCatalogo, TomadaDaInvocacao
+from ..catalogo.nome_na_saida import nome_nao_sai
 from ..dono import accoes
 from .erros import NOT_FOUND, TENANT_MISMATCH, UPSTREAM_DOWN, UPSTREAM_TIMEOUT, VALIDATION_ERROR, Fact
 from .especificacoes import ErroDeBackend, Executor, Pedido, Resposta
@@ -274,6 +275,30 @@ def _facts_do_produto(linha: Ingestao, agora: datetime.datetime) -> tuple[Fact, 
     return tuple(facts)
 
 
+def _inteiro(produto: Mapping[str, Any], campo: str) -> int | None:
+    c = produto.get(campo)
+    return int(c.valor) if c is not None and isinstance(c.valor, str) and c.valor.isdigit() else None
+
+
+def _nome_nao_sai(linha: Ingestao) -> bool:
+    """Se a linha de artigo deste rascunho nao sairia: a `Oferta` ou a guarda de saida (KAM-301).
+
+    So avisa: o rascunho grava-se e publica-se como antes (decisao da
+    coordenacao de 2026-12-04, a proposta do bloco).
+    """
+    produto = _produto(linha)
+    nome, tipo = produto.get("nome"), produto.get("preco_tipo")
+    if not linha.sku or nome is None or tipo is None or not isinstance(nome.valor, str):
+        return False
+    return nome_nao_sai(
+        linha.sku,
+        nome.valor,
+        str(tipo.valor),
+        preco_minor=_inteiro(produto, "preco"),
+        stock=_inteiro(produto, "stock"),
+    )
+
+
 # ------------------------------------------------------------------ os executores
 
 
@@ -367,6 +392,7 @@ def executores(
                 raise ErroDeBackend(VALIDATION_ERROR, "botoes_esgotados")
             dados["action_id"] = action_id
             dados["melhorar_foto"] = bool(portas.enhance.disponivel(pedido.ctx.tenant_id))
+            dados["nome_nao_sai"] = _nome_nao_sai(linha)
             return Resposta(data=dados, facts=_facts_do_produto(linha, instante))
         return Resposta(data=dados)
 

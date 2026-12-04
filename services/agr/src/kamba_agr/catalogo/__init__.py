@@ -8,6 +8,7 @@ reescreve aqui; monta-se.
 | Modulo | O que tem |
 |---|---|
 | `regras.py` | a referencia `PRD-…`, as perguntas em aberto de uma ingestao, a reparticao de uma resposta por elas, o preco do dono com o eco e os botoes |
+| `nome_na_saida.py` | se a linha de artigo com o nome de um rascunho sairia: a `Oferta` e a guarda de saida (KAM-301) |
 | `montagem.py` | o `ServicoDeIngestao` sobre a ligacao da ToolLayer, as portas por ligar (fonte, descodificador, visao) e a porta da foto (`ImageEnhancePort`) com o adaptador nulo |
 | `../tls/catalogo_tools.py` | as quatro tools do §21.3 na ToolLayer |
 | `../tls/registo_com.py` | a `PortaDoRegisto` sobre a API interna do COM |
