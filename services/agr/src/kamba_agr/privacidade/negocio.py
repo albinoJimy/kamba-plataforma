@@ -551,6 +551,21 @@ def reclamar(
     return intervalos
 
 
+def moedas(texto: str) -> tuple[Intervalo, ...]:
+    """Os intervalos de `texto` que sao um valor com moeda (o `PRECO`), e so esses.
+
+    O `reclamar` funde os intervalos de todas as regras e perde a de cada um;
+    a guarda de saida precisa de saber quais sao dinheiro (KAM-295). Mesmas
+    fronteiras do `reclamar`, e indices do texto original.
+    """
+    dobrado = dobrar(texto)
+    return tuple(
+        Intervalo(achado.start(), achado.end(), "preco")
+        for achado in PRECO.finditer(dobrado)
+        if _na_fronteira(dobrado, achado.start(), achado.end())
+    )
+
+
 def reclamado(intervalos: tuple[Intervalo, ...], inicio: int, fim: int) -> bool:
     """`[inicio, fim)` toca algum intervalo de negocio?
 
