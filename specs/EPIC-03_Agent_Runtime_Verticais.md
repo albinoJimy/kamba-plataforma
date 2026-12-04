@@ -6885,7 +6885,7 @@ A guarda de entrada ganha dois padrões na tupla `INJECCAO` da `politica.py`. O 
 | # | Linha | Estado | Evidência | Credor |
 |---|---|---|---|---|
 | 1 | Critérios satisfeitos, com o comando e a saída | **parcial** | A tabela acima: seis satisfeitos; o critério 6 espera pelo registo interno | coordenação |
-| 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | `python -m scan_secrets --root .. tree` (de `tools/`): limpo, 3314 ficheiros seguidos pelo `git`. Os textos dos ensaios não têm números de telefone | — |
+| 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | `python -m scan_secrets --root .. tree` (de `tools/`): limpo, 3322 ficheiros seguidos pelo `git` na árvore integrada. Os textos dos ensaios não têm números de telefone | — |
 | 3 | Nenhum domínio, endereço, porta nem identificador de conta | **satisfeito** | O diff não traz nenhum | — |
 
 ### Handoff para Claude Code
