@@ -190,8 +190,8 @@ python db/auditoria.py breakglass --actor 'SHA256:<impressão>'  # as sessões e
 O `breakglass` (KAM-259) lista as aberturas e os fechos de acesso de excepção de uma
 chave, por ordem, com a hora, o ambiente e o *host*, e o resumo que emparelha as duas
 linhas de uma sessão. Desde o KAM-263 lista também as acções de cada sessão
-(`breakglass.action`), cada uma com o seu resumo, que se confere com o identificador da
-sessão. Lê com o `kamba_batch`, porque as linhas não têm tenant.
+(`breakglass.action`), incluindo os reinícios que o portão faz no fim de uma sessão de
+revisão, cada uma com o seu resumo, que se confere com o identificador da sessão. Lê com o `kamba_batch`, porque as linhas não têm tenant.
 
 **O verificador reimplementa a fórmula em Python**, e não chama
 `platform.audit_row_hash`. Verificar uma cadeia com a função que a escreveu

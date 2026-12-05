@@ -14,7 +14,9 @@ Quatro coisas, contra um PostgreSQL real:
   `breakglass.action` antes de correr, com o actor da sessao, e sem a linha nao
   corre; uma accao fora do perfil, um servico fora da lista e uma chave de
   revisao em `prod` recusam-se sem escrever nada. A entrada num contentor
-  corre-se de verdade contra o contentor da base do ensaio.
+  corre-se de verdade contra o contentor da base do ensaio. O fecho de uma
+  sessao de revisao reinicia cada servico em que ela entrou, com a sua linha
+  antes e sem a linha sem o reinicio (decisao do fundador de 2026-12-05).
 
 O portao confirma cada linha (e isso que o torna portao), pelo que estes
 ensaios escrevem linhas confirmadas na cadeia de plataforma. Cada classe tira
@@ -621,20 +623,54 @@ class _ComSessaoAberta(_ComCadeiaDePlataforma):
         self.addCleanup(pasta.cleanup)
         self.pasta = os.path.join(pasta.name, "sessoes")
 
-    def abrir(self, perfil: str, dentro, ambiente: str = "staging", gravar=None) -> tuple[int, "bg.Pedido"]:
-        """Abre uma sessao e chama `dentro(sessao_lida_do_estado)` a partir da shell."""
+    def abrir(self, perfil: str, dentro, ambiente: str = "staging", gravar=None,
+              fim=None, erro=None) -> tuple[int, "bg.Pedido"]:
+        """Abre uma sessao e chama `dentro(sessao_lida_do_estado)` a partir da shell.
+
+        Com `fim`, o fim da sessao e o do host (`bg.fim_do_host`), e `fim(p)`
+        devolve os argumentos dele que variam: `(listas, gravar, reiniciar)`,
+        com o `reiniciar(servico)` a fazer de `docker restart`. Sem `fim`, so
+        apaga o estado.
+        """
+        erro = erro or sys.stderr
         pedido = _pedido(self.actor(), perfil=perfil, ambiente=ambiente)
 
         def shell(_segundos: float) -> int:
             dentro(bg.ler_sessao(self.pasta, pedido.sessao))
             return 0
 
+        def retirar(p):
+            if fim is None:
+                bg.retirar_sessao(self.pasta, p.sessao)
+                return
+            listas, gravar_do_fim, reiniciar = fim(p)
+
+            def correr_da_sessao(sessao_aberta):
+                self.assertEqual(sessao_aberta, bg.sessao_do_pedido(p))
+
+                def correr(pedido_corrido, segundos):
+                    # O reinicio do fim passa pelo `Correr` da accao `reiniciar`.
+                    self.assertEqual(pedido_corrido.accao, "reiniciar")
+                    self.assertEqual(segundos, bg.SEGUNDOS_DO_REINICIO)
+                    return reiniciar(pedido_corrido.servico)
+
+                return correr
+
+            bg.fim_do_host(
+                self.pasta, listas, gravar_do_fim, correr_da_sessao,
+                terminar=lambda _s: [], antes=lambda: None, erro=erro,
+            )(p)
+
         codigo = bg.sessao(
             pedido, gravar or self.gravar(), shell,
             publicar=lambda p: bg.publicar_sessao(self.pasta, bg.sessao_do_pedido(p)),
-            retirar=lambda p: bg.retirar_sessao(self.pasta, p.sessao),
+            retirar=retirar, erro=erro,
         )
         return codigo, pedido
+
+    def anotar(self, sessao_aberta):
+        """O anotador do host, na pasta do ensaio."""
+        return bg.anotador(self.pasta, sessao_aberta)
 
     def acoes_de(self, actor: str) -> list[tuple[str, bytes]]:
         return [(linha[3], bytes(linha[7])) for linha in self.linhas_de(actor)]
@@ -666,7 +702,8 @@ class TestAsAccoesContraABase(_ComSessaoAberta):
                             corridas.append((pedido_corrido, segundos))
                             return 5
 
-                        codigo = bg.accao(sessao_aberta, pedido_de_accao, LISTAS, self.gravar(), correr)
+                        codigo = bg.accao(sessao_aberta, pedido_de_accao, LISTAS, self.gravar(), correr,
+                                          anotar=self.anotar(sessao_aberta))
                         self.assertEqual(codigo, 5)
 
                     codigo, pedido = self.abrir(perfil, dentro)
@@ -698,6 +735,7 @@ class TestAsAccoesContraABase(_ComSessaoAberta):
                         codigo = bg.accao(
                             sessao_aberta, pedido_de_accao, LISTAS, gravar_da_accao(),
                             lambda p, s: corridas.append(p) or 0,
+                            anotar=self.anotar(sessao_aberta),
                         )
                         self.assertEqual(codigo, bg.SAIDA_SEM_REGISTO)
 
@@ -923,7 +961,9 @@ class TestAsAccoesContraABase(_ComSessaoAberta):
         def retirar(_p):
             raise OSError("o estado nao saiu")
 
-        self.assertEqual(bg.sessao(pedido, self.gravar(), lambda s: 0, retirar=retirar), 0)
+        self.assertEqual(
+            bg.sessao(pedido, self.gravar(), lambda s: 0, retirar=retirar), bg.SAIDA_FIM_INCOMPLETO
+        )
         self.assertEqual(
             [a for a, _ in self.acoes_de(pedido.actor)], ["breakglass.open", "breakglass.close"]
         )
@@ -937,7 +977,7 @@ class TestAsAccoesContraABase(_ComSessaoAberta):
 
         def dentro(sessao_aberta):
             bg.accao(sessao_aberta, bg.PedidoDeAccao("contentor", "gwy"), LISTAS, self.gravar(),
-                     lambda p, s: 0)
+                     lambda p, s: 0, anotar=self.anotar(sessao_aberta))
 
         _codigo, pedido = self.abrir("revisao", dentro)
         _codigo, outro = self.abrir("revisao", dentro)
@@ -979,6 +1019,228 @@ class TestAsAccoesContraABase(_ComSessaoAberta):
                      entity, entity_id, turn_id, bytes(payload)),
             bytes(guardado),
         )
+
+
+class TestOFimDaSessaoDeRevisao(_ComSessaoAberta):
+    """O fecho de uma sessao de revisao reinicia os servicos em que ela entrou
+    (decisao do fundador de 2026-12-05), cada um com a sua linha antes."""
+
+    LISTAS = bg.Listas(operacao=("gwy", "agr"), contentor=("gwy", "agr", "idx", "postgres"))
+
+    def _entrar(self, *servicos, gravar=None):
+        """O `dentro` de uma sessao que entra em cada servico, pela ordem dada."""
+        corridas: list = []
+
+        def dentro(sessao_aberta):
+            for servico in servicos:
+                def correr(pedido_corrido, _segundos):
+                    # A anotacao ja esta no disco quando a entrada corre.
+                    corridas.append(
+                        (pedido_corrido.servico, bg.entradas_da_sessao(self.pasta, sessao_aberta.sessao))
+                    )
+                    return 0
+
+                bg.accao(sessao_aberta, bg.PedidoDeAccao("contentor", servico), self.LISTAS,
+                         gravar or self.gravar(), correr, anotar=self.anotar(sessao_aberta))
+
+        return dentro, corridas
+
+    def test_o_fecho_reinicia_cada_servico_em_que_entrou_com_a_linha_antes(self) -> None:
+        dentro, corridas = self._entrar("gwy", "agr", "gwy")
+        reiniciados: list = []
+
+        def fim(p):
+            def reiniciar(servico):
+                # Uma ligacao nova: a linha do reinicio ja esta confirmada.
+                reiniciados.append((servico, [a for a, _ in self.acoes_de(p.actor)]))
+                return 0
+            return self.LISTAS, self.gravar(), reiniciar
+
+        codigo, pedido = self.abrir("revisao", dentro, fim=fim)
+        self.assertEqual(codigo, 0)
+        self.assertEqual(
+            corridas, [("gwy", ("gwy",)), ("agr", ("agr", "gwy")), ("gwy", ("agr", "gwy"))]
+        )
+        accoes = ["breakglass.open"] + ["breakglass.action"] * 3
+        self.assertEqual(
+            reiniciados,
+            [("agr", accoes + ["breakglass.action"]), ("gwy", accoes + ["breakglass.action"] * 2)],
+        )
+        sessao_aberta = bg.sessao_do_pedido(pedido)
+
+        def linha(accao_, servico):
+            return ("breakglass.action",
+                    bg.resumo_da_accao(sessao_aberta, bg.PedidoDeAccao(accao_, servico)))
+
+        self.assertEqual(
+            self.acoes_de(pedido.actor),
+            [
+                ("breakglass.open", bg.resumo(pedido)),
+                linha("contentor", "gwy"), linha("contentor", "agr"), linha("contentor", "gwy"),
+                linha("reiniciar", "agr"), linha("reiniciar", "gwy"),
+                ("breakglass.close", bg.resumo(pedido)),
+            ],
+        )
+        for linha_ in self.linhas_de(pedido.actor):
+            self.assertEqual(linha_[2], pedido.actor)
+        self.assertEqual(bg.entradas_da_sessao(self.pasta, pedido.sessao), ())
+
+    def test_sem_a_linha_esse_reinicio_nao_corre_e_os_outros_seguem(self) -> None:
+        """A porta recusa o papel so na primeira linha do fecho: esse servico nao
+        reinicia, o seguinte reinicia com a sua, e o fecho escreve-se."""
+        admin = ligacao.ligar("admin")
+        self.addCleanup(admin.close)
+        c = admin.cursor()
+        porta = "platform.breakglass_registar(text, text, text, bytea)"
+        verdadeiro = self.gravar()
+        chamadas: list = []
+
+        def gravar_do_fim(*argumentos):
+            chamadas.append(argumentos[0])
+            if len(chamadas) > 1:
+                return verdadeiro(*argumentos)
+            c.execute(f"REVOKE EXECUTE ON FUNCTION {porta} FROM kamba_breakglass")
+            admin.commit()
+            try:
+                verdadeiro(*argumentos)
+            finally:
+                c.execute(f"GRANT EXECUTE ON FUNCTION {porta} TO kamba_breakglass")
+                admin.commit()
+
+        dentro, _corridas = self._entrar("gwy", "agr")
+        reiniciados: list = []
+        codigo, pedido = self.abrir(
+            "revisao", dentro,
+            fim=lambda p: (self.LISTAS, gravar_do_fim, lambda s: reiniciados.append(s) or 0),
+        )
+        self.assertEqual(codigo, bg.SAIDA_FIM_INCOMPLETO)
+        self.assertEqual(reiniciados, ["gwy"], "o agr reiniciou sem a sua linha")
+        sessao_aberta = bg.sessao_do_pedido(pedido)
+        self.assertEqual(
+            self.acoes_de(pedido.actor)[-2:],
+            [
+                ("breakglass.action",
+                 bg.resumo_da_accao(sessao_aberta, bg.PedidoDeAccao("reiniciar", "gwy"))),
+                ("breakglass.close", bg.resumo(pedido)),
+            ],
+        )
+        self.assertEqual(len(self.acoes_de(pedido.actor)), 5)
+
+    def test_pelo_psql_do_contentor_a_linha_do_reinicio_esta_antes(self) -> None:
+        """O transporte do host, no fecho."""
+        dentro, _corridas = self._entrar("gwy", gravar=self.gravar_pelo_psql())
+        vistas: list = []
+
+        def fim(p):
+            return self.LISTAS, self.gravar_pelo_psql(), lambda s: vistas.append(
+                [a for a, _ in self.acoes_de(p.actor)]) or 0
+
+        codigo, _pedido = self.abrir("revisao", dentro, gravar=self.gravar_pelo_psql(), fim=fim)
+        self.assertEqual(codigo, 0)
+        self.assertEqual(vistas, [["breakglass.open", "breakglass.action", "breakglass.action"]])
+
+    def test_com_o_terminal_fechado_e_um_sinal_o_fecho_vai_ate_ao_fim(self) -> None:
+        """Quem pediu fechou o terminal a meio do fecho: cada aviso levanta, um
+        reinicio leva um sinal e outro falha. Os tres sao tentados, cada um com a
+        sua linha antes, o fecho escreve-se e a saida diz que o fim ficou por
+        completar."""
+        class Terminal:
+            """Fecha-se quando a shell acaba: dai em diante, cada escrita levanta."""
+            fechado = False
+
+            def write(self, texto):
+                if self.fechado:
+                    raise OSError(5, "Input/output error")
+                return len(texto)
+
+            def flush(self):
+                if self.fechado:
+                    raise OSError(5, "Input/output error")
+
+        def reiniciar(servico):
+            reiniciados.append(servico)
+            if servico == "agr":
+                raise bg._Sinal(1)
+            return 1 if servico == "gwy" else 0
+
+        reiniciados: list = []
+        terminal = Terminal()
+        entrar, _corridas = self._entrar("gwy", "agr", "idx")
+
+        def dentro(sessao_aberta):
+            entrar(sessao_aberta)
+            terminal.fechado = True
+
+        codigo, pedido = self.abrir(
+            "revisao", dentro, erro=terminal,
+            fim=lambda p: (self.LISTAS, self.gravar(), reiniciar),
+        )
+        self.assertEqual(codigo, bg.SAIDA_FIM_INCOMPLETO)
+        self.assertEqual(reiniciados, ["agr", "gwy", "idx"])
+        self.assertEqual(
+            [a for a, _ in self.acoes_de(pedido.actor)],
+            ["breakglass.open"] + ["breakglass.action"] * 6 + ["breakglass.close"],
+        )
+        self.assertEqual(bg.entradas_da_sessao(self.pasta, pedido.sessao), ())
+
+    def test_uma_entrada_sem_linha_ainda_reinicia_no_fecho(self) -> None:
+        """A anotacao vem antes da linha da entrada: a entrada que nao se
+        escreveu nao corre, e o fecho reinicia o servico na mesma, com a sua."""
+        def recusado(*_argumentos):
+            raise ConnectionError("a base caiu")
+
+        dentro, corridas = self._entrar("gwy", gravar=recusado)
+        reiniciados: list = []
+        codigo, pedido = self.abrir(
+            "revisao", dentro,
+            fim=lambda p: (self.LISTAS, self.gravar(), lambda s: reiniciados.append(s) or 0),
+        )
+        self.assertEqual(codigo, 0)
+        self.assertEqual(corridas, [])
+        self.assertEqual(reiniciados, ["gwy"])
+        self.assertEqual(
+            [a for a, _ in self.acoes_de(pedido.actor)],
+            ["breakglass.open", "breakglass.action", "breakglass.close"],
+        )
+
+    def test_uma_sessao_de_operacao_nao_reinicia_nada(self) -> None:
+        def dentro(sessao_aberta):
+            bg.accao(sessao_aberta, bg.PedidoDeAccao("logs", "gwy"), self.LISTAS, self.gravar(),
+                     lambda p, s: 0, anotar=self.anotar(sessao_aberta))
+
+        reiniciados: list = []
+        _codigo, pedido = self.abrir(
+            "operacao", dentro,
+            fim=lambda p: (self.LISTAS, self.gravar(), lambda s: reiniciados.append(s) or 0),
+        )
+        self.assertEqual(reiniciados, [])
+        self.assertEqual(
+            [a for a, _ in self.acoes_de(pedido.actor)],
+            ["breakglass.open", "breakglass.action", "breakglass.close"],
+        )
+
+    def test_sem_a_anotacao_nao_se_entra(self) -> None:
+        def falha(_servico):
+            raise OSError("disco cheio")
+
+        for nome, anotar in (("sem-anotador", None), ("anotacao-falha", falha)):
+            with self.subTest(nome):
+                corridas: list = []
+
+                def dentro(sessao_aberta):
+                    self.assertEqual(
+                        bg.accao(sessao_aberta, bg.PedidoDeAccao("contentor", "gwy"), self.LISTAS,
+                                 self.gravar(), lambda p, s: corridas.append(p) or 0,
+                                 anotar=anotar),
+                        bg.SAIDA_SEM_REGISTO,
+                    )
+
+                _codigo, pedido = self.abrir("revisao", dentro)
+                self.assertEqual(corridas, [])
+                self.assertEqual(
+                    [a for a, _ in self.acoes_de(pedido.actor)],
+                    ["breakglass.open", "breakglass.close"],
+                )
 
 
 class TestAEntradaNumContentor(unittest.TestCase):
@@ -1228,6 +1490,92 @@ class TestAsPecasDasAccoes(unittest.TestCase):
             bg.Listas(operacao=("gwy", "agr"), contentor=()),
         )
         self.assertEqual(bg.listas_da_configuracao({}), bg.Listas())
+
+    def test_o_fim_reinicia_so_o_que_esta_na_lista_e_mesmo_depois_do_prazo(self) -> None:
+        with tempfile.TemporaryDirectory() as raiz:
+            pasta = os.path.join(raiz, "sessoes")
+            sessao_aberta = bg.sessao_do_pedido(_pedido("SHA256:x", perfil="revisao"))
+            sessao_aberta = dataclasses_replace(
+                sessao_aberta, prazo=datetime.now(timezone.utc) - timedelta(minutes=1)
+            )
+            bg.publicar_sessao(pasta, sessao_aberta)
+            for servico in ("gwy", "postgres", "fora", "gwy"):
+                bg.anotar_entrada(pasta, sessao_aberta.sessao, servico)
+            with self.assertRaises(bg.PedidoInvalido):
+                bg.anotar_entrada(pasta, sessao_aberta.sessao, "../x")
+            self.assertEqual(
+                bg.entradas_da_sessao(pasta, sessao_aberta.sessao), ("fora", "gwy", "postgres")
+            )
+            with open(os.path.join(pasta, f"{sessao_aberta.sessao}.entradas"), encoding="utf-8") as f:
+                self.assertEqual(f.read().splitlines(), ["gwy", "postgres", "fora"],
+                                 "uma linha por servico")
+            linhas: list = []
+            reiniciados: list = []
+            with self.assertRaises(bg.FimIncompleto) as falhou:
+                bg.fim_da_sessao(
+                    sessao_aberta, pasta, bg.Listas(contentor=("gwy", "postgres")),
+                    lambda *a: linhas.append(a), lambda s: reiniciados.append(s) or 0,
+                    terminar=lambda _s: [],
+                )
+            self.assertEqual(str(falhou.exception), "fora, postgres")
+            self.assertEqual(reiniciados, ["gwy"])
+            self.assertEqual(
+                linhas,
+                [("breakglass.action", "SHA256:x", sessao_aberta.entidade,
+                  bg.resumo_da_accao(sessao_aberta, bg.PedidoDeAccao("reiniciar", "gwy")))],
+            )
+            self.assertEqual(os.listdir(pasta), [])
+
+    def test_o_fim_reinicia_mesmo_que_o_terminar_falhe_e_o_estado_sai(self) -> None:
+        with tempfile.TemporaryDirectory() as raiz:
+            pasta = os.path.join(raiz, "sessoes")
+            sessao_aberta = bg.sessao_do_pedido(_pedido("SHA256:x", perfil="revisao"))
+            bg.publicar_sessao(pasta, sessao_aberta)
+            bg.anotar_entrada(pasta, sessao_aberta.sessao, "gwy")
+            reiniciados: list = []
+
+            def terminar(_s):
+                raise OSError("/proc ilegivel")
+
+            with self.assertRaises(OSError):
+                bg.fim_da_sessao(
+                    sessao_aberta, pasta, bg.Listas(contentor=("gwy",)), lambda *a: None,
+                    lambda s: reiniciados.append(s) or 0, terminar=terminar,
+                )
+            self.assertEqual(reiniciados, ["gwy"])
+            self.assertEqual(os.listdir(pasta), [])
+
+    def test_entradas_acima_do_tecto_recusam_e_nao_se_cortam(self) -> None:
+        with tempfile.TemporaryDirectory() as raiz:
+            identificador = uuid.uuid4().hex
+            with open(os.path.join(raiz, f"{identificador}.entradas"), "w", encoding="utf-8") as f:
+                f.write("gwy\n" * (bg.LEITURA_MAXIMA // 4) + "idx\n")
+            with self.assertRaises(bg.PedidoInvalido):
+                bg.entradas_da_sessao(raiz, identificador)
+
+    def test_o_fim_do_host_cala_os_sinais_antes_de_tudo(self) -> None:
+        with tempfile.TemporaryDirectory() as raiz:
+            ordem: list = []
+            pedido = _pedido("SHA256:x", perfil="revisao")
+            bg.fim_do_host(
+                raiz, bg.Listas(), lambda *a: None, lambda s: (lambda p, seg: 0),
+                terminar=lambda _s: ordem.append("terminar"), antes=lambda: ordem.append("antes"),
+            )(pedido)
+            self.assertEqual(ordem, ["antes", "terminar"])
+
+    def test_um_reinicio_que_falha_conta_como_por_fazer(self) -> None:
+        sessao_aberta = bg.sessao_do_pedido(_pedido("SHA256:x", perfil="revisao"))
+
+        def rebenta(_s):
+            raise subprocess.TimeoutExpired("docker", 1)
+
+        for nome, reiniciar in (("codigo", lambda s: 1), ("excepcao", rebenta)):
+            with self.subTest(nome):
+                self.assertEqual(
+                    bg.reiniciar_no_fecho(sessao_aberta, ("gwy",), bg.Listas(contentor=("gwy",)),
+                                          lambda *a: None, reiniciar),
+                    ["gwy"],
+                )
 
 
 class TestOModuloDoHost(unittest.TestCase):

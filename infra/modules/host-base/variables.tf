@@ -144,8 +144,8 @@ variable "servicos_de_operacao" {
     Os servicos do compose cujos registos o perfil de operacao le e que ele
     reinicia (KAM-263). Lista fechada: a accao recusa qualquer outro.
 
-    *Proposta*, a fechar com o Responsavel de Seguranca, como o bloco do
-    KAM-263 pede: os servicos da propria KAMBA. Ficam de fora os de terceiros
+    Decisao do fundador de 2026-12-05 (bloco do KAM-263): os servicos da
+    propria KAMBA. Ficam de fora os de terceiros
     (proxies, fila, painel de conversas, proxy de LLM, metricas), cujos
     registos o lint dos logs nao cobre e pedem a verificacao da area 12, e a
     base.
@@ -182,8 +182,9 @@ variable "servicos_de_contentor" {
     regra 5, e o A3 do pacote do revisor): a validacao recusa-a, e o portao
     tambem.
 
-    *Proposta*, a fechar com o Responsavel de Seguranca: os quatro servicos de
-    aplicacao que o ensaio E6 do revisor exercita.
+    Decisao do fundador de 2026-12-05 (bloco do KAM-263): os quatro servicos
+    de aplicacao que o ensaio E6 do revisor exercita. No fim de uma sessao de
+    revisao, o portao reinicia cada um em que ela entrou.
   EOT
   type    = list(string)
   default = ["gwy", "agr", "com", "idx"]

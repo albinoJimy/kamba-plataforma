@@ -22,19 +22,23 @@ tres papeis:
                    tempo limite no prazo;
                 4. quando a *shell* fecha — por saida, por prazo ou por sinal —
                    para o *scope* (e com ele tudo o que a sessao lancou),
-                   termina o que a sessao deixou dentro de um contentor, apaga
-                   o estado e escreve `breakglass.close`.
+                   termina o que a sessao deixou dentro de um contentor,
+                   reinicia cada servico em que ela entrou (com a sua linha
+                   `breakglass.action` antes, e sem a linha nao reinicia),
+                   apaga o estado e escreve `breakglass.close`.
     accao     como root, chamado de dentro da *shell* da sessao (KAM-263):
                 1. descobre a sessao pelo *scope* em que o proprio processo
                    corre, e le o estado que o passo 3 guardou: o actor e o
                    perfil vem dali, e nunca do pedido da accao;
                 2. recusa a accao fora do perfil, o servico fora da lista
                    fechada e a sessao fora do prazo, sem escrever nada;
-                3. escreve `breakglass.action` no `audit_log`, com a accao, o
+                3. na entrada num contentor, anota o servico no estado da
+                   sessao, para que o fim da sessao o reinicie;
+                4. escreve `breakglass.action` no `audit_log`, com a accao, o
                    servico e o identificador da sessao no resumo;
-                4. **so depois** corre a accao.
+                5. **so depois** corre a accao.
 
-Se a escrita falhar (passo 2 da sessao, passo 3 da accao), sai com 69 e **sem**
+Se a escrita falhar (passo 2 da sessao, passos 3 e 4 da accao), sai com 69 e **sem**
 a *shell* ou a accao: e a falha fechada que os blocos do KAM-259 e do KAM-263
 pedem. O fecho corre num `finally`, num processo de root fora do *scope*.
 
@@ -47,6 +51,8 @@ O `-I` da primeira linha e parte do portao: o Python isolado nao le o
                um servico. Em `staging` e em `prod`.
     revisao    a entrada num contentor, como o utilizador sem privilegios do
                servico. So em `staging`: e o acesso A5 do revisor do KAM-074.
+               No fim da sessao, o portao reinicia os servicos em que ela
+               entrou (decisao do fundador de 2026-12-05).
 
 Cada chave da lista declara o seu perfil; uma chave sem perfil valido nao abre
 sessao, e uma chave de revisao em `prod` tambem nao.
@@ -182,6 +188,9 @@ LEITURA_MAXIMA = 64 * 1024
 SAIDA_PEDIDO_INVALIDO = 64
 SAIDA_SEM_REGISTO = 69
 SAIDA_FECHO_SEM_REGISTO = 70
+#: O fecho escreveu-se, mas o fim da sessao ficou por completar (um servico
+#: em que ela entrou ficou por reiniciar, por exemplo).
+SAIDA_FIM_INCOMPLETO = 71
 
 #: O `SIGKILL` nao existe em todas as plataformas onde os ensaios correm.
 SINAL_DE_MORTE = getattr(signal, "SIGKILL", 9)
@@ -473,11 +482,48 @@ def ler_sessao(pasta: str, identificador: str) -> Sessao:
         raise PedidoInvalido("nao ha sessao aberta com este identificador") from erro
 
 
-def retirar_sessao(pasta: str, identificador: str) -> None:
+def _caminho_das_entradas(pasta: str, identificador: str) -> str:
+    return _caminho_do_estado(pasta, identificador)[: -len(".json")] + ".entradas"
+
+
+def anotar_entrada(pasta: str, identificador: str, servico: str) -> None:
+    """Anota, so de root, o servico em que a sessao vai entrar: e por aqui que
+    o fim da sessao sabe que servicos reiniciar. Escreve antes da entrada, e
+    so volta com a linha no disco. Uma linha por servico: o ficheiro nunca
+    passa do tamanho da lista da entrada."""
+    if not _SERVICO.match(servico or ""):
+        raise PedidoInvalido("o servico tem de ser um nome da lista")
+    if servico in entradas_da_sessao(pasta, identificador):
+        return
+    descritor = os.open(
+        _caminho_das_entradas(pasta, identificador),
+        os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600,
+    )
+    with os.fdopen(descritor, "a", encoding="utf-8") as ficheiro:
+        ficheiro.write(f"{servico}\n")
+        ficheiro.flush()
+        os.fsync(ficheiro.fileno())
+
+
+def entradas_da_sessao(pasta: str, identificador: str) -> tuple[str, ...]:
+    """Os servicos em que a sessao entrou, sem repeticoes e por ordem."""
     try:
-        os.unlink(_caminho_do_estado(pasta, identificador))
+        with open(_caminho_das_entradas(pasta, identificador), encoding="utf-8") as ficheiro:
+            texto = ficheiro.read(LEITURA_MAXIMA + 1)
     except FileNotFoundError:
-        pass
+        return ()
+    if len(texto) > LEITURA_MAXIMA:
+        raise PedidoInvalido("as entradas da sessao passam o tecto")
+    return tuple(sorted({linha.strip() for linha in texto.splitlines() if linha.strip()}))
+
+
+def retirar_sessao(pasta: str, identificador: str) -> None:
+    for caminho in (_caminho_do_estado(pasta, identificador),
+                    _caminho_das_entradas(pasta, identificador)):
+        try:
+            os.unlink(caminho)
+        except FileNotFoundError:
+            pass
 
 
 def _caminhos_do_systemd(texto: str) -> list[str]:
@@ -530,6 +576,15 @@ def de_um_login(texto: str) -> None:
 
 
 # --- A sessao -----------------------------------------------------------------
+
+
+def _avisar(texto: str, erro) -> None:
+    """Um aviso que nunca rebenta: no fecho, o terminal de quem pediu pode ja
+    ter fechado, e um `print` para ele levanta. O fecho nao pode parar por isso."""
+    try:
+        print(texto, file=erro, flush=True)
+    except (OSError, ValueError):
+        pass
 
 
 class _Sinal(Exception):
@@ -594,17 +649,15 @@ def sessao(
         try:
             retirar(pedido)
         except Exception as falha:  # noqa: BLE001
-            print(
-                f"break-glass: o fim da sessao nao se completou ({type(falha).__name__})",
-                file=erro,
+            _avisar(
+                f"break-glass: o fim da sessao nao se completou ({type(falha).__name__}: {falha})",
+                erro,
             )
+            codigo = SAIDA_FIM_INCOMPLETO
         try:
             gravar(ACCAO_FECHAR, pedido.actor, pedido.entidade, payload)
         except Exception as falha:  # noqa: BLE001
-            print(
-                f"break-glass: a escrita do fecho falhou ({type(falha).__name__})",
-                file=erro,
-            )
+            _avisar(f"break-glass: a escrita do fecho falhou ({type(falha).__name__})", erro)
             codigo = SAIDA_FECHO_SEM_REGISTO
     return codigo
 
@@ -646,6 +699,7 @@ def accao(
     correr: Correr,
     agora: Callable[[], datetime] = agora_utc,
     erro=sys.stderr,
+    anotar: Callable[[str], None] | None = None,
 ) -> int:
     """Uma accao de uma sessao aberta. Devolve o codigo de saida.
 
@@ -653,6 +707,9 @@ def accao(
     voltar sem erro antes de o `correr` ser chamado. O actor e o `entity_id`
     da linha sao os da sessao aberta; do pedido so vem a accao e o servico,
     ambos de listas fechadas.
+
+    A entrada num contentor anota primeiro o servico (`anotar`), para que o
+    fim da sessao o reinicie. Sem anotador, ou se a anotacao falhar, nao entra.
     """
     momento = agora()
     try:
@@ -660,6 +717,18 @@ def accao(
     except PedidoInvalido as motivo:
         print(f"break-glass: accao recusada: {motivo}", file=erro)
         return SAIDA_PEDIDO_INVALIDO
+    if pedido.accao == "contentor":
+        try:
+            if anotar is None:
+                raise PedidoInvalido("sem onde anotar a entrada")
+            anotar(pedido.servico)
+        except Exception as falha:  # noqa: BLE001 - qualquer falha fecha a porta
+            print(
+                f"break-glass: accao recusada: a anotacao da entrada falhou "
+                f"({type(falha).__name__}); sem ela nao se entra",
+                file=erro,
+            )
+            return SAIDA_SEM_REGISTO
     try:
         gravar(
             ACCAO_DA_SESSAO, sessao_aberta.actor, sessao_aberta.entidade,
@@ -674,6 +743,132 @@ def accao(
         return SAIDA_SEM_REGISTO
     restante = (sessao_aberta.prazo - agora()).total_seconds()
     return correr(pedido, max(restante, 0.0))
+
+
+class FimIncompleto(Exception):
+    """O fim da sessao nao reiniciou todos os servicos em que ela entrou."""
+
+
+def reiniciar_no_fecho(
+    sessao_aberta: Sessao,
+    servicos: tuple[str, ...],
+    listas: Listas,
+    gravar: Gravar,
+    reiniciar: Callable[[str], int],
+    erro=sys.stderr,
+) -> list[str]:
+    """Reinicia cada servico em que a sessao entrou (decisao do fundador de
+    2026-12-05). Devolve os que ficaram por reiniciar.
+
+    Cada reinicio e uma linha `breakglass.action` com a accao `reiniciar`, o
+    actor e a sessao da sessao que fecha, escrita **antes** do reinicio; sem
+    a linha, esse servico nao reinicia (falha fechada) e os outros seguem. Nao
+    confere o prazo: o fecho por prazo tambem reinicia. So reinicia o que esta
+    na lista da entrada, e nunca a base.
+    """
+    falhados: list[str] = []
+    for servico in sorted(set(servicos)):
+        if (
+            not _SERVICO.match(servico)
+            or servico in SERVICOS_SEM_ENTRADA
+            or servico not in listas.contentor
+        ):
+            _avisar(f"break-glass: o servico {servico!r} nao esta na lista da entrada", erro)
+            falhados.append(servico)
+            continue
+        try:
+            gravar(
+                ACCAO_DA_SESSAO, sessao_aberta.actor, sessao_aberta.entidade,
+                resumo_da_accao(sessao_aberta, PedidoDeAccao("reiniciar", servico)),
+            )
+        except Exception as falha:  # noqa: BLE001 - qualquer falha fecha a porta
+            _avisar(
+                f"break-glass: o reinicio de {servico} recusou-se: a escrita no audit_log "
+                f"falhou ({type(falha).__name__})",
+                erro,
+            )
+            falhados.append(servico)
+            continue
+        try:
+            codigo = reiniciar(servico)
+        except Exception as falha:  # noqa: BLE001
+            _avisar(f"break-glass: o reinicio de {servico} falhou ({type(falha).__name__})", erro)
+            codigo = 1
+        if codigo != 0:
+            falhados.append(servico)
+    return falhados
+
+
+def fim_da_sessao(
+    sessao_aberta: Sessao,
+    pasta: str,
+    listas: Listas,
+    gravar: Gravar,
+    reiniciar: Callable[[str], int],
+    terminar: Callable[[str], object] | None = None,
+    erro=sys.stderr,
+) -> None:
+    """O fim de uma sessao, antes da linha de fecho: termina o que ela deixou
+    dentro de contentores, reinicia os servicos em que entrou e apaga o
+    estado. O reinicio corre mesmo que o `terminar` falhe, e o estado sai
+    mesmo que o reinicio falhe. Levanta `FimIncompleto` se algum servico
+    ficou por reiniciar."""
+    falhados: list[str] = []
+    try:
+        try:
+            (terminar or terminar_na_sessao)(sessao_aberta.sessao)
+        finally:
+            falhados = reiniciar_no_fecho(
+                sessao_aberta, entradas_da_sessao(pasta, sessao_aberta.sessao), listas,
+                gravar, reiniciar, erro,
+            )
+    finally:
+        retirar_sessao(pasta, sessao_aberta.sessao)
+    if falhados:
+        raise FimIncompleto(", ".join(falhados))
+
+
+#: Quanto pode durar o reinicio de um servico no fim da sessao.
+SEGUNDOS_DO_REINICIO = 300.0
+
+
+def _ignorar_sinais() -> None:  # pragma: no cover - exercitado num host
+    for nome in ("SIGHUP", "SIGTERM", "SIGINT"):
+        numero = getattr(signal, nome, None)
+        if numero is not None:
+            signal.signal(numero, signal.SIG_IGN)
+
+
+def fim_do_host(
+    pasta: str,
+    listas: Listas,
+    gravar: Gravar,
+    correr_da_sessao: Callable[[Sessao], Correr],
+    terminar: Callable[[str], object] | None = None,
+    antes: Callable[[], None] = _ignorar_sinais,
+    erro=None,
+) -> Callable[[Pedido], None]:
+    """O `retirar` do host: o `fim_da_sessao`, com o reinicio de cada servico
+    pelo mesmo `Correr` da accao `reiniciar`. Antes de tudo, ignora os sinais
+    que o fecho do terminal ou um `kill` mandam: o fim e a linha de fecho
+    correm ate ao fim."""
+
+    def retirar(pedido: Pedido) -> None:
+        antes()
+        sessao_aberta = sessao_do_pedido(pedido)
+        correr = correr_da_sessao(sessao_aberta)
+        fim_da_sessao(
+            sessao_aberta, pasta, listas, gravar,
+            lambda servico: correr(PedidoDeAccao("reiniciar", servico), SEGUNDOS_DO_REINICIO),
+            terminar=terminar, erro=erro or sys.stderr,
+        )
+
+    return retirar
+
+
+def anotador(pasta: str, sessao_aberta: Sessao) -> Callable[[str], None]:
+    """O `anotar` da accao no host: no estado da sessao que a chamou."""
+    return lambda servico: anotar_entrada(pasta, sessao_aberta.sessao, servico)
 
 
 def listas_da_configuracao(config: dict[str, str]) -> Listas:
@@ -1013,15 +1208,15 @@ def _principal_da_sessao() -> int:  # pragma: no cover - host
     def publicar(p: Pedido) -> None:
         publicar_sessao(ESTADO_DAS_SESSOES, sessao_do_pedido(p))
 
-    def retirar(p: Pedido) -> None:
-        try:
-            terminar_na_sessao(p.sessao)
-        finally:
-            retirar_sessao(ESTADO_DAS_SESSOES, p.sessao)
+    gravar = _gravar_do_host(config)
+    retirar = fim_do_host(
+        ESTADO_DAS_SESSOES, listas_da_configuracao(config), gravar,
+        lambda sessao_aberta: _correr_no_docker(config, sessao_aberta),
+    )
 
     terminal = os.environ.get("TERM", "dumb")
     return sessao(
-        pedido, _gravar_do_host(config), _abridor_de_shell(identificador, terminal),
+        pedido, gravar, _abridor_de_shell(identificador, terminal),
         publicar=publicar, retirar=retirar,
     )
 
@@ -1051,6 +1246,7 @@ def _principal_da_accao(argumentos: list[str]) -> int:  # pragma: no cover - hos
         return accao(
             sessao_aberta, pedido, listas_da_configuracao(config), _gravar_do_host(config),
             _correr_no_docker(config, sessao_aberta),
+            anotar=anotador(ESTADO_DAS_SESSOES, sessao_aberta),
         )
     except _Sinal:
         terminar_na_sessao(sessao_aberta.sessao)

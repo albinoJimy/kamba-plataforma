@@ -89,12 +89,14 @@ privilégios:
 - cada acção corre por um comando fixo do portão, um dos que o `sudoers` da
   conta enumera, sem argumentos variáveis, e sobre um serviço de uma lista
   fechada do [`modules/host-base/`](modules/host-base/) (`servicos_de_operacao`
-  e `servicos_de_contentor`, *propostas* a fechar com o Responsável de
-  Segurança). A lista da entrada num contentor nunca inclui a base, e em `prod`
-  é vazia;
+  e `servicos_de_contentor`, fixadas pela decisão do fundador de 2026-12-05).
+  A lista da entrada num contentor nunca inclui a base, e em `prod` é vazia;
 - o portão escreve `breakglass.action` no `audit_log` **antes** de a acção
   correr, com o actor da sessão aberta e o resumo da sessão, da acção e do
   serviço; sem a linha, a acção não corre;
+- quando uma sessão de revisão fecha, o portão reinicia cada serviço em que
+  ela entrou, e cada reinício tem a sua linha `breakglass.action` antes; sem a
+  linha, esse serviço não reinicia (decisão do fundador de 2026-12-05);
 - uma chave de revisão na lista de `prod` recusa-se duas vezes: a validação do
   módulo não a renderiza, e o portão não lhe abre sessão. Uma chave sem perfil
   válido também não abre sessão.
@@ -298,4 +300,4 @@ verificadas pelo `env_lint` como as outras.
 | 1.2 | Dezembro de 2026 | KAM-270: o §5.1 ganha a excepção de quem testa a compra no ambiente de validação, autorizada pelo fundador a 2026-12-01 (`../docs/adr/ADR-L013-ambiente-de-validacao.md` §4.1). As sete linhas e os *tokens* não mudam, e o `dados.classe` de `staging` continua `synthetic`. | Equipa KAMBÁ |
 | 1.3 | Dezembro de 2026 | KAM-274: §5.2 nova, o destino do LLM em `staging` (linha (h) do ADR-L013): as duas variáveis, a linha da loja e o comando. As sete linhas e os *tokens* não mudam | Equipa KAMBÁ |
 | 1.4 | Dezembro de 2026 | KAM-275: §5.2, as duas variáveis ligam-se no *compose* de `staging`, com o fornecedor dos *aliases* de `staging`; o fornecedor, o modelo, o tecto e os dois booleanos que o fundador decidiu. As sete linhas e os *tokens* não mudam | Equipa KAMBÁ |
-| 1.5 | Dezembro de 2026 | KAM-263: o §2.0 ganha os perfis do acesso de excepção (operação e revisão), as listas fechadas de serviços e a linha `breakglass.action` por acção. As sete linhas e os *tokens* não mudam, e o `acesso.modo` dos dois ambientes também não. | Equipa KAMBÁ |
+| 1.5 | Dezembro de 2026 | KAM-263: o §2.0 ganha os perfis do acesso de excepção (operação e revisão), as listas fechadas de serviços (decisão do fundador de 2026-12-05), a linha `breakglass.action` por acção e o reinício, no fecho de uma sessão de revisão, dos serviços em que ela entrou. As sete linhas e os *tokens* não mudam, e o `acesso.modo` dos dois ambientes também não. | Equipa KAMBÁ |
