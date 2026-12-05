@@ -473,8 +473,9 @@ class TestCanarios(unittest.TestCase):
         o `verificar` que o `main` chama e um espiao que exige a raiz do
         repositorio e devolve o resultado **real** da varredura dela. O que este
         ensaio prova a mais do que o `test_o_repositorio_passa_o_gate_3` — o
-        `main` ler o `--root`, chegar ao `verificar` e sair 0 com zero achados —
-        continua exercido.
+        `main` chegar ao `verificar` com a raiz do repositorio e sair 0 com zero
+        achados — continua exercido. Nao distingue um `main` que ignorasse o
+        `--root`: a raiz por omissao e esta mesma, como no ensaio de antes.
         """
         raizes: list[Path] = []
 

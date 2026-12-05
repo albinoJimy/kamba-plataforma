@@ -454,13 +454,15 @@ class TestCLI(ComArvore):
 
 class TestCLISobreORepositorio(unittest.TestCase):
     def test_canario_pela_cli(self) -> None:
-        """A CLI chega ao canario com a raiz que recebeu, e imprime o veredicto dele.
+        """A CLI chega ao canario com a raiz do repositorio, e imprime o veredicto dele.
 
         O canario em si corre uma vez por modulo (`_canario_do_repositorio`): o
         `correr` que a CLI chama e substituido por um espiao que regista a raiz e
         as mutacoes com que foi chamado e devolve o resultado **real** do canario
         sobre essa raiz. Uma CLI que deixasse de chamar o canario, ou o chamasse
-        sobre outra arvore ou com outra lista, fica vermelha aqui.
+        sobre uma arvore derivada da do `--root` ou com outra lista, fica vermelha
+        aqui. **Nao distingue** uma CLI que ignorasse o `--root`: a raiz por
+        omissao e esta mesma — como nao distinguia o ensaio de antes.
         """
         chamadas: list[tuple[Path, tuple[Mutacao, ...]]] = []
 

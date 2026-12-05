@@ -828,11 +828,11 @@ o mais rápido:
 | 36 | `subprocessadores` | 27 | 0,1 |
 | 37 | `gate_piloto` | 51 | 0,1 |
 | 38 | `lint_handoff` | 54 | 0,0 |
-| | **38 suites** | **3 999** | **1 565** |
+| | **38 suites** | **3 999** | **1 566** |
 
 **As quatro suites marcadas estavam vermelhas por causas alheias ao tempo**, e o
 tempo delas vale na mesma: o `lint_refs` e o `lint_backlog` pelo
-KAM-304 ainda por fundir (o buraco na numeração), o `lint_bloco` pelo piso que
+número que o PR do KAM-252 reclama e ainda não fundiu (o buraco na numeração), o `lint_bloco` pelo piso que
 a `main` só subiu depois (#340), o `lint_arch`
 por a própria medição ser um consumidor novo da acção `preparar`, que o
 `test_ci_preparar.py` fixa. **E entre corridas a mesma suite varia quase para o dobro**

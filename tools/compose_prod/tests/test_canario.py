@@ -95,12 +95,14 @@ class TestCanario(unittest.TestCase):
                 )
 
     def test_a_cli_do_canario_sai_zero(self) -> None:
-        """A CLI chega ao canario com a raiz que recebeu, e sai pelo veredicto dele.
+        """A CLI chega ao canario com a raiz do repositorio, e sai pelo veredicto dele.
 
         O `canario.correr` que a CLI chama e um espiao que regista a raiz e
         devolve o resultado **real** do canario sobre ela (uma corrida por
         modulo, KAM-306). Uma CLI que deixasse de o chamar, ou o chamasse sobre
-        outra arvore, fica vermelha aqui.
+        uma arvore derivada da do `--root`, fica vermelha aqui. **Nao distingue**
+        uma CLI que ignorasse o `--root`: a raiz por omissao e esta mesma — como
+        nao distinguia o ensaio de antes.
         """
         raizes: list[Path] = []
 
