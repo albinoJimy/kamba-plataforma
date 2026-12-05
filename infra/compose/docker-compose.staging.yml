@@ -140,6 +140,31 @@ services:
       retries: 6
       start_period: 300s
 
+  # KAM-310: a pagina da politica de privacidade deste ambiente, que a app de
+  # teste da Meta pede por URL. Servida por um nginx sem privilegios, so com os
+  # dois ficheiros de `staging/privacidade/`: a configuracao e o texto. O texto e
+  # o que o no servia desde 2026-12-03, por um Deployment posto a mao; versionado,
+  # sobrevive ao reinicio do `proxy-tls`. Nao existe em `prod`.
+  privacidade:
+    image: nginxinc/nginx-unprivileged:1.27-alpine@sha256:65e3e85dbaed8ba248841d9d58a899b6197106c23cb0ff1a132b7bfe0547e4c0
+    <<: *endurecido
+    user: "101:101"
+    tmpfs:
+      - /tmp:size=8m,mode=1777
+    volumes:
+      - ./staging/privacidade/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./staging/privacidade/index.html:/usr/share/nginx/html/index.html:ro
+    networks:
+      - app
+    mem_limit: 64m
+    cpus: 0.1
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/privacidade || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 300s
+
   proxy-saida:
     image: envoyproxy/envoy:v1.36.3@sha256:d68fc27a15a17ae3b13df8c8631523a2fe1192b39ec867dffe870b666c55c2dd
     <<: *endurecido

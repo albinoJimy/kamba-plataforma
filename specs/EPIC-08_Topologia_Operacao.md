@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.65 |
+| Versão | 1.66 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -78,6 +78,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | KAM-293 | O *compose* de `prod` dá ao `gwy` e ao `agr` o que o arranque exige, e o Chatwoot arranca | fix | M | P0 | KAM-076, KAM-260 |
 | KAM-294 | A pilha de `staging` aplicada no primeiro nó pelo comando versionado, e a saúde medida | feature | S | P1 | KAM-271, KAM-272 |
 | KAM-296 | O token do canal da loja de `staging` instalado no nó, para a loja responder | feature | M | P1 | KAM-276, KAM-294 |
+| KAM-310 | A página da política de privacidade de `staging` versionada, para sobreviver ao reinício da borda | fix | S | P1 | KAM-272, KAM-273 |
 
 ---
 
@@ -3994,7 +3995,7 @@ Testes: a instalação repetida, o volume e o varrimento.
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-270, KAM-273 |
-| Bloqueia | KAM-275, KAM-276, KAM-278, KAM-279, KAM-280, KAM-281, KAM-294 |
+| Bloqueia | KAM-275, KAM-276, KAM-278, KAM-279, KAM-280, KAM-281, KAM-294, KAM-310 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `../infra/compose/docker-compose.staging.yml`, `../infra/compose/conjunto-reduzido.yaml`, `../tools/supply_chain/`, `../tools/compose_prod/lint.py`, `../infra/egress/`, `../db/bootstrap.py`, `../db/migrations/README.md` |
 
@@ -4122,7 +4123,7 @@ Testes: as duas listas, as propriedades, as saídas e a falha da base.
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-076 |
-| Bloqueia | KAM-272, KAM-275, KAM-276, KAM-278, KAM-281 |
+| Bloqueia | KAM-272, KAM-275, KAM-276, KAM-278, KAM-281, KAM-310 |
 | Responsável sugerido | Plataforma/SRE (com as equipas de Canais e do AGR) |
 | Documentos de referência | `../infra/compose/docker-compose.staging.yml`, `../services/gwy/src/server.ts`, `../services/agr/src/kamba_agr/__main__.py`, `../services/onboarding-web/src/rotas.ts`, `../infra/compose/caddy/Caddyfile`, `../docs/evidencia/KAM-083.md`, `../docs/evidencia/KAM-187.md` |
 
@@ -5014,6 +5015,116 @@ Testes: a instalação e a segunda corrida, a resposta pela Graph API, e a crede
 
 ---
 
+## KAM-310 — A página da política de privacidade de `staging` versionada, para sobreviver ao reinício da borda
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-08 — Topologia e Operação |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P1 |
+| Estimativa | S |
+| Dependências | KAM-272, KAM-273 |
+| Bloqueia | — |
+| Responsável sugerido | Plataforma/SRE |
+| Documentos de referência | `../infra/compose/docker-compose.staging.yml`, `../infra/compose/staging/Caddyfile`, `../infra/compose/staging/privacidade/`, `../tools/compose_prod/tests/borda_staging.py`, `../docs/evidencia/KAM-310.md`, o bloco do KAM-272, o bloco do KAM-273 |
+
+### Contexto
+
+A app de teste da Meta pede o URL de uma política de privacidade. A 2026-12-03 pôs-se à mão no nó de `staging` um
+nginx com a página (`Deployment`, `Service` e `ConfigMap` `privacidade`), e na borda uma rota `/privacidade*` que só
+existia no ficheiro montado no Pod do `proxy-tls`. O `aplicar` de 2026-12-05 repôs o ConfigMap versionado da borda sem
+a rota. A página só continua a responder porque o Pod do `proxy-tls` não reiniciou: no próximo reinício, cai
+(`../docs/evidencia/KAM-310.md` §1). A imagem manual não tinha *digest*, nem limites, nem o resolvedor da pilha.
+
+A 2026-12-05 o fundador decidiu, e a coordenação trouxe a decisão: a página passa à pilha versionada num ticket
+próprio, este, e o texto da política e o alargamento do lint da borda ficam para a aprovação dele, com o diff exacto.
+
+### Objectivo
+
+Que a página da política de `staging` faça parte da pilha versionada. O serviço, o texto e a rota passam ao compose de
+`staging`, de onde o `k3s_staging gerar` faz os manifestos, e o lint da borda conhece o serviço novo. `prod` não muda.
+
+### Critérios de Aceitação
+
+- [x] **O serviço `privacidade` está no compose de `staging` como os outros.** A imagem vai por *digest* e consta do
+  inventário de imagens e do de licenças. O serviço é endurecido (raiz só de leitura, sem capacidades, sem root), tem
+  limites de memória e CPU, uma sonda, só a rede `app`, e uma lista de saídas vazia. O `gerar` faz-lhe o manifesto do
+  k3s.
+- [x] **O texto versionado é o que o nó servia.** O sha256 do `index.html` e do `default.conf` do repositório é igual
+  ao do ConfigMap manual e ao do que o Pod serve.
+- [x] **A borda leva ao serviço só o caminho exacto `/privacidade`, e o lint da borda conhece-o.** O leitor da borda
+  aceita o `privacidade` como destino, na porta 8080, só por esse caminho. Uma rota com prefixo, com `/*`, noutra porta
+  ou em falta avermelha, com canário para cada forma.
+- [ ] **No nó, depois de fundir:** apagam-se os objectos manuais e corre o `aplicar`. A página responde 200 pela
+  entrada, com o mesmo sha256. O `/privacidade-nao-existe` dá 404. As duas respostas mantêm-se depois de reiniciar o
+  `proxy-tls`. Ficam registados o comando e a cabeça.
+- [x] **Nada muda em `prod`.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio, e a borda de `prod` com a rota avermelha.
+
+### Detalhes Técnicos
+
+- **Componentes:**
+  - o compose de `staging` e a borda dele;
+  - os dois ficheiros de `infra/compose/staging/privacidade/`;
+  - os manifestos gerados `infra/k3s/staging/manifestos/privacidade.yaml` e `infra/k3s/staging/Caddyfile`;
+  - `infra/egress/privacidade.yaml`;
+  - os inventários de `ci/supply-chain/`;
+  - o leitor da borda e os seus ensaios em `tools/compose_prod/tests/`.
+- **Para aprovação do fundador:** o texto da política, que diz finalidade, conservação e direitos, e o alargamento do
+  lint da borda (`PORTAS`, `DO_PRIVACIDADE` e os destinos aceites).
+- **Esquema:** nenhum. **Nomes:** nenhum novo no dicionário.
+- **Fora do âmbito:** o conteúdo da política para `prod`, que pede parecer (ADR-008, D5). O tratamento de dados que a
+  página descreve também fica de fora.
+
+### Testes Requeridos
+
+- O leitor da borda com o `privacidade`, e um canário por cada forma de o perder ou de o alargar.
+- A borda de `prod` igual à de `staging` sem o `pay` e sem a privacidade, e um canário com a rota em `prod`.
+- O `k3s_staging check`, o `compose_prod lint` e o `supply_chain` (imagens, licenças e saídas) conformes.
+- A medição no nó, depois de fundir.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] O fundador aprova o texto da política e o alargamento do lint da borda.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado.
+
+### Verificação dos Critérios de Aceitação
+
+Nove caixas (5 critérios e 4 linhas de DoD): **seis marcadas**. Medido a 2026-12-05 no ramo
+`fix/KAM-310-privacidade-versionada` sobre a `72ec81a7`. O nó foi só lido. As saídas estão em
+`../docs/evidencia/KAM-310.md`.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | O serviço `privacidade` como os outros | **satisfeito** | O bloco do compose e o manifesto gerado: *digest* do índice lido da fonte e igual ao `imageID` do nó, raiz só de leitura, uid 101, 64 MiB e 0,1 CPU, rede `app` e `dnsPolicy: None`. O `k3s_staging check` e o `compose_prod lint` estão conformes; o `supply_chain egress` dá 37 serviços com lista de saídas; as suites do `compose_prod`, do `k3s_staging` e do `supply_chain` estão verdes, com as contagens fixas delas acertadas (anexo §3 e §4) | — |
+| 2 | O texto versionado é o que o nó servia | **satisfeito** | Os dois sha256 são iguais no repositório, no ConfigMap manual e dentro do Pod (anexo §2) | — |
+| 3 | Só o caminho exacto, e o lint conhece o serviço | **satisfeito** | `test_a_privacidade_so_pelo_caminho_exacto_e_so_em_staging` e `test_canario_da_privacidade`; o destino tem de ser um serviço do compose e a porta a do `default.conf`; sete mutações, todas apanhadas (anexo §4) | — |
+| 4 | No nó, depois de fundir | **não satisfeito** | Pede a fusão, que se apaguem os três objectos manuais e o `aplicar` (anexo §6) | a coordenação, na reaplicação seguinte |
+| 5 | Nada muda em `prod` | **satisfeito** | O `git diff --name-only` do critério sai vazio, e há `test_canario_a_privacidade_em_prod` (anexo §5) | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **parcial** | Quatro dos cinco; o 4 espera a reaplicação | a coordenação |
+| 2 | O fundador aprova o texto e o lint | **não satisfeito** | No PR, marcados «para aprovação do fundador», com o diff exacto | o fundador |
+| 3 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | A página não tem contacto, nome nem endereço; `scan_secrets` no *commit* | — |
+| 4 | Nenhum domínio, endereço, nó, porta exposta nem identificador | **satisfeito** | O anexo dá nomes de objectos, horas e contagens; o endereço do nó e o domínio da entrada não se escrevem | — |
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-310 da KAMBÁ (a página da política de privacidade de staging versionada).
+Lê specs/EPIC-08_Topologia_Operacao.md (blocos KAM-310, KAM-272 e KAM-273) e docs/evidencia/KAM-310.md.
+Objectivo: o serviço privacidade, o texto e a rota no compose de staging, o lint da borda a conhecê-los, e a página a sobreviver ao reinício do proxy-tls no nó.
+Regras: o texto e o lint são do fundador; nada no nó antes de fundir; os objectos manuais apagam-se antes do aplicar, se a coordenação o decidir; nenhum endereço, domínio nem nó versionado; nada muda em prod.
+Testes: o leitor da borda com canários, a borda de prod sem a rota, os linters da pilha e a medição no nó.
+```
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | Risco / item | Estado | Decisão | Tratamento no epic |
@@ -5119,3 +5230,4 @@ Testes: a instalação e a segunda corrida, a resposta pela Graph API, e a crede
 | 1.63 | Dezembro 2026 | **KAM-293 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **dez caixas, dez marcadas**. O *compose* de `prod` dá ao `gwy` e ao `agr` o que o arranque exige, pelo ficheiro de segredos do KAM-260, e o Chatwoot arranca com as pastas dele e o papel criado pelo passo de `staging` no *deploy* (`../db/preparar_prod.py`), pelas seis decisões do fundador de 2026-12-03 que o bloco regista. Um ensaio compara os quinze serviços com imagem daqui com o código, e a lista fechada do que fica de fora está no bloco. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.64 | Dezembro 2026 | **KAM-296 entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **oito caixas, quatro marcadas**; a instalação no nó e a resposta pela Graph API esperam o *token* real do canal e a coordenação com o fundador. O *token* do canal da loja de `staging` ganha uma via no modelo do KAM-294: a secção `cifrados` da configuração do k3s, e o `segredos` cifra-o no consumidor em execução, com a KEK dele, sem o *token* passar por esta máquina; a `credencial` do `../db/loja_staging.py` passa a recusar e a dizer por onde ele entra (`../docs/evidencia/KAM-296.md`). Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.65 | Dezembro 2026 | **KAM-257 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **seis caixas, seis marcadas**. A 18333 do `seaweedfs` passa a exigir certificado: mTLS no gRPC de todos os componentes do `weed server`, com o segredo novo `storage_grpc_tls` pelo cofre, escrito no `tmpfs` pela `entrypoint` e lido pelas `WEED_GRPC_*`; medido pelos dois *compose* (o `PutIdentity` recusado nas três formas, o anónimo a 403, o S3 assinado e as identidades do *filer* a 200). Regra nova `r_grpc_do_armazenamento_com_mtls` no `compose_prod`, com seis casos de canário; o manifesto do k3s de `staging` regenerado. A **D6** fechou por SeaweedFS (decisão do fundador de 2026-12-05, registada no bloco, no `../docs/tecnica/00` §13.3 e na Carta §4.2), e a linha de risco da 18333 passa a fechada; as perguntas da D6 do KAM-076 e do KAM-079, o resumo do KAM-079 e as duas linhas de risco que dependiam dela dizem-na fechada. O passo `bucket` do `../db/preparar_staging.py` (e do `aplicar` do k3s) leva o certificado de cliente ao `weed shell`. A mudança ao *compose* de `prod` aprovada pelo fundador a 2026-12-05, registada no bloco. Anexo `../docs/evidencia/KAM-257.md`. | Equipa KAMBÁ |
+| 1.66 | Dezembro 2026 | **KAM-310 acrescentado e entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **nove caixas, seis marcadas**; a medição no nó espera a fusão, e o texto da política e o alargamento do lint esperam a aprovação do fundador. A página da política de privacidade de `staging`, posta à mão no nó a 2026-12-03, passa ao compose de `staging` com a rota exacta na borda (`../docs/evidencia/KAM-310.md`). O `Bloqueia` do KAM-272 e do KAM-273 ganha a aresta recíproca | Equipa KAMBÁ |
