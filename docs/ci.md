@@ -832,7 +832,7 @@ o mais rápido:
 
 **As quatro suites marcadas estavam vermelhas por causas alheias ao tempo**, e o
 tempo delas vale na mesma: o `lint_refs` e o `lint_backlog` pelo
-número que o PR do KAM-252 reclama e ainda não fundiu (o buraco na numeração), o `lint_bloco` pelo piso que
+KAM-304, que o PR do KAM-252 reclamou e à data ainda não tinha fundido (o buraco na numeração), o `lint_bloco` pelo piso que
 a `main` só subiu depois (#340), o `lint_arch`
 por a própria medição ser um consumidor novo da acção `preparar`, que o
 `test_ci_preparar.py` fixa. **E entre corridas a mesma suite varia quase para o dobro**
