@@ -6068,7 +6068,7 @@ Que o cliente receba no WhatsApp a referência da cobrança da encomenda dele e,
 ### Verificação dos Critérios de Aceitação
 
 Nove caixas (6 critérios e 3 linhas de DoD): **todas marcadas**. O código fundiu no #309 (*squash* `9848a59e`, cabeça
-`a0e0b24a`, a 2026-12-03). Esta secção e o ensaio do circuito entram depois, no ramo `docs/KAM-284-verificacao`
+`a0e0b24a`, a 2026-12-03). Esta secção e o ensaio do circuito entram depois, no ramo `fix/KAM-284-circuito-da-referencia`
 sobre a `main` em `e88d5b58`, a 2026-12-05, em Windows, com o `.venv` do *worktree* (Python 3.13) e o Docker Desktop
 para a base do *gate* 8. O TypeScript não correu aqui, porque nesta máquina não há `node`. Fica com duas corridas do CI,
 citadas pelo id: a **47068276778** (o PR, na `a0e0b24a`) e a **47074717932** (o *push* do *squash* na `main`). Nas duas
