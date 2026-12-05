@@ -84,6 +84,36 @@ FORMAS_ESTRANHAS = (
 FORMAS_SIMPLES = ("/entrar?c=a%2fb/../c", "/wa/webhook?hub.mode=subscribe&x=%2E%5c", "/painel/produtos/x.y")
 DENTRO_DO_PROXY = {"lb_policy round_robin", "header_up X-Forwarded-Proto {scheme}"}
 
+# ------------------------------------------------- o STO pela borda (KAM-255)
+
+_UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+#: O pedido que a borda deixa chegar ao armazenamento, no `orig_uri`: um `GET` a um
+#: objecto da classe `arte`, com a consulta do `presignar_get` por inteiro e por ordem.
+STO_URI = (
+    "^/[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]/t/" + _UUID + "/arte/[0-9]{4}/(0[1-9]|1[0-2])/" + _UUID
+    + "\\?X-Amz-Algorithm=AWS4-HMAC-SHA256"
+    "&X-Amz-Credential=(?:[A-Za-z0-9._~-]|%[0-9A-F]{2}){1,128}%2F[0-9]{8}%2F[a-z0-9-]{1,63}%2Fs3%2Faws4_request"
+    "&X-Amz-Date=[0-9]{8}T[0-9]{6}Z&X-Amz-Expires=[0-9]{1,3}&X-Amz-SignedHeaders=host"
+    "&X-Amz-Signature=[0-9a-f]{64}$"
+)
+#: O bloco por inteiro: nenhuma linha dele muda sem se ver, e nenhum outro sitio o tem.
+STO_QUEM = [
+    ("method GET", []),
+    ("vars_regexp {http.request.orig_uri} " + STO_URI, []),
+    ("not header Authorization *", []),
+    ("not host seaweedfs", []),
+]
+STO_COMO = [
+    ("reverse_proxy seaweedfs:8333", [
+        ("header_up -Cookie", []), ("header_up -X-Forwarded-Host", []), ("header_down -Set-Cookie", []),
+        ("header_down -Server", []), ("header_down -Seaweed-*", []),
+        ("header_down Content-Security-Policy \"default-src 'none'; sandbox\"", []),
+        ("header_down X-Content-Type-Options nosniff", []),
+    ]),
+]
+#: A regra que o leitor devolve para ela: nao e um caminho, e nenhum caminho a casa.
+STO = ("", "<objecto da classe arte por URL assinado>", "seaweedfs")
+
 Regra = tuple[str, str, str]  # (prefixo que se corta, padrao, servico)
 
 
@@ -115,7 +145,12 @@ def regras(texto: str) -> list[Regra]:
         saida: list[Regra] = []
         for cabeca, filhos in nos[:-1]:
             directiva, *resto = cabeca.split()
-            if directiva.startswith("@"):
+            if cabeca == "@sto_publico":
+                _exigir(prefixo == "" and filhos == STO_QUEM, "o pedido do STO")
+            elif cabeca == "handle @sto_publico":
+                _exigir(prefixo == "" and filhos == STO_COMO, "o encaminhamento do STO")
+                saida.append(STO)
+            elif directiva.startswith("@"):
                 _exigir(resto[:1] == ["path"] and len(resto) > 1 and not filhos, cabeca)
                 nomes[directiva] = resto[1:]
             elif directiva == "handle_path":
@@ -276,7 +311,6 @@ SERVICOS_FORA_DA_BORDA: dict[str, str] = {
     "proxy-tls": "a propria borda",
     "queue": "dados",
     "registo-pg": "so as metricas",
-    "seaweedfs": "dados",
     "worker-canal-agr-shim": "so a sonda e as metricas",
     "worker-canal-consumidor": "so a sonda e as metricas",
     "worker-canal-entrada": "so a sonda e as metricas",
@@ -318,6 +352,6 @@ def desacordos(borda: str, fora: dict[str, dict[str, str]], lidas_do_codigo: dic
         achados += [f"{servico} {r}: na lista fechada, e nao existe" for r in sorted(set(fora[servico]) - rotas)]
     achados += [
         f"{r[0]}{r[1]}: a borda encaminha o que ninguem serve"
-        for r in lidas if r not in usadas and r not in DO_CHATWOOT + DO_PRIVACIDADE
+        for r in lidas if r not in usadas and r not in DO_CHATWOOT + DO_PRIVACIDADE and r != STO
     ]
     return achados

@@ -4,8 +4,8 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Módulos de Entrada |
-| Versão | 1.46 |
-| Data | Novembro de 2026 |
+| Versão | 1.48 |
+| Data | Dezembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md` (ADR-020, §13.3 D13), `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§21), `../docs/exploracao/14-tese-minima-e-plano-de-validacao.md` (H10–H12) |
 | Documentos relacionados | `../docs/tecnica/03_Core_Comercio_Medusa.md` (§17), `../docs/tecnica/08_Seguranca_Conformidade.md` (§18), `../docs/tecnica/09_Topologia_Operacao_Escala.md` (§21), `../docs/tecnica/10_Onboarding_Governanca.md` (§21), `../docs/tecnica/evidencia/E5_Modulos_Entrada.md`, `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md`, `../docs/tecnica/evidencia/E2_Pagamentos_Angola.md`, `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md`, `../docs/exploracao/01-modelo-negocios-angola-ai-first.md` (negócios Nº 3, 4, 5, 8), `specs/INDICE.md`, `specs/01_Engineering_Standards_e_Handoff.md`, `specs/02_Dicionario_de_Dados_Canonico.md` (§3.7), `specs/EPIC-03_Agent_Runtime_Verticais.md`, `specs/EPIC-04_Core_Comercio.md`, `specs/EPIC-09_Onboarding_Governanca.md` |
@@ -919,7 +919,7 @@ Uma revisão, por um agente que não viu o raciocínio do executor, sobre o diff
 
 | # | Achado | Veredicto | Desfecho |
 |---|---|---|---|
-| 1 | A imagem e a descarga são URLs assinados sobre o endpoint interno do STO, que o navegador não alcança com o perfil `sto-proprio` | plausível, confirmado pela leitura do `s3.py` e do compose | **Decisão do fundador (Q4 = A)**: o `KAMBA_STORAGE_ENDPOINT_PUBLICO`, só para assinar, `https` fora de `dev` e 503 sem ele (`test_o_url_assinado_usa_o_endpoint_publico_e_nunca_o_interno`, `test_sem_endpoint_publico_fora_de_dev_e_503_e_nao_cai_para_o_interno`, `test_um_endpoint_http_e_recusado_fora_de_dev_e_passa_em_dev`, `KAM-246: um URL do STO em http é recusado fora de dev, e passa em dev`). O endpoint em si é do **KAM-255** |
+| 1 | A imagem e a descarga são URLs assinados sobre o endpoint interno do STO, que o navegador não alcança com o perfil `sto-proprio` | plausível, confirmado pela leitura do `s3.py` e do compose | **Decisão do fundador (Q4 = A)**: o `KAMBA_STORAGE_ENDPOINT_PUBLICO`, só para assinar, `https` fora de `dev` e 503 sem ele (`test_o_url_assinado_usa_o_endpoint_publico_e_nunca_o_interno`, `test_sem_endpoint_publico_fora_de_dev_e_503_e_nao_cai_para_o_interno`, `test_um_endpoint_http_e_recusado_fora_de_dev_e_passa_em_dev`, `KAM-246: um URL do STO em http é recusado fora de dev, e passa em dev`). O endpoint em si é do **KAM-255**. *Revisto pelo KAM-255:* a borda encaminha ao `seaweedfs`, pela rede `sto`, só o `GET` de um objecto da classe `arte` por URL assinado, e o *staging* assina com a origem da entrada, em `https` (o bloco do KAM-255) |
 | 2 | Uma falha de leitura do STO que não é `ArteRecusadaError` prende também o texto: um objecto que a retenção da classe `arte` já apagou mandava a resposta para a DLQ, sem a legenda | plausível | **Corrigido**: o objecto inexistente sai como `imagem_nao_enviada:arte_inexistente`, e o texto segue (`um objecto que a retenção já apagou não prende o texto: sai a legenda, sem a imagem`); o STO em baixo continua a recuar pela escada (`o STO em baixo recua pela escada, e nada sai`) |
 | 3 | Sem a chave da ligação, a descarga respondia 404 em vez de 503; e um cofre a falhar dava 500 nas duas | confirmado | **Corrigido**: as duas respondem 503 `painel_por_ligar` (`test_sem_chave_ou_com_o_cofre_a_falhar_a_descarga_e_503_e_nao_404`) |
 | 4 | A `0092` não tem ensaio de descida próprio, com linhas | lacuna de ensaio | **Não corrigido**: a descida corre no `downgrade base` do gate 8; um ensaio preso à cabeça parte com a revisão seguinte. Fica escrito |
@@ -3992,7 +3992,7 @@ Testes: integração, isolamento e adversarial.
 |---|---|---|---|
 | 2026-11-21 | O fundador, no KAM-231 (P2, P3 e P4), transmitidas pela coordenação | A visão, o tecto da *tool* e os segredos dos processos da foto | **As três na opção A, e não se reabrem.** A visão só pelo `ClienteDeLlm.ver`, com a `ImagemLimpa`; o `create_product_draft` a 25 s no `TECTOS_POR_TOOL`; cada processo recebe só os segredos de que precisa, com nota no inventário, e recusa arrancar sem eles em `staging` e `prod` |
 | 2026-11-23 | A coordenação, no *briefing* do KAM-243 | Critério 3: o `onboarding-web` é um consumidor novo das credenciais do STO | **Segue o padrão da P4-A.** As duas chaves do STO, com a nota no inventário, e o arranque recusa sem elas e sem a configuração do STO em `staging` e `prod`. *Substituída pela decisão do fundador da linha seguinte* |
-| 2026-11-23 | O fundador, no chat da coordenação, depois do PR do KAM-243 | O `onboarding-web` recebe o par de credenciais do STO, que lê e escreve os objectos de todos os tenants | **Opção A, com credor.** O `onboarding-web` fica consumidor do `storage_access_key_id` e do `storage_secret_access_key`, como no PR. O credor **KAM-252** dá à credencial do painel um âmbito só de escrita na classe `media_imagem`, ou tira-a ao painel, quando a D6 fixar o armazenamento |
+| 2026-11-23 | O fundador, no chat da coordenação, depois do PR do KAM-243 | O `onboarding-web` recebe o par de credenciais do STO, que lê e escreve os objectos de todos os tenants | **Opção A, com credor.** O `onboarding-web` fica consumidor do `storage_access_key_id` e do `storage_secret_access_key`, como no PR. O credor **KAM-252** dá à credencial do painel um âmbito só de escrita na classe `media_imagem`, ou tira-a ao painel, quando a D6 fixar o armazenamento. *Revisto pelo KAM-252 (2026-12-05):* o fundador fixou a D6 no SeaweedFS e escolheu a credencial própria do painel. O `onboarding-web` deixou o par do STO, e assina com o `storage_painel_access_key_id` e o `storage_painel_secret_access_key`, a que o servidor só deixa `s3:PutObject` na `media_imagem` (bloco do KAM-252) |
 
 ### Decisões do executor
 
@@ -4015,7 +4015,7 @@ Quatro critérios, **quatro marcados**. Sem imagem real e sem chave: cada foto �
 |---|---|---|
 | 1 | marcado | A rota guarda a foto numa linha `armazenado` da classe `media_imagem` do tenant da sessão, com a chave do STO no prefixo dele, e invoca o AGR com o `asset_id`, o `type` `image`, a persona `dono` e o `wamid` `painel.{asset_id}.{envio}`, sem `message_id` («grava a foto numa linha armazenado do tenant da sessao e invoca o AGR com o asset_id», `services/onboarding-web/tests/foto.test.ts`, com a `FotoDoDono`, a `recepcaoDoPainel` e o MED reais). O `media_id` é `painel.{uuid}` e determinístico («o media_id de uma foto do painel», `packages/core-ts/tests/dono.foto.test.ts`). A mesma foto duas vezes é uma linha e um objecto, em dois turnos («a mesma foto duas vezes e uma linha e um objecto, e dois turnos»), também ao mesmo tempo contra o PostgreSQL («a mesma foto duas vezes ao mesmo tempo…», `tests_bd/media.bd.test.ts`), e do lado do AGR dá **um** rascunho e a primeira pergunta (`test_uma_foto_pelo_painel_da_um_rascunho_e_a_primeira_pergunta`, `test_a_mesma_foto_pelo_painel_duas_vezes_e_um_rascunho`, `services/agr/tests/test_foto_do_painel.py`). O que não é JPEG nem PNG dá 415 e o que passa do tecto do MED 413, sem linha nem invocação, também com um corpo em fluxo sem `Content-Length`. Uma falha do STO deixa a linha `pendente`, e passado o prazo a mesma foto retoma-a («o STO em baixo deixa a linha pendente…», e contra o PostgreSQL «uma linha pendente antiga…») |
 | 2 | marcado | Com a credencial do painel, a foto corre o turno com o `asset_id` (`test_a_foto_do_painel_corre_o_turno_com_o_asset_id`), e o `wamid` de outro `asset_id`, o da Meta, o `asset_id` com o `message_id` e a `image` sem `asset_id` dão a mesma 401 da credencial errada, sem correr nada (`test_outra_forma_e_a_mesma_401_e_nao_corre`); o turno de texto do KAM-223 continua admitido. **E a forma não chega**: antes do grafo, o executor prova que a foto é a que o painel guardou para esta conversa e que o contacto é o dono, e sem isso responde 400 `invocacao_invalida` sem correr o grafo (`test_uma_foto_que_nao_se_prova_da_400_e_nao_corre_o_grafo`; contra o PostgreSQL, `test_um_cliente_nao_passa_por_dono_com_a_foto_dele` e os outros cinco de `db/tests_agr/test_foto_do_painel.py`). A resposta da foto do painel sai pelo `painel` e a do WhatsApp pelo WhatsApp (`TestOCanal`) |
-| 3 | marcado | As duas linhas do inventário (`storage_access_key_id`, `storage_secret_access_key`) ganham o `TEN` e a nota de quem lê e porquê. Em `staging`, o processo sai sem abrir a porta sem as chaves e sem a configuração do STO («em staging, sem as chaves do STO…», «em staging, com as chaves e sem a configuracao do STO…», `foto.test.ts`); os três *compose* passam as variáveis, obrigatórias no de `staging` e no de produção. Em `prod` a regra é a mesma (`STO_OBRIGATORIO`), e o processo ainda recusa antes, pelo SMS falso do KAM-236 |
+| 3 | marcado | As duas linhas do inventário (`storage_access_key_id`, `storage_secret_access_key`) ganham o `TEN` e a nota de quem lê e porquê. Em `staging`, o processo sai sem abrir a porta sem as chaves e sem a configuração do STO («em staging, sem as chaves do STO…», «em staging, com as chaves e sem a configuracao do STO…», `foto.test.ts`); os três *compose* passam as variáveis, obrigatórias no de `staging` e no de produção. Em `prod` a regra é a mesma (`STO_OBRIGATORIO`), e o processo ainda recusa antes, pelo SMS falso do KAM-236. *Revisto pelo KAM-252:* as chaves que o arranque pede são agora as do painel, e o `TEN` saiu das duas linhas do STO para as duas do painel; o ensaio «em staging, com as chaves e sem a configuracao do STO…» passa o par do painel, e «KAM-252 — em staging, so com o par do StorageProvider e sem o do painel, sai com erro» mede que o par antigo já não serve |
 | 4 | marcado | O tenant é o da sessão: um `tenant_id` na consulta ou num cabeçalho não chega ao contexto, ao MED nem ao AGR («o tenant e o da sessao…», `foto.test.ts`; e o caso `X-01/ts/painel` do *gate* 6, com o item `POST:/painel/foto` e a marca `foto=a`). Contra o PostgreSQL, a mesma foto noutro tenant é outra linha, e a sessão de A não lê nem escreve a de B («a mesma foto noutro tenant e outra linha…», `tests_bd/media.bd.test.ts`). Do lado do AGR, o `asset_id` de A numa invocação de B não vira rascunho (`test_o_asset_do_tenant_a_numa_sessao_de_b_nao_vira_rascunho`), e a prova antes do grafo não lê a foto de outro tenant nem com o `asset_id` certo (`test_outro_tenant_nao_le_a_foto_nem_com_o_asset_id`, `db/tests_agr/test_foto_do_painel.py`) |
 
 Os testes requeridos: a integração foto pelo painel → rascunho → perguntas está medida em **duas metades**, como no KAM-231 — a rota até à invocação no `onboarding-web`, e a invocação admitida até ao rascunho e à primeira pergunta no AGR —, e não numa corrida só. Os adversariais: foto de outro tenant, foto repetida, ficheiro que não é imagem (incluindo um `Content-Type` de imagem com bytes de PDF) e imagem acima do tecto.
@@ -4267,7 +4267,7 @@ Três critérios, **três marcados**. A evidência está em `services/com/tests/
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-243 |
-| Bloqueia | — |
+| Bloqueia | KAM-304 |
 | Responsável sugerido | Engenheiro de Plataforma com SRE |
 | Documentos de referência | `EPIC-11_Modulos_Entrada.md` (bloco KAM-243, «Decisões em vigor»), `../ops/secrets-inventory.yaml` (`storage_access_key_id`, `storage_secret_access_key`), `../docs/tecnica/00_Arquitectura_Solucao.md` (§13.3, D6) |
 
@@ -4281,13 +4281,13 @@ A credencial do STO que o painel usa só chega para o que a rota da foto faz, ou
 
 ### Critérios de Aceitação
 
-- [ ] Uma de duas, escolhida depois da D6 e escrita no bloco: o `onboarding-web` recebe uma credencial própria, só de escrita (sem leitura, listagem nem apagamento) no prefixo da classe `media_imagem`, com a nota no inventário de segredos; ou o `onboarding-web` deixa de ter credencial do STO, e os bytes da foto passam a um processo que já a tem.
-- [ ] Com a credencial do painel, uma leitura, uma listagem e um apagamento de um objecto de outro tenant ou de outra classe são recusados pelo servidor, e não só pela porta, com ensaio contra o armazenamento escolhido.
-- [ ] O `onboarding-web` deixa de constar como consumidor do `storage_access_key_id` e do `storage_secret_access_key` no inventário, e o arranque em `staging` e `prod` continua a recusar sem o que passar a precisar.
+- [x] Uma de duas, escolhida depois da D6 e escrita no bloco: o `onboarding-web` recebe uma credencial própria, só de escrita (sem leitura, listagem nem apagamento) no prefixo da classe `media_imagem`, com a nota no inventário de segredos; ou o `onboarding-web` deixa de ter credencial do STO, e os bytes da foto passam a um processo que já a tem.
+- [x] Com a credencial do painel, uma leitura, uma listagem e um apagamento de um objecto de outro tenant ou de outra classe são recusados pelo servidor, e não só pela porta, com ensaio contra o armazenamento escolhido.
+- [x] O `onboarding-web` deixa de constar como consumidor do `storage_access_key_id` e do `storage_secret_access_key` no inventário, e o arranque em `staging` e `prod` continua a recusar sem o que passar a precisar.
 
 ### Detalhes Técnicos
 
-- **Espera pela D6.** As políticas por prefixo são do servidor, e o SeaweedFS e um S3 gerido não as escrevem da mesma forma.
+- **Espera pela D6.** As políticas por prefixo são do servidor, e o SeaweedFS e um S3 gerido não as escrevem da mesma forma. *Fechada a 2026-12-05:* o fundador fixou a D6 no SeaweedFS, no k3s dos servidores dele (abaixo, «Decisões do fundador»); o registo no §13.3 do `../docs/tecnica/00_Arquitectura_Solucao.md` é do KAM-257.
 - **Sem esquema novo** previsto.
 
 ### Testes Requeridos
@@ -4297,7 +4297,7 @@ A credencial do STO que o painel usa só chega para o que a rota da foto faz, ou
 
 ### Definition of Done
 
-- [ ] Critérios de Aceitação satisfeitos; o inventário de segredos e o bloco do KAM-243 revistos com a evidência.
+- [x] Critérios de Aceitação satisfeitos; o inventário de segredos e o bloco do KAM-243 revistos com a evidência.
 
 ### Handoff para Claude Code
 
@@ -4309,6 +4309,97 @@ Objectivo: a credencial do painel só escreve na classe media_imagem, ou o paine
 Regras: só depois da D6; nenhuma chave real no repositório; os segredos novos são decisão do fundador.
 Testes: integração e adversarial.
 ```
+
+### Decisões do fundador
+
+Data: 2026-12-05. Autor: o fundador (respondida no chat da coordenação, e trazida por ela). As opções foram-lhe levadas com a descoberta medida contra a 4.48 (`../docs/evidencia/KAM-252.md`, §2).
+
+| Pergunta | Decisão |
+|---|---|
+| A D6: onde fica o armazenamento | **SeaweedFS, no k3s dos servidores dele**, e não um S3 gerido. O registo no §13.3 do `../docs/tecnica/00_Arquitectura_Solucao.md` é do KAM-257 |
+| Critério 1: credencial própria do painel (A), ou os bytes da foto passam a um processo que já tem a do STO (B) | **A.** Uma identidade própria do painel, a que o servidor só deixa `s3:PutObject` em `t/<36 caracteres>/media_imagem/*`. **Fica um resto dentro da classe**, que a linha seguinte regista. **Recusada — B:** um salto novo para a foto, por um processo que lê e apaga em todos os tenants |
+| O resto dentro da classe, que a revisão adversarial mediu maior do que o que a linha anterior escrevia | **Aceite, no lugar do da linha anterior, com credor.** A credencial do painel escreve apenas na classe `media_imagem`, com chaves da forma canónica (`t/{tenant}/media_imagem/{aaaa}/{mm}/{uuid}`). O resto está na L-45 do registo interno. O credor é o **KAM-304** (EPIC-09), aberto neste PR: a purga e a exportação do off-boarding tratam uma chave de objecto fora da forma canónica, em vez de falharem a fase |
+| Os segredos novos | **Aceites com os nomes propostos:** `storage_painel_access_key_id` e `storage_painel_secret_access_key`, consumidores `TEN` e `STO`, obrigatórios em `staging` e `prod`, rotação de 90 dias em par, sem anel. O `onboarding-web` sai do `storage_access_key_id` e do `storage_secret_access_key` |
+
+### Decisões do executor
+
+- **Uma política IAM, e não a forma `actions`.** A ajuda da 4.48 dá `actions: ["Write:<bucket>/<prefixo>"]`, mas o `Write` dela inclui o `DELETE`: com essa forma, o painel apagou a foto de outro tenant (medido). A política com `s3:PutObject` só, no `policies` do ficheiro de identidades, recusa o `GET`, o `HEAD`, a URL assinada, as listagens, o apagamento (simples e em lote) e a cópia.
+- **O recurso é a forma da chave canónica, um `?` por carácter e sem `*`:** `t/<36>/media_imagem/<4>/<2>/<36>`, o tenant, o ano, o mês e o uuid do objecto. O `*` da 4.48 atravessa a `/`: no lugar do tenant, o painel escrevia em `t/<tenant>/media_audio/media_imagem/…`; no fim, escrevia chaves de qualquer comprimento, «pastas» como `t/<tenant>/media_imagem/` incluídas (medido; a segunda é o achado 2 da revisão adversarial). É mais estreito do que o `…/media_imagem/*` da decisão do fundador, e cabe nela.
+- **E uma recusa (`Deny`) de `s3:PutObject` em qualquer chave com mais de cinco `/`.** O `?` da 4.48 também casa a `/`: só com o recurso, uma chave do mesmo comprimento podia ter outros segmentos, e a classe deixava de ser o segundo (medido; achado 5 da segunda revisão adversarial). A canónica tem cinco `/`, e o recurso fixa onde ficam; com a recusa, uma `/` a mais em qualquer `?` é recusada, as partes incluídas (medido contra a 4.48, e o controlo sem a recusa deixou passar cinco formas). Com as duas, a chave tem os segmentos e os comprimentos da canónica; os caracteres, a política não os vê, e uma chave fora deles é o caso do credor (KAM-304).
+- **As identidades num ficheiro escrito ao arranque, num passo próprio da `entrypoint`.** Com `-s3.config`, a 4.48 deixa de criar a identidade de administração a partir do `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`, pelo que as duas identidades vão para o ficheiro. O ficheiro leva segredos: não se monta do repositório, escreve-o o `../infra/compose/seaweedfs/identidades.sh` em `/tmp/s3` (o `tmpfs`), depois do lançador do KAM-260, e faz `exec` do resto. **Compatível com o KAM-257**, a pedido da coordenação: ficheiros separados no mesmo `tmpfs`, cada passo um elo da `entrypoint`, e o `command` só ganha o `-s3.config`. Quem fundir em segundo encadeia o passo do outro.
+- **Fecha, e não abre.** Um segredo em falta, vazio ou com um carácter fora do ASCII imprimível, o `KAMBA_STORAGE_BUCKET` em falta ou mal formado, ou os dois pares com a mesma chave de acesso, e o passo sai sem escrever o ficheiro. Sem ficheiro, o S3 não arranca. As aspas e as barras dos valores escapam-se para o JSON.
+- **O bucket entra no `seaweedfs` como variável sem segredo**, `KAMBA_STORAGE_BUCKET`, porque é parte do recurso da política. Nos três *compose* com o `seaweedfs` (o de `prod`, o de `staging` e o do contrato) é obrigatório.
+- **O `criarStorageS3` aceita uma função de credenciais.** O `onboarding-web` passa a do par do painel, lida em cada pedido como a de omissão; a guarda, o motor e a configuração são os mesmos. As quatro linhas da omissão ficam como estavam, porque a mutação do `../infra/storage/mutacoes.py` as fixa.
+- **O ensaio vai pelo motor, sem a guarda.** O `storage.painel.s3real.test.ts` fala com o servidor pelo `MotorS3` e por pedidos assinados à mão: pela porta, a guarda recusava antes da rede, e o ensaio provava a guarda e não o servidor. O controlo (o painel escreve na classe dele) vem primeiro, para que um servidor que recusasse tudo não passasse.
+- **O resto aceite é um ensaio, e não só uma frase.** O último subensaio mede-o no servidor. Se um dia o servidor o recusar, avermelha, e a decisão do fundador acima tem de ser revista.
+- **O `onboarding-lote` não muda.** É a mesma imagem, mas outro serviço (o GOV), e continua com o par do `StorageProvider`; fora do âmbito deste ticket.
+- **O *lint* do *compose* e o canário.** A regra `r_armazenamento_com_credencial` do `../tools/compose_prod/lint.py` ganha dois códigos: `armazenamento-sem-painel` (o `seaweedfs` sem o par do painel, sem o `-s3.config` ou sem o passo na `entrypoint`) e `painel-com-par-de-administracao` (o `onboarding-web` com o par do `StorageProvider`, ou com o par do painel que não vem do cofre pelo nome dele: o nome do painel com o valor de administração passava, e é o achado 1 da revisão adversarial). O canário tem um caso do primeiro e dois do segundo.
+
+### Verificação dos Critérios de Aceitação
+
+Três critérios, **três marcados**. A recusa mede-se contra o SeaweedFS 4.48 fixado por *digest*, levantado pelo `../infra/storage/contrato.py` com o **mesmo** `identidades.sh` da produção, e com pares gerados ao acaso em cada corrida. A corrida deu as quatro suites verdes: a do painel (nova), a bateria de contrato em TypeScript, a em Python (**17/17**) e a interoperabilidade, estas três agora com a identidade de administração vinda do ficheiro (`../docs/evidencia/KAM-252.md`, §3).
+
+| Critério | Estado | Evidência nomeada |
+|---|---|---|
+| 1 | marcado | A escolha é a **A**, pela decisão do fundador de 2026-12-05, depois da D6 (acima). O `onboarding-web` assina com o par do painel (`montarArmazenamento`, `../services/onboarding-web/src/server.ts`, pela função `credenciais` do `criarStorageS3`), e o `seaweedfs` só deixa a essa identidade `s3:PutObject` em chaves da forma canónica da `media_imagem` (`../infra/compose/seaweedfs/identidades.sh`). A nota está nas duas entradas novas do `../ops/secrets-inventory.yaml` |
+| 2 | marcado | `../packages/core-ts/tests/integracao/storage.painel.s3real.test.ts`, **8 de 8** subensaios contra o servidor real, sem a guarda da porta: o controlo (o `criarStorageS3` com o par do painel escreve a foto e o administrador lê o mesmo SHA-256); o `GET`, o `HEAD` e a URL assinada a 403 no próprio tenant, noutro e noutra classe; a listagem a 403 em quatro prefixos, e a lista de buckets sem o bucket; o apagamento simples e em lote recusados, com os objectos intactos; a escrita noutra classe, fora de `t/`, aninhada em `t/<A>/media_audio/media_imagem/…`, nas «pastas» da `media_imagem`, numa chave canónica mais comprida e em quatro chaves do comprimento da canónica com uma `/` a mais a 403, sem nada escrito; a cópia de outro tenant a 403. **Cinco mutações** do `identidades.sh`, todas mortas com o controlo verde: a forma `actions` (3 subensaios vermelhos), o `*` no tenant e no uuid (1), o `*` no fim do recurso (1), a política com `s3:GetObject` (2) e a política sem a recusa das barras a mais (1) (`../docs/evidencia/KAM-252.md`, §4). A ligação do `server.ts` ao par do painel prende-a o `../services/onboarding-web/tests/armazenamento.test.ts`, que avermelha sem o `credenciais:` |
+| 3 | marcado | O `TEN` saiu dos consumidores do `storage_access_key_id` e do `storage_secret_access_key`, e é consumidor das duas entradas novas, obrigatórias em `staging` e `prod`. O arranque pede o par do painel (`SEGREDOS_DO_STO`), e em `staging` só com o par do `StorageProvider` sai com erro e sem abrir a porta («KAM-252 — em staging, so com o par do StorageProvider e sem o do painel, sai com erro», `../services/onboarding-web/tests/foto.test.ts`). Os *compose* de `staging` e de produção passam o par do painel com `:?` ao `onboarding-web` e ao `seaweedfs`, e o *lint* recusa o `onboarding-web` com o par do `StorageProvider` e o `seaweedfs` sem o ficheiro das identidades (`painel-com-par-de-administracao`, também com o nome do par do painel e o valor do outro; `armazenamento-sem-painel`; três casos no canário do `../tools/compose_prod`, que dá 103 de 103 depois da integração com o KAM-257). O manifesto do `seaweedfs` do k3s de `staging` foi gerado com o passo e o ficheiro por `ConfigMap` |
+
+**A 18333, medida depois da integração com o KAM-257:** com os dois passos na mesma `entrypoint` (o mTLS do KAM-257 antes do `identidades.sh`), nos *compose* de `staging` e de `prod`, o `seaweedfs` fica `healthy` em 8 s e em 11 s, o S3 do painel dá 11 de 11, a 18333 sem certificado de cliente não responde, e o PID 1 fica sem segredos no ambiente (`../docs/evidencia/KAM-252.md`, §5).
+
+**O que não se mediu:** o manifesto do k3s aplicado num nó; e os ensaios de arranque do `onboarding-web` nesta máquina, que ficam ao CI pela razão do KAM-243.
+
+### Verificação da Definition of Done
+
+| Caixa | Estado | Evidência nomeada |
+|---|---|---|
+| 1 | marcado | Os três critérios acima. O inventário de segredos está revisto (as duas entradas novas e as notas das duas antigas), e o bloco do KAM-243 também: a decisão do fundador de 2026-11-23 e a linha do critério 3 levam «*Revisto pelo KAM-252*». Nenhum valor real: os pares dos ensaios geram-se ao acaso, e os do `.env.example` são `mude-me-localmente`, que o `../tools/env_dev` substitui |
+
+### Verificação da revisão adversarial
+
+Uma revisão por um revisor independente, que recebeu o código e os requisitos, e não as conclusões do executor. Correu o `identidades.sh` na própria imagem 4.48 e mediu a política contra um servidor seu. Três achados a corrigir, oito notas e duas que ficam como estão; nenhum bloqueia.
+
+| Achado | Estado | Evidência nomeada |
+|---|---|---|
+| 1. O *lint* só procurava o **nome** do par de administração no `onboarding-web`: o nome do par do painel com o valor `${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?…}` dava zero achados (medido pelo revisor) | corrigido | O `painel-com-par-de-administracao` exige agora o valor `${KAMBA_SECRET_STORAGE_PAINEL_…:?…}` nas duas variáveis do painel, pela forma do `IDENTIDADE_DO_PAINEL`. Caso novo `painel-com-o-valor-de-administracao` no canário (97 de 97 a morder) |
+| 2. O resto dentro da classe era maior do que o que o bloco escrevia; o detalhe está na L-45 do registo interno | corrigido em parte; o resto aceite pelo fundador, com credor | O recurso passou à forma da chave canónica, um `?` por carácter e sem `*` (decisão do executor acima): as «pastas» e as chaves mais compridas são recusadas pelo servidor («escrever fora da forma da chave da media_imagem»), e a mutação do `*` no fim morre. O que fica, o fundador aceitou-o a 2026-12-05, no lugar do que tinha aceite, com o credor **KAM-304** (decisões do fundador, acima) |
+| 3. A versão 1.46 do EPIC-11 colidia com a da `main` (KAM-303) | corrigido | Renumerada para 1.47 na integração com a `main` em `dac779e1` |
+
+**As notas:**
+
+- **A evidência dizia mais do que se mediu sobre os `?`.** Corrigida (§2), e o recurso apertado (achado 2).
+- **O controlo do ensaio no servidor usava uma cópia da ligação, e não a do `server.ts`.** Novo `../services/onboarding-web/tests/armazenamento.test.ts`, pela forma do `idempotencia.test.ts` do KAM-240: lê no texto que o único `criarStorageS3` do painel assina com o par do painel. Medido num contentor `node`: 3/3, e sem o `credenciais:` fica vermelho.
+- **O apagamento em lote só conferia a ausência de `<Deleted>`.** Confere agora o 200 e um `<Error>` por objecto.
+- **A ausência de uma «pasta» conferia-se pelo `HEAD`, que dá 200 quando há objectos por baixo.** Confere-se pela listagem do administrador (`ausente`).
+- **O passo depende de correr com o uid do `weed`.** Escrito no `identidades.sh`. Como root, o ficheiro 0600 fica ilegível e o `weed` sai: fecha.
+- **A montagem de produção não tinha o `create_host_path: false` do lançador.** Tem-no agora.
+- **A nota do `storage_access_key_id` dizia que o lançador escreve o ficheiro.** Quem o escreve é o passo do `seaweedfs`.
+- **O comentário do bucket dizia que a validação era a do `config.ts`.** Diz agora que só fixa os caracteres.
+
+**Ficam como estão, escritas:**
+
+- **O gerador do k3s não lê a `entrypoint` do *compose* de `staging`** (`../tools/k3s_staging/fonte.py`). Toma a de produção sem o lançador, e o KAM-257 traz a verificação de que as duas coincidem.
+- **O *lint* confere que o passo está na `entrypoint`, mas não a ordem nem a montagem.** As duas falhas fecham: sem o ficheiro, o `weed` sai (medido pelo revisor).
+
+### Verificação da segunda revisão adversarial
+
+Uma segunda revisão, só do que mudou depois da primeira, por outro revisor independente. Correu o `identidades.sh` alterado na imagem 4.48 e assinou pedidos com o `sigv4.py` do `py-core`. Cinco achados a corrigir e cinco notas; nenhum bloqueia.
+
+| Achado | Estado | Evidência nomeada |
+|---|---|---|
+| 1. Uma linha da tabela de versões do `../docs/armazenamento.md` ainda descrevia o resto | corrigido | Na integração com o KAM-257, a linha passou a 1.5, com o texto neutro da decisão do fundador |
+| 2. A linha 1.47 deste EPIC dizia três mutações, e a evidência quatro | corrigido | Cinco agora, nas três superfícies (a linha 1.47, o critério 2 e a evidência §4) |
+| 3. Três textos ficaram com a forma antiga do recurso, com `*` (a descrição do `storage_painel_access_key_id`, o `../.env.example` e o comentário do `onboarding-web` no *compose* de `prod`) | corrigido | Os três dizem a forma canónica da `media_imagem` |
+| 4. No KAM-304, um motivo novo do `purge_log` não é só uma emenda do dicionário: o `motivo` é um `CHECK` fechado da `0042`, e uma linha `ok` não tem motivo | corrigido | Os Detalhes Técnicos e o critério 1 do KAM-304 reescritos: contá-los à parte é uma unidade própria da purga, e um motivo novo pede migração |
+| 5. O `?` da 4.48 também casa a `/`: uma chave com o comprimento da canónica e outros segmentos passava (medido pelo revisor), e o texto público dizia «com chaves da forma canónica» | corrigido | Uma recusa (`Deny`) de `s3:PutObject` em qualquer chave com mais de cinco `/` (decisão do executor acima). Medida contra a 4.48: as cinco formas com uma `/` a mais a 403, as partes incluídas; o controlo sem a recusa deixou-as passar. Quatro chaves novas no subensaio «escrever fora da forma da chave», e a mutação sem a recusa morre. O texto público fica verdadeiro: a chave tem os segmentos e os comprimentos da canónica |
+
+**As notas:**
+
+- **O texto do resto ainda deixava ler a via.** O subensaio que media o resto saiu do ensaio público, e a medida fica no registo interno; a frase sobre o tenant dentro da classe saiu dos quatro sítios onde estava.
+- **O comentário do ensaio dizia «a classe tem de ser o segundo segmento», e o oráculo era mais fraco.** O comentário diz agora só o que o `*` fazia; as chaves com uma `/` a mais provam o resto (achado 5).
+- **O Contexto e o Objectivo do KAM-304 diziam mais do que o código.** A exportação só falha quando os objectos se lêem (abaixo do tecto e fora da classe da própria exportação), e o Objectivo diz onde fica escrito quantos houve.
+- **A contagem das notas da primeira revisão.** Eram oito, mais duas que ficam como estão.
+- **A integração com o KAM-257.** A emenda do dicionário é a 1.164; o passo é um elemento da lista da `entrypoint`, depois do arranque do mTLS; o *lint* do `compose_prod` dá 0 achados e o canário 103 de 103. O caso `armazenamento-grpc-entrada-antiga` do KAM-257 volta à entrada antiga **com** o passo das identidades, para disparar só a regra do mTLS.
 
 ---
 
@@ -4336,10 +4427,10 @@ Em `staging` e `prod`, a página Social do painel mostra a imagem e abre a desca
 
 ### Critérios de Aceitação
 
-- [ ] Um endpoint `https` público do STO, conforme a D6: uma rota do `proxy-tls` para o `seaweedfs` só com leitura por URL assinado (nenhuma escrita, nenhuma listagem, nenhuma consola), ou o endpoint do fornecedor gerido. A assinatura confere com o cabeçalho `Host` que o servidor vê.
+- [x] Um endpoint `https` público do STO, conforme a D6: uma rota do `proxy-tls` para o `seaweedfs` só com leitura por URL assinado (nenhuma escrita, nenhuma listagem, nenhuma consola), ou o endpoint do fornecedor gerido. A assinatura confere com o cabeçalho `Host` que o servidor vê.
 - [ ] Em alternativa, se a D6 não o permitir: a imagem pela origem do painel, com o AGR a ler os bytes e o `onboarding-web` sem as credenciais do STO (Q2 = A), escrita como decisão do fundador.
 - [ ] O `KAMBA_STORAGE_ENDPOINT_PUBLICO` preenchido no deploy de `staging` e `prod`, e um ensaio de ponta a ponta: a imagem carrega e a descarga abre a partir de um navegador fora da rede `data`.
-- [ ] Nenhum URL assinado em `http` fora de `dev`, e nenhum objecto de outro tenant alcançável pelo endpoint público.
+- [x] Nenhum URL assinado em `http` fora de `dev`, e nenhum objecto de outro tenant alcançável pelo endpoint público.
 
 ### Detalhes Técnicos
 
@@ -4365,6 +4456,58 @@ Objectivo: a página Social do painel com a imagem e a descarga por https em sta
 Regras: a D6 é do fundador; nenhuma escrita nem listagem pelo endpoint público; nenhuma chave real.
 Testes: integração a partir de fora da rede data e adversarial.
 ```
+
+### Decisões do fundador
+
+Data: 2026-12-05. Autor: o fundador (respondida no chat da coordenação, e trazida por ela).
+
+| Data | Autor | Pergunta | Decisão |
+|---|---|---|---|
+| 2026-12-05 | O fundador (respondida no chat da coordenação, e trazida por ela) | **Por onde a borda alcança o armazenamento.** A: uma quinta rede, `sto`, interna e só com o `proxy-tls` e o `seaweedfs`, o que emenda a regra 2 do `../docs/tecnica/09_Topologia_Operacao_Escala.md` §3.2 e o `REDES` da `compose_prod lint`; B: o `proxy-tls` em `data`, sem emenda, mas com a borda a alcançar o PostgreSQL e a Valkey; C: um contentor intermédio em `app` e `data`, só para encaminhar | **Opção A.** Aprovados: a rede `sto`; a mudança ao critério do *gate* de redes (a regra 2 do §3.2 e o `REDES`, com o achado novo `servico-na-sto` e os dois casos do canário); e o compose de `prod` e o `caddy/Caddyfile` na forma deste bloco (a rota `@sto_publico`, nenhum segredo, porta ou ficheiro montado novo). B e C recusadas |
+
+### Decisões do executor
+
+- **O critério 1 segue o ramo do `proxy-tls`.** A D6 fechou por SeaweedFS no k3s dos servidores do fundador (2026-12-05, `../docs/tecnica/00_Arquitectura_Solucao.md` §13.3), e não há fornecedor gerido. O critério 2, a imagem pela origem do painel, não se aplica.
+- **A borda alcança o armazenamento por uma rede própria, `sto`**, interna e só com o `proxy-tls` e o `seaweedfs`, e não por `data`, onde estão a base e a fila. A `compose_prod lint` recusa um terceiro membro (`servico-na-sto`) e o `seaweedfs` fora de `data` e da `sto`; o canário tem os dois casos. No k3s, o gerador faz dela a `NetworkPolicy` `rede-sto`.
+- **A rota é a mesma nas três bordas** (`prod`, *staging* e a gerada para o k3s), logo a seguir à recusa das formas estranhas. Só passa um `GET` cujo `orig_uri` é exactamente `/<bucket>/t/<uuid>/arte/<aaaa>/<mm>/<uuid>` com a consulta do `presignar_get` por inteiro e por ordem, sem `Authorization` e sem o `Host` do endpoint interno (`seaweedfs`). Tudo o resto é o 404 da borda. A classe fica presa à `arte`: é a única que o AGR assina para o navegador, e a credencial do painel (KAM-252) escreve noutra.
+- **O `Host`.** A 4.48 confere a assinatura contra o `X-Forwarded-Host` quando ele vem, e só depois contra o `Host` (medido). A rota tira o `X-Forwarded-Host`, e o servidor confere o `Host` que vê, que é o do navegador, porque o Traefik e o Caddy o passam tal e qual. Por isso o endpoint público tem de ser a origem exacta que o navegador abre.
+- **A rota tira o `Cookie`**, porque a sessão do painel é da mesma origem, e o `Set-Cookie`, o `Server` e os `Seaweed-*` da resposta. A resposta leva `Content-Security-Policy: default-src 'none'; sandbox` e `X-Content-Type-Options: nosniff`: o objecto mostra-se como imagem e nunca corre como página da origem do painel. O corte do `Cookie` e do `Set-Cookie` não se mede contra o servidor, que ignora um e nunca manda o outro: prende-o o leitor da borda (`borda_staging.STO_COMO`), que levanta com uma linha a menos.
+- **O endpoint público de *staging* vem do nó**: `do_no: entrada` no `infra/k3s/staging/configuracao.yaml`, que o `segredos` escreve como `https://` e o nome do `Ingress` `entrada`. Nenhum domínio vai a um ficheiro versionado. O `valores.py` passa a levar ao Secret um valor do nó que o compose tem por opcional. Em `prod`, o valor é do *deploy*, que não está neste repositório.
+
+### Revisão adversarial
+
+Uma revisão, por um agente que não viu o raciocínio do executor, sobre o diff inteiro. Correu os ensaios, uma sonda própria em Docker nas três bordas (`Authorization` vazio, método em minúsculas, URI absoluta, `Forwarded: host=`, GET com corpo, `Range`, cabeçalhos `x-amz-*` a mais, um objecto `text/html`) e mutações. Nenhuma forma de pedido escreveu, listou ou leu fora da classe `arte` ou de outro tenant. Nenhum achado grave.
+
+| # | Achado | Veredicto | Desfecho |
+|---|---|---|---|
+| 1 | A borda de `prod` aceita qualquer `Host`: um URL assinado para o endpoint interno (`http://seaweedfs:8333`), pedido com o `Host` dele, abria o objecto | confirmado (200 nas três bordas); nenhum assinador da árvore assina a classe `arte` com o endpoint interno | **Corrigido**: `not host seaweedfs` na rota, e o caso `interno: o URL assinado para o seaweedfs` dá o 404 da borda |
+| 2 | A rede `sto` não restringe portas nem sentido: a borda alcança também o gRPC 18333 do `seaweedfs`, e o `seaweedfs` alcança o `proxy-tls:8443` | confirmado por leitura; o 18333 exige mTLS desde o KAM-257, e a borda não tem o certificado | **Não corrigido**: é a forma que o fundador aprovou (opção A). Uma `NetworkPolicy` com porta e sentido pede ao gerador do k3s uma excepção à regra «cada rede é uma política», e no compose uma rede não tem portas. Fica escrito |
+| 3 | O ensaio não mede o corte do `Cookie` e do `Set-Cookie` (a 4.48 ignora um e nunca manda o outro), nem o do `X-Forwarded-Host` na borda de `prod` (o Caddy reescreve-o) | confirmado por mutação; o leitor estrito apanha as três | **Escrito**: o leitor da borda prende as linhas, e o bloco e o ensaio dizem que o comportamento não se mede ali |
+| 4 | A `main` andou (o #340 subiu o piso do `lint_bloco` para 120) e o ramo colidia nas mesmas linhas | confirmado | **Integrado**: o piso fica em 120 com 241 medidos |
+| 5 | As mensagens da `compose_prod lint` falavam em «quatro» redes | confirmado | **Corrigido** |
+| 6 | A borda devolvia `Server: SeaweedFS … 4.48` e `Seaweed-X-Amz-Owner` | confirmado | **Corrigido**: `header_down -Server` e `-Seaweed-*`, medidos no positivo (`sem_servidor`) |
+
+### Verificação dos Critérios de Aceitação
+
+Quatro critérios: **dois marcados**, um que não se aplica e um parcial. O parcial é o ensaio de ponta a ponta no navegador real, que é do *staging* e não corre aqui.
+
+Os ensaios:
+- [`tools/compose_prod/tests/ensaio_sto_publico.py`](../tools/compose_prod/tests/ensaio_sto_publico.py) corre o SeaweedFS 4.48 da imagem e do comando do compose de `prod`, e as três bordas na imagem do `proxy-tls`. Os URLs assinam-se pela porta do STO (`criar_storage_s3(...).sign_url`), em `https`, com um nome `.invalid`. São **84 casos, todos certos**, a 2026-12-05, na árvore integrada com a `main` em `cf58669b` (o #346 do KAM-252 fundido): o `seaweedfs` arranca pelo `identidades.sh` e pelo `-s3.config` do compose de `prod`, e um URL de A assinado com o par do painel passa a borda e o servidor recusa-o (403). Corre com Docker, fora dos *gates*;
+- [`tools/compose_prod/tests/test_sto_publico.py`](../tools/compose_prod/tests/test_sto_publico.py) confere a forma do pedido, nenhum `http` fora de `dev` e a rede `sto`; o [`test_borda_prod.py`](../tools/compose_prod/tests/test_borda_prod.py) e o [`test_staging.py`](../tools/compose_prod/tests/test_staging.py) lêem a rota pelo leitor da borda; e o [`test_valores.py`](../tools/k3s_staging/tests/test_valores.py) confere o endpoint do nó (gate 4, suites de `tools/`);
+- a `compose_prod lint` e o canário dela, com 105 casos a morder, 18 de 18 regras (gate 2).
+
+| Critério | Estado | Evidência nomeada |
+|---|---|---|
+| 1 | marcado | A rota `@sto_publico` do `proxy-tls` para o `seaweedfs:8333`, pela rede `sto`, nas três bordas. **Só leitura, pela borda**: uma escrita (`PUT` com o URL de leitura e com credencial, `POST ?uploads`, `DELETE`), uma listagem (a raiz, o *bucket*, o *bucket* com credencial, o prefixo do tenant e o da classe), uma consola (`/status`, `/cluster/status`, `/ui/`), outra classe assinada, um `HEAD`, um parâmetro a mais (`response-content-type`, `acl`), sem assinatura ou com `Authorization` dão o 404 da borda, sem chegar ao servidor (os grupos `escrita`, `listagem`, `consola`, `outra classe`, `metodo`, `consulta` e `credencial` do `ensaio_sto_publico.py`; `test_o_que_nao_e_um_url_de_leitura_de_uma_arte_fica_na_borda`). **O `Host`**: o positivo abre com o `Host` assinado; outro `Host` dá 403 do servidor; um `X-Forwarded-Host` forjado não muda o que o servidor confere. Sem o `header_up -X-Forwarded-Host`, a borda do k3s, que confia no Traefik, avermelha estes dois casos (medido com a linha tirada). Um URL assinado para o endpoint interno, com o `Host` dele, dá o 404 da borda (o caso `interno`) |
+| 2 | não aplicável | A D6 permitiu o critério 1 (decisões do executor) |
+| 3 | parcial | **Preenchido em *staging***: `do_no: entrada`, sempre em `https` (`test_gera_todas_as_chaves_e_nao_as_imprime`, `test_o_que_vai_ao_secret`, `test_no_cluster_e_a_entrada_em_https`). Em `prod`, o valor é do *deploy* e o compose tem-no sem omissão (`test_os_compose_de_prod_e_de_staging_nao_tem_omissao`). **O ensaio de ponta a ponta no navegador fica NÃO VERIFICADO**: é do *staging*, depois da fusão, com os passos da Definition of Done |
+| 4 | marcado | **Nenhum URL assinado em `http` fora de `dev`**: o `assinador_publico` do AGR já recusa um `http` (KAM-246, `test_um_endpoint_http_e_recusado_fora_de_dev_e_passa_em_dev`); o *staging* escreve-o em `https` e nenhum compose de `prod` ou de *staging* tem uma omissão em `http` (`TestNenhumHttpForaDeDev`). **Nenhum objecto de outro tenant pelo endpoint público**: o URL de A com a chave de B, com outro objecto de A, com a assinatura trocada ou expirado dá 403 do servidor (`SignatureDoesNotMatch`), sem os bytes de B no corpo (o grupo `isolamento` do `ensaio_sto_publico.py`, nas três bordas). A assinatura é do servidor, e é ela que separa os tenants |
+
+### Verificação da Definition of Done
+
+| *Definition of Done* | Estado | Evidência |
+|---|---|---|
+| Critérios satisfeitos; o achado 1 da revisão adversarial do KAM-246 revisto com a evidência | parcial | O achado 1 do KAM-246 está revisto. Falta o critério 3, no navegador real. Em *staging*, depois da fusão, primeiro `python -m k3s_staging --root .. segredos …` e depois `aplicar`: sem isso o Secret não tem a chave, e o `aplicar` recusa. Depois, de um navegador fora da rede `data`, o dono abre `/painel/social` com um item `aprovado` com arte. A imagem carrega (200 do `seaweedfs`, com a CSP `sandbox`) e a descarga abre (302 do painel para o URL de cinco minutos, e depois 200). O mesmo URL com a chave de outro tenant dá 403 |
 
 
 ---
@@ -4626,3 +4769,5 @@ Testes: rascunho e publicado de ponta a ponta, o aviso com o caminho, o que hoje
 | 1.44 | Novembro 2026 | **KAM-253 (EPIC-09) revê a assimetria do KAM-245.** Escrita como 1.43 e renumerada na integração, depois do KAM-246. Pela decisão A do fundador de 2026-11-24, a re-análise de uma mudança de política também tira do catálogo visível o publicado que bloqueia. No bloco do KAM-245 ficam anotados «Revisto pelo KAM-253» a decisão A, a decisão do executor sobre a corrida com a re-análise, a linha 3 da verificação e o ponto da re-análise, com os nomes novos dos ensaios. A tranca e a saída de publicado do KAM-245 mudaram para o `packages/core-ts/src/screening/retirada.ts`. | Equipa KAMBÁ |
 | 1.45 | Novembro 2026 | **KAM-256 entregue: a entrega concorrente do social devolve a legenda ao dono, em vez de um `KeyError` no turno.** Sem migração, sem contrato e sem emenda do dicionário. O caminho da corrida do `deliver_content` devolve a mesma vista do item já `entregue` (a legenda e a nota, sem os termos), e o `_entregar` do vertical do dono responde com a frase de erro a uma vista sem legenda. Bloco do KAM-256: a verificação dos critérios (quatro marcados) e da DoD, com o ensaio da corrida visto a falhar contra a `main` em `373d1367`, e a revisão adversarial (sete mutações, nenhuma sobrevivente; dez achados, nenhum confirmado). Medido contra a `main` em `373d1367`. | Equipa KAMBÁ |
 | 1.46 | Dezembro 2026 | **KAM-303** acrescentado pela coordenação, sem implementação, a partir de um achado do KAM-301: o dono muda o nome de um artigo pelo chat depois de o rascunho estar gravado. Hoje só uma pergunta do pipeline o deixa mudar, e o painel só muda o preço e o stock. Fase 1, P2, depende do KAM-119 e do KAM-301; o `Bloqueia` do KAM-119 ganha-o. O `Bloqueia` do **KAM-125** ganha o **KAM-302**, aberto no EPIC-03 no mesmo PR. | Equipa KAMBÁ |
+| 1.47 | Dezembro 2026 | **KAM-252 entregue: a credencial do painel só escreve na classe `media_imagem`, recusada pelo servidor em tudo o resto.** Escrita como 1.46 e renumerada na integração, depois do KAM-302 e do KAM-303. Sem migração e sem contrato. Pelas decisões do fundador de 2026-12-05 (a D6 no SeaweedFS do k3s; a opção A; os dois segredos novos), o `onboarding-web` assina com o `storage_painel_access_key_id` e o `storage_painel_secret_access_key`, e o `seaweedfs` arranca com um ficheiro de identidades escrito no `tmpfs` pelo `infra/compose/seaweedfs/identidades.sh`, com uma política só de `s3:PutObject` em chaves da forma canónica da `media_imagem`. O **KAM-304** (EPIC-09) abre neste PR como credor do resto, que o fundador aceitou a 2026-12-05. Emenda 1.164 do dicionário (§3.11, §3.81; escrita como 1.163 e renumerada na integração, depois do KAM-257). Bloco do KAM-252: as decisões do fundador e do executor, e a verificação dos critérios (três marcados), da DoD e das duas revisões adversariais, com o ensaio contra o servidor real e cinco mutações mortas (`docs/evidencia/KAM-252.md`). O piso do `lint_bloco` fica em 120 (241 medidos). O bloco do KAM-243 revisto na decisão de 2026-11-23 e no critério 3. Escrita contra a `main` em `e88d5b58` e integrada com a `main` em `dac779e1`, em `0413673a`, em `12cbecec` e em `72ec81a7`. | Equipa KAMBÁ |
+| 1.48 | Dezembro 2026 | **KAM-255 entregue: o endpoint `https` público do STO.** Escrita como 1.47 e renumerada na integração, depois do KAM-252. A borda (`proxy-tls`) encaminha ao `seaweedfs`, por uma rede própria `sto`, só o `GET` de um objecto da classe `arte` por URL assinado, nas três bordas; o *staging* assina com a origem da entrada, em `https`. Bloco do KAM-255: a decisão do fundador de 2026-12-05 (opção A, a rede `sto`, e o compose de `prod` aprovado), as caixas dos critérios 1 e 4, as decisões do executor e a verificação, com o critério 3 parcial (o navegador real é do *staging*). O achado 1 da revisão adversarial do KAM-246 revisto. Escrita contra a `main` em `12cbecec`. | Equipa KAMBÁ |

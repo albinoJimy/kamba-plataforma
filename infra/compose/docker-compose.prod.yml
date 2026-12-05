@@ -28,6 +28,8 @@
 #          servicos de aplicacao que precisam de base estao em `app` **e** em
 #          `data`; os de `data` nunca estao em `app`.
 #   ops    `internal: true`. Operacao. Hoje tem um membro, o `prometheus`.
+#   sto    `internal: true`. KAM-255. So o `proxy-tls` e o `seaweedfs`: a borda le
+#          um objecto por URL assinado sem entrar em `data`.
 #
 # **Uma rede declarada e sem membros nao e criada** — medido na mesma arvore de
 # ensaio: com o `ops` sem servicos, `docker network ls` mostrava tres redes e
@@ -171,9 +173,12 @@ services:
       - NET_BIND_SERVICE
     ports:
       - "443:8443"
+    # KAM-255: e a `sto`, so para ler um objecto do `seaweedfs` por um URL
+    # assinado (a rota esta no `caddy/Caddyfile`). Nunca a `data`.
     networks:
       - edge
       - app
+      - sto
     mem_limit: 512m
     memswap_limit: 512m
     cpus: 0.5
@@ -1117,8 +1122,11 @@ services:
       # KAM-243 (pela forma da decisao do fundador de 2026-11-21, P4 opcao A): o
       # STO da foto do dono pelo painel. O `server.ts` guarda-a pelo MED na
       # classe `media_imagem` do tenant da sessao, e fora de `dev` nao arranca
-      # sem a configuracao e as duas chaves.
-      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento}
+      # sem a configuracao e as duas chaves. KAM-252 (decisao do fundador de
+      # 2026-12-05, opcao A): as chaves sao as **do painel**, que o `seaweedfs`
+      # so deixa escrever chaves da forma canonica da `media_imagem`; o par do
+      # `StorageProvider`, que le e apaga todos os tenants, ja nao chega aqui.
+      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento }
       KAMBA_STORAGE_BUCKET: ${KAMBA_STORAGE_BUCKET:?o deploy nomeia o bucket}
       KAMBA_STORAGE_REGION: ${KAMBA_STORAGE_REGION:?o deploy nomeia a regiao}
       KAMBA_STORAGE_DESTINO_COUNTRY: ${KAMBA_STORAGE_DESTINO_COUNTRY:?o deploy diz o pais do armazenamento (ADR-008)}
@@ -1146,8 +1154,8 @@ services:
       KAMBA_SECRET_KEK_TELEFONE_DO_CASO_ANTERIOR: ${KAMBA_SECRET_KEK_TELEFONE_DO_CASO_ANTERIOR:-}
       KAMBA_SECRET_KEK_DADOS_DO_CASO: ${KAMBA_SECRET_KEK_DADOS_DO_CASO:?o cofre entrega a KEK do NIF e do e-mail do caso}
       KAMBA_SECRET_KEK_DADOS_DO_CASO_ANTERIOR: ${KAMBA_SECRET_KEK_DADOS_DO_CASO_ANTERIOR:-}
-      KAMBA_SECRET_STORAGE_ACCESS_KEY_ID: ${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?o cofre entrega a chave de acesso do armazenamento}
-      KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY: ${KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY:?o cofre entrega o segredo do armazenamento}
+      KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID: ${KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID:?o cofre entrega a chave de acesso do painel no armazenamento}
+      KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY: ${KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY:?o cofre entrega o segredo do painel no armazenamento}
       KAMBA_SECRET_ONBOARDING_LOTE_TOKEN: ${KAMBA_SECRET_ONBOARDING_LOTE_TOKEN:?o cofre entrega a credencial da rota interna do lote}
     entrypoint: ["/bin/sh", "/run/kamba/lancador.sh", "/usr/local/bin/docker-entrypoint.sh"]
     command: ["node", "services/onboarding-web/src/server.ts"]
@@ -1845,7 +1853,9 @@ services:
     #   * o par do `StorageProvider` no ambiente: com `AWS_ACCESS_KEY_ID` e
     #     `AWS_SECRET_ACCESS_KEY`, e sem ficheiro de configuracao, a 4.48 cria a
     #     identidade de administracao e recusa o anonimo (403 `AccessDenied`) —
-    #     a forma que a suite de contrato do KAM-011 ja usa;
+    #     a forma que a suite de contrato do KAM-011 ja usa. Desde o KAM-252 o
+    #     par vai no ficheiro do `-s3.config`, com a identidade do painel, e a
+    #     4.48 deixa de o ler do ambiente;
     #   * o *master*, o *volume* e o *filer* no *loopback* (`-ip.bind`), e so o
     #     S3 em todas as interfaces (`-s3.ip.bind`). O Iceberg (8181) e o Lance
     #     (9101) desligam-se: nenhum consumidor os usa.
@@ -1873,9 +1883,20 @@ services:
       - "-s3.ip.bind=0.0.0.0"
       - "-s3.port.iceberg=0"
       - "-s3.port.lance=0"
+      # KAM-252: as identidades vem do ficheiro que o `identidades.sh` escreve
+      # no `tmpfs`; sem ele, o S3 nao arranca.
+      - "-s3.config=/tmp/s3/identidades.json"
     # KAM-260: os segredos vao no ficheiro que o lancador carrega, e nao no
     # `environment:` (ADR-L002 §1, emenda *proposta*).
+    # KAM-252: o bucket entra no recurso da politica do painel. Nao e segredo.
+    environment:
+      KAMBA_STORAGE_BUCKET: ${KAMBA_STORAGE_BUCKET:?o deploy nomeia o bucket}
     x-segredos:
+      # KAM-252 (decisao do fundador de 2026-12-05, opcao A): o par do painel,
+      # com que o `identidades.sh` cria a identidade `painel_foto`, so com
+      # `s3:PutObject` numa chave com a forma `t/{tenant}/media_imagem/{aaaa}/{mm}/{uuid}`.
+      KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID: ${KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID:?o cofre entrega a chave de acesso do painel no armazenamento}
+      KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY: ${KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY:?o cofre entrega o segredo do painel no armazenamento}
       # O mesmo par com que o `StorageProvider` assina (ADR-L002): o servidor
       # passa a ser o outro lado da assinatura.
       AWS_ACCESS_KEY_ID: ${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?o cofre entrega a chave de acesso do armazenamento}
@@ -1883,6 +1904,11 @@ services:
       # KAM-257: o certificado e a chave do mTLS do gRPC, em PEM e em base64
       # numa linha (`storage_grpc_tls` no inventario).
       KAMBA_SECRET_STORAGE_GRPC_TLS: ${KAMBA_SECRET_STORAGE_GRPC_TLS:?o cofre entrega o certificado do gRPC do armazenamento}
+    # KAM-252: o `identidades.sh` escreve as duas identidades do S3 (a de
+    # administracao, com o par do `StorageProvider`, e a do painel, so de escrita
+    # na `media_imagem`). A 4.48 deixa de ler o `AWS_*` do ambiente quando ha
+    # `-s3.config`: o par de administracao entra pelo ficheiro, e e por isso que
+    # continua aqui com o nome que a regra do KAM-249 confere.
     # A forma e fixa: a regra `r_grpc_do_armazenamento_com_mtls` do
     # `tools/compose_prod` compara-a com a dela, e o manifesto de `staging`
     # copia-a. O `$$` e o `$` do `sh`, escapado da interpolacao.
@@ -1903,6 +1929,11 @@ services:
         for c in MASTER VOLUME FILER S3 CLIENT; do export "WEED_GRPC_$${c}_CERT=/tmp/grpc/tls.pem" "WEED_GRPC_$${c}_KEY=/tmp/grpc/tls.pem"; done
         exec "$$@"
       - seaweedfs-grpc
+      # KAM-252: o `exec "$$@"` de cima passa ao passo das identidades do S3,
+      # que escreve o ficheiro do `-s3.config` em `/tmp/s3/`, tira os segredos do
+      # ambiente e passa ao `/entrypoint.sh` da imagem.
+      - /bin/sh
+      - /opt/kamba/identidades.sh
       - /entrypoint.sh
     volumes:
       - seaweedfs-data:/data
@@ -1913,8 +1944,19 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind
+        source: ./seaweedfs/identidades.sh
+        target: /opt/kamba/identidades.sh
+        read_only: true
+        # Como o do lancador: sem o ficheiro, o deploy falha, e nao cria uma
+        # pasta vazia no lugar dele.
+        bind:
+          create_host_path: false
+    # KAM-255: e a `sto`, onde so a borda o alcanca, para a leitura por URL
+    # assinado. O resto de `data` continua fora do alcance da borda.
     networks:
       - data
+      - sto
     mem_limit: 1024m
     memswap_limit: 1024m
     cpus: 1.0
@@ -2181,6 +2223,13 @@ networks:
   # e com o KAM-080 o resto. O pgBackRest vai precisar de sair para o
   # repositorio fora do *host*, e ha-de sair pelo `proxy-saida` como os outros.
   ops:
+    driver: bridge
+    internal: true
+
+  # KAM-255. `internal: true`, e so dois membros: o `proxy-tls` e o `seaweedfs`.
+  # E por aqui que a borda le um objecto por URL assinado, sem entrar em `data`,
+  # onde estao a base e a fila. O `compose_prod` falha com outro membro.
+  sto:
     driver: bridge
     internal: true
 

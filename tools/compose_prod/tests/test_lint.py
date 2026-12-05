@@ -54,9 +54,11 @@ class TestArvoreReal(unittest.TestCase):
         )
 
     def test_as_quatro_redes_e_so_a_edge_tem_rota(self) -> None:
+        # A quinta, `sto`, e interna, e so da borda e do armazenamento (KAM-255).
         self.assertEqual(
-            lint.REDES, {"edge": False, "app": True, "data": True, "ops": True}
+            lint.REDES, {"edge": False, "app": True, "data": True, "ops": True, "sto": True}
         )
+        self.assertEqual(lint.SO_NA_STO, {"proxy-tls", "seaweedfs"})
 
     def test_a_soma_dos_limites_reconcilia_com_o_bloco_e_com_o_kam_187(self) -> None:
         """O bloco propoe limites que somam ~23,5 GB; o KAM-187 soma-lhes 1 088 MiB.

@@ -132,7 +132,8 @@ class TestRotas(unittest.TestCase):
 
     def test_cada_servico_de_prod_tem_rota_ou_razao(self):
         alvos = {s for _, _, s in borda.regras(PROD)}
-        self.assertEqual(alvos, {"gwy", "onboarding-web", "chatwoot"})
+        # O `seaweedfs` so para ler um objecto por URL assinado (KAM-255, `borda.STO`).
+        self.assertEqual(alvos, {"gwy", "onboarding-web", "chatwoot", "seaweedfs"})
         self.assertLessEqual(set(_servicos()) - alvos, set(borda.SERVICOS_FORA_DA_BORDA))
 
     def test_prod_monta_esta_borda(self):

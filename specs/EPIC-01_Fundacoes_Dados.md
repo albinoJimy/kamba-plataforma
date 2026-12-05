@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Fundações e Dados |
-| Versão | 1.65 |
+| Versão | 1.66 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -124,6 +124,9 @@ KAM-144.
 | [KAM-213](tickets/KAM-213.md) | Dois ensaios de base de dados do `core-ts` ficam vermelhos ao acaso: uma ordem ao milissegundo e uma corrida que o ensaio não forçava | fix | S | P1 | KAM-019, KAM-198 |
 | [KAM-229](tickets/KAM-229.md) | A asserção de privacidade do `agent.replied` procura «999» num envelope de UUID, e o gate 8 cai em ~3% das corridas | fix | S | P1 | KAM-224 |
 | [KAM-258](tickets/KAM-258.md) | O literal da mutação do piso do `lint_bloco` fica atrás do `lint.py`, e nenhum ensaio o compara | fix | S | P1 | KAM-183 |
+| [KAM-305](tickets/KAM-305.md) | A cobertura Python do *gate* 4 corre as suites de `tools/` uma a uma, e leva 43 dos 53 minutos do *gate* | chore | M | P1 | KAM-002 |
+| [KAM-306](tickets/KAM-306.md) | Os ensaios dos *linters* relêem o repositório inteiro em cada caso, e as suites de `tools/` levam minutos | chore | M | P1 | KAM-002 |
+| [KAM-307](tickets/KAM-307.md) | O *gate* 4 corre as suites do `agr` e da `py-core` três vezes, e a corrida sem rastreador é a que se pode poupar | chore | S | P2 | KAM-173 |
 
 ---
 
@@ -222,3 +225,4 @@ KAM-144.
 | 1.63 | Novembro 2026 | **KAM-258** acrescentado **e entregue no mesmo PR**, escrito como KAM-257 e renumerado na integração, depois do KAM-257 do PR do KAM-249. O bloco vive em `tickets/KAM-258.md`, pela convenção do KAM-155. Um ensaio na suite do `lint_bloco` prende o literal da mutação do piso e o §4 de `../docs/lint-bloco.md` à constante do `lint.py`, e cada mutação do inventário ao seu texto: o «NAO APLICOU» da varredura passa a dar vermelho no gate 4. | Equipa KAMBÁ |
 | 1.64 | Novembro 2026 | O `Bloqueia` do **KAM-010** ganha o **KAM-269** (EPIC-08), credor da caixa 8 do KAM-264. Nenhuma caixa muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.65 | Dezembro 2026 | O `Bloqueia` do **KAM-004** ganha o **KAM-286** (EPIC-07). Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
+| 1.66 | Dezembro 2026 | **KAM-305**, **KAM-306** e **KAM-307** acrescentados, sem implementação: o tempo do *gate* 4 (cobertura Python de `tools/` em paralelo, medição suite a suite e trabalho repetido fora das mais lentas, e a proposta ao fundador de correr o `agr` e a `py-core` duas vezes em vez de três). O `Bloqueia` do **KAM-002** ganha o 305 e o 306, e o do **KAM-173** o 307. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |

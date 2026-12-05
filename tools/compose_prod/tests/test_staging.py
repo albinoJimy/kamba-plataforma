@@ -171,7 +171,8 @@ class TestBorda(unittest.TestCase):
 
     def test_cada_servico_da_pilha_tem_rota_ou_razao(self):
         alvos = {s for _, _, s in borda.regras(BORDA)}
-        self.assertEqual(alvos, {"gwy", "onboarding-web", "chatwoot", "pay", "privacidade"})
+        # O `seaweedfs` so para ler um objecto por URL assinado (KAM-255, `borda.STO`).
+        self.assertEqual(alvos, {"gwy", "onboarding-web", "chatwoot", "pay", "privacidade", "seaweedfs"})
         # KAM-310: cada destino da borda e um servico do compose; sem ele, a rota dava 502.
         self.assertLessEqual(alvos, set(_servicos()[1]))
         self.assertEqual(set(_servicos()[1]) - alvos, set(borda.SERVICOS_FORA_DA_BORDA))
