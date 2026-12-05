@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.164"
+versao_dicionario: "1.165"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -2405,6 +2405,19 @@ entradas:
     nomes:
       - "storage_grpc_tls"
       - "KAMBA_SECRET_STORAGE_GRPC_TLS"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.11"
+    conceito: "id dos segredos do painel no armazenamento: a identidade que o servidor só deixa escrever na classe media_imagem"
+    canonico: "storage_painel_access_key_id, storage_painel_secret_access_key"
+    literais:
+      - "storage_painel_access_key_id"
+      - "storage_painel_secret_access_key"
+    nomes:
+      - "id"
+      - "media_imagem"
+      - "storage_painel_access_key_id"
+      - "storage_painel_secret_access_key"
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.12"
@@ -22822,6 +22835,13 @@ entradas:
       - "dev"
       - "kamba_app"
       - "media_imagem"
+      - "SEGREDOS_DO_STO"
+      - "storage_painel_access_key_id"
+      - "storage_painel_secret_access_key"
+      - "montarArmazenamento"
+      - "StorageProvider"
+      - "s3"
+      - "PutObject"
     variantes_literais: []
   - seccao: "3.81"
     conceito: "Troca de telefone persistida"

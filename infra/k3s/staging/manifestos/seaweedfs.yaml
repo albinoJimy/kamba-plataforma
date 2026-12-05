@@ -22,7 +22,7 @@ items:
       labels:
         app.kubernetes.io/name: "seaweedfs"
     data:
-      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_SECRET_STORAGE_ACCESS_KEY_ID < /run/kamba/valores/KAMBA_SECRET_STORAGE_ACCESS_KEY_ID || :\nIFS= read -r KAMBA_SECRET_STORAGE_GRPC_TLS < /run/kamba/valores/KAMBA_SECRET_STORAGE_GRPC_TLS || :\nIFS= read -r KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY < /run/kamba/valores/KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY || :\nAWS_ACCESS_KEY_ID=\"${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?}\"\nAWS_SECRET_ACCESS_KEY=\"${KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY:?}\"\nKAMBA_SECRET_STORAGE_GRPC_TLS=\"${KAMBA_SECRET_STORAGE_GRPC_TLS:?}\"\nunset KAMBA_SECRET_STORAGE_ACCESS_KEY_ID KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY\n"
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_SECRET_STORAGE_ACCESS_KEY_ID < /run/kamba/valores/KAMBA_SECRET_STORAGE_ACCESS_KEY_ID || :\nIFS= read -r KAMBA_SECRET_STORAGE_GRPC_TLS < /run/kamba/valores/KAMBA_SECRET_STORAGE_GRPC_TLS || :\nIFS= read -r KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID < /run/kamba/valores/KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID || :\nIFS= read -r KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY < /run/kamba/valores/KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY || :\nIFS= read -r KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY < /run/kamba/valores/KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY || :\nAWS_ACCESS_KEY_ID=\"${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?}\"\nAWS_SECRET_ACCESS_KEY=\"${KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY:?}\"\nKAMBA_SECRET_STORAGE_GRPC_TLS=\"${KAMBA_SECRET_STORAGE_GRPC_TLS:?}\"\nKAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID=\"${KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID:?}\"\nKAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY=\"${KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY:?}\"\nKAMBA_STORAGE_BUCKET=\"kamba-staging\"\nunset KAMBA_SECRET_STORAGE_ACCESS_KEY_ID KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY\n"
   - apiVersion: "v1"
     kind: "Service"
     metadata:
@@ -68,6 +68,8 @@ items:
                 - "-c"
                 - "set -eu\numask 077\nmkdir -p /tmp/grpc\nprintf '%s' \"${KAMBA_SECRET_STORAGE_GRPC_TLS:?}\" | base64 -d > /tmp/grpc/tls.pem\nunset KAMBA_SECRET_STORAGE_GRPC_TLS\ngrep -q -- '-----BEGIN CERTIFICATE-----' /tmp/grpc/tls.pem\ngrep -q -- 'PRIVATE KEY-----' /tmp/grpc/tls.pem\nexport WEED_GRPC_CA=/tmp/grpc/tls.pem\nfor c in MASTER VOLUME FILER S3 CLIENT; do export \"WEED_GRPC_${c}_CERT=/tmp/grpc/tls.pem\" \"WEED_GRPC_${c}_KEY=/tmp/grpc/tls.pem\"; done\nexec \"$@\""
                 - "seaweedfs-grpc"
+                - "/bin/sh"
+                - "/opt/kamba/identidades.sh"
                 - "/entrypoint.sh"
               args:
                 - "server"
@@ -80,6 +82,7 @@ items:
                 - "-s3.ip.bind=0.0.0.0"
                 - "-s3.port.iceberg=0"
                 - "-s3.port.lance=0"
+                - "-s3.config=/tmp/s3/identidades.json"
               readinessProbe:
                 exec:
                   command:
@@ -114,6 +117,10 @@ items:
                   name: "memoria-0"
                 - mountPath: "/data"
                   name: "seaweedfs-data"
+                - mountPath: "/opt/kamba/identidades.sh"
+                  name: "ficheiros-1"
+                  readOnly: true
+                  subPath: "identidades.sh"
                 - mountPath: "/run/kamba"
                   name: "segredos"
                   readOnly: true
@@ -132,6 +139,12 @@ items:
             - name: "seaweedfs-data"
               persistentVolumeClaim:
                 claimName: "seaweedfs-data"
+            - configMap:
+                items:
+                  - key: "1-identidades.sh"
+                    path: "identidades.sh"
+                name: "seaweedfs-ficheiros"
+              name: "ficheiros-1"
             - name: "segredos"
               projected:
                 defaultMode: 288
@@ -144,6 +157,10 @@ items:
                           path: "valores/KAMBA_SECRET_STORAGE_ACCESS_KEY_ID"
                         - key: "KAMBA_SECRET_STORAGE_GRPC_TLS"
                           path: "valores/KAMBA_SECRET_STORAGE_GRPC_TLS"
+                        - key: "KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID"
+                          path: "valores/KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID"
+                        - key: "KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY"
+                          path: "valores/KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY"
                         - key: "KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY"
                           path: "valores/KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY"
                       name: "kamba-staging-valores"
