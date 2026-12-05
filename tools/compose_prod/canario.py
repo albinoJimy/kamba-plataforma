@@ -1133,7 +1133,9 @@ MINIMO_POR_REGRA: dict[str, frozenset[str]] = {
     "r_redes_declaradas": frozenset(
         {"rede-em-falta", "rede-com-rota", "rede-sem-rota", "rede-nao-declarada"}
     ),
-    "r_redes_por_servico": frozenset({"servico-em-edge", "dados-fora-de-data"}),
+    "r_redes_por_servico": frozenset(
+        {"servico-em-edge", "dados-fora-de-data", "servico-na-sto"}
+    ),
     "r_saida_pelo_proxy": frozenset(
         {"saida-sem-proxy", "allowlist-em-falta", "allowlist-sem-dono", "no-proxy-aberto"}
     ),
