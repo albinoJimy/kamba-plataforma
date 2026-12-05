@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Módulos de Entrada |
-| Versão | 1.45 |
+| Versão | 1.46 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md` (ADR-020, §13.3 D13), `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§21), `../docs/exploracao/14-tese-minima-e-plano-de-validacao.md` (H10–H12) |
@@ -81,6 +81,7 @@ Estado da evidência (E5): **CONFIRMADO** — preços e termos publicados dos fo
 | KAM-252 | STO no `onboarding-web`: a credencial do painel só de escrita na classe `media_imagem`, ou fora do painel | fix | M | P1 | KAM-243 |
 | KAM-255 | STO: o endpoint https público para os URLs assinados que o navegador abre, ou a imagem pela origem do painel | feature | M | P1 | KAM-246, KAM-011 |
 | KAM-256 | Social AI: a entrega concorrente que já foi feita devolve a legenda ao dono, em vez de um `KeyError` no turno | fix | S | P1 | KAM-122 |
+| KAM-303 | Catálogo do dono: mudar o nome de um artigo pelo chat depois de o rascunho estar gravado | feature | M | P2 | KAM-119, KAM-301 |
 
 ---
 
@@ -239,7 +240,7 @@ Uma revisão independente, que recebeu o diff e os critérios da `main` e não o
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-118, KAM-049, KAM-043 |
-| Bloqueia | KAM-125, KAM-127, KAM-202, KAM-231, KAM-245 |
+| Bloqueia | KAM-125, KAM-127, KAM-202, KAM-231, KAM-245, KAM-303 |
 | Responsável sugerido | Engenheiro de Comércio com Engenheiro de Runtime/IA |
 | Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§21.3), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§8, §17), `../docs/tecnica/evidencia/E5_Modulos_Entrada.md` (§7), `specs/EPIC-04_Core_Comercio.md` (KAM-049), ADR-007, ADR-020 |
 
@@ -1243,7 +1244,7 @@ Uma revisão independente, que recebeu o diff e o bloco e não o raciocínio do 
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-040, KAM-119, KAM-121, KAM-123 |
-| Bloqueia | KAM-127, KAM-237 |
+| Bloqueia | KAM-127, KAM-237, KAM-302 |
 | Responsável sugerido | Engenheiro de Runtime/IA (qualidade) com Responsável de Produto (T&S) |
 | Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§16, §21), `../docs/tecnica/08_Seguranca_Conformidade.md` (§18), `../docs/tecnica/evidencia/E5_Modulos_Entrada.md` (§2, B5, B11), `specs/EPIC-03_Agent_Runtime_Verticais.md` (KAM-040), `specs/EPIC-09_Onboarding_Governanca.md` (KAM-088), ADR-007, ADR-018, ADR-020 |
 
@@ -4462,6 +4463,84 @@ Uma revisão, por um agente que recebeu o bloco e o diff e não o raciocínio do
 
 ---
 
+## KAM-303 — Catálogo do dono: mudar o nome de um artigo pelo chat depois de o rascunho estar gravado
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-11 — Módulos de Entrada |
+| Fase | 1 |
+| Tipo | feature |
+| Prioridade | P2 |
+| Estimativa | M |
+| Dependências | KAM-119, KAM-301 |
+| Bloqueia | — |
+| Responsável sugerido | Engenheiro de Runtime/IA com Engenheiro de Comércio |
+| Documentos de referência | `../services/agr/src/kamba_agr/verticais/dono/catalogo.py`, `../services/agr/src/kamba_agr/catalogo/regras.py`, `../services/agr/src/kamba_agr/catalogo/nome_na_saida.py`, `../services/agr/src/kamba_agr/tls/catalogo_tools.py`, `../libs/py-core/src/kamba_core/catalogo/pipeline.py`, `../services/onboarding-web/src/painel/comercio.ts`, `../services/com/src/produtos/produtos.ts`, `../db/migrations/versions/0050_catalogo_ai.py`, os blocos do KAM-043, do KAM-119, do KAM-202 (em `EPIC-04_Core_Comercio.md`) e do KAM-301 (em `EPIC-03_Agent_Runtime_Verticais.md`) |
+
+### Contexto
+
+Aberto pela coordenação a partir de um achado do KAM-301 (#334). Quando o nome de um artigo faria a guarda de saída recusar a linha de artigo, o KAM-301 avisa o dono e pede-lhe que reveja o nome antes de publicar. Mas não lhe diz onde, e o dono não tem por onde o fazer.
+
+Medido por leitura na `main` em `e88d5b58`, a 2026-12-05 (**CONFIRMADO**):
+
+- **O pipeline aceita a correcção do nome, e a vertical do dono não a pede.** O `responder` do pipeline do catálogo (KAM-049) aceita uma correcção a qualquer campo da visão, o nome incluído, enquanto a ingestão está em `a_perguntar` ou em `rascunho`. A tool `create_product_draft` passa-lha pelas `respostas`. Mas a vertical do dono (KAM-119) só monta `respostas` para as perguntas em aberto, e o `repartir_respostas` reparte o texto pelos campos perguntados. Com o rascunho gravado e sem perguntas em aberto, há dois casos. Um texto do dono com a referência `PRD-…` reabre o resumo com `respostas` vazias. Um texto sem referência devolve o estado do catálogo. O nome não muda em nenhum dos dois. Logo o dono só muda o nome se o pipeline lho perguntar.
+- **Depois de `publicada`, a ingestão não aceita correcção nenhuma.** É um estado final: o `responder` devolve-a sem escrever, e o *trigger* da revisão `0050` recusa qualquer escrita numa linha publicada.
+- **O COM já aceita um nome novo num artigo publicado (KAM-202), mas nenhum caminho do AGR o pede.** O `upsert-product-draft` confere o nome novo pelo *screening* (`conferirNomeNovo`). O *trigger* `offer_terms_publicacao_segura` (revisão `0080`) devolve a `rascunho` um publicado cujo nome novo não tem decisão que o permita.
+- **O painel não muda o nome.** O `alterarOferta` do `onboarding-web`, pela rota `/internal/update-offer` do COM, só muda o preço e o stock.
+
+O resultado é que o aviso do KAM-301 pede ao dono uma acção que nenhum caminho lhe dá.
+
+### Objectivo
+
+Que o dono mude o nome de um artigo pelo chat, no rascunho e depois de publicado, e que o aviso do KAM-301 lhe diga como.
+
+### Critérios de Aceitação
+
+- [ ] **Com o rascunho gravado, o dono muda o nome pelo chat.** O rascunho reescreve-se pelo pipeline do KAM-049, com o *screening* e a completude outra vez, e o resumo novo traz o nome novo e o botão de publicar. Com um ensaio de ponta a ponta pela vertical do dono.
+- [ ] **Um artigo publicado também tem caminho no chat para mudar o nome,** e o nome novo passa pelo mesmo *screening* de categorias antes de chegar ao catálogo visível: nenhum nome entra no publicado sem o *screening* decidir. Com ensaio, incluindo um nome que o *screening* recusa.
+- [ ] **O aviso do KAM-301 diz ao dono como mudar o nome,** sem repetir o número. Se o nome novo também não sair, leva o mesmo aviso. A pergunta continua a ser feita à guarda e à `Oferta`, sem copiar a regra.
+- [ ] **Um texto do dono que não é um nome novo não muda o nome:** as respostas às perguntas em aberto, o eco do preço e do stock e os pedidos de estado do catálogo correm como hoje. Correm as suites da vertical do dono e o golden do dono.
+- [ ] **Só o dono muda o nome:** o caminho corre no grafo do dono, e um contacto que não é o dono não o alcança. Com ensaio.
+- [ ] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
+
+### Detalhes Técnicos
+
+- **Componentes:** a vertical do dono e as regras do catálogo no AGR, o pipeline do catálogo e, no caso publicado, a porta do AGR para a rota `upsert-product-draft` do COM.
+- **Duas escolhas voltam à coordenação antes do código:** (1) **como o dono diz o nome novo**: um botão «mudar o nome» no resumo e no aviso, cuja mensagem seguinte é o nome, ou um texto com a referência do produto; (2) **o caso publicado**. Há duas vias:
+  - (a) Reabrir a ingestão. Precisa de esquema: uma revisão nova do *trigger* da `0050` e das transições de `estados.py`.
+  - (b) O caminho do COM do KAM-202, sem esquema. A linha da ingestão fica então com o nome antigo, e o ticket tem de dizer qual das duas é a fonte do nome.
+
+  A proposta é o botão e a via (b), porque reaproveita o *screening* e o *trigger* que já existem.
+- **Esquema e contrato:** nenhum previsto pela via (b). A via (a) pára e volta à coordenação antes do código. O mesmo vale para uma rota nova no COM, uma coluna ou um evento.
+- **O golden do dono:** a impressão do código mede a vertical do dono, e por isso muda. Quem fundir depois do KAM-302 regista outra vez a *baseline* do dono.
+- **Fora do âmbito:** mudar o nome pelo painel, e mudar a guarda de saída ou a `Oferta`.
+
+### Testes Requeridos
+
+- O nome novo no rascunho, de ponta a ponta pela vertical do dono, com o resumo novo.
+- O nome novo num artigo publicado, com o *screening* a permitir e a recusar.
+- O aviso do KAM-301 com o caminho, e um nome novo que também não sai.
+- As respostas, os ecos e o estado do catálogo como hoje; o golden do dono.
+- Um contacto que não é o dono.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-303 da KAMBÁ (catálogo do dono: mudar o nome de um artigo pelo chat depois de o rascunho estar gravado).
+Lê specs/EPIC-11_Modulos_Entrada.md (blocos KAM-119 e KAM-303), o bloco KAM-301 em specs/EPIC-03_Agent_Runtime_Verticais.md, services/agr/src/kamba_agr/verticais/dono/catalogo.py e libs/py-core/src/kamba_core/catalogo/pipeline.py.
+Objectivo: o dono muda o nome de um artigo pelo chat, no rascunho e depois de publicado, e o aviso do KAM-301 diz-lhe como.
+Regras: o nome novo passa pelo screening antes de chegar ao catálogo visível; a guarda e a Oferta não mudam; as duas escolhas dos Detalhes Técnicos e qualquer esquema ou contrato novo voltam à coordenação antes do código.
+Testes: rascunho e publicado de ponta a ponta, o aviso com o caminho, o que hoje corre continua a correr, e um contacto que não é o dono.
+```
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | Risco / item | Estado | Impacto | Mitigação / critério de saída | Decisão |
@@ -4546,3 +4625,4 @@ Uma revisão, por um agente que recebeu o bloco e o diff e não o raciocínio do
 | 1.43 | Novembro 2026 | Escrita como 1.37 e renumerada na integração, depois do KAM-242, do KAM-241, do KAM-243, do KAM-245, do KAM-127 e do KAM-251. **KAM-246 entregue: a arte do módulo `social` como imagem no WhatsApp e a página Social do painel.** Revisão `0092` (sobre a `0091` do KAM-127): a `agent_replies.media_ref`, a chave do STO da arte, do tenant da linha e da classe `arte`, nunca com *template*. Emenda 1.147 do dicionário (escrita como 1.139 e renumerada na integração, depois do KAM-208, do KAM-247, do KAM-209, do KAM-243, do KAM-245, do KAM-240, do KAM-239 e do KAM-127; §3.80, §3.82). O corpo de imagem do Outbound, o carregamento na Meta e o consumidor `outbound` que lê o STO; a imagem na pré-visualização e na primeira entrega; as duas rotas internas do AGR e a página `GET /painel/social` com a ligação de 24 h. Bloco do KAM-246: as decisões do fundador de 2026-11-23 (Q2 = A e Q3 = A), as decisões do executor e a verificação dos critérios. A caixa do critério 8 do KAM-122 revista com a evidência. A decisão do fundador de 2026-11-23 sobre o endpoint público do STO (Q4 = A), a revisão adversarial, e o **KAM-255** acrescentado como credor dela. O **KAM-256** acrescentado como credor do KAM-122, a pedido da coordenação: a entrega concorrente do social devolve a vista sem a `entrega`, e o turno do dono parte com um `KeyError`. Escrita contra a `main` em `4e9909b9` e integrada com a `main` em `cf5a563f` e em `fd5e5d1a`; os credores abriram como KAM-249 e KAM-250, e o 249 a 254 fundiram com outros tickets | Equipa KAMBÁ |
 | 1.44 | Novembro 2026 | **KAM-253 (EPIC-09) revê a assimetria do KAM-245.** Escrita como 1.43 e renumerada na integração, depois do KAM-246. Pela decisão A do fundador de 2026-11-24, a re-análise de uma mudança de política também tira do catálogo visível o publicado que bloqueia. No bloco do KAM-245 ficam anotados «Revisto pelo KAM-253» a decisão A, a decisão do executor sobre a corrida com a re-análise, a linha 3 da verificação e o ponto da re-análise, com os nomes novos dos ensaios. A tranca e a saída de publicado do KAM-245 mudaram para o `packages/core-ts/src/screening/retirada.ts`. | Equipa KAMBÁ |
 | 1.45 | Novembro 2026 | **KAM-256 entregue: a entrega concorrente do social devolve a legenda ao dono, em vez de um `KeyError` no turno.** Sem migração, sem contrato e sem emenda do dicionário. O caminho da corrida do `deliver_content` devolve a mesma vista do item já `entregue` (a legenda e a nota, sem os termos), e o `_entregar` do vertical do dono responde com a frase de erro a uma vista sem legenda. Bloco do KAM-256: a verificação dos critérios (quatro marcados) e da DoD, com o ensaio da corrida visto a falhar contra a `main` em `373d1367`, e a revisão adversarial (sete mutações, nenhuma sobrevivente; dez achados, nenhum confirmado). Medido contra a `main` em `373d1367`. | Equipa KAMBÁ |
+| 1.46 | Dezembro 2026 | **KAM-303** acrescentado pela coordenação, sem implementação, a partir de um achado do KAM-301: o dono muda o nome de um artigo pelo chat depois de o rascunho estar gravado. Hoje só uma pergunta do pipeline o deixa mudar, e o painel só muda o preço e o stock. Fase 1, P2, depende do KAM-119 e do KAM-301; o `Bloqueia` do KAM-119 ganha-o. O `Bloqueia` do **KAM-125** ganha o **KAM-302**, aberto no EPIC-03 no mesmo PR. | Equipa KAMBÁ |
