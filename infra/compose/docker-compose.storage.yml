@@ -34,6 +34,11 @@ name: kamba-storage-contrato
 services:
   seaweedfs:
     image: chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
+    # KAM-252: as identidades pelo **mesmo** passo da producao, o
+    # `identidades.sh`, que escreve o ficheiro do `-s3.config` no `tmpfs`: a de
+    # administracao (o par do `StorageProvider`) e a do painel, so de escrita
+    # na `media_imagem`. Um ficheiro proprio do ensaio provava outra politica.
+    entrypoint: ["/bin/sh", "/opt/kamba/identidades.sh", "/entrypoint.sh"]
     command:
       - "server"
       - "-s3"
@@ -41,9 +46,15 @@ services:
       # Um no so, com volumes pequenos: e um servidor de teste em memoria.
       - "-volume.max=20"
       - "-master.volumeSizeLimitMB=64"
+      - "-s3.config=/tmp/s3/identidades.json"
     environment:
       AWS_ACCESS_KEY_ID: ${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?gerado por infra/storage/contrato.py}
       AWS_SECRET_ACCESS_KEY: ${KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY:?gerado por infra/storage/contrato.py}
+      KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID: ${KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID:?gerado por infra/storage/contrato.py}
+      KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY: ${KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY:?gerado por infra/storage/contrato.py}
+      KAMBA_STORAGE_BUCKET: ${KAMBA_STORAGE_BUCKET:?escolhido por infra/storage/contrato.py}
+    volumes:
+      - ./seaweedfs/identidades.sh:/opt/kamba/identidades.sh:ro
     # A imagem arranca como root so para fazer `chown` de /data e descer para
     # o utilizador `seaweed` (uid 1000). Aqui arranca-se ja como ele, com o
     # `tmpfs` entregue a esse uid — e por isso pode largar todas as
