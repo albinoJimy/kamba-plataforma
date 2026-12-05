@@ -8,6 +8,7 @@ memoria e substitui as tres leituras que tocam a base fora dele. Aqui correm
 |---|---|
 | o `ler_estado` conta por estado e lista os rascunhos a espera | o `GROUP BY` e o `IN ('a_perguntar', 'rascunho')` da `catalog_ingestions` |
 | as bloqueadas sem decisao do screening tambem esperam (KAM-244) | o `categoria_restrita = ANY(%s::text[])` |
+| o `ler_publicadas` lista so os publicados deste tenant (KAM-303) | o `estado = 'publicada'` e a RLS `FORCE` |
 | o repositorio sobre a `TomadaDaInvocacao` escreve na ligacao de agora | a troca de ligacao do KAM-244, com a RLS de cada uma |
 | outro tenant nao ve contagens nem rascunhos | a RLS `FORCE` da `catalog_ingestions` |
 | o `ler_accao` le a accao `aprovar_conteudo` com o `ref` `{ingestao}:{versao}` e a confirmacao | os privilegios por coluna da `0070` e a RLS da `owner_actions` |
@@ -126,6 +127,23 @@ class TestLeiturasDoCatalogoDoDono(ComAgr):
         _por_estado, pendentes = catalogo_tools.ler_estado(self.app, self.tenant)
         self.assertEqual({i for i, _e in pendentes}, {i.id for i in retomaveis})
         self.assertEqual({e for _i, e in pendentes}, {estados.BLOQUEADA_CATEGORIA})
+
+    def _publicada(self, tenant: str, media: str) -> Ingestao:
+        linha = self._ingestao(tenant, estados.RASCUNHO, media)
+        repo = repositorio_sobre(self.app)
+        return repo.gravar(
+            linha,
+            replace(linha, estado=estados.PUBLICADA, sku=f"cat-{media}", confirmado_at=AGORA, confirmado_por="dono"),
+        )
+
+    def test_os_publicados_so_deste_tenant(self) -> None:
+        """KAM-303: o `ler_publicadas` devolve os publicados, sem os rascunhos nem os do outro tenant."""
+        publicadas = [self._publicada(self.tenant, f"p{n}") for n in range(2)]
+        self._ingestao(self.tenant, estados.RASCUNHO, "r1")
+        self._publicada(self.outro, "p-outro")
+        lidas = catalogo_tools.ler_publicadas(self.app, self.tenant)
+        self.assertEqual(sorted(lidas), sorted(i.id for i in publicadas))
+        self.assertEqual(len(catalogo_tools.ler_publicadas(self.app, self.outro)), 1)
 
     def test_o_repositorio_sobre_a_tomada_le_a_ligacao_de_agora(self) -> None:
         """KAM-244: depois de a tomada mudar, o repositorio escreve na retomada, sob RLS."""
