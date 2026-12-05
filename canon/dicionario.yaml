@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.162"
+versao_dicionario: "1.163"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -732,7 +732,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.2"
     conceito: "Acções auditadas"
-    canonico: "action ∈ {price.update, stock.adjust, payment.manual_confirm, access.conversation, batch.run, breakglass.open, audit.read, privacy.dsar_recusado, privacy.dsar_rectificado, retention.hold_aplicado, retention.hold_levantado, order.refund_record, review.acesso, review.recusa, llm.orcamento_zerado, llm.orcamento_reposto, trust.tecto, secret.rotate, secret.revoke, order.contact_view, privacy.telefones_exportados, breakglass.close}"
+    canonico: "action ∈ {price.update, stock.adjust, payment.manual_confirm, access.conversation, batch.run, breakglass.open, audit.read, privacy.dsar_recusado, privacy.dsar_rectificado, retention.hold_aplicado, retention.hold_levantado, order.refund_record, review.acesso, review.recusa, llm.orcamento_zerado, llm.orcamento_reposto, trust.tecto, secret.rotate, secret.revoke, order.contact_view, privacy.telefones_exportados, breakglass.close, breakglass.action}"
     literais:
       - "action"
       - "price.update"
@@ -757,6 +757,7 @@ entradas:
       - "order.contact_view"
       - "privacy.telefones_exportados"
       - "breakglass.close"
+      - "breakglass.action"
     nomes:
       - "action"
       - "price.update"
@@ -781,12 +782,13 @@ entradas:
       - "order.contact_view"
       - "privacy.telefones_exportados"
       - "breakglass.close"
+      - "breakglass.action"
     nomes_nota:
-      - "breakglass.open"
-      - "platform.breakglass_registar"
       - "actor_id"
       - "entity_id"
       - "payload_hash"
+      - "breakglass.open"
+      - "platform.breakglass_registar"
       - "kamba_identity"
       - "contact_id"
       - "order_id"
@@ -24577,15 +24579,16 @@ entradas:
       - "audit_log"
       - "breakglass.open"
       - "breakglass.close"
+      - "breakglass.action"
       - "audit_encadear"
     variantes_literais: []
   - seccao: "3.87"
     conceito: "Política do acesso de excepção"
-    canonico: "breakglass_registo em platform.audit_log, FOR INSERT TO kamba_migrator WITH CHECK (tenant_id IS NULL AND action IN ('breakglass.open', 'breakglass.close') AND current_setting('app.registo_breakglass', true) = 'on')"
+    canonico: "breakglass_registo em platform.audit_log, FOR INSERT TO kamba_migrator WITH CHECK (tenant_id IS NULL AND action IN ('breakglass.open', 'breakglass.close', 'breakglass.action') AND current_setting('app.registo_breakglass', true) = 'on')"
     literais:
       - "breakglass_registo"
       - "platform.audit_log"
-      - "FOR INSERT TO kamba_migrator WITH CHECK (tenant_id IS NULL AND action IN ('breakglass.open', 'breakglass.close') AND current_setting('app.registo_breakglass', true) = 'on')"
+      - "FOR INSERT TO kamba_migrator WITH CHECK (tenant_id IS NULL AND action IN ('breakglass.open', 'breakglass.close', 'breakglass.action') AND current_setting('app.registo_breakglass', true) = 'on')"
     nomes:
       - "breakglass_registo"
       - "platform.audit_log"
@@ -24603,6 +24606,7 @@ entradas:
       - "IN"
       - "breakglass.open"
       - "breakglass.close"
+      - "breakglass.action"
       - "current_setting"
       - "app.registo_breakglass"
       - "true"
@@ -24623,6 +24627,19 @@ entradas:
       - "breakglass.open"
       - "entity_id"
       - "payload_hash"
+      - "downgrade"
+    variantes_literais: []
+  - seccao: "3.87"
+    conceito: "Acção da sessão de acesso de excepção"
+    canonico: "breakglass.action no domínio de audit_log.action"
+    literais:
+      - "breakglass.action"
+      - "audit_log.action"
+    nomes:
+      - "breakglass.action"
+      - "audit_log.action"
+    nomes_nota:
+      - "entity_id"
       - "downgrade"
     variantes_literais: []
   - seccao: "3.88"
@@ -26706,6 +26723,7 @@ dominios:
       - "order.contact_view"
       - "privacy.telefones_exportados"
       - "breakglass.close"
+      - "breakglass.action"
     seccao: "3.2"
     conceito: "Acções auditadas"
     so_no_registo: false

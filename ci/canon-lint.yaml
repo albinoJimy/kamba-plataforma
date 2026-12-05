@@ -777,6 +777,20 @@ dominios_historicos:
       se houver linhas breakglass.close escritas, porque o audit_log e
       append-only e nenhum papel tem DELETE. Renumerar a revisao e mudar tambem
       o caminho desta entrada.
+  - revisao: "db/migrations/versions/0099_breakglass_por_perfil.py"
+    tabela: "audit_log"
+    coluna: "action"
+    ticket: "KAM-263"
+    data: "2026-12-05"
+    razao: >-
+      A 0099 (KAM-263, decisao do fundador de 2026-11-27, bloco do KAM-262)
+      acrescenta ao dominio breakglass.action, uma accao de uma sessao de
+      acesso de excepcao a um host, e o dicionario §3.2 passa a declarar vinte
+      e tres (emenda 1.163). O upgrade escreve as vinte e tres; o downgrade
+      repoe as vinte e duas da 0093, e e essa declaracao que esta entrada
+      cobre. O passo de descida recusa-se se houver linhas breakglass.action
+      escritas, porque o audit_log e append-only e nenhum papel tem DELETE.
+      Renumerar a revisao e mudar tambem o caminho desta entrada.
   - revisao: "db/migrations/versions/0056_trust_e_sancoes.py"
     tabela: "ts_signal"
     coluna: "tipo"

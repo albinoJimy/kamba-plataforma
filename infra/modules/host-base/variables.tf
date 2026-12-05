@@ -99,16 +99,104 @@ variable "referencia_do_segredo_wireguard" {
 variable "chaves_ssh_de_breakglass" {
   description = <<-EOT
     Chaves PUBLICAS de quem pode pedir o acesso de excepcao pela conta
-    `breakglass`. Cada sessao dessas chaves passa pelo portao, que escreve
-    `breakglass.open` no `audit_log` antes de abrir a *shell* (KAM-259).
+    `breakglass`, cada uma com o seu perfil. Cada sessao dessas chaves passa
+    pelo portao, que escreve `breakglass.open` no `audit_log` antes de abrir a
+    *shell* (KAM-259), e cada accao dela escreve `breakglass.action` antes de
+    correr (KAM-263).
+
+    Os perfis (decisao do fundador de 2026-11-27, bloco do KAM-262):
+      operacao  o estado dos servicos, os registos e o reinicio de um servico;
+      revisao   so a entrada num contentor, e so em `staging` (o A5 do revisor
+                do KAM-074). Uma chave de revisao na lista de `prod` recusa-se
+                aqui, antes de renderizar, e o portao tambem nao lhe abre
+                sessao.
 
     Vazia por omissao, como a de administracao: nao ha host. As chaves ficam
     num ficheiro de root (`/etc/ssh/kamba-breakglass/authorized_keys`), e nao
-    na casa da conta. A correspondencia entre uma chave e uma pessoa vive fora
-    do repositorio; no `audit_log` o actor e a impressao digital da chave.
+    na casa da conta; o perfil fica noutro (`/etc/kamba/breakglass-perfis`). A
+    correspondencia entre uma chave e uma pessoa vive fora do repositorio; no
+    `audit_log` o actor e a impressao digital da chave.
   EOT
-  type        = list(string)
-  default     = []
+  type = list(object({
+    chave  = string
+    perfil = string
+  }))
+  default = []
+
+  validation {
+    condition     = alltrue([for c in var.chaves_ssh_de_breakglass : contains(["operacao", "revisao"], c.perfil)])
+    error_message = "cada chave de break-glass tem o perfil operacao ou revisao (KAM-263)."
+  }
+
+  validation {
+    condition     = var.ambiente != "prod" || alltrue([for c in var.chaves_ssh_de_breakglass : c.perfil != "revisao"])
+    error_message = "o perfil de revisao so existe em staging: a lista de prod nao o aceita (KAM-263)."
+  }
+
+  validation {
+    condition     = alltrue([for c in var.chaves_ssh_de_breakglass : can(regex("^[a-z0-9@.-]+ [A-Za-z0-9+/=]+( [^\\n]*)?$", c.chave))])
+    error_message = "cada chave e uma linha `<tipo> <base64> [comentario]`."
+  }
+}
+
+variable "servicos_de_operacao" {
+  description = <<-EOT
+    Os servicos do compose cujos registos o perfil de operacao le e que ele
+    reinicia (KAM-263). Lista fechada: a accao recusa qualquer outro.
+
+    *Proposta*, a fechar com o Responsavel de Seguranca, como o bloco do
+    KAM-263 pede: os servicos da propria KAMBA. Ficam de fora os de terceiros
+    (proxies, fila, painel de conversas, proxy de LLM, metricas), cujos
+    registos o lint dos logs nao cobre e pedem a verificacao da area 12, e a
+    base.
+  EOT
+  type = list(string)
+  default = [
+    "gwy",
+    "worker-canal-entrada",
+    "worker-canal-agr-shim",
+    "worker-canal-publicador",
+    "worker-canal-consumidor",
+    "worker-canal-ponte-idx",
+    "worker-canal-ponte-agr",
+    "agr",
+    "idx",
+    "com",
+    "onboarding-web",
+    "onboarding-lote",
+    "onboarding-provisionamento",
+    "offboarding-dados",
+  ]
+
+  validation {
+    condition     = alltrue([for s in var.servicos_de_operacao : can(regex("^[a-z0-9][a-z0-9-]{0,62}$", s))])
+    error_message = "cada servico e um nome do compose, em minusculas, sem espacos."
+  }
+}
+
+variable "servicos_de_contentor" {
+  description = <<-EOT
+    Os servicos em cujo contentor o perfil de revisao entra (KAM-263), como o
+    utilizador sem privilegios do servico. So vale em `staging`: o modulo
+    passa uma lista vazia em `prod`. Nunca a base (`docs/tecnica/08` §3.3,
+    regra 5, e o A3 do pacote do revisor): a validacao recusa-a, e o portao
+    tambem.
+
+    *Proposta*, a fechar com o Responsavel de Seguranca: os quatro servicos de
+    aplicacao que o ensaio E6 do revisor exercita.
+  EOT
+  type    = list(string)
+  default = ["gwy", "agr", "com", "idx"]
+
+  validation {
+    condition     = alltrue([for s in var.servicos_de_contentor : can(regex("^[a-z0-9][a-z0-9-]{0,62}$", s))])
+    error_message = "cada servico e um nome do compose, em minusculas, sem espacos."
+  }
+
+  validation {
+    condition     = !contains(var.servicos_de_contentor, "postgres")
+    error_message = "a entrada num contentor nunca inclui a base (KAM-263)."
+  }
 }
 
 variable "referencia_do_segredo_breakglass" {

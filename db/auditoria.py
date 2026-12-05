@@ -3,7 +3,7 @@
     python db/auditoria.py verificar          # a cadeia inteira, por tenant
     python db/auditoria.py ancorar            # a ancora do dia, por tenant
     python db/auditoria.py verificar --tenant <uuid>
-    python db/auditoria.py breakglass --actor <SHA256:...>   # as sessoes de uma chave
+    python db/auditoria.py breakglass --actor <SHA256:...>   # as sessoes e as accoes de uma chave
 
 O `docs/tecnica/08` §6 pede, proporcional ao Piloto, «verificacao nocturna da
 cadeia e **ancora diaria** do ultimo `row_hash` exportada para o repo de
@@ -357,23 +357,26 @@ def ancorar(cursor, dia: datetime.date | None = None, destino: Path | None = Non
     return caminho
 
 
-#: As linhas de *break-glass* de um actor, na cadeia de plataforma (KAM-259).
+#: As linhas de *break-glass* de um actor, na cadeia de plataforma: as
+#: aberturas e os fechos (KAM-259) e as accoes de cada sessao (KAM-263).
 SQL_SESSOES_DE_BREAKGLASS = """
   SELECT id, criado_at, action, entity_id, payload_hash
     FROM platform.audit_log
    WHERE tenant_id IS NULL
-     AND action IN ('breakglass.open', 'breakglass.close')
+     AND action IN ('breakglass.open', 'breakglass.close', 'breakglass.action')
      AND actor_id = %s
    ORDER BY id
 """
 
 
 def sessoes_de_breakglass(cursor, actor: str) -> list[tuple]:
-    """As aberturas e os fechos de acesso de excepcao de uma chave, por ordem.
+    """As aberturas, as accoes e os fechos de acesso de excepcao de uma chave.
 
-    O actor e a impressao digital da chave (`SHA256:...`), que e o que o portao
-    do host escreve. As duas linhas de uma sessao levam o mesmo `entity_id` e o
-    mesmo `payload_hash`. Le-se com o `kamba_batch`, que e quem ve a cadeia de
+    Por ordem. O actor e a impressao digital da chave (`SHA256:...`), que e o
+    que o portao do host escreve. A abertura e o fecho de uma sessao levam o
+    mesmo `entity_id` e o mesmo `payload_hash`; cada accao leva o seu resumo
+    (a sessao, a accao e o servico), que se confere com o identificador que o
+    portao mostrou a quem abriu a sessao (KAM-263). Le-se com o `kamba_batch`, que e quem ve a cadeia de
     plataforma: o `kamba_audit` nao a ve (revisao `0006`).
     """
     cursor.execute(SQL_SESSOES_DE_BREAKGLASS, (actor,))
