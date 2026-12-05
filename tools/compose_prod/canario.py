@@ -311,15 +311,44 @@ def _casos_da_fila() -> tuple[Caso, ...]:
             "em *staging*, o *master*, o *volume* e o *filer* voltam a todas as interfaces",
             lambda c: c.trocar(lint.STAGING, r'^      - "-ip\.bind=127\.0\.0\.1"\n', ""),
         ),
+        Caso(
+            "armazenamento-sem-ficheiro-das-identidades",
+            frozenset({"armazenamento-sem-painel"}),
+            "o `seaweedfs` de producao perde o `-s3.config`: so arranca com a identidade do ambiente",
+            lambda c: c.trocar(lint.PROD, r'^      - "-s3\.config=/tmp/s3/identidades\.json"\n', ""),
+        ),
+        Caso(
+            "painel-volta-ao-par-de-administracao",
+            frozenset({"painel-com-par-de-administracao"}),
+            "em *staging*, o `onboarding-web` volta a receber o par do `StorageProvider`",
+            lambda c: c.trocar_no_servico(
+                lint.STAGING, "onboarding-web",
+                r"^      KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID: .*$",
+                "      KAMBA_SECRET_STORAGE_ACCESS_KEY_ID: ${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?o cofre}",
+            ),
+        ),
+        Caso(
+            "painel-com-o-valor-de-administracao",
+            frozenset({"painel-com-par-de-administracao"}),
+            "em producao, o `onboarding-web` guarda o nome do par do painel, mas com o "
+            "valor do par do `StorageProvider`",
+            lambda c: c.trocar_no_servico(
+                lint.PROD, "onboarding-web",
+                r"^      KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID: .*$",
+                "      KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID: ${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?o cofre}",
+            ),
+        ),
         # KAM-257: um caso por forma de perder o mTLS da 18333.
         Caso(
             "armazenamento-grpc-entrada-antiga",
             frozenset({"armazenamento-grpc-sem-mtls"}),
-            "o `seaweedfs` de producao volta a entrada do KAM-249, sem o arranque do mTLS",
+            "o `seaweedfs` de producao volta a entrada do KAM-249, sem o arranque do mTLS "
+            "(com o passo das identidades do KAM-252, para que so o mTLS falte)",
             lambda c: c.trocar_no_servico(
                 lint.PROD, "seaweedfs",
                 r"^    entrypoint:\n(?:      .*\n|        .*\n)+",
-                '    entrypoint: ["/bin/sh", "/run/kamba/lancador.sh", "/entrypoint.sh"]\n',
+                '    entrypoint: ["/bin/sh", "/run/kamba/lancador.sh", '
+                '"/bin/sh", "/opt/kamba/identidades.sh", "/entrypoint.sh"]\n',
             ),
         ),
         Caso(
@@ -1151,7 +1180,8 @@ MINIMO_POR_REGRA: dict[str, frozenset[str]] = {
         {"fila-sem-credencial", "fila-senha-em-argumento", "cliente-da-fila-sem-credencial"}
     ),
     "r_armazenamento_com_credencial": frozenset(
-        {"armazenamento-anonimo", "armazenamento-exposto"}
+        {"armazenamento-anonimo", "armazenamento-exposto", "armazenamento-sem-painel",
+         "painel-com-par-de-administracao"}
     ),
     "r_grpc_do_armazenamento_com_mtls": frozenset(
         {"armazenamento-grpc-sem-mtls", "armazenamento-grpc-sem-certificado"}
