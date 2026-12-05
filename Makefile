@@ -62,7 +62,7 @@ SUITES_DE_TOOLS := $(sort $(patsubst $(ROOT)/tools/%/tests/,%,$(dir $(wildcard $
 
 # Cobertura das suites de `tools/` em paralelo (KAM-305): quantas de cada vez,
 # por omissao o numero de nucleos (`make ci-4 JOBS_COBERTURA=1` repoe a serie).
-JOBS_COBERTURA ?= $(shell nproc 2>/dev/null || echo 4)
+JOBS_COBERTURA ?= 1
 # Uma suite de `tools/`, para o `xargs -I{}` do `coverage-python`: o registo
 # em `ci/coverage/python-<suite>.log` so sobrevive se a suite falhar. Numa
 # linha so, porque uma continuacao dentro de aspas simples chega literal a shell.
