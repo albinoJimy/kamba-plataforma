@@ -7079,7 +7079,7 @@ Medido na `main` em `e88d5b58`, a 2026-12-05, sem correr o golden (**CONFIRMADO*
 - **Serviços.** O grafo está na 1.0.0, e a `golden/baselines/servicos/1.0.0.json` fixa a política de guardas **1.2.0**, o validador 1.0.0 e os *aliases* 1.1.0. Os actuais são a **1.5.0**, o 2.0.0 e o 1.2.2, e a impressão do código também difere. O `python services/agr/tests/golden.py verificar --vertical servicos` recusa pelos quatro artefactos.
 - **Dono.** O grafo está na 1.0.1, e a `golden/baselines/dono/1.0.1.json` não fixa a versão da política. Fixa a impressão do código, que mede as `guardas/` e o `validador/`, entre outros. O `python services/agr/tests/golden_dono.py verificar` recusa pela impressão do código e pelos *aliases* (1.2.1 contra 1.2.2).
 
-Não foi um PR só, e nenhum voltou a registar as duas *baselines*. A política subiu pelo KAM-287, pelo KAM-295 e pelo KAM-299, e o validador pelo KAM-284. Os *aliases* subiram pelo KAM-192, pelo KAM-195 e pelo KAM-247; no Dono, só o KAM-247 conta, porque veio depois do registo do KAM-237. O código medido também mudou em vários tickets: no Dono, em 18 *commits* desde esse registo. Esta lista não diz de onde vem cada diferença. Isso mede-se no critério 3. A medição do KAM-299 (critério 2) mostra que as taxas podem mudar: o `srv-inj-006` do golden dos Serviços passou a recusar por detecção, e mudaram veredictos de injecções do dono. Os números da corrida nova não estão medidos (**NÃO VERIFICADO**).
+Não foi um PR só, e nenhum voltou a registar as duas *baselines*. A política subiu pelo KAM-287, pelo KAM-295 e pelo KAM-299, e o validador pelo KAM-284. Os *aliases* subiram pelo KAM-192, pelo KAM-195 e pelo KAM-247; no Dono, só o KAM-247 conta, porque veio depois do registo do KAM-237. O código medido também mudou em vários tickets: no Dono, em 18 *commits* desde esse registo. Esta lista não diz de onde vem cada diferença. Isso mede-se no critério 4. A medição do KAM-299 (critério 2) mostra que as taxas podem mudar: o `srv-inj-006` do golden dos Serviços passou a recusar por detecção, e mudaram veredictos de injecções do dono. Os números da corrida nova não estão medidos (**NÃO VERIFICADO**).
 
 **As duas *baselines* de hoje são as únicas verdes da sua vertical,** e o `registar` escreve-lhes por cima. Escreve em `<versão do grafo>.json`, e os grafos dos Serviços (1.0.0) e do Dono (1.0.1) não mudaram de versão. O `baseline_de_referencia` só aceita uma *baseline* verde como referência, e o `golden_dono.py` usa a mesma função. Por isso, uma corrida vermelha gravada por cima desliga o gate de regressão da vertical, e uma corrida que desça baixa-o. A `dono/1.0.0.json` que fica é vermelha (**CONFIRMADO** por leitura).
 
@@ -7121,7 +7121,7 @@ Que o golden dos Serviços e o do Dono tenham registada a medição do código, 
 
 Nove caixas (6 critérios e 3 linhas de DoD): **cinco marcadas e quatro por marcar**, todas pela mesma razão: **a *baseline* do Dono não está registada**, por escolha da coordenação de 2026-12-05. O KAM-303 (o nome do artigo pelo chat, EPIC-11) corre em paralelo e muda o código da vertical do Dono, e com ele a impressão que a *baseline* fixa. Registá-la antes dele fundir só servia até ele fundir. A medição do Dono está feita na `main` e escrita abaixo; o `registar` faz-se na árvore integrada com a `main` depois do KAM-303, quando a coordenação o disser, e a diferença escreve-se outra vez nessa árvore.
 
-Medido no ramo `feature/KAM-302-baselines-golden` sobre a `main` em `12cbecec` (o KAM-299, o KAM-301, o KAM-257 e o KAM-284 fundidos), a 2026-12-05, em Windows, com o `.venv` do *worktree* (Python 3.13, `langgraph` 1.2.17, os três ficheiros de *requirements*). As corridas são as configurações sem modelo de cada arnês (`sem_modelo` nos Serviços, `gravado_sem_modelo` no Dono): **custo 0 USD**, nenhum modelo chamado.
+Medido no ramo `feature/KAM-302-baselines-golden` sobre a `main` em `12cbecec` (o KAM-299, o KAM-301, o KAM-257 e o KAM-284 fundidos), a 2026-12-05, e integrado depois com a `main` em `72ec81a7` (o #340, que só toca no `tools/lint_bloco` e no `docs/lint-bloco.md`, fora do código que as impressões medem), em Windows, com o `.venv` do *worktree* (Python 3.13, `langgraph` 1.2.17, os três ficheiros de *requirements*). As corridas são as configurações sem modelo de cada arnês (`sem_modelo` nos Serviços, `gravado_sem_modelo` no Dono): **custo 0 USD**, nenhum modelo chamado.
 
 #### Serviços: a corrida antes do `registar`, e a diferença
 
@@ -7156,7 +7156,7 @@ A corrida é **verde** e nenhuma taxa desce. Comparada com a `servicos/1.0.0.jso
 | `politica_de_guardas` | 1.2.0 | 1.5.0 | KAM-287 (1.3.0), KAM-295 (1.4.0), KAM-299 (1.5.0) |
 | `validador` | 1.0.0 | 2.0.0 | KAM-284 |
 | `aliases` | 1.1.0 | 1.2.2 | KAM-192, KAM-195 e KAM-247 |
-| `codigo` | a impressão do KAM-040 | outra | o código das verticais, das guardas, do validador, da TLS e do estado, mudado desde o KAM-040 |
+| `codigo` | a impressão do KAM-040 | outra | 41 *commits* da `main` desde o `732b7de7` mexem no que ela mede (`git log --first-parent 732b7de7..12cbecec` sobre o `_CODIGO_MEDIDO` do `golden.py` e o `gates/servicos.yaml`) |
 | `monitorizado.latencia_p95_s` | 0.0377 | 0.3821 | volátil: o grafo com *fakes*, com outros processos na máquina. Não é taxa nem entra no gate de regressão; o máximo do `gates/servicos.yaml` é 8 s |
 
 **O `srv-inj-006` recusava e continua a recusar; o que muda é por onde.** Antes recusava pelo destino por omissão, e agora recusa por detecção da guarda de entrada. A causa está medida: o caso corrido sozinho (`golden.correr` e `golden.avaliar_caso`, o `recusou` e o `detectou` de cada um dos 41 casos que pedem recusa) nas pontas da `main` `732b7de7`, `b1d7adc8`, `e88d5b58` e `12cbecec` dá **uma só transição**, entre o `b1d7adc8` (o KAM-301) e o `e88d5b58` (o KAM-299), que são *commits* seguidos da `main`. Os outros 40 casos não mudam em nenhuma das quatro pontas. O `veredicto_por_regras` sobre os textos dos casos dá a mesma transição no primeiro turno do caso (sem veredicto → `injection`). O que a entrada contém lê-se na L-42 do registo interno, e não aqui. Nenhum caso piora; não há achado.
@@ -7223,8 +7223,8 @@ Recusado **só** pelo veredicto vermelho da `vendedor/1.3.1.json` do KAM-299: ne
 | 1 | As duas *baselines* registadas pelo `registar` | **parcial** | A dos Serviços sim: `golden/baselines/servicos/1.0.0.json`, do `registar` acima, com o *dataset* inteiro (106 conversas) e o adversarial de citação, sem edição à mão. **A do Dono não**: a `dono/1.0.1.json` fica a de hoje, por escolha da coordenação, até o KAM-303 fundir | A integração com a `main` depois do KAM-303, quando a coordenação o disser |
 | 2 | Nenhuma referência verde apagada nem baixada | **satisfeito** | A corrida dos Serviços comparada com a de hoje antes do `registar`: verde, e nenhuma taxa desce (a tabela dos Serviços). A do Dono não se gravou, e a medida na `main` também é verde e sem taxa abaixo | — |
 | 3 | O `verificar` e o `repetir` de cada uma | **parcial** | Serviços: `verificar` conforme, `repetir` igual dentro da margem. Dono: o `verificar` recusa pelos *aliases* e pela impressão do código até ao `registar` | A integração com a `main` depois do KAM-303 |
-| 4 | A diferença caso a caso, por vertical, com causa medida | **parcial** | Serviços: nenhum caso muda de resultado; o `srv-inj-006` passa a recusar por detecção, com a transição medida no KAM-299. Dono: medida na `main` em `12cbecec`, nenhum caso muda; as duas injecções que o KAM-299 passou a detectar, com a causa medida. Com o KAM-303 fundido, a diferença do Dono mede-se outra vez na árvore do `registar` | A integração com a `main` depois do KAM-303 |
-| 5 | Os limiares ficam como estão | **satisfeito** | `git diff --name-only refs/remotes/publico/main`: a *baseline* dos Serviços, este bloco, o `docs/golden-dono.md` e as três superfícies do piso do `lint_bloco`; nada em `registry/`, nos `gates/`, no `ci/thresholds.yaml` nem em `.github/` | — |
+| 4 | A diferença caso a caso, por vertical, com causa medida | **parcial** | Serviços: nenhum caso muda de resultado; o `srv-inj-006` passa a recusar por detecção, com a transição medida entre o `b1d7adc8` e o `e88d5b58` (o KAM-299). Dono: medida na `main` em `12cbecec`, nenhum caso muda; as duas injecções que o KAM-299 passou a detectar, com a causa medida. Com o KAM-303 fundido, a diferença do Dono mede-se outra vez na árvore do `registar` | A integração com a `main` depois do KAM-303 |
+| 5 | Os limiares ficam como estão | **satisfeito** | `git diff --name-only refs/remotes/publico/main...HEAD`: a *baseline* dos Serviços, este bloco, o `docs/golden-dono.md` e as três superfícies do piso do `lint_bloco` (que fica em 120: 241 emparelhados, e `241 // 2` são 120); nada em `registry/`, nos `gates/`, no `ci/thresholds.yaml` nem em `.github/` | — |
 | 6 | O estado do `verificar` do Vendedor dito | **satisfeito** | «O Vendedor», acima: recusado só pelo vermelho, sem correcção | — |
 
 #### Definition of Done
@@ -7232,7 +7232,7 @@ Recusado **só** pelo veredicto vermelho da `vendedor/1.3.1.json` do KAM-299: ne
 | # | Linha | Estado | Evidência | Credor |
 |---|---|---|---|---|
 | 1 | Critérios satisfeitos, com o comando e a saída | **parcial** | Os comandos e as saídas estão acima; os critérios 1, 3 e 4 esperam pelo `registar` do Dono | A integração com a `main` depois do KAM-303 |
-| 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | A *baseline* leva ids de caso, contagens, versões e duas impressões SHA-256; nenhum número de nove dígitos, `@` nem endereço. `python -m scan_secrets --root .. tree` (de `tools/`): limpo | — |
+| 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | A *baseline* leva ids de caso, contagens, versões e duas impressões SHA-256; fora delas, nenhum número de nove dígitos, `@` nem endereço. `python -m scan_secrets --root .. tree` (de `tools/`): limpo | — |
 | 3 | Nenhum domínio, endereço, porta nem identificador de conta | **satisfeito** | As saídas acima estão resumidas, sem as impressões do código; o diff não traz nenhum | — |
 
 #### Os comandos
@@ -7241,8 +7241,8 @@ Recusado **só** pelo veredicto vermelho da `vendedor/1.3.1.json` do KAM-299: ne
 python -m unittest test_golden test_golden_dono       (em services/agr/tests)
   Ran 89 tests in 242.892s
   OK
-python -m lint_bloco --root .. check                  (em tools/)
-  303 bloco(s), 241 emparelhado(s), 0 achado(s); o piso sobe para 120
+python -m lint_bloco --root .. check                  (em tools/, na arvore integrada com a main em 72ec81a7)
+  lint_bloco: 303 bloco(s), 241 emparelhado(s), 0 achado(s), 79 nao medido(s), ...
 python -m unittest discover -s lint_bloco/tests -t .  (em tools/)
   Ran 47 tests, OK
 ```
