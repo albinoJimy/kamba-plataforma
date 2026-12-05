@@ -60,6 +60,18 @@ PY_LOCKS := services/agr/requirements/runtime.in tools/requirements/tools.in db/
 # uma suite que desapareca do disco falha la, em vez de deixar de correr calada.
 SUITES_DE_TOOLS := $(sort $(patsubst $(ROOT)/tools/%/tests/,%,$(dir $(wildcard $(ROOT)/tools/*/tests/test_*.py))))
 
+# Cobertura das suites de `tools/` em paralelo (KAM-305): quantas de cada vez,
+# por omissao o numero de nucleos (`make ci-4 JOBS_COBERTURA=1` repoe a serie).
+JOBS_COBERTURA ?= $(shell nproc 2>/dev/null || echo 4)
+# Uma suite de `tools/`, para o `xargs -I{}` do `coverage-python`: o registo
+# em `ci/coverage/python-<suite>.log` so sobrevive se a suite falhar. Numa
+# linha so, porque uma continuacao dentro de aspas simples chega literal a shell.
+# O `GIT_OPTIONAL_LOCKS=0` isola a unica partilha de estado que a varredura das
+# suites encontrou (lista e razao em `docs/ci.md` §3, gate 4): o `git status`
+# do `reuse_metric` na raiz real pode tomar o `index.lock` para refrescar o
+# indice enquanto outra suite le o mesmo repositorio.
+COBRE_UMA_SUITE = bash -c 'cd tools && GIT_OPTIONAL_LOCKS=0 "$$0" -m coverage run --branch --parallel-mode --source=. --omit="*/tests/*" -m unittest discover -s "$$1/tests" -t . >"$$2/python-$$1.log" 2>&1 && rm -f "$$2/python-$$1.log"' "$(ROOT)/$(VENV_PYTHON)" {} "$(ROOT)/ci/coverage"
+
 exige-suites:
 	@test -n "$(strip $(SUITES_DE_TOOLS))" || { \
 	  echo "nenhuma suite encontrada em $(ROOT)/tools/*/tests/test_*.py" >&2; exit 1; }
@@ -1047,22 +1059,42 @@ coverage-python: exige-suites
 	@# cada suite com `>/dev/null 2>&1` por cima: o gate 4 media cobertura e
 	@# nunca olhava para o resultado dos testes. Um teste de `lint_refs` esteve
 	@# vermelho desde que este alvo nasceu, e o gate passou verde em sete PRs.
+	@#
+	@# **As suites correm em paralelo (KAM-305)**, `$(JOBS_COBERTURA)` de cada
+	@# vez, cada uma no seu processo de `coverage run --parallel-mode` — um
+	@# `tools/.coverage.<maquina>.<pid>.<aleatorio>` cada —, e o `coverage
+	@# combine` junta-os **antes** do `coverage lcov`. O `--append` do laco em
+	@# serie deixou de servir: dois processos a acrescentar ao mesmo ficheiro de
+	@# dados pisavam-se. Os `.coverage*` de uma corrida anterior apagam-se
+	@# primeiro, senao o `combine` juntava-os aos de agora.
+	@#
+	@# **Uma suite vermelha continua a ser nomeada, e fail-closed:** antes de
+	@# lancar, cada suite tem o seu registo escrito a dizer «nao correu»; quem
+	@# passa apaga-o. No fim, falhou toda a suite cujo registo ficou — vermelha,
+	@# morta a meio ou nunca lancada —, e o codigo do `xargs` diferente de zero
+	@# sem suite nomeada tambem falha o alvo.
+	@rm -f tools/.coverage tools/.coverage.*
 	@falhou=""; \
-	primeira=1; \
+	estado=0; \
 	for suite in $(SUITES_DE_TOOLS); do \
-	  if [ "$$primeira" = "1" ]; then acumula=""; primeira=0; else acumula="--append"; fi; \
+	  echo "nao correu: o xargs nao a lancou" >"$(ROOT)/ci/coverage/python-$$suite.log"; \
+	done; \
+	printf '%s\n' $(SUITES_DE_TOOLS) \
+	  | xargs -P "$(JOBS_COBERTURA)" -I{} $(COBRE_UMA_SUITE) || estado=$$?; \
+	for suite in $(SUITES_DE_TOOLS); do \
 	  registo="$(ROOT)/ci/coverage/python-$$suite.log"; \
-	  if (cd tools && $(ROOT)/$(VENV_PYTHON) -m coverage run --branch $$acumula \
-	    --source=. --omit="*/tests/*" \
-	    -m unittest discover -s "$$suite/tests" -t .) >"$$registo" 2>&1; then \
-	    rm -f "$$registo"; \
-	  else \
+	  if [ -e "$$registo" ]; then \
 	    falhou="$$falhou $$suite"; \
 	    echo "    FALHA: $$suite" >&2; \
-	    grep -nE "^(FAIL|ERROR):" "$$registo" | head -10 >&2 || true; \
+	    grep -nE "^(FAIL|ERROR):|^nao correu" "$$registo" | head -10 >&2 || true; \
 	  fi; \
 	done; \
-	(cd tools && $(ROOT)/$(VENV_PYTHON) -m coverage lcov \
+	if [ "$$estado" != "0" ] && [ -z "$$falhou" ]; then \
+	  echo "    ERRO: o xargs saiu com $$estado sem suite vermelha nomeada" >&2; \
+	  falhou=" (xargs)"; \
+	fi; \
+	(cd tools && $(ROOT)/$(VENV_PYTHON) -m coverage combine --quiet \
+	  && $(ROOT)/$(VENV_PYTHON) -m coverage lcov \
 	  -o $(ROOT)/ci/coverage/python-tools.lcov --quiet); \
 	if [ -n "$$falhou" ]; then \
 	  echo "" >&2; \
