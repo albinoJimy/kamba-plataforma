@@ -1798,7 +1798,7 @@ def r_grpc_do_armazenamento_com_mtls(dados: Dados) -> list[Achado]:
       PEM) deixa o contentor a arrancar, e a 18333 aceita um `PutIdentity` sem
       credencial que reabre o S3 ao anonimo (medido no KAM-249, §3.4).
     * `armazenamento-grpc-sem-certificado` — `KAMBA_SECRET_STORAGE_GRPC_TLS`
-      nao vem do cofre com `${...:?...}`.
+      nao vem do cofre com `${...:?...}`; em `prod`, nao vem pelo `x-segredos`.
     """
     achados: list[Achado] = []
     for relativo, ficheiro, esperada in (
@@ -1817,9 +1817,13 @@ def r_grpc_do_armazenamento_com_mtls(dados: Dados) -> list[Achado]:
                     "muda as identidades do S3 pela 18333, sem credencial (KAM-257).",
                 )
             )
-        if not CERTIFICADO_DO_GRPC.fullmatch(
-            _ambiente(ficheiro, chaves).get("KAMBA_SECRET_STORAGE_GRPC_TLS", "").strip()
-        ):
+        # Em `prod`, so o `x-segredos` (KAM-260): no `environment:` o certificado e a chave
+        # ficavam no `Config.Env` do contentor, legiveis por `docker inspect`.
+        ambiente = (
+            _mapa_de_ambiente(ficheiro, chaves.get("x-segredos"))
+            if relativo == PROD else _ambiente(ficheiro, chaves)
+        )
+        if not CERTIFICADO_DO_GRPC.fullmatch(ambiente.get("KAMBA_SECRET_STORAGE_GRPC_TLS", "").strip()):
             achados.append(
                 Achado(
                     "armazenamento-grpc-sem-certificado", relativo, no.linha,

@@ -361,7 +361,7 @@ services:
       # ou sem a KEK abaixo, o `Identidade.arrancar` recusa em `prod`.
       KAMBA_ENV: prod
       KAMBA_FASE: piloto
-      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento (D6 aberta)}
+      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento}
       KAMBA_STORAGE_BUCKET: ${KAMBA_STORAGE_BUCKET:?o deploy nomeia o bucket}
       KAMBA_STORAGE_REGION: ${KAMBA_STORAGE_REGION:?o deploy nomeia a regiao}
       KAMBA_STORAGE_DESTINO_COUNTRY: ${KAMBA_STORAGE_DESTINO_COUNTRY:?o deploy diz o pais do armazenamento (ADR-008)}
@@ -573,7 +573,7 @@ services:
       # KAM-246: o consumidor le a arte do STO (`head` e `get`, classe `arte`)
       # para a carregar na Meta antes do texto. Em staging e prod nao arranca
       # sem o armazenamento (`portasDoOutbound`).
-      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento (D6 aberta)}
+      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento}
       KAMBA_STORAGE_BUCKET: ${KAMBA_STORAGE_BUCKET:?o deploy nomeia o bucket}
       KAMBA_STORAGE_REGION: ${KAMBA_STORAGE_REGION:?o deploy nomeia a regiao}
       KAMBA_STORAGE_DESTINO_COUNTRY: ${KAMBA_STORAGE_DESTINO_COUNTRY:?o deploy diz o pais do armazenamento (ADR-008)}
@@ -780,7 +780,7 @@ services:
       # e a foto limpa da ingestao; sem a configuracao e os dois segredos, o
       # AGR nao arranca em `staging` nem em `prod`.
       KAMBA_ENV: prod
-      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento (D6 aberta)}
+      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento}
       KAMBA_STORAGE_BUCKET: ${KAMBA_STORAGE_BUCKET:?o deploy nomeia o bucket}
       KAMBA_STORAGE_REGION: ${KAMBA_STORAGE_REGION:?o deploy nomeia a regiao}
       KAMBA_STORAGE_DESTINO_COUNTRY: ${KAMBA_STORAGE_DESTINO_COUNTRY:?o deploy diz o pais do armazenamento (ADR-008)}
@@ -966,7 +966,7 @@ services:
       KAMBA_DB_HOST: postgres
       KAMBA_DB_PORT: "5432"
       KAMBA_DB_NAME: ${KAMBA_DB_NAME:?o deploy nomeia a base da plataforma}
-      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento (D6 aberta)}
+      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento}
       KAMBA_STORAGE_BUCKET: ${KAMBA_STORAGE_BUCKET:?o deploy nomeia o bucket}
       KAMBA_STORAGE_REGION: ${KAMBA_STORAGE_REGION:?o deploy nomeia a regiao}
       KAMBA_STORAGE_DESTINO_COUNTRY: ${KAMBA_STORAGE_DESTINO_COUNTRY:?o deploy diz o pais do armazenamento (ADR-008)}
@@ -1118,7 +1118,7 @@ services:
       # STO da foto do dono pelo painel. O `server.ts` guarda-a pelo MED na
       # classe `media_imagem` do tenant da sessao, e fora de `dev` nao arranca
       # sem a configuracao e as duas chaves.
-      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento (D6 aberta)}
+      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento}
       KAMBA_STORAGE_BUCKET: ${KAMBA_STORAGE_BUCKET:?o deploy nomeia o bucket}
       KAMBA_STORAGE_REGION: ${KAMBA_STORAGE_REGION:?o deploy nomeia a regiao}
       KAMBA_STORAGE_DESTINO_COUNTRY: ${KAMBA_STORAGE_DESTINO_COUNTRY:?o deploy diz o pais do armazenamento (ADR-008)}
@@ -1234,7 +1234,7 @@ services:
       # pacote, para a exportacao do `offboarding-dados` os ler. O `KAMBA_ENV` e o
       # que o `Identidade.arrancar` confere contra o ambiente das chaves.
       KAMBA_ENV: prod
-      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento (D6 aberta)}
+      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento}
       KAMBA_STORAGE_BUCKET: ${KAMBA_STORAGE_BUCKET:?o deploy nomeia o bucket}
       KAMBA_STORAGE_REGION: ${KAMBA_STORAGE_REGION:?o deploy nomeia a regiao}
       KAMBA_STORAGE_DESTINO_COUNTRY: ${KAMBA_STORAGE_DESTINO_COUNTRY:?o deploy diz o pais do armazenamento (ADR-008)}
@@ -1822,7 +1822,7 @@ services:
   seaweedfs:
     # `StorageProvider`, sem MinIO (ADR-014). SeaweedFS 4.48 (Apache-2.0).
     #
-    # **A D6 fechou por SeaweedFS** no k3s dos servidores do fundador
+    # **A D6 fechou por SeaweedFS**, nos servidores do fundador
     # (2026-12-05, `docs/tecnica/00` §13.3), e nao por S3 gerido.
     # O servico entra atras do perfil `sto-proprio`: sem `--profile sto-proprio`
     # (ou `COMPOSE_PROFILES`) nao e levantado, e quem fala com ele e o
@@ -1885,7 +1885,7 @@ services:
       KAMBA_SECRET_STORAGE_GRPC_TLS: ${KAMBA_SECRET_STORAGE_GRPC_TLS:?o cofre entrega o certificado do gRPC do armazenamento}
     # A forma e fixa: a regra `r_grpc_do_armazenamento_com_mtls` do
     # `tools/compose_prod` compara-a com a dela, e o manifesto de `staging`
-    # (k3s) copia-a. O `$$` e o `$` do `sh`, escapado da interpolacao.
+    # copia-a. O `$$` e o `$` do `sh`, escapado da interpolacao.
     entrypoint:
       - /bin/sh
       - /run/kamba/lancador.sh

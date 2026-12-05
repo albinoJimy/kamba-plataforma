@@ -346,6 +346,13 @@ def _casos_da_fila() -> tuple[Caso, ...]:
             ),
         ),
         Caso(
+            "armazenamento-grpc-certificado-no-environment",
+            frozenset({"armazenamento-grpc-sem-certificado"}),
+            "em producao, os segredos do `seaweedfs` voltam ao `environment:`: o certificado e a "
+            "chave ficavam no `docker inspect`",
+            lambda c: c.trocar_no_servico(lint.PROD, "seaweedfs", r"^    x-segredos:\n", "    environment:\n"),
+        ),
+        Caso(
             "armazenamento-grpc-certificado-com-omissao",
             frozenset({"armazenamento-grpc-sem-certificado"}),
             "em *staging*, o certificado com um valor por omissao, que o arranque aceitava sem o cofre",
