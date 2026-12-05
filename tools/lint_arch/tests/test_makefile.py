@@ -477,14 +477,36 @@ class TestCoberturaPythonEmParalelo(unittest.TestCase):
         self.assertRegex(
             self.texto, r"(?m)^JOBS_COBERTURA \?= \$\(shell nproc\b"
         )
-        self.assertIn('xargs -P "$(JOBS_COBERTURA)"', self.receita)
+        self.assertIn(
+            '"$(JOBS_COBERTURA) $(filter-out $(SUITES_SOZINHAS),$(SUITES_DE_TOOLS))"',
+            self.receita,
+        )
+        self.assertIn('xargs -P "$$de_cada_vez"', self.receita)
 
     def test_todas_as_suites_vao_ao_xargs(self) -> None:
-        """A entrada do `xargs` e a descoberta inteira, sem filtro."""
-        self.assertRegex(
-            self.receita,
-            r"printf '%s\\n' \$\(SUITES_DE_TOOLS\) \\\s*\|\s*xargs -P ",
+        """A entrada do `xargs` e a descoberta inteira, em dois lotes.
+
+        Os dois lotes sao o mesmo `SUITES_SOZINHAS` retirado de um lado e
+        filtrado do outro, pelo que a uniao e sempre `$(SUITES_DE_TOOLS)`; e o
+        lote das sozinhas corre uma de cada vez.
+        """
+        self.assertIn(
+            '"1 $(filter $(SUITES_SOZINHAS),$(SUITES_DE_TOOLS))"', self.receita
         )
+        self.assertRegex(
+            self.receita, r"""printf '%s\\n' "\$\$@" \\\s*\|\s*xargs -P """
+        )
+        self.assertEqual(self.receita.count("for lote in "), 1)
+
+    def test_as_suites_sozinhas_existem_no_disco(self) -> None:
+        """Uma suite renomeada voltava ao lote paralelo calada, e o passo crescia."""
+        sozinhas = re.search(r"(?m)^SUITES_SOZINHAS := (.*)$", self.texto).group(1).split()
+        self.assertTrue(sozinhas)
+        descobertas = {
+            caminho.parent.parent.name
+            for caminho in (ROOT / "tools").glob("*/tests/test_*.py")
+        }
+        self.assertEqual(sorted(set(sozinhas) - descobertas), [])
 
     def test_as_suites_medem_em_modo_paralelo_e_nunca_acrescentam(self) -> None:
         corridas = [c for c in _comandos(self.receita.split(SALTO)) if "coverage run" in c]

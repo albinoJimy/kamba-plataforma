@@ -62,7 +62,13 @@ SUITES_DE_TOOLS := $(sort $(patsubst $(ROOT)/tools/%/tests/,%,$(dir $(wildcard $
 
 # Cobertura das suites de `tools/` em paralelo (KAM-305): quantas de cada vez,
 # por omissao o numero de nucleos (`make ci-4 JOBS_COBERTURA=1` repoe a serie).
-JOBS_COBERTURA ?= 1
+JOBS_COBERTURA ?= $(shell nproc 2>/dev/null || echo 4)
+# As suites que correm **sozinhas**, depois das outras, e a razao e contencao e
+# nao estado partilhado: a `supply_chain` copia a arvore (`copytree`) e no
+# runner leva 531 s sozinha contra 784 a 1 372 s ao lado das outras — mais do
+# que tudo o resto junto, pelo que sobreposta alongava o passo em vez de o
+# encurtar (KAM-305; medicoes em `docs/ci.md` §3, gate 4).
+SUITES_SOZINHAS := supply_chain
 # Uma suite de `tools/`, para o `xargs -I{}` do `coverage-python`: o registo
 # em `ci/coverage/python-<suite>.log` so sobrevive se a suite falhar. Numa
 # linha so, porque uma continuacao dentro de aspas simples chega literal a shell.
@@ -1075,14 +1081,21 @@ coverage-python: exige-suites
 	@# passa apaga-o. No fim, falhou toda a suite cujo registo ficou — vermelha,
 	@# morta a meio ou nunca lancada —, e o codigo do `xargs` diferente de zero
 	@# sem suite nomeada tambem falha o alvo.
+	@#
+	@# Dois lotes: as suites em paralelo, e depois as de `$(SUITES_SOZINHAS)`,
+	@# uma a uma (ver a variavel).
 	@rm -f tools/.coverage tools/.coverage.*
 	@falhou=""; \
 	estado=0; \
 	for suite in $(SUITES_DE_TOOLS); do \
 	  echo "nao correu: o xargs nao a lancou" >"$(ROOT)/ci/coverage/python-$$suite.log"; \
 	done; \
-	printf '%s\n' $(SUITES_DE_TOOLS) \
-	  | xargs -P "$(JOBS_COBERTURA)" -I{} $(COBRE_UMA_SUITE) || estado=$$?; \
+	for lote in "$(JOBS_COBERTURA) $(filter-out $(SUITES_SOZINHAS),$(SUITES_DE_TOOLS))" \
+	            "1 $(filter $(SUITES_SOZINHAS),$(SUITES_DE_TOOLS))"; do \
+	  set -- $$lote; de_cada_vez=$$1; shift; \
+	  printf '%s\n' "$$@" \
+	    | xargs -P "$$de_cada_vez" -I{} $(COBRE_UMA_SUITE) || estado=$$?; \
+	done; \
 	for suite in $(SUITES_DE_TOOLS); do \
 	  registo="$(ROOT)/ci/coverage/python-$$suite.log"; \
 	  if [ -e "$$registo" ]; then \
