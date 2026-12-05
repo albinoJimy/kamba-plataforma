@@ -45,6 +45,8 @@ PY_SRC = RAIZ / "libs" / "py-core" / "src"
 PY_TESTES = RAIZ / "libs" / "py-core" / "tests" / "integracao"
 TS_PACOTE = RAIZ / "packages" / "core-ts"
 TS_SUITE = "tests/integracao/storage.s3real.test.ts"
+#: KAM-252: a credencial do painel, so de escrita na `media_imagem`, recusada no servidor.
+TS_SUITE_DO_PAINEL = "tests/integracao/storage.painel.s3real.test.ts"
 
 #: Imagem em que a suite TypeScript corre quando a maquina nao tem `node`. E a
 #: dos `Dockerfile` dos servicos, fixada por digest e declarada em
@@ -55,8 +57,12 @@ IMAGEM_NODE = (
     "@sha256:173f125896c3b47ddf056734c7ea789d04595a6a08769a8f78e0df642781fb66"
 )
 
-#: As duas variaveis de segredo, pelo nome que o `EnvSecretProvider` le.
-SEGREDOS = ("KAMBA_SECRET_STORAGE_ACCESS_KEY_ID", "KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY")
+#: As variaveis de segredo, pelo nome que o `EnvSecretProvider` le: o par do
+#: `StorageProvider` e, desde o KAM-252, o do painel.
+SEGREDOS = (
+    "KAMBA_SECRET_STORAGE_ACCESS_KEY_ID", "KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY",
+    "KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID", "KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY",
+)
 
 BUCKET = "kamba-contrato"
 REGIAO = "us-east-1"
@@ -108,10 +114,12 @@ def correr(titulo: str, comando: list[str], ambiente: dict[str, str], cwd: Path)
     return subprocess.run(comando, env=ambiente, cwd=cwd, check=False).returncode == 0
 
 
-def comando_ts(endpoint_no_host: str, porta: int, ambiente: dict[str, str]) -> tuple[list[str], dict[str, str]]:
+def comando_ts(
+    endpoint_no_host: str, porta: int, ambiente: dict[str, str], suite: str = TS_SUITE
+) -> tuple[list[str], dict[str, str]]:
     """O comando da suite TypeScript: `node` da maquina, ou um contentor."""
     if shutil.which("node"):
-        return ["node", "--test", TS_SUITE], {**ambiente, "KAMBA_STORAGE_ENDPOINT": endpoint_no_host}
+        return ["node", "--test", suite], {**ambiente, "KAMBA_STORAGE_ENDPOINT": endpoint_no_host}
     # Dentro de um contentor, o servidor publicado em 127.0.0.1 do anfitriao
     # chama-se `host.docker.internal`. As variaveis passam por nome (`-e NOME`),
     # para o valor nao aparecer na linha de comandos.
@@ -126,7 +134,7 @@ def comando_ts(endpoint_no_host: str, porta: int, ambiente: dict[str, str]) -> t
     ]  # fmt: skip
     for nome in passadas:
         comando += ["-e", nome]
-    comando += [IMAGEM_NODE, "node", "--test", TS_SUITE]
+    comando += [IMAGEM_NODE, "node", "--test", suite]
     return comando, {
         **ambiente,
         "KAMBA_STORAGE_ENDPOINT": f"http://host.docker.internal:{porta}",
@@ -138,7 +146,10 @@ def comando_ts(endpoint_no_host: str, porta: int, ambiente: dict[str, str]) -> t
 def main() -> int:
     analisador = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     analisador.add_argument("--manter", action="store_true", help="nao apaga o contentor no fim")
-    analisador.add_argument("--so", choices=("ts", "py"), help="corre so uma das duas suites")
+    analisador.add_argument(
+        "--so", choices=("ts", "py", "painel"),
+        help="corre so uma das suites (painel: so a da credencial do painel, KAM-252)",
+    )
     opcoes = analisador.parse_args()
 
     if shutil.which("docker") is None:
@@ -158,6 +169,8 @@ def main() -> int:
         "KAMBA_STORAGE_DESTINO_PROVIDER": "seaweedfs_contrato",
         "KAMBA_SECRET_STORAGE_ACCESS_KEY_ID": f"kamba-contrato-{_aleatorio.token_hex(4)}",
         "KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY": _aleatorio.token_hex(24),
+        "KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID": f"kamba-painel-{_aleatorio.token_hex(4)}",
+        "KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY": _aleatorio.token_hex(24),
         "PYTHONPATH": str(PY_SRC),
     }
     compose = ["docker", "compose", "-p", projecto, "-f", str(COMPOSE)]
@@ -169,14 +182,14 @@ def main() -> int:
         esperar_pelo_s3(endpoint, ambiente, 120)
 
         python = [sys.executable, "-m", "unittest", "discover", "-s", str(PY_TESTES), "-t", str(PY_TESTES)]
-        if opcoes.so != "ts":
+        if opcoes.so not in ("ts", "painel"):
             resultados["interoperabilidade: Python escreve"] = correr(
                 "Python escreve o objecto de interoperabilidade",
                 [*python, "-k", "InteropEscreve"],
                 ambiente,
                 RAIZ,
             )
-        if opcoes.so != "py":
+        if opcoes.so not in ("py", "painel"):
             comando, ambiente_ts = comando_ts(endpoint, porta, ambiente)
             resultados["suite TypeScript"] = correr(
                 "suite TypeScript: bateria de contrato e testes de capacidade",
@@ -184,7 +197,15 @@ def main() -> int:
                 ambiente_ts,
                 TS_PACOTE,
             )
-        if opcoes.so != "ts":
+        if opcoes.so != "py":
+            comando, ambiente_ts = comando_ts(endpoint, porta, ambiente, TS_SUITE_DO_PAINEL)
+            resultados["suite TypeScript do painel (KAM-252)"] = correr(
+                "suite TypeScript: a credencial do painel recusada no servidor",
+                comando,
+                ambiente_ts,
+                TS_PACOTE,
+            )
+        if opcoes.so not in ("ts", "painel"):
             selector = ["-k", "ContratoNoServidorReal", "-k", "AAssinaturaEVerificada"]
             if opcoes.so is None:
                 selector += ["-k", "InteropLe"]

@@ -22,7 +22,7 @@ items:
       labels:
         app.kubernetes.io/name: "seaweedfs"
     data:
-      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_SECRET_STORAGE_ACCESS_KEY_ID < /run/kamba/valores/KAMBA_SECRET_STORAGE_ACCESS_KEY_ID || :\nIFS= read -r KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY < /run/kamba/valores/KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY || :\nAWS_ACCESS_KEY_ID=\"${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?}\"\nAWS_SECRET_ACCESS_KEY=\"${KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY:?}\"\nunset KAMBA_SECRET_STORAGE_ACCESS_KEY_ID KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY\n"
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_SECRET_STORAGE_ACCESS_KEY_ID < /run/kamba/valores/KAMBA_SECRET_STORAGE_ACCESS_KEY_ID || :\nIFS= read -r KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID < /run/kamba/valores/KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID || :\nIFS= read -r KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY < /run/kamba/valores/KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY || :\nIFS= read -r KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY < /run/kamba/valores/KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY || :\nAWS_ACCESS_KEY_ID=\"${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?}\"\nAWS_SECRET_ACCESS_KEY=\"${KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY:?}\"\nKAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID=\"${KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID:?}\"\nKAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY=\"${KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY:?}\"\nKAMBA_STORAGE_BUCKET=\"kamba-staging\"\nunset KAMBA_SECRET_STORAGE_ACCESS_KEY_ID KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY\n"
   - apiVersion: "v1"
     kind: "Service"
     metadata:
@@ -64,6 +64,8 @@ items:
               command:
                 - "/bin/sh"
                 - "/run/kamba/lancador.sh"
+                - "/bin/sh"
+                - "/opt/kamba/identidades.sh"
                 - "/entrypoint.sh"
               args:
                 - "server"
@@ -76,6 +78,7 @@ items:
                 - "-s3.ip.bind=0.0.0.0"
                 - "-s3.port.iceberg=0"
                 - "-s3.port.lance=0"
+                - "-s3.config=/tmp/s3/identidades.json"
               readinessProbe:
                 exec:
                   command:
@@ -110,6 +113,10 @@ items:
                   name: "memoria-0"
                 - mountPath: "/data"
                   name: "seaweedfs-data"
+                - mountPath: "/opt/kamba/identidades.sh"
+                  name: "ficheiros-1"
+                  readOnly: true
+                  subPath: "identidades.sh"
                 - mountPath: "/run/kamba"
                   name: "segredos"
                   readOnly: true
@@ -128,6 +135,12 @@ items:
             - name: "seaweedfs-data"
               persistentVolumeClaim:
                 claimName: "seaweedfs-data"
+            - configMap:
+                items:
+                  - key: "1-identidades.sh"
+                    path: "identidades.sh"
+                name: "seaweedfs-ficheiros"
+              name: "ficheiros-1"
             - name: "segredos"
               projected:
                 defaultMode: 288
@@ -138,6 +151,10 @@ items:
                       items:
                         - key: "KAMBA_SECRET_STORAGE_ACCESS_KEY_ID"
                           path: "valores/KAMBA_SECRET_STORAGE_ACCESS_KEY_ID"
+                        - key: "KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID"
+                          path: "valores/KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID"
+                        - key: "KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY"
+                          path: "valores/KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY"
                         - key: "KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY"
                           path: "valores/KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY"
                       name: "kamba-staging-valores"

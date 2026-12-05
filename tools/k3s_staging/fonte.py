@@ -23,7 +23,7 @@ BASE_DO_COMPOSE = "infra/compose"
 
 #: As chaves de servico que se sabe traduzir. Uma nova avermelha, em vez de se perder.
 CHAVES = frozenset({
-    "image", "build", "command", "environment", "user", "group_add", "tmpfs", "volumes",
+    "image", "build", "command", "entrypoint", "environment", "user", "group_add", "tmpfs", "volumes",
     "networks", "mem_limit", "memswap_limit", "cpus", "deploy", "healthcheck", "depends_on", "cap_add", "cap_drop",
     "security_opt", "read_only", "restart", "logging", "ports", "profiles",
 })

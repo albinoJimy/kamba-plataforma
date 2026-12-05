@@ -101,6 +101,19 @@ Quatro coisas que vale a pena saber antes de usar:
 > exportados pelo índice do módulo — mas isso é convenção, não mecanismo.
 > Credenciais por tenant no servidor não estão no desenho do Piloto.
 
+> **Uma excepção no servidor: a credencial do painel** (KAM-252, decisão do
+> fundador de 2026-12-05, opção A). O `onboarding-web` não tem o par do
+> `StorageProvider`: assina com o `storage_painel_access_key_id`, a que o
+> `seaweedfs` só deixa `s3:PutObject` numa chave com a forma
+> `t/{tenant}/media_imagem/{aaaa}/{mm}/{uuid}`, um carácter por posição. A
+> leitura, o `HEAD`, a URL assinada, a listagem, o apagamento, a cópia e a
+> escrita noutra classe recusa-os o **servidor**, e não só a porta, em qualquer
+> tenant ([`evidencia/KAM-252.md`](evidencia/KAM-252.md)). As identidades vêm de
+> um ficheiro que o `infra/compose/seaweedfs/identidades.sh` escreve no `tmpfs`
+> ao arrancar. Dentro da `media_imagem`, o tenant continua a ser só da porta: com
+> a chave de um objecto, esta credencial sobrescreve a foto de outro tenant. O
+> fundador aceitou esse resto.
+
 ### X-08 e a suite do KAM-066
 
 O X-08 da matriz (`tecnica/08` §3.7: «A pede URL assinada de objecto de B e
@@ -300,3 +313,4 @@ python infra/storage/mutacoes.py                # todas, em cópia fora do repos
 | 1.1 | Outubro 2026 | Depois da revisão adversarial ([`ANALISE-09`](analises/ANALISE-09-KAM-011-storage-provider.md)): ambiente fora do domínio recusado (§5); o que o país e a `apd_ref` **não** garantem (§5); memória do envio em partes dita como foi medida (§6). | Equipa KAMBÁ |
 | 1.2 | Novembro 2026 | **KAM-069**: as duas frases que diziam que o *gate* de transferência «ainda não existe» passam a dizer o que existe e o que falta. A tabela `platform.tenant_destinations` e a porta que a lê existem (revisão `0036`), e **não** estão ligadas a este módulo: o `storage/s3.ts` consta do inventário de clientes de saída do `../tools/lint_arch/destinos.py` como **não** consultando o *gate*, com credor KAM-011, e o que barra `prod` aqui continua a ser o `DestinoSemApdRefError`. Sem alteração ao comportamento. |
 | 1.3 | Novembro 2026 | **KAM-246**: a variável `KAMBA_STORAGE_ENDPOINT_PUBLICO` no §5, só para assinar os URLs que o navegador abre, e o ponto 6 do §8 revisto, pela decisão do fundador de 2026-11-23 (Q4 = A). O endereço público em si fica com a D6 e o KAM-255. | Equipa KAMBÁ |
+| 1.4 | Dezembro 2026 | **KAM-252**: no §2, a credencial do painel, a única que o servidor isola, só de escrita na `media_imagem`, e o resto que fica (a sobrescrita dentro da classe). | Equipa KAMBÁ |

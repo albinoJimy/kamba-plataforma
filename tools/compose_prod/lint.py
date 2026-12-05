@@ -1722,6 +1722,20 @@ IDENTIDADE_DO_S3 = {
 #: O que tem de estar no `command` para que so o S3 se alcance pela rede.
 SO_O_S3_NA_REDE = ("-ip.bind=127.0.0.1", "-s3.ip.bind=0.0.0.0", "-s3.port.iceberg=0",
                    "-s3.port.lance=0")
+#: KAM-252 (decisao do fundador de 2026-12-05, opcao A): o par do painel, que o
+#: `identidades.sh` da a identidade `painel_foto`, so de escrita na `media_imagem`.
+IDENTIDADE_DO_PAINEL = {
+    "KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID": re.compile(
+        r"\$\{KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID:\?[^}]+\}"),
+    "KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY": re.compile(
+        r"\$\{KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY:\?[^}]+\}"),
+}
+#: O ficheiro das identidades, que o `command` le e o passo da `entrypoint` escreve.
+CONFIG_DO_S3 = "-s3.config=/tmp/s3/identidades.json"
+PASSO_DAS_IDENTIDADES = "/opt/kamba/identidades.sh"
+#: O processo da foto do painel, e o par que ele ja nao pode ter.
+PAINEL = "onboarding-web"
+PAR_DO_STORAGE_PROVIDER = ("KAMBA_SECRET_STORAGE_ACCESS_KEY_ID", "KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY")
 
 
 def r_armazenamento_com_credencial(dados: Dados) -> list[Achado]:
@@ -1734,8 +1748,19 @@ def r_armazenamento_com_credencial(dados: Dados) -> list[Achado]:
       *loopback*, ou o Iceberg e o Lance ligados. O *filer* da 8888 aceita
       `PUT` e `GET` anonimos em `/buckets/...` e contorna a assinatura do S3.
 
+    * `armazenamento-sem-painel` (KAM-252) — o `seaweedfs` sem o par do painel
+      vindo do cofre, sem o `-s3.config` do ficheiro das identidades, ou sem o
+      passo da `entrypoint` que o escreve. Sem a identidade `painel_foto`, o
+      painel so funcionava com o par de administracao.
+    * `painel-com-par-de-administracao` (KAM-252) — o `onboarding-web` com o
+      par do `StorageProvider`, que le, lista e apaga todos os tenants, ou com o
+      par do painel que nao vem do cofre pelo nome dele (`${..._PAINEL_...:?}`).
+      O painel assina com o dele.
+
     O que esta regra **nao** ve, porque nao ha *flag* que o feche: a 18333, o
     gRPC do S3, que segue o `-s3.ip.bind` (anexo do KAM-249; credor KAM-257).
+    E o que a politica do painel deixa: isso mede-o o `infra/storage/contrato.py`
+    contra o servidor (`docs/evidencia/KAM-252.md`), e nao um *lint*.
     """
     achados: list[Achado] = []
     for relativo, ficheiro in ((PROD, dados.prod), (STAGING, dados.staging)):
@@ -1762,6 +1787,54 @@ def r_armazenamento_com_credencial(dados: Dados) -> list[Achado]:
                         f"o `command` nao tem `{opcao}`. O *filer* da 8888 aceita "
                         "escrita e leitura anonimas e contorna a assinatura do S3; o "
                         "Iceberg e o Lance sao superficie que ninguem usa (KAM-249).",
+                    )
+                )
+        painel: list[str] = [
+            f"`{variavel}` nao vem do cofre com `${{...:?...}}`"
+            for variavel, forma in sorted(IDENTIDADE_DO_PAINEL.items())
+            if not forma.fullmatch(env.get(variavel, "").strip())
+        ]
+        if CONFIG_DO_S3 not in comando:
+            painel.append(f"o `command` nao tem `{CONFIG_DO_S3}`")
+        if PASSO_DAS_IDENTIDADES not in _lista(ficheiro, chaves, "entrypoint"):
+            painel.append(f"a `entrypoint` nao passa pelo `{PASSO_DAS_IDENTIDADES}`")
+        for problema in painel:
+            achados.append(
+                Achado(
+                    "armazenamento-sem-painel", relativo, no.linha,
+                    f"{problema}. Sem a identidade `painel_foto`, so de escrita na "
+                    "`media_imagem`, o painel so assinava com o par de administracao "
+                    "(KAM-252).",
+                )
+            )
+    for relativo, ficheiro in ((PROD, dados.prod), (STAGING, dados.staging)):
+        if ficheiro is None or PAINEL not in ficheiro.servicos:
+            continue
+        no, chaves = ficheiro.servicos[PAINEL]
+        env = _ambiente(ficheiro, chaves)
+        # Pelo valor, e nao so pelo nome: `..._PAINEL_ACCESS_KEY_ID:
+        # ${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?...}` dava ao painel o par de
+        # administracao com o nome do dele (achado 1 da revisao do KAM-252).
+        for variavel, forma in sorted(IDENTIDADE_DO_PAINEL.items()):
+            if not forma.fullmatch(env.get(variavel, "").strip()):
+                achados.append(
+                    Achado(
+                        "painel-com-par-de-administracao", relativo, no.linha,
+                        f"`{PAINEL}`: `{variavel}` nao vem do cofre com "
+                        f"`${{{variavel}:?...}}`. Com outro valor, o painel pode assinar "
+                        "com o par do `StorageProvider`, que le, lista e apaga os "
+                        "objectos de todos os tenants (KAM-252).",
+                    )
+                )
+        for variavel in PAR_DO_STORAGE_PROVIDER:
+            if variavel in env:
+                achados.append(
+                    Achado(
+                        "painel-com-par-de-administracao", relativo, no.linha,
+                        f"`{PAINEL}` tem `{variavel}`: o par do `StorageProvider` le, "
+                        "lista e apaga os objectos de todos os tenants. O painel assina "
+                        "com o par do painel, `KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID` "
+                        "e o segredo dele (KAM-252).",
                     )
                 )
     return achados
