@@ -480,38 +480,11 @@ class TestCoberturaPythonEmParalelo(unittest.TestCase):
         self.assertIn('xargs -P "$(JOBS_COBERTURA)"', self.receita)
 
     def test_todas_as_suites_vao_ao_xargs(self) -> None:
-        """A entrada do `xargs` e a descoberta inteira: as lentas e o resto.
-
-        As duas metades da ordem sao o mesmo `SUITES_LENTAS` filtrado de um lado
-        e retirado do outro, pelo que a uniao e sempre `$(SUITES_DE_TOOLS)`.
-        """
+        """A entrada do `xargs` e a descoberta inteira, sem filtro."""
         self.assertRegex(
             self.receita,
-            r"printf '%s\\n' \$\(ORDEM_DA_COBERTURA\) \\\s*\|\s*xargs -P ",
+            r"printf '%s\\n' \$\(SUITES_DE_TOOLS\) \\\s*\|\s*xargs -P ",
         )
-        ordem = " ".join(
-            re.search(
-                r"(?ms)^ORDEM_DA_COBERTURA := (.*?[^\\])$", self.texto
-            ).group(1).replace("\\\n", " ").split()
-        )
-        self.assertEqual(
-            ordem,
-            "$(foreach s,$(SUITES_LENTAS),$(filter $(s),$(SUITES_DE_TOOLS))) "
-            "$(filter-out $(SUITES_LENTAS),$(SUITES_DE_TOOLS))",
-        )
-
-    def test_as_suites_lentas_existem_no_disco(self) -> None:
-        """Uma lenta renomeada perdia a prioridade calada, e o passo voltava a crescer."""
-        lentas = re.search(
-            r"(?ms)^SUITES_LENTAS := (.*?[^\\])$", self.texto
-        ).group(1).replace("\\\n", " ").split()
-        self.assertTrue(lentas)
-        descobertas = {
-            caminho.parent.parent.name
-            for caminho in (ROOT / "tools").glob("*/tests/test_*.py")
-        }
-        self.assertEqual(sorted(set(lentas) - descobertas), [])
-        self.assertEqual(len(lentas), len(set(lentas)), "suite lenta repetida")
 
     def test_as_suites_medem_em_modo_paralelo_e_nunca_acrescentam(self) -> None:
         corridas = [c for c in _comandos(self.receita.split(SALTO)) if "coverage run" in c]
