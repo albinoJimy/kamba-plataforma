@@ -287,6 +287,10 @@ MARCADORES = {
     "KAMBA_SECRET_KEK_TOKEN_CLIENTE": "marcador",
     "KAMBA_SECRET_STORAGE_ACCESS_KEY_ID": "marcador",
     "KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY": "marcador",
+    # KAM-252: o `onboarding-web` e o `seaweedfs` exigem o par do painel. Mesma
+    # razao e mesmo sintoma.
+    "KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID": "marcador",
+    "KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY": "marcador",
     # KAM-257: o `seaweedfs` exige o certificado do mTLS do gRPC. Este ensaio
     # nao o levanta (perfil `sto-proprio`); o marcador so deixa o `config` ler.
     "KAMBA_SECRET_STORAGE_GRPC_TLS": "marcador",

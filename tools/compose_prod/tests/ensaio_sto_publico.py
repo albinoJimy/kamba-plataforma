@@ -70,11 +70,15 @@ PUBLICO = "sto.kamba.invalid"
 #: O que o Traefik acrescenta ao pedido, a frente da borda do k3s.
 DO_TRAEFIK = {"X-Forwarded-Proto": "https", "X-Forwarded-Host": PUBLICO, "X-Forwarded-Port": "443"}
 #: O comando do `seaweedfs` do compose de `prod`, sem o mTLS do gRPC (KAM-257), que nao
-#: toca no S3 da 8333: as *flags* que a borda ve sao estas.
+#: toca no S3 da 8333: as *flags* que a borda ve sao estas. Desde o KAM-252, as
+#: identidades vem do ficheiro que o `identidades.sh` escreve, pelo mesmo passo de `prod`:
+#: a de administracao e a do painel, so de escrita na `media_imagem`.
 COMANDO = (
     "server", "-dir=/data", "-s3", "-s3.port=8333", "-master.volumeSizeLimitMB=256",
     "-ip=127.0.0.1", "-ip.bind=127.0.0.1", "-s3.ip.bind=0.0.0.0", "-s3.port.iceberg=0", "-s3.port.lance=0",
+    "-s3.config=/tmp/s3/identidades.json",
 )
+IDENTIDADES = RAIZ / "infra/compose/seaweedfs/identidades.sh"
 
 
 def imagem_do_armazenamento() -> str:
@@ -86,8 +90,9 @@ def imagem_do_armazenamento() -> str:
 
 def comando_confere() -> bool:
     """As *flags* acima sao as do compose de `prod`: uma que mude avermelha aqui."""
-    bloco = re.search(r"(?ms)^  seaweedfs:\n.*?^    command:\n((?:      - [^\n]*\n)+)", COMPOSE)
-    lidas = tuple(x.strip().removeprefix("- ").strip('"') for x in bloco[1].splitlines()) if bloco else ()
+    bloco = re.search(r"(?ms)^  seaweedfs:\n.*?^    command:\n((?:      (?:- |# )[^\n]*\n)+)", COMPOSE)
+    linhas = [x.strip() for x in bloco[1].splitlines()] if bloco else []
+    lidas = tuple(x.removeprefix("- ").strip('"') for x in linhas if not x.startswith("#"))
     return lidas == COMANDO
 
 
@@ -134,6 +139,8 @@ def correr() -> dict:
     rede, nome_sto = f"kam255-{sufixo}", f"kam255-sto-{sufixo}"
     bordas = {b: f"kam255-{b}-{sufixo}" for b in borda_prod.BORDAS}
     acesso, segredo = "K" + secrets.token_hex(10).upper(), secrets.token_urlsafe(30)
+    # O par do painel (KAM-252): a forma que o `contrato.py` gera.
+    painel_acesso, painel_segredo = f"kamba-painel-{secrets.token_hex(4)}", secrets.token_hex(24)
     credenciais = sigv4.Credenciais(acesso, segredo)
     relatorio: dict = {"imagens": {"proxy-tls": caddy, "seaweedfs": armazenamento}, "comando_de_prod": comando_confere()}
     try:
@@ -141,7 +148,11 @@ def correr() -> dict:
         borda_prod.docker(
             "run", "-d", "--name", nome_sto, "--network", rede, "--network-alias", "seaweedfs",
             "-p", "127.0.0.1::8333", "-e", f"AWS_ACCESS_KEY_ID={acesso}", "-e", f"AWS_SECRET_ACCESS_KEY={segredo}",
-            armazenamento, *COMANDO,
+            "-e", f"KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID={painel_acesso}",
+            "-e", f"KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY={painel_segredo}",
+            "-e", f"KAMBA_STORAGE_BUCKET={BUCKET}", "--user", "1000:1000",
+            "-v", f"{IDENTIDADES}:/opt/kamba/identidades.sh:ro",
+            "--entrypoint", "/bin/sh", armazenamento, "/opt/kamba/identidades.sh", "/entrypoint.sh", *COMANDO,
         )
         for borda, nome in bordas.items():
             borda_prod.docker(
@@ -174,16 +185,20 @@ def correr() -> dict:
             nome: administrar("PUT", f"/{BUCKET}/{k}", dados) for nome, (_, k, dados) in objectos.items()
         }
 
-        def assinador(agora: datetime.datetime | None = None, endpoint: str = f"https://{PUBLICO}"):
+        def assinador(agora: datetime.datetime | None = None, endpoint: str = f"https://{PUBLICO}", cofre=None):
             config = StorageConfig(
                 endpoint=endpoint, bucket=BUCKET, regiao=REGIAO,
                 destino=DestinoDeArmazenamento(country="AO", provider="seaweedfs", apd_ref=None),
             )
-            return criar_storage_s3(config=config, secrets=Cofre(acesso, segredo), agora=(lambda: agora) if agora else None)
+            return criar_storage_s3(
+                config=config, secrets=cofre or Cofre(acesso, segredo), agora=(lambda: agora) if agora else None,
+            )
 
-        def url_de(nome: str, agora: datetime.datetime | None = None, endpoint: str = f"https://{PUBLICO}") -> str:
+        def url_de(
+            nome: str, agora: datetime.datetime | None = None, endpoint: str = f"https://{PUBLICO}", cofre=None,
+        ) -> str:
             tenant, k, _ = objectos[nome]
-            return assinador(agora, endpoint).sign_url(Ctx(tenant), ObjectRef(k, 0), ttl_seconds=300)
+            return assinador(agora, endpoint, cofre).sign_url(Ctx(tenant), ObjectRef(k, 0), ttl_seconds=300)
 
         url_a = url_de("a")
         _, k_a, bytes_a = objectos["a"]
@@ -216,6 +231,11 @@ def correr() -> dict:
             "isolamento: a assinatura trocada": ("GET", f"{caminho_a}?{trocada}", {}, "servidor"),
             "isolamento: expirado": ("GET", de(url_de("a", velho)), {}, "servidor"),
             "isolamento: outro Host": ("GET", de(url_a), {"Host": "outro.invalid"}, "servidor"),
+            # O par do painel so escreve na `media_imagem` (KAM-252): a forma passa a borda e
+            # o servidor recusa a leitura.
+            "isolamento: o URL de A assinado com o par do painel": (
+                "GET", de(url_de("a", cofre=Cofre(painel_acesso, painel_segredo))), {}, "servidor",
+            ),
             # Um URL assinado para o endpoint interno, com o Host dele: nao se abre de fora.
             "interno: o URL assinado para o seaweedfs": (
                 "GET", de(url_de("a", endpoint="http://seaweedfs:8333")), {"Host": "seaweedfs:8333"}, "borda",

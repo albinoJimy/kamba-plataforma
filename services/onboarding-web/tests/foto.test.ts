@@ -435,6 +435,29 @@ describe("KAM-243 — o STO no arranque do onboarding-web", () => {
   it("em staging, com as chaves e sem a configuracao do STO, sai com erro e nao abre a porta", () => {
     const r = arrancar(
       ambienteDeStaging({
+        KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID: "chave de ensaio que nao serve",
+        KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY: "segredo de ensaio que nao serve",
+      }),
+    );
+    assert.notEqual(r.status, 0, r.stderr);
+    const saida = `${r.stdout}${r.stderr}`;
+    assert.match(saida, /ArranqueAbortadoError/);
+    assert.doesNotMatch(saida, /service_started/);
+  });
+
+  it("KAM-252 — em staging, so com o par do StorageProvider e sem o do painel, sai com erro", () => {
+    // O par de administracao ja nao serve ao painel: quem o tem le, lista e apaga
+    // todos os tenants. O arranque pede o do painel, e so esse. O nome do segredo
+    // em falta nao sai no registo (so o `error_code`): o que prova que a recusa e
+    // pelo par e o controlo abaixo, igual a este com o par do painel no lugar
+    // deste, que arranca.
+    const r = arrancar(
+      ambienteDeStaging({
+        KAMBA_STORAGE_ENDPOINT: "http://sto.invalido:8333",
+        KAMBA_STORAGE_BUCKET: "kamba-ensaio",
+        KAMBA_STORAGE_REGION: "ao-luanda-1",
+        KAMBA_STORAGE_DESTINO_COUNTRY: "AO",
+        KAMBA_STORAGE_DESTINO_PROVIDER: "seaweedfs",
         KAMBA_SECRET_STORAGE_ACCESS_KEY_ID: "chave de ensaio que nao serve",
         KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY: "segredo de ensaio que nao serve",
       }),
@@ -455,8 +478,8 @@ describe("KAM-243 — o STO no arranque do onboarding-web", () => {
       KAMBA_STORAGE_REGION: "ao-luanda-1",
       KAMBA_STORAGE_DESTINO_COUNTRY: "AO",
       KAMBA_STORAGE_DESTINO_PROVIDER: "seaweedfs",
-      KAMBA_SECRET_STORAGE_ACCESS_KEY_ID: "chave de ensaio que nao serve",
-      KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY: "segredo de ensaio que nao serve",
+      KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID: "chave de ensaio que nao serve",
+      KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY: "segredo de ensaio que nao serve",
     });
     const ficheiro = fileURLToPath(new URL("../src/server.ts", import.meta.url));
     const processo = spawn(process.execPath, [ficheiro], { env });
