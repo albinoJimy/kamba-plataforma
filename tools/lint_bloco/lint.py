@@ -783,6 +783,11 @@ REGRAS_OBRIGATORIAS = ("estado_contra_caixa",)
 #: integracao com a `publico/main` em `c9902425` (o #349 fundido): o bloco do
 #: KAM-305 ganha a verificacao. **244 medidos**, e `244 // 2` sao 122. Sobe
 #: para 122, que serve ate aos 245.
+#:
+#: **O 245.o e o do KAM-306**, depois do KAM-305. Medido na arvore da
+#: integracao com a `publico/main` em `ef98a427` (o #342 fundido): o bloco do
+#: KAM-306 ganha a verificacao. **245 medidos**, e `245 // 2` sao 122. Fica em
+#: 122; o 246.o pede 123.
 MINIMO_DE_BLOCOS_MEDIDOS = 122
 
 #: Quantos blocos existem, no minimo. O mesmo argumento, para a camada de baixo:
