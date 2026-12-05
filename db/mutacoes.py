@@ -117,6 +117,8 @@ ISO_C01 = "tools/isolamento/baterias/c01_contacto.py"
 ISO_TEXTO = "tools/isolamento/texto.py"
 COM_API_INTERNA = "services/com/src/api/interna.ts"
 COM_CONSULTAS_PRODUTOS = "services/com/src/produtos/consultas.ts"
+#: A leitura da referencia que o AGR manda ao cliente (KAM-284).
+COM_REFERENCIA = "services/com/src/payments/referencia_ao_cliente.ts"
 REV3 = "db/migrations/versions/0003_identidade_de_contacto.py"
 IDENTIDADE = "tests_identidade"
 ID_CHAVES = "packages/core-ts/src/identity/chaves.ts"
@@ -5050,6 +5052,28 @@ MUTACOES = [
      "            contact_id = encomenda.contact_id",
      "            contact_id = handlers.contacto_do_evento(envelope, self._contactos)",
      AGR_UNIT),
+    # KAM-284, o circuito com o AGR contra a base (criterios 4 e 5): matam-nas os
+    # dois ensaios de `db/tests_encomendas/test_referencia_ao_cliente.py`. Na
+    # base falsa do AGR o duplicado decide-se pelo duplo; so a marca real o mede.
+    ('eventos_agr: o evento repetido volta a avisar o cliente', NU_CONSUMO,
+     "        if (0 if marca.contagem is None else marca.contagem) == 0:",
+     "        if False:",
+     "tests_encomendas"),
+    # A cobranca de outra encomenda do mesmo tenant: a primeira linha do
+    # `LEFT JOIN` deixa de ser a desta encomenda.
+    ('referencia ao cliente: a cobranca le-se sem ser a da encomenda', COM_REFERENCIA,
+     "           ON c.tenant_id = o.tenant_id AND c.order_id = o.id",
+     "           ON c.tenant_id = o.tenant_id",
+     "tests_encomendas"),
+    # A tentativa anterior, `falhada` e com outros numeros, passa a contar.
+    ('referencia ao cliente: a cobranca falhada conta como a emitida', COM_REFERENCIA,
+     "          AND c.estado = 'emitida' AND c.referencia IS NOT NULL",
+     "          AND c.referencia IS NOT NULL",
+     "tests_encomendas"),
+    ('referencia ao cliente: a entidade le-se de outra conta do tenant', COM_REFERENCIA,
+     "           ON a.tenant_id = c.tenant_id AND a.id = c.account_id",
+     "           ON a.tenant_id = c.tenant_id",
+     "tests_encomendas"),
     # O `outro` e o saco *fail-closed* do extractor: sem esta regra, tudo o que
     # ele nao reconhece passa — e e exactamente o que ele nao reconhece que
     # ninguem olhou.
