@@ -8,7 +8,9 @@
 #   as dar, e o serviço que as exige não arranca, pelo `:?` do *compose*. Quando houver conta no Doppler, o comando
 #   corre-se no nó com `doppler run --`, e lê-as do ambiente.
 # `do_no`: o que só o nó sabe, e não se versiona: o endereço público (o nome do `Ingress` `entrada`), o país do
-#   armazenamento (dado no comando) e o *commit* que se aplica.
+#   armazenamento (dado no comando) e o *commit* que se aplica. O endereço público vale duas vezes: para o Chatwoot
+#   e para o AGR assinar os URLs do STO que o navegador abre (KAM-255), sempre em `https`, porque o Traefik termina
+#   o TLS e a borda encaminha o objecto ao `seaweedfs`.
 # `gerados`: segredos que o nó gera e que nenhum serviço lê, só um passo da base. O *token* do *webhook* da conta
 #   ProxyPay (KAM-278) lê-o o `db/loja_staging.py conta-proxypay`, e quem configura o portal lê-o no nó.
 # `cifrados` (KAM-296): segredos que entram **cifrados com a KEK da loja**, e não em claro. O fundador dá o valor em
@@ -47,5 +49,6 @@ cifrados:
     tenant: 00000000-0000-4000-8000-000000276001
 do_no:
   CHATWOOT_FRONTEND_URL: entrada
+  KAMBA_STORAGE_ENDPOINT_PUBLICO: entrada
   KAMBA_STORAGE_DESTINO_COUNTRY: pais
   KAMBA_COMMIT_SHA: commit
