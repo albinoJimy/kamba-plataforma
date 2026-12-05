@@ -110,9 +110,9 @@ Quatro coisas que vale a pena saber antes de usar:
 > escrita noutra classe recusa-os o **servidor**, e não só a porta, em qualquer
 > tenant ([`evidencia/KAM-252.md`](evidencia/KAM-252.md)). As identidades vêm de
 > um ficheiro que o `infra/compose/seaweedfs/identidades.sh` escreve no `tmpfs`
-> ao arrancar. Dentro da `media_imagem`, o tenant continua a ser só da porta: com
-> a chave de um objecto, esta credencial sobrescreve a foto de outro tenant. O
-> fundador aceitou esse resto.
+> ao arrancar. Dentro da `media_imagem`, o tenant continua a ser só da porta; o
+> resto, que o fundador aceitou a 2026-12-05, está no registo interno (L-45), e
+> o credor é o KAM-304.
 
 ### X-08 e a suite do KAM-066
 

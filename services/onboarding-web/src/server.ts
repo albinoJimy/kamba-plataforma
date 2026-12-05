@@ -209,8 +209,8 @@ const VARIAVEL_DOS_PROXIES = "ONBOARDING_PROXIES_DE_CONFIANCA";
  * por posição: ler, listar e apagar, em
  * qualquer tenant e em qualquer classe, recusa-o o servidor, e não só a porta
  * (`docs/evidencia/KAM-252.md`). O isolamento por tenant **dentro** da classe
- * continua a ser o prefixo da porta (`ArmazenamentoPorTenant`): o servidor
- * deixa esta identidade sobrescrever a foto de outro tenant se souber a chave.
+ * continua a ser o prefixo da porta (`ArmazenamentoPorTenant`); o resto que o
+ * fundador aceitou está no registo interno (L-45), com o credor KAM-304.
  */
 const SEGREDOS_DO_STO = ["storage_painel_access_key_id", "storage_painel_secret_access_key"] as const;
 

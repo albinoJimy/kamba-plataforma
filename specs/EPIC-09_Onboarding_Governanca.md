@@ -4,8 +4,8 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Onboarding e Governação |
-| Versão | 1.50 |
-| Data | Outubro de 2026 |
+| Versão | 1.51 |
+| Data | Dezembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/10_Onboarding_Governanca.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` (ADR-019) |
 | Documentos relacionados | `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md`, `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md`, `../docs/tecnica/evidencia/E4_Stack_Licencas.md`, `specs/INDICE.md`, `specs/01_Engineering_Standards_e_Handoff.md`, `specs/EPIC-02_Canais_WhatsApp_Handoff.md`, `specs/EPIC-07_Seguranca_Conformidade.md`, `specs/EPIC-10_Spikes_Validacao_Gates.md` |
@@ -85,6 +85,7 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | KAM-248 | Off-boarding, o que depende de fora: as provas e a entrega ao titular, a Medusa, o simulacro, o *token* de cada WABA e o resto da purga | feature | L | P1 | KAM-233, KAM-115, KAM-116, KAM-078 |
 | KAM-253 | Re-análise do screening: o produto publicado que uma versão nova da política bloqueia continua visível ao cliente | fix | S | P2 | KAM-191, KAM-245 |
 | KAM-254 | Guia do ES pelo lote, o que ficou do KAM-239: os efeitos remotos sem atomicidade, o convite sem via e o X-01 sobre a base | fix | M | P2 | KAM-239 |
+| KAM-304 | Off-boarding: a purga e a exportação tratam uma chave de objecto fora da forma canónica, em vez de falharem a fase | fix | S | P1 | KAM-252 |
 
 ---
 
@@ -5571,6 +5572,63 @@ Regras: o onboarding-web não ganha kamba_batch (D2-A do KAM-236); a rota intern
 
 ---
 
+## KAM-304 — Off-boarding: a purga e a exportação tratam uma chave de objecto fora da forma canónica, em vez de falharem a fase
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-09 — Onboarding e Governação |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P1 |
+| Estimativa | S |
+| Dependências | KAM-252 |
+| Bloqueia | — |
+| Responsável sugerido | Engenheiro de Plataforma (TEN) |
+| Documentos de referência | `EPIC-09_Onboarding_Governanca.md` (blocos KAM-098, KAM-218 e KAM-248), `EPIC-11_Modulos_Entrada.md` (bloco KAM-252), `../libs/py-core/src/kamba_core/offboarding/purga.py`, `../libs/py-core/src/kamba_core/offboarding/exportacao.py`, `../libs/py-core/src/kamba_core/storage/chave.py`, `../docs/offboarding.md` |
+
+### Contexto
+
+Aberto pela coordenação no PR do KAM-252, por decisão do fundador de 2026-12-05, a partir de um achado da revisão adversarial desse ticket; o detalhe está na L-45 do registo interno. A purga dos objectos do tenant no STO (`sto`, em `purga.py`) e a exportação (`exportar`, em `exportacao.py`) listam o prefixo `t/{tenant_id}/` e passam cada objecto pela guarda da porta, que exige a forma canónica `t/{tenant_id}/{classe}/{aaaa}/{mm}/{uuid}` (`partes_da_chave`). Um objecto no prefixo do tenant com outra forma faz a unidade do STO ficar `falhou` na purga, e a fase não conclui; na exportação, faz o pacote falhar. O KAM-248 é o ticket do resto da purga; este é só o desta forma.
+
+### Objectivo
+
+Um objecto no prefixo do tenant com uma chave fora da forma canónica não pára a purga nem a exportação do off-boarding: a purga apaga-o, a exportação regista-o, e os dois deixam-no escrito.
+
+### Critérios de Aceitação
+
+- [ ] A purga apaga, dentro do prefixo do tenant e só dele, também os objectos cuja chave não tem a forma canónica, e o `purge_log` conta-os à parte; a unidade do STO fica `ok` quando o prefixo fica vazio.
+- [ ] A exportação não falha por uma chave fora da forma canónica: o objecto entra no manifesto como indisponível, com a razão, ou no pacote, e o resto do pacote sai.
+- [ ] Nenhum dos dois caminhos sai do prefixo `t/{tenant_id}/` do tenant que sai, e a guarda da porta continua a recusar estas chaves a todos os outros chamadores.
+
+### Detalhes Técnicos
+
+- **Sem esquema novo** previsto; o motivo novo do `purge_log`, se o houver, é uma emenda do dicionário.
+- A guarda (`chave_do_ctx`) não se alarga: o caminho do off-boarding é o único que trata estas chaves, e só no prefixo do tenant.
+
+### Testes Requeridos
+
+- Unitários da purga e da exportação com um objecto de chave fora da forma canónica ao lado dos canónicos, contra o duplo do STO.
+- Integração contra o SeaweedFS do `../infra/storage/contrato.py`.
+- **Adversarial:** um objecto fora da forma canónica no prefixo de outro tenant fica intacto.
+
+### Definition of Done
+
+- [ ] Critérios de Aceitação satisfeitos; o `../docs/offboarding.md` diz o que acontece a estas chaves.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-304 da KAMBÁ (chaves fora da forma canónica no off-boarding).
+Lê os blocos KAM-098, KAM-218 e KAM-248 de specs/EPIC-09_Onboarding_Governanca.md,
+libs/py-core/src/kamba_core/offboarding/purga.py (sto), exportacao.py (exportar) e storage/chave.py.
+Objectivo: a purga apaga e a exportação regista um objecto do tenant com chave fora da forma canónica,
+sem que a fase falhe.
+Regras: nunca fora do prefixo t/{tenant_id}/ do tenant que sai; a guarda da porta não se alarga.
+Testes: unitários, integração contra o SeaweedFS real e adversarial (outro tenant intacto).
+```
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | Risco / item | Estado | Impacto | Mitigação / critério de saída | Decisão |
@@ -5661,3 +5719,4 @@ Regras: o onboarding-web não ganha kamba_batch (D2-A do KAM-236); a rota intern
 | 1.48 | Novembro 2026 | **KAM-239** (escrita como 1.42 e renumerada na integração, depois do KAM-225, do KAM-233, do KAM-208, do KAM-209, do KAM-245 e do KAM-240): a decisão do fundador de 2026-11-22 registada no bloco (A: a rota interna `/interno/guia/*` no `onboarding-lote`, com a credencial `onboarding_lote_token`; recusadas a tabela de pedidos e o evento) e a da coordenação do lote 19 (C1-A: o *alias* `onboarding-lote-interno` só na rede `app`, com o linter do compose a ler as redes em mapa), e as duas secções de verificação: critérios 1 e 2 satisfeitos, o 3 parcial pelo SMS do KAM-116. A alínea (a) do critério 1 do KAM-236 revista. **KAM-254 acrescentado**, no mesmo PR, que o abre e não o implementa, pela decisão da coordenação do lote 19 de 2026-11-24 (cada parcial aponta para quem o fecha): os efeitos remotos sem atomicidade, o convite da lista sem via e o X-01 das rotas do guia sobre a base; o critério 3 aponta ao KAM-116. | Equipa KAMBÁ |
 | 1.49 | Novembro 2026 | **KAM-253 entregue: a re-análise que bloqueia um publicado tira-o do catálogo visível.** Número provisório: renumera-se na integração. Sem migração e sem contrato novo. A **decisão do fundador de 2026-11-24** (A: despublica, como o `screen`; recusadas B e C) fica no bloco, com as decisões do executor e as duas secções de verificação: três critérios de três e a caixa da DoD marcados. O critério 4 do KAM-191 e a linha 4 da verificação dele ficam emendados na metade «nem despublicar», com a mesma data e o mesmo autor. A tranca, a saída de publicado e a categoria do tenant mudam do COM para o `packages/core-ts/src/screening/`, e servem os dois caminhos. Emenda 1.150 do dicionário (§3.58); no EPIC-11, a assimetria do bloco do KAM-245 fica revista. | Equipa KAMBÁ |
 | 1.50 | Novembro 2026 | **KAM-254**: a decisão do fundador de 2026-11-24 registada no bloco (D1-A: um convite por entregar vence às 48 h sem gastar tentativa e manda o caso para o fim da fila; recusadas o mesmo lugar e o convite sem prazo) e a da coordenação do lote 22 do mesmo dia (C1-A: a marca «por entregar» é do processo, com o desfecho `por_entregar` na métrica, e o limite escrito à letra), e as duas secções de verificação: os três critérios satisfeitos. Os três pendentes do bloco do KAM-239 revistos com a evidência. Escrita como 1.49 e renumerada na integração, depois do KAM-253. | Equipa KAMBÁ |
+| 1.51 | Dezembro 2026 | **KAM-304 acrescentado**, no PR do **KAM-252** (EPIC-11), que o abre e não o implementa, por decisão do fundador de 2026-12-05 (respondida no chat da coordenação, e trazida por ela): a purga e a exportação do off-boarding tratam uma chave de objecto fora da forma canónica, em vez de falharem a fase. Fase 1, P1, depende do KAM-252, cujo `Bloqueia` o ganha; o detalhe está na L-45 do registo interno. Bloco novo e linha na «Tabela Resumo». | Equipa KAMBÁ |

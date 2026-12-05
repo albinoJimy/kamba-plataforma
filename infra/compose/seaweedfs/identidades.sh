@@ -24,9 +24,7 @@
 #   um `?` por caracter e sem `*`. O `*` atravessava a `/`: com ele no tenant, a
 #   identidade escrevia em `t/<tenant>/media_audio/media_imagem/...`, e no fim
 #   escrevia chaves de qualquer comprimento, `t/<tenant>/media_imagem/` incluida
-#   (medido). O `?` tambem casa a `/`; o comprimento e as `/` literais fixam a
-#   forma, mas nao o alfabeto, e por isso a porta continua a validar a chave. A
-#   forma
+#   (medido). A forma
 #   `actions: ["Write:..."]` nao serve: o `Write` da 4.48 inclui o `DELETE`, e
 #   a identidade apagava a foto de outro tenant (medido,
 #   `docs/evidencia/KAM-252.md`).

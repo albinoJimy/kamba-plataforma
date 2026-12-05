@@ -2,8 +2,8 @@
  * A credencial do painel contra um SeaweedFS **real** (KAM-252).
  *
  * Decisão do fundador de 2026-12-05, opção A: o `onboarding-web` assina com um
- * par próprio, a que o servidor só deixa `s3:PutObject` em
- * `t/<36 caracteres>/media_imagem/*`. Este ficheiro mede essa recusa **no
+ * par próprio, a que o servidor só deixa `s3:PutObject` em chaves da forma
+ * canónica da `media_imagem`. Este ficheiro mede essa recusa **no
  * servidor**: os pedidos vão pelo `MotorS3`, ou assinados à mão, e nunca pela
  * porta (`ArmazenamentoPorTenant`), que recusava antes de chegar à rede e
  * provava a guarda e não o servidor.
@@ -18,7 +18,7 @@
  * leitura, o `HEAD`, a URL assinada, a listagem, o apagamento (simples e em
  * lote), a cópia e a escrita fora da classe, de outro tenant ou do próprio,
  * recusados pelo servidor, com os objectos intactos. E o resto aceite pelo
- * fundador: a sobrescrita da foto de outro tenant na `media_imagem`.
+ * fundador (L-45 do registo interno; credor KAM-304), medido.
  */
 
 import assert from "node:assert/strict";
@@ -254,9 +254,10 @@ test("KAM-252 — a credencial do painel no servidor", async (t) => {
     await ausente(destino);
   });
 
-  await t.test("o resto aceite pelo fundador: sobrescrever a foto de outro tenant, sabendo a chave", async () => {
-    // Não é uma recusa: é a medida do que fica. Se um dia o servidor a recusar,
-    // este ensaio avermelha e o bloco do KAM-252 tem de deixar de o dizer.
+  await t.test("o resto aceite pelo fundador (L-45), medido", async () => {
+    // Não é uma recusa: é a medida do que fica. Se um dia o servidor o recusar,
+    // este ensaio avermelha e a decisão do fundador no bloco do KAM-252 tem de
+    // ser revista.
     await painel.put(objectos.fotoDeB, fluxo(bytes("sobrescrita")), META);
     const corpo = await ler(await administrador.get(objectos.fotoDeB));
     assert.equal(corpo.toString("utf8"), "sobrescrita");
