@@ -55,6 +55,24 @@ do screening e do Registo), e a soma no pior caso cabe no prazo com a reserva
 das escritas. A visao e o screening correm fora da ligacao; o repositorio le a
 ligacao **corrente** em cada operacao, e por isso a retomada e a que escreve.
 Sem prazo (um ensaio, a `retomar` de operacao), cada porta usa o seu tecto.
+
+## O nome de um produto publicado (KAM-303)
+
+A `publicada` e final, e continua a ser: e metade do «nada publica sem
+`OwnerConfirmation»`. O nome de um publicado muda **no Registo**, pelo caminho
+do COM do KAM-202 (`mudar_nome_publicado`), e **a fonte do nome passa a ser a
+oferta do Registo** (`offer_terms.nome`), que e o que o Vendedor e a re-analise
+leem. A ingestao fica com o nome que o dono confirmou ao publicar. Escolha da
+coordenacao de 2026-12-05 (via b), reversivel.
+
+O nome so muda numa oferta que o Registo tem `publicado` (achado 2 da
+revisao). Uma oferta em `rascunho` e uma publicacao que ainda nao chegou ao
+Registo, ou um nome novo que a base tirou do catalogo. Mudar-lhe o nome
+confundia-se, na recuperacao do `confirmar`, com um Registo atrasado. Com esta
+regra, um nome do Registo diferente do da ingestao, numa oferta `publicado`, so
+pode vir do chat. Por isso a recuperacao do `confirmar` le a oferta antes de
+reenviar o rascunho: reenvia-lo com o nome da ingestao desfazia a mudanca. Numa
+oferta em `rascunho` reenvia, como antes, porque e o Registo que esta atrasado.
 """
 
 from __future__ import annotations
@@ -246,6 +264,58 @@ class PortaDoRegisto(Protocol):
     ) -> None:
         """Publica. `stock` e a quantidade que o dono deu (KAM-231), ou `None`."""
         ...
+
+    def oferta(self, tenant_id: str, sku: str, *, tecto_s: float | None = None) -> OfertaNoRegisto | None:
+        """A oferta deste `sku` como o Registo a tem agora, ou `None` se nao a ha (KAM-303).
+
+        Levanta quando o Registo nao responde: quem chama nao pode ler «nao ha»
+        de uma falha.
+        """
+        ...
+
+
+@dataclass(frozen=True)
+class OfertaNoRegisto:
+    """O que o Registo tem de uma oferta: o nome, o estado e os termos (KAM-303).
+
+    Os termos sao os de agora, e nao os da ingestao: o painel muda o preco e o
+    stock de um publicado (`alterarOferta`), e um rascunho reenviado com os da
+    ingestao desfazia-o.
+    """
+
+    nome: str
+    estado: str
+    preco_tipo: str
+    preco_minor: str | None
+    stock_modo: str | None
+
+
+#: O estado de uma oferta publicada no Registo (`offer_terms.estado`).
+ESTADO_PUBLICADO_NO_REGISTO: Final = "publicado"
+
+#: O que aconteceu ao nome novo de um publicado (KAM-303, `mudar_nome_publicado`).
+NOME_PUBLICADO: Final = "publicado"
+#: Escrito, mas a base tirou o produto de `publicado`: espera por uma decisao.
+NOME_FORA_DO_CATALOGO: Final = "fora_do_catalogo"
+#: O screening nao permitiu: nada se escreveu.
+NOME_RECUSADO: Final = "recusado"
+#: O screening nao respondeu, ou o Registo nao confirmou a escrita: repetir.
+NOME_POR_CONFIRMAR: Final = "por_confirmar"
+#: A oferta do Registo nao esta `publicado`: nada se escreveu.
+NOME_FORA_DO_PUBLICADO: Final = "fora_do_publicado"
+
+
+@dataclass(frozen=True)
+class MudancaDeNome:
+    """O resultado de `mudar_nome_publicado`: a ingestao (sem mudar), o desfecho e o nome lido."""
+
+    ingestao: Ingestao
+    desfecho: str
+    nome: str
+    #: A `categoria_restrita` da decisao, quando o screening nao permitiu.
+    regra: str | None = None
+    #: A oferta relida depois da escrita, quando a ha.
+    oferta: OfertaNoRegisto | None = None
 
 
 class ConfirmacaoRecusada(ValueError):
@@ -607,6 +677,24 @@ class ServicoDeIngestao:
             # O dono confirmou um texto que ja nao e este: um campo mudou depois.
             raise ConfirmacaoRecusada("a confirmacao e de outra versao do resumo")
         if linha.estado == estados.PUBLICADA and linha.sku and linha.confirmado_por == confirmacao.actor:
+            # **KAM-303: o nome do Registo manda.** Se o dono mudou o nome deste
+            # publicado pelo chat, o Registo tem outro, e reenviar o rascunho com
+            # o da ingestao desfazia a mudanca. So a publicacao se repete: o
+            # `assertPublishable` do COM confere o nome que la esta. Uma leitura
+            # que falha levanta, e nada se reenvia (fechado). **So numa oferta
+            # `publicado`**: o chat nao muda o nome de outra, e numa em
+            # `rascunho` um nome diferente e o Registo atrasado (um upsert do
+            # `responder` que falhou), que o reenvio corrige como antes.
+            no_registo = self.registo.oferta(
+                linha.tenant_id, linha.sku, tecto_s=self._tecto_s(RESERVA_DAS_ESCRITAS_MS)
+            )
+            if (
+                no_registo is not None
+                and no_registo.estado == ESTADO_PUBLICADO_NO_REGISTO
+                and no_registo.nome != self._texto(produto, "nome")
+            ):
+                self._publicar_no_registo(linha, confirmacao)
+                return Resultado(linha)
             # **A recuperacao confere outra vez** (KAM-119, achado 1 da revisao):
             # o COM so publica com uma decisao da versao corrente da politica e
             # da categoria do tenant de agora, e qualquer das duas pode ter
@@ -644,6 +732,97 @@ class ServicoDeIngestao:
             raise ConfirmacaoRecusada("a loja tem uma limitacao de T&S em vigor") from erro
         self._sincronizar_registo(publicada.ingestao, confirmacao)
         return publicada
+
+    def mudar_nome_publicado(
+        self, tenant_id: str, ingestao_id: str, texto: str, *, fonte: str = DONO_TEXTO
+    ) -> MudancaDeNome:
+        """O nome novo de um produto publicado, no Registo (KAM-303, via b do bloco).
+
+        ```text
+        1. le o nome                     interpretar("nome", ...): a limpeza da visao
+        2. le a oferta do Registo        os termos de agora, e nao os da ingestao
+           nao `publicado`               nada se escreve: `fora_do_publicado`
+           o mesmo nome                  nada se escreve: `publicado` (repetir e seguro)
+        3. screening do nome novo        a entrada do `_screening_da_publicacao`:
+                                         o sku, a categoria do tenant, e so o nome
+           sem `permitida`               nada se escreve: `recusado` ou `por_confirmar`
+        4. o rascunho no Registo         o COM repete o screen; o *trigger* da `0080`
+                                         decide se o produto continua publicado
+        5. rele a oferta                 `publicado` ou `fora_do_catalogo`
+        ```
+
+        **A ingestao nao muda** (e final): a fonte do nome passa a ser o Registo.
+        O screening do passo 2 e o que impede que um nome recusado tire o
+        produto do catalogo: sem ele, o COM escrevia o nome e a base despublicava.
+        Uma falha depois do passo 2 devolve `por_confirmar`, e repetir e seguro:
+        o mesmo nome outra vez nao muda nada no COM.
+        """
+        linha = self._ler(tenant_id, ingestao_id)
+        if linha.estado != estados.PUBLICADA or not linha.sku:
+            raise ConfirmacaoRecusada(f"so o nome de um publicado muda por aqui (estado `{linha.estado}`)")
+        lido = interpretar("nome", texto, fonte)
+        nome = lido if isinstance(lido, str) else ""
+        if not nome:
+            raise ConfirmacaoRecusada("sem nome novo")
+        sku = linha.sku
+        try:
+            antes = self.registo.oferta(tenant_id, sku, tecto_s=self._tecto_s(RESERVA_DAS_ESCRITAS_MS))
+        except Exception:  # noqa: BLE001 — sem os termos de agora nao se escreve
+            return MudancaDeNome(linha, NOME_POR_CONFIRMAR, nome)
+        if antes is None:
+            # O Registo nao tem a oferta (foi arquivada): nao ha onde mudar o nome.
+            return MudancaDeNome(linha, NOME_POR_CONFIRMAR, nome)
+        if antes.estado != ESTADO_PUBLICADO_NO_REGISTO:
+            # Achado 2 da revisao: so o nome de uma oferta publicada muda por aqui.
+            return MudancaDeNome(linha, NOME_FORA_DO_PUBLICADO, nome, oferta=antes)
+        if antes.nome == nome:
+            # Achado 6: a mesma mensagem outra vez nao repete o screening.
+            return MudancaDeNome(linha, NOME_PUBLICADO, nome, oferta=antes)
+        try:
+            resultado: ResultadoDoScreen | None = self._fora(
+                lambda: self.screening.screen(
+                    tenant_id, sku, None, (nome,), tecto_s=self._tecto_s(RESERVA_DEPOIS_DO_SCREENING_MS)
+                )
+            )
+        except Exception:  # noqa: BLE001 — falha fechada: nada se escreve
+            return MudancaDeNome(linha, NOME_POR_CONFIRMAR, nome)
+        if resultado is None or resultado.decisao not in DECISOES:
+            return MudancaDeNome(linha, NOME_POR_CONFIRMAR, nome)
+        restrita = categoria_restrita(resultado)
+        if restrita is not None:
+            return MudancaDeNome(linha, NOME_RECUSADO, nome, regra=restrita)
+        campos = self._campos_da_oferta(linha, antes, nome, fonte)
+        try:
+            self.registo.rascunho(tenant_id, sku, campos, tecto_s=self._tecto_s(RESERVA_DAS_ESCRITAS_MS))
+        except Exception:  # noqa: BLE001 — a releitura diz o que ficou
+            pass
+        try:
+            depois = self.registo.oferta(tenant_id, sku, tecto_s=self._tecto_s(RESERVA_DAS_ESCRITAS_MS))
+        except Exception:  # noqa: BLE001
+            return MudancaDeNome(linha, NOME_POR_CONFIRMAR, nome)
+        if depois is None or depois.nome != nome:
+            return MudancaDeNome(linha, NOME_POR_CONFIRMAR, nome, oferta=depois)
+        desfecho = NOME_PUBLICADO if depois.estado == ESTADO_PUBLICADO_NO_REGISTO else NOME_FORA_DO_CATALOGO
+        return MudancaDeNome(linha, desfecho, nome, oferta=depois)
+
+    @staticmethod
+    def _campos_da_oferta(linha: Ingestao, oferta: OfertaNoRegisto, nome: str, fonte: str) -> dict[str, Campo]:
+        """Os campos do rascunho que muda o nome: o nome novo e os termos de agora do Registo.
+
+        A categoria e a da ingestao (a oferta do painel nao a devolve, e o
+        painel nao a muda); o preco e o modo do stock sao os do Registo, que o
+        painel pode ter mudado depois da publicacao.
+        """
+        campos: dict[str, Campo] = {"nome": do_dono(nome, fonte, anterior=linha.campos.get("nome"))}
+        categoria = linha.campos.get("categoria")
+        if categoria is not None:
+            campos["categoria"] = categoria
+        campos["preco_tipo"] = do_dono(oferta.preco_tipo, fonte)
+        if oferta.preco_minor is not None:
+            campos["preco"] = do_dono(oferta.preco_minor, fonte)
+        if oferta.stock_modo is not None:
+            campos["stock_modo"] = do_dono(oferta.stock_modo, fonte)
+        return campos
 
     def url_interna(self, tenant_id: str, ingestao_id: str) -> str:
         """A URL interna assinada da foto limpa. Outro tenant nao a obtem (ISO-47..50)."""
@@ -848,6 +1027,13 @@ class ServicoDeIngestao:
             raise ConfirmacaoRecusada("sem sku")
         produto = {n: c for n, c in linha.campos.items() if n != SUGESTAO}
         self.registo.rascunho(linha.tenant_id, linha.sku, produto, tecto_s=self._tecto_s(RESERVA_DAS_ESCRITAS_MS))
+        self._publicar_no_registo(linha, confirmacao)
+
+    def _publicar_no_registo(self, linha: Ingestao, confirmacao: ConfirmacaoDoDono) -> None:
+        """A publicacao no Registo, sem o rascunho (KAM-303: a recuperacao de um nome mudado)."""
+        if not linha.sku:
+            raise ConfirmacaoRecusada("sem sku")
+        produto = {n: c for n, c in linha.campos.items() if n != SUGESTAO}
         # KAM-231: a quantidade que o dono deu vai ao Registo **com** a
         # publicacao, e nao fica so na ingestao e no resumo. So quando a ha: um
         # produto sem quantidade (stock por confirmar, ilimitado) publica sem ela.

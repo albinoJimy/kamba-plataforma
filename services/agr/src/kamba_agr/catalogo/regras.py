@@ -31,6 +31,19 @@ A resposta reparte-se **por linhas, pela ordem das perguntas**, e so quando o
 numero de linhas e o numero de perguntas; senao pede-se uma por linha. Nao ha
 modelo a adivinhar que pedaco de texto e a cor e qual e o tamanho: era um modelo
 a escrever campos do produto. As criticas (preco e stock) vem sozinhas.
+
+## O nome novo diz-se com «nome:» (KAM-303)
+
+Escolha da coordenacao de 2026-12-05 (escolha 1, B), reversivel: o dono escreve
+«nome: <nome novo>», com a referencia `PRD-…` quando ha mais de um candidato e
+sempre que o produto esta publicado. **Sem estado entre turnos**: o prefixo
+diz, no proprio texto, que e um nome novo. A outra forma (um botao «mudar o
+nome», e o texto seguinte e o nome) ficou recusada: o texto seguinte ao botao
+virava nome mesmo quando nao o era.
+
+O prefixo e a palavra «nome» no **inicio** do texto, seguida de dois pontos,
+sem distinguir maiusculas e com espacos facultativos. «o nome do produto e
+bom?» nao comeca por ele, e uma resposta a uma pergunta em aberto tambem nao.
 """
 
 from __future__ import annotations
@@ -42,7 +55,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from kamba_core.catalogo import completude
-from kamba_core.catalogo.extraccao import Campo
+from kamba_core.catalogo.extraccao import Campo, limpar_texto
 from kamba_core.catalogo.normalizacao import ler_preco
 
 from ..orcamento.regras import ValorRecusadoError, ler_valor_do_dono
@@ -102,6 +115,9 @@ _COMECOS_SOCIAIS: Final = ("bom dia", "boa tarde", "boa noite", "ola", "oi ")
 class StockRecusado(ValueError):
     """O texto nao e um stock sem duvidas: volta a perguntar."""
 
+#: O prefixo do nome novo (KAM-303): «nome:» no inicio, sem distinguir maiusculas.
+_NOME_NOVO: Final = re.compile(r"\Anome\s*:(.*)\Z", re.IGNORECASE | re.DOTALL)
+
 #: A numeracao que o dono pode por a frente de cada linha: «1) azul», «2. M e L».
 _NUMERACAO: Final = re.compile(r"^\(?\d{1,2}[).]\s+")
 
@@ -133,6 +149,36 @@ def referencia_no_texto(texto: str) -> tuple[str | None, str]:
     resto = REFERENCIA_NO_TEXTO.sub(" ", texto)
     linhas = [" ".join(linha.split()).strip(" :;,-") for linha in resto.splitlines()]
     return referencia, "\n".join(linha for linha in linhas if linha)
+
+
+def ler_nome_novo(texto: str) -> str | None:
+    """O nome novo de um texto «nome: ...», ou `None` se o texto nao comeca por esse prefixo.
+
+    `texto` e o que sobra da referencia (`referencia_no_texto`). Devolve `""`
+    quando o prefixo vem sem nome, ou com mais de uma linha, para que quem chama
+    o peca outra vez. O nome passa pela limpeza do KAM-049 (`limpar_texto`), a
+    mesma que o pipeline lhe faz.
+    """
+    casado = _NOME_NOVO.match((texto or "").strip())
+    if casado is None:
+        return None
+    linhas = [linha for linha in casado.group(1).splitlines() if linha.strip()]
+    if len(linhas) != 1:
+        # Achado 4 da revisao: um nome e uma linha. «nome: Camisa azul» seguido
+        # de «preco: 15 mil» nao e o nome «Camisa azul preco: 15 mil»; pede-se
+        # outra vez, como o prefixo sem nome.
+        return ""
+    return limpar_texto(" ".join(linhas[0].split())) or ""
+
+
+def nome_novo_no_texto(texto: str) -> str | None:
+    """O `ler_nome_novo` do texto sem a referencia `PRD-…`, onde quer que ela esteja.
+
+    Le o texto sem a limpeza do `referencia_no_texto`, que tira os dois pontos
+    do fim da linha: «PRD-… nome:» e um prefixo sem nome (achado 5 da revisao),
+    e nao a palavra «nome» como resposta.
+    """
+    return ler_nome_novo(REFERENCIA_NO_TEXTO.sub(" ", texto or ""))
 
 
 # ----------------------------------------------------------------- as perguntas
@@ -347,6 +393,8 @@ __all__ = [
     "botao_do_preco",
     "eco_do_preco",
     "ler_botao",
+    "ler_nome_novo",
+    "nome_novo_no_texto",
     "ler_preco_do_dono",
     "perguntas_em_aberto",
     "prefixo_da_referencia",
