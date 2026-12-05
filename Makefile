@@ -63,6 +63,15 @@ SUITES_DE_TOOLS := $(sort $(patsubst $(ROOT)/tools/%/tests/,%,$(dir $(wildcard $
 # Cobertura das suites de `tools/` em paralelo (KAM-305): quantas de cada vez,
 # por omissao o numero de nucleos (`make ci-4 JOBS_COBERTURA=1` repoe a serie).
 JOBS_COBERTURA ?= $(shell nproc 2>/dev/null || echo 4)
+# As lentas arrancam primeiro, da mais lenta para a menos: por ordem alfabetica
+# a `supply_chain` (784 s no runner) so arrancava ao fim de 4,7 min e o passo
+# levava 17,8 min em vez dos ~13 da suite mais lenta. Medido na corrida
+# 47527458584 do PR do KAM-305; uma suite que saia do disco sai da ordem sem
+# erro, e o ensaio em `tools/lint_arch/tests/test_makefile.py` aponta-a.
+SUITES_LENTAS := supply_chain canon_lint log_policy compose_prod k3s_staging \
+                 isolamento lint_refs
+ORDEM_DA_COBERTURA := $(foreach s,$(SUITES_LENTAS),$(filter $(s),$(SUITES_DE_TOOLS))) \
+                      $(filter-out $(SUITES_LENTAS),$(SUITES_DE_TOOLS))
 # Uma suite de `tools/`, para o `xargs -I{}` do `coverage-python`: o registo
 # em `ci/coverage/python-<suite>.log` so sobrevive se a suite falhar. Numa
 # linha so, porque uma continuacao dentro de aspas simples chega literal a shell.
@@ -1081,7 +1090,7 @@ coverage-python: exige-suites
 	for suite in $(SUITES_DE_TOOLS); do \
 	  echo "nao correu: o xargs nao a lancou" >"$(ROOT)/ci/coverage/python-$$suite.log"; \
 	done; \
-	printf '%s\n' $(SUITES_DE_TOOLS) \
+	printf '%s\n' $(ORDEM_DA_COBERTURA) \
 	  | xargs -P "$(JOBS_COBERTURA)" -I{} $(COBRE_UMA_SUITE) || estado=$$?; \
 	for suite in $(SUITES_DE_TOOLS); do \
 	  registo="$(ROOT)/ci/coverage/python-$$suite.log"; \
