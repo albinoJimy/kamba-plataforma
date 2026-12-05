@@ -16,6 +16,7 @@ de tool sai de um modelo de linguagem.
 | botao `retomar:` | o screening outra vez, numa ingestao que ele nao decidiu (KAM-244) |
 | uma foto com `asset_id` | o rascunho pela foto (`create_product_draft`, `asset_id`), KAM-231 |
 | uma foto sem `asset_id` | a foto nao chegou ao STO (o MED recusou, falhou ou nao esta montado): diz-se ao dono |
+| texto «nome: ...» (KAM-303) | o nome novo: no rascunho pelo `responder`, num publicado pelo Registo |
 | texto, com rascunho a espera de resposta | a resposta as perguntas em aberto; o preco vai so ao eco |
 | texto sobre o catalogo, sem resposta a dar | o estado do catalogo (`get_catalog_status`) |
 
@@ -32,6 +33,18 @@ aqui faz contas, e os textos fixos deste modulo nao tem digitos (ensaio).
 Com um so rascunho a espera de resposta, o dono responde sem ela. Com mais de
 um, pede-se a referencia: uma resposta que fosse ao rascunho errado era o preco
 de um produto gravado noutro — e o criterio 4 pede dez fotos sem mistura.
+
+## O nome novo (KAM-303)
+
+Escolhas da coordenacao de 2026-12-05, reversiveis: o dono escreve «nome: ...»
+(`regras.ler_nome_novo`), sem estado entre turnos. Sem referencia, so vale com
+**um** produto em preparacao; um publicado pede sempre a referencia, que a
+mensagem de publicado e o aviso do KAM-301 lhe dao. Num rascunho, o nome novo
+reescreve o rascunho pelo pipeline do KAM-049, com o screening e a completude
+outra vez, e volta o resumo com o botao de publicar. Num publicado, muda no
+Registo pelo caminho do KAM-202 (`mudar_nome_publicado`), e a resposta diz o
+desfecho: publicado com o nome novo, fora do catalogo a espera de decisao,
+recusado (o produto fica com o nome anterior) ou por confirmar.
 """
 
 from __future__ import annotations
@@ -63,6 +76,9 @@ def e_do_catalogo(estado: Mapping[str, Any], texto: str) -> bool:
     if regras.ler_botao(_botao(estado)) is not None:
         return True
     if estado.get("input_kind") == "image":
+        return True
+    if regras.ler_nome_novo(regras.referencia_no_texto(texto)[1]) is not None:
+        # KAM-303: «nome: ...» e do catalogo, com ou sem referencia.
         return True
     return regras.REFERENCIA_NO_TEXTO.search(texto) is not None
 
@@ -102,6 +118,9 @@ async def tratar(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any
     if status is None:
         return _resposta_estatica(MSG_CATALOGO_INACTIVO)
     referencia, resto = regras.referencia_no_texto(texto)
+    nome_novo = regras.ler_nome_novo(resto)
+    if nome_novo is not None:
+        return await _mudar_nome(deps, estado, status, referencia, nome_novo)
     abertos = _a_perguntar(status)
     if referencia is not None:
         prefixo = regras.prefixo_da_referencia(referencia) or "-"
@@ -120,6 +139,56 @@ async def tratar(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any
     if len(abertos) > 1 and resto and estado.get("intent") != "modulos":
         return _resposta_estatica("\n".join((MSG_QUAL_RASCUNHO, *_referencias(abertos))))
     return _resposta_do_estado(status)
+
+
+#: Os estados em que o nome muda pelo chat (KAM-303).
+_ESTADOS_DO_NOME_NOVO: Final = ("a_perguntar", "rascunho", "publicada")
+
+
+def _do_prefixo(itens: Any, prefixo: str) -> list[Mapping[str, Any]]:
+    return [p for p in itens if str(p.get("ingestao", "")).replace("-", "").startswith(prefixo)]
+
+
+async def _mudar_nome(
+    deps: Dependencias, estado: Mapping[str, Any], status: Any, referencia: str | None, nome: str
+) -> dict[str, Any]:
+    """O nome novo que o dono escreveu (KAM-303). Ver o cabecalho."""
+    if not nome:
+        return _resposta_estatica(MSG_NOME_VAZIO)
+    pendentes = list(status.data.get("pendentes", ()))
+    if referencia is not None:
+        prefixo = regras.prefixo_da_referencia(referencia) or "-"
+        vistos: dict[str, Mapping[str, Any]] = {}
+        for p in (*_do_prefixo(pendentes, prefixo), *_do_prefixo(status.data.get("publicadas", ()), prefixo)):
+            vistos.setdefault(str(p["ingestao"]), p)
+        alvo = list(vistos.values())
+        if len(alvo) != 1:
+            return _resposta_estatica(MSG_REFERENCIA_DESCONHECIDA)
+    else:
+        alvo = [p for p in pendentes if p.get("estado") in ("a_perguntar", "rascunho")]
+        if not alvo:
+            return _resposta_estatica(MSG_NOME_SEM_REFERENCIA)
+        if len(alvo) > 1:
+            return _resposta_estatica("\n".join((MSG_QUAL_RASCUNHO, *_referencias(alvo))))
+    if alvo[0].get("estado") not in _ESTADOS_DO_NOME_NOVO:
+        # Uma bloqueada que o screening nao decidiu (KAM-244): o nome so muda
+        # depois de ele decidir.
+        return _resposta_estatica(MSG_NOME_POR_AGORA_NAO)
+    gravada = await _invocar(
+        deps,
+        estado,
+        "create_product_draft",
+        {
+            "ingestao": str(alvo[0]["ingestao"]),
+            "respostas": {"nome": nome},
+            "voz": estado.get("input_kind") == "audio",
+        },
+    )
+    if not gravada.ok:
+        return _resposta_estatica(_frase_do_erro(gravada.error))
+    if gravada.data.get("nome_mudado"):
+        return _resposta_do_nome_publicado(gravada.data)
+    return _resposta_da_ingestao(gravada.data)
 
 
 async def _da_foto(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any]:
@@ -254,6 +323,10 @@ async def publicar(deps: Dependencias, estado: Mapping[str, Any], botao: str, ac
         chave=f"publish_product:{action_id}",
     )
     if resultado.ok:
+        if resultado.data.get("nome_nao_sai"):
+            # KAM-303: o aviso do KAM-301 tambem depois de publicar, com a
+            # referencia de que o dono precisa para mudar o nome.
+            return "\n".join((MSG_PUBLICADO, *_aviso_do_nome(resultado.data, publicado=True)))
         return MSG_PUBLICADO
     erro = resultado.error
     codigo, detalhe = getattr(erro, "codigo", ""), getattr(erro, "detalhe", "")
@@ -280,6 +353,24 @@ async def publicar(deps: Dependencias, estado: Mapping[str, Any], botao: str, ac
 
 def _referencias(pendentes: list[Mapping[str, Any]]) -> tuple[str, ...]:
     return tuple(str(p["referencia"]) for p in pendentes[:LIMITE_DA_LISTA])
+
+
+def _aviso_do_nome(dados: Mapping[str, Any], *, publicado: bool) -> tuple[str, ...]:
+    """O aviso do KAM-301 com o caminho do KAM-303: o que fazer, e a referencia. Sem digitos."""
+    linhas = [MSG_NOME_NAO_SAI] if publicado else [MSG_REVER_NOME]
+    linhas.append(MSG_COMO_MUDAR_O_NOME)
+    linhas.append(str(dados.get("referencia", "")))
+    return tuple(linhas)
+
+
+def _resposta_do_nome_publicado(dados: Mapping[str, Any]) -> dict[str, Any]:
+    """O desfecho do nome novo de um publicado (KAM-303)."""
+    desfecho = str(dados.get("nome_mudado"))
+    linhas = [FRASE_DO_NOME_NOVO.get(desfecho, MSG_NOME_POR_CONFIRMAR)]
+    if desfecho in ("publicado", "fora_do_catalogo") and dados.get("nome_nao_sai"):
+        # Criterio 3: o nome novo que tambem nao sai leva o mesmo aviso.
+        linhas.extend(_aviso_do_nome(dados, publicado=True))
+    return _resposta_estatica("\n".join(linhas))
 
 
 def _linhas_das_perguntas(dados: Mapping[str, Any]) -> tuple[str, ...]:
@@ -309,8 +400,9 @@ def _resposta_da_ingestao(dados: Mapping[str, Any]) -> dict[str, Any]:
     if estado_da_ingestao == "rascunho" and dados.get("resumo") and dados.get("action_id"):
         linhas = [MSG_RESUMO, str(dados["resumo"]), MSG_CONFIRMAR_PUBLICAR]
         if dados.get("nome_nao_sai"):
-            # KAM-301: so avisa; o botao de publicar continua a servir.
-            linhas.append(MSG_REVER_NOME)
+            # KAM-301: so avisa; o botao de publicar continua a servir. KAM-303:
+            # e diz como mudar o nome, com a referencia.
+            linhas.extend(_aviso_do_nome(dados, publicado=False))
         if dados.get("melhorar_foto"):
             linhas.append(MSG_MELHORAR_FOTO)
         resposta = _resposta_estatica("\n".join(linhas))
@@ -353,6 +445,8 @@ def _frase_do_erro(erro: Any) -> str:
         return MSG_FOTO_POR_LIGAR
     if detalhe == "botao_antigo":
         return MSG_BOTAO_ANTIGO
+    if detalhe == "nome_vazio":
+        return MSG_NOME_VAZIO
     return MSG_NAO_CONSEGUI
 
 
@@ -412,6 +506,34 @@ MSG_REVER_NOME: Final = (
     "Atencao: com este nome, o produto nao vai aparecer nas respostas aos clientes. "
     "Reveja o nome antes de publicar."
 )
+#: KAM-303: o mesmo aviso, depois de publicado.
+MSG_NOME_NAO_SAI: Final = (
+    "Atencao: com este nome, o produto nao vai aparecer nas respostas aos clientes."
+)
+#: KAM-303: como mudar o nome. Vai seguida da referencia `PRD-…`, que e de letras.
+MSG_COMO_MUDAR_O_NOME: Final = (
+    "Para mudar o nome, escreva a referencia e depois nome: e o nome novo. A referencia e esta:"
+)
+MSG_NOME_VAZIO: Final = "Escreva o nome novo a seguir a nome:, na mesma mensagem."
+MSG_NOME_SEM_REFERENCIA: Final = (
+    "Para mudar o nome de um produto publicado, escreva a referencia PRD dele antes de nome:."
+)
+MSG_NOME_POR_AGORA_NAO: Final = (
+    "Ainda nao posso mudar o nome deste produto: a categoria dele esta por verificar."
+)
+MSG_NOME_MUDADO: Final = "Nome mudado. O produto continua publicado com o nome novo."
+MSG_NOME_FORA_DO_CATALOGO: Final = (
+    "Mudei o nome, mas o produto saiu do catalogo ate a nossa equipa rever o nome novo."
+)
+MSG_NOME_RECUSADO: Final = (
+    "Este nome nao pode ser usado no catalogo. O produto continua publicado com o nome anterior."
+)
+MSG_NOME_EM_REVISAO: Final = (
+    "Este nome novo precisa de ser revisto pela nossa equipa. O produto continua publicado com o nome anterior."
+)
+MSG_NOME_POR_CONFIRMAR: Final = (
+    "Nao consegui confirmar a mudanca do nome agora. Escreva outra vez daqui a pouco."
+)
 MSG_PUBLICADO: Final = "Produto publicado no catalogo."
 MSG_CATEGORIA_RECUSADA: Final = (
     "Este produto nao pode ser publicado no catalogo. Se achar que e engano, fale com a nossa equipa."
@@ -434,6 +556,15 @@ MSG_ANALISE_INDISPONIVEL: Final = (
     "Nao consigo analisar fotos neste momento. Tente outra vez mais tarde."
 )
 MSG_DESCARTADA: Final = "Pronto, nao criei outro produto com esta foto."
+
+#: KAM-303: o desfecho do nome novo de um publicado -> a frase.
+FRASE_DO_NOME_NOVO: Final = {
+    "publicado": MSG_NOME_MUDADO,
+    "fora_do_catalogo": MSG_NOME_FORA_DO_CATALOGO,
+    "recusado": MSG_NOME_RECUSADO,
+    "em_revisao": MSG_NOME_EM_REVISAO,
+    "por_confirmar": MSG_NOME_POR_CONFIRMAR,
+}
 
 #: O estado em que a ingestao ficou -> a frase, para os que nao tem resumo nem perguntas.
 FRASE_DO_ESTADO: Final = {
