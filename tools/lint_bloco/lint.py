@@ -758,10 +758,15 @@ REGRAS_OBRIGATORIAS = ("estado_contra_caixa",)
 #: verificacao. **238 medidos**, e `238 // 2` sao 119. Sobe para 119, que serve
 #: ate aos 239.
 #:
-#: **A `publico/main` em `12cbecec` ja mede 240**, com o piso em 119: o 239.o e o
-#: 240.o fundiram sem o subir, e o `test_os_pisos_valem_alguma_coisa` da `main`
-#: pede 120. **O 241.o e o do KAM-255**, que ganha a verificacao. **241 medidos**,
-#: e `241 // 2` sao 120. Sobe para 120, que serve ate aos 241.
+#: **O 239.o e o do KAM-257** e **o 240.o e o do KAM-284**, fundidos por esta
+#: ordem. Medido na `publico/main` em `12cbecec` (o #339 e o #337 fundidos): os
+#: dois blocos ganham a verificacao. **240 medidos**, e `240 // 2` sao 120. Sobe
+#: para 120, que serve ate aos 241. O #337 fundiu com o 119; este acerto vem a
+#: seguir, num ramo proprio.
+#:
+#: **O 241.o e o do KAM-255**, medido na arvore da integracao com a `publico/main`
+#: em `72ec81a7` (o #340 fundido): o bloco do KAM-255 ganha a verificacao. **241
+#: medidos**, e `241 // 2` sao 120. Fica em 120; o 242.o pede 121.
 MINIMO_DE_BLOCOS_MEDIDOS = 120
 
 #: Quantos blocos existem, no minimo. O mesmo argumento, para a camada de baixo:
