@@ -207,10 +207,21 @@ def bucket(pilha: Pilha) -> str:
     return "bucket: criado"
 
 
+#: KAM-257: o gRPC do `seaweedfs` exige certificado de cliente, e um `exec` nao herda as `WEED_GRPC_*`
+#: que a `entrypoint` exporta so para o processo dela. Sem elas o `weed shell` nao sai nem escreve
+#: (medido: 91 s parado). O ficheiro e o que a `entrypoint` escreve no `tmpfs` do contentor.
+CLIENTE_DO_GRPC = " ".join(
+    f"WEED_GRPC_{x}=/tmp/grpc/tls.pem" for x in ("CA", "CLIENT_CERT", "CLIENT_KEY")
+)
+#: E um `timeout`, para que outra forma de pendurar seja uma falha e nao a hora inteira do passo.
+TEMPO_DO_WEED_SHELL = 120
+
+
 def _weed(pilha: Pilha, comando: str) -> str:
     return pilha.exigir(
         pilha.compose(*PERFIL_DO_STO, "exec", "-T", STO, "sh", "-c",
-                      f"echo '{comando}' | weed shell -master=127.0.0.1:9333")
+                      f"echo '{comando}' | {CLIENTE_DO_GRPC} timeout {TEMPO_DO_WEED_SHELL} "
+                      "weed shell -master=127.0.0.1:9333")
     )
 
 

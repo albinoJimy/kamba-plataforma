@@ -258,7 +258,7 @@ services:
       KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR: ${KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR:-}
       KAMBA_SECRET_KEK_TOKEN_CLIENTE: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE:?o cofre entrega a KEK dos tokens de cliente}
       KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR:-}
-      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento (D6 aberta)}
+      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento}
       KAMBA_STORAGE_BUCKET: ${KAMBA_STORAGE_BUCKET:?o deploy nomeia o bucket}
       KAMBA_STORAGE_REGION: ${KAMBA_STORAGE_REGION:?o deploy nomeia a regiao}
       KAMBA_STORAGE_DESTINO_COUNTRY: ${KAMBA_STORAGE_DESTINO_COUNTRY:?o deploy diz o pais do armazenamento (ADR-008)}
@@ -407,7 +407,7 @@ services:
       # KAM-246: o consumidor le a arte do STO (`head` e `get`, classe `arte`)
       # para a carregar na Meta antes do texto. Em staging e prod nao arranca
       # sem o armazenamento (`portasDoOutbound`).
-      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento (D6 aberta)}
+      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento}
       KAMBA_STORAGE_BUCKET: ${KAMBA_STORAGE_BUCKET:?o deploy nomeia o bucket}
       KAMBA_STORAGE_REGION: ${KAMBA_STORAGE_REGION:?o deploy nomeia a regiao}
       KAMBA_STORAGE_DESTINO_COUNTRY: ${KAMBA_STORAGE_DESTINO_COUNTRY:?o deploy diz o pais do armazenamento (ADR-008)}
@@ -570,7 +570,7 @@ services:
       # e a foto limpa da ingestao; sem a configuracao e os dois segredos, o
       # AGR nao arranca em `staging` nem em `prod`.
       KAMBA_ENV: staging
-      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento (D6 aberta)}
+      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento}
       KAMBA_STORAGE_BUCKET: ${KAMBA_STORAGE_BUCKET:?o deploy nomeia o bucket}
       KAMBA_STORAGE_REGION: ${KAMBA_STORAGE_REGION:?o deploy nomeia a regiao}
       KAMBA_STORAGE_DESTINO_COUNTRY: ${KAMBA_STORAGE_DESTINO_COUNTRY:?o deploy diz o pais do armazenamento (ADR-008)}
@@ -742,7 +742,7 @@ services:
       KAMBA_SECRET_DB_BATCH_PASSWORD: ${KAMBA_SECRET_DB_BATCH_PASSWORD:?o cofre entrega a senha do kamba_batch}
       KAMBA_SECRET_DB_IDENTITY_PASSWORD: ${KAMBA_SECRET_DB_IDENTITY_PASSWORD:?o cofre entrega a senha do kamba_identity}
       KAMBA_SECRET_OFFBOARDING_CERTIFICATE_KEY: ${KAMBA_SECRET_OFFBOARDING_CERTIFICATE_KEY:?o cofre entrega a chave do certificado de eliminacao}
-      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento (D6 aberta)}
+      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento}
       KAMBA_STORAGE_BUCKET: ${KAMBA_STORAGE_BUCKET:?o deploy nomeia o bucket}
       KAMBA_STORAGE_REGION: ${KAMBA_STORAGE_REGION:?o deploy nomeia a regiao}
       KAMBA_STORAGE_DESTINO_COUNTRY: ${KAMBA_STORAGE_DESTINO_COUNTRY:?o deploy diz o pais do armazenamento (ADR-008)}
@@ -984,7 +984,7 @@ services:
       # STO da foto do dono pelo painel. O `server.ts` guarda-a pelo MED na
       # classe `media_imagem` do tenant da sessao, e fora de `dev` nao arranca
       # sem a configuracao e as duas chaves.
-      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento (D6 aberta)}
+      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento}
       KAMBA_STORAGE_BUCKET: ${KAMBA_STORAGE_BUCKET:?o deploy nomeia o bucket}
       KAMBA_STORAGE_REGION: ${KAMBA_STORAGE_REGION:?o deploy nomeia a regiao}
       KAMBA_STORAGE_DESTINO_COUNTRY: ${KAMBA_STORAGE_DESTINO_COUNTRY:?o deploy diz o pais do armazenamento (ADR-008)}
@@ -1091,7 +1091,7 @@ services:
       KAMBA_LOTE_IDENTITY_DB_URL: ${KAMBA_LOTE_IDENTITY_DB_URL:?o deploy passa a cadeia de ligacao do kamba_identity}
       KAMBA_SECRET_KEK_CONTACT_DEK: ${KAMBA_SECRET_KEK_CONTACT_DEK:?do cofre (KAM-010), projecto staging}
       KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR: ${KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR:-}
-      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento (D6 aberta)}
+      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento}
       KAMBA_STORAGE_BUCKET: ${KAMBA_STORAGE_BUCKET:?o deploy nomeia o bucket}
       KAMBA_STORAGE_REGION: ${KAMBA_STORAGE_REGION:?o deploy nomeia a regiao}
       KAMBA_STORAGE_DESTINO_COUNTRY: ${KAMBA_STORAGE_DESTINO_COUNTRY:?o deploy diz o pais do armazenamento (ADR-008)}
@@ -1419,9 +1419,28 @@ services:
       - sto-proprio
     tmpfs:
       - /tmp:size=64m,mode=1777
-    # Fechado como em producao (KAM-249); a razao, e o que fica aberto na
-    # 18333, esta no compose de producao. **A 18333 reabre o S3 ao anonimo**
-    # (CONFIRMADO), com o credor KAM-257.
+    # Fechado como em producao: o S3 com identidades e so ele na rede
+    # (KAM-249), e o gRPC dele, a 18333, com mTLS (KAM-257). A razao esta no
+    # compose de producao. A `entrypoint` e a de producao sem o lancador: aqui
+    # o certificado chega pelo `environment`. O manifesto do k3s usa a de
+    # producao, com o lancador, e o `tools/k3s_staging` recusa as duas
+    # diferentes.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        umask 077
+        mkdir -p /tmp/grpc
+        printf '%s' "$${KAMBA_SECRET_STORAGE_GRPC_TLS:?}" | base64 -d > /tmp/grpc/tls.pem
+        unset KAMBA_SECRET_STORAGE_GRPC_TLS
+        grep -q -- '-----BEGIN CERTIFICATE-----' /tmp/grpc/tls.pem
+        grep -q -- 'PRIVATE KEY-----' /tmp/grpc/tls.pem
+        export WEED_GRPC_CA=/tmp/grpc/tls.pem
+        for c in MASTER VOLUME FILER S3 CLIENT; do export "WEED_GRPC_$${c}_CERT=/tmp/grpc/tls.pem" "WEED_GRPC_$${c}_KEY=/tmp/grpc/tls.pem"; done
+        exec "$$@"
+      - seaweedfs-grpc
+      - /entrypoint.sh
     command:
       - "server"
       - "-dir=/data"
@@ -1436,6 +1455,7 @@ services:
     environment:
       AWS_ACCESS_KEY_ID: ${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?o cofre entrega a chave de acesso do armazenamento}
       AWS_SECRET_ACCESS_KEY: ${KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY:?o cofre entrega o segredo do armazenamento}
+      KAMBA_SECRET_STORAGE_GRPC_TLS: ${KAMBA_SECRET_STORAGE_GRPC_TLS:?o cofre entrega o certificado do gRPC do armazenamento}
     volumes:
       - seaweedfs-data:/data
     networks:

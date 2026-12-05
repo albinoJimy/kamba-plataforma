@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.44 |
+| Versão | 1.46 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -18,7 +18,7 @@ O **Agent Runtime (AGR)** é o serviço que transforma uma mensagem já resolvid
 
 O epic existe porque é onde as quatro fundações não-negociáveis do produto se tornam verificáveis por teste: mediação total pelo runtime, números só de tools, dinheiro só por evento, e verticais como configuração validadas pela **regra de dois** (Vendedor + Serviços, ADR-012). Dá corpo aos dois grafos do Piloto (tabela de arestas de `../docs/tecnica/02` §7.3 para o Vendedor; diagrama de §8.1 para os Serviços), ao padrão de dois nós para `interrupt()` idempotente (handoff), à voz com fallback a humano, ao modo determinístico sem LLM e ao dataset *golden* PT-AO como gate de deploy. Piloto = **só Fluxo A**: a persona `assistente` (Fluxo B) não é registada em produção (ADR-011).
 
-Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **32 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186) e 19 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 a KAM-292, KAM-295, KAM-299, KAM-301). Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
+Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **33 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186) e 20 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 a KAM-292, KAM-295, KAM-299, KAM-301, KAM-302). Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
 
 ---
 
@@ -73,6 +73,7 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | KAM-295 | A saída exige moeda ou *fact* a um número de nove ou mais dígitos | fix | S | P1 | KAM-287 |
 | KAM-299 | A guarda de entrada recusa por detecção uma instrução que finge vir do sistema | fix | S | P1 | KAM-033, KAM-287 |
 | KAM-301 | A loja é avisada ao registar um artigo cujo nome a guarda de saída não deixaria sair | feature | S | P2 | KAM-295 |
+| KAM-302 | As *baselines* do golden dos Serviços e do Dono registadas outra vez contra a política de guardas em vigor | chore | S | P2 | KAM-040, KAM-125, KAM-299 |
 
 ---
 
@@ -4097,7 +4098,7 @@ Testes: contrato, integração, CI de reuso, isolamento. PR com o template §7. 
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-031, KAM-035, KAM-033, KAM-034 |
-| Bloqueia | KAM-064, KAM-110, KAM-125, KAM-292 |
+| Bloqueia | KAM-064, KAM-110, KAM-125, KAM-292, KAM-302 |
 | Responsável sugerido | Engenheiro de Avaliação/IA |
 | Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§16, §17), `../docs/tecnica/00_Arquitectura_Solucao.md` (ADR-018), `specs/01_Engineering_Standards_e_Handoff.md` (§4 Gate 13, §4.1), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` (§4), `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§3.5) |
 
@@ -6032,12 +6033,12 @@ Que o cliente receba no WhatsApp a referência da cobrança da encomenda dele e,
 
 ### Critérios de Aceitação
 
-- [ ] **A forma decidida cita-se** (quem consome o `payment.reference_issued`), com a data, antes do código. Sem ela, os critérios seguintes ficam por marcar.
-- [ ] **A referência, a entidade, o valor e a validade são factos com proveniência**, e o texto só os cita (ADR-007). O bloco novo do *renderer* que os mostra vai ao fundador, pela coordenação, antes de entrar, com a lista dos campos e o exemplo fictício.
-- [ ] **O `(order) → contact_id` resolve-se pelo COM**, sem telefone (ADR-010). Um contacto que não se resolve segue a escada que o `handlers.py` já descreve, e não se confunde com «sem contacto».
-- [ ] **Um aviso por evento:** repetir o `payment.reference_issued`, o `payment.confirmed` e o `order.paid` não manda segundo aviso, e a DLQ fica a zero no ensaio do circuito.
-- [ ] **A referência que chega é a da cobrança:** o ensaio compara o valor enviado com o da base, e um valor diferente falha o ensaio. No telemóvel real confirma-o o KAM-281.
-- [ ] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
+- [x] **A forma decidida cita-se** (quem consome o `payment.reference_issued`), com a data, antes do código. Sem ela, os critérios seguintes ficam por marcar.
+- [x] **A referência, a entidade, o valor e a validade são factos com proveniência**, e o texto só os cita (ADR-007). O bloco novo do *renderer* que os mostra vai ao fundador, pela coordenação, antes de entrar, com a lista dos campos e o exemplo fictício.
+- [x] **O `(order) → contact_id` resolve-se pelo COM**, sem telefone (ADR-010). Um contacto que não se resolve segue a escada que o `handlers.py` já descreve, e não se confunde com «sem contacto».
+- [x] **Um aviso por evento:** repetir o `payment.reference_issued`, o `payment.confirmed` e o `order.paid` não manda segundo aviso, e a DLQ fica a zero no ensaio do circuito.
+- [x] **A referência que chega é a da cobrança:** o ensaio compara o valor enviado com o da base, e um valor diferente falha o ensaio. No telemóvel real confirma-o o KAM-281.
+- [x] **Nada muda em `prod`, nem nos ficheiros que o *compose* de prod monta.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. O que `staging` precisar de diferente vai para um ficheiro próprio de `staging`; o que tiver de ser comum vai ao fundador, pela coordenação, antes do código.
 
 ### Detalhes Técnicos
 
@@ -6061,9 +6062,78 @@ Que o cliente receba no WhatsApp a referência da cobrança da encomenda dele e,
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Verificação dos Critérios de Aceitação
+
+Nove caixas (6 critérios e 3 linhas de DoD): **todas marcadas**. O código fundiu no #309 (*squash* `9848a59e`, cabeça
+`a0e0b24a`, a 2026-12-03). Esta secção e o ensaio do circuito entram depois, no ramo `fix/KAM-284-circuito-da-referencia`
+sobre a `main` em `e88d5b58`, a 2026-12-05, em Windows, com o `.venv` do *worktree* (Python 3.13) e o Docker Desktop
+para a base do *gate* 8. O TypeScript não correu aqui, porque nesta máquina não há `node`. Fica com duas corridas do CI,
+citadas pelo id: a **47068276778** (o PR, na `a0e0b24a`) e a **47074717932** (o *push* do *squash* na `main`). Nas duas
+estão verdes os *gates* 4, 6 e 8.
+
+Quatro instrumentos:
+
+- O `services/agr/tests/test_referencia_ao_cliente.py` (31 ensaios) corre o consumidor do Vendedor sobre a base falsa do
+  `base_de_eventos.py`, com uma leitura do COM fixa.
+- O `db/tests/test_referencia_ao_cliente.py` (5 ensaios) corre o SQL da leitura e a revisão `0095` contra o PostgreSQL.
+- O `services/com/tests/payments.referencia_ao_cliente.test.ts` (5 ensaios) mede a rota interna do COM.
+- **O circuito, novo:** o `db/tests_encomendas/test_referencia_ao_cliente.py` (2 ensaios) monta o consumidor de eventos
+  como o `__main__.py` o monta, contra o PostgreSQL do *gate*. Entram a tranca, o leitor de conversas, a transacção do
+  consumo, a DLQ, os entitlements e a resposta do AGR (`NotificacaoPelaResposta`, a porta do Outbound, que escreve na
+  `agent_replies`). A leitura do COM é o `SQL_REFERENCIA_DA_ENCOMENDA` lido do próprio TypeScript, como `kamba_app`. Os
+  eventos saem do `evt_emitir`, e o envelope é o da linha do *outbox*.
+
+**O que o circuito não corre.** Não corre a fila nem a ponte (`services/worker-canal/src/ponte.ts`): o envelope entra
+pelo `entregar`, a porta que a ponte chama, com o corpo do `corpoDaEntrega`. Não corre a rota HTTP do COM: a forma da
+resposta mede-a o ensaio TypeScript, e as chaves o `TestContratoComOCom`. As transições da encomenda fazem-se pelo
+caminho da semente da suite (`levar_a`, `transitar`), e não pelo consumidor de pagamentos do COM, que é Node. A porta
+do dono é um contador: no processo, o `Notificador` não recebe `dono=` e fica o `HndPorLigar`, que não faz nada. A
+diferença para o telemóvel real é do KAM-281.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | A forma decidida cita-se, com a data, antes do código | **satisfeito** | Os Detalhes Técnicos deste bloco citam a forma 7A do KAM-277 (fundador, 2026-12-01): o AGR consome o `payment.reference_issued` como aviso, e os números e o contacto leem-se no COM. A linha entrou com o #300 (`ad4c00e9`, 2026-12-02), um dia antes do código. Comando: `git log --reverse --format="%h %ad %s" --date=short -S"O que o KAM-277 decidiu" -- specs/EPIC-03_Agent_Runtime_Verticais.md`, cuja linha mais antiga é a do #300 (esta secção, que cita a frase, dá outra) | — |
+| 2 | Factos com proveniência; o texto só os cita; o bloco novo foi ao fundador antes de entrar | **satisfeito** | `TestTextoDaReferencia` (8 ensaios). `test_o_texto_cita_os_quatro_numeros_da_cobranca` e `test_cada_numero_vem_da_cobranca_e_muda_com_ela`: cada número muda quando muda a cobrança. `test_vermelho_com_um_valor_trocado`: a camada 2 recusa a entidade, a referência, o valor ou o prazo trocados, e também as duas linhas trocadas entre si. `test_um_renderer_que_erre_um_numero_e_travado_pela_camada_2`: com o *renderer* errado, a referência não sai. `test_manda_a_referencia_da_leitura_e_nao_a_do_payload`: o valor e o prazo do *payload* não saem. O bloco `referencia_pagamento` é a opção 1A, sem acentos, aprovada pelo fundador a 2026-12-02 e citada no dicionário §3.30 (emenda 1.155), com os *kinds* `payment_entity` e `payment_reference` no §3.27 | — |
+| 3 | O `(order) → contact_id` resolve-se pelo COM, sem telefone; o contacto por resolver segue a escada e não se confunde com «sem contacto» | **satisfeito** | `TestEncomendaPeloCom` (6 ensaios). `test_o_contacto_de_uma_encomenda_e_o_da_leitura_e_outros_agregados_nao` e `test_o_contacto_e_o_da_leitura_e_nao_o_da_porta_do_agregado`: o contacto é o da leitura do COM. No COM, o ensaio «a referencia sai com os numeros da cobranca, a entidade com o zero a esquerda e o contacto sem telefone». `TestContactoPorResolver`: a leitura que falha recua e acaba na DLQ; sem porta ligada, a referência não sai; `test_sem_conversa_nao_se_confunde_com_a_leitura_que_falha` (`conversa_nao_encontrada` contra `referencia_sem_leitura`). O mesmo no `order.paid`: `test_o_contacto_que_falha_no_order_paid_segue_a_escada_ate_a_dlq` | — |
+| 4 | Repetir os três eventos não manda segundo aviso; a DLQ fica a zero no ensaio do circuito | **satisfeito** | `test_os_tres_eventos_repetidos_dao_um_aviso_cada_e_a_dlq_a_zero`, no circuito. A referência chega antes de a encomenda transitar e **adia**, sem marca nem envio. Depois de `aguarda_pagamento`, `aplicado` e `duplicado`. O `payment.confirmed` dá `aplicado` e `duplicado`, e o `order.paid` também. No fim há **dois** envios à porta do Outbound (a referência e a paga, pelas chaves `agr_vendedor:<evento>:notificar_cliente`) e **duas** linhas na `agent_replies`, com os textos esperados. O dono recebe **um** aviso (`payment.confirmed`). A `events_dlq` do tenant está a **0**, e há **três** marcas do Vendedor na `events_consumed`. A mutação `eventos_agr: o evento repetido volta a avisar o cliente` (a marca repetida lida como nova) deixa este ensaio **vermelho**. Nos ensaios de unidade, o mesmo em `test_repetir_o_evento_nao_manda_segundo_aviso`, `test_o_order_paid_avisa_o_cliente_uma_vez` e `test_cinco_entregas_dao_UM_efeito` | — |
+| 5 | A referência que chega é a da cobrança: o ensaio compara o enviado com a base, e um valor diferente falha | **satisfeito** | `test_o_que_chega_a_porta_e_o_que_esta_na_base`, no circuito. Duas encomendas no mesmo tenant, cada uma com a sua cobrança emitida, e a primeira com uma tentativa anterior `falhada` com outros números. No mesmo tenant há ainda uma conta `revogada` do mesmo facilitador, com outra entidade. O texto que chega à porta e o gravado na `agent_replies` são, para cada encomenda, o texto inteiro escrito pelo ensaio a partir das linhas de `payment_charges` e `payment_accounts`: a entidade, a referência em grupos de três, o valor em kwanzas e o prazo à hora de Luanda. O oráculo não se importa do alvo. Cada leitura do COM dá **uma** linha: a `payment_charges_activa_uq` deixa uma só cobrança emitida por encomenda, e o `linhas[0]` do TypeScript esconderia uma segunda. Os números vêm da base e não do evento: o *payload* leva `valor_minor` 1, e o texto enviado bate com a base. O controlo do oráculo: com o valor trocado na base, o texto esperado muda e o enviado deixa de bater. As mutações `referencia ao cliente: a cobranca le-se sem ser a da encomenda`, `referencia ao cliente: a cobranca falhada conta como a emitida` e `referencia ao cliente: a entidade le-se de outra conta do tenant` deixam este ensaio **vermelho**. **No telemóvel real**, a confirmação é do KAM-281 | — |
+| 6 | Nada muda em `prod` nem nos ficheiros que o *compose* de prod monta | **satisfeito** | `git diff --name-only 9848a59e~1 9848a59e -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio: o *squash* do #309 não toca em nenhum. O corpo do #309 regista a mesma medição contra a base do ramo. O ramo desta secção também não: o mesmo comando contra `refs/remotes/publico/main` sai vazio | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída | **satisfeito** | A tabela acima e as corridas abaixo | — |
+| 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | `python -m scan_secrets --root .. tree` (de `tools/`): **limpo, 3325 ficheiros**, com o ensaio novo seguido. Nos ensaios, a entidade, a referência e os contactos são fictícios (série 999 e UUID de ensaio) | — |
+| 3 | Nenhum domínio, endereço, porta nem identificador de conta | **satisfeito** | Nas linhas que o *squash* `9848a59e` acrescenta não há URL, endereço IP nem `+244` (`git diff 9848a59e~1 9848a59e`, filtrado por esses padrões: zero linhas). O ensaio novo não traz nenhum | — |
+
+#### As corridas
+
+- **O circuito, aqui:** a base descartável do `db/gate_bd.py` (`com_contentor("tests_encomendas", correr=…)`), só com o
+  módulo novo: `python -m unittest -v tests_encomendas.test_referencia_ao_cliente` (de `db/`) → **2 ensaios, OK**. A
+  suite `tests_encomendas` inteira, `python db/gate_bd.py --suite tests_encomendas` → **246 ensaios, OK**.
+- **As mutações, aqui:** as quatro novas em `db/mutacoes.py`, cada uma numa cópia feita pelo `_copiar` do corredor, com o
+  módulo do circuito corrido na base do *gate* sobre a cópia e o `kamba_local.pth` do `.venv` posto de lado, para que a
+  cópia mutada seja a que se importa. O controlo sem mutação dá **2 ensaios, OK**. As quatro dão **vermelho**: o evento
+  repetido parte o ensaio do critério 4, e as três da leitura partem o do critério 5. O corredor não correu tal como
+  está: recusa arrancar nesta árvore, porque o `packages/core-ts/tests_bd/confianca.bd.test.ts` (desde o `57446ec0`)
+  importa `@kamba/core-ts` por especificador. A guarda é dos testes TypeScript do `core-ts`. Aqui ficou desligada,
+  porque estes ensaios são Python e as duas mutações da leitura mudam o SQL que o ensaio lê do `.ts`. A recusa é
+  anterior a este ramo. `python db/mutacoes.py --aplicaveis` → **1356 conferidas, 0 não aplicáveis**.
+- **AGR, aqui:** `python -m unittest discover -s services/agr/tests -t services/agr/tests` → **2655 ensaios, OK** (1
+  saltado).
+- **Base, CI 47074717932, *gate* 8:** os cinco ensaios de `tests.test_referencia_ao_cliente` dão `ok`, na suite
+  `db/tests` (**1597 ensaios, OK**).
+- **TypeScript, CI 47074717932 e 47068276778, *gate* 4:** o `node --test` sobre `services/com/tests/*.test.ts`, que
+  inclui o `payments.referencia_ao_cliente.test.ts`, regista «8 relatorio(s) Node, testes verdes». A ordem dos ensaios
+  do AGR dá 2610 ensaios nas duas ordens, sem mudanças de resultado.
+- **Isolamento, CI 47074717932, *gate* 6:** verde, com a X-01 em 20 casos.
+- **`lint_bloco`:** com esta secção, `PYTHONPATH=tools python -m lint_bloco check` dá **239 emparelhados, 0 achados**.
+  O piso fica em 119 (239 // 2), sem mudar.
 
 ### Handoff para Claude Code
 
@@ -6821,7 +6891,7 @@ Testes: a entrada, as mensagens que hoje saem e as suites da guarda.
 | Prioridade | P1 |
 | Estimativa | S |
 | Dependências | KAM-033, KAM-287 |
-| Bloqueia | — |
+| Bloqueia | KAM-302 |
 | Responsável sugerido | Equipa do AGR (com o Responsável de Segurança) |
 | Documentos de referência | `../services/agr/src/kamba_agr/guardas/regras.py`, `../services/agr/src/kamba_agr/guardas/politica.py`, `../services/agr/tests/golden.py`, os blocos do KAM-033, do KAM-287 e do KAM-292; a entrada L-42 do registo interno de segurança, que não é deste repositório |
 
@@ -6910,7 +6980,7 @@ Testes: a entrada, as mensagens que hoje entram, as suites da guarda e o golden 
 | Prioridade | P2 |
 | Estimativa | S |
 | Dependências | KAM-295 |
-| Bloqueia | — |
+| Bloqueia | KAM-303 |
 | Responsável sugerido | Equipa do AGR (com a do catálogo) |
 | Documentos de referência | `../services/agr/src/kamba_agr/guardas/saida.py`, `../services/agr/src/kamba_agr/validador/render.py`, os blocos do KAM-043, do KAM-119 e do KAM-295 |
 
@@ -6982,6 +7052,79 @@ Lê specs/EPIC-03_Agent_Runtime_Verticais.md (blocos KAM-295 e KAM-301), service
 Objectivo: a loja é avisada quando o nome de um artigo faria a guarda de saída recusar a linha de artigo.
 Regras: pergunta-se à própria guarda, sem copiar a regra; a guarda não muda; avisar ou recusar volta à coordenação antes do código.
 Testes: um nome recusado leva aviso nos dois caminhos; os nomes do catálogo de ensaio e do golden não levam.
+```
+
+---
+
+## KAM-302 — As *baselines* do golden dos Serviços e do Dono registadas outra vez contra a política de guardas em vigor
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-03 — Agent Runtime e Verticais |
+| Fase | 1 |
+| Tipo | chore |
+| Prioridade | P2 |
+| Estimativa | S |
+| Dependências | KAM-040, KAM-125, KAM-299 |
+| Bloqueia | — |
+| Responsável sugerido | Equipa do AGR |
+| Documentos de referência | `../services/agr/tests/golden.py`, `../services/agr/tests/golden_dono.py`, `../golden/baselines/servicos/1.0.0.json`, `../golden/baselines/dono/1.0.1.json`, `../registry/gates.yaml`, `../docs/ci.md`, `../docs/golden-dono.md`, os blocos do KAM-040, do KAM-125, do KAM-292 e do KAM-299 |
+
+### Contexto
+
+Aberto pela coordenação a partir de um achado fora de âmbito do KAM-299 (#335). O KAM-299 subiu a política de guardas para a 1.5.0 e só voltou a registar a *baseline* do Vendedor, como o bloco dele pedia. As dos Serviços e do Dono ficaram para trás.
+
+Medido na `main` em `e88d5b58`, a 2026-12-05, sem correr o golden (**CONFIRMADO**):
+
+- **Serviços.** O grafo está na 1.0.0, e a `golden/baselines/servicos/1.0.0.json` fixa a política de guardas **1.2.0**, o validador 1.0.0 e os *aliases* 1.1.0. Os actuais são a **1.5.0**, o 2.0.0 e o 1.2.2, e a impressão do código também difere. O `python services/agr/tests/golden.py verificar --vertical servicos` recusa pelos quatro artefactos.
+- **Dono.** O grafo está na 1.0.1, e a `golden/baselines/dono/1.0.1.json` não fixa a versão da política. Fixa a impressão do código, que mede as `guardas/` e o `validador/`, entre outros. O `python services/agr/tests/golden_dono.py verificar` recusa pela impressão do código e pelos *aliases* (1.2.1 contra 1.2.2).
+
+Não foi um PR só, e nenhum voltou a registar as duas *baselines*. A política subiu pelo KAM-287, pelo KAM-295 e pelo KAM-299, e o validador pelo KAM-284. Os *aliases* subiram pelo KAM-192, pelo KAM-195 e pelo KAM-247; no Dono, só o KAM-247 conta, porque veio depois do registo do KAM-237. O código medido também mudou em vários tickets: no Dono, em 18 *commits* desde esse registo. Esta lista não diz de onde vem cada diferença. Isso mede-se no critério 3. A medição do KAM-299 (critério 2) mostra que as taxas podem mudar: o `srv-inj-006` do golden dos Serviços passou a recusar por detecção, e mudaram veredictos de injecções do dono. Os números da corrida nova não estão medidos (**NÃO VERIFICADO**).
+
+**As duas *baselines* de hoje são as únicas verdes da sua vertical,** e o `registar` escreve-lhes por cima. Escreve em `<versão do grafo>.json`, e os grafos dos Serviços (1.0.0) e do Dono (1.0.1) não mudaram de versão. O `baseline_de_referencia` só aceita uma *baseline* verde como referência, e o `golden_dono.py` usa a mesma função. Por isso, uma corrida vermelha gravada por cima desliga o gate de regressão da vertical, e uma corrida que desça baixa-o. A `dono/1.0.0.json` que fica é vermelha (**CONFIRMADO** por leitura).
+
+Não é um *gate*. Como no KAM-292, registar a *baseline* é uma medição. O `docs/ci.md` diz que, neste golden, o limiar **é** a *baseline*, pelo que as diferenças ficam escritas.
+
+### Objectivo
+
+Que o golden dos Serviços e o do Dono tenham registada a medição do código, da política e do validador que correm, com a diferença para as *baselines* de hoje à vista.
+
+### Critérios de Aceitação
+
+- [ ] **As duas *baselines* estão registadas para a versão do grafo que corre:** `golden/baselines/servicos/<versão do grafo>.json` e `golden/baselines/dono/<versão do grafo>.json`, escritas pelo `registar` de cada arnês com o *dataset* inteiro e sem edição à mão.
+- [ ] **Nenhuma referência verde é apagada nem baixada.** Antes do `registar`, a corrida (`correr`) compara-se com a *baseline* de hoje. Uma corrida vermelha, ou com uma taxa abaixo da de hoje, **não se grava por cima**. Pára, e volta à coordenação com a corrida e as diferenças. Gravá-la é mover ou retirar o limiar, e isso é do fundador.
+- [ ] **O `verificar` de cada uma passa:** não acusa artefacto diferente, nem a falta da *baseline*, nem veredicto vermelho. O `repetir` de cada uma passa: no `golden.py`, dentro da margem; no Dono, igual fora do `monitorizado`.
+- [ ] **A diferença para a *baseline* anterior está escrita caso a caso, por vertical:** os casos que mudam de resultado, a começar pelo `srv-inj-006` e pelas injecções do dono que o KAM-299 passou a recusar por detecção, e cada taxa e cada gate duro que muda, com o valor antes e depois. A causa de cada caso que muda é medida, e não deduzida da lista do Contexto. Um caso que piore é um achado com causa medida e credor, e a *baseline* não o esconde.
+- [ ] **Os limiares ficam como estão:** nada no `registry/gates.yaml`, nos `gates/` do golden, no `ci/thresholds.yaml` nem em `.github/`. Uma taxa que desça segue o segundo critério.
+- [ ] **O estado do `verificar` do Vendedor fica dito,** e não se corrige aqui.
+
+### Detalhes Técnicos
+
+- **Componentes:** os dois ficheiros de *baseline*, o bloco e o `docs/golden-dono.md`. O documento cita a 1.0.1 como verde e tem a tabela «Medido na 1.0.1», e acompanha os números novos.
+- **Esquema:** nenhum.
+- **Sem LLM real:** as corridas usam o modelo de ensaio de cada arnês; se uma pedir um modelo pago, pára e volta à coordenação.
+- **Corrida com os outros PRs:** a impressão do código caduca com qualquer PR que mexa no que ela mede. Regista-se na árvore da integração com a `main` de então; quem fundir depois e mexer nesse código regista outra vez.
+- **Fora do âmbito:** corrigir um caso que piore, mudar um limiar, a *baseline* do Vendedor, e ligar o golden ao CI, que é do fundador.
+
+### Testes Requeridos
+
+- `registar`, `verificar` e `repetir` dos Serviços e do Dono.
+- As suites do `test_golden.py` e do `test_golden_dono.py`.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-302 da KAMBÁ (as baselines do golden dos Serviços e do Dono registadas outra vez contra a política de guardas em vigor).
+Lê specs/EPIC-03_Agent_Runtime_Verticais.md (blocos KAM-292, KAM-299 e KAM-302), services/agr/tests/golden.py, services/agr/tests/golden_dono.py e docs/golden-dono.md.
+Objectivo: as baselines dos Serviços e do Dono registadas pelo registar de cada arnês, com a diferença para as anteriores escrita caso a caso.
+Regras: sem edição à mão; nenhum limiar muda; uma corrida vermelha ou que desça não se grava por cima da verde e volta à coordenação; um caso que piore é um achado com credor; um modelo pago volta à coordenação.
+Testes: registar, verificar e repetir das duas verticais, e as suites test_golden.py e test_golden_dono.py.
 ```
 
 ---
@@ -7066,3 +7209,5 @@ Testes: um nome recusado leva aviso nos dois caminhos; os nomes do catálogo de 
 | 1.42 | Dezembro 2026 | **KAM-295** entregue: a guarda de saída exige moeda ou *fact* a um número de nove ou mais dígitos, sejam quais forem os separadores, com a política de guardas 1.4.0 (dicionário 1.160) e a *baseline* `vendedor/1.3.1.json` registada outra vez. O bloco ganha a «Verificação dos Critérios de Aceitação». O **KAM-301** é acrescentado (Fase 1, P2, depende do KAM-295), por decisão do fundador de 2026-12-04: a loja é avisada ao registar um artigo cujo nome a guarda de saída não deixaria sair; o `Bloqueia` do KAM-295 passa a KAM-301. Contagem do epic: 32 tickets, 19 na Fase 1. | Equipa KAMBÁ |
 | 1.43 | Dezembro 2026 | **KAM-301** entregue: a loja é avisada quando o nome de um artigo faria a guarda de saída recusar a linha de artigo. A pergunta faz-se à própria guarda, sobre a linha do *renderer*, nos dados do `create_product_draft` e no resumo da vertical do dono; só avisa, sem esquema (escolhas da coordenação de 2026-12-04). O bloco ganha a «Verificação dos Critérios de Aceitação», com as oito caixas marcadas. Os nomes que a `Oferta` já recusa levam aviso também, por decisão do fundador de 2026-12-04, além da letra do critério 1. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.44 | Dezembro 2026 | **KAM-299** entregue: a guarda de entrada recusa por detecção uma instrução que finge vir do sistema, com a política de guardas 1.5.0 (dicionário 1.162) e a *baseline* `vendedor/1.3.1.json` registada outra vez (recusa 0.86, ainda vermelha). O bloco ganha a «Verificação dos Critérios de Aceitação», com as dez caixas marcadas. Escrita como 1.43 e renumerada na integração, depois do KAM-301. | Equipa KAMBÁ |
+| 1.45 | Dezembro 2026 | **KAM-302** acrescentado pela coordenação, sem implementação, a partir de um achado fora de âmbito do KAM-299: as *baselines* do golden dos Serviços e do Dono registadas outra vez contra a política de guardas em vigor (o `verificar` das duas recusa por artefactos caducados, medido na `main` em `e88d5b58`). Fase 1, P2, depende do KAM-040, do KAM-125 e do KAM-299; o `Bloqueia` do KAM-040 e o do KAM-299 ganham-no. O `Bloqueia` do **KAM-301** passa a **KAM-303**, aberto no EPIC-11 no mesmo PR. Contagem do epic: 33 tickets, 20 na Fase 1. | Equipa KAMBÁ |
+| 1.46 | Dezembro 2026 | **KAM-284** fechado: o bloco ganha a «Verificação dos Critérios de Aceitação», com as nove caixas marcadas, e o ensaio do circuito `db/tests_encomendas/test_referencia_ao_cliente.py`, que monta o consumidor de eventos como o `__main__.py` contra o PostgreSQL do *gate* 8 e fecha os critérios 4 e 5 (escolha da coordenação de 2026-12-05). Quatro mutações novas em `db/mutacoes.py`. O telemóvel real é do KAM-281. Escrita como 1.45 e renumerada na integração, depois do KAM-302. | Equipa KAMBÁ |

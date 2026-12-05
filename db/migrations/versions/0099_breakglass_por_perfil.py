@@ -14,7 +14,7 @@ Esta revisao traz o lado da base, e e pequena: a accao nova, e as duas pecas da
 `0093` que a conhecem.
 
     breakglass.action       a accao, no dominio de `audit_log.action` (a vigesima
-                            terceira, emenda 1.163 do dicionario).
+                            terceira, emenda 1.164 do dicionario).
     breakglass_registar     a porta da `0093`, que passa a aceitar as tres accoes
                             de *break-glass*. O corpo e o mesmo; muda a lista.
     breakglass_registo      a politica da `0093`, com a mesma lista.

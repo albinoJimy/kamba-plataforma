@@ -786,7 +786,7 @@ dominios_historicos:
       A 0099 (KAM-263, decisao do fundador de 2026-11-27, bloco do KAM-262)
       acrescenta ao dominio breakglass.action, uma accao de uma sessao de
       acesso de excepcao a um host, e o dicionario §3.2 passa a declarar vinte
-      e tres (emenda 1.163). O upgrade escreve as vinte e tres; o downgrade
+      e tres (emenda 1.164). O upgrade escreve as vinte e tres; o downgrade
       repoe as vinte e duas da 0093, e e essa declaracao que esta entrada
       cobre. O passo de descida recusa-se se houver linhas breakglass.action
       escritas, porque o audit_log e append-only e nenhum papel tem DELETE.

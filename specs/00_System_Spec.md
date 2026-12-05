@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — System Spec |
-| Versão | 1.1 |
+| Versão | 1.2 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/exploracao/14-tese-minima-e-plano-de-validacao.md` |
@@ -107,7 +107,7 @@ Versões fixadas por lockfile com *hash* ou por digest. Estado conforme `../docs
 | Registo de comércio | Medusa v2.x sujeito a spike | Mercur fora do Piloto |
 | Consola humana | Chatwoot (core MIT) | Agent Bot API |
 | Fila e bus | BullMQ sobre Redis ou Valkey | D12 |
-| Storage | S3-compatível atrás de `StorageProvider` | SeaweedFS ou gerido (D6); MinIO excluído |
+| Storage | S3-compatível atrás de `StorageProvider` | SeaweedFS (D6, fechada a 2026-12-05 por SeaweedFS); MinIO excluído |
 | Segredos | Doppler no Piloto; interface OpenBao | — |
 | Observabilidade | Prometheus, Grafana, Loki; custo por tenant via LiteLLM | Langfuse só em Clusters (ADR-018) |
 | Edge | TLS e WAF no alojamento escolhido | CDN como subprocessador (D12) |
@@ -236,3 +236,4 @@ Os 20 ADRs canónicos (ADR-001 a ADR-020) estão em `../docs/tecnica/00_Arquitec
 |---|---|---|---|
 | 1.0 | Outubro 2026 | Emissão inicial | Equipa KAMBÁ |
 | 1.1 | Outubro 2026 | KAM-130: **20** ADRs canónicos (ADR-001 a ADR-020) e decisões abertas `D1–D13`. A mesma linha afirmava dezanove e doze; os dois números foram contados na fonte (`../docs/tecnica/00` §8 e §13.3) e não copiados de outro índice, que é como o defeito se propagou. | Equipa KAMBÁ |
+| 1.2 | Dezembro 2026 | KAM-257: a linha do *storage* deixa de dizer «SeaweedFS ou gerido»: a D6 fechou por SeaweedFS no k3s dos servidores do fundador (decisão dele de 2026-12-05, `../docs/tecnica/00_Arquitectura_Solucao.md` §13.3). | Equipa KAMBÁ |

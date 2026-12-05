@@ -295,8 +295,8 @@ servicos:
     rede: data
     memoria_mib: 1024
     razao: >-
-      `StorageProvider`, sem MinIO (ADR-014). **A D6 esta aberta** (SeaweedFS
-      ou S3 gerido) e este ticket nao a decide: o servico entra atras da
+      `StorageProvider`, sem MinIO (ADR-014). **A D6 fechou por SeaweedFS**
+      (2026-12-05, `docs/tecnica/00` §13.3; este ticket nao a decidiu): o servico entra atras da
       *flag* do Compose `profiles: [sto-proprio]`: uma pilha levantada sem
       `--profile sto-proprio` nao o traz. **Nao** ha variavel `KAMBA_STO_MODO`
       — a primeira versao deste ficheiro prometia uma, e nada a lia.
