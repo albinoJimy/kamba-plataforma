@@ -779,6 +779,111 @@ nota:
 > incluída (262 testes, 2 × 1 422 s de relógio). O prazo de revisão está no
 > `Makefile`, no comentário `shortcut:` do alvo.
 
+#### O tempo de cada suite de `tools/`, e onde ele está (KAM-306)
+
+**Medido no *runner*, uma suite por *job*, com o mesmo comando do
+`coverage-python`** (`coverage run --branch … -m unittest discover -s <suite>/tests -t .`)
+e o `--durations` do `unittest` para o tempo de cada ensaio. Corrida
+`47522367751`, de 2026-12-05, sobre a ponta do PR #341 (**CONFIRMADO** para
+essa corrida). A coluna é o `Ran N tests in Xs` de cada uma, do mais lento para
+o mais rápido:
+
+| # | Suite | Ensaios | Segundos |
+|---|---|---|---|
+| 1 | `supply_chain` | 262 | 754,8 |
+| 2 | `canon_lint` | 271 | 230,9 |
+| 3 | `compose_prod` | 166 | 134,3 |
+| 4 | `k3s_staging` | 119 | 119,8 |
+| 5 | `log_policy` | 114 | 88,0 |
+| 6 | `isolamento` | 121 | 56,4 |
+| 7 | `lint_refs` (vermelha, ver abaixo) | 91 | 45,7 |
+| 8 | `lint_arch` (vermelha, ver abaixo) | 590 | 23,2 |
+| 9 | `scan_secrets` | 79 | 19,4 |
+| 10 | `reuse_metric` | 85 | 18,7 |
+| 11 | `dict_export` | 41 | 14,5 |
+| 12 | `contract_diff` | 118 | 13,2 |
+| 13 | `ordem_dos_ensaios` | 75 | 6,8 |
+| 14 | `sbom` | 90 | 4,8 |
+| 15 | `secrets_inventory` | 96 | 4,1 |
+| 16 | `env_lint` | 94 | 3,4 |
+| 17 | `backup_lint` | 93 | 3,3 |
+| 18 | `compra_real` | 109 | 3,0 |
+| 19 | `k3s_instalacao` | 60 | 2,8 |
+| 20 | `lint_backlog` (vermelha, ver abaixo) | 100 | 2,7 |
+| 21 | `lint_contagens` | 41 | 2,6 |
+| 22 | `borda` | 57 | 2,4 |
+| 23 | `eval_search` | 116 | 2,2 |
+| 24 | `lint_bloco` (vermelha, ver abaixo) | 47 | 2,0 |
+| 25 | `obs_lint` | 96 | 1,5 |
+| 26 | `env_dev` | 41 | 1,1 |
+| 27 | `llm_config` | 50 | 0,9 |
+| 28 | `release` | 157 | 0,8 |
+| 29 | `politica_categorias` | 24 | 0,6 |
+| 30 | `money_lint` | 28 | 0,4 |
+| 31 | `piloto` | 89 | 0,3 |
+| 32 | `mermaid_lint` | 25 | 0,3 |
+| 33 | `ruleset_check` | 133 | 0,2 |
+| 34 | `dr_simulacro` | 67 | 0,2 |
+| 35 | `gate_fase0` | 122 | 0,1 |
+| 36 | `subprocessadores` | 27 | 0,1 |
+| 37 | `gate_piloto` | 51 | 0,1 |
+| 38 | `lint_handoff` | 54 | 0,0 |
+| | **38 suites** | **3 999** | **1 565** |
+
+**As quatro suites marcadas estavam vermelhas por causas alheias ao tempo**, e o
+tempo delas vale na mesma: o `lint_refs` e o `lint_backlog` pelo
+KAM-304 ainda por fundir (o buraco na numeração), o `lint_bloco` pelo piso que
+a `main` só subiu depois (#340), o `lint_arch`
+por a própria medição ser um consumidor novo da acção `preparar`, que o
+`test_ci_preparar.py` fixa. **E entre corridas a mesma suite varia quase para o dobro**
+(o `log_policy` mediu 88, 129, 171 e 106 s em quatro corridas, sem mudar), pelo que o
+antes e o depois de baixo se medem **no mesmo *job***: a suite com os ensaios
+novos, e logo a seguir com os de `91fdcffd`.
+
+**A causa, nas cinco mais lentas e nas duas seguintes que se tocaram:**
+
+| Suite | Causa | O caso que a mostra | Tratada? |
+|---|---|---|---|
+| `supply_chain` | **Outra: o canário sobre o repositório real corria duas vezes.** Cada corrida copia o repositório e corre as verificações todas uma vez por mutação | `test_o_canario_passa_sobre_o_repositorio` e `test_canario_pela_cli`, **366 s cada** | sim — uma vez por módulo; o ensaio da CLI passa por um espião que exige a raiz e as mutações e devolve o resultado real |
+| `canon_lint` | **Outra: mutantes.** Cada ensaio de `TestMutacoes` copia o que o *gate* lê e corre o `verificar` inteiro sobre a cópia (~4 s, 98 revisões lidas por AST) | `test_ficheiros_com_forma_de_superficie_fora_dela`, **57 s** — 19 subcasos, um `verificar` cada | só a repetição sobre a árvore real (`TestRepositorioReal`), dentro do ruído. O trabalho repetido entre mutantes vive **no *lint***: uma memória por revisão teria de ter por chave o texto, os auxiliares que ela chama e o dicionário, que os mutantes mudam |
+| `compose_prod` | **Outra: o canário sobre a árvore real corria quatro vezes**, e mutantes | `test_todas_as_mutacoes_mordem`, `test_nao_esta_vazio`, `test_exercita_todas_as_regras` e `test_a_cli_do_canario_sai_zero`, **~22 s cada**; `test_canario_tirar_cada_variavel`, 22 s, são mais de 100 mutantes | o canário, sim — uma vez por módulo, a CLI pelo espião; os mutantes, não |
+| `k3s_staging` | **Outra: mutantes.** Cada `lint.refere` corre sobre um compose diferente | `test_canario_cada_ficheiro_e_cada_forma`, **36 s**, e `test_canario_a_pasta_mae_e_a_origem_que_so_se_sabe_la`, 23 s | não: não há leitura repetida, há o custo do próprio `refere` por mutante |
+| `log_policy` | **Leitura repetida do repositório:** cada mutante corre o `verificar` sobre uma cópia com **um** ficheiro mudado, e o `verificar` reanalisa os ~765 do âmbito (~5 s) | `test_cada_regra_em_cada_sitio_do_ambito`, **46–67 s** — 13 casos | sim — a análise de cada texto-fonte faz-se uma vez, com o par (função, texto) por chave: o ficheiro mutado tem texto novo e vai à função real |
+| `isolamento` | **Leitura repetida:** a enumeração da árvore real uma vez por ensaio | os nove de `TestAsListasCoincidemComAEnumeracao`, **~3,5 s cada** | sim — uma vez por classe, cada ensaio com o seu conjunto |
+| `lint_refs` | **Leitura repetida:** o `verificar(ROOT)` quatro vezes e o `verificar_seccoes` uma quinta, sobre a mesma árvore | `test_os_avisos_sao_so_prazos`, `test_varre_uma_quantidade_plausivel`, `test_o_repositorio_passa_o_gate_3` e `test_o_conjunto_como_esta_faz_o_check_sair_0`, **~10 s cada** | sim — uma vez por processo (`tests/repositorio.py`), cópia funda por chamador; o `check` pelo espião |
+
+**Antes e depois, no mesmo *job*** (corridas `47526315244` e `47526623699`,
+os mesmos ensaios em duas pontas; contagem igual antes e depois em todas):
+
+| Suite | Ensaios | Antes (s) | Depois (s) | Antes (s) | Depois (s) |
+|---|---|---|---|---|---|
+| `supply_chain` | 262 | 934 | 478 | 760 | 390 |
+| `canon_lint` | 271 | 301 | 290 | 225 | 222 |
+| `log_policy` | 114 | 171 | 39 | 106 | 23 |
+| `compose_prod` | 166 | 80 | 41 | 103 | 54 |
+| `isolamento` | 121 | 40 | 17 | 57 | 24 |
+| `lint_refs` | 91 | 46 | 11 | 46 | 11 |
+| **Soma** | | **1 572** | **876** | **1 297** | **724** |
+
+**Menos 573 a 696 s por passagem**, quase metade das seis. O que fica é o que
+se mede e não se repete: um canário por suite, e um `verificar` por mutante.
+**O `canon_lint` não desceu**, e diz-se: a única repetição que os ensaios
+podiam tirar era a da árvore real, ~4 s em 225 a 301. Pô-lo abaixo pede uma
+memória **dentro do *lint***, que este ticket não toca.
+
+**Nenhum ensaio deixou de morder**, e mediu-se mutando o código que cada
+ensaio tocado protege, uma mutação de cada vez, no *runner* (corrida
+`47526623788`): **14 de 14** mortas pelos ensaios-alvo — a CLI que deixa de
+chamar o canário (`supply_chain`, `compose_prod`), a regra que deixa de ver
+(`imagem-sem-digest`, `imagem-por-etiqueta`, `console`, `print`), o `check` que
+varre outra raiz ou sai 1, as estatísticas a zero (`por_serie`,
+`enderecaveis`, `avisos`, colunas do DDL) e as excepções ignoradas. **E as
+nove do `db/mutacoes.py` sobre a suite `isolamento`:** oito apanhadas; a
+nona, «um tipo de superfície vazio deixa de ser erro», **sobrevive também com
+os ensaios da base** — o `test_um_tipo_vazio_e_erro` fica verde porque outra
+guarda levanta primeiro, com `registry` na mensagem. É anterior a este ticket,
+e está no relatório dele.
+
 #### Os dois lados passam a medir o mesmo universo (KAM-132)
 
 Vale dizê-lo antes da taxonomia, porque durante onze versões deste documento
@@ -3012,3 +3117,4 @@ sobrevivem ao PR.
 | 1.70 | Novembro 2026 | **KAM-137: a lacuna 29 muda de natureza, e o `id` do público fica escrito.** O *ruleset* do `albinoJimy/kamba-plataforma` **existe** desde 2026-10-18 (`id` **25359475**), criado pelo fundador — e a lacuna 29 continuava a dizer que o repositório «não tem *ruleset* nenhum». Era o espelho de um facto a envelhecer em silêncio, que é o modo de falha que este ticket existe para fechar, desta vez na prosa e não no `main.json`. **Medido a 2026-11-07 em duas superfícies que se cruzam** — `gh api` cru e o `make ruleset`: os **sete** contextos exigidos, `bypass_actors` **vazio**, `enforcement: active`, `conditions`, `name`, `target` e as quatro regras são **exactamente** os do espelho nos dois alvos; diverge **um** parâmetro, `rules.pull_request.require_extra_approval_for_unattributed_changes`, a `true` no espelho e no privado e a **`false`** no público. **O lado fraco está no repositório onde os PR são abertos**, e com `required_approving_review_count` a 0 nos dois (lacuna 16) é **hoje** o único parâmetro do bloco `pull_request` em que os dois alvos não dizem o mesmo — frase datada de propósito, porque deixa de valer no instante em que o fundador repuser o GitHub. **Ninguém encenou esta divergência**, e o crédito do achado **não é deste ticket**: a revisão adversarial do KAM-164 mediu-a a 2026-11-03 e registou-a na **dívida 171** de [`dividas-documentais.md`](dividas-documentais.md), que nomeava o KAM-137 como dono do espelho e da lista de alvos. O que este ticket fez foi confirmá-la por execução, pagar os três passos que a dívida pedia e riscá-la. Fechar a divergência é **acto do fundador** nos dois sentidos possíveis, e **não se baixa o espelho para calar o vermelho**. O `ruleset_id` do público passa a estar declarado em [`../ci/ruleset.yaml`](../ci/ruleset.yaml): sem ele a resolução é só pelo `name` e um `delete`+`create` ficava invisível. O [`README.md`](../.github/rulesets/README.md) do *ruleset* leva agora os **dois** `id`, e **três** testes exigem que concordem com os declarados: os comandos de exportação (`/rulesets/NNN`), a **tabela** de cabeçalho e as **ligações de reposição** (`/rules/NNN`). **Um custo nos testes, medido e não previsto:** as *fixtures* tinham o `id` do público escrito à mão (`99`), e declarar o verdadeiro punha `tudo_conforme()` a valer como **recriação** do *ruleset* — os `id` passam a ser **lidos da configuração** e não copiados. **E a revisão adversarial deste ticket reprovou a primeira versão dessa emenda, com três achados que valem mais do que o ticket:** (1) o teste novo que dizia «prender as duas superfícies» era **tautológico** — os dois lados eram `config.ler(ROOT)` —, e foi substituído pelos dois que prendem a tabela e as ligações, cada um provado por mutação; (2) uma **isenção dirigida** ao único parâmetro divergente, no `_parametros` do comparador, **passava as 130 provas**, porque a bateria que havia prova a *ausência* de parâmetros iterando sobre `PARAMETROS_DE_POLITICA` — oráculo importado do alvo; fecha-a uma lista **escrita à mão** dos oito parâmetros de `pull_request` com um valor divergente para cada, mais a asserção de que a lista cobre o espelho inteiro; (3) a nota de fecho da **lacuna 15**, cinco linhas acima da 29, continuava a dizer em presente que o público «não tem *ruleset* nenhum» — a quarta superfície da mesma afirmação, e a dívida 171 tinha sido riscada como paga sem ela. **133** testes, de 129. As caixas 3 e 7 dos critérios e as quatro linhas de DoD do bloco continuam **abertas, com o credor nomeado**: dependem de actos do fundador, e nenhuma se marca por este trabalho. | Equipa KAMBÁ |
 | 1.71 | Novembro 2026 | **KAM-069**: o *gate* 2 ganha **duas** verificações do *gate* de transferência do ADR-008, e **nenhuma é um *job* novo** — o inventário de clientes de saída, dentro do `structure.check` que o `lint-arch` já corria, e `make subprocessadores`, que recusa se a lista pública de subprocessadores ou o mapa de tratamentos divergirem de `../gov/subprocessadores.yaml`. **A leitura literal do critério 4 do ticket seria um portão que passa por vazio, e isso foi medido:** não há **nenhum** SDK de fornecedor no repositório, pelo que um *lint* que só recusasse esse *import* nascia verde e ficava verde — o que se entrega é um inventário fechado, nas duas direcções, e a que tem valor hoje é a que apanha a chamada **retirada** (sete entradas, **uma** a consultar o *gate*). O `esperados` continua em **11** e os `needs:` não mudam. O *gate* 8 ganha `db/tests/test_destinos_schema.py` (25 ensaios) na suite `tests` que já corria, e o `db/mutacoes.py` ganha **cinco** mutações da revisão `0036`. | Equipa KAMBÁ |
 | 1.72 | Novembro 2026 | **KAM-199: o *eval* da pesquisa entra no CI como aviso.** *Job* `gate-13-pesquisa` e alvo `make ci-13-pesquisa`: o `golden_search` contra a linha de base, com `needs` no *gate* 6 para falhar também com o isolamento, e o relatório arquivado. **Não bloqueia** (decisão do fundador de 2026-11-16, [ADR-L012](adr/ADR-L012-pesquisa-no-piloto.md)): `continue-on-error`, fora do `needs` do agregador, fora dos contextos exigidos e fora do alvo `ci:`. A promoção a exigido volta ao fundador. Os onze activos do `make ci` não mudam. | Equipa KAMBÁ |
+| 1.73 | Dezembro 2026 | **KAM-306: o tempo de cada suite de `tools/` fica medido no *runner*, e as que relêem o repositório passam a lê-lo uma vez.** Tabela das 38 suites no §3, *gate* 4, ordenada pelo `Ran N tests in Xs` de cada uma; a causa nomeada nas cinco mais lentas, com o caso que a mostra. Em seis suites a leitura ou o canário sobre a árvore real passa a correr uma vez por módulo ou por classe, com cópia por chamador e a CLI exercida por um espião que exige a raiz: **menos 573 a 696 s por passagem** nas seis tocadas, medido no mesmo *job* antes e depois, sem nenhum ensaio a menos. **O `canon_lint` e o `k3s_staging` não desceram**: o custo deles é o *lint* inteiro corrido por mutante, e tirá-lo é dentro dos *lints*. Catorze mutações à mão mortas pelos ensaios tocados; uma das nove do `db/mutacoes.py` sobre o `isolamento` sobrevive, e sobrevive igual com os ensaios da base. | Equipa KAMBÁ |
