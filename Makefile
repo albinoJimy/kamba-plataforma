@@ -65,19 +65,19 @@ SUITES_DE_TOOLS := $(sort $(patsubst $(ROOT)/tools/%/tests/,%,$(dir $(wildcard $
 JOBS_COBERTURA ?= $(shell nproc 2>/dev/null || echo 4)
 # As suites que correm **sozinhas**, depois das outras, e a razao e contencao e
 # nao estado partilhado: a `supply_chain` copia a arvore (`copytree`) e no
-# runner leva 531 s sozinha contra 784 a 1 372 s ao lado das outras — mais do
-# que tudo o resto junto, pelo que sobreposta alongava o passo em vez de o
-# encurtar (KAM-305; medicoes em `docs/ci.md` §3, gate 4).
+# runner leva 531 s sozinha contra 784 a 1 372 s ao lado das outras — metade
+# do tempo em serie de todas as suites, pelo que sobreposta alongava o passo
+# em vez de o encurtar (KAM-305; medicoes em `docs/ci.md` §3, gate 4).
 SUITES_SOZINHAS := supply_chain
 # Uma suite de `tools/`, para o `xargs -I{}` do `coverage-python`: o registo
 # em `ci/coverage/python-<suite>.log` so sobrevive se a suite falhar. Numa
 # linha so, porque uma continuacao dentro de aspas simples chega literal a shell.
-# O `GIT_OPTIONAL_LOCKS=0` isola a unica partilha de estado que a varredura das
-# suites encontrou (lista e razao em `docs/ci.md` §3, gate 4): o `git status`
-# do `reuse_metric` na raiz real pode tomar o `index.lock` para refrescar o
-# indice enquanto outra suite le o mesmo repositorio.
-# Imprime a duracao de cada suite: em paralelo, o relogio do passo e o da suite
-# mais lenta, e e por esse numero que se le o ganho (KAM-306).
+# O `GIT_OPTIONAL_LOCKS=0` e cautela, nao correccao: a varredura das suites
+# (`docs/ci.md` §3, gate 4) so achou um comando git na raiz real que pode tomar
+# o `index.lock` — o `git status` do `reuse_metric` —, e toma-o so de forma
+# oportunista; nenhum outro ensaio precisa do fecho, logo nao ha colisao medida.
+# Imprime a duracao de cada suite: e por elas que se le onde vai o relogio do
+# passo (KAM-306).
 COBRE_UMA_SUITE = bash -c 'cd tools && GIT_OPTIONAL_LOCKS=0 "$$0" -m coverage run --branch --parallel-mode --source=. --omit="*/tests/*" -m unittest discover -s "$$1/tests" -t . >"$$2/python-$$1.log" 2>&1 && rm -f "$$2/python-$$1.log"; r=$$?; echo "    $$1 $${SECONDS}s"; exit $$r' "$(ROOT)/$(VENV_PYTHON)" {} "$(ROOT)/ci/coverage"
 
 exige-suites:

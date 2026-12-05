@@ -779,6 +779,74 @@ nota:
 > incluída (262 testes, 2 × 1 422 s de relógio). O prazo de revisão está no
 > `Makefile`, no comentário `shortcut:` do alvo.
 
+#### As suites de `tools/` correm em paralelo (KAM-305)
+
+O passo «cobertura Python» era quase todo o *gate* 4: 43 dos 53 min do *job*
+na corrida `47509930120`. O `coverage-python` corria as suites de
+`$(SUITES_DE_TOOLS)` uma a uma, com `coverage run --append`. Agora corre-as
+em dois lotes:
+
+- **37 suites em paralelo**, `$(JOBS_COBERTURA)` de cada vez (por omissão o
+  `nproc`, que no *runner* dá 4), cada uma com `coverage run --parallel-mode`
+  no seu processo. A seguir, **a `supply_chain` corre sozinha**
+  (`SUITES_SOZINHAS`). O `coverage combine` junta os dados antes do
+  `coverage lcov`. A `libs/py-core` e o `services/agr` correm depois, como
+  antes (KAM-307).
+- **Fail-closed.** Antes de lançar, cada suite tem o registo
+  `ci/coverage/python-<suite>.log` escrito a dizer «nao correu», e só quem
+  passa o apaga. Falha toda a suite cujo registo ficou: vermelha, morta a meio
+  ou nunca lançada. Um `xargs` que saia com código diferente de zero sem suite
+  nomeada também falha o alvo. Cada suite imprime a sua duração.
+
+**O resultado não muda, medido sobre a mesma árvore:**
+
+- No *runner*, a `main` em `cf58669b` (corrida `47544496841`, em série) e o
+  PR #342 em paralelo (corrida `47548684622`, a mesma árvore mais o `.md` do
+  #341 e os dois ficheiros deste ticket) dão `critico` 28298/29842 e
+  `restante` 150588/161781 linhas.
+- Num contentor `python:3.12-slim` com a receita antiga e a nova sobre o mesmo
+  *commit*, o `python-tools.lcov` sai **igual byte a byte**, e os estratos do
+  `coverage_gate` também.
+
+**Porque é que a `supply_chain` corre sozinha.** Em paralelo, cada suite fica
+1,5 a 2,4 vezes mais lenta no *runner* (`canon_lint` 156 s → 263 a 575 s,
+`log_policy` 91 s → 177 a 344 s). Com as suites em paralelo, o relógio do passo
+mal mudava. A `supply_chain` é a que mais perde, porque copia a árvore
+(`copytree`): 531 s sozinha, 784 s quase sozinha no fim da ordem alfabética, e
+1 372 s quando arrancou ao lado das outras lentas. Uma tentativa de lançar as
+lentas primeiro mediu **pior** (22,9 min contra 17,8 min, corridas
+`47529838533` e `47527458584`) e foi desfeita.
+
+| Receita (só as suites de `tools/`) | Corridas | Duração |
+|---|---|---|
+| Em série, `JOBS_COBERTURA=1` no PR #342 | `47535570780` × 3 | 1 101 s, 2 124 s, 1 545 s |
+| Em paralelo, ordem alfabética | `47525232215`, `47527458584` × 2 | 1 072 s, 1 065 s, 1 066 s |
+| Em paralelo, `supply_chain` sozinha no fim | `47548684622` × 3 | 823 s, …, … |
+
+| Passo «cobertura Python» inteiro (com `libs/py-core` e `services/agr`), *gate* verde | Corridas | Duração | *Job* |
+|---|---|---|---|
+| Antes, em série | `47469970210`, `47509435497`, `47509930120`, `47509884202`, `47514547357`, `47515293124`, `47544496841` | 1 615 a 2 634 s, mediana 2 125 s | 2 061 a 3 249 s |
+| Depois | `47548684622` × 3 | 1 129 s, …, … | 1 552 s, …, … |
+
+**A variação entre *runners* chega ao dobro**: a mesma receita em série deu
+1 101 s e 2 124 s no mesmo *commit*, e a `supply_chain` sozinha deu 531 s,
+755 s e 1 082 s. Por isso as amostras leem-se em conjunto, e não aos pares.
+
+**Estado partilhado entre suites** (critério 4). Uma varredura das 38 suites
+procurou escrita fora de um temporário próprio, `git` de escrita na raiz real,
+portas fixas, contentores com nome e leitura de `ci/coverage/` ou de
+`.coverage*`. A verificação independente do PR confirmou o resultado. Ficou um
+caso só: o `git status --porcelain` de `tools/reuse_metric/fonte.py:116` na
+raiz real, que pode tomar o `index.lock` de forma oportunista. Nenhum outro
+ensaio precisa desse fecho, por isso não há colisão medida. Mesmo assim, o
+comando de cada suite leva `GIT_OPTIONAL_LOCKS=0`, por cautela. As escritas em
+`git` (`init`, `commit`, `clone`) são todas em repositórios de ensaio em
+temporários; as portas são todas 0; os contentores são falsos. A
+`supply_chain` corre à parte por **contenção**, e não por estado partilhado.
+
+**O que fica para o KAM-306:** o relógio do passo é agora o lote paralelo mais
+a `supply_chain`, e a `supply_chain` sozinha é mais de metade dele.
+
 #### Os dois lados passam a medir o mesmo universo (KAM-132)
 
 Vale dizê-lo antes da taxonomia, porque durante onze versões deste documento
@@ -3012,3 +3080,4 @@ sobrevivem ao PR.
 | 1.70 | Novembro 2026 | **KAM-137: a lacuna 29 muda de natureza, e o `id` do público fica escrito.** O *ruleset* do `albinoJimy/kamba-plataforma` **existe** desde 2026-10-18 (`id` **25359475**), criado pelo fundador — e a lacuna 29 continuava a dizer que o repositório «não tem *ruleset* nenhum». Era o espelho de um facto a envelhecer em silêncio, que é o modo de falha que este ticket existe para fechar, desta vez na prosa e não no `main.json`. **Medido a 2026-11-07 em duas superfícies que se cruzam** — `gh api` cru e o `make ruleset`: os **sete** contextos exigidos, `bypass_actors` **vazio**, `enforcement: active`, `conditions`, `name`, `target` e as quatro regras são **exactamente** os do espelho nos dois alvos; diverge **um** parâmetro, `rules.pull_request.require_extra_approval_for_unattributed_changes`, a `true` no espelho e no privado e a **`false`** no público. **O lado fraco está no repositório onde os PR são abertos**, e com `required_approving_review_count` a 0 nos dois (lacuna 16) é **hoje** o único parâmetro do bloco `pull_request` em que os dois alvos não dizem o mesmo — frase datada de propósito, porque deixa de valer no instante em que o fundador repuser o GitHub. **Ninguém encenou esta divergência**, e o crédito do achado **não é deste ticket**: a revisão adversarial do KAM-164 mediu-a a 2026-11-03 e registou-a na **dívida 171** de [`dividas-documentais.md`](dividas-documentais.md), que nomeava o KAM-137 como dono do espelho e da lista de alvos. O que este ticket fez foi confirmá-la por execução, pagar os três passos que a dívida pedia e riscá-la. Fechar a divergência é **acto do fundador** nos dois sentidos possíveis, e **não se baixa o espelho para calar o vermelho**. O `ruleset_id` do público passa a estar declarado em [`../ci/ruleset.yaml`](../ci/ruleset.yaml): sem ele a resolução é só pelo `name` e um `delete`+`create` ficava invisível. O [`README.md`](../.github/rulesets/README.md) do *ruleset* leva agora os **dois** `id`, e **três** testes exigem que concordem com os declarados: os comandos de exportação (`/rulesets/NNN`), a **tabela** de cabeçalho e as **ligações de reposição** (`/rules/NNN`). **Um custo nos testes, medido e não previsto:** as *fixtures* tinham o `id` do público escrito à mão (`99`), e declarar o verdadeiro punha `tudo_conforme()` a valer como **recriação** do *ruleset* — os `id` passam a ser **lidos da configuração** e não copiados. **E a revisão adversarial deste ticket reprovou a primeira versão dessa emenda, com três achados que valem mais do que o ticket:** (1) o teste novo que dizia «prender as duas superfícies» era **tautológico** — os dois lados eram `config.ler(ROOT)` —, e foi substituído pelos dois que prendem a tabela e as ligações, cada um provado por mutação; (2) uma **isenção dirigida** ao único parâmetro divergente, no `_parametros` do comparador, **passava as 130 provas**, porque a bateria que havia prova a *ausência* de parâmetros iterando sobre `PARAMETROS_DE_POLITICA` — oráculo importado do alvo; fecha-a uma lista **escrita à mão** dos oito parâmetros de `pull_request` com um valor divergente para cada, mais a asserção de que a lista cobre o espelho inteiro; (3) a nota de fecho da **lacuna 15**, cinco linhas acima da 29, continuava a dizer em presente que o público «não tem *ruleset* nenhum» — a quarta superfície da mesma afirmação, e a dívida 171 tinha sido riscada como paga sem ela. **133** testes, de 129. As caixas 3 e 7 dos critérios e as quatro linhas de DoD do bloco continuam **abertas, com o credor nomeado**: dependem de actos do fundador, e nenhuma se marca por este trabalho. | Equipa KAMBÁ |
 | 1.71 | Novembro 2026 | **KAM-069**: o *gate* 2 ganha **duas** verificações do *gate* de transferência do ADR-008, e **nenhuma é um *job* novo** — o inventário de clientes de saída, dentro do `structure.check` que o `lint-arch` já corria, e `make subprocessadores`, que recusa se a lista pública de subprocessadores ou o mapa de tratamentos divergirem de `../gov/subprocessadores.yaml`. **A leitura literal do critério 4 do ticket seria um portão que passa por vazio, e isso foi medido:** não há **nenhum** SDK de fornecedor no repositório, pelo que um *lint* que só recusasse esse *import* nascia verde e ficava verde — o que se entrega é um inventário fechado, nas duas direcções, e a que tem valor hoje é a que apanha a chamada **retirada** (sete entradas, **uma** a consultar o *gate*). O `esperados` continua em **11** e os `needs:` não mudam. O *gate* 8 ganha `db/tests/test_destinos_schema.py` (25 ensaios) na suite `tests` que já corria, e o `db/mutacoes.py` ganha **cinco** mutações da revisão `0036`. | Equipa KAMBÁ |
 | 1.72 | Novembro 2026 | **KAM-199: o *eval* da pesquisa entra no CI como aviso.** *Job* `gate-13-pesquisa` e alvo `make ci-13-pesquisa`: o `golden_search` contra a linha de base, com `needs` no *gate* 6 para falhar também com o isolamento, e o relatório arquivado. **Não bloqueia** (decisão do fundador de 2026-11-16, [ADR-L012](adr/ADR-L012-pesquisa-no-piloto.md)): `continue-on-error`, fora do `needs` do agregador, fora dos contextos exigidos e fora do alvo `ci:`. A promoção a exigido volta ao fundador. Os onze activos do `make ci` não mudam. | Equipa KAMBÁ |
+| 1.73 | Dezembro 2026 | **KAM-305: as suites de `tools/` do *gate* 4 correm em paralelo.** O `coverage-python` passa a dois lotes: 37 suites em paralelo, `$(JOBS_COBERTURA)` de cada vez, e depois a `supply_chain` sozinha. Cada suite corre com `coverage run --parallel-mode`, e o `coverage combine` vem antes do `lcov`. O registo de cada suite fica marcado antes de ela ser lançada, por isso uma suite que nunca corra fica vermelha. A cobertura é a mesma: estratos iguais no *runner* e LCOV igual byte a byte em contentor, sobre a mesma árvore. A `supply_chain` corre à parte por contenção, e não por estado partilhado: perde até 2,6 vezes ao lado das outras. Medido no §3. Sem *job* novo; o agregador e os limiares não mudam. | Equipa KAMBÁ |

@@ -30,6 +30,17 @@ def _e_comentario(linha: str) -> bool:
     return linha.lstrip("\t").lstrip("@").startswith("#")
 
 
+def _e_linha_de_shell(linha: str) -> bool:
+    """Linha de receita, ou definicao de variavel que leva um pedaco de receita.
+
+    O comando de cada suite do `coverage-python` vive numa variavel (KAM-305) e
+    nao comeca por tabulacao; sem isto os lints de escape deixavam de o ler.
+    """
+    return linha.startswith("\t") or any(
+        re.match(rf"^{nome}\s*[:?]?=", linha) for nome in VARIAVEIS_DE_RECEITA
+    )
+
+
 class TestReceitas(unittest.TestCase):
     def setUp(self) -> None:
         self.linhas = MAKEFILE.read_text(encoding="utf-8").split("\n")
@@ -51,7 +62,7 @@ class TestReceitas(unittest.TestCase):
         correram**: o alvo falhava antes, no `command -v`, e ninguem deu por isso.
         """
         for numero, linha in enumerate(self.linhas, start=1):
-            if not linha.startswith("\t") or _e_comentario(linha):
+            if not _e_linha_de_shell(linha) or _e_comentario(linha):
                 continue
             if not linha.rstrip().endswith("\\"):
                 continue
@@ -70,7 +81,7 @@ class TestReceitas(unittest.TestCase):
         """
         padrao = re.compile(r"(?<!\$)\$\{[A-Za-z_][A-Za-z0-9_]*\}")
         for numero, linha in enumerate(self.linhas, start=1):
-            if not linha.startswith("\t") or _e_comentario(linha):
+            if not _e_linha_de_shell(linha) or _e_comentario(linha):
                 continue
             achado = padrao.search(linha)
             if achado:
@@ -538,6 +549,47 @@ class TestCoberturaPythonEmParalelo(unittest.TestCase):
         self.assertGreater(veredicto, lanca, "o veredicto le-se depois do `xargs`")
         # So quem passa apaga o seu registo.
         self.assertRegex(self.receita, r"-t \. >\"\$\$2/python-\$\$1\.log\" 2>&1 && rm -f ")
+
+    def test_cada_invocacao_corre_a_suite_que_o_xargs_lhe_da(self) -> None:
+        """O `{}` do `xargs` e o `$1`, e o `$1` e a pasta do `discover`.
+
+        Um `-s` fixo corria a mesma suite em cada invocacao e apagava o registo
+        de outra: as vermelhas nunca corriam e o alvo dava verde.
+        """
+        definicao = _variavel(self.texto.splitlines(), "COBRE_UMA_SUITE")
+        self.assertIn('-m unittest discover -s "$$1/tests" -t .', definicao)
+        self.assertTrue(
+            definicao.endswith('"$(ROOT)/$(VENV_PYTHON)" {} "$(ROOT)/ci/coverage"'),
+            "os argumentos do `bash -c` sao $0 = python, $1 = suite, $2 = registos",
+        )
+
+    def test_a_marca_o_apagamento_e_o_veredicto_sao_o_mesmo_ficheiro(self) -> None:
+        """Tres sitios escrevem o caminho do registo, e tem de ser um so.
+
+        Marca noutro ficheiro, ou veredicto a ler outro, deixa o fail-closed
+        so a cargo do codigo do `xargs`; os dois juntos dao verde a uma
+        suite vermelha.
+        """
+        definicao = _variavel(self.texto.splitlines(), "COBRE_UMA_SUITE")
+        # $2 e "$(ROOT)/ci/coverage" e $1 e a suite: o mesmo que $$suite abaixo.
+        self.assertIn('>"$$2/python-$$1.log" 2>&1 && rm -f "$$2/python-$$1.log"', definicao)
+        self.assertIn(
+            'echo "nao correu: o xargs nao a lancou" >"$(ROOT)/ci/coverage/python-$$suite.log"',
+            self.receita,
+        )
+        self.assertIn('registo="$(ROOT)/ci/coverage/python-$$suite.log"', self.receita)
+        self.assertIn('falhou=" (xargs)"', self.receita)
+        self.assertIn("exit $$r'", definicao, "o `bash -c` sai com o codigo da suite")
+
+    def test_a_variavel_nao_tem_dolar_por_escapar(self) -> None:
+        """Na definicao, todo o `$` da shell vai dobrado; o resto e `$(...)` do make.
+
+        `${SECONDS}` ou `$r` sem dobrar sao expandidos pelo make e chegam
+        vazios — `exit $r` passava a `exit`, que sai com 0.
+        """
+        definicao = _variavel(self.texto.splitlines(), "COBRE_UMA_SUITE")
+        solto = re.search(r"\$(?!\()", definicao.replace("$$", ""))
+        self.assertIsNone(solto, f"`$` por escapar em COBRE_UMA_SUITE: {definicao!r}")
 
     def test_o_codigo_do_xargs_nao_se_perde(self) -> None:
         self.assertIn("|| estado=$$?", self.receita)
