@@ -338,6 +338,58 @@ def _casos_da_fila() -> tuple[Caso, ...]:
                 "      KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID: ${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?o cofre}",
             ),
         ),
+        # KAM-257: um caso por forma de perder o mTLS da 18333.
+        Caso(
+            "armazenamento-grpc-entrada-antiga",
+            frozenset({"armazenamento-grpc-sem-mtls"}),
+            "o `seaweedfs` de producao volta a entrada do KAM-249, sem o arranque do mTLS "
+            "(com o passo das identidades do KAM-252, para que so o mTLS falte)",
+            lambda c: c.trocar_no_servico(
+                lint.PROD, "seaweedfs",
+                r"^    entrypoint:\n(?:      .*\n|        .*\n)+",
+                '    entrypoint: ["/bin/sh", "/run/kamba/lancador.sh", '
+                '"/bin/sh", "/opt/kamba/identidades.sh", "/entrypoint.sh"]\n',
+            ),
+        ),
+        Caso(
+            "armazenamento-grpc-sem-variaveis",
+            frozenset({"armazenamento-grpc-sem-mtls"}),
+            "em *staging*, o arranque escreve o certificado mas nao o da ao `weed` "
+            "(sem o `for` das `WEED_GRPC_*`): arranca, e a 18333 em claro",
+            lambda c: c.trocar_no_servico(lint.STAGING, "seaweedfs", r"^        for c in .*\n", ""),
+        ),
+        Caso(
+            "armazenamento-grpc-aceita-qualquer-valor",
+            frozenset({"armazenamento-grpc-sem-mtls"}),
+            "o `grep` que recusa um valor que nao e certificado sai do arranque de producao",
+            lambda c: c.trocar_no_servico(
+                lint.PROD, "seaweedfs", r"^        grep -q -- '-----BEGIN CERTIFICATE-----'.*\n", "",
+            ),
+        ),
+        Caso(
+            "armazenamento-grpc-sem-certificado-do-cofre",
+            frozenset({"armazenamento-grpc-sem-certificado"}),
+            "o `seaweedfs` de producao perde o `KAMBA_SECRET_STORAGE_GRPC_TLS` do `x-segredos`",
+            lambda c: c.trocar_no_servico(
+                lint.PROD, "seaweedfs", r"^      KAMBA_SECRET_STORAGE_GRPC_TLS: \$\{.*\}\n", "",
+            ),
+        ),
+        Caso(
+            "armazenamento-grpc-certificado-no-environment",
+            frozenset({"armazenamento-grpc-sem-certificado"}),
+            "em producao, os segredos do `seaweedfs` voltam ao `environment:`: o certificado e a "
+            "chave ficavam no `docker inspect`",
+            lambda c: c.trocar_no_servico(lint.PROD, "seaweedfs", r"^    x-segredos:\n", "    environment:\n"),
+        ),
+        Caso(
+            "armazenamento-grpc-certificado-com-omissao",
+            frozenset({"armazenamento-grpc-sem-certificado"}),
+            "em *staging*, o certificado com um valor por omissao, que o arranque aceitava sem o cofre",
+            lambda c: c.trocar_no_servico(
+                lint.STAGING, "seaweedfs",
+                r"\$\{KAMBA_SECRET_STORAGE_GRPC_TLS:\?[^}]+\}", "${KAMBA_SECRET_STORAGE_GRPC_TLS:-}",
+            ),
+        ),
     )
 
 
@@ -1130,6 +1182,9 @@ MINIMO_POR_REGRA: dict[str, frozenset[str]] = {
     "r_armazenamento_com_credencial": frozenset(
         {"armazenamento-anonimo", "armazenamento-exposto", "armazenamento-sem-painel",
          "painel-com-par-de-administracao"}
+    ),
+    "r_grpc_do_armazenamento_com_mtls": frozenset(
+        {"armazenamento-grpc-sem-mtls", "armazenamento-grpc-sem-certificado"}
     ),
     "r_alvos_do_onboarding": frozenset({"onboarding-sem-alvo"}),
 }

@@ -115,6 +115,47 @@ def _b64() -> str:
     return base64.b64encode(secrets.token_bytes(32)).decode("ascii")
 
 
+#: KAM-257: o certificado do mTLS do gRPC do `seaweedfs`, auto-assinado: servidor, cliente e
+#: autoridade ao mesmo tempo, porque os componentes do `weed server` correm num processo so e
+#: nenhum outro servico fala gRPC com ele. Sem chave de autoridade a guardar. Os argumentos do
+#: `openssl req`: o `tools/k3s_staging` passa estes mesmos ao guiao que gera o de `staging` no no.
+OPENSSL_DO_GRPC = (
+    "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-days", "3650",
+    "-subj", "/CN=seaweedfs", "-addext", "subjectAltName=DNS:seaweedfs,DNS:localhost,IP:127.0.0.1",
+    "-addext", "extendedKeyUsage=serverAuth,clientAuth",
+)
+
+
+def _tls_gerado() -> str:
+    """O certificado e a chave em PEM, em base64 numa linha. Precisa do `openssl` no PATH."""
+    import shutil
+    import subprocess
+    import tempfile
+
+    openssl = shutil.which("openssl")
+    if openssl is None:
+        raise ConfiguracaoInvalida("o certificado do gRPC do armazenamento gera-se com o `openssl`, e nao ha")
+    with tempfile.TemporaryDirectory() as pasta:
+        chave, certificado = Path(pasta, "chave.pem"), Path(pasta, "certificado.pem")
+        subprocess.run(
+            [openssl, *OPENSSL_DO_GRPC, "-keyout", str(chave), "-out", str(certificado)],
+            check=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        pem = certificado.read_bytes() + chave.read_bytes()
+    return base64.b64encode(pem).decode("ascii")
+
+
+def _tls(valor: str) -> str | None:
+    # O que o `entrypoint` do `seaweedfs` confere antes de arrancar, e numa linha: o lancador
+    # do k3s le cada valor com um `read` so.
+    if _octetos_de_base64(valor) < 0:
+        return "nao e base64 numa linha"
+    texto = base64.b64decode(valor).decode("ascii", "replace")
+    if "-----BEGIN CERTIFICATE-----" not in texto or "PRIVATE KEY-----" not in texto:
+        return "nao e um certificado e uma chave em PEM"
+    return None
+
+
 Forma = tuple[Callable[[], str], Callable[[str], "str | None"]]
 
 VERSIONADA: Forma = (lambda: f"dev1:{_b64()}", _versionada)
@@ -123,6 +164,7 @@ SENHA: Forma = (lambda: secrets.token_urlsafe(24), _senha)
 OPACO: Forma = (lambda: secrets.token_urlsafe(32), _opaco)
 ENSAIO: Forma = (lambda: PREFIXO_DE_ENSAIO + secrets.token_hex(16), _ensaio)
 LONGA: Forma = (lambda: secrets.token_urlsafe(48), _longa)
+TLS: Forma = (_tls_gerado, _tls)
 
 #: As formas que nao sao a da senha de um papel (`_SENHA_DE_PAPEL`).
 FORMAS: dict[str, Forma] = {
@@ -147,6 +189,7 @@ FORMAS: dict[str, Forma] = {
     "KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY": OPACO,
     "KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID": OPACO,
     "KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY": OPACO,
+    "KAMBA_SECRET_STORAGE_GRPC_TLS": TLS,
     "KAMBA_SECRET_OFFBOARDING_CERTIFICATE_KEY": VERSIONADA,
     "KAMBA_SECRET_CHAVE_DA_LIGACAO_DE_DESCARGA": LONGA,
 }

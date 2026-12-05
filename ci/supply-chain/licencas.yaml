@@ -291,8 +291,8 @@ componentes:
     ligacoes:
       - "imagem:seaweedfs"
     nota: >-
-      A licenca passa. Se e SeaweedFS ou S3 gerido e a decisao D6, que esta
-      aberta e nao e de licenca.
+      A licenca passa. Se e SeaweedFS ou S3 gerido e a decisao D6, que fechou
+      por SeaweedFS a 2026-12-05 e nao foi de licenca.
 
   # ----------------------------------------------------------- KAM-272
   - componente: coredns

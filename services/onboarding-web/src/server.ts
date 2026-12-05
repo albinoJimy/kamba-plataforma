@@ -205,12 +205,11 @@ const VARIAVEL_DOS_PROXIES = "ONBOARDING_PROXIES_DE_CONFIANCA";
  *
  * **Não são o par do `StorageProvider`** (decisão do fundador de 2026-12-05,
  * opção A). O servidor só deixa esta identidade fazer `s3:PutObject` numa
- * chave com a forma `t/{tenant}/media_imagem/{aaaa}/{mm}/{uuid}`, um carácter
- * por posição: ler, listar e apagar, em
- * qualquer tenant e em qualquer classe, recusa-o o servidor, e não só a porta
- * (`docs/evidencia/KAM-252.md`). O isolamento por tenant **dentro** da classe
- * continua a ser o prefixo da porta (`ArmazenamentoPorTenant`); o resto que o
- * fundador aceitou está no registo interno (L-45), com o credor KAM-304.
+ * chave com a forma `t/{tenant}/media_imagem/{aaaa}/{mm}/{uuid}` (os segmentos
+ * e os comprimentos dela): ler, listar e apagar, em qualquer tenant e em
+ * qualquer classe, recusa-o o servidor, e não só a porta
+ * (`docs/evidencia/KAM-252.md`). O resto que o fundador aceitou está no registo
+ * interno (L-45), com o credor KAM-304.
  */
 const SEGREDOS_DO_STO = ["storage_painel_access_key_id", "storage_painel_secret_access_key"] as const;
 

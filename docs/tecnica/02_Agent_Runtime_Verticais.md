@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Técnica — Agent Runtime e Verticais |
-| Versão | 1.16 |
+| Versão | 1.17 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `00_Arquitectura_Solucao.md`, `evidencia/E4_Stack_Licencas.md`, `evidencia/E1_Meta_WhatsApp.md`, `../exploracao/11-arquitetura-detalhada-engenharia.md` §4, `../exploracao/12-diagramas-c4-fluxogramas.md` C4.1, `../exploracao/14-tese-minima-e-plano-de-validacao.md` §3A |
@@ -986,7 +986,7 @@ Regras: (1) **asserções determinísticas primeiro**, juiz LLM só para qualida
 | L11 | Persistência da agenda do vertical Serviços (lacuna do doc 00) | Decisão aberta | `03`; D3 |
 | L12 | Comportamento do COM (Medusa/Mercur) sob testes de isolamento: a ToolLayer assume adaptador com `merchant_id` | Condicionado ao spike | D3 |
 | L13 | Facilitador e semântica de `createCharge` por PME | Decisão aberta | D4; `04` |
-| L14 | Alojamento do Postgres/checkpoints/Chatwoot e do proxy LLM | Decisão aberta | D1; D6 para mídia |
+| L14 | Alojamento do Postgres/checkpoints/Chatwoot e do proxy LLM | Decisão aberta | D1 (a D6, para mídia, fechada a 2026-12-05 por SeaweedFS) |
 | L15 | Lei de IA (projecto) e obrigações de transparência | INDÍCIO (projecto) | E3 §3 |
 | L16 | Langfuse v4: 4 serviços de estado vs Cloud; conteúdo de traces | Decisão aberta | `09`, D1 |
 
@@ -1070,3 +1070,4 @@ Metering por módulo (KAM-124); budgets LiteLLM por tenant incluem o custo de im
 | 1.14 | Novembro 2026 | **KAM-122**: o §6.1 passo 4 ganha as quatro de escrita da arte e da entrega do módulo `social` na `DISPENSAS_DO_PASSO_4` (`generate_art`, `request_approval`, `reject_content`, `deliver_content`: só gravam no próprio tenant, e nada se publica nem se envia a terceiros); a `approve_content` fica fora e corre com o botão `confirm:{action_id}` da acção `aprovar_conteudo` (decisão D4 do fundador, 2026-11-21, opção A). O §21.3 dá ao `social` as cinco do KAM-122 com a classe e a confirmação de cada uma, e diz que a aprovação fica ligada ao `hash(legenda, arte, versao)` e que a `SocialPublisher` só tem a `ManualDelivery` | Equipa KAMBÁ |
 | 1.15 | Novembro 2026 | **KAM-244**: o §6.5 diz o que se passa dentro dos 25 s do `create_product_draft`: a visão e o *screening* sem a tomada da camada, o `Pedido.prazo` repartido pelas etapas lentas do pipeline do KAM-049, e a retoma de um *screening* que não decidiu pelo toque do dono. Dentro da decisão do fundador de 2026-11-21 (P3, opção A): uma chamada, o aviso antes, e nenhum turno sintético | Equipa KAMBÁ |
 | 1.16 | Dezembro 2026 | KAM-277: §6.2 — a tool `criar_pedido` deixa de chamar o `createCharge`: cria e reserva no COM, e o PAY pede a cobrança ao ler o `order.created`. Decisão do fundador de 2026-12-01, no bloco do KAM-277 (EPIC-05), 1A e 2A. | Equipa KAMBÁ |
+| 1.17 | Dezembro 2026 | KAM-257: L14 — a D6, que decidia a mídia, fechou por SeaweedFS no k3s dos servidores do fundador (decisão dele de 2026-12-05, `00_Arquitectura_Solucao.md` §13.3). A linha continua aberta pela D1. | Equipa KAMBÁ |

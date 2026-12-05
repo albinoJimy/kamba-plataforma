@@ -278,8 +278,8 @@ MARCADORES = {
     # apresenta. Mesma razao e mesmo sintoma.
     "KAMBA_SECRET_AGR_SCREENING_TOKEN": "marcador",
     # KAM-218: o processo das fases de dados do off-boarding exige a chave do
-    # certificado e o armazenamento (a D6 esta aberta, e o deploy diz onde ele
-    # e). Mesma razao e mesmo sintoma.
+    # certificado e o armazenamento (o deploy diz onde ele e). Mesma razao e
+    # mesmo sintoma.
     "KAMBA_SECRET_OFFBOARDING_CERTIFICATE_KEY": "marcador",
     "KAMBA_SECRET_DB_IDENTITY_PASSWORD": "marcador",
     # E o `onboarding-lote` passa a exigir a KEK dos tokens de cliente (a fase
@@ -291,6 +291,9 @@ MARCADORES = {
     # razao e mesmo sintoma.
     "KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID": "marcador",
     "KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY": "marcador",
+    # KAM-257: o `seaweedfs` exige o certificado do mTLS do gRPC. Este ensaio
+    # nao o levanta (perfil `sto-proprio`); o marcador so deixa o `config` ler.
+    "KAMBA_SECRET_STORAGE_GRPC_TLS": "marcador",
     # KAM-246 (Q3 = A): o AGR exige a chave da ligacao de descarga em `prod`.
     # Mesma razao e mesmo sintoma.
     "KAMBA_SECRET_CHAVE_DA_LIGACAO_DE_DESCARGA": "marcador",

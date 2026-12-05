@@ -21,10 +21,11 @@
 # * `painel_foto` — o par do painel (`storage_painel_access_key_id`), so com
 #   `s3:PutObject` em `arn:aws:s3:::<bucket>/t/<36>/media_imagem/<4>/<2>/<36>`,
 #   a forma da chave canonica (`t/{tenant}/{classe}/{aaaa}/{mm}/{uuid}`), com
-#   um `?` por caracter e sem `*`. O `*` atravessava a `/`: com ele no tenant, a
-#   identidade escrevia em `t/<tenant>/media_audio/media_imagem/...`, e no fim
-#   escrevia chaves de qualquer comprimento, `t/<tenant>/media_imagem/` incluida
-#   (medido). A forma
+#   um `?` por caracter e sem `*`; e uma recusa (`Deny`) de qualquer chave com
+#   mais de cinco `/`, as da chave canonica. O `?` tambem casa a `/`: sem a
+#   recusa, a chave podia ter outros segmentos com o mesmo comprimento (medido).
+#   Com as duas, a chave tem os segmentos e os comprimentos da canonica; os
+#   caracteres, a politica nao os ve (KAM-304). A forma
 #   `actions: ["Write:..."]` nao serve: o `Write` da 4.48 inclui o `DELETE`, e
 #   a identidade apagava a foto de outro tenant (medido,
 #   `docs/evidencia/KAM-252.md`).
@@ -81,8 +82,8 @@ esac
 
 mkdir -p "$PASTA"
 # A politica vai como texto JSON dentro do JSON: as aspas dela escapam-se.
-printf '{"identities":[{"name":"kamba_sto","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","List","Tagging","Write"]},{"name":"painel_foto","credentials":[{"accessKey":"%s","secretKey":"%s"}],"policy_names":["painel_foto"]}],"policies":[{"name":"painel_foto","content":"{\\"Version\\":\\"2012-10-17\\",\\"Statement\\":[{\\"Effect\\":\\"Allow\\",\\"Action\\":[\\"s3:PutObject\\"],\\"Resource\\":[\\"arn:aws:s3:::%s/t/%s/media_imagem/%s/%s/%s\\"]}]}"}]}\n' \
-  "$ADMIN_CHAVE" "$ADMIN_SEGREDO" "$PAINEL_CHAVE" "$PAINEL_SEGREDO" "$BUCKET" "$UUID" "$ANO" "$MES" "$UUID" > "$FICHEIRO"
+printf '{"identities":[{"name":"kamba_sto","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","List","Tagging","Write"]},{"name":"painel_foto","credentials":[{"accessKey":"%s","secretKey":"%s"}],"policy_names":["painel_foto"]}],"policies":[{"name":"painel_foto","content":"{\\"Version\\":\\"2012-10-17\\",\\"Statement\\":[{\\"Effect\\":\\"Allow\\",\\"Action\\":[\\"s3:PutObject\\"],\\"Resource\\":[\\"arn:aws:s3:::%s/t/%s/media_imagem/%s/%s/%s\\"]},{\\"Effect\\":\\"Deny\\",\\"Action\\":[\\"s3:PutObject\\"],\\"Resource\\":[\\"arn:aws:s3:::%s/*/*/*/*/*/*/*\\"]}]}"}]}\n' \
+  "$ADMIN_CHAVE" "$ADMIN_SEGREDO" "$PAINEL_CHAVE" "$PAINEL_SEGREDO" "$BUCKET" "$UUID" "$ANO" "$MES" "$UUID" "$BUCKET" > "$FICHEIRO"
 unset ADMIN_CHAVE ADMIN_SEGREDO PAINEL_CHAVE PAINEL_SEGREDO
 # A 4.48 ignora o par do ambiente quando ha ficheiro; tira-se para nenhum filho
 # o herdar.

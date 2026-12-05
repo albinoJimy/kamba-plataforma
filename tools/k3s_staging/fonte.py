@@ -166,7 +166,8 @@ def entradas_de_prod(raiz: Path) -> dict[str, tuple[str, ...]]:
     leitor = Leitor(raiz, PROD)
     resultado = {}
     for nome, (_, chaves) in leitor.compose.servicos.items():
-        entrada = tuple(leitor.lista(chaves, "entrypoint"))
+        # O `$$` e o `$` escapado da interpolacao do compose: o manifesto leva o `$` (KAM-257).
+        entrada = tuple(x.replace("$$", "$") for x in leitor.lista(chaves, "entrypoint"))
         if entrada:
             if entrada[:2] != LANCADOR:
                 raise FormaDesconhecida(f"{PROD}: `{nome}` com uma entrada que nao e o lancador")
@@ -218,6 +219,12 @@ def _servico(leitor: Leitor, raiz: Path, nome: str, chaves: dict, de_prod: dict)
             if dockerfile is None:
                 raise FormaDesconhecida(f"`{nome}`: sem comando e sem Dockerfile")
             comando = cmd_do_dockerfile(raiz, dockerfile)
+    propria = tuple(x.replace("$$", "$") for x in leitor.lista(chaves, "entrypoint"))
+    if propria and (not do_deploy or propria != entrada[len(LANCADOR):]):
+        # KAM-257: o `seaweedfs` de `staging` tem a entrada de `prod` sem o lancador, porque o
+        # compose de `staging` da os segredos pelo `environment`. O manifesto usa a de `prod`;
+        # uma de `staging` diferente era um arranque que o k3s nao corria.
+        raise FormaDesconhecida(f"`{nome}`: a `entrypoint` de staging nao e a de prod sem o lancador")
 
     saude = leitor.mapa(chaves, "healthcheck")
     teste = leitor.lista(saude, "test")

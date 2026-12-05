@@ -5588,21 +5588,21 @@ Regras: o onboarding-web não ganha kamba_batch (D2-A do KAM-236); a rota intern
 
 ### Contexto
 
-Aberto pela coordenação no PR do KAM-252, por decisão do fundador de 2026-12-05, a partir de um achado da revisão adversarial desse ticket; o detalhe está na L-45 do registo interno. A purga dos objectos do tenant no STO (`sto`, em `purga.py`) e a exportação (`exportar`, em `exportacao.py`) listam o prefixo `t/{tenant_id}/` e passam cada objecto pela guarda da porta, que exige a forma canónica `t/{tenant_id}/{classe}/{aaaa}/{mm}/{uuid}` (`partes_da_chave`). Um objecto no prefixo do tenant com outra forma faz a unidade do STO ficar `falhou` na purga, e a fase não conclui; na exportação, faz o pacote falhar. O KAM-248 é o ticket do resto da purga; este é só o desta forma.
+Aberto pela coordenação no PR do KAM-252, por decisão do fundador de 2026-12-05, a partir de um achado da revisão adversarial desse ticket; o detalhe está na L-45 do registo interno. A purga dos objectos do tenant no STO (`sto`, em `purga.py`) e a exportação (`exportar`, em `exportacao.py`) listam o prefixo `t/{tenant_id}/` e passam cada objecto pela guarda da porta, que exige a forma canónica `t/{tenant_id}/{classe}/{aaaa}/{mm}/{uuid}` (`partes_da_chave`). Um objecto no prefixo do tenant com outra forma faz a unidade do STO ficar `falhou` na purga, e a fase não conclui; na exportação, quando os objectos se lêem (abaixo do `TECTO_DOS_BYTES` e fora da classe da própria exportação), faz o pacote falhar. O KAM-248 é o ticket do resto da purga; este é só o desta forma.
 
 ### Objectivo
 
-Um objecto no prefixo do tenant com uma chave fora da forma canónica não pára a purga nem a exportação do off-boarding: a purga apaga-o, a exportação regista-o, e os dois deixam-no escrito.
+Um objecto no prefixo do tenant com uma chave fora da forma canónica não pára a purga nem a exportação do off-boarding: a purga apaga-o, a exportação regista-o no manifesto, e quantos houve fica escrito nos registos das duas fases.
 
 ### Critérios de Aceitação
 
-- [ ] A purga apaga, dentro do prefixo do tenant e só dele, também os objectos cuja chave não tem a forma canónica, e o `purge_log` conta-os à parte; a unidade do STO fica `ok` quando o prefixo fica vazio.
+- [ ] A purga apaga, dentro do prefixo do tenant e só dele, também os objectos cuja chave não tem a forma canónica, e quantos foram fica escrito à parte dos canónicos; a unidade do STO fica `ok` quando o prefixo fica vazio.
 - [ ] A exportação não falha por uma chave fora da forma canónica: o objecto entra no manifesto como indisponível, com a razão, ou no pacote, e o resto do pacote sai.
 - [ ] Nenhum dos dois caminhos sai do prefixo `t/{tenant_id}/` do tenant que sai, e a guarda da porta continua a recusar estas chaves a todos os outros chamadores.
 
 ### Detalhes Técnicos
 
-- **Sem esquema novo** previsto; o motivo novo do `purge_log`, se o houver, é uma emenda do dicionário.
+- **O `purge_log` não os conta por motivo.** O `motivo` é uma lista fechada no `CHECK` da `0042` (`purge_log_motivo_ck`), e uma linha `ok` não tem motivo (`purge_log_motivo_par_ck`). Contá-los à parte é uma unidade própria da purga (outra `tabela` no `purge_log`) ou outro lugar que o executor proponha; um motivo novo pede uma migração e uma emenda do dicionário.
 - A guarda (`chave_do_ctx`) não se alarga: o caminho do off-boarding é o único que trata estas chaves, e só no prefixo do tenant.
 
 ### Testes Requeridos

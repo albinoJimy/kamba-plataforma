@@ -17,8 +17,8 @@
  * o qual tudo o resto passava contra um servidor que recusasse tudo); e a
  * leitura, o `HEAD`, a URL assinada, a listagem, o apagamento (simples e em
  * lote), a cópia e a escrita fora da classe, de outro tenant ou do próprio,
- * recusados pelo servidor, com os objectos intactos. E o resto aceite pelo
- * fundador (L-45 do registo interno; credor KAM-304), medido.
+ * recusados pelo servidor, com os objectos intactos. O resto aceite pelo
+ * fundador está no registo interno (L-45; credor KAM-304), e não aqui.
  */
 
 import assert from "node:assert/strict";
@@ -226,11 +226,15 @@ test("KAM-252 — a credencial do painel no servidor", async (t) => {
 
   await t.test("escrever fora da forma da chave da media_imagem: recusado, e nada fica escrito", async () => {
     const canonica = novaChave(A, "media_imagem");
+    // 36 caracteres, como um tenant, com a classe `media_audio` dentro.
+    const segmentoComBarras = "abc/media_audio/2026/12/".padEnd(36, "x");
+    const outro = randomUUID();
+    const uuidComBarra = `${outro.slice(0, 8)}/${outro.slice(9)}`;
     const fora = [
       novaChave(A, "media_audio"),
       novaChave(A, "arte"),
       novaChave(A, "dsar"),
-      // O curinga `*` atravessava a barra: a classe tem de ser o segundo segmento.
+      // O curinga `*` atravessava a barra.
       `t/${A.tenantId}/media_audio/media_imagem/2026/12/${randomUUID()}`,
       `fora/${A.tenantId}/media_imagem/2026/12/${randomUUID()}`,
       // Sem `*` no fim, so a forma canonica: nem «pastas», nem chaves mais compridas.
@@ -238,6 +242,12 @@ test("KAM-252 — a credencial do painel no servidor", async (t) => {
       `t/${A.tenantId}/media_imagem/2026/12/`,
       `${canonica}x`,
       `${canonica}/x`,
+      // O `?` tambem casa a barra: com o mesmo comprimento, outros segmentos.
+      // Recusa-os o `Deny` de mais de cinco barras (segunda revisao adversarial).
+      `t/${segmentoComBarras}/media_imagem/2026/12/${randomUUID()}`,
+      `t/${A.tenantId.slice(0, 17)}/${A.tenantId.slice(18)}/media_imagem/2026/12/${randomUUID()}`,
+      `t/${A.tenantId}/media_imagem/20/6/12/${randomUUID()}`,
+      `t/${A.tenantId}/media_imagem/2026/12/${uuidComBarra}`,
     ];
     for (const chave of fora) {
       await recusado(painel.put(chave, fluxo(bytes("intruso")), META), `PUT ${chave}`);
@@ -252,14 +262,5 @@ test("KAM-252 — a credencial do painel no servidor", async (t) => {
     });
     assert.equal(resposta.estado, 403);
     await ausente(destino);
-  });
-
-  await t.test("o resto aceite pelo fundador (L-45), medido", async () => {
-    // Não é uma recusa: é a medida do que fica. Se um dia o servidor o recusar,
-    // este ensaio avermelha e a decisão do fundador no bloco do KAM-252 tem de
-    // ser revista.
-    await painel.put(objectos.fotoDeB, fluxo(bytes("sobrescrita")), META);
-    const corpo = await ler(await administrador.get(objectos.fotoDeB));
-    assert.equal(corpo.toString("utf8"), "sobrescrita");
   });
 });
