@@ -29,6 +29,7 @@ import { AMBIENTES, type Ambiente, isAmbiente } from "../secrets/port.ts";
 import { ArmazenamentoPorTenant } from "./guarda.ts";
 import type { StorageProvider } from "./port.ts";
 import { MotorS3, type Transporte } from "./s3.ts";
+import type { Credenciais } from "./sigv4.ts";
 
 /** Subconjunto de `process.env` de que este módulo depende. */
 export type ProcessEnv = Record<string, string | undefined>;
@@ -233,10 +234,17 @@ export interface CofreLeitor {
  * aqui: a cache, a janela de indisponibilidade e a rotação são do `Secrets` do
  * KAM-010, e duplicá-las aqui criava um segundo sítio onde uma chave revogada
  * continuava viva.
+ *
+ * **`credenciais`** troca o par com que se assina (KAM-252). Por omissão é o
+ * par do `StorageProvider`, que lê e escreve todos os tenants; o painel passa o
+ * dele, que o servidor só deixa escrever na `media_imagem`. A troca é uma
+ * função e não dois nomes de referência: o inventário (gate 9) lê os pedidos
+ * de segredo pelo literal, e quem troca escreve os seus.
  */
 export function criarStorageS3(o: {
   readonly config: StorageConfig;
   readonly secrets: CofreLeitor;
+  readonly credenciais?: () => Promise<Credenciais>;
   readonly transporte?: Transporte;
   readonly agora?: () => Date;
   readonly tamanhoDaParte?: number;
@@ -251,6 +259,9 @@ export function criarStorageS3(o: {
         accessKeyId: await secrets.get("storage_access_key_id"),
         secretAccessKey: await secrets.get("storage_secret_access_key"),
       }),
+      // Depois da omissão, para a substituir: as quatro linhas de cima ficam
+      // como a mutação do `infra/storage/mutacoes.py` as fixa.
+      ...(o.credenciais === undefined ? {} : { credenciais: o.credenciais }),
       ...(o.transporte === undefined ? {} : { transporte: o.transporte }),
       ...(o.agora === undefined ? {} : { agora: o.agora }),
       ...(o.tamanhoDaParte === undefined ? {} : { tamanhoDaParte: o.tamanhoDaParte }),
