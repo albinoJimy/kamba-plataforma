@@ -126,9 +126,11 @@ services:
       - NET_BIND_SERVICE
     ports:
       - "443:8443"
+    # KAM-255: a `sto`, so para ler um objecto por URL assinado, como em `prod`.
     networks:
       - edge
       - app
+      - sto
     mem_limit: 512m
     cpus: 0.5
     healthcheck:
@@ -1467,8 +1469,10 @@ services:
     volumes:
       - seaweedfs-data:/data
       - ./seaweedfs/identidades.sh:/opt/kamba/identidades.sh:ro
+    # KAM-255: e a `sto`, como em `prod`.
     networks:
       - data
+      - sto
     mem_limit: 1024m
     cpus: 1.0
     healthcheck:
@@ -1669,6 +1673,10 @@ networks:
     driver: bridge
     internal: true
   ops:
+    driver: bridge
+    internal: true
+  # KAM-255: so o `proxy-tls` e o `seaweedfs`, como em `prod`.
+  sto:
     driver: bridge
     internal: true
 

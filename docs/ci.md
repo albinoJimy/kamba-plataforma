@@ -821,16 +821,18 @@ lentas primeiro mediu **pior** (22,9 min contra 17,8 min, corridas
 |---|---|---|
 | Em série, `JOBS_COBERTURA=1` no PR #342 | `47535570780` × 3 | 1 101 s, 2 124 s, 1 545 s |
 | Em paralelo, ordem alfabética | `47525232215`, `47527458584` × 2 | 1 072 s, 1 065 s, 1 066 s |
-| Em paralelo, `supply_chain` sozinha no fim | `47548684622` × 3 | 823 s, …, … |
+| Em paralelo, `supply_chain` sozinha no fim | `47548684622` × 2, `47556927819` | 823 s, 1 581 s, 924 s |
 
 | Passo «cobertura Python» inteiro (com `libs/py-core` e `services/agr`), *gate* verde | Corridas | Duração | *Job* |
 |---|---|---|---|
 | Antes, em série | `47469970210`, `47509435497`, `47509930120`, `47509884202`, `47514547357`, `47515293124`, `47544496841` | 1 615 a 2 634 s, mediana 2 125 s | 2 061 a 3 249 s |
-| Depois | `47548684622` × 3 | 1 129 s, …, … | 1 552 s, …, … |
+| Depois | `47548684622` × 2, `47556927819` | 1 129 s, 2 058 s, 1 238 s, mediana 1 238 s | 1 552 s, 2 688 s, 1 673 s |
+
+Pelas medianas, o passo desce de 2 125 s para 1 238 s (−42%) e o *job* de 2 653 s para 1 673 s, ou seja, de 44 para 28 min. Só as suites de `tools/`, no próprio PR, descem de 1 545 s em série para 924 s.
 
 **A variação entre *runners* chega ao dobro**: a mesma receita em série deu
 1 101 s e 2 124 s no mesmo *commit*, e a `supply_chain` sozinha deu 531 s,
-755 s e 1 082 s. Por isso as amostras leem-se em conjunto, e não aos pares.
+755 s, 1 082 s e 1 072 s (este no *runner* lento da 2.ª amostra «depois»). Por isso as amostras leem-se em conjunto, e não aos pares.
 
 **Estado partilhado entre suites** (critério 4). Uma varredura das 38 suites
 procurou escrita fora de um temporário próprio, `git` de escrita na raiz real,

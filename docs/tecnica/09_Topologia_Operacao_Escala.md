@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Técnica — Topologia, Operação e Escala |
-| Versão | 1.9 |
+| Versão | 1.10 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `00_Arquitectura_Solucao.md`, `../exploracao/11-arquitetura-detalhada-engenharia.md` §1, §10, §11, `../exploracao/08-arquitetura-tecnica-v2.md` §7–§8 |
@@ -124,7 +124,7 @@ flowchart TD
 ### 3.2 Regras de topologia
 
 1. Todo o tráfego externo entra pelo GWY; Meta, facilitador e Chatwoot nunca falam com outros serviços (doc 11).
-2. Redes Docker separadas (`edge`, `app`, `data`, `ops`); `data` sem rota de saída; `app` só sai pelo proxy de saída com allowlist (`graph.facebook.com`, FQDN do facilitador, FQDN dos provedores LLM/STT/factura).
+2. Redes Docker separadas (`edge`, `app`, `data`, `ops`, e `sto`, só da borda e do armazenamento de objectos, para a leitura por URL assinado: KAM-255, decisão do fundador de 2026-12-05); `data` sem rota de saída; `app` só sai pelo proxy de saída com allowlist (`graph.facebook.com`, FQDN do facilitador, FQDN dos provedores LLM/STT/factura).
 3. Contentores com sistema de ficheiros só de leitura, utilizador não-root, limites de CPU/memória por serviço (para que um serviço não derrube os outros).
 4. Orquestração do Piloto: **Docker Compose** + `systemd` + Caddy/Traefik; **k3s/Nomad só em Clusters** (proposta). *Rolling* = 2 réplicas de GWY e de *workers* com *health checks* (§7).
 5. Admin (Medusa, Grafana, n8n, Typebot) só por VPN WireGuard; sem portas públicas além de 443.
@@ -626,3 +626,4 @@ Isto soma-se ao custo técnico do doc 09 §9; com 10 PMEs são ~13 a ~45 USD/mê
 | 1.7 | Dezembro 2026 | **KAM-278**: o §3.1 ganha a linha do `pay`, só em `staging` (ADR-L013, linha (m)), por decisão do fundador de 2026-12-02 (opção A, pela coordenação). Não entra no *compose* de `prod`. | Equipa KAMBÁ |
 | 1.8 | Dezembro 2026 | **KAM-288**: a linha do `pay` no §3.1 diz o papel de base com que corre (o `kamba_pay_encomendas`, revisão `0097`, decisão 1A do fundador de 2026-12-03) em vez de o anunciar para antes de `prod`. O serviço continua fora do *compose* de `prod`. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.9 | Dezembro 2026 | KAM-257: §2, a linha do ADR-014 e a do `minio` — a D6 fechou por SeaweedFS no k3s dos servidores do fundador (decisão dele de 2026-12-05, `00_Arquitectura_Solucao.md` §13.3); deixam de dizer «ou S3 gerido». | Equipa KAMBÁ |
+| 1.10 | Dezembro 2026 | **KAM-255**, por decisão do fundador de 2026-12-05 (opção A, respondida no chat da coordenação; B, a borda em `data`, e C, um contentor intermédio, recusadas), que muda o critério do *gate* de redes: a regra 2 do §3.2 ganha a quinta rede, `sto`, interna e só com o `proxy-tls` e o `seaweedfs`: a borda lê por ela um objecto da classe `arte` por URL assinado, sem entrar em `data`. A `compose_prod lint` recusa um terceiro membro. | Equipa KAMBÁ |

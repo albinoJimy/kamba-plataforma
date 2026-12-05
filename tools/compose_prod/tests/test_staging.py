@@ -168,7 +168,8 @@ class TestBorda(unittest.TestCase):
 
     def test_cada_servico_da_pilha_tem_rota_ou_razao(self):
         alvos = {s for _, _, s in borda.regras(BORDA)}
-        self.assertEqual(alvos, {"gwy", "onboarding-web", "chatwoot", "pay"})
+        # O `seaweedfs` so para ler um objecto por URL assinado (KAM-255, `borda.STO`).
+        self.assertEqual(alvos, {"gwy", "onboarding-web", "chatwoot", "pay", "seaweedfs"})
         self.assertEqual(set(_servicos()[1]) - alvos, set(borda.SERVICOS_FORA_DA_BORDA))
 
     def test_o_guia_so_esta_fora_enquanto_staging_nao_o_montar(self):
