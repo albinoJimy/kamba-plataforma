@@ -766,7 +766,7 @@ Legenda: **R** executa, **A** responde, **C** consultado, **I** informado.
 | Facilitador e onboarding bancário por PME | em aberto | **D4**; E2 §1.7 |
 | Comissões de agentes/revendedores como *payout* | INDÍCIO / em aberto | **D8**; E2 Q21 |
 | Parceiro de factura AGT para o selo/“pronto para factura” | em aberto | **D7** |
-| STO para documentos de KYC | em aberto | **D6** |
+| STO para documentos de KYC | SeaweedFS | **D6**, fechada a 2026-12-05 por SeaweedFS |
 | Fluxo B / PME light / assistente de consumo | Diferido | **D2** |
 | Prazo de retenção fiscal (CGT) | NÃO VERIFICADO | E3 §6 |
 | Cláusula exacta dos Termos Meta sobre treino/ML | NÃO VERIFICADO (leitura automática) | E1 Q7 |
@@ -842,3 +842,4 @@ Legenda: **R** executa, **A** responde, **C** consultado, **I** informado.
 | 1.10 | Novembro 2026 | KAM-089: o §17 ganha a linha da fila de revisão por excepção, que a DoD do bloco pede — T2/Ops executa os casos `es_falhado` e `saga`, T&S executa os outros e responde pela fila, Produto é consultado nos limiares e Segurança no acesso e na auditoria. O *runbook* do revisor vive em `../revisao.md`. Nenhuma outra linha muda. | Equipa KAMBÁ |
 | 1.11 | Novembro 2026 | KAM-097: o §8.3 escreve a limitação da auto-compra que o ensaio adversarial (b) do bloco manda documentar — a segunda SIM desconhecida não é detectável, e a defesa é a do KAM-096 —, e o credor da correlação entre tenants por comprador. Sem alteração da escada nem da tabela de ameaças. | Equipa KAMBÁ |
 | 1.12 | Novembro 2026 | KAM-094: o passo 9 do §4.1 passa a dizer quem manda a mensagem de teste — o dono, de outro telefone — porque a KAMBÁ não tem número operacional (D10); um número da plataforma fica desligado até o D10 o permitir. A falha que vai à fila passa a ser a terceira seguida. O passo 10 diz quando sai cada evento: o `tenant.provisioned` no fim do ES (KAM-092) e o `tenant.activated` com os seis gates verdes. | Equipa KAMBÁ |
+| 1.13 | Dezembro 2026 | KAM-257: o STO para documentos de KYC deixa de estar em aberto: a D6 fechou por SeaweedFS no k3s dos servidores do fundador (decisão dele de 2026-12-05, `00_Arquitectura_Solucao.md` §13.3). | Equipa KAMBÁ |

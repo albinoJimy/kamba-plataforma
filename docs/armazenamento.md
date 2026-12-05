@@ -4,7 +4,7 @@
 |---|---|
 | Ticket | KAM-011 — StorageProvider S3-compatível (SeaweedFS ou gerido) |
 | Decisões | ADR-014 (armazenamento atrás de `StorageProvider`; MinIO excluído), ADR-008 (dados pessoais e Angola), ADR-015 (isolamento de tenant) |
-| Decisão aberta | **D6 — SeaweedFS auto-alojado ou S3 gerido. Não está tomada, e este módulo não a toma** |
+| Decisão | **D6 — SeaweedFS auto-alojado ou S3 gerido. Fechou por SeaweedFS**, no k3s dos servidores do fundador (decisão dele de 2026-12-05, [`tecnica/00_Arquitectura_Solucao.md`](tecnica/00_Arquitectura_Solucao.md) §13.3). Este módulo não a tomou e o código continua sem escolher: fala S3 assinado com qualquer dos dois |
 | Desenho | [`tecnica/08_Seguranca_Conformidade.md`](tecnica/08_Seguranca_Conformidade.md) §3.1, §3.7, §3.8, §7.5 |
 | Código | [`packages/core-ts/src/storage/`](../packages/core-ts/src/storage/) e [`libs/py-core/src/kamba_core/storage/`](../libs/py-core/src/kamba_core/storage/) |
 | Evidência | [`evidencia/KAM-011-seaweedfs.md`](evidencia/KAM-011-seaweedfs.md) |
@@ -269,10 +269,11 @@ python infra/storage/mutacoes.py                # todas, em cópia fora do repos
 
 ## 8. O que este módulo deixa em aberto
 
-1. **A D6.** O código não escolhe. O que a escolha precisa de saber e ainda não
-   se sabe está em [`evidencia/KAM-011-seaweedfs.md`](evidencia/KAM-011-seaweedfs.md) §6.
-2. **O ADR da D6**, que o critério de aceitação 6 pede: não existe, porque a
-   decisão não existe.
+1. **A D6.** O código não escolhe. A decisão fechou por SeaweedFS a
+   2026-12-05 (cabeçalho); o que ela ainda não sabia do SeaweedFS está em
+   [`evidencia/KAM-011-seaweedfs.md`](evidencia/KAM-011-seaweedfs.md) §6.
+2. **O ADR da D6**, que o critério de aceitação 6 pede: continua por escrever.
+   A decisão existe desde 2026-12-05 e está no §13.3 da arquitectura, sem ADR.
 3. **A forma da chave no KAM-020**, que escreve um segmento `media/` que esta
    forma não tem (dicionário §3.11).
 4. **O registo do X-08 na suite do KAM-066**, que existe desde esse ticket:
@@ -300,3 +301,4 @@ python infra/storage/mutacoes.py                # todas, em cópia fora do repos
 | 1.1 | Outubro 2026 | Depois da revisão adversarial ([`ANALISE-09`](analises/ANALISE-09-KAM-011-storage-provider.md)): ambiente fora do domínio recusado (§5); o que o país e a `apd_ref` **não** garantem (§5); memória do envio em partes dita como foi medida (§6). | Equipa KAMBÁ |
 | 1.2 | Novembro 2026 | **KAM-069**: as duas frases que diziam que o *gate* de transferência «ainda não existe» passam a dizer o que existe e o que falta. A tabela `platform.tenant_destinations` e a porta que a lê existem (revisão `0036`), e **não** estão ligadas a este módulo: o `storage/s3.ts` consta do inventário de clientes de saída do `../tools/lint_arch/destinos.py` como **não** consultando o *gate*, com credor KAM-011, e o que barra `prod` aqui continua a ser o `DestinoSemApdRefError`. Sem alteração ao comportamento. |
 | 1.3 | Novembro 2026 | **KAM-246**: a variável `KAMBA_STORAGE_ENDPOINT_PUBLICO` no §5, só para assinar os URLs que o navegador abre, e o ponto 6 do §8 revisto, pela decisão do fundador de 2026-11-23 (Q4 = A). O endereço público em si fica com a D6 e o KAM-255. | Equipa KAMBÁ |
+| 1.4 | Dezembro 2026 | **KAM-257**: o cabeçalho e os pontos 1 e 2 do §8 deixam de dizer que a D6 não está tomada. Fechou por SeaweedFS no k3s dos servidores do fundador (decisão dele de 2026-12-05, `tecnica/00` §13.3); o ADR que o critério 6 do KAM-011 pede continua por escrever. Sem alteração ao comportamento. | Equipa KAMBÁ |

@@ -260,13 +260,14 @@ KAM-098 e KAM-120 são bloqueados pelo KAM-011 — e porque a chave de um object
 | Variáveis de configuração do armazenamento | `KAMBA_STORAGE_ENDPOINT`, `KAMBA_STORAGE_BUCKET`, `KAMBA_STORAGE_REGION`, `KAMBA_STORAGE_DESTINO_COUNTRY`, `KAMBA_STORAGE_DESTINO_PROVIDER`, `KAMBA_STORAGE_DESTINO_APD_REF` | KAM-011 |
 | Endpoint público do armazenamento, só para assinar os URLs que o navegador abre | `KAMBA_STORAGE_ENDPOINT_PUBLICO`, com a forma do endpoint e `https` fora de `dev`; sem ele, fora de `dev`, a página Social do painel responde 503 e nunca assina com o endpoint interno | KAM-246 |
 | `id` dos segredos do armazenamento | `storage_access_key_id`, `storage_secret_access_key` | KAM-011 |
+| Certificado do gRPC do servidor de armazenamento | `storage_grpc_tls`, lido como `KAMBA_SECRET_STORAGE_GRPC_TLS`: o certificado e a chave em PEM, em base64 numa linha | KAM-257, *proposta* (emenda 1.163). Só em `staging` e `prod`, e só o servidor SeaweedFS o lê: liga o mTLS do gRPC dele, sem o qual um pedido sem credencial de qualquer membro da rede `data` mudava as identidades do S3. Não é do `StorageProvider`, que fala só S3 assinado |
 
 **O que fica de fora, de propósito.** A *lista* de classes de objecto não é do
 KAM-011: o módulo fixa só a forma de uma classe (`snake_case`, 2 a 32
 caracteres), e cada consumidor traz as suas — com a política de retenção por
 classe no KAM-071. E o nome do fornecedor (`destino.provider`) é um
-identificador livre: a decisão D6 continua aberta, e nenhum valor dele está
-fixado aqui.
+identificador livre: a decisão D6 fechou por SeaweedFS (2026-12-05, emenda
+1.163), mas nenhum valor dele está fixado aqui.
 
 **Uma divergência que este ticket encontrou e não resolve.** O bloco do KAM-020
 escreve a chave como `t/{tenant_id}/media/{classe}/{aaaa}/{mm}/{uuid}`, com um
@@ -5619,3 +5620,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.160 | Dezembro 2026 | **Emenda (*proposta*), KAM-295: a versão da política de guardas.** Sobre a 1.159 do KAM-288. Autorizada pelo fundador a 2026-12-04 (respondida à coordenação). §3.51: a `VERSAO_DA_POLITICA` passa de **1.3.0** a **1.4.0** (*minor*, pela regra de subida do §3.31: a guarda de saída ganha uma regra). Nenhum nome novo. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
 | 1.161 | Dezembro 2026 | **Emenda (*proposta*), KAM-298: a porta das lojas a reconciliar devolve também a loja com conta suspensa.** Sobre a 1.160 do KAM-295. Escrita como 1.160 e renumerada na integração, depois do KAM-295. Autorizada pelo fundador a 2026-12-04 (opção a, e o `revogado` de fora, respondidas à coordenação). §3.88: a linha da porta `platform.pay_lojas_a_reconciliar(p_provider)` passa dos dois estados que cobram aos três que se reconciliam, com o `suspenso`; nenhum nome novo. Revisão `0098`. | Equipa KAMBÁ |
 | 1.162 | Dezembro 2026 | **Emenda (*proposta*), KAM-299: a versão da política de guardas.** Sobre a 1.161 do KAM-298. Escrita como 1.161 e renumerada na integração, depois do KAM-298. Pedida pelo critério 4 do bloco do KAM-299, aberto por decisão do fundador de 2026-12-04. §3.51: a `VERSAO_DA_POLITICA` passa de **1.4.0** a **1.5.0** (*minor*, pela regra de subida do §3.31: a guarda de entrada ganha um padrão). Nenhum nome novo. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
+| 1.163 | Dezembro 2026 | **Emenda (*proposta*), KAM-257: o certificado do gRPC do armazenamento, e a D6 fechada.** Sobre a 1.162 do KAM-299. §3.11: uma linha nova — o segredo `storage_grpc_tls`, lido como `KAMBA_SECRET_STORAGE_GRPC_TLS`, que liga o mTLS do gRPC do servidor SeaweedFS em `staging` e `prod` (credor do KAM-249, decisão do fundador de 2026-11-24). E a frase do `destino.provider` deixa de dizer que a D6 continua aberta: fechou por SeaweedFS no k3s dos servidores do fundador, a 2026-12-05 (`../docs/tecnica/00_Arquitectura_Solucao.md` §13.3). Nenhum nome existente muda. | Equipa KAMBÁ |

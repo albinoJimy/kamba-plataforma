@@ -135,7 +135,7 @@ def forma(nome: str) -> str:
     escolhida = env_dev.forma(nome)
     for chave, objecto in (
         ("senha", env_dev.SENHA), ("versionada", env_dev.VERSIONADA), ("base64_32", env_dev.BASE64_32),
-        ("opaco", env_dev.OPACO), ("longa", env_dev.LONGA),
+        ("opaco", env_dev.OPACO), ("longa", env_dev.LONGA), ("tls", env_dev.TLS),
     ):
         if escolhida is objecto:
             return chave
@@ -302,7 +302,7 @@ process.stdout.write(JSON.stringify(r));
 
 #: O guiao que corre no no, em Python 3.8, e so com a biblioteca padrao. Nao imprime valores.
 GUIAO = r'''
-import base64, json, os, re, secrets, subprocess, sys
+import base64, json, os, re, secrets, subprocess, sys, tempfile
 
 ESPEC = json.loads(base64.b64decode("@ESPEC@").decode())
 
@@ -356,6 +356,26 @@ def misto(gerar):
             return valor
 
 
+def tls():
+    # KAM-257: o certificado do gRPC do `seaweedfs`, pelo `openssl` do no, com os argumentos do
+    # `tools/env_dev` (`OPENSSL_DO_GRPC`). Sem `openssl`, ou se falhar, nao se escreve nada.
+    pasta = tempfile.mkdtemp()
+    try:
+        chave, certificado = os.path.join(pasta, "chave.pem"), os.path.join(pasta, "certificado.pem")
+        feito = subprocess.run(["openssl"] + ESPEC["openssl"] + ["-keyout", chave, "-out", certificado],
+                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if feito.returncode != 0:
+            sair(1, "o `openssl` do no nao gerou o certificado do gRPC do armazenamento")
+        with open(certificado, "rb") as c, open(chave, "rb") as k:
+            return base64.b64encode(c.read() + k.read()).decode()
+    except OSError:
+        sair(1, "o certificado do gRPC do armazenamento gera-se com o `openssl`, e o no nao o tem")
+    finally:
+        for nome in os.listdir(pasta):
+            os.remove(os.path.join(pasta, nome))
+        os.rmdir(pasta)
+
+
 GERAR = {
     "senha": lambda: misto(lambda: secrets.token_urlsafe(24)),
     "opaco": lambda: misto(lambda: secrets.token_urlsafe(32)),
@@ -364,6 +384,7 @@ GERAR = {
     "longa": lambda: misto(lambda: secrets.token_urlsafe(48)),
     "hex": lambda: misto(lambda: secrets.token_hex(32)),
     "sk": lambda: "sk-" + misto(lambda: secrets.token_hex(32)),
+    "tls": tls,
 }
 
 
@@ -498,6 +519,8 @@ def guiao(classificacao: Classificacao, ambiente: str, dados: Mapping[str, str],
                      if t == "cifrado"},
         "cifrar": CIFRAR,
         "lancador": list(fonte.LANCADOR),
+        # KAM-257: os argumentos do `openssl req` para o certificado do gRPC do armazenamento.
+        "openssl": list(env_dev.OPENSSL_DO_GRPC),
     }
     # Em base64: o texto da especificacao nao se mistura com o do guiao.
     codificada = base64.b64encode(json.dumps(especificacao).encode()).decode()

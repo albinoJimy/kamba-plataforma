@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.162"
+versao_dicionario: "1.163"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -2392,6 +2392,17 @@ entradas:
       - "id"
       - "storage_access_key_id"
       - "storage_secret_access_key"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.11"
+    conceito: "Certificado do gRPC do servidor de armazenamento"
+    canonico: "storage_grpc_tls, lido como KAMBA_SECRET_STORAGE_GRPC_TLS: o certificado e a chave em PEM, em base64 numa linha"
+    literais:
+      - "storage_grpc_tls"
+      - "KAMBA_SECRET_STORAGE_GRPC_TLS"
+    nomes:
+      - "storage_grpc_tls"
+      - "KAMBA_SECRET_STORAGE_GRPC_TLS"
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.12"

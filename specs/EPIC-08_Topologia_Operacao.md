@@ -2230,15 +2230,15 @@ S3 gerido e o `seaweedfs` saia do *compose*.
 
 ### Critérios de Aceitação
 
-- [ ] Um `PutIdentity` sem credencial na 18333, de outro contentor em `data`, é recusado, e o ListBuckets
+- [x] Um `PutIdentity` sem credencial na 18333, de outro contentor em `data`, é recusado, e o ListBuckets
   anónimo continua a 403 depois dele, medido pelo *compose* de `prod` e de `staging` com o perfil
   `sto-proprio`; ou a D6 decidida por S3 gerido, o `seaweedfs` fora dos dois *compose* e este critério
   marcado com a decisão.
-- [ ] O que o fecha (certificados, chaves, CA) chega pelo cofre (`ADR-L002`), está no
+- [x] O que o fecha (certificados, chaves, CA) chega pelo cofre (`ADR-L002`), está no
   `../ops/secrets-inventory.yaml`, e o *compose* recusa-se a arrancar sem ele.
-- [ ] O `StorageProvider` continua a ler e escrever pelo S3 assinado depois do fecho (o *filer* empurra as
+- [x] O `StorageProvider` continua a ler e escrever pelo S3 assinado depois do fecho (o *filer* empurra as
   identidades para o S3 pela mesma porta), medido.
-- [ ] Uma regra do `compose_prod`, com canário, que falhe se o fecho sair do *compose*.
+- [x] Uma regra do `compose_prod`, com canário, que falhe se o fecho sair do *compose*.
 
 ### Detalhes Técnicos
 
@@ -2257,8 +2257,42 @@ S3 gerido e o `seaweedfs` saia do *compose*.
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando de cada medição registado.
-- [ ] Sem segredos em ficheiro versionado; memória dentro do tecto do manifesto.
+- [x] Critérios satisfeitos, com o comando de cada medição registado.
+- [x] Sem segredos em ficheiro versionado; memória dentro do tecto do manifesto.
+
+### Decisões do fundador
+
+| Data | Autor | Pergunta | Decisão |
+|---|---|---|---|
+| 2026-12-05 | O fundador (respondida no chat da coordenação, e trazida por ela) | **D6** — SeaweedFS ou S3 gerido. Decide a saída do critério 1: o mTLS do gRPC, ou o `seaweedfs` fora dos dois *compose* | **SeaweedFS**, no k3s dos servidores dele. **Recusados:** o S3 gerido de fornecedor e adiar. A saída «D6 por S3 gerido» do critério 1 deixa de existir, e o fecho é técnico. Registada por este ticket em `../docs/tecnica/00_Arquitectura_Solucao.md` §13.3 e na Carta §4.2 |
+
+### Verificação dos Critérios de Aceitação
+
+Seis caixas — 4 critérios e 2 linhas de DoD —, **seis marcadas**. Medido no ramo
+`fix/KAM-257-seaweed-grpc-mtls` sobre a base `e88d5b58`, a 2026-12-05, com a imagem fixada e com o serviço
+levantado pelo **próprio** *compose* de `prod` e de `staging` (`--profile sto-proprio up -d --wait --no-deps
+seaweedfs`). Os comandos, as tabelas e o que fica por medir estão em
+[`../docs/evidencia/KAM-257.md`](../docs/evidencia/KAM-257.md).
+
+> **Onde corre o `seaweedfs` hoje.** Em `prod`, pelo *compose*. Em `staging`, no k3s do ambiente real,
+> com um manifesto **gerado** do *compose* de `staging` e da entrada do de `prod`
+> (`../infra/k3s/staging/manifestos/seaweedfs.yaml`, regenerado aqui). A letra serve o ambiente de hoje
+> (anexo §2). Aplicar o manifesto no k3s vivo é passo da operação depois da fusão: primeiro o `segredos`,
+> que gera o certificado no nó, depois o `aplicar`, que recusa enquanto ele faltar.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | O `PutIdentity` sem credencial na 18333 recusado, e o ListBuckets anónimo a 403 depois dele, pelos dois *compose* | **satisfeito** | **Antes**, sem mTLS: o `PutIdentity` em claro passava o anónimo de 403 a **200** (anexo §3, reproduz o `KAM-249.md` §3.4). **Depois**, nos dois *compose*: o `PutIdentity` em claro, por TLS sem certificado de cliente e por TLS com outro certificado auto-assinado são **recusados** (ligação fechada, `CERTIFICATE_REQUIRED`, `BAD_CERTIFICATE`), e o anónimo fica a **403** depois de cada um (anexo §5). O controlo positivo, com o certificado do cofre, é aceite e reabre o S3 (403 → 200): é o mTLS que fecha. A saída por S3 gerido deixou de existir pela decisão do fundador de 2026-12-05 (acima) | — |
+| 2 | O que fecha chega pelo cofre, está no inventário, e o *compose* recusa arrancar sem ele | **satisfeito** | Um segredo, `storage_grpc_tls` (`KAMBA_SECRET_STORAGE_GRPC_TLS`): o certificado e a chave em PEM, em base64 numa linha, auto-assinado, servidor, cliente e autoridade de uma vez (os quatro componentes do `weed server` correm num processo e nenhum outro serviço fala gRPC com ele; não há chave de autoridade a guardar). No `x-segredos` de `prod` (ADR-L002, emenda do KAM-260) e no `environment` de `staging`, com `:?`; em `../ops/secrets-inventory.yaml` e no §3.11 do dicionário (emenda 1.163). Sem ele, `docker compose ... config -q` sai **1** com «required variable KAMBA_SECRET_STORAGE_GRPC_TLS is missing a value», nos dois. A `entrypoint` escreve-o em `/tmp/grpc/tls.pem` (modo 600, no `tmpfs`), faz `unset` e dá-o ao `weed` pelas `WEED_GRPC_*`: **0** processos com ele no `cmdline` e **0** no ambiente do PID 1. Com um valor estragado, nenhuma porta abre (anexo §4). Em `staging`, gera-o o `segredos` do `tools/k3s_staging` no nó, com o `openssl` e os argumentos `OPENSSL_DO_GRPC` de `../tools/env_dev/gerar.py` | — |
+| 3 | O `StorageProvider` continua a ler e escrever pelo S3 assinado depois do fecho, medido | **satisfeito** | Com o mTLS ligado, nos dois *compose*: CreateBucket, PutObject, GetObject e ListBuckets assinados com o par do `StorageProvider` a **200**; o segredo errado e a chave inexistente a 403. E as identidades do *filer* continuam a chegar ao S3: uma identidade nova pelo `weed shell` (`s3.configure ... -apply`, com o certificado) e um GetObject assinado com ela a **200** (anexo §5). Sonda `healthy` em 9 s (`prod`) e 7 s (`staging`) | — |
+| 4 | Uma regra do `compose_prod`, com canário, que falhe se o fecho sair do *compose* | **satisfeito** | A regra **`r_grpc_do_armazenamento_com_mtls`** (`../tools/compose_prod/lint.py`), em `prod` e em `staging`, com dois achados: `armazenamento-grpc-sem-mtls` compara a `entrypoint` **inteira** com a forma fixada (e não procura um texto: o `for` das `WEED_GRPC_*` ou o `grep` que recusa um valor que não é PEM, a menos, deixam o contentor arrancar com a 18333 em claro), e `armazenamento-grpc-sem-certificado` exige o segredo do cofre com `:?`. Cinco casos de canário, um por forma de perder o fecho, e a entrada em `MINIMO_POR_REGRA`. `python -m compose_prod --root .. lint` → **0 achados**, 18 regras; `canario` → **99 de 99** casos a morder, 18 de 18 regras. O `tools/k3s_staging` recusa uma entrada de `staging` diferente da de `prod` sem o lançador | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando de cada medição registado | **satisfeito** | Os quatro acima; cada tabela do anexo diz o comando, o §7 diz como se repete e o §8 tem o guião novo (os outros são os do `KAM-249.md` §6) | — |
+| 2 | Sem segredos em ficheiro versionado; memória dentro do tecto do manifesto | **satisfeito** | Nenhum valor em ficheiro: o segredo é uma interpolação `${...:?...}` que o cofre enche, e o ficheiro que o `weed` lê vive no `tmpfs` do contentor. Nas medições, os valores geraram-se em cada corrida e nenhum se imprimiu. Memória em repouso **62 MiB** de **1 024** (`mem_limit`), nos dois | — |
 
 ### Handoff para Claude Code
 
@@ -4989,7 +5023,7 @@ Testes: a instalação e a segunda corrida, a resposta pela Graph API, e a crede
 | CDN/WAF como subprocessador com acesso a conteúdo (N1) | Aguarda parecer | D12 | KAM-077: caminho de webhooks directo à origem por omissão |
 | Valkey com BullMQ, Chatwoot e Medusa; licença actual do Redis | NÃO VERIFICADO | D12 | KAM-076: teste em *staging*; ADR-P09 só se passar |
 | SeaweedFS: *multipart*, URLs assinadas, *object lock* | NÃO VERIFICADO | D6 | KAM-076 ensaia se D6 = SeaweedFS; senão S3 gerido |
-| gRPC do S3 do SeaweedFS (18333) sem credencial: um `PutIdentity` de qualquer membro de `data` reabre o S3 ao anónimo, e a 4.48 não tem *flag* que a feche | CONFIRMADO | D6 | KAM-249 mediu-o (`../docs/evidencia/KAM-249.md` §3.4); KAM-257 fecha-o por mTLS, ou a D6 escolhe S3 gerido |
+| gRPC do S3 do SeaweedFS (18333) sem credencial: um `PutIdentity` de qualquer membro de `data` reabre o S3 ao anónimo, e a 4.48 não tem *flag* que a feche | **Fechado** (2026-12-05) | D6 (fechada por SeaweedFS) | KAM-249 mediu-o (`../docs/evidencia/KAM-249.md` §3.4); o KAM-257 fechou-o por mTLS do gRPC, medido pelos dois *compose* (`../docs/evidencia/KAM-257.md` §5), com a regra `r_grpc_do_armazenamento_com_mtls` |
 | Requisitos de CPU e versões de Node do Medusa | NÃO VERIFICADO | D3 | KAM-076 confirma em `engines`; KAM-084 mede |
 | Garantias de entrega do BullMQ e limite de ~10k jobs/min | NÃO VERIFICADO | ADR-009 | KAM-084 mede; handlers idempotentes em qualquer caso |
 | Memória por serviço (18,6 GB), custo de infra ($450–680), custo por PME ($49–80 no Piloto) | ESTIMATIVA | — | KAM-084 e KAM-081 medem; KAM-085 valida o RTO |
@@ -5083,3 +5117,4 @@ Testes: a instalação e a segunda corrida, a resposta pela Graph API, e a crede
 | 1.62 | Dezembro 2026 | **Aresta recíproca, sem alteração de conteúdo:** o `Bloqueia` do KAM-281 ganha o **KAM-297** (EPIC-05), o pagamento simulado na *sandbox* que o guião passa a usar. Nenhuma caixa muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.63 | Dezembro 2026 | **KAM-293 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **dez caixas, dez marcadas**. O *compose* de `prod` dá ao `gwy` e ao `agr` o que o arranque exige, pelo ficheiro de segredos do KAM-260, e o Chatwoot arranca com as pastas dele e o papel criado pelo passo de `staging` no *deploy* (`../db/preparar_prod.py`), pelas seis decisões do fundador de 2026-12-03 que o bloco regista. Um ensaio compara os quinze serviços com imagem daqui com o código, e a lista fechada do que fica de fora está no bloco. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.64 | Dezembro 2026 | **KAM-296 entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **oito caixas, quatro marcadas**; a instalação no nó e a resposta pela Graph API esperam o *token* real do canal e a coordenação com o fundador. O *token* do canal da loja de `staging` ganha uma via no modelo do KAM-294: a secção `cifrados` da configuração do k3s, e o `segredos` cifra-o no consumidor em execução, com a KEK dele, sem o *token* passar por esta máquina; a `credencial` do `../db/loja_staging.py` passa a recusar e a dizer por onde ele entra (`../docs/evidencia/KAM-296.md`). Número provisório: renumera-se na integração. | Equipa KAMBÁ |
+| 1.65 | Dezembro 2026 | **KAM-257 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **seis caixas, seis marcadas**. A 18333 do `seaweedfs` passa a exigir certificado: mTLS no gRPC de todos os componentes do `weed server`, com o segredo novo `storage_grpc_tls` pelo cofre, escrito no `tmpfs` pela `entrypoint` e lido pelas `WEED_GRPC_*`; medido pelos dois *compose* (o `PutIdentity` recusado nas três formas, o anónimo a 403, o S3 assinado e as identidades do *filer* a 200). Regra nova `r_grpc_do_armazenamento_com_mtls` no `compose_prod`, com cinco casos de canário; o manifesto do k3s de `staging` regenerado. A **D6** fechou por SeaweedFS (decisão do fundador de 2026-12-05, registada no bloco, no `../docs/tecnica/00` §13.3 e na Carta §4.2), e a linha de risco da 18333 passa a fechada. Anexo `../docs/evidencia/KAM-257.md`. | Equipa KAMBÁ |

@@ -55,7 +55,7 @@ Arquitectos de plataforma, SRE/DevOps, engenheiros de runtime, responsável de p
 | ADR-008 | Alojamento e transferências sujeitos a APD | §5 inteiro; backups também (§8) |
 | ADR-009 | BullMQ + outbox | Redis perdido = reconstruível a partir do outbox (§8) |
 | ADR-010 | BSUID/HMAC; logs sem conteúdo | Observabilidade sem conteúdo (§9) |
-| ADR-014 | `StorageProvider`; MinIO excluído | SeaweedFS ou S3 gerido (D6) |
+| ADR-014 | `StorageProvider`; MinIO excluído | SeaweedFS (D6, fechada a 2026-12-05 por SeaweedFS) |
 
 Princípios do doc 00: 11 (custo medido por tenant), 12 (degradar, nunca calar), e a regra «equipa pequena: tudo o que não é caminho crítico é Diferido».
 
@@ -77,7 +77,7 @@ Princípios do doc 00: 11 (custo medido por tenant), 12 (degradar, nunca calar),
 | `n8n` | **Fora de produção**; automações internas correm no *host* de operações/*staging* | — | SUL; ADR-002 |
 | `langfuse` v3 | **Langfuse v4 exige Postgres + ClickHouse + Redis + S3** e a doc recomenda 4 núcleos/16 GiB/100 GiB → **não entra em produção no Piloto**; métricas leves (§9.3); Langfuse v4 só em *staging* com dados sintéticos | C | `E4` §2.8; docs Langfuse (CONFIRMADO) |
 | `litellm` proxy | **Imagem por digest**, ≥ 1.83.0 (actual 1.104.2), cosign, sem rota própria para fora, sem `pip install`; base `kamba_litellm` para as chaves virtuais, com um papel que não entra na base da plataforma, e sem *spend logs* (KAM-247, decisão do fundador de 2026-11-23). Está nas redes `app` e `data`: alcança o PostgreSQL, a fila e o armazenamento de objectos, como os outros serviços de aplicação | P | `E4` §2.7 |
-| `minio` | **Excluído** (arquivado 2026-04-24). `StorageProvider` → **SeaweedFS 4.48** (Apache-2.0) *single node* ou **S3 gerido** conforme D1/D6 | P | `E4` §2.11 |
+| `minio` | **Excluído** (arquivado 2026-04-24). `StorageProvider` → **SeaweedFS 4.48** (Apache-2.0) *single node* (D6, fechada a 2026-12-05 por SeaweedFS) | P | `E4` §2.11 |
 | `nominatim` | **Fora do Piloto** (GEO é Clusters); mínimo oficial 2 GB, planear 4–8 GB | C | `E4` §2.12 |
 | `typebot` | **Fora de produção**; uso interno apenas (FSL «Competing Use»); fluxos determinísticos dos tenants em LangGraph | — | `E4` §2.3 |
 | — (novo) `pay` | **Só em `staging`** (ADR-L013, linha (m)): o serviço de pagamentos, com o *callback* do facilitador pela borda de `staging`, a referência ProxyPay na *sandbox* e a reconciliação. **Não entra no *compose* de `prod`**. Corre com o papel de base próprio, o `kamba_pay_encomendas` (KAM-288, revisão `0097`), e os *callbacks* com o `kamba_pay_hooks`; pô-lo em `prod` continua a ser do fundador. A lista do `tools/lint_arch` e o enum do `/healthz` acompanham esta linha | — (só `staging`) | KAM-278; ADR-L013; decisão do fundador de 2026-12-02 |
@@ -625,3 +625,4 @@ Isto soma-se ao custo técnico do doc 09 §9; com 10 PMEs são ~13 a ~45 USD/mê
 | 1.6 | Dezembro 2026 | **KAM-270**: a célula «Dados» de `staging` no §6 ganha a excepção de quem testa a compra com o próprio telemóvel no ambiente de validação, autorizada pelo fundador a 2026-12-01 como risco aceite por ele (*a confirmar por parecer*; `../adr/ADR-L013-ambiente-de-validacao.md` §4.1), e o §5.3 diz que a frase dos dados sintéticos em qualquer região não a cobre. O `dados.classe` continua `synthetic`. | Equipa KAMBÁ |
 | 1.7 | Dezembro 2026 | **KAM-278**: o §3.1 ganha a linha do `pay`, só em `staging` (ADR-L013, linha (m)), por decisão do fundador de 2026-12-02 (opção A, pela coordenação). Não entra no *compose* de `prod`. | Equipa KAMBÁ |
 | 1.8 | Dezembro 2026 | **KAM-288**: a linha do `pay` no §3.1 diz o papel de base com que corre (o `kamba_pay_encomendas`, revisão `0097`, decisão 1A do fundador de 2026-12-03) em vez de o anunciar para antes de `prod`. O serviço continua fora do *compose* de `prod`. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
+| 1.9 | Dezembro 2026 | KAM-257: §2, a linha do ADR-014 e a do `minio` — a D6 fechou por SeaweedFS no k3s dos servidores do fundador (decisão dele de 2026-12-05, `00_Arquitectura_Solucao.md` §13.3); deixam de dizer «ou S3 gerido». | Equipa KAMBÁ |

@@ -1734,8 +1734,8 @@ def r_armazenamento_com_credencial(dados: Dados) -> list[Achado]:
       *loopback*, ou o Iceberg e o Lance ligados. O *filer* da 8888 aceita
       `PUT` e `GET` anonimos em `/buckets/...` e contorna a assinatura do S3.
 
-    O que esta regra **nao** ve, porque nao ha *flag* que o feche: a 18333, o
-    gRPC do S3, que segue o `-s3.ip.bind` (anexo do KAM-249; credor KAM-257).
+    A 18333, o gRPC do S3, que segue o `-s3.ip.bind` e nao tem *flag* que a
+    feche, ve-a a `r_grpc_do_armazenamento_com_mtls` (KAM-257).
     """
     achados: list[Achado] = []
     for relativo, ficheiro in ((PROD, dados.prod), (STAGING, dados.staging)):
@@ -1764,6 +1764,70 @@ def r_armazenamento_com_credencial(dados: Dados) -> list[Achado]:
                         "Iceberg e o Lance sao superficie que ninguem usa (KAM-249).",
                     )
                 )
+    return achados
+
+
+#: KAM-257. O arranque que liga o mTLS do gRPC do `seaweedfs`, como o compose o
+#: escreve (o `$$` e o `$` do `sh`). Escreve o certificado do cofre no `tmpfs`,
+#: confere que e um certificado e uma chave, e da-o a todos os componentes do
+#: `weed server` pelas variaveis que a 4.48 le como o `security.toml`.
+ARRANQUE_DO_GRPC = "\n".join((
+    "set -eu",
+    "umask 077",
+    "mkdir -p /tmp/grpc",
+    "printf '%s' \"$${KAMBA_SECRET_STORAGE_GRPC_TLS:?}\" | base64 -d > /tmp/grpc/tls.pem",
+    "unset KAMBA_SECRET_STORAGE_GRPC_TLS",
+    "grep -q -- '-----BEGIN CERTIFICATE-----' /tmp/grpc/tls.pem",
+    "grep -q -- 'PRIVATE KEY-----' /tmp/grpc/tls.pem",
+    "export WEED_GRPC_CA=/tmp/grpc/tls.pem",
+    "for c in MASTER VOLUME FILER S3 CLIENT; do export \"WEED_GRPC_$${c}_CERT=/tmp/grpc/tls.pem\" "
+    "\"WEED_GRPC_$${c}_KEY=/tmp/grpc/tls.pem\"; done",
+    "exec \"$$@\"",
+))
+#: A entrada de `staging`; a de `prod` e esta depois do lancador (KAM-260).
+ENTRADA_DO_ARMAZENAMENTO = ("/bin/sh", "-c", ARRANQUE_DO_GRPC, "seaweedfs-grpc", "/entrypoint.sh")
+CERTIFICADO_DO_GRPC = re.compile(r"\$\{KAMBA_SECRET_STORAGE_GRPC_TLS:\?[^}]+\}")
+
+
+def r_grpc_do_armazenamento_com_mtls(dados: Dados) -> list[Achado]:
+    """KAM-257: o gRPC do S3 do `seaweedfs` (18333) so aceita quem tem o certificado.
+
+    * `armazenamento-grpc-sem-mtls` — a `entrypoint` nao e, a letra, a que liga
+      o mTLS. Compara-se a forma inteira, e nao se procura um texto: uma linha
+      a menos (o `for` das variaveis, o `grep` que recusa um valor que nao e
+      PEM) deixa o contentor a arrancar, e a 18333 aceita um `PutIdentity` sem
+      credencial que reabre o S3 ao anonimo (medido no KAM-249, §3.4).
+    * `armazenamento-grpc-sem-certificado` — `KAMBA_SECRET_STORAGE_GRPC_TLS`
+      nao vem do cofre com `${...:?...}`.
+    """
+    achados: list[Achado] = []
+    for relativo, ficheiro, esperada in (
+        (PROD, dados.prod, ("/bin/sh", "/run/kamba/lancador.sh", *ENTRADA_DO_ARMAZENAMENTO)),
+        (STAGING, dados.staging, ENTRADA_DO_ARMAZENAMENTO),
+    ):
+        if ficheiro is None or ARMAZENAMENTO not in ficheiro.servicos:
+            continue
+        no, chaves = ficheiro.servicos[ARMAZENAMENTO]
+        if tuple(_lista(ficheiro, chaves, "entrypoint")) != esperada:
+            achados.append(
+                Achado(
+                    "armazenamento-grpc-sem-mtls", relativo, no.linha,
+                    "a `entrypoint` do `seaweedfs` nao e a que liga o mTLS do gRPC "
+                    "(`ENTRADA_DO_ARMAZENAMENTO`). Sem ele, qualquer membro de `data` "
+                    "muda as identidades do S3 pela 18333, sem credencial (KAM-257).",
+                )
+            )
+        if not CERTIFICADO_DO_GRPC.fullmatch(
+            _ambiente(ficheiro, chaves).get("KAMBA_SECRET_STORAGE_GRPC_TLS", "").strip()
+        ):
+            achados.append(
+                Achado(
+                    "armazenamento-grpc-sem-certificado", relativo, no.linha,
+                    "`KAMBA_SECRET_STORAGE_GRPC_TLS` nao vem do cofre com "
+                    "`${...:?...}`: o certificado do mTLS do gRPC e um segredo "
+                    "(ADR-L002), e sem ele o S3 nao deve arrancar (KAM-257).",
+                )
+            )
     return achados
 
 
@@ -1878,6 +1942,7 @@ REGRAS = (
     r_consumidores,
     r_fila_com_credencial,
     r_armazenamento_com_credencial,
+    r_grpc_do_armazenamento_com_mtls,
     r_alvos_do_onboarding,
 )
 
