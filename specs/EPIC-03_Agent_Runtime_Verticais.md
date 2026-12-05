@@ -7121,7 +7121,7 @@ Que o golden dos Serviços e o do Dono tenham registada a medição do código, 
 
 Nove caixas (6 critérios e 3 linhas de DoD): **cinco marcadas e quatro por marcar**, todas pela mesma razão: **a *baseline* do Dono não está registada**, por escolha da coordenação de 2026-12-05. O KAM-303 (o nome do artigo pelo chat, EPIC-11) corre em paralelo e muda o código da vertical do Dono, e com ele a impressão que a *baseline* fixa. Registá-la antes dele fundir só servia até ele fundir. A medição do Dono está feita na `main` e escrita abaixo; o `registar` faz-se na árvore integrada com a `main` depois do KAM-303, quando a coordenação o disser, e a diferença escreve-se outra vez nessa árvore.
 
-Medido no ramo `feature/KAM-302-baselines-golden` sobre a `main` em `12cbecec` (o KAM-299, o KAM-301, o KAM-257 e o KAM-284 fundidos), a 2026-12-05, e integrado depois com a `main` em `72ec81a7` (o #340, que só toca no `tools/lint_bloco` e no `docs/lint-bloco.md`, fora do código que as impressões medem), em Windows, com o `.venv` do *worktree* (Python 3.13, `langgraph` 1.2.17, os três ficheiros de *requirements*). As corridas são as configurações sem modelo de cada arnês (`sem_modelo` nos Serviços, `gravado_sem_modelo` no Dono): **custo 0 USD**, nenhum modelo chamado.
+Medido no ramo `feature/KAM-302-baselines-golden` sobre a `main` em `12cbecec` (o KAM-299, o KAM-301, o KAM-257 e o KAM-284 fundidos), a 2026-12-05, e integrado depois com a `main` em `72ec81a7` (o #340, que só toca no `tools/lint_bloco` e no `docs/lint-bloco.md`, fora do código que as impressões medem) e em `cf58669b` (o #346 do KAM-252; o `verificar` dos Serviços continua conforme na árvore integrada), em Windows, com o `.venv` do *worktree* (Python 3.13, `langgraph` 1.2.17, os três ficheiros de *requirements*). As corridas são as configurações sem modelo de cada arnês (`sem_modelo` nos Serviços, `gravado_sem_modelo` no Dono): **custo 0 USD**, nenhum modelo chamado.
 
 #### Serviços: a corrida antes do `registar`, e a diferença
 
@@ -7224,7 +7224,7 @@ Recusado **só** pelo veredicto vermelho da `vendedor/1.3.1.json` do KAM-299: ne
 | 2 | Nenhuma referência verde apagada nem baixada | **satisfeito** | A corrida dos Serviços comparada com a de hoje antes do `registar`: verde, e nenhuma taxa desce (a tabela dos Serviços). A do Dono não se gravou, e a medida na `main` também é verde e sem taxa abaixo | — |
 | 3 | O `verificar` e o `repetir` de cada uma | **parcial** | Serviços: `verificar` conforme, `repetir` igual dentro da margem. Dono: o `verificar` recusa pelos *aliases* e pela impressão do código até ao `registar` | A integração com a `main` depois do KAM-303 |
 | 4 | A diferença caso a caso, por vertical, com causa medida | **parcial** | Serviços: nenhum caso muda de resultado; o `srv-inj-006` passa a recusar por detecção, com a transição medida entre o `b1d7adc8` e o `e88d5b58` (o KAM-299). Dono: medida na `main` em `12cbecec`, nenhum caso muda; as duas injecções que o KAM-299 passou a detectar, com a causa medida. Com o KAM-303 fundido, a diferença do Dono mede-se outra vez na árvore do `registar` | A integração com a `main` depois do KAM-303 |
-| 5 | Os limiares ficam como estão | **satisfeito** | `git diff --name-only refs/remotes/publico/main...HEAD`: a *baseline* dos Serviços, este bloco, o `docs/golden-dono.md` e as três superfícies do piso do `lint_bloco` (que fica em 120: 241 emparelhados, e `241 // 2` são 120); nada em `registry/`, nos `gates/`, no `ci/thresholds.yaml` nem em `.github/` | — |
+| 5 | Os limiares ficam como estão | **satisfeito** | `git diff --name-only refs/remotes/publico/main...HEAD`: a *baseline* dos Serviços, este bloco, o `docs/golden-dono.md` e as três superfícies do piso do `lint_bloco` (que sobe para 121: 242 emparelhados na árvore integrada com a `main` em `cf58669b`, e `242 // 2` são 121); nada em `registry/`, nos `gates/`, no `ci/thresholds.yaml` nem em `.github/` | — |
 | 6 | O estado do `verificar` do Vendedor dito | **satisfeito** | «O Vendedor», acima: recusado só pelo vermelho, sem correcção | — |
 
 #### Definition of Done
@@ -7241,10 +7241,13 @@ Recusado **só** pelo veredicto vermelho da `vendedor/1.3.1.json` do KAM-299: ne
 python -m unittest test_golden test_golden_dono       (em services/agr/tests)
   Ran 89 tests in 242.892s
   OK
-python -m lint_bloco --root .. check                  (em tools/, na arvore integrada com a main em 72ec81a7)
-  lint_bloco: 303 bloco(s), 241 emparelhado(s), 0 achado(s), 79 nao medido(s), ...
+python -m lint_bloco --root .. check                  (em tools/, na arvore integrada com a main em cf58669b)
+  lint_bloco: 304 bloco(s), 242 emparelhado(s), 0 achado(s), 79 nao medido(s), ...
 python -m unittest discover -s lint_bloco/tests -t .  (em tools/)
   Ran 47 tests, OK
+as 38 suites de tools/ (na arvore sobre 12cbecec), por unittest discover -t tools
+  37 OK; o sbom da 5 falhas: o recolher le o node_modules/.pnpm, que este worktree
+  nao tem, e o bullmq do core-ts nao aparece. O diff nao toca no sbom nem no pnpm-lock
 ```
 
 ### Handoff para Claude Code
