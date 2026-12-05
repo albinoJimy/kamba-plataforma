@@ -12,10 +12,13 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from lint_refs import seccoes
 from lint_refs.cli import main, verificar_seccoes
 from lint_refs.cli import Excepcoes, _ficheiros_do_git
+
+from .repositorio import verificar_repositorio
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -464,7 +467,24 @@ class TestCanarios(unittest.TestCase):
             self.assertEqual(main(["--root", str(raiz), "check"]), 0)
 
     def test_o_conjunto_como_esta_faz_o_check_sair_0(self) -> None:
-        self.assertEqual(main(["--root", str(ROOT), "check"]), 0)
+        """O `check` sobre o repositorio real sai 0.
+
+        A varredura e a de `verificar_repositorio` (uma por processo, KAM-306):
+        o `verificar` que o `main` chama e um espiao que exige a raiz do
+        repositorio e devolve o resultado **real** da varredura dela. O que este
+        ensaio prova a mais do que o `test_o_repositorio_passa_o_gate_3` — o
+        `main` ler o `--root`, chegar ao `verificar` e sair 0 com zero achados —
+        continua exercido.
+        """
+        raizes: list[Path] = []
+
+        def espiao(raiz: Path):
+            raizes.append(Path(raiz).resolve())
+            return verificar_repositorio(raiz)
+
+        with mock.patch("lint_refs.cli.verificar", espiao):
+            self.assertEqual(main(["--root", str(ROOT), "check"]), 0)
+        self.assertEqual(raizes, [ROOT.resolve()])
 
     def test_o_conjunto_nao_precisa_de_uma_unica_dispensa_de_seccao(self) -> None:
         """Uma verificacao que precisa de dispensas para passar e uma nota.
@@ -483,9 +503,10 @@ class TestCanarios(unittest.TestCase):
 
     def test_o_varrimento_cobre_uma_quantidade_plausivel(self) -> None:
         """Se encolher de repente, alguem quebrou a descoberta."""
-        _, estatisticas = verificar_seccoes(
-            ROOT, _ficheiros_do_git(ROOT), Excepcoes.ler(ROOT)
-        )
+        # As estatisticas do `verificar_seccoes(ROOT, _ficheiros_do_git(ROOT),
+        # Excepcoes.ler(ROOT))` que o `verificar` do repositorio ja correu, com
+        # os mesmos tres argumentos (KAM-306): nao se varre outra vez.
+        estatisticas = verificar_repositorio()[1]["seccoes"]
         self.assertGreater(estatisticas["enderecaveis"], 2000)
         self.assertGreater(estatisticas["varridos"], 100)
 

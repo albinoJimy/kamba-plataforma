@@ -14,8 +14,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from lint_refs.cli import Excepcoes, verificar
+from lint_refs.cli import Excepcoes
 from lint_refs.sets import FonteCanonicaAusente, ler
+
+from .repositorio import verificar_repositorio
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -141,12 +143,12 @@ class TestExcepcoes(unittest.TestCase):
 
 class TestRepositorio(unittest.TestCase):
     def test_o_repositorio_passa_o_gate_3(self) -> None:
-        achados, _ = verificar(ROOT)
+        achados, _ = verificar_repositorio()
         self.assertEqual(achados, [], "\n".join(achados))
 
     def test_varre_uma_quantidade_plausivel(self) -> None:
         """Se o varrimento encolher de repente, alguem quebrou a descoberta."""
-        _, estatisticas = verificar(ROOT)
+        _, estatisticas = verificar_repositorio()
         self.assertGreater(estatisticas["ficheiros"], 100)
         self.assertGreater(estatisticas["ocorrencias"], 3000)
         for serie in ("KAM", "ADR", "D"):
@@ -166,7 +168,7 @@ class TestRepositorio(unittest.TestCase):
         a linha de origem e exigindo que o token esteja la por extenso, o que
         distingue os dois casos sem congelar nenhuma lista.
         """
-        _, estatisticas = verificar(ROOT)
+        _, estatisticas = verificar_repositorio()
         self.assertTrue(estatisticas["avisos"], "os prazos do canon nao desapareceram")
 
         for aviso in estatisticas["avisos"]:

@@ -18,7 +18,7 @@ jobs:
       - id: l
         shell: bash
         env:
-          SUITES: '["supply_chain","canon_lint","compose_prod","k3s_staging","log_policy","isolamento","lint_refs"]'
+          SUITES: '["supply_chain","canon_lint","compose_prod","log_policy","isolamento","lint_refs"]'
         run: |
           s=${SUITES:-$(ls tools/*/tests/test_*.py | cut -d/ -f2 | sort -u | python3 -c 'import sys,json;print(json.dumps(sys.stdin.read().split()))')}
           echo "suites=$s" >> "$GITHUB_OUTPUT"
@@ -42,12 +42,17 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}/tools:${{ github.workspace }}/libs/py-core/src:${{ github.workspace }}/services/agr/src
         run: |
           cd tools
-          ini=$(date +%s)
+          medir() {
+            ini=$(date +%s)
+            ../.venv/bin/python -m coverage run --branch --source=. --omit="*/tests/*"               -m unittest discover -s "${{ matrix.suite }}/tests" -t . --durations 0 > ../saida-$1.log 2>&1
+            rc=$?
+            fim=$(date +%s)
+            grep -A400 'Slowest test durations' ../saida-$1.log | grep -E '^[0-9.]+s ' | head -25 | sed "s/^/[$1] /"
+            grep -E '^(FAIL|ERROR):' ../saida-$1.log | sed "s/^/[$1] /"
+            echo "KAM306 $1 ${{ matrix.suite }} rc=$rc parede=$((fim-ini))s $(grep -E '^Ran [0-9]+ tests? in' ../saida-$1.log)"
+          }
           set +e
-          ../.venv/bin/python -m coverage run --branch --source=. --omit="*/tests/*" \
-            -m unittest discover -s "${{ matrix.suite }}/tests" -t . --durations 0 > ../saida.log 2>&1
-          rc=$?
-          fim=$(date +%s)
-          grep -A400 'Slowest test durations' ../saida.log | grep -E '^[0-9.]+s ' ; grep -E '^(FAIL|ERROR):' ../saida.log
-          echo "KAM306 ${{ matrix.suite }} rc=$rc parede=$((fim-ini))s $(grep -E '^Ran [0-9]+ tests? in' ../saida.log)"
-          exit $rc
+          medir depois
+          git fetch -q --depth=1 origin 91fdcffdaac0edb1d431b4f3161b48ab35f1573f
+          git checkout 91fdcffd -- "${{ matrix.suite }}/tests" && git status --short | head
+          medir antes

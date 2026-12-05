@@ -5,6 +5,8 @@ from __future__ import annotations
 import contextlib
 import io
 import unittest
+from pathlib import Path
+from unittest import mock
 
 from supply_chain import canario
 from supply_chain.canario import Copia, Mutacao, NaoSeAplica
@@ -18,6 +20,26 @@ def _silencioso(argumentos: list[str]) -> tuple[int, str, str]:
     with contextlib.redirect_stdout(saida), contextlib.redirect_stderr(erro):
         codigo = main(argumentos)
     return codigo, saida.getvalue(), erro.getvalue()
+
+
+#: O canario sobre o repositorio real, corrido **uma vez por modulo** (KAM-306).
+#: Copia o repositorio e corre as verificacoes todas uma vez por mutacao: no
+#: *runner* levava 366 s, e corria duas vezes — no `TestCanario` e no
+#: `TestCLISobreORepositorio` —, 732 dos 755 s da suite. O resultado e o mesmo
+#: nas duas, porque a arvore e as mutacoes sao as mesmas; o que o ensaio da CLI
+#: prova a mais e a ligacao `--root ... canario` -> `canario.main` -> `correr`,
+#: e essa continua a ser exercida (ver `test_canario_pela_cli`).
+_CANARIO_DO_REPOSITORIO: dict[Path, tuple[list[str], list[str]]] = {}
+_CORRER = canario.correr
+
+
+def _canario_do_repositorio(raiz: Path) -> tuple[list[str], list[str]]:
+    """`canario.correr(raiz)`, uma vez por raiz; cada chamador recebe listas suas."""
+    chave = Path(raiz).resolve()
+    if chave not in _CANARIO_DO_REPOSITORIO:
+        _CANARIO_DO_REPOSITORIO[chave] = _CORRER(chave)
+    relatorio, falhas = _CANARIO_DO_REPOSITORIO[chave]
+    return list(relatorio), list(falhas)
 
 
 class TestRepositorioReal(unittest.TestCase):
@@ -270,7 +292,7 @@ class TestRepositorioReal(unittest.TestCase):
 
 class TestCanario(unittest.TestCase):
     def test_o_canario_passa_sobre_o_repositorio(self) -> None:
-        relatorio, falhas = canario.correr(ROOT)
+        relatorio, falhas = _canario_do_repositorio(ROOT)
         self.assertEqual(falhas, [])
         self.assertEqual(len(relatorio), len(canario.MUTACOES))
 
@@ -432,7 +454,25 @@ class TestCLI(ComArvore):
 
 class TestCLISobreORepositorio(unittest.TestCase):
     def test_canario_pela_cli(self) -> None:
-        codigo, saida, erro = _silencioso(["--root", str(ROOT), "canario"])
+        """A CLI chega ao canario com a raiz que recebeu, e imprime o veredicto dele.
+
+        O canario em si corre uma vez por modulo (`_canario_do_repositorio`): o
+        `correr` que a CLI chama e substituido por um espiao que regista a raiz e
+        as mutacoes com que foi chamado e devolve o resultado **real** do canario
+        sobre essa raiz. Uma CLI que deixasse de chamar o canario, ou o chamasse
+        sobre outra arvore ou com outra lista, fica vermelha aqui.
+        """
+        chamadas: list[tuple[Path, tuple[Mutacao, ...]]] = []
+
+        def espiao(raiz: Path, mutacoes: tuple[Mutacao, ...] = canario.MUTACOES):
+            chamadas.append((Path(raiz).resolve(), mutacoes))
+            if mutacoes is not canario.MUTACOES:
+                return _CORRER(raiz, mutacoes)
+            return _canario_do_repositorio(raiz)
+
+        with mock.patch.object(canario, "correr", espiao):
+            codigo, saida, erro = _silencioso(["--root", str(ROOT), "canario"])
+        self.assertEqual(chamadas, [(ROOT.resolve(), canario.MUTACOES)])
         self.assertEqual((codigo, erro), (0, ""))
         self.assertIn("0 sobreviventes", saida)
 
