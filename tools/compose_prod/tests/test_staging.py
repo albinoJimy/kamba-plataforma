@@ -165,10 +165,15 @@ class TestBorda(unittest.TestCase):
         for servico in ("gwy", "onboarding-web", "pay"):
             self.assertEqual(arranque.ambiente_de(COMPOSE, servico)["PORT"].strip('"'), borda.PORTAS[servico])
         self.assertIn('"rails", "server", "-b", "0.0.0.0", "-p", "3000"', COMPOSE)
+        # KAM-310: o nginx da politica escuta onde a borda o procura.
+        conf = (RAIZ / "infra/compose/staging/privacidade/default.conf").read_text(encoding="utf-8")
+        self.assertIn(f"listen {borda.PORTAS['privacidade']};", conf)
 
     def test_cada_servico_da_pilha_tem_rota_ou_razao(self):
         alvos = {s for _, _, s in borda.regras(BORDA)}
         self.assertEqual(alvos, {"gwy", "onboarding-web", "chatwoot", "pay", "privacidade"})
+        # KAM-310: cada destino da borda e um servico do compose; sem ele, a rota dava 502.
+        self.assertLessEqual(alvos, set(_servicos()[1]))
         self.assertEqual(set(_servicos()[1]) - alvos, set(borda.SERVICOS_FORA_DA_BORDA))
 
     def test_o_guia_so_esta_fora_enquanto_staging_nao_o_montar(self):
