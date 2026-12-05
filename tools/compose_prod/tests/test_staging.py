@@ -168,7 +168,7 @@ class TestBorda(unittest.TestCase):
 
     def test_cada_servico_da_pilha_tem_rota_ou_razao(self):
         alvos = {s for _, _, s in borda.regras(BORDA)}
-        self.assertEqual(alvos, {"gwy", "onboarding-web", "chatwoot", "pay"})
+        self.assertEqual(alvos, {"gwy", "onboarding-web", "chatwoot", "pay", "privacidade"})
         self.assertEqual(set(_servicos()[1]) - alvos, set(borda.SERVICOS_FORA_DA_BORDA))
 
     def test_o_guia_so_esta_fora_enquanto_staging_nao_o_montar(self):
@@ -203,6 +203,31 @@ class TestBorda(unittest.TestCase):
             with self.subTest(novo):
                 self.assertEqual(BORDA.count(velho), 1)
                 self.assertEqual(_desacordos(BORDA.replace(velho, novo)), esperado)
+
+    def test_a_privacidade_so_pelo_caminho_exacto_e_so_em_staging(self):
+        """KAM-310: a pagina da politica vai pelo caminho exacto, e `prod` nao a tem."""
+        self.assertIn(borda.DO_PRIVACIDADE[0], borda.regras(BORDA))
+        self.assertEqual(borda.destinos(borda.regras(BORDA), "/privacidade"), ["privacidade"])
+        for caminho in ("/privacidade-nao-existe", "/privacidade/x", "/onboarding/privacidade"):
+            with self.subTest(caminho):
+                self.assertEqual(borda.destinos(borda.regras(BORDA), caminho), [])
+        prod = (RAIZ / "infra/compose/docker-compose.prod.yml").read_text(encoding="utf-8")
+        self.assertNotIn("privacidade", prod)
+        self.assertNotIn("privacidade", (RAIZ / "infra/compose/caddy/Caddyfile").read_text(encoding="utf-8"))
+
+    def test_canario_da_privacidade(self):
+        rota = "\t\thandle /privacidade {\n\t\t\treverse_proxy privacidade:8080\n"
+        self.assertEqual(BORDA.count(rota), 1)
+        self.assertEqual(_desacordos(BORDA.replace(rota, rota.replace("/privacidade {", "/privacidade/* {"))),
+                         ["/privacidade/*: a borda encaminha o que ninguem serve"])
+        for nome, mexida in (
+            ("o prefixo do no", rota.replace("/privacidade {", "/privacidade* {")),
+            ("outra porta", rota.replace(":8080", ":80")),
+        ):
+            with self.subTest(nome), self.assertRaises(borda.BordaInesperada):
+                borda.regras(BORDA.replace(rota, mexida))
+        sem_rota = BORDA.replace(rota + "\t\t}\n", "")
+        self.assertNotIn("privacidade", {s for _, _, s in borda.regras(sem_rota)})
 
     def test_canario_uma_rota_nova_avermelha(self):
         rotas = {s: borda.rotas_de(p) for s, p in borda.PASTAS.items()}

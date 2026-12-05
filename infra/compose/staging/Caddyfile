@@ -92,6 +92,12 @@
 			reverse_proxy pay:3030
 		}
 
+		# KAM-310: a política de privacidade deste ambiente, pelo caminho exacto que a
+		# app de teste da Meta pede. O serviço só existe em `staging`.
+		handle /privacidade {
+			reverse_proxy privacidade:8080
+		}
+
 		# O painel de atendimento. O resto das rotas dele está na lista fechada.
 		handle /app/* {
 			reverse_proxy chatwoot:3000

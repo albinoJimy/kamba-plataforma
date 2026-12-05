@@ -3,7 +3,7 @@
 **Produto:** KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para o mercado angolano
 **Natureza:** Produto/plataforma standalone (sem cliente institucional)
 **Documentos-fonte:** conjunto técnico [`../docs/tecnica/`](../docs/tecnica/INDICE.md) e [`../docs/exploracao/14-tese-minima-e-plano-de-validacao.md`](../docs/exploracao/14-tese-minima-e-plano-de-validacao.md)
-**Versão do conjunto:** 1.128
+**Versão do conjunto:** 1.129
 **Data de emissão:** Outubro de 2026
 **Classificação:** Documento de Referência — Interno
 **Estado:** backlog **proposto** (nenhum ticket ratificado; ver `00_KAMBA_Carta.md` §6)
@@ -12,7 +12,7 @@
 
 ## 1. Propósito
 
-Este conjunto materializa o **backlog executável** da KAMBÁ para a **Fase 0 (Fundação / esqueleto andante)** e a **Fase 1 (Piloto)**. Decompõe o trabalho em **303 tickets atómicos (KAM-001 a KAM-303)** distribuídos por **11 epics** (KAM-111 a KAM-117 foram acrescentados na consolidação, e o KAM-128 a KAM-148, e o KAM-149 depois dela; todos pertencem aos epics indicados no §3.1), cada um com critérios de aceitação SMART, Definition of Done, testes requeridos e prompt de handoff para o **Claude Code (CLI)**.
+Este conjunto materializa o **backlog executável** da KAMBÁ para a **Fase 0 (Fundação / esqueleto andante)** e a **Fase 1 (Piloto)**. Decompõe o trabalho em **310 tickets atómicos (KAM-001 a KAM-310)** distribuídos por **11 epics** (KAM-111 a KAM-117 foram acrescentados na consolidação, e o KAM-128 a KAM-148, e o KAM-149 depois dela; todos pertencem aos epics indicados no §3.1), cada um com critérios de aceitação SMART, Definition of Done, testes requeridos e prompt de handoff para o **Claude Code (CLI)**.
 
 O que **não** está aqui: a Fase 2 (Clusters) e a Fase 3 (Escala). Esses epics (geo e logística, estafetas, analytics e Score, índice federado, AdsEngine, vitrine SEO, API pública, Fluxo B) só se escrevem quando o **Gate do Piloto (KAM-110)** for verde. Está declarado em §6.
 
@@ -56,11 +56,11 @@ O backlog é a interface entre o conjunto técnico (`../docs/tecnica/`) e a exec
 | EPIC-05 Pagamentos e Billing | KAM-052 – KAM-060, KAM-175, KAM-197, KAM-277, KAM-278, KAM-288, KAM-289, KAM-297, KAM-298 | 17 | 0–1 |
 | EPIC-06 Índice e Pesquisa | KAM-061 – KAM-064, KAM-193, KAM-199, KAM-212 | 7 | 1 |
 | EPIC-07 Segurança e Conformidade | KAM-065 – KAM-074, KAM-112, KAM-113, KAM-149, KAM-189, KAM-205, KAM-274, KAM-286, KAM-300 | 18 | 0–1 |
-| EPIC-08 Topologia e Operação | KAM-075 – KAM-085, KAM-187, KAM-188, KAM-242, KAM-249, KAM-257, KAM-259 – KAM-273, KAM-276, KAM-280, KAM-281, KAM-285, KAM-293, KAM-294, KAM-296 | 38 | 0–1 |
+| EPIC-08 Topologia e Operação | KAM-075 – KAM-085, KAM-187, KAM-188, KAM-242, KAM-249, KAM-257, KAM-259 – KAM-273, KAM-276, KAM-280, KAM-281, KAM-285, KAM-293, KAM-294, KAM-296, KAM-310 | 39 | 0–1 |
 | EPIC-09 Onboarding e Governação | KAM-086 – KAM-099, KAM-116, KAM-117, KAM-190 – KAM-192, KAM-195, KAM-196, KAM-198, KAM-200, KAM-201, KAM-203, KAM-206 – KAM-210, KAM-218 – KAM-219, KAM-225, KAM-233, KAM-236, KAM-239, KAM-240, KAM-248, KAM-253, KAM-254 | 40 | 1 |
 | EPIC-10 Spikes, Validação e Gates | KAM-100 – KAM-110 | 11 | 0–1 |
 | EPIC-11 Módulos de Entrada | KAM-118 – KAM-127, KAM-211, KAM-215 – KAM-217, KAM-220 – KAM-224, KAM-226 – KAM-228, KAM-230 – KAM-232, KAM-234, KAM-237, KAM-238, KAM-241, KAM-243 – KAM-246, KAM-251, KAM-252, KAM-255, KAM-256, KAM-303 | 38 | 1 |
-| **TOTAL** | **KAM-001 – KAM-303** | **303** | — |
+| **TOTAL** | **KAM-001 – KAM-310** | **310** | — |
 
 ### 3.2 Fases
 
@@ -332,6 +332,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-293 | O *compose* de `prod` dá ao `gwy` e ao `agr` o que o arranque exige, e o Chatwoot arranca | fix | M | P0 | 1 | KAM-076, KAM-260 |
 | KAM-294 | A pilha de `staging` aplicada no primeiro nó pelo comando versionado, e a saúde medida | feature | S | P1 | 1 | KAM-271, KAM-272 |
 | KAM-296 | O token do canal da loja de `staging` instalado no nó, para a loja responder | feature | M | P1 | 1 | KAM-276, KAM-294 |
+| KAM-310 | A página da política de privacidade de `staging` versionada, para sobreviver ao reinício da borda | fix | S | P1 | 1 | KAM-272, KAM-273 |
 
 ### EPIC-09 — Onboarding e Governação
 
@@ -604,3 +605,4 @@ Um defeito encontrado fora do escopo não é corrigido no meio de outro ticket: 
 | 1.126 | Dezembro 2026 | **KAM-300** acrescentado ao **EPIC-07** pela coordenação, a partir de um achado de passagem da sessão do KAM-286 (uma `db/tests` local de 8346 s), e entregue no mesmo PR: o `AGORA` dos ensaios da base lê-se da transacção do ensaio, e não do relógio da importação (`../db/tests/test_retencao_bd.py` e `../db/tests/test_revisao_schema.py`). Depende do KAM-071, com o `Bloqueia` recíproco. **Superfícies:** a linha do §4, a gama e a contagem do §1, a linha do §3.1 (EPIC-07 **18**) e o TOTAL, a «Tabela Resumo» do `EPIC-07`, o `../README.md` e a prosa do `EPIC-07`. Contagem: 299 → 300, depois do KAM-299 (#327), que funde antes. | Equipa KAMBÁ |
 | 1.127 | Dezembro 2026 | **KAM-301** acrescentado ao **EPIC-03** no PR do **KAM-295**, por decisão do fundador de 2026-12-04 (respondida à coordenação): a loja é avisada ao registar um artigo cujo nome a guarda de saída não deixaria sair. Fase 1, P2, depende do KAM-295, cujo `Bloqueia` o ganha. **Superfícies:** a linha do §4, a gama e a contagem do §1, a linha do §3.1 (EPIC-03 **32**) e o TOTAL, a «Tabela Resumo» do `EPIC-03`, o `../README.md` e a prosa do `EPIC-07`. Contagem: 300 → 301, depois do KAM-300 (#329), que fundiu antes. | Equipa KAMBÁ |
 | 1.128 | Dezembro 2026 | **KAM-302** acrescentado ao **EPIC-03** e **KAM-303** ao **EPIC-11** pela coordenação, a partir de achados fora de âmbito, sem implementação. O KAM-302 vem do KAM-299 (#335), que só voltou a registar a *baseline* do Vendedor: as dos Serviços e do Dono voltam a registar-se contra a política de guardas em vigor. Fase 1, P2, depende do KAM-040, do KAM-125 e do KAM-299, cujos `Bloqueia` o ganham. O KAM-303 vem do KAM-301 (#334), cujo aviso pede ao dono que reveja o nome sem lhe dar onde: o dono muda o nome de um artigo pelo chat depois de o rascunho estar gravado. Fase 1, P2, depende do KAM-119 e do KAM-301, cujos `Bloqueia` o ganham. **Superfícies:** as duas linhas do §4, a gama e a contagem do §1, as linhas do §3.1 (EPIC-03 **33**, EPIC-11 **38**) e o TOTAL, a «Tabela Resumo» do `EPIC-03` e a do `EPIC-11`, o `../README.md` e a prosa do `EPIC-07`. Contagem: 301 → 303. | Equipa KAMBÁ |
+| 1.129 | Dezembro 2026 | **KAM-310** acrescentado ao **EPIC-08** pela sessão que reaplicou a `main` no nó de `staging`, a partir de uma deriva medida no nó, e entregue no mesmo PR: a página da política de privacidade que a app de teste da Meta pede estava servida por objectos postos à mão a 2026-12-03 e por uma rota que só existia no ficheiro montado do Pod do `proxy-tls`, e que caía no reinício seguinte. O serviço, o texto (igual, byte a byte, ao que o nó servia) e a rota passam ao compose de `staging`. Contagem: 303 → 310, com o **KAM-304** a **KAM-309** reclamados por outros PR por fundir: este PR funde depois deles. Decisão do fundador de 2026-12-05 | KAM-310 |
