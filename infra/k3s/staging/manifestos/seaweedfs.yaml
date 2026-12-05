@@ -55,6 +55,7 @@ items:
           labels:
             app.kubernetes.io/name: "seaweedfs"
             kamba/rede-data: "sim"
+            kamba/rede-sto: "sim"
         spec:
           automountServiceAccountToken: false
           containers:

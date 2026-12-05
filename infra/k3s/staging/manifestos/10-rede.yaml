@@ -82,6 +82,28 @@ items:
   - apiVersion: "networking.k8s.io/v1"
     kind: "NetworkPolicy"
     metadata:
+      name: "rede-sto"
+      namespace: "kamba-staging"
+    spec:
+      podSelector:
+        matchLabels:
+          kamba/rede-sto: "sim"
+      policyTypes:
+        - "Ingress"
+        - "Egress"
+      ingress:
+        - from:
+            - podSelector:
+                matchLabels:
+                  kamba/rede-sto: "sim"
+      egress:
+        - to:
+            - podSelector:
+                matchLabels:
+                  kamba/rede-sto: "sim"
+  - apiVersion: "networking.k8s.io/v1"
+    kind: "NetworkPolicy"
+    metadata:
       name: "saida-ao-proxy"
       namespace: "kamba-staging"
     spec:

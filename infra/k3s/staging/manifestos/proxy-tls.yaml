@@ -39,6 +39,7 @@ items:
           labels:
             app.kubernetes.io/name: "proxy-tls"
             kamba/rede-app: "sim"
+            kamba/rede-sto: "sim"
         spec:
           automountServiceAccountToken: false
           containers:
