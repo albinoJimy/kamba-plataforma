@@ -1,0 +1,51 @@
+# TEMPORARIO (KAM-306): mede cada suite de tools/ no runner. Sai antes do commit final.
+name: kam306-tempos
+
+on:
+  push:
+    branches: ["feature/KAM-306-*"]
+
+permissions:
+  contents: read
+
+jobs:
+  lista:
+    runs-on: ubuntu-latest
+    outputs:
+      suites: ${{ steps.l.outputs.suites }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: l
+        shell: bash
+        run: |
+          s=$(ls tools/*/tests/test_*.py | cut -d/ -f2 | sort -u | python3 -c 'import sys,json;print(json.dumps(sys.stdin.read().split()))')
+          echo "suites=$s" >> "$GITHUB_OUTPUT"
+
+  suite:
+    needs: lista
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJson(needs.lista.outputs.suites) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/preparar
+      - name: tempo
+        shell: bash
+        env:
+          PYTHONPATH: ${{ github.workspace }}/tools:${{ github.workspace }}/libs/py-core/src:${{ github.workspace }}/services/agr/src
+        run: |
+          cd tools
+          ini=$(date +%s)
+          set +e
+          ../.venv/bin/python -m coverage run --branch --source=. --omit="*/tests/*" \
+            -m unittest discover -s "${{ matrix.suite }}/tests" -t . --durations 12 > ../saida.log 2>&1
+          rc=$?
+          fim=$(date +%s)
+          tail -40 ../saida.log
+          echo "KAM306 ${{ matrix.suite }} rc=$rc parede=$((fim-ini))s $(grep -E '^Ran [0-9]+ tests? in' ../saida.log)"
+          exit $rc
