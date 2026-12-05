@@ -101,10 +101,12 @@ STO_QUEM = [
     ("method GET", []),
     ("vars_regexp {http.request.orig_uri} " + STO_URI, []),
     ("not header Authorization *", []),
+    ("not host seaweedfs", []),
 ]
 STO_COMO = [
     ("reverse_proxy seaweedfs:8333", [
         ("header_up -Cookie", []), ("header_up -X-Forwarded-Host", []), ("header_down -Set-Cookie", []),
+        ("header_down -Server", []), ("header_down -Seaweed-*", []),
         ("header_down Content-Security-Policy \"default-src 'none'; sandbox\"", []),
         ("header_down X-Content-Type-Options nosniff", []),
     ]),

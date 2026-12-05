@@ -22,7 +22,12 @@ cada borda:
 - **so leitura, pela borda**: uma escrita (`PUT`, `POST`, `DELETE`), uma listagem (a
   raiz, o *bucket*, o prefixo), uma consola, outra classe, um `HEAD`, um parametro a
   mais e uma credencial no `Authorization` dao o 404 da borda, sem chegar ao servidor;
-- **o `Host`**: um `X-Forwarded-Host` forjado nao muda o que o servidor confere.
+- **o `Host`**: um `X-Forwarded-Host` forjado nao muda o que o servidor confere, e um
+  URL assinado para o endpoint interno, com o `Host` dele, da o 404 da borda.
+
+O corte do `Cookie` e do `Set-Cookie` **nao** se mede aqui: a 4.48 ignora um e nunca manda
+o outro. Quem o prende e o leitor da borda (`borda_staging.STO_COMO`), que levanta com
+qualquer linha a menos.
 
 Sai 0 com todos os casos certos, 1 com algum errado, 2 sem Docker. O relatorio nao leva
 enderecos, portas, chaves nem URLs assinados.
@@ -169,16 +174,16 @@ def correr() -> dict:
             nome: administrar("PUT", f"/{BUCKET}/{k}", dados) for nome, (_, k, dados) in objectos.items()
         }
 
-        def assinador(agora: datetime.datetime | None = None):
+        def assinador(agora: datetime.datetime | None = None, endpoint: str = f"https://{PUBLICO}"):
             config = StorageConfig(
-                endpoint=f"https://{PUBLICO}", bucket=BUCKET, regiao=REGIAO,
+                endpoint=endpoint, bucket=BUCKET, regiao=REGIAO,
                 destino=DestinoDeArmazenamento(country="AO", provider="seaweedfs", apd_ref=None),
             )
             return criar_storage_s3(config=config, secrets=Cofre(acesso, segredo), agora=(lambda: agora) if agora else None)
 
-        def url_de(nome: str, agora: datetime.datetime | None = None) -> str:
+        def url_de(nome: str, agora: datetime.datetime | None = None, endpoint: str = f"https://{PUBLICO}") -> str:
             tenant, k, _ = objectos[nome]
-            return assinador(agora).sign_url(Ctx(tenant), ObjectRef(k, 0), ttl_seconds=300)
+            return assinador(agora, endpoint).sign_url(Ctx(tenant), ObjectRef(k, 0), ttl_seconds=300)
 
         url_a = url_de("a")
         _, k_a, bytes_a = objectos["a"]
@@ -211,6 +216,10 @@ def correr() -> dict:
             "isolamento: a assinatura trocada": ("GET", f"{caminho_a}?{trocada}", {}, "servidor"),
             "isolamento: expirado": ("GET", de(url_de("a", velho)), {}, "servidor"),
             "isolamento: outro Host": ("GET", de(url_a), {"Host": "outro.invalid"}, "servidor"),
+            # Um URL assinado para o endpoint interno, com o Host dele: nao se abre de fora.
+            "interno: o URL assinado para o seaweedfs": (
+                "GET", de(url_de("a", endpoint="http://seaweedfs:8333")), {"Host": "seaweedfs:8333"}, "borda",
+            ),
             "escrita: PUT com o URL de leitura": ("PUT", de(url_a), {}, "borda"),
             "escrita: PUT com credencial": ("PUT", caminho_a, sem_host, "borda"),
             "escrita: POST de um multipart": ("POST", f"{caminho_a}?uploads", {}, "borda"),
@@ -253,7 +262,11 @@ def correr() -> dict:
                     medida["csp_sandbox"] = cab.get("content-security-policy") == "default-src 'none'; sandbox"
                     medida["nosniff"] = cab.get("x-content-type-options") == "nosniff"
                     medida["sem_cookie"] = "set-cookie" not in cab
-                    medida["certo"] = medida["certo"] and medida["csp_sandbox"] and medida["nosniff"] and medida["sem_cookie"]
+                    # A 4.48 diz a versao no `Server` e o dono no `Seaweed-X-Amz-Owner`.
+                    medida["sem_servidor"] = "server" not in cab and not any(k.startswith("seaweed-") for k in cab)
+                    medida["certo"] = medida["certo"] and all(
+                        medida[k] for k in ("csp_sandbox", "nosniff", "sem_cookie", "sem_servidor")
+                    )
                 if esperado == "servidor":
                     medida["sem_bytes_de_b"] = objectos["b"][2] not in corpo
                     medida["certo"] = medida["certo"] and medida["sem_bytes_de_b"]
@@ -280,7 +293,9 @@ def avaliar(r: dict) -> dict[str, bool]:
         "controlo_sem_borda": r["controlo_sem_borda"] == 200,
         "positivo": grupo("positivo"),
         "isolamento": grupo("isolamento"),
-        "so_leitura": all(grupo(g) for g in ("escrita", "listagem", "consola", "outra classe", "metodo", "consulta", "credencial")),
+        "so_leitura": all(grupo(g) for g in (
+            "escrita", "listagem", "consola", "outra classe", "metodo", "consulta", "credencial", "interno",
+        )),
         "tres_bordas": {n.split(" | ", 1)[0] for n in casos} == set(borda_prod.BORDAS),
     }
 

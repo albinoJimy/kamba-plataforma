@@ -677,7 +677,7 @@ def r_imagens(dados: Dados) -> list[Achado]:
 
 
 def r_redes_declaradas(dados: Dados) -> list[Achado]:
-    """Criterio 3: as quatro redes existem, e so `edge` tem rota para fora."""
+    """Criterio 3: as redes de `REDES` existem, e so `edge` tem rota para fora."""
     achados: list[Achado] = []
     documento = dados.prod.documento
     topo = documento.mapa(documento.raiz)
@@ -686,7 +686,7 @@ def r_redes_declaradas(dados: Dados) -> list[Achado]:
             Achado(
                 "rede-em-falta", dados.prod.ficheiro, 0,
                 "o compose de producao nao declara `networks:`. O criterio 3 pede "
-                "quatro redes isoladas.",
+                "redes isoladas.",
             )
         ]
     declaradas = documento.mapa(documento.resolver(topo["networks"]))
@@ -724,14 +724,14 @@ def r_redes_declaradas(dados: Dados) -> list[Achado]:
                 )
             )
 
-    # E **nenhuma** alem das quatro. A revisao adversarial atravessou isto: uma
+    # E **nenhuma** alem das de `REDES` (quatro, e a `sto` do KAM-255). A revisao adversarial atravessou isto: uma
     # quinta rede sem `internal`, com um servico de `app` dentro, dava-lhe saida
     # directa — e o guiao dos dez destinos continuava verde, porque sonda `app`.
     for rede in sorted(set(declaradas) - set(REDES)):
         achados.append(
             Achado(
                 "rede-nao-declarada", dados.prod.ficheiro, declaradas[rede].linha,
-                f"a rede `{rede}` nao e uma das quatro do `docs/tecnica/09` §3.2 "
+                f"a rede `{rede}` nao e uma das do `docs/tecnica/09` §3.2 "
                 "regra 2. Uma rede a mais e um caminho de saida que nenhuma regra "
                 "verifica e que o guiao dos dez destinos nao sonda.",
             )
@@ -778,7 +778,7 @@ def r_redes_por_servico(dados: Dados) -> list[Achado]:
                 Achado(
                     "rede-nao-declarada", dados.prod.ficheiro, linha,
                     f"o servico `{nome}` esta na rede `{rede}`, que nao e uma das "
-                    "quatro. Uma rede a mais e um caminho que nenhuma regra verifica.",
+                    "do `docs/tecnica/09` §3.2. Uma rede a mais e um caminho que nenhuma regra verifica.",
                 )
             )
         # O manifesto diz em que rede o servico vive; se disser uma e o compose
