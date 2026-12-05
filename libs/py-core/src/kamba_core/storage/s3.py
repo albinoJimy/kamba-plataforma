@@ -2,7 +2,8 @@
 
 Espelho de `packages/core-ts/src/storage/s3.ts`. Fala com qualquer servidor que
 implemente o subconjunto abaixo: **qual** e configuracao (`config.py`), e a
-decisao D6 — SeaweedFS auto-alojado ou S3 gerido — fica onde esta, aberta. O que
+decisao D6 — SeaweedFS auto-alojado ou S3 gerido — fechou por SeaweedFS (2026-12-05) sem
+tocar neste motor. O que
 foi exercitado contra um servidor real esta em
 `docs/evidencia/KAM-011-seaweedfs.md`; contra um S3 gerido **nada foi
 verificado**.

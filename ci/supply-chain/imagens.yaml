@@ -137,8 +137,9 @@ imagens:
 
   # KAM-011. Servidor S3 **de teste**: so aparece em
   # `infra/compose/docker-compose.storage.yml`, que `make storage-contrato`
-  # levanta e apaga. Estar neste inventario nao e a decisao D6 (SeaweedFS ou S3
-  # gerido), que continua aberta: e o registo do digest de uma imagem que o
+  # levanta e apaga. Estar neste inventario nao foi a decisao D6 (SeaweedFS ou
+  # S3 gerido), que fechou por SeaweedFS a 2026-12-05 (`docs/tecnica/00` §13.3,
+  # registada pelo KAM-257): e o registo do digest de uma imagem que o
   # repositorio referencia.
   - nome: chrislusf/seaweedfs
     etiqueta: "4.48"

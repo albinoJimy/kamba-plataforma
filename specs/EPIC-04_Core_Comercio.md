@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Core de Comércio |
-| Versão | 1.38 |
+| Versão | 1.39 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -3652,7 +3652,7 @@ Independente, sobre a `cd56d21e`, só de leitura. Nenhuma ligação sem nome que
 | R3 | Deriva de licença do Medusa (Enterprise desde 2026-08-11); custo da licença Enterprise | CONFIRMADO / NÃO VERIFICADO (custo) | D3; KAM-041, KAM-042 | AC-7 no CI; permissões por tenant na nossa API; não contornar a licença |
 | R4 | Mercur: falhas de autorização entre vendedores até 2026-10-08; payout só Stripe Connect (Angola NÃO VERIFICADO) | CONFIRMADO / NÃO VERIFICADO | D3, D2; KAM-041 | Fora do Piloto; reavaliar com a mesma suite ISO e revisão independente |
 | R5 | Imagens de produto com pessoas enviadas a LLM de visão no estrangeiro | A confirmar por parecer | D1, D9; KAM-049 | Gate de transferência por tenant; EXIF removido; fila humana |
-| R6 | Local do *object storage* para fotos | Decisão aberta | D6; KAM-049 | `StorageProvider` (KAM-011); decisão acompanha D1 |
+| R6 | Local do *object storage* para fotos | Decidida: SeaweedFS (D6, fechada a 2026-12-05 por SeaweedFS) | D6; KAM-049 | `StorageProvider` (KAM-011); decisão acompanha D1 |
 | R7 | Prazo óptimo de reserva (24–72 h) e comportamento do facilitador (`valid_until`, callback atrasado) | Hipótese | D4; KAM-045 | Parâmetros *proposta*; calibrar no Piloto; consulta final ao PAY |
 | R8 | Persistência da agenda do vertical Serviços: `../docs/tecnica/03` não especifica o módulo `servicos` | Decisão aberta | D3; KAM-047 | DDL *proposta*, a ratificar em `../docs/tecnica/03`; restrição de exclusão a validar |
 | R9 | Prazo de retenção fiscal e anonimização compatível; direito de desistência de 7 dias úteis em compras por WhatsApp | NÃO VERIFICADO / INDÍCIO | KAM-104; KAM-050 | Parâmetros por tenant sem valor assumido; estados existem, prazos não |
@@ -3717,3 +3717,4 @@ Independente, sobre a `cd56d21e`, só de leitura. Nenhuma ligação sem nome que
 | 1.36 | Dezembro 2026 | O `Bloqueia` do KAM-279 ganha KAM-289. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.37 | Dezembro 2026 | **KAM-279 entregue, com dois critérios por fechar.** Verificação no bloco: sete dos nove critérios e duas das três linhas de DoD marcados; o 5 e o 8 esperam pelo ensaio de ponta a ponta com o serviço de pagamentos do KAM-278. Decisões do fundador e técnicas registadas no bloco. Número **provisório**: renumera-se na integração | Equipa KAMBÁ |
 | 1.38 | Dezembro 2026 | **KAM-280 (EPIC-08):** as células de credor do agendamento — no KAM-045 (critério 4 e a nota da secção de verificação), no KAM-046 (critérios 5 e 7 e a caixa 1 da DoD) e no KAM-048 (caixa 1 da DoD) — passam a dizer que o agendamento de `staging` é do KAM-280 e o de `prod` do KAM-078; o prazo do dono fica agendado, e a expiração das reservas e os lembretes ficam por agendar, com a razão no inventário. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
+| 1.39 | Dezembro 2026 | KAM-257: o risco R6 deixa de ser decisão aberta: a D6 fechou por SeaweedFS no k3s dos servidores do fundador (decisão dele de 2026-12-05, `../docs/tecnica/00_Arquitectura_Solucao.md` §13.3). | Equipa KAMBÁ |

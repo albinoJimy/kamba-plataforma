@@ -452,6 +452,15 @@ class TestPassoDaBase(unittest.TestCase):
         chamadas, feito = self._correr(f, self._pilha(nosso), corre, outra, (0, "", ""), lista)
         self.assertEqual(feito, "bucket: criado")
         self.assertIn("s3.bucket.create -name kamba-x", chamadas[2].args[0][-1])
+        # KAM-257: o `weed shell` leva o certificado de cliente do gRPC, o que a `entrypoint` escreve,
+        # e um `timeout`. Sem ele o `exec` fica parado (medido: 91 s sem saida).
+        for chamada in (chamadas[1], chamadas[2], chamadas[3]):
+            linha = chamada.args[0][-1]
+            for x in ("CA", "CLIENT_CERT", "CLIENT_KEY"):
+                self.assertIn(f"WEED_GRPC_{x}=/tmp/grpc/tls.pem ", linha)
+            self.assertRegex(linha, r"\| [^|]*timeout \d+ weed shell ")
+        compose = (RAIZ / "infra" / "compose" / "docker-compose.staging.yml").read_text(encoding="utf-8")
+        self.assertIn("> /tmp/grpc/tls.pem", compose)
         self.assertIsInstance(
             self._correr(f, self._pilha(nosso), corre, outra, (0, "", ""), outra)[1], preparar_staging.Falha
         )

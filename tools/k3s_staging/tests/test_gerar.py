@@ -98,6 +98,13 @@ class TestFonte(unittest.TestCase):
                 alvo.write_text(original.replace(antes, depois, 1), encoding="utf-8")
                 with self.subTest(depois), self.assertRaises((fonte.FormaDesconhecida, KeyError)):
                     fonte.ler(raiz)
+            # KAM-257: a `entrypoint` de staging que nao e a de prod sem o lancador. O manifesto usa a
+            # de prod, e uma linha a menos aqui era um arranque que o k3s nao corria.
+            antes = "        unset KAMBA_SECRET_STORAGE_GRPC_TLS\n"
+            self.assertEqual(original.count(antes), 1)
+            alvo.write_text(original.replace(antes, ""), encoding="utf-8")
+            with self.assertRaisesRegex(fonte.FormaDesconhecida, "`seaweedfs`: a `entrypoint` de staging"):
+                fonte.ler(raiz)
 
 
 class TestGerar(unittest.TestCase):

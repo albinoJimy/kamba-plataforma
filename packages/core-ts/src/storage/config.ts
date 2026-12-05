@@ -4,9 +4,9 @@
  * Dois assuntos num ficheiro, porque são a mesma pergunta feita no arranque:
  * **«para onde é que isto vai escrever?»**
  *
- * 1. Onde está o servidor — `endpoint`, `bucket`, `regiao`. É isto que deixa a
- *    decisão D6 aberta: trocar de SeaweedFS para um S3 gerido é trocar
- *    variáveis, não código.
+ * 1. Onde está o servidor — `endpoint`, `bucket`, `regiao`. A D6 fechou por
+ *    SeaweedFS (2026-12-05), e o código continua sem a escolher: trocar para um
+ *    S3 gerido seria trocar variáveis, não código.
  * 2. Em que **país** e com que **fornecedor** ficam os bytes — `destino.country`
  *    e `destino.provider`. Não são decoração: o ADR-008 diz que nenhum dado
  *    pessoal de produção sai de Angola sem o procedimento da APD, e o

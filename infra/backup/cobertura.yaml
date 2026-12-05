@@ -190,10 +190,9 @@ cobertura:
     credor: "o fundador (D6)"
     razao: >-
       «Replicacao do bucket para o repositorio» pressupoe saber **que**
-      armazenamento e. A D6 esta aberta e o `seaweedfs` esta atras do perfil
-      `sto-proprio` no compose de producao (KAM-076, criterio 7, **nao
-      satisfeito**); o S3 gerido nao tem fornecedor escolhido. Escrever uma
-      regra de replicacao para um dos dois era escolher a D6 aqui.
+      armazenamento e. Era a D6, que fechou por SeaweedFS a 2026-12-05
+      (`docs/tecnica/00` §13.3): a replicacao e a do `seaweedfs`, e ainda
+      nao tem ticket. O credor continua o fundador, que o atribui.
 
   - item: configuracao em git
     estado: coberto
