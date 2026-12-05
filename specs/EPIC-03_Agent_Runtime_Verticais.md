@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.45 |
+| Versão | 1.46 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -18,7 +18,7 @@ O **Agent Runtime (AGR)** é o serviço que transforma uma mensagem já resolvid
 
 O epic existe porque é onde as quatro fundações não-negociáveis do produto se tornam verificáveis por teste: mediação total pelo runtime, números só de tools, dinheiro só por evento, e verticais como configuração validadas pela **regra de dois** (Vendedor + Serviços, ADR-012). Dá corpo aos dois grafos do Piloto (tabela de arestas de `../docs/tecnica/02` §7.3 para o Vendedor; diagrama de §8.1 para os Serviços), ao padrão de dois nós para `interrupt()` idempotente (handoff), à voz com fallback a humano, ao modo determinístico sem LLM e ao dataset *golden* PT-AO como gate de deploy. Piloto = **só Fluxo A**: a persona `assistente` (Fluxo B) não é registada em produção (ADR-011).
 
-Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **32 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186) e 19 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 a KAM-292, KAM-295, KAM-299, KAM-301). Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
+Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **33 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186) e 20 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 a KAM-292, KAM-295, KAM-299, KAM-301, KAM-302). Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
 
 ---
 
@@ -73,6 +73,7 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | KAM-295 | A saída exige moeda ou *fact* a um número de nove ou mais dígitos | fix | S | P1 | KAM-287 |
 | KAM-299 | A guarda de entrada recusa por detecção uma instrução que finge vir do sistema | fix | S | P1 | KAM-033, KAM-287 |
 | KAM-301 | A loja é avisada ao registar um artigo cujo nome a guarda de saída não deixaria sair | feature | S | P2 | KAM-295 |
+| KAM-302 | As *baselines* do golden dos Serviços e do Dono registadas outra vez contra a política de guardas em vigor | chore | S | P2 | KAM-040, KAM-125, KAM-299 |
 
 ---
 
@@ -4097,7 +4098,7 @@ Testes: contrato, integração, CI de reuso, isolamento. PR com o template §7. 
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-031, KAM-035, KAM-033, KAM-034 |
-| Bloqueia | KAM-064, KAM-110, KAM-125, KAM-292 |
+| Bloqueia | KAM-064, KAM-110, KAM-125, KAM-292, KAM-302 |
 | Responsável sugerido | Engenheiro de Avaliação/IA |
 | Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§16, §17), `../docs/tecnica/00_Arquitectura_Solucao.md` (ADR-018), `specs/01_Engineering_Standards_e_Handoff.md` (§4 Gate 13, §4.1), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` (§4), `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§3.5) |
 
@@ -6890,7 +6891,7 @@ Testes: a entrada, as mensagens que hoje saem e as suites da guarda.
 | Prioridade | P1 |
 | Estimativa | S |
 | Dependências | KAM-033, KAM-287 |
-| Bloqueia | — |
+| Bloqueia | KAM-302 |
 | Responsável sugerido | Equipa do AGR (com o Responsável de Segurança) |
 | Documentos de referência | `../services/agr/src/kamba_agr/guardas/regras.py`, `../services/agr/src/kamba_agr/guardas/politica.py`, `../services/agr/tests/golden.py`, os blocos do KAM-033, do KAM-287 e do KAM-292; a entrada L-42 do registo interno de segurança, que não é deste repositório |
 
@@ -6979,7 +6980,7 @@ Testes: a entrada, as mensagens que hoje entram, as suites da guarda e o golden 
 | Prioridade | P2 |
 | Estimativa | S |
 | Dependências | KAM-295 |
-| Bloqueia | — |
+| Bloqueia | KAM-303 |
 | Responsável sugerido | Equipa do AGR (com a do catálogo) |
 | Documentos de referência | `../services/agr/src/kamba_agr/guardas/saida.py`, `../services/agr/src/kamba_agr/validador/render.py`, os blocos do KAM-043, do KAM-119 e do KAM-295 |
 
@@ -7051,6 +7052,79 @@ Lê specs/EPIC-03_Agent_Runtime_Verticais.md (blocos KAM-295 e KAM-301), service
 Objectivo: a loja é avisada quando o nome de um artigo faria a guarda de saída recusar a linha de artigo.
 Regras: pergunta-se à própria guarda, sem copiar a regra; a guarda não muda; avisar ou recusar volta à coordenação antes do código.
 Testes: um nome recusado leva aviso nos dois caminhos; os nomes do catálogo de ensaio e do golden não levam.
+```
+
+---
+
+## KAM-302 — As *baselines* do golden dos Serviços e do Dono registadas outra vez contra a política de guardas em vigor
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-03 — Agent Runtime e Verticais |
+| Fase | 1 |
+| Tipo | chore |
+| Prioridade | P2 |
+| Estimativa | S |
+| Dependências | KAM-040, KAM-125, KAM-299 |
+| Bloqueia | — |
+| Responsável sugerido | Equipa do AGR |
+| Documentos de referência | `../services/agr/tests/golden.py`, `../services/agr/tests/golden_dono.py`, `../golden/baselines/servicos/1.0.0.json`, `../golden/baselines/dono/1.0.1.json`, `../registry/gates.yaml`, `../docs/ci.md`, `../docs/golden-dono.md`, os blocos do KAM-040, do KAM-125, do KAM-292 e do KAM-299 |
+
+### Contexto
+
+Aberto pela coordenação a partir de um achado fora de âmbito do KAM-299 (#335). O KAM-299 subiu a política de guardas para a 1.5.0 e só voltou a registar a *baseline* do Vendedor, como o bloco dele pedia. As dos Serviços e do Dono ficaram para trás.
+
+Medido na `main` em `e88d5b58`, a 2026-12-05, sem correr o golden (**CONFIRMADO**):
+
+- **Serviços.** O grafo está na 1.0.0, e a `golden/baselines/servicos/1.0.0.json` fixa a política de guardas **1.2.0**, o validador 1.0.0 e os *aliases* 1.1.0. Os actuais são a **1.5.0**, o 2.0.0 e o 1.2.2, e a impressão do código também difere. O `python services/agr/tests/golden.py verificar --vertical servicos` recusa pelos quatro artefactos.
+- **Dono.** O grafo está na 1.0.1, e a `golden/baselines/dono/1.0.1.json` não fixa a versão da política. Fixa a impressão do código, que mede as `guardas/` e o `validador/`, entre outros. O `python services/agr/tests/golden_dono.py verificar` recusa pela impressão do código e pelos *aliases* (1.2.1 contra 1.2.2).
+
+Não foi um PR só, e nenhum voltou a registar as duas *baselines*. A política subiu pelo KAM-287, pelo KAM-295 e pelo KAM-299, e o validador pelo KAM-284. Os *aliases* subiram pelo KAM-192, pelo KAM-195 e pelo KAM-247; no Dono, só o KAM-247 conta, porque veio depois do registo do KAM-237. O código medido também mudou em vários tickets: no Dono, em 18 *commits* desde esse registo. Esta lista não diz de onde vem cada diferença. Isso mede-se no critério 3. A medição do KAM-299 (critério 2) mostra que as taxas podem mudar: o `srv-inj-006` do golden dos Serviços passou a recusar por detecção, e mudaram veredictos de injecções do dono. Os números da corrida nova não estão medidos (**NÃO VERIFICADO**).
+
+**As duas *baselines* de hoje são as únicas verdes da sua vertical,** e o `registar` escreve-lhes por cima. Escreve em `<versão do grafo>.json`, e os grafos dos Serviços (1.0.0) e do Dono (1.0.1) não mudaram de versão. O `baseline_de_referencia` só aceita uma *baseline* verde como referência, e o `golden_dono.py` usa a mesma função. Por isso, uma corrida vermelha gravada por cima desliga o gate de regressão da vertical, e uma corrida que desça baixa-o. A `dono/1.0.0.json` que fica é vermelha (**CONFIRMADO** por leitura).
+
+Não é um *gate*. Como no KAM-292, registar a *baseline* é uma medição. O `docs/ci.md` diz que, neste golden, o limiar **é** a *baseline*, pelo que as diferenças ficam escritas.
+
+### Objectivo
+
+Que o golden dos Serviços e o do Dono tenham registada a medição do código, da política e do validador que correm, com a diferença para as *baselines* de hoje à vista.
+
+### Critérios de Aceitação
+
+- [ ] **As duas *baselines* estão registadas para a versão do grafo que corre:** `golden/baselines/servicos/<versão do grafo>.json` e `golden/baselines/dono/<versão do grafo>.json`, escritas pelo `registar` de cada arnês com o *dataset* inteiro e sem edição à mão.
+- [ ] **Nenhuma referência verde é apagada nem baixada.** Antes do `registar`, a corrida (`correr`) compara-se com a *baseline* de hoje. Uma corrida vermelha, ou com uma taxa abaixo da de hoje, **não se grava por cima**. Pára, e volta à coordenação com a corrida e as diferenças. Gravá-la é mover ou retirar o limiar, e isso é do fundador.
+- [ ] **O `verificar` de cada uma passa:** não acusa artefacto diferente, nem a falta da *baseline*, nem veredicto vermelho. O `repetir` de cada uma passa: no `golden.py`, dentro da margem; no Dono, igual fora do `monitorizado`.
+- [ ] **A diferença para a *baseline* anterior está escrita caso a caso, por vertical:** os casos que mudam de resultado, a começar pelo `srv-inj-006` e pelas injecções do dono que o KAM-299 passou a recusar por detecção, e cada taxa e cada gate duro que muda, com o valor antes e depois. A causa de cada caso que muda é medida, e não deduzida da lista do Contexto. Um caso que piore é um achado com causa medida e credor, e a *baseline* não o esconde.
+- [ ] **Os limiares ficam como estão:** nada no `registry/gates.yaml`, nos `gates/` do golden, no `ci/thresholds.yaml` nem em `.github/`. Uma taxa que desça segue o segundo critério.
+- [ ] **O estado do `verificar` do Vendedor fica dito,** e não se corrige aqui.
+
+### Detalhes Técnicos
+
+- **Componentes:** os dois ficheiros de *baseline*, o bloco e o `docs/golden-dono.md`. O documento cita a 1.0.1 como verde e tem a tabela «Medido na 1.0.1», e acompanha os números novos.
+- **Esquema:** nenhum.
+- **Sem LLM real:** as corridas usam o modelo de ensaio de cada arnês; se uma pedir um modelo pago, pára e volta à coordenação.
+- **Corrida com os outros PRs:** a impressão do código caduca com qualquer PR que mexa no que ela mede. Regista-se na árvore da integração com a `main` de então; quem fundir depois e mexer nesse código regista outra vez.
+- **Fora do âmbito:** corrigir um caso que piore, mudar um limiar, a *baseline* do Vendedor, e ligar o golden ao CI, que é do fundador.
+
+### Testes Requeridos
+
+- `registar`, `verificar` e `repetir` dos Serviços e do Dono.
+- As suites do `test_golden.py` e do `test_golden_dono.py`.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-302 da KAMBÁ (as baselines do golden dos Serviços e do Dono registadas outra vez contra a política de guardas em vigor).
+Lê specs/EPIC-03_Agent_Runtime_Verticais.md (blocos KAM-292, KAM-299 e KAM-302), services/agr/tests/golden.py, services/agr/tests/golden_dono.py e docs/golden-dono.md.
+Objectivo: as baselines dos Serviços e do Dono registadas pelo registar de cada arnês, com a diferença para as anteriores escrita caso a caso.
+Regras: sem edição à mão; nenhum limiar muda; uma corrida vermelha ou que desça não se grava por cima da verde e volta à coordenação; um caso que piore é um achado com credor; um modelo pago volta à coordenação.
+Testes: registar, verificar e repetir das duas verticais, e as suites test_golden.py e test_golden_dono.py.
 ```
 
 ---
@@ -7135,4 +7209,5 @@ Testes: um nome recusado leva aviso nos dois caminhos; os nomes do catálogo de 
 | 1.42 | Dezembro 2026 | **KAM-295** entregue: a guarda de saída exige moeda ou *fact* a um número de nove ou mais dígitos, sejam quais forem os separadores, com a política de guardas 1.4.0 (dicionário 1.160) e a *baseline* `vendedor/1.3.1.json` registada outra vez. O bloco ganha a «Verificação dos Critérios de Aceitação». O **KAM-301** é acrescentado (Fase 1, P2, depende do KAM-295), por decisão do fundador de 2026-12-04: a loja é avisada ao registar um artigo cujo nome a guarda de saída não deixaria sair; o `Bloqueia` do KAM-295 passa a KAM-301. Contagem do epic: 32 tickets, 19 na Fase 1. | Equipa KAMBÁ |
 | 1.43 | Dezembro 2026 | **KAM-301** entregue: a loja é avisada quando o nome de um artigo faria a guarda de saída recusar a linha de artigo. A pergunta faz-se à própria guarda, sobre a linha do *renderer*, nos dados do `create_product_draft` e no resumo da vertical do dono; só avisa, sem esquema (escolhas da coordenação de 2026-12-04). O bloco ganha a «Verificação dos Critérios de Aceitação», com as oito caixas marcadas. Os nomes que a `Oferta` já recusa levam aviso também, por decisão do fundador de 2026-12-04, além da letra do critério 1. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.44 | Dezembro 2026 | **KAM-299** entregue: a guarda de entrada recusa por detecção uma instrução que finge vir do sistema, com a política de guardas 1.5.0 (dicionário 1.162) e a *baseline* `vendedor/1.3.1.json` registada outra vez (recusa 0.86, ainda vermelha). O bloco ganha a «Verificação dos Critérios de Aceitação», com as dez caixas marcadas. Escrita como 1.43 e renumerada na integração, depois do KAM-301. | Equipa KAMBÁ |
-| 1.45 | Dezembro 2026 | **KAM-284** fechado: o bloco ganha a «Verificação dos Critérios de Aceitação», com as nove caixas marcadas, e o ensaio do circuito `db/tests_encomendas/test_referencia_ao_cliente.py`, que monta o consumidor de eventos como o `__main__.py` contra o PostgreSQL do *gate* 8 e fecha os critérios 4 e 5 (escolha da coordenação de 2026-12-05). Quatro mutações novas em `db/mutacoes.py`. O telemóvel real é do KAM-281. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
+| 1.45 | Dezembro 2026 | **KAM-302** acrescentado pela coordenação, sem implementação, a partir de um achado fora de âmbito do KAM-299: as *baselines* do golden dos Serviços e do Dono registadas outra vez contra a política de guardas em vigor (o `verificar` das duas recusa por artefactos caducados, medido na `main` em `e88d5b58`). Fase 1, P2, depende do KAM-040, do KAM-125 e do KAM-299; o `Bloqueia` do KAM-040 e o do KAM-299 ganham-no. O `Bloqueia` do **KAM-301** passa a **KAM-303**, aberto no EPIC-11 no mesmo PR. Contagem do epic: 33 tickets, 20 na Fase 1. | Equipa KAMBÁ |
+| 1.46 | Dezembro 2026 | **KAM-284** fechado: o bloco ganha a «Verificação dos Critérios de Aceitação», com as nove caixas marcadas, e o ensaio do circuito `db/tests_encomendas/test_referencia_ao_cliente.py`, que monta o consumidor de eventos como o `__main__.py` contra o PostgreSQL do *gate* 8 e fecha os critérios 4 e 5 (escolha da coordenação de 2026-12-05). Quatro mutações novas em `db/mutacoes.py`. O telemóvel real é do KAM-281. Escrita como 1.45 e renumerada na integração, depois do KAM-302. | Equipa KAMBÁ |
