@@ -70,7 +70,9 @@ JOBS_COBERTURA ?= $(shell nproc 2>/dev/null || echo 4)
 # suites encontrou (lista e razao em `docs/ci.md` §3, gate 4): o `git status`
 # do `reuse_metric` na raiz real pode tomar o `index.lock` para refrescar o
 # indice enquanto outra suite le o mesmo repositorio.
-COBRE_UMA_SUITE = bash -c 'cd tools && GIT_OPTIONAL_LOCKS=0 "$$0" -m coverage run --branch --parallel-mode --source=. --omit="*/tests/*" -m unittest discover -s "$$1/tests" -t . >"$$2/python-$$1.log" 2>&1 && rm -f "$$2/python-$$1.log"' "$(ROOT)/$(VENV_PYTHON)" {} "$(ROOT)/ci/coverage"
+# Imprime a duracao de cada suite: em paralelo, o relogio do passo e o da suite
+# mais lenta, e e por esse numero que se le o ganho (KAM-306).
+COBRE_UMA_SUITE = bash -c 'cd tools && GIT_OPTIONAL_LOCKS=0 "$$0" -m coverage run --branch --parallel-mode --source=. --omit="*/tests/*" -m unittest discover -s "$$1/tests" -t . >"$$2/python-$$1.log" 2>&1 && rm -f "$$2/python-$$1.log"; r=$$?; echo "    $$1 $${SECONDS}s"; exit $$r' "$(ROOT)/$(VENV_PYTHON)" {} "$(ROOT)/ci/coverage"
 
 exige-suites:
 	@test -n "$(strip $(SUITES_DE_TOOLS))" || { \
