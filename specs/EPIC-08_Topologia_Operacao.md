@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.65 |
+| Versão | 1.66 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -78,6 +78,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | KAM-293 | O *compose* de `prod` dá ao `gwy` e ao `agr` o que o arranque exige, e o Chatwoot arranca | fix | M | P0 | KAM-076, KAM-260 |
 | KAM-294 | A pilha de `staging` aplicada no primeiro nó pelo comando versionado, e a saúde medida | feature | S | P1 | KAM-271, KAM-272 |
 | KAM-296 | O token do canal da loja de `staging` instalado no nó, para a loja responder | feature | M | P1 | KAM-276, KAM-294 |
+| KAM-309 | Os `CronJob` de `staging` esperam pelas regras de rede do Pod antes de abrir a base | fix | S | P1 | KAM-280, KAM-294 |
 
 ---
 
@@ -4357,7 +4358,7 @@ Testes: as recusas, a credencial, o webhook e a suite da semente.
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-272, KAM-278, KAM-279 |
-| Bloqueia | KAM-281 |
+| Bloqueia | KAM-281, KAM-309 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `../services/agr/src/kamba_agr/retencao.py`, `../db/particoes.py`, `../services/com/src/reservations/scheduler.ts`, `../services/com/src/orders/reconcile.ts`, `../services/com/src/orders/owner_confirmation.ts`, `../packages/core-ts/src/pagamentos/proxypay/reconcile.ts`, `../packages/core-ts/src/screening/reanalise.ts`, os blocos KAM-045, KAM-046, KAM-048, KAM-071 e KAM-078 |
 
@@ -4817,7 +4818,7 @@ Testes: o ensaio com canário, os três saudáveis e o compose_prod.
 | Prioridade | P1 |
 | Estimativa | S |
 | Dependências | KAM-271, KAM-272 |
-| Bloqueia | KAM-281, KAM-296 |
+| Bloqueia | KAM-281, KAM-296, KAM-309 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `../infra/k3s/staging/`, `../tools/k3s_staging/`, `../infra/README.md`, `../docs/evidencia/KAM-272.md`, `../docs/adr/ADR-L013-ambiente-de-validacao.md` |
 
@@ -5014,6 +5015,105 @@ Testes: a instalação e a segunda corrida, a resposta pela Graph API, e a crede
 
 ---
 
+## KAM-309 — Os `CronJob` de `staging` esperam pelas regras de rede do Pod antes de abrir a base
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-08 — Topologia e Operação |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P1 |
+| Estimativa | S |
+| Dependências | KAM-280, KAM-294 |
+| Bloqueia | — |
+| Responsável sugerido | Plataforma/SRE |
+| Documentos de referência | `../tools/k3s_staging/`, `../infra/k3s/staging/jobs.yaml`, `../infra/k3s/staging/manifestos/30-jobs.yaml`, `../services/com/src/orders/varrer_prazo_do_dono.ts`, `../docs/evidencia/KAM-309.md`, o bloco do KAM-280, o bloco do KAM-294 |
+
+### Contexto
+
+No nó de `staging`, o `CronJob` `prazo-do-dono` (KAM-280) corre a cada minuto e **saía com 1 em parte das voltas**,
+com uma só linha de registo, `prazo_do_dono_falhou:Error`, e sem causa: o *logger* regista a classe do erro e nunca a
+mensagem. As outras voltas davam `prazo_do_dono_ok`. Medido a 2026-12-05 (`../docs/evidencia/KAM-309.md` §1): na
+versão `83733fd4`, **5 de 7** voltas; depois do `aplicar` da `12cbecec`, **3 de 16**, e o `encomendas-sem-referencia`
+(KAM-289, a cada cinco minutos) **2 de 3**, sempre nos minutos em que os dois Pods nascem juntos. A loja não tem encomendas, pelo que a volta falhada não
+chegava a ler nada: caía ao ligar à base.
+
+A causa mediu-se no nó, só com leituras (`../docs/evidencia/KAM-309.md` §2): no segundo em que uma volta falhada nasce,
+as cadeias do kube-router à frente dos dois Pods do resolvedor `dns` contam pacotes rejeitados (`REJECT`), e na volta
+que passa não contam nenhum. O Pod novo pergunta pelo nome `postgres` antes de as regras de rede do k3s o conhecerem;
+a pergunta é rejeitada, o `pg` falha logo, e o *job*, sem repetição (`backoffLimit: 0`), sai com 1. É a corrida que o
+KAM-294 mediu e resolveu nos passos da base com um contentor de espera, e que os `CronJob` do KAM-280 não tinham. Um
+`Deployment` não a sente: reinicia e entra na segunda tentativa.
+
+### Objectivo
+
+Que cada `CronJob` de `staging` só arranque o contentor do *job* depois de o Pod alcançar a base — pelo mesmo contentor
+de espera dos passos —, e que o lint recuse um `CronJob` sem ele.
+
+### Critérios de Aceitação
+
+- [x] **Cada `CronJob` agendado tem o contentor de espera**, gerado do inventário: o mesmo `espera-pela-base` dos passos
+  do KAM-294, endurecido como eles, com a imagem da base dada pelo `aplicar` por *digest*. O lint recusa um `CronJob`
+  sem ele, com ele mexido ou com outro ao lado (canário para cada caso).
+- [ ] **No nó, a falha deixa de aparecer:** depois do `aplicar` com esta alteração, **30 voltas seguidas** do
+  `prazo-do-dono` sem nenhuma saída 1, e nenhum pacote rejeitado à frente do `dns` no segundo em que cada uma nasce.
+  O comando, a cabeça e as contagens ficam registados.
+- [x] **Nada muda em `prod`.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio.
+
+### Detalhes Técnicos
+
+- **Componentes:** `tools/k3s_staging/` (o gerador e o lint dos `CronJob`, e o `aplicar`, que dá a imagem à espera),
+  o manifesto gerado `infra/k3s/staging/manifestos/30-jobs.yaml`, e o `conferir` do `tools/compra_real/`, que compara
+  o cluster com o que o `aplicar` aplica. O texto da espera passa do `aplicar` ao `gerar`,
+  para os passos e os *jobs* usarem o mesmo.
+- **Esquema:** nenhum. **Nomes:** nenhum novo.
+- **Fora do âmbito:** o *logger* do COM, que regista a classe e nunca a mensagem, por política (`docs/logs.md`): é o que
+  tornou a causa invisível, e não muda aqui.
+
+### Testes Requeridos
+
+- O lint dos `CronJob` com a espera, e um canário por cada forma de a perder.
+- O `aplicar` dá à espera de cada `CronJob` a imagem da base, por *digest*, e um ensaio falha se não der.
+- As 30 voltas no nó, depois do `aplicar`.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado.
+
+### Verificação dos Critérios de Aceitação
+
+Seis caixas (3 critérios e 3 linhas de DoD): **quatro marcadas**. Medido a 2026-12-05 no ramo
+`fix/KAM-309-cronjob-espera-pela-rede` sobre a `12cbecec`; a causa, no nó, só com leituras. As saídas estão em
+`../docs/evidencia/KAM-309.md`.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Cada `CronJob` agendado tem o contentor de espera | **satisfeito** | Os quatro `CronJob` do `30-jobs.yaml` levam o `espera-pela-base` sem imagem (`TestOsCronJobs.test_cada_cronjob_espera_pela_rede`); o lint recusa-o em falta, como `root`, com um comando que não espera e com outro ao lado (`test_canario_a_espera_pela_rede`); o `aplicar` dá-lhe a imagem da base por *digest* (`TestAplicarOsJobs.test_os_jobs_vao_no_fim_completos`), e sem a linha que a dá o ensaio falha; o `conferir` do `../tools/compra_real/` espera a espera com a mesma imagem, e sem isso seis ensaios falham (anexo §3). As suites do `k3s_staging` (121 ensaios) e do `compra_real` (109), verdes | — |
+| 2 | No nó, a falha deixa de aparecer | **por medir** | Pede o `aplicar` com esta alteração, depois de fundida. Sem ela, na `12cbecec` aplicada: o `prazo-do-dono` 3 falhas em 16 voltas e o `encomendas-sem-referencia` 2 em 3 (anexo §1); a causa está no anexo §2 | a coordenação, na reaplicação seguinte |
+| 3 | Nada muda em `prod` | **satisfeito** | O `git diff --name-only` do critério sai vazio (anexo §4) | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **parcial** | Dois dos três; o 2 espera a reaplicação | a coordenação |
+| 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | O diff só tem código, o manifesto gerado sem valores e prosa; `scan_secrets` no gate 9 | — |
+| 3 | Nenhum domínio, endereço, nó, porta exposta nem identificador | **satisfeito** | O anexo dá nomes de Pods, horas e contagens; o endereço do nó e o do resolvedor não se escrevem | — |
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-309 da KAMBÁ (os CronJob de staging esperam pelas regras de rede do Pod).
+Lê specs/EPIC-08_Topologia_Operacao.md (blocos KAM-309, KAM-280 e KAM-294) e docs/evidencia/KAM-309.md.
+Objectivo: cada CronJob de staging com o contentor de espera pela base dos passos do KAM-294, conferido pelo lint, e 30 voltas do prazo-do-dono sem saída 1 no nó.
+Regras: nada à mão no nó além do aplicar versionado; nenhum endereço, domínio nem nó versionado; nada muda em prod.
+Testes: o lint com canário, a imagem da espera dada pelo aplicar, e as 30 voltas no nó.
+```
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | Risco / item | Estado | Decisão | Tratamento no epic |
@@ -5119,3 +5219,4 @@ Testes: a instalação e a segunda corrida, a resposta pela Graph API, e a crede
 | 1.63 | Dezembro 2026 | **KAM-293 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **dez caixas, dez marcadas**. O *compose* de `prod` dá ao `gwy` e ao `agr` o que o arranque exige, pelo ficheiro de segredos do KAM-260, e o Chatwoot arranca com as pastas dele e o papel criado pelo passo de `staging` no *deploy* (`../db/preparar_prod.py`), pelas seis decisões do fundador de 2026-12-03 que o bloco regista. Um ensaio compara os quinze serviços com imagem daqui com o código, e a lista fechada do que fica de fora está no bloco. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.64 | Dezembro 2026 | **KAM-296 entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **oito caixas, quatro marcadas**; a instalação no nó e a resposta pela Graph API esperam o *token* real do canal e a coordenação com o fundador. O *token* do canal da loja de `staging` ganha uma via no modelo do KAM-294: a secção `cifrados` da configuração do k3s, e o `segredos` cifra-o no consumidor em execução, com a KEK dele, sem o *token* passar por esta máquina; a `credencial` do `../db/loja_staging.py` passa a recusar e a dizer por onde ele entra (`../docs/evidencia/KAM-296.md`). Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.65 | Dezembro 2026 | **KAM-257 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **seis caixas, seis marcadas**. A 18333 do `seaweedfs` passa a exigir certificado: mTLS no gRPC de todos os componentes do `weed server`, com o segredo novo `storage_grpc_tls` pelo cofre, escrito no `tmpfs` pela `entrypoint` e lido pelas `WEED_GRPC_*`; medido pelos dois *compose* (o `PutIdentity` recusado nas três formas, o anónimo a 403, o S3 assinado e as identidades do *filer* a 200). Regra nova `r_grpc_do_armazenamento_com_mtls` no `compose_prod`, com seis casos de canário; o manifesto do k3s de `staging` regenerado. A **D6** fechou por SeaweedFS (decisão do fundador de 2026-12-05, registada no bloco, no `../docs/tecnica/00` §13.3 e na Carta §4.2), e a linha de risco da 18333 passa a fechada; as perguntas da D6 do KAM-076 e do KAM-079, o resumo do KAM-079 e as duas linhas de risco que dependiam dela dizem-na fechada. O passo `bucket` do `../db/preparar_staging.py` (e do `aplicar` do k3s) leva o certificado de cliente ao `weed shell`. A mudança ao *compose* de `prod` aprovada pelo fundador a 2026-12-05, registada no bloco. Anexo `../docs/evidencia/KAM-257.md`. | Equipa KAMBÁ |
+| 1.66 | Dezembro 2026 | **KAM-309 acrescentado e entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **seis caixas, quatro marcadas**; as 30 voltas no nó esperam a reaplicação. Cada `CronJob` de `staging` passa a ter o contentor de espera pela base dos passos do KAM-294, conferido pelo lint: o `prazo-do-dono` e o `encomendas-sem-referencia` saíam com 1 em parte das voltas, por perguntar pelo nome da base antes de as regras de rede do k3s conhecerem o Pod (`../docs/evidencia/KAM-309.md`). O `Bloqueia` do KAM-280 e do KAM-294 ganha a aresta recíproca. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
