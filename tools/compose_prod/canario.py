@@ -701,6 +701,31 @@ CASOS: tuple[Caso, ...] = (
             "    networks:\n      - data\n      - app\n    mem_limit: 5120m",
         ),
     ),
+    # KAM-255: a `sto` e so da borda e do armazenamento.
+    Caso(
+        "servico-na-sto",
+        frozenset({"servico-na-sto"}),
+        "o LiteLLM ganha a `sto`, a rede por onde a borda le o armazenamento",
+        lambda c: c.trocar(
+            lint.PROD,
+            r"^    networks:\n      - app\n      - data\n    mem_limit: 2048m\n"
+            r"    memswap_limit: 2048m\n    cpus: 1\.5\n    healthcheck:\n"
+            r"      # O `/health/liveliness` nao exige",
+            "    networks:\n      - app\n      - data\n      - sto\n    mem_limit: 2048m\n"
+            "    memswap_limit: 2048m\n    cpus: 1.5\n    healthcheck:\n"
+            "      # O `/health/liveliness` nao exige",
+        ),
+    ),
+    Caso(
+        "armazenamento-fora-de-data-e-sto",
+        frozenset({"dados-fora-de-data"}),
+        "o armazenamento ganha `app`, alem de `data` e da `sto`",
+        lambda c: c.trocar(
+            lint.PROD,
+            r"^    networks:\n      - data\n      - sto\n    mem_limit: 1024m$",
+            "    networks:\n      - data\n      - sto\n      - app\n    mem_limit: 1024m",
+        ),
+    ),
     # --------------------------------------------------- criterio 3: egress
     Caso(
         "saida-sem-proxy",

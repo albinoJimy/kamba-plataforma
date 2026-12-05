@@ -162,7 +162,7 @@ que aceita um fluxo — quem cifra entrega o fluxo já cifrado. A cifra em repou
 | `KAMBA_STORAGE_DESTINO_COUNTRY` | sim | país onde os bytes ficam, ISO 3166-1 alfa-2 |
 | `KAMBA_STORAGE_DESTINO_PROVIDER` | sim | identificador do fornecedor |
 | `KAMBA_STORAGE_DESTINO_APD_REF` | em `prod`, fora de `AO` | referência do procedimento na APD |
-| `KAMBA_STORAGE_ENDPOINT_PUBLICO` | não (só o AGR a lê) | o endpoint com que se assinam os URLs que o **navegador** abre (a página Social do painel, KAM-246), com a forma do `KAMBA_STORAGE_ENDPOINT`; fora de `dev`, só `https`, e sem ele a página responde 503 em vez de assinar com o endpoint interno |
+| `KAMBA_STORAGE_ENDPOINT_PUBLICO` | não (só o AGR a lê) | o endpoint com que se assinam os URLs que o **navegador** abre (a página Social do painel, KAM-246), com a forma do `KAMBA_STORAGE_ENDPOINT`; fora de `dev`, só `https`, e sem ele a página responde 503 em vez de assinar com o endpoint interno. Com o `seaweedfs`, é a origem da borda (`proxy-tls`), que encaminha só o `GET` de um objecto da classe `arte` por URL assinado (KAM-255); em *staging*, o nó escreve-a da entrada do cluster |
 
 Sem `destino.country` ou `destino.provider` **o serviço não arranca**, em
 nenhum ambiente. Em `prod`, com `country` diferente de `AO` e sem `apd_ref`,
@@ -290,6 +290,12 @@ python infra/storage/mutacoes.py                # todas, em cópia fora do repos
    o `KAMBA_STORAGE_ENDPOINT_PUBLICO` (decisão do fundador de 2026-11-23,
    Q4 = A), e sem ele, fora de `dev`, a página fecha. O endereço em si é da
    D6, com credor no **KAM-255**.
+   *Revisto pelo KAM-255:* com a D6 fechada por SeaweedFS, o endereço é a
+   origem da borda. O `proxy-tls` chega ao `seaweedfs` por uma rede própria,
+   `sto`, e encaminha só o `GET` de um objecto da classe `arte`, com a consulta
+   de um URL assinado e sem `Authorization`; tudo o resto dá o 404 da borda. A
+   assinatura confere com o `Host` que o servidor vê, e é ela que separa os
+   tenants. Fica por fazer o ensaio no navegador real, em *staging*.
 
 ---
 
@@ -302,3 +308,4 @@ python infra/storage/mutacoes.py                # todas, em cópia fora do repos
 | 1.2 | Novembro 2026 | **KAM-069**: as duas frases que diziam que o *gate* de transferência «ainda não existe» passam a dizer o que existe e o que falta. A tabela `platform.tenant_destinations` e a porta que a lê existem (revisão `0036`), e **não** estão ligadas a este módulo: o `storage/s3.ts` consta do inventário de clientes de saída do `../tools/lint_arch/destinos.py` como **não** consultando o *gate*, com credor KAM-011, e o que barra `prod` aqui continua a ser o `DestinoSemApdRefError`. Sem alteração ao comportamento. |
 | 1.3 | Novembro 2026 | **KAM-246**: a variável `KAMBA_STORAGE_ENDPOINT_PUBLICO` no §5, só para assinar os URLs que o navegador abre, e o ponto 6 do §8 revisto, pela decisão do fundador de 2026-11-23 (Q4 = A). O endereço público em si fica com a D6 e o KAM-255. | Equipa KAMBÁ |
 | 1.4 | Dezembro 2026 | **KAM-257**: o cabeçalho e os pontos 1 e 2 do §8 deixam de dizer que a D6 não está tomada. Fechou por SeaweedFS no k3s dos servidores do fundador (decisão dele de 2026-12-05, `tecnica/00` §13.3); o ADR que o critério 6 do KAM-011 pede continua por escrever. Sem alteração ao comportamento. | Equipa KAMBÁ |
+| 1.5 | Dezembro 2026 | **KAM-255**: a linha do `KAMBA_STORAGE_ENDPOINT_PUBLICO` no §5 e o ponto 6 do §8 dizem o endereço: a origem da borda, que encaminha ao `seaweedfs`, pela rede `sto`, só a leitura de um objecto da classe `arte` por URL assinado. | Equipa KAMBÁ |

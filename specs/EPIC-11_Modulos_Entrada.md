@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Módulos de Entrada |
-| Versão | 1.46 |
+| Versão | 1.47 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md` (ADR-020, §13.3 D13), `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§21), `../docs/exploracao/14-tese-minima-e-plano-de-validacao.md` (H10–H12) |
@@ -919,7 +919,7 @@ Uma revisão, por um agente que não viu o raciocínio do executor, sobre o diff
 
 | # | Achado | Veredicto | Desfecho |
 |---|---|---|---|
-| 1 | A imagem e a descarga são URLs assinados sobre o endpoint interno do STO, que o navegador não alcança com o perfil `sto-proprio` | plausível, confirmado pela leitura do `s3.py` e do compose | **Decisão do fundador (Q4 = A)**: o `KAMBA_STORAGE_ENDPOINT_PUBLICO`, só para assinar, `https` fora de `dev` e 503 sem ele (`test_o_url_assinado_usa_o_endpoint_publico_e_nunca_o_interno`, `test_sem_endpoint_publico_fora_de_dev_e_503_e_nao_cai_para_o_interno`, `test_um_endpoint_http_e_recusado_fora_de_dev_e_passa_em_dev`, `KAM-246: um URL do STO em http é recusado fora de dev, e passa em dev`). O endpoint em si é do **KAM-255** |
+| 1 | A imagem e a descarga são URLs assinados sobre o endpoint interno do STO, que o navegador não alcança com o perfil `sto-proprio` | plausível, confirmado pela leitura do `s3.py` e do compose | **Decisão do fundador (Q4 = A)**: o `KAMBA_STORAGE_ENDPOINT_PUBLICO`, só para assinar, `https` fora de `dev` e 503 sem ele (`test_o_url_assinado_usa_o_endpoint_publico_e_nunca_o_interno`, `test_sem_endpoint_publico_fora_de_dev_e_503_e_nao_cai_para_o_interno`, `test_um_endpoint_http_e_recusado_fora_de_dev_e_passa_em_dev`, `KAM-246: um URL do STO em http é recusado fora de dev, e passa em dev`). O endpoint em si é do **KAM-255**. *Revisto pelo KAM-255:* a borda encaminha ao `seaweedfs`, pela rede `sto`, só o `GET` de um objecto da classe `arte` por URL assinado, e o *staging* assina com a origem da entrada, em `https` (o bloco do KAM-255) |
 | 2 | Uma falha de leitura do STO que não é `ArteRecusadaError` prende também o texto: um objecto que a retenção da classe `arte` já apagou mandava a resposta para a DLQ, sem a legenda | plausível | **Corrigido**: o objecto inexistente sai como `imagem_nao_enviada:arte_inexistente`, e o texto segue (`um objecto que a retenção já apagou não prende o texto: sai a legenda, sem a imagem`); o STO em baixo continua a recuar pela escada (`o STO em baixo recua pela escada, e nada sai`) |
 | 3 | Sem a chave da ligação, a descarga respondia 404 em vez de 503; e um cofre a falhar dava 500 nas duas | confirmado | **Corrigido**: as duas respondem 503 `painel_por_ligar` (`test_sem_chave_ou_com_o_cofre_a_falhar_a_descarga_e_503_e_nao_404`) |
 | 4 | A `0092` não tem ensaio de descida próprio, com linhas | lacuna de ensaio | **Não corrigido**: a descida corre no `downgrade base` do gate 8; um ensaio preso à cabeça parte com a revisão seguinte. Fica escrito |
@@ -4336,10 +4336,10 @@ Em `staging` e `prod`, a página Social do painel mostra a imagem e abre a desca
 
 ### Critérios de Aceitação
 
-- [ ] Um endpoint `https` público do STO, conforme a D6: uma rota do `proxy-tls` para o `seaweedfs` só com leitura por URL assinado (nenhuma escrita, nenhuma listagem, nenhuma consola), ou o endpoint do fornecedor gerido. A assinatura confere com o cabeçalho `Host` que o servidor vê.
+- [x] Um endpoint `https` público do STO, conforme a D6: uma rota do `proxy-tls` para o `seaweedfs` só com leitura por URL assinado (nenhuma escrita, nenhuma listagem, nenhuma consola), ou o endpoint do fornecedor gerido. A assinatura confere com o cabeçalho `Host` que o servidor vê.
 - [ ] Em alternativa, se a D6 não o permitir: a imagem pela origem do painel, com o AGR a ler os bytes e o `onboarding-web` sem as credenciais do STO (Q2 = A), escrita como decisão do fundador.
 - [ ] O `KAMBA_STORAGE_ENDPOINT_PUBLICO` preenchido no deploy de `staging` e `prod`, e um ensaio de ponta a ponta: a imagem carrega e a descarga abre a partir de um navegador fora da rede `data`.
-- [ ] Nenhum URL assinado em `http` fora de `dev`, e nenhum objecto de outro tenant alcançável pelo endpoint público.
+- [x] Nenhum URL assinado em `http` fora de `dev`, e nenhum objecto de outro tenant alcançável pelo endpoint público.
 
 ### Detalhes Técnicos
 
@@ -4365,6 +4365,37 @@ Objectivo: a página Social do painel com a imagem e a descarga por https em sta
 Regras: a D6 é do fundador; nenhuma escrita nem listagem pelo endpoint público; nenhuma chave real.
 Testes: integração a partir de fora da rede data e adversarial.
 ```
+
+### Decisões do executor
+
+- **O critério 1 segue o ramo do `proxy-tls`.** A D6 fechou por SeaweedFS no k3s dos servidores do fundador (2026-12-05, `../docs/tecnica/00_Arquitectura_Solucao.md` §13.3), e não há fornecedor gerido. O critério 2, a imagem pela origem do painel, não se aplica.
+- **A borda alcança o armazenamento por uma rede própria, `sto`**, interna e só com o `proxy-tls` e o `seaweedfs`, e não por `data`, onde estão a base e a fila. A `compose_prod lint` recusa um terceiro membro (`servico-na-sto`) e o `seaweedfs` fora de `data` e da `sto`; o canário tem os dois casos. No k3s, o gerador faz dela a `NetworkPolicy` `rede-sto`.
+- **A rota é a mesma nas três bordas** (`prod`, *staging* e a gerada para o k3s), logo a seguir à recusa das formas estranhas. Só passa um `GET` cujo `orig_uri` é exactamente `/<bucket>/t/<uuid>/arte/<aaaa>/<mm>/<uuid>` com a consulta do `presignar_get` por inteiro e por ordem, e sem `Authorization`. Tudo o resto é o 404 da borda. A classe fica presa à `arte`: é a única que o AGR assina para o navegador, e a credencial do painel (KAM-252) escreve noutra.
+- **O `Host`.** A 4.48 confere a assinatura contra o `X-Forwarded-Host` quando ele vem, e só depois contra o `Host` (medido). A rota tira o `X-Forwarded-Host`, e o servidor confere o `Host` que vê, que é o do navegador, porque o Traefik e o Caddy o passam tal e qual. Por isso o endpoint público tem de ser a origem exacta que o navegador abre.
+- **A rota tira o `Cookie`**, porque a sessão do painel é da mesma origem, e o `Set-Cookie` da resposta. A resposta leva `Content-Security-Policy: default-src 'none'; sandbox` e `X-Content-Type-Options: nosniff`: o objecto mostra-se como imagem e nunca corre como página da origem do painel.
+- **O endpoint público de *staging* vem do nó**: `do_no: entrada` no `infra/k3s/staging/configuracao.yaml`, que o `segredos` escreve como `https://` e o nome do `Ingress` `entrada`. Nenhum domínio vai a um ficheiro versionado. O `valores.py` passa a levar ao Secret um valor do nó que o compose tem por opcional. Em `prod`, o valor é do *deploy*, que não está neste repositório.
+
+### Verificação dos Critérios de Aceitação
+
+Quatro critérios: **dois marcados**, um que não se aplica e um parcial. O parcial é o ensaio de ponta a ponta no navegador real, que é do *staging* e não corre aqui.
+
+Os ensaios:
+- [`tools/compose_prod/tests/ensaio_sto_publico.py`](../tools/compose_prod/tests/ensaio_sto_publico.py) corre o SeaweedFS 4.48 da imagem e do comando do compose de `prod`, e as três bordas na imagem do `proxy-tls`. Os URLs assinam-se pela porta do STO (`criar_storage_s3(...).sign_url`), em `https`, com um nome `.invalid`. São **78 casos, todos certos**, a 2026-12-05. Corre com Docker, fora dos *gates*;
+- [`tools/compose_prod/tests/test_sto_publico.py`](../tools/compose_prod/tests/test_sto_publico.py) confere a forma do pedido, nenhum `http` fora de `dev` e a rede `sto`; o [`test_borda_prod.py`](../tools/compose_prod/tests/test_borda_prod.py) e o [`test_staging.py`](../tools/compose_prod/tests/test_staging.py) lêem a rota pelo leitor da borda; e o [`test_valores.py`](../tools/k3s_staging/tests/test_valores.py) confere o endpoint do nó (gate 4, suites de `tools/`);
+- a `compose_prod lint` e o canário dela, com 102 casos a morder (gate 2).
+
+| Critério | Estado | Evidência nomeada |
+|---|---|---|
+| 1 | marcado | A rota `@sto_publico` do `proxy-tls` para o `seaweedfs:8333`, pela rede `sto`, nas três bordas. **Só leitura, pela borda**: uma escrita (`PUT` com o URL de leitura e com credencial, `POST ?uploads`, `DELETE`), uma listagem (a raiz, o *bucket*, o *bucket* com credencial, o prefixo do tenant e o da classe), uma consola (`/status`, `/cluster/status`, `/ui/`), outra classe assinada, um `HEAD`, um parâmetro a mais (`response-content-type`, `acl`), sem assinatura ou com `Authorization` dão o 404 da borda, sem chegar ao servidor (os grupos `escrita`, `listagem`, `consola`, `outra classe`, `metodo`, `consulta` e `credencial` do `ensaio_sto_publico.py`; `test_o_que_nao_e_um_url_de_leitura_de_uma_arte_fica_na_borda`). **O `Host`**: o positivo abre com o `Host` assinado; outro `Host` dá 403 do servidor; um `X-Forwarded-Host` forjado não muda o que o servidor confere. Sem o `header_up -X-Forwarded-Host`, a borda do k3s, que confia no Traefik, avermelha estes dois casos (medido com a linha tirada) |
+| 2 | não aplicável | A D6 permitiu o critério 1 (decisões do executor) |
+| 3 | parcial | **Preenchido em *staging***: `do_no: entrada`, sempre em `https` (`test_gera_todas_as_chaves_e_nao_as_imprime`, `test_o_que_vai_ao_secret`, `test_no_cluster_e_a_entrada_em_https`). Em `prod`, o valor é do *deploy* e o compose tem-no sem omissão (`test_os_compose_de_prod_e_de_staging_nao_tem_omissao`). **O ensaio de ponta a ponta no navegador fica NÃO VERIFICADO**: é do *staging*, depois da fusão, com os passos da Definition of Done |
+| 4 | marcado | **Nenhum URL assinado em `http` fora de `dev`**: o `assinador_publico` do AGR já recusa um `http` (KAM-246, `test_um_endpoint_http_e_recusado_fora_de_dev_e_passa_em_dev`); o *staging* escreve-o em `https` e nenhum compose de `prod` ou de *staging* tem uma omissão em `http` (`TestNenhumHttpForaDeDev`). **Nenhum objecto de outro tenant pelo endpoint público**: o URL de A com a chave de B, com outro objecto de A, com a assinatura trocada ou expirado dá 403 do servidor (`SignatureDoesNotMatch`), sem os bytes de B no corpo (o grupo `isolamento` do `ensaio_sto_publico.py`, nas três bordas). A assinatura é do servidor, e é ela que separa os tenants |
+
+### Verificação da Definition of Done
+
+| *Definition of Done* | Estado | Evidência |
+|---|---|---|
+| Critérios satisfeitos; o achado 1 da revisão adversarial do KAM-246 revisto com a evidência | parcial | O achado 1 do KAM-246 está revisto. Falta o critério 3, no navegador real. Em *staging*, depois da fusão, primeiro `python -m k3s_staging --root .. segredos …` e depois `aplicar`: sem isso o Secret não tem a chave, e o `aplicar` recusa. Depois, de um navegador fora da rede `data`, o dono abre `/painel/social` com um item `aprovado` com arte. A imagem carrega (200 do `seaweedfs`, com a CSP `sandbox`) e a descarga abre (302 do painel para o URL de cinco minutos, e depois 200). O mesmo URL com a chave de outro tenant dá 403 |
 
 
 ---
@@ -4626,3 +4657,4 @@ Testes: rascunho e publicado de ponta a ponta, o aviso com o caminho, o que hoje
 | 1.44 | Novembro 2026 | **KAM-253 (EPIC-09) revê a assimetria do KAM-245.** Escrita como 1.43 e renumerada na integração, depois do KAM-246. Pela decisão A do fundador de 2026-11-24, a re-análise de uma mudança de política também tira do catálogo visível o publicado que bloqueia. No bloco do KAM-245 ficam anotados «Revisto pelo KAM-253» a decisão A, a decisão do executor sobre a corrida com a re-análise, a linha 3 da verificação e o ponto da re-análise, com os nomes novos dos ensaios. A tranca e a saída de publicado do KAM-245 mudaram para o `packages/core-ts/src/screening/retirada.ts`. | Equipa KAMBÁ |
 | 1.45 | Novembro 2026 | **KAM-256 entregue: a entrega concorrente do social devolve a legenda ao dono, em vez de um `KeyError` no turno.** Sem migração, sem contrato e sem emenda do dicionário. O caminho da corrida do `deliver_content` devolve a mesma vista do item já `entregue` (a legenda e a nota, sem os termos), e o `_entregar` do vertical do dono responde com a frase de erro a uma vista sem legenda. Bloco do KAM-256: a verificação dos critérios (quatro marcados) e da DoD, com o ensaio da corrida visto a falhar contra a `main` em `373d1367`, e a revisão adversarial (sete mutações, nenhuma sobrevivente; dez achados, nenhum confirmado). Medido contra a `main` em `373d1367`. | Equipa KAMBÁ |
 | 1.46 | Dezembro 2026 | **KAM-303** acrescentado pela coordenação, sem implementação, a partir de um achado do KAM-301: o dono muda o nome de um artigo pelo chat depois de o rascunho estar gravado. Hoje só uma pergunta do pipeline o deixa mudar, e o painel só muda o preço e o stock. Fase 1, P2, depende do KAM-119 e do KAM-301; o `Bloqueia` do KAM-119 ganha-o. O `Bloqueia` do **KAM-125** ganha o **KAM-302**, aberto no EPIC-03 no mesmo PR. | Equipa KAMBÁ |
+| 1.47 | Dezembro 2026 | **KAM-255 entregue: o endpoint `https` público do STO.** A borda (`proxy-tls`) encaminha ao `seaweedfs`, por uma rede própria `sto`, só o `GET` de um objecto da classe `arte` por URL assinado, nas três bordas; o *staging* assina com a origem da entrada, em `https`. Bloco do KAM-255: as caixas dos critérios 1 e 4, as decisões do executor e a verificação, com o critério 3 parcial (o navegador real é do *staging*). O achado 1 da revisão adversarial do KAM-246 revisto. Escrita contra a `main` em `12cbecec`. | Equipa KAMBÁ |

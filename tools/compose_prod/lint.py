@@ -60,7 +60,14 @@ ENVOY = "infra/compose/envoy/envoy.yaml"
 
 #: As quatro redes do `docs/tecnica/09` §3.2 regra 2, e qual delas tem rota.
 #: `edge` e a unica nao-interna: e a propriedade que faz o resto funcionar.
-REDES = {"edge": False, "app": True, "data": True, "ops": True}
+#: A quinta, `sto`, e do KAM-255: interna, e so com os membros de `SO_NA_STO`.
+REDES = {"edge": False, "app": True, "data": True, "ops": True, "sto": True}
+
+#: KAM-255: os **unicos** membros da `sto`. A borda le por ela um objecto do
+#: armazenamento por URL assinado, sem entrar em `data`, onde estao a base e a
+#: fila. Um terceiro membro era um caminho da borda, ou para a borda, que esta
+#: rede nao foi feita para dar.
+SO_NA_STO = frozenset({"proxy-tls", "seaweedfs"})
 
 #: Os unicos servicos que podem estar em `edge`. Um servico de aplicacao aqui
 #: era um caminho para fora que ninguem registava.
@@ -688,8 +695,8 @@ def r_redes_declaradas(dados: Dados) -> list[Achado]:
             achados.append(
                 Achado(
                     "rede-em-falta", dados.prod.ficheiro, topo["networks"].linha,
-                    f"a rede `{rede}` nao esta declarada. As quatro do "
-                    "`docs/tecnica/09` §3.2 regra 2 sao `edge`, `app`, `data` e `ops`.",
+                    f"a rede `{rede}` nao esta declarada. As do `docs/tecnica/09` "
+                    f"§3.2 regra 2 sao {', '.join(f'`{r}`' for r in REDES)}.",
                 )
             )
             continue
@@ -786,7 +793,18 @@ def r_redes_por_servico(dados: Dados) -> list[Achado]:
                     "aqui faz a leitura dele descrever outra topologia.",
                 )
             )
-        if nome in SO_EM_DATA and redes != {"data"}:
+        if "sto" in redes and nome not in SO_NA_STO:
+            achados.append(
+                Achado(
+                    "servico-na-sto", dados.prod.ficheiro, linha,
+                    f"o servico `{nome}` esta na rede `sto`, que e so da borda e do "
+                    f"armazenamento ({', '.join(sorted(SO_NA_STO))}): a borda chegava "
+                    "a ele, ou ele a borda, por uma rede que so existe para ler um "
+                    "objecto por URL assinado (KAM-255).",
+                )
+            )
+        # O `seaweedfs` esta tambem na `sto` (KAM-255), e so ai.
+        if nome in SO_EM_DATA and redes - ({"sto"} if nome in SO_NA_STO else set()) != {"data"}:
             achados.append(
                 Achado(
                     "dados-fora-de-data", dados.prod.ficheiro, linha,
