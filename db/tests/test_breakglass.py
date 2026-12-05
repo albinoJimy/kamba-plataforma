@@ -308,11 +308,12 @@ class TestAPorta(_ComCadeiaDePlataforma):
         [(verificacao,)] = self.consultar(
             "SELECT with_check FROM pg_policies WHERE policyname = 'breakglass_registo'"
         )
-        self.assertEqual(set(re.findall(r"'(breakglass\.[a-z]+)'", verificacao)), set(bg.ACCOES))
+        tres = {"breakglass.open", "breakglass.close", "breakglass.action"}
+        self.assertEqual(set(re.findall(r"'(breakglass\.[a-z]+)'", verificacao)), tres)
         [(corpo,)] = self.consultar(
             "SELECT prosrc FROM pg_proc WHERE proname = 'breakglass_registar'"
         )
-        self.assertEqual(set(re.findall(r"'(breakglass\.[a-z]+)'", corpo)), set(bg.ACCOES))
+        self.assertEqual(set(re.findall(r"'(breakglass\.[a-z]+)'", corpo)), tres)
 
 
 class TestOPortaoContraABase(_ComCadeiaDePlataforma):
@@ -873,9 +874,14 @@ class TestAsAccoesContraABase(_ComSessaoAberta):
 
         def dentro_da_segunda(segunda):
             [sessao_1] = primeira
-            for sessao_aberta in (segunda, sessao_1):
-                bg.accao(sessao_aberta, bg.PedidoDeAccao("estado"), LISTAS, self.gravar(),
-                         lambda p, s: 0)
+            # Como no host: a accao so sabe o *scope* em que corre; a sessao e
+            # o actor vem do estado publicado, por `accao_de_dentro`.
+            for identificador in (segunda.sessao, sessao_1.sessao):
+                pedido, sessao_lida = bg.accao_de_dentro(
+                    ["estado"], f"0::/system.slice/kamba-breakglass-{identificador}.scope\n",
+                    self.pasta,
+                )
+                bg.accao(sessao_lida, pedido, LISTAS, self.gravar(), lambda p, s: 0)
 
         def dentro_da_primeira(sessao_1):
             primeira.append(sessao_1)
@@ -1052,12 +1058,53 @@ class TestAsPecasDasAccoes(unittest.TestCase):
             "fora-da-sessao": "0::/user.slice/user-1000.slice/session-3.scope\n",
             "duas-sessoes": v2 + f"1:name=systemd:/system.slice/kamba-breakglass-{outra}.scope\n",
             "nome-parecido": f"0::/system.slice/x-kamba-breakglass-{sessao_id}.scope\n",
+            "noutro-ramo": "0::/user.slice/user-1001.slice/user@1001.service/app.slice/"
+                           f"kamba-breakglass-{sessao_id}.scope\n",
+            "abaixo-do-scope": f"0::/system.slice/kamba-breakglass-{sessao_id}.scope/x\n",
+            "v1-com-o-systemd-fora": "".join(
+                f"{n}:{c}:/system.slice/kamba-breakglass-{sessao_id}.scope\n"
+                for n, c in ((12, "pids"), (4, "memory"))
+            ) + "1:name=systemd:/user.slice/user-1001.slice/session-3.scope\n",
+            "uma-hierarquia-fora": f"0::/system.slice/kamba-breakglass-{sessao_id}.scope\n"
+                                   "1:name=systemd:/user.slice/user-1001.slice/session-3.scope\n",
             "identificador-curto": "0::/system.slice/kamba-breakglass-abc.scope\n",
             "vazio": "",
         }.items():
             with self.subTest(caso=nome):
                 with self.assertRaises(bg.PedidoInvalido):
                     bg.sessao_do_cgroup(texto)
+
+    def test_a_sessao_so_abre_a_partir_de_um_login(self) -> None:
+        bg.de_um_login("0::/user.slice/user-1001.slice/session-3.scope\n")
+        bg.de_um_login("1:name=systemd:/user.slice/user-1001.slice/session-c2.scope\n"
+                       "4:memory:/system.slice/outra.scope\n")
+        for nome, texto in {
+            "de-dentro-da-sessao": f"0::/system.slice/kamba-breakglass-{uuid.uuid4().hex}.scope\n",
+            "do-gestor-do-utilizador": "0::/user.slice/user-1001.slice/user@1001.service/"
+                                       "app.slice/x.scope\n",
+            "abaixo-do-login": "0::/user.slice/user-1001.slice/session-3.scope/x\n",
+            "de-um-servico": "0::/system.slice/ssh.service\n",
+            "vazio": "",
+        }.items():
+            with self.subTest(caso=nome):
+                with self.assertRaises(bg.PedidoInvalido):
+                    bg.de_um_login(texto)
+
+    def test_a_accao_de_dentro_le_a_sessao_do_scope_e_nao_dos_argumentos(self) -> None:
+        with tempfile.TemporaryDirectory() as raiz:
+            pasta = os.path.join(raiz, "sessoes")
+            sessao_aberta = bg.sessao_do_pedido(_pedido("SHA256:x", perfil="revisao"))
+            bg.publicar_sessao(pasta, sessao_aberta)
+            cgroup = f"0::/system.slice/kamba-breakglass-{sessao_aberta.sessao}.scope\n"
+            pedido, lida = bg.accao_de_dentro(["contentor", "gwy"], cgroup, pasta)
+            self.assertEqual((pedido.accao, pedido.servico), ("contentor", "gwy"))
+            self.assertEqual((lida.actor, lida.perfil), ("SHA256:x", "revisao"))
+            for argumentos in ([], ["logs", "gwy", "a"]):
+                with self.subTest(argumentos=argumentos):
+                    with self.assertRaises(bg.PedidoInvalido):
+                        bg.accao_de_dentro(argumentos, cgroup, pasta)
+            with self.assertRaises(bg.PedidoInvalido):
+                bg.accao_de_dentro(["estado"], f"0::/system.slice/kamba-breakglass-{uuid.uuid4().hex}.scope\n", pasta)
 
     def test_o_estado_publica_se_uma_vez_e_le_se_conferido(self) -> None:
         with tempfile.TemporaryDirectory() as raiz:
@@ -1090,7 +1137,8 @@ class TestAsPecasDasAccoes(unittest.TestCase):
              "kamba-staging-gwy-1", "/bin/sh"],
         )
         self.assertNotIn("-t", bg.comando_da_entrada("c", "node", sessao_id, terminal=False))
-        for utilizador in ("", "root", "0", "0:0", "root:root", "1000:0", "node:root", " ", "a b"):
+        for utilizador in ("", "root", "0", "00", "0:0", "root:root", "1000:0", "1000:00",
+                           "node:root", " ", "a b"):
             with self.subTest(utilizador=utilizador):
                 with self.assertRaises(bg.PedidoInvalido):
                     bg.comando_da_entrada("c", utilizador, sessao_id, terminal=False)
@@ -1112,6 +1160,17 @@ class TestAsPecasDasAccoes(unittest.TestCase):
         self.assertEqual(
             bg.comando_do_reinicio(["kamba-prod-gwy-1", "kamba-prod-gwy-2"]),
             ["docker", "restart", "kamba-prod-gwy-1", "kamba-prod-gwy-2"],
+        )
+
+    def test_o_resumo_da_accao_e_o_da_receita_do_revisor(self) -> None:
+        """A receita do `escopo.md` §4, calculada aqui sem o portao."""
+        sessao_aberta = bg.sessao_do_pedido(_pedido("SHA256:x"))
+        campos = ["accao", sessao_aberta.sessao, "SHA256:x", sessao_aberta.ambiente,
+                  sessao_aberta.host, "logs", "gwy"]
+        texto = "[" + ",".join('"' + c + '"' for c in campos) + "]"
+        self.assertEqual(
+            bg.resumo_da_accao(sessao_aberta, bg.PedidoDeAccao("logs", "gwy")),
+            hashlib.sha256(texto.encode("utf-8")).digest(),
         )
 
     def test_o_resumo_da_accao_muda_com_cada_campo(self) -> None:

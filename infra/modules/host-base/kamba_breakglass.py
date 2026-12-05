@@ -189,7 +189,12 @@ SINAL_DE_MORTE = getattr(signal, "SIGKILL", 9)
 _HEX = re.compile(r"^[0-9a-f]{64}$")
 _SESSAO = re.compile(r"^[0-9a-f]{32}$")
 _SERVICO = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
-_SCOPE = re.compile(r"(?:^|/)kamba-breakglass-([0-9a-f]{32})\.scope(?:/|$)")
+#: O *scope* que o portao cria, como root, fica no `system.slice`: o caminho
+#: inteiro, e nao um sufixo, porque um nome igual noutro sitio da arvore nao e
+#: o da sessao.
+_SCOPE = re.compile(r"^/system\.slice/kamba-breakglass-([0-9a-f]{32})\.scope$")
+#: A sessao de login que o `sshd` abre pelo `pam_systemd`.
+_LOGIN = re.compile(r"^/user\.slice/user-[0-9]+\.slice/session-[0-9a-z]+\.scope$")
 
 
 class PedidoInvalido(ValueError):
@@ -475,22 +480,53 @@ def retirar_sessao(pasta: str, identificador: str) -> None:
         pass
 
 
+def _caminhos_do_systemd(texto: str) -> list[str]:
+    """Os caminhos das hierarquias que o systemd gere: a unificada (`0::`) e,
+    em v1, a `name=systemd`. As dos controladores de v1 nao contam."""
+    caminhos = []
+    for linha in texto.splitlines():
+        partes = linha.split(":", 2)
+        if len(partes) != 3:
+            continue
+        _, controladores, caminho = partes
+        if controladores == "" or "name=systemd" in controladores.split(","):
+            caminhos.append(caminho)
+    return caminhos
+
+
 def sessao_do_cgroup(texto: str) -> str:
     """O identificador da sessao pelo *scope* em que o processo corre.
 
     O `/proc/self/cgroup` de uma accao chamada de dentro da *shell* da sessao
-    nomeia o *scope* `kamba-breakglass-<identificador>.scope` que o portao
-    criou. Um processo sem privilegios nao muda de *cgroup*: e por isso que o
-    actor sai daqui e nao de um argumento. Fora de um *scope* da sessao, ou com
-    dois, recusa. NAO VERIFICADO num host.
+    nomeia o *scope* `/system.slice/kamba-breakglass-<identificador>.scope`
+    que o portao criou como root. Conta o caminho inteiro de cada hierarquia
+    do systemd, e cada uma tem de ser esse *scope*: fora dele, noutro sitio da
+    arvore com o mesmo nome, ou com duas sessoes, recusa. E por isso que o
+    actor sai daqui e nao de um argumento. NAO VERIFICADO num host.
     """
+    caminhos = _caminhos_do_systemd(texto)
     encontrados = set()
-    for linha in texto.splitlines():
-        caminho = linha.split(":", 2)[-1]
-        encontrados.update(_SCOPE.findall(caminho))
+    for caminho in caminhos:
+        casou = _SCOPE.match(caminho)
+        if not casou:
+            raise PedidoInvalido("a accao so corre dentro de uma sessao aberta")
+        encontrados.add(casou.group(1))
     if len(encontrados) != 1:
         raise PedidoInvalido("a accao so corre dentro de uma sessao aberta")
     return encontrados.pop()
+
+
+def de_um_login(texto: str) -> None:
+    """A sessao so abre a partir da sessao de login do `sshd`.
+
+    O `sessao` corre pelo `ForceCommand`, dentro da sessao de login que o
+    `pam_systemd` cria. Chamado de dentro de uma sessao aberta, ou de qualquer
+    outro sitio da arvore, recusa: sem isto, o perfil e o actor da sessao nova
+    vinham de quem ja la esta. NAO VERIFICADO num host.
+    """
+    caminhos = _caminhos_do_systemd(texto)
+    if not caminhos or not all(_LOGIN.match(c) for c in caminhos):
+        raise PedidoInvalido("a sessao so abre a partir de um login")
 
 
 # --- A sessao -----------------------------------------------------------------
@@ -690,10 +726,14 @@ def comando_do_utilizador(contentor: str) -> list[str]:
 
 def utilizador_sem_privilegio(utilizador: str) -> str:
     """O utilizador do servico, se nao for root. Recusa o vazio (o da imagem
-    e desconhecido aqui), o `root`, o `0` e o grupo `0`."""
+    e desconhecido aqui), o `root`, o zero em qualquer grafia e o grupo zero."""
     utilizador = (utilizador or "").strip()
     nome, _, grupo = utilizador.partition(":")
-    if not nome or nome in ("root", "0") or grupo in ("root", "0"):
+
+    def zero(parte: str) -> bool:
+        return parte == "root" or (parte.isdigit() and int(parte) == 0)
+
+    if not nome or zero(nome) or zero(grupo):
         raise PedidoInvalido("o servico corre como root: a entrada recusa-se")
     if any(c.isspace() for c in utilizador):
         raise PedidoInvalido("utilizador do servico ilegivel")
@@ -950,6 +990,7 @@ def _principal_da_sessao() -> int:  # pragma: no cover - host
     signal.signal(signal.SIGHUP, _ao_sinal)
     signal.signal(signal.SIGTERM, _ao_sinal)
     try:
+        de_um_login(_ler_ficheiro("/proc/self/cgroup"))
         with open(os.environ.get("SSH_USER_AUTH", ""), encoding="utf-8") as ficheiro:
             actor = impressao_digital(ficheiro.read(LEITURA_MAXIMA))
         perfil = perfil_da_chave(_ler_ficheiro(PERFIS), actor)
@@ -985,15 +1026,23 @@ def _principal_da_sessao() -> int:  # pragma: no cover - host
     )
 
 
+def accao_de_dentro(argumentos: list[str], cgroup: str, pasta: str) -> tuple[PedidoDeAccao, Sessao]:
+    """O pedido e a sessao de uma accao chamada de dentro da *shell*: a sessao
+    vem do *scope* em que o processo corre e do estado que o portao publicou,
+    nunca dos argumentos."""
+    if len(argumentos) not in (1, 2):
+        raise PedidoInvalido("uma accao e, no maximo, um servico")
+    pedido = PedidoDeAccao(accao=argumentos[0], servico=(argumentos[1:] or [""])[0])
+    return pedido, ler_sessao(pasta, sessao_do_cgroup(cgroup))
+
+
 def _principal_da_accao(argumentos: list[str]) -> int:  # pragma: no cover - host
     signal.signal(signal.SIGHUP, _ao_sinal)
     signal.signal(signal.SIGTERM, _ao_sinal)
     try:
-        if len(argumentos) not in (1, 2):
-            raise PedidoInvalido("uma accao e, no maximo, um servico")
-        pedido = PedidoDeAccao(accao=argumentos[0], servico=(argumentos[1:] or [""])[0])
-        identificador = sessao_do_cgroup(_ler_ficheiro("/proc/self/cgroup"))
-        sessao_aberta = ler_sessao(ESTADO_DAS_SESSOES, identificador)
+        pedido, sessao_aberta = accao_de_dentro(
+            argumentos, _ler_ficheiro("/proc/self/cgroup"), ESTADO_DAS_SESSOES,
+        )
         config = _ler_env(CONFIGURACAO)
     except (OSError, PedidoInvalido) as motivo:
         print(f"break-glass: accao recusada: {motivo}", file=sys.stderr)

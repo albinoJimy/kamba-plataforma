@@ -99,11 +99,18 @@ sessão, que fica no [`relatorio.md`](relatorio.md) §2 com as datas.
 revisão, que só existe em `staging`. Além da *shell*, a sessão dele só tem a entrada num
 contentor do A5: o comando `/usr/local/sbin/kamba-breakglass contentor <serviço>`, sobre um
 serviço da lista fechada do *host* (*proposta*: `gwy`, `agr`, `com` e `idx`; nunca a base). Entra
-como o utilizador sem privilégios do serviço, sem privilégios, montagens nem redes acrescidas, e
-o portão termina o que a sessão lá lançou quando ela acaba, ou no prazo (NÃO VERIFICADO num
-*host*, como o resto do portão). Cada entrada escreve `breakglass.action` no `audit_log`
-antes de correr; sem a linha, não entra. As outras acções (o estado, os registos e o reinício)
-são do perfil de operação e recusam-se a esta chave.
+como o utilizador sem privilégios do serviço, sem privilégios, montagens nem redes acrescidas.
+No fim da sessão, ou no prazo, o portão termina os processos que a sessão lá lançou e a
+descendência deles (NÃO VERIFICADO num *host*, como o resto do portão); essa limpeza não promete
+um contentor igual ao de antes da sessão, e é por isso que o critério 5 do KAM-263 fica em
+aberto. Cada entrada escreve `breakglass.action` no `audit_log` antes de correr; sem a linha,
+não entra. As outras acções (o estado, os registos e o reinício) são do perfil de operação e
+recusam-se a esta chave.
+
+Entrar num serviço dá ao revisor o que o utilizador desse serviço tem, incluindo as credenciais
+dele para a base: «nunca a base» quer dizer que não se entra no contentor da base, não que a
+base fique fora de alcance. É por isso que a entrada é o A5, só com a aprovação do Responsável
+de Segurança, e que os segredos de `staging` se rodam no fim.
 
 As linhas do revisor — a abertura, uma por cada entrada num contentor, e o fecho de cada
 sessão — mostram-se com a impressão digital da chave dele:
