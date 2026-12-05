@@ -119,7 +119,7 @@ COM_API_INTERNA = "services/com/src/api/interna.ts"
 COM_CONSULTAS_PRODUTOS = "services/com/src/produtos/consultas.ts"
 #: A leitura da referencia que o AGR manda ao cliente (KAM-284).
 COM_REFERENCIA = "services/com/src/payments/referencia_ao_cliente.ts"
-REV3 ="db/migrations/versions/0003_identidade_de_contacto.py"
+REV3 = "db/migrations/versions/0003_identidade_de_contacto.py"
 IDENTIDADE = "tests_identidade"
 ID_CHAVES = "packages/core-ts/src/identity/chaves.ts"
 ID_CRIPTO = "packages/core-ts/src/identity/cripto.ts"
@@ -5069,6 +5069,10 @@ MUTACOES = [
     ('referencia ao cliente: a cobranca falhada conta como a emitida', COM_REFERENCIA,
      "          AND c.estado = 'emitida' AND c.referencia IS NOT NULL",
      "          AND c.referencia IS NOT NULL",
+     "tests_encomendas"),
+    ('referencia ao cliente: a entidade le-se de outra conta do tenant', COM_REFERENCIA,
+     "           ON a.tenant_id = c.tenant_id AND a.id = c.account_id",
+     "           ON a.tenant_id = c.tenant_id",
      "tests_encomendas"),
     # O `outro` e o saco *fail-closed* do extractor: sem esta regra, tudo o que
     # ele nao reconhece passa — e e exactamente o que ele nao reconhece que

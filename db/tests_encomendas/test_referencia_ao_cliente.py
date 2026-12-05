@@ -257,9 +257,12 @@ class TestOCircuitoComOAgr(ComEncomendas):
             return conexao
 
         encomendas = EncomendaPeloCom(self.com)
+        trancas = TrancaDeConversas(tranca)
+        # O `__main__.py` fecha-a no encerramento; aqui, no fim de cada ensaio.
+        self.addCleanup(lambda: asyncio.run(trancas.fechar()))
         return ConsumidorDeEventos(
             tabela=self.tabela,
-            trancas=TrancaDeConversas(tranca),
+            trancas=trancas,
             conversas=evt.LeitorDeConversas(app),
             abrir_ligacao=app,
             fila_de_mortos=evt.FilaDeMortos(app, metricas=m.METRICAS),
@@ -406,6 +409,15 @@ class TestOCircuitoComOAgr(ComEncomendas):
         cada uma tem de ser o da sua cobranca, e de nenhuma outra.
         """
         primeira, segunda = self._encomenda(2_450_000), self._encomenda(1_000_050)
+        # Uma conta antiga do mesmo tenant e do mesmo facilitador, revogada e com
+        # outra entidade: o `payment_accounts_um_ativo` so conta as que ocupam, e a
+        # leitura tem de tomar a conta **da cobranca**.
+        self.semente.execute(
+            "INSERT INTO platform.payment_accounts (beneficiary_kind, tenant_id, provider, "
+            " webhook_token, liquidacao_destino, estado, entidade) VALUES "
+            " ('pme', %s, 'manual', gen_random_uuid()::text, 'conta_pme_fora_plataforma', 'revogado', '09998')",
+            (self.tenant,),
+        )
         self._cobranca(primeira, 2_450_001, "999000777", "falhada", 1)
         cobrancas = {
             primeira: self._cobranca(primeira, 2_450_000, "999000123", "emitida", 2),
@@ -419,9 +431,10 @@ class TestOCircuitoComOAgr(ComEncomendas):
             self.assertEqual(self._entregar(consumidor, envelope), "aplicado")
 
         # Uma linha por leitura: a `payment_charges_activa_uq` deixa uma so
-        # cobranca emitida por encomenda, e a leitura junta-a a encomenda. Com a
-        # falhada ou a cobranca da outra encomenda na juncao, a primeira linha
-        # dependia da ordem do plano, e o texto podia ainda bater por acaso.
+        # cobranca emitida por encomenda, e a leitura junta-a a encomenda e a sua
+        # conta. Com a falhada, a cobranca da outra encomenda ou a conta revogada
+        # na juncao, a primeira linha dependia da ordem do plano, e o texto podia
+        # ainda bater por acaso.
         self.assertEqual(self.com.linhas, [1, 1])
 
         enviados = [texto for _, texto in self.saida.envios]
@@ -431,7 +444,10 @@ class TestOCircuitoComOAgr(ComEncomendas):
         self.assertEqual(gravados, esperados)
         self.assertEqual(self._contar("events_dlq"), 0)
 
-        # O controlo: com o valor trocado na base, o texto enviado ja nao bate.
+        # A prova de que os numeros vem da base e nao do evento e o `valor_minor`
+        # de 1 do *payload*, contra o texto que bate com a base. O controlo abaixo
+        # e do oraculo: com o valor trocado na base, o texto esperado muda e o
+        # enviado ja nao bate, isto e, o oraculo le mesmo o valor.
         self.semente.execute(
             "UPDATE platform.payment_charges SET amount_minor = amount_minor + 100 WHERE id = %s",
             (cobrancas[primeira],),
