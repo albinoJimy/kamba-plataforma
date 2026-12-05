@@ -5,12 +5,15 @@ Escolhas da coordenacao de 2026-12-05 (reversiveis): o dono escreve «nome: ...�
 KAM-202, com o screening antes de escrever (escolha 2, via b).
 
 * o prefixo, com as variacoes reais, e os textos que **nao** sao um nome novo;
+  sempre com a referencia `PRD-…`: sem ela, «NOME: …» e a edicao do nome da
+  marca no social (KAM-121), e continua a ser (achado 1 da revisao);
 * o rascunho de ponta a ponta pela vertical do dono: o pipeline do KAM-049 com
   o screening e a completude outra vez, o resumo novo e o botao novo;
 * o publicado: o screening permite, recusa, fica a espera de um humano, nao
   responde; a base tira o produto do catalogo; o preco do painel nao se desfaz;
 * o aviso do KAM-301 com o caminho, e o nome novo que tambem nao sai;
-* o botao de publicar antigo nao desfaz o nome (a guarda da recuperacao);
+* o botao de publicar antigo nao desfaz o nome (a guarda da recuperacao), e um
+  Registo atrasado continua a receber o nome confirmado (achado 2);
 * o que corre hoje continua a correr: as respostas, os ecos e o estado;
 * um contacto que nao e o dono nao alcanca o caminho.
 
@@ -38,6 +41,7 @@ from kamba_agr.tls.erros import NOT_FOUND
 from kamba_agr.tls.especificacoes import ErroDeBackend
 from kamba_agr.tls.registo_com import ROTA_DA_OFERTA, RegistoPeloCom, oferta_do_corpo
 from kamba_agr.verticais.dono import catalogo as conversa
+from kamba_agr.verticais.dono import social
 from kamba_agr.verticais.vendedor import build_graph as grafo_do_vendedor
 from kamba_agr.verticais.vendedor import nos as nos_do_vendedor
 
@@ -55,7 +59,7 @@ class TestOPrefixo(unittest.TestCase):
     """A escolha 1: «nome: ...», com as variacoes que um dono escreve."""
 
     def _lido(self, texto: str) -> str | None:
-        return regras.ler_nome_novo(regras.referencia_no_texto(texto)[1])
+        return regras.nome_novo_no_texto(texto)
 
     def test_as_variacoes_reais_leem_o_nome(self) -> None:
         casos = {
@@ -68,7 +72,7 @@ class TestOPrefixo(unittest.TestCase):
             "  nome:   Camisa   azul  ": "Camisa azul",
             "PRD-ABCDEFGH nome: Camisa": "Camisa",
             "nome: Camisa PRD-ABCDEFGH": "Camisa",
-            "prd-abcdefgh\nNome : Camisa\nazul": "Camisa azul",
+            "prd-abcdefgh\nNome : Camisa azul": "Camisa azul",
         }
         for texto, esperado in casos.items():
             with self.subTest(texto=texto):
@@ -93,19 +97,37 @@ class TestOPrefixo(unittest.TestCase):
 
     def test_o_prefixo_sem_nome_le_se_vazio(self) -> None:
         # Sem nome depois do prefixo (so caracteres que a limpeza do KAM-049
-        # tira): `""`, e a vertical pede o nome, em vez de o apagar.
+        # tira, ou nada): `""`, e a vertical pede o nome, em vez de o apagar.
         self.assertEqual(regras.ler_nome_novo("nome: \u200b\u202e"), "")
+        # Achado 5: os dois pontos do fim contam (o `referencia_no_texto` tira-os).
+        self.assertEqual(self._lido("PRD-ABCDEFGH nome:"), "")
+        self.assertEqual(self._lido("PRD-ABCDEFGH Nome :"), "")
 
-    def test_so_o_prefixo_leva_o_texto_ao_catalogo(self) -> None:
-        self.assertTrue(conversa.e_do_catalogo({}, "nome: Camisa"))
-        self.assertTrue(conversa.e_do_catalogo({}, "Nome : Camisa"))
+    def test_um_nome_e_uma_linha(self) -> None:
+        # Achado 4: as linhas seguintes nao entram no nome; pede-se outra vez.
+        for texto in (
+            "PRD-ABCDEFGH nome: Camisa azul\npreco: 15 mil",
+            "PRD-ABCDEFGH\nNome : Camisa\nazul",
+        ):
+            with self.subTest(texto=texto):
+                self.assertEqual(self._lido(texto), "")
+
+    def test_so_com_a_referencia_o_nome_vai_ao_catalogo(self) -> None:
+        self.assertTrue(conversa.e_do_catalogo({}, "PRD-ABCDEFGH nome: Camisa"))
+        self.assertTrue(conversa.e_do_catalogo({}, "Nome : Camisa PRD-ABCDEFGH"))
         self.assertFalse(conversa.e_do_catalogo({}, "o nome do produto é bom?"))
+        # Achado 1: sem referencia, «NOME: …» e a edicao do nome da marca (KAM-121).
+        for texto in ("nome: Camisa", "NOME: Casa Bela Modas"):
+            with self.subTest(texto=texto):
+                self.assertFalse(conversa.e_do_catalogo({}, texto))
+                self.assertTrue(social.e_comando_social({}, texto))
+                self.assertEqual(social.edicao(texto), ("nome", texto.split(":", 1)[1].strip()))
 
     def test_os_textos_novos_nao_levam_digitos(self) -> None:
         for nome in (
             "MSG_NOME_NAO_SAI", "MSG_COMO_MUDAR_O_NOME", "MSG_NOME_VAZIO", "MSG_NOME_SEM_REFERENCIA",
             "MSG_NOME_POR_AGORA_NAO", "MSG_NOME_MUDADO", "MSG_NOME_FORA_DO_CATALOGO", "MSG_NOME_RECUSADO",
-            "MSG_NOME_EM_REVISAO", "MSG_NOME_POR_CONFIRMAR",
+            "MSG_NOME_EM_REVISAO", "MSG_NOME_POR_CONFIRMAR", "MSG_NOME_FORA_DO_PUBLICADO",
         ):
             with self.subTest(nome=nome):
                 self.assertIsNone(re.search(r"\d", getattr(conversa, nome)))
@@ -140,6 +162,32 @@ class _ComOMundo(unittest.TestCase):
         assert linha is not None and linha.sku
         self.assertEqual(linha.estado, estados.PUBLICADA)
         self.assertEqual(self._oferta(linha.sku).estado, "rascunho")
+        return ingestao, linha.sku, botoes[0]
+
+    def _publicado_sem_resposta(self) -> tuple[str, str, str]:
+        """Publicado na ingestao e no Registo, mas o toque nao teve resposta.
+
+        O `publicar` do COM grava e a resposta perde-se: a ToolLayer nao guarda
+        o resultado, e o toque seguinte no mesmo botao chega a recuperacao do
+        `confirmar` com a oferta ja `publicado`.
+        """
+        real = self.m.registo.publicar
+        falhas = [1]
+
+        def publicar(*a: Any, **k: Any) -> None:
+            real(*a, **k)
+            if falhas:
+                falhas.pop()
+                raise RuntimeError("resposta perdida")
+
+        self.m.registo.publicar = publicar  # type: ignore[method-assign]
+        ingestao, _texto, botoes = self._ate_ao_resumo()
+        _f, texto, _ = self.m.turno(botao=botoes[0])
+        self.assertNotIn(conversa.MSG_PUBLICADO, texto)
+        linha = self.m.repo.ler(A, ingestao)
+        assert linha is not None and linha.sku
+        self.assertEqual(linha.estado, estados.PUBLICADA)
+        self.assertEqual(self._oferta(linha.sku).estado, "publicado")
         return ingestao, linha.sku, botoes[0]
 
     def setUp(self) -> None:
@@ -180,7 +228,7 @@ class TestNoRascunho(_ComOMundo):
     def test_o_nome_novo_reescreve_o_rascunho_e_volta_o_resumo_com_botao_novo(self) -> None:
         ingestao, _texto, antigos = self._ate_ao_resumo()
         pedidos_antes = len(self.m.screening.pedidos)
-        final, texto, botoes = self.m.turno("Nome : Camisa de linho")
+        final, texto, botoes = self.m.turno(f"{regras.referencia_do_produto(ingestao)} Nome : Camisa de linho")
         self.assertEqual(final["intent"], "catalogo")
         self.assertIn(conversa.MSG_RESUMO, texto)
         self.assertIn("Camisa de linho", texto)
@@ -203,21 +251,24 @@ class TestNoRascunho(_ComOMundo):
     def test_o_nome_recusado_pelo_screening_bloqueia_o_rascunho(self) -> None:
         ingestao, _texto, _b = self._ate_ao_resumo()
         self.m.screening.decisao_forcada = ResultadoDoScreen("bloqueada", ("alcool",), "1.0.0+m.2", 1.0)
-        _f, texto, botoes = self.m.turno("nome: Camisa de linho")
+        _f, texto, botoes = self.m.turno(f"{regras.referencia_do_produto(ingestao)} nome: Camisa de linho")
         self.assertIn(conversa.MSG_CATEGORIA_RECUSADA, texto)
         self.assertEqual(botoes, ())
         self.assertEqual(self.m.repo.ler(A, ingestao).estado, estados.BLOQUEADA_CATEGORIA)  # type: ignore[union-attr]
         self.assertEqual(self.m.registo.publicados, [])
 
-    def test_com_dois_rascunhos_pede_a_referencia_e_com_ela_nao_mistura(self) -> None:
+    def test_sem_referencia_e_o_nome_da_marca_e_com_ela_nao_mistura(self) -> None:
         a = self.m.invocar("create_product_draft", {"media_id": "m1"}).data["ingestao"]
         _ate_ao_rascunho(self.m, a)
         b = self.m.invocar("create_product_draft", {"media_id": "m2"}).data["ingestao"]
         _ate_ao_rascunho(self.m, b)
-        nome_de_a = _nome(self.m, a)
-        _f, texto, _ = self.m.turno("nome: Camisa de linho")
-        self.assertIn(conversa.MSG_QUAL_RASCUNHO, texto)
-        self.assertEqual((_nome(self.m, a), _nome(self.m, b)), (nome_de_a, _nome(self.m, b)))
+        nome_de_a, nome_de_b = _nome(self.m, a), _nome(self.m, b)
+        rascunhos = len(self.m.registo.rascunhos)
+        # Achado 1: com rascunhos a espera, «NOME: …» continua a ir ao social.
+        final, _texto, _ = self.m.turno("NOME: Casa Bela Modas")
+        self.assertEqual(final["intent"], "social")
+        self.assertEqual((_nome(self.m, a), _nome(self.m, b)), (nome_de_a, nome_de_b))
+        self.assertEqual(len(self.m.registo.rascunhos), rascunhos)
         _f, texto, _ = self.m.turno(f"{regras.referencia_do_produto(b)} nome: Camisa de linho")
         self.assertIn(conversa.MSG_RESUMO, texto)
         self.assertEqual(_nome(self.m, b), "Camisa de linho")
@@ -228,7 +279,7 @@ class TestOAvisoDoKam301(_ComOMundo):
 
     def test_o_aviso_leva_o_caminho_e_a_referencia(self) -> None:
         ingestao, _texto, _b = self._ate_ao_resumo()
-        _f, texto, _ = self.m.turno(f"nome: {RECUSADO}")
+        _f, texto, _ = self.m.turno(f"{regras.referencia_do_produto(ingestao)} nome: {RECUSADO}")
         self.assertIn(conversa.MSG_REVER_NOME, texto)
         self.assertIn(conversa.MSG_COMO_MUDAR_O_NOME, texto)
         self.assertIn(regras.referencia_do_produto(ingestao), texto)
@@ -239,7 +290,7 @@ class TestOAvisoDoKam301(_ComOMundo):
 
     def test_a_mensagem_de_publicado_leva_a_referencia_quando_o_nome_nao_sai(self) -> None:
         ingestao, _texto, _b = self._ate_ao_resumo()
-        _f, _t, botoes = self.m.turno(f"nome: {RECUSADO}")
+        _f, _t, botoes = self.m.turno(f"{regras.referencia_do_produto(ingestao)} nome: {RECUSADO}")
         _f, texto, _ = self.m.turno(botao=botoes[0])
         self.assertIn(conversa.MSG_PUBLICADO, texto)
         self.assertIn(conversa.MSG_NOME_NAO_SAI, texto)
@@ -270,13 +321,24 @@ class TestNoPublicado(_ComOMundo):
         assert linha is not None
         self.assertEqual((linha.estado, _nome(self.m, ingestao)), (estados.PUBLICADA, antes))
 
-    def test_num_publicado_sem_referencia_pede_a_referencia(self) -> None:
+    def test_num_publicado_sem_referencia_o_nome_nao_muda(self) -> None:
         _ingestao, sku, _botao = self._publicado()
-        rascunhos = len(self.m.registo.rascunhos)
-        _f, texto, _ = self.m.turno("nome: Camisa de linho")
-        self._diz(texto, conversa.MSG_NOME_SEM_REFERENCIA)
+        antes, rascunhos = self._oferta(sku), len(self.m.registo.rascunhos)
+        final, _texto, _ = self.m.turno("nome: Camisa de linho")
+        self.assertEqual(final["intent"], "social")
         self.assertEqual(len(self.m.registo.rascunhos), rascunhos)
-        self.assertNotEqual(self._oferta(sku).nome, "Camisa de linho")
+        self.assertEqual(self._oferta(sku), antes)
+
+    def test_o_nome_vazio_ou_de_varias_linhas_pede_outra_vez(self) -> None:
+        ingestao, sku, _botao = self._publicado()
+        antes, rascunhos = self._oferta(sku), len(self.m.registo.rascunhos)
+        referencia = regras.referencia_do_produto(ingestao)
+        for texto in (f"{referencia} nome:", f"{referencia} nome: Camisa azul\npreco: 15 mil"):
+            with self.subTest(texto=texto):
+                _f, resposta, _ = self.m.turno(texto)
+                self._diz(resposta, conversa.MSG_NOME_VAZIO)
+        self.assertEqual(len(self.m.registo.rascunhos), rascunhos)
+        self.assertEqual(self._oferta(sku), antes)
 
     def test_uma_referencia_desconhecida_nao_muda_nada(self) -> None:
         _ingestao, sku, _botao = self._publicado()
@@ -358,9 +420,15 @@ class TestNoPublicado(_ComOMundo):
     def test_o_mesmo_nome_outra_vez_e_seguro(self) -> None:
         ingestao, sku, _botao = self._publicado()
         referencia = regras.referencia_do_produto(ingestao)
-        for _ in range(2):
-            _f, texto, _ = self.m.turno(f"{referencia} nome: Camisa de linho")
-            self._diz(texto, conversa.MSG_NOME_MUDADO)
+        _f, texto, _ = self.m.turno(f"{referencia} nome: Camisa de linho")
+        self._diz(texto, conversa.MSG_NOME_MUDADO)
+        pedidos, rascunhos = len(self.m.screening.pedidos), len(self.m.registo.rascunhos)
+        # Achado 6: a mesma mensagem outra vez nao repete o screening nem escreve,
+        # mesmo com o screening em baixo.
+        self.m.screening.falhar = True
+        _f, texto, _ = self.m.turno(f"{referencia} nome: Camisa de linho")
+        self._diz(texto, conversa.MSG_NOME_MUDADO)
+        self.assertEqual((len(self.m.screening.pedidos), len(self.m.registo.rascunhos)), (pedidos, rascunhos))
         self.assertEqual((self._oferta(sku).nome, self._oferta(sku).estado), ("Camisa de linho", "publicado"))
 
 
@@ -368,16 +436,64 @@ class TestABotaoAntigoNaoDesfazONome(_ComOMundo):
     """A guarda da recuperacao do `confirmar`: o nome do Registo manda."""
 
     def test_o_botao_de_publicar_antigo_nao_reenvia_o_nome_da_ingestao(self) -> None:
-        ingestao, sku, botao = self._publicacao_por_acabar()
+        ingestao, sku, botao = self._publicado_sem_resposta()
         _f, texto, _ = self.m.turno(f"{regras.referencia_do_produto(ingestao)} nome: Camisa de linho")
-        # O Registo tem a oferta em `rascunho` (a publicacao nao lhe chegou).
-        self._diz(texto, conversa.MSG_NOME_FORA_DO_CATALOGO)
+        self._diz(texto, conversa.MSG_NOME_MUDADO)
         rascunhos = len(self.m.registo.rascunhos)
         _f, texto, _ = self.m.turno(botao=botao)
         self.assertIn(conversa.MSG_PUBLICADO, texto)
         # Sem a guarda, o rascunho reenviado levava o nome antigo da ingestao.
         self.assertEqual(len(self.m.registo.rascunhos), rascunhos)
         self.assertEqual((self._oferta(sku).nome, self._oferta(sku).estado), ("Camisa de linho", "publicado"))
+
+    def test_num_produto_que_o_registo_nao_tem_publicado_o_nome_nao_muda(self) -> None:
+        # Achado 2: a publicacao nao chegou ao Registo, e o nome nao muda la;
+        # o botao antigo publica depois o nome que o dono confirmou.
+        ingestao, sku, botao = self._publicacao_por_acabar()
+        nome = _nome(self.m, ingestao)
+        antes, rascunhos = self._oferta(sku), len(self.m.registo.rascunhos)
+        pedidos = len(self.m.screening.pedidos)
+        _f, texto, _ = self.m.turno(f"{regras.referencia_do_produto(ingestao)} nome: Camisa de linho")
+        self._diz(texto, conversa.MSG_NOME_FORA_DO_PUBLICADO)
+        self.assertEqual(self._oferta(sku), antes)
+        self.assertEqual((len(self.m.registo.rascunhos), len(self.m.screening.pedidos)), (rascunhos, pedidos))
+        _f, texto, _ = self.m.turno(botao=botao)
+        self.assertIn(conversa.MSG_PUBLICADO, texto)
+        self.assertEqual((self._oferta(sku).nome, self._oferta(sku).estado), (nome, "publicado"))
+
+    def test_um_registo_atrasado_recebe_o_nome_que_o_dono_confirmou(self) -> None:
+        # Achado 2: o nome novo do rascunho nao chegou ao Registo (o upsert do
+        # `responder` falhou), e a primeira publicacao tambem nao. O toque
+        # seguinte reenvia o nome confirmado, em vez de publicar o antigo.
+        ingestao, _texto, _b = self._ate_ao_resumo()
+        # O COM em baixo duas vezes: no rascunho do nome novo, e na publicacao.
+        # O executor engole o `ErroDeBackend` do Registo, como o do COM real.
+        real = self.m.registo.rascunho
+        falhas = [1, 2]
+
+        def rascunho(*a: Any, **k: Any) -> None:
+            if falhas:
+                falhas.pop()
+                raise ErroDeBackend("UPSTREAM_DOWN", "registo em baixo")
+            real(*a, **k)
+
+        self.m.registo.rascunho = rascunho  # type: ignore[method-assign]
+        _f, texto, botoes = self.m.turno(f"{regras.referencia_do_produto(ingestao)} nome: Camisa de linho")
+        self.assertIn("Camisa de linho", texto)
+        self.assertEqual(len(botoes), 1)
+        self.assertEqual(_nome(self.m, ingestao), "Camisa de linho")
+        _f, texto, _ = self.m.turno(botao=botoes[0])
+        self.assertNotIn(conversa.MSG_PUBLICADO, texto)
+        linha = self.m.repo.ler(A, ingestao)
+        assert linha is not None and linha.sku
+        self.assertEqual(linha.estado, estados.PUBLICADA)
+        self.assertNotEqual(self._oferta(linha.sku).nome, "Camisa de linho")
+        self.assertEqual(self._oferta(linha.sku).estado, "rascunho")
+        _f, texto, _ = self.m.turno(botao=botoes[0])
+        self.assertIn(conversa.MSG_PUBLICADO, texto)
+        self.assertEqual(
+            (self._oferta(linha.sku).nome, self._oferta(linha.sku).estado), ("Camisa de linho", "publicado")
+        )
 
     def test_sem_mudanca_de_nome_a_recuperacao_reenvia_como_antes(self) -> None:
         ingestao, sku, botao = self._publicacao_por_acabar()
@@ -389,8 +505,9 @@ class TestABotaoAntigoNaoDesfazONome(_ComOMundo):
         self.assertEqual((self._oferta(sku).nome, self._oferta(sku).estado), (nome, "publicado"))
 
     def test_o_registo_que_nao_le_nao_recebe_o_nome_antigo(self) -> None:
-        ingestao, sku, botao = self._publicacao_por_acabar()
+        ingestao, sku, botao = self._publicado_sem_resposta()
         self.m.turno(f"{regras.referencia_do_produto(ingestao)} nome: Camisa de linho")
+        self.assertEqual(self._oferta(sku).nome, "Camisa de linho")
         rascunhos = len(self.m.registo.rascunhos)
         self.m.registo.falhar_oferta = True
         _f, texto, _ = self.m.turno(botao=botao)

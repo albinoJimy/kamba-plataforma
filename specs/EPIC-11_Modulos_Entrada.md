@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Módulos de Entrada |
-| Versão | 1.46 |
+| Versão | 1.47 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md` (ADR-020, §13.3 D13), `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§21), `../docs/exploracao/14-tese-minima-e-plano-de-validacao.md` (H10–H12) |
@@ -4496,12 +4496,12 @@ Que o dono mude o nome de um artigo pelo chat, no rascunho e depois de publicado
 
 ### Critérios de Aceitação
 
-- [ ] **Com o rascunho gravado, o dono muda o nome pelo chat.** O rascunho reescreve-se pelo pipeline do KAM-049, com o *screening* e a completude outra vez, e o resumo novo traz o nome novo e o botão de publicar. Com um ensaio de ponta a ponta pela vertical do dono.
-- [ ] **Um artigo publicado também tem caminho no chat para mudar o nome,** e o nome novo passa pelo mesmo *screening* de categorias antes de chegar ao catálogo visível: nenhum nome entra no publicado sem o *screening* decidir. Com ensaio, incluindo um nome que o *screening* recusa.
-- [ ] **O aviso do KAM-301 diz ao dono como mudar o nome,** sem repetir o número. Se o nome novo também não sair, leva o mesmo aviso. A pergunta continua a ser feita à guarda e à `Oferta`, sem copiar a regra.
-- [ ] **Um texto do dono que não é um nome novo não muda o nome:** as respostas às perguntas em aberto, o eco do preço e do stock e os pedidos de estado do catálogo correm como hoje. Correm as suites da vertical do dono e o golden do dono.
-- [ ] **Só o dono muda o nome:** o caminho corre no grafo do dono, e um contacto que não é o dono não o alcança. Com ensaio.
-- [ ] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
+- [x] **Com o rascunho gravado, o dono muda o nome pelo chat.** O rascunho reescreve-se pelo pipeline do KAM-049, com o *screening* e a completude outra vez, e o resumo novo traz o nome novo e o botão de publicar. Com um ensaio de ponta a ponta pela vertical do dono.
+- [x] **Um artigo publicado também tem caminho no chat para mudar o nome,** e o nome novo passa pelo mesmo *screening* de categorias antes de chegar ao catálogo visível: nenhum nome entra no publicado sem o *screening* decidir. Com ensaio, incluindo um nome que o *screening* recusa.
+- [x] **O aviso do KAM-301 diz ao dono como mudar o nome,** sem repetir o número. Se o nome novo também não sair, leva o mesmo aviso. A pergunta continua a ser feita à guarda e à `Oferta`, sem copiar a regra.
+- [x] **Um texto do dono que não é um nome novo não muda o nome:** as respostas às perguntas em aberto, o eco do preço e do stock e os pedidos de estado do catálogo correm como hoje. Correm as suites da vertical do dono e o golden do dono.
+- [x] **Só o dono muda o nome:** o caminho corre no grafo do dono, e um contacto que não é o dono não o alcança. Com ensaio.
+- [x] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
 
 ### Detalhes Técnicos
 
@@ -4511,6 +4511,12 @@ Que o dono mude o nome de um artigo pelo chat, no rascunho e depois de publicado
   - (b) O caminho do COM do KAM-202, sem esquema. A linha da ingestão fica então com o nome antigo, e o ticket tem de dizer qual das duas é a fonte do nome.
 
   A proposta é o botão e a via (b), porque reaproveita o *screening* e o *trigger* que já existem.
+
+  **Escolha da coordenação de 2026-12-05, reversível, para as duas:**
+  - **(1) B, o texto «nome: <nome novo>»**, com a referência `PRD-…` quando há mais de um candidato e sempre que o artigo está publicado. Não há estado entre turnos: o prefixo diz, no próprio texto, que é um nome novo. **Recusado o botão**, porque o texto seguinte ao toque virava nome mesmo quando não o era («quantos produtos tenho?»), e isso fragilizava o critério 4. Com o botão, o publicado também pedia memória entre turnos, num campo novo do `ConversaState` ou em esquema.
+  - **(2) A via (b), com o *screening* antes de escrever.** Num publicado, o AGR pergunta ao *screening* pelo nome novo, com a entrada do `_screening_da_publicacao`: o `sku`, a categoria do tenant e só o nome. Sem `permitida`, nada se escreve: o artigo fica publicado com o nome antigo e o dono ouve a recusa. Com `permitida`, segue o `upsert-product-draft`; o COM repete o *screen*, e o *trigger* `offer_terms_publicacao_segura` decide. O `get-offer` diz ao dono se o artigo ficou publicado ou saiu para revisão. **A fonte do nome passa a ser a oferta do Registo** (`offer_terms.nome`), que é o que o Vendedor e a re-análise leem. A ingestão fica com o nome que o dono confirmou ao publicar. **Recusada a via (a)**, porque parte o «publicada é final», que é metade do «nada publica sem `OwnerConfirmation`». E nem resolvia: o `_completude` chama o `registo.rascunho`, e o COM mudava o nome do publicado antes de o dono confirmar o resumo novo.
+  - **Desvio à escolha (1), pela revisão adversarial:** a referência `PRD-…` é sempre pedida, porque «NOME: …» sem ela é, desde o KAM-121, a edição do nome da marca no social. Ver a verificação.
+  - **A guarda da recuperação**, pedida com a escolha (2): o caminho de recuperação do `confirmar` (o botão de publicar antigo, quando a primeira publicação não chegou ao Registo) lê a oferta pelo `get-offer`. Se o nome do Registo for outro, não reenvia o rascunho, porque o reenvio com o nome da ingestão desfazia a mudança.
 - **Esquema e contrato:** nenhum previsto pela via (b). A via (a) pára e volta à coordenação antes do código. O mesmo vale para uma rota nova no COM, uma coluna ou um evento.
 - **O golden do dono:** a impressão do código mede a vertical do dono, e por isso muda. Quem fundir depois do KAM-302 regista outra vez a *baseline* do dono.
 - **Fora do âmbito:** mudar o nome pelo painel, e mudar a guarda de saída ou a `Oferta`.
@@ -4525,9 +4531,65 @@ Que o dono mude o nome de um artigo pelo chat, no rascunho e depois de publicado
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Verificação dos Critérios de Aceitação
+
+Nove caixas (6 critérios e 3 linhas de DoD): **todas marcadas**. Medido no ramo `feature/KAM-303-nome-pelo-chat`, integrado com a `main` em `72ec81a7` (o #340 fundido), a 2026-12-05, em Windows, com o `.venv` do *worktree* (Python 3.13). Os ensaios novos estão em `../services/agr/tests/test_nome_pelo_chat.py` (**39 ensaios**) e, contra a base, em `../db/tests_agr/test_catalogo_do_dono.py` (`test_os_publicados_so_deste_tenant`, que o gate 8 corre).
+
+**As duas escolhas da coordenação, de 2026-12-05,** estão nos Detalhes Técnicos. **E um desvio à escolha (1), pela revisão adversarial (achado 1).** A escolha pedia a referência só com mais de um candidato. Mas «NOME: …» sem referência já era, desde o KAM-121, a edição do nome da marca no social (o `_EDICAO` de `verticais/dono/social.py`, que o `MSG_PERFIL_COMPLETO` ensina ao dono), e o `classify` pergunta ao catálogo antes do social. Com um rascunho à espera, «NOME: Casa Bela Modas» mudava o nome do artigo, e o da marca ficava. **Por isso o nome de um artigo pede sempre a referência `PRD-…`**: o `e_do_catalogo` só a vê a ela, e «nome:» sem referência continua no social, como na `main` (`test_so_com_a_referencia_o_nome_vai_ao_catalogo`, `test_sem_referencia_e_o_nome_da_marca_e_com_ela_nao_mistura`). O aviso do KAM-301 e a mensagem de publicado levam a referência, e o estado do catálogo lista-a. É reversível numa linha do `e_do_catalogo`, se a coordenação preferir outro prefixo para um dos dois.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Com o rascunho gravado, o dono muda o nome pelo chat, pelo pipeline do KAM-049, com resumo novo e botão; ensaio de ponta a ponta | **satisfeito** | `test_o_nome_novo_reescreve_o_rascunho_e_volta_o_resumo_com_botao_novo`, pelo grafo do dono: «PRD-… Nome : Camisa de linho» dá a intenção `catalogo`. A ingestão grava o nome novo, o *screening* corre outra vez sobre ele e o Registo recebe o rascunho. O resumo traz o nome e um botão novo. O botão antigo dá o `MSG_RESUMO_DESACTUALIZADO`, e o novo publica «Camisa de linho». `test_o_nome_recusado_pelo_screening_bloqueia_o_rascunho`: com o *screening* a bloquear, sem botão e nada publicado. As variações do prefixo (maiúsculas, acento, espaço antes dos dois pontos, «Nome :», referência antes, depois ou noutra linha) estão em `test_as_variacoes_reais_leem_o_nome` | — |
+| 2 | Um publicado muda de nome pelo chat, e nenhum nome entra no publicado sem o *screening* decidir; com uma recusa | **satisfeito** | `pipeline.py`, `mudar_nome_publicado`, pela via (b). (1) Lê a oferta pelo `/internal/get-offer` (`RegistoPeloCom.oferta`). Uma oferta que não está `publicado` não muda (achado 2), e o mesmo nome não repete nada (achado 6). (2) Pergunta ao *screening* com a entrada do `_screening_da_publicacao`: o ensaio confere `(tenant, sku, "", (nome,))`. Sem `permitida`, nada se escreve. (3) Corre o `upsert-product-draft` com os termos do Registo e (4) relê a oferta. `TestNoPublicado`, 12 ensaios. Os desfechos: permitido (publicado com o nome novo, ingestão igual); recusado (`bloqueada`: `MSG_NOME_RECUSADO`, a oferta igual e nenhum rascunho enviado); `condicional`; *screening* em baixo; a base tira o produto do catálogo; o Registo não confirma. Também ficam: o preço que o painel mudou, o nome vazio ou de várias linhas, e o mesmo nome com o *screening* em baixo. **A guarda da recuperação:** `test_o_botao_de_publicar_antigo_nao_reenvia_o_nome_da_ingestao` (oferta `publicado`, nome mudado, botão antigo: nenhum rascunho reenviado). `test_um_registo_atrasado_recebe_o_nome_que_o_dono_confirmou` (oferta em `rascunho` atrasada: o reenvio corrige-a, como na `main`). As mutações estão abaixo | — |
+| 3 | O aviso do KAM-301 diz como mudar o nome, sem o número, e repete-se num nome novo que também não sai; a pergunta continua a ser à guarda e à `Oferta` | **satisfeito** | `MSG_COMO_MUDAR_O_NOME`: «Para mudar o nome, escreva a referencia e depois nome: e o nome novo. A referencia e esta:», seguida da `PRD-…`, que só tem letras. Está no resumo (`test_o_aviso_leva_o_caminho_e_a_referencia`, que segue o caminho descrito até ao fim) e na mensagem de publicado (`test_a_mensagem_de_publicado_leva_a_referencia_quando_o_nome_nao_sai`); sem aviso, a mensagem fica como era. Num publicado, o nome novo que também não sai leva o mesmo aviso (`test_o_nome_novo_que_tambem_nao_sai_leva_o_mesmo_aviso`). A pergunta é o `nome_nao_sai` do KAM-301, com o nome novo e os termos do Registo. Nenhum texto novo tem dígitos (`test_os_textos_novos_nao_levam_digitos`) | — |
+| 4 | Um texto que não é um nome novo não muda o nome; correm as suites do dono e o golden do dono | **satisfeito** | `test_o_que_nao_e_um_nome_novo_nao_se_le` (11 textos, «o nome do produto é bom?» incluído). `TestOQueNaoMudaONome`, 5 ensaios: a pergunta sobre o nome; a resposta a uma pergunta em aberto; o eco do preço e do stock; o estado do catálogo; os publicados só deste tenant. Com o «nome:» sem referência: `test_num_publicado_sem_referencia_o_nome_nao_muda` e o ensaio do achado 1. As suites: `test_catalogo_dono`, `test_nome_na_saida`, `test_dono` e `test_golden_dono`, e a suite inteira do AGR, abaixo. **O golden:** a impressão `codigo` mede `verticais/`, `tls/` e `catalogo/`, e por isso muda. A *baseline* do dono não se regista aqui: regista-a o **KAM-302**, que funde depois deste | — |
+| 5 | Só o dono muda o nome; um contacto que não é o dono não o alcança | **satisfeito** | `test_o_grafo_do_cliente_nao_muda_o_nome`: «PRD-… nome: …» de um contacto do mesmo tenant, pelo grafo do Vendedor, deixa a oferta igual e nenhum rascunho. `test_a_tool_recusa_a_quem_tem_as_tools_do_cliente`: o `create_product_draft` com as `TOOLS_DO_VENDEDOR` dá `TOOL_NOT_ALLOWED` | — |
+| 6 | Nenhum portão muda | **satisfeito** | `git diff --name-only refs/remotes/publico/main` não tem nada em `.github/` nem em `ci/`; os *rulesets* não se tocam. O piso do `lint_bloco` fica em 120, com a nota das três superfícies (241 emparelhados) | — |
+
+**As mutações**, uma de cada vez, sobre os ficheiros de produção, cada uma contra a classe de ensaios que a deve apanhar:
+
+| Mutação | Resultado |
+|---|---|
+| A guarda da recuperação sem a condição `publicado` | **morre** (`TestABotaoAntigoNaoDesfazONome`, 1 falha: o Registo atrasado publica o nome antigo) |
+| Sem a guarda da recuperação | **morre** (`TestABotaoAntigoNaoDesfazONome`, 1 falha: o botão antigo reenvia o nome da ingestão) |
+| O nome muda numa oferta por publicar | **morre** (`TestABotaoAntigoNaoDesfazONome`, 1 falha) |
+| O mesmo nome repete o *screening* | **morre** (`TestNoPublicado`, 1 falha) |
+| «nome:» sem referência vai ao catálogo | **morre** (`TestOPrefixo`, `TestNoRascunho` e `TestNoPublicado`, 4 falhas) |
+| As linhas seguintes juntam-se no nome | **morre** (`TestOPrefixo` e `TestNoPublicado`, 4 falhas) |
+| Os dois pontos do fim perdem-se (o `ler_nome_novo` sobre o texto limpo) | **morre** (`TestNoPublicado`, 1 falha) |
+| Sem o pré-*screening* (medida antes da revisão: a decisão restrita deixa de travar a escrita) | **morre** (2 falhas: a `condicional` e a recusa) |
+
+**As suites.** A suite inteira do AGR, `python -m unittest discover -s services/agr/tests -t services/agr/tests`: **2690 ensaios, OK** (1 saltado), antes das correcções da revisão. Depois delas, voltaram a correr os módulos que o diff toca e os da vertical do dono: `test_nome_pelo_chat`, `test_catalogo_dono`, `test_nome_na_saida`, `test_dono`, `test_golden_dono`, `test_foto_do_dono`, `test_visao_do_catalogo` e os quatro do social (`test_social_aprovacao`, `test_social_arte`, `test_social_dono`, `test_social_painel`): **393 ensaios, OK** (1 saltado). As suites do catálogo do `kamba_core` (`discover -s libs/py-core/tests -p "test_catalogo*.py"`): **125 ensaios, OK**. As suites de `tools/`, uma a uma (`discover -s tools/<s>/tests -t tools`, como o Makefile): **38 suites, 37 OK**, o `lint_bloco` incluído (47 ensaios). A excepção é o `sbom`, com 5 falhas (o fecho do `bullmq` em quatro alvos e o grafo do `gwy`), que **não são deste ramo**: o diff não toca em nenhum `package.json` nem no `pnpm-lock.yaml`, e a mesma suite numa cópia limpa da `main` em `72ec81a7`, nesta máquina, dá as mesmas falhas e mais duas. Ficam para o CI, que é quem mede o gate 11.
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída | **satisfeito** | A tabela acima | — |
+| 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | `python -m scan_secrets --root .. tree` (de `tools/`): limpo, 3327 ficheiros seguidos pelo git. O contacto do ensaio é um `uuid` sintético; os preços são do duplo | — |
+| 3 | Nenhum domínio, endereço, porta nem identificador de conta | **satisfeito** | O diff não traz nenhum | — |
+
+### Revisão adversarial
+
+Uma revisão, por um agente que recebeu o bloco, as escolhas e o diff, sem o raciocínio do executor. Nove achados, **cinco corrigidos** neste ramo; os outros ficam registados:
+
+| # | Achado | Estado | O que ficou |
+|---|---|---|---|
+| 1 | «NOME: …» deixou de editar o nome da marca (KAM-121) e passou a mudar o nome de um artigo | **corrigido** | A referência é sempre pedida (o desvio acima) |
+| 2 | A guarda da recuperação confundia um Registo atrasado com um nome mudado pelo chat: publicava o nome antigo, e no COM real ficava preso | **corrigido** | O nome só muda numa oferta `publicado` (`NOME_FORA_DO_PUBLICADO`), e a guarda só salta o reenvio numa oferta `publicado`. Numa em `rascunho`, o Registo está atrasado e o reenvio corrige-o, como na `main` |
+| 3 | `fora_do_catalogo` sem saída, e a frase prometia o regresso | **corrigido na frase** | O `MSG_NOME_FORA_DO_CATALOGO` deixou de prometer o regresso. A saída em si é do KAM-202 e fica por fazer: depois de uma decisão humana, só o `publishProduct` repõe `publicado`, e o dono não tem esse botão. **Achado para a coordenação** |
+| 4 | Um «nome:» de várias linhas metia as linhas seguintes no nome | **corrigido** | Um nome é uma linha; com mais, pede-se outra vez (`MSG_NOME_VAZIO`) |
+| 5 | «PRD-… nome:» sem nome nunca chegava ao `MSG_NOME_VAZIO` | **corrigido** | O `nome_novo_no_texto` lê o texto antes da limpeza que tira os dois pontos |
+| 6 | O caminho do publicado não tinha idempotência | **corrigido em parte** | O mesmo nome sai antes do *screening*. **Limite:** uma mensagem antiga reentregue depois de uma mais nova repõe o nome antigo |
+| 7 | Corrida com o painel: o preço lido antes do upsert pode desfazer um `alterarOferta` | plausível, registado | O upsert não tem CAS. Pedia uma condição na rota do COM, que é contrato |
+| 8 | O orçamento de tempo é curto, e um `VALIDATION_ERROR` do Registo sai como «escreva outra vez» | plausível, registado | A releitura diz o que ficou (`por_confirmar`), e repetir é seguro |
+| 9 | Frase falsa ao mudar o nome de uma publicação que não chegou ao Registo | **corrigido** | Pelo achado 2: nada se escreve, e o dono ouve o `MSG_NOME_FORA_DO_PUBLICADO` |
+
+**Fora do âmbito, já na `main`:** a recuperação do `confirmar` com o mesmo nome reenvia o preço e o stock da ingestão, e pode desfazer o que o painel mudou. **Outro limite:** o `get_catalog_status` lista os 200 publicados mais recentes (`LIMITE_DE_PUBLICADAS`, proposta), e um mais antigo não se encontra pela referência.
 
 ### Handoff para Claude Code
 
@@ -4626,3 +4688,4 @@ Testes: rascunho e publicado de ponta a ponta, o aviso com o caminho, o que hoje
 | 1.44 | Novembro 2026 | **KAM-253 (EPIC-09) revê a assimetria do KAM-245.** Escrita como 1.43 e renumerada na integração, depois do KAM-246. Pela decisão A do fundador de 2026-11-24, a re-análise de uma mudança de política também tira do catálogo visível o publicado que bloqueia. No bloco do KAM-245 ficam anotados «Revisto pelo KAM-253» a decisão A, a decisão do executor sobre a corrida com a re-análise, a linha 3 da verificação e o ponto da re-análise, com os nomes novos dos ensaios. A tranca e a saída de publicado do KAM-245 mudaram para o `packages/core-ts/src/screening/retirada.ts`. | Equipa KAMBÁ |
 | 1.45 | Novembro 2026 | **KAM-256 entregue: a entrega concorrente do social devolve a legenda ao dono, em vez de um `KeyError` no turno.** Sem migração, sem contrato e sem emenda do dicionário. O caminho da corrida do `deliver_content` devolve a mesma vista do item já `entregue` (a legenda e a nota, sem os termos), e o `_entregar` do vertical do dono responde com a frase de erro a uma vista sem legenda. Bloco do KAM-256: a verificação dos critérios (quatro marcados) e da DoD, com o ensaio da corrida visto a falhar contra a `main` em `373d1367`, e a revisão adversarial (sete mutações, nenhuma sobrevivente; dez achados, nenhum confirmado). Medido contra a `main` em `373d1367`. | Equipa KAMBÁ |
 | 1.46 | Dezembro 2026 | **KAM-303** acrescentado pela coordenação, sem implementação, a partir de um achado do KAM-301: o dono muda o nome de um artigo pelo chat depois de o rascunho estar gravado. Hoje só uma pergunta do pipeline o deixa mudar, e o painel só muda o preço e o stock. Fase 1, P2, depende do KAM-119 e do KAM-301; o `Bloqueia` do KAM-119 ganha-o. O `Bloqueia` do **KAM-125** ganha o **KAM-302**, aberto no EPIC-03 no mesmo PR. | Equipa KAMBÁ |
+| 1.47 | Dezembro 2026 | **KAM-303** entregue: o dono muda o nome de um artigo pelo chat, com «PRD-… nome: <nome novo>». No rascunho, pelo pipeline do KAM-049; num publicado, no Registo, pelo caminho do COM do KAM-202, só numa oferta publicada e com o *screening* a permitir antes de escrever. O aviso do KAM-301 diz como, com a referência. Escolhas da coordenação de 2026-12-05, reversíveis, com um desvio à primeira pela revisão adversarial: a referência é sempre pedida, porque «NOME: …» sem ela é a edição do nome da marca no social (KAM-121). O bloco ganha a «Verificação dos Critérios de Aceitação» e a revisão. A *baseline* do golden do dono fica para o KAM-302. | Equipa KAMBÁ |

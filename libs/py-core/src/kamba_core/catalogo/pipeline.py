@@ -65,8 +65,14 @@ oferta do Registo** (`offer_terms.nome`), que e o que o Vendedor e a re-analise
 leem. A ingestao fica com o nome que o dono confirmou ao publicar. Escolha da
 coordenacao de 2026-12-05 (via b), reversivel.
 
-Por isso a recuperacao do `confirmar` le a oferta antes de reenviar o rascunho:
-reenvia-lo com o nome da ingestao desfazia a mudanca.
+O nome so muda numa oferta que o Registo tem `publicado` (achado 2 da
+revisao). Uma oferta em `rascunho` e uma publicacao que ainda nao chegou ao
+Registo, ou um nome novo que a base tirou do catalogo. Mudar-lhe o nome
+confundia-se, na recuperacao do `confirmar`, com um Registo atrasado. Com esta
+regra, um nome do Registo diferente do da ingestao, numa oferta `publicado`, so
+pode vir do chat. Por isso a recuperacao do `confirmar` le a oferta antes de
+reenviar o rascunho: reenvia-lo com o nome da ingestao desfazia a mudanca. Numa
+oferta em `rascunho` reenvia, como antes, porque e o Registo que esta atrasado.
 """
 
 from __future__ import annotations
@@ -284,6 +290,9 @@ class OfertaNoRegisto:
     stock_modo: str | None
 
 
+#: O estado de uma oferta publicada no Registo (`offer_terms.estado`).
+ESTADO_PUBLICADO_NO_REGISTO: Final = "publicado"
+
 #: O que aconteceu ao nome novo de um publicado (KAM-303, `mudar_nome_publicado`).
 NOME_PUBLICADO: Final = "publicado"
 #: Escrito, mas a base tirou o produto de `publicado`: espera por uma decisao.
@@ -292,6 +301,8 @@ NOME_FORA_DO_CATALOGO: Final = "fora_do_catalogo"
 NOME_RECUSADO: Final = "recusado"
 #: O screening nao respondeu, ou o Registo nao confirmou a escrita: repetir.
 NOME_POR_CONFIRMAR: Final = "por_confirmar"
+#: A oferta do Registo nao esta `publicado`: nada se escreveu.
+NOME_FORA_DO_PUBLICADO: Final = "fora_do_publicado"
 
 
 @dataclass(frozen=True)
@@ -670,11 +681,18 @@ class ServicoDeIngestao:
             # publicado pelo chat, o Registo tem outro, e reenviar o rascunho com
             # o da ingestao desfazia a mudanca. So a publicacao se repete: o
             # `assertPublishable` do COM confere o nome que la esta. Uma leitura
-            # que falha levanta, e nada se reenvia (fechado).
+            # que falha levanta, e nada se reenvia (fechado). **So numa oferta
+            # `publicado`**: o chat nao muda o nome de outra, e numa em
+            # `rascunho` um nome diferente e o Registo atrasado (um upsert do
+            # `responder` que falhou), que o reenvio corrige como antes.
             no_registo = self.registo.oferta(
                 linha.tenant_id, linha.sku, tecto_s=self._tecto_s(RESERVA_DAS_ESCRITAS_MS)
             )
-            if no_registo is not None and no_registo.nome != self._texto(produto, "nome"):
+            if (
+                no_registo is not None
+                and no_registo.estado == ESTADO_PUBLICADO_NO_REGISTO
+                and no_registo.nome != self._texto(produto, "nome")
+            ):
                 self._publicar_no_registo(linha, confirmacao)
                 return Resultado(linha)
             # **A recuperacao confere outra vez** (KAM-119, achado 1 da revisao):
@@ -722,10 +740,12 @@ class ServicoDeIngestao:
 
         ```text
         1. le o nome                     interpretar("nome", ...): a limpeza da visao
-        2. screening do nome novo        a entrada do `_screening_da_publicacao`:
+        2. le a oferta do Registo        os termos de agora, e nao os da ingestao
+           nao `publicado`               nada se escreve: `fora_do_publicado`
+           o mesmo nome                  nada se escreve: `publicado` (repetir e seguro)
+        3. screening do nome novo        a entrada do `_screening_da_publicacao`:
                                          o sku, a categoria do tenant, e so o nome
            sem `permitida`               nada se escreve: `recusado` ou `por_confirmar`
-        3. le a oferta do Registo        os termos de agora, e nao os da ingestao
         4. o rascunho no Registo         o COM repete o screen; o *trigger* da `0080`
                                          decide se o produto continua publicado
         5. rele a oferta                 `publicado` ou `fora_do_catalogo`
@@ -746,6 +766,19 @@ class ServicoDeIngestao:
             raise ConfirmacaoRecusada("sem nome novo")
         sku = linha.sku
         try:
+            antes = self.registo.oferta(tenant_id, sku, tecto_s=self._tecto_s(RESERVA_DAS_ESCRITAS_MS))
+        except Exception:  # noqa: BLE001 — sem os termos de agora nao se escreve
+            return MudancaDeNome(linha, NOME_POR_CONFIRMAR, nome)
+        if antes is None:
+            # O Registo nao tem a oferta (foi arquivada): nao ha onde mudar o nome.
+            return MudancaDeNome(linha, NOME_POR_CONFIRMAR, nome)
+        if antes.estado != ESTADO_PUBLICADO_NO_REGISTO:
+            # Achado 2 da revisao: so o nome de uma oferta publicada muda por aqui.
+            return MudancaDeNome(linha, NOME_FORA_DO_PUBLICADO, nome, oferta=antes)
+        if antes.nome == nome:
+            # Achado 6: a mesma mensagem outra vez nao repete o screening.
+            return MudancaDeNome(linha, NOME_PUBLICADO, nome, oferta=antes)
+        try:
             resultado: ResultadoDoScreen | None = self._fora(
                 lambda: self.screening.screen(
                     tenant_id, sku, None, (nome,), tecto_s=self._tecto_s(RESERVA_DEPOIS_DO_SCREENING_MS)
@@ -758,14 +791,6 @@ class ServicoDeIngestao:
         restrita = categoria_restrita(resultado)
         if restrita is not None:
             return MudancaDeNome(linha, NOME_RECUSADO, nome, regra=restrita)
-        try:
-            antes = self.registo.oferta(tenant_id, sku, tecto_s=self._tecto_s(RESERVA_DAS_ESCRITAS_MS))
-        except Exception:  # noqa: BLE001 — sem os termos de agora nao se escreve
-            return MudancaDeNome(linha, NOME_POR_CONFIRMAR, nome)
-        if antes is None:
-            # O Registo nao tem a oferta (a publicacao nao lhe chegou, ou foi
-            # arquivada): nao ha onde mudar o nome.
-            return MudancaDeNome(linha, NOME_POR_CONFIRMAR, nome)
         campos = self._campos_da_oferta(linha, antes, nome, fonte)
         try:
             self.registo.rascunho(tenant_id, sku, campos, tecto_s=self._tecto_s(RESERVA_DAS_ESCRITAS_MS))
@@ -777,7 +802,7 @@ class ServicoDeIngestao:
             return MudancaDeNome(linha, NOME_POR_CONFIRMAR, nome)
         if depois is None or depois.nome != nome:
             return MudancaDeNome(linha, NOME_POR_CONFIRMAR, nome, oferta=depois)
-        desfecho = NOME_PUBLICADO if depois.estado == "publicado" else NOME_FORA_DO_CATALOGO
+        desfecho = NOME_PUBLICADO if depois.estado == ESTADO_PUBLICADO_NO_REGISTO else NOME_FORA_DO_CATALOGO
         return MudancaDeNome(linha, desfecho, nome, oferta=depois)
 
     @staticmethod

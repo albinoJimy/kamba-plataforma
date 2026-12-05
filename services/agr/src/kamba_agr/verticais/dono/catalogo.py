@@ -37,9 +37,10 @@ de um produto gravado noutro — e o criterio 4 pede dez fotos sem mistura.
 ## O nome novo (KAM-303)
 
 Escolhas da coordenacao de 2026-12-05, reversiveis: o dono escreve «nome: ...»
-(`regras.ler_nome_novo`), sem estado entre turnos. Sem referencia, so vale com
-**um** produto em preparacao; um publicado pede sempre a referencia, que a
-mensagem de publicado e o aviso do KAM-301 lhe dao. Num rascunho, o nome novo
+(`regras.ler_nome_novo`), sem estado entre turnos. **Sempre com a referencia
+`PRD-…`**, que o resumo, a mensagem de publicado e o aviso do KAM-301 lhe dao:
+«NOME: …» sem referencia e a edicao do nome da marca no social (KAM-121), e
+continua a ser (achado 1 da revisao). Num rascunho, o nome novo
 reescreve o rascunho pelo pipeline do KAM-049, com o screening e a completude
 outra vez, e volta o resumo com o botao de publicar. Num publicado, muda no
 Registo pelo caminho do KAM-202 (`mudar_nome_publicado`), e a resposta diz o
@@ -77,9 +78,8 @@ def e_do_catalogo(estado: Mapping[str, Any], texto: str) -> bool:
         return True
     if estado.get("input_kind") == "image":
         return True
-    if regras.ler_nome_novo(regras.referencia_no_texto(texto)[1]) is not None:
-        # KAM-303: «nome: ...» e do catalogo, com ou sem referencia.
-        return True
+    # KAM-303: «PRD-… nome: ...» chega aqui pela referencia. Sem ela, «nome:» e
+    # do social (a edicao do nome da marca, KAM-121), e nao se le aqui.
     return regras.REFERENCIA_NO_TEXTO.search(texto) is not None
 
 
@@ -118,7 +118,7 @@ async def tratar(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any
     if status is None:
         return _resposta_estatica(MSG_CATALOGO_INACTIVO)
     referencia, resto = regras.referencia_no_texto(texto)
-    nome_novo = regras.ler_nome_novo(resto)
+    nome_novo = regras.nome_novo_no_texto(texto)
     if nome_novo is not None:
         return await _mudar_nome(deps, estado, status, referencia, nome_novo)
     abertos = _a_perguntar(status)
@@ -155,21 +155,18 @@ async def _mudar_nome(
     """O nome novo que o dono escreveu (KAM-303). Ver o cabecalho."""
     if not nome:
         return _resposta_estatica(MSG_NOME_VAZIO)
+    if referencia is None:
+        # So chega aqui por outra intencao (o `classify` manda «nome:» sem
+        # referencia ao social): sem referencia nao se adivinha o produto.
+        return _resposta_estatica(MSG_NOME_SEM_REFERENCIA)
     pendentes = list(status.data.get("pendentes", ()))
-    if referencia is not None:
-        prefixo = regras.prefixo_da_referencia(referencia) or "-"
-        vistos: dict[str, Mapping[str, Any]] = {}
-        for p in (*_do_prefixo(pendentes, prefixo), *_do_prefixo(status.data.get("publicadas", ()), prefixo)):
-            vistos.setdefault(str(p["ingestao"]), p)
-        alvo = list(vistos.values())
-        if len(alvo) != 1:
-            return _resposta_estatica(MSG_REFERENCIA_DESCONHECIDA)
-    else:
-        alvo = [p for p in pendentes if p.get("estado") in ("a_perguntar", "rascunho")]
-        if not alvo:
-            return _resposta_estatica(MSG_NOME_SEM_REFERENCIA)
-        if len(alvo) > 1:
-            return _resposta_estatica("\n".join((MSG_QUAL_RASCUNHO, *_referencias(alvo))))
+    prefixo = regras.prefixo_da_referencia(referencia) or "-"
+    vistos: dict[str, Mapping[str, Any]] = {}
+    for p in (*_do_prefixo(pendentes, prefixo), *_do_prefixo(status.data.get("publicadas", ()), prefixo)):
+        vistos.setdefault(str(p["ingestao"]), p)
+    alvo = list(vistos.values())
+    if len(alvo) != 1:
+        return _resposta_estatica(MSG_REFERENCIA_DESCONHECIDA)
     if alvo[0].get("estado") not in _ESTADOS_DO_NOME_NOVO:
         # Uma bloqueada que o screening nao decidiu (KAM-244): o nome so muda
         # depois de ele decidir.
@@ -514,16 +511,21 @@ MSG_NOME_NAO_SAI: Final = (
 MSG_COMO_MUDAR_O_NOME: Final = (
     "Para mudar o nome, escreva a referencia e depois nome: e o nome novo. A referencia e esta:"
 )
-MSG_NOME_VAZIO: Final = "Escreva o nome novo a seguir a nome:, na mesma mensagem."
+MSG_NOME_VAZIO: Final = "Escreva o nome novo a seguir a nome:, numa so linha e na mesma mensagem."
 MSG_NOME_SEM_REFERENCIA: Final = (
-    "Para mudar o nome de um produto publicado, escreva a referencia PRD dele antes de nome:."
+    "Para mudar o nome de um produto, escreva a referencia PRD dele antes de nome:."
 )
 MSG_NOME_POR_AGORA_NAO: Final = (
     "Ainda nao posso mudar o nome deste produto: a categoria dele esta por verificar."
 )
 MSG_NOME_MUDADO: Final = "Nome mudado. O produto continua publicado com o nome novo."
 MSG_NOME_FORA_DO_CATALOGO: Final = (
-    "Mudei o nome, mas o produto saiu do catalogo ate a nossa equipa rever o nome novo."
+    "Mudei o nome, mas o produto saiu do catalogo: o nome novo ficou para revisao, e os clientes "
+    "nao o veem."
+)
+#: KAM-303, achado 2 da revisao: o Registo nao tem a oferta publicada.
+MSG_NOME_FORA_DO_PUBLICADO: Final = (
+    "Este produto nao esta publicado no catalogo agora, e o nome nao mudou."
 )
 MSG_NOME_RECUSADO: Final = (
     "Este nome nao pode ser usado no catalogo. O produto continua publicado com o nome anterior."
@@ -560,6 +562,7 @@ MSG_DESCARTADA: Final = "Pronto, nao criei outro produto com esta foto."
 #: KAM-303: o desfecho do nome novo de um publicado -> a frase.
 FRASE_DO_NOME_NOVO: Final = {
     "publicado": MSG_NOME_MUDADO,
+    "fora_do_publicado": MSG_NOME_FORA_DO_PUBLICADO,
     "fora_do_catalogo": MSG_NOME_FORA_DO_CATALOGO,
     "recusado": MSG_NOME_RECUSADO,
     "em_revisao": MSG_NOME_EM_REVISAO,

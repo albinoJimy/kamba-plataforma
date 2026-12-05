@@ -59,8 +59,8 @@ escreve «nome: ...» e a vertical manda-o como `respostas={"nome": ...}`, **o
 mesmo modelo de argumentos** de sempre. Numa ingestao `publicada`, que e final,
 o executor nao chama o `responder` (que a devolvia sem escrever): chama o
 `mudar_nome_publicado` do KAM-049, que muda o nome **no Registo**, pelo
-screening e pelo *trigger* do KAM-202, e a resposta diz o desfecho em
-`nome_mudado`. Para a vertical encontrar um publicado pela referencia `PRD-…`, o
+screening e pelo *trigger* do KAM-202, e so numa oferta que o Registo tem
+`publicado`. A resposta diz o desfecho em `nome_mudado`. Para a vertical encontrar um publicado pela referencia `PRD-…`, o
 `get_catalog_status` devolve tambem os publicados (`publicadas`).
 
 ## A tomada e o prazo (KAM-244)
