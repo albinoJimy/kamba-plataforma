@@ -447,7 +447,10 @@ describe("KAM-243 — o STO no arranque do onboarding-web", () => {
 
   it("KAM-252 — em staging, so com o par do StorageProvider e sem o do painel, sai com erro", () => {
     // O par de administracao ja nao serve ao painel: quem o tem le, lista e apaga
-    // todos os tenants. O arranque pede o do painel, e so esse.
+    // todos os tenants. O arranque pede o do painel, e so esse. O nome do segredo
+    // em falta nao sai no registo (so o `error_code`): o que prova que a recusa e
+    // pelo par e o controlo abaixo, igual a este com o par do painel no lugar
+    // deste, que arranca.
     const r = arrancar(
       ambienteDeStaging({
         KAMBA_STORAGE_ENDPOINT: "http://sto.invalido:8333",
@@ -462,7 +465,6 @@ describe("KAM-243 — o STO no arranque do onboarding-web", () => {
     assert.notEqual(r.status, 0, r.stderr);
     const saida = `${r.stdout}${r.stderr}`;
     assert.match(saida, /ArranqueAbortadoError/);
-    assert.match(saida, /storage_painel_/);
     assert.doesNotMatch(saida, /service_started/);
   });
 
