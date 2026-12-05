@@ -28,6 +28,8 @@
 #          servicos de aplicacao que precisam de base estao em `app` **e** em
 #          `data`; os de `data` nunca estao em `app`.
 #   ops    `internal: true`. Operacao. Hoje tem um membro, o `prometheus`.
+#   sto    `internal: true`. KAM-255. So o `proxy-tls` e o `seaweedfs`: a borda le
+#          um objecto por URL assinado sem entrar em `data`.
 #
 # **Uma rede declarada e sem membros nao e criada** — medido na mesma arvore de
 # ensaio: com o `ops` sem servicos, `docker network ls` mostrava tres redes e
@@ -171,9 +173,12 @@ services:
       - NET_BIND_SERVICE
     ports:
       - "443:8443"
+    # KAM-255: e a `sto`, so para ler um objecto do `seaweedfs` por um URL
+    # assinado (a rota esta no `caddy/Caddyfile`). Nunca a `data`.
     networks:
       - edge
       - app
+      - sto
     mem_limit: 512m
     memswap_limit: 512m
     cpus: 0.5
@@ -1947,8 +1952,11 @@ services:
         # pasta vazia no lugar dele.
         bind:
           create_host_path: false
+    # KAM-255: e a `sto`, onde so a borda o alcanca, para a leitura por URL
+    # assinado. O resto de `data` continua fora do alcance da borda.
     networks:
       - data
+      - sto
     mem_limit: 1024m
     memswap_limit: 1024m
     cpus: 1.0
@@ -2215,6 +2223,13 @@ networks:
   # e com o KAM-080 o resto. O pgBackRest vai precisar de sair para o
   # repositorio fora do *host*, e ha-de sair pelo `proxy-saida` como os outros.
   ops:
+    driver: bridge
+    internal: true
+
+  # KAM-255. `internal: true`, e so dois membros: o `proxy-tls` e o `seaweedfs`.
+  # E por aqui que a borda le um objecto por URL assinado, sem entrar em `data`,
+  # onde estao a base e a fila. O `compose_prod` falha com outro membro.
+  sto:
     driver: bridge
     internal: true
 

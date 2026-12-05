@@ -265,7 +265,7 @@ MUTACOES: tuple[tuple[str, str, str, str], ...] = (
     # com o KAM-257).
     # O KAM-252 deixa-o em 120 (241 medidos, na arvore integrada com a
     # `main` em `72ec81a7`, com o #340).
-    # **E 120 -> 121 com o KAM-263** (242 medidos, na arvore integrada com a
+    # **E 120 -> 121 com o KAM-255** (242 medidos, na arvore integrada com a
     # `main` em `cf58669b`, com o KAM-252).
     #
     # **Desde o KAM-258 ha um ensaio que o compara**, e o «NAO APLICOU» deixa
