@@ -4475,7 +4475,7 @@ Uma revisão, por um agente que recebeu o bloco e o diff e não o raciocínio do
 | Dependências | KAM-119, KAM-301 |
 | Bloqueia | — |
 | Responsável sugerido | Engenheiro de Runtime/IA com Engenheiro de Comércio |
-| Documentos de referência | `../services/agr/src/kamba_agr/verticais/dono/catalogo.py`, `../services/agr/src/kamba_agr/catalogo/regras.py`, `../services/agr/src/kamba_agr/catalogo/nome_na_saida.py`, `../services/agr/src/kamba_agr/tls/catalogo_tools.py`, `../libs/py-core/src/kamba_core/catalogo/pipeline.py`, `../services/onboarding-web/src/painel/comercio.ts`, `../services/com/src/produtos/produtos.ts`, os blocos do KAM-043, do KAM-119 e do KAM-301 (em `EPIC-03_Agent_Runtime_Verticais.md`) |
+| Documentos de referência | `../services/agr/src/kamba_agr/verticais/dono/catalogo.py`, `../services/agr/src/kamba_agr/catalogo/regras.py`, `../services/agr/src/kamba_agr/catalogo/nome_na_saida.py`, `../services/agr/src/kamba_agr/tls/catalogo_tools.py`, `../libs/py-core/src/kamba_core/catalogo/pipeline.py`, `../services/onboarding-web/src/painel/comercio.ts`, `../services/com/src/produtos/produtos.ts`, `../db/migrations/versions/0050_catalogo_ai.py`, os blocos do KAM-043, do KAM-119, do KAM-202 (em `EPIC-04_Core_Comercio.md`) e do KAM-301 (em `EPIC-03_Agent_Runtime_Verticais.md`) |
 
 ### Contexto
 
@@ -4483,8 +4483,9 @@ Aberto pela coordenação a partir de um achado do KAM-301 (#334). Quando o nome
 
 Medido por leitura na `main` em `e88d5b58`, a 2026-12-05 (**CONFIRMADO**):
 
-- **O pipeline aceita a correcção do nome, e a vertical do dono não a pede.** O `responder` do pipeline do catálogo (KAM-049) aceita uma correcção a qualquer campo da visão, o nome incluído, enquanto a ingestão está em `a_perguntar` ou em `rascunho`. A tool `create_product_draft` passa-lha pelas `respostas`. Mas a vertical do dono (KAM-119) só monta `respostas` para as perguntas em aberto, e o `repartir_respostas` reparte o texto pelos campos perguntados. Com o rascunho gravado e sem perguntas, um texto do dono reabre o resumo com `respostas` vazias, e o nome fica. Logo o dono só muda o nome se o pipeline lho perguntar.
-- **Depois de `publicada` não há correcção nenhuma.** É um estado final da ingestão, e o `responder` devolve-a sem escrever.
+- **O pipeline aceita a correcção do nome, e a vertical do dono não a pede.** O `responder` do pipeline do catálogo (KAM-049) aceita uma correcção a qualquer campo da visão, o nome incluído, enquanto a ingestão está em `a_perguntar` ou em `rascunho`. A tool `create_product_draft` passa-lha pelas `respostas`. Mas a vertical do dono (KAM-119) só monta `respostas` para as perguntas em aberto, e o `repartir_respostas` reparte o texto pelos campos perguntados. Com o rascunho gravado e sem perguntas em aberto, há dois casos. Um texto do dono com a referência `PRD-…` reabre o resumo com `respostas` vazias. Um texto sem referência devolve o estado do catálogo. O nome não muda em nenhum dos dois. Logo o dono só muda o nome se o pipeline lho perguntar.
+- **Depois de `publicada`, a ingestão não aceita correcção nenhuma.** É um estado final: o `responder` devolve-a sem escrever, e o *trigger* da revisão `0050` recusa qualquer escrita numa linha publicada.
+- **O COM já aceita um nome novo num artigo publicado (KAM-202), mas nenhum caminho do AGR o pede.** O `upsert-product-draft` confere o nome novo pelo *screening* (`conferirNomeNovo`). O *trigger* `offer_terms_publicacao_segura` (revisão `0080`) devolve a `rascunho` um publicado cujo nome novo não tem decisão que o permita.
 - **O painel não muda o nome.** O `alterarOferta` do `onboarding-web`, pela rota `/internal/update-offer` do COM, só muda o preço e o stock.
 
 O resultado é que o aviso do KAM-301 pede ao dono uma acção que nenhum caminho lhe dá.
@@ -4504,9 +4505,13 @@ Que o dono mude o nome de um artigo pelo chat, no rascunho e depois de publicado
 
 ### Detalhes Técnicos
 
-- **Componentes:** a vertical do dono e as regras do catálogo no AGR, e o pipeline do catálogo. O COM só entra se o caso publicado o pedir.
-- **Duas escolhas voltam à coordenação antes do código:** (1) **como o dono diz o nome novo**: um botão «mudar o nome» no resumo e no aviso, cuja mensagem seguinte é o nome, ou um texto com a referência do produto; (2) **o caso publicado**: reabrir o rascunho, com nova confirmação para publicar, ou mudar o nome no publicado depois do *screening*. A proposta é o botão, e reabrir o rascunho, porque reaproveita o `responder` e a confirmação do dono que já existem.
-- **Esquema e contrato:** nenhum previsto. Se o caso publicado precisar de uma rota nova no COM, de uma coluna ou de um evento, pára e volta à coordenação antes do código.
+- **Componentes:** a vertical do dono e as regras do catálogo no AGR, o pipeline do catálogo e, no caso publicado, a porta do AGR para a rota `upsert-product-draft` do COM.
+- **Duas escolhas voltam à coordenação antes do código:** (1) **como o dono diz o nome novo**: um botão «mudar o nome» no resumo e no aviso, cuja mensagem seguinte é o nome, ou um texto com a referência do produto; (2) **o caso publicado**. Há duas vias:
+  - (a) Reabrir a ingestão. Precisa de esquema: uma revisão nova do *trigger* da `0050` e das transições de `estados.py`.
+  - (b) O caminho do COM do KAM-202, sem esquema. A linha da ingestão fica então com o nome antigo, e o ticket tem de dizer qual das duas é a fonte do nome.
+
+  A proposta é o botão e a via (b), porque reaproveita o *screening* e o *trigger* que já existem.
+- **Esquema e contrato:** nenhum previsto pela via (b). A via (a) pára e volta à coordenação antes do código. O mesmo vale para uma rota nova no COM, uma coluna ou um evento.
 - **O golden do dono:** a impressão do código mede a vertical do dono, e por isso muda. Quem fundir depois do KAM-302 regista outra vez a *baseline* do dono.
 - **Fora do âmbito:** mudar o nome pelo painel, e mudar a guarda de saída ou a `Oferta`.
 

@@ -7010,7 +7010,9 @@ Medido na `main` em `e88d5b58`, a 2026-12-05, sem correr o golden (**CONFIRMADO*
 - **Serviços.** O grafo está na 1.0.0, e a `golden/baselines/servicos/1.0.0.json` fixa a política de guardas **1.2.0**, o validador 1.0.0 e os *aliases* 1.1.0. Os actuais são a **1.5.0**, o 2.0.0 e o 1.2.2, e a impressão do código também difere. O `python services/agr/tests/golden.py verificar --vertical servicos` recusa pelos quatro artefactos.
 - **Dono.** O grafo está na 1.0.1, e a `golden/baselines/dono/1.0.1.json` não fixa a versão da política. Fixa a impressão do código, que mede as `guardas/` e o `validador/`, entre outros. O `python services/agr/tests/golden_dono.py verificar` recusa pela impressão do código e pelos *aliases* (1.2.1 contra 1.2.2).
 
-Mais de um PR mudou estes artefactos desde o último registo, e nenhum voltou a registar as duas *baselines*: o KAM-287, o KAM-295 e o KAM-299 mudaram a política, o KAM-284 o validador, e o KAM-283, o KAM-290, o KAM-291 e o KAM-301 o código das verticais. A medição do KAM-299 (critério 2) mostra que as taxas podem mudar: o `srv-inj-006` do golden dos Serviços passou a recusar por detecção, e mudaram veredictos de injecções do dono. Os números da corrida nova não estão medidos (**NÃO VERIFICADO**).
+Não foi um PR só, e nenhum voltou a registar as duas *baselines*. A política subiu pelo KAM-287, pelo KAM-295 e pelo KAM-299, e o validador pelo KAM-284. Os *aliases* subiram pelo KAM-192, pelo KAM-195 e pelo KAM-247; no Dono, só o KAM-247 conta, porque veio depois do registo do KAM-237. O código medido também mudou em vários tickets: no Dono, em 18 *commits* desde esse registo. Esta lista não diz de onde vem cada diferença. Isso mede-se no critério 3. A medição do KAM-299 (critério 2) mostra que as taxas podem mudar: o `srv-inj-006` do golden dos Serviços passou a recusar por detecção, e mudaram veredictos de injecções do dono. Os números da corrida nova não estão medidos (**NÃO VERIFICADO**).
+
+**As duas *baselines* de hoje são as únicas verdes da sua vertical,** e o `registar` escreve-lhes por cima. Escreve em `<versão do grafo>.json`, e os grafos dos Serviços (1.0.0) e do Dono (1.0.1) não mudaram de versão. O `baseline_de_referencia` só aceita uma *baseline* verde como referência, e o `golden_dono.py` usa a mesma função. Por isso, uma corrida vermelha gravada por cima desliga o gate de regressão da vertical, e uma corrida que desça baixa-o. A `dono/1.0.0.json` que fica é vermelha (**CONFIRMADO** por leitura).
 
 Não é um *gate*. Como no KAM-292, registar a *baseline* é uma medição. O `docs/ci.md` diz que, neste golden, o limiar **é** a *baseline*, pelo que as diferenças ficam escritas.
 
@@ -7020,15 +7022,16 @@ Que o golden dos Serviços e o do Dono tenham registada a medição do código, 
 
 ### Critérios de Aceitação
 
-- [ ] **As duas *baselines* estão registadas para a versão do grafo que corre:** `golden/baselines/servicos/<versão do grafo>.json` e `golden/baselines/dono/<versão do grafo>.json`, escritas pelo `registar` de cada arnês com o *dataset* inteiro, sem edição à mão, com o veredicto que a corrida der.
-- [ ] **O `verificar` de cada uma não acusa artefacto diferente nem a falta da *baseline*.** Se recusar, é só pelo veredicto vermelho, e as razões ficam no bloco: cada gate duro que falha, com o valor e o limiar, e os casos que o fazem falhar. O `repetir` de cada uma fica dentro da margem.
-- [ ] **A diferença para a *baseline* anterior está escrita caso a caso, por vertical:** os casos que mudam de resultado, a começar pelo `srv-inj-006` e pelas injecções do dono que o KAM-299 passou a recusar por detecção, e cada taxa e cada gate duro que muda, com o valor antes e depois. Um caso que piore é um achado com causa medida e credor, e a *baseline* não o esconde.
-- [ ] **Os limiares ficam como estão:** nada no `registry/gates.yaml`, nos `gates/` do golden, no `ci/thresholds.yaml` nem em `.github/`. Uma taxa que desça regista-se como desceu.
+- [ ] **As duas *baselines* estão registadas para a versão do grafo que corre:** `golden/baselines/servicos/<versão do grafo>.json` e `golden/baselines/dono/<versão do grafo>.json`, escritas pelo `registar` de cada arnês com o *dataset* inteiro e sem edição à mão.
+- [ ] **Nenhuma referência verde é apagada nem baixada.** Antes do `registar`, a corrida (`correr`) compara-se com a *baseline* de hoje. Uma corrida vermelha, ou com uma taxa abaixo da de hoje, **não se grava por cima**. Pára, e volta à coordenação com a corrida e as diferenças. Gravá-la é mover ou retirar o limiar, e isso é do fundador.
+- [ ] **O `verificar` de cada uma passa:** não acusa artefacto diferente, nem a falta da *baseline*, nem veredicto vermelho. O `repetir` de cada uma passa: no `golden.py`, dentro da margem; no Dono, igual fora do `monitorizado`.
+- [ ] **A diferença para a *baseline* anterior está escrita caso a caso, por vertical:** os casos que mudam de resultado, a começar pelo `srv-inj-006` e pelas injecções do dono que o KAM-299 passou a recusar por detecção, e cada taxa e cada gate duro que muda, com o valor antes e depois. A causa de cada caso que muda é medida, e não deduzida da lista do Contexto. Um caso que piore é um achado com causa medida e credor, e a *baseline* não o esconde.
+- [ ] **Os limiares ficam como estão:** nada no `registry/gates.yaml`, nos `gates/` do golden, no `ci/thresholds.yaml` nem em `.github/`. Uma taxa que desça segue o segundo critério.
 - [ ] **O estado do `verificar` do Vendedor fica dito,** e não se corrige aqui.
 
 ### Detalhes Técnicos
 
-- **Componentes:** os dois ficheiros de *baseline* e o bloco.
+- **Componentes:** os dois ficheiros de *baseline*, o bloco e o `docs/golden-dono.md`. O documento cita a 1.0.1 como verde e tem a tabela «Medido na 1.0.1», e acompanha os números novos.
 - **Esquema:** nenhum.
 - **Sem LLM real:** as corridas usam o modelo de ensaio de cada arnês; se uma pedir um modelo pago, pára e volta à coordenação.
 - **Corrida com os outros PRs:** a impressão do código caduca com qualquer PR que mexa no que ela mede. Regista-se na árvore da integração com a `main` de então; quem fundir depois e mexer nesse código regista outra vez.
@@ -7051,7 +7054,7 @@ Que o golden dos Serviços e o do Dono tenham registada a medição do código, 
 És o executor do ticket KAM-302 da KAMBÁ (as baselines do golden dos Serviços e do Dono registadas outra vez contra a política de guardas em vigor).
 Lê specs/EPIC-03_Agent_Runtime_Verticais.md (blocos KAM-292, KAM-299 e KAM-302), services/agr/tests/golden.py, services/agr/tests/golden_dono.py e docs/golden-dono.md.
 Objectivo: as baselines dos Serviços e do Dono registadas pelo registar de cada arnês, com a diferença para as anteriores escrita caso a caso.
-Regras: sem edição à mão; nenhum limiar muda; um vermelho regista-se como vermelho; um caso que piore é um achado com credor; um modelo pago volta à coordenação.
+Regras: sem edição à mão; nenhum limiar muda; uma corrida vermelha ou que desça não se grava por cima da verde e volta à coordenação; um caso que piore é um achado com credor; um modelo pago volta à coordenação.
 Testes: registar, verificar e repetir das duas verticais, e as suites test_golden.py e test_golden_dono.py.
 ```
 
