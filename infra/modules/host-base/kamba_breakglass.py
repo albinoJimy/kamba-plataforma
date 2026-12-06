@@ -1,33 +1,61 @@
 #!/usr/bin/python3 -I
-"""O portao do acesso de excepcao a um host da KAMBA (KAM-259).
+"""O portao do acesso de excepcao a um host da KAMBA (KAM-259, KAM-263).
 
 Decisao do fundador de 2026-11-25, opcao A. A conta `breakglass` entra por SSH e
 o `sshd` corre **sempre** este programa: ele e a *shell* de login da conta, e o
 `ForceCommand` do `sshd` aponta para ele (`cloud-init.yaml.tftpl`). Corre em
-duas fases:
+tres papeis:
 
-    entrada   como `breakglass`, sem fazer nada alem de `exec` do
-              `sudo -n <programa> sessao` — o unico comando que o `sudoers` da
-              conta autoriza, sem argumentos variaveis.
+    entrada   como `breakglass`, sem fazer nada alem de `exec` de um dos
+              comandos que o `sudoers` da conta autoriza, todos sem argumentos
+              variaveis: o `sessao`, ou uma das accoes da lista fechada.
     sessao    como root:
                 1. le o pedido: quem (a impressao digital da chave com que a
-                   sessao entrou), onde (o ambiente e o host), porque (a razao)
+                   sessao entrou), com que perfil (o da chave, de um ficheiro
+                   so de root), onde (o ambiente e o host), porque (a razao)
                    e ate quando (o prazo, obrigatorio, no maximo sete dias), e
                    da a sessao um identificador proprio;
                 2. escreve `breakglass.open` no `audit_log` pelo `psql` do
                    contentor da base, e espera pelo fim da escrita;
-                3. **so depois** abre a *shell* como `breakglass`, num *scope*
-                   do systemd com tempo limite no prazo;
+                3. **so depois** guarda o estado da sessao (so de root) e abre
+                   a *shell* como `breakglass`, num *scope* do systemd com
+                   tempo limite no prazo;
                 4. quando a *shell* fecha — por saida, por prazo ou por sinal —
-                   para o *scope* (e com ele tudo o que a sessao lancou) e
-                   escreve `breakglass.close`.
+                   para o *scope* (e com ele tudo o que a sessao lancou),
+                   termina o que a sessao deixou dentro de um contentor,
+                   reinicia cada servico em que ela entrou (com a sua linha
+                   `breakglass.action` antes, e sem a linha nao reinicia),
+                   apaga o estado e escreve `breakglass.close`.
+    accao     como root, chamado de dentro da *shell* da sessao (KAM-263):
+                1. descobre a sessao pelo *scope* em que o proprio processo
+                   corre, e le o estado que o passo 3 guardou: o actor e o
+                   perfil vem dali, e nunca do pedido da accao;
+                2. recusa a accao fora do perfil, o servico fora da lista
+                   fechada e a sessao fora do prazo, sem escrever nada;
+                3. na entrada num contentor, anota o servico no estado da
+                   sessao, para que o fim da sessao o reinicie;
+                4. escreve `breakglass.action` no `audit_log`, com a accao, o
+                   servico e o identificador da sessao no resumo;
+                5. **so depois** corre a accao.
 
-Se o passo 2 falhar, a sessao sai com 69 e **sem shell**: e a falha fechada que
-o criterio 3 do bloco pede. O passo 4 corre num `finally`, num processo de root
-que a *shell* da conta nao pode sinalizar.
+Se a escrita falhar (passo 2 da sessao, passos 3 e 4 da accao), sai com 69 e **sem**
+a *shell* ou a accao: e a falha fechada que os blocos do KAM-259 e do KAM-263
+pedem. O fecho corre num `finally`, num processo de root fora do *scope*.
 
 O `-I` da primeira linha e parte do portao: o Python isolado nao le o
 `PYTHONPATH` nem os `site-packages` da casa da conta.
+
+## Os perfis (decisao do fundador de 2026-11-27, bloco do KAM-262)
+
+    operacao   o estado dos servicos, os registos de um servico e o reinicio de
+               um servico. Em `staging` e em `prod`.
+    revisao    a entrada num contentor, como o utilizador sem privilegios do
+               servico. So em `staging`: e o acesso A5 do revisor do KAM-074.
+               No fim da sessao, o portao reinicia os servicos em que ela
+               entrou (decisao do fundador de 2026-12-05).
+
+Cada chave da lista declara o seu perfil; uma chave sem perfil valido nao abre
+sessao, e uma chave de revisao em `prod` tambem nao.
 
 ## Como se pede
 
@@ -35,23 +63,31 @@ O `-I` da primeira linha e parte do portao: o Python isolado nao le o
 
     ssh -t breakglass@<host> '2026-12-01T18:00:00+01:00 revisao independente, area 6'
 
-O portao responde com o identificador da sessao e o prazo, que quem pediu
-regista com a razao (para o revisor do KAM-074, no `relatorio.md` §2).
+O portao responde com o identificador da sessao, o perfil e o prazo, que quem
+pediu regista com a razao (para o revisor do KAM-074, no `relatorio.md` §2).
+Dentro da sessao, as accoes do perfil:
+
+    /usr/local/sbin/kamba-breakglass estado
+    /usr/local/sbin/kamba-breakglass logs <servico>
+    /usr/local/sbin/kamba-breakglass reiniciar <servico>
+    /usr/local/sbin/kamba-breakglass contentor <servico>
 
 ## Quem escreve a linha
 
-O papel `kamba_breakglass` (revisao `0093`), cuja credencial esta num ficheiro so
-de root, pela porta `platform.breakglass_registar`. O papel so escreve as duas
-accoes de *break-glass* na cadeia de plataforma.
+O papel `kamba_breakglass` (revisoes `0093` e `0099`), cuja credencial esta num
+ficheiro so de root, pela porta `platform.breakglass_registar`. O papel so
+escreve as tres accoes de *break-glass* na cadeia de plataforma.
 
 ## Estado
 
-O nucleo (`sessao`, `validar`, `resumo`, `impressao_digital`) e a escrita pelo
-`psql` do contentor da base (`gravar_pelo_psql`, o mesmo `docker exec` que o
-host corre) estao ensaiados contra um PostgreSQL real em
-`db/tests/test_breakglass.py`. O que so existe num host — o `sshd`, o `sudo`,
-o `systemd-run` e a conta — **NAO FOI VERIFICADO**, porque nenhum host existe
-ainda (`infra/README.md` §5), como o resto do `host-base`.
+O nucleo (`sessao`, `accao`, `validar`, `validar_accao`, os resumos, o perfil
+da chave, o estado da sessao e os comandos de cada accao) e a escrita pelo
+`psql` do contentor da base estao ensaiados contra um PostgreSQL real em
+`db/tests/test_breakglass.py`, e a entrada num contentor contra o contentor da
+base do ensaio. O que so existe num host — o `sshd`, o `sudo`, o
+`systemd-run`, o *scope* que identifica a sessao, a conta e o compose dos
+servicos — **NAO FOI VERIFICADO**, porque nenhum host existe ainda
+(`infra/README.md` §5), como o resto do `host-base`.
 
 So biblioteca padrao: o host nao tem dependencias Python da KAMBA.
 """
@@ -72,16 +108,41 @@ import uuid
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 
-#: As duas accoes do dominio de `audit_log.action` (revisao `0093`).
+#: As tres accoes do dominio de `audit_log.action` (revisoes `0093` e `0099`).
 ACCAO_ABRIR = "breakglass.open"
 ACCAO_FECHAR = "breakglass.close"
-ACCOES = (ACCAO_ABRIR, ACCAO_FECHAR)
+ACCAO_DA_SESSAO = "breakglass.action"
+ACCOES = (ACCAO_ABRIR, ACCAO_FECHAR, ACCAO_DA_SESSAO)
 
 #: O tecto do prazo: decisao do fundador de 2026-11-25.
 TECTO = timedelta(days=7)
 
 #: Os ambientes onde a conta existe. `dev` nao tem host.
 AMBIENTES = ("staging", "prod")
+
+#: Os perfis, e o que cada um pode fazer (decisao do fundador de 2026-11-27).
+PERFIL_OPERACAO = "operacao"
+PERFIL_REVISAO = "revisao"
+ACCOES_DO_PERFIL = {
+    PERFIL_OPERACAO: ("estado", "logs", "reiniciar"),
+    PERFIL_REVISAO: ("contentor",),
+}
+#: Onde cada perfil vale: o de revisao so em `staging`.
+AMBIENTES_DO_PERFIL = {
+    PERFIL_OPERACAO: ("staging", "prod"),
+    PERFIL_REVISAO: ("staging",),
+}
+#: Todas as accoes de uma sessao. So o `estado` nao leva servico.
+ACCOES_DA_SESSAO = ("estado", "logs", "reiniciar", "contentor")
+ACCOES_SEM_SERVICO = ("estado",)
+
+#: A base nunca entra na lista da entrada num contentor: `docs/tecnica/08`
+#: §3.3, regra (5), e o A3 do pacote do revisor. Vale mesmo que a lista do
+#: host a traga.
+SERVICOS_SEM_ENTRADA = ("postgres",)
+
+#: Quantas linhas de registo se leem de cada contentor.
+LINHAS_DE_REGISTO = 500
 
 #: A razao entra so no `payload_hash`, nunca em claro na base. O tecto impede
 #: que um pedido traga um texto arbitrariamente grande.
@@ -110,8 +171,15 @@ SUDO = "/usr/bin/sudo"
 
 #: Onde o portao le a configuracao (escrita pelo `cloud-init`, so de root).
 CONFIGURACAO = "/etc/kamba/breakglass.env"
+#: O perfil de cada chave (escrito pelo `cloud-init`, so de root).
+PERFIS = "/etc/kamba/breakglass-perfis"
 #: O ficheiro que diz que host e este (`cloud-init`, KAM-075).
 FICHEIRO_DO_AMBIENTE = "/etc/kamba/ambiente"
+#: Onde o portao guarda o estado das sessoes abertas (memoria, so de root).
+ESTADO_DAS_SESSOES = "/run/kamba-breakglass"
+
+#: A variavel que marca, dentro de um contentor, o que a sessao la lancou.
+MARCA = "KAMBA_BREAKGLASS_SESSAO"
 
 #: Quanto se le do ficheiro do `ExposeAuthInfo`: chega para uma chave.
 LEITURA_MAXIMA = 64 * 1024
@@ -120,13 +188,26 @@ LEITURA_MAXIMA = 64 * 1024
 SAIDA_PEDIDO_INVALIDO = 64
 SAIDA_SEM_REGISTO = 69
 SAIDA_FECHO_SEM_REGISTO = 70
+#: O fecho escreveu-se, mas o fim da sessao ficou por completar (um servico
+#: em que ela entrou ficou por reiniciar, por exemplo).
+SAIDA_FIM_INCOMPLETO = 71
+
+#: O `SIGKILL` nao existe em todas as plataformas onde os ensaios correm.
+SINAL_DE_MORTE = getattr(signal, "SIGKILL", 9)
 
 _HEX = re.compile(r"^[0-9a-f]{64}$")
 _SESSAO = re.compile(r"^[0-9a-f]{32}$")
+_SERVICO = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+#: O *scope* que o portao cria, como root, fica no `system.slice`: o caminho
+#: inteiro, e nao um sufixo, porque um nome igual noutro sitio da arvore nao e
+#: o da sessao.
+_SCOPE = re.compile(r"^/system\.slice/kamba-breakglass-([0-9a-f]{32})\.scope$")
+#: A sessao de login que o `sshd` abre pelo `pam_systemd`.
+_LOGIN = re.compile(r"^/user\.slice/user-[0-9]+\.slice/session-[0-9a-z]+\.scope$")
 
 
 class PedidoInvalido(ValueError):
-    """O pedido nao passa: a sessao sai sem escrever nada e sem shell."""
+    """O pedido nao passa: sai sem escrever nada, sem shell e sem accao."""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -138,6 +219,8 @@ class Pedido:
     prazo: datetime
     #: O identificador da sessao: distingue duas sessoes do mesmo pedido.
     sessao: str
+    #: O perfil da chave, lido do ficheiro de perfis e nunca do pedido.
+    perfil: str
 
     @property
     def entidade(self) -> str:
@@ -145,10 +228,46 @@ class Pedido:
         return f"{self.ambiente}/{self.host}"
 
 
+@dataclasses.dataclass(frozen=True)
+class Sessao:
+    """O que uma accao sabe da sessao aberta: o estado que o portao guardou."""
+
+    sessao: str
+    actor: str
+    perfil: str
+    ambiente: str
+    host: str
+    prazo: datetime
+
+    @property
+    def entidade(self) -> str:
+        return f"{self.ambiente}/{self.host}"
+
+
+@dataclasses.dataclass(frozen=True)
+class PedidoDeAccao:
+    """O que quem esta na sessao pede: a accao e o servico, e mais nada."""
+
+    accao: str
+    servico: str = ""
+
+
+@dataclasses.dataclass(frozen=True)
+class Listas:
+    """As listas fechadas do host: que servicos cada accao alcanca."""
+
+    #: Os servicos dos registos e do reinicio (perfil de operacao).
+    operacao: tuple[str, ...] = ()
+    #: Os servicos da entrada num contentor (perfil de revisao).
+    contentor: tuple[str, ...] = ()
+
+
 #: `gravar(accao, actor, entity_id, payload_hash)`; levanta se nao escreveu.
 Gravar = Callable[[str, str, str, bytes], None]
 #: `abrir_shell(segundos)` -> codigo de saida da shell.
 AbrirShell = Callable[[float], int]
+#: `correr(pedido, segundos)` -> codigo de saida da accao.
+Correr = Callable[[PedidoDeAccao, float], int]
 
 
 def agora_utc() -> datetime:
@@ -157,6 +276,15 @@ def agora_utc() -> datetime:
 
 def nova_sessao() -> str:
     return uuid.uuid4().hex
+
+
+def _impressao_de_blob(base64_da_chave: str) -> str:
+    try:
+        blob = base64.b64decode(base64_da_chave, validate=True)
+    except ValueError as erro:
+        raise PedidoInvalido("a chave nao e base64") from erro
+    digest = base64.b64encode(hashlib.sha256(blob).digest()).decode("ascii")
+    return "SHA256:" + digest.rstrip("=")
 
 
 def impressao_digital(info_de_autenticacao: str) -> str:
@@ -171,13 +299,41 @@ def impressao_digital(info_de_autenticacao: str) -> str:
     for linha in info_de_autenticacao.splitlines():
         partes = linha.split()
         if len(partes) >= 3 and partes[0] == "publickey":
-            try:
-                blob = base64.b64decode(partes[2], validate=True)
-            except ValueError as erro:
-                raise PedidoInvalido("a chave da sessao nao e base64") from erro
-            digest = base64.b64encode(hashlib.sha256(blob).digest()).decode("ascii")
-            return "SHA256:" + digest.rstrip("=")
+            return _impressao_de_blob(partes[2])
     raise PedidoInvalido("a sessao nao entrou por chave publica")
+
+
+def perfil_da_chave(perfis: str, actor: str) -> str:
+    """O perfil da chave `actor`, no ficheiro de perfis do host.
+
+    Cada linha e `<perfil> <tipo> <base64> [comentario]`, escrita pelo
+    `cloud-init` a partir da lista do ambiente. A chave confere-se pela
+    impressao digital, como o actor. Sem linha, com duas linhas que discordam
+    ou com um perfil fora do conjunto fechado, a sessao nao abre (falha
+    fechada; *proposta* do bloco do KAM-263, a confirmar com o Responsavel de
+    Seguranca).
+    """
+    encontrados: set[str] = set()
+    for linha in perfis.splitlines():
+        partes = linha.split()
+        if not partes or partes[0].startswith("#"):
+            continue
+        if len(partes) < 3:
+            raise PedidoInvalido("o ficheiro de perfis tem uma linha fora da forma")
+        try:
+            impressao = _impressao_de_blob(partes[2])
+        except PedidoInvalido:
+            continue
+        if impressao == actor:
+            encontrados.add(partes[0])
+    if not encontrados:
+        raise PedidoInvalido("a chave nao tem perfil")
+    if len(encontrados) > 1:
+        raise PedidoInvalido("a chave tem mais de um perfil")
+    [perfil] = encontrados
+    if perfil not in ACCOES_DO_PERFIL:
+        raise PedidoInvalido(f"perfil desconhecido: {perfil!r}")
+    return perfil
 
 
 def ler_comando(comando: str) -> tuple[datetime, str]:
@@ -194,18 +350,26 @@ def ler_comando(comando: str) -> tuple[datetime, str]:
     return prazo, partes[1].strip()
 
 
+def _validar_onde_e_quem(ambiente: str, host: str, actor: str, sessao: str, perfil: str) -> None:
+    if ambiente not in AMBIENTES:
+        raise PedidoInvalido(f"ambiente sem break-glass: {ambiente!r}")
+    if not host or "/" in host or any(c.isspace() for c in host):
+        raise PedidoInvalido("o host tem de ser um nome sem espacos nem barras")
+    if len(f"{ambiente}/{host}") > TECTO_DO_TEXTO:
+        raise PedidoInvalido("o nome do host e demasiado longo")
+    if not actor or len(actor) > TECTO_DO_TEXTO:
+        raise PedidoInvalido("sem actor")
+    if not _SESSAO.match(sessao or ""):
+        raise PedidoInvalido("sem identificador de sessao")
+    if perfil not in ACCOES_DO_PERFIL:
+        raise PedidoInvalido(f"perfil desconhecido: {perfil!r}")
+    if ambiente not in AMBIENTES_DO_PERFIL[perfil]:
+        raise PedidoInvalido(f"o perfil {perfil} nao vale em {ambiente}")
+
+
 def validar(pedido: Pedido, agora: datetime) -> None:
     """Recusa o pedido antes de escrever seja o que for."""
-    if pedido.ambiente not in AMBIENTES:
-        raise PedidoInvalido(f"ambiente sem break-glass: {pedido.ambiente!r}")
-    if not pedido.host or "/" in pedido.host or any(c.isspace() for c in pedido.host):
-        raise PedidoInvalido("o host tem de ser um nome sem espacos nem barras")
-    if len(pedido.entidade) > TECTO_DO_TEXTO:
-        raise PedidoInvalido("o nome do host e demasiado longo")
-    if not pedido.actor or len(pedido.actor) > TECTO_DO_TEXTO:
-        raise PedidoInvalido("sem actor")
-    if not _SESSAO.match(pedido.sessao or ""):
-        raise PedidoInvalido("sem identificador de sessao")
+    _validar_onde_e_quem(pedido.ambiente, pedido.host, pedido.actor, pedido.sessao, pedido.perfil)
     if not pedido.razao:
         raise PedidoInvalido("a razao e obrigatoria")
     if len(pedido.razao) > RAZAO_MAXIMA:
@@ -218,6 +382,15 @@ def validar(pedido: Pedido, agora: datetime) -> None:
         raise PedidoInvalido("o prazo passa o tecto de sete dias")
 
 
+def _prazo_utc(prazo: datetime) -> str:
+    return prazo.astimezone(timezone.utc).isoformat(timespec="seconds")
+
+
+def _sha256_de(campos: list[str]) -> bytes:
+    texto = json.dumps(campos, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(texto.encode("utf-8")).digest()
+
+
 def resumo(pedido: Pedido) -> bytes:
     """O `payload_hash` das duas linhas da sessao.
 
@@ -225,12 +398,193 @@ def resumo(pedido: Pedido) -> bytes:
     prazo em UTC. A razao so existe aqui: a base guarda o hash, que e o que o
     `docs/tecnica/08` §7.1 manda para o `audit_log`. As duas linhas da mesma
     sessao levam o mesmo resumo, e o identificador da sessao faz com que duas
-    sessoes do mesmo pedido levem resumos diferentes.
+    sessoes do mesmo pedido levem resumos diferentes. O perfil entra desde o
+    KAM-263: e o ambito da sessao (`docs/tecnica/08` §6).
     """
-    prazo = pedido.prazo.astimezone(timezone.utc).isoformat(timespec="seconds")
-    campos = [pedido.sessao, pedido.actor, pedido.ambiente, pedido.host, pedido.razao, prazo]
-    texto = json.dumps(campos, ensure_ascii=False, separators=(",", ":"))
-    return hashlib.sha256(texto.encode("utf-8")).digest()
+    return _sha256_de([
+        pedido.sessao, pedido.actor, pedido.ambiente, pedido.host, pedido.razao,
+        _prazo_utc(pedido.prazo), pedido.perfil,
+    ])
+
+
+def resumo_da_accao(sessao_aberta: Sessao, pedido: PedidoDeAccao) -> bytes:
+    """O `payload_hash` de uma linha `breakglass.action`.
+
+    O original e `["accao", sessao, actor, ambiente, host, accao, servico]`:
+    o identificador da sessao, que o portao mostrou a quem a abriu, mais o
+    que a propria linha diz em claro (o actor, o ambiente e o host) e a accao
+    e o servico, de listas fechadas. Quem tem o identificador confere cada
+    linha da sessao contra as accoes possiveis; quem nao o tem, nao.
+    """
+    return _sha256_de([
+        "accao", sessao_aberta.sessao, sessao_aberta.actor, sessao_aberta.ambiente,
+        sessao_aberta.host, pedido.accao, pedido.servico,
+    ])
+
+
+def sessao_do_pedido(pedido: Pedido) -> Sessao:
+    return Sessao(
+        sessao=pedido.sessao, actor=pedido.actor, perfil=pedido.perfil,
+        ambiente=pedido.ambiente, host=pedido.host, prazo=pedido.prazo,
+    )
+
+
+# --- O estado das sessoes abertas ---------------------------------------------
+
+
+def estado_em_json(sessao_aberta: Sessao) -> str:
+    return json.dumps(
+        {
+            "sessao": sessao_aberta.sessao, "actor": sessao_aberta.actor,
+            "perfil": sessao_aberta.perfil, "ambiente": sessao_aberta.ambiente,
+            "host": sessao_aberta.host, "prazo": _prazo_utc(sessao_aberta.prazo),
+        },
+        sort_keys=True,
+    )
+
+
+def sessao_de_json(texto: str, identificador: str) -> Sessao:
+    """O estado guardado, conferido campo a campo. Qualquer desvio recusa."""
+    try:
+        dados = json.loads(texto)
+        sessao_aberta = Sessao(
+            sessao=dados["sessao"], actor=dados["actor"], perfil=dados["perfil"],
+            ambiente=dados["ambiente"], host=dados["host"],
+            prazo=datetime.fromisoformat(dados["prazo"]),
+        )
+    except (ValueError, KeyError, TypeError) as erro:
+        raise PedidoInvalido("o estado da sessao esta ilegivel") from erro
+    if sessao_aberta.sessao != identificador:
+        raise PedidoInvalido("o estado nao e o desta sessao")
+    return sessao_aberta
+
+
+def _caminho_do_estado(pasta: str, identificador: str) -> str:
+    if not _SESSAO.match(identificador or ""):
+        raise PedidoInvalido("sem identificador de sessao")
+    return os.path.join(pasta, f"{identificador}.json")
+
+
+def publicar_sessao(pasta: str, sessao_aberta: Sessao) -> None:
+    """Guarda o estado, so de root e so se nao existir ja (`O_EXCL`)."""
+    os.makedirs(pasta, mode=0o700, exist_ok=True)
+    caminho = _caminho_do_estado(pasta, sessao_aberta.sessao)
+    descritor = os.open(caminho, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descritor, "w", encoding="utf-8") as ficheiro:
+        ficheiro.write(estado_em_json(sessao_aberta))
+
+
+def ler_sessao(pasta: str, identificador: str) -> Sessao:
+    try:
+        with open(_caminho_do_estado(pasta, identificador), encoding="utf-8") as ficheiro:
+            return sessao_de_json(ficheiro.read(LEITURA_MAXIMA), identificador)
+    except OSError as erro:
+        raise PedidoInvalido("nao ha sessao aberta com este identificador") from erro
+
+
+def _caminho_das_entradas(pasta: str, identificador: str) -> str:
+    return _caminho_do_estado(pasta, identificador)[: -len(".json")] + ".entradas"
+
+
+def anotar_entrada(pasta: str, identificador: str, servico: str) -> None:
+    """Anota, so de root, o servico em que a sessao vai entrar: e por aqui que
+    o fim da sessao sabe que servicos reiniciar. Escreve antes da entrada, e
+    so volta com a linha no disco. Uma linha por servico: o ficheiro nunca
+    passa do tamanho da lista da entrada."""
+    if not _SERVICO.match(servico or ""):
+        raise PedidoInvalido("o servico tem de ser um nome da lista")
+    if servico in entradas_da_sessao(pasta, identificador):
+        return
+    descritor = os.open(
+        _caminho_das_entradas(pasta, identificador),
+        os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600,
+    )
+    with os.fdopen(descritor, "a", encoding="utf-8") as ficheiro:
+        ficheiro.write(f"{servico}\n")
+        ficheiro.flush()
+        os.fsync(ficheiro.fileno())
+
+
+def entradas_da_sessao(pasta: str, identificador: str) -> tuple[str, ...]:
+    """Os servicos em que a sessao entrou, sem repeticoes e por ordem."""
+    try:
+        with open(_caminho_das_entradas(pasta, identificador), encoding="utf-8") as ficheiro:
+            texto = ficheiro.read(LEITURA_MAXIMA + 1)
+    except FileNotFoundError:
+        return ()
+    if len(texto) > LEITURA_MAXIMA:
+        raise PedidoInvalido("as entradas da sessao passam o tecto")
+    return tuple(sorted({linha.strip() for linha in texto.splitlines() if linha.strip()}))
+
+
+def retirar_sessao(pasta: str, identificador: str) -> None:
+    for caminho in (_caminho_do_estado(pasta, identificador),
+                    _caminho_das_entradas(pasta, identificador)):
+        try:
+            os.unlink(caminho)
+        except FileNotFoundError:
+            pass
+
+
+def _caminhos_do_systemd(texto: str) -> list[str]:
+    """Os caminhos das hierarquias que o systemd gere: a unificada (`0::`) e,
+    em v1, a `name=systemd`. As dos controladores de v1 nao contam."""
+    caminhos = []
+    for linha in texto.splitlines():
+        partes = linha.split(":", 2)
+        if len(partes) != 3:
+            continue
+        _, controladores, caminho = partes
+        if controladores == "" or "name=systemd" in controladores.split(","):
+            caminhos.append(caminho)
+    return caminhos
+
+
+def sessao_do_cgroup(texto: str) -> str:
+    """O identificador da sessao pelo *scope* em que o processo corre.
+
+    O `/proc/self/cgroup` de uma accao chamada de dentro da *shell* da sessao
+    nomeia o *scope* `/system.slice/kamba-breakglass-<identificador>.scope`
+    que o portao criou como root. Conta o caminho inteiro de cada hierarquia
+    do systemd, e cada uma tem de ser esse *scope*: fora dele, noutro sitio da
+    arvore com o mesmo nome, ou com duas sessoes, recusa. E por isso que o
+    actor sai daqui e nao de um argumento. NAO VERIFICADO num host.
+    """
+    caminhos = _caminhos_do_systemd(texto)
+    encontrados = set()
+    for caminho in caminhos:
+        casou = _SCOPE.match(caminho)
+        if not casou:
+            raise PedidoInvalido("a accao so corre dentro de uma sessao aberta")
+        encontrados.add(casou.group(1))
+    if len(encontrados) != 1:
+        raise PedidoInvalido("a accao so corre dentro de uma sessao aberta")
+    return encontrados.pop()
+
+
+def de_um_login(texto: str) -> None:
+    """A sessao so abre a partir da sessao de login do `sshd`.
+
+    O `sessao` corre pelo `ForceCommand`, dentro da sessao de login que o
+    `pam_systemd` cria. Chamado de dentro de uma sessao aberta, ou de qualquer
+    outro sitio da arvore, recusa: sem isto, o perfil e o actor da sessao nova
+    vinham de quem ja la esta. NAO VERIFICADO num host.
+    """
+    caminhos = _caminhos_do_systemd(texto)
+    if not caminhos or not all(_LOGIN.match(c) for c in caminhos):
+        raise PedidoInvalido("a sessao so abre a partir de um login")
+
+
+# --- A sessao -----------------------------------------------------------------
+
+
+def _avisar(texto: str, erro) -> None:
+    """Um aviso que nunca rebenta: no fecho, o terminal de quem pediu pode ja
+    ter fechado, e um `print` para ele levanta. O fecho nao pode parar por isso."""
+    try:
+        print(texto, file=erro, flush=True)
+    except (OSError, ValueError):
+        pass
 
 
 class _Sinal(Exception):
@@ -241,18 +595,26 @@ def _ao_sinal(numero, _quadro):  # pragma: no cover - exercitado num host
     raise _Sinal(numero)
 
 
+def _nada(_pedido: Pedido) -> None:
+    return None
+
+
 def sessao(
     pedido: Pedido,
     gravar: Gravar,
     abrir_shell: AbrirShell,
     agora: Callable[[], datetime] = agora_utc,
     erro=sys.stderr,
+    publicar: Callable[[Pedido], None] = _nada,
+    retirar: Callable[[Pedido], None] = _nada,
 ) -> int:
     """Uma sessao de break-glass. Devolve o codigo de saida.
 
     **A ordem e o produto**: o `gravar` da abertura tem de voltar sem erro
-    antes de o `abrir_shell` ser chamado. Uma excepcao na escrita da abertura
-    devolve `SAIDA_SEM_REGISTO` sem nunca chamar a shell.
+    antes de o `publicar` (o estado que as accoes leem) e o `abrir_shell`
+    serem chamados. Uma excepcao na escrita da abertura devolve
+    `SAIDA_SEM_REGISTO` sem nunca chamar nenhum dos dois. No fim, o `retirar`
+    corre antes da escrita do fecho, e uma falha dele nao impede o fecho.
     """
     try:
         validar(pedido, agora())
@@ -272,25 +634,422 @@ def sessao(
         return SAIDA_SEM_REGISTO
 
     print(
-        f"break-glass: sessao {pedido.sessao} aberta ate {pedido.prazo.isoformat()}",
+        f"break-glass: sessao {pedido.sessao} aberta ate {pedido.prazo.isoformat()}, "
+        f"perfil {pedido.perfil}",
         file=erro,
     )
     codigo = 0
     try:
+        publicar(pedido)
         restante = (pedido.prazo - agora()).total_seconds()
         codigo = abrir_shell(max(restante, 0.0))
     except _Sinal:  # pragma: no cover - exercitado num host
         codigo = 129
     finally:
         try:
+            retirar(pedido)
+        except Exception as falha:  # noqa: BLE001
+            _avisar(
+                f"break-glass: o fim da sessao nao se completou ({type(falha).__name__}: {falha})",
+                erro,
+            )
+            codigo = SAIDA_FIM_INCOMPLETO
+        try:
             gravar(ACCAO_FECHAR, pedido.actor, pedido.entidade, payload)
         except Exception as falha:  # noqa: BLE001
-            print(
-                f"break-glass: a escrita do fecho falhou ({type(falha).__name__})",
-                file=erro,
-            )
+            _avisar(f"break-glass: a escrita do fecho falhou ({type(falha).__name__})", erro)
             codigo = SAIDA_FECHO_SEM_REGISTO
     return codigo
+
+
+# --- As accoes da sessao (KAM-263) --------------------------------------------
+
+
+def validar_accao(sessao_aberta: Sessao, pedido: PedidoDeAccao, listas: Listas,
+                  agora: datetime) -> None:
+    """Recusa a accao antes de escrever seja o que for."""
+    _validar_onde_e_quem(
+        sessao_aberta.ambiente, sessao_aberta.host, sessao_aberta.actor,
+        sessao_aberta.sessao, sessao_aberta.perfil,
+    )
+    if sessao_aberta.prazo.tzinfo is None or sessao_aberta.prazo <= agora:
+        raise PedidoInvalido("a sessao ja passou o prazo")
+    if pedido.accao not in ACCOES_DA_SESSAO:
+        raise PedidoInvalido(f"accao desconhecida: {pedido.accao!r}")
+    if pedido.accao not in ACCOES_DO_PERFIL[sessao_aberta.perfil]:
+        raise PedidoInvalido(f"a accao {pedido.accao} nao e do perfil {sessao_aberta.perfil}")
+    if pedido.accao in ACCOES_SEM_SERVICO:
+        if pedido.servico:
+            raise PedidoInvalido(f"a accao {pedido.accao} nao leva servico")
+        return
+    if not _SERVICO.match(pedido.servico or ""):
+        raise PedidoInvalido("o servico tem de ser um nome da lista")
+    if pedido.accao == "contentor":
+        if pedido.servico in SERVICOS_SEM_ENTRADA or pedido.servico not in listas.contentor:
+            raise PedidoInvalido(f"o servico {pedido.servico} nao esta na lista da entrada")
+    elif pedido.servico not in listas.operacao:
+        raise PedidoInvalido(f"o servico {pedido.servico} nao esta na lista de operacao")
+
+
+def accao(
+    sessao_aberta: Sessao,
+    pedido: PedidoDeAccao,
+    listas: Listas,
+    gravar: Gravar,
+    correr: Correr,
+    agora: Callable[[], datetime] = agora_utc,
+    erro=sys.stderr,
+    anotar: Callable[[str], None] | None = None,
+) -> int:
+    """Uma accao de uma sessao aberta. Devolve o codigo de saida.
+
+    **A ordem e o produto**, como na abertura: o `gravar` da linha tem de
+    voltar sem erro antes de o `correr` ser chamado. O actor e o `entity_id`
+    da linha sao os da sessao aberta; do pedido so vem a accao e o servico,
+    ambos de listas fechadas.
+
+    A entrada num contentor anota primeiro o servico (`anotar`), para que o
+    fim da sessao o reinicie. Sem anotador, ou se a anotacao falhar, nao entra.
+    """
+    momento = agora()
+    try:
+        validar_accao(sessao_aberta, pedido, listas, momento)
+    except PedidoInvalido as motivo:
+        print(f"break-glass: accao recusada: {motivo}", file=erro)
+        return SAIDA_PEDIDO_INVALIDO
+    if pedido.accao == "contentor":
+        try:
+            if anotar is None:
+                raise PedidoInvalido("sem onde anotar a entrada")
+            anotar(pedido.servico)
+        except Exception as falha:  # noqa: BLE001 - qualquer falha fecha a porta
+            print(
+                f"break-glass: accao recusada: a anotacao da entrada falhou "
+                f"({type(falha).__name__}); sem ela nao se entra",
+                file=erro,
+            )
+            return SAIDA_SEM_REGISTO
+    try:
+        gravar(
+            ACCAO_DA_SESSAO, sessao_aberta.actor, sessao_aberta.entidade,
+            resumo_da_accao(sessao_aberta, pedido),
+        )
+    except Exception as falha:  # noqa: BLE001 - qualquer falha fecha a porta
+        print(
+            f"break-glass: accao recusada: a escrita no audit_log falhou "
+            f"({type(falha).__name__}); sem a linha a accao nao corre",
+            file=erro,
+        )
+        return SAIDA_SEM_REGISTO
+    restante = (sessao_aberta.prazo - agora()).total_seconds()
+    return correr(pedido, max(restante, 0.0))
+
+
+class FimIncompleto(Exception):
+    """O fim da sessao nao reiniciou todos os servicos em que ela entrou."""
+
+
+def reiniciar_no_fecho(
+    sessao_aberta: Sessao,
+    servicos: tuple[str, ...],
+    listas: Listas,
+    gravar: Gravar,
+    reiniciar: Callable[[str], int],
+    erro=sys.stderr,
+) -> list[str]:
+    """Reinicia cada servico em que a sessao entrou (decisao do fundador de
+    2026-12-05). Devolve os que ficaram por reiniciar.
+
+    Cada reinicio e uma linha `breakglass.action` com a accao `reiniciar`, o
+    actor e a sessao da sessao que fecha, escrita **antes** do reinicio; sem
+    a linha, esse servico nao reinicia (falha fechada) e os outros seguem. Nao
+    confere o prazo: o fecho por prazo tambem reinicia. So reinicia o que esta
+    na lista da entrada, e nunca a base.
+    """
+    falhados: list[str] = []
+    for servico in sorted(set(servicos)):
+        if (
+            not _SERVICO.match(servico)
+            or servico in SERVICOS_SEM_ENTRADA
+            or servico not in listas.contentor
+        ):
+            _avisar(f"break-glass: o servico {servico!r} nao esta na lista da entrada", erro)
+            falhados.append(servico)
+            continue
+        try:
+            gravar(
+                ACCAO_DA_SESSAO, sessao_aberta.actor, sessao_aberta.entidade,
+                resumo_da_accao(sessao_aberta, PedidoDeAccao("reiniciar", servico)),
+            )
+        except Exception as falha:  # noqa: BLE001 - qualquer falha fecha a porta
+            _avisar(
+                f"break-glass: o reinicio de {servico} recusou-se: a escrita no audit_log "
+                f"falhou ({type(falha).__name__})",
+                erro,
+            )
+            falhados.append(servico)
+            continue
+        try:
+            codigo = reiniciar(servico)
+        except Exception as falha:  # noqa: BLE001
+            _avisar(f"break-glass: o reinicio de {servico} falhou ({type(falha).__name__})", erro)
+            codigo = 1
+        if codigo != 0:
+            falhados.append(servico)
+    return falhados
+
+
+def fim_da_sessao(
+    sessao_aberta: Sessao,
+    pasta: str,
+    listas: Listas,
+    gravar: Gravar,
+    reiniciar: Callable[[str], int],
+    terminar: Callable[[str], object] | None = None,
+    erro=sys.stderr,
+) -> None:
+    """O fim de uma sessao, antes da linha de fecho: termina o que ela deixou
+    dentro de contentores, reinicia os servicos em que entrou e apaga o
+    estado. O reinicio corre mesmo que o `terminar` falhe, e o estado sai
+    mesmo que o reinicio falhe. Levanta `FimIncompleto` se algum servico
+    ficou por reiniciar."""
+    falhados: list[str] = []
+    try:
+        try:
+            (terminar or terminar_na_sessao)(sessao_aberta.sessao)
+        finally:
+            falhados = reiniciar_no_fecho(
+                sessao_aberta, entradas_da_sessao(pasta, sessao_aberta.sessao), listas,
+                gravar, reiniciar, erro,
+            )
+    finally:
+        retirar_sessao(pasta, sessao_aberta.sessao)
+    if falhados:
+        raise FimIncompleto(", ".join(falhados))
+
+
+#: Quanto pode durar o reinicio de um servico no fim da sessao.
+SEGUNDOS_DO_REINICIO = 300.0
+
+
+def _ignorar_sinais() -> None:  # pragma: no cover - exercitado num host
+    for nome in ("SIGHUP", "SIGTERM", "SIGINT"):
+        numero = getattr(signal, nome, None)
+        if numero is not None:
+            signal.signal(numero, signal.SIG_IGN)
+
+
+def fim_do_host(
+    pasta: str,
+    listas: Listas,
+    gravar: Gravar,
+    correr_da_sessao: Callable[[Sessao], Correr],
+    terminar: Callable[[str], object] | None = None,
+    antes: Callable[[], None] = _ignorar_sinais,
+    erro=None,
+) -> Callable[[Pedido], None]:
+    """O `retirar` do host: o `fim_da_sessao`, com o reinicio de cada servico
+    pelo mesmo `Correr` da accao `reiniciar`. Antes de tudo, ignora os sinais
+    que o fecho do terminal ou um `kill` mandam: o fim e a linha de fecho
+    correm ate ao fim."""
+
+    def retirar(pedido: Pedido) -> None:
+        antes()
+        sessao_aberta = sessao_do_pedido(pedido)
+        correr = correr_da_sessao(sessao_aberta)
+        fim_da_sessao(
+            sessao_aberta, pasta, listas, gravar,
+            lambda servico: correr(PedidoDeAccao("reiniciar", servico), SEGUNDOS_DO_REINICIO),
+            terminar=terminar, erro=erro or sys.stderr,
+        )
+
+    return retirar
+
+
+def anotador(pasta: str, sessao_aberta: Sessao) -> Callable[[str], None]:
+    """O `anotar` da accao no host: no estado da sessao que a chamou."""
+    return lambda servico: anotar_entrada(pasta, sessao_aberta.sessao, servico)
+
+
+def listas_da_configuracao(config: dict[str, str]) -> Listas:
+    def lista(chave: str) -> tuple[str, ...]:
+        return tuple(s for s in (config.get(chave, "") or "").split(",") if s)
+
+    return Listas(
+        operacao=lista("KAMBA_BREAKGLASS_SERVICOS_OPERACAO"),
+        contentor=lista("KAMBA_BREAKGLASS_SERVICOS_CONTENTOR"),
+    )
+
+
+# --- Os comandos de cada accao, sobre o Docker do host -------------------------
+#
+# Funcoes puras: o host corre-as, e os ensaios conferem-lhes a forma. Os
+# contentores encontram-se pelas etiquetas que o compose lhes poe, e nunca por
+# um nome escrito por quem pede.
+
+
+def _filtros(projecto: str) -> list[str]:
+    return ["--filter", f"label=com.docker.compose.project={projecto}"]
+
+
+def comando_do_estado(projecto: str) -> list[str]:
+    return [
+        "docker", "ps", "--all", *_filtros(projecto),
+        "--format", '{{.Label "com.docker.compose.service"}}\t{{.Names}}\t{{.Status}}',
+    ]
+
+
+def comando_dos_contentores(projecto: str, servico: str) -> list[str]:
+    return [
+        "docker", "ps", "--all", *_filtros(projecto),
+        "--filter", f"label=com.docker.compose.service={servico}",
+        "--format", "{{.Names}}",
+    ]
+
+
+def comando_dos_registos(contentor: str) -> list[str]:
+    return ["docker", "logs", "--tail", str(LINHAS_DE_REGISTO), "--timestamps", contentor]
+
+
+def comando_do_reinicio(contentores: list[str]) -> list[str]:
+    return ["docker", "restart", *contentores]
+
+
+def comando_do_utilizador(contentor: str) -> list[str]:
+    return ["docker", "inspect", "--format", "{{.Config.User}}", contentor]
+
+
+def utilizador_sem_privilegio(utilizador: str) -> str:
+    """O utilizador do servico, se nao for root. Recusa o vazio (o da imagem
+    e desconhecido aqui), o `root`, o zero em qualquer grafia e o grupo zero."""
+    utilizador = (utilizador or "").strip()
+    nome, _, grupo = utilizador.partition(":")
+
+    def zero(parte: str) -> bool:
+        return parte == "root" or (parte.isdigit() and int(parte) == 0)
+
+    if not nome or zero(nome) or zero(grupo):
+        raise PedidoInvalido("o servico corre como root: a entrada recusa-se")
+    if any(c.isspace() for c in utilizador):
+        raise PedidoInvalido("utilizador do servico ilegivel")
+    return utilizador
+
+
+def comando_da_entrada(contentor: str, utilizador: str, sessao_id: str,
+                       terminal: bool, programa: tuple[str, ...] = ("/bin/sh",)) -> list[str]:
+    """O `docker exec` da entrada num contentor.
+
+    Como o utilizador sem privilegios do servico, e sem nada acrescido: sem
+    `--privileged`, sem montagens, sem redes, sem variaveis alem da marca da
+    sessao, que e por onde o fim da sessao encontra o que ela la deixou.
+    """
+    if not _SESSAO.match(sessao_id or ""):
+        raise PedidoInvalido("sem identificador de sessao")
+    return [
+        "docker", "exec", "-i", *(["-t"] if terminal else []),
+        "-u", utilizador_sem_privilegio(utilizador),
+        "-e", f"{MARCA}={sessao_id}",
+        contentor, *programa,
+    ]
+
+
+def processos_da_sessao(sessao_id: str, raiz: str = "/proc") -> set[int]:
+    """Os processos que a sessao lancou dentro de contentores, e os filhos deles.
+
+    Le o `environ` de cada processo do host (como root, ve os dos contentores)
+    a procura da marca exacta da sessao, e junta-lhe a descendencia pelo
+    `stat`. NAO VERIFICADO num host.
+    """
+    marca = f"{MARCA}={sessao_id}".encode()
+    marcados: set[int] = set()
+    pais: dict[int, int] = {}
+    for entrada in os.listdir(raiz):
+        if not entrada.isdigit():
+            continue
+        pid = int(entrada)
+        try:
+            with open(os.path.join(raiz, entrada, "environ"), "rb") as ficheiro:
+                if marca in ficheiro.read().split(b"\0"):
+                    marcados.add(pid)
+        except OSError:
+            pass
+        try:
+            with open(os.path.join(raiz, entrada, "stat"), encoding="ascii") as ficheiro:
+                pais[pid] = int(ficheiro.read().rsplit(")", 1)[1].split()[1])
+        except (OSError, ValueError, IndexError):
+            pass
+    mudou = True
+    while mudou:
+        mudou = False
+        for pid, pai in pais.items():
+            if pai in marcados and pid not in marcados:
+                marcados.add(pid)
+                mudou = True
+    return marcados
+
+
+def terminar_na_sessao(sessao_id: str, raiz: str = "/proc", matar=os.kill) -> list[int]:
+    """Termina o que a sessao deixou dentro de contentores. Devolve os `pid`."""
+    pids = sorted(processos_da_sessao(sessao_id, raiz))
+    for pid in pids:
+        try:
+            matar(pid, SINAL_DE_MORTE)
+        except ProcessLookupError:
+            pass
+    return pids
+
+
+def _correr_no_docker(config: dict[str, str], sessao_aberta: Sessao,
+                      executar=subprocess.run) -> Correr:  # pragma: no cover - host
+    """O `Correr` do host. NAO VERIFICADO num host."""
+    projecto = config.get("KAMBA_BREAKGLASS_PROJECTO", "")
+
+    def contentores(servico: str, segundos: float) -> list[str]:
+        saida = executar(
+            comando_dos_contentores(projecto, servico), capture_output=True, text=True,
+            timeout=min(segundos, 30), check=True,
+        ).stdout
+        return sorted(linha for linha in saida.split() if linha)
+
+    def correr(pedido: PedidoDeAccao, segundos: float) -> int:
+        try:
+            if pedido.accao == "estado":
+                return executar(comando_do_estado(projecto), timeout=min(segundos, 60)).returncode
+            nomes = contentores(pedido.servico, segundos)
+            if not nomes:
+                print(f"break-glass: o servico {pedido.servico} nao tem contentor", file=sys.stderr)
+                return SAIDA_PEDIDO_INVALIDO
+            if pedido.accao == "logs":
+                codigo = 0
+                for nome in nomes:
+                    codigo |= executar(comando_dos_registos(nome), timeout=min(segundos, 120)).returncode
+                return codigo
+            if pedido.accao == "reiniciar":
+                return executar(comando_do_reinicio(nomes), timeout=min(segundos, 300)).returncode
+            utilizador = executar(
+                comando_do_utilizador(nomes[0]), capture_output=True, text=True,
+                timeout=min(segundos, 30), check=True,
+            ).stdout
+            comando = comando_da_entrada(
+                nomes[0], utilizador, sessao_aberta.sessao, terminal=os.isatty(0)
+            )
+            try:
+                return executar(comando, timeout=segundos).returncode
+            finally:
+                terminar_na_sessao(sessao_aberta.sessao)
+        except PedidoInvalido as motivo:
+            print(f"break-glass: accao recusada: {motivo}", file=sys.stderr)
+            return SAIDA_PEDIDO_INVALIDO
+        except subprocess.TimeoutExpired:
+            print("break-glass: prazo atingido; accao parada", file=sys.stderr)
+            return 124
+        except subprocess.CalledProcessError as falha:
+            return falha.returncode or 1
+
+    return correr
+
+
+# --- O host -------------------------------------------------------------------
 
 
 def gravar_por_ligacao(ligar: Callable[[], object]) -> Gravar:
@@ -300,11 +1059,11 @@ def gravar_por_ligacao(ligar: Callable[[], object]) -> Gravar:
     quando a funcao volta, e nao quando alguem mais tarde fizer `commit`.
     """
 
-    def gravar(accao: str, actor: str, entidade: str, payload: bytes) -> None:
+    def gravar(accao_: str, actor: str, entidade: str, payload: bytes) -> None:
         conexao = ligar()
         try:
             cursor = conexao.cursor()
-            cursor.execute(SQL_REGISTAR, (accao, actor, entidade, payload))
+            cursor.execute(SQL_REGISTAR, (accao_, actor, entidade, payload))
             conexao.commit()
         finally:
             conexao.close()
@@ -312,11 +1071,11 @@ def gravar_por_ligacao(ligar: Callable[[], object]) -> Gravar:
     return gravar
 
 
-def comando_do_psql(contentor: str, base: str, accao: str, actor: str,
+def comando_do_psql(contentor: str, base: str, accao_: str, actor: str,
                     entidade: str, payload: bytes) -> list[str]:
     """O `docker exec ... psql` de uma linha. A palavra-passe vai por ambiente."""
     if (
-        accao not in ACCOES
+        accao_ not in ACCOES
         or not actor
         or len(actor) > TECTO_DO_TEXTO
         or not entidade
@@ -328,7 +1087,7 @@ def comando_do_psql(contentor: str, base: str, accao: str, actor: str,
         "docker", "exec", "-i", "-e", "PGPASSWORD", contentor,
         "psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-h", "127.0.0.1",
         "-U", PAPEL, "-d", base,
-        "-v", f"accao={accao}", "-v", f"actor={actor}",
+        "-v", f"accao={accao_}", "-v", f"actor={actor}",
         "-v", f"host={entidade}", "-v", f"resumo={payload.hex()}",
     ]
 
@@ -341,9 +1100,9 @@ def gravar_pelo_psql(contentor: str, base: str, senha: str, executar=subprocess.
     sem o segundo um codigo diferente de 0 nao levanta.
     """
 
-    def gravar(accao: str, actor: str, entidade: str, payload: bytes) -> None:
+    def gravar(accao_: str, actor: str, entidade: str, payload: bytes) -> None:
         executar(
-            comando_do_psql(contentor, base, accao, actor, entidade, payload),
+            comando_do_psql(contentor, base, accao_, actor, entidade, payload),
             input=SQL_DO_PSQL,
             text=True,
             env=dict(os.environ, PGPASSWORD=senha),
@@ -355,23 +1114,34 @@ def gravar_pelo_psql(contentor: str, base: str, senha: str, executar=subprocess.
     return gravar
 
 
+def _ler_ficheiro(caminho: str) -> str:  # pragma: no cover - host
+    with open(caminho, encoding="utf-8") as ficheiro:
+        return ficheiro.read(LEITURA_MAXIMA)
+
+
 def _ler_env(caminho: str) -> dict[str, str]:  # pragma: no cover - host
     valores: dict[str, str] = {}
-    with open(caminho, encoding="utf-8") as ficheiro:
-        for linha in ficheiro:
-            linha = linha.strip()
-            if linha and not linha.startswith("#") and "=" in linha:
-                chave, valor = linha.split("=", 1)
-                valores[chave.strip()] = valor.strip()
+    for linha in _ler_ficheiro(caminho).splitlines():
+        linha = linha.strip()
+        if linha and not linha.startswith("#") and "=" in linha:
+            chave, valor = linha.split("=", 1)
+            valores[chave.strip()] = valor.strip()
     return valores
 
 
 def _ambiente_do_host() -> str:  # pragma: no cover - host
-    with open(FICHEIRO_DO_AMBIENTE, encoding="utf-8") as ficheiro:
-        for linha in ficheiro:
-            if linha.startswith("KAMBA_ENV="):
-                return linha.split("=", 1)[1].strip()
+    for linha in _ler_ficheiro(FICHEIRO_DO_AMBIENTE).splitlines():
+        if linha.startswith("KAMBA_ENV="):
+            return linha.split("=", 1)[1].strip()
     return ""
+
+
+def _gravar_do_host(config: dict[str, str]) -> Gravar:  # pragma: no cover - host
+    return gravar_pelo_psql(
+        config.get("KAMBA_BREAKGLASS_CONTENTOR", ""),
+        config.get("KAMBA_DB_NAME", ""),
+        config.get("KAMBA_SECRET_DB_BREAKGLASS_PASSWORD", ""),
+    )
 
 
 def _abridor_de_shell(identificador: str, terminal: str) -> AbrirShell:  # pragma: no cover - host
@@ -379,7 +1149,9 @@ def _abridor_de_shell(identificador: str, terminal: str) -> AbrirShell:  # pragm
 
     O *scope* e o que mata o que a sessao lancou e deixou a correr (um
     `nohup`, um `setsid`), e o `RuntimeMaxSec` e um segundo limite ao prazo,
-    do lado do systemd. NAO VERIFICADO num host.
+    do lado do systemd. O nome do *scope* leva o identificador da sessao: e
+    por ele que uma accao chamada de dentro encontra a sessao. NAO VERIFICADO
+    num host.
     """
     unidade = f"kamba-breakglass-{identificador}"
 
@@ -409,20 +1181,14 @@ def _abridor_de_shell(identificador: str, terminal: str) -> AbrirShell:  # pragm
     return abrir
 
 
-def principal(argumentos: list[str]) -> int:  # pragma: no cover - host
-    if os.geteuid() != 0:
-        # Fase de entrada: o `sshd` chama a shell de login (`<programa> -c
-        # <ForceCommand>`). Nao se le nada do que veio: so o `exec` do unico
-        # comando que o `sudoers` da conta autoriza.
-        os.execv(SUDO, [SUDO, "-n", PROGRAMA, "sessao"])
-    if argumentos != ["sessao"]:
-        print("break-glass recusado: chamada inesperada", file=sys.stderr)
-        return SAIDA_PEDIDO_INVALIDO
+def _principal_da_sessao() -> int:  # pragma: no cover - host
     signal.signal(signal.SIGHUP, _ao_sinal)
     signal.signal(signal.SIGTERM, _ao_sinal)
     try:
+        de_um_login(_ler_ficheiro("/proc/self/cgroup"))
         with open(os.environ.get("SSH_USER_AUTH", ""), encoding="utf-8") as ficheiro:
             actor = impressao_digital(ficheiro.read(LEITURA_MAXIMA))
+        perfil = perfil_da_chave(_ler_ficheiro(PERFIS), actor)
         prazo, razao = ler_comando(os.environ.get("SSH_ORIGINAL_COMMAND", ""))
         config = _ler_env(CONFIGURACAO)
     except (OSError, PedidoInvalido) as motivo:
@@ -436,14 +1202,73 @@ def principal(argumentos: list[str]) -> int:  # pragma: no cover - host
         razao=razao,
         prazo=prazo,
         sessao=identificador,
+        perfil=perfil,
     )
-    gravar = gravar_pelo_psql(
-        config.get("KAMBA_BREAKGLASS_CONTENTOR", ""),
-        config.get("KAMBA_DB_NAME", ""),
-        config.get("KAMBA_SECRET_DB_BREAKGLASS_PASSWORD", ""),
+
+    def publicar(p: Pedido) -> None:
+        publicar_sessao(ESTADO_DAS_SESSOES, sessao_do_pedido(p))
+
+    gravar = _gravar_do_host(config)
+    retirar = fim_do_host(
+        ESTADO_DAS_SESSOES, listas_da_configuracao(config), gravar,
+        lambda sessao_aberta: _correr_no_docker(config, sessao_aberta),
     )
+
     terminal = os.environ.get("TERM", "dumb")
-    return sessao(pedido, gravar, _abridor_de_shell(identificador, terminal))
+    return sessao(
+        pedido, gravar, _abridor_de_shell(identificador, terminal),
+        publicar=publicar, retirar=retirar,
+    )
+
+
+def accao_de_dentro(argumentos: list[str], cgroup: str, pasta: str) -> tuple[PedidoDeAccao, Sessao]:
+    """O pedido e a sessao de uma accao chamada de dentro da *shell*: a sessao
+    vem do *scope* em que o processo corre e do estado que o portao publicou,
+    nunca dos argumentos."""
+    if len(argumentos) not in (1, 2):
+        raise PedidoInvalido("uma accao e, no maximo, um servico")
+    pedido = PedidoDeAccao(accao=argumentos[0], servico=(argumentos[1:] or [""])[0])
+    return pedido, ler_sessao(pasta, sessao_do_cgroup(cgroup))
+
+
+def _principal_da_accao(argumentos: list[str]) -> int:  # pragma: no cover - host
+    signal.signal(signal.SIGHUP, _ao_sinal)
+    signal.signal(signal.SIGTERM, _ao_sinal)
+    try:
+        pedido, sessao_aberta = accao_de_dentro(
+            argumentos, _ler_ficheiro("/proc/self/cgroup"), ESTADO_DAS_SESSOES,
+        )
+        config = _ler_env(CONFIGURACAO)
+    except (OSError, PedidoInvalido) as motivo:
+        print(f"break-glass: accao recusada: {motivo}", file=sys.stderr)
+        return SAIDA_PEDIDO_INVALIDO
+    try:
+        return accao(
+            sessao_aberta, pedido, listas_da_configuracao(config), _gravar_do_host(config),
+            _correr_no_docker(config, sessao_aberta),
+            anotar=anotador(ESTADO_DAS_SESSOES, sessao_aberta),
+        )
+    except _Sinal:
+        terminar_na_sessao(sessao_aberta.sessao)
+        return 129
+
+
+def principal(argumentos: list[str]) -> int:  # pragma: no cover - host
+    if os.geteuid() != 0:
+        # Fase de entrada. Pela *shell* de login (`<programa> -c
+        # <ForceCommand>`) nao se le nada do que veio: so o `exec` do `sessao`.
+        # Dentro da sessao, uma accao passa ao `sudo` tal como veio; e o
+        # `sudoers` da conta que so autoriza as da lista, sem argumentos
+        # variaveis, e o ramo de root que as confere outra vez.
+        if argumentos and argumentos[0] in ACCOES_DA_SESSAO:
+            os.execv(SUDO, [SUDO, "-n", PROGRAMA, *argumentos])
+        os.execv(SUDO, [SUDO, "-n", PROGRAMA, "sessao"])
+    if argumentos == ["sessao"]:
+        return _principal_da_sessao()
+    if argumentos and argumentos[0] in ACCOES_DA_SESSAO:
+        return _principal_da_accao(argumentos)
+    print("break-glass recusado: chamada inesperada", file=sys.stderr)
+    return SAIDA_PEDIDO_INVALIDO
 
 
 if __name__ == "__main__":  # pragma: no cover
