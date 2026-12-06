@@ -104,7 +104,11 @@ class TestRotaInternaSoNaRedeApp(unittest.TestCase):
             estado = _docker("inspect", "-f", "{{.State.Running}}", nome).stdout.strip()
             if estado != "true" or time.monotonic() > limite:
                 registo = _docker("logs", nome, verificar=False)
-                self.fail(f"o servidor de ensaio nao arrancou ({anfitriao}): {(registo.stdout + registo.stderr)[-600:]}")
+                saida = registo.stdout + registo.stderr
+                # As linhas do erro vao a frente: a cauda de 600 sao so frames da
+                # pilha, e a noite do KAM-312 nao dizia que modulo faltava.
+                erros = " | ".join(l.strip() for l in saida.splitlines() if "Error" in l)[:600]
+                self.fail(f"o servidor de ensaio nao arrancou ({anfitriao}): {erros} {saida[-600:]}")
             time.sleep(1)
         ip = _docker(
             "inspect", "-f", "{{(index .NetworkSettings.Networks \"" + self.rede_data + "\").IPAddress}}", nome
