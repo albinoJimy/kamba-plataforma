@@ -191,7 +191,7 @@ ela não existia, tendo-a. Vinte e seis eram `| CA | Estado | Evidência |`, que
 79**, e fez aparecer um oitavo bloco com divergência.
 
 Dois pisos: `MINIMO_DE_BLOCOS` (150) apanha um `glob` que deixe de casar;
-`MINIMO_DE_BLOCOS_MEDIDOS` (**122**) apanha o modo de falha mais perigoso deste
+`MINIMO_DE_BLOCOS_MEDIDOS` (**123**) apanha o modo de falha mais perigoso deste
 *lint* — uma mudança na forma do cabeçalho põe o emparelhamento a zero e a saída
 continua a dizer «0 achados». Abaixo de qualquer um deles o comando sai com **2**.
 
@@ -444,4 +444,4 @@ importações é mais longa do que parece.)
 | 1.54 | Dezembro 2026 | **KAM-255: o piso sobe para 121, nas três superfícies.** Escrita como 1.53 e renumerada na integração, depois do KAM-252. Medido na árvore da integração com a `main` em `cf58669b` (o #346 do KAM-252 fundido): **242** emparelhados (241 na `main`, mais a secção de verificação do KAM-255), e `242 // 2` são 121. O `lint.py`, o `mutacao.py` e este §4 sobem juntos; serve até aos 243. | Equipa KAMBÁ |
 | 1.55 | Dezembro 2026 | **KAM-303: o piso fica em 121.** Escrita como 1.53, renumerada para 1.54 depois do KAM-252 e para 1.55 na integração, depois do KAM-255. Medido na árvore da integração com a `main` em `f55d73b7` (o #348 do KAM-255 fundido): **243** emparelhados (242 na `main`, mais a secção de verificação do KAM-303), e `243 // 2` são 121. O `lint.py` e o `mutacao.py` ganham a nota; o literal e a frase «Dois pisos» não mudam. O 121 serve até aos 243, e o 244.º pede 122. | Equipa KAMBÁ |
 | 1.56 | Dezembro 2026 | **KAM-305: o piso sobe para 122, nas três superfícies.** Escrita como 1.54, renumerada para 1.55 depois do KAM-255 e para 1.56 na integração, depois do KAM-303. Medido na árvore da integração com a `main` em `c9902425` (o #349 do KAM-303 fundido): **244** emparelhados (243 na `main`, mais a secção de verificação do KAM-305), e `244 // 2` são 122. O `lint.py`, o `mutacao.py` e este §4 sobem juntos; serve até aos 245. | Equipa KAMBÁ |
-| 1.57 | Dezembro 2026 | **KAM-302: o piso fica em 122.** Escrita como 1.52 e renumerada na integração, depois do KAM-252, do KAM-255, do KAM-303 e do KAM-305. Medido na árvore da integração com a `main` em `ef98a427` (o #342 do KAM-305 fundido): **245** emparelhados (244 na `main`, mais a secção de verificação do KAM-302), e `245 // 2` são 122. O `lint.py` e o `mutacao.py` ganham a nota; o literal e a frase «Dois pisos» não mudam, e o 246.º pede 123. | Equipa KAMBÁ |
+| 1.57 | Dezembro 2026 | **KAM-302: o piso sobe para 123, nas três superfícies.** Escrita como 1.52 e renumerada na integração, depois do KAM-252, do KAM-255, do KAM-303 e do KAM-305. Medido na árvore da integração com a `main` em `e4596f41` (o #338 do KAM-263 fundido): **246** emparelhados (245 na `main`, mais a secção de verificação do KAM-302), e `246 // 2` são 123. O `lint.py` ganha a nota; a frase «Dois pisos» e o literal do `mutacao.py` passam a 123. | Equipa KAMBÁ |
