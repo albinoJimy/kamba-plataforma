@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.68 |
+| Versão | 1.69 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -5211,17 +5211,24 @@ Seis caixas (3 critérios e 3 linhas de DoD): **quatro marcadas**. Medido a 2026
 `fix/KAM-309-cronjob-espera-pela-rede` sobre a `12cbecec`; a causa, no nó, só com leituras. As saídas estão em
 `../docs/evidencia/KAM-309.md`.
 
+O critério 2 mediu-se a 2026-12-06, depois do `aplicar` da `3725694a`, que leva esta alteração (anexo §7): **31
+voltas seguidas** do `prazo-do-dono`, todas `Completed`, mas uma cadeia `REJECT` à frente do `dns` contou 4
+pacotes às 20:55:06, no minuto em que os dois `CronJob` nascem juntos. A espera absorve a corrida, e a corrida
+continua. **Decisão do fundador de 2026-12-06, trazida pela coordenação:** o critério 2 fica **parcial** e por
+marcar, o KAM-309 não fecha, e a corrida dos dois `CronJob` no mesmo minuto vai a um ticket próprio, que fica
+credor.
+
 | # | Critério | Estado | Evidência | Credor |
 |---|---|---|---|---|
 | 1 | Cada `CronJob` agendado tem o contentor de espera | **satisfeito** | Os quatro `CronJob` do `30-jobs.yaml` levam o `espera-pela-base` sem imagem (`TestOsCronJobs.test_cada_cronjob_espera_pela_rede`); o lint recusa-o em falta, como `root`, com um comando que não espera e com outro ao lado (`test_canario_a_espera_pela_rede`); o `aplicar` dá-lhe a imagem da base por *digest* (`TestAplicarOsJobs.test_os_jobs_vao_no_fim_completos`), e sem a linha que a dá o ensaio falha; o `conferir` do `../tools/compra_real/` espera a espera com a mesma imagem, e sem isso seis ensaios falham (anexo §3). As suites do `k3s_staging` (121 ensaios) e do `compra_real` (109), verdes | — |
-| 2 | No nó, a falha deixa de aparecer | **por medir** | Pede o `aplicar` com esta alteração, depois de fundida. Sem ela, na `12cbecec` aplicada: o `prazo-do-dono` 3 falhas em 16 voltas e o `encomendas-sem-referencia` 2 em 3 (anexo §1); a causa está no anexo §2 | a coordenação, na reaplicação seguinte |
+| 2 | No nó, a falha deixa de aparecer | **parcial** | Depois do `aplicar` da `3725694a`, a 2026-12-06: das 20:30 às 21:00 UTC, 31 voltas seguidas do `prazo-do-dono` e 7 do `encomendas-sem-referencia`, todas `Completed`, nenhuma com saída 1. Mas a amostragem dos contadores `REJECT` à frente do `dns`, das 20:36:29 às 21:02:29, viu 4 pacotes às 20:55:06, quando os dois `CronJob` nascem juntos; as voltas das 20:30 às 20:36 ficaram sem ela (anexo §7). Antes, na `12cbecec` aplicada: o `prazo-do-dono` 3 falhas em 16 voltas e o `encomendas-sem-referencia` 2 em 3 (anexo §1); a causa está no anexo §2 | um ticket próprio, por abrir: a corrida dos dois `CronJob` no mesmo minuto (decisão do fundador de 2026-12-06) |
 | 3 | Nada muda em `prod` | **satisfeito** | O `git diff --name-only` do critério sai vazio (anexo §4) | — |
 
 #### Definition of Done
 
 | # | Linha | Estado | Evidência | Credor |
 |---|---|---|---|---|
-| 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **parcial** | Dois dos três; o 2 espera a reaplicação | a coordenação |
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **parcial** | Dois dos três; o 2 mediu-se a 2026-12-06, com o comando e a saída no anexo §7, e ficou parcial | o ticket próprio da corrida, por abrir |
 | 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | O diff só tem código, o manifesto gerado sem valores e prosa; `scan_secrets` no gate 9 | — |
 | 3 | Nenhum domínio, endereço, nó, porta exposta nem identificador | **satisfeito** | O anexo dá nomes de Pods, horas e contagens; o endereço do nó e o do resolvedor não se escrevem | — |
 
@@ -5465,3 +5472,4 @@ Testes: o leitor da borda com canários, a borda de prod sem a rota, os linters 
 | 1.66 | Dezembro 2026 | **KAM-263 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **onze caixas, onze marcadas**, com cinco decisões do fundador de 2026-12-05 na secção «Decisões do fundador» do bloco: as duas listas de serviços aprovadas como estavam; o reinício, no fecho de uma sessão de revisão, de cada serviço em que ela entrou, com a sua linha antes; o que a revisão adversarial deixou fora do âmbito vai ao espelho privado; a falha fechada desse reinício mantém-se. **KAM-308** acrescentado, credor da decisão 4: ligações à base reservadas ao papel do portão e um registo local, só root, dos serviços que o fecho deixou por reiniciar. Fase 1, P1, S, depende do KAM-263, cujo `Bloqueia` o ganha. Um bloco e uma linha na «Tabela Resumo». Cada chave de *break-glass* declara um perfil, operação ou revisão, e a sessão aberta ganha as acções do perfil pelo portão: o estado, os registos e o reinício de um serviço da lista, e, só em `staging` e só no perfil de revisão, a entrada num contentor da lista, nunca a base, como o utilizador do serviço. Cada acção escreve antes de correr uma linha `breakglass.action` (emenda 1.165 do dicionário, revisão `0099`), com falha fechada. O *host* fica NÃO VERIFICADO até ao KAM-077. Escrita como 1.65 e renumerada na integração, depois do KAM-257. O número KAM-308 vem depois dos quatro tomados por outros ramos ainda por fundir. | Equipa KAMBÁ |
 | 1.67 | Dezembro 2026 | **KAM-309 acrescentado e entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **seis caixas, quatro marcadas**; as 30 voltas no nó esperam a reaplicação. Cada `CronJob` de `staging` passa a ter o contentor de espera pela base dos passos do KAM-294, conferido pelo lint: o `prazo-do-dono` e o `encomendas-sem-referencia` saíam com 1 em parte das voltas, por perguntar pelo nome da base antes de as regras de rede do k3s conhecerem o Pod (`../docs/evidencia/KAM-309.md`). O `Bloqueia` do KAM-280 e do KAM-294 ganha a aresta recíproca. Escrita como 1.66 e renumerada na integração, depois do KAM-263 e do KAM-308. | Equipa KAMBÁ |
 | 1.68 | Dezembro 2026 | Escrita como 1.66 e renumerada na integração, depois do KAM-263, do KAM-308 e do KAM-309. **KAM-310 acrescentado e entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **nove caixas, sete marcadas**; a medição no nó espera a fusão. O fundador aprovou a 2026-12-06 o texto da política, com `server_tokens off` no `default.conf`, e o alargamento do lint, e autorizou apagar à mão os objectos manuais antes do `aplicar`. A página da política de privacidade de `staging`, posta à mão no nó a 2026-12-03, passa ao compose de `staging` com a rota exacta na borda (`../docs/evidencia/KAM-310.md`). O `Bloqueia` do KAM-272 e do KAM-273 ganha a aresta recíproca | Equipa KAMBÁ |
+| 1.69 | Dezembro 2026 | **KAM-309:** o critério 2 mediu-se no nó a 2026-12-06, depois do `aplicar` da `3725694a`: 31 voltas seguidas do `prazo-do-dono` e 7 do `encomendas-sem-referencia`, todas `Completed`; mas 4 pacotes rejeitados à frente do `dns` às 20:55:06, no minuto em que os dois `CronJob` nascem juntos. Por decisão do fundador de 2026-12-06, o critério fica **parcial** e por marcar, o ticket não fecha, e a corrida vai a um ticket próprio, credor, que se abre noutro PR. As caixas continuam seis, quatro marcadas. Anexo `../docs/evidencia/KAM-309.md` §7. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
