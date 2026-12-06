@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""O portao do acesso de excepcao a um host da KAMBA (KAM-259, KAM-263).
+"""O portao do acesso de excepcao a um host da KAMBA (KAM-259, KAM-263, KAM-308).
 
 Decisao do fundador de 2026-11-25, opcao A. A conta `breakglass` entra por SSH e
 o `sshd` corre **sempre** este programa: ele e a *shell* de login da conta, e o
@@ -25,7 +25,9 @@ tres papeis:
                    termina o que a sessao deixou dentro de um contentor,
                    reinicia cada servico em que ela entrou (com a sua linha
                    `breakglass.action` antes, e sem a linha nao reinicia),
-                   apaga o estado e escreve `breakglass.close`.
+                   apaga o estado e escreve `breakglass.close`. Se um servico
+                   ficou por reiniciar, escreve antes, no *journald* do host,
+                   a sessao e os servicos por reiniciar (KAM-308).
     accao     como root, chamado de dentro da *shell* da sessao (KAM-263):
                 1. descobre a sessao pelo *scope* em que o proprio processo
                    corre, e le o estado que o passo 3 guardou: o actor e o
@@ -40,7 +42,10 @@ tres papeis:
 
 Se a escrita falhar (passo 2 da sessao, passos 3 e 4 da accao), sai com 69 e **sem**
 a *shell* ou a accao: e a falha fechada que os blocos do KAM-259 e do KAM-263
-pedem. O fecho corre num `finally`, num processo de root fora do *scope*.
+pedem. O fecho corre num `finally`, num processo de root fora do *scope*. Um
+servico por reiniciar no fim sai com 71; se tambem o registo local falhou, 74;
+e se a linha de fecho nao se escreveu, 70, que passa a frente dos dois: e a
+linha do `audit_log` que falta, e o aviso de cada falha fica no terminal.
 
 O `-I` da primeira linha e parte do portao: o Python isolado nao le o
 `PYTHONPATH` nem os `site-packages` da casa da conta.
@@ -76,7 +81,9 @@ Dentro da sessao, as accoes do perfil:
 
 O papel `kamba_breakglass` (revisoes `0093` e `0099`), cuja credencial esta num
 ficheiro so de root, pela porta `platform.breakglass_registar`. O papel so
-escreve as tres accoes de *break-glass* na cadeia de plataforma.
+escreve as tres accoes de *break-glass* na cadeia de plataforma, e liga pelas
+ligacoes que a base reserva (`reserved_connections`, KAM-308): com as dos
+servicos esgotadas, a linha ainda se escreve.
 
 ## Estado
 
@@ -191,6 +198,19 @@ SAIDA_FECHO_SEM_REGISTO = 70
 #: O fecho escreveu-se, mas o fim da sessao ficou por completar (um servico
 #: em que ela entrou ficou por reiniciar, por exemplo).
 SAIDA_FIM_INCOMPLETO = 71
+#: O fim deixou servicos por reiniciar, e a nota deles no *journald* do host
+#: tambem nao se escreveu (KAM-308).
+SAIDA_SEM_REGISTO_LOCAL = 74
+
+#: O *socket* nativo do *journald*, e o identificador das entradas do portao.
+#: O portao corre como root, pelo que a entrada vai para o diario do sistema,
+#: que so root e os grupos `adm`, `systemd-journal` e `wheel` leem. As contas
+#: do `host-base` com nome nao estao nesses grupos; a conta por omissao da
+#: imagem pode estar no `adm`, e ja e root pelo `sudo`. NAO VERIFICADO num host.
+JOURNALD = "/run/systemd/journal/socket"
+#: Segundos: um *journald* encravado nao pendura o fecho, que ignora os sinais.
+PRAZO_DO_JOURNALD = 5.0
+IDENTIFICADOR_NO_JOURNAL = "kamba-breakglass"
 
 #: O `SIGKILL` nao existe em todas as plataformas onde os ensaios correm.
 SINAL_DE_MORTE = getattr(signal, "SIGKILL", 9)
@@ -653,7 +673,7 @@ def sessao(
                 f"break-glass: o fim da sessao nao se completou ({type(falha).__name__}: {falha})",
                 erro,
             )
-            codigo = SAIDA_FIM_INCOMPLETO
+            codigo = falha.codigo if isinstance(falha, FimIncompleto) else SAIDA_FIM_INCOMPLETO
         try:
             gravar(ACCAO_FECHAR, pedido.actor, pedido.entidade, payload)
         except Exception as falha:  # noqa: BLE001
@@ -748,6 +768,67 @@ def accao(
 class FimIncompleto(Exception):
     """O fim da sessao nao reiniciou todos os servicos em que ela entrou."""
 
+    codigo = SAIDA_FIM_INCOMPLETO
+
+
+class RegistoLocalFalhou(FimIncompleto):
+    """E o registo local dos que ficaram por reiniciar tambem falhou (KAM-308)."""
+
+    codigo = SAIDA_SEM_REGISTO_LOCAL
+
+
+#: O registo local: `(sessao, servicos por reiniciar)`. Levanta se nao escreveu.
+RegistarLocal = Callable[[str, list[str]], None]
+
+
+def entrada_do_journald(identificador: str, servicos: list[str]) -> bytes:
+    """A entrada do registo local de um fim incompleto, no protocolo nativo do
+    *journald*: a sessao e os servicos por reiniciar, e mais nada (nem o actor,
+    nem a razao, nem o prazo, nem segredo nenhum). Os campos sao de formas
+    fechadas, sem fim de linha, e por isso vao no formato simples."""
+    # `fullmatch`: o `$` das formas aceita um fim de linha no fim, e uma linha
+    # vazia parte a entrada em duas no protocolo nativo.
+    if not _SESSAO.fullmatch(identificador or "") or not servicos or not all(
+        _SERVICO.fullmatch(servico) for servico in servicos
+    ):
+        raise PedidoInvalido("a entrada do registo local recusa-se")
+    lista = ",".join(servicos)
+    campos = (
+        ("MESSAGE", f"break-glass: a sessao {identificador} fechou com servicos por reiniciar: {lista}"),
+        ("PRIORITY", "3"),
+        ("SYSLOG_IDENTIFIER", IDENTIFICADOR_NO_JOURNAL),
+        ("KAMBA_BREAKGLASS_SESSAO", identificador),
+        ("KAMBA_BREAKGLASS_POR_REINICIAR", lista),
+    )
+    return "".join(f"{nome}={valor}\n" for nome, valor in campos).encode("ascii")
+
+
+def enviar_ao_journald(dados: bytes, destino: str = JOURNALD) -> None:
+    """Um datagrama para o *socket* do *journald*; levanta `OSError` se falhar."""
+    familia = getattr(socket, "AF_UNIX", None)
+    if familia is None:
+        raise OSError("sem sockets AF_UNIX nesta plataforma")
+    with socket.socket(familia, socket.SOCK_DGRAM) as canal:
+        canal.settimeout(PRAZO_DO_JOURNALD)
+        canal.sendto(dados, destino)
+
+
+def registar_no_journald(identificador: str, servicos: list[str]) -> None:
+    """O `RegistarLocal` do host."""
+    enviar_ao_journald(entrada_do_journald(identificador, servicos))
+
+
+def _registou(registar: RegistarLocal, identificador: str, servicos: list[str], erro) -> bool:
+    try:
+        registar(identificador, list(servicos))
+    except Exception as falha:  # noqa: BLE001 - qualquer falha conta como nao escrito
+        _avisar(
+            f"break-glass: o registo local dos servicos por reiniciar falhou ({type(falha).__name__})",
+            erro,
+        )
+        return False
+    return True
+
 
 def reiniciar_no_fecho(
     sessao_aberta: Sessao,
@@ -807,12 +888,15 @@ def fim_da_sessao(
     reiniciar: Callable[[str], int],
     terminar: Callable[[str], object] | None = None,
     erro=sys.stderr,
+    registar: RegistarLocal = registar_no_journald,
 ) -> None:
     """O fim de uma sessao, antes da linha de fecho: termina o que ela deixou
     dentro de contentores, reinicia os servicos em que entrou e apaga o
     estado. O reinicio corre mesmo que o `terminar` falhe, e o estado sai
     mesmo que o reinicio falhe. Levanta `FimIncompleto` se algum servico
-    ficou por reiniciar."""
+    ficou por reiniciar, depois de o `registar` no host (KAM-308); e
+    `RegistoLocalFalhou` se esse registo tambem falhou, mesmo que o
+    `terminar` tenha falhado antes."""
     falhados: list[str] = []
     try:
         try:
@@ -822,6 +906,8 @@ def fim_da_sessao(
                 sessao_aberta, entradas_da_sessao(pasta, sessao_aberta.sessao), listas,
                 gravar, reiniciar, erro,
             )
+            if falhados and not _registou(registar, sessao_aberta.sessao, falhados, erro):
+                raise RegistoLocalFalhou(", ".join(falhados))
     finally:
         retirar_sessao(pasta, sessao_aberta.sessao)
     if falhados:
@@ -847,6 +933,7 @@ def fim_do_host(
     terminar: Callable[[str], object] | None = None,
     antes: Callable[[], None] = _ignorar_sinais,
     erro=None,
+    registar: RegistarLocal = registar_no_journald,
 ) -> Callable[[Pedido], None]:
     """O `retirar` do host: o `fim_da_sessao`, com o reinicio de cada servico
     pelo mesmo `Correr` da accao `reiniciar`. Antes de tudo, ignora os sinais
@@ -860,7 +947,7 @@ def fim_do_host(
         fim_da_sessao(
             sessao_aberta, pasta, listas, gravar,
             lambda servico: correr(PedidoDeAccao("reiniciar", servico), SEGUNDOS_DO_REINICIO),
-            terminar=terminar, erro=erro or sys.stderr,
+            terminar=terminar, erro=erro or sys.stderr, registar=registar,
         )
 
     return retirar
