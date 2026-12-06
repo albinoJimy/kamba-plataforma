@@ -10,6 +10,7 @@ mesmo `ClienteDoCom` das tools de comercio (o `com_internal_token` e o
 |---|---|---|
 | `rascunho` | `POST /internal/upsert-product-draft` | `upsertProductDraft` da porta — **nunca publica** |
 | `publicar` | `POST /internal/publish-product` | `assertPublishable` do KAM-088 sobre a categoria do tenant e o `nome`, e so depois `publishProduct` |
+| `oferta` | `POST /internal/get-offer` | `obterOferta`: o nome, o estado e os termos de agora (KAM-303) |
 
 ## Preco e stock sao do dono, e chegam aqui ja lidos
 
@@ -46,15 +47,17 @@ from typing import Final
 from kamba_core.catalogo.categorias import categoria_de_produto
 from kamba_core.catalogo.completude import PRECO_TIPOS, PRECO_TIPOS_COM_NUMERO, STOCK_MODOS
 from kamba_core.catalogo.extraccao import Campo
-from kamba_core.catalogo.pipeline import ConfirmacaoDoDono
+from kamba_core.catalogo.pipeline import ConfirmacaoDoDono, OfertaNoRegisto
 
 from .com import ClienteDoCom
-from .erros import UPSTREAM_TIMEOUT, VALIDATION_ERROR
+from .erros import NOT_FOUND, UPSTREAM_TIMEOUT, VALIDATION_ERROR
 from .especificacoes import ErroDeBackend
 
 #: As duas rotas. Iguais as da constante `ROTAS` de `services/com/src/api/interna.ts`.
 ROTA_DO_RASCUNHO: Final = "/internal/upsert-product-draft"
 ROTA_DA_PUBLICACAO: Final = "/internal/publish-product"
+#: KAM-303: a leitura da oferta, a mesma rota que o painel usa (`obterOferta`).
+ROTA_DA_OFERTA: Final = "/internal/get-offer"
 
 #: O tecto de uma chamada. *Proposta*: as duas sao escritas curtas na base.
 TEMPO_MAXIMO_MS: Final = 5_000
@@ -160,6 +163,39 @@ class RegistoPeloCom:
             corpo["stock"] = stock
         self.cliente.chamar(ROTA_DA_PUBLICACAO, self._ctx(tenant_id), corpo, self._tecto_ms(tecto_s))
 
+    def oferta(self, tenant_id: str, sku: str, *, tecto_s: float | None = None) -> OfertaNoRegisto | None:
+        """A oferta deste `sku` no COM, ou `None` se ele responde `NOT_FOUND` (KAM-303)."""
+        try:
+            valor = self.cliente.chamar(ROTA_DA_OFERTA, self._ctx(tenant_id), {"sku": sku}, self._tecto_ms(tecto_s))
+        except ErroDeBackend as erro:
+            if erro.codigo == NOT_FOUND:
+                return None
+            raise
+        return oferta_do_corpo(valor)
+
+
+def oferta_do_corpo(valor: Mapping[str, object]) -> OfertaNoRegisto:
+    """A `OfertaDoPainel` do COM na forma do pipeline, ou `ErroDeBackend(UPSTREAM_DOWN)`.
+
+    O `precoMinor` chega como cadeia de digitos (o `semBigInt` da API interna) ou
+    `null`. Um corpo fora desta forma e o COM a nao responder como o COM.
+    """
+    nome, estado, tipo = valor.get("nome"), valor.get("estado"), valor.get("precoTipo")
+    preco, modo = valor.get("precoMinor"), valor.get("stockModo")
+    if not isinstance(nome, str) or not isinstance(estado, str) or tipo not in PRECO_TIPOS:
+        raise ErroDeBackend("UPSTREAM_DOWN", "oferta_ilegivel")
+    if isinstance(preco, int) and not isinstance(preco, bool):
+        preco = str(preco)
+    if preco is not None and not (isinstance(preco, str) and preco.isdigit()):
+        raise ErroDeBackend("UPSTREAM_DOWN", "oferta_ilegivel")
+    return OfertaNoRegisto(
+        nome=nome,
+        estado=estado,
+        preco_tipo=str(tipo),
+        preco_minor=preco,
+        stock_modo=modo if modo in STOCK_MODOS else None,
+    )
+
 
 class RegistoPorLigar:
     """A porta sem COM configurado (`KAMBA_COM_URL` vazio). **Levanta sempre**."""
@@ -180,11 +216,16 @@ class RegistoPorLigar:
     ) -> None:
         raise ErroDeBackend("UPSTREAM_DOWN", "registo_por_ligar")
 
+    def oferta(self, tenant_id: str, sku: str, *, tecto_s: float | None = None) -> OfertaNoRegisto | None:
+        raise ErroDeBackend("UPSTREAM_DOWN", "registo_por_ligar")
+
 
 __all__ = [
+    "ROTA_DA_OFERTA",
     "ROTA_DA_PUBLICACAO",
     "ROTA_DO_RASCUNHO",
     "RegistoPeloCom",
     "RegistoPorLigar",
     "corpo_do_rascunho",
+    "oferta_do_corpo",
 ]
