@@ -368,7 +368,7 @@ class TestAplicar(Ensaio):
         esperam = {n for n, s in SERVICOS.items() if gerar.espera_pela_base(s)}
         self.assertEqual(
             set(SERVICOS) - esperam,
-            {*gerar.ESTADO, "proxy-tls", "proxy-saida", "registo-pg", "prometheus", "alertmanager"},
+            {*gerar.ESTADO, "proxy-tls", "proxy-saida", "registo-pg", "prometheus", "alertmanager", "privacidade"},
         )
 
     def test_uma_forma_que_o_cluster_nao_traduz_levanta(self):

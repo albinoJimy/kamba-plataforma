@@ -33,7 +33,10 @@ STO nao**: expiram pelo `retain_until` de cada objecto, e o certificado di-lo.
 * **os objectos do STO** saem pelo `armazenamento`, quando a purga o recebe
   (KAM-210): cada objecto sob `t/<tenant>/` apagado, e uma linha `sto.objectos`
   no `purge_log` com a contagem em `objectos`. Sem ele, o certificado declara-os
-  retidos, com o fundamento;
+  retidos, com o fundamento. **Uma chave fora da forma canonica** no prefixo do
+  tenant sai tambem (KAM-304), pelo `apagar_fora_da_forma` da guarda e nao
+  pelo `delete`, que continua a recusa-la; conta-se a parte, numa linha
+  `sto.objectos_fora_da_forma`, escrita so quando houve alguma;
 * **o caso de onboarding** (`onboarding_case`): o `kyc_check`, o
   `screening_decision` e o `review_case` apontam-lhe por FK sem cascata, e os
   tres ficam (o primeiro retido, os outros dois em classes de prova que esta
@@ -85,7 +88,7 @@ from typing import Any, Final
 
 from .. import tenant_guard
 from ..retencao import hold, politica, purge_log
-from ..storage.guarda import LIMITE_MAXIMO_DE_LISTAGEM
+from ..storage.guarda import LIMITE_MAXIMO_DE_LISTAGEM, apagar_fora_da_forma, tem_a_forma_canonica
 from ..storage.port import Ctx, StorageProvider
 from .contrato import (
     ACTOR,
@@ -157,6 +160,11 @@ RETIDAS_POR_PARECER: Final = ("platform.kyc_check", "platform.fraud_signals")
 #: forma `<esquema>.<nome>` que o `purge_log_tabela_ck` exige, e o certificado
 #: le-a como o escopo `sto`.
 UNIDADE_DO_STO: Final = "sto.objectos"
+
+#: KAM-304: os objectos do prefixo do tenant cuja chave nao tem a forma
+#: canonica, contados a parte dos canonicos. Outra unidade, e nao um motivo: o
+#: `motivo` e lista fechada na `0042`, e uma linha `ok` nao tem motivo.
+UNIDADE_DO_STO_FORA_DA_FORMA: Final = "sto.objectos_fora_da_forma"
 
 #: As do cofre. Saem pelo `apagar_contactos` (o apagamento do KAM-008).
 TABELAS_DOS_CONTACTOS: Final = (
@@ -377,14 +385,29 @@ class _Corrida:
             return
         ctx = Ctx(self.tenant_id)
         apagados = 0
+        fora = 0
+
+        def contados(cursor: Any, concluida: bool = True) -> None:
+            # A unidade dos fora da forma so se escreve quando houve algum (KAM-304);
+            # numa unidade que falhou, nenhuma das duas se escreve a zero.
+            for unidade, n in ((UNIDADE_DO_STO, apagados), (UNIDADE_DO_STO_FORA_DA_FORMA, fora)):
+                if n or (concluida and unidade == UNIDADE_DO_STO):
+                    r = self.registo(unidade, purge_log.RESULTADO_OK, objectos=n)
+                    purge_log.escrever(cursor, r)
+                    self.registos.append(r)
+
         try:
             for _ in range(VOLTAS_DO_STO):
                 refs = list(armazenamento.list(ctx, f"t/{self.tenant_id}/", limite=LOTE_DO_STO))
                 if not refs:
                     break
                 for ref in refs:
-                    armazenamento.delete(ctx, ref)
-                    apagados += 1
+                    if tem_a_forma_canonica(ref.key):
+                        armazenamento.delete(ctx, ref)
+                        apagados += 1
+                    else:
+                        apagar_fora_da_forma(armazenamento, ctx, ref)
+                        fora += 1
             else:
                 raise RuntimeError("o armazenamento continua com objectos do tenant")
         except Exception:  # noqa: BLE001 — a unidade que falha fica escrita, e a fase nao conclui
@@ -392,21 +415,13 @@ class _Corrida:
                 # **O que saiu antes da falha fica escrito** (achado 4): o
                 # `purge_log_so_ok_apaga_ck` nao deixa uma linha `falhou` contar
                 # objectos, e sem a linha `ok` estes nao apareciam em lado nenhum.
-                if apagados:
-                    r = self.registo(UNIDADE_DO_STO, purge_log.RESULTADO_OK, objectos=apagados)
-                    purge_log.escrever(cursor, r)
-                    self.registos.append(r)
+                contados(cursor, concluida=False)
                 self.anotar(cursor, UNIDADE_DO_STO, purge_log.RESULTADO_FALHOU, purge_log.MOTIVO_ERRO)
 
             _em_batch(self.abrir, "offboarding_purga", falhou)
             return
 
-        def corpo(cursor: Any) -> None:
-            r = self.registo(UNIDADE_DO_STO, purge_log.RESULTADO_OK, objectos=apagados)
-            purge_log.escrever(cursor, r)
-            self.registos.append(r)
-
-        _em_batch(self.abrir, "offboarding_purga", corpo)
+        _em_batch(self.abrir, "offboarding_purga", contados)
 
     def apagar_tudo(self, apagar_contactos: ApagarContactos | None,
                     armazenamento: StorageProvider | None = None) -> None:

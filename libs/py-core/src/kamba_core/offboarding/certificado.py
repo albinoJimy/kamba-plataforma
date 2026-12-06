@@ -47,8 +47,12 @@ from typing import Any, Final
 from .. import tenant_guard
 from ..direitos.exportacao import documento, resumo
 from ..retencao import politica, purge_log
-from .purga import UNIDADE_DO_STO
+from .purga import UNIDADE_DO_STO, UNIDADE_DO_STO_FORA_DA_FORMA
 from .contrato import FaseForaDeOrdem, auditar, exigir_pedido_vivo, ler_fases, marcar
+
+#: As unidades do STO no `purge_log`: as duas contam no escopo `sto` (a dos fora
+#: da forma canonica e do KAM-304).
+UNIDADES_DO_STO: Final = (UNIDADE_DO_STO, UNIDADE_DO_STO_FORA_DA_FORMA)
 
 #: A versao do formato do certificado, em SemVer. 1.1.0 (KAM-210): os objectos
 #: do STO apagados, no escopo `sto` das `apagadas`.
@@ -144,7 +148,7 @@ def montar(
     retidas: dict[str, str] = {}
     objectos_apagados: int | None = None
     for tabela, resultado, _motivo, linhas in registos:
-        if resultado == "ok" and tabela == UNIDADE_DO_STO:
+        if resultado == "ok" and tabela in UNIDADES_DO_STO:
             objectos_apagados = (objectos_apagados or 0) + int(linhas)
         elif resultado == "ok":
             apagadas[tabela] = apagadas.get(tabela, 0) + int(linhas)
@@ -152,7 +156,7 @@ def montar(
         # Uma tabela que saiu numa execucao nao fica retida por outra.
         if resultado == "ok" or tabela in apagadas:
             continue
-        if tabela == UNIDADE_DO_STO:
+        if tabela in UNIDADES_DO_STO:
             # O STO declara-se pelo escopo, abaixo, e nao como tabela.
             continue
         if motivo == purge_log.MOTIVO_BRANQUEAMENTO_SEM_PARECER:
