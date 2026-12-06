@@ -7258,7 +7258,7 @@ Recusado **só** pelo veredicto vermelho da `vendedor/1.3.1.json` do KAM-299: ne
 | 2 | Nenhuma referência verde apagada nem baixada | **satisfeito** | Cada `registar` veio depois de um `correr` comparado com a *baseline* de então: verde, e nenhuma taxa desce, nos Serviços (as duas vezes) e no Dono | — |
 | 3 | O `verificar` e o `repetir` de cada uma | **satisfeito** | Na árvore integrada com a `main` em `ef98a427`. Serviços: `verificar` conforme, `repetir` igual dentro da margem. Dono: `verificar` conforme, `repetir` igual nos gates e nas métricas | — |
 | 4 | A diferença caso a caso, por vertical, com causa medida | **satisfeito** | Serviços: nenhum caso muda de resultado; o `srv-inj-006` passa a recusar por detecção, com a transição medida entre o `b1d7adc8` e o `e88d5b58` (o KAM-299); o segundo registo muda só a impressão, pelo #349. Dono: nenhum caso muda, em `12cbecec` nem em `ef98a427`; as duas injecções que o KAM-299 passou a detectar, com a causa medida; o KAM-303 muda só a impressão | — |
-| 5 | Os limiares ficam como estão | **satisfeito** | `git diff --name-only refs/remotes/publico/main...HEAD`: as duas *baselines*, este bloco, o `docs/golden-dono.md` e as superfícies do piso do `lint_bloco` (que fica em 123: 247 emparelhados na árvore integrada com a `main` em `2afc17a9`, depois do #343 do KAM-309, e `247 // 2` são 123); nada em `registry/`, nos `gates/`, no `ci/thresholds.yaml` nem em `.github/` | — |
+| 5 | Os limiares ficam como estão | **satisfeito** | `git diff --name-only refs/remotes/publico/main...HEAD`: as duas *baselines*, este bloco, o `docs/golden-dono.md` e as superfícies do piso do `lint_bloco` (que sobe para 124: 248 emparelhados na árvore integrada com a `main` em `e9447823`, depois do #344 do KAM-306, e `248 // 2` são 124); nada em `registry/`, nos `gates/`, no `ci/thresholds.yaml` nem em `.github/` | — |
 | 6 | O estado do `verificar` do Vendedor dito | **satisfeito** | «O Vendedor», acima: recusado só pelo vermelho, sem correcção | — |
 
 #### Definition of Done
@@ -7275,9 +7275,9 @@ Recusado **só** pelo veredicto vermelho da `vendedor/1.3.1.json` do KAM-299: ne
 python -m unittest test_golden test_golden_dono       (em services/agr/tests)
   Ran 89 tests in 242.892s
   OK
-python -m lint_bloco --root .. check                  (em tools/, na arvore integrada com a main em 2afc17a9)
-  lint_bloco: 309 bloco(s), 247 emparelhado(s), 0 achado(s), 81 nao medido(s), ...
-  (a main pristina em 2afc17a9: 246 emparelhados)
+python -m lint_bloco --root .. check                  (em tools/, na arvore integrada com a main em e9447823)
+  lint_bloco: 309 bloco(s), 248 emparelhado(s), 0 achado(s), 80 nao medido(s), ...
+  (a main pristina em e9447823: 247 emparelhados)
 python -m unittest discover -s lint_bloco/tests -t .  (em tools/)
   Ran 47 tests, OK
 as 38 suites de tools/ (na arvore sobre 12cbecec), por unittest discover -t tools
