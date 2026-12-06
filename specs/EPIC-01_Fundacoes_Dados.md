@@ -128,6 +128,9 @@ KAM-144.
 | [KAM-306](tickets/KAM-306.md) | Os ensaios dos *linters* relêem o repositório inteiro em cada caso, e as suites de `tools/` levam minutos | chore | M | P1 | KAM-002 |
 | [KAM-307](tickets/KAM-307.md) | O *gate* 4 corre as suites do `agr` e da `py-core` três vezes, e a corrida sem rastreador é a que se pode poupar | chore | S | P2 | KAM-173 |
 | [KAM-313](tickets/KAM-313.md) | O ECC corre em todas as sessões com uma configuração que vive fora do repositório: perfil de ganchos, versão e lista de uso diário fixados no projecto | chore | S | P2 | KAM-162 |
+| [KAM-314](tickets/KAM-314.md) | O número livre de um ticket novo mede-se à mão e sem os ramos locais, e um guião diz-o de uma vez | chore | S | P2 | KAM-162 |
+| [KAM-315](tickets/KAM-315.md) | Que *gates* correr para um diff decide-se de memória, e um guião lê a tabela eixo → *gates* e imprime os comandos desta máquina | chore | M | P2 | KAM-162 |
+| [KAM-316](tickets/KAM-316.md) | A `software-factory` carrega 880 linhas por ticket, e as convenções passam a uma *rule* sempre carregada e o roteiro a ~300 linhas | chore | M | P2 | KAM-162, KAM-180, KAM-314, KAM-315 |
 
 ---
 
@@ -227,4 +230,4 @@ KAM-144.
 | 1.64 | Novembro 2026 | O `Bloqueia` do **KAM-010** ganha o **KAM-269** (EPIC-08), credor da caixa 8 do KAM-264. Nenhuma caixa muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.65 | Dezembro 2026 | O `Bloqueia` do **KAM-004** ganha o **KAM-286** (EPIC-07). Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.66 | Dezembro 2026 | **KAM-305**, **KAM-306** e **KAM-307** acrescentados, sem implementação: o tempo do *gate* 4 (cobertura Python de `tools/` em paralelo, medição suite a suite e trabalho repetido fora das mais lentas, e a proposta ao fundador de correr o `agr` e a `py-core` duas vezes em vez de três). O `Bloqueia` do **KAM-002** ganha o 305 e o 306, e o do **KAM-173** o 307. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
-| 1.67 | Dezembro 2026 | **KAM-313** acrescentado, sem implementação: medir o que os ganchos do ECC fazem, ao nível do id, nas sessões desta casa e propor ao fundador o perfil, os ganchos a desligar, a versão presa e a lista de uso diário, sem nada ligado. Depende do KAM-162. | Equipa KAMBÁ |
+| 1.67 | Dezembro 2026 | **KAM-313** acrescentado, sem implementação: medir o que os ganchos do ECC fazem, ao nível do id, nas sessões desta casa e propor ao fundador o perfil, os ganchos a desligar, a versão presa e a lista de uso diário, sem nada ligado. Depende do KAM-162. E a fase 1 da reestruturação da *skill*: os guiões do número livre (KAM-314) e dos *gates* do diff (KAM-315), e a *rule* com o `SKILL.md` curto (KAM-316), que depende dos dois e do KAM-180. | Equipa KAMBÁ |
