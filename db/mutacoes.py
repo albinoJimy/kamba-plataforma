@@ -9253,8 +9253,13 @@ def _copiar(destino: Path, suite: str = "tests") -> None:
     (destino / "tools").mkdir()
     shutil.copy(RAIZ / "tools" / "kamba_yaml.py", destino / "tools" / "kamba_yaml.py")
     # KAM-312: os pacotes de `tools/` da linha de base da `tests` (ver acima).
-    for pacote in ("k3s_staging", "compose_prod", "supply_chain", "sbom", "env_dev", "piloto"):
+    # E o `eval_search`, com o `eval/search` que ele le (`dataset.py`, `gate.py`):
+    # o `tests_produtos/test_activacao_do_lexico.py` importa-o (corrida
+    # `47692445564`).
+    for pacote in ("k3s_staging", "compose_prod", "supply_chain", "sbom", "env_dev", "piloto",
+                   "eval_search"):
         shutil.copytree(RAIZ / "tools" / pacote, destino / "tools" / pacote, ignore=ignorar)
+    shutil.copytree(RAIZ / "eval" / "search", destino / "eval" / "search", ignore=ignorar)
     shutil.copy(RAIZ / "tools" / "ci_waivers.py", destino / "tools" / "ci_waivers.py")
     # KAM-030: o gerador, para o `TestParidadeComOLlmConfig` do
     # `test_llm_aliases` o carregar pelo caminho. E a maquina que impede a copia
@@ -9443,6 +9448,15 @@ def _copiar(destino: Path, suite: str = "tests") -> None:
             RAIZ / "services" / servico / "package.json",
             destino / "services" / servico / "package.json",
         )
+    # KAM-312: e o `tests/apoio` do `onboarding-web`, que o
+    # `tests_lote/test_rota_interna_rede.py` corre num contentor
+    # (`node tests/apoio/servir_rota_interna.ts`). Sem ele o servidor de ensaio
+    # nao arranca e a linha de base da `tests_lote` cai (corrida `47692445564`).
+    shutil.copytree(
+        RAIZ / "services" / "onboarding-web" / "tests" / "apoio",
+        destino / "services" / "onboarding-web" / "tests" / "apoio",
+        ignore=ignorar,
+    )
     # KAM-312: o `Dockerfile` de cada servico, que o `fonte.ler` do
     # `k3s_staging` le para o `test_loja_staging.py`. No fim, porque as copias
     # de `services/` acima criam as pastas.
