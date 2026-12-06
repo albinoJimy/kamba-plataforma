@@ -549,9 +549,10 @@ class TestCatalogoReal(ComBase):
                 ("agent_messages", "tenant_iso", "ALL", "{public}"),
                 ("agent_replies", "tenant_iso", "ALL", "{public}"),
                 # KAM-259: a do portao do acesso de excepcao, so de `INSERT`,
-                # so para o dono das tabelas, so para as duas accoes de
-                # *break-glass* sem tenant e so com a variavel que a porta
-                # `SECURITY DEFINER` da `0093` liga («b» < «t»).
+                # so para o dono das tabelas, so para as accoes de
+                # *break-glass* sem tenant (tres desde a `0099`, KAM-263) e so
+                # com a variavel que a porta `SECURITY DEFINER` da `0093` liga
+                # («b» < «t»).
                 ("audit_log", "breakglass_registo", "INSERT", "{kamba_migrator}"),
                 ("audit_log", "tenant_iso", "ALL", "{public}"),
                 # KAM-017: o estado de coexistencia, antes da de onboarding
@@ -1601,7 +1602,8 @@ class TestFicheirosDePolitica(unittest.TestCase):
     #: `../tests/test_guia_na_base_schema.py` mede as colunas e o `42501`.
     GUIA_NA_ALLOWLIST = "platform.guia_caso_por_phone_number_id(p_phone_number_id text)"
     #: A porta do portao do acesso de excepcao a um host (KAM-259, decisao do
-    #: fundador de 2026-11-25, opcao A). So as duas accoes de *break-glass*, so
+    #: fundador de 2026-11-25, opcao A). So as accoes de *break-glass* (tres desde a
+    #: `0099`, KAM-263), so
     #: na cadeia de plataforma, e o `EXECUTE` e so do `kamba_breakglass`.
     #: `../tests/test_breakglass.py` mede a recusa das outras e o `42501`.
     BREAKGLASS_NA_ALLOWLIST = (
