@@ -28,7 +28,8 @@ class TestOTodo(unittest.TestCase):
 
     def test_ha_o_que_conferir(self):
         """Um verde sobre nada nao prova nada."""
-        self.assertEqual(len(SERVICOS), 27)
+        # KAM-310: de 27 para 28, com o `privacidade`.
+        self.assertEqual(len(SERVICOS), 28)
         self.assertEqual(set(lint.implantacoes(OBJECTOS)), set(SERVICOS) | {gerar.DNS})
         self.assertEqual(
             SAEM & set(SERVICOS),
