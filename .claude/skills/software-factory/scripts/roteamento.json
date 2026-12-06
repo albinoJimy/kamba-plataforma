@@ -1,0 +1,696 @@
+{
+  "_leia": "Fonte única do roteamento eixo → portões (KAM-315). Lê-a o gates_do_diff.py; o references/portoes-e-velocidade.md remete para aqui. Comandos em Git Bash, da raiz do worktree, sem make. Mudar um alvo do Makefile pede mudar o comando aqui.",
+  "preparacao": [
+    {
+      "cmd": "export PYTHONPATH=\"$(pwd -W)/tools;$(pwd -W)/libs/py-core/src;$(pwd -W)/services/agr/src\"",
+      "porque": "Separado por ';' e com caminhos Windows: com ':' é um caminho só, e o log_policy dá Ran 69 em vez de Ran 114 sem erro nenhum (KAM-116, 2026-11-05)."
+    },
+    {
+      "cmd": ".venv/Scripts/python.exe -V",
+      "porque": "Um worktree novo nasce sem .venv, e o da raiz foi feito em Docker e não corre nativo: copia o de um irmão e reescreve o kamba_local.pth (KAM-209, 2026-11-23). São os três requirements, senão o tests_agr dá Ran 117 em vez de 249."
+    },
+    {
+      "cmd": "unset MSYS_NO_PATHCONV",
+      "porque": "Exportada na consola, avermelha o lint_arch e o scan_secrets nos ensaios de clone raso; põe-se só no docker run que a precisa (2026-11-08)."
+    }
+  ],
+  "gates": {
+    "ci-3": {
+      "nome": "referências cruzadas, caminhos de handoff, contagens",
+      "ordem": 10,
+      "comandos": [
+        {
+          "cmd": "(cd tools && python -m lint_refs --root .. check)"
+        },
+        {
+          "cmd": "(cd tools && python -m lint_handoff --root .. check)"
+        },
+        {
+          "cmd": "(cd tools && python -m lint_contagens --root .. check)"
+        }
+      ]
+    },
+    "ci-3b": {
+      "nome": "nomes canónicos",
+      "ordem": 11,
+      "comandos": [
+        {
+          "cmd": "(cd tools && python -m dict_export --root .. --check)"
+        },
+        {
+          "cmd": "(cd tools && python -m canon_lint --root .. check)"
+        },
+        {
+          "cmd": "(cd tools && python -m canon_lint --root .. canario)"
+        }
+      ]
+    },
+    "ci-3c": {
+      "nome": "coerência do backlog",
+      "ordem": 12,
+      "comandos": [
+        {
+          "cmd": "(cd tools && python -m lint_backlog --root .. check)"
+        }
+      ]
+    },
+    "ci-waivers": {
+      "nome": "waivers (não é gate; precede o 11)",
+      "ordem": 13,
+      "comandos": [
+        {
+          "cmd": "python tools/ci_waivers.py --root ."
+        }
+      ]
+    },
+    "ci-2": {
+      "nome": "tipos, arquitectura e linters de serviço",
+      "ordem": 20,
+      "comandos": [
+        {
+          "cmd": "(cd tools && python -m lint_arch --root .. all && python -m lint_arch --root .. pr-title-canario && python -m lint_arch --root .. commit-range && python -m lint_arch --root .. commit-range-canario)"
+        },
+        {
+          "cmd": "(cd tools && python -m log_policy --root .. lint && python -m log_policy --root .. canario)"
+        },
+        {
+          "cmd": "(cd tools && python -m money_lint --root .. lint && python -m money_lint --root .. canario)"
+        },
+        {
+          "cmd": "(cd tools && python -m env_lint --root .. lint && python -m env_lint --root .. canario)"
+        },
+        {
+          "cmd": "(cd tools && python -m compose_prod --root .. lint && python -m compose_prod --root .. gerar --verificar && python -m compose_prod --root .. canario)"
+        },
+        {
+          "cmd": "(cd tools && python -m subprocessadores --root .. --check)"
+        },
+        {
+          "cmd": "MSYS_NO_PATHCONV=1 docker run --rm -v \"$(pwd -W):/w\" -w /w node:24.21.0-alpine sh -c \"corepack enable && pnpm install --frozen-lockfile --ignore-scripts && pnpm run build && pnpm -r run typecheck\"",
+          "docker": true
+        }
+      ]
+    },
+    "ci-7": {
+      "nome": "contratos de evento",
+      "ordem": 21,
+      "comandos": [
+        {
+          "cmd": ".venv/Scripts/python.exe -m contract_diff --root . check"
+        }
+      ],
+      "inclui": [
+        "ci-7-meta"
+      ]
+    },
+    "ci-7-meta": {
+      "nome": "webhooks da Meta e inventário de números",
+      "ordem": 32,
+      "comandos": [
+        {
+          "cmd": "MSYS_NO_PATHCONV=1 docker run --rm -v \"$(pwd -W):/w\" -w /w node:24.21.0-alpine sh -c \"corepack enable && pnpm install --frozen-lockfile --ignore-scripts && pnpm --filter @kamba/meta-sim exec node src/cli.ts varrer && pnpm --filter @kamba/meta-sim exec node src/cli.ts cobertura && pnpm --filter @kamba/meta-sim run test && pnpm --filter @kamba/gwy exec node --test tests/kam024.ida-e-volta.test.ts\"",
+          "docker": true
+        }
+      ]
+    },
+    "ci-9": {
+      "nome": "segredos (árvore e história)",
+      "ordem": 23,
+      "comandos": [
+        {
+          "cmd": "(cd tools && python -m scan_secrets --root .. tree)"
+        },
+        {
+          "cmd": "(cd tools && python -m scan_secrets --root .. history --base \"$(git merge-base publico/main HEAD)\" --head HEAD)"
+        },
+        {
+          "cmd": "mkdir -p ci/prova-canario && cp tools/scan_secrets/tests/fixtures/canario/segredos.txt tools/scan_secrets/tests/fixtures/canario/chave_privada.txt ci/prova-canario/ && (cd tools && python -m scan_secrets --root .. files ci/prova-canario/segredos.txt ci/prova-canario/chave_privada.txt 2>&1 | grep -c 'possivel segredo'); rm -rf ci/prova-canario"
+        }
+      ],
+      "nota": "O canário fora da sua área tem de dar 9 achados ou mais: é a prova de que o scanner morde."
+    },
+    "ci-11": {
+      "nome": "SBOM, licenças, cadeia de abastecimento",
+      "ordem": 24,
+      "comandos": [
+        {
+          "cmd": "(cd tools && ../.venv/Scripts/python.exe -m sbom --root .. check)"
+        },
+        {
+          "cmd": "(cd tools && python -m lint_arch --root .. all && python -m lint_arch --root .. pr-title-canario && python -m lint_arch --root .. commit-range && python -m lint_arch --root .. commit-range-canario)"
+        },
+        {
+          "cmd": "(cd tools && python -m supply_chain --root .. check && python -m supply_chain --root .. canario)"
+        }
+      ],
+      "inclui": [
+        "ci-waivers"
+      ]
+    },
+    "ci-1": {
+      "nome": "build a partir dos lockfiles",
+      "ordem": 30,
+      "comandos": [
+        {
+          "cmd": "python tools/pip_lock.py --check-offline services/agr/requirements/runtime.in tools/requirements/tools.in db/requirements/migrations.in"
+        },
+        {
+          "cmd": "MSYS_NO_PATHCONV=1 docker run --rm -v \"$(pwd -W):/w\" -w /w node:24.21.0-alpine sh -c \"corepack enable && pnpm install --frozen-lockfile --ignore-scripts && pnpm run build\"",
+          "docker": true
+        }
+      ]
+    },
+    "ci-4": {
+      "nome": "unit e cobertura",
+      "ordem": 31,
+      "comandos": [
+        {
+          "cmd": "for s in $(ls tools/*/tests/test_*.py | cut -d/ -f2 | sort -u); do echo \"== $s\"; .venv/Scripts/python.exe -m unittest discover -s \"tools/$s/tests\" -t tools || echo \"VERMELHO: $s\"; done"
+        },
+        {
+          "cmd": ".venv/Scripts/python.exe -m unittest discover -s libs/py-core/tests -t libs/py-core/tests"
+        },
+        {
+          "cmd": ".venv/Scripts/python.exe -m unittest discover -s services/agr/tests -t services/agr/tests"
+        },
+        {
+          "cmd": ".venv/Scripts/python.exe -m ordem_dos_ensaios canario"
+        },
+        {
+          "cmd": ".venv/Scripts/python.exe -m ordem_dos_ensaios --root . check --suite libs/py-core/tests --nome libs/py-core"
+        },
+        {
+          "cmd": ".venv/Scripts/python.exe -m ordem_dos_ensaios --root . check --suite services/agr/tests --nome services/agr"
+        },
+        {
+          "cmd": "MSYS_NO_PATHCONV=1 docker run --rm -v \"$(pwd -W):/w\" -w /w node:24.21.0-alpine sh -c \"corepack enable && pnpm install --frozen-lockfile --ignore-scripts && pnpm run build && pnpm -r run test\"",
+          "docker": true
+        }
+      ],
+      "nota": "A cobertura (coverage_gate.py contra ci/thresholds.yaml) mede-se no CI: o LCOV de Node sai do contentor e o gate corre com o Python do Windows. Confere o Ran N de cada suite, não só o OK."
+    },
+    "x11": {
+      "nome": "X-11, logs sem identificadores (parte do gate 6)",
+      "ordem": 40,
+      "comandos": [
+        {
+          "cmd": "mkdir -p ci/x11 && .venv/Scripts/python.exe -m log_policy fixtures --saida ci/x11/fixtures.json && .venv/Scripts/python.exe -m log_policy conduzir ci/x11/fixtures.json --saida ci/x11/py.log --contadores ci/x11/py.contadores.json --ponte ci/x11/py.ponte.log && node packages/core-ts/tests/x11_conduzir.ts ci/x11/fixtures.json ci/x11/ts.log ci/x11/ts.contadores.json && .venv/Scripts/python.exe -m log_policy iguais ci/x11/py.log ci/x11/ts.log && .venv/Scripts/python.exe -m log_policy iguais ci/x11/py.contadores.json ci/x11/ts.contadores.json && .venv/Scripts/python.exe -m log_policy x11 --fixtures ci/x11/fixtures.json --linhas-esperadas 1030 ci/x11/py.log ci/x11/ts.log && .venv/Scripts/python.exe -m log_policy x11 --fixtures ci/x11/fixtures.json ci/x11/py.ponte.log"
+        }
+      ]
+    },
+    "ci-6": {
+      "nome": "isolamento de tenant (RLS, X-03/04/05) e X-11",
+      "ordem": 41,
+      "comandos": [
+        {
+          "cmd": "(cd tools && python -m isolamento --root ..)"
+        },
+        {
+          "cmd": ".venv/Scripts/python.exe db/gate_bd.py --suite tests_isolamento",
+          "docker": true
+        },
+        {
+          "cmd": "(cd tools && python -m compose_prod --root .. egress-dez && python -m compose_prod --root .. inspeccao && python -m compose_prod --root .. inspeccao --canario)",
+          "docker": true
+        }
+      ],
+      "nota": "O X-11 é o primeiro passo do alvo: vê o x11. Lança-o em background.",
+      "inclui": [
+        "x11"
+      ]
+    },
+    "ci-8": {
+      "nome": "mutações aplicáveis, depois migrações: aplicar, reverter, voltar a aplicar",
+      "ordem": 42,
+      "comandos": [
+        {
+          "cmd": ".venv/Scripts/python.exe db/gate_bd.py --suite {suite}",
+          "docker": true,
+          "por_suite_do_alvo": "ci-8"
+        }
+      ],
+      "nota": "Com outras sessões a correr bases, o --suite tests não acaba em 900 s: mede os módulos tocados com gate_bd.com_contentor(correr=...) e diz no PR o que ficou ao CI. Lança-o em background.",
+      "inclui": [
+        "mutacoes-aplicaveis"
+      ]
+    },
+    "mermaid": {
+      "nome": "diagramas Mermaid (não é gate)",
+      "ordem": 50,
+      "comandos": [
+        {
+          "cmd": "python -c \"import sys; sys.path.insert(0, 'tools'); from mermaid_lint.extrair import main; sys.exit(main(['--root', '.']))\" > \"$TMP/blocos.txt\" && MSYS_NO_PATHCONV=1 docker run --rm -i -v \"$(pwd -W)/tools/mermaid_lint:/lint:ro\" node:24.21.0-trixie-slim sh -c 'cp -r /lint /tmp/m && cd /tmp/m && npm ci --silent --no-audit --no-fund --ignore-scripts >/dev/null 2>&1 && node /tmp/m/verificar.mjs' < \"$TMP/blocos.txt\"",
+          "docker": true
+        }
+      ]
+    },
+    "smoke": {
+      "nome": "pilha de dev e /healthz (não é gate)",
+      "ordem": 51,
+      "comandos": [
+        {
+          "cmd": "python tools/env_dev/gerar.py && docker compose -f infra/compose/docker-compose.dev.yml up --build --detach --wait && .venv/Scripts/python.exe tools/healthz_check.py --retries 8 --delay 1.5 gwy=3000 worker-canal=3025 com=3002 onboarding-web=3003 agr=8000",
+          "docker": true
+        }
+      ],
+      "nota": "Só se mexeste no arranque, nas portas, nas env vars ou na superfície HTTP."
+    },
+    "ruleset": {
+      "nome": "espelho do ruleset de main (à mão, precisa de rede)",
+      "ordem": 52,
+      "comandos": [
+        {
+          "cmd": "(cd tools && python -m ruleset_check --root .. check)"
+        }
+      ]
+    },
+    "mutacoes-aplicaveis": {
+      "nome": "mutações aplicáveis (primeiro passo do 8, segundos)",
+      "ordem": 14,
+      "comandos": [
+        {
+          "cmd": "python db/mutacoes.py --aplicaveis"
+        }
+      ],
+      "nota": "Corre sempre: um PR sem migração nenhuma pinta o 8 de vermelho se tocar numa linha que alguma mutação aponte (MUTACAO NAO APLICAVEL)."
+    }
+  },
+  "eixos": [
+    {
+      "tocaste": "specs/, docs/, prosa, contagens, referências",
+      "caminhos": [
+        "specs/*",
+        "docs/*",
+        "*.md"
+      ],
+      "gates": [
+        "ci-3"
+      ]
+    },
+    {
+      "tocaste": "um documento com tabela de controlo de versões, bloco de ticket, INDICE §4, tabela-resumo do §3",
+      "caminhos": [
+        "specs/*.md",
+        "docs/*.md",
+        "README.md"
+      ],
+      "gates": [
+        "ci-3c"
+      ]
+    },
+    {
+      "tocaste": "specs/02 §3, canon/*.yaml, nomes em migrações ou eventos",
+      "caminhos": [
+        "specs/02_Dicionario_de_Dados_Canonico.md",
+        "canon/*",
+        "db/migrations/*",
+        "packages/contracts/*",
+        "contratos/*",
+        "registry/*",
+        "docs/tecnica/*",
+        "ci/canon-allow.yaml"
+      ],
+      "gates": [
+        "ci-3b"
+      ]
+    },
+    {
+      "tocaste": "diagramas Mermaid",
+      "caminhos": [
+        "*.md"
+      ],
+      "linha": "^```mermaid",
+      "gates": [
+        "mermaid"
+      ],
+      "no_ficheiro": true
+    },
+    {
+      "tocaste": "packages/*, services/* (TypeScript)",
+      "caminhos": [
+        "packages/*",
+        "services/*.ts",
+        "services/*.tsx",
+        "services/*/package.json"
+      ],
+      "gates": [
+        "ci-1",
+        "ci-2",
+        "ci-4",
+        "smoke"
+      ]
+    },
+    {
+      "tocaste": "libs/py-core, tools/*, services/agr (Python)",
+      "caminhos": [
+        "libs/py-core/*",
+        "tools/*",
+        "services/agr/*"
+      ],
+      "gates": [
+        "ci-2",
+        "ci-4"
+      ]
+    },
+    {
+      "tocaste": "um serviço ou biblioteca que escreve linhas de log",
+      "caminhos": [
+        "services/*",
+        "libs/py-core/*",
+        "packages/core-ts/*"
+      ],
+      "gates": [
+        "ci-2",
+        "x11"
+      ]
+    },
+    {
+      "tocaste": "db/migrations, revisões, DDL, db/*.py",
+      "caminhos": [
+        "db/*"
+      ],
+      "gates": [
+        "ci-8"
+      ]
+    },
+    {
+      "tocaste": "tabelas com tenant_id, políticas RLS, funções SECURITY *",
+      "caminhos": [
+        "db/migrations/*"
+      ],
+      "linha": "tenant_id|ROW LEVEL SECURITY|SECURITY (DEFINER|INVOKER)|\\brls\\.|POLICY",
+      "gates": [
+        "ci-6"
+      ],
+      "removidas": true
+    },
+    {
+      "tocaste": "o auxiliar da RLS e a bateria de isolamento",
+      "caminhos": [
+        "db/rls.py",
+        "tools/isolamento/*"
+      ],
+      "gates": [
+        "ci-6"
+      ]
+    },
+    {
+      "tocaste": "contratos de evento, schemas, packages/contracts, registry",
+      "caminhos": [
+        "contratos/*",
+        "packages/contracts/*",
+        "registry/*",
+        "tools/contract_diff/*"
+      ],
+      "gates": [
+        "ci-7"
+      ]
+    },
+    {
+      "tocaste": "webhooks da Meta, tools/meta-sim",
+      "caminhos": [
+        "tools/meta-sim/*",
+        "services/gwy/*"
+      ],
+      "gates": [
+        "ci-7-meta"
+      ]
+    },
+    {
+      "tocaste": "lockfiles, dependências, imagens, licenças",
+      "caminhos": [
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "*package.json",
+        "*/requirements/*",
+        "*Dockerfile*",
+        "LICENSE*",
+        "*egress.yaml"
+      ],
+      "gates": [
+        "ci-1",
+        "ci-11"
+      ]
+    },
+    {
+      "tocaste": ".github/workflows, ci/*.yaml, Makefile",
+      "caminhos": [
+        ".github/*",
+        "ci/*.yaml",
+        "Makefile"
+      ],
+      "gates": [
+        "ci-waivers",
+        "ruleset"
+      ],
+      "nota": "E o gate que o alvo mudado serve."
+    },
+    {
+      "tocaste": "composição da pilha, infra/compose, portas, /healthz",
+      "caminhos": [
+        "infra/compose/*",
+        "*healthz*"
+      ],
+      "gates": [
+        "smoke",
+        "ci-2"
+      ]
+    },
+    {
+      "tocaste": "qualquer coisa, sempre",
+      "caminhos": [
+        "*"
+      ],
+      "gates": [
+        "ci-9",
+        "mutacoes-aplicaveis"
+      ]
+    }
+  ],
+  "transversais": [
+    {
+      "regra": "Uma secção de verificação nova sobe o piso do lint_bloco",
+      "caminhos": [
+        "specs/*.md"
+      ],
+      "linha": "^\\|.*\\bEstado\\b.*\\|",
+      "gates": [
+        "ci-4"
+      ],
+      "comandos": [
+        {
+          "cmd": "(cd tools && python -m lint_bloco --root .. check)"
+        },
+        {
+          "cmd": ".venv/Scripts/python.exe -m unittest discover -s tools/lint_bloco/tests -t tools"
+        }
+      ],
+      "nota": "O lint_bloco emparelha qualquer tabela com coluna Estado, de critérios ou de DoD. Se os emparelhados passam de 2N+1, sobe MINIMO_DE_BLOCOS_MEDIDOS e o literal par em tools/lint_bloco/mutacao.py.",
+      "licao": "2026-11-06: 82 emparelhados pediam piso 41 e o lint dizia 40; o vermelho saiu na suite do lint_bloco, não na do ticket."
+    },
+    {
+      "regra": "O 3b corre três comandos, não só o canon_lint",
+      "caminhos": [
+        "specs/02_Dicionario_de_Dados_Canonico.md",
+        "canon/*"
+      ],
+      "gates": [
+        "ci-3b"
+      ],
+      "comandos": [
+        {
+          "cmd": "(cd tools && python -m dict_export --root ..)"
+        }
+      ],
+      "nota": "Regenera o canon/dicionario.yaml e põe-no no commit; depois corre os três do 3b.",
+      "licao": "PR #118, 2026-11-04: canon_lint check conforme, e o 3b vermelho porque o dicionario.yaml dizia 1.56 e o cabeçalho 1.57."
+    },
+    {
+      "regra": "O 4 corre as suites de tools/, e não basta o CLI a zero",
+      "caminhos": [
+        "tools/*"
+      ],
+      "gates": [
+        "ci-4"
+      ],
+      "comandos": [
+        {
+          "cmd": ".venv/Scripts/python.exe -m unittest discover -s tools/{ferramenta}/tests -t tools"
+        }
+      ],
+      "nota": "Com -t tools e o PYTHONPATH da preparação; confere o Ran N.",
+      "licao": "KAM-054, PR #128, 2026-11-05: canon_lint check a 0 e o gate 4 vermelho num ensaio de mutação da suite dele."
+    },
+    {
+      "regra": "Um módulo novo de métricas põe o obs_lint",
+      "caminhos": [
+        "packages/*",
+        "libs/*",
+        "services/*"
+      ],
+      "gates": [
+        "ci-4"
+      ],
+      "comandos": [
+        {
+          "cmd": "(cd tools && python -m obs_lint --root .. lint && python -m obs_lint --root .. canario)"
+        },
+        {
+          "cmd": ".venv/Scripts/python.exe -m unittest discover -s tools/obs_lint/tests -t tools"
+        }
+      ],
+      "nota": "A tupla MODULOS do obs_lint é fechada, e a propagação vai a quatro superfícies de prosa (docs/observabilidade.md §1 e §2.1).",
+      "licao": "2026-11-06: um metricas.ts novo avermelhou test_o_inventario_dos_modulos_e_exactamente_este no gate 4.",
+      "linha": "# TYPE",
+      "excluir": [
+        "*/tests/*"
+      ]
+    },
+    {
+      "regra": "Uma tabela nova põe as listas fechadas do 8",
+      "caminhos": [
+        "db/migrations/*"
+      ],
+      "linha": "create_table|CREATE TABLE",
+      "gates": [
+        "ci-8"
+      ],
+      "comandos": [],
+      "nota": "Actualiza db/tests/base.py (TABELAS_<rev>, e os TABELAS_ATE derivam por subtracção), test_catalogo e test_inventario antes de correr. Depois corre as suites todas do ci-8, não só a tests: o sintoma aparece longe da causa.",
+      "licao": "KAM-045, 2026-11-05: correu duas suites, abriu o PR, e as outras deram 26 falhas e 34 erros de uma raiz só."
+    },
+    {
+      "regra": "Um pacote Node novo vai ao PACOTES_NODE e ao ci/thresholds.yaml",
+      "caminhos": [
+        "packages/*/package.json",
+        "services/*/package.json",
+        "tools/*/package.json"
+      ],
+      "estado": "A",
+      "gates": [
+        "ci-1",
+        "ci-4"
+      ],
+      "comandos": [
+        {
+          "cmd": "grep -n -A3 '^PACOTES_NODE' Makefile; grep -n '{pasta}' ci/thresholds.yaml"
+        }
+      ],
+      "nota": "O coverage_gate injecta a 0% o que nenhum relatório mediu: sem as duas entradas, o pacote afunda o estrato.",
+      "licao": "references/portoes-e-velocidade.md, «Os limiares só apertam»."
+    },
+    {
+      "regra": "O inventário de números do 7 varre a árvore toda",
+      "caminhos": [
+        "*"
+      ],
+      "linha": "\\+?244 ?9[0-9]{8}|\"\\+(?!999)[0-9]{9,15}\"",
+      "gates": [
+        "ci-7-meta"
+      ],
+      "comandos": [],
+      "nota": "O padrão é o PADROES_DE_TELEFONE_REAL de tools/meta-sim/src/numeros.ts, sem os fictícios +999 e fora das pastas que o varredor ignora; lê as linhas removidas também, porque um número a menos falha como um a mais. Cada literal com forma de número tem entrada no INVENTARIO de tools/meta-sim/src/inventario.ts, com contagem exacta por ficheiro, e o par fixado em tools/meta-sim/tests/inventario.test.ts (totalDeclarado e INVENTARIO.length) muda com ela. Um literal em prosa conta.",
+      "licao": "KAM-024 e 2026-11-06: o varredor lê spikes/ também, e cinco autores seguidos abriram PR com o par errado.",
+      "excluir": [
+        ".claude/*",
+        "*node_modules/*",
+        "*dist/*",
+        ".venv/*"
+      ],
+      "removidas": true
+    },
+    {
+      "regra": "O contract_diff fixa as subscrições do registry",
+      "caminhos": [
+        "registry/*"
+      ],
+      "gates": [
+        "ci-7",
+        "ci-4"
+      ],
+      "comandos": [
+        {
+          "cmd": ".venv/Scripts/python.exe -m unittest discover -s tools/contract_diff/tests -t tools"
+        },
+        {
+          "cmd": ".venv/Scripts/python.exe -m unittest discover -s tools/isolamento/tests -t tools"
+        }
+      ],
+      "nota": "Actualiza as duas contagens do contract_diff com a lista nomeada; um {tipo, versao} novo de vertical pede a superfície na tupla CONSUMIDORES de tools/isolamento/baterias/evt_consumidores.py.",
+      "licao": "KAM-194, 2026-11-13: o registry/idx.yaml passou de 8 a 13 subscrições e o vermelho saiu no gate 8, pelo test_mutacoes; KAM-284, 2026-12-03, o caso de isolamento."
+    },
+    {
+      "regra": "Uma rota nova pede bateria e condutor",
+      "caminhos": [
+        "services/*"
+      ],
+      "linha": "criarApp|\\.(get|post|put|patch|delete|options|all)\\(\\s*[\"'`]/",
+      "gates": [
+        "ci-6",
+        "ci-4"
+      ],
+      "comandos": [
+        {
+          "cmd": "(cd tools && python -m isolamento --root ..)"
+        }
+      ],
+      "nota": "Duas edições: o item em SONDAS_TS de tools/isolamento/baterias/x01_rotas.py e a entrada {item, modulo, fabrica, caminho} no condutor de Node. Caso real, não dispensa.",
+      "licao": "KAM-055, 2026-11-06: duas rotas sem caso avermelharam o gate 6, o 8 e três das cinco falhas do 4."
+    },
+    {
+      "regra": "Um destino de egress no AGR toca no canário do 11",
+      "caminhos": [
+        "services/*/egress.yaml"
+      ],
+      "gates": [
+        "ci-11"
+      ],
+      "comandos": [
+        {
+          "cmd": ".venv/Scripts/python.exe -m unittest discover -s tools/supply_chain/tests -t tools"
+        }
+      ],
+      "nota": "A mutação egress-para-qualquer-lado procura `destinos: []` no services/agr/egress.yaml: reaponta-a, nunca a tires.",
+      "licao": "KAM-250, PR #271, 2026-11-25: o gate 11 deu vermelho duas vezes no canário do supply_chain."
+    },
+    {
+      "regra": "Uma variável obrigatória nova no compose de produção toca no egress_dez",
+      "caminhos": [
+        "infra/compose/docker-compose.prod.yml",
+        "infra/compose/conjunto-reduzido.yaml"
+      ],
+      "linha": "\\$\\{[A-Za-z0-9_]+:\\?",
+      "gates": [
+        "ci-6",
+        "ci-4"
+      ],
+      "comandos": [
+        {
+          "cmd": "(cd tools && ../.venv/Scripts/python.exe -m unittest compose_prod.tests.test_lint.TestArvoreReal.test_cada_variavel_obrigatoria_tem_marcador)"
+        },
+        {
+          "cmd": "(cd tools && python -m supply_chain --root .. runtime)"
+        }
+      ],
+      "nota": "Cada ${X:?} novo pede marcador em tools/compose_prod/egress_dez.py::MARCADORES; um command que executa um .sh pelo nome pede o caminho absoluto.",
+      "licao": "KAM-178, KAM-187, KAM-247 e KAM-249 (2026-11-24): o compose_prod lint conforme e o gate 6 vermelho."
+    },
+    {
+      "regra": "Uma migração não fundida de cada vez",
+      "caminhos": [
+        "db/migrations/versions/*.py"
+      ],
+      "estado": "A",
+      "gates": [
+        "ci-8"
+      ],
+      "comandos": [
+        {
+          "cmd": "python .claude/skills/software-factory/scripts/fila.py"
+        }
+      ],
+      "nota": "A cadeia do alembic é sequencial: um segundo ramo com a revisão seguinte parte-a num buraco. Confirma que nenhum PR aberto tem outra revisão (gh pr list --json files).",
+      "licao": "2026-11-08: duas 0037 em dois PRs abertos (#158, #159) e uma 0038 sobre uma 0037 que a main não tinha."
+    }
+  ]
+}
