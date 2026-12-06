@@ -116,6 +116,8 @@ class TestGuiao(Guiao):
                 self.assertNotIn(valor, r.stdout + r.stderr, nome)
         self.assertIn("por preencher: ", r.stdout)
         self.assertEqual(segredo["CHATWOOT_FRONTEND_URL"], "https://exemplo.invalid")
+        # KAM-255: o AGR assina os URLs do STO com a origem da entrada, e sempre em `https`.
+        self.assertEqual(segredo["KAMBA_STORAGE_ENDPOINT_PUBLICO"], "https://exemplo.invalid")
         self.assertEqual(segredo["KAMBA_STORAGE_DESTINO_COUNTRY"], "XX")
 
     def test_a_segunda_corrida_guarda_o_que_la_esta(self):
@@ -431,7 +433,10 @@ class TestClassificacao(unittest.TestCase):
         tipos = {}
         for nome, (tipo, _) in CLASSIFICACAO.base.items():
             tipos.setdefault(tipo, set()).add(nome)
-        self.assertEqual(tipos["do_no"], {"CHATWOOT_FRONTEND_URL", "KAMBA_STORAGE_DESTINO_COUNTRY", "KAMBA_COMMIT_SHA"})
+        self.assertEqual(
+            tipos["do_no"],
+            {"CHATWOOT_FRONTEND_URL", "KAMBA_STORAGE_ENDPOINT_PUBLICO", "KAMBA_STORAGE_DESTINO_COUNTRY", "KAMBA_COMMIT_SHA"},
+        )
         self.assertIn("KAMBA_SECRET_" + "DB_MIGRATOR_PASSWORD", tipos["gerado"])
         configuracao = valores.Configuracao(RAIZ)
         self.assertEqual(set(CLASSIFICACAO.base) & set(configuracao.valores), set())

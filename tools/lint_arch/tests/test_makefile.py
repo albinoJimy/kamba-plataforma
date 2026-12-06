@@ -30,6 +30,17 @@ def _e_comentario(linha: str) -> bool:
     return linha.lstrip("\t").lstrip("@").startswith("#")
 
 
+def _e_linha_de_shell(linha: str) -> bool:
+    """Linha de receita, ou definicao de variavel que leva um pedaco de receita.
+
+    O comando de cada suite do `coverage-python` vive numa variavel (KAM-305) e
+    nao comeca por tabulacao; sem isto os lints de escape deixavam de o ler.
+    """
+    return linha.startswith("\t") or any(
+        re.match(rf"^{nome}\s*[:?]?=", linha) for nome in VARIAVEIS_DE_RECEITA
+    )
+
+
 class TestReceitas(unittest.TestCase):
     def setUp(self) -> None:
         self.linhas = MAKEFILE.read_text(encoding="utf-8").split("\n")
@@ -51,7 +62,7 @@ class TestReceitas(unittest.TestCase):
         correram**: o alvo falhava antes, no `command -v`, e ninguem deu por isso.
         """
         for numero, linha in enumerate(self.linhas, start=1):
-            if not linha.startswith("\t") or _e_comentario(linha):
+            if not _e_linha_de_shell(linha) or _e_comentario(linha):
                 continue
             if not linha.rstrip().endswith("\\"):
                 continue
@@ -70,7 +81,7 @@ class TestReceitas(unittest.TestCase):
         """
         padrao = re.compile(r"(?<!\$)\$\{[A-Za-z_][A-Za-z0-9_]*\}")
         for numero, linha in enumerate(self.linhas, start=1):
-            if not linha.startswith("\t") or _e_comentario(linha):
+            if not _e_linha_de_shell(linha) or _e_comentario(linha):
                 continue
             achado = padrao.search(linha)
             if achado:
@@ -114,7 +125,26 @@ def _receita(linhas: list[str], alvo: str) -> list[str]:
             if linha.startswith(TABULACAO) and not _e_comentario(linha):
                 saida.append(linha)
     assert saida, f"alvo `{alvo}` sem receita"
+    # O comando de uma suite de `tools/` vive numa variavel (KAM-305), porque o
+    # `xargs` o recebe inteiro; le-se expandido, senao os ensaios que procuram
+    # o `coverage run` e o `--source=` da receita deixavam de o ver.
+    for nome in VARIAVEIS_DE_RECEITA:
+        definicao = _variavel(linhas, nome)
+        saida = [linha.replace(f"$({nome})", definicao) for linha in saida]
     return saida
+
+
+#: Variaveis do Makefile que levam um pedaco de receita e se leem expandidas.
+VARIAVEIS_DE_RECEITA = ("COBRE_UMA_SUITE",)
+
+
+def _variavel(linhas: list[str], nome: str) -> str:
+    """O valor de uma variavel de uma linha so (`NOME = ...` ou `NOME := ...`)."""
+    for linha in linhas:
+        casa = re.match(rf"^{nome}\s*[:?]?=\s*(.*)$", linha)
+        if casa:
+            return casa.group(1)
+    raise AssertionError(f"variavel `{nome}` nao definida no Makefile")
 
 
 class TestGate4NaoEngoleTestesVermelhos(unittest.TestCase):
@@ -437,6 +467,135 @@ class TestCoberturaPythonMedeOAmbito(unittest.TestCase):
                 )
 
 
+class TestCoberturaPythonEmParalelo(unittest.TestCase):
+    """O paralelismo do KAM-305, e as tres coisas que ele podia partir calado.
+
+    As suites de `tools/` passaram de um `for` com `coverage run --append` a um
+    `xargs -P` com um `coverage run --parallel-mode` por suite. Cada peca que
+    se perca deixa o gate verde e errado: um `--append` ao lado do paralelo
+    pisa os dados; um `lcov` antes do `combine` escreve um relatorio sem as
+    suites; dados de uma corrida anterior entram no `combine`; e uma suite que
+    o `xargs` nunca lance, sem registo marcado de antemao, sai «verde».
+    """
+
+    def setUp(self) -> None:
+        self.texto = MAKEFILE.read_text(encoding="utf-8")
+        self.receita = SALTO.join(
+            _receita(self.texto.splitlines(), "coverage-python")
+        )
+
+    def test_o_grau_de_paralelismo_e_uma_variavel_com_os_nucleos_por_omissao(self) -> None:
+        self.assertRegex(
+            self.texto, r"(?m)^JOBS_COBERTURA \?= \$\(shell nproc\b"
+        )
+        self.assertIn(
+            '"$(JOBS_COBERTURA) $(filter-out $(SUITES_SOZINHAS),$(SUITES_DE_TOOLS))"',
+            self.receita,
+        )
+        self.assertIn('xargs -P "$$de_cada_vez"', self.receita)
+
+    def test_todas_as_suites_vao_ao_xargs(self) -> None:
+        """A entrada do `xargs` e a descoberta inteira, em dois lotes.
+
+        Os dois lotes sao o mesmo `SUITES_SOZINHAS` retirado de um lado e
+        filtrado do outro, pelo que a uniao e sempre `$(SUITES_DE_TOOLS)`; e o
+        lote das sozinhas corre uma de cada vez.
+        """
+        self.assertIn(
+            '"1 $(filter $(SUITES_SOZINHAS),$(SUITES_DE_TOOLS))"', self.receita
+        )
+        self.assertRegex(
+            self.receita, r"""printf '%s\\n' "\$\$@" \\\s*\|\s*xargs -P """
+        )
+        self.assertEqual(self.receita.count("for lote in "), 1)
+
+    def test_as_suites_sozinhas_existem_no_disco(self) -> None:
+        """Uma suite renomeada voltava ao lote paralelo calada, e o passo crescia."""
+        sozinhas = re.search(r"(?m)^SUITES_SOZINHAS := (.*)$", self.texto).group(1).split()
+        self.assertTrue(sozinhas)
+        descobertas = {
+            caminho.parent.parent.name
+            for caminho in (ROOT / "tools").glob("*/tests/test_*.py")
+        }
+        self.assertEqual(sorted(set(sozinhas) - descobertas), [])
+
+    def test_as_suites_medem_em_modo_paralelo_e_nunca_acrescentam(self) -> None:
+        corridas = [c for c in _comandos(self.receita.split(SALTO)) if "coverage run" in c]
+        das_tools = [c for c in corridas if re.search(r"\bcd tools\b", c)]
+        self.assertEqual(len(das_tools), 1, corridas)
+        self.assertIn("--parallel-mode", das_tools[0])
+        self.assertNotIn("--append", self.receita)
+
+    def test_o_combine_vem_depois_das_suites_e_antes_do_lcov(self) -> None:
+        corrida = self.receita.find("--parallel-mode")
+        combine = self.receita.find("coverage combine")
+        lcov = self.receita.find("coverage lcov")
+        self.assertGreater(corrida, 0, "sem `coverage run --parallel-mode`")
+        self.assertGreater(combine, corrida, "o `combine` vem depois das suites")
+        self.assertGreater(lcov, combine, "o `lcov` das tools vem depois do `combine`")
+
+    def test_os_dados_de_uma_corrida_anterior_apagam_se_antes(self) -> None:
+        apaga = self.receita.find("rm -f tools/.coverage tools/.coverage.*")
+        self.assertGreaterEqual(apaga, 0, "os `.coverage*` antigos entravam no combine")
+        self.assertLess(apaga, self.receita.find("coverage run"))
+
+    def test_o_registo_e_marcado_antes_de_lancar_e_lido_depois(self) -> None:
+        """Fail-closed: uma suite que o `xargs` nao lance fica vermelha."""
+        marca = self.receita.find('echo "nao correu')
+        lanca = self.receita.find("xargs -P")
+        veredicto = self.receita.find('if [ -e "$$registo" ]')
+        self.assertGreaterEqual(marca, 0, "sem registo marcado antes de lancar")
+        self.assertLess(marca, lanca)
+        self.assertGreater(veredicto, lanca, "o veredicto le-se depois do `xargs`")
+        # So quem passa apaga o seu registo.
+        self.assertRegex(self.receita, r"-t \. >\"\$\$2/python-\$\$1\.log\" 2>&1 && rm -f ")
+
+    def test_cada_invocacao_corre_a_suite_que_o_xargs_lhe_da(self) -> None:
+        """O `{}` do `xargs` e o `$1`, e o `$1` e a pasta do `discover`.
+
+        Um `-s` fixo corria a mesma suite em cada invocacao e apagava o registo
+        de outra: as vermelhas nunca corriam e o alvo dava verde.
+        """
+        definicao = _variavel(self.texto.splitlines(), "COBRE_UMA_SUITE")
+        self.assertIn('-m unittest discover -s "$$1/tests" -t .', definicao)
+        self.assertTrue(
+            definicao.endswith('"$(ROOT)/$(VENV_PYTHON)" {} "$(ROOT)/ci/coverage"'),
+            "os argumentos do `bash -c` sao $0 = python, $1 = suite, $2 = registos",
+        )
+
+    def test_a_marca_o_apagamento_e_o_veredicto_sao_o_mesmo_ficheiro(self) -> None:
+        """Tres sitios escrevem o caminho do registo, e tem de ser um so.
+
+        Marca noutro ficheiro, ou veredicto a ler outro, deixa o fail-closed
+        so a cargo do codigo do `xargs`; os dois juntos dao verde a uma
+        suite vermelha.
+        """
+        definicao = _variavel(self.texto.splitlines(), "COBRE_UMA_SUITE")
+        # $2 e "$(ROOT)/ci/coverage" e $1 e a suite: o mesmo que $$suite abaixo.
+        self.assertIn('>"$$2/python-$$1.log" 2>&1 && rm -f "$$2/python-$$1.log"', definicao)
+        self.assertIn(
+            'echo "nao correu: o xargs nao a lancou" >"$(ROOT)/ci/coverage/python-$$suite.log"',
+            self.receita,
+        )
+        self.assertIn('registo="$(ROOT)/ci/coverage/python-$$suite.log"', self.receita)
+        self.assertIn('falhou=" (xargs)"', self.receita)
+        self.assertIn("exit $$r'", definicao, "o `bash -c` sai com o codigo da suite")
+
+    def test_a_variavel_nao_tem_dolar_por_escapar(self) -> None:
+        """Na definicao, todo o `$` da shell vai dobrado; o resto e `$(...)` do make.
+
+        `${SECONDS}` ou `$r` sem dobrar sao expandidos pelo make e chegam
+        vazios — `exit $r` passava a `exit`, que sai com 0.
+        """
+        definicao = _variavel(self.texto.splitlines(), "COBRE_UMA_SUITE")
+        solto = re.search(r"\$(?!\()", definicao.replace("$$", ""))
+        self.assertIsNone(solto, f"`$` por escapar em COBRE_UMA_SUITE: {definicao!r}")
+
+    def test_o_codigo_do_xargs_nao_se_perde(self) -> None:
+        self.assertIn("|| estado=$$?", self.receita)
+        self.assertIn('"$$estado" != "0"', self.receita)
+
+
 class TestSuitesDeTools(unittest.TestCase):
     """As suites de `tools/` descobrem-se pelo disco (KAM-142) — e isso tem um custo.
 
@@ -520,7 +679,18 @@ class TestSuitesDeTools(unittest.TestCase):
                     )
 
     def test_os_dois_alvos_iteram_a_descoberta_e_exigem_na(self) -> None:
-        self.assertEqual(self.texto.count("for suite in $(SUITES_DE_TOOLS); do"), 2)
+        # Tres lacos: um no `test-py`, e dois no `coverage-python` desde o
+        # KAM-305 — o que marca o registo de cada suite antes de lancar, e o
+        # que le o veredicto depois. O lancamento em si e o `xargs`, preso em
+        # `TestCoberturaPythonEmParalelo`.
+        self.assertEqual(self.texto.count("for suite in $(SUITES_DE_TOOLS); do"), 3)
+        linhas = self.texto.splitlines()
+        for alvo, lacos in (("test-py", 1), ("coverage-python", 2)):
+            with self.subTest(alvo=alvo):
+                receita = SALTO.join(_receita(linhas, alvo))
+                self.assertEqual(
+                    receita.count("for suite in $(SUITES_DE_TOOLS); do"), lacos
+                )
         self.assertNotRegex(self.texto, r"for suite in [a-z_]+ [a-z_]+")
         for alvo in ("test-py", "coverage-python"):
             with self.subTest(alvo=alvo):

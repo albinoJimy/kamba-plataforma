@@ -174,7 +174,11 @@ class Classificacao:
 
     def _classificar(self, nome: str, exigida: bool) -> None:
         c = self.configuracao
-        if nome in c.valores or not exigida and nome not in c.terceiros and nome not in c.cifrados:
+        # Um valor do no vai ao Secret mesmo que o compose o tenha por opcional: o
+        # `KAMBA_STORAGE_ENDPOINT_PUBLICO` (KAM-255) e `:-` no compose, e sem ele o painel fecha.
+        if nome in c.valores or (
+            not exigida and nome not in c.terceiros and nome not in c.cifrados and nome not in c.do_no
+        ):
             return
         composto = compostos(nome)
         if composto is not None:

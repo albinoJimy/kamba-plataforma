@@ -23,6 +23,7 @@ from kamba_core.catalogo.extraccao import Campo
 from kamba_core.catalogo.pipeline import (
     ConfirmacaoDoDono,
     ErroDaVisao,
+    OfertaNoRegisto,
     RespostaDaVisao,
     ServicoDeIngestao,
 )
@@ -273,6 +274,12 @@ class RegistoFake:
     tectos: list[float | None] = field(default_factory=list)
     demora_s: float = 0.0
     relogio: RelogioFake | None = None
+    #: KAM-303: as ofertas por `(tenant, sku)`, as leituras, e as falhas a pedido.
+    ofertas: dict[tuple[str, str], OfertaNoRegisto] = field(default_factory=dict)
+    leituras: list[tuple[str, str]] = field(default_factory=list)
+    despublicar_nome_novo: bool = False
+    falhar_oferta: bool = False
+    falhar_rascunho: bool = False
 
     def rascunho(
         self, tenant_id: str, sku: str, campos: Mapping[str, Campo], *, tecto_s: float | None = None
@@ -280,6 +287,25 @@ class RegistoFake:
         self.tectos.append(tecto_s)
         _esperar(self.relogio, self.demora_s, tecto_s)
         self.rascunhos.append((tenant_id, sku, dict(campos)))
+        # KAM-303: a oferta como o COM a guarda. Um nome novo num publicado fica
+        # publicado, salvo com `despublicar_nome_novo` (o *trigger* da `0080`
+        # sem decisao que o permita).
+        if self.falhar_rascunho:
+            raise RuntimeError("registo em baixo")
+        def _v(nome: str) -> str | None:
+            c = campos.get(nome)
+            return c.valor if c is not None and isinstance(c.valor, str) else None
+        anterior = self.ofertas.get((tenant_id, sku))
+        estado = "rascunho" if anterior is None else anterior.estado
+        if anterior is not None and anterior.estado == "publicado" and anterior.nome != _v("nome"):
+            estado = "rascunho" if self.despublicar_nome_novo else "publicado"
+        self.ofertas[(tenant_id, sku)] = OfertaNoRegisto(
+            nome=_v("nome") or "",
+            estado=estado,
+            preco_tipo=_v("preco_tipo") or "",
+            preco_minor=_v("preco") if _v("preco_tipo") != "sob_consulta" else None,
+            stock_modo=_v("stock_modo"),
+        )
 
     def publicar(
         self,
@@ -294,6 +320,17 @@ class RegistoFake:
         _esperar(self.relogio, self.demora_s, tecto_s)
         self.publicados.append((tenant_id, sku, confirmacao))
         self.stocks[sku] = stock
+        anterior = self.ofertas.get((tenant_id, sku))
+        if anterior is not None:
+            self.ofertas[(tenant_id, sku)] = OfertaNoRegisto(
+                anterior.nome, "publicado", anterior.preco_tipo, anterior.preco_minor, anterior.stock_modo
+            )
+
+    def oferta(self, tenant_id: str, sku: str, *, tecto_s: float | None = None) -> OfertaNoRegisto | None:
+        self.leituras.append((tenant_id, sku))
+        if self.falhar_oferta:
+            raise RuntimeError("registo em baixo")
+        return self.ofertas.get((tenant_id, sku))
 
 
 LEXICO = (

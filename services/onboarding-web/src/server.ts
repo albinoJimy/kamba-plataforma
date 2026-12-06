@@ -198,15 +198,20 @@ const SEGREDO_DO_AGR = "agr_painel_token";
 const VARIAVEL_DOS_PROXIES = "ONBOARDING_PROXIES_DE_CONFIANCA";
 
 /**
- * As duas chaves do STO, para a foto do dono pelo painel (KAM-243). Pela forma
- * da decisão do fundador de 2026-11-21 para o `worker-canal-entrada` e o AGR
- * (P4, opção A): o processo recebe só os segredos de que precisa, e em
- * `staging` e `prod` **não arranca** sem eles nem sem a configuração do STO
- * (`KAMBA_STORAGE_*`). Em `dev`, sem eles, a foto fica desligada (503) e o
- * arranque di-lo numa linha. Quem as tem lê e escreve os objectos de todos os
- * tenants: o isolamento é o prefixo do tenant na porta (`ArmazenamentoPorTenant`).
+ * As duas chaves **do painel** no STO, para a foto do dono (KAM-243, KAM-252).
+ * Em `staging` e `prod` o processo **não arranca** sem elas nem sem a
+ * configuração do STO (`KAMBA_STORAGE_*`); em `dev`, sem elas, a foto fica
+ * desligada (503) e o arranque di-lo numa linha.
+ *
+ * **Não são o par do `StorageProvider`** (decisão do fundador de 2026-12-05,
+ * opção A). O servidor só deixa esta identidade fazer `s3:PutObject` numa
+ * chave com a forma `t/{tenant}/media_imagem/{aaaa}/{mm}/{uuid}` (os segmentos
+ * e os comprimentos dela): ler, listar e apagar, em qualquer tenant e em
+ * qualquer classe, recusa-o o servidor, e não só a porta
+ * (`docs/evidencia/KAM-252.md`). O resto que o fundador aceitou está no registo
+ * interno (L-45), com o credor KAM-304.
  */
-const SEGREDOS_DO_STO = ["storage_access_key_id", "storage_secret_access_key"] as const;
+const SEGREDOS_DO_STO = ["storage_painel_access_key_id", "storage_painel_secret_access_key"] as const;
 
 /**
  * As quatro variáveis do passo guiado do ES (KAM-093). **Nenhuma é segredo**: o
@@ -381,8 +386,8 @@ async function montarArmazenamento(): Promise<StorageProvider | undefined> {
     // Os nomes em literal, e não pelo `SEGREDOS_DO_STO`: o inventário (gate 9)
     // lê os pedidos de segredo pelo nome escrito.
     const presentes = await Promise.all(
-      [secrets.getRing("storage_access_key_id"), secrets.getRing("storage_secret_access_key")].map((leitura) =>
-        leitura.then(() => true, () => false),
+      [secrets.getRing("storage_painel_access_key_id"), secrets.getRing("storage_painel_secret_access_key")].map(
+        (leitura) => leitura.then(() => true, () => false),
       ),
     );
     if (presentes.includes(false)) {
@@ -390,7 +395,16 @@ async function montarArmazenamento(): Promise<StorageProvider | undefined> {
       return undefined;
     }
   }
-  return criarStorageS3({ config, secrets });
+  // O par do painel, e nunca o do `StorageProvider` (KAM-252). Lido em cada
+  // pedido, pela razão do `criarStorageS3`.
+  return criarStorageS3({
+    config,
+    secrets,
+    credenciais: async () => ({
+      accessKeyId: await secrets.get("storage_painel_access_key_id"),
+      secretAccessKey: await secrets.get("storage_painel_secret_access_key"),
+    }),
+  });
 }
 
 const armazenamento = await montarArmazenamento();

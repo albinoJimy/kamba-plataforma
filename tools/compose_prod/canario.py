@@ -311,15 +311,44 @@ def _casos_da_fila() -> tuple[Caso, ...]:
             "em *staging*, o *master*, o *volume* e o *filer* voltam a todas as interfaces",
             lambda c: c.trocar(lint.STAGING, r'^      - "-ip\.bind=127\.0\.0\.1"\n', ""),
         ),
+        Caso(
+            "armazenamento-sem-ficheiro-das-identidades",
+            frozenset({"armazenamento-sem-painel"}),
+            "o `seaweedfs` de producao perde o `-s3.config`: so arranca com a identidade do ambiente",
+            lambda c: c.trocar(lint.PROD, r'^      - "-s3\.config=/tmp/s3/identidades\.json"\n', ""),
+        ),
+        Caso(
+            "painel-volta-ao-par-de-administracao",
+            frozenset({"painel-com-par-de-administracao"}),
+            "em *staging*, o `onboarding-web` volta a receber o par do `StorageProvider`",
+            lambda c: c.trocar_no_servico(
+                lint.STAGING, "onboarding-web",
+                r"^      KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID: .*$",
+                "      KAMBA_SECRET_STORAGE_ACCESS_KEY_ID: ${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?o cofre}",
+            ),
+        ),
+        Caso(
+            "painel-com-o-valor-de-administracao",
+            frozenset({"painel-com-par-de-administracao"}),
+            "em producao, o `onboarding-web` guarda o nome do par do painel, mas com o "
+            "valor do par do `StorageProvider`",
+            lambda c: c.trocar_no_servico(
+                lint.PROD, "onboarding-web",
+                r"^      KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID: .*$",
+                "      KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID: ${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?o cofre}",
+            ),
+        ),
         # KAM-257: um caso por forma de perder o mTLS da 18333.
         Caso(
             "armazenamento-grpc-entrada-antiga",
             frozenset({"armazenamento-grpc-sem-mtls"}),
-            "o `seaweedfs` de producao volta a entrada do KAM-249, sem o arranque do mTLS",
+            "o `seaweedfs` de producao volta a entrada do KAM-249, sem o arranque do mTLS "
+            "(com o passo das identidades do KAM-252, para que so o mTLS falte)",
             lambda c: c.trocar_no_servico(
                 lint.PROD, "seaweedfs",
                 r"^    entrypoint:\n(?:      .*\n|        .*\n)+",
-                '    entrypoint: ["/bin/sh", "/run/kamba/lancador.sh", "/entrypoint.sh"]\n',
+                '    entrypoint: ["/bin/sh", "/run/kamba/lancador.sh", '
+                '"/bin/sh", "/opt/kamba/identidades.sh", "/entrypoint.sh"]\n',
             ),
         ),
         Caso(
@@ -699,6 +728,31 @@ CASOS: tuple[Caso, ...] = (
             lint.PROD,
             r"^    networks:\n      - data\n    mem_limit: 5120m$",
             "    networks:\n      - data\n      - app\n    mem_limit: 5120m",
+        ),
+    ),
+    # KAM-255: a `sto` e so da borda e do armazenamento.
+    Caso(
+        "servico-na-sto",
+        frozenset({"servico-na-sto"}),
+        "o LiteLLM ganha a `sto`, a rede por onde a borda le o armazenamento",
+        lambda c: c.trocar(
+            lint.PROD,
+            r"^    networks:\n      - app\n      - data\n    mem_limit: 2048m\n"
+            r"    memswap_limit: 2048m\n    cpus: 1\.5\n    healthcheck:\n"
+            r"      # O `/health/liveliness` nao exige",
+            "    networks:\n      - app\n      - data\n      - sto\n    mem_limit: 2048m\n"
+            "    memswap_limit: 2048m\n    cpus: 1.5\n    healthcheck:\n"
+            "      # O `/health/liveliness` nao exige",
+        ),
+    ),
+    Caso(
+        "armazenamento-fora-de-data-e-sto",
+        frozenset({"dados-fora-de-data"}),
+        "o armazenamento ganha `app`, alem de `data` e da `sto`",
+        lambda c: c.trocar(
+            lint.PROD,
+            r"^    networks:\n      - data\n      - sto\n    mem_limit: 1024m$",
+            "    networks:\n      - data\n      - sto\n      - app\n    mem_limit: 1024m",
         ),
     ),
     # --------------------------------------------------- criterio 3: egress
@@ -1108,7 +1162,9 @@ MINIMO_POR_REGRA: dict[str, frozenset[str]] = {
     "r_redes_declaradas": frozenset(
         {"rede-em-falta", "rede-com-rota", "rede-sem-rota", "rede-nao-declarada"}
     ),
-    "r_redes_por_servico": frozenset({"servico-em-edge", "dados-fora-de-data"}),
+    "r_redes_por_servico": frozenset(
+        {"servico-em-edge", "dados-fora-de-data", "servico-na-sto"}
+    ),
     "r_saida_pelo_proxy": frozenset(
         {"saida-sem-proxy", "allowlist-em-falta", "allowlist-sem-dono", "no-proxy-aberto"}
     ),
@@ -1151,7 +1207,8 @@ MINIMO_POR_REGRA: dict[str, frozenset[str]] = {
         {"fila-sem-credencial", "fila-senha-em-argumento", "cliente-da-fila-sem-credencial"}
     ),
     "r_armazenamento_com_credencial": frozenset(
-        {"armazenamento-anonimo", "armazenamento-exposto"}
+        {"armazenamento-anonimo", "armazenamento-exposto", "armazenamento-sem-painel",
+         "painel-com-par-de-administracao"}
     ),
     "r_grpc_do_armazenamento_com_mtls": frozenset(
         {"armazenamento-grpc-sem-mtls", "armazenamento-grpc-sem-certificado"}

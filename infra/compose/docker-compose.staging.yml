@@ -126,9 +126,11 @@ services:
       - NET_BIND_SERVICE
     ports:
       - "443:8443"
+    # KAM-255: a `sto`, so para ler um objecto por URL assinado, como em `prod`.
     networks:
       - edge
       - app
+      - sto
     mem_limit: 512m
     cpus: 0.5
     healthcheck:
@@ -983,15 +985,16 @@ services:
       # KAM-243 (pela forma da decisao do fundador de 2026-11-21, P4 opcao A): o
       # STO da foto do dono pelo painel. O `server.ts` guarda-a pelo MED na
       # classe `media_imagem` do tenant da sessao, e fora de `dev` nao arranca
-      # sem a configuracao e as duas chaves.
-      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento}
+      # sem a configuracao e as duas chaves. KAM-252: as do painel (a razao esta
+      # no compose de producao).
+      KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento }
       KAMBA_STORAGE_BUCKET: ${KAMBA_STORAGE_BUCKET:?o deploy nomeia o bucket}
       KAMBA_STORAGE_REGION: ${KAMBA_STORAGE_REGION:?o deploy nomeia a regiao}
       KAMBA_STORAGE_DESTINO_COUNTRY: ${KAMBA_STORAGE_DESTINO_COUNTRY:?o deploy diz o pais do armazenamento (ADR-008)}
       KAMBA_STORAGE_DESTINO_PROVIDER: ${KAMBA_STORAGE_DESTINO_PROVIDER:?o deploy diz o fornecedor do armazenamento}
       KAMBA_STORAGE_DESTINO_APD_REF: ${KAMBA_STORAGE_DESTINO_APD_REF:-}
-      KAMBA_SECRET_STORAGE_ACCESS_KEY_ID: ${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?o cofre entrega a chave de acesso do armazenamento}
-      KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY: ${KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY:?o cofre entrega o segredo do armazenamento}
+      KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID: ${KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID:?o cofre entrega a chave de acesso do painel no armazenamento}
+      KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY: ${KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY:?o cofre entrega o segredo do painel no armazenamento}
       # KAM-217: a troca de telefone do dono, como `kamba_identity`. **Opcional**:
       # o processo so a monta com o painel (`ONBOARDING_COM_INTERNO_URL`) e com
       # esta cadeia, e sem ela as duas rotas da troca respondem 503. O compose
@@ -1424,7 +1427,7 @@ services:
     # compose de producao. A `entrypoint` e a de producao sem o lancador: aqui
     # o certificado chega pelo `environment`. O manifesto do k3s usa a de
     # producao, com o lancador, e o `tools/k3s_staging` recusa as duas
-    # diferentes.
+    # diferentes. KAM-252: depois do mTLS, o passo das identidades do S3.
     entrypoint:
       - /bin/sh
       - -c
@@ -1440,6 +1443,8 @@ services:
         for c in MASTER VOLUME FILER S3 CLIENT; do export "WEED_GRPC_$${c}_CERT=/tmp/grpc/tls.pem" "WEED_GRPC_$${c}_KEY=/tmp/grpc/tls.pem"; done
         exec "$$@"
       - seaweedfs-grpc
+      - /bin/sh
+      - /opt/kamba/identidades.sh
       - /entrypoint.sh
     command:
       - "server"
@@ -1452,14 +1457,22 @@ services:
       - "-s3.ip.bind=0.0.0.0"
       - "-s3.port.iceberg=0"
       - "-s3.port.lance=0"
+      - "-s3.config=/tmp/s3/identidades.json"
     environment:
       AWS_ACCESS_KEY_ID: ${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?o cofre entrega a chave de acesso do armazenamento}
       AWS_SECRET_ACCESS_KEY: ${KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY:?o cofre entrega o segredo do armazenamento}
+      # KAM-252: o par do painel e o bucket da politica dele.
+      KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID: ${KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID:?o cofre entrega a chave de acesso do painel no armazenamento}
+      KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY: ${KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY:?o cofre entrega o segredo do painel no armazenamento}
+      KAMBA_STORAGE_BUCKET: ${KAMBA_STORAGE_BUCKET:?o deploy nomeia o bucket}
       KAMBA_SECRET_STORAGE_GRPC_TLS: ${KAMBA_SECRET_STORAGE_GRPC_TLS:?o cofre entrega o certificado do gRPC do armazenamento}
     volumes:
       - seaweedfs-data:/data
+      - ./seaweedfs/identidades.sh:/opt/kamba/identidades.sh:ro
+    # KAM-255: e a `sto`, como em `prod`.
     networks:
       - data
+      - sto
     mem_limit: 1024m
     cpus: 1.0
     healthcheck:
@@ -1660,6 +1673,10 @@ networks:
     driver: bridge
     internal: true
   ops:
+    driver: bridge
+    internal: true
+  # KAM-255: so o `proxy-tls` e o `seaweedfs`, como em `prod`.
+  sto:
     driver: bridge
     internal: true
 
