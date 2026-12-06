@@ -5,6 +5,17 @@
 # entrega a um host e o modulo de fornecedor, que e o unico que sabe como.
 
 locals {
+  # KAM-263: as accoes da sessao, uma a uma, para o `sudoers`. O perfil de
+  # revisao nao existe em `prod`, e com ele a entrada num contentor.
+  programa_breakglass   = "/usr/local/sbin/kamba-breakglass"
+  servicos_de_contentor = var.ambiente == "staging" ? var.servicos_de_contentor : []
+  comandos_de_accao = concat(
+    ["${local.programa_breakglass} estado"],
+    [for s in var.servicos_de_operacao : "${local.programa_breakglass} logs ${s}"],
+    [for s in var.servicos_de_operacao : "${local.programa_breakglass} reiniciar ${s}"],
+    [for s in local.servicos_de_contentor : "${local.programa_breakglass} contentor ${s}"],
+  )
+
   cloud_init = templatefile("${path.module}/cloud-init.yaml.tftpl", {
     ambiente                        = var.ambiente
     utilizador                      = var.utilizador
@@ -19,5 +30,10 @@ locals {
     programa_breakglass_b64          = filebase64("${path.module}/kamba_breakglass.py")
     contentor_da_base                = coalesce(var.contentor_da_base, "kamba-${var.ambiente}-postgres-1")
     base_da_plataforma               = var.base_da_plataforma
+    # KAM-263: as accoes por perfil de chave.
+    projecto_do_compose   = "kamba-${var.ambiente}"
+    servicos_de_operacao  = var.servicos_de_operacao
+    servicos_de_contentor = local.servicos_de_contentor
+    comandos_de_accao     = local.comandos_de_accao
   })
 }

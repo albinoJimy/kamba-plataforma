@@ -693,13 +693,15 @@ fontes_adicionais:
       gate e os que db/tests_entrada/node.py lanca, com IMAGEM_NODE). Nao nomeia
       imagem nem cria contentor.
   # KAM-259: o portao do acesso de excepcao, no host, escreve a linha no
-  # `audit_log` pelo `psql` do contentor da base que ja corre.
+  # `audit_log` pelo `psql` do contentor da base que ja corre. KAM-263: e corre
+  # as accoes da sessao sobre os contentores do compose que ja correm.
   - ficheiro: infra/modules/host-base/kamba_breakglass.py
     sem_imagem: >-
       So docker exec sobre o contentor do PostgreSQL que o compose do ambiente
       ja levantou (o nome vem de /etc/kamba/breakglass.env, escrito pelo
-      cloud-init). Nao nomeia imagem nem cria contentor; a imagem e o digest
-      sao os do compose.
+      cloud-init), e docker ps, logs, restart, inspect e exec sobre os
+      contentores do projecto do compose, achados pelas etiquetas. Nao nomeia
+      imagem nem cria contentor; a imagem e o digest sao os do compose.
   # KAM-271: o ensaio da instalacao do k3s levanta tres nos descartaveis e o
   # servidor ACME local. A imagem dos nos e esta constante; a do servidor ACME
   # le-se de `infra/k3s/instalacao/ensaio/imagens-do-ensaio.yaml`, onde o

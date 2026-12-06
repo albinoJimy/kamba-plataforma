@@ -259,11 +259,14 @@ class TestDowngradeDoContacto(unittest.TestCase):
         alembic_ok("downgrade", abaixo)
         try:
             definicao = self._definicao()
-            # Descer a `0082` desce primeiro a `0086` (KAM-233) e a `0093`
-            # (KAM-259), que tiram as suas.
+            # Descer a `0082` desce primeiro a `0086` (KAM-233), a `0093`
+            # (KAM-259) e a `0099` (KAM-263), que tiram as suas.
             esperadas = [
                 a for a in ACCOES
-                if a not in {"order.contact_view", "privacy.telefones_exportados", "breakglass.close"}
+                if a not in {
+                    "order.contact_view", "privacy.telefones_exportados", "breakglass.close",
+                    "breakglass.action",
+                }
             ]
             for accao in esperadas:
                 self.assertIn(f"'{accao}'", definicao)

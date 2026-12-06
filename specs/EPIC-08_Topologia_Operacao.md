@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.66 |
+| Versão | 1.67 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -78,6 +78,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | KAM-293 | O *compose* de `prod` dá ao `gwy` e ao `agr` o que o arranque exige, e o Chatwoot arranca | fix | M | P0 | KAM-076, KAM-260 |
 | KAM-294 | A pilha de `staging` aplicada no primeiro nó pelo comando versionado, e a saúde medida | feature | S | P1 | KAM-271, KAM-272 |
 | KAM-296 | O token do canal da loja de `staging` instalado no nó, para a loja responder | feature | M | P1 | KAM-276, KAM-294 |
+| KAM-308 | O fecho da sessão de *break-glass* tem ligações à base reservadas e um registo local dos serviços por reiniciar | feature | S | P1 | KAM-263 |
 | KAM-309 | Os `CronJob` de `staging` esperam pelas regras de rede do Pod antes de abrir a base | fix | S | P1 | KAM-280, KAM-294 |
 
 ---
@@ -2891,7 +2892,7 @@ Testes: nenhum de código.
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-259, KAM-262 |
-| Bloqueia | KAM-074 |
+| Bloqueia | KAM-074, KAM-308 |
 | Responsável sugerido | Plataforma/SRE (com Responsável de Segurança) |
 | Documentos de referência | o bloco do KAM-262 («Opções para o fundador» e «Decisões do fundador»), `../infra/modules/host-base/kamba_breakglass.py`, `../infra/modules/host-base/cloud-init.yaml.tftpl`, `../infra/ENVIRONMENTS.md` (§2.0), `../db/migrations/versions/0093_breakglass_auditado.py`, `../docs/seguranca/revisao_independente/escopo.md` (§2, área 15; §4, acesso A5) |
 
@@ -2912,7 +2913,7 @@ as acções do perfil, cada uma registada no `audit_log` antes de correr.
 
 ### Critérios de Aceitação
 
-- [ ] **O perfil.** Cada chave da lista de *break-glass* de um ambiente declara o seu perfil,
+- [x] **O perfil.** Cada chave da lista de *break-glass* de um ambiente declara o seu perfil,
   de um conjunto fechado:
   - o de **revisão**, só com a entrada num contentor, e só na lista de `staging`;
   - o de **operação**, com a leitura (o estado dos serviços e os logs de um serviço) e com o
@@ -2921,36 +2922,36 @@ as acções do perfil, cada uma registada no `audit_log` antes de correr.
   Uma chave de revisão na lista de `prod` é recusada: o OpenTofu não a renderiza, e o portão não
   lhe abre sessão. Uma chave sem perfil válido também não abre sessão (falha fechada; *proposta*,
   a confirmar com o Responsável de Segurança).
-- [ ] **O comando.** As acções correm por um comando fixo que o portão controla, sem argumentos
+- [x] **O comando.** As acções correm por um comando fixo que o portão controla, sem argumentos
   livres, sobre os serviços de uma lista fechada. A lista fecha-se com o Responsável de
   Segurança, e a da entrada num contentor não inclui a base. A conta continua fora do grupo
   `docker` e sem `sudo` livre.
-- [ ] **O registo.** Cada acção, incluindo a entrada num contentor, escreve uma linha no
+- [x] **O registo.** Cada acção, incluindo a entrada num contentor, escreve uma linha no
   `audit_log` antes de correr. Se a escrita falhar, a acção não corre (falha fechada).
   - O actor de cada linha é o da sessão aberta, e não vem do pedido da acção.
   - A acção e o serviço vão no resumo, com o identificador da sessão, e o bloco diz onde fica o
     original que confere o resumo.
-- [ ] **O esquema.** A acção nova entra numa migração própria, na vaga seguinte à última revisão
+- [x] **O esquema.** A acção nova entra numa migração própria, na vaga seguinte à última revisão
   da `main` (hoje a `0093`), com a emenda ao dicionário. Entra no domínio de `audit_log.action`
   e também na porta `breakglass_registar` e na política que a acompanha, que hoje só aceitam as
   duas acções da `0093`. O nome da acção propõe-se no dicionário antes de entrar no código.
-- [ ] **A entrada num contentor.** A sessão entra como o utilizador sem privilégios do serviço,
+- [x] **A entrada num contentor.** A sessão entra como o utilizador sem privilégios do serviço,
   sem privilégios, montagens nem redes acrescidas. O prazo e o fim da sessão valem também dentro
   do contentor.
-- [ ] **Os ensaios.** Contra um PostgreSQL real, provam:
+- [x] **Os ensaios.** Contra um PostgreSQL real, provam:
   - a falha fechada de cada acção, incluindo a entrada num contentor;
   - a recusa de uma acção fora do perfil;
   - a recusa de um contentor fora da lista;
   - a recusa de uma chave de revisão em `prod`.
 
   O que só um *host* mede fica escrito como NÃO VERIFICADO até ao KAM-077, como no KAM-259.
-- [ ] **O comando do revisor.** O `python db/auditoria.py breakglass --actor …` mostra também as
+- [x] **O comando do revisor.** O `python db/auditoria.py breakglass --actor …` mostra também as
   linhas das acções de uma chave, e não só a abertura e o fecho. O
   `../docs/seguranca/revisao_independente/escopo.md` §4 diz que linhas o revisor vê.
-- [ ] **A matriz e o pacote do revisor.** O `../infra/ENVIRONMENTS.md` §2.0 ganha os perfis, com
+- [x] **A matriz e o pacote do revisor.** O `../infra/ENVIRONMENTS.md` §2.0 ganha os perfis, com
   o `env_lint` verde. O `../docs/seguranca/revisao_independente/escopo.md` §4 aponta o perfil de
   revisão.
-- [ ] **Nada versionado.** Nenhum segredo, chave ou endereço de máquina em ficheiro versionado.
+- [x] **Nada versionado.** Nenhum segredo, chave ou endereço de máquina em ficheiro versionado.
 
 ### Detalhes Técnicos
 
@@ -2978,8 +2979,68 @@ as acções do perfil, cada uma registada no `audit_log` antes de correr.
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando de cada medição registado.
-- [ ] O OpenTofu renderiza `staging` e `prod`, e o programa embutido é igual byte a byte ao versionado.
+- [x] Critérios satisfeitos, com o comando de cada medição registado.
+- [x] O OpenTofu renderiza `staging` e `prod`, e o programa embutido é igual byte a byte ao versionado.
+
+### Decisões do fundador
+
+| Data | Autor | Pergunta | Decisão |
+|---|---|---|---|
+| 2026-12-05 | O fundador (respondida no chat da coordenação, e trazida por ela) | 1. As duas listas de serviços do critério 2 ficam como estão no PR? | **Aprovadas como estão.** A de operação tem os catorze serviços da própria KAMBA, do `gwy` ao `offboarding-dados`. A da entrada num contentor tem `gwy`, `agr`, `com` e `idx`, só em `staging`. As listas deixam de ser *proposta* e não esperam pelo Responsável de Segurança |
+| 2026-12-05 | O fundador (respondida no chat da coordenação, e trazida por ela) | 2. O que faz o fecho de uma sessão de revisão dentro dos contentores em que ela entrou? | **O portão reinicia cada contentor em que ela entrou.** Cada reinício tem a sua linha no `audit_log`, escrita antes, com falha fechada como as outras acções. Implementa-se neste ticket |
+| 2026-12-05 | O fundador (respondida no chat da coordenação, e trazida por ela) | 3. O que a revisão adversarial deixou por resolver fora do âmbito deste ticket vai para o espelho privado? | **Sim.** O registo é da coordenação, e nenhum texto público o descreve |
+| 2026-12-05 | O fundador (respondida no chat da coordenação, e trazida por ela) | 4. O que se faz ao achado da revisão adversarial sobre o reinício no fecho? | **Vai ao espelho privado**, e nenhum texto público o descreve. O remédio é o **KAM-308**, aberto neste PR: ligações à base reservadas ao papel do portão e um registo local, só root, dos serviços que o fecho deixou por reiniciar |
+| 2026-12-05 | O fundador (respondida no chat da coordenação, e trazida por ela) | 5. A falha fechada do reinício no fecho mantém-se? | **Mantém-se.** Sem a linha `breakglass.action`, esse serviço não reinicia, e o fecho sai com o código 71 |
+
+### Verificação dos Critérios de Aceitação
+
+Onze caixas (9 critérios e 2 linhas de DoD), **onze marcadas**. Medido no ramo
+`feature/KAM-263-breakglass-por-perfil` sobre a base `e88d5b58`, a 2026-12-05, com o PostgreSQL
+18.6 da imagem fixada levantado pelo `../db/gate_bd.py` e o OpenTofu 1.10.6 da imagem oficial.
+
+> **Onde isto vale.** O ambiente de `prod` continua o *compose* de produção num *host* do
+> `host-base`, e o ambiente de validação em k3s não serve o acesso de excepção (linha (o) do
+> [`../docs/adr/ADR-L013-ambiente-de-validacao.md`](../docs/adr/ADR-L013-ambiente-de-validacao.md),
+> «Só a equipa»; a revisão do KAM-074 não usa esse ambiente). Por isso a letra deste bloco
+> mantém-se: o reinício e a entrada são sobre contentores do *compose* de um *host* do
+> `host-base`, e nada do k3s muda.
+>
+> **O que só um *host* mede.** O núcleo do portão, a escrita pelo `psql` do contentor da base e
+> a entrada num contentor (contra o contentor da base do ensaio) estão ensaiados. O `sshd`, o
+> `sudo`, o `systemd-run`, o *scope* por onde uma acção encontra a sua sessão, o *compose* dos
+> serviços e o fim da sessão dentro de um contentor **não foram verificados**, porque nenhum
+> *host* existe; o primeiro é o KAM-077. O reinício no fim de uma sessão de revisão também
+> fica por medir num *host*: os ensaios provam a ordem e a falha fechada contra a base, e não o
+> `docker restart` do *compose*.
+>
+> **O segundo *commit* da decisão de 2026-12-05.** As listas, o reinício no fecho e esta secção
+> foram medidos outra vez no mesmo ramo, a 2026-12-05. Uma revisão adversarial independente do
+> que mudou deu um achado bloqueante e três importantes. Estão corrigidos ou entregues à
+> coordenação, como a decisão 3 manda.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | O perfil: cada chave declara o seu, de um conjunto fechado; revisão só em `staging`; uma chave de revisão em `prod` recusa-se no OpenTofu e no portão; uma chave sem perfil válido não abre sessão | **satisfeito** | A lista `chaves_ssh_de_breakglass` do [`../infra/modules/host-base/variables.tf`](../infra/modules/host-base/variables.tf) passa a `list(object({chave, perfil}))`, com três validações. Medido com `tofu apply` num módulo de raiz de ensaio: uma chave de revisão em `prod` sai com «o perfil de revisao so existe em staging», e um perfil `admin` com «cada chave de break-glass tem o perfil operacao ou revisao». No *host*, o perfil fica em `/etc/kamba/breakglass-perfis`, só de root, e o portão confere-o pela impressão digital, como o actor (`perfil_da_chave`; `test_o_perfil_da_chave_e_o_da_sua_linha`: sem linha, dois perfis, perfil desconhecido e linha curta recusam). O portão recusa antes de escrever: `test_uma_chave_de_revisao_em_prod_nao_abre_sessao`, `test_uma_chave_sem_perfil_nao_abre_sessao`, e os casos `sem-perfil`, `perfil-desconhecido` e `revisao-em-prod` de `test_um_pedido_invalido_nao_escreve_nem_abre`, todos com saída 64, sem *shell* e sem linha. O perfil e o actor só se lêem numa sessão aberta a partir do *login* do `sshd`: chamada de dentro de uma sessão, ou de outro sítio da árvore de *cgroups*, a abertura recusa antes de ler a chave (`de_um_login`; `test_a_sessao_so_abre_a_partir_de_um_login`, NÃO VERIFICADO num *host*). O perfil entra no resumo da abertura (o âmbito, `../docs/tecnica/08` §6). A falha fechada da chave sem perfil é *proposta* do bloco, a confirmar com o Responsável de Segurança | — |
+| 2 | O comando: comando fixo do portão, sem argumentos livres, sobre uma lista fechada que se fecha com o Responsável de Segurança; a da entrada sem a base; a conta fora do `docker` e sem `sudo` livre | **satisfeito** | O mecanismo está: o `sudoers` enumera cada acção por extenso (`Cmnd_Alias KAMBA_BREAKGLASS_ACCOES`, gerado pelo [`../infra/modules/host-base/main.tf`](../infra/modules/host-base/main.tf)), sem coringa e sem `env_keep` (`test_o_sudoers_tem_as_accoes_do_portao_e_nenhum_coringa`, que cruza o módulo com o portão). O portão confere outra vez a acção, o perfil e o serviço (`test_um_servico_fora_da_lista_recusa_sem_escrever`, oito casos). A base fica fora da entrada nos dois lados: a validação do módulo (medida: «a entrada num contentor nunca inclui a base») e o portão, mesmo com a lista do *host* a trazê-la (caso `a-base`; `test_a_base_fica_fora_da_entrada_nos_dois_lados`). Em `prod` a lista da entrada é vazia e o `sudoers` não tem nenhuma entrada (medido no render). A conta continua sem grupos. As duas listas (`servicos_de_operacao` e `servicos_de_contentor`) fecharam-se pela decisão do fundador de 2026-12-05, que as aprovou como estavam, em vez do Responsável de Segurança («Decisões do fundador», acima): os catorze serviços da própria KAMBA, e a entrada em `gwy`, `agr`, `com` e `idx`. As `description` do módulo dizem-no | — |
+| 3 | O registo: cada acção escreve a sua linha antes de correr, com falha fechada; o actor é o da sessão aberta; a acção e o serviço no resumo, com o identificador da sessão, e o bloco diz onde fica o original | **satisfeito** | `test_cada_accao_escreve_a_sua_linha_antes_de_correr` (as quatro acções, nos dois perfis): uma ligação nova vê `breakglass.open` e `breakglass.action` confirmadas antes de a acção correr. Falha fechada de cada acção, contra a base: `test_sem_a_escrita_nenhuma_accao_corre` (o `EXECUTE` revogado), `test_pelo_psql_do_contentor_uma_recusa_fecha_cada_accao` (o transporte do *host*) e `test_sem_base_nenhuma_accao_corre`: saída 69 e a acção nunca chamada. O actor: a acção não recebe actor nenhum; lê o estado que o portão guardou depois da abertura, pelo identificador da sessão, que no *host* vem do *scope* em que o processo corre, pelo caminho inteiro de cada hierarquia do systemd (`sessao_do_cgroup`; `test_a_sessao_vem_do_scope` recusa o mesmo nome noutro ramo da árvore e abaixo do *scope*); `test_o_actor_de_cada_accao_e_o_da_sua_sessao` abre duas sessões ao mesmo tempo e chega a cada uma pelo *scope* e pelo estado publicado (`accao_de_dentro`, o caminho do *host*), e `test_sem_a_linha_de_abertura_nao_ha_estado_para_as_accoes` prova que sem a abertura não há estado. **O original do resumo** é `["accao", sessão, actor, ambiente, host, acção, serviço]`, em JSON compacto e UTF-8 (`resumo_da_accao`; `test_o_resumo_da_accao_e_o_da_receita_do_revisor` calcula-o sem o portão): o identificador da sessão é o que o portão mostra a quem a abre, e que fica com quem pediu (para o revisor, no `relatorio.md` §2 do KAM-074); o resto está em claro na linha ou é de listas fechadas | — |
+| 4 | O esquema: migração própria na vaga seguinte, com a emenda ao dicionário; a acção no domínio, na porta e na política; o nome proposto no dicionário antes do código | **satisfeito** | O nome `breakglass.action` entrou primeiro no dicionário: emenda 1.165, §3.2 (a vigésima terceira) e §3.87 (uma linha nova; a porta e a política com as três). A revisão é a [`../db/migrations/versions/0099_breakglass_por_perfil.py`](../db/migrations/versions/0099_breakglass_por_perfil.py), sobre a `0098`, a última da `main` (confirmado na base: `alembic upgrade head` termina na `0099`). `CREATE OR REPLACE` da porta e `ALTER POLICY`, sem papel nem privilégio novos (`test_a_politica_aceita_as_tres_e_so_as_tres`, `test_escreve_as_tres_accoes_na_cadeia_de_plataforma`). A descida recusa com uma linha da acção e, sem ela, desce à `0093` com o `EXECUTE` intacto e volta (`TestDowngradeDaAccao`) | — |
+| 5 | A entrada num contentor: como o utilizador sem privilégios do serviço, sem privilégios, montagens nem redes acrescidas; o prazo e o fim da sessão valem dentro do contentor | **satisfeito** | O comando é `docker exec -i [-t] -u <utilizador do serviço> -e <marca da sessão> <contentor> /bin/sh` e mais nada (`test_a_entrada_nao_acrescenta_nada`); o utilizador lê-se do contentor, e o vazio, o `root` e o zero, em qualquer grafia, como utilizador ou grupo, recusam-se. Medido de verdade contra o contentor da base do ensaio: `test_entra_como_o_utilizador_do_servico_sem_capacidades` dá uid e gid 999 e as capacidades efectivas, permitidas, herdáveis e ambiente a zero; `test_o_contentor_que_corre_como_root_recusa_a_entrada`. O prazo: a entrada corre com o tempo que falta à sessão; no fim dela, ou no prazo, o portão termina os processos com a marca da sessão e a descendência deles (`terminar_na_sessao`, ensaiado sobre um `/proc` de ensaio). **O fim da sessão, pela decisão do fundador de 2026-12-05:** a entrada anota primeiro o serviço no estado da sessão, só de root, e sem a anotação não entra (`test_sem_a_anotacao_nao_se_entra`). A anotação é uma linha por serviço, e uma leitura acima do tecto recusa em vez de cortar. No fecho, ou no prazo, o portão ignora os sinais do terminal, termina os processos marcados e depois reinicia cada serviço anotado, com todos os contentores dele, um a um, sem conferir o prazo, pelo mesmo `Correr` da acção `reiniciar` (`fim_do_host`, `fim_da_sessao`, `reiniciar_no_fecho`; `test_o_fim_do_host_cala_os_sinais_antes_de_tudo`). O reinício pára os processos; não devolve o contentor ao estado da imagem. Cada reinício escreve antes a sua linha `breakglass.action`, com o resumo de `["accao", sessão, actor, ambiente, host, "reiniciar", serviço]`, a acção que já existe; o domínio de `audit_log.action` não ganha valor novo. `test_o_fecho_reinicia_cada_servico_em_que_entrou_com_a_linha_antes`: duas entradas no `gwy` e uma no `agr` dão um reinício de cada, e uma ligação nova vê a linha de cada reinício confirmada antes de ele correr; a sessão fica com sete linhas, todas com o actor dela. A falha fechada, contra a base: `test_sem_a_linha_esse_reinicio_nao_corre_e_os_outros_seguem` revoga o `EXECUTE` só na primeira linha do fecho, e esse serviço não reinicia, o seguinte reinicia com a sua linha, o fecho escreve-se e a saída é 71 (`SAIDA_FIM_INCOMPLETO`), e não 0; `test_pelo_psql_do_contentor_a_linha_do_reinicio_esta_antes` mede o transporte do *host*. `test_uma_entrada_sem_linha_ainda_reinicia_no_fecho`: a anotação vem antes da linha da entrada, e o serviço reinicia mesmo que a entrada não tenha corrido. `test_com_o_terminal_fechado_e_um_sinal_o_fecho_vai_ate_ao_fim`: com cada aviso a levantar, um reinício a levar um sinal e outro a falhar, os três são tentados, cada um com a sua linha, e o fecho escreve-se. Uma sessão de operação não reinicia nada (`test_uma_sessao_de_operacao_nao_reinicia_nada`). Fora da lista da entrada, ou a base, não reinicia; o reinício corre mesmo que o terminar falhe e depois do prazo, e o estado sai sempre (cinco ensaios sem base em `TestAsPecasDasAccoes`). O `sudoers` não muda: o reinício corre no processo de root da sessão, fora do *scope*. **NÃO VERIFICADO** num *host*, até ao KAM-077: o `docker restart` do *compose* e o fim da sessão dentro do contentor | — |
+| 6 | Os ensaios, contra PostgreSQL real: a falha fechada de cada acção, uma acção fora do perfil, um contentor fora da lista e uma chave de revisão em `prod`, recusados | **satisfeito** | Em [`../db/tests/test_breakglass.py`](../db/tests/test_breakglass.py): os do critério 3 para a falha fechada; `test_uma_accao_fora_do_perfil_recusa_sem_escrever` (as quatro acções contra o perfil errado, e uma acção desconhecida); `test_um_servico_fora_da_lista_recusa_sem_escrever`; `test_uma_chave_de_revisao_em_prod_nao_abre_sessao` e `test_um_estado_de_revisao_em_prod_nao_corre_accao`. Cada recusa sai com 64, sem linha e sem a acção. `python db/gate_bd.py`, corredor focado na suite: **`Ran 74`, `OK`**. **Mutações medidas à mão, 44 de 44 apanhadas** pela suite contra a base: a acção a correr antes da linha ou mesmo sem ela, sem a conferência do perfil, sem o prazo, sem a lista de operação, a base na entrada, a revisão também em `prod`, o estado publicado antes da abertura, o resumo sem o serviço, a entrada sem o `-u`, com `--privileged` ou a aceitar `root`, dois *scopes* aceites, o *scope* aceite com outra hierarquia fora dele, a abertura sem a guarda do *login*, o zero só por extenso, perfis que discordam aceites, a marca casada por substring, a varredura sem a descendência, a porta sem a acção, a descida sem a guarda e o comando do revisor sem as acções. As quinze do reinício no fecho: o fecho sem reinício, o reinício sem a linha ou antes dela, fora da lista, da base ou com o resumo de outra acção, um reinício falhado esquecido, o estado apagado antes do reinício, o reinício só se o terminar passar, o fim incompleto calado, a entrada sem anotar, sem anotador aceite, com a anotação falhada aceite ou anotada só depois da linha, e as anotações deixadas no fim. E as sete das correcções da revisão do fecho: o aviso que rebenta com o terminal fechado, o fim incompleto com saída 0, a anotação repetida, as entradas sem tecto, o fim do *host* sem calar os sinais ou a reiniciar por outra acção, e o anotador que não anota. Não entram no `../db/mutacoes.py`, como as do KAM-259 | — |
+| 7 | O comando do revisor mostra também as linhas das acções de uma chave; o `escopo.md` §4 diz que linhas o revisor vê | **satisfeito** | `python db/auditoria.py breakglass --actor 'SHA256:<impressão>'` passa a ler as três acções ([`../db/auditoria.py`](../db/auditoria.py)); `test_o_comando_do_revisor_mostra_as_accoes_de_uma_chave` mostra a abertura, a entrada e o fecho de uma chave, e nenhuma linha da outra. O [`../docs/seguranca/revisao_independente/escopo.md`](../docs/seguranca/revisao_independente/escopo.md) §4 (versão 0.6) diz que linhas o revisor vê e como se confere o resumo de cada entrada | — |
+| 8 | A matriz e o pacote do revisor: o §2.0 ganha os perfis, com o `env_lint` verde; o `escopo.md` §4 aponta o perfil de revisão | **satisfeito** | [`../infra/ENVIRONMENTS.md`](../infra/ENVIRONMENTS.md) §2.0, versão 1.5: a tabela dos dois perfis, as listas fechadas e a linha por acção; o `acesso.modo` dos dois ambientes não muda. `python -m env_lint --root .. lint` → **0 achados**, 11 regras; `canario` → **25 de 25** casos a morder. O `escopo.md` §4 aponta o perfil de revisão e o §6 dá o credor por implementado, à espera do *host* | — |
+| 9 | Nenhum segredo, chave ou endereço de máquina em ficheiro versionado | **satisfeito** | As chaves e o perfil de cada uma são variáveis do módulo, vazias por omissão; os nomes dos serviços são os do *compose*. A segunda chave do ensaio é a pública de um par descartável, gerado para ele, cuja privada se apagou. `scan_secrets tree` → **limpo**, 3325 ficheiros seguidos pelo `git`; o do *commit* → **limpo**, os 21 ficheiros em *stage* | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando de cada medição | **satisfeito** | Os nove. Os ensaios de base correm por `python db/gate_bd.py`, com a base descartável: a suite do break-glass e as listas fechadas que a acção toca (`test_breakglass`, `test_auditoria`, `test_catalogo`, `test_privilegios`, `test_ligacao`, `test_rotacao_de_chaves`, `test_contacto_da_encomenda`, `test_canal_do_dono_schema`, `test_inventario` e `test_migracao`: **`Ran 239`, `OK`**; e, na suite `tests_isolamento`, o X-05 e o X-03/X-04: **`Ran 65`, `OK`**). O `tests` inteiro do gate 8 fica para o CI | — |
+| 2 | O OpenTofu renderiza `staging` e `prod`, e o programa embutido é igual byte a byte ao versionado | **satisfeito** | OpenTofu 1.10.6: `tofu apply` sobre módulos de ensaio com uma chave de cada perfil em `staging` e uma de operação em `prod`, e `tofu console` sobre `module.host_base.cloud_init` dos módulos de raiz [`../infra/envs/staging/`](../infra/envs/staging/) e [`../infra/envs/prod/`](../infra/envs/prod/) (o `apply` desses pára antes, na saída do fornecedor pendente, à espera da D1, como já parava). Os quatro renderizam, e o programa embutido, lido do `cloud-init`, é igual byte a byte a [`../infra/modules/host-base/kamba_breakglass.py`](../infra/modules/host-base/kamba_breakglass.py). O `sudoers` de `prod` tem 29 acções e nenhuma entrada num contentor; o de `staging` tem 33, com as quatro entradas; nenhum tem coringa; o ficheiro de perfis é `0600` | — |
+
+**Fora do âmbito, registado:**
+- O endurecimento do portão é do KAM-261: as linhas por acção herdam o actor que a sessão tiver, e
+  é ele que confirma esse actor.
+- A consola do fornecedor como último recurso fica fora do `audit_log` (bloco do KAM-262, decisão 4).
 
 ### Handoff para Claude Code
 
@@ -5015,6 +5076,67 @@ Testes: a instalação e a segunda corrida, a resposta pela Graph API, e a crede
 
 ---
 
+## KAM-308 — O fecho da sessão de *break-glass* tem ligações à base reservadas e um registo local dos serviços por reiniciar
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-08 — Topologia e Operação |
+| Fase | 1 |
+| Tipo | feature |
+| Prioridade | P1 |
+| Estimativa | S |
+| Dependências | KAM-263 |
+| Bloqueia | — |
+| Responsável sugerido | Plataforma/SRE (com Responsável de Segurança) |
+| Documentos de referência | `../infra/modules/host-base/kamba_breakglass.py`, `../infra/ENVIRONMENTS.md` (§2.0), o bloco do KAM-263 (decisões do fundador 4 e 5), `../docs/seguranca/revisao_independente/escopo.md` (§4), `../db/gate_bd.py` (a imagem do PostgreSQL) |
+
+### Contexto
+
+Aberto no PR do KAM-263 pela coordenação, pela decisão do fundador de 2026-12-05 (decisão 4 do bloco do KAM-263). Fecha o que a revisão adversarial do KAM-263 deixou registado no espelho privado sobre o fecho de uma sessão de revisão.
+
+O KAM-263 faz o portão reiniciar, no fecho de uma sessão de revisão, cada serviço em que ela entrou, com a linha `breakglass.action` escrita antes e a falha fechada (decisão 5: sem a linha, esse serviço não reinicia, e o fecho sai com o código 71). Este ticket dá ao papel do portão ligações à base que os serviços não gastam, e deixa no *host* um registo local de cada serviço que o fecho não reiniciou.
+
+### Objectivo
+
+O papel `kamba_breakglass` liga à base com ligações reservadas, e cada serviço que o fecho deixa por reiniciar fica num registo local do *host*, legível só por root.
+
+### Critérios de Aceitação
+
+- [ ] A base de `staging` e a de `prod` reservam ligações (`reserved_connections`), e o papel `kamba_breakglass` é membro de `pg_use_reserved_connections`. A reserva e a pertença vêm de ficheiros versionados. Um ensaio contra o PostgreSQL real prova que o papel ainda liga quando as ligações não reservadas se esgotam, e que um papel de serviço não liga.
+- [ ] Quando o fecho deixa serviços por reiniciar, o portão escreve no *journald* do *host*, antes de sair, a sessão e cada serviço por reiniciar, num registo legível só por root. O registo não leva segredo nem conteúdo da sessão. Há um ensaio local da escrita e da falha dela.
+- [ ] A decisão 5 do KAM-263 mantém-se: sem a linha `breakglass.action`, o serviço não reinicia, com ou sem o registo local.
+- [ ] Fica escrito no bloco o que se mediu num *host* de `staging` (KAM-077), com o comando: a reserva em vigor, a pertença do papel e as permissões do registo. O que não se medir fica NÃO VERIFICADO, e a caixa fica por marcar.
+- [ ] Nenhum segredo, chave ou endereço de máquina em ficheiro versionado.
+
+### Detalhes Técnicos
+
+- **Componentes:** a configuração do PostgreSQL de `staging` e de `prod`, uma migração com a pertença do papel e o portão do `host-base`.
+- **Esquema:** a pertença do `kamba_breakglass` a `pg_use_reserved_connections`, numa revisão nova. Se o §3.87 do dicionário enumerar os privilégios do papel, a emenda acompanha-a.
+- **Versão:** a imagem da base fixada no `../db/gate_bd.py` é o PostgreSQL 18.6, que tem o parâmetro `reserved_connections` e o papel `pg_use_reserved_connections` (CONFIRMADO a 2026-12-05 com `postgres --describe-config` dentro da imagem). O valor da reserva fica no bloco, com a razão.
+- **Fora do âmbito:** a falha fechada do reinício no fecho, que fica como está (decisão 5 do KAM-263), e o resto do que se regista no espelho privado.
+
+### Testes Requeridos
+
+- A ligação do papel com as ligações não reservadas esgotadas, e a recusa a um papel de serviço, contra o PostgreSQL real.
+- A escrita do registo local quando o fecho deixa serviços por reiniciar, e o código de saída quando a escrita falha.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando de cada medição registado.
+- [ ] O OpenTofu renderiza `staging` e `prod`, e o programa embutido é igual byte a byte ao versionado.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-308 da KAMBÁ (ligações reservadas para o portão do break-glass e o registo local do que o fecho não reiniciou).
+Lê specs/EPIC-08_Topologia_Operacao.md (blocos KAM-263 e KAM-308), infra/ENVIRONMENTS.md §2.0 e infra/modules/host-base/.
+Objectivo: o kamba_breakglass liga com ligações reservadas; cada serviço por reiniciar fica num registo local, só root.
+Regras: a falha fechada do reinício no fecho mantém-se; o que não se medir num host fica NÃO VERIFICADO; o texto público não descreve como contornar o portão.
+Testes: a reserva contra o PostgreSQL real; o registo local e a falha dele num ensaio local.
+```
+
+---
+
 ## KAM-309 — Os `CronJob` de `staging` esperam pelas regras de rede do Pod antes de abrir a base
 
 | Campo | Valor |
@@ -5219,4 +5341,5 @@ Testes: o lint com canário, a imagem da espera dada pelo aplicar, e as 30 volta
 | 1.63 | Dezembro 2026 | **KAM-293 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **dez caixas, dez marcadas**. O *compose* de `prod` dá ao `gwy` e ao `agr` o que o arranque exige, pelo ficheiro de segredos do KAM-260, e o Chatwoot arranca com as pastas dele e o papel criado pelo passo de `staging` no *deploy* (`../db/preparar_prod.py`), pelas seis decisões do fundador de 2026-12-03 que o bloco regista. Um ensaio compara os quinze serviços com imagem daqui com o código, e a lista fechada do que fica de fora está no bloco. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.64 | Dezembro 2026 | **KAM-296 entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **oito caixas, quatro marcadas**; a instalação no nó e a resposta pela Graph API esperam o *token* real do canal e a coordenação com o fundador. O *token* do canal da loja de `staging` ganha uma via no modelo do KAM-294: a secção `cifrados` da configuração do k3s, e o `segredos` cifra-o no consumidor em execução, com a KEK dele, sem o *token* passar por esta máquina; a `credencial` do `../db/loja_staging.py` passa a recusar e a dizer por onde ele entra (`../docs/evidencia/KAM-296.md`). Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.65 | Dezembro 2026 | **KAM-257 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **seis caixas, seis marcadas**. A 18333 do `seaweedfs` passa a exigir certificado: mTLS no gRPC de todos os componentes do `weed server`, com o segredo novo `storage_grpc_tls` pelo cofre, escrito no `tmpfs` pela `entrypoint` e lido pelas `WEED_GRPC_*`; medido pelos dois *compose* (o `PutIdentity` recusado nas três formas, o anónimo a 403, o S3 assinado e as identidades do *filer* a 200). Regra nova `r_grpc_do_armazenamento_com_mtls` no `compose_prod`, com seis casos de canário; o manifesto do k3s de `staging` regenerado. A **D6** fechou por SeaweedFS (decisão do fundador de 2026-12-05, registada no bloco, no `../docs/tecnica/00` §13.3 e na Carta §4.2), e a linha de risco da 18333 passa a fechada; as perguntas da D6 do KAM-076 e do KAM-079, o resumo do KAM-079 e as duas linhas de risco que dependiam dela dizem-na fechada. O passo `bucket` do `../db/preparar_staging.py` (e do `aplicar` do k3s) leva o certificado de cliente ao `weed shell`. A mudança ao *compose* de `prod` aprovada pelo fundador a 2026-12-05, registada no bloco. Anexo `../docs/evidencia/KAM-257.md`. | Equipa KAMBÁ |
-| 1.66 | Dezembro 2026 | **KAM-309 acrescentado e entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **seis caixas, quatro marcadas**; as 30 voltas no nó esperam a reaplicação. Cada `CronJob` de `staging` passa a ter o contentor de espera pela base dos passos do KAM-294, conferido pelo lint: o `prazo-do-dono` e o `encomendas-sem-referencia` saíam com 1 em parte das voltas, por perguntar pelo nome da base antes de as regras de rede do k3s conhecerem o Pod (`../docs/evidencia/KAM-309.md`). O `Bloqueia` do KAM-280 e do KAM-294 ganha a aresta recíproca. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
+| 1.66 | Dezembro 2026 | **KAM-263 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **onze caixas, onze marcadas**, com cinco decisões do fundador de 2026-12-05 na secção «Decisões do fundador» do bloco: as duas listas de serviços aprovadas como estavam; o reinício, no fecho de uma sessão de revisão, de cada serviço em que ela entrou, com a sua linha antes; o que a revisão adversarial deixou fora do âmbito vai ao espelho privado; a falha fechada desse reinício mantém-se. **KAM-308** acrescentado, credor da decisão 4: ligações à base reservadas ao papel do portão e um registo local, só root, dos serviços que o fecho deixou por reiniciar. Fase 1, P1, S, depende do KAM-263, cujo `Bloqueia` o ganha. Um bloco e uma linha na «Tabela Resumo». Cada chave de *break-glass* declara um perfil, operação ou revisão, e a sessão aberta ganha as acções do perfil pelo portão: o estado, os registos e o reinício de um serviço da lista, e, só em `staging` e só no perfil de revisão, a entrada num contentor da lista, nunca a base, como o utilizador do serviço. Cada acção escreve antes de correr uma linha `breakglass.action` (emenda 1.165 do dicionário, revisão `0099`), com falha fechada. O *host* fica NÃO VERIFICADO até ao KAM-077. Escrita como 1.65 e renumerada na integração, depois do KAM-257. O número KAM-308 vem depois dos quatro tomados por outros ramos ainda por fundir. | Equipa KAMBÁ |
+| 1.67 | Dezembro 2026 | **KAM-309 acrescentado e entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **seis caixas, quatro marcadas**; as 30 voltas no nó esperam a reaplicação. Cada `CronJob` de `staging` passa a ter o contentor de espera pela base dos passos do KAM-294, conferido pelo lint: o `prazo-do-dono` e o `encomendas-sem-referencia` saíam com 1 em parte das voltas, por perguntar pelo nome da base antes de as regras de rede do k3s conhecerem o Pod (`../docs/evidencia/KAM-309.md`). O `Bloqueia` do KAM-280 e do KAM-294 ganha a aresta recíproca. Escrita como 1.66 e renumerada na integração, depois do KAM-263 e do KAM-308. | Equipa KAMBÁ |
