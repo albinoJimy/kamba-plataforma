@@ -61,6 +61,14 @@ def _volumes() -> list[str]:
     if modulos != node.RAIZ:
         for relativo in node.MODULOS:
             volumes += ["--volume", f"{modulos / relativo}:/repo/{relativo}:ro"]
+        # KAM-312: e a outra raiz no seu proprio caminho. Na copia da prova por
+        # mutacao, os ensaios anteriores da suite deixam os `node_modules` como
+        # atalhos **absolutos** para ela (`node._ligar_modulos`), e o Docker segue
+        # um ponto de montagem que e atalho: o `@kamba/core-ts` ia parar a uma
+        # pasta sem `package.json` (`Cannot find module .../core-ts/capacidade`).
+        # So num anfitriao POSIX, que e onde os atalhos se criam.
+        if modulos.as_posix().startswith("/"):
+            volumes += ["--volume", f"{modulos}:{modulos.as_posix()}:ro"]
     return volumes
 
 
