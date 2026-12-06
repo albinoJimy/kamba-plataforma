@@ -1,6 +1,6 @@
-"""O acesso de excepcao a um host no `audit_log` (KAM-259 e KAM-263; revisoes `0093` e `0099`).
+"""O acesso de excepcao a um host no `audit_log` (KAM-259, KAM-263 e KAM-308; revisoes `0093` e `0099`).
 
-Quatro coisas, contra um PostgreSQL real:
+Cinco coisas, contra um PostgreSQL real:
 
 * **a porta** — o `kamba_breakglass` escreve as duas accoes de *break-glass*
   pela `breakglass_registar`, na cadeia de plataforma, e nada mais: nem outra
@@ -16,7 +16,11 @@ Quatro coisas, contra um PostgreSQL real:
   revisao em `prod` recusam-se sem escrever nada. A entrada num contentor
   corre-se de verdade contra o contentor da base do ensaio. O fecho de uma
   sessao de revisao reinicia cada servico em que ela entrou, com a sua linha
-  antes e sem a linha sem o reinicio (decisao do fundador de 2026-12-05).
+  antes e sem a linha sem o reinicio (decisao do fundador de 2026-12-05);
+* **a reserva e o registo local** (KAM-308) — o `kamba_breakglass` liga com as
+  ligacoes dos servicos esgotadas, e um papel de servico nao; e o fecho que deixa
+  servicos por reiniciar escreve-os no *journald* do host antes de sair, com 74
+  se essa escrita falhar.
 
 O portao confirma cada linha (e isso que o torna portao), pelo que estes
 ensaios escrevem linhas confirmadas na cadeia de plataforma. Cada classe tira
@@ -41,6 +45,8 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import bootstrap
+import gate_bd
 import ligacao
 from tests.base import (
     PRIVILEGIO_INSUFICIENTE,
@@ -50,6 +56,7 @@ from tests.base import (
     alembic_ok,
     em_head,
     exigir_base_descartavel,
+    sqlstate,
 )
 from tests.test_auditoria import ACCOES, CHAVE_DA_PLATAFORMA, _desligar, _religar, row_hash
 
@@ -622,15 +629,18 @@ class _ComSessaoAberta(_ComCadeiaDePlataforma):
         pasta = tempfile.TemporaryDirectory()
         self.addCleanup(pasta.cleanup)
         self.pasta = os.path.join(pasta.name, "sessoes")
+        #: O registo local do fim (KAM-308), em vez do *journald* do host.
+        self.registos: list = []
 
     def abrir(self, perfil: str, dentro, ambiente: str = "staging", gravar=None,
-              fim=None, erro=None) -> tuple[int, "bg.Pedido"]:
+              fim=None, erro=None, registar=None) -> tuple[int, "bg.Pedido"]:
         """Abre uma sessao e chama `dentro(sessao_lida_do_estado)` a partir da shell.
 
         Com `fim`, o fim da sessao e o do host (`bg.fim_do_host`), e `fim(p)`
         devolve os argumentos dele que variam: `(listas, gravar, reiniciar)`,
         com o `reiniciar(servico)` a fazer de `docker restart`. Sem `fim`, so
-        apaga o estado.
+        apaga o estado. O registo local vai para `self.registos`, ou para o
+        `registar` dado.
         """
         erro = erro or sys.stderr
         pedido = _pedido(self.actor(), perfil=perfil, ambiente=ambiente)
@@ -659,6 +669,7 @@ class _ComSessaoAberta(_ComCadeiaDePlataforma):
             bg.fim_do_host(
                 self.pasta, listas, gravar_do_fim, correr_da_sessao,
                 terminar=lambda _s: [], antes=lambda: None, erro=erro,
+                registar=registar or (lambda s, servicos: self.registos.append((s, servicos))),
             )(p)
 
         codigo = bg.sessao(
@@ -1058,6 +1069,7 @@ class TestOFimDaSessaoDeRevisao(_ComSessaoAberta):
 
         codigo, pedido = self.abrir("revisao", dentro, fim=fim)
         self.assertEqual(codigo, 0)
+        self.assertEqual(self.registos, [], "um fecho completo nao escreve no registo local")
         self.assertEqual(
             corridas, [("gwy", ("gwy",)), ("agr", ("agr", "gwy")), ("gwy", ("agr", "gwy"))]
         )
@@ -1115,6 +1127,7 @@ class TestOFimDaSessaoDeRevisao(_ComSessaoAberta):
         )
         self.assertEqual(codigo, bg.SAIDA_FIM_INCOMPLETO)
         self.assertEqual(reiniciados, ["gwy"], "o agr reiniciou sem a sua linha")
+        self.assertEqual(self.registos, [(pedido.sessao, ["agr"])])
         sessao_aberta = bg.sessao_do_pedido(pedido)
         self.assertEqual(
             self.acoes_de(pedido.actor)[-2:],
@@ -1177,6 +1190,7 @@ class TestOFimDaSessaoDeRevisao(_ComSessaoAberta):
         )
         self.assertEqual(codigo, bg.SAIDA_FIM_INCOMPLETO)
         self.assertEqual(reiniciados, ["agr", "gwy", "idx"])
+        self.assertEqual(self.registos, [(pedido.sessao, ["agr", "gwy"])])
         self.assertEqual(
             [a for a, _ in self.acoes_de(pedido.actor)],
             ["breakglass.open"] + ["breakglass.action"] * 6 + ["breakglass.close"],
@@ -1202,6 +1216,49 @@ class TestOFimDaSessaoDeRevisao(_ComSessaoAberta):
             [a for a, _ in self.acoes_de(pedido.actor)],
             ["breakglass.open", "breakglass.action", "breakglass.close"],
         )
+
+    def test_sem_o_registo_local_sai_com_74_e_sem_a_linha_nao_reinicia(self) -> None:
+        """KAM-308. O registo local falha, e a primeira linha do fecho tambem: o
+        `agr` continua sem reinicio (decisao 5 do KAM-263), o `gwy` reinicia
+        com a sua, o fecho escreve-se, e a saida e 74, e nao 71 nem 0."""
+        verdadeiro = self.gravar()
+        chamadas: list = []
+
+        def gravar_do_fim(*argumentos):
+            chamadas.append(argumentos[0])
+            if len(chamadas) == 1:
+                raise ConnectionError("a base caiu")
+            return verdadeiro(*argumentos)
+
+        def registar(identificador, servicos):
+            tentados.append((identificador, servicos))
+            raise OSError("o journald nao responde")
+
+        tentados: list = []
+        dentro, _corridas = self._entrar("gwy", "agr")
+        reiniciados: list = []
+        codigo, pedido = self.abrir(
+            "revisao", dentro, registar=registar,
+            fim=lambda p: (self.LISTAS, gravar_do_fim, lambda s: reiniciados.append(s) or 0),
+        )
+        self.assertEqual(codigo, bg.SAIDA_SEM_REGISTO_LOCAL)
+        self.assertEqual(reiniciados, ["gwy"], "o agr reiniciou sem a sua linha")
+        self.assertEqual(tentados, [(pedido.sessao, ["agr"])])
+        self.assertEqual(
+            [a for a, _ in self.acoes_de(pedido.actor)],
+            ["breakglass.open"] + ["breakglass.action"] * 3 + ["breakglass.close"],
+        )
+
+    def test_com_o_fecho_completo_o_registo_local_nao_se_tenta(self) -> None:
+        def registar(*_argumentos):
+            raise AssertionError("o registo local correu num fecho completo")
+
+        dentro, _corridas = self._entrar("gwy")
+        codigo, _pedido = self.abrir(
+            "revisao", dentro, registar=registar,
+            fim=lambda p: (self.LISTAS, self.gravar(), lambda s: 0),
+        )
+        self.assertEqual(codigo, 0)
 
     def test_uma_sessao_de_operacao_nao_reinicia_nada(self) -> None:
         def dentro(sessao_aberta):
@@ -1511,13 +1568,16 @@ class TestAsPecasDasAccoes(unittest.TestCase):
                                  "uma linha por servico")
             linhas: list = []
             reiniciados: list = []
+            registos: list = []
             with self.assertRaises(bg.FimIncompleto) as falhou:
                 bg.fim_da_sessao(
                     sessao_aberta, pasta, bg.Listas(contentor=("gwy", "postgres")),
                     lambda *a: linhas.append(a), lambda s: reiniciados.append(s) or 0,
-                    terminar=lambda _s: [],
+                    terminar=lambda _s: [], registar=lambda *a: registos.append(a),
                 )
             self.assertEqual(str(falhou.exception), "fora, postgres")
+            self.assertNotIsInstance(falhou.exception, bg.RegistoLocalFalhou)
+            self.assertEqual(registos, [(sessao_aberta.sessao, ["fora", "postgres"])])
             self.assertEqual(reiniciados, ["gwy"])
             self.assertEqual(
                 linhas,
@@ -1563,6 +1623,97 @@ class TestAsPecasDasAccoes(unittest.TestCase):
             )(pedido)
             self.assertEqual(ordem, ["antes", "terminar"])
 
+    def test_com_o_terminar_e_o_registo_a_falhar_a_saida_e_a_do_registo(self) -> None:
+        """KAM-308: o `terminar` falha e o registo local tambem; a falha do
+        registo nao se perde atras da do `terminar`, e o estado sai."""
+        with tempfile.TemporaryDirectory() as raiz:
+            pasta = os.path.join(raiz, "sessoes")
+            sessao_aberta = bg.sessao_do_pedido(_pedido("SHA256:x", perfil="revisao"))
+            bg.publicar_sessao(pasta, sessao_aberta)
+            bg.anotar_entrada(pasta, sessao_aberta.sessao, "gwy")
+
+            def terminar(_s):
+                raise OSError("/proc ilegivel")
+
+            def registar(*_a):
+                raise OSError("o journald nao responde")
+
+            with self.assertRaises(bg.RegistoLocalFalhou) as falhou:
+                bg.fim_da_sessao(
+                    sessao_aberta, pasta, bg.Listas(contentor=("gwy",)), lambda *a: None,
+                    lambda s: 1, terminar=terminar, registar=registar,
+                )
+            self.assertEqual(falhou.exception.codigo, bg.SAIDA_SEM_REGISTO_LOCAL)
+            self.assertEqual(os.listdir(pasta), [])
+
+    def test_a_saida_da_sessao_segue_a_falha_do_fim(self) -> None:
+        """E a linha de fecho que falta passa a frente de tudo (70)."""
+        def fecho_falha(accao_, *_resto):
+            if accao_ == bg.ACCAO_FECHAR:
+                raise ConnectionError("a base caiu")
+
+        for nome, falha, gravar, esperado in (
+            ("registo", bg.RegistoLocalFalhou("gwy"), lambda *a: None, bg.SAIDA_SEM_REGISTO_LOCAL),
+            ("incompleto", bg.FimIncompleto("gwy"), lambda *a: None, bg.SAIDA_FIM_INCOMPLETO),
+            ("outra", OSError("o estado nao saiu"), lambda *a: None, bg.SAIDA_FIM_INCOMPLETO),
+            ("fecho-sem-linha", bg.RegistoLocalFalhou("gwy"), fecho_falha, bg.SAIDA_FECHO_SEM_REGISTO),
+        ):
+            with self.subTest(nome), open(os.devnull, "w", encoding="utf-8") as nada:
+                def retirar(_p, falha=falha):
+                    raise falha
+
+                self.assertEqual(
+                    bg.sessao(_pedido("SHA256:x"), gravar, lambda s: 0, retirar=retirar, erro=nada),
+                    esperado,
+                )
+
+    def test_a_entrada_do_journald_so_tem_a_sessao_e_os_servicos(self) -> None:
+        identificador = uuid.uuid4().hex
+        dados = bg.entrada_do_journald(identificador, ["agr", "gwy"])
+        campos = dict(linha.split("=", 1) for linha in dados.decode("ascii").splitlines())
+        self.assertEqual(
+            campos,
+            {
+                "MESSAGE": f"break-glass: a sessao {identificador} fechou com servicos "
+                           "por reiniciar: agr,gwy",
+                "PRIORITY": "3",
+                "SYSLOG_IDENTIFIER": "kamba-breakglass",
+                "KAMBA_BREAKGLASS_SESSAO": identificador,
+                "KAMBA_BREAKGLASS_POR_REINICIAR": "agr,gwy",
+            },
+        )
+        self.assertTrue(dados.endswith(b"\n"))
+
+    def test_a_entrada_do_journald_recusa_o_que_nao_e_das_formas_fechadas(self) -> None:
+        for nome, identificador, servicos in (
+            ("sessao-curta", "abc", ["gwy"]),
+            ("sem-servicos", uuid.uuid4().hex, []),
+            ("campo-a-mais", uuid.uuid4().hex, ["gwy\nPRIORITY=7"]),
+            ("fim-de-linha-no-servico", uuid.uuid4().hex, ["gwy\n"]),
+            ("fim-de-linha-na-sessao", uuid.uuid4().hex + "\n", ["gwy"]),
+            ("maiusculas", uuid.uuid4().hex, ["GWY"]),
+        ):
+            with self.subTest(nome), self.assertRaises(bg.PedidoInvalido):
+                bg.entrada_do_journald(identificador, servicos)
+
+    def test_o_envio_ao_journald_chega_ao_socket_e_falha_sem_ele(self) -> None:
+        """Um *socket* de datagramas como o do *journald*, numa pasta temporaria.
+        Sem *socket* no destino, o envio levanta `OSError`, que o fim conta como
+        registo falhado. A recepcao so se mede onde ha `AF_UNIX` de
+        datagramas (Linux, o CI e o host)."""
+        import socket
+
+        with tempfile.TemporaryDirectory() as raiz:
+            with self.assertRaises(OSError):
+                bg.enviar_ao_journald(b"MESSAGE=x\n", os.path.join(raiz, "nao-ha"))
+            if sys.platform.startswith("linux"):
+                destino = os.path.join(raiz, "socket")
+                with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as journald:
+                    journald.bind(destino)
+                    dados = bg.entrada_do_journald(uuid.uuid4().hex, ["gwy"])
+                    bg.enviar_ao_journald(dados, destino)
+                    self.assertEqual(journald.recv(4096), dados)
+
     def test_um_reinicio_que_falha_conta_como_por_fazer(self) -> None:
         sessao_aberta = bg.sessao_do_pedido(_pedido("SHA256:x", perfil="revisao"))
 
@@ -1602,6 +1753,19 @@ class TestOModuloDoHost(unittest.TestCase):
             self.assertNotIn(f'"{servico}"', omissao)
             self.assertIn(f'!contains(var.servicos_de_contentor, "{servico}")', variaveis)
 
+    def test_nenhuma_conta_do_host_le_o_diario_do_sistema(self) -> None:
+        """KAM-308: o registo local fica no diario do sistema, que so root e os
+        grupos `adm`, `systemd-journal` e `wheel` leem. Nenhuma conta com nome
+        do `cloud-init` esta neles. (As que tem `docker` ou `sudo`, e a conta
+        por omissao da imagem, ja sao root por outro caminho.)"""
+        modelo = (self.MODULO / "cloud-init.yaml.tftpl").read_text(encoding="utf-8")
+        [contas] = re.findall(r"\nusers:\n(.*?)\n# ---", modelo, re.S)
+        grupos = set()
+        for lista in re.findall(r"groups: \[(.*?)\]", contas):
+            grupos.update(g.strip() for g in lista.split(","))
+        self.assertTrue(grupos, "o ensaio nao leu os grupos das contas")
+        self.assertEqual(grupos & {"adm", "systemd-journal", "wheel"}, set())
+
     def test_o_perfil_de_revisao_so_existe_em_staging_nos_dois_lados(self) -> None:
         self.assertEqual(bg.AMBIENTES_DO_PERFIL["revisao"], ("staging",))
         variaveis = (self.MODULO / "variables.tf").read_text(encoding="utf-8")
@@ -1609,6 +1773,94 @@ class TestOModuloDoHost(unittest.TestCase):
                       'c.perfil != "revisao"])', variaveis)
         principal = (self.MODULO / "main.tf").read_text(encoding="utf-8")
         self.assertIn('var.ambiente == "staging" ? var.servicos_de_contentor : []', principal)
+
+
+class TestLigacoesReservadas(ComBase):
+    """KAM-308: o `kamba_breakglass` liga pelas ligacoes que a base reserva."""
+
+    COMPOSE = RAIZ / "infra" / "compose"
+
+    def test_a_reserva_e_a_mesma_em_staging_em_prod_e_no_gate(self) -> None:
+        """Os dois *compose*, o manifesto gerado do k3s de `staging` e o gate."""
+        for ficheiro in (
+            self.COMPOSE / "docker-compose.staging.yml",
+            self.COMPOSE / "docker-compose.prod.yml",
+            RAIZ / "infra" / "k3s" / "staging" / "manifestos" / "postgres.yaml",
+        ):
+            with self.subTest(ficheiro.name):
+                texto = ficheiro.read_text(encoding="utf-8")
+                self.assertEqual(
+                    re.findall(r'^\s+- "?reserved_connections=(\d+)"?$', texto, re.M),
+                    [str(gate_bd.LIGACOES_RESERVADAS)],
+                )
+        [(valor,)] = self.consultar("SHOW reserved_connections")
+        self.assertEqual(int(valor), gate_bd.LIGACOES_RESERVADAS,
+                         "a base do ensaio nao tem a reserva do gate_bd")
+
+    def test_o_papel_pertence_por_heranca_e_sem_set_role(self) -> None:
+        self.assertEqual(
+            self.consultar(
+                "SELECT a.admin_option, a.inherit_option, a.set_option FROM pg_auth_members a "
+                "JOIN pg_roles g ON g.oid = a.roleid JOIN pg_roles m ON m.oid = a.member "
+                "WHERE g.rolname = 'pg_use_reserved_connections' AND m.rolname = %s",
+                (bg.PAPEL,),
+            ),
+            [(False, True, False)],
+        )
+        self.assertErroSql(
+            PRIVILEGIO_INSUFICIENTE, self.ligar("breakglass").cursor(),
+            "SET ROLE pg_use_reserved_connections",
+        )
+
+    def test_o_bootstrap_repoe_a_pertenca_e_as_opcoes(self) -> None:
+        admin = ligacao.ligar("admin")
+        admin.autocommit = True
+        self.addCleanup(admin.close)
+        c = admin.cursor()
+        self.addCleanup(bootstrap.aplicar)
+        c.execute(f"REVOKE pg_use_reserved_connections FROM {bg.PAPEL}")
+        self.assertIn(
+            f"pertenca garantida: {bg.PAPEL} pertence a pg_use_reserved_connections",
+            bootstrap.aplicar(),
+        )
+        c.execute(f"GRANT pg_use_reserved_connections TO {bg.PAPEL} WITH ADMIN OPTION, SET TRUE")
+        feito = bootstrap.aplicar()
+        self.assertEqual(sum("pertenca revogada" in linha for linha in feito), 1)
+        self.test_o_papel_pertence_por_heranca_e_sem_set_role()
+
+    def test_com_as_ligacoes_dos_servicos_esgotadas_o_portao_ainda_liga(self) -> None:
+        """Abre ligacoes do `kamba_app` ate a base recusar a seguinte com 53300.
+        Ai, o `kamba_batch` tambem e recusado, e o `kamba_breakglass` liga e
+        tem o `EXECUTE` da porta (a escrita mede-se nos ensaios do KAM-263)."""
+        abertas: list = []
+
+        def fechar_todas() -> None:
+            for conexao in abertas:
+                conexao.close()
+
+        self.addCleanup(fechar_todas)
+        [(maximo,)] = self.consultar("SHOW max_connections")
+        recusa = None
+        for _ in range(int(maximo) + 1):
+            try:
+                abertas.append(ligacao.ligar("app"))
+            except Exception as erro:  # noqa: BLE001 - o codigo confere-se abaixo
+                recusa = erro
+                break
+        self.assertIsNotNone(recusa, "a base nunca recusou uma ligacao do kamba_app")
+        self.assertEqual(sqlstate(recusa), "53300", recusa)
+        self.assertIn("pg_use_reserved_connections", str(recusa))
+        with self.assertRaises(Exception) as servico:
+            abertas.append(ligacao.ligar("batch"))
+        self.assertEqual(sqlstate(servico.exception), "53300")
+        portao = ligacao.ligar("breakglass")
+        abertas.append(portao)
+        cursor = portao.cursor()
+        cursor.execute(
+            "SELECT has_function_privilege(current_user, "
+            "'platform.breakglass_registar(text, text, text, bytea)', 'EXECUTE')"
+        )
+        self.assertEqual(cursor.fetchone()[0], True)
 
 
 def dataclasses_replace(objecto, **mudar):
