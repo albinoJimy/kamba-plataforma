@@ -53,6 +53,8 @@ def vivos(tipo: str = "Deployment") -> list[dict]:
                 origem = d["metadata"].get("annotations", {}).get(gerar.ORIGEM)
                 if origem:
                     modelo["template"]["spec"]["containers"][0]["image"] = IMAGENS[origem]
+                for entrada in modelo["template"]["spec"].get("initContainers", []):
+                    entrada["image"] = IMAGENS[aplicar.DB]
                 if tipo == "Deployment":
                     d["status"] = {"readyReplicas": d["spec"].get("replicas", 1)}
                 resultado.append(d)

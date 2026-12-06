@@ -773,7 +773,23 @@ REGRAS_OBRIGATORIAS = ("estado_contra_caixa",)
 #: com a `publico/main` em `cf58669b` (o #346 fundido): o bloco do KAM-255 ganha a
 #: verificacao. **242 medidos**, e `242 // 2` sao 121. Sobe para 121, que serve
 #: ate aos 243.
-MINIMO_DE_BLOCOS_MEDIDOS = 121
+#:
+#: **O 243.o e o do KAM-303**, depois do KAM-255. Medido na arvore da integracao
+#: com a `publico/main` em `f55d73b7` (o #348 fundido): o bloco do KAM-303 ganha a
+#: verificacao. **243 medidos**, e `243 // 2` sao 121. Fica em 121, que serve
+#: ate aos 243; o 244.o pede 122.
+#:
+#: **O 244.o e o do KAM-305**, depois do KAM-303. Medido na arvore da
+#: integracao com a `publico/main` em `c9902425` (o #349 fundido): o bloco do
+#: KAM-305 ganha a verificacao. **244 medidos**, e `244 // 2` sao 122. Sobe
+#: para 122, que serve ate aos 245.
+#:
+#: **O 245.o e o do KAM-309, e o 246.o o do KAM-310**, depois do KAM-305.
+#: Medido na arvore da integracao com a `publico/main` em `ef98a427` (o #342
+#: e o #349 fundidos), com o #343 por baixo: os dois blocos ganham a
+#: verificacao. **246 medidos**, e `246 // 2` sao 123. Sobe para 123, que
+#: serve ate aos 247.
+MINIMO_DE_BLOCOS_MEDIDOS = 123
 
 #: Quantos blocos existem, no minimo. O mesmo argumento, para a camada de baixo:
 #: se o `ler_blocos` deixar de ver a populacao, o piso de cima podia continuar a

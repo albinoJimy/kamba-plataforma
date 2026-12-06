@@ -8,10 +8,10 @@ os argumentos no 3, a `tool_audit` no 7.
 
 | Tool | Classe | O que faz |
 |---|---|---|
-| `create_product_draft` | `write`, passo 4 dispensado | uma foto nova (`receber`), uma resposta do dono (`responder`), «e o mesmo produto?» (`mesmo_produto`) |
+| `create_product_draft` | `write`, passo 4 dispensado | uma foto nova (`receber`), uma resposta do dono (`responder`), «e o mesmo produto?» (`mesmo_produto`), o nome novo de um publicado (`mudar_nome_publicado`, KAM-303) |
 | `ask_missing_fields` | `read` | as perguntas em aberto de uma ingestao, sem as contar |
 | `publish_product` | `write`, botao `confirm:{action_id}` | a etapa 9 do KAM-049 (`confirmar`), com o screening da publicacao e o `assertPublishable` do COM |
-| `get_catalog_status` | `read` | as contagens, como *facts* `count`, e os rascunhos a espera do dono |
+| `get_catalog_status` | `read` | as contagens, como *facts* `count`, os rascunhos a espera do dono e os publicados (KAM-303) |
 
 ## O que o modelo nunca escreve
 
@@ -52,6 +52,17 @@ accao esta `confirmada`, e deste contacto, e e do tipo certo.
 
 O `detalhe` e o codigo do dominio, e nunca um valor nem o texto do dono.
 
+## O nome de um publicado (KAM-303)
+
+Escolha da coordenacao de 2026-12-05 (via b do bloco), reversivel. O dono
+escreve «nome: ...» e a vertical manda-o como `respostas={"nome": ...}`, **o
+mesmo modelo de argumentos** de sempre. Numa ingestao `publicada`, que e final,
+o executor nao chama o `responder` (que a devolvia sem escrever): chama o
+`mudar_nome_publicado` do KAM-049, que muda o nome **no Registo**, pelo
+screening e pelo *trigger* do KAM-202, e so numa oferta que o Registo tem
+`publicado`. A resposta diz o desfecho em `nome_mudado`. Para a vertical encontrar um publicado pela referencia `PRD-…`, o
+`get_catalog_status` devolve tambem os publicados (`publicadas`).
+
 ## A tomada e o prazo (KAM-244)
 
 O `create_product_draft` de uma foto tem 25 s (`TECTOS_POR_TOOL`), e corre o
@@ -83,11 +94,15 @@ from kamba_core.catalogo import estados
 from kamba_core.catalogo.extraccao import DONO_TEXTO, DONO_VOZ
 from kamba_core.catalogo.pipeline import (
     MOTIVO_CATEGORIA,
+    NOME_FORA_DO_CATALOGO,
+    NOME_PUBLICADO,
+    NOME_RECUSADO,
     REGRAS_RETOMAVEIS,
     SUGESTAO,
     ConfirmacaoDoDono,
     ConfirmacaoRecusada,
     IngestaoInexistente,
+    MudancaDeNome,
     PublicacaoRecusada,
     Resultado,
     ServicoDeIngestao,
@@ -129,6 +144,17 @@ _UUID: Final = r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 #: grafo resolve uma referencia `PRD-…` (a mensagem ao dono mostra so cinco).
 LIMITE_DE_PENDENTES: Final = 20
 
+#: Quantos publicados o `get_catalog_status` devolve, os mais recentes primeiro
+#: (KAM-303). *Proposta*: e por esta lista que o grafo resolve a referencia
+#: `PRD-…` de um publicado, para lhe mudar o nome; um publicado mais antigo do
+#: que estes nao se encontra pelo chat.
+LIMITE_DE_PUBLICADAS: Final = 200
+
+#: O desfecho de um nome novo **recusado** pelo screening a espera de um humano
+#: (o classificador em baixo, ou a `condicional` anterior do mesmo texto): o dono
+#: le que o nome fica para revisao, e nao que o nome nao serve.
+NOME_EM_REVISAO: Final = "em_revisao"
+
 #: Os estados de cada contagem do criterio 9.
 RASCUNHOS: Final = (estados.A_PERGUNTAR, estados.RASCUNHO)
 PUBLICADOS: Final = (estados.PUBLICADA,)
@@ -147,6 +173,13 @@ SQL_PENDENTES: Final = (
     "SELECT id::text, estado FROM platform.catalog_ingestions "
     "WHERE tenant_id = %s::uuid AND (estado IN ('a_perguntar', 'rascunho') "
     "OR (estado = 'bloqueada_categoria' AND categoria_restrita = ANY(%s::text[]))) "
+    "ORDER BY atualizado_at DESC, id LIMIT %s"
+)
+
+#: Os publicados do tenant, os mais recentes primeiro (KAM-303).
+SQL_PUBLICADAS: Final = (
+    "SELECT id::text FROM platform.catalog_ingestions "
+    "WHERE tenant_id = %s::uuid AND estado = 'publicada' "
     "ORDER BY atualizado_at DESC, id LIMIT %s"
 )
 
@@ -236,6 +269,11 @@ def _retomavel(linha: Ingestao | None) -> bool:
     )
 
 
+def _publicada(linha: Ingestao | None) -> bool:
+    """Se a ingestao esta `publicada` (KAM-303): o nome dela muda no Registo."""
+    return linha is not None and linha.estado == estados.PUBLICADA
+
+
 def vista(linha: Ingestao, *, motivo: str | None = None, mesmo_produto_que: str | None = None) -> dict[str, Any]:
     """O que o grafo precisa de uma ingestao para falar com o dono. Sem texto da foto em registos."""
     dados: dict[str, Any] = {
@@ -299,6 +337,29 @@ def _nome_nao_sai(linha: Ingestao) -> bool:
     )
 
 
+def _do_nome_novo(mudanca: MudancaDeNome) -> dict[str, Any]:
+    """A vista de um publicado depois do nome novo (KAM-303): o desfecho, e o aviso do KAM-301.
+
+    O aviso pergunta-se com o nome novo e com os termos que o Registo tem agora
+    (o painel pode ter mudado o preco); o stock e o da ingestao, como no
+    rascunho. A pergunta continua a ser a `Oferta` e a guarda, sem copia.
+    """
+    linha = mudanca.ingestao
+    dados = vista(linha)
+    desfecho = mudanca.desfecho
+    if desfecho == NOME_RECUSADO and mudanca.regra in REGRAS_DE_REVISAO:
+        desfecho = NOME_EM_REVISAO
+    dados["nome_mudado"] = desfecho
+    dados["nome_nao_sai"] = False
+    oferta = mudanca.oferta
+    if desfecho in (NOME_PUBLICADO, NOME_FORA_DO_CATALOGO) and oferta is not None and linha.sku:
+        preco = int(oferta.preco_minor) if oferta.preco_minor and oferta.preco_minor.isdigit() else None
+        dados["nome_nao_sai"] = nome_nao_sai(
+            linha.sku, mudanca.nome, oferta.preco_tipo, preco_minor=preco, stock=_inteiro(_produto(linha), "stock")
+        )
+    return dados
+
+
 # ------------------------------------------------------------------ os executores
 
 
@@ -329,6 +390,13 @@ def ler_estado(ligacao: Any, tenant_id: str) -> tuple[dict[str, int], list[tuple
         cursor.execute(SQL_PENDENTES, (tenant_id, list(REGRAS_RETOMAVEIS), LIMITE_DE_PENDENTES))
         pendentes = [(str(i), str(e)) for i, e in cursor.fetchall()]
     return por_estado, pendentes
+
+
+def ler_publicadas(ligacao: Any, tenant_id: str) -> list[str]:
+    """Os `id` dos publicados deste tenant, os mais recentes primeiro (KAM-303)."""
+    with tenant_guard.tx(ligacao, tenant_id) as cursor:
+        cursor.execute(SQL_PUBLICADAS, (tenant_id, LIMITE_DE_PUBLICADAS))
+        return [str(i) for (i,) in cursor.fetchall()]
 
 
 def _ref_da_accao(ingestao_id: str, versao_texto: str, tentativa: int = 1) -> str:
@@ -442,6 +510,14 @@ def executores(
                 resultado = servico.mesmo_produto(
                     tenant, args.ingestao, e_o_mesmo=args.mesmo_produto, sintetica=portas.sintetica
                 )
+            elif set(respostas) == {"nome"} and _publicada(servico.repositorio.ler(tenant, args.ingestao or "")):
+                # KAM-303: o nome novo de um publicado muda no Registo, e a
+                # ingestao (final) fica como esta. Ver o cabecalho.
+                assert args.ingestao is not None
+                mudanca = servico.mudar_nome_publicado(
+                    tenant, args.ingestao, respostas["nome"], fonte=DONO_VOZ if args.voz else DONO_TEXTO
+                )
+                return Resposta(data=_do_nome_novo(mudanca))
             elif not respostas and _retomavel(servico.repositorio.ler(tenant, args.ingestao or "")):
                 # KAM-244: o botao «tentar outra vez» de uma ingestao que o
                 # screening nao chegou a decidir (sem tempo, ou em baixo). O
@@ -462,6 +538,9 @@ def executores(
                 )
         except IngestaoInexistente:
             raise ErroDeBackend(NOT_FOUND, "ingestao_desconhecida") from None
+        except ConfirmacaoRecusada:
+            # KAM-303: so o `mudar_nome_publicado` a levanta aqui — sem nome novo.
+            raise ErroDeBackend(VALIDATION_ERROR, "nome_vazio") from None
         except FotoPorLigarError:
             raise ErroDeBackend(UPSTREAM_DOWN, "foto_indisponivel") from None
         except LojaLimitada:
@@ -539,13 +618,22 @@ def executores(
         except ConflitoDeEstado:
             raise ErroDeBackend(UPSTREAM_TIMEOUT, "ingestao_mudou") from None
         linha = resultado.ingestao
-        return Resposta(data=vista(linha), facts=_facts_do_produto(linha, agora()))
+        dados = vista(linha)
+        # KAM-303: a mensagem de publicado leva a referencia quando o nome nao sai.
+        dados["nome_nao_sai"] = _nome_nao_sai(linha)
+        return Resposta(data=dados, facts=_facts_do_produto(linha, agora()))
 
     def get_catalog_status(pedido: Pedido) -> Resposta:
         _exigir_ligacao(pedido)
         por_estado, lidos = ler_estado(pedido.ligacao, pedido.ctx.tenant_id)
         pendentes = [
             {"ingestao": i, "referencia": regras.referencia_do_produto(i), "estado": e} for i, e in lidos
+        ]
+        # KAM-303: os publicados, para a referencia de um nome novo. Sem contagem
+        # nem numero no texto: so a referencia, que e de letras.
+        publicadas = [
+            {"ingestao": i, "referencia": regras.referencia_do_produto(i), "estado": estados.PUBLICADA}
+            for i in ler_publicadas(pedido.ligacao, pedido.ctx.tenant_id)
         ]
         contagens = {
             "rascunhos": sum(por_estado.get(e, 0) for e in RASCUNHOS),
@@ -554,7 +642,7 @@ def executores(
         }
         instante = _iso(agora())
         facts = tuple(Fact(str(uuid.uuid4()), "count", valor, instante) for valor in contagens.values())
-        return Resposta(data={**contagens, "pendentes": pendentes}, facts=facts)
+        return Resposta(data={**contagens, "pendentes": pendentes, "publicadas": publicadas}, facts=facts)
 
     return {
         "create_product_draft": create_product_draft,

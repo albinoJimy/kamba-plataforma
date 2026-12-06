@@ -162,6 +162,7 @@ class Mundo:
         self.camada = ToolLayer(Catalogo(especificacoes), abrir_ligacao=self.ligacao.nova_vaga)
         self._remendos = [
             mock.patch.object(catalogo_tools, "ler_estado", self._ler_estado),
+            mock.patch.object(catalogo_tools, "ler_publicadas", self._ler_publicadas),
             mock.patch.object(catalogo_tools, "ler_accao", self.accoes.ler),
             mock.patch.object(catalogo_tools.accoes, "propor", self.accoes.propor),
         ]
@@ -187,6 +188,11 @@ class Mundo:
             or (i.estado == "bloqueada_categoria" and i.categoria_restrita == "screening_indisponivel")
         ]
         return por_estado, pendentes[: catalogo_tools.LIMITE_DE_PENDENTES]
+
+    def _ler_publicadas(self, _ligacao: Any, tenant: str) -> list[str]:
+        """O `SQL_PUBLICADAS` do KAM-303: os publicados do tenant, os mais recentes primeiro."""
+        do_tenant = [i for i in self.repo.todas() if i.tenant_id == tenant and i.estado == "publicada"]
+        return [i.id for i in reversed(do_tenant)][: catalogo_tools.LIMITE_DE_PUBLICADAS]
 
     # ---------------------------------------------------------- pela ToolLayer
 

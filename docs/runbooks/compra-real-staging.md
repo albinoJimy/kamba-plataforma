@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-281** — O guião da compra real com um telemóvel: o que se corre, o que se mede e o que conta como verde ([`../../specs/EPIC-08_Topologia_Operacao.md`](../../specs/EPIC-08_Topologia_Operacao.md)) |
-| Versão | 1.2 |
+| Versão | 1.3 |
 | Ambiente | `staging`, no k3s do fundador ([`../adr/ADR-L013-ambiente-de-validacao.md`](../adr/ADR-L013-ambiente-de-validacao.md)). **Nunca `prod`**: os comandos recusam outro ambiente antes de falar com o cluster |
 | Comando | `python -m compra_real` ([`../../tools/compra_real/`](../../tools/compra_real/)), a partir de `tools/`, com `PYTHONIOENCODING=utf-8` |
 | Quem o corre | **Alguém que não o escreveu**: um operador, com o acesso da equipa ao cluster (linha (o) do ADR-L013), e quem testa, com o telemóvel |
@@ -52,12 +52,55 @@ Cada passo diz o que se faz, quem o faz, a prova e o prazo. Um passo sem prova n
 | # | Passo | Quem | O que se faz | Prova | Prazo |
 |---|---|---|---|---|---|
 | 1.1 | Consentimento | fundador | Escreve e guarda, fora do repositório, o consentimento para usar o telemóvel dele nesta campanha | Diz à coordenação que existe; o texto não entra aqui | antes de 1.2 |
-| 1.2 | As chaves de terceiros | fundador | Põe no cofre as chaves da app de teste da Meta, do *token* do canal, da *sandbox* do facilitador e do fornecedor do LLM | Os nomes no ConfigMap dos nomes; nenhum valor sai do nó | antes de 1.3 |
+| 1.2 | As chaves de terceiros | fundador | Põe no cofre as chaves da app de teste da Meta, do *token* do canal, da *sandbox* do facilitador e do fornecedor do LLM, e o *token* de serviço do cofre no nó (§1.2.1) | A confirmação do §1.2.1 diz `True` em cada nome; os nomes no ConfigMap dos nomes; nenhum valor sai do nó | antes de 1.3 |
 | 1.3 | Os segredos e a pilha | operador | `python -m k3s_staging --root .. segredos …` no nó, com o cofre, e `python -m k3s_staging --root .. aplicar --ambiente staging --kubeconfig <kubeconfig> --contexto <contexto>` | O `aplicar` sai com 0: todos os serviços prontos | 30 min |
 | 1.4 | A loja, de raiz | operador | A primeira corrida da loja usou identificadores fictícios da Meta: `python ../db/loja_staging.py … limpar --destruir-volumes`, `aplicar` outra vez (base nova), e a ordem do KAM-276 com os identificadores reais: `semear --sem-activar`, a conta do facilitador (KAM-278), `semear`, o `segredos` outra vez se o 1.3 saiu com 1 por o consumidor ainda não correr (o *token* do canal cifra-se nele, KAM-296), `aplicar` e `verificar` | O `verificar` abre a credencial; o `contar` diz as linhas da loja | 30 min |
 | 1.5 | O telemóvel na app | quem testa | Regista o próprio telemóvel como destinatário de teste na app da Meta, pela consola da Meta | A primeira mensagem do §2 tem resposta | antes de 1.6 |
 | 1.6 | A saúde | operador | `python -m compra_real --root .. saude $A` | `saude.json` com `estado: verde`: todos os Deployments prontos nas duas amostras, **zero reinícios** e os mesmos Pods ao fim de **10 minutos**, e uma sonda de prontidão em cada serviço (a prova de saúde dele) | 10 min |
 | 1.7 | Nenhum simulador | operador | `python -m compra_real --root .. conferir $A` | `conferencia.json` sem achados (§3); com um achado, **pára aqui** | 1 min |
+
+### 1.2.1 O cofre no nó: o Doppler e o *token* de serviço
+
+O `segredos --doppler` corre o guião no nó com `doppler run -- python3 -` (`../../tools/k3s_staging/valores.py`):
+as chaves de terceiros e as cifradas chegam-lhe pelo ambiente do nó, e **sem o `doppler` no nó não há porta para
+um valor externo**, porque o `ssh` não leva o ambiente desta máquina. Decisão do fundador de 2026-12-05: o nó tem
+o CLI do Doppler, e só ele, instalado pelo repositório `apt` oficial e assinado. O *token* de serviço é **só de
+leitura** e do projecto de `staging`. Põe-no o fundador **directamente no nó**: o *token* nunca passa pelo chat nem
+pelo repositório.
+
+**A instalação, como `root` no nó, uma vez.** A impressão digital da chave tem de acabar em `DE2A7741A397C129`:
+
+```bash
+curl -sLf --retry 3 --tlsv1.2 --proto '=https' \
+  'https://packages.doppler.com/public/cli/gpg.DE2A7741A397C129.key' \
+  | gpg --dearmor -o /usr/share/keyrings/doppler-archive-keyring.gpg
+gpg --show-keys /usr/share/keyrings/doppler-archive-keyring.gpg
+echo 'deb [signed-by=/usr/share/keyrings/doppler-archive-keyring.gpg] https://packages.doppler.com/public/cli/deb/debian any-version main' \
+  > /etc/apt/sources.list.d/doppler-cli.list
+apt-get update && apt-get install -y doppler
+doppler --version
+```
+
+**O *token*, pelo fundador, como `root` no nó.** O `read -rs` lê o *token* sem o mostrar, e o valor não entra
+na linha de comando, por isso o histórico da *shell* guarda só esta linha. O `printf` é interno da *shell*, e por
+isso o valor também não aparece na lista de processos:
+
+```bash
+read -rs DOPPLER_TOKEN && printf '%s' "$DOPPLER_TOKEN" | doppler configure set token --scope / && unset DOPPLER_TOKEN
+```
+
+**A confirmação, sem mostrar valor nenhum.** Sai uma linha por nome, com `True` ou `False`:
+
+```bash
+doppler run -- python3 -c 'import os; [print(n, bool(os.environ.get(n))) for n in ("KAMBA_SECRET_PROXYPAY_API_KEY", "LOJA_TOKEN_DO_CANAL")]'
+```
+
+Com `True` nos dois, o 1.3 corre com `--doppler`. O `segredos` diz só nomes e contagens. Um `False` quer dizer que
+o *token* abre o projecto mas falta essa chave no cofre. Um erro do `doppler` quer dizer que o *token* não ficou
+configurado ou não abre o projecto.
+
+A leitura do *token* pela entrada (`doppler configure set token` sem o valor no argumento) é a forma que a
+documentação do Doppler dá, e é INDÍCIO até à primeira corrida no nó.
 
 ---
 
@@ -221,3 +264,4 @@ Sai vazio. Corre-se antes da campanha, sobre a árvore que se aplicou.
 | 1.0 | Dezembro 2026 | Guião criado pelo **KAM-281**: os passos, os prazos, as provas, os quatro estados, a ordem do fim e o que fica por provar | KAM-281 |
 | 1.1 | Dezembro 2026 | **KAM-296:** o passo 1.4 deixa de pedir a `credencial` da loja, que saiu; o *token* do canal entra cifrado pelo `segredos` do nó, e numa pilha de raiz corre-se outra vez depois do `aplicar` | KAM-296 |
 | 1.2 | Dezembro 2026 | **KAM-297:** o passo 2.7 passa a ser o comando `pagar` (o pagamento simulado da *sandbox*, no Pod do `pay`), e a rota do cancelamento mede-se com o `cancelamento` antes da campanha. A forma do pedido continua INDÍCIO até à primeira corrida com as chaves. Escrita como 1.1 e renumerada na integração, depois do KAM-296 | KAM-297 |
+| 1.3 | Dezembro 2026 | **KAM-309**, por decisão do fundador de 2026-12-05: o §1.2.1 põe o CLI do Doppler no nó pelo `apt` oficial e assinado, e diz o comando do *token* de serviço (lido sem eco e fora do histórico) e a confirmação sem valores. O 1.2 passa a pedir a confirmação | KAM-309 |

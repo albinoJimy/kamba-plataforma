@@ -168,6 +168,8 @@ class TestBorda(unittest.TestCase):
         # KAM-310: o nginx da politica escuta onde a borda o procura.
         conf = (RAIZ / "infra/compose/staging/privacidade/default.conf").read_text(encoding="utf-8")
         self.assertIn(f"listen {borda.PORTAS['privacidade']};", conf)
+        # KAM-310, decisao do fundador de 2026-12-06: o nginx nao anuncia a versao.
+        self.assertIn("\n  server_tokens off;\n", conf)
 
     def test_cada_servico_da_pilha_tem_rota_ou_razao(self):
         alvos = {s for _, _, s in borda.regras(BORDA)}

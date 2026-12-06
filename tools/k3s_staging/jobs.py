@@ -51,7 +51,7 @@ _CREDENCIAL = re.compile(r"_DB_URL$|_PASSWORD$|DATABASE_URL$")
 #: O que um Pod e um contentor de *job* podem ter. Outra chave fica por conferir, e recusa-se.
 DO_POD = frozenset({
     "automountServiceAccountToken", "containers", "dnsPolicy", "enableServiceLinks", "restartPolicy",
-    "securityContext", "volumes", "dnsConfig",
+    "securityContext", "volumes", "dnsConfig", "initContainers",
 })
 DO_CONTENTOR = frozenset({
     "name", "image", "imagePullPolicy", "command", "args", "env", "resources", "securityContext", "volumeMounts",
@@ -218,6 +218,9 @@ def cronjob(raiz: Path, job: Job, modelo: fonte.Servico, chaves: list[str]) -> d
                         "containers": [contentor],
                         "dnsPolicy": "None",
                         "enableServiceLinks": False,
+                        # KAM-309: sem repeticao (`backoffLimit: 0`), quem perde a corrida das regras
+                        # de rede do Pod novo sai com 1; a espera ganha-a antes do contentor do *job*.
+                        "initContainers": [gerar.contentor_de_espera()],
                         "restartPolicy": "Never",
                         "securityContext": gerar.do_pod(modelo.gid),
                         "volumes": volumes,
@@ -413,6 +416,8 @@ def cronjobs(objectos: Mapping[str, list[dict]], jobs: list[Job]) -> list[str]:
             and fontes[-1:] == [("configMap", {"name": "lancador"})]
             and [k for k, _ in fontes[1:-1]] in ([], ["secret"]),
             "espera pela base": volumes.get(gerar.GATILHO, {}).get("configMap") == {"name": gerar.MARCA, "optional": False},
+            # KAM-309: a corrida das regras de rede ganha-se antes do contentor do *job*.
+            "espera pela rede": pod.get("initContainers") == [gerar.contentor_de_espera()],
             "o horario": job is None or (especificacao.get("schedule"), especificacao.get("timeZone")) == (job.cron, "Etc/UTC"),
             "sem credencial do cluster": pod.get("automountServiceAccountToken") is False,
             "um contentor endurecido": len(pod.get("containers", [])) == 1 and _endurecido(pod["containers"][0]),
