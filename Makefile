@@ -935,9 +935,16 @@ dict-export:
 # a seguir. Um vermelho de qualquer um falha o alvo, e o `coverage_gate` so corre
 # com os dois verdes. O que as suites escrevem fora de um temporario, e porque
 # nao se pisam, esta no docs/ci.md §3.
+#
+# **O `trap` existe porque o `&` numa shell nao interactiva ignora o SIGINT e o
+# SIGQUIT** no filho: um Ctrl-C matava o `coverage-python` e deixava o
+# `ordem-dos-ensaios` orfao, a correr minutos e a escrever no mesmo registo da
+# corrida seguinte. Num INT, TERM ou HUP, a receita manda TERM ao grupo inteiro,
+# que o filho nao ignora (achado da revisao adversarial do KAM-311).
 ci-4: coverage-node
 	@mkdir -p ci/coverage
-	@registo="$(ROOT)/ci/coverage/ordem-dos-ensaios.log"; \
+	@trap 'trap - INT TERM HUP; kill -TERM 0 2>/dev/null; exit 130' INT TERM HUP; \
+	  registo="$(ROOT)/ci/coverage/ordem-dos-ensaios.log"; \
 	  $(MAKE) ordem-dos-ensaios >"$$registo" 2>&1 & ordem=$$!; \
 	  cobertura=0; $(MAKE) coverage-python || cobertura=$$?; \
 	  estado_ordem=0; wait $$ordem || estado_ordem=$$?; \

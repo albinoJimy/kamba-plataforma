@@ -38,7 +38,9 @@ from __future__ import annotations
 import ast
 import dataclasses
 import json
+import os
 import re
+import tempfile
 import time
 import unittest
 from pathlib import Path
@@ -93,6 +95,24 @@ LIMIAR_DE_DICIONARIO = 90.0
 #: Onde a medicao se publica (criterio 3).
 RAIZ = Path(__file__).resolve().parents[3]
 DESTINO_DA_MEDICAO = RAIZ / "ci" / "pii" / "recall.json"
+
+
+def _publicar(caminho: Path, texto: str, encoding: str = "utf-8") -> None:
+    """Escreve num temporario ao lado e troca-o com `os.replace`, que e atomico.
+
+    O *gate* 4 corre esta suite duas vezes ao mesmo tempo (KAM-311: no
+    `coverage-python` e no `ordem-dos-ensaios`). Um `write_text` trunca primeiro,
+    e a leitura logo a seguir da outra corrida podia apanhar o ficheiro vazio.
+    """
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    descritor, temporario = tempfile.mkstemp(dir=caminho.parent, prefix=f".{caminho.name}.")
+    try:
+        with os.fdopen(descritor, "w", encoding=encoding, newline="\n") as ficheiro:
+            ficheiro.write(texto)
+        os.replace(temporario, caminho)
+    except BaseException:
+        Path(temporario).unlink(missing_ok=True)
+        raise
 
 #: A raiz da fonte do AGR, para a politica AST.
 FONTE = RAIZ / "services" / "agr" / "src" / "kamba_agr"
@@ -550,7 +570,8 @@ class TestCorpusDePii(unittest.TestCase):
         seus alertas, e a mesma que o `ci/x11/` usa para o varrimento do KAM-068.
         """
         DESTINO_DA_MEDICAO.parent.mkdir(parents=True, exist_ok=True)
-        DESTINO_DA_MEDICAO.write_text(
+        _publicar(
+            DESTINO_DA_MEDICAO,
             json.dumps(
                 {
                     "ticket": "KAM-112",
@@ -1180,7 +1201,8 @@ class TestLatencia(unittest.TestCase):
         p95 = duracoes[int(len(duracoes) * 0.95) - 1]
 
         DESTINO_DA_MEDICAO.parent.mkdir(parents=True, exist_ok=True)
-        (DESTINO_DA_MEDICAO.parent / "latencia.json").write_text(
+        _publicar(
+            DESTINO_DA_MEDICAO.parent / "latencia.json",
             json.dumps(
                 {
                     "ticket": "KAM-112",

@@ -214,23 +214,43 @@ class TestCablagemNoMakefile(unittest.TestCase):
             receita.index('$(MAKE) coverage-python'),
         )
 
-    def test_um_vermelho_de_qualquer_um_falha_e_o_gate_espera_pelos_dois(self) -> None:
-        """O `wait` vem depois do `coverage-python` e antes do `coverage_gate`.
+    #: A receita inteira, por igualdade. Os ensaios por substring da primeira
+    #: versao deixavam passar tres mutantes que davam o *gate* verde com um
+    #: vermelho la dentro (`estado_ordem=0;` depois do `wait`, `cobertura=0;`
+    #: depois do `coverage-python`, e `& true & ordem=$$!`, que espera pelo pid
+    #: errado). Achado da revisao adversarial do KAM-311. Quem mudar a receita
+    #: muda esta copia, e a revisao le as duas lado a lado.
+    RECEITA_DO_CI_4 = (
+        'ci-4: coverage-node\n'
+        '\t@mkdir -p ci/coverage\n'
+        "\t@trap 'trap - INT TERM HUP; kill -TERM 0 2>/dev/null; exit 130' INT TERM HUP; \\\n"
+        '\t  registo="$(ROOT)/ci/coverage/ordem-dos-ensaios.log"; \\\n'
+        '\t  $(MAKE) ordem-dos-ensaios >"$$registo" 2>&1 & ordem=$$!; \\\n'
+        '\t  cobertura=0; $(MAKE) coverage-python || cobertura=$$?; \\\n'
+        '\t  estado_ordem=0; wait $$ordem || estado_ordem=$$?; \\\n'
+        '\t  cat "$$registo"; \\\n'
+        '\t  if [ "$$estado_ordem" != "0" ]; then \\\n'
+        '\t    echo "    FALHA: ordem-dos-ensaios (codigo $$estado_ordem)" >&2; \\\n'
+        '\t  else \\\n'
+        '\t    rm -f "$$registo"; \\\n'
+        '\t  fi; \\\n'
+        '\t  if [ "$$cobertura" != "0" ] || [ "$$estado_ordem" != "0" ]; then exit 1; fi\n'
+        '\t@echo "==> gate 4: cobertura contra ci/thresholds.yaml"\n'
+        '\t@if [ -x "$(VENV_PYTHON)" ]; then PY="$(VENV_PYTHON)"; else PY="$(PYTHON)"; fi; \\\n'
+        '\t  "$$PY" tools/coverage_gate.py --root $(ROOT)'
+    )
 
-        Sem o `wait`, um vermelho do `ordem-dos-ensaios` em segundo plano
-        perdia-se e o *gate* ficava verde; e o `|| cobertura=$$?` impede que o
-        `-e` da receita saia antes de esperar e de imprimir o registo.
-        """
-        receita = self._receita_do_ci_4()
-        self.assertIn('cobertura=0; $(MAKE) coverage-python || cobertura=$$?', receita)
-        self.assertIn('wait $$ordem || estado_ordem=$$?', receita)
-        self.assertLess(receita.index('coverage-python ||'), receita.index('wait $$ordem'))
-        self.assertLess(receita.index('wait $$ordem'), receita.index('cat "$$registo"'))
-        self.assertIn(
-            'if [ "$$cobertura" != "0" ] || [ "$$estado_ordem" != "0" ]; then exit 1; fi',
-            receita,
-        )
-        self.assertLess(receita.index('wait $$ordem'), receita.index('coverage_gate.py'))
+    def test_a_receita_do_ci_4_e_esta(self) -> None:
+        """O `wait` espera pelos dois, um vermelho de qualquer um falha o alvo, o
+        `coverage_gate` so corre depois, e o `trap` nao deixa o ramo em segundo
+        plano orfao num Ctrl-C."""
+        self.assertEqual(self._receita_do_ci_4().lstrip('\n'), self.RECEITA_DO_CI_4)
+        # O make corre a **ultima** receita de um alvo repetido, e corre como
+        # dele uma linha com tabulacao depois de uma linha em branco: as duas
+        # ficavam fora do recorte (achado da revisao do seguimento).
+        self.assertEqual(len(re.findall(r'(?m)^ci-4:', self.texto)), 1)
+        depois = self.texto[self.texto.index(self.RECEITA_DO_CI_4) + len(self.RECEITA_DO_CI_4) :]
+        self.assertRegex(depois, r'^\n\n#')
 
     def test_o_alvo_existe_e_esta_em_phony(self) -> None:
         self.assertRegex(self.texto, r'(?m)^ordem-dos-ensaios:')
