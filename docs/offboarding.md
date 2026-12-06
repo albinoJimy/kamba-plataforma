@@ -58,10 +58,11 @@ refaz-se), as fases por fazer ficam `cancelada`, e nada se apaga. Um pedido novo
   só ela usa — a guarda do armazenamento continua a recusar estas chaves a todos os outros chamadores —,
   só dentro de `t/{tenant_id}/` do tenant que sai, e conta-o à parte dos canónicos, numa linha
   `sto.objectos_fora_da_forma` do `purge_log` (escrita só quando houve algum); o certificado soma-os aos
-  objectos do escopo `sto`. Uma chave que nem essa via aceita (um segmento vazio, `.`, `..`, ou um
-  caracter fora de `[A-Za-z0-9_.-]`) fica, e a unidade do STO fica `falhou`, com o alerta da fase
-  parada. A **exportação** não lê os bytes dele: a chave e o tamanho vão em `ficheiros.json`, o
-  manifesto (1.4.0) diz `objectos/<chave>` em `indisponiveis` com a razão, a fase conta-os em
+  objectos do escopo `sto`. Qualquer caracter serve, porque a chave vai codificada na URL; uma chave
+  que nem essa via aceita (acima de 1024 bytes, com um segmento vazio, `.`, `..`, ou um caracter de
+  controlo) fica, e a unidade do STO fica `falhou`, com o alerta da fase parada. A **exportação** não
+  lê os bytes dele: a chave e o tamanho vão em `ficheiros.json`, o manifesto diz `objectos/<chave>` em
+  `indisponiveis` com a razão (sem subir a versão: nenhum campo entra), a fase conta-os em
   `objectos_fora_da_forma`, e o resto do pacote sai.
 * **O contacto do dono** fica até o certificado lhe ser entregue, e sai logo a seguir.
 

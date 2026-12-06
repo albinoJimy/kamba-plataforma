@@ -24,6 +24,7 @@ import uuid
 import zipfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -47,7 +48,7 @@ COFRE = EnvSecretProvider(ambiente=AMBIENTE)
 
 
 def _pedido(metodo: str, chave: str | None, corpo: bytes = b"") -> int:
-    url = f"{CONFIG.endpoint}/{CONFIG.bucket}" + ("" if chave is None else f"/{chave}")
+    url = f"{CONFIG.endpoint}/{CONFIG.bucket}" + ("" if chave is None else f"/{quote(chave, safe='/')}")
     cabecalhos = assinar_pedido(
         metodo=metodo,
         url=url,
@@ -78,8 +79,18 @@ class ChavesForaDaFormaNoServidorReal(unittest.TestCase):
         self.a = str(uuid.uuid4())
         self.b = str(uuid.uuid4())
         self.sto = criar_storage_s3(config=CONFIG, secrets=COFRE)
+        # As tres ultimas: caracteres que a forma nao tem e a credencial do painel nao
+        # impede (KAM-252), um `%2e%2e` que, num servidor que descodificasse duas
+        # vezes, apontava para o objecto de B, e uma barra invertida — que o
+        # SeaweedFS 4.48 guarda como `/` (medido), e por isso a via estreita conta
+        # `\` como separador ao recusar `.` e `..`.
         self.fora_de_a = (f"t/{self.a}/solto.bin", f"t/{self.a}/foto/2026/13/x",
-                          f"t/{self.a}/Foto/X.JPG")
+                          f"t/{self.a}/Foto/X.JPG",
+                          f"t/{self.a}/media_imagem/2026/12/com espaço+~(x)",
+                          f"t/{self.a}/%2e%2e/%2e%2e/t/{self.b}/solto.bin",
+                          "t/" + self.a + "/com\\barra")
+        # Como o servidor as lista.
+        self.listadas_de_a = [k.replace(chr(92), "/") for k in self.fora_de_a]
         self.fora_de_b = f"t/{self.b}/solto.bin"
         for chave in (*self.fora_de_a, self.fora_de_b):
             self.assertEqual(_pedido("PUT", chave, b"fora"), 200, chave)
@@ -105,13 +116,14 @@ class ChavesForaDaFormaNoServidorReal(unittest.TestCase):
                      apoio.D0 + timedelta(days=2))
         self.assertEqual(
             [i for i in r["manifesto"]["indisponiveis"] if i["coleccao"].startswith("objectos/")],
-            [{"coleccao": f"objectos/{k}", "razao": RAZAO_FORA_DA_FORMA} for k in sorted(self.fora_de_a)])
-        self.assertEqual(base.fases[a]["exportacao"].resultado["objectos_fora_da_forma"], 3)
+            [{"coleccao": f"objectos/{k}", "razao": RAZAO_FORA_DA_FORMA} for k in sorted(self.listadas_de_a)])
+        self.assertEqual(base.fases[a]["exportacao"].resultado["objectos_fora_da_forma"], 6)
         pacote = b"".join(self.sto.get(Ctx(a), r["ref"]))
         with zipfile.ZipFile(io.BytesIO(pacote)) as z:
             listados = {f["chave"] for f in json.loads(z.read("ficheiros.json"))["linhas"]}
-            self.assertTrue(set(self.fora_de_a) <= listados)
-            self.assertFalse(any(b in n for n in [*z.namelist(), *listados]))
+            self.assertTrue(set(self.listadas_de_a) <= listados)
+            self.assertFalse(any(n.startswith(f"t/{b}/") or n.startswith(f"objectos/t/{b}/")
+                             for n in [*z.namelist(), *listados]), "nada de B no pacote de A")
 
         for fase in ("canal", "revogacao"):
             base.fases[a][fase] = apoio.LinhaDaFase(fase, "concluida", base.fases[a][fase].prazo_at, {})
@@ -121,7 +133,7 @@ class ChavesForaDaFormaNoServidorReal(unittest.TestCase):
         self.assertEqual(base.fases[a]["purga"].estado, "concluida")
         linhas = sorted((p[2], p[5], p[8]) for p in base.purge_log if p[2].startswith("sto."))
         # Canonicos: a foto, o objecto dos telefones e o pacote.
-        self.assertEqual(linhas, [(UNIDADE_DO_STO, "ok", 3), (UNIDADE_DO_STO_FORA_DA_FORMA, "ok", 3)])
+        self.assertEqual(linhas, [(UNIDADE_DO_STO, "ok", 3), (UNIDADE_DO_STO_FORA_DA_FORMA, "ok", 6)])
         # Adversarial: o tenant B fica com os dois, o fora da forma incluido.
         de_b = sorted(str(ref.key) for ref in self.sto.list(Ctx(b), f"t/{b}/"))
         self.assertEqual(len(de_b), 2)

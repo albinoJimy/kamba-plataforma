@@ -387,10 +387,11 @@ class _Corrida:
         apagados = 0
         fora = 0
 
-        def contados(cursor: Any) -> None:
-            # A unidade dos fora da forma so se escreve quando houve algum (KAM-304).
+        def contados(cursor: Any, concluida: bool = True) -> None:
+            # A unidade dos fora da forma so se escreve quando houve algum (KAM-304);
+            # numa unidade que falhou, nenhuma das duas se escreve a zero.
             for unidade, n in ((UNIDADE_DO_STO, apagados), (UNIDADE_DO_STO_FORA_DA_FORMA, fora)):
-                if n or unidade == UNIDADE_DO_STO:
+                if n or (concluida and unidade == UNIDADE_DO_STO):
                     r = self.registo(unidade, purge_log.RESULTADO_OK, objectos=n)
                     purge_log.escrever(cursor, r)
                     self.registos.append(r)
@@ -414,8 +415,7 @@ class _Corrida:
                 # **O que saiu antes da falha fica escrito** (achado 4): o
                 # `purge_log_so_ok_apaga_ck` nao deixa uma linha `falhou` contar
                 # objectos, e sem a linha `ok` estes nao apareciam em lado nenhum.
-                if apagados or fora:
-                    contados(cursor)
+                contados(cursor, concluida=False)
                 self.anotar(cursor, UNIDADE_DO_STO, purge_log.RESULTADO_FALHOU, purge_log.MOTIVO_ERRO)
 
             _em_batch(self.abrir, "offboarding_purga", falhou)

@@ -256,7 +256,7 @@ class TestPacote(unittest.TestCase):
         for f in manifesto["ficheiros"]:
             self.assertEqual(hashlib.sha256(ficheiros[f["nome"]]).hexdigest(), f["sha256"])
             self.assertEqual(len(ficheiros[f["nome"]]), f["bytes"])
-        self.assertEqual(manifesto["versao"], "1.4.0")
+        self.assertEqual(manifesto["versao"], "1.3.0")
         self.assertEqual(manifesto["coleccoes"], {"clientes": 1, "encomendas": 1, "ficheiros": 2})
         self.assertEqual(manifesto["indisponiveis"], [{"coleccao": "catalogo", "razao": RAZAO_SEM_CATALOGO}])
 
@@ -729,7 +729,7 @@ class TestExportacaoComBytes(unittest.TestCase):
         sto, refs = _sto_com_objectos((A, b"foto-de-a"), (B, b"foto-de-b"))
         base = BaseFalsa({A: com_telefones(sto, A, fases(pendentes="concluida"))})
         r = exportar(lambda: Ligacao(base), lambda: Ligacao(base), A, sto, D0 + timedelta(days=2))
-        self.assertEqual(r["manifesto"]["versao"], "1.4.0")
+        self.assertEqual(r["manifesto"]["versao"], "1.3.0")
         from kamba_core.storage.port import Ctx
 
         pacote = b"".join(sto.get(Ctx(A), r["ref"]))
@@ -948,8 +948,11 @@ def _canonico(sto, tenant: str, corpo: bytes):
 
 
 #: Chaves fora da forma canonica no prefixo de A: sem uuid, com o mes errado, a
-#: mais segmentos, e com maiusculas.
-FORA_DE_A = (f"t/{A}/solto.bin", f"t/{A}/foto/2026/13/x", f"t/{A}/foto/a/b/c/d/e", f"t/{A}/Foto/X.JPG")
+#: mais segmentos, com maiusculas, e com os caracteres que a forma nao tem e a
+#: credencial do painel nao impede (KAM-252): espaco, `%`, `+`, `~`, parenteses,
+#: barra invertida e unicode — um `%2e%2e` incluido, que nao e um `..`.
+FORA_DE_A = (f"t/{A}/solto.bin", f"t/{A}/foto/2026/13/x", f"t/{A}/foto/a/b/c/d/e", f"t/{A}/Foto/X.JPG",
+             f"t/{A}/media_imagem/2026/12/com espaço+%2e%2e~(x)\\y")
 FORA_DE_B = f"t/{B}/solto.bin"
 
 
@@ -969,15 +972,15 @@ class TestChavesForaDaForma(unittest.TestCase):
         self.assertEqual(sto.list(Ctx(A), f"t/{A}/"), [], "o prefixo de A fica vazio")
         self.assertEqual(base.fases[A]["purga"].estado, "concluida")
         sto_linhas = sorted((p[2], p[5], p[8]) for p in base.purge_log if p[2].startswith("sto."))
-        self.assertEqual(sto_linhas, [(UNIDADE_DO_STO, "ok", 1), (UNIDADE_DO_STO_FORA_DA_FORMA, "ok", 4)])
-        self.assertEqual(r["apagadas"][UNIDADE_DO_STO_FORA_DA_FORMA], 4)
+        self.assertEqual(sto_linhas, [(UNIDADE_DO_STO, "ok", 1), (UNIDADE_DO_STO_FORA_DA_FORMA, "ok", 5)])
+        self.assertEqual(r["apagadas"][UNIDADE_DO_STO_FORA_DA_FORMA], 5)
         # Adversarial: o tenant B fica intacto, o fora da forma dele incluido.
         self.assertEqual(sorted(i.chave for i in motor.list(f"t/{B}/", 100).itens)[-1], FORA_DE_B)
         self.assertEqual(len(motor.list(f"t/{B}/", 100).itens), 2)
         # O certificado conta os dois no escopo `sto`, e nao como tabela.
         cert = montar(A, D0, [(p[2], p[5], p[6], p[7] + p[8]) for p in base.purge_log],
                       copias_expiram_em_dias=35, anos_fiscais=None)
-        self.assertIn({"escopo": "sto", "objectos": 5}, cert["apagadas"])
+        self.assertIn({"escopo": "sto", "objectos": 6}, cert["apagadas"])
         self.assertNotIn(UNIDADE_DO_STO_FORA_DA_FORMA, {x.get("tabela") for x in cert["apagadas"]})
 
     def test_sem_fora_da_forma_a_purga_nao_escreve_a_unidade_deles(self) -> None:
@@ -991,15 +994,15 @@ class TestChavesForaDaForma(unittest.TestCase):
     def test_uma_chave_que_a_via_estreita_recusa_falha_a_unidade_e_fica(self) -> None:
         from kamba_core.offboarding.purga import UNIDADE_DO_STO, UNIDADE_DO_STO_FORA_DA_FORMA
 
-        recusada = f"t/{A}/z com espaco"  # depois da outra, pela ordem da listagem
+        recusada = f"t/{A}/z/../y"  # depois da outra, pela ordem da listagem
         sto, motor = _sto_com_fora_da_forma((f"t/{A}/solto.bin", b"x"), (recusada, b"y"))
         base = BaseFalsa({A: ate_a_purga()})
         purgar(lambda: Ligacao(base), A, D0 + timedelta(days=31), armazenamento=sto)
         self.assertEqual([i.chave for i in motor.list(f"t/{A}/", 100).itens], [recusada])
         self.assertEqual(base.fases[A]["purga"].estado, "falhada")
         sto_linhas = sorted((p[2], p[5], p[8]) for p in base.purge_log if p[2].startswith("sto."))
-        self.assertEqual(sto_linhas, [(UNIDADE_DO_STO, "falhou", 0), (UNIDADE_DO_STO, "ok", 0),
-                                      (UNIDADE_DO_STO_FORA_DA_FORMA, "ok", 1)])
+        # A que saiu fica contada; a canonica nao se escreve a zero numa unidade que falhou.
+        self.assertEqual(sto_linhas, [(UNIDADE_DO_STO, "falhou", 0), (UNIDADE_DO_STO_FORA_DA_FORMA, "ok", 1)])
 
     def test_a_exportacao_regista_as_fora_da_forma_e_o_resto_do_pacote_sai(self) -> None:
         from kamba_core.offboarding.exportacao import RAZAO_FORA_DA_FORMA
@@ -1015,7 +1018,7 @@ class TestChavesForaDaForma(unittest.TestCase):
             [i for i in r["manifesto"]["indisponiveis"] if i["coleccao"].startswith("objectos/")],
             [{"coleccao": f"objectos/{k}", "razao": RAZAO_FORA_DA_FORMA} for k in fora])
         self.assertEqual(base.fases[A]["exportacao"].estado, "concluida")
-        self.assertEqual(base.fases[A]["exportacao"].resultado["objectos_fora_da_forma"], 5)
+        self.assertEqual(base.fases[A]["exportacao"].resultado["objectos_fora_da_forma"], 6)
         pacote = b"".join(sto.get(Ctx(A), r["ref"]))
         with zipfile.ZipFile(io.BytesIO(pacote)) as z:
             self.assertEqual(z.read(f"objectos/{foto.key}"), b"foto-de-a")
@@ -1052,10 +1055,15 @@ class TestChavesForaDaForma(unittest.TestCase):
             ("segmento vazio", f"t/{A}//y", ChaveInvalidaError),
             ("ponto", f"t/{A}/./y", ChaveInvalidaError),
             ("canonica", str(canonica.key), ChaveInvalidaError),
-            ("percentagem", f"t/{A}/%2e%2e/y", ChaveInvalidaError),
-            ("barra invertida", f"t/{A}/x\\y", ChaveInvalidaError),
             ("mudanca de linha", f"t/{A}/x\n", ChaveInvalidaError),
+            ("nulo", f"t/{A}/x\x00y", ChaveInvalidaError),
+            ("controlo C1", f"t/{A}/x\x85y", ChaveInvalidaError),
+            ("ponto-ponto no fim", f"t/{A}/x/..", ChaveInvalidaError),
+            # O SeaweedFS 4.48 le `\` como `/` (medido no `contrato.py`, KAM-304).
+            ("ponto-ponto com barra invertida", "t/" + A + "/..\\..\\t\\" + B + "\\x", ChaveInvalidaError),
+            ("barra no fim", f"t/{A}/x/", ChaveInvalidaError),
             ("comprida, com segmentos validos", f"t/{A}/" + "/".join(["a" * 200] * 5), ChaveInvalidaError),
+            ("menos de 1024 caracteres e mais bytes", f"t/{A}/" + "ç" * 600, ChaveInvalidaError),
         )
         antes = motor.total
         for nome, chave, erro in casos:
@@ -1069,15 +1077,36 @@ class TestChavesForaDaForma(unittest.TestCase):
         self.assertEqual(motor.total, antes + 1, "o motor nu nao serve de porta")
 
     def test_so_o_off_boarding_chama_a_via_estreita(self) -> None:
+        """Todo o `.py` versionado fora dos ensaios (achado 6: libs e services nao bastavam)."""
+        import subprocess
+
         raiz = Path(__file__).resolve().parents[3]
+        versionados = subprocess.run(["git", "ls-files", "*.py"], cwd=raiz, capture_output=True,
+                                     text=True, check=True).stdout.split()
+        self.assertGreater(len(versionados), 100, "o git ls-files tem de ver o repositorio")
         chamadores = sorted(
-            str(f.relative_to(raiz)).replace("\\", "/")
-            for pasta in (raiz / "libs", raiz / "services")
-            for f in pasta.rglob("*.py")
-            if "tests" not in f.parts and "apagar_fora_da_forma" in f.read_text(encoding="utf-8")
+            f for f in versionados
+            if not {"tests", "tests_bd"} & set(Path(f).parts)
+            and "apagar_fora_da_forma" in (raiz / f).read_text(encoding="utf-8", errors="replace")
         )
         self.assertEqual(chamadores, ["libs/py-core/src/kamba_core/offboarding/purga.py",
                                       "libs/py-core/src/kamba_core/storage/guarda.py"])
+
+    def test_os_bytes_de_uma_fora_da_forma_nao_contam_para_o_tecto(self) -> None:
+        """Achado 5 da revisao: so os legiveis contam, e uma fora da forma grande nao os tira."""
+        from kamba_core.offboarding import exportacao as modulo
+
+        sto, _ = _sto_com_fora_da_forma((FORA_DE_A[0], b"x" * 1000))
+        foto = _canonico(sto, A, b"foto")
+        base = BaseFalsa({A: com_telefones(sto, A, fases(pendentes="concluida"))})
+        antes = modulo.TECTO_DOS_BYTES
+        modulo.TECTO_DOS_BYTES = 100
+        try:
+            r = exportar(lambda: Ligacao(base), lambda: Ligacao(base), A, sto, D0 + timedelta(days=2))
+        finally:
+            modulo.TECTO_DOS_BYTES = antes
+        self.assertNotIn("objectos", {i["coleccao"] for i in r["manifesto"]["indisponiveis"]})
+        self.assertIn(f"objectos/{foto.key}", {f["nome"] for f in r["manifesto"]["ficheiros"]})
 
 
 if __name__ == "__main__":

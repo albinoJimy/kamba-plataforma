@@ -97,9 +97,10 @@ from .contrato import (
 #: 1.1.0 (KAM-210): os bytes dos objectos do STO em `objectos/<chave>`.
 #: 1.3.0 (KAM-233): a coleccao `telefones`.
 #: 1.2.0 (KAM-218): as coleccoes `ofertas` e `aceites`.
-#: 1.4.0 (KAM-304): `indisponiveis` passa a levar tambem `objectos/<chave>`, um
-#: por objecto cuja chave nao tem a forma canonica.
-VERSAO_DO_MANIFESTO: Final = "1.4.0"
+#: O KAM-304 nao sobe a versao: `indisponiveis` ganha valores (um
+#: `objectos/<chave>` por objecto com a chave fora da forma canonica), e nenhum
+#: campo entra nem muda de sentido.
+VERSAO_DO_MANIFESTO: Final = "1.3.0"
 
 #: O tecto dos bytes dos objectos dentro do pacote. *Proposta*, sem medicao: o
 #: pacote monta-se em memoria no processo dos dados. Acima dele, os bytes ficam
