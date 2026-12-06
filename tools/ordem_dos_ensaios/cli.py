@@ -30,8 +30,9 @@ exactamente a confusao que este portao existe para desfazer.
 Agora as duas ordens correm aqui, no mesmo interpretador, com as mesmas
 variaveis e sem `coverage` em nenhuma. **A unica coisa que difere entre elas e
 a ordem**, pelo que uma diferenca de resultado e dela. O preco e uma execucao a
-mais por suite (~12 s no `libs/py-core`, ~86 s no `services/agr`), e paga-se:
-sem ela o portao afirmava mais do que media.
+mais por suite (~30 s no `libs/py-core`, ~164 s no `services/agr`, por ordem,
+medidos no *runner* pelo KAM-307), e paga-se: sem ela o portao afirmava mais do
+que media. No *gate* 4 corre ao mesmo tempo que o `coverage-python` (KAM-311).
 
 ## O que este portao nao cobre, dito junto com o resultado
 
@@ -66,8 +67,9 @@ from .corredor import VERDE, Resultado
 #: (ver `canario.PADRAO`).
 PADRAO_PADRAO = 'test*.py'
 
-#: Tecto por passagem. A suite mais lenta que este alvo corre leva ~86 s, pelo
-#: que 1 800 s e folga de vinte vezes e nunca aborta um verde. Existe porque a
+#: Tecto por passagem. A suite mais lenta que este alvo corre leva ~164 s no
+#: *runner* (KAM-307), pelo que 1 800 s e folga de dez vezes e nunca aborta um
+#: verde, mesmo com o processador partilhado com o `coverage-python` (KAM-311). Existe porque a
 #: ordem inversa muda **que** estado de processo existe quando cada teste
 #: corre, e e essa a condicao que transforma um trinco latente em bloqueio: sem
 #: tecto, o filho pendura, o *job* morre no relogio do GitHub e nao fica nada

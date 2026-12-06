@@ -959,6 +959,58 @@ os ensaios da base** — o `test_um_tipo_vazio_e_erro` fica verde porque outra
 guarda levanta primeiro, com `registry` na mensagem. É anterior a este ticket,
 e está no relatório dele.
 
+#### A ordem dos ensaios corre ao lado da cobertura Python (KAM-311)
+
+O `ci-4` corria o `ordem-dos-ensaios` **depois** do `coverage-python`, e nada o
+obrigava: desde o KAM-173 o `check` corre ele próprio as duas ordens, e não lê
+nada do que o `coverage-python` produz. No *gate* de referência do KAM-307
+(corrida `47509930120`) eram 467 s em série. É a opção C0 do KAM-307, escolhida
+pelo fundador a 2026-12-05.
+
+**A receita.** O `ci-4` deixa de ter os dois alvos como pré-requisitos, porque
+o `make` do CI corre sem `-j` e corria-os em série. O `coverage-node` continua
+primeiro. Depois a receita lança o `$(MAKE) ordem-dos-ensaios` em segundo
+plano, com o registo em `ci/coverage/ordem-dos-ensaios.log`, e o `$(MAKE)
+coverage-python` à vista. O `wait` espera pelos dois mesmo quando um falha, o
+registo do `ordem-dos-ensaios` é impresso a seguir, inteiro e sem se intercalar,
+e um vermelho de qualquer dos dois falha o alvo. O `coverage_gate` só corre com
+os dois verdes. O registo apaga-se quando o `ordem-dos-ensaios` passa, e fica no
+artefacto `cobertura` quando falha. Nenhuma passagem sai: as mesmas suites sob o
+`coverage run --branch`, e as duas ordens sem rastreador no mesmo `check`.
+
+**Vermelho de cada lado, provado com GNU Make 4.4.1** em contentor
+`python:3.12-slim`, com o `ci-4` real e os três ramos substituídos por alvos
+que dormem 4 s e saem com o código pedido:
+
+| `coverage-python` | `ordem-dos-ensaios` | Código do `make ci-4` | Segundos | `coverage_gate` | Registo da ordem |
+|---|---|---|---|---|---|
+| verde | verde | 0 | 4 | corre | apagado |
+| verde | vermelho | 2, com `FALHA: ordem-dos-ensaios (codigo 2)` | 4 | não corre | fica |
+| vermelho | verde | 2, com `[Makefile: coverage-python] Error 1` | 4 | não corre | apagado |
+| vermelho | vermelho | 2, com as duas linhas | 4 | não corre | fica |
+
+Os 4 s, em vez de 8, mostram que os dois correm ao mesmo tempo.
+
+**Estado partilhado (critério 4).** As suites `libs/py-core/tests` e
+`services/agr/tests` passam a correr ao lado das 37 de `tools/` do lote
+paralelo do KAM-305. Procurou-se o que escrevem fora de um temporário próprio:
+ficheiros na árvore, portas, `.coverage*` e `ci/`. Cruzou-se isso com o que as
+suites de `tools/` leem.
+
+| Quem escreve | O quê | Quem lê ao mesmo tempo | Resultado |
+|---|---|---|---|
+| `services/agr/tests/test_golden.py`, `test_9` | acrescentava uma linha ao `services/agr/src/kamba_agr/verticais/vendedor/nos.py` **real** e repunha-o no `finally` | o `test_e_reproduzivel` do `tools/reuse_metric`, que mede duas vezes e compara a proveniência, onde vai o `git status --porcelain` da raiz real (`arvore_suja`); e o `test_golden` da outra corrida do agr, cuja impressão do código mudava | **colisão**. Isolada: o ensaio muta agora uma cópia dos ficheiros medidos num temporário, com o `RAIZ` e o `GATES` do `golden` apontados para lá, e prova primeiro que a cópia dá a mesma impressão que a árvore |
+| `services/agr/tests/test_minimizacao.py` | `ci/pii/recall.json` e `ci/pii/latencia.json`, em caminho fixo | ninguém: nenhuma suite, alvo ou *workflow* lê o `ci/pii/` | sem colisão. As duas corridas do agr escrevem o mesmo ficheiro, e a última ganha, como já acontecia entre as duas ordens |
+| `libs/py-core` e `services/agr`, servidores e subprocessos | portas | ninguém: todas pedem a porta 0. Três ensaios fecham a escuta e passam a porta a um filho (`test_offboarding_servico`, `test_storage_s3`, `test_submit_quote_screening`), e é a corrida normal de qualquer porta 0 | sem colisão |
+| o `coverage run` da `libs/py-core` e do agr, no fim do `coverage-python` | o `.coverage` da raiz | ninguém: o `ordem-dos-ensaios` não corre `coverage`, e as suites de `tools/` usam o `tools/.coverage.*` do `--parallel-mode` | sem colisão |
+| as suites de `tools/` | — | as escritas delas são todas em temporários, medido no KAM-305 | sem colisão |
+
+**O que muda de condição:** a `libs/py-core` e o agr correm agora com o
+processador partilhado com o lote paralelo de `tools/`, onde antes corriam
+sozinhos. Os ensaios sensíveis ao tempo, a classe do KAM-163, podem mudar de
+comportamento. O `TECTO_SEGUNDOS` do `ordem_dos_ensaios` (1 800 s por
+passagem) tem dez vezes de folga sobre os ~164 s da passagem mais lenta.
+
 #### Os dois lados passam a medir o mesmo universo (KAM-132)
 
 Vale dizê-lo antes da taxonomia, porque durante onze versões deste documento
