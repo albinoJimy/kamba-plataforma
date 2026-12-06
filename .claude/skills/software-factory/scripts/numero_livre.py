@@ -51,7 +51,7 @@ def ramos_locais() -> list[tuple[str, str, str, int | None]]:
     """`(ramo, upstream, origem, data unix do ultimo commit)` dos `refs/heads` e dos worktrees.
 
     O ramo de um worktree le-se do `.git/worktrees/<nome>/HEAD`, e nao do nome da
-    pasta, que guarda o numero antigo depois de uma renumeracao (SKILL §0).
+    pasta, que guarda o numero antigo depois de uma renumeracao (references/casos-medidos.md §0).
     """
     try:
         saida = fonte.git("for-each-ref", "--format=%(refname:short)%09%(upstream:lstrip=3)"

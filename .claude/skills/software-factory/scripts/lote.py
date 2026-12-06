@@ -174,7 +174,7 @@ def do_titulo(titulo: str) -> list[tuple[str, bool]]:
 def reclamacoes(prs: list[dict], ramos: list[str]) -> list[tuple[str, str]]:
     """`(ticket, origem)`: o `title` de cada PR, e o `ls-remote` so para os ramos sem PR.
 
-    O nome do ramo de um PR mente depois de uma renumeracao (SKILL §0): conta-lo
+    O nome do ramo de um PR mente depois de uma renumeracao (references/casos-medidos.md §0): conta-lo
     reclamava o numero antigo, que ficava por preencher, e o numero novo nunca
     ficava verde no `lint_refs`.
     """

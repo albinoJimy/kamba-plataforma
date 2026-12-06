@@ -9,6 +9,7 @@ ele tem de devolver.
 - [Controlo de contexto](#controlo-de-contexto)
 - [Resultado obrigatório](#resultado-obrigatório)
 - [Conflito entre agentes](#conflito-entre-agentes)
+- [O que a discovery devolve](#o-que-a-discovery-devolve)
 
 ---
 
@@ -208,3 +209,26 @@ Validação:
 Se a origem for **vocabulário em falta**, a correcção é o dicionário, não a escolha entre os
 dois. Se for **interpretação diferente do mesmo texto**, o defeito está no texto: corrige o
 documento, o ADR ou o ticket — senão o conflito volta na próxima execução.
+
+## O que a discovery devolve
+
+O subagente `Explore` da estação 1.1 devolve isto, com as lacunas preenchidas:
+
+```text
+RESULTADO DA DISCOVERY
+Objectivo:
+Documentos envolvidos:
+Componentes envolvidos (packages, services, libs, db, tools):
+ADRs e decisões abertas tocadas (ADR-NNN, D#):
+Tickets afectados (KAM-NNN):
+Afirmações existentes sobre o tema (e o seu estado de verificação):
+Nomes canónicos envolvidos (dicionário §3):
+Contradições já visíveis entre documentos:
+Testes e gates existentes que cobrem isto:
+Riscos:
+Hipóteses (ainda por validar):
+Lacunas de informação:
+```
+
+**As lacunas são a parte que importa.** Uma discovery que não lista nada em falta ou não
+procurou, ou está a esconder incerteza.

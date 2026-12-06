@@ -354,3 +354,20 @@ não é.
 | Apagar, sobrescrever ou forçar push | perguntar primeiro, sempre |
 
 Uma aprovação dada num contexto não se estende ao seguinte.
+
+## Os doze princípios
+
+O resumo da fábrica, que valia em todas as linhas e saiu do `SKILL.md` no KAM-316.
+
+1. **Não inventar** — sem evidência, é desconhecido; sem calibração, é proposta.
+2. **Não assumir completude** — produzir não é concluir, e entregar não é fechar: as caixas marcam-se com evidência, e as que não se cumprem ficam vazias e nomeadas.
+3. **Não confundir verificação com leitura** — a máquina apanha o que os olhos não apanham.
+4. **Não paralelizar sem vocabulário** — escritores paralelos sem dicionário divergem.
+5. **Não alargar escopo em silêncio** — toda a alteração extra precisa de justificação.
+6. **Não confiar cegamente noutro agente** — resultados verificam-se, incluindo os teus; e um achado verifica-se antes de gerar trabalho.
+7. **Não esconder incerteza** — a incerteza declarada é barata; a escondida não.
+8. **Não deixar o conjunto a contradizer-se** — corrigir num sítio é corrigir em todos.
+9. **Não trocar qualidade por velocidade** — velocidade só vale enquanto preserva confiança.
+10. **Não concluir sem auditoria** — execução complexa passa pelo completeness audit.
+11. **Preservar conhecimento** — o que se descobriu tem de sobreviver a esta execução.
+12. **Um escape vira portão, e a fábrica mede-se** — sem indicador não há melhoria, há repetição.
