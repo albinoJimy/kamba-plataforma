@@ -9984,13 +9984,21 @@ def _gate(copia: Path, suite: str) -> tuple[int, str]:
         return _gate_do_pycore(copia)
     if suite in SUITES_DE_TOOLS:
         return _gate_de_tools(copia, *SUITES_DE_TOOLS[suite])
+    # KAM-312: o `PYTHONPATH` que o `Makefile` exporta ao *gate* 8, mas da copia.
+    # Sem ele a linha de base da `tests_agr` cai no *runner* (`No module named
+    # 'kamba_core'`, `'kamba_yaml'`): o `test_agent_messages` e o
+    # `test_screening_pelo_gate` importam antes do `tests_agr.base` mexer no
+    # `sys.path`. Localmente o `kamba_local.pth` do `.venv` escondia-o.
+    pythonpath = os.pathsep.join(
+        str(copia / caminho) for caminho in ("tools", "libs/py-core/src", "services/agr/src")
+    )
     r = subprocess.run(
         [PY, str(copia / "db" / "gate_bd.py"), "--suite", suite],
         capture_output=True,
         text=True,
         encoding="utf-8",
         errors="replace",
-        env=dict(os.environ, KAMBA_RAIZ_NODE_MODULES=str(RAIZ)),
+        env=dict(os.environ, KAMBA_RAIZ_NODE_MODULES=str(RAIZ), PYTHONPATH=pythonpath),
     )
     return r.returncode, r.stdout + r.stderr
 
