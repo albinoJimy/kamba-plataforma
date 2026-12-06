@@ -8,6 +8,7 @@ saida.
 
 from __future__ import annotations
 
+import copy
 import datetime
 import time
 import unittest
@@ -45,13 +46,26 @@ EXPIRA = (HOJE + datetime.timedelta(days=30)).isoformat()
 
 
 class TestRepositorioReal(unittest.TestCase):
+    #: O `verificar` do repositorio real, uma vez por classe (KAM-306): ~4 s no
+    #: *runner*, e os dois ensaios de baixo leem partes do mesmo resultado. O
+    #: `test_o_lint_corre_dentro_do_tempo_do_criterio` corre o seu, porque e o
+    #: tempo dele que mede. Preguicoso e nao no `setUpClass`: se o `verificar`
+    #: rebentar, falha cada ensaio que o le, e a classe nao some da contagem.
+    _verificado: tuple | None = None
+
+    def verificado(self):
+        """O resultado da classe, numa copia funda: um ensaio que o mutasse contaminava o vizinho."""
+        if TestRepositorioReal._verificado is None:
+            TestRepositorioReal._verificado = cli.verificar(ROOT, hoje=HOJE)
+        return copy.deepcopy(TestRepositorioReal._verificado)
+
     def test_o_repositorio_passa(self) -> None:
-        achados, _ = cli.verificar(ROOT, hoje=HOJE)
+        achados, _ = self.verificado()
         self.assertEqual([str(a) for a in achados], [])
 
     def test_e_passa_tendo_lido_o_ddl_real_e_nao_por_nao_o_ter_visto(self) -> None:
         """38 colunas em 3 tabelas e o que a revisao 0001 tem (ANALISE-03 §5)."""
-        _, estatisticas = cli.verificar(ROOT, hoje=HOJE)
+        _, estatisticas = self.verificado()
         contagem = estatisticas["ddl"]
         self.assertGreaterEqual(estatisticas["ficheiros"]["migracoes"], 1)
         self.assertGreaterEqual(contagem.tabelas, 3)
