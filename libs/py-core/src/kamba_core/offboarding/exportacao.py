@@ -50,6 +50,11 @@ ate a purga, igual a que o ZIP ja leva.
   `TECTO_DOS_BYTES` (*proposta*) os bytes nao entram, e o manifesto di-lo em
   `indisponiveis` com a razao, em vez de um pacote que nao cabe num pedido ou
   de uma exportacao que nunca acaba (e com ela a revogacao, que a espera).
+* **Os bytes de um objecto com a chave fora da forma canonica** (KAM-304): a
+  guarda do armazenamento recusa le-lo, e a exportacao nao a contorna. A chave
+  e o tamanho vao em `ficheiros.json`, o manifesto diz `objectos/<chave>` em
+  `indisponiveis` com a razao, a fase conta-os em `objectos_fora_da_forma`, e
+  o resto do pacote sai.
 
 ## A suspensao nao bloqueia a exportacao (KAM-058, criterio 7)
 
@@ -74,8 +79,8 @@ from typing import Any, Final
 
 from .. import tenant_guard
 from ..direitos.exportacao import CLASSE_DA_EXPORTACAO, documento, resumo
-from ..storage.chave import nova_chave
-from ..storage.guarda import LIMITE_MAXIMO_DE_LISTAGEM
+from ..storage.chave import nova_chave, partes_da_chave
+from ..storage.guarda import LIMITE_MAXIMO_DE_LISTAGEM, tem_a_forma_canonica
 from ..storage.port import TTL_MAXIMO_S, Ctx, ObjectMeta, ObjectRef, StorageProvider
 from .contrato import (
     FaseForaDeOrdem,
@@ -92,7 +97,9 @@ from .contrato import (
 #: 1.1.0 (KAM-210): os bytes dos objectos do STO em `objectos/<chave>`.
 #: 1.3.0 (KAM-233): a coleccao `telefones`.
 #: 1.2.0 (KAM-218): as coleccoes `ofertas` e `aceites`.
-VERSAO_DO_MANIFESTO: Final = "1.3.0"
+#: 1.4.0 (KAM-304): `indisponiveis` passa a levar tambem `objectos/<chave>`, um
+#: por objecto cuja chave nao tem a forma canonica.
+VERSAO_DO_MANIFESTO: Final = "1.4.0"
 
 #: O tecto dos bytes dos objectos dentro do pacote. *Proposta*, sem medicao: o
 #: pacote monta-se em memoria no processo dos dados. Acima dele, os bytes ficam
@@ -113,6 +120,14 @@ TECTO_DOS_BYTES: Final = 48 * 1024 * 1024
 RAZAO_ACIMA_DO_TECTO: Final = (
     "os objectos do armazenamento passam o tecto do pacote; a lista vai em ficheiros.json "
     "e cada objecto pede-se a parte"
+)
+
+#: A razao dos bytes em falta de um objecto com a chave fora da forma canonica
+#: (KAM-304): a guarda do armazenamento recusa le-lo, e a exportacao nao a
+#: contorna. A chave e o tamanho vao em ficheiros.json, como os outros.
+RAZAO_FORA_DA_FORMA: Final = (
+    "a chave do objecto nao tem a forma canonica do armazenamento; a chave e o tamanho "
+    "vao em ficheiros.json, e os bytes nao se leem"
 )
 
 #: Quanto vale a ligacao ao titular. *Proposta* (bloco: «24 h»).
@@ -355,14 +370,21 @@ def exportar(
         # shortcut: acima de 10 000 objectos a exportacao falha e a fase fica
         # parada, com alerta; revê-se com a paginacao da porta do armazenamento.
         o for o in armazenamento.list(ctx, f"t/{tenant_id}/", limite=LIMITE_MAXIMO_DE_LISTAGEM)
-        # Os pacotes de geracoes anteriores nao entram no seguinte.
-        if f"/{CLASSE_DA_EXPORTACAO}/" not in str(o.key)
+        # Os pacotes de geracoes anteriores nao entram no seguinte: so os da
+        # classe da exportacao, e nao uma chave fora da forma que diga `dsar`.
+        if not (tem_a_forma_canonica(o.key) and partes_da_chave(o.key).classe == CLASSE_DA_EXPORTACAO)
     ]
+    # KAM-304: uma chave fora da forma canonica fica na lista e no manifesto, e
+    # os bytes dela nao se leem (a guarda recusa-a); o resto do pacote sai.
+    legiveis = [o for o in objectos if tem_a_forma_canonica(o.key)]
+    fora = [o for o in objectos if not tem_a_forma_canonica(o.key)]
+    for o in fora:
+        indisponiveis[f"objectos/{o.key}"] = RAZAO_FORA_DA_FORMA
     conteudos: dict[str, bytes] = {}
-    if sum(max(o.tamanho, 0) for o in objectos) > TECTO_DOS_BYTES:
+    if sum(max(o.tamanho, 0) for o in legiveis) > TECTO_DOS_BYTES:
         indisponiveis["objectos"] = RAZAO_ACIMA_DO_TECTO
     else:
-        for o in objectos:
+        for o in legiveis:
             conteudos[str(o.key)] = b"".join(armazenamento.get(ctx, o))
     pacote, manifesto = montar_pacote(
         tenant_id, coleccoes, objectos, agora, indisponiveis=indisponiveis, conteudos=conteudos
@@ -391,6 +413,7 @@ def exportar(
             "manifesto_sha256": sha_manifesto,
             "chave": str(ref.key),
             "gerado_at": agora.isoformat(),
+            "objectos_fora_da_forma": len(fora),
         })
         auditar(cursor, tenant_id, "exportacao", f"geracao:{geracao}:{sha_pacote}")
         return geracao
@@ -476,6 +499,7 @@ def abrir_ligacao(
 __all__ = [
     "COLECCOES",
     "RAZAO_ACIMA_DO_TECTO",
+    "RAZAO_FORA_DA_FORMA",
     "RAZAO_SEM_CATALOGO",
     "TECTO_DOS_BYTES",
     "VALIDADE_DA_LIGACAO",

@@ -27,11 +27,19 @@ import re
 from collections.abc import Iterable, Iterator
 from datetime import UTC, datetime
 
-from .chave import chave_do_ctx, prefixo_do_ctx, validar_classe
+from .chave import (
+    chave_do_ctx,
+    partes_da_chave,
+    prefixo_do_ctx,
+    prefixo_do_tenant,
+    validar_classe,
+)
 from .motor import MetaBruta, Motor
 from .port import (
     LIMITE_DE_LISTAGEM,
     TTL_MAXIMO_S,
+    ChaveForaDoTenantError,
+    ChaveInvalidaError,
     Corpo,
     Ctx,
     ListagemTruncadaError,
@@ -234,3 +242,56 @@ class ArmazenamentoPorTenant:
         if listagem.truncada or len(refs) > limite:
             raise ListagemTruncadaError(limite)
         return refs
+
+
+#: Um segmento de uma chave fora da forma que o off-boarding aceita apagar:
+#: lista fechada de caracteres que vao numa URL sem *escaping* (o `MotorS3` nao
+#: codifica a chave), e nunca `.` nem `..` (um servidor que normalizasse o
+#: caminho apagava fora do prefixo).
+_SEGMENTO_FORA_DA_FORMA = re.compile(r"[A-Za-z0-9_.-]{1,255}")
+
+#: O comprimento maximo de uma chave S3.
+_COMPRIMENTO_MAXIMO_S3 = 1024
+
+
+def tem_a_forma_canonica(key: object) -> bool:
+    """Se a chave tem a forma `t/{tenant_id}/{classe}/{aaaa}/{mm}/{uuid}` (KAM-304)."""
+    try:
+        partes_da_chave(key)
+    except ChaveInvalidaError:
+        return False
+    return True
+
+
+def apagar_fora_da_forma(porta: object, ctx: Ctx, ref: ObjectRef) -> None:
+    """Apaga um objecto do tenant cuja chave **nao** tem a forma canonica (KAM-304).
+
+    **So o off-boarding chama isto** (`offboarding/purga.py`; um ensaio conta os
+    chamadores), e por isso nao e um metodo da porta: o `delete` continua a
+    recusar estas chaves a todos os outros, e o `chave_do_ctx` nao se alarga. Nao
+    tem espelho em TypeScript, porque o off-boarding so existe deste lado.
+
+    Recusa, sem falar com o motor: uma porta que nao e a guarda, uma chave fora
+    de `t/{ctx.tenant_id}/` (`ChaveForaDoTenantError`), uma chave **canonica**
+    (essa sai pelo `delete`, com a guarda inteira), e um resto com segmento
+    vazio, `.`, `..` ou caracter fora de `[A-Za-z0-9_.-]`. Uma chave recusada
+    fica no prefixo, e a unidade do STO falha em vez de apagar o que nao devia.
+    """
+    if not isinstance(porta, ArmazenamentoPorTenant):
+        raise MetaInvalidaError("so a guarda do armazenamento apaga uma chave fora da forma")
+    base = prefixo_do_tenant(ctx)
+    key = _chave_da_ref(ref)
+    if type(key) is not str:
+        raise ChaveInvalidaError("nao e texto")
+    if not key.startswith(base):
+        raise ChaveForaDoTenantError("delete")
+    if tem_a_forma_canonica(key):
+        raise ChaveInvalidaError("a chave tem a forma canonica: apaga-se pelo delete")
+    segmentos = key[len(base) :].split("/")
+    if len(key) > _COMPRIMENTO_MAXIMO_S3 or any(
+        s in (".", "..") or _SEGMENTO_FORA_DA_FORMA.fullmatch(s) is None for s in segmentos
+    ):
+        raise ChaveInvalidaError(
+            "o resto da chave tem segmentos vazios, ., .. ou caracteres fora de [A-Za-z0-9_.-]"
+        )
+    porta._motor.delete(key)
