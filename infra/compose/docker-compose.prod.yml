@@ -1693,8 +1693,8 @@ services:
     # ligacao curta, uma de cada vez por sessao: duas chegam para o fecho de
     # uma sessao a par de uma accao de outra, com as ligacoes dos servicos
     # esgotadas. Sai das 97 que os servicos tinham (100 menos as 3 do
-    # superutilizador), que ficam 95. *Proposta*, a rever se houver mais do que
-    # duas sessoes ao mesmo tempo num host.
+    # superutilizador), que ficam 95. Aprovado pelo fundador a 2026-12-06; a
+    # rever se houver mais do que duas sessoes ao mesmo tempo num host.
     command:
       - postgres
       - -c
