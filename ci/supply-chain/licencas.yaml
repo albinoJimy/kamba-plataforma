@@ -555,3 +555,14 @@ componentes:
     ligacoes:
       - "imagem:quay.io/jetstack/cert-manager-controller"
     nota: Os certificados da entrada do k3s de staging (KAM-271), por decisao do fundador de 2026-12-02.
+
+  - componente: nginx
+    versao: "1.27.5"
+    licenca: BSD-2-Clause
+    data_verificacao: "2026-12-05"
+    fonte: "`/usr/share/licenses/nginx/COPYRIGHT` dentro da imagem fixada, lido no Pod do no de staging (comeca por `Copyright (C) Igor Sysoev` e `Copyright (C) Nginx, Inc.`), e `apk info -a nginx`, que da `2-clause BSD-like license`; so se leu o cabecalho"
+    estado_verificacao: INDÍCIO
+    estado: permitido
+    ligacoes:
+      - "imagem:nginxinc/nginx-unprivileged"
+    nota: A pagina da politica de privacidade de staging (KAM-310); nao existe em prod.
