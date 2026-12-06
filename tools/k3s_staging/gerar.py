@@ -240,6 +240,39 @@ def _sonda(servico: fonte.Servico) -> dict:
     }
 
 
+#: O que o contentor de entrada de um passo ou de um *job* corre: espera que a base responda.
+#:
+#: Medido no no (KAM-294): as regras de rede do k3s chegam a um Pod novo uns segundos depois de
+#: ele arrancar, e um passo que liga a base logo no inicio perdia essa corrida (`Can't create a
+#: connection to host postgres`). O contentor principal herda o endereco deste, e com ele as regras.
+#: Medido outra vez no KAM-309, num `CronJob`: o `REJECT` do kube-router a frente do `dns` no
+#: segundo em que o Pod nasce, e o `prazo-do-dono` a sair com 1 em parte das voltas. A espera
+#: resolve o nome e liga a porta, e por isso cobre as duas regras: a do resolvedor e a da base.
+ESPERA_PELA_BASE = """import socket, sys, time
+for _ in range(120):
+    try:
+        socket.create_connection(("postgres", 5432), 2).close()
+        sys.exit(0)
+    except OSError:
+        time.sleep(1)
+sys.exit("a base nao respondeu em 120 s")
+"""
+#: O nome do contentor de espera, nos passos e nos *jobs*.
+ESPERA = "espera-pela-base"
+
+
+def contentor_de_espera(imagem: str | None = None) -> dict:
+    """O contentor de entrada que espera pela base. Sem imagem, o `aplicar` da-lhe a da base."""
+    uid = segredos.UID_POR_NOME["nobody"]
+    contentor: dict = {"name": ESPERA}
+    if imagem:
+        contentor["image"] = imagem
+    return contentor | {
+        "imagePullPolicy": "IfNotPresent", "command": ["python", "-c", ESPERA_PELA_BASE],
+        "resources": recursos(64, "0.25"), "securityContext": endurecimento(uid, uid),
+    }
+
+
 def espera_pela_base(servico: fonte.Servico) -> bool:
     return "data" in servico.redes and servico.nome not in ESTADO
 

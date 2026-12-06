@@ -226,6 +226,9 @@ def completar(objecto: dict, imagens: dict[str, str], resolvedor: str, marcas: d
     origem = objecto["metadata"].get("annotations", {}).get(gerar.ORIGEM)
     if origem:
         modelo["spec"]["containers"][0]["image"] = imagens[origem]
+    for entrada in modelo["spec"].get("initContainers", []):
+        # KAM-309: a espera e um `python -c`, e quem tem o `python` e a imagem da base.
+        entrada["image"] = imagens[DB]
     modelo["metadata"]["annotations"] = {"kamba/resumo": marcas[objecto["metadata"]["name"]]}
     if modelo["spec"]["dnsPolicy"] == "None":
         modelo["spec"]["dnsConfig"] = nomes(resolvedor)
@@ -282,20 +285,9 @@ class Cluster:
 # ------------------------------------------------------- os passos da base
 
 
-#: O que o contentor de entrada de cada passo corre: espera que a base responda.
-#:
-#: Medido no no (KAM-294): as regras de rede do k3s chegam a um Pod novo uns segundos depois de
-#: ele arrancar, e um passo que liga a base logo no inicio perdia essa corrida (`Can't create a
-#: connection to host postgres`). O contentor principal herda o endereco deste, e com ele as regras.
-ESPERA_PELA_BASE = """import socket, sys, time
-for _ in range(120):
-    try:
-        socket.create_connection(("postgres", 5432), 2).close()
-        sys.exit(0)
-    except OSError:
-        time.sleep(1)
-sys.exit("a base nao respondeu em 120 s")
-"""
+#: O que o contentor de entrada de cada passo corre (KAM-294); vive no `gerar` desde o KAM-309,
+#: que o pos tambem nos `CronJob`.
+ESPERA_PELA_BASE = gerar.ESPERA_PELA_BASE
 
 
 def trabalho(nome: str, imagem: str, comando: list[str], resolvedor: str, dono: tuple[int, int],
@@ -311,12 +303,7 @@ def trabalho(nome: str, imagem: str, comando: list[str], resolvedor: str, dono: 
         pares.append(gerar.montagem_do_segredo_proprio(nome))
         return _job(nome, imagem, comando, resolvedor, dono, redes, recursos, pares, [])
     pares.append(gerar.montagem_dos_segredos(f"{nome}-segredos", chaves))
-    uid = segredos.UID_POR_NOME["nobody"]
-    entrada = [{
-        "name": "espera-pela-base", "image": imagem_da_base or imagem, "imagePullPolicy": "IfNotPresent",
-        "command": ["python", "-c", ESPERA_PELA_BASE], "resources": gerar.recursos(64, "0.25"),
-        "securityContext": gerar.endurecimento(uid, uid),
-    }]
+    entrada = [gerar.contentor_de_espera(imagem_da_base or imagem)]
     return _job(nome, imagem, comando, resolvedor, dono, redes, recursos, pares, entrada)
 
 
