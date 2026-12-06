@@ -48,7 +48,7 @@ Cada gate é um alvo `make ci-<n>`. O *workflow* só os orquestra. Três razões
 | 3 | Referências cruzadas (`KAM`, `ADR`, `D#`) e caminhos dentro dos blocos de *handoff* | `make ci-3` | Plataforma | **proposta** |
 | 3b | Nomes canónicos | `make ci-3b` | Arquitecto de Plataforma | KAM-111 (activo desde o KAM-111) |
 | 3c | Coerência do backlog: o §4 do `specs/INDICE.md`, o bloco de cada ticket e a tabela-resumo do §3 de cada epic | `make ci-3c` | Arquitecto de Plataforma | KAM-138 (activo desde o KAM-138) |
-| 4 | Unit e cobertura — e, desde o KAM-173, as suites Python outra vez na ordem inversa | `make ci-4` | Plataforma | **proposta** |
+| 4 | Unit e cobertura — e, desde o KAM-173, as suites Python nas duas ordens, ao lado da cobertura desde o KAM-311 | `make ci-4` | Plataforma | **proposta** |
 | 5 | Integração | `make ci-5` *(reservado)* | — | **lacuna**: nenhum ticket o reclama |
 | 6 | Isolamento de tenant e de contacto: a enumeração das superfícies e a cobertura de casos (KAM-066), o *lint* do `SET LOCAL`, os *logs* sem identificadores (X-11) e a camada SQL (RLS, X-03, X-04, X-05) | `make ci-6` | Segurança | `docs/tecnica/09` §7 (activo desde o KAM-004; o X-11 entrou com o KAM-068; a suite ponta a ponta entrou com o KAM-066) |
 | 7 | Contratos | `make ci-7` | Plataforma | KAM-007 (eventos); KAM-024 (webhooks da Meta, por fazer) |
@@ -745,11 +745,12 @@ já traz) e com `coverage.py`, ambos em **LCOV** — o único formato que as dua
 ferramentas emitem sem tradução nossa. Depois aplica
 [`ci/thresholds.yaml`](../ci/thresholds.yaml).
 
-#### E corre as suites Python outra vez, na ordem inversa (KAM-173)
+#### E corre as suites Python nas duas ordens (KAM-173)
 
-O `ci-4` depende de `make ordem-dos-ensaios`, que corre `libs/py-core/tests` e
-`services/agr/tests` **outra vez**, com a lista de testes invertida, e exige
-verde. É um passo e não um *job*: o `.github/workflows/ci.yaml` não é tocado,
+O `ci-4` lança o `make ordem-dos-ensaios` ao lado do `coverage-python`
+(KAM-311, mais abaixo). Esse alvo corre `libs/py-core/tests` e
+`services/agr/tests` nas duas ordens, a de omissão e a inversa, sem `coverage`,
+e exige as duas verdes. É um passo e não um *job*: o `.github/workflows/ci.yaml` não é tocado,
 pelo que nenhum contexto novo entra no *ruleset* de `main` — a forma com que o
 `log-lint` entrou no *gate* 2 e o X-11 no 6.
 
@@ -1000,7 +1001,7 @@ suites de `tools/` leem.
 | Quem escreve | O quê | Quem lê ao mesmo tempo | Resultado |
 |---|---|---|---|
 | `services/agr/tests/test_golden.py`, `test_9` | acrescentava uma linha ao `services/agr/src/kamba_agr/verticais/vendedor/nos.py` **real** e repunha-o no `finally` | o `test_e_reproduzivel` do `tools/reuse_metric`, que mede duas vezes e compara a proveniência, onde vai o `git status --porcelain` da raiz real (`arvore_suja`); e o `test_golden` da outra corrida do agr, cuja impressão do código mudava | **colisão**. Isolada: o ensaio muta agora uma cópia dos ficheiros medidos num temporário, com o `RAIZ` e o `GATES` do `golden` apontados para lá, e prova primeiro que a cópia dá a mesma impressão que a árvore |
-| `services/agr/tests/test_minimizacao.py` | `ci/pii/recall.json` e `ci/pii/latencia.json`, em caminho fixo | ninguém: nenhuma suite, alvo ou *workflow* lê o `ci/pii/` | sem colisão. As duas corridas do agr escrevem o mesmo ficheiro, e a última ganha, como já acontecia entre as duas ordens |
+| `services/agr/tests/test_minimizacao.py` | `ci/pii/recall.json` e `ci/pii/latencia.json`, em caminho fixo | ninguém: nenhuma suite, alvo ou *workflow* lê o `ci/pii/` | sem colisão de conteúdo: as duas corridas do agr podem escrever o mesmo ficheiro ao mesmo tempo, e o ensaio lê-o logo a seguir. Hoje não se sobrepõem, porque o agr do `coverage-python` só arranca depois das suites de `tools/`, e isso é uma hipótese de tempo. Por isso a escrita é atómica desde o seguimento do KAM-311: um temporário ao lado e `os.replace`, e quem lê vê sempre um ficheiro inteiro |
 | `libs/py-core` e `services/agr`, servidores e subprocessos | portas | ninguém: todas pedem a porta 0. Três ensaios fecham a escuta e passam a porta a um filho (`test_offboarding_servico`, `test_storage_s3`, `test_submit_quote_screening`), e é a corrida normal de qualquer porta 0 | sem colisão |
 | o `coverage run` da `libs/py-core` e do agr, no fim do `coverage-python` | o `.coverage` da raiz | ninguém: o `ordem-dos-ensaios` não corre `coverage`, e as suites de `tools/` usam o `tools/.coverage.*` do `--parallel-mode` | sem colisão |
 | as suites de `tools/` | — | as escritas delas são todas em temporários, medido no KAM-305 | sem colisão |
@@ -1010,6 +1011,45 @@ processador partilhado com o lote paralelo de `tools/`, onde antes corriam
 sozinhos. Os ensaios sensíveis ao tempo, a classe do KAM-163, podem mudar de
 comportamento. O `TECTO_SEGUNDOS` do `ordem_dos_ensaios` (1 800 s por
 passagem) tem dez vezes de folga sobre os ~164 s da passagem mais lenta.
+
+**Um Ctrl-C não deixa órfãos.** Numa shell não interactiva, o `&` ignora o
+SIGINT e o SIGQUIT no filho, pelo que a primeira versão, interrompida num
+terminal, matava o `coverage-python` e deixava o `ordem-dos-ensaios` a correr
+com ppid 1 e a escrever no registo da corrida seguinte. Achado da revisão
+adversarial do KAM-311, provado com `set -m` e `kill -INT` ao grupo: o
+`SigIgn` dos processos da ordem era `0x…06`. A receita abre agora com um `trap`
+que, num INT, TERM ou HUP, manda TERM ao grupo inteiro. Com ele, o mesmo ensaio
+não deixa nenhum processo vivo um segundo depois do sinal, e os seis casos de
+vermelho e verde dão o mesmo código que antes. A receita inteira fica presa por
+igualdade de texto no `test_a_receita_do_ci_4_e_esta`: a primeira versão dos
+ensaios só procurava pedaços, e três mutantes que davam o *gate* verde com um
+vermelho lá dentro passavam (`estado_ordem=0;` depois do `wait`, `cobertura=0;`
+depois do `coverage-python`, `& true & ordem=$$!`). O ensaio exige também uma
+só definição do `ci-4` e nenhuma linha de receita depois da linha em branco,
+porque o make corre a última receita de um alvo repetido: um `ci-4` redefinido
+no fim do ficheiro dava código 0 com a ordem vermelha. Os oito mutantes ficam
+vermelhos.
+
+**Fica registado, sem correcção:** com `make -k ci-4`, um `coverage-node`
+vermelho deixava correr os outros dois alvos, porque eram pré-requisitos. Agora
+estão na receita e não correm. O CI não usa `-k`.
+
+**O ganho, medido no *runner*** (critério 7): a duração do passo `make ci-4`
+com o *gate* verde, sobre a `main` que já tinha o KAM-305 e o KAM-306.
+
+| Receita | Corridas | Duração do passo |
+|---|---|---|
+| Antes, em série (`main`) | `47675303544`, `47679410420`, `47684398493`, `47687703046` | 1 335, 1 749, 1 592 e 2 052 s; mediana 1 671 s |
+| Depois, em paralelo | `47693144887` (PR #355, duas tentativas), `47696220636` (`main` em `472011d0`) | 1 689, 1 033 e 1 031 s; mediana 1 033 s |
+
+São **quatro amostras antes e três depois**. Pelas medianas, o passo desce
+638 s, mais do que os 467 s que a ordem dos ensaios custava em série. A
+diferença a mais é variação entre *runners*, que o KAM-305 já mediu chegar ao
+dobro, e não ganho deste ticket: o tecto do ganho continua a ser o tempo do
+`ordem-dos-ensaios`. Pelas médias (1 682 s contra 1 251 s), a descida é de
+431 s, abaixo do tecto. Nas duas tentativas da `47693144887`, cujo registo se leu, o
+`ordem-dos-ensaios` acabou antes do `coverage-python`: o registo dele sai no mesmo segundo do
+«testes Python verdes», sem espera.
 
 #### Os dois lados passam a medir o mesmo universo (KAM-132)
 
@@ -3246,3 +3286,4 @@ sobrevivem ao PR.
 | 1.72 | Novembro 2026 | **KAM-199: o *eval* da pesquisa entra no CI como aviso.** *Job* `gate-13-pesquisa` e alvo `make ci-13-pesquisa`: o `golden_search` contra a linha de base, com `needs` no *gate* 6 para falhar também com o isolamento, e o relatório arquivado. **Não bloqueia** (decisão do fundador de 2026-11-16, [ADR-L012](adr/ADR-L012-pesquisa-no-piloto.md)): `continue-on-error`, fora do `needs` do agregador, fora dos contextos exigidos e fora do alvo `ci:`. A promoção a exigido volta ao fundador. Os onze activos do `make ci` não mudam. | Equipa KAMBÁ |
 | 1.73 | Dezembro 2026 | **KAM-305: as suites de `tools/` do *gate* 4 correm em paralelo.** O `coverage-python` passa a dois lotes: 37 suites em paralelo, `$(JOBS_COBERTURA)` de cada vez, e depois a `supply_chain` sozinha. Cada suite corre com `coverage run --parallel-mode`, e o `coverage combine` vem antes do `lcov`. O registo de cada suite fica marcado antes de ela ser lançada, por isso uma suite que nunca corra fica vermelha. A cobertura é a mesma: estratos iguais no *runner* e LCOV igual byte a byte em contentor, sobre a mesma árvore. A `supply_chain` corre à parte por contenção, e não por estado partilhado: perde até 2,6 vezes ao lado das outras. Medido no §3. Sem *job* novo; o agregador e os limiares não mudam. | Equipa KAMBÁ |
 | 1.74 | Dezembro 2026 | **KAM-306: o tempo de cada suite de `tools/` fica medido no *runner*, e as que relêem o repositório passam a lê-lo uma vez.** Tabela das 38 suites no §3, *gate* 4, ordenada pelo `Ran N tests in Xs` de cada uma; a causa nomeada nas cinco mais lentas, com o caso que a mostra. Em seis suites a leitura ou o canário sobre a árvore real passa a correr uma vez por módulo ou por classe, com cópia por chamador e a CLI exercida por um espião que exige a raiz: **menos 573 a 696 s por passagem** nas seis tocadas, medido no mesmo *job* antes e depois, sem nenhum ensaio a menos. **O `canon_lint` e o `k3s_staging` não desceram**: o custo deles é o *lint* inteiro corrido por mutante, e tirá-lo é dentro dos *lints*. Catorze mutações à mão mortas pelos ensaios tocados; uma das nove do `db/mutacoes.py` sobre o `isolamento` sobrevive, e sobrevive igual com os ensaios da base. | Equipa KAMBÁ |
+| 1.75 | Dezembro 2026 | **KAM-311: o `ordem-dos-ensaios` corre ao lado do `coverage-python` no *gate* 4.** O `ci-4` lança-o em segundo plano, com o registo em `ci/coverage/ordem-dos-ensaios.log`, e o `wait` espera pelos dois; um vermelho de qualquer um falha o alvo, e o `coverage_gate` só corre com os dois verdes. Nenhuma passagem sai. A receita abre com um `trap` que manda TERM ao grupo num Ctrl-C, e fica presa por igualdade de texto. O `test_9` do `test_golden` muta uma cópia e não o `nos.py` real, e o `test_minimizacao` publica o `ci/pii/` com `os.replace`. O passo `make ci-4` desce de 1 671 s para 1 033 s pelas medianas, com quatro amostras antes e três depois. Medido no §3. | Equipa KAMBÁ |
