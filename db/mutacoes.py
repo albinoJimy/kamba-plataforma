@@ -9197,6 +9197,15 @@ def _copiar(destino: Path, suite: str = "tests") -> None:
         RAIZ / "ops" / "secrets-inventory.yaml",
         destino / "ops" / "secrets-inventory.yaml",
     )
+    # KAM-312: os paineis do KAM-081. O `test_custo.py` e o `test_custo_schema.py`
+    # leem os dois JSON do repositorio; sem eles a linha de base da `tests` dava
+    # `FileNotFoundError` desde o `b4fc0e11`, e a tarefa nocturna caiu por isso
+    # ate a recusa do especificador (KAM-219) passar a cair antes.
+    shutil.copytree(RAIZ / "ops" / "paineis", destino / "ops" / "paineis", ignore=ignorar)
+    # KAM-312: e o `golden/` (276 KB). O `test_guardas.py` do AGR le os casos de
+    # injeccao do repositorio; sem ele a linha de base da `agr_unit` dava
+    # `KeyError: 'ven-inj-007'` desde o `e88d5b58` (KAM-299).
+    shutil.copytree(RAIZ / "golden", destino / "golden", ignore=ignorar)
     # (**Aqui esteve uma copia de um ficheiro de `packages/core-ts`, e sai
     # porque era redundante.** O `test_os_motivos_sao_os_dois_primeiros_do_hnd`
     # do KAM-034 le o `MOTIVOS_DE_RECUSA` do `hnd/assinatura.ts`, e a copia
