@@ -13,7 +13,8 @@
 #   4. Disco NVMe                 -> `mounts` + `runcmd`
 #
 # E uma quinta, do KAM-259: a conta `breakglass`, o acesso de excepcao
-# auditado -> `users` + `write_files` + `runcmd`.
+# auditado -> `users` + `write_files` + `runcmd`; com as accoes por perfil de
+# chave do KAM-263.
 #
 # NENHUM SEGREDO AQUI, e isso e verificado: o gate 9 varre a arvore versionada.
 # A chave privada do WireGuard entra do cofre no arranque, pela referencia
@@ -99,8 +100,13 @@ users:
   # Sem grupos: nem `sudo`, nem `docker` (que e root por outro nome). O unico
   # `sudo` desta conta e o do proprio portao, sem argumentos variaveis (ver
   # `write_files`). As chaves nao ficam na casa da conta: ficam num ficheiro
-  # de root, que o `sshd` le pelo `AuthorizedKeysFile` do bloco da conta. O que
-  # a sessao pode fazer alem da *shell* sem privilegios nao se decide aqui.
+  # de root, que o `sshd` le pelo `AuthorizedKeysFile` do bloco da conta.
+  #
+  # Alem da *shell* sem privilegios, a sessao faz as accoes do perfil da sua
+  # chave (KAM-263, decisao do fundador de 2026-11-27): a de operacao le o
+  # estado e os registos e reinicia um servico; a de revisao, so em `staging`,
+  # entra num contentor. Cada accao passa pelo portao, como root, por um dos
+  # comandos fixos do `sudoers`, e escreve a sua linha antes de correr.
   - name: breakglass
     shell: /usr/local/sbin/kamba-breakglass
     lock_passwd: true
@@ -262,20 +268,35 @@ write_files:
     owner: root:root
     content: |
 %{ for chave in chaves_ssh_de_breakglass ~}
-      ${chave}
+      ${chave.chave}
 %{ endfor ~}
 
-  # O unico `sudo` da conta: o portao, com o argumento `sessao` e nenhum outro.
-  # E ele que, como root, le a credencial, escreve a linha e abre a *shell*
-  # como a conta. Leva consigo as duas variaveis que o `sshd` lhe deu: a chave
-  # da sessao e o pedido.
+  # O perfil de cada chave (KAM-263), so de root: `<perfil> <chave publica>`.
+  # O portao confere a chave da sessao pela impressao digital; uma chave sem
+  # linha aqui nao abre sessao. A lista de `prod` nao tem o perfil de revisao:
+  # a validacao da variavel recusa-o antes de renderizar.
+  - path: /etc/kamba/breakglass-perfis
+    permissions: "0600"
+    owner: root:root
+    content: |
+%{ for chave in chaves_ssh_de_breakglass ~}
+      ${chave.perfil} ${chave.chave}
+%{ endfor ~}
+
+  # O unico `sudo` da conta: o portao, com o argumento `sessao`, ou com uma das
+  # accoes da lista fechada (KAM-263), cada uma escrita por extenso, sem
+  # argumentos variaveis. E ele que, como root, le a credencial, escreve a
+  # linha e abre a *shell* ou corre a accao. So o `sessao` leva as duas
+  # variaveis que o `sshd` lhe deu: a chave da sessao e o pedido. As accoes
+  # nao levam nenhuma: a sessao encontra-se pelo *scope* em que correm.
   - path: /etc/sudoers.d/kamba-breakglass
     permissions: "0440"
     owner: root:root
     content: |
       Cmnd_Alias KAMBA_BREAKGLASS = /usr/local/sbin/kamba-breakglass sessao
       Defaults!KAMBA_BREAKGLASS env_keep += "SSH_USER_AUTH SSH_ORIGINAL_COMMAND"
-      breakglass ALL=(root) NOPASSWD: KAMBA_BREAKGLASS
+      Cmnd_Alias KAMBA_BREAKGLASS_ACCOES = ${join(", ", comandos_de_accao)}
+      breakglass ALL=(root) NOPASSWD: KAMBA_BREAKGLASS, KAMBA_BREAKGLASS_ACCOES
 
   # A configuracao do portao, so de root. A palavra-passe do
   # `kamba_breakglass` NAO esta aqui: entra do cofre no arranque (`runcmd`).
@@ -285,6 +306,9 @@ write_files:
     content: |
       KAMBA_BREAKGLASS_CONTENTOR=${contentor_da_base}
       KAMBA_DB_NAME=${base_da_plataforma}
+      KAMBA_BREAKGLASS_PROJECTO=${projecto_do_compose}
+      KAMBA_BREAKGLASS_SERVICOS_OPERACAO=${join(",", servicos_de_operacao)}
+      KAMBA_BREAKGLASS_SERVICOS_CONTENTOR=${join(",", servicos_de_contentor)}
 
   # O que este host e, para quem chegar a ele as 3 da manha. O ficheiro e lido
   # pelo runbook RB-K08 e pela sonda.
@@ -317,7 +341,10 @@ write_files:
       Acesso de EXCEPCAO: pela conta `breakglass`, pedido assim:
         ssh -t breakglass@<host> '<prazo ISO 8601 com fuso> <razao>'
       Cada sessao fica no audit_log (breakglass.open e breakglass.close), e
-      sem a linha de abertura nao ha shell (KAM-259).
+      sem a linha de abertura nao ha shell (KAM-259). Dentro dela, as accoes
+      do perfil da chave (/usr/local/sbin/kamba-breakglass estado, logs,
+      reiniciar ou contentor), cada uma com a sua linha breakglass.action
+      antes de correr (KAM-263).
       Entra como o resto do SSH deste host: so pelo wg0.
 
       O QUE ESTE HOST NAO FAZ, e convem saber antes de o tratar como fechado:

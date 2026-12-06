@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Documento | Infraestrutura — matriz de ambientes `dev` / `staging` / `prod` |
-| Versão | 1.4 |
+| Versão | 1.5 |
 | Data | Dezembro de 2026 |
 | Classificação | Documento de Referência — Interno; **verificado por máquina** |
 | Ticket | KAM-075 (EPIC-08) |
@@ -51,7 +51,7 @@ compara byte a byte não pode depender de como alguém escreveu «não-root».
 compute, Meta, facilitador, LLM, segredos, acesso — e são as sete que o
 `env_lint` verifica contra `envs/*/env.yaml`.
 
-### 2.0 O acesso de excepção, em `staging` e em `prod` (KAM-259)
+### 2.0 O acesso de excepção, em `staging` e em `prod` (KAM-259, KAM-263)
 
 A linha «Acesso» fica como está: a equipa entra em `staging` como em `dev`, e
 `prod` não tem acesso de equipa. **O acesso de excepção é o mesmo nos dois** — o
@@ -76,10 +76,42 @@ lista de chaves de administração fica vazia
 O portão não abre caminho de rede: o SSH até ele entra como o resto do SSH do
 *host*, só pelo `wg0` (as regras `nftables` da preparação do KAM-077).
 
+**Os perfis (KAM-263).** Decisão do fundador de 2026-11-27 (bloco do KAM-262,
+opção 3): cada chave da lista `chaves_ssh_de_breakglass` de um ambiente declara
+o seu perfil, e a sessão dessa chave só faz as acções dele, além da *shell* sem
+privilégios:
+
+| Perfil | Acções | Ambientes |
+|---|---|---|
+| operação | o estado dos serviços, os registos de um serviço e o reinício de um serviço | `staging` e `prod` |
+| revisão | a entrada num contentor, como o utilizador sem privilégios do serviço | só `staging` (o A5 do revisor do KAM-074) |
+
+- cada acção corre por um comando fixo do portão, um dos que o `sudoers` da
+  conta enumera, sem argumentos variáveis, e sobre um serviço de uma lista
+  fechada do [`modules/host-base/`](modules/host-base/) (`servicos_de_operacao`
+  e `servicos_de_contentor`, fixadas pela decisão do fundador de 2026-12-05).
+  A lista da entrada num contentor nunca inclui a base, e em `prod` é vazia;
+- o portão escreve `breakglass.action` no `audit_log` **antes** de a acção
+  correr, com o actor da sessão aberta e o resumo da sessão, da acção e do
+  serviço; sem a linha, a acção não corre;
+- quando uma sessão de revisão fecha, o portão reinicia cada serviço em que
+  ela entrou, e cada reinício tem a sua linha `breakglass.action` antes; sem a
+  linha, esse serviço não reinicia (decisão do fundador de 2026-12-05);
+- uma chave de revisão na lista de `prod` recusa-se duas vezes: a validação do
+  módulo não a renderiza, e o portão não lhe abre sessão. Uma chave sem perfil
+  válido também não abre sessão.
+
+A conta continua sem grupos (nem `sudo` livre, nem `docker`), e o mecanismo é
+o mesmo nos dois ambientes: o que muda é a lista de chaves e o perfil de cada
+uma.
+
 Por isso o `acesso.modo` de `staging` não mudou: o modo descreve o acesso da
 equipa, e o de excepção é igual nos dois ambientes que têm *host*. Os ensaios
 estão em [`../db/tests/test_breakglass.py`](../db/tests/test_breakglass.py);
-nenhum correu num *host*, porque nenhum existe (§6).
+nenhum correu num *host*, porque nenhum existe (§6). O ambiente de validação
+em k3s não serve o acesso de excepção (linha (o) do
+[`../docs/adr/ADR-L013-ambiente-de-validacao.md`](../docs/adr/ADR-L013-ambiente-de-validacao.md)):
+os perfis são do `host-base`.
 
 ### 2.1 Uma divergência de contagem, registada em vez de corrigida em silêncio
 
@@ -268,3 +300,4 @@ verificadas pelo `env_lint` como as outras.
 | 1.2 | Dezembro de 2026 | KAM-270: o §5.1 ganha a excepção de quem testa a compra no ambiente de validação, autorizada pelo fundador a 2026-12-01 (`../docs/adr/ADR-L013-ambiente-de-validacao.md` §4.1). As sete linhas e os *tokens* não mudam, e o `dados.classe` de `staging` continua `synthetic`. | Equipa KAMBÁ |
 | 1.3 | Dezembro de 2026 | KAM-274: §5.2 nova, o destino do LLM em `staging` (linha (h) do ADR-L013): as duas variáveis, a linha da loja e o comando. As sete linhas e os *tokens* não mudam | Equipa KAMBÁ |
 | 1.4 | Dezembro de 2026 | KAM-275: §5.2, as duas variáveis ligam-se no *compose* de `staging`, com o fornecedor dos *aliases* de `staging`; o fornecedor, o modelo, o tecto e os dois booleanos que o fundador decidiu. As sete linhas e os *tokens* não mudam | Equipa KAMBÁ |
+| 1.5 | Dezembro de 2026 | KAM-263: o §2.0 ganha os perfis do acesso de excepção (operação e revisão), as listas fechadas de serviços (decisão do fundador de 2026-12-05), a linha `breakglass.action` por acção e o reinício, no fecho de uma sessão de revisão, dos serviços em que ela entrou. As sete linhas e os *tokens* não mudam, e o `acesso.modo` dos dois ambientes também não. | Equipa KAMBÁ |

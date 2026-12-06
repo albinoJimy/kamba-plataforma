@@ -99,8 +99,18 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
     testes dizem **qual** lista e que divergiu, que e o que poupa a busca.
     """
 
+    #: A enumeracao da arvore real, **uma vez por classe** (KAM-306): ~3,5 s no
+    #: *runner*, e eram nove, uma por ensaio, sobre a mesma arvore. Preguicosa
+    #: e nao no `setUpClass`: se a enumeracao rebentar, falha cada ensaio, e a
+    #: classe nao some da contagem.
+    _itens: frozenset[str] | None = None
+
     def setUp(self) -> None:
-        self.itens = {item.id for item in enumeracao.enumerar(RAIZ)}
+        cls = TestAsListasCoincidemComAEnumeracao
+        if cls._itens is None:
+            cls._itens = frozenset(item.id for item in enumeracao.enumerar(RAIZ))
+        # Cada ensaio recebe o seu conjunto: um que o mutasse nao contamina o seguinte.
+        self.itens = set(cls._itens)
 
     def test_as_rotas_do_agr(self) -> None:
         # O `METRICAS_DO_AGR` entrou com o KAM-080, que deu ao AGR a rota

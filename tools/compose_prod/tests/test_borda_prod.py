@@ -119,8 +119,9 @@ class TestRegisto(unittest.TestCase):
 class TestRotas(unittest.TestCase):
     """A borda de `prod` chega ao que os servicos servem, e so a isso."""
 
-    def test_e_a_de_staging_sem_o_pay(self):
-        self.assertEqual(borda.regras(PROD), [r for r in borda.regras(STAGING) if r[2] != "pay"])
+    def test_e_a_de_staging_sem_o_pay_e_sem_a_privacidade(self):
+        # KAM-310: a pagina da politica de privacidade de *staging* tambem so existe la.
+        self.assertEqual(borda.regras(PROD), [r for r in borda.regras(STAGING) if r[2] not in ("pay", "privacidade")])
 
     def test_a_borda_encaminha_o_que_os_servicos_servem(self):
         self.assertEqual(_desacordos(PROD), [])
@@ -131,7 +132,8 @@ class TestRotas(unittest.TestCase):
 
     def test_cada_servico_de_prod_tem_rota_ou_razao(self):
         alvos = {s for _, _, s in borda.regras(PROD)}
-        self.assertEqual(alvos, {"gwy", "onboarding-web", "chatwoot"})
+        # O `seaweedfs` so para ler um objecto por URL assinado (KAM-255, `borda.STO`).
+        self.assertEqual(alvos, {"gwy", "onboarding-web", "chatwoot", "seaweedfs"})
         self.assertLessEqual(set(_servicos()) - alvos, set(borda.SERVICOS_FORA_DA_BORDA))
 
     def test_prod_monta_esta_borda(self):
@@ -168,7 +170,20 @@ class TestRotas(unittest.TestCase):
             "\t\t# O painel de atendimento", "\t\thandle /hooks/pay/* {\n\t\t\treverse_proxy pay:3030\n\t\t}\n\n\t\t# O painel de atendimento"
         )
         self.assertNotEqual(com_pay, PROD)
-        self.assertNotEqual(borda.regras(com_pay), [r for r in borda.regras(STAGING) if r[2] != "pay"])
+        de_staging = [r for r in borda.regras(STAGING) if r[2] not in ("pay", "privacidade")]
+        self.assertEqual(borda.regras(PROD), de_staging)
+        self.assertNotEqual(borda.regras(com_pay), de_staging)
+
+    def test_canario_a_privacidade_em_prod(self):
+        # KAM-310: a pagina da politica de *staging* na borda de `prod` avermelha.
+        com_privacidade = PROD.replace(
+            "\t\t# O painel de atendimento",
+            "\t\thandle /privacidade {\n\t\t\treverse_proxy privacidade:8080\n\t\t}\n\n\t\t# O painel de atendimento",
+        )
+        self.assertNotEqual(com_privacidade, PROD)
+        de_staging = [r for r in borda.regras(STAGING) if r[2] not in ("pay", "privacidade")]
+        self.assertNotEqual(borda.regras(com_privacidade), de_staging)
+        self.assertIn("privacidade", {s for _, _, s in borda.regras(com_privacidade)})
 
 
 if __name__ == "__main__":

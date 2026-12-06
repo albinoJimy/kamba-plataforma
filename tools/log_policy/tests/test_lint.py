@@ -11,6 +11,7 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from log_policy import cli, lint
 
@@ -346,7 +347,40 @@ class _ComCopia(unittest.TestCase):
         return antes.count("\n") + 1
 
 
+#: A analise de um texto-fonte, uma vez por texto (KAM-306). Cada ensaio de
+#: `TestRepositorio` corre `lint.verificar` sobre uma copia com **um** ficheiro
+#: mudado, e o `verificar` analisa os ~765 do ambito: ~5 s no *runner* por
+#: chamada, quase tudo a reanalisar ficheiros iguais aos da chamada anterior. As
+#: duas funcoes sao puras no texto (`analisar_ficheiro` le o ficheiro e escolhe
+#: pela extensao), pelo que a chave e o par (funcao, texto): o ficheiro mutado
+#: tem texto novo e e analisado de verdade, pela funcao real.
+_ANALISAR = {"analisar_ts": lint.analisar_ts, "analisar_py": lint.analisar_py}
+_ANALISES: dict[tuple[str, str], list[tuple[int, str]]] = {}
+
+
+def _analisar_uma_vez(nome: str):
+    analisar = _ANALISAR[nome]
+
+    def analisar_uma_vez(fonte: str) -> list[tuple[int, str]]:
+        chave = (nome, fonte)
+        if chave not in _ANALISES:
+            _ANALISES[chave] = analisar(fonte)
+        # Cada chamador recebe a sua lista: o `verificar` nao a muta hoje, e um
+        # que o passasse a fazer nao contamina a chamada seguinte.
+        return list(_ANALISES[chave])
+
+    return analisar_uma_vez
+
+
 class TestRepositorio(_ComCopia):
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        for nome in _ANALISAR:
+            remendo = mock.patch.object(lint, nome, _analisar_uma_vez(nome))
+            remendo.start()
+            cls.addClassCleanup(remendo.stop)
+
     def test_o_repositorio_real_passa_tendo_lido_os_servicos(self) -> None:
         achados, lidos = lint.verificar(ROOT)
         self.assertEqual([str(a) for a in achados], [])

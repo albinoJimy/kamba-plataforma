@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Módulos de Entrada |
-| Versão | 1.47 |
+| Versão | 1.49 |
 | Data | Dezembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md` (ADR-020, §13.3 D13), `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§21), `../docs/exploracao/14-tese-minima-e-plano-de-validacao.md` (H10–H12) |
@@ -919,7 +919,7 @@ Uma revisão, por um agente que não viu o raciocínio do executor, sobre o diff
 
 | # | Achado | Veredicto | Desfecho |
 |---|---|---|---|
-| 1 | A imagem e a descarga são URLs assinados sobre o endpoint interno do STO, que o navegador não alcança com o perfil `sto-proprio` | plausível, confirmado pela leitura do `s3.py` e do compose | **Decisão do fundador (Q4 = A)**: o `KAMBA_STORAGE_ENDPOINT_PUBLICO`, só para assinar, `https` fora de `dev` e 503 sem ele (`test_o_url_assinado_usa_o_endpoint_publico_e_nunca_o_interno`, `test_sem_endpoint_publico_fora_de_dev_e_503_e_nao_cai_para_o_interno`, `test_um_endpoint_http_e_recusado_fora_de_dev_e_passa_em_dev`, `KAM-246: um URL do STO em http é recusado fora de dev, e passa em dev`). O endpoint em si é do **KAM-255** |
+| 1 | A imagem e a descarga são URLs assinados sobre o endpoint interno do STO, que o navegador não alcança com o perfil `sto-proprio` | plausível, confirmado pela leitura do `s3.py` e do compose | **Decisão do fundador (Q4 = A)**: o `KAMBA_STORAGE_ENDPOINT_PUBLICO`, só para assinar, `https` fora de `dev` e 503 sem ele (`test_o_url_assinado_usa_o_endpoint_publico_e_nunca_o_interno`, `test_sem_endpoint_publico_fora_de_dev_e_503_e_nao_cai_para_o_interno`, `test_um_endpoint_http_e_recusado_fora_de_dev_e_passa_em_dev`, `KAM-246: um URL do STO em http é recusado fora de dev, e passa em dev`). O endpoint em si é do **KAM-255**. *Revisto pelo KAM-255:* a borda encaminha ao `seaweedfs`, pela rede `sto`, só o `GET` de um objecto da classe `arte` por URL assinado, e o *staging* assina com a origem da entrada, em `https` (o bloco do KAM-255) |
 | 2 | Uma falha de leitura do STO que não é `ArteRecusadaError` prende também o texto: um objecto que a retenção da classe `arte` já apagou mandava a resposta para a DLQ, sem a legenda | plausível | **Corrigido**: o objecto inexistente sai como `imagem_nao_enviada:arte_inexistente`, e o texto segue (`um objecto que a retenção já apagou não prende o texto: sai a legenda, sem a imagem`); o STO em baixo continua a recuar pela escada (`o STO em baixo recua pela escada, e nada sai`) |
 | 3 | Sem a chave da ligação, a descarga respondia 404 em vez de 503; e um cofre a falhar dava 500 nas duas | confirmado | **Corrigido**: as duas respondem 503 `painel_por_ligar` (`test_sem_chave_ou_com_o_cofre_a_falhar_a_descarga_e_503_e_nao_404`) |
 | 4 | A `0092` não tem ensaio de descida próprio, com linhas | lacuna de ensaio | **Não corrigido**: a descida corre no `downgrade base` do gate 8; um ensaio preso à cabeça parte com a revisão seguinte. Fica escrito |
@@ -4427,10 +4427,10 @@ Em `staging` e `prod`, a página Social do painel mostra a imagem e abre a desca
 
 ### Critérios de Aceitação
 
-- [ ] Um endpoint `https` público do STO, conforme a D6: uma rota do `proxy-tls` para o `seaweedfs` só com leitura por URL assinado (nenhuma escrita, nenhuma listagem, nenhuma consola), ou o endpoint do fornecedor gerido. A assinatura confere com o cabeçalho `Host` que o servidor vê.
+- [x] Um endpoint `https` público do STO, conforme a D6: uma rota do `proxy-tls` para o `seaweedfs` só com leitura por URL assinado (nenhuma escrita, nenhuma listagem, nenhuma consola), ou o endpoint do fornecedor gerido. A assinatura confere com o cabeçalho `Host` que o servidor vê.
 - [ ] Em alternativa, se a D6 não o permitir: a imagem pela origem do painel, com o AGR a ler os bytes e o `onboarding-web` sem as credenciais do STO (Q2 = A), escrita como decisão do fundador.
 - [ ] O `KAMBA_STORAGE_ENDPOINT_PUBLICO` preenchido no deploy de `staging` e `prod`, e um ensaio de ponta a ponta: a imagem carrega e a descarga abre a partir de um navegador fora da rede `data`.
-- [ ] Nenhum URL assinado em `http` fora de `dev`, e nenhum objecto de outro tenant alcançável pelo endpoint público.
+- [x] Nenhum URL assinado em `http` fora de `dev`, e nenhum objecto de outro tenant alcançável pelo endpoint público.
 
 ### Detalhes Técnicos
 
@@ -4456,6 +4456,58 @@ Objectivo: a página Social do painel com a imagem e a descarga por https em sta
 Regras: a D6 é do fundador; nenhuma escrita nem listagem pelo endpoint público; nenhuma chave real.
 Testes: integração a partir de fora da rede data e adversarial.
 ```
+
+### Decisões do fundador
+
+Data: 2026-12-05. Autor: o fundador (respondida no chat da coordenação, e trazida por ela).
+
+| Data | Autor | Pergunta | Decisão |
+|---|---|---|---|
+| 2026-12-05 | O fundador (respondida no chat da coordenação, e trazida por ela) | **Por onde a borda alcança o armazenamento.** A: uma quinta rede, `sto`, interna e só com o `proxy-tls` e o `seaweedfs`, o que emenda a regra 2 do `../docs/tecnica/09_Topologia_Operacao_Escala.md` §3.2 e o `REDES` da `compose_prod lint`; B: o `proxy-tls` em `data`, sem emenda, mas com a borda a alcançar o PostgreSQL e a Valkey; C: um contentor intermédio em `app` e `data`, só para encaminhar | **Opção A.** Aprovados: a rede `sto`; a mudança ao critério do *gate* de redes (a regra 2 do §3.2 e o `REDES`, com o achado novo `servico-na-sto` e os dois casos do canário); e o compose de `prod` e o `caddy/Caddyfile` na forma deste bloco (a rota `@sto_publico`, nenhum segredo, porta ou ficheiro montado novo). B e C recusadas |
+
+### Decisões do executor
+
+- **O critério 1 segue o ramo do `proxy-tls`.** A D6 fechou por SeaweedFS no k3s dos servidores do fundador (2026-12-05, `../docs/tecnica/00_Arquitectura_Solucao.md` §13.3), e não há fornecedor gerido. O critério 2, a imagem pela origem do painel, não se aplica.
+- **A borda alcança o armazenamento por uma rede própria, `sto`**, interna e só com o `proxy-tls` e o `seaweedfs`, e não por `data`, onde estão a base e a fila. A `compose_prod lint` recusa um terceiro membro (`servico-na-sto`) e o `seaweedfs` fora de `data` e da `sto`; o canário tem os dois casos. No k3s, o gerador faz dela a `NetworkPolicy` `rede-sto`.
+- **A rota é a mesma nas três bordas** (`prod`, *staging* e a gerada para o k3s), logo a seguir à recusa das formas estranhas. Só passa um `GET` cujo `orig_uri` é exactamente `/<bucket>/t/<uuid>/arte/<aaaa>/<mm>/<uuid>` com a consulta do `presignar_get` por inteiro e por ordem, sem `Authorization` e sem o `Host` do endpoint interno (`seaweedfs`). Tudo o resto é o 404 da borda. A classe fica presa à `arte`: é a única que o AGR assina para o navegador, e a credencial do painel (KAM-252) escreve noutra.
+- **O `Host`.** A 4.48 confere a assinatura contra o `X-Forwarded-Host` quando ele vem, e só depois contra o `Host` (medido). A rota tira o `X-Forwarded-Host`, e o servidor confere o `Host` que vê, que é o do navegador, porque o Traefik e o Caddy o passam tal e qual. Por isso o endpoint público tem de ser a origem exacta que o navegador abre.
+- **A rota tira o `Cookie`**, porque a sessão do painel é da mesma origem, e o `Set-Cookie`, o `Server` e os `Seaweed-*` da resposta. A resposta leva `Content-Security-Policy: default-src 'none'; sandbox` e `X-Content-Type-Options: nosniff`: o objecto mostra-se como imagem e nunca corre como página da origem do painel. O corte do `Cookie` e do `Set-Cookie` não se mede contra o servidor, que ignora um e nunca manda o outro: prende-o o leitor da borda (`borda_staging.STO_COMO`), que levanta com uma linha a menos.
+- **O endpoint público de *staging* vem do nó**: `do_no: entrada` no `infra/k3s/staging/configuracao.yaml`, que o `segredos` escreve como `https://` e o nome do `Ingress` `entrada`. Nenhum domínio vai a um ficheiro versionado. O `valores.py` passa a levar ao Secret um valor do nó que o compose tem por opcional. Em `prod`, o valor é do *deploy*, que não está neste repositório.
+
+### Revisão adversarial
+
+Uma revisão, por um agente que não viu o raciocínio do executor, sobre o diff inteiro. Correu os ensaios, uma sonda própria em Docker nas três bordas (`Authorization` vazio, método em minúsculas, URI absoluta, `Forwarded: host=`, GET com corpo, `Range`, cabeçalhos `x-amz-*` a mais, um objecto `text/html`) e mutações. Nenhuma forma de pedido escreveu, listou ou leu fora da classe `arte` ou de outro tenant. Nenhum achado grave.
+
+| # | Achado | Veredicto | Desfecho |
+|---|---|---|---|
+| 1 | A borda de `prod` aceita qualquer `Host`: um URL assinado para o endpoint interno (`http://seaweedfs:8333`), pedido com o `Host` dele, abria o objecto | confirmado (200 nas três bordas); nenhum assinador da árvore assina a classe `arte` com o endpoint interno | **Corrigido**: `not host seaweedfs` na rota, e o caso `interno: o URL assinado para o seaweedfs` dá o 404 da borda |
+| 2 | A rede `sto` não restringe portas nem sentido: a borda alcança também o gRPC 18333 do `seaweedfs`, e o `seaweedfs` alcança o `proxy-tls:8443` | confirmado por leitura; o 18333 exige mTLS desde o KAM-257, e a borda não tem o certificado | **Não corrigido**: é a forma que o fundador aprovou (opção A). Uma `NetworkPolicy` com porta e sentido pede ao gerador do k3s uma excepção à regra «cada rede é uma política», e no compose uma rede não tem portas. Fica escrito |
+| 3 | O ensaio não mede o corte do `Cookie` e do `Set-Cookie` (a 4.48 ignora um e nunca manda o outro), nem o do `X-Forwarded-Host` na borda de `prod` (o Caddy reescreve-o) | confirmado por mutação; o leitor estrito apanha as três | **Escrito**: o leitor da borda prende as linhas, e o bloco e o ensaio dizem que o comportamento não se mede ali |
+| 4 | A `main` andou (o #340 subiu o piso do `lint_bloco` para 120) e o ramo colidia nas mesmas linhas | confirmado | **Integrado**: o piso fica em 120 com 241 medidos |
+| 5 | As mensagens da `compose_prod lint` falavam em «quatro» redes | confirmado | **Corrigido** |
+| 6 | A borda devolvia `Server: SeaweedFS … 4.48` e `Seaweed-X-Amz-Owner` | confirmado | **Corrigido**: `header_down -Server` e `-Seaweed-*`, medidos no positivo (`sem_servidor`) |
+
+### Verificação dos Critérios de Aceitação
+
+Quatro critérios: **dois marcados**, um que não se aplica e um parcial. O parcial é o ensaio de ponta a ponta no navegador real, que é do *staging* e não corre aqui.
+
+Os ensaios:
+- [`tools/compose_prod/tests/ensaio_sto_publico.py`](../tools/compose_prod/tests/ensaio_sto_publico.py) corre o SeaweedFS 4.48 da imagem e do comando do compose de `prod`, e as três bordas na imagem do `proxy-tls`. Os URLs assinam-se pela porta do STO (`criar_storage_s3(...).sign_url`), em `https`, com um nome `.invalid`. São **84 casos, todos certos**, a 2026-12-05, na árvore integrada com a `main` em `cf58669b` (o #346 do KAM-252 fundido): o `seaweedfs` arranca pelo `identidades.sh` e pelo `-s3.config` do compose de `prod`, e um URL de A assinado com o par do painel passa a borda e o servidor recusa-o (403). Corre com Docker, fora dos *gates*;
+- [`tools/compose_prod/tests/test_sto_publico.py`](../tools/compose_prod/tests/test_sto_publico.py) confere a forma do pedido, nenhum `http` fora de `dev` e a rede `sto`; o [`test_borda_prod.py`](../tools/compose_prod/tests/test_borda_prod.py) e o [`test_staging.py`](../tools/compose_prod/tests/test_staging.py) lêem a rota pelo leitor da borda; e o [`test_valores.py`](../tools/k3s_staging/tests/test_valores.py) confere o endpoint do nó (gate 4, suites de `tools/`);
+- a `compose_prod lint` e o canário dela, com 105 casos a morder, 18 de 18 regras (gate 2).
+
+| Critério | Estado | Evidência nomeada |
+|---|---|---|
+| 1 | marcado | A rota `@sto_publico` do `proxy-tls` para o `seaweedfs:8333`, pela rede `sto`, nas três bordas. **Só leitura, pela borda**: uma escrita (`PUT` com o URL de leitura e com credencial, `POST ?uploads`, `DELETE`), uma listagem (a raiz, o *bucket*, o *bucket* com credencial, o prefixo do tenant e o da classe), uma consola (`/status`, `/cluster/status`, `/ui/`), outra classe assinada, um `HEAD`, um parâmetro a mais (`response-content-type`, `acl`), sem assinatura ou com `Authorization` dão o 404 da borda, sem chegar ao servidor (os grupos `escrita`, `listagem`, `consola`, `outra classe`, `metodo`, `consulta` e `credencial` do `ensaio_sto_publico.py`; `test_o_que_nao_e_um_url_de_leitura_de_uma_arte_fica_na_borda`). **O `Host`**: o positivo abre com o `Host` assinado; outro `Host` dá 403 do servidor; um `X-Forwarded-Host` forjado não muda o que o servidor confere. Sem o `header_up -X-Forwarded-Host`, a borda do k3s, que confia no Traefik, avermelha estes dois casos (medido com a linha tirada). Um URL assinado para o endpoint interno, com o `Host` dele, dá o 404 da borda (o caso `interno`) |
+| 2 | não aplicável | A D6 permitiu o critério 1 (decisões do executor) |
+| 3 | parcial | **Preenchido em *staging***: `do_no: entrada`, sempre em `https` (`test_gera_todas_as_chaves_e_nao_as_imprime`, `test_o_que_vai_ao_secret`, `test_no_cluster_e_a_entrada_em_https`). Em `prod`, o valor é do *deploy* e o compose tem-no sem omissão (`test_os_compose_de_prod_e_de_staging_nao_tem_omissao`). **O ensaio de ponta a ponta no navegador fica NÃO VERIFICADO**: é do *staging*, depois da fusão, com os passos da Definition of Done |
+| 4 | marcado | **Nenhum URL assinado em `http` fora de `dev`**: o `assinador_publico` do AGR já recusa um `http` (KAM-246, `test_um_endpoint_http_e_recusado_fora_de_dev_e_passa_em_dev`); o *staging* escreve-o em `https` e nenhum compose de `prod` ou de *staging* tem uma omissão em `http` (`TestNenhumHttpForaDeDev`). **Nenhum objecto de outro tenant pelo endpoint público**: o URL de A com a chave de B, com outro objecto de A, com a assinatura trocada ou expirado dá 403 do servidor (`SignatureDoesNotMatch`), sem os bytes de B no corpo (o grupo `isolamento` do `ensaio_sto_publico.py`, nas três bordas). A assinatura é do servidor, e é ela que separa os tenants |
+
+### Verificação da Definition of Done
+
+| *Definition of Done* | Estado | Evidência |
+|---|---|---|
+| Critérios satisfeitos; o achado 1 da revisão adversarial do KAM-246 revisto com a evidência | parcial | O achado 1 do KAM-246 está revisto. Falta o critério 3, no navegador real. Em *staging*, depois da fusão, primeiro `python -m k3s_staging --root .. segredos …` e depois `aplicar`: sem isso o Secret não tem a chave, e o `aplicar` recusa. Depois, de um navegador fora da rede `data`, o dono abre `/painel/social` com um item `aprovado` com arte. A imagem carrega (200 do `seaweedfs`, com a CSP `sandbox`) e a descarga abre (302 do painel para o URL de cinco minutos, e depois 200). O mesmo URL com a chave de outro tenant dá 403 |
 
 
 ---
@@ -4587,12 +4639,12 @@ Que o dono mude o nome de um artigo pelo chat, no rascunho e depois de publicado
 
 ### Critérios de Aceitação
 
-- [ ] **Com o rascunho gravado, o dono muda o nome pelo chat.** O rascunho reescreve-se pelo pipeline do KAM-049, com o *screening* e a completude outra vez, e o resumo novo traz o nome novo e o botão de publicar. Com um ensaio de ponta a ponta pela vertical do dono.
-- [ ] **Um artigo publicado também tem caminho no chat para mudar o nome,** e o nome novo passa pelo mesmo *screening* de categorias antes de chegar ao catálogo visível: nenhum nome entra no publicado sem o *screening* decidir. Com ensaio, incluindo um nome que o *screening* recusa.
-- [ ] **O aviso do KAM-301 diz ao dono como mudar o nome,** sem repetir o número. Se o nome novo também não sair, leva o mesmo aviso. A pergunta continua a ser feita à guarda e à `Oferta`, sem copiar a regra.
-- [ ] **Um texto do dono que não é um nome novo não muda o nome:** as respostas às perguntas em aberto, o eco do preço e do stock e os pedidos de estado do catálogo correm como hoje. Correm as suites da vertical do dono e o golden do dono.
-- [ ] **Só o dono muda o nome:** o caminho corre no grafo do dono, e um contacto que não é o dono não o alcança. Com ensaio.
-- [ ] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
+- [x] **Com o rascunho gravado, o dono muda o nome pelo chat.** O rascunho reescreve-se pelo pipeline do KAM-049, com o *screening* e a completude outra vez, e o resumo novo traz o nome novo e o botão de publicar. Com um ensaio de ponta a ponta pela vertical do dono.
+- [x] **Um artigo publicado também tem caminho no chat para mudar o nome,** e o nome novo passa pelo mesmo *screening* de categorias antes de chegar ao catálogo visível: nenhum nome entra no publicado sem o *screening* decidir. Com ensaio, incluindo um nome que o *screening* recusa.
+- [x] **O aviso do KAM-301 diz ao dono como mudar o nome,** sem repetir o número. Se o nome novo também não sair, leva o mesmo aviso. A pergunta continua a ser feita à guarda e à `Oferta`, sem copiar a regra.
+- [x] **Um texto do dono que não é um nome novo não muda o nome:** as respostas às perguntas em aberto, o eco do preço e do stock e os pedidos de estado do catálogo correm como hoje. Correm as suites da vertical do dono e o golden do dono.
+- [x] **Só o dono muda o nome:** o caminho corre no grafo do dono, e um contacto que não é o dono não o alcança. Com ensaio.
+- [x] **Nenhum portão muda:** nada em `.github/`, no `ci/thresholds.yaml` nem nos *rulesets*.
 
 ### Detalhes Técnicos
 
@@ -4602,6 +4654,12 @@ Que o dono mude o nome de um artigo pelo chat, no rascunho e depois de publicado
   - (b) O caminho do COM do KAM-202, sem esquema. A linha da ingestão fica então com o nome antigo, e o ticket tem de dizer qual das duas é a fonte do nome.
 
   A proposta é o botão e a via (b), porque reaproveita o *screening* e o *trigger* que já existem.
+
+  **Escolha da coordenação de 2026-12-05, reversível, para as duas:**
+  - **(1) B, o texto «nome: <nome novo>»**, com a referência `PRD-…` quando há mais de um candidato e sempre que o artigo está publicado. Não há estado entre turnos: o prefixo diz, no próprio texto, que é um nome novo. **Recusado o botão**, porque o texto seguinte ao toque virava nome mesmo quando não o era («quantos produtos tenho?»), e isso fragilizava o critério 4. Com o botão, o publicado também pedia memória entre turnos, num campo novo do `ConversaState` ou em esquema.
+  - **(2) A via (b), com o *screening* antes de escrever.** Num publicado, o AGR pergunta ao *screening* pelo nome novo, com a entrada do `_screening_da_publicacao`: o `sku`, a categoria do tenant e só o nome. Sem `permitida`, nada se escreve: o artigo fica publicado com o nome antigo e o dono ouve a recusa. Com `permitida`, segue o `upsert-product-draft`; o COM repete o *screen*, e o *trigger* `offer_terms_publicacao_segura` decide. O `get-offer` diz ao dono se o artigo ficou publicado ou saiu para revisão. **A fonte do nome passa a ser a oferta do Registo** (`offer_terms.nome`), que é o que o Vendedor e a re-análise leem. A ingestão fica com o nome que o dono confirmou ao publicar. **Recusada a via (a)**, porque parte o «publicada é final», que é metade do «nada publica sem `OwnerConfirmation`». E nem resolvia: o `_completude` chama o `registo.rascunho`, e o COM mudava o nome do publicado antes de o dono confirmar o resumo novo.
+  - **Desvio à escolha (1), pela revisão adversarial:** a referência `PRD-…` é sempre pedida, porque «NOME: …» sem ela é, desde o KAM-121, a edição do nome da marca no social. Ver a verificação.
+  - **A guarda da recuperação**, pedida com a escolha (2): o caminho de recuperação do `confirmar` (o botão de publicar antigo, quando a primeira publicação não chegou ao Registo) lê a oferta pelo `get-offer`. Se o nome do Registo for outro, não reenvia o rascunho, porque o reenvio com o nome da ingestão desfazia a mudança.
 - **Esquema e contrato:** nenhum previsto pela via (b). A via (a) pára e volta à coordenação antes do código. O mesmo vale para uma rota nova no COM, uma coluna ou um evento.
 - **O golden do dono:** a impressão do código mede a vertical do dono, e por isso muda. Quem fundir depois do KAM-302 regista outra vez a *baseline* do dono.
 - **Fora do âmbito:** mudar o nome pelo painel, e mudar a guarda de saída ou a `Oferta`.
@@ -4616,9 +4674,65 @@ Que o dono mude o nome de um artigo pelo chat, no rascunho e depois de publicado
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado; a saída arquivada fica redigida.
+
+### Verificação dos Critérios de Aceitação
+
+Nove caixas (6 critérios e 3 linhas de DoD): **todas marcadas**. Medido no ramo `feature/KAM-303-nome-pelo-chat`, integrado com a `main` em `72ec81a7` (o #340 fundido) e outra vez em `4e42503f` (o #346 do KAM-252 e o #341) e em `f55d73b7` (o #348 do KAM-255), a 2026-12-05, em Windows, com o `.venv` do *worktree* (Python 3.13). Os ensaios novos estão em `../services/agr/tests/test_nome_pelo_chat.py` (**39 ensaios**) e, contra a base, em `../db/tests_agr/test_catalogo_do_dono.py` (`test_os_publicados_so_deste_tenant`, que o gate 8 corre).
+
+**As duas escolhas da coordenação, de 2026-12-05,** estão nos Detalhes Técnicos. **E um desvio à escolha (1), pela revisão adversarial (achado 1).** A escolha pedia a referência só com mais de um candidato. Mas «NOME: …» sem referência já era, desde o KAM-121, a edição do nome da marca no social (o `_EDICAO` de `verticais/dono/social.py`, que o `MSG_PERFIL_COMPLETO` ensina ao dono), e o `classify` pergunta ao catálogo antes do social. Com um rascunho à espera, «NOME: Casa Bela Modas» mudava o nome do artigo, e o da marca ficava. **Por isso o nome de um artigo pede sempre a referência `PRD-…`**: o `e_do_catalogo` só a vê a ela, e «nome:» sem referência continua no social, como na `main` (`test_so_com_a_referencia_o_nome_vai_ao_catalogo`, `test_sem_referencia_e_o_nome_da_marca_e_com_ela_nao_mistura`). O aviso do KAM-301 e a mensagem de publicado levam a referência, e o estado do catálogo lista-a. É reversível numa linha do `e_do_catalogo`, se a coordenação preferir outro prefixo para um dos dois.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Com o rascunho gravado, o dono muda o nome pelo chat, pelo pipeline do KAM-049, com resumo novo e botão; ensaio de ponta a ponta | **satisfeito** | `test_o_nome_novo_reescreve_o_rascunho_e_volta_o_resumo_com_botao_novo`, pelo grafo do dono: «PRD-… Nome : Camisa de linho» dá a intenção `catalogo`. A ingestão grava o nome novo, o *screening* corre outra vez sobre ele e o Registo recebe o rascunho. O resumo traz o nome e um botão novo. O botão antigo dá o `MSG_RESUMO_DESACTUALIZADO`, e o novo publica «Camisa de linho». `test_o_nome_recusado_pelo_screening_bloqueia_o_rascunho`: com o *screening* a bloquear, sem botão e nada publicado. As variações do prefixo (maiúsculas, acento, espaço antes dos dois pontos, «Nome :», referência antes, depois ou noutra linha) estão em `test_as_variacoes_reais_leem_o_nome` | — |
+| 2 | Um publicado muda de nome pelo chat, e nenhum nome entra no publicado sem o *screening* decidir; com uma recusa | **satisfeito** | `pipeline.py`, `mudar_nome_publicado`, pela via (b). (1) Lê a oferta pelo `/internal/get-offer` (`RegistoPeloCom.oferta`). Uma oferta que não está `publicado` não muda (achado 2), e o mesmo nome não repete nada (achado 6). (2) Pergunta ao *screening* com a entrada do `_screening_da_publicacao`: o ensaio confere `(tenant, sku, "", (nome,))`. Sem `permitida`, nada se escreve. (3) Corre o `upsert-product-draft` com os termos do Registo e (4) relê a oferta. `TestNoPublicado`, 12 ensaios. Os desfechos: permitido (publicado com o nome novo, ingestão igual); recusado (`bloqueada`: `MSG_NOME_RECUSADO`, a oferta igual e nenhum rascunho enviado); `condicional`; *screening* em baixo; a base tira o produto do catálogo; o Registo não confirma. Também ficam: o preço que o painel mudou, o nome vazio ou de várias linhas, e o mesmo nome com o *screening* em baixo. **A guarda da recuperação:** `test_o_botao_de_publicar_antigo_nao_reenvia_o_nome_da_ingestao` (oferta `publicado`, nome mudado, botão antigo: nenhum rascunho reenviado). `test_um_registo_atrasado_recebe_o_nome_que_o_dono_confirmou` (oferta em `rascunho` atrasada: o reenvio corrige-a, como na `main`). As mutações estão abaixo | — |
+| 3 | O aviso do KAM-301 diz como mudar o nome, sem o número, e repete-se num nome novo que também não sai; a pergunta continua a ser à guarda e à `Oferta` | **satisfeito** | `MSG_COMO_MUDAR_O_NOME`: «Para mudar o nome, escreva a referencia e depois nome: e o nome novo. A referencia e esta:», seguida da `PRD-…`, que só tem letras. Está no resumo (`test_o_aviso_leva_o_caminho_e_a_referencia`, que segue o caminho descrito até ao fim) e na mensagem de publicado (`test_a_mensagem_de_publicado_leva_a_referencia_quando_o_nome_nao_sai`); sem aviso, a mensagem fica como era. Num publicado, o nome novo que também não sai leva o mesmo aviso (`test_o_nome_novo_que_tambem_nao_sai_leva_o_mesmo_aviso`). A pergunta é o `nome_nao_sai` do KAM-301, com o nome novo e os termos do Registo. Nenhum texto novo tem dígitos (`test_os_textos_novos_nao_levam_digitos`) | — |
+| 4 | Um texto que não é um nome novo não muda o nome; correm as suites do dono e o golden do dono | **satisfeito** | `test_o_que_nao_e_um_nome_novo_nao_se_le` (11 textos, «o nome do produto é bom?» incluído). `TestOQueNaoMudaONome`, 5 ensaios: a pergunta sobre o nome; a resposta a uma pergunta em aberto; o eco do preço e do stock; o estado do catálogo; os publicados só deste tenant. Com o «nome:» sem referência: `test_num_publicado_sem_referencia_o_nome_nao_muda` e o ensaio do achado 1. As suites: `test_catalogo_dono`, `test_nome_na_saida`, `test_dono` e `test_golden_dono`, e a suite inteira do AGR, abaixo. **O golden:** a impressão `codigo` mede `verticais/`, `tls/` e `catalogo/`, e por isso muda. A *baseline* do dono não se regista aqui: regista-a o **KAM-302**, que funde depois deste | — |
+| 5 | Só o dono muda o nome; um contacto que não é o dono não o alcança | **satisfeito** | `test_o_grafo_do_cliente_nao_muda_o_nome`: «PRD-… nome: …» de um contacto do mesmo tenant, pelo grafo do Vendedor, deixa a oferta igual e nenhum rascunho. `test_a_tool_recusa_a_quem_tem_as_tools_do_cliente`: o `create_product_draft` com as `TOOLS_DO_VENDEDOR` dá `TOOL_NOT_ALLOWED` | — |
+| 6 | Nenhum portão muda | **satisfeito** | `git diff --name-only refs/remotes/publico/main` não tem nada em `.github/` nem em `ci/`; os *rulesets* não se tocam. O piso do `lint_bloco` fica em 121: na árvore da integração com a `main` em `f55d73b7` (o #346 do KAM-252 e o #348 do KAM-255 fundidos, que tomaram o 241.º e o 242.º), o bloco do KAM-303 é o **243.º** emparelhado, e `243 // 2` são 121. O `lint.py` e o `mutacao.py` ganham a nota; o 244.º pede 122 | — |
+
+**As mutações**, uma de cada vez, sobre os ficheiros de produção, cada uma contra a classe de ensaios que a deve apanhar:
+
+| Mutação | Resultado |
+|---|---|
+| A guarda da recuperação sem a condição `publicado` | **morre** (`TestABotaoAntigoNaoDesfazONome`, 1 falha: o Registo atrasado publica o nome antigo) |
+| Sem a guarda da recuperação | **morre** (`TestABotaoAntigoNaoDesfazONome`, 1 falha: o botão antigo reenvia o nome da ingestão) |
+| O nome muda numa oferta por publicar | **morre** (`TestABotaoAntigoNaoDesfazONome`, 1 falha) |
+| O mesmo nome repete o *screening* | **morre** (`TestNoPublicado`, 1 falha) |
+| «nome:» sem referência vai ao catálogo | **morre** (`TestOPrefixo`, `TestNoRascunho` e `TestNoPublicado`, 4 falhas) |
+| As linhas seguintes juntam-se no nome | **morre** (`TestOPrefixo` e `TestNoPublicado`, 4 falhas) |
+| Os dois pontos do fim perdem-se (o `ler_nome_novo` sobre o texto limpo) | **morre** (`TestNoPublicado`, 1 falha) |
+| Sem o pré-*screening* (medida antes da revisão: a decisão restrita deixa de travar a escrita) | **morre** (2 falhas: a `condicional` e a recusa) |
+
+**As suites.** A suite inteira do AGR, `python -m unittest discover -s services/agr/tests -t services/agr/tests`: **2690 ensaios, OK** (1 saltado), antes das correcções da revisão. Depois delas, voltaram a correr os módulos que o diff toca e os da vertical do dono: `test_nome_pelo_chat`, `test_catalogo_dono`, `test_nome_na_saida`, `test_dono`, `test_golden_dono`, `test_foto_do_dono`, `test_visao_do_catalogo` e os quatro do social (`test_social_aprovacao`, `test_social_arte`, `test_social_dono`, `test_social_painel`): **393 ensaios, OK** (1 saltado). As suites do catálogo do `kamba_core` (`discover -s libs/py-core/tests -p "test_catalogo*.py"`): **125 ensaios, OK**. As suites de `tools/`, uma a uma (`discover -s tools/<s>/tests -t tools`, como o Makefile): **38 suites, 37 OK**, o `lint_bloco` incluído (47 ensaios). A excepção é o `sbom`, com 5 falhas (o fecho do `bullmq` em quatro alvos e o grafo do `gwy`), que **não são deste ramo**: o diff não toca em nenhum `package.json` nem no `pnpm-lock.yaml`, e a mesma suite numa cópia limpa da `main` em `72ec81a7`, nesta máquina, dá as mesmas falhas e mais duas. Ficam para o CI, que é quem mede o gate 11.
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída | **satisfeito** | A tabela acima | — |
+| 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | `python -m scan_secrets --root .. tree` (de `tools/`): limpo, 3327 ficheiros seguidos pelo git. O contacto do ensaio é um `uuid` sintético; os preços são do duplo | — |
+| 3 | Nenhum domínio, endereço, porta nem identificador de conta | **satisfeito** | O diff não traz nenhum | — |
+
+### Revisão adversarial
+
+Uma revisão, por um agente que recebeu o bloco, as escolhas e o diff, sem o raciocínio do executor. Nove achados, **cinco corrigidos** neste ramo; os outros ficam registados:
+
+| # | Achado | Estado | O que ficou |
+|---|---|---|---|
+| 1 | «NOME: …» deixou de editar o nome da marca (KAM-121) e passou a mudar o nome de um artigo | **corrigido** | A referência é sempre pedida (o desvio acima) |
+| 2 | A guarda da recuperação confundia um Registo atrasado com um nome mudado pelo chat: publicava o nome antigo, e no COM real ficava preso | **corrigido** | O nome só muda numa oferta `publicado` (`NOME_FORA_DO_PUBLICADO`), e a guarda só salta o reenvio numa oferta `publicado`. Numa em `rascunho`, o Registo está atrasado e o reenvio corrige-o, como na `main` |
+| 3 | `fora_do_catalogo` sem saída, e a frase prometia o regresso | **corrigido na frase** | O `MSG_NOME_FORA_DO_CATALOGO` deixou de prometer o regresso. A saída em si é do KAM-202 e fica por fazer: depois de uma decisão humana, só o `publishProduct` repõe `publicado`, e o dono não tem esse botão. **Achado para a coordenação** |
+| 4 | Um «nome:» de várias linhas metia as linhas seguintes no nome | **corrigido** | Um nome é uma linha; com mais, pede-se outra vez (`MSG_NOME_VAZIO`) |
+| 5 | «PRD-… nome:» sem nome nunca chegava ao `MSG_NOME_VAZIO` | **corrigido** | O `nome_novo_no_texto` lê o texto antes da limpeza que tira os dois pontos |
+| 6 | O caminho do publicado não tinha idempotência | **corrigido em parte** | O mesmo nome sai antes do *screening*. **Limite:** uma mensagem antiga reentregue depois de uma mais nova repõe o nome antigo |
+| 7 | Corrida com o painel: o preço lido antes do upsert pode desfazer um `alterarOferta` | plausível, registado | O upsert não tem CAS. Pedia uma condição na rota do COM, que é contrato |
+| 8 | O orçamento de tempo é curto, e um `VALIDATION_ERROR` do Registo sai como «escreva outra vez» | plausível, registado | A releitura diz o que ficou (`por_confirmar`), e repetir é seguro |
+| 9 | Frase falsa ao mudar o nome de uma publicação que não chegou ao Registo | **corrigido** | Pelo achado 2: nada se escreve, e o dono ouve o `MSG_NOME_FORA_DO_PUBLICADO` |
+
+**Fora do âmbito, já na `main`:** a recuperação do `confirmar` com o mesmo nome reenvia o preço e o stock da ingestão, e pode desfazer o que o painel mudou. **Outro limite:** o `get_catalog_status` lista os 200 publicados mais recentes (`LIMITE_DE_PUBLICADAS`, proposta), e um mais antigo não se encontra pela referência.
 
 ### Handoff para Claude Code
 
@@ -4718,3 +4832,5 @@ Testes: rascunho e publicado de ponta a ponta, o aviso com o caminho, o que hoje
 | 1.45 | Novembro 2026 | **KAM-256 entregue: a entrega concorrente do social devolve a legenda ao dono, em vez de um `KeyError` no turno.** Sem migração, sem contrato e sem emenda do dicionário. O caminho da corrida do `deliver_content` devolve a mesma vista do item já `entregue` (a legenda e a nota, sem os termos), e o `_entregar` do vertical do dono responde com a frase de erro a uma vista sem legenda. Bloco do KAM-256: a verificação dos critérios (quatro marcados) e da DoD, com o ensaio da corrida visto a falhar contra a `main` em `373d1367`, e a revisão adversarial (sete mutações, nenhuma sobrevivente; dez achados, nenhum confirmado). Medido contra a `main` em `373d1367`. | Equipa KAMBÁ |
 | 1.46 | Dezembro 2026 | **KAM-303** acrescentado pela coordenação, sem implementação, a partir de um achado do KAM-301: o dono muda o nome de um artigo pelo chat depois de o rascunho estar gravado. Hoje só uma pergunta do pipeline o deixa mudar, e o painel só muda o preço e o stock. Fase 1, P2, depende do KAM-119 e do KAM-301; o `Bloqueia` do KAM-119 ganha-o. O `Bloqueia` do **KAM-125** ganha o **KAM-302**, aberto no EPIC-03 no mesmo PR. | Equipa KAMBÁ |
 | 1.47 | Dezembro 2026 | **KAM-252 entregue: a credencial do painel só escreve na classe `media_imagem`, recusada pelo servidor em tudo o resto.** Escrita como 1.46 e renumerada na integração, depois do KAM-302 e do KAM-303. Sem migração e sem contrato. Pelas decisões do fundador de 2026-12-05 (a D6 no SeaweedFS do k3s; a opção A; os dois segredos novos), o `onboarding-web` assina com o `storage_painel_access_key_id` e o `storage_painel_secret_access_key`, e o `seaweedfs` arranca com um ficheiro de identidades escrito no `tmpfs` pelo `infra/compose/seaweedfs/identidades.sh`, com uma política só de `s3:PutObject` em chaves da forma canónica da `media_imagem`. O **KAM-304** (EPIC-09) abre neste PR como credor do resto, que o fundador aceitou a 2026-12-05. Emenda 1.164 do dicionário (§3.11, §3.81; escrita como 1.163 e renumerada na integração, depois do KAM-257). Bloco do KAM-252: as decisões do fundador e do executor, e a verificação dos critérios (três marcados), da DoD e das duas revisões adversariais, com o ensaio contra o servidor real e cinco mutações mortas (`docs/evidencia/KAM-252.md`). O piso do `lint_bloco` fica em 120 (241 medidos). O bloco do KAM-243 revisto na decisão de 2026-11-23 e no critério 3. Escrita contra a `main` em `e88d5b58` e integrada com a `main` em `dac779e1`, em `0413673a`, em `12cbecec` e em `72ec81a7`. | Equipa KAMBÁ |
+| 1.48 | Dezembro 2026 | **KAM-255 entregue: o endpoint `https` público do STO.** Escrita como 1.47 e renumerada na integração, depois do KAM-252. A borda (`proxy-tls`) encaminha ao `seaweedfs`, por uma rede própria `sto`, só o `GET` de um objecto da classe `arte` por URL assinado, nas três bordas; o *staging* assina com a origem da entrada, em `https`. Bloco do KAM-255: a decisão do fundador de 2026-12-05 (opção A, a rede `sto`, e o compose de `prod` aprovado), as caixas dos critérios 1 e 4, as decisões do executor e a verificação, com o critério 3 parcial (o navegador real é do *staging*). O achado 1 da revisão adversarial do KAM-246 revisto. Escrita contra a `main` em `12cbecec`. | Equipa KAMBÁ |
+| 1.49 | Dezembro 2026 | **KAM-303** entregue (escrita como 1.47, renumerada para 1.48 depois do KAM-252 e para 1.49 na integração, depois do KAM-255): o dono muda o nome de um artigo pelo chat, com «PRD-… nome: <nome novo>». No rascunho, pelo pipeline do KAM-049; num publicado, no Registo, pelo caminho do COM do KAM-202, só numa oferta publicada e com o *screening* a permitir antes de escrever. O aviso do KAM-301 diz como, com a referência. Escolhas da coordenação de 2026-12-05, reversíveis, com um desvio à primeira pela revisão adversarial: a referência é sempre pedida, porque «NOME: …» sem ela é a edição do nome da marca no social (KAM-121). O bloco ganha a «Verificação dos Critérios de Aceitação» e a revisão. A *baseline* do golden do dono fica para o KAM-302. | Equipa KAMBÁ |

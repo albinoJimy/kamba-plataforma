@@ -5,6 +5,8 @@ from __future__ import annotations
 import contextlib
 import io
 import unittest
+from pathlib import Path
+from unittest import mock
 
 from supply_chain import canario
 from supply_chain.canario import Copia, Mutacao, NaoSeAplica
@@ -18,6 +20,26 @@ def _silencioso(argumentos: list[str]) -> tuple[int, str, str]:
     with contextlib.redirect_stdout(saida), contextlib.redirect_stderr(erro):
         codigo = main(argumentos)
     return codigo, saida.getvalue(), erro.getvalue()
+
+
+#: O canario sobre o repositorio real, corrido **uma vez por modulo** (KAM-306).
+#: Copia o repositorio e corre as verificacoes todas uma vez por mutacao: no
+#: *runner* levava 366 s, e corria duas vezes — no `TestCanario` e no
+#: `TestCLISobreORepositorio` —, 732 dos 755 s da suite. O resultado e o mesmo
+#: nas duas, porque a arvore e as mutacoes sao as mesmas; o que o ensaio da CLI
+#: prova a mais e a ligacao `--root ... canario` -> `canario.main` -> `correr`,
+#: e essa continua a ser exercida (ver `test_canario_pela_cli`).
+_CANARIO_DO_REPOSITORIO: dict[Path, tuple[list[str], list[str]]] = {}
+_CORRER = canario.correr
+
+
+def _canario_do_repositorio(raiz: Path) -> tuple[list[str], list[str]]:
+    """`canario.correr(raiz)`, uma vez por raiz; cada chamador recebe listas suas."""
+    chave = Path(raiz).resolve()
+    if chave not in _CANARIO_DO_REPOSITORIO:
+        _CANARIO_DO_REPOSITORIO[chave] = _CORRER(chave)
+    relatorio, falhas = _CANARIO_DO_REPOSITORIO[chave]
+    return list(relatorio), list(falhas)
 
 
 class TestRepositorioReal(unittest.TestCase):
@@ -68,7 +90,10 @@ class TestRepositorioReal(unittest.TestCase):
         # por digest; as quatro do cert-manager, de `imagens-do-cert-manager.yaml`;
         # e o Pebble, o servidor ACME do ensaio, de `imagens-do-ensaio.yaml`. O
         # CoreDNS e o mesmo do KAM-272.
-        self.assertEqual(resumo["imagens"], 22)
+        #
+        # **KAM-310: de 22 para 23.** O `nginxinc/nginx-unprivileged`, a pagina da
+        # politica de privacidade, **so em *staging***.
+        self.assertEqual(resumo["imagens"], 23)
         self.assertEqual(resumo["cosign"]["verificar"], 1)
         # As quatro novas entram todas `por_apurar`: ninguem verificou se os
         # projectos publicam assinatura, e `n/a` afirmaria que **nao** existe.
@@ -78,7 +103,8 @@ class TestRepositorioReal(unittest.TestCase):
         # **KAM-272: de 11 para 12.** O CoreDNS entra `por_apurar` pela mesma
         # razao.
         # **KAM-271: de 12 para 21.** As nove entram `por_apurar` pela mesma razao.
-        self.assertEqual(resumo["cosign"]["por_apurar"], 21)
+        # **KAM-310: de 21 para 22.** O nginx da politica de privacidade, pela mesma razao.
+        self.assertEqual(resumo["cosign"]["por_apurar"], 22)
 
         _, resumo = runtime.verificar(ROOT)
         # **KAM-264: de 5 para 6.** O `db/Dockerfile`, o passo da base do compose de
@@ -152,7 +178,10 @@ class TestRepositorioReal(unittest.TestCase):
         #
         # **KAM-278: de 76 para 77.** O `pay`, o servico de pagamentos, **+1 so em
         # *staging*** (ADR-L013, linha (m)): o compose de producao nao o tem.
-        self.assertEqual(resumo["servicos"], 77)
+        #
+        # **KAM-310: de 77 para 78.** O `privacidade`, a pagina da politica de
+        # privacidade, **+1 so em *staging***: o compose de producao nao o tem.
+        self.assertEqual(resumo["servicos"], 78)
 
         _, resumo = egress.verificar(ROOT)
         # Idem: as quatro listas de saidas sao **vazias** com `por_omissao:
@@ -203,7 +232,9 @@ class TestRepositorioReal(unittest.TestCase):
         # base, os dois em `data`.
         # **KAM-278: de 35 para 36.** O `services/pay/egress.yaml`, e e o unico
         # destes com destino: a *sandbox* do facilitador de pagamentos.
-        self.assertEqual(resumo["servicos"], 36)
+        # **KAM-310: de 36 para 37.** O `privacidade`, com `destinos: []`: serve um
+        # ficheiro ao `proxy-tls` e nao chama ninguem.
+        self.assertEqual(resumo["servicos"], 37)
         # **E os destinos de 3 para 8**, que e a conta que importa ler devagar:
         # os 3 do `litellm` continuam, o `gwy` passa a declarar
         # `graph.facebook.com` (ADR-001 faz dele o unico servico que fala com a
@@ -270,7 +301,7 @@ class TestRepositorioReal(unittest.TestCase):
 
 class TestCanario(unittest.TestCase):
     def test_o_canario_passa_sobre_o_repositorio(self) -> None:
-        relatorio, falhas = canario.correr(ROOT)
+        relatorio, falhas = _canario_do_repositorio(ROOT)
         self.assertEqual(falhas, [])
         self.assertEqual(len(relatorio), len(canario.MUTACOES))
 
@@ -432,7 +463,27 @@ class TestCLI(ComArvore):
 
 class TestCLISobreORepositorio(unittest.TestCase):
     def test_canario_pela_cli(self) -> None:
-        codigo, saida, erro = _silencioso(["--root", str(ROOT), "canario"])
+        """A CLI chega ao canario com a raiz do repositorio, e imprime o veredicto dele.
+
+        O canario em si corre uma vez por modulo (`_canario_do_repositorio`): o
+        `correr` que a CLI chama e substituido por um espiao que regista a raiz e
+        as mutacoes com que foi chamado e devolve o resultado **real** do canario
+        sobre essa raiz. Uma CLI que deixasse de chamar o canario, ou o chamasse
+        sobre uma arvore derivada da do `--root` ou com outra lista, fica vermelha
+        aqui. **Nao distingue** uma CLI que ignorasse o `--root`: a raiz por
+        omissao e esta mesma — como nao distinguia o ensaio de antes.
+        """
+        chamadas: list[tuple[Path, tuple[Mutacao, ...]]] = []
+
+        def espiao(raiz: Path, mutacoes: tuple[Mutacao, ...] = canario.MUTACOES):
+            chamadas.append((Path(raiz).resolve(), mutacoes))
+            if mutacoes is not canario.MUTACOES:
+                return _CORRER(raiz, mutacoes)
+            return _canario_do_repositorio(raiz)
+
+        with mock.patch.object(canario, "correr", espiao):
+            codigo, saida, erro = _silencioso(["--root", str(ROOT), "canario"])
+        self.assertEqual(chamadas, [(ROOT.resolve(), canario.MUTACOES)])
         self.assertEqual((codigo, erro), (0, ""))
         self.assertIn("0 sobreviventes", saida)
 

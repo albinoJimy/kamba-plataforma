@@ -235,6 +235,21 @@ imagens:
       neste ticket (`auto_https off`). Em falta: SBOM por imagem e varrimento
       das camadas (KAM-078).
 
+  # KAM-310: a pagina da politica de privacidade, so em `staging`.
+  - nome: nginxinc/nginx-unprivileged
+    etiqueta: 1.27-alpine
+    digest: "sha256:65e3e85dbaed8ba248841d9d58a899b6197106c23cb0ff1a132b7bfe0547e4c0"
+    lido_em: "2026-12-05"
+    lido_de: "docker buildx imagetools inspect docker.io/nginxinc/nginx-unprivileged:1.27-alpine (indice OCI multi-arquitectura), o mesmo digest que o `imageID` dos Pods que o no de staging corria desde 2026-12-03; `nginx -v` dentro da imagem deu `nginx/1.27.5`"
+    componentes:
+      - nginx
+    cosign: por_apurar
+    cosign_razao: >-
+      Nao se apurou se o projecto nginx publica assinatura cosign para esta
+      imagem. Compensacao em vigor: digest fixado, e o contentor corre so de
+      leitura, sem root e sem capacidades, so na rede `app`, e serve um ficheiro
+      estatico. Em falta: SBOM por imagem e varrimento das camadas (KAM-078).
+
   # KAM-271: o cert-manager do k3s de `staging` (decisao do fundador de 2026-12-02).
   - nome: quay.io/jetstack/cert-manager-controller
     etiqueta: v1.21.3
@@ -693,13 +708,15 @@ fontes_adicionais:
       gate e os que db/tests_entrada/node.py lanca, com IMAGEM_NODE). Nao nomeia
       imagem nem cria contentor.
   # KAM-259: o portao do acesso de excepcao, no host, escreve a linha no
-  # `audit_log` pelo `psql` do contentor da base que ja corre.
+  # `audit_log` pelo `psql` do contentor da base que ja corre. KAM-263: e corre
+  # as accoes da sessao sobre os contentores do compose que ja correm.
   - ficheiro: infra/modules/host-base/kamba_breakglass.py
     sem_imagem: >-
       So docker exec sobre o contentor do PostgreSQL que o compose do ambiente
       ja levantou (o nome vem de /etc/kamba/breakglass.env, escrito pelo
-      cloud-init). Nao nomeia imagem nem cria contentor; a imagem e o digest
-      sao os do compose.
+      cloud-init), e docker ps, logs, restart, inspect e exec sobre os
+      contentores do projecto do compose, achados pelas etiquetas. Nao nomeia
+      imagem nem cria contentor; a imagem e o digest sao os do compose.
   # KAM-271: o ensaio da instalacao do k3s levanta tres nos descartaveis e o
   # servidor ACME local. A imagem dos nos e esta constante; a do servidor ACME
   # le-se de `infra/k3s/instalacao/ensaio/imagens-do-ensaio.yaml`, onde o

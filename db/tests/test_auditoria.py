@@ -131,6 +131,11 @@ ACCOES = (
     # de plataforma pela porta `breakglass_registar`, so pelo
     # `kamba_breakglass`. A mesma recusa no `downgrade` se houver linhas.
     "breakglass.close",
+    # A vigesima terceira, da revisao `0099` (KAM-263): uma accao de uma sessao
+    # aberta (o estado, os registos, o reinicio ou a entrada num contentor),
+    # escrita pelo portao antes de a accao correr, pela mesma porta. A mesma
+    # recusa no `downgrade` se houver linhas.
+    "breakglass.action",
 )
 
 #: O dominio de `actor_type`.

@@ -649,6 +649,8 @@ def montar(caso: Caso, fixtures: Mapping[str, Any]) -> tuple[Any, Mundo]:
     mundo.registo.publicar = publicar  # type: ignore[method-assign]
     mundo.remendos = [
         mock.patch.object(catalogo_tools, "ler_estado", lambda _l, tenant: _ler_estado(mundo, tenant)),
+        # KAM-303: os publicados, para a referencia de um nome novo.
+        mock.patch.object(catalogo_tools, "ler_publicadas", lambda _l, tenant: _ler_publicadas(mundo, tenant)),
         mock.patch.object(catalogo_tools, "ler_accao", accoes.ler),
         mock.patch.object(catalogo_tools.accoes, "propor", accoes.propor),
         mock.patch.object(rep, "gravar_a_resposta_do_dono", gravar),
@@ -693,6 +695,14 @@ def _ler_estado(mundo: Mundo, tenant: str) -> tuple[dict[str, int], list[tuple[s
         or (i.estado == "bloqueada_categoria" and i.categoria_restrita == "screening_indisponivel")
     ]
     return por_estado, pendentes[: catalogo_tools.LIMITE_DE_PENDENTES]
+
+
+def _ler_publicadas(mundo: Mundo, tenant: str) -> list[str]:
+    """O `SQL_PUBLICADAS` do KAM-303: os publicados do tenant, os mais recentes primeiro."""
+    from kamba_agr.tls import catalogo_tools
+
+    do_tenant = [i for i in mundo.catalogo.todas() if i.tenant_id == tenant and i.estado == "publicada"]
+    return [i.id for i in reversed(do_tenant)][: catalogo_tools.LIMITE_DE_PUBLICADAS]
 
 
 # ------------------------------------------------------------------ a conversa

@@ -118,6 +118,45 @@
 			respond 404
 		}
 
+		# KAM-255: o STO pela borda, **so para ler** um objecto da classe `arte` por um
+		# URL assinado de cinco minutos: a imagem e a descarga da pagina Social do painel
+		# (KAM-246), que o navegador abre. O AGR assina-os com o
+		# `KAMBA_STORAGE_ENDPOINT_PUBLICO`, que e a origem desta borda. So passa:
+		#
+		# - o `GET`: nenhuma escrita (`PUT`, `POST`, `DELETE`) e nenhum `HEAD`;
+		# - o caminho de um objecto, `/<bucket>/t/<tenant>/arte/<aaaa>/<mm>/<uuid>`: nenhuma
+		#   listagem (o *bucket* sozinho, a raiz), nenhuma outra classe, nenhuma consola;
+		# - a consulta que o `presignar_get` escreve, por inteiro e por esta ordem: nenhum
+		#   parametro a mais (`acl`, `tagging`, `response-content-type`, `list-type`);
+		# - sem `Authorization`: uma credencial nao entra por aqui, so um URL assinado;
+		# - nao com o `Host` do endpoint interno (`seaweedfs`): um URL assinado para a
+		#   rede de dentro nao se abre de fora.
+		#
+		# **A assinatura e do servidor**, e e ela que separa os tenants: o caminho e o
+		# `Host` estao assinados, e um URL de A com a chave de um objecto de B da 403
+		# (`tools/compose_prod/tests/ensaio_sto_publico.py`). O `Host` passa tal e qual,
+		# e tira-se o `X-Forwarded-Host`, que a 4.48 prefere ao `Host` quando vem: confere-
+		# se com o cabecalho `Host` que o servidor ve, que e o do navegador. O cookie da
+		# sessao do painel nao segue, a resposta nao corre como pagina (`sandbox`), e o
+		# servidor nao diz a versao nem a identidade (`Server`, `Seaweed-*`).
+		@sto_publico {
+			method GET
+			vars_regexp {http.request.orig_uri} ^/[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]/t/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/arte/[0-9]{4}/(0[1-9]|1[0-2])/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=(?:[A-Za-z0-9._~-]|%[0-9A-F]{2}){1,128}%2F[0-9]{8}%2F[a-z0-9-]{1,63}%2Fs3%2Faws4_request&X-Amz-Date=[0-9]{8}T[0-9]{6}Z&X-Amz-Expires=[0-9]{1,3}&X-Amz-SignedHeaders=host&X-Amz-Signature=[0-9a-f]{64}$
+			not header Authorization *
+			not host seaweedfs
+		}
+		handle @sto_publico {
+			reverse_proxy seaweedfs:8333 {
+				header_up -Cookie
+				header_up -X-Forwarded-Host
+				header_down -Set-Cookie
+				header_down -Server
+				header_down -Seaweed-*
+				header_down Content-Security-Policy "default-src 'none'; sandbox"
+				header_down X-Content-Type-Options nosniff
+			}
+		}
+
 		# O GWY e o unico endpoint da Meta (ADR-001). Duas replicas: o Caddy
 		# reparte por elas pelo DNS do compose, que devolve os dois enderecos.
 		handle /wa/webhook {
