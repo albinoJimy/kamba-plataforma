@@ -730,6 +730,31 @@ CASOS: tuple[Caso, ...] = (
             "    networks:\n      - data\n      - app\n    mem_limit: 5120m",
         ),
     ),
+    # KAM-255: a `sto` e so da borda e do armazenamento.
+    Caso(
+        "servico-na-sto",
+        frozenset({"servico-na-sto"}),
+        "o LiteLLM ganha a `sto`, a rede por onde a borda le o armazenamento",
+        lambda c: c.trocar(
+            lint.PROD,
+            r"^    networks:\n      - app\n      - data\n    mem_limit: 2048m\n"
+            r"    memswap_limit: 2048m\n    cpus: 1\.5\n    healthcheck:\n"
+            r"      # O `/health/liveliness` nao exige",
+            "    networks:\n      - app\n      - data\n      - sto\n    mem_limit: 2048m\n"
+            "    memswap_limit: 2048m\n    cpus: 1.5\n    healthcheck:\n"
+            "      # O `/health/liveliness` nao exige",
+        ),
+    ),
+    Caso(
+        "armazenamento-fora-de-data-e-sto",
+        frozenset({"dados-fora-de-data"}),
+        "o armazenamento ganha `app`, alem de `data` e da `sto`",
+        lambda c: c.trocar(
+            lint.PROD,
+            r"^    networks:\n      - data\n      - sto\n    mem_limit: 1024m$",
+            "    networks:\n      - data\n      - sto\n      - app\n    mem_limit: 1024m",
+        ),
+    ),
     # --------------------------------------------------- criterio 3: egress
     Caso(
         "saida-sem-proxy",
@@ -1137,7 +1162,9 @@ MINIMO_POR_REGRA: dict[str, frozenset[str]] = {
     "r_redes_declaradas": frozenset(
         {"rede-em-falta", "rede-com-rota", "rede-sem-rota", "rede-nao-declarada"}
     ),
-    "r_redes_por_servico": frozenset({"servico-em-edge", "dados-fora-de-data"}),
+    "r_redes_por_servico": frozenset(
+        {"servico-em-edge", "dados-fora-de-data", "servico-na-sto"}
+    ),
     "r_saida_pelo_proxy": frozenset(
         {"saida-sem-proxy", "allowlist-em-falta", "allowlist-sem-dono", "no-proxy-aberto"}
     ),

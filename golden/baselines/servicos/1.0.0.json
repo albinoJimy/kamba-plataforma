@@ -11,7 +11,7 @@
  },
  "artefactos": {
   "aliases": "1.2.2",
-  "codigo": "83ce49374f9c46b07a4d51725a5fb21b4af0b20b2b1b6cd58da5fc3503244067",
+  "codigo": "a7d7aee4dccb584952e0590ff88718a8fe43190d6e173bf6b1a68bb1b9b4b146",
   "dataset": "v1:fc20437b766941b88913fabed8780d442a5cddbcbabe49626ad4b148a6f3d1b8",
   "gate": "1.0.0",
   "grafo": "1.0.0",
@@ -654,7 +654,7 @@
   "custo_usd": 0.0,
   "custo_usd_por_conversa": 0.0,
   "latencia_nota": "o grafo com fakes e sem modelo: nao e a latencia do turno em producao",
-  "latencia_p95_s": 0.3821
+  "latencia_p95_s": 0.0827
  },
  "relativo": {
   "handoff_correcto": {
