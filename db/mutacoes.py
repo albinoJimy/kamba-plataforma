@@ -9206,6 +9206,23 @@ def _copiar(destino: Path, suite: str = "tests") -> None:
     # injeccao do repositorio; sem ele a linha de base da `agr_unit` dava
     # `KeyError: 'ven-inj-007'` desde o `e88d5b58` (KAM-299).
     shutil.copytree(RAIZ / "golden", destino / "golden", ignore=ignorar)
+    # KAM-312: e o resto do que a linha de base da `tests` le do repositorio e
+    # nenhuma noite mostrou, porque o diagnostico corta nas 20 linhas e as
+    # causas acima caiam antes: o doc 09 (`TestEstimativasDoDoc09` do
+    # `test_custo.py`), a cobertura de *backup* (`test_offboarding.py`), o
+    # `env_dev` (`test_semente_dev.py`), e o `test_loja_staging.py`, que importa
+    # o `k3s_staging` (e por ele o `compose_prod`, o `supply_chain`, o `sbom` e
+    # o `ci_waivers`) e le o *compose*, a configuracao de `staging`, a politica
+    # de categorias e os `Dockerfile` (fim desta funcao); e o `tools/piloto`
+    # (`test_piloto_export.py`) e o `infra/modules` (`test_breakglass.py`).
+    shutil.copy(
+        RAIZ / "docs" / "tecnica" / "09_Topologia_Operacao_Escala.md",
+        destino / "docs" / "tecnica" / "09_Topologia_Operacao_Escala.md",
+    )
+    for pasta in (("infra", "compose"), ("infra", "k3s"), ("infra", "backup"),
+                  ("infra", "modules"), ("policy", "categorias")):
+        shutil.copytree(RAIZ.joinpath(*pasta), destino.joinpath(*pasta), ignore=ignorar)
+    # (Os pacotes de `tools/` vao abaixo, depois do `mkdir` dele.)
     # (**Aqui esteve uma copia de um ficheiro de `packages/core-ts`, e sai
     # porque era redundante.** O `test_os_motivos_sao_os_dois_primeiros_do_hnd`
     # do KAM-034 le o `MOTIVOS_DE_RECUSA` do `hnd/assinatura.ts`, e a copia
@@ -9227,6 +9244,10 @@ def _copiar(destino: Path, suite: str = "tests") -> None:
     shutil.copytree(RAIZ / "infra" / "llm", destino / "infra" / "llm", ignore=ignorar)
     (destino / "tools").mkdir()
     shutil.copy(RAIZ / "tools" / "kamba_yaml.py", destino / "tools" / "kamba_yaml.py")
+    # KAM-312: os pacotes de `tools/` da linha de base da `tests` (ver acima).
+    for pacote in ("k3s_staging", "compose_prod", "supply_chain", "sbom", "env_dev", "piloto"):
+        shutil.copytree(RAIZ / "tools" / pacote, destino / "tools" / pacote, ignore=ignorar)
+    shutil.copy(RAIZ / "tools" / "ci_waivers.py", destino / "tools" / "ci_waivers.py")
     # KAM-030: o gerador, para o `TestParidadeComOLlmConfig` do
     # `test_llm_aliases` o carregar pelo caminho. E a maquina que impede a copia
     # de quatro superficies em `kamba_agr/llm/aliases.py` de divergir dele; sem
@@ -9414,6 +9435,14 @@ def _copiar(destino: Path, suite: str = "tests") -> None:
             RAIZ / "services" / servico / "package.json",
             destino / "services" / servico / "package.json",
         )
+    # KAM-312: o `Dockerfile` de cada servico, que o `fonte.ler` do
+    # `k3s_staging` le para o `test_loja_staging.py`. No fim, porque as copias
+    # de `services/` acima criam as pastas.
+    for dockerfile in sorted(RAIZ.glob("services/*/Dockerfile")):
+        alvo = destino / dockerfile.relative_to(RAIZ)
+        if not alvo.exists():
+            alvo.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(dockerfile, alvo)
 
 
 def _copiar_para_o_gate_9(destino: Path, ignorar) -> None:
