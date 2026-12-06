@@ -61,7 +61,7 @@ def _expandir(nos: list, fragmentos: dict[str, list]) -> list[tuple[str, list]]:
 
 
 #: Onde cada servico escuta: a borda so encaminha para esta porta.
-PORTAS = {"gwy": "3000", "onboarding-web": "3003", "chatwoot": "3000", "pay": "3030"}
+PORTAS = {"gwy": "3000", "onboarding-web": "3003", "chatwoot": "3000", "pay": "3030", "privacidade": "8080"}
 #: O bloco global e o registo do sitio, por inteiro: nenhum dos dois muda sem se ver.
 REGISTO = [
     ("output stderr", []),
@@ -324,6 +324,12 @@ SERVICOS_FORA_DA_BORDA: dict[str, str] = {
 #: haver um nome proprio para ele na entrada (achado 11 do `docs/evidencia/KAM-076.md`).
 DO_CHATWOOT = [("", "/app/*", "chatwoot")]
 
+#: KAM-310: a pagina da politica de privacidade de *staging*. O `privacidade` e um nginx que
+#: serve um ficheiro, e nao tem codigo de onde ler rotas: a borda leva-lhe **so** o caminho
+#: exacto que a app de teste da Meta pede. Outra forma (`/privacidade/*`, um prefixo)
+#: avermelha como rota que ninguem serve. So existe em *staging*.
+DO_PRIVACIDADE = [("", "/privacidade", "privacidade")]
+
 PASTAS = {"gwy": GWY, "onboarding-web": ONBOARDING, "pay": PAY}
 #: O `onboarding-web` tem duas portas para as mesmas rotas (ver o Caddyfile).
 PREFIXOS = {"gwy": ("",), "onboarding-web": ("", "/onboarding"), "pay": ("",)}
@@ -346,6 +352,6 @@ def desacordos(borda: str, fora: dict[str, dict[str, str]], lidas_do_codigo: dic
         achados += [f"{servico} {r}: na lista fechada, e nao existe" for r in sorted(set(fora[servico]) - rotas)]
     achados += [
         f"{r[0]}{r[1]}: a borda encaminha o que ninguem serve"
-        for r in lidas if r not in usadas and r not in DO_CHATWOOT and r != STO
+        for r in lidas if r not in usadas and r not in DO_CHATWOOT + DO_PRIVACIDADE and r != STO
     ]
     return achados
