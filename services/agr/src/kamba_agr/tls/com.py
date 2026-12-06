@@ -151,7 +151,8 @@ def _transporte_httpx(
     import httpx
 
     try:
-        resposta = httpx.post(url, headers=cabecalhos, json=corpo, timeout=timeout)
+        # O COM e interno: nunca pelo `proxy-saida`, seja qual for o `NO_PROXY` (KAM-076).
+        resposta = httpx.post(url, headers=cabecalhos, json=corpo, timeout=timeout, trust_env=False)
     except httpx.TimeoutException as excepcao:
         raise TimeoutError(str(excepcao)) from excepcao
     try:

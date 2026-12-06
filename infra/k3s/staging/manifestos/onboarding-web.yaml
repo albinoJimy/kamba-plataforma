@@ -73,7 +73,7 @@ items:
                 - name: "NODE_ENV"
                   value: "production"
                 - name: "NO_PROXY"
-                  value: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,com,chatwoot,onboarding-web,worker-canal,prometheus,proxy-tls,langfuse,.internal"
+                  value: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,prometheus,proxy-tls,langfuse,.internal"
                 - name: "ONBOARDING_COM_INTERNO_URL"
                   value: "http://com:3002"
                 - name: "ONBOARDING_PROXIES_DE_CONFIANCA"

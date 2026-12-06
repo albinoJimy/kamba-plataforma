@@ -102,9 +102,12 @@ x-endurecido: &endurecido
 # passar pelo `proxy-saida`; `NO_PROXY` tira as ligacoes internas do caminho,
 # que de outro modo tambem iam pedir CONNECT ao proxy.
 x-saida: &saida
+  # Sem o `com` (KAM-076, medido a 2026-12-06): o Python e o undici leem cada entrada
+  # como sufixo, e o `com` tirava do proxy todo o `*.com` (a Graph e o LLM). O AGR chama
+  # o COM com `trust_env=False`, que e interno e nunca passa pelo proxy.
   HTTP_PROXY: http://proxy-saida:3128
   HTTPS_PROXY: http://proxy-saida:3128
-  NO_PROXY: localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,com,chatwoot,onboarding-web,worker-canal,prometheus,proxy-tls,.internal
+  NO_PROXY: localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,prometheus,proxy-tls,.internal
 
 x-node: &node
   <<: *endurecido
