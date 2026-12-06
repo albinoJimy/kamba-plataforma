@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.68 |
+| Versão | 1.69 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -3475,6 +3475,8 @@ Testes: duas corridas iguais, as recusas fora de dev, o token aberto pelo consum
 ### Contexto
 
 > **Parado por decisão do fundador de 2026-12-01:** o ambiente ponta a ponta passa a ser o real, em `staging` (KAM-270 a KAM-284), sem simuladores. Nenhuma caixa muda, e a análise do pagamento serve de base ao KAM-277.
+>
+> **Fechado como substituído, por decisão do fundador de 2026-12-06:** ver a secção «Decisão do fundador» abaixo. Nenhum critério foi satisfeito e nenhuma caixa se marca.
 
 Quarto dos cinco tickets do ambiente ponta a ponta de dev (KAM-264 a KAM-268).
 
@@ -3529,6 +3531,50 @@ Que, em `dev`, uma encomenda criada pelo Vendedor chegue a `paga` por uma confir
 
 - [ ] Critérios satisfeitos, com o comando de cada medição registado e a decisão do fundador citada.
 - [ ] Nenhum segredo, telefone real, NIF ou IBAN em ficheiro versionado.
+
+### Decisão do fundador
+
+- **2026-12-01 — parado.** O ambiente ponta a ponta passa a ser o real, em `staging` (KAM-270 a KAM-284), sem
+  simuladores. A análise do pagamento deste ticket serve de base ao KAM-277.
+- **2026-12-06 — fechado como substituído.** O fundador escolheu «Fechar KAM-267», no chat da coordenação. O ticket
+  fecha sem entrega: o pagamento deixa de se provar em `dev` e passa a provar-se no ambiente real, em `staging`.
+
+### Verificação dos Critérios de Aceitação
+
+**Fechado como substituído, sem entrega.** Sete caixas de critérios e duas de DoD, **nenhuma marcada**, e nenhuma
+se marca: nada deste ticket se implementou nem se mediu. O estado `não aplicável` diz que o critério deixou de
+se pedir, e não que se cumpriu. Quem fica com cada coisa:
+
+- **o ambiente real em `staging`**, os KAM-270 a KAM-284, pela decisão de 2026-12-01;
+- **a forma do pagamento**, o KAM-277, que decidiu quem cria a cobrança, quem transita e quem reserva o stock;
+- **o caminho até `paga`**, o KAM-279 (da encomenda à `paga` no produto, com o consumidor de pagamentos do COM
+  implantado), e o aviso ao cliente, o KAM-284.
+
+| # | Critério | Estado | Evidência |
+|---|---|---|---|
+| 1 | O consumidor no *compose* de dev | não aplicável — substituído | Não se acrescentou serviço nenhum ao *compose* de dev. O consumidor de pagamentos do COM vai para `staging` pelo KAM-279. |
+| 2 | A subscrição semeada em `dev` | não aplicável — substituído | Não se semeou nada em `dev`. A subscrição do consumidor em `staging` fica com o caminho real (KAM-279), e não se mede aqui. |
+| 3 | A forma vai ao fundador antes do código | não aplicável — substituído | Não houve resposta para a via de dev. A forma do caminho de produto ficou com o KAM-277, que partiu da análise deste ticket. |
+| 4 | A via de dev emite e confirma, por comando | não aplicável — substituído | Não há via de dev. Da encomenda à `paga` no produto: KAM-279. A referência e o aviso de paga no telemóvel do cliente: KAM-284. |
+| 5 | A via não contorna a base e não corre fora de `dev` | não aplicável — substituído | Não há via de dev, e não há nada a recusar fora de `dev`. |
+| 6 | As recusas mantêm-se | não aplicável — substituído | Não há via nova a ensaiar. Este fecho não toca nas funções da revisão `0032`. |
+| 7 | Nada fora do dev | não aplicável — substituído | Não há serviço novo. Este fecho só muda o *backlog*. |
+
+#### Definition of Done
+
+| # | Item | Estado | Evidência |
+|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a decisão citada | não aplicável — substituído | Nenhum critério se satisfez. A decisão do fundador está citada na secção acima. |
+| 2 | Nenhum segredo, telefone real, NIF ou IBAN | não aplicável — substituído | Não se entregou código nem dados. |
+
+**O que fica deste ticket fora dele:**
+
+- **O credor que o KAM-266 lhe deu já está pago.** O bloco do KAM-266 diz que o
+  `../services/com/src/payments/consumidor.ts` emitia o `order.paid` sem `produtor`, com «credor: KAM-267». O
+  KAM-282 corrigiu-o (`b6f75876`, #297). A ligação abre-se hoje com `application_name: com:<modo>`
+  (`consumidor.ts`, linhas 96 e 97).
+- **O KAM-268 continua parado**, pela decisão de 2026-12-01, e não se muda aqui. Continua a depender deste ticket,
+  e a aresta fica: o KAM-268 não arranca como está escrito, e a decisão sobre ele é do fundador.
 
 ### Handoff para Claude Code
 
@@ -5465,3 +5511,4 @@ Testes: o leitor da borda com canários, a borda de prod sem a rota, os linters 
 | 1.66 | Dezembro 2026 | **KAM-263 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **onze caixas, onze marcadas**, com cinco decisões do fundador de 2026-12-05 na secção «Decisões do fundador» do bloco: as duas listas de serviços aprovadas como estavam; o reinício, no fecho de uma sessão de revisão, de cada serviço em que ela entrou, com a sua linha antes; o que a revisão adversarial deixou fora do âmbito vai ao espelho privado; a falha fechada desse reinício mantém-se. **KAM-308** acrescentado, credor da decisão 4: ligações à base reservadas ao papel do portão e um registo local, só root, dos serviços que o fecho deixou por reiniciar. Fase 1, P1, S, depende do KAM-263, cujo `Bloqueia` o ganha. Um bloco e uma linha na «Tabela Resumo». Cada chave de *break-glass* declara um perfil, operação ou revisão, e a sessão aberta ganha as acções do perfil pelo portão: o estado, os registos e o reinício de um serviço da lista, e, só em `staging` e só no perfil de revisão, a entrada num contentor da lista, nunca a base, como o utilizador do serviço. Cada acção escreve antes de correr uma linha `breakglass.action` (emenda 1.165 do dicionário, revisão `0099`), com falha fechada. O *host* fica NÃO VERIFICADO até ao KAM-077. Escrita como 1.65 e renumerada na integração, depois do KAM-257. O número KAM-308 vem depois dos quatro tomados por outros ramos ainda por fundir. | Equipa KAMBÁ |
 | 1.67 | Dezembro 2026 | **KAM-309 acrescentado e entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **seis caixas, quatro marcadas**; as 30 voltas no nó esperam a reaplicação. Cada `CronJob` de `staging` passa a ter o contentor de espera pela base dos passos do KAM-294, conferido pelo lint: o `prazo-do-dono` e o `encomendas-sem-referencia` saíam com 1 em parte das voltas, por perguntar pelo nome da base antes de as regras de rede do k3s conhecerem o Pod (`../docs/evidencia/KAM-309.md`). O `Bloqueia` do KAM-280 e do KAM-294 ganha a aresta recíproca. Escrita como 1.66 e renumerada na integração, depois do KAM-263 e do KAM-308. | Equipa KAMBÁ |
 | 1.68 | Dezembro 2026 | Escrita como 1.66 e renumerada na integração, depois do KAM-263, do KAM-308 e do KAM-309. **KAM-310 acrescentado e entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **nove caixas, sete marcadas**; a medição no nó espera a fusão. O fundador aprovou a 2026-12-06 o texto da política, com `server_tokens off` no `default.conf`, e o alargamento do lint, e autorizou apagar à mão os objectos manuais antes do `aplicar`. A página da política de privacidade de `staging`, posta à mão no nó a 2026-12-03, passa ao compose de `staging` com a rota exacta na borda (`../docs/evidencia/KAM-310.md`). O `Bloqueia` do KAM-272 e do KAM-273 ganha a aresta recíproca | Equipa KAMBÁ |
+| 1.69 | Dezembro 2026 | **KAM-267 fechado como substituído**, sem entrega, por decisão do fundador de 2026-12-06 («Fechar KAM-267», no chat da coordenação). O bloco ganha as secções «Decisão do fundador» e «Verificação dos Critérios de Aceitação»: **nove caixas, nenhuma marcada**, cada uma `não aplicável — substituído`. O pagamento passa a provar-se no ambiente real, em `staging` (KAM-270 a KAM-284): a forma no KAM-277, o caminho até `paga` no KAM-279 e o aviso ao cliente no KAM-284. O credor que o KAM-266 lhe dava, o `produtor` do `order.paid`, já foi pago pelo KAM-282. O KAM-268 continua parado pela decisão de 2026-12-01 e não muda | Equipa KAMBÁ |
