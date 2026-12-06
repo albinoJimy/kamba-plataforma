@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 from k3s_staging import fonte, jobs, lint
-from k3s_staging.tests.test_aplicar import Ensaio, Falso, _com
+from k3s_staging.tests.test_aplicar import IMAGENS, Ensaio, Falso, _com
 from k3s_staging import aplicar
 from unittest import mock
 
@@ -205,6 +205,33 @@ class TestOsCronJobs(unittest.TestCase):
             pod["volumes"] = [v for v in pod["volumes"] if v["name"] != "base"]
         self.assertEqual(self.mexer(sem_marca), [f"{NOME}: falta espera pela base"])
 
+    def test_canario_a_espera_pela_rede(self):
+        """KAM-309: sem a espera, o Pod novo perde a corrida das regras de rede e o *job* sai com 1."""
+        def pod(o):
+            return o["spec"]["jobTemplate"]["spec"]["template"]["spec"]
+
+        def sem_espera(o):
+            del pod(o)["initContainers"]
+        self.assertEqual(self.mexer(sem_espera), [f"{NOME}: falta espera pela rede"])
+
+        def espera_como_root(o):
+            pod(o)["initContainers"][0]["securityContext"]["runAsUser"] = 0
+        self.assertEqual(self.mexer(espera_como_root), [f"{NOME}: falta espera pela rede"])
+
+        def espera_que_nao_espera(o):
+            pod(o)["initContainers"][0]["command"] = ["python", "-c", "pass"]
+        self.assertEqual(self.mexer(espera_que_nao_espera), [f"{NOME}: falta espera pela rede"])
+
+        def duas_entradas(o):
+            pod(o)["initContainers"].append(dict(pod(o)["initContainers"][0], name="outra"))
+        self.assertEqual(self.mexer(duas_entradas), [f"{NOME}: falta espera pela rede"])
+
+    def test_cada_cronjob_espera_pela_rede(self):
+        for job in jobs.agendados(INVENTARIO):
+            pod = o_cronjob_de(OBJECTOS, job.nome)["spec"]["jobTemplate"]["spec"]["template"]["spec"]
+            self.assertEqual([c["name"] for c in pod["initContainers"]], ["espera-pela-base"], job.nome)
+            self.assertNotIn("image", pod["initContainers"][0], job.nome)
+
     def test_canario_o_que_o_pod_nao_pode_ter(self):
         """As listas fechadas do Pod e do contentor, como nos Deployment (revisao adversarial)."""
         def pod(o):
@@ -266,6 +293,10 @@ class TestAplicarOsJobs(Ensaio):
         for cronjob in (o for o in cluster.aplicados if o["kind"] == "CronJob"):
             pod = cronjob["spec"]["jobTemplate"]["spec"]["template"]
             self.assertRegex(pod["spec"]["containers"][0]["image"], r"@sha256:[0-9a-f]{64}$")
+            # KAM-309: a espera corre com o `python` da imagem da base, por digest.
+            self.assertEqual(
+                [c["image"] for c in pod["spec"]["initContainers"]], [IMAGENS[aplicar.DB]], cronjob["metadata"]["name"]
+            )
             self.assertEqual(pod["spec"]["dnsConfig"]["nameservers"], ["192.0.2.53"])
             self.assertIn("kamba/resumo", pod["metadata"]["annotations"])
 

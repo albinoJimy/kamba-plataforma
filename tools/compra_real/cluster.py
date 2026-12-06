@@ -175,6 +175,9 @@ def versionado(raiz: Path, imagens: Mapping[str, str]) -> Versionado:
             origem = o["metadata"].get("annotations", {}).get(gerar.ORIGEM)
             if origem:
                 _modelo(o)["containers"][0]["image"] = imagens[origem]
+            for entrada in _modelo(o).get("initContainers", []):
+                # KAM-309: a espera dos `CronJob` corre na imagem da base, como no `aplicar.completar`.
+                entrada["image"] = imagens[aplicar.DB]
             cargas[(o["kind"], nome)] = forma(o)
     for nome, mapa in aplicar.configuracoes(raiz, fonte.ler(raiz)).items():
         configmaps[mapa["metadata"]["name"]] = dict(mapa.get("data") or {})
