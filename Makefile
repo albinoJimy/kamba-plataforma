@@ -924,10 +924,37 @@ dict-export:
 # job novo** no `.github/workflows/ci.yaml`: um job novo acrescenta um contexto
 # exigido ao *ruleset* de `main`, e isso e alteracao de regra de bloqueio, que
 # e decisao do fundador. E a mesma forma com que o `log-lint` entrou no gate 2
-# e o X-11 no gate 6. Vem **depois** do `coverage-python` de proposito: e esse
-# que exige a ordem de omissao verde, e sem essa metade um vermelho na ordem
-# inversa nao distingue «dependente da ordem» de «teste quebrado».
-ci-4: coverage-node coverage-python ordem-dos-ensaios
+# e o X-11 no gate 6.
+#
+# **Corre ao mesmo tempo que o `coverage-python` (KAM-311)**, e nao depois: o
+# `check` corre ele proprio as duas ordens e nao le nada do que o
+# `coverage-python` produz. A serie custava os seus ~467 s ao gate. O
+# `ordem-dos-ensaios` vai para segundo plano com o registo em ficheiro, para nao
+# se intercalar com o do `coverage-python`, que corre a vista; o `wait` espera
+# pelos dois mesmo quando um falha, e o registo do `ordem-dos-ensaios` e impresso
+# a seguir. Um vermelho de qualquer um falha o alvo, e o `coverage_gate` so corre
+# com os dois verdes. O que as suites escrevem fora de um temporario, e porque
+# nao se pisam, esta no docs/ci.md §3.
+#
+# **O `trap` existe porque o `&` numa shell nao interactiva ignora o SIGINT e o
+# SIGQUIT** no filho: um Ctrl-C matava o `coverage-python` e deixava o
+# `ordem-dos-ensaios` orfao, a correr minutos e a escrever no mesmo registo da
+# corrida seguinte. Num INT, TERM ou HUP, a receita manda TERM ao grupo inteiro,
+# que o filho nao ignora (achado da revisao adversarial do KAM-311).
+ci-4: coverage-node
+	@mkdir -p ci/coverage
+	@trap 'trap - INT TERM HUP; kill -TERM 0 2>/dev/null; exit 130' INT TERM HUP; \
+	  registo="$(ROOT)/ci/coverage/ordem-dos-ensaios.log"; \
+	  $(MAKE) ordem-dos-ensaios >"$$registo" 2>&1 & ordem=$$!; \
+	  cobertura=0; $(MAKE) coverage-python || cobertura=$$?; \
+	  estado_ordem=0; wait $$ordem || estado_ordem=$$?; \
+	  cat "$$registo"; \
+	  if [ "$$estado_ordem" != "0" ]; then \
+	    echo "    FALHA: ordem-dos-ensaios (codigo $$estado_ordem)" >&2; \
+	  else \
+	    rm -f "$$registo"; \
+	  fi; \
+	  if [ "$$cobertura" != "0" ] || [ "$$estado_ordem" != "0" ]; then exit 1; fi
 	@echo "==> gate 4: cobertura contra ci/thresholds.yaml"
 	@if [ -x "$(VENV_PYTHON)" ]; then PY="$(VENV_PYTHON)"; else PY="$(PYTHON)"; fi; \
 	  "$$PY" tools/coverage_gate.py --root $(ROOT)
@@ -940,7 +967,8 @@ ci-4: coverage-node coverage-python ordem-dos-ensaios
 #             a outra **tem** de ficar verde nas duas. Sem a segunda, um
 #             verificador que declarasse tudo dependente da ordem passava o
 #             canario e nunca deixava fundir nada.
-#   check     cada suite outra vez, na ordem inversa, e exige verde.
+#   check     cada suite nas duas ordens, a de omissao e a inversa, cada uma
+#             no seu processo e sem `coverage`, e exige as duas verdes.
 #
 # O canario corre **primeiro**, e com o Python do anfitriao: so biblioteca
 # padrao, e falha em milissegundos. Nao vale correr as suites para provar uma

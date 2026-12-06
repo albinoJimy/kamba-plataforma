@@ -188,26 +188,69 @@ class TestCablagemNoMakefile(unittest.TestCase):
     def setUp(self) -> None:
         self.texto = MAKEFILE.read_text(encoding='utf-8')
 
-    def test_o_ci_4_depende_deste_alvo(self) -> None:
-        linha = re.search(r'^ci-4:.*$', self.texto, flags=re.MULTILINE)
-        self.assertIsNotNone(linha)
-        self.assertIn('ordem-dos-ensaios', linha.group(0))
+    def _receita_do_ci_4(self) -> str:
+        receita = self.texto[self.texto.index('\nci-4:') :]
+        return receita[: receita.index('\n\n')]
 
-    def test_corre_depois_do_coverage_python(self) -> None:
-        """Fail-fast, e **nao** correccao: o alvo mede as duas ordens por si.
+    def test_o_ci_4_corre_este_alvo(self) -> None:
+        self.assertIn('$(MAKE) ordem-dos-ensaios', self._receita_do_ci_4())
 
-        A primeira versao punha o `coverage-python` antes por **necessidade** —
-        era ele que exigia a ordem de omissao verde. Isso nao media a ordem: as
-        duas passagens diferiam no rastreador do `coverage` e nao so na ordem.
-        Hoje o `check` corre as duas ordens nas mesmas condicoes, e esta ordem
-        no `Makefile` so poupa 100 s quando ha um teste quebrado, que o
-        `coverage-python` apanha primeiro e mais depressa.
+    def test_corre_ao_mesmo_tempo_que_o_coverage_python(self) -> None:
+        """KAM-311: em segundo plano, lancado **antes** do `coverage-python`.
+
+        O `check` mede as duas ordens por si e nao le nada do
+        `coverage-python`, pelo que a serie so custava tempo (~467 s no
+        *gate* de referencia do KAM-307). Os dois deixam de ser pre-requisitos
+        do `ci-4`: como pre-requisitos, o `make` sem `-j` do CI corria-os em
+        serie.
         """
-        linha = re.search(r'^ci-4:(.*)$', self.texto, flags=re.MULTILINE)
-        pre = linha.group(1).split()
+        receita = self._receita_do_ci_4()
+        pre = re.search(r'^ci-4:(.*)$', self.texto, flags=re.MULTILINE).group(1).split()
+        self.assertNotIn('ordem-dos-ensaios', pre)
+        self.assertNotIn('coverage-python', pre)
+        self.assertRegex(receita, r'\$\(MAKE\) ordem-dos-ensaios >"\$\$registo" 2>&1 &')
         self.assertLess(
-            pre.index('coverage-python'), pre.index('ordem-dos-ensaios')
+            receita.index('$(MAKE) ordem-dos-ensaios'),
+            receita.index('$(MAKE) coverage-python'),
         )
+
+    #: A receita inteira, por igualdade. Os ensaios por substring da primeira
+    #: versao deixavam passar tres mutantes que davam o *gate* verde com um
+    #: vermelho la dentro (`estado_ordem=0;` depois do `wait`, `cobertura=0;`
+    #: depois do `coverage-python`, e `& true & ordem=$$!`, que espera pelo pid
+    #: errado). Achado da revisao adversarial do KAM-311. Quem mudar a receita
+    #: muda esta copia, e a revisao le as duas lado a lado.
+    RECEITA_DO_CI_4 = (
+        'ci-4: coverage-node\n'
+        '\t@mkdir -p ci/coverage\n'
+        "\t@trap 'trap - INT TERM HUP; kill -TERM 0 2>/dev/null; exit 130' INT TERM HUP; \\\n"
+        '\t  registo="$(ROOT)/ci/coverage/ordem-dos-ensaios.log"; \\\n'
+        '\t  $(MAKE) ordem-dos-ensaios >"$$registo" 2>&1 & ordem=$$!; \\\n'
+        '\t  cobertura=0; $(MAKE) coverage-python || cobertura=$$?; \\\n'
+        '\t  estado_ordem=0; wait $$ordem || estado_ordem=$$?; \\\n'
+        '\t  cat "$$registo"; \\\n'
+        '\t  if [ "$$estado_ordem" != "0" ]; then \\\n'
+        '\t    echo "    FALHA: ordem-dos-ensaios (codigo $$estado_ordem)" >&2; \\\n'
+        '\t  else \\\n'
+        '\t    rm -f "$$registo"; \\\n'
+        '\t  fi; \\\n'
+        '\t  if [ "$$cobertura" != "0" ] || [ "$$estado_ordem" != "0" ]; then exit 1; fi\n'
+        '\t@echo "==> gate 4: cobertura contra ci/thresholds.yaml"\n'
+        '\t@if [ -x "$(VENV_PYTHON)" ]; then PY="$(VENV_PYTHON)"; else PY="$(PYTHON)"; fi; \\\n'
+        '\t  "$$PY" tools/coverage_gate.py --root $(ROOT)'
+    )
+
+    def test_a_receita_do_ci_4_e_esta(self) -> None:
+        """O `wait` espera pelos dois, um vermelho de qualquer um falha o alvo, o
+        `coverage_gate` so corre depois, e o `trap` nao deixa o ramo em segundo
+        plano orfao num Ctrl-C."""
+        self.assertEqual(self._receita_do_ci_4().lstrip('\n'), self.RECEITA_DO_CI_4)
+        # O make corre a **ultima** receita de um alvo repetido, e corre como
+        # dele uma linha com tabulacao depois de uma linha em branco: as duas
+        # ficavam fora do recorte (achado da revisao do seguimento).
+        self.assertEqual(len(re.findall(r'(?m)^ci-4:', self.texto)), 1)
+        depois = self.texto[self.texto.index(self.RECEITA_DO_CI_4) + len(self.RECEITA_DO_CI_4) :]
+        self.assertRegex(depois, r'^\n\n#')
 
     def test_o_alvo_existe_e_esta_em_phony(self) -> None:
         self.assertRegex(self.texto, r'(?m)^ordem-dos-ensaios:')

@@ -391,7 +391,10 @@ class MotorS3:
         cabecalhos: Mapping[str, str],
         corpo: bytes | None,
     ) -> PedidoHttp:
-        url = self._base if chave is None else f"{self._base}/{chave}"
+        # A chave vai codificada (KAM-304): uma canonica nao muda (o alfabeto dela
+        # e todo nao-reservado), e uma fora da forma, que so o off-boarding apaga,
+        # chega ao servidor com o nome que ele listou, e nao com outro caminho.
+        url = self._base if chave is None else f"{self._base}/{quote(chave, safe='/')}"
         if query:
             url = f"{url}?{urlencode(query, quote_via=quote, safe='-_.~')}"
         assinados = assinar_pedido(
