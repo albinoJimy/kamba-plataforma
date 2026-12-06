@@ -9150,6 +9150,14 @@ def _copiar(destino: Path, suite: str = "tests") -> None:
         destino / "services" / "com" / "src",
         ignore=ignorar,
     )
+    # KAM-312: e o `package.json` do COM, que o `src/meta.ts` le
+    # (`../package.json`). Sem ele o condutor de Node da `tests_isolamento` nao
+    # importa o COM, e a linha de base cai com 21 achados de rotas nao executadas
+    # (corrida `47691905611`). Os outros servicos levam-no mais abaixo.
+    shutil.copy(
+        RAIZ / "services" / "com" / "package.json",
+        destino / "services" / "com" / "package.json",
+    )
     shutil.copytree(RAIZ / "ci", destino / "ci", ignore=shutil.ignore_patterns("coverage", "sbom"))
     # KAM-028: **um** ficheiro de `docs/`, e nao a pasta. O
     # `test_os_kinds_que_faltam_ao_kam032_estao_registados` le a lista de
