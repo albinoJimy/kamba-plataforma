@@ -38,7 +38,10 @@ TICKET_LOCAL = re.compile(r"KAM-(\d{3})", re.IGNORECASE)
 
 
 def maior_da_main(leitor: vagas.Leitor) -> int:
-    tickets = vagas.backlog(leitor)
+    try:
+        tickets = vagas.backlog(leitor)
+    except ValueError as erro:  # sem o titulo «## 4.»
+        raise fonte.FalhaDoGit(f"§4 da publico/main: {erro}") from erro
     if not tickets:
         raise fonte.FalhaDoGit("§4 da publico/main: nenhuma linha KAM-NNN lida do specs/INDICE.md")
     return max(int(t[4:]) for t in tickets)
@@ -78,12 +81,15 @@ def reclamacoes_locais(locais: list[tuple[str, str, str, int | None]], prs: list
                        agora: float) -> list[tuple[str, str, bool]]:
     """`(ticket, origem, abandonado)`. Fora os ramos que sao a cabeca de um PR aberto.
 
-    O numero desses vem do titulo do PR: o do ramo pode ser o antigo.
+    O numero desses vem do titulo do PR: o do ramo pode ser o antigo. Pelo upstream
+    so quando o numero e o mesmo: o `checkout -b <ticket novo> publico/<cabeca de outro PR>`
+    de quem integra sobre a cabeca da fila segue o ramo do PR, e o numero novo e dele.
     """
     cabecas = {pr.get("headRefName") for pr in prs}
     pares: list[tuple[str, str, bool]] = []
     for nome, upstream, origem, data in locais:
-        if nome in cabecas or (upstream and upstream in cabecas):
+        if nome in cabecas or (upstream in cabecas and set(TICKET_LOCAL.findall(nome))
+                               == set(TICKET_LOCAL.findall(upstream))):
             continue
         dias = None if data is None else int((agora - data) // 86400)
         abandonado = dias is not None and dias > ABANDONO_EM_DIAS
@@ -108,7 +114,7 @@ def medir(maior: int, remotas: list[tuple[str, str]],
     """`(livre, livre sem os abandonados, origens por numero acima do maior da main)`."""
     origens: dict[int, list[str]] = {}
     firmes: set[int] = set()
-    for ticket, origem, abandonado in [(t, o, False) for t, o in remotas] + locais:
+    for ticket, origem, abandonado in [(t, o, lote.DO_INTERVALO in o) for t, o in remotas] + locais:
         n = int(ticket[4:])
         if n <= maior:
             continue
@@ -147,8 +153,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"      {origem}")
     print(f"LIVRE: KAM-{livre:03d}")
     if sem_abandonados != livre:
-        print(f"  (KAM-{sem_abandonados:03d} se os ramos possivelmente abandonados o forem: "
-              "confirma antes de o tomares)")
+        print(f"  (KAM-{sem_abandonados:03d} se os ramos possivelmente abandonados o forem, e os "
+              f"numeros {lote.DO_INTERVALO} nao forem de ninguem: confirma antes de o tomares)")
     return 0
 
 

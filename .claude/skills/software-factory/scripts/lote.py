@@ -147,20 +147,28 @@ def ramos_remotos() -> list[str]:
             for linha in saida.splitlines() if "\t" in linha]
 
 
-INTERVALO = re.compile(r"KAM-(\d{3})\s*(?:a|até|–|—|\.\.)\s*KAM-(\d{3})")
+INTERVALO = re.compile(r"KAM-(\d{3})\s*(?:a|até|–|—|\.\.|\s-)\s*(?:KAM-)?(\d{3})\b")
+LISTA = re.compile(r"KAM-\d{3}((?:/\d{3})+)\b")
+#: Marca, na origem, o numero que so um intervalo do titulo reclama.
+DO_INTERVALO = "do intervalo no titulo"
 
 
-def do_titulo(titulo: str) -> list[str]:
-    """Os tickets de um titulo, com os intervalos por extenso.
+def do_titulo(titulo: str) -> list[tuple[str, bool]]:
+    """`(ticket, so_do_intervalo)` de um titulo, com as listas e os intervalos por extenso.
 
     O #351 chamava-se «... (KAM-313 a KAM-316)»: lido so pelos tokens, o 314 e o
-    315 pareciam livres.
+    315 pareciam livres. Mas «passa de KAM-249 a KAM-251» (o KAM-241) e uma
+    renumeracao, e o 250 nao e de ninguem: os do meio de um intervalo saem marcados.
     """
-    tickets = re.findall(r"KAM-\d{3}", titulo)
+    tickets = {t: False for t in re.findall(r"KAM-\d{3}", titulo)}
+    for resto in LISTA.findall(titulo):  # «KAM-145/146/147» (os #8 e #11)
+        tickets.update((f"KAM-{n}", False) for n in resto.strip("/").split("/"))
     for de, ate in INTERVALO.findall(titulo):
         if 0 < int(ate) - int(de) <= 50:
-            tickets += [f"KAM-{n:03d}" for n in range(int(de) + 1, int(ate))]
-    return list(dict.fromkeys(tickets))
+            tickets.setdefault(f"KAM-{ate}", False)  # «KAM-314–316»: o fim esta escrito
+            for n in range(int(de) + 1, int(ate)):
+                tickets.setdefault(f"KAM-{n:03d}", True)
+    return list(tickets.items())
 
 
 def reclamacoes(prs: list[dict], ramos: list[str]) -> list[tuple[str, str]]:
@@ -170,7 +178,8 @@ def reclamacoes(prs: list[dict], ramos: list[str]) -> list[tuple[str, str]]:
     reclamava o numero antigo, que ficava por preencher, e o numero novo nunca
     ficava verde no `lint_refs`.
     """
-    pares = [(t, f"PR #{pr['number']}") for pr in prs for t in do_titulo(pr["title"])]
+    pares = [(t, f"PR #{pr['number']}" + (f" ({DO_INTERVALO})" if meio else ""))
+             for pr in prs for t, meio in do_titulo(pr["title"])]
     cabecas = {pr.get("headRefName") for pr in prs}
     pares += [(t, f"ramo remoto {ramo}") for ramo in ramos if ramo not in cabecas
               for t in re.findall(r"KAM-\d{3}", ramo)]
