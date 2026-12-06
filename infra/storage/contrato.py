@@ -11,7 +11,8 @@ O que faz, por esta ordem:
 3. espera que o gateway S3 aceite um pedido **assinado**;
 4. corre, contra esse servidor: a escrita de interoperabilidade do lado Python,
    a suite TypeScript (bateria de contrato + testes de capacidade) e a suite
-   Python (bateria de contrato + leitura de interoperabilidade);
+   Python (bateria de contrato + leitura de interoperabilidade + o off-boarding
+   com chaves fora da forma canonica, KAM-304);
 5. apaga o contentor, corra o que correr.
 
 So biblioteca padrao, e nao precisa do `.venv`: o `kamba_core` nao tem
@@ -206,7 +207,9 @@ def main() -> int:
                 TS_PACOTE,
             )
         if opcoes.so not in ("ts", "painel"):
-            selector = ["-k", "ContratoNoServidorReal", "-k", "AAssinaturaEVerificada"]
+            # KAM-304: o off-boarding com chaves fora da forma canonica, no servidor.
+            selector = ["-k", "ContratoNoServidorReal", "-k", "AAssinaturaEVerificada",
+                        "-k", "ChavesForaDaFormaNoServidorReal"]
             if opcoes.so is None:
                 selector += ["-k", "InteropLe"]
             resultados["suite Python"] = correr(

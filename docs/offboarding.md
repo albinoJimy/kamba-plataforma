@@ -53,6 +53,17 @@ refaz-se), as fases por fazer ficam `cancelada`, e nada se apaga. Um pedido novo
   Os objectos do STO (as fotos, os bytes da mídia cujas linhas saíram, os pacotes de exportação) saem
   desde o KAM-210 quando a purga recebe o armazenamento, e o certificado diz quantos; sem ele, ficam
   retidos como os outros.
+* **Um objecto do STO com a chave fora da forma canónica** (`t/{tenant_id}/{classe}/{aaaa}/{mm}/{uuid}`)
+  no prefixo do tenant não pára nenhuma das duas fases (KAM-304). A **purga** apaga-o por uma via que
+  só ela usa — a guarda do armazenamento continua a recusar estas chaves a todos os outros chamadores —,
+  só dentro de `t/{tenant_id}/` do tenant que sai, e conta-o à parte dos canónicos, numa linha
+  `sto.objectos_fora_da_forma` do `purge_log` (escrita só quando houve algum); o certificado soma-os aos
+  objectos do escopo `sto`. Qualquer caracter serve, porque a chave vai codificada na URL; uma chave
+  que nem essa via aceita (acima de 1024 bytes, com um segmento vazio, `.`, `..`, ou um caracter de
+  controlo) fica, e a unidade do STO fica `falhou`, com o alerta da fase parada. A **exportação** não
+  lê os bytes dele: a chave e o tamanho vão em `ficheiros.json`, o manifesto diz `objectos/<chave>` em
+  `indisponiveis` com a razão (sem subir a versão: nenhum campo entra), a fase conta-os em
+  `objectos_fora_da_forma`, e o resto do pacote sai.
 * **O contacto do dono** fica até o certificado lhe ser entregue, e sai logo a seguir.
 
 ## 4. As cópias de segurança
@@ -191,3 +202,4 @@ não duplica nada (KAM-098, critério 9).
 | 1.1 | Novembro 2026 | KAM-210: o §6 passa a dizer o processo que corre as fases, as métricas e o alerta da fase parada (com o *runbook* próprio), e o STO na exportação e na purga; o que falta tem credor, o KAM-218. | Equipa KAMBÁ |
 | 1.2 | Novembro 2026 | KAM-218: o §6 passa a dizer os dois processos e o que está ligado (a Meta pelo cofre, os contactos pelo cofre, as ofertas e a prova de aceite no pacote); o §3 tira os contactos do que não tem caminho; o §7 novo é o *runbook* do processo dos dados (`offboarding-dados`). O que falta continua com credor no KAM-218. | Equipa KAMBÁ |
 | 1.3 | Novembro 2026 | KAM-247: o §6 deixa de dizer que nenhum tenant de `prod` se encerra por falta de base no LiteLLM. O proxy tem a base `kamba_litellm` (decisão do fundador de 2026-11-23, opção A1), e o que fica por medir é a fase em *staging*; a lista do que falta diz o mesmo. | Equipa KAMBÁ |
+| 1.4 | Dezembro 2026 | KAM-304: o §3 diz o que acontece a um objecto do STO com a chave fora da forma canónica — a purga apaga-o e conta-o à parte, a exportação regista-o no manifesto, e nenhuma das duas sai do prefixo do tenant. | Equipa KAMBÁ |

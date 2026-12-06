@@ -16,6 +16,7 @@ liga-lo ao CI e decisao do fundador. Esta bateria mede o **instrumento**:
 from __future__ import annotations
 
 import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -529,15 +530,23 @@ class TestAchadosDaRevisao(unittest.TestCase):
             self.assertEqual(g.baseline_de_referencia("servicos", "1.1.0", raiz)["v"], "1.0.0")
 
     def test_9_mudar_um_no_sem_subir_a_versao_caduca_a_baseline(self) -> None:
+        # Muta uma copia e nao a arvore (KAM-311): o gate 4 corre esta suite ao
+        # lado das de `tools/`, e o `git status` do `reuse_metric` via-a suja.
         antes = g.impressao_do_codigo("vendedor")
-        alvo = g.RAIZ / "services/agr/src/kamba_agr/verticais/vendedor/nos.py"
-        original = alvo.read_bytes()
-        try:
-            alvo.write_bytes(original + b"\n# mutacao do ensaio\n")
-            self.assertNotEqual(g.impressao_do_codigo("vendedor"), antes)
-        finally:
-            alvo.write_bytes(original)
-        self.assertEqual(g.impressao_do_codigo("vendedor"), antes)
+        with tempfile.TemporaryDirectory() as tmp:
+            copia = Path(tmp)
+            for relativo in (*g._CODIGO_MEDIDO, "gates/vendedor.yaml"):
+                origem, destino = g.RAIZ / relativo, copia / relativo
+                if origem.is_dir():
+                    shutil.copytree(origem, destino, ignore=shutil.ignore_patterns("__pycache__"))
+                else:
+                    destino.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy(origem, destino)
+            with mock.patch.object(g, "RAIZ", copia), mock.patch.object(g, "GATES", copia / "gates"):
+                self.assertEqual(g.impressao_do_codigo("vendedor"), antes, "a copia nao e fiel")
+                alvo = copia / "services/agr/src/kamba_agr/verticais/vendedor/nos.py"
+                alvo.write_bytes(alvo.read_bytes() + b"\n# mutacao do ensaio\n")
+                self.assertNotEqual(g.impressao_do_codigo("vendedor"), antes)
 
     def test_11_as_formas_de_dado_real_que_passavam(self) -> None:
         for texto in ("923  456 789", "923/456/789", "ana arroba exemplo ponto ao", "ana@exemplo"):
