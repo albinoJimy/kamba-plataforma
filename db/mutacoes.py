@@ -10008,7 +10008,10 @@ def _gate(copia: Path, suite: str) -> tuple[int, str]:
 #: linhas da saida eram quase sempre so isso: a revisao do KAM-143 viu uma
 #: linha de base vermelha cujo `ModuleNotFoundError` nao aparecia em parte
 #: nenhuma do diagnostico. De noite, isto e tudo o que fica no artefacto.
-_PORQUE = ("FAIL:", "ERROR:", "Traceback", "File \"", "gate de BD:", "FATAL:")
+_PORQUE = ("FAIL:", "ERROR:", "Traceback", "File \"", "gate de BD:", "FATAL:", "- ")
+#: O `- ` sao os achados que um `self.fail` enumera por baixo do `AssertionError`
+#: (o `exigir` do `test_casos_cruzados.py`, por exemplo). Sem eles a noite do
+#: KAM-312 dizia «21 achado(s) de isolamento» e nenhum deles.
 #: A ultima linha de um *traceback* nao tem prefixo fixo: e o nome da excepcao.
 _EXCEPCAO = re.compile(r"^[A-Za-z_][\w.]*(Error|Exception|Exit|Interrupt|Warning)\b")
 
@@ -10043,7 +10046,9 @@ def linha_de_base(suite: str) -> None:
     if codigo != 0:
         print(
             f"A copia sem mutacao NAO corre verde na suite `{suite}`. Uma mutacao "
-            f"«apanhada» sobre isto nao significa nada.\n{_porque_falhou(saida)}",
+            # Tecto maior que o de omissao: sai uma vez por fatia, e e tudo o que
+            # fica no artefacto da noite (KAM-312).
+            f"«apanhada» sobre isto nao significa nada.\n{_porque_falhou(saida, maximo=120)}",
             file=sys.stderr,
         )
         sys.exit(2)
