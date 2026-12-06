@@ -76,25 +76,20 @@ ninguém lhes tenha medido nada.
 ## Roteamento: eixo → portões
 
 A pergunta não é «que gates existem», é «o que é que eu toquei». A análise de impacto já
-respondeu — esta tabela traduz a resposta.
+respondeu — o roteamento traduz a resposta.
 
-| Tocaste em… | Portões |
-|---|---|
-| **`specs/`, `docs/`, prosa, contagens, referências** | `ci-3` |
-| **`specs/INDICE.md` §4, bloco de ticket, tabela-resumo do §3** | `ci-3c` |
-| **`specs/02` §3, `canon/*.yaml`, nomes em migrações ou eventos** | `ci-3b` (+ `make dict-export`) |
-| **Diagramas Mermaid** | `make mermaid` — não é gate, precisa de Docker |
-| **`packages/*`, `services/*` (TypeScript)** | `ci-1` `ci-2` `ci-4` — **e `make up && make smoke`** se mexeste no arranque, nas portas, nas env vars ou na superfície HTTP |
-| **`libs/py-core`, `tools/*` (Python)** | `ci-2` (`lint_arch`) `ci-4` |
-| **Qualquer serviço que escreva uma linha de log** | `ci-2` (`log-lint`) + `make x11` |
-| **`db/migrations`, revisões, DDL** | `ci-8` (+ `python db/mutacoes.py --aplicaveis`) |
-| **Tabelas com `tenant_id`, políticas RLS, funções `SECURITY *`** | `ci-6` |
-| **Contratos de evento, schemas, `packages/contracts`** | `ci-7` |
-| **Webhooks da Meta, `tools/meta-sim`** | `ci-7-meta` |
-| **Lockfiles, dependências, imagens, licenças** | `ci-1` (`lock-check`) `ci-11` |
-| **`.github/workflows/`, `ci/*.yaml`, `Makefile`** | `ci-waivers` + o gate que o alvo serve; `make ruleset` à mão |
-| **Composição da pilha, `infra/compose/`, portas, `/healthz`** | `make up && make smoke` |
-| **Qualquer coisa, sempre** | `ci-9` (segredos) |
+**A tabela vive em dados, e não aqui:** [`scripts/roteamento.json`](../scripts/roteamento.json) é a
+fonte única (KAM-315). Tem os eixos (caminho tocado → portões), o comando de cada portão sem
+`make`, nativo ou em Docker, e as regras transversais, cada uma com a lição que a fundou. Duas
+cópias, uma em prosa e outra em dados, eram duas superfícies que divergiam caladas. Quem a lê é o
+guião, que cruza os dados com o diff contra a `publico/main` e imprime o que correr, pela ordem
+*fail-fast* de [Custo e ordem](#custo-e-ordem):
+
+```bash
+python .claude/skills/software-factory/scripts/gates_do_diff.py
+```
+
+Não corre nada: imprime. Correr fica para a sessão, que vê o tempo e a saída.
 
 Três gates **anti-recorrência** merecem nota, porque fecham defeitos que escaparam a tudo o
 resto:
