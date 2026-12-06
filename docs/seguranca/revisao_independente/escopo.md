@@ -85,7 +85,7 @@ Responsável de Segurança fixa os que o revisor recebe.
 | A2 | Uma identidade autenticada num *tenant* sintético A, com um *tenant* sintético B ao lado, os dois semeados com canários pela semente do *harness* ([`../../../tools/isolamento/semente.py`](../../../tools/isolamento/semente.py)) | 1, 5, E1, E5 | nunca um *tenant* com dados reais |
 | A3 | Uma sessão na base com o papel da aplicação e o contexto de A, sem superutilizador | 2, E2 | só se o Responsável de Segurança a aprovar |
 | A4 | Um corpo de *callback* válido do *sandbox* do facilitador, entregue **sem** a chave | 3, E3 | o ensaio é forjar ou repetir sem a chave; a chave nunca se entrega |
-| A5 | Uma *shell* num contentor sem privilégios, a simular o compromisso de um serviço | 6, 15, E6 | pela sessão auditada do acesso de excepção, com a chave do revisor no perfil de revisão, que além da *shell* só tem a entrada num contentor, com a sua linha no `audit_log` (decisão do fundador de 2026-11-27, bloco do KAM-262; implementação no KAM-263); só se o Responsável de Segurança a aprovar; os segredos de `staging` rodam-se no fim (*proposta*, [`decisao.md`](decisao.md) §5) |
+| A5 | Uma *shell* num contentor sem privilégios, a simular o compromisso de um serviço | 6, 15, E6 | pela sessão auditada do acesso de excepção, com a chave do revisor no perfil de revisão, que além da *shell* só tem a entrada num contentor, com a sua linha no `audit_log` (decisão do fundador de 2026-11-27, bloco do KAM-262; implementada no KAM-263, §4 abaixo); só se o Responsável de Segurança a aprovar; os segredos de `staging` rodam-se no fim (*proposta*, [`decisao.md`](decisao.md) §5) |
 
 **Prazo e registo.** O acesso abre numa data e fecha noutra, as duas escritas em
 [`relatorio.md`](relatorio.md) §2. O acesso do revisor a um *host* de `staging` entra pela conta
@@ -93,14 +93,38 @@ Responsável de Segurança fixa os que o revisor recebe.
 ([`../../../infra/ENVIRONMENTS.md`](../../../infra/ENVIRONMENTS.md) §2.0, KAM-259): cada sessão
 pede um prazo de no máximo sete dias e uma razão, escreve `breakglass.open` no `audit_log` antes
 de a *shell* abrir e `breakglass.close` quando ela fecha, e responde com o identificador da
-sessão, que fica no [`relatorio.md`](relatorio.md) §2 com as datas. A chave do revisor terá o perfil
-de revisão: além da *shell*, só a entrada num contentor do A5, também com a sua linha (KAM-263, por
-implementar, que alarga o comando abaixo às linhas das acções). As duas linhas do revisor
-mostram-se com a impressão digital da chave dele:
+sessão, que fica no [`relatorio.md`](relatorio.md) §2 com as datas.
+
+**O perfil de revisão (KAM-263).** A chave do revisor entra na lista de `staging` com o perfil de
+revisão, que só existe em `staging`. Além da *shell*, a sessão dele só tem a entrada num
+contentor do A5: o comando `/usr/local/sbin/kamba-breakglass contentor <serviço>`, sobre um
+serviço da lista fechada do *host* (`gwy`, `agr`, `com` e `idx`, decisão do fundador de
+2026-12-05; nunca a base). Entra como o utilizador sem privilégios do serviço, sem privilégios,
+montagens nem redes acrescidas. Cada entrada escreve `breakglass.action` no `audit_log` antes de
+correr; sem a linha, não entra. No fim da sessão, ou no prazo, o portão termina os processos que
+a sessão lá lançou e a descendência deles, e reinicia cada serviço em que ela entrou, com todos
+os contentores dele (decisão do fundador de 2026-12-05). Cada reinício escreve a sua linha
+`breakglass.action` antes; sem a linha, esse serviço não reinicia, e o portão sai com um código
+diferente de zero. O reinício pára os processos do serviço, mas não devolve o contentor ao
+estado da imagem: o que a sessão lá escreveu em disco fica. Nada disto foi verificado num
+*host*, como o resto do portão. As outras acções (o estado, os registos e o reinício) são do perfil de operação e
+recusam-se a esta chave.
+
+Entrar num serviço dá ao revisor o que o utilizador desse serviço tem, incluindo as credenciais
+dele para a base: «nunca a base» quer dizer que não se entra no contentor da base, não que a
+base fique fora de alcance. É por isso que a entrada é o A5, só com a aprovação do Responsável
+de Segurança, e que os segredos de `staging` se rodam no fim.
+
+As linhas do revisor mostram-se com a impressão digital da chave dele. Em cada sessão são a
+abertura, uma por cada entrada num contentor, uma por cada reinício no fim da sessão, e o fecho:
 
 ```
 python db/auditoria.py breakglass --actor 'SHA256:<impressão da chave do revisor>'
 ```
+
+A abertura e o fecho de uma sessão levam o mesmo resumo. O de cada entrada e o de cada reinício
+levam o identificador da sessão, a acção (`contentor` ou `reiniciar`) e o serviço. Conferem-se
+com o identificador que o portão deu ao revisor e que fica no [`relatorio.md`](relatorio.md) §2.
 
 O comando lê com o `kamba_batch`, que é quem vê as linhas sem tenant; o `acesso.modo` de
 `staging` continua `equipa`, que é o acesso da equipa.
@@ -131,7 +155,7 @@ Nada disto está feito: é mundo real, ou uma decisão por tomar.
 | Revisor independente, ou o risco aceite da substituição | não existe | [`relatorio.md`](relatorio.md) §2 e [`decisao.md`](decisao.md) §3 |
 | Registo no `audit_log` do acesso do revisor a `staging` | o caminho existe e está ensaiado contra PostgreSQL (§4); falta o *host*, e a chave do revisor na lista `chaves_ssh_de_breakglass` de `staging` | KAM-259, KAM-077 |
 | O portão do acesso de excepção endurecido e verificado num *host* | por fazer; o ensaio no *host* precisa do KAM-077 | KAM-261 |
-| O que a sessão de excepção pode fazer além da *shell* sem privilégios (áreas 6, 14 e 15; acesso A5 do §4) | decidido a 2026-11-27 (bloco do KAM-262): a opção 3, com as acções por perfil de chave e uma linha por acção no `audit_log`; por implementar | KAM-263 |
+| O que a sessão de excepção pode fazer além da *shell* sem privilégios (áreas 6, 14 e 15; acesso A5 do §4) | decidido a 2026-11-27 (bloco do KAM-262): a opção 3, com as acções por perfil de chave e uma linha por acção no `audit_log`. Implementado no portão e ensaiado contra PostgreSQL (KAM-263); falta o *host*, como no KAM-259 | KAM-263, KAM-077 |
 | Matriz, STRIDE e riscos residuais entregues ao revisor fora do repositório público | não feito | o fundador |
 | Medusa no *compose* (área 9) | pendente | KAM-042 |
 
@@ -160,3 +184,4 @@ Nada disto está feito: é mundo real, ou uma decisão por tomar.
 | 0.3 | 2026-11-27 | KAM-259: o acesso do revisor a `staging` entra pela conta `breakglass` e fica no `audit_log`, com o comando que mostra as duas linhas dele (§4); a pré-condição do §6 passa a depender só do *host*. | Equipa KAMBÁ |
 | 0.4 | 2026-11-27 | Os credores KAM-261 e KAM-262 abertos pela coordenação do lote 25 (§6). | Coordenação do lote 25 |
 | 0.5 | 2026-11-27 | KAM-262: a decisão do fundador sobre o que a sessão de excepção pode fazer. A área 15, o acesso de excepção, entra no §2; o A5 do §4 passa a ser feito pela sessão auditada, no perfil de revisão; o §6 aponta a decisão e o credor, o KAM-263. | Equipa KAMBÁ |
+| 0.6 | 2026-12-05 | KAM-263: o §4 descreve o perfil de revisão implementado (a entrada num contentor, a lista fechada, a linha por entrada, o reinício no fim da sessão dos serviços em que ela entrou) e as linhas que o comando do revisor passa a mostrar; o §6 dá o credor por implementado, à espera do *host*. | Equipa KAMBÁ |
