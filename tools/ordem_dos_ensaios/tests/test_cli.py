@@ -188,26 +188,49 @@ class TestCablagemNoMakefile(unittest.TestCase):
     def setUp(self) -> None:
         self.texto = MAKEFILE.read_text(encoding='utf-8')
 
-    def test_o_ci_4_depende_deste_alvo(self) -> None:
-        linha = re.search(r'^ci-4:.*$', self.texto, flags=re.MULTILINE)
-        self.assertIsNotNone(linha)
-        self.assertIn('ordem-dos-ensaios', linha.group(0))
+    def _receita_do_ci_4(self) -> str:
+        receita = self.texto[self.texto.index('\nci-4:') :]
+        return receita[: receita.index('\n\n')]
 
-    def test_corre_depois_do_coverage_python(self) -> None:
-        """Fail-fast, e **nao** correccao: o alvo mede as duas ordens por si.
+    def test_o_ci_4_corre_este_alvo(self) -> None:
+        self.assertIn('$(MAKE) ordem-dos-ensaios', self._receita_do_ci_4())
 
-        A primeira versao punha o `coverage-python` antes por **necessidade** —
-        era ele que exigia a ordem de omissao verde. Isso nao media a ordem: as
-        duas passagens diferiam no rastreador do `coverage` e nao so na ordem.
-        Hoje o `check` corre as duas ordens nas mesmas condicoes, e esta ordem
-        no `Makefile` so poupa 100 s quando ha um teste quebrado, que o
-        `coverage-python` apanha primeiro e mais depressa.
+    def test_corre_ao_mesmo_tempo_que_o_coverage_python(self) -> None:
+        """KAM-311: em segundo plano, lancado **antes** do `coverage-python`.
+
+        O `check` mede as duas ordens por si e nao le nada do
+        `coverage-python`, pelo que a serie so custava tempo (~467 s no
+        *gate* de referencia do KAM-307). Os dois deixam de ser pre-requisitos
+        do `ci-4`: como pre-requisitos, o `make` sem `-j` do CI corria-os em
+        serie.
         """
-        linha = re.search(r'^ci-4:(.*)$', self.texto, flags=re.MULTILINE)
-        pre = linha.group(1).split()
+        receita = self._receita_do_ci_4()
+        pre = re.search(r'^ci-4:(.*)$', self.texto, flags=re.MULTILINE).group(1).split()
+        self.assertNotIn('ordem-dos-ensaios', pre)
+        self.assertNotIn('coverage-python', pre)
+        self.assertRegex(receita, r'\$\(MAKE\) ordem-dos-ensaios >"\$\$registo" 2>&1 &')
         self.assertLess(
-            pre.index('coverage-python'), pre.index('ordem-dos-ensaios')
+            receita.index('$(MAKE) ordem-dos-ensaios'),
+            receita.index('$(MAKE) coverage-python'),
         )
+
+    def test_um_vermelho_de_qualquer_um_falha_e_o_gate_espera_pelos_dois(self) -> None:
+        """O `wait` vem depois do `coverage-python` e antes do `coverage_gate`.
+
+        Sem o `wait`, um vermelho do `ordem-dos-ensaios` em segundo plano
+        perdia-se e o *gate* ficava verde; e o `|| cobertura=$$?` impede que o
+        `-e` da receita saia antes de esperar e de imprimir o registo.
+        """
+        receita = self._receita_do_ci_4()
+        self.assertIn('cobertura=0; $(MAKE) coverage-python || cobertura=$$?', receita)
+        self.assertIn('wait $$ordem || estado_ordem=$$?', receita)
+        self.assertLess(receita.index('coverage-python ||'), receita.index('wait $$ordem'))
+        self.assertLess(receita.index('wait $$ordem'), receita.index('cat "$$registo"'))
+        self.assertIn(
+            'if [ "$$cobertura" != "0" ] || [ "$$estado_ordem" != "0" ]; then exit 1; fi',
+            receita,
+        )
+        self.assertLess(receita.index('wait $$ordem'), receita.index('coverage_gate.py'))
 
     def test_o_alvo_existe_e_esta_em_phony(self) -> None:
         self.assertRegex(self.texto, r'(?m)^ordem-dos-ensaios:')
