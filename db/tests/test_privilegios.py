@@ -3339,13 +3339,15 @@ IMUTAVEIS_PARA_A_APP = {
 
 class TestPertencas(ComBase):
     def test_nenhum_dos_tres_papeis_pertence_a_outro_nem_tem_membros(self) -> None:
+        """Alem das `PERTENCAS` do bootstrap, que sao uma (KAM-308): o
+        `kamba_breakglass` em `pg_use_reserved_connections`."""
         linhas = self.consultar(
             "SELECT g.rolname, m.rolname FROM pg_auth_members a "
             "JOIN pg_roles g ON g.oid = a.roleid JOIN pg_roles m ON m.oid = a.member "
             "WHERE g.rolname = ANY(%s) OR m.rolname = ANY(%s)",
             (list(ligacao.PAPEIS.values()), list(ligacao.PAPEIS.values())),
         )
-        self.assertEqual(linhas, [])
+        self.assertEqual(linhas, [("pg_use_reserved_connections", "kamba_breakglass")])
 
     def test_o_bootstrap_revoga_uma_pertenca_posta_a_mao(self) -> None:
         """`GRANT kamba_batch TO kamba_app` e o atalho para contornar a RLS."""

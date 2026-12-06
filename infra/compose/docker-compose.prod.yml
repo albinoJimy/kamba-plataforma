@@ -1686,6 +1686,15 @@ services:
     #     do *driver*; este nao tem tecto, e por isso fica sem o campo. A
     #     mensagem e o `detail` de alguns erros ainda levam valores da entrada,
     #     e o limite fica dito no bloco do KAM-225;
+    #
+    # KAM-308: `reserved_connections=2`, so para os membros de
+    # `pg_use_reserved_connections`, que e so o `kamba_breakglass` (o
+    # `db/bootstrap.py`). O portao do acesso de excepcao escreve cada linha numa
+    # ligacao curta, uma de cada vez por sessao: duas chegam para o fecho de
+    # uma sessao a par de uma accao de outra, com as ligacoes dos servicos
+    # esgotadas. Sai das 97 que os servicos tinham (100 menos as 3 do
+    # superutilizador), que ficam 95. *Proposta*, a rever se houver mais do que
+    # duas sessoes ao mesmo tempo num host.
     command:
       - postgres
       - -c
@@ -1706,6 +1715,8 @@ services:
       - log_file_mode=0640
       - -c
       - log_min_error_statement=panic
+      - -c
+      - reserved_connections=2
     volumes:
       # O ponto de montagem e `/var/lib/postgresql` e **nao**
       # `/var/lib/postgresql/data`: as imagens do PostgreSQL 18+ guardam os

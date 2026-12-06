@@ -1367,6 +1367,10 @@ services:
       - log_file_mode=0640
       - -c
       - log_min_error_statement=panic
+      # KAM-308: as ligacoes do papel do portao do *break-glass*, com a razao
+      # do valor no `docker-compose.prod.yml`.
+      - -c
+      - reserved_connections=2
     volumes:
       - postgres-data:/var/lib/postgresql
       - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
