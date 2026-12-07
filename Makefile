@@ -116,7 +116,7 @@ export PYTHONPATH := $(PYTHONPATH_ALL)
         obs-lint obs-promtool \
         bloco-lint \
         subprocessadores \
-        ordem-dos-ensaios isolamento-a-seco ci-13-pesquisa \
+        ordem-dos-ensaios suites-da-fabrica isolamento-a-seco ci-13-pesquisa \
         release-lock ci-14 ci-16 ci-17 ci-18 smoke-guarda
 
 ## help: lista os comandos disponiveis
@@ -945,16 +945,25 @@ ci-4: coverage-node
 	@mkdir -p ci/coverage
 	@trap 'trap - INT TERM HUP; kill -TERM 0 2>/dev/null; exit 130' INT TERM HUP; \
 	  registo="$(ROOT)/ci/coverage/ordem-dos-ensaios.log"; \
+	  registo_fabrica="$(ROOT)/ci/coverage/suites-da-fabrica.log"; \
 	  $(MAKE) ordem-dos-ensaios >"$$registo" 2>&1 & ordem=$$!; \
+	  $(MAKE) suites-da-fabrica >"$$registo_fabrica" 2>&1 & fabrica=$$!; \
 	  cobertura=0; $(MAKE) coverage-python || cobertura=$$?; \
 	  estado_ordem=0; wait $$ordem || estado_ordem=$$?; \
+	  estado_fabrica=0; wait $$fabrica || estado_fabrica=$$?; \
 	  cat "$$registo"; \
 	  if [ "$$estado_ordem" != "0" ]; then \
 	    echo "    FALHA: ordem-dos-ensaios (codigo $$estado_ordem)" >&2; \
 	  else \
 	    rm -f "$$registo"; \
 	  fi; \
-	  if [ "$$cobertura" != "0" ] || [ "$$estado_ordem" != "0" ]; then exit 1; fi
+	  cat "$$registo_fabrica"; \
+	  if [ "$$estado_fabrica" != "0" ]; then \
+	    echo "    FALHA: suites-da-fabrica (codigo $$estado_fabrica)" >&2; \
+	  else \
+	    rm -f "$$registo_fabrica"; \
+	  fi; \
+	  if [ "$$cobertura" != "0" ] || [ "$$estado_ordem" != "0" ] || [ "$$estado_fabrica" != "0" ]; then exit 1; fi
 	@echo "==> gate 4: cobertura contra ci/thresholds.yaml"
 	@if [ -x "$(VENV_PYTHON)" ]; then PY="$(VENV_PYTHON)"; else PY="$(PYTHON)"; fi; \
 	  "$$PY" tools/coverage_gate.py --root $(ROOT)
@@ -1004,6 +1013,21 @@ ordem-dos-ensaios:
 	  --suite libs/py-core/tests --nome libs/py-core
 	@$(VENV_PYTHON) -m ordem_dos_ensaios --root $(ROOT) check \
 	  --suite services/agr/tests --nome services/agr
+
+## suites-da-fabrica: as suites dos guioes da software-factory (KAM-320)
+# Os guioes da admissao e da fila (`lote`, `fila`, `numero_livre`,
+# `gates_do_diff`, `superficies`) so se verificavam quando alguem se lembrava
+# de os correr. Decisao do fundador de 2026-12-07 (proposta do KAM-316). Correm
+# sem `coverage`, ao lado do `coverage-python`, como o `ordem-dos-ensaios`: o
+# tempo vem dos repositorios `git` descartaveis, e em serie custavam 305 a 524 s.
+# Uma pasta sem ensaios sai com codigo 5 (`unittest` do Python 3.12): falha.
+suites-da-fabrica:
+	@echo "==> suites da fabrica: .claude/skills/software-factory/scripts/tests (KAM-320)"
+	@if [ ! -x "$(VENV_PYTHON)" ]; then \
+	  echo "    ERRO: $(VENV) nao existe. Corra 'make bootstrap'." >&2; exit 1; \
+	fi
+	@cd .claude/skills/software-factory/scripts && \
+	  "$(ROOT)/$(VENV_PYTHON)" -m unittest discover -s tests
 
 ## coverage-node: mede cobertura dos pacotes e servicos Node (LCOV)
 coverage-node:

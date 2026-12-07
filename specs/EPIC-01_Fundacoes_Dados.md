@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Fundações e Dados |
-| Versão | 1.70 |
+| Versão | 1.71 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -134,6 +134,7 @@ KAM-144.
 | [KAM-315](tickets/KAM-315.md) | Que *gates* correr para um diff decide-se de memória, e um guião lê a tabela eixo → *gates* e imprime os comandos desta máquina | chore | M | P2 | KAM-162 |
 | [KAM-316](tickets/KAM-316.md) | A `software-factory` carrega 880 linhas por ticket, e as convenções passam a uma *rule* sempre carregada e o roteiro a ~300 linhas | chore | M | P2 | KAM-162, KAM-180, KAM-314, KAM-315 |
 | [KAM-317](tickets/KAM-317.md) | O ECC passa a ser configurado pelo repositório: perfil `minimal`, `session:start` desligado e versão presa pelo SHA | chore | S | P2 | KAM-313, KAM-316 |
+| [KAM-320](tickets/KAM-320.md) | As suites dos guiões da `software-factory` não correm em nenhum *gate*, e passam a correr no 4 | chore | S | P2 | KAM-311, KAM-316 |
 
 ---
 
@@ -237,3 +238,4 @@ KAM-144.
 | 1.68 | Dezembro 2026 | **KAM-312** acrescentado **e entregue no mesmo PR**: a prova por mutação nocturna nunca chegou às mutações (59 corridas, todas `failure`): desde 2026-11-20 pela recusa do especificador no `confianca.bd.test.ts` (KAM-219), e por trás dela por ficheiros que a cópia do corredor não levava. O `Bloqueia` do **KAM-143** ganha o 312. | Equipa KAMBÁ |
 | 1.69 | Dezembro 2026 | Escrita como 1.67 e renumerada na integração, depois do KAM-310, do KAM-311 e do KAM-312. **KAM-313** acrescentado, sem implementação: medir o que os ganchos do ECC fazem, ao nível do id, nas sessões desta casa e propor ao fundador o perfil, os ganchos a desligar, a versão presa e a lista de uso diário, sem nada ligado. Depende do KAM-162. E a fase 1 da reestruturação da *skill*: os guiões do número livre (KAM-314) e dos *gates* do diff (KAM-315), e a *rule* com o `SKILL.md` curto (KAM-316), que depende dos dois e do KAM-180. | Equipa KAMBÁ |
 | 1.70 | Dezembro 2026 | Escrita como 1.68 e renumerada na integração, depois do KAM-311 e do KAM-312. **KAM-317** acrescentado: liga num `.claude/settings.json` versionado a configuração do ECC que o fundador decidiu no KAM-313 a 2026-12-06 (perfil `minimal`, `session:start` desligado, versão presa pelo SHA, cinco revisores no §1.6). Depende do KAM-313 e do KAM-316. | Equipa KAMBÁ |
+| 1.71 | Dezembro 2026 | **KAM-320** acrescentado e entregue: as suites dos guiões da `software-factory` passam a correr no *gate* 4, pela decisão do fundador de 2026-12-07 sobre a proposta do KAM-316. | Equipa KAMBÁ |
