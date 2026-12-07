@@ -251,3 +251,39 @@ itens com maior taxa de decaimento são:
 
 Antes de usar uma afirmação deste conjunto em contrato, preço ao cliente ou parecer,
 **reconfirma-a na fonte primária**. A data está em cada anexo por essa razão.
+
+## O formato da hipótese
+
+Um valor de que precisas para avançar e que não está confirmado declara-se assim (SKILL §1.4):
+
+```text
+HIPÓTESE
+- Hipótese:
+- Evidência que a sustenta:
+- Estado (CONFIRMADO / INDÍCIO / NÃO VERIFICADO):
+- Como validar (spike, pergunta escrita, parecer, medição):
+```
+
+Uma hipótese declarada é engenharia. Uma hipótese silenciosa é o defeito que só aparece quando
+alguém assina um contrato por causa dela. E uma negativa trazida por um subagente — «isso não
+existe no repositório» — é uma afirmação como as outras: confirma-a com comando próprio antes
+de a deixares decidir escopo.
+
+## A lista da self-validation
+
+A estação 1.5 do `SKILL.md` corre esta lista antes da revisão independente:
+
+```text
+[ ] Critérios de aceitação do ticket atendidos, um a um
+[ ] As caixas do ticket marcadas — só as que têm evidência, com uma linha de evidência
+    nomeada por caixa, na secção `### Verificação dos Critérios de Aceitação`
+[ ] As caixas que não se cumprem ficam vazias, e o relatório diz quais e porquê
+[ ] Afirmações novas têm estado de verificação (CONFIRMADO / INDÍCIO / NÃO VERIFICADO)
+[ ] Nomes usados são os do dicionário; nomes novos estão lá, marcados como proposta
+[ ] Nenhum documento vizinho ficou a contradizer este (procurado com Grep, não de memória)
+[ ] Contagens, totais, tabelas-resumo e linha de controlo de versões actualizados
+[ ] Compila e os testes do componente passam
+[ ] Nenhuma alteração acidental no diff — lê o `git diff`, não confies na memória
+[ ] Tratamento de erro adequado; fail-closed onde a governação o exige
+[ ] Cobertura não regrediu (`ci/thresholds.yaml` classifica o que mediste)
+```
