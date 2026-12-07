@@ -3129,7 +3129,7 @@ Uma revisão, sobre o primeiro *commit* do ramo: **nenhum bloqueante**, nove ach
 | 8 — o `__main__` só se media pelo texto | menor, plausível | Mantido o ensaio de texto, e acrescentado o do `_executores_do_comercio` com e sem cliente |
 | 9 — um `submit_quote` com condições segura uma das quatro tomadas da ToolLayer até ~6,5 s | menor, plausível | Declarado, com credor no **KAM-230**. **Fechado pelo KAM-230**: o `screen` corre sem a tomada (`Pedido.sem_tomada`) |
 
-Mortos, com a evidência: o esgotamento entre as duas *pools* (o `anyio` do Starlette tem um limitador próprio de 40); o proxy de saída (o `agr` e o `com` estão no `NO_PROXY`); a ordem de arranque (o COM só exige o segredo, não o AGR vivo); a interpolação (a única `:?` nova tem marcador); segredos literais (só `mude-me-localmente` no `.env.example`). As superfícies que contradiziam o código foram revistas: o §3.24 do dicionário, a nota do KAM-195 no EPIC-09, o comentário da rota em `llm/screening.py` e duas linhas de `docs/agr.md`.
+Mortos, com a evidência: o esgotamento entre as duas *pools* (o `anyio` do Starlette tem um limitador próprio de 40); o proxy de saída (o `agr` está no `NO_PROXY`, e o cliente do COM no AGR não lê o proxy do ambiente desde o KAM-076); a ordem de arranque (o COM só exige o segredo, não o AGR vivo); a interpolação (a única `:?` nova tem marcador); segredos literais (só `mude-me-localmente` no `.env.example`). As superfícies que contradiziam o código foram revistas: o §3.24 do dicionário, a nota do KAM-195 no EPIC-09, o comentário da rota em `llm/screening.py` e duas linhas de `docs/agr.md`.
 
 ---
 
