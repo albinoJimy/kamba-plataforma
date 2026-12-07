@@ -61,6 +61,14 @@ def _volumes() -> list[str]:
     if modulos != node.RAIZ:
         for relativo in node.MODULOS:
             volumes += ["--volume", f"{modulos / relativo}:/repo/{relativo}:ro"]
+        # KAM-312: e a outra raiz no seu proprio caminho. Na copia da prova por
+        # mutacao, os ensaios anteriores da suite deixam os `node_modules` como
+        # atalhos **absolutos** para ela (`node._ligar_modulos`), e o Docker segue
+        # um ponto de montagem que e atalho: o `@kamba/core-ts` ia parar a uma
+        # pasta sem `package.json` (`Cannot find module .../core-ts/capacidade`).
+        # So num anfitriao POSIX, que e onde os atalhos se criam.
+        if modulos.as_posix().startswith("/"):
+            volumes += ["--volume", f"{modulos}:{modulos.as_posix()}:ro"]
     return volumes
 
 
@@ -104,7 +112,11 @@ class TestRotaInternaSoNaRedeApp(unittest.TestCase):
             estado = _docker("inspect", "-f", "{{.State.Running}}", nome).stdout.strip()
             if estado != "true" or time.monotonic() > limite:
                 registo = _docker("logs", nome, verificar=False)
-                self.fail(f"o servidor de ensaio nao arrancou ({anfitriao}): {(registo.stdout + registo.stderr)[-600:]}")
+                saida = registo.stdout + registo.stderr
+                # As linhas do erro vao a frente: a cauda de 600 sao so frames da
+                # pilha, e a noite do KAM-312 nao dizia que modulo faltava.
+                erros = " | ".join(l.strip() for l in saida.splitlines() if "Error" in l)[:600]
+                self.fail(f"o servidor de ensaio nao arrancou ({anfitriao}): {erros} {saida[-600:]}")
             time.sleep(1)
         ip = _docker(
             "inspect", "-f", "{{(index .NetworkSettings.Networks \"" + self.rede_data + "\").IPAddress}}", nome

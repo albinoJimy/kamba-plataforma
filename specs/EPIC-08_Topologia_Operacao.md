@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.70 |
+| Versão | 1.72 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -3484,6 +3484,8 @@ Testes: duas corridas iguais, as recusas fora de dev, o token aberto pelo consum
 ### Contexto
 
 > **Parado por decisão do fundador de 2026-12-01:** o ambiente ponta a ponta passa a ser o real, em `staging` (KAM-270 a KAM-284), sem simuladores. Nenhuma caixa muda, e a análise do pagamento serve de base ao KAM-277.
+>
+> **Fechado como substituído, por decisão do fundador de 2026-12-06:** ver a secção «Decisão do fundador» abaixo. Nenhum critério foi satisfeito e nenhuma caixa se marca.
 
 Quarto dos cinco tickets do ambiente ponta a ponta de dev (KAM-264 a KAM-268).
 
@@ -3538,6 +3540,50 @@ Que, em `dev`, uma encomenda criada pelo Vendedor chegue a `paga` por uma confir
 
 - [ ] Critérios satisfeitos, com o comando de cada medição registado e a decisão do fundador citada.
 - [ ] Nenhum segredo, telefone real, NIF ou IBAN em ficheiro versionado.
+
+### Decisão do fundador
+
+- **2026-12-01 — parado.** O ambiente ponta a ponta passa a ser o real, em `staging` (KAM-270 a KAM-284), sem
+  simuladores. A análise do pagamento deste ticket serve de base ao KAM-277.
+- **2026-12-06 — fechado como substituído.** O fundador escolheu «Fechar KAM-267», no chat da coordenação. O ticket
+  fecha sem entrega: o pagamento deixa de se provar em `dev` e passa a provar-se no ambiente real, em `staging`.
+
+### Verificação dos Critérios de Aceitação
+
+**Fechado como substituído, sem entrega.** Sete caixas de critérios e duas de DoD, **nenhuma marcada**, e nenhuma
+se marca: nada deste ticket se implementou nem se mediu. O estado `não aplicável` diz que o critério deixou de
+se pedir, e não que se cumpriu. Quem fica com cada coisa:
+
+- **o ambiente real em `staging`**, os KAM-270 a KAM-284, pela decisão de 2026-12-01;
+- **a forma do pagamento**, o KAM-277, que decidiu quem cria a cobrança, quem transita e quem reserva o stock;
+- **o caminho até `paga`**, o KAM-279 (da encomenda à `paga` no produto, com o consumidor de pagamentos do COM
+  implantado), e o aviso ao cliente, o KAM-284.
+
+| # | Critério | Estado | Evidência |
+|---|---|---|---|
+| 1 | O consumidor no *compose* de dev | não aplicável — substituído | Não se acrescentou serviço nenhum ao *compose* de dev. O consumidor de pagamentos do COM vai para `staging` pelo KAM-279. |
+| 2 | A subscrição semeada em `dev` | não aplicável — substituído | Não se semeou nada em `dev`. A subscrição do consumidor em `staging` fica com o caminho real (KAM-279), e não se mede aqui. |
+| 3 | A forma vai ao fundador antes do código | não aplicável — substituído | Não houve resposta para a via de dev. A forma do caminho de produto ficou com o KAM-277, que partiu da análise deste ticket. |
+| 4 | A via de dev emite e confirma, por comando | não aplicável — substituído | Não há via de dev. Da encomenda à `paga` no produto: KAM-279. A referência e o aviso de paga no telemóvel do cliente: KAM-284. |
+| 5 | A via não contorna a base e não corre fora de `dev` | não aplicável — substituído | Não há via de dev, e não há nada a recusar fora de `dev`. |
+| 6 | As recusas mantêm-se | não aplicável — substituído | Não há via nova a ensaiar. Este fecho não toca nas funções da revisão `0032`. |
+| 7 | Nada fora do dev | não aplicável — substituído | Não há serviço novo. Este fecho só muda o *backlog*. |
+
+#### Definition of Done
+
+| # | Item | Estado | Evidência |
+|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a decisão citada | não aplicável — substituído | Nenhum critério se satisfez. A decisão do fundador está citada na secção acima. |
+| 2 | Nenhum segredo, telefone real, NIF ou IBAN | não aplicável — substituído | Não se entregou código nem dados. |
+
+**O que fica deste ticket fora dele:**
+
+- **O credor que o KAM-266 lhe deu já está pago.** O bloco do KAM-266 diz que o
+  `../services/com/src/payments/consumidor.ts` emitia o `order.paid` sem `produtor`, com «credor: KAM-267». O
+  KAM-282 corrigiu-o (`b6f75876`, #297). A ligação abre-se hoje com `application_name: com:<modo>`
+  (`consumidor.ts`, linhas 96 e 97).
+- **O KAM-268 continua parado**, pela decisão de 2026-12-01, e não se muda aqui. Continua a depender deste ticket,
+  e a aresta fica: o KAM-268 não arranca como está escrito, e a decisão sobre ele é do fundador.
 
 ### Handoff para Claude Code
 
@@ -5269,17 +5315,24 @@ Seis caixas (3 critérios e 3 linhas de DoD): **quatro marcadas**. Medido a 2026
 `fix/KAM-309-cronjob-espera-pela-rede` sobre a `12cbecec`; a causa, no nó, só com leituras. As saídas estão em
 `../docs/evidencia/KAM-309.md`.
 
+O critério 2 mediu-se a 2026-12-06, depois do `aplicar` da `3725694a`, que leva esta alteração (anexo §7): **31
+voltas seguidas** do `prazo-do-dono`, todas `Completed`, mas uma cadeia `REJECT` à frente do `dns` contou 4
+pacotes às 20:55:06, no minuto em que os dois `CronJob` nascem juntos. A espera absorve a corrida, e a corrida
+continua. **Decisão do fundador de 2026-12-06, trazida pela coordenação:** o critério 2 fica **parcial** e por
+marcar, o KAM-309 não fecha, e a corrida dos dois `CronJob` no mesmo minuto vai a um ticket próprio, que fica
+credor.
+
 | # | Critério | Estado | Evidência | Credor |
 |---|---|---|---|---|
 | 1 | Cada `CronJob` agendado tem o contentor de espera | **satisfeito** | Os quatro `CronJob` do `30-jobs.yaml` levam o `espera-pela-base` sem imagem (`TestOsCronJobs.test_cada_cronjob_espera_pela_rede`); o lint recusa-o em falta, como `root`, com um comando que não espera e com outro ao lado (`test_canario_a_espera_pela_rede`); o `aplicar` dá-lhe a imagem da base por *digest* (`TestAplicarOsJobs.test_os_jobs_vao_no_fim_completos`), e sem a linha que a dá o ensaio falha; o `conferir` do `../tools/compra_real/` espera a espera com a mesma imagem, e sem isso seis ensaios falham (anexo §3). As suites do `k3s_staging` (121 ensaios) e do `compra_real` (109), verdes | — |
-| 2 | No nó, a falha deixa de aparecer | **por medir** | Pede o `aplicar` com esta alteração, depois de fundida. Sem ela, na `12cbecec` aplicada: o `prazo-do-dono` 3 falhas em 16 voltas e o `encomendas-sem-referencia` 2 em 3 (anexo §1); a causa está no anexo §2 | a coordenação, na reaplicação seguinte |
+| 2 | No nó, a falha deixa de aparecer | **parcial** | Depois do `aplicar` da `3725694a`, a 2026-12-06: das 20:30 às 21:00 UTC, 31 voltas seguidas do `prazo-do-dono` e 7 do `encomendas-sem-referencia`, todas `Completed`, nenhuma com saída 1. Mas a amostragem dos contadores `REJECT` à frente do `dns`, das 20:36:29 às 21:02:29, viu 4 pacotes às 20:55:06, quando os dois `CronJob` nascem juntos; as voltas das 20:30 às 20:36 ficaram sem ela (anexo §7). Antes, na `12cbecec` aplicada: o `prazo-do-dono` 3 falhas em 16 voltas e o `encomendas-sem-referencia` 2 em 3 (anexo §1); a causa está no anexo §2 | um ticket próprio, por abrir: a corrida dos dois `CronJob` no mesmo minuto (decisão do fundador de 2026-12-06) |
 | 3 | Nada muda em `prod` | **satisfeito** | O `git diff --name-only` do critério sai vazio (anexo §4) | — |
 
 #### Definition of Done
 
 | # | Linha | Estado | Evidência | Credor |
 |---|---|---|---|---|
-| 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **parcial** | Dois dos três; o 2 espera a reaplicação | a coordenação |
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **parcial** | Dois dos três; o 2 mediu-se a 2026-12-06, com o comando e a saída no anexo §7, e ficou parcial | o ticket próprio da corrida, por abrir |
 | 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | O diff só tem código, o manifesto gerado sem valores e prosa; `scan_secrets` no gate 9 | — |
 | 3 | Nenhum domínio, endereço, nó, porta exposta nem identificador | **satisfeito** | O anexo dá nomes de Pods, horas e contagens; o endereço do nó e o do resolvedor não se escrevem | — |
 
@@ -5524,4 +5577,6 @@ Testes: o leitor da borda com canários, a borda de prod sem a rota, os linters 
 | 1.67 | Dezembro 2026 | **KAM-309 acrescentado e entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **seis caixas, quatro marcadas**; as 30 voltas no nó esperam a reaplicação. Cada `CronJob` de `staging` passa a ter o contentor de espera pela base dos passos do KAM-294, conferido pelo lint: o `prazo-do-dono` e o `encomendas-sem-referencia` saíam com 1 em parte das voltas, por perguntar pelo nome da base antes de as regras de rede do k3s conhecerem o Pod (`../docs/evidencia/KAM-309.md`). O `Bloqueia` do KAM-280 e do KAM-294 ganha a aresta recíproca. Escrita como 1.66 e renumerada na integração, depois do KAM-263 e do KAM-308. | Equipa KAMBÁ |
 | 1.68 | Dezembro 2026 | Escrita como 1.66 e renumerada na integração, depois do KAM-263, do KAM-308 e do KAM-309. **KAM-310 acrescentado e entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **nove caixas, sete marcadas**; a medição no nó espera a fusão. O fundador aprovou a 2026-12-06 o texto da política, com `server_tokens off` no `default.conf`, e o alargamento do lint, e autorizou apagar à mão os objectos manuais antes do `aplicar`. A página da política de privacidade de `staging`, posta à mão no nó a 2026-12-03, passa ao compose de `staging` com a rota exacta na borda (`../docs/evidencia/KAM-310.md`). O `Bloqueia` do KAM-272 e do KAM-273 ganha a aresta recíproca | Equipa KAMBÁ |
 | 1.69 | Dezembro 2026 | Escrita como 1.68 e renumerada na integração, depois do KAM-310. **KAM-308 entregue em parte**, com as «Decisões do fundador» de 2026-12-06 (as quatro aprovadas como estão; a revisão `0100` não foi usada) e a secção «Verificação dos Critérios de Aceitação» no bloco: **sete caixas, cinco marcadas**; a medição num *host* de `staging` espera o KAM-077. A base de `staging` e a de `prod` reservam duas ligações (`reserved_connections`, no *compose*), e o papel `kamba_breakglass` é o único membro de `pg_use_reserved_connections`, pelo `../db/bootstrap.py` e não por uma revisão: só o superutilizador concede um papel predefinido (emenda 1.166 do dicionário). O fecho que deixa serviços por reiniciar escreve a sessão e os serviços no *journald* do *host* antes de sair, e sai com 74 se essa escrita falhar; a decisão 5 do KAM-263 mantém-se. O *gate* de base passa a levantar o PostgreSQL com a mesma reserva. | Equipa KAMBÁ |
-| 1.70 | Dezembro 2026 | Escrita como 1.69 e renumerada na integração, depois do KAM-308. **KAM-078, segunda volta da preparação**, sem secção de verificação: o ticket continua aberto. O deploy em `staging` pelo `python -m release staging`, o `aplicar` do k3s com reversão automática para a revisão de antes, medido no nó: o deploy da `main` implantado, e uma release deliberadamente inválida revertida em 193 s sem intervenção, com a borda a 200 o tempo todo. Três perguntas novas ao fundador: o gatilho automático contra a regra `chave-estatica-no-ci`, a guarda do *smoke* sem listas de produção, e o ensaio das 1.500 mensagens sem simuladores | Equipa KAMBÁ |
+| 1.70 | Dezembro 2026 | Escrita como 1.69 e renumerada na integração, depois do KAM-308. **KAM-267 fechado como substituído**, sem entrega, por decisão do fundador de 2026-12-06 («Fechar KAM-267», no chat da coordenação). O bloco ganha as secções «Decisão do fundador» e «Verificação dos Critérios de Aceitação»: **nove caixas, nenhuma marcada**, cada uma `não aplicável — substituído`. O pagamento passa a provar-se no ambiente real, em `staging` (KAM-270 a KAM-284): a forma no KAM-277, o caminho até `paga` no KAM-279 e o aviso ao cliente no KAM-284. O credor que o KAM-266 lhe dava, o `produtor` do `order.paid`, já foi pago pelo KAM-282. O KAM-268 continua parado pela decisão de 2026-12-01 e não muda | Equipa KAMBÁ |
+| 1.71 | Dezembro 2026 | **KAM-309:** o critério 2 mediu-se no nó a 2026-12-06, depois do `aplicar` da `3725694a`: 31 voltas seguidas do `prazo-do-dono` e 7 do `encomendas-sem-referencia`, todas `Completed`; mas 4 pacotes rejeitados à frente do `dns` às 20:55:06, no minuto em que os dois `CronJob` nascem juntos. Por decisão do fundador de 2026-12-06, o critério fica **parcial** e por marcar, o ticket não fecha, e a corrida vai a um ticket próprio, credor, que se abre noutro PR. As caixas continuam seis, quatro marcadas. Anexo `../docs/evidencia/KAM-309.md` §7. Escrita como 1.69 e renumerada na integração, depois do KAM-308 e do KAM-267. | Equipa KAMBÁ |
+| 1.72 | Dezembro 2026 | Escrita como 1.69 e renumerada na integração, depois do KAM-308, do KAM-267 e do KAM-309. **KAM-078, segunda volta da preparação**, sem secção de verificação: o ticket continua aberto. O deploy em `staging` pelo `python -m release staging`, o `aplicar` do k3s com reversão automática para a revisão de antes, medido no nó: o deploy da `main` implantado, e uma release deliberadamente inválida revertida em 193 s sem intervenção, com a borda a 200 o tempo todo. Três perguntas novas ao fundador: o gatilho automático contra a regra `chave-estatica-no-ci`, a guarda do *smoke* sem listas de produção, e o ensaio das 1.500 mensagens sem simuladores | Equipa KAMBÁ |
