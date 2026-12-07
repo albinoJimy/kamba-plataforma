@@ -3,6 +3,7 @@
 Lê este ficheiro quando estiveres a rever — o teu trabalho ou o de outro agente.
 
 - [O guião](#o-guião)
+- [Os revisores do ECC](#os-revisores-do-ecc)
 - [Verificação do achado](#verificação-do-achado)
 - [Evidência antes de conclusão](#evidência-antes-de-conclusão)
 - [Regressão documental](#regressão-documental)
@@ -50,6 +51,28 @@ retorno. Formas comuns de um critério verde não provar nada neste repositório
 - o DDL «está correcto» por leitura, e nunca correu contra um Postgres.
 
 Os dois últimos têm verificação directa e barata. Fá-la.
+
+---
+
+## Os revisores do ECC
+
+Decisão do fundador de 2026-12-06, no KAM-313: cinco agentes do ECC ficam no uso diário e
+chamam-se **pelo nome**, pelo eixo do diff.
+
+| Eixo do diff | Agente (`subagent_type`) |
+|---|---|
+| `.py` | `ecc:python-reviewer` |
+| `.ts` e `.js` | `ecc:typescript-reviewer` |
+| SQL e migrações (`db/`) | `ecc:database-reviewer` |
+| RLS, segredos, identidade ou egress | `ecc:security-reviewer` |
+| Tratamento de erros, *fallbacks* e excepções engolidas | `ecc:silent-failure-hunter` |
+
+- **Correm na mesma passagem**, ao lado do `code-review` e do `ponytail-review`. Não são uma
+  segunda leitura: continua a haver uma revisão adversarial por ticket.
+- **Recebem o mesmo que os outros revisores:** o diff, ou o documento, e os requisitos do
+  ticket. Nunca a conclusão nem as justificações de quem fez o trabalho.
+- **Os achados deles passam pela mesma verificação** (`CONFIRMADO` / `PLAUSÍVEL` / `MORTO`).
+- Trazem instruções próprias e só têm Read, Grep, Glob e Bash: não editam o ramo.
 
 ---
 

@@ -202,8 +202,8 @@ em paralelo com a self-validation; não se funde antes de ela responder, e se a 
 entretanto cada `CONFIRMADO` re-verifica-se contra a árvore que vai fundir. Em código:
 `Skill(skill: "code-review", args: "high")`, `Skill(skill: "ponytail:ponytail-review")` (o eixo
 do que não devia existir) e `Skill(skill: "security-review")` quando o diff toca RLS, segredos,
-identidade ou egress. Em trabalho documental, um subagente `general-purpose` que recebe **o
-documento e os requisitos, nunca as tuas justificações**
+identidade ou egress; e o revisor do ECC do eixo do diff, pelo nome (`ecc:python-reviewer` e mais
+quatro: [«Os revisores do ECC»](references/revisao-adversarial.md#os-revisores-do-ecc)). Em trabalho documental, um subagente `general-purpose` que recebe **o documento e os requisitos, nunca as tuas justificações**
 ([`references/revisao-adversarial.md`](references/revisao-adversarial.md)). Nenhum achado gera
 trabalho antes de ser verificado: `ACHADO → verificar contra o código e o canon → CONFIRMADO |
 PLAUSÍVEL | MORTO`. Só o `CONFIRMADO` entra no portão; o `PLAUSÍVEL` vai ao relatório com o que falta para o decidir;
