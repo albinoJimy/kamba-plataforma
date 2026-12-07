@@ -17,7 +17,6 @@ e a `0032` de verdade (achado 3 da revisao adversarial do KAM-318):
 from __future__ import annotations
 
 import datetime
-import uuid
 
 import ligacao as ligacao_mod
 
@@ -81,7 +80,7 @@ class TestPagamentoManualDoAgr(ComConfirmacaoManual):
         return self.semente.fetchone()[0]
 
     def declarar(self, contacto: str):
-        return pm.declarar(self.app, self.tenant, contacto, f"d:{uuid.uuid4().hex}", None, self.agora)
+        return pm.declarar(self.app, self.tenant, contacto, "wamid.declaracao", None, self.agora)
 
     def test_outro_contacto_nao_declara_a_cobranca_de_quem_comprou(self) -> None:
         with self.assertRaises(pm.PagamentoManualRecusadoError) as erro:
@@ -106,7 +105,7 @@ class TestPagamentoManualDoAgr(ComConfirmacaoManual):
         )
         self.assertEqual(len(pm.pendentes(self.app, self.tenant, self.dono, self.agora)), 1)
         confirmacao = pm.confirmar(
-            self.app, self.tenant, self.dono, pendente, f"c:{uuid.uuid4().hex}", VALOR, self.agora
+            self.app, self.tenant, self.dono, pendente, "wamid.confirmacao", VALOR, self.agora
         )
         self.assertEqual(confirmacao.decisao, "confirma")
         self.assertEqual(self.estado_da_cobranca(), "paga")
@@ -122,7 +121,7 @@ class TestPagamentoManualDoAgr(ComConfirmacaoManual):
         self.declarar(self.comprador)
         [pendente] = pm.pendentes(self.app, self.tenant, self.dono, self.agora)
         confirmacao = pm.confirmar(
-            self.app, self.tenant, self.comprador, pendente, f"c:{uuid.uuid4().hex}", VALOR, self.agora
+            self.app, self.tenant, self.comprador, pendente, "wamid.confirmacao", VALOR, self.agora
         )
         self.assertEqual((confirmacao.decisao, confirmacao.motivo), ("rejeita", "cliente_nao_confirma"))
         # A rejeicao devolve a cobranca a `emitida` (desenho da `0032`), e nunca a paga.
