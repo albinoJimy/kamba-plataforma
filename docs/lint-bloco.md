@@ -191,7 +191,7 @@ ela não existia, tendo-a. Vinte e seis eram `| CA | Estado | Evidência |`, que
 79**, e fez aparecer um oitavo bloco com divergência.
 
 Dois pisos: `MINIMO_DE_BLOCOS` (150) apanha um `glob` que deixe de casar;
-`MINIMO_DE_BLOCOS_MEDIDOS` (**127**) apanha o modo de falha mais perigoso deste
+`MINIMO_DE_BLOCOS_MEDIDOS` (**128**) apanha o modo de falha mais perigoso deste
 *lint* — uma mudança na forma do cabeçalho põe o emparelhamento a zero e a saída
 continua a dizer «0 achados». Abaixo de qualquer um deles o comando sai com **2**.
 
@@ -452,3 +452,4 @@ importações é mais longa do que parece.)
 | 1.62 | Dezembro 2026 | **KAM-308: o piso fica em 126.** O KAM-311 (#356) já o subiu para 126, com 252 emparelhados. Escrita como 1.58 e renumerada na integração, depois do KAM-302, do KAM-310, do KAM-307, do KAM-304 e do KAM-311. Medido na árvore da integração com a `main` em `ddde0ed2`: **253** emparelhados (252 na `main`, mais a secção de verificação do KAM-308), e `253 // 2` são 126. O `lint.py` ganha a nota; o literal do `mutacao.py` e a frase «Dois pisos» não mudam, e o 254.º pede 127. | Equipa KAMBÁ |
 | 1.63 | Dezembro 2026 | **KAM-267: o piso sobe para 127, nas três superfícies.** Escrita como 1.62 e renumerada na integração, depois do KAM-308. Medido na árvore da integração com a `main` em `9f9c87e6` (o #353 do KAM-308 fundido): **254** emparelhados (253 na `main`, mais a secção de verificação do KAM-267, fechado como substituído e com as nove células em `não aplicável`), e `254 // 2` são 127. O `lint.py`, o `mutacao.py` e este §4 sobem juntos; serve até aos 255. | Equipa KAMBÁ |
 | 1.64 | Dezembro 2026 | **KAM-312: o piso fica em 127.** O KAM-267 (#358) já o subiu para 127, com 254 emparelhados. Medido na árvore da integração com a `main` em `d892f3fe`: **255** emparelhados (254 na `main`, mais a secção de verificação do KAM-312), e `255 // 2` são 127. Só a nota no `lint.py` e no `mutacao.py`; serve até aos 255. | Equipa KAMBÁ |
+| 1.65 | Dezembro 2026 | **KAM-313: o piso sobe para 128, nas três superfícies.** Medido na árvore da integração com a `main` em `85d80c16` (o #351 fundido): **256** emparelhados (255 na `main`, mais a secção de verificação do KAM-313), e `256 // 2` são 128. Sobem o `MINIMO_DE_BLOCOS_MEDIDOS` do `lint.py`, o literal do inventário do `mutacao.py` e este §4. | Equipa KAMBÁ |
