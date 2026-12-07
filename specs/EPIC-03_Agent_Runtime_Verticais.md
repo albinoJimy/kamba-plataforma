@@ -6017,7 +6017,7 @@ Testes: os dois turnos, os botões velhos, a repetição e as suites.
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-277, KAM-279 |
-| Bloqueia | KAM-281 |
+| Bloqueia | KAM-281, KAM-318 |
 | Responsável sugerido | Equipa do AGR (com a de Comércio e Pagamentos) |
 | Documentos de referência | `../services/agr/src/kamba_agr/eventos/handlers.py`, `../services/agr/src/kamba_agr/eventos/consumo.py`, `../services/agr/src/kamba_agr/eventos/notificacao.py`, `../services/com/src/api/interna.ts`, ADR-007, ADR-010 |
 

@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Pagamentos e Billing |
-| Versão | 1.31 |
+| Versão | 1.32 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` |
@@ -58,6 +58,7 @@ Concretiza os ADRs **ADR-004** (plataforma sem fundos; guardas G-1..G-6), **ADR-
 | KAM-289 | A expiração automática da encomenda, da reserva e da cobrança, e o pagamento que chega depois | feature | L | P1 | KAM-278, KAM-279 |
 | KAM-297 | O pagamento simulado na *sandbox* para o guião, o *callback* por referência e a rota do cancelamento | feature | M | P1 | KAM-278, KAM-281 |
 | KAM-298 | A loja cuja única conta está `suspenso` sai da volta da expiração, e as cobranças dela ficam `emitida` | fix | S | P1 | KAM-288, KAM-289 |
+| [KAM-318](tickets/KAM-318.md) | O `ManualProvider` não corre em serviço nenhum: a cobrança manual, a declaração do cliente e a confirmação do dono por WhatsApp | feature | L | P1 | KAM-054, KAM-108, KAM-123, KAM-278, KAM-284 |
 
 ---
 
@@ -416,7 +417,7 @@ Testes: privilégios, concorrência, propriedade (rebuild), RLS, migração. PR 
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-052, KAM-053, KAM-015, KAM-014, KAM-012 |
-| Bloqueia | KAM-055, KAM-059, KAM-060, KAM-096 |
+| Bloqueia | KAM-055, KAM-059, KAM-060, KAM-096, KAM-318 |
 | Responsável sugerido | Engenheiro de Pagamentos |
 | Documentos de referência | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§4, §6.3, §7.2 F-18, §9), `../docs/tecnica/08_Seguranca_Conformidade.md` (§4.6), `../docs/tecnica/evidencia/E2_Pagamentos_Angola.md` (§4), ADR-013, ADR-015 |
 
@@ -2842,7 +2843,7 @@ Testes: a refutação independente e os linters.
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-277, KAM-056, KAM-273, KAM-271, KAM-272, KAM-276, ext:KAM-103 |
-| Bloqueia | KAM-279, KAM-280, KAM-281, KAM-288, KAM-289, KAM-297 |
+| Bloqueia | KAM-279, KAM-280, KAM-281, KAM-288, KAM-289, KAM-297, KAM-318 |
 | Responsável sugerido | Equipa de Comércio e Pagamentos (com Plataforma/SRE) |
 | Documentos de referência | `../packages/core-ts/src/pagamentos/hooks.ts`, `../packages/core-ts/src/pagamentos/proxypay/`, `../packages/core-ts/src/pagamentos/registo.ts`, `../infra/compose/caddy/Caddyfile`, `../infra/egress/proxy-saida.yaml`, `../tools/compose_prod/README.md`, o bloco do KAM-056 |
 
@@ -3747,3 +3748,4 @@ Testes: a loja só com conta suspensa contra o PostgreSQL, vermelho sobre a port
 | 1.29 | Dezembro 2026 | **KAM-298** acrescentado pela coordenação, a partir da revisão adversarial do KAM-288 (PR #324), por decisão do fundador de 2026-12-04 («Fica para ticket»), e não entregue no mesmo PR: a porta `pay_lojas_a_reconciliar` (decisão 2A do KAM-288) só devolve lojas com conta num estado que cobra, pelo que uma loja cuja única conta está `suspenso` sai da volta da expiração (decisão 4A do KAM-289) e as cobranças dela ficam `emitida`. A forma vai ao fundador antes do código. Depende do KAM-288 e do KAM-289; o `Bloqueia` dos dois ganha a aresta recíproca, com a linha na tabela-resumo. Nenhuma caixa muda. Renumerado de 1.28 para 1.29 na integração, depois do KAM-288 (#324). | Equipa KAMBÁ |
 | 1.30 | Dezembro 2026 | **KAM-297 entregue em parte.** O bloco ganha «O desenho» (o comando do pagamento simulado no `services/pay`, corrido no Pod pelo guião do KAM-281, e o cancelamento da referência ao `order.cancelled` e ao `order.expired`), as «Opções para o fundador» sobre o *callback* por referência, a «Decisão do fundador» de 2026-12-04 (A: só o *webhook* estático, com o ensaio de fecho do `custom_fields`) e a «Verificação dos Critérios de Aceitação»: cinco critérios e duas linhas de DoD satisfeitos; os que dependem da *sandbox* real ficam por marcar, com credor, e o ramo HTTP do *callback* espera que o URL do *webhook* seja configurado na conta da *sandbox* (o fundador fá-lo na conta, sem o suporte). | Equipa KAMBÁ |
 | 1.31 | Dezembro 2026 | **KAM-298 entregue.** Escrita como 1.30 e renumerada na integração, depois do KAM-297. O bloco ganha as «Opções para o fundador», as «Decisões do fundador» de 2026-12-04 (a forma (a), alargar a porta ao `suspenso`, e o `revogado` de fora), o limite do `revogado` com os credores, «O que se fez», os seis «Achados da revisão adversarial», «Os limites que ficam» e a «Verificação dos Critérios de Aceitação», com as dez caixas marcadas. Revisão `0098`. | Equipa KAMBÁ |
+| 1.32 | Dezembro 2026 | **KAM-318** acrescentado, sem implementação (que segue noutro PR com o mesmo número), por decisão do fundador de 2026-12-07: o `ManualProvider` nos serviços, para a demo de `staging` sem a *sandbox* da ProxyPay. O bloco vive em [`tickets/KAM-318.md`](tickets/KAM-318.md), com as cinco decisões do fundador. | Equipa KAMBÁ |
