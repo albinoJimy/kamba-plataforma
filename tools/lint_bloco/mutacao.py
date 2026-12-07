@@ -291,6 +291,8 @@ MUTACOES: tuple[tuple[str, str, str, str], ...] = (
     # `main` em `85d80c16`, com o #351).
     # **E 128 -> 129 com o KAM-314, o KAM-315 e o KAM-316** (259 medidos, na
     # arvore integrada com a `main` em `4613d221`, com o #361 do KAM-313).
+    # **E 129 -> 130 com o KAM-317** (260 medidos, no ramo do KAM-317 sobre o
+    # do KAM-316).
     #
     # **Desde o KAM-258 ha um ensaio que o compara**, e o «NAO APLICOU» deixa
     # de depender de alguem correr esta varredura: o `tests/test_mutacao.py`,
@@ -298,7 +300,7 @@ MUTACOES: tuple[tuple[str, str, str, str], ...] = (
     # do `lint.py` ou do §4 de `docs/lint-bloco.md`, e se o `velho` de qualquer
     # entrada deste inventario deixar de estar no seu ficheiro.
     ("o piso de emparelhados a zero", "lint.py",
-     "MINIMO_DE_BLOCOS_MEDIDOS = 129", "MINIMO_DE_BLOCOS_MEDIDOS = 0"),
+     "MINIMO_DE_BLOCOS_MEDIDOS = 130", "MINIMO_DE_BLOCOS_MEDIDOS = 0"),
 )
 
 
