@@ -76,7 +76,7 @@ TIPOS = frozenset({
 VOLUMES = frozenset({"configMap", "emptyDir", "persistentVolumeClaim", "projected"})
 DO_POD = frozenset({
     "automountServiceAccountToken", "containers", "dnsPolicy", "enableServiceLinks", "securityContext", "volumes",
-    "shareProcessNamespace", "serviceAccountName",
+    "shareProcessNamespace", "serviceAccountName", "initContainers",
 })
 DO_CONTENTOR = frozenset({
     "name", "image", "imagePullPolicy", "command", "args", "env", "ports", "readinessProbe", "livenessProbe",
@@ -109,6 +109,8 @@ def _comuns(nome: str, implantacao: dict) -> list[str]:
         },
         "sem porta do no": all(set(p) <= {"containerPort", "name"} for p in contentor.get("ports", [])),
         "sem ligacoes por ambiente": especificacao.get("enableServiceLinks") is False,
+        # KAM-321: o unico contentor de entrada e a espera pela base, igual a dos *jobs*.
+        "sem contentor de entrada a mais": especificacao.get("initContainers") in (None, [gerar.contentor_de_espera()]),
         "sonda": "readinessProbe" in contentor,
         "memoria pedida e metade do limite": bool(re.fullmatch(r"\d+Mi", limites.get("memory", "")))
         and pedidos.get("memory") == f"{gerar.pedido_de_memoria(int(limites['memory'][:-2]))}Mi",
@@ -228,6 +230,9 @@ def _como_no_compose(implantacao: dict, servico: fonte.Servico, moldes_: Mapping
              {"mountPath": gerar.GATILHO_EM, "name": gerar.GATILHO, "readOnly": True})
             if gerar.espera_pela_base(servico) else (None, None)
         ),
+        # KAM-321: quem espera pela marca espera tambem pelas regras de rede do Pod novo.
+        "a espera pela rede": especificacao.get("initContainers")
+        == ([gerar.contentor_de_espera()] if gerar.espera_pela_base(servico) else None),
         "a montagem dos segredos": por_volume.get("segredos") == (
             {"mountPath": "/run/kamba", "name": "segredos", "readOnly": True} if servico.com_lancador else None
         ) and volumes.get("segredos", {}).get("projected", {}).get("defaultMode", 0o440) == 0o440,

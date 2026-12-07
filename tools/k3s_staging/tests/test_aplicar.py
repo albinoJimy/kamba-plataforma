@@ -19,7 +19,10 @@ RAIZ = Path(__file__).resolve().parents[3]
 SERVICOS = fonte.ler(RAIZ)
 PASSO = aplicar.preparar_staging(RAIZ)
 IMAGEM = "registo.exemplo/kamba/x@sha256:" + "a" * 64
-IMAGENS = {o: IMAGEM for o in {s.dockerfile for s in SERVICOS.values() if s.dockerfile} | {aplicar.DB}}
+#: A da base e outra, para que a espera na imagem de um servico se veja (KAM-321).
+IMAGENS = {o: IMAGEM for o in {s.dockerfile for s in SERVICOS.values() if s.dockerfile}} | {
+    aplicar.DB: "registo.exemplo/kamba/db@sha256:" + "b" * 64
+}
 
 
 CLASSIFICACAO = valores.Classificacao(RAIZ, SERVICOS, valores.Configuracao(RAIZ))
@@ -370,6 +373,20 @@ class TestAplicar(Ensaio):
             set(SERVICOS) - esperam,
             {*gerar.ESTADO, "proxy-tls", "proxy-saida", "registo-pg", "prometheus", "alertmanager", "privacidade"},
         )
+
+    def test_quem_espera_pela_marca_espera_pela_rede_com_a_imagem_da_base(self):
+        """KAM-321: o `python -c` da espera corre na imagem da base, a unica que tem o `python`."""
+        cluster = Falso()
+        self.aplicar(cluster)
+        entradas = {
+            o["metadata"]["name"]: o["spec"]["template"]["spec"]["initContainers"]
+            for o in cluster.aplicados
+            if o["kind"] == "Deployment" and "initContainers" in o["spec"]["template"]["spec"]
+        }
+        self.assertEqual(set(entradas), {n for n, s in SERVICOS.items() if gerar.espera_pela_base(s)})
+        for nome, entrada in entradas.items():
+            with self.subTest(nome):
+                self.assertEqual(entrada, [gerar.contentor_de_espera(IMAGENS[aplicar.DB])])
 
     def test_uma_forma_que_o_cluster_nao_traduz_levanta(self):
         pilha = aplicar.PilhaDoCluster(Falso(), PASSO, CLASSIFICACAO, IMAGENS, SERVICOS, "192.0.2.53")

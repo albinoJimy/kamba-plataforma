@@ -3,7 +3,7 @@
 **Produto:** KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para o mercado angolano
 **Natureza:** Produto/plataforma standalone (sem cliente institucional)
 **Documentos-fonte:** conjunto técnico [`../docs/tecnica/`](../docs/tecnica/INDICE.md) e [`../docs/exploracao/14-tese-minima-e-plano-de-validacao.md`](../docs/exploracao/14-tese-minima-e-plano-de-validacao.md)
-**Versão do conjunto:** 1.141
+**Versão do conjunto:** 1.142
 **Data de emissão:** Outubro de 2026
 **Classificação:** Documento de Referência — Interno
 **Estado:** backlog **proposto** (nenhum ticket ratificado; ver `00_KAMBA_Carta.md` §6)
@@ -12,7 +12,7 @@
 
 ## 1. Propósito
 
-Este conjunto materializa o **backlog executável** da KAMBÁ para a **Fase 0 (Fundação / esqueleto andante)** e a **Fase 1 (Piloto)**. Decompõe o trabalho em **320 tickets atómicos (KAM-001 a KAM-320)** distribuídos por **11 epics** (KAM-111 a KAM-117 foram acrescentados na consolidação, e o KAM-128 a KAM-148, e o KAM-149 depois dela; todos pertencem aos epics indicados no §3.1), cada um com critérios de aceitação SMART, Definition of Done, testes requeridos e prompt de handoff para o **Claude Code (CLI)**.
+Este conjunto materializa o **backlog executável** da KAMBÁ para a **Fase 0 (Fundação / esqueleto andante)** e a **Fase 1 (Piloto)**. Decompõe o trabalho em **321 tickets atómicos (KAM-001 a KAM-321)** distribuídos por **11 epics** (KAM-111 a KAM-117 foram acrescentados na consolidação, e o KAM-128 a KAM-148, e o KAM-149 depois dela; todos pertencem aos epics indicados no §3.1), cada um com critérios de aceitação SMART, Definition of Done, testes requeridos e prompt de handoff para o **Claude Code (CLI)**.
 
 O que **não** está aqui: a Fase 2 (Clusters) e a Fase 3 (Escala). Esses epics (geo e logística, estafetas, analytics e Score, índice federado, AdsEngine, vitrine SEO, API pública, Fluxo B) só se escrevem quando o **Gate do Piloto (KAM-110)** for verde. Está declarado em §6.
 
@@ -56,11 +56,11 @@ O backlog é a interface entre o conjunto técnico (`../docs/tecnica/`) e a exec
 | EPIC-05 Pagamentos e Billing | KAM-052 – KAM-060, KAM-175, KAM-197, KAM-277, KAM-278, KAM-288, KAM-289, KAM-297, KAM-298, KAM-318 | 18 | 0–1 |
 | EPIC-06 Índice e Pesquisa | KAM-061 – KAM-064, KAM-193, KAM-199, KAM-212 | 7 | 1 |
 | EPIC-07 Segurança e Conformidade | KAM-065 – KAM-074, KAM-112, KAM-113, KAM-149, KAM-189, KAM-205, KAM-274, KAM-286, KAM-300 | 18 | 0–1 |
-| EPIC-08 Topologia e Operação | KAM-075 – KAM-085, KAM-187, KAM-188, KAM-242, KAM-249, KAM-257, KAM-259 – KAM-273, KAM-276, KAM-280, KAM-281, KAM-285, KAM-293, KAM-294, KAM-296, KAM-308, KAM-309, KAM-310, KAM-319 | 42 | 0–1 |
+| EPIC-08 Topologia e Operação | KAM-075 – KAM-085, KAM-187, KAM-188, KAM-242, KAM-249, KAM-257, KAM-259 – KAM-273, KAM-276, KAM-280, KAM-281, KAM-285, KAM-293, KAM-294, KAM-296, KAM-308, KAM-309, KAM-310, KAM-319, KAM-321 | 43 | 0–1 |
 | EPIC-09 Onboarding e Governação | KAM-086 – KAM-099, KAM-116, KAM-117, KAM-190 – KAM-192, KAM-195, KAM-196, KAM-198, KAM-200, KAM-201, KAM-203, KAM-206 – KAM-210, KAM-218 – KAM-219, KAM-225, KAM-233, KAM-236, KAM-239, KAM-240, KAM-248, KAM-253, KAM-254, KAM-304 | 41 | 1 |
 | EPIC-10 Spikes, Validação e Gates | KAM-100 – KAM-110 | 11 | 0–1 |
 | EPIC-11 Módulos de Entrada | KAM-118 – KAM-127, KAM-211, KAM-215 – KAM-217, KAM-220 – KAM-224, KAM-226 – KAM-228, KAM-230 – KAM-232, KAM-234, KAM-237, KAM-238, KAM-241, KAM-243 – KAM-246, KAM-251, KAM-252, KAM-255, KAM-256, KAM-303 | 38 | 1 |
-| **TOTAL** | **KAM-001 – KAM-320** | **320** | — |
+| **TOTAL** | **KAM-001 – KAM-321** | **321** | — |
 
 ### 3.2 Fases
 
@@ -348,6 +348,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-309 | Os `CronJob` de `staging` esperam pelas regras de rede do Pod antes de abrir a base | fix | S | P1 | 1 | KAM-280, KAM-294 |
 | KAM-310 | A página da política de privacidade de `staging` versionada, para sobreviver ao reinício da borda | fix | S | P1 | 1 | KAM-272, KAM-273 |
 | KAM-319 | A corrida dos dois `CronJob` de `staging` que nascem no mesmo minuto: medida contentor a contentor, e fechada pela opção que o fundador escolher | fix | S | P1 | 1 | KAM-309 |
+| KAM-321 | Os serviços de `staging` que abrem a base esperam pelas regras de rede do Pod novo, como os passos e os `CronJob` | fix | S | P1 | 1 | KAM-309 |
 
 ### EPIC-09 — Onboarding e Governação
 
@@ -634,3 +635,4 @@ Um defeito encontrado fora do escopo não é corrigido no meio de outro ticket: 
 | 1.139 | Dezembro 2026 | Escrita como 1.138 e renumerada na integração, depois do KAM-318. **KAM-319** acrescentado ao **EPIC-08**, sem implementação, por decisão do fundador de 2026-12-06 sobre o critério 2 do KAM-309: depois do `aplicar` da `3725694a`, 31 voltas seguidas do `prazo-do-dono` acabaram `Completed`, mas uma cadeia `REJECT` à frente do `dns` contou 4 pacotes no minuto em que os dois `CronJob` nascem juntos. O ticket liga cada pacote rejeitado ao Pod e ao contentor que o mandou, propõe ao fundador como fechar a corrida e mede a opção escolhida. Depende do KAM-309, cujo `Bloqueia` o ganha. Toma o 319 porque o 318 ficou com o `ManualProvider` (EPIC-05). **Superfícies:** a linha do §4, o §3.1 (o EPIC-08 com **42** e o TOTAL a `KAM-001 – KAM-319` com **319**), o §1, o `../README.md` e a prosa do EPIC-07. Total: 319 tickets em 11 epics. | Equipa KAMBÁ |
 | 1.140 | Dezembro 2026 | Escrita como 1.139 e renumerada na integração, depois do KAM-319. **KAM-318 implementado**, no PR que segue o da abertura: o `pay` emite pela conta manual, o agente manda as instruções, o cliente declara pela `declarar_pagamento`, o dono confirma pelo valor, e a `0100` e o `loja_staging.py` (`conta-manual`, `dono`). A verificação e os nove achados da revisão adversarial estão no bloco. Sem superfícies de contagem. | Equipa KAMBÁ |
 | 1.141 | Dezembro 2026 | Escrita como 1.140 e renumerada na integração, depois do KAM-318. **KAM-320** acrescentado ao **EPIC-01** e entregue no mesmo PR, pela decisão do fundador de 2026-12-07 sobre a proposta do KAM-316: as cinco suites de `.claude/skills/software-factory/scripts/tests/` (107 ensaios) passam a correr no *gate* 4, pelo alvo `suites-da-fabrica`, em segundo plano ao lado do `coverage-python`. | Equipa KAMBÁ |
+| 1.142 | Dezembro 2026 | **KAM-321** acrescentado ao **EPIC-08** e entregue no mesmo PR, menos a medição no nó, que espera pela fusão. Os serviços de `staging` que abrem a base levam o contentor `espera-pela-base` dos `CronJob`, depois de um reinício do `worker-canal-entrada` no `aplicar` da `5b069737`. Depende do KAM-309, cujo `Bloqueia` o ganha. **Superfícies:** a linha do §4, o §3.1 (o EPIC-08 com **43** e o TOTAL a `KAM-001 – KAM-321` com **321**), o §1, o `../README.md` e a prosa do EPIC-07. Total: 321 tickets em 11 epics. | Equipa KAMBÁ |

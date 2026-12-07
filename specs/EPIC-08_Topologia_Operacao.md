@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.73 |
+| Versão | 1.74 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -82,6 +82,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | KAM-309 | Os `CronJob` de `staging` esperam pelas regras de rede do Pod antes de abrir a base | fix | S | P1 | KAM-280, KAM-294 |
 | KAM-310 | A página da política de privacidade de `staging` versionada, para sobreviver ao reinício da borda | fix | S | P1 | KAM-272, KAM-273 |
 | KAM-319 | A corrida dos dois `CronJob` de `staging` que nascem no mesmo minuto: medida contentor a contentor, e fechada pela opção que o fundador escolher | fix | S | P1 | KAM-309 |
+| KAM-321 | Os serviços de `staging` que abrem a base esperam pelas regras de rede do Pod novo, como os passos e os `CronJob` | fix | S | P1 | KAM-309 |
 
 ---
 
@@ -5253,7 +5254,7 @@ Testes: a reserva contra o PostgreSQL real; o registo local e a falha dele num e
 | Prioridade | P1 |
 | Estimativa | S |
 | Dependências | KAM-280, KAM-294 |
-| Bloqueia | KAM-319 |
+| Bloqueia | KAM-319, KAM-321 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `../tools/k3s_staging/`, `../infra/k3s/staging/jobs.yaml`, `../infra/k3s/staging/manifestos/30-jobs.yaml`, `../services/com/src/orders/varrer_prazo_do_dono.ts`, `../docs/evidencia/KAM-309.md`, o bloco do KAM-280, o bloco do KAM-294 |
 
@@ -5570,6 +5571,116 @@ Testes: a amostragem até 3 minutos partilhados com pacotes, o canário se a op�
 
 ---
 
+## KAM-321 — Os serviços de `staging` que abrem a base esperam pelas regras de rede do Pod novo, como os passos e os `CronJob`
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-08 — Topologia e Operação |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P1 |
+| Estimativa | S |
+| Dependências | KAM-309 |
+| Bloqueia | — |
+| Responsável sugerido | Plataforma/SRE |
+| Documentos de referência | `../tools/k3s_staging/gerar.py`, `../tools/k3s_staging/lint.py`, `../infra/k3s/staging/manifestos/`, `../services/worker-canal/src/entrada.ts`, o bloco do KAM-294, o bloco do KAM-309, o bloco do KAM-319 |
+
+### Contexto
+
+No `aplicar` da `5b069737`, a 2026-12-07, o `worker-canal-entrada` reiniciou uma vez. O primeiro contentor morreu
+cerca de 30 s depois de arrancar, com `excepcao_nao_tratada:Error` e sem ter registado o `midia_ligada`; o segundo
+ficou pronto em 5 s. Os outros serviços arrancaram sem reiniciar.
+
+O que se mediu, e o que não:
+
+- **Onde morreu.** Antes do `midia_ligada`, a entrada só fala com a base: três `Client.connect` sem nova tentativa, o
+  `verificarArranque` e a identidade. O caminho do MED não usa a rede. **CONFIRMADO** pela leitura do
+  `services/worker-canal/src/entrada.ts`.
+- **De que lado.** A classe é `Error`, e não `DatabaseError`: não foi uma recusa do servidor. O Postgres não registou
+  nenhum erro na janela. **CONFIRMADO** pelo registo do Postgres no nó.
+- **O nó estava carregado nesse minuto.** O etcd respondia entre 0,3 e 1 s, houve 31 sondas `exec` a passar do prazo
+  em 50 s e as montagens de volumes também passaram do prazo. **CONFIRMADO** pelo `journalctl` do k3s.
+- **A causa: uma ligação feita antes de as regras de rede do Pod novo chegarem.** É **INDÍCIO**, e não está provada.
+  É a corrida que o KAM-294 mediu nos passos e o KAM-309 nos `CronJob`. O Pod e os registos foram apagados pela
+  reaplicação seguinte, e o *logger* guarda só a classe do erro, nunca a mensagem (`docs/logs.md`). Na reaplicação
+  das 14:02 UTC, com outras imagens, as duas réplicas da entrada arrancaram sem reiniciar: a falha é intermitente.
+
+A defesa já existe, mas só nos passos e nos `CronJob`: o contentor de entrada `espera-pela-base`. Os `Deployment` de
+serviço montam a marca `base-preparada`, que diz que a base está preparada, e não que a rede do Pod já chega a ela.
+
+### Objectivo
+
+Dar a espera aos serviços que montam a marca. Assim, o primeiro `connect` de um serviço passa a acontecer depois de a
+rede do Pod chegar à base, como já acontece nos passos e nos `CronJob`.
+
+### Critérios de Aceitação
+
+- [x] **O gerador dá a espera a quem abre a base.** Cada `Deployment` de serviço na rede `data`, fora dos que guardam
+  estado (`gerar.espera_pela_base`), leva `initContainers: [espera-pela-base]`. É o mesmo contentor dos `CronJob`
+  (`gerar.contentor_de_espera()`). Os outros não o levam. Os manifestos versionados regeneram-se.
+- [x] **O lint prende-o nos dois sentidos.** `a espera pela rede`: a espera existe só onde o
+  `gerar.espera_pela_base` o pede. `sem contentor de entrada a mais`: em qualquer `Deployment`, o único contentor de
+  entrada admitido é a espera, igual à dos *jobs*. Há um canário para cada forma de a perder.
+- [x] **A espera corre na imagem da base**, a única que tem o `python`. O `aplicar.completar` já lha dava nos
+  `CronJob` e passa a dá-la também nos `Deployment`, e um ensaio confere-o serviço a serviço.
+- [ ] **No nó, depois da fusão:** dois `aplicar` seguidos da `main` com esta alteração. Em cada um, os `Deployment`
+  que esperam ficam prontos, com 0 reinícios do contentor do serviço, e a espera de cada Pod sai com 0. Zero
+  reinícios em duas voltas não provam a causa. Mostram que a espera não parte o arranque, e a amostra do reinício
+  continua a ser uma só.
+- [x] **Nada muda em `prod`.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio.
+
+### Detalhes Técnicos
+
+- **Componentes:** `tools/k3s_staging/gerar.py` (`pod`), `tools/k3s_staging/lint.py` (`_comuns` e
+  `_como_no_compose`), os ensaios e os 19 manifestos de serviço gerados.
+- **Custo:** a espera é um contentor de entrada. Acaba antes de o serviço arrancar, e o pedido do Pod passa a ser o
+  maior dos dois, não a soma. O limite dela é de 64 MiB e 0,25 de CPU. A imagem da base já está no nó, porque os
+  passos a usam. Com a base de pé, a espera sai à primeira ligação.
+- **Esquema:** nenhum. **Nomes:** nenhum novo.
+- **Relação com o KAM-319:** os serviços e os `CronJob` partilham o `contentor_de_espera`. Se a opção que o fundador
+  escolher no KAM-319 mudar a espera, a mudança chega aos dois.
+- **Fora do âmbito:** uma nova tentativa no `connect` do arranque do `worker-canal`. Seria código do serviço, valeria
+  também em `prod` e tem outro raio de efeito; fica como proposta, se a medição no nó voltar a ver um reinício.
+
+### Testes Requeridos
+
+- `tools/k3s_staging/tests/test_lint.py`: os canários `a espera pela rede` (em cada serviço, com a espera tirada ou
+  posta) e `sem contentor de entrada a mais` (em cada `Deployment`).
+- `tools/k3s_staging/tests/test_aplicar.py`: quem espera pela marca espera pela rede, com a imagem da base.
+- Os dois `aplicar` no nó, depois da fusão.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado.
+
+### Verificação dos Critérios de Aceitação
+
+Medido a 2026-12-07, sobre a `44cbc992`.
+
+| Critério | Estado | Evidência |
+|---|---|---|
+| 1. O gerador dá a espera a quem abre a base | **satisfeito** | `python -m k3s_staging gerar` reescreveu os 19 manifestos de serviço que esperam pela marca, com 25 linhas cada. `gerar --verificar` dá rc=0 |
+| 2. O lint prende-o nos dois sentidos | **satisfeito** | `python -m k3s_staging check`: `conforme`. Os dois canários estão em `test_lint.py`, com um `subTest` por serviço e por `Deployment` |
+| 3. A espera corre na imagem da base | **satisfeito** | `test_quem_espera_pela_marca_espera_pela_rede_com_a_imagem_da_base`, na suite `tools/k3s_staging/tests`: `Ran 122 tests in 361.198s`, `OK`. A revisão adversarial achou que o ensaio dava a todas as origens a mesma imagem, e que uma espera na imagem do serviço passava verde. A imagem da base passou a ser outra; com o `completar` mutado para pôr a imagem do serviço na espera, o ensaio fica vermelho, com `FAILED (failures=16)`: um `subTest` por cada serviço com imagem própria. O `test_aplicar` inteiro, depois da emenda: `Ran 33 tests`, `OK` |
+| 4. No nó, depois da fusão | **por medir** | Depende da fusão: o `staging` corre a `main` |
+| 5. Nada muda em `prod` | **satisfeito** | O `git diff` do critério sai vazio |
+
+A revisão adversarial deu um achado confirmado, o do critério 3, e quatro mortos: o lint nunca lê um manifesto completado com a imagem; a espera partilha as etiquetas de rede e o resolvedor do Pod; os dois canários procuram cada um o texto exacto da sua regra; e as contagens batem. Fica um plausível de risco baixo: o `ensaio.py` do servidor de ensaio não dá imagem ao contentor de entrada no `--validate=strict`, como já não dava aos `CronJob`. Só um ensaio real o confirma.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-321 da KAMBÁ (os serviços de staging esperam pelas regras de rede do Pod novo).
+Lê specs/EPIC-08_Topologia_Operacao.md (blocos KAM-321, KAM-309 e KAM-294) e tools/k3s_staging/gerar.py (contentor_de_espera).
+Objectivo: o gerador dá aos Deployment que montam a marca base-preparada o mesmo contentor espera-pela-base dos CronJob; o lint prende-o nos dois sentidos; no nó, dois aplicar seguidos sem reinícios.
+Regras: o contentor é o mesmo dos jobs, sem cópia; nada muda em prod; nenhum endereço, domínio, nó nem nome de Pod com sufixo versionado.
+Testes: os canários do lint, o ensaio do aplicar e os dois aplicar no nó depois da fusão.
+```
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | Risco / item | Estado | Decisão | Tratamento no epic |
@@ -5683,3 +5794,4 @@ Testes: a amostragem até 3 minutos partilhados com pacotes, o canário se a op�
 | 1.71 | Dezembro 2026 | **KAM-309:** o critério 2 mediu-se no nó a 2026-12-06, depois do `aplicar` da `3725694a`: 31 voltas seguidas do `prazo-do-dono` e 7 do `encomendas-sem-referencia`, todas `Completed`; mas 4 pacotes rejeitados à frente do `dns` às 20:55:06, no minuto em que os dois `CronJob` nascem juntos. Por decisão do fundador de 2026-12-06, o critério fica **parcial** e por marcar, o ticket não fecha, e a corrida vai a um ticket próprio, credor, que se abre noutro PR. As caixas continuam seis, quatro marcadas. Anexo `../docs/evidencia/KAM-309.md` §7. Escrita como 1.69 e renumerada na integração, depois do KAM-308 e do KAM-267. | Equipa KAMBÁ |
 | 1.72 | Dezembro 2026 | Escrita como 1.69 e renumerada na integração, depois do KAM-308, do KAM-267 e do KAM-309. **KAM-078, segunda volta da preparação**, sem secção de verificação: o ticket continua aberto. O deploy em `staging` pelo `python -m release staging`, o `aplicar` do k3s com reversão automática para a revisão de antes, medido no nó: o deploy da `main` implantado, e uma release deliberadamente inválida revertida em 193 s sem intervenção, com a borda a 200 o tempo todo. Três perguntas novas ao fundador: o gatilho automático contra a regra `chave-estatica-no-ci`, a guarda do *smoke* sem listas de produção, e o ensaio das 1.500 mensagens sem simuladores | Equipa KAMBÁ |
 | 1.73 | Dezembro 2026 | Escrita como 1.72 e renumerada na integração, depois do KAM-078. **KAM-319** acrescentado, sem implementação, por decisão do fundador de 2026-12-06 sobre o critério 2 do KAM-309: a corrida dos dois `CronJob` de `staging` que nascem no mesmo minuto. O ticket mede no nó, contentor a contentor, de onde vêm os pacotes rejeitados à frente do `dns`, propõe ao fundador como a fechar e mede a opção escolhida. Depende do KAM-309, cujo `Bloqueia` o ganha, e passa a ser o credor do critério 2 e da linha 1 da DoD dele. | Equipa KAMBÁ |
+| 1.74 | Dezembro 2026 | **KAM-321** acrescentado e entregue no mesmo PR, menos a medição no nó, que espera pela fusão. O `worker-canal-entrada` reiniciou uma vez no `aplicar` da `5b069737`, com `excepcao_nao_tratada:Error` antes do `midia_ligada`. A causa provável, um `connect` à base antes de as regras de rede do Pod novo chegarem, é INDÍCIO. Os `Deployment` de serviço que montam a marca `base-preparada` passam a levar o contentor `espera-pela-base` dos `CronJob` (KAM-309), e o lint prende-o nos dois sentidos. O `Bloqueia` do **KAM-309** ganha o 321. | Equipa KAMBÁ |

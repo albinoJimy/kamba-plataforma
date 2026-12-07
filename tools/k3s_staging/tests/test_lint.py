@@ -93,6 +93,9 @@ class TestPropriedades(unittest.TestCase):
             "chave do contentor por conferir: lifecycle": lambda c, p: c.update(lifecycle={}),
             "volume x de tipo ['hostPath']": lambda c, p: p["volumes"].append({"name": "x", "hostPath": {}}),
             "a credencial do cluster nao esta como devia": lambda c, p: p.pop("automountServiceAccountToken"),
+            "falta sem contentor de entrada a mais": lambda c, p: p.update(
+                initContainers=[*p.get("initContainers", []), {"name": "outra"}]
+            ),
         }
         for nome in lint.implantacoes(OBJECTOS):
             for achado, mudar in mutacoes.items():
@@ -122,6 +125,8 @@ class TestPropriedades(unittest.TestCase):
                 if any(v["name"] == gerar.GATILHO for v in m["spec"]["volumes"])
                 else [*m["spec"]["volumes"], {"name": gerar.GATILHO, "configMap": {"name": gerar.MARCA}}]
             ),
+            "a espera pela rede": lambda i, m, c: m["spec"].pop("initContainers")
+            if "initContainers" in m["spec"] else m["spec"].update(initContainers=[gerar.contentor_de_espera()]),
             "os ficheiros": lambda i, m, c: (
                 m["spec"]["volumes"].append({"name": "x", "configMap": {"name": "x"}}),
                 c["volumeMounts"].append({"name": "x", "mountPath": "/x"}),

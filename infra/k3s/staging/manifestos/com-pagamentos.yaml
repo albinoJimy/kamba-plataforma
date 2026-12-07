@@ -140,3 +140,28 @@ items:
                 name: "base-preparada"
                 optional: false
               name: "base"
+          initContainers:
+            - name: "espera-pela-base"
+              imagePullPolicy: "IfNotPresent"
+              command:
+                - "python"
+                - "-c"
+                - "import socket, sys, time\nfor _ in range(120):\n    try:\n        socket.create_connection((\"postgres\", 5432), 2).close()\n        sys.exit(0)\n    except OSError:\n        time.sleep(1)\nsys.exit(\"a base nao respondeu em 120 s\")\n"
+              resources:
+                limits:
+                  cpu: "250m"
+                  memory: "64Mi"
+                requests:
+                  cpu: "25m"
+                  memory: "32Mi"
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - "ALL"
+                readOnlyRootFilesystem: true
+                runAsGroup: 65534
+                runAsNonRoot: true
+                runAsUser: 65534
+                seccompProfile:
+                  type: "RuntimeDefault"
