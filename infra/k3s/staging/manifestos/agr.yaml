@@ -80,7 +80,7 @@ items:
                 - name: "KAMBA_VALIDACAO_DESTINO_LLM"
                   value: "anthropic"
                 - name: "NO_PROXY"
-                  value: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,com,chatwoot,onboarding-web,worker-canal,prometheus,proxy-tls,langfuse,.internal"
+                  value: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,prometheus,proxy-tls,langfuse,.internal"
                 - name: "PORT"
                   value: "8000"
               readinessProbe:

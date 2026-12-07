@@ -50,10 +50,12 @@ import { BASE_DESCARTAVEL, aceitarVigentes, activarTenant, criarCanal, criarTena
 import type { ConjuntoSql } from "../src/revisao/index.ts";
 import { SQL_DEFINIR_NIVEL, SQL_TENANTS_A_DESCER } from "../src/confianca/index.ts";
 import { RepositorioDeTrustSql } from "../src/trust/index.ts";
-// Pelo nome do pacote, e não por `../src`: é a instância que o `processo.ts` usa
-// (pelo `@kamba/core-ts/confianca`), e a do `../src` seria outra, sempre a zero.
-import { METRICAS_DA_GUARDA, comTenant } from "@kamba/core-ts/tenant_guard";
+// Por `../src`, e não pelo nome do pacote (KAM-312): a prova por mutação copia o
+// `dist` e recusa um teste do `core-ts` que o importe por especificador. É a
+// instância do `comTenant` desta importação — o caso que a chama à mão conta nela.
+import { METRICAS_DA_GUARDA, comTenant } from "../src/tenant_guard/index.ts";
 import {
+  criarApp,
   depoisDoTrust,
   efeitosDoLote,
   montarProcesso,
@@ -513,6 +515,19 @@ describe("adversarial (f) do KAM-096, os dois lados: a recusa da base e o alerta
     });
   }
 
+  /**
+   * As recusas que o processo conta, lidas do `/metrics` dele — o que a regra
+   * `confianca_tecto_escrita_recusada` lê. O recálculo do processo corre pelo
+   * `@kamba/core-ts/confianca`, e a guarda dele é outra instância que não a do
+   * `../src`: lida de lá, ficava sempre a zero.
+   */
+  async function recusasDoProcesso(): Promise<number> {
+    const texto = await (await criarApp().request("/metrics")).text();
+    const linha = /^tenant_guard_tecto_recusado_total (\d+)$/m.exec(texto);
+    assert.ok(linha, "o /metrics do processo não expõe tenant_guard_tecto_recusado_total");
+    return Number(linha[1]);
+  }
+
   // O papel errado no escritor é um estado que o `arrancar` recusa (verifica os
   // papéis); aqui monta-se à mão para medir o caminho aninhado do recálculo. A
   // base recusa-o logo na leitura da linha (`SQL_NIVEL_DO_TENANT` lê o `motivo`,
@@ -520,7 +535,7 @@ describe("adversarial (f) do KAM-096, os dois lados: a recusa da base e o alerta
   // o caso seguinte.
   it("o recalculo com o kamba_app no lugar do lote e recusado na leitura do motivo, e a recusa conta uma vez", async () => {
     const tenant = await tenantComK1("tecto-recusado");
-    const antes = METRICAS_DA_GUARDA.recusas();
+    const antes = await recusasDoProcesso();
     await assert.rejects(
       processoComAAplicacaoNoLote().recalculo.recalcular(tenant, "entrega"),
       (e: { code?: string; message?: string }) => e.code === "42501" && /\btrust_level\b/.test(e.message ?? ""),
@@ -528,8 +543,7 @@ describe("adversarial (f) do KAM-096, os dois lados: a recusa da base e o alerta
     assert.equal(await nivel(tenant), null, "a base deixou o kamba_app escrever o tecto");
     assert.equal(await linhasDoTecto(tenant), 0);
     // Uma, e não duas: o erro atravessa o `comTenant` e o `comBatch` do recálculo.
-    assert.equal(METRICAS_DA_GUARDA.recusas(), antes + 1);
-    assert.match(METRICAS_DA_GUARDA.exposicao(), new RegExp(`^tenant_guard_tecto_recusado_total ${antes + 1}$`, "m"));
+    assert.equal(await recusasDoProcesso(), antes + 1);
   });
 
   it("o kamba_app a escrever o tecto do proprio tenant, com o contexto dele, leva 42501 e cada tentativa conta", async () => {
@@ -567,10 +581,10 @@ describe("adversarial (f) do KAM-096, os dois lados: a recusa da base e o alerta
 
   it("o controlo: o mesmo recalculo como kamba_batch escreve o tecto e nao conta", async () => {
     const tenant = await tenantComK1("tecto-controlo");
-    const antes = METRICAS_DA_GUARDA.recusas();
+    const antes = await recusasDoProcesso();
     await processo().recalculo.recalcular(tenant, "entrega");
     assert.deepEqual(await nivel(tenant), { nivel: 0, motivo: "k1_completo" });
     assert.equal(await linhasDoTecto(tenant), 1);
-    assert.equal(METRICAS_DA_GUARDA.recusas(), antes);
+    assert.equal(await recusasDoProcesso(), antes);
   });
 });

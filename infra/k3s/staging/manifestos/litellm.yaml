@@ -77,7 +77,7 @@ items:
                 - name: "LITELLM_LOCAL_MODEL_COST_MAP"
                   value: "True"
                 - name: "NO_PROXY"
-                  value: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,com,chatwoot,onboarding-web,worker-canal,prometheus,proxy-tls,langfuse,.internal"
+                  value: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,prometheus,proxy-tls,langfuse,.internal"
               readinessProbe:
                 exec:
                   command:
