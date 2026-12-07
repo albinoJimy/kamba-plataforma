@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Pagamentos e Billing |
-| Versão | 1.32 |
+| Versão | 1.33 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` |
@@ -3749,3 +3749,4 @@ Testes: a loja só com conta suspensa contra o PostgreSQL, vermelho sobre a port
 | 1.30 | Dezembro 2026 | **KAM-297 entregue em parte.** O bloco ganha «O desenho» (o comando do pagamento simulado no `services/pay`, corrido no Pod pelo guião do KAM-281, e o cancelamento da referência ao `order.cancelled` e ao `order.expired`), as «Opções para o fundador» sobre o *callback* por referência, a «Decisão do fundador» de 2026-12-04 (A: só o *webhook* estático, com o ensaio de fecho do `custom_fields`) e a «Verificação dos Critérios de Aceitação»: cinco critérios e duas linhas de DoD satisfeitos; os que dependem da *sandbox* real ficam por marcar, com credor, e o ramo HTTP do *callback* espera que o URL do *webhook* seja configurado na conta da *sandbox* (o fundador fá-lo na conta, sem o suporte). | Equipa KAMBÁ |
 | 1.31 | Dezembro 2026 | **KAM-298 entregue.** Escrita como 1.30 e renumerada na integração, depois do KAM-297. O bloco ganha as «Opções para o fundador», as «Decisões do fundador» de 2026-12-04 (a forma (a), alargar a porta ao `suspenso`, e o `revogado` de fora), o limite do `revogado` com os credores, «O que se fez», os seis «Achados da revisão adversarial», «Os limites que ficam» e a «Verificação dos Critérios de Aceitação», com as dez caixas marcadas. Revisão `0098`. | Equipa KAMBÁ |
 | 1.32 | Dezembro 2026 | **KAM-318** acrescentado, sem implementação (que segue noutro PR com o mesmo número), por decisão do fundador de 2026-12-07: o `ManualProvider` nos serviços, para a demo de `staging` sem a *sandbox* da ProxyPay. O bloco vive em [`tickets/KAM-318.md`](tickets/KAM-318.md), com as cinco decisões do fundador. | Equipa KAMBÁ |
+| 1.33 | Dezembro 2026 | **KAM-318 implementado.** A verificação dos critérios e os nove achados da revisão adversarial vivem em [`tickets/KAM-318.md`](tickets/KAM-318.md). | Equipa KAMBÁ |

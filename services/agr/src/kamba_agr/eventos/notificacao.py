@@ -142,6 +142,9 @@ class Notificacao:
     #: proposta). **So no texto livre**: o *template* da janela fechada nao os
     #: leva, e quem envia o *template* deixa-os cair.
     botoes: tuple[str, ...] = ()
+    #: KAM-318: o texto nao tem *template* que o substitua (as instrucoes da
+    #: cobranca manual). Com a janela fechada nao sai: e o `sem_template`.
+    so_na_janela: bool = False
 
     def __post_init__(self) -> None:
         if not self.template:

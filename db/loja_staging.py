@@ -2,6 +2,8 @@
 
     python db/loja_staging.py --kubeconfig F --contexto C --env-file E semear [--sem-activar]
     python db/loja_staging.py ... conta-proxypay
+    python db/loja_staging.py ... conta-manual
+    python db/loja_staging.py ... dono [--contacto CONTACT_ID]
     python db/loja_staging.py ... verificar
     python db/loja_staging.py ... contar
     python db/loja_staging.py ... limpar --destruir-volumes
@@ -36,6 +38,11 @@ linhas da loja, por tabela. `limpar`: destroi os volumes da base, da fila e do a
 T&S). O *token* do *webhook* gera-o o `segredos` no Secret do no (`gerados` da
 configuracao do k3s), e o passo le-o de la; a chave da *sandbox* e de terceiros, e entra
 pelo mesmo `segredos`. Nenhum dos dois passa por esta maquina nem se imprime.
+`conta-manual` (KAM-318): a conta do `ManualProvider`, tambem antes da activacao, com as
+instrucoes ao cliente de `KAMBA_LOJA_MANUAL_INSTRUCOES` nos valores (nunca versionadas).
+`dono` (KAM-318, decisao 5 do fundador): lista quem escreveu a loja por WhatsApp nos ultimos
+15 min (o `contact_id`, a hora e o texto, sem telefone) e promove a dono e a confirmador o
+`--contacto` escolhido, ou o unico.
 
 **As atestacoes** (ADR-L013 (a), opcao B, decisao do fundador de 2026-12-01) levam o
 actor `sistema:loja-staging` e a evidencia `loja-staging:adr-l013-a`. A unica com
@@ -108,6 +115,13 @@ DESAFIO_OTP = "00000000-0000-4000-8000-000000276009"
 OUTRO_TENANT = "00000000-0000-4000-8000-0000002760ff"
 #: KAM-278: a conta da loja no ProxyPay.
 CONTA_PROXYPAY = "00000000-0000-4000-8000-000000278001"
+#: KAM-318: a conta manual. As instrucoes (o IBAN do dono) vem dos valores, nunca daqui.
+CONTA_MANUAL = "00000000-0000-4000-8000-000000318001"
+VARIAVEL_DAS_INSTRUCOES = "KAMBA_LOJA_MANUAL_INSTRUCOES"
+#: O passo `dono` procura quem escreveu a loja neste intervalo, e mostra este tanto do texto.
+JANELA_DO_DONO_MIN = 15
+TEXTO_DO_RECENTE = 80
+VARIAVEL_DO_CONTACTO = "KAMBA_LOJA_CONTACTO_DO_DONO"
 
 #: A instancia fixa da credencial: o compose so passa nomes que la estao, e o
 #: nome da variavel deriva da referencia (`env.ts`).
@@ -409,6 +423,98 @@ def criar_conta_proxypay(como: Como, entidade: str | None, token: str) -> dict:
     return {"conta_id": CONTA_PROXYPAY, "estado": "teste_sandbox_ok", "criada": True, "token_rodado": False}
 
 
+def criar_conta_manual(como: Como, instrucoes: str) -> dict:
+    """KAM-318: a conta manual da loja (o `ManualProvider`), para a demo sem ProxyPay.
+
+    Antes da activacao, pela razao da `criar_conta_proxypay` (o sinal da `0067`). As
+    instrucoes (para onde o cliente transfere) chegam pelos valores e nunca do
+    repositorio. Uma conta que ja existe **nao** muda de instrucoes: depois da activacao
+    seria uma mudanca de conta, e um sinal de T&S; a saida diz so se sao as mesmas.
+    """
+    instrucoes = instrucoes.strip()
+    if not instrucoes:
+        raise Recusa(f"{VARIAVEL_DAS_INSTRUCOES} esta vazia: o cliente nao saberia para onde pagar")
+    with como("batch") as c:
+        c.execute("SELECT estado, manual_instrucoes = %s FROM platform.payment_accounts WHERE id = %s",
+                  (instrucoes, CONTA_MANUAL))
+        existente = c.fetchone()
+        if existente is not None:
+            return {"conta_id": CONTA_MANUAL, "estado": existente[0], "criada": False,
+                    "instrucoes_iguais": bool(existente[1])}
+        c.execute("SELECT fase FROM platform.onboarding_case WHERE id = %s", (CASO,))
+        fase = c.fetchone()
+        if fase is None or fase[0] != FASE_ANTES_DE_ACTIVAR:
+            raise Recusa(
+                "a conta nasce antes da activacao (ADR-L013 (q), opcao A): corra `semear --sem-activar`, "
+                "depois este comando, e so entao `semear`"
+            )
+        # O `webhook_token` e obrigatorio e a manual nao tem webhook: um valor que ninguem conhece.
+        c.execute(
+            "INSERT INTO platform.payment_accounts (id, beneficiary_kind, tenant_id, provider, webhook_token, "
+            " liquidacao_destino, estado, manual_instrucoes) "
+            "VALUES (%s, 'pme', %s, 'manual', gen_random_uuid()::text, 'conta_pme_fora_plataforma', 'ativo', %s)",
+            (CONTA_MANUAL, TENANT, instrucoes),
+        )
+    return {"conta_id": CONTA_MANUAL, "estado": "ativo", "criada": True, "instrucoes_iguais": True}
+
+
+def contactos_recentes(como: Como) -> list[dict]:
+    """KAM-318: quem escreveu a loja por WhatsApp nos ultimos minutos, o mais recente primeiro.
+
+    So o `contact_id`, a hora e o texto da ultima mensagem (decisao 5 do fundador,
+    «hora da mensagem»): nenhum digito do telefone, e nada se decifra.
+    """
+    with como("app") as c:
+        c.execute(
+            "SELECT DISTINCT ON (m.contact_id) m.contact_id::text, m.criado_at, m.texto "
+            "  FROM platform.agent_messages m "
+            " WHERE m.tenant_id = %s AND m.canal = 'whatsapp' "
+            "   AND m.criado_at > now() - make_interval(mins => %s) "
+            " ORDER BY m.contact_id, m.criado_at DESC",
+            (TENANT, JANELA_DO_DONO_MIN),
+        )
+        linhas = sorted(c.fetchall(), key=lambda x: x[1], reverse=True)
+    # Nenhum algarismo do texto sai (achado 8 da revisao): um cliente pode ter escrito o telefone.
+    return [{"contact_id": i, "hora": h.isoformat(), "texto": re.sub(r"[0-9]", "#", t[:TEXTO_DO_RECENTE])}
+            for i, h, t in linhas]
+
+
+def promover_dono(como: Como, contacto: str | None) -> dict:
+    """KAM-318: o contacto que escreveu passa a dono e a confirmador dos pagamentos manuais.
+
+    Escolhe-se da lista de `contactos_recentes`: o `contacto` dado, ou o unico. Sem
+    escolha possivel devolve a lista e nao promove. Pela `definir_dono` com origem
+    `provisionamento` (sem o bloqueio de 24 h da troca), como `kamba_identity`; uma loja
+    que ja tem outro dono recusa, que trocar e a troca de telefone com OTP.
+    """
+    recentes = contactos_recentes(como)
+    if contacto is None:
+        if not recentes:
+            raise Recusa(f"ninguem escreveu a loja nos ultimos {JANELA_DO_DONO_MIN} min: mande uma mensagem "
+                         "do telefone do dono e corra outra vez")
+        if len(recentes) > 1:
+            return {"promovido": None, "recentes": recentes,
+                    "seguinte": "escolha um com `dono --contacto <contact_id>`"}
+        contacto = recentes[0]["contact_id"]
+    elif contacto not in {r["contact_id"] for r in recentes}:
+        raise Recusa(f"o contacto nao escreveu a loja nos ultimos {JANELA_DO_DONO_MIN} min")
+    with como("identity") as c:
+        c.execute("SELECT contact_id::text FROM platform.contacts WHERE tenant_id = %s AND papel = 'dono'",
+                  (TENANT,))
+        anterior = c.fetchone()
+        if anterior is not None and anterior[0] != contacto:
+            raise Recusa("a loja ja tem outro dono: trocar e a troca de telefone com OTP")
+        c.execute("SELECT platform.definir_dono(%s, 'provisionamento', true)", (contacto,))
+        c.fetchone()
+    with como("batch") as c:
+        c.execute(
+            "INSERT INTO platform.payment_confirmers (tenant_id, contact_id, papel) VALUES (%s, %s, 'dono') "
+            "ON CONFLICT (tenant_id, contact_id) DO NOTHING",
+            (TENANT, contacto),
+        )
+    return {"promovido": contacto, "recentes": recentes}
+
+
 def conferir_base(como: Como, numero: str, conta_meta: str) -> None:
     """O que um `ON CONFLICT` deixaria passar calado. Os nomes, nunca os valores."""
     with como("batch") as c:
@@ -609,7 +715,8 @@ def ligacoes() -> Iterator[Como]:
             conexao.close()
 
 
-PASSOS_DENTRO = ("semear", "semear-sem-activar", "indice", "contar", "pagaveis", "conta-proxypay")
+PASSOS_DENTRO = ("semear", "semear-sem-activar", "indice", "contar", "pagaveis", "conta-proxypay",
+                 "conta-manual", "dono")
 
 
 def dentro(passo: str, espera: float, kid: str, ambiente: Mapping[str, str] = os.environ) -> dict:
@@ -645,6 +752,10 @@ def dentro(passo: str, espera: float, kid: str, ambiente: Mapping[str, str] = os
             elif passo == "conta-proxypay":
                 return criar_conta_proxypay(
                     como, ambiente.get(VARIAVEL_DA_ENTIDADE) or None, ambiente.get(VARIAVEL_DO_WEBHOOK, ""))
+            elif passo == "conta-manual":
+                return criar_conta_manual(como, ambiente.get(VARIAVEL_DAS_INSTRUCOES, ""))
+            elif passo == "dono":
+                return promover_dono(como, ambiente.get(VARIAVEL_DO_CONTACTO) or None)
             return contar(como)
     except pg8000.dbapi.Error as erro:
         # O texto de um erro da base leva a linha recusada: so o codigo e a restricao.
@@ -841,6 +952,9 @@ class Loja:
             do_no.append(VARIAVEL_DO_WEBHOOK)
             if self.valores.get(VARIAVEL_DA_ENTIDADE):
                 daqui.append(VARIAVEL_DA_ENTIDADE)
+        if args[1] == "conta-manual":
+            # KAM-318: as instrucoes ao cliente nao sao segredo do no, e nao se versionam.
+            daqui.append(VARIAVEL_DAS_INSTRUCOES)
         sem_origem = [n for n in do_no if n not in self.do_no]
         if sem_origem:
             raise Recusa("o Secret do no nao tem: " + ", ".join(sem_origem))
@@ -902,6 +1016,16 @@ class Loja:
                         f"({VARIAVEL_DA_CHAVE_PROXYPAY}, de terceiros); com ela, a suite de conformidade e o "
                         "KAMBA_PAY_CONFORMIDADE da configuracao do k3s; depois, o aplicar do KAM-272",
         }
+
+    def conta_manual(self) -> dict:
+        """KAM-318: a conta manual, com as instrucoes dos valores. A saida nao as repete."""
+        feito = self.na_base("--dentro", "conta-manual")
+        return {k: feito.get(k) for k in ("conta_id", "estado", "criada", "instrucoes_iguais")} | {
+            "seguinte": "`semear` (activa); depois, `dono` com o telefone do dono a escrever a loja"}
+
+    def dono(self, contacto: str | None) -> dict:
+        """KAM-318: promove a dono quem escreveu a loja (decisao 5 do fundador)."""
+        return self.na_base("--dentro", "dono", extra={VARIAVEL_DO_CONTACTO: contacto} if contacto else None)
 
     def verificar(self) -> dict:
         r = self._json(self.pilha.exigir([
@@ -1013,6 +1137,10 @@ def correr(opcoes: argparse.Namespace, cluster_de=None) -> dict:
         return loja.semear(opcoes.espera, activar=not opcoes.sem_activar)
     if opcoes.comando == "conta-proxypay":
         return loja.conta_proxypay()
+    if opcoes.comando == "conta-manual":
+        return loja.conta_manual()
+    if opcoes.comando == "dono":
+        return loja.dono(opcoes.contacto)
     if opcoes.comando == "verificar":
         return loja.verificar()
     if opcoes.comando == "contar":
@@ -1038,6 +1166,9 @@ def analisador() -> argparse.ArgumentParser:
     # KAM-296: so para dizer por onde o token entra agora; as opcoes antigas aceitam-se e nao se leem (`main`).
     sub.add_parser("credencial", help="saiu: o token do canal entra pelo `segredos` no no (KAM-296)")
     sub.add_parser("conta-proxypay", help="a conta da loja no ProxyPay, antes da activacao (KAM-278)")
+    sub.add_parser("conta-manual", help="a conta manual da loja, antes da activacao (KAM-318)")
+    dono = sub.add_parser("dono", help="promove a dono quem escreveu a loja nos ultimos 15 min (KAM-318)")
+    dono.add_argument("--contacto", help="o contact_id escolhido da lista, quando ha mais do que um")
     sub.add_parser("verificar", help="o consumidor abre a credencial")
     sub.add_parser("contar", help="as linhas da loja")
     limpa = sub.add_parser("limpar", help="destroi os volumes da base, da fila e do armazenamento")

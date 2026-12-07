@@ -54,7 +54,11 @@ from ..vendedor.arestas import Aresta
 #: social antes das palavras do catalogo) e os verbos e as redes do social. E
 #: *patch*: nenhum no, aresta ou campo do estado muda, e a baseline do golden do
 #: dono regista-se nesta versao, verde.
-VERSAO_DO_GRAFO: Final = "1.0.1"
+#: **1.0.2:** o KAM-318 muda o `classify` e o `confirm` — um valor com uma
+#: confirmacao de pagamento manual pendente vai a `manual_confirmar` — por uma
+#: aresta nova do `classify` ao `confirm`, que ja existia como par. *Patch*,
+#: pela regra do 1.0.1: nenhum no nem campo do estado entra ou sai.
+VERSAO_DO_GRAFO: Final = "1.0.2"
 
 #: As transicoes do esqueleto do §7.3, reutilizadas sem mudar a forma.
 FONTE_DO_ESQUELETO: Final = "02 §7.3 (esqueleto reutilizado)"
@@ -71,6 +75,10 @@ FONTE_DO_ORCAMENTO: Final = "KAM-220"
 #: As arestas da conversa do catalogo (KAM-119): a 11 passa do `compose` ao
 #: `confirm`, e a 37 e nova.
 FONTE_DO_CATALOGO: Final = "KAM-119"
+
+#: A confirmacao do pagamento manual pelo valor (KAM-318). **Uma aresta, e
+#: nenhum no**: corre no `confirm`, como a resposta a um orcamento.
+FONTE_DO_PAGAMENTO: Final = "KAM-318"
 
 #: A aresta da conversa social (KAM-121): perfil, ideias e legendas, como a
 #: do catalogo. **Uma aresta, e nenhum no**: a conversa corre no `confirm`.
@@ -140,6 +148,11 @@ NOS_REUTILIZADOS: Final = (
 #:              frases do botao;
 #: `social`     o modulo social (KAM-121): perfil de marca, ideias da semana e
 #:              legendas. Vai ao `confirm`, como o `catalogo`;
+#: `confirmar_pagamento`
+#:              o dono escreve o valor que viu no banco, com uma accao
+#:              `confirmar_pagamento` pendente (KAM-318, decisao 3 do fundador).
+#:              Vai ao `confirm`, que chama a `manual_confirmar`. **So pela
+#:              forma do texto e pela base**, nunca pelo modelo;
 #: `outro`      tudo o resto, ao `safe_reply`.
 INTENCOES: Final = (
     "modulos",
@@ -150,6 +163,7 @@ INTENCOES: Final = (
     "responder_orcamento",
     "catalogo",
     "social",
+    "confirmar_pagamento",
     "outro",
 )
 
@@ -188,6 +202,14 @@ ARESTAS: Final = (
         "social",
         "botao, SOC, palavras das redes ou resposta ao perfil de marca",
         fonte=FONTE_DO_SOCIAL,
+    ),
+    Aresta(
+        39,
+        "classify",
+        "confirm",
+        "pagamento",
+        "so um valor, ou pedido e valor, com uma confirmacao de pagamento pendente",
+        fonte=FONTE_DO_PAGAMENTO,
     ),
     Aresta(34, "confirm", "send", None, "sempre (texto estatico)", fonte=FONTE_DO_BOTAO),
     Aresta(15, "tools_info", "compose", None, "sempre", fonte=FONTE_DO_ESQUELETO),

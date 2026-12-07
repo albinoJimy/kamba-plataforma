@@ -36,6 +36,7 @@ que entra aqui e o **nome**».
 | `approve_content` | Dono | **`write`** | ligada com executor (KAM-122), botao `confirm:{action_id}` | — |
 | `reject_content` | Dono | **`write`** | ligada com executor (KAM-122) | — |
 | `deliver_content` | Dono | **`write`** | ligada com executor (KAM-122) | — |
+| `declarar_pagamento` | Vendedor | **`write`** | ligada com executor (KAM-318) | — |
 
 ## As quatro do dono entram declaradas, e e o que o KAM-118 pode fazer
 
@@ -85,6 +86,7 @@ from typing import Final
 from . import catalogo_tools
 from . import get_store_info
 from . import orcamento_tools
+from . import pagamento_manual
 from . import social_tools
 from . import vendedor
 from .especificacoes import Catalogo, EspecificacaoDeTool, Executor
@@ -313,6 +315,43 @@ def _do_social(ligaveis: Mapping[str, Executor]) -> tuple[EspecificacaoDeTool, .
     )
 
 
+#: O credor da `declarar_pagamento`: o ticket que a liga (KAM-318).
+CREDOR_DO_PAGAMENTO_MANUAL: Final = "KAM-318"
+
+#: A razao da dispensa do passo 4 da `declarar_pagamento` (decisao 4 do fundador
+#: de 2026-12-07, KAM-318). Fica na especificacao pela razao da do `submit_quote`.
+RAZAO_DA_DISPENSA_DA_DECLARACAO: Final = (
+    "so regista a declaracao do cliente (manual_declarar, que nunca confirma) e abre "
+    "a accao confirmar_pagamento do dono; quem paga e a manual_confirmar com o valor "
+    "que o dono escreve"
+)
+
+#: A do Vendedor que declara o pagamento manual (KAM-318), `declarada`. **Sem
+#: modulo proprio**: fecha-a o entitlement da vertical do turno, como as do
+#: Vendedor.
+_A_DO_PAGAMENTO_MANUAL: Final = EspecificacaoDeTool(
+    nome="declarar_pagamento",
+    klass="write",
+    backend="plataforma",
+    credor=CREDOR_DO_PAGAMENTO_MANUAL,
+)
+
+
+def _do_pagamento_manual(ligaveis: Mapping[str, Executor]) -> EspecificacaoDeTool:
+    """A `declarar_pagamento`: **ligada** com o executor, declarada sem ele (KAM-318)."""
+    executor = ligaveis.get("declarar_pagamento")
+    if executor is None:
+        return _A_DO_PAGAMENTO_MANUAL
+    return EspecificacaoDeTool(
+        nome="declarar_pagamento",
+        klass="write",
+        backend="plataforma",
+        modelo=pagamento_manual.ArgumentosDeDeclararPagamento,
+        executor=executor,
+        confirmacao_dispensada=RAZAO_DA_DISPENSA_DA_DECLARACAO,
+    )
+
+
 #: As onze do §6.2, pela ordem em que esse documento as escreve, e as quatro do
 #: §21.3 no fim, e as duas do orcamento (KAM-123) depois delas, e as quatro do
 #: social (KAM-121) no fim de tudo. **As cinco do
@@ -336,6 +375,7 @@ ESPECIFICACOES_DO_PILOTO: Final = (
     *_AS_QUATRO_DO_DONO,
     *_AS_DUAS_DO_ORCAMENTO,
     *_AS_DO_SOCIAL,
+    _A_DO_PAGAMENTO_MANUAL,
 )
 
 #: A razao da dispensa do passo 4 do `submit_quote` (decisao do fundador de
@@ -491,6 +531,7 @@ def especificacoes_do_piloto(
         *_do_catalogo(ligaveis),
         *_do_orcamento(ligaveis),
         *_do_social(ligaveis),
+        _do_pagamento_manual(ligaveis),
     )
 
 

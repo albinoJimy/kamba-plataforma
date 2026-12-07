@@ -66,9 +66,13 @@ def cobranca(**mudancas) -> enc.Cobranca:
         "valor_minor": 2_450_000,
         "currency": "AOA",
         "valida_ate": "2026-12-03T13:30:00.000Z",
+        "provider": "proxypay",
     }
     valores.update(mudancas)
     return enc.Cobranca(**valores)
+
+
+NUMERO_PUBLICO = "K7Q2M9XA"
 
 
 def leitura(estado: str = "aguarda_pagamento", com_cobranca: bool = True, **mudancas) -> enc.LeituraDaEncomenda:
@@ -78,6 +82,7 @@ def leitura(estado: str = "aguarda_pagamento", com_cobranca: bool = True, **muda
         contact_id=CONTACTO,
         cobranca=cobranca(**mudancas) if com_cobranca else None,
         lido_em=LIDO_EM,
+        numero_publico=NUMERO_PUBLICO,
     )
 
 
@@ -495,6 +500,7 @@ class ClienteDoComFalso:
 
 RESPOSTA = {
     "orderId": ORDEM,
+    "numeroPublico": NUMERO_PUBLICO,
     "estado": "aguarda_pagamento",
     "contactId": CONTACTO,
     "cobranca": {
@@ -504,6 +510,9 @@ RESPOSTA = {
         "valorMinor": "2450000",
         "currency": "AOA",
         "validaAte": "2026-12-03T13:30:00.000Z",
+        "provider": "proxypay",
+        "tentativa": 1,
+        "instrucoes": None,
     },
     "lidoEm": LIDO_EM,
 }
@@ -612,6 +621,20 @@ class TestEncomendaPeloCom(unittest.TestCase):
         lida = enc.EncomendaPeloCom(ClienteDoComFalso(nula)).ler(tenant_id=TENANT, order_id=ORDEM, event_id=EVENTO)
         self.assertIsNone(lida.cobranca.entidade)
 
+    def test_a_cobranca_manual_le_se_sem_referencia_e_as_outras_continuam_a_exigi_la(self) -> None:
+        """KAM-318: so o `provider = 'manual'` dispensa a referencia."""
+        manual = {**RESPOSTA, "cobranca": {**RESPOSTA["cobranca"], **MANUAL_DO_COM}}
+        lida = enc.EncomendaPeloCom(ClienteDoComFalso(manual)).ler(tenant_id=TENANT, order_id=ORDEM, event_id=EVENTO)
+        self.assertEqual(lida, leitura_manual(tentativa=2))
+        self.assertTrue(lida.cobranca.manual)
+        sem_referencia = {**RESPOSTA, "cobranca": {**RESPOSTA["cobranca"], "referencia": None}}
+        with self.assertRaises(enc.EncomendaPorLer):
+            enc.EncomendaPeloCom(ClienteDoComFalso(sem_referencia)).ler(tenant_id=TENANT, order_id=ORDEM, event_id=EVENTO)
+        for tentativa in (0, True, "1"):
+            with self.subTest(tentativa=tentativa), self.assertRaises(enc.EncomendaPorLer):
+                mau = {**RESPOSTA, "cobranca": {**RESPOSTA["cobranca"], **MANUAL_DO_COM, "tentativa": tentativa}}
+                enc.EncomendaPeloCom(ClienteDoComFalso(mau)).ler(tenant_id=TENANT, order_id=ORDEM, event_id=EVENTO)
+
     def test_o_erro_do_com_e_a_rede_sobem_como_contacto_por_resolver(self) -> None:
         for erro, motivo in ((ErroDeBackend("NOT_FOUND"), "com_NOT_FOUND"), (OSError("rede"), "com_indisponivel")):
             with self.subTest(motivo=motivo):
@@ -624,6 +647,174 @@ class TestEncomendaPeloCom(unittest.TestCase):
         self.assertEqual(porta.contacto_de("order", ORDEM, tenant_id=TENANT), CONTACTO)
         with self.assertRaises(handlers.ContactoPorResolver):
             porta.contacto_de("booking", ORDEM, tenant_id=TENANT)
+
+
+# ===========================================================================
+# KAM-318: a cobranca manual manda as instrucoes da conta e o aviso do M-9
+# ===========================================================================
+
+INSTRUCOES = "Transfira para a conta 999 da loja e responda «paguei»."
+
+#: A cobranca manual como o COM a escreve (KAM-318): sem referencia.
+MANUAL_DO_COM = {
+    "entidade": None,
+    "referencia": None,
+    "provider": "manual",
+    "tentativa": 2,
+    "instrucoes": INSTRUCOES,
+}
+
+
+def leitura_manual(**mudancas) -> enc.LeituraDaEncomenda:
+    valores = {"entidade": None, "referencia": None, "provider": "manual", "tentativa": 1, "instrucoes": INSTRUCOES}
+    valores.update(mudancas)
+    return leitura(**valores)
+
+
+def envelope_manual(referencia: str = f"{COBRANCA}#1") -> dict:
+    """O `payment.reference_issued` da cobranca manual: o `referencia` e a chave do *ledger*."""
+    return envelope_cru(
+        tipo="payment.reference_issued",
+        payload={
+            "order_id": ORDEM,
+            "provider": "manual",
+            "referencia": referencia,
+            "valor_minor": 1,
+            "currency": "AOA",
+            "expira_at": "2026-12-09T09:00:00.000Z",
+        },
+    )
+
+
+def _aviso_do_core_ts() -> str:
+    """O `AVISOS.aoCliente` lido do proprio `manual.ts`: o oraculo fora do AGR."""
+    import re
+    from pathlib import Path
+
+    fonte = (
+        Path(__file__).resolve().parents[3] / "packages" / "core-ts" / "src" / "pagamentos" / "manual.ts"
+    ).read_text(encoding="utf-8")
+    bloco = re.search(r"aoCliente:\s*((?:\"[^\"]*\"\s*\+?\s*)+),", fonte)
+    assert bloco is not None
+    return "".join(re.findall(r"\"([^\"]*)\"", bloco.group(1)))
+
+
+class TestCobrancaManual(unittest.TestCase):
+    def setUp(self) -> None:
+        m.METRICAS.repor()
+
+    def entregar(self, resposta, envelope=None, tentativas: int = 1, outbound=None):
+        servidor = com_conversa()
+        outbound = outbound or OutboundEspiao()
+        consumidor = monta(servidor, encomendas=EncomendaFixa(resposta), outbound=outbound)
+        desfecho = asyncio.run(consumidor.entregar(corpo(envelope or envelope_manual(), tentativas=tentativas)))
+        return desfecho, outbound, servidor
+
+    def test_o_aviso_e_a_copia_fiel_do_core_ts(self) -> None:
+        self.assertEqual(handlers.AVISO_DO_MANUAL_AO_CLIENTE, _aviso_do_core_ts())
+
+    def test_manda_as_instrucoes_e_o_aviso_em_vez_de_entidade_e_referencia(self) -> None:
+        desfecho, outbound, _ = self.entregar(leitura_manual())
+        self.assertEqual(desfecho.desfecho, "aplicado")
+        [chamada] = outbound.chamadas
+        notificacao = chamada["notificacao"]
+        self.assertEqual(
+            notificacao.texto,
+            # Achado 6: o valor exacto e o prazo, da cobranca.
+            f"{INSTRUCOES}\n\nValor a transferir: 24 500 Kz\nPode pagar ate: 03/12/2026 as 14h30\n\n"
+            f"O pagamento do pedido {NUMERO_PUBLICO} e confirmado pela loja, nao pela KAMBA. "
+            "Um comprovativo enviado por mensagem nao confirma pagamento.",
+        )
+        self.assertNotIn("Entidade", notificacao.texto)
+        self.assertNotIn("Referencia", notificacao.texto)
+        # Sem *template* das instrucoes: os parametros de Entidade + Referencia nao vao, e so sai na janela.
+        self.assertEqual(notificacao.parametros, ())
+        self.assertTrue(notificacao.so_na_janela)
+
+    def test_a_referencia_proxypay_continua_igual_e_sai_tambem_por_template(self) -> None:
+        servidor = com_conversa()
+        outbound = OutboundEspiao()
+        asyncio.run(monta(servidor, encomendas=EncomendaFixa(), outbound=outbound).entregar(corpo(envelope_da_referencia())))
+        [chamada] = outbound.chamadas
+        self.assertEqual(chamada["notificacao"].texto, TEXTO_ESPERADO)
+        self.assertEqual(len(chamada["notificacao"].parametros), 4)
+        self.assertFalse(chamada["notificacao"].so_na_janela)
+
+    def test_conta_manual_sem_instrucoes_nao_manda_texto_vazio(self) -> None:
+        """Como a referencia sem entidade: recua pela escada e acaba na DLQ, sem enviar."""
+        for instrucoes in (None, "", "   \n "):
+            with self.subTest(instrucoes=instrucoes):
+                servidor = com_conversa()
+                outbound = OutboundEspiao()
+                consumidor = monta(servidor, encomendas=EncomendaFixa(leitura_manual(instrucoes=instrucoes)), outbound=outbound)
+                with self.assertRaises(EntregaPorRepetir):
+                    asyncio.run(consumidor.entregar(corpo(envelope_manual())))
+                desfecho = asyncio.run(consumidor.entregar(corpo(envelope_manual(), tentativas=TENTATIVAS)))
+                self.assertEqual(desfecho.desfecho, "para_dlq")
+                self.assertEqual(outbound.chamadas, [])
+        with self.assertRaises(handlers.ReferenciaRecusada) as recusa:
+            handlers.texto_das_instrucoes(leitura_manual(instrucoes=" ").cobranca, NUMERO_PUBLICO)
+        self.assertEqual(str(recusa.exception), "sem_instrucoes")
+
+    def test_o_evento_correlaciona_pela_chave_do_ledger(self) -> None:
+        """`<cobranca>#<tentativa>`: o evento de outra tentativa, ou outro numero, nao manda nada."""
+        self.assertTrue(
+            handlers.e_a_cobranca_do_evento(
+                __import__("kamba_agr.eventos.envelope", fromlist=["ler_envelope"]).ler_envelope(
+                    envelope_manual(f"{COBRANCA}#2")
+                ),
+                leitura_manual(tentativa=2),
+            )
+        )
+        casos = {
+            "evento da tentativa anterior": (leitura_manual(tentativa=2), envelope_manual(f"{COBRANCA}#1")),
+            "referencia de outra cobranca": (leitura_manual(), envelope_manual("999000123")),
+            "o id sozinho": (leitura_manual(), envelope_manual(COBRANCA)),
+        }
+        for nome, (resposta, envelope) in casos.items():
+            with self.subTest(caso=nome):
+                desfecho, outbound, servidor = self.entregar(resposta, envelope)
+                self.assertEqual(desfecho.desfecho, "aplicado")
+                self.assertEqual(outbound.chamadas, [])
+                self.assertEqual(servidor.dlq, [])
+
+    def test_a_manual_que_ainda_nao_transitou_adia(self) -> None:
+        servidor = com_conversa()
+        consumidor = monta(servidor, encomendas=EncomendaFixa(leitura_manual(estado="criada")))
+        with self.assertRaises(EntregaPorRepetir) as adiada:
+            asyncio.run(consumidor.entregar(corpo(envelope_manual())))
+        self.assertEqual(adiada.exception.codigo, "adiado")
+
+    def test_com_a_janela_fechada_as_instrucoes_nao_saem_e_vao_a_dlq_por_sem_template(self) -> None:
+        import datetime
+
+        from kamba_agr.eventos.notificacao import Notificacao
+        from kamba_agr.eventos.pela_resposta import NotificacaoPelaResposta
+        from test_pela_resposta import AGORA, Base, Ligacao
+        from test_pela_resposta import CONTACTO as CONTACTO_PR, CONVERSA as CONVERSA_PR, TENANT as TENANT_PR
+
+        texto = handlers.texto_das_instrucoes(leitura_manual().cobranca, NUMERO_PUBLICO)
+        for janela, expira, esperado, gravadas in (
+            ("aberta", AGORA + datetime.timedelta(hours=3), "livre", 1),
+            ("fechada", AGORA - datetime.timedelta(hours=1), "sem_template", 0),
+            ("nunca aberta", None, "sem_template", 0),
+        ):
+            with self.subTest(janela=janela):
+                base = Base(expira)
+                porta = NotificacaoPelaResposta(lambda base=base: Ligacao(base), relogio=lambda: AGORA)
+                notificacao = Notificacao(
+                    contact_id=CONTACTO_PR,
+                    conversation_id=CONVERSA_PR,
+                    texto=texto,
+                    template=handlers.template_do_evento("payment.reference_issued"),
+                    so_na_janela=True,
+                )
+                self.assertEqual(porta.notificar(tenant_id=TENANT_PR, notificacao=notificacao, chave="k"), esperado)
+                self.assertEqual(len(base.respostas), gravadas)
+        # No consumo, o `sem_template` e a DLQ com esse motivo, reprocessavel.
+        desfecho, _, servidor = self.entregar(leitura_manual(), outbound=OutboundEspiao("sem_template"))
+        self.assertEqual(desfecho.desfecho, "para_dlq")
+        self.assertEqual(len(servidor.dlq), 1)
 
 
 if __name__ == "__main__":

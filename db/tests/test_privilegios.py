@@ -2752,6 +2752,9 @@ COLUNAS_POR_PAPEL = {
     ("kamba_pay_encomendas", "trust_level", "SELECT"): {
         "tenant_id", "tecto_pedido_minor", "currency",
     },
+    # KAM-318 (0100): as tres colunas que a `ten_tecto` (`INVOKER`) le, e mais
+    # nenhuma — o `modulo` e o resto da linha nao sao do servico de pagamentos.
+    ("kamba_pay_encomendas", "entitlements", "SELECT"): {"tenant_id", "ativo", "limites"},
     # KAM-089 (0048): o lote muda o estado e o prazo de um caso, e reforca um
     # caso pendente com o que a porta sabe agora — a prioridade, o motivo
     # interno, as evidencias e a recomendacao (um KYC que volta a decidir depois
@@ -3946,7 +3949,8 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.stock_reserva_transicao_valida": set(),
     "platform.ten_consumir": {"kamba_app", "kamba_batch"},
     "platform.ten_periodo": {"kamba_app", "kamba_batch"},
-    "platform.ten_tecto": {"kamba_app", "kamba_batch"},
+    # KAM-318 (0100): o `pay` le o `manual_max_minor` do `ManualProvider`.
+    "platform.ten_tecto": {"kamba_app", "kamba_batch", "kamba_pay_encomendas"},
     "platform.ten_usage_so_sobe": set(),
     "platform.tenant_state_log_imutavel": set(),
     "platform.tenant_transicoes": {"kamba_batch"},

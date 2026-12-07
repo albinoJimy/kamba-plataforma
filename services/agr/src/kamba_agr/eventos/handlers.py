@@ -687,6 +687,16 @@ TEXTO_DE_ABERTURA: Final = (
     "Para pagar o seu pedido, use Pagamentos por Referencia no Multicaixa Express ou num ATM."
 )
 TEXTO_DO_PRAZO: Final = "Pode pagar ate:"
+#: A linha do valor da cobranca manual (KAM-318): o valor exacto a transferir.
+TEXTO_DO_VALOR_MANUAL: Final = "Valor a transferir:"
+
+#: O aviso ao cliente da cobranca manual (KAM-318, M-9). **Copia fiel** do
+#: `AVISOS.aoCliente` de `packages/core-ts/src/pagamentos/manual.ts`: muda-se la
+#: primeiro, e aqui a seguir.
+AVISO_DO_MANUAL_AO_CLIENTE: Final = (
+    "O pagamento do pedido {numero_publico} e confirmado pela loja, nao pela "
+    "KAMBA. Um comprovativo enviado por mensagem nao confirma pagamento."
+)
 
 
 class ReferenciaRecusada(RuntimeError):
@@ -723,7 +733,12 @@ def e_a_cobranca_do_evento(envelope: Envelope, encomenda: LeituraDaEncomenda) ->
     adversarial.
     """
     cobranca = encomenda.cobranca
-    return cobranca is not None and cobranca.referencia == envelope.payload.get("referencia")
+    if cobranca is None:
+        return False
+    # KAM-318: a manual nao tem referencia, e o *ledger* (`0029`) poe no evento
+    # a chave dela, `<cobranca>#<tentativa>`.
+    chave = f"{cobranca.charge_id}#{cobranca.tentativa}" if cobranca.manual else cobranca.referencia
+    return chave == envelope.payload.get("referencia")
 
 
 def referencia_adiada(envelope: Envelope, encomenda: LeituraDaEncomenda) -> bool:
@@ -805,6 +820,30 @@ def texto_da_referencia(cobranca: Cobranca, lido_em: str) -> tuple[str, tuple[st
     return texto, parametros
 
 
+def texto_das_instrucoes(cobranca: Cobranca, numero_publico: str | None) -> str:
+    """As instrucoes da conta e o aviso do M-9, para a cobranca manual (KAM-318).
+
+    **Nao passa pelo *renderer* nem pela camada 2**: nao ha aqui texto de modelo.
+    As instrucoes sao as da conta, escritas no onboarding, e citam numeros (a
+    conta, o IBAN) que nao sao *facts* da cobranca. Uma conta sem instrucoes
+    recusa, como a referencia sem entidade: um texto vazio nao ensina a pagar.
+    """
+    from ..validador.normalizacao import kz_display
+    from ..validador.render import datahora_display
+
+    instrucoes = (cobranca.instrucoes or "").strip()
+    if not instrucoes:
+        raise ReferenciaRecusada("sem_instrucoes")
+    if not numero_publico:
+        raise ReferenciaRecusada("sem_numero_publico")
+    # Achado 6 da revisao adversarial: sem o valor, o cliente transfere outro, e
+    # o dono rejeita um pagamento que foi feito. Os dois vem da cobranca.
+    valor = f"{TEXTO_DO_VALOR_MANUAL} {kz_display(cobranca.valor_minor)}"
+    prazo = f"{TEXTO_DO_PRAZO} {datahora_display(cobranca.valida_ate)}"
+    aviso = AVISO_DO_MANUAL_AO_CLIENTE.format(numero_publico=numero_publico)
+    return f"{instrucoes}\n\n{valor}\n{prazo}\n\n{aviso}"
+
+
 def _accoes_da_referencia(
     envelope: Envelope,
     encomenda: LeituraDaEncomenda | None,
@@ -833,7 +872,16 @@ def _accoes_da_referencia(
         or not _ainda_paga(encomenda.cobranca, encomenda.lido_em)
     ):
         return AccoesDoEvento(cliente=None, dono_por=dono_por)
-    texto, parametros = texto_da_referencia(encomenda.cobranca, encomenda.lido_em)
+    if encomenda.cobranca.manual:
+        # O *template* do `payment.reference_issued` leva Entidade + Referencia
+        # (KAM-284): com a janela fechada nao serve, e um *template* das
+        # instrucoes nao existe. Sai so na janela; fechada, e o `sem_template`.
+        texto = texto_das_instrucoes(encomenda.cobranca, encomenda.numero_publico)
+        parametros: tuple[str, ...] = ()
+        so_na_janela = True
+    else:
+        texto, parametros = texto_da_referencia(encomenda.cobranca, encomenda.lido_em)
+        so_na_janela = False
     return AccoesDoEvento(
         cliente=Notificacao(
             contact_id=contact_id,
@@ -841,6 +889,7 @@ def _accoes_da_referencia(
             texto=texto,
             template=template_do_evento(envelope.tipo),
             parametros=parametros,
+            so_na_janela=so_na_janela,
         ),
         dono_por=dono_por,
     )

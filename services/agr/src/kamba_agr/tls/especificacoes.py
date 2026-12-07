@@ -114,6 +114,10 @@ NOME_DE_TOOL: Final = re.compile(r"^[a-z][a-z0-9_]{1,62}$")
 #:   um item **ja aprovado pelo botao**; nada se publica nem se envia a terceiros
 #:   (a entrega e a mensagem ao proprio dono, pelo `send`). A aprovacao e o
 #:   `approve_content`, que corre com o botao `confirm:{action_id}`.
+#: * `declarar_pagamento` (KAM-318, decisao 4 do fundador de 2026-12-07) — o
+#:   cliente escreve «paguei». **So regista** a declaracao (`manual_declarar`,
+#:   que nunca confirma: a imagem e o texto nao sao prova) e abre a accao do
+#:   dono; quem paga e a `manual_confirmar`, com o valor que o dono escreve.
 DISPENSAS_DO_PASSO_4: Final = (
     "submit_quote",
     "create_product_draft",
@@ -124,6 +128,7 @@ DISPENSAS_DO_PASSO_4: Final = (
     "request_approval",
     "reject_content",
     "deliver_content",
+    "declarar_pagamento",
 )
 
 #: A forma de um credor: um ticket do backlog mestre. O *gate* 3 (referencias
