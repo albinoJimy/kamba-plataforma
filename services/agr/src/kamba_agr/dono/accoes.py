@@ -75,8 +75,15 @@ VALIDADE_DO_BOTAO: Final = datetime.timedelta(minutes=15)
 #: bloqueio e o que separa «o atacante tem o numero» de «o atacante publica».
 BLOQUEIO_DEPOIS_DA_TROCA: Final = datetime.timedelta(hours=24)
 
-#: Os tres tipos do `CHECK` de `owner_actions.tipo` (revisao `0070`).
-TIPOS: Final = ("preco_stock_em_massa", "aprovar_conteudo", "enviar_proposta")
+#: Os tipos do `CHECK` de `owner_actions.tipo`: os tres da revisao `0070` e o
+#: `confirmar_pagamento` da `0100` (KAM-318), que nao se confirma por botao mas
+#: pelo valor que o dono escreve (`tls/pagamento_manual.py`).
+TIPOS: Final = (
+    "preco_stock_em_massa",
+    "aprovar_conteudo",
+    "enviar_proposta",
+    "confirmar_pagamento",
+)
 
 #: O papel que confirma. O `CHECK` de `contacts.papel`.
 PAPEL_DONO: Final = "dono"

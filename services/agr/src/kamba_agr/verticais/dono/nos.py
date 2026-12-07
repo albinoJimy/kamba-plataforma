@@ -42,6 +42,7 @@ from typing import Any, Final, NamedTuple
 
 from ...dono import accoes
 from ...tls import orcamento as orcamento_repo
+from ...tls import pagamento_manual
 from ...tls.erros import (
     ENTITLEMENT_DENIED,
     LIMIT_EXCEEDED,
@@ -201,6 +202,14 @@ def classify(deps: Dependencias):
             # As palavras das redes vao pelas regras, depois do orcamento (achado
             # I6 da revisao). Um pedido de humano ganha.
             return {"intent": "social"}
+        if pagamento_manual.ler_mensagem_do_dono(texto) is not None and await _ha_pagamentos(
+            deps, estado
+        ):
+            # KAM-318, decisao 3 do fundador: **a mensagem que e so um valor (ou
+            # o numero do pedido e o valor) responde a confirmacao de pagamento
+            # pendente**, sem LLM, e antes do orcamento — que tambem le um valor.
+            # Sem nenhuma pendente, segue o fluxo de sempre.
+            return {"intent": "confirmar_pagamento"}
         if e_resposta_de_orcamento(texto):
             # KAM-220. **Antes das palavras e do modelo**: um valor escrito pelo
             # dono e a resposta a um pedido, e um classificador aqui era um
@@ -526,6 +535,9 @@ def confirm(deps: Dependencias):
         if estado.get("intent") == "social":
             # KAM-121, aresta 38: a conversa social (`social.py`).
             return await social.tratar(deps, estado)
+        if estado.get("intent") == "confirmar_pagamento":
+            # KAM-318, aresta 39: o valor do dono a `manual_confirmar`.
+            return await _confirmar_pagamento(deps, estado)
         porta = deps.accoes_do_dono
         if porta is None:
             return _resposta_estatica(MSG_CONFIRMACAO_INDISPONIVEL)
@@ -558,6 +570,59 @@ def confirm(deps: Dependencias):
         return _resposta_estatica(FRASE_DA_CONFIRMACAO.get(desfecho, MSG_PEDIDO_NAO_ENCONTRADO))
 
     return no
+
+
+async def _ha_pagamentos(deps: Dependencias, estado: Mapping[str, Any]) -> bool:
+    """Se este dono tem uma `confirmar_pagamento` que se possa confirmar agora."""
+    porta = deps.pagamentos_manuais
+    if porta is None:
+        return False
+    try:
+        return bool(await porta.pendentes(estado["tenant_id"], estado["contact_id"]))
+    except Exception:  # noqa: BLE001 — uma leitura que falha nao rebenta o turno
+        return False
+
+
+async def _confirmar_pagamento(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any]:
+    """O valor do dono a `manual_confirmar` da accao pendente (KAM-318, criterio 4).
+
+    **A base decide**: o valor, quem confirma, os limites e a segunda aprovacao
+    sao da `manual_confirmar`, e este no so escolhe **que** accao — a unica
+    pendente, ou a do numero do pedido escrito antes do valor. Com duas ou mais e
+    sem numero, pede «<numero do pedido> <valor>» e nada se chama. A mensagem e
+    o `turn_id` do turno, o `canal_msg_id` da idempotencia da base.
+    """
+    porta = deps.pagamentos_manuais
+    lida = pagamento_manual.ler_mensagem_do_dono(_texto_do_cliente(estado))
+    if porta is None or lida is None:
+        return _resposta_estatica(MSG_PAGAMENTO_INDISPONIVEL)
+    numero, valor = lida
+    try:
+        lidos = await porta.pendentes(estado["tenant_id"], estado["contact_id"])
+        alvos = [p for p in lidos if numero is None or p.numero_publico == numero]
+        if not alvos:
+            return _resposta_estatica(MSG_PAGAMENTO_NAO_ENCONTRADO)
+        if len(alvos) > 1:
+            return _resposta_estatica(MSG_QUAL_PAGAMENTO)
+        confirmacao = await porta.confirmar(
+            estado["tenant_id"], estado["contact_id"], alvos[0], estado["turn_id"], valor
+        )
+    except Exception:  # noqa: BLE001 — a base em baixo diz-se, e nao rebenta
+        return _resposta_estatica(MSG_PAGAMENTO_INDISPONIVEL)
+    return _resposta_estatica(frase_do_pagamento(confirmacao))
+
+
+def frase_do_pagamento(confirmacao: pagamento_manual.Confirmacao) -> str:
+    """A decisao da base em pt-PT, com o numero do pedido e **sem** o valor."""
+    if confirmacao.decisao == "confirma":
+        modelo = MSG_PAGAMENTO_CONFIRMADO
+    elif confirmacao.decisao == "exige_segunda":
+        modelo = pagamento_manual.SEGUNDA
+    elif confirmacao.decisao == "retem":
+        modelo = pagamento_manual.RETIDO
+    else:
+        modelo = FRASE_DA_REJEICAO.get(confirmacao.motivo or "", MSG_PAGAMENTO_REJEITADO)
+    return modelo.format(numero_publico=confirmacao.numero_publico)
 
 
 async def _enviar_orcamento(deps: Dependencias, estado: Mapping[str, Any], botao: str) -> str | None:
@@ -721,6 +786,43 @@ MSG_PEDIDO_NAO_ENCONTRADO: Final = (
 MSG_CONFIRMACAO_INDISPONIVEL: Final = (
     "Nao consigo confirmar pedidos neste momento. Tente outra vez daqui a pouco."
 )
+
+#: As frases da confirmacao do pagamento manual (KAM-318). Sem digitos: o
+#: `{numero_publico}` e o pedido do proprio dono, e o valor nunca se repete.
+MSG_PAGAMENTO_CONFIRMADO: Final = "Pagamento do pedido {numero_publico} confirmado."
+MSG_PAGAMENTO_VALOR_NAO_BATE: Final = (
+    "O valor nao bate com o do pedido {numero_publico}, e o pagamento nao foi "
+    "confirmado. Confirme na sua app do banco: o cliente tem de declarar o "
+    "pagamento outra vez."
+)
+MSG_PAGAMENTO_SEM_CONFIRMADOR: Final = (
+    "O pagamento do pedido {numero_publico} nao foi confirmado: este contacto nao "
+    "esta registado para confirmar pagamentos da loja."
+)
+MSG_PAGAMENTO_OUTRO_CONFIRMADOR: Final = (
+    "O pagamento do pedido {numero_publico} nao foi confirmado: precisa de outro "
+    "confirmador da loja."
+)
+MSG_PAGAMENTO_REJEITADO: Final = "O pagamento do pedido {numero_publico} nao foi confirmado."
+MSG_QUAL_PAGAMENTO: Final = (
+    "Tem mais de um pagamento a confirmar. Escreva o numero do pedido e o valor, "
+    "assim: <numero do pedido> <valor>."
+)
+MSG_PAGAMENTO_NAO_ENCONTRADO: Final = (
+    "Nao encontrei esse pedido nos pagamentos a confirmar."
+)
+MSG_PAGAMENTO_INDISPONIVEL: Final = (
+    "Nao consigo confirmar pagamentos neste momento. Tente outra vez daqui a pouco."
+)
+
+#: O `motivo` de uma `rejeita` da `manual_confirmar` -> a frase. Os da `0032`.
+FRASE_DA_REJEICAO: Final = {
+    "valor_nao_bate": MSG_PAGAMENTO_VALOR_NAO_BATE,
+    "sem_confirmador": MSG_PAGAMENTO_SEM_CONFIRMADOR,
+    "cliente_nao_confirma": MSG_PAGAMENTO_SEM_CONFIRMADOR,
+    "mesmo_confirmador": MSG_PAGAMENTO_OUTRO_CONFIRMADOR,
+    "sem_segunda_aprovacao": MSG_PAGAMENTO_OUTRO_CONFIRMADOR,
+}
 
 #: O desfecho do `confirmar` -> a frase. Os que um estranho nao deve distinguir
 #: ficam de fora e caem no `MSG_PEDIDO_NAO_ENCONTRADO` — ver o `confirm`.

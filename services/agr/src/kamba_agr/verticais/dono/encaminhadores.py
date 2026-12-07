@@ -32,6 +32,7 @@ CHAVE_DA_INTENCAO: Final = {
     "responder_orcamento": "resposta",
     "catalogo": "catalogo",
     "social": "social",
+    "confirmar_pagamento": "pagamento",
 }
 
 

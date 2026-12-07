@@ -402,6 +402,37 @@ class TestARestritiva(ComLedger):
 
 
 class TestDescida(ComLedger):
+    def test_a_descida_da_0100_tira_o_tecto_manual_e_o_tipo_novo(self) -> None:
+        """KAM-318: sem a `0100` o papel nao le o tecto manual, e o dono nao tem accao de pagamento."""
+        alembic_ok("downgrade", "0099")
+        try:
+            conexao = ligacao.ligar("admin")
+            try:
+                c = conexao.cursor()
+                c.execute("SELECT has_function_privilege(%s, 'platform.ten_tecto(uuid, text)', 'EXECUTE'), "
+                          "       has_column_privilege(%s, 'platform.entitlements', 'limites', 'SELECT'), "
+                          "       pg_get_constraintdef(oid) FROM pg_constraint "
+                          " WHERE conname = 'owner_actions_tipo_ck'", (PAPEL, PAPEL))
+                (executa, le, definicao) = c.fetchone()
+                self.assertEqual((executa, le), (False, False))
+                self.assertNotIn("confirmar_pagamento", definicao)
+            finally:
+                conexao.rollback()
+                conexao.close()
+        finally:
+            alembic_ok("upgrade", "head")
+        conexao = ligacao.ligar("admin")
+        try:
+            c = conexao.cursor()
+            c.execute("SELECT has_function_privilege(%s, 'platform.ten_tecto(uuid, text)', 'EXECUTE'), "
+                      "       has_column_privilege(%s, 'platform.entitlements', 'limites', 'SELECT'), "
+                      "       has_column_privilege(%s, 'platform.payment_accounts', 'manual_instrucoes', 'SELECT')",
+                      (PAPEL, PAPEL, PAPEL))
+            self.assertEqual(tuple(c.fetchone()), (True, True, False))
+        finally:
+            conexao.rollback()
+            conexao.close()
+
     def test_a_descida_da_0098_repoe_os_dois_estados_e_o_execute_fica(self) -> None:
         """A `0098` desce para a `0097`: a porta volta a deixar a conta suspensa
         de fora, e a ACL fica (o `CREATE OR REPLACE` guarda-a)."""

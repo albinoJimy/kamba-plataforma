@@ -219,8 +219,9 @@ class TestCriterioAAsDuasNoMesmoRuntime(unittest.TestCase):
         `invoke` para qualquer vertical. E a forma do ADR-012: configuracao.
         """
         self.assertEqual(len(nos_de_servicos.TOOLS_DE_SERVICOS), 6)
-        # Sete desde o KAM-220: o `request_quote` do Orcamento expresso.
-        self.assertEqual(len(nos_do_vendedor.TOOLS_DO_VENDEDOR), 7)
+        # Sete desde o KAM-220: o `request_quote` do Orcamento expresso. Oito
+        # desde o KAM-318: a `declarar_pagamento`.
+        self.assertEqual(len(nos_do_vendedor.TOOLS_DO_VENDEDOR), 8)
         self.assertEqual(
             set(nos_de_servicos.TOOLS_DE_SERVICOS)
             & set(nos_do_vendedor.TOOLS_DO_VENDEDOR),

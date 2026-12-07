@@ -58,7 +58,7 @@ Concretiza os ADRs **ADR-004** (plataforma sem fundos; guardas G-1..G-6), **ADR-
 | KAM-289 | A expiração automática da encomenda, da reserva e da cobrança, e o pagamento que chega depois | feature | L | P1 | KAM-278, KAM-279 |
 | KAM-297 | O pagamento simulado na *sandbox* para o guião, o *callback* por referência e a rota do cancelamento | feature | M | P1 | KAM-278, KAM-281 |
 | KAM-298 | A loja cuja única conta está `suspenso` sai da volta da expiração, e as cobranças dela ficam `emitida` | fix | S | P1 | KAM-288, KAM-289 |
-| [KAM-318](tickets/KAM-318.md) | O `ManualProvider` não corre em serviço nenhum: a cobrança manual, a declaração do cliente e a confirmação do dono por WhatsApp | feature | L | P1 | KAM-054, KAM-108, KAM-123, KAM-226, KAM-278, KAM-284 |
+| [KAM-318](tickets/KAM-318.md) | O `ManualProvider` não corre em serviço nenhum: a cobrança manual, a declaração do cliente e a confirmação do dono por WhatsApp | feature | L | P1 | KAM-054, KAM-108, KAM-123, KAM-278, KAM-284 |
 
 ---
 
@@ -417,7 +417,7 @@ Testes: privilégios, concorrência, propriedade (rebuild), RLS, migração. PR 
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-052, KAM-053, KAM-015, KAM-014, KAM-012 |
-| Bloqueia | KAM-055, KAM-059, KAM-060, KAM-096 |
+| Bloqueia | KAM-055, KAM-059, KAM-060, KAM-096, KAM-318 |
 | Responsável sugerido | Engenheiro de Pagamentos |
 | Documentos de referência | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§4, §6.3, §7.2 F-18, §9), `../docs/tecnica/08_Seguranca_Conformidade.md` (§4.6), `../docs/tecnica/evidencia/E2_Pagamentos_Angola.md` (§4), ADR-013, ADR-015 |
 
@@ -2843,7 +2843,7 @@ Testes: a refutação independente e os linters.
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-277, KAM-056, KAM-273, KAM-271, KAM-272, KAM-276, ext:KAM-103 |
-| Bloqueia | KAM-279, KAM-280, KAM-281, KAM-288, KAM-289, KAM-297 |
+| Bloqueia | KAM-279, KAM-280, KAM-281, KAM-288, KAM-289, KAM-297, KAM-318 |
 | Responsável sugerido | Equipa de Comércio e Pagamentos (com Plataforma/SRE) |
 | Documentos de referência | `../packages/core-ts/src/pagamentos/hooks.ts`, `../packages/core-ts/src/pagamentos/proxypay/`, `../packages/core-ts/src/pagamentos/registo.ts`, `../infra/compose/caddy/Caddyfile`, `../infra/egress/proxy-saida.yaml`, `../tools/compose_prod/README.md`, o bloco do KAM-056 |
 

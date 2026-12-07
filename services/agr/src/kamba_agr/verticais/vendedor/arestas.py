@@ -80,7 +80,11 @@ from langgraph.graph import END, START
 #: E *patch*, como o 1.0.1 do dono (KAM-237): nenhum no nem aresta entra ou sai, e
 #: nenhum campo do estado nasce (a marca `criacao_incerta` vive dentro do `cart`,
 #: que ja existia). Um *checkpoint* da 1.3.0 le-se sem ela.
-VERSAO_DO_GRAFO: Final = "1.3.1"
+#:
+#: **1.3.2:** o KAM-318 muda o que o `order_status` faz — um «paguei» declara o
+#: pagamento manual pela `declarar_pagamento` — e da-lhe dois avisos. *Patch*,
+#: pela regra do 1.3.1: nenhum no, aresta ou campo do estado entra ou sai.
+VERSAO_DO_GRAFO: Final = "1.3.2"
 
 #: O numero de linhas da tabela de §7.3. Afirma-se para que o numero do criterio
 #: 1 continue verificavel depois de alguem perceber que as arestas sao mais.
@@ -239,6 +243,17 @@ AVISOS_DO_ORCAMENTO: Final = (
     ORCAMENTO_FECHADO,
 )
 
+#: Os do pagamento manual (KAM-318). Nascem no `order_status`, pela razao do
+#: `STALE_CONFIRMATION`:
+#:
+#: * `PAGAMENTO_DECLARADO` — a `declarar_pagamento` registou o «paguei» (ou ja o
+#:   tinha registado); a frase e o `AVISOS.aoCliente` do `manual.ts`;
+#: * `PAGAMENTO_QUAL_PEDIDO` — o contacto tem mais de um pedido a espera de
+#:   pagamento manual, e nao disse qual.
+PAGAMENTO_DECLARADO: Final = "PAGAMENTO_DECLARADO"
+PAGAMENTO_QUAL_PEDIDO: Final = "PAGAMENTO_QUAL_PEDIDO"
+AVISOS_DO_PAGAMENTO: Final = (PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO)
+
 #: O dominio fechado de `state.avisos` (emenda 1.40, mais o do KAM-037 e os tres
 #: do KAM-062). Os sete primeiros sao erros tipados do §6.5 que o §6.5 manda o
 #: `compose` explicar; os outros nascem em nos nossos. **Fechado** porque o `compose` decide por
@@ -256,6 +271,7 @@ AVISOS: Final = (
     REFERENCIA_EM_FALTA,
     *PERGUNTAS_DO_IDX,
     *AVISOS_DO_ORCAMENTO,
+    *AVISOS_DO_PAGAMENTO,
 )
 
 #: Os desfechos da linha 4 — porque e que um turno nao corre (§3.31).

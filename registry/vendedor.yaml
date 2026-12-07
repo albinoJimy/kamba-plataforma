@@ -51,7 +51,9 @@ id: vendedor
 # consumidor deste registo tem de mudar. A mesma regra do `servicos.yaml`.
 # **1.2.0** (KAM-284): duas subscricoes novas e o aviso de paga ao cliente
 # mudado do pagamento para a encomenda — capacidade nova, logo *minor*.
-version: 1.2.0
+# **1.3.0** (KAM-318): uma tool nova, a `declarar_pagamento` — capacidade nova,
+# logo *minor*.
+version: 1.3.0
 phase: P
 persona:
   nome: "Vendedor"
@@ -72,6 +74,10 @@ tools:
   - get_store_info
   # KAM-220: o pedido de orcamento de um `sob_consulta`, com o botao do cliente.
   - request_quote
+  # KAM-318: o «paguei» do cliente no pagamento manual. So regista a declaracao
+  # e abre a accao do dono; quem paga e a `manual_confirmar`, pelo valor que o
+  # dono escreve.
+  - declarar_pagamento
 entitlements:
   modulo: vendedor
   limites:

@@ -68,7 +68,7 @@ async function preparar(): Promise<Cena> {
     reconciliador,
     cobranca() {
       const c = [...base.estado.cobrancas.values()][0];
-      if (c === undefined) throw new Error("sem cobranca");
+      if (c === undefined || c.referencia === null) throw new Error("sem cobranca com referencia");
       return {
         chargeId: c.id,
         accountId: c.account_id,

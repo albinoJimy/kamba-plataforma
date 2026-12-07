@@ -557,7 +557,8 @@ class TestPesquisaSemExecutor(unittest.TestCase):
         vendedor = _agentes({"vendedor"}).verticais["vendedor"]
         # O `request_quote` (KAM-220) fala com a base da plataforma, e nao com o
         # COM: fica fora desta conta, e declarado num catalogo sem executores.
-        declaradas = set(vendedor.tools) - {"get_store_info", "request_quote"}
+        # A `declarar_pagamento` (KAM-318) tambem: escreve na base da plataforma.
+        declaradas = set(vendedor.tools) - {"get_store_info", "request_quote", "declarar_pagamento"}
         self.assertEqual(len(declaradas), 5)
         self.assertFalse(declaradas & set(catalogo.ligadas()))
         tools = ToolLayer(catalogo, abrir_ligacao=_Ligacao(outro=LOJA).nova_vaga)

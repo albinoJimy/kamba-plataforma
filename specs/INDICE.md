@@ -263,7 +263,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-289 | A expiração automática da encomenda, da reserva e da cobrança, e o pagamento que chega depois | feature | L | P1 | 1 | KAM-278, KAM-279 |
 | KAM-297 | O pagamento simulado na *sandbox* para o guião, o *callback* por referência e a rota do cancelamento | feature | M | P1 | 1 | KAM-278, KAM-281 |
 | KAM-298 | A loja cuja única conta está `suspenso` sai da volta da expiração, e as cobranças dela ficam `emitida` | fix | S | P1 | 1 | KAM-288, KAM-289 |
-| KAM-318 | O `ManualProvider` não corre em serviço nenhum: a cobrança manual, a declaração do cliente e a confirmação do dono por WhatsApp | feature | L | P1 | 1 | KAM-054, KAM-108, KAM-123, KAM-226, KAM-278, KAM-284 |
+| KAM-318 | O `ManualProvider` não corre em serviço nenhum: a cobrança manual, a declaração do cliente e a confirmação do dono por WhatsApp | feature | L | P1 | 1 | KAM-054, KAM-108, KAM-123, KAM-278, KAM-284 |
 
 ### EPIC-06 — Índice e Pesquisa
 

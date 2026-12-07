@@ -18,6 +18,8 @@ const { proxypay } = pagamentos;
 export const TENANT = "11111111-1111-4111-8111-111111111111";
 export const CONTA = "22222222-2222-4222-8222-222222222222";
 export const ENCOMENDA = "33333333-3333-4333-8333-333333333333";
+/** A conta `manual` da loja (KAM-318). */
+export const CONTA_MANUAL = "44444444-4444-4444-8444-444444444444";
 export const REF_DA_CHAVE = "proxypay_api_key";
 export const CHAVE = "chave-de-ensaio-kam-278";
 /** O *token* do caminho: so a forma, sem entropia de segredo. */
@@ -33,7 +35,17 @@ export type Montagem = {
   fechar(): Promise<void>;
 };
 
-export async function montar(opcoes: { tecto?: bigint | null; estadoDaConta?: string; confirmacaoDono?: string } = {}): Promise<Montagem> {
+export async function montar(
+  opcoes: {
+    tecto?: bigint | null;
+    estadoDaConta?: string;
+    confirmacaoDono?: string;
+    /** Sem a conta do facilitador (KAM-318). */
+    semProxyPay?: boolean;
+    /** Com a conta `manual`, e o `manual_max_minor` que a `ten_tecto` devolve. */
+    manual?: { estado?: string; max?: bigint | null };
+  } = {},
+): Promise<Montagem> {
   const servidor = new ServidorProxyPay();
   await servidor.iniciar();
   servidor.conta(CHAVE);
@@ -44,7 +56,7 @@ export async function montar(opcoes: { tecto?: bigint | null; estadoDaConta?: st
     confirmacao_dono: opcoes.confirmacaoDono ?? "nao_aplicavel",
     numero_publico: "K-0001",
   });
-  base.estado.contas.push({
+  if (!opcoes.semProxyPay) base.estado.contas.push({
     id: CONTA,
     tenant_id: TENANT,
     provider: proxypay.ID_PROXYPAY_RPS,
@@ -53,6 +65,18 @@ export async function montar(opcoes: { tecto?: bigint | null; estadoDaConta?: st
     pos_id: null,
     estado: opcoes.estadoDaConta ?? "teste_sandbox_ok",
   });
+  if (opcoes.manual !== undefined) {
+    base.estado.contas.push({
+      id: CONTA_MANUAL,
+      tenant_id: TENANT,
+      provider: pagamentos.PROVIDER_MANUAL,
+      credenciais_ref: "",
+      entidade: null,
+      pos_id: null,
+      estado: opcoes.manual.estado ?? "ativo",
+    });
+    base.estado.tectosManuais.set(TENANT, opcoes.manual.max === undefined ? 5_000_000n : opcoes.manual.max);
+  }
   if (opcoes.tecto !== undefined) base.estado.tectos.set(TENANT, opcoes.tecto);
   else base.estado.tectos.set(TENANT, 10_000_000n);
 

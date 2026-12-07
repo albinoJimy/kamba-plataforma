@@ -278,6 +278,7 @@ function operacoesDeEnsaio(): { operacoes: OperacoesDoCom; chamadas: Chamadas } 
       referenciasPedidas.push({ tenantId: ctx.tenantId, actor: ctx.actor.kind, orderId });
       return ok({
         orderId,
+        numeroPublico: "K7Q2M9XA",
         estado: "aguarda_pagamento",
         contactId: CONTACTO,
         cobranca: {
@@ -287,6 +288,9 @@ function operacoesDeEnsaio(): { operacoes: OperacoesDoCom; chamadas: Chamadas } 
           valorMinor: 2_450_000n,
           currency: "AOA",
           validaAte: "2026-12-03T13:30:00.000Z",
+          provider: "proxypay",
+          tentativa: 1,
+          instrucoes: null,
         },
         lidoEm: "2026-12-02T10:00:00.000Z",
       });

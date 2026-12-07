@@ -26,6 +26,10 @@ a expiracao       (KAM-289) as vencidas leem-se pelo limite; o `cobranca_expirad
                   tardio (`pagamento_confirmado` sobre `expirada`) paga
 a suspensa        (KAM-298) a loja so com conta `suspenso` sai da porta, e a
                   cobranca vencida dela expira; o pagamento da fila ganha
+a manual         (KAM-318) a loja so com conta `manual`: o tecto le-se com o papel
+                  do servico, a cobranca entra sem referencia e com o metodo
+                  `manual`, e a demo do KAM-108 (declarar, confirmar) publica o
+                  `payment.manual_confirmed`
 a barreira        (KAM-289) o INSERT so entra sobre uma encomenda `criada`, e a
                   tranca da encomenda serializa-o com o cancelamento do COM, nas
                   duas ordens
@@ -42,6 +46,7 @@ from pathlib import Path
 from tests import factories
 from tests.base import PRIVILEGIO_INSUFICIENTE, VIOLACAO_DE_CHECK, VIOLACAO_DE_UNICIDADE, ConsultaDoTypeScript
 from tests_pagamentos.base import VALOR, ComLedger
+from tests_pagamentos.manual_base import TECTO_MANUAL as MANUAL_MAX, ComConfirmacaoManual
 
 RAIZ = Path(__file__).resolve().parents[2]
 SQL_DO_PAY = RAIZ / "services" / "pay" / "src" / "sql.ts"
@@ -54,6 +59,8 @@ PROVIDER = "proxypay_rps"
 #: O `application_name` que o `server.ts` do `pay` poe nas ligacoes.
 PRODUTOR = "pay"
 ESTADOS_QUE_COBRAM = ["ativo", "teste_sandbox_ok"]
+#: O `metodo` da cobranca do ProxyPay (`$9` desde o KAM-318, que o pos variavel para a manual).
+METODO = "referencia"
 
 
 def _consulta(nome: str, ficheiro: Path = SQL_DO_PAY) -> ConsultaDoTypeScript:
@@ -63,6 +70,7 @@ def _consulta(nome: str, ficheiro: Path = SQL_DO_PAY) -> ConsultaDoTypeScript:
 ENCOMENDA = _consulta("SQL_ENCOMENDA_A_COBRAR")
 CONTA_DA_LOJA = _consulta("SQL_CONTA_DA_LOJA")
 TECTO = _consulta("SQL_TECTO_DA_LOJA")
+TECTO_MANUAL = _consulta("SQL_TECTO_MANUAL_DA_LOJA")
 DA_ENCOMENDA = _consulta("SQL_COBRANCA_DA_ENCOMENDA")
 POR_ID = _consulta("SQL_COBRANCA_POR_ID")
 INSERIR = _consulta("SQL_INSERIR_COBRANCA")
@@ -111,7 +119,8 @@ class ComServicoPay(ComLedger):
 
     def inserir(self, cobranca: str, referencia: str, valor: int = VALOR) -> None:
         validade = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=24)
-        self.correr(INSERIR, cobranca, self.tenant, self.encomenda, self.conta, PROVIDER, referencia, valor, validade)
+        self.correr(INSERIR, cobranca, self.tenant, self.encomenda, self.conta, PROVIDER, referencia, valor, validade,
+                    METODO)
 
     def facto(self, cobranca: str, tipo: str, metodo: str, decisao: str, evento: str | None = None) -> list[list]:
         return self.correr(
@@ -144,7 +153,7 @@ class TestEmissao(ComServicoPay):
         # Repetir o INSERT da mesma encomenda nao levanta: fica a primeira.
         self.inserir(str(uuid.uuid4()), "100000002")
         (lida,) = self.correr(DA_ENCOMENDA, self.encomenda)
-        self.assertEqual((str(lida[0]), lida[2], lida[5]), (cobranca, "100000001", "iniciada"))
+        self.assertEqual((str(lida[0]), lida[3], lida[6]), (cobranca, "100000001", "iniciada"))
         self.assertEqual(len(self.correr(POR_ID, cobranca)), 1)
 
         (feito,) = self.facto(cobranca, "referencia_emitida", "sistema", "informativo")
@@ -155,7 +164,7 @@ class TestEmissao(ComServicoPay):
         self.assertErroSql(
             VIOLACAO_DE_CHECK, self.app, INSERIR.sql,
             INSERIR.args(str(uuid.uuid4()), self.tenant, self.encomenda, self.conta, PROVIDER, "100000003",
-                         10**12, datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=24)),
+                         10**12, datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=24), METODO),
         )
 
     def test_a_encomenda_de_outro_tenant_nao_se_ve(self) -> None:
@@ -220,7 +229,7 @@ class TestCadeias(ComServicoPay):
         self.assertEqual(declaradas, exportadas)
         exercitadas = {c.nome for c in (ENCOMENDA, CONTA_DA_LOJA, TECTO, DA_ENCOMENDA, POR_ID, INSERIR,
                                         POR_REFERENCIA, JA_REGISTADO, SEGREDOS, VENCIDAS, ESTADO_DA_COBRANCA,
-                                        PAGAVEIS)}
+                                        PAGAVEIS, TECTO_MANUAL)}
         self.assertEqual(exercitadas, exportadas)
 
 
@@ -419,7 +428,7 @@ class TestBarreira(ComServicoPay):
 
     def inserir_em(self, cursor, cobranca: str) -> None:
         self.correr(INSERIR, cobranca, self.tenant, self.encomenda, self.conta, PROVIDER, "100000050", VALOR,
-                    self.validade, cursor=cursor)
+                    self.validade, METODO, cursor=cursor)
 
     def test_a_cobranca_primeiro_o_cancelamento_espera_e_ja_nao_cancela(self) -> None:
         pay, cp = self.ligacao_do_tenant()
@@ -474,7 +483,7 @@ class TestBarreira(ComServicoPay):
                 self.trancar(cp)  # espera aqui pelo COMMIT do COM
                 resultado["inseridas"] = self.correr(
                     INSERIR, str(uuid.uuid4()), self.tenant, self.encomenda, self.conta, PROVIDER,
-                    "100000051", VALOR, self.validade, cursor=cp,
+                    "100000051", VALOR, self.validade, METODO, cursor=cp,
                 )
                 resultado["cobrancas"] = self.correr(DA_ENCOMENDA, self.encomenda, cursor=cp)
             except Exception as erro:  # noqa: BLE001 - devolve-se ao ensaio
@@ -560,3 +569,48 @@ class TestSemReferencia(ComServicoPay):
         segunda = self.criar_encomenda(outro)
         self.assertLessEqual({self.encomenda, segunda}, self.ler(self.futuro()))
         self.assertEqual(self.ler(self.futuro(), "app"), set())
+
+
+class TestManual(ComConfirmacaoManual):
+    """KAM-318: a emissao manual do `pay` e a demo do KAM-108, pelos papeis de producao."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.pedido = self.criar_encomenda(self.tenant)
+        self.pay = self.ligar("pay_encomendas").cursor()
+        self.pay.execute("SET application_name TO 'pay'")
+        self.pay.execute("SELECT set_config('app.tenant_id', %s, true)", (self.tenant,))
+        self.pay.fetchone()
+
+    def sql(self, consulta: ConsultaDoTypeScript, *valores: object) -> list[list]:
+        self.pay.execute(consulta.sql, consulta.args(*valores))
+        return [list(x) for x in self.pay.fetchall()] if self.pay.description else []
+
+    def test_o_tecto_manual_le_se_com_o_papel_do_servico(self) -> None:
+        self.assertEqual(self.sql(TECTO_MANUAL, self.tenant), [[MANUAL_MAX]])
+        # Sem a chave nos limites, `NULL`: o servico recusa (fechado).
+        self.dar_limites(self.tenant, manual_max_minor=None)
+        self.confirmar(self.pay, self.tenant)
+        self.assertEqual(self.sql(TECTO_MANUAL, self.tenant), [[None]])
+
+    def test_a_demo_do_kam_108_pelo_servico(self) -> None:
+        (conta,) = self.sql(CONTA_DA_LOJA, self.tenant, "manual", ESTADOS_QUE_COBRAM)
+        self.assertEqual(str(conta[0]), self.conta)
+        cobranca = str(uuid.uuid4())
+        validade = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=24)
+        self.sql(INSERIR, cobranca, self.tenant, self.pedido, self.conta, "manual", None, VALOR, validade, "manual")
+        (lida,) = self.sql(DA_ENCOMENDA, self.pedido)
+        self.assertEqual((str(lida[0]), lida[3], lida[6]), (cobranca, None, "iniciada"))
+        (feito,) = self.sql(APPEND, cobranca, "referencia_emitida", self.conta, VALOR, "sistema", True,
+                            "informativo", None, "sistema", None, None, "{}", None)
+        self.assertEqual(feito[3], "emitida")
+        self.confirmar(self.pay, self.tenant)
+        # O cliente declara pelo agente; o dono confirma pelo canal.
+        self.assertEqual(self.declarar(cobranca, self.cliente, f"d:{uuid.uuid4().hex}")[2], "pendente_confirmacao")
+        veredicto = self.confirmar_manual(cobranca, self.dono, f"c:{uuid.uuid4().hex}", VALOR)
+        self.assertEqual((veredicto[2], veredicto[3]), ("paga", "confirma"))
+        self.confirmar(self.cursor, self.tenant)
+        self.semente.execute(
+            "SELECT envelope->'payload'->>'order_id' FROM platform.events_outbox "
+            " WHERE tenant_id = %s AND tipo = 'payment.manual_confirmed'", (self.tenant,))
+        self.assertEqual([str(x[0]) for x in self.semente.fetchall()], [self.pedido])

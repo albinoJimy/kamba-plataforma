@@ -1,0 +1,466 @@
+"""O pagamento manual pelo WhatsApp: o cliente declara, o dono confirma (KAM-318).
+
+As funcoes da base sao da revisao `0032` (KAM-054) e **sao elas que decidem**:
+a `manual_declarar` so regista a declaracao e poe a cobranca em
+`pendente_confirmacao`; a `manual_confirmar` corre o M-1, o M-4, o M-3 e o M-5
+numa transaccao e devolve a decisao. Este modulo so as chama, com o contacto e
+a mensagem do turno, e diz a decisao a quem escreveu.
+
+    declarar(ligacao, tenant, contacto, canal_msg_id, pedido, agora)  -> Declaracao
+    pendentes(ligacao, tenant, dono, agora)                           -> [Pendente]
+    confirmar(ligacao, tenant, dono, pendente, canal_msg_id, valor, agora)
+                                                                      -> Confirmacao
+
+## A declaracao e a *tool* `declarar_pagamento`, e a confirmacao nao e tool
+
+O cliente declara pela ToolLayer (os oito passos do §6.1, com o passo 4
+dispensado: decisao 4 do fundador de 2026-12-07). A confirmacao do dono e a
+regra deterministica da decisao 3 — a mensagem que e so um valor responde a
+unica accao pendente, **sem LLM** —, e corre fora do modelo pela
+`PortaDePagamentoManual`, como o envio da proposta do KAM-123 corre pela
+`PortaDeOrcamento`: quem decide e a `manual_confirmar`, e nao ha argumento que
+um modelo possa preencher.
+
+## A accao do dono e uma por cobranca
+
+A declaracao abre a `owner_actions` do tipo `confirmar_pagamento` com `ref` =
+`charge_id`, na **mesma** transaccao da `manual_declarar` e do aviso ao dono: a
+declaracao, a accao e o aviso nascem juntos ou nao nascem. A `UNIQUE (tenant_id,
+tipo, ref)` faz da repeticao a mesma accao, e a `manual_declarar` faz da mesma
+mensagem a mesma declaracao (`repetida`).
+
+A accao fecha-se `confirmada` so quando a base decide `confirma`. Um valor que
+nao bate deixa-a `pendente`, mas a `0032` devolve a cobranca a `emitida` pelo
+`confirmacao_manual_rejeitada`: a proxima confirmacao espera por uma declaracao
+nova do cliente, e os `pendentes` so contam as accoes cuja cobranca esta em
+`pendente_confirmacao`.
+
+## Os textos sao os `AVISOS` do `manual.ts`
+
+Copiados de `packages/core-ts/src/pagamentos/manual.ts` (`AVISOS`, M-9), sem
+acentos como la. **O do cliente sai sem o numero do pedido**: o
+`numero_publico` tem algarismos, e o *renderer* do §9.1 recusa algarismos num
+bloco `text` (o vendedor diz a frase pelo `compose`). Ao dono vai com o numero,
+pela resposta do KAM-224, que nao passa pelo validador.
+
+## O que nao se escreve em registo nenhum
+
+Nada deste modulo escreve *logs*: o desfecho volta a quem chamou. Sem telefone:
+o contacto e um `contact_id`, e o pedido o `numero_publico`.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import datetime
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any, Final
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from kamba_core import tenant_guard
+
+from ..dono import accoes
+from ..orcamento import regras
+from . import orcamento
+from .erros import NOT_FOUND
+from .especificacoes import ErroDeBackend, Executor, Pedido, Resposta
+
+#: O tipo da accao do dono (decisao 3 do fundador). O `CHECK` de
+#: `owner_actions.tipo` abre-se a ele pela revisao `0100`.
+TIPO_DA_ACCAO: Final = "confirmar_pagamento"
+
+#: Quanto tempo a accao vale. O silencio de 24 h do F-18
+#: (`JANELA_DE_SILENCIO_HORAS` do `manual.ts`): os quinze minutos do botao do
+#: KAM-118 eram curtos para o dono ir a app do banco.
+VALIDADE_DA_ACCAO: Final = datetime.timedelta(hours=24)
+
+#: O `PROVIDER_MANUAL` do `manual.ts`.
+PROVIDER_MANUAL: Final = "manual"
+
+#: Os `AVISOS` do `manual.ts` (M-9), copiados a letra.
+AO_CLIENTE: Final = (
+    "O pagamento do pedido {numero_publico} e confirmado pela loja, nao pela "
+    "KAMBA. Um comprovativo enviado por mensagem nao confirma pagamento."
+)
+AO_DONO: Final = (
+    "O cliente declara ter pago o pedido {numero_publico}. Confirme na SUA "
+    "app do banco antes de responder: uma imagem de comprovativo nao e prova."
+)
+DESAFIO: Final = "Escreva o valor que viu na sua app do banco, em kwanzas."
+SEGUNDA: Final = (
+    "O pedido {numero_publico} precisa de uma segunda aprovacao de outro "
+    "confirmador da loja."
+)
+RETIDO: Final = (
+    "O pedido {numero_publico} ficou retido para verificacao da KAMBA. "
+    "Nenhuma accao e necessaria da sua parte."
+)
+
+#: O `AO_CLIENTE` sem o numero (ver o cabecalho) e **com a ordem trocada**: a
+#: forma a letra sem o numero («O pagamento do seu pedido e confirmado») cai
+#: no `PROMESSA_PAGO` da guarda de saida (`pagamento` a menos de 20 caracteres
+#: de `confirmado`) e o turno saia pelo `safe_reply`. O sentido e o mesmo.
+AO_CLIENTE_SEM_NUMERO: Final = (
+    "Quem confirma o pagamento do seu pedido e a loja, nao a KAMBA. "
+    "Um comprovativo enviado por mensagem nao confirma pagamento."
+)
+
+#: A forma de um `numero_publico` (`CLASSE_DO_NUMERO` da revisao `0030`).
+NUMERO_PUBLICO: Final = re.compile(r"[0-9A-HJKMNP-TV-Z]{1,8}")
+
+# Os desfechos da declaracao. Lista **fechada**: o grafo escolhe a frase.
+DECLARADO: Final = "declarado"
+JA_DECLARADO: Final = "ja_declarado"
+QUAL_PEDIDO: Final = "qual_pedido"
+
+#: O detalhe do `NOT_FOUND` quando o contacto nao tem cobranca manual a espera.
+SEM_COBRANCA_MANUAL: Final = "sem_cobranca_manual"
+
+# ------------------------------------------------------------------- o SQL
+#
+# Em constantes de modulo, pela razao do `dono/accoes.py`: a suite de base
+# importa-as e corre **estas**.
+
+#: As cobrancas manuais do contacto a espera de pagamento. A `emitida` espera a
+#: declaracao; a `pendente_confirmacao` ja a teve.
+SQL_COBRANCAS_DO_CONTACTO: Final = (
+    "SELECT c.id, o.numero_publico, c.estado FROM platform.payment_charges c "
+    "JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id AND o.id = c.order_id "
+    "WHERE c.tenant_id = %s AND o.contact_id = %s AND c.provider = %s "
+    "AND c.estado IN ('emitida', 'pendente_confirmacao') "
+    "AND o.estado IN ('aguarda_pagamento', 'pendente_confirmacao') "
+    "ORDER BY c.criado_at DESC, c.id LIMIT 10"
+)
+
+#: `SQL_MANUAL_DECLARAR` do `manual.ts`, com os parametros do driver da casa.
+SQL_MANUAL_DECLARAR: Final = (
+    "SELECT confirmacao_id, event_id, estado_novo, repetida "
+    "FROM platform.manual_declarar("
+    "p_charge_id => %s::uuid, p_actor_contact_id => %s::uuid, "
+    "p_canal_msg_id => %s::text, p_evidencia_ref => %s::text)"
+)
+
+#: `SQL_MANUAL_CONFIRMAR` do `manual.ts`, com os parametros do driver da casa.
+SQL_MANUAL_CONFIRMAR: Final = (
+    "SELECT confirmacao_id, event_id, estado_novo, decisao, motivo, valor_bate, "
+    "sinal_id, repetida "
+    "FROM platform.manual_confirmar("
+    "p_charge_id => %s::uuid, p_actor_contact_id => %s::uuid, "
+    "p_canal_msg_id => %s::text, p_valor_declarado_minor => %s::bigint)"
+)
+
+#: O dono do tenant, a quem a accao pertence. Um so: a `definir_dono` da `0070`.
+SQL_DONO_DO_TENANT: Final = (
+    "SELECT contact_id FROM platform.contacts "
+    "WHERE tenant_id = %s AND papel = 'dono' "
+    "AND erased_at IS NULL AND merged_into IS NULL LIMIT 1"
+)
+
+#: As accoes `confirmar_pagamento` pendentes e validas deste dono, so com a
+#: cobranca a espera de confirmacao. Lidas por ordem de criacao.
+SQL_PENDENTES: Final = (
+    "SELECT a.action_id, c.id, o.numero_publico FROM platform.owner_actions a "
+    "JOIN platform.payment_charges c ON c.tenant_id = a.tenant_id AND a.ref = c.id::text "
+    "JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id AND o.id = c.order_id "
+    "WHERE a.tenant_id = %s AND a.contact_id = %s AND a.tipo = %s "
+    "AND a.estado = 'pendente' AND a.expira_at > %s "
+    "AND c.estado = 'pendente_confirmacao' "
+    "ORDER BY a.criado_at, a.action_id LIMIT %s"
+)
+
+
+class PagamentoManualRecusadoError(ValueError):
+    """A declaracao nao se faz. O `codigo` e o detalhe, sem valores."""
+
+    def __init__(self, codigo: str) -> None:
+        super().__init__(codigo)
+        self.codigo = codigo
+
+
+@dataclass(frozen=True, slots=True)
+class Declaracao:
+    """O desfecho da declaracao. `numero_publico` e `None` num `qual_pedido`."""
+
+    desfecho: str
+    numero_publico: str | None = None
+    action_id: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Pendente:
+    """Uma `confirmar_pagamento` pendente: a accao, a cobranca e o pedido."""
+
+    action_id: str
+    charge_id: str
+    numero_publico: str
+
+
+@dataclass(frozen=True, slots=True)
+class Confirmacao:
+    """O que a `manual_confirmar` decidiu. `motivo` e `None` num `confirma`."""
+
+    decisao: str
+    motivo: str | None
+    numero_publico: str
+    repetida: bool = False
+
+
+def _texto(valor: Any) -> str:
+    return str(valor).lower() if valor is not None else ""
+
+
+# --------------------------------------------------------------- declarar
+
+
+def declarar(
+    ligacao: Any,
+    tenant_id: str,
+    contact_id: str,
+    canal_msg_id: str,
+    pedido: str | None,
+    agora: datetime.datetime,
+) -> Declaracao:
+    """A declaracao «paguei» do cliente, a accao do dono e o aviso, numa transaccao.
+
+    Escolhe a cobranca manual do contacto: a do `pedido` quando ele casa um
+    `numero_publico` dos candidatos, senao a unica; com duas ou mais e nenhum
+    pedido que case, devolve `qual_pedido` e nada se escreve. Sem nenhuma levanta
+    `sem_cobranca_manual`.
+
+    Uma cobranca ja em `pendente_confirmacao` nao vai outra vez a
+    `manual_declarar` (nao ha aresta dela para si propria): devolve
+    `ja_declarado`, e a accao do dono continua a que esta.
+    """
+    with tenant_guard.tx(ligacao, tenant_id) as cursor:
+        cursor.execute(SQL_COBRANCAS_DO_CONTACTO, (tenant_id, contact_id, PROVIDER_MANUAL))
+        candidatos = [(_texto(c), str(n), e) for c, n, e in cursor.fetchall()]
+        if not candidatos:
+            raise PagamentoManualRecusadoError(SEM_COBRANCA_MANUAL)
+        escolhidos = [c for c in candidatos if pedido and c[1] == pedido.upper()]
+        if not escolhidos and len(candidatos) == 1:
+            escolhidos = candidatos
+        if len(escolhidos) != 1:
+            return Declaracao(QUAL_PEDIDO)
+        charge_id, numero, estado = escolhidos[0]
+        dono = _dono(cursor, tenant_id)
+        action_id = _abrir_accao(cursor, tenant_id, dono, charge_id, agora) if dono else None
+        if estado == "pendente_confirmacao":
+            return Declaracao(JA_DECLARADO, numero, action_id)
+        cursor.execute(SQL_MANUAL_DECLARAR, (charge_id, contact_id, canal_msg_id, None))
+        confirmacao_id, _evento, _estado_novo, repetida = cursor.fetchone()
+        if repetida:
+            return Declaracao(JA_DECLARADO, numero, action_id)
+        if dono:
+            orcamento.avisar_o_dono(
+                cursor,
+                tenant_id,
+                "\n".join((AO_DONO.format(numero_publico=numero), DESAFIO)),
+                f"pagamento:{charge_id}:{_texto(confirmacao_id)}:aviso_ao_dono",
+                agora,
+            )
+        return Declaracao(DECLARADO, numero, action_id)
+
+
+def _dono(cursor: Any, tenant_id: str) -> str | None:
+    cursor.execute(SQL_DONO_DO_TENANT, (tenant_id,))
+    linha = cursor.fetchone()
+    return _texto(linha[0]) if linha is not None else None
+
+
+def _abrir_accao(
+    cursor: Any, tenant_id: str, dono: str, charge_id: str, agora: datetime.datetime
+) -> str:
+    """A accao do dono, ou a que ja existe para esta cobranca (as cadeias do `propor`).
+
+    Nao e o `accoes.propor`, que abre transaccao propria: aqui a accao vai na da
+    declaracao.
+    """
+    cursor.execute(
+        accoes.SQL_PROPOR,
+        (tenant_id, dono, TIPO_DA_ACCAO, charge_id, agora + VALIDADE_DA_ACCAO),
+    )
+    linha = cursor.fetchone()
+    if linha is None:
+        # shortcut: a `ref` e o `charge_id`, pelo que uma segunda ronda de
+        # declaracao depois de a accao expirar (24 h) ou de se confirmar reusa a
+        # accao velha, e o dono nao a ve pendente. Revê-se com o F-18 por relogio
+        # (fora do ambito do KAM-318), que e quem abre a segunda ronda.
+        cursor.execute(accoes.SQL_ACCAO_DA_REF, (tenant_id, TIPO_DA_ACCAO, charge_id))
+        linha = cursor.fetchone()
+    return _texto(linha[0])
+
+
+# --------------------------------------------------------------- confirmar
+
+
+def pendentes(
+    ligacao: Any, tenant_id: str, contact_id: str, agora: datetime.datetime, limite: int = 10
+) -> list[Pendente]:
+    """As `confirmar_pagamento` deste dono que se podem confirmar agora."""
+    with tenant_guard.tx(ligacao, tenant_id) as cursor:
+        cursor.execute(SQL_PENDENTES, (tenant_id, contact_id, TIPO_DA_ACCAO, agora, limite))
+        linhas = cursor.fetchall()
+    return [Pendente(_texto(a), _texto(c), str(n)) for a, c, n in linhas]
+
+
+def confirmar(
+    ligacao: Any,
+    tenant_id: str,
+    contact_id: str,
+    pendente: Pendente,
+    canal_msg_id: str,
+    valor_minor: int,
+    agora: datetime.datetime,
+) -> Confirmacao:
+    """Chama a `manual_confirmar`, e fecha a accao so num `confirma`.
+
+    **A base decide**: este codigo nao compara o valor nem sabe quem confirma.
+    O fecho da accao e o *compare-and-set* do `dono/accoes.py` (pendente, no
+    prazo, do mesmo contacto), na mesma transaccao.
+    """
+    with tenant_guard.tx(ligacao, tenant_id) as cursor:
+        cursor.execute(
+            SQL_MANUAL_CONFIRMAR, (pendente.charge_id, contact_id, canal_msg_id, valor_minor)
+        )
+        _id, _evento, _estado, decisao, motivo, _bate, _sinal, repetida = cursor.fetchone()
+        if decisao == "confirma":
+            cursor.execute(
+                accoes.SQL_CONFIRMAR, (agora, tenant_id, pendente.action_id, contact_id, agora)
+            )
+            cursor.fetchone()
+    return Confirmacao(decisao, motivo, pendente.numero_publico, bool(repetida))
+
+
+def ler_mensagem_do_dono(texto: str) -> tuple[str | None, int] | None:
+    """`(numero_publico, valor_minor)` da mensagem do dono, ou `None` se nao for so isso.
+
+    Duas formas, e nenhuma pelo modelo (decisao 3 do fundador):
+
+    * **so um valor** — «25000», «25 000», «25.000», «25 000 Kz» — da
+      `(None, valor)`. Quem o le e o *parser* do orcamento
+      (`regras.ler_valor_do_dono`), em centimos (`MINOR_POR_KZ` = 100 do
+      `dinheiro.ts`). Exige um algarismo: «dois» sozinho e conversa;
+    * **o numero do pedido e o valor** — «7K3M9QXA 25 000» — da
+      `(numero, valor)`. O numero sao oito caracteres da classe do
+      `numero_publico`, e vem **primeiro**: um valor so e lido antes, e
+      «25 000» nunca e o pedido «25».
+    """
+    limpo = " ".join(texto.split())
+    primeiro, _espaco, resto = limpo.partition(" ")
+    if resto and re.fullmatch(r"[0-9A-HJKMNP-TV-Z]{8}", primeiro.upper()):
+        valor = _valor(resto)
+        if valor is not None:
+            return primeiro.upper(), valor
+    valor = _valor(limpo)
+    return (None, valor) if valor is not None else None
+
+
+def _valor(texto: str) -> int | None:
+    if not re.search(r"\d", texto):
+        return None
+    try:
+        return regras.ler_valor_do_dono(texto)
+    except regras.ValorRecusadoError:
+        return None
+
+
+# ------------------------------------------------------------------ a porta
+
+
+class PortaDePagamentoManual:
+    """A porta `pagamentos_manuais` das `Dependencias`: o no `confirm` do dono chama-a.
+
+    Uma ligacao por chamada, aberta e fechada aqui, pela razao da
+    `PortaDeConfirmacao`: e raro, e uma tomada guardada pedia um trinco para
+    nada. O papel e o `kamba_app`, que tem `EXECUTE` na `manual_confirmar`.
+    """
+
+    __slots__ = ("_abrir", "_relogio")
+
+    def __init__(
+        self,
+        abrir_ligacao: Callable[[], Any],
+        relogio: Callable[[], datetime.datetime] | None = None,
+    ) -> None:
+        self._abrir = abrir_ligacao
+        self._relogio = relogio or (lambda: datetime.datetime.now(datetime.UTC))
+
+    def _com_ligacao(self, funcao: Callable[..., Any], *argumentos: Any) -> Any:
+        ligacao = self._abrir()
+        try:
+            return funcao(ligacao, *argumentos)
+        finally:
+            try:
+                ligacao.close()
+            except Exception:  # noqa: BLE001 — a operacao ja aconteceu ou ja falhou
+                pass
+
+    async def pendentes(self, tenant_id: str, contact_id: str) -> list[Pendente]:
+        return await asyncio.to_thread(
+            self._com_ligacao, pendentes, tenant_id, contact_id, self._relogio()
+        )
+
+    async def confirmar(
+        self, tenant_id: str, contact_id: str, pendente: Pendente, canal_msg_id: str, valor_minor: int
+    ) -> Confirmacao:
+        return await asyncio.to_thread(
+            self._com_ligacao,
+            confirmar,
+            tenant_id,
+            contact_id,
+            pendente,
+            canal_msg_id,
+            valor_minor,
+            self._relogio(),
+        )
+
+
+# ------------------------------------------------------------------ a tool
+
+
+# Sem *docstring*: a de um modelo Pydantic vai ao esquema e, por ele, ao modelo de
+# linguagem (a licao do `get_store_info.py`).
+class ArgumentosDeDeclararPagamento(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    pedido: str | None = Field(default=None, pattern=r"^[0-9A-HJKMNP-TV-Z]{1,8}$")
+
+
+def executores(relogio: Callable[[], datetime.datetime] | None = None) -> dict[str, Executor]:
+    """O executor do `declarar_pagamento`, com o relogio do processo (ou o de um ensaio).
+
+    O contacto e a mensagem sao os do `ToolContext` (`contact_id`, `turn_id`, que
+    e o `wamid` da mensagem de entrada), e nunca argumentos: um `contact_id` no
+    esquema era um cliente a declarar o pagamento de outro.
+    """
+    agora = relogio or (lambda: datetime.datetime.now(datetime.UTC))
+
+    def declarar_pagamento(pedido: Pedido) -> Resposta:
+        if pedido.ligacao is None:
+            raise RuntimeError(
+                "o `declarar_pagamento` escreve na base e precisa de ligacao: uma "
+                "especificacao `plataforma` sem tomada e defeito de registo"
+            )
+        args = pedido.args
+        assert isinstance(args, ArgumentosDeDeclararPagamento)
+        try:
+            declaracao = declarar(
+                pedido.ligacao,
+                pedido.ctx.tenant_id,
+                pedido.ctx.contact_id,
+                pedido.ctx.turn_id,
+                args.pedido,
+                agora(),
+            )
+        except PagamentoManualRecusadoError as erro:
+            raise ErroDeBackend(NOT_FOUND, erro.codigo) from None
+        # **Sem *facts***: nada daqui e um numero que o cliente leia.
+        return Resposta(data={"desfecho": declaracao.desfecho})
+
+    return {"declarar_pagamento": declarar_pagamento}
+
+
+MODELOS: Final = {"declarar_pagamento": ArgumentosDeDeclararPagamento}

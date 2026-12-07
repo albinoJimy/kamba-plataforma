@@ -23,6 +23,13 @@
  * revisão `0029` garante no máximo uma activa por encomenda, e uma `paga`,
  * `falhada` ou `expirada` não é uma referência que se mande pagar.
  *
+ * **A cobrança manual (KAM-318, decisão 2 do fundador) também vai**, sem
+ * referência: é `emitida` de `provider = 'manual'`, e o AGR manda ao cliente as
+ * `manual_instrucoes` da conta em vez de Entidade + Referência. O `provider`, a
+ * `tentativa` (o evento correlaciona por `<cobrança>#<tentativa>`, a chave do
+ * *ledger* da `0029`) e o `numero_publico` (o `{numero_publico}` do aviso)
+ * vão para isso.
+ *
  * ## Só o agente
  *
  * O único chamador é o consumidor de eventos do AGR. O dono tem o painel, e um
@@ -50,11 +57,12 @@ import type { Leitura } from "../orders/cart.ts";
 export const SQL_REFERENCIA_DA_ENCOMENDA = `
   SELECT o.id AS order_id, o.estado, o.contact_id,
          c.id AS charge_id, c.referencia, c.amount_minor, c.currency, c.valid_until,
-         a.entidade, now() AS lido_em
+         a.entidade, now() AS lido_em,
+         c.provider, c.tentativa, a.manual_instrucoes AS instrucoes, o.numero_publico
     FROM platform.orders_mirror o
     LEFT JOIN platform.payment_charges c
            ON c.tenant_id = o.tenant_id AND c.order_id = o.id
-          AND c.estado = 'emitida' AND c.referencia IS NOT NULL
+          AND c.estado = 'emitida' AND (c.referencia IS NOT NULL OR c.provider = 'manual')
     LEFT JOIN platform.payment_accounts a
            ON a.tenant_id = c.tenant_id AND a.id = c.account_id
    WHERE o.tenant_id = $1 AND o.id = $2 AND o.deleted_at IS NULL
@@ -66,17 +74,25 @@ export interface CobrancaEmitida {
   readonly chargeId: string;
   /** `null` numa conta sem entidade: o AGR não manda uma referência sem ela. */
   readonly entidade: string | null;
-  readonly referencia: string;
+  /** `null` só na cobrança manual, que não tem referência (KAM-318). */
+  readonly referencia: string | null;
   /** Unidade menor, `bigint` pela razão da `OrderView`. */
   readonly valorMinor: bigint;
   readonly currency: string;
   /** O `valid_until` da cobrança, em ISO UTC. */
   readonly validaAte: string;
+  /** `'manual'` manda as instruções em vez de Entidade + Referência (KAM-318). */
+  readonly provider: string;
+  readonly tentativa: number;
+  /** As `manual_instrucoes` da conta; `null` se a conta não as tiver. */
+  readonly instrucoes: string | null;
 }
 
 /** O que sai do COM. **Sem telefone**: o contacto é o `contact_id`. */
 export interface ReferenciaDaEncomenda {
   readonly orderId: string;
+  /** O número que o cliente conhece: o `{numero_publico}` do aviso do manual. */
+  readonly numeroPublico: string;
   readonly estado: string;
   readonly contactId: string;
   readonly cobranca: CobrancaEmitida | null;
@@ -88,6 +104,10 @@ function instante(valor: unknown): string {
   return valor instanceof Date ? valor.toISOString() : String(valor);
 }
 
+function textoOuNulo(valor: unknown): string | null {
+  return valor === null || valor === undefined ? null : String(valor);
+}
+
 /** A linha lida, na forma da resposta. Exportada para o ensaio. */
 export function comoReferencia(linha: Readonly<Record<string, unknown>>): ReferenciaDaEncomenda {
   const chargeId = linha["charge_id"];
@@ -96,14 +116,18 @@ export function comoReferencia(linha: Readonly<Record<string, unknown>>): Refere
       ? null
       : {
           chargeId: String(chargeId),
-          entidade: linha["entidade"] === null || linha["entidade"] === undefined ? null : String(linha["entidade"]),
-          referencia: String(linha["referencia"]),
+          entidade: textoOuNulo(linha["entidade"]),
+          referencia: textoOuNulo(linha["referencia"]),
           valorMinor: BigInt(String(linha["amount_minor"])),
           currency: String(linha["currency"]),
           validaAte: instante(linha["valid_until"]),
+          provider: String(linha["provider"]),
+          tentativa: Number(linha["tentativa"]),
+          instrucoes: textoOuNulo(linha["instrucoes"]),
         };
   return {
     orderId: String(linha["order_id"]),
+    numeroPublico: String(linha["numero_publico"]),
     estado: String(linha["estado"]),
     contactId: String(linha["contact_id"]),
     cobranca,

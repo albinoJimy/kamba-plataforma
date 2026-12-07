@@ -55,11 +55,22 @@ class Cobranca:
     charge_id: str
     #: `None` numa conta sem entidade: a referencia nao se manda sem ela.
     entidade: str | None
-    referencia: str
+    #: `None` so na cobranca manual (KAM-318), que nao tem referencia.
+    referencia: str | None
     valor_minor: int
     currency: str
     #: O `valid_until` da cobranca, ISO UTC.
     valida_ate: str
+    #: KAM-318. Uma resposta sem `provider` e a de um COM anterior: nao e manual.
+    provider: str | None = None
+    #: A chave do *ledger* da manual e `<charge_id>#<tentativa>` (`0029`).
+    tentativa: int = 1
+    #: As `manual_instrucoes` da conta. `None` (ou so espacos) nao se manda.
+    instrucoes: str | None = None
+
+    @property
+    def manual(self) -> bool:
+        return self.referencia is None
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,6 +83,8 @@ class LeituraDaEncomenda:
     cobranca: Cobranca | None
     #: O instante da leitura, na base do COM: o `retrieved_at` dos *facts*.
     lido_em: str
+    #: O `{numero_publico}` do aviso do manual (KAM-318).
+    numero_publico: str | None = None
 
 
 class PortaDaEncomenda(Protocol):
@@ -125,13 +138,23 @@ def _cobranca(corpo: Any) -> Cobranca | None:
         valor_minor = valor
     else:
         raise EncomendaPorLer("resposta_sem_valorMinor")
+    provider = corpo.get("provider")
+    # KAM-318: so a manual vem sem referencia; as outras continuam a exigi-la.
+    manual = provider == "manual"
+    tentativa = corpo.get("tentativa", 1)
+    if isinstance(tentativa, bool) or not isinstance(tentativa, int) or tentativa < 1:
+        raise EncomendaPorLer("resposta_sem_tentativa")
+    instrucoes = corpo.get("instrucoes")
     return Cobranca(
         charge_id=_texto(corpo, "chargeId"),
         entidade=entidade,
-        referencia=_texto(corpo, "referencia"),
+        referencia=None if manual else _texto(corpo, "referencia"),
         valor_minor=valor_minor,
         currency=_texto(corpo, "currency"),
         valida_ate=_texto(corpo, "validaAte"),
+        provider=provider if isinstance(provider, str) else None,
+        tentativa=tentativa,
+        instrucoes=instrucoes if isinstance(instrucoes, str) else None,
     )
 
 
@@ -148,6 +171,7 @@ def ler_resposta(corpo: Mapping[str, Any], order_id: str) -> LeituraDaEncomenda:
         contact_id=_texto(corpo, "contactId"),
         cobranca=_cobranca(corpo.get("cobranca")),
         lido_em=_texto(corpo, "lidoEm"),
+        numero_publico=corpo.get("numeroPublico") if isinstance(corpo.get("numeroPublico"), str) else None,
     )
     if leitura.order_id.lower() != order_id.lower():
         raise EncomendaPorLer("resposta_de_outra_encomenda")

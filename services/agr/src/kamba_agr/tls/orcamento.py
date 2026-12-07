@@ -542,6 +542,26 @@ def _avisar_o_dono(cursor: Any, tenant_id: str, quote_id: str, agora: datetime.d
     pendentes, que o dono ve na primeira mensagem dele. **Nunca *template***:
     nem *push* fora da janela nem a categoria `marketing`.
     """
+    return avisar_o_dono(
+        cursor,
+        tenant_id,
+        regras.texto_do_aviso_ao_dono(quote_id),
+        f"orcamento:{quote_id}{SUFIXO_DO_AVISO_AO_DONO}",
+        agora,
+    )
+
+
+def avisar_o_dono(
+    cursor: Any, tenant_id: str, texto: str, chave: str, agora: datetime.datetime
+) -> str | None:
+    """O `texto` ao dono na conversa dele, so com a janela aberta. Devolve o `reply_id`, ou `None`.
+
+    O corpo do `_avisar_o_dono` (KAM-226), partilhado com o aviso da declaracao
+    de pagamento (KAM-318, `tls/pagamento_manual.py`): as mesmas regras — a
+    conversa do contacto `papel='dono'` em modo `bot`, a janela lida com a
+    margem, nunca *template* —, a mesma transaccao de quem chama, e a `chave`
+    de idempotencia na `agent_replies`.
+    """
     cursor.execute(SQL_CONVERSA_DO_DONO, (tenant_id, MODO_DO_BOT))
     linha = cursor.fetchone()
     if linha is None:
@@ -558,8 +578,8 @@ def _avisar_o_dono(cursor: Any, tenant_id: str, quote_id: str, agora: datetime.d
             "conversation_id": _texto(conversa),
             "thread_id": f"{tenant_id}:{dono}",
         },
-        regras.texto_do_aviso_ao_dono(quote_id),
-        chave=f"orcamento:{quote_id}{SUFIXO_DO_AVISO_AO_DONO}",
+        texto,
+        chave=chave,
         turno_iniciado_em=agora,
     )
 
@@ -1314,6 +1334,7 @@ __all__ = [
     "TEMPLATE_ORCAMENTO_EM_ESPERA",
     "TEMPLATE_ORCAMENTO_PRONTO",
     "UltimoPedido",
+    "avisar_o_dono",
     "avisar_sem_resposta",
     "cancelar",
     "enviar",

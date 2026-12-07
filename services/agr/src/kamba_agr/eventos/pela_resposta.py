@@ -144,6 +144,8 @@ class NotificacaoPelaResposta:
                     turno_iniciado_em=agora,
                 )
                 return LIVRE
+            if notificacao.so_na_janela:
+                return SEM_TEMPLATE
             # O *template* nao leva botoes (`saida._parametros_do_template`): os
             # da notificacao ficam, e o botao chega com o texto, quando o
             # cliente responder e a janela abrir.

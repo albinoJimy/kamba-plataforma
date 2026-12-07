@@ -5067,8 +5067,8 @@ MUTACOES = [
      "tests_encomendas"),
     # A tentativa anterior, `falhada` e com outros numeros, passa a contar.
     ('referencia ao cliente: a cobranca falhada conta como a emitida', COM_REFERENCIA,
-     "          AND c.estado = 'emitida' AND c.referencia IS NOT NULL",
-     "          AND c.referencia IS NOT NULL",
+     "          AND c.estado = 'emitida' AND (c.referencia IS NOT NULL OR c.provider = 'manual')",
+     "          AND (c.referencia IS NOT NULL OR c.provider = 'manual')",
      "tests_encomendas"),
     ('referencia ao cliente: a entidade le-se de outra conta do tenant', COM_REFERENCIA,
      "           ON a.tenant_id = c.tenant_id AND a.id = c.account_id",
