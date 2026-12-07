@@ -1051,6 +1051,20 @@ dobro, e não ganho deste ticket: o tecto do ganho continua a ser o tempo do
 `ordem-dos-ensaios` acabou antes do `coverage-python`: o registo dele sai no mesmo segundo do
 «testes Python verdes», sem espera.
 
+#### As suites dos guiões da fábrica correm no mesmo passo (KAM-320)
+
+As cinco suites de `.claude/skills/software-factory/scripts/tests/` não corriam
+em nenhum *gate*. O fundador decidiu ligá-las ao 4 a 2026-12-07, pela proposta
+do KAM-316. O `ci-4` lança o `$(MAKE) suites-da-fabrica` em segundo plano, logo
+a seguir ao `ordem-dos-ensaios`, com o registo em
+`ci/coverage/suites-da-fabrica.log`. O tratamento é o mesmo: o `wait`, o
+registo impresso inteiro, a linha `FALHA: suites-da-fabrica` e o registo
+apagado só no verde. O `coverage_gate` só corre com os três ramos verdes.
+
+O custo de 305 a 524 s que o KAM-316 mediu era do Windows. No contentor
+`python:3.12` as 107 correm em 2,4 s, pelo que o passo não se alonga. A matriz
+de vermelhos dos três ramos está na verificação do KAM-320.
+
 #### Os dois lados passam a medir o mesmo universo (KAM-132)
 
 Vale dizê-lo antes da taxonomia, porque durante onze versões deste documento
@@ -3287,3 +3301,4 @@ sobrevivem ao PR.
 | 1.73 | Dezembro 2026 | **KAM-305: as suites de `tools/` do *gate* 4 correm em paralelo.** O `coverage-python` passa a dois lotes: 37 suites em paralelo, `$(JOBS_COBERTURA)` de cada vez, e depois a `supply_chain` sozinha. Cada suite corre com `coverage run --parallel-mode`, e o `coverage combine` vem antes do `lcov`. O registo de cada suite fica marcado antes de ela ser lançada, por isso uma suite que nunca corra fica vermelha. A cobertura é a mesma: estratos iguais no *runner* e LCOV igual byte a byte em contentor, sobre a mesma árvore. A `supply_chain` corre à parte por contenção, e não por estado partilhado: perde até 2,6 vezes ao lado das outras. Medido no §3. Sem *job* novo; o agregador e os limiares não mudam. | Equipa KAMBÁ |
 | 1.74 | Dezembro 2026 | **KAM-306: o tempo de cada suite de `tools/` fica medido no *runner*, e as que relêem o repositório passam a lê-lo uma vez.** Tabela das 38 suites no §3, *gate* 4, ordenada pelo `Ran N tests in Xs` de cada uma; a causa nomeada nas cinco mais lentas, com o caso que a mostra. Em seis suites a leitura ou o canário sobre a árvore real passa a correr uma vez por módulo ou por classe, com cópia por chamador e a CLI exercida por um espião que exige a raiz: **menos 573 a 696 s por passagem** nas seis tocadas, medido no mesmo *job* antes e depois, sem nenhum ensaio a menos. **O `canon_lint` e o `k3s_staging` não desceram**: o custo deles é o *lint* inteiro corrido por mutante, e tirá-lo é dentro dos *lints*. Catorze mutações à mão mortas pelos ensaios tocados; uma das nove do `db/mutacoes.py` sobre o `isolamento` sobrevive, e sobrevive igual com os ensaios da base. | Equipa KAMBÁ |
 | 1.75 | Dezembro 2026 | **KAM-311: o `ordem-dos-ensaios` corre ao lado do `coverage-python` no *gate* 4.** O `ci-4` lança-o em segundo plano, com o registo em `ci/coverage/ordem-dos-ensaios.log`, e o `wait` espera pelos dois; um vermelho de qualquer um falha o alvo, e o `coverage_gate` só corre com os dois verdes. Nenhuma passagem sai. A receita abre com um `trap` que manda TERM ao grupo num Ctrl-C, e fica presa por igualdade de texto. O `test_9` do `test_golden` muta uma cópia e não o `nos.py` real, e o `test_minimizacao` publica o `ci/pii/` com `os.replace`. O passo `make ci-4` desce de 1 671 s para 1 033 s pelas medianas, com quatro amostras antes e três depois. Medido no §3. | Equipa KAMBÁ |
+| 1.76 | Dezembro 2026 | **KAM-320: as suites dos guiões da `software-factory` correm no *gate* 4.** O `ci-4` lança o alvo `suites-da-fabrica` em segundo plano, ao lado do `coverage-python`, com o registo em `ci/coverage/suites-da-fabrica.log`. Decisão do fundador de 2026-12-07, pela proposta do KAM-316. | Equipa KAMBÁ |

@@ -225,16 +225,25 @@ class TestCablagemNoMakefile(unittest.TestCase):
         '\t@mkdir -p ci/coverage\n'
         "\t@trap 'trap - INT TERM HUP; kill -TERM 0 2>/dev/null; exit 130' INT TERM HUP; \\\n"
         '\t  registo="$(ROOT)/ci/coverage/ordem-dos-ensaios.log"; \\\n'
+        '\t  registo_fabrica="$(ROOT)/ci/coverage/suites-da-fabrica.log"; \\\n'
         '\t  $(MAKE) ordem-dos-ensaios >"$$registo" 2>&1 & ordem=$$!; \\\n'
+        '\t  $(MAKE) suites-da-fabrica >"$$registo_fabrica" 2>&1 & fabrica=$$!; \\\n'
         '\t  cobertura=0; $(MAKE) coverage-python || cobertura=$$?; \\\n'
         '\t  estado_ordem=0; wait $$ordem || estado_ordem=$$?; \\\n'
+        '\t  estado_fabrica=0; wait $$fabrica || estado_fabrica=$$?; \\\n'
         '\t  cat "$$registo"; \\\n'
         '\t  if [ "$$estado_ordem" != "0" ]; then \\\n'
         '\t    echo "    FALHA: ordem-dos-ensaios (codigo $$estado_ordem)" >&2; \\\n'
         '\t  else \\\n'
         '\t    rm -f "$$registo"; \\\n'
         '\t  fi; \\\n'
-        '\t  if [ "$$cobertura" != "0" ] || [ "$$estado_ordem" != "0" ]; then exit 1; fi\n'
+        '\t  cat "$$registo_fabrica"; \\\n'
+        '\t  if [ "$$estado_fabrica" != "0" ]; then \\\n'
+        '\t    echo "    FALHA: suites-da-fabrica (codigo $$estado_fabrica)" >&2; \\\n'
+        '\t  else \\\n'
+        '\t    rm -f "$$registo_fabrica"; \\\n'
+        '\t  fi; \\\n'
+        '\t  if [ "$$cobertura" != "0" ] || [ "$$estado_ordem" != "0" ] || [ "$$estado_fabrica" != "0" ]; then exit 1; fi\n'
         '\t@echo "==> gate 4: cobertura contra ci/thresholds.yaml"\n'
         '\t@if [ -x "$(VENV_PYTHON)" ]; then PY="$(VENV_PYTHON)"; else PY="$(PYTHON)"; fi; \\\n'
         '\t  "$$PY" tools/coverage_gate.py --root $(ROOT)'
@@ -251,6 +260,38 @@ class TestCablagemNoMakefile(unittest.TestCase):
         self.assertEqual(len(re.findall(r'(?m)^ci-4:', self.texto)), 1)
         depois = self.texto[self.texto.index(self.RECEITA_DO_CI_4) + len(self.RECEITA_DO_CI_4) :]
         self.assertRegex(depois, r'^\n\n#')
+
+    #: O alvo do KAM-320, inteiro. Quem o mudar muda esta copia.
+    RECEITA_DA_FABRICA = (
+        'suites-da-fabrica:\n'
+        '\t@echo "==> suites da fabrica: .claude/skills/software-factory/scripts/tests (KAM-320)"\n'
+        '\t@if [ ! -x "$(VENV_PYTHON)" ]; then \\\n'
+        '\t  echo "    ERRO: $(VENV) nao existe. Corra \'make bootstrap\'." >&2; exit 1; \\\n'
+        '\tfi\n'
+        '\t@cd .claude/skills/software-factory/scripts && \\\n'
+        '\t  "$(ROOT)/$(VENV_PYTHON)" -m unittest discover -s tests'
+    )
+
+    def test_as_suites_da_fabrica_correm_no_ci_4(self) -> None:
+        """KAM-320: em segundo plano, lancadas antes do `coverage-python`, e o
+        alvo corre a pasta dos guioes da `software-factory`."""
+        receita = self._receita_do_ci_4()
+        self.assertIn('$(MAKE) suites-da-fabrica >"$$registo_fabrica" 2>&1 &', receita)
+        self.assertLess(
+            receita.index('$(MAKE) suites-da-fabrica'),
+            receita.index('$(MAKE) coverage-python'),
+        )
+        # Por igualdade, e uma so definicao: um `|| true` no fim, ou uma segunda
+        # receita (o make corre a ultima), davam o *gate* verde com as suites
+        # vermelhas, e um ensaio por substring nao via nenhum dos dois
+        # (achados da revisao adversarial do KAM-320).
+        self.assertEqual(len(re.findall(r'(?m)^suites-da-fabrica:', self.texto)), 1)
+        alvo = self.texto[self.texto.index('\nsuites-da-fabrica:') + 1 :]
+        alvo = alvo[: alvo.index('\n\n')]
+        self.assertEqual(alvo, self.RECEITA_DA_FABRICA)
+        bloco = self.texto[self.texto.index('.PHONY:') :]
+        bloco = bloco[: bloco.index('\n\n')]
+        self.assertIn('suites-da-fabrica', bloco.split())
 
     def test_o_alvo_existe_e_esta_em_phony(self) -> None:
         self.assertRegex(self.texto, r'(?m)^ordem-dos-ensaios:')
