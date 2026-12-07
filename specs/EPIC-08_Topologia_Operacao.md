@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.74 |
+| Versão | 1.75 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -83,6 +83,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | KAM-310 | A página da política de privacidade de `staging` versionada, para sobreviver ao reinício da borda | fix | S | P1 | KAM-272, KAM-273 |
 | KAM-319 | A corrida dos dois `CronJob` de `staging` que nascem no mesmo minuto: medida contentor a contentor, e fechada pela opção que o fundador escolher | fix | S | P1 | KAM-309 |
 | KAM-321 | Os serviços de `staging` que abrem a base esperam pelas regras de rede do Pod novo, como os passos e os `CronJob` | fix | S | P1 | KAM-309 |
+| KAM-322 | As ligações ao Postgres de longa duração sem tratador de `error`: uma substituição da base derruba o `worker-canal` | fix | M | P1 | — |
 
 ---
 
@@ -5664,7 +5665,7 @@ Medido a 2026-12-07, sobre a `44cbc992`.
 | 1. O gerador dá a espera a quem abre a base | **satisfeito** | `python -m k3s_staging gerar` reescreveu os 19 manifestos de serviço que esperam pela marca, com 25 linhas cada. `gerar --verificar` dá rc=0 |
 | 2. O lint prende-o nos dois sentidos | **satisfeito** | `python -m k3s_staging check`: `conforme`. Os dois canários estão em `test_lint.py`, com um `subTest` por serviço e por `Deployment` |
 | 3. A espera corre na imagem da base | **satisfeito** | `test_quem_espera_pela_marca_espera_pela_rede_com_a_imagem_da_base`, na suite `tools/k3s_staging/tests`: `Ran 122 tests in 361.198s`, `OK`. A revisão adversarial achou que o ensaio dava a todas as origens a mesma imagem, e que uma espera na imagem do serviço passava verde. A imagem da base passou a ser outra; com o `completar` mutado para pôr a imagem do serviço na espera, o ensaio fica vermelho, com `FAILED (failures=16)`: um `subTest` por cada serviço com imagem própria. O `test_aplicar` inteiro, depois da emenda: `Ran 33 tests`, `OK` |
-| 4. No nó, depois da fusão | **por medir** | Depende da fusão: o `staging` corre a `main` |
+| 4. No nó, depois da fusão | **NÃO VERIFICADO** | Lido no nó a 2026-12-07, só de leitura: o `staging` corre a `449763e9`, anterior a este ticket, e nenhum `Deployment` tem a espera. A linha de base sem a espera é de **1 reinício no arranque em cerca de 54 arranques** de Pods de serviço (1 no `aplicar` da `5b069737`, 0 nos dois da `449763e9`, às 19:23 e às 22:00 UTC). Com esta taxa, dois `aplicar` sem reinícios não distinguem «com espera» de «sem espera»: mostram só que a espera não parte o arranque. **Credor:** o próximo `aplicar` da `186757bb` ou de uma `main` posterior. A mesma leitura achou o defeito do **KAM-322** |
 | 5. Nada muda em `prod` | **satisfeito** | O `git diff` do critério sai vazio |
 
 A revisão adversarial deu um achado confirmado, o do critério 3, e quatro mortos: o lint nunca lê um manifesto completado com a imagem; a espera partilha as etiquetas de rede e o resolvedor do Pod; os dois canários procuram cada um o texto exacto da sua regra; e as contagens batem. Fica um plausível de risco baixo: o `ensaio.py` do servidor de ensaio não dá imagem ao contentor de entrada no `--validate=strict`, como já não dava aos `CronJob`. Só um ensaio real o confirma.
@@ -5677,6 +5678,133 @@ Lê specs/EPIC-08_Topologia_Operacao.md (blocos KAM-321, KAM-309 e KAM-294) e to
 Objectivo: o gerador dá aos Deployment que montam a marca base-preparada o mesmo contentor espera-pela-base dos CronJob; o lint prende-o nos dois sentidos; no nó, dois aplicar seguidos sem reinícios.
 Regras: o contentor é o mesmo dos jobs, sem cópia; nada muda em prod; nenhum endereço, domínio, nó nem nome de Pod com sufixo versionado.
 Testes: os canários do lint, o ensaio do aplicar e os dois aplicar no nó depois da fusão.
+```
+
+---
+
+## KAM-322 — As ligações ao Postgres de longa duração sem tratador de `error`: uma substituição da base derruba o `worker-canal`
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-08 — Topologia e Operação |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P1 |
+| Estimativa | M |
+| Dependências | — |
+| Bloqueia | — |
+| Responsável sugerido | Plataforma/SRE |
+| Documentos de referência | `../services/worker-canal/src/entrada.ts`, `../services/worker-canal/src/publicador.ts`, `../services/worker-canal/src/consumidor.ts`, `../packages/core-ts/src/eventos/trabalhador_bullmq.ts`, `../packages/core-ts/src/logger/index.ts`, `../docs/logs.md`, o bloco do KAM-321 |
+
+### Contexto
+
+A 2026-12-07, ao ler o `staging` para o critério 4 do KAM-321, viu-se que o Pod do Postgres foi substituído às
+20:46:33 UTC (um `ReplicaSet` novo, pelo que houve escrita no `Deployment`: INDÍCIO de um `aplicar` de outra
+sessão). Às 20:46:32 UTC, no segundo em que a base antiga fechou as ligações, **5 Pods** saíram
+com 1: o `worker-canal-entrada` (2 réplicas), o `worker-canal-publicador` (2) e o `worker-canal-consumidor` (1). O
+registo do contentor anterior de cada um acaba em `excepcao_nao_tratada:DatabaseError`. Tinham arrancado havia 83
+minutos, e o kubelet recriou os contentores no mesmo Pod. **CONFIRMADO** pelo `restartCount`, pelo
+`lastState.terminated` (código 1, à mesma hora) e pelo registo anterior de cada Pod, lidos às 22:02 UTC, quando os
+cinco Pods ainda eram os das 19:23 UTC.
+
+**A causa, CONFIRMADA pelo código.** Um `pg.Client` aberto no arranque e usado para sempre não tem ouvinte de
+`error`. Quando o servidor fecha a ligação, o `Client` emite `error`; sem ouvinte, o `EventEmitter` lança, e o
+`instalar()` do *logger* (`packages/core-ts/src/logger/index.ts`) regista a classe e sai com 1:
+
+| Onde | Ligação | Tratador de `error` |
+|---|---|---|
+| `services/worker-canal/src/entrada.ts:565-569` | `bd`, `resolvedorBd`, `identidadeBd` | nenhum |
+| `services/worker-canal/src/publicador.ts:97` | `bd` (com o *lock* do publicador) | nenhum |
+| `services/worker-canal/src/consumidor.ts:391` | `operacao` (o reconciliador) | nenhum; o `envios` (:399) e o `pool` (:404) têm |
+
+**A varredura** dos `new Client(` e `new Pool(` fora dos ensaios, a 2026-12-07 sobre a `186757bb`:
+
+| Onde | Forma | Estado |
+|---|---|---|
+| `services/worker-canal/src/entrada.ts:602`, `services/worker-canal/src/consumidor.ts:429`, `services/com/src/payments/consumidor.ts:97`, `services/pay/src/server.ts:209`, `services/onboarding-web/src/lote/processo.ts:1031` e `:1064`, `services/onboarding-web/src/provisionamento/processo.ts:177` | `Client` da fábrica `ligar` do `criarTrabalhadores`: um por fila, aberto à primeira entrega e guardado | **INDÍCIO** do mesmo defeito. O `trabalhador_bullmq.ts` não lhe põe ouvinte. O `largarLigacao` só corre depois de uma consulta falhar, e não quando a ligação cai parada. Não caíram às 20:46 porque, sem entregas em `staging`, nenhuma estava aberta |
+| `services/com/src/server.ts:234` (`pool`), `services/pay/src/server.ts:75-76` (`poolDaApp`, `poolDosHooks`) | `pg.Pool` sem ouvinte | **INDÍCIO**: um `Pool` emite `error` quando cai uma ligação **parada** dele. O COM e o `pay` não reiniciaram às 20:46, e é provável que não tivessem nenhuma parada (por omissão o `Pool` fecha uma ligação parada ao fim de 10 s, segundo a documentação do `node-postgres`: INDÍCIO) |
+| `services/worker-canal/src/consumidor.ts:399` e `:404`, `services/onboarding-web/src/lote.ts:68-69` e `:86`, `services/onboarding-web/src/provisionamento.ts:45-46` | `pg.Pool` com ouvinte só no conjunto | **INDÍCIO**: enquanto empresta um cliente, o `Pool` tira-lhe o ouvinte, e o `error` sai do cliente (nota do achado 7 do KAM-217, em `services/onboarding-web/src/server.ts:612-617` e `services/com/src/server.ts:279-282`). Uma substituição da base a meio de um envio ou de uma volta do lote derruba o processo |
+| `services/com/src/server.ts:274`, `services/onboarding-web/src/server.ts:604` | `pg.Pool` com ouvinte no conjunto e em cada cliente (`on("connect")`) | conforme |
+| `services/pay/src/sandbox_real.ts:28` | `pg.Pool` de um comando de uma volta (`pay/src/sandbox.ts`, que fecha no fim) | conforme, como os `CronJob` |
+| `services/com/src/payments/consumidor.ts:79` | `Client` de arranque | conforme: fecha-se no `finally`, antes de levantar os *workers* |
+| `services/com/src/orders/varrer_prazo_do_dono.ts`, `services/com/src/orders/varrer_sem_referencia.ts` | `Client` de um `CronJob` | conforme: vivem uma volta, e um erro faz o `Job` sair com 1, que é o que se quer |
+
+**Vale também em `prod`.** O *compose* de `prod` corre as mesmas imagens. Um reinício do contentor do Postgres, um
+*failover* ou um `pg_terminate_backend` derrubam os mesmos processos. Com uma réplica e `restart`, o serviço fica em
+baixo até o Docker o recriar, e o que estava a meio perde-se; a entrega volta pela fila. O *lock* do publicador
+(`pg_try_advisory_lock`, de sessão) liberta-se sozinho quando a sessão morre, pelo que não fica preso.
+
+### Objectivo
+
+Uma ligação que cai deixa de derrubar o processo sem registo próprio. Uma ligação que se pode reabrir reabre-se, e
+uma que não se pode reabrir sai de forma ordenada, com registo próprio.
+
+### Critérios de Aceitação
+
+- [ ] **Os `Client` de arranque usados para sempre** (`entrada.ts` ×3, `publicador.ts`, `operacao` do `consumidor.ts`)
+  têm ouvinte de `error`. Cada um regista um desfecho próprio, sem a mensagem (`docs/logs.md`), e faz uma de duas
+  coisas, por ligação: religa, ou sai de forma ordenada, com código diferente de 0. O *lock* do publicador não
+  precisa de ser largado: é de sessão, e a sessão já morreu. **Proposta:** sair de forma ordenada, que é o mínimo que não perde registo; religar fica para quando
+  a medição o pedir.
+- [ ] **Os `Client` da fábrica `ligar`** recebem ouvinte de `error` no `trabalhador_bullmq.ts`, e não em cada serviço.
+  O ouvinte larga só o seu próprio `Client` (o mesmo que o emitiu, e não o da promessa `minha` do momento, que já pode
+  ser outro), e a entrega seguinte abre outra. Sem reinício do processo. Cobre os sete da fábrica, os três do
+  `onboarding-web` incluídos.
+- [ ] **Os `Pool` sem ouvinte ou com ouvinte só no conjunto** (`com/server.ts:234`, `pay/server.ts:75-76`,
+  `worker-canal/src/consumidor.ts:399` e `:404`, `onboarding-web/src/lote.ts:68-69` e `:86`,
+  `onboarding-web/src/provisionamento.ts:45-46`) ficam com os dois ouvintes, como o `onboarding-web/src/server.ts:604`:
+  `on("error")` no conjunto e `on("connect")` que põe `on("error")` em cada cliente, com registo próprio.
+- [ ] **Um ensaio por forma, que mata a mutação de tirar o ouvinte.** Para cada uma das três formas, um ensaio derruba
+  a ligação e exige que o processo não saia pela `excepcao_nao_tratada`. Na base de ensaio, com
+  `pg_terminate_backend` à ligação do serviço; ou, onde a base não estiver ao alcance, com um `Client` cujo `emit`
+  de `error` lança quando não tem ouvinte. Tirado o `.on('error')` de cada sítio, um de cada vez, o ensaio respectivo
+  fica vermelho. Regista-se o comando e a saída de cada mutante.
+- [ ] **Um ensaio de inventário** falha quando aparece em `services/*/src` ou em `packages/core-ts/src` um
+  `new Client(`, `new pg.Client(`, `new Pool(` ou `new pg.Pool(` sem o seu ouvinte, fora de uma lista fechada de
+  excepções com razão: os `CronJob` e os comandos de uma volta, as ligações fechadas no `finally`, e os `Client`
+  devolvidos por uma fábrica `ligar` do `criarTrabalhadores`, cujo ouvinte está no `core-ts`. Um `Pool` só conta
+  como conforme com os dois ouvintes do critério anterior. É um ensaio, e não um *gate* novo.
+- [ ] **No nó de `staging`, depois da fusão:** com a pilha aplicada e de pé, substitui-se o Pod do Postgres
+  (`rollout restart` do `postgres`). Nenhum Pod de serviço sai pela `excepcao_nao_tratada`; os que saírem de forma
+  ordenada registam o desfecho próprio. Registam-se a hora UTC, o `restartCount` antes e depois, e o desfecho de cada
+  serviço.
+- [ ] **Nada muda nos ficheiros de `prod`.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. A correcção chega a `prod` pelas imagens.
+
+### Detalhes Técnicos
+
+- **Componentes:** os três ficheiros do `worker-canal`, o `trabalhador_bullmq.ts` do `core-ts`, o `server.ts` do COM,
+  o `server.ts` do `pay`, o `lote.ts` e o `provisionamento.ts` do `onboarding-web`, e os ensaios de cada um.
+- **Esquema:** nenhum. **Nomes:** os desfechos novos de registo seguem a *allowlist* do `docs/logs.md` e entram no
+  dicionário se o pedirem.
+- **Para o ensaio dos `Client` de arranque:** nascem dentro do `principal()`, sem forma de os injectar, e três não
+  têm `application_name` (`entrada.ts:567` e `:569`, `publicador.ts:97`). O mutante só morre com o processo num
+  subprocesso contra a base de ensaio, e o `pg_terminate_backend` escolhe a sessão pelo papel ou pelo `pid`; ou
+  dá-se `application_name` a cada um, que também ajuda a ler o `pg_stat_activity`.
+- **O `pg.Client` não religa sozinho:** depois de uma queda, toda a consulta devolve «Client has encountered a
+  connection error and is not queryable» (nota do `largarLigacao`). Religar é abrir outro `Client`.
+- **Fora do âmbito:** as ligações Python (`psycopg`), que não usam `EventEmitter`; e o *failover* da base em `prod`,
+  que é do KAM-079 e do KAM-085.
+
+### Testes Requeridos
+
+- Um ensaio por forma (arranque, fábrica `ligar`, `Pool`), com o mutante de tirar o ouvinte a ficar vermelho.
+- O ensaio de inventário dos `new Client(` e `new Pool(`.
+- A substituição do Postgres no nó de `staging`, depois da fusão.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-322 da KAMBÁ (ligações ao Postgres de longa duração sem tratador de error).
+Lê specs/EPIC-08_Topologia_Operacao.md (bloco KAM-322), packages/core-ts/src/eventos/trabalhador_bullmq.ts (largarLigacao) e docs/logs.md.
+Objectivo: ouvinte de error nos Client de arranque, nos da fábrica ligar e nos Pool que o não têm; quem pode religar religa, quem não pode sai de forma ordenada com registo próprio.
+Regras: um ensaio por forma que mata a mutação de tirar o ouvinte; um ensaio de inventário dos new Client( e new Pool(; nada muda nos ficheiros de prod; sem gate novo.
+Testes: os ensaios por forma, o inventário e a substituição do Postgres no nó de staging depois da fusão.
 ```
 
 ---
@@ -5795,3 +5923,5 @@ Testes: os canários do lint, o ensaio do aplicar e os dois aplicar no nó depoi
 | 1.72 | Dezembro 2026 | Escrita como 1.69 e renumerada na integração, depois do KAM-308, do KAM-267 e do KAM-309. **KAM-078, segunda volta da preparação**, sem secção de verificação: o ticket continua aberto. O deploy em `staging` pelo `python -m release staging`, o `aplicar` do k3s com reversão automática para a revisão de antes, medido no nó: o deploy da `main` implantado, e uma release deliberadamente inválida revertida em 193 s sem intervenção, com a borda a 200 o tempo todo. Três perguntas novas ao fundador: o gatilho automático contra a regra `chave-estatica-no-ci`, a guarda do *smoke* sem listas de produção, e o ensaio das 1.500 mensagens sem simuladores | Equipa KAMBÁ |
 | 1.73 | Dezembro 2026 | Escrita como 1.72 e renumerada na integração, depois do KAM-078. **KAM-319** acrescentado, sem implementação, por decisão do fundador de 2026-12-06 sobre o critério 2 do KAM-309: a corrida dos dois `CronJob` de `staging` que nascem no mesmo minuto. O ticket mede no nó, contentor a contentor, de onde vêm os pacotes rejeitados à frente do `dns`, propõe ao fundador como a fechar e mede a opção escolhida. Depende do KAM-309, cujo `Bloqueia` o ganha, e passa a ser o credor do critério 2 e da linha 1 da DoD dele. | Equipa KAMBÁ |
 | 1.74 | Dezembro 2026 | **KAM-321** acrescentado e entregue no mesmo PR, menos a medição no nó, que espera pela fusão. O `worker-canal-entrada` reiniciou uma vez no `aplicar` da `5b069737`, com `excepcao_nao_tratada:Error` antes do `midia_ligada`. A causa provável, um `connect` à base antes de as regras de rede do Pod novo chegarem, é INDÍCIO. Os `Deployment` de serviço que montam a marca `base-preparada` passam a levar o contentor `espera-pela-base` dos `CronJob` (KAM-309), e o lint prende-o nos dois sentidos. O `Bloqueia` do **KAM-309** ganha o 321. | Equipa KAMBÁ |
+| 1.75 | Dezembro 2026 | **KAM-322** acrescentado, sem implementação: às 20:46:32 UTC de 2026-12-07 a substituição do Pod do Postgres de `staging` derrubou 5 Pods do `worker-canal` com `excepcao_nao_tratada:DatabaseError`, porque os `pg.Client` de longa duração não têm ouvinte de `error`; a varredura acha a mesma forma nos sete `Client` da fábrica `ligar`, em dois `Pool` sem ouvinte e em cinco com
+ouvinte só no conjunto, e vale também em `prod`. E o critério 4 do **KAM-321** fica **NÃO VERIFICADO**, com a linha de base lida no nó (1 reinício no arranque em cerca de 54) e o credor no próximo `aplicar` da `186757bb` ou posterior. | Equipa KAMBÁ |
