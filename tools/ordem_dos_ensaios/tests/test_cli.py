@@ -261,6 +261,17 @@ class TestCablagemNoMakefile(unittest.TestCase):
         depois = self.texto[self.texto.index(self.RECEITA_DO_CI_4) + len(self.RECEITA_DO_CI_4) :]
         self.assertRegex(depois, r'^\n\n#')
 
+    #: O alvo do KAM-320, inteiro. Quem o mudar muda esta copia.
+    RECEITA_DA_FABRICA = (
+        'suites-da-fabrica:\n'
+        '\t@echo "==> suites da fabrica: .claude/skills/software-factory/scripts/tests (KAM-320)"\n'
+        '\t@if [ ! -x "$(VENV_PYTHON)" ]; then \\\n'
+        '\t  echo "    ERRO: $(VENV) nao existe. Corra \'make bootstrap\'." >&2; exit 1; \\\n'
+        '\tfi\n'
+        '\t@cd .claude/skills/software-factory/scripts && \\\n'
+        '\t  "$(ROOT)/$(VENV_PYTHON)" -m unittest discover -s tests'
+    )
+
     def test_as_suites_da_fabrica_correm_no_ci_4(self) -> None:
         """KAM-320: em segundo plano, lancadas antes do `coverage-python`, e o
         alvo corre a pasta dos guioes da `software-factory`."""
@@ -270,10 +281,14 @@ class TestCablagemNoMakefile(unittest.TestCase):
             receita.index('$(MAKE) suites-da-fabrica'),
             receita.index('$(MAKE) coverage-python'),
         )
-        alvo = self.texto[self.texto.index('\nsuites-da-fabrica:') :]
+        # Por igualdade, e uma so definicao: um `|| true` no fim, ou uma segunda
+        # receita (o make corre a ultima), davam o *gate* verde com as suites
+        # vermelhas, e um ensaio por substring nao via nenhum dos dois
+        # (achados da revisao adversarial do KAM-320).
+        self.assertEqual(len(re.findall(r'(?m)^suites-da-fabrica:', self.texto)), 1)
+        alvo = self.texto[self.texto.index('\nsuites-da-fabrica:') + 1 :]
         alvo = alvo[: alvo.index('\n\n')]
-        self.assertIn('cd .claude/skills/software-factory/scripts', alvo)
-        self.assertIn('-m unittest discover -s tests', alvo)
+        self.assertEqual(alvo, self.RECEITA_DA_FABRICA)
         bloco = self.texto[self.texto.index('.PHONY:') :]
         bloco = bloco[: bloco.index('\n\n')]
         self.assertIn('suites-da-fabrica', bloco.split())
