@@ -15,7 +15,8 @@ primeira versao deste ficheiro prometia isto e so fazia a primeira linha:
     atributos          `ALTER ROLE ... BYPASSRLS` num `kamba_app` e desfeito
     pertencas          `GRANT kamba_batch TO kamba_app` punha a aplicacao a um
                        `SET ROLE` de contornar a RLS; todas as pertencas dos
-                       papeis, nos dois sentidos, sao revogadas
+                       papeis, nos dois sentidos, sao revogadas, menos as do
+                       `PERTENCAS`, que se repoem com as opcoes de la
     configuracao       `ALTER ROLE ... SET search_path` e apagado (`RESET ALL`)
     palavra-passe      e **sempre** redefinida para a do ambiente, e a saida
                        di-lo
@@ -57,7 +58,9 @@ O que cada papel pode, e a razao:
     kamba_breakglass CONNECT. O portao do acesso de excepcao a um host
                     (revisao 0093, KAM-259): `USAGE` no `platform` e `EXECUTE`
                     na `breakglass_registar`, e nenhum privilegio de tabela.
-                    Nao contorna a RLS.
+                    Nao contorna a RLS. E o unico membro de
+                    `pg_use_reserved_connections` (KAM-308): liga pelas
+                    ligacoes que a base reserva, e que os servicos nao gastam.
     kamba_pay_encomendas CONNECT. O servico de pagamentos (revisao 0097,
                     KAM-288): cobra encomendas, le as colunas que cobrar pede,
                     escreve o ledger so pela `append_payment_event` e consome
@@ -149,6 +152,18 @@ ATRIBUTOS = {
 }
 
 
+#: As unicas pertencas dos papeis: `(grupo, membro)`. O `kamba_breakglass` liga
+#: pelas `reserved_connections` da base (KAM-308), para que o portao escreva as
+#: suas linhas com as ligacoes dos servicos esgotadas. Vive aqui e nao numa
+#: revisao: so quem tem o `ADMIN` do papel predefinido o concede, que e o
+#: superutilizador, e as revisoes correm como `kamba_migrator` (medido no
+#: PostgreSQL 18.6: «permission denied to grant role»); e o ciclo de cima
+#: revogava, a cada execucao, uma pertenca que nao estivesse aqui. `INHERIT
+#: TRUE` e o que a reserva confere; `SET FALSE` tira o `SET ROLE`, que o papel
+#: nao precisa.
+PERTENCAS = (("pg_use_reserved_connections", "kamba_breakglass"),)
+
+
 #: O papel e a base do proxy de LLM (KAM-247). O mesmo nome nos dois, como a
 #: `kamba_chatwoot` e a `kamba_medusa` do `initdb`: a base e dele e de mais
 #: ninguem.
@@ -206,17 +221,30 @@ def verificador_scram(senha: str, sal: bytes | None = None) -> str:
 
 
 def _revogar_pertencas(cursor, feito: list[str]) -> None:
-    """Nenhum dos papeis pertence a outro papel, nem tem membros."""
+    """Nenhum dos papeis pertence a outro papel, nem tem membros, alem das
+    `PERTENCAS`; e uma destas com outras opcoes (o `ADMIN`, o `SET`) sai
+    tambem, para o `_repor_pertencas` a conceder de novo."""
     papeis = [*ATRIBUTOS, PAPEL_DO_LITELLM]
     cursor.execute(
-        "SELECT g.rolname, m.rolname FROM pg_auth_members a "
+        "SELECT g.rolname, m.rolname, a.admin_option, a.inherit_option, a.set_option "
+        "FROM pg_auth_members a "
         "JOIN pg_roles g ON g.oid = a.roleid JOIN pg_roles m ON m.oid = a.member "
         "WHERE g.rolname = ANY(%s) OR m.rolname = ANY(%s)",
         (papeis, papeis),
     )
-    for grupo, membro in cursor.fetchall():
+    for grupo, membro, admin, herda, assume in cursor.fetchall():
+        if (grupo, membro) in PERTENCAS and (admin, herda, assume) == (False, True, False):
+            continue
         _executar_formatado(cursor, "REVOKE %I FROM %I", grupo, membro)
         feito.append(f"pertenca revogada: {membro} deixou de pertencer a {grupo}")
+
+
+def _repor_pertencas(cursor, feito: list[str]) -> None:
+    for grupo, membro in PERTENCAS:
+        _executar_formatado(
+            cursor, "GRANT %I TO %I WITH INHERIT TRUE, SET FALSE", grupo, membro
+        )
+        feito.append(f"pertenca garantida: {membro} pertence a {grupo}")
 
 
 def _papel_e_base_do_litellm(cursor, senha: str, feito: list[str]) -> None:
@@ -332,6 +360,7 @@ def aplicar(ambiente=None) -> list[str]:
             _litellm_fora_da_plataforma(cursor, base, feito)
 
         _revogar_pertencas(cursor, feito)
+        _repor_pertencas(cursor, feito)
 
         # O `PUBLIC` tem, por omissao, `CONNECT` e `TEMPORARY` em cada base. Com
         # `TEMPORARY`, `CREATE TEMP TABLE` sob `kamba_app` sucede — e o criterio

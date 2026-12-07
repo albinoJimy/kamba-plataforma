@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.165"
+versao_dicionario: "1.166"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -24594,6 +24594,7 @@ entradas:
       - "platform"
       - "KAMBA_SECRET_DB_BREAKGLASS_PASSWORD"
       - "db_breakglass_password"
+      - "kamba_migrator"
     variantes_literais: []
   - seccao: "3.87"
     conceito: "Porta do acesso de excepção"

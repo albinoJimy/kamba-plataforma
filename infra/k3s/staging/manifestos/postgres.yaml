@@ -96,6 +96,8 @@ items:
                 - "log_file_mode=0640"
                 - "-c"
                 - "log_min_error_statement=panic"
+                - "-c"
+                - "reserved_connections=2"
               env:
                 - name: "POSTGRES_HOST_AUTH_METHOD"
                   value: "scram-sha-256"

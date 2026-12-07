@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Fundações e Dados |
-| Versão | 1.68 |
+| Versão | 1.70 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -127,6 +127,8 @@ KAM-144.
 | [KAM-305](tickets/KAM-305.md) | A cobertura Python do *gate* 4 corre as suites de `tools/` uma a uma, e leva 43 dos 53 minutos do *gate* | chore | M | P1 | KAM-002 |
 | [KAM-306](tickets/KAM-306.md) | Os ensaios dos *linters* relêem o repositório inteiro em cada caso, e as suites de `tools/` levam minutos | chore | M | P1 | KAM-002 |
 | [KAM-307](tickets/KAM-307.md) | O *gate* 4 corre as suites do `agr` e da `py-core` três vezes, e a corrida sem rastreador é a que se pode poupar | chore | S | P2 | KAM-173 |
+| [KAM-311](tickets/KAM-311.md) | O `ordem-dos-ensaios` espera pelo `coverage-python` sem ler nada dele, e o *gate* 4 paga-o em série | chore | S | P2 | KAM-305, KAM-307 |
+| [KAM-312](tickets/KAM-312.md) | A prova por mutação nocturna nunca chegou às mutações: a recusa do especificador e a cópia incompleta | fix | S | P1 | KAM-143 |
 | [KAM-313](tickets/KAM-313.md) | O ECC corre em todas as sessões com uma configuração que vive fora do repositório: perfil de ganchos, versão e lista de uso diário fixados no projecto | chore | S | P2 | KAM-162 |
 | [KAM-314](tickets/KAM-314.md) | O número livre de um ticket novo mede-se à mão e sem os ramos locais, e um guião diz-o de uma vez | chore | S | P2 | KAM-162 |
 | [KAM-315](tickets/KAM-315.md) | Que *gates* correr para um diff decide-se de memória, e um guião lê a tabela eixo → *gates* e imprime os comandos desta máquina | chore | M | P2 | KAM-162 |
@@ -231,5 +233,7 @@ KAM-144.
 | 1.64 | Novembro 2026 | O `Bloqueia` do **KAM-010** ganha o **KAM-269** (EPIC-08), credor da caixa 8 do KAM-264. Nenhuma caixa muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.65 | Dezembro 2026 | O `Bloqueia` do **KAM-004** ganha o **KAM-286** (EPIC-07). Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.66 | Dezembro 2026 | **KAM-305**, **KAM-306** e **KAM-307** acrescentados, sem implementação: o tempo do *gate* 4 (cobertura Python de `tools/` em paralelo, medição suite a suite e trabalho repetido fora das mais lentas, e a proposta ao fundador de correr o `agr` e a `py-core` duas vezes em vez de três). O `Bloqueia` do **KAM-002** ganha o 305 e o 306, e o do **KAM-173** o 307. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
-| 1.67 | Dezembro 2026 | **KAM-313** acrescentado, sem implementação: medir o que os ganchos do ECC fazem, ao nível do id, nas sessões desta casa e propor ao fundador o perfil, os ganchos a desligar, a versão presa e a lista de uso diário, sem nada ligado. Depende do KAM-162. E a fase 1 da reestruturação da *skill*: os guiões do número livre (KAM-314) e dos *gates* do diff (KAM-315), e a *rule* com o `SKILL.md` curto (KAM-316), que depende dos dois e do KAM-180. | Equipa KAMBÁ |
-| 1.68 | Dezembro 2026 | **KAM-317** acrescentado: liga num `.claude/settings.json` versionado a configuração do ECC que o fundador decidiu no KAM-313 a 2026-12-06 (perfil `minimal`, `session:start` desligado, versão presa pelo SHA, cinco revisores no §1.6). Depende do KAM-313 e do KAM-316. | Equipa KAMBÁ |
+| 1.67 | Dezembro 2026 | **KAM-311** acrescentado, sem implementação, por decisão do fundador de 2026-12-05 sobre a proposta do KAM-307: o `ordem-dos-ensaios` corre em paralelo com o `coverage-python` no *gate* 4, só no `Makefile`. O `Bloqueia` do **KAM-305** e o do **KAM-307** ganham-no. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
+| 1.68 | Dezembro 2026 | **KAM-312** acrescentado **e entregue no mesmo PR**: a prova por mutação nocturna nunca chegou às mutações (59 corridas, todas `failure`): desde 2026-11-20 pela recusa do especificador no `confianca.bd.test.ts` (KAM-219), e por trás dela por ficheiros que a cópia do corredor não levava. O `Bloqueia` do **KAM-143** ganha o 312. | Equipa KAMBÁ |
+| 1.69 | Dezembro 2026 | Escrita como 1.67 e renumerada na integração, depois do KAM-310, do KAM-311 e do KAM-312. **KAM-313** acrescentado, sem implementação: medir o que os ganchos do ECC fazem, ao nível do id, nas sessões desta casa e propor ao fundador o perfil, os ganchos a desligar, a versão presa e a lista de uso diário, sem nada ligado. Depende do KAM-162. E a fase 1 da reestruturação da *skill*: os guiões do número livre (KAM-314) e dos *gates* do diff (KAM-315), e a *rule* com o `SKILL.md` curto (KAM-316), que depende dos dois e do KAM-180. | Equipa KAMBÁ |
+| 1.70 | Dezembro 2026 | Escrita como 1.68 e renumerada na integração, depois do KAM-311 e do KAM-312. **KAM-317** acrescentado: liga num `.claude/settings.json` versionado a configuração do ECC que o fundador decidiu no KAM-313 a 2026-12-06 (perfil `minimal`, `session:start` desligado, versão presa pelo SHA, cinco revisores no §1.6). Depende do KAM-313 e do KAM-316. | Equipa KAMBÁ |

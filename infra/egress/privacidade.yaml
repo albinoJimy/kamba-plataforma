@@ -1,0 +1,13 @@
+# Lista de saidas de `privacidade` — KAM-067 criterio 9; servico do KAM-310.
+#
+# Negado por omissao: o que nao esta em `destinos` nao sai. Este ficheiro e o
+# contrato; a aplicacao na rede e a allowlist de `proxy-saida.yaml`.
+#
+# O servico e um nginx que serve um ficheiro estatico, a politica de privacidade
+# de `staging`, ao `proxy-tls`. Nao chama ninguem: nao tem `HTTPS_PROXY` e a lista
+# fica vazia.
+
+version: 1
+servico: privacidade
+por_omissao: negar
+destinos: []

@@ -84,9 +84,12 @@ x-endurecido: &endurecido
       max-file: "3"
 
 x-saida: &saida
+  # Sem o `com` (KAM-076, medido a 2026-12-06): o Python e o undici leem cada entrada
+  # como sufixo, e o `com` tirava do proxy todo o `*.com` (a Graph e o LLM). O AGR chama
+  # o COM com `trust_env=False`, que e interno e nunca passa pelo proxy.
   HTTP_PROXY: http://proxy-saida:3128
   HTTPS_PROXY: http://proxy-saida:3128
-  NO_PROXY: localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,com,chatwoot,onboarding-web,worker-canal,prometheus,proxy-tls,langfuse,.internal
+  NO_PROXY: localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,prometheus,proxy-tls,langfuse,.internal
 
 x-node: &node
   <<: *endurecido
@@ -138,6 +141,31 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
+      start_period: 300s
+
+  # KAM-310: a pagina da politica de privacidade deste ambiente, que a app de
+  # teste da Meta pede por URL. Servida por um nginx sem privilegios, so com os
+  # dois ficheiros de `staging/privacidade/`: a configuracao e o texto. O texto e
+  # o que o no servia desde 2026-12-03, por um Deployment posto a mao; versionado,
+  # sobrevive ao reinicio do `proxy-tls`. Nao existe em `prod`.
+  privacidade:
+    image: nginxinc/nginx-unprivileged:1.27-alpine@sha256:65e3e85dbaed8ba248841d9d58a899b6197106c23cb0ff1a132b7bfe0547e4c0
+    <<: *endurecido
+    user: "101:101"
+    tmpfs:
+      - /tmp:size=8m,mode=1777
+    volumes:
+      - ./staging/privacidade/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./staging/privacidade/index.html:/usr/share/nginx/html/index.html:ro
+    networks:
+      - app
+    mem_limit: 64m
+    cpus: 0.1
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/privacidade || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
       start_period: 300s
 
   proxy-saida:
@@ -1367,6 +1395,10 @@ services:
       - log_file_mode=0640
       - -c
       - log_min_error_statement=panic
+      # KAM-308: as ligacoes do papel do portao do *break-glass*, com a razao
+      # do valor no `docker-compose.prod.yml`.
+      - -c
+      - reserved_connections=2
     volumes:
       - postgres-data:/var/lib/postgresql
       - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
