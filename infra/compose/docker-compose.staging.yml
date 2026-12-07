@@ -84,9 +84,12 @@ x-endurecido: &endurecido
       max-file: "3"
 
 x-saida: &saida
+  # Sem o `com` (KAM-076, medido a 2026-12-06): o Python e o undici leem cada entrada
+  # como sufixo, e o `com` tirava do proxy todo o `*.com` (a Graph e o LLM). O AGR chama
+  # o COM com `trust_env=False`, que e interno e nunca passa pelo proxy.
   HTTP_PROXY: http://proxy-saida:3128
   HTTPS_PROXY: http://proxy-saida:3128
-  NO_PROXY: localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,com,chatwoot,onboarding-web,worker-canal,prometheus,proxy-tls,langfuse,.internal
+  NO_PROXY: localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,prometheus,proxy-tls,langfuse,.internal
 
 x-node: &node
   <<: *endurecido
@@ -1392,6 +1395,10 @@ services:
       - log_file_mode=0640
       - -c
       - log_min_error_statement=panic
+      # KAM-308: as ligacoes do papel do portao do *break-glass*, com a razao
+      # do valor no `docker-compose.prod.yml`.
+      - -c
+      - reserved_connections=2
     volumes:
       - postgres-data:/var/lib/postgresql
       - ./postgres/initdb:/docker-entrypoint-initdb.d:ro

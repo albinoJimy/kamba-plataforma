@@ -84,6 +84,11 @@ IMAGEM = (
 )
 
 BASE = "kamba_gate8"
+#: As ligacoes que a base reserva aos membros de `pg_use_reserved_connections`
+#: (KAM-308): o mesmo valor do `postgres` de `staging` e de `prod` no
+#: `infra/compose/`, para que o ensaio do portao do *break-glass* as meca.
+#: As suites ficam com duas ligacoes a menos das 97 que tinham.
+LIGACOES_RESERVADAS = 2
 ADMIN = "kamba"
 ESPERA_MAXIMA = 90
 #: Segundos. Num runner Linux a suite corre em poucos minutos; isto e folga
@@ -427,6 +432,7 @@ def com_contentor(suite: str, *, com_fila: bool | None = None, correr=None) -> i
         "--publish", "127.0.0.1::5432",
         *(("--network", rede) if com_fila else ()),
         IMAGEM,
+        "-c", f"reserved_connections={LIGACOES_RESERVADAS}",
         ambiente=ambiente_docker,
     )
     if arranque.returncode != 0:

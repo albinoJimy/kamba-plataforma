@@ -824,5 +824,52 @@ class TestDuploToquePeloGrafo(unittest.TestCase):
         )
 
 
+
+class TestTransporteSemProxy(unittest.TestCase):
+    """O COM e interno: o transporte nao passa pelo `proxy-saida`, seja qual for o `NO_PROXY` (KAM-076).
+
+    Medido a 2026-12-06 em `staging`: o `com` no `NO_PROXY` tirava do proxy todo o `*.com`. Sem ele, o
+    `httpx` do AGR mandava ao proxy o pedido para o COM, que o proxy recusa. Aqui o proxy do ambiente e
+    uma porta fechada e o `NO_PROXY` esta vazio: so chega ao servidor quem nao le o ambiente.
+    """
+
+    def test_o_pedido_ao_com_ignora_o_proxy_do_ambiente(self) -> None:
+        import http.server
+        import os
+        import socket
+        import threading
+        from unittest import mock
+
+        from kamba_agr.tls.com import _transporte_httpx
+
+        class _Com(http.server.BaseHTTPRequestHandler):
+            def do_POST(self) -> None:
+                self.rfile.read(int(self.headers["Content-Length"]))
+                corpo = b'{"ok": true}'
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(corpo)))
+                self.end_headers()
+                self.wfile.write(corpo)
+
+            def log_message(self, *_: object) -> None:
+                pass
+
+        with socket.socket() as livre:
+            livre.bind(("127.0.0.1", 0))
+            fechada = livre.getsockname()[1]
+        servidor = http.server.HTTPServer(("127.0.0.1", 0), _Com)
+        threading.Thread(target=servidor.serve_forever, daemon=True).start()
+        self.addCleanup(servidor.server_close)
+        self.addCleanup(servidor.shutdown)
+        proxy = f"http://127.0.0.1:{fechada}"
+        ambiente = {"HTTP_PROXY": proxy, "HTTPS_PROXY": proxy, "ALL_PROXY": proxy, "NO_PROXY": ""}
+        with mock.patch.dict(os.environ, ambiente):
+            resposta = _transporte_httpx(
+                f"http://127.0.0.1:{servidor.server_address[1]}/interno", {}, {}, 5.0
+            )
+        self.assertEqual((resposta.estado, resposta.corpo), (200, {"ok": True}))
+
+
 if __name__ == "__main__":
     unittest.main()

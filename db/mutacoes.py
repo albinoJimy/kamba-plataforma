@@ -9150,6 +9150,14 @@ def _copiar(destino: Path, suite: str = "tests") -> None:
         destino / "services" / "com" / "src",
         ignore=ignorar,
     )
+    # KAM-312: e o `package.json` do COM, que o `src/meta.ts` le
+    # (`../package.json`). Sem ele o condutor de Node da `tests_isolamento` nao
+    # importa o COM, e a linha de base cai com 21 achados de rotas nao executadas
+    # (corrida `47691905611`). Os outros servicos levam-no mais abaixo.
+    shutil.copy(
+        RAIZ / "services" / "com" / "package.json",
+        destino / "services" / "com" / "package.json",
+    )
     shutil.copytree(RAIZ / "ci", destino / "ci", ignore=shutil.ignore_patterns("coverage", "sbom"))
     # KAM-028: **um** ficheiro de `docs/`, e nao a pasta. O
     # `test_os_kinds_que_faltam_ao_kam032_estao_registados` le a lista de
@@ -9197,6 +9205,32 @@ def _copiar(destino: Path, suite: str = "tests") -> None:
         RAIZ / "ops" / "secrets-inventory.yaml",
         destino / "ops" / "secrets-inventory.yaml",
     )
+    # KAM-312: os paineis do KAM-081. O `test_custo.py` e o `test_custo_schema.py`
+    # leem os dois JSON do repositorio; sem eles a linha de base da `tests` dava
+    # `FileNotFoundError` desde o `b4fc0e11`, e a tarefa nocturna caiu por isso
+    # ate a recusa do especificador (KAM-219) passar a cair antes.
+    shutil.copytree(RAIZ / "ops" / "paineis", destino / "ops" / "paineis", ignore=ignorar)
+    # KAM-312: e o `golden/` (276 KB). O `test_guardas.py` do AGR le os casos de
+    # injeccao do repositorio; sem ele a linha de base da `agr_unit` dava
+    # `KeyError: 'ven-inj-007'` desde o `e88d5b58` (KAM-299).
+    shutil.copytree(RAIZ / "golden", destino / "golden", ignore=ignorar)
+    # KAM-312: e o resto do que a linha de base da `tests` le do repositorio e
+    # nenhuma noite mostrou, porque o diagnostico corta nas 20 linhas e as
+    # causas acima caiam antes: o doc 09 (`TestEstimativasDoDoc09` do
+    # `test_custo.py`), a cobertura de *backup* (`test_offboarding.py`), o
+    # `env_dev` (`test_semente_dev.py`), e o `test_loja_staging.py`, que importa
+    # o `k3s_staging` (e por ele o `compose_prod`, o `supply_chain`, o `sbom` e
+    # o `ci_waivers`) e le o *compose*, a configuracao de `staging`, a politica
+    # de categorias e os `Dockerfile` (fim desta funcao); e o `tools/piloto`
+    # (`test_piloto_export.py`) e o `infra/modules` (`test_breakglass.py`).
+    shutil.copy(
+        RAIZ / "docs" / "tecnica" / "09_Topologia_Operacao_Escala.md",
+        destino / "docs" / "tecnica" / "09_Topologia_Operacao_Escala.md",
+    )
+    for pasta in (("infra", "compose"), ("infra", "k3s"), ("infra", "backup"),
+                  ("infra", "modules"), ("policy", "categorias")):
+        shutil.copytree(RAIZ.joinpath(*pasta), destino.joinpath(*pasta), ignore=ignorar)
+    # (Os pacotes de `tools/` vao abaixo, depois do `mkdir` dele.)
     # (**Aqui esteve uma copia de um ficheiro de `packages/core-ts`, e sai
     # porque era redundante.** O `test_os_motivos_sao_os_dois_primeiros_do_hnd`
     # do KAM-034 le o `MOTIVOS_DE_RECUSA` do `hnd/assinatura.ts`, e a copia
@@ -9218,6 +9252,15 @@ def _copiar(destino: Path, suite: str = "tests") -> None:
     shutil.copytree(RAIZ / "infra" / "llm", destino / "infra" / "llm", ignore=ignorar)
     (destino / "tools").mkdir()
     shutil.copy(RAIZ / "tools" / "kamba_yaml.py", destino / "tools" / "kamba_yaml.py")
+    # KAM-312: os pacotes de `tools/` da linha de base da `tests` (ver acima).
+    # E o `eval_search`, com o `eval/search` que ele le (`dataset.py`, `gate.py`):
+    # o `tests_produtos/test_activacao_do_lexico.py` importa-o (corrida
+    # `47692445564`).
+    for pacote in ("k3s_staging", "compose_prod", "supply_chain", "sbom", "env_dev", "piloto",
+                   "eval_search"):
+        shutil.copytree(RAIZ / "tools" / pacote, destino / "tools" / pacote, ignore=ignorar)
+    shutil.copytree(RAIZ / "eval" / "search", destino / "eval" / "search", ignore=ignorar)
+    shutil.copy(RAIZ / "tools" / "ci_waivers.py", destino / "tools" / "ci_waivers.py")
     # KAM-030: o gerador, para o `TestParidadeComOLlmConfig` do
     # `test_llm_aliases` o carregar pelo caminho. E a maquina que impede a copia
     # de quatro superficies em `kamba_agr/llm/aliases.py` de divergir dele; sem
@@ -9405,6 +9448,23 @@ def _copiar(destino: Path, suite: str = "tests") -> None:
             RAIZ / "services" / servico / "package.json",
             destino / "services" / servico / "package.json",
         )
+    # KAM-312: e o `tests/apoio` do `onboarding-web`, que o
+    # `tests_lote/test_rota_interna_rede.py` corre num contentor
+    # (`node tests/apoio/servir_rota_interna.ts`). Sem ele o servidor de ensaio
+    # nao arranca e a linha de base da `tests_lote` cai (corrida `47692445564`).
+    shutil.copytree(
+        RAIZ / "services" / "onboarding-web" / "tests" / "apoio",
+        destino / "services" / "onboarding-web" / "tests" / "apoio",
+        ignore=ignorar,
+    )
+    # KAM-312: o `Dockerfile` de cada servico, que o `fonte.ler` do
+    # `k3s_staging` le para o `test_loja_staging.py`. No fim, porque as copias
+    # de `services/` acima criam as pastas.
+    for dockerfile in sorted(RAIZ.glob("services/*/Dockerfile")):
+        alvo = destino / dockerfile.relative_to(RAIZ)
+        if not alvo.exists():
+            alvo.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(dockerfile, alvo)
 
 
 def _copiar_para_o_gate_9(destino: Path, ignorar) -> None:
@@ -9946,13 +10006,21 @@ def _gate(copia: Path, suite: str) -> tuple[int, str]:
         return _gate_do_pycore(copia)
     if suite in SUITES_DE_TOOLS:
         return _gate_de_tools(copia, *SUITES_DE_TOOLS[suite])
+    # KAM-312: o `PYTHONPATH` que o `Makefile` exporta ao *gate* 8, mas da copia.
+    # Sem ele a linha de base da `tests_agr` cai no *runner* (`No module named
+    # 'kamba_core'`, `'kamba_yaml'`): o `test_agent_messages` e o
+    # `test_screening_pelo_gate` importam antes do `tests_agr.base` mexer no
+    # `sys.path`. Localmente o `kamba_local.pth` do `.venv` escondia-o.
+    pythonpath = os.pathsep.join(
+        str(copia / caminho) for caminho in ("tools", "libs/py-core/src", "services/agr/src")
+    )
     r = subprocess.run(
         [PY, str(copia / "db" / "gate_bd.py"), "--suite", suite],
         capture_output=True,
         text=True,
         encoding="utf-8",
         errors="replace",
-        env=dict(os.environ, KAMBA_RAIZ_NODE_MODULES=str(RAIZ)),
+        env=dict(os.environ, KAMBA_RAIZ_NODE_MODULES=str(RAIZ), PYTHONPATH=pythonpath),
     )
     return r.returncode, r.stdout + r.stderr
 
@@ -9962,7 +10030,10 @@ def _gate(copia: Path, suite: str) -> tuple[int, str]:
 #: linhas da saida eram quase sempre so isso: a revisao do KAM-143 viu uma
 #: linha de base vermelha cujo `ModuleNotFoundError` nao aparecia em parte
 #: nenhuma do diagnostico. De noite, isto e tudo o que fica no artefacto.
-_PORQUE = ("FAIL:", "ERROR:", "Traceback", "File \"", "gate de BD:", "FATAL:")
+_PORQUE = ("FAIL:", "ERROR:", "Traceback", "File \"", "gate de BD:", "FATAL:", "- ")
+#: O `- ` sao os achados que um `self.fail` enumera por baixo do `AssertionError`
+#: (o `exigir` do `test_casos_cruzados.py`, por exemplo). Sem eles a noite do
+#: KAM-312 dizia «21 achado(s) de isolamento» e nenhum deles.
 #: A ultima linha de um *traceback* nao tem prefixo fixo: e o nome da excepcao.
 _EXCEPCAO = re.compile(r"^[A-Za-z_][\w.]*(Error|Exception|Exit|Interrupt|Warning)\b")
 
@@ -9997,7 +10068,9 @@ def linha_de_base(suite: str) -> None:
     if codigo != 0:
         print(
             f"A copia sem mutacao NAO corre verde na suite `{suite}`. Uma mutacao "
-            f"«apanhada» sobre isto nao significa nada.\n{_porque_falhou(saida)}",
+            # Tecto maior que o de omissao: sai uma vez por fatia, e e tudo o que
+            # fica no artefacto da noite (KAM-312).
+            f"«apanhada» sobre isto nao significa nada.\n{_porque_falhou(saida, maximo=120)}",
             file=sys.stderr,
         )
         sys.exit(2)
