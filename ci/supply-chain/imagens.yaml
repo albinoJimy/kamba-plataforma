@@ -727,10 +727,3 @@ fontes_adicionais:
     sem_imagem: >-
       Constroi os Dockerfile do repositorio com `docker buildx build`, cujas bases
       sao conferidas nos proprios Dockerfile; nao corre nem nomeia imagem nenhuma.
-  # KAM-315: o guiao dos gates do diff **nao corre** o Docker: imprime, para a
-  # sessao ver e correr, os comandos que a casa corre em contentor. As imagens
-  # desses comandos vem do `roteamento.json` ao lado, como texto a imprimir.
-  - ficheiro: .claude/skills/software-factory/scripts/gates_do_diff.py
-    sem_imagem: >-
-      Imprime os comandos dos gates, alguns marcados [docker], lidos do
-      roteamento.json; nao chama o Docker nem puxa imagem nenhuma.
