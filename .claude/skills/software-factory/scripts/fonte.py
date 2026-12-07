@@ -77,7 +77,7 @@ def git(*args: str, aceitar: tuple[int, ...] = (0,)) -> str:
 
 
 def actualizar_base() -> str:
-    """O `fetch` com *refspec*: sem ele so se move o `FETCH_HEAD` (SKILL §0)."""
+    """O `fetch` com *refspec*: sem ele so se move o `FETCH_HEAD` (references/casos-medidos.md §0)."""
     git("fetch", "-q", REMOTO, f"main:{BASE}", "--force")
     return git("rev-parse", BASE).strip()
 

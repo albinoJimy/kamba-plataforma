@@ -4,14 +4,54 @@ Lê este ficheiro quando fores partir a tarefa em unidades, modelar o grafo de d
 resolver um conflito entre fontes de verdade, recuperar de uma falha, ou manter estado de
 execução retomável.
 
+- [Fontes de verdade, por ordem](#fontes-de-verdade-por-ordem)
 - [Conflito entre fontes](#conflito-entre-fontes)
 - [Anatomia de uma task](#anatomia-de-uma-task)
 - [Grafo e estados](#grafo-e-estados)
 - [Dependências no backlog](#dependências-no-backlog)
 - [Recuperação de falhas](#recuperação-de-falhas)
 - [Estado de execução](#estado-de-execução)
+- [A lista de paralelismo](#a-lista-de-paralelismo)
+- [As seis dimensões do impacto](#as-seis-dimensões-do-impacto)
 
 ---
+
+## Fontes de verdade, por ordem
+
+Quando duas fontes discordam, **não escolhas em silêncio**. Regista o conflito no formato de
+[Conflito entre fontes](#conflito-entre-fontes) e resolve-o contra a ordem abaixo.
+
+| Ordem | Fonte |
+|---|---|
+| 1 | `specs/00_KAMBA_Carta.md` — forma do produto, registo de decisões e DoD do Piloto (hoje **proposta**) |
+| 2 | `docs/tecnica/00_Arquitectura_Solucao.md` §8 — ADR-001…ADR-020; §13.3 — decisões abertas D1…D13 |
+| 3 | `docs/adr/ADR-L001`…`ADR-L008` — **ADRs locais**, numeração própria; decisões de execução já tomadas (o `ADR-L003` regista uma decisão do fundador de 2026-10-18, o `ADR-L006` uma de 2026-10-30, o `ADR-L008` uma de 2026-11-03) |
+| 4 | `specs/02_Dicionario_de_Dados_Canonico.md` §3 — nomes canónicos, com `canon/dicionario.yaml` derivado dele |
+| 5 | `specs/00_System_Spec.md` — Foundation: capacidades, mapeamento capacidade → componente → epic, KPIs, SLOs e critérios de aceitação sistémicos |
+| 6 | `specs/01_Engineering_Standards_e_Handoff.md` — DoR, DoD, os 18 gates do §4, convenções |
+| 7 | `specs/INDICE.md` §4 — backlog mestre: a linha do ticket é o contrato (ID, tipo, estimativa, prioridade, fase, dependências) |
+| 8 | O ticket `KAM-NNN` — em `specs/tickets/KAM-NNN.md` no EPIC-01, no `specs/EPIC-XX_*.md` nos outros dez — e os seus critérios de aceitação |
+| 9 | `docs/tecnica/01`–`docs/tecnica/10` — desenho por subsistema |
+| 10 | `docs/tecnica/evidencia/E1`–`E5` — factos sobre Meta, pagamentos, lei, licenças e módulos de entrada, **com o seu estado** |
+| 11 | `docs/evidencia/KAM-NNN.md` — anexos de evidência por ticket (21 hoje); medições, procedimentos e registos que não cabem no bloco |
+| 12 | `docs/exploracao/14-tese-minima-e-plano-de-validacao.md` — escopo do Piloto e hipóteses H1…H12 |
+| 13 | Biblioteca exploratória `01`–`13` — **histórica**; corrigida pelos níveis acima |
+| 14 | Código e testes — descrevem o comportamento que alguém decidiu preservar |
+| 15 | Evidência obtida em execução (gates, suites, `make smoke`, output real) |
+
+**Os ADRs locais não são ADRs canónicos, e a numeração separada é deliberada.** O
+`docs/adr/README.md` fixa a regra: dar-lhes um número da sequência `ADR-NNN` fazia parecer que
+eram canon. Não contradigas um `ADR-L` em vigor — e lê-os na discovery, senão contradizes uma
+decisão sem saber que ela existe.
+
+Três regras que esta ordem esconde:
+
+- O código é fonte de verdade sobre o que **acontece**, não sobre o que **devia** acontecer. Um
+  teste verde sobre comportamento errado continua a ser comportamento errado.
+- `docs/tecnica/evidencia/` diz o que é **CONFIRMADO**, **INDÍCIO** ou **NÃO VERIFICADO**.
+  Herda esse estado quando citares — promover um INDÍCIO a facto é o defeito mais comum aqui.
+- O `docs/00-KAMBA-documento-mestre.md` é artefacto compilado e está desactualizado. Não o
+  edites e não o cites como fonte. A biblioteca exploratória `01`–`13` também não decide nada.
 
 ## Conflito entre fontes
 
@@ -172,7 +212,7 @@ avançar no que não depende dela.
 
 Para execuções longas, mantém `.claude/state/execution-state.md`. O critério é simples: o estado
 tem de permitir retomar **sem depender do histórico da conversa**. É transitório — não é fonte de
-verdade, e o conhecimento durável vai para os sítios da tabela do `SKILL.md` §8.
+verdade, e o conhecimento durável vai para os sítios de [`encerramento.md`](encerramento.md#conhecimento-persistente).
 
 ```markdown
 # Execution State
@@ -213,3 +253,30 @@ PRODUCING
 A secção **Decisões** é a que salva a retoma. Uma escolha registada sem o porquê obriga a refazer
 o raciocínio — que é exactamente o custo que este ficheiro existe para evitar. A secção
 **Vocabulário fixado** evita que uma retoma reintroduza a divergência que a execução já resolveu.
+
+## A lista de paralelismo
+
+Duas tasks correm em paralelo só se todas as caixas se marcarem (SKILL §1.3):
+
+```text
+[ ] Não alteram os mesmos ficheiros
+[ ] Não dependem de resultado ainda não produzido
+[ ] Não definem o mesmo nome, estado, evento ou contrato
+[ ] Não tocam no mesmo estado partilhado (backlog mestre, dicionário, tabela de ADRs, índices)
+[ ] Não acrescentam revisões de base de dados ao mesmo tempo (cada uma encaixa na anterior)
+[ ] Não colidem semanticamente (duas respostas válidas e incompatíveis para a mesma pergunta)
+[ ] Cada uma tem critério de validação próprio
+```
+
+## As seis dimensões do impacto
+
+A análise de impacto da estação 1.2 preenche isto:
+
+```text
+DIRECTO         ficheiros que vais alterar
+INDIRECTO       documentos que afirmam o mesmo, índices, contagens, tabelas-resumo, consumidores
+CANÓNICO        ADRs, decisões abertas, nomes do dicionário, linhas do backlog mestre
+COMPORTAMENTAL  o que muda / o que TEM de ficar igual
+VERIFICAÇÃO     o que deixa de estar verificado, o que precisa de nova evidência, que gate muda
+FASE            o que muda de P/C/D, e se cria dependência de fase invertida
+```

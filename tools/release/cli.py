@@ -9,6 +9,7 @@
     python -m release smoke-guarda --ambiente A --numero N --projecto P --graph-base U [--producao F]
     python -m release reconciliar --ensaio F
     python -m release tag --tipo T (--anterior vX.Y.Z | --primeira) --lock F --sboms DIR --verificacao F --destino DIR
+    python -m release staging --ambiente staging --kubeconfig F --contexto C [--imagens F] [--espera S] [--sonda URL]
 
 Codigo de saida 0 = passa, 1 = recusado ou com achados, 2 = erro de utilizacao
 ou de configuracao. **Um 2 nunca e verde**: uma configuracao que nao se le nao
@@ -23,7 +24,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import aprovacao, imagem, lock, pipeline, rolling, smoke, tag
+from . import aprovacao, imagem, lock, pipeline, rolling, smoke, staging, tag
 
 COMPOSE_DE_PRODUCAO = Path("infra") / "compose" / "docker-compose.prod.yml"
 
@@ -151,6 +152,18 @@ def _tag(args: argparse.Namespace, _raiz: Path) -> int:
     return 0
 
 
+def _staging(args: argparse.Namespace, raiz: Path) -> int:
+    try:
+        desfecho = staging.implantar(raiz, args)
+    except staging.aplicar.Recusado as excepcao:
+        print(f"RECUSADO: {excepcao}", file=sys.stderr)
+        return 2
+    for linha in desfecho.registo:
+        print(f"  - {linha}")
+    print(desfecho.como_json())
+    return 0 if desfecho.estado == "implantado" else 1
+
+
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="release", description="caminho de release (KAM-078)")
     p.add_argument("--root", default=".")
@@ -197,12 +210,14 @@ def _parser() -> argparse.ArgumentParser:
     s.add_argument("--sboms", required=True)
     s.add_argument("--verificacao", required=True)
     s.add_argument("--destino", required=True)
+
+    staging.argumentos(sub.add_parser("staging", help="deploy em staging, com reversao automatica"))
     return p
 
 
 _COMANDOS = {
     "lock": _lock, "imagem": _imagem, "aprovacao": _aprovacao, "pipeline": _pipeline,
-    "smoke-guarda": _smoke_guarda, "reconciliar": _reconciliar, "tag": _tag,
+    "smoke-guarda": _smoke_guarda, "reconciliar": _reconciliar, "tag": _tag, "staging": _staging,
 }
 
 
