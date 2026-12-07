@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.71 |
+| Versão | 1.72 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -81,6 +81,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | KAM-308 | O fecho da sessão de *break-glass* tem ligações à base reservadas e um registo local dos serviços por reiniciar | feature | S | P1 | KAM-263 |
 | KAM-309 | Os `CronJob` de `staging` esperam pelas regras de rede do Pod antes de abrir a base | fix | S | P1 | KAM-280, KAM-294 |
 | KAM-310 | A página da política de privacidade de `staging` versionada, para sobreviver ao reinício da borda | fix | S | P1 | KAM-272, KAM-273 |
+| KAM-319 | A corrida dos dois `CronJob` de `staging` que nascem no mesmo minuto: medida contentor a contentor, e fechada pela opção que o fundador escolher | fix | S | P1 | KAM-309 |
 
 ---
 
@@ -5243,7 +5244,7 @@ Testes: a reserva contra o PostgreSQL real; o registo local e a falha dele num e
 | Prioridade | P1 |
 | Estimativa | S |
 | Dependências | KAM-280, KAM-294 |
-| Bloqueia | — |
+| Bloqueia | KAM-319 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `../tools/k3s_staging/`, `../infra/k3s/staging/jobs.yaml`, `../infra/k3s/staging/manifestos/30-jobs.yaml`, `../services/com/src/orders/varrer_prazo_do_dono.ts`, `../docs/evidencia/KAM-309.md`, o bloco do KAM-280, o bloco do KAM-294 |
 
@@ -5310,20 +5311,20 @@ O critério 2 mediu-se a 2026-12-06, depois do `aplicar` da `3725694a`, que leva
 voltas seguidas** do `prazo-do-dono`, todas `Completed`, mas uma cadeia `REJECT` à frente do `dns` contou 4
 pacotes às 20:55:06, no minuto em que os dois `CronJob` nascem juntos. A espera absorve a corrida, e a corrida
 continua. **Decisão do fundador de 2026-12-06, trazida pela coordenação:** o critério 2 fica **parcial** e por
-marcar, o KAM-309 não fecha, e a corrida dos dois `CronJob` no mesmo minuto vai a um ticket próprio, que fica
+marcar, o KAM-309 não fecha, e a corrida dos dois `CronJob` no mesmo minuto vai ao KAM-319, que fica
 credor.
 
 | # | Critério | Estado | Evidência | Credor |
 |---|---|---|---|---|
 | 1 | Cada `CronJob` agendado tem o contentor de espera | **satisfeito** | Os quatro `CronJob` do `30-jobs.yaml` levam o `espera-pela-base` sem imagem (`TestOsCronJobs.test_cada_cronjob_espera_pela_rede`); o lint recusa-o em falta, como `root`, com um comando que não espera e com outro ao lado (`test_canario_a_espera_pela_rede`); o `aplicar` dá-lhe a imagem da base por *digest* (`TestAplicarOsJobs.test_os_jobs_vao_no_fim_completos`), e sem a linha que a dá o ensaio falha; o `conferir` do `../tools/compra_real/` espera a espera com a mesma imagem, e sem isso seis ensaios falham (anexo §3). As suites do `k3s_staging` (121 ensaios) e do `compra_real` (109), verdes | — |
-| 2 | No nó, a falha deixa de aparecer | **parcial** | Depois do `aplicar` da `3725694a`, a 2026-12-06: das 20:30 às 21:00 UTC, 31 voltas seguidas do `prazo-do-dono` e 7 do `encomendas-sem-referencia`, todas `Completed`, nenhuma com saída 1. Mas a amostragem dos contadores `REJECT` à frente do `dns`, das 20:36:29 às 21:02:29, viu 4 pacotes às 20:55:06, quando os dois `CronJob` nascem juntos; as voltas das 20:30 às 20:36 ficaram sem ela (anexo §7). Antes, na `12cbecec` aplicada: o `prazo-do-dono` 3 falhas em 16 voltas e o `encomendas-sem-referencia` 2 em 3 (anexo §1); a causa está no anexo §2 | um ticket próprio, por abrir: a corrida dos dois `CronJob` no mesmo minuto (decisão do fundador de 2026-12-06) |
+| 2 | No nó, a falha deixa de aparecer | **parcial** | Depois do `aplicar` da `3725694a`, a 2026-12-06: das 20:30 às 21:00 UTC, 31 voltas seguidas do `prazo-do-dono` e 7 do `encomendas-sem-referencia`, todas `Completed`, nenhuma com saída 1. Mas a amostragem dos contadores `REJECT` à frente do `dns`, das 20:36:29 às 21:02:29, viu 4 pacotes às 20:55:06, quando os dois `CronJob` nascem juntos; as voltas das 20:30 às 20:36 ficaram sem ela (anexo §7). Antes, na `12cbecec` aplicada: o `prazo-do-dono` 3 falhas em 16 voltas e o `encomendas-sem-referencia` 2 em 3 (anexo §1); a causa está no anexo §2 | KAM-319: a corrida dos dois `CronJob` no mesmo minuto (decisão do fundador de 2026-12-06) |
 | 3 | Nada muda em `prod` | **satisfeito** | O `git diff --name-only` do critério sai vazio (anexo §4) | — |
 
 #### Definition of Done
 
 | # | Linha | Estado | Evidência | Credor |
 |---|---|---|---|---|
-| 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **parcial** | Dois dos três; o 2 mediu-se a 2026-12-06, com o comando e a saída no anexo §7, e ficou parcial | o ticket próprio da corrida, por abrir |
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **parcial** | Dois dos três; o 2 mediu-se a 2026-12-06, com o comando e a saída no anexo §7, e ficou parcial | KAM-319 |
 | 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | O diff só tem código, o manifesto gerado sem valores e prosa; `scan_secrets` no gate 9 | — |
 | 3 | Nenhum domínio, endereço, nó, porta exposta nem identificador | **satisfeito** | O anexo dá nomes de Pods, horas e contagens; o endereço do nó e o do resolvedor não se escrevem | — |
 
@@ -5459,6 +5460,107 @@ Testes: o leitor da borda com canários, a borda de prod sem a rota, os linters 
 
 ---
 
+## KAM-319 — A corrida dos dois `CronJob` de `staging` que nascem no mesmo minuto: medida contentor a contentor, e fechada pela opção que o fundador escolher
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-08 — Topologia e Operação |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P1 |
+| Estimativa | S |
+| Dependências | KAM-309 |
+| Bloqueia | — |
+| Responsável sugerido | Plataforma/SRE |
+| Documentos de referência | `../infra/k3s/staging/jobs.yaml`, `../infra/k3s/staging/manifestos/30-jobs.yaml`, `../tools/k3s_staging/gerar.py`, `../docs/evidencia/KAM-309.md` (§2 e §7), o bloco do KAM-309, o bloco do KAM-280 |
+
+### Contexto
+
+O KAM-309 pôs à frente de cada `CronJob` de `staging` o contentor de espera pela base, e no nó as voltas deixaram de
+falhar: depois do `aplicar` da `3725694a`, a 2026-12-06, **31 voltas seguidas** do `prazo-do-dono` e 7 do
+`encomendas-sem-referencia`, todas `Completed` (`../docs/evidencia/KAM-309.md` §7). Mas a amostragem dos contadores
+`REJECT` à frente do resolvedor `dns`, das 20:36:29 às 21:02:29 UTC, viu **4 pacotes às 20:55:06**, no minuto em que
+os dois `CronJob` nascem juntos. O critério 2 do KAM-309 pede «nenhum pacote rejeitado à frente do `dns` no segundo em que cada uma nasce», e ficou
+**parcial**.
+
+A 2026-12-06 o fundador decidiu, e a coordenação trouxe a decisão: o KAM-309 não fecha, e a corrida dos dois
+`CronJob` no mesmo minuto vai a um ticket próprio, credor do critério 2 e da linha 1 da DoD dele. É este.
+
+Três factos limitam as saídas:
+
+- **Desfasar o horário não chega.** O `prazo-do-dono` corre a cada minuto (`* * * * *`) e o
+  `encomendas-sem-referencia` a cada cinco (`*/5 * * * *`): cada volta do segundo nasce no minuto de uma do primeiro,
+  e o `cron` do Kubernetes não tem segundos.
+- **A corrida não aparece em todos os minutos partilhados.** Na janela amostrada houve cinco (20:40, 20:45, 20:50,
+  20:55 e 21:00), e só um contou pacotes.
+- **Não se sabe quem fez a pergunta rejeitada.** As duas voltas das 20:55 acabaram `Completed`. É **INDÍCIO** de que
+  a pergunta foi da espera, que existe para a absorver, e não do contentor do *job*; e a ligação aos `CronJob` é só a
+  coincidência do minuto, pelo que um Pod que não é de nenhum deles também a explica. A amostragem do KAM-309 lê o
+  contador da regra, à entrada do resolvedor, e não liga o pacote ao Pod nem ao contentor.
+
+### Objectivo
+
+Saber de que Pod e de que contentor vêm os pacotes rejeitados nos minutos partilhados. Com isso, propor ao fundador
+como fechar a corrida, aplicar a opção que ele escolher e medir de novo no nó.
+
+### Critérios de Aceitação
+
+- [ ] **A origem medida, contentor a contentor.** No nó e só a ler, cada pacote rejeitado à frente do resolvedor fica
+  ligado ao Pod que o mandou: o `REJECT` devolve um ICMP `port-unreachable` cujo destino é esse Pod, e uma captura
+  desses ICMP junta-se ao mapa endereço → Pod tirado no mesmo segundo. O Pod regista-se pelo `CronJob` e pela hora
+  da volta, e o endereço não se versiona; se a ferramenta de captura faltar no nó, instalá-la pede autorização. Os
+  instantes de arranque e de fim de cada contentor recolhem-se antes de a limpeza do `CronJob` apagar o Pod
+  (`successfulJobsHistoryLimit: 1`). Cada pacote cai numa de quatro classes: durante a espera, depois dela no
+  contentor do *job*, no mesmo segundo do fim da espera, ou de um Pod que não é de nenhum `CronJob`. Amostra-se até
+  haver pelo menos **3 minutos partilhados com pacotes**, e nunca menos de 10 minutos partilhados. Registam-se o
+  comando, a cabeça aplicada e as contagens por classe.
+- [ ] **A proposta ao fundador**, com o que a medição mostrar. Leva pelo menos duas opções, cada uma com o que muda, o
+  que custa e o que deixa por medir, e uma recomendação. Se os pacotes caírem todos durante a espera, uma das opções é
+  o critério 2 do KAM-309 contar só os do contentor do *job*; se vierem de outro Pod, a corrida não é dos `CronJob`,
+  e a proposta di-lo. Mudar o critério de um *gate* é decisão do fundador.
+- [ ] **A opção escolhida, aplicada e medida no nó.** Depois do `aplicar` com ela, ficam registadas as voltas do
+  `prazo-do-dono` e do `encomendas-sem-referencia` de pelo menos **15 minutos partilhados** seguidos, amostrados desde
+  o primeiro segundo, sem nenhuma saída 1 e conferidos pelo critério que o fundador fixar. Quinze, e não menos: com a
+  taxa medida de um minuto com pacotes em cinco, 15 minutos limpos acontecem por acaso cerca de 3,5% das vezes
+  (0,8¹⁵), e 6 cerca de 26%. O bloco do KAM-309 fica com o critério 2 e a linha 1 da DoD marcados; outro credor só se
+  a decisão do fundador o nomear por escrito.
+- [ ] **Nada muda em `prod`.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio.
+
+### Detalhes Técnicos
+
+- **Componentes:** a medição no nó, só com leituras, até à decisão. Depois, o que a opção escolhida pedir:
+  `tools/k3s_staging/` e os manifestos gerados, se mudar a espera ou os `CronJob`, ou só o bloco do KAM-309, se mudar
+  o critério.
+- **Esquema:** nenhum. **Nomes:** nenhum novo.
+- **Fora do âmbito:** o *logger* do COM, que regista a classe do erro e nunca a mensagem, por política
+  (`docs/logs.md`), como no KAM-309. O mesmo vale para o tempo de sincronização do kube-router noutros nós.
+
+### Testes Requeridos
+
+- A amostragem no nó, com cada pacote ligado ao Pod e à classe, até haver 3 minutos partilhados com pacotes.
+- Se a opção mudar o gerador ou o lint dos `CronJob`, um ensaio e um canário por cada forma de a perder, como no
+  KAM-309.
+- Os 15 minutos partilhados no nó, depois do `aplicar`.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] O fundador escolhe a opção.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-319 da KAMBÁ (a corrida dos dois CronJob de staging que nascem no mesmo minuto).
+Lê specs/EPIC-08_Topologia_Operacao.md (blocos KAM-319, KAM-309 e KAM-280) e docs/evidencia/KAM-309.md (§2 e §7).
+Objectivo: ligar cada pacote rejeitado à frente do dns ao Pod e ao contentor que o mandou, propor ao fundador como fechar a corrida, e medir no nó a opção escolhida.
+Regras: no nó só leituras até à decisão; nada fora do aplicar versionado; nenhum endereço, domínio, nó nem nome de Pod com sufixo versionado; nada muda em prod.
+Testes: a amostragem até 3 minutos partilhados com pacotes, o canário se a opção mexer no gerador, e os 15 minutos partilhados no nó.
+```
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | Risco / item | Estado | Decisão | Tratamento no epic |
@@ -5570,3 +5672,4 @@ Testes: o leitor da borda com canários, a borda de prod sem a rota, os linters 
 | 1.69 | Dezembro 2026 | Escrita como 1.68 e renumerada na integração, depois do KAM-310. **KAM-308 entregue em parte**, com as «Decisões do fundador» de 2026-12-06 (as quatro aprovadas como estão; a revisão `0100` não foi usada) e a secção «Verificação dos Critérios de Aceitação» no bloco: **sete caixas, cinco marcadas**; a medição num *host* de `staging` espera o KAM-077. A base de `staging` e a de `prod` reservam duas ligações (`reserved_connections`, no *compose*), e o papel `kamba_breakglass` é o único membro de `pg_use_reserved_connections`, pelo `../db/bootstrap.py` e não por uma revisão: só o superutilizador concede um papel predefinido (emenda 1.166 do dicionário). O fecho que deixa serviços por reiniciar escreve a sessão e os serviços no *journald* do *host* antes de sair, e sai com 74 se essa escrita falhar; a decisão 5 do KAM-263 mantém-se. O *gate* de base passa a levantar o PostgreSQL com a mesma reserva. | Equipa KAMBÁ |
 | 1.70 | Dezembro 2026 | Escrita como 1.69 e renumerada na integração, depois do KAM-308. **KAM-267 fechado como substituído**, sem entrega, por decisão do fundador de 2026-12-06 («Fechar KAM-267», no chat da coordenação). O bloco ganha as secções «Decisão do fundador» e «Verificação dos Critérios de Aceitação»: **nove caixas, nenhuma marcada**, cada uma `não aplicável — substituído`. O pagamento passa a provar-se no ambiente real, em `staging` (KAM-270 a KAM-284): a forma no KAM-277, o caminho até `paga` no KAM-279 e o aviso ao cliente no KAM-284. O credor que o KAM-266 lhe dava, o `produtor` do `order.paid`, já foi pago pelo KAM-282. O KAM-268 continua parado pela decisão de 2026-12-01 e não muda | Equipa KAMBÁ |
 | 1.71 | Dezembro 2026 | **KAM-309:** o critério 2 mediu-se no nó a 2026-12-06, depois do `aplicar` da `3725694a`: 31 voltas seguidas do `prazo-do-dono` e 7 do `encomendas-sem-referencia`, todas `Completed`; mas 4 pacotes rejeitados à frente do `dns` às 20:55:06, no minuto em que os dois `CronJob` nascem juntos. Por decisão do fundador de 2026-12-06, o critério fica **parcial** e por marcar, o ticket não fecha, e a corrida vai a um ticket próprio, credor, que se abre noutro PR. As caixas continuam seis, quatro marcadas. Anexo `../docs/evidencia/KAM-309.md` §7. Escrita como 1.69 e renumerada na integração, depois do KAM-308 e do KAM-267. | Equipa KAMBÁ |
+| 1.72 | Dezembro 2026 | **KAM-319** acrescentado, sem implementação, por decisão do fundador de 2026-12-06 sobre o critério 2 do KAM-309: a corrida dos dois `CronJob` de `staging` que nascem no mesmo minuto. O ticket mede no nó, contentor a contentor, de onde vêm os pacotes rejeitados à frente do `dns`, propõe ao fundador como a fechar e mede a opção escolhida. Depende do KAM-309, cujo `Bloqueia` o ganha, e passa a ser o credor do critério 2 e da linha 1 da DoD dele. | Equipa KAMBÁ |
