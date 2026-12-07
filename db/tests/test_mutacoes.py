@@ -386,6 +386,18 @@ class TestPorqueFalhou(unittest.TestCase):
         self.assertIn("nenhuma linha de falha reconhecida", diagnostico)
         self.assertIn("server stopped", diagnostico)
 
+    def test_os_achados_enumerados_pelo_fail_entram(self) -> None:
+        """KAM-312: o artefacto dizia «21 achado(s)» sem nenhum deles."""
+        saida = (
+            "FAIL: test_os_casos_que_precisam_de_node (tests_isolamento.x)\n"
+            "AssertionError: 2 achado(s) de isolamento em ['node']:\n"
+            "  - rota:com:app:GET:/a: nao executada\n"
+            "  - rota:com:app:GET:/b: nao executada\n" + self.RUIDO
+        )
+        diagnostico = mutacoes._porque_falhou(saida)
+        self.assertIn("rota:com:app:GET:/a", diagnostico)
+        self.assertIn("rota:com:app:GET:/b", diagnostico)
+
     def test_o_diagnostico_tem_tecto(self) -> None:
         saida = "\n".join(f"FAIL: test_{n}" for n in range(200))
         self.assertEqual(len(mutacoes._porque_falhou(saida, maximo=20).splitlines()), 20)

@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.67 |
+| Versão | 1.71 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -80,6 +80,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | KAM-296 | O token do canal da loja de `staging` instalado no nó, para a loja responder | feature | M | P1 | KAM-276, KAM-294 |
 | KAM-308 | O fecho da sessão de *break-glass* tem ligações à base reservadas e um registo local dos serviços por reiniciar | feature | S | P1 | KAM-263 |
 | KAM-309 | Os `CronJob` de `staging` esperam pelas regras de rede do Pod antes de abrir a base | fix | S | P1 | KAM-280, KAM-294 |
+| KAM-310 | A página da política de privacidade de `staging` versionada, para sobreviver ao reinício da borda | fix | S | P1 | KAM-272, KAM-273 |
 
 ---
 
@@ -3474,6 +3475,8 @@ Testes: duas corridas iguais, as recusas fora de dev, o token aberto pelo consum
 ### Contexto
 
 > **Parado por decisão do fundador de 2026-12-01:** o ambiente ponta a ponta passa a ser o real, em `staging` (KAM-270 a KAM-284), sem simuladores. Nenhuma caixa muda, e a análise do pagamento serve de base ao KAM-277.
+>
+> **Fechado como substituído, por decisão do fundador de 2026-12-06:** ver a secção «Decisão do fundador» abaixo. Nenhum critério foi satisfeito e nenhuma caixa se marca.
 
 Quarto dos cinco tickets do ambiente ponta a ponta de dev (KAM-264 a KAM-268).
 
@@ -3528,6 +3531,50 @@ Que, em `dev`, uma encomenda criada pelo Vendedor chegue a `paga` por uma confir
 
 - [ ] Critérios satisfeitos, com o comando de cada medição registado e a decisão do fundador citada.
 - [ ] Nenhum segredo, telefone real, NIF ou IBAN em ficheiro versionado.
+
+### Decisão do fundador
+
+- **2026-12-01 — parado.** O ambiente ponta a ponta passa a ser o real, em `staging` (KAM-270 a KAM-284), sem
+  simuladores. A análise do pagamento deste ticket serve de base ao KAM-277.
+- **2026-12-06 — fechado como substituído.** O fundador escolheu «Fechar KAM-267», no chat da coordenação. O ticket
+  fecha sem entrega: o pagamento deixa de se provar em `dev` e passa a provar-se no ambiente real, em `staging`.
+
+### Verificação dos Critérios de Aceitação
+
+**Fechado como substituído, sem entrega.** Sete caixas de critérios e duas de DoD, **nenhuma marcada**, e nenhuma
+se marca: nada deste ticket se implementou nem se mediu. O estado `não aplicável` diz que o critério deixou de
+se pedir, e não que se cumpriu. Quem fica com cada coisa:
+
+- **o ambiente real em `staging`**, os KAM-270 a KAM-284, pela decisão de 2026-12-01;
+- **a forma do pagamento**, o KAM-277, que decidiu quem cria a cobrança, quem transita e quem reserva o stock;
+- **o caminho até `paga`**, o KAM-279 (da encomenda à `paga` no produto, com o consumidor de pagamentos do COM
+  implantado), e o aviso ao cliente, o KAM-284.
+
+| # | Critério | Estado | Evidência |
+|---|---|---|---|
+| 1 | O consumidor no *compose* de dev | não aplicável — substituído | Não se acrescentou serviço nenhum ao *compose* de dev. O consumidor de pagamentos do COM vai para `staging` pelo KAM-279. |
+| 2 | A subscrição semeada em `dev` | não aplicável — substituído | Não se semeou nada em `dev`. A subscrição do consumidor em `staging` fica com o caminho real (KAM-279), e não se mede aqui. |
+| 3 | A forma vai ao fundador antes do código | não aplicável — substituído | Não houve resposta para a via de dev. A forma do caminho de produto ficou com o KAM-277, que partiu da análise deste ticket. |
+| 4 | A via de dev emite e confirma, por comando | não aplicável — substituído | Não há via de dev. Da encomenda à `paga` no produto: KAM-279. A referência e o aviso de paga no telemóvel do cliente: KAM-284. |
+| 5 | A via não contorna a base e não corre fora de `dev` | não aplicável — substituído | Não há via de dev, e não há nada a recusar fora de `dev`. |
+| 6 | As recusas mantêm-se | não aplicável — substituído | Não há via nova a ensaiar. Este fecho não toca nas funções da revisão `0032`. |
+| 7 | Nada fora do dev | não aplicável — substituído | Não há serviço novo. Este fecho só muda o *backlog*. |
+
+#### Definition of Done
+
+| # | Item | Estado | Evidência |
+|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a decisão citada | não aplicável — substituído | Nenhum critério se satisfez. A decisão do fundador está citada na secção acima. |
+| 2 | Nenhum segredo, telefone real, NIF ou IBAN | não aplicável — substituído | Não se entregou código nem dados. |
+
+**O que fica deste ticket fora dele:**
+
+- **O credor que o KAM-266 lhe deu já está pago.** O bloco do KAM-266 diz que o
+  `../services/com/src/payments/consumidor.ts` emitia o `order.paid` sem `produtor`, com «credor: KAM-267». O
+  KAM-282 corrigiu-o (`b6f75876`, #297). A ligação abre-se hoje com `application_name: com:<modo>`
+  (`consumidor.ts`, linhas 96 e 97).
+- **O KAM-268 continua parado**, pela decisão de 2026-12-01, e não se muda aqui. Continua a depender deste ticket,
+  e a aresta fica: o KAM-268 não arranca como está escrito, e a decisão sobre ele é do fundador.
 
 ### Handoff para Claude Code
 
@@ -4056,7 +4103,7 @@ Testes: a instalação repetida, o volume e o varrimento.
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-270, KAM-273 |
-| Bloqueia | KAM-275, KAM-276, KAM-278, KAM-279, KAM-280, KAM-281, KAM-294 |
+| Bloqueia | KAM-275, KAM-276, KAM-278, KAM-279, KAM-280, KAM-281, KAM-294, KAM-310 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `../infra/compose/docker-compose.staging.yml`, `../infra/compose/conjunto-reduzido.yaml`, `../tools/supply_chain/`, `../tools/compose_prod/lint.py`, `../infra/egress/`, `../db/bootstrap.py`, `../db/migrations/README.md` |
 
@@ -4184,7 +4231,7 @@ Testes: as duas listas, as propriedades, as saídas e a falha da base.
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-076 |
-| Bloqueia | KAM-272, KAM-275, KAM-276, KAM-278, KAM-281 |
+| Bloqueia | KAM-272, KAM-275, KAM-276, KAM-278, KAM-281, KAM-310 |
 | Responsável sugerido | Plataforma/SRE (com as equipas de Canais e do AGR) |
 | Documentos de referência | `../infra/compose/docker-compose.staging.yml`, `../services/gwy/src/server.ts`, `../services/agr/src/kamba_agr/__main__.py`, `../services/onboarding-web/src/rotas.ts`, `../infra/compose/caddy/Caddyfile`, `../docs/evidencia/KAM-083.md`, `../docs/evidencia/KAM-187.md` |
 
@@ -5102,16 +5149,16 @@ O papel `kamba_breakglass` liga à base com ligações reservadas, e cada servi�
 
 ### Critérios de Aceitação
 
-- [ ] A base de `staging` e a de `prod` reservam ligações (`reserved_connections`), e o papel `kamba_breakglass` é membro de `pg_use_reserved_connections`. A reserva e a pertença vêm de ficheiros versionados. Um ensaio contra o PostgreSQL real prova que o papel ainda liga quando as ligações não reservadas se esgotam, e que um papel de serviço não liga.
-- [ ] Quando o fecho deixa serviços por reiniciar, o portão escreve no *journald* do *host*, antes de sair, a sessão e cada serviço por reiniciar, num registo legível só por root. O registo não leva segredo nem conteúdo da sessão. Há um ensaio local da escrita e da falha dela.
-- [ ] A decisão 5 do KAM-263 mantém-se: sem a linha `breakglass.action`, o serviço não reinicia, com ou sem o registo local.
+- [x] A base de `staging` e a de `prod` reservam ligações (`reserved_connections`), e o papel `kamba_breakglass` é membro de `pg_use_reserved_connections`. A reserva e a pertença vêm de ficheiros versionados. Um ensaio contra o PostgreSQL real prova que o papel ainda liga quando as ligações não reservadas se esgotam, e que um papel de serviço não liga.
+- [x] Quando o fecho deixa serviços por reiniciar, o portão escreve no *journald* do *host*, antes de sair, a sessão e cada serviço por reiniciar, num registo legível só por root. O registo não leva segredo nem conteúdo da sessão. Há um ensaio local da escrita e da falha dela.
+- [x] A decisão 5 do KAM-263 mantém-se: sem a linha `breakglass.action`, o serviço não reinicia, com ou sem o registo local.
 - [ ] Fica escrito no bloco o que se mediu num *host* de `staging` (KAM-077), com o comando: a reserva em vigor, a pertença do papel e as permissões do registo. O que não se medir fica NÃO VERIFICADO, e a caixa fica por marcar.
-- [ ] Nenhum segredo, chave ou endereço de máquina em ficheiro versionado.
+- [x] Nenhum segredo, chave ou endereço de máquina em ficheiro versionado.
 
 ### Detalhes Técnicos
 
-- **Componentes:** a configuração do PostgreSQL de `staging` e de `prod`, uma migração com a pertença do papel e o portão do `host-base`.
-- **Esquema:** a pertença do `kamba_breakglass` a `pg_use_reserved_connections`, numa revisão nova. Se o §3.87 do dicionário enumerar os privilégios do papel, a emenda acompanha-a.
+- **Componentes:** a configuração do PostgreSQL de `staging` e de `prod`, a pertença do papel e o portão do `host-base`.
+- **Esquema:** a pertença do `kamba_breakglass` a `pg_use_reserved_connections`. Escrita como «numa revisão nova»; vai no `../db/bootstrap.py`, porque só o superutilizador concede um papel predefinido (as revisões correm como `kamba_migrator`) e o *bootstrap* revoga, a cada execução, as pertenças que não declara (medido; ver a verificação). Se o §3.87 do dicionário enumerar os privilégios do papel, a emenda acompanha-a.
 - **Versão:** a imagem da base fixada no `../db/gate_bd.py` é o PostgreSQL 18.6, que tem o parâmetro `reserved_connections` e o papel `pg_use_reserved_connections` (CONFIRMADO a 2026-12-05 com `postgres --describe-config` dentro da imagem). O valor da reserva fica no bloco, com a razão.
 - **Fora do âmbito:** a falha fechada do reinício no fecho, que fica como está (decisão 5 do KAM-263), e o resto do que se regista no espelho privado.
 
@@ -5123,7 +5170,56 @@ O papel `kamba_breakglass` liga à base com ligações reservadas, e cada servi�
 ### Definition of Done
 
 - [ ] Critérios satisfeitos, com o comando de cada medição registado.
-- [ ] O OpenTofu renderiza `staging` e `prod`, e o programa embutido é igual byte a byte ao versionado.
+- [x] O OpenTofu renderiza `staging` e `prod`, e o programa embutido é igual byte a byte ao versionado.
+
+### Decisões do fundador
+
+| Data | Autor | Pergunta | Decisão |
+|---|---|---|---|
+| 2026-12-06 | O fundador (respondida no chat da coordenação, e trazida por ela) | 1. A pertença ao papel predefinido vai no *bootstrap* em vez de numa revisão? | **Aprovada como está.** `GRANT pg_use_reserved_connections TO kamba_breakglass WITH INHERIT TRUE, SET FALSE`, declarada em `PERTENCAS` no `../db/bootstrap.py`, que a repõe a cada execução. A revisão `0100`, reservada para este ticket, não foi usada e fica livre |
+| 2026-12-06 | O fundador (respondida no chat da coordenação, e trazida por ela) | 2. O valor da reserva? | **Aprovado como está:** `reserved_connections=2` em `staging`, em `prod` e no *gate* de base. Os serviços ficam com 95 ligações. Revê-se se houver mais do que duas sessões ao mesmo tempo num *host* |
+| 2026-12-06 | O fundador (respondida no chat da coordenação, e trazida por ela) | 3. Os ficheiros de `prod` que mudam? | **Aprovados como estão:** o `postgres` do `../infra/compose/docker-compose.prod.yml` e o `../infra/modules/host-base/kamba_breakglass.py`, embutido no `cloud-init` de `staging` e de `prod` |
+| 2026-12-06 | O fundador (respondida no chat da coordenação, e trazida por ela) | 4. O código de saída quando o registo local falha? | **Aprovado como está:** **74** (`SAIDA_SEM_REGISTO_LOCAL`), com o 70 à frente quando a linha de fecho também falha. O critério 4, a medição no *host*, fica por marcar até ao KAM-077 |
+
+### Verificação dos Critérios de Aceitação
+
+Sete caixas (5 critérios e 2 linhas de DoD): **cinco marcadas**. Medido no ramo
+`feature/KAM-308-reserva-e-registo-do-breakglass` sobre a `publico/main` em `e9447823`, a 2026-12-06, com o
+PostgreSQL 18.6 da imagem fixada, levantado pelo `../db/gate_bd.py`, e o OpenTofu 1.10.6 da imagem oficial.
+**Nenhum *host* existe** (o primeiro é o KAM-077): o critério 4 fica por marcar, e com ele a linha 1 do DoD.
+Uma revisão adversarial independente deu dois achados de peso (o manifesto do k3s de `staging` por regenerar, e o
+envio ao *journald* sem prazo) e cinco menores; estão todos corrigidos neste ramo.
+
+> **A pertença não vai numa revisão, e a reserva tem um valor.** As revisões correm como `kamba_migrator`, e só
+> quem tem o `ADMIN` de um papel predefinido o concede, que é o superutilizador. Medido na imagem do *gate*: um papel
+> `NOSUPERUSER NOCREATEROLE` que faça `GRANT pg_use_reserved_connections` recebe «permission denied to grant role»,
+> com o detalhe «Only roles with the ADMIN option». E o `../db/bootstrap.py`, que corre como administrador antes
+> das revisões, revoga a cada execução todas as pertenças dos papéis da plataforma: uma pertença concedida numa
+> revisão desaparecia no *deploy* seguinte. Por isso a pertença é declarada no próprio *bootstrap* (`PERTENCAS`),
+> que a repõe com herança e sem `SET ROLE`. A revisão `0100`, reservada para este ticket, não foi usada e fica livre. **A reserva é de duas ligações**
+> (decisão 2 do fundador, abaixo): o portão escreve cada linha numa ligação curta, uma de cada vez por sessão, e duas chegam para o
+> fecho de uma sessão a par de uma acção de outra. Saem das 97 ligações que os serviços tinham (100 por omissão,
+> menos 3 do superutilizador), que ficam 95. A razão está no comentário do `postgres` do
+> [`../infra/compose/docker-compose.prod.yml`](../infra/compose/docker-compose.prod.yml).
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | A reserva e a pertença, de ficheiros versionados, e o ensaio com as ligações esgotadas | **satisfeito** | `reserved_connections=2` no `command:` do `postgres` de [`../infra/compose/docker-compose.staging.yml`](../infra/compose/docker-compose.staging.yml) e do de `prod`, e no manifesto gerado do k3s de `staging` ([`../infra/k3s/staging/manifestos/postgres.yaml`](../infra/k3s/staging/manifestos/postgres.yaml), `k3s_staging gerar --verificar` a zero); o `../db/gate_bd.py` levanta a base do ensaio com o mesmo valor (`LIGACOES_RESERVADAS`), e `test_a_reserva_e_a_mesma_em_staging_em_prod_e_no_gate` cruza as quatro superfícies e o `SHOW reserved_connections` da base. A pertença: `PERTENCAS` no [`../db/bootstrap.py`](../db/bootstrap.py); `test_o_papel_pertence_por_heranca_e_sem_set_role` (herança sim, `ADMIN` e `SET` não, e o `SET ROLE` recusado com 42501) e `test_o_bootstrap_repoe_a_pertenca_e_as_opcoes` (revogada à mão volta; concedida à mão com `ADMIN` e `SET` é revogada e reposta sem eles). O esgotamento, contra a base: `test_com_as_ligacoes_dos_servicos_esgotadas_o_portao_ainda_liga` abre ligações do `kamba_app` até a base recusar a seguinte com 53300, que nomeia o papel predefinido; aí o `kamba_batch` também é recusado com 53300, e o `kamba_breakglass` liga e tem o `EXECUTE` da porta (a escrita pela porta mede-se nos ensaios do KAM-263). `TestPertencas` em [`../db/tests/test_privilegios.py`](../db/tests/test_privilegios.py) passa a esperar exactamente esta pertença | — |
+| 2 | O registo local no *journald*, só de root, sem segredo nem conteúdo da sessão, com o ensaio da escrita e da falha | **satisfeito** | No fim da sessão, com serviços por reiniciar, o portão manda ao *socket* nativo do *journald* uma entrada com a sessão e os serviços, e mais nada: `MESSAGE`, `PRIORITY`, `SYSLOG_IDENTIFIER`, `KAMBA_BREAKGLASS_SESSAO` e `KAMBA_BREAKGLASS_POR_REINICIAR` (`entrada_do_journald`; `test_a_entrada_do_journald_so_tem_a_sessao_e_os_servicos`). Nem o actor, nem a razão, nem o prazo. Formas fora das listas fechadas recusam, e um fim de linha, no meio ou no fim, não injecta campo nem parte a entrada (`test_a_entrada_do_journald_recusa_o_que_nao_e_das_formas_fechadas`). O envio tem prazo de 5 s: um *journald* encravado conta como registo falhado, e não pendura o fecho. A escrita vem antes da saída e antes da linha de fecho: `test_sem_a_linha_esse_reinicio_nao_corre_e_os_outros_seguem` e `test_com_o_terminal_fechado_e_um_sinal_o_fecho_vai_ate_ao_fim` vêem a sessão e os serviços por reiniciar no registo, e um fecho completo não escreve nada (`test_com_o_fecho_completo_o_registo_local_nao_se_tenta`). A falha: sem o registo, o fecho sai com **74** (`SAIDA_SEM_REGISTO_LOCAL`), e não 71 (`test_sem_o_registo_local_sai_com_74_e_sem_a_linha_nao_reinicia`, `test_a_saida_da_sessao_segue_a_falha_do_fim`), também quando o `terminar` falhou antes (`test_com_o_terminar_e_o_registo_a_falhar_a_saida_e_a_do_registo`). Se a linha de fecho também falhar, a saída é 70, que passa à frente: é a linha do `audit_log` que falta, e o aviso de cada falha fica no terminal (o caso `fecho-sem-linha` do mesmo ensaio). O envio a um *socket* de datagramas numa pasta temporária, e a falha sem *socket* (`test_o_envio_ao_journald_chega_ao_socket_e_falha_sem_ele`); a recepção só se mede onde há `AF_UNIX` de datagramas, que é o CI e o *host*, e foi medida num contentor Linux. **Só root:** o portão corre como root, e a entrada vai para o diário do sistema, que root e os grupos `adm`, `systemd-journal` e `wheel` lêem; nenhuma conta com nome do `cloud-init` está nesses grupos (`test_nenhuma_conta_do_host_le_o_diario_do_sistema`); a conta por omissão da imagem pode estar no `adm`, e já é root pelo `sudo`. As permissões no *host* medem-se no critério 4 | — |
+| 3 | A decisão 5 do KAM-263 mantém-se | **satisfeito** | O `reiniciar_no_fecho` não muda. `test_sem_o_registo_local_sai_com_74_e_sem_a_linha_nao_reinicia`: a primeira linha do fecho falha e o registo local também; o serviço sem linha não reinicia, o outro reinicia com a sua, e o fecho escreve-se. `test_sem_a_linha_esse_reinicio_nao_corre_e_os_outros_seguem`: com o registo local escrito, o serviço sem linha também não reinicia, e a saída continua 71 | — |
+| 4 | O que se mediu num *host* de `staging`, com o comando | **não verificado** | Nenhum *host* existe. A medir no KAM-077: `SHOW reserved_connections` na base; a pertença em `pg_auth_members`; e `journalctl -t kamba-breakglass` como root e como a conta `breakglass` (que tem de ser recusada), com as permissões dos ficheiros em `/var/log/journal` | o KAM-077 |
+| 5 | Nenhum segredo, chave ou endereço de máquina versionado | **satisfeito** | A reserva é um número e a pertença dois nomes de papel; a entrada do registo não leva segredo. `python -m scan_secrets --root .. tree` → **limpo**, 3339 ficheiros seguidos pelo `git` | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando de cada medição | **parcial** | Quatro dos cinco; o 4 espera o *host*. Os ensaios de base correm por `python db/gate_bd.py`, com a base descartável: `test_breakglass`, `test_privilegios`, `test_migracao`, `test_papel_do_litellm` e `test_papel_do_chatwoot`, **`Ran 156`, `OK`**. Mutações à mão, apanhadas contra a base, cada uma com um contentor novo e um controlo verde: o *bootstrap* sem repor a pertença, a revogação a ignorar as opções, a pertença com `SET ROLE` e o *gate* sem a reserva. E sem base: a saída do fecho sem o 74, o registo local não tentado, a sua falha calada, a falha dele perdida atrás da do `terminar`, a entrada sem a validação da sessão ou dos serviços, ou sem o campo dos serviços; o envio sem o `sendto` (num contentor Linux; no Windows a recepção não corre) | o KAM-077 |
+| 2 | O OpenTofu renderiza `staging` e `prod`, e o programa embutido é igual byte a byte ao versionado | **satisfeito** | OpenTofu 1.10.6: `tofu apply` num módulo de ensaio com uma chave de cada perfil em `staging` e uma de operação em `prod`, e `tofu console` sobre `nonsensitive(module.host_base.cloud_init)` dos módulos de raiz [`../infra/envs/staging/`](../infra/envs/staging/) e [`../infra/envs/prod/`](../infra/envs/prod/) (que param antes, na saída do fornecedor pendente, como no KAM-263). Os quatro renderizam, e o programa embutido, descodificado do `cloud-init`, é igual byte a byte ao [`../infra/modules/host-base/kamba_breakglass.py`](../infra/modules/host-base/kamba_breakglass.py) | — |
+
+**Fora do âmbito, registado:**
+- A base de validação em k3s não serve o acesso de excepção (ADR-L013, linha (o)); o manifesto dela, gerado do *compose* de `staging`, ganha a mesma reserva, e só entra no nó na próxima reaplicação.
+- O gate de base fica com duas ligações a menos para as suites (95 em vez de 97).
 
 ### Handoff para Claude Code
 
@@ -5210,17 +5306,24 @@ Seis caixas (3 critérios e 3 linhas de DoD): **quatro marcadas**. Medido a 2026
 `fix/KAM-309-cronjob-espera-pela-rede` sobre a `12cbecec`; a causa, no nó, só com leituras. As saídas estão em
 `../docs/evidencia/KAM-309.md`.
 
+O critério 2 mediu-se a 2026-12-06, depois do `aplicar` da `3725694a`, que leva esta alteração (anexo §7): **31
+voltas seguidas** do `prazo-do-dono`, todas `Completed`, mas uma cadeia `REJECT` à frente do `dns` contou 4
+pacotes às 20:55:06, no minuto em que os dois `CronJob` nascem juntos. A espera absorve a corrida, e a corrida
+continua. **Decisão do fundador de 2026-12-06, trazida pela coordenação:** o critério 2 fica **parcial** e por
+marcar, o KAM-309 não fecha, e a corrida dos dois `CronJob` no mesmo minuto vai a um ticket próprio, que fica
+credor.
+
 | # | Critério | Estado | Evidência | Credor |
 |---|---|---|---|---|
 | 1 | Cada `CronJob` agendado tem o contentor de espera | **satisfeito** | Os quatro `CronJob` do `30-jobs.yaml` levam o `espera-pela-base` sem imagem (`TestOsCronJobs.test_cada_cronjob_espera_pela_rede`); o lint recusa-o em falta, como `root`, com um comando que não espera e com outro ao lado (`test_canario_a_espera_pela_rede`); o `aplicar` dá-lhe a imagem da base por *digest* (`TestAplicarOsJobs.test_os_jobs_vao_no_fim_completos`), e sem a linha que a dá o ensaio falha; o `conferir` do `../tools/compra_real/` espera a espera com a mesma imagem, e sem isso seis ensaios falham (anexo §3). As suites do `k3s_staging` (121 ensaios) e do `compra_real` (109), verdes | — |
-| 2 | No nó, a falha deixa de aparecer | **por medir** | Pede o `aplicar` com esta alteração, depois de fundida. Sem ela, na `12cbecec` aplicada: o `prazo-do-dono` 3 falhas em 16 voltas e o `encomendas-sem-referencia` 2 em 3 (anexo §1); a causa está no anexo §2 | a coordenação, na reaplicação seguinte |
+| 2 | No nó, a falha deixa de aparecer | **parcial** | Depois do `aplicar` da `3725694a`, a 2026-12-06: das 20:30 às 21:00 UTC, 31 voltas seguidas do `prazo-do-dono` e 7 do `encomendas-sem-referencia`, todas `Completed`, nenhuma com saída 1. Mas a amostragem dos contadores `REJECT` à frente do `dns`, das 20:36:29 às 21:02:29, viu 4 pacotes às 20:55:06, quando os dois `CronJob` nascem juntos; as voltas das 20:30 às 20:36 ficaram sem ela (anexo §7). Antes, na `12cbecec` aplicada: o `prazo-do-dono` 3 falhas em 16 voltas e o `encomendas-sem-referencia` 2 em 3 (anexo §1); a causa está no anexo §2 | um ticket próprio, por abrir: a corrida dos dois `CronJob` no mesmo minuto (decisão do fundador de 2026-12-06) |
 | 3 | Nada muda em `prod` | **satisfeito** | O `git diff --name-only` do critério sai vazio (anexo §4) | — |
 
 #### Definition of Done
 
 | # | Linha | Estado | Evidência | Credor |
 |---|---|---|---|---|
-| 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **parcial** | Dois dos três; o 2 espera a reaplicação | a coordenação |
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **parcial** | Dois dos três; o 2 mediu-se a 2026-12-06, com o comando e a saída no anexo §7, e ficou parcial | o ticket próprio da corrida, por abrir |
 | 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | O diff só tem código, o manifesto gerado sem valores e prosa; `scan_secrets` no gate 9 | — |
 | 3 | Nenhum domínio, endereço, nó, porta exposta nem identificador | **satisfeito** | O anexo dá nomes de Pods, horas e contagens; o endereço do nó e o do resolvedor não se escrevem | — |
 
@@ -5232,6 +5335,126 @@ Lê specs/EPIC-08_Topologia_Operacao.md (blocos KAM-309, KAM-280 e KAM-294) e do
 Objectivo: cada CronJob de staging com o contentor de espera pela base dos passos do KAM-294, conferido pelo lint, e 30 voltas do prazo-do-dono sem saída 1 no nó.
 Regras: nada à mão no nó além do aplicar versionado; nenhum endereço, domínio nem nó versionado; nada muda em prod.
 Testes: o lint com canário, a imagem da espera dada pelo aplicar, e as 30 voltas no nó.
+```
+
+---
+
+## KAM-310 — A página da política de privacidade de `staging` versionada, para sobreviver ao reinício da borda
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-08 — Topologia e Operação |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P1 |
+| Estimativa | S |
+| Dependências | KAM-272, KAM-273 |
+| Bloqueia | — |
+| Responsável sugerido | Plataforma/SRE |
+| Documentos de referência | `../infra/compose/docker-compose.staging.yml`, `../infra/compose/staging/Caddyfile`, `../infra/compose/staging/privacidade/`, `../tools/compose_prod/tests/borda_staging.py`, `../docs/evidencia/KAM-310.md`, o bloco do KAM-272, o bloco do KAM-273 |
+
+### Contexto
+
+A app de teste da Meta pede o URL de uma política de privacidade. A 2026-12-03 pôs-se à mão no nó de `staging` um
+nginx com a página (`Deployment`, `Service` e `ConfigMap` `privacidade`), e na borda uma rota `/privacidade*` que só
+existia no ficheiro montado no Pod do `proxy-tls`. O `aplicar` de 2026-12-05 repôs o ConfigMap versionado da borda sem
+a rota. A página só continua a responder porque o Pod do `proxy-tls` não reiniciou: no próximo reinício, cai
+(`../docs/evidencia/KAM-310.md` §1). A imagem manual não tinha *digest*, nem limites, nem o resolvedor da pilha.
+
+A 2026-12-05 o fundador decidiu, e a coordenação trouxe a decisão: a página passa à pilha versionada num ticket
+próprio, este, e o texto da política e o alargamento do lint da borda ficam para a aprovação dele, com o diff exacto.
+
+A 2026-12-06 o fundador respondeu às três questões, e a coordenação trouxe as respostas:
+
+1. O texto da política fica aprovado como o nó o serve, com uma excepção: o `default.conf` ganha `server_tokens off`,
+   para o nginx deixar de anunciar a versão. O critério 4 mede-o no nó.
+2. O alargamento do lint da borda fica aprovado como está no PR.
+3. Depois da fusão, apagam-se à mão no nó o `Deployment`, o `Service` e o `ConfigMap` `privacidade` de 2026-12-03, e
+   corre logo o `aplicar`. A seguir confirma-se que o `/privacidade` dá 200 e que o `/wa/webhook` continua a dar 403.
+
+### Objectivo
+
+Que a página da política de `staging` faça parte da pilha versionada. O serviço, o texto e a rota passam ao compose de
+`staging`, de onde o `k3s_staging gerar` faz os manifestos, e o lint da borda conhece o serviço novo. `prod` não muda.
+
+### Critérios de Aceitação
+
+- [x] **O serviço `privacidade` está no compose de `staging` como os outros.** A imagem vai por *digest* e consta do
+  inventário de imagens e do de licenças. O serviço é endurecido (raiz só de leitura, sem capacidades, sem root), tem
+  limites de memória e CPU, uma sonda, só a rede `app`, e uma lista de saídas vazia. O `gerar` faz-lhe o manifesto do
+  k3s.
+- [x] **O texto versionado é o que o nó servia.** O sha256 do `index.html` do repositório é igual ao do ConfigMap
+  manual e ao do que o Pod serve. O `default.conf` é o do nó com uma linha a mais, `server_tokens off`, por decisão do
+  fundador de 2026-12-06.
+- [x] **A borda leva ao serviço só o caminho exacto `/privacidade`, e o lint da borda conhece-o.** O leitor da borda
+  aceita o `privacidade` como destino, na porta 8080, só por esse caminho. Uma rota com prefixo, com `/*`, noutra porta
+  ou em falta avermelha, com canário para cada forma.
+- [ ] **No nó, depois de fundir:** apagam-se os objectos manuais e corre o `aplicar`. A página responde 200 pela
+  entrada, com o mesmo sha256, e sem a versão do nginx no cabeçalho `Server`. O `/privacidade-nao-existe` dá 404, e o
+  `/wa/webhook` continua a dar 403. As respostas mantêm-se depois de reiniciar o `proxy-tls`. Ficam registados o
+  comando e a cabeça.
+- [x] **Nada muda em `prod`.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio, e a borda de `prod` com a rota avermelha.
+
+### Detalhes Técnicos
+
+- **Componentes:**
+  - o compose de `staging` e a borda dele;
+  - os dois ficheiros de `infra/compose/staging/privacidade/`;
+  - os manifestos gerados `infra/k3s/staging/manifestos/privacidade.yaml` e `infra/k3s/staging/Caddyfile`;
+  - `infra/egress/privacidade.yaml`;
+  - os inventários de `ci/supply-chain/`;
+  - o leitor da borda e os seus ensaios em `tools/compose_prod/tests/`.
+- **Para aprovação do fundador:** o texto da política, que diz finalidade, conservação e direitos, e o alargamento do
+  lint da borda (`PORTAS`, `DO_PRIVACIDADE` e os destinos aceites).
+- **Esquema:** nenhum. **Nomes:** nenhum novo no dicionário.
+- **Fora do âmbito:** o conteúdo da política para `prod`, que pede parecer (ADR-008, D5). O tratamento de dados que a
+  página descreve também fica de fora.
+
+### Testes Requeridos
+
+- O leitor da borda com o `privacidade`, e um canário por cada forma de o perder ou de o alargar.
+- A borda de `prod` igual à de `staging` sem o `pay` e sem a privacidade, e um canário com a rota em `prod`.
+- O `k3s_staging check`, o `compose_prod lint` e o `supply_chain` (imagens, licenças e saídas) conformes.
+- A medição no nó, depois de fundir.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] O fundador aprova o texto da política e o alargamento do lint da borda.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado.
+
+### Verificação dos Critérios de Aceitação
+
+Nove caixas (5 critérios e 4 linhas de DoD): **sete marcadas**. Medido a 2026-12-05 no ramo
+`fix/KAM-310-privacidade-versionada` sobre a `72ec81a7`. O nó foi só lido. As saídas estão em
+`../docs/evidencia/KAM-310.md`.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | O serviço `privacidade` como os outros | **satisfeito** | O bloco do compose e o manifesto gerado: *digest* do índice lido da fonte e igual ao `imageID` do nó, raiz só de leitura, uid 101, 64 MiB e 0,1 CPU, rede `app` e `dnsPolicy: None`. O `k3s_staging check` e o `compose_prod lint` estão conformes; o `supply_chain egress` dá 37 serviços com lista de saídas; as suites do `compose_prod`, do `k3s_staging` e do `supply_chain` estão verdes, com as contagens fixas delas acertadas (anexo §3 e §4) | — |
+| 2 | O texto versionado é o que o nó servia | **satisfeito** | O sha256 do `index.html` é igual no repositório, no ConfigMap manual e dentro do Pod; o `default.conf` difere só pelo `server_tokens off` que o fundador pediu, e `test_as_portas_sao_as_do_compose` exige-o (anexo §2) | — |
+| 3 | Só o caminho exacto, e o lint conhece o serviço | **satisfeito** | `test_a_privacidade_so_pelo_caminho_exacto_e_so_em_staging` e `test_canario_da_privacidade`; o destino tem de ser um serviço do compose e a porta a do `default.conf`; sete mutações, todas apanhadas (anexo §4) | — |
+| 4 | No nó, depois de fundir | **não satisfeito** | Pede a fusão, que se apaguem os três objectos manuais, o que o fundador autorizou a 2026-12-06, e o `aplicar` (anexo §6) | a coordenação, na reaplicação seguinte |
+| 5 | Nada muda em `prod` | **satisfeito** | O `git diff --name-only` do critério sai vazio, e há `test_canario_a_privacidade_em_prod` (anexo §5) | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **parcial** | Quatro dos cinco; o 4 espera a reaplicação | a coordenação |
+| 2 | O fundador aprova o texto e o lint | **satisfeito** | A 2026-12-06, trazido pela coordenação: o texto com o `server_tokens off`, e o lint como estava no PR (Contexto) | — |
+| 3 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | A página não tem contacto, nome nem endereço; `scan_secrets` no *commit* | — |
+| 4 | Nenhum domínio, endereço, nó, porta exposta nem identificador | **satisfeito** | O anexo dá nomes de objectos, horas e contagens; o endereço do nó e o domínio da entrada não se escrevem | — |
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-310 da KAMBÁ (a página da política de privacidade de staging versionada).
+Lê specs/EPIC-08_Topologia_Operacao.md (blocos KAM-310, KAM-272 e KAM-273) e docs/evidencia/KAM-310.md.
+Objectivo: o serviço privacidade, o texto e a rota no compose de staging, o lint da borda a conhecê-los, e a página a sobreviver ao reinício do proxy-tls no nó.
+Regras: o texto e o lint são do fundador; nada no nó antes de fundir; os objectos manuais apagam-se antes do aplicar, por decisão do fundador de 2026-12-06; nenhum endereço, domínio nem nó versionado; nada muda em prod.
+Testes: o leitor da borda com canários, a borda de prod sem a rota, os linters da pilha e a medição no nó.
 ```
 
 ---
@@ -5343,3 +5566,7 @@ Testes: o lint com canário, a imagem da espera dada pelo aplicar, e as 30 volta
 | 1.65 | Dezembro 2026 | **KAM-257 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **seis caixas, seis marcadas**. A 18333 do `seaweedfs` passa a exigir certificado: mTLS no gRPC de todos os componentes do `weed server`, com o segredo novo `storage_grpc_tls` pelo cofre, escrito no `tmpfs` pela `entrypoint` e lido pelas `WEED_GRPC_*`; medido pelos dois *compose* (o `PutIdentity` recusado nas três formas, o anónimo a 403, o S3 assinado e as identidades do *filer* a 200). Regra nova `r_grpc_do_armazenamento_com_mtls` no `compose_prod`, com seis casos de canário; o manifesto do k3s de `staging` regenerado. A **D6** fechou por SeaweedFS (decisão do fundador de 2026-12-05, registada no bloco, no `../docs/tecnica/00` §13.3 e na Carta §4.2), e a linha de risco da 18333 passa a fechada; as perguntas da D6 do KAM-076 e do KAM-079, o resumo do KAM-079 e as duas linhas de risco que dependiam dela dizem-na fechada. O passo `bucket` do `../db/preparar_staging.py` (e do `aplicar` do k3s) leva o certificado de cliente ao `weed shell`. A mudança ao *compose* de `prod` aprovada pelo fundador a 2026-12-05, registada no bloco. Anexo `../docs/evidencia/KAM-257.md`. | Equipa KAMBÁ |
 | 1.66 | Dezembro 2026 | **KAM-263 entregue**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **onze caixas, onze marcadas**, com cinco decisões do fundador de 2026-12-05 na secção «Decisões do fundador» do bloco: as duas listas de serviços aprovadas como estavam; o reinício, no fecho de uma sessão de revisão, de cada serviço em que ela entrou, com a sua linha antes; o que a revisão adversarial deixou fora do âmbito vai ao espelho privado; a falha fechada desse reinício mantém-se. **KAM-308** acrescentado, credor da decisão 4: ligações à base reservadas ao papel do portão e um registo local, só root, dos serviços que o fecho deixou por reiniciar. Fase 1, P1, S, depende do KAM-263, cujo `Bloqueia` o ganha. Um bloco e uma linha na «Tabela Resumo». Cada chave de *break-glass* declara um perfil, operação ou revisão, e a sessão aberta ganha as acções do perfil pelo portão: o estado, os registos e o reinício de um serviço da lista, e, só em `staging` e só no perfil de revisão, a entrada num contentor da lista, nunca a base, como o utilizador do serviço. Cada acção escreve antes de correr uma linha `breakglass.action` (emenda 1.165 do dicionário, revisão `0099`), com falha fechada. O *host* fica NÃO VERIFICADO até ao KAM-077. Escrita como 1.65 e renumerada na integração, depois do KAM-257. O número KAM-308 vem depois dos quatro tomados por outros ramos ainda por fundir. | Equipa KAMBÁ |
 | 1.67 | Dezembro 2026 | **KAM-309 acrescentado e entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **seis caixas, quatro marcadas**; as 30 voltas no nó esperam a reaplicação. Cada `CronJob` de `staging` passa a ter o contentor de espera pela base dos passos do KAM-294, conferido pelo lint: o `prazo-do-dono` e o `encomendas-sem-referencia` saíam com 1 em parte das voltas, por perguntar pelo nome da base antes de as regras de rede do k3s conhecerem o Pod (`../docs/evidencia/KAM-309.md`). O `Bloqueia` do KAM-280 e do KAM-294 ganha a aresta recíproca. Escrita como 1.66 e renumerada na integração, depois do KAM-263 e do KAM-308. | Equipa KAMBÁ |
+| 1.68 | Dezembro 2026 | Escrita como 1.66 e renumerada na integração, depois do KAM-263, do KAM-308 e do KAM-309. **KAM-310 acrescentado e entregue em parte**, com a secção «Verificação dos Critérios de Aceitação» no bloco: **nove caixas, sete marcadas**; a medição no nó espera a fusão. O fundador aprovou a 2026-12-06 o texto da política, com `server_tokens off` no `default.conf`, e o alargamento do lint, e autorizou apagar à mão os objectos manuais antes do `aplicar`. A página da política de privacidade de `staging`, posta à mão no nó a 2026-12-03, passa ao compose de `staging` com a rota exacta na borda (`../docs/evidencia/KAM-310.md`). O `Bloqueia` do KAM-272 e do KAM-273 ganha a aresta recíproca | Equipa KAMBÁ |
+| 1.69 | Dezembro 2026 | Escrita como 1.68 e renumerada na integração, depois do KAM-310. **KAM-308 entregue em parte**, com as «Decisões do fundador» de 2026-12-06 (as quatro aprovadas como estão; a revisão `0100` não foi usada) e a secção «Verificação dos Critérios de Aceitação» no bloco: **sete caixas, cinco marcadas**; a medição num *host* de `staging` espera o KAM-077. A base de `staging` e a de `prod` reservam duas ligações (`reserved_connections`, no *compose*), e o papel `kamba_breakglass` é o único membro de `pg_use_reserved_connections`, pelo `../db/bootstrap.py` e não por uma revisão: só o superutilizador concede um papel predefinido (emenda 1.166 do dicionário). O fecho que deixa serviços por reiniciar escreve a sessão e os serviços no *journald* do *host* antes de sair, e sai com 74 se essa escrita falhar; a decisão 5 do KAM-263 mantém-se. O *gate* de base passa a levantar o PostgreSQL com a mesma reserva. | Equipa KAMBÁ |
+| 1.70 | Dezembro 2026 | Escrita como 1.69 e renumerada na integração, depois do KAM-308. **KAM-267 fechado como substituído**, sem entrega, por decisão do fundador de 2026-12-06 («Fechar KAM-267», no chat da coordenação). O bloco ganha as secções «Decisão do fundador» e «Verificação dos Critérios de Aceitação»: **nove caixas, nenhuma marcada**, cada uma `não aplicável — substituído`. O pagamento passa a provar-se no ambiente real, em `staging` (KAM-270 a KAM-284): a forma no KAM-277, o caminho até `paga` no KAM-279 e o aviso ao cliente no KAM-284. O credor que o KAM-266 lhe dava, o `produtor` do `order.paid`, já foi pago pelo KAM-282. O KAM-268 continua parado pela decisão de 2026-12-01 e não muda | Equipa KAMBÁ |
+| 1.71 | Dezembro 2026 | **KAM-309:** o critério 2 mediu-se no nó a 2026-12-06, depois do `aplicar` da `3725694a`: 31 voltas seguidas do `prazo-do-dono` e 7 do `encomendas-sem-referencia`, todas `Completed`; mas 4 pacotes rejeitados à frente do `dns` às 20:55:06, no minuto em que os dois `CronJob` nascem juntos. Por decisão do fundador de 2026-12-06, o critério fica **parcial** e por marcar, o ticket não fecha, e a corrida vai a um ticket próprio, credor, que se abre noutro PR. As caixas continuam seis, quatro marcadas. Anexo `../docs/evidencia/KAM-309.md` §7. Escrita como 1.69 e renumerada na integração, depois do KAM-308 e do KAM-267. | Equipa KAMBÁ |

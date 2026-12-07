@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Onboarding e Governação |
-| Versão | 1.51 |
+| Versão | 1.52 |
 | Data | Dezembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/10_Onboarding_Governanca.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` (ADR-019) |
@@ -5596,9 +5596,9 @@ Um objecto no prefixo do tenant com uma chave fora da forma canónica não pára
 
 ### Critérios de Aceitação
 
-- [ ] A purga apaga, dentro do prefixo do tenant e só dele, também os objectos cuja chave não tem a forma canónica, e quantos foram fica escrito à parte dos canónicos; a unidade do STO fica `ok` quando o prefixo fica vazio.
-- [ ] A exportação não falha por uma chave fora da forma canónica: o objecto entra no manifesto como indisponível, com a razão, ou no pacote, e o resto do pacote sai.
-- [ ] Nenhum dos dois caminhos sai do prefixo `t/{tenant_id}/` do tenant que sai, e a guarda da porta continua a recusar estas chaves a todos os outros chamadores.
+- [x] A purga apaga, dentro do prefixo do tenant e só dele, também os objectos cuja chave não tem a forma canónica, e quantos foram fica escrito à parte dos canónicos; a unidade do STO fica `ok` quando o prefixo fica vazio.
+- [x] A exportação não falha por uma chave fora da forma canónica: o objecto entra no manifesto como indisponível, com a razão, ou no pacote, e o resto do pacote sai.
+- [x] Nenhum dos dois caminhos sai do prefixo `t/{tenant_id}/` do tenant que sai, e a guarda da porta continua a recusar estas chaves a todos os outros chamadores.
 
 ### Detalhes Técnicos
 
@@ -5613,7 +5613,67 @@ Um objecto no prefixo do tenant com uma chave fora da forma canónica não pára
 
 ### Definition of Done
 
-- [ ] Critérios de Aceitação satisfeitos; o `../docs/offboarding.md` diz o que acontece a estas chaves.
+- [x] Critérios de Aceitação satisfeitos; o `../docs/offboarding.md` diz o que acontece a estas chaves.
+
+### Verificação dos Critérios de Aceitação
+
+Quatro caixas (3 critérios e 1 linha de DoD): **todas marcadas**. Medido no ramo `fix/KAM-304-chaves-fora-da-forma`, sobre a `main` em `e9447823`. **Sem migração:** os fora da forma contam-se numa unidade própria do `purge_log` (`sto.objectos_fora_da_forma`, que o `purge_log_tabela_ck` da `0042` aceita), e não num motivo novo. **Sem emenda do dicionário:** o manifesto fica na 1.3.0, porque o `indisponiveis` ganha valores (um `objectos/<chave>` por objecto) e nenhum campo entra.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | A purga apaga, só no prefixo do tenant, as chaves fora da forma, conta-as à parte, e a unidade do STO fica `ok` com o prefixo vazio | **satisfeito** | `test_a_purga_apaga_as_fora_da_forma_do_tenant_e_conta_as_a_parte`: cinco chaves fora da forma em A (sem uuid, mês 13, segmentos a mais, maiúsculas, e uma com espaço, `ç`, `+`, `%2e%2e`, `~`, parênteses e `\`), uma canónica em A e duas em B. O prefixo de A fica vazio e a fase `concluida`; no `purge_log` ficam `sto.objectos ok 1` e `sto.objectos_fora_da_forma ok 5`, e o certificado soma 6 no escopo `sto`. Sem nenhuma, a unidade nova não se escreve (`test_sem_fora_da_forma_a_purga_nao_escreve_a_unidade_deles`). Uma chave que a via estreita recusa deixa a unidade `falhou` e não apaga nada fora do prefixo (`test_uma_chave_que_a_via_estreita_recusa_falha_a_unidade_e_fica`). **Contra o SeaweedFS** (`python infra/storage/contrato.py --so py`, 17 ensaios, verde): `test_a_exportacao_e_a_purga_tratam_as_fora_da_forma_e_b_fica_intacto` dá `sto.objectos ok 3` e `sto.objectos_fora_da_forma ok 6` | — |
+| 2 | A exportação não falha por uma chave fora da forma: o objecto entra no manifesto como indisponível, com a razão, e o resto do pacote sai | **satisfeito** | `test_a_exportacao_regista_as_fora_da_forma_e_o_resto_do_pacote_sai`: cada uma fica em `indisponiveis` como `objectos/<chave>` com a `RAZAO_FORA_DA_FORMA`, e a chave e o tamanho vão no `ficheiros.json`; os bytes da canónica vão em `objectos/`, e a fase conta-as em `objectos_fora_da_forma`. Uma fora da forma com `/dsar/` na chave já não se esconde atrás do filtro dos pacotes. Os bytes que não se leem não contam para o tecto (`test_os_bytes_de_uma_fora_da_forma_nao_contam_para_o_tecto`). Contra o SeaweedFS: o mesmo, no ensaio do critério 1 | — |
+| 3 | Nenhum dos dois caminhos sai do prefixo do tenant que sai, e a guarda continua a recusar estas chaves a todos os outros | **satisfeito** | A purga apaga-as pela `apagar_fora_da_forma` (`storage/guarda.py`), que não é método da porta; o `chave_do_ctx` não muda. A função recusa, sem falar com o motor, uma porta que não é a guarda, uma chave fora de `t/{tenant}/`, uma canónica, mais de 1024 bytes, um segmento vazio, `.` ou `..` (com `\` contado como separador) e um caracter de controlo (`test_a_via_estreita_nao_sai_do_prefixo_do_tenant`). O `delete`, o `get`, o `head` e o `sign_url` continuam a recusá-las (`test_a_guarda_continua_a_recusar_as_fora_da_forma_a_todos_os_outros`). Fora dos ensaios, o único chamador em todo o `.py` versionado é a purga (`test_so_o_off_boarding_chama_a_via_estreita`, pelo `git ls-files`). **Adversarial:** o objecto fora da forma de B fica intacto, no duplo e no SeaweedFS — neste, também ao lado de uma chave de A com `%2e%2e/%2e%2e` que apontaria ao objecto de B num servidor que descodificasse duas vezes | — |
+
+**O que a medição mudou no desenho.** O `MotorS3` passa a codificar a chave na URL (`quote(chave, safe='/')`); numa canónica não muda nada, porque o alfabeto dela é todo não-reservado. Sem isso uma chave com espaço ou `ç` não se apaga — medido: a integração fica vermelha com HTTP 400. E o SeaweedFS 4.48 guarda `\` como `/` — medido: `t/{tenant}/com\barra` lista-se como `com/barra` —, pelo que a via estreita conta `\` como separador ao recusar `.` e `..`.
+
+**As mutações**, uma de cada vez sobre os ficheiros de produção: **20**, todas mortas — as 19 primeiras contra a classe `TestChavesForaDaForma`, e a última contra o SeaweedFS.
+
+| Mutação | Resultado |
+|---|---|
+| A purga usa o `delete` da guarda | **morre**; contra o SeaweedFS também (o prefixo de A não esvazia) |
+| A purga conta os fora da forma com os canónicos | **morre** |
+| A unidade dos fora da forma escreve-se sempre | **morre** |
+| A canónica escreve-se a zero numa unidade que falhou | **morre** |
+| A via estreita sem o prefixo do tenant | **morre** |
+| A via estreita aceita uma canónica | **morre** |
+| Aceita `.` e `..` | **morre** |
+| Aceita um segmento vazio | **morre** |
+| Não parte em `\` | **morre** |
+| Sem a recusa dos caracteres de controlo | **morre** |
+| Sem o C1 | **morre** |
+| Conta caracteres e não bytes | **morre** |
+| Sem o comprimento | **morre** |
+| Aceita qualquer porta (o motor nu) | **morre** |
+| A exportação sem a entrada no manifesto | **morre** |
+| A exportação sem a contagem | **morre** |
+| O filtro dos pacotes volta a ler `/dsar/` no texto | **morre** |
+| O tecto soma também os fora da forma | **morre** |
+| O certificado só lê a unidade canónica | **morre** |
+| O `MotorS3` sem codificar a chave (contra o SeaweedFS) | **morre** (a purga dá HTTP 400 e o prefixo não esvazia) |
+
+**As suites.** A do `py-core` (`python -m unittest discover -s tests -t tests`, com `src;tests` no `PYTHONPATH`): 1399 ensaios, verde menos dois erros de importação do `kamba_yaml`, que vive em `tools/` e é de ambiente. Os linters `lint_backlog`, `lint_refs`, `lint_contagens`, `lint_handoff`, `lint_bloco`, os três do *gate* 3b, `log_policy`, `money_lint` e `lint_arch all`: conformes. **Não medido aqui:** o `db/tests/test_offboarding.py` contra PostgreSQL, que o *gate* 8 corre no CI; o manifesto continua na 1.3.0 que ele espera.
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos; o `../docs/offboarding.md` diz o que acontece a estas chaves | **satisfeito** | A tabela acima; o §3 do `../docs/offboarding.md` (versão 1.4) diz o que a purga e a exportação lhes fazem e o que fica | — |
+
+### Revisão adversarial
+
+Uma passagem, por um agente que não viu o raciocínio do autor. **Seis achados**, todos fechados neste ramo:
+
+| # | Achado | Estado | O que ficou |
+|---|---|---|---|
+| 1 | A via estreita só aceitava `[A-Za-z0-9_.-]`, e o bloco do KAM-252 diz que os caracteres de uma chave são o caso deste ticket: uma chave com espaço prendia a purga para sempre | **corrigido** | Aceita qualquer caracter que não seja de controlo, e o `MotorS3` codifica a chave; medido contra o SeaweedFS |
+| 2 | O manifesto subia a 1.4.0, e o ensaio de base do *gate* 8 espera 1.3.0 | **corrigido** | Fica na 1.3.0: nenhum campo entra |
+| 3 | O dicionário diz 1.3.0 | **morto pelo 2** | Sem emenda |
+| 4 | Uma unidade que falhou escrevia `sto.objectos ok 0` | **corrigido** | Numa unidade que falha nenhuma linha se escreve a zero, e um ensaio fixa-o |
+| 5 | O tecto somava os bytes que não se leem | **corrigido no ensaio** | `test_os_bytes_de_uma_fora_da_forma_nao_contam_para_o_tecto` |
+| 6 | A contagem dos chamadores só varria `libs/` e `services/` | **corrigido** | Varre todo o `.py` versionado |
+
+**Fica dito, e não é deste ticket:** um tenant com mais de 10 000 objectos continua a falhar a unidade do STO (o `shortcut:` do `LOTE_DO_STO`); e uma chave que o SeaweedFS liste e a via estreita recuse (com `.` ou `..`, mais de 1024 bytes, ou um caracter de controlo) fica, com a fase parada e o alerta.
 
 ### Handoff para Claude Code
 
@@ -5720,3 +5780,4 @@ Testes: unitários, integração contra o SeaweedFS real e adversarial (outro te
 | 1.49 | Novembro 2026 | **KAM-253 entregue: a re-análise que bloqueia um publicado tira-o do catálogo visível.** Número provisório: renumera-se na integração. Sem migração e sem contrato novo. A **decisão do fundador de 2026-11-24** (A: despublica, como o `screen`; recusadas B e C) fica no bloco, com as decisões do executor e as duas secções de verificação: três critérios de três e a caixa da DoD marcados. O critério 4 do KAM-191 e a linha 4 da verificação dele ficam emendados na metade «nem despublicar», com a mesma data e o mesmo autor. A tranca, a saída de publicado e a categoria do tenant mudam do COM para o `packages/core-ts/src/screening/`, e servem os dois caminhos. Emenda 1.150 do dicionário (§3.58); no EPIC-11, a assimetria do bloco do KAM-245 fica revista. | Equipa KAMBÁ |
 | 1.50 | Novembro 2026 | **KAM-254**: a decisão do fundador de 2026-11-24 registada no bloco (D1-A: um convite por entregar vence às 48 h sem gastar tentativa e manda o caso para o fim da fila; recusadas o mesmo lugar e o convite sem prazo) e a da coordenação do lote 22 do mesmo dia (C1-A: a marca «por entregar» é do processo, com o desfecho `por_entregar` na métrica, e o limite escrito à letra), e as duas secções de verificação: os três critérios satisfeitos. Os três pendentes do bloco do KAM-239 revistos com a evidência. Escrita como 1.49 e renumerada na integração, depois do KAM-253. | Equipa KAMBÁ |
 | 1.51 | Dezembro 2026 | **KAM-304 acrescentado**, no PR do **KAM-252** (EPIC-11), que o abre e não o implementa, por decisão do fundador de 2026-12-05 (respondida no chat da coordenação, e trazida por ela): a purga e a exportação do off-boarding tratam uma chave de objecto fora da forma canónica, em vez de falharem a fase. Fase 1, P1, depende do KAM-252, cujo `Bloqueia` o ganha; o detalhe está na L-45 do registo interno. Bloco novo e linha na «Tabela Resumo». | Equipa KAMBÁ |
+| 1.52 | Dezembro 2026 | **KAM-304**: entra a secção de verificação do bloco das chaves fora da forma canónica no off-boarding — **três** critérios e **uma** linha de DoD, todos satisfeitos. A purga apaga-as pela `apagar_fora_da_forma` da guarda e conta-as na unidade `sto.objectos_fora_da_forma` do `purge_log`; a exportação regista-as em `indisponiveis`. Sem migração e sem emenda do dicionário. O `MotorS3` passa a codificar a chave na URL. | Equipa KAMBÁ |
