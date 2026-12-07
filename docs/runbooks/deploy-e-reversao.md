@@ -4,13 +4,13 @@
 |---|---|
 | Ticket | KAM-078 (`../../specs/EPIC-08_Topologia_Operacao.md`) |
 | Âmbito | O caminho `merge → imagem assinada → staging → smoke → aprovação → produção rolling → verificação → tag`, e o que fazer quando a reversão automática não chega |
-| Estado | **Proposta, nunca ensaiada contra um *host*.** As decisões de cada gate estão em `tools/release/` com ensaios; o *pipeline* de deploy que as chama não existe, porque não há *host* de *staging* nem de produção (D1, KAM-077), nem registo de contentores, nem número de teste da Meta |
+| Estado | **O deploy em `staging` corre, à mão, contra o nó k3s** (§3.1, medido a 2026-12-06). O resto é proposta: o gatilho automático espera a decisão do §6.3, `prod` fica preparado e sem deploy (decisão do fundador de 2026-12-06), e o *smoke* com o número de teste espera o que o §5 diz |
 | Fontes | `../tecnica/09_Topologia_Operacao_Escala.md` §6 e §7; `../../specs/01_Engineering_Standards_e_Handoff.md` §4 (gates 14 a 18) |
 | Ferramenta | [`../../tools/release/`](../../tools/release/) — `python -m release <comando>` a partir de `tools/` |
 
 > **Cada comando abaixo diz se correu, e contra quê.** «Correu na árvore» quer
-> dizer que correu neste repositório, a 2026-11-25, sem *host*; nenhum correu
-> contra um ambiente.
+> dizer que correu neste repositório, sem *host*. «Correu em `staging`» quer dizer
+> que correu contra o nó k3s de `staging`, pelo túnel do operador.
 
 ---
 
@@ -23,7 +23,7 @@
 | Imagem | 14 | *digest*, SBOM, `cosign verify`, crítica sem *waiver* | `make ci-14` | só nos ensaios |
 | *Staging* + *smoke* | 15 | a guarda primeiro; depois 20 execuções, p95 ≤ 15 s; `paga` ≤ 60 s | `make smoke-guarda` | só nos ensaios |
 | Aprovação | 16 | por cada PR da release, 2 revisores com escrita se é de dinheiro, segurança ou isolamento | `make ci-16 PR="<n> <m> ..."` | na árvore, contra o #275: **recusa**, 0 de 1 |
-| *Rolling* | 17 | uma réplica de cada vez; reversão automática | sem alvo: falta o adaptador de *host* | só nos ensaios |
+| *Rolling* | 17 | uma réplica de cada vez; reversão automática | `python -m release staging` (§3.1) | **em `staging`**, §3.1 |
 | Verificação | 18 | `/healthz`, taxa de erro, idade da fila < 2 min, sonda externa | entra no `tag` | só nos ensaios |
 | *Tag* | 18 | SemVer, lock e SBOM arquivados, só com verificação verde | `python -m release tag ...` | só nos ensaios |
 | *Lint* do *pipeline* | 18 | nenhum gate saltado sem ADR, aprovação ou *waiver* | `make ci-18` | na árvore: **1 achado**, §6.2 |
@@ -50,6 +50,56 @@ implantar → esperar `/healthz` e métricas → retomar → a seguinte**. O GWY
 *workers* têm duas réplicas; o prazo para ficar saudável é 60 s (*proposta*, o
 mesmo da paragem graciosa). Só os serviços cuja imagem mudou entre os dois
 locks são tocados.
+
+### 3.1 Em `staging`, no k3s
+
+O deploy é o do `k3s_staging aplicar` (as mesmas travas, a base primeiro e a pilha
+depois, cada imagem nossa por *digest*), chamado pelo `release`, que lhe acrescenta a
+reversão:
+
+```sh
+cd tools && python -m k3s_instalacao imagens --ambiente staging --ligar 127.0.0.1:<porta> --juncao <pasta>
+cd tools && python -m release --root .. staging --ambiente staging --kubeconfig <ficheiro> --contexto <nome>     [--espera <s>] [--sonda https://<anfitrião de staging>/healthz]
+```
+
+O *kubeconfig*, a pasta da junção e o anfitrião ficam fora do repositório; chega-se à
+API e ao registo por um túnel (`ssh -L <porta>:127.0.0.1:6443 -L <porta>:<IP do nó>:5000`:
+o registo responde no endereço do nó, e não no `127.0.0.1` dele).
+
+**O *rolling* é o do próprio k3s.** Os serviços com duas réplicas (o `gwy`, o `agr` e os
+*workers* de canal com duas) são `RollingUpdate` com `maxSurge` e `maxUnavailable` de 25%,
+que com duas réplicas dá **uma réplica nova de cada vez e zero indisponíveis**: o
+controlador sobe uma, espera pela sonda de prontidão (o `/healthz`), e só então manda
+`SIGTERM` a uma antiga, que tem o `terminationGracePeriodSeconds` (30 s) para esvaziar.
+Uma réplica nova que nunca fica pronta **nunca recebe tráfego**, e as antigas continuam a
+servir. Os de uma réplica são `Recreate`: param, e voltam na imagem nova.
+
+**A reversão.** Antes da primeira escrita, o `release` guarda a revisão e o modelo do
+Pod de cada Deployment, e o modelo de cada `CronJob`. Se um serviço não fica pronto em
+`--espera` segundos (120 por omissão, e não os 900 do `aplicar`: com os 900, a release
+inválida ficava no ar mais do que o tecto), se o `aplicar` levanta depois de escrever, ou
+se a verificação pós-deploy falha (todos prontos e actualizados, e a sonda de fora a 200),
+repõe a revisão de antes de cada Deployment cujo **modelo** mudou (`rollout undo
+--to-revision`), o modelo de antes, inteiro, de cada `CronJob` (um *JSON patch*
+`replace`: um *merge patch* deixava as chaves novas), retira cada `CronJob` que a release
+trouxe, e espera que os Deployments fiquem prontos. Compara-se o modelo e não a
+anotação da revisão, que o controlador escreve depois. Quatro desfechos: `implantado`,
+`revertido`, `reversao_falhou` (um Deployment novo sem anterior, uma reposição que falha
+ou não fica pronta) e `falhou_antes_dos_servicos` (nenhum Deployment nem `CronJob` mudou;
+o `aplicar` pode ter corrido passos da base e tirado a marca `base-preparada`, o que se lê
+no registo dele). Mede da escrita dos
+serviços ao fim da reversão; o tecto é 300 s (*proposta*). Não repõe a base: as
+migrações são *expand*, e o que a reversão prova é que a versão anterior corre contra o
+esquema novo. Nem os `ConfigMap` dos moldes, que a release pode ter mudado: um molde
+novo que a versão anterior não saiba ler aparece como reposição que não fica pronta.
+
+**Medido no nó, a 2026-12-06.** O deploy da `main` (`ddde0ed2`): `implantado`, 28
+serviços prontos, 4 *jobs* agendados, a sonda de fora a 200, em 6 min 22 s (quase todo
+nos passos da base). Uma release deliberadamente inválida — o `gwy` com a imagem do
+`onboarding-web`, que existe no registo e não tem o programa dele —: `revertido` para a
+revisão de antes em **193 s**, sem intervenção; as duas réplicas antigas do `gwy`
+ficaram prontas o tempo todo, e uma sonda a `/healthz` pela borda, a cada 2 s, deu 120
+de 120 a 200. Depois, 29 Deployments prontos e zero reinícios.
 
 **Durante o *rolling*, não se implanta à mão.** Uma segunda pessoa a mexer numa
 réplica tira a garantia de «uma de cada vez», que é o que permite ao AGR
@@ -83,8 +133,11 @@ calcula as diferenças contra um lock que já não descreve o que está a correr
    `excepcao ...`). Ele diz que réplicas estão em que imagem, e onde a reversão parou:
    as que vêm **antes** dessa linha na ordem inversa ainda estão na imagem nova.
 2. Para cada réplica listada, reimplantar à mão a imagem do lock anterior, **pelo
-   *digest*** que está no ficheiro, e não por etiqueta. **Comando: não existe** —
-   depende do *host* e do adaptador (§7).
+   *digest*** que está no ficheiro, e não por etiqueta. Em `staging`, o registo do
+   `release staging` diz a revisão de antes de cada Deployment (`repor deployment/<nome>
+   na revisao <n>`), e o comando é `kubectl rollout undo deployment/<nome>
+   --to-revision=<n>` com o *kubeconfig* do operador. Num *host* sem controlador
+   **não existe** — depende do adaptador (§7).
 3. Se a réplica não arranca nem com a imagem anterior, o problema não é a release:
    é o *host*, a base ou um segredo. RB-K08 para a base, RB-K07 para segredos.
 4. Fechar com o *post-mortem*, e com o *lock* que ficou a correr escrito nele.
@@ -113,6 +166,18 @@ repositório**, que é público.
 Falhas da Meta classificam-se `inconclusivo`, nunca `verde`; menos de 20 execuções
 medidas também. Uma resposta errada é `vermelho` mesmo com a Meta em baixo nas
 outras.
+
+**Em `staging`, hoje, a guarda aborta sempre**, e é o comportamento desenhado: as
+listas de produção vêm do projecto `prod` do cofre, que não existe enquanto não houver
+produção. Medido a 2026-12-06:
+
+```text
+$ python -m release --root .. smoke-guarda --ambiente staging --numero +999000000001     --phone-number-id 999000000001 --projecto staging --graph-base https://graph.facebook.com
+ABORTADO: sem a lista de numeros de producao nao se prova que o alvo nao e producao
+```
+
+Aceitar listas vazias enquanto não há produção afrouxa uma guarda; é decisão do
+fundador, e não se fez.
 
 ## 6. Proposta ao fundador: a ligação ao *pipeline*
 
@@ -166,40 +231,62 @@ Uma `# aprovacao:<quem>@<data>` solta no comentário **não serve**: a primeira 
 ### 6.3 Gates 14, 16 e 17: um *workflow* de *release*
 
 Não cabem no CI de PR: correm depois do *merge*, contra o *digest* construído.
-O esqueleto, que **nunca correu** e depende do registo e do *host*:
+O caminho até `staging` já corre, mas **à mão**, pelo operador (§3.1). O que falta
+é o gatilho automático, e esse esbarra em duas coisas medidas a 2026-12-06:
 
-1. em `push` para `main`: *build* de cada serviço `build:` do compose de produção,
-   *push* por *digest*, `ci/release/construidos.json` escrito pelo passo;
-2. `cosign sign` *keyless* com `permissions: id-token: write` (OIDC, sem chave
-   estática — a regra `chave-estatica-no-ci` do gate 11 recusa um `secrets.*`);
-   SBOM CycloneDX e varrimento CycloneDX por imagem em `ci/release/artefactos/`;
-3. `make release-lock`, `make ci-14 COSIGN_IDENTIDADE=<o workflow que assinou>`;
-4. deploy em *staging*, `make smoke-guarda`, o *smoke*;
+- **o gate 11 recusa qualquer `secrets.*` num *workflow*** (regra
+  `chave-estatica-no-ci`, `tools/supply_chain/ci_chaves.py`): um *runner* do GitHub
+  não pode guardar a chave do nó nem um *kubeconfig*;
+- **a API do k3s e o registo do nó não são públicos**: a *firewall* só deixa entrar
+  22, 80 e 443, e o operador chega a um e a outro por um túnel `ssh`.
+
+Três formas de ligar, nenhuma aplicada; a escolha é sua:
+
+| Opção | O que é | O que resolve | O que custa |
+|---|---|---|---|
+| A | um *runner* auto-alojado no nó, só para `push` em `main` e `workflow_dispatch`, com `environment: staging` | nenhum segredo no GitHub; o *runner* fala com a API e o registo por dentro | num repositório público, um PR de *fork* que mude o `runs-on` corre no nó se o repositório não exigir aprovação para PRs de fora; o nó precisa de construir imagens (hoje não tem Docker) |
+| B | a API do k3s a aceitar o *token* OIDC do GitHub (`oidc-issuer-url` do *apiserver*), com RBAC só no espaço `kamba-staging` | é o «OIDC, sem chaves estáticas» do bloco, à letra | abre a 6443 e o registo para fora, ou por uma rota nova da borda; muda a instalação do nó (KAM-271) |
+| C | puxar: o CI constrói, assina com `cosign` *keyless* (OIDC) e publica no registo de contentores do GitHub por *digest*, com o `github.token`, que a regra do gate 11 não apanha; um *job* no cluster lê o lock publicado, confere a assinatura e corre o §3.1 | nada entra no nó; o gate 14 confere a assinatura antes de implantar | as imagens passam a públicas (são de um repositório público, e não levam segredos: o gate 9 e o `inspeccao` do `compose_prod` já o provam); um componente novo no cluster, com permissões no espaço |
+
+A recomendação é a **C**: é a única em que nada de fora chega ao nó, e é a que
+liga o gate 14 de verdade. A **A** é a mais rápida de ligar, e a que pede mais
+cuidado com os PRs de fora. Escolhida uma, o que falta é um ticket próprio.
+
+O resto do esqueleto não muda:
+
+1. em `push` para `main`: *build* de cada imagem nossa, *push* por *digest*;
+2. `cosign sign` *keyless* com `permissions: id-token: write`; SBOM CycloneDX e
+   varrimento CycloneDX por imagem em `ci/release/artefactos/`;
+3. `make ci-14 COSIGN_IDENTIDADE=<o workflow que assinou>`;
+4. deploy em *staging* (§3.1), `make smoke-guarda`, o *smoke*;
 5. `make ci-16 PR=<n>` (precisa de um *token* que leia as revisões do PR; que o
    `GITHUB_TOKEN` com `pull-requests: read` baste é **NÃO VERIFICADO**) e um
    `environment` do GitHub com revisores obrigatórios para `prod`;
-6. o *rolling* (§3), a verificação pós-deploy, e o `tag`.
+6. em `prod`, o *rolling* e a verificação pós-deploy, e o `tag`. **Sem deploy a
+   `prod`** até decisão sua (2026-12-06).
 
-E três decisões que vêm antes do primeiro passo: o **registo** de contentores, o
-***scanner*** de imagens (com licença a registar em `ci/licenses.yaml`), e as
-**etiquetas** `dinheiro`, `seguranca` e `isolamento` no repositório — medido a
-2026-11-25, não existe nenhuma. Sem elas o gate 16 decide só pelos caminhos do
-estrato `critico` do `ci/thresholds.yaml`, que é a segunda fonte que o
-`aprovacao.py` já lê.
+E três decisões que vêm antes do primeiro passo: o **registo** de contentores
+(ligado à escolha acima), o ***scanner*** de imagens (com licença a registar em
+`ci/licenses.yaml`), e as **etiquetas** `dinheiro`, `seguranca` e `isolamento` no
+repositório — medido a 2026-11-25, não existe nenhuma. Sem elas o gate 16 decide só
+pelos caminhos do estrato `critico` do `ci/thresholds.yaml`, que é a segunda fonte
+que o `aprovacao.py` já lê.
 
 ## 7. O que não está feito, e porquê
 
 | O quê | Porque | Credor |
 |---|---|---|
-| Adaptador de *host* do `rolar` (esvaziar, implantar, sondar uma réplica) | Não há *host*; um adaptador que nunca correu contra um seria uma afirmação sobre um sistema que ninguém viu | KAM-077 (D1, D12) |
-| O ensaio de 1.500 mensagens a 5 msg/s sob *rolling* | A conta está feita (`rolling.reconciliar`, `make ci-17`); o tráfego é do simulador do KAM-024 contra o *host* | KAM-077 |
+| Adaptador de *host* do `rolar` (esvaziar, implantar, sondar uma réplica), fora do k3s | Em `staging` o *rolling* é o do k3s (§3.1); o `rolar` fica para um *host* sem controlador, que não há | KAM-077 (D1, D12) |
+| O ensaio de 1.500 mensagens a 5 msg/s sob *rolling* | A conta está feita (`rolling.reconciliar`, `make ci-17`). Em `staging` não há simuladores (decisão de 2026-12-01), e 1.500 mensagens assinadas fariam o agente responder 1.500 vezes pela Graph real: precisa de uma forma decidida | fundador |
 | O fio ponta a ponta contra o `meta-sim` | O `worker-canal` monta o cliente da Graph sem base configurável (`clienteDaGraphPorCanal({ cofre })`), pelo que uma resposta sai sempre para `graph.facebook.com`. Tornar a base configurável é uma porta de saída nova — eixo de segurança, decisão a tomar antes | coordenação / fundador |
 | Gate 15 ao número real (≤ 15 s, p95 de 20) | Não há número de teste da app Meta de *staging* | KAM-102 |
 | `paga` via sandbox ProxyPay | Credenciais do sandbox | KAM-056 |
 | Alerta para `reversao_falhou` | Não há *pipeline* que o emita | quem ligar o §6.3 |
+| O gatilho automático `merge → staging` | O gate 11 recusa `secrets.*` num *workflow*, e a API e o registo do nó não são públicos | decisão do fundador (§6.3) |
 
 ## 8. Controlo de versões
 
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
 | 0.1 | Novembro 2026 | Primeira versão, na preparação do KAM-078 (lote 24): o caminho, o *rolling*, a reversão automática e a manual, a guarda do *smoke*, e a proposta de ligação ao fundador. Nunca ensaiado contra um *host* | Equipa KAMBÁ |
+| 0.2 | Dezembro 2026 | O deploy em `staging` pelo `python -m release staging` (§3.1): o `aplicar` do k3s com reversão automática para a revisão de antes, medido contra o nó. O gatilho automático passa a três opções ao fundador, com o conflito do gate 11 (§6.3) | Equipa KAMBÁ |
