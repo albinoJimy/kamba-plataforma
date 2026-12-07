@@ -118,6 +118,8 @@ QUAL_PEDIDO: Final = "qual_pedido"
 
 #: O detalhe do `NOT_FOUND` quando o contacto nao tem cobranca manual a espera.
 SEM_COBRANCA_MANUAL: Final = "sem_cobranca_manual"
+#: O detalhe do `NOT_FOUND` numa loja sem dono: ninguem confirmaria pelo canal.
+SEM_DONO: Final = "sem_dono"
 
 # ------------------------------------------------------------------- o SQL
 #
@@ -159,14 +161,16 @@ SQL_DONO_DO_TENANT: Final = (
     "AND erased_at IS NULL AND merged_into IS NULL LIMIT 1"
 )
 
-#: As accoes `confirmar_pagamento` pendentes e validas deste dono, so com a
-#: cobranca a espera de confirmacao. Lidas por ordem de criacao.
+#: As accoes `confirmar_pagamento` pendentes deste dono, so com a cobranca a
+#: espera de confirmacao. Lidas por ordem de criacao. **Sem o prazo da accao**
+#: (achado 2 da revisao adversarial): quem decide e o estado da cobranca, e um
+#: dono que responde depois das 24 h ainda confirma um cliente que ja pagou.
 SQL_PENDENTES: Final = (
     "SELECT a.action_id, c.id, o.numero_publico FROM platform.owner_actions a "
     "JOIN platform.payment_charges c ON c.tenant_id = a.tenant_id AND a.ref = c.id::text "
     "JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id AND o.id = c.order_id "
     "WHERE a.tenant_id = %s AND a.contact_id = %s AND a.tipo = %s "
-    "AND a.estado = 'pendente' AND a.expira_at > %s "
+    "AND a.estado = 'pendente' "
     "AND c.estado = 'pendente_confirmacao' "
     "ORDER BY a.criado_at, a.action_id LIMIT %s"
 )
@@ -246,21 +250,24 @@ def declarar(
             return Declaracao(QUAL_PEDIDO)
         charge_id, numero, estado = escolhidos[0]
         dono = _dono(cursor, tenant_id)
-        action_id = _abrir_accao(cursor, tenant_id, dono, charge_id, agora) if dono else None
+        if not dono:
+            # Achado 7 da revisao adversarial: sem dono ninguem confirma pelo
+            # canal, e a cobranca ficava presa em `pendente_confirmacao`.
+            raise PagamentoManualRecusadoError(SEM_DONO)
+        action_id = _abrir_accao(cursor, tenant_id, dono, charge_id, agora)
         if estado == "pendente_confirmacao":
             return Declaracao(JA_DECLARADO, numero, action_id)
         cursor.execute(SQL_MANUAL_DECLARAR, (charge_id, contact_id, canal_msg_id, None))
         confirmacao_id, _evento, _estado_novo, repetida = cursor.fetchone()
         if repetida:
             return Declaracao(JA_DECLARADO, numero, action_id)
-        if dono:
-            orcamento.avisar_o_dono(
-                cursor,
-                tenant_id,
-                "\n".join((AO_DONO.format(numero_publico=numero), DESAFIO)),
-                f"pagamento:{charge_id}:{_texto(confirmacao_id)}:aviso_ao_dono",
-                agora,
-            )
+        orcamento.avisar_o_dono(
+            cursor,
+            tenant_id,
+            "\n".join((AO_DONO.format(numero_publico=numero), DESAFIO)),
+            f"pagamento:{charge_id}:{_texto(confirmacao_id)}:aviso_ao_dono",
+            agora,
+        )
         return Declaracao(DECLARADO, numero, action_id)
 
 
@@ -301,7 +308,8 @@ def pendentes(
 ) -> list[Pendente]:
     """As `confirmar_pagamento` deste dono que se podem confirmar agora."""
     with tenant_guard.tx(ligacao, tenant_id) as cursor:
-        cursor.execute(SQL_PENDENTES, (tenant_id, contact_id, TIPO_DA_ACCAO, agora, limite))
+        del agora  # a assinatura fica: o prazo deixou de contar (achado 2)
+        cursor.execute(SQL_PENDENTES, (tenant_id, contact_id, TIPO_DA_ACCAO, limite))
         linhas = cursor.fetchall()
     return [Pendente(_texto(a), _texto(c), str(n)) for a, c, n in linhas]
 

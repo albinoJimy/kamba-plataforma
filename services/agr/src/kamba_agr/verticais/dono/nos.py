@@ -597,6 +597,13 @@ async def _confirmar_pagamento(deps: Dependencias, estado: Mapping[str, Any]) ->
     if porta is None or lida is None:
         return _resposta_estatica(MSG_PAGAMENTO_INDISPONIVEL)
     numero, valor = lida
+    if numero is None and (
+        await _ha_pendentes(deps, estado) or await catalogo.ha_resposta_a_dar(deps, estado)
+    ):
+        # Achado 1 da revisao adversarial: com um orcamento ou um rascunho do
+        # catalogo tambem a espera de um valor, um valor solto nao confirma
+        # dinheiro. O pagamento pede o numero do pedido; o orcamento, o `ORC-…`.
+        return _resposta_estatica(MSG_VALOR_DE_QUE)
     try:
         lidos = await porta.pendentes(estado["tenant_id"], estado["contact_id"])
         alvos = [p for p in lidos if numero is None or p.numero_publico == numero]
@@ -807,6 +814,11 @@ MSG_PAGAMENTO_REJEITADO: Final = "O pagamento do pedido {numero_publico} nao foi
 MSG_QUAL_PAGAMENTO: Final = (
     "Tem mais de um pagamento a confirmar. Escreva o numero do pedido e o valor, "
     "assim: <numero do pedido> <valor>."
+)
+MSG_VALOR_DE_QUE: Final = (
+    "Ha um pagamento e outro pedido seu a espera de um valor. Para confirmar o "
+    "pagamento, escreva o numero do pedido e o valor, assim: <numero do pedido> "
+    "<valor>. Para o orcamento, escreva a referencia ORC e o valor."
 )
 MSG_PAGAMENTO_NAO_ENCONTRADO: Final = (
     "Nao encontrei esse pedido nos pagamentos a confirmar."

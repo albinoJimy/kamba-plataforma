@@ -914,12 +914,12 @@ class TestBase(ComBase):
     def test_o_unico_que_escreveu_passa_a_dono_e_confirmador(self) -> None:
         self.semear()
         quem = str(uuid.uuid4())
-        self._escreveu(quem, "ola, sou o dono")
+        self._escreveu(quem, "ola, sou o dono 923")
         # Fora da janela nao conta.
         self._escreveu(str(uuid.uuid4()), "antigo", ha_min=loja.JANELA_DO_DONO_MIN + 5)
         feito = loja.promover_dono(self.como, None)
         self.assertEqual(feito["promovido"], quem)
-        self.assertEqual([(r["contact_id"], r["texto"]) for r in feito["recentes"]], [(quem, "ola, sou o dono")])
+        self.assertEqual([(r["contact_id"], r["texto"]) for r in feito["recentes"]], [(quem, "ola, sou o dono ###")])
         self.assertEqual(
             self._ler("SELECT c.papel, c.papel_mudou_at IS NULL, p.papel, p.ativo FROM platform.contacts c "
                       "JOIN platform.payment_confirmers p ON p.tenant_id = c.tenant_id AND p.contact_id = c.contact_id "

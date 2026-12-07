@@ -152,8 +152,14 @@ export async function emitirReferencia(
     const conta = (await bd.query(SQL_CONTA_DA_LOJA, [tenantId, proxypay.ID_PROXYPAY_RPS, estados])).rows[0];
     // Sem conta do facilitador, a manual (KAM-318). Uma cobrança já gravada
     // retoma pelo fornecedor dela, e não pelo que a loja tem agora.
-    const contaManual =
+    // Uma conta do facilitador `suspenso` (fraude, §7 do doc 04) não abre a
+    // manual: a suspensão não se contorna (achado 5 da revisão adversarial).
+    const suspensa =
       conta === undefined
+        ? (await bd.query(SQL_CONTA_DA_LOJA, [tenantId, proxypay.ID_PROXYPAY_RPS, ["suspenso"]])).rows[0]
+        : undefined;
+    const contaManual =
+      conta === undefined && suspensa === undefined
         ? (await bd.query(SQL_CONTA_DA_LOJA, [tenantId, pagamentos.PROVIDER_MANUAL, estados])).rows[0]
         : undefined;
     const tecto = (await bd.query(SQL_TECTO_DA_LOJA, [tenantId])).rows[0];
@@ -344,6 +350,8 @@ async function emitirManual(
     if (String(gravada.provider) !== pagamentos.PROVIDER_MANUAL) {
       throw new Error("a encomenda ja tem uma cobranca de outro fornecedor");
     }
+    // Já emitida por essa entrega: o facto está escrito (achado 9 da revisão).
+    if (String(gravada.estado) !== "iniciada") return { tipo: "ja_emitida", chargeId: String(gravada.id) };
     return emitirManual(bdDoConsumo, tenantId, orderId, deps, { ...lido, cobranca: gravada });
   }
   await _referenciaEmitida(bdDoConsumo, chargeId, accountId, lido.total);

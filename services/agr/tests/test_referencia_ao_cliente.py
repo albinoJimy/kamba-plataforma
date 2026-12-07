@@ -720,7 +720,9 @@ class TestCobrancaManual(unittest.TestCase):
         notificacao = chamada["notificacao"]
         self.assertEqual(
             notificacao.texto,
-            f"{INSTRUCOES}\n\nO pagamento do pedido {NUMERO_PUBLICO} e confirmado pela loja, nao pela KAMBA. "
+            # Achado 6: o valor exacto e o prazo, da cobranca.
+            f"{INSTRUCOES}\n\nValor a transferir: 24 500 Kz\nPode pagar ate: 03/12/2026 as 14h30\n\n"
+            f"O pagamento do pedido {NUMERO_PUBLICO} e confirmado pela loja, nao pela KAMBA. "
             "Um comprovativo enviado por mensagem nao confirma pagamento.",
         )
         self.assertNotIn("Entidade", notificacao.texto)

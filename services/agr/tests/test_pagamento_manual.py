@@ -213,10 +213,13 @@ class TestADeclaracao(_ComCursor):
             pm.declarar(None, TENANT, CLIENTE, "wamid.A", OUTRO_NUMERO, AGORA).numero_publico, NUMERO
         )
 
-    def test_sem_dono_declara_sem_accao_nem_aviso(self) -> None:
+    def test_sem_dono_recusa_e_nao_declara(self) -> None:
+        # Achado 7 da revisao adversarial: sem dono, ninguem confirmaria pelo canal.
         cursor = self._com(self._respostas([(COBRANCA, NUMERO, "emitida")], dono=None))
-        declaracao = pm.declarar(None, TENANT, CLIENTE, "wamid.A", None, AGORA)
-        self.assertEqual(declaracao, pm.Declaracao(pm.DECLARADO, NUMERO, None))
+        with self.assertRaises(pm.PagamentoManualRecusadoError) as erro:
+            pm.declarar(None, TENANT, CLIENTE, "wamid.A", None, AGORA)
+        self.assertEqual(erro.exception.codigo, pm.SEM_DONO)
+        self.assertNotIn(pm.SQL_MANUAL_DECLARAR, cursor.sqls())
         self.assertNotIn(pm.accoes.SQL_PROPOR, cursor.sqls())
         self.assertEqual(self.avisos, [])
 
@@ -363,7 +366,15 @@ class TestOPagueiDoCliente(unittest.TestCase):
         self.assertEqual(final["avisos"], (tabela.REFERENCIA_EM_FALTA,))
 
     def test_nao_e_declaracao(self) -> None:
-        for texto in ("ainda nao paguei", "como faco o pagamento?", "nao fiz a transferencia"):
+        for texto in (
+            "ainda nao paguei",
+            "como faco o pagamento?",
+            "nao fiz a transferencia",
+            # Achado 4 da revisao adversarial: a pergunta e o que ainda se vai fazer.
+            "ja paguei?",
+            "quando fiz o pagamento, a loja ve logo",
+            "vou dizer-lhe quando transferi",
+        ):
             with self.subTest(texto=texto):
                 declaracoes = _Declaracoes(pm.Declaracao(pm.DECLARADO, NUMERO, ACCAO))
                 self._turno(declaracoes, texto)
@@ -394,10 +405,19 @@ def _pendente(numero: str = NUMERO) -> pm.Pendente:
     return pm.Pendente(str(uuid.uuid4()), str(uuid.uuid4()), numero)
 
 
+class _OrcamentosPendentes:
+    """A porta do orcamento com um pedido a espera do valor do dono."""
+
+    async def pendentes(self, _tenant_id: str, limite: int = 20) -> list[object]:
+        return [object()][:limite]
+
+
 class TestODonoConfirma(unittest.TestCase):
     """Criterio 4, pelo grafo do dono: so um valor responde a unica pendente, sem LLM."""
 
-    def _turno(self, porta: PortaEmMemoria | None, texto: str) -> tuple[dict, str]:
+    def _turno(
+        self, porta: PortaEmMemoria | None, texto: str, orcamentos: object | None = None
+    ) -> tuple[dict, str]:
         saida = Saida()
 
         def classificador(_texto: str) -> str:
@@ -408,6 +428,7 @@ class TestODonoConfirma(unittest.TestCase):
             saida=saida,
             persona=PERSONA,
             pagamentos_manuais=porta,
+            orcamentos=orcamentos,
             tools_permitidas=nos_do_dono.TOOLS_DO_DONO,
             classificador=classificador if porta is not None and porta._pendentes else None,
         )
@@ -449,6 +470,13 @@ class TestODonoConfirma(unittest.TestCase):
         porta = PortaEmMemoria([_pendente()])
         _final, texto = self._turno(porta, f"{OUTRO_NUMERO} 25000")
         self.assertEqual(texto, nos_do_dono.MSG_PAGAMENTO_NAO_ENCONTRADO)
+        self.assertEqual(porta.confirmacoes, [])
+
+    def test_com_um_orcamento_a_espera_um_valor_solto_pede_de_que_e(self) -> None:
+        # Achado 1 da revisao adversarial: o valor do orcamento nao confirma dinheiro.
+        porta = PortaEmMemoria([_pendente()])
+        _final, texto = self._turno(porta, "25000", orcamentos=_OrcamentosPendentes())
+        self.assertEqual(texto, nos_do_dono.MSG_VALOR_DE_QUE)
         self.assertEqual(porta.confirmacoes, [])
 
     def test_nenhuma_pendente_segue_o_fluxo_de_sempre(self) -> None:

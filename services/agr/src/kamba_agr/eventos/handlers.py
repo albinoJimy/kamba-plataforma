@@ -687,6 +687,8 @@ TEXTO_DE_ABERTURA: Final = (
     "Para pagar o seu pedido, use Pagamentos por Referencia no Multicaixa Express ou num ATM."
 )
 TEXTO_DO_PRAZO: Final = "Pode pagar ate:"
+#: A linha do valor da cobranca manual (KAM-318): o valor exacto a transferir.
+TEXTO_DO_VALOR_MANUAL: Final = "Valor a transferir:"
 
 #: O aviso ao cliente da cobranca manual (KAM-318, M-9). **Copia fiel** do
 #: `AVISOS.aoCliente` de `packages/core-ts/src/pagamentos/manual.ts`: muda-se la
@@ -826,12 +828,20 @@ def texto_das_instrucoes(cobranca: Cobranca, numero_publico: str | None) -> str:
     conta, o IBAN) que nao sao *facts* da cobranca. Uma conta sem instrucoes
     recusa, como a referencia sem entidade: um texto vazio nao ensina a pagar.
     """
+    from ..validador.normalizacao import kz_display
+    from ..validador.render import datahora_display
+
     instrucoes = (cobranca.instrucoes or "").strip()
     if not instrucoes:
         raise ReferenciaRecusada("sem_instrucoes")
     if not numero_publico:
         raise ReferenciaRecusada("sem_numero_publico")
-    return f"{instrucoes}\n\n{AVISO_DO_MANUAL_AO_CLIENTE.format(numero_publico=numero_publico)}"
+    # Achado 6 da revisao adversarial: sem o valor, o cliente transfere outro, e
+    # o dono rejeita um pagamento que foi feito. Os dois vem da cobranca.
+    valor = f"{TEXTO_DO_VALOR_MANUAL} {kz_display(cobranca.valor_minor)}"
+    prazo = f"{TEXTO_DO_PRAZO} {datahora_display(cobranca.valida_ate)}"
+    aviso = AVISO_DO_MANUAL_AO_CLIENTE.format(numero_publico=numero_publico)
+    return f"{instrucoes}\n\n{valor}\n{prazo}\n\n{aviso}"
 
 
 def _accoes_da_referencia(

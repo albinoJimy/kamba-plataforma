@@ -474,7 +474,9 @@ def contactos_recentes(como: Como) -> list[dict]:
             (TENANT, JANELA_DO_DONO_MIN),
         )
         linhas = sorted(c.fetchall(), key=lambda x: x[1], reverse=True)
-    return [{"contact_id": i, "hora": h.isoformat(), "texto": t[:TEXTO_DO_RECENTE]} for i, h, t in linhas]
+    # Nenhum algarismo do texto sai (achado 8 da revisao): um cliente pode ter escrito o telefone.
+    return [{"contact_id": i, "hora": h.isoformat(), "texto": re.sub(r"[0-9]", "#", t[:TEXTO_DO_RECENTE])}
+            for i, h, t in linhas]
 
 
 def promover_dono(como: Como, contacto: str | None) -> dict:

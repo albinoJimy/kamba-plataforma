@@ -1,0 +1,129 @@
+"""O pagamento manual do AGR contra o PostgreSQL, com as cadeias do modulo (KAM-318).
+
+Os ensaios de `services/agr/tests/test_pagamento_manual.py` correm sobre um
+cursor falso que devolve linhas pelo texto do SQL: nao medem um predicado. Aqui
+as funcoes de `kamba_agr.tls.pagamento_manual` correm como `kamba_app`, com a RLS
+e a `0032` de verdade (achado 3 da revisao adversarial do KAM-318):
+
+| Propriedade | O que partia sem a base |
+|---|---|
+| o cliente so declara a cobranca do proprio pedido | o `o.contact_id` do `SQL_COBRANCAS_DO_CONTACTO` |
+| a declaracao abre a `confirmar_pagamento` do dono | o `CHECK` da `0100` e o `INSERT` como `kamba_app` |
+| so o dono ve a pendente | o `a.contact_id` do `SQL_PENDENTES` |
+| o valor do dono paga e publica o `payment.manual_confirmed` | a `manual_confirmar` e o mapa da `0035` |
+| uma accao com o prazo passado ainda se confirma | o prazo fora do `SQL_PENDENTES` (achado 2) |
+"""
+
+from __future__ import annotations
+
+import datetime
+import uuid
+
+import ligacao as ligacao_mod
+
+import tests_agr.base  # noqa: F401 — poe o `kamba_agr` no caminho
+from kamba_agr.tls import pagamento_manual as pm  # noqa: E402
+from tests_pagamentos.base import VALOR
+from tests_pagamentos.manual_base import ComConfirmacaoManual
+
+
+class TestPagamentoManualDoAgr(ComConfirmacaoManual):
+    def setUp(self) -> None:
+        super().setUp()
+        self.semente.execute(
+            "SELECT contact_id::text FROM platform.orders_mirror WHERE id = %s", (self.encomenda,)
+        )
+        self.comprador = self.semente.fetchone()[0]
+        self.semente.execute(
+            "UPDATE platform.contacts SET papel = 'dono' WHERE tenant_id = %s AND contact_id = %s",
+            (self.tenant, self.dono),
+        )
+        self._aguardar_pagamento()
+        # Regista-se depois do `super().setUp()`, logo corre antes do
+        # `_limpar_confirmacoes`: a FK da `owner_actions` prende o contacto dono.
+        self.addCleanup(
+            self.semente.execute,
+            "DELETE FROM platform.owner_actions WHERE tenant_id = %s",
+            (self.tenant,),
+        )
+        self.app = ligacao_mod.ligar("app")
+        self.addCleanup(self.app.close)
+        self.agora = datetime.datetime.now(datetime.timezone.utc)
+
+    def _aguardar_pagamento(self) -> None:
+        """`criada` -> `aguarda_pagamento`: o CAS e o registo, como o `transition` do COM.
+
+        Numa ligacao propria e nao na `semente`, que e *autocommit*: o
+        `order_estado_exige_log` exige os dois na mesma transaccao.
+        """
+        admin = ligacao_mod.ligar("admin")
+        try:
+            c = admin.cursor()
+            c.execute(
+                "UPDATE platform.orders_mirror SET estado = 'aguarda_pagamento', version = version + 1, "
+                "       atualizado_at = now() "
+                " WHERE tenant_id = %s AND id = %s AND estado = 'criada' RETURNING version",
+                (self.tenant, self.encomenda),
+            )
+            (versao,) = c.fetchone()
+            c.execute(
+                "INSERT INTO platform.order_state_log "
+                "       (tenant_id, order_id, de, para, version, causa, evento_id, actor_kind, actor_id) "
+                "VALUES (%s, %s, 'criada', 'aguarda_pagamento', %s, 'charge.issued', NULL, 'ops', 'ops-1')",
+                (self.tenant, self.encomenda, versao),
+            )
+            admin.commit()
+        finally:
+            admin.close()
+
+    def estado_da_cobranca(self) -> str:
+        self.semente.execute("SELECT estado FROM platform.payment_charges WHERE id = %s", (self.cobranca,))
+        return self.semente.fetchone()[0]
+
+    def declarar(self, contacto: str):
+        return pm.declarar(self.app, self.tenant, contacto, f"d:{uuid.uuid4().hex}", None, self.agora)
+
+    def test_outro_contacto_nao_declara_a_cobranca_de_quem_comprou(self) -> None:
+        with self.assertRaises(pm.PagamentoManualRecusadoError) as erro:
+            self.declarar(self.cliente)
+        self.assertEqual(erro.exception.codigo, pm.SEM_COBRANCA_MANUAL)
+        self.assertEqual(self.estado_da_cobranca(), "emitida")
+
+    def test_declarar_e_confirmar_pelas_cadeias_do_agr(self) -> None:
+        declaracao = self.declarar(self.comprador)
+        self.assertEqual(declaracao.desfecho, pm.DECLARADO)
+        self.assertEqual(self.estado_da_cobranca(), "pendente_confirmacao")
+        # Quem comprou nao ve a accao do dono; o dono ve-a.
+        self.assertEqual(pm.pendentes(self.app, self.tenant, self.comprador, self.agora), [])
+        [pendente] = pm.pendentes(self.app, self.tenant, self.dono, self.agora)
+        self.assertEqual(pendente.charge_id, self.cobranca)
+        self.assertEqual(pendente.action_id, declaracao.action_id)
+        # Achado 2: com o prazo da accao passado, a pendente continua a ver-se.
+        self.semente.execute(
+            "UPDATE platform.owner_actions SET expira_at = now() - interval '1 hour' "
+            " WHERE action_id = %s",
+            (pendente.action_id,),
+        )
+        self.assertEqual(len(pm.pendentes(self.app, self.tenant, self.dono, self.agora)), 1)
+        confirmacao = pm.confirmar(
+            self.app, self.tenant, self.dono, pendente, f"c:{uuid.uuid4().hex}", VALOR, self.agora
+        )
+        self.assertEqual(confirmacao.decisao, "confirma")
+        self.assertEqual(self.estado_da_cobranca(), "paga")
+        self.assertEqual(pm.pendentes(self.app, self.tenant, self.dono, self.agora), [])
+        self.semente.execute(
+            "SELECT envelope->'payload'->>'order_id' FROM platform.events_outbox "
+            " WHERE tenant_id = %s AND tipo = 'payment.manual_confirmed'",
+            (self.tenant,),
+        )
+        self.assertEqual([x[0] for x in self.semente.fetchall()], [self.encomenda])
+
+    def test_quem_comprou_nao_confirma_o_proprio_pagamento(self) -> None:
+        self.declarar(self.comprador)
+        [pendente] = pm.pendentes(self.app, self.tenant, self.dono, self.agora)
+        confirmacao = pm.confirmar(
+            self.app, self.tenant, self.comprador, pendente, f"c:{uuid.uuid4().hex}", VALOR, self.agora
+        )
+        self.assertEqual((confirmacao.decisao, confirmacao.motivo), ("rejeita", "cliente_nao_confirma"))
+        # A rejeicao devolve a cobranca a `emitida` (desenho da `0032`), e nunca a paga.
+        self.assertEqual(self.estado_da_cobranca(), "emitida")

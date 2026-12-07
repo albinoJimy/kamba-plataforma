@@ -2097,9 +2097,12 @@ def quote_request(deps: Dependencias):
 #: proposito**: e a forma da declaracao, e e a base que decide se ha cobranca
 #: manual a declarar. «Como faco o pagamento?» nao e declaracao.
 _DECLARACAO: Final = re.compile(
-    r"\b(?:paguei|pagamos|transferi|transferimos|depositei|"
-    r"fiz (?:a|o|uma|um) (?:transferencia|pagamento|deposito)|ja (?:esta )?pago)\b"
+    r"\b(?:paguei|transferi|transferimos|depositei|"
+    r"fiz (?:a|o|uma|um) (?:transferencia|pagamento|deposito))\b"
 )
+_NAO_E_AGORA: Final = re.compile(r"\b(?:quando|amanha|vou|vamos)\b")
+#: Uma oracao com o sinal que a fecha, para o «?» ser so dela.
+_ORACOES: Final = re.compile(r"[^.,;!?]+[.,;!?]*")
 _NAO_DECLARACAO: Final = re.compile(r"\bnao\s+(?:\w+\s+)?(?:paguei|pagamos|transferi|depositei|fiz)\b")
 
 #: Um `numero_publico` no texto (`CLASSE_DO_NUMERO` da revisao `0030`, oito
@@ -2113,7 +2116,16 @@ def declarou_pagamento(texto: str) -> bool:
     from ...validador.normalizacao import sem_acento
 
     normalizado = sem_acento(texto.lower())
-    return bool(_DECLARACAO.search(normalizado)) and not _NAO_DECLARACAO.search(normalizado)
+    # Achado 4 da revisao adversarial: uma pergunta («ja paguei?», «quando fiz o
+    # pagamento?») nao e declaracao, nem o que ainda se vai fazer. Decide-se por
+    # oracao: «ja paguei, pode confirmar?» declara.
+    return any(
+        _DECLARACAO.search(oracao)
+        and not oracao.endswith("?")
+        and not _NAO_E_AGORA.search(oracao)
+        and not _NAO_DECLARACAO.search(oracao)
+        for oracao in _ORACOES.findall(normalizado)
+    )
 
 
 async def _declarar_pagamento(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> dict[str, Any] | None:

@@ -219,6 +219,18 @@ describe("emissao: a conta manual (KAM-318)", () => {
     assert.deepEqual(await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao), { tipo: "recusada", motivo: "sem_conta" });
   });
 
+  it("conta do facilitador suspensa: a manual nao a contorna (achado 5)", async () => {
+    m = await montar({ estadoDaConta: "suspenso", manual: {} });
+    assert.deepEqual(await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao), { tipo: "recusada", motivo: "sem_conta" });
+    assert.equal(m.base.estado.cobrancas.size, 0);
+    // O controlo: revogada (a relacao acabou), a manual cobra. A primeira
+    // montagem fecha-se aqui: o `afterEach` so fecha a ultima.
+    await m.fechar();
+    m = await montar({ estadoDaConta: "revogado", manual: {} });
+    const r = await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao);
+    assert.equal(r.tipo, "emitida_manual");
+  });
+
   it("a encomenda ja cancelada: encomenda_fechada, e nada se grava", async () => {
     m = await montar({ semProxyPay: true, manual: {} });
     const encomenda = m.base.estado.encomendas.get(ENCOMENDA);
