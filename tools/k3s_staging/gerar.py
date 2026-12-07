@@ -240,7 +240,8 @@ def _sonda(servico: fonte.Servico) -> dict:
     }
 
 
-#: O que o contentor de entrada de um passo ou de um *job* corre: espera que a base responda.
+#: O que o contentor de entrada de um passo, de um *job* ou de um servico que abre a base corre:
+#: espera que a base responda.
 #:
 #: Medido no no (KAM-294): as regras de rede do k3s chegam a um Pod novo uns segundos depois de
 #: ele arrancar, e um passo que liga a base logo no inicio perdia essa corrida (`Can't create a
@@ -248,6 +249,9 @@ def _sonda(servico: fonte.Servico) -> dict:
 #: Medido outra vez no KAM-309, num `CronJob`: o `REJECT` do kube-router a frente do `dns` no
 #: segundo em que o Pod nasce, e o `prazo-do-dono` a sair com 1 em parte das voltas. A espera
 #: resolve o nome e liga a porta, e por isso cobre as duas regras: a do resolvedor e a da base.
+#: KAM-321: num servico tambem. O `worker-canal-entrada` reiniciou uma vez no `aplicar` da `5b069737`,
+#: com `excepcao_nao_tratada:Error` antes do `midia_ligada`, quando o primeiro `connect` a base nao
+#: tem nova tentativa; o nascimento do Pod e o mesmo, e a espera tambem.
 ESPERA_PELA_BASE = """import socket, sys, time
 for _ in range(120):
     try:
@@ -257,7 +261,7 @@ for _ in range(120):
         time.sleep(1)
 sys.exit("a base nao respondeu em 120 s")
 """
-#: O nome do contentor de espera, nos passos e nos *jobs*.
+#: O nome do contentor de espera, nos passos, nos *jobs* e nos servicos que abrem a base.
 ESPERA = "espera-pela-base"
 
 
@@ -342,6 +346,9 @@ def pod(raiz: Path, servico: fonte.Servico, sai: bool, chaves: list[str] | None 
         "securityContext": do_pod(servico.gid) | ({"supplementalGroups": list(servico.grupos)} if servico.grupos else {}),
         "volumes": volumes,
     }
+    if espera_pela_base(servico):
+        # KAM-321: a marca diz que a base esta preparada; a espera, que a rede do Pod ja chega a ela.
+        especificacao["initContainers"] = [contentor_de_espera()]
     if servico.nome == "queue":
         # O `init: true` de `prod`: o servidor nao e o PID 1, e alguem recolhe os orfaos.
         especificacao["shareProcessNamespace"] = True
