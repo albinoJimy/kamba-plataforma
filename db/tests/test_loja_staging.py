@@ -395,6 +395,50 @@ class TestContaProxyPay(Ensaio):
         self.assertEqual(len(self.trabalhos()), 1)
 
 
+class TestContaManualEDono(Ensaio):
+    """KAM-318: as instrucoes vao dos valores ao passo, e a saida nao as repete."""
+
+    INSTRUCOES = "Transfira para a conta de ensaio do KAM-318"
+
+    def segredo_do_passo(self) -> str:
+        (segredo,) = [o for o in self.cluster.aplicados if o["kind"] == "Secret"]
+        return base64.b64decode(segredo["data"]["segredos.env"]).decode()
+
+    def test_as_instrucoes_vao_dos_valores_ao_passo_e_nao_a_saida(self) -> None:
+        self.cluster = Falso(registo=json.dumps(
+            {"conta_id": loja.CONTA_MANUAL, "estado": "ativo", "criada": True, "instrucoes_iguais": True}))
+        codigo, saida, erro = self.correr(
+            "conta-manual", env=self.env_file(**{loja.VARIAVEL_DAS_INSTRUCOES: self.INSTRUCOES}))
+        self.assertEqual(codigo, 0, erro)
+        self.assertIn(self.INSTRUCOES, self.segredo_do_passo())
+        self.assertNotIn(self.INSTRUCOES, saida)
+        self.assertEqual(json.loads(saida)["conta_id"], loja.CONTA_MANUAL)
+
+    def test_sem_instrucoes_nos_valores_recusa_antes_do_trabalho(self) -> None:
+        codigo, _, erro = self.correr("conta-manual")
+        self.assertEqual(codigo, 2)
+        self.assertIn(loja.VARIAVEL_DAS_INSTRUCOES, erro)
+        self.assertEqual(self.trabalhos(), [])
+
+    def test_o_contacto_escolhido_chega_ao_passo(self) -> None:
+        escolhido = str(uuid.uuid4())
+        self.cluster = Falso(registo=json.dumps({"promovido": escolhido, "recentes": []}))
+        codigo, _, erro = self.correr("dono", "--contacto", escolhido)
+        self.assertEqual(codigo, 0, erro)
+        self.assertIn(f"{loja.VARIAVEL_DO_CONTACTO}={escolhido}", self.segredo_do_passo().replace("'", ""))
+        (job,) = self.trabalhos()
+        self.assertIn("dono", job["spec"]["template"]["spec"]["containers"][0]["args"])
+
+    def test_prod_e_dev_recusam_antes_do_cluster(self) -> None:
+        for comando in ("conta-manual", "dono"):
+            for ambiente in ("prod", "dev"):
+                with self.subTest(comando=comando, ambiente=ambiente):
+                    self.cluster = Falso()
+                    codigo, _, _ = self.correr(comando, env=self.env_file(KAMBA_ENV=ambiente))
+                    self.assertEqual(codigo, 2)
+                    self.assertEqual(self.cluster.pedidos, [])
+
+
 class TestCredencial(Ensaio):
     """KAM-296: o *token* do canal entra cifrado pelo `segredos` no no; a `credencial` so o diz."""
 
@@ -822,6 +866,93 @@ class TestBase(ComBase):
         )
         self.assertEqual(loja.pagaveis(self.como), 0)
         self.assertEqual(loja.pagaveis(self.como, folga_h=4), 1)
+
+
+    # ------------------------------------------------------------- KAM-318
+
+    def _escreveu(self, contacto: str, texto: str, ha_min: int = 1) -> None:
+        """Uma mensagem de WhatsApp do contacto a loja, como o canal a grava."""
+        self.cursor.execute(
+            "INSERT INTO platform.contacts (contact_id, tenant_id) VALUES (%s, %s) ON CONFLICT DO NOTHING",
+            (contacto, loja.TENANT))
+        self.cursor.execute(
+            "INSERT INTO platform.conversations (tenant_id, contact_id, channel_id) VALUES (%s, %s, %s) "
+            "RETURNING id", (loja.TENANT, contacto, loja.CANAL))
+        (conversa,) = self.cursor.fetchone()
+        self.cursor.execute(
+            "INSERT INTO platform.agent_messages (tenant_id, contact_id, conversation_id, canal, texto, criado_at) "
+            "VALUES (%s, %s, %s, 'whatsapp', %s, now() - make_interval(mins => %s))",
+            (loja.TENANT, contacto, conversa, texto, ha_min))
+
+    def test_a_conta_manual_nasce_antes_da_activacao_e_e_a_que_o_pay_le(self) -> None:
+        loja.semear_base(self.como, KID, NUMERO, CONTA_META, activar=False)
+        with self.assertRaises(loja.Recusa):
+            loja.criar_conta_manual(self.como, "   ")
+        feita = loja.criar_conta_manual(self.como, "Transfira para a conta 999.")
+        self.assertEqual((feita["criada"], feita["estado"]), (True, "ativo"))
+        self.semear()
+        self.assertEqual(self._ler("SELECT count(*) FROM platform.ts_signal WHERE tenant_id = %s", (loja.TENANT,)),
+                         [[0]])
+        # A linha que a emissao do `pay` procura: `manual`, num estado que ocupa, com as instrucoes.
+        self.assertEqual(
+            self._ler("SELECT provider, estado, manual_instrucoes FROM platform.payment_accounts WHERE id = %s",
+                      (loja.CONTA_MANUAL,)),
+            [["manual", "ativo", "Transfira para a conta 999."]])
+        # Repetir nao muda nada, e outras instrucoes nao se gravam depois da activacao.
+        outra = loja.criar_conta_manual(self.como, "outra conta")
+        self.assertEqual((outra["criada"], outra["instrucoes_iguais"]), (False, False))
+        self.assertEqual(self._ler("SELECT count(*) FROM platform.ts_signal WHERE tenant_id = %s", (loja.TENANT,)),
+                         [[0]])
+
+    def test_a_conta_manual_nao_nasce_depois_de_activar(self) -> None:
+        self.semear()
+        with self.assertRaises(loja.Recusa):
+            loja.criar_conta_manual(self.como, "Transfira para a conta 999.")
+        self.assertEqual(self._ler("SELECT count(*) FROM platform.payment_accounts WHERE tenant_id = %s",
+                                   (loja.TENANT,)), [[0]])
+
+    def test_o_unico_que_escreveu_passa_a_dono_e_confirmador(self) -> None:
+        self.semear()
+        quem = str(uuid.uuid4())
+        self._escreveu(quem, "ola, sou o dono 923")
+        # Fora da janela nao conta.
+        self._escreveu(str(uuid.uuid4()), "antigo", ha_min=loja.JANELA_DO_DONO_MIN + 5)
+        feito = loja.promover_dono(self.como, None)
+        self.assertEqual(feito["promovido"], quem)
+        self.assertEqual([(r["contact_id"], r["texto"]) for r in feito["recentes"]], [(quem, "ola, sou o dono ###")])
+        self.assertEqual(
+            self._ler("SELECT c.papel, c.papel_mudou_at IS NULL, p.papel, p.ativo FROM platform.contacts c "
+                      "JOIN platform.payment_confirmers p ON p.tenant_id = c.tenant_id AND p.contact_id = c.contact_id "
+                      "WHERE c.contact_id = %s", (quem,)),
+            [["dono", True, "dono", True]])
+        # Repetir nao muda nada.
+        self.assertEqual(loja.promover_dono(self.como, quem)["promovido"], quem)
+
+    def test_com_dois_a_escrever_so_promove_o_escolhido(self) -> None:
+        self.semear()
+        um, outro = str(uuid.uuid4()), str(uuid.uuid4())
+        self._escreveu(um, "primeiro", ha_min=3)
+        self._escreveu(outro, "segundo", ha_min=1)
+        feito = loja.promover_dono(self.como, None)
+        self.assertIsNone(feito["promovido"])
+        self.assertEqual([r["contact_id"] for r in feito["recentes"]], [outro, um])
+        self.assertEqual(self._ler("SELECT count(*) FROM platform.payment_confirmers WHERE tenant_id = %s",
+                                   (loja.TENANT,)), [[0]])
+        with self.assertRaises(loja.Recusa):
+            loja.promover_dono(self.como, str(uuid.uuid4()))
+        self.assertEqual(loja.promover_dono(self.como, um)["promovido"], um)
+        # Outro dono ja nao se promove por aqui: e a troca de telefone com OTP.
+        with self.assertRaises(loja.Recusa):
+            loja.promover_dono(self.como, outro)
+        # A recusa sai de dentro do `como("identity")` do ensaio, que nao repoe o papel.
+        self.cursor.execute("RESET ROLE")
+        self.assertEqual(self._ler("SELECT contact_id::text FROM platform.payment_confirmers WHERE tenant_id = %s",
+                                   (loja.TENANT,)), [[um]])
+
+    def test_ninguem_a_escrever_recusa(self) -> None:
+        self.semear()
+        with self.assertRaises(loja.Recusa):
+            loja.promover_dono(self.como, None)
 
 
 if __name__ == "__main__":

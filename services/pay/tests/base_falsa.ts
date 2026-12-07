@@ -31,7 +31,8 @@ export type Cobranca = {
   order_id: string;
   account_id: string;
   provider: string;
-  referencia: string;
+  /** `null` na cobrança manual (KAM-318): o *ledger* usa `<cobrança>#<tentativa>`. */
+  referencia: string | null;
   amount_minor: bigint;
   valid_until: string;
   estado: string;
@@ -57,6 +58,8 @@ type Estado = {
   >;
   contas: { id: string; tenant_id: string; provider: string; credenciais_ref: string; entidade: string | null; pos_id: string | null; estado: string }[];
   tectos: Map<string, bigint | null>;
+  /** O `manual_max_minor` que a `ten_tecto` devolve, por tenant (KAM-318). */
+  tectosManuais: Map<string, bigint | null>;
   cobrancas: Map<string, Cobranca>;
   factos: Facto[];
 };
@@ -64,7 +67,7 @@ type Estado = {
 const ACEITAM = new Set(["emitida", "aguarda_cliente", "pendente_confirmacao"]);
 
 export class BaseFalsa {
-  estado: Estado = { encomendas: new Map(), contas: [], tectos: new Map(), cobrancas: new Map(), factos: [] };
+  estado: Estado = { encomendas: new Map(), contas: [], tectos: new Map(), tectosManuais: new Map(), cobrancas: new Map(), factos: [] };
   /** Cada consulta, pelo nome da constante. */
   readonly consultas: string[] = [];
   /** Os factos que entraram por transacção confirmada, para o `events_log` falso. */
@@ -111,6 +114,8 @@ export class BaseFalsa {
         return e.contas.filter((c) => c.tenant_id === v[0] && c.provider === v[1]);
       case "SQL_TECTO_DA_LOJA":
         return e.tectos.has(String(v[0])) ? [{ tecto_pedido_minor: e.tectos.get(String(v[0])), currency: "AOA" }] : [];
+      case "SQL_TECTO_MANUAL_DA_LOJA":
+        return [{ manual_max_minor: e.tectosManuais.get(String(v[0])) ?? null }];
       case "SQL_COBRANCA_DA_ENCOMENDA":
         return [...e.cobrancas.values()].filter((c) => doTenant(c) && c.order_id === v[0]);
       case "SQL_COBRANCA_POR_ID":
@@ -128,7 +133,7 @@ export class BaseFalsa {
           order_id: String(v[2]),
           account_id: String(v[3]),
           provider: String(v[4]),
-          referencia: String(v[5]),
+          referencia: v[5] === null ? null : String(v[5]),
           amount_minor: BigInt(String(v[6])),
           valid_until: String(v[7]),
           estado: "iniciada",
@@ -141,7 +146,9 @@ export class BaseFalsa {
         const encomenda = e.encomendas.get(nova.order_id);
         if (encomenda === undefined || (encomenda.estado ?? "criada") !== "criada") return [];
         const colide = [...e.cobrancas.values()].some(
-          (c) => c.order_id === nova.order_id || (c.account_id === nova.account_id && c.referencia === nova.referencia),
+          (c) =>
+            c.order_id === nova.order_id ||
+            (nova.referencia !== null && c.account_id === nova.account_id && c.referencia === nova.referencia),
         );
         if (!colide) e.cobrancas.set(nova.id, nova);
         return [];
@@ -254,6 +261,7 @@ function _copia(e: Estado): Estado {
     encomendas: new Map([...e.encomendas].map(([k, o]) => [k, { ...o }])),
     contas: e.contas.map((c) => ({ ...c })),
     tectos: new Map(e.tectos),
+    tectosManuais: new Map(e.tectosManuais),
     cobrancas: new Map([...e.cobrancas].map(([k, c]) => [k, { ...c }])),
     factos: e.factos.map((f) => ({ ...f })),
   };

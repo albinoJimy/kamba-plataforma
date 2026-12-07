@@ -562,12 +562,15 @@ class TestPipelineReal(_ComTls):
         `reject_content` e `deliver_content`, com credor KAM-122): vinte e seis
         no catalogo, vinte e cinco declaradas no real
         (`test_uma_esta_ligada_e_catorze_estao_declaradas_com_credor`) e vinte e
-        quatro aqui. A contagem so prende o catalogo; o que o ensaio prova e o
+        quatro aqui. **Vinte e cinco desde o KAM-318**, que declara a
+        `declarar_pagamento` (ligada so com o executor do arranque): vinte e sete
+        no catalogo, vinte e seis declaradas no real e vinte e cinco aqui. A
+        contagem so prende o catalogo; o que o ensaio prova e o
         ciclo abaixo, que invoca **cada** declarada e exige a recusa
         `TOOL_NOT_ALLOWED` sem dados nem factos.
         """
         declaradas = sorted(self.catalogo().declaradas())
-        self.assertEqual(len(declaradas), 24)
+        self.assertEqual(len(declaradas), 25)
         for nome in declaradas:
             with self.subTest(tool=nome):
                 resultado = self.invocar(nome, {})

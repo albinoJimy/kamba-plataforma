@@ -72,15 +72,19 @@ from ...concierge.portas import ConciergeSemServicoError
 from ...handoff.portas import HandoffIndisponivel
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO, Confirmation, ToolContext
 from ...tls.erros import (
+    ENTITLEMENT_DENIED,
     LIMIT_EXCEEDED,
     NOT_FOUND,
     OUT_OF_STOCK,
     PRICE_CHANGED,
+    TOOL_NOT_ALLOWED,
     UPSTREAM_DOWN,
     UPSTREAM_TIMEOUT,
     VALIDATION_ERROR,
 )
 from ...tls.com import ENTREGA_DO_PILOTO
+from ...tls.pagamento_manual import AO_CLIENTE_SEM_NUMERO
+from ...tls.pagamento_manual import DECLARADO, JA_DECLARADO, QUAL_PEDIDO
 from ...tls.vendedor import LIMITE_DA_QUERY
 from ...validador.render import BlocoInvalidoError, NomeComPrecoError, Oferta, renderizar
 from ...validador.veredicto import Policy, medir_validacao, validar
@@ -92,6 +96,8 @@ from .arestas import (
     ORCAMENTO_FECHADO,
     ORCAMENTO_INDISPONIVEL,
     ORCAMENTO_PEDIDO,
+    PAGAMENTO_DECLARADO,
+    PAGAMENTO_QUAL_PEDIDO,
     PERGUNTAS_DO_IDX,
     RECUSAS,
     REFERENCIA_EM_FALTA,
@@ -141,6 +147,7 @@ TOOLS_DO_VENDEDOR: Final = (
     "get_order_status",
     "get_store_info",
     "request_quote",
+    "declarar_pagamento",
 )
 
 # ------------------------------------------------------------ textos estaticos
@@ -284,6 +291,13 @@ FRASE_DO_AVISO: Final = {
     ),
     ORCAMENTO_FECHADO: (
         "Esse orcamento ja nao esta valido. Se quiser, peco outro ao dono da loja."
+    ),
+    # KAM-318. O `AVISOS.aoCliente` do `manual.ts`, **sem o numero do pedido**:
+    # tem algarismos, e um bloco `text` nao os leva (ver o `_blocos_dos_dados`).
+    PAGAMENTO_DECLARADO: AO_CLIENTE_SEM_NUMERO,
+    PAGAMENTO_QUAL_PEDIDO: (
+        "Tem mais de um pedido a espera de pagamento. Diga-me a referencia do "
+        "pedido que pagou."
     ),
 }
 
@@ -488,6 +502,12 @@ class Dependencias:
     #: `grafos.loja_do_turno`, lido na resolucao do turno. Por omissao
     #: `_sem_loja`, e a frase cai para o `loja` da persona ou «desta loja».
     loja: Callable[[Mapping[str, Any]], str | None] = _sem_loja
+    #: KAM-318. A confirmacao do pagamento manual pelo valor que o dono escreve:
+    #: a `PortaDePagamentoManual` de `kamba_agr/tls/pagamento_manual.py`, que so o
+    #: no `confirm` do grafo do dono chama. `None` e **nada se confirma**, e a
+    #: mensagem segue o fluxo de sempre — o lado seguro, pela razao do
+    #: `accoes_do_dono`.
+    pagamentos_manuais: Any | None = None
 
     def __post_init__(self) -> None:
         if self.relogio is None:
@@ -908,7 +928,9 @@ _REGRAS_DE_INTENCAO: Final = (
     ("comprar", r"\b(?:comprar|compro|levar|levo|encomendar|adiciona\w*|quero (?:um|uma|dois|duas|tres|\d))\b"),
     ("preco_stock", r"\b(?:preco|precos|custa|quanto|stock|unidades|disponivel)\b"),
     ("encomenda", r"\b(?:(?:meu|minha|o|a) (?:pedido|encomenda)|encomendas?\b.{0,12}\b(?:ja|sai|chegou)|pedido [A-Za-z0-9-]+)\b"),
-    ("pagamento_estado", r"\b(?:pagamento|paguei|pago|referencia|transferenc\w*)\b"),
+    # KAM-318: o «transferi» e o «depositei» sao declaracoes de pagamento, e vao
+    # ao `order_status` como o «paguei».
+    ("pagamento_estado", r"\b(?:pagamento|paguei|pago|referencia|transferenc\w*|transferi|depositei)\b"),
     ("produto", r"\b(?:tem|teem|vendem|procuro|ha|quero)\b"),
 )
 
@@ -2071,11 +2093,84 @@ def quote_request(deps: Dependencias):
     return no
 
 
+#: O «paguei» do cliente (KAM-318), sobre o texto sem acentos. **Curto de
+#: proposito**: e a forma da declaracao, e e a base que decide se ha cobranca
+#: manual a declarar. «Como faco o pagamento?» nao e declaracao.
+_DECLARACAO: Final = re.compile(
+    r"\b(?:paguei|transferi|transferimos|depositei|"
+    r"fiz (?:a|o|uma|um) (?:transferencia|pagamento|deposito))\b"
+)
+_NAO_E_AGORA: Final = re.compile(r"\b(?:quando|amanha|vou|vamos)\b")
+#: Uma oracao com o sinal que a fecha, para o «?» ser so dela.
+_ORACOES: Final = re.compile(r"[^.,;!?]+[.,;!?]*")
+_NAO_DECLARACAO: Final = re.compile(r"\bnao\s+(?:\w+\s+)?(?:paguei|pagamos|transferi|depositei|fiz)\b")
+
+#: Um `numero_publico` no texto (`CLASSE_DO_NUMERO` da revisao `0030`, oito
+#: caracteres). Um falso positivo nao escolhe nada: o executor so o usa se casar
+#: um pedido do proprio contacto.
+_NUMERO_DO_PEDIDO: Final = re.compile(r"\b([0-9A-HJKMNP-TV-Z]{8})\b")
+
+
+def declarou_pagamento(texto: str) -> bool:
+    """Se o cliente disse que pagou, por palavras (KAM-318)."""
+    from ...validador.normalizacao import sem_acento
+
+    normalizado = sem_acento(texto.lower())
+    # Achado 4 da revisao adversarial: uma pergunta («ja paguei?», «quando fiz o
+    # pagamento?») nao e declaracao, nem o que ainda se vai fazer. Decide-se por
+    # oracao: «ja paguei, pode confirmar?» declara.
+    return any(
+        _DECLARACAO.search(oracao)
+        and not oracao.endswith("?")
+        and not _NAO_E_AGORA.search(oracao)
+        and not _NAO_DECLARACAO.search(oracao)
+        for oracao in _ORACOES.findall(normalizado)
+    )
+
+
+async def _declarar_pagamento(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> dict[str, Any] | None:
+    """O «paguei» a `declarar_pagamento`, ou `None` se o turno segue o fluxo de sempre.
+
+    **Por regra, e nao pelo modelo**, como o «aceito» do orcamento: a declaracao
+    e um acto de pagamento, e as palavras que a dizem ja trazem o turno ao
+    `order_status` pelas regras do `classify` (`pagamento_estado`, ou
+    `encomenda` com a referencia). Sem cobranca manual (`NOT_FOUND`) ou sem a
+    tool ligada, segue a consulta de sempre: um «paguei» por referencia
+    Multicaixa nao e deste caminho.
+    """
+    argumentos: dict[str, Any] = {}
+    achado = _NUMERO_DO_PEDIDO.search(texto.upper())
+    if achado is not None:
+        argumentos["pedido"] = achado.group(1)
+    resultado = await _com_retry(
+        lambda: _invocar(deps, estado, "declarar_pagamento", argumentos, chave=chave_do_turno(estado))
+    )
+    if resultado.ok:
+        desfecho = resultado.data.get("desfecho")
+        if desfecho == QUAL_PEDIDO:
+            return {"avisos": _avisos_com(estado, PAGAMENTO_QUAL_PEDIDO)}
+        if desfecho in (DECLARADO, JA_DECLARADO):
+            return {"avisos": _avisos_com(estado, PAGAMENTO_DECLARADO)}
+        return None
+    if getattr(resultado.error, "codigo", "") in (NOT_FOUND, TOOL_NOT_ALLOWED, ENTITLEMENT_DENIED):
+        return None
+    return {"avisos": _avisos_com(estado, _aviso_do_erro(resultado))}
+
+
 def order_status(deps: Dependencias):
-    """Linha 27: o estado de uma encomenda do **proprio** contacto (§6.2)."""
+    """Linha 27: o estado de uma encomenda do **proprio** contacto (§6.2).
+
+    KAM-318: um «paguei» declara primeiro o pagamento manual
+    (`_declarar_pagamento`), e so sem cobranca manual segue a consulta.
+    """
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
-        achado = _REFERENCIA.search(_texto_do_cliente(estado))
+        texto = _texto_do_cliente(estado)
+        if declarou_pagamento(texto) and "declarar_pagamento" in tuple(deps.tools_permitidas):
+            declarado = await _declarar_pagamento(deps, estado, texto)
+            if declarado is not None:
+                return declarado
+        achado = _REFERENCIA.search(texto)
         if achado is None:
             # **«Nao me disse qual» nao e «nao existe»**, e a primeira versao
             # confundia os dois: devolvia `NOT_FOUND`, e o `compose` dizia «Nao

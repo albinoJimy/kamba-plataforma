@@ -1348,7 +1348,8 @@ class TestCriterio6Notificacao(unittest.TestCase):
         self.assertEqual(notificacao.contact_id, CONTACTO)
         self.assertEqual(
             set(notif.Notificacao.__slots__),
-            {"contact_id", "conversation_id", "texto", "template", "parametros", "botoes"},
+            # `so_na_janela` (KAM-318) e um booleano: nao leva numero nenhum.
+            {"contact_id", "conversation_id", "texto", "template", "parametros", "botoes", "so_na_janela"},
         )
         # A notificacao do KAM-038 nao leva parametros nem botoes.
         self.assertEqual(notificacao.parametros, ())

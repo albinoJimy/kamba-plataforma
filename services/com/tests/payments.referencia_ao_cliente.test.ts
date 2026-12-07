@@ -35,6 +35,10 @@ const LINHA = {
   valid_until: new Date("2026-12-03T13:30:00.000Z"),
   entidade: "09999",
   lido_em: new Date("2026-12-02T10:00:00.000Z"),
+  provider: "proxypay",
+  tentativa: 1,
+  instrucoes: null,
+  numero_publico: "K7Q2M9XA",
 };
 
 function leitura(ctx: Ctx, linhas: readonly Record<string, unknown>[]) {
@@ -62,6 +66,7 @@ test("a referencia sai com os numeros da cobranca, a entidade com o zero a esque
     tipo: "ok",
     valor: {
       orderId: ORDEM,
+      numeroPublico: "K7Q2M9XA",
       estado: "aguarda_pagamento",
       contactId: CONTACTO,
       cobranca: {
@@ -71,6 +76,9 @@ test("a referencia sai com os numeros da cobranca, a entidade com o zero a esque
         valorMinor: 2_450_000n,
         currency: "AOA",
         validaAte: "2026-12-03T13:30:00.000Z",
+        provider: "proxypay",
+        tentativa: 1,
+        instrucoes: null,
       },
       lidoEm: "2026-12-02T10:00:00.000Z",
     },
@@ -85,6 +93,24 @@ test("sem cobranca emitida, a encomenda sai com a cobranca a nulo, e o estado de
   assert.equal(comoReferencia(semCobranca).estado, "aguarda_pagamento");
   // Uma conta sem entidade não se esconde: sai `null`, e o AGR recusa mandar a referência.
   assert.equal(comoReferencia({ ...LINHA, entidade: null }).cobranca?.entidade, null);
+});
+
+test("KAM-318: a cobranca manual sai sem referencia, com o provider, a tentativa e as instrucoes da conta", () => {
+  const manual = {
+    ...LINHA,
+    referencia: null,
+    entidade: null,
+    provider: "manual",
+    tentativa: 2,
+    instrucoes: "Transfira para a conta 999 da loja.",
+  };
+  const cobranca = comoReferencia(manual).cobranca;
+  assert.equal(cobranca?.referencia, null);
+  assert.equal(cobranca?.provider, "manual");
+  assert.equal(cobranca?.tentativa, 2);
+  assert.equal(cobranca?.instrucoes, "Transfira para a conta 999 da loja.");
+  // Sem instrucoes sai `null`, e e o AGR que recusa mandar texto vazio.
+  assert.equal(comoReferencia({ ...manual, instrucoes: null }).cobranca?.instrucoes, null);
 });
 
 test("NOT_FOUND, sem ir a base: o actor que nao e o agente e o identificador que nao e UUID", async () => {
@@ -103,9 +129,10 @@ test("zero linhas (a de outro tenant pela RLS, ou a que nao existe) e NOT_FOUND"
   assert.deepEqual(await referenciaDaEncomenda(l, ORDEM), { tipo: "erro", erro: "NOT_FOUND" });
 });
 
-test("o SQL so le a cobranca emitida com referencia, e a entidade da conta dessa cobranca", () => {
+test("o SQL so le a cobranca emitida com referencia (ou a manual), e a entidade da conta dessa cobranca", () => {
   const sql = SQL_REFERENCIA_DA_ENCOMENDA.replace(/\s+/g, " ");
-  assert.match(sql, /c\.estado = 'emitida' AND c\.referencia IS NOT NULL/);
+  assert.match(sql, /c\.estado = 'emitida' AND \(c\.referencia IS NOT NULL OR c\.provider = 'manual'\)/);
+  assert.match(sql, /a\.manual_instrucoes AS instrucoes/);
   assert.match(sql, /a\.tenant_id = c\.tenant_id AND a\.id = c\.account_id/);
   assert.match(sql, /o\.tenant_id = \$1 AND o\.id = \$2/);
   assert.doesNotMatch(sql, /phone|telefone|endpoint/i);

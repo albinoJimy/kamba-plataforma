@@ -60,6 +60,10 @@ TOOLS_LIGADAS = (
     "tool:search_catalog",
     "tool:request_quote",
     "tool:submit_quote",
+    # KAM-318: o `__main__` liga-a sempre (`pagamento_manual.executores()`). Com
+    # o contexto de A so ve as cobrancas do contacto de A (RLS da
+    # `payment_charges`), pelo que o pedido de B da `NOT_FOUND`.
+    "tool:declarar_pagamento",
 )
 
 TOOLS_DECLARADAS = (
@@ -216,12 +220,12 @@ def _varrer_resultado(ctx, rotulo: str, resultado) -> list[str]:  # noqa: ANN001
 
 
 def _executores():  # noqa: ANN202
-    """Os executores que o `__main__` liga **sempre**: o do indice e os do orcamento."""
+    """Os executores que o `__main__` liga **sempre**: o do indice, os do orcamento e o do pagamento manual."""
     _no_caminho()
-    from kamba_agr.tls import orcamento_tools  # noqa: PLC0415
+    from kamba_agr.tls import orcamento_tools, pagamento_manual  # noqa: PLC0415
     from kamba_agr.tls.idx import executores_do_idx  # noqa: PLC0415
 
-    return {**executores_do_idx(), **orcamento_tools.executores()}
+    return {**executores_do_idx(), **orcamento_tools.executores(), **pagamento_manual.executores()}
 
 
 def _camada(ctx, abrir_ligacao):  # noqa: ANN001, ANN202

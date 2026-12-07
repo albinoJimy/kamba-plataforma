@@ -117,7 +117,9 @@ class TestReferenciaDaEncomenda(unittest.TestCase):
         base.bootstrap.aplicar()
         alembic_ok("upgrade", "head")
 
-    def _semear(self, *, entidade: str, referencia: str, valor: int) -> dict:
+    def _semear(
+        self, *, entidade: str | None, referencia: str | None, valor: int, instrucoes: str | None = None
+    ) -> dict:
         """Um tenant com uma encomenda, uma cobranca `falhada` e uma `emitida`.
 
         Como administrador: o que se mede e a leitura, e nao quem escreve a
@@ -139,9 +141,9 @@ class TestReferenciaDaEncomenda(unittest.TestCase):
             conta = str(uuid.uuid4())
             c.execute(
                 "INSERT INTO platform.payment_accounts (id, beneficiary_kind, tenant_id, provider, "
-                " webhook_token, liquidacao_destino, estado, entidade) VALUES "
-                " (%s, 'pme', %s, 'manual', gen_random_uuid()::text, 'conta_pme_fora_plataforma', 'ativo', %s)",
-                (conta, tenant, entidade),
+                " webhook_token, liquidacao_destino, estado, entidade, manual_instrucoes) VALUES "
+                " (%s, 'pme', %s, 'manual', gen_random_uuid()::text, 'conta_pme_fora_plataforma', 'ativo', %s, %s)",
+                (conta, tenant, entidade, instrucoes),
             )
             c.execute(
                 "INSERT INTO platform.orders_mirror (tenant_id, contact_id, intent_key, total_minor, "
@@ -203,7 +205,7 @@ class TestReferenciaDaEncomenda(unittest.TestCase):
     def test_os_numeros_sao_os_da_cobranca_emitida(self) -> None:
         s = self._semear(entidade="09999", referencia="999000123", valor=2_450_000)
         [linha] = self._ler(s["tenant"], s["encomenda"])
-        order_id, estado, contact_id, charge_id, referencia, valor, moeda, prazo, entidade, _lido = linha
+        order_id, estado, contact_id, charge_id, referencia, valor, moeda, prazo, entidade, _lido, *_ = linha
         self.assertEqual(
             (str(order_id), estado, str(contact_id), str(charge_id)),
             (s["encomenda"], "criada", s["contacto"], s["cobranca"]),
@@ -224,6 +226,29 @@ class TestReferenciaDaEncomenda(unittest.TestCase):
         [linha] = self._ler(s["tenant"], s["encomenda"])
         self.assertEqual(str(linha[2]), s["contacto"])
         self.assertEqual(linha[3:9], (None, None, None, None, None, None))
+
+    def test_a_cobranca_manual_sai_sem_referencia_com_as_instrucoes_da_conta(self) -> None:
+        # KAM-318: a cobranca manual emitida nao tem referencia, e e a mesma que
+        # se le, com o `provider`, a `tentativa` (o correlador do evento e
+        # `<cobranca>#<tentativa>`) e as `manual_instrucoes` da conta dela.
+        s = self._semear(entidade=None, referencia=None, valor=3_000, instrucoes="Transfira para a conta 999.")
+        [linha] = self._ler(s["tenant"], s["encomenda"])
+        self.assertEqual(str(linha[3]), s["cobranca"])
+        self.assertEqual((linha[4], linha[5], linha[8]), (None, 3_000, None))
+        provider, tentativa, instrucoes, numero_publico = linha[10:]
+        self.assertEqual((provider, tentativa, instrucoes), ("manual", 2, "Transfira para a conta 999."))
+        [(esperado,)] = _consultar(
+            "SELECT numero_publico FROM platform.orders_mirror WHERE id = %s", (s["encomenda"],)
+        )
+        self.assertEqual(numero_publico, esperado)
+
+    def test_a_emitida_sem_referencia_de_outro_provider_nao_se_le(self) -> None:
+        # Sem referencia so a manual se manda: um `express_push` emitido nao e
+        # uma referencia nem tem instrucoes.
+        s = self._semear(entidade="09999", referencia=None, valor=1_000)
+        _consultar("UPDATE platform.payment_charges SET provider = 'proxypay' WHERE id = %s", (s["cobranca"],))
+        [linha] = self._ler(s["tenant"], s["encomenda"])
+        self.assertIsNone(linha[3])
 
     def test_o_contexto_de_outro_tenant_ve_zero_linhas(self) -> None:
         a = self._semear(entidade="09999", referencia="999000125", valor=1_000)

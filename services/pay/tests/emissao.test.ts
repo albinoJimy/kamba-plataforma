@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 
 import { VALIDADE_DA_REFERENCIA_MS, emitirReferencia } from "../src/emissao.ts";
-import { AGORA, CHAVE, CONTA, ENCOMENDA, TENANT, type Montagem, montar } from "./montagem.ts";
+import { AGORA, CHAVE, CONTA, CONTA_MANUAL, ENCOMENDA, TENANT, type Montagem, montar } from "./montagem.ts";
 
 let m: Montagem | undefined;
 afterEach(async () => {
@@ -28,7 +28,7 @@ describe("emissao: a ordem das chamadas", () => {
     assert.equal(cobranca.amount_minor, 150_000n);
     assert.equal(Date.parse(cobranca.valid_until) - AGORA, VALIDADE_DA_REFERENCIA_MS, "24 h (9A)");
     // O PUT leva o chargeId nos custom_fields e o valor em decimal2.
-    const ref = m.servidor.conta(CHAVE).referencias.get(cobranca.referencia);
+    const ref = m.servidor.conta(CHAVE).referencias.get(cobranca.referencia ?? "");
     assert.deepEqual(ref?.custom_fields, { charge: cobranca.id });
     assert.equal(ref?.amount, "1500.00");
     assert.deepEqual(m.base.eventos, ["payment.reference_issued"]);
@@ -146,5 +146,100 @@ describe("emissao: a barreira com o cancelamento por prazo (KAM-289, 2A)", () =>
     assert.ok(tranca >= 0);
     assert.equal(consultas[tranca + 1], "SQL_INSERIR_COBRANCA");
     assert.deepEqual(m.base.trancas, [ENCOMENDA]);
+  });
+});
+
+describe("emissao: a conta manual (KAM-318)", () => {
+  it("sem facilitador e com conta manual: cobranca sem referencia, metodo manual, e o facto na transaccao do consumo", async () => {
+    m = await montar({ semProxyPay: true, manual: {} });
+    const r = await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao);
+    assert.equal(r.tipo, "emitida_manual");
+    assert.deepEqual(m.servidor.registo, [], "nada vai ao facilitador");
+    const [cobranca] = [...m.base.estado.cobrancas.values()];
+    assert.ok(cobranca !== undefined);
+    assert.equal(cobranca.provider, "manual");
+    assert.equal(cobranca.account_id, CONTA_MANUAL);
+    assert.equal(cobranca.referencia, null);
+    assert.equal(cobranca.estado, "emitida");
+    assert.deepEqual(m.base.eventos, ["payment.reference_issued"]);
+    assert.equal(m.base.estado.factos[0]?.authn, "sistema");
+    // A tranca antes do INSERT, como na referencia (KAM-289).
+    const tranca = m.base.consultas.indexOf("SQL_TRANCAR_COBRANCA_DA_ENCOMENDA");
+    assert.equal(m.base.consultas[tranca + 1], "SQL_INSERIR_COBRANCA");
+  });
+
+  it("o mesmo order.created outra vez: ja_emitida, sem segunda cobranca", async () => {
+    m = await montar({ semProxyPay: true, manual: {} });
+    await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao);
+    const r = await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao);
+    assert.equal(r.tipo, "ja_emitida");
+    assert.equal(m.base.estado.cobrancas.size, 1);
+    assert.deepEqual(m.base.eventos, ["payment.reference_issued"]);
+  });
+
+  it("cobranca gravada e facto perdido: a repeticao escreve so o facto, sobre a mesma cobranca", async () => {
+    m = await montar({ semProxyPay: true, manual: {} });
+    const consumo = m.base.ligacao(TENANT);
+    const perdido = { query: async () => Promise.reject(new Error("consumo perdido")) };
+    await assert.rejects(emitirReferencia(perdido, TENANT, ENCOMENDA, m.emissao), /consumo perdido/);
+    const [gravada] = [...m.base.estado.cobrancas.values()];
+    assert.equal(gravada?.estado, "iniciada");
+    const r = await emitirReferencia(consumo, TENANT, ENCOMENDA, m.emissao);
+    assert.deepEqual(r, { tipo: "emitida_manual", chargeId: gravada?.id });
+    assert.equal(m.base.estado.cobrancas.size, 1);
+  });
+
+  it("acima do manual_max_minor, ou sem ele: REJECTED e a recusa tecto, sem cobranca", async () => {
+    m = await montar({ semProxyPay: true, manual: { max: 149_999n } });
+    assert.deepEqual(await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao), { tipo: "recusada", motivo: "tecto" });
+    await m.fechar();
+    m = await montar({ semProxyPay: true, manual: { max: null } });
+    assert.deepEqual(await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao), { tipo: "recusada", motivo: "tecto" });
+    assert.equal(m.base.estado.cobrancas.size, 0);
+  });
+
+  it("no limite exacto aceita; acima do tecto de confianca recusa", async () => {
+    m = await montar({ semProxyPay: true, manual: { max: 150_000n } });
+    assert.equal((await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao)).tipo, "emitida_manual");
+    await m.fechar();
+    m = await montar({ semProxyPay: true, manual: {}, tecto: 149_999n });
+    assert.deepEqual(await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao), { tipo: "recusada", motivo: "tecto" });
+    assert.equal(m.base.estado.cobrancas.size, 0);
+  });
+
+  it("com as duas contas, ganha o facilitador", async () => {
+    m = await montar({ manual: {} });
+    const r = await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao);
+    assert.equal(r.tipo, "emitida");
+    assert.equal([...m.base.estado.cobrancas.values()][0]?.provider, "proxypay_rps");
+  });
+
+  it("conta manual que nao pode cobrar: sem_conta", async () => {
+    m = await montar({ semProxyPay: true, manual: { estado: "suspenso" } });
+    assert.deepEqual(await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao), { tipo: "recusada", motivo: "sem_conta" });
+  });
+
+  it("conta do facilitador suspensa: a manual nao a contorna (achado 5)", async () => {
+    m = await montar({ estadoDaConta: "suspenso", manual: {} });
+    assert.deepEqual(await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao), { tipo: "recusada", motivo: "sem_conta" });
+    assert.equal(m.base.estado.cobrancas.size, 0);
+    // O controlo: revogada (a relacao acabou), a manual cobra. A primeira
+    // montagem fecha-se aqui: o `afterEach` so fecha a ultima.
+    await m.fechar();
+    m = await montar({ estadoDaConta: "revogado", manual: {} });
+    const r = await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao);
+    assert.equal(r.tipo, "emitida_manual");
+  });
+
+  it("a encomenda ja cancelada: encomenda_fechada, e nada se grava", async () => {
+    m = await montar({ semProxyPay: true, manual: {} });
+    const encomenda = m.base.estado.encomendas.get(ENCOMENDA);
+    assert.ok(encomenda !== undefined);
+    encomenda.estado = "cancelada";
+    assert.deepEqual(await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao), {
+      tipo: "recusada",
+      motivo: "encomenda_fechada",
+    });
+    assert.equal(m.base.estado.cobrancas.size, 0);
   });
 });

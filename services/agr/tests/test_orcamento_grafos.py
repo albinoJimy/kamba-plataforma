@@ -374,6 +374,8 @@ class TestDispensaDoPasso4(unittest.TestCase):
                 "request_approval",
                 "reject_content",
                 "deliver_content",
+                # KAM-318: a declaracao do cliente (decisao 4 de 2026-12-07).
+                "declarar_pagamento",
             ),
         )
 

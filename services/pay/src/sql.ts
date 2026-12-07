@@ -37,9 +37,18 @@ export const SQL_TECTO_DA_LOJA = `
    WHERE tenant_id = $1
 `;
 
+/**
+ * O tecto `manual_max_minor` da loja (M-2), pela mesma função que o
+ * `checkCeiling` chama: `NULL` quando nenhum módulo activo o declara, e o
+ * `ManualProvider` lê isso como recusa (KAM-318).
+ */
+export const SQL_TECTO_MANUAL_DA_LOJA = `
+  SELECT platform.ten_tecto($1::uuid, 'manual_max_minor') AS manual_max_minor
+`;
+
 /** A primeira tentativa de cobrança da encomenda. Só há uma nesta onda. */
 export const SQL_COBRANCA_DA_ENCOMENDA = `
-  SELECT id, account_id, referencia, amount_minor, valid_until, estado
+  SELECT id, account_id, provider, referencia, amount_minor, valid_until, estado
     FROM platform.payment_charges
    WHERE order_id = $1 AND tentativa = 1
 `;
@@ -72,7 +81,7 @@ export const SQL_INSERIR_COBRANCA = `
   INSERT INTO platform.payment_charges
     (id, tenant_id, order_id, tentativa, account_id, provider, metodo,
      referencia, amount_minor, currency, valid_until)
-  SELECT $1::uuid, $2::uuid, $3::uuid, 1, $4::uuid, $5::text, 'referencia',
+  SELECT $1::uuid, $2::uuid, $3::uuid, 1, $4::uuid, $5::text, $9::text,
          $6::text, $7::bigint, 'AOA', $8::timestamptz
    WHERE EXISTS (
      SELECT 1 FROM platform.orders_mirror
@@ -149,6 +158,7 @@ export const CADEIAS_DO_PAY = [
   "SQL_ENCOMENDA_A_COBRAR",
   "SQL_CONTA_DA_LOJA",
   "SQL_TECTO_DA_LOJA",
+  "SQL_TECTO_MANUAL_DA_LOJA",
   "SQL_COBRANCA_DA_ENCOMENDA",
   "SQL_COBRANCA_POR_ID",
   "SQL_INSERIR_COBRANCA",

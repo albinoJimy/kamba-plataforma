@@ -293,6 +293,8 @@ MUTACOES: tuple[tuple[str, str, str, str], ...] = (
     # arvore integrada com a `main` em `4613d221`, com o #361 do KAM-313).
     # **E 129 -> 130 com o KAM-317** (260 medidos, na arvore integrada com a
     # `main` em `540068bf`, com o #362).
+    # **E fica em 130 com o KAM-318** (261 medidos, na arvore integrada com a
+    # `main` em `5b069737`, com o #365).
     #
     # **Desde o KAM-258 ha um ensaio que o compara**, e o «NAO APLICOU» deixa
     # de depender de alguem correr esta varredura: o `tests/test_mutacao.py`,

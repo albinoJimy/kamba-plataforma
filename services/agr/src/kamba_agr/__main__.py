@@ -119,6 +119,7 @@ from .llm.cofre_das_chaves import leitor_das_chaves
 from .tls.catalogo import catalogo_do_piloto
 from .tls import catalogo_tools
 from .tls import orcamento_tools
+from .tls import pagamento_manual
 from .tls.embeddings import consulta_vectorial
 from .tls.idx import LIMIAR_DO_RRF, LigacaoVectorial, executores_do_idx
 from .tls.com import (
@@ -532,6 +533,10 @@ def main() -> int:
             # a `get_store_info` le dela: ligam-se sempre.
             # KAM-228: a porta do `screen` das condicoes, pelo mesmo cliente.
             **orcamento_tools.executores(cliente_do_com=cliente_do_com),
+            # KAM-318. O «paguei» do pagamento manual escreve na nossa base (a
+            # `manual_declarar` da `0032`, a `owner_actions` e o aviso ao dono):
+            # liga-se sempre, como o orcamento.
+            **pagamento_manual.executores(),
             # KAM-119. As quatro do catalogo do dono: ver o `_executores_do_catalogo`.
             **_executores_do_catalogo(credencial_do_com, entrada_da_foto, ambiente, desligados),
             # KAM-121. As quatro do social: ver o `_executores_do_social`.
@@ -950,6 +955,10 @@ def main() -> int:
             saida=NotificacaoPelaResposta(ligar_para_saida),
             desligado="orcamento" in desligados,
         ),
+        # KAM-318: a confirmacao do pagamento manual pelo valor do dono, no no
+        # `confirm` do grafo do dono, pela mesma ligacao das accoes (escreve: a
+        # `manual_confirmar` e o fecho da `owner_actions`).
+        "pagamentos_manuais": pagamento_manual.PortaDePagamentoManual(ligar_para_accoes),
         # O limiar do `retrieve` e o do pontuador que o `search_catalog` usa.
         # Ligado o indice real (KAM-061), e o `LIMIAR_DO_RRF` de `tls/idx.py`, e
         # nao o `LIMIAR_IDX` do duplo — que comparado com um RRF mandava toda a

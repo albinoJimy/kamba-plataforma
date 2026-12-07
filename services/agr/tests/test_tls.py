@@ -792,7 +792,8 @@ class TestCatalogo(_Base):
         # botao, e nao tool: ver `tls/catalogo.py`).
         # KAM-121: as quatro do `social` (§21.3, com a `update_brand_profile`).
         # KAM-122: as cinco da arte, da aprovacao e da entrega.
-        self.assertEqual(len(self.catalogo.nomes()), 26)
+        # KAM-318: a `declarar_pagamento` do pagamento manual.
+        self.assertEqual(len(self.catalogo.nomes()), 27)
         self.assertEqual(
             self.catalogo.nomes(),
             frozenset(
@@ -808,6 +809,7 @@ class TestCatalogo(_Base):
                     "generate_calendar", "generate_caption",
                     "generate_art", "request_approval", "approve_content",
                     "reject_content", "deliver_content",
+                    "declarar_pagamento",
                 }
             ),
         )
@@ -815,7 +817,11 @@ class TestCatalogo(_Base):
     def test_uma_esta_ligada_e_catorze_estao_declaradas_com_credor(self) -> None:
         self.assertEqual(self.catalogo.ligadas(), ("get_store_info",))
         declaradas = self.catalogo.declaradas()
-        self.assertEqual(len(declaradas), 25)
+        self.assertEqual(len(declaradas), 26)
+        self.assertEqual(
+            {nome for nome, credor in declaradas.items() if credor == "KAM-318"},
+            {"declarar_pagamento"},
+        )
         self.assertEqual(
             {nome for nome, credor in declaradas.items() if credor == "KAM-121"},
             {"get_brand_profile", "update_brand_profile", "generate_calendar", "generate_caption"},
@@ -881,6 +887,8 @@ class TestCatalogo(_Base):
                 # rejeicao e a entrega ao dono.
                 "generate_art", "request_approval", "approve_content",
                 "reject_content", "deliver_content",
+                # KAM-318: a declaracao do pagamento manual.
+                "declarar_pagamento",
             },
         )
         # As restantes dez sao `read`: as sete do §6.2, as duas do catalogo do
@@ -1623,9 +1631,10 @@ class TestImportacaoIsolada(unittest.TestCase):
 
         # Dezassete desde o KAM-123 (as duas do orcamento; quinze desde o
         # KAM-118), vinte e uma desde o KAM-121 (as quatro do social), vinte e
-        # seis desde o KAM-122 (as cinco da arte), e o numero segue o catalogo
-        # sem ninguem tocar no `metricas.py`.
-        self.assertEqual(len(_valores_derivados(METRICA_TOOL_INVOCACOES)), 26)
+        # seis desde o KAM-122 (as cinco da arte), vinte e sete desde o KAM-318
+        # (a `declarar_pagamento`), e o numero segue o catalogo sem ninguem
+        # tocar no `metricas.py`.
+        self.assertEqual(len(_valores_derivados(METRICA_TOOL_INVOCACOES)), 27)
         # Onze desde o KAM-029, e derivados: confronta-se com `CODIGOS` e nao
         # com um numero, que e o que «continuam derivadas» quer dizer.
         self.assertEqual(

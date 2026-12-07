@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.166"
+versao_dicionario: "1.167"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -8009,7 +8009,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.31"
     conceito: "Aviso de negócio para o compose"
-    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO}"
+    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO}"
     literais:
       - "state.avisos"
       - "NOT_FOUND"
@@ -8028,6 +8028,8 @@ entradas:
       - "ORCAMENTO_INDISPONIVEL"
       - "ORCAMENTO_EM_CURSO"
       - "ORCAMENTO_FECHADO"
+      - "PAGAMENTO_DECLARADO"
+      - "PAGAMENTO_QUAL_PEDIDO"
     nomes:
       - "compose"
       - "state.avisos"
@@ -8047,6 +8049,8 @@ entradas:
       - "ORCAMENTO_INDISPONIVEL"
       - "ORCAMENTO_EM_CURSO"
       - "ORCAMENTO_FECHADO"
+      - "PAGAMENTO_DECLARADO"
+      - "PAGAMENTO_QUAL_PEDIDO"
     nomes_nota:
       - "order_status"
       - "retrieve"
@@ -21317,17 +21321,19 @@ entradas:
     variantes_literais: []
   - seccao: "3.78"
     conceito: "Tipo de acção sensível"
-    canonico: "owner_actions.tipo ∈ {preco_stock_em_massa, aprovar_conteudo, enviar_proposta}"
+    canonico: "owner_actions.tipo ∈ {preco_stock_em_massa, aprovar_conteudo, enviar_proposta, confirmar_pagamento}"
     literais:
       - "owner_actions.tipo"
       - "preco_stock_em_massa"
       - "aprovar_conteudo"
       - "enviar_proposta"
+      - "confirmar_pagamento"
     nomes:
       - "owner_actions.tipo"
       - "preco_stock_em_massa"
       - "aprovar_conteudo"
       - "enviar_proposta"
+      - "confirmar_pagamento"
     nomes_nota:
       - "aprovar_conteudo"
       - "ref"
@@ -21550,7 +21556,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.78"
     conceito: "Intenções do Assistente do Dono"
-    canonico: "intent ∈ {modulos, info_loja, humano, confirmar, orcamento, responder_orcamento, catalogo, social, outro}"
+    canonico: "intent ∈ {modulos, info_loja, humano, confirmar, orcamento, responder_orcamento, confirmar_pagamento, catalogo, social, outro}"
     literais:
       - "intent"
       - "modulos"
@@ -21559,6 +21565,7 @@ entradas:
       - "confirmar"
       - "orcamento"
       - "responder_orcamento"
+      - "confirmar_pagamento"
       - "catalogo"
       - "social"
       - "outro"
@@ -21570,17 +21577,21 @@ entradas:
       - "confirmar"
       - "orcamento"
       - "responder_orcamento"
+      - "confirmar_pagamento"
       - "catalogo"
       - "social"
       - "outro"
     nomes_nota:
+      - "confirmar_pagamento"
+      - "owner_actions"
+      - "classify"
+      - "confirm"
       - "confirmar"
       - "orcamento"
       - "responder_orcamento"
       - "catalogo"
       - "social"
       - "kamba_agr.verticais.dono"
-      - "confirm"
       - "action_id"
       - "interactive"
     variantes_literais: []
@@ -22170,6 +22181,21 @@ entradas:
       - "sku"
     variantes_literais: []
   - seccao: "3.79"
+    conceito: "Tool da declaração de pagamento manual"
+    canonico: "declarar_pagamento (tool declarar_pagamento)"
+    literais:
+      - "declarar_pagamento"
+    nomes:
+      - "declarar_pagamento"
+    nomes_nota:
+      - "write"
+      - "ManualProvider"
+      - "platform.manual_declarar"
+      - "owner_actions"
+      - "confirmar_pagamento"
+      - "manual_confirmar"
+    variantes_literais: []
+  - seccao: "3.79"
     conceito: "Tool da resposta do dono"
     canonico: "submit_quote (tool submit_quote)"
     literais:
@@ -22201,7 +22227,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.79"
     conceito: "Dispensa do passo 4"
-    canonico: "DISPENSAS_DO_PASSO_4 = (submit_quote, create_product_draft, update_brand_profile, generate_calendar, generate_caption, generate_art, request_approval, reject_content, deliver_content); EspecificacaoDeTool.confirmacao_dispensada"
+    canonico: "DISPENSAS_DO_PASSO_4 = (submit_quote, create_product_draft, update_brand_profile, generate_calendar, generate_caption, generate_art, request_approval, reject_content, deliver_content, declarar_pagamento); EspecificacaoDeTool.confirmacao_dispensada"
     literais:
       - "DISPENSAS_DO_PASSO_4"
       - "submit_quote"
@@ -22213,6 +22239,7 @@ entradas:
       - "request_approval"
       - "reject_content"
       - "deliver_content"
+      - "declarar_pagamento"
       - "EspecificacaoDeTool.confirmacao_dispensada"
     nomes:
       - "DISPENSAS_DO_PASSO_4"
@@ -22225,6 +22252,7 @@ entradas:
       - "request_approval"
       - "reject_content"
       - "deliver_content"
+      - "declarar_pagamento"
       - "EspecificacaoDeTool.confirmacao_dispensada"
     nomes_nota:
       - "write"
@@ -28442,6 +28470,7 @@ dominios:
       - "preco_stock_em_massa"
       - "aprovar_conteudo"
       - "enviar_proposta"
+      - "confirmar_pagamento"
     seccao: "3.78"
     conceito: "Tipo de acção sensível"
     so_no_registo: false
@@ -28482,6 +28511,7 @@ dominios:
       - "confirmar"
       - "orcamento"
       - "responder_orcamento"
+      - "confirmar_pagamento"
       - "catalogo"
       - "social"
       - "outro"

@@ -56,10 +56,30 @@
  *
  * O tecto confere-se **antes** do `POST`, e não se deixa ao *trigger*: com o
  * *trigger*, o número já tinha sido pedido.
+ *
+ * ## A conta manual (KAM-318)
+ *
+ * Sem conta do facilitador e com uma conta `manual` que possa cobrar, a
+ * cobrança é a do `ManualProvider`: não há número a pedir nem a tornar pagável,
+ * e a ordem encurta-se para três passos.
+ *
+ * ```text
+ * 1. ManualProvider.createCharge  o M-2 (manual_max_minor) e o tecto de confiança
+ * 2. INSERT payment_charges       sem referência, metodo 'manual' (transacção própria)
+ * 3. referencia_emitida           iniciada -> emitida (transacção do consumo)
+ * ```
+ *
+ * O facto do passo 3 é o mesmo da referência (decisão 2 do fundador, 2026-12-07):
+ * o *ledger* escreve `<cobrança>#<tentativa>` no lugar do número, e o
+ * `payment.reference_issued` sai com `provider = 'manual'`. Quem manda as
+ * instruções ao cliente é o agente, lidas pelo COM; o `pay` não as lê. Com as
+ * duas contas, ganha o facilitador: o caminho manual é o da demo sem *sandbox*,
+ * e uma loja que já cobra por referência não muda de caminho por ter as duas.
  */
 
 import { randomUUID } from "node:crypto";
 
+import { ForaDoTectoDeConfiancaError } from "@kamba/core-ts/confianca";
 import * as pagamentos from "@kamba/core-ts/pagamentos";
 
 import {
@@ -69,6 +89,7 @@ import {
   SQL_ENCOMENDA_A_COBRAR,
   SQL_INSERIR_COBRANCA,
   SQL_TECTO_DA_LOJA,
+  SQL_TECTO_MANUAL_DA_LOJA,
 } from "./sql.ts";
 import type { Sql } from "./worker.ts";
 
@@ -93,6 +114,7 @@ export type DependenciasDaEmissao = {
 
 export type ResultadoDaEmissao =
   | { readonly tipo: "emitida"; readonly chargeId: string; readonly referencia: string }
+  | { readonly tipo: "emitida_manual"; readonly chargeId: string }
   | { readonly tipo: "ja_emitida"; readonly chargeId: string }
   | {
       readonly tipo: "recusada";
@@ -126,11 +148,22 @@ export async function emitirReferencia(
   const lido = await deps.transaccao(tenantId, async (bd) => {
     const encomenda = (await bd.query(SQL_ENCOMENDA_A_COBRAR, [orderId])).rows[0];
     const cobranca = (await bd.query(SQL_COBRANCA_DA_ENCOMENDA, [orderId])).rows[0];
-    const conta = (
-      await bd.query(SQL_CONTA_DA_LOJA, [tenantId, proxypay.ID_PROXYPAY_RPS, [...pagamentos.ESTADOS_QUE_OCUPAM]])
-    ).rows[0];
+    const estados = [...pagamentos.ESTADOS_QUE_OCUPAM];
+    const conta = (await bd.query(SQL_CONTA_DA_LOJA, [tenantId, proxypay.ID_PROXYPAY_RPS, estados])).rows[0];
+    // Sem conta do facilitador, a manual (KAM-318). Uma cobrança já gravada
+    // retoma pelo fornecedor dela, e não pelo que a loja tem agora.
+    // Uma conta do facilitador `suspenso` (fraude, §7 do doc 04) não abre a
+    // manual: a suspensão não se contorna (achado 5 da revisão adversarial).
+    const suspensa =
+      conta === undefined
+        ? (await bd.query(SQL_CONTA_DA_LOJA, [tenantId, proxypay.ID_PROXYPAY_RPS, ["suspenso"]])).rows[0]
+        : undefined;
+    const contaManual =
+      conta === undefined && suspensa === undefined
+        ? (await bd.query(SQL_CONTA_DA_LOJA, [tenantId, pagamentos.PROVIDER_MANUAL, estados])).rows[0]
+        : undefined;
     const tecto = (await bd.query(SQL_TECTO_DA_LOJA, [tenantId])).rows[0];
-    return { encomenda, cobranca, conta, tecto };
+    return { encomenda, cobranca, conta, contaManual, tecto };
   });
   if (lido.encomenda === undefined) {
     // O `order.created` sai na transacção do `INSERT` na `orders_mirror`: uma
@@ -150,12 +183,21 @@ export async function emitirReferencia(
   if (lido.cobranca === undefined && String(lido.encomenda.estado) !== "criada") {
     return { tipo: "recusada", motivo: "encomenda_fechada" };
   }
-  if (lido.conta === undefined) return { tipo: "recusada", motivo: "sem_conta" };
   const total = BigInt(String(lido.encomenda.total_minor));
-  if (
-    lido.cobranca === undefined &&
-    (lido.tecto === undefined || lido.tecto.tecto_pedido_minor === null || total > BigInt(String(lido.tecto.tecto_pedido_minor)))
-  ) {
+  const tectoGravado =
+    lido.tecto === undefined || lido.tecto.tecto_pedido_minor === null ? null : BigInt(String(lido.tecto.tecto_pedido_minor));
+  const cobrancaManual = lido.cobranca !== undefined && String(lido.cobranca.provider) === pagamentos.PROVIDER_MANUAL;
+  if (cobrancaManual || (lido.cobranca === undefined && lido.conta === undefined && lido.contaManual !== undefined)) {
+    return emitirManual(bdDoConsumo, tenantId, orderId, deps, {
+      encomenda: lido.encomenda,
+      cobranca: lido.cobranca,
+      conta: lido.contaManual,
+      total,
+      tectoGravado,
+    });
+  }
+  if (lido.conta === undefined) return { tipo: "recusada", motivo: "sem_conta" };
+  if (lido.cobranca === undefined && (tectoGravado === null || total > tectoGravado)) {
     return { tipo: "recusada", motivo: "tecto" };
   }
 
@@ -193,7 +235,13 @@ export async function emitirReferencia(
     throw new Error("o adaptador nao devolveu uma referencia");
   }
   // Passo 4, na transacção do consumo: confirma com o `events_consumed`.
-  await bdDoConsumo.query(pagamentos.SQL_APPEND_PAYMENT_EVENT, [
+  await _referenciaEmitida(bdDoConsumo, chargeId, accountId, total);
+  return { tipo: "emitida", chargeId, referencia: resultado.referencia };
+}
+
+/** O facto `iniciada -> emitida`, na transacção do consumo. O mesmo nos dois caminhos. */
+async function _referenciaEmitida(bd: Sql, chargeId: string, accountId: string, total: bigint): Promise<void> {
+  await bd.query(pagamentos.SQL_APPEND_PAYMENT_EVENT, [
     chargeId,
     "referencia_emitida",
     accountId,
@@ -208,7 +256,106 @@ export async function emitirReferencia(
     "{}",
     null,
   ]);
-  return { tipo: "emitida", chargeId, referencia: resultado.referencia };
+}
+
+type LidoDaManual = {
+  readonly encomenda: Record<string, unknown>;
+  readonly cobranca: Record<string, unknown> | undefined;
+  readonly conta: Record<string, unknown> | undefined;
+  readonly total: bigint;
+  readonly tectoGravado: bigint | null;
+};
+
+/**
+ * A cobrança da conta manual (KAM-318): ver «A conta manual» na nota do módulo.
+ *
+ * Uma cobrança manual já gravada e ainda `iniciada` retoma só com o facto: não
+ * há nada fora da base a repetir. Sem ela, o `createCharge` decide antes do
+ * `INSERT`, e um `REJECTED` (o M-2, o tecto de confiança) é a recusa definitiva
+ * `tecto`, como o tecto da referência.
+ */
+async function emitirManual(
+  bdDoConsumo: Sql,
+  tenantId: string,
+  orderId: string,
+  deps: DependenciasDaEmissao,
+  lido: LidoDaManual,
+): Promise<ResultadoDaEmissao> {
+  if (lido.cobranca !== undefined) {
+    const chargeId = String(lido.cobranca.id);
+    await _referenciaEmitida(bdDoConsumo, chargeId, String(lido.cobranca.account_id), lido.total);
+    return { tipo: "emitida_manual", chargeId };
+  }
+  if (lido.conta === undefined) return { tipo: "recusada", motivo: "sem_conta" };
+  const accountId = String(lido.conta.id);
+  const chargeId = (deps.gerarId ?? randomUUID)();
+  const validUntil = new Date((deps.agora ?? Date.now)() + VALIDADE_DA_REFERENCIA_MS).toISOString();
+  const tecto = lido.tectoGravado;
+  const adaptador = new pagamentos.ManualProvider({
+    limites: {
+      limitesDoManual: async (t) => {
+        const linha = await deps.transaccao(t, async (bd) => (await bd.query(SQL_TECTO_MANUAL_DA_LOJA, [t])).rows[0]);
+        const max = linha?.manual_max_minor;
+        // O `cod` não se cobra por aqui: a emissão pede sempre `metodo: 'manual'`.
+        return { manualMaxMinor: max === null || max === undefined ? null : BigInt(String(max)), codActivado: false };
+      },
+    },
+    // shortcut: o `pay` não lê as instruções (são o IBAN do dono, fora das colunas
+    // do papel); quem as manda ao cliente é o agente, pelo COM. Se o `pay` vier a
+    // precisar do texto, a coluna entra numa revisão com o porquê.
+    instrucoes: { instrucoesDaConta: async () => "" },
+    // O tecto gravado, que é o que o *trigger* `payment_charges_dentro_do_tecto` compara.
+    confianca: {
+      assertWithinTrustCeiling: async (_t, valor) => {
+        if (tecto === null) throw new ForaDoTectoDeConfiancaError("sem_nivel");
+        if (valor > tecto) throw new ForaDoTectoDeConfiancaError("acima_do_tecto");
+      },
+    },
+  });
+  try {
+    await adaptador.createCharge({
+      chargeId,
+      tenantId,
+      accountId,
+      numeroPublico: String(lido.encomenda.numero_publico),
+      amount: lido.total,
+      currency: "AOA",
+      metodo: "manual",
+      validUntil,
+      customFields: { charge: chargeId },
+    });
+  } catch (erro) {
+    if (erro instanceof pagamentos.ProviderError && erro.codigo === "REJECTED") return { tipo: "recusada", motivo: "tecto" };
+    throw erro;
+  }
+  const gravada = await deps.transaccao(tenantId, async (bd) => {
+    await bd.query(pagamentos.SQL_TRANCAR_COBRANCA_DA_ENCOMENDA, [orderId]);
+    await bd.query(SQL_INSERIR_COBRANCA, [
+      chargeId,
+      tenantId,
+      orderId,
+      accountId,
+      pagamentos.PROVIDER_MANUAL,
+      null,
+      lido.total.toString(),
+      validUntil,
+      "manual",
+    ]);
+    return (await bd.query(SQL_COBRANCA_DA_ENCOMENDA, [orderId])).rows[0];
+  });
+  if (gravada === undefined) return { tipo: "recusada", motivo: "encomenda_fechada" };
+  if (String(gravada.id) !== chargeId) {
+    // Outra entrega gravou primeiro. Se é manual, retoma pela dela; se é de outro
+    // fornecedor, levanta, e a repetição do evento lê-a pelo caminho dela.
+    if (String(gravada.provider) !== pagamentos.PROVIDER_MANUAL) {
+      throw new Error("a encomenda ja tem uma cobranca de outro fornecedor");
+    }
+    // Já emitida por essa entrega: o facto está escrito (achado 9 da revisão).
+    if (String(gravada.estado) !== "iniciada") return { tipo: "ja_emitida", chargeId: String(gravada.id) };
+    return emitirManual(bdDoConsumo, tenantId, orderId, deps, { ...lido, cobranca: gravada });
+  }
+  await _referenciaEmitida(bdDoConsumo, chargeId, accountId, lido.total);
+  return { tipo: "emitida_manual", chargeId };
 }
 
 /**
@@ -254,6 +401,7 @@ export class ReferenciasDaEncomenda implements pagamentos.proxypay.ReferenciasEm
         nova.referencia,
         nova.valor.toString(),
         nova.validoAte,
+        "referencia",
       ]);
       const ficou = _emitida((await bd.query(SQL_COBRANCA_DA_ENCOMENDA, [this.#orderId])).rows[0]);
       if (ficou === undefined) {

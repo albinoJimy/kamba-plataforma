@@ -791,6 +791,30 @@ dominios_historicos:
       cobre. O passo de descida recusa-se se houver linhas breakglass.action
       escritas, porque o audit_log e append-only e nenhum papel tem DELETE.
       Renumerar a revisao e mudar tambem o caminho desta entrada.
+  - revisao: "db/migrations/versions/0070_canal_do_dono.py"
+    tabela: "owner_actions"
+    coluna: "tipo"
+    ticket: "KAM-318"
+    data: "2026-12-07"
+    razao: >-
+      A 0070 (KAM-118) criou o dominio com os tres tipos do docs/tecnica/02
+      §21.2. A 0100 (KAM-318) acrescentou-lhe confirmar_pagamento, por DROP
+      CONSTRAINT mais ADD CONSTRAINT com o mesmo nome, e o dicionario passou a
+      declarar quatro (emenda 1.167). A declaracao da 0070 fica a dizer tres, e
+      e o que a base tinha naquela revisao.
+  - revisao: "db/migrations/versions/0100_pagamento_manual_nos_servicos.py"
+    tabela: "owner_actions"
+    coluna: "tipo"
+    ticket: "KAM-318"
+    data: "2026-12-07"
+    razao: >-
+      A 0100 (KAM-318, decisao 3 do fundador de 2026-12-07) acrescenta ao
+      dominio confirmar_pagamento, a accao do dono que responde a declaracao
+      de um pagamento manual, e o dicionario §3 passa a declarar quatro
+      (emenda 1.167). O upgrade escreve as quatro; o downgrade repoe as tres
+      da 0070, e e essa declaracao que esta entrada cobre. O passo de descida
+      recusa-se se houver accoes confirmar_pagamento na tabela. Renumerar a
+      revisao e mudar tambem o caminho desta entrada.
   - revisao: "db/migrations/versions/0056_trust_e_sancoes.py"
     tabela: "ts_signal"
     coluna: "tipo"

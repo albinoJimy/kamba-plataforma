@@ -528,8 +528,9 @@ class TestToolsNoArranque(unittest.TestCase):
         # duas do orcamento ligam-se sempre, como a `get_store_info`: oito. E
         # desde o KAM-119 as quatro do catalogo do dono tambem: doze. E desde o
         # KAM-121 as quatro do social, no catalogo e ligadas: dezasseis de 21.
-        # E desde o KAM-122 as cinco da arte, ligadas com o social: 21 de 26.
-        self.assertEqual(self._linha(KAMBA_COM_URL="http://com.interno:3000"), "ligadas_21_de_26")
+        # E desde o KAM-122 as cinco da arte, ligadas com o social: 21 de 26. E
+        # o `declarar_pagamento` (KAM-318), que escreve na nossa base: 22 de 27.
+        self.assertEqual(self._linha(KAMBA_COM_URL="http://com.interno:3000"), "ligadas_22_de_27")
 
     def test_sem_o_com_a_da_plataforma_e_a_do_indice(self) -> None:
         # O `search_catalog` liga-se sem `KAMBA_COM_URL`: o indice vive na base
@@ -538,7 +539,8 @@ class TestToolsNoArranque(unittest.TestCase):
         # ligam-se sem COM, com o screening e o Registo por ligar: oito. As
         # quatro do social (KAM-121) tambem, com o screening por ligar: doze. E
         # as cinco da arte (KAM-122), com o STO e o gerador por ligar: dezassete.
-        self.assertEqual(self._linha(), "ligadas_17_de_26")
+        # E o `declarar_pagamento` (KAM-318), sem COM: dezoito de 27.
+        self.assertEqual(self._linha(), "ligadas_18_de_27")
 
 
 class TestPesquisaSemExecutor(unittest.TestCase):
@@ -557,7 +559,8 @@ class TestPesquisaSemExecutor(unittest.TestCase):
         vendedor = _agentes({"vendedor"}).verticais["vendedor"]
         # O `request_quote` (KAM-220) fala com a base da plataforma, e nao com o
         # COM: fica fora desta conta, e declarado num catalogo sem executores.
-        declaradas = set(vendedor.tools) - {"get_store_info", "request_quote"}
+        # A `declarar_pagamento` (KAM-318) tambem: escreve na base da plataforma.
+        declaradas = set(vendedor.tools) - {"get_store_info", "request_quote", "declarar_pagamento"}
         self.assertEqual(len(declaradas), 5)
         self.assertFalse(declaradas & set(catalogo.ligadas()))
         tools = ToolLayer(catalogo, abrir_ligacao=_Ligacao(outro=LOJA).nova_vaga)
