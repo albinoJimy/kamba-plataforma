@@ -178,7 +178,7 @@ class TestRegras(unittest.TestCase):
         for nome, gate in DADOS["gates"].items():
             for comando in gate["comandos"]:
                 if re.search(r"docker |gate_bd\.py|egress-dez|inspeccao", comando["cmd"]):
-                    self.assertTrue(comando.get("docker"), f"{nome}: {comando['cmd'][:60]}")
+                    self.assertTrue(comando.get("contentor"), f"{nome}: {comando['cmd'][:60]}")
 
 
 def receita(alvo: str, vistos: set[str] | None = None) -> str:

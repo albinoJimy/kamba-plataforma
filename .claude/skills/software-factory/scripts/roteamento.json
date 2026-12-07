@@ -87,7 +87,7 @@
         },
         {
           "cmd": "MSYS_NO_PATHCONV=1 docker run --rm -v \"$(pwd -W):/w\" -w /w node:24.21.0-alpine sh -c \"corepack enable && pnpm install --frozen-lockfile --ignore-scripts && pnpm run build && pnpm -r run typecheck\"",
-          "docker": true
+          "contentor": true
         }
       ]
     },
@@ -109,7 +109,7 @@
       "comandos": [
         {
           "cmd": "MSYS_NO_PATHCONV=1 docker run --rm -v \"$(pwd -W):/w\" -w /w node:24.21.0-alpine sh -c \"corepack enable && pnpm install --frozen-lockfile --ignore-scripts && pnpm --filter @kamba/meta-sim exec node src/cli.ts varrer && pnpm --filter @kamba/meta-sim exec node src/cli.ts cobertura && pnpm --filter @kamba/meta-sim run test && pnpm --filter @kamba/gwy exec node --test tests/kam024.ida-e-volta.test.ts\"",
-          "docker": true
+          "contentor": true
         }
       ]
     },
@@ -156,7 +156,7 @@
         },
         {
           "cmd": "MSYS_NO_PATHCONV=1 docker run --rm -v \"$(pwd -W):/w\" -w /w node:24.21.0-alpine sh -c \"corepack enable && pnpm install --frozen-lockfile --ignore-scripts && pnpm run build\"",
-          "docker": true
+          "contentor": true
         }
       ]
     },
@@ -184,7 +184,7 @@
         },
         {
           "cmd": "MSYS_NO_PATHCONV=1 docker run --rm -v \"$(pwd -W):/w\" -w /w node:24.21.0-alpine sh -c \"corepack enable && pnpm install --frozen-lockfile --ignore-scripts && pnpm run build && pnpm -r run test\"",
-          "docker": true
+          "contentor": true
         }
       ],
       "nota": "A cobertura (coverage_gate.py contra ci/thresholds.yaml) mede-se no CI: o LCOV de Node sai do contentor e o gate corre com o Python do Windows. Confere o Ran N de cada suite, não só o OK."
@@ -207,11 +207,11 @@
         },
         {
           "cmd": ".venv/Scripts/python.exe db/gate_bd.py --suite tests_isolamento",
-          "docker": true
+          "contentor": true
         },
         {
           "cmd": "(cd tools && python -m compose_prod --root .. egress-dez && python -m compose_prod --root .. inspeccao && python -m compose_prod --root .. inspeccao --canario)",
-          "docker": true
+          "contentor": true
         }
       ],
       "nota": "O X-11 é o primeiro passo do alvo: vê o x11. Lança-o em background.",
@@ -225,7 +225,7 @@
       "comandos": [
         {
           "cmd": ".venv/Scripts/python.exe db/gate_bd.py --suite {suite}",
-          "docker": true,
+          "contentor": true,
           "por_suite_do_alvo": "ci-8"
         }
       ],
@@ -240,7 +240,7 @@
       "comandos": [
         {
           "cmd": "python -c \"import sys; sys.path.insert(0, 'tools'); from mermaid_lint.extrair import main; sys.exit(main(['--root', '.']))\" > \"$TMP/blocos.txt\" && MSYS_NO_PATHCONV=1 docker run --rm -i -v \"$(pwd -W)/tools/mermaid_lint:/lint:ro\" node:24.21.0-trixie-slim sh -c 'cp -r /lint /tmp/m && cd /tmp/m && npm ci --silent --no-audit --no-fund --ignore-scripts >/dev/null 2>&1 && node /tmp/m/verificar.mjs' < \"$TMP/blocos.txt\"",
-          "docker": true
+          "contentor": true
         }
       ]
     },
@@ -250,7 +250,7 @@
       "comandos": [
         {
           "cmd": "python tools/env_dev/gerar.py && docker compose -f infra/compose/docker-compose.dev.yml up --build --detach --wait && .venv/Scripts/python.exe tools/healthz_check.py --retries 8 --delay 1.5 gwy=3000 worker-canal=3025 com=3002 onboarding-web=3003 agr=8000",
-          "docker": true
+          "contentor": true
         }
       ],
       "nota": "Só se mexeste no arranque, nas portas, nas env vars ou na superfície HTTP."

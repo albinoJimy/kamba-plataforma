@@ -178,7 +178,7 @@ def imprimir(dados: dict, plano: Plano, makefile: str, raiz: Path | None = None)
 
     def comandos(lista: list[dict], casadas: list[Mudanca], recuo: str) -> None:
         for comando in lista:
-            marca = "[docker] " if comando.get("docker") else ""
+            marca = "[docker] " if comando.get("contentor") else ""
             for linha in expandir(comando, casadas, makefile, raiz):
                 saida.append(f"{recuo}{marca}$ {linha}")
 
@@ -196,7 +196,7 @@ def imprimir(dados: dict, plano: Plano, makefile: str, raiz: Path | None = None)
         comandos(regra["comandos"], casadas, "    ")
     for nome, porques in plano.gates.items():
         gate = dados["gates"][nome]
-        docker = " [docker]" if any(c.get("docker") for c in gate["comandos"]) else ""
+        docker = " [docker]" if any(c.get("contentor") for c in gate["comandos"]) else ""
         saida.append("")
         saida.append(f"{nome} — {gate['nome']}{docker}")
         for porque in porques:

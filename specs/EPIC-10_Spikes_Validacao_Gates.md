@@ -877,7 +877,7 @@ Não expandas escopo: o pipeline de voz em produção é KAM-036. Testes: unit d
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-039, KAM-055, KAM-046, KAM-041, KAM-100, KAM-101, KAM-102, KAM-184, KAM-186, KAM-187 |
-| Bloqueia | KAM-109 |
+| Bloqueia | KAM-109, KAM-318 |
 | Responsável sugerido | Arquitecto de Plataforma (com Responsável de Segurança e de Produto) |
 | Documentos de referência | `../docs/tecnica/00_Arquitectura_Solucao.md` (§13.1 K1, §13.2 Fase 0), `14` (§3A Regras 1B, 5), `specs/00_KAMBA_Carta.md` (§4.2, §5), `specs/01_Engineering_Standards_e_Handoff.md` (§3, §4), ADR-009, ADR-012, ADR-013 |
 

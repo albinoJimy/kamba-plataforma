@@ -967,7 +967,7 @@ Os ensaios:
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-043, KAM-118, KAM-031, KAM-032, KAM-005, KAM-007, KAM-015, KAM-018 |
-| Bloqueia | KAM-125, KAM-127, KAM-220, KAM-221, KAM-222 |
+| Bloqueia | KAM-125, KAM-127, KAM-220, KAM-221, KAM-222, KAM-318 |
 | Responsável sugerido | Engenheiro de Runtime/IA com Engenheiro de Comércio |
 | Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§9, §21.3), `../docs/tecnica/evidencia/E5_Modulos_Entrada.md` (§4, §5, B10, B11), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (§4, §6), `specs/EPIC-03_Agent_Runtime_Verticais.md` (KAM-031, KAM-032), `specs/EPIC-04_Core_Comercio.md` (KAM-043), ADR-007, ADR-020 |
 
