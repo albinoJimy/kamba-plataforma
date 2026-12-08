@@ -1,6 +1,6 @@
 # GERADO por `python -m llm_config --root . escrever`. NAO EDITAR A MAO.
 #
-# Fonte: llm/staging/aliases.yaml versao 1.1.0. Quem muda o comportamento e a
+# Fonte: llm/staging/aliases.yaml versao 1.1.1. Quem muda o comportamento e a
 # fonte; este ficheiro e a traducao dela para o esquema do proxy LiteLLM.
 # O passo `aliases` do `lint_arch` falha se este ficheiro nao estiver em dia.
 
@@ -55,7 +55,7 @@ model_list:
       papel: screening
       ordem: 1
       fornecedor: anthropic
-      tecto_de_resposta: 32
+      tecto_de_resposta: 128
 
 router_settings:
   allowed_fails: 3

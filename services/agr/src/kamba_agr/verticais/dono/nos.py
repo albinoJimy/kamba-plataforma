@@ -145,6 +145,13 @@ def _sem_acentos(texto: str) -> str:
     return "".join(c for c in decomposto if not unicodedata.combining(c))
 
 
+#: As palavras com que o dono responde a confirmacao sem escrever o valor.
+#: Comparam-se sem acentos.
+_FALA_DO_PAGAMENTO: Final = re.compile(
+    r"\b(?:pag\w*|confirm\w*|receb\w*|caiu|entrou|sim|ok|certo)\b"
+)
+
+
 def intencao_por_regras(texto: str) -> str | None:
     """A intencao pelas palavras, ou `None` se nenhuma regra decidir."""
     limpo = _sem_acentos(texto)
@@ -209,6 +216,15 @@ def classify(deps: Dependencias):
             # o numero do pedido e o valor) responde a confirmacao de pagamento
             # pendente**, sem LLM, e antes do orcamento — que tambem le um valor.
             # Sem nenhuma pendente, segue o fluxo de sempre.
+            return {"intent": "confirmar_pagamento"}
+        if (
+            _FALA_DO_PAGAMENTO.search(_sem_acentos(texto))
+            and intencao_por_regras(texto) is None
+            and await _ha_pagamentos(deps, estado)
+        ):
+            # Da demo de staging: com uma confirmacao pendente, «sim, esta pago»
+            # nao e um valor e ia ao fora de ambito. Vai ao no do pagamento, que
+            # pede o valor de novo; nunca confirma por palavras.
             return {"intent": "confirmar_pagamento"}
         if e_resposta_de_orcamento(texto):
             # KAM-220. **Antes das palavras e do modelo**: um valor escrito pelo
@@ -594,8 +610,10 @@ async def _confirmar_pagamento(deps: Dependencias, estado: Mapping[str, Any]) ->
     """
     porta = deps.pagamentos_manuais
     lida = pagamento_manual.ler_mensagem_do_dono(_texto_do_cliente(estado))
-    if porta is None or lida is None:
+    if porta is None:
         return _resposta_estatica(MSG_PAGAMENTO_INDISPONIVEL)
+    if lida is None:
+        return _resposta_estatica(MSG_PAGAMENTO_PEDE_O_VALOR)
     numero, valor = lida
     if numero is None and (
         await _ha_pendentes(deps, estado) or await catalogo.ha_resposta_a_dar(deps, estado)
@@ -819,6 +837,10 @@ MSG_VALOR_DE_QUE: Final = (
     "Ha um pagamento e outro pedido seu a espera de um valor. Para confirmar o "
     "pagamento, escreva o numero do pedido e o valor, assim: <numero do pedido> "
     "<valor>. Para o orcamento, escreva a referencia ORC e o valor."
+)
+MSG_PAGAMENTO_PEDE_O_VALOR: Final = (
+    "Para confirmar o pagamento, escreva so o valor que viu na sua app do banco, "
+    "em kwanzas. Uma resposta sem o valor nao confirma o pagamento."
 )
 MSG_PAGAMENTO_NAO_ENCONTRADO: Final = (
     "Nao encontrei esse pedido nos pagamentos a confirmar."

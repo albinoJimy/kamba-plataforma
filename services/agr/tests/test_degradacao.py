@@ -1018,7 +1018,7 @@ class TestCriterio2(unittest.TestCase):
         no *fake*. Agora o pedido existe, e mede-se o **texto**.
         """
         grafo, _, backend, saida, _ = self._grafo_degradado()
-        backend.encomendas["ABC-123"] = (CONTACTO, "pago")
+        backend.encomendas["ABC-123"] = (CONTACTO, "paga")
         final = correr(
             grafo,
             estado_de(
@@ -1030,7 +1030,8 @@ class TestCriterio2(unittest.TestCase):
         self.assertEqual(final["intent"], "encomenda")
         self.assertEqual(final["avisos"], ())
         self.assertEqual(len(saida.enviadas), 1)
-        self.assertIn("pago", saida.enviadas[0][0])
+        self.assertIn(nos_mod.FRASE_DO_ESTADO["paga"], saida.enviadas[0][0])
+        self.assertNotIn("registado", saida.enviadas[0][0])
 
     def test_um_toque_em_o_meu_pedido_pergunta_a_referencia(self) -> None:
         """**Achado C2, e era a opção mais visível do menu.**
@@ -1057,13 +1058,13 @@ class TestCriterio2(unittest.TestCase):
         det, _, _ = detector()
         _abrir_o_disjuntor(det)
         conversa = _ConversaDegradada(degradacao=det)
-        conversa.backend.encomendas["ABC-123"] = (CONTACTO, "pendente")
+        conversa.backend.encomendas["ABC-123"] = (CONTACTO, "aguarda_pagamento")
         primeiro = conversa.turno(txt.OPCAO_PEDIDO, tipo="interactive")
         self.assertEqual(primeiro["avisos"], (tabela.REFERENCIA_EM_FALTA,))
         segundo = conversa.turno("ABC-123")
         self.assertEqual(segundo["intent"], "encomenda")
         self.assertEqual(segundo["avisos"], ())
-        self.assertIn("pendente", conversa.saida.enviadas[-1][0])
+        self.assertIn("espera do pagamento", conversa.saida.enviadas[-1][0])
 
 
 class TestCriterio3(unittest.TestCase):

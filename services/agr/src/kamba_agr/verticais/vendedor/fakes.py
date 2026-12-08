@@ -254,8 +254,8 @@ class BackendDeEnsaio:
                 raise ErroDeBackend(OUT_OF_STOCK, f"{sku} tem {produto.stock}")
         order_id = self._proximo("o")
         self.por_chave[chave] = order_id
-        self.encomendas[order_id] = (pedido.ctx.contact_id, "pendente")
-        return Resposta(data={"order_id": order_id, "estado": "pendente"})
+        self.encomendas[order_id] = (pedido.ctx.contact_id, "aguarda_pagamento")
+        return Resposta(data={"order_id": order_id, "estado": "criada"})
 
     # ---------------------------------------------------------------- registo
     def executores(self) -> dict[str, Any]:

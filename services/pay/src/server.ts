@@ -201,8 +201,10 @@ const efeito = criarEfeito({
   alertar: (alerta) => alertar(alerta, {}),
 });
 
+// Sem o RPS o consumo corre na mesma: a conta manual (KAM-318) emite sem ele,
+// e o efeito devolve à fila só o que chamaria o facilitador.
 const consumo =
-  rps === null || process.env[VARIAVEIS.fila] === undefined
+  process.env[VARIAVEIS.fila] === undefined
     ? null
     : criarTrabalhadores({
         ligar: async () => {

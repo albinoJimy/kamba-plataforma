@@ -24,7 +24,11 @@ import type { Sql } from "./worker.ts";
 export const EVENTOS_DO_PAY = ["order.created", ...EVENTOS_DO_CANCELAMENTO] as const;
 
 export type DependenciasDoConsumo = {
-  /** O adaptador RPS está ligado (a *flag* e a suite verde). Sem ele, o evento volta à fila. */
+  /**
+   * O adaptador RPS está ligado (a *flag* e a suite verde). Sem ele, só o que
+   * chamaria o facilitador volta à fila: a conta manual (KAM-318) emite na mesma,
+   * e uma cobrança sem referência não tem nada a cancelar.
+   */
   readonly activo: boolean;
   readonly emissao: Pick<DependenciasDaEmissao, "transaccao" | "adaptador" | "agora">;
   /** O `outcome` de cada consumo, para o *logger*. */
@@ -33,22 +37,29 @@ export type DependenciasDoConsumo = {
 };
 
 export function criarEfeito(deps: DependenciasDoConsumo): Efeito {
+  const emissao: DependenciasDoConsumo["emissao"] = deps.activo
+    ? deps.emissao
+    : {
+        ...deps.emissao,
+        adaptador: () => {
+          throw new Error("o adaptador nao esta activo: o evento volta a fila");
+        },
+      };
   return async (bd, envelope) => {
     if (!(EVENTOS_DO_PAY as readonly string[]).includes(envelope.tipo)) {
       // Fail-closed: uma subscrição que não é uma destas é configuração errada.
       throw new Error(`o servico de pagamentos nao consome ${envelope.tipo}`);
     }
-    if (!deps.activo) throw new Error("o adaptador nao esta activo: o evento volta a fila");
     if ((EVENTOS_DO_CANCELAMENTO as readonly string[]).includes(envelope.tipo)) {
       // KAM-297: uma falha do facilitador levanta e o evento repete-se; a
       // encomenda já está cancelada ou expirada no COM, e nada aqui a bloqueia.
-      const cancelado = await consumirFechoDaEncomenda(bd as unknown as Sql, envelope, deps.emissao);
+      const cancelado = await consumirFechoDaEncomenda(bd as unknown as Sql, envelope, emissao);
       deps.relatar(cancelado.tipo === "cancelada" ? "referencia_cancelada" : `cancelamento_${cancelado.motivo}`);
       return;
     }
     validarPayload(envelope.tipo, envelope.versao, envelope.payload);
     const orderId = String((envelope.payload as { order_id: unknown }).order_id);
-    const resultado = await emitirReferencia(bd as unknown as Sql, envelope.tenant_id, orderId, deps.emissao);
+    const resultado = await emitirReferencia(bd as unknown as Sql, envelope.tenant_id, orderId, emissao);
     if (resultado.tipo === "recusada") deps.alertar(`pay_cobranca_recusada_${resultado.motivo}`);
     deps.relatar(`referencia_${resultado.tipo}`);
   };
