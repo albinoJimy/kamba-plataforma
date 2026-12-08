@@ -539,6 +539,24 @@ class TestTextosEstaticos(unittest.TestCase):
                 self.assertIsNone(re.search(r"\d", frase))
                 self.assertIsNone(nos_mod.violacao_de_saida(frase))
 
+    def test_o_estado_da_encomenda_diz_se_por_frase(self) -> None:
+        # Da demo de staging: o «criada» da base saia solto depois do pedido registado.
+        import re
+
+        from kamba_agr.verticais.vendedor.nos import _blocos_dos_dados
+
+        self.assertNotIn("criada", nos_mod.FRASE_DO_ESTADO)
+        for estado, frase in nos_mod.FRASE_DO_ESTADO.items():
+            with self.subTest(estado=estado):
+                self.assertIsNone(re.search(r"\d", frase))
+                self.assertIsNone(nos_mod.violacao_de_saida(frase))
+                blocos = _blocos_dos_dados({"draft": {"dados": {"order_id": "o1", "estado": estado}}})
+                self.assertEqual(blocos, [{"type": "text", "text": frase}])
+        for estado in ("criada", "inventado"):
+            with self.subTest(estado=estado):
+                blocos = _blocos_dos_dados({"draft": {"dados": {"order_id": "o1", "estado": estado}}})
+                self.assertEqual(blocos, [])
+
     def test_um_aviso_fora_do_dominio_levanta(self) -> None:
         with self.assertRaises(ValueError):
             nos_mod._avisos_com({}, "INVENTADO")
@@ -1066,7 +1084,8 @@ class TestIsolamentoX09(unittest.TestCase):
         final = conversa.turno(f"como esta o pedido {order_id}")
 
         self.assertEqual(final["avisos"], ())
-        self.assertIn("pendente", conversa.saida.textos[-1])
+        self.assertIn("espera do pagamento", conversa.saida.textos[-1])
+        self.assertNotIn("aguarda_pagamento", conversa.saida.textos[-1])
 
     def test_o_tenant_do_contexto_vem_do_estado_e_nao_do_texto(self) -> None:
         """A invariante do §5.3, medida no caminho que o grafo usa."""
@@ -1817,6 +1836,7 @@ class TestAchadosDaRevisao(unittest.TestCase):
         primeiro = conversa.turno("quero comprar uma camisa azul")
         conversa.turno(f"confirm:{primeiro['cart']['cart_id']}", tipo="interactive")
         self.assertIn("pedido ficou registado", conversa.saida.textos[1])
+        self.assertNotIn("criada", conversa.saida.textos[1])
 
         conversa.turno("qual e o horario da loja?")
         self.assertNotIn("pedido ficou registado", conversa.saida.textos[2])

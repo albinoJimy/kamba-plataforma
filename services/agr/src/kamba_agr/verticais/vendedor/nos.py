@@ -317,6 +317,23 @@ FRASE_COM_O_CARRINHO: Final = {
     ),
 }
 
+#: O estado da encomenda (o `ORDER_STATES` do COM) dito ao cliente. Um estado
+#: que nao esteja aqui nao se diz: a palavra da base nao e uma frase. A `criada`
+#: so se ve no turno que cria a encomenda, e ai o `MSG_PEDIDO_REGISTADO` ja o diz.
+FRASE_DO_ESTADO: Final = {
+    "aguarda_pagamento": "O seu pedido esta a espera do pagamento.",
+    "pendente_confirmacao": "O seu pedido esta a espera de que a loja confirme o pagamento.",
+    "paga": "O pagamento do seu pedido esta feito.",
+    "expirada": "O prazo de pagamento do seu pedido terminou.",
+    "em_entrega": "O seu pedido esta a caminho.",
+    "entrega_falhada": "A entrega do seu pedido nao foi possivel.",
+    "entregue": "O seu pedido foi entregue.",
+    "em_disputa": "O seu pedido esta em analise.",
+    "reembolso_pendente": "O reembolso do seu pedido esta em curso.",
+    "reembolsada": "O seu pedido foi reembolsado.",
+    "cancelada": "O seu pedido foi cancelado.",
+}
+
 #: Os botoes do turno de confirmacao (§7.3, fluxo de dois turnos).
 BOTAO_CONFIRMAR: Final = "confirm:{cart_id}"
 BOTAO_CANCELAR: Final = "cancelar"
@@ -2045,7 +2062,9 @@ def create_order(deps: Dependencias):
             # O `turn_id` que o gastou, e nao `True`: e por ele que o `confirm_gate`
             # distingue a repeticao do mesmo turno de um toque novo.
             "cart": {**carrinho, "draft_gasto": estado["turn_id"]},
-            "draft": {"dados": dict(resultado.data)},
+            # A marca do turno que cria: o `get_order_status` tambem devolve o
+            # `order_id`, e uma pergunta pelo estado nao e um pedido registado.
+            "draft": {"dados": {**dict(resultado.data), "pedido_criado": True}},
         }
 
     return no
@@ -2336,7 +2355,7 @@ def compose(deps: Dependencias):
         # sair numa pergunta sobre o horario da loja. E a mesma simetria do
         # `total`: so se cita o que este turno produziu.
         dados = rascunho.get("dados") if isinstance(rascunho, Mapping) else None
-        if isinstance(dados, Mapping) and dados.get("order_id"):
+        if isinstance(dados, Mapping) and dados.get("pedido_criado"):
             blocos.append({"type": "text", "text": MSG_PEDIDO_REGISTADO})
 
         blocos.extend(_blocos_dos_dados(estado))
@@ -2456,10 +2475,14 @@ def _blocos_dos_dados(estado: Mapping[str, Any]) -> list[dict[str, Any]]:
     if not isinstance(dados, Mapping):
         return []
     blocos: list[dict[str, Any]] = []
-    for campo in ("nome", "zona", "estado"):
+    for campo in ("nome", "zona"):
         valor = str(dados.get(campo) or "").strip()
         if valor and not _DIGITO.search(valor):
             blocos.append({"type": "text", "text": valor})
+    # O estado da encomenda diz-se por frase, nunca pela palavra da base.
+    frase = FRASE_DO_ESTADO.get(str(dados.get("estado") or ""))
+    if frase is not None:
+        blocos.append({"type": "text", "text": frase})
     return blocos
 
 

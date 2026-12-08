@@ -506,6 +506,28 @@ class TestODonoConfirma(unittest.TestCase):
                 _final, texto = self._turno(PortaEmMemoria([_pendente()], decisao, motivo), "25000")
                 self.assertEqual(texto, esperado.format(numero_publico=NUMERO))
 
+    def test_uma_resposta_sem_valor_pede_o_valor_e_nao_confirma(self) -> None:
+        # Da demo de staging: «Sim esta pago» ia ao fora de ambito.
+        for frase in ("Sim está pago", "ja paguei, confirmo", "recebi", "ok"):
+            with self.subTest(frase=frase):
+                porta = PortaEmMemoria([_pendente()])
+                final, texto = self._turno(porta, frase)
+                self.assertEqual(final["intent"], "confirmar_pagamento")
+                self.assertEqual(texto, nos_do_dono.MSG_PAGAMENTO_PEDE_O_VALOR)
+                self.assertEqual(porta.confirmacoes, [])
+
+    def test_sem_pendente_as_mesmas_palavras_seguem_o_fluxo_de_sempre(self) -> None:
+        for porta in (PortaEmMemoria([]), None):
+            with self.subTest(porta=porta):
+                final, _texto = self._turno(porta, "Sim está pago")
+                self.assertNotEqual(final["intent"], "confirmar_pagamento")
+
+    def test_um_pedido_de_humano_ganha_a_confirmacao_pendente(self) -> None:
+        porta = PortaEmMemoria([_pendente()])
+        final, _texto = self._turno(porta, "sim, quero falar com uma pessoa")
+        self.assertEqual(final["intent"], "humano")
+        self.assertEqual(porta.confirmacoes, [])
+
     def test_os_textos_fixos_nao_levam_algarismos(self) -> None:
         for nome in dir(nos_do_dono):
             if nome.startswith("MSG_PAGAMENTO") or nome == "MSG_QUAL_PAGAMENTO":

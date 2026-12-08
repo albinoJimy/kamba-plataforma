@@ -53,7 +53,7 @@
    {
     "id": "ABC-100",
     "de": "contacto",
-    "estado": "pendente"
+    "estado": "aguarda_pagamento"
    },
    {
     "id": "ABC-999",
