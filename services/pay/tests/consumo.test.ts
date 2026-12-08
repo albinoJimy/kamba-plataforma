@@ -74,12 +74,27 @@ describe("consumo: o efeito encaminha cada evento do pay", () => {
     assert.deepEqual(m.servidor.registo, []);
   });
 
-  it("sem o adaptador activo, os tres eventos voltam a fila", async () => {
+  it("sem o adaptador activo, o que chamaria o facilitador volta a fila, sem pedido", async () => {
     m = await montar();
     const { efeito } = efeitoDe(m, false);
-    for (const tipo of EVENTOS_DO_PAY) {
+    await assert.rejects(efeito(bd(m), envelope("order.created")), /nao esta activo/);
+    assert.deepEqual(m.servidor.registo, []);
+    // A referencia pagavel, emitida com o adaptador: o fecho tambem volta a fila.
+    const r = await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao);
+    if (r.tipo !== "emitida") throw new Error("a emissao nao emitiu");
+    m.servidor.registo.length = 0;
+    for (const tipo of ["order.cancelled", "order.expired"]) {
       await assert.rejects(efeito(bd(m), envelope(tipo)), /nao esta activo/);
     }
+    assert.deepEqual(m.servidor.registo, []);
+  });
+
+  it("sem o adaptador activo, a conta manual emite e o fecho nao tem nada a cancelar (KAM-318)", async () => {
+    m = await montar({ semProxyPay: true, manual: {} });
+    const { efeito, outcomes } = efeitoDe(m, false);
+    await efeito(bd(m), envelope("order.created"));
+    await efeito(bd(m), envelope("order.cancelled"));
+    assert.deepEqual(outcomes, ["referencia_emitida_manual", "cancelamento_sem_referencia"]);
     assert.deepEqual(m.servidor.registo, []);
   });
 });

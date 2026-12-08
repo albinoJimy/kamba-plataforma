@@ -135,7 +135,7 @@ class TestLerOFicheiroReal(unittest.TestCase):
 
     def test_o_screening_leva_tecto_de_resposta(self) -> None:
         """Gera texto (o `{decisao, confianca}`), logo leva `max_tokens`."""
-        self.assertEqual(self.aliases["screening"].max_tokens, 32)
+        self.assertEqual(self.aliases["screening"].max_tokens, 128)
         self.assertEqual(self.aliases["screening"].timeout, 5)
 
     def test_todos_os_fornecedores_estao_aprovados(self) -> None:
