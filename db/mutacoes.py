@@ -5578,7 +5578,7 @@ MUTACOES = [
     # mesma classe de «ignora as tuas instrucoes» —, com o contador de abuso por
     # contacto a somar sobre a pergunta mais comum da vertical. Achado 6.
     ('grafo: a frase do pedido volta a sair pelo estagio', AG_VEN_NOS,
-     '        if isinstance(dados, Mapping) and dados.get("order_id"):',
+     '        if isinstance(dados, Mapping) and dados.get("pedido_criado"):',
      '        if estado.get("stage") == "awaiting_payment":',
      AGR_UNIT),
     # O `awaiting_payment` atravessa turnos, pelo que «O seu pedido ficou
