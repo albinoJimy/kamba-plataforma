@@ -678,7 +678,8 @@ test("voltaDaProjeccao diz a volta em números, nunca pelo tenant: concluída, c
   const linhas: unknown[] = [];
   const log = { info: (c: unknown) => linhas.push(["info", c]), error: (c: unknown) => linhas.push(["error", c]) };
   const tenant = "77777777-7777-4777-8777-777777777777";
-  const lote = (listar: () => unknown[], transitar: () => unknown) => {
+  type Linha = Record<string, unknown>;
+  const lote = (listar: () => Linha[], transitar: () => Linha) => {
     const query = async (sql: string) => {
       if (sql === SQL_PROJECCAO_POR_FAZER) return { rows: listar() };
       if (sql === SQL_PROJECCAO_TRANSITAR) return { rows: [transitar()] };
