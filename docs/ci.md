@@ -18,8 +18,10 @@
 
 O pipeline é **fail-closed**: qualquer gate vermelho bloqueia a progressão. A
 regra transversal do §4 acrescenta que **nenhum gate se marca `skip` sem ADR ou
-aprovação registada** — e esse registo é [`ci/waivers.yaml`](../ci/waivers.yaml),
-não uma condição no *workflow*.
+aprovação registada** — e esse registo é [`ci/waivers.yaml`](../ci/waivers.yaml)
+ou um ADR citado num comentário de linha inteira do *job* (o *lint* do gate 18, em
+`tools/release/pipeline.py`, aceita `ADR-NNN` e `ADR-LNNN`), não uma condição no
+*workflow*.
 
 Cada gate é um alvo `make ci-<n>`. O *workflow* só os orquestra. Três razões:
 
@@ -2513,8 +2515,10 @@ parecer que cobre o que não cobre, e nada obrigaria ninguém a ligá-lo. Um *jo
 vermelho com o ticket no nome é um lembrete que não se perde.
 
 No *workflow* estão com `continue-on-error: true` e **fora dos *required
-checks***: aparecem vermelhos em cada PR e não bloqueiam o *merge* hoje. A
-válvula formal é um *waiver* com prazo de 30 dias.
+checks***: aparecem vermelhos em cada PR e não bloqueiam o *merge* hoje. O
+registo é o [`ADR-L014`](adr/ADR-L014-gates-reservados-sem-bloquear.md), por
+decisão do fundador de 2026-12-09: correm sem bloquear até o ticket que os cria os
+ligar, e só os que a tabela do ADR lista.
 
 **Sobra um.** O 7 saiu desta lista com o KAM-007, e sair custou três
 alterações e não uma — é o detalhe em que um gate «ligado» fica ligado a
@@ -2592,7 +2596,9 @@ em contrato nenhum.
 
 ## 5. Excepções (*waivers*)
 
-[`ci/waivers.yaml`](../ci/waivers.yaml) é **o** mecanismo. O KAM-067 diz
+[`ci/waivers.yaml`](../ci/waivers.yaml) é **o** mecanismo das excepções com prazo.
+Um *gate* que corre sem bloquear por decisão permanente regista-se num ADR, como os
+reservados no `ADR-L014`. O KAM-067 diz
 «excepção registada em ADR» e o KAM-078 diz «exige referência a ADR/aprovação»;
 ambos consomem este esquema em vez de inventarem o seu.
 
@@ -3302,3 +3308,4 @@ sobrevivem ao PR.
 | 1.74 | Dezembro 2026 | **KAM-306: o tempo de cada suite de `tools/` fica medido no *runner*, e as que relêem o repositório passam a lê-lo uma vez.** Tabela das 38 suites no §3, *gate* 4, ordenada pelo `Ran N tests in Xs` de cada uma; a causa nomeada nas cinco mais lentas, com o caso que a mostra. Em seis suites a leitura ou o canário sobre a árvore real passa a correr uma vez por módulo ou por classe, com cópia por chamador e a CLI exercida por um espião que exige a raiz: **menos 573 a 696 s por passagem** nas seis tocadas, medido no mesmo *job* antes e depois, sem nenhum ensaio a menos. **O `canon_lint` e o `k3s_staging` não desceram**: o custo deles é o *lint* inteiro corrido por mutante, e tirá-lo é dentro dos *lints*. Catorze mutações à mão mortas pelos ensaios tocados; uma das nove do `db/mutacoes.py` sobre o `isolamento` sobrevive, e sobrevive igual com os ensaios da base. | Equipa KAMBÁ |
 | 1.75 | Dezembro 2026 | **KAM-311: o `ordem-dos-ensaios` corre ao lado do `coverage-python` no *gate* 4.** O `ci-4` lança-o em segundo plano, com o registo em `ci/coverage/ordem-dos-ensaios.log`, e o `wait` espera pelos dois; um vermelho de qualquer um falha o alvo, e o `coverage_gate` só corre com os dois verdes. Nenhuma passagem sai. A receita abre com um `trap` que manda TERM ao grupo num Ctrl-C, e fica presa por igualdade de texto. O `test_9` do `test_golden` muta uma cópia e não o `nos.py` real, e o `test_minimizacao` publica o `ci/pii/` com `os.replace`. O passo `make ci-4` desce de 1 671 s para 1 033 s pelas medianas, com quatro amostras antes e três depois. Medido no §3. | Equipa KAMBÁ |
 | 1.76 | Dezembro 2026 | **KAM-320: as suites dos guiões da `software-factory` correm no *gate* 4.** O `ci-4` lança o alvo `suites-da-fabrica` em segundo plano, ao lado do `coverage-python`, com o registo em `ci/coverage/suites-da-fabrica.log`. Decisão do fundador de 2026-12-07, pela proposta do KAM-316. | Equipa KAMBÁ |
+| 1.77 | Dezembro 2026 | **KAM-078: o registo dos *gates* reservados é o `ADR-L014`**, por decisão do fundador de 2026-12-09 (opção A do runbook de deploy §6.2), e não um *waiver*. O §1, os reservados e o §5 passam a dizer que um ADR citado no comentário do *job* também é registo, que é o que o *lint* do gate 18 já aceitava. | Equipa KAMBÁ |

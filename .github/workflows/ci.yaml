@@ -330,8 +330,12 @@ jobs:
   # distingue «ligado» de «ligado a fingir».
   #
   # `continue-on-error: true` para que **nao bloqueiem** o merge hoje — nao estao
-  # nos *required checks* — mas aparecam vermelhos em cada PR. A valvula formal e
-  # `ci/waivers.yaml`, com prazo de 30 dias.
+  # nos *required checks* — mas aparecam vermelhos em cada PR.
+  #
+  # O registo e o ADR-L014, por decisao do fundador de 2026-12-09: um gate
+  # reservado corre sem bloquear ate o ticket que o cria o ligar, e so os gates
+  # que a tabela do ADR lista. Outro gate nesta matriz pede linha nova no ADR
+  # (o lint do gate 18 nao o confere: aceita qualquer ADR-L que exista).
 
   gates-reservados:
     name: "gate 5 — reservado (nao bloqueia)"
