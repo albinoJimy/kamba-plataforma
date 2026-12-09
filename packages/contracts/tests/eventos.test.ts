@@ -17,7 +17,12 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
-import { CATALOGO, type TipoDeEvento } from "../src/eventos.gerado.ts";
+import {
+  CATALOGO,
+  type EntradaDoCatalogo,
+  type FormaDoPayload,
+  type TipoDeEvento,
+} from "../src/eventos.gerado.ts";
 
 /** A pasta dos contratos, a partir deste ficheiro. */
 const CONTRATOS = new URL("../../../contratos/eventos/", import.meta.url);
@@ -59,6 +64,13 @@ function payloadDe(tipo: string, versao = 1): Record<string, unknown> {
 }
 
 /** O nome do exemplo de uma versão. A `v1` mantém o nome histórico. */
+/** A forma do payload de `tipo` v`versao` no catálogo, e falha se não houver. */
+function formaDe(tipo: string, versao: number): FormaDoPayload {
+  const forma = (CATALOGO as Record<string, EntradaDoCatalogo>)[tipo]?.formas[versao];
+  assert.ok(forma, `${tipo} v${versao}: o catalogo nao tem a forma desta versao`);
+  return forma;
+}
+
 function nomeDoExemplo(versao: number): string {
   return versao === 1 ? "exemplo.json" : `exemplo.v${versao}.json`;
 }
@@ -77,10 +89,9 @@ describe("o catálogo gerado", () => {
   });
 
   it("os obrigatórios e os permitidos são os do schema, em todas as versões", () => {
-    // Uma entrada só do catálogo para várias versões **é uma afirmação**: a
-    // de que o payload tem os mesmos campos em todas. O gerador recusa gerar
-    // quando não tem (`NaoSeiTraduzirError`); aqui verifica-se o resultado,
-    // que é onde a afirmação se pagaria se fosse falsa.
+    // A forma é por versão desde o KAM-326: a v3 de `conversation.mode_changed`
+    // troca o `channel_mode` pelo `modo`. Aqui verifica-se que a forma de cada
+    // versão é a do schema dessa versão, e não a de outra.
     for (const tipo of Object.keys(CATALOGO) as TipoDeEvento[]) {
       for (const versao of versoesDe(tipo)) {
         const payload = payloadDe(tipo, versao);
@@ -89,8 +100,8 @@ describe("o catálogo gerado", () => {
           (payload.properties as Record<string, unknown>) ?? {},
         ).sort();
         const onde = `${tipo} v${versao}`;
-        assert.deepEqual([...CATALOGO[tipo].obrigatorios].sort(), obrigatorios, onde);
-        assert.deepEqual([...CATALOGO[tipo].permitidos].sort(), permitidos, onde);
+        assert.deepEqual([...formaDe(tipo, versao).obrigatorios].sort(), obrigatorios, onde);
+        assert.deepEqual([...formaDe(tipo, versao).permitidos].sort(), permitidos, onde);
       }
     }
   });
@@ -99,11 +110,14 @@ describe("o catálogo gerado", () => {
     // Um `required` que nomeie um campo que `properties` não declara é um
     // schema impossível de satisfazer, e o catálogo herdava-o em silêncio.
     for (const tipo of Object.keys(CATALOGO) as TipoDeEvento[]) {
-      for (const campo of CATALOGO[tipo].obrigatorios) {
-        assert.ok(
-          (CATALOGO[tipo].permitidos as readonly string[]).includes(campo),
-          `${tipo}: «${campo}» é obrigatório e não está declarado`,
-        );
+      for (const versao of versoesDe(tipo)) {
+        const forma = formaDe(tipo, versao);
+        for (const campo of forma.obrigatorios) {
+          assert.ok(
+            forma.permitidos.includes(campo),
+            `${tipo} v${versao}: «${campo}» é obrigatório e não está declarado`,
+          );
+        }
       }
     }
   });
@@ -131,8 +145,11 @@ describe("o catálogo gerado", () => {
     // não tem leitor de YAML — e uma lista de uma entrada que diverge é mais
     // visível do que uma dependência nova.
     const aprovados = new Set(["phone_number_id"]);
+    // Os campos de **todas** as versões: um nome proibido que só uma `v<N>`
+    // nova traga também tem de gritar (KAM-326).
+    const campos = (tipo: string) => versoesDe(tipo).flatMap((v) => formaDe(tipo, v).permitidos);
     for (const tipo of Object.keys(CATALOGO) as TipoDeEvento[]) {
-      for (const campo of CATALOGO[tipo].permitidos) {
+      for (const campo of new Set(campos(tipo))) {
         if (aprovados.has(campo)) continue;
         const segmentos = campo.toLowerCase().split(/[^a-z0-9]+/);
         segmentos.push(segmentos.join(""));
@@ -173,13 +190,14 @@ describe("o catálogo gerado", () => {
         const onde = `${tipo} v${versao}`;
         assert.equal(exemplo.versao, versao, `${onde}: o exemplo diz outra versão`);
         const payload = (exemplo.payload ?? {}) as Record<string, unknown>;
+        const forma = formaDe(tipo, versao);
         for (const campo of Object.keys(payload)) {
           assert.ok(
-            (CATALOGO[tipo].permitidos as readonly string[]).includes(campo),
+            forma.permitidos.includes(campo),
             `${onde}: o exemplo tem «${campo}», que o contrato não permite`,
           );
         }
-        for (const campo of CATALOGO[tipo].obrigatorios) {
+        for (const campo of forma.obrigatorios) {
           assert.ok(campo in payload, `${onde}: o exemplo não tem «${campo}»`);
         }
       }

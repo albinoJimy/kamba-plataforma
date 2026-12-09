@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Canais WhatsApp e Handoff |
-| Versão | 1.27 |
+| Versão | 1.28 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/10_Onboarding_Governanca.md` (§6–§7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
@@ -1584,7 +1584,7 @@ Testes: fixtures do simulador, relógio acelerado, isolamento, 1 sync real. Abre
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-014, KAM-017 |
-| Bloqueia | KAM-034, KAM-109, KAM-114, KAM-117, KAM-118, KAM-123, KAM-166 |
+| Bloqueia | KAM-034, KAM-109, KAM-114, KAM-117, KAM-118, KAM-123, KAM-166, KAM-326 |
 | Responsável sugerido | Engenheiro de Canais |
 | Documentos de referência | `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md` (§10.2, §10.3, §19 proposta 01-C), `../docs/tecnica/00_Arquitectura_Solucao.md` (§12), `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§12), ADR-001, ADR-010 |
 
@@ -4044,3 +4044,4 @@ só na volta seguinte — o `shortcut:` do `projeccao.ts`. Um canal que sai de c
 | 1.25 | Novembro 2026 | **Aresta recíproca, sem alteração de conteúdo:** o `Bloqueia` do KAM-115 ganha o **KAM-248** (EPIC-09), aberto no PR do KAM-233: a ligação ao e-mail do titular e a entrega do certificado vão pelo canal alternativo dele | Equipa KAMBÁ |
 | 1.26 | Novembro 2026 | **Aresta recíproca, sem alteração de conteúdo:** o `Bloqueia` do KAM-024 ganha o **KAM-265** (EPIC-08), o Graph falso no *compose* de dev. Número provisório: renumera-se na integração | Equipa KAMBÁ |
 | 1.27 | Dezembro 2026 | **KAM-325 acrescentado e entregue no mesmo PR**, pela decisão do fundador de 2026-12-09: o processo de lote projecta o `restrito` dos canais no `tenants.estado`, pelo `transition_tenant`, como `kamba_batch`. A caixa do critério 3 do **KAM-021**, vazia desde a entrega dele, marca-se com a evidência do KAM-325, e o `Bloqueia` do KAM-021 ganha-o. | Equipa KAMBÁ |
+| 1.28 | Dezembro 2026 | Escrita como 1.27 e renumerada na integração. **Aresta recíproca, sem alteração de conteúdo:** o `Bloqueia` do KAM-018 ganha o **KAM-326** (EPIC-01), a `v3` do `conversation.mode_changed` com os quatro modos da conversa. O critério 6 e a verificação do bloco ficam como estavam: são registo do que foi verdade quando o KAM-018 fundiu. | Equipa KAMBÁ |

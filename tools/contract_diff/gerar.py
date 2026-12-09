@@ -25,8 +25,9 @@ vez de emitir um tipo errado.
 
     tipos       uma interface por payload. Servem quem escreve codigo: o
                 compilador recusa um campo com o nome errado.
-    catalogo    tipo -> {versao, obrigatorios, permitidos}. Serve quem valida
-                em execucao: e o que o `validarPayload` le.
+    catalogo    tipo -> {versoes, formas}, e `formas` da, por versao, os
+                obrigatorios e os permitidos. Serve quem valida em execucao:
+                e o que o `validarPayload` le.
 
 Os tipos sozinhos nao chegam porque um `JSON.parse` devolve `unknown` e um
 `as` nao verifica nada; o catalogo sozinho nao chega porque nao ha erro de
@@ -148,25 +149,34 @@ def typescript(contratos: list[catalogo.Contrato]) -> str:
         partes.append(f"export interface Payload{nome} {_ts_objecto(contrato.payload, 2)}")
         partes.append("")
 
+    partes.append("/** Os campos do payload de uma versao: os que tem de vir e os que podem vir. */")
+    partes.append("export interface FormaDoPayload {")
+    partes.append("  readonly obrigatorios: readonly string[];")
+    partes.append("  readonly permitidos: readonly string[];")
+    partes.append("}")
+    partes.append("")
     partes.append("/** O que o `validarPayload` precisa de saber de cada contrato. */")
     partes.append("export interface EntradaDoCatalogo {")
     partes.append("  /** Todas as versoes publicadas deste tipo, por ordem crescente. */")
     partes.append("  readonly versoes: readonly number[];")
-    partes.append("  readonly obrigatorios: readonly string[];")
-    partes.append("  readonly permitidos: readonly string[];")
+    partes.append("  /** A forma do payload de cada versao: pode mudar entre versoes (KAM-326). */")
+    partes.append("  readonly formas: Readonly<Record<number, FormaDoPayload>>;")
     partes.append("}")
     partes.append("")
     partes.append("/** Todos os contratos, por tipo. A lista e fechada: um tipo fora dela e desconhecido. */")
     partes.append("export const CATALOGO = {")
     for tipo, versoes in _por_tipo(contratos).items():
-        contrato = versoes[0]
-        obrigatorios = sorted(contrato.payload.get("required") or [])
-        permitidos = sorted((contrato.payload.get("properties") or {}))
         numeros = ", ".join(str(c.versao) for c in versoes)
         partes.append(f'  "{tipo}": {{')
         partes.append(f"    versoes: [{numeros}],")
-        partes.append(f"    obrigatorios: [{', '.join(repr(o).replace(chr(39), chr(34)) for o in obrigatorios)}],")
-        partes.append(f"    permitidos: [{', '.join(repr(p).replace(chr(39), chr(34)) for p in permitidos)}],")
+        partes.append("    formas: {")
+        for contrato in versoes:
+            obrigatorios, permitidos = _forma(contrato)
+            partes.append(f"      {contrato.versao}: {{")
+            partes.append(f"        obrigatorios: [{', '.join(_aspas(o) for o in obrigatorios)}],")
+            partes.append(f"        permitidos: [{', '.join(_aspas(p) for p in permitidos)}],")
+            partes.append("      },")
+        partes.append("    },")
         partes.append("  },")
     partes.append("} as const satisfies Record<string, EntradaDoCatalogo>;")
     partes.append("")
@@ -174,6 +184,18 @@ def typescript(contratos: list[catalogo.Contrato]) -> str:
     partes.append("export type TipoDeEvento = keyof typeof CATALOGO;")
     partes.append("")
     return "\n".join(partes)
+
+
+def _aspas(nome: str) -> str:
+    return '"' + nome + '"'
+
+
+def _forma(contrato) -> tuple[list[str], list[str]]:
+    """Os obrigatorios e os permitidos de uma versao, ordenados."""
+    return (
+        sorted(contrato.payload.get("required") or []),
+        sorted(contrato.payload.get("properties") or {}),
+    )
 
 
 def _por_tipo(contratos: list) -> dict[str, list]:
@@ -184,46 +206,24 @@ def _por_tipo(contratos: list) -> dict[str, list]:
     nao compilava: «An object literal cannot have multiple properties with the
     same name».
 
-    **O limite deste gerador, e o limite da guarda que o protege.** A entrada
-    do catalogo guarda os **nomes** de `required` e de `properties` por tipo,
-    e nao por versao. A guarda abaixo compara exactamente isso: os dois
-    conjuntos de nomes. Se divergirem, rebenta com nome.
+    **A forma do payload e por versao desde o KAM-326.** Ate la a entrada
+    guardava **uma** lista de obrigatorios e de permitidos por tipo, e uma
+    guarda aqui recusava gerar quando duas versoes divergiam nos nomes dos
+    campos. A `v3` de `conversation.mode_changed` troca o `channel_mode` pelo
+    `modo`, e a guarda fez o que devia: parou. A entrada passou a ter
+    `formas`, uma por versao, e os campos do topo sairam — quem os lia tem de
+    escolher a versao, e o compilador (ou o `KeyError`) diz-lhe onde.
 
-    **O que a guarda NAO ve, e vale dize-lo porque a primeira versao deste
-    docstring prometia o contrario:** uma versao que mude o **tipo** de um
-    campo — `contact_id` de `string` para `integer` —, ou o seu `format`, ou
-    um `enum` dentro do payload, passa por aqui sem uma queixa. Os nomes sao
-    os mesmos. O catalogo so e usado para «este campo e permitido?» e «este
-    campo e obrigatorio?», pelo que isso nao o torna errado — mas torna-o
-    **mais estreito** do que parece, e um `TypedDict` gerado a partir da `v1`
-    continuaria a dizer `str` onde a `v2` diz `int`.
-
-    E tambem nao e verdade que «os payloads sao iguais» entre as versoes de
-    hoje: os dois `consent.*` tem o dominio das finalidades **dentro** do
-    payload, e o ficheiro gerado tem `PayloadConsentRecorded` com oito valores
-    e `PayloadConsentRecordedV2` com dez. O que e igual sao os nomes dos
-    campos — que e o que esta guarda mede.
+    **O que o catalogo continua a nao ver:** o **tipo** de um campo, o seu
+    `format`, ou um `enum` dentro do payload. O catalogo so responde a «este
+    campo e permitido nesta versao?» e «e obrigatorio?»; os tipos sao do
+    `Payload*` gerado, que e por versao desde o KAM-159.
     """
     grupos: dict[str, list] = {}
     for contrato in contratos:
         grupos.setdefault(contrato.tipo, []).append(contrato)
-    for tipo, versoes in grupos.items():
+    for versoes in grupos.values():
         versoes.sort(key=lambda c: c.versao)
-        primeira = versoes[0]
-        for outra in versoes[1:]:
-            mesma = (
-                sorted(primeira.payload.get("required") or [])
-                == sorted(outra.payload.get("required") or [])
-                and sorted(primeira.payload.get("properties") or {})
-                == sorted(outra.payload.get("properties") or {})
-            )
-            if not mesma:
-                raise NaoSeiTraduzirError(
-                    f"{tipo}: a v{outra.versao} tem um payload diferente da "
-                    f"v{primeira.versao}, e este gerador guarda **uma** forma "
-                    "de payload por tipo. Passe a entrada do catalogo a ter a "
-                    "forma por versao antes de publicar esta versao."
-                )
     return dict(sorted(grupos.items()))
 
 
@@ -292,13 +292,16 @@ def python(contratos: list[catalogo.Contrato]) -> str:
     partes.append("#: Todos os contratos, por tipo. Lista fechada.")
     partes.append("CATALOGO: dict[str, dict[str, object]] = {")
     for tipo, versoes in _por_tipo(contratos).items():
-        contrato = versoes[0]
-        obrigatorios = sorted(contrato.payload.get("required") or [])
-        permitidos = sorted((contrato.payload.get("properties") or {}))
         partes.append(f'    "{tipo}": {{')
         partes.append(f'        "versoes": {[c.versao for c in versoes]!r},')
-        partes.append(f'        "obrigatorios": {obrigatorios!r},')
-        partes.append(f'        "permitidos": {permitidos!r},')
+        partes.append('        "formas": {')
+        for contrato in versoes:
+            obrigatorios, permitidos = _forma(contrato)
+            partes.append(f"            {contrato.versao}: {{")
+            partes.append(f'                "obrigatorios": {obrigatorios!r},')
+            partes.append(f'                "permitidos": {permitidos!r},')
+            partes.append("            },")
+        partes.append("        },")
         partes.append("    },")
     partes.append("}")
     partes.append("")
@@ -356,8 +359,11 @@ def validar_payload(tipo: str, versao: int, payload: dict) -> None:
         )
     if not isinstance(payload, dict):
         raise PayloadInvalidoError(f"{tipo}: o payload tem de ser um objecto")
-    obrigatorios = set(entrada["obrigatorios"])
-    permitidos = set(entrada["permitidos"])
+    forma = entrada["formas"].get(versao)
+    if forma is None:
+        raise VersaoDesconhecidaError(f"{tipo} v{versao}: sem forma de payload no catalogo")
+    obrigatorios = set(forma["obrigatorios"])
+    permitidos = set(forma["permitidos"])
     em_falta = sorted(obrigatorios - set(payload))
     se_sobra = sorted(set(payload) - permitidos)
     if em_falta or se_sobra:

@@ -31,7 +31,7 @@
  * consumidor sabe ler, e a resposta certa é não deixar sair.
  */
 
-import { CATALOGO } from '@kamba/contracts';
+import { CATALOGO, type EntradaDoCatalogo } from '@kamba/contracts';
 
 /** Um tipo de evento sem contrato em `contratos/eventos/`. */
 export class TipoDesconhecidoError extends Error {
@@ -98,8 +98,7 @@ export function tiposComContrato(): readonly string[] {
  * se abrir seja o que for.
  */
 export function validarPayload(tipo: string, versao: number, payload: unknown): void {
-  const entrada = (CATALOGO as Record<string, { versoes: readonly number[];
-    obrigatorios: readonly string[]; permitidos: readonly string[] } | undefined>)[tipo];
+  const entrada = (CATALOGO as Record<string, EntradaDoCatalogo | undefined>)[tipo];
   if (entrada === undefined) throw new TipoDesconhecidoError(tipo);
   // `versoes` e nao `versao` desde o KAM-159: um tipo pode ter mais do que um
   // contrato publicado, e a v1 continua valida depois de a v2 nascer — e o que
@@ -110,9 +109,13 @@ export function validarPayload(tipo: string, versao: number, payload: unknown): 
   if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) {
     throw new PayloadInvalidoError(tipo, [], ['(o payload tem de ser um objecto)']);
   }
+  // A forma é a **desta** versão (KAM-326): a v3 de `conversation.mode_changed`
+  // troca o `channel_mode` pelo `modo`, e validar contra a v1 recusava-a.
+  const forma = entrada.formas[versao];
+  if (forma === undefined) throw new VersaoDesconhecidaError(tipo, versao, entrada.versoes);
   const presentes = Object.keys(payload as Record<string, unknown>);
-  const aMais = presentes.filter((campo) => !entrada.permitidos.includes(campo));
-  const emFalta = entrada.obrigatorios.filter((campo) => !presentes.includes(campo));
+  const aMais = presentes.filter((campo) => !forma.permitidos.includes(campo));
+  const emFalta = forma.obrigatorios.filter((campo) => !presentes.includes(campo));
   if (aMais.length > 0 || emFalta.length > 0) {
     throw new PayloadInvalidoError(tipo, aMais, emFalta);
   }
