@@ -5287,6 +5287,8 @@ de espera dos passos —, e que o lint recuse um `CronJob` sem ele.
   sem ele, com ele mexido ou com outro ao lado (canário para cada caso).
 - [ ] **No nó, a falha deixa de aparecer:** depois do `aplicar` com esta alteração, **30 voltas seguidas** do
   `prazo-do-dono` sem nenhuma saída 1, e nenhum pacote rejeitado à frente do `dns` no segundo em que cada uma nasce.
+  Pela decisão do fundador de 2026-12-09 (opção A do KAM-319), contam só os pacotes que vêm do contentor do *job* ou
+  do segundo do fim da espera. Os da espera, que ela existe para absorver, contam-se e registam-se, e não reprovam.
   O comando, a cabeça e as contagens ficam registados.
 - [x] **Nada muda em `prod`.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio.
 
@@ -5531,7 +5533,10 @@ como fechar a corrida, aplicar a opção que ele escolher e medir de novo no nó
   e a proposta di-lo. Mudar o critério de um *gate* é decisão do fundador.
 - [ ] **A opção escolhida, aplicada e medida no nó.** Depois do `aplicar` com ela, ficam registadas as voltas do
   `prazo-do-dono` e do `encomendas-sem-referencia` de pelo menos **15 minutos partilhados** seguidos, amostrados desde
-  o primeiro segundo, sem nenhuma saída 1 e conferidos pelo critério que o fundador fixar. Quinze, e não menos: com a
+  o primeiro segundo, sem nenhuma saída 1 e conferidos pelo critério que o fundador fixar. O fundador fixou-o a
+  2026-12-09 (opção A, em «Decisão do fundador»): nenhum pacote rejeitado à frente do resolvedor vindo do contentor
+  do *job* nem do segundo do fim da espera. Os da espera contam-se e registam-se. A opção não muda o nó, e por isso
+  não há `aplicar`: mede-se sobre o que está aplicado. Quinze, e não menos: com a
   taxa medida de um minuto com pacotes em cinco, 15 minutos limpos acontecem por acaso cerca de 3,5% das vezes
   (0,8¹⁵), e 6 cerca de 26%. O bloco do KAM-309 fica com o critério 2 e a linha 1 da DoD marcados; outro credor só se
   a decisão do fundador o nomear por escrito.
@@ -5592,6 +5597,16 @@ nasce»), só se cumpre se a pergunta deixar de ser rejeitada. Mudar o critério
 em todas as voltas: o contentor do *job* nunca viu um pacote rejeitado. B paga quatro segundos por Pod sem garantir o
 critério à letra. C fecha a corrida à custa do isolamento do resolvedor, e só a dele. Com A, o credor do critério 2 e
 da linha 1 da DoD do KAM-309 continua a ser este ticket, que os marca depois da medição do critério 3.
+
+### Decisão do fundador
+
+A 2026-12-09, na sessão deste ticket, o fundador respondeu às opções acima: «Opção A».
+
+- O critério 2 do KAM-309 e o critério 3 deste passam a contar só os pacotes rejeitados à frente do resolvedor que
+  vêm do contentor do *job*, ou do segundo do fim da espera. Contam também as saídas 1. Os da espera contam-se e
+  registam-se, e não reprovam. A letra dos dois critérios mudou com esta decisão.
+- Nada muda no nó nem no código: não há `aplicar` com a opção, e o critério 3 mede-se sobre o que está aplicado.
+- O credor do critério 2 e da linha 1 da DoD do KAM-309 continua a ser este ticket.
 
 ### Handoff para Claude Code
 
