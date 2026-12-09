@@ -119,12 +119,12 @@ TITULOS: Final = {
     "cancelar": "Cancelar",
     "falar_com_humano": "Falar com um colega",
     "menu:pedido": "O meu pedido",
-    "menu:loja": "Horario e morada",
+    "menu:loja": "Horário e morada",
     "menu:humano": "Falar com um colega",
     # O modulo social do dono (KAM-121, `social/regras.py`): os tres tons do
     # perfil e as duas accoes do calendario. Os titulos dos tons sao os
     # `TITULO_DO_TOM`, e um ensaio confronta-os.
-    "tom:proximo": "Proximo e caloroso",
+    "tom:proximo": "Próximo e caloroso",
     "tom:profissional": "Profissional",
     "tom:divertido": "Divertido",
     "social:ideias": "Ver as ideias",
@@ -146,12 +146,12 @@ TITULO_DO_ACEITO: Final = "Aceito"
 #: no do preco), pela razao do `confirm:`; o titulo e um por prefixo. Os
 #: prefixos sao os de `catalogo/regras.py`, e um ensaio confronta-os.
 TITULOS_POR_PREFIXO: Final = {
-    "preco:": "Sim, esta certo",
+    "preco:": "Sim, está certo",
     "preco_corrigir:": "Corrigir",
-    "stock:": "Sim, esta certo",
+    "stock:": "Sim, está certo",
     "stock_corrigir:": "Corrigir",
-    "mesmo_produto:": "Sim, e o mesmo",
-    "outro_produto:": "Nao, e outro",
+    "mesmo_produto:": "Sim, é o mesmo",
+    "outro_produto:": "Não, é outro",
     # KAM-244: uma ingestao que o screening nao chegou a decidir.
     "retomar:": "Tentar outra vez",
     # KAM-121: a legenda de um item do calendario, pela referencia `SOC-…`. O

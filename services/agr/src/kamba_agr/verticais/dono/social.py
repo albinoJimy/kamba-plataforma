@@ -486,78 +486,78 @@ def _frase_do_erro(erro: Any) -> str:
 # ------------------------------------------------------------------ as frases
 # **Sem digitos**, todas: vao ao `send` sem passar pelo validador (aresta 34).
 
-MSG_COMECAR: Final = "Vamos conhecer a sua marca. Sao poucas perguntas, uma de cada vez."
+MSG_COMECAR: Final = "Vamos conhecer a sua marca. São poucas perguntas, uma de cada vez."
 MSG_PERFIL_PRIMEIRO: Final = "Antes das ideias, preciso de conhecer a sua marca."
 MSG_GUARDADO: Final = "Guardado."
 MSG_PERFIL_COMPLETO: Final = (
-    "O perfil da marca esta completo. Escreva IDEIAS para receber as ideias da proxima semana. Para "
+    "O perfil da marca está completo. Escreva IDEIAS para receber as ideias da próxima semana. Para "
     "mudar um campo, escreva o nome dele e o valor novo, por exemplo FACTOS: seguido dos factos, um "
     "por linha."
 )
-MSG_RESPOSTA_RECUSADA: Final = "Nao percebi a resposta."
-MSG_IDEIAS: Final = "Ideias para a proxima semana (sao rascunhos; o senhor publica quando quiser):"
+MSG_RESPOSTA_RECUSADA: Final = "Não percebi a resposta."
+MSG_IDEIAS: Final = "Ideias para a próxima semana (são rascunhos; o senhor publica quando quiser):"
 MSG_COMO_LEGENDAR: Final = (
-    "Para a legenda de uma ideia, toque no botao ou escreva a referencia SOC. Para outras ideias, escreva NOVA."
+    "Para a legenda de uma ideia, toque no botão ou escreva a referência SOC. Para outras ideias, escreva NOVA."
 )
 MSG_SEM_IDEIAS: Final = (
-    "Nao posso preparar conteudo para esta loja. Se achar que e engano, fale com a nossa equipa."
+    "Não posso preparar conteúdo para esta loja. Se achar que é engano, fale com a nossa equipa."
 )
-MSG_REVISAO_REFORCADA: Final = "revisao reforcada"
+MSG_REVISAO_REFORCADA: Final = "revisão reforçada"
 MSG_REVISAO_REFORCADA_LONGA: Final = (
-    "Este conteudo fica em revisao reforcada: antes de o usar, vai precisar de uma confirmacao a mais."
+    "Este conteúdo fica em revisão reforçada: antes de o usar, vai precisar de uma confirmação a mais."
 )
 MSG_LEGENDA: Final = "Proposta de legenda:"
 MSG_LEGENDA_RASCUNHO: Final = (
-    "E um rascunho gerado por inteligencia artificial. Eu nao publico nada: reveja e publique o senhor."
+    "É um rascunho gerado por inteligência artificial. Eu não publico nada: reveja e publique o senhor."
 )
 MSG_NAO_PUBLICO: Final = (
-    "Eu nao publico nas redes sociais: preparo ideias e legendas em rascunho, e o senhor publica. "
-    "Quer ver as ideias da proxima semana?"
+    "Eu não publico nas redes sociais: preparo ideias e legendas em rascunho, e o senhor publica. "
+    "Quer ver as ideias da próxima semana?"
 )
-MSG_SOCIAL_INACTIVO: Final = "O modulo das redes sociais nao esta activo para a sua loja."
-MSG_REFERENCIA_DESCONHECIDA: Final = "Nao encontrei essa ideia. Confira a referencia SOC."
-MSG_SEM_PUBLICACOES: Final = "A loja ja usou as legendas do plano deste mes."
+MSG_SOCIAL_INACTIVO: Final = "O módulo das redes sociais não está activo para a sua loja."
+MSG_REFERENCIA_DESCONHECIDA: Final = "Não encontrei essa ideia. Confira a referência SOC."
+MSG_SEM_PUBLICACOES: Final = "A loja já usou as legendas do plano deste mês."
 MSG_LEGENDAS_POR_LIGAR: Final = (
-    "As legendas ainda nao estao disponiveis por aqui. As ideias da semana ja estao, e pode escrever "
+    "As legendas ainda não estão disponíveis por aqui. As ideias da semana já estão, e pode escrever "
     "a legenda a partir do tema."
 )
-MSG_NAO_CONSEGUI: Final = "Nao consegui tratar esse pedido das redes sociais agora. Tente outra vez daqui a pouco."
+MSG_NAO_CONSEGUI: Final = "Não consegui tratar esse pedido das redes sociais agora. Tente outra vez daqui a pouco."
 
 # KAM-122: a arte, a aprovacao e a entrega. Sem digitos, como as outras.
-MSG_COMO_PEDIR_ARTE: Final = "Quando a legenda estiver boa, toque em Arte para preparar a imagem e pedir a sua aprovacao."
-MSG_PRE_VISUALIZACAO: Final = "Pre-visualizacao de {referencia}, para aprovar:"
+MSG_COMO_PEDIR_ARTE: Final = "Quando a legenda estiver boa, toque em Arte para preparar a imagem e pedir a sua aprovação."
+MSG_PRE_VISUALIZACAO: Final = "Pré-visualização de {referencia}, para aprovar:"
 MSG_TEXTO_DA_ARTE: Final = "Texto da arte:"
 MSG_LEGENDA_PARA_APROVAR: Final = "Legenda:"
 #: KAM-246: a imagem segue antes do texto, e o aviso de que nao seguia saiu.
 #: Esta frase vale nos dois canais: no do painel a imagem nao vai na conversa,
 #: e a pagina Social tem-na sempre.
 MSG_ARTE_NO_PAINEL: Final = (
-    "A arte tambem fica no painel, na pagina Social, para descarregar."
+    "A arte também fica no painel, na página Social, para descarregar."
 )
 MSG_COMO_APROVAR: Final = (
-    "Aprove, edite ou rejeite. Para editar a legenda, escreva EDITAR, a referencia, dois pontos e a "
-    "legenda nova. Para outra arte, escreva OUTRA ARTE e a referencia."
+    "Aprove, edite ou rejeite. Para editar a legenda, escreva EDITAR, a referência, dois pontos e a "
+    "legenda nova. Para outra arte, escreva OUTRA ARTE e a referência."
 )
 MSG_ALERTA_DE_CUSTO: Final = (
-    "Atencao: cada arte nova custa. Este item so tem mais uma tentativa de arte."
+    "Atenção: cada arte nova custa. Este item só tem mais uma tentativa de arte."
 )
 MSG_COMO_EDITAR: Final = "Escreva EDITAR {referencia}: e a seguir a legenda nova."
-MSG_REJEITADO: Final = "Rejeitado. Esse conteudo nao sera usado."
+MSG_REJEITADO: Final = "Rejeitado. Esse conteúdo não será usado."
 MSG_APROVADO: Final = (
     "Aprovado. Quando quiser publicar, toque em Enviar e eu mando-lhe a legenda para copiar. "
-    "Eu nao publico nada: publica o senhor."
+    "Eu não publico nada: publica o senhor."
 )
-MSG_JA_APROVADO: Final = "Esse conteudo ja estava aprovado. Toque em Enviar quando quiser publicar."
+MSG_JA_APROVADO: Final = "Esse conteúdo já estava aprovado. Toque em Enviar quando quiser publicar."
 MSG_CONFIRMACAO_EXTRA: Final = (
-    "Este conteudo esta em revisao reforcada: confirme outra vez que o quer aprovar, no botao abaixo."
+    "Este conteúdo está em revisão reforçada: confirme outra vez que o quer aprovar, no botão abaixo."
 )
 MSG_BOTAO_JA_USADO: Final = (
-    "Esse botao ja foi usado. Se mudou o conteudo depois, aprove-o no botao da pre-visualizacao mais recente."
+    "Esse botão já foi usado. Se mudou o conteúdo depois, aprove-o no botão da pré-visualização mais recente."
 )
-MSG_ENTREGA: Final = "Aqui esta o conteudo {referencia} para publicar. A legenda vem a seguir, para copiar:"
-MSG_JA_ENTREGUE: Final = "O conteudo {referencia} ja lhe foi entregue. A legenda vai outra vez, para copiar:"
+MSG_ENTREGA: Final = "Aqui está o conteúdo {referencia} para publicar. A legenda vem a seguir, para copiar:"
+MSG_JA_ENTREGUE: Final = "O conteúdo {referencia} já lhe foi entregue. A legenda vai outra vez, para copiar:"
 MSG_TENTATIVAS_ESGOTADAS: Final = (
-    "Este item ja teve as tentativas de arte do plano. Aprove uma das artes ou rejeite o item."
+    "Este item já teve as tentativas de arte do plano. Aprove uma das artes ou rejeite o item."
 )
 
 #: O tipo de um item, no texto ao dono.
@@ -565,56 +565,56 @@ TITULO_DO_TIPO: Final = {
     "produto": "Produto",
     "dica": "Dica",
     "bastidores": "Bastidores",
-    "promocao": "Promocao",
+    "promocao": "Promoção",
 }
 
 #: Os codigos de recusa das tools -> a frase. Sem digitos.
 FRASE_DA_RECUSA: Final = {
     "nome_fora_da_forma": "O nome da marca deve ter entre duas e sessenta letras.",
     "categoria_fora_da_forma": "Diga o que vende em poucas palavras.",
-    "publico_fora_da_forma": "Diga para quem sao as publicacoes em poucas palavras.",
-    "tom_fora_da_lista": "Escolha um dos tres tons nos botoes.",
-    "cores_fora_da_forma": "Escreva as cores em codigo hexadecimal, como #FFAACC, ou escreva nenhuma.",
-    "cores_a_mais": "Sao no maximo tres cores.",
+    "publico_fora_da_forma": "Diga para quem são as publicações em poucas palavras.",
+    "tom_fora_da_lista": "Escolha um dos três tons nos botões.",
+    "cores_fora_da_forma": "Escreva as cores em código hexadecimal, como #FFAACC, ou escreva nenhuma.",
+    "cores_a_mais": "São no máximo três cores.",
     "slots_vazios": "Diga pelo menos um dia e uma hora.",
     "slot_sem_dia": "Cada hora precisa do dia da semana.",
     "slot_sem_hora": "Falta a hora.",
-    "slots_a_mais": "Sao no maximo sete dias e horas por semana.",
+    "slots_a_mais": "São no máximo sete dias e horas por semana.",
     "factos_vazios": "Escreva um facto por linha, ou nenhum.",
-    "factos_a_mais": "Sao no maximo dez factos.",
+    "factos_a_mais": "São no máximo dez factos.",
     "facto_fora_da_forma": "Cada facto deve ser uma frase curta.",
     "promocao_sem_validade": (
-        "Uma promocao precisa da data em que acaba, por exemplo: desconto ate ao fim do mes, com a data."
+        "Uma promoção precisa da data em que acaba, por exemplo: desconto até ao fim do mês, com a data."
     ),
     "perfil_incompleto": MSG_PERFIL_PRIMEIRO,
-    "item_fechado": "Essa ideia ja nao esta em rascunho.",
-    "sem_arte": "Primeiro a arte: toque em Arte, ou escreva ARTE e a referencia.",
-    "sem_legenda": "Primeiro a legenda: toque no botao da legenda dessa ideia.",
-    "ja_aprovado": "Esse conteudo ja esta aprovado. Para mudar a legenda, escreva EDITAR, a referencia e o texto.",
+    "item_fechado": "Essa ideia já não está em rascunho.",
+    "sem_arte": "Primeiro a arte: toque em Arte, ou escreva ARTE e a referência.",
+    "sem_legenda": "Primeiro a legenda: toque no botão da legenda dessa ideia.",
+    "ja_aprovado": "Esse conteúdo já está aprovado. Para mudar a legenda, escreva EDITAR, a referência e o texto.",
     "aprovacao_invalidada": (
-        "Esse botao e de uma versao anterior: o conteudo mudou depois dele. Use o botao da pre-visualizacao mais recente."
+        "Esse botão é de uma versão anterior: o conteúdo mudou depois dele. Use o botão da pré-visualização mais recente."
     ),
-    "por_aprovar": "Esse conteudo ainda nao foi aprovado. Aprove-o primeiro no botao da pre-visualizacao.",
-    "texto_nao_cabe": "O texto da arte nao cabe no modelo. Encurte o nome ou o facto e tente outra vez.",
+    "por_aprovar": "Esse conteúdo ainda não foi aprovado. Aprove-o primeiro no botão da pré-visualização.",
+    "texto_nao_cabe": "O texto da arte não cabe no modelo. Encurte o nome ou o facto e tente outra vez.",
     "arte_desactualizada": (
-        "Os factos da loja mudaram depois desta arte, e ela tem um valor que ja nao vale. Escreva OUTRA ARTE e a referencia."
+        "Os factos da loja mudaram depois desta arte, e ela tem um valor que já não vale. Escreva OUTRA ARTE e a referência."
     ),
-    "arte_por_ligar": "As artes ainda nao estao disponiveis por aqui.",
-    "fontes_em_falta": "As artes ainda nao estao disponiveis por aqui.",
-    "accao_por_confirmar": "Esse botao ainda nao foi confirmado.",
+    "arte_por_ligar": "As artes ainda não estão disponíveis por aqui.",
+    "fontes_em_falta": "As artes ainda não estão disponíveis por aqui.",
+    "accao_por_confirmar": "Esse botão ainda não foi confirmado.",
     "botoes_esgotados": MSG_NAO_CONSEGUI,
     "faltam_factos": (
-        "Para por precos, descontos, datas ou contactos na legenda, escreva primeiro FACTOS: seguido "
-        "dos factos da loja, um por linha, e em cada promocao a data em que acaba. Nao invento valores."
+        "Para pôr preços, descontos, datas ou contactos na legenda, escreva primeiro FACTOS: seguido "
+        "dos factos da loja, um por linha, e em cada promoção a data em que acaba. Não invento valores."
     ),
-    "promocao_vencida": "Essa promocao ja acabou. Escreva a data em que a promocao nova acaba.",
+    "promocao_vencida": "Essa promoção já acabou. Escreva a data em que a promoção nova acaba.",
     "alegacao": (
-        "Nao posso escrever essa legenda: tinha uma promessa que a loja nao pode garantir (cura, "
-        "garantia total, o melhor de todos, comparacoes ou selos que nao me deu)."
+        "Não posso escrever essa legenda: tinha uma promessa que a loja não pode garantir (cura, "
+        "garantia total, o melhor de todos, comparações ou selos que não me deu)."
     ),
-    "pt_br": "Nao consegui uma legenda em portugues de Angola desta vez. Peca outra vez.",
-    "fora_da_forma": "Nao consegui uma legenda com o tamanho certo. Peca outra vez.",
-    "categoria_bloqueada": "Nao posso preparar essa legenda para esta loja. Se achar que e engano, fale com a nossa equipa.",
+    "pt_br": "Não consegui uma legenda em português de Angola desta vez. Peça outra vez.",
+    "fora_da_forma": "Não consegui uma legenda com o tamanho certo. Peça outra vez.",
+    "categoria_bloqueada": "Não posso preparar essa legenda para esta loja. Se achar que é engano, fale com a nossa equipa.",
     "screening_indisponivel": MSG_NAO_CONSEGUI,
     "politica_indisponivel": MSG_NAO_CONSEGUI,
     "gerador_indisponivel": MSG_NAO_CONSEGUI,

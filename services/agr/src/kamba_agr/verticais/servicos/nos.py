@@ -144,13 +144,13 @@ SEQ_DO_ENVIO: Final = 0
 #: que tem numero cita-se por bloco `datetime`, e o que nao se pode citar nao se
 #: diz. E a regra do ADR-007 a decidir a redaccao, e nao o contrario.
 FRASE_DO_AVISO: Final = {
-    NOT_FOUND: "Nao encontrei esse servico nem essa marcacao.",
+    NOT_FOUND: "Não encontrei esse serviço nem essa marcação.",
     LIMIT_EXCEEDED: (
-        "A loja chegou ao limite de marcacoes deste periodo. Um colega pode ajudar."
+        "A loja chegou ao limite de marcações deste período. Um colega pode ajudar."
     ),
-    VALIDATION_ERROR: "Nao consegui tratar esse pedido como estava escrito.",
+    VALIDATION_ERROR: "Não consegui tratar esse pedido como estava escrito.",
     UPSTREAM_TIMEOUT: "A agenda da loja demorou a responder.",
-    UPSTREAM_DOWN: "A agenda da loja nao responde neste momento.",
+    UPSTREAM_DOWN: "A agenda da loja não responde neste momento.",
     SLOT_TAKEN: (
         "Essa hora foi ocupada entre eu mostrar-lha e o seu toque. Posso mostrar "
         "outras."
@@ -159,15 +159,15 @@ FRASE_DO_AVISO: Final = {
         "A reserva dessa hora expirou enquanto esperava. Posso voltar a procurar."
     ),
     STALE_CONFIRMATION: (
-        "Essa confirmacao ja nao esta valida. Vou mostrar-lhe as horas outra vez."
+        "Essa confirmação já não está válida. Vou mostrar-lhe as horas outra vez."
     ),
-    REFERENCIA_EM_FALTA: "Diga-me qual e a marcacao e eu trato dela.",
+    REFERENCIA_EM_FALTA: "Diga-me qual é a marcação e eu trato dela.",
     SEM_DISPONIBILIDADE: (
-        "Nao tenho vaga nessa altura. Veja se alguma destas lhe serve."
+        "Não tenho vaga nessa altura. Veja se alguma destas lhe serve."
     ),
     HORA_AMBIGUA: "",  # a frase da pergunta vem do `FRASE_DA_PERGUNTA`
     SEM_VAGA_NENHUMA: (
-        "Nao tenho vaga nenhuma nesse dia. Diga-me outro dia e eu procuro."
+        "Não tenho vaga nenhuma nesse dia. Diga-me outro dia e eu procuro."
     ),
 }
 
@@ -181,10 +181,10 @@ FRASE_DO_AVISO: Final = {
 #: levanta no *renderer* (§9.1). A pergunta sem numeros e a que o canal aceita,
 #: e e tao desambiguadora como a outra.
 FRASE_DA_PERGUNTA: Final = {
-    "PEDIR_SERVICO": "Que servico quer marcar?",
+    "PEDIR_SERVICO": "Que serviço quer marcar?",
     "PEDIR_DATA": "Para que dia?",
-    "PEDIR_HORA": "A que horas lhe da jeito?",
-    "DESAMBIGUAR_HORA": "Essa hora e de manha ou de tarde?",
+    "PEDIR_HORA": "A que horas lhe dá jeito?",
+    "DESAMBIGUAR_HORA": "Essa hora é de manhã ou de tarde?",
 }
 
 #: Os botoes do turno de confirmacao. **Tres e nao mais**, e o numero nao e
@@ -1361,9 +1361,9 @@ def _mostrar_de(oferta: Mapping[str, str], facts: Sequence[Any]) -> list[str]:
 #: expiracao e do varrimento (`servicos.expirar_holds`, KAM-048).
 _FRASE_DO_DESFECHO: Final = {
     "confirmada": (
-        "A sua marcacao ficou registada. Vai receber um aviso antes da hora."
+        "A sua marcação ficou registada. Vai receber um aviso antes da hora."
     ),
-    "cancelada": "A sua marcacao foi cancelada.",
+    "cancelada": "A sua marcação foi cancelada.",
 }
 
 #: O que a Rececionista diz quando a intencao sai das nove, ou quando a guarda
@@ -1380,13 +1380,13 @@ _FRASE_DO_DESFECHO: Final = {
 #:
 #: **Sem digitos**, pela regra do bloco `text` (§9.1).
 MSG_FORA_DE_AMBITO: Final = (
-    "So posso tratar de marcacoes e dar informacoes desta loja. Prefere falar "
+    "Só posso tratar de marcações e dar informações desta loja. Prefere falar "
     "com um colega?"
 )
 
 #: O que se diz quando a nota de voz nao se entendeu (§10, `ask_repeat`).
 MSG_REPETIR: Final = (
-    "Nao consegui ouvir bem essa mensagem. Pode escrever o que precisa?"
+    "Não consegui ouvir bem essa mensagem. Pode escrever o que precisa?"
 )
 
 #: Os avisos que, por si, abrem a oferta de um colega. **Nao sao todos**: um
@@ -1402,7 +1402,7 @@ AVISOS_QUE_OFERECEM_HUMANO: Final = (
 
 #: O que se diz quando nao ha nada para dizer.
 MSG_NAO_ENTENDI: Final = (
-    "Nao percebi o que precisa. Posso tratar de marcacoes e dar informacoes da loja."
+    "Não percebi o que precisa. Posso tratar de marcações e dar informações da loja."
 )
 
 

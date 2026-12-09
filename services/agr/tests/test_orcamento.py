@@ -287,10 +287,10 @@ class TestProposta(unittest.TestCase):
     def test_o_rotulo_a_referencia_o_valor_e_a_validade(self) -> None:
         texto = _texto("Entrega combinada consigo")
         self.assertEqual(texto.splitlines()[0], "Orçamento — não é factura")
-        self.assertRegex(texto, r"Referencia: ORC-[A-HJ-NP-R]{8}\n")
+        self.assertRegex(texto, r"Referência: ORC-[A-HJ-NP-R]{8}\n")
         self.assertIn("Valor final (SKU-300): 120 000 Kz", texto)
-        self.assertIn("Valido ate 24/11/2026", texto)
-        self.assertIn("Condicoes: Entrega combinada consigo", texto)
+        self.assertIn("Válido até 24/11/2026", texto)
+        self.assertIn("Condições: Entrega combinada consigo", texto)
 
     def test_sem_campos_fiscais_nem_pdf(self) -> None:
         texto = _texto().lower()

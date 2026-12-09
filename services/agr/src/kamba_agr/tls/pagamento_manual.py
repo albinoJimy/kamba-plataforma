@@ -37,8 +37,8 @@ nova do cliente, e os `pendentes` so contam as accoes cuja cobranca esta em
 
 ## Os textos sao os `AVISOS` do `manual.ts`
 
-Copiados de `packages/core-ts/src/pagamentos/manual.ts` (`AVISOS`, M-9), sem
-acentos como la. **O do cliente sai sem o numero do pedido**: o
+Copiados de `packages/core-ts/src/pagamentos/manual.ts` (`AVISOS`, M-9), com
+acentos como la (KAM-323). **O do cliente sai sem o numero do pedido**: o
 `numero_publico` tem algarismos, e o *renderer* do §9.1 recusa algarismos num
 bloco `text` (o vendedor diz a frase pelo `compose`). Ao dono vai com o numero,
 pela resposta do KAM-224, que nao passa pelo validador.
@@ -82,21 +82,21 @@ PROVIDER_MANUAL: Final = "manual"
 
 #: Os `AVISOS` do `manual.ts` (M-9), copiados a letra.
 AO_CLIENTE: Final = (
-    "O pagamento do pedido {numero_publico} e confirmado pela loja, nao pela "
-    "KAMBA. Um comprovativo enviado por mensagem nao confirma pagamento."
+    "O pagamento do pedido {numero_publico} é confirmado pela loja, não pela "
+    "KAMBÁ. Um comprovativo enviado por mensagem não confirma pagamento."
 )
 AO_DONO: Final = (
     "O cliente declara ter pago o pedido {numero_publico}. Confirme na SUA "
-    "app do banco antes de responder: uma imagem de comprovativo nao e prova."
+    "app do banco antes de responder: uma imagem de comprovativo não é prova."
 )
 DESAFIO: Final = "Escreva o valor que viu na sua app do banco, em kwanzas."
 SEGUNDA: Final = (
-    "O pedido {numero_publico} precisa de uma segunda aprovacao de outro "
+    "O pedido {numero_publico} precisa de uma segunda aprovação de outro "
     "confirmador da loja."
 )
 RETIDO: Final = (
-    "O pedido {numero_publico} ficou retido para verificacao da KAMBA. "
-    "Nenhuma accao e necessaria da sua parte."
+    "O pedido {numero_publico} ficou retido para verificação da KAMBÁ. "
+    "Nenhuma acção é necessária da sua parte."
 )
 
 #: O `AO_CLIENTE` sem o numero (ver o cabecalho) e **com a ordem trocada**: a
@@ -104,8 +104,8 @@ RETIDO: Final = (
 #: no `PROMESSA_PAGO` da guarda de saida (`pagamento` a menos de 20 caracteres
 #: de `confirmado`) e o turno saia pelo `safe_reply`. O sentido e o mesmo.
 AO_CLIENTE_SEM_NUMERO: Final = (
-    "Quem confirma o pagamento do seu pedido e a loja, nao a KAMBA. "
-    "Um comprovativo enviado por mensagem nao confirma pagamento."
+    "Quem confirma o pagamento do seu pedido é a loja, não a KAMBÁ. "
+    "Um comprovativo enviado por mensagem não confirma pagamento."
 )
 
 #: A forma de um `numero_publico` (`CLASSE_DO_NUMERO` da revisao `0030`).

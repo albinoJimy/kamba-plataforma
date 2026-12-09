@@ -38,7 +38,7 @@
  */
 
 import { serve } from "@hono/node-server";
-import { healthz } from "@kamba/core-ts";
+import { healthz, sairQuandoCair } from "@kamba/core-ts";
 import { METRICAS, Publicador } from "@kamba/core-ts/eventos";
 import { FilasBullmq } from "@kamba/core-ts/eventos/filas_bullmq";
 import { instalar } from "@kamba/core-ts/logger";
@@ -95,6 +95,9 @@ export function criarApp(): Hono {
 
 async function principal(): Promise<void> {
   const bd = new Client({ connectionString: exigir(VARIAVEL_DA_BASE) });
+  // Vive o processo inteiro e nao religa: se cair, sai-se com o desfecho
+  // proprio (KAM-322). O *lock* e de sessao, e morreu com ela.
+  sairQuandoCair(bd, "ligacao_da_base_caiu", log);
   await bd.connect();
   const filas = new FilasBullmq({ url: exigir(VARIAVEL_DA_FILA) });
   const publicador = new Publicador({ bd, filas, metricas: METRICAS, log });

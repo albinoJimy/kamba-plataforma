@@ -1052,7 +1052,7 @@ class TestAsCondicoesDoDono(TestARespostaDoDono):
         self.assertTrue(nos_do_dono.e_resposta_de_orcamento("120 mil Condições: entrega combinada consigo"))
 
     def test_a_mensagem_de_como_responder_ensina_a_marca(self) -> None:
-        self.assertIn("Condicoes:", nos_do_dono.MSG_COMO_RESPONDER)
+        self.assertIn("Condições:", nos_do_dono.MSG_COMO_RESPONDER)
         partes = nos_do_dono._partes_da_resposta(nos_do_dono.MSG_COMO_RESPONDER)
         # O exemplo da propria mensagem le-se como condicoes, e uma so marca.
         self.assertIsNone(partes.erro)

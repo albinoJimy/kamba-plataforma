@@ -528,18 +528,18 @@ function _rejeita(
  */
 export const AVISOS = {
   aoCliente:
-    "O pagamento do pedido {numero_publico} e confirmado pela loja, nao pela " +
-    "KAMBA. Um comprovativo enviado por mensagem nao confirma pagamento.",
+    "O pagamento do pedido {numero_publico} é confirmado pela loja, não pela " +
+    "KAMBÁ. Um comprovativo enviado por mensagem não confirma pagamento.",
   aoDono:
     "O cliente declara ter pago o pedido {numero_publico}. Confirme na SUA " +
-    "app do banco antes de responder: uma imagem de comprovativo nao e prova.",
+    "app do banco antes de responder: uma imagem de comprovativo não é prova.",
   desafio: "Escreva o valor que viu na sua app do banco, em kwanzas.",
   segunda:
-    "O pedido {numero_publico} precisa de uma segunda aprovacao de outro " +
+    "O pedido {numero_publico} precisa de uma segunda aprovação de outro " +
     "confirmador da loja.",
   retido:
-    "O pedido {numero_publico} ficou retido para verificacao da KAMBA. " +
-    "Nenhuma accao e necessaria da sua parte.",
+    "O pedido {numero_publico} ficou retido para verificação da KAMBÁ. " +
+    "Nenhuma acção é necessária da sua parte.",
 } as const;
 
 /**

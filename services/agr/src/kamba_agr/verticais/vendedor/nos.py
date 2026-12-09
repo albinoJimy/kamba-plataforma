@@ -158,21 +158,21 @@ TOOLS_DO_VENDEDOR: Final = (
 # mede sobre todos os textos deste modulo.
 
 MSG_NAO_ENTENDI: Final = (
-    "Nao encontrei nada no catalogo da loja para o que pediu. Pode dizer de "
+    "Não encontrei nada no catálogo da loja para o que pediu. Pode dizer de "
     "outra maneira, ou falar com um colega da loja."
 )
 MSG_REPETIR: Final = (
-    "Nao consegui ouvir a nota de voz. Pode escrever a sua mensagem?"
+    "Não consegui ouvir a nota de voz. Pode escrever a sua mensagem?"
 )
 MSG_FORA_DE_AMBITO: Final = (
-    "So posso ajudar com os produtos, os precos e os pedidos desta loja. "
+    "Só posso ajudar com os produtos, os preços e os pedidos desta loja. "
     "Prefere falar com um colega?"
 )
 MSG_HUMANO_A_CAMINHO: Final = (
     "Vou passar a conversa a um colega da loja. Ele responde-lhe aqui."
 )
 MSG_DEGRADADO: Final = (
-    "Nao consigo passar a conversa a um colega agora. A loja responde-lhe aqui "
+    "Não consigo passar a conversa a um colega agora. A loja responde-lhe aqui "
     "assim que puder."
 )
 #: As alternativas do `handoff_close` ao fim das 24 h (`01` §11.4 regra 4, e o
@@ -192,25 +192,25 @@ MSG_DEGRADADO: Final = (
 #: superficie do *renderer* do **KAM-032**, com o **KAM-123** como o outro
 #: consumidor que vai bater nisto (a referencia de pagamento do §14).
 MSG_ALTERNATIVAS: Final = (
-    "Ainda nao houve resposta de um colega. Pode ligar para a loja, escrever "
-    "um e-mail, ou passar por la; ou escrever-me outra vez por aqui."
+    "Ainda não houve resposta de um colega. Pode ligar para a loja, escrever "
+    "um e-mail, ou passar por lá; ou escrever-me outra vez por aqui."
 )
 
 #: A identificacao quando a persona nao traz `apresentacao` (ver a
 #: `_apresentacao`). Identifica na mesma, que e o que o §8.4 pede.
 MSG_APRESENTACAO_SEM_NOME: Final = (
-    "Sou o assistente automatico desta loja. Posso ajudar com produtos, precos "
+    "Sou o assistente automático desta loja. Posso ajudar com produtos, preços "
     "e pedidos."
 )
 MSG_CARTAO: Final = (
-    "Por seguranca, nao envie dados de cartao ou de conta por aqui. A loja "
+    "Por segurança, não envie dados de cartão ou de conta por aqui. A loja "
     "nunca os pede nesta conversa."
 )
 #: KAM-033. O texto do `abuse` (§8.4, quinta linha): neutro, sem repetir o que
 #: o cliente escreveu, e com a saida para uma pessoa.
 MSG_ABUSO: Final = (
     "Vamos manter a conversa com respeito. Posso ajudar com os produtos, os "
-    "precos e os pedidos desta loja, ou passar a um colega."
+    "preços e os pedidos desta loja, ou passar a um colega."
 )
 #: KAM-033, criterio 5: a conversa pausada por abuso repetido.
 MSG_PAUSADA: Final = (
@@ -220,7 +220,7 @@ MSG_PAUSADA: Final = (
 #: porque**: explicar que se bloqueou um telefone ou uma promessa era ensinar a
 #: contornar a regra, e a resposta segura e a mesma para as tres violacoes.
 MSG_SAIDA_BLOQUEADA: Final = (
-    "Nao consigo responder a isso por aqui. Prefere falar com um colega da loja?"
+    "Não consigo responder a isso por aqui. Prefere falar com um colega da loja?"
 )
 #: KAM-033: o texto do *cool-down*. Leva o botao de humano ao lado
 #: (`botoes_seguros_da_guarda`), porque a revisao adversarial mediu que sem ele
@@ -231,7 +231,7 @@ MSG_COOLDOWN: Final = (
 #: KAM-220. A oferta do orcamento de um `sob_consulta`, com o botao
 #: `confirm:{oferta}` ao lado. **Nao promete preco nem prazo**: diz quem o da.
 MSG_ORCAMENTO_OFERTA: Final = (
-    "O preco deste artigo e dado pelo dono da loja. Quer que lhe peca o orcamento?"
+    "O preço deste artigo é dado pelo dono da loja. Quer que lhe peça o orçamento?"
 )
 MSG_PEDIDO_REGISTADO: Final = (
     "O seu pedido ficou registado. A loja confirma o pagamento e avisa-o aqui."
@@ -244,21 +244,21 @@ _DIGITO: Final = re.compile(r"\d")
 #: fechado**, e ha ensaio que o prova: um aviso sem frase era um aviso que o
 #: cliente nunca via, e o §6.5 manda explicar.
 FRASE_DO_AVISO: Final = {
-    NOT_FOUND: "Nao encontrei esse artigo no catalogo da loja.",
-    OUT_OF_STOCK: "Nao ha unidades suficientes desse artigo neste momento.",
+    NOT_FOUND: "Não encontrei esse artigo no catálogo da loja.",
+    OUT_OF_STOCK: "Não há unidades suficientes desse artigo neste momento.",
     # KAM-290. Estas duas sao as frases **sem** o carrinho: o turno nao o mostra,
     # e a frase nao o promete. Com ele, sai a do `FRASE_COM_O_CARRINHO`.
-    PRICE_CHANGED: "O preco mudou desde que lhe mostrei este artigo.",
+    PRICE_CHANGED: "O preço mudou desde que lhe mostrei este artigo.",
     LIMIT_EXCEEDED: "Este pedido passa o limite da loja. Um colega pode ajudar.",
-    VALIDATION_ERROR: "Nao consegui tratar esse pedido como estava escrito.",
+    VALIDATION_ERROR: "Não consegui tratar esse pedido como estava escrito.",
     UPSTREAM_TIMEOUT: "O sistema da loja demorou a responder.",
-    UPSTREAM_DOWN: "O sistema da loja nao responde neste momento.",
+    UPSTREAM_DOWN: "O sistema da loja não responde neste momento.",
     STALE_CONFIRMATION: (
-        "Essa confirmacao ja nao esta valida. Se ainda quiser comprar, diga-me o "
+        "Essa confirmação já não está válida. Se ainda quiser comprar, diga-me o "
         "que procura."
     ),
     REFERENCIA_EM_FALTA: (
-        "Diga-me a referencia do pedido e eu consulto-o."
+        "Diga-me a referência do pedido e eu consulto-o."
     ),
     # As tres perguntas da normalizacao (KAM-062). Sao a **unica** mensagem do
     # turno (`unknown_reply`), e por isso perguntas e nao avisos.
@@ -267,36 +267,36 @@ FRASE_DO_AVISO: Final = {
         "que procura?"
     ),
     MOEDA_ESTRANGEIRA: (
-        "So consigo procurar precos em kwanzas. Pode dizer o valor em Kz?"
+        "Só consigo procurar preços em kwanzas. Pode dizer o valor em Kz?"
     ),
     # Nao culpa o cliente: com o lexico vazio, a palavra «desconhecida» e muitas
     # vezes so um produto que a loja nao vende. Por isso guarda a saida do
     # `MSG_NAO_ENTENDI` — o colega da loja.
     TERMO_DESCONHECIDO: (
-        "Nao encontrei no catalogo da loja algumas das palavras que escreveu. "
+        "Não encontrei no catálogo da loja algumas das palavras que escreveu. "
         "Pode dizer de outra maneira, ou falar com um colega da loja?"
     ),
     # KAM-220. **Nenhuma diz um valor nem faz uma conta**: o preco de um
     # `sob_consulta` e o que o dono digitar, e chega numa proposta a parte.
     ORCAMENTO_PEDIDO: (
-        "O preco deste artigo e dado pelo dono da loja. Ja lhe pedi o orcamento, "
+        "O preço deste artigo é dado pelo dono da loja. Já lhe pedi o orçamento, "
         "e a proposta chega-lhe aqui."
     ),
     ORCAMENTO_INDISPONIVEL: (
-        "Nao consegui pedir o orcamento por aqui. Prefere falar com um colega da loja?"
+        "Não consegui pedir o orçamento por aqui. Prefere falar com um colega da loja?"
     ),
     ORCAMENTO_EM_CURSO: (
-        "O dono ainda esta a preparar o seu orcamento. Quando estiver pronto, "
+        "O dono ainda está a preparar o seu orçamento. Quando estiver pronto, "
         "recebe a proposta aqui."
     ),
     ORCAMENTO_FECHADO: (
-        "Esse orcamento ja nao esta valido. Se quiser, peco outro ao dono da loja."
+        "Esse orçamento já não está válido. Se quiser, peço outro ao dono da loja."
     ),
     # KAM-318. O `AVISOS.aoCliente` do `manual.ts`, **sem o numero do pedido**:
     # tem algarismos, e um bloco `text` nao os leva (ver o `_blocos_dos_dados`).
     PAGAMENTO_DECLARADO: AO_CLIENTE_SEM_NUMERO,
     PAGAMENTO_QUAL_PEDIDO: (
-        "Tem mais de um pedido a espera de pagamento. Diga-me a referencia do "
+        "Tem mais de um pedido à espera de pagamento. Diga-me a referência do "
         "pedido que pagou."
     ),
 }
@@ -308,12 +308,12 @@ FRASE_DO_AVISO: Final = {
 #: defeito que este ticket fecha.
 FRASE_COM_O_CARRINHO: Final = {
     PRICE_CHANGED: (
-        "O preco mudou desde que lhe mostrei. Este e o valor novo, e pode "
-        "confirma-lo no botao."
+        "O preço mudou desde que lhe mostrei. Este é o valor novo, e pode "
+        "confirmá-lo no botão."
     ),
     STALE_CONFIRMATION: (
-        "Essa confirmacao ja nao esta valida. Este e o carrinho que esta a espera "
-        "da sua confirmacao."
+        "Essa confirmação já não está válida. Este é o carrinho que está à espera "
+        "da sua confirmação."
     ),
 }
 
@@ -321,15 +321,15 @@ FRASE_COM_O_CARRINHO: Final = {
 #: que nao esteja aqui nao se diz: a palavra da base nao e uma frase. A `criada`
 #: so se ve no turno que cria a encomenda, e ai o `MSG_PEDIDO_REGISTADO` ja o diz.
 FRASE_DO_ESTADO: Final = {
-    "aguarda_pagamento": "O seu pedido esta a espera do pagamento.",
-    "pendente_confirmacao": "O seu pedido esta a espera de que a loja confirme o pagamento.",
-    "paga": "O pagamento do seu pedido esta feito.",
+    "aguarda_pagamento": "O seu pedido está à espera do pagamento.",
+    "pendente_confirmacao": "O seu pedido está à espera de que a loja confirme o pagamento.",
+    "paga": "O pagamento do seu pedido está feito.",
     "expirada": "O prazo de pagamento do seu pedido terminou.",
-    "em_entrega": "O seu pedido esta a caminho.",
-    "entrega_falhada": "A entrega do seu pedido nao foi possivel.",
+    "em_entrega": "O seu pedido está a caminho.",
+    "entrega_falhada": "A entrega do seu pedido não foi possível.",
     "entregue": "O seu pedido foi entregue.",
-    "em_disputa": "O seu pedido esta em analise.",
-    "reembolso_pendente": "O reembolso do seu pedido esta em curso.",
+    "em_disputa": "O seu pedido está em análise.",
+    "reembolso_pendente": "O reembolso do seu pedido está em curso.",
     "reembolsada": "O seu pedido foi reembolsado.",
     "cancelada": "O seu pedido foi cancelado.",
 }

@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.75 |
+| Versão | 1.76 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -5741,25 +5741,25 @@ uma que não se pode reabrir sai de forma ordenada, com registo próprio.
 
 ### Critérios de Aceitação
 
-- [ ] **Os `Client` de arranque usados para sempre** (`entrada.ts` ×3, `publicador.ts`, `operacao` do `consumidor.ts`)
+- [x] **Os `Client` de arranque usados para sempre** (`entrada.ts` ×3, `publicador.ts`, `operacao` do `consumidor.ts`)
   têm ouvinte de `error`. Cada um regista um desfecho próprio, sem a mensagem (`docs/logs.md`), e faz uma de duas
   coisas, por ligação: religa, ou sai de forma ordenada, com código diferente de 0. O *lock* do publicador não
   precisa de ser largado: é de sessão, e a sessão já morreu. **Proposta:** sair de forma ordenada, que é o mínimo que não perde registo; religar fica para quando
   a medição o pedir.
-- [ ] **Os `Client` da fábrica `ligar`** recebem ouvinte de `error` no `trabalhador_bullmq.ts`, e não em cada serviço.
+- [x] **Os `Client` da fábrica `ligar`** recebem ouvinte de `error` no `trabalhador_bullmq.ts`, e não em cada serviço.
   O ouvinte larga só o seu próprio `Client` (o mesmo que o emitiu, e não o da promessa `minha` do momento, que já pode
   ser outro), e a entrega seguinte abre outra. Sem reinício do processo. Cobre os sete da fábrica, os três do
   `onboarding-web` incluídos.
-- [ ] **Os `Pool` sem ouvinte ou com ouvinte só no conjunto** (`com/server.ts:234`, `pay/server.ts:75-76`,
+- [x] **Os `Pool` sem ouvinte ou com ouvinte só no conjunto** (`com/server.ts:234`, `pay/server.ts:75-76`,
   `worker-canal/src/consumidor.ts:399` e `:404`, `onboarding-web/src/lote.ts:68-69` e `:86`,
   `onboarding-web/src/provisionamento.ts:45-46`) ficam com os dois ouvintes, como o `onboarding-web/src/server.ts:604`:
   `on("error")` no conjunto e `on("connect")` que põe `on("error")` em cada cliente, com registo próprio.
-- [ ] **Um ensaio por forma, que mata a mutação de tirar o ouvinte.** Para cada uma das três formas, um ensaio derruba
+- [x] **Um ensaio por forma, que mata a mutação de tirar o ouvinte.** Para cada uma das três formas, um ensaio derruba
   a ligação e exige que o processo não saia pela `excepcao_nao_tratada`. Na base de ensaio, com
   `pg_terminate_backend` à ligação do serviço; ou, onde a base não estiver ao alcance, com um `Client` cujo `emit`
   de `error` lança quando não tem ouvinte. Tirado o `.on('error')` de cada sítio, um de cada vez, o ensaio respectivo
   fica vermelho. Regista-se o comando e a saída de cada mutante.
-- [ ] **Um ensaio de inventário** falha quando aparece em `services/*/src` ou em `packages/core-ts/src` um
+- [x] **Um ensaio de inventário** falha quando aparece em `services/*/src` ou em `packages/core-ts/src` um
   `new Client(`, `new pg.Client(`, `new Pool(` ou `new pg.Pool(` sem o seu ouvinte, fora de uma lista fechada de
   excepções com razão: os `CronJob` e os comandos de uma volta, as ligações fechadas no `finally`, e os `Client`
   devolvidos por uma fábrica `ligar` do `criarTrabalhadores`, cujo ouvinte está no `core-ts`. Um `Pool` só conta
@@ -5768,7 +5768,7 @@ uma que não se pode reabrir sai de forma ordenada, com registo próprio.
   (`rollout restart` do `postgres`). Nenhum Pod de serviço sai pela `excepcao_nao_tratada`; os que saírem de forma
   ordenada registam o desfecho próprio. Registam-se a hora UTC, o `restartCount` antes e depois, e o desfecho de cada
   serviço.
-- [ ] **Nada muda nos ficheiros de `prod`.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. A correcção chega a `prod` pelas imagens.
+- [x] **Nada muda nos ficheiros de `prod`.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio. A correcção chega a `prod` pelas imagens.
 
 ### Detalhes Técnicos
 
@@ -5794,8 +5794,26 @@ uma que não se pode reabrir sai de forma ordenada, com registo próprio.
 ### Definition of Done
 
 - [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado.
+
+### Verificação dos Critérios de Aceitação
+
+Medido a 2026-12-09, sobre a `4029fa0b`, com o ramo deste ticket. A *toolchain* correu no contentor `node:24.21.0-trixie-slim`.
+
+| Critério | Estado | Evidência |
+|---|---|---|
+| 1. Os `Client` de arranque | **satisfeito** | Os cinco chamam o `sairQuandoCair` (`packages/core-ts/src/ligacoes_pg.ts`) antes do `connect`. Cada um tem o seu código: `ligacao_da_base_caiu`, `ligacao_do_resolvedor_caiu`, `ligacao_da_identidade_caiu` e `ligacao_da_operacao_caiu`. O ouvinte regista-o pelo `log.excepcao`, que escreve `error_code` = `<código>:<Classe>`, sem a mensagem (`docs/logs.md`), e sai com `SAIDA_DA_LIGACAO_QUE_CAIU` = 1. Foi tomada a proposta do critério: sair de forma ordenada, sem religar |
+| 2. Os `Client` da fábrica `ligar` | **satisfeito** | O ouvinte está no `ligacaoPorFila` do `trabalhador_bullmq.ts`, e o `criarTrabalhadores` usa-o. Larga só o seu próprio `Client` (a promessa `esta` e não a `minha` do momento), fecha-o, e a entrega seguinte abre outro. A revisão adversarial achou que uma `ligar()` rejeitada também ficava guardada para sempre. Passou a largar-se, com o seu ensaio e o seu mutante (M6) |
+| 3. Os `Pool` | **satisfeito** | Os nove `Pool` de longa duração chamam o `vigiarConjunto`, que põe `on("error")` no conjunto e, pelo `on("connect")`, em cada cliente: `com/server.ts` (dois), `pay/server.ts` (dois), `worker-canal/src/consumidor.ts` (dois), `onboarding-web/src/lote.ts` (três, um deles opcional), `onboarding-web/src/provisionamento.ts` (dois) e `onboarding-web/src/server.ts` (o `poolDe`) |
+| 4. Um ensaio por forma, que mata a mutação | **satisfeito** | `packages/core-ts/tests/ligacoes_pg.test.ts`, com o `pg` real como veículo: os dois primeiros casos provam que um `pg.Client` e um `pg.Pool` sem ouvinte **lançam** no `emit("error")`. `sh mutantes.sh`, que muta, corre `node --test tests/ligacoes_pg.test.ts` e repõe: sem mutante, `rc=0`, `pass 16`, `fail 0`. Os nove mutantes do código ficam vermelhos, todos com `rc=1`: M1, `sairQuandoCair` sem `on("error")` (`fail 1`); M2 e M3, `vigiarConjunto` sem o ouvinte do conjunto e sem o do cliente (`fail 1` cada); M4, `ligacaoPorFila` sem `on('error')` (`fail 2`); M5, o ouvinte larga a guardada de outra (`fail 1`); M6, a `ligar()` rejeitada fica guardada (`fail 1`); M7, o ouvinte fecha a guardada e não a sua (`fail 2`); M8, o ouvinte não fecha (`fail 1`); M9, o `criarTrabalhadores` contorna o `ligacaoPorFila` (`fail 2`). E **um mutante por sítio**, que apaga a linha da chamada ao ouvinte: os 17 sítios ficam vermelhos no inventário, com `rc=1`, `pass 5`, `fail 1` cada. Isto prende cada sítio ao seu ouvinte pelo inventário, e não por um subprocesso contra a base de ensaio: o critério admite o `Client` que lança, e os `Client` de arranque nascem dentro do `principal()` |
+| 5. O ensaio de inventário | **satisfeito** | É um ensaio do `core-ts` e não um *gate*. Lê o `src` de cada serviço e o do `core-ts`: **30 ligações** (17 `Client` e 13 `Pool`). Um `Pool` só passa com `vigiarConjunto` e um `Client` com `sairQuandoCair`, ou então está numa lista fechada de 12 excepções com razão (`ligar`, `uma_volta`, `finally`). Uma excepção `ligar` tem de estar dentro de um `ligar: async () => {`, e uma excepção que deixe de bater falha. Três casos sintéticos provam o que ele apanha |
+| 6. No nó de `staging`, depois da fusão | **NÃO VERIFICADO** | Espera pela fusão e por um `aplicar` da `main` com este ticket. **Credor:** a sessão que aplicar a `main` seguinte em `staging` faz o `rollout restart` do `postgres` e regista a hora UTC, o `restartCount` antes e depois, e o desfecho de cada serviço |
+| 7. Nada muda em `prod` | **satisfeito** | O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio |
+
+As suites tocadas, no mesmo contentor, cada uma com `tsc -p tsconfig.json` sem erros: `worker-canal` com 80 ensaios, `com` com 754, `pay` com 130 e `onboarding-web` com 324, todas com `fail 0` e `cancelled 0`.
+
+A revisão adversarial deu dois achados confirmados, ambos corrigidos: a `ligar()` rejeitada guardada para sempre (M6), e nenhum ensaio prender o `criarTrabalhadores` ao `ligacaoPorFila` (M9, por leitura estática, porque o `criarTrabalhadores` quer um Redis). Deu ainda um plausível: o «larga só a sua» não via que a ligação substituta ficava aberta. Passou a ver, e mata o M7. Ficou um confirmado menor, **por decisão**: o COM e o `onboarding-web` registavam a queda do `Pool` com `log.warn` e o `error_code` igual ao SQLSTATE. Agora registam-na pelo `log.excepcao`, ao nível `error`, com o código da ligação e a classe, sem SQLSTATE. Nenhum alerta nem painel lê os códigos antigos. Morreram: o alcance do inventário, o erro antes do ouvinte, a saída ordenada (o `stdout` é síncrono num *pipe*), a ausência de dados pessoais no diff e a concordância das três superfícies do piso do `lint_bloco`.
 
 ### Handoff para Claude Code
 
@@ -5923,5 +5941,5 @@ Testes: os ensaios por forma, o inventário e a substituição do Postgres no n�
 | 1.72 | Dezembro 2026 | Escrita como 1.69 e renumerada na integração, depois do KAM-308, do KAM-267 e do KAM-309. **KAM-078, segunda volta da preparação**, sem secção de verificação: o ticket continua aberto. O deploy em `staging` pelo `python -m release staging`, o `aplicar` do k3s com reversão automática para a revisão de antes, medido no nó: o deploy da `main` implantado, e uma release deliberadamente inválida revertida em 193 s sem intervenção, com a borda a 200 o tempo todo. Três perguntas novas ao fundador: o gatilho automático contra a regra `chave-estatica-no-ci`, a guarda do *smoke* sem listas de produção, e o ensaio das 1.500 mensagens sem simuladores | Equipa KAMBÁ |
 | 1.73 | Dezembro 2026 | Escrita como 1.72 e renumerada na integração, depois do KAM-078. **KAM-319** acrescentado, sem implementação, por decisão do fundador de 2026-12-06 sobre o critério 2 do KAM-309: a corrida dos dois `CronJob` de `staging` que nascem no mesmo minuto. O ticket mede no nó, contentor a contentor, de onde vêm os pacotes rejeitados à frente do `dns`, propõe ao fundador como a fechar e mede a opção escolhida. Depende do KAM-309, cujo `Bloqueia` o ganha, e passa a ser o credor do critério 2 e da linha 1 da DoD dele. | Equipa KAMBÁ |
 | 1.74 | Dezembro 2026 | **KAM-321** acrescentado e entregue no mesmo PR, menos a medição no nó, que espera pela fusão. O `worker-canal-entrada` reiniciou uma vez no `aplicar` da `5b069737`, com `excepcao_nao_tratada:Error` antes do `midia_ligada`. A causa provável, um `connect` à base antes de as regras de rede do Pod novo chegarem, é INDÍCIO. Os `Deployment` de serviço que montam a marca `base-preparada` passam a levar o contentor `espera-pela-base` dos `CronJob` (KAM-309), e o lint prende-o nos dois sentidos. O `Bloqueia` do **KAM-309** ganha o 321. | Equipa KAMBÁ |
-| 1.75 | Dezembro 2026 | **KAM-322** acrescentado, sem implementação: às 20:46:32 UTC de 2026-12-07 a substituição do Pod do Postgres de `staging` derrubou 5 Pods do `worker-canal` com `excepcao_nao_tratada:DatabaseError`, porque os `pg.Client` de longa duração não têm ouvinte de `error`; a varredura acha a mesma forma nos sete `Client` da fábrica `ligar`, em dois `Pool` sem ouvinte e em cinco com
-ouvinte só no conjunto, e vale também em `prod`. E o critério 4 do **KAM-321** fica **NÃO VERIFICADO**, com a linha de base lida no nó (1 reinício no arranque em cerca de 54) e o credor no próximo `aplicar` da `186757bb` ou posterior. | Equipa KAMBÁ |
+| 1.75 | Dezembro 2026 | **KAM-322** acrescentado, sem implementação: às 20:46:32 UTC de 2026-12-07 a substituição do Pod do Postgres de `staging` derrubou 5 Pods do `worker-canal` com `excepcao_nao_tratada:DatabaseError`, porque os `pg.Client` de longa duração não têm ouvinte de `error`; a varredura acha a mesma forma nos sete `Client` da fábrica `ligar`, em dois `Pool` sem ouvinte e em cinco com ouvinte só no conjunto, e vale também em `prod`. E o critério 4 do **KAM-321** fica **NÃO VERIFICADO**, com a linha de base lida no nó (1 reinício no arranque em cerca de 54) e o credor no próximo `aplicar` da `186757bb` ou posterior. | Equipa KAMBÁ |
+| 1.76 | Dezembro 2026 | **KAM-322** entregue, menos a substituição do Postgres no nó, que espera pela fusão (critério 6, NÃO VERIFICADO, com credor). Os `Client` de arranque saem com desfecho próprio (`sairQuandoCair`), os da fábrica `ligar` largam só o seu no `ligacaoPorFila` do `core-ts`, e os `Pool` levam os dois ouvintes (`vigiarConjunto`). Um ensaio por forma e o inventário das 30 ligações matam os nove mutantes do código e os 17 de sítio | Equipa KAMBÁ |
