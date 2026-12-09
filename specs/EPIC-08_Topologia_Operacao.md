@@ -5285,7 +5285,7 @@ de espera dos passos —, e que o lint recuse um `CronJob` sem ele.
 - [x] **Cada `CronJob` agendado tem o contentor de espera**, gerado do inventário: o mesmo `espera-pela-base` dos passos
   do KAM-294, endurecido como eles, com a imagem da base dada pelo `aplicar` por *digest*. O lint recusa um `CronJob`
   sem ele, com ele mexido ou com outro ao lado (canário para cada caso).
-- [ ] **No nó, a falha deixa de aparecer:** depois do `aplicar` com esta alteração, **30 voltas seguidas** do
+- [x] **No nó, a falha deixa de aparecer:** depois do `aplicar` com esta alteração, **30 voltas seguidas** do
   `prazo-do-dono` sem nenhuma saída 1, e nenhum pacote rejeitado à frente do `dns` vindo do contentor do *job* nem do
   segundo do fim da espera.
   - **Como se mede:** pela captura dos ICMP, ligada ao Pod e aos tempos dos contentores
@@ -5315,13 +5315,13 @@ de espera dos passos —, e que o lint recuse um `CronJob` sem ele.
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
 - [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
 - [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado.
 
 ### Verificação dos Critérios de Aceitação
 
-Seis caixas (3 critérios e 3 linhas de DoD): **quatro marcadas**. Medido a 2026-12-05 no ramo
+Seis caixas (3 critérios e 3 linhas de DoD): **seis marcadas**, as duas últimas pelo KAM-319. Medido a 2026-12-05 no ramo
 `fix/KAM-309-cronjob-espera-pela-rede` sobre a `12cbecec`; a causa, no nó, só com leituras. As saídas estão em
 `../docs/evidencia/KAM-309.md`.
 
@@ -5332,17 +5332,21 @@ continua. **Decisão do fundador de 2026-12-06, trazida pela coordenação:** o 
 marcar, o KAM-309 não fecha, e a corrida dos dois `CronJob` no mesmo minuto vai ao KAM-319, que fica
 credor.
 
+O KAM-319 mediu-o a 2026-12-09 pela letra da opção A, que o fundador escolheu. A medição ligou cada pacote
+rejeitado ao Pod e ao contentor: caem todos na espera, e nenhum no contentor do *job*
+(`../docs/evidencia/KAM-319.md` §3 e §7).
+
 | # | Critério | Estado | Evidência | Credor |
 |---|---|---|---|---|
 | 1 | Cada `CronJob` agendado tem o contentor de espera | **satisfeito** | Os quatro `CronJob` do `30-jobs.yaml` levam o `espera-pela-base` sem imagem (`TestOsCronJobs.test_cada_cronjob_espera_pela_rede`); o lint recusa-o em falta, como `root`, com um comando que não espera e com outro ao lado (`test_canario_a_espera_pela_rede`); o `aplicar` dá-lhe a imagem da base por *digest* (`TestAplicarOsJobs.test_os_jobs_vao_no_fim_completos`), e sem a linha que a dá o ensaio falha; o `conferir` do `../tools/compra_real/` espera a espera com a mesma imagem, e sem isso seis ensaios falham (anexo §3). As suites do `k3s_staging` (121 ensaios) e do `compra_real` (109), verdes | — |
-| 2 | No nó, a falha deixa de aparecer | **parcial** | Depois do `aplicar` da `3725694a`, a 2026-12-06: das 20:30 às 21:00 UTC, 31 voltas seguidas do `prazo-do-dono` e 7 do `encomendas-sem-referencia`, todas `Completed`, nenhuma com saída 1. Mas a amostragem dos contadores `REJECT` à frente do `dns`, das 20:36:29 às 21:02:29, viu 4 pacotes às 20:55:06, quando os dois `CronJob` nascem juntos; as voltas das 20:30 às 20:36 ficaram sem ela (anexo §7). Antes, na `12cbecec` aplicada: o `prazo-do-dono` 3 falhas em 16 voltas e o `encomendas-sem-referencia` 2 em 3 (anexo §1); a causa está no anexo §2 | KAM-319: a corrida dos dois `CronJob` no mesmo minuto (decisão do fundador de 2026-12-06) |
+| 2 | No nó, a falha deixa de aparecer | **satisfeito** (pelo KAM-319) | **Pela letra da opção A**, a 2026-12-09 (`../docs/evidencia/KAM-319.md` §7). As primeiras 30 voltas do `prazo-do-dono` desde o arranque da amostragem (14:32 – 15:01 UTC) não têm nenhum pacote rejeitado à frente do `dns` vindo do contentor do *job* nem do segundo do fim da espera, e nenhuma saída diferente de 0. São 49 seguidas até às 15:20, e a primeira janela da medição do KAM-319 deu 59 (anexo do KAM-319 §3). Os pacotes da espera contam-se: 11 das 30 voltas. Às 15:21, fora das 30, uma volta deu um pacote no segundo do fim da espera (anexo do KAM-319 §7). **Antes, pela letra antiga:** Depois do `aplicar` da `3725694a`, a 2026-12-06: das 20:30 às 21:00 UTC, 31 voltas seguidas do `prazo-do-dono` e 7 do `encomendas-sem-referencia`, todas `Completed`, nenhuma com saída 1. Mas a amostragem dos contadores `REJECT` à frente do `dns`, das 20:36:29 às 21:02:29, viu 4 pacotes às 20:55:06, quando os dois `CronJob` nascem juntos; as voltas das 20:30 às 20:36 ficaram sem ela (anexo §7). Antes, na `12cbecec` aplicada: o `prazo-do-dono` 3 falhas em 16 voltas e o `encomendas-sem-referencia` 2 em 3 (anexo §1); a causa está no anexo §2 | — |
 | 3 | Nada muda em `prod` | **satisfeito** | O `git diff --name-only` do critério sai vazio (anexo §4) | — |
 
 #### Definition of Done
 
 | # | Linha | Estado | Evidência | Credor |
 |---|---|---|---|---|
-| 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **parcial** | Dois dos três; o 2 mediu-se a 2026-12-06, com o comando e a saída no anexo §7, e ficou parcial | KAM-319 |
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **satisfeito** (pelo KAM-319) | Os três. O 2 ficou parcial a 2026-12-06 (anexo §7) e fechou-se a 2026-12-09 pela medição do KAM-319, com o comando e a saída em `../docs/evidencia/KAM-319.md` §1 e §7 | — |
 | 2 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | O diff só tem código, o manifesto gerado sem valores e prosa; `scan_secrets` no gate 9 | — |
 | 3 | Nenhum domínio, endereço, nó, porta exposta nem identificador | **satisfeito** | O anexo dá nomes de Pods, horas e contagens; o endereço do nó e o do resolvedor não se escrevem | — |
 
@@ -5523,7 +5527,7 @@ como fechar a corrida, aplicar a opção que ele escolher e medir de novo no nó
 
 ### Critérios de Aceitação
 
-- [ ] **A origem medida, contentor a contentor.** No nó e só a ler, cada pacote rejeitado à frente do resolvedor fica
+- [x] **A origem medida, contentor a contentor.** No nó e só a ler, cada pacote rejeitado à frente do resolvedor fica
   ligado ao Pod que o mandou: o `REJECT` devolve um ICMP `port-unreachable` cujo destino é esse Pod, e uma captura
   desses ICMP junta-se ao mapa endereço → Pod tirado no mesmo segundo. O Pod regista-se pelo `CronJob` e pela hora
   da volta, e o endereço não se versiona; se a ferramenta de captura faltar no nó, instalá-la pede autorização. Os
@@ -5532,11 +5536,11 @@ como fechar a corrida, aplicar a opção que ele escolher e medir de novo no nó
   contentor do *job*, no mesmo segundo do fim da espera, ou de um Pod que não é de nenhum `CronJob`. Amostra-se até
   haver pelo menos **3 minutos partilhados com pacotes**, e nunca menos de 10 minutos partilhados. Registam-se o
   comando, a cabeça aplicada e as contagens por classe.
-- [ ] **A proposta ao fundador**, com o que a medição mostrar. Leva pelo menos duas opções, cada uma com o que muda, o
+- [x] **A proposta ao fundador**, com o que a medição mostrar. Leva pelo menos duas opções, cada uma com o que muda, o
   que custa e o que deixa por medir, e uma recomendação. Se os pacotes caírem todos durante a espera, uma das opções é
   o critério 2 do KAM-309 contar só os do contentor do *job*; se vierem de outro Pod, a corrida não é dos `CronJob`,
   e a proposta di-lo. Mudar o critério de um *gate* é decisão do fundador.
-- [ ] **A opção escolhida, aplicada e medida no nó.** Depois do `aplicar` com ela, ficam registadas as voltas do
+- [x] **A opção escolhida, aplicada e medida no nó.** Depois do `aplicar` com ela, ficam registadas as voltas do
   `prazo-do-dono` e do `encomendas-sem-referencia` de pelo menos **15 minutos partilhados** seguidos, amostrados desde
   o primeiro segundo, sem nenhuma saída 1 e conferidos pelo critério que o fundador fixar. Quinze, e não menos: com a
   taxa medida de um minuto com pacotes em cinco, 15 minutos limpos acontecem por acaso cerca de 3,5% das vezes
@@ -5551,7 +5555,7 @@ como fechar a corrida, aplicar a opção que ele escolher e medir de novo no nó
     conta-se do arranque da amostragem, antes do primeiro minuto partilhado.
   - **Os 15 minutos.** A conta dos 15 é da letra antiga, que contava os pacotes da espera; com a opção A ficam como
     piso.
-- [ ] **Nada muda em `prod`.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio.
+- [x] **Nada muda em `prod`.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio.
 
 ### Detalhes Técnicos
 
@@ -5572,10 +5576,10 @@ como fechar a corrida, aplicar a opção que ele escolher e medir de novo no nó
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] O fundador escolhe a opção.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
-- [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado.
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] O fundador escolhe a opção.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado.
 
 ### Opções para o fundador
 
@@ -5623,6 +5627,53 @@ mesma resposta: «A (recomendada)».
   A letra dos dois critérios mudou com esta decisão, e a do KAM-309 guarda a anterior.
 - Nada muda no nó nem no código: não há `aplicar` com a opção, e o critério 3 mede-se sobre o que está aplicado.
 - O credor do critério 2 e da linha 1 da DoD do KAM-309 continua a ser este ticket.
+
+### Verificação dos Critérios de Aceitação
+
+Oito caixas (4 critérios e 4 linhas de DoD): **oito marcadas**. Medido a 2026-12-09 no nó de `staging`, só com
+leituras, no ramo `fix/KAM-319-corrida-dos-cronjob`. As saídas estão em `../docs/evidencia/KAM-319.md`.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | A origem medida, contentor a contentor | **satisfeito** | Das 12:41 às 14:16 UTC, com a `449763e9` no `Secret` e o `aplicar` alheio das 13:41–13:47 à parte. Captura dos ICMP, mapa endereço → Pod, tempos dos contentores de 3 em 3 s e contadores, com os comandos no anexo §1. 105 voltas, 38 com pacotes rejeitados à frente do resolvedor: 38 na espera, 0 no segundo do fim da espera, 0 no contentor do *job* e 0 saídas 1. A quarta classe só aparece durante o `aplicar` alheio (anexo §3). 18 minutos partilhados, 10 com pacotes (anexo §4): acima do piso de 3 e de 10 | — |
+| 2 | A proposta ao fundador | **satisfeito** | Três opções (A, B e C), cada uma com o que muda, o custo e o risco, e a recomendação A, em «Opções para o fundador». A opção de contar só o contentor do *job* é a A, como o critério pede | — |
+| 3 | A opção escolhida, aplicada e medida no nó | **satisfeito** | Opção A, sem `aplicar` (a opção não muda o nó). Das 14:31:20 às 15:47:27 UTC: **15 minutos partilhados seguidos** (14:35 – 15:45), 10 com pacotes, todos na espera. **Zero** no contentor do *job*, **zero** no segundo do fim da espera e nenhuma saída diferente de 0 (anexo §7). Fora deles, a volta das 15:21 do `prazo-do-dono` deu um pacote no segundo do fim da espera. Pelos tempos, veio da espera: o *job* só arrancou às 15:21:05. Fica registado nessa classe. Marca o critério 2 e a linha 1 da DoD do KAM-309 | — |
+| 4 | Nada muda em `prod` | **satisfeito** | O `git diff --name-only` do critério sai com 0 linhas; o ramo muda só o anexo e este documento (anexo §8) | — |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Critérios satisfeitos, com o comando e a saída de cada medição | **satisfeito** | Os quatro, com os comandos no anexo §1, §7 e §8 | — |
+| 2 | O fundador escolhe a opção | **satisfeito** | «Opção A», dada na sessão do ticket. A mesma resposta chegou pela coordenação: «A (recomendada)». Está em «Decisão do fundador» | — |
+| 3 | Nenhum segredo nem dado pessoal versionado | **satisfeito** | O diff é prosa e tabelas de contagens e horas | — |
+| 4 | Nenhum domínio, endereço, nó, porta exposta nem identificador | **satisfeito** | O anexo regista os Pods pelo `CronJob` e pela hora da volta. Não escreve o endereço do nó, os dos Pods, o do resolvedor, o sufixo dos Pods nem o nome das cadeias | — |
+
+**A revisão adversarial** correu uma vez, sobre o anexo §1–§6, a proposta e a letra nova dos dois critérios. Um
+subagente recebeu os documentos e os requisitos, e não o raciocínio.
+
+- **Onze achados confirmados, todos corrigidos:**
+  - a cabeça aplicada na segunda metade da janela;
+  - uma afirmação causal sobre o KAM-309, agora NÃO VERIFICADO;
+  - a diferença de 44% e 33% sem teste, agora com o de Fisher;
+  - a letra do critério do KAM-309, que se contradizia;
+  - a letra nova sem o método de medida;
+  - o critério 3, que dizia `aplicar` e «desde o primeiro segundo» sem os ler pela opção A;
+  - a conta de 0,8¹⁵ apresentada como a da opção A;
+  - «17 `Deployment`», que são 20 Pods de 15;
+  - «8 de 41» sem a população;
+  - o limite de 120 s, que é o prazo do *Job*, de 50 s;
+  - o «sob carga» da opção B.
+- **Os plausíveis ficaram tratados no texto:**
+  - os 1769 ICMP, que são 1732 respostas atrasadas e 37 TCP;
+  - o mecanismo da reescrita das cadeias, como INDÍCIO;
+  - «quase sempre dois ICMP»;
+  - os comandos exactos.
+- **Um morto:** que a captura não chegava para dar o contentor. Chega ao segundo, e a classe do fim da espera existe
+  para isso.
+
+O §7, o §8 e esta secção vieram depois da revisão, e não tiveram outra: a regra é uma revisão por ticket. Confirmaram-se
+pela saída do classificador e pelos linters do *backlog*.
 
 ### Handoff para Claude Code
 
