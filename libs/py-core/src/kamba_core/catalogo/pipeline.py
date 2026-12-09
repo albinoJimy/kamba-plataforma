@@ -449,9 +449,9 @@ ROTULOS_DO_RESUMO: Final = (
     ("variantes", "variantes"),
     ("entrega", "entrega"),
     ("garantia", "garantia"),
-    ("duracao", "duracao"),
+    ("duracao", "duração"),
     ("local", "local"),
-    ("pre_aviso", "pre-aviso"),
+    ("pre_aviso", "pré-aviso"),
 )
 _FORA_DOS_ROTULOS: Final = frozenset(
     {"nome", "marca", "preco_tipo", "preco", "stock_modo", "stock", SUGESTAO}
@@ -492,7 +492,7 @@ def resumo(campos: Mapping[str, Campo]) -> str:
     tipo = valor("preco_tipo")
     preco = valor("preco")
     if tipo == "sob_consulta":
-        partes.append("preco sob consulta")
+        partes.append("preço sob consulta")
     elif preco and preco.isdigit():
         partes.append(("a partir de " if tipo == "a_partir_de" else "") + _kz(preco))
     stock = valor("stock")

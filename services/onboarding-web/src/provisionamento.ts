@@ -22,6 +22,7 @@
  */
 
 import { serve } from "@hono/node-server";
+import { vigiarConjunto } from "@kamba/core-ts";
 import { provisionamentoPelaBase } from "@kamba/core-ts/dono";
 import { EnvKeyProvider, Identidade } from "@kamba/core-ts/identity";
 import { lerAnelDoTelefone } from "@kamba/core-ts/inscricao";
@@ -48,11 +49,9 @@ async function principal(): Promise<void> {
     max: 4,
     application_name: "onboarding-provisionamento:identidade",
   });
-  for (const conjunto of [app, identidadeBd]) {
-    conjunto.on("error", (erro: Error & { code?: string }) =>
-      log.warn({ outcome: "ligacao_perdida", error_code: erro.code ?? erro.name }),
-    );
-  }
+  // Uma ligação que cai, parada ou emprestada, não derruba o processo (KAM-322).
+  vigiarConjunto(app, "ligacao_perdida", log);
+  vigiarConjunto(identidadeBd, "ligacao_perdida", log);
   let arrancou = false;
   try {
     await verificarPapeis(app, identidadeBd);

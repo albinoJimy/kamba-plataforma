@@ -80,10 +80,12 @@ from typing import Final
 #: identificadores sairam, pelo que sobe no *minor* — e e a primeira vez que esta
 #: constante se move, o que e o que ela existe para tornar visivel.
 #:
+#: **1.1.1** (KAM-323): os textos com acentos, sem mudar o que cada opcao faz.
+#:
 #: **E um artefacto comportamental**, como o `llm/aliases.yaml`: mudar o que o
 #: menu diz muda o que o produto responde. O que falta e o *lock* e o *golden* —
 #: e o gate 13, que **nao existe** e nasce com o KAM-040.
-VERSAO_DOS_TEXTOS: Final = "1.1.0"
+VERSAO_DOS_TEXTOS: Final = "1.1.1"
 
 #: O prefixo de um identificador de opcao do modo deterministico.
 PREFIXO_DA_OPCAO: Final = "menu:"
@@ -118,7 +120,7 @@ MAX_BOTOES_DO_MENU: Final = 3
 #: que tem a superficie do Outbound. Apanhado pela revisao adversarial (C6).
 ROTULO_DA_OPCAO: Final = {
     OPCAO_PEDIDO: "O meu pedido",
-    OPCAO_LOJA: "Horario e morada",
+    OPCAO_LOJA: "Horário e morada",
     OPCAO_HUMANO: "Falar com um colega",
 }
 
@@ -131,7 +133,7 @@ ROTULO_DA_OPCAO: Final = {
 #: chegar ao cliente, e nao o ajuda a decidir nada. Diz-se o que se pode fazer,
 #: que e o que «degradar, nunca calar» quer (principio 12).
 MSG_MENU: Final = (
-    "Neste momento posso ajudar com estas opcoes. Escolha a que precisa."
+    "Neste momento posso ajudar com estas opções. Escolha a que precisa."
 )
 
 #: O que se diz ao servir a lista, depois de nao se ter reconhecido o pedido.
@@ -140,7 +142,7 @@ MSG_MENU: Final = (
 #: pesquisa sem resultados no catalogo e este e o modo reduzido a dizer o que
 #: sabe fazer. Dois textos para duas situacoes.
 MSG_LISTA: Final = (
-    "Nao consegui tratar esse pedido agora. Posso ajudar com o seguinte."
+    "Não consegui tratar esse pedido agora. Posso ajudar com o seguinte."
 )
 
 #: O que se diz quando o cliente pede catalogo ou precos em modo deterministico.
@@ -148,7 +150,7 @@ MSG_LISTA: Final = (
 #: A pesquisa **nao** esta na lista do criterio 2, e o cliente tem de saber que
 #: o pedido nao se perdeu — e a diferenca entre degradar e calar.
 MSG_SEM_CATALOGO: Final = (
-    "Nao consigo consultar o catalogo da loja neste momento. Pode escrever-me "
+    "Não consigo consultar o catálogo da loja neste momento. Pode escrever-me "
     "outra vez mais tarde, ou falar com um colega da loja."
 )
 
@@ -164,7 +166,7 @@ MSG_SEM_CATALOGO: Final = (
 #: aviso `REFERENCIA_EM_FALTA`, para que a mesma pergunta valha no modo normal.
 #: Fica aqui como o rotulo da intencao, e e o que o menu diz quando ja perguntou.
 MSG_PEDE_REFERENCIA: Final = (
-    "Diga-me a referencia do pedido e eu consulto-o. Ou escolha outra opcao."
+    "Diga-me a referência do pedido e eu consulto-o. Ou escolha outra opção."
 )
 
 #: Os textos deste modulo, para o ensaio que os renderiza todos. **Derivado nao

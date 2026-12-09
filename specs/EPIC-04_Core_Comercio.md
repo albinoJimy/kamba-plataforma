@@ -18,7 +18,7 @@ O **Core de Comércio (COM)** é o registo de produtos, encomendas, stock e rese
 
 O epic abre com um **spike de 5 dias** (KAM-041) com critérios de aceitação numéricos e uma matriz de 60 testes de isolamento entre vendedores, porque o Medusa v2 não é multi-tenant nativo (NÃO VERIFICADO) e o Mercur teve falhas de autorização entre vendedores corrigidas a 2026-10-08 (CONFIRMADO, E4). O Mercur fica fora do Piloto. O resto do epic constrói sobre a decisão D3: porta e adaptador (KAM-042), preço opaco e stock não-garantido (KAM-043), encomendas (KAM-044), reservas com expiração (KAM-045), criação idempotente de pedido (KAM-046), módulo `servicos` (KAM-047), lembretes (KAM-048), Catálogo AI (KAM-049), estados adicionais (KAM-050) e o contrato de leitura para o índice (KAM-051). Nunca há fundos de terceiros no COM (ADR-004): reembolsos são manuais.
 
-Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-014. São **18 tickets**: 10 na **Fase 0** (KAM-041 a KAM-047, esqueleto andante, e o KAM-176, o KAM-178 e o KAM-179, acrescentados depois) e 8 na **Fase 1** (KAM-048 a KAM-051, e o KAM-202, o KAM-204, o KAM-279 e o KAM-282, acrescentados depois). Piloto = só Fluxo A: `origem = 'plataforma'`, PME light e encomendas multi-vendedor ficam no DDL mas não entram em produção (ADR-011). A documentação oficial do Medusa v2 não foi acessível na pesquisa de 8 de Outubro de 2026 (E4 §6): o que é dito sobre capacidades do Medusa é hipótese a validar no spike, não facto.
+Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-014. São **19 tickets**: 10 na **Fase 0** (KAM-041 a KAM-047, esqueleto andante, e o KAM-176, o KAM-178 e o KAM-179, acrescentados depois) e 9 na **Fase 1** (KAM-048 a KAM-051, e o KAM-202, o KAM-204, o KAM-279, o KAM-282 e o KAM-324, acrescentados depois). Piloto = só Fluxo A: `origem = 'plataforma'`, PME light e encomendas multi-vendedor ficam no DDL mas não entram em produção (ADR-011). A documentação oficial do Medusa v2 não foi acessível na pesquisa de 8 de Outubro de 2026 (E4 §6): o que é dito sobre capacidades do Medusa é hipótese a validar no spike, não facto.
 
 ---
 
@@ -58,6 +58,7 @@ Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-01
 | KAM-204 | A entrega confirmada pelo cliente não se prova: o papel e o instante escrevem-se à mão | fix | M | P1 | KAM-044, KAM-096 |
 | KAM-279 | Da encomenda à `paga` no produto: cobrança, transições, reserva de stock e o consumidor de pagamentos do COM implantado | feature | L | P1 | KAM-277, KAM-278, KAM-272, KAM-282 |
 | KAM-282 | Os eventos do consumidor de pagamentos e da entrada do canal saem com o `produtor` preenchido | fix | S | P1 | KAM-055 |
+| KAM-324 | O documento 03 diverge do 04 e do dicionário: quem declara o pagamento manual e quantas tentativas antes da DLQ | fix | XS | P2 | KAM-044 |
 
 ---
 
@@ -597,7 +598,7 @@ Commits: feat(KAM-043): …
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-042, KAM-005, KAM-008, KAM-004 |
-| Bloqueia | KAM-045, KAM-046, KAM-050, KAM-055, KAM-096, KAM-097, KAM-099, KAM-117, KAM-176, KAM-204 |
+| Bloqueia | KAM-045, KAM-046, KAM-050, KAM-055, KAM-096, KAM-097, KAM-099, KAM-117, KAM-176, KAM-204, KAM-324 |
 | Responsável sugerido | Engenheiro de Comércio |
 | Documentos de referência | `../docs/tecnica/03_Core_Comercio_Medusa.md` (§5.4, §6.1, §6.2, §10), `../docs/tecnica/00_Arquitectura_Solucao.md` (§6.1), ADR-009, ADR-013, ADR-010 |
 
@@ -3661,6 +3662,64 @@ Independente, sobre a `cd56d21e`, só de leitura. Nenhuma ligação sem nome que
 | R12 | Canal do dono para o Catálogo AI (o Fluxo A usa o número da PME) | Decisão aberta | D10; KAM-049, KAM-094 | Pipeline e API interna independentes do canal |
 | R13 | Licença do Redis (BullMQ para o *scheduler* de expiração) | A confirmar por parecer | D12; KAM-045 | Alternativa Valkey a testar em staging antes de produção |
 | R14 | Dependências em falta ou implícitas no `INDICE` (KAM-044 → KAM-008/004; KAM-045 → KAM-052; KAM-047 → KAM-005; KAM-061 → KAM-051; KAM-049 → KAM-043/088) | Observação de backlog | `specs/INDICE.md` §4 | Declaradas nos Detalhes Técnicos; comunicadas ao dono do backlog; não corrigidas aqui |
+
+---
+
+## KAM-324 — O documento 03 diverge do 04 e do dicionário: quem declara o pagamento manual e quantas tentativas antes da DLQ
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-04 — Core de Comércio |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P2 |
+| Estimativa | XS |
+| Dependências | KAM-044 |
+| Bloqueia | — |
+| Responsável sugerido | Comércio |
+| Documentos de referência | `../docs/tecnica/03_Core_Comercio_Medusa.md` §6.1, §6.2 e §12, `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` §4.1, `02_Dicionario_de_Dados_Canonico.md` §3.5, `../docs/tecnica/06_Dados_Eventos_Analytics.md` §6.4 |
+
+### Contexto
+
+A 2026-12-09, ao mapear os conceitos de negócio da aplicação inteira, cruzaram-se as fontes e duas afirmações do `03` não batiam com as que mandam:
+
+| Ponto | O `03` dizia | O que manda | Fonte que manda |
+|---|---|---|---|
+| Quem leva a encomenda de `aguarda_pagamento` a `pendente_confirmacao` | o dono declara «recebi» | o **cliente** declara que pagou; o dono confirma depois, pelo valor | `04` §4.1 e o código (`declarar_pagamento` → `manual_declarar`, `services/agr/src/kamba_agr/tls/pagamento_manual.py`) |
+| Tentativas antes da DLQ | 5 | **6** (a primeira mais 5 retentativas) | dicionário §3.5 (emenda 1.10, KAM-006) e `06` §6.4 |
+
+### Objectivo
+
+O `03` diz o mesmo que o `04`, o código e o dicionário nos dois pontos.
+
+### Critérios de Aceitação
+
+- [x] O diagrama do §6.1 e a linha da tabela do §6.2 dão a passagem a `pendente_confirmacao` como declaração do cliente, e nomeiam a confirmação do dono pelo valor.
+- [x] O §12 dá a DLQ ao fim de 6 tentativas (1 + 5).
+- [x] O registo de versões do `03` leva a 1.16 com a razão.
+
+### Detalhes Técnicos
+
+Só prosa; nenhum código muda. O evento `order.manual_confirmation_requested` da linha do §6.2 fica, marcado como «sem contrato publicado», como o `order.reserved` da linha da criação.
+
+### Testes Requeridos
+
+Os linters do canon do *gate* 3b e o `lint_refs`.
+
+### Definition of Done
+
+- [x] As duas afirmações corrigidas no `03`, com a versão subida.
+- [x] O ticket no §4 do `INDICE.md` e nesta tabela.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-324 da KAMBÁ (o documento 03 diverge do 04 e do dicionário).
+Lê specs/EPIC-04_Core_Comercio.md (bloco KAM-324), docs/tecnica/03_Core_Comercio_Medusa.md §6.1, §6.2 e §12, e docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md §4.1.
+Objectivo: o 03 diz que é o cliente a declarar o pagamento manual e que a DLQ é ao fim de 6 tentativas (1 + 5).
+Regras: só prosa; nenhum código muda; sobe a versão do 03.
+Testes: os gates 3, 3b e 3c.
+```
 
 ---
 

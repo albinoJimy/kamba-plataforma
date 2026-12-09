@@ -5005,7 +5005,7 @@ MUTACOES = [
     # KAM-284: a linha mudou com o vinculo da entidade e da referencia, e a
     # mutacao com ela. O que se mede e o mesmo.
     ('cit: a entidade e a referencia deixam de se vincular ao rotulo', AG_VAL_VER,
-     '        if not inicio.startswith(f"{rotulo.lower()}:"):\n            continue',
+     '        if not inicio.startswith(f"{sem_acento(rotulo)}:"):\n            continue',
      "        if False:\n            continue",
      AGR_UNIT),
     # Sem o rotulo, a entidade e a referencia trocadas de linha passavam a
@@ -6407,9 +6407,9 @@ MUTACOES = [
     # identificador e e engolido pela idempotencia do primeiro: o cliente pede
     # ajuda outra vez e ninguem e chamado.
     ('handoff: a mensagem de alternativas deixa de nomear os canais', AG_VEN_NOS,
-     '''    "Ainda nao houve resposta de um colega. Pode ligar para a loja, escrever "
-    "um e-mail, ou passar por la; ou escrever-me outra vez por aqui."''',
-     '''    "Ainda nao houve resposta de um colega. Pode escrever outra vez, ou tentar "
+     '''    "Ainda não houve resposta de um colega. Pode ligar para a loja, escrever "
+    "um e-mail, ou passar por lá; ou escrever-me outra vez por aqui."''',
+     '''    "Ainda não houve resposta de um colega. Pode escrever outra vez, ou tentar "
     "mais tarde."''',
      AGR_UNIT),
     # O texto anterior ao ticket. E a **unica substancia nova do criterio 7**, e

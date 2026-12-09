@@ -597,8 +597,8 @@ class TestAsTools(unittest.TestCase):
         self.assertIsNone(dois.data["entrega"]["termos"])
         entrega = um.data["entrega"]
         self.assertEqual(entrega["legenda"], "Vestidos novos para a semana.")
-        self.assertIn("rotulo de IA", entrega["nota"])
-        self.assertIn("nao sao exclusivas", entrega["termos"])
+        self.assertIn("rótulo de IA", entrega["nota"])
+        self.assertIn("não são exclusivas", entrega["termos"])
         self.assertEqual(self._item().estado, ENTREGUE)
         outro = self.mundo.item_com_legenda(legenda="Outra semana.")
         self.mundo.invocar("generate_art", {"referencia": outro})
@@ -695,7 +695,7 @@ class TestAsTools(unittest.TestCase):
         self.assertTrue(r.ok, r.error)
         self.assertTrue(r.data["ja_entregue"])
         self.assertEqual(r.data["entrega"]["legenda"], "Vestidos novos para a semana.")
-        self.assertIn("rotulo de IA", r.data["entrega"]["nota"])
+        self.assertIn("rótulo de IA", r.data["entrega"]["nota"])
         # Os termos foram com a entrega que ganhou, e nao se repetem nesta.
         self.assertIsNone(r.data["entrega"]["termos"])
         # A mesma vista que o caminho do item que ja vem `entregue` na leitura.
@@ -787,7 +787,7 @@ class TestOGrafo(unittest.TestCase):
         mundo = MundoDaArte()
         ref = mundo.item_com_legenda()
         texto, botoes = self._turno(mundo, botao=f"arte:{ref}")
-        self.assertIn("Pre-visualizacao", texto)
+        self.assertIn("Pré-visualização", texto)
         self.assertIn("12.500 Kz", texto)
         self.assertEqual(botoes[1:], (f"editar:{ref}", f"rejeitar:{ref}"))
         self.assertTrue(botoes[0].startswith("confirm:"))
@@ -796,9 +796,9 @@ class TestOGrafo(unittest.TestCase):
         self.assertEqual(botoes, (f"enviar:{ref}",))
         texto, _ = self._turno(mundo, f"ENVIAR {ref}")
         self.assertIn("Vestidos novos para a semana.", texto)
-        self.assertIn("rotulo de IA", texto)
+        self.assertIn("rótulo de IA", texto)
         texto, _ = self._turno(mundo, botao=f"enviar:{ref}")
-        self.assertIn("ja lhe foi entregue", texto)
+        self.assertIn("já lhe foi entregue", texto)
         self.assertIn("Vestidos novos para a semana.", texto)
         self.assertEqual(len(mundo.repo.eventos), 1)
 
@@ -814,19 +814,19 @@ class TestOGrafo(unittest.TestCase):
         self.assertIsNotNone(media)
         self.assertTrue(media.startswith(f"t/{A}/arte/"))
         self.assertEqual(media, arte)
-        self.assertNotIn("ainda nao segue", texto)
-        self.assertIn("rotulo de IA", texto)
-        self.assertIn("pagina Social", texto)
+        self.assertNotIn("ainda não segue", texto)
+        self.assertIn("rótulo de IA", texto)
+        self.assertIn("página Social", texto)
         # A aprovacao nao leva imagem.
         self._turno(mundo, botao=botoes[0])
         self.assertIsNone(mundo.saida.medias[-1])
         # A primeira entrega leva-a; a segunda reenvia a legenda sem ela.
         texto, _ = self._turno(mundo, f"ENVIAR {ref}")
         self.assertEqual(mundo.saida.medias[-1], media)
-        self.assertNotIn("ainda nao segue", texto)
+        self.assertNotIn("ainda não segue", texto)
         self.assertIn("Vestidos novos para a semana.", texto)
         texto, _ = self._turno(mundo, botao=f"enviar:{ref}")
-        self.assertIn("ja lhe foi entregue", texto)
+        self.assertIn("já lhe foi entregue", texto)
         self.assertIsNone(mundo.saida.medias[-1], "entregar duas vezes envia uma imagem")
 
     def test_kam_256_a_corrida_de_duas_entregas_responde_ao_dono_com_a_legenda(self) -> None:
@@ -838,10 +838,10 @@ class TestOGrafo(unittest.TestCase):
         # Antes do KAM-256, a vista da corrida vinha sem a `entrega` e este turno
         # partia com um `KeyError` no `_entregar`.
         texto, _ = self._turno(mundo, f"ENVIAR {ref}")
-        self.assertIn("ja lhe foi entregue", texto)
+        self.assertIn("já lhe foi entregue", texto)
         self.assertIn("Vestidos novos para a semana.", texto)
-        self.assertIn("rotulo de IA", texto)
-        self.assertNotIn("nao sao exclusivas", texto)
+        self.assertIn("rótulo de IA", texto)
+        self.assertNotIn("não são exclusivas", texto)
         # A imagem foi com a entrega que ganhou; a que perdeu nao a reenvia.
         self.assertIsNone(mundo.saida.medias[-1])
         self.assertEqual(len(gravadas), 1)
@@ -881,9 +881,9 @@ class TestOGrafo(unittest.TestCase):
         self._turno(mundo, f"EDITAR {ref}: Vestidos de capulana para a festa.")
         texto, _ = self._turno(mundo, botao=antigo)
         self.assertNotIn("Aprovado", texto)
-        self.assertIn("ja foi usado", texto)
+        self.assertIn("já foi usado", texto)
         texto, _ = self._turno(mundo, f"ENVIAR {ref}")
-        self.assertIn("ainda nao foi aprovado", texto)
+        self.assertIn("ainda não foi aprovado", texto)
         self.assertEqual(len(mundo.repo.eventos), 1)
 
     def test_editar_pelo_texto_e_o_pedido_de_publicacao(self) -> None:
@@ -896,7 +896,7 @@ class TestOGrafo(unittest.TestCase):
         self.assertIn("Vestidos de capulana para a festa.", texto)
         self.assertTrue(botoes[0].startswith("confirm:"))
         texto, _ = self._turno(mundo, "publica por mim no instagram")
-        self.assertIn("nao publico", texto)
+        self.assertIn("não publico", texto)
 
     def test_as_frases_novas_nao_tem_digitos(self) -> None:
         from kamba_agr.verticais.dono import social as conversa

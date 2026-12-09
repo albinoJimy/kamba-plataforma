@@ -70,6 +70,10 @@ FICHEIROS = (
     # KAM-239: o estado do guia na `onboarding_guia`, como `kamba_app`, e a
     # lista, os gates e a fila pela rota interna do processo de lote real.
     "tests_bd/guia.bd.test.ts",
+    # KAM-325: o `restrito` dos canais projectado no tenant, como `kamba_batch`,
+    # pelo `transition_tenant` da `0058`. Corre depois da regua e do
+    # off-boarding, os dois que deixam tenants `restrito` sem canal restrito.
+    "tests_bd/restricao.bd.test.ts",
 )
 
 #: Os `describe` do ficheiro: os dezanove cenarios do processo de lote partilham as
@@ -89,6 +93,7 @@ GRUPOS = (
     "o preço anómalo contra a base (KAM-209)",
     "a idempotência do painel na base (KAM-240)",
     "o guia na base (KAM-239)",
+    "a projecção do restrito contra a base (KAM-325)",
 )
 
 #: Os testes que **tem** de ter corrido e passado, pelo nome. Sao a letra dos
@@ -213,6 +218,12 @@ TESTES_OBRIGATORIOS = (
     "KAM-254: a reconciliação espera por uma transição por confirmar, e escreve o gate do estado que ganhou",
     "KAM-254: a reconciliação não reabre um caso decidido, não se deixa tapar pelo teste, apaga o verde velho e não toca nos mortos",
     "KAM-254: sem via, um convite que vence duas vezes no lote real não abandona o caso nem gasta tentativa",
+    # KAM-325: a projeccao, com os controlos negativos (o canal ainda ativo, os
+    # estados que nao se tocam e o `kamba_app` sem o `UPDATE (estado)`).
+    "KAM-325: com todos os canais restritos o tenant passa a restrito, uma vez, e volta a ativo com um canal reposto",
+    "KAM-325: o último canal restrito desligado levanta a restrição; um pendente não conta como vivo",
+    "KAM-325: suspenso, onboarding e um tenant sem canais não transitam",
+    "KAM-325: o kamba_app continua sem escrever o estado do próprio tenant (0007)",
 )
 
 
