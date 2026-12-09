@@ -10,13 +10,11 @@
  * `utilizacaoDoEscalao` é o medidor do critério 7 e alimenta o KAM-083 sem
  * recalcular.
  *
- * **Uma caixa fica vazia por decisão de segurança e não por falta de
- * trabalho.** O critério 3 quer que `tenants.estado` projecte `restrito`, e a
- * revisão `0007` retirou o `UPDATE (estado)` a `kamba_app` de propósito — «o
- * sujeito da condição não pode ser quem a retira» —, com um teste a prendê-lo.
- * Devolver o privilégio reabria a escalada que a revisão adversarial do KAM-009
- * fechou. A razão está na secção de verificação do ticket, e a decisão é de
- * quem escreveu o critério.
+ * **O critério 3 — `tenants.estado` projecta `restrito` — não é da
+ * `GestaoDeCanal`.** A revisão `0007` retirou o `UPDATE (estado)` a `kamba_app`
+ * de propósito — «o sujeito da condição não pode ser quem a retira» —, com um
+ * teste a prendê-lo. Desde o KAM-325 projecta-o o lote, como `kamba_batch`,
+ * pela `projectarRestricao` de `projeccao.ts`.
  */
 
 export {
@@ -73,3 +71,16 @@ export {
 } from "./metricas.ts";
 
 export { GestaoDeCanal, type Dependencias } from "./qualidade.ts";
+
+export {
+  ACTOR_DA_PROJECCAO,
+  MOTIVO_CANAIS_RESTRITOS,
+  MOTIVO_CANAIS_SEM_RESTRICAO,
+  SQL_PROJECCAO_DO_TENANT,
+  SQL_PROJECCAO_POR_FAZER,
+  SQL_PROJECCAO_TRANCAR_CASO,
+  SQL_PROJECCAO_TRANSITAR,
+  projectarRestricao,
+  type ConjuntoDoLote,
+  type RelatorioDaProjeccao,
+} from "./projeccao.ts";

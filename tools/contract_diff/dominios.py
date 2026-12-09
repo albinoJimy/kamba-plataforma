@@ -71,7 +71,7 @@ class Vigiado:
     universal: bool
 
 
-#: Os pares vigiados. **Um, hoje** — e dizê-lo importa, porque este ficheiro
+#: Os pares vigiados. **Dois domínios, hoje** — e dizê-lo importa, porque este ficheiro
 #: fecha uma classe e não um caso: qualquer domínio fechado que também viva num
 #: contrato pertence aqui, e acrescentar um par é uma linha.
 DOMINIOS_VIGIADOS = (
@@ -92,6 +92,17 @@ DOMINIOS_VIGIADOS = (
             "a finalidade que o proprio evento de consentimento regista. So "
             "os dois `consent.*` a tem, e os outros 36 nao sao verificados "
             "por este par"
+        ),
+        universal=False,
+    ),
+    Vigiado(
+        dominio="conversations.mode",
+        caminho=("properties", "payload", "properties", "modo"),
+        razao=(
+            "o modo que o `conversation.mode_changed` publica desde a v3 "
+            "(KAM-326). A v2 tinha tres valores para os quatro modos e o "
+            "`dono` saia como `humano`; um modo novo na coluna que o contrato "
+            "nao tenha volta a colapsar"
         ),
         universal=False,
     ),

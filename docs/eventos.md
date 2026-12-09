@@ -550,7 +550,7 @@ emite é especulação.
 | `channel.updated` | CHR | CHR (invalida a cache) | tenant | P0 | P | `phone_number_id`, `motivo` |
 | `channel.inactivity_warning` | CHR | AGR, Ops | tenant | P0 | P | `phone_number_id` |
 | `contact.merged` | CHR | AGR, COM, DAT | contact | P1 | P | `contact_id`, `merged_into` |
-| `conversation.mode_changed` | HND | AGR, Ops | conversa | P1 | P | `thread_id`, `channel_mode` |
+| `conversation.mode_changed` | HND | AGR, Ops | conversa | P1 | P | `thread_id`, `modo` (v3, KAM-326; a v1 e a v2 tinham `channel_mode`) |
 | `booking.created` | SRV | AGR, DAT | booking | P1 | P | `booking_id`, `contact_id`, `service_id`, `resource_id`?, `inicio_at`, `fim_at` |
 | `booking.reminder_due` | SRV | COM (`servicos/reminders`) | booking | P1 | P | `booking_id`, `inicio_at` |
 | `booking.cancelled` | SRV | AGR, DAT | booking | P1 | P | `booking_id`, `motivo` |
@@ -596,3 +596,4 @@ fica o que o envelope não traz e mais nada.
 | 1.6 | Novembro 2026 | **KAM-071: as lacunas 4 e 5 do §9 ficam pagas, menos o agendador.** O `db/eventos_particoes.py` que o §7 dava por fazer nasceu como `db/particoes.py`, para as duas tabelas particionadas (`events_log` e `dat.llm_call_log`), e a retenção do *outbox* publicado é uma classe do `kamba_core.retencao`. | Equipa KAMBÁ |
 | 1.7 | Novembro 2026 | **KAM-050.** §10: entram `order.exception` e `order.refund_requested`, os dois tipos que o KAM-050 publica (o catálogo passa a quarenta tipos). Os consumidores são os do `tecnica/06` §5; nenhum está implementado, e é isso que a secção de verificação do KAM-050 diz da notificação ao dono e a ops. | Equipa KAMBÁ |
 | 1.8 | Novembro 2026 | **KAM-264.** §6: o compose de desenvolvimento migra a base no `up`, e o publicador fica atrás do perfil `consumidores` por tamanho da pilha e não por falta de tabelas. | Equipa KAMBÁ |
+| 1.9 | Dezembro 2026 | **KAM-326.** §10: a carga do `conversation.mode_changed` é a da `v3`, `thread_id` e `modo` com os quatro modos da conversa. | Equipa KAMBÁ |

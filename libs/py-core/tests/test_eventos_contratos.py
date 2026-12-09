@@ -37,8 +37,8 @@ PROIBIDOS = ("telefone", "msisdn", "bsuid", "nome", "morada", "texto", "email")
 
 
 #: Os contratos: dois por pasta desde o KAM-159 — 92 ficheiros em 46 pastas
-#: desde o KAM-122.
-ESPERADOS_CONTRATOS = 92
+#: desde o KAM-122 —, e 93 com a `v3` de `conversation.mode_changed` (KAM-326).
+ESPERADOS_CONTRATOS = 93
 
 
 def versoes_de(tipo: str) -> list[int]:
@@ -81,21 +81,21 @@ class TestCatalogoGerado(unittest.TestCase):
     def test_os_obrigatorios_e_os_permitidos_sao_os_do_schema(self) -> None:
         """Em **todas** as versoes.
 
-        Uma entrada so do catalogo para varias versoes e uma afirmacao: a de
-        que o payload tem os mesmos campos em todas. O gerador recusa gerar
-        quando nao tem (`NaoSeiTraduzirError`); aqui verifica-se o resultado,
-        que e onde a afirmacao se pagaria se fosse falsa.
+        A forma e por versao desde o KAM-326: a v3 de
+        `conversation.mode_changed` troca o `channel_mode` pelo `modo`. Aqui
+        verifica-se que a forma de cada versao e a do schema dessa versao.
         """
         medidos = 0
         for tipo, entrada in CATALOGO.items():
             for versao in versoes_de(tipo):
                 with self.subTest(tipo=tipo, versao=versao):
                     payload = payload_de(tipo, versao)
+                    forma = entrada["formas"][versao]
                     self.assertEqual(
-                        sorted(entrada["obrigatorios"]), sorted(payload.get("required") or [])
+                        sorted(forma["obrigatorios"]), sorted(payload.get("required") or [])
                     )
                     self.assertEqual(
-                        sorted(entrada["permitidos"]), sorted(payload.get("properties") or {})
+                        sorted(forma["permitidos"]), sorted(payload.get("properties") or {})
                     )
                 medidos += 1
         self.assertEqual(medidos, ESPERADOS_CONTRATOS)
@@ -115,10 +115,11 @@ class TestCatalogoGerado(unittest.TestCase):
     def test_todo_o_obrigatorio_e_permitido(self) -> None:
         """Um `required` sobre um campo nao declarado e um schema impossivel."""
         for tipo, entrada in CATALOGO.items():
-            with self.subTest(tipo=tipo):
-                self.assertLessEqual(
-                    set(entrada["obrigatorios"]), set(entrada["permitidos"])
-                )
+            for versao, forma in entrada["formas"].items():
+                with self.subTest(tipo=tipo, versao=versao):
+                    self.assertLessEqual(
+                        set(forma["obrigatorios"]), set(forma["permitidos"])
+                    )
 
     def test_nenhum_campo_tem_nome_de_dado_pessoal(self) -> None:
         """O terceiro caminho ate a mesma regra do §7.3.
@@ -130,8 +131,11 @@ class TestCatalogoGerado(unittest.TestCase):
         """
         import re
 
+        # Os campos de **todas** as versoes (KAM-326): um nome proibido que
+        # so uma versao nova traga tambem tem de falhar.
         for tipo, entrada in CATALOGO.items():
-            for campo in entrada["permitidos"]:
+            campos = {c for forma in entrada["formas"].values() for c in forma["permitidos"]}
+            for campo in sorted(campos):
                 segmentos = set(re.split(r"[^a-z0-9]+", str(campo).lower()))
                 with self.subTest(tipo=tipo, campo=campo):
                     self.assertEqual(segmentos & set(PROIBIDOS), set())
@@ -159,7 +163,7 @@ class TestTiposGerados(unittest.TestCase):
 
         self.assertEqual(
             sorted(PayloadOrderPaid.__annotations__),
-            sorted(CATALOGO["order.paid"]["permitidos"]),
+            sorted(CATALOGO["order.paid"]["formas"][1]["permitidos"]),
         )
 
     def test_o_obrigatorio_e_obrigatorio_tambem_em_python(self) -> None:
@@ -178,16 +182,19 @@ class TestTiposGerados(unittest.TestCase):
             base = "Payload" + "".join(
                 p.capitalize() for p in tipo.replace(".", "_").split("_")
             )
-            obrigatorios = set(entrada["obrigatorios"])
-            opcionais = set(entrada["permitidos"]) - obrigatorios
-            with_optional += bool(opcionais)
+            tem_opcional = False
             for versao in versoes_de(tipo):
+                forma = entrada["formas"][versao]
+                obrigatorios = set(forma["obrigatorios"])
+                opcionais = set(forma["permitidos"]) - obrigatorios
+                tem_opcional = tem_opcional or bool(opcionais)
                 # A `v1` fica com o nome sem sufixo: renomea-la seria quebrar
                 # quem a importa por causa de uma versao nova de outro tipo.
                 classe = getattr(contratos, base if versao == 1 else f"{base}V{versao}")
                 with self.subTest(tipo=tipo, versao=versao):
                     self.assertEqual(set(classe.__required_keys__), obrigatorios)
                     self.assertEqual(set(classe.__optional_keys__), opcionais)
+            with_optional += tem_opcional
         self.assertGreater(with_optional, 0, "nenhum contrato tem campo opcional: o teste nao prova nada")
 
 

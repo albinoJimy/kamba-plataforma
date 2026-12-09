@@ -754,7 +754,7 @@ describe("os modos da conversa contra a base", () => {
         tipo: string;
         versao: number;
         envelope: {
-          payload: { thread_id: string; channel_mode: string };
+          payload: { thread_id: string; modo: string };
           classe_pii: string;
         };
       }>(
@@ -763,11 +763,11 @@ describe("os modos da conversa contra a base", () => {
       );
       assert.equal(rows.length, 1);
       assert.equal(rows[0]?.tipo, "conversation.mode_changed");
-      assert.equal(rows[0]?.versao, 2);
+      assert.equal(rows[0]?.versao, 3);
       assert.equal(rows[0]?.envelope.classe_pii, "P0");
-      // **`dono` sai como `humano`**, e a perda está declarada em
-      // `MODO_PARA_CHANNEL_MODE`: o contrato publicado tem três valores.
-      assert.equal(rows[0]?.envelope.payload.channel_mode, "humano");
+      // **`dono` sai como `dono`** desde a v3 (KAM-326): até à v2 saía como
+      // `humano`, e um consumidor não o distinguia de um agente no Chatwoot.
+      assert.equal(rows[0]?.envelope.payload.modo, "dono");
       assert.equal(rows[0]?.envelope.payload.thread_id, `${tenantA}:${conversa.contactId}`);
     });
 
@@ -789,13 +789,13 @@ describe("os modos da conversa contra a base", () => {
         [r.eventoId],
       );
       const payload = rows[0]?.envelope.payload ?? {};
-      assert.deepEqual(Object.keys(payload).sort(), ["channel_mode", "thread_id"]);
+      assert.deepEqual(Object.keys(payload).sort(), ["modo", "thread_id"]);
       assert.equal(rows[0]?.agregado_id, conversa.id);
       const texto = JSON.stringify(payload);
 
       // **Os canários são valores inteiros, e não sequências de dígitos** — e é
       // um defeito medido (KAM-166). A primeira versão desta asserção procurava
-      // `"999"` no texto do payload; o payload é `{channel_mode, thread_id}` e o
+      // `"999"` no texto do payload; o payload é `{modo, thread_id}` e o
       // `thread_id` é `tenant_id:contact_id`, ou seja **64 dígitos
       // hexadecimais** vindos de dois `gen_random_uuid()`. A probabilidade de
       // `999` nascer de um UUID em alguma das 62 posições é

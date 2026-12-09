@@ -5,19 +5,15 @@
  * contrato publicado exige, valida-o **antes** de qualquer escrita, e chama
  * `platform.evt_emitir` com o papel `kamba_app` e contexto de tenant.
  *
- * ## O tipo já existia, e a carga dele não chega
+ * ## A carga é a da `v3`, com os quatro modos (KAM-326)
  *
- * O critério 6 escreve «(tipo acrescentado ao catálogo, KAM-007)». Fui ver:
- * `contratos/eventos/conversation.mode_changed/` **existe**, com `v1` e `v2`, e
- * nenhuma das duas é deste ticket — são do KAM-007/KAM-159. Portanto não há
- * nada a acrescentar, e dizê-lo é melhor do que inventar um contrato novo.
- *
- * O que **não** chega é o domínio: a carga é `{thread_id, channel_mode}` com
- * `channel_mode ∈ {ai, humano, desligado}` e `additionalProperties: false`, e os
- * nossos modos são **quatro**. O `dono` e o `humano` saem os dois como `humano`,
- * e um consumidor do barramento não os distingue. A correspondência e a razão de
- * cada linha estão em `MODO_PARA_CHANNEL_MODE`; a decisão de criar (ou não) uma
- * `v3` de quatro valores é do KAM-007 e devolve-se a quem escreveu o critério.
+ * O tipo já existia antes do KAM-018 (`v1` e `v2`, do KAM-007/KAM-159), com
+ * `channel_mode ∈ {ai, humano, desligado}`: três valores para quatro modos, e o
+ * `dono` e o `humano` saíam os dois como `humano`. A decisão do fundador de
+ * 2026-12-09 publicou a `v3`, com `modo ∈ {bot, dono, humano, pausada}` — o
+ * domínio de `conversations.mode` sem tradução —, e este produtor emite-a. A
+ * tabela de colapso saiu; o `contract_diff dominios` prende o `enum` da v3 ao
+ * domínio do dicionário.
  *
  * ## A validação corre **antes** do SQL
  *
@@ -34,14 +30,13 @@
  * `conversation_id`, também um UUID nosso.
  */
 
-import type { PayloadConversationModeChangedV2 } from "@kamba/contracts";
+import type { PayloadConversationModeChangedV3 } from "@kamba/contracts";
 
 import { threadIdDe } from "../chr/contrato.ts";
 import { validarPayload } from "../eventos/contratos.ts";
 import {
   AGREGADO_MODE_CHANGED,
   type ClienteSql,
-  MODO_PARA_CHANNEL_MODE,
   type Modo,
   TIPO_MODE_CHANGED,
   VERSAO_MODE_CHANGED,
@@ -53,20 +48,14 @@ export { threadIdDe };
 /**
  * O payload do contrato publicado, a partir de um modo nosso.
  *
- * Exportada e testada à parte porque é aqui que vive a perda: `dono` e `humano`
- * colapsam num `humano`, e uma tabela que mapeasse `dono` para `desligado`
- * publicava «não há ninguém a falar» sobre uma conversa em que o dono está a
- * falar. Ver `MODO_PARA_CHANNEL_MODE`.
+ * O modo vai **como está**: o `enum` da v3 é o domínio de `conversations.mode`,
+ * e o compilador recusa um `Modo` que o contrato não tenha.
  */
 export function payloadDoModo(
   threadId: string,
   modo: Modo,
-): PayloadConversationModeChangedV2 {
-  const channelMode = MODO_PARA_CHANNEL_MODE[modo];
-  return {
-    thread_id: threadId,
-    channel_mode: channelMode as PayloadConversationModeChangedV2["channel_mode"],
-  };
+): PayloadConversationModeChangedV3 {
+  return { thread_id: threadId, modo };
 }
 
 /**

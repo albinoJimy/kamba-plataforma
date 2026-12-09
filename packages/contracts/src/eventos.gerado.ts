@@ -205,6 +205,12 @@ export interface PayloadConversationModeChangedV2 {
   readonly channel_mode: "ai" | "humano" | "desligado";
 }
 
+/** Payload de `conversation.mode_changed` v3. */
+export interface PayloadConversationModeChangedV3 {
+  readonly thread_id: string;
+  readonly modo: "bot" | "dono" | "humano" | "pausada";
+}
+
 /** Payload de `order.cancelled` v1. */
 export interface PayloadOrderCancelled {
   readonly order_id: string;
@@ -699,245 +705,623 @@ export interface PayloadTenantSuspendedV2 {
   readonly motivo: string;
 }
 
+/** Os campos do payload de uma versao: os que tem de vir e os que podem vir. */
+export interface FormaDoPayload {
+  readonly obrigatorios: readonly string[];
+  readonly permitidos: readonly string[];
+}
+
 /** O que o `validarPayload` precisa de saber de cada contrato. */
 export interface EntradaDoCatalogo {
   /** Todas as versoes publicadas deste tipo, por ordem crescente. */
   readonly versoes: readonly number[];
-  readonly obrigatorios: readonly string[];
-  readonly permitidos: readonly string[];
+  /** A forma do payload de cada versao: pode mudar entre versoes (KAM-326). */
+  readonly formas: Readonly<Record<number, FormaDoPayload>>;
 }
 
 /** Todos os contratos, por tipo. A lista e fechada: um tipo fora dela e desconhecido. */
 export const CATALOGO = {
   "agent.replied": {
     versoes: [1, 2],
-    obrigatorios: ["canal", "contact_id", "conversation_id", "reply_id", "thread_id"],
-    permitidos: ["canal", "contact_id", "conversation_id", "reply_id", "thread_id"],
+    formas: {
+      1: {
+        obrigatorios: ["canal", "contact_id", "conversation_id", "reply_id", "thread_id"],
+        permitidos: ["canal", "contact_id", "conversation_id", "reply_id", "thread_id"],
+      },
+      2: {
+        obrigatorios: ["canal", "contact_id", "conversation_id", "reply_id", "thread_id"],
+        permitidos: ["canal", "contact_id", "conversation_id", "reply_id", "thread_id"],
+      },
+    },
   },
   "billing.cycle_paid": {
     versoes: [1, 2],
-    obrigatorios: ["billing_cycle_id", "charge_id", "currency", "periodo_fim", "periodo_inicio", "subscription_id", "valor_minor"],
-    permitidos: ["billing_cycle_id", "charge_id", "currency", "periodo_fim", "periodo_inicio", "subscription_id", "valor_minor"],
+    formas: {
+      1: {
+        obrigatorios: ["billing_cycle_id", "charge_id", "currency", "periodo_fim", "periodo_inicio", "subscription_id", "valor_minor"],
+        permitidos: ["billing_cycle_id", "charge_id", "currency", "periodo_fim", "periodo_inicio", "subscription_id", "valor_minor"],
+      },
+      2: {
+        obrigatorios: ["billing_cycle_id", "charge_id", "currency", "periodo_fim", "periodo_inicio", "subscription_id", "valor_minor"],
+        permitidos: ["billing_cycle_id", "charge_id", "currency", "periodo_fim", "periodo_inicio", "subscription_id", "valor_minor"],
+      },
+    },
   },
   "booking.cancelled": {
     versoes: [1, 2],
-    obrigatorios: ["booking_id", "motivo"],
-    permitidos: ["booking_id", "motivo"],
+    formas: {
+      1: {
+        obrigatorios: ["booking_id", "motivo"],
+        permitidos: ["booking_id", "motivo"],
+      },
+      2: {
+        obrigatorios: ["booking_id", "motivo"],
+        permitidos: ["booking_id", "motivo"],
+      },
+    },
   },
   "booking.created": {
     versoes: [1, 2],
-    obrigatorios: ["booking_id", "contact_id", "fim_at", "inicio_at", "service_id"],
-    permitidos: ["booking_id", "contact_id", "fim_at", "inicio_at", "resource_id", "service_id"],
+    formas: {
+      1: {
+        obrigatorios: ["booking_id", "contact_id", "fim_at", "inicio_at", "service_id"],
+        permitidos: ["booking_id", "contact_id", "fim_at", "inicio_at", "resource_id", "service_id"],
+      },
+      2: {
+        obrigatorios: ["booking_id", "contact_id", "fim_at", "inicio_at", "service_id"],
+        permitidos: ["booking_id", "contact_id", "fim_at", "inicio_at", "resource_id", "service_id"],
+      },
+    },
   },
   "booking.reminder_due": {
     versoes: [1, 2],
-    obrigatorios: ["booking_id", "inicio_at"],
-    permitidos: ["booking_id", "inicio_at"],
+    formas: {
+      1: {
+        obrigatorios: ["booking_id", "inicio_at"],
+        permitidos: ["booking_id", "inicio_at"],
+      },
+      2: {
+        obrigatorios: ["booking_id", "inicio_at"],
+        permitidos: ["booking_id", "inicio_at"],
+      },
+    },
   },
   "catalog.price_changed": {
     versoes: [1, 2],
-    obrigatorios: ["currency", "preco_tipo", "sku"],
-    permitidos: ["currency", "preco_minor", "preco_tipo", "sku"],
+    formas: {
+      1: {
+        obrigatorios: ["currency", "preco_tipo", "sku"],
+        permitidos: ["currency", "preco_minor", "preco_tipo", "sku"],
+      },
+      2: {
+        obrigatorios: ["currency", "preco_tipo", "sku"],
+        permitidos: ["currency", "preco_minor", "preco_tipo", "sku"],
+      },
+    },
   },
   "catalog.product_changed": {
     versoes: [1, 2],
-    obrigatorios: ["estado", "sku"],
-    permitidos: ["estado", "sku"],
+    formas: {
+      1: {
+        obrigatorios: ["estado", "sku"],
+        permitidos: ["estado", "sku"],
+      },
+      2: {
+        obrigatorios: ["estado", "sku"],
+        permitidos: ["estado", "sku"],
+      },
+    },
   },
   "channel.inactivity_warning": {
     versoes: [1, 2],
-    obrigatorios: ["phone_number_id"],
-    permitidos: ["phone_number_id"],
+    formas: {
+      1: {
+        obrigatorios: ["phone_number_id"],
+        permitidos: ["phone_number_id"],
+      },
+      2: {
+        obrigatorios: ["phone_number_id"],
+        permitidos: ["phone_number_id"],
+      },
+    },
   },
   "channel.updated": {
     versoes: [1, 2],
-    obrigatorios: ["motivo", "phone_number_id"],
-    permitidos: ["motivo", "phone_number_id"],
+    formas: {
+      1: {
+        obrigatorios: ["motivo", "phone_number_id"],
+        permitidos: ["motivo", "phone_number_id"],
+      },
+      2: {
+        obrigatorios: ["motivo", "phone_number_id"],
+        permitidos: ["motivo", "phone_number_id"],
+      },
+    },
   },
   "consent.recorded": {
     versoes: [1, 2],
-    obrigatorios: ["contact_id", "finalidade", "origem"],
-    permitidos: ["contact_id", "finalidade", "origem"],
+    formas: {
+      1: {
+        obrigatorios: ["contact_id", "finalidade", "origem"],
+        permitidos: ["contact_id", "finalidade", "origem"],
+      },
+      2: {
+        obrigatorios: ["contact_id", "finalidade", "origem"],
+        permitidos: ["contact_id", "finalidade", "origem"],
+      },
+    },
   },
   "consent.withdrawn": {
     versoes: [1, 2],
-    obrigatorios: ["contact_id", "finalidade"],
-    permitidos: ["contact_id", "finalidade"],
+    formas: {
+      1: {
+        obrigatorios: ["contact_id", "finalidade"],
+        permitidos: ["contact_id", "finalidade"],
+      },
+      2: {
+        obrigatorios: ["contact_id", "finalidade"],
+        permitidos: ["contact_id", "finalidade"],
+      },
+    },
   },
   "contact.merged": {
     versoes: [1, 2],
-    obrigatorios: ["contact_id", "merged_into"],
-    permitidos: ["contact_id", "merged_into"],
+    formas: {
+      1: {
+        obrigatorios: ["contact_id", "merged_into"],
+        permitidos: ["contact_id", "merged_into"],
+      },
+      2: {
+        obrigatorios: ["contact_id", "merged_into"],
+        permitidos: ["contact_id", "merged_into"],
+      },
+    },
   },
   "content.approved": {
     versoes: [1, 2],
-    obrigatorios: ["content_item_id", "versao"],
-    permitidos: ["content_item_id", "versao"],
+    formas: {
+      1: {
+        obrigatorios: ["content_item_id", "versao"],
+        permitidos: ["content_item_id", "versao"],
+      },
+      2: {
+        obrigatorios: ["content_item_id", "versao"],
+        permitidos: ["content_item_id", "versao"],
+      },
+    },
   },
   "conversation.mode_changed": {
-    versoes: [1, 2],
-    obrigatorios: ["channel_mode", "thread_id"],
-    permitidos: ["channel_mode", "thread_id"],
+    versoes: [1, 2, 3],
+    formas: {
+      1: {
+        obrigatorios: ["channel_mode", "thread_id"],
+        permitidos: ["channel_mode", "thread_id"],
+      },
+      2: {
+        obrigatorios: ["channel_mode", "thread_id"],
+        permitidos: ["channel_mode", "thread_id"],
+      },
+      3: {
+        obrigatorios: ["modo", "thread_id"],
+        permitidos: ["modo", "thread_id"],
+      },
+    },
   },
   "order.cancelled": {
     versoes: [1, 2],
-    obrigatorios: ["motivo", "order_id"],
-    permitidos: ["motivo", "order_id"],
+    formas: {
+      1: {
+        obrigatorios: ["motivo", "order_id"],
+        permitidos: ["motivo", "order_id"],
+      },
+      2: {
+        obrigatorios: ["motivo", "order_id"],
+        permitidos: ["motivo", "order_id"],
+      },
+    },
   },
   "order.created": {
     versoes: [1, 2],
-    obrigatorios: ["contact_id", "currency", "entrega_modo", "linhas", "numero_publico", "order_id", "origem", "total_minor"],
-    permitidos: ["contact_id", "currency", "entrega_modo", "expira_at", "linhas", "numero_publico", "order_id", "origem", "total_minor"],
+    formas: {
+      1: {
+        obrigatorios: ["contact_id", "currency", "entrega_modo", "linhas", "numero_publico", "order_id", "origem", "total_minor"],
+        permitidos: ["contact_id", "currency", "entrega_modo", "expira_at", "linhas", "numero_publico", "order_id", "origem", "total_minor"],
+      },
+      2: {
+        obrigatorios: ["contact_id", "currency", "entrega_modo", "linhas", "numero_publico", "order_id", "origem", "total_minor"],
+        permitidos: ["contact_id", "currency", "entrega_modo", "expira_at", "linhas", "numero_publico", "order_id", "origem", "total_minor"],
+      },
+    },
   },
   "order.delivered": {
     versoes: [1, 2],
-    obrigatorios: ["entrega_confirmada_por", "order_id"],
-    permitidos: ["entrega_confirmada_por", "order_id"],
+    formas: {
+      1: {
+        obrigatorios: ["entrega_confirmada_por", "order_id"],
+        permitidos: ["entrega_confirmada_por", "order_id"],
+      },
+      2: {
+        obrigatorios: ["entrega_confirmada_por", "order_id"],
+        permitidos: ["entrega_confirmada_por", "order_id"],
+      },
+    },
   },
   "order.exception": {
     versoes: [1, 2],
-    obrigatorios: ["evento_pagamento_id", "excepcao", "order_id"],
-    permitidos: ["evento_pagamento_id", "excepcao", "order_id"],
+    formas: {
+      1: {
+        obrigatorios: ["evento_pagamento_id", "excepcao", "order_id"],
+        permitidos: ["evento_pagamento_id", "excepcao", "order_id"],
+      },
+      2: {
+        obrigatorios: ["evento_pagamento_id", "excepcao", "order_id"],
+        permitidos: ["evento_pagamento_id", "excepcao", "order_id"],
+      },
+    },
   },
   "order.expired": {
     versoes: [1, 2],
-    obrigatorios: ["expira_at", "order_id"],
-    permitidos: ["expira_at", "order_id"],
+    formas: {
+      1: {
+        obrigatorios: ["expira_at", "order_id"],
+        permitidos: ["expira_at", "order_id"],
+      },
+      2: {
+        obrigatorios: ["expira_at", "order_id"],
+        permitidos: ["expira_at", "order_id"],
+      },
+    },
   },
   "order.paid": {
     versoes: [1, 2],
-    obrigatorios: ["currency", "order_id", "paga_via", "valor_minor"],
-    permitidos: ["currency", "order_id", "paga_via", "valor_minor"],
+    formas: {
+      1: {
+        obrigatorios: ["currency", "order_id", "paga_via", "valor_minor"],
+        permitidos: ["currency", "order_id", "paga_via", "valor_minor"],
+      },
+      2: {
+        obrigatorios: ["currency", "order_id", "paga_via", "valor_minor"],
+        permitidos: ["currency", "order_id", "paga_via", "valor_minor"],
+      },
+    },
   },
   "order.refund_requested": {
     versoes: [1, 2],
-    obrigatorios: ["currency", "motivo", "order_id", "valor_minor"],
-    permitidos: ["currency", "motivo", "order_id", "valor_minor"],
+    formas: {
+      1: {
+        obrigatorios: ["currency", "motivo", "order_id", "valor_minor"],
+        permitidos: ["currency", "motivo", "order_id", "valor_minor"],
+      },
+      2: {
+        obrigatorios: ["currency", "motivo", "order_id", "valor_minor"],
+        permitidos: ["currency", "motivo", "order_id", "valor_minor"],
+      },
+    },
   },
   "payment.confirmed": {
     versoes: [1, 2],
-    obrigatorios: ["autenticacao", "currency", "order_id", "provider", "referencia", "valor_minor"],
-    permitidos: ["autenticacao", "currency", "order_id", "provider", "referencia", "valor_minor"],
+    formas: {
+      1: {
+        obrigatorios: ["autenticacao", "currency", "order_id", "provider", "referencia", "valor_minor"],
+        permitidos: ["autenticacao", "currency", "order_id", "provider", "referencia", "valor_minor"],
+      },
+      2: {
+        obrigatorios: ["autenticacao", "currency", "order_id", "provider", "referencia", "valor_minor"],
+        permitidos: ["autenticacao", "currency", "order_id", "provider", "referencia", "valor_minor"],
+      },
+    },
   },
   "payment.expired": {
     versoes: [1, 2],
-    obrigatorios: ["expira_at", "order_id", "provider", "referencia"],
-    permitidos: ["expira_at", "order_id", "provider", "referencia"],
+    formas: {
+      1: {
+        obrigatorios: ["expira_at", "order_id", "provider", "referencia"],
+        permitidos: ["expira_at", "order_id", "provider", "referencia"],
+      },
+      2: {
+        obrigatorios: ["expira_at", "order_id", "provider", "referencia"],
+        permitidos: ["expira_at", "order_id", "provider", "referencia"],
+      },
+    },
   },
   "payment.failed": {
     versoes: [1, 2],
-    obrigatorios: ["motivo", "order_id", "provider"],
-    permitidos: ["motivo", "order_id", "provider", "referencia"],
+    formas: {
+      1: {
+        obrigatorios: ["motivo", "order_id", "provider"],
+        permitidos: ["motivo", "order_id", "provider", "referencia"],
+      },
+      2: {
+        obrigatorios: ["motivo", "order_id", "provider"],
+        permitidos: ["motivo", "order_id", "provider", "referencia"],
+      },
+    },
   },
   "payment.manual_confirmed": {
     versoes: [1, 2],
-    obrigatorios: ["autenticacao", "currency", "order_id", "valor_minor"],
-    permitidos: ["autenticacao", "currency", "order_id", "valor_minor"],
+    formas: {
+      1: {
+        obrigatorios: ["autenticacao", "currency", "order_id", "valor_minor"],
+        permitidos: ["autenticacao", "currency", "order_id", "valor_minor"],
+      },
+      2: {
+        obrigatorios: ["autenticacao", "currency", "order_id", "valor_minor"],
+        permitidos: ["autenticacao", "currency", "order_id", "valor_minor"],
+      },
+    },
   },
   "payment.reference_issued": {
     versoes: [1, 2],
-    obrigatorios: ["currency", "expira_at", "order_id", "provider", "referencia", "valor_minor"],
-    permitidos: ["currency", "expira_at", "order_id", "provider", "referencia", "valor_minor"],
+    formas: {
+      1: {
+        obrigatorios: ["currency", "expira_at", "order_id", "provider", "referencia", "valor_minor"],
+        permitidos: ["currency", "expira_at", "order_id", "provider", "referencia", "valor_minor"],
+      },
+      2: {
+        obrigatorios: ["currency", "expira_at", "order_id", "provider", "referencia", "valor_minor"],
+        permitidos: ["currency", "expira_at", "order_id", "provider", "referencia", "valor_minor"],
+      },
+    },
   },
   "privacy.erasure_applied": {
     versoes: [1, 2],
-    obrigatorios: ["contact_id"],
-    permitidos: ["contact_id"],
+    formas: {
+      1: {
+        obrigatorios: ["contact_id"],
+        permitidos: ["contact_id"],
+      },
+      2: {
+        obrigatorios: ["contact_id"],
+        permitidos: ["contact_id"],
+      },
+    },
   },
   "privacy.erasure_requested": {
     versoes: [1, 2],
-    obrigatorios: ["contact_id"],
-    permitidos: ["contact_id"],
+    formas: {
+      1: {
+        obrigatorios: ["contact_id"],
+        permitidos: ["contact_id"],
+      },
+      2: {
+        obrigatorios: ["contact_id"],
+        permitidos: ["contact_id"],
+      },
+    },
   },
   "query.handoff": {
     versoes: [1, 2],
-    obrigatorios: ["motivo", "thread_id", "turn_id"],
-    permitidos: ["motivo", "thread_id", "turn_id"],
+    formas: {
+      1: {
+        obrigatorios: ["motivo", "thread_id", "turn_id"],
+        permitidos: ["motivo", "thread_id", "turn_id"],
+      },
+      2: {
+        obrigatorios: ["motivo", "thread_id", "turn_id"],
+        permitidos: ["motivo", "thread_id", "turn_id"],
+      },
+    },
   },
   "query.resolved": {
     versoes: [1, 2],
-    obrigatorios: ["thread_id", "turn_id"],
-    permitidos: ["thread_id", "turn_id"],
+    formas: {
+      1: {
+        obrigatorios: ["thread_id", "turn_id"],
+        permitidos: ["thread_id", "turn_id"],
+      },
+      2: {
+        obrigatorios: ["thread_id", "turn_id"],
+        permitidos: ["thread_id", "turn_id"],
+      },
+    },
   },
   "query.unresolved": {
     versoes: [1, 2],
-    obrigatorios: ["thread_id", "turn_id"],
-    permitidos: ["thread_id", "turn_id"],
+    formas: {
+      1: {
+        obrigatorios: ["thread_id", "turn_id"],
+        permitidos: ["thread_id", "turn_id"],
+      },
+      2: {
+        obrigatorios: ["thread_id", "turn_id"],
+        permitidos: ["thread_id", "turn_id"],
+      },
+    },
   },
   "quote.requested": {
     versoes: [1, 2],
-    obrigatorios: ["contact_id", "quote_id", "sku"],
-    permitidos: ["contact_id", "quantidade", "quote_id", "sku"],
+    formas: {
+      1: {
+        obrigatorios: ["contact_id", "quote_id", "sku"],
+        permitidos: ["contact_id", "quantidade", "quote_id", "sku"],
+      },
+      2: {
+        obrigatorios: ["contact_id", "quote_id", "sku"],
+        permitidos: ["contact_id", "quantidade", "quote_id", "sku"],
+      },
+    },
   },
   "quote.sent": {
     versoes: [1, 2],
-    obrigatorios: ["contact_id", "currency", "quote_id", "sku", "validade_ate", "valor_minor"],
-    permitidos: ["contact_id", "currency", "quote_id", "sku", "validade_ate", "valor_minor"],
+    formas: {
+      1: {
+        obrigatorios: ["contact_id", "currency", "quote_id", "sku", "validade_ate", "valor_minor"],
+        permitidos: ["contact_id", "currency", "quote_id", "sku", "validade_ate", "valor_minor"],
+      },
+      2: {
+        obrigatorios: ["contact_id", "currency", "quote_id", "sku", "validade_ate", "valor_minor"],
+        permitidos: ["contact_id", "currency", "quote_id", "sku", "validade_ate", "valor_minor"],
+      },
+    },
   },
   "review.created": {
     versoes: [1, 2],
-    obrigatorios: ["nota", "order_id", "review_id"],
-    permitidos: ["nota", "order_id", "review_id"],
+    formas: {
+      1: {
+        obrigatorios: ["nota", "order_id", "review_id"],
+        permitidos: ["nota", "order_id", "review_id"],
+      },
+      2: {
+        obrigatorios: ["nota", "order_id", "review_id"],
+        permitidos: ["nota", "order_id", "review_id"],
+      },
+    },
   },
   "review.requested": {
     versoes: [1, 2],
-    obrigatorios: ["order_id"],
-    permitidos: ["order_id"],
+    formas: {
+      1: {
+        obrigatorios: ["order_id"],
+        permitidos: ["order_id"],
+      },
+      2: {
+        obrigatorios: ["order_id"],
+        permitidos: ["order_id"],
+      },
+    },
   },
   "screening.violation_detected": {
     versoes: [1, 2],
-    obrigatorios: ["regras", "sha256", "sku", "versao_politica"],
-    permitidos: ["regras", "sha256", "sku", "versao_politica"],
+    formas: {
+      1: {
+        obrigatorios: ["regras", "sha256", "sku", "versao_politica"],
+        permitidos: ["regras", "sha256", "sku", "versao_politica"],
+      },
+      2: {
+        obrigatorios: ["regras", "sha256", "sku", "versao_politica"],
+        permitidos: ["regras", "sha256", "sku", "versao_politica"],
+      },
+    },
   },
   "stock.adjusted": {
     versoes: [1, 2],
-    obrigatorios: ["motivo", "qty", "sku"],
-    permitidos: ["motivo", "qty", "sku"],
+    formas: {
+      1: {
+        obrigatorios: ["motivo", "qty", "sku"],
+        permitidos: ["motivo", "qty", "sku"],
+      },
+      2: {
+        obrigatorios: ["motivo", "qty", "sku"],
+        permitidos: ["motivo", "qty", "sku"],
+      },
+    },
   },
   "stock.low": {
     versoes: [1, 2],
-    obrigatorios: ["qty", "sku"],
-    permitidos: ["qty", "sku"],
+    formas: {
+      1: {
+        obrigatorios: ["qty", "sku"],
+        permitidos: ["qty", "sku"],
+      },
+      2: {
+        obrigatorios: ["qty", "sku"],
+        permitidos: ["qty", "sku"],
+      },
+    },
   },
   "stock.released": {
     versoes: [1, 2],
-    obrigatorios: ["motivo", "order_id", "qty", "sku"],
-    permitidos: ["motivo", "order_id", "qty", "sku"],
+    formas: {
+      1: {
+        obrigatorios: ["motivo", "order_id", "qty", "sku"],
+        permitidos: ["motivo", "order_id", "qty", "sku"],
+      },
+      2: {
+        obrigatorios: ["motivo", "order_id", "qty", "sku"],
+        permitidos: ["motivo", "order_id", "qty", "sku"],
+      },
+    },
   },
   "stock.reserved": {
     versoes: [1, 2],
-    obrigatorios: ["expira_at", "order_id", "qty", "sku"],
-    permitidos: ["expira_at", "order_id", "qty", "sku"],
+    formas: {
+      1: {
+        obrigatorios: ["expira_at", "order_id", "qty", "sku"],
+        permitidos: ["expira_at", "order_id", "qty", "sku"],
+      },
+      2: {
+        obrigatorios: ["expira_at", "order_id", "qty", "sku"],
+        permitidos: ["expira_at", "order_id", "qty", "sku"],
+      },
+    },
   },
   "tenant.activated": {
     versoes: [1, 2],
-    obrigatorios: [],
-    permitidos: ["intervencao_humana", "onboarding_id", "owner_active_seconds", "plano"],
+    formas: {
+      1: {
+        obrigatorios: [],
+        permitidos: ["intervencao_humana", "onboarding_id", "owner_active_seconds", "plano"],
+      },
+      2: {
+        obrigatorios: [],
+        permitidos: ["intervencao_humana", "onboarding_id", "owner_active_seconds", "plano"],
+      },
+    },
   },
   "tenant.approved": {
     versoes: [1, 2],
-    obrigatorios: ["plano", "vertical"],
-    permitidos: ["currency", "intervencao_humana", "kyc_nivel", "onboarding_id", "plano", "tecto_inicial_minor", "vertical"],
+    formas: {
+      1: {
+        obrigatorios: ["plano", "vertical"],
+        permitidos: ["currency", "intervencao_humana", "kyc_nivel", "onboarding_id", "plano", "tecto_inicial_minor", "vertical"],
+      },
+      2: {
+        obrigatorios: ["plano", "vertical"],
+        permitidos: ["currency", "intervencao_humana", "kyc_nivel", "onboarding_id", "plano", "tecto_inicial_minor", "vertical"],
+      },
+    },
   },
   "tenant.closed": {
     versoes: [1, 2],
-    obrigatorios: ["motivo"],
-    permitidos: ["motivo"],
+    formas: {
+      1: {
+        obrigatorios: ["motivo"],
+        permitidos: ["motivo"],
+      },
+      2: {
+        obrigatorios: ["motivo"],
+        permitidos: ["motivo"],
+      },
+    },
   },
   "tenant.provisioned": {
     versoes: [1, 2],
-    obrigatorios: ["vertical"],
-    permitidos: ["channel_id", "channel_mode", "onboarding_id", "vertical"],
+    formas: {
+      1: {
+        obrigatorios: ["vertical"],
+        permitidos: ["channel_id", "channel_mode", "onboarding_id", "vertical"],
+      },
+      2: {
+        obrigatorios: ["vertical"],
+        permitidos: ["channel_id", "channel_mode", "onboarding_id", "vertical"],
+      },
+    },
   },
   "tenant.reactivated": {
     versoes: [1, 2],
-    obrigatorios: [],
-    permitidos: [],
+    formas: {
+      1: {
+        obrigatorios: [],
+        permitidos: [],
+      },
+      2: {
+        obrigatorios: [],
+        permitidos: [],
+      },
+    },
   },
   "tenant.suspended": {
     versoes: [1, 2],
-    obrigatorios: ["motivo"],
-    permitidos: ["motivo"],
+    formas: {
+      1: {
+        obrigatorios: ["motivo"],
+        permitidos: ["motivo"],
+      },
+      2: {
+        obrigatorios: ["motivo"],
+        permitidos: ["motivo"],
+      },
+    },
   },
 } as const satisfies Record<string, EntradaDoCatalogo>;
 

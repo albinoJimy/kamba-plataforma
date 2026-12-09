@@ -35,7 +35,12 @@ VERSOES_POR_TIPO = 2
 #: Os **ficheiros** de contrato. E o que o catalogo devolve, e nao o numero de
 #: tipos — distincao que so passou a existir no dia em que nasceu a primeira
 #: segunda versao.
-ESPERADOS_FICHEIROS = ESPERADOS * VERSOES_POR_TIPO
+#: Os tipos com uma `v3`. **Um**: o `conversation.mode_changed`, que troca o
+#: `channel_mode` de tres valores pelo `modo` com os quatro modos da conversa
+#: (KAM-326). Escrito a mao pela razao do `ESPERADOS`.
+COM_V3 = frozenset({"conversation.mode_changed"})
+
+ESPERADOS_FICHEIROS = ESPERADOS * VERSOES_POR_TIPO + len(COM_V3)
 
 #: Os nove que o `docs/tecnica/06` §5 **nao** tem, e porque e que estao no
 #: catalogo. Esta lista e o complemento exacto do §5: o que nao estiver aqui
@@ -132,14 +137,16 @@ class TestOCatalogoDoRepositorio(unittest.TestCase):
         Hoje sao `v1` e `v2`, e o que importa e que **nenhum tipo fique para
         tras**: a `v2` alargou o dominio das finalidades no envelope, que e
         comum a todos os tipos, pelo que ou todos a tem ou ha um que o produtor novo nao
-        consegue emitir com a finalidade nova.
+        consegue emitir com a finalidade nova. Os do `COM_V3` tem mais uma, e
+        so eles.
         """
-        esperadas = set(range(1, VERSOES_POR_TIPO + 1))
+        base = set(range(1, VERSOES_POR_TIPO + 1))
         por_tipo: dict[str, set[int]] = {}
         for contrato in self.contratos:
             por_tipo.setdefault(contrato.tipo, set()).add(contrato.versao)
         self.assertEqual(len(por_tipo), ESPERADOS)
         for tipo, versoes in sorted(por_tipo.items()):
+            esperadas = base | ({3} if tipo in COM_V3 else set())
             with self.subTest(tipo=tipo):
                 self.assertEqual(versoes, esperadas)
 
