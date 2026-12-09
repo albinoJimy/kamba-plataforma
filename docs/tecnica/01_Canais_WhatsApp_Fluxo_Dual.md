@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Técnica — Canais WhatsApp e Fluxo Dual |
-| Versão | 1.7 |
+| Versão | 1.8 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `00_Arquitectura_Solucao.md`, `evidencia/E1_Meta_WhatsApp.md`, `evidencia/E4_Stack_Licencas.md`, `../exploracao/11-arquitetura-detalhada-engenharia.md` §6 |
@@ -583,6 +583,8 @@ stateDiagram-v2
 
 O silenciamento é **por conversa**, nunca por canal. O bot nunca interrompe uma conversa em modo `dono`/`humano`; mensagens do cliente nesses modos são entregues ao dono/Chatwoot e **não** ao AGR.
 
+**Emenda *proposta* pelo KAM-327, por aceitar.** O AGR pausa uma conversa por dois motivos que esta tabela não tem — o *handoff* que degradou (o provedor não aceitou, §11.5) e o abuso do cliente (KAM-033) — e chama para isso a `PortaDeModos.pausar`. Nenhum dos oito gatilhos serve: o único que leva `bot` a `pausada` é o opt-out, e usá-lo era registar como «PARAR» do titular o que foi uma falha nossa ou uma decisão do assistente. A proposta é um **nono gatilho**, *pausa pedida pelo assistente*, com uma célula que transita (`bot → pausada`) e as outras três `sem efeito` (o AGR só é invocado em `bot`); a saída de `pausada` continua a ser a reactivação depois do aviso. Até a emenda ser aceite, a porta fica por ligar e a degradação conta-se em `agr_handoff_degradado_total` sem pausar. Quem decide é o fundador; o nome do gatilho entra no dicionário (§3.20) quando for aceite.
+
 ### 10.3 Corrida dono vs bot
 
 ```mermaid
@@ -913,3 +915,4 @@ Correcção face ao documento exploratório: `../exploracao/10` e `../exploracao
 | 1.5 | Outubro 2026 | KAM-160: o fecho do §14 deixa de mandar registar `pending_reply`. O nome existia **nesta única linha do repositório inteiro** — zero no dicionário canónico (§3.13 e §3.14, onde um campo de conversa ou de saída de canal teria de viver), zero como coluna nas dez revisões de `db/migrations/versions/`, zero em código. Nenhum *gate* o podia apanhar: o 3b compara os nomes **do dicionário** com as três superfícies de ficheiro, e este não estava lá. A frase era, palavra por palavra, uma segunda redacção da coluna «Recuperação» da linha 1 da própria tabela, com um nome inventado por cima. **Não é corte de texto:** o princípio «o cliente nunca fica sem resposta» fica, e passa de afirmação solta a garantia derivada, com as três metades (entrada, composição, saída), a linha de onde cada uma sai, o ticket que a entrega e as duas medidas que já existem. O que sai é a ordem de persistir um terceiro registo do mesmo facto, que o *job* da fila e `outbound_messages.state` (§8.3) já guardam. | Equipa KAMBÁ |
 | 1.6 | Novembro 2026 | KAM-091: o §13.2 passa a declarar que **a tabela do `10` §5.2 é que vale** e em que diverge desta — não no gatilho (é `tenant.approved` nos dois, e a emenda 1.1 pagou-o aqui), mas na **ordem** e na **granularidade**: onze passos contra oito, Chatwoot ao 9 depois do ES contra Chatwoot ao 4 antes dele, e conta+*inbox* num passo contra dois. **O bloco do KAM-091 descrevia a divergência errada** — dizia que este documento põe o Chatwoot em `tenant.activated`, e ele tem **zero** ocorrências desse nome. Acrescenta-se também que o «apagar recursos criados» da linha 9 se lê só sobre os recursos do Chatwoot: o WABA e o número são do cliente (`evidencia/E1`) e a compensação nunca os apaga. | Equipa KAMBÁ |
 | 1.7 | Dezembro 2026 | KAM-257: §14, L12 — a localização de objecto de mídia deixa de ser decisão aberta: a D6 fechou por SeaweedFS no k3s dos servidores do fundador (decisão dele de 2026-12-05, `00_Arquitectura_Solucao.md` §13.3). | Equipa KAMBÁ |
+| 1.8 | Dezembro 2026 | KAM-327: §10.2 — emenda *proposta*, por aceitar, de um nono gatilho para a pausa que o AGR pede por *handoff* degradado ou por abuso; até lá a `PortaDeModos.pausar` fica por ligar. | Equipa KAMBÁ |

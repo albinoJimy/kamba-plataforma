@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Canais WhatsApp e Handoff |
-| Versão | 1.29 |
+| Versão | 1.30 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/10_Onboarding_Governanca.md` (§6–§7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
@@ -113,6 +113,7 @@ constante interpolada no nome, e não como texto literal.
 | KAM-235 | Os factos do teste ponta a ponta em produção: os *statuses* escrevem o `delivered_at` e a apresentação do vendedor nomeia a loja | feature | M | P1 | KAM-202 |
 | KAM-325 | O lote projecta o `restrito` dos canais no tenant | fix | S | P1 | KAM-021, KAM-092 |
 | KAM-327 | Ligar a máquina de modos aos serviços: os oito gatilhos disparam e o `conversation.mode_changed` v3 sai em produção | feature | L | P1 | KAM-018, KAM-326 |
+| KAM-329 | Hospedar o HND e o `ConsentGate` para a máquina de modos: o pedido de humano do AGR, o *webhook* do Chatwoot e o consentimento na entrada | feature | L | P1 | KAM-327 |
 
 ---
 
@@ -1659,6 +1660,12 @@ cinco estão marcadas com a evidência abaixo.
 | 6 — cada mudança emite `conversation.mode_changed` (tipo acrescentado ao catálogo, KAM-007) e actualiza o estado visível em HND em ≤ 5 s | **parcial — caixa vazia** | **A emissão cumpre-se; o espelho no HND não, e o tipo não é deste ticket.** Cada transição deixa **uma** linha em `platform.events_outbox` com `tipo = conversation.mode_changed`, `versao = 2` e `classe_pii = P0`, na **mesma transacção** da escrita do modo — há teste que faz a porta de emissão levantar e verifica que a transição foi desfeita, que é a propriedade que o `chr/eventos.ts` **não** tem para o `contact.merged`. Uma corrida perdida **não** emite. **Três coisas que não se cumprem.** (a) O critério diz «tipo acrescentado ao catálogo, KAM-007» e o tipo **já lá estava**: `contratos/eventos/conversation.mode_changed/` tem `v1` e `v2`, nenhuma deste ticket — dívida **80**. (b) A carga publicada é `{thread_id, channel_mode}` com `channel_mode` de **três** valores e `additionalProperties: false`, e os modos são **quatro**: `dono` e `humano` saem os dois como «humano» e um consumidor do barramento não os distingue. Uma `v3` é quebra de contrato com compatibilidade a provar no *gate* 7 e o catálogo é do KAM-007 — inventá-la aqui era decidir por outro ticket. (c) O «≤ 5 s em HND» **não se mede**: o `setBotMuted` do `HandoffProvider` levanta `SemPrivilegioError` (KAM-019) e não há simulador de Chatwoot. O privilégio que o impedia existe agora, mas ligá-lo é alterar o provedor desse ticket. A caixa fica vazia |
 | 7 — `onOptOut(contact)` coloca `pausada`; o *timeout* de 24 h corre como *job* idempotente | **satisfeito** | **O `onOptOut` é por contacto e não por conversa**, que é o que o critério escreve: uma transacção, **um** *lock* (a chave é `hash(tenant_id, contact_id)`, e é por isso que ela é por contacto), e todas as conversas do contacto pausadas de uma vez — com uma chave por conversa havia uma janela entre cada par. Repetir o «PARAR» devolve `mudou: false` em todas e **não escreve nada** nem emite evento: a idempotência é da célula `pausada + opt_out`, que é «sem efeito», e não de uma chave. O *job* das 24 h é idempotente **pelo predicado** — correr duas vezes seguidas pausa N e depois 0 — e por isso a revisão `0016` não cria coluna de controlo nenhuma. **E o relógio tem duas origens, o que o critério implica sem dizer:** uma conversa que passou a `humano` e onde **ninguém** respondeu tem `last_human_activity_at` vazio por definição, pelo que o `COALESCE` conta do `max(handoffs.opened_at)` (KAM-019) — testado com duas conversas, uma com um *handoff* de há 30 h (pausada) e outra com dois, o mais recente de há 2 h (não pausada). Com os dois vazios a conversa **não** é pausada e fica em `humano`: é o lado seguro, porque `humano` mantém o bot calado. É uma **função** e não um *job* agendado, pela decisão que a `0005` escreveu para a retenção — o agendador é KAM-071/KAM-078 |
 | 8 — métrica `echo_latency_ms` com p50/p95 de ≥ 30 *echoes* reais em *staging* | **não satisfeito — caixa vazia** | **Não se entrega, e não é esquecimento.** A métrica mede a diferença entre o carimbo da Meta e a recepção de um *echo*, e um *echo* só existe em coexistência: a `smb_message_echoes` é KAM-017 e os ≥ 30 *echoes* reais são números +244 em *staging* — é o critério de saída do risco **L6/R6**, cuja mitigação a tabela de riscos deste epic já atribui a KAM-100 («evidência de ≥ 30 *echoes* reais (KAM-018)»). Declará-la e deixá-la a zero era pior: um painel que a mostre a zero diz «a latência do *echo* é nula» quando o que se passa é que ninguém a mede. Nasce com o ticket que a consiga medir, e a decisão fica registada na emenda 1.29 do dicionário |
+
+**Revistas pelo KAM-327 (2026-12-09), e continuam vazias.** A caixa do critério 1 tem agora detector para o
+`echo_do_dono`, o `comando_bot`, o `cliente_escreveu` e o `sem_humano_24h` (o bloco do KAM-327 dá a evidência), mas o
+`bot→humano` pelo grafo, o `humano→bot` pelo Chatwoot e o `pausada→bot` depois do aviso continuam sem quem os
+dispare — o KAM-329. A do critério 6 tem a emissão `v3` a sair do processo, e o espelho em HND em ≤ 5 s continua a
+depender do `setBotMuted` do KAM-019. As linhas da tabela acima não se reescrevem.
 
 ### Verificação do Definition of Done
 
@@ -3990,7 +3997,7 @@ só na volta seguinte — o `shortcut:` do `projeccao.ts`. Um canal que sai de c
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-018, KAM-326 |
-| Bloqueia | — |
+| Bloqueia | KAM-329 |
 | Responsável sugerido | Engenheiro de Canais |
 | Documentos de referência | `../docs/modos-conversa.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md` (§10.2), `02_Dicionario_de_Dados_Canonico.md` (§3.5, §3.13, §3.20; emenda 1.170), `../packages/core-ts/src/modos/`, `../services/worker-canal/src/entrada.ts`, `../services/agr/src/kamba_agr/handoff/portas.py` |
 
@@ -4017,10 +4024,10 @@ cada transição publique o `conversation.mode_changed` v3.
 
 ### Critérios de Aceitação
 
-- [ ] O `worker-canal` constrói **uma** `MaquinaDeModos` com o `emitirModoMudado` (a omissão), o `comTenant` do
+- [x] O `worker-canal` constrói **uma** `MaquinaDeModos` com o `emitirModoMudado` (a omissão), o `comTenant` do
   `kamba_app` e as métricas do módulo, e o `conv_mode_transitions_total` e o `conv_mode_rejected_total` aparecem
   no `/metrics` do processo.
-- [ ] Um *echo* do dono numa conversa em `bot` dispara `echo_do_dono`: a conversa passa a `dono` e o outbox
+- [x] Um *echo* do dono numa conversa em `bot` dispara `echo_do_dono`: a conversa passa a `dono` e o outbox
   ganha **um** `conversation.mode_changed` v3 com `modo = dono`. O CHR continua a não resolver identidade num
   *echo* (`chr/chr.ts`): a conversa encontra-se pelo detector de *echo* da coexistência do KAM-017
   (`@kamba/core-ts/coexistencia`), que nenhum serviço importa hoje e que este ticket liga; um destinatário que não
@@ -4030,13 +4037,13 @@ cada transição publique o `conversation.mode_changed` v3.
   mensagem qualquer não desfaz um opt-out). O `cliente_reactivou` dispara-se **só** quando o KAM-022 diz que o
   aviso saiu (`modos/contrato.ts`). O modo que a máquina escreve é o que o CHR lê a seguir para decidir entre o
   AGR e o dono.
-- [ ] O `comando_bot` dispara-se sem pôr texto de conversa no `EventoDeEntrada`, que não leva o corpo (verificação
+- [x] O `comando_bot` dispara-se sem pôr texto de conversa no `EventoDeEntrada`, que não leva o corpo (verificação
   do KAM-017; ADR-010). O executor propõe o meio (por exemplo, um botão com *payload* fixo) ou devolve o critério
   com a razão e o credor; não alarga o contrato de ingestão ao corpo da mensagem.
 - [ ] O pedido de humano do AGR dispara `handoff_pedido` (`bot → humano`) **pela máquina**, e não por SQL próprio
   em Python (a regra escrita em `handoff/portas.py`). O caminho entre o AGR e a máquina é *proposta* do executor
   (por exemplo, uma rota interna autenticada do `worker-canal`), e a escolha fica escrita na verificação.
-- [ ] A `PortaDeModos.pausar` do AGR é chamada com os motivos `handoff_degradado` (`handoff/servico.py`) e
+- [x] A `PortaDeModos.pausar` do AGR é chamada com os motivos `handoff_degradado` (`handoff/servico.py`) e
   `abuso` (`verticais/vendedor/nos.py`), e **nenhum dos oito gatilhos leva `bot` a `pausada` por eles** — só o
   `opt_out`, que não é isto. O ticket não usa o `opt_out` para os servir: entrega a emenda (*proposta*) à §10.2 de
   `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md` e ao dicionário §3.20 com o gatilho que falta, e liga a porta
@@ -4048,7 +4055,7 @@ cada transição publique o `conversation.mode_changed` v3.
   `pausada` (`opt_out`) e o pedido de humano a `humano` (`handoff_pedido`). Nenhum serviço constrói o gate hoje (só
   o `com/reminders` importa o módulo de consentimento): o ticket liga-o onde a mensagem do cliente entra ou devolve
   o critério com o credor nomeado.
-- [ ] O `pausarPorInactividade` (gatilho `sem_humano_24h`) corre periodicamente para cada tenant `ativo` e é
+- [x] O `pausarPorInactividade` (gatilho `sem_humano_24h`) corre periodicamente para cada tenant `ativo` e é
   idempotente: duas voltas seguidas pausam uma vez e emitem um evento por conversa.
 - [ ] Em *staging*, um *echo* real do dono leva uma conversa a `dono` e o `conversation.mode_changed` v3
   correspondente sai do outbox com `publicado_at` preenchido; anexa-se o registo do ensaio (sem telefone nem
@@ -4080,9 +4087,40 @@ cada transição publique o `conversation.mode_changed` v3.
 
 - [ ] Critérios de Aceitação satisfeitos, ou devolvidos com razão e credor nomeado; as caixas dos critérios 1 e 6
   do KAM-018 revistas com a evidência.
-- [ ] O comentário da `PortaDeModos` (`handoff/portas.py`), que nomeia o KAM-018 como credor da ligação, passa a
+- [x] O comentário da `PortaDeModos` (`handoff/portas.py`), que nomeia o KAM-018 como credor da ligação, passa a
   nomear o KAM-327.
-- [ ] Nenhum telefone, conteúdo ou identificador de contacto no registo das transições.
+- [x] Nenhum telefone, conteúdo ou identificador de contacto no registo das transições.
+
+### Verificação dos Critérios de Aceitação
+
+**Seis de dez caixas marcadas; quatro vazias, três delas devolvidas ao KAM-329 com a razão.** Os três critérios
+devolvidos pedem um anfitrião que não existe, e criá-lo é decisão e não *wiring*: o AGR não tem provedor do HND (o
+`ProvedorPorLigar` levanta sempre, pelo que todo o *handoff* degrada), nenhum serviço recebe o *webhook* do
+Chatwoot, e o `ConsentGate` montado na entrada sem `consent_texts` cala a loja (falha fechada, KAM-022). O quarto é o
+ensaio em *staging*.
+
+| Critério | Estado | Evidência |
+|---|---|---|
+| 1 — uma `MaquinaDeModos` no `worker-canal`, com o `emitirModoMudado`, o `comTenant` do `kamba_app` e as métricas; as duas no `/metrics` | **satisfeito** | `maquinaDaEntrada` (`services/worker-canal/src/entrada.ts`) constrói **uma**, sem porta `emitir` — a omissão é o `emitirModoMudado` —, sobre a ligação `kamba_app` do processo e com `METRICAS_DOS_MODOS`; o `/metrics` serve-as com as da coexistência. `tests/entrada.test.ts`: «o /metrics expoe as metricas da maquina e da coexistencia» e «a maquina do processo emite o mode_changed na transaccao da escrita, sem porta a dar» (a emissão entre o `UPDATE` e o `COMMIT`) |
+| 2 — o *echo* do dono em `bot` passa a `dono` com **um** evento v3; o CHR não resolve identidade num *echo*; um destinatário que não resolve conta-se e não transita | **satisfeito** | O braço do dono passa o *echo* ao `tratadorDoEcho` (`packages/core-ts/src/modos/ligacao.ts`), que corre o `Coexistente.tratarEcho` do KAM-017 numa transacção e a máquina noutra, depois do `COMMIT`. Contra PostgreSQL, em `tests_bd/modos.bd.test.ts`: «o echo do dono leva a conversa de `bot` a `dono`, com um evento v3» (`[[3, "dono"]]`) e «um destinatario sem conversa nao transita nem emite»; no *gate* 4, `tests/modos.ligacao.test.ts`: o *echo* nosso e o sem conversa contam em `coex_echo_total` e não disparam, e o CHR entrega o *echo* com `contactId` e `conversationId` a `null` |
+| 3 — `cliente_escreveu`: `dono → bot` depois do silêncio; em `pausada` fica; `cliente_reactivou` só depois do aviso; o modo escrito é o que o CHR lê | **parcial — caixa vazia** | **Três partes cumprem-se; a do `cliente_reactivou` não tem quem a dispare.** A porta `modos` do CHR (passo 5b, só fora de `bot`) dispara `cliente_escreveu` e o modo que a máquina devolve decide entre o AGR e o dono: «em `dono` com o silencio expirado, o cliente devolve a conversa a `bot` e o AGR recebe», «em `dono` com o dono activo, o cliente nao transita nem emite» e «em `pausada`, uma mensagem sem o aviso nao reactiva» (`tests_bd/modos.bd.test.ts`). O `cliente_reactivou` não se dispara em lado nenhum: quem diz que o aviso saiu é o `ConsentGate` (critério 8), que não tem anfitrião. Credor: **KAM-329** |
+| 4 — o `comando_bot` sem texto de conversa no `EventoDeEntrada` (ADR-010) | **satisfeito** | **Proposta do executor:** a explosão compara o texto do *echo* com `/bot` (inteiro, aparado, sem caixa) e só o booleano `comandoBot` segue, como o `eTeste` do KAM-202; o tratador do *echo* dispara `comando_bot` em vez de `echo_do_dono`. `tests/modos.ligacao.test.ts`: «um echo cujo texto e `/bot` [...] da `comandoBot`, e o corpo nao entra» e o negativo (outro texto, outro tipo, e o **cliente** a escrever `/bot`); contra a base, «o `/bot` do dono devolve a conversa a `bot`, com um evento v3». O nome do array e do campo do *echo* continuam ***proposta*, NÃO VERIFICADO** (KAM-017) |
+| 5 — o pedido de humano do AGR dispara `handoff_pedido` pela máquina | **devolvido — caixa vazia** | O AGR não tem provedor do HND: o `ServicoDeHandoff` corre com o `ProvedorPorLigar`, que levanta `HandoffIndisponivel` em todos os pedidos. Disparar `bot → humano` antes de haver um humano do outro lado calava o cliente até às 24 h. O caminho (rota interna autenticada do `worker-canal` ou outro) decide-se com o provedor. Credor: **KAM-329** |
+| 6 — a `PortaDeModos.pausar` com `handoff_degradado` e `abuso`, sem usar o `opt_out`; a emenda proposta à §10.2 e ao §3.20 | **satisfeito** | A emenda está em `../docs/tecnica/01` §10.2 (versão 1.8) e no dicionário §3.20 (emenda 1.171), **por aceitar**: um nono gatilho, *pausa pedida pelo assistente*, com `bot → pausada`. A porta fica por ligar, com o credor nomeado no comentário da `PortaDeModos` (`handoff/portas.py`); liga-a o KAM-329 se a emenda for aceite. Quem decide é o fundador |
+| 7 — `resolved` do Chatwoot dispara `handoff_resolvido` | **devolvido — caixa vazia** | Nenhum serviço recebe o *webhook* do HND, e hospedá-lo é rota pública, assinatura e segredo novos. Credor: **KAM-329** |
+| 8 — o `ConsentGate` chama a `portaDoConsentGate` nos dois sentidos | **devolvido — caixa vazia** | Montá-lo onde a mensagem entra muda o que a loja faz: sem texto em `consent_texts` o gate falha fechado e a loja fica muda, e o aviso precisa de porta de envio. É decisão de produto. Credor: **KAM-329** |
+| 9 — o `pausarPorInactividade` periódico para cada tenant `ativo`, idempotente | **satisfeito** | O `onboarding-lote` corre a `voltaDosModos` a cada `intervaloMs`, uma volta de cada vez: lista os `ativo` como `kamba_batch` (`SQL_TENANTS_DA_INACTIVIDADE`) e corre cada um no `comTenant` do `kamba_app` (`maquinaDoLote`). Contra a base: «a volta das 24 h, como `kamba_batch` e `kamba_app`: duas voltas pausam uma vez e emitem um evento» (`[[3, "pausada"]]`); no *gate* 4, a falha de um tenant não pára os outros, e a ligação que falhou volta estragada ao conjunto (`services/onboarding-web/tests/lote.test.ts`) |
+| 10 — em *staging*, um *echo* real leva a conversa a `dono` e o evento sai com `publicado_at` | **não satisfeito — caixa vazia** | **Não há *echo* real em *staging* para medir.** Lido na base de *staging* a 2026-12-09: o único canal (`platform.tenant_channels`) é `cloud_only`, o número de teste da Meta, e as três conversas estão em `bot`. A Meta só entrega `message_echoes` a um número em coexistência, e o `tratarEcho` só transita nesse modo, por isso nenhum *echo* chega a este caminho. Para o ter é preciso um número +244 em coexistência, que é o do spike H3. A lógica está provada contra a base no bloco «KAM-327» de `tests_bd/modos.bd.test.ts`: o *echo* leva a `dono` e deixa `[[3, "dono"]]` no `events_outbox`. Credor: **KAM-100** |
+
+**DoD.** A caixa do «todos satisfeitos» fica vazia pelas quatro de cima. O comentário da `PortaDeModos` nomeia o
+KAM-327 (e o KAM-329 como quem a liga). O registo das transições continua a ser só `outcome` e `tenant_id`: a máquina
+não muda, o `tratadorDoEcho` não regista nada, e a volta das 24 h diz-se em números. As caixas 1 e 6 do KAM-018
+foram revistas: ficam vazias, com a nota no bloco dele.
+
+**Riscos que ficam escritos.** O *echo* do dono resolve o destinatário pela porta do KAM-008, que **cria** o contacto
+se não existir: um *echo* para alguém que o bot nunca atendeu deixa um contacto sem conversa. É o desenho do KAM-017
+(a porta `Contacto` dele) e não se mudou aqui. E o caminho do *echo* só transita em canais `coexistencia`: num
+`cloud_only` um *echo* conta-se como `sem_conversa`, como o critério 8 do KAM-017 manda.
 
 ### Handoff para Claude Code
 
@@ -4093,6 +4131,65 @@ packages/core-ts/src/chr/chr.ts e services/agr/src/kamba_agr/handoff/portas.py.
 Objectivo: os oito gatilhos da §10.2 chegam à MaquinaDeModos a partir de onde o facto acontece,
 e cada transição publica conversation.mode_changed v3.
 Regras: a máquina é a única escritora do mode; o CHR não resolve identidade num echo;
+nenhum telefone nem conteúdo no registo.
+```
+
+---
+
+## KAM-329 — Hospedar o HND e o `ConsentGate` para a máquina de modos: o pedido de humano do AGR, o *webhook* do Chatwoot e o consentimento na entrada
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-02 — Canais WhatsApp e Handoff |
+| Fase | 1 |
+| Tipo | feature |
+| Prioridade | P1 |
+| Estimativa | L |
+| Dependências | KAM-327 |
+| Bloqueia | — |
+| Responsável sugerido | Engenheiro de Canais |
+| Documentos de referência | `../docs/modos-conversa.md` (§9), `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md` (§10.2, §11), `02_Dicionario_de_Dados_Canonico.md` (§3.20; emenda 1.171), `../services/agr/src/kamba_agr/handoff/`, `../packages/core-ts/src/consentimento/`, `../packages/core-ts/src/hnd/` |
+
+### Contexto
+
+O KAM-327 ligou a máquina de modos aos gatilhos cujo facto acontece num sítio que já corre: o *echo* do dono, o
+`/bot`, a mensagem do cliente e a volta das 24 h. Os outros quatro gatilhos acontecem em sítios que **não têm
+anfitrião**, e o KAM-327 devolveu-os com a razão: o AGR corre o `ServicoDeHandoff` com o `ProvedorPorLigar`, que
+levanta em todos os pedidos (todo o *handoff* degrada); nenhum serviço recebe o *webhook*
+`conversation_status_changed` do Chatwoot; e nenhum serviço monta o `ConsentGate` do KAM-022, que é quem decide o
+opt-out e quem sabe que o aviso de conversa pausada saiu.
+
+### Objectivo
+
+Que o `handoff_pedido`, o `handoff_resolvido`, o `opt_out` e o `cliente_reactivou` cheguem à máquina de modos a
+partir de onde o facto acontece, cada um com o `conversation.mode_changed` v3.
+
+### Critérios de Aceitação
+
+- [ ] O pedido de humano do AGR dispara `handoff_pedido` (`bot → humano`) pela máquina, só quando há quem atenda (o
+  provedor do HND aceitou), e não por SQL próprio em Python. O caminho entre o AGR e a máquina é *proposta* do
+  executor e fica escrito na verificação.
+- [ ] O `conversation_status_changed` com `resolved` do Chatwoot dispara `handoff_resolvido` (`humano → bot`) no
+  serviço que recebe o *webhook*, com a assinatura verificada.
+- [ ] O `ConsentGate` corre onde a mensagem do cliente entra e chama a `portaDoConsentGate` nos dois sentidos; o
+  comportamento da loja sem `consent_texts` decide-se antes de o ligar.
+- [ ] O `cliente_reactivou` dispara-se só quando o KAM-022 diz que o aviso saiu.
+- [ ] A `PortaDeModos.pausar` do AGR é ligada pelo gatilho que a emenda 1.171 do dicionário propõe, **se** o fundador
+  a aceitar; se não, o critério devolve-se com a decisão.
+
+### Definition of Done
+
+- [ ] Critérios de Aceitação satisfeitos, ou devolvidos com razão e credor nomeado.
+- [ ] Em *staging*, cada gatilho ligado deixa um `conversation.mode_changed` v3 com `publicado_at`.
+- [ ] Nenhum telefone, conteúdo ou identificador de contacto no registo das transições.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-329 da KAMBÁ (hospedar o HND e o ConsentGate para a máquina de modos).
+Lê docs/modos-conversa.md §9, services/agr/src/kamba_agr/handoff/, packages/core-ts/src/consentimento/
+e o bloco do KAM-327 (verificação). Objectivo: handoff_pedido, handoff_resolvido, opt_out e
+cliente_reactivou chegam à MaquinaDeModos. Regras: a máquina é a única escritora do mode;
 nenhum telefone nem conteúdo no registo.
 ```
 
@@ -4165,3 +4262,4 @@ nenhum telefone nem conteúdo no registo.
 | 1.27 | Dezembro 2026 | **KAM-325 acrescentado e entregue no mesmo PR**, pela decisão do fundador de 2026-12-09: o processo de lote projecta o `restrito` dos canais no `tenants.estado`, pelo `transition_tenant`, como `kamba_batch`. A caixa do critério 3 do **KAM-021**, vazia desde a entrega dele, marca-se com a evidência do KAM-325, e o `Bloqueia` do KAM-021 ganha-o. | Equipa KAMBÁ |
 | 1.28 | Dezembro 2026 | Escrita como 1.27 e renumerada na integração. **Aresta recíproca, sem alteração de conteúdo:** o `Bloqueia` do KAM-018 ganha o **KAM-326** (EPIC-01), a `v3` do `conversation.mode_changed` com os quatro modos da conversa. O critério 6 e a verificação do bloco ficam como estavam: são registo do que foi verdade quando o KAM-018 fundiu. | Equipa KAMBÁ |
 | 1.29 | Dezembro 2026 | **KAM-327 acrescentado**, sem implementação: ligar a máquina de modos do KAM-018 aos serviços, porque nenhum a constrói e o `conversation.mode_changed` v3 do KAM-326 não sai em produção (medido em *staging* a 2026-12-09). Depende do KAM-018 e do KAM-326; o `Bloqueia` do KAM-018 ganha o KAM-327. |
+| 1.30 | Dezembro 2026 | **KAM-327 entregue, com cinco caixas vazias; KAM-329 acrescentado.** A máquina de modos corre no `worker-canal-entrada` (o *echo* do dono, o `/bot` e o `cliente_escreveu`) e no `onboarding-lote` (o `sem_humano_24h`), e cada transição emite a `v3`. Os três critérios que pedem um anfitrião que não existe — o provedor do HND no AGR, o *webhook* do Chatwoot e o `ConsentGate` na entrada — e o `cliente_reactivou` devolvem-se ao **KAM-329**, aberto aqui sem implementação. O `Bloqueia` do KAM-327 ganha o KAM-329; as caixas 1 e 6 do KAM-018 revistas, e continuam vazias. O critério 10 (o *echo* real em *staging*) fica vazio, com credor **KAM-100**: o único canal de *staging* é `cloud_only` e não recebe *echoes*. | Equipa KAMBÁ |

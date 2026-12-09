@@ -360,3 +360,15 @@ export const SQL_CANAL_POR_NUMERO = `
     FROM platform.tenant_channels
    WHERE tenant_id = $1 AND phone_number_id = $2
 `;
+
+/**
+ * A conversa de um *echo* do dono: `(tenant, contacto, canal)` → `id`, ou zero
+ * linhas (KAM-327). É a porta `Conversa` do `tratarEcho`, como `kamba_app`, com
+ * contexto. **Só lê**: um *echo* para quem o bot nunca atendeu não abre
+ * conversa — é o desfecho `sem_conversa`, que se conta e não transita.
+ */
+export const SQL_CONVERSA_DO_ECHO = `
+  SELECT id::text AS id
+    FROM platform.conversations
+   WHERE tenant_id = $1 AND contact_id = $2 AND channel_id = $3
+`;

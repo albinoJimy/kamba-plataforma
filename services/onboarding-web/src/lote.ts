@@ -59,6 +59,8 @@ import {
   registarVoltaDaActivacao,
   registarVoltaDaConfianca,
   voltaDaProjeccao,
+  maquinaDoLote,
+  voltaDosModos,
   registarVoltaDoOffboarding,
   registarVoltaDoTrust,
 } from "./lote/processo.ts";
@@ -200,6 +202,16 @@ async function principal(): Promise<void> {
     const pararProjeccao = setInterval(projectar, config.intervaloMs);
     pararProjeccao.unref();
     projectar();
+    // KAM-327: o `sem_humano_24h` da máquina de modos, ao ritmo da fila e uma
+    // volta de cada vez. Idempotente pelo predicado: uma volta a mais pausa zero.
+    const maquina = maquinaDoLote(app);
+    let modosEmCurso: Promise<void> | null = null;
+    const pausar = (): void => {
+      modosEmCurso ??= voltaDosModos(lote, maquina, log).finally(() => (modosEmCurso = null));
+    };
+    const pararModos = setInterval(pausar, config.intervaloMs);
+    pararModos.unref();
+    pausar();
     // E o consumidor dos sete tipos de evento de T&S, como `kamba_app`. O
     // `bullmq` carrega-se aqui, com a porta já aberta (ver o `consumidorDoTrust`).
     const { criarTrabalhadores } = await import("@kamba/core-ts/eventos/trabalhador_bullmq");
@@ -233,6 +245,7 @@ async function principal(): Promise<void> {
     pararOffboarding();
     pararActivacao();
     clearInterval(pararProjeccao);
+    clearInterval(pararModos);
     // Os *workers* e as ligações que cada fila abriu — **com tecto**: com a fila
     // em baixo, fechar um *worker* espera por uma ligação que não vem, e um
     // `SIGTERM` que pendura é um contentor que o orquestrador mata à força.

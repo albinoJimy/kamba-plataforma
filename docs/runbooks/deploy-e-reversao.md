@@ -4,7 +4,7 @@
 |---|---|
 | Ticket | KAM-078 (`../../specs/EPIC-08_Topologia_Operacao.md`) |
 | Âmbito | O caminho `merge → imagem assinada → staging → smoke → aprovação → produção rolling → verificação → tag`, e o que fazer quando a reversão automática não chega |
-| Estado | **O deploy em `staging` corre, à mão, contra o nó k3s** (§3.1, medido a 2026-12-06). O resto é proposta: o gatilho automático espera a decisão do §6.3, `prod` fica preparado e sem deploy (decisão do fundador de 2026-12-06), e o *smoke* com o número de teste espera o que o §5 diz |
+| Estado | **O deploy em `staging` corre, à mão, contra o nó k3s** (§3.1, medido a 2026-12-06). O resto é proposta: o gatilho automático é a opção C do §6.3, decidida a 2026-12-09 e por fazer (KAM-328); `prod` fica preparado e sem deploy (decisão do fundador de 2026-12-06); e o *smoke* com o número de teste espera o que o §5 diz |
 | Fontes | `../tecnica/09_Topologia_Operacao_Escala.md` §6 e §7; `../../specs/01_Engineering_Standards_e_Handoff.md` §4 (gates 14 a 18) |
 | Ferramenta | [`../../tools/release/`](../../tools/release/) — `python -m release <comando>` a partir de `tools/` |
 
@@ -98,7 +98,7 @@ serviços prontos, 4 *jobs* agendados, a sonda de fora a 200, em 6 min 22 s (qua
 nos passos da base). Uma release deliberadamente inválida — o `gwy` com a imagem do
 `onboarding-web`, que existe no registo e não tem o programa dele —: `revertido` para a
 revisão de antes em **193 s**, sem intervenção; as duas réplicas antigas do `gwy`
-ficaram prontas o tempo todo, e uma sonda a `/healthz` pela borda, a cada 2 s, deu 120
+ficaram prontas o tempo todo, e uma sonda a `/healthz` pela borda, uma leitura a cada 4 s, aproximadamente, deu 120
 de 120 a 200. Depois, 29 Deployments prontos e zero reinícios.
 
 **Durante o *rolling*, não se implanta à mão.** Uma segunda pessoa a mexer numa
@@ -176,13 +176,15 @@ $ python -m release --root .. smoke-guarda --ambiente staging --numero +99900000
 ABORTADO: sem a lista de numeros de producao nao se prova que o alvo nao e producao
 ```
 
-Aceitar listas vazias enquanto não há produção afrouxa uma guarda; é decisão do
-fundador, e não se fez.
+Aceitar listas vazias enquanto não há produção afrouxa uma guarda. **O fundador
+decidiu a 2026-12-09 manter a guarda a abortar**: não se aceitam listas vazias, e o
+*smoke* em `staging` espera pelas listas do projecto `prod` do cofre.
 
 ## 6. Proposta ao fundador: a ligação ao *pipeline*
 
-**Nada disto está aplicado.** Os *workflows* e o *ruleset* são do fundador; o que
-segue é o texto exacto que faltaria, e as decisões que o precedem.
+**Nada disto está ligado.** Os *workflows* e o *ruleset* são do fundador; o que
+segue é o texto exacto que faltaria, e as decisões que o precedem. Duas delas
+foram tomadas a 2026-12-09: o gate 5 (§6.2, opção A) e o gatilho (§6.3, opção C).
 
 ### 6.1 Gate 18 no CI de PR
 
@@ -206,10 +208,11 @@ lado dos outros em `.github/workflows/ci.yaml`:
 
 e, no agregador `gates-em-ambito`, `gate-18-pipeline` no `needs` e o `esperados`
 somado de um. Isto **acrescenta um contexto exigido** ao *ruleset* de `main`, se
-for para bloquear. **Hoje fica vermelho** — §6.2 —, pelo que a ordem é: decidir o
-§6.2, depois ligar.
+for para bloquear. **Ficou vermelho até 2026-12-09** (§6.2); desde o ADR-L014 dá
+zero achados, e o que falta para ligar é a decisão do fundador sobre o contexto
+exigido (KAM-328).
 
-### 6.2 O achado que o gate 18 dá hoje
+### 6.2 O achado que o gate 18 dava
 
 ```text
 .github/workflows/ci.yaml:339: o gate 5 (job `gates-reservados`) tem
@@ -225,6 +228,12 @@ também não bloqueia, passa: cita o ADR-L012. Duas saídas, e a escolha é sua:
 |---|---|---|
 | A | um ADR local que regista «os gates reservados correm sem bloquear até o ticket que os cria», citado no comentário do *job* | uma decisão escrita, uma vez |
 | B | um *waiver* em `ci/waivers.yaml` (`gate: 5`, `alvo: gates-reservados`) | renova-se de 30 em 30 dias, com aprovação nova |
+
+**Decidido a 2026-12-09: opção A.** O registo é o
+[`ADR-L014`](../adr/ADR-L014-gates-reservados-sem-bloquear.md), citado no comentário
+do *job*, e o `make ci-18` passa a dar **zero achados** contra os *workflows* reais
+(contra a `main` de antes dá o achado acima). O *job* do §6.1 continua por ligar:
+acrescenta um contexto exigido, e o credor é o KAM-328.
 
 Uma `# aprovacao:<quem>@<data>` solta no comentário **não serve**: a primeira versão do *lint* aceitava-a, e a revisão adversarial mostrou que é mais fraca do que o *waiver* — sem prazo, sem autor validado, e para qualquer gate, os que não admitem dispensa incluídos. Uma aprovação regista-se no `ci/waivers.yaml`.
 
@@ -248,9 +257,10 @@ Três formas de ligar, nenhuma aplicada; a escolha é sua:
 | B | a API do k3s a aceitar o *token* OIDC do GitHub (`oidc-issuer-url` do *apiserver*), com RBAC só no espaço `kamba-staging` | é o «OIDC, sem chaves estáticas» do bloco, à letra | abre a 6443 e o registo para fora, ou por uma rota nova da borda; muda a instalação do nó (KAM-271) |
 | C | puxar: o CI constrói, assina com `cosign` *keyless* (OIDC) e publica no registo de contentores do GitHub por *digest*, com o `github.token`, que a regra do gate 11 não apanha; um *job* no cluster lê o lock publicado, confere a assinatura e corre o §3.1 | nada entra no nó; o gate 14 confere a assinatura antes de implantar | as imagens passam a públicas (são de um repositório público, e não levam segredos: o gate 9 e o `inspeccao` do `compose_prod` já o provam); um componente novo no cluster, com permissões no espaço |
 
-A recomendação é a **C**: é a única em que nada de fora chega ao nó, e é a que
+A recomendação era a **C**: é a única em que nada de fora chega ao nó, e é a que
 liga o gate 14 de verdade. A **A** é a mais rápida de ligar, e a que pede mais
-cuidado com os PRs de fora. Escolhida uma, o que falta é um ticket próprio.
+cuidado com os PRs de fora. **Decidido a 2026-12-09: opção C.** O ticket próprio é
+o **KAM-328**, que começa pelas três decisões do fim desta secção.
 
 O resto do esqueleto não muda:
 
@@ -277,12 +287,13 @@ que o `aprovacao.py` já lê.
 | O quê | Porque | Credor |
 |---|---|---|
 | Adaptador de *host* do `rolar` (esvaziar, implantar, sondar uma réplica), fora do k3s | Em `staging` o *rolling* é o do k3s (§3.1); o `rolar` fica para um *host* sem controlador, que não há | KAM-077 (D1, D12) |
-| O ensaio de 1.500 mensagens a 5 msg/s sob *rolling* | A conta está feita (`rolling.reconciliar`, `make ci-17`). Em `staging` não há simuladores (decisão de 2026-12-01), e 1.500 mensagens assinadas fariam o agente responder 1.500 vezes pela Graph real: precisa de uma forma decidida | fundador |
+| O ensaio de 1.500 mensagens a 5 msg/s sob *rolling* | A conta está feita (`rolling.reconciliar`, `make ci-17`). Em `staging` não há simuladores (decisão de 2026-12-01), e 1.500 mensagens assinadas fariam o agente responder 1.500 vezes pela Graph real. O fundador decidiu a 2026-12-09 adiá-lo até haver número | KAM-102 |
 | O fio ponta a ponta contra o `meta-sim` | O `worker-canal` monta o cliente da Graph sem base configurável (`clienteDaGraphPorCanal({ cofre })`), pelo que uma resposta sai sempre para `graph.facebook.com`. Tornar a base configurável é uma porta de saída nova — eixo de segurança, decisão a tomar antes | coordenação / fundador |
 | Gate 15 ao número real (≤ 15 s, p95 de 20) | Não há número de teste da app Meta de *staging* | KAM-102 |
 | `paga` via sandbox ProxyPay | Credenciais do sandbox | KAM-056 |
-| Alerta para `reversao_falhou` | Não há *pipeline* que o emita | quem ligar o §6.3 |
-| O gatilho automático `merge → staging` | O gate 11 recusa `secrets.*` num *workflow*, e a API e o registo do nó não são públicos | decisão do fundador (§6.3) |
+| Alerta para `reversao_falhou` | Não há *pipeline* que o emita | KAM-328 |
+| O gatilho automático `merge → staging` | O gate 11 recusa `secrets.*` num *workflow*, e a API e o registo do nó não são públicos. O fundador escolheu a opção C (puxar) a 2026-12-09 | KAM-328 |
+| O *smoke* em `staging` | A guarda aborta sem as listas de produção, e o fundador decidiu a 2026-12-09 mantê-la assim (§5) | o fundador, ao criar o projecto `prod` do cofre |
 
 ## 8. Controlo de versões
 
@@ -290,3 +301,4 @@ que o `aprovacao.py` já lê.
 |---|---|---|---|
 | 0.1 | Novembro 2026 | Primeira versão, na preparação do KAM-078 (lote 24): o caminho, o *rolling*, a reversão automática e a manual, a guarda do *smoke*, e a proposta de ligação ao fundador. Nunca ensaiado contra um *host* | Equipa KAMBÁ |
 | 0.2 | Dezembro 2026 | O deploy em `staging` pelo `python -m release staging` (§3.1): o `aplicar` do k3s com reversão automática para a revisão de antes, medido contra o nó. O gatilho automático passa a três opções ao fundador, com o conflito do gate 11 (§6.3) | Equipa KAMBÁ |
+| 0.3 | Dezembro 2026 | As decisões do fundador de 2026-12-09: o gate 5 pela opção A (ADR-L014, §6.2), o gatilho pela opção C com ticket próprio (KAM-328, §6.3), a guarda do *smoke* a abortar em `staging` (§5) e o ensaio das 1.500 mensagens adiado para o KAM-102 (§7) | Equipa KAMBÁ |

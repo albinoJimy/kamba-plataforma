@@ -60,6 +60,8 @@ import {
   consumidorDoTrust,
   registarVoltaDoTrust,
   voltaDaProjeccao,
+  voltaDosModos,
+  maquinaDoLote,
   arrancar,
   opcoesDoConjunto,
   INTERVALO_POR_OMISSAO_MS,
@@ -696,6 +698,47 @@ test("voltaDaProjeccao diz a volta em números, nunca pelo tenant: concluída, c
     ["error", { outcome: "projeccao_restrito_falhou", error_code: "projeccao_restrito_falhou" }],
   ]);
   assert.ok(!JSON.stringify(linhas).includes(tenant));
+});
+
+test("voltaDosModos (KAM-327) diz a volta das 24 h em números: concluída, com falhas e sem lista", async () => {
+  const linhas: unknown[] = [];
+  const log = { info: (c: unknown) => linhas.push(["info", c]), error: (c: unknown) => linhas.push(["error", c]) };
+  const tenant = "77777777-7777-4777-8777-777777777777";
+  const lote = (listar: () => Record<string, unknown>[]) => {
+    const query = async () => ({ rows: listar() });
+    return { query, connect: async () => ({ query, release: () => {} }) };
+  };
+  const pausa = (falha: boolean) => ({
+    pausarPorInactividade: async () => {
+      if (falha) throw new Error("42501");
+      return { pausadas: 1, ids: ["c"], eventos: ["e"] };
+    },
+  });
+  await voltaDosModos(lote(() => [{ tenant_id: tenant }]), pausa(false), log);
+  await voltaDosModos(lote(() => [{ tenant_id: tenant }]), pausa(true), log);
+  await voltaDosModos(lote(() => { throw new Error("ligacao"); }), pausa(false), log);
+  assert.deepEqual(linhas, [
+    ["info", { outcome: "modos_inactividade_concluida" }],
+    ["error", { outcome: "modos_inactividade_com_falhas", error_code: "pausa_falhou" }],
+    ["error", { outcome: "modos_inactividade_falhou", error_code: "modos_inactividade_falhou" }],
+  ]);
+  assert.ok(!JSON.stringify(linhas).includes(tenant));
+});
+
+test("maquinaDoLote (KAM-327) corre cada transacção numa ligação emprestada, e devolve-a estragada se falhar", async () => {
+  const devolvidas: unknown[] = [];
+  const app = {
+    query: async () => ({ rows: [] }),
+    connect: async () => ({
+      query: async (sql: string) => {
+        if (sql.includes("UPDATE platform.conversations")) throw new Error("42501");
+        return { rows: [] };
+      },
+      release: (erro?: unknown) => devolvidas.push(erro instanceof Error),
+    }),
+  };
+  await assert.rejects(maquinaDoLote(app).pausarPorInactividade("77777777-7777-4777-8777-777777777777"));
+  assert.deepEqual(devolvidas, [true]);
 });
 
 // ------------------------------------------------- a confiança gradual (KAM-203)

@@ -70,6 +70,7 @@ import {
   verificarArranque,
 } from "@kamba/core-ts/chr";
 import { criarFilaDoAgr } from "@kamba/core-ts/chr/fila";
+import { METRICAS_DA_COEXISTENCIA } from "@kamba/core-ts/coexistencia";
 import {
   FILA_ENTRADA,
   METRICAS_DO_WORKER,
@@ -97,6 +98,13 @@ import {
   MetricasDoMed,
   tokenDaConversa,
 } from "@kamba/core-ts/med";
+import {
+  type ClienteSql as ClienteSqlDosModos,
+  type EntregaAoDono,
+  METRICAS_DOS_MODOS,
+  MaquinaDeModos,
+  tratadorDoEcho,
+} from "@kamba/core-ts/modos";
 import { type ClienteSql as ClienteSqlDaSaida, estagioDosStatuses } from "@kamba/core-ts/outbound";
 import {
   type Ambiente,
@@ -266,13 +274,22 @@ export function encaminhadorDaEntrada(m: MontagemDaEntrada): EncaminhadorDoCanal
  */
 export class EntregaDoCanal implements EntregaDoChr {
   readonly #publicar: (invocacao: Parameters<EntregaDoChr["agr"]>[0]) => Promise<void>;
+  readonly #echo: ((entrega: EntregaAoDono) => Promise<unknown>) | null;
   /** Quantas mensagens foram para o dono/HND em vez do AGR. */
   aoDono = 0;
   /** Quantos turnos foram para o AGR. */
   aoAgr = 0;
 
-  constructor(publicar: (invocacao: Parameters<EntregaDoChr["agr"]>[0]) => Promise<void>) {
+  /**
+   * `echo` é o `tratadorDoEcho` da máquina de modos (KAM-327): o *echo* do dono
+   * transita a conversa. Sem ele, o braço do dono conta e mais nada, como antes.
+   */
+  constructor(
+    publicar: (invocacao: Parameters<EntregaDoChr["agr"]>[0]) => Promise<void>,
+    echo?: (entrega: EntregaAoDono) => Promise<unknown>,
+  ) {
     this.#publicar = publicar;
+    this.#echo = echo ?? null;
   }
 
   async agr(invocacao: Parameters<EntregaDoChr["agr"]>[0]): Promise<void> {
@@ -288,9 +305,26 @@ export class EntregaDoCanal implements EntregaDoChr {
    * entrega, com `outcome` diferentes, e um painel que conte por `outcome` a
    * contar a mesma entrega duas vezes. Achado da revisao adversarial.
    */
-  async dono(): Promise<void> {
+  async dono(entrega: EntregaAoDono): Promise<void> {
     this.aoDono += 1;
+    // O tratador ignora uma `message`: essa já transitou no CHR, pelo
+    // `cliente_escreveu` (passo 5b).
+    await this.#echo?.(entrega);
   }
+}
+
+/**
+ * A máquina de modos deste processo (KAM-327): uma só, sobre a ligação
+ * `kamba_app`, a emitir o `conversation.mode_changed` v3 pela omissão
+ * (`emitirModoMudado`) e a contar em `METRICAS_DOS_MODOS`, que o `/metrics`
+ * serve. É a única escritora do `conversations.mode`.
+ */
+export function maquinaDaEntrada(bd: ClienteSqlDoTenant & ClienteSqlDosModos, log?: Logger): MaquinaDeModos {
+  return new MaquinaDeModos({
+    comTenant: (tenant, trabalho) => comTenant(bd, tenant, () => trabalho(bd)),
+    metricas: METRICAS_DOS_MODOS,
+    ...(log === undefined ? {} : { log }),
+  });
 }
 
 export function criarApp(registo?: Logger): Hono {
@@ -321,7 +355,8 @@ export function criarApp(registo?: Logger): Hono {
   app.get("/metrics", (c) =>
     // KAM-219: e a recusa da base sobre o tecto, que o `comTenant` deste processo ve.
     // KAM-231: e as do MED, que corre neste processo desde que recebe a foto do dono.
-    c.text(`${METRICAS_DO_WORKER.exposicao()}${METRICAS_DO_CHR.exposicao()}${METRICAS_DA_GUARDA.exposicao()}${METRICAS_DA_MIDIA.exposicao()}`, 200, {
+    // KAM-327: e as da maquina de modos e da coexistencia, que correm aqui.
+    c.text(`${METRICAS_DO_WORKER.exposicao()}${METRICAS_DO_CHR.exposicao()}${METRICAS_DA_GUARDA.exposicao()}${METRICAS_DA_MIDIA.exposicao()}${METRICAS_DOS_MODOS.exposicao()}${METRICAS_DA_COEXISTENCIA.exposicao()}`, 200, {
       "content-type": "text/plain; version=0.0.4; charset=utf-8",
     }),
   );
@@ -616,7 +651,26 @@ async function principal(): Promise<void> {
     log: (dados) => log.info({ outcome: `activacao_${String(dados.desfecho)}` }),
   });
   const filaDoAgr = criarFilaDoAgr(urlDaFila);
-  const entrega = new EntregaDoCanal((invocacao) => filaDoAgr.publicar(invocacao));
+  // KAM-327: a maquina de modos, antes de o processo aceitar trabalho.
+  const maquina = maquinaDaEntrada(bd, log);
+  const entrega = new EntregaDoCanal(
+    (invocacao) => filaDoAgr.publicar(invocacao),
+    tratadorDoEcho({
+      bd,
+      maquina,
+      metricas: METRICAS_DA_COEXISTENCIA,
+      log,
+      contacto: async (pedido) => {
+        const resolvido = await identidade.resolveContact(identidadeBd, pedido);
+        // Dentro da transacao do *echo*, que ja tem o contexto deste tenant.
+        if (resolvido.evento !== null) {
+          await emitirContactMerged(bd, resolvido.evento);
+          log.info({ outcome: "contact_merged" });
+        }
+        return { contactId: resolvido.contactId };
+      },
+    }),
+  );
 
   const chr = new Chr({
     resolvedor,
@@ -665,6 +719,8 @@ async function principal(): Promise<void> {
     // nenhuma ligacao a mao fora de uma transacao com contexto.
     comTenant: (tenant, trabalho) => comTenant(bd, tenant, () => trabalho(bd)),
     ...(midia === undefined ? {} : { midia }),
+    // KAM-327: a mensagem do cliente fora de `bot` e o `cliente_escreveu`.
+    modos: async (alvo) => (await maquina.disparar(alvo, "cliente_escreveu")).modo,
   });
 
   const encaminhador = encaminhadorDaEntrada({ chr, resolvedor, bd, log });
