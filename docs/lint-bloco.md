@@ -191,7 +191,7 @@ ela não existia, tendo-a. Vinte e seis eram `| CA | Estado | Evidência |`, que
 79**, e fez aparecer um oitavo bloco com divergência.
 
 Dois pisos: `MINIMO_DE_BLOCOS` (150) apanha um `glob` que deixe de casar;
-`MINIMO_DE_BLOCOS_MEDIDOS` (**133**) apanha o modo de falha mais perigoso deste
+`MINIMO_DE_BLOCOS_MEDIDOS` (**134**) apanha o modo de falha mais perigoso deste
 *lint* — uma mudança na forma do cabeçalho põe o emparelhamento a zero e a saída
 continua a dizer «0 achados». Abaixo de qualquer um deles o comando sai com **2**.
 
@@ -459,3 +459,4 @@ importações é mais longa do que parece.)
 | 1.69 | Dezembro 2026 | **KAM-320: o piso sobe para 131, nas três superfícies.** Medido na árvore da integração com a `main` em `449763e9` (o #366 do KAM-318 fundido): **262** emparelhados (261 na `main`, mais a secção de verificação do KAM-320), e `262 // 2` são 131. Sobem o `MINIMO_DE_BLOCOS_MEDIDOS` do `lint.py`, o literal do inventário do `mutacao.py` e este §4. | Equipa KAMBÁ |
 | 1.70 | Dezembro 2026 | **KAM-322: o piso sobe para 132, nas três superfícies.** Medido na árvore do ramo sobre a `main` em `0c6c54b7` (o #369 fundido): **264** emparelhados (263 na `main`, com a secção de verificação do KAM-321, mais a do KAM-322), e `264 // 2` são 132. Sobem o `MINIMO_DE_BLOCOS_MEDIDOS` do `lint.py`, o literal do inventário do `mutacao.py` e este §4. Renumera-se na integração se outro PR com verificação fundir antes. | Equipa KAMBÁ |
 | 1.71 | Dezembro 2026 | **KAM-319: o piso sobe para 133, nas três superfícies.** Medido na árvore do ramo sobre a `main` em `95d8c373`: **266** emparelhados (265 na `main`, mais a secção de verificação do KAM-319), e `266 // 2` são 133. Sobem o `MINIMO_DE_BLOCOS_MEDIDOS` do `lint.py`, o literal do inventário do `mutacao.py` e este §4. Renumera-se na integração se outro PR com verificação fundir antes. | Equipa KAMBÁ |
+| 1.72 | Dezembro 2026 | **KAM-323 e KAM-324: o piso sobe para 134, nas três superfícies.** Medido na árvore do ramo sobre a `main` em `868cecb1`: **268** emparelhados (266 na `main`, mais as secções de verificação dos dois blocos, que fundiram sem ela); `268 // 2` são 134. | Equipa KAMBÁ |
