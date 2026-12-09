@@ -122,7 +122,8 @@ describe("o catálogo que o validador lê", () => {
     // contrato — que é tão defeito como ser mais permissivo.
     //
     // **Em todas as versões**, e não só na `v1`: desde o KAM-159 há dois
-    // contratos por pasta — 92 em 46 pastas desde o KAM-122 —, e um
+    // contratos por pasta — 92 em 46 pastas desde o KAM-122, e 93 com a `v3`
+    // de `conversation.mode_changed` (KAM-326) —, e um
     // produtor novo pode escrever a última. Validar só a primeira deixava a mais recente por verificar
     // deste lado.
     let validados = 0;
@@ -134,7 +135,7 @@ describe("o catálogo que o validador lê", () => {
         validados += 1;
       }
     }
-    assert.equal(validados, 92);
+    assert.equal(validados, 93);
   });
 });
 
