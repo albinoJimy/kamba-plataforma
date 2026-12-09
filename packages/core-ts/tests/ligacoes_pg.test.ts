@@ -13,7 +13,7 @@
  */
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, sep } from "node:path";
 import { describe, it } from "node:test";
 
@@ -110,6 +110,8 @@ describe("o Client da fábrica ligar: ligacaoPorFila", () => {
     assert.equal(await fila.obter(), primeira, "guardada entre entregas");
     assert.doesNotThrow(() => primeira.emit("error", QUEDA));
     assert.deepEqual(quedas, [QUEDA]);
+    await assentar();
+    assert.deepEqual(f.fechados, [primeira], "a que caiu fecha-se");
 
     const segunda = await fila.obter();
     assert.notEqual(segunda, primeira);
@@ -173,8 +175,17 @@ describe("o criarTrabalhadores usa o ligacaoPorFila", () => {
 
 const RAIZ = join(import.meta.dirname, "..", "..", "..");
 
-/** Onde se procura: o código dos serviços e o do `core-ts`. */
-const PASTAS = ["services", join("packages", "core-ts", "src")];
+/**
+ * Onde se procura: o `src` de cada serviço e o do `core-ts`. Pasta a pasta, e
+ * não `services/` recursivo, que descia aos `node_modules` e aos `.venv` e
+ * levava minutos num volume montado.
+ */
+const PASTAS = [
+  ...readdirSync(join(RAIZ, "services"), { withFileTypes: true })
+    .filter((d) => d.isDirectory() && existsSync(join(RAIZ, "services", d.name, "src")))
+    .map((d) => join("services", d.name, "src")),
+  join("packages", "core-ts", "src"),
+];
 
 /**
  * As ligações que não levam ouvinte, cada uma com a razão. **Lista fechada**:
@@ -255,7 +266,6 @@ function fontes(): { ficheiro: string; texto: string }[] {
     for (const nome of readdirSync(join(RAIZ, pasta), { recursive: true, encoding: "utf8" })) {
       const ficheiro = join(pasta, nome).split(sep).join("/");
       if (!ficheiro.endsWith(".ts") || /\/(node_modules|dist)\//.test(ficheiro)) continue;
-      if (pasta === "services" && !/^services\/[^/]+\/src\//.test(ficheiro)) continue;
       lidos.push({ ficheiro, texto: readFileSync(join(RAIZ, ficheiro), "utf8") });
     }
   }
