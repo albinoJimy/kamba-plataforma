@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Spikes, Validação e Gates |
-| Versão | 1.21 |
+| Versão | 1.22 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/exploracao/14-tese-minima-e-plano-de-validacao.md` |
@@ -267,12 +267,14 @@ Obter o estatuto de Tech Provider (ou documentar o bloqueio e o plano B) e decid
 - [ ] **Regra de falha (semana 6, Carta §4.2):** sem Tech Provider à semana 6 pára a camada de canal (KAM-016) e aplica-se o pivô de `14` §6 (BSP parceiro, outro número ou produto sem automação no WhatsApp da PME), com decisão assinada.
 - [ ] Limites de onboarding aplicáveis (10 por 7 dias, depois 200 por 7 dias) e o que a *Access Verification* exige, conforme resposta da Meta (Q9 de KAM-101), ficam registados para o KAM-095.
 - [ ] O pedido de App Review lista, no mesmo ciclo, as permissões necessárias à publicação futura em redes (`pages_manage_posts`, `instagram_business_content_publish`), mesmo que a publicação automática fique Diferida (D13); a resposta da Meta fica registada em `../docs/tecnica/evidencia/` (E5 §3).
+- [ ] **Recebido do KAM-078:** com o número de teste da app Meta de `staging`, corre o ensaio das 1.500 mensagens a 5 msg/s durante 5 min sob *rolling* (gate 17 do KAM-078): 0 perdidas, 0 duplicadas, *ack* < 500 ms em ≥ 99,9%, e nenhum efeito de negócio duplicado (`make ci-17` sobre a reconciliação dos ids).
 
 ### Detalhes Técnicos
 - **Componentes:** GWY e ES (consumidores: KAM-016, KAM-093). O Tech Provider não tem *credit line*: o cliente adiciona o seu método de pagamento e a Meta factura-o (CONFIRMADO); Solution Partner tem *credit line* mas o processo é «demorado» (sem prazo).
 - Contas criadas por *developer app* não podem ser onboarded pelo ES; o modelo *On-Behalf-Of* está descontinuado — o cliente é sempre dono dos activos.
 - O Claude Code prepara a lista de documentos, o guião e o *storyboard* dos vídeos, a aplicação mínima de demonstração (enviar mensagem, criar template) e o modelo de cotação a BSPs; as submissões, a gravação dos vídeos e as chamadas são humanas.
 - Preços de BSP citados em E1 (360dialog, Twilio) são INDÍCIO: só contam as cotações recebidas por escrito.
+- **Recebido do KAM-078**, no critério acima com o mesmo nome. O instrumento está em `../tools/release/` (`rolling.reconciliar`, `make ci-17`, `smoke-guarda`). O *smoke* do gate 15 espera também pelas listas de produção, porque a guarda aborta sem elas, por decisão do fundador de 2026-12-09.
 
 ### Testes Requeridos
 - Ensaio da aplicação de demonstração em conta de teste antes de gravar os vídeos; revisão do *storyboard* contra a lista de requisitos de `E1` §3.
@@ -1220,3 +1222,4 @@ Não expandas escopo: escrever os epics da Fase 2 é trabalho posterior, só se 
 | 1.19 | Novembro 2026 | KAM-107, **preparação sem o mundo real** (lote 24): o bloco ganha a secção «Preparação (sem o mundo real)» e **não** a de verificação — o ticket não fecha e nenhuma caixa se marca, porque todas pedem corpus gravado, consentimentos, medições ou a decisão. Entregue o instrumento em [`../spikes/voz-stt/`](../spikes/voz-stt/README.md) — protocolo de gravação, texto do consentimento, roteiro de **220** enunciados PT-AO, esquema e verificador do manifesto, `transcodificar.sh` (ffmpeg, Opus/OGG), *harness* atrás de uma porta `SttProvider` com os dois adaptadores fechados por uma autorização que exige consentimentos, X1 e retenção, WER com normalizador de numerais, latência p50/p95, custo com o mínimo facturado, e o gerador das tabelas do relatório — e o modelo [`H7_Voz_STT.md`](../docs/tecnica/evidencia/validacao/H7_Voz_STT.md) com os limiares **datados a 2026-11-25**, antes de qualquer medição. Nenhuma chamada a fornecedor, nenhuma chave, nenhuma voz: **90 ensaios verdes e 1 saltado**, com áudio sintético e um duplo determinístico. **A revisão adversarial devolveu 11 achados, todos verificados contra a árvore e corrigidos ou devolvidos**: os mais graves eram dois ensaios que provavam as funções e não a ligação (16 mutações vivas, agora mortas), o artigo «um» e o «por cento» contados como números na precisão numérica, e áudio que os comandos documentados escreviam dentro da árvore. **A X1 do KAM-104 está aberta e não se decidiu aqui.** | Coordenação do lote 24 |
 | 1.20 | Novembro 2026 | KAM-110, **interface com o KAM-109 conferida** depois do #283: a secção «Preparação (sem o mundo real)» do bloco ganha um parágrafo datado, e o `tools/gate_piloto` passa a ler o manifesto `piloto_congelado.json` em vez da exportação e a aceitar o SHA-256 dele na coluna `fonte` de H1, H6, H8 e H9, como manda o §10 do `Piloto_Protocolo.md`, só com o manifesto conferido na árvore. O memorando e o pacote sobem a 1.1. **Nenhuma caixa muda** e o ticket continua aberto. | Equipa KAMBÁ (coordenação do lote 24) |
 | 1.21 | Dezembro 2026 | O `Bloqueia` do **KAM-103** ganha o **KAM-278** (EPIC-05), da primeira onda do ambiente real. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
+| 1.22 | Dezembro 2026 | **Credor nomeado, no PR do KAM-078:** o KAM-102 ganha um critério, «Recebido do KAM-078», por decisão do fundador de 2026-12-09 («Adiar até haver número»): o ensaio das 1.500 mensagens sob *rolling*, com a prova de idempotência, corre com o número de teste da app Meta de `staging`. Os Detalhes Técnicos ganham a linha do instrumento. Os outros critérios não mudam. | Equipa KAMBÁ |

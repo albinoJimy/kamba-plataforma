@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.77 |
+| Versão | 1.78 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -84,6 +84,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | KAM-319 | A corrida dos dois `CronJob` de `staging` que nascem no mesmo minuto: medida contentor a contentor, e fechada pela opção que o fundador escolher | fix | S | P1 | KAM-309 |
 | KAM-321 | Os serviços de `staging` que abrem a base esperam pelas regras de rede do Pod novo, como os passos e os `CronJob` | fix | S | P1 | KAM-309 |
 | KAM-322 | As ligações ao Postgres de longa duração sem tratador de `error`: uma substituição da base derruba o `worker-canal` | fix | M | P1 | — |
+| KAM-328 | O gatilho `merge → staging` por puxar: o CI publica por *digest* e assina, e um *job* no cluster confere e implanta | feature | L | P1 | KAM-078 |
 
 ---
 
@@ -439,7 +440,7 @@ coordenação.
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-002, KAM-076, KAM-024, KAM-293 |
-| Bloqueia | KAM-248 |
+| Bloqueia | KAM-248, KAM-328 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `specs/01_Engineering_Standards_e_Handoff.md` (§4, gates 14–18), `../docs/tecnica/09_Topologia_Operacao_Escala.md` (§6, §7), `../docs/tecnica/08_Seguranca_Conformidade.md` (§4.8), `../docs/tecnica/evidencia/E2_Pagamentos_Angola.md` (§1.2), ADR-005, ADR-009 |
 
@@ -524,10 +525,96 @@ Não expandas escopo: backups (KAM-079), alertas (KAM-080). Testes: negativos, r
 
 - **O deploy.** `python -m release staging` (`../tools/release/staging.py`) chama o `aplicar` do `../tools/k3s_staging/` sem cópia, com as travas dele, e acrescenta-lhe a reversão: fotografa cada Deployment (revisão e modelo do Pod) e cada `CronJob` antes da primeira escrita e, se um serviço não fica pronto em 120 s, se o `aplicar` levanta depois de escrever, ou se a verificação pós-deploy falha (todos prontos e actualizados, e uma sonda de fora a 200), repõe a revisão de antes de cada Deployment cujo modelo mudou (`rollout undo --to-revision`), o modelo inteiro de cada `CronJob`, e retira os `CronJob` novos. O *rolling* é o do k3s: os serviços de duas réplicas são `RollingUpdate` com uma réplica nova de cada vez e zero indisponíveis; os de uma são `Recreate`. Procedimento no runbook §3.1.
 - **Ensaios e revisão.** `../tools/release/tests/test_staging.py`: **23 ensaios**; a suite do `release` dá `Ran 180 tests`, OK. Uma revisão adversarial sem o raciocínio do autor devolveu seis achados, todos corrigidos com ensaio: uma excepção depois de escrever saía sem reversão; a mudança decidia-se pela anotação da revisão, que o controlador escreve depois; o `--espera` de 900 s do `aplicar` tornava o tecto de 300 s impossível; o *merge patch* do `CronJob` deixava as chaves novas, e um `CronJob` novo ficava; e um falhanço antes dos serviços dizia «nada mudou». Prova por mutação, com o arnês do revisor: **15 de 15 mortas**, controlo limpo. Fica por repor, e dito no código (`shortcut:`), o que a release muda no lugar: os `ConfigMap` dos moldes e dos ficheiros, e a base.
-- **Medido no nó, a 2026-12-06, pelo túnel do operador.** (1) **Deploy da `main`** (`ddde0ed2`, 7 imagens construídas da árvore e enviadas por *digest*): `implantado`, 28 serviços prontos, 4 *jobs* agendados, sonda de fora a 200, de 22:12:15 a 22:18:37 UTC. (2) **Release deliberadamente inválida** (o `gwy` com a imagem do `onboarding-web`, que existe no registo e não tem o programa dele): `revertido` para a revisão 7, **193 s** da escrita dos serviços ao fim da reversão, sem intervenção; as duas réplicas antigas do `gwy` ficaram prontas o tempo todo, e a sonda a `/healthz` pela borda, a cada 2 s, deu **120 de 120 a 200** de 22:19:44 a 22:28:19. Depois: 29 Deployments prontos, zero reinícios, o `gwy` na imagem da `main`.
+- **Medido no nó, a 2026-12-06, pelo túnel do operador.** (1) **Deploy da `main`** (`ddde0ed2`, 7 imagens construídas da árvore e enviadas por *digest*): `implantado`, 28 serviços prontos, 4 *jobs* agendados, sonda de fora a 200, de 22:12:15 a 22:18:37 UTC. (2) **Release deliberadamente inválida** (o `gwy` com a imagem do `onboarding-web`, que existe no registo e não tem o programa dele): `revertido` para a revisão 7, **193 s** da escrita dos serviços ao fim da reversão, sem intervenção; as duas réplicas antigas do `gwy` ficaram prontas o tempo todo, e a sonda a `/healthz` pela borda deu **120 de 120 a 200**, uma leitura a cada 4 s, aproximadamente, de 22:19:44 a 22:28:19. Depois: 29 Deployments prontos, zero reinícios, o `gwy` na imagem da `main`.
 - **A guarda do *smoke* aborta sempre em `staging`**, e é o desenho: `smoke-guarda --ambiente staging … --projecto staging` → `ABORTADO: sem a lista de numeros de producao nao se prova que o alvo nao e producao`. As listas vêm do projecto `prod` do cofre, que não existe enquanto não houver produção.
 
 **Perguntas ao fundador desta volta**, além do gate 5 da primeira: (a) o gatilho automático `merge → staging`, que esbarra na regra `chave-estatica-no-ci` do gate 11 (qualquer `secrets.*` num *workflow*) e na API e no registo do nó, que não são públicos — três opções no runbook §6.3, com a recomendação; (b) a guarda do *smoke* em `staging` sem listas de produção — aceitar listas vazias enquanto não há produção afrouxa a guarda, e não se fez; (c) o ensaio das 1.500 mensagens a 5 msg/s sob *rolling*, que sem simuladores faria o agente responder 1.500 vezes pela Graph real.
+
+### Decisões do fundador de 2026-12-09
+
+As quatro perguntas abertas, respondidas pelo fundador e trazidas pela coordenação.
+As respostas citam-se tal como ele as escolheu:
+
+| Pergunta | Resposta | O que muda |
+|---|---|---|
+| Gate 5 (runbook §6.2) | «A: ADR local» | O [`ADR-L014`](../docs/adr/ADR-L014-gates-reservados-sem-bloquear.md) regista que os *gates* reservados correm sem bloquear até ao ticket que os cria. O comentário do *job* `gates-reservados` passa a citá-lo. Não é *waiver* |
+| (a) O gatilho `merge → staging` (§6.3) | «C: puxar (recomendada)» | O ticket próprio é o **KAM-328**, que começa pelas três decisões prévias do §6.3: o registo, o *scanner* e as etiquetas |
+| (b) A guarda do *smoke* em `staging` | «Manter a abortar» | Não se aceitam listas vazias. As caixas que dependem do *smoke* ficam devolvidas com credor |
+| (c) O ensaio das 1.500 mensagens | «Adiar até haver número» | Fica devolvido ao **KAM-102**, num critério novo |
+
+### Verificação dos Critérios de Aceitação
+
+Treze caixas (8 critérios e 5 linhas de DoD): **nenhuma marcada**. As treze ficam
+devolvidas, cada uma com credor. O `ADR-L013` já o previa: o que corre em `staging`
+não fecha caixa nenhuma do KAM-078. Escrito a 2026-12-09 no ramo
+`fix/KAM-078-fecho-pelas-decisoes`, sobre a `main` em `868cecb1`. As medições no nó
+são as da segunda volta, acima. Não houve medição nova no nó.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Gate 14 | **vazia** | A decisão e os dois testes negativos do critério estão na árvore (`test_imagem.py`). Falta o *pipeline* que eles fariam falhar: não há registo, *scanner* nem `cosign` no *runner* | KAM-328 (critérios 1 a 3) |
+| 2 | Gate 15 | **vazia** | A guarda e a classificação estão em `test_smoke.py`. **A guarda aborta em `staging`**, e o fundador decidiu mantê-la assim: sem as listas de produção, o *smoke* não envia | o número de teste: KAM-102; o sandbox: KAM-056; as listas de produção: o fundador, ao criar o projecto `prod` do cofre |
+| 3 | Gate 16 | **vazia** | O teste negativo com 1 aprovação existe (`test_aprovacao.py`), e recusou o PR #275 real. As três etiquetas não existem no repositório, e `prod` não tem deploy | as etiquetas e a leitura das revisões: KAM-328 (critérios 1 e 8); a recusa em `prod`: o fundador, com o deploy de `prod` |
+| 4 | Gate 17 | **vazia** | O *rolling* do k3s e a conta do `rolling.reconciliar` existem. Falta o ensaio das 1.500 mensagens, que o fundador adiou até haver número | KAM-102 (critério novo) |
+| 5 | Reversão sem intervenção em ≤ 5 min | **parcial** | A metade de `staging` está medida: **193 s** a 2026-12-06 no nó, sem intervenção. O `gwy` levou uma imagem que não tem o programa dele, o *rollout* não ficou pronto, e o `release staging` voltou à revisão de antes. A sonda pela borda deu 120 respostas a 200 em 120. A letra pede o `release.lock` anterior, e em `staging` a reversão vai à revisão que estava a correr, porque o deploy é o do k3s. A reversão por lock está ensaiada na árvore (`test_rolling.py`), sem *host* | a reversão por lock em `prod`: o fundador, com o deploy de `prod` (decisão de 2026-12-06) |
+| 6 | Gate 18 | **parcial** | A metade do *lint* está feita: com o ADR-L014, o `make ci-18` dá **0 achados** contra os *workflows* reais, e contra a `main` de antes dá 1 (`ci.yaml:339`). O *job* não está ligado ao CI. A metade do `tag` corre depois da verificação pós-deploy de `prod`, que não tem deploy | o *job*: KAM-328 (critério 10, proposta ao fundador); o `tag` em `prod`: o fundador |
+| 7 | Migrações `expand`/`contract` e N-1 | **vazia** | Não se tocou. O `db/migrations/README.md` pede `down` ou `expand-only`, e o gate 8 sobe e desce. Não se mediu se cada migração declara `expand` ou `contract`, e o *smoke* N-1 precisa do *smoke*, que aborta sem as listas de produção | a classificação e o `down`: KAM-328 (critério 7); o *smoke* N-1: o fundador, ao criar o projecto `prod` do cofre |
+| 8 | Chaves distintas e aborto por número de produção | **parcial** | A metade do aborto está feita: o teste negativo `test_smoke.py::test_negativo_aborta_perante_o_numero_de_producao`, mais o mesmo número em três formas. Não há chaves de produção com que comparar | o fundador, ao criar o projecto `prod` do cofre |
+
+#### O que outros blocos esperam do KAM-078
+
+O KAM-078 fecha com caixas que outros blocos lhe deram como credor. Cada uma passa a
+um credor novo. Os blocos de origem não mudam: esta tabela é a ponte (medido com
+`git grep -n -iE "(credor|espera|agendador|lan[cç]ador)[^|]{0,80}KAM-078" -- specs docs`).
+
+| O que se espera | Onde se diz | Credor novo |
+|---|---|---|
+| O agendador de `prod` dos *jobs* que existem como código: as varreduras do KAM-045, KAM-046 e KAM-048 pelo KAM-071, o `agendar` do KAM-058 (critério 3), o `reanalisar` do KAM-088 (critério 7) e as três varreduras do `docs/coexistencia.md`. O de `staging` é do KAM-280 | EPIC-05 (KAM-058), EPIC-09 (KAM-088), EPIC-08 (KAM-280), `../docs/coexistencia.md`, e os Detalhes Técnicos deste bloco | o fundador, com o deploy de `prod` |
+| O lançador do cofre que passa a receita aos serviços de `prod`, e o `docker inspect` sem valores | `../docs/adr/ADR-L002-injeccao-de-segredos.md`; a caixa 7 do KAM-248 (EPIC-09) | o fundador, com o deploy de `prod`; o KAM-248 continua credor da caixa dele |
+| A dívida 120: nada liga a versão dos aliases que o AGR lê à que o proxy serve. A própria dívida diz que pede código no cliente do AGR, e não no deploy | `../docs/dividas-documentais.md` (linha 120) | o fundador, que escolhe o dono |
+| A inversão KAM-078 → KAM-076: os 15 serviços `build:` sem *digest* | `../docs/tecnica/evidencia/validacao/Gate_Fase0.md` (5.2) | KAM-328 (critério 4) |
+
+#### Definition of Done
+
+| # | Linha | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Todos os critérios satisfeitos e demonstráveis | **não satisfeito — caixa vazia** | Nenhum em oito | os credores da tabela acima |
+| 2 | Nenhum *gate* *skip* sem registo; os 5 *gates* visíveis no *pipeline* com dono | **parcial** | A primeira metade está feita: o único *gate* saltado sem registo era o 5, e o ADR-L014 regista-o (`make ci-18` → 0). Os *gates* 14 a 18 não estão no *pipeline* | os gates 14, 15, 16 e 18 até `staging`: KAM-328; o 17 e o `tag` em `prod`: o fundador, com o deploy de `prod` |
+| 3 | Imagens por *digest*, SBOM e `cosign` em 100% das imagens de produção; sem segredos em *logs* do CI | **vazia** | Os 15 serviços `build:` do *compose* de produção não têm *digest*, e o `make release-lock` recusa-os | KAM-328 (critérios 2 a 4) para a construção; o fundador para `prod` |
+| 4 | Idempotência no *rolling* provada e migrações reversíveis | **vazia** | A prova da idempotência é o ensaio das 1.500 mensagens, que o fundador adiou | a idempotência: KAM-102 (critério novo); as migrações: KAM-328 (critério 7) |
+| 5 | Dois revisores (deploy de produção); documentação do *rollback* actualizada | **parcial** | A documentação está feita: runbook §4, e a versão 0.3 com as decisões. Os dois revisores pertencem ao deploy de produção, que não existe | o fundador, com o deploy de `prod` |
+
+**A revisão adversarial** correu uma vez, sobre o diff inteiro. Um subagente recebeu
+as decisões do fundador, os ficheiros e as regras da casa, e não o raciocínio.
+
+- **Dois bloqueantes confirmados, corrigidos:**
+  - a caixa 5 estava marcada, e a letra pede o `release.lock` anterior. Passou a
+    parcial, e o `ADR-L013` já dizia que `staging` não fecha caixas do KAM-078;
+  - fechar o ticket deixava órfãos os credores que outros blocos lhe davam. Ficou a
+    tabela «O que outros blocos esperam do KAM-078».
+- **Cinco médios confirmados, corrigidos:**
+  - o gate 16 e a DoD 2 davam ao KAM-328 o que é de `prod`;
+  - o *smoke* N-1 estava num critério que aborta, e o `down` testado tinha caído;
+  - o ensaio das 1.500 vivia só nos Detalhes Técnicos do KAM-102, que podia fechar
+    sem ele. Ganhou um critério;
+  - o `docs/ci.md` ainda dava o *waiver* como única válvula;
+  - o runbook ainda dizia «hoje fica vermelho».
+- **Cinco menores, tratados no texto:**
+  - o *lint* não confere a lista do ADR-L014, e isso fica dito;
+  - o rótulo `KAM-003` do gate 5 está velho (CONFIRMADO), com o fundador como credor;
+  - a visibilidade pública das imagens fica NÃO VERIFICADO, com dono no critério 1
+    do KAM-328;
+  - o caminho de volta do cluster ao CI ficou escrito;
+  - a sonda da segunda volta lia a cada 4 s, aproximadamente, e não a cada 2 s.
+- **Mortos:**
+  - que o `${{ github.token }}` fosse apanhado pelo gate 11: o revisor correu o
+    padrão, e não é;
+  - infra no diff;
+  - a numeração dos critérios do KAM-328;
+  - que o ADR-L014 afrouxasse alguma regra.
+
+Esta secção e as correcções vieram depois da revisão, e não tiveram outra: a regra é
+uma revisão por ticket. Confirmaram-se pelos linters do *backlog* e pelo `make ci-18`.
 
 ---
 
@@ -5942,6 +6029,104 @@ Testes: os ensaios por forma, o inventário e a substituição do Postgres no n�
 
 ---
 
+## KAM-328 — O gatilho `merge → staging` por puxar: o CI publica por *digest* e assina, e um *job* no cluster confere e implanta
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-08 — Topologia e Operação |
+| Fase | 1 |
+| Tipo | feature |
+| Prioridade | P1 |
+| Estimativa | L |
+| Dependências | KAM-078 |
+| Bloqueia | — |
+| Responsável sugerido | Plataforma/SRE |
+| Documentos de referência | `../docs/runbooks/deploy-e-reversao.md` (§3.1, §5, §6, §7), `../docs/adr/ADR-L014-gates-reservados-sem-bloquear.md`, `../tools/release/`, `../tools/k3s_staging/`, `../tools/supply_chain/ci_chaves.py`, `../ci/licenses.yaml`, `../ci/thresholds.yaml`, `../.github/workflows/ci.yaml` |
+
+### Contexto
+
+O deploy em `staging` corre hoje **à mão**: o operador abre um túnel ao nó e corre o
+`python -m release staging` (runbook §3.1, medido a 2026-12-06 no KAM-078). O gatilho
+automático esbarrava em duas coisas, medidas na mesma data:
+
+- o gate 11 recusa qualquer referência ao cofre de segredos do GitHub num *workflow*
+  (regra `chave-estatica-no-ci`);
+- a API do k3s e o registo do nó não são públicos.
+
+O runbook §6.3 deu três opções ao fundador. **A 2026-12-09 ele escolheu a C, puxar**,
+que era a recomendada. O CI constrói, assina com `cosign` *keyless* (OIDC) e publica
+por *digest* num registo de contentores. Um *job* dentro do cluster lê o que se
+publicou, confere a assinatura e implanta. Nada de fora entra no nó.
+
+A regra do gate 11 não apanha o `${{ github.token }}`: o padrão casa a palavra
+`secrets`, e esta forma não a tem (**CONFIRMADO** por leitura do `_REFERENCIA` de
+`ci_chaves.py`). A forma `secrets.GITHUB_TOKEN` é apanhada, e por isso não serve.
+
+O §6.3 nomeia **três decisões que vêm antes do primeiro passo**: o registo, o
+*scanner* e as etiquetas. Este ticket começa por elas.
+
+Também recebe do KAM-078, que fecha com elas devolvidas:
+
+- o gate 14 no *pipeline*;
+- as etiquetas e o `environment` do gate 16;
+- a proposta do *job* do gate 18;
+- o alerta `reversao_falhou`;
+- os 15 serviços `build:` sem *digest* do `release.lock`;
+- a compatibilidade N-1 das migrações.
+
+### Objectivo
+
+Que um *merge* em `main` chegue a `staging` sem mão humana e sem nenhum segredo no
+GitHub: imagens por *digest*, assinadas e varridas, conferidas dentro do cluster antes
+de implantar, com a reversão automática do KAM-078. `prod` continua sem deploy até
+decisão do fundador.
+
+### Critérios de Aceitação
+- [ ] **As três decisões prévias** ficam escritas neste bloco antes do primeiro *workflow*, cada uma com a fonte: o **registo** (o da opção C é o registo de contentores do GitHub, com a visibilidade pública do pacote mudada por quem o fundador disser); o ***scanner*** (nome, versão fixada e licença registada em `../ci/licenses.yaml`; o formato do varrimento real confirma ou corrige os dois INDÍCIOS do gate 14, o `vulnerabilities[]` e o campo do `metadata.component`); e as **etiquetas** `dinheiro`, `seguranca` e `isolamento` criadas no repositório, por quem o fundador disser.
+- [ ] Em `push` para `main` e em `workflow_dispatch`, um *workflow* constrói cada imagem nossa e publica-a por *digest*, autenticado com o `${{ github.token }}` (`packages: write`). O gate 11 passa sobre ele com zero achados, e um ensaio negativo prova que o mesmo *workflow* com uma referência a `secrets` dá achado.
+- [ ] Cada imagem é assinada com `cosign` *keyless* (`id-token: write`), com SBOM CycloneDX e varrimento por imagem. O `make ci-14 COSIGN_IDENTIDADE=<o workflow que assinou>` passa contra os artefactos reais, e falha com uma imagem assinada por outra identidade (teste negativo).
+- [ ] O `release.lock` gera-se dos *digests* construídos, sem os 15 serviços `build:` sem *digest* que o KAM-078 mediu contra o *compose* de produção.
+- [ ] Um *job* no cluster lê o lock publicado, confere a assinatura antes de qualquer escrita e corre o `python -m release staging` com as travas e a reversão do KAM-078. As permissões ficam só no espaço `kamba-staging`, por `Role` e não `ClusterRole`, e nenhuma porta do nó se abre para fora. Ensaio negativo: uma imagem com assinatura de outra identidade não se implanta.
+- [ ] A guarda do *smoke* corre depois do deploy. **Enquanto não houver as listas de produção, aborta**, por decisão do fundador de 2026-12-09. O *pipeline* regista `abortado`, nunca `verde`, e não passa ao gate 16 (teste negativo).
+- [ ] Migrações: cada migração declara-se `expand` ou `contract`, com `down` testado, ou `expand-only`, e o *workflow* recusa uma que não o diga. O *smoke* da imagem N-1 contra o *schema* N não é deste ticket: espera pelas listas de produção, como o critério anterior.
+- [ ] Gate 16: o `make ci-16 PR=<n>` corre para cada PR da release. Fica medido se o `${{ github.token }}` com `pull-requests: read` lê as revisões, o que no KAM-078 ficou NÃO VERIFICADO.
+- [ ] O *job* do cluster emite o alerta `reversao_falhou` (runbook §7) quando a reversão automática não fica pronta.
+- [ ] **Proposta ao fundador, não ligada:** o *job* `gate-18-pipeline` do runbook §6.1, com a medição (`make ci-18` dá zero achados desde o ADR-L014). Acrescenta um contexto exigido ao *ruleset*, e liga-se só com a resposta dele.
+- [ ] Nada muda em `prod`: nem deploy, nem o `environment` `prod` com revisores. Este fica como proposta.
+
+### Detalhes Técnicos
+- **Componentes:** `.github/workflows/` (o *workflow* de *release*, novo), `tools/release/` (sem duplicar as decisões dos gates 14, 16 e 18), `tools/k3s_staging/` (o `aplicar` que o `release staging` já chama) e um `CronJob` ou `Deployment` no espaço `kamba-staging` para o *job* que puxa.
+- **As imagens passam a públicas.** Que um pacote publicado por *workflow* fique público por omissão é NÃO VERIFICADO; a visibilidade muda-se à parte (critério 1). São de um repositório público, e o gate 9 e a `inspeccao` do `compose_prod` provam que não levam segredos. Uma imagem pública que o *job* lê sem credencial dispensa qualquer segredo no cluster para o registo.
+- Se faltar algum segredo no GitHub, **pára e diz ao fundador o que é preciso**: quem o cria é ele. A opção C existe para que não falte nenhum.
+- O esqueleto do *workflow* está no runbook §6.3, passos 1 a 6. O passo 6 (`prod`) fica de fora.
+- **No modelo de puxar o resultado não volta sozinho ao CI.** O deploy, a guarda e a reversão correm no cluster depois de o *workflow* acabar. O ticket diz por onde o desfecho (`implantado`, `revertido`, `abortado`) fica visível, e que o gate 16 corre no *workflow* de `prod`, que não existe. O alerta `reversao_falhou` segue as regras do KAM-080.
+
+### Testes Requeridos
+- Negativos:
+  - o gate 11 com uma referência a `secrets`;
+  - o gate 14 com assinatura de outra identidade;
+  - o *job* do cluster a recusar uma imagem mal assinada;
+  - o *pipeline* a não ficar `verde` com a guarda do *smoke* abortada.
+- Um *merge* real em `main` que chega a `staging` sem intervenção, com a saída do *workflow* e do *job* do cluster. Mais uma release deliberadamente inválida, revertida pelo mesmo caminho.
+
+### Definition of Done
+- [ ] Todos os Critérios de Aceitação satisfeitos e demonstráveis.
+- [ ] Nenhum segredo no GitHub, nos *logs* do CI nem no repositório; nenhum IP, domínio ou nome de nó no repositório.
+- [ ] O runbook (§3.1, §6 e §7) diz o caminho automático e o manual que fica para a reversão que não chega.
+- [ ] Revisão adversarial uma vez, com os achados resolvidos.
+
+### Handoff para Claude Code
+```text
+És o executor do ticket KAM-328 da KAMBÁ (o gatilho merge -> staging por puxar, opção C do fundador).
+Lê specs/EPIC-08_Topologia_Operacao.md (blocos KAM-078 e KAM-328), docs/runbooks/deploy-e-reversao.md (§3.1, §5, §6, §7) e tools/release/.
+Começa pelas três decisões prévias (registo, scanner, etiquetas); as etiquetas cria-as o fundador.
+Objectivo: CI constrói, publica por digest com o github.token, assina keyless e varre; um job no cluster confere a assinatura e corre o release staging.
+Regras: nenhum secrets.* em workflow (gate 11); nenhum segredo no GitHub sem o fundador; o smoke aborta sem as listas de produção e isso nunca é verde; nada em prod; o job do gate 18 é proposta.
+Testes: os negativos do bloco e um merge real que chega a staging sem intervenção.
+```
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | Risco / item | Estado | Decisão | Tratamento no epic |
@@ -6059,3 +6244,4 @@ Testes: os ensaios por forma, o inventário e a substituição do Postgres no n�
 | 1.75 | Dezembro 2026 | **KAM-322** acrescentado, sem implementação: às 20:46:32 UTC de 2026-12-07 a substituição do Pod do Postgres de `staging` derrubou 5 Pods do `worker-canal` com `excepcao_nao_tratada:DatabaseError`, porque os `pg.Client` de longa duração não têm ouvinte de `error`; a varredura acha a mesma forma nos sete `Client` da fábrica `ligar`, em dois `Pool` sem ouvinte e em cinco com ouvinte só no conjunto, e vale também em `prod`. E o critério 4 do **KAM-321** fica **NÃO VERIFICADO**, com a linha de base lida no nó (1 reinício no arranque em cerca de 54) e o credor no próximo `aplicar` da `186757bb` ou posterior. | Equipa KAMBÁ |
 | 1.76 | Dezembro 2026 | **KAM-322** entregue, menos a substituição do Postgres no nó, que espera pela fusão (critério 6, NÃO VERIFICADO, com credor). Os `Client` de arranque saem com desfecho próprio (`sairQuandoCair`), os da fábrica `ligar` largam só o seu no `ligacaoPorFila` do `core-ts`, e os `Pool` levam os dois ouvintes (`vigiarConjunto`). Um ensaio por forma e o inventário das 30 ligações matam os nove mutantes do código e os 17 de sítio | Equipa KAMBÁ |
 | 1.77 | Dezembro 2026 | Escrita como 1.77; renumera-se na integração se outra fundir antes. **KAM-319** entregue: medida no nó, só com leituras, a origem de cada pacote rejeitado à frente do resolvedor, ligada ao Pod e ao contentor (todos na espera, nenhum no contentor do *job*, e a corrida é de cada Pod novo e não do minuto partilhado). O fundador escolheu a opção A, que muda a letra do critério 2 do KAM-309 e do critério 3 deste para contar só o contentor do *job* e o segundo do fim da espera. Os 15 minutos partilhados medidos depois dela fecham o critério 3 deste e o critério 2 e a linha 1 da DoD do KAM-309. Anexo novo: `../docs/evidencia/KAM-319.md` | Equipa KAMBÁ |
+| 1.78 | Dezembro 2026 | Escrita como 1.78; renumera-se na integração se outra fundir antes. **KAM-078 fechado** pelas decisões do fundador de 2026-12-09, trazidas pela coordenação: o gate 5 pela opção A (o `ADR-L014`, citado no comentário do *job* `gates-reservados`, e o `make ci-18` passa de 1 achado a 0); o gatilho `merge → staging` pela C; a guarda do *smoke* a abortar em `staging`; e o ensaio das 1.500 mensagens adiado para o KAM-102. O bloco ganha as secções «Decisões do fundador de 2026-12-09» e «Verificação dos Critérios de Aceitação», com **nenhuma caixa marcada** e as treze devolvidas com credor (a reversão em `staging`, 193 s, fica parcial: a letra pede o `release.lock`), e com a tabela «O que outros blocos esperam do KAM-078», que passa cada um a um credor novo; o `Bloqueia` ganha o KAM-328. A segunda volta deixa de dizer que a sonda lia a cada 2 s: lia a cada 4 s, aproximadamente. **KAM-328** acrescentado, sem implementação: o gatilho por puxar, credor do *pipeline* do KAM-078, que começa pelas três decisões prévias do runbook §6.3 (registo, *scanner* e etiquetas). | Equipa KAMBÁ |
