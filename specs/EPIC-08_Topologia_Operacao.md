@@ -5286,10 +5286,14 @@ de espera dos passos —, e que o lint recuse um `CronJob` sem ele.
   do KAM-294, endurecido como eles, com a imagem da base dada pelo `aplicar` por *digest*. O lint recusa um `CronJob`
   sem ele, com ele mexido ou com outro ao lado (canário para cada caso).
 - [ ] **No nó, a falha deixa de aparecer:** depois do `aplicar` com esta alteração, **30 voltas seguidas** do
-  `prazo-do-dono` sem nenhuma saída 1, e nenhum pacote rejeitado à frente do `dns` no segundo em que cada uma nasce.
-  Pela decisão do fundador de 2026-12-09 (opção A do KAM-319), contam só os pacotes que vêm do contentor do *job* ou
-  do segundo do fim da espera. Os da espera, que ela existe para absorver, contam-se e registam-se, e não reprovam.
-  O comando, a cabeça e as contagens ficam registados.
+  `prazo-do-dono` sem nenhuma saída 1, e nenhum pacote rejeitado à frente do `dns` vindo do contentor do *job* nem do
+  segundo do fim da espera.
+  - **Como se mede:** pela captura dos ICMP, ligada ao Pod e aos tempos dos contentores
+    (`../docs/evidencia/KAM-319.md` §1).
+  - **Os pacotes da espera,** que ela existe para absorver, contam-se e registam-se, e não reprovam.
+  - **De onde vem a letra:** é a da decisão do fundador de 2026-12-09, a opção A do KAM-319. Até então dizia «nenhum
+    pacote rejeitado à frente do `dns` no segundo em que cada uma nasce».
+  - **O que fica registado:** o comando, a cabeça e as contagens.
 - [x] **Nada muda em `prod`.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio.
 
 ### Detalhes Técnicos
@@ -5306,7 +5310,8 @@ de espera dos passos —, e que o lint recuse um `CronJob` sem ele.
 
 - O lint dos `CronJob` com a espera, e um canário por cada forma de a perder.
 - O `aplicar` dá à espera de cada `CronJob` a imagem da base, por *digest*, e um ensaio falha se não der.
-- As 30 voltas no nó, depois do `aplicar`.
+- As 30 voltas no nó, depois do `aplicar`, com os pacotes rejeitados pela captura do KAM-319
+  (`../docs/evidencia/KAM-319.md` §1).
 
 ### Definition of Done
 
@@ -5533,13 +5538,19 @@ como fechar a corrida, aplicar a opção que ele escolher e medir de novo no nó
   e a proposta di-lo. Mudar o critério de um *gate* é decisão do fundador.
 - [ ] **A opção escolhida, aplicada e medida no nó.** Depois do `aplicar` com ela, ficam registadas as voltas do
   `prazo-do-dono` e do `encomendas-sem-referencia` de pelo menos **15 minutos partilhados** seguidos, amostrados desde
-  o primeiro segundo, sem nenhuma saída 1 e conferidos pelo critério que o fundador fixar. O fundador fixou-o a
-  2026-12-09 (opção A, em «Decisão do fundador»): nenhum pacote rejeitado à frente do resolvedor vindo do contentor
-  do *job* nem do segundo do fim da espera. Os da espera contam-se e registam-se. A opção não muda o nó, e por isso
-  não há `aplicar`: mede-se sobre o que está aplicado. Quinze, e não menos: com a
+  o primeiro segundo, sem nenhuma saída 1 e conferidos pelo critério que o fundador fixar. Quinze, e não menos: com a
   taxa medida de um minuto com pacotes em cinco, 15 minutos limpos acontecem por acaso cerca de 3,5% das vezes
   (0,8¹⁵), e 6 cerca de 26%. O bloco do KAM-309 fica com o critério 2 e a linha 1 da DoD marcados; outro credor só se
   a decisão do fundador o nomear por escrito.
+
+  **Com a opção A**, pela decisão do fundador de 2026-12-09:
+  - **O critério fixado.** Nenhum pacote rejeitado à frente do resolvedor vindo do contentor do *job*, nem do segundo
+    do fim da espera. Mede-se pela captura dos ICMP, ligada ao Pod e aos tempos dos contentores
+    (`../docs/evidencia/KAM-319.md` §1). Os pacotes da espera contam-se e registam-se.
+  - **O `aplicar`.** A opção não muda o nó: o `aplicar` com ela é o que já está aplicado. «Desde o primeiro segundo»
+    conta-se do arranque da amostragem, antes do primeiro minuto partilhado.
+  - **Os 15 minutos.** A conta dos 15 é da letra antiga, que contava os pacotes da espera; com a opção A ficam como
+    piso.
 - [ ] **Nada muda em `prod`.** O `git diff --name-only refs/remotes/publico/main -- .github ci/thresholds.yaml infra/compose/docker-compose.prod.yml infra/compose/caddy infra/compose/envoy infra/egress/proxy-saida.yaml llm/aliases.yaml llm/litellm.config.yaml` sai vazio.
 
 ### Detalhes Técnicos
@@ -5556,7 +5567,8 @@ como fechar a corrida, aplicar a opção que ele escolher e medir de novo no nó
 - A amostragem no nó, com cada pacote ligado ao Pod e à classe, até haver 3 minutos partilhados com pacotes.
 - Se a opção mudar o gerador ou o lint dos `CronJob`, um ensaio e um canário por cada forma de a perder, como no
   KAM-309.
-- Os 15 minutos partilhados no nó, depois do `aplicar`.
+- Os 15 minutos partilhados no nó, depois do `aplicar`. Com a opção A, sobre o que está aplicado, pela captura do
+  anexo §1.
 
 ### Definition of Done
 
@@ -5578,11 +5590,13 @@ Escritas a 2026-12-09 sobre a `publico/main` em `1ae1f8f4`, a partir da mediçã
   O primeiro ICMP cai 0 a 3 s depois de a espera arrancar. O contentor do *job* arranca 2 a 13 s depois do último.
 - **A corrida não é dos dois `CronJob`.** É de cada Pod novo, que pergunta pelo nome da base antes de o kube-router o
   pôr no conjunto que a política `resolvedor` deixa passar. O `prazo-do-dono` perdeu-a em **8 de 18** minutos
-  partilhados e em **23 de 69** sem o outro: o minuto partilhado sobe a frequência e não a explica. Fora dos
+  partilhados e em **23 de 69** sem o outro: o minuto partilhado não a explica, e a diferença não se distingue com 18
+  minutos (Fisher, p = 0,42). Fora dos
   `CronJob`, só os Pods que o `aplicar` alheio fez nascer (passos e `Deployment`) a perderam, e da mesma maneira.
-- **A amostragem do KAM-309 via só parte das rejeições.** Os contadores voltam a zero quando o kube-router reescreve
-  as cadeias, e em 8 de 41 voltas com rejeição a leitura de cada segundo viu zero. É **INDÍCIO**, pelo anexo §5. É
-  por isso que o KAM-309 viu um minuto em 26, e esta medição um em cada três.
+- **A amostragem do KAM-309 via só parte das rejeições.** Os contadores voltam a zero entre leituras, e em 7 das 37
+  voltas com rejeição em que já corriam a leitura de cada segundo viu zero (anexo §5). Isso explica uma perda de uma
+  em cinco, e não a diferença entre o minuto em 26 do KAM-309 e o um em cada três desta medição, que fica por
+  explicar.
 
 **As opções.** O critério 2 do KAM-309, à letra («nenhum pacote rejeitado à frente do `dns` no segundo em que cada uma
 nasce»), só se cumpre se a pergunta deixar de ser rejeitada. Mudar o critério de um *gate* é decisão do fundador.
@@ -5591,7 +5605,7 @@ nasce»), só se cumpre se a pergunta deixar de ser rejeitada. Mudar o critério
 |---|---|---|---|
 | **O que muda** | A letra do critério 2 do KAM-309 e do critério 3 deste, que passam a dizer «nenhum pacote rejeitado do contentor do *job* (nem no segundo do fim da espera), e nenhuma saída 1». As rejeições da espera contam-se e registam-se, e não reprovam. Medem-se pela captura do anexo §1. Nada muda no nó nem no código | O `ESPERA_PELA_BASE` de `../tools/k3s_staging/gerar.py` ganha um `time.sleep(4)` antes do ciclo, e o lint e o canário que fixam o texto mudam com ele. Chega a todos os que usam a espera: passos, `CronJob` e, pelo KAM-321, serviços | A política `resolvedor` deixa de aceitar pelo `podSelector: {}`, que é o conjunto que o kube-router actualiza depois de o Pod nascer, e passa a aceitar por um `ipBlock` com o bloco de endereços dos Pods. O bloco não se versiona: o `aplicar` lê-o do nó. Lint e canário novos |
 | **Custo** | Texto em dois blocos, mais a medição do critério 3 com os instrumentos que já existem (15 minutos partilhados seguidos, uns 75 minutos) | Uma linha, um ensaio, o canário e um `aplicar`. Mais 4 s em cada volta e em cada arranque de Pod que abre a base | M, maior do que o S do ticket: o gerador, o `aplicar`, o lint, os ensaios e um `aplicar` |
-| **Risco, e o que fica por medir** | O resolvedor continua a rejeitar a primeira pergunta de cerca de um Pod novo em três. Um pacote rejeitado sem ICMP, pelo limite do kernel, atrasa a espera até ao tempo do resolver, sem a fazer falhar (tem 120 s). Se um dia o *job* perguntar antes de a espera acabar, a classe do contentor do *job* apanha-o | Não fecha a corrida, só a reduz. Os 4 s vêm do máximo medido (3 s), e sob carga a sincronização demora mais: no `aplicar` alheio a espera durou 8 s. O critério à letra pode voltar a falhar numa volta assim | Fecha a corrida à frente do resolvedor, porque o bloco casa sem esperar pela sincronização. Mas o resolvedor de `kamba-staging` passa a responder a Pods de outros espaços do cluster, o que enfraquece o isolamento por espaço. A mesma corrida à frente da base, a do KAM-294, continua e fica à espera |
+| **Risco, e o que fica por medir** | O resolvedor continua a rejeitar a primeira pergunta de cerca de um Pod novo em três. Um pacote rejeitado sem ICMP, pelo limite do kernel, atrasa a espera até ao tempo do resolver; o limite real é o prazo do *Job* (50 s no `prazo-do-dono`), e um `DeadlineExceeded` não é uma saída 1, pelo que se conta à parte. A espera mais longa medida foi de 9 s. Se um dia o *job* perguntar antes de a espera acabar, a classe do contentor do *job* apanha-o | Não fecha a corrida, só a reduz. Os 4 s vêm do máximo medido entre o arranque da espera e o primeiro ICMP (3 s), sem margem demonstrada: a espera chegou a durar 9 s. O critério à letra pode voltar a falhar | Fecha a corrida à frente do resolvedor, porque o bloco casa sem esperar pela sincronização. Mas o resolvedor de `kamba-staging` passa a responder a Pods de outros espaços do cluster, o que enfraquece o isolamento por espaço. A mesma corrida à frente da base, a do KAM-294, continua e fica à espera |
 
 **Recomendação: A.** A espera existe para absorver esta corrida (KAM-294, KAM-309), e a medição mostra que a absorve
 em todas as voltas: o contentor do *job* nunca viu um pacote rejeitado. B paga quatro segundos por Pod sem garantir o
@@ -5600,11 +5614,13 @@ da linha 1 da DoD do KAM-309 continua a ser este ticket, que os marca depois da 
 
 ### Decisão do fundador
 
-A 2026-12-09, na sessão deste ticket, o fundador respondeu às opções acima: «Opção A».
+A 2026-12-09, na sessão deste ticket, o fundador respondeu às opções acima: «Opção A». Pela coordenação chegou a
+mesma resposta: «A (recomendada)».
 
 - O critério 2 do KAM-309 e o critério 3 deste passam a contar só os pacotes rejeitados à frente do resolvedor que
   vêm do contentor do *job*, ou do segundo do fim da espera. Contam também as saídas 1. Os da espera contam-se e
-  registam-se, e não reprovam. A letra dos dois critérios mudou com esta decisão.
+  registam-se, e não reprovam. Medem-se pela captura dos ICMP ligada ao Pod e aos tempos dos contentores (anexo §1).
+  A letra dos dois critérios mudou com esta decisão, e a do KAM-309 guarda a anterior.
 - Nada muda no nó nem no código: não há `aplicar` com a opção, e o critério 3 mede-se sobre o que está aplicado.
 - O credor do critério 2 e da linha 1 da DoD do KAM-309 continua a ser este ticket.
 
