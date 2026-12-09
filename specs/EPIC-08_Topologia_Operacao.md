@@ -5560,6 +5560,39 @@ como fechar a corrida, aplicar a opção que ele escolher e medir de novo no nó
 - [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
 - [ ] Nenhum domínio, endereço, nome de nó, porta exposta nem identificador de conta, app ou número em ficheiro versionado.
 
+### Opções para o fundador
+
+Escritas a 2026-12-09 sobre a `publico/main` em `1ae1f8f4`, a partir da medição do critério 1
+(`../docs/evidencia/KAM-319.md`). Foi feita no nó, só com leituras, das 12:41 às 14:16 UTC, com a `449763e9` aplicada.
+
+**O que a medição mostra:**
+
+- **Todos os pacotes rejeitados à frente do resolvedor vindos dos Pods dos `CronJob` caem durante a espera.** São 105
+  voltas fora do `aplicar` que outra sessão correu às 13:41–13:47. Delas, 38 tiveram pacotes rejeitados, e as 38
+  caíram na espera: **zero** no segundo do fim da espera, **zero** no contentor do *job*, e nenhuma volta com saída 1.
+  O primeiro ICMP cai 0 a 3 s depois de a espera arrancar. O contentor do *job* arranca 2 a 13 s depois do último.
+- **A corrida não é dos dois `CronJob`.** É de cada Pod novo, que pergunta pelo nome da base antes de o kube-router o
+  pôr no conjunto que a política `resolvedor` deixa passar. O `prazo-do-dono` perdeu-a em **8 de 18** minutos
+  partilhados e em **23 de 69** sem o outro: o minuto partilhado sobe a frequência e não a explica. Fora dos
+  `CronJob`, só os Pods que o `aplicar` alheio fez nascer (passos e `Deployment`) a perderam, e da mesma maneira.
+- **A amostragem do KAM-309 via só parte das rejeições.** Os contadores voltam a zero quando o kube-router reescreve
+  as cadeias, e em 8 de 41 voltas com rejeição a leitura de cada segundo viu zero. É **INDÍCIO**, pelo anexo §5. É
+  por isso que o KAM-309 viu um minuto em 26, e esta medição um em cada três.
+
+**As opções.** O critério 2 do KAM-309, à letra («nenhum pacote rejeitado à frente do `dns` no segundo em que cada uma
+nasce»), só se cumpre se a pergunta deixar de ser rejeitada. Mudar o critério de um *gate* é decisão do fundador.
+
+| | A. O critério conta só o contentor do *job* | B. A espera dorme antes da primeira pergunta | C. O resolvedor aceita pelo bloco de endereços dos Pods |
+|---|---|---|---|
+| **O que muda** | A letra do critério 2 do KAM-309 e do critério 3 deste, que passam a dizer «nenhum pacote rejeitado do contentor do *job* (nem no segundo do fim da espera), e nenhuma saída 1». As rejeições da espera contam-se e registam-se, e não reprovam. Medem-se pela captura do anexo §1. Nada muda no nó nem no código | O `ESPERA_PELA_BASE` de `../tools/k3s_staging/gerar.py` ganha um `time.sleep(4)` antes do ciclo, e o lint e o canário que fixam o texto mudam com ele. Chega a todos os que usam a espera: passos, `CronJob` e, pelo KAM-321, serviços | A política `resolvedor` deixa de aceitar pelo `podSelector: {}`, que é o conjunto que o kube-router actualiza depois de o Pod nascer, e passa a aceitar por um `ipBlock` com o bloco de endereços dos Pods. O bloco não se versiona: o `aplicar` lê-o do nó. Lint e canário novos |
+| **Custo** | Texto em dois blocos, mais a medição do critério 3 com os instrumentos que já existem (15 minutos partilhados seguidos, uns 75 minutos) | Uma linha, um ensaio, o canário e um `aplicar`. Mais 4 s em cada volta e em cada arranque de Pod que abre a base | M, maior do que o S do ticket: o gerador, o `aplicar`, o lint, os ensaios e um `aplicar` |
+| **Risco, e o que fica por medir** | O resolvedor continua a rejeitar a primeira pergunta de cerca de um Pod novo em três. Um pacote rejeitado sem ICMP, pelo limite do kernel, atrasa a espera até ao tempo do resolver, sem a fazer falhar (tem 120 s). Se um dia o *job* perguntar antes de a espera acabar, a classe do contentor do *job* apanha-o | Não fecha a corrida, só a reduz. Os 4 s vêm do máximo medido (3 s), e sob carga a sincronização demora mais: no `aplicar` alheio a espera durou 8 s. O critério à letra pode voltar a falhar numa volta assim | Fecha a corrida à frente do resolvedor, porque o bloco casa sem esperar pela sincronização. Mas o resolvedor de `kamba-staging` passa a responder a Pods de outros espaços do cluster, o que enfraquece o isolamento por espaço. A mesma corrida à frente da base, a do KAM-294, continua e fica à espera |
+
+**Recomendação: A.** A espera existe para absorver esta corrida (KAM-294, KAM-309), e a medição mostra que a absorve
+em todas as voltas: o contentor do *job* nunca viu um pacote rejeitado. B paga quatro segundos por Pod sem garantir o
+critério à letra. C fecha a corrida à custa do isolamento do resolvedor, e só a dele. Com A, o credor do critério 2 e
+da linha 1 da DoD do KAM-309 continua a ser este ticket, que os marca depois da medição do critério 3.
+
 ### Handoff para Claude Code
 
 ```text
