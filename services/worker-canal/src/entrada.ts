@@ -56,7 +56,7 @@
  */
 
 import { serve } from "@hono/node-server";
-import { healthz } from "@kamba/core-ts";
+import { healthz, sairQuandoCair } from "@kamba/core-ts";
 import {
   CONSUMIDOR_DO_CHR,
   Chr,
@@ -563,10 +563,15 @@ async function principal(): Promise<void> {
   // O `application_name` e o `produtor` do `contact.merged` que esta ligacao
   // emite (KAM-282): sem ele o publicador bloqueia o evento.
   const bd = new Client({ connectionString: urlDaBase, application_name: "worker-canal:entrada" });
+  // As tres ligacoes vivem o processo inteiro e nao religam: se uma cair, sai-se
+  // com o desfecho proprio, e nao pela `excepcao_nao_tratada` (KAM-322).
+  sairQuandoCair(bd, "ligacao_da_base_caiu", log);
   await bd.connect();
   const resolvedorBd = new Client({ connectionString: urlDoResolvedor });
+  sairQuandoCair(resolvedorBd, "ligacao_do_resolvedor_caiu", log);
   await resolvedorBd.connect();
   const identidadeBd = new Client({ connectionString: urlDaIdentidade });
+  sairQuandoCair(identidadeBd, "ligacao_da_identidade_caiu", log);
   await identidadeBd.connect();
 
   // **A guarda do ADR-011, antes de tudo.** E a segunda metade do criterio 5 do

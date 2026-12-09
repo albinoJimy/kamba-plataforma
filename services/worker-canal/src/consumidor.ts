@@ -45,7 +45,7 @@
  */
 
 import { serve } from '@hono/node-server';
-import { healthz } from '@kamba/core-ts';
+import { healthz, sairQuandoCair, vigiarConjunto } from '@kamba/core-ts';
 import { instalar } from '@kamba/core-ts/logger';
 import { Hono } from 'hono';
 import pg, { Client } from 'pg';
@@ -389,6 +389,8 @@ async function principal(): Promise<void> {
   // A verificação de arranque lê `evt_subscricoes`, que `kamba_app` não vê:
   // é leitura de operação, e corre na ligação de operação.
   const operacao = new Client({ connectionString: urlDaOperacao });
+  // O reconciliador usa-a o processo inteiro, e ela nao religa (KAM-322).
+  sairQuandoCair(operacao, 'ligacao_da_operacao_caiu', log);
   await operacao.connect();
   await exigirOrdemNosPagamentos(operacao);
 
@@ -397,12 +399,12 @@ async function principal(): Promise<void> {
   // envio. As duas portas de produção montam-se **antes** de levantar
   // *workers*, e recusam aqui: ver «O arranque do `outbound` em `prod`».
   const envios = new pg.Pool({ connectionString: urlDaBase, max: 4 });
-  envios.on('error', () => log.warn({ outcome: 'ligacao_do_envio_caiu' }));
+  vigiarConjunto(envios, 'ligacao_do_envio_caiu', log);
   let identidades: pg.Pool | null = null;
   let producao: PortasDeProducao | null = null;
   if (consumer === CONSUMIDOR_DO_OUTBOUND) {
     const pool = new pg.Pool({ connectionString: exigir(VARIAVEL_DA_IDENTIDADE), max: 2 });
-    pool.on('error', () => log.warn({ outcome: 'ligacao_da_identidade_caiu' }));
+    vigiarConjunto(pool, 'ligacao_da_identidade_caiu', log);
     identidades = pool;
     producao = await portasDoOutbound({
       env: process.env,

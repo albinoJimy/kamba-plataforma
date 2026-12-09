@@ -88,6 +88,76 @@ export interface Subscricao {
 /** Uma ligação que o trabalhador abre e, no fim, fecha. */
 export interface LigacaoDoTrabalhador extends ClienteSql {
   end(): Promise<void>;
+  /** O `error` de uma ligação que cai: o ouvinte é do `ligacaoPorFila` (KAM-322). */
+  on(evento: 'error', ouvinte: (erro: Error) => void): unknown;
+}
+
+/** A ligação de uma fila: aberta à primeira entrega, guardada, e largada quando cai. */
+export interface LigacaoDeUmaFila<T> {
+  /** A ligação desta fila; abre-a se não houver nenhuma guardada. */
+  obter(): Promise<T>;
+  /** Larga a guardada, para a entrega seguinte abrir outra. */
+  largar(): void;
+}
+
+/**
+ * A ligação de uma fila, e o seu ouvinte de `error`.
+ *
+ * O que se guarda é a **promessa** e não a ligação: duas entregas quase
+ * simultâneas na mesma fila não acontecem (`concurrency: 1`), mas guardar a
+ * promessa torna isso irrelevante em vez de depender dele.
+ *
+ * O `pg.Client` **não religa**: depois de uma queda da base ou de um
+ * *failover*, fica em erro permanente e toda a consulta devolve «Client has
+ * encountered a connection error and is not queryable». Com a promessa
+ * memoizada para sempre, a partição morria até ao reinício do processo —
+ * dezasseis sessões a poderem morrer uma a uma, com o `/healthz` a dizer que
+ * está tudo bem. Daí o `largar`, que o trabalhador chama quando uma consulta
+ * falha.
+ *
+ * **E daí o ouvinte (KAM-322)**: uma ligação que cai **parada**, entre
+ * entregas, emite `error` sem consulta nenhuma a falhar, e sem ouvinte o `emit`
+ * lança e derruba o processo. O ouvinte larga **só o seu próprio** `Client`: se
+ * a fila já o largou e abriu outro, a promessa guardada é a do outro, e
+ * largá-la fechava uma ligação viva. A entrega seguinte abre outra.
+ */
+export function ligacaoPorFila<T extends LigacaoDoTrabalhador>(
+  ligar: () => Promise<T>,
+  abertas: Promise<T>[],
+  aoCair: (erro: Error) => void = () => {},
+): LigacaoDeUmaFila<T> {
+  let minha: Promise<T> | undefined;
+  const fechar = (ligacao: Promise<T>): void => {
+    void ligacao.then((cliente) => cliente.end()).catch(() => {});
+  };
+  return {
+    obter: () => {
+      if (minha === undefined) {
+        const esta: Promise<T> = ligar().then((cliente) => {
+          cliente.on('error', (erro) => {
+            aoCair(erro);
+            if (minha === esta) minha = undefined;
+            fechar(esta);
+          });
+          return cliente;
+        });
+        // Uma `ligar()` rejeitada também se larga: guardada, a fila não voltava
+        // a tentar até ao reinício — e é o que acontece com a base a ser
+        // substituída à hora da entrega.
+        esta.catch(() => {
+          if (minha === esta) minha = undefined;
+        });
+        minha = esta;
+        abertas.push(esta);
+      }
+      return minha;
+    },
+    largar: () => {
+      const morta = minha;
+      minha = undefined;
+      if (morta !== undefined) fechar(morta);
+    },
+  };
 }
 
 export interface OpcoesDoTrabalhador {
@@ -282,36 +352,11 @@ export function criarTrabalhadores(opcoes: OpcoesDoTrabalhador): Trabalhadores {
   const abertas: Promise<LigacaoDoTrabalhador>[] = [];
 
   const trabalhadores = filas.map((fila) => {
-    // A ligação desta fila, aberta à primeira entrega e reutilizada. O que se
-    // guarda é a **promessa** e não a ligação: duas entregas quase simultâneas
-    // na mesma fila não acontecem (`concurrency: 1`), mas guardar a promessa
-    // torna isso irrelevante em vez de depender dele.
-    let minha: Promise<LigacaoDoTrabalhador> | undefined;
-    const ligacaoDaFila = (): Promise<LigacaoDoTrabalhador> => {
-      if (minha === undefined) {
-        minha = ligar();
-        abertas.push(minha);
-      }
-      return minha;
-    };
-
-    /**
-     * Larga a ligação desta fila, para a entrega seguinte abrir outra.
-     *
-     * O `pg.Client` **não religa**: depois de uma queda da base ou de um
-     * *failover*, fica em erro permanente e toda a consulta devolve «Client
-     * has encountered a connection error and is not queryable». Com a
-     * promessa memoizada para sempre, a partição morria até ao reinício do
-     * processo — dezasseis sessões a poderem morrer uma a uma, com o
-     * `/healthz` a dizer que está tudo bem.
-     */
-    const largarLigacao = (): void => {
-      const morta = minha;
-      minha = undefined;
-      if (morta !== undefined) {
-        void morta.then((cliente) => cliente.end()).catch(() => {});
-      }
-    };
+    // A ligação desta fila, aberta à primeira entrega e reutilizada: ver o
+    // `ligacaoPorFila`.
+    const { obter: ligacaoDaFila, largar: largarLigacao } = ligacaoPorFila(ligar, abertas, () =>
+      log?.({ evento: 'ligacao', fila, desfecho: 'ligacao_caiu' }),
+    );
 
     return new Worker(
       fila,
