@@ -1330,7 +1330,9 @@ def validar_payload(tipo: str, versao: int, payload: dict) -> None:
         )
     if not isinstance(payload, dict):
         raise PayloadInvalidoError(f"{tipo}: o payload tem de ser um objecto")
-    forma = entrada["formas"][versao]
+    forma = entrada["formas"].get(versao)
+    if forma is None:
+        raise VersaoDesconhecidaError(f"{tipo} v{versao}: sem forma de payload no catalogo")
     obrigatorios = set(forma["obrigatorios"])
     permitidos = set(forma["permitidos"])
     em_falta = sorted(obrigatorios - set(payload))

@@ -3404,9 +3404,12 @@ MUTACOES = [
     ('modos: as 24 h sem humano passam a 24 minutos', MO_CONTRATO,
      "export const SEM_HUMANO_MS = 24 * 60 * 60 * 1_000;",
      "export const SEM_HUMANO_MS = 24 * 60 * 1_000;", "tests_modos"),
-    ('modos: o modo `dono` passa a sair como desligado no evento', MO_CONTRATO,
-     '  dono: "humano",\n  humano: "humano",',
-     '  dono: "desligado",\n  humano: "humano",', "tests_modos"),
+    # KAM-326: a tabela de colapso saiu com a v3, e o que esta mutacao mede
+    # passou a ser o contrario -- o `dono` volta a sair como `humano`.
+    ('modos: o modo `dono` volta a sair como `humano` no evento', MO_EVENTOS,
+     '  return { thread_id: threadId, modo };',
+     '  return { thread_id: threadId, modo: modo === "dono" ? "humano" : modo };',
+     "tests_modos"),
     # **Tres mutacoes foram escritas, corridas e removidas, e as tres sobreviveram
     # pela mesma razao: o que elas apagam nao e alcancavel.**
     #
@@ -3461,8 +3464,8 @@ MUTACOES = [
      '  if (pedido.corpo.tipo !== "template") return { kind: "service", templateName: null };\n  return { kind: "utility", templateName: pedido.corpo.nome };',
      '  return { kind: "service", templateName: null };', "tests_modos"),
     # ------------------------------------------------------------------ o evento
-    ('modos: o evento passa a sair com a versao 1 do contrato', MO_CONTRATO,
-     "export const VERSAO_MODE_CHANGED = 2;",
+    ('modos: o evento passa a sair com a versao 1 do contrato, e nao a 3', MO_CONTRATO,
+     "export const VERSAO_MODE_CHANGED = 3;",
      "export const VERSAO_MODE_CHANGED = 1;", "tests_modos"),
     # ------------------------------------------------------------------ a maquina
     ('modos: a maquina decide com a leitura de antes do lock', MO_MODULO,

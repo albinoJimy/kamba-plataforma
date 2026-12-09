@@ -660,15 +660,18 @@ describe("o evento `conversation.mode_changed` (criterio 6)", () => {
     assert.notDeepEqual(payloadDoModo("t:c", "dono"), payloadDoModo("t:c", "humano"));
   });
 
-  it("os modos do codigo sao exactamente o `enum` da v3 publicada", () => {
+  it("os modos do codigo sao exactamente o `enum` da versao emitida", async () => {
     // O `validarPayload` só vê nomes de campo, não valores: sem isto, um modo
     // novo no código que o contrato não tenha saía para o barramento sem
     // queixa. O par canon ↔ contrato é do `contract_diff dominios`; este é o
     // par código ↔ contrato.
+    // A versão é a que se emite, e não um `v3` escrito à mão: numa `v4` o
+    // ensaio segue-a sozinho.
+    const { VERSAO_MODE_CHANGED } = await import("../src/modos/index.ts");
     const schema = JSON.parse(
       readFileSync(
         new URL(
-          "../../../contratos/eventos/conversation.mode_changed/v3.schema.json",
+          `../../../contratos/eventos/conversation.mode_changed/v${VERSAO_MODE_CHANGED}.schema.json`,
           import.meta.url,
         ),
         "utf8",
