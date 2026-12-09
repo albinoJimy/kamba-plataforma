@@ -54,6 +54,7 @@ import type pg from "pg";
 import {
   Chr,
   type AgentInvocation,
+  type ChannelContext,
   type ComTenant as ComTenantDoChr,
   type EntregaDoChr,
   MODO_POR_OMISSAO,
@@ -71,6 +72,8 @@ import {
   avaliar,
   emitirModoMudado,
   origensDe,
+  tratadorDoEcho,
+  voltaDaInactividade,
 } from "../src/modos/index.ts";
 import type { Pedido } from "../src/outbound/index.ts";
 import { comTenant as comTenantReal } from "../src/tenant_guard/index.ts";
@@ -125,6 +128,7 @@ describe("os modos da conversa contra a base", () => {
   let app2: pg.Client;
   let app3: pg.Client;
   let resolver: pg.Client;
+  let lote: pg.Client;
   let tenantA = "";
   let tenantB = "";
   let canalA = "";
@@ -223,6 +227,7 @@ describe("os modos da conversa contra a base", () => {
     app2 = await ligar("app");
     app3 = await ligar("app");
     resolver = await ligar("resolver");
+    lote = await ligar("batch");
     assert.equal(process.env.KAMBA_DB_NAME, BASE_DESCARTAVEL);
     tenantA = await criarTenant(admin, "modos-A");
     tenantB = await criarTenant(admin, "modos-B");
@@ -246,7 +251,7 @@ describe("os modos da conversa contra a base", () => {
   after(async () => {
     await apagarTenant(admin, tenantA);
     await apagarTenant(admin, tenantB);
-    await Promise.all([admin.end(), app.end(), app2.end(), app3.end(), resolver.end()]);
+    await Promise.all([admin.end(), app.end(), app2.end(), app3.end(), resolver.end(), lote.end()]);
   });
 
   // ---------------------------------------------------------------------------
@@ -733,6 +738,155 @@ describe("os modos da conversa contra a base", () => {
       assert.ok(primeira.ids.includes(velha.id));
       const segunda = await m.pausarPorInactividade(tenantA);
       assert.ok(!segunda.ids.includes(velha.id));
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  describe("KAM-327 — os pontos de entrada disparam o gatilho e deixam a v3", () => {
+    /** Os `conversation.mode_changed` de uma conversa, por ordem: versão e modo. */
+    async function eventosDe(conversationId: string): Promise<readonly [number, string][]> {
+      const { rows } = await admin.query<{ versao: number; modo: string }>(
+        "SELECT versao, envelope->'payload'->>'modo' AS modo FROM platform.events_outbox " +
+          "WHERE tipo = 'conversation.mode_changed' AND agregado_id = $1 ORDER BY id",
+        [conversationId],
+      );
+      return rows.map((l) => [l.versao, l.modo]);
+    }
+
+    function contexto(): ChannelContext {
+      return {
+        tenant_id: tenantA,
+        channel_id: canalA,
+        vertical: "vendedor",
+        plano: "free",
+        estado_tenant: "ativo",
+        estado_canal: "ativo",
+        channel_mode: "coexistencia",
+        origem: "pme",
+      } as ChannelContext;
+    }
+
+    /** O *echo* do dono pelo tratador de produção, com a conversa do contacto dado. */
+    function echo(contactId: string, marca: string, comandoBot = false) {
+      const tratar = tratadorDoEcho({
+        bd: app,
+        // A resolução de identidade é do KAM-008 e prova-se lá; aqui é o contacto.
+        contacto: async () => ({ contactId }),
+        maquina: maquina(app, () => T_ECHO),
+      });
+      return tratar({
+        contexto: contexto(),
+        conversationId: null,
+        contactId: null,
+        wamid: `wamid-kam327-${marca}-${contactId}`,
+        modo: null,
+        interlocutor: { bsuid: null, telefone: "999123456789" },
+        ...(comandoBot ? { comandoBot: true as const } : {}),
+      });
+    }
+
+    it("o echo do dono leva a conversa de `bot` a `dono`, com um evento v3", async () => {
+      const conversa = await abrir(tenantA, canalA);
+      const r = await echo(conversa.contactId, "dono");
+      assert.equal(r?.mudou, true);
+      assert.equal((await estadoDe(conversa.id)).mode, "dono");
+      assert.deepEqual(await eventosDe(conversa.id), [[3, "dono"]]);
+    });
+
+    it("o `/bot` do dono devolve a conversa a `bot`, com um evento v3", async () => {
+      const conversa = await abrir(tenantA, canalA);
+      await forcar(conversa.id, "dono", T0);
+      await echo(conversa.contactId, "bot", true);
+      assert.equal((await estadoDe(conversa.id)).mode, "bot");
+      assert.deepEqual(await eventosDe(conversa.id), [[3, "bot"]]);
+    });
+
+    it("um destinatario sem conversa nao transita nem emite", async () => {
+      const semConversa = await criarContacto(tenantA);
+      assert.equal(await echo(semConversa, "sem"), null);
+      const { rows } = await admin.query(
+        "SELECT 1 FROM platform.conversations WHERE tenant_id = $1 AND contact_id = $2",
+        [tenantA, semConversa],
+      );
+      assert.equal(rows.length, 0, "um echo nao abre conversa");
+    });
+
+    /** O CHR com a porta `modos` ligada à máquina, como o `worker-canal` a monta. */
+    function chrLigado(contactId: string, jobs: AgentInvocation[], aoDono: unknown[]) {
+      const m = maquina(app);
+      return new Chr({
+        resolvedor: new ResolvedorDeCanal(resolver as never),
+        contacto: async () => ({ contactId }),
+        entrega: {
+          agr: async (invocacao) => {
+            jobs.push(invocacao);
+          },
+          dono: async (destino) => {
+            aoDono.push(destino);
+          },
+        },
+        quarentena: async () => undefined,
+        metricas: new MetricasDoChr(),
+        comTenant: comTenantDe(app),
+        modos: async (alvo) => (await m.disparar(alvo, "cliente_escreveu")).modo,
+      });
+    }
+
+    function mensagem(marca: string, conversationId: string): EventoDeEntrada {
+      return {
+        kind: "message",
+        eventKey: `wamid-kam327-${marca}-${conversationId}`,
+        wabaId: "waba-ensaio",
+        phoneNumberId: pnidA,
+        waType: "text",
+        interlocutor: { bsuid: null, telefone: "999123456789" },
+      };
+    }
+
+    it("em `dono` com o silencio expirado, o cliente devolve a conversa a `bot` e o AGR recebe", async () => {
+      const conversa = await abrir(tenantA, canalA);
+      await forcar(conversa.id, "dono", new Date(T0.getTime() - 31 * 60_000));
+      const jobs: AgentInvocation[] = [];
+      const r = await chrLigado(conversa.contactId, jobs, []).tratar(mensagem("silencio", conversa.id));
+      assert.equal(r.desfecho, "encaminhado");
+      assert.equal(jobs.length, 1);
+      assert.equal((await estadoDe(conversa.id)).mode, "bot");
+      assert.deepEqual(await eventosDe(conversa.id), [[3, "bot"]]);
+    });
+
+    it("em `dono` com o dono activo, o cliente nao transita nem emite", async () => {
+      const conversa = await abrir(tenantA, canalA);
+      await forcar(conversa.id, "dono", new Date(T0.getTime() - 5 * 60_000));
+      const jobs: AgentInvocation[] = [];
+      await chrLigado(conversa.contactId, jobs, []).tratar(mensagem("activo", conversa.id));
+      assert.equal(jobs.length, 0);
+      assert.equal((await estadoDe(conversa.id)).mode, "dono");
+      assert.deepEqual(await eventosDe(conversa.id), []);
+    });
+
+    it("em `pausada`, uma mensagem sem o aviso nao reactiva: fica, sem evento e sem AGR", async () => {
+      const conversa = await abrir(tenantA, canalA);
+      await forcar(conversa.id, "pausada", null);
+      const jobs: AgentInvocation[] = [];
+      const aoDono: unknown[] = [];
+      await chrLigado(conversa.contactId, jobs, aoDono).tratar(mensagem("pausada", conversa.id));
+      assert.equal(jobs.length, 0);
+      assert.equal(aoDono.length, 1);
+      assert.equal((await estadoDe(conversa.id)).mode, "pausada");
+      assert.deepEqual(await eventosDe(conversa.id), []);
+    });
+
+    it("a volta das 24 h, como `kamba_batch` e `kamba_app`: duas voltas pausam uma vez e emitem um evento", async () => {
+      const velha = await abrir(tenantA, canalA);
+      await forcar(velha.id, "humano", new Date(T0.getTime() - 25 * 3600_000));
+      const m = maquina(app);
+      const primeira = await voltaDaInactividade(lote, m);
+      const segunda = await voltaDaInactividade(lote, m);
+      assert.equal(primeira.falhas, 0);
+      assert.equal(segunda.falhas, 0);
+      assert.ok(primeira.tenants >= 2, "os dois tenants `ativo` deste ensaio");
+      assert.equal((await estadoDe(velha.id)).mode, "pausada");
+      assert.deepEqual(await eventosDe(velha.id), [[3, "pausada"]]);
     });
   });
 

@@ -111,7 +111,22 @@ export interface EntregaDoChr {
      * identidade num `echo`, que é a propriedade que aquela nota protege.
      */
     readonly interlocutor?: Interlocutor | null;
+    /**
+     * `true` só num `echo` cujo corpo é o `/bot` (KAM-327): o gatilho
+     * `comando_bot`, e não o `echo_do_dono`. Ausente em tudo o resto.
+     */
+    readonly comandoBot?: true;
   }): Promise<void>;
+}
+
+/**
+ * A máquina de modos do KAM-018, como o CHR a usa (KAM-327): dispara o
+ * `cliente_escreveu` numa conversa que não está em `bot` e devolve o modo que
+ * fica. É esse modo, e não o lido ao abrir a conversa, que decide entre o AGR e
+ * o dono.
+ */
+export interface ModosDoChr {
+  (alvo: { readonly tenantId: string; readonly conversationId: string }): Promise<Modo>;
 }
 
 /** Quem põe uma linha na quarentena. É o `porEmQuarentena` do KAM-013. */
@@ -244,6 +259,7 @@ export class Chr {
   readonly #agora: () => Date;
   readonly #comTenant: ComTenant;
   readonly #midia: RecepcaoDeMidia | undefined;
+  readonly #modos: ModosDoChr | undefined;
 
   constructor(opcoes: {
     readonly resolvedor: ResolvedorDeCanal;
@@ -255,6 +271,8 @@ export class Chr {
     readonly agora?: () => Date;
     readonly comTenant: ComTenant;
     readonly midia?: RecepcaoDeMidia;
+    /** Sem ela, o modo é o lido ao abrir a conversa, como antes do KAM-327. */
+    readonly modos?: ModosDoChr;
   }) {
     this.#resolvedor = opcoes.resolvedor;
     this.#contacto = opcoes.contacto;
@@ -265,6 +283,7 @@ export class Chr {
     this.#agora = opcoes.agora ?? (() => new Date());
     this.#comTenant = opcoes.comTenant;
     this.#midia = opcoes.midia;
+    this.#modos = opcoes.modos;
   }
 
 
@@ -360,6 +379,7 @@ export class Chr {
         // contacto (a coexistencia) resolve-o do seu lado, onde ja tem a porta
         // do KAM-008 e sabe o que fazer com um destinatario que nao resolve.
         interlocutor: evento.interlocutor,
+        ...(evento.comandoBot === true ? { comandoBot: true as const } : {}),
       });
       return this.#entregue(evento, contexto, { conversationId: null, contactId: null });
     }
@@ -407,8 +427,21 @@ export class Chr {
       },
     );
 
+    // ------------------------------------------- 5b. o gatilho do cliente
+    //
+    // KAM-327. Fora de `bot`, a mensagem do cliente é o `cliente_escreveu` da
+    // máquina, numa transacção dela, **depois** de a da conversa fechar (a
+    // ligação é uma só). Em `dono` devolve a palavra ao bot se o silêncio do
+    // dono expirou; em `humano` e `pausada` não muda nada — uma mensagem
+    // qualquer não desfaz um opt-out. Em `bot` a célula é `sem_efeito`, e não se
+    // abre transacção por cada mensagem para o confirmar.
+    const modo =
+      conversa.mode !== MODO_POR_OMISSAO && this.#modos !== undefined
+        ? await this.#modos({ tenantId: contexto.tenant_id, conversationId: conversa.id })
+        : conversa.mode;
+
     // --------------------------------------------------------- 6. entregar
-    if (conversa.mode !== MODO_POR_OMISSAO) {
+    if (modo !== MODO_POR_OMISSAO) {
       // «Mensagens com `conversations.mode` ≠ `bot` **não** vão ao AGR; vão ao
       // dono/HND» — critério 7, e invariante de `docs/tecnica/01` §10.2. A
       // verificação é **antes** da matriz: uma conversa em modo `humano` não
@@ -419,7 +452,7 @@ export class Chr {
         conversationId: conversa.id,
         contactId,
         wamid: evento.eventKey,
-        modo: conversa.mode,
+        modo,
       });
       return this.#entregue(evento, contexto, {
         conversationId: conversa.id,
@@ -512,7 +545,7 @@ export class Chr {
       conversationId: conversa.id,
       wamid: evento.eventKey,
       type: evento.waType ?? "outro",
-      modo: conversa.mode,
+      modo,
       persona,
       botao: evento.botao ?? null,
       messageId,

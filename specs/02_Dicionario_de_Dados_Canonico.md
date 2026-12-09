@@ -862,6 +862,16 @@ escrita na linha.
 **O que esta secção NÃO decide.** A `smb_message_echoes` fica de fora — é
 coexistência, KAM-017 —, e com ela a detecção do *echo* e do comando `/bot`.
 
+**A ligação aos serviços, e um gatilho que falta (emenda 1.171, KAM-327).** A
+detecção do *echo* e do `/bot` passou a correr no `worker-canal-entrada` (o
+`/bot` chega como o booleano `comandoBot` do evento de entrada, e o corpo do
+*echo* não entra nele), o `cliente_escreveu` no CHR e o `sem_humano_24h` no
+processo de lote; nenhum nome deste quadro muda. **Fica proposto, e não
+aceite**, um nono gatilho para a pausa que o AGR pede por *handoff* degradado ou
+por abuso, que a tabela não tem — ver a nota da emenda em `../docs/tecnica/01`
+§10.2. Enquanto não for aceite, a lista dos oito continua fechada e a porta do
+AGR fica por ligar; o nome entra neste quadro no dia em que entrar no código.
+
 **A carga do evento, emendada na 1.170 (KAM-326).** O tipo
 `conversation.mode_changed` já estava no catálogo
 (`../contratos/eventos/conversation.mode_changed/`, v1 e v2, do KAM-007 e do
@@ -5632,3 +5642,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.168 | Dezembro 2026 | **Emenda (*proposta*), KAM-323: os textos ao utilizador com acentos.** Sobre a 1.167 do KAM-318. Pela decisão do fundador de 2026-12-08 («Sim, com acentos»), que revoga a parte «sem acentos» da opção 1A aprovada a 2026-12-02 (emenda 1.155, KAM-284). §3.30: o rótulo da referência do bloco `referencia_pagamento` passa a «Referência:», e a camada 2 compara-o sem acentos; o bloco `datetime` escreve «às». Os textos fixos que o AGR manda ao cliente e ao dono levam acentos. **Os nomes não mudam:** a convenção do §2 (domínio em português sem acentos) continua a valer para identificadores, valores de enum, chaves e `outcome`. Sem DDL. | Equipa KAMBÁ |
 | 1.169 | Dezembro 2026 | **Emenda (*proposta*), KAM-325: o lote projecta o `restrito` dos canais no tenant.** Sobre a 1.168 do KAM-323. Escrita como 1.168 e renumerada na integração. Pela decisão do fundador de 2026-12-09. §3.18: a linha nova «Projecção do `restrito` no tenant» — a função do lote, os dois motivos (`canais_restritos`, `canais_sem_restricao`) e o actor (`kamba_batch:projeccao_restrito`) que ela escreve no `tenant_state_log` do §3.70 — e a **primeira das três divergências assumidas sai**: o `tenants.estado` passa a projectar `restrito`, contra o que a 1.27 registou, sem devolver o `UPDATE (estado)` ao `kamba_app`. Ficam duas, renumeradas. Sem DDL: o `kamba_batch` já tinha o privilégio e a porta (emendas 1.18 e 1.99). | Equipa KAMBÁ |
 | 1.170 | Dezembro 2026 | **Emenda (*proposta*), KAM-326: o `conversation.mode_changed` v3, com os quatro modos.** Sobre a 1.169 do KAM-325. Escrita como 1.168 e renumerada na integração. Pela decisão do fundador de 2026-12-09: o evento ganha uma v3 cuja carga é `{thread_id, modo}`, com `modo` ∈ {`bot`, `dono`, `humano`, `pausada`}, e a máquina de modos do KAM-018 emite-a. Até à v2 a carga era `channel_mode` ∈ {`ai`, `humano`, `desligado`} e o `dono` saía como `humano`. §3.5: `modo` entra nos campos de *payload*. §3.13: a linha do `conversations.mode` diz que é também o domínio do `modo` do evento, preso pelo `contract_diff dominios`. §3.20: o parágrafo que devolvia a decisão ao KAM-007 passa a registar a decisão. Sem DDL. |
+| 1.171 | Dezembro 2026 | **Emenda (*proposta*), KAM-327: a máquina de modos ligada aos serviços.** Sobre a 1.170 do KAM-326. O §3.20 diz onde o *echo*, o `/bot`, o `cliente_escreveu` e o `sem_humano_24h` chegam à máquina, e regista como **proposta por aceitar** um nono gatilho para a pausa que o AGR pede (*handoff* degradado ou abuso), que nenhum dos oito serve. Nenhum nome canónico entra nem muda. | Equipa KAMBÁ |

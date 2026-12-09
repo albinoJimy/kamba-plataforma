@@ -199,6 +199,7 @@ import {
 import { ListaDeEspera, ListaSql, MetricasDaLista, type AvisoDaLista } from "@kamba/core-ts/capacidade";
 import { gatesDoGuiaNaBase } from "@kamba/core-ts/guia";
 import { projectarRestricao, type ConjuntoDoLote } from "@kamba/core-ts/qualidade";
+import { MaquinaDeModos, voltaDaInactividade } from "@kamba/core-ts/modos";
 import { filaDoGuia } from "@kamba/core-ts/revisao";
 import { Hono } from "hono";
 import pg from "pg";
@@ -1102,6 +1103,49 @@ export async function voltaDaProjeccao(lote: ConjuntoDoLote, log: Pick<Logger, "
     else log.error({ outcome: "projeccao_restrito_com_falhas", error_code: "transicao_falhou" });
   } catch {
     log.error({ outcome: "projeccao_restrito_falhou", error_code: "projeccao_restrito_falhou" });
+  }
+}
+
+/**
+ * A máquina de modos do lote (KAM-327): só para o `sem_humano_24h`. Cada
+ * transacção dela empresta uma ligação `kamba_app` e devolve-a no fim; emite o
+ * `conversation.mode_changed` v3 pela omissão, com o `application_name` do
+ * conjunto como produtor.
+ */
+export function maquinaDoLote(app: ConjuntoDoLote): MaquinaDeModos {
+  return new MaquinaDeModos({
+    comTenant: async (tenant, trabalho) => {
+      const ligacao = await app.connect();
+      let estragada: Error | undefined;
+      try {
+        return await comTenant(ligacao, tenant, () => trabalho(ligacao));
+      } catch (erro) {
+        estragada = erro instanceof Error ? erro : new Error("comTenant falhou");
+        throw erro;
+      } finally {
+        // Uma ligação que falhou a meio não volta ao conjunto, como na projecção.
+        ligacao.release(estragada);
+      }
+    },
+  });
+}
+
+/**
+ * Uma volta das 24 h dos modos (KAM-327, critério 9), e a sua linha de
+ * registo: em números, nunca pelo tenant. Uma volta que nem chegou a listar
+ * diz-se pelo nome, e a seguinte corre.
+ */
+export async function voltaDosModos(
+  lote: ConjuntoDoLote,
+  maquina: Pick<MaquinaDeModos, "pausarPorInactividade">,
+  log: Pick<Logger, "info" | "error">,
+): Promise<void> {
+  try {
+    const r = await voltaDaInactividade(lote, maquina);
+    if (r.falhas === 0) log.info({ outcome: "modos_inactividade_concluida" });
+    else log.error({ outcome: "modos_inactividade_com_falhas", error_code: "pausa_falhou" });
+  } catch {
+    log.error({ outcome: "modos_inactividade_falhou", error_code: "modos_inactividade_falhou" });
   }
 }
 
