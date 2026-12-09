@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Onboarding e Governação |
-| Versão | 1.53 |
+| Versão | 1.54 |
 | Data | Dezembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/10_Onboarding_Governanca.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` (ADR-019) |
@@ -86,6 +86,7 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | KAM-253 | Re-análise do screening: o produto publicado que uma versão nova da política bloqueia continua visível ao cliente | fix | S | P2 | KAM-191, KAM-245 |
 | KAM-254 | Guia do ES pelo lote, o que ficou do KAM-239: os efeitos remotos sem atomicidade, o convite sem via e o X-01 sobre a base | fix | M | P2 | KAM-239 |
 | KAM-304 | Off-boarding: a purga e a exportação tratam uma chave de objecto fora da forma canónica, em vez de falharem a fase | fix | S | P1 | KAM-252 |
+| KAM-329 | Off-boarding, o que ficou do KAM-248: o pedido do titular de ponta a ponta, o *token* de cada WABA pelo projecto Doppler, a Medusa, o 404 da Graph, o resto da purga e o simulacro | feature | L | P1 | KAM-248 |
 
 ---
 
@@ -5176,7 +5177,7 @@ Regras: kamba_app sem DELETE (dicionário §2); a revisão de esquema é da fila
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-233, KAM-115, KAM-116, KAM-078 |
-| Bloqueia | — |
+| Bloqueia | KAM-329 |
 | Responsável sugerido | Engenheiro de Plataforma (TEN), com o Responsável de Segurança |
 | Documentos de referência | `EPIC-09_Onboarding_Governanca.md` (blocos KAM-218 e KAM-233), `../docs/offboarding.md`, `../docs/runbooks/offboarding.md`, `../docs/evidencia/KAM-233.md` |
 
@@ -5202,16 +5203,45 @@ com o simulacro em *staging* a prová-lo.
 - [ ] **A entrega do certificado** (critério 5 do KAM-233) pelo canal disponível — o do **KAM-116** ou o do **KAM-115** —, registada, no lugar da `entrega_sem_adaptador`.
 - [ ] **A Medusa** (critérios 2 e 3 do KAM-233): o canal arquivado na revogação e o catálogo no pacote, depois da **D3** (fundador).
 - [ ] **O *token* de cada WABA no processo de lote** (critério 7 do KAM-233): as instâncias de `meta_client_token` de cada tenant chegam ao contentor do `onboarding-lote` pelo lançador do cofre do **KAM-078** (ADR-L002), e a fase `canal` cancela a subscrição em `prod`.
-- [ ] **O 404 da Graph, medido** (a metade do critério 8 do KAM-233 que ficou): o `DELETE` de uma subscrição que já não existe, com o registo de evidência. Pede um *token* real de um WABA (o fundador, ou *staging*).
+- [x] **O 404 da Graph, medido** (a metade do critério 8 do KAM-233 que ficou): o `DELETE` de uma subscrição que já não existe, com o registo de evidência. Pede um *token* real de um WABA (o fundador, ou *staging*).
 - [ ] **O resto da purga** (critério 4 do KAM-233): as conversas espelhadas no Chatwoot, os *traces* e as *caches* por tenant, cada um no `purge_log`; e o pedido de eliminação aos fornecedores de LLM e STT, que é contactar subprocessadores — **do fundador**, e não por código sem ele.
 - [ ] **O simulacro** (critério 6 do KAM-233) em *staging*, com um tenant sintético, como o critério 7 do KAM-210 o descreve: documentado e repetível. Pede o ambiente.
-- [ ] **As duas tabelas da `0084` sem caminho de eliminação** (achado do KAM-233 na integração): o `onboarding_otp` aponta ao caso de onboarding sem cascata e não se apaga para ninguém, pelo que o caso deixa de sair com as provas; e a `painel_revogacao` também fica `sem_caminho` na purga. Se o `kamba_batch` ganha `DELETE` nelas, ou se ficam pela expiração, é retenção — **do fundador**. **E a da `0090`** (KAM-239, na integração com a `main` em `a399191c`): o `onboarding_guia` aponta ao caso da mesma forma, sem cascata e sem `DELETE` para ninguém, e entra na mesma pergunta; o fundamento do certificado já o nomeia.
+- [x] **As duas tabelas da `0084` sem caminho de eliminação** (achado do KAM-233 na integração): o `onboarding_otp` aponta ao caso de onboarding sem cascata e não se apaga para ninguém, pelo que o caso deixa de sair com as provas; e a `painel_revogacao` também fica `sem_caminho` na purga. Se o `kamba_batch` ganha `DELETE` nelas, ou se ficam pela expiração, é retenção — **do fundador**. **E a da `0090`** (KAM-239, na integração com a `main` em `a399191c`): o `onboarding_guia` aponta ao caso da mesma forma, sem cascata e sem `DELETE` para ninguém, e entra na mesma pergunta; o fundamento do certificado já o nomeia.
 
 ### Detalhes Técnicos
 
 - **Componentes:** GOV (o lote e o processo dos dados), TEN, HND, COM, LLM, STO, CHR.
 - **Esquema:** o registo dos desafios do OTP, com a vaga de migração do lote em que entrar.
 - **Fora deste ticket:** o LiteLLM com base, ou as chaves sem base (KAM-247); o prazo fiscal do CGT (NÃO VERIFICADO); a assinatura assimétrica do certificado e a aresta `restrito → encerrado`, que são do fundador.
+
+### Decisões do fundador
+
+**Data: 2026-12-09. Autor: o fundador** (respondidas no chat da coordenação, e trazidas por ela). Antes de escrever,
+o estado das dependências: a **D3** continua por ratificar; o **KAM-116** deu a porta de SMS e o duplo, sem
+agregador escolhido; o **KAM-115** não tem fornecedor de e-mail. As quatro perguntas foram as que o código não fecha
+sozinho.
+
+- **P1 — o *token* de cada WABA até ao processo de lote. Escolhida — A: um projecto Doppler** só para estes
+  *tokens*, com um *token* de leitura para o `onboarding-lote` e o consumidor, como o do KAM-250 (ADR-L002 §7). O
+  lançador do ADR-L002 injecta uma lista fixa de variáveis, e uma instância por tenant não cabe nela. **Recusadas — B:**
+  o criptograma (já cifrado com a `kek_token_cliente`) numa coluna da `tenant_channels`, com o cofre só com a KEK,
+  que muda a regra do KAM-003 «a coluna nunca guarda o *token*»; **C:** reiniciar o lote com a lista regenerada a
+  cada tenant novo. **O que fica fora do repositório**, com credor **o fundador**: criar o projecto Doppler e o *token* de
+  leitura (e o de escrita do ES). Nenhum valor, nome de projecto ou *token* entra no repositório. O código (o leitor,
+  o segredo no inventário, no *compose* e no *egress*, e o escritor) é do **KAM-329**.
+- **P2 — o 404 da Graph. Escolhida — A: medir no WABA de *staging***, dois `DELETE /subscribed_apps` e um `POST`
+  que repõe a subscrição, a partir do nó, sem o *token* sair dele, numa janela que a coordenação confirma com o
+  fundador antes de correr. **Recusadas — B:** esperar por um WABA de teste dedicado; **C:** deixar NÃO VERIFICADO,
+  com o código a tratar o 404 como sucesso.
+- **P3 — o simulacro. Escolhida — A: o guião agora**, neste PR
+  ([`../docs/runbooks/offboarding.md`](../docs/runbooks/offboarding.md) §4), e a execução no **KAM-329**, depois da
+  D3 e da P1, numa só reaplicação de *staging*. **Recusada — B:** um simulacro parcial já, depois de fundir, e o
+  resto mais tarde, com duas reaplicações.
+- **P4 — as tabelas sem caminho de eliminação. Escolhida — A: a purga apaga.** O `kamba_batch` ganha `DELETE` no
+  `onboarding_otp`, na `painel_revogacao` e no `onboarding_guia` (revisão `0101`), com uma linha `ok` de cada no
+  `purge_log`. **Recusadas — B:** saírem por idade, por uma varredura de expiração; **C:** ficarem `sem_caminho`,
+  como antes, declaradas no certificado. Não há fundamento de retenção: o OTP é um HMAC já usado, a revogação perde o
+  sentido quando o JWT expira, e o guia é o estado de um ES acabado.
 
 ### Testes Requeridos
 
@@ -5223,6 +5253,29 @@ com o simulacro em *staging* a prová-lo.
 
 - [ ] Critérios satisfeitos; as caixas do KAM-233 revistas com a evidência.
 - [ ] O *runbook* sem passos à mão no `../docs/offboarding.md`; sem segredos.
+
+### Verificação dos Critérios de Aceitação
+
+Oito critérios, **dois marcados**; três parciais e três por marcar, cada um com credor. O que não fecha espera um
+acto de fora — a D3, o fornecedor de e-mail, o projecto Doppler, o contacto aos fornecedores — e não se finge: o **KAM-329** é o credor do código, e o **fundador** o dos actos. Os ensaios novos
+correm no `../packages/core-ts/tests_bd/offboarding.bd.test.ts` (grupo `as provas do titular na base (KAM-248)`,
+listado no `../db/tests_lote/test_lote.py`) e no `../db/tests/test_provas_do_encerramento_schema.py`.
+
+| Critério | Estado | Evidência nomeada |
+|---|---|---|
+| 1 — as provas do titular | parcial | **A metade da base está feita.** O `ProvasNaBase` (`../packages/core-ts/src/offboarding/provas.ts`) é o adaptador da `ProvasDoTitular`: o OTP é o `Otp` do KAM-116 (os mesmos limites e o mesmo HMAC) sobre um repositório na `platform.offboarding_prova` da `0101`, e a ligação é um *token* de 32 octetos de que a base guarda só o `sha256`, consumido por um `UPDATE … RETURNING`. Validade e uso único contra o PostgreSQL (`o OTP e a ligação conferem uma vez cada, e a base guarda só os resumos`; `a ligação vencida, a de outro tenant e o token errado não conferem; o OTP esgota às cinco erradas`), e o `abrirPedido` abre com as duas provas da base sem nada do dono no `resultado` (`o pedido do titular abre com as duas provas da base, e o resultado não leva nada do dono`). A tabela é a da `0101` (`../db/tests/test_provas_do_encerramento_schema.py`: as sete colunas, as restrições, um desafio por prova e por tenant, a RLS entre tenants, o `kamba_app` sem `DELETE`, e a descida e a subida pela revisão anterior lida da revisão). **O que falta**, credor **KAM-329**: o envio da ligação por e-mail (o KAM-115 não tem fornecedor — fundador) e a rota do titular que chama o `abrirPedido`, que hoje não tem chamador |
+| 2 — a entrega do certificado | por marcar | Devolvida ao **KAM-329**. O certificado vai por e-mail, e o KAM-115 não tem fornecedor escolhido (fundador); o processo dos dados não tem porta de e-mail. Até lá a `entrega_sem_adaptador` continua, e a entrega à mão do `../docs/offboarding.md` §7 |
+| 3 — a Medusa | por marcar | Espera pela **D3** (fundador), que continua por ratificar. Credor **KAM-329** |
+| 4 — o *token* de cada WABA no processo de lote | por marcar | Decidido o caminho (P1 = A, «Decisões do fundador»): um projecto Doppler. O código é do **KAM-329**; criar o projecto e os *tokens* é do **fundador**, fora do repositório, e nenhum valor entra aqui |
+| 5 — o 404 da Graph, medido | marcado | [`../docs/evidencia/KAM-248.md`](../docs/evidencia/KAM-248.md), na janela que o fundador deu a 2026-12-09 (P2 = A): no WABA de teste de *staging*, de dentro do pod do `worker-canal-consumidor`, com o `GraphHttp` e o `CanalDaMetaPelaGraph` do código. **A Graph não responde 404**: o `DELETE` repetido dá `200 {"success":true}`, como o primeiro, e o adaptador conclui pelo caminho normal; o `POST` repôs a subscrição, e o `GET` final dá a mesma impressão digital do inicial. O *token* e os ids não saíram do nó. A nota do `../packages/core-ts/src/offboarding/meta.ts` deixa de dizer NÃO VERIFICADO; decidir se o ramo do 404 fica é do **KAM-329** |
+| 6 — o resto da purga | parcial | **Os *traces*: não há nada a apagar no Piloto.** Nenhum manifesto do repositório traz um SDK de *tracing* (`git ls-files '*package.json' '*requirements*.txt' '*pyproject.toml' \| xargs grep -il 'opentelemetry\|langfuse\|sentry'` → zero), e o Langfuse é de Clusters (ADR-018); o certificado continua a dizê-los retidos pelo prazo deles. **O que falta**, credor **KAM-329**: as conversas do Chatwoot (a conta apagada antes de a purga apagar a `handoff_accounts`) e os trabalhos das filas no Valkey. O pedido de eliminação aos fornecedores de LLM e STT é um contacto a subprocessadores — do **fundador** |
+| 7 — o simulacro em *staging* | parcial | O guião, documentado e repetível (P3 = A): [`../docs/runbooks/offboarding.md`](../docs/runbooks/offboarding.md) §4 — as pré-condições, os seis passos, o calendário comprimido, a queda por fase e a varredura por `tenant_id`. A execução, depois da D3 e da P1, é do **KAM-329** |
+| 8 — as tabelas da `0084` e da `0090` sem caminho de eliminação | marcado | Pela decisão do fundador de 2026-12-09 (P4 = A, «a purga apaga»): na revisão `0101`, o `kamba_batch` ganha `DELETE` no `onboarding_otp`, na `painel_revogacao` e no `onboarding_guia` (e o `SELECT (tenant_id)` do predicado nas duas onde não lia nada), e as três entram em `CAMINHOS_DO_ENCERRAMENTO` com a `offboarding_prova`. Contra o PostgreSQL: os privilégios (`test_as_tres_sem_caminho_ganham_o_delete_do_lote`; `test_o_lote_apaga_e_so_le_o_tenant`); os caminhos que o lote pode apagar, só pelo `tenant_id` nas três que não lia (`test_os_caminhos_da_purga_sao_os_que_o_lote_pode_apagar`); a purga apaga as quatro do tenant encerrado com uma linha `ok` de cada no `purge_log`, e as do tenant B ficam (`test_apaga_pelos_caminhos_regista_e_retem_o_resto`); as FK ao caso passam a ser cinco apagadas antes dele e três que ficam, e o fundamento do certificado deixa de nomear o OTP e o guia (`TestEsquema`, `TestCertificado`, e o `TestCertificado` do `../libs/py-core/tests/test_offboarding.py`). A `painel_revogacao` passa de «sem dados pessoais» à classe `relacao` da retenção (`../libs/py-core/src/kamba_core/retencao/politica.py`). As listas fechadas do *gate* 8 acompanham (o catálogo, o inventário, os privilégios e o X-05). O dicionário na emenda 1.171 |
+
+| DoD | Estado | Evidência nomeada |
+|---|---|---|
+| Critérios satisfeitos; as caixas do KAM-233 revistas | parcial | Dois de oito marcados e três parciais, os outros com credor (acima). As caixas do KAM-233 que este ticket devia fechar seguem para o **KAM-329**, que as cita uma a uma |
+| O *runbook* sem passos à mão; sem segredos | parcial | O `../docs/offboarding.md` §6 diz as provas na base, a P1 e a P4, e passa o que falta ao KAM-329; a entrega do certificado continua à mão (§7) até ao critério 2. Nenhum segredo, IP, nome de nó nem id da Meta no diff; os telefones dos ensaios são da série 999 |
 
 ### Handoff para Claude Code
 
@@ -5689,6 +5742,75 @@ Testes: unitários, integração contra o SeaweedFS real e adversarial (outro te
 
 ---
 
+## KAM-329 — Off-boarding, o que ficou do KAM-248: o pedido do titular de ponta a ponta, o *token* de cada WABA pelo projecto Doppler, a Medusa, o 404 da Graph, o resto da purga e o simulacro
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-09 — Onboarding e Governação |
+| Fase | 1 |
+| Tipo | feature |
+| Prioridade | P1 |
+| Estimativa | L |
+| Dependências | KAM-248 |
+| Bloqueia | — |
+| Responsável sugerido | Engenheiro de Plataforma (TEN), com o Responsável de Segurança |
+| Documentos de referência | `EPIC-09_Onboarding_Governanca.md` (blocos KAM-233 e KAM-248), `../docs/offboarding.md`, `../docs/runbooks/offboarding.md` (§4, o guião do simulacro), `../docs/adr/ADR-L002-injeccao-de-segredos.md` (§7), `../packages/core-ts/src/offboarding/provas.ts` |
+
+### Contexto
+
+Aberto no PR do KAM-248, que entrega as provas do titular sobre a base (`ProvasNaBase`, revisão `0101`), a purga
+das três tabelas sem caminho de eliminação e o guião do simulacro, e devolve o resto com as quatro decisões do
+fundador de 2026-12-09 (P1 a P4, escritas no bloco do KAM-248). É o credor de cada caixa do KAM-248 que não fechou,
+uma a uma, e do que o fundador decidiu e ainda não está feito. **O que não é código** fica com o seu dono: a D3 e a
+escolha dos dois fornecedores (o agregador de SMS do KAM-116 e o e-mail do KAM-115), o projecto Doppler dos *tokens*
+e os dois *tokens* dele (fora do repositório), e o pedido de eliminação aos fornecedores de LLM e STT — tudo do
+fundador.
+
+### Objectivo
+
+O off-boarding de ponta a ponta em `prod` sem passos à mão, com o simulacro em *staging* a prová-lo.
+
+### Critérios de Aceitação
+
+- [ ] **O pedido do titular de ponta a ponta** (caixa 1 do KAM-248): uma rota do painel que emite as duas provas pela `ProvasNaBase` — o OTP ao telefone do caso, aberto no processo do dono, e a ligação ao e-mail verificado da `owner_contacts` — e abre o pedido pelo `abrirPedido`. Hoje nenhum processo chama o `abrirPedido`. O envio real espera as duas escolhas de fornecedor do fundador.
+- [ ] **A entrega do certificado** (caixa 2 do KAM-248) pelo canal do e-mail do KAM-115, registada, no lugar da `entrega_sem_adaptador`, quando houver fornecedor.
+- [ ] **A Medusa** (caixa 3 do KAM-248): o canal arquivado na revogação e o catálogo no pacote, depois da **D3**.
+- [ ] **O *token* de cada WABA pelo projecto Doppler** (caixa 4 do KAM-248; decisão do fundador de 2026-12-09, P1 = A): o leitor só de leitura no `onboarding-lote` e no `worker-canal-consumidor`, pelo padrão do KAM-250; o escritor do ES; o segredo novo no inventário, no *compose* e no *egress*; e a fase `canal` a cancelar a subscrição em `prod`. **Fora do repositório**, do fundador: criar o projecto e os dois *tokens* (escrita e leitura).
+- [ ] **O ramo do 404 da Graph, decidido** (caixa 5 do KAM-248, medida em `../docs/evidencia/KAM-248.md`): a Graph responde `200 {"success":true}` ao `DELETE` de uma subscrição que já não existe, e não 404. O `cancelarSubscricao` continua a tratar um 404 como sucesso; decidir se o ramo fica (um WABA apagado, não medido) ou sai (um 404 de um *proxy* mal encaminhado daria por desligado um canal vivo), com o ensaio que o fixa.
+- [ ] **O resto da purga** (caixa 6 do KAM-248): as conversas no Chatwoot — a conta apagada antes de a purga apagar a `handoff_accounts`, que é de onde a conta se lê, e por um processo que tenha o `chatwoot_platform_token` (o `offboarding-dados` não o tem) — e os trabalhos da fila com o tenant na Valkey; cada um no `purge_log`.
+- [ ] **O simulacro** (caixa 7 do KAM-248), pelo guião do §4 do `../docs/runbooks/offboarding.md`, com a evidência no anexo deste ticket.
+
+### Detalhes Técnicos
+
+- **Componentes:** GOV, TEN, HND, COM, STO, a fila.
+- **Fora deste ticket:** a D3, os fornecedores de SMS e de e-mail, o projecto Doppler e o pedido aos fornecedores de LLM e STT (do fundador); a assinatura assimétrica do certificado e a aresta `restrito → encerrado` (do fundador).
+
+### Testes Requeridos
+
+- Contrato: cada adaptador contra o seu duplo, que lê o texto do pedido.
+- Integração: a rota do pedido e a purga do Chatwoot e da fila contra a base do *gate* 8.
+- *Staging*: o simulacro do guião.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos; as caixas do KAM-248 revistas com a evidência.
+- [ ] O *runbook* sem passos à mão no `../docs/offboarding.md`; sem segredos.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-329 da KAMBÁ (o off-boarding, o que ficou do KAM-248).
+Lê specs/EPIC-09_Onboarding_Governanca.md (blocos KAM-233, KAM-248 e KAM-329), docs/offboarding.md,
+docs/runbooks/offboarding.md §4, packages/core-ts/src/offboarding/ e libs/py-core/src/kamba_core/offboarding/.
+Objectivo: o pedido do titular de ponta a ponta, o token de cada WABA pelo projecto Doppler, a Medusa,
+o 404 da Graph, o Chatwoot e a fila na purga, e o simulacro em staging.
+Regras: cada caixa espera o seu dono (a D3, os fornecedores, o projecto Doppler, o fundador); uma porta sem
+adaptador falha e nunca finge; nenhum dado pessoal no resultado das fases; contactar um fornecedor é do fundador.
+Testes: contrato por adaptador, integração com a base, e o simulacro em staging.
+```
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | Risco / item | Estado | Impacto | Mitigação / critério de saída | Decisão |
@@ -5782,3 +5904,4 @@ Testes: unitários, integração contra o SeaweedFS real e adversarial (outro te
 | 1.51 | Dezembro 2026 | **KAM-304 acrescentado**, no PR do **KAM-252** (EPIC-11), que o abre e não o implementa, por decisão do fundador de 2026-12-05 (respondida no chat da coordenação, e trazida por ela): a purga e a exportação do off-boarding tratam uma chave de objecto fora da forma canónica, em vez de falharem a fase. Fase 1, P1, depende do KAM-252, cujo `Bloqueia` o ganha; o detalhe está na L-45 do registo interno. Bloco novo e linha na «Tabela Resumo». | Equipa KAMBÁ |
 | 1.52 | Dezembro 2026 | **KAM-304**: entra a secção de verificação do bloco das chaves fora da forma canónica no off-boarding — **três** critérios e **uma** linha de DoD, todos satisfeitos. A purga apaga-as pela `apagar_fora_da_forma` da guarda e conta-as na unidade `sto.objectos_fora_da_forma` do `purge_log`; a exportação regista-as em `indisponiveis`. Sem migração e sem emenda do dicionário. O `MotorS3` passa a codificar a chave na URL. | Equipa KAMBÁ |
 | 1.53 | Dezembro 2026 | **Aresta recíproca, sem alteração de conteúdo:** o `Bloqueia` do KAM-092 ganha o **KAM-325** (EPIC-02), que projecta o `restrito` dos canais no tenant pelo `transition_tenant` da `0058`. | Equipa KAMBÁ |
+| 1.54 | Dezembro 2026 | **KAM-329 acrescentado**, no PR do **KAM-248**, que o abre e não o implementa: o credor das caixas do KAM-248 que não fecharam, uma a uma, e do que o fundador decidiu a 2026-12-09 (P1 a P4) e ainda não está feito. **E o KAM-248** ganha as quatro decisões do fundador, a caixa 8 fechada (revisão `0101`) e a secção de verificação. **Aresta recíproca:** o `Bloqueia` do KAM-248 ganha o KAM-329. | Equipa KAMBÁ |

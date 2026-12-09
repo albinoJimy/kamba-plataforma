@@ -100,7 +100,10 @@ pela referência da `tenant_channels` e abre-se com a `kek_token_cliente`; um WA
 recusa. **O limite que fica:** o leitor procura o criptograma no ambiente do processo
 (`KAMBA_SECRET_META_CLIENT_TOKEN__<instância>`, ADR-L002), e nenhum *compose* passa essas instâncias
 por tenant ao contentor — como chegam lá é o mecanismo do lançador do cofre, por fechar; até lá a
-fase `canal` falha com `sem_segredo` e pára com alerta. O STO na exportação e na purga (KAM-210). As
+fase `canal` falha com `sem_segredo` e pára com alerta. **O caminho está decidido** (fundador, 2026-12-09, P1 = A, no
+KAM-248): um projecto Doppler só para estes *tokens*, com um *token* de leitura para o `onboarding-lote` e o consumidor,
+como o do KAM-250 (ADR-L002 §7); o código é do **KAM-329**, e criar o projecto e o *token* de leitura é um acto do
+fundador fora do repositório. O STO na exportação e na purga (KAM-210). As
 ofertas e a prova de aceite do KAM-090 no pacote, e os contactos pelo cofre na purga (KAM-218).
 
 **A revogação, sem passo à mão (KAM-233).** Pela decisão do fundador de 2026-11-21 (Q1 = A), a fase
@@ -141,15 +144,25 @@ gates, o teste e a lista de espera do caso, as acções e as mudanças de telefo
 marca e o conteúdo, as ingestões do catálogo e os trabalhos de foto (revisão `0086`). O `kyc_check` e o
 `fraud_signals` ficam `retida`, com o motivo `branqueamento_sem_parecer`: a lei de prevenção do branqueamento pode
 pedir a retenção, e falta o parecer. O caso de onboarding fica `sem_caminho`, com o fundamento das três FK que lhe
-apontam (Q3b = A, 2026-11-22), e de uma quarta desde a `0084` do KAM-236: o `onboarding_otp`, que não tem caminho de
-eliminação para ninguém (o que isso faz ao prazo do caso é do fundador, KAM-248). A `0090` do KAM-239 trouxe a
-quinta, o `onboarding_guia` (o estado do guia do ES), no mesmo caso: sem cascata e sem caminho de eliminação.
+apontam (Q3b = A, 2026-11-22). **O `onboarding_otp` (`0084`, KAM-236) e o `onboarding_guia` (`0090`, KAM-239) saem
+desde a `0101` (KAM-248)**: pela decisão do fundador de 2026-12-09 (P4 = A), o `kamba_batch` apaga-os com a
+`painel_revogacao` e a `offboarding_prova` (as provas do pedido do titular), com uma linha `ok` de cada no
+`purge_log`.
 
-**O que falta** (credor **KAM-233**, com a razão de cada um no bloco dele): o OTP e a ligação ao e-mail do dono, e a
-entrega do certificado — não há agregador de SMS nem fornecedor de e-mail escolhidos (fundador, KAM-116 e KAM-115);
-a Medusa na revogação e o catálogo dela no pacote (a D3 por ratificar); a fase `revogacao` medida em *staging* com o LiteLLM com base (o KAM-247 deu-lhe a base e mediu-a na pilha local); o Chatwoot,
-os *traces*, as *caches* e o pedido aos fornecedores na purga; o *token* de cada WABA até ao contentor (o lançador
-do cofre, ADR-L002); e o simulacro em *staging*. A assinatura do certificado é HMAC, e não assimétrica.
+**As provas do titular (KAM-248).** O OTP ao telefone do dono e a ligação ao e-mail dele guardam-se na base
+(`platform.offboarding_prova`, revisão `0101`): o OTP é o do onboarding (o `Otp` do KAM-116, com os mesmos limites,
+pela porta de SMS), a ligação é um *token* de 32 octetos de que a base só guarda o resumo, e cada prova confere uma
+vez. O `ProvasNaBase` é a porta que o `abrirPedido` pede; a entrega da ligação por e-mail e a rota do titular que o
+chama não existem ainda.
+
+**O que falta** (credor **KAM-329**, com a razão de cada um no bloco dele): a rota do titular de ponta a ponta e o
+envio da ligação por e-mail, e a entrega do certificado — não há fornecedor de e-mail escolhido (fundador, KAM-115);
+a Medusa na revogação e o catálogo dela no pacote (a D3 por ratificar); o *token* de cada WABA pelo projecto Doppler
+(P1); o 404 da Graph a uma subscrição já removida, se não ficar medido no KAM-248; o Chatwoot e os trabalhos das
+filas na purga; e o simulacro em *staging*, pelo guião do [`runbooks/offboarding.md`](runbooks/offboarding.md) §4. O
+pedido de eliminação aos fornecedores de LLM e STT é um acto do fundador. A fase `revogacao` medida em *staging* com
+o LiteLLM com base continua por medir (o KAM-247 mediu-a na pilha local). A assinatura do certificado é HMAC, e não
+assimétrica.
 
 ## 7. O processo dos dados em produção (*runbook*)
 
@@ -203,3 +216,4 @@ não duplica nada (KAM-098, critério 9).
 | 1.2 | Novembro 2026 | KAM-218: o §6 passa a dizer os dois processos e o que está ligado (a Meta pelo cofre, os contactos pelo cofre, as ofertas e a prova de aceite no pacote); o §3 tira os contactos do que não tem caminho; o §7 novo é o *runbook* do processo dos dados (`offboarding-dados`). O que falta continua com credor no KAM-218. | Equipa KAMBÁ |
 | 1.3 | Novembro 2026 | KAM-247: o §6 deixa de dizer que nenhum tenant de `prod` se encerra por falta de base no LiteLLM. O proxy tem a base `kamba_litellm` (decisão do fundador de 2026-11-23, opção A1), e o que fica por medir é a fase em *staging*; a lista do que falta diz o mesmo. | Equipa KAMBÁ |
 | 1.4 | Dezembro 2026 | KAM-304: o §3 diz o que acontece a um objecto do STO com a chave fora da forma canónica — a purga apaga-o e conta-o à parte, a exportação regista-o no manifesto, e nenhuma das duas sai do prefixo do tenant. | Equipa KAMBÁ |
+| 1.5 | Dezembro 2026 | KAM-248: o §6 diz as provas do titular na base (`0101`), o caminho do *token* de cada WABA (P1 = A, projecto Doppler), que o `onboarding_otp` e o `onboarding_guia` saem na purga (P4 = A), e passa o que falta ao KAM-329. | Equipa KAMBÁ |

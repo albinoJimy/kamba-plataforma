@@ -798,6 +798,14 @@ TABELAS_GUIA_NA_BASE = ("onboarding_guia",)
 #: gatilho `ENABLE ALWAYS`, e so o `kamba_batch` lhes escreve.
 TABELAS_EXPERIMENTO_DOS_MODULOS = ("module_decisions", "module_experiment_exclusions")
 
+#: O que a revisao das provas do encerramento (KAM-248) acrescenta, pelo nome.
+#:
+#: Uma tabela: os desafios das duas provas do titular no pedido de encerramento
+#: (`offboarding_prova`, de tenant, RLS `FORCE` pela `tenant_iso`, chave
+#: `(tenant_id, prova)` e FK para `tenants`; o `kamba_app` le, insere e muda por
+#: coluna, e so o `kamba_batch` apaga, pela purga do encerramento).
+TABELAS_PROVAS_DO_ENCERRAMENTO = ("offboarding_prova",)
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -823,13 +831,21 @@ TABELAS = tuple(
         + TABELAS_IDEMPOTENCIA_DO_PAINEL
         + TABELAS_GUIA_NA_BASE
         + TABELAS_EXPERIMENTO_DOS_MODULOS
+        + TABELAS_PROVAS_DO_ENCERRAMENTO
     )
 )
 
+#: O que existe em `platform` antes da revisao das provas do encerramento
+#: (KAM-248), que e o topo da cadeia desde ela. As `0092` a `0100`, entre ela e
+#: o experimento dos modulos, nao criam tabela nenhuma.
+TABELAS_ANTES_DAS_PROVAS_DO_ENCERRAMENTO = tuple(
+    sorted(set(TABELAS) - set(TABELAS_PROVAS_DO_ENCERRAMENTO))
+)
+
 #: O que existe em `platform` antes da revisao do experimento dos modulos
-#: (KAM-127), que e o topo da cadeia desde ela.
+#: (KAM-127). Deriva do de cima desde o KAM-248.
 TABELAS_ANTES_DO_EXPERIMENTO_DOS_MODULOS = tuple(
-    sorted(set(TABELAS) - set(TABELAS_EXPERIMENTO_DOS_MODULOS))
+    sorted(set(TABELAS_ANTES_DAS_PROVAS_DO_ENCERRAMENTO) - set(TABELAS_EXPERIMENTO_DOS_MODULOS))
 )
 
 #: O que existe em `platform` quando a base esta na revisao anterior a do canal

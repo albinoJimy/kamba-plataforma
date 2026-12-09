@@ -23,15 +23,13 @@
  * O contrato que o KAM-098 deixou: um *crash* entre a chamada e a gravação do
  * passo repete-a, e por isso **um recurso que já não existe é sucesso**. Cancelar
  * a subscrição de um WABA que já não a tem responde, na Graph, com um erro que
- * não está CONFIRMADO (os caminhos da Graph são *proposta*, ver o cabeçalho do
- * `graph.ts`); aqui trata-se como sucesso o **404** — o recurso não está lá —, e
- * qualquer outro erro sobe e a fase fica por concluir. **NÃO VERIFICADO** que a
- * Graph real responda 404 a uma subscrição que já não existe: o `graph.ts` manda
- * ramificar pelo código da Meta, e o código de «já não subscrito» não está lido.
- * Errar para este lado faz a repetição falhar (a fase fica parada, com alerta), e
- * nunca dá por desligado um canal com a subscrição viva — a menos que um 404 venha
- * de outro sítio (um *proxy* mal encaminhado). Confirmar é do credor (KAM-218),
- * antes de ligar o adaptador. Refazer a subscrição é
+ * **não** é um erro: medido no WABA de teste de *staging* a 2026-12-09 (KAM-248,
+ * `docs/evidencia/KAM-248.md`), o `DELETE` repetido responde `200` com
+ * `{"success":true}`, como o primeiro, e a repetição conclui pelo caminho normal.
+ * O **404** continua tratado como sucesso — o recurso não está lá —, para um WABA
+ * que deixou de existir (não medido); qualquer outro erro sobe e a fase fica por
+ * concluir. O risco que fica é um 404 de outro sítio (um *proxy* mal
+ * encaminhado), e decidir se o ramo fica é do KAM-329. Refazer a subscrição é
  * idempotente pela própria Graph (o simulador do KAM-024 modela-o assim).
  *
  * ## O *token* de cada WABA vem do cofre (KAM-218)

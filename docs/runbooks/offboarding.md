@@ -60,6 +60,43 @@ que está à frente.
 mesmas portas do processo. Cada fase pergunta outra vez, sob trinco, se o pedido está vivo e se a
 anterior concluiu; correr a mais não duplica nada (KAM-098, critério 9).
 
+## 4. O simulacro em *staging* (KAM-248, critério 7)
+
+**Guião, por correr.** Pela decisão do fundador de 2026-12-09 (P3 = A), o guião fica escrito aqui e a execução
+é do **KAM-329**. Antes de correr, quatro condições, cada uma com o seu dono:
+
+- a **D3** ratificada, com o adaptador da Medusa (o canal arquivado e o catálogo no pacote) — o fundador;
+- o **projecto Doppler dos *tokens* de cada WABA**, com o *token* só de leitura no `onboarding-lote` (P1 = A) — o
+  projecto e o *token* são do fundador, fora do repositório; o leitor é do KAM-329;
+- a `main` com este guião reaplicada em *staging* — **cada reaplicação pede a autorização do fundador**;
+- um tenant **sintético**, só com números da série 999, ligado ao WABA de ensaio de *staging*: a fase `canal`
+  cancela-lhe a subscrição, e o fim do simulacro repõe-a (`POST /subscribed_apps`), numa janela combinada com o
+  fundador, como a medição do 404 da Graph (P2 = A).
+
+O que o critério 7 do KAM-210 pede, e como cada parte se mede:
+
+| # | Passo | Como | O que tem de dar |
+|---|---|---|---|
+| 1 | Semear o tenant sintético, activo, com uma encomenda entregue, um contacto, um objecto no STO, uma chave no LiteLLM, uma conta no Chatwoot e um produto na Medusa | a loja fictícia de *staging* ([`../../db/loja_staging.py`](../../db/loja_staging.py) `semear`) e a saga | o tenant `ativo`, com uma linha por superfície |
+| 2 | O pedido do titular, com as duas provas | o painel, com o SMS falso de *staging* (`FakeSmsProvider`) e a ligação do e-mail lida da `offboarding_prova` pelo resumo, nunca em claro | as sete fases na `offboarding_run`, a `verificacao` com `confirmacoes` e nada do dono |
+| 3 | O calendário comprimido | como administrador da base, o `prazo_at` de cada fase passado para `now()`, **só** nas linhas do tenant sintético | cada volta dos dois processos leva a fase seguinte |
+| 4 | Duas voltas seguidas de cada processo | esperar o intervalo do `onboarding-lote` e do `offboarding-dados`, duas vezes | a segunda volta não escreve nada: um `tenant.closed`, uma linha por unidade no `purge_log`, um certificado |
+| 5 | Um *crash* em cada fase | apagar o *pod* do processo que corre a fase (`kubectl -n kamba-staging delete pod -l app.kubernetes.io/name=<processo>`) com a fase `em_curso`, e esperar o novo | a fase retoma no passo seguinte, sem efeito repetido (KAM-098, critério 9) |
+| 6 | O varrimento por `tenant_id` | a consulta abaixo na base; o STO pelo prefixo `t/<tenant>/`; o LiteLLM pela listagem do alias `tenant-<uuid>`; o Chatwoot pela conta da `handoff_accounts` anotada no passo 1; a Medusa pelo canal do tenant | **zero** fora das classes de retenção: a `tenants` e as contas de pagamento (fiscal), o `kyc_check` e o `fraud_signals` (`retida`), o `onboarding_case` (`sem_caminho`), a `offboarding_run` e o `purge_log` |
+
+O varrimento da base, como administrador, com o tenant em `:tenant`:
+
+```sql
+SELECT format('SELECT %L AS tabela, count(*) AS linhas FROM %I.%I WHERE tenant_id = %L',
+              table_schema || '.' || table_name, table_schema, table_name, :'tenant')
+  FROM information_schema.columns
+ WHERE column_name = 'tenant_id' AND table_schema NOT IN ('pg_catalog', 'information_schema')
+\gexec
+```
+
+**A evidência** vai para o anexo do KAM-329: o comando de cada passo, a saída redigida (sem ids da Meta, sem
+telefones fora da série 999, sem nomes de nó) e o resultado do varrimento.
+
 ## Controlo de versões
 
 | Versão | Data | Alteração | Autor |
@@ -67,3 +104,4 @@ anterior concluiu; correr a mais não duplica nada (KAM-098, critério 9).
 | 0.1 | Novembro 2026 | Esboço, com a regra do KAM-210 | Equipa KAMBÁ |
 | 0.2 | Novembro 2026 | KAM-218: a fase `canal` com a Meta ligada e os motivos do *token*; as fases de dados no `offboarding-dados`; a purga dos contactos pelo cofre; a entrega manual do certificado aponta para o §7 do `../offboarding.md` | Equipa KAMBÁ |
 | 0.3 | Novembro 2026 | KAM-247: a linha da `revogacao` deixa de dar o LiteLLM sem base como o estado de `prod`; o proxy tem a `kamba_litellm`, e o 500 passa a ser o sintoma de um arranque sem ela. | Equipa KAMBÁ |
+| 0.4 | Dezembro 2026 | KAM-248: o §4, o guião do simulacro em *staging* (critério 7 do KAM-210), pela decisão do fundador de 2026-12-09 (P3 = A); a execução é do KAM-329. | Equipa KAMBÁ |

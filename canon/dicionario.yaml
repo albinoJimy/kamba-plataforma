@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.170"
+versao_dicionario: "1.171"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -20965,7 +20965,42 @@ entradas:
       - "ProvasDoTitular"
       - "otpConfere"
       - "ligacaoDoEmailConfere"
-    nomes_nota: []
+    nomes_nota:
+      - "ProvasNaBase"
+      - "offboarding_prova"
+    variantes_literais: []
+  - seccao: "3.77"
+    conceito: "As provas do encerramento"
+    canonico: "platform.offboarding_prova(tenant_id, prova, segredo_hmac, expira_at, tentativas, usado_at, criado_at), com prova ∈ {otp, email}; o adaptador ProvasNaBase"
+    literais:
+      - "platform.offboarding_prova(tenant_id, prova, segredo_hmac, expira_at, tentativas, usado_at, criado_at)"
+      - "prova"
+      - "otp"
+      - "email"
+      - "ProvasNaBase"
+    nomes:
+      - "platform.offboarding_prova"
+      - "tenant_id"
+      - "prova"
+      - "segredo_hmac"
+      - "expira_at"
+      - "tentativas"
+      - "usado_at"
+      - "criado_at"
+      - "otp"
+      - "email"
+      - "ProvasNaBase"
+    nomes_nota:
+      - "tenant_id"
+      - "prova"
+      - "FORCE"
+      - "segredo_hmac"
+      - "hmacDoCodigo"
+      - "sha256"
+      - "VALIDADE_DA_LIGACAO_MIN"
+      - "kamba_app"
+      - "usado_at"
+      - "kamba_batch"
     variantes_literais: []
   - seccao: "3.77"
     conceito: "O aviso ao dono"
@@ -21071,7 +21106,10 @@ entradas:
       - "kyc_check"
       - "screening_decision"
       - "review_case"
+      - "offboarding_prova"
       - "onboarding_otp"
+      - "onboarding_guia"
+      - "painel_revogacao"
     variantes_literais: []
   - seccao: "3.77"
     conceito: "O certificado de eliminação"
@@ -23942,6 +23980,7 @@ entradas:
       - "apagar"
       - "usado_at"
       - "guardar"
+      - "kamba_batch"
     variantes_literais: []
   - seccao: "3.83"
     conceito: "Contadores do registo"
@@ -23993,7 +24032,7 @@ entradas:
       - "FORCE"
       - "expira_at"
       - "TECTO_DO_PAINEL_S"
-      - "DELETE"
+      - "kamba_batch"
     variantes_literais: []
   - seccao: "3.83"
     conceito: "Os adaptadores do registo"
@@ -26340,6 +26379,20 @@ tabelas:
     assinatura: "platform.oferta_publicavel(tenant, sku, nome)"
     seccao: "3.74"
     conceito: "A regra do assertPublishable na base"
+  - nome: "offboarding_prova"
+    esquema: "platform"
+    colunas:
+      - "tenant_id"
+      - "prova"
+      - "segredo_hmac"
+      - "expira_at"
+      - "tentativas"
+      - "usado_at"
+      - "criado_at"
+    aberta: false
+    assinatura: "platform.offboarding_prova(tenant_id, prova, segredo_hmac, expira_at, tentativas, usado_at, criado_at)"
+    seccao: "3.77"
+    conceito: "As provas do encerramento"
   - nome: "definir_dono"
     esquema: "platform"
     colunas:
@@ -28501,6 +28554,13 @@ dominios:
       - "cancelada"
     seccao: "3.77"
     conceito: "Estado de uma fase"
+    so_no_registo: false
+  - coluna: "prova"
+    valores:
+      - "otp"
+      - "email"
+    seccao: "3.77"
+    conceito: "As provas do encerramento"
     so_no_registo: false
   - coluna: "contacts.papel"
     valores:

@@ -84,6 +84,8 @@ GRUPOS = (
     "a lista de espera contra a base",
     "a régua de cobrança contra a base",
     "o off-boarding contra a base",
+    # KAM-248: as provas do titular na `offboarding_prova` da `0101`, como `kamba_app`.
+    "as provas do titular na base (KAM-248)",
     "Trust & Safety em produção contra a base",
     "a confiança gradual a correr contra a base",
     "adversarial (f) do KAM-096, os dois lados: a recusa da base e o alerta (KAM-219)",
@@ -147,6 +149,11 @@ TESTES_OBRIGATORIOS = (
     "cancelado em D3: o canal volta ao que era, e nenhuma fase seguinte corre",
     "os pendentes: sem encomendas, reservas nem reembolsos abertos, a fase conclui com os telefones no STO",
     "a revogação no D7: as portas da saga, os entitlements, os canais e um tenant.closed; um crash a meio retoma",
+    # KAM-248: as provas do titular sobre a base (criterio 1): o uso unico, a
+    # validade, o tecto de tentativas e o pedido aberto por elas.
+    "o OTP e a ligação conferem uma vez cada, e a base guarda só os resumos",
+    "a ligação vencida, a de outro tenant e o token errado não conferem; o OTP esgota às cinco erradas",
+    "o pedido do titular abre com as duas provas da base, e o resultado não leva nada do dono",
     # KAM-200: o consumidor (1), a escada pela porta com o evento (8 e 9), e as
     # varreduras auditadas com a mudanca de conta (2 e 5).
     "o consumidor como kamba_app: a encomenda do próprio dono dá um auto_compra e o aviso, e a reentrega é duplicada",

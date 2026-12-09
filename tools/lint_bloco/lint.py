@@ -870,7 +870,12 @@ REGRAS_OBRIGATORIAS = ("estado_contra_caixa",)
 #: seccao de verificacao. Medido na arvore do ramo sobre a `publico/main` em
 #: `868cecb1`: os dois blocos ganham a verificacao. **268 medidos**, e
 #: `268 // 2` sao 134. Sobe para 134, que serve ate aos 269.
-MINIMO_DE_BLOCOS_MEDIDOS = 134
+#:
+#: **O 270.o e o do KAM-248**, depois do KAM-078 (o 269.o, que o deixou em 134).
+#: Medido na arvore do ramo sobre a `publico/main` em `dff2c92b`: o bloco ganha
+#: a verificacao. **270 medidos**, e `270 // 2` sao 135. Sobe para 135, que
+#: serve ate aos 271.
+MINIMO_DE_BLOCOS_MEDIDOS = 135
 
 #: Quantos blocos existem, no minimo. O mesmo argumento, para a camada de baixo:
 #: se o `ler_blocos` deixar de ver a populacao, o piso de cima podia continuar a

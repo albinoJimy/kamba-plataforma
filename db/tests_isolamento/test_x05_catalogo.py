@@ -297,6 +297,8 @@ class TestCatalogoReal(ComBase):
                 # KAM-127: as exclusoes do experimento («module_c» < «module_e»).
                 # Sem receita de sementes (ver `sementes.SEM_RECEITA_COM_RAZAO`).
                 ("platform", "module_experiment_exclusions", "tenant_id"),
+                # KAM-248: as provas do encerramento («offboarding_p» < «_r»).
+                ("platform", "offboarding_prova", "tenant_id"),
                 # KAM-098: as fases do off-boarding («me» < «offb» < «offe»).
                 # Sem receita de sementes (ver `sementes.SEM_RECEITA_COM_RAZAO`).
                 ("platform", "offboarding_run", "tenant_id"),
@@ -660,6 +662,8 @@ class TestCatalogoReal(ComBase):
                 ("module_cost_ledger", "tenant_iso", "ALL", "{public}"),
                 # KAM-127: as exclusoes do experimento, a do `db/rls.py`.
                 ("module_experiment_exclusions", "tenant_iso", "ALL", "{public}"),
+                # KAM-248: as provas do encerramento, a do `db/rls.py`.
+                ("offboarding_prova", "tenant_iso", "ALL", "{public}"),
                 # KAM-098: as fases do off-boarding, a do `db/rls.py`.
                 ("offboarding_run", "tenant_iso", "ALL", "{public}"),
                 ("offer_terms", "tenant_iso", "ALL", "{public}"),
@@ -991,6 +995,8 @@ class TestCatalogoReal(ComBase):
              "module_cost_ledger",
              # KAM-127: as exclusoes do experimento («module_c» < «module_e»).
              "module_experiment_exclusions",
+             # KAM-248: as provas do encerramento («offboarding_p» < «_r»).
+             "offboarding_prova",
              # KAM-098: as fases do off-boarding («offb» < «offe»).
              "offboarding_run",
              "offer_terms",
