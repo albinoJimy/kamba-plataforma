@@ -1050,8 +1050,8 @@ class TestCriterio2(unittest.TestCase):
         self.assertEqual(final["avisos"], (tabela.REFERENCIA_EM_FALTA,))
         self.assertEqual(len(saida.enviadas), 1)
         texto = saida.enviadas[0][0]
-        self.assertIn("referencia do pedido", texto)
-        self.assertNotIn("catalogo", texto)
+        self.assertIn("referência do pedido", texto)
+        self.assertNotIn("catálogo", texto)
 
     def test_o_ciclo_do_menu_fecha_se_com_a_referencia(self) -> None:
         """Toque, pergunta, referência, resposta. Era um ciclo sem saída."""
@@ -1064,7 +1064,7 @@ class TestCriterio2(unittest.TestCase):
         segundo = conversa.turno("ABC-123")
         self.assertEqual(segundo["intent"], "encomenda")
         self.assertEqual(segundo["avisos"], ())
-        self.assertIn("espera do pagamento", conversa.saida.enviadas[-1][0])
+        self.assertIn("à espera do pagamento", conversa.saida.enviadas[-1][0])
 
 
 class TestCriterio3(unittest.TestCase):

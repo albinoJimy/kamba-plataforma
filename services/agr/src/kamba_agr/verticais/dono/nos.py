@@ -741,47 +741,47 @@ def compose(deps: Dependencias):
 # *renderer* recusa com digitos.
 
 MSG_FORA_DE_AMBITO: Final = (
-    "Por aqui trato da sua loja: o catalogo e a informacao da loja. Prefere "
+    "Por aqui trato da sua loja: o catálogo e a informação da loja. Prefere "
     "falar com uma pessoa?"
 )
 MSG_REPETIR: Final = (
-    "Nao consegui ouvir bem a nota de voz. Pode escrever o que precisa?"
+    "Não consegui ouvir bem a nota de voz. Pode escrever o que precisa?"
 )
 MSG_NAO_ENTENDI: Final = (
-    "Nao percebi o que precisa. Posso dar a informacao da loja e tratar do "
-    "catalogo: para um produto novo, mande uma foto dele."
+    "Não percebi o que precisa. Posso dar a informação da loja e tratar do "
+    "catálogo: para um produto novo, mande uma foto dele."
 )
-MSG_NAO_CONSEGUI: Final = "Nao consegui tratar esse pedido por aqui."
+MSG_NAO_CONSEGUI: Final = "Não consegui tratar esse pedido por aqui."
 
 #: Os pendentes do Orcamento expresso (KAM-220). Sem digitos, como os outros.
-MSG_PENDENTES: Final = "Tem pedidos de orcamento em aberto:"
-MSG_SEM_PENDENTES: Final = "Nao tem pedidos de orcamento a espera de resposta."
+MSG_PENDENTES: Final = "Tem pedidos de orçamento em aberto:"
+MSG_SEM_PENDENTES: Final = "Não tem pedidos de orçamento à espera de resposta."
 MSG_PENDENTES_INDISPONIVEIS: Final = (
-    "Nao consigo ver os pedidos de orcamento neste momento. Tente outra vez daqui a pouco."
+    "Não consigo ver os pedidos de orçamento neste momento. Tente outra vez daqui a pouco."
 )
 #: O eco da resposta do dono (KAM-220, criterio 3). Antes e depois da
 #: pre-visualizacao, que e o texto exacto que o cliente vai ler.
 MSG_ECO: Final = "O cliente vai receber esta proposta:"
-MSG_ECO_BOTAO: Final = "Se estiver certa, confirme no botao para a enviar."
+MSG_ECO_BOTAO: Final = "Se estiver certa, confirme no botão para a enviar."
 MSG_VALOR_POR_REESCREVER: Final = (
-    "Nao percebi o valor sem duvidas. Escreva so o valor final em kwanzas, sem "
-    "contas, e a referencia do pedido."
+    "Não percebi o valor sem dúvidas. Escreva só o valor final em kwanzas, sem "
+    "contas, e a referência do pedido."
 )
 MSG_QUAL_PEDIDO: Final = (
-    "Nao sei a que pedido se refere. Escreva o valor com a referencia ORC do pedido."
+    "Não sei a que pedido se refere. Escreva o valor com a referência ORC do pedido."
 )
-MSG_PEDIDO_FECHADO: Final = "Esse pedido ja esta fechado e nao se responde."
-MSG_SEM_MODULO_DE_ORCAMENTO: Final = "O Orcamento expresso nao esta activo para a sua loja."
+MSG_PEDIDO_FECHADO: Final = "Esse pedido já está fechado e não se responde."
+MSG_SEM_MODULO_DE_ORCAMENTO: Final = "O Orçamento expresso não está activo para a sua loja."
 MSG_COMO_RESPONDER: Final = (
-    "Para responder, escreva o valor final e a referencia do pedido. Se quiser "
-    "juntar condicoes, escreva-as no fim, a seguir a Condicoes: (por exemplo, "
-    "entrega combinada consigo). O valor so segue ao cliente depois de o "
-    "confirmar no botao."
+    "Para responder, escreva o valor final e a referência do pedido. Se quiser "
+    "juntar condições, escreva-as no fim, a seguir a Condições: (por exemplo, "
+    "entrega combinada consigo). O valor só segue ao cliente depois de o "
+    "confirmar no botão."
 )
 #: KAM-230: a marca das condicoes escrita duas vezes, ou sem nada a seguir.
 MSG_CONDICOES_MAL_ESCRITAS: Final = (
-    "Nao percebi as condicoes. Escreva Condicoes: uma so vez, no fim, com o "
-    "texto a seguir, ou envie so o valor e a referencia."
+    "Não percebi as condições. Escreva Condições: uma só vez, no fim, com o "
+    "texto a seguir, ou envie só o valor e a referência."
 )
 #: KAM-230: as condicoes recusadas — numeros, tamanho, a guarda, o `screen`, ou
 #: o `screen` indisponivel (sem destino autorizado, o COM em baixo, sem prazo).
@@ -789,64 +789,64 @@ MSG_CONDICOES_MAL_ESCRITAS: Final = (
 #: (achado 6 da revisao): diz o que o dono pode fazer nos dois casos. Nunca diz
 #: porque, pela razao da recusa do `screen`: a regra nao sai.
 MSG_CONDICOES_POR_REESCREVER: Final = (
-    "Nao consegui aceitar essas condicoes. Pode enviar o orcamento sem elas, so "
-    "com o valor e a referencia, ou reescreve-las sem numeros."
+    "Não consegui aceitar essas condições. Pode enviar o orçamento sem elas, só "
+    "com o valor e a referência, ou reescrevê-las sem números."
 )
 
 #: As frases do `confirm` (KAM-211). Sem digitos, pela razao dos outros textos.
 #: **A confirmacao regista-se; a accao em si e do modulo** (KAM-119, KAM-121,
 #: KAM-123), e por isso a frase nao diz que a accao foi feita.
-MSG_CONFIRMADA: Final = "Confirmacao registada."
-MSG_JA_CONFIRMADA: Final = "Este pedido ja estava confirmado."
+MSG_CONFIRMADA: Final = "Confirmação registada."
+MSG_JA_CONFIRMADA: Final = "Este pedido já estava confirmado."
 MSG_EXPIRADA: Final = (
-    "Este botao ja nao vale. Peca outra vez e confirme no botao novo."
+    "Este botão já não vale. Peça outra vez e confirme no botão novo."
 )
 MSG_BLOQUEADA_PELA_TROCA: Final = (
-    "Por seguranca, depois de mudar o telefone as accoes sensiveis ficam "
+    "Por segurança, depois de mudar o telefone as acções sensíveis ficam "
     "bloqueadas durante um dia."
 )
 MSG_PEDIDO_NAO_ENCONTRADO: Final = (
-    "Nao encontrei esse pedido. Peca outra vez e confirme no botao novo."
+    "Não encontrei esse pedido. Peça outra vez e confirme no botão novo."
 )
 MSG_CONFIRMACAO_INDISPONIVEL: Final = (
-    "Nao consigo confirmar pedidos neste momento. Tente outra vez daqui a pouco."
+    "Não consigo confirmar pedidos neste momento. Tente outra vez daqui a pouco."
 )
 
 #: As frases da confirmacao do pagamento manual (KAM-318). Sem digitos: o
 #: `{numero_publico}` e o pedido do proprio dono, e o valor nunca se repete.
 MSG_PAGAMENTO_CONFIRMADO: Final = "Pagamento do pedido {numero_publico} confirmado."
 MSG_PAGAMENTO_VALOR_NAO_BATE: Final = (
-    "O valor nao bate com o do pedido {numero_publico}, e o pagamento nao foi "
+    "O valor não bate com o do pedido {numero_publico}, e o pagamento não foi "
     "confirmado. Confirme na sua app do banco: o cliente tem de declarar o "
     "pagamento outra vez."
 )
 MSG_PAGAMENTO_SEM_CONFIRMADOR: Final = (
-    "O pagamento do pedido {numero_publico} nao foi confirmado: este contacto nao "
-    "esta registado para confirmar pagamentos da loja."
+    "O pagamento do pedido {numero_publico} não foi confirmado: este contacto não "
+    "está registado para confirmar pagamentos da loja."
 )
 MSG_PAGAMENTO_OUTRO_CONFIRMADOR: Final = (
-    "O pagamento do pedido {numero_publico} nao foi confirmado: precisa de outro "
+    "O pagamento do pedido {numero_publico} não foi confirmado: precisa de outro "
     "confirmador da loja."
 )
-MSG_PAGAMENTO_REJEITADO: Final = "O pagamento do pedido {numero_publico} nao foi confirmado."
+MSG_PAGAMENTO_REJEITADO: Final = "O pagamento do pedido {numero_publico} não foi confirmado."
 MSG_QUAL_PAGAMENTO: Final = (
-    "Tem mais de um pagamento a confirmar. Escreva o numero do pedido e o valor, "
-    "assim: <numero do pedido> <valor>."
+    "Tem mais de um pagamento a confirmar. Escreva o número do pedido e o valor, "
+    "assim: <número do pedido> <valor>."
 )
 MSG_VALOR_DE_QUE: Final = (
-    "Ha um pagamento e outro pedido seu a espera de um valor. Para confirmar o "
-    "pagamento, escreva o numero do pedido e o valor, assim: <numero do pedido> "
-    "<valor>. Para o orcamento, escreva a referencia ORC e o valor."
+    "Há um pagamento e outro pedido seu à espera de um valor. Para confirmar o "
+    "pagamento, escreva o número do pedido e o valor, assim: <número do pedido> "
+    "<valor>. Para o orçamento, escreva a referência ORC e o valor."
 )
 MSG_PAGAMENTO_PEDE_O_VALOR: Final = (
-    "Para confirmar o pagamento, escreva so o valor que viu na sua app do banco, "
-    "em kwanzas. Uma resposta sem o valor nao confirma o pagamento."
+    "Para confirmar o pagamento, escreva só o valor que viu na sua app do banco, "
+    "em kwanzas. Uma resposta sem o valor não confirma o pagamento."
 )
 MSG_PAGAMENTO_NAO_ENCONTRADO: Final = (
-    "Nao encontrei esse pedido nos pagamentos a confirmar."
+    "Não encontrei esse pedido nos pagamentos a confirmar."
 )
 MSG_PAGAMENTO_INDISPONIVEL: Final = (
-    "Nao consigo confirmar pagamentos neste momento. Tente outra vez daqui a pouco."
+    "Não consigo confirmar pagamentos neste momento. Tente outra vez daqui a pouco."
 )
 
 #: O `motivo` de uma `rejeita` da `manual_confirmar` -> a frase. Os da `0032`.
@@ -872,20 +872,20 @@ FRASE_DA_CONFIRMACAO: Final = {
 #: *fact* no texto do dono.
 MSG_PROPOSTA_ENVIADA: Final = "Proposta enviada ao cliente."
 MSG_PROPOSTA_A_ESPERA: Final = (
-    "O cliente nao fala connosco ha mais de um dia. Mandei-lhe um aviso de que o "
-    "orcamento esta pronto, e o valor segue quando ele responder."
+    "O cliente não fala connosco há mais de um dia. Mandei-lhe um aviso de que o "
+    "orçamento está pronto, e o valor segue quando ele responder."
 )
 MSG_PROPOSTA_NAO_ENVIADA: Final = (
-    "Nao consegui enviar a proposta agora. O pedido continua pendente; tente "
+    "Não consegui enviar a proposta agora. O pedido continua pendente; tente "
     "outra vez mais tarde."
 )
-MSG_PROPOSTA_JA_ENVIADA: Final = "Esta proposta ja tinha sido enviada."
+MSG_PROPOSTA_JA_ENVIADA: Final = "Esta proposta já tinha sido enviada."
 MSG_PROPOSTA_DESACTUALIZADA: Final = (
-    "Este botao era de um valor anterior. Use o botao da ultima resposta."
+    "Este botão era de um valor anterior. Use o botão da última resposta."
 )
 MSG_CONFIRMACAO_SEM_CONCLUSAO: Final = (
-    "Confirmacao registada, mas nao consegui concluir o pedido agora. Toque outra "
-    "vez no mesmo botao daqui a pouco."
+    "Confirmação registada, mas não consegui concluir o pedido agora. Toque outra "
+    "vez no mesmo botão daqui a pouco."
 )
 
 #: O desfecho do no quando a porta levanta. Nao e da lista do `enviar`: e do no.
@@ -903,7 +903,7 @@ FRASE_DO_ENVIO: Final = {
 #: Os avisos que o `tools_info` pode deixar (o `_aviso_do_erro` do Vendedor).
 FRASE_DO_AVISO: Final = {
     UPSTREAM_TIMEOUT: "O sistema demorou a responder. Tente outra vez daqui a pouco.",
-    UPSTREAM_DOWN: "O sistema nao responde neste momento. Tente outra vez daqui a pouco.",
+    UPSTREAM_DOWN: "O sistema não responde neste momento. Tente outra vez daqui a pouco.",
     LIMIT_EXCEEDED: "Este pedido passa o limite do plano da loja.",
 }
 

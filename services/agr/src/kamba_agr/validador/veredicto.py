@@ -300,7 +300,7 @@ def _identificador_de_pagamento(linha: Linha, valor: int, facts: tuple[Any, ...]
     """
     inicio = sem_acento(linha.texto).strip().lower()
     for kind, rotulo in ROTULOS_DE_PAGAMENTO:
-        if not inicio.startswith(f"{rotulo.lower()}:"):
+        if not inicio.startswith(f"{sem_acento(rotulo)}:"):
             continue
         for f in facts:
             if f.kind == kind and isinstance(f.value, str) and f.value.isdigit() and int(f.value) == valor:

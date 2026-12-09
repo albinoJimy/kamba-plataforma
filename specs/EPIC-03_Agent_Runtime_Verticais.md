@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.48 |
+| Versão | 1.49 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -18,7 +18,7 @@ O **Agent Runtime (AGR)** é o serviço que transforma uma mensagem já resolvid
 
 O epic existe porque é onde as quatro fundações não-negociáveis do produto se tornam verificáveis por teste: mediação total pelo runtime, números só de tools, dinheiro só por evento, e verticais como configuração validadas pela **regra de dois** (Vendedor + Serviços, ADR-012). Dá corpo aos dois grafos do Piloto (tabela de arestas de `../docs/tecnica/02` §7.3 para o Vendedor; diagrama de §8.1 para os Serviços), ao padrão de dois nós para `interrupt()` idempotente (handoff), à voz com fallback a humano, ao modo determinístico sem LLM e ao dataset *golden* PT-AO como gate de deploy. Piloto = **só Fluxo A**: a persona `assistente` (Fluxo B) não é registada em produção (ADR-011).
 
-Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **33 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186) e 20 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 a KAM-292, KAM-295, KAM-299, KAM-301, KAM-302). Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
+Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **34 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186) e 21 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 a KAM-292, KAM-295, KAM-299, KAM-301, KAM-302, KAM-323). Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
 
 ---
 
@@ -74,6 +74,7 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | KAM-299 | A guarda de entrada recusa por detecção uma instrução que finge vir do sistema | fix | S | P1 | KAM-033, KAM-287 |
 | KAM-301 | A loja é avisada ao registar um artigo cujo nome a guarda de saída não deixaria sair | feature | S | P2 | KAM-295 |
 | KAM-302 | As *baselines* do golden dos Serviços e do Dono registadas outra vez contra a política de guardas em vigor | chore | S | P2 | KAM-040, KAM-125, KAM-299 |
+| KAM-323 | Os textos ao cliente e ao dono com acentos | fix | M | P2 | KAM-284 |
 
 ---
 
@@ -6017,7 +6018,7 @@ Testes: os dois turnos, os botões velhos, a repetição e as suites.
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-277, KAM-279 |
-| Bloqueia | KAM-281, KAM-318 |
+| Bloqueia | KAM-281, KAM-318, KAM-323 |
 | Responsável sugerido | Equipa do AGR (com a de Comércio e Pagamentos) |
 | Documentos de referência | `../services/agr/src/kamba_agr/eventos/handlers.py`, `../services/agr/src/kamba_agr/eventos/consumo.py`, `../services/agr/src/kamba_agr/eventos/notificacao.py`, `../services/com/src/api/interna.ts`, ADR-007, ADR-010 |
 
@@ -7297,6 +7298,72 @@ Testes: registar, verificar e repetir das duas verticais, e as suites test_golde
 
 ---
 
+## KAM-323 — Os textos ao cliente e ao dono com acentos
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-03 — Agent Runtime e Verticais |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P2 |
+| Estimativa | M |
+| Dependências | KAM-284 |
+| Bloqueia | — |
+| Responsável sugerido | Equipa do AGR |
+| Documentos de referência | `../services/agr/src/kamba_agr/verticais/`, `../services/agr/src/kamba_agr/tls/pagamento_manual.py`, `../services/agr/src/kamba_agr/eventos/handlers.py`, `../services/agr/src/kamba_agr/validador/render.py`, `../packages/core-ts/src/pagamentos/manual.ts`, `02_Dicionario_de_Dados_Canonico.md` §3.30 |
+
+### Contexto
+
+A opção 1A do KAM-284, aprovada pelo fundador a 2026-12-02, mandava escrever sem acentos os textos fixos que o AGR manda ao cliente e ao dono. Na demonstração de `staging` do KAM-318, textos como «Pode pagar ate», «nao e prova» e «as 15h17» pareceram errados a quem os leu. A 2026-12-08 o fundador revogou a 1A nesse ponto («Sim, com acentos»). O código dizia que o texto «muda-se só com outra decisão dele», e esta é essa decisão.
+
+Medido na `main` em `4029fa0b`: cerca de 300 literais de texto ao utilizador em 14 ficheiros do AGR, mais os `AVISOS` do `manual.ts`, a `apresentacao` de duas personas e o resumo do produto da `kamba_core`.
+
+As comparações não dependem dos acentos, e está **CONFIRMADO** pelo código. As guardas de entrada e de saída correm sobre o `normalizar`, que dobra (minúsculas, sem acentos). O `identificaAssistenteELoja` da activação compara pelo `normalizarTexto`, sem marcas. O leitor das condições do dono aceita `condi[cç][oõ]es:`. O golden compara as frases dobradas. A única comparação que se escrevia com o rótulo cru era o vínculo da camada 2 («Referencia:» só num `payment_reference`).
+
+### Objectivo
+
+Os textos que saem para o cliente e para o dono escrevem-se em português de Portugal correcto, com acentos. Nenhuma guarda passa a morder um texto da casa, nem deixa de morder o que mordia.
+
+### Critérios de Aceitação
+
+- [ ] **Os textos ao utilizador levam acentos:** as `MSG_*`, `FRASE_*`, `TEXTOS` e afins das três verticais (o `degradado/textos.py`, o `catalogo.py` e o `social.py` incluídos), os de `tls/pagamento_manual.py` e de `eventos/handlers.py`, os rótulos dos botões (`saida.py`), as perguntas e os temas do Social, a proposta e o aviso do Orçamento, o `SOB_CONSULTA_DISPLAY` e o resumo do produto que o dono confirma.
+- [ ] **O `manual.ts` muda primeiro, e as cópias Python seguem-no à letra:** os `AVISOS` e o `AO_CLIENTE`, `AO_DONO`, `SEGUNDA`, `RETIDO` e `AVISO_DO_MANUAL_AO_CLIENTE`.
+- [ ] **A data escreve-se «às»:** o `datahora_display` escreve «14/11/2026 às 14h30», e o `formas_de_datahora` continua a aceitá-lo.
+- [ ] **O rótulo do bloco `referencia_pagamento` é «Referência:»**, e a camada 2 vincula o número ao rótulo sem acento dos dois lados.
+- [ ] **A apresentação das personas leva acentos** («assistente automático»), com o `version` do registo do Vendedor e dos Serviços a subir no *patch*.
+- [ ] **Os identificadores ficam sem acentos:** chaves, valores de enum, `outcome`, `ASSISTENTE_DO_TESTE`, padrões das guardas e comentários (§2 do dicionário).
+- [ ] **A revogação fica no canon:** emenda 1.168 ao dicionário (§3.30) e este bloco.
+
+### Detalhes Técnicos
+
+- **Componentes:** os ficheiros do âmbito, os ensaios que escrevem o texto à letra (`test_referencia_ao_cliente.py` do AGR e do `db/`, `casos_guardas.py`, `test_validador.py`, `pagamentos.manual.test.ts`) e a mutação do vínculo do rótulo em `db/mutacoes.py`.
+- **Esquema:** nenhum.
+- **SemVer:** o `VERSAO_DOS_TEXTOS` do modo determinístico passa a 1.1.1, e o registo do Vendedor e o dos Serviços sobem no *patch*: o mesmo texto, com acentos.
+- **O golden não muda:** compara as frases dobradas, pelo que os casos e a impressão do *dataset* ficam. A impressão do código das *baselines* caduca, como em qualquer PR que mexa no código que ela mede.
+- **Fora do âmbito:** os textos do painel do `onboarding-web` e os documentos, que citam os textos antigos como história.
+
+### Testes Requeridos
+
+- A suite do AGR e a do `core-ts`.
+- Os linters rápidos.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-323 da KAMBÁ (os textos ao cliente e ao dono com acentos).
+Lê specs/EPIC-03_Agent_Runtime_Verticais.md (blocos KAM-284 e KAM-323), o §3.30 do dicionário e packages/core-ts/src/pagamentos/manual.ts.
+Objectivo: os textos fixos ao utilizador com acentos pt-PT, e nenhuma guarda a morder de outra forma.
+Regras: identificadores, enums, chaves, outcome e comentários ficam sem acentos (§2); o manual.ts muda primeiro e as cópias Python à letra; uma escolha em aberto volta à coordenação.
+Testes: a suite do AGR, a do core-ts e os linters rápidos.
+```
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | # | Risco / item | Estado | Ligação | Tratamento no epic |
@@ -7381,3 +7448,4 @@ Testes: registar, verificar e repetir das duas verticais, e as suites test_golde
 | 1.46 | Dezembro 2026 | **KAM-284** fechado: o bloco ganha a «Verificação dos Critérios de Aceitação», com as nove caixas marcadas, e o ensaio do circuito `db/tests_encomendas/test_referencia_ao_cliente.py`, que monta o consumidor de eventos como o `__main__.py` contra o PostgreSQL do *gate* 8 e fecha os critérios 4 e 5 (escolha da coordenação de 2026-12-05). Quatro mutações novas em `db/mutacoes.py`. O telemóvel real é do KAM-281. Escrita como 1.45 e renumerada na integração, depois do KAM-302. | Equipa KAMBÁ |
 | 1.47 | Dezembro 2026 | **KAM-302**, em parte: a *baseline* `servicos/1.0.0.json` registada outra vez pelo `golden.py registar` contra a política de guardas 1.5.0, o validador 2.0.0 e os *aliases* 1.2.2 (verde, as mesmas taxas; o `srv-inj-006` passa a recusar por detecção desde o KAM-299). A do Dono fica por registar até o KAM-303 fundir, por escolha da coordenação de 2026-12-05, e a corrida dela na `main` está medida e escrita. O bloco ganha a «Verificação dos Critérios de Aceitação», com cinco das nove caixas marcadas. | Equipa KAMBÁ |
 | 1.48 | Dezembro 2026 | **KAM-302** fechado: com o KAM-303 fundido, a *baseline* `dono/1.0.1.json` registada pelo `golden_dono.py registar` (verde, as mesmas taxas e os 197 casos iguais; mudam os *aliases* e a impressão do código), e a `servicos/1.0.0.json` registada outra vez, porque o #349 mexe no código que ela mede. As duas na árvore integrada com a `main` em `ef98a427`, com o `verificar` conforme e o `repetir` igual. As nove caixas marcadas. | Equipa KAMBÁ |
+| 1.49 | Dezembro 2026 | **KAM-323** acrescentado e entregue no mesmo PR, pela decisão do fundador de 2026-12-08 («Sim, com acentos»), que revoga a parte «sem acentos» da opção 1A do KAM-284: os textos ao cliente e ao dono passam a levar acentos. Fase 1, P2, depende do KAM-284, cujo `Bloqueia` o ganha. Contagem do epic: 34 tickets, 21 na Fase 1. | Equipa KAMBÁ |

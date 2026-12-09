@@ -456,7 +456,7 @@ class TestODonoConfirma(unittest.TestCase):
         porta = PortaEmMemoria([_pendente(), _pendente(OUTRO_NUMERO)])
         _final, texto = self._turno(porta, "25000")
         self.assertEqual(texto, nos_do_dono.MSG_QUAL_PAGAMENTO)
-        self.assertIn("<numero do pedido> <valor>", texto)
+        self.assertIn("<número do pedido> <valor>", texto)
         self.assertEqual(porta.confirmacoes, [])
 
     def test_duas_pendentes_com_o_pedido_confirma_esse(self) -> None:

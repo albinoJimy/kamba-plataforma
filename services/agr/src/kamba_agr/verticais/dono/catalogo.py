@@ -448,10 +448,10 @@ def _frase_do_erro(erro: Any) -> str:
 
 
 # **Sem digitos**, todos: vao ao `send` sem passar pelo validador (aresta 34).
-MSG_CATALOGO_INACTIVO: Final = "O modulo do catalogo nao esta activo para a sua loja."
+MSG_CATALOGO_INACTIVO: Final = "O módulo do catálogo não está activo para a sua loja."
 #: O aviso antes do `create_product_draft` de uma foto (KAM-231, P3). Sem
 #: digitos, como os outros textos estaticos.
-MSG_A_PREPARAR: Final = "Recebi a foto. Estou a preparar o produto, ja lhe digo o que vi."
+MSG_A_PREPARAR: Final = "Recebi a foto. Estou a preparar o produto, já lhe digo o que vi."
 #: O `seq` do aviso no turno: o resumo e o `0` do `send`.
 SEQ_DO_AVISO: Final = 1
 #: KAM-244: a camada cortou a tool da foto, que continua a preparar o produto.
@@ -460,104 +460,104 @@ MSG_FOTO_EM_CURSO: Final = (
 )
 #: KAM-244: o screening nao decidiu a categoria a tempo. Vai com o botao «Tentar outra vez».
 MSG_POR_VERIFICAR: Final = (
-    "Ainda nao consegui verificar a categoria deste produto. Toque no botao para eu tentar outra vez."
+    "Ainda não consegui verificar a categoria deste produto. Toque no botão para eu tentar outra vez."
 )
 MSG_FOTO_POR_LIGAR: Final = (
-    "Nao consegui receber esta foto. Envie-a outra vez, ou crie o produto pelo painel da loja."
+    "Não consegui receber esta foto. Envie-a outra vez, ou crie o produto pelo painel da loja."
 )
 MSG_REFERENCIA_DESCONHECIDA: Final = (
-    "Nao encontrei esse produto em preparacao. Confira a referencia PRD."
+    "Não encontrei esse produto em preparação. Confira a referência PRD."
 )
 MSG_QUAL_RASCUNHO: Final = (
-    "Tem mais de um produto em preparacao. Responda com a referencia PRD do produto:"
+    "Tem mais de um produto em preparação. Responda com a referência PRD do produto:"
 )
 MSG_UMA_POR_LINHA: Final = "Responda a cada pergunta numa linha, pela mesma ordem:"
 MSG_PRECO_POR_REESCREVER: Final = (
-    "Nao percebi o preco sem duvidas. Escreva so o valor final em kwanzas, sem contas."
+    "Não percebi o preço sem dúvidas. Escreva só o valor final em kwanzas, sem contas."
 )
-MSG_PRECO_OUTRA_VEZ: Final = "Escreva o preco outra vez:"
+MSG_PRECO_OUTRA_VEZ: Final = "Escreva o preço outra vez:"
 MSG_STOCK_POR_REESCREVER: Final = (
-    "Nao percebi o stock sem duvidas. Escreva so o numero de unidades, sem pontos nem «mil»."
+    "Não percebi o stock sem dúvidas. Escreva só o número de unidades, sem pontos nem «mil»."
 )
 MSG_STOCK_OUTRA_VEZ: Final = "Escreva o stock outra vez:"
 MSG_ECO_DO_STOCK: Final = "O stock fica assim?"
-MSG_BOTAO_ANTIGO: Final = "Esse botao ja nao vale: essa pergunta ja foi respondida."
+MSG_BOTAO_ANTIGO: Final = "Esse botão já não vale: essa pergunta já foi respondida."
 MSG_EM_REVISAO: Final = (
-    "Este produto ficou para revisao da nossa equipa antes de ser publicado. Avisamos quando estiver decidido."
+    "Este produto ficou para revisão da nossa equipa antes de ser publicado. Avisamos quando estiver decidido."
 )
 MSG_PUBLICACAO_EM_CURSO: Final = (
-    "Ainda estou a publicar. Toque outra vez no mesmo botao daqui a pouco para ver se ficou."
+    "Ainda estou a publicar. Toque outra vez no mesmo botão daqui a pouco para ver se ficou."
 )
-MSG_ECO_DO_PRECO: Final = "O preco fica assim?"
+MSG_ECO_DO_PRECO: Final = "O preço fica assim?"
 MSG_NA_FOTO: Final = "na foto vi"
-MSG_MESMO_PRODUTO: Final = "Esta foto parece de um produto que ja mandou. E o mesmo produto?"
+MSG_MESMO_PRODUTO: Final = "Esta foto parece de um produto que já mandou. É o mesmo produto?"
 MSG_PERGUNTAS_ESGOTADAS: Final = (
-    "Ja fiz todas as perguntas que podia por aqui. Termine este produto no painel da loja."
+    "Já fiz todas as perguntas que podia por aqui. Termine este produto no painel da loja."
 )
 MSG_RESUMO: Final = "O produto fica assim:"
-MSG_CONFIRMAR_PUBLICAR: Final = "Se estiver certo, confirme no botao para o publicar."
-MSG_MELHORAR_FOTO: Final = "Tambem posso melhorar a foto do produto, quando quiser."
+MSG_CONFIRMAR_PUBLICAR: Final = "Se estiver certo, confirme no botão para o publicar."
+MSG_MELHORAR_FOTO: Final = "Também posso melhorar a foto do produto, quando quiser."
 #: KAM-301: com este nome, a linha de artigo nao sairia. Diz o que
 #: fazer e nao repete o nome nem o numero.
 MSG_REVER_NOME: Final = (
-    "Atencao: com este nome, o produto nao vai aparecer nas respostas aos clientes. "
+    "Atenção: com este nome, o produto não vai aparecer nas respostas aos clientes. "
     "Reveja o nome antes de publicar."
 )
 #: KAM-303: o mesmo aviso, depois de publicado.
 MSG_NOME_NAO_SAI: Final = (
-    "Atencao: com este nome, o produto nao vai aparecer nas respostas aos clientes."
+    "Atenção: com este nome, o produto não vai aparecer nas respostas aos clientes."
 )
 #: KAM-303: como mudar o nome. Vai seguida da referencia `PRD-…`, que e de letras.
 MSG_COMO_MUDAR_O_NOME: Final = (
-    "Para mudar o nome, escreva a referencia e depois nome: e o nome novo. A referencia e esta:"
+    "Para mudar o nome, escreva a referência e depois nome: e o nome novo. A referência é esta:"
 )
-MSG_NOME_VAZIO: Final = "Escreva o nome novo a seguir a nome:, numa so linha e na mesma mensagem."
+MSG_NOME_VAZIO: Final = "Escreva o nome novo a seguir a nome:, numa só linha e na mesma mensagem."
 MSG_NOME_SEM_REFERENCIA: Final = (
-    "Para mudar o nome de um produto, escreva a referencia PRD dele antes de nome:."
+    "Para mudar o nome de um produto, escreva a referência PRD dele antes de nome:."
 )
 MSG_NOME_POR_AGORA_NAO: Final = (
-    "Ainda nao posso mudar o nome deste produto: a categoria dele esta por verificar."
+    "Ainda não posso mudar o nome deste produto: a categoria dele está por verificar."
 )
 MSG_NOME_MUDADO: Final = "Nome mudado. O produto continua publicado com o nome novo."
 MSG_NOME_FORA_DO_CATALOGO: Final = (
-    "Mudei o nome, mas o produto saiu do catalogo: o nome novo ficou para revisao, e os clientes "
-    "nao o veem."
+    "Mudei o nome, mas o produto saiu do catálogo: o nome novo ficou para revisão, e os clientes "
+    "não o vêem."
 )
 #: KAM-303, achado 2 da revisao: o Registo nao tem a oferta publicada.
 MSG_NOME_FORA_DO_PUBLICADO: Final = (
-    "Este produto nao esta publicado no catalogo agora, e o nome nao mudou."
+    "Este produto não está publicado no catálogo agora, e o nome não mudou."
 )
 MSG_NOME_RECUSADO: Final = (
-    "Este nome nao pode ser usado no catalogo. O produto continua publicado com o nome anterior."
+    "Este nome não pode ser usado no catálogo. O produto continua publicado com o nome anterior."
 )
 MSG_NOME_EM_REVISAO: Final = (
     "Este nome novo precisa de ser revisto pela nossa equipa. O produto continua publicado com o nome anterior."
 )
 MSG_NOME_POR_CONFIRMAR: Final = (
-    "Nao consegui confirmar a mudanca do nome agora. Escreva outra vez daqui a pouco."
+    "Não consegui confirmar a mudança do nome agora. Escreva outra vez daqui a pouco."
 )
-MSG_PUBLICADO: Final = "Produto publicado no catalogo."
+MSG_PUBLICADO: Final = "Produto publicado no catálogo."
 MSG_CATEGORIA_RECUSADA: Final = (
-    "Este produto nao pode ser publicado no catalogo. Se achar que e engano, fale com a nossa equipa."
+    "Este produto não pode ser publicado no catálogo. Se achar que é engano, fale com a nossa equipa."
 )
 MSG_RESUMO_DESACTUALIZADO: Final = (
-    "Este botao era de uma versao anterior do produto. Use o botao do ultimo resumo."
+    "Este botão era de uma versão anterior do produto. Use o botão do último resumo."
 )
 MSG_PUBLICACAO_POR_ACABAR: Final = (
-    "Nao consegui publicar agora. Toque outra vez no mesmo botao daqui a pouco."
+    "Não consegui publicar agora. Toque outra vez no mesmo botão daqui a pouco."
 )
-MSG_LOJA_LIMITADA: Final = "A loja tem uma limitacao em vigor e nao pode publicar produtos novos."
-MSG_NAO_CONSEGUI: Final = "Nao consegui tratar esse pedido do catalogo por aqui."
-MSG_RASCUNHOS: Final = "Produtos em preparacao:"
+MSG_LOJA_LIMITADA: Final = "A loja tem uma limitação em vigor e não pode publicar produtos novos."
+MSG_NAO_CONSEGUI: Final = "Não consegui tratar esse pedido do catálogo por aqui."
+MSG_RASCUNHOS: Final = "Produtos em preparação:"
 MSG_PUBLICADOS: Final = "Produtos publicados por aqui:"
 MSG_BLOQUEADOS: Final = "Produtos bloqueados:"
-MSG_A_ESPERA: Final = "A espera da sua resposta:"
+MSG_A_ESPERA: Final = "À espera da sua resposta:"
 MSG_COMO_COMECAR: Final = "Para um produto novo, mande uma foto dele."
-MSG_REJEITADA: Final = "Nao consegui ver bem o produto nesta foto. Mande outra, com mais luz e mais perto."
+MSG_REJEITADA: Final = "Não consegui ver bem o produto nesta foto. Mande outra, com mais luz e mais perto."
 MSG_ANALISE_INDISPONIVEL: Final = (
-    "Nao consigo analisar fotos neste momento. Tente outra vez mais tarde."
+    "Não consigo analisar fotos neste momento. Tente outra vez mais tarde."
 )
-MSG_DESCARTADA: Final = "Pronto, nao criei outro produto com esta foto."
+MSG_DESCARTADA: Final = "Pronto, não criei outro produto com esta foto."
 
 #: KAM-303: o desfecho do nome novo de um publicado -> a frase.
 FRASE_DO_NOME_NOVO: Final = {

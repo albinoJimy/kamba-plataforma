@@ -466,7 +466,7 @@ class TestReuso(unittest.TestCase):
         self.assertNotEqual(nos_mod.MSG_FORA_DE_AMBITO, nos_vendedor.MSG_FORA_DE_AMBITO)
         for proibido in ("produto", "preco", "pedido", "catalogo"):
             self.assertNotIn(proibido, nos_mod.MSG_FORA_DE_AMBITO.lower(), proibido)
-        self.assertIn("marcacoes", nos_mod.MSG_FORA_DE_AMBITO.lower())
+        self.assertIn("marcações", nos_mod.MSG_FORA_DE_AMBITO.lower())
         # E os dois nos que o escrevem **nao** sao os do Vendedor.
         for nome in ("safe_reply", "ask_repeat"):
             self.assertIsNot(
@@ -1499,7 +1499,7 @@ class TestPontaAPonta(unittest.TestCase):
         grafo, deps, agenda, saida, _ = montar()
         correr(grafo, estado_de("quero marcar"))
         self.assertEqual(len(saida.enviadas), 1)
-        self.assertIn("Que servico", saida.textos[0])
+        self.assertIn("Que serviço", saida.textos[0])
 
     def test_os_servicos_e_os_precos_saiem_citados(self) -> None:
         """O criterio 6 no caminho do `list_services`: o preco vem de um *fact*."""
@@ -1510,7 +1510,7 @@ class TestPontaAPonta(unittest.TestCase):
         for servico in CATALOGO:
             self.assertIn(servico.nome, texto)
         # O `sob_consulta` sai sem numero, e os outros com o valor do *fact*.
-        self.assertIn("preco sob consulta", texto)
+        self.assertIn("preço sob consulta", texto)
 
     def test_as_dez_opcoes_saiem_com_as_horas_de_luanda(self) -> None:
         grafo, deps, agenda, saida, _ = montar()

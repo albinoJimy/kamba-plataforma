@@ -1254,7 +1254,7 @@ class TestRespostas(unittest.TestCase):
 
     def test_resumo(self) -> None:
         campos = _dono(nome="Corte", preco_tipo="sob_consulta", stock_modo="confirmar_dono")
-        self.assertEqual(resumo(campos), "Corte, preco sob consulta, stock a confirmar a cada pedido")
+        self.assertEqual(resumo(campos), "Corte, preço sob consulta, stock a confirmar a cada pedido")
         campos = _dono(nome="Arroz", preco_tipo="a_partir_de", preco="350000", stock="20")
         self.assertEqual(resumo(campos), "Arroz, a partir de 3 500 Kz, 20 em stock")
 

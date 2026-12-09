@@ -31,14 +31,14 @@ from typing import Final, NoReturn, Protocol
 
 #: A nota do rotulo de IA (criterio 8). Sem digitos: vai ao `send` sem validador.
 NOTA_DO_ROTULO_DE_IA: Final = (
-    "Este conteudo foi gerado com inteligencia artificial. Ao publicar, active o rotulo de IA "
-    "da rede social (por exemplo, a opcao de conteudo gerado por IA do Instagram ou do Facebook)."
+    "Este conteúdo foi gerado com inteligência artificial. Ao publicar, active o rótulo de IA "
+    "da rede social (por exemplo, a opção de conteúdo gerado por IA do Instagram ou do Facebook)."
 )
 
 #: Os termos da primeira entrega (criterio 9). *A confirmar por parecer* (Lei 15/14, INDICIO).
 TERMOS_DA_PRIMEIRA_ENTREGA: Final = (
-    "Antes da primeira publicacao: as imagens geradas por inteligencia artificial podem nao ter "
-    "protecao de direitos de autor e nao sao exclusivas da sua loja. O texto e os dados sao seus."
+    "Antes da primeira publicação: as imagens geradas por inteligência artificial podem não ter "
+    "protecção de direitos de autor e não são exclusivas da sua loja. O texto e os dados são seus."
 )
 
 
