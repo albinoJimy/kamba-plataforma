@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Core de Comércio |
-| Versão | 1.39 |
+| Versão | 1.40 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -3721,6 +3721,22 @@ Regras: só prosa; nenhum código muda; sobe a versão do 03.
 Testes: os gates 3, 3b e 3c.
 ```
 
+### Verificação dos Critérios de Aceitação
+
+Entregue pelo PR #372, fundido na `main` em `5592cd39`. Só prosa; nenhum código muda. Verificado na `main` em `868cecb1`.
+
+| Critério | Estado | Evidência |
+|---|---|---|
+| 1 — o §6.1 e o §6.2 dão a passagem a `pendente_confirmacao` como declaração do cliente, e a confirmação do dono pelo valor | **satisfeito** | `docs/tecnica/03_Core_Comercio_Medusa.md`: a aresta do diagrama do §6.1 diz «ManualProvider, cliente declara que pagou», e a linha do §6.2 dá a declaração pelo `declarar_pagamento` → `manual_declarar` e o `confirmar_pagamento` do dono nas `owner_actions`. É o que dizem o `04` §4.1 e `services/agr/src/kamba_agr/tls/pagamento_manual.py` |
+| 2 — o §12 dá a DLQ ao fim de 6 tentativas (1 + 5) | **satisfeito** | O §12 do `03` diz «DLQ após **6** tentativas, a primeira mais 5 retentativas», como o dicionário §3.5 e o `06` §6.4 |
+| 3 — o registo de versões do `03` leva a 1.16 com a razão | **satisfeito** | Cabeçalho e «Controlo de versões» do `03` na 1.16, com a linha do KAM-324 |
+
+| DoD | Estado | Evidência |
+|---|---|---|
+| As duas afirmações corrigidas no `03`, com a versão subida | **satisfeito** | As linhas 1 e 2 acima |
+| O ticket no §4 do `INDICE.md` e nesta tabela | **satisfeito** | `specs/INDICE.md` §4 e a tabela-resumo deste epic; `lint_backlog check` conforme (327 linhas, 327 blocos), `lint_refs check` e `canon_lint check` conformes |
+
+
 ---
 
 ## Tabela de aprovação
@@ -3777,3 +3793,4 @@ Testes: os gates 3, 3b e 3c.
 | 1.37 | Dezembro 2026 | **KAM-279 entregue, com dois critérios por fechar.** Verificação no bloco: sete dos nove critérios e duas das três linhas de DoD marcados; o 5 e o 8 esperam pelo ensaio de ponta a ponta com o serviço de pagamentos do KAM-278. Decisões do fundador e técnicas registadas no bloco. Número **provisório**: renumera-se na integração | Equipa KAMBÁ |
 | 1.38 | Dezembro 2026 | **KAM-280 (EPIC-08):** as células de credor do agendamento — no KAM-045 (critério 4 e a nota da secção de verificação), no KAM-046 (critérios 5 e 7 e a caixa 1 da DoD) e no KAM-048 (caixa 1 da DoD) — passam a dizer que o agendamento de `staging` é do KAM-280 e o de `prod` do KAM-078; o prazo do dono fica agendado, e a expiração das reservas e os lembretes ficam por agendar, com a razão no inventário. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.39 | Dezembro 2026 | KAM-257: o risco R6 deixa de ser decisão aberta: a D6 fechou por SeaweedFS no k3s dos servidores do fundador (decisão dele de 2026-12-05, `../docs/tecnica/00_Arquitectura_Solucao.md` §13.3). | Equipa KAMBÁ |
+| 1.40 | Dezembro 2026 | **KAM-324** acrescentado e entregue no PR #372 (o `03` passa a dizer que é o cliente a declarar o pagamento manual e que a DLQ é ao fim de 6 tentativas), e o bloco ganha a «Verificação dos Critérios de Aceitação», que faltava: sem ela o `vagas.py` contava o ticket como aberto. A linha de versão da entrada também faltava, e fica nesta. | Equipa KAMBÁ |
