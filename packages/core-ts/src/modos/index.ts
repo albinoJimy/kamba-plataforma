@@ -64,8 +64,12 @@ export {
   SQL_PAUSAR_POR_INACTIVIDADE,
   SQL_REGISTAR_ACTIVIDADE_HUMANA,
   SQL_SUPRIMIR_ENVIO,
+  SQL_TENANTS_DA_INACTIVIDADE,
   SQL_TRANCAR_CONVERSA,
 } from "./consultas.ts";
+
+export { tratadorDoEcho, voltaDaInactividade } from "./ligacao.ts";
+export type { DependenciasDoEcho, EntregaAoDono, VoltaDaInactividade } from "./ligacao.ts";
 
 export {
   TABELA,

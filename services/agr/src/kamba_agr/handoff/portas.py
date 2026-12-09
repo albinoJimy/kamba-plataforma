@@ -83,10 +83,14 @@ class PortaDeModos(Protocol):
 
     O privilegio existe — a revisao `0016` concedeu `UPDATE (mode)` a
     `kamba_app` — pelo que isto nao e uma limitacao da base. E uma escolha de
-    quem e o dono, e o credor da ligacao em producao e o **KAM-018**, do lado do
-    CHR. Ate la a porta e a decisao, com o ensaio a medir que ela e chamada com
-    a conversa certa, pelo mesmo desenho com que o KAM-025 deixou o
-    `reencaminhar` e o KAM-027 o `grafos`.
+    quem e o dono, e o credor da ligacao em producao e o **KAM-327**, que liga a
+    maquina aos servicos. Os dois motivos (`handoff_degradado` e `abuso`) nao
+    tem gatilho na tabela do §10.2 — so o `opt_out` leva `bot` a `pausada`, e
+    nao e isto —, pelo que a porta fica por ligar ate a emenda que o KAM-327
+    propoe a §10.2 e ao dicionario §3.20 ser aceite. Ate la a porta e a
+    decisao, com o ensaio a medir que ela e chamada com a conversa certa, pelo
+    mesmo desenho com que o KAM-025 deixou o `reencaminhar` e o KAM-027 o
+    `grafos`.
 
     **E sincrona porque o `PortaDeHandoff.abrir` do KAM-031 e sincrono**, e e de
     dentro dele que isto e chamado. A consequencia esta escrita no

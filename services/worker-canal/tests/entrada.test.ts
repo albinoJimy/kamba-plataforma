@@ -19,9 +19,17 @@ import {
   PORTA_POR_OMISSAO,
   ambienteDasChaves,
   criarApp,
+  EntregaDoCanal,
   encaminhadorDaEntrada,
   identidadeDaEntrada,
+  maquinaDaEntrada,
 } from "../src/entrada.ts";
+import {
+  SQL_CONTACTO_DA_CONVERSA,
+  SQL_CONVERSA_PARA_MODO,
+  SQL_EMITIR_MODE_CHANGED,
+  SQL_MUDAR_MODO,
+} from "@kamba/core-ts/modos";
 import { SERVICE } from "../src/meta.ts";
 import { ChavesDeIdentidadeEmFaltaError, Identidade, gerarChaveVersionada } from "@kamba/core-ts/identity";
 import { METRICAS_DA_GUARDA, comTenant } from "@kamba/core-ts/tenant_guard";
@@ -289,5 +297,45 @@ describe("KAM-219: a recusa da base sobre o tecto", () => {
     const texto = await (await criarApp().request("/metrics")).text();
     assert.match(texto, /^# TYPE tenant_guard_tecto_recusado_total counter$/m);
     assert.match(texto, new RegExp(`^tenant_guard_tecto_recusado_total ${n}$`, "m"));
+  });
+});
+
+describe("KAM-327: a maquina de modos do processo", () => {
+  const TENANT = "11111111-1111-4111-8111-111111111111";
+  const CONVERSA = "44444444-4444-4444-8444-444444444444";
+
+  it("o /metrics expoe as metricas da maquina e da coexistencia", async () => {
+    const texto = await (await criarApp().request("/metrics")).text();
+    for (const nome of ["conv_mode_transitions_total", "conv_mode_rejected_total", "coex_echo_total"]) {
+      assert.match(texto, new RegExp(`^# TYPE ${nome} counter$`, "m"), nome);
+    }
+  });
+
+  it("a maquina do processo emite o mode_changed na transaccao da escrita, sem porta a dar", async () => {
+    const feitas: string[] = [];
+    const bd = {
+      async query(sql: string, parametros?: readonly unknown[]) {
+        feitas.push(sql);
+        if (sql === SQL_CONTACTO_DA_CONVERSA) return { rows: [{ contact_id: "33333333-3333-4333-8333-333333333333" }] };
+        if (sql === SQL_CONVERSA_PARA_MODO) return { rows: [{ mode: "bot", last_human_activity_at: null }] };
+        if (sql === SQL_MUDAR_MODO) return { rows: [{ modo_antes: "bot", modo_depois: parametros?.[2] }] };
+        if (sql === SQL_EMITIR_MODE_CHANGED) return { rows: [{ event_id: "e1" }] };
+        return { rows: [] };
+      },
+    };
+    const r = await maquinaDaEntrada(bd).disparar({ tenantId: TENANT, conversationId: CONVERSA }, "echo_do_dono");
+    assert.equal(r.modo, "dono");
+    assert.equal(r.eventoId, "e1");
+    const emitiu = feitas.indexOf(SQL_EMITIR_MODE_CHANGED);
+    assert.ok(emitiu > feitas.indexOf(SQL_MUDAR_MODO) && emitiu < feitas.lastIndexOf("COMMIT"));
+  });
+
+  it("o braco do dono passa cada entrega ao tratador do echo", async () => {
+    const vistas: unknown[] = [];
+    const entrega = new EntregaDoCanal(async () => {}, async (e) => vistas.push(e));
+    const pedido = { wamid: "wamid.E" } as Parameters<EntregaDoCanal["dono"]>[0];
+    await entrega.dono(pedido);
+    assert.deepEqual(vistas, [pedido]);
+    assert.equal(entrega.aoDono, 1);
   });
 });
