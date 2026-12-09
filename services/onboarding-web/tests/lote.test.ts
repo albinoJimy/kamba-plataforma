@@ -50,6 +50,7 @@ import {
   type OrigemDoRecalculo,
 } from "@kamba/core-ts/confianca";
 import { METRICAS_DA_GUARDA, comTenant } from "@kamba/core-ts/tenant_guard";
+import { SQL_PROJECCAO_POR_FAZER, SQL_PROJECCAO_TRANSITAR } from "@kamba/core-ts/qualidade";
 
 import {
   AvisoDeSancaoSemVia,
@@ -58,6 +59,7 @@ import {
   consumidorDoPainel,
   consumidorDoTrust,
   registarVoltaDoTrust,
+  voltaDaProjeccao,
   arrancar,
   opcoesDoConjunto,
   INTERVALO_POR_OMISSAO_MS,
@@ -668,6 +670,31 @@ test("registarVoltaDoTrust diz as varreduras que falharam pelo nome, e nada mais
     ["info", { outcome: "trust_varreduras_concluidas" }],
     ["error", { outcome: "trust_varreduras_com_falhas", error_code: "fotos,encerramentos" }],
   ]);
+});
+
+// ------------------------------------------------- a projecção do restrito (KAM-325)
+
+test("voltaDaProjeccao diz a volta em números, nunca pelo tenant: concluída, com falhas e sem lista", async () => {
+  const linhas: unknown[] = [];
+  const log = { info: (c: unknown) => linhas.push(["info", c]), error: (c: unknown) => linhas.push(["error", c]) };
+  const tenant = "77777777-7777-4777-8777-777777777777";
+  const lote = (listar: () => unknown[], transitar: () => unknown) => {
+    const query = async (sql: string) => {
+      if (sql === SQL_PROJECCAO_POR_FAZER) return { rows: listar() };
+      if (sql === SQL_PROJECCAO_TRANSITAR) return { rows: [transitar()] };
+      return { rows: [{ para: "restrito" }] };
+    };
+    return { query, connect: async () => ({ query, release: () => {} }) };
+  };
+  await voltaDaProjeccao(lote(() => [], () => ({})), log);
+  await voltaDaProjeccao(lote(() => [{ tenant_id: tenant }], () => { throw new Error("23514"); }), log);
+  await voltaDaProjeccao(lote(() => { throw new Error("ligacao"); }, () => ({})), log);
+  assert.deepEqual(linhas, [
+    ["info", { outcome: "projeccao_restrito_concluida" }],
+    ["error", { outcome: "projeccao_restrito_com_falhas", error_code: "transicao_falhou" }],
+    ["error", { outcome: "projeccao_restrito_falhou", error_code: "projeccao_restrito_falhou" }],
+  ]);
+  assert.ok(!JSON.stringify(linhas).includes(tenant));
 });
 
 // ------------------------------------------------- a confiança gradual (KAM-203)

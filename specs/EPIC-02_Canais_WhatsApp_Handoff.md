@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Canais WhatsApp e Handoff |
-| Versão | 1.26 |
+| Versão | 1.27 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/10_Onboarding_Governanca.md` (§6–§7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
@@ -111,6 +111,7 @@ constante interpolada no nome, e não como texto literal.
 | KAM-024 | Simulador de webhooks Meta e testes de contrato com número de teste | chore | M | P0 | KAM-013 |
 | KAM-115 | Aviso ao dono por canal alternativo (e-mail ou push) | feature | S | P1 | KAM-017, KAM-021, KAM-023, KAM-116 |
 | KAM-235 | Os factos do teste ponta a ponta em produção: os *statuses* escrevem o `delivered_at` e a apresentação do vendedor nomeia a loja | feature | M | P1 | KAM-202 |
+| KAM-325 | O lote projecta o `restrito` dos canais no tenant | fix | S | P1 | KAM-021, KAM-092 |
 
 ---
 
@@ -2387,7 +2388,7 @@ Testes: idempotência, rejeição, URL expirada, X-08, teste de arquitectura. Ab
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-013, KAM-009 |
-| Bloqueia | KAM-083, KAM-097, KAM-115 |
+| Bloqueia | KAM-083, KAM-097, KAM-115, KAM-325 |
 | Responsável sugerido | Engenheiro de Canais |
 | Documentos de referência | `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md` (§9, §19 proposta 01-B), `../docs/tecnica/00_Arquitectura_Solucao.md` (§6.2), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` (§5), ADR-001 |
 
@@ -2403,7 +2404,7 @@ Persistir o estado de qualidade e de limites dos canais, aplicar a transição a
 
 - [x] `phone_number_quality_update` actualiza `tenant_channels.quality_rating` e acrescenta linha a `channel_quality_log` (valor anterior, novo, evento, hora); GREEN/YELLOW/RED aceites, outro valor registado como desconhecido sem falhar.
 - [x] RED passa o canal a `restrito` em ≤ 5 s (proposta), emite `channel.updated` e: bloqueia templates *marketing* e iniciar conversas, mantém respostas dentro da janela; o regresso a GREEN/YELLOW repõe `ativo`; nunca há transição automática para `suspenso` (teste com 50 eventos aleatórios).
-- [ ] No Piloto (1 canal por tenant) `tenants.estado` projecta `restrito` enquanto o canal único estiver restrito e volta a `ativo` com ele.
+- [x] No Piloto (1 canal por tenant) `tenants.estado` projecta `restrito` enquanto o canal único estiver restrito e volta a `ativo` com ele. *(Marcada pelo KAM-325, 2026-12-09: projecta-o o processo de lote, como `kamba_batch`.)*
 - [x] YELLOW gera 1 alerta a T&S por transição (sem repetição em eventos idênticos) e marca os templates para revisão.
 - [x] `business_capability_update` persiste `messaging_limit` (ex.: `TIER_250 → TIER_2000`) e `max_phone_numbers_per_business`; `message_template_quality_update` pausa localmente o envio do template afectado.
 - [x] Duplicados: o mesmo evento 2× gera 1 transição (a chave do evento é o *hash* de `phone_number_id` + tipo + valor + marca temporal da Meta).
@@ -2484,12 +2485,19 @@ Devolver o privilégio reabria exactamente a escalada que a revisão adversarial
 do KAM-009 fechou. Decisão do fundador nesta sessão: **caixa vazia com a razão
 escrita**.
 
+**Fechada pelo KAM-325 (2026-12-09), sem devolver o privilégio.** O fundador
+decidiu que o `kamba_batch` projecta o estado a partir dos canais: um tenant
+`ativo` passa a `restrito` quando todos os canais vivos estão restritos, e volta
+com um deles, pelo `transition_tenant` da `0058`. A evidência está no bloco do
+KAM-325 (`tests_bd/restricao.bd.test.ts`, suite `tests_lote`). O resto desta
+secção não foi reescrito.
+
 | # | Critério | Estado | Evidência |
 |---|---|---|---|
 | 1 | `phone_number_quality_update` actualiza `quality_rating` e acrescenta linha a `channel_quality_log`; GREEN/YELLOW/RED aceites, outro valor registado como desconhecido sem falhar | **satisfeito** | **As duas colunas guardam coisas diferentes, e é isso que o critério pede.** `tests_bd/qualidade.bd.test.ts`, «**o bruto fica no registo e o canonico no canal**»: o `valor_novo` fica `GREEN` e o `quality_rating` fica `green`, pela regra do §2 do dicionário. O valor desconhecido: «**um valor que a Meta inventar fica registado e nao falha**» — um `PURPLE` entra no registo, o `quality_rating` **não se toca** (mudar o estado corrente para um valor que não se compreende era pior do que não o mudar), e a linha fica lá para se descobrir o que a Meta passou a mandar. Um domínio fechado na coluna do registo transformava a próxima mudança de vocabulário numa falha de inserção, e ela **já mudou uma vez** (o «Flagged» foi eliminado a 2025-10-07, CONFIRMADO `E1` §5). As quatro colunas que o critério nomeia — anterior, novo, evento, hora — estão todas, e o `valor_anterior` sai da coluna: «**o valor anterior do registo e o que estava na coluna**» |
 | 2 | RED → `restrito` em ≤ 5 s, emite `channel.updated`, bloqueia templates *marketing* e iniciar conversas, mantém respostas na janela; GREEN/YELLOW repõe `ativo`; nunca `suspenso` automático (50 eventos aleatórios) | **satisfeito** | `tests_bd/qualidade.bd.test.ts`: «**o RED restringe e escreve o motivo na mesma instrucao**» (as duas colunas juntas, porque separá-las deixava uma janela em que o canal está `restrito` e não diz porquê), «**o GREEN repoe o canal, e emite**», e «**um RED repetido com chave nova nao e uma transicao nova**» — o critério pede «1 transição» e um `red` repetido não é uma. O ≤ 5 s é **síncrono**: a escrita está na mesma transacção do tratamento, e não há fila pelo meio. Os 50 eventos aleatórios: `tests/qualidade.test.ts`, «**nunca produz `suspenso`, com 50 eventos aleatorios**», com semente **fixa** — um `Math.random()` dava um teste que falha uma vez por mês e nunca se reproduz. O bloqueio de *marketing* é o critério 9, abaixo |
 | 2b | …e a matriz recusa **mais** do que a frase | **divergência registada** | A linha `restrito` do §3.7 do dicionário tem `enviar_template_utilidade: **false**`, pelo que a `utility` também é recusada — e o critério só nomeia a `marketing`. **Usa-se a matriz, porque é o que o critério 9 do mesmo bloco pede por extenso** («o CHR usa a matriz de KAM-009»), e ela é **mais restritiva** do que a frase, que é o lado seguro. Mudá-la era mexer numa decisão do KAM-009 que tem espelho em Python e paridade imposta pelo X-11. Dois critérios do mesmo bloco não dizem o mesmo: dívida **71** |
-| 3 | No Piloto, `tenants.estado` projecta `restrito` enquanto o canal único estiver restrito, e volta a `ativo` com ele | | **Não se faz, e a razão é de segurança.** A revisão `0007` (KAM-009) retirou o `UPDATE (estado)` em `platform.tenants` a `kamba_app`, com a razão escrita na própria revisão — «`UPDATE platform.tenants SET estado = 'ativo'` com o próprio contexto **passa** […] o sujeito da condição não pode ser quem a retira» — e o `db/tests/test_privilegios.py` prende-o (`("kamba_app", "tenants", "UPDATE (estado)"): set()`). Nenhum dos papéis que o *worker* de canal tem pode escrever ali; só o `kamba_batch`. Devolver o privilégio reabria a escalada que a revisão adversarial do KAM-009 fechou, e o que se ganhava era uma coluna derivada de outra que já está escrita. **A caixa fica vazia** e a decisão devolve-se a quem escreveu o critério: dívida **70**. O que está entregue é o estado do **canal**, que é onde a qualidade vive, e é esse que a matriz lê |
+| 3 | No Piloto, `tenants.estado` projecta `restrito` enquanto o canal único estiver restrito, e volta a `ativo` com ele | **satisfeito pelo KAM-325** (2026-12-09) | **Fechado pelo KAM-325, sem devolver o privilégio: projecta-o o processo de lote, como `kamba_batch`, e a evidência está no bloco dele. O que segue é o texto da entrega, que não se reescreveu.** **Não se faz, e a razão é de segurança.** A revisão `0007` (KAM-009) retirou o `UPDATE (estado)` em `platform.tenants` a `kamba_app`, com a razão escrita na própria revisão — «`UPDATE platform.tenants SET estado = 'ativo'` com o próprio contexto **passa** […] o sujeito da condição não pode ser quem a retira» — e o `db/tests/test_privilegios.py` prende-o (`("kamba_app", "tenants", "UPDATE (estado)"): set()`). Nenhum dos papéis que o *worker* de canal tem pode escrever ali; só o `kamba_batch`. Devolver o privilégio reabria a escalada que a revisão adversarial do KAM-009 fechou, e o que se ganhava era uma coluna derivada de outra que já está escrita. **A caixa fica vazia** e a decisão devolve-se a quem escreveu o critério: dívida **70**. O que está entregue é o estado do **canal**, que é onde a qualidade vive, e é esse que a matriz lê |
 | 4 | YELLOW gera 1 alerta a T&S por transição (sem repetição em eventos idênticos) e marca os templates para revisão | **satisfeito pelo que o repositório tem** | A segunda metade é literal: `tests_bd/qualidade.bd.test.ts`, «**o YELLOW nao restringe, e marca os templates aprovados**» — a `quality` passa a `yellow` nos `approved` e **não** nos `pending`, porque um template que ainda está com a Meta não tem revisão que fazer. E o canal fica `ativo`: um aviso não corta a loja. O «sem repetição em eventos idênticos» é da unicidade `(tenant_id, event_key)` e do `avisaDeAmarelo`, que avisa quando a qualidade **passou a ser** `yellow`: «avisa na transicao para amarelo, e nao num amarelo que ja era». **O «alerta a T&S» entrega-se como contador e registo**, porque não existe mecanismo de *ticket* neste repositório — dívida **73**, e quem notifica é o KAM-115 |
 | 5 | `business_capability_update` persiste `messaging_limit` e `max_phone_numbers_per_business`; `message_template_quality_update` pausa localmente o template afectado | **satisfeito** | «**o escalao e o tecto persistem, e um null nao apaga**»: a Meta manda **o que mudou**, e um corpo sem o tecto não apaga o tecto que já se sabia — sem os dois `COALESCE`, apagava. O tecto é `integer` com `CHECK (> 0)`, e a base morde: «**o tecto de numeros tem de ser positivo, e a base morde**» (`23514`). A pausa: «**o template pausa pelo idioma exacto, e nao por prefixo**» — `pt_PT` e `pt_BR` são templates diferentes com corpos diferentes, e um `LIKE 'pt%'` pausava um pelo outro. O `status` passa a `paused`, valor que o `message_templates_status_ck` da `0010` já aceita, e é o `decidir` do KAM-015 que lhe dá efeito. **Usa o `whatsapp_business_manager_messaging_limit`** e não o `messaging_limit_tier`, que está deprecado (CONFIRMADO, `E1` §5) |
 | 5b | …o exemplo `TIER_250 → TIER_2000` | **divergência registada** | O gerador do KAM-024 (`tools/meta-sim/src/campos.ts`) produz `TIER_2K`, e usa-se o do gerador: é a única fonte deste repositório que **corre**. Não se inventa um sinónimo — um escalão fora do mapa é desconhecido e o rácio fica `null`, porque «não sei» não é «está folgado»: «**um escalao que nao se reconhece da racio nulo, e nao zero**». A escada de valores é a mesma nos dois (250 → 2.000 → 10.000 → 100.000 → ilimitado); o que divergem são os **nomes**. Dívida **72** |
@@ -3870,6 +3878,107 @@ bloquear. **Seis corrigidos neste ramo:**
   não passa pela resolução do turno). Não toca no teste da activação: um tenant em `onboarding` não tem o
   *concierge* ligado.
 
+## KAM-325 — O lote projecta o `restrito` dos canais no tenant
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-02 — Canais WhatsApp e Handoff |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P1 |
+| Estimativa | S |
+| Dependências | KAM-021, KAM-092 |
+| Bloqueia | — |
+| Responsável sugerido | Engenheiro de Canais |
+| Documentos de referência | `02_Dicionario_de_Dados_Canonico.md` (§3.18, emenda 1.168; §3.2; §3.70), `EPIC-09_Onboarding_Governanca.md` (bloco KAM-092), `../db/migrations/versions/0007_ten_uso_e_limites.py`, `../db/migrations/versions/0058_eventos_do_tenant.py`, `../packages/core-ts/src/qualidade/` |
+
+### Contexto
+
+O critério 3 do KAM-021 pedia que o `tenants.estado` passasse a `restrito` enquanto a Meta restringe o canal, e
+a caixa ficou vazia: a revisão `0007` retirou o `UPDATE (estado)` ao `kamba_app` de propósito — «o sujeito da
+condição não pode ser quem a retira» —, o `db/tests/test_privilegios.py` prende-o, e o *worker* de canal, que
+restringe o canal, corre como `kamba_app`. Só o `kamba_batch` escreve o estado, e nada o fazia. O §3.18 do
+dicionário registava-o como a primeira de três divergências assumidas. A divergência apareceu ao mapear os
+conceitos de negócio da KAMBÁ, com outras três, que têm os seus tickets.
+
+**Decisão do fundador (2026-12-09):** o `kamba_batch` projecta o `restrito` a partir dos canais. Um tenant
+`ativo` passa a `restrito` quando **todos** os seus canais activos estão em `restrito`, e volta a `ativo` quando
+pelo menos um deixa de estar, pelo `transition_tenant`, para que cada transição fique no `tenant_state_log`. Não
+se mexe em `suspenso`, `encerrado` nem `onboarding`, e o `UPDATE (estado)` não volta ao `kamba_app`.
+
+### Objectivo
+
+Que o estado do tenant siga o dos canais sem dar ao sujeito da condição o poder de a retirar.
+
+### Critérios de Aceitação
+
+- [x] Um tenant `ativo` cujos canais vivos (em `ativo` ou `restrito`) estão **todos** em `restrito` passa a
+  `restrito` numa volta do processo de lote, pelo `transition_tenant`, com uma linha no `tenant_state_log`; com
+  um canal ainda `ativo`, não passa.
+- [x] Um tenant `restrito` volta a `ativo` quando essa condição deixa de valer, com uma linha no
+  `tenant_state_log`; a segunda volta sobre o mesmo estado não transita nem regista.
+- [x] Um tenant em `onboarding`, `suspenso` ou `encerrado` não transita, com os canais que tiver.
+- [x] O `kamba_app` continua sem o `UPDATE (estado)` em `platform.tenants` (`42501`).
+- [x] O §3.18 do dicionário deixa de ter a divergência 1, com entrada nova no registo de emendas.
+
+### Detalhes Técnicos
+
+- **Sem esquema novo**: o `kamba_batch` já tem o `UPDATE` em `tenants` e o `EXECUTE` no `transition_tenant`
+  (emendas 1.18 e 1.99), e as arestas `ativo ↔ restrito` já existem.
+- A decisão repete-se por tenant dentro da transacção, com o caso e o tenant trancados **pela ordem das portas
+  da `0058`** (caso antes do tenant): sem a tranca, um tenant suspenso entre a leitura e a porta ia de
+  `suspenso` a `ativo`, que é aresta.
+
+### Testes Requeridos
+
+- Contra a base: as transições, a idempotência e os controlos negativos (canal ainda `ativo`, os três estados
+  que não se tocam, o `kamba_app` sem o privilégio).
+- Unidade: a ordem das consultas e uma falha que não pára o tenant seguinte.
+
+### Definition of Done
+
+- [x] Critérios de Aceitação satisfeitos; a caixa do critério 3 do KAM-021 revista com a evidência.
+- [x] Nenhum identificador de tenant no registo da volta.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-325 da KAMBÁ (o restrito dos canais projectado no tenant).
+Lê specs/02_Dicionario_de_Dados_Canonico.md (§3.18, §3.70), db/migrations/versions/0058_eventos_do_tenant.py
+e packages/core-ts/src/qualidade/.
+Objectivo: o kamba_batch projecta tenants.estado = 'restrito' a partir dos canais, pelo transition_tenant.
+Regras: não devolver o UPDATE (estado) ao kamba_app; não tocar onboarding, suspenso nem encerrado.
+```
+
+### Verificação dos Critérios de Aceitação
+
+Entregue no ramo `feature/KAM-325-lote-projecta-restrito`, **sem esquema novo**:
+
+- a projecção, [`../packages/core-ts/src/qualidade/projeccao.ts`](../packages/core-ts/src/qualidade/projeccao.ts)
+  (`projectarRestricao`), exportada pelo `@kamba/core-ts/qualidade`;
+- a volta no processo de lote do `onboarding-web`, ao ritmo do ciclo da fila: `voltaDaProjeccao`
+  ([`../services/onboarding-web/src/lote/processo.ts`](../services/onboarding-web/src/lote/processo.ts)),
+  agendada na casca ([`../services/onboarding-web/src/lote.ts`](../services/onboarding-web/src/lote.ts)).
+
+| Critério | Estado | Evidência |
+|---|---|---|
+| 1 — `ativo → restrito` com todos os canais vivos restritos, e não com um ainda `ativo` | **satisfeito** | Contra a base: `KAM-325: com todos os canais restritos o tenant passa a restrito, uma vez, e volta a ativo com um canal reposto` (`tests_bd/restricao.bd.test.ts`, suite `tests_lote`): um canal restrito e outro `ativo` não restringem; antes da volta o tenant continua `ativo` (o buraco do KAM-021); a volta põe-no em `restrito` com a linha `ativo → restrito`, motivo `canais_restritos`, actor `kamba_batch:projeccao_restrito` |
+| 2 — `restrito → ativo`, e a volta repetida não regista | **satisfeito** | O mesmo ensaio: a segunda volta deixa uma linha só no registo; o canal reposto devolve o tenant a `ativo` com a linha `restrito → ativo`, motivo `canais_sem_restricao`. E `KAM-325: o último canal restrito desligado levanta a restrição; um pendente não conta como vivo` |
+| 3 — `onboarding`, `suspenso` e `encerrado` não transitam | **satisfeito** | `KAM-325: suspenso, onboarding e um tenant sem canais não transitam` (contra a base), e a consulta só lista `ativo` e `restrito` e repete a decisão com o tenant trancado. O `encerrado` não tem ensaio próprio: sai pelo mesmo `t.estado IN ('ativo', 'restrito')` que exclui os outros dois |
+| 4 — o `kamba_app` sem o `UPDATE (estado)` | **satisfeito** | `KAM-325: o kamba_app continua sem escrever o estado do próprio tenant (0007)`: com o contexto do próprio tenant, `42501`, e o estado fica `ativo`. O `db/tests/test_privilegios.py` não muda |
+| 5 — o §3.18 sem a divergência 1 | **satisfeito** | Emenda **1.168**: a linha «Projecção do `restrito` no tenant» e duas divergências assumidas em vez de três |
+
+A ordem das consultas (o contexto, a tranca do caso, a decisão trancada, a porta), a porta que devolve `false`
+e a falha de um tenant — na porta ou ao obter a ligação — que não pára o seguinte: `projectarRestricao (KAM-325)` (`packages/core-ts/tests/qualidade.projeccao.test.ts`,
+quatro ensaios). O registo da volta, em números e sem o tenant: `voltaDaProjeccao diz a volta em números, nunca
+pelo tenant` (`services/onboarding-web/tests/lote.test.ts`).
+
+**Atalho declarado:** os canais não se trancam, pelo que um canal que mude a meio da volta deixa o tenant certo
+só na volta seguinte — o `shortcut:` do `projeccao.ts`. Um canal que sai de cena (`pendente`, `desligado`, `suspenso` ou `encerrado`) não conta, nos dois sentidos: o último canal restrito desligado levanta a restrição do tenant, que é a letra da decisão («pelo menos um deixa de estar»). **Duas regras que já existiam passam a alcançar-se:** o titular só pede o encerramento com o tenant `ativo` ou `suspenso` (`../packages/core-ts/src/offboarding/encerramento.ts`), pelo que espera pelo fim da restrição; e a régua de cobrança adia a suspensão de um tenant `restrito` (§3.72). **Sem evento:** a `0058` regista as arestas
+`ativo ↔ restrito` e não as emite (§3.70), e este ticket não muda isso.
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | # | Risco / item | Estado | Decisão ligada | Mitigação / critério de saída |
@@ -3934,3 +4043,4 @@ bloquear. **Seis corrigidos neste ramo:**
 | 1.24 | Novembro 2026 | **Aresta recíproca, sem alteração de conteúdo:** o `Bloqueia` do KAM-015 ganha o **KAM-246** (EPIC-11), aberto no PR do KAM-122: a arte do módulo social como imagem pelo Outbound e a página do painel com a ligação de descarga. Escrito como KAM-237 e renumerado na integração contra a `main` em `f3d3a0eb`. | Equipa KAMBÁ |
 | 1.25 | Novembro 2026 | **Aresta recíproca, sem alteração de conteúdo:** o `Bloqueia` do KAM-115 ganha o **KAM-248** (EPIC-09), aberto no PR do KAM-233: a ligação ao e-mail do titular e a entrega do certificado vão pelo canal alternativo dele | Equipa KAMBÁ |
 | 1.26 | Novembro 2026 | **Aresta recíproca, sem alteração de conteúdo:** o `Bloqueia` do KAM-024 ganha o **KAM-265** (EPIC-08), o Graph falso no *compose* de dev. Número provisório: renumera-se na integração | Equipa KAMBÁ |
+| 1.27 | Dezembro 2026 | **KAM-325 acrescentado e entregue no mesmo PR**, pela decisão do fundador de 2026-12-09: o processo de lote projecta o `restrito` dos canais no `tenants.estado`, pelo `transition_tenant`, como `kamba_batch`. A caixa do critério 3 do **KAM-021**, vazia desde a entrega dele, marca-se com a evidência do KAM-325, e o `Bloqueia` do KAM-021 ganha-o. | Equipa KAMBÁ |

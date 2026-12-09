@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.167 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.168 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -750,26 +750,20 @@ divergir, a divergência está escrita na linha.
 | Fracção do escalão consumida (*gauge*) | `messaging_limit_usage_ratio` | Utilizadores únicos contactados por template em **24 h móveis** ÷ tecto do escalão. Móveis e não «hoje» (CONFIRMADO, `E1` §5), e é por isso que **não** usa a `platform.ten_periodo` do §3.9: o mês do *free tier* reinicia à meia-noite de um fuso, este não reinicia. Vale `-1` antes da primeira observação **e também** quando o escalão não se reconhece — «não sei» não é «está folgado» |
 | Transições para `restrito` (contador) | `channel_restricted_total` | Etiqueta `motivo`, com o domínio **inteiro** do `motivo_restricao` e não só o `quality`: a métrica é do canal e não deste ticket, e quando o KAM-023 ou o KAM-017 restringirem contam na mesma série. Leva `_total` porque é monótono |
 | *Webhooks* de canal tratados (contador) | `channel_quality_event_total` | Etiqueta `evento`, de quatro valores. Não está no DoD e entra pela razão da `outbound_rate_limited_total` da emenda 1.21: **tratar sem contar é tratar em silêncio**, e sem a etiqueta um painel não distingue «a Meta não mandou nada» de «mandámos tudo para o braço errado» |
+| Projecção do `restrito` no tenant | `projectarRestricao` (`../packages/core-ts/src/qualidade/projeccao.ts`); no `tenant_state_log` (§3.70), o motivo `canais_restritos` em `ativo → restrito` e `canais_sem_restricao` em `restrito → ativo`, com o actor `kamba_batch:projeccao_restrito` | *proposta* (emenda 1.168, KAM-325). Decisão do fundador de 2026-12-09: um tenant `ativo` passa a `restrito` quando **todos** os seus canais vivos (em `ativo` ou `restrito`) estão em `restrito`, e volta a `ativo` quando essa condição deixa de valer. **Corre no lote, como `kamba_batch`, pelo `transition_tenant` da `0058`**, e não no *worker* de canal: a revisão `0007` retirou o `UPDATE (estado)` ao `kamba_app` de propósito — «o sujeito da condição não pode ser quem a retira» — e o `db/tests/test_privilegios.py` prende-o. Não toca `onboarding`, `suspenso` nem `encerrado`; tranca o caso e o tenant, pela ordem das portas da `0058`, antes de decidir. **Não emite evento**: a `0058` regista as arestas `ativo ↔ restrito` e não as emite (§3.70). Corre ao ritmo do ciclo do processo de lote, pelo que o tenant segue o canal com o atraso de uma volta. Um canal que sai de cena (`pendente`, `desligado`, `suspenso` ou `encerrado`) não conta, nos dois sentidos: o último canal restrito desligado levanta a restrição do tenant, que é a letra da decisão («pelo menos um deixa de estar»). **Duas regras que já existiam passam a alcançar-se:** o titular só pede o encerramento com o tenant `ativo` ou `suspenso` (`../packages/core-ts/src/offboarding/encerramento.ts`), pelo que espera pelo fim da restrição; e a régua de cobrança adia a suspensão de um tenant `restrito` (§3.72). |
 
-**Três divergências assumidas**, cada uma contra um documento que diz outra
-coisa:
+**Duas divergências assumidas**, cada uma contra um documento que diz outra
+coisa. Eram três até à emenda 1.168: a primeira — o `tenants.estado` não
+projectava `restrito`, contra o critério 3 — fechou-a o KAM-325, e a linha
+«Projecção do `restrito` no tenant», acima, diz como.
 
-1. **O `tenants.estado` não projecta `restrito`, contra o critério 3.** A
-   revisão `0007` (KAM-009) retirou o `UPDATE (estado)` a `kamba_app` de
-   propósito, com a razão escrita lá — «`UPDATE platform.tenants SET estado =
-   'ativo'` com o próprio contexto **passa** […] o sujeito da condição não pode
-   ser quem a retira» — e o `db/tests/test_privilegios.py` prende-o. Nenhum dos
-   papéis que o *worker* de canal tem pode escrever ali; só o `kamba_batch`.
-   Devolver o privilégio reabria exactamente a escalada que a revisão
-   adversarial do KAM-009 fechou. **A caixa fica vazia** e a decisão devolve-se
-   a quem escreveu o critério.
-2. **A matriz recusa também a `utility` sob `restrito`, e o critério 2 só nomeia
+1. **A matriz recusa também a `utility` sob `restrito`, e o critério 2 só nomeia
    a `marketing`.** A linha `restrito` do §3.7 tem
    `enviar_template_utilidade: false`, e usa-se a matriz porque é o que o
    critério 9 pede por extenso — «o CHR usa a matriz de KAM-009». Ela é **mais
    restritiva** do que a frase, que é o lado seguro; mudá-la era mexer numa
    decisão do KAM-009 que tem espelho em Python e paridade imposta pelo X-11.
-3. **Os nomes dos escalões são os do gerador do KAM-024 e não os do bloco.** O
+2. **Os nomes dos escalões são os do gerador do KAM-024 e não os do bloco.** O
    critério 5 dá o exemplo `TIER_250 → TIER_2000` e o
    `tools/meta-sim/src/campos.ts` gera `TIER_2K`. Usa-se o do gerador, que é a
    única fonte deste repositório que corre, e **não se inventa um sinónimo**: um
@@ -5633,3 +5627,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.165 | Dezembro 2026 | **Emenda (*proposta*), KAM-263: as acções da sessão de acesso de excepção.** Sobre a 1.164 do KAM-252. Escrita como 1.163 e renumerada na integração, depois do KAM-257 e do KAM-252. Pela decisão do fundador de 2026-11-27 (bloco do KAM-262: opção 3, com perfil por chave, e uma linha por acção no `audit_log`). No §3.2, a linha «Acções auditadas» ganha a vigésima terceira, `breakglass.action`. No §3.87, uma linha nova para ela, e a porta e a política passam a aceitar as três acções de break-glass; nenhum papel nem privilégio novo. O reinício que o portão faz no fecho de uma sessão de revisão (decisão do fundador de 2026-12-05) é uma linha da mesma acção, sem valor novo no domínio. Revisão `0099`. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
 | 1.166 | Dezembro 2026 | **Emenda (*proposta*), KAM-308: as ligações reservadas do portão do acesso de excepção.** Sobre a 1.165 do KAM-263. Pela decisão do fundador de 2026-12-05 (decisão 4 do bloco do KAM-263). No §3.87, a linha do papel `kamba_breakglass` ganha a pertença ao papel predefinido pg_use_reserved_connections, com herança e sem SET ROLE, que o bootstrap concede e repõe; a base de staging e a de prod reservam duas ligações. Nenhum nome novo do domínio, e nenhuma revisão: só o superutilizador concede um papel predefinido, e as revisões correm como `kamba_migrator`. | Equipa KAMBÁ (redigido por agente) |
 | 1.167 | Dezembro 2026 | **Emenda (*proposta*), KAM-318: a acção do dono que confirma um pagamento manual.** Sobre a 1.166 do KAM-308. Pela decisão do fundador de 2026-12-07 (decisão 3 do bloco do KAM-318): a declaração «paguei» do cliente abre uma `owner_actions` do tipo `confirmar_pagamento`, com o `ref` igual ao `charge_id` da cobrança manual, e a mensagem seguinte do dono que seja só um valor responde-lhe pela `platform.manual_confirmar` da `0032`. A linha «Tipo de acção sensível» passa a quatro valores, e a revisão `0100` abre o `CHECK` da `0070`. §3.79: a *tool* nova `declarar_pagamento` do Vendedor (decisão 4, «declara logo»: nas dispensas do passo 4). §3.31: os avisos passam a dezoito, com o `PAGAMENTO_DECLARADO` e o `PAGAMENTO_QUAL_PEDIDO` do `order_status`. §3.78: as intenções do dono ganham `confirmar_pagamento`, pela aresta 39. Os grafos sobem no *patch* (Vendedor 1.3.2, Dono 1.0.2): nenhum nó nem campo do estado entra. |
+| 1.168 | Dezembro 2026 | **Emenda (*proposta*), KAM-325: o lote projecta o `restrito` dos canais no tenant.** Sobre a 1.167 do KAM-318. Pela decisão do fundador de 2026-12-09. §3.18: a linha nova «Projecção do `restrito` no tenant» — a função do lote, os dois motivos (`canais_restritos`, `canais_sem_restricao`) e o actor (`kamba_batch:projeccao_restrito`) que ela escreve no `tenant_state_log` do §3.70 — e a **primeira das três divergências assumidas sai**: o `tenants.estado` passa a projectar `restrito`, contra o que a 1.27 registou, sem devolver o `UPDATE (estado)` ao `kamba_app`. Ficam duas, renumeradas. Sem DDL: o `kamba_batch` já tinha o privilégio e a porta (emendas 1.18 e 1.99). | Equipa KAMBÁ |

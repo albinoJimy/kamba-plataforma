@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.167"
+versao_dicionario: "1.168"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -3966,6 +3966,40 @@ entradas:
     nomes_nota:
       - "evento"
       - "outbound_rate_limited_total"
+    variantes_literais: []
+  - seccao: "3.18"
+    conceito: "Projecção do restrito no tenant"
+    canonico: "projectarRestricao (../packages/core-ts/src/qualidade/projeccao.ts); no tenant_state_log (§3.70), o motivo canais_restritos em ativo → restrito e canais_sem_restricao em restrito → ativo, com o actor kamba_batch:projeccao_restrito"
+    literais:
+      - "projectarRestricao"
+      - "tenant_state_log"
+      - "canais_restritos"
+      - "ativo → restrito"
+      - "canais_sem_restricao"
+      - "restrito → ativo"
+      - "kamba_batch:projeccao_restrito"
+    nomes:
+      - "restrito"
+      - "projectarRestricao"
+      - "tenant_state_log"
+      - "canais_restritos"
+      - "ativo"
+      - "canais_sem_restricao"
+      - "kamba_batch"
+      - "projeccao_restrito"
+    nomes_nota:
+      - "ativo"
+      - "restrito"
+      - "kamba_batch"
+      - "transition_tenant"
+      - "UPDATE"
+      - "estado"
+      - "kamba_app"
+      - "onboarding"
+      - "suspenso"
+      - "encerrado"
+      - "pendente"
+      - "desligado"
     variantes_literais: []
   - seccao: "3.19"
     conceito: "Texto do aviso, versionado"
