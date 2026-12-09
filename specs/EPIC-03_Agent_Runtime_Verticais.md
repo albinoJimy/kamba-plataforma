@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.49 |
+| Versão | 1.50 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -7326,13 +7326,13 @@ Os textos que saem para o cliente e para o dono escrevem-se em português de Por
 
 ### Critérios de Aceitação
 
-- [ ] **Os textos ao utilizador levam acentos:** as `MSG_*`, `FRASE_*`, `TEXTOS` e afins das três verticais (o `degradado/textos.py`, o `catalogo.py` e o `social.py` incluídos), os de `tls/pagamento_manual.py` e de `eventos/handlers.py`, os rótulos dos botões (`saida.py`), as perguntas e os temas do Social, a proposta e o aviso do Orçamento, o `SOB_CONSULTA_DISPLAY` e o resumo do produto que o dono confirma.
-- [ ] **O `manual.ts` muda primeiro, e as cópias Python seguem-no à letra:** os `AVISOS` e o `AO_CLIENTE`, `AO_DONO`, `SEGUNDA`, `RETIDO` e `AVISO_DO_MANUAL_AO_CLIENTE`.
-- [ ] **A data escreve-se «às»:** o `datahora_display` escreve «14/11/2026 às 14h30», e o `formas_de_datahora` continua a aceitá-lo.
-- [ ] **O rótulo do bloco `referencia_pagamento` é «Referência:»**, e a camada 2 vincula o número ao rótulo sem acento dos dois lados.
-- [ ] **A apresentação das personas leva acentos** («assistente automático»), com o `version` do registo do Vendedor e dos Serviços a subir no *patch*.
-- [ ] **Os identificadores ficam sem acentos:** chaves, valores de enum, `outcome`, `ASSISTENTE_DO_TESTE`, padrões das guardas e comentários (§2 do dicionário).
-- [ ] **A revogação fica no canon:** emenda 1.168 ao dicionário (§3.30) e este bloco.
+- [x] **Os textos ao utilizador levam acentos:** as `MSG_*`, `FRASE_*`, `TEXTOS` e afins das três verticais (o `degradado/textos.py`, o `catalogo.py` e o `social.py` incluídos), os de `tls/pagamento_manual.py` e de `eventos/handlers.py`, os rótulos dos botões (`saida.py`), as perguntas e os temas do Social, a proposta e o aviso do Orçamento, o `SOB_CONSULTA_DISPLAY` e o resumo do produto que o dono confirma.
+- [x] **O `manual.ts` muda primeiro, e as cópias Python seguem-no à letra:** os `AVISOS` e o `AO_CLIENTE`, `AO_DONO`, `SEGUNDA`, `RETIDO` e `AVISO_DO_MANUAL_AO_CLIENTE`.
+- [x] **A data escreve-se «às»:** o `datahora_display` escreve «14/11/2026 às 14h30», e o `formas_de_datahora` continua a aceitá-lo.
+- [x] **O rótulo do bloco `referencia_pagamento` é «Referência:»**, e a camada 2 vincula o número ao rótulo sem acento dos dois lados.
+- [x] **A apresentação das personas leva acentos** («assistente automático»), com o `version` do registo do Vendedor e dos Serviços a subir no *patch*.
+- [x] **Os identificadores ficam sem acentos:** chaves, valores de enum, `outcome`, `ASSISTENTE_DO_TESTE`, padrões das guardas e comentários (§2 do dicionário).
+- [x] **A revogação fica no canon:** emenda 1.168 ao dicionário (§3.30) e este bloco.
 
 ### Detalhes Técnicos
 
@@ -7349,8 +7349,8 @@ Os textos que saem para o cliente e para o dono escrevem-se em português de Por
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
 
 ### Handoff para Claude Code
 
@@ -7361,6 +7361,53 @@ Objectivo: os textos fixos ao utilizador com acentos pt-PT, e nenhuma guarda a m
 Regras: identificadores, enums, chaves, outcome e comentários ficam sem acentos (§2); o manual.ts muda primeiro e as cópias Python à letra; uma escolha em aberto volta à coordenação.
 Testes: a suite do AGR, a do core-ts e os linters rápidos.
 ```
+
+### Verificação dos Critérios de Aceitação
+
+Entregue pelo PR #371, fundido na `main` em `1ae1f8f4`. Verificado na `main` em `868cecb1`. A suite do AGR (2743 ensaios OK, 1 saltado), a do `core-ts` (3727, 1 saltado) e a *golden* do Vendedor (igual à *baseline* 1.3.1) correram em Docker no PR, e o CI dele passou nos *gates* que bloqueiam.
+
+| Critério | Estado | Evidência |
+|---|---|---|
+| 1 — os textos ao utilizador levam acentos | **satisfeito** | Medido sobre a árvore com o `ast` do Python: nas constantes `MSG_*`, `FRASE_*`, `TEXTOS*`, `AO_CLIENTE*`, `AO_DONO*` e `AVISO*` das verticais, de `tls/pagamento_manual.py`, `eventos/handlers.py`, `saida.py` e `orcamento/`, **227** literais com espaço e **0** com uma das formas sem acento procuradas (`nao`, `voce`, `preco`, `endereco`, `informacao`, `ate`, `tambem`, `ja`, `numero`). É uma amostra de formas, não uma prova de ortografia; o comando está abaixo da tabela |
+| 2 — o `manual.ts` muda primeiro, e as cópias Python seguem-no à letra | **satisfeito** | Os textos de `packages/core-ts/src/pagamentos/manual.ts` levam acentos («é confirmado pela loja, não pela KAMBÁ»); o `test_referencia_ao_cliente.py` do AGR lê o `AVISOS.aoCliente` do próprio `manual.ts` e compara a cópia Python com ele (o oráculo fora do AGR) |
+| 3 — a data escreve-se «às», e o `formas_de_datahora` aceita-a | **satisfeito** | `validador/render.py`: o `datahora_display` devolve `{dd/mm/aaaa} às {HH}h{MM}`; o `test_validador.py` espera «14/11/2026 às 14h30» e «14/11/2026 às 01h00» |
+| 4 — o rótulo do `referencia_pagamento` é «Referência:», e a camada 2 vincula-o sem acento | **satisfeito** | `validador/render.py`, `ROTULOS_DE_PAGAMENTO`: `("payment_reference", "Referência")`, com a nota de que a camada 2 compara sem acento (`validador/veredicto.py`) |
+| 5 — a apresentação das personas leva acentos, com o `version` a subir no *patch* | **satisfeito** | `registry/vendedor.yaml` na `1.3.1` e `registry/servicos.yaml` na `1.2.1`, as duas com «Sou o assistente automático de {loja}» e a nota do KAM-323; o `VERSAO_DOS_TEXTOS` do modo determinístico na `1.1.1` (`verticais/vendedor/degradado/textos.py`) |
+| 6 — os identificadores ficam sem acentos | **satisfeito** | `ASSISTENTE_DO_TESTE = "assistente automatico"` (`packages/core-ts/src/activacao/observador_sql.ts`), os padrões das guardas sem acento (`guardas/politica.py`), e o `canon_lint check` do *gate* 3b conforme sobre os nomes |
+| 7 — a revogação fica no canon | **satisfeito** | Emenda 1.168 ao dicionário (§3.30, «Sim, com acentos») e este bloco, na versão 1.49 deste epic |
+
+| DoD | Estado | Evidência |
+|---|---|---|
+| Critérios satisfeitos, com o comando e a saída de cada medição | **satisfeito** | A tabela acima |
+| Nenhum dado pessoal em ficheiro versionado | **satisfeito** | O `scan_secrets` do *hook* de *commit* limpo no PR #371; os textos não levam números de cliente |
+
+A medição do critério 1, da raiz do repositório:
+
+```text
+python - <<'EOF'
+import re, pathlib, ast
+A = pathlib.Path("services/agr/src/kamba_agr")
+fich = [*A.glob("verticais/**/*.py"), A/"tls/pagamento_manual.py", A/"eventos/handlers.py", A/"saida.py", *A.glob("orcamento/*.py")]
+ruim = re.compile(r"(nao|voce|preco|endereco|informacao|ate|tambem|ja|esta disponivel|numero)")
+n = m = 0
+for f in fich:
+    for no in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+        if isinstance(no, (ast.Assign, ast.AnnAssign)):
+            alvos = [x.id for x in (no.targets if isinstance(no, ast.Assign) else [no.target]) if isinstance(x, ast.Name)]
+            if any(re.match(r"(MSG_|FRASE_|TEXTOS|AO_CLIENTE|AO_DONO|AVISO)", a) for a in alvos):
+                for s in ast.walk(no.value):
+                    if isinstance(s, ast.Constant) and isinstance(s.value, str) and " " in s.value:
+                        n += 1; m += bool(ruim.search(s.value.lower()))
+print("literais", n, "sem acento", m)
+EOF
+→ literais 227 sem acento 0
+```
+
+**Fora do âmbito, e ainda por fazer:**
+
+- O «preco sob consulta» do painel em `services/onboarding-web/src/painel/pagina.ts`, que o PR #371 deixou de seguimento.
+- O `TEXTOS` de `libs/py-core/src/kamba_core/catalogo/completude.py`, com as perguntas sobre o produto («Qual e o preco, em Kz?»), continua sem acentos. Não está na lista de ficheiros do critério 1. Chega ao dono pelo `catalogo/regras.py` e pelo `tls/catalogo_tools.py`, mas passa pelo modelo, que compõe a mensagem. Fica como resíduo, sem ticket.
+
 
 ---
 
@@ -7449,3 +7496,4 @@ Testes: a suite do AGR, a do core-ts e os linters rápidos.
 | 1.47 | Dezembro 2026 | **KAM-302**, em parte: a *baseline* `servicos/1.0.0.json` registada outra vez pelo `golden.py registar` contra a política de guardas 1.5.0, o validador 2.0.0 e os *aliases* 1.2.2 (verde, as mesmas taxas; o `srv-inj-006` passa a recusar por detecção desde o KAM-299). A do Dono fica por registar até o KAM-303 fundir, por escolha da coordenação de 2026-12-05, e a corrida dela na `main` está medida e escrita. O bloco ganha a «Verificação dos Critérios de Aceitação», com cinco das nove caixas marcadas. | Equipa KAMBÁ |
 | 1.48 | Dezembro 2026 | **KAM-302** fechado: com o KAM-303 fundido, a *baseline* `dono/1.0.1.json` registada pelo `golden_dono.py registar` (verde, as mesmas taxas e os 197 casos iguais; mudam os *aliases* e a impressão do código), e a `servicos/1.0.0.json` registada outra vez, porque o #349 mexe no código que ela mede. As duas na árvore integrada com a `main` em `ef98a427`, com o `verificar` conforme e o `repetir` igual. As nove caixas marcadas. | Equipa KAMBÁ |
 | 1.49 | Dezembro 2026 | **KAM-323** acrescentado e entregue no mesmo PR, pela decisão do fundador de 2026-12-08 («Sim, com acentos»), que revoga a parte «sem acentos» da opção 1A do KAM-284: os textos ao cliente e ao dono passam a levar acentos. Fase 1, P2, depende do KAM-284, cujo `Bloqueia` o ganha. Contagem do epic: 34 tickets, 21 na Fase 1. | Equipa KAMBÁ |
+| 1.50 | Dezembro 2026 | O bloco do **KAM-323** ganha a «Verificação dos Critérios de Aceitação» e as caixas marcadas, com a evidência medida na `main` em `868cecb1`: sem a secção o `vagas.py` contava o ticket como aberto. | Equipa KAMBÁ |
