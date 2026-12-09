@@ -198,13 +198,10 @@ export type ComTenant = <T>(
  * `Emitir` do `consentimento/contrato.ts`. `null` deixa a máquina a funcionar
  * sem emitir, que é o que as baterias do *gate* 4 usam.
  *
- * **O tipo já está no catálogo** (`contratos/eventos/conversation.mode_changed/`,
- * v1 e v2) e não é este ticket que o acrescenta — o critério 6 dizia «tipo
- * acrescentado ao catálogo, KAM-007» e ele já lá está. O que **não** cabe nele
- * é o domínio dos quatro modos: a carga publicada é
- * `{thread_id, channel_mode}` com `channel_mode ∈ {ai, humano, desligado}`, e
- * `dono` não tem representação nenhuma. Ver `MODO_PARA_CHANNEL_MODE` e a secção
- * de verificação do ticket.
+ * **Emite a `v3`** (KAM-326): a carga é `{thread_id, modo}` com os quatro modos
+ * da conversa. Até à v2 era `channel_mode ∈ {ai, humano, desligado}`, e o `dono`
+ * saía como `humano` — um consumidor do barramento não distinguia o dono na
+ * app de um agente no Chatwoot.
  *
  * **Recebe o cliente**, ao contrário do `ComTenant` acima, e tem de o receber:
  * a emissão corre **dentro** da transacção que escreveu o modo, para que as
@@ -219,47 +216,12 @@ export type EmitirModoMudado = (
   modo: Modo,
 ) => Promise<string>;
 
-/**
- * Os quatro modos nossos para os **três** valores de `channel_mode` do contrato
- * publicado.
- *
- * `contratos/eventos/conversation.mode_changed/v2.schema.json` fixa
- * `channel_mode ∈ {ai, humano, desligado}` com `additionalProperties: false`, e
- * os nossos modos são quatro. A correspondência que resta:
- *
- * | modo      | `channel_mode` | porquê |
- * |---|---|---|
- * | `bot`     | `ai`         | é o assistente a responder |
- * | `humano`  | `humano`     | directo |
- * | `pausada` | `desligado`  | o assistente está desligado nesta conversa |
- * | `dono`    | `humano`     | **perde-se informação**, e fica dito |
- *
- * **O `dono` e o `humano` saem indistinguíveis no barramento**, e isso é uma
- * perda real: um consumidor que queira saber se quem tem a palavra é o dono na
- * app ou um agente no Chatwoot não o consegue saber deste evento. Escolheu-se
- * `humano` e não `desligado` porque a propriedade que um consumidor precisa de
- * respeitar é «o assistente não fala nesta conversa porque há uma pessoa a
- * falar», e `desligado` diria que não há ninguém.
- *
- * A alternativa era uma `v3` do contrato com `channel_mode` de quatro valores —
- * e **não se fez**: o catálogo é do KAM-007, uma quebra de contrato é um
- * ficheiro `v3` com compatibilidade a provar no *gate* 7, e inventá-la aqui era
- * decidir por outro ticket. A decisão devolve-se a quem escreveu o critério;
- * está na secção de verificação do KAM-018 e em `docs/dividas-documentais.md`.
- */
-export const MODO_PARA_CHANNEL_MODE: Readonly<Record<Modo, string>> = {
-  bot: "ai",
-  dono: "humano",
-  humano: "humano",
-  pausada: "desligado",
-};
-
 /** O tipo e a versão do contrato publicado que este módulo emite. */
 export const TIPO_MODE_CHANGED = "conversation.mode_changed";
-export const VERSAO_MODE_CHANGED = 2;
+export const VERSAO_MODE_CHANGED = 3;
 
 /**
- * O tipo de agregado do evento. É `conversa`, como o `v2.schema.json` exige
+ * O tipo de agregado do evento. É `conversa`, como o `v3.schema.json` exige
  * (`agregado.tipo` tem `const: "conversa"`).
  */
 export const AGREGADO_MODE_CHANGED = "conversa";

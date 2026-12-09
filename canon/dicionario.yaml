@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.167"
+versao_dicionario: "1.168"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -1502,7 +1502,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Campos de payload dos eventos"
-    canonico: "order_id, review_id, numero_publico, sku, qty, linhas, currency, nota, motivo, entrega_modo, entrega_confirmada_por, paga_via, expira_at, autenticacao, authn_ok, provider_event_id, plano, evento_pagamento_id, subscription_id, periodo_inicio, periodo_fim, kyc_nivel, tecto_inicial_minor, intervencao_humana, quote_id, quantidade, validade_ate, reply_id, canal, content_item_id"
+    canonico: "order_id, review_id, numero_publico, sku, qty, linhas, currency, nota, motivo, entrega_modo, entrega_confirmada_por, paga_via, expira_at, autenticacao, authn_ok, provider_event_id, plano, evento_pagamento_id, subscription_id, periodo_inicio, periodo_fim, kyc_nivel, tecto_inicial_minor, intervencao_humana, quote_id, quantidade, validade_ate, reply_id, canal, content_item_id, modo"
     literais:
       - "order_id"
       - "review_id"
@@ -1534,6 +1534,7 @@ entradas:
       - "reply_id"
       - "canal"
       - "content_item_id"
+      - "modo"
     nomes:
       - "order_id"
       - "review_id"
@@ -1565,7 +1566,12 @@ entradas:
       - "reply_id"
       - "canal"
       - "content_item_id"
+      - "modo"
     nomes_nota:
+      - "modo"
+      - "conversations.mode"
+      - "conversation.mode_changed"
+      - "channel_mode"
       - "content_item_id"
       - "versao"
       - "reply_id"
@@ -1580,7 +1586,6 @@ entradas:
       - "v2"
       - "onboarding_id"
       - "channel_id"
-      - "channel_mode"
       - "owner_active_seconds"
       - "subscription_id"
       - "periodo_inicio"
@@ -2711,6 +2716,11 @@ entradas:
       - "pausada"
     nomes_nota:
       - "bot"
+      - "modo"
+      - "conversation.mode_changed"
+      - "enum"
+      - "contract_diff"
+      - "dominios"
     variantes_literais: []
   - seccao: "3.13"
     conceito: "Prazo da janela de serviço de uma conversa"

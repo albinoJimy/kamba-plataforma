@@ -19,12 +19,15 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 def _raiz_com_copia() -> Path:
-    """Uma cópia mínima do repositório: o dicionário e dois contratos."""
+    """Uma cópia mínima do repositório: o dicionário e três contratos.
+
+    O terceiro é o `conversation.mode_changed` (KAM-326): é o único que tem o
+    `payload.modo`, e sem ele o par `conversations.mode` não batia em nada."""
     pasta = Path(tempfile.mkdtemp())
     (pasta / "canon").mkdir()
     shutil.copy(ROOT / "canon" / "dicionario.yaml", pasta / "canon" / "dicionario.yaml")
     destino = pasta / "contratos" / "eventos"
-    for tipo in ("order.created", "consent.recorded"):
+    for tipo in ("order.created", "consent.recorded", "conversation.mode_changed"):
         (destino / tipo).mkdir(parents=True)
         for ficheiro in (ROOT / "contratos" / "eventos" / tipo).iterdir():
             shutil.copy(ficheiro, destino / tipo / ficheiro.name)
@@ -129,6 +132,42 @@ class TestOCanonDeclaraOQueNinguemConsegueEmitir(unittest.TestCase):
         )
         self.assertNotIn("partilha_estafeta", em_falta, "a fixture perdeu o sentido")
         self.assertEqual(dominios.verificar(raiz), [])
+
+
+class TestOsModosDaConversa(unittest.TestCase):
+    """O par `conversations.mode` ↔ `payload.modo` (KAM-326).
+
+    A v2 publicava três valores para os quatro modos, e o `dono` saía como
+    `humano` sem nenhum gate o dizer. Estes dois casos provam que o par
+    morde nos dois sentidos sobre o contrato real copiado.
+    """
+
+    def _v3(self, raiz: Path) -> Path:
+        return _schema(raiz, "conversation.mode_changed", 3)
+
+    def test_um_modo_que_falta_na_v3_falha(self) -> None:
+        raiz = _raiz_com_copia()
+        self.addCleanup(shutil.rmtree, raiz, ignore_errors=True)
+
+        def tirar(documento: dict) -> None:
+            modo = documento["properties"]["payload"]["properties"]["modo"]
+            modo["enum"] = [v for v in modo["enum"] if v != "dono"]
+
+        _mexer(self._v3(raiz), tirar)
+        texto = "\n".join(str(a) for a in dominios.verificar(raiz))
+        self.assertIn("conversations.mode", texto)
+        self.assertIn("'dono'", texto)
+
+    def test_um_modo_que_o_canon_nao_tem_falha(self) -> None:
+        raiz = _raiz_com_copia()
+        self.addCleanup(shutil.rmtree, raiz, ignore_errors=True)
+        _mexer(
+            self._v3(raiz),
+            lambda d: d["properties"]["payload"]["properties"]["modo"]["enum"].append("ai"),
+        )
+        texto = "\n".join(str(a) for a in dominios.verificar(raiz))
+        self.assertIn("'ai'", texto)
+        self.assertIn("promete o que o canon nao declara", texto)
 
 
 class TestUmContratoSemEnumNenhum(unittest.TestCase):
@@ -265,6 +304,12 @@ class TestOQueAVersaoNovaAcrescentaEhEmitidoPorAlgumExemplo(unittest.TestCase):
         for vigiado in dominios.DOMINIOS_VIGIADOS:
             # O que a última versão tem e a primeira não — por tipo, e unido.
             novos: set[str] = set()
+            # Os tipos cujo campo **nasceu** depois da v1 (KAM-326: o `modo` da
+            # v3 de `conversation.mode_changed`). Aí todos os valores são
+            # «novos», e um exemplo só escreve um: o que se exige é que o
+            # exemplo escreva o campo, e o domínio inteiro fica com o par
+            # vigiado (enum contra canon) e com a bateria do produtor.
+            campo_novo: set[str] = set()
             for contrato in contratos:
                 if contrato.versao != ultima_de[contrato.tipo]:
                     continue
@@ -273,13 +318,25 @@ class TestOQueAVersaoNovaAcrescentaEhEmitidoPorAlgumExemplo(unittest.TestCase):
                     continue
                 antes = next(
                     (
-                        dominios._enum_em(c.documento, vigiado.caminho) or []
+                        dominios._enum_em(c.documento, vigiado.caminho)
                         for c in contratos
                         if c.tipo == contrato.tipo and c.versao == 1
                     ),
-                    [],
+                    None,
                 )
+                if antes is None:
+                    campo_novo.add(contrato.tipo)
+                    continue
                 novos |= set(agora) - set(antes)
+            if campo_novo:
+                emitidos = self._emitidos(
+                    [c for c in contratos if c.tipo in campo_novo], ultima_de, vigiado
+                )
+                with self.subTest(dominio=vigiado.dominio, campo_novo=sorted(campo_novo)):
+                    self.assertTrue(
+                        emitidos & set(canonicos[vigiado.dominio]),
+                        "o campo nasceu numa versao nova e nenhum exemplo o escreve",
+                    )
             if not novos:
                 continue
             self.assertLessEqual(novos, set(canonicos[vigiado.dominio]))

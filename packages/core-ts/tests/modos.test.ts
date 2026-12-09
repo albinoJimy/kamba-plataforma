@@ -13,6 +13,7 @@
  */
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, it } from "node:test";
 
 import {
@@ -23,6 +24,7 @@ import {
   METRICA_TRANSICOES,
   MetricasDosModos,
   GATILHOS,
+  MODOS,
   SEM_HUMANO_MS,
   SQL_CONTACTO_DA_CONVERSA,
   SQL_CONVERSAS_DO_CONTACTO,
@@ -41,6 +43,7 @@ import {
 } from "../src/modos/index.ts";
 import { Logger } from "../src/logger/index.ts";
 import type { Pedido } from "../src/outbound/index.ts";
+import type { EntradaDoCatalogo } from "@kamba/contracts";
 import { BaseFalsa } from "./modos.base_falsa.ts";
 
 const TENANT = "3f1c2a9e-0d4b-4e55-9a7c-1b2c3d4e5f60";
@@ -649,16 +652,32 @@ describe("a guarda pre-envio (criterio 2)", () => {
 });
 
 describe("o evento `conversation.mode_changed` (criterio 6)", () => {
-  it("os quatro modos cabem em tres valores, e `dono` e `humano` colapsam", () => {
-    // **A perda é real e está declarada.** Um consumidor do barramento não
-    // distingue o dono na app de um agente no Chatwoot.
-    assert.deepEqual(payloadDoModo("t:c", "bot"), { thread_id: "t:c", channel_mode: "ai" });
-    assert.deepEqual(payloadDoModo("t:c", "dono"), { thread_id: "t:c", channel_mode: "humano" });
-    assert.deepEqual(payloadDoModo("t:c", "humano"), { thread_id: "t:c", channel_mode: "humano" });
-    assert.deepEqual(payloadDoModo("t:c", "pausada"), {
-      thread_id: "t:c",
-      channel_mode: "desligado",
-    });
+  it("cada um dos quatro modos sai como ele proprio, e `dono` e `humano` distinguem-se", () => {
+    // KAM-326: até à v2 o `dono` e o `humano` saíam os dois como `humano`.
+    for (const modo of MODOS) {
+      assert.deepEqual(payloadDoModo("t:c", modo), { thread_id: "t:c", modo });
+    }
+    assert.notDeepEqual(payloadDoModo("t:c", "dono"), payloadDoModo("t:c", "humano"));
+  });
+
+  it("os modos do codigo sao exactamente o `enum` da v3 publicada", () => {
+    // O `validarPayload` só vê nomes de campo, não valores: sem isto, um modo
+    // novo no código que o contrato não tenha saía para o barramento sem
+    // queixa. O par canon ↔ contrato é do `contract_diff dominios`; este é o
+    // par código ↔ contrato.
+    const schema = JSON.parse(
+      readFileSync(
+        new URL(
+          "../../../contratos/eventos/conversation.mode_changed/v3.schema.json",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    ) as { properties: { payload: { properties: { modo: { enum: string[] } } } } };
+    assert.deepEqual(
+      [...schema.properties.payload.properties.modo.enum].sort(),
+      [...MODOS].sort(),
+    );
   });
 
   it("o payload passa a validacao do contrato publicado", async () => {
@@ -669,12 +688,12 @@ describe("o evento `conversation.mode_changed` (criterio 6)", () => {
     assert.equal(r.eventoId, "evt-1");
     const emitir = bd.vistas.find((v) => v.sql === SQL_EMITIR_MODE_CHANGED);
     assert.equal(emitir?.parametros[0], "conversation.mode_changed");
-    assert.equal(emitir?.parametros[1], 2);
+    assert.equal(emitir?.parametros[1], 3);
     assert.equal(emitir?.parametros[3], "conversa");
     assert.equal(emitir?.parametros[4], CONVERSA);
     assert.equal(
       emitir?.parametros[5],
-      JSON.stringify({ thread_id: `${TENANT}:${CONTACTO}`, channel_mode: "desligado" }),
+      JSON.stringify({ thread_id: `${TENANT}:${CONTACTO}`, modo: "pausada" }),
     );
   });
 
@@ -687,16 +706,13 @@ describe("o evento `conversation.mode_changed` (criterio 6)", () => {
     // isso mede-se comparando as duas listas, nos dois sentidos, como o
     // `chr/invocacao.ts` ja faz para o `agent_invocation`.
     const { CATALOGO } = await import("@kamba/contracts");
-    const entrada = (CATALOGO as Record<string, {
-      versoes: readonly number[];
-      obrigatorios: readonly string[];
-      permitidos: readonly string[];
-    }>)["conversation.mode_changed"];
-    assert.ok(entrada !== undefined, "o tipo saiu do catalogo");
-    assert.ok(entrada.versoes.includes(2), "a v2 saiu do catalogo");
+    const { VERSAO_MODE_CHANGED } = await import("../src/modos/index.ts");
+    const forma = (CATALOGO as Record<string, EntradaDoCatalogo>)["conversation.mode_changed"]
+      ?.formas[VERSAO_MODE_CHANGED];
+    assert.ok(forma !== undefined, "a versao emitida saiu do catalogo");
     const montado = Object.keys(payloadDoModo("t:c", "bot")).sort();
-    assert.deepEqual(montado, [...entrada.obrigatorios].sort(), "falta um campo obrigatorio");
-    assert.deepEqual(montado, [...entrada.permitidos].sort(), "monta-se um campo a mais");
+    assert.deepEqual(montado, [...forma.obrigatorios].sort(), "falta um campo obrigatorio");
+    assert.deepEqual(montado, [...forma.permitidos].sort(), "monta-se um campo a mais");
   });
 
   it("a emissao corre na mesma transaccao da escrita", async () => {

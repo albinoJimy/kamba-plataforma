@@ -111,7 +111,7 @@ As classes, e a tabela usa-as na última coluna:
 | # | Critério | O que falta à letra | Credor | Classe |
 |---|---|---|---|---|
 | 1 | A tabela de transições, e qualquer outra rejeitada | As **32** células são afirmadas uma a uma, contra uma tabela escrita à mão e não derivada da implementação, e o complemento prova a rejeição. Falta a **detecção** do `bot→dono` por *echo*: nas baterias o gatilho é disparado pelo ensaio | KAM-017 (**fundido**) | credor chegou |
-| 6 | Cada mudança emite `conversation.mode_changed` e actualiza o HND em ≤ 5 s | A emissão cumpre-se, na mesma transacção da escrita do modo, e uma corrida perdida não emite. Faltam três: o tipo **já estava** no catálogo (dívida 80); a carga tem `channel_mode` de três valores e os modos são **quatro**, pelo que `dono` e `humano` saem indistinguíveis e uma `v3` é quebra de contrato; e o «≤ 5 s em HND» precisa de ligar o `setBotMuted` | KAM-007 (a `v3`) e KAM-019 (o provedor), **ambos fundidos** | credor chegou |
+| 6 | Cada mudança emite `conversation.mode_changed` e actualiza o HND em ≤ 5 s | A emissão cumpre-se, na mesma transacção da escrita do modo, e uma corrida perdida não emite. Faltam três: o tipo **já estava** no catálogo (dívida 80); a carga tem `channel_mode` de três valores e os modos são **quatro**, pelo que `dono` e `humano` saem indistinguíveis e uma `v3` é quebra de contrato; e o «≤ 5 s em HND» precisa de ligar o `setBotMuted` | KAM-007 (a `v3`) e KAM-019 (o provedor), **ambos fundidos**; a `v3` chegou com o **KAM-326** | credor chegou |
 | 8 | Métrica `echo_latency_ms` com p50/p95 de ≥ 30 *echoes* reais em *staging* | Tudo. Declará-la a zero era pior: um painel a mostrar zero diz «a latência é nula» quando ninguém a mede | `ext:KAM-100` | terceiro |
 | DoD | Custo e observabilidade: três métricas | Duas das três existem com bateria própria, mais uma quarta que o DoD não nomeia. Falta a `echo_latency_ms`, pela razão do critério 8 | `ext:KAM-100` | terceiro |
 
@@ -207,3 +207,4 @@ O que esta tabela mostra, e que as 32 linhas soltas não mostravam:
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
 | 1.0 | Outubro 2026 | Emissão inicial: as 32 caixas vazias dos tickets fundidos do EPIC-02, com a razão de cada uma e o seu credor, e o resumo por credor. O achado do §2 — cinco caixas esperam um ticket que já fundiu — saiu de confrontar o credor que cada tabela de verificação nomeia com o que está hoje em `publico/main`. | Equipa KAMBÁ |
+| 1.1 | Dezembro 2026 | KAM-326: a linha do critério 6 do KAM-018 regista que a `v3` de `conversation.mode_changed` chegou. As outras duas faltas da linha ficam. | Equipa KAMBÁ |
