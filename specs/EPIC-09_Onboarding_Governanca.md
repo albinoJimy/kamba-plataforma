@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Onboarding e Governação |
-| Versão | 1.52 |
+| Versão | 1.53 |
 | Data | Dezembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/10_Onboarding_Governanca.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` (ADR-019) |
@@ -1037,7 +1037,7 @@ Testes: idempotência 2x e crash a meio, compensação com falha no passo 4, rec
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-091, KAM-006, KAM-087, KAM-088, KAM-089, KAM-090, KAM-007, KAM-196, KAM-198 |
-| Bloqueia | KAM-094, KAM-098, KAM-117, KAM-118, KAM-127, KAM-200, KAM-201, KAM-211 |
+| Bloqueia | KAM-094, KAM-098, KAM-117, KAM-118, KAM-127, KAM-200, KAM-201, KAM-211, KAM-325 |
 | Responsável sugerido | Arquitecto de Plataforma |
 | Documentos de referência | `../docs/tecnica/10_Onboarding_Governanca.md` (§5.1, §15.1, §16, §20.1 PA-GOV-1/6), `../docs/tecnica/00_Arquitectura_Solucao.md` (§6.2), `../docs/tecnica/06_Dados_Eventos_Analytics.md` (§4–§5), ADR-009, ADR-019 |
 
@@ -5781,3 +5781,4 @@ Testes: unitários, integração contra o SeaweedFS real e adversarial (outro te
 | 1.50 | Novembro 2026 | **KAM-254**: a decisão do fundador de 2026-11-24 registada no bloco (D1-A: um convite por entregar vence às 48 h sem gastar tentativa e manda o caso para o fim da fila; recusadas o mesmo lugar e o convite sem prazo) e a da coordenação do lote 22 do mesmo dia (C1-A: a marca «por entregar» é do processo, com o desfecho `por_entregar` na métrica, e o limite escrito à letra), e as duas secções de verificação: os três critérios satisfeitos. Os três pendentes do bloco do KAM-239 revistos com a evidência. Escrita como 1.49 e renumerada na integração, depois do KAM-253. | Equipa KAMBÁ |
 | 1.51 | Dezembro 2026 | **KAM-304 acrescentado**, no PR do **KAM-252** (EPIC-11), que o abre e não o implementa, por decisão do fundador de 2026-12-05 (respondida no chat da coordenação, e trazida por ela): a purga e a exportação do off-boarding tratam uma chave de objecto fora da forma canónica, em vez de falharem a fase. Fase 1, P1, depende do KAM-252, cujo `Bloqueia` o ganha; o detalhe está na L-45 do registo interno. Bloco novo e linha na «Tabela Resumo». | Equipa KAMBÁ |
 | 1.52 | Dezembro 2026 | **KAM-304**: entra a secção de verificação do bloco das chaves fora da forma canónica no off-boarding — **três** critérios e **uma** linha de DoD, todos satisfeitos. A purga apaga-as pela `apagar_fora_da_forma` da guarda e conta-as na unidade `sto.objectos_fora_da_forma` do `purge_log`; a exportação regista-as em `indisponiveis`. Sem migração e sem emenda do dicionário. O `MotorS3` passa a codificar a chave na URL. | Equipa KAMBÁ |
+| 1.53 | Dezembro 2026 | **Aresta recíproca, sem alteração de conteúdo:** o `Bloqueia` do KAM-092 ganha o **KAM-325** (EPIC-02), que projecta o `restrito` dos canais no tenant pelo `transition_tenant` da `0058`. | Equipa KAMBÁ |

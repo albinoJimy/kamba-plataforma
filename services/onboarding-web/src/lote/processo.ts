@@ -198,6 +198,7 @@ import {
 } from "@kamba/core-ts/trust";
 import { ListaDeEspera, ListaSql, MetricasDaLista, type AvisoDaLista } from "@kamba/core-ts/capacidade";
 import { gatesDoGuiaNaBase } from "@kamba/core-ts/guia";
+import { projectarRestricao, type ConjuntoDoLote } from "@kamba/core-ts/qualidade";
 import { filaDoGuia } from "@kamba/core-ts/revisao";
 import { Hono } from "hono";
 import pg from "pg";
@@ -1087,6 +1088,21 @@ export function registarVolta(log: Pick<Logger, "info" | "error">, r: ResultadoD
 export function registarVoltaDoOffboarding(log: Pick<Logger, "info" | "error">, r: ResultadoDoCicloDoOffboarding): void {
   if (r.falhas.length === 0) log.info({ outcome: "offboarding_volta_concluida" });
   else log.error({ outcome: "offboarding_volta_com_falhas", error_code: r.falhas.join(",") });
+}
+
+/**
+ * Uma volta da projecção do `restrito` dos canais no tenant (KAM-325), e a sua
+ * linha de registo: em números, nunca pelo tenant. Uma volta que nem chegou a
+ * listar diz-se pelo nome, e a seguinte corre.
+ */
+export async function voltaDaProjeccao(lote: ConjuntoDoLote, log: Pick<Logger, "info" | "error">): Promise<void> {
+  try {
+    const r = await projectarRestricao(lote);
+    if (r.falhas.length === 0) log.info({ outcome: "projeccao_restrito_concluida" });
+    else log.error({ outcome: "projeccao_restrito_com_falhas", error_code: "transicao_falhou" });
+  } catch {
+    log.error({ outcome: "projeccao_restrito_falhou", error_code: "projeccao_restrito_falhou" });
+  }
 }
 
 /** A linha de registo de uma volta da activação (KAM-202): o que falhou, pelo passo. */
