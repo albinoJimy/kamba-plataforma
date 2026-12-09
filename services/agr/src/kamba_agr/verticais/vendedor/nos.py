@@ -1688,8 +1688,10 @@ def retrieve(deps: Dependencias):
         ):
             # KAM-220: «e com dez por cento de desconto?» nao nomeia produto. O
             # do ultimo orcamento volta como oferta, e o `tools_read` completa-o
-            # pelo `get_price_stock` — o nome e o modo vem do catalogo, e nao
-            # daqui.
+            # pelo `get_price_stock` — o modo vem do catalogo, e nao daqui. **O
+            # nome nao vem:** a `OfferView` do COM nao o traz (`tls/com.py`), e
+            # esta linha sai so com o `sku` ate ela o trazer (KAM-330, credor
+            # KAM-178).
             return {
                 "ofertas": (
                     {"sku": str(anterior["sku"]), "nome": "", "preco_tipo": "sob_consulta"},
@@ -1735,6 +1737,11 @@ def _ha_candidatos(deps: Dependencias, resultado: Any) -> bool:
     )
 
 
+def _sem_vazios(linha: Mapping[str, Any]) -> dict[str, Any]:
+    """Os campos da linha que dizem alguma coisa: um nome vazio nao apaga o da pesquisa."""
+    return {chave: valor for chave, valor in linha.items() if valor not in (None, "")}
+
+
 def tools_read(deps: Dependencias):
     """Linha 20: preco e stock das ofertas do turno, como *facts*."""
 
@@ -1748,8 +1755,12 @@ def tools_read(deps: Dependencias):
         if not resultado.ok:
             return {"avisos": _avisos_com(estado, _aviso_do_erro(resultado))}
         por_sku = {linha["sku"]: linha for linha in resultado.data.get("linhas") or ()}
+        # KAM-330: a linha **completa** a oferta e nao a substitui. A `OfferView`
+        # do COM nao traz nome (`tls/com.py`), e substituir deixava a oferta com
+        # o nome vazio: a resposta saia «stg-carregador - » em staging.
         ofertas = tuple(
-            _oferta_crua(por_sku.get(o["sku"], o)) for o in estado.get("ofertas") or ()
+            _oferta_crua({**o, **_sem_vazios(por_sku.get(o["sku"], {}))})
+            for o in estado.get("ofertas") or ()
         )
         return {"facts": tuple(resultado.facts), "ofertas": ofertas}
 
