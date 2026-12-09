@@ -55,7 +55,7 @@
 
 import { serve } from "@hono/node-server";
 import pg from "pg";
-import { port } from "@kamba/core-ts";
+import { port, vigiarConjunto } from "@kamba/core-ts";
 import {
   ConversaDoDono,
   conversaPeloPool,
@@ -615,10 +615,7 @@ function poolDe(url: string, nome: string, ligacoes: number): pg.Pool {
   // sem ouvinte, é uma excepção por tratar e o processo sai — e com ele os pedidos
   // em curso. O ouvinte de cada cliente põe-se quando ele nasce (achado 7 da
   // revisão adversarial do KAM-217); a instrução em curso falha na mesma.
-  pool.on("error", (erro) => log.excepcao(erro, `${nome}_bd_falhou`));
-  pool.on("connect", (cliente) => {
-    cliente.on("error", (erro) => log.excepcao(erro, `${nome}_bd_falhou`));
-  });
+  vigiarConjunto(pool, `${nome}_bd_falhou`, log);
   return pool;
 }
 
