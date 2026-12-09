@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Técnica — Core de Comércio (COM): Medusa v2 sujeito a spike, modelo de dados `platform`, encomendas, reservas, Catálogo AI, reviews |
-| Versão | 1.15 |
+| Versão | 1.16 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `00_Arquitectura_Solucao.md` (âncora), `../exploracao/11-arquitetura-detalhada-engenharia.md` §2–§5, `../exploracao/14-tese-minima-e-plano-de-validacao.md` §3A |
@@ -585,7 +585,7 @@ stateDiagram-v2
     criada --> aguarda_pagamento: referencia emitida e stock reservado
     criada --> cancelada: cliente desiste ou dono recusa item
     aguarda_pagamento --> paga: payment.confirmed
-    aguarda_pagamento --> pendente_confirmacao: ManualProvider, dono declara recebido
+    aguarda_pagamento --> pendente_confirmacao: ManualProvider, cliente declara que pagou
     pendente_confirmacao --> paga: payment.manual_confirmed (dupla verificacao)
     pendente_confirmacao --> aguarda_pagamento: dono rejeita
     aguarda_pagamento --> expirada: TTL da reserva
@@ -618,7 +618,7 @@ stateDiagram-v2
 | criada | aguarda_pagamento | `payment.reference_issued` (PAY) | `confirmacao_dono IN ('nao_aplicavel','confirmada')`; as linhas que levam stock reservadas | fixa `expira_at` = validade da cobrança + folga (§6.4). A regra dos 2 min saiu (KAM-289, 2A): a referência nasce por evento e pode nascer tarde; a encomenda que fica sem cobrança cancela-se por prazo (linha seguinte) | — |
 | criada | cancelada | cliente desiste / dono recusa / **sem cobrança ao fim de 24 h 15 min** (KAM-289, 2A: o varrimento do COM) | por prazo: `confirmacao_dono='nao_aplicavel'` e **nenhuma cobrança** da encomenda, lida depois da tranca consultiva da encomenda que o PAY também toma ao inserir a cobrança (e o PAY só insere sobre uma `criada`) | libertar reservas (se existirem) | `order.cancelled` (por prazo, `motivo` `sem_referencia`) |
 | aguarda_pagamento | paga | `payment.confirmed` | PAY garante `authn_ok`, valor, referência (04 §5); `paga_via` definido pelo evento | reservas `consumida`; `paga_at` | `order.paid` |
-| aguarda_pagamento | pendente_confirmacao | dono declara «recebi» (Manual) | `total_minor <= limite_manual` do tenant | cobrança passa a `pendente_confirmacao` (PAY) | `order.manual_confirmation_requested` |
+| aguarda_pagamento | pendente_confirmacao | o **cliente** declara que pagou (Manual: a tool `declarar_pagamento` chama a `manual_declarar`, `04` §4.1); a declaração não é prova | `total_minor <= limite_manual` do tenant | cobrança passa a `pendente_confirmacao` (PAY) e o dono recebe a `owner_actions` `confirmar_pagamento`; é ele quem confirma, pelo valor | `order.manual_confirmation_requested` (sem contrato publicado; nenhum componente o emite) |
 | pendente_confirmacao | paga | `payment.manual_confirmed` | dupla verificação cumprida (04 §4) | idem `paga`, `paga_via='manual_auditado'` | `order.paid` |
 | pendente_confirmacao | aguarda_pagamento | dono rejeita / TTL da confirmação | — | cobrança volta a `emitida` | `order.manual_confirmation_rejected` |
 | aguarda_pagamento | expirada | `payment.expired` (PAY, KAM-289) | o PAY fez a **reconciliação final** da conta (volta limpa e por pagar) e escreveu `cobranca_expirada` 15 min depois do fim da validade; sem resposta do facilitador adia, e nunca expira por isso (§6.5) | reservas `libertada` (motivo `expirada`) e stock de volta, na mesma transacção que a transição | `order.expired` |
@@ -959,7 +959,7 @@ Ordem na *pipeline*: (1) `alembic upgrade` (expand), (2) migrações Medusa, (3)
 
 ## 12. Mapa de eventos do comércio
 
-Envelope único versionado do documento 11 §3 (`id`, `tipo`, `versao`, `tenant_id`, `trace_id`, `ocorrido_em`, `payload`); entrega *at-least-once*; consumidores idempotentes por `evento.id` (`events_consumed`); DLQ após 5 tentativas (ADR-009). O `tenant_id` do envelope é validado contra a sessão do produtor (ISO-43..46). Pormenor do bus em `06`.
+Envelope único versionado do documento 11 §3 (`id`, `tipo`, `versao`, `tenant_id`, `trace_id`, `ocorrido_em`, `payload`); entrega *at-least-once*; consumidores idempotentes por `evento.id` (`events_consumed`); DLQ após **6** tentativas, a primeira mais 5 retentativas (ADR-009; dicionário §3.5, `06` §6.4). O `tenant_id` do envelope é validado contra a sessão do produtor (ISO-43..46). Pormenor do bus em `06`.
 
 | Evento | Produtor | Consumidores | Payload essencial (sem PII) | Fase |
 |---|---|---|---|---|
@@ -1168,3 +1168,4 @@ Convenção: nomes `dominio.acao` em minúsculas; versões `v1`; campos novos s�
 | 1.13 | Dezembro 2026 | KAM-289: §6.2, §6.4, §6.5 e §12, autorizados pelo fundador a 2026-12-03 (decisões 1A, 2A, 3A e 4A). A expiração passa a ser do PAY, que reconcilia e escreve `cobranca_expirada`, e do COM, que ao ler o `payment.expired` liberta a reserva e expira a encomenda na mesma transacção; o §6.5 troca o diagrama do varrimento das reservas por este. A regra dos 2 min sai: a reserva da criação espera 24 h 15 min pela referência, e a encomenda que fica sem cobrança cancela-se nesse prazo, com o `motivo` `sem_referencia` e a tranca que o PAY também toma. §12: o `payment.expired` ganha o COM como consumidor, e o produtor do `order.expired` é o COM. | Equipa KAMBÁ (redigido por agente) |
 | 1.14 | Dezembro 2026 | KAM-297: §12 — o PAY cancela a referência ainda pagável (`emitida`, antes do `valid_until`) pelo `cancelCharge` (`DELETE /references/{id}`) ao `order.cancelled`, que até aqui o listava sem acção, e ao `order.expired`, que já lha dava. Uma falha do facilitador levanta e o evento repete-se; a encomenda já está cancelada ou expirada, e nada a bloqueia. Proposta do KAM-289, aceite pela coordenação. | Equipa KAMBÁ (redigido por agente) |
 | 1.15 | Dezembro 2026 | KAM-257: o local do *object storage* para fotos deixa de estar em aberto: a D6 fechou por SeaweedFS no k3s dos servidores do fundador (decisão dele de 2026-12-05, `00_Arquitectura_Solucao.md` §13.3). | Equipa KAMBÁ |
+| 1.16 | Dezembro 2026 | KAM-324: duas divergências com as fontes que mandam, achadas ao mapear os conceitos de negócio. §6.1 e §6.2 — quem leva a encomenda de `aguarda_pagamento` a `pendente_confirmacao` é a **declaração do cliente** (`04` §4.1 e o código: `declarar_pagamento` → `manual_declarar`), e não o dono a declarar «recebi»; o dono confirma depois, pelo valor. §12 — a DLQ é ao fim de **6** tentativas (1 + 5), como fixam o dicionário §3.5 e o `06` §6.4, e não de 5. | Equipa KAMBÁ (redigido por agente) |
