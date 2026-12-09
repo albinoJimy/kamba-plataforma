@@ -303,9 +303,9 @@ TEXTOS: Final[Mapping[tuple[str, str], str]] = {
     ("vendedor", "order.expired"): (
         "O seu pedido expirou e foi libertado. Se ainda quiser, podemos fazer outro."
     ),
-    ("servicos", "booking.created"): "A sua marcacao esta confirmada.",
+    ("servicos", "booking.created"): "A sua marcação está confirmada.",
     ("servicos", "booking.reminder_due"): (
-        "Lembramos a sua marcacao. Se precisar de mudar, diga-nos."
+        "Lembramos a sua marcação. Se precisar de mudar, diga-nos."
     ),
 }
 
@@ -680,13 +680,13 @@ ESTADO_A_PAGAR: Final = "aguarda_pagamento"
 #: alarme falso ao fim da escada. Achado da revisao adversarial.
 ESTADOS_ANTES_DE_PAGAR: Final = ("criada", "expirada")
 
-#: As linhas fixas da mensagem. Sem numeros e sem acentos, como os do `TEXTOS`:
-#: os numeros vem dos *facts*. Texto aprovado pelo fundador a 2026-12-02 (opcao 1A,
-#: sem acentos): muda-se so com outra decisao dele.
+#: As linhas fixas da mensagem. Sem numeros, como os do `TEXTOS`: os numeros vem
+#: dos *facts*. Texto aprovado pelo fundador a 2026-12-02 (opcao 1A, sem acentos);
+#: a 2026-12-08 o fundador revogou os acentos da 1A (KAM-323), e os textos levam-nos.
 TEXTO_DE_ABERTURA: Final = (
-    "Para pagar o seu pedido, use Pagamentos por Referencia no Multicaixa Express ou num ATM."
+    "Para pagar o seu pedido, use Pagamentos por Referência no Multicaixa Express ou num ATM."
 )
-TEXTO_DO_PRAZO: Final = "Pode pagar ate:"
+TEXTO_DO_PRAZO: Final = "Pode pagar até:"
 #: A linha do valor da cobranca manual (KAM-318): o valor exacto a transferir.
 TEXTO_DO_VALOR_MANUAL: Final = "Valor a transferir:"
 
@@ -694,8 +694,8 @@ TEXTO_DO_VALOR_MANUAL: Final = "Valor a transferir:"
 #: `AVISOS.aoCliente` de `packages/core-ts/src/pagamentos/manual.ts`: muda-se la
 #: primeiro, e aqui a seguir.
 AVISO_DO_MANUAL_AO_CLIENTE: Final = (
-    "O pagamento do pedido {numero_publico} e confirmado pela loja, nao pela "
-    "KAMBA. Um comprovativo enviado por mensagem nao confirma pagamento."
+    "O pagamento do pedido {numero_publico} é confirmado pela loja, não pela "
+    "KAMBÁ. Um comprovativo enviado por mensagem não confirma pagamento."
 )
 
 

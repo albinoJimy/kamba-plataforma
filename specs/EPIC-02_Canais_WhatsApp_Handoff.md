@@ -3890,7 +3890,7 @@ bloquear. **Seis corrigidos neste ramo:**
 | Dependências | KAM-021, KAM-092 |
 | Bloqueia | — |
 | Responsável sugerido | Engenheiro de Canais |
-| Documentos de referência | `02_Dicionario_de_Dados_Canonico.md` (§3.18, emenda 1.168; §3.2; §3.70), `EPIC-09_Onboarding_Governanca.md` (bloco KAM-092), `../db/migrations/versions/0007_ten_uso_e_limites.py`, `../db/migrations/versions/0058_eventos_do_tenant.py`, `../packages/core-ts/src/qualidade/` |
+| Documentos de referência | `02_Dicionario_de_Dados_Canonico.md` (§3.18, emenda 1.169; §3.2; §3.70), `EPIC-09_Onboarding_Governanca.md` (bloco KAM-092), `../db/migrations/versions/0007_ten_uso_e_limites.py`, `../db/migrations/versions/0058_eventos_do_tenant.py`, `../packages/core-ts/src/qualidade/` |
 
 ### Contexto
 
@@ -3966,7 +3966,7 @@ Entregue no ramo `feature/KAM-325-lote-projecta-restrito`, **sem esquema novo**:
 | 2 — `restrito → ativo`, e a volta repetida não regista | **satisfeito** | O mesmo ensaio: a segunda volta deixa uma linha só no registo; o canal reposto devolve o tenant a `ativo` com a linha `restrito → ativo`, motivo `canais_sem_restricao`. E `KAM-325: o último canal restrito desligado levanta a restrição; um pendente não conta como vivo` |
 | 3 — `onboarding`, `suspenso` e `encerrado` não transitam | **satisfeito** | `KAM-325: suspenso, onboarding e um tenant sem canais não transitam` (contra a base), e a consulta só lista `ativo` e `restrito` e repete a decisão com o tenant trancado. O `encerrado` não tem ensaio próprio: sai pelo mesmo `t.estado IN ('ativo', 'restrito')` que exclui os outros dois |
 | 4 — o `kamba_app` sem o `UPDATE (estado)` | **satisfeito** | `KAM-325: o kamba_app continua sem escrever o estado do próprio tenant (0007)`: com o contexto do próprio tenant, `42501`, e o estado fica `ativo`. O `db/tests/test_privilegios.py` não muda |
-| 5 — o §3.18 sem a divergência 1 | **satisfeito** | Emenda **1.168**: a linha «Projecção do `restrito` no tenant» e duas divergências assumidas em vez de três |
+| 5 — o §3.18 sem a divergência 1 | **satisfeito** | Emenda **1.169**: a linha «Projecção do `restrito` no tenant» e duas divergências assumidas em vez de três |
 
 A ordem das consultas (o contexto, a tranca do caso, a decisão trancada, a porta), a porta que devolve `false`
 e a falha de um tenant — na porta ou ao obter a ligação — que não pára o seguinte: `projectarRestricao (KAM-325)` (`packages/core-ts/tests/qualidade.projeccao.test.ts`,

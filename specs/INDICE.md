@@ -3,7 +3,7 @@
 **Produto:** KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para o mercado angolano
 **Natureza:** Produto/plataforma standalone (sem cliente institucional)
 **Documentos-fonte:** conjunto técnico [`../docs/tecnica/`](../docs/tecnica/INDICE.md) e [`../docs/exploracao/14-tese-minima-e-plano-de-validacao.md`](../docs/exploracao/14-tese-minima-e-plano-de-validacao.md)
-**Versão do conjunto:** 1.144
+**Versão do conjunto:** 1.146
 **Data de emissão:** Outubro de 2026
 **Classificação:** Documento de Referência — Interno
 **Estado:** backlog **proposto** (nenhum ticket ratificado; ver `00_KAMBA_Carta.md` §6)
@@ -51,7 +51,7 @@ O backlog é a interface entre o conjunto técnico (`../docs/tecnica/`) e a exec
 |------|-------|-------------|------|
 | EPIC-01 Fundações e Dados | KAM-001 – KAM-012, KAM-111, KAM-128 – KAM-148, KAM-150 – KAM-174, KAM-177, KAM-180 – KAM-183, KAM-185, KAM-194, KAM-213, KAM-229, KAM-258, KAM-305 – KAM-307, KAM-311 – KAM-317, KAM-320 | 80 | 0–1 |
 | EPIC-02 Canais WhatsApp e Handoff | KAM-013 – KAM-024, KAM-115, KAM-235, KAM-325 | 15 | 0–1 |
-| EPIC-03 Agent Runtime e Verticais | KAM-025 – KAM-040, KAM-114, KAM-184, KAM-186, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 – KAM-292, KAM-295, KAM-299, KAM-301, KAM-302 | 33 | 0–1 |
+| EPIC-03 Agent Runtime e Verticais | KAM-025 – KAM-040, KAM-114, KAM-184, KAM-186, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 – KAM-292, KAM-295, KAM-299, KAM-301, KAM-302, KAM-323 | 34 | 0–1 |
 | EPIC-04 Core de Comércio | KAM-041 – KAM-051, KAM-176, KAM-178, KAM-179, KAM-202, KAM-204, KAM-279, KAM-282 | 18 | 0–1 |
 | EPIC-05 Pagamentos e Billing | KAM-052 – KAM-060, KAM-175, KAM-197, KAM-277, KAM-278, KAM-288, KAM-289, KAM-297, KAM-298, KAM-318 | 18 | 0–1 |
 | EPIC-06 Índice e Pesquisa | KAM-061 – KAM-064, KAM-193, KAM-199, KAM-212 | 7 | 1 |
@@ -221,6 +221,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-299 | A guarda de entrada recusa por detecção uma instrução que finge vir do sistema | fix | S | P1 | 1 | KAM-033, KAM-287 |
 | KAM-301 | A loja é avisada ao registar um artigo cujo nome a guarda de saída não deixaria sair | feature | S | P2 | 1 | KAM-295 |
 | KAM-302 | As *baselines* do golden dos Serviços e do Dono registadas outra vez contra a política de guardas em vigor | chore | S | P2 | 1 | KAM-040, KAM-125, KAM-299 |
+| KAM-323 | Os textos ao cliente e ao dono com acentos | fix | M | P2 | 1 | KAM-284 |
 
 ### EPIC-04 — Core de Comércio
 
@@ -639,4 +640,5 @@ Um defeito encontrado fora do escopo não é corrigido no meio de outro ticket: 
 | 1.141 | Dezembro 2026 | Escrita como 1.140 e renumerada na integração, depois do KAM-318. **KAM-320** acrescentado ao **EPIC-01** e entregue no mesmo PR, pela decisão do fundador de 2026-12-07 sobre a proposta do KAM-316: as cinco suites de `.claude/skills/software-factory/scripts/tests/` (107 ensaios) passam a correr no *gate* 4, pelo alvo `suites-da-fabrica`, em segundo plano ao lado do `coverage-python`. | Equipa KAMBÁ |
 | 1.142 | Dezembro 2026 | **KAM-321** acrescentado ao **EPIC-08** e entregue no mesmo PR, menos a medição no nó, que espera pela fusão. Os serviços de `staging` que abrem a base levam o contentor `espera-pela-base` dos `CronJob`, depois de um reinício do `worker-canal-entrada` no `aplicar` da `5b069737`. Depende do KAM-309, cujo `Bloqueia` o ganha. **Superfícies:** a linha do §4, o §3.1 (o EPIC-08 com **43** e o TOTAL a `KAM-001 – KAM-321` com **321**), o §1, o `../README.md` e a prosa do EPIC-07. Total: 321 tickets em 11 epics. | Equipa KAMBÁ |
 | 1.143 | Dezembro 2026 | **KAM-322** acrescentado ao **EPIC-08**, sem implementação: as ligações ao Postgres de longa duração sem ouvinte de `error` derrubam o `worker-canal` quando a base é substituída (medido em `staging` a 2026-12-07, 5 Pods), e o mesmo vale em `prod`. Sem dependências. **Superfícies:** a linha do §4, o §3.1 (o EPIC-08 com **44** e o TOTAL a `KAM-001 – KAM-322` com **322**), o §1, o `../README.md` e a prosa do EPIC-07. Total: 322 tickets em 11 epics. | Equipa KAMBÁ |
-| 1.144 | Dezembro 2026 | **KAM-325** acrescentado ao **EPIC-02** e entregue no mesmo PR, pela decisão do fundador de 2026-12-09: o processo de lote projecta o `restrito` dos canais no `tenants.estado`, como `kamba_batch` e pelo `transition_tenant`, e fecha a caixa do critério 3 do KAM-021 e a divergência 1 do §3.18 do dicionário (emenda 1.168). Depende do KAM-021 e do KAM-092, cujo `Bloqueia` o ganha. **Escrito sobre o KAM-323 e o KAM-324, por fundir**: as contagens contam-nos, e quem integrar depois deles confere-as. **Superfícies:** a linha do §4, o §3.1 (o EPIC-02 com **15** e o TOTAL a `KAM-001 – KAM-325` com **325**), o §1, o `../README.md` e a prosa do EPIC-07. Total: 325 tickets em 11 epics. | Equipa KAMBÁ |
+| 1.144 | Dezembro 2026 | **KAM-323** acrescentado ao **EPIC-03** e entregue no mesmo PR: os textos ao cliente e ao dono com acentos, pela decisão do fundador de 2026-12-08, que revoga a parte «sem acentos» da opção 1A do KAM-284. Depende do KAM-284. **Superfícies:** a linha do §4, o §3.1 (o EPIC-03 com **34** e o TOTAL a `KAM-001 – KAM-323` com **323**), o §1, o `../README.md` e a prosa do EPIC-07. Total: 323 tickets em 11 epics. | Equipa KAMBÁ |
+| 1.146 | Dezembro 2026 | **KAM-325** acrescentado ao **EPIC-02** e entregue no mesmo PR, pela decisão do fundador de 2026-12-09: o processo de lote projecta o `restrito` dos canais no `tenants.estado`, como `kamba_batch` e pelo `transition_tenant`, e fecha a caixa do critério 3 do KAM-021 e a divergência 1 do §3.18 do dicionário (emenda 1.169). Depende do KAM-021 e do KAM-092, cujo `Bloqueia` o ganha. Escrita como 1.144 e renumerada na integração, depois do KAM-323 (1.144) e do KAM-324 (1.145). **Superfícies:** a linha do §4, o §3.1 (o EPIC-02 com **15** e o TOTAL a `KAM-001 – KAM-325` com **325**), o §1, o `../README.md` e a prosa do EPIC-07. Total: 325 tickets em 11 epics. | Equipa KAMBÁ |

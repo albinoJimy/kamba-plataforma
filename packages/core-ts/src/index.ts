@@ -58,3 +58,7 @@ export function port(fallback: number, env: ProcessEnv = process.env): number {
   }
   return parsed;
 }
+
+/** Os ouvintes de `error` das ligações ao Postgres de longa duração (KAM-322). */
+export { sairQuandoCair, vigiarConjunto, SAIDA_DA_LIGACAO_QUE_CAIU } from "./ligacoes_pg.ts";
+export type { ConjuntoDeLigacoes, EmissorDeErro, RegistoDeErro } from "./ligacoes_pg.ts";

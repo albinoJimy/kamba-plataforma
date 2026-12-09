@@ -52,7 +52,7 @@
 
 import { serve } from "@hono/node-server";
 import { Pool } from "pg";
-import { port } from "@kamba/core-ts";
+import { port, vigiarConjunto } from "@kamba/core-ts";
 import { instalar } from "@kamba/core-ts/logger";
 import {
   EnvSecretProvider,
@@ -232,6 +232,8 @@ try {
  * todos os eventos do COM com `envelope_invalido` (KAM-266).
  */
 const pool = new Pool({ connectionString: process.env[VARIAVEL_DA_BASE], application_name: "com" });
+// Uma ligacao que cai, parada ou emprestada, nao derruba o processo (KAM-322).
+vigiarConjunto(pool, "ligacao_da_base_caiu", log);
 
 /** Uma transacção com contexto de tenant, numa ligação tomada ao `Pool`. */
 const transaccaoDeTenant: ComTenant = async (tenantId, trabalho) => {
@@ -278,12 +280,9 @@ async function montarContactos(): Promise<LeitorDeContactos | null> {
     application_name: "com:identidade",
   });
   // Uma ligação que cai não pode derrubar o processo: inactiva, o `pg` emite
-  // `error` no *pool*; emprestada, no cliente (a razão do `poolDe` do
-  // `onboarding-web`, achado 7 da revisão adversarial do KAM-217).
-  poolDaIdentidade.on("error", (erro) => log.excepcao(erro, "identidade_bd_falhou"));
-  poolDaIdentidade.on("connect", (cliente) => {
-    cliente.on("error", (erro) => log.excepcao(erro, "identidade_bd_falhou"));
-  });
+  // `error` no *pool*; emprestada, no cliente (achado 7 da revisão adversarial
+  // do KAM-217; o ouvinte é o do KAM-322).
+  vigiarConjunto(poolDaIdentidade, "identidade_bd_falhou", log);
   return leitorPelaIdentidade({ pool: poolDaIdentidade as unknown as PoolDaIdentidade, identidade });
 }
 

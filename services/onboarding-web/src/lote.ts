@@ -36,6 +36,7 @@
  */
 
 import { serve } from "@hono/node-server";
+import { vigiarConjunto } from "@kamba/core-ts";
 import { INTERVALO_DA_CONFIANCA_POR_OMISSAO_MS } from "@kamba/core-ts/confianca";
 import { instalar } from "@kamba/core-ts/logger";
 import { EnvSecretProvider, Secrets } from "@kamba/core-ts/secrets";
@@ -68,16 +69,12 @@ async function principal(): Promise<void> {
   const config = lerConfiguracao(process.env);
   const lote = new pg.Pool(opcoesDoConjunto(config.urlDoLote, "lote"));
   const app = new pg.Pool(opcoesDoConjunto(config.urlDaApp, "app"));
-  // Uma ligação **ociosa** que a base corta (um reinício, o
-  // `idle_in_transaction_session_timeout`) chega como um `error` do conjunto, e
-  // sem ouvinte é uma excepção não tratada que mata o processo. O `pg` já tira
-  // a ligação do conjunto; aqui só se diz, pelo código do erro e não pela
-  // mensagem.
-  for (const conjunto of [lote, app]) {
-    conjunto.on("error", (erro: Error & { code?: string }) =>
-      log.warn({ outcome: "ligacao_perdida", error_code: erro.code ?? erro.name }),
-    );
-  }
+  // Uma ligação que a base corta (um reinício, o
+  // `idle_in_transaction_session_timeout`) chega como um `error` do conjunto,
+  // se estava ociosa, ou do cliente, se estava emprestada; sem ouvinte é uma
+  // excepção não tratada que mata o processo (KAM-322).
+  vigiarConjunto(lote, "ligacao_perdida", log);
+  vigiarConjunto(app, "ligacao_perdida", log);
   // KAM-233: os telefones da exportação, pelo cofre de contactos. **Sem a
   // cadeia, ou com uma falha a montá-los, o processo arranca na mesma**: o fecho
   // dos `pendentes` pára na porta sem adaptador, com alerta, e o resto do lote
@@ -85,9 +82,7 @@ async function principal(): Promise<void> {
   const urlDaIdentidade = process.env[VARIAVEL_DA_IDENTIDADE_DO_LOTE]?.trim() || null;
   const identidades =
     urlDaIdentidade === null ? null : new pg.Pool({ ...opcoesDoConjunto(urlDaIdentidade, "lote"), application_name: "onboarding-lote:identidade" });
-  identidades?.on("error", (erro: Error & { code?: string }) =>
-    log.warn({ outcome: "ligacao_perdida", error_code: erro.code ?? erro.name }),
-  );
+  if (identidades !== null) vigiarConjunto(identidades, "ligacao_perdida", log);
   let telefones: PortaDosTelefones | null = null;
   if (identidades !== null) {
     try {

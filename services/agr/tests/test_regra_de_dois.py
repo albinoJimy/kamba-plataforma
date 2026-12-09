@@ -183,7 +183,7 @@ class TestCriterioAAsDuasNoMesmoRuntime(unittest.TestCase):
         # `list_services`. Duas tools diferentes, uma camada.
         self.assertIn("Casa Kianda", do_vendedor)
         self.assertIn("Luanda", do_vendedor)
-        self.assertIn("preco sob consulta", de_servicos)
+        self.assertIn("preço sob consulta", de_servicos)
 
     def test_a_ToolLayer_e_a_MESMA_e_serviu_as_duas(self) -> None:
         """**O canario do criterio (a).** Medido por identidade, nao por tipo.

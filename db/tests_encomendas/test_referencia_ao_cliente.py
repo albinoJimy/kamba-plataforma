@@ -179,13 +179,13 @@ def _kwanzas(minor: int) -> str:
 
 def texto_esperado(entidade: str, referencia: str, valor_minor: int, valida_ate: datetime.datetime) -> str:
     """O bloco 1A, escrito a partir dos valores da base."""
-    prazo = valida_ate.astimezone(LUANDA).strftime("%d/%m/%Y as %Hh%M")
+    prazo = valida_ate.astimezone(LUANDA).strftime("%d/%m/%Y às %Hh%M")
     return (
-        "Para pagar o seu pedido, use Pagamentos por Referencia no Multicaixa Express ou num ATM.\n"
+        "Para pagar o seu pedido, use Pagamentos por Referência no Multicaixa Express ou num ATM.\n"
         f"Entidade: {entidade}\n"
-        f"Referencia: {_referencia_mostrada(referencia)}\n"
+        f"Referência: {_referencia_mostrada(referencia)}\n"
         f"Total: {_kwanzas(valor_minor)}\n"
-        "Pode pagar ate:\n"
+        "Pode pagar até:\n"
         f"{prazo}"
     )
 

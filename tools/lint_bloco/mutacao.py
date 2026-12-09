@@ -297,6 +297,8 @@ MUTACOES: tuple[tuple[str, str, str, str], ...] = (
     # `main` em `5b069737`, com o #365).
     # **E 130 -> 131 com o KAM-320** (262 medidos, na arvore integrada com a
     # `main` em `449763e9`, com o #366).
+    # **E 131 -> 132 com o KAM-322** (264 medidos, na arvore do ramo sobre a
+    # `main` em `0c6c54b7`, com o KAM-321).
     #
     # **Desde o KAM-258 ha um ensaio que o compara**, e o «NAO APLICOU» deixa
     # de depender de alguem correr esta varredura: o `tests/test_mutacao.py`,

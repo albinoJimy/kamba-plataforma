@@ -49,12 +49,12 @@ COBRANCA = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
 LIDO_EM = "2026-12-02T10:00:00.000Z"
 
 TEXTO_ESPERADO = (
-    "Para pagar o seu pedido, use Pagamentos por Referencia no Multicaixa Express ou num ATM.\n"
+    "Para pagar o seu pedido, use Pagamentos por Referência no Multicaixa Express ou num ATM.\n"
     "Entidade: 09999\n"
-    "Referencia: 999 000 123\n"
+    "Referência: 999 000 123\n"
     "Total: 24 500 Kz\n"
-    "Pode pagar ate:\n"
-    "03/12/2026 as 14h30"
+    "Pode pagar até:\n"
+    "03/12/2026 às 14h30"
 )
 
 
@@ -154,13 +154,13 @@ class TestTextoDaReferencia(unittest.TestCase):
     def test_o_texto_cita_os_quatro_numeros_da_cobranca(self) -> None:
         texto, parametros = handlers.texto_da_referencia(cobranca(), LIDO_EM)
         self.assertEqual(texto, TEXTO_ESPERADO)
-        self.assertEqual(parametros, ("09999", "999 000 123", "24 500 Kz", "03/12/2026 as 14h30"))
+        self.assertEqual(parametros, ("09999", "999 000 123", "24 500 Kz", "03/12/2026 às 14h30"))
 
     def test_cada_numero_vem_da_cobranca_e_muda_com_ela(self) -> None:
         """Mudar um valor na cobranca muda-o no texto: nada vem de uma constante."""
         outra = cobranca(entidade="09998", referencia="999000124", valor_minor=1_000_050, valida_ate="2026-12-04T08:05:00Z")
         texto, _ = handlers.texto_da_referencia(outra, LIDO_EM)
-        for parte in ("Entidade: 09998", "Referencia: 999 000 124", "Total: 10 000,50 Kz", "04/12/2026 as 09h05"):
+        for parte in ("Entidade: 09998", "Referência: 999 000 124", "Total: 10 000,50 Kz", "04/12/2026 às 09h05"):
             self.assertIn(parte, texto)
         for velha in ("09999", "999 000 123", "24 500", "03/12/2026"):
             self.assertNotIn(velha, texto)
@@ -171,13 +171,13 @@ class TestTextoDaReferencia(unittest.TestCase):
         self.assertTrue(validar(TEXTO_ESPERADO, facts).ok)
         trocas = {
             "a entidade": ("Entidade: 09999", "Entidade: 09998"),
-            "a referencia": ("Referencia: 999 000 123", "Referencia: 999 000 124"),
+            "a referencia": ("Referência: 999 000 123", "Referência: 999 000 124"),
             "o valor": ("Total: 24 500 Kz", "Total: 24 600 Kz"),
-            "o prazo": ("03/12/2026 as 14h30", "04/12/2026 as 14h30"),
+            "o prazo": ("03/12/2026 às 14h30", "04/12/2026 às 14h30"),
             # Os dois numeros certos, nas linhas trocadas: o vinculo e pelo rotulo.
             "as duas linhas": (
-                "Entidade: 09999\nReferencia: 999 000 123",
-                "Entidade: 999 000 123\nReferencia: 09999",
+                "Entidade: 09999\nReferência: 999 000 123",
+                "Entidade: 999 000 123\nReferência: 09999",
             ),
         }
         for nome, (certo, errado) in trocas.items():
@@ -721,12 +721,12 @@ class TestCobrancaManual(unittest.TestCase):
         self.assertEqual(
             notificacao.texto,
             # Achado 6: o valor exacto e o prazo, da cobranca.
-            f"{INSTRUCOES}\n\nValor a transferir: 24 500 Kz\nPode pagar ate: 03/12/2026 as 14h30\n\n"
-            f"O pagamento do pedido {NUMERO_PUBLICO} e confirmado pela loja, nao pela KAMBA. "
-            "Um comprovativo enviado por mensagem nao confirma pagamento.",
+            f"{INSTRUCOES}\n\nValor a transferir: 24 500 Kz\nPode pagar até: 03/12/2026 às 14h30\n\n"
+            f"O pagamento do pedido {NUMERO_PUBLICO} é confirmado pela loja, não pela KAMBÁ. "
+            "Um comprovativo enviado por mensagem não confirma pagamento.",
         )
         self.assertNotIn("Entidade", notificacao.texto)
-        self.assertNotIn("Referencia", notificacao.texto)
+        self.assertNotIn("Referência", notificacao.texto)
         # Sem *template* das instrucoes: os parametros de Entidade + Referencia nao vao, e so sai na janela.
         self.assertEqual(notificacao.parametros, ())
         self.assertTrue(notificacao.so_na_janela)
