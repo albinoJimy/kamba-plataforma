@@ -595,7 +595,7 @@ class TestModosDePreco(_ComCatalogo):
             render.preco_display(1250000, "a_partir_de"), "a partir de 12 500 Kz"
         )
         self.assertEqual(
-            render.preco_display(1250000, "sob_consulta"), "preco sob consulta"
+            render.preco_display(1250000, "sob_consulta"), "preço sob consulta"
         )
 
     def test_sob_consulta_nunca_devolve_numero(self) -> None:
@@ -628,7 +628,7 @@ class TestRenderer(_ComCatalogo):
             "Encontrei estas opcoes para si:\n"
             "SKU-100 - Camisa Azul - 12 500 Kz - 3 unidades\n"
             "Total: 21 500 Kz\n"
-            "14/11/2026 as 14h30",
+            "14/11/2026 às 14h30",
         )
         self.assertEqual(out.botoes, ("confirm:c_77", "human"))
 
@@ -728,17 +728,17 @@ class TestApresentacaoDoTempo(unittest.TestCase):
 
     def test_o_utc_do_fact_aparece_em_luanda(self) -> None:
         self.assertEqual(
-            render.datahora_display("2026-11-14T13:30:00Z"), "14/11/2026 as 14h30"
+            render.datahora_display("2026-11-14T13:30:00Z"), "14/11/2026 às 14h30"
         )
 
     def test_a_meia_noite_utc_e_a_uma_em_luanda(self) -> None:
         self.assertEqual(
-            render.datahora_display("2026-11-14T00:00:00Z"), "14/11/2026 as 01h00"
+            render.datahora_display("2026-11-14T00:00:00Z"), "14/11/2026 às 01h00"
         )
 
     def test_um_instante_sem_fuso_le_se_como_utc(self) -> None:
         self.assertEqual(
-            render.datahora_display("2026-11-14T13:30:00"), "14/11/2026 as 14h30"
+            render.datahora_display("2026-11-14T13:30:00"), "14/11/2026 às 14h30"
         )
 
     def test_as_formas_que_a_camada_2_aceita(self) -> None:

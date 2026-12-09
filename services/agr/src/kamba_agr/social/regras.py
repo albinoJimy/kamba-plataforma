@@ -66,7 +66,7 @@ TONS: Final = ("proximo", "profissional", "divertido")
 
 #: O texto de cada tom no botao e na pergunta.
 TITULO_DO_TOM: Final = {
-    "proximo": "Proximo e caloroso",
+    "proximo": "Próximo e caloroso",
     "profissional": "Profissional",
     "divertido": "Divertido",
 }
@@ -92,21 +92,21 @@ CAMPOS_OBRIGATORIOS: Final = CAMPOS_DO_PERFIL[:-1]
 PERGUNTAS: Final = {
     "nome": "Como se chama a sua marca?",
     "categoria": "O que vende a sua loja? Por exemplo: roupa, comida, beleza.",
-    "tom": "Que tom quer nas suas publicacoes? Escolha um dos botoes.",
+    "tom": "Que tom quer nas suas publicações? Escolha um dos botões.",
     "cores": (
-        "Quais sao as cores da marca? Escreva ate tres em codigo hexadecimal, "
+        "Quais são as cores da marca? Escreva até três em código hexadecimal, "
         "como #FFAACC, ou escreva nenhuma."
     ),
-    "publico": "Para quem sao as suas publicacoes? Por exemplo: maes jovens de Luanda.",
+    "publico": "Para quem são as suas publicações? Por exemplo: mães jovens de Luanda.",
     "slots": (
-        "Em que dias e a que horas prefere publicar? Por exemplo: segunda as dezoito "
-        "horas, quarta ao meio-dia. Pode escrever as horas em numeros."
+        "Em que dias e a que horas prefere publicar? Por exemplo: segunda às dezoito "
+        "horas, quarta ao meio-dia. Pode escrever as horas em números."
     ),
     "factos": (
         "Que factos da loja posso usar nas legendas? Um por linha: entregas, "
-        "horario, promocoes com a data em que acabam. Ou escreva nenhum."
+        "horário, promoções com a data em que acabam. Ou escreva nenhum."
     ),
-    "logo": "O logotipo da marca ainda nao se recebe por aqui. Fica para depois.",
+    "logo": "O logótipo da marca ainda não se recebe por aqui. Fica para depois.",
 }
 
 #: As palavras que querem dizer «nenhum».
@@ -562,9 +562,9 @@ MODELOS_DE_TEMA: Final = {
         "Um dia normal em {nome}",
     ),
     "promocao": (
-        "A promocao em curso: {promocao}",
-        "Lembrete da promocao: {promocao}",
-        "Ultimos dias da promocao: {promocao}",
+        "A promoção em curso: {promocao}",
+        "Lembrete da promoção: {promocao}",
+        "Últimos dias da promoção: {promocao}",
     ),
 }
 

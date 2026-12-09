@@ -890,7 +890,7 @@ class TestLojaNaApresentacao(unittest.TestCase):
     def test_sem_leitor_a_resposta_nao_nomeia_a_loja(self) -> None:
         texto, _ = self._primeira(None)
         self.assertNotIn(" de ", texto.splitlines()[0])
-        self.assertIn("assistente automatico", texto)
+        self.assertIn("assistente automático", texto)
 
     def test_com_a_porta_do_grafo_na_omissao_o_nome_lido_nao_chega(self) -> None:
         async def nome(_tenant: str) -> str:

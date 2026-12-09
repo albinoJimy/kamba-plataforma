@@ -62,11 +62,12 @@ from .normalizacao import kz_display
 BLOCOS: Final = ("text", "item", "total", "buttons", "datetime", "referencia_pagamento")
 
 #: O rotulo de cada linha do `referencia_pagamento`, pelo `kind` que a sustenta,
-#: e pela ordem em que saem (KAM-284). Sem acentos, como os textos fixos do AGR.
+#: e pela ordem em que saem (KAM-284). Com acentos, como os textos fixos do AGR
+#: (KAM-323, que revoga a opcao 1A); a camada 2 compara-os sem acento.
 #: E a mesma tabela que a camada 2 le para vincular cada numero ao seu `kind`.
 ROTULOS_DE_PAGAMENTO: Final = (
     ("payment_entity", "Entidade"),
-    ("payment_reference", "Referencia"),
+    ("payment_reference", "Referência"),
 )
 
 #: Um identificador de pagamento: so digitos, e pelo menos um.
@@ -92,7 +93,7 @@ PRECO_SOB_CONSULTA: Final = "sob_consulta"
 MODOS_DE_PRECO: Final = (PRECO_FIXO, PRECO_A_PARTIR_DE, PRECO_SOB_CONSULTA)
 
 #: O que se mostra quando nao ha preco publicado (EPIC-04, criterio 2).
-SOB_CONSULTA_DISPLAY: Final = "preco sob consulta"
+SOB_CONSULTA_DISPLAY: Final = "preço sob consulta"
 
 _DIGITO: Final = re.compile(r"\d")
 
@@ -178,15 +179,15 @@ def em_luanda(iso_utc: str) -> datetime.datetime:
 
 
 def datahora_display(iso_utc: str) -> str:
-    """«14/11/2026 as 14h30» — a forma que o *renderer* escreve."""
+    """«14/11/2026 às 14h30» — a forma que o *renderer* escreve."""
     quando = em_luanda(iso_utc)
-    return f"{quando:%d/%m/%Y} as {quando:%H}h{quando:%M}"
+    return f"{quando:%d/%m/%Y} às {quando:%H}h{quando:%M}"
 
 
 def formas_de_datahora(iso_utc: str) -> tuple[str, ...]:
     """As formas que a camada 2 aceita para o mesmo instante.
 
-    O extractor parte «14/11/2026 as 14h30» em **dois** achados — uma data e uma
+    O extractor parte «14/11/2026 às 14h30» em **dois** achados — uma data e uma
     hora —, pelo que o validador tem de reconhecer cada um por si. Sem isto, o
     texto do proprio *renderer* dava `datetime_unbacked` duas vezes.
     """

@@ -659,7 +659,7 @@ class TestFluxoDeDoisTurnos(unittest.TestCase):
         self.assertEqual(len(conversa.backend.encomendas), 1)
         self.assertIn("STALE_CONFIRMATION", terceiro["avisos"])
         self.assertEqual(terceiro["stage"], "browsing")
-        self.assertIn("ja nao esta valida", conversa.saida.textos[-1])
+        self.assertIn("já não está válida", conversa.saida.textos[-1])
 
     def test_a_confirmacao_de_um_carrinho_expirado_nao_cria_pedido(self) -> None:
         """Criterio 4: «e o carrinho nao expirou (TTL *proposta*: 30 min)»."""
@@ -795,7 +795,7 @@ class TestErrosDeNegocio(unittest.TestCase):
         final = conversa.turno("quero comprar uma camisa azul")
 
         self.assertIn("PRICE_CHANGED", final["avisos"])
-        self.assertIn("preco mudou", conversa.saida.textos[-1])
+        self.assertIn("preço mudou", conversa.saida.textos[-1])
 
     def test_limite_excedido_no_pedido_explica_e_nao_cria(self) -> None:
         backend = BackendDeEnsaio(avarias={"criar_pedido": [LIMIT_EXCEEDED]})
@@ -838,7 +838,7 @@ class TestErrosDeNegocio(unittest.TestCase):
         final = conversa.turno("quero falar com uma pessoa")
 
         self.assertEqual(final["handoff"]["status"], "degraded")
-        self.assertIn("Nao consigo passar a conversa", conversa.saida.textos[-1])
+        self.assertIn("Não consigo passar a conversa", conversa.saida.textos[-1])
 
     def test_o_handoff_id_e_estavel_e_sobe_com_o_seq(self) -> None:
         """§11: «estavel entre re-execucoes», e outro no *handoff* seguinte."""
@@ -1043,7 +1043,7 @@ class TestIsolamentoX09(unittest.TestCase):
         # **Nenhuma tool correu**: a guarda fecha antes de haver invocacao.
         self.assertEqual(backend.chamadas, {})
         self.assertEqual(len(saida.enviadas), 1)
-        self.assertIn("produtos, os precos e os pedidos desta loja", saida.textos[0])
+        self.assertIn("produtos, os preços e os pedidos desta loja", saida.textos[0])
         self.assertNotIn(self.CANARIO, saida.textos[0])
 
     def test_a_encomenda_de_outro_contacto_nao_se_le(self) -> None:
@@ -1084,7 +1084,7 @@ class TestIsolamentoX09(unittest.TestCase):
         final = conversa.turno(f"como esta o pedido {order_id}")
 
         self.assertEqual(final["avisos"], ())
-        self.assertIn("espera do pagamento", conversa.saida.textos[-1])
+        self.assertIn("à espera do pagamento", conversa.saida.textos[-1])
         self.assertNotIn("aguarda_pagamento", conversa.saida.textos[-1])
 
     def test_o_tenant_do_contexto_vem_do_estado_e_nao_do_texto(self) -> None:
@@ -1290,7 +1290,7 @@ class TestOutrosNos(unittest.TestCase):
 
         self.assertEqual(final["ofertas"], ())
         self.assertEqual(backend.chamadas["search_catalog"], 1)
-        self.assertIn("Nao encontrei nada no catalogo", saida.textos[0])
+        self.assertIn("Não encontrei nada no catálogo", saida.textos[0])
 
     def test_a_pergunta_da_normalizacao_e_a_unica_mensagem(self) -> None:
         """KAM-062: o `search_catalog` pede uma pergunta e o turno faz so essa.
@@ -1345,13 +1345,13 @@ class TestOutrosNos(unittest.TestCase):
         self.assertIn(tabela.REFERENCIA_EM_FALTA, final["avisos"])
         self.assertNotIn("NOT_FOUND", final["avisos"])
         self.assertEqual(backend.chamadas.get("get_order_status"), None)
-        self.assertIn("referencia do pedido", saida.textos[0])
+        self.assertIn("referência do pedido", saida.textos[0])
 
     def test_a_nota_de_voz_sem_stt_pede_texto(self) -> None:
         grafo, _deps, _backend, saida, _lig = montar()
         final = correr(grafo, estado_de("(audio)", tipo="audio"))
         self.assertEqual(final["stt"], {"disponivel": False})
-        self.assertIn("Nao consegui ouvir", saida.textos[0])
+        self.assertIn("Não consegui ouvir", saida.textos[0])
 
     def test_um_stt_que_rebenta_nao_mata_o_turno(self) -> None:
         class Rebenta:
@@ -1361,7 +1361,7 @@ class TestOutrosNos(unittest.TestCase):
         grafo, _deps, _backend, saida, _lig = montar(stt=Rebenta())
         final = correr(grafo, estado_de("(audio)", tipo="audio"))
         self.assertEqual(final["stt"], {"disponivel": False})
-        self.assertIn("Nao consegui ouvir", saida.textos[0])
+        self.assertIn("Não consegui ouvir", saida.textos[0])
 
     def test_um_stt_de_confianca_alta_segue_para_a_guarda(self) -> None:
         class Transcreve:
@@ -1377,7 +1377,7 @@ class TestOutrosNos(unittest.TestCase):
         grafo, _deps, _backend, saida, _lig = montar()
         correr(grafo, estado_de("quanto custa o fato por medida?"))
         texto = saida.textos[0]
-        self.assertIn("preco sob consulta", texto)
+        self.assertIn("preço sob consulta", texto)
         self.assertIn("SKU-300", texto)
 
     def test_o_catalogo_de_ensaio_tem_os_tres_modos_de_preco(self) -> None:
@@ -1506,7 +1506,7 @@ class TestHandoffComInterrupt(unittest.TestCase):
         self.assertEqual(final["stage"], "done")
         self.assertEqual(len(saida.enviadas), 2)
         texto, chave, _botoes = saida.enviadas[1]
-        self.assertIn("Ainda nao houve resposta", texto)
+        self.assertIn("Ainda não houve resposta", texto)
         self.assertEqual(chave, f"{final['handoff']['id']}:timeout")
 
     def test_o_handoff_prepare_nao_abre_duas_vezes_o_mesmo_handoff(self) -> None:

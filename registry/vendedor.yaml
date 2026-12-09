@@ -53,13 +53,14 @@ id: vendedor
 # mudado do pagamento para a encomenda — capacidade nova, logo *minor*.
 # **1.3.0** (KAM-318): uma tool nova, a `declarar_pagamento` — capacidade nova,
 # logo *minor*.
-version: 1.3.0
+# **1.3.1** (KAM-323): a `apresentacao` com acentos — o mesmo texto, logo *patch*.
+version: 1.3.1
 phase: P
 persona:
   nome: "Vendedor"
   idioma: pt
   tom: "cordial, directo, portugues de Angola; sem emojis em excesso"
-  apresentacao: "Sou o assistente automatico de {loja}. Posso ajudar com produtos, precos e pedidos."
+  apresentacao: "Sou o assistente automático de {loja}. Posso ajudar com produtos, preços e pedidos."
 graph: kamba_agr.verticais.vendedor:build_graph
 # Lista FECHADA: a ToolLayer recusa qualquer outra (KAM-028, passo 1 do
 # pipeline de `invoke`). Os nomes sao os do catalogo de `docs/tecnica/02` §6.2,

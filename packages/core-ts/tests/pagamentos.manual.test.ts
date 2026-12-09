@@ -809,12 +809,12 @@ describe("as propostas sao documentacao e nao decidem nada", () => {
 describe("os avisos fixos e a janela do F-18", () => {
   it("o aviso ao cliente diz que a confirmacao e da loja (M-9)", () => {
     assert.match(AVISOS.aoCliente, /confirmado pela loja|confirmado pela loja/i);
-    assert.match(AVISOS.aoCliente, /nao confirma pagamento/i);
+    assert.match(AVISOS.aoCliente, /não confirma pagamento/i);
   });
 
   it("o aviso ao dono manda confirmar na app dele e diz que a imagem nao prova", () => {
     assert.match(AVISOS.aoDono, /SUA\s+app/);
-    assert.match(AVISOS.aoDono, /nao e prova/);
+    assert.match(AVISOS.aoDono, /não é prova/);
   });
 
   it("nenhum aviso tem telefone nem texto do cliente (privacidade)", () => {

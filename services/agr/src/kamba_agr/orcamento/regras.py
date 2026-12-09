@@ -477,12 +477,12 @@ def modelo_da_proposta(
     qid = str(uuid.UUID(str(quote_id)))
     linhas = [
         ROTULO,
-        f"Referencia: {referencia_interna(qid)}",
+        f"Referência: {referencia_interna(qid)}",
         f"Valor final ({sku}): {{{{quote_price:{qid}}}}}",
-        f"Valido ate {{{{validade:{qid}}}}}",
+        f"Válido até {{{{validade:{qid}}}}}",
     ]
     if condicoes:
-        linhas.append(f"Condicoes: {condicoes}")
+        linhas.append(f"Condições: {condicoes}")
     return "\n".join(linhas)
 
 
@@ -538,12 +538,12 @@ def texto_do_aviso_ao_dono(quote_id: str) -> str:
     **Sem numero nenhum**, nem o `sku` nem a quantidade: o aviso diz que ha um
     pedido e qual e a referencia, e a lista dos pendentes (o `orcamento` do grafo
     do dono, pela palavra «pendentes») mostra o resto pela forma que o validador
-    deixa citar. A referencia e so letras. Sem acentos, como os textos do grafo
-    do dono.
+    deixa citar. A referencia e so letras. Com acentos, como os textos do grafo
+    do dono (KAM-323).
     """
     return "\n".join(
         (
-            f"Tem um pedido de orcamento novo: {referencia_interna(quote_id)}.",
+            f"Tem um pedido de orçamento novo: {referencia_interna(quote_id)}.",
             "Escreva «pendentes» para ver os pedidos em aberto.",
         )
     )
