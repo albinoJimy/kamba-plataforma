@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Canais WhatsApp e Handoff |
-| Versão | 1.28 |
+| Versão | 1.29 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/10_Onboarding_Governanca.md` (§6–§7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
@@ -112,6 +112,7 @@ constante interpolada no nome, e não como texto literal.
 | KAM-115 | Aviso ao dono por canal alternativo (e-mail ou push) | feature | S | P1 | KAM-017, KAM-021, KAM-023, KAM-116 |
 | KAM-235 | Os factos do teste ponta a ponta em produção: os *statuses* escrevem o `delivered_at` e a apresentação do vendedor nomeia a loja | feature | M | P1 | KAM-202 |
 | KAM-325 | O lote projecta o `restrito` dos canais no tenant | fix | S | P1 | KAM-021, KAM-092 |
+| KAM-327 | Ligar a máquina de modos aos serviços: os oito gatilhos disparam e o `conversation.mode_changed` v3 sai em produção | feature | L | P1 | KAM-018, KAM-326 |
 
 ---
 
@@ -1584,7 +1585,7 @@ Testes: fixtures do simulador, relógio acelerado, isolamento, 1 sync real. Abre
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-014, KAM-017 |
-| Bloqueia | KAM-034, KAM-109, KAM-114, KAM-117, KAM-118, KAM-123, KAM-166, KAM-326 |
+| Bloqueia | KAM-034, KAM-109, KAM-114, KAM-117, KAM-118, KAM-123, KAM-166, KAM-326, KAM-327 |
 | Responsável sugerido | Engenheiro de Canais |
 | Documentos de referência | `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md` (§10.2, §10.3, §19 proposta 01-C), `../docs/tecnica/00_Arquitectura_Solucao.md` (§12), `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§12), ADR-001, ADR-010 |
 
@@ -3979,6 +3980,124 @@ só na volta seguinte — o `shortcut:` do `projeccao.ts`. Um canal que sai de c
 
 ---
 
+## KAM-327 — Ligar a máquina de modos aos serviços: os oito gatilhos disparam e o `conversation.mode_changed` v3 sai em produção
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-02 — Canais WhatsApp e Handoff |
+| Fase | 1 |
+| Tipo | feature |
+| Prioridade | P1 |
+| Estimativa | L |
+| Dependências | KAM-018, KAM-326 |
+| Bloqueia | — |
+| Responsável sugerido | Engenheiro de Canais |
+| Documentos de referência | `../docs/modos-conversa.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md` (§10.2), `02_Dicionario_de_Dados_Canonico.md` (§3.5, §3.13, §3.20; emenda 1.170), `../packages/core-ts/src/modos/`, `../services/worker-canal/src/entrada.ts`, `../services/agr/src/kamba_agr/handoff/portas.py` |
+
+### Contexto
+
+O KAM-018 entregou a máquina de modos (`MaquinaDeModos`, `@kamba/core-ts/modos`) com a tabela de transições,
+a tranca por conversa e a emissão do `conversation.mode_changed` na mesma transacção da escrita do modo, e o
+KAM-326 passou essa emissão à `v3`, com os quatro modos. **Nenhum serviço constrói a máquina.** Medido em
+*staging* a 2026-12-09, sobre `publico/main` `eee4d2b6`: nenhum ficheiro de `services/` importa
+`@kamba/core-ts/modos`; o CHR entrega um *echo* ao dono com `modo: null` e não transita («o modo transita-se em
+KAM-018», `chr/chr.ts`); a `PortaDeModos` do AGR é um protocolo sem implementação ligada; o `ConsentGate` e o
+*webhook* do Chatwoot não têm anfitrião que chame a porta; e o `pausarPorInactividade` não corre em lado nenhum.
+O `platform.events_outbox` de *staging* não tem nenhum `conversation.mode_changed`. Um ensaio que correu a
+máquina publicada contra a base de *staging*, em transacções anuladas, emitiu a `v3` com `dono`, `humano` e
+`pausada` nos três gatilhos que tentou: o código está certo, falta ligá-lo.
+
+Na prática, hoje uma conversa nunca sai de `bot`: o dono que responde no telemóvel não silencia o bot, um pedido
+de humano não muda o modo, e nenhum consumidor do barramento recebe a mudança.
+
+### Objectivo
+
+Que cada um dos oito gatilhos da §10.2 chegue à máquina de modos a partir do sítio onde o facto acontece, e que
+cada transição publique o `conversation.mode_changed` v3.
+
+### Critérios de Aceitação
+
+- [ ] O `worker-canal` constrói **uma** `MaquinaDeModos` com o `emitirModoMudado` (a omissão), o `comTenant` do
+  `kamba_app` e as métricas do módulo, e o `conv_mode_transitions_total` e o `conv_mode_rejected_total` aparecem
+  no `/metrics` do processo.
+- [ ] Um *echo* do dono numa conversa em `bot` dispara `echo_do_dono`: a conversa passa a `dono` e o outbox
+  ganha **um** `conversation.mode_changed` v3 com `modo = dono`. O CHR continua a não resolver identidade num
+  *echo* (`chr/chr.ts`): a conversa encontra-se pelo detector de *echo* da coexistência do KAM-017
+  (`@kamba/core-ts/coexistencia`), que nenhum serviço importa hoje e que este ticket liga; um destinatário que não
+  resolve conta-se e não transita.
+- [ ] Uma mensagem do cliente dispara `cliente_escreveu`: em `dono`, a conversa volta a `bot` depois de
+  `silencio_dono_min` sem actividade do dono; em `pausada`, **fica** em `pausada` (a célula é «sem efeito», e uma
+  mensagem qualquer não desfaz um opt-out). O `cliente_reactivou` dispara-se **só** quando o KAM-022 diz que o
+  aviso saiu (`modos/contrato.ts`). O modo que a máquina escreve é o que o CHR lê a seguir para decidir entre o
+  AGR e o dono.
+- [ ] O `comando_bot` dispara-se sem pôr texto de conversa no `EventoDeEntrada`, que não leva o corpo (verificação
+  do KAM-017; ADR-010). O executor propõe o meio (por exemplo, um botão com *payload* fixo) ou devolve o critério
+  com a razão e o credor; não alarga o contrato de ingestão ao corpo da mensagem.
+- [ ] O pedido de humano do AGR dispara `handoff_pedido` (`bot → humano`) **pela máquina**, e não por SQL próprio
+  em Python (a regra escrita em `handoff/portas.py`). O caminho entre o AGR e a máquina é *proposta* do executor
+  (por exemplo, uma rota interna autenticada do `worker-canal`), e a escolha fica escrita na verificação.
+- [ ] A `PortaDeModos.pausar` do AGR é chamada com os motivos `handoff_degradado` (`handoff/servico.py`) e
+  `abuso` (`verticais/vendedor/nos.py`), e **nenhum dos oito gatilhos leva `bot` a `pausada` por eles** — só o
+  `opt_out`, que não é isto. O ticket não usa o `opt_out` para os servir: entrega a emenda (*proposta*) à §10.2 de
+  `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md` e ao dicionário §3.20 com o gatilho que falta, e liga a porta
+  depois de ela ser aceite; até lá a porta fica por ligar com o credor nomeado.
+- [ ] O `conversation_status_changed` com `resolved` do Chatwoot dispara `handoff_resolvido` (`humano → bot`) no
+  serviço que recebe o *webhook* do HND. Nenhum serviço o recebe hoje: o ticket hospeda-o ou devolve este critério
+  com o credor nomeado.
+- [ ] O `ConsentGate` (KAM-022) chama a `portaDoConsentGate` nos dois sentidos: o opt-out leva a conversa a
+  `pausada` (`opt_out`) e o pedido de humano a `humano` (`handoff_pedido`). Nenhum serviço constrói o gate hoje (só
+  o `com/reminders` importa o módulo de consentimento): o ticket liga-o onde a mensagem do cliente entra ou devolve
+  o critério com o credor nomeado.
+- [ ] O `pausarPorInactividade` (gatilho `sem_humano_24h`) corre periodicamente para cada tenant `ativo` e é
+  idempotente: duas voltas seguidas pausam uma vez e emitem um evento por conversa.
+- [ ] Em *staging*, um *echo* real do dono leva uma conversa a `dono` e o `conversation.mode_changed` v3
+  correspondente sai do outbox com `publicado_at` preenchido; anexa-se o registo do ensaio (sem telefone nem
+  conteúdo).
+
+### Detalhes Técnicos
+
+- **Sem esquema novo previsto**: a revisão `0016` concede a `kamba_app` o `UPDATE (mode, last_human_activity_at)`
+  em `conversations` (CONFIRMADO, `../db/migrations/versions/0016_modos_de_conversa.py`).
+- A máquina é a única escritora do `mode`: nenhum serviço escreve o modo por SQL próprio, e a emissão fica na
+  transacção da escrita.
+- O `PreSendGuard` **já está ligado** no envio do bot: o `worker-canal` monta o `envioPeloSaida`
+  (`consumidor.ts`), que constrói a guarda (`../packages/core-ts/src/resposta/envio.ts`). Este ticket não lhe
+  mexe; o que lhe falta é um modo que saia de `bot`.
+- O *job* das 24 h percorre os tenants `ativo`, e o `kamba_app` não lê `platform.tenants`: a lista vem de um
+  papel que a leia (o `kamba_batch` do processo de lote, como no KAM-325) e cada tenant corre no seu `comTenant`
+  do `kamba_app` — *proposta*.
+- O «≤ 5 s em HND» do critério 6 do KAM-018 continua fora: depende do `setBotMuted` do KAM-019.
+
+### Testes Requeridos
+
+- Contra a base: cada ponto de entrada dispara o gatilho certo e deixa um evento `v3`; um gatilho que não
+  transita não emite; o *echo* com destinatário que não resolve não transita; uma mensagem em `pausada` sem o
+  aviso não reactiva.
+- Ensaio de *wiring*: o processo arranca com a máquina construída e o `/metrics` expõe as duas métricas.
+- Em *staging*: o ensaio do último critério.
+
+### Definition of Done
+
+- [ ] Critérios de Aceitação satisfeitos, ou devolvidos com razão e credor nomeado; as caixas dos critérios 1 e 6
+  do KAM-018 revistas com a evidência.
+- [ ] O comentário da `PortaDeModos` (`handoff/portas.py`), que nomeia o KAM-018 como credor da ligação, passa a
+  nomear o KAM-327.
+- [ ] Nenhum telefone, conteúdo ou identificador de contacto no registo das transições.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-327 da KAMBÁ (ligar a máquina de modos aos serviços).
+Lê docs/modos-conversa.md, packages/core-ts/src/modos/, services/worker-canal/src/entrada.ts,
+packages/core-ts/src/chr/chr.ts e services/agr/src/kamba_agr/handoff/portas.py.
+Objectivo: os oito gatilhos da §10.2 chegam à MaquinaDeModos a partir de onde o facto acontece,
+e cada transição publica conversation.mode_changed v3.
+Regras: a máquina é a única escritora do mode; o CHR não resolve identidade num echo;
+nenhum telefone nem conteúdo no registo.
+```
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | # | Risco / item | Estado | Decisão ligada | Mitigação / critério de saída |
@@ -4045,3 +4164,4 @@ só na volta seguinte — o `shortcut:` do `projeccao.ts`. Um canal que sai de c
 | 1.26 | Novembro 2026 | **Aresta recíproca, sem alteração de conteúdo:** o `Bloqueia` do KAM-024 ganha o **KAM-265** (EPIC-08), o Graph falso no *compose* de dev. Número provisório: renumera-se na integração | Equipa KAMBÁ |
 | 1.27 | Dezembro 2026 | **KAM-325 acrescentado e entregue no mesmo PR**, pela decisão do fundador de 2026-12-09: o processo de lote projecta o `restrito` dos canais no `tenants.estado`, pelo `transition_tenant`, como `kamba_batch`. A caixa do critério 3 do **KAM-021**, vazia desde a entrega dele, marca-se com a evidência do KAM-325, e o `Bloqueia` do KAM-021 ganha-o. | Equipa KAMBÁ |
 | 1.28 | Dezembro 2026 | Escrita como 1.27 e renumerada na integração. **Aresta recíproca, sem alteração de conteúdo:** o `Bloqueia` do KAM-018 ganha o **KAM-326** (EPIC-01), a `v3` do `conversation.mode_changed` com os quatro modos da conversa. O critério 6 e a verificação do bloco ficam como estavam: são registo do que foi verdade quando o KAM-018 fundiu. | Equipa KAMBÁ |
+| 1.29 | Dezembro 2026 | **KAM-327 acrescentado**, sem implementação: ligar a máquina de modos do KAM-018 aos serviços, porque nenhum a constrói e o `conversation.mode_changed` v3 do KAM-326 não sai em produção (medido em *staging* a 2026-12-09). Depende do KAM-018 e do KAM-326; o `Bloqueia` do KAM-018 ganha o KAM-327. |
