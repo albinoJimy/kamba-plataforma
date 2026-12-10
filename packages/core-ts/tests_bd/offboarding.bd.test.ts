@@ -49,7 +49,10 @@ import {
   CicloDoOffboarding,
   MetricasDoOffboarding,
   PortaSemAdaptadorError,
+  ProvasNaBase,
   REVOGACAO_SEM_ADAPTADOR,
+  SQL_USAR_PROVA,
+  resumoDoToken,
   SQL_CONTAGEM_DAS_FASES,
   type CanalDaMeta,
   type PortasDaRevogacao,
@@ -59,7 +62,9 @@ import {
   type PoolDaIdentidade,
   type PortaDosTelefones,
 } from "../src/offboarding/index.ts";
+import { ContadoresEmMemoria, OtpPorSmsLocal, Telefone } from "../src/inscricao/index.ts";
 import type { ConjuntoSql } from "../src/revisao/sql.ts";
+import { FakeSmsProvider } from "../src/sms/index.ts";
 import { tenantGate } from "../src/ten/estados.ts";
 import { criarStorageFake } from "../src/storage/index.ts";
 import {
@@ -655,5 +660,149 @@ describe("o ciclo do processo de lote (KAM-210, critério 1)", () => {
     // E uma falhada conta sempre.
     await marcar("certificado", "falhada");
     assert.equal((await contar()).certificado, semEntrega.certificado);
+  });
+});
+
+// ------------------------------------------------- as provas do titular (KAM-248)
+
+const PEPPER_DAS_PROVAS = Buffer.alloc(32, 0x5a);
+const PEPPER_DO_DESTINO_DAS_PROVAS = Buffer.alloc(32, 0x71);
+const T0_DAS_PROVAS = new Date(Date.now() - 2 * 60 * 60 * 1000);
+
+/** As provas sobre a base como o processo do dono as monta: `kamba_app`, o SMS falso e um relógio na mão. */
+function provasNaBase(app: pg.Client) {
+  const relogio = { agora: T0_DAS_PROVAS };
+  const sms = new FakeSmsProvider({ relogio: () => relogio.agora });
+  const provas = new ProvasNaBase({
+    bd: app,
+    relogio: () => relogio.agora,
+    otp: {
+      contadores: new ContadoresEmMemoria(),
+      provedor: new OtpPorSmsLocal({ sms, pepperDoDestino: PEPPER_DO_DESTINO_DAS_PROVAS }),
+      chave: PEPPER_DAS_PROVAS,
+      relogio: () => relogio.agora,
+    },
+  });
+  const codigo = (): string => {
+    const achado = /([0-9]{6})/.exec(sms.enviados.at(-1)?.corpo ?? "")?.[1];
+    assert.ok(achado, "o SMS do codigo nao saiu");
+    return achado;
+  };
+  return { provas, relogio, sms, codigo };
+}
+
+describe("as provas do titular na base (KAM-248)", () => {
+  let app: pg.Client;
+  before(async () => {
+    app = await ligar("app");
+  });
+  after(async () => {
+    await admin.query("DELETE FROM platform.offboarding_prova WHERE tenant_id = ANY($1::uuid[])", [meus]);
+    await app.end();
+  });
+
+  it("o OTP e a ligação conferem uma vez cada, e a base guarda só os resumos", async () => {
+    const tenant = await criarTenant(admin, "off-provas");
+    meus.push(tenant);
+    const { provas, codigo } = provasNaBase(app);
+    const envio = await provas.emitirOtp(tenant, new Telefone("+244 999 000 611", [PEPPER_DAS_PROVAS]));
+    assert.equal(envio.enviado, true);
+    const { token } = await provas.emitirLigacao(tenant);
+    const otp = codigo();
+
+    const { rows } = await admin.query(
+      "SELECT prova, segredo_hmac, tentativas, usado_at FROM platform.offboarding_prova WHERE tenant_id = $1 ORDER BY prova",
+      [tenant],
+    );
+    assert.deepEqual(rows.map((r) => r.prova), ["email", "otp"]);
+    // Só os resumos: o do e-mail é o `sha256` do token, e o do OTP um HMAC de 64 hexadecimais.
+    assert.equal(rows[0].segredo_hmac, resumoDoToken(token));
+    assert.match(rows[1].segredo_hmac, /^[0-9a-f]{64}$/);
+    assert.ok(rows.every((r) => r.segredo_hmac !== otp && r.segredo_hmac !== token), "o código e o token não se guardam");
+
+    assert.equal(await provas.otpConfere(tenant, otp), true);
+    assert.equal(await provas.otpConfere(tenant, otp), false, "uso único do OTP");
+    assert.equal(await provas.ligacaoDoEmailConfere(tenant, token), true);
+    assert.equal(await provas.ligacaoDoEmailConfere(tenant, token), false, "uso único da ligação");
+  });
+
+  it("a ligação vencida, a de outro tenant e o token errado não conferem; o OTP esgota às cinco erradas", async () => {
+    const a = await criarTenant(admin, "off-provas-a");
+    const b = await criarTenant(admin, "off-provas-b");
+    meus.push(a, b);
+    const { provas, relogio, codigo } = provasNaBase(app);
+
+    const { token } = await provas.emitirLigacao(a);
+    assert.equal(await provas.ligacaoDoEmailConfere(b, token), false, "o token de A não serve a B");
+    assert.equal(await provas.ligacaoDoEmailConfere(a, `${token}x`), false);
+    relogio.agora = new Date(T0_DAS_PROVAS.getTime() + 31 * 60_000);
+    assert.equal(await provas.ligacaoDoEmailConfere(a, token), false, "vencida aos 30 minutos");
+
+    await provas.emitirOtp(b, new Telefone("+244 999 000 612", [PEPPER_DAS_PROVAS]));
+    const certo = codigo();
+    const errado = certo === "000000" ? "000001" : "000000";
+    for (let i = 0; i < 5; i += 1) assert.equal(await provas.otpConfere(b, errado), false);
+    assert.equal(await provas.otpConfere(b, certo), false, "esgotado, o certo já não confere");
+  });
+
+  it("o pedido do titular abre com as duas provas da base, e o resultado não leva nada do dono", async () => {
+    const { tenant } = await tenantAtivo("off-provas-pedido");
+    const { provas, codigo, relogio } = provasNaBase(app);
+    relogio.agora = new Date();
+    await provas.emitirOtp(tenant, new Telefone("+244 999 000 613", [PEPPER_DAS_PROVAS]));
+    const otp = codigo();
+    const { token } = await provas.emitirLigacao(tenant);
+    await assert.rejects(
+      abrirPedido(lote, { tenantId: tenant, origem: "titular", otp: otp === "999999" ? "999998" : "999999", tokenDoEmail: token, agora: D0 }, provas),
+      ConfirmacaoIncompletaError,
+    );
+    // A ligação foi consumida pelo pedido recusado: o titular pede outra.
+    const nova = await provas.emitirLigacao(tenant);
+    await abrirPedido(lote, { tenantId: tenant, origem: "titular", otp, tokenDoEmail: nova.token, agora: D0 }, provas);
+    const v = (await fases(tenant)).verificacao;
+    assert.ok(v !== undefined);
+    const texto = JSON.stringify(v.resultado);
+    assert.ok(!texto.includes(otp) && !texto.includes(nova.token), "nem o código nem o token no resultado");
+    assert.deepEqual(v.resultado.confirmacoes, ["otp", "email"]);
+  });
+
+  it("de dois acertos concorrentes do mesmo OTP, só um confere", async () => {
+    const tenant = await criarTenant(admin, "off-provas-corrida");
+    meus.push(tenant);
+    const app2 = await ligar("app");
+    try {
+      const um = provasNaBase(app);
+      await um.provas.emitirOtp(tenant, new Telefone("+244 999 000 614", [PEPPER_DAS_PROVAS]));
+      const otp = um.codigo();
+      // O segundo pedido pára à porta do `apagar`, depois de já ter comparado: a
+      // janela da corrida, aberta de propósito e não por sorte.
+      let chegou!: () => void;
+      const chegada = new Promise<void>((r) => { chegou = r; });
+      let soltar!: () => void;
+      const solto = new Promise<void>((r) => { soltar = r; });
+      const bd2 = {
+        async query(sql: string, valores?: readonly unknown[]) {
+          if (sql === SQL_USAR_PROVA) { chegou(); await solto; }
+          return app2.query(sql, valores as unknown[]);
+        },
+      };
+      const dois = new ProvasNaBase({
+        bd: bd2 as unknown as pg.Client,
+        relogio: () => um.relogio.agora,
+        otp: {
+          contadores: new ContadoresEmMemoria(),
+          provedor: new OtpPorSmsLocal({ sms: um.sms, pepperDoDestino: PEPPER_DO_DESTINO_DAS_PROVAS }),
+          chave: PEPPER_DAS_PROVAS,
+          relogio: () => um.relogio.agora,
+        },
+      });
+      const segundo = dois.otpConfere(tenant, otp);
+      await chegada;
+      assert.equal(await um.provas.otpConfere(tenant, otp), true, "o primeiro a marcar confere");
+      soltar();
+      assert.equal(await segundo, false, "o que perdeu a corrida não confere");
+    } finally {
+      await app2.end();
+    }
   });
 });
