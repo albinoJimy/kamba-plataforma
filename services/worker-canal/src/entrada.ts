@@ -800,5 +800,13 @@ async function principal(): Promise<void> {
 }
 
 if (import.meta.main) {
-  await principal();
+  try {
+    await principal();
+  } catch (erro) {
+    // O kubelet religa o contentor que o `sairQuandoCair` fez sair, e a base pode
+    // ainda estar em baixo: o `connect` recusado sai com desfecho proprio, e nao
+    // pela `excepcao_nao_tratada` (KAM-322, criterio 6).
+    log.excepcao(erro, "arranque_falhou");
+    process.exit(1);
+  }
 }
