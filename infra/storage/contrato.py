@@ -18,10 +18,11 @@ O que faz, por esta ordem:
 So biblioteca padrao, e nao precisa do `.venv`: o `kamba_core` nao tem
 dependencias.
 
-**Isto nao e um *gate* de CI.** O ticket nao pede um, e o *gate* 5 (integracao)
-continua reservado. Corre-se a mao, quando se mexe em `storage/`, e o resultado
-de uma execucao esta em `docs/evidencia/KAM-011-seaweedfs.md`. O que corre no
-*gate* 4 e a mesma bateria sobre o *fake* e sobre um servidor S3 em memoria.
+**Corre no *gate* 5 desde o KAM-335** (`make ci-5`, que ainda nao bloqueia: ligar
+o *gate* e decisao do fundador). Corre-se tambem a mao, quando se mexe em
+`storage/`, e o resultado da primeira execucao esta em
+`docs/evidencia/KAM-011-seaweedfs.md`. O que corre no *gate* 4 e a mesma bateria
+sobre o *fake* e sobre um servidor S3 em memoria.
 
 As credenciais passam pelo ambiente, nunca pela linha de comandos, e nao sao
 escritas em ficheiro nenhum.

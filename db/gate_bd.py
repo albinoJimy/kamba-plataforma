@@ -1,4 +1,4 @@
-"""Gates de base de dados: 8 (migracoes) e 6 (isolamento de tenant).
+"""Gates de base de dados: 8 (migracoes), 6 (isolamento de tenant) e 5 (integracao).
 
     python db/gate_bd.py --suite tests               # gate 8
     python db/gate_bd.py --suite tests_identidade    # gate 8, segunda metade
@@ -12,6 +12,7 @@
     python db/gate_bd.py --suite tests_lote          # gate 8, o processo de lote do onboarding (KAM-198)
     python db/gate_bd.py --suite tests_agr           # gate 8, o AGR (KAM-025)
     python db/gate_bd.py --suite tests_pagamentos    # gate 8, o ledger (KAM-053)
+    python db/gate_bd.py --suite tests_integracao    # gate 5, os servicos como processo (KAM-335)
     python db/gate_bd.py --suite tests --bd-existente
 
 Os dois gates precisam do mesmo: um PostgreSQL real, vazio e descartavel. Este
@@ -289,6 +290,12 @@ SUITES = (
     # e o controlo sem ele, e a lista de efeitos por reaplicar que sobrevive a um
     # processo novo. TypeScript contra a base, sem fila.
     "tests_lote",
+    # KAM-335: o gate 5, e nao o 8. Cada servico como **processo** (o `CMD` do
+    # `Dockerfile` dele) contra a base e a fila: o arranque com as guardas, o
+    # `/healthz` no contrato e uma ida pela superficie que toca a dependencia.
+    # E a unica suite desta lista que o `ci-8` nao invoca; o
+    # `test_toda_a_suite_de_base_de_dados_e_invocada_por_um_gate` le o `ci-5`.
+    "tests_integracao",
 )
 #: As que precisam tambem de uma fila.
 SUITES_COM_FILA = (
@@ -297,6 +304,7 @@ SUITES_COM_FILA = (
     "tests_eventos_carga",
     "tests_entrada",
     "tests_entrada_carga",
+    "tests_integracao",
 )
 
 

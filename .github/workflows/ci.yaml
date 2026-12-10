@@ -317,20 +317,25 @@ jobs:
         run: make ci-8
 
   # ---------------------------------------------------------------------------
-  # Gates reservados — falham por desenho
+  # Gates reservados — correm sem bloquear ate o fundador os ligar
   # ---------------------------------------------------------------------------
   #
   # Os gates reservados existem no §4 do Engineering Standards e sao
-  # implementados pelos tickets que criam o que eles testam. Ficam aqui a
-  # falhar: um job reservado que passasse em silencio fazia o pipeline parecer
-  # que cobre o que nao cobre, e nada obrigaria ninguem a liga-lo.
+  # implementados pelos tickets que criam o que eles testam. Enquanto nao tem
+  # conteudo ficam aqui a falhar: um job reservado que passasse em silencio
+  # fazia o pipeline parecer que cobre o que nao cobre, e nada obrigaria
+  # ninguem a liga-lo.
   #
-  # **Sobra so o 5.** O 7 saiu desta matriz com o KAM-007 e tem job proprio,
-  # sem `continue-on-error` e dentro do `needs` do agregador — que e o que
-  # distingue «ligado» de «ligado a fingir».
+  # **Sobra so o 5, e desde o KAM-335 tem conteudo:** o `make ci-5` levanta
+  # PostgreSQL, fila e armazenamento e corre contra eles os servicos e a
+  # bateria de contrato do armazenamento (`docs/ci.md` §2). Continua aqui, sem
+  # bloquear, porque liga-lo acrescenta um contexto exigido ao *ruleset* de
+  # `main`, e isso e decisao do fundador. O 7 saiu desta matriz com o KAM-007 e
+  # tem job proprio, sem `continue-on-error` e dentro do `needs` do agregador —
+  # que e o que distingue «ligado» de «ligado a fingir».
   #
   # `continue-on-error: true` para que **nao bloqueiem** o merge hoje — nao estao
-  # nos *required checks* — mas aparecam vermelhos em cada PR.
+  # nos *required checks* —, mas um vermelho aparece em cada PR.
   #
   # O registo e o ADR-L014, por decisao do fundador de 2026-12-09: um gate
   # reservado corre sem bloquear ate o ticket que o cria o ligar, e so os gates
@@ -351,9 +356,9 @@ jobs:
             ticket: KAM-335
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
+      # A toolchain inteira e nao so o Python (KAM-335): o gate 5 arranca os
+      # servicos Node e o AGR, e a suite corre com o `.venv`.
+      - uses: ./.github/actions/preparar
       - name: "gate ${{ matrix.gate }} (${{ matrix.ticket }})"
         run: make ci-${{ matrix.gate }}
 
