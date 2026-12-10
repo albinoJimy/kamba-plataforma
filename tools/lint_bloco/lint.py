@@ -887,7 +887,7 @@ REGRAS_OBRIGATORIAS = ("estado_contra_caixa",)
 #: **276 medidos**, e `276 // 2` sao 138. Sobe para 138, que serve ate aos 277.
 #:
 #: **O 278.o e o do KAM-336**, que ganha a verificacao. Medido na arvore da
-#: fusao com a `publico/main` em `4990d38f` (com o KAM-337): **278 medidos**, e
+#: fusao com a `publico/main` em `4990d38f` (com o #389): **278 medidos**, e
 #: `278 // 2` sao 139. Sobe para 139, que serve ate aos 279.
 MINIMO_DE_BLOCOS_MEDIDOS = 139
 
