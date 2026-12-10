@@ -51,6 +51,14 @@ from ...tls.erros import (
 from ...tls.especificacoes import ErroDeBackend, Pedido, Resposta
 from ...validador.render import SOB_CONSULTA_DISPLAY, preco_display
 
+#: O texto do campo `disponibilidade` por modo, copiado do `DISPONIBILIDADE` do COM
+#: (`services/com/src/produtos/formato.ts`, §7.3), para o duplo ter a forma da vista.
+DISPONIBILIDADE: Final = {
+    "garantido": "em stock",
+    "indicativo": "disponível, a confirmar",
+    "confirmar_dono": "a confirmar com a loja",
+}
+
 #: O instante dos *facts* de ensaio. Fixo para que uma bateria nao dependa do
 #: relogio; quem precisar de o mover passa `retrieved_at` ao construir.
 INSTANTE: Final = "2026-10-27T09:00:00Z"
@@ -65,7 +73,10 @@ class Produto:
     preco_tipo: str
     #: Em centimos de AOA (`value_minor`, emenda 1.39). `None` em `sob_consulta`.
     preco_minor: int | None
+    #: A quantidade livre (`stock_quantidade - stock_reservada`, revisao `0033`).
     stock: int
+    #: O `stock_modo`. So um `garantido` leva *fact* `stock`, como no executor real.
+    stock_modo: str = "garantido"
 
 
 CATALOGO: Final = (
@@ -168,12 +179,11 @@ class BackendDeEnsaio:
         return Resposta(data={"candidatos": tuple(candidatos)})
 
     def get_price_stock(self, pedido: Pedido) -> Resposta:
-        """A forma do executor real (`tls/com.py`): linhas e *fact* `price`.
+        """A forma do executor real (`tls/com.py`): linhas e *facts* `price` e `stock`.
 
-        **Sem *fact* `stock`**, porque o real nao o tem: a `OfferView` traz o
-        modo e nao a quantidade. Este duplo devolvia `nome`, `price` e `stock`
-        quando o real nao devolvia nenhum, e foi assim que o preco em falta
-        escapou aos ensaios ate staging (KAM-331). O
+        O *fact* `stock` so num `garantido`, como o real (KAM-332). Este duplo
+        devolvia `nome`, `price` e `stock` quando o real nao devolvia nenhum, e
+        foi assim que o preco em falta escapou aos ensaios ate staging (KAM-331). O
         `test_o_duplo_tem_a_forma_do_executor_real` (`test_com.py`) prende as
         duas formas uma a outra.
         """
@@ -193,8 +203,8 @@ class BackendDeEnsaio:
                         if produto.preco_minor is None
                         else preco_display(produto.preco_minor, produto.preco_tipo)
                     ),
-                    "stock_modo": "garantido",
-                    "disponibilidade": "em stock",
+                    "stock_modo": produto.stock_modo,
+                    "disponibilidade": DISPONIBILIDADE[produto.stock_modo],
                     "atualizado_at": self.retrieved_at,
                 }
             )
@@ -203,6 +213,8 @@ class BackendDeEnsaio:
             # proveniencia a dizer que o fato e de graca.
             if produto.preco_minor is not None:
                 facts.append(self._fact("price", produto.preco_minor, produto.sku))
+            if produto.stock_modo == "garantido":
+                facts.append(self._fact("stock", produto.stock, produto.sku))
         return Resposta(data={"linhas": tuple(linhas)}, facts=tuple(facts))
 
     def propose_cart(self, pedido: Pedido) -> Resposta:

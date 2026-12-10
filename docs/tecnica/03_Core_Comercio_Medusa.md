@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Técnica — Core de Comércio (COM): Medusa v2 sujeito a spike, modelo de dados `platform`, encomendas, reservas, Catálogo AI, reviews |
-| Versão | 1.16 |
+| Versão | 1.17 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `00_Arquitectura_Solucao.md` (âncora), `../exploracao/11-arquitetura-detalhada-engenharia.md` §2–§5, `../exploracao/14-tese-minima-e-plano-de-validacao.md` §3A |
@@ -96,7 +96,7 @@ interface CommerceRegistry {
   // Catalogo
   upsertProductDraft(ctx: Ctx, d: ProductDraft): Promise<ProductRef>;          // rascunho, nunca publica
   publishProduct(ctx: Ctx, ref: ProductRef, c: OwnerConfirmation): Promise<void>; // exige confirmacao do dono
-  getOfferView(ctx: Ctx, sku: string): Promise<OfferView>;                       // {precoModo, precoDisplay, stockModo, disponibilidade, atualizadoAt}
+  getOfferView(ctx: Ctx, sku: string): Promise<OfferView>;                       // os onze campos do dicionário §3.40 (precoTipo, precoMinor, stockQuantidade...)
   // Encomendas (idempotente por intentKey)
   createOrder(ctx: Ctx, i: OrderIntent): Promise<OrderRef>;                      // cria linhas + snapshot; NAO emite cobranca
   requestOwnerConfirmation(ctx: Ctx, orderId: Uuid): Promise<void>;              // itens confirmar_dono
@@ -1169,3 +1169,4 @@ Convenção: nomes `dominio.acao` em minúsculas; versões `v1`; campos novos s�
 | 1.14 | Dezembro 2026 | KAM-297: §12 — o PAY cancela a referência ainda pagável (`emitida`, antes do `valid_until`) pelo `cancelCharge` (`DELETE /references/{id}`) ao `order.cancelled`, que até aqui o listava sem acção, e ao `order.expired`, que já lha dava. Uma falha do facilitador levanta e o evento repete-se; a encomenda já está cancelada ou expirada, e nada a bloqueia. Proposta do KAM-289, aceite pela coordenação. | Equipa KAMBÁ (redigido por agente) |
 | 1.15 | Dezembro 2026 | KAM-257: o local do *object storage* para fotos deixa de estar em aberto: a D6 fechou por SeaweedFS no k3s dos servidores do fundador (decisão dele de 2026-12-05, `00_Arquitectura_Solucao.md` §13.3). | Equipa KAMBÁ |
 | 1.16 | Dezembro 2026 | KAM-324: duas divergências com as fontes que mandam, achadas ao mapear os conceitos de negócio. §6.1 e §6.2 — quem leva a encomenda de `aguarda_pagamento` a `pendente_confirmacao` é a **declaração do cliente** (`04` §4.1 e o código: `declarar_pagamento` → `manual_declarar`), e não o dono a declarar «recebi»; o dono confirma depois, pelo valor. §12 — a DLQ é ao fim de **6** tentativas (1 + 5), como fixam o dicionário §3.5 e o `06` §6.4, e não de 5. | Equipa KAMBÁ (redigido por agente) |
+| 1.17 | Dezembro 2026 | **KAM-332**: o comentário do `getOfferView` no §3.2 listava cinco campos com o `precoModo` antigo; aponta agora para os onze do dicionário §3.40. Paga a dívida 181 com o §6.2 do `02`. | Equipa KAMBÁ |

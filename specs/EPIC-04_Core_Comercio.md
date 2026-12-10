@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Core de Comércio |
-| Versão | 1.42 |
+| Versão | 1.43 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -3847,9 +3847,9 @@ O `OUT_OF_STOCK` não usa o *fact*: vem do COM, na reserva.
 
 **INDÍCIO, por leitura da `platform.offer_terms` de `staging` a 2026-12-10:** o `stg-carregador` está em `garantido`, com quantidade 20 e uma reservada. O 20 é a constante `STOCK` de `db/loja_staging.py`, que uma nova corrida volta a pôr acima das reservadas.
 
-**Decisão do fundador, antes de implementar:** o cliente ouve o número?
+**Decisão do fundador, 2026-12-10: opção (A).** A pergunta era se o cliente ouve o número:
 
-- **(A)** Ouve, e só para `garantido`: «stg-carregador - Carregador de parede - 6 000 Kz - 19 unidades». A reserva da `0033` sustenta o número. O renderizador e o `_mostrar_de` já o fazem sem mudança. *Proposta.*
+- **(A)** Ouve, e só para `garantido`: «stg-carregador - Carregador de parede - 6 000 Kz - 19 unidades». A reserva da `0033` sustenta o número. O renderizador e o `_mostrar_de` já o fazem sem mudança. **Escolhida.**
 - **(B)** Não ouve. O `_mostrar_de` deixa de pedir o campo `stock`, e o *fact* só serve para o veredicto aceitar uma quantidade que o texto cite. Hoje o `compose` não escreve quantidades em prosa, por isso em B o *fact* fica praticamente sem consumidor, e o ticket reduz-se a pagar a dívida 181 por coerência.
 
 ### Objectivo
@@ -3858,34 +3858,55 @@ O `get_price_stock` real devolve o *fact* `stock` com a quantidade livre de uma 
 
 ### Critérios de Aceitação
 
-- [ ] **Emenda proposta ao dicionário**, §3.39/§3.40: a `OfferView` ganha `stockQuantidade` e `stockReservada`. São as colunas do §3.46 na grafia da porta, como o KAM-331 fez com o `precoMinor`, e a `OfertaDoPainel` já as usa. As duas são **nulas** quando o `stockModo` não é `garantido`, para o contrato não levar números por confirmar. A emenda corrige também a razão desactualizada do §3.39. `canon/dicionario.yaml` regenerado.
-- [ ] **O COM serve os dois campos** com essa regra, e a API interna leva-os como cadeia de dígitos.
-- [ ] **O `get_price_stock` real devolve o *fact* `stock`** = `stockQuantidade - stockReservada` quando os dois vêm preenchidos, e nenhum *fact* caso contrário. Um ensaio mede os três modos e o `garantido` sem quantidade declarada.
-- [ ] **O duplo tem a forma do executor real**, com um modo e uma quantidade por produto, e o ensaio do KAM-331 que prende as duas formas cobre o *fact* `stock`.
-- [ ] **Um ensaio com o executor real prova o que o fundador decidir**, e falha na árvore sem a correcção. Em A, a linha leva «N unidades». Em B, a linha não leva número e o veredicto aceita uma quantidade com *fact*.
-- [ ] **Nenhuma guarda enfraquece:**
+- [x] **Emenda proposta ao dicionário**, §3.39/§3.40: a `OfferView` ganha `stockQuantidade` e `stockReservada`. São as colunas do §3.46 na grafia da porta, como o KAM-331 fez com o `precoMinor`, e a `OfertaDoPainel` já as usa. As duas são **nulas** quando o `stockModo` não é `garantido`, para o contrato não levar números por confirmar. A emenda corrige também a razão desactualizada do §3.39. `canon/dicionario.yaml` regenerado.
+- [x] **O COM serve os dois campos** com essa regra, e a API interna leva-os como cadeia de dígitos.
+- [x] **O `get_price_stock` real devolve o *fact* `stock`** = `stockQuantidade - stockReservada` quando os dois vêm preenchidos, e nenhum *fact* caso contrário. Um ensaio mede os três modos e o `garantido` sem quantidade declarada.
+- [x] **O duplo tem a forma do executor real**, com um modo e uma quantidade por produto, e o ensaio do KAM-331 que prende as duas formas cobre o *fact* `stock`.
+- [x] **Um ensaio com o executor real prova a decisão A** («N unidades» na linha), e falha na árvore sem a correcção.
+- [x] **Nenhuma guarda enfraquece:**
   - o `kamba_app` continua sem `UPDATE (stock_quantidade)` (`db/tests_encomendas/test_consumo_de_stock.py` e a lista fechada de `db/tests_produtos/test_contrato.py` ficam intactos);
   - o veredicto continua a morder uma quantidade sem *fact*;
   - o `SQL_RESERVAR` continua a recusar um `garantido` sem quantidade.
-- [ ] **Os comentários que dizem que não há quantidade passam a dizer a verdade:** `services/com/src/produtos/consultas.ts` (o `SQL_AJUSTAR_STOCK`), `services/com/src/produtos/produtos.ts` (a nota do `ajustarStock` e a do `alterarOferta`), `services/agr/src/kamba_agr/tls/com.py` e `fakes.py`.
-- [ ] **A dívida 181 fica paga** e é riscada no mesmo PR: a linha do §6.2 e o comentário do `getOfferView` no §3.2 do `../docs/tecnica/03`.
+- [x] **Os comentários que dizem que não há quantidade passam a dizer a verdade:** `services/com/src/produtos/consultas.ts` (o `SQL_AJUSTAR_STOCK`), `services/com/src/produtos/produtos.ts` (a nota do `ajustarStock` e a do `alterarOferta`), `services/agr/src/kamba_agr/tls/com.py` e `fakes.py`.
+- [x] **A dívida 181 fica paga** e é riscada no mesmo PR: a linha do §6.2 e o comentário do `getOfferView` no §3.2 do `../docs/tecnica/03`.
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Revisão adversarial feita, e os achados verificados antes de corrigir.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Revisão adversarial feita, e os achados verificados antes de corrigir.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
 
 ### Handoff para Claude Code
 
 ```text
 És o executor do ticket KAM-332 da KAMBÁ (o fact stock do get_price_stock).
 Lê specs/EPIC-04_Core_Comercio.md (blocos KAM-331 e KAM-332), specs/02_Dicionario_de_Dados_Canonico.md §3.39, §3.40 e §3.46, specs/EPIC-05_Pagamentos_Billing.md (opções 5 e 6 do KAM-277), services/com/src/produtos/formato.ts e services/agr/src/kamba_agr/tls/com.py.
-Antes do primeiro Edit: confirma com o fundador a opção A ou B do Contexto.
+Decisão do fundador (2026-12-10): opção A, o cliente ouve «N unidades» só num garantido que declarou a quantidade.
 Objectivo: a OfferView traz stockQuantidade e stockReservada (nulas fora de garantido); o get_price_stock real faz da quantidade livre o fact stock.
 Regras: não mexer em privilégios (a escrita pelo dono é a 5B, ticket próprio); o número só no fact; nenhuma guarda enfraquece.
 Testes: a suite do AGR, os testes do COM e os linters rápidos.
 ```
+
+### Verificação dos Critérios de Aceitação
+
+Medido na árvore do ramo `feature/KAM-332-fact-stock`, sobre a `publico/main` em `156894b4`.
+
+| Critério | Estado | Evidência |
+|---|---|---|
+| 1 — emenda proposta ao dicionário | **satisfeito** | Emenda **1.173**, *proposta*: a linha nova «A quantidade na vista da oferta» do §3.40, a assinatura da `OfferView` com onze campos e a lacuna do §3.39 paga, sem a razão desactualizada. **Nenhum nome novo:** `stockQuantidade` e `stockReservada` são as colunas do §3.46 na grafia da porta, a da `OfertaDoPainel`. `dict_export` regenerou o `canon/dicionario.yaml`, e o `--check` diz que corresponde |
+| 2 — o COM serve os dois campos | **satisfeito** | `SQL_TERMOS` e `SQL_TERMOS_PARA_ESCRITA` lêem as duas colunas. O `vistaDaOferta` só as dá num `garantido` com a quantidade declarada. Os ensaios `KAM-332: a quantidade so sai num garantido que a declarou` (`produtos.formato.test.ts`) e `KAM-332: o offer-view leva a quantidade e a reservada como cadeias de digitos` (`api.interna.test.ts`) medem-no. Em contentor `node:24.21.0-trixie-slim`: `tsc` sem erros, `tests 757 / pass 757 / fail 0` |
+| 3 — o `get_price_stock` real devolve o *fact* `stock` | **satisfeito** | `tls/com.py`: o `_livre` devolve a diferença das duas cadeias de dígitos, ou `None`; o *fact* só sai com `stockModo = 'garantido'`. Os ensaios `test_sem_garantido_ou_sem_quantidade_nao_ha_fact_stock`, `test_um_indicativo_com_numero_nao_da_fact_stock` (a guarda é do executor, e não só do COM) e `test_um_valor_que_nao_e_so_digitos_nao_vira_numero` (nulo, negativo, decimal, dígito não ASCII, `int`, reservada acima da quantidade) |
+| 4 — o duplo tem a forma do executor real | **satisfeito** | O `Produto` ganha o `stock_modo` (`garantido` por omissão), e o duplo dá o *fact* `stock` só num `garantido`, com a `disponibilidade` do §7.3. O `test_o_duplo_tem_a_forma_do_executor_real` corre agora sobre um catálogo com os três modos e compara os *facts* `(kind, value, sku)`. O transporte de ensaio serve a quantidade mais uma e uma reservada, pelo que um executor que usasse só a coluna dava 8 e não 7 |
+| 5 — o ensaio da decisão A | **satisfeito** | `test_quanto_custa_mostra_as_unidades_livres`: «quanto custa a camisa azul?» dá `SKU-100 - Camisa Azul - 12 500 Kz - 7 unidades`. **Falha na árvore sem a correcção**, com o `tls/com.py` da `main`: `AssertionError: 'SKU-100 - Camisa Azul - 12 500 Kz - 7 unidades' not found in '…SKU-100 - Camisa Azul - 12 500 Kz'` |
+| 6 — nenhuma guarda enfraquece | **satisfeito** | Nenhuma migração nem privilégio: o `kamba_app` continua sem `UPDATE (stock_quantidade)`, e o `test_consumo_de_stock.py` e a lista fechada do `test_contrato.py` não mudam. O veredicto e o `SQL_RESERVAR` não mudam. Bateria focada do AGR (`test_com`, `test_vendedor`, `test_orcamento_grafos`, `test_golden`, `test_guardas`, `test_nome_na_saida`, `test_carrinho_entre_turnos`): `Ran 403 tests / OK` |
+| 7 — os comentários dizem a verdade | **satisfeito** | `consultas.ts` (o `SQL_AJUSTAR_STOCK`), `produtos.ts` (a nota do módulo e a do `alterarOferta`, que agora nomeiam a 5B), `tls/com.py` e `fakes.py` |
+| 8 — a dívida 181 fica paga | **satisfeito** | A linha do §6.2 do `../docs/tecnica/02` diz quando há *fact* `stock` (1.20). O comentário do `getOfferView` no §3.2 do `../docs/tecnica/03` deixa de listar os cinco campos antigos (1.17). A linha 181 de `../docs/dividas-documentais.md` está riscada |
+
+| DoD | Estado | Evidência |
+|---|---|---|
+| Critérios com o comando e a saída | **satisfeito** | AGR em contentor (`kamba-agr-tests`), COM em contentor (`node:24.21.0-trixie-slim`), com as saídas acima. A bateria inteira do AGR deu `Ran 2753 tests / FAILED (failures=21, skipped=1)`. As 21 falhas são todas do `test_arranque` e do `test_arranque_validacao` (código 5 onde esperavam outro), e **repetem-se na árvore da `main` em `156894b4` sem esta alteração** (`test_arranque`: `FAILED (failures=6)`). Por isso são da imagem de ensaio local, e não deste ticket; o CI decide |
+| Revisão adversarial | **satisfeito** | Duas, por revisores sem o raciocínio do autor. **Na abertura do ticket**, dois bloqueantes: o critério que dava `UPDATE (stock_quantidade)` ao `kamba_app` contrariava a `0094` e o §3.46, e a semântica do número absoluto era da 5B. Os dois foram tirados do âmbito. **Na implementação**, nenhum bloqueante, e quatro achados. Três estão corrigidos: «1 unidades» passa a «1 unidade» no `render.py`, com ensaio; a guarda do modo no executor não era medida e ganhou o ensaio do `indicativo` com número; a assinatura da `OfferView` no §3.40 dizia nove campos. **O quarto fica dito:** um `sob_consulta` `garantido` com a quantidade declarada a zero diz «preço sob consulta - 0 unidades». É verdadeiro e segue a decisão A; o SKU-300 do duplo e das *fixtures* golden está nesse caso, e os golden só verificam citação e *handoff* |
+| Nenhum dado pessoal versionado | **satisfeito** | Nenhum telefone, segredo nem identificador de `staging` no diff |
 
 ---
 
@@ -3946,3 +3967,4 @@ Testes: a suite do AGR, os testes do COM e os linters rápidos.
 | 1.40 | Dezembro 2026 | **KAM-324** acrescentado e entregue no PR #372 (o `03` passa a dizer que é o cliente a declarar o pagamento manual e que a DLQ é ao fim de 6 tentativas), e o bloco ganha a «Verificação dos Critérios de Aceitação», que faltava: sem ela o `vagas.py` contava o ticket como aberto. A linha de versão da entrada também faltava, e fica nesta. | Equipa KAMBÁ |
 | 1.41 | Dezembro 2026 | **KAM-331** acrescentado e entregue no mesmo PR: a `OfferView` ganha o `nome`, o `precoMinor` e a `currency` (emenda 1.172 do dicionário), o `get_price_stock` real devolve o *fact* `price` e o nome, e o duplo do Vendedor passa a ter a forma do executor real. O `Bloqueia` do KAM-178 ganha o KAM-331, e as células dos critérios 3 e 5 dele dizem que a metade do preço está paga. | Equipa KAMBÁ |
 | 1.42 | Dezembro 2026 | **KAM-332** acrescentado, e **não entregue no mesmo PR**: o que se entrega é o ticket. É o credor da metade do stock que o KAM-331 deixou em aberto — o *fact* `stock` do `get_price_stock`, lido da quantidade da `0033` e só para `garantido`; a escrita pelo dono fica na 5B do EPIC-05 —, com a decisão do fundador sobre o número ao cliente (A ou B) escrita no Contexto. O `Bloqueia` do KAM-045 e o do KAM-331 ganham o KAM-332. | Equipa KAMBÁ |
+| 1.43 | Dezembro 2026 | **KAM-332 entregue**, com a decisão A do fundador (2026-12-10) escrita no Contexto: a `OfferView` leva o `stockQuantidade` e o `stockReservada` só num `garantido` que declarou a quantidade (emenda 1.173), e o `get_price_stock` real faz da diferença o *fact* `stock`, que o cliente ouve como «N unidades». Critérios marcados e verificação acrescentada. | Equipa KAMBÁ |

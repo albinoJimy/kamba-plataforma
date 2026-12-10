@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.172"
+versao_dicionario: "1.173"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -10562,9 +10562,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.40"
     conceito: "A vista da oferta"
-    canonico: "getOfferView(ctx, sku) → OfferView{sku, precoTipo, precoDisplay, stockModo, disponibilidade, atualizadoAt, nome, precoMinor, currency}"
+    canonico: "getOfferView(ctx, sku) → OfferView{sku, precoTipo, precoDisplay, stockModo, disponibilidade, atualizadoAt, nome, precoMinor, currency, stockQuantidade, stockReservada}"
     literais:
-      - "getOfferView(ctx, sku) → OfferView{sku, precoTipo, precoDisplay, stockModo, disponibilidade, atualizadoAt, nome, precoMinor, currency}"
+      - "getOfferView(ctx, sku) → OfferView{sku, precoTipo, precoDisplay, stockModo, disponibilidade, atualizadoAt, nome, precoMinor, currency, stockQuantidade, stockReservada}"
     nomes:
       - "getOfferView"
       - "ctx"
@@ -10578,6 +10578,8 @@ entradas:
       - "nome"
       - "precoMinor"
       - "currency"
+      - "stockQuantidade"
+      - "stockReservada"
     nomes_nota:
       - "precoTipo"
       - "precoDisplay"
@@ -10624,6 +10626,32 @@ entradas:
       - "carregador"
       - "staging"
       - "precoDisplay"
+    variantes_literais: []
+  - seccao: "3.40"
+    conceito: "A quantidade na vista da oferta"
+    canonico: "OfferView.stockQuantidade (o offer_terms.stock_quantidade do §3.46) e OfferView.stockReservada (o offer_terms.stock_reservada), os dois bigint"
+    literais:
+      - "OfferView.stockQuantidade"
+      - "offer_terms.stock_quantidade"
+      - "OfferView.stockReservada"
+      - "offer_terms.stock_reservada"
+      - "bigint"
+    nomes:
+      - "OfferView.stockQuantidade"
+      - "offer_terms.stock_quantidade"
+      - "OfferView.stockReservada"
+      - "offer_terms.stock_reservada"
+      - "bigint"
+    nomes_nota:
+      - "OfertaDoPainel"
+      - "garantido"
+      - "indicativo"
+      - "precoMinor"
+      - "get_price_stock"
+      - "stockQuantidade"
+      - "stockReservada"
+      - "stock"
+      - "EPIC"
     variantes_literais: []
   - seccao: "3.40"
     conceito: "Preço apresentado, por modo"

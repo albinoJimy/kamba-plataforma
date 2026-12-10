@@ -3,7 +3,7 @@
 **Produto:** KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para o mercado angolano
 **Natureza:** Produto/plataforma standalone (sem cliente institucional)
 **Documentos-fonte:** conjunto técnico [`../docs/tecnica/`](../docs/tecnica/INDICE.md) e [`../docs/exploracao/14-tese-minima-e-plano-de-validacao.md`](../docs/exploracao/14-tese-minima-e-plano-de-validacao.md)
-**Versão do conjunto:** 1.154
+**Versão do conjunto:** 1.155
 **Data de emissão:** Outubro de 2026
 **Classificação:** Documento de Referência — Interno
 **Estado:** backlog **proposto** (nenhum ticket ratificado; ver `00_KAMBA_Carta.md` §6)
@@ -659,3 +659,4 @@ Um defeito encontrado fora do escopo não é corrigido no meio de outro ticket: 
 | 1.152 | Dezembro 2026 | **KAM-330** acrescentado ao **EPIC-03** e entregue no mesmo PR: o `tools_read` do Vendedor substituía a oferta da pesquisa pela linha do `get_price_stock`, que no executor real não traz nome, e a resposta saía só com o `sku` (teste de `staging` de 2026-12-09). Número acima dos dois KAM-328 que estavam abertos: o do #380 ficou KAM-328, o do #379 passou a KAM-329, e a contagem e a gama acertam-se aqui, depois deles. | Equipa KAMBÁ |
 | 1.153 | Dezembro 2026 | **KAM-331** acrescentado ao **EPIC-04** e entregue no mesmo PR: a `OfferView` do COM ganha o nome, o preço em unidade menor e a moeda (emenda 1.172 do dicionário), e o `get_price_stock` real passa a devolver o *fact* `price` — em `staging`, «quero carregador» dava `stg-carregador - `, sem preço. Depende do KAM-178, que o ganha no `Bloqueia`. **Superfícies:** a linha do §4, o §3.1 (o EPIC-04 com **20** e o TOTAL a `KAM-001 – KAM-331` com **331**), o §1, o `../README.md` e a prosa do EPIC-07. Total: 331 tickets em 11 epics. | Equipa KAMBÁ |
 | 1.154 | Dezembro 2026 | **KAM-332** acrescentado ao **EPIC-04**, e **não entregue no mesmo PR**: o *fact* `stock` do `get_price_stock`, a metade do stock que o KAM-331 deixou em aberto. Depende do KAM-331 e do KAM-045, que o ganham no `Bloqueia`. **Superfícies:** o §1 e o §3 passam a 332 tickets, a linha do EPIC-04 passa a 21, o §4 ganha a linha, e o `README.md` e o `EPIC-07` dizem 332. | Equipa KAMBÁ |
+| 1.155 | Dezembro 2026 | **KAM-332 entregue**: o *fact* `stock` do `get_price_stock`, com a decisão A do fundador (o cliente ouve «N unidades» só num `garantido` que declarou a quantidade). Emenda 1.173 do dicionário; a dívida 181 fica paga. | Equipa KAMBÁ |

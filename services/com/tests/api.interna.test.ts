@@ -108,6 +108,8 @@ function operacoesDeEnsaio(): { operacoes: OperacoesDoCom; chamadas: Chamadas } 
         nome: "Arroz 5 kg",
         precoMinor: 1_250_000n,
         currency: "AOA",
+        stockQuantidade: 20n,
+        stockReservada: 1n,
       });
     },
     async getOrder(_ctx: Ctx, orderId: string) {
@@ -541,6 +543,18 @@ test("KAM-331: o offer-view leva o nome e o precoMinor como cadeia de digitos", 
   assert.equal(corpo.valor["nome"], "Arroz 5 kg");
   assert.equal(corpo.valor["precoMinor"], "1250000");
   assert.equal(corpo.valor["currency"], "AOA");
+});
+
+test("KAM-332: o offer-view leva a quantidade e a reservada como cadeias de digitos", async () => {
+  // O AGR faz o *fact* `stock` da diferenca; como o `precoMinor`, sao `bigint`.
+  const { aplicacao } = app();
+  const r = await aplicacao.fetch(
+    pedido("/internal/offer-view", { ...CTX_DO_CORPO, sku: "arroz-5kg" }, BONS),
+  );
+  assert.equal(r.status, 200);
+  const corpo = (await r.json()) as { valor: Record<string, unknown> };
+  assert.equal(corpo.valor["stockQuantidade"], "20");
+  assert.equal(corpo.valor["stockReservada"], "1");
 });
 
 test("o propose-cart recusa um rascunho sem identidade, sem chamar o modulo", async () => {
