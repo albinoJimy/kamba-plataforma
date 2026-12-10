@@ -72,6 +72,12 @@ import {
 import { criarFilaDoAgr } from "@kamba/core-ts/chr/fila";
 import { METRICAS_DA_COEXISTENCIA } from "@kamba/core-ts/coexistencia";
 import {
+  ConsentGate,
+  type EnviarAviso,
+  METRICAS_DO_CONSENTIMENTO,
+  TITULOS_DOS_BOTOES,
+} from "@kamba/core-ts/consentimento";
+import {
   FILA_ENTRADA,
   METRICAS_DO_WORKER,
   METRICA_EM_QUARENTENA,
@@ -87,7 +93,7 @@ import {
 } from "@kamba/core-ts/entrada";
 import { METRICAS, filasDe } from "@kamba/core-ts/eventos";
 import { criarTrabalhadores } from "@kamba/core-ts/eventos/trabalhador_bullmq";
-import { EnvKeyProvider, Identidade } from "@kamba/core-ts/identity";
+import { type ClienteDeIdentidade, EnvKeyProvider, Identidade } from "@kamba/core-ts/identity";
 import { type Logger, instalar } from "@kamba/core-ts/logger";
 import {
   type Buscar,
@@ -103,9 +109,18 @@ import {
   type EntregaAoDono,
   METRICAS_DOS_MODOS,
   MaquinaDeModos,
+  consentimentoPelaMaquina,
   tratadorDoEcho,
 } from "@kamba/core-ts/modos";
 import { type ClienteSql as ClienteSqlDaSaida, estagioDosStatuses } from "@kamba/core-ts/outbound";
+import {
+  CanalSemCredencialError,
+  type EnviarResposta,
+  clienteDaGraphPorCanal,
+  comTenantPorInstrucao,
+  destinatarioPelaIdentidade,
+  envioPeloSaida,
+} from "@kamba/core-ts/resposta";
 import {
   type Ambiente,
   ArranqueAbortadoError,
@@ -356,7 +371,8 @@ export function criarApp(registo?: Logger): Hono {
     // KAM-219: e a recusa da base sobre o tecto, que o `comTenant` deste processo ve.
     // KAM-231: e as do MED, que corre neste processo desde que recebe a foto do dono.
     // KAM-327: e as da maquina de modos e da coexistencia, que correm aqui.
-    c.text(`${METRICAS_DO_WORKER.exposicao()}${METRICAS_DO_CHR.exposicao()}${METRICAS_DA_GUARDA.exposicao()}${METRICAS_DA_MIDIA.exposicao()}${METRICAS_DOS_MODOS.exposicao()}${METRICAS_DA_COEXISTENCIA.exposicao()}`, 200, {
+    // KAM-329: e as do `ConsentGate`, cujo `consent_blocked_total` diz «sem texto».
+    c.text(`${METRICAS_DO_WORKER.exposicao()}${METRICAS_DO_CHR.exposicao()}${METRICAS_DA_GUARDA.exposicao()}${METRICAS_DA_MIDIA.exposicao()}${METRICAS_DOS_MODOS.exposicao()}${METRICAS_DA_COEXISTENCIA.exposicao()}${METRICAS_DO_CONSENTIMENTO.exposicao()}`, 200, {
       "content-type": "text/plain; version=0.0.4; charset=utf-8",
     }),
   );
@@ -588,6 +604,87 @@ export async function midiaDaEntrada(a: ArranqueDaMidia): Promise<RecepcaoDeMidi
   });
 }
 
+// ------------------------------------------------------- o consentimento
+//
+// KAM-329, criterios 3 e 4. O `ConsentGate` do KAM-022 corre no CHR (passo 5c)
+// para a mensagem do cliente, e o aviso sai pelo `Saida` do KAM-015 com a
+// credencial do canal e o destinatario da identidade, como a resposta do AGR no
+// consumidor. **Sem texto em `consent_texts` o gate falha fechado** e a loja
+// fica muda: e a decisao do fundador de 2026-12-10 (opcao C), com o texto v1
+// semeado so em `staging` (`db/loja_staging.py`).
+
+/** O `EnviarAviso` do gate sobre um `EnviarResposta`. Um envio recusado e `null`. */
+export function avisoPeloEnvio(enviar: EnviarResposta): EnviarAviso {
+  return async (destino, corpo) => {
+    // Um canal sem credencial que abra recusa o envio, e não o *job*: sem isto o
+    // BullMQ repetia a mensagem do cliente até esgotar (achado 3 da revisão).
+    const r = await enviar({
+      tenantId: destino.tenantId,
+      channelId: destino.channelId,
+      contactId: destino.contactId,
+      conversationId: destino.conversationId,
+      phoneNumberId: destino.phoneNumberId,
+      idempotencyKey: destino.idempotencyKey,
+      corpo:
+        corpo.botoes.length === 0
+          ? { tipo: "texto", texto: corpo.texto }
+          : {
+              tipo: "botoes",
+              texto: corpo.texto,
+              botoes: corpo.botoes.map((id) => ({ id, titulo: TITULOS_DOS_BOTOES[id] })),
+            },
+      // Não é o bot: o aviso é da plataforma, e o `PreSendGuard` calava-o numa
+      // conversa em `pausada`, que é onde o critério 4 o pede.
+      doBot: false,
+    }).catch((erro: unknown) => {
+      if (erro instanceof CanalSemCredencialError) return null;
+      throw erro;
+    });
+    return r !== null && r.ok ? (r.wamid ?? r.id) : null;
+  };
+}
+
+export interface ArranqueDoAviso {
+  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly ligacao: LigacaoDaEntrada & ClienteSqlDaSaida;
+  readonly identidade: Identidade;
+  readonly ligacaoDeIdentidade: ClienteDeIdentidade;
+  readonly log?: Logger;
+}
+
+/**
+ * O enviador do aviso deste processo. Em `staging` e `prod` exige a KEK do
+ * *token* do canal (o mesmo `Secrets.arrancar` do MED); em `dev` sem ela, o
+ * aviso não sai — o gate regista `aviso_nao_saiu` e o AGR não corre.
+ */
+export async function avisoDaEntrada(a: ArranqueDoAviso): Promise<EnviarAviso> {
+  const ambiente = ambienteDaMidia(a.env);
+  const cofre = await Secrets.arrancar({
+    servico: SERVICO_DO_COFRE,
+    provider: new EnvSecretProvider({ ambiente, env: a.env }),
+    obrigatorios: ambiente === "dev" ? [] : ["kek_token_cliente"],
+  });
+  if (ambiente === "dev" && !(await cofre.getRing("kek_token_cliente").then(() => true, () => false))) {
+    a.log?.warn({ outcome: "aviso_desligado_em_dev" });
+    return async () => null;
+  }
+  // Uma ligação só, a do processo: o CHR trata um *job* de cada vez, e o gate
+  // corre fora de qualquer transacção (cada instrução tem a sua).
+  return avisoPeloEnvio(
+    envioPeloSaida({
+      tomar: async () => a.ligacao,
+      devolver: () => {},
+      meta: clienteDaGraphPorCanal({ cofre }),
+      destinatario: destinatarioPelaIdentidade({
+        identidade: a.identidade,
+        tomar: async () => a.ligacaoDeIdentidade,
+        devolver: () => {},
+      }),
+      ...(a.log === undefined ? {} : { log: a.log }),
+    }),
+  );
+}
+
 async function principal(): Promise<void> {
   const urlDaBase = exigir(VARIAVEL_DA_BASE);
   const urlDaFila = exigir(VARIAVEL_DA_FILA);
@@ -653,6 +750,14 @@ async function principal(): Promise<void> {
   const filaDoAgr = criarFilaDoAgr(urlDaFila);
   // KAM-327: a maquina de modos, antes de o processo aceitar trabalho.
   const maquina = maquinaDaEntrada(bd, log);
+  // KAM-329: o enviador do aviso do consentimento, tambem antes.
+  const enviarAviso = await avisoDaEntrada({
+    env: process.env,
+    ligacao: bd,
+    identidade,
+    ligacaoDeIdentidade: identidadeBd,
+    log,
+  });
   const entrega = new EntregaDoCanal(
     (invocacao) => filaDoAgr.publicar(invocacao),
     tratadorDoEcho({
@@ -721,6 +826,18 @@ async function principal(): Promise<void> {
     ...(midia === undefined ? {} : { midia }),
     // KAM-327: a mensagem do cliente fora de `bot` e o `cliente_escreveu`.
     modos: async (alvo) => (await maquina.disparar(alvo, "cliente_escreveu")).modo,
+    // KAM-329: o `ConsentGate` antes do AGR, e a reactivacao de `pausada`.
+    consentimento: consentimentoPelaMaquina({
+      gate: (tenantId) =>
+        new ConsentGate({
+          bd: comTenantPorInstrucao(bd, tenantId),
+          enviar: enviarAviso,
+          modo: maquina.portaDoConsentGate(),
+          log,
+          metricas: METRICAS_DO_CONSENTIMENTO,
+        }),
+      maquina,
+    }),
   });
 
   const encaminhador = encaminhadorDaEntrada({ chr, resolvedor, bd, log });
@@ -800,5 +917,13 @@ async function principal(): Promise<void> {
 }
 
 if (import.meta.main) {
-  await principal();
+  try {
+    await principal();
+  } catch (erro) {
+    // O kubelet religa o contentor que o `sairQuandoCair` fez sair, e a base pode
+    // ainda estar em baixo: o `connect` recusado sai com desfecho proprio, e nao
+    // pela `excepcao_nao_tratada` (KAM-322, criterio 6).
+    log.excepcao(erro, "arranque_falhou");
+    process.exit(1);
+  }
 }

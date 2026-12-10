@@ -825,7 +825,8 @@ test("KAM-206: isolamento - o contacto da encomenda de B com a sessao de A e 404
   const malFormada = await m.app.fetch(pedirContacto("/painel/encomendas/nao-e-uuid/contacto", cookieDe(sessaoA())));
   for (const r of [deB, inexistente, foraDaRegra, malFormada]) assert.equal(r.status, 404);
   const corpoDeB = await deB.text();
-  assert.doesNotMatch(corpoDeB, /222|B00001/);
+  // Sem o nonce: 32 hexadecimais aleatorios casam o «222» em ~0,7% das corridas.
+  assert.doesNotMatch(sem(corpoDeB), /222|B00001/);
   assert.equal(sem(corpoDeB), sem(await inexistente.text()));
   assert.equal(sem(corpoDeB), sem(await foraDaRegra.text()));
   // Nenhum pedido de contacto saiu com o tenant de B.
@@ -1220,6 +1221,8 @@ test("KAM-190: o /metrics do onboarding-web serve as series do painel que as rot
       metricas: m.metricas,
       casos: { porId: async (id) => m.casos.get(id) ?? null },
       anelDaAssinatura: [CHAVE, null],
+      // Sem relogio, a sessao cunhada em INICIO caducava 30 dias depois pela hora real.
+      relogio: () => m.agora,
     },
   );
   await app.fetch(get("/painel/produtos", ""));

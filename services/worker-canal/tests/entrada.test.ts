@@ -22,8 +22,10 @@ import {
   EntregaDoCanal,
   encaminhadorDaEntrada,
   identidadeDaEntrada,
+  avisoPeloEnvio,
   maquinaDaEntrada,
 } from "../src/entrada.ts";
+import { CanalSemCredencialError } from "@kamba/core-ts/resposta";
 import {
   SQL_CONTACTO_DA_CONVERSA,
   SQL_CONVERSA_PARA_MODO,
@@ -337,5 +339,56 @@ describe("KAM-327: a maquina de modos do processo", () => {
     await entrega.dono(pedido);
     assert.deepEqual(vistas, [pedido]);
     assert.equal(entrega.aoDono, 1);
+  });
+});
+
+describe("avisoPeloEnvio (KAM-329)", () => {
+  const destino = {
+    tenantId: "t",
+    contactId: "c",
+    conversationId: "v",
+    channelId: "ch",
+    phoneNumberId: "p",
+    idempotencyKey: "aviso:v:1",
+  };
+
+  it("leva os tres botoes com os titulos, sem passar pelo guarda do bot", async () => {
+    const pedidos: unknown[] = [];
+    const enviar = avisoPeloEnvio(async (pedido) => {
+      pedidos.push(pedido);
+      return { ok: true, id: "o-1", wamid: "wamid.X", kind: "service", repetido: false } as never;
+    });
+    assert.equal(await enviar(destino, { texto: "ola", botoes: ["continuar", "falar_com_a_loja", "saber_mais"] }), "wamid.X");
+    const pedido = pedidos[0] as { corpo: unknown; doBot: boolean; idempotencyKey: string };
+    assert.equal(pedido.doBot, false);
+    assert.equal(pedido.idempotencyKey, "aviso:v:1");
+    assert.deepEqual(pedido.corpo, {
+      tipo: "botoes",
+      texto: "ola",
+      botoes: [
+        { id: "continuar", titulo: "Continuar" },
+        { id: "falar_com_a_loja", titulo: "Falar com a loja" },
+        { id: "saber_mais", titulo: "Saber mais" },
+      ],
+    });
+  });
+
+  it("sem botoes sai texto; uma recusa e um canal sem credencial dao null; o resto levanta", async () => {
+    let corpo: unknown;
+    await avisoPeloEnvio(async (p) => {
+      corpo = p.corpo;
+      return { ok: true, id: "o-2", wamid: null, kind: "service", repetido: false } as never;
+    })(destino, { texto: "ok", botoes: [] });
+    assert.deepEqual(corpo, { tipo: "texto", texto: "ok" });
+    const recusa = avisoPeloEnvio(async () => ({ ok: false, motivo: "STATE_REFUSED", codigo: null }) as never);
+    assert.equal(await recusa(destino, { texto: "x", botoes: [] }), null);
+    const semCredencial = avisoPeloEnvio(async () => {
+      throw new CanalSemCredencialError("sem_segredo");
+    });
+    assert.equal(await semCredencial(destino, { texto: "x", botoes: [] }), null);
+    const outro = avisoPeloEnvio(async () => {
+      throw new Error("rede");
+    });
+    await assert.rejects(outro(destino, { texto: "x", botoes: [] }), /rede/);
   });
 });

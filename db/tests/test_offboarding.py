@@ -163,7 +163,8 @@ class ComOffboarding(ComBase):
                     exportacao="concluida", revogacao="concluida")
 
     def semear_operacionais(self, tenant: str, contacto: str) -> None:
-        """Uma linha em cada uma de cinco operacionais da `0086` (KAM-233), como o administrador."""
+        """Uma linha em cada uma de cinco operacionais da `0086` (KAM-233), e nas quatro da `0101`
+        (KAM-248), como o administrador."""
         self.cur.execute(
             "INSERT INTO platform.owner_actions (tenant_id, contact_id, tipo, ref, expira_at) "
             "VALUES (%s, %s, 'aprovar_conteudo', %s, now() + interval '15 minutes')",
@@ -184,6 +185,28 @@ class ComOffboarding(ComBase):
         self.cur.execute(
             "INSERT INTO platform.catalog_ingestions (tenant_id, media_ref) VALUES (%s, %s)",
             (tenant, f"t/{tenant}/catalogo/2026/11/{uuid.uuid4()}"))
+        # KAM-248 (decisao do fundador de 2026-12-09, P4 = A): a prova do encerramento
+        # (`0101`), o desafio do OTP e o guia do caso, e uma revogacao do painel.
+        self.cur.execute(
+            "INSERT INTO platform.offboarding_prova (tenant_id, prova, segredo_hmac, expira_at) "
+            "VALUES (%s, 'otp', %s, now() + interval '10 minutes')", (tenant, "a" * 64))
+        self.cur.execute(
+            "INSERT INTO platform.onboarding_case "
+            "(tenant_id, origem, nome_negocio, categoria_declarada, nif_enc, nif_hmac, "
+            " phone_enc, phone_hmac, fase) "
+            "VALUES (%s, 'convite', 'negocio de ensaio', 'moda', %s, %s, %s, %s, 'activo') "
+            "RETURNING id::text",
+            (tenant, b"\x01", uuid.uuid4().bytes * 2, b"\x02", uuid.uuid4().bytes * 2))
+        caso = self.cur.fetchone()[0]
+        self.cur.execute(
+            "INSERT INTO platform.onboarding_otp (onboarding_id, tenant_id, codigo_hmac, expira_at) "
+            "VALUES (%s, %s, %s, now() + interval '5 minutes')", (caso, tenant, "b" * 64))
+        self.cur.execute(
+            "INSERT INTO platform.onboarding_guia (onboarding_id, tenant_id) VALUES (%s, %s)",
+            (caso, tenant))
+        self.cur.execute(
+            "INSERT INTO platform.painel_revogacao (tenant_id, sid, expira_at) "
+            "VALUES (%s, gen_random_uuid(), now() + interval '90 days')", (tenant,))
 
     def semear(self, tenant: str) -> dict[str, str]:
         """Um contacto, um canal e uma conversa: o minimo com FK entre classes."""
@@ -224,10 +247,16 @@ class ComOffboarding(ComBase):
 OPERACIONAIS_SEMEADAS = (
     "platform.owner_actions", "platform.brand_profile", "platform.content_calendar",
     "platform.content_items", "platform.catalog_ingestions",
+    # KAM-248 (decisao do fundador de 2026-12-09, P4 = A), revisao `0101`.
+    "platform.offboarding_prova", "platform.onboarding_otp", "platform.onboarding_guia",
+    "platform.painel_revogacao",
 )
 SO_O_TENANT = (
     "platform.owner_actions", "platform.owner_phone_changes", "platform.quote_requests",
     "platform.brand_profile", "platform.content_calendar", "platform.content_items",
+    # KAM-248 (revisao `0101`): a prova, o desafio do OTP e as revogacoes. O guia
+    # nao: o lote ja o lia inteiro desde a `0090`.
+    "platform.offboarding_prova", "platform.onboarding_otp", "platform.painel_revogacao",
 )
 
 
@@ -384,10 +413,11 @@ class TestEsquema(ComOffboarding):
         # O conjunto **exacto**: uma FK nova ao caso muda o fundamento do certificado, e
         # tem de o avermelhar. Foi assim que a `0084` (KAM-236) trouxe a quarta, o OTP, e
         # a `0090` (KAM-239) a quinta, o estado do guia do ES.
-        # As tres de cima a purga apaga antes do caso (`0086`); as cinco de baixo ficam.
-        apagadas = {"platform.onboarding_gate", "platform.onboarding_smoke", "platform.waitlist_entry"}
-        ficam = {"platform.kyc_check", "platform.screening_decision",
-                 "platform.review_case", "platform.onboarding_otp", "platform.onboarding_guia"}
+        # As cinco de cima a purga apaga antes do caso (`0086`, e o OTP e o guia desde a
+        # `0101`, KAM-248, decisao do fundador de 2026-12-09, P4 = A); as tres de baixo ficam.
+        apagadas = {"platform.onboarding_gate", "platform.onboarding_smoke", "platform.waitlist_entry",
+                    "platform.onboarding_otp", "platform.onboarding_guia"}
+        ficam = {"platform.kyc_check", "platform.screening_decision", "platform.review_case"}
         self.assertEqual(set(fks), apagadas | ficam)
         caminhos = {t for c in CAMINHOS_DO_ENCERRAMENTO for t in c.tabelas}
         self.assertTrue(apagadas <= caminhos, "uma das tres deixou de sair antes do caso")
@@ -768,9 +798,11 @@ class TestCertificado(ComOffboarding):
             self.assertTrue(x["fundamento"])
         # KAM-233 (Q3b = A): o caso de onboarding fica, e o certificado nomeia as tres FK.
         caso = next(x for x in cert["retidas"] if x.get("tabela") == "platform.onboarding_case")
-        for fk in ("kyc_check", "screening_decision", "review_case", "onboarding_otp",
-                   "onboarding_guia"):
+        for fk in ("kyc_check", "screening_decision", "review_case"):
             self.assertIn(fk, caso["fundamento"])
+        # KAM-248 (decisao do fundador de 2026-12-09, P4 = A): o OTP e o guia saem pela purga.
+        for fk in ("onboarding_otp", "onboarding_guia"):
+            self.assertNotIn(fk, caso["fundamento"])
         # E o KYC e a fraude, retidos por parecer.
         for tabela in RETIDAS_POR_PARECER:
             fundamento = next(x["fundamento"] for x in cert["retidas"] if x.get("tabela") == tabela)

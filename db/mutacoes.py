@@ -3268,7 +3268,7 @@ MUTACOES = [
      '  return accao === "seguir" || accao === "registar_e_seguir";',
      '  return accao !== "enviar_aviso";', SAIDA),
     ('consentimento: o aviso passa a repetir-se para sempre', CS_DECISAO,
-     '  if (accao === "enviar_aviso" && avisosEnviados >= AVISOS_ANTES_DO_HUMANO) {',
+     "  if (accao === \"enviar_aviso\" && tecto >= AVISOS_ANTES_DO_HUMANO) {",
      "  if (false) {", SAIDA),
     ('consentimento: o PARAR deixa de ser lido antes do texto livre', CS_DECISAO,
      '    return eParar(entrada.texto) ? "parar" : "texto";',
@@ -3308,7 +3308,7 @@ MUTACOES = [
      "        FINALIDADE_DE_MARKETING,\n        vigente.version,\n        false,",
      "        FINALIDADE_DE_MARKETING,\n        vigente.version,\n        true,", SAIDA),
     ('consentimento: a contagem de avisos deixa de se ler', CS_MODULO,
-     "    const precisaDaContagem =\n      (linha === \"texto\" || linha === \"outro\") && estado !== \"valido\";",
+     "    const precisaDaContagem =\n      (linha === \"texto\" || linha === \"outro\" || (emPausa && linha === \"continuar\")) &&\n      (estado !== \"valido\" || emPausa);",
      "    const precisaDaContagem = false;", SAIDA),
     # ------------------------------- KAM-018, revisao 0016 (modos da conversa)
     #
@@ -5813,7 +5813,7 @@ MUTACOES = [
      '        "degradacao": __import__("kamba_agr.degradacao").degradacao.SemDegradacao(),',
      AGR_UNIT),
     ('grafos: o servico de handoff fica por ligar', AG_MAIN,
-     '        "hnd": ServicoDeHandoff(metricas=METRICAS),',
+     '        "hnd": ServicoDeHandoff(provedor_do_hnd, modos_do_hnd, metricas=METRICAS),',
      '        "hnd": None,',
      AGR_UNIT),
     ('grafos: a admissao volta ao admite sempre', AG_MAIN,

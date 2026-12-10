@@ -203,6 +203,13 @@ export interface EventoDeEntrada {
    */
   readonly comandoBot?: true;
   /**
+   * O `timestamp` da Meta de uma `message`, em ISO-8601 (KAM-329). **Ausente**
+   * quando não vem ou não se lê, e em tudo o que não é `message`. É a hora que
+   * entra na prova do consentimento (`consentimento/prova.ts`): sendo da Meta,
+   * a reentrega do mesmo *webhook* dá a mesma prova, e a base não a duplica.
+   */
+  readonly hora?: string;
+  /**
    * Só num `statuses` com `id` e `status` legíveis (KAM-235): o que o estágio de
    * saída precisa para escrever o estado da mensagem pelo `Saida.ingerir`.
    * **Ausente** em tudo o resto. O `recipient_id` (o telefone) e o
@@ -328,6 +335,12 @@ function texto(valor: unknown, maximo: number): string | null {
   if (typeof valor !== "string") return null;
   if (valor === "" || valor.length > maximo) return null;
   return valor;
+}
+
+/** O `timestamp` da Meta (segundos Unix, em texto) em ISO-8601, ou `null`. */
+function horaDaMeta(valor: unknown): string | null {
+  if (typeof valor !== "string" || !/^\d{1,12}$/.test(valor)) return null;
+  return new Date(Number(valor) * 1000).toISOString();
 }
 
 function objecto(valor: unknown): Record<string, unknown> | null {
@@ -539,6 +552,7 @@ function explodirMensagens(
     // KAM-202: só um texto, e só a palavra do teste. O corpo compara-se aqui, e
     // o sinal é só o booleano.
     const eTeste = mensagem.type === "text" && eMensagemDeTeste(objecto(mensagem.text)?.body);
+    const hora = horaDaMeta(mensagem.timestamp);
     eventos.push({
       kind: "message",
       eventKey: wamid ?? resumoCanonico("message", wabaId, mensagem),
@@ -558,6 +572,7 @@ function explodirMensagens(
       ...(midia === null ? {} : { mediaId: midia.mediaId }),
       ...(midia?.mimeAnunciado == null ? {} : { mimeAnunciado: midia.mimeAnunciado }),
       ...(eTeste ? { eTeste: true as const } : {}),
+      ...(hora === null ? {} : { hora }),
     });
     quantos += 1;
   }

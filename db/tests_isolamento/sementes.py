@@ -1150,6 +1150,28 @@ def _idempotencia_do_painel(cursor, tenant_id: str, canario: str) -> None:
     )
 
 
+def _resumo_hex(canario: str) -> object:
+    """O canario numa coluna `text` com a forma de um HMAC: o SHA-256 dele em hexadecimal."""
+    return hashlib.sha256(canario.encode("ascii")).hexdigest()
+
+
+def _prova_do_encerramento(cursor, tenant_id: str, canario: str) -> None:
+    """O desafio do OTP de um pedido de encerramento (KAM-248, revisao `0101`).
+
+    O canario vai no `segredo_hmac`, como o seu SHA-256 em hexadecimal (a forma
+    que a `offboarding_prova_segredo_hmac_ck` exige). Uma linha por tenant e por
+    prova; a receita usa so a `otp`. So as colunas do `INSERT` por coluna do
+    `kamba_app`. A coluna alteravel e o `expira_at`, do `GRANT UPDATE` por coluna.
+
+    Semeia o administrador: o `kamba_batch` le so o `tenant_id` e apaga, mas nao insere.
+    """
+    cursor.execute(
+        "INSERT INTO platform.offboarding_prova (tenant_id, prova, segredo_hmac, expira_at) "
+        "VALUES (%s, 'otp', encode(sha256(convert_to(%s, 'UTF8')), 'hex'), now() + interval '10 minutes')",
+        (tenant_id, canario),
+    )
+
+
 def _troca_do_dono(cursor, tenant_id: str, canario: str) -> None:
     """Uma troca de telefone do dono pedida (KAM-223). O canario vai no `pedido`.
 
@@ -2047,6 +2069,12 @@ RECEITAS: dict[tuple[str, str], Receita] = {
         _idempotencia_do_painel, "chave", "expira_at", "2099-01-01T00:00:00+00:00",
         semeador="admin",
     ),
+    # KAM-248: as provas do encerramento. O canario vai no `segredo_hmac`, em
+    # hexadecimal, e a coluna alteravel e o `expira_at`.
+    ("platform", "offboarding_prova"): Receita(
+        _prova_do_encerramento, "segredo_hmac", "expira_at", "2099-01-01T00:00:00+00:00",
+        semeador="admin", guardado=_resumo_hex,
+    ),
     ("platform", "events_outbox"): Receita(
         _evento_no_outbox, "agregado_id", None, None, semeador="admin"
     ),
@@ -2642,6 +2670,8 @@ ORDEM = (
     ("platform", "painel_revogacao"),
     # KAM-240: sem FK nenhuma, e ninguem a aponta.
     ("platform", "painel_idempotencia"),
+    # KAM-248: so tem FK para `tenants`, e ninguem a aponta.
+    ("platform", "offboarding_prova"),
     # KAM-009: as duas so tem FK para `tenants`, e por isso ficam no fim.
     ("platform", "tenant_usage"),
     ("platform", "usage_ledger"),

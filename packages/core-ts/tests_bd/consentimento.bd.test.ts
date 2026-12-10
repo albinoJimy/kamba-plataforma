@@ -44,6 +44,7 @@ import {
   type DestinoDoAviso,
   type Entrada,
 } from "../src/consentimento/index.ts";
+import { SQL_EMITIR_MODE_CHANGED } from "../src/modos/consultas.ts";
 import {
   BASE_DESCARTAVEL,
   apagarTenant,
@@ -464,6 +465,62 @@ describe("o consentimento contra a base", () => {
         rows.map((l) => `${l.purpose}=${l.accepted}`),
         ["marketing=false", "transacao=true"],
       );
+    });
+  });
+
+  // ------------------------------------------- a conversa em pausa (KAM-329)
+
+  describe("a conversa em `pausada` (KAM-329, criterio 4)", () => {
+    /** A entrada em `pausada`, como a maquina a deixa: o `mode_changed` v3 no outbox. */
+    async function pausar(tenant: string, conversa: string): Promise<void> {
+      await bdDe(tenant).query(SQL_EMITIR_MODE_CHANGED, [
+        "conversation.mode_changed",
+        3,
+        tenant,
+        "conversa",
+        conversa,
+        JSON.stringify({ thread_id: `thr-${conversa}`, modo: "pausada" }),
+      ]);
+    }
+
+    it("**o tecto e o «Continuar» contam so os avisos da pausa corrente**", async () => {
+      const contacto = await criarContacto(tenantA);
+      const conversa = await abrirConversa(tenantA, canalA, contacto);
+      const quem = { tenant: tenantA, contacto, conversa, canal: canalA, pnid: pnidA };
+      const { gate } = gateDe(tenantA);
+      const texto: Entrada = { tipo: "texto", texto: "ola" };
+      const continuar: Entrada = { tipo: "botao", id: "continuar" };
+
+      // Dois avisos antes da pausa: com o tecto a contar toda a vida da
+      // conversa, a primeira mensagem em pausa ia a humano sem aviso nenhum.
+      await gate.tratar(mensagem(texto, quem, "Q1"));
+      await gate.tratar(mensagem(texto, quem, "Q2"));
+      await pausar(tenantA, conversa);
+
+      // Um «Continuar» do aviso de antes da pausa nao reactiva: recebe o aviso.
+      const velho = await gate.tratar(mensagem(continuar, quem, "Q3"), { emPausa: true });
+      assert.equal(velho.accao, "enviar_aviso");
+      const aviso = await gate.tratar(mensagem(texto, quem, "Q4"), { emPausa: true });
+      assert.equal(aviso.accao, "enviar_aviso", "o tecto conta so os avisos desta pausa");
+      const chaves = await admin.query<{ k: string }>(
+        "SELECT idempotency_key AS k FROM platform.outbound_messages " +
+          "WHERE conversation_id = $1 ORDER BY created_at, idempotency_key",
+        [conversa],
+      );
+      assert.deepEqual(
+        chaves.rows.map((l) => l.k),
+        [1, 2, 3, 4].map((n) => `aviso:${conversa}:${n}${n > 2 ? ":pausa" : ""}`),
+      );
+
+      // Depois do aviso em pausa, o «Continuar» autoriza.
+      const sim = await gate.tratar(mensagem(continuar, quem, "Q5"), { emPausa: true });
+      assert.equal(sim.invocaAgr, true);
+
+      // Uma pausa nova: o «Continuar» da pausa anterior ja nao serve.
+      await pausar(tenantA, conversa);
+      const outra = await gate.tratar(mensagem(continuar, quem, "Q6"), { emPausa: true });
+      assert.equal(outra.accao, "enviar_aviso");
+      assert.equal(outra.invocaAgr, false);
     });
   });
 

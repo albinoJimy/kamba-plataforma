@@ -151,10 +151,26 @@ export function accaoDoAviso(
   entrada: Entrada,
   estado: EstadoDoConsentimento,
   avisosEnviados: number,
+  pausa?: { readonly avisosEmPausa: number },
 ): Accao {
-  const linha = linhaDaEntrada(entrada);
-  const accao = TABELA[linha][estado];
-  if (accao === "enviar_aviso" && avisosEnviados >= AVISOS_ANTES_DO_HUMANO) {
+  let linha = linhaDaEntrada(entrada);
+  let coluna = estado;
+  if (pausa !== undefined) {
+    // **Em `pausada` (KAM-329, critério 4; leitura confirmada pelo fundador a
+    // 2026-12-10)** o gate envia o aviso, e só o «Continuar» que vier **depois
+    // de um aviso enviado em pausa** reactiva. Um «Continuar» sem esse aviso —
+    // de um aviso anterior à pausa — conta como texto e recebe o aviso; e o
+    // texto livre recebe-o mesmo com consentimento válido, porque o «PARAR»
+    // revogou só o *marketing* e, sem isto, a conversa nunca reactivava.
+    if (linha === "continuar" && pausa.avisosEmPausa === 0) linha = "texto";
+    if (linha === "texto" || linha === "outro") coluna = "ausente";
+  }
+  const accao = TABELA[linha][coluna];
+  // Em pausa o tecto conta os avisos **desta** pausa: com os de antes, uma
+  // conversa que já tinha recebido dois avisos passava a humano sem nunca ver o
+  // aviso de reactivação (achado 1 da revisão do KAM-329).
+  const tecto = pausa === undefined ? avisosEnviados : pausa.avisosEmPausa;
+  if (accao === "enviar_aviso" && tecto >= AVISOS_ANTES_DO_HUMANO) {
     // «Repete o aviso até 2 vezes e depois encaminha a `humano`.» Com o tecto
     // ja atingido, a terceira entrada que nao e botao passa a pessoa.
     return "passar_a_humano";

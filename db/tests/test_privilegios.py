@@ -1668,7 +1668,8 @@ ESPERADO_POR_TABELA.update(
     {
         "onboarding_otp": {
             "kamba_app": {"SELECT"},
-            "kamba_batch": set(),
+            # KAM-248 (decisao do fundador de 2026-12-09, P4 = A): a purga apaga.
+            "kamba_batch": {"DELETE"},
             "kamba_resolver": set(),
             "kamba_identity": set(),
             "kamba_audit": set(),
@@ -1690,7 +1691,8 @@ ESPERADO_POR_TABELA.update(
         },
         "painel_revogacao": {
             "kamba_app": {"SELECT"},
-            "kamba_batch": set(),
+            # KAM-248 (decisao do fundador de 2026-12-09, P4 = A): a purga apaga.
+            "kamba_batch": {"DELETE"},
             "kamba_resolver": set(),
             "kamba_identity": set(),
             "kamba_audit": set(),
@@ -1723,16 +1725,37 @@ ESPERADO_POR_TABELA.update(
     }
 )
 
+#: As provas do encerramento (KAM-248). **Da aplicacao**: o pedido de
+#: encerramento emite e confere os dois desafios como `kamba_app`, por coluna (ver
+#: `COLUNAS_POR_PAPEL`), e **nao apaga** (dicionario §2): marca o `usado_at`. Quem
+#: apaga e a purga do encerramento, como `kamba_batch`, que so le o `tenant_id`.
+ESPERADO_POR_TABELA.update(
+    {
+        "offboarding_prova": {
+            "kamba_app": {"SELECT"},
+            "kamba_batch": {"DELETE"},
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": set(),
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
+    }
+)
+
 #: O guia na base (KAM-239). **Da aplicacao e do lote**: o `onboarding-web` le
 #: e escreve o estado do guia como `kamba_app`, com o `INSERT` e o `UPDATE` por
 #: coluna (ver `COLUNAS_POR_PAPEL`), e o `onboarding-lote` le e muda so o estado,
-#: como `kamba_batch`, na volta dos 30 minutos. **Ninguem apaga** (dicionario §2):
-#: o guia sai com o caso.
+#: como `kamba_batch`, na volta dos 30 minutos. **A aplicacao nao apaga** (§2): o
+#: guia sai pela purga do encerramento, como `kamba_batch`, desde o KAM-248.
 ESPERADO_POR_TABELA.update(
     {
         "onboarding_guia": {
             "kamba_app": {"SELECT"},
-            "kamba_batch": {"SELECT"},
+            # KAM-248 (decisao do fundador de 2026-12-09, P4 = A): a purga apaga.
+            "kamba_batch": {"SELECT", "DELETE"},
             "kamba_resolver": set(),
             "kamba_identity": set(),
             "kamba_audit": set(),
@@ -2587,6 +2610,20 @@ COLUNAS_POR_PAPEL = {
     ("kamba_batch", "brand_profile", "SELECT"): {"tenant_id"},
     ("kamba_batch", "content_calendar", "SELECT"): {"tenant_id"},
     ("kamba_batch", "content_items", "SELECT"): {"tenant_id"},
+    # KAM-248 (`0101`): a purga do encerramento le das provas, do desafio do OTP
+    # e das revogacoes so o `tenant_id`. O guia nao entra: o lote ja o le inteiro.
+    ("kamba_batch", "offboarding_prova", "SELECT"): {"tenant_id"},
+    ("kamba_batch", "onboarding_otp", "SELECT"): {"tenant_id"},
+    ("kamba_batch", "painel_revogacao", "SELECT"): {"tenant_id"},
+    # KAM-248 (revisao das provas do encerramento). O desafio insere-se com o
+    # tenant e a prova; emitir de novo substitui o HMAC e o prazo, a resposta
+    # errada soma uma tentativa, e o acerto ou o esgotamento marcam o `usado_at`.
+    ("kamba_app", "offboarding_prova", "INSERT"): {
+        "tenant_id", "prova", "segredo_hmac", "expira_at", "tentativas",
+    },
+    ("kamba_app", "offboarding_prova", "UPDATE"): {
+        "segredo_hmac", "expira_at", "tentativas", "usado_at",
+    },
     # KAM-097: o consumidor de T&S le dos sinais e das sancoes so o que a escada
     # e a idempotencia precisam. **Nao le** o `detalhe`, o `motivo_interno`, a
     # `regra`, os `sinais`, o `autor`, o `case_id` nem a `justificacao_salto`: a
@@ -3239,6 +3276,16 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     "payment_charges",
     "payment_events",
     "payment_outbox_map",
+    # KAM-248: as provas do encerramento tem `INSERT` e `UPDATE` por coluna para a
+    # aplicacao e `SELECT (tenant_id)` para o lote. Um `GRANT UPDATE (prova)` a
+    # mais trocava o OTP pelo e-mail depois de emitido, e um `GRANT SELECT
+    # (segredo_hmac)` ao lote era invisivel na matriz de tabela. As tres a que a
+    # `0101` da o `DELETE` entram pela mesma razao: o `SELECT (tenant_id)` do lote
+    # no desafio e nas revogacoes nao se via em matriz nenhuma.
+    "offboarding_prova",
+    "onboarding_otp",
+    "painel_revogacao",
+    "onboarding_guia",
 )
 
 #: Colunas que `kamba_app` **nao** pode alterar depois do insert, e porque.

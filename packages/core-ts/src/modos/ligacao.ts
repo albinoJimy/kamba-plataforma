@@ -11,7 +11,16 @@
  * `chr/chr.ts`, passo 5b) e não precisa de cola.
  */
 
-import type { EntregaDoChr } from "../chr/chr.ts";
+import { createHash } from "node:crypto";
+
+import type { ConsentimentoDoChr, EntregaDoChr } from "../chr/chr.ts";
+import type { ConsentGate } from "../consentimento/consentimento.ts";
+import { BOTOES, type BotaoDoAviso, type Entrada } from "../consentimento/contrato.ts";
+import type { Veredicto } from "../hnd/assinatura.ts";
+import type { HandoffAberto } from "../hnd/contrato.ts";
+import { outcomeDoProvedor } from "../hnd/estados.ts";
+import { type Corpo, lerAcontecimento } from "../hnd/eventos.ts";
+import type { Handoff } from "../hnd/provedor.ts";
 import { Coexistente } from "../coexistencia/coexistencia.ts";
 import { SQL_CONVERSA_DO_ECHO } from "../coexistencia/consultas.ts";
 import type { Contacto, ModoDoCanal } from "../coexistencia/contrato.ts";
@@ -20,7 +29,7 @@ import type { MetricasDaCoexistencia } from "../coexistencia/metricas.ts";
 import type { Logger } from "../logger/index.ts";
 import { type ClienteSql as ClienteDoTenant, comTenant } from "../tenant_guard/index.ts";
 import type { ResultadoDaMudanca } from "./contrato.ts";
-import { SQL_TENANTS_DA_INACTIVIDADE } from "./consultas.ts";
+import { SQL_CONVERSA_DA_PASSAGEM, SQL_TENANTS_DA_INACTIVIDADE } from "./consultas.ts";
 import type { MaquinaDeModos } from "./modos.ts";
 
 /** O que o CHR entrega ao dono. Num `echo`, traz a chave `interlocutor`. */
@@ -106,6 +115,111 @@ export function tratadorDoEcho(
   };
 }
 
+/** O que o AGR pede ao anfitrião do HND (KAM-329, critério 1). */
+export interface PedidoDaPassagem {
+  readonly tenantId: string;
+  readonly contactId: string;
+  readonly conversationId: string;
+  readonly handoffId: string;
+  readonly motivo: string;
+  readonly resumo: string;
+}
+
+/** O que o anfitrião do HND precisa de quem o monta. */
+export interface DependenciasDaPassagem {
+  /** A ligação `kamba_app` da leitura da passagem. O HND traz a sua. */
+  readonly bd: ClienteDoTenant;
+  readonly handoff: Pick<Handoff, "openHandoff" | "receber">;
+  readonly maquina: Pick<MaquinaDeModos, "disparar">;
+}
+
+/**
+ * A chave opaca do contacto no provedor: nunca o nosso `contact_id` (a nota do
+ * `PedidoDeHandoff`). Estável, para o provedor reencontrar o contacto.
+ *
+ * shortcut: sha256 sem chave secreta — opaca porque o `contact_id` é um UUID
+ * aleatório; passa a HMAC com segredo próprio se a chave sair para mais sítios.
+ */
+export function chaveDoContactoNoProvedor(tenantId: string, contactId: string): string {
+  return createHash("sha256").update(`hnd:${tenantId}:${contactId}`).digest("hex");
+}
+
+/**
+ * O HND ligado à máquina: o `handoff_pedido` quando o provedor aceitou, e o
+ * `handoff_resolvido` quando o *callback* do provedor diz `resolved`.
+ *
+ * **O HND corre fora de qualquer transacção desta cola**, com o contexto que
+ * quem o monta lhe dá (como no `handoff.bd.test.ts`), e é de propósito: o
+ * `openHandoff` escreve a linha **antes** de chamar o provedor (nota 1 do
+ * `provedor.ts`), e o `receber` pede a retoma ao AGR por HTTP — embrulhados num
+ * `comTenant`, um `ROLLBACK` levava a linha e deixava uma conversa órfã no
+ * provedor, e a linha da passagem ficava trancada enquanto o CAS do AGR
+ * esperava por ela (achado 2 da revisão adversarial). A leitura da conversa e a
+ * máquina correm cada uma na sua transacção, depois.
+ *
+ * **Só quando há quem atenda.** O `handoff_pedido` dispara-se com a passagem
+ * em `waiting` (a conversa existe no provedor). Uma passagem `degraded` não
+ * transita: pôr a conversa em `humano` sem humano nenhum calava o cliente até
+ * às 24 h. Uma repetição em `waiting` dispara outra vez, e a célula
+ * `humano + handoff_pedido` é `sem efeito`: não há evento a mais.
+ */
+export function passagemPelaMaquina(d: DependenciasDaPassagem): {
+  abrir(p: PedidoDaPassagem): Promise<{ aberto: HandoffAberto; modo: ResultadoDaMudanca | null }>;
+  receber(tenantId: string, segredo: string | null, corpo: Corpo): Promise<Veredicto>;
+} {
+  return {
+    async abrir(p) {
+      const aberto = await d.handoff.openHandoff({
+        tenantId: p.tenantId,
+        chaveDoContacto: chaveDoContactoNoProvedor(p.tenantId, p.contactId),
+        conversationId: p.conversationId,
+        handoffId: p.handoffId,
+        motivo: p.motivo,
+        resumo: p.resumo,
+      });
+      const modo =
+        aberto.estado === "waiting"
+          ? await d.maquina.disparar(
+              { tenantId: p.tenantId, conversationId: p.conversationId },
+              "handoff_pedido",
+            )
+          : null;
+      return { aberto, modo };
+    },
+
+    /**
+     * O *callback* do provedor: o `receber` do HND (assinatura, retoma) e,
+     * com `resolved`, o `handoff_resolvido` da conversa **da passagem**.
+     *
+     * A conversa lê-se pela passagem **e** pelo `external_id` do *callback*:
+     * um atributo `handoffId` que aponte para uma passagem nossa a partir de
+     * outra conversa do provedor é o caso que o `receber` recusa em silêncio
+     * (`retoma_noutra_conversa`), e aqui também não transita. E só a passagem
+     * **mais recente** da conversa: um `resolved` atrasado de uma passagem
+     * antiga não devolve a `bot` uma conversa que outra pessoa está a atender
+     * (achado 3 da revisão adversarial).
+     */
+    async receber(tenantId, segredo, corpo) {
+      const veredicto = await d.handoff.receber(tenantId, segredo, corpo);
+      const e = veredicto.aceite ? lerAcontecimento(corpo) : null;
+      if (e?.acontecimento !== "estado_mudou" || e.estado === null || outcomeDoProvedor(e.estado) !== "resolved") {
+        return veredicto;
+      }
+      const conversa = await comTenant(d.bd, tenantId, async () => {
+        const r = (await d.bd.query(SQL_CONVERSA_DA_PASSAGEM, [tenantId, e.handoffId, e.externalId])) as {
+          readonly rows: readonly { readonly conversation_id?: unknown }[];
+        };
+        const id = r.rows[0]?.conversation_id;
+        return typeof id === "string" ? id : null;
+      });
+      if (conversa !== null) {
+        await d.maquina.disparar({ tenantId, conversationId: conversa }, "handoff_resolvido");
+      }
+      return veredicto;
+    },
+  };
+}
+
 /** O que uma volta das 24 h fez. Em números: o registo não leva tenants. */
 export interface VoltaDaInactividade {
   readonly tenants: number;
@@ -143,4 +257,70 @@ export async function voltaDaInactividade(
     }
   }
   return { tenants: rows.length, pausadas, eventos, falhas };
+}
+
+/** O que o `consentimentoPelaMaquina` precisa. */
+export interface DependenciasDoConsentimento {
+  /**
+   * O gate deste tenant. Uma instância por mensagem, com a ligação em contexto
+   * **por instrução** (`comTenantPorInstrucao`): o gate chama a máquina, que
+   * abre a sua própria transacção, e uma ligação não aceita duas aninhadas.
+   */
+  readonly gate: (tenantId: string) => Pick<ConsentGate, "tratar">;
+  readonly maquina: Pick<MaquinaDeModos, "disparar">;
+  readonly agora?: () => Date;
+}
+
+/** A entrada do gate, a partir do que o CHR tem: o `id` do botão ou o texto. */
+export function entradaDoConsentimento(botao: string | null, texto: string | null): Entrada {
+  if (botao !== null) {
+    return (BOTOES as readonly string[]).includes(botao)
+      ? { tipo: "botao", id: botao as BotaoDoAviso }
+      : { tipo: "outro" };
+  }
+  return texto === null ? { tipo: "outro" } : { tipo: "texto", texto };
+}
+
+/**
+ * O `ConsentGate` do KAM-022 na entrada do CHR, com a máquina de modos
+ * (KAM-329, critérios 3 e 4).
+ *
+ * - Em `bot`, o gate decide se o AGR corre; o «Falar com a loja» e o «PARAR»
+ *   mudam o modo pela `portaDoConsentGate` que o gate já chama.
+ * - Em `pausada`, o gate envia o aviso (com a chave em pausa), e um
+ *   «Continuar» depois desse aviso que o gate autorize dispara
+ *   `cliente_reactivou`: a conversa volta a `bot` e o AGR recebe a mensagem.
+ *
+ * O modo devolvido é o que o CHR usa para escolher entre o AGR e o dono.
+ */
+export function consentimentoPelaMaquina(d: DependenciasDoConsentimento): ConsentimentoDoChr {
+  const agora = d.agora ?? (() => new Date());
+  return async (p) => {
+    const emPausa = p.modo === "pausada";
+    const r = await d.gate(p.tenantId).tratar(
+      {
+        tenantId: p.tenantId,
+        contactId: p.contactId,
+        conversationId: p.conversationId,
+        channelId: p.channelId,
+        phoneNumberId: p.phoneNumberId,
+        wamid: p.wamid,
+        // shortcut: sem o `timestamp` da Meta a prova leva a hora de agora, e uma
+        // reentrega desse *webhook* registaria segunda prova; revê-se se o
+        // `consent_event` mostrar duplicados com o mesmo `wamid`.
+        hora: p.hora ?? agora().toISOString(),
+        entrada: entradaDoConsentimento(p.botao, p.texto),
+      },
+      { emPausa },
+    );
+    if (r.passaAHumano) return { invocaAgr: false, modo: "humano" };
+    if (r.pausaAConversa) return { invocaAgr: false, modo: "pausada" };
+    if (!emPausa) return { invocaAgr: r.invocaAgr, modo: p.modo };
+    if (!r.invocaAgr) return { invocaAgr: false, modo: "pausada" };
+    const m = await d.maquina.disparar(
+      { tenantId: p.tenantId, conversationId: p.conversationId },
+      "cliente_reactivou",
+    );
+    return { invocaAgr: m.modo === "bot", modo: m.modo };
+  };
 }
