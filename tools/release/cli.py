@@ -12,11 +12,12 @@
     python -m release staging --ambiente staging --kubeconfig F --contexto C [--imagens F] [--espera S] [--sonda URL]
         [--sem-objectos-do-cluster]
     python -m release puxar --referencia ghcr.io/<dono>/kamba/release --identidade I [--emissor E]
-    python -m release migracoes
+    python -m release migracoes --base SHA
 
 O `puxar` e o *job* do cluster do KAM-328 (`puxar.py`): confere a release assinada e corre
 o `staging` da arvore dela. O `migracoes` e o criterio 7 do KAM-328 (`migracoes.py`): cada
-revisao diz se e `expand`, `contract` ou `expand-only`.
+revisao que a arvore acrescenta face a `--base` diz se e `expand`, `contract` ou
+`expand-only` (KAM-336); sem base, ou com uma que o git nao resolve, sai 2.
 
 Codigo de saida 0 = passa, 1 = recusado ou com achados, 2 = erro de utilizacao
 ou de configuracao. **Um 2 nunca e verde**: uma configuracao que nao se le nao
@@ -179,8 +180,8 @@ def _puxar(args: argparse.Namespace, _raiz: Path) -> int:
     return puxar.puxar(args)
 
 
-def _migracoes(_args: argparse.Namespace, raiz: Path) -> int:
-    achados = migracoes.verificar(raiz)
+def _migracoes(args: argparse.Namespace, raiz: Path) -> int:
+    achados = migracoes.verificar(raiz, args.base)
     for achado in achados:
         print(achado)
     print(f"migracoes: {len(achados)} achado(s)")
@@ -241,7 +242,8 @@ def _parser() -> argparse.ArgumentParser:
     s.add_argument("--identidade", required=True, help="o workflow que assina, como o cosign o le no certificado")
     s.add_argument("--emissor", default=imagem.EMISSOR_DAS_ACTIONS)
 
-    sub.add_parser("migracoes", help="cada migracao declara a fase: expand, contract ou expand-only (KAM-328)")
+    s = sub.add_parser("migracoes", help="cada migracao nova declara a fase: expand, contract ou expand-only (KAM-328, KAM-336)")
+    s.add_argument("--base", required=True, help="o commit contra o qual se mede o que a arvore acrescenta")
     return p
 
 
