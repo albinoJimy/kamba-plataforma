@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Canais WhatsApp e Handoff |
-| Versão | 1.33 |
+| Versão | 1.34 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/10_Onboarding_Governanca.md` (§6–§7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
@@ -4363,7 +4363,7 @@ Regras: o token entra cifrado pelo segredos do nó (KAM-296); nunca no compose d
 |---|---|---|
 | 1 — a entrada lê o *token* do canal, no *compose* e no manifesto | **satisfeito** | `infra/compose/docker-compose.staging.yml` (`worker-canal-entrada`) e o `infra/k3s/staging/manifestos/worker-canal-entrada.yaml` gerado por `python -m k3s_staging gerar`, com a chave `KAMBA_SECRET_META_CLIENT_TOKEN__STAGING` no molde e no volume. O *compose* de `prod` não a tem (`git grep` sem resultado em `docker-compose.prod.yml`) |
 | 2 — um ensaio prende o molde da entrada | **satisfeito** | `test_a_entrada_tambem_le_o_token_do_canal` (`tools/k3s_staging/tests/test_valores.py`): falha sem a correcção (`FAILED (failures=1)`) e passa com ela (28 ensaios, OK). O controlo negativo `test_recusa_um_cifrado_que_o_servico_dele_nao_le` usava a entrada como serviço que não lê o cifrado e passa a usar o publicador |
-| 3 — o aviso sai em *staging* | **por medir** | Mede-se depois da aplicação em *staging*, e a linha fica nesta tabela |
+| 3 — o aviso sai em *staging* | **satisfeito** | Medido em *staging* a 2026-12-10, com a `4990d38f` (#389) aplicada e o *token* montado na entrada (`test -s` no *pod*). O fundador mandou «quero carregador» pelo WhatsApp: às 20:09:51 UTC a entrada registou `enviada` e o `chr_barrado_pelo_consentimento` da primeira mensagem, sem `aviso_nao_saiu`, e a linha do aviso em `platform.outbound_messages` chegou a `read`; depois do consentimento, às 20:11:38 UTC, a loja respondeu «stg-carregador - Carregador de parede - 6 000 Kz - 18 unidades» (`platform.agent_replies`), também `read` |
 
 ---
 
@@ -4438,3 +4438,4 @@ Regras: o token entra cifrado pelo segredos do nó (KAM-296); nunca no compose d
 | 1.31 | Dezembro 2026 | **KAM-329 entregue em parte; KAM-333 acrescentado.** O `handoff_pedido` e o `handoff_resolvido` chegam à máquina pelo anfitrião do HND no `worker-canal` (a rota interna do AGR e o *callback* do Chatwoot), em código e com a bateria contra a base; arrancá-lo em *staging*, onde o Chatwoot está vazio, é o **KAM-333**. Os critérios 3, 4 e 5 esperam pelas decisões do fundador sobre o `ConsentGate` sem `consent_texts` e sobre a emenda 1.171. O `Bloqueia` do KAM-329 ganha o KAM-333. | Equipa KAMBÁ |
 | 1.32 | Dezembro 2026 | **KAM-329: as três decisões do fundador de 2026-12-10 registadas, e os critérios 3, 4 e 5 ligados.** Critério 3, opção C (falha fechada; o texto v1 aprovado semeado só em *staging*); critério 5, opção A (o nono gatilho `pausa_do_assistente`, emenda 1.174 do dicionário); critério 4, a leitura confirmada (em `pausada`, o aviso e depois o «Continuar»). Caixas 4 e 5 marcadas; a 3 parcial. O KAM-333 ganha o ensaio do gate e da pausa em *staging* e os dois defeitos do `ConsentGate` (o «Saber mais» e a confirmação do «PARAR»). | Equipa KAMBÁ |
 | 1.33 | Dezembro 2026 | **KAM-337 acrescentado e entregue no mesmo PR.** Em *staging*, o aviso do `ConsentGate` do KAM-329 não saía da entrada do `worker-canal`, que não recebia o *token* cifrado do canal da loja de ensaio: a loja ficava muda. A entrada passa a lê-lo no *compose* de *staging* e no manifesto gerado, com um ensaio no `tools/k3s_staging`. O `Bloqueia` do KAM-329 ganha o KAM-337. | Equipa KAMBÁ |
+| 1.34 | Dezembro 2026 | **KAM-337: o critério 3 medido em *staging*.** Com a `4990d38f` aplicada, o aviso do `ConsentGate` saiu e foi lido (`outbound_messages` em `read`, sem `aviso_nao_saiu`), e a resposta do Vendedor seguiu-se ao consentimento. A linha 3 da verificação passa de «por medir» a satisfeito. | Equipa KAMBÁ |

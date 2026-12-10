@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.81 |
+| Versão | 1.82 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -6083,9 +6083,9 @@ decisão do fundador.
 
 ### Critérios de Aceitação
 - [ ] **As três decisões prévias** ficam escritas neste bloco antes do primeiro *workflow*, cada uma com a fonte: o **registo** (o da opção C é o registo de contentores do GitHub, com a visibilidade pública do pacote mudada por quem o fundador disser); o ***scanner*** (nome, versão fixada e licença registada em `../ci/licenses.yaml`; o formato do varrimento real confirma ou corrige os dois INDÍCIOS do gate 14, o `vulnerabilities[]` e o campo do `metadata.component`); e as **etiquetas** `dinheiro`, `seguranca` e `isolamento` criadas no repositório, por quem o fundador disser.
-- [ ] Em `push` para `main` e em `workflow_dispatch`, um *workflow* constrói cada imagem nossa e publica-a por *digest*, autenticado com o `${{ github.token }}` (`packages: write`). O gate 11 passa sobre ele com zero achados, e um ensaio negativo prova que o mesmo *workflow* com uma referência a `secrets` dá achado.
+- [x] Em `push` para `main` e em `workflow_dispatch`, um *workflow* constrói cada imagem nossa e publica-a por *digest*, autenticado com o `${{ github.token }}` (`packages: write`). O gate 11 passa sobre ele com zero achados, e um ensaio negativo prova que o mesmo *workflow* com uma referência a `secrets` dá achado.
 - [ ] Cada imagem é assinada com `cosign` *keyless* (`id-token: write`), com SBOM CycloneDX e varrimento por imagem. O `make ci-14 COSIGN_IDENTIDADE=<o workflow que assinou>` passa contra os artefactos reais, e falha com uma imagem assinada por outra identidade (teste negativo).
-- [ ] O `release.lock` gera-se dos *digests* construídos, sem os 15 serviços `build:` sem *digest* que o KAM-078 mediu contra o *compose* de produção.
+- [x] O `release.lock` gera-se dos *digests* construídos, sem os 15 serviços `build:` sem *digest* que o KAM-078 mediu contra o *compose* de produção.
 - [ ] Um *job* no cluster lê o lock publicado, confere a assinatura antes de qualquer escrita e corre o `python -m release staging` com as travas e a reversão do KAM-078. As permissões do *job* são `Role`, nunca `ClusterRole`: no espaço `kamba-staging`, e fora dele só leituras estreitas por `resourceNames` (o `ConfigMap` `kube-system/kamba-ambiente` e as `EndpointSlice` do serviço `kubernetes` em `default`); os objectos do cluster que o `aplicar` escreve ficam com o operador. Nenhuma porta do nó se abre para fora. *(Letra emendada a 2026-12-10 por decisão do fundador, «A: roles estreitas».)* Ensaio negativo: uma imagem com assinatura de outra identidade não se implanta.
 - [ ] A guarda do *smoke* corre depois do deploy. **Enquanto não houver as listas de produção, aborta**, por decisão do fundador de 2026-12-09. O *pipeline* regista `abortado`, nunca `verde`, e não passa ao gate 16 (teste negativo).
 - [ ] Migrações: cada migração declara-se `expand` ou `contract`, com `down` testado, ou `expand-only`, e o *workflow* recusa uma que não o diga. O *smoke* da imagem N-1 contra o *schema* N não é deste ticket: espera pelas listas de produção, como o critério anterior.
@@ -6360,23 +6360,52 @@ do `verify-attestation`. Ficam como consequências do desenho, e ditas aqui:
   `id-token: write`. Os passos que os usam estão guardados por `if`, e quem abre o PR controla o
   *workflow* de qualquer forma. Separá-los em *jobs* próprios fecha o resto.
 
+### A primeira corrida em `main` (2026-12-10)
+
+A corrida `48614437068` do `release.yaml`, no `push` do `51af54fb` (a fusão do #386). Medido, e
+**CONFIRMADO**:
+
+- **O *digest* do *metadata-file*.** O passo que o confere com o `crane digest` do registo passou
+  nas 7 imagens: com o *driver* `docker` do *buildx*, o `containerimage.digest` é o que o registo
+  serve.
+- **O OIDC do `cosign`.** A assinatura *keyless* (chaves efémeras, certificado do Fulcio) fez-se
+  nas 7 imagens e no *runner*, e a atestação do *runner* também. A etiqueta `staging` aponta para
+  `release@sha256:d5bd19e3…`, com a `corrida` 6.
+- **O envelope do `verify-attestation`.** O `cosign` v3.1.6 fixado do *runner*, sem credenciais,
+  contra `release:staging`: rc 0 e uma linha DSSE. O `puxar.da_atestacao` lê-a: o *subject* é o
+  *digest* da etiqueta, o *commit* é o `51af54fb`, a `corrida` 6 e há 7 imagens.
+- **As assinaturas das 7 imagens.** O `cosign verify` com a identidade de `main` dá rc 0 nas 7,
+  sem credenciais. Os pacotes já se lêem sem autenticação.
+- **A regra da `fase`** passou em `main` depois da fusão.
+- **O *lock*:** 25 serviços, 15 construídos, nenhum sem *digest*; `release lock verificar` conforme.
+
+**Um defeito, corrigido no PR seguinte:** o *job* `aprovacao-medida`, que devia sair sempre 0,
+saiu com 1. O GitHub corre o passo com `bash -e`, e o `set -uo pipefail` não o desliga, pelo que
+a recusa do `release aprovacao` abortou o passo antes de escrever o resumo. Não bloqueou nada, e
+a etiqueta moveu-se. A correcção (`codigo=0; (…) || codigo=$?`) leva um ensaio que corre o texto
+real do passo sob `bash -e`, com o `gh` e o `python` falsos.
+
+**O que falta medir** pede a instalação do *job* no cluster, que é do operador (§6.4 do runbook):
+o `tokenFile`, a rota até ao Alertmanager e a primeira implantação real até à guarda do *smoke*.
+
 ### Verificação dos Critérios de Aceitação
 
-Quinze caixas (11 critérios e 4 linhas de DoD). **Nenhuma marcada**: cada uma
-fica com o estado e o credor. A proposta do gate 18 (critério 10) está medida,
+Quinze caixas (11 critérios e 4 linhas de DoD). **Duas marcadas** (os critérios 2 e 4, medidos
+na primeira corrida em `main`); as outras ficam
+com o estado e o credor. A proposta do gate 18 (critério 10) está medida,
 mas não à letra (ver a linha dela). Medido a 2026-12-09 e 2026-12-10 no
 ramo `feature/KAM-328-gatilho-por-puxar`, sobre a `main` em `ea306edc` e integrado com a `156894b4`.
 
 | # | Critério | Estado | Evidência | Credor |
 |---|---|---|---|---|
 | 1 | As três decisões prévias | **parcial** | As etiquetas existem (`gh label list`, 2026-12-09). O registo é o do GitHub, mas a visibilidade não se muda pelo `gh` (secção acima). O *scanner* está medido e proposto, e a licença só se regista em `../ci/licenses.yaml` depois da escolha | este ticket; o fundador respondeu a 2026-12-10 (o *scanner* e a forma da visibilidade). Falta a licença em `../ci/licenses.yaml` e a visibilidade mudada por ele depois da primeira publicação |
-| 2 | *Workflow* que constrói e publica por *digest* com o `github.token` | **parcial** | Escrito (`release.yaml`). O gate 11 dá 0 achados sobre ele, e o ensaio negativo com `secrets.X` dá achado. A publicação só se mede na primeira corrida em `main` | este ticket, depois da fusão |
+| 2 | *Workflow* que constrói e publica por *digest* com o `github.token` | **satisfeito** | Escrito (`release.yaml`). O gate 11 dá 0 achados sobre ele, e o ensaio negativo com `secrets.X` dá achado. Medido na primeira corrida em `main` (`48614437068`, sobre `51af54fb`): as 7 imagens publicadas com o `github.token`, e o *digest* do *metadata-file* confere com o que o registo serve em todas | — |
 | 3 | `cosign` *keyless*, SBOM e varrimento por imagem; `make ci-14` contra os artefactos reais | **parcial** | Escrito: assinatura, SBOM e varrimento do Trivy por imagem, o Grype para relatório, e os artefactos na disposição do `imagem.py`. O gate 14 está desligado e **não corre** no *workflow*. O `make ci-14` contra os artefactos reais mede-se à mão depois da primeira corrida, e espera-se vermelho (as 4 críticas da medição) | este ticket; ligar o gate 14, o fundador |
-| 4 | O `release.lock` dos *digests* construídos | **parcial** | O `lock-e-runner` gera-o dos 15 serviços `build:`, com o `release lock gerar`. Ensaiado localmente com 7 *digests* falsos: 15 construídos, e o `lock verificar` conforme | este ticket, depois da fusão |
+| 4 | O `release.lock` dos *digests* construídos | **satisfeito** | O `lock-e-runner` gera-o dos 15 serviços `build:`, com o `release lock gerar`. O lock da corrida `48614437068`, descarregado: 25 serviços, 15 construídos e 10 de terceiros, nenhum sem *digest*, e o `release lock verificar` dá «conforme» | — |
 | 5 | O *job* no cluster, com `Role` e não `ClusterRole` | **parcial** | Escrito (`puxar.py`, `puxar.yaml`), só com `Role`. Fora do espaço, só as duas leituras por `resourceNames`. A recusa por outra identidade está testada sem rede, e não escreve nada. Por instalar no cluster | o operador (instalação, dita antes à coordenação); depois, este ticket |
 | 6 | A guarda do *smoke* aborta e nunca dá `verde` | **parcial** | O `puxar` chama-a depois de um `implantado`. Sem as listas de produção dá `abortado`, e uma guarda que passasse daria `inconclusivo`. Não há chamada ao gate 16, e o teste negativo prova que depois da guarda só se grava o desfecho. Por medir no cluster | este ticket, depois da instalação |
 | 7 | Migrações `expand`/`contract` | **parcial** | `release migracoes` no *workflow*, antes do lock. 11 testes; a árvore real dá 0 achados. As revisões até à 0101 ficam dispensadas (`shortcut:`). O N-1 contra o *schema* N não é deste ticket | este ticket, depois da fusão; a regra no CI de PR e a inferência do gate 8, o **KAM-336** |
-| 8 | `make ci-16 PR=<n>` por PR da release, e se o `github.token` lê as revisões | **parcial** | O job `aprovacao-medida` corre o `release aprovacao` e o `gh pr view --json reviews` por PR do *commit*, e escreve no resumo se o token leu. É medição: não bloqueia | este ticket, depois da primeira corrida |
+| 8 | `make ci-16 PR=<n>` por PR da release, e se o `github.token` lê as revisões | **parcial** | O job `aprovacao-medida` corre o `release aprovacao` e o `gh pr view --json reviews` por PR do *commit*, e escreve no resumo se o token leu. É medição: não bloqueia. Na primeira corrida em `main`, o `release aprovacao` do #386 deu «0 de 1 aprovações (ninguém)», e o passo abortou antes do resumo: o GitHub corre-o com `bash -e`. Corrigido com `\|\| codigo=$?`, e o `test_aprovacao_medida.py` corre o texto real do passo sob `bash -e` com uma recusa: sai 0 e escreve a linha, e a forma antiga aborta. O «0» não distingue um *token* que não lê de um PR sem revisões | a próxima corrida em `main` depois da correcção |
 | 9 | O alerta `reversao_falhou` | **parcial** | O `puxar` envia-o ao Alertmanager de `staging` (P1, com o *digest*, o *commit* e o runbook). Uma `NetworkPolicy` só deixa entrar o espaço `kamba-release`, na 9093. Testado sem rede. Se o envio falha, o *job* sai com 2 | este ticket, depois da instalação |
 | 10 | Proposta do *job* `gate-18-pipeline`, não ligada | **parcial** | A medição está feita nesta árvore: `release pipeline` → «0 gates saltados sem registo», rc=0. O texto do *job* no runbook §6.1 vem do KAM-078, e a mudança ao agregador (`needs` e `esperados`) está lá em prosa, não em texto exacto. A proposta segue para a coordenação com este PR. Marca-se quando houver o texto exacto do agregador e a resposta do fundador registada. Não se ligou | este ticket; a resposta: o fundador |
 | 11 | Nada muda em `prod` | **parcial** | Esta volta não toca em `prod`: o diff não tem *deploy*, `environment` nem revisores. O critério só se fecha com o ticket inteiro | este ticket |
@@ -6510,3 +6539,4 @@ credor das quatro é este ticket.
 | 1.79 | Dezembro 2026 | Escrita como 1.79; renumera-se na integração se outra fundir antes. **KAM-322**, critério 6 medido em `staging` a 2026-12-10 e não satisfeito: depois da substituição do Postgres, o `entrada` e o `consumidor` do `worker-canal` voltaram a arrancar com a base em baixo e saíram pela `excepcao_nao_tratada`, porque o arranque não apanhava o `connect` recusado. Passam a sair com `arranque_falhou`, como o `publicador`, com o ensaio `arranque.test.ts`; o critério fica NÃO VERIFICADO até se repetir a medição depois de um `aplicar` com a correcção | Equipa KAMBÁ |
 | 1.80 | Dezembro 2026 | Escrita como 1.80; renumera-se na integração se outra fundir antes. **KAM-322 fechado**: o critério 6 medido outra vez em `staging` a 2026-12-10, depois do `aplicar` da `b534df86`, com o registo dos 34 Pods de serviço seguido desde antes da substituição do Postgres. Nenhum saiu pela `excepcao_nao_tratada`; os cinco do `worker-canal` com ligações de arranque saíram com o desfecho próprio e voltaram, e os outros 30 não reiniciaram. A caixa do critério 6 e a primeira da DoD ficam marcadas | Equipa KAMBÁ |
 | 1.81 | Dezembro 2026 | Escrita como 1.79 e renumerada duas vezes na integração: depois da 1.79 do KAM-322, e depois da 1.80 do fecho do KAM-322 (#388). **KAM-328, primeira volta**, sem *workflow*: as três decisões prévias do fundador de 2026-12-09 ficam no bloco, na secção «Primeira volta (2026-12-09): as três decisões prévias». As etiquetas `dinheiro`, `seguranca` e `isolamento` foram criadas pelo `gh`. A visibilidade dos pacotes volta ao fundador, porque a API REST de pacotes não tem rota que a mude e um pacote publicado por *workflow* nasce privado. O *scanner* fica medido (Trivy e Grype contra a imagem `gwy`) e proposto. O desenho do *job* do cluster mede que o `aplicar` escreve objectos do cluster e lê `kube-system`, o que diverge da letra do critério 5. O bloco ganha a «Verificação dos Critérios de Aceitação», com as caixas devolvidas a credor. O gate 5 ganha dono, o **KAM-335** (EPIC-01). As respostas do fundador de 2026-12-10 entram no bloco: o Trivy decide o gate 14 e o Grype corre só para relatório; a visibilidade muda-a ele na web; e a letra do critério 5 é emendada para `Role` estreitas por `resourceNames`. **Segunda volta**: o *workflow* de *release*, a imagem do *runner*, o *job* que puxa (espaço `kamba-release`, só `Role`), o `--sem-objectos-do-cluster` do `aplicar` e a regra da `fase` das migrações; nada aplicado ao cluster. | Equipa KAMBÁ |
+| 1.82 | Dezembro 2026 | Escrita como 1.82; renumera-se na integração se outra fundir antes. **KAM-328: a primeira corrida em `main`** (`48614437068`, sobre `51af54fb`). Medidos o *digest* do *metadata-file*, o OIDC do `cosign`, o envelope do `verify-attestation`, as assinaturas das 7 imagens sem credenciais, a regra da `fase` e o *lock* real. Os critérios 2 e 4 ficam satisfeitos. O critério 8 fica parcial: o *job* `aprovacao-medida` abortou por `bash -e`, e corrige-se no mesmo PR. Falta a instalação do *job* no cluster, do operador. | Equipa KAMBÁ |
