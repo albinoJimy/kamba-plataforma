@@ -800,6 +800,11 @@ class TestConvencoes(ComBase):
                 # `(tenant_id, fase)`, sem `uuid` nenhum — uma linha por fase,
                 # e e ela que torna a repeticao de uma fase impossivel de
                 # duplicar. Antes da oferta («offb» < «offe»).
+                # KAM-248 (revisao das provas do encerramento): a chave e
+                # `(tenant_id, prova)`, um desafio vivo por prova e por tenant;
+                # emitir de novo substitui («offboarding_p» < «offboarding_r»).
+                ("offboarding_prova", "prova", "text", None),
+                ("offboarding_prova", "tenant_id", "uuid", None),
                 ("offboarding_run", "fase", "text", None),
                 ("offboarding_run", "tenant_id", "uuid", None),
                 ("offer_terms", "sku", "text", None),
@@ -1597,7 +1602,11 @@ class TestConvencoes(ComBase):
              "painel_idempotencia",
              # KAM-239 (revisao do guia na base). Pelo
              # `onboarding_guia_tenant_idx (tenant_id)`, com a FK composta ao caso.
-             "onboarding_guia"},
+             "onboarding_guia",
+             # KAM-248 (revisao das provas do encerramento). O `tenant_id` e a
+             # primeira coluna da chave primaria. **Com** FK para `tenants`: so
+             # pede o encerramento um tenant que existe.
+             "offboarding_prova"},
         )
         for tabela, anulavel in com_tenant:
             with self.subTest(tabela=tabela):
@@ -2317,7 +2326,10 @@ class TestConvencoes(ComBase):
         # **127** desde a revisao do experimento dos modulos (KAM-127): a
         # `module_experiment_exclusions_tenant_fk`. A `module_decisions` nao
         # tem FK: e global, sem tenant.
-        self.assertEqual(len(linhas), 127)
+        #
+        # **128** desde a revisao das provas do encerramento (KAM-248): a
+        # `offboarding_prova_tenant_fk`, simples para `tenants(id)`.
+        self.assertEqual(len(linhas), 128)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)
