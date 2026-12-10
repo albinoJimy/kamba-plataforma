@@ -278,9 +278,21 @@ O resto do esqueleto não muda:
 E três decisões que vêm antes do primeiro passo: o **registo** de contentores
 (ligado à escolha acima), o ***scanner*** de imagens (com licença a registar em
 `ci/licenses.yaml`), e as **etiquetas** `dinheiro`, `seguranca` e `isolamento` no
-repositório — medido a 2026-11-25, não existe nenhuma. Sem elas o gate 16 decide só
+repositório — medido a 2026-11-25, não existia nenhuma. Sem elas o gate 16 decide só
 pelos caminhos do estrato `critico` do `ci/thresholds.yaml`, que é a segunda fonte
 que o `aprovacao.py` já lê.
+
+**Estado a 2026-12-09, na primeira volta do KAM-328** (o bloco tem a medição):
+
+- **As etiquetas existem**, criadas pela sessão com `gh label create`, por decisão
+  do fundador.
+- **O registo é o de contentores do GitHub**, mas a visibilidade dos pacotes não se
+  muda pelo `gh`: a API REST de pacotes não tem rota para isso, e um pacote
+  publicado por *workflow* nasce privado, sem herdar a visibilidade do repositório.
+  A forma (o fundador na interface web, ou um *token* só de leitura num `Secret` do
+  espaço) voltou ao fundador.
+- **O *scanner*** foi medido (Trivy e Grype contra uma imagem nossa) e proposto; a
+  escolha é do fundador.
 
 ## 7. O que não está feito, e porquê
 
@@ -302,3 +314,4 @@ que o `aprovacao.py` já lê.
 | 0.1 | Novembro 2026 | Primeira versão, na preparação do KAM-078 (lote 24): o caminho, o *rolling*, a reversão automática e a manual, a guarda do *smoke*, e a proposta de ligação ao fundador. Nunca ensaiado contra um *host* | Equipa KAMBÁ |
 | 0.2 | Dezembro 2026 | O deploy em `staging` pelo `python -m release staging` (§3.1): o `aplicar` do k3s com reversão automática para a revisão de antes, medido contra o nó. O gatilho automático passa a três opções ao fundador, com o conflito do gate 11 (§6.3) | Equipa KAMBÁ |
 | 0.3 | Dezembro 2026 | As decisões do fundador de 2026-12-09: o gate 5 pela opção A (ADR-L014, §6.2), o gatilho pela opção C com ticket próprio (KAM-328, §6.3), a guarda do *smoke* a abortar em `staging` (§5) e o ensaio das 1.500 mensagens adiado para o KAM-102 (§7) | Equipa KAMBÁ |
+| 0.4 | Dezembro 2026 | A primeira volta do KAM-328 (§6.3): as etiquetas criadas, a visibilidade dos pacotes devolvida ao fundador (não há rota na API para a mudar) e o *scanner* medido e proposto. O gate 5 ganha dono, o KAM-331 | Equipa KAMBÁ |

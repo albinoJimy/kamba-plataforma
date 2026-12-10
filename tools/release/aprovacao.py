@@ -9,8 +9,9 @@ O criterio do bloco: «um PR marcado dinheiro/seguranca/isolamento nao chega a
 **Duas fontes, e basta uma.** A etiqueta do PR (`dinheiro`, `seguranca`,
 `isolamento`) e a que o criterio nomeia — mas uma etiqueta e um acto de quem
 abre o PR, e esquece-se: medido a 2026-11-25, o `albinoJimy/kamba-plataforma`
-**nao tem nenhuma das tres** (`gh label list`). Um gate que dependesse so dela
-falhava aberto desde o primeiro dia.
+**nao tinha nenhuma das tres** (`gh label list`), e so nasceram a 2026-12-09,
+sem acento, no KAM-328. Um gate que dependesse so dela falhava aberto desde o
+primeiro dia, e falha aberto em cada PR que alguem esqueca de marcar.
 
 A segunda e **o caminho**: um PR que toque num ficheiro do estrato `critico` do
 `ci/thresholds.yaml` (pagamentos, isolamento de tenant, identidade, validador)
@@ -33,8 +34,8 @@ copia: a lista nao pode divergir da que o gate 4 aplica.
   Sem o campo, a revisao nao conta.
 
 **As etiquetas comparam-se sem acentos nem maiusculas**: `Segurança` e
-`seguranca` sao a mesma marca. As tres ainda nao existem, e num repositorio em
-portugues e provavel que nascam com acento.
+`seguranca` sao a mesma marca. Nasceram sem acento (KAM-328), mas num
+repositorio em portugues e provavel que alguem as escreva com ele.
 
 **Uma release leva varios PRs.** `decidir_varios` exige que **cada** PR do
 intervalo que vai para `prod` passe: um PR de dinheiro fundido antes do que se
