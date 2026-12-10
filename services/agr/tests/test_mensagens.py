@@ -542,6 +542,34 @@ class TestExecutor(unittest.TestCase):
         self.assertNotIn(PAN, json.dumps(entrada))
         self.assertNotIn("4111", mensagem["content"])
 
+    def test_a_entrada_leva_a_remocao_das_mais_antigas_quando_a_janela_esta_cheia(self) -> None:
+        """KAM-338: o `ExecutorDeTurnos` recorta na entrada, antes do `__start__`."""
+        from types import SimpleNamespace
+
+        from kamba_agr.checkpointer import JANELA_MAXIMA
+        from langchain_core.messages import HumanMessage, RemoveMessage
+
+        guardadas = [HumanMessage(content=f"m{i}", id=f"g{i}") for i in range(JANELA_MAXIMA)]
+
+        class GrafoComEstado(GrafoQueRegista):
+            async def aget_state(self, _config):
+                return SimpleNamespace(values={"messages": guardadas})
+
+            async def ainvoke(self, estado, config):
+                # Sem a copia por JSON do pai: um `RemoveMessage` nao serializa.
+                self.entradas.append(estado)
+
+        grafo = GrafoComEstado()
+        invocacao = ler_invocacao(invocacao_do_painel())
+        self.base.gravar(invocacao, "quero 2 carregadores")
+        asyncio.run(correr_lote(executor_com(self.base, grafo), [invocacao]))
+
+        [entrada] = grafo.entradas
+        *remocao, nova = entrada["messages"]
+        self.assertEqual([type(r) for r in remocao], [RemoveMessage])
+        self.assertEqual(remocao[0].id, "g0")
+        self.assertEqual(nova["content"], "quero 2 carregadores")
+
     def test_um_texto_limpo_chega_como_foi_escrito(self) -> None:
         invocacao = ler_invocacao(invocacao_do_painel())
         self.base.gravar(invocacao, "quanto vendi hoje?")
