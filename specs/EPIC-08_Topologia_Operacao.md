@@ -6091,7 +6091,7 @@ decisão do fundador.
 - [ ] Migrações: cada migração declara-se `expand` ou `contract`, com `down` testado, ou `expand-only`, e o *workflow* recusa uma que não o diga. O *smoke* da imagem N-1 contra o *schema* N não é deste ticket: espera pelas listas de produção, como o critério anterior.
 - [ ] Gate 16: o `make ci-16 PR=<n>` corre para cada PR da release. Fica medido se o `${{ github.token }}` com `pull-requests: read` lê as revisões, o que no KAM-078 ficou NÃO VERIFICADO.
 - [ ] O *job* do cluster emite o alerta `reversao_falhou` (runbook §7) quando a reversão automática não fica pronta.
-- [x] **Proposta ao fundador, não ligada:** o *job* `gate-18-pipeline` do runbook §6.1, com a medição (`make ci-18` dá zero achados desde o ADR-L014). Acrescenta um contexto exigido ao *ruleset*, e liga-se só com a resposta dele.
+- [ ] **Proposta ao fundador, não ligada:** o *job* `gate-18-pipeline` do runbook §6.1, com a medição (`make ci-18` dá zero achados desde o ADR-L014). Acrescenta um contexto exigido ao *ruleset*, e liga-se só com a resposta dele.
 - [ ] Nada muda em `prod`: nem deploy, nem o `environment` `prod` com revisores. Este fica como proposta.
 
 ### Detalhes Técnicos
@@ -6127,7 +6127,7 @@ Testes: os negativos do bloco e um merge real que chega a staging sem intervenç
 
 ### Primeira volta (2026-12-09): as três decisões prévias
 
-Escrita no ramo `feature/KAM-328-gatilho-por-puxar`, sobre a `main` em `ea306edc`.
+Escrita no ramo `feature/KAM-328-gatilho-por-puxar`, sobre a `main` em `ea306edc` e integrado com a `156894b4`.
 As decisões do fundador chegaram pela coordenação a 2026-12-09, e citam-se tal
 como ele as escolheu. **Nenhum *workflow* se escreveu nesta volta**, por duas
 razões medidas abaixo: a visibilidade dos pacotes não se muda pela via que a
@@ -6139,7 +6139,7 @@ decisão nomeia, e o *scanner* espera pela escolha do fundador, que a pediu
 | O registo | Registo de contentores do GitHub (opção C, «puxar»). A visibilidade pública de cada pacote muda-a «A sessão, pelo gh», pacote a pacote, com registo neste bloco | Nada se mudou: **não há pacote nenhum** (o *workflow* que os publica não existe), e a via nomeada não existe. Ver «A visibilidade não se muda pelo `gh`» | **devolvida ao fundador** |
 | O *scanner* | «A sessão mede e propõe» | Trivy e Grype medidos contra uma imagem nossa, com as licenças lidas das fontes primárias e a saída CycloneDX conferida contra os dois INDÍCIOS do gate 14. Ver «A medição dos dois *scanners*» | **proposta ao fundador**; a escolha é dele |
 | As etiquetas | «A sessão, pelo gh» | Criadas a **2026-12-09, 22:06 UTC**, com `gh label create`: `dinheiro` (`B60205`), `seguranca` (`D93F0B`) e `isolamento` (`5319E7`), sem acento, que é a forma que o `ETIQUETAS_SENSIVEIS` do `aprovacao.py` compara. Medido depois com `gh label list`: as três existem | **feita** |
-| O gate 5 | «Abrir ticket» | Aberto o **KAM-332** (EPIC-01, `../specs/tickets/KAM-332.md`), que diz o que o `make ci-5` correrá e o critério. A matriz `gates-reservados`, o `make ci-5`, o `ADR-L014` (versão 1.1), o `../docs/ci.md` e o `../.github/rulesets/README.md` passam a apontar para ele. **O gate não se ligou**: ligá-lo é decisão do fundador | **feita** |
+| O gate 5 | «Abrir ticket» | Aberto o **KAM-333** (EPIC-01, `../specs/tickets/KAM-333.md`), que diz o que o `make ci-5` correrá e o critério. A matriz `gates-reservados`, o `make ci-5`, o `ADR-L014` (versão 1.1), o `../docs/ci.md` e o `../.github/rulesets/README.md` passam a apontar para ele. **O gate não se ligou**: ligá-lo é decisão do fundador | **feita** |
 
 #### A visibilidade não se muda pelo `gh`
 
@@ -6176,50 +6176,76 @@ públicas), e nenhum segredo entra no cluster.
 
 #### A medição dos dois *scanners*
 
-Medido a 2026-12-10 nesta máquina, contra a imagem `gwy` construída localmente
-(`kamba-validar-gwy`, índice OCI `sha256:2d24cdfd…7fb7`, com o manifesto `amd64`
-`sha256:cfde201c…eac7`), lida do *daemon* do Docker. Cada *scanner* correu na
-imagem oficial, fixada pelo *digest*:
+A imagem medida é a `gwy` construída localmente (`kamba-validar-gwy`), com o
+índice OCI `sha256:2d24cdfd…7fb7` e o manifesto `amd64` `sha256:cfde201c…eac7`.
+Foi lida de duas formas:
 
-- **Trivy 0.77.0** (`ghcr.io/aquasecurity/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36`):
-  `trivy image --format cyclonedx --scanners vuln`. Sem o `--scanners vuln`, o
-  CycloneDX sai sem vulnerabilidades: é SBOM.
-- **Grype 0.122.1** (`ghcr.io/anchore/grype@sha256:661583704a253c0448ed63998b5ea2cd9d5a76ee71eedc4aed439b8ce3e93a1c`):
-  `grype docker:<imagem> -o cyclonedx-json`.
+- **do *daemon*** do Docker: o Grype às 2026-12-09T23:31Z, e o Trivy às
+  2026-12-10T07:32Z;
+- **de um registo local, pelo *digest***, que é a forma do *workflow*: os dois a
+  partir das 2026-12-10T07:59Z. O *push* para esse registo devolveu o *digest*
+  `2d24cdfd…7fb7`, o do índice, e é esse que vai para o lock.
 
-Os dois documentos passaram pelas próprias funções do `../tools/release/imagem.py`
-(`_cyclonedx`, `criticas`, `_nomeia_o_digest`), e não por uma leitura à parte:
+Cada *scanner* correu na imagem oficial, fixada pelo *digest*:
+
+- **Trivy 0.77.0** (`ghcr.io/aquasecurity/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36`),
+  com `trivy image --format cyclonedx --scanners vuln`. Sem o `--scanners vuln`, o
+  CycloneDX sai sem vulnerabilidades: é só o SBOM.
+- **Grype 0.122.1** (`ghcr.io/anchore/grype@sha256:661583704a253c0448ed63998b5ea2cd9d5a76ee71eedc4aed439b8ce3e93a1c`),
+  com `grype <origem> -o cyclonedx-json`.
+
+Os documentos passaram pelas próprias funções do `../tools/release/imagem.py`
+(`_cyclonedx`, `criticas` e `_nomeia_o_digest`), e não por uma leitura à parte:
 
 | | Trivy 0.77.0 | Grype 0.122.1 |
 |---|---|---|
-| Licença, lida do `LICENSE` do repositório | Apache-2.0 | Apache-2.0 (e a do Syft, que faria o SBOM, também) |
+| Licença, lida do `LICENSE` do repositório | Apache-2.0 | Apache-2.0 (a do Syft, que faria o SBOM, também) |
 | CycloneDX | 1.7 | 1.7 |
-| **INDÍCIO 1: `vulnerabilities[]` com `id` e `ratings[].severity`** | **CONFIRMADO**: 192 entradas, todas lidas pelo `criticas` sem `VarrimentoMalformado` | **CONFIRMADO**: 329 entradas, idem. Há *ratings* sem `severity` (só `source`), que o gate já tolera |
-| **INDÍCIO 2: o `metadata.component` nomeia o *digest* do lock** | **CONFIRMADO para o índice**: o `purl` e o `bom-ref` levam `pkg:oci/<nome>@sha256:<índice>`. O manifesto `amd64` não aparece. O lock leva o *digest* que o *push* devolve, que é o do índice, e por isso casam (o *push* real é NÃO VERIFICADO) | **REFUTADO, lido do *daemon***: o `version` é `sha256:03f5ad17…`, que não é o índice, nem o manifesto, nem o *config* (`12ab0edf…`, lido do `docker save`). O gate recusaria com `artefacto-de-outra-imagem`. Lido de um registo, por *digest*, fica NÃO VERIFICADO |
-| SBOM | o mesmo binário, o mesmo `metadata.component` (341 componentes) | outro binário, o Syft (não medido) |
-| Críticas pela regra do gate (`severity: critical` ou `score` ≥ 9,0) | **4**: `CVE-2019-1010022`, `CVE-2025-69720`, `CVE-2026-109383` e `CVE-2005-2541`. A última só é crítica pelo `score` 10 de um *rating* CVSSv2 da NVD, e a Debian dá-lhe `low` | **1**: `CVE-2026-111497` |
-| Tempo, com a base a descarregar pela primeira vez | 212 s (o SBOM a seguir, com a base em *cache*: 3 s) | 1351 s (a rede desta máquina estava lenta: não é número do *runner*) |
-| Incidentes de cadeia de fornecimento | **Sim**: o GHSA-69fq-xp46-6x23 (CVE-2026-33634, 2026-03-19 a 22). A 0.69.4 maliciosa, as imagens 0.69.5 e 0.69.6 no Docker Hub, 76 das 77 *tags* do `trivy-action` e as 7 do `setup-trivy`. A 0.77.0 está fora do intervalo | não procurados: **NÃO VERIFICADO** |
+| **INDÍCIO 1: `vulnerabilities[]` com `id` e `ratings[].severity`** | **CONFIRMADO**: 192 entradas, todas lidas pelo `criticas` sem `VarrimentoMalformado` | **CONFIRMADO**: 329 entradas, idem. 322 *ratings* não têm `severity`, mas têm `score`: são o EPSS da FIRST (de 0 a 1) e o KEV (1). Ver o achado sobre o gate 14, abaixo |
+| **INDÍCIO 2: o `metadata.component` nomeia o *digest* do lock** | **CONFIRMADO nas duas leituras**: o `purl` e o `bom-ref` levam `pkg:oci/<nome>@sha256:<índice>`. O manifesto `amd64` não aparece, e não precisa: o lock leva o índice | **Do *daemon*, REFUTADO**: o `version` é `sha256:03f5ad17…`, que não é o índice, nem o manifesto, nem o *config* (`12ab0edf…`, lido do `docker save`). O gate recusaria com `artefacto-de-outra-imagem`. **Do registo:** **NÃO VERIFICADO**: a corrida pelo *digest* (`registry:<registo>/gwy@sha256:<índice>`) passou dos 60 minutos nesta máquina, com 3,6 GB de memória, e não acabou |
+| O que cataloga | 341 componentes: 340 bibliotecas e o sistema operativo | 3053 componentes: as mesmas bibliotecas (dos *purls*, 323 em comum de 335 e 336, e parte da diferença é só a grafia da *epoch* Debian), **o binário do Node** (`pkg:generic/node@24.21.0`) e 2711 entradas de ficheiro |
+| **O runtime do Node** | **não o vê**: o único «node» é o `@types/node` do npm | vê-o, com 23 vulnerabilidades, entre elas a única crítica que deu |
+| SBOM | o mesmo binário, com o mesmo `metadata.component` | outro binário, o Syft (não medido) |
+| Críticas pela regra do gate (`severity: critical` ou `score` ≥ 9,0) | **4**, nas duas leituras | **1**: a `CVE-2026-111497`, do Brotli embutido no Node, por CPE da NVD, com o *rating* «Listed in CISA KEV». Que o emparelhamento por CPE seja certo é NÃO VERIFICADO |
+| Tempo | 212 s do *daemon*, depois de uma primeira tentativa falhada por falta de certificados de CA no contentor improvisado (não conta). Com a base em *cache*: 61 s do registo, e 3 s para o SBOM | 1351 s do *daemon*, com a base a descarregar por uma rede lenta. Do registo: mais de 60 min, sem acabar. Nenhum dos tempos é número do *runner* |
+| Incidentes na cadeia de fornecimento | **Sim**: o GHSA-69fq-xp46-6x23 (CVE-2026-33634), de 2026-03-19 a 2026-03-23 (UTC). Abrangeu a 0.69.4 maliciosa, as imagens 0.69.5 e 0.69.6 no Docker Hub, 76 das 77 *tags* do `trivy-action` e as 7 do `setup-trivy`. A 0.77.0 está fora desse intervalo | não procurados: **NÃO VERIFICADO** |
 
-**As críticas dos dois não se cruzam**: nenhuma CVE é crítica nos dois. Medem
-bases e emparelhamentos diferentes (341 componentes contra 3053), e um não serve
-de prova do outro.
+**As críticas dos dois não se cruzam**: nenhuma CVE é crítica nos dois. As do
+Trivy são de pacotes Debian, que o Grype também cataloga, mas com bases de
+vulnerabilidades lidas com oito horas de distância. A do Grype está num
+componente que o Trivy não vê. Um não serve de prova do outro.
 
-**Proposta ao fundador: Trivy 0.77.0**, corrido como contentor fixado pelo
-*digest* acima, e **nunca** pelo `trivy-action` nem pelo `setup-trivy`, que foram
-o vector do incidente de Março. A razão é medida: é o único dos dois cuja saída
-passa o gate 14 sem cola, porque nomeia o *digest* do índice no
-`metadata.component`, e faz o SBOM e o varrimento com o mesmo binário. Licença
-Apache-2.0, a registar em `../ci/licenses.yaml` depois da escolha. **O Grype não
-fica excluído**: lido do registo por *digest*, o `metadata.component` dele pode
-nomear o índice. Fica por medir, se o fundador o preferir.
+**A escolha é do fundador, e cada um tem um defeito medido:**
 
-**E um achado sobre o gate 14, que não se corrige aqui:** a regra «`score` ≥
-9,0 em qualquer *rating*» conta os *scores* CVSSv2. Com o Trivy, a `gwy` sai com
-4 críticas, e uma é a `CVE-2005-2541` (o `tar`), que a Debian classifica `low`.
-A primeira corrida do *pipeline* fica vermelha até haver *waivers* do gate 14 ou
-imagens base mais novas. Mudar a regra é mudar o critério de um gate: é decisão
-do fundador, e a medição é esta.
+| | A favor | Contra |
+|---|---|---|
+| **Trivy** | passa o gate 14 sem cola: nomeia o índice no `metadata.component`, do *daemon* e do registo; o SBOM e o varrimento saem do mesmo binário | **é cego ao runtime do Node**, que corre em todas as imagens Node nossas, e é aí que está a única crítica com KEV; e teve o incidente de Março |
+| **Grype** | vê o runtime do Node | do *daemon*, não nomeia o *digest*; do registo, por medir (a corrida não acabou aqui); e o SBOM pede um segundo binário, o Syft |
+
+**Proposta:** **o Trivy para o gate 14**, porque é o único dos dois cuja saída medida passa o formato do gate sem cola. **E o fundador decide também como se cobre o runtime do Node**, que o Trivy não vê. Há duas saídas: o Grype como segundo varrimento, só para o relatório (o gate lê o do Trivy); ou aceitar a lacuna, com a versão do Node fixada pela imagem base e revista à mão. Se o Grype, lido do registo, nomear o índice, passa a ser candidato único, e essa medição faz-se no *runner*.
+
+Qualquer dos dois corre como contentor fixado pelo *digest* acima. O Trivy
+**nunca** pelo `trivy-action` nem pelo `setup-trivy`, que foram o vector do
+incidente de Março. A licença regista-se em `../ci/licenses.yaml` depois da
+escolha.
+
+**E um achado sobre o gate 14, que não se corrige aqui**, porque mudar a regra é
+mudar o critério de um gate. A regra «`severity: critical` ou `score` ≥ 9,0 em
+**qualquer** *rating*» junta fornecedores e escalas:
+
+- **O `score` de qualquer escala.** A `CVE-2005-2541` (o `tar`) só é crítica pelo
+  `score` 10 de um *rating* CVSSv2 da NVD, e a Debian dá-lhe `low`. No Grype, o
+  EPSS (uma probabilidade de 0 a 1) também é lido como se fosse CVSS. Hoje é
+  inócuo, porque nunca passa de 1.
+- **A `severity` de qualquer fornecedor.** A `CVE-2025-69720` só é crítica pelas
+  classificações `azure` e `cbl-mariner`. A NVD e a Red Hat dão-lhe `high` 7,8, e
+  não há *rating* Debian. A `CVE-2019-1010022` tem `debian: low` e é crítica pelo
+  CVSSv3 9,8 da NVD.
+
+Sem o CVSSv2, a `gwy` continuaria com 3 críticas no Trivy, duas delas contra a
+classificação da Debian ou vindas de outra distribuição. A primeira corrida do
+*pipeline* fica vermelha até haver *waivers* do gate 14, imagens base mais novas,
+ou uma regra que o fundador decida.
 
 #### O que o desenho do *job* do cluster já mediu
 
@@ -6227,29 +6253,35 @@ O critério 5 pede as permissões **só no espaço `kamba-staging`, por `Role`**
 `aplicar` que o `release staging` chama escreve e lê fora dele (lido em
 `../tools/k3s_staging/gerar.py` e `aplicar.py`):
 
-- escreve um `Namespace`, duas `ClusterRole` e uma `ClusterRoleBinding`, que são
-  objectos do cluster e não do espaço;
+- escreve um `Namespace`, uma `ClusterRole` e uma `ClusterRoleBinding`
+  (`gerar.py`), que são objectos do cluster e não do espaço;
 - lê o `ConfigMap` `kube-system/kamba-ambiente`, a trava que prova que o cluster
-  é o de `staging` (KAM-271).
+  é o de `staging` (KAM-271);
+- lê as `EndpointSlice` do serviço `kubernetes` no espaço `default`
+  (`api_do_cluster`, chamada no `_aplicar`), para saber o endereço da API.
 
-Um *job* com uma `Role` só em `kamba-staging` não faz nenhuma das três, e o
+Um *job* com uma `Role` só em `kamba-staging` não faz nenhuma das cinco, e o
 Kubernetes recusa a quem cria uma `ClusterRole` sem as permissões que ela dá.
 **A leitura do critério diverge da letra, e a decisão é de quem o escreveu:**
 
 - **Proposta:** o *job* aplica só os objectos do espaço; os do cluster ficam com
   o operador, pelo caminho manual do §3.1, e mudam raramente.
-- **A trava da identidade:** ou uma `Role` em `kube-system` que só dá `get` a esse
-  `ConfigMap`, pelo nome (`resourceNames`), ou uma cópia da marca no espaço
-  `kamba-staging`, escrita pela instalação. A primeira guarda a trava inteira e
+- **As duas leituras fora do espaço:** ou uma `Role` em `kube-system` que só dá
+  `get` a esse `ConfigMap` pelo nome (`resourceNames`), e outra em `default` que só
+  dá `list` às `EndpointSlice`; ou cópias no espaço `kamba-staging`, escritas pela
+  instalação (a marca e o endereço da API). A primeira guarda a trava inteira e
   sai da letra «só no espaço»; a segunda fica na letra e passa a confiar numa
-  marca que quem escreve no espaço também pode escrever.
+  marca que quem escreve no espaço também pode escrever. Dentro de um *pod*, o
+  endereço da API também se lê do ambiente (`KUBERNETES_SERVICE_HOST`), o que
+  dispensaria a segunda leitura (**NÃO VERIFICADO** contra o uso que o `aplicar`
+  lhe dá).
 
 ### Verificação dos Critérios de Aceitação
 
-Quinze caixas (11 critérios e 4 linhas de DoD). **Uma marcada**: a proposta do
-gate 18 (critério 10), que é uma proposta e foi entregue com a medição. As outras
-ficam por marcar, com o estado e o credor. Medido a 2026-12-09 e 2026-12-10 no
-ramo `feature/KAM-328-gatilho-por-puxar`, sobre a `main` em `ea306edc`.
+Quinze caixas (11 critérios e 4 linhas de DoD). **Nenhuma marcada**: cada uma
+fica com o estado e o credor. A proposta do gate 18 (critério 10) está medida,
+mas não à letra (ver a linha dela). Medido a 2026-12-09 e 2026-12-10 no
+ramo `feature/KAM-328-gatilho-por-puxar`, sobre a `main` em `ea306edc` e integrado com a `156894b4`.
 
 | # | Critério | Estado | Evidência | Credor |
 |---|---|---|---|---|
@@ -6262,7 +6294,7 @@ ramo `feature/KAM-328-gatilho-por-puxar`, sobre a `main` em `ea306edc`.
 | 7 | Migrações `expand`/`contract` | **vazia** | Não se tocou | este ticket |
 | 8 | `make ci-16` por PR da release, e se o `github.token` lê as revisões | **vazia** | As etiquetas de que o gate 16 precisa já existem. A leitura das revisões mede-se dentro de um *workflow* | este ticket |
 | 9 | O alerta `reversao_falhou` | **vazia** | Precisa do *job* do critério 5 | este ticket |
-| 10 | Proposta do *job* `gate-18-pipeline`, não ligada | **satisfeito** | O texto exacto está no runbook §6.1. Medido nesta árvore: `release pipeline` → «0 gates saltados sem registo», rc=0. Levada ao fundador pela coordenação a 2026-12-10. Acrescenta um contexto exigido, e não se ligou | — |
+| 10 | Proposta do *job* `gate-18-pipeline`, não ligada | **parcial** | A medição está feita nesta árvore: `release pipeline` → «0 gates saltados sem registo», rc=0. O texto do *job* no runbook §6.1 vem do KAM-078, e a mudança ao agregador (`needs` e `esperados`) está lá em prosa, não em texto exacto. A proposta segue para a coordenação com este PR. Marca-se quando houver o texto exacto do agregador e a resposta do fundador registada. Não se ligou | este ticket; a resposta: o fundador |
 | 11 | Nada muda em `prod` | **parcial** | Esta volta não toca em `prod`: o diff não tem *deploy*, `environment` nem revisores. O critério só se fecha com o ticket inteiro | este ticket |
 
 O DoD fica por marcar: «todos os critérios» espera pelos dez de cima; «nenhum
@@ -6391,4 +6423,4 @@ credor das quatro é este ticket.
 | 1.76 | Dezembro 2026 | **KAM-322** entregue, menos a substituição do Postgres no nó, que espera pela fusão (critério 6, NÃO VERIFICADO, com credor). Os `Client` de arranque saem com desfecho próprio (`sairQuandoCair`), os da fábrica `ligar` largam só o seu no `ligacaoPorFila` do `core-ts`, e os `Pool` levam os dois ouvintes (`vigiarConjunto`). Um ensaio por forma e o inventário das 30 ligações matam os nove mutantes do código e os 17 de sítio | Equipa KAMBÁ |
 | 1.77 | Dezembro 2026 | Escrita como 1.77; renumera-se na integração se outra fundir antes. **KAM-319** entregue: medida no nó, só com leituras, a origem de cada pacote rejeitado à frente do resolvedor, ligada ao Pod e ao contentor (todos na espera, nenhum no contentor do *job*, e a corrida é de cada Pod novo e não do minuto partilhado). O fundador escolheu a opção A, que muda a letra do critério 2 do KAM-309 e do critério 3 deste para contar só o contentor do *job* e o segundo do fim da espera. Os 15 minutos partilhados medidos depois dela fecham o critério 3 deste e o critério 2 e a linha 1 da DoD do KAM-309. Anexo novo: `../docs/evidencia/KAM-319.md` | Equipa KAMBÁ |
 | 1.78 | Dezembro 2026 | Escrita como 1.78; renumera-se na integração se outra fundir antes. **KAM-078 fechado** pelas decisões do fundador de 2026-12-09, trazidas pela coordenação: o gate 5 pela opção A (o `ADR-L014`, citado no comentário do *job* `gates-reservados`, e o `make ci-18` passa de 1 achado a 0); o gatilho `merge → staging` pela C; a guarda do *smoke* a abortar em `staging`; e o ensaio das 1.500 mensagens adiado para o KAM-102. O bloco ganha as secções «Decisões do fundador de 2026-12-09» e «Verificação dos Critérios de Aceitação», com **nenhuma caixa marcada** e as treze devolvidas com credor (a reversão em `staging`, 193 s, fica parcial: a letra pede o `release.lock`), e com a tabela «O que outros blocos esperam do KAM-078», que passa cada um a um credor novo; o `Bloqueia` ganha o KAM-328. A segunda volta deixa de dizer que a sonda lia a cada 2 s: lia a cada 4 s, aproximadamente. **KAM-328** acrescentado, sem implementação: o gatilho por puxar, credor do *pipeline* do KAM-078, que começa pelas três decisões prévias do runbook §6.3 (registo, *scanner* e etiquetas). | Equipa KAMBÁ |
-| 1.79 | Dezembro 2026 | **KAM-328, primeira volta**, sem *workflow*: as três decisões prévias do fundador de 2026-12-09 ficam no bloco, na secção «Primeira volta (2026-12-09): as três decisões prévias». As etiquetas `dinheiro`, `seguranca` e `isolamento` foram criadas pelo `gh`. A visibilidade dos pacotes volta ao fundador, porque a API REST de pacotes não tem rota que a mude e um pacote publicado por *workflow* nasce privado. O *scanner* fica medido (Trivy e Grype contra a imagem `gwy`) e proposto. O desenho do *job* do cluster mede que o `aplicar` escreve objectos do cluster e lê `kube-system`, o que diverge da letra do critério 5. O bloco ganha a «Verificação dos Critérios de Aceitação», com as caixas devolvidas a credor. O gate 5 ganha dono, o **KAM-332** (EPIC-01). | Equipa KAMBÁ |
+| 1.79 | Dezembro 2026 | **KAM-328, primeira volta**, sem *workflow*: as três decisões prévias do fundador de 2026-12-09 ficam no bloco, na secção «Primeira volta (2026-12-09): as três decisões prévias». As etiquetas `dinheiro`, `seguranca` e `isolamento` foram criadas pelo `gh`. A visibilidade dos pacotes volta ao fundador, porque a API REST de pacotes não tem rota que a mude e um pacote publicado por *workflow* nasce privado. O *scanner* fica medido (Trivy e Grype contra a imagem `gwy`) e proposto. O desenho do *job* do cluster mede que o `aplicar` escreve objectos do cluster e lê `kube-system`, o que diverge da letra do critério 5. O bloco ganha a «Verificação dos Critérios de Aceitação», com as caixas devolvidas a credor. O gate 5 ganha dono, o **KAM-333** (EPIC-01). | Equipa KAMBÁ |
