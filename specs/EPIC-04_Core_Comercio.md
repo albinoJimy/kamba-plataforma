@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Core de Comércio |
-| Versão | 1.41 |
+| Versão | 1.42 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -18,7 +18,7 @@ O **Core de Comércio (COM)** é o registo de produtos, encomendas, stock e rese
 
 O epic abre com um **spike de 5 dias** (KAM-041) com critérios de aceitação numéricos e uma matriz de 60 testes de isolamento entre vendedores, porque o Medusa v2 não é multi-tenant nativo (NÃO VERIFICADO) e o Mercur teve falhas de autorização entre vendedores corrigidas a 2026-10-08 (CONFIRMADO, E4). O Mercur fica fora do Piloto. O resto do epic constrói sobre a decisão D3: porta e adaptador (KAM-042), preço opaco e stock não-garantido (KAM-043), encomendas (KAM-044), reservas com expiração (KAM-045), criação idempotente de pedido (KAM-046), módulo `servicos` (KAM-047), lembretes (KAM-048), Catálogo AI (KAM-049), estados adicionais (KAM-050) e o contrato de leitura para o índice (KAM-051). Nunca há fundos de terceiros no COM (ADR-004): reembolsos são manuais.
 
-Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-014. São **20 tickets**: 10 na **Fase 0** (KAM-041 a KAM-047, esqueleto andante, e o KAM-176, o KAM-178 e o KAM-179, acrescentados depois) e 10 na **Fase 1** (KAM-048 a KAM-051, e o KAM-202, o KAM-204, o KAM-279, o KAM-282, o KAM-324 e o KAM-331, acrescentados depois). Piloto = só Fluxo A: `origem = 'plataforma'`, PME light e encomendas multi-vendedor ficam no DDL mas não entram em produção (ADR-011). A documentação oficial do Medusa v2 não foi acessível na pesquisa de 8 de Outubro de 2026 (E4 §6): o que é dito sobre capacidades do Medusa é hipótese a validar no spike, não facto.
+Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-014. São **21 tickets**: 10 na **Fase 0** (KAM-041 a KAM-047, esqueleto andante, e o KAM-176, o KAM-178 e o KAM-179, acrescentados depois) e 11 na **Fase 1** (KAM-048 a KAM-051, e o KAM-202, o KAM-204, o KAM-279, o KAM-282, o KAM-324, o KAM-331 e o KAM-332, acrescentados depois). Piloto = só Fluxo A: `origem = 'plataforma'`, PME light e encomendas multi-vendedor ficam no DDL mas não entram em produção (ADR-011). A documentação oficial do Medusa v2 não foi acessível na pesquisa de 8 de Outubro de 2026 (E4 §6): o que é dito sobre capacidades do Medusa é hipótese a validar no spike, não facto.
 
 ---
 
@@ -60,6 +60,7 @@ Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-01
 | KAM-282 | Os eventos do consumidor de pagamentos e da entrada do canal saem com o `produtor` preenchido | fix | S | P1 | KAM-055 |
 | KAM-324 | O documento 03 diverge do 04 e do dicionário: quem declara o pagamento manual e quantas tentativas antes da DLQ | fix | XS | P2 | KAM-044 |
 | KAM-331 | O Vendedor não diz o preço: a `OfferView` do COM não traz número nem nome | fix | S | P1 | KAM-178 |
+| KAM-332 | O Vendedor não diz o stock: a quantidade da `0033` não chega ao *fact* | fix | S | P2 | KAM-331, KAM-045 |
 
 ---
 
@@ -745,7 +746,7 @@ Commits: feat(KAM-044): …
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-044, KAM-052 |
-| Bloqueia | — |
+| Bloqueia | KAM-332 |
 | Responsável sugerido | Engenheiro de Comércio |
 | Documentos de referência | `../docs/tecnica/03_Core_Comercio_Medusa.md` (§6.2, §6.4, §6.5, §6.6), `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§7), `../docs/tecnica/evidencia/E2_Pagamentos_Angola.md` (§1.2, §1.3), ADR-009, ADR-013 |
 
@@ -3750,7 +3751,7 @@ Entregue pelo PR #372, fundido na `main` em `5592cd39`. Só prosa; nenhum códig
 | Prioridade | P1 |
 | Estimativa | S |
 | Dependências | KAM-178 |
-| Bloqueia | — |
+| Bloqueia | KAM-332 |
 | Responsável sugerido | Comércio e AGR |
 | Documentos de referência | `02_Dicionario_de_Dados_Canonico.md` §3.39 e §3.40, `../services/com/src/port/contrato.ts`, `../services/com/src/produtos/formato.ts`, `../services/agr/src/kamba_agr/tls/com.py`, `../services/agr/src/kamba_agr/verticais/vendedor/fakes.py`, `../services/agr/tests/test_com.py`, `EPIC-03_Agent_Runtime_Verticais.md` (bloco KAM-330) |
 
@@ -3812,6 +3813,82 @@ Medido na árvore do ramo `feature/KAM-331-preco-e-nome-na-oferta`, sobre a `pub
 
 ---
 
+## KAM-332 — O Vendedor não diz o stock: a quantidade da `0033` não chega ao *fact*
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-04 — Core de Comércio |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P2 |
+| Estimativa | S |
+| Dependências | KAM-331, KAM-045 |
+| Bloqueia | — |
+| Responsável sugerido | Comércio e AGR |
+| Documentos de referência | `02_Dicionario_de_Dados_Canonico.md` §3.39, §3.40 e §3.46, `EPIC-05_Pagamentos_Billing.md` (as opções 5 e 6 do KAM-277), `../db/migrations/versions/0033_reservas_de_stock.py`, `../db/migrations/versions/0094_stock_consumir_reservas.py`, `../services/com/src/produtos/formato.ts`, `../services/com/src/port/contrato.ts`, `../services/agr/src/kamba_agr/tls/com.py`, `../services/agr/src/kamba_agr/verticais/vendedor/fakes.py`, `../services/agr/src/kamba_agr/validador/render.py`, `../services/agr/src/kamba_agr/validador/veredicto.py`, `../docs/dividas-documentais.md` (dívida 181) |
+
+### Contexto
+
+O KAM-331 pagou a metade do preço da lacuna do §3.39: a `OfferView` ganhou o `precoMinor`, e o `get_price_stock` real devolve o *fact* `price`. Depois da implantação de `156894b4` em `staging`, a `platform.agent_replies` gravou `stg-carregador - Carregador de parede - 6 000 Kz` às 08:24 UTC de 2026-12-10, em resposta a «quero carregador» enviado pelo WhatsApp do fundador. **A metade do stock ficou em aberto**, e este ticket é o credor dela.
+
+O §6.2 do `../docs/tecnica/02` manda a tool devolver *facts* `price` e `stock`. O executor real não devolve nenhum *fact* `stock`. Hoje dois sítios lêem um *fact* `stock`:
+
+- o renderizador (`_item`), que escreve «N unidades» quando o `_mostrar_de` do Vendedor pede o campo `stock`, e o `_mostrar_de` só o pede quando o *fact* existe;
+- o veredicto (`qty_unbacked`), que só aceita uma quantidade escrita no texto se houver um *fact* `stock` do mesmo `sku`.
+
+O `OUT_OF_STOCK` não usa o *fact*: vem do COM, na reserva.
+
+**A razão escrita no §3.39 está desactualizada.** Diz que a `offer_terms` «tem o *modo* e não a quantidade». Desde a `0033` (KAM-045) ela tem a `stock_quantidade` (anulável: nulo é «não declarada», não zero) e a `stock_reservada`, com o `CHECK` que impede reservar acima da quantidade (§3.46).
+
+**Quem escreve a quantidade fica fora deste ticket, de propósito.** A lista fechada de escritores está no §3.46: a loja de `staging` e a semente de dev, com o papel `kamba_batch`, e a função da `0094`, que só subtrai. O `kamba_app` não tem `UPDATE (stock_quantidade)`, e dar-lho foi a opção 6C, recusada. A escrita pelo dono é a **5B** do EPIC-05: pede o privilégio, uma migração e uma decisão sobre o que significa um número absoluto com vendas em curso, e está proposta como ticket próprio. Daqui resulta uma consequência que este ticket aproveita:
+
+- **sem quantidade declarada não há *fact***, e em produção a quantidade é nula até a 5B chegar;
+- o *fact* só nasce onde a quantidade tem um escritor da lista fechada.
+
+**INDÍCIO, por leitura da `platform.offer_terms` de `staging` a 2026-12-10:** o `stg-carregador` está em `garantido`, com quantidade 20 e uma reservada. O 20 é a constante `STOCK` de `db/loja_staging.py`, que uma nova corrida volta a pôr acima das reservadas.
+
+**Decisão do fundador, antes de implementar:** o cliente ouve o número?
+
+- **(A)** Ouve, e só para `garantido`: «stg-carregador - Carregador de parede - 6 000 Kz - 19 unidades». A reserva da `0033` sustenta o número. O renderizador e o `_mostrar_de` já o fazem sem mudança. *Proposta.*
+- **(B)** Não ouve. O `_mostrar_de` deixa de pedir o campo `stock`, e o *fact* só serve para o veredicto aceitar uma quantidade que o texto cite. Hoje o `compose` não escreve quantidades em prosa, por isso em B o *fact* fica praticamente sem consumidor, e o ticket reduz-se a pagar a dívida 181 por coerência.
+
+### Objectivo
+
+O `get_price_stock` real devolve o *fact* `stock` com a quantidade livre de uma oferta `garantido` que tenha a quantidade declarada, sem que o duplo de ensaio possa divergir dele em silêncio.
+
+### Critérios de Aceitação
+
+- [ ] **Emenda proposta ao dicionário**, §3.39/§3.40: a `OfferView` ganha `stockQuantidade` e `stockReservada`. São as colunas do §3.46 na grafia da porta, como o KAM-331 fez com o `precoMinor`, e a `OfertaDoPainel` já as usa. As duas são **nulas** quando o `stockModo` não é `garantido`, para o contrato não levar números por confirmar. A emenda corrige também a razão desactualizada do §3.39. `canon/dicionario.yaml` regenerado.
+- [ ] **O COM serve os dois campos** com essa regra, e a API interna leva-os como cadeia de dígitos.
+- [ ] **O `get_price_stock` real devolve o *fact* `stock`** = `stockQuantidade - stockReservada` quando os dois vêm preenchidos, e nenhum *fact* caso contrário. Um ensaio mede os três modos e o `garantido` sem quantidade declarada.
+- [ ] **O duplo tem a forma do executor real**, com um modo e uma quantidade por produto, e o ensaio do KAM-331 que prende as duas formas cobre o *fact* `stock`.
+- [ ] **Um ensaio com o executor real prova o que o fundador decidir**, e falha na árvore sem a correcção. Em A, a linha leva «N unidades». Em B, a linha não leva número e o veredicto aceita uma quantidade com *fact*.
+- [ ] **Nenhuma guarda enfraquece:**
+  - o `kamba_app` continua sem `UPDATE (stock_quantidade)` (`db/tests_encomendas/test_consumo_de_stock.py` e a lista fechada de `db/tests_produtos/test_contrato.py` ficam intactos);
+  - o veredicto continua a morder uma quantidade sem *fact*;
+  - o `SQL_RESERVAR` continua a recusar um `garantido` sem quantidade.
+- [ ] **Os comentários que dizem que não há quantidade passam a dizer a verdade:** `services/com/src/produtos/consultas.ts` (o `SQL_AJUSTAR_STOCK`), `services/com/src/produtos/produtos.ts` (a nota do `ajustarStock` e a do `alterarOferta`), `services/agr/src/kamba_agr/tls/com.py` e `fakes.py`.
+- [ ] **A dívida 181 fica paga** e é riscada no mesmo PR: a linha do §6.2 e o comentário do `getOfferView` no §3.2 do `../docs/tecnica/03`.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Revisão adversarial feita, e os achados verificados antes de corrigir.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-332 da KAMBÁ (o fact stock do get_price_stock).
+Lê specs/EPIC-04_Core_Comercio.md (blocos KAM-331 e KAM-332), specs/02_Dicionario_de_Dados_Canonico.md §3.39, §3.40 e §3.46, specs/EPIC-05_Pagamentos_Billing.md (opções 5 e 6 do KAM-277), services/com/src/produtos/formato.ts e services/agr/src/kamba_agr/tls/com.py.
+Antes do primeiro Edit: confirma com o fundador a opção A ou B do Contexto.
+Objectivo: a OfferView traz stockQuantidade e stockReservada (nulas fora de garantido); o get_price_stock real faz da quantidade livre o fact stock.
+Regras: não mexer em privilégios (a escrita pelo dono é a 5B, ticket próprio); o número só no fact; nenhuma guarda enfraquece.
+Testes: a suite do AGR, os testes do COM e os linters rápidos.
+```
+
+---
+
 ## Tabela de aprovação
 
 | Papel | Nome | Assinatura | Data |
@@ -3868,3 +3945,4 @@ Medido na árvore do ramo `feature/KAM-331-preco-e-nome-na-oferta`, sobre a `pub
 | 1.39 | Dezembro 2026 | KAM-257: o risco R6 deixa de ser decisão aberta: a D6 fechou por SeaweedFS no k3s dos servidores do fundador (decisão dele de 2026-12-05, `../docs/tecnica/00_Arquitectura_Solucao.md` §13.3). | Equipa KAMBÁ |
 | 1.40 | Dezembro 2026 | **KAM-324** acrescentado e entregue no PR #372 (o `03` passa a dizer que é o cliente a declarar o pagamento manual e que a DLQ é ao fim de 6 tentativas), e o bloco ganha a «Verificação dos Critérios de Aceitação», que faltava: sem ela o `vagas.py` contava o ticket como aberto. A linha de versão da entrada também faltava, e fica nesta. | Equipa KAMBÁ |
 | 1.41 | Dezembro 2026 | **KAM-331** acrescentado e entregue no mesmo PR: a `OfferView` ganha o `nome`, o `precoMinor` e a `currency` (emenda 1.172 do dicionário), o `get_price_stock` real devolve o *fact* `price` e o nome, e o duplo do Vendedor passa a ter a forma do executor real. O `Bloqueia` do KAM-178 ganha o KAM-331, e as células dos critérios 3 e 5 dele dizem que a metade do preço está paga. | Equipa KAMBÁ |
+| 1.42 | Dezembro 2026 | **KAM-332** acrescentado, e **não entregue no mesmo PR**: o que se entrega é o ticket. É o credor da metade do stock que o KAM-331 deixou em aberto — o *fact* `stock` do `get_price_stock`, lido da quantidade da `0033` e só para `garantido`; a escrita pelo dono fica na 5B do EPIC-05 —, com a decisão do fundador sobre o número ao cliente (A ou B) escrita no Contexto. O `Bloqueia` do KAM-045 e o do KAM-331 ganham o KAM-332. | Equipa KAMBÁ |
