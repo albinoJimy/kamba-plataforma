@@ -466,8 +466,10 @@ jobs:
             else
               leu="nao: $(echo "$leitura" | head -1)"
             fi
-            (cd tools && python -m release --root .. aprovacao --repo "$GITHUB_REPOSITORY" --pr "$n")
-            codigo=$?
+            # O GitHub corre o passo com `bash -e`, e o `set -uo pipefail` nao o desliga:
+            # sem o `||`, uma recusa do `aprovacao` abortava o passo antes do resumo.
+            codigo=0
+            (cd tools && python -m release --root .. aprovacao --repo "$GITHUB_REPOSITORY" --pr "$n") || codigo=$?
             echo "| #$n | $leu | $codigo |" >> "$resumo"
           done
           exit 0
