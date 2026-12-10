@@ -564,8 +564,8 @@ class TestOQueSoORepositorioPodeAfirmar(unittest.TestCase):
         — «um ficheiro que nenhum estrato classifique falha o gate 4 de
         proposito» —, com a diferenca de que aqui nao falhava: passava.
 
-        **O `tests_isolamento` e do *gate* 6 e nao do 8**, e por isso a asercao e
-        sobre a uniao dos dois alvos. Repartir as suites por outros gates no
+        **O `tests_isolamento` e do *gate* 6 e nao do 8**, e o `tests_integracao`
+        e do 5 (KAM-335), pelo que a asercao e sobre a uniao dos tres alvos. Repartir as suites por outros gates no
         futuro continua a passar por aqui; acrescentar uma suite que nenhum gate
         invoque, nao.
         """
@@ -588,7 +588,16 @@ class TestOQueSoORepositorioPodeAfirmar(unittest.TestCase):
             return set(re.findall(r"--suite ([a-z_]+)", resto[:fim]))
 
         declaradas = set(gate_bd_suites())
-        no_ci = invocadas("ci-8") | invocadas("ci-6")
+        # KAM-335: o gate 5 invoca a sua, e so a sua. Nenhuma suite do 8 entra
+        # no 5 (o criterio do ticket): tira-la do 8 mudava o criterio de um
+        # gate que bloqueia, e corre-la nos dois e pagar duas vezes o mesmo.
+        no_5 = invocadas("ci-5")
+        self.assertEqual(
+            no_5 & invocadas("ci-8"),
+            set(),
+            "o gate 5 invoca uma suite que o gate 8 ja corre",
+        )
+        no_ci = invocadas("ci-8") | invocadas("ci-6") | no_5
         self.assertEqual(
             declaradas - no_ci,
             set(),

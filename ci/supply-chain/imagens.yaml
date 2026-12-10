@@ -591,6 +591,15 @@ fontes_adicionais:
       («com Redis indisponivel o GWY responde 503 e nunca 200»). Nao nomeia
       imagem: o `docker stop` e o `docker start` agem sobre um contentor
       existente, e a imagem e o digest da fila estao em `db/fila_do_gate.py`.
+  # KAM-335: o ensaio negativo do gate 5. So pergunta se o Docker existe e
+  # chama o `db/gate_bd.py` e o `infra/storage/contrato.py`, que levantam os
+  # contentores com as imagens que declaram.
+  - ficheiro: db/gate5_negativo.py
+    sem_imagem: >-
+      Confirma que o docker existe e delega o arranque dos contentores no
+      db/gate_bd.py (IMAGEM, e a fila do db/fila_do_gate.py) e no
+      infra/storage/contrato.py (IMAGEM_NODE e o compose do armazenamento),
+      declarados neste inventario. Nao nomeia imagem nem cria contentor.
   # KAM-014: a suite do CHR corre o modulo TypeScript contra a base, com os
   # tres papeis verdadeiros, num contentor Node quando a maquina nao tem `node`.
   # Nao levanta fila nenhuma: a porta do AGR e uma interface, e o que se faz com
