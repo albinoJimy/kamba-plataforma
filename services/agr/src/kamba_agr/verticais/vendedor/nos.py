@@ -1688,10 +1688,8 @@ def retrieve(deps: Dependencias):
         ):
             # KAM-220: «e com dez por cento de desconto?» nao nomeia produto. O
             # do ultimo orcamento volta como oferta, e o `tools_read` completa-o
-            # pelo `get_price_stock` — o modo vem do catalogo, e nao daqui. **O
-            # nome nao vem:** a `OfferView` do COM nao o traz (`tls/com.py`), e
-            # esta linha sai so com o `sku` ate ela o trazer (KAM-330, credor
-            # KAM-178).
+            # pelo `get_price_stock` — o modo **e o nome** vem do catalogo, e nao
+            # daqui: a `OfferView` do COM traz o nome desde o KAM-331.
             return {
                 "ofertas": (
                     {"sku": str(anterior["sku"]), "nome": "", "preco_tipo": "sob_consulta"},
@@ -1755,9 +1753,9 @@ def tools_read(deps: Dependencias):
         if not resultado.ok:
             return {"avisos": _avisos_com(estado, _aviso_do_erro(resultado))}
         por_sku = {linha["sku"]: linha for linha in resultado.data.get("linhas") or ()}
-        # KAM-330: a linha **completa** a oferta e nao a substitui. A `OfferView`
-        # do COM nao traz nome (`tls/com.py`), e substituir deixava a oferta com
-        # o nome vazio: a resposta saia «stg-carregador - » em staging.
+        # KAM-330: a linha **completa** a oferta e nao a substitui. Um campo vazio
+        # da linha (um COM anterior ao KAM-331 nao trazia nome) deixava a oferta
+        # com o nome vazio: a resposta saia «stg-carregador - » em staging.
         ofertas = tuple(
             _oferta_crua({**o, **_sem_vazios(por_sku.get(o["sku"], {}))})
             for o in estado.get("ofertas") or ()

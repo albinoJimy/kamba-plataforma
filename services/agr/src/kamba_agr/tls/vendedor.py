@@ -77,7 +77,7 @@ class ArgumentosDeSearchCatalog(BaseModel):
 
 
 class ArgumentosDeGetPriceStock(BaseModel):
-    """`get_price_stock(skus[])` — devolve *facts* `price` e `stock`."""
+    """`get_price_stock(skus[])` — devolve o *fact* `price`; o `stock` so tem modo (KAM-331)."""
 
     model_config = ConfigDict(extra="forbid")
 

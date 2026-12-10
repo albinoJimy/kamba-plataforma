@@ -276,10 +276,11 @@ export interface TermosDaOferta {
  * A vista da oferta, com os avisos.
  *
  * **Estende a `OfferView` da porta em vez de a substituir.** A porta declara
- * seis campos (dicionário §3.39) e o `getOfferView` devolve-a tal e qual; os
- * `avisos` são o sétimo e vivem aqui, porque acrescentá-los ao tipo da porta era
- * alargar um contrato fechado que o KAM-042 pinou num teste. Quem consome a
- * porta vê seis campos; quem consome o módulo vê sete.
+ * nove campos (dicionário §3.39, seis até à emenda 1.172 do KAM-331, que lhe
+ * deu o `nome`, o `precoMinor` e a `currency`) e o `getOfferView` devolve-a tal
+ * e qual; os `avisos` são o décimo e vivem aqui, porque acrescentá-los ao tipo
+ * da porta era alargar um contrato fechado sem necessidade. Quem consome a
+ * porta vê nove campos; quem consome o módulo vê dez.
  */
 export interface VistaDaOferta {
   readonly sku: string;
@@ -288,6 +289,9 @@ export interface VistaDaOferta {
   readonly stockModo: StockModo;
   readonly disponibilidade: string;
   readonly atualizadoAt: string;
+  readonly nome: string;
+  readonly precoMinor: bigint | null;
+  readonly currency: string;
   readonly avisos: readonly Aviso[];
 }
 
