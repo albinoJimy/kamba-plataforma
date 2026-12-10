@@ -318,7 +318,7 @@ metade medida e devolvida.
 de regra de bloqueio, pelos **dois** caminhos que esta casa já conhece:
 
 - um ***job*** novo acrescenta um contexto exigido ao *ruleset* da `main` e ao
-  agregador «gates do KAM-002», que hoje tem onze `needs`;
+  agregador «gates do KAM-002», que hoje tem doze `needs`;
 - uma **linha num alvo que já corre** muda o **critério** de um portão que já
   bloqueia: a partir desse momento o gate reprova árvores que antes aprovava.
 
@@ -465,3 +465,4 @@ importações é mais longa do que parece.)
 | 1.75 | Dezembro 2026 | **KAM-329: o piso sobe para 137, nas três superfícies.** Medido na árvore do ramo sobre a `main` em `1bbd8726`: **274** emparelhados, e `274 // 2` são 137. | Equipa KAMBÁ |
 | 1.76 | Dezembro 2026 | **KAM-328: o piso sobe para 138, nas três superfícies.** Medido na árvore da integração com a `main` em `15567b49`: **276** emparelhados (a `main`, com o KAM-329 e o KAM-334, mais o bloco do KAM-328, que ganha a secção de verificação), e `276 // 2` são 138. | Equipa KAMBÁ |
 | 1.77 | Dezembro 2026 | Escrita como 1.77; renumera-se na integração se outra fundir antes. **KAM-336: o piso sobe para 139, nas três superfícies.** Medido na árvore da fusão com a `main` em `4990d38f`: **278** emparelhados (277 na `main`, com o #389, mais o bloco do KAM-336, que ganha a secção de verificação), e `278 // 2` são 139. | Equipa KAMBÁ |
+| 1.78 | Dezembro 2026 | KAM-335: o agregador «gates do KAM-002» passa a ter **doze** `needs`, com o gate 5 ligado por decisão do fundador de 2026-12-10. Só a contagem do §«o que ligar custa» muda; o piso não | Equipa KAMBÁ |

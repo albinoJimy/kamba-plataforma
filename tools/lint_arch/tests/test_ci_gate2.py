@@ -137,16 +137,17 @@ class TestSemJobNovo(unittest.TestCase):
     2 precisamente para nao o fazer, e isto e o que o prende.
     """
 
-    def test_o_agregador_continua_a_esperar_onze_gates(self) -> None:
+    def test_o_agregador_continua_a_esperar_doze_gates(self) -> None:
+        # Doze desde o KAM-335, que ligou o gate 5 por decisao do fundador.
         texto = WORKFLOW.read_text(encoding="utf-8")
-        self.assertIn("esperados=11", texto)
+        self.assertIn("esperados=12", texto)
 
     def test_nenhum_job_novo_entrou_no_needs_do_agregador(self) -> None:
         texto = WORKFLOW.read_text(encoding="utf-8")
         inicio = texto.index("      - gate-2-tipos\n")
         bloco = texto[inicio - 200 : inicio + 500]
         nomes = set(re.findall(r"^      - (gate-[a-z0-9-]+)$", bloco, re.M))
-        # Os onze do `needs`, que sao os que o `esperados=11` conta. Esta lista e
+        # Os doze do `needs`, que sao os que o `esperados=12` conta. Esta lista e
         # escrita a mao de proposito, como o `esperados`: um gate novo que entre
         # no `needs` e nao entre aqui faz este teste falhar, e quem o acrescentou
         # vem ler porque.
@@ -159,6 +160,7 @@ class TestSemJobNovo(unittest.TestCase):
                 "gate-3b-nomes-canonicos",
                 "gate-3c-backlog",
                 "gate-4-unit",
+                "gate-5-integracao",
                 "gate-6-isolamento",
                 "gate-7-contratos",
                 "gate-8-migracoes",

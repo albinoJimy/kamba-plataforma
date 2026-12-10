@@ -2,7 +2,7 @@
 
 O `main.json` é a exportação do *ruleset* `main: gates fail-closed do KAM-002`,
 que é a peça de que toda a propriedade *fail-closed* depende: sem ele, os
-**onze** *gates* correm e reportam, e nada impede o *merge*. (Onze a bloquear,
+**doze** *gates* correm e reportam, e nada impede o *merge*. (Doze a bloquear,
 sete contextos exigidos — a diferença está no §«Contexto exigido não é o que
 bloqueia» abaixo, e não é contabilidade.)
 
@@ -227,15 +227,15 @@ exacto do ficheiro**; há um teste que confronta a sua saída, byte a byte, com 
 
 ### «Contexto exigido» não é «o que bloqueia», e confundir os dois já custou
 
-**São sete contextos exigidos e onze *gates* a bloquear**, e a diferença não é
+**São sete contextos exigidos e doze *gates* a bloquear**, e a diferença não é
 um detalhe de contabilidade. Medido a 2026-11-07:
 
 | | Quantos | Quais | O que o guarda |
 |---|---|---|---|
 | **Contextos exigidos** pelo *ruleset* | **7** | *gates* 1, 2, 3, 4, 9, 11 — e o `gates do KAM-002` | o `make ruleset` deste ficheiro, que **não é *gate*** (lacuna 28) |
-| ***Gates* que bloqueiam** | **11** | os seis acima, mais **3b, 3c, 6, 7 e 8** | `esperados=11` no *job* agregador, em execução, **e** `TestSemJobNovo` em [`tools/lint_arch/tests/test_ci_gate2.py`](../../tools/lint_arch/tests/test_ci_gate2.py), no *gate* 4 |
+| ***Gates* que bloqueiam** | **12** | os seis acima, mais **3b, 3c, 5, 6, 7 e 8** | `esperados=12` no *job* agregador, em execução, **e** `TestSemJobNovo` em [`tools/lint_arch/tests/test_ci_gate2.py`](../../tools/lint_arch/tests/test_ci_gate2.py), no *gate* 4 |
 
-Os cinco do meio — 3b, 3c, 6, 7 e 8 — **bloqueiam transitivamente**: estão nos
+Os seis do meio — 3b, 3c, 5, 6, 7 e 8 — **bloqueiam transitivamente**: estão nos
 `needs:` do `gates-em-ambito` (cujo `name:` é `gates do KAM-002`), que é
 *required check*. É por isso que um *gate* novo entra nos `needs:` do agregador
 e **não** nesta lista: escrever no espelho um contexto que o *ruleset* não tem
@@ -245,16 +245,17 @@ bloqueio — acto do fundador. A razão está na lacuna 17 de
 
 **O que isto quer dizer para quem lê esta verificação:** o `make ruleset`
 compara **a lista**, e é só isso que ele promete. Quem garante **a barreira** é
-o *gate* 4, pela lista dos onze `needs:` escrita à mão, e o próprio agregador,
-que conta os resultados e falha se não forem onze. Tirar um *gate* dos `needs:`
+o *gate* 4, pela lista dos doze `needs:` escrita à mão, e o próprio agregador,
+que conta os resultados e falha se não forem doze. Tirar um *gate* dos `needs:`
 é vermelho no *gate* 4; tirar um contexto do *ruleset* é vermelho no
 `make ruleset`; e **tirar o `gates do KAM-002` da lista de contextos** —
-que é o que faria os cinco deixarem de bloquear de uma vez — é vermelho no
+que é o que faria os seis deixarem de bloquear de uma vez — é vermelho no
 `make ruleset` também, porque ele é um dos sete.
 
-Fora dos `needs:` do agregador há dois *jobs* que falham **por desenho** e não
-bloqueiam nada: o `gate 5 — reservado (nao bloqueia)`, até o KAM-335 o ligar, e
-a `vigia — prova nocturna (nao bloqueia)`. Um *job* vermelho que não impede
+Fora dos `needs:` do agregador há um *job* que falha **por desenho** e não
+bloqueia nada: a `vigia — prova nocturna (nao bloqueia)`. O `gate 5 — reservado`
+era o segundo até o KAM-335 o ligar pelos `needs:`, por decisão do fundador de
+2026-12-10 («Só pelos needs»), sem contexto novo no *ruleset*. Um *job* vermelho que não impede
 fusão nenhuma é o que a lacuna 30 descreve.
 
 O `gates do KAM-002` entrou depois dos seis: é o *job* que recusa um *gate*

@@ -6,7 +6,7 @@
 | Fonte normativa | [`specs/01_Engineering_Standards_e_Handoff.md`](../specs/01_Engineering_Standards_e_Handoff.md) §4 (os 18 gates) e §4.1 (limiares) |
 | Desenho | [`docs/tecnica/09_Topologia_Operacao_Escala.md`](tecnica/09_Topologia_Operacao_Escala.md) §7, [`docs/tecnica/08_Seguranca_Conformidade.md`](tecnica/08_Seguranca_Conformidade.md) §4.8 |
 | Plataforma | GitHub Actions ([`.github/workflows/ci.yaml`](../.github/workflows/ci.yaml)) |
-| Estado | Gates 1, 2, 3, 3b, 4, 6, 7, 8, 9 e 11 **activos**; 5 reservado e a falhar; 10 e 12–18 fora de âmbito |
+| Estado | Gates 1, 2, 3, 3b, 3c, 4, 5, 6, 7, 8, 9 e 11 **activos**; nenhum reservado desde o KAM-335; 10 e 12–18 fora de âmbito |
 
 > **Nada está ratificado.** Os limiares, os donos e a plataforma de CI são
 > *proposta* até o fundador os aprovar. Onde este documento diz «proposta», é
@@ -51,7 +51,7 @@ Cada gate é um alvo `make ci-<n>`. O *workflow* só os orquestra. Três razões
 | 3b | Nomes canónicos | `make ci-3b` | Arquitecto de Plataforma | KAM-111 (activo desde o KAM-111) |
 | 3c | Coerência do backlog: o §4 do `specs/INDICE.md`, o bloco de cada ticket e a tabela-resumo do §3 de cada epic | `make ci-3c` | Arquitecto de Plataforma | KAM-138 (activo desde o KAM-138) |
 | 4 | Unit e cobertura — e, desde o KAM-173, as suites Python nas duas ordens, ao lado da cobertura desde o KAM-311 | `make ci-4` | Plataforma | **proposta** |
-| 5 | Integração: cada serviço como processo, e a bateria de contrato do armazenamento, contra PostgreSQL, fila e SeaweedFS descartáveis — a lista fechada está [logo abaixo](#o-que-o-gate-5-corre-kam-335) | `make ci-5` *(reservado: corre em cada PR, sem bloquear)* | Arquitecto de Plataforma (sugerido no KAM-335) | KAM-335, aberto a 2026-12-09 por decisão do fundador; tem conteúdo desde o KAM-335 e corre sem bloquear (`ADR-L014`) até o fundador o ligar |
+| 5 | Integração: cada serviço como processo, e a bateria de contrato do armazenamento, contra PostgreSQL, fila e SeaweedFS descartáveis — a lista fechada está [logo abaixo](#o-que-o-gate-5-corre-kam-335) | `make ci-5` | Arquitecto de Plataforma (sugerido no KAM-335) | KAM-335, aberto a 2026-12-09 por decisão do fundador; ligado a 2026-12-10, também por decisão dele (*job* `gate-5-integracao`, no `needs` do agregador) |
 | 6 | Isolamento de tenant e de contacto: a enumeração das superfícies e a cobertura de casos (KAM-066), o *lint* do `SET LOCAL`, os *logs* sem identificadores (X-11) e a camada SQL (RLS, X-03, X-04, X-05) | `make ci-6` | Segurança | `docs/tecnica/09` §7 (activo desde o KAM-004; o X-11 entrou com o KAM-068; a suite ponta a ponta entrou com o KAM-066) |
 | 7 | Contratos | `make ci-7` | Plataforma | KAM-007 (eventos); KAM-024 (webhooks da Meta, por fazer) |
 | 8 | Migrações: aplicar, reverter, voltar a aplicar | `make ci-8` | Plataforma | `docs/tecnica/09` §7 (activo desde o KAM-003) |
@@ -61,7 +61,7 @@ Cada gate é um alvo `make ci-<n>`. O *workflow* só os orquestra. Três razões
 | 13 (pesquisa) | *Eval* da pesquisa: o `golden_search` contra a linha de base (§14.3 do `docs/tecnica/05`). **Aviso, não bloqueia** | `make ci-13-pesquisa` | Engenheiro de Dados/Pesquisa | KAM-199; aviso por decisão do fundador de 2026-11-16 ([ADR-L012](adr/ADR-L012-pesquisa-no-piloto.md)) |
 | 12, 13 (agente), 14–18 | Categorias, *eval* do agente, imagem, deploy, aprovação, tag | — | ver KAM-067, KAM-078, KAM-088 | — |
 
-`make ci` corre os **onze** activos: os seis do KAM-002 (1, 2, 3, 4, 9 e 11), o 8 do KAM-003, o 6 do KAM-004, o 7 do KAM-007, o 3b do KAM-111 e o 3c do KAM-138. A frase dizia «nove» e depois «dez» — o 7 estava a faltar na conta desde que o KAM-007 o ligou, e o KAM-138 limitou-se a incrementar. `make ci-waivers` valida as excepções.
+`make ci` corre os **doze** activos: os seis do KAM-002 (1, 2, 3, 4, 9 e 11), o 8 do KAM-003, o 6 do KAM-004, o 7 do KAM-007, o 3b do KAM-111, o 3c do KAM-138 e o 5 do KAM-335. A frase dizia «nove» e depois «dez» — o 7 estava a faltar na conta desde que o KAM-007 o ligou, e o KAM-138 limitou-se a incrementar. `make ci-waivers` valida as excepções.
 
 ### O que o gate 5 corre (KAM-335)
 
@@ -188,8 +188,8 @@ novo.** As duas são do *gate* de transferência do ADR-008:
 
 Entraram **neste *gate*** pelo caminho do `log-lint`, do `money-lint` e do
 `env-lint`: um *job* novo acrescenta um contexto exigido ao *ruleset* de `main`,
-e isso é alteração de regra de bloqueio. O `esperados` do resumo continua em
-**11** e os `needs:` do agregador não mudam. O do inventário traz o seu canário —
+e isso é alteração de regra de bloqueio. O `esperados` do resumo e os `needs:`
+do agregador não mudaram com eles. O do inventário traz o seu canário —
 13 ensaios em
 [`tools/lint_arch/tests/test_destinos.py`](../tools/lint_arch/tests/test_destinos.py),
 com as duas direcções e um canário do canário (`litellm_virtual_key` é o nome de
@@ -220,7 +220,7 @@ caminhos que existem.
 Entrou **neste *gate* e não num *job* novo**, pela razão escrita para o
 `log-lint`, o `money-lint` e o `env-lint`: um *job* novo acrescenta um contexto
 exigido ao *ruleset* de `main`, e isso é alteração de regra de bloqueio. O
-`esperados` do resumo continua em **11** e os `needs:` do agregador não mudam.
+`esperados` do resumo e os `needs:` do agregador não mudaram com ele.
 Reusa o `check_commit_message` de
 [`tools/lint_arch/conventions.py`](../tools/lint_arch/conventions.py) e a fonte
 única da forma, [`tools/conventions.json`](../tools/conventions.json) — a mesma
@@ -2072,8 +2072,10 @@ desenho está em [`eventos.md`](eventos.md).
 **Fica no *job* do *gate* 8, e não num *gate* novo.** Precisa do mesmo
 PostgreSQL e das mesmas migrações, e não acrescenta um *job* aos `needs` do
 resumo. O *gate* 5 («integração: serviços contra Postgres e Redis reais»)
-continua reservado: quando um serviço tiver integração para correr, é para lá
-que isto se muda — decisão registada no bloco do KAM-008.
+era reservado; a decisão do bloco do KAM-008 era mudar isto para lá quando um
+serviço tivesse integração para correr. O KAM-335 deu-lhe conteúdo e ligou-o
+sem tirar nada do 8: mudar o critério de um *gate* que bloqueia é decisão do
+fundador.
 
 **Onde isto deixa de correr igual na máquina e no *runner*.** No *runner* há
 `node` no `PATH`. Numa máquina sem ele, a *suite* corre a imagem oficial do Node
@@ -2547,27 +2549,28 @@ deixa activar uma entrada `origem = 'dataset'` que esse relatório mediu.
 
 ---
 
-## 4. Gates reservados (5)
+## 4. Gates reservados (nenhum desde o KAM-335)
 
 Existem no §4 e são implementados pelos tickets que criam o que eles testam.
-Enquanto não têm conteúdo, ficam a **falhar**, de propósito. **O 5 tem conteúdo
-desde o KAM-335** (a lista fechada está no [§2](#o-que-o-gate-5-corre-kam-335)) e
-continua nesta secção só porque ainda não bloqueia: ligá-lo é decisão do
-fundador.
+Enquanto não têm conteúdo, ficam a **falhar**, de propósito. **Não sobra
+nenhum:** o 5, o último, ganhou conteúdo com o KAM-335 (a lista fechada está no
+[§2](#o-que-o-gate-5-corre-kam-335)) e foi ligado pelo fundador a 2026-12-10. O
+que segue fica como regra para um *gate* futuro que o §4 nomeie antes de ter
+ticket.
 
 Não é teimosia: um *job* reservado que passasse em silêncio fazia o pipeline
 parecer que cobre o que não cobre, e nada obrigaria ninguém a ligá-lo. Um *job*
 vermelho com o ticket no nome é um lembrete que não se perde.
 
-No *workflow* estão com `continue-on-error: true` e **fora dos *required
-checks***: aparecem vermelhos em cada PR e não bloqueiam o *merge* hoje. O
+No *workflow* ficam com `continue-on-error: true` e **fora dos *required
+checks***: aparecem vermelhos em cada PR e não bloqueiam o *merge*. O
 registo é o [`ADR-L014`](adr/ADR-L014-gates-reservados-sem-bloquear.md), por
 decisão do fundador de 2026-12-09: correm sem bloquear até o ticket que os cria os
 ligar, e só os que a tabela do ADR lista.
 
-**Sobra um.** O 7 saiu desta lista com o KAM-007, e sair custou três
-alterações e não uma — é o detalhe em que um gate «ligado» fica ligado a
-fingir:
+**O 7 saiu desta lista com o KAM-007, e o 5 com o KAM-335, pelos mesmos três
+passos.** Sair custa três alterações e não uma — é o detalhe em que um gate
+«ligado» fica ligado a fingir:
 
 1. o alvo `ci-7` passou a correr o `contract_diff` em vez do
    `ci_gate_reservado.py`, e entrou no alvo `ci:`;
@@ -3160,8 +3163,8 @@ resposta seria pior do que nomeá-las:
     `types: [edited]` — o título muda sem o ramo mudar — e pôr esse `type` no
     `ci.yaml` faria os doze *jobs* bloqueantes correrem a cada emenda de título
     ou de descrição. O que fica em risco enquanto o contexto não for exigido é
-    exactamente o que o *gate* 5 e a `vigia` demonstram todos os dias: um *job*
-    vermelho que não impede fusão nenhuma. **Fechá-la é acto do fundador** —
+    exactamente o que a `vigia` demonstra (e o *gate* 5 demonstrou até o KAM-335
+    o ligar): um *job* vermelho que não impede fusão nenhuma. **Fechá-la é acto do fundador** —
     acrescentar o contexto aos dois alvos de
     [`../ci/ruleset.yaml`](../ci/ruleset.yaml) e ao espelho, no mesmo movimento.
     A caixa do critério 4 do KAM-164 fica por marcar.
@@ -3357,3 +3360,4 @@ sobrevivem ao PR.
 | 1.77 | Dezembro 2026 | **KAM-078: o registo dos *gates* reservados é o `ADR-L014`**, por decisão do fundador de 2026-12-09 (opção A do runbook de deploy §6.2), e não um *waiver*. O §1, os reservados e o §5 passam a dizer que um ADR citado no comentário do *job* também é registo, que é o que o *lint* do gate 18 já aceitava. | Equipa KAMBÁ |
 | 1.78 | Dezembro 2026 | **O gate 5 ganha dono: o KAM-335**, aberto no PR do KAM-328 pela decisão do fundador de 2026-12-09 («Abrir ticket»). A linha do §2 deixa de dizer «lacuna» e a lacuna 2 do §7 fecha. A matriz `gates-reservados` e o `make ci-5` passam do rótulo velho `KAM-003` para o KAM-335. O critério do gate não muda: continua reservado, sem bloquear, pelo `ADR-L014` | Equipa KAMBÁ |
 | 1.79 | Dezembro 2026 | **KAM-335: o gate 5 passa a ter conteúdo, e continua sem bloquear.** O `make ci-5` deixa de ser o `GATE_RESERVADO` e corre, por esta ordem: o ensaio negativo (`db/gate5_negativo.py`, cinco casos que têm de dar vermelho — sem variáveis de ligação, sem o contentor da fila, sem o do armazenamento); a suite nova `tests_integracao`, com cada serviço como **processo** contra a base e a fila do `db/gate_bd.py` (GWY e entrada, publicador, COM, PAY, onboarding-web, AGR — os três últimos sem nenhum ensaio que os lançasse até aqui); e a bateria de contrato do armazenamento (`infra/storage/contrato.py`), que só corria à mão. A lista fechada, com a razão de cada linha não estar no 8, está no §2. **Nenhuma suite sai do 8**, e o `test_toda_a_suite_de_base_de_dados_e_invocada_por_um_gate` passa a recusar uma suite invocada pelo `ci-5` **e** pelo `ci-8`. O *job* `gates-reservados` passa a arrancar pela acção `preparar` (a toolchain inteira, e não só o Python), pelo que o `test_ci_preparar.py` conta **quinze** *jobs*. Continua com `continue-on-error`, fora do `needs` do agregador e do *ruleset*: ligá-lo é decisão do fundador, e o `ADR-L014` ganha a versão 1.2 | Equipa KAMBÁ |
+| 1.80 | Dezembro 2026 | **KAM-335: o gate 5 é ligado**, por decisão do fundador de 2026-12-10 («Ligar, PR a seguir»). Sai da matriz `gates-reservados` (o *job* sai do `ci.yaml`, porque a matriz ficava vazia) e ganha o *job* `gate-5-integracao`, sem `continue-on-error`, nos `needs` do agregador `gates do KAM-002`, com `esperados=12`, e **sem** contexto exigido novo no *ruleset* (decisão do fundador de 2026-12-10, «Só pelos needs», como o 3b, o 3c, o 6, o 7 e o 8); o `make ci` passa a correr o `ci-5`. Os três passos do §4 são os do gate 7 com o KAM-007. O cabeçalho, a linha 5 do §2, a contagem dos activos (**doze**), o §4 (nenhum reservado) e a lacuna 30 deixam de o dar por reservado; as duas frases que diziam «o `esperados` continua em 11» passam a dizer que não mudou com aqueles *gates*. A linha sai também do `ADR-L014` (1.3) | Equipa KAMBÁ |
