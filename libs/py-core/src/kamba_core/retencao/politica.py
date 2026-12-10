@@ -537,12 +537,25 @@ POLITICA: Final[tuple[Classe, ...]] = (
             _t("platform.onboarding_gate", pendencia=_RELACAO),
             # KAM-236 (revisao da inscricao na base). O desafio do OTP de um
             # caso: so o HMAC do codigo, um por caso, marcado usado no acerto e
-            # no esgotamento (nunca apagado pela aplicacao); sai com o caso.
-            _t("platform.onboarding_otp", pendencia=_RELACAO + "; sai com o caso de onboarding"),
+            # no esgotamento (nunca apagado pela aplicacao).
+            # KAM-248 (decisao do fundador de 2026-12-09, P4 = A): sai pela purga.
+            _t("platform.onboarding_otp", pendencia=_RELACAO),
             # KAM-239 (revisao do guia na base). O estado do guia do ES de um
             # caso: um por caso, os identificadores da Meta do numero ligado e
-            # nunca o numero; nao se apaga pela aplicacao, e sai com o caso.
-            _t("platform.onboarding_guia", pendencia=_RELACAO + "; sai com o caso de onboarding"),
+            # nunca o numero; nao se apaga pela aplicacao.
+            # KAM-248 (decisao do fundador de 2026-12-09, P4 = A): sai pela purga.
+            _t("platform.onboarding_guia", pendencia=_RELACAO),
+            # KAM-248 (decisao do fundador de 2026-12-09, P4 = A). As sessoes do
+            # painel revogadas (KAM-236): um identificador aleatorio ou um corte
+            # e instantes, do tenant. Passaram de `SEM_DADOS_PESSOAIS` para esta
+            # classe porque a purga do encerramento as apaga, e so apaga a
+            # `relacao`.
+            _t("platform.painel_revogacao", pendencia=_RELACAO),
+            # KAM-248 (revisao das provas do encerramento). Os desafios do OTP e
+            # da ligacao ao e-mail do titular: so o HMAC, um por prova e por
+            # tenant, marcados usados (nunca apagados pela aplicacao). Vivem com
+            # o pedido de encerramento e saem pela purga dele, no D30.
+            _t("platform.offboarding_prova", pendencia=_RELACAO),
             # KAM-094 (revisao do catalogo minimo). As tentativas do teste
             # ponta a ponta vivem com o caso, que as aponta por FK composta, e
             # saem com ele. Nenhuma coluna de pessoa: o telefone de onde o dono
@@ -614,9 +627,8 @@ SEM_DADOS_PESSOAIS: Final[Mapping[str, str]] = {
     "platform.module_test_prices": "precos de teste dos modulos, iguais para todos",
     # KAM-095: o limite de clientes novos por 7 dias, uma linha da plataforma.
     "platform.onboarding_capacity": "limite de onboarding da plataforma, sem tenant",
-    # KAM-236: as sessoes do painel revogadas. Um identificador aleatorio da
-    # sessao ou um instante de corte, o tenant e o fim do tecto da sessao.
-    "platform.painel_revogacao": "sessoes revogadas do painel: identificador aleatorio e instantes",
+    # KAM-236: as sessoes do painel revogadas estavam aqui; desde o KAM-248 estao
+    # na classe `relacao`, que e a que a purga do encerramento apaga.
     # KAM-096: o nivel de confianca e o tecto por pedido, uma linha por tenant.
     # O historico das alteracoes vive no `audit_log` (`trust.tecto`).
     "platform.trust_level": "nivel e tecto por pedido do tenant: um limite, sem pessoa",

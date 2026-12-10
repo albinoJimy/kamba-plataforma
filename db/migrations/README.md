@@ -149,8 +149,8 @@ fase = "expand-only"   # acrescenta e não tem descida que valha a pena
 achados. Verifica-o `tools/release/migracoes.py` (`verificar(raiz)`), que lê as revisões
 pelo `ast`, sem as importar.
 
-**As revisões até à `0100` estão dispensadas** (`DISPENSADAS_ATE`): eram as que a `main`
-tinha quando a regra entrou, e uma revisão aplicada não se reescreve — mudar-lhe o texto
+**As revisões até à `0101` estão dispensadas** (`DISPENSADAS_ATE`): eram as que a `main`
+tinha quando a regra entrou (a `0101`, do KAM-248, fundiu antes dela), e uma revisão aplicada não se reescreve — mudar-lhe o texto
 desalinhava o ficheiro do que já correu nas bases. A dispensa é um atalho marcado
 `shortcut:` no código; revê-se se alguma delas voltar a ser editada ou se um ticket as
 classificar.

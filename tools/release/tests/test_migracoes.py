@@ -9,6 +9,9 @@ from pathlib import Path
 from release import migracoes
 from release.tests.apoio import RAIZ
 
+#: A primeira revisão que a regra apanha: a seguir à última dispensada.
+NOVA = f"{migracoes.DISPENSADAS_ATE + 1:04d}"
+
 COM_DOWN = 'def upgrade():\n    op.execute("x")\n\n\ndef downgrade():\n    op.execute("y")\n'
 SEM_DOWN = 'def upgrade():\n    op.execute("x")\n'
 DOWN_VAZIO = SEM_DOWN + '\n\ndef downgrade():\n    """Nada."""\n    pass\n'
@@ -31,24 +34,24 @@ class TestVerificar(unittest.TestCase):
         self.assertIn(contem, achados[0])
 
     def test_conformes_nao_dao_achado(self) -> None:
-        self._revisao("0101_a.py", 'fase = "expand"\n' + COM_DOWN)
+        self._revisao(f"{NOVA}_a.py", 'fase = "expand"\n' + COM_DOWN)
         self._revisao("0102_b.py", 'fase: str = "contract"\n' + COM_DOWN)
         self._revisao("0103_c.py", 'fase = "expand-only"\n' + SEM_DOWN)
         self._revisao("0104_d.py", 'fase = "expand-only"\n' + DOWN_VAZIO)
         self.assertEqual(migracoes.verificar(self.raiz), [])
 
     def test_sem_fase(self) -> None:
-        self._revisao("0101_a.py", COM_DOWN)
-        self._um_achado("0101_a.py: falta `fase")
+        self._revisao(f"{NOVA}_a.py", COM_DOWN)
+        self._um_achado(f"{NOVA}_a.py: falta `fase")
 
     def test_fase_invalida(self) -> None:
         for valor in ("'expandir'", "'Expand'", "None", "FASE"):
             with self.subTest(valor=valor):
-                self._revisao("0101_a.py", f"fase = {valor}\n" + COM_DOWN)
+                self._revisao(f"{NOVA}_a.py", f"fase = {valor}\n" + COM_DOWN)
                 self._um_achado(f"e é {valor}")
 
     def test_fase_so_dentro_de_uma_funcao_nao_conta(self) -> None:
-        self._revisao("0101_a.py", 'def _f():\n    fase = "expand"\n' + COM_DOWN)
+        self._revisao(f"{NOVA}_a.py", 'def _f():\n    fase = "expand"\n' + COM_DOWN)
         self._um_achado("falta `fase")
 
     def test_expand_e_contract_com_down_vazio(self) -> None:
@@ -61,7 +64,7 @@ class TestVerificar(unittest.TestCase):
         for fase in ("expand", "contract"):
             for caso, corpo in corpos.items():
                 with self.subTest(fase=fase, caso=caso):
-                    self._revisao("0101_a.py", f'fase = "{fase}"\n' + corpo)
+                    self._revisao(f"{NOVA}_a.py", f'fase = "{fase}"\n' + corpo)
                     self._um_achado(f"a fase {fase} exige um downgrade()")
 
     def test_revisao_dispensada(self) -> None:
@@ -72,7 +75,7 @@ class TestVerificar(unittest.TestCase):
         self._um_achado("_nova.py: falta `fase")
 
     def test_ilegivel_e_achado_mesmo_dispensada(self) -> None:
-        for nome in ("0001_antiga.py", "0101_nova.py"):
+        for nome in ("0001_antiga.py", f"{NOVA}_nova.py"):
             with self.subTest(nome=nome):
                 for antigo in self.pasta.iterdir():
                     antigo.unlink()
@@ -80,7 +83,7 @@ class TestVerificar(unittest.TestCase):
                 self._um_achado(f"{nome}: o ast não o lê")
 
     def test_bytes_nulos_sao_ilegiveis(self) -> None:
-        (self.pasta / "0101_a.py").write_bytes(b'fase = "expand"\x00\n')
+        (self.pasta / f"{NOVA}_a.py").write_bytes(b'fase = "expand"\x00\n')
         self._um_achado("o ast não o lê")
 
     def test_nome_fora_do_padrao(self) -> None:

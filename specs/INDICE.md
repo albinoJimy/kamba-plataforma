@@ -3,7 +3,7 @@
 **Produto:** KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para o mercado angolano
 **Natureza:** Produto/plataforma standalone (sem cliente institucional)
 **Documentos-fonte:** conjunto técnico [`../docs/tecnica/`](../docs/tecnica/INDICE.md) e [`../docs/exploracao/14-tese-minima-e-plano-de-validacao.md`](../docs/exploracao/14-tese-minima-e-plano-de-validacao.md)
-**Versão do conjunto:** 1.154
+**Versão do conjunto:** 1.155
 **Data de emissão:** Outubro de 2026
 **Classificação:** Documento de Referência — Interno
 **Estado:** backlog **proposto** (nenhum ticket ratificado; ver `00_KAMBA_Carta.md` §6)
@@ -12,7 +12,7 @@
 
 ## 1. Propósito
 
-Este conjunto materializa o **backlog executável** da KAMBÁ para a **Fase 0 (Fundação / esqueleto andante)** e a **Fase 1 (Piloto)**. Decompõe o trabalho em **332 tickets atómicos (KAM-001 a KAM-333)** distribuídos por **11 epics** (KAM-111 a KAM-117 foram acrescentados na consolidação, e o KAM-128 a KAM-148, e o KAM-149 depois dela; todos pertencem aos epics indicados no §3.1), cada um com critérios de aceitação SMART, Definition of Done, testes requeridos e prompt de handoff para o **Claude Code (CLI)**.
+Este conjunto materializa o **backlog executável** da KAMBÁ para a **Fase 0 (Fundação / esqueleto andante)** e a **Fase 1 (Piloto)**. Decompõe o trabalho em **333 tickets atómicos (KAM-001 a KAM-333)** distribuídos por **11 epics** (KAM-111 a KAM-117 foram acrescentados na consolidação, e o KAM-128 a KAM-148, e o KAM-149 depois dela; todos pertencem aos epics indicados no §3.1), cada um com critérios de aceitação SMART, Definition of Done, testes requeridos e prompt de handoff para o **Claude Code (CLI)**.
 
 O que **não** está aqui: a Fase 2 (Clusters) e a Fase 3 (Escala). Esses epics (geo e logística, estafetas, analytics e Score, índice federado, AdsEngine, vitrine SEO, API pública, Fluxo B) só se escrevem quando o **Gate do Piloto (KAM-110)** for verde. Está declarado em §6.
 
@@ -57,10 +57,10 @@ O backlog é a interface entre o conjunto técnico (`../docs/tecnica/`) e a exec
 | EPIC-06 Índice e Pesquisa | KAM-061 – KAM-064, KAM-193, KAM-199, KAM-212 | 7 | 1 |
 | EPIC-07 Segurança e Conformidade | KAM-065 – KAM-074, KAM-112, KAM-113, KAM-149, KAM-189, KAM-205, KAM-274, KAM-286, KAM-300 | 18 | 0–1 |
 | EPIC-08 Topologia e Operação | KAM-075 – KAM-085, KAM-187, KAM-188, KAM-242, KAM-249, KAM-257, KAM-259 – KAM-273, KAM-276, KAM-280, KAM-281, KAM-285, KAM-293, KAM-294, KAM-296, KAM-308, KAM-309, KAM-310, KAM-319, KAM-321, KAM-322, KAM-328 | 45 | 0–1 |
-| EPIC-09 Onboarding e Governação | KAM-086 – KAM-099, KAM-116, KAM-117, KAM-190 – KAM-192, KAM-195, KAM-196, KAM-198, KAM-200, KAM-201, KAM-203, KAM-206 – KAM-210, KAM-218 – KAM-219, KAM-225, KAM-233, KAM-236, KAM-239, KAM-240, KAM-248, KAM-253, KAM-254, KAM-304 | 41 | 1 |
+| EPIC-09 Onboarding e Governação | KAM-086 – KAM-099, KAM-116, KAM-117, KAM-190 – KAM-192, KAM-195, KAM-196, KAM-198, KAM-200, KAM-201, KAM-203, KAM-206 – KAM-210, KAM-218 – KAM-219, KAM-225, KAM-233, KAM-236, KAM-239, KAM-240, KAM-248, KAM-253, KAM-254, KAM-304, KAM-332 | 42 | 1 |
 | EPIC-10 Spikes, Validação e Gates | KAM-100 – KAM-110 | 11 | 0–1 |
 | EPIC-11 Módulos de Entrada | KAM-118 – KAM-127, KAM-211, KAM-215 – KAM-217, KAM-220 – KAM-224, KAM-226 – KAM-228, KAM-230 – KAM-232, KAM-234, KAM-237, KAM-238, KAM-241, KAM-243 – KAM-246, KAM-251, KAM-252, KAM-255, KAM-256, KAM-303 | 38 | 1 |
-| **TOTAL** | **KAM-001 – KAM-333** | **332** | — |
+| **TOTAL** | **KAM-001 – KAM-333** | **333** | — |
 
 ### 3.2 Fases
 
@@ -406,6 +406,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-253 | Re-análise do screening: o produto publicado que uma versão nova da política bloqueia continua visível ao cliente | fix | S | P2 | 1 | KAM-191, KAM-245 |
 | KAM-254 | Guia do ES pelo lote, o que ficou do KAM-239: os efeitos remotos sem atomicidade, o convite sem via e o X-01 sobre a base | fix | M | P2 | 1 | KAM-239 |
 | KAM-304 | Off-boarding: a purga e a exportação tratam uma chave de objecto fora da forma canónica, em vez de falharem a fase | fix | S | P1 | 1 | KAM-252 |
+| KAM-332 | Off-boarding, o que ficou do KAM-248: o pedido do titular de ponta a ponta, o *token* de cada WABA pelo projecto Doppler, a Medusa, o 404 da Graph, o resto da purga e o simulacro | feature | L | P1 | 1 | KAM-248 |
 
 ### EPIC-10 — Spikes, Validação e Gates
 
@@ -658,4 +659,5 @@ Um defeito encontrado fora do escopo não é corrigido no meio de outro ticket: 
 | 1.151 | Dezembro 2026 | **KAM-327 entregue** no **EPIC-02** (1.30), com cinco caixas vazias, e **KAM-329** acrescentado ao mesmo epic, sem implementação: o credor dos três critérios que pedem anfitrião novo (o provedor do HND no AGR, o *webhook* do Chatwoot e o `ConsentGate` na entrada) e do `cliente_reactivou`. Depende do KAM-327. | Equipa KAMBÁ |
 | 1.152 | Dezembro 2026 | **KAM-330** acrescentado ao **EPIC-03** e entregue no mesmo PR: o `tools_read` do Vendedor substituía a oferta da pesquisa pela linha do `get_price_stock`, que no executor real não traz nome, e a resposta saía só com o `sku` (teste de `staging` de 2026-12-09). Número acima dos dois KAM-328 que estavam abertos: o do #380 ficou KAM-328, o do #379 passou a KAM-329, e a contagem e a gama acertam-se aqui, depois deles. | Equipa KAMBÁ |
 | 1.153 | Dezembro 2026 | **KAM-331** acrescentado ao **EPIC-04** e entregue no mesmo PR: a `OfferView` do COM ganha o nome, o preço em unidade menor e a moeda (emenda 1.172 do dicionário), e o `get_price_stock` real passa a devolver o *fact* `price` — em `staging`, «quero carregador» dava `stg-carregador - `, sem preço. Depende do KAM-178, que o ganha no `Bloqueia`. **Superfícies:** a linha do §4, o §3.1 (o EPIC-04 com **20** e o TOTAL a `KAM-001 – KAM-331` com **331**), o §1, o `../README.md` e a prosa do EPIC-07. Total: 331 tickets em 11 epics. | Equipa KAMBÁ |
-| 1.154 | Dezembro 2026 | **KAM-333** acrescentado ao **EPIC-01** (1.73), sem implementação, no PR da primeira volta do **KAM-328** (EPIC-08, 1.79), pela decisão do fundador de 2026-12-09 sobre o gate 5 («Abrir ticket»). Escrito como KAM-331 e renumerado duas vezes: uma casa na integração, depois do KAM-331 do #382; e outra quando o PR #384 abriu com o número seguinte. Espera pelo #384: até ele fundir, a gama tem o buraco desse número. **Superfícies:** a linha do §4, a gama e a contagem do §1, a linha do EPIC-01 (**82**) e o TOTAL do §3.1, a «Tabela Resumo» do epic, o `../README.md` e a prosa do `EPIC-07`. **Aresta recíproca:** o `Bloqueia` do KAM-002. **332** tickets em 11 epics, e **333** depois do #384. | Equipa KAMBÁ |
+| 1.154 | Dezembro 2026 | Escrita como 1.151 e renumerada na integração, depois do KAM-327, do KAM-330 e do KAM-331 (o número do credor passou de KAM-329 a KAM-332, que a `main` tomou entretanto). **KAM-332** acrescentado ao **EPIC-09**, no PR do **KAM-248**, que o abre e não o implementa: o credor das caixas do KAM-248 que não fecharam e do que o fundador decidiu a 2026-12-09 (P1 a P4) e ainda não está feito — o pedido do titular de ponta a ponta, o *token* de cada WABA pelo projecto Doppler, a Medusa, o 404 da Graph, o Chatwoot e a fila na purga, e o simulacro. Número: o menor livre nas quatro fontes (o número seguinte está reclamado por um PR aberto). **Superfícies:** a linha do §4, a gama e a contagem do §1, a linha do EPIC-09 (**42**) e o TOTAL do §3.1, a «Tabela Resumo» do epic e o `../README.md`. **Aresta recíproca:** o `Bloqueia` do KAM-248 ganha o KAM-332. **329** tickets em 11 epics. | Equipa KAMBÁ |
+| 1.155 | Dezembro 2026 | Escrita como 1.154 e renumerada na integração, depois da 1.154 do KAM-332 (#383). **KAM-333** acrescentado ao **EPIC-01** (1.73), sem implementação, no PR da primeira volta do **KAM-328** (EPIC-08, 1.80), pela decisão do fundador de 2026-12-09 sobre o gate 5 («Abrir ticket»). Escrito como KAM-331 e renumerado duas vezes: uma casa na integração, depois do KAM-331 do #382; e outra quando o PR #384 abriu com o número seguinte, que o #383 acabou por tomar ao fundir primeiro. O #384, ainda aberto, renumera quando integrar. **Superfícies:** a linha do §4, a gama e a contagem do §1, a linha do EPIC-01 (**82**) e o TOTAL do §3.1, a «Tabela Resumo» do epic, o `../README.md` e a prosa do `EPIC-07`. **Aresta recíproca:** o `Bloqueia` do KAM-002. **333** tickets em 11 epics. | Equipa KAMBÁ |
