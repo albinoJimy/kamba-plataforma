@@ -597,8 +597,9 @@ export function confirmacaoValida(c: OwnerConfirmation): boolean {
 /**
  * A vista da oferta, formatada com o modo (critérios 2 e 3).
  *
- * Devolve a `OfferView` da porta — **seis campos**, que é o que o §3.39 declara.
- * Os `avisos` do critério 3 são o sétimo e saem pelo `vistaDaOfertaCompleta`,
+ * Devolve a `OfferView` da porta — **nove campos**, que é o que o §3.39 declara
+ * (seis até ao KAM-331, emenda 1.172).
+ * Os `avisos` do critério 3 são o décimo e saem pelo `vistaDaOfertaCompleta`,
  * porque acrescentá-los ao tipo da porta era alargar um contrato fechado que o
  * KAM-042 pinou num teste.
  */
@@ -609,8 +610,8 @@ export async function getOfferView(
 ): Promise<Resultado<OfferView>> {
   const vista = await vistaDaOfertaCompleta(r, sku, agora);
   if (vista.tipo === "erro") return erro(vista.erro);
-  const { avisos: _avisos, ...seisCampos } = vista.valor;
-  return ok(seisCampos);
+  const { avisos: _avisos, ...noveCampos } = vista.valor;
+  return ok(noveCampos);
 }
 
 /** A mesma vista, com os avisos. Para quem consome o módulo e não a porta. */
