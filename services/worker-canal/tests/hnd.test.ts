@@ -1,11 +1,13 @@
 /**
- * As duas rotas do anfitrião do HND (KAM-329): a credencial, a validação do
+ * As três rotas do anfitrião do HND (KAM-329): a credencial, a validação do
  * pedido e o estado que o AGR lê. A máquina e a base estão na bateria
  * `core-ts/tests_bd/modos.bd.test.ts`.
  */
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
+import { ConversaDesconhecidaError } from "@kamba/core-ts/modos";
 
 import { CABECALHO_INTERNO, criarAppDoHnd } from "../src/hnd.ts";
 
@@ -17,8 +19,16 @@ const PEDIDO = { tenant_id: T, contact_id: C, conversation_id: V, handoff_id: "h
 function app(estado: "waiting" | "degraded", aceite = true) {
   const abertos: unknown[] = [];
   const recebidos: unknown[] = [];
+  const disparados: unknown[] = [];
   const hono = criarAppDoHnd({
     credencial: () => "certa",
+    maquina: {
+      async disparar(alvo, gatilho) {
+        disparados.push([alvo.tenantId, alvo.conversationId, gatilho]);
+        if (alvo.conversationId !== V) throw new ConversaDesconhecidaError();
+        return { resposta: { tipo: "transita", para: "pausada" }, modo: "pausada", mudou: true, ganhou: true, eventoId: null };
+      },
+    },
     passagem: {
       async abrir(p) {
         abertos.push(p);
@@ -30,7 +40,7 @@ function app(estado: "waiting" | "degraded", aceite = true) {
       },
     },
   });
-  return { hono, abertos, recebidos };
+  return { hono, abertos, recebidos, disparados };
 }
 
 function post(hono: ReturnType<typeof app>["hono"], rota: string, corpo: unknown, cabecalhos: Record<string, string>) {
@@ -72,4 +82,20 @@ test("o callback leva o tenant e o secret do bot ao HND, e devolve a recusa dele
   assert.deepEqual(a.recebidos, [[T, "s"]]);
   assert.equal((await post(a.hono, "/hnd/callback/nao-uuid", {}, {})).status, 401);
   assert.equal((await post(app("waiting").hono, `/hnd/callback/${T}`, {}, {})).status, 200);
+});
+
+test("a pausa do AGR: credencial, motivo da lista e UUID; dispara pausa_do_assistente", async () => {
+  const a = app("waiting");
+  const cab = { [CABECALHO_INTERNO]: "certa" };
+  const corpo = { tenant_id: T, conversation_id: V, motivo: "handoff_degradado" };
+  assert.equal((await post(a.hono, "/internal/modos/pausa", corpo, {})).status, 401);
+  assert.equal((await post(a.hono, "/internal/modos/pausa", { ...corpo, motivo: "opt_out" }, cab)).status, 400);
+  assert.equal((await post(a.hono, "/internal/modos/pausa", { ...corpo, conversation_id: "x" }, cab)).status, 400);
+  assert.equal(a.disparados.length, 0);
+  const ok = await post(a.hono, "/internal/modos/pausa", { ...corpo, motivo: "abuso" }, cab);
+  assert.equal(ok.status, 200);
+  assert.deepEqual(await ok.json(), { modo: "pausada" });
+  assert.deepEqual(a.disparados, [[T, V, "pausa_do_assistente"]]);
+  // Outra conversa (de outro tenant, ou purgada): 404, e não 500.
+  assert.equal((await post(a.hono, "/internal/modos/pausa", { ...corpo, conversation_id: C }, cab)).status, 404);
 });

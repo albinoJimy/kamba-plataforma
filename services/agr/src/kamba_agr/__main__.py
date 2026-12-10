@@ -84,7 +84,7 @@ from .grafos import (
     loja_do_turno,
     para_validar,
 )
-from .handoff.servico import ProvedorDoHnd, ServicoDeHandoff
+from .handoff.servico import ModosDoHnd, ProvedorDoHnd, ServicoDeHandoff
 from .concierge.substituicao import Substituidor
 from .handoff.retoma import Retomador
 from .orcamento.porta import PortaDeOrcamento
@@ -206,6 +206,12 @@ def _provedor_do_hnd(credencial: Callable[[], str]) -> ProvedorDoHnd | None:
     """O provedor HTTP do HND, se houver anfitriao. Sem ele, a omissao degrada."""
     base = os.environ.get(VARIAVEL_DO_HND, "").strip()
     return ProvedorDoHnd(base=base, credencial=credencial) if base else None
+
+
+def _modos_do_hnd(credencial: Callable[[], str]) -> ModosDoHnd | None:
+    """A `PortaDeModos` pelo mesmo anfitriao (KAM-329, criterio 5). Sem ele, a pausa fica por ligar."""
+    base = os.environ.get(VARIAVEL_DO_HND, "").strip()
+    return ModosDoHnd(base=base, credencial=credencial) if base else None
 
 
 def _executores_do_comercio(cliente: ClienteDoCom | None) -> dict[str, Any]:
@@ -924,10 +930,11 @@ def main() -> int:
     # `async` e a leitura e sincrona (ver `grafos.py`).
     # KAM-329: com `KAMBA_HND_URL`, o pedido de humano vai ao anfitriao do HND,
     # que abre a passagem e dispara `handoff_pedido` na maquina; sem ela, o
-    # `ProvedorPorLigar` degrada, como antes.
-    provedor_do_hnd = _provedor_do_hnd(
-        lambda: segredos.get(SEGREDO_DA_API)  # kamba:secrets-inventory dinamico a constante SEGREDO_DA_API do api_interna.py e a dona do nome; alcanca agr_internal_token
-    )
+    # `ProvedorPorLigar` degrada, como antes. A pausa (handoff degradado, abuso)
+    # vai ao mesmo anfitriao, como `pausa_do_assistente` (emenda 1.171).
+    credencial_do_hnd = lambda: segredos.get(SEGREDO_DA_API)  # noqa: E731 kamba:secrets-inventory dinamico a constante SEGREDO_DA_API do api_interna.py e a dona do nome; alcanca agr_internal_token
+    provedor_do_hnd = _provedor_do_hnd(credencial_do_hnd)
+    modos_do_hnd = _modos_do_hnd(credencial_do_hnd)
     portas_do_grafo = {
         "tools": tools,
         # KAM-224: a resposta do turno grava-se na `agent_replies` e sai como
@@ -941,7 +948,8 @@ def main() -> int:
             canal_de=canal_do_turno,
             aviso=lambda motivo: log.info(outcome="saida", error_code=motivo),
         ),
-        "hnd": ServicoDeHandoff(provedor_do_hnd, metricas=METRICAS),
+        "hnd": ServicoDeHandoff(provedor_do_hnd, modos_do_hnd, metricas=METRICAS),
+        "modos": modos_do_hnd,
         "metricas": METRICAS,
         "admitir": admitir,
         # KAM-235: o nome da loja na apresentacao, lido pela `PortaDeGrafos`
@@ -1004,7 +1012,8 @@ def main() -> int:
     # dois classificadores sem porta deixam decidir as regras, e os `modos` sao
     # o KAM-018. Uma porta por ligar que nao aparece no registo de arranque e
     # uma omissao silenciosa, que e o que o DoD do KAM-186 proibe.
-    for porta in ("classificador", "classificador_de_guarda", "modos", "stt"):
+    por_ligar = ("classificador", "classificador_de_guarda", "stt")
+    for porta in por_ligar + (("modos",) if modos_do_hnd is None else ()):
         log.warn(outcome="grafo_porta_por_ligar", error_code=porta)
 
     # KAM-114. O `Decisor` entra em `/internal/draft-decision` e o

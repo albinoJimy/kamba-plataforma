@@ -530,6 +530,7 @@ async function grupoDoCallbackDoPay(relatorio: Relatorio): Promise<void> {
 
 const ITEM_DO_HND_INTERNO = "rota:worker-canal:hnd:criarAppDoHnd:POST:/internal/handoff";
 const ITEM_DO_HND_CALLBACK = "rota:worker-canal:hnd:criarAppDoHnd:POST:/hnd/callback/:tenantId";
+const ITEM_DA_PAUSA = "rota:worker-canal:hnd:criarAppDoHnd:POST:/internal/modos/pausa";
 
 /**
  * As duas rotas do anfitriao do HND (KAM-329), sem base: o `criarAppDoHnd` real
@@ -553,6 +554,12 @@ async function grupoDoHnd(relatorio: Relatorio): Promise<void> {
     };
     app = criarAppDoHnd({
       credencial: () => "credencial-de-ensaio-x01",
+      maquina: {
+        disparar: async () => {
+          chamadas += 1;
+          return { resposta: { tipo: "transita", para: "pausada" }, modo: "pausada", mudou: true, ganhou: true, eventoId: canario };
+        },
+      },
       passagem: {
         abrir: async () => {
           chamadas += 1;
@@ -586,6 +593,14 @@ async function grupoDoHnd(relatorio: Relatorio): Promise<void> {
       }),
     );
   }
+  const pausa = JSON.stringify({ tenant_id: tenantB, conversation_id: tenantB, motivo: "abuso" });
+  for (const cabecalhos of [{}, { "x-kamba-interno": canario }]) {
+    relatorio.rotas.push(
+      await medir(ITEM_DA_PAUSA, "POST", "/internal/modos/pausa", app, {
+        method: "POST", body: pausa, headers: { "content-type": "application/json", ...cabecalhos },
+      }),
+    );
+  }
   for (const alvo of [tenantB, canario]) {
     for (const cabecalhos of [{}, { "x-kamba-hnd-bot": segredoDeA }]) {
       const medida = await medir(ITEM_DO_HND_CALLBACK, "POST", `/hnd/callback/${encodeURIComponent(alvo)}`, app, {
@@ -599,7 +614,7 @@ async function grupoDoHnd(relatorio: Relatorio): Promise<void> {
     relatorio.rotas.push({
       item: ITEM_DO_HND_INTERNO, metodo: "POST", caminho: "/internal/handoff",
       estado: 0, corpo: "", cabecalhos: {}, executado: false,
-      nota: `a passagem foi chamada ${chamadas} vez(es) com o que se sabe de B`,
+      nota: `a passagem ou a maquina foram chamadas ${chamadas} vez(es) com o que se sabe de B`,
     });
   }
 }

@@ -105,6 +105,18 @@ export const BOTOES = ["continuar", "falar_com_a_loja", "saber_mais"] as const;
 export type BotaoDoAviso = (typeof BOTOES)[number];
 
 /**
+ * O que o cliente lê em cada botão (KAM-329). *Proposta* do texto v1 do aviso,
+ * aprovado pelo fundador a 2026-12-10; o `id` é o que volta e o que decide, e o
+ * título nunca se lê de volta. O tecto de caracteres de um título da Meta é
+ * INDÍCIO, e os três ficam curtos.
+ */
+export const TITULOS_DOS_BOTOES: Readonly<Record<BotaoDoAviso, string>> = {
+  continuar: "Continuar",
+  falar_com_a_loja: "Falar com a loja",
+  saber_mais: "Saber mais",
+};
+
+/**
  * O que um contacto pode fazer chegar ao gate.
  *
  * **Seis entradas**, que são as do «6 entradas × 3 estados» dos Testes
@@ -160,6 +172,14 @@ export const AVISOS_ANTES_DO_HUMANO = 2;
 
 /** O prefixo da chave de idempotência do aviso. Ver `consultas.ts`. */
 export const PREFIXO_DO_AVISO = "aviso";
+
+/**
+ * O sufixo da chave de um aviso enviado com a conversa em `pausada` (KAM-329):
+ * `aviso:{conversation_id}:{n}:pausa`. O `n` continua a contar todos os avisos
+ * da conversa (o tecto do critério 3), e o sufixo é o que diz ao «Continuar»
+ * seguinte que o aviso saiu **em pausa** (critério 4 do KAM-329).
+ */
+export const SUFIXO_EM_PAUSA = ":pausa";
 
 /** O resultado de uma passagem pelo gate. */
 export interface Decisao {

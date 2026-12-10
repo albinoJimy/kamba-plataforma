@@ -10,6 +10,10 @@
  * - `POST /hnd/callback/:tenantId` — o *agent bot* do Chatwoot. Autenticada pelo
  *   `secret` do bot deste tenant (o `receber` do HND, §3.15); com `resolved`, a
  *   máquina dispara `handoff_resolvido`.
+ * - `POST /internal/modos/pausa` — o AGR pausa a conversa (o *handoff* degradou,
+ *   ou o cliente abusou). Mesma credencial da primeira; a máquina dispara
+ *   `pausa_do_assistente` (emenda 1.171, aceite a 2026-12-10). Responde 200 com
+ *   o modo que fica, ou 404 quando a conversa não é deste tenant.
  *
  * O processo que monta isto (o `Handoff` com o cliente do Chatwoot, os *tokens*
  * do cofre, a fila do espelho e a retoma) não nasce aqui: o Chatwoot de
@@ -19,7 +23,12 @@
 
 import { CABECALHO_DO_BOT, type Corpo, type Veredicto, segredoConfere } from "@kamba/core-ts/hnd";
 import type { Logger } from "@kamba/core-ts/logger";
-import type { PedidoDaPassagem, passagemPelaMaquina } from "@kamba/core-ts/modos";
+import {
+  ConversaDesconhecidaError,
+  type MaquinaDeModos,
+  type PedidoDaPassagem,
+  type passagemPelaMaquina,
+} from "@kamba/core-ts/modos";
 import { Hono } from "hono";
 
 /** A credencial de rede, o mesmo cabeçalho do `agr_shim.ts` e do AGR. */
@@ -27,6 +36,7 @@ export const CABECALHO_INTERNO = "x-kamba-interno";
 
 export interface MontagemDoHnd {
   readonly passagem: ReturnType<typeof passagemPelaMaquina>;
+  readonly maquina: Pick<MaquinaDeModos, "disparar">;
   /** Lida a cada pedido: o segredo roda (`agr_internal_token`). */
   readonly credencial: () => Promise<string> | string;
   readonly log?: Logger;
@@ -51,6 +61,18 @@ function lerPedido(corpo: unknown): PedidoDaPassagem | null {
   };
 }
 
+/** Os dois motivos da `PortaDeModos.pausar` do AGR (`handoff/servico.py`, `vendedor/nos.py`). */
+export const MOTIVOS_DA_PAUSA = ["handoff_degradado", "abuso"] as const;
+
+function lerPausa(corpo: unknown): { tenantId: string; conversationId: string } | null {
+  if (typeof corpo !== "object" || corpo === null) return null;
+  const c = corpo as Record<string, unknown>;
+  if (typeof c.tenant_id !== "string" || !UUID.test(c.tenant_id)) return null;
+  if (typeof c.conversation_id !== "string" || !UUID.test(c.conversation_id)) return null;
+  if (!(MOTIVOS_DA_PAUSA as readonly unknown[]).includes(c.motivo)) return null;
+  return { tenantId: c.tenant_id, conversationId: c.conversation_id };
+}
+
 export function criarAppDoHnd(m: MontagemDoHnd): Hono {
   const app = new Hono();
   app.onError((erro, c) => {
@@ -69,6 +91,21 @@ export function criarAppDoHnd(m: MontagemDoHnd): Hono {
       return c.json({ estado: aberto.estado }, 503);
     }
     return c.json({ external_id: aberto.externalId, estado: aberto.estado }, 200);
+  });
+
+  app.post("/internal/modos/pausa", async (c) => {
+    if (!segredoConfere(c.req.header(CABECALHO_INTERNO) ?? null, await m.credencial())) {
+      return c.json({ error: "unauthorized" }, 401);
+    }
+    const alvo = lerPausa(await c.req.json().catch(() => null));
+    if (alvo === null) return c.json({ error: "invalid" }, 400);
+    try {
+      const { modo } = await m.maquina.disparar(alvo, "pausa_do_assistente");
+      return c.json({ modo }, 200);
+    } catch (erro) {
+      if (erro instanceof ConversaDesconhecidaError) return c.json({ error: "not_found" }, 404);
+      throw erro;
+    }
   });
 
   app.post("/hnd/callback/:tenantId", async (c) => {

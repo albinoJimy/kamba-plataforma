@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Canais WhatsApp e Handoff |
-| Versão | 1.31 |
+| Versão | 1.32 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/10_Onboarding_Governanca.md` (§6–§7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
@@ -4174,8 +4174,8 @@ partir de onde o facto acontece, cada um com o `conversation.mode_changed` v3.
   serviço que recebe o *webhook*, com a assinatura verificada.
 - [ ] O `ConsentGate` corre onde a mensagem do cliente entra e chama a `portaDoConsentGate` nos dois sentidos; o
   comportamento da loja sem `consent_texts` decide-se antes de o ligar.
-- [ ] O `cliente_reactivou` dispara-se só quando o KAM-022 diz que o aviso saiu.
-- [ ] A `PortaDeModos.pausar` do AGR é ligada pelo gatilho que a emenda 1.171 do dicionário propõe, **se** o fundador
+- [x] O `cliente_reactivou` dispara-se só quando o KAM-022 diz que o aviso saiu.
+- [x] A `PortaDeModos.pausar` do AGR é ligada pelo gatilho que a emenda 1.171 do dicionário propõe, **se** o fundador
   a aceitar; se não, o critério devolve-se com a decisão.
 
 ### Definition of Done
@@ -4186,19 +4186,41 @@ partir de onde o facto acontece, cada um com o `conversation.mode_changed` v3.
 
 ### Verificação dos Critérios de Aceitação
 
-**Zero de cinco caixas marcadas.** Os critérios 1 e 2 estão ligados em código, com a bateria contra a base, e ficam
-**parciais** porque nenhum processo serve o anfitrião em *staging*: o Chatwoot que lá corre está vazio (0
-`platform_apps`, 0 `accounts`, 0 `agent_bots`, medido a 2026-12-10), e arrancá-lo é o **KAM-332**, aberto neste PR.
-Os critérios 3 e 5 esperam pelas duas decisões do fundador, pedidas à sessão-mãe a 2026-12-10 com as opções e a
-consequência medida de cada uma; o 4 depende do 3, e a leitura do «aviso» foi pedida no mesmo pedido.
+**Duas de cinco caixas marcadas; três vazias, todas com credor KAM-332.** Os critérios 1, 2 e 3 estão ligados em
+código e testados, e ficam **parciais** pelo que falta em *staging*: o Chatwoot que lá corre está vazio (0
+`platform_apps`, 0 `accounts`, 0 `agent_bots`, medido a 2026-12-10), nenhum processo serve o anfitrião do HND, e o
+gate no CHR ainda não correu contra uma mensagem real. Os critérios 4 e 5 fecham-se em código.
+
+**Decisões do fundador de 2026-12-10**, pedidas pela sessão de execução e respondidas pela coordenação:
+
+1. **Critério 3 — opção C.** O `ConsentGate` falha fechado sem texto vigente em `consent_texts`; o texto `transacao`
+   v1 aprovado nesse dia («Aprovo assim», com três frases a confirmar por parecer: A-01, A-02 e A-08) é semeado
+   **só em *staging***, pelo `db/loja_staging.py`. Nenhuma migração o leva a `prod`.
+2. **Critério 5 — opção A.** A emenda 1.171 é aceite: o nono gatilho `pausa_do_assistente` leva `bot → pausada`, e o
+   contrato v3 do `conversation.mode_changed` não muda (dicionário, emenda 1.173; `../docs/tecnica/01` §10.2, v1.9).
+3. **Critério 4 — a leitura proposta é confirmada.** Em `pausada` o gate envia o aviso, e o «Continuar» depois dele
+   dispara o `cliente_reactivou`.
 
 | Critério | Estado | Evidência |
 |---|---|---|
 | 1 — o pedido de humano do AGR dispara `handoff_pedido` só quando o provedor aceitou, sem SQL em Python | **parcial — caixa vazia** | **O caminho (proposta do executor):** o AGR chama o `ProvedorDoHnd` (`handoff/servico.py`), que faz `POST /internal/handoff` com o `x-kamba-interno` ao anfitrião do HND no `worker-canal` (`src/hnd.ts`, `criarAppDoHnd`); este corre o `openHandoff` numa transacção e, **só com a passagem em `waiting`**, a máquina noutra, depois do `COMMIT` (`passagemPelaMaquina`, `modos/ligacao.ts`). Uma passagem `degraded` responde 503 e o AGR levanta `HandoffIndisponivel`, como antes. O AGR liga-o com `KAMBA_HND_URL`; sem ela fica o `ProvedorPorLigar`. `tests_bd/modos.bd.test.ts`: «o provedor aceitou: `bot -> humano` com a v3» e «o provedor nao aceitou (`degraded`): a conversa fica em `bot` e nada se emite»; `services/worker-canal/tests/hnd.test.ts` (401 sem credencial, 400 sem campo ou sem UUID, 200/503); `services/agr/tests/test_handoff.py`, `TestProvedorDoHnd`. O AGR não liga isto por omissão, e não deve antes do KAM-332: a mensagem «humano a caminho» sai **depois** de a conversa passar a `humano`, e o guarda suprime-a (achado 1 da revisão adversarial, **confirmado**; está nos critérios do KAM-332). Falta o processo em *staging*: credor **KAM-332** |
 | 2 — `resolved` do Chatwoot dispara `handoff_resolvido` no serviço que recebe o *webhook*, com a assinatura verificada | **parcial — caixa vazia** | A rota `POST /hnd/callback/:tenantId` passa o `x-kamba-hnd-bot` ao `receber` do HND, que verifica o `secret` do bot do tenant (§3.15) e pede a retoma; com `resolved`, a conversa lê-se pela passagem **e** pelo `external_id` do *callback* (`SQL_CONVERSA_DA_PASSAGEM`), e a máquina corre depois do `COMMIT`. `tests_bd/modos.bd.test.ts`: «o `resolved` devolve-a a `bot` com a v3» e «um `resolved` de outra conversa do provedor, ou de outro tenant, nao transita» e «um `resolved` atrasado de uma passagem antiga nao devolve a `bot` a conversa da passagem actual» (achado 3 da revisão). Nesta bateria o `receber` é um duplo: a verificação do `secret` é a do `receber` do KAM-019 (`tests/hnd.provedor.test.ts`), que esta cola chama sem a embrulhar numa transacção — embrulhada, a retoma ao AGR corria com a linha da passagem trancada (achado 2 da revisão). O *callback* do bot vem do Chatwoot pela rede interna, sem rota pública. Falta o processo em *staging*: credor **KAM-332** |
-| 3 — o `ConsentGate` na entrada, nos dois sentidos; o comportamento sem `consent_texts` decide-se antes | **à espera da decisão do fundador — caixa vazia** | `consent_texts` tem 0 linhas em *staging* (a tabela é global). Opções pedidas: A falha fechada já; B atrás de interruptor; C falha fechada com texto provisório semeado só em *staging* (recomendada); D falha aberta, recusada pelo ADR-010 |
-| 4 — `cliente_reactivou` só quando o KAM-022 diz que o aviso saiu | **à espera — caixa vazia** | Depende do 3. E a letra pede uma leitura: o «PARAR» revoga só a finalidade de *marketing*, e depois dele o gate dá `seguir` sem aviso — à letra, uma conversa pausada nunca reactivava. A leitura proposta (em `pausada`, o gate envia o aviso, e o «Continuar» depois dele dispara `cliente_reactivou`) foi pedida com as duas decisões |
-| 5 — a `PortaDeModos.pausar` pelo gatilho da emenda 1.171, se aceite | **à espera da decisão do fundador — caixa vazia** | Opções pedidas: A aceitar o nono gatilho `pausa_do_assistente` (`bot → pausada`; o contrato v3 não muda) — recomendada; B recusar, e a degradação continua sem pausar |
+| 3 — o `ConsentGate` na entrada, nos dois sentidos; o comportamento sem `consent_texts` decide-se antes | **parcial — caixa vazia** | **Decidido antes de ligar** (decisão 1). O gate corre no passo 5c do CHR (`chr/chr.ts`), para a mensagem do **cliente** em `bot` e em `pausada`, antes do AGR; o `worker-canal-entrada` monta-o por tenant com a `portaDoConsentGate` da máquina como `MudarModo` («Falar com a loja» → `handoff_pedido`, «PARAR» → `opt_out`) e envia o aviso pelo `Saida` do KAM-015 (`avisoDaEntrada`, `doBot: false`, com os botões «Continuar», «Falar com a loja», «Saber mais»). Uma mensagem barrada não chega ao AGR e conta-se em `chr_resolve_total{desfecho="barrado_pelo_consentimento"}`; sem texto vigente não sai nada e a loja fica muda. `tests/chr.consentimento.test.ts` (barra em `bot`, autoriza, o dono não passa, «Falar com a loja» vai ao dono, em `pausada` reactiva ou fica); `tests/consentimento.test.ts` (os dois sentidos da porta `modo`, já do KAM-022); `db/tests/test_loja_staging.py`, «o texto do consentimento e o aprovado e so um» (86 testes OK contra o PostgreSQL descartável). A `hora` da prova é o `timestamp` da Meta, que a explosão passa a levar (`tests/entrada.explosao.test.ts`). Falta: a semente corrida em *staging* e uma mensagem real a passar pelo gate — credor **KAM-332** |
+| 4 — `cliente_reactivou` só quando o KAM-022 diz que o aviso saiu | **satisfeito** | Pela leitura confirmada (decisão 3). Em `pausada`, o gate corre com `emPausa`: o texto e o «outro» recebem o aviso mesmo com consentimento válido, e os avisos em pausa levam a chave `aviso:<conversa>:<n>:pausa`; um «Continuar» só autoriza depois de um aviso **em pausa** (`accaoDoAviso`, `decisao.ts`). Só então o `consentimentoPelaMaquina` dispara `cliente_reactivou`, e o AGR só recebe a mensagem se a máquina devolver `bot`. `tests/consentimento.test.ts`, «o gate com a conversa em `pausada`» (cinco casos, a matriz inteira em pausa); `tests/chr.consentimento.test.ts`, «em `pausada` com o gate a autorizar dispara `cliente_reactivou`, e so ai» e «uma reactivacao que a maquina nao fez nao invoca o AGR». **Só contam os avisos da pausa corrente** — desde o último `conversation.mode_changed` para `pausada` no outbox (`SQL_INICIO_DA_PAUSA`) —, para o tecto e para o «Continuar»: um «Continuar» de uma pausa antiga não reactiva a de agora, e dois avisos de antes da pausa não a levam a humano sem aviso (achados 1 e 2 da revisão adversarial, **confirmados** e corrigidos). `tests_bd/consentimento.bd.test.ts`, «o tecto e o «Continuar» contam so os avisos da pausa corrente», contra o PostgreSQL. Limite escrito como `shortcut:`: com o evento já purgado pela retenção do outbox, contam os avisos em pausa de todas as pausas |
+| 5 — a `PortaDeModos.pausar` pelo gatilho da emenda 1.171, se aceite | **satisfeito** | Pela decisão 2. `GATILHOS` com nove valores e a `TABELA` com 36 células (`modos/contrato.ts`, `transicoes.ts`; `tests/modos.transicoes.test.ts`, «as treze transicoes, com a fonte de cada uma»). O AGR liga a porta pelo `ModosDoHnd` (`handoff/servico.py`), que faz `POST /internal/modos/pausa` com o `x-kamba-interno` e o motivo no corpo; o anfitrião do HND dispara `pausa_do_assistente` (`hnd.ts`: 401 sem credencial, 400 com motivo fora de `handoff_degradado`/`abuso`, 404 para conversa desconhecida). O `ServicoDeHandoff` degradado pausa com `handoff_degradado`. `services/agr/tests/test_handoff.py`, `TestModosDoHnd`; `services/worker-canal/tests/hnd.test.ts`; a rota no X-01 (`x01_rotas.py`, condutor `hnd`: 8 ataques, 8 × 401). Como o `handoff_pedido`, a pausa dispara antes de a mensagem ao cliente sair, e o guarda suprime-a: está no critério do KAM-332 |
+
+**A revisão adversarial desta parte** (um revisor que recebeu o código e os requisitos) deu oito achados. Corrigidos: os
+dois da pausa corrente (acima); o envio do aviso por um canal sem credencial passa a `null` e não falha o *job*
+(`avisoPeloEnvio`, `services/worker-canal/tests/entrada.test.ts`); o gate só corre com a matriz de estados a deixar
+processar, e num tenant `pendente`, `suspenso` ou `encerrado` a mensagem segue para a recusa do estado como antes; e a
+pausa por abuso que falha no HND deixa o turno seguir com a escalada `pausa_falhou` (dicionário §3.51, emenda 1.173;
+`services/agr/tests/test_guardas.py`). Devolvidos ao KAM-332: o anfitrião do HND sem processo (já critério dele) e o
+«Falar com a loja» que muda o modo sem abrir passagem (PLAUSÍVEL; critério novo). O achado dos testes por duplo
+paga-se com a bateria contra a base acima.
+
+**Dois defeitos do `ConsentGate` (KAM-022), devolvidos ao KAM-332.** O «Saber mais» reenvia o mesmo texto do aviso
+(dívida 78 de `../docs/dividas-documentais.md`), e a confirmação do «PARAR» reenvia o texto inteiro do aviso, sem
+botões, em vez de uma confirmação própria. Os dois pedem um texto novo, e o texto ao cliente é do fundador.
 
 ### Handoff para Claude Code
 
@@ -4254,6 +4276,15 @@ Que um pedido de humano em *staging* abra uma conversa no Chatwoot e deixe um `c
   `humano`. Hoje o guarda (`modos/guarda.ts`) suprime qualquer envio do bot fora de `bot`, e o `handoff_pedido`
   dispara antes de a mensagem sair (achado 1 da revisão adversarial do KAM-329). Mexer no invariante do §10.2 é
   decisão do fundador.
+- [ ] O texto `transacao` v1 está em `consent_texts` de *staging* (`python db/loja_staging.py ... semear`), e uma
+  mensagem real de um cliente passa pelo `ConsentGate` do KAM-329: o aviso chega com os três botões, o «Continuar»
+  deixa uma linha em `consent_actual`, e a mensagem seguinte chega ao AGR. Em *staging*, a pausa do assistente e o
+  «Continuar» numa conversa pausada deixam cada um um `conversation.mode_changed` v3 com `publicado_at`.
+- [ ] O «Saber mais» envia um texto próprio e não o mesmo aviso (dívida 78), e a confirmação do «PARAR» tem texto
+  próprio, sem reenviar o aviso; os dois textos aprovados pelo fundador antes de entrarem.
+- [ ] O «Falar com a loja» do `ConsentGate` (e o terceiro texto livre) abre uma passagem no HND, como o pedido de
+  humano do AGR, em vez de só mudar o modo: hoje a conversa passa a `humano` sem ninguém do outro lado, e só o
+  `sem_humano_24h` a tira de lá (achado 7 da revisão adversarial do KAM-329, PLAUSÍVEL).
 - [ ] O anfitrião aguenta pedidos concorrentes (uma ligação por pedido, ou um *pool*), e o tecto do AGR
   (`TIMEOUT_DO_HND_S`) cobre o pior caso do anfitrião (três chamadas ao Chatwoot de 10 s cada): com um tecto mais
   curto, o AGR degrada enquanto o anfitrião põe a conversa em `humano`. O `abrir` do AGR é síncrono e prende a
@@ -4343,3 +4374,4 @@ com a v3 publicada. Regras: o token da Platform API só no provisionamento; stag
 | 1.29 | Dezembro 2026 | **KAM-327 acrescentado**, sem implementação: ligar a máquina de modos do KAM-018 aos serviços, porque nenhum a constrói e o `conversation.mode_changed` v3 do KAM-326 não sai em produção (medido em *staging* a 2026-12-09). Depende do KAM-018 e do KAM-326; o `Bloqueia` do KAM-018 ganha o KAM-327. |
 | 1.30 | Dezembro 2026 | **KAM-327 entregue, com cinco caixas vazias; KAM-329 acrescentado.** A máquina de modos corre no `worker-canal-entrada` (o *echo* do dono, o `/bot` e o `cliente_escreveu`) e no `onboarding-lote` (o `sem_humano_24h`), e cada transição emite a `v3`. Os três critérios que pedem um anfitrião que não existe — o provedor do HND no AGR, o *webhook* do Chatwoot e o `ConsentGate` na entrada — e o `cliente_reactivou` devolvem-se ao **KAM-329**, aberto aqui sem implementação. O `Bloqueia` do KAM-327 ganha o KAM-329; as caixas 1 e 6 do KAM-018 revistas, e continuam vazias. O critério 10 (o *echo* real em *staging*) fica vazio, com credor **KAM-100**: o único canal de *staging* é `cloud_only` e não recebe *echoes*. | Equipa KAMBÁ |
 | 1.31 | Dezembro 2026 | **KAM-329 entregue em parte; KAM-332 acrescentado.** O `handoff_pedido` e o `handoff_resolvido` chegam à máquina pelo anfitrião do HND no `worker-canal` (a rota interna do AGR e o *callback* do Chatwoot), em código e com a bateria contra a base; arrancá-lo em *staging*, onde o Chatwoot está vazio, é o **KAM-332**. Os critérios 3, 4 e 5 esperam pelas decisões do fundador sobre o `ConsentGate` sem `consent_texts` e sobre a emenda 1.171. O `Bloqueia` do KAM-329 ganha o KAM-332. | Equipa KAMBÁ |
+| 1.32 | Dezembro 2026 | **KAM-329: as três decisões do fundador de 2026-12-10 registadas, e os critérios 3, 4 e 5 ligados.** Critério 3, opção C (falha fechada; o texto v1 aprovado semeado só em *staging*); critério 5, opção A (o nono gatilho `pausa_do_assistente`, emenda 1.173 do dicionário); critério 4, a leitura confirmada (em `pausada`, o aviso e depois o «Continuar»). Caixas 4 e 5 marcadas; a 3 parcial. O KAM-332 ganha o ensaio do gate e da pausa em *staging* e os dois defeitos do `ConsentGate` (o «Saber mais» e a confirmação do «PARAR»). | Equipa KAMBÁ |

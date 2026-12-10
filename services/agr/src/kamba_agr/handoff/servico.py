@@ -177,6 +177,48 @@ class ProvedorDoHnd:
         return referencia
 
 
+#: A rota da pausa no mesmo anfitriao (KAM-329, criterio 5; emenda 1.171).
+ROTA_DA_PAUSA: Final = "/internal/modos/pausa"
+
+
+class ModosDoHnd:
+    """A `PortaDeModos.pausar` pela rede interna (KAM-329, criterio 5).
+
+    **O AGR nao escreve o modo**, como no `ProvedorDoHnd`: pede ao anfitriao do
+    HND, que dispara `pausa_do_assistente` na maquina de modos (emenda 1.171,
+    aceite pelo fundador a 2026-12-10). Qualquer resposta que nao seja 200
+    levanta `HandoffIndisponivel`, e e o desenho escrito no topo deste modulo:
+    a falha da pausa **substitui** a excepcao original e nao e engolida.
+    """
+
+    __slots__ = ("_url", "_credencial", "_transporte")
+
+    def __init__(
+        self,
+        *,
+        base: str,
+        credencial: Callable[[], str],
+        transporte: Transporte | None = None,
+    ) -> None:
+        self._url = base.rstrip("/") + ROTA_DA_PAUSA
+        self._credencial = credencial
+        self._transporte = _transporte_httpx if transporte is None else transporte
+
+    def pausar(self, *, tenant_id: str, conversation_id: str, motivo: str) -> None:
+        try:
+            credencial = self._credencial()
+        except Exception as erro:  # noqa: BLE001 — o cofre em falha e uma pausa que falhou
+            raise HandoffIndisponivel("pausa_sem_credencial") from erro
+        estado, _ = self._transporte(
+            self._url,
+            {"x-kamba-interno": credencial},
+            {"tenant_id": tenant_id, "conversation_id": conversation_id, "motivo": motivo},
+            TIMEOUT_DO_HND_S,
+        )
+        if estado != 200:
+            raise HandoffIndisponivel(f"pausa_{estado}")
+
+
 class ServicoDeHandoff:
     """A porta `hnd` do `Dependencias` do grafo (KAM-031, §7.4).
 

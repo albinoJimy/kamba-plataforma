@@ -70,12 +70,15 @@ export {
 
 export {
   chaveDoContactoNoProvedor,
+  consentimentoPelaMaquina,
+  entradaDoConsentimento,
   passagemPelaMaquina,
   tratadorDoEcho,
   voltaDaInactividade,
 } from "./ligacao.ts";
 export type {
   DependenciasDaPassagem,
+  DependenciasDoConsentimento,
   DependenciasDoEcho,
   EntregaAoDono,
   PedidoDaPassagem,

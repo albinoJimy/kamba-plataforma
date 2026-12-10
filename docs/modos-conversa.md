@@ -41,7 +41,7 @@ caixas vazias por causa disso:
 |---|---|---|
 | KAM-015 | O `PreSendGuard` é chamado **sem o *lock* da conversa** — a porta existe e falha fechada, mas a exclusão mútua pedia a coluna | critério 8, «**Não há *lock***» |
 | KAM-019 | O `setBotMuted` do `HandoffProvider` levanta `SemPrivilegioError` | emenda 1.22 do dicionário |
-| KAM-022 | A porta `MudarModo` do `ConsentGate` fica **por ligar** | `consentimento.md` §7 |
+| KAM-022 | A porta `MudarModo` do `ConsentGate` fica **por ligar** — ligada no KAM-329 (`portaDoConsentGate`, no passo 5c do CHR) | `consentimento.md` §7 |
 
 A revisão `0016` concede `UPDATE (mode, last_human_activity_at)` a `kamba_app` —
 que é o que a frase da `0009` manda fazer — e este ticket liga a porta do
@@ -74,15 +74,17 @@ topologia de ligações (KAM-078).
 
 ## 3. A tabela de transições, e os três sítios onde a fonte discorda de si mesma
 
-A `TABELA` do `transicoes.ts` tem **32 células** — quatro modos × oito gatilhos —
-e todas estão escritas: um caso por omissão deixava um gatilho novo passar em
-silêncio. Doze transitam:
+A `TABELA` do `transicoes.ts` tem **36 células** — quatro modos × nove gatilhos,
+desde que o fundador aceitou o nono a 2026-12-10 (KAM-329) — e todas estão
+escritas: um caso por omissão deixava um gatilho novo passar em silêncio. Treze
+transitam:
 
 | De | Gatilho | Para | Fonte |
 |---|---|---|---|
 | `bot` | `echo_do_dono` | `dono` | §10.2 tabela |
 | `bot` | `handoff_pedido` | `humano` | §10.2 tabela |
 | `bot` | `opt_out` | `pausada` | §10.2 tabela |
+| `bot` | `pausa_do_assistente` | `pausada` | §10.2 tabela (emenda aceite a 2026-12-10, KAM-329) |
 | `dono` | `cliente_escreveu` | `bot` | §10.2 tabela (só depois de `silencio_dono_min`) |
 | `dono` | `comando_bot` | `bot` | §10.2 tabela |
 | `dono` | `handoff_pedido` | `humano` | §10.2 **diagrama** |
@@ -93,7 +95,7 @@ silêncio. Doze transitam:
 | `pausada` | `cliente_reactivou` | `bot` | §10.2 tabela |
 | `pausada` | `handoff_pedido` | `humano` | **`E1` §4** |
 
-As outras vinte são `sem_efeito` (o gatilho é legítimo e não muda o modo) ou
+As outras vinte e três são `sem_efeito` (o gatilho é legítimo e não muda o modo) ou
 `rejeitada` (não faz sentido neste modo). **A distinção não é cosmética:** sem o
 `sem_efeito`, cada mensagem do cliente numa conversa em `bot` registava uma
 transição rejeitada, e o contador de rejeições media tráfego em vez de defeitos.
@@ -249,7 +251,7 @@ intercalação com ele dá o mesmo desfecho — 0 mensagens. Um *lock* por linha
 
 | Propriedade | Onde |
 |---|---|
-| As 32 células da tabela, uma a uma; o silêncio do dono no limite inclusivo; o `origensDe` | `packages/core-ts/tests/modos.transicoes.test.ts` (*gate* 4) |
+| As 36 células da tabela, uma a uma; o silêncio do dono no limite inclusivo; o `origensDe` | `packages/core-ts/tests/modos.transicoes.test.ts` (*gate* 4) |
 | A ordem das instruções (o *lock* antes da leitura que decide), a corrida perdida sem evento, a supressão antes do cancelamento, o `onOptOut` por contacto, o mapeamento do evento | `packages/core-ts/tests/modos.test.ts` (*gate* 4) |
 | O *lock* a serializar de verdade; as 100 intercalações com semente fixa e reproduzíveis; duas conversas do mesmo canal independentes; 0 *jobs* do AGR com o `Chr` verdadeiro; o relógio das 24 h a contar do `handoffs.opened_at`; o privilégio por coluna; o X-03 | `packages/core-ts/tests_bd/modos.bd.test.ts`, pela *suite* `db/tests_modos/` (*gate* 8) |
 | A cobertura de `src/modos/`, no estrato `critico` | `db/tests_modos/test_modos.py`, que lê o limiar de `ci/thresholds.yaml` |
@@ -321,16 +323,17 @@ Até ao KAM-327 nenhum serviço construía a máquina, e uma conversa nunca saí
 | `sem_humano_24h` | 24 h em `humano` sem humano | o `onboarding-lote`, a cada `intervaloMs` |
 | `handoff_pedido` | o provedor do HND aceitou a passagem (`waiting`) | o AGR pede-a pelo `ProvedorDoHnd` (`POST /internal/handoff`, `x-kamba-interno`) ao anfitrião do HND no `worker-canal` (`hnd.ts`), que corre o `openHandoff` e, só com `waiting`, a máquina — `passagemPelaMaquina` (`modos/ligacao.ts`, KAM-329). Uma passagem `degraded` responde 503, o AGR degrada e o modo não muda |
 | `handoff_resolvido` | o *callback* `conversation_status_changed` com `resolved` | a rota `POST /hnd/callback/:tenantId` do mesmo anfitrião: o `receber` do HND verifica o `secret` do bot e pede a retoma; a conversa lê-se pela passagem **e** pelo `external_id` do *callback*, e a máquina corre depois do `COMMIT` (KAM-329) |
-| `opt_out`, `cliente_reactivou` | o `ConsentGate` | **por ligar**: o comportamento sem `consent_texts` é decisão do fundador (KAM-329, critério 3) |
+| `opt_out`, `cliente_reactivou` | o «PARAR» do cliente; o «Continuar» depois do aviso, numa conversa em `pausada` | o CHR, pela porta `consentimento` (passo 5c, KAM-329): o `ConsentGate` corre para a mensagem do cliente em `bot` e em `pausada` antes do AGR, com a `portaDoConsentGate` como `MudarModo`; o `consentimentoPelaMaquina` dispara o `cliente_reactivou` só quando o gate autoriza em `pausada`. Sem texto vigente o gate falha fechado (decisão do fundador de 2026-12-10, opção C) e o desfecho é `barrado_pelo_consentimento` |
+| `pausa_do_assistente` | o AGR pausa por *handoff* degradado ou por abuso | a `PortaDeModos.pausar` do AGR (`ModosDoHnd`) pede-a por `POST /internal/modos/pausa` (`x-kamba-interno`) ao anfitrião do HND, que dispara o gatilho; o motivo vai no corpo e não na etiqueta (KAM-329) |
 
 O `worker-canal-entrada` constrói **uma** máquina (`maquinaDaEntrada`), com o
 `emitirModoMudado` por omissão e as métricas em `METRICAS_DOS_MODOS`, que o
 `/metrics` do processo serve com as da coexistência. A máquina continua a ser a
 única escritora do `conversations.mode`.
 
-A `PortaDeModos.pausar` do AGR (motivos `handoff_degradado` e `abuso`) **não** tem
-gatilho na tabela: só o `opt_out` leva `bot` a `pausada`, e uma degradação não é
-um opt-out. Fica por ligar até a emenda que o KAM-327 propõe ser aceite.
+A `PortaDeModos.pausar` do AGR (motivos `handoff_degradado` e `abuso`) tem
+gatilho próprio desde a emenda aceite a 2026-12-10: uma degradação não é um
+opt-out, e não se regista como tal.
 
 ### O que a ligação expõe, e fica por decidir
 
@@ -361,3 +364,4 @@ este ticket não fecha:
 | 1.1 | Dezembro 2026 | KAM-326: o §7 regista a `v3` de `conversation.mode_changed` como feita; a máquina emite `{thread_id, modo}` com os quatro modos. | Equipa KAMBÁ |
 | 1.2 | Dezembro 2026 | KAM-327: §9 novo, a ligação aos serviços — o *echo*, o `/bot`, o `cliente_escreveu` e o *job* das 24 h chegam à máquina; o §6 diz quem chama o *job* e o §7 risca as duas linhas que ficaram ligadas.; o §9 regista os três riscos que a revisão adversarial deixou. | Equipa KAMBÁ |
 | 1.3 | Dezembro 2026 | KAM-329: o §9 liga o `handoff_pedido` e o `handoff_resolvido` ao anfitrião do HND no `worker-canal` (a rota interna do AGR e o *callback* do Chatwoot); o `opt_out` e o `cliente_reactivou` esperam pela decisão do fundador sobre o `ConsentGate`. | Equipa KAMBÁ |
+| 1.4 | Dezembro 2026 | KAM-329: o nono gatilho `pausa_do_assistente` (36 células, treze transições) e o `ConsentGate` no passo 5c do CHR, com as decisões do fundador de 2026-12-10 (opções C e A, e a leitura do critério 4). | Equipa KAMBÁ |

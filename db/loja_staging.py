@@ -193,10 +193,27 @@ FASE_ANTES_DE_ACTIVAR = "aguarda_teste"
 GATES = ("meta_es", "meta_pagamento", "catalogo_minimo", "consentimento", "dpa", "e2e")
 DOCUMENTOS = ("dpa", "privacidade", "subprocessadores", "tos")
 
+#: O texto do aviso de consentimento, `transacao` v1 (KAM-329). Aprovado pelo fundador a
+#: 2026-12-10 («Aprovo assim»); tres frases ficam a confirmar por parecer (A-01, A-02,
+#: A-08). Sem ele o `ConsentGate` falha fechado e a loja fica muda: a decisao de
+#: 2026-12-10 (opcao C) semeia-o **so em staging**, e nenhuma migracao o leva a prod.
+#: Aqui e nao num ficheiro a parte: o passo de dentro so tem os `db/*.py` da imagem.
+TEXTO_DO_CONSENTIMENTO = (
+    'Olá! Está a falar com o assistente automático de {loja}. É um programa de inteligência artificial, não uma pessoa, e funciona na plataforma KAMBÁ.\n'
+    '\n'
+    'Para responder às suas perguntas e tratar das suas encomendas e pagamentos, usamos o seu número ou identificador do WhatsApp, as mensagens que nos envia e os dados dos seus pedidos. Quem os vê: {loja}, a KAMBÁ, que presta este serviço à loja, e os fornecedores técnicos de que ele precisa, como o WhatsApp e o serviço de inteligência artificial, alguns fora de Angola.\n'
+    '\n'
+    'Não lhe enviamos promoções sem o seu pedido. Pode pedir para ver, corrigir ou apagar os seus dados, e escrever PARAR em qualquer momento.\n'
+    '\n'
+    'Toque em Continuar para seguir com o assistente, ou em Falar com a loja para ser atendido por uma pessoa.'
+)
+VERSAO_DO_CONSENTIMENTO = "1"
+
 #: O que a loja guarda, a tabela e o papel que a conta. Os contactos contam os de
 #: quem escreveu a loja; nenhum dado deles sai, so o numero de linhas.
 CONTADAS = {
     "platform.contract_document": "batch",
+    "platform.consent_texts": "batch",
     "platform.hmac_key_versions": "identity",
     "platform.tenants": "batch",
     "platform.tenant_channels": "batch",
@@ -212,7 +229,7 @@ CONTADAS = {
     "platform.offer_terms": "app",
     "idx.search_doc": "app",
 }
-GLOBAIS = ("platform.contract_document", "platform.hmac_key_versions")
+GLOBAIS = ("platform.contract_document", "platform.consent_texts", "platform.hmac_key_versions")
 
 #: A limpeza nao corre com uma referencia ainda pagavel: sem a base, o pagamento
 #: dela ficava sem stock e sem registo. *Proposta*: a folga calibra-se no KAM-281.
@@ -303,6 +320,14 @@ def semear_base(como: Como, kid: str, numero: str, conta_meta: str, activar: boo
                 "                    WHERE tipo = %s AND vigente_desde <= now())",
                 (tipo, conteudo, conteudo, tipo),
             )
+        # KAM-329: o texto do aviso, se ainda nao ha nenhum vigente para `transacao`.
+        c.execute(
+            "INSERT INTO platform.consent_texts (version, purpose, texto, hash, vigente_desde) "
+            "SELECT %s, 'transacao', %s, sha256(convert_to(%s, 'UTF8')), now() "
+            " WHERE NOT EXISTS (SELECT 1 FROM platform.consent_texts "
+            "                    WHERE purpose = 'transacao' AND vigente_desde <= now())",
+            (VERSAO_DO_CONSENTIMENTO, TEXTO_DO_CONSENTIMENTO, TEXTO_DO_CONSENTIMENTO),
+        )
         c.execute(
             "INSERT INTO platform.tenants (id, tipo, nome, medusa_merchant_id, medusa_sales_channel_id) "
             "VALUES (%s, 'pme', %s, 'mer_loja_staging', 'sc_loja_staging') ON CONFLICT (id) DO NOTHING",

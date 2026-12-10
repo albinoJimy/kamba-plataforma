@@ -1364,7 +1364,8 @@ def guard_in(deps: Dependencias):
       regras nao decidiram e nao ha classificador, ou ele nao respondeu) ou
       `cooldown`;
     * `guard.escalada` — `handoff` na terceira injeccao da hora, `pausa` ao
-      N-esimo abuso com a porta de modos ligada, `pausa_por_ligar` sem ela.
+      N-esimo abuso com a porta de modos ligada, `pausa_por_ligar` sem ela,
+      `pausa_falhou` quando a porta levanta `HandoffIndisponivel` (KAM-329).
 
     E a mensagem do cliente **substitui-se na janela** quando chega crua com um
     PAN, um IBAN ou um assunto sensivel — ver o `guardas/entrada.py`, que diz
@@ -1433,12 +1434,17 @@ def guard_in(deps: Dependencias):
                 # estado, e a porta e do KAM-018 (ver a *docstring* dela).
                 guarda["escalada"] = "pausa_por_ligar"
             else:
-                deps.modos.pausar(
-                    tenant_id=estado["tenant_id"],
-                    conversation_id=estado["conversation_id"],
-                    motivo=MOTIVO_DA_PAUSA_POR_ABUSO,
-                )
-                guarda["escalada"] = "pausa"
+                try:
+                    deps.modos.pausar(
+                        tenant_id=estado["tenant_id"],
+                        conversation_id=estado["conversation_id"],
+                        motivo=MOTIVO_DA_PAUSA_POR_ABUSO,
+                    )
+                    guarda["escalada"] = "pausa"
+                except HandoffIndisponivel:
+                    # A porta do HND (KAM-329) recusou ou nao respondeu: o turno
+                    # segue, e o cliente nao le que a conversa parou.
+                    guarda["escalada"] = "pausa_falhou"
         return delta
 
     return no

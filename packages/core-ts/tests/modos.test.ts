@@ -393,14 +393,14 @@ describe("o registo nao levanta, e foi um defeito medido", () => {
 
   it("um gatilho rejeitado em modo ESTRITO nao levanta, nem com o `sem_humano_24h`", async () => {
     // **O defeito que este teste fecha.** A primeira versão escrevia
-    // `outcome: \`modo_rejeitado_${gatilho}\``, e um dos oito gatilhos não cabe
+    // `outcome: \`modo_rejeitado_${gatilho}\``, e um dos nove gatilhos não cabe
     // na gramática do campo: um segmento é letras com até três dígitos **no
     // fim**, ou um número, e o `24h` do `sem_humano_24h` não é nenhum dos dois
     // (`logger/politica.ts`). Em modo estrito — o do CI — o `Logger` levanta, e
     // uma transição rejeitada, que é um **resultado** normal desta função,
     // passava a excepção não tratada no caminho de um *webhook*.
     //
-    // Os oito gatilhos, todos, e sobre um modo em que cada um é rejeitado ou
+    // Os nove gatilhos, todos, e sobre um modo em que cada um é rejeitado ou
     // sem efeito: nenhum pode fazer o registo levantar.
     const saida = new SaidaDeLog();
     const log = new Logger("chr", { destino: saida, estrito: true });

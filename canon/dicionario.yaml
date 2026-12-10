@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.172"
+versao_dicionario: "1.173"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -4314,7 +4314,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.20"
     conceito: "Gatilho de uma transição de modo"
-    canonico: "conv_mode_transitions_total.gatilho ∈ {echo_do_dono, cliente_escreveu, comando_bot, handoff_pedido, handoff_resolvido, opt_out, sem_humano_24h, cliente_reactivou}"
+    canonico: "conv_mode_transitions_total.gatilho ∈ {echo_do_dono, cliente_escreveu, comando_bot, handoff_pedido, handoff_resolvido, opt_out, sem_humano_24h, cliente_reactivou, pausa_do_assistente}"
     literais:
       - "conv_mode_transitions_total.gatilho"
       - "echo_do_dono"
@@ -4325,6 +4325,7 @@ entradas:
       - "opt_out"
       - "sem_humano_24h"
       - "cliente_reactivou"
+      - "pausa_do_assistente"
     nomes:
       - "conv_mode_transitions_total.gatilho"
       - "echo_do_dono"
@@ -4335,6 +4336,7 @@ entradas:
       - "opt_out"
       - "sem_humano_24h"
       - "cliente_reactivou"
+      - "pausa_do_assistente"
     nomes_nota:
       - "DESFECHOS"
       - "tipo"
@@ -13983,23 +13985,27 @@ entradas:
     variantes_literais: []
   - seccao: "3.51"
     conceito: "Escalada da guarda"
-    canonico: "state.guard.escalada ∈ {handoff, pausa, pausa_por_ligar}"
+    canonico: "state.guard.escalada ∈ {handoff, pausa, pausa_por_ligar, pausa_falhou}"
     literais:
       - "state.guard.escalada"
       - "handoff"
       - "pausa"
       - "pausa_por_ligar"
+      - "pausa_falhou"
     nomes:
       - "state.guard.escalada"
       - "handoff"
       - "pausa"
       - "pausa_por_ligar"
+      - "pausa_falhou"
     nomes_nota:
       - "handoff"
       - "sensitive"
       - "pausa"
       - "PortaDeModos"
       - "pausa_por_ligar"
+      - "pausa_falhou"
+      - "HandoffIndisponivel"
     variantes_literais: []
   - seccao: "3.51"
     conceito: "Contadores da guarda por contacto"
@@ -27148,6 +27154,7 @@ dominios:
       - "opt_out"
       - "sem_humano_24h"
       - "cliente_reactivou"
+      - "pausa_do_assistente"
     seccao: "3.20"
     conceito: "Gatilho de uma transição de modo"
     so_no_registo: false
@@ -27929,6 +27936,7 @@ dominios:
       - "handoff"
       - "pausa"
       - "pausa_por_ligar"
+      - "pausa_falhou"
     seccao: "3.51"
     conceito: "Escalada da guarda"
     so_no_registo: false

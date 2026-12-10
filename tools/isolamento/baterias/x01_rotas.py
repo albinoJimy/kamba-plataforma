@@ -200,6 +200,7 @@ CALLBACK_DO_PAY = ("rota:pay:app:criarApp:POST:/hooks/pay/:provider/:webhook_tok
 ROTAS_DO_HND = (
     "rota:worker-canal:hnd:criarAppDoHnd:POST:/hnd/callback/:tenantId",
     "rota:worker-canal:hnd:criarAppDoHnd:POST:/internal/handoff",
+    "rota:worker-canal:hnd:criarAppDoHnd:POST:/internal/modos/pausa",
 )
 
 #: `POST /internal/channels` — o `tenant_id` vem **no corpo**, e por isso e o

@@ -43,7 +43,9 @@ from kamba_agr.handoff.retoma import (
 )
 from kamba_agr.handoff.servico import (
     MOTIVO_DA_PAUSA,
+    ROTA_DA_PAUSA,
     ROTA_DO_HND,
+    ModosDoHnd,
     ProvedorDoHnd,
     ProvedorPorLigar,
     ServicoDeHandoff,
@@ -286,6 +288,56 @@ class TestProvedorDoHnd(unittest.TestCase):
                     motivo=nos_mod.MOTIVO_PEDIDO,
                     resumo="r",
                 )
+
+
+class TestModosDoHnd(unittest.TestCase):
+    """A pausa do AGR vai ao anfitriao do HND (KAM-329, criterio 5; emenda 1.171)."""
+
+    def test_aceite_leva_o_motivo_e_a_credencial(self) -> None:
+        chamadas: list = []
+
+        def transporte(url, cabecalhos, carga, timeout):
+            chamadas.append((url, cabecalhos, carga))
+            return 200, {"modo": "pausada"}
+
+        ModosDoHnd(base="http://hnd/", credencial=lambda: "c", transporte=transporte).pausar(
+            tenant_id=TENANT, conversation_id=CONVERSA, motivo="abuso"
+        )
+        self.assertEqual(
+            chamadas,
+            [("http://hnd" + ROTA_DA_PAUSA, {"x-kamba-interno": "c"},
+              {"tenant_id": TENANT, "conversation_id": CONVERSA, "motivo": "abuso"})],
+        )
+
+    def test_recusa_ou_cofre_em_falha_levanta_e_nao_se_engole(self) -> None:
+        def sem_segredo() -> str:
+            raise KeyError("agr_internal_token")
+
+        casos = (
+            ModosDoHnd(base="http://hnd", credencial=lambda: "c", transporte=lambda *_: (404, {})),
+            ModosDoHnd(base="http://hnd", credencial=sem_segredo, transporte=lambda *_: (200, {})),
+        )
+        for modos in casos:
+            with self.subTest(), self.assertRaises(HandoffIndisponivel):
+                modos.pausar(tenant_id=TENANT, conversation_id=CONVERSA, motivo="handoff_degradado")
+
+    def test_o_servico_degradado_pausa_pela_porta_com_o_motivo(self) -> None:
+        cargas: list = []
+        modos = ModosDoHnd(
+            base="http://hnd",
+            credencial=lambda: "c",
+            transporte=lambda _u, _c, carga, _t: (cargas.append(carga), (200, {}))[1],
+        )
+        with self.assertRaises(HandoffIndisponivel):
+            ServicoDeHandoff(None, modos, metricas=MetricasDoAgr()).abrir(
+                handoff_id="h1",
+                tenant_id=TENANT,
+                contact_id=CONTACTO,
+                conversation_id=CONVERSA,
+                motivo=nos_mod.MOTIVO_PEDIDO,
+                resumo="r",
+            )
+        self.assertEqual([c["motivo"] for c in cargas], ["handoff_degradado"])
 
 
 class TestServico(unittest.TestCase):

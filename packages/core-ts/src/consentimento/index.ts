@@ -23,6 +23,8 @@ export {
   FINALIDADE_DO_AVISO,
   FINALIDADE_DO_HUMANO,
   PREFIXO_DO_AVISO,
+  SUFIXO_EM_PAUSA,
+  TITULOS_DOS_BOTOES,
   type Accao,
   type BotaoDoAviso,
   type ClienteSql,
@@ -41,6 +43,7 @@ export {
 
 export {
   SQL_AVISOS_ENVIADOS,
+  SQL_INICIO_DA_PAUSA,
   SQL_ESTADO,
   SQL_NOME_DA_LOJA,
   SQL_REGISTAR,

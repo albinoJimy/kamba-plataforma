@@ -13,7 +13,9 @@
 
 import { createHash } from "node:crypto";
 
-import type { EntregaDoChr } from "../chr/chr.ts";
+import type { ConsentimentoDoChr, EntregaDoChr } from "../chr/chr.ts";
+import type { ConsentGate } from "../consentimento/consentimento.ts";
+import { BOTOES, type BotaoDoAviso, type Entrada } from "../consentimento/contrato.ts";
 import type { Veredicto } from "../hnd/assinatura.ts";
 import type { HandoffAberto } from "../hnd/contrato.ts";
 import { outcomeDoProvedor } from "../hnd/estados.ts";
@@ -255,4 +257,70 @@ export async function voltaDaInactividade(
     }
   }
   return { tenants: rows.length, pausadas, eventos, falhas };
+}
+
+/** O que o `consentimentoPelaMaquina` precisa. */
+export interface DependenciasDoConsentimento {
+  /**
+   * O gate deste tenant. Uma instância por mensagem, com a ligação em contexto
+   * **por instrução** (`comTenantPorInstrucao`): o gate chama a máquina, que
+   * abre a sua própria transacção, e uma ligação não aceita duas aninhadas.
+   */
+  readonly gate: (tenantId: string) => Pick<ConsentGate, "tratar">;
+  readonly maquina: Pick<MaquinaDeModos, "disparar">;
+  readonly agora?: () => Date;
+}
+
+/** A entrada do gate, a partir do que o CHR tem: o `id` do botão ou o texto. */
+export function entradaDoConsentimento(botao: string | null, texto: string | null): Entrada {
+  if (botao !== null) {
+    return (BOTOES as readonly string[]).includes(botao)
+      ? { tipo: "botao", id: botao as BotaoDoAviso }
+      : { tipo: "outro" };
+  }
+  return texto === null ? { tipo: "outro" } : { tipo: "texto", texto };
+}
+
+/**
+ * O `ConsentGate` do KAM-022 na entrada do CHR, com a máquina de modos
+ * (KAM-329, critérios 3 e 4).
+ *
+ * - Em `bot`, o gate decide se o AGR corre; o «Falar com a loja» e o «PARAR»
+ *   mudam o modo pela `portaDoConsentGate` que o gate já chama.
+ * - Em `pausada`, o gate envia o aviso (com a chave em pausa), e um
+ *   «Continuar» depois desse aviso que o gate autorize dispara
+ *   `cliente_reactivou`: a conversa volta a `bot` e o AGR recebe a mensagem.
+ *
+ * O modo devolvido é o que o CHR usa para escolher entre o AGR e o dono.
+ */
+export function consentimentoPelaMaquina(d: DependenciasDoConsentimento): ConsentimentoDoChr {
+  const agora = d.agora ?? (() => new Date());
+  return async (p) => {
+    const emPausa = p.modo === "pausada";
+    const r = await d.gate(p.tenantId).tratar(
+      {
+        tenantId: p.tenantId,
+        contactId: p.contactId,
+        conversationId: p.conversationId,
+        channelId: p.channelId,
+        phoneNumberId: p.phoneNumberId,
+        wamid: p.wamid,
+        // shortcut: sem o `timestamp` da Meta a prova leva a hora de agora, e uma
+        // reentrega desse *webhook* registaria segunda prova; revê-se se o
+        // `consent_event` mostrar duplicados com o mesmo `wamid`.
+        hora: p.hora ?? agora().toISOString(),
+        entrada: entradaDoConsentimento(p.botao, p.texto),
+      },
+      { emPausa },
+    );
+    if (r.passaAHumano) return { invocaAgr: false, modo: "humano" };
+    if (r.pausaAConversa) return { invocaAgr: false, modo: "pausada" };
+    if (!emPausa) return { invocaAgr: r.invocaAgr, modo: p.modo };
+    if (!r.invocaAgr) return { invocaAgr: false, modo: "pausada" };
+    const m = await d.maquina.disparar(
+      { tenantId: p.tenantId, conversationId: p.conversationId },
+      "cliente_reactivou",
+    );
+    return { invocaAgr: m.modo === "bot", modo: m.modo };
+  };
 }
