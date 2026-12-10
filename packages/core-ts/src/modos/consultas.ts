@@ -300,3 +300,17 @@ export const SQL_EMITIR_MODE_CHANGED = `
     $1, $2::smallint, $3::uuid, $4, $5, $6::jsonb
   ) AS event_id
 `;
+
+/**
+ * Os tenants por onde passa a volta das 24 h (KAM-327): os `ativo`, por ordem.
+ *
+ * **Sem `tenant_id` e sem contexto**: corre como `kamba_batch`, que lê
+ * `platform.tenants`; o `kamba_app` não a lê. Cada tenant da lista corre depois
+ * no `comTenant` da máquina, como `kamba_app`.
+ */
+export const SQL_TENANTS_DA_INACTIVIDADE = `
+  SELECT id::text AS tenant_id
+    FROM platform.tenants
+   WHERE estado = 'ativo'
+   ORDER BY id
+`;

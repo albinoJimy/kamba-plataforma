@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.171"
+versao_dicionario: "1.173"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -10562,9 +10562,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.40"
     conceito: "A vista da oferta"
-    canonico: "getOfferView(ctx, sku) → OfferView{sku, precoTipo, precoDisplay, stockModo, disponibilidade, atualizadoAt}"
+    canonico: "getOfferView(ctx, sku) → OfferView{sku, precoTipo, precoDisplay, stockModo, disponibilidade, atualizadoAt, nome, precoMinor, currency}"
     literais:
-      - "getOfferView(ctx, sku) → OfferView{sku, precoTipo, precoDisplay, stockModo, disponibilidade, atualizadoAt}"
+      - "getOfferView(ctx, sku) → OfferView{sku, precoTipo, precoDisplay, stockModo, disponibilidade, atualizadoAt, nome, precoMinor, currency}"
     nomes:
       - "getOfferView"
       - "ctx"
@@ -10575,6 +10575,9 @@ entradas:
       - "stockModo"
       - "disponibilidade"
       - "atualizadoAt"
+      - "nome"
+      - "precoMinor"
+      - "currency"
     nomes_nota:
       - "precoTipo"
       - "precoDisplay"
@@ -10583,6 +10586,45 @@ entradas:
       - "disponibilidade"
     variantes_literais:
       - "OfferView{precoModo}"
+  - seccao: "3.40"
+    conceito: "O número e o nome na vista da oferta"
+    canonico: "OfferView.nome (o offer_terms.nome), OfferView.precoMinor (o offer_terms.preco_minor, bigint, nulo se e só se precoTipo = 'sob_consulta') e OfferView.currency (o offer_terms.currency)"
+    literais:
+      - "OfferView.nome"
+      - "offer_terms.nome"
+      - "OfferView.precoMinor"
+      - "offer_terms.preco_minor"
+      - "bigint"
+      - "precoTipo = 'sob_consulta'"
+      - "OfferView.currency"
+      - "offer_terms.currency"
+    nomes:
+      - "OfferView.nome"
+      - "offer_terms.nome"
+      - "OfferView.precoMinor"
+      - "offer_terms.preco_minor"
+      - "bigint"
+      - "precoTipo"
+      - "sob_consulta"
+      - "OfferView.currency"
+      - "offer_terms.currency"
+    nomes_nota:
+      - "precoTipo"
+      - "preco_tipo"
+      - "precoMinor"
+      - "total_minor"
+      - "number"
+      - "get_price_stock"
+      - "price"
+      - "currency"
+      - "AOA"
+      - "value"
+      - "nome"
+      - "stg"
+      - "carregador"
+      - "staging"
+      - "precoDisplay"
+    variantes_literais: []
   - seccao: "3.40"
     conceito: "Preço apresentado, por modo"
     canonico: "fixo → «12 500 Kz»; a_partir_de → «a partir de 12 500 Kz»; sob_consulta → «preço sob consulta»"

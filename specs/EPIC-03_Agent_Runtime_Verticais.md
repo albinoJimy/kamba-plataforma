@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.50 |
+| Versão | 1.51 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -18,7 +18,7 @@ O **Agent Runtime (AGR)** é o serviço que transforma uma mensagem já resolvid
 
 O epic existe porque é onde as quatro fundações não-negociáveis do produto se tornam verificáveis por teste: mediação total pelo runtime, números só de tools, dinheiro só por evento, e verticais como configuração validadas pela **regra de dois** (Vendedor + Serviços, ADR-012). Dá corpo aos dois grafos do Piloto (tabela de arestas de `../docs/tecnica/02` §7.3 para o Vendedor; diagrama de §8.1 para os Serviços), ao padrão de dois nós para `interrupt()` idempotente (handoff), à voz com fallback a humano, ao modo determinístico sem LLM e ao dataset *golden* PT-AO como gate de deploy. Piloto = **só Fluxo A**: a persona `assistente` (Fluxo B) não é registada em produção (ADR-011).
 
-Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **34 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186) e 21 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 a KAM-292, KAM-295, KAM-299, KAM-301, KAM-302, KAM-323). Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
+Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **35 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186) e 22 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 a KAM-292, KAM-295, KAM-299, KAM-301, KAM-302, KAM-323, KAM-330). Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
 
 ---
 
@@ -75,6 +75,7 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | KAM-301 | A loja é avisada ao registar um artigo cujo nome a guarda de saída não deixaria sair | feature | S | P2 | KAM-295 |
 | KAM-302 | As *baselines* do golden dos Serviços e do Dono registadas outra vez contra a política de guardas em vigor | chore | S | P2 | KAM-040, KAM-125, KAM-299 |
 | KAM-323 | Os textos ao cliente e ao dono com acentos | fix | M | P2 | KAM-284 |
+| KAM-330 | O Vendedor perde o nome da oferta quando o preço e o stock chegam do COM | fix | S | P1 | KAM-031 |
 
 ---
 
@@ -1541,7 +1542,7 @@ Commits: feat(KAM-030): …
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-027, KAM-028, KAM-029, KAM-030, KAM-032, KAM-015, KAM-019 |
-| Bloqueia | KAM-033, KAM-034, KAM-037, KAM-039, KAM-040, KAM-084, KAM-114, KAM-123, KAM-178, KAM-186, KAM-283 |
+| Bloqueia | KAM-033, KAM-034, KAM-037, KAM-039, KAM-040, KAM-084, KAM-114, KAM-123, KAM-178, KAM-186, KAM-283, KAM-330 |
 | Responsável sugerido | Engenheiro de Runtime/IA |
 | Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§7.1–§7.4, §6.2, §9, §14), ADR-007, ADR-012, ADR-013, `../docs/tecnica/03_Core_Comercio_Medusa.md` (§6.3) |
 
@@ -7411,6 +7412,74 @@ EOF
 
 ---
 
+## KAM-330 — O Vendedor perde o nome da oferta quando o preço e o stock chegam do COM
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-03 — Agent Runtime e Verticais |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P1 |
+| Estimativa | S |
+| Dependências | KAM-031 |
+| Bloqueia | — |
+| Responsável sugerido | Equipa do AGR |
+| Documentos de referência | `../services/agr/src/kamba_agr/verticais/vendedor/nos.py`, `../services/agr/src/kamba_agr/tls/com.py`, `../services/agr/src/kamba_agr/verticais/vendedor/fakes.py`, `../services/agr/tests/test_vendedor.py` |
+
+### Contexto
+
+No teste de `staging` de 2026-12-09, o fundador escreveu «quero carregador» pelo WhatsApp e recebeu só `stg-carregador - `, sem nome e sem preço. **CONFIRMADO** na `platform.agent_replies`: o texto que o AGR gravou é esse. O produto está publicado na `platform.v_oferta_viva` com o nome «Carregador de parede».
+
+A causa está no `tools_read` do Vendedor. A pesquisa (`search_catalog`, KAM-061) traz a oferta **com** nome. O `tools_read` pede o preço e o stock (`get_price_stock`) e **substitui** a oferta pela linha que volta. O executor real (`tls/com.py`) monta essa linha a partir da `OfferView` do COM, que não tem nome. A oferta fica com o nome vazio, e o renderizador escreve `sku - `.
+
+Nenhum ensaio o apanhava porque o duplo do backend (`fakes.py`) devolve o `nome` na linha do `get_price_stock`, e o executor real não o devolve.
+
+O preço também não sai, mas isso não é deste ticket: o `get_price_stock` real não devolve *facts* `price`, e a divergência está devolvida com credor na verificação do KAM-178.
+
+**Fica de fora, com credor:** o caminho da negociação do KAM-220 («e com dez por cento de desconto?», sem produto nomeado) devolve a oferta do último orçamento com o nome vazio, e conta que o `get_price_stock` o complete. A fusão deste ticket não o resolve, porque a linha do COM também não traz nome: essa resposta continua a sair só com o `sku`. A correcção é a `OfferView` trazer o nome, que é o mesmo alargamento de canon (§3.39/§3.40) que o KAM-178 já pede para o preço. O credor é o KAM-178, e o comentário do `retrieve` passa a dizê-lo.
+
+### Objectivo
+
+A linha do preço e do stock **completa** a oferta da pesquisa em vez de a substituir: um campo vazio ou em falta na linha não apaga o que a pesquisa trouxe.
+
+### Critérios de Aceitação
+
+- [x] **O `tools_read` funde a linha na oferta**, e um campo vazio ou nulo da linha não sobrepõe o da pesquisa.
+- [x] **Dois ensaios com a forma do executor real:** o duplo devolve linhas sem `nome`, com o `preco_tipo` do produto (a forma do incidente) e com ele vazio, e a resposta continua a nomear o artigo. Os dois falham na árvore sem a correcção.
+- [x] **Nada do resto muda:** a suite do AGR passa, a *golden* do Vendedor incluída.
+
+### Definition of Done
+
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-330 da KAMBÁ (o Vendedor perde o nome da oferta).
+Lê specs/EPIC-03_Agent_Runtime_Verticais.md (bloco KAM-330), services/agr/src/kamba_agr/verticais/vendedor/nos.py (tools_read) e services/agr/src/kamba_agr/tls/com.py (get_price_stock).
+Objectivo: a linha do get_price_stock completa a oferta da pesquisa e não a substitui.
+Regras: não mexer no contrato da OfferView; o preço em falta é do KAM-178.
+Testes: a suite do AGR e os linters rápidos.
+```
+
+### Verificação dos Critérios de Aceitação
+
+Medido na árvore do ramo `feature/KAM-330-nome-da-oferta`, sobre a `main` em `c97dccaa`.
+
+| Critério | Estado | Evidência |
+|---|---|---|
+| 1 — o `tools_read` funde a linha na oferta | **satisfeito** | `services/agr/src/kamba_agr/verticais/vendedor/nos.py`: `_oferta_crua({**o, **_sem_vazios(linha)})`, e o `_sem_vazios` larga os campos `None` e `""` da linha |
+| 2 — dois ensaios com a forma do executor real | **satisfeito** | `test_vendedor.TestNomeDaOfertaNoPrecoEStock`: «quanto custa a camisa azul?» com linhas sem `nome` dá «SKU-100 - Camisa Azul - 12 500 Kz». Com o `nos.py` da `main`, o ensaio da forma do incidente falha **por asserção** (a resposta sai `SKU-100 -  - 12 500 Kz - 7 unidades`, sem o nome, como em `staging`), e o do modo vazio falha por erro (a `Oferta` recusa o `preco_tipo` vazio). `OK` com a correcção. Achado da revisão adversarial: a primeira versão só tinha o segundo, que não falhava pela razão do incidente |
+| 3 — nada do resto muda | **satisfeito** | Suite do AGR local (Windows): 2744 ensaios, 1 saltado e 21 falhas, todas em `test_arranque`, `test_arranque_validacao` e `test_entrada_da_foto`, que falham também com o `nos.py` da `main` (o arranque por subprocesso não corre nesta máquina). O resto passa, a *golden* do Vendedor incluída; a corrida de referência é o *gate* 4 do CI, em Linux |
+
+| DoD | Estado | Evidência |
+|---|---|---|
+| Critérios com o comando e a saída | **satisfeito** | A tabela acima; `python -m unittest discover -s . -p "test_*.py"` em `services/agr/tests` |
+| Nenhum dado pessoal versionado | **satisfeito** | O teste de `staging` cita só o texto gravado pelo agente, sem o telefone do testador |
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | # | Risco / item | Estado | Ligação | Tratamento no epic |
@@ -7497,3 +7566,4 @@ EOF
 | 1.48 | Dezembro 2026 | **KAM-302** fechado: com o KAM-303 fundido, a *baseline* `dono/1.0.1.json` registada pelo `golden_dono.py registar` (verde, as mesmas taxas e os 197 casos iguais; mudam os *aliases* e a impressão do código), e a `servicos/1.0.0.json` registada outra vez, porque o #349 mexe no código que ela mede. As duas na árvore integrada com a `main` em `ef98a427`, com o `verificar` conforme e o `repetir` igual. As nove caixas marcadas. | Equipa KAMBÁ |
 | 1.49 | Dezembro 2026 | **KAM-323** acrescentado e entregue no mesmo PR, pela decisão do fundador de 2026-12-08 («Sim, com acentos»), que revoga a parte «sem acentos» da opção 1A do KAM-284: os textos ao cliente e ao dono passam a levar acentos. Fase 1, P2, depende do KAM-284, cujo `Bloqueia` o ganha. Contagem do epic: 34 tickets, 21 na Fase 1. | Equipa KAMBÁ |
 | 1.50 | Dezembro 2026 | O bloco do **KAM-323** ganha a «Verificação dos Critérios de Aceitação» e as caixas marcadas, com a evidência medida na `main` em `868cecb1`: sem a secção o `vagas.py` contava o ticket como aberto. | Equipa KAMBÁ |
+| 1.51 | Dezembro 2026 | **KAM-330** acrescentado e entregue no mesmo PR: no teste de `staging` de 2026-12-09 a resposta a «quero carregador» saiu `stg-carregador - `, porque o `tools_read` substituía a oferta da pesquisa pela linha do `get_price_stock`, que não traz nome. A linha passa a completar a oferta. Número escolhido acima dos dois KAM-328 abertos (#379 e #380); renumera-se na integração se for preciso. | Equipa KAMBÁ |

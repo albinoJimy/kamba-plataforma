@@ -195,6 +195,14 @@ export interface EventoDeEntrada {
    */
   readonly eTeste?: true;
   /**
+   * `true` num `echo` de texto cujo corpo é o `COMANDO_BOT` (KAM-327): o dono
+   * escreveu `/bot` na app e devolve a conversa ao assistente — o gatilho
+   * `comando_bot` da máquina de modos. **Ausente** em tudo o resto. Como o
+   * `eTeste`, o corpo compara-se na explosão e só o booleano segue: o corpo do
+   * *echo* não entra no evento (ADR-010).
+   */
+  readonly comandoBot?: true;
+  /**
    * Só num `statuses` com `id` e `status` legíveis (KAM-235): o que o estágio de
    * saída precisa para escrever o estado da mensagem pelo `Saida.ingerir`.
    * **Ausente** em tudo o resto. O `recipient_id` (o telefone) e o
@@ -285,6 +293,18 @@ function textoDaMensagem(mensagem: Record<string, unknown>): string | null {
   const pontos = Array.from(corpo.replaceAll("\u0000", "").trim());
   if (pontos.length === 0) return null;
   return pontos.slice(0, TEXTO_MAXIMO).join("").trimEnd();
+}
+
+/**
+ * O que o dono escreve na app para devolver a conversa ao bot (`docs/tecnica/01`
+ * §10.2, gatilho `comando_bot`). Compara-se o texto inteiro, aparado e sem
+ * caixa: «/bot» dentro de uma frase é conversa, não comando.
+ */
+export const COMANDO_BOT = "/bot";
+
+/** Um `echo` de texto cujo corpo é o `COMANDO_BOT` (KAM-327). */
+function eComandoBot(echo: Record<string, unknown>): boolean {
+  return textoDaMensagem(echo)?.toLowerCase() === COMANDO_BOT;
 }
 
 /**
@@ -480,6 +500,7 @@ export function explodir(corpo: unknown, resumoDoCorpo: string): Explosao {
             bsuid: null,
             telefone: texto(dentro[CAMPO_DO_DESTINATARIO], ID_META_MAXIMO),
           },
+          ...(eComandoBot(dentro) ? { comandoBot: true as const } : {}),
         });
         emitidos += 1;
       }

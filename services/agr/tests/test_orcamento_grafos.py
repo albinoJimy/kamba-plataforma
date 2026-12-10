@@ -436,10 +436,15 @@ class _Pedidos:
         )
 
 
-def _vendedor(pedidos: _Pedidos, porta: Any = "omissao", relogio: Relogio | None = None):
+def _vendedor(
+    pedidos: _Pedidos,
+    porta: Any = "omissao",
+    relogio: Relogio | None = None,
+    backend: BackendDeEnsaio | None = None,
+):
     if porta == "omissao":
         porta = PortaEmMemoria(None)
-    backend = BackendDeEnsaio()
+    backend = backend or BackendDeEnsaio()
     saida = Saida()
     ligacao = _Ligacao(outro=LOJA)
     especificacoes = especificacoes_do_vendedor(backend.executores()) + (

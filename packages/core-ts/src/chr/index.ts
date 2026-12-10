@@ -35,6 +35,7 @@ export { Chr } from "./chr.ts";
 export type {
   ComTenant,
   EntregaDoChr,
+  ModosDoChr,
   Quarentena,
   RecepcaoDeMidia,
   Registo,

@@ -1,0 +1,332 @@
+/**
+ * A máquina de modos ligada aos sítios onde os gatilhos acontecem (KAM-327).
+ *
+ * ```text
+ * explosao        um echo cujo texto e `/bot` da `comandoBot: true`, e o corpo
+ *                 nao entra no evento
+ * CHR             o echo leva o `comandoBot` ao dono; fora de `bot`, a mensagem
+ *                 do cliente passa pela porta `modos`, e o modo que ela devolve
+ *                 decide entre o AGR e o dono
+ * tratadorDoEcho  o echo do dono dispara `echo_do_dono` (ou `comando_bot`)
+ *                 depois do COMMIT da coexistencia; o nosso, o sem conversa e a
+ *                 mensagem nao disparam nada
+ * volta das 24 h  cada tenant `ativo`; a falha de um nao para os outros
+ * ```
+ *
+ * O SQL, a RLS, o evento `v3` no outbox e a idempotência provam-se contra a base
+ * em `packages/core-ts/tests_bd/modos.bd.test.ts`.
+ */
+
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import {
+  type AgentInvocation,
+  type ChannelContext,
+  Chr,
+  type ClienteDoChr,
+  type EntregaDoChr,
+  MetricasDoChr,
+  type Modo,
+  ResolvedorDeCanal,
+} from "../src/chr/index.ts";
+import { MetricasDaCoexistencia, SQL_CONVERSA_DO_ECHO, SQL_REGISTAR_ECHO } from "../src/coexistencia/index.ts";
+import { explodir } from "../src/entrada/explosao.ts";
+import {
+  type EntregaAoDono,
+  type Gatilho,
+  SQL_TENANTS_DA_INACTIVIDADE,
+  tratadorDoEcho,
+  voltaDaInactividade,
+} from "../src/modos/index.ts";
+import { SQL_POR_WAMID } from "../src/outbound/index.ts";
+import { linhaDeCanal } from "./apoio/chr-base-falsa.ts";
+
+const PNID = "999000000000021";
+const WABA = "999000000000022";
+const TENANT = "11111111-1111-4111-8111-111111111111";
+const CANAL = "22222222-2222-4222-8222-222222222222";
+const CONTACTO = "33333333-3333-4333-8333-333333333333";
+const CONVERSA = "44444444-4444-4444-8444-444444444444";
+
+function echoDe(item: Readonly<Record<string, unknown>>): unknown {
+  return {
+    object: "whatsapp_business_account",
+    entry: [
+      {
+        id: WABA,
+        changes: [
+          {
+            field: "smb_message_echoes",
+            value: {
+              metadata: { display_phone_number: "999 000 000 001", phone_number_id: PNID },
+              message_echoes: [{ id: "wamid.ECHO.1", to: "999000000002", ...item }],
+            },
+          },
+        ],
+      },
+    ],
+  };
+}
+
+function mensagemDe(item: Readonly<Record<string, unknown>>): unknown {
+  return {
+    object: "whatsapp_business_account",
+    entry: [
+      {
+        id: WABA,
+        changes: [
+          {
+            field: "messages",
+            value: {
+              metadata: { display_phone_number: "999 000 000 001", phone_number_id: PNID },
+              messages: [{ id: "wamid.MSG.1", from: "999000000002", ...item }],
+            },
+          },
+        ],
+      },
+    ],
+  };
+}
+
+function unico(corpo: unknown) {
+  const { eventos } = explodir(corpo, "c".repeat(64));
+  assert.equal(eventos.length, 1);
+  return eventos[0]!;
+}
+
+describe("KAM-327 — o `/bot` do dono sai da explosao como booleano", () => {
+  it("um echo cujo texto e `/bot`, com caixa e espacos, da `comandoBot`, e o corpo nao entra", () => {
+    for (const body of ["/bot", "/BOT", "  /Bot  "]) {
+      const e = unico(echoDe({ type: "text", text: { body } }));
+      assert.equal(e.kind, "echo");
+      assert.equal(e.comandoBot, true, JSON.stringify(body));
+      assert.equal(e.texto, undefined, "o corpo do echo nao segue (ADR-010)");
+      assert.ok(!JSON.stringify(e).toLowerCase().includes("/bot"), "nem em campo nenhum");
+    }
+  });
+
+  it("outro texto, outro tipo ou uma mensagem do cliente nao tem o campo", () => {
+    for (const corpo of [
+      echoDe({ type: "text", text: { body: "/bot ja" } }),
+      echoDe({ type: "text", text: { body: "bot" } }),
+      echoDe({ type: "image", image: { caption: "/bot" } }),
+      echoDe({ type: "text", text: "/bot" }),
+      // O cliente a escrever `/bot` nao devolve conversa nenhuma ao bot.
+      mensagemDe({ type: "text", text: { body: "/bot" } }),
+    ]) {
+      assert.equal(unico(corpo).comandoBot, undefined);
+    }
+  });
+});
+
+class CanalFalso implements ClienteDoChr {
+  async query(_sql: string, parametros: readonly unknown[] = []) {
+    return parametros[0] === PNID
+      ? { rows: [linhaDeCanal({ tenant_id: TENANT, channel_id: CANAL })] }
+      : { rows: [] };
+  }
+}
+
+class Base implements ClienteDoChr {
+  readonly modo: Modo;
+  constructor(modo: Modo) {
+    this.modo = modo;
+  }
+  async query(sql: string) {
+    if (sql.includes("INSERT INTO platform.conversations")) return { rows: [{ id: CONVERSA, mode: this.modo }] };
+    if (/SELECT\s+papel/i.test(sql)) return { rows: [{ papel: "cliente" }] };
+    return { rows: [] };
+  }
+}
+
+class Entrega implements EntregaDoChr {
+  readonly aoAgr: AgentInvocation[] = [];
+  readonly aoDono: EntregaAoDono[] = [];
+  async agr(invocacao: AgentInvocation): Promise<void> {
+    this.aoAgr.push(invocacao);
+  }
+  async dono(entrega: EntregaAoDono): Promise<void> {
+    this.aoDono.push(entrega);
+  }
+}
+
+function chr(modo: Modo, depois: Modo | null) {
+  const entrega = new Entrega();
+  const pedidos: { tenantId: string; conversationId: string }[] = [];
+  const instancia = new Chr({
+    resolvedor: new ResolvedorDeCanal(new CanalFalso()),
+    contacto: async () => ({ contactId: CONTACTO }),
+    entrega,
+    quarentena: async () => {},
+    metricas: new MetricasDoChr(),
+    comTenant: async (_tenant, trabalho) => trabalho(new Base(modo)),
+    ...(depois === null
+      ? {}
+      : {
+          modos: async (alvo: { tenantId: string; conversationId: string }) => {
+            pedidos.push(alvo);
+            return depois;
+          },
+        }),
+  });
+  return { instancia, entrega, pedidos };
+}
+
+describe("KAM-327 — o CHR e a maquina de modos", () => {
+  it("o echo leva o `comandoBot` ao dono, e nao resolve identidade", async () => {
+    const { instancia, entrega } = chr("bot", "bot");
+    await instancia.tratar(unico(echoDe({ type: "text", text: { body: "/bot" } })));
+    assert.equal(entrega.aoDono.length, 1);
+    assert.equal(entrega.aoDono[0]?.comandoBot, true);
+    assert.equal(entrega.aoDono[0]?.contactId, null);
+    assert.equal(entrega.aoDono[0]?.conversationId, null);
+  });
+
+  it("em `dono` com o silencio expirado, a porta devolve `bot` e a mensagem vai ao AGR", async () => {
+    const { instancia, entrega, pedidos } = chr("dono", "bot");
+    await instancia.tratar(unico(mensagemDe({ type: "text", text: { body: "ola" } })));
+    assert.deepEqual(pedidos, [{ tenantId: TENANT, conversationId: CONVERSA }]);
+    assert.equal(entrega.aoAgr.length, 1);
+    assert.equal(entrega.aoDono.length, 0);
+  });
+
+  it("em `pausada`, a porta devolve `pausada` e a mensagem vai ao dono, com o modo dela", async () => {
+    const { instancia, entrega, pedidos } = chr("pausada", "pausada");
+    await instancia.tratar(unico(mensagemDe({ type: "text", text: { body: "ola" } })));
+    assert.equal(pedidos.length, 1);
+    assert.equal(entrega.aoAgr.length, 0);
+    assert.equal(entrega.aoDono[0]?.modo, "pausada");
+  });
+
+  it("em `bot`, a porta nao e chamada: a celula e `sem_efeito`", async () => {
+    const { instancia, entrega, pedidos } = chr("bot", "dono");
+    await instancia.tratar(unico(mensagemDe({ type: "text", text: { body: "ola" } })));
+    assert.equal(pedidos.length, 0);
+    assert.equal(entrega.aoAgr.length, 1);
+  });
+});
+
+/** A base da coexistencia: o `wamid` nosso ou nao, e a conversa ou nao. */
+class BaseDoEcho {
+  readonly feitas: string[] = [];
+  readonly nosso: boolean;
+  readonly conversa: string | null;
+  constructor(nosso: boolean, conversa: string | null) {
+    this.nosso = nosso;
+    this.conversa = conversa;
+  }
+  async query(sql: string, _parametros?: readonly unknown[]) {
+    this.feitas.push(sql.trim().split(/\s+/).slice(0, 2).join(" "));
+    if (sql === SQL_POR_WAMID) return { rows: this.nosso ? [{ id: "x" }] : [] };
+    if (sql === SQL_REGISTAR_ECHO) return { rows: [{ id: "c" }] };
+    if (sql === SQL_CONVERSA_DO_ECHO) return { rows: this.conversa === null ? [] : [{ id: this.conversa }] };
+    return { rows: [] };
+  }
+}
+
+const CONTEXTO = {
+  tenant_id: TENANT,
+  channel_id: CANAL,
+  vertical: "vendedor",
+  plano: "free",
+  estado_tenant: "ativo",
+  estado_canal: "ativo",
+  channel_mode: "coexistencia",
+  origem: "pme",
+} as ChannelContext;
+
+function echo(troca: Partial<EntregaAoDono> = {}): EntregaAoDono {
+  return {
+    contexto: CONTEXTO,
+    conversationId: null,
+    contactId: null,
+    wamid: "wamid.ECHO.1",
+    modo: null,
+    interlocutor: { bsuid: null, telefone: "999000000002" },
+    ...troca,
+  };
+}
+
+function tratador(nosso: boolean, conversa: string | null) {
+  const bd = new BaseDoEcho(nosso, conversa);
+  const disparos: { conversationId: string; gatilho: Gatilho; depoisDoCommit: boolean }[] = [];
+  const metricas = new MetricasDaCoexistencia();
+  const tratar = tratadorDoEcho({
+    bd,
+    contacto: async () => ({ contactId: CONTACTO }),
+    metricas,
+    maquina: {
+      disparar: async (alvo, gatilho) => {
+        disparos.push({
+          conversationId: alvo.conversationId,
+          gatilho,
+          depoisDoCommit: bd.feitas.at(-1) === "COMMIT",
+        });
+        return { resposta: { tipo: "sem_efeito" }, modo: "dono", mudou: false, ganhou: true, eventoId: null };
+      },
+    },
+  });
+  return { tratar, disparos, bd, metricas };
+}
+
+describe("KAM-327 — o tratador do echo", () => {
+  it("o echo do dono dispara `echo_do_dono` sobre a conversa, depois do COMMIT", async () => {
+    const { tratar, disparos } = tratador(false, CONVERSA);
+    assert.notEqual(await tratar(echo()), null);
+    assert.deepEqual(disparos, [{ conversationId: CONVERSA, gatilho: "echo_do_dono", depoisDoCommit: true }]);
+  });
+
+  it("o `/bot` dispara `comando_bot`, e nao `echo_do_dono`", async () => {
+    const { tratar, disparos } = tratador(false, CONVERSA);
+    await tratar(echo({ comandoBot: true }));
+    assert.deepEqual(disparos.map((d) => d.gatilho), ["comando_bot"]);
+  });
+
+  it("um echo nosso, ou para quem nao tem conversa, nao dispara nada e conta-se", async () => {
+    for (const [nosso, conversa, desfecho] of [
+      [true, CONVERSA, "nosso"],
+      [false, null, "sem_conversa"],
+    ] as const) {
+      const { tratar, disparos, metricas } = tratador(nosso, conversa);
+      assert.equal(await tratar(echo()), null);
+      assert.equal(disparos.length, 0);
+      assert.match(metricas.exposicao(), new RegExp(`coex_echo_total\\{desfecho="${desfecho}"\\} 1`));
+    }
+  });
+
+  it("um echo sem destinatario nao resolve contacto nem dispara", async () => {
+    const { tratar, disparos } = tratador(false, CONVERSA);
+    assert.equal(await tratar(echo({ interlocutor: null })), null);
+    assert.equal(disparos.length, 0);
+  });
+
+  it("uma mensagem que vai ao dono nao toca na base nem dispara: ja transitou no CHR", async () => {
+    const { tratar, disparos, bd } = tratador(false, CONVERSA);
+    const { interlocutor: _fora, ...mensagem } = echo({ conversationId: CONVERSA, contactId: CONTACTO, modo: "dono" });
+    assert.equal(await tratar(mensagem), null);
+    assert.equal(disparos.length, 0);
+    assert.deepEqual(bd.feitas, []);
+  });
+});
+
+describe("KAM-327 — a volta das 24 h", () => {
+  it("passa por cada tenant da lista, e a falha de um nao para os outros", async () => {
+    const lote = {
+      query: async (sql: string) => {
+        assert.equal(sql, SQL_TENANTS_DA_INACTIVIDADE);
+        return { rows: [{ tenant_id: "a" }, { tenant_id: "b" }, { tenant_id: "c" }] };
+      },
+    };
+    const vistos: string[] = [];
+    const volta = await voltaDaInactividade(lote, {
+      pausarPorInactividade: async (tenant) => {
+        vistos.push(tenant);
+        if (tenant === "b") throw new Error("base em baixo");
+        return { pausadas: 2, ids: ["1", "2"], eventos: ["e1", "e2"] };
+      },
+    });
+    assert.deepEqual(vistos, ["a", "b", "c"]);
+    assert.deepEqual(volta, { tenants: 3, pausadas: 4, eventos: 4, falhas: 1 });
+  });
+});

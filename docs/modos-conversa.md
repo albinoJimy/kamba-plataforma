@@ -194,7 +194,10 @@ o *echo* estar registado**.
 
 `pausarPorInactividade(tenantId)` é uma **função** e não um *job* agendado, pela
 decisão que a `0005` já escreveu para a retenção do outbox: «uma função é
-testável agora e chamável depois». O agendador nasce com KAM-071/KAM-078.
+testável agora e chamável depois». **Quem a chama é o processo de lote**
+(`onboarding-lote`, KAM-327): ao ritmo do `intervaloMs`, uma volta de cada vez,
+lista os tenants `ativo` como `kamba_batch` e corre cada um no `comTenant` do
+`kamba_app` (`voltaDaInactividade`, `modos/ligacao.ts`). Ver o §9.
 
 **Idempotente pelo predicado e não por uma marca escrita.** Depois da primeira
 passagem as linhas já estão em `pausada` e o `mode = ANY($3)` deixa de casar;
@@ -232,9 +235,9 @@ intercalação com ele dá o mesmo desfecho — 0 mensagens. Um *lock* por linha
 
 | O que | Onde está |
 |---|---|
-| **A transição `bot→dono` por *echo* real** | A detecção precisa de `smb_message_echoes` com o `wamid` ausente de `outbound_messages`, e essa tabela é **coexistência: KAM-017**, que por sua vez está atrás de `ext:KAM-100` (três cartões SIM +244 reais) e de `ext:KAM-102`. A **célula** está na tabela e tem teste; quem dispara o gatilho é quem conseguir detectar o *echo*. A caixa do critério 1 fica **vazia** |
+| ~~**A transição `bot→dono` por *echo* real**~~ | **Ligada pelo KAM-327** (§9): o `tratadorDoEcho` corre o `tratarEcho` do KAM-017 e dispara `echo_do_dono`. O que estava escrito: A detecção precisa de `smb_message_echoes` com o `wamid` ausente de `outbound_messages`, e essa tabela é **coexistência: KAM-017**, que por sua vez está atrás de `ext:KAM-100` (três cartões SIM +244 reais) e de `ext:KAM-102`. A **célula** está na tabela e tem teste; quem dispara o gatilho é quem conseguir detectar o *echo*. A caixa do critério 1 fica **vazia** |
 | **A métrica `echo_latency_ms`** | Mede a diferença entre o carimbo da Meta e a recepção de um *echo*, e o critério 8 pede p50/p95 de **≥ 30 *echoes* reais em *staging*** com números +244. É o critério de saída do risco **L6/R6** e é trabalho de KAM-100. Uma métrica declarada e sempre a zero é pior do que ausente: um painel que a mostre a zero diz «a latência é nula» quando o que se passa é que ninguém a mede. A caixa do critério 8 fica **vazia** |
-| **A detecção do `comando_bot`** | O `/bot` é uma mensagem que o dono escreve na app, e chega pela mesma via do *echo*: KAM-017. A célula `dono + comando_bot → bot` está entregue e testada |
+| ~~**A detecção do `comando_bot`**~~ | **Ligada pelo KAM-327** (§9): a explosão marca `comandoBot: true` num *echo* cujo texto é `/bot`. O que estava escrito: O `/bot` é uma mensagem que o dono escreve na app, e chega pela mesma via do *echo*: KAM-017. A célula `dono + comando_bot → bot` está entregue e testada |
 | **O `setBotMuted` do `HandoffProvider`** | Continua a levantar `SemPrivilegioError` (KAM-019). O privilégio que o impedia existe agora, mas ligá-lo é alterar o provedor de outro ticket — e a caixa do critério dele fica como está, com a razão já escrita na emenda 1.22. É um candidato a emenda do KAM-019, não trabalho deste PR |
 | ~~**A `v3` de `conversation.mode_changed`**~~ | **Feita pelo KAM-326**, por decisão do fundador de 2026-12-09: a `v3` publica `{thread_id, modo}` com os quatro modos, a máquina emite-a, e a tabela de colapso (`MODO_PARA_CHANNEL_MODE`) saiu. O que estava escrito: O tipo **já existe** no catálogo (`contratos/eventos/conversation.mode_changed/`, v1 e v2, do KAM-007/KAM-159) e não é este ticket que o acrescenta — o critério 6 supunha que era. O que não cabe nele é o domínio: a carga é `{thread_id, channel_mode}` com `channel_mode ∈ {ai, humano, desligado}` e `additionalProperties: false`, pelo que **`dono` e `humano` saem indistinguíveis** no barramento. Uma `v3` de quatro valores é uma quebra de contrato com compatibilidade a provar no *gate* 7, e o catálogo é do KAM-007: inventá-la aqui era decidir por outro ticket |
 | **A medição do «≤ 5 s em HND»** | O critério 6 pede que o estado visível no Chatwoot acompanhe a mudança em ≤ 5 s (*proposta*). Não há simulador de Chatwoot — o KAM-019 escreveu-o — e o `setBotMuted` não é executável, pelo que não há caminho a medir |
@@ -305,9 +308,53 @@ mutação saiu, com a razão escrita em `db/mutacoes.py`: matá-la exigia invent
 caminho que nenhum código percorre, e inventá-lo era pior do que declarar o
 limite.
 
+## 9. A ligação aos serviços (KAM-327)
+
+Até ao KAM-327 nenhum serviço construía a máquina, e uma conversa nunca saía de
+`bot`. Onde cada gatilho chega agora:
+
+| Gatilho | Onde o facto acontece | Quem chama a máquina |
+|---|---|---|
+| `echo_do_dono` | um *echo* que não é nosso, para um destinatário com conversa | o braço do dono do `worker-canal-entrada` → `tratadorDoEcho` (`modos/ligacao.ts`): o `tratarEcho` da coexistência numa transacção, a máquina noutra, depois do `COMMIT` |
+| `comando_bot` | um *echo* cujo texto é `/bot` | o mesmo; a explosão marca `comandoBot: true` e o corpo não entra no `EventoDeEntrada` (ADR-010), como o `eTeste` do KAM-202 |
+| `cliente_escreveu` | uma `message` do cliente numa conversa fora de `bot` | o CHR, pela porta `modos` (passo 5b): o modo que a máquina devolve decide entre o AGR e o dono |
+| `sem_humano_24h` | 24 h em `humano` sem humano | o `onboarding-lote`, a cada `intervaloMs` |
+| `handoff_pedido`, `handoff_resolvido`, `opt_out`, `cliente_reactivou` | o AGR, o *webhook* do Chatwoot e o `ConsentGate` | **por ligar**: nenhum dos três anfitriões existe. Ver a verificação do KAM-327 no EPIC-02 |
+
+O `worker-canal-entrada` constrói **uma** máquina (`maquinaDaEntrada`), com o
+`emitirModoMudado` por omissão e as métricas em `METRICAS_DOS_MODOS`, que o
+`/metrics` do processo serve com as da coexistência. A máquina continua a ser a
+única escritora do `conversations.mode`.
+
+A `PortaDeModos.pausar` do AGR (motivos `handoff_degradado` e `abuso`) **não** tem
+gatilho na tabela: só o `opt_out` leva `bot` a `pausada`, e uma degradação não é
+um opt-out. Fica por ligar até a emenda que o KAM-327 propõe ser aceite.
+
+### O que a ligação expõe, e fica por decidir
+
+A revisão adversarial do KAM-327 deixou três riscos que a ligação torna reais e
+este ticket não fecha:
+
+- **Um *echo* para quem nunca falou com o assistente cria contacto.** O
+  `tratarEcho` do KAM-017 resolve o contacto antes de procurar a conversa, e o
+  `resolveContact` cria-o. Em coexistência, cada conversa privada do dono na app
+  passa a deixar uma linha em `platform.contacts` (telefone em HMAC), mesmo
+  quando o desfecho é `sem_conversa`. Ler sem criar pede uma consulta nova na
+  identidade. É tratamento de dados de terceiros (a confirmar por parecer);
+  decide-o o fundador.
+- **O nosso próprio *echo* pode contar como do dono.** O *echo* é nosso só se o
+  `wamid` já estiver em `outbound_messages`. Um *echo* que chegue antes de a
+  saída gravar o `wamid`, ou o de um envio que não passa por lá, leva `bot` a
+  `dono`. Antes do KAM-327 só contava; agora muda o modo. INDÍCIO, sem medição: o
+  KAM-100 (L6) é quem mede os *echoes* de *staging*.
+- **O `contact.merged` de uma fusão feita num *echo* emite-se na transacção do
+  *echo*.** Se ela reverter depois da fusão, a repetição já não vê fusão nenhuma
+  e o evento perde-se. A janela é um `SELECT` depois da emissão.
+
 ## Controlo de versões
 
 | Versão | Data | Descrição | Autor |
 |---|---|---|---|
 | 1.0 | Outubro 2026 | Primeira versão, KAM-018 — a parte que não depende de coexistência. A revisão `0016` (dois `GRANT UPDATE` por coluna, zero DDL), a tabela de 32 células com as três divergências da §10.2 resolvidas e declaradas, o `PreSendGuard` sob `pg_advisory_xact_lock`, o `onOptOut` por contacto, o *job* das 24 h com o relógio em `handoffs.opened_at`, e a porta `MudarModo` do KAM-022 **ligada**. Ficam de fora, com a razão escrita: a transição `bot→dono` por *echo* (KAM-017) e a métrica `echo_latency_ms` (KAM-100, critério de saída do L6). | Equipa KAMBÁ |
 | 1.1 | Dezembro 2026 | KAM-326: o §7 regista a `v3` de `conversation.mode_changed` como feita; a máquina emite `{thread_id, modo}` com os quatro modos. | Equipa KAMBÁ |
+| 1.2 | Dezembro 2026 | KAM-327: §9 novo, a ligação aos serviços — o *echo*, o `/bot`, o `cliente_escreveu` e o *job* das 24 h chegam à máquina; o §6 diz quem chama o *job* e o §7 risca as duas linhas que ficaram ligadas.; o §9 regista os três riscos que a revisão adversarial deixou. | Equipa KAMBÁ |

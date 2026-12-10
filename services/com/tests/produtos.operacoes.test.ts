@@ -758,12 +758,12 @@ test("criterio 5: uma quantidade negativa ou fraccionada e recusada antes de esc
   }
 });
 
-// ------------------------------------- critério 2: a porta devolve seis campos
+// ------------------------------------- critério 2: a porta devolve nove campos
 
-test("criterio 2: o getOfferView da porta devolve os seis campos do contrato", async () => {
-  // Os `avisos` do critério 3 são o sétimo e **não** saem pela porta: o §3.39
-  // do dicionário fecha a `OfferView` em seis, e acrescentá-los era alargar um
-  // contrato que o KAM-042 pinou num teste. Quem os quer chama o módulo.
+test("criterio 2: o getOfferView da porta devolve os nove campos do contrato", async () => {
+  // Os `avisos` do critério 3 são o décimo e **não** saem pela porta: o §3.39
+  // do dicionário fecha a `OfferView` em nove (seis até ao KAM-331, emenda
+  // 1.172). Quem os quer chama o módulo.
   const { cliente } = base();
   const porta = adaptadorMedusa(deps(cliente), () => AGORA);
   const resultado = await porta.getOfferView(ctx(), SKU);
@@ -771,8 +771,11 @@ test("criterio 2: o getOfferView da porta devolve os seis campos do contrato", a
   if (resultado.tipo === "ok") {
     assert.deepEqual(Object.keys(resultado.valor).sort(), [
       "atualizadoAt",
+      "currency",
       "disponibilidade",
+      "nome",
       "precoDisplay",
+      "precoMinor",
       "precoTipo",
       "sku",
       "stockModo",

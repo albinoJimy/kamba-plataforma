@@ -328,6 +328,21 @@ export interface OfferView {
   readonly stockModo: StockModo;
   readonly disponibilidade: string;
   readonly atualizadoAt: string;
+  /**
+   * O nome da oferta (`offer_terms.nome`). KAM-331: sem ele o Vendedor dizia
+   * «stg-carregador - » em staging, porque a vista só trazia o `sku`.
+   */
+  readonly nome: string;
+  /**
+   * O preço em unidade menor inteira (`offer_terms.preco_minor`), `null` se e
+   * só se `precoTipo === 'sob_consulta'`. KAM-331: é o número de que a
+   * ToolLayer faz o *fact* `price` (ADR-007); o `precoDisplay` continua a ser
+   * o texto. Sai na API interna como cadeia de dígitos, pela razão do
+   * `total_minor`: um `number` em JSON arredonda acima de 2^53.
+   */
+  readonly precoMinor: bigint | null;
+  /** A moeda do `precoMinor` (`offer_terms.currency`, ISO 4217). */
+  readonly currency: string;
 }
 
 /**
