@@ -2,9 +2,10 @@
 
 Isto existe pela razao de sempre neste repositorio: **nao ha *lint* de
 *workflows*** (`docs/ci.md` §7, lacuna 15), e a accao
-`.github/actions/preparar/action.yaml` e o arranque de **catorze** *jobs* — os
-oito *gates* do `ci.yaml` (o oitavo, o aviso do eval da pesquisa, entrou com o
-KAM-199) mais as seis fatias do `mutacoes.yaml`, que sao um bloco so e uma
+`.github/actions/preparar/action.yaml` e o arranque de **quinze** *jobs* — os
+nove *gates* do `ci.yaml` (o oitavo, o aviso do eval da pesquisa, entrou com o
+KAM-199; o nono, o gate 5 reservado, com o KAM-335, quando passou a levantar
+servicos) mais as seis fatias do `mutacoes.yaml`, que sao um bloco so e uma
 matriz de seis. Uma alteracao de uma linha ali apaga o arranque
 de todos eles e nada o acusa.
 
@@ -74,11 +75,14 @@ CONSUMIDORES: dict[str, dict[str, int]] = {
         "gate-8-migracoes": 1,
         "gate-11-supply-chain": 1,
         "gate-13-pesquisa": 1,
+        # KAM-335: o gate 5 levanta os servicos (Node e o AGR em Python) e a
+        # suite corre com o `.venv`; com so o `setup-python` nao arrancava.
+        "gates-reservados": 1,
     },
     ".github/workflows/mutacoes.yaml": {"fatias": 6},
 }
 
-TOTAL_DE_JOBS = 14
+TOTAL_DE_JOBS = 15
 
 
 def _blocos_de_jobs(texto: str) -> dict[str, str]:
