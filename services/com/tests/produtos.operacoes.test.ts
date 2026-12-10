@@ -758,12 +758,12 @@ test("criterio 5: uma quantidade negativa ou fraccionada e recusada antes de esc
   }
 });
 
-// ------------------------------------- critério 2: a porta devolve nove campos
+// ------------------------------------- critério 2: a porta devolve onze campos
 
-test("criterio 2: o getOfferView da porta devolve os nove campos do contrato", async () => {
-  // Os `avisos` do critério 3 são o décimo e **não** saem pela porta: o §3.39
-  // do dicionário fecha a `OfferView` em nove (seis até ao KAM-331, emenda
-  // 1.172). Quem os quer chama o módulo.
+test("criterio 2: o getOfferView da porta devolve os onze campos do contrato", async () => {
+  // Os `avisos` do critério 3 são o duodécimo e **não** saem pela porta: o §3.39
+  // do dicionário fecha a `OfferView` em onze (seis até ao KAM-331, emenda
+  // 1.172; nove até ao KAM-334, emenda 1.175). Quem os quer chama o módulo.
   const { cliente } = base();
   const porta = adaptadorMedusa(deps(cliente), () => AGORA);
   const resultado = await porta.getOfferView(ctx(), SKU);
@@ -779,6 +779,8 @@ test("criterio 2: o getOfferView da porta devolve os nove campos do contrato", a
       "precoTipo",
       "sku",
       "stockModo",
+      "stockQuantidade",
+      "stockReservada",
     ]);
   }
 });

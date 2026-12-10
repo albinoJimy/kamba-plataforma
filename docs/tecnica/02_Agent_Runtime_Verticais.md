@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Técnica — Agent Runtime e Verticais |
-| Versão | 1.19 |
+| Versão | 1.20 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `00_Arquitectura_Solucao.md`, `evidencia/E4_Stack_Licencas.md`, `evidencia/E1_Meta_WhatsApp.md`, `../exploracao/11-arquitetura-detalhada-engenharia.md` §4, `../exploracao/12-diagramas-c4-fluxogramas.md` C4.1, `../exploracao/14-tese-minima-e-plano-de-validacao.md` §3A |
@@ -331,7 +331,7 @@ Pipeline de `invoke` (falha-fecha em cada passo): (1) a tool pertence à lista `
 | Tool | Vertical | Classe | Confirmação | Âmbito de dados | Notas |
 |---|---|---|---|---|---|
 | `search_catalog(query, filtros)` | Vendedor | read | — | tenant | IDX com `iterative_scan`/partição (ADR-006); devolve candidatos (sku, nome) **sem preço no ranking** |
-| `get_price_stock(skus[])` | Vendedor | read | — | tenant | Facts `price`, `stock` (com `retrieved_at`) |
+| `get_price_stock(skus[])` | Vendedor | read | — | tenant | Facts `price`, `stock` (com `retrieved_at`); `stock` só num `garantido` que declarou a quantidade (KAM-334) |
 | `propose_cart(items[])` | Vendedor | read | — | tenant + contacto | Calcula total no backend; devolve `cart_id` e fact `total`; sem efeitos |
 | `criar_pedido(cart_id)` | Vendedor | **money** | botão `confirm:{cart_id}` | tenant + contacto | Cria a encomenda e reserva stock 24–72 h na mesma transacção (COM); a cobrança pede-a o PAY ao ler o `order.created`, e não a tool; respeita `valor_max_pedido_minor` (ManualProvider, ADR-013) |
 | `get_order_status(order_id)` | Vendedor | read | — | tenant **e contacto** | Só encomendas do próprio contacto (evita fuga intra-tenant) |
@@ -1073,3 +1073,4 @@ Metering por módulo (KAM-124); budgets LiteLLM por tenant incluem o custo de im
 | 1.17 | Dezembro 2026 | KAM-257: L14 — a D6, que decidia a mídia, fechou por SeaweedFS no k3s dos servidores do fundador (decisão dele de 2026-12-05, `00_Arquitectura_Solucao.md` §13.3). A linha continua aberta pela D1. | Equipa KAMBÁ |
 | 1.18 | Dezembro 2026 | KAM-303: §21.3 — o `create_product_draft` muda também o nome de um produto publicado, no Registo e pelo caminho do COM do KAM-202, só numa oferta publicada no Registo e com o *screening* do nome novo a permitir; a ingestão publicada continua final. O `get_catalog_status` devolve as referências dos publicados. Escolha da coordenação de 2026-12-05 (via b do bloco), reversível. | Equipa KAMBÁ |
 | 1.19 | Dezembro 2026 | **KAM-318**: o §6.1 passo 4 ganha a `declarar_pagamento` na `DISPENSAS_DO_PASSO_4` (decisão 4 do fundador de 2026-12-07, «declara logo»): só regista a declaração do cliente e abre a acção `confirmar_pagamento` do dono; quem paga é a `manual_confirmar`, com o valor que o dono escreve. | Equipa KAMBÁ |
+| 1.20 | Dezembro 2026 | **KAM-334**: a linha do `get_price_stock` no §6.2 diz quando há *fact* `stock` — só num `garantido` que declarou a quantidade. Paga a dívida 181 com o §3.2 do `03`. | Equipa KAMBÁ |

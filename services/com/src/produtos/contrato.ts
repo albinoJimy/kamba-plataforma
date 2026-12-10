@@ -260,6 +260,10 @@ export interface TermosDaOferta {
   readonly precoAtualizadoAt: string | null;
   readonly precoValidoAte: string | null;
   readonly stockModo: StockModo;
+  /** A `stock_quantidade` da `0033`: `null` é «não declarada», não zero. */
+  readonly stockQuantidade: bigint | null;
+  /** A `stock_reservada` da `0033`. */
+  readonly stockReservada: bigint;
   readonly stockVerificadoAt: string | null;
   readonly estado: EstadoDaOferta;
   readonly categoriaRestrita: string | null;
@@ -276,11 +280,12 @@ export interface TermosDaOferta {
  * A vista da oferta, com os avisos.
  *
  * **Estende a `OfferView` da porta em vez de a substituir.** A porta declara
- * nove campos (dicionário §3.39, seis até à emenda 1.172 do KAM-331, que lhe
- * deu o `nome`, o `precoMinor` e a `currency`) e o `getOfferView` devolve-a tal
- * e qual; os `avisos` são o décimo e vivem aqui, porque acrescentá-los ao tipo
- * da porta era alargar um contrato fechado sem necessidade. Quem consome a
- * porta vê nove campos; quem consome o módulo vê dez.
+ * onze campos (dicionário §3.39: seis até à emenda 1.172 do KAM-331, que lhe
+ * deu o `nome`, o `precoMinor` e a `currency`, e nove até à 1.175 do KAM-334,
+ * que lhe deu o `stockQuantidade` e o `stockReservada`) e o `getOfferView`
+ * devolve-a tal e qual; os `avisos` são o duodécimo e vivem aqui, porque
+ * acrescentá-los ao tipo da porta era alargar um contrato fechado sem
+ * necessidade. Quem consome a porta vê onze campos; quem consome o módulo vê doze.
  */
 export interface VistaDaOferta {
   readonly sku: string;
@@ -292,6 +297,8 @@ export interface VistaDaOferta {
   readonly nome: string;
   readonly precoMinor: bigint | null;
   readonly currency: string;
+  readonly stockQuantidade: bigint | null;
+  readonly stockReservada: bigint | null;
   readonly avisos: readonly Aviso[];
 }
 

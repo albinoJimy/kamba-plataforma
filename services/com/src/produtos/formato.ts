@@ -292,6 +292,14 @@ export function vistaDaOferta(
     nome: termos.nome,
     precoMinor: termos.precoMinor,
     currency: termos.currency,
+    // KAM-334: a quantidade só sai num `garantido`, que é o único modo em que a
+    // reserva da `0033` a sustenta; nos outros dois o número está por confirmar
+    // (§7.3), e o contrato não o leva. Nula também quando nunca foi declarada.
+    stockQuantidade: termos.stockModo === "garantido" ? termos.stockQuantidade : null,
+    stockReservada:
+      termos.stockModo === "garantido" && termos.stockQuantidade !== null
+        ? termos.stockReservada
+        : null,
     avisos: avisosDaOferta(termos, agora),
   };
 }

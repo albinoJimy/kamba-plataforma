@@ -48,6 +48,8 @@ function oferta(parcial: Partial<TermosDaOferta> = {}): TermosDaOferta {
     precoAtualizadoAt: "2026-11-01T00:00:00.000Z",
     precoValidoAte: null,
     stockModo: "garantido",
+    stockQuantidade: 20n,
+    stockReservada: 1n,
     stockVerificadoAt: "2026-11-02T11:00:00.000Z",
     estado: "publicado",
     categoriaRestrita: null,
@@ -300,7 +302,7 @@ test("a disponibilidade nao muda com o preco: sob_consulta pode estar em stock",
   assert.equal(vista.disponibilidade, "em stock");
 });
 
-test("criterio 2: a vista tem os nove campos do contrato, mais os avisos", () => {
+test("criterio 2: a vista tem os onze campos do contrato, mais os avisos", () => {
   const vista = vistaDaOferta(oferta(), AGORA);
   assert.deepEqual(Object.keys(vista).sort(), [
     "atualizadoAt",
@@ -313,12 +315,30 @@ test("criterio 2: a vista tem os nove campos do contrato, mais os avisos", () =>
     "precoTipo",
     "sku",
     "stockModo",
+    "stockQuantidade",
+    "stockReservada",
   ]);
   // KAM-331: o número e o nome são os da linha, e não derivados do texto.
   assert.equal(vista.nome, "Arroz 5 kg");
   assert.equal(vista.precoMinor, 1_250_000n);
   assert.equal(vista.currency, "AOA");
+  // KAM-334: a quantidade e a reservada da linha, num `garantido`.
+  assert.equal(vista.stockQuantidade, 20n);
+  assert.equal(vista.stockReservada, 1n);
   // O `atualizadoAt` é a coluna `atualizado_at` e não um `greatest` dos dois
   // instantes anuláveis do §5.4 — ver a razão na revisão `0028`.
   assert.equal(vista.atualizadoAt, oferta().atualizadoAt);
+});
+
+test("KAM-334: a quantidade so sai num garantido que a declarou", () => {
+  // Nos outros dois modos o numero esta por confirmar (§7.3), e nulo e «nao
+  // declarada», que nao e zero: em nenhum dos tres casos o contrato leva numero.
+  for (const stockModo of ["indicativo", "confirmar_dono"] as const) {
+    const vista = vistaDaOferta(oferta({ stockModo }), AGORA);
+    assert.equal(vista.stockQuantidade, null, stockModo);
+    assert.equal(vista.stockReservada, null, stockModo);
+  }
+  const semDeclarar = vistaDaOferta(oferta({ stockQuantidade: null, stockReservada: 0n }), AGORA);
+  assert.equal(semDeclarar.stockQuantidade, null);
+  assert.equal(semDeclarar.stockReservada, null);
 });

@@ -57,8 +57,10 @@
  *     `ON CONFLICT … DO NOTHING` e uma releitura, e não com a tranca;
  *   * o `ajustarStock` cumpre os passos 2 e 3 **só na parte que esta tabela
  *     permite** — o modo e a conferência. A mesma quantidade repetida não é
- *     detectada, porque `offer_terms` não tem coluna de quantidade: o stock é do
- *     Registo (§5.4). A caixa de DoD fica **vazia** por causa disso.
+ *     detectada, porque o `ajustarStock` não grava a `stock_quantidade` que a
+ *     `0033` deu à tabela: o `kamba_app` não tem `UPDATE` nela (dicionário §3.46,
+ *     a escrita pelo dono é a 5B do KAM-277). A caixa de DoD fica **vazia** por
+ *     causa disso.
  *
  * E a concorrência em si **não está medida**: um `Promise.all` sobre um objecto
  * em memória não tem transacções para serializar, e a prova pede duas ligações a
@@ -151,6 +153,8 @@ function lerTermos(linha: Readonly<Record<string, unknown>>): TermosDaOferta {
     precoAtualizadoAt: emInstante(linha["preco_atualizado_at"]),
     precoValidoAte: emInstante(linha["preco_valido_ate"]),
     stockModo: linha["stock_modo"] as TermosDaOferta["stockModo"],
+    stockQuantidade: emMinor(linha["stock_quantidade"]),
+    stockReservada: emMinor(linha["stock_reservada"]) ?? 0n,
     stockVerificadoAt: emInstante(linha["stock_verificado_at"]),
     estado: linha["estado"] as EstadoDaOferta,
     categoriaRestrita:
@@ -597,9 +601,9 @@ export function confirmacaoValida(c: OwnerConfirmation): boolean {
 /**
  * A vista da oferta, formatada com o modo (critérios 2 e 3).
  *
- * Devolve a `OfferView` da porta — **nove campos**, que é o que o §3.39 declara
- * (seis até ao KAM-331, emenda 1.172).
- * Os `avisos` do critério 3 são o décimo e saem pelo `vistaDaOfertaCompleta`,
+ * Devolve a `OfferView` da porta — **onze campos**, que é o que o §3.39 declara
+ * (seis até ao KAM-331, emenda 1.172; nove até ao KAM-334, emenda 1.175).
+ * Os `avisos` do critério 3 são o duodécimo e saem pelo `vistaDaOfertaCompleta`,
  * porque acrescentá-los ao tipo da porta era alargar um contrato fechado que o
  * KAM-042 pinou num teste.
  */
@@ -610,8 +614,8 @@ export async function getOfferView(
 ): Promise<Resultado<OfferView>> {
   const vista = await vistaDaOfertaCompleta(r, sku, agora);
   if (vista.tipo === "erro") return erro(vista.erro);
-  const { avisos: _avisos, ...noveCampos } = vista.valor;
-  return ok(noveCampos);
+  const { avisos: _avisos, ...onzeCampos } = vista.valor;
+  return ok(onzeCampos);
 }
 
 /** A mesma vista, com os avisos. Para quem consome o módulo e não a porta. */
@@ -1007,7 +1011,7 @@ const FORMA_DA_VERSAO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
  * **O nível de stock não fica na `stock_quantidade`.** O `ajustarStock` audita
  * e emite o `stock.adjusted` com a quantidade, e não a grava: o `GRANT UPDATE`
  * da `0033` não inclui a coluna, e conceder-lho é uma revisão de base de dados
- * (credor: **KAM-043/049**, que é quem a `0033` nomeia). A lista continua a
+ * (a 5B do KAM-277, `EPIC-05`, com ticket próprio). A lista continua a
  * mostrar o que a coluna tem. É a caixa do stock que fica parcial.
  */
 export async function alterarOferta(
