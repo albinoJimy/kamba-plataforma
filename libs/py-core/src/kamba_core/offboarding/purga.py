@@ -55,6 +55,19 @@ tambem as provas do encerramento, e o desafio do OTP, o estado do guia e as
 revogacoes do painel (decisao do fundador de 2026-12-09, P4 = A); os dois
 primeiros apontam ao caso, que continua a ficar pelas tres FK de cima.
 
+## A conta do Chatwoot e a fila saem antes, e a purga espera por elas
+
+KAM-332 (criterio 6): a conta do Chatwoot do tenant le-se da `handoff_accounts`,
+e apaga-se pela Platform API com o `chatwoot_platform_token`, que este processo
+nao tem; os trabalhos do tenant saem da fila, que este processo tambem nao ve.
+Faz-o o processo de lote (`packages/core-ts/src/offboarding/purga_externa.ts`),
+com uma linha no `purge_log` por unidade (`UNIDADES_EXTERNAS`). **A unidade da
+`handoff_accounts` e a primeira, e espera por elas**: sem a ultima linha de cada
+uma em `ok`, nao apaga, a corrida para sem escrever nada, e a fase fica por
+concluir (`FaseForaDeOrdem`) — nunca uma conta orfa no Chatwoot com a linha que
+a aponta apagada. As execucoes delas entram nas desta fase, e o certificado
+le-as. A pergunta da disputa vem antes, e uma disputa suspende como sempre.
+
 ## Disputa aberta suspende a purga
 
 Criterio 2 e adversarial (c): com um *hold* legal no tenant ou num contacto
@@ -122,11 +135,30 @@ class Caminho:
         return (*self.antes, self.tabela)
 
 
+#: A tabela de onde a conta do Chatwoot se le (KAM-332): a sua unidade espera
+#: pelas `UNIDADES_EXTERNAS`.
+TABELA_DA_CONTA_DE_ATENDIMENTO: Final = "platform.handoff_accounts"
+
+#: As unidades de fora da base que o processo de lote escreve no `purge_log`
+#: (KAM-332), com os nomes do `purga_externa.ts`.
+UNIDADES_EXTERNAS: Final = ("chatwoot.conta", "valkey.trabalhos")
+
+#: A ultima linha de cada unidade de fora, para o tenant. O `purga_externa.ts`
+#: le a mesma (`SQL_ULTIMAS_DAS_UNIDADES`).
+SQL_ULTIMAS_EXTERNAS: Final = """
+  SELECT DISTINCT ON (tabela) tabela, resultado, execucao_id::text
+    FROM platform.purge_log
+   WHERE tenant_id = %s AND tabela = ANY(%s)
+   ORDER BY tabela, iniciado_at DESC, registado_at DESC
+"""
+
 #: Pela ordem das FK: os filhos primeiro. Medido contra a base (o `kamba_batch`
 #: tem `DELETE` e nenhum gatilho recusa); um ensaio confronta-o com o catalogo.
+#: A `handoff_accounts` vai a frente (KAM-332): nada lhe aponta, e a espera
+#: pelas unidades de fora para a corrida antes de qualquer `DELETE`.
 CAMINHOS_DO_ENCERRAMENTO: Final[tuple[Caminho, ...]] = (
+    Caminho(TABELA_DA_CONTA_DE_ATENDIMENTO),
     Caminho("platform.owner_notices"),
-    Caminho("platform.handoff_accounts"),
     Caminho("platform.channel_onboarding"),
     Caminho("platform.channel_coexistence"),
     Caminho("platform.provisioning_step"),
@@ -296,16 +328,37 @@ class _Suspensa(Exception):
         self.motivos = motivos
 
 
+class _Espera(Exception):
+    """As unidades de fora ainda sem `ok`: a `handoff_accounts` nao sai."""
+
+    def __init__(self, unidades: list[str]) -> None:
+        super().__init__("espera")
+        self.unidades = unidades
+
+
+def _externas(cursor: Any, tenant_id: str) -> list[str]:
+    """As execucoes das unidades de fora, todas em `ok`; senao levanta `_Espera`."""
+    cursor.execute(SQL_ULTIMAS_EXTERNAS, (tenant_id, list(UNIDADES_EXTERNAS)))
+    ultimas = {str(t): (str(r), str(e)) for t, r, e in cursor.fetchall()}
+    em_falta = [u for u in UNIDADES_EXTERNAS if ultimas.get(u, ("", ""))[0] != purge_log.RESULTADO_OK]
+    if em_falta:
+        raise _Espera(em_falta)
+    return [ultimas[u][1] for u in UNIDADES_EXTERNAS]
+
+
 class _Corrida:
     def __init__(self, abrir: AbrirLigacao, tenant_id: str, agora: datetime,
-                 holds_externos: hold.Holds | None) -> None:
+                 holds_externos: hold.Holds | None, *, exigir_externas: bool = True) -> None:
         self.abrir = abrir
         self.tenant_id = tenant_id
         self.agora = agora
         self.holds_externos = holds_externos
+        self.exigir_externas = exigir_externas
         self.execucao_id = str(uuid.uuid4())
         self.registos: list[purge_log.Registo] = []
         self.suspensa: dict[str, Any] = {}
+        self.espera: list[str] = []
+        self.externas: list[str] = []
 
     def registo(self, tabela: str, resultado: str, motivo: str | None = None, linhas: int = 0,
                 objectos: int = 0):
@@ -329,6 +382,8 @@ class _Corrida:
             disputa = _disputa(cursor, self.tenant_id, self.holds_externos)
             if disputa:
                 raise _Suspensa(disputa)
+            if self.exigir_externas and caminho.tabela == TABELA_DA_CONTA_DE_ATENDIMENTO:
+                self.externas = _externas(cursor, self.tenant_id)
             feitos = []
             for tabela in caminho.tabelas:
                 cursor.execute(f"DELETE FROM {tabela} WHERE tenant_id = %s", (self.tenant_id,))
@@ -342,6 +397,9 @@ class _Corrida:
         except _Suspensa as suspensa:
             self.suspensa = suspensa.motivos
             _em_batch(self.abrir, "offboarding_purga", self.reter)
+        except _Espera as espera:
+            # Nada se escreve: a transaccao da unidade reverteu, e a corrida para aqui.
+            self.espera = espera.unidades
         except Exception:  # noqa: BLE001 — uma unidade que falha fica escrita, e a fase nao conclui
             _em_batch(self.abrir, "offboarding_purga", lambda cur: self.anotar(
                 cur, caminho.tabela, purge_log.RESULTADO_FALHOU, purge_log.MOTIVO_ERRO))
@@ -438,7 +496,7 @@ class _Corrida:
                     armazenamento: StorageProvider | None = None) -> None:
         for caminho in CAMINHOS_DO_ENCERRAMENTO:
             self.apagar(caminho)
-            if self.suspensa:
+            if self.suspensa or self.espera:
                 return
         self.sto(armazenamento)
         if self.suspensa:
@@ -462,7 +520,7 @@ class _Corrida:
                 apagadas[r.tabela] = apagadas.get(r.tabela, 0) + r.linhas + r.objectos
         return {
             "execucao_id": self.execucao_id,
-            "execucoes": [*anteriores, self.execucao_id],
+            "execucoes": list(dict.fromkeys([*anteriores, *self.externas, self.execucao_id])),
             "apagadas": apagadas,
             "retidas": sorted({r.tabela for r in self.registos
                                if r.resultado == purge_log.RESULTADO_RECUSADA
@@ -510,6 +568,10 @@ def _purgar(abrir_batch, tenant_id, agora, apagar_contactos, holds_externos,
 
     corrida = _Corrida(abrir_batch, tenant_id, agora, holds_externos)
     corrida.apagar_tudo(apagar_contactos, armazenamento)
+    if corrida.espera:
+        # A fase fica `em_curso`, e a volta seguinte tenta outra vez; sem nome do tenant.
+        raise FaseForaDeOrdem(
+            f"a fase purga espera pelas unidades de fora: {', '.join(corrida.espera)}")
     if corrida.suspensa:
         resultado = {"disputa": sorted(corrida.suspensa), "verificado_at": agora.isoformat(),
                      "execucoes": [*anteriores, corrida.execucao_id]}
@@ -594,7 +656,9 @@ def reaplicar_apos_restauro(
         if disputa:
             continue
         with _trinco(abrir_batch, tenant):
-            corrida = _Corrida(abrir_batch, tenant, agora, holds_externos)
+            # Sem a espera pelas unidades de fora: a purga deste tenant concluiu antes
+            # da copia, e com ela as duas (o Chatwoot e a fila nao vem na copia da base).
+            corrida = _Corrida(abrir_batch, tenant, agora, holds_externos, exigir_externas=False)
             corrida.apagar_tudo(apagar_contactos)
             resultado = {**corrida.resumo(), "purgado_at": purgado_at.isoformat(),
                          "reaplicado_at": agora.isoformat()}
@@ -619,6 +683,7 @@ __all__ = [
     "MOTIVO_DA_REAPLICACAO",
     "TABELAS_DOS_CONTACTOS",
     "UNIDADE_DO_STO",
+    "UNIDADES_EXTERNAS",
     "purgar",
     "reaplicar_apos_restauro",
     "sem_caminho",

@@ -21,6 +21,10 @@
  * a contagem lê a tabela inteira, e o alerta de uma fase parada vê-a onde ela
  * estiver, seja qual for o processo que a corre.
  *
+ * **E o resto da purga** (KAM-332): no D30, antes da purga do lado dos dados, a
+ * conta do Chatwoot e os trabalhos da fila do tenant (`purga_externa.ts`), que
+ * pedem o `chatwoot_platform_token` e a fila, que só este processo tem.
+ *
  * ## Só o pedido vivo
  *
  * A consulta das fases por correr exige a `verificacao` concluída e sem
@@ -50,6 +54,7 @@ import type { ConjuntoSql } from "../revisao/sql.ts";
 import { DIAS_DE_CANCELAMENTO, ESTADOS_DA_FASE, FASES, type CanalDaMeta, type EstadoDaFase, type Fase, type PortasDaRevogacao } from "./contrato.ts";
 import type { PortaDosTelefones } from "./telefones.ts";
 import { desligarCanal, revogar, verificarPendentes, type ClienteSql } from "./encerramento.ts";
+import { purgarExternas, SQL_PURGAS_EXTERNAS_POR_CORRER, UNIDADES_DA_PURGA_EXTERNA, type PortasDaPurgaExterna } from "./purga_externa.ts";
 import { FASES_DO_CICLO, type FaseDoCiclo, type MetricasDoOffboarding } from "./metricas.ts";
 
 /** Uma volta a cada 15 minutos: o prazo mais curto que este ciclo mede é de um dia (*proposta*). */
@@ -186,12 +191,28 @@ export const TELEFONES_SEM_ADAPTADOR: PortaDosTelefones = {
   entregar: semAdaptador("telefones"),
 };
 
+/**
+ * O resto da purga sem adaptador: o passo falha em cada unidade, e a purga do
+ * lado dos dados espera por ele sem apagar a `handoff_accounts` (KAM-332).
+ */
+export const PURGA_SEM_ADAPTADOR: PortasDaPurgaExterna = {
+  chatwoot: { apagarConta: semAdaptador("chatwoot") },
+  fila: { removerDoTenant: semAdaptador("fila") },
+};
+
 /** As portas que as fases deste lado usam. As da revogação são as da saga. */
 export interface PortasDoCiclo {
   readonly canal: CanalDaMeta;
   readonly revogacao: PortasDaRevogacao;
   /** Os telefones dos clientes para a exportação, no fecho dos `pendentes` (KAM-233). */
   readonly telefones: PortaDosTelefones;
+  /**
+   * O resto da purga deste lado, no D30 (KAM-332): a conta do Chatwoot e os
+   * trabalhos da fila (`purga_externa.ts`). Sem ela o passo não corre, e a purga
+   * do lado dos dados fica à espera dele, sem concluir: o alerta da fase parada
+   * di-lo. O processo de lote monta-a sempre (`portasDoOffboarding`).
+   */
+  readonly purga?: PortasDaPurgaExterna;
 }
 
 export interface OpcoesDoCicloDoOffboarding {
@@ -203,10 +224,10 @@ export interface OpcoesDoCicloDoOffboarding {
 }
 
 export interface ResultadoDoCicloDoOffboarding {
-  /** Quantas chamadas de fase correram, por fase. */
-  readonly feitas: Readonly<Partial<Record<FaseDoCiclo, number>>>;
+  /** Quantas chamadas de fase correram, por fase. `purga` é o passo do KAM-332, e não a fase inteira. */
+  readonly feitas: Readonly<Partial<Record<FaseDoCiclo | "purga", number>>>;
   /** As fases que falharam nesta volta, pelo nome, sem repetição. `contagem` se a leitura das métricas falhou. */
-  readonly falhas: readonly (FaseDoCiclo | "listagem" | "contagem")[];
+  readonly falhas: readonly (FaseDoCiclo | "purga" | "listagem" | "contagem")[];
 }
 
 function eDoCiclo(fase: string): fase is FaseDoCiclo {
@@ -244,8 +265,8 @@ export class CicloDoOffboarding {
   }
 
   async #volta(): Promise<ResultadoDoCicloDoOffboarding> {
-    const feitas: Partial<Record<FaseDoCiclo, number>> = {};
-    const falhas = new Set<FaseDoCiclo | "listagem" | "contagem">();
+    const feitas: Partial<Record<FaseDoCiclo | "purga", number>> = {};
+    const falhas = new Set<FaseDoCiclo | "purga" | "listagem" | "contagem">();
     const agora = this.#agora();
     let porCorrer: { tenant: string; fase: FaseDoCiclo }[] = [];
     try {
@@ -265,6 +286,27 @@ export class CicloDoOffboarding {
       } catch {
         this.#o.metricas.execucao(fase, "falhou");
         falhas.add(fase);
+      }
+    }
+    const purga = this.#o.portas.purga;
+    if (purga !== undefined) {
+      // KAM-332: sem métricas próprias — a fase `purga` que espera por este passo
+      // é a que o alerta da fase parada vê.
+      let tenants: string[] = [];
+      try {
+        const { rows } = await this.#o.lote.query(SQL_PURGAS_EXTERNAS_POR_CORRER, [agora, [...UNIDADES_DA_PURGA_EXTERNA]]);
+        tenants = rows.map((r) => String(r.tenant_id));
+      } catch {
+        falhas.add("listagem");
+      }
+      for (const tenantId of tenants) {
+        try {
+          const desfecho = await this.#comLigacao((bd) => purgarExternas(bd, { tenantId, portas: purga, agora }));
+          if (desfecho === "falhou") falhas.add("purga");
+          else feitas.purga = (feitas.purga ?? 0) + 1;
+        } catch {
+          falhas.add("purga");
+        }
       }
     }
     try {

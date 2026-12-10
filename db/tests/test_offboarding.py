@@ -58,7 +58,7 @@ from kamba_core.offboarding import (  # noqa: E402
     verificar_certificado,
 )
 from kamba_core.offboarding.cofre import PAPEL_DO_COFRE, apagar_contactos_pelo_cofre  # noqa: E402
-from kamba_core.offboarding.purga import sem_caminho  # noqa: E402
+from kamba_core.offboarding.purga import UNIDADES_EXTERNAS, sem_caminho  # noqa: E402
 from kamba_core.retencao import hold, politica  # noqa: E402
 from kamba_core.storage.fake import MotorEmMemoria  # noqa: E402
 from kamba_core.storage.guarda import ArmazenamentoPorTenant  # noqa: E402
@@ -161,6 +161,21 @@ class ComOffboarding(ComBase):
     def ate_a_purga(self, tenant: str) -> None:
         self.pedido(tenant, pendentes="concluida", canal="concluida",
                     exportacao="concluida", revogacao="concluida")
+        self.unidades_de_fora(tenant)
+
+    def unidades_de_fora(self, tenant: str, resultado: str = "ok", iniciado: datetime = D31) -> str:
+        """As duas linhas que o processo de lote escreve antes da purga (KAM-332), com a forma
+        do `purga_externa.ts`, numa execucao. Devolve-a."""
+        execucao = str(uuid.uuid4())
+        ok = resultado == "ok"
+        for unidade in UNIDADES_EXTERNAS:
+            self.cur.execute(
+                "INSERT INTO platform.purge_log (execucao_id, classe, tabela, tenant_id, modo, resultado, "
+                "motivo, linhas, objectos, janela_ate, politica_versao, iniciado_at) "
+                "VALUES (%s, 'relacao', %s, %s, 'efectiva', %s, %s, 0, %s, NULL, %s, %s)",
+                (execucao, unidade, tenant, resultado, None if ok else "erro", 1 if ok else 0,
+                 politica.VERSAO_DA_POLITICA, iniciado))
+        return execucao
 
     def semear_operacionais(self, tenant: str, contacto: str) -> None:
         """Uma linha em cada uma de cinco operacionais da `0086` (KAM-233), e nas quatro da `0101`
@@ -621,7 +636,8 @@ class TestPurga(ComOffboarding):
         primeira = purgar(self.batch, a, D31)
         segunda = purgar(self.batch, a, D31 + timedelta(hours=1))
         self.assertEqual(primeira["execucao_id"], segunda["execucao_id"])
-        self.cur.execute("SELECT count(DISTINCT execucao_id) FROM platform.purge_log WHERE tenant_id = %s", (a,))
+        self.cur.execute("SELECT count(DISTINCT execucao_id) FROM platform.purge_log "
+                         "WHERE tenant_id = %s AND tabela <> ALL(%s)", (a, list(UNIDADES_EXTERNAS)))
         self.assertEqual(self.cur.fetchone()[0], 1)
 
     def test_um_crash_a_meio_retoma_e_conclui(self) -> None:
@@ -655,7 +671,8 @@ class TestPurga(ComOffboarding):
         self.assertEqual(r["disputa"], ["hold_tenant"])
         self.assertEqual(self.fase(a, "purga")[0], "suspensa_disputa")
         self.assertEqual(self.contar("platform.conversations", a), 1, "nada saiu")
-        self.cur.execute("SELECT DISTINCT resultado, motivo FROM platform.purge_log WHERE tenant_id = %s", (a,))
+        self.cur.execute("SELECT DISTINCT resultado, motivo FROM platform.purge_log "
+                         "WHERE tenant_id = %s AND tabela <> ALL(%s)", (a, list(UNIDADES_EXTERNAS)))
         self.assertEqual([tuple(r) for r in self.cur.fetchall()], [("retida", "hold_tenant")])
         # Levantado o hold, a purga corre.
         hold.levantar(self.cur, tenant_id=a, contact_id=None, actor_type="staff",
@@ -718,6 +735,43 @@ class TestPurga(ComOffboarding):
             "SELECT count(*) FROM platform.events_outbox WHERE tenant_id = %s AND tipo = 'tenant.closed'", (a,))
         self.assertEqual(self.cur.fetchone()[0], 1)
         self.assertTrue(s)
+
+    def test_sem_o_chatwoot_e_a_fila_em_ok_a_handoff_accounts_fica(self) -> None:
+        """KAM-332, criterio 6: a conta le-se da `handoff_accounts`; sai depois das unidades de fora."""
+        a = self.tenant()
+        self.semear(a)
+        self.pedido(a, pendentes="concluida", canal="concluida", exportacao="concluida", revogacao="concluida")
+        conta = uuid.uuid4().int % 10**9 + 1
+        self.cur.execute(
+            "INSERT INTO platform.handoff_accounts (tenant_id, provedor, account_id, inbox_id, bot_id, "
+            "provider_user_id, token_ref, user_token_ref) "
+            "VALUES (%s, 'chatwoot', %s, 1, 1, %s, 'ref-do-bot', 'ref-do-utilizador')", (a, conta, conta))
+        with self.assertRaises(FaseForaDeOrdem):
+            purgar(self.batch, a, D31)
+        # A ultima de uma unidade em `falhou` tambem espera, mesmo com um `ok` antes.
+        self.unidades_de_fora(a, iniciado=D31 - timedelta(hours=2))
+        self.unidades_de_fora(a, resultado="falhou", iniciado=D31 - timedelta(hours=1))
+        with self.assertRaises(FaseForaDeOrdem):
+            purgar(self.batch, a, D31)
+        self.assertEqual(self.contar("platform.handoff_accounts", a), 1)
+        self.assertEqual(self.contar("platform.conversations", a), 1, "nada saiu")
+        self.assertEqual(self.fase(a, "purga")[0], "em_curso")
+        self.cur.execute("SELECT count(*) FROM platform.purge_log WHERE tenant_id = %s AND tabela <> ALL(%s)",
+                         (a, list(UNIDADES_EXTERNAS)))
+        self.assertEqual(self.cur.fetchone()[0], 0, "a espera nao escreve")
+        fora = self.unidades_de_fora(a, iniciado=D31)
+        r = purgar(self.batch, a, D31)
+        self.assertEqual(self.contar("platform.handoff_accounts", a), 0)
+        self.assertEqual(self.fase(a, "purga")[0], "concluida")
+        self.assertIn(fora, r["execucoes"])
+        # E o certificado le-as: o Chatwoot e a fila nas apagadas, e o Chatwoot fora do que fica.
+        entregues: list[bytes] = []
+        emitir_certificado(self.batch, a, D31, chave=CHAVE, kid="k", copias_expiram_em_dias=35,
+                           entregar=lambda t, corpo: (entregues.append(corpo), True)[1])
+        cert = json.loads(entregues[0])
+        self.assertIn({"escopo": "chatwoot", "objectos": 1}, cert["apagadas"])
+        self.assertIn({"escopo": "fila", "objectos": 1}, cert["apagadas"])
+        self.assertNotIn("chatwoot", {x.get("escopo") for x in cert["retidas"]})
 
     def test_a_reaplicacao_exige_as_fontes_de_fora(self) -> None:
         with self.assertRaises(ValueError):

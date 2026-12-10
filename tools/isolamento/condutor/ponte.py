@@ -108,6 +108,9 @@ GRUPOS = (
     # KAM-239: as oito operacoes da rota interna do guia no processo de lote,
     # atacadas sem a credencial e com o tenant de B no corpo.
     "guia-interno",
+    # KAM-332: a operacao interna que abre o pedido de encerramento, a unica que
+    # le o tenant do corpo, atacada sem a credencial.
+    "encerramento-interno",
 )
 
 #: A imagem usada quando nao ha `node` no `PATH`. A mesma versao de

@@ -39,7 +39,7 @@ import { serve } from "@hono/node-server";
 import { vigiarConjunto } from "@kamba/core-ts";
 import { INTERVALO_DA_CONFIANCA_POR_OMISSAO_MS } from "@kamba/core-ts/confianca";
 import { instalar } from "@kamba/core-ts/logger";
-import { EnvSecretProvider, Secrets } from "@kamba/core-ts/secrets";
+import { EnvSecretProvider, Secrets, cofreDosTokensDoWaba } from "@kamba/core-ts/secrets";
 import type { PortaDosTelefones } from "@kamba/core-ts/offboarding";
 import pg from "pg";
 
@@ -119,6 +119,11 @@ async function principal(): Promise<void> {
         app,
         ambiente: config.ambiente,
         env: process.env,
+        // KAM-332: o token de cada WABA pelo projecto Doppler dele (ADR-L002 §9);
+        // sem o token de leitura no ambiente, o cofre do processo, como antes.
+        cofre: (
+          await cofreDosTokensDoWaba({ base: new EnvSecretProvider({ ambiente: config.ambiente }), env: process.env })
+        ).cofre,
         ...(telefones === null ? {} : { telefones }),
       }),
       // KAM-208: a varredura da correlação entre tenants; em `prod`, trancada.

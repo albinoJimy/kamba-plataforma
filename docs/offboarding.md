@@ -48,8 +48,10 @@ refaz-se), as fases por fazer ficam `cancelada`, e nada se apaga. Um pedido novo
   nunca como apagados. **Os contactos saem desde o KAM-218**: o processo dos dados apaga-os pelo cofre
   (o *crypto-shredding* do KAM-008 — os endpoints apagados, o embrulho de cada DEK destruído, o
   contacto datado como apagado), como `kamba_identity`, com a linha `platform.contacts` no `purge_log`.
-* **O que vive fora da base**: o Chatwoot, os *traces*, as *caches* e os fornecedores de LLM e STT.
-  Não têm caminho de eliminação nesta versão, e o certificado lista-os como retidos, com o fundamento.
+* **O que vive fora da base**: os *traces*, as *caches* e os fornecedores de LLM e STT. Não têm caminho de
+  eliminação nesta versão, e o certificado lista-os como retidos, com o fundamento. **A conta do Chatwoot e os
+  trabalhos da fila saem desde o KAM-332**, pelo processo de lote, antes da purga dos dados (§6); o certificado
+  (versão 1.2.0) lista-os como apagados quando a linha deles no `purge_log` é `ok`.
   Os objectos do STO (as fotos, os bytes da mídia cujas linhas saíram, os pacotes de exportação) saem
   desde o KAM-210 quando a purga recebe o armazenamento, e o certificado diz quantos; sem ele, ficam
   retidos como os outros.
@@ -152,14 +154,45 @@ desde a `0101` (KAM-248)**: pela decisão do fundador de 2026-12-09 (P4 = A), o 
 **As provas do titular (KAM-248).** O OTP ao telefone do dono e a ligação ao e-mail dele guardam-se na base
 (`platform.offboarding_prova`, revisão `0101`): o OTP é o do registo (o `Otp` do KAM-086 e do KAM-236, com os mesmos limites,
 pela porta de SMS do KAM-116), a ligação é um *token* de 32 octetos de que a base só guarda o resumo, e cada prova confere uma
-vez. O `ProvasNaBase` é a porta que o `abrirPedido` pede; a entrega da ligação por e-mail e a rota do titular que o
-chama não existem ainda.
+vez. O `ProvasNaBase` é a porta que o `abrirPedido` pede.
 
-**O que falta** (credor **KAM-332**, com a razão de cada um no bloco dele): a rota do titular de ponta a ponta e o
-envio da ligação por e-mail, e a entrega do certificado — não há fornecedor de e-mail escolhido (fundador, KAM-115);
-a Medusa na revogação e o catálogo dela no pacote (a D3 por ratificar); o *token* de cada WABA pelo projecto Doppler
-(P1); decidir se o ramo do 404 do `cancelarSubscricao` fica, agora que a Graph mediu `200` à repetição ([`evidencia/KAM-248.md`](evidencia/KAM-248.md)); o Chatwoot e os trabalhos das
-filas na purga; e o simulacro em *staging*, pelo guião do [`runbooks/offboarding.md`](runbooks/offboarding.md) §4. O
+**O pedido do titular, de ponta a ponta (KAM-332).** O dono pede pelo painel, em dois passos, e o tenant é sempre o
+da sessão, nunca o do pedido:
+
+| Passo | O que faz | Por onde |
+|---|---|---|
+| `POST /painel/encerramento/provas` | emite a ligação ao e-mail **primeiro** e entrega-a; só depois envia o OTP ao telefone do caso do dono | o `onboarding-web`, que tem o *pepper* do OTP, com um `ProvasNaBase` por pedido e a sua ligação à base (`kamba_app`) |
+| `POST /painel/encerramento` | confere as duas provas com o código e o *token*; a ligação só se consome com o código certo, e uma que falte dá 401 com as que faltam | o mesmo `ProvasNaBase` (`provasEmFalta`) |
+| `POST /interno/encerramento/abrir` | abre o pedido (`abrirPedido`, origem `titular`) e escreve as sete fases | o `onboarding-lote`, como `kamba_batch`, que só abre se as duas provas daquele tenant foram consumidas nos últimos 5 min (`provasConferidasNaBase`, *proposta*) |
+
+O pedido abre-se no lote porque só o `kamba_batch` escreve o `offboarding_run`, e as provas conferem-se no painel
+porque só ele tem o *pepper*; o lote não as repete, mas confirma na base que foram consumidas. **Sem fornecedor de
+e-mail**, a entrega da ligação falha (`PortaSemAdaptadorError`), o código não sai e o passo responde 503: nada finge
+que foi enviado. **O limite escrito:** dentro da janela de 5 min, um pedido que o dono cancelou pode voltar a
+abrir-se com as mesmas provas.
+
+**O 404 da Graph (KAM-332).** O `cancelarSubscricao` deixou de tratar um 404 como sucesso. A repetição medida do
+`DELETE` é um `200 {"success":true}` ([`evidencia/KAM-248.md`](evidencia/KAM-248.md)), e um 404 de um *proxy* mal
+encaminhado daria por desligado um canal vivo. Um 404 sobe como `GraphRecusouError`, e a fase `canal` pára com
+alerta. Um WABA apagado do lado da Meta, que não foi medido, também pára a fase, e resolve-se pelo
+[`runbooks/offboarding.md`](runbooks/offboarding.md).
+
+**O resto da purga: o Chatwoot e a fila (KAM-332).** No D30, o processo de lote corre duas unidades antes da purga
+dos dados, cada uma com a sua linha no `purge_log`, debaixo do mesmo trinco consultivo da purga Python:
+
+| Unidade | O que apaga | Por onde |
+|---|---|---|
+| `chatwoot.conta` | a conta de atendimento do tenant, lida da `handoff_accounts` | o `DELETE` da Platform API do Chatwoot, com o `chatwoot_platform_token`; um 404 só conta como «já não existe» se o Chatwoot responder na sonda |
+| `valkey.trabalhos` | os trabalhos do tenant em cada fila, em todos os estados | a `KAMBA_QUEUE_URL`; um trabalho que não sai (um `active` trancado) faz a unidade falhar e voltar na volta seguinte |
+
+Com um *hold* ou uma encomenda em disputa, as duas não correm. Uma unidade em `ok` não volta a correr. A purga
+Python **espera** pelas duas: sem a última linha de cada uma em `ok`, não apaga nada, a fase fica `em_curso` e o alerta
+da fase parada di-lo. A forma do `DELETE` do Chatwoot, e se ele apaga a conta de imediato, é NÃO VERIFICADO.
+
+**O que falta** (credor **KAM-332**, com a razão de cada um no bloco dele): o envio da ligação por e-mail e a
+entrega do certificado — não há fornecedor de e-mail escolhido (fundador, KAM-115); a Medusa na revogação e o
+catálogo dela no pacote (a D3 por ratificar); o projecto Doppler dos *tokens* de cada WABA e a infraestrutura de
+`prod` que o lê (fundador); e o simulacro em *staging*, pelo guião do [`runbooks/offboarding.md`](runbooks/offboarding.md) §4. O
 pedido de eliminação aos fornecedores de LLM e STT é um acto do fundador. A fase `revogacao` medida em *staging* com
 o LiteLLM com base continua por medir (o KAM-247 mediu-a na pilha local). A assinatura do certificado é HMAC, e não
 assimétrica.
@@ -217,3 +250,4 @@ não duplica nada (KAM-098, critério 9).
 | 1.3 | Novembro 2026 | KAM-247: o §6 deixa de dizer que nenhum tenant de `prod` se encerra por falta de base no LiteLLM. O proxy tem a base `kamba_litellm` (decisão do fundador de 2026-11-23, opção A1), e o que fica por medir é a fase em *staging*; a lista do que falta diz o mesmo. | Equipa KAMBÁ |
 | 1.4 | Dezembro 2026 | KAM-304: o §3 diz o que acontece a um objecto do STO com a chave fora da forma canónica — a purga apaga-o e conta-o à parte, a exportação regista-o no manifesto, e nenhuma das duas sai do prefixo do tenant. | Equipa KAMBÁ |
 | 1.5 | Dezembro 2026 | KAM-248: o §6 diz as provas do titular na base (`0101`), o caminho do *token* de cada WABA (P1 = A, projecto Doppler), que o `onboarding_otp` e o `onboarding_guia` saem na purga (P4 = A), e passa o que falta ao KAM-332. | Equipa KAMBÁ |
+| 1.6 | Dezembro 2026 | KAM-332: o §6 diz o pedido do titular de ponta a ponta (as duas rotas do painel e a operação interna do lote que abre o pedido, com as provas conferidas na base) e que o ramo do 404 da Graph saiu; o §3 tira a conta do Chatwoot e os trabalhos da fila do que não tem caminho, e o §6 diz o resto da purga (as duas unidades no processo de lote, e a purga dos dados à espera delas) e que o projecto Doppler dos *tokens* e a infraestrutura de `prod` que o lê são do fundador. | Equipa KAMBÁ |

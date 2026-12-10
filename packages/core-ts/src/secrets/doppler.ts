@@ -105,6 +105,31 @@ export const interpretarDescargaPlana: Interpretar = (corpo) => {
   return mapa;
 };
 
+/**
+ * O valor de `nome`, ou o do mesmo nome em maiúsculas, ou `undefined` (KAM-332).
+ *
+ * O `DopplerGravador` escreve o nome em maiúsculas (`A_CONFIRMAR_ESCRITA.nomes`),
+ * e o sufixo de uma referência cunhada é hex em minúsculas: sem esta segunda
+ * procura, o leitor nunca achava um segredo que o gravador escreveu. É a regra do
+ * `_procurar` do leitor Python (KAM-250).
+ */
+function procurar(mapa: Readonly<Record<string, string>>, nome: string): string | undefined {
+  const valor = mapa[nome];
+  if ((valor === undefined || valor.trim() === "") && nome !== nome.toUpperCase()) return mapa[nome.toUpperCase()];
+  return valor;
+}
+
+/**
+ * O transporte de leitura pelo `fetch` do Node (KAM-332), com prazo.
+ *
+ * Nenhum cabeçalho nem URL sai num erro: só o nome da classe, que o adaptador já
+ * reduz a `transporte falhou`.
+ */
+export const transportePorFetch: Transporte = async (pedido) => {
+  const r = await fetch(pedido.url, { headers: { ...pedido.cabecalhos }, signal: AbortSignal.timeout(10_000) });
+  return { status: r.status, corpo: await r.text() };
+};
+
 /** Opções de construção. */
 export interface DopplerOpcoes {
   /** Ambiente em que o processo corre; tem de bater com `config`. */
@@ -199,10 +224,19 @@ export class DopplerSecretProvider implements SecretProvider {
     await this.#descarregar();
   }
 
+  /**
+   * Esquece a descarga guardada: a leitura seguinte vai ao cofre (KAM-332, como o
+   * `descartar_descarga` do KAM-250). Serve a quem sabe que o cofre mudou depois
+   * da última descarga — o *token* de um WABA que o ES acabou de gravar.
+   */
+  descartarDescarga(): void {
+    this.#cache = null;
+  }
+
   async get(ref: SecretRef): Promise<string> {
     const mapa = await this.#descarregar();
     const nome = nomeDaVariavel(ref);
-    const valor = mapa[nome];
+    const valor = procurar(mapa, nome);
     if (valor === undefined || valor.trim() === "") {
       throw new SecretAusenteError(validarRef(ref), this.nome);
     }
@@ -212,11 +246,11 @@ export class DopplerSecretProvider implements SecretProvider {
   async getRing(ref: SecretRef): Promise<SecretRingTuple> {
     const mapa = await this.#descarregar();
     const nome = nomeDaVariavel(ref);
-    const actual = mapa[nome];
+    const actual = procurar(mapa, nome);
     if (actual === undefined || actual.trim() === "") {
       throw new SecretAusenteError(validarRef(ref), this.nome);
     }
-    const anterior = mapa[nome + SUFIXO_ANTERIOR];
+    const anterior = procurar(mapa, nome + SUFIXO_ANTERIOR);
     return [actual, anterior === undefined || anterior.trim() === "" ? null : anterior];
   }
 

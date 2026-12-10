@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Onboarding e Governação |
-| Versão | 1.54 |
+| Versão | 1.55 |
 | Data | Dezembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/10_Onboarding_Governanca.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` (ADR-019) |
@@ -5776,8 +5776,8 @@ O off-boarding de ponta a ponta em `prod` sem passos à mão, com o simulacro em
 - [ ] **A entrega do certificado** (caixa 2 do KAM-248) pelo canal do e-mail do KAM-115, registada, no lugar da `entrega_sem_adaptador`, quando houver fornecedor.
 - [ ] **A Medusa** (caixa 3 do KAM-248): o canal arquivado na revogação e o catálogo no pacote, depois da **D3**.
 - [ ] **O *token* de cada WABA pelo projecto Doppler** (caixa 4 do KAM-248; decisão do fundador de 2026-12-09, P1 = A): o leitor só de leitura no `onboarding-lote` e no `worker-canal-consumidor`, pelo padrão do KAM-250; o escritor do ES; o segredo novo no inventário, no *compose* e no *egress*; e a fase `canal` a cancelar a subscrição em `prod`. **Fora do repositório**, do fundador: criar o projecto e os dois *tokens* (escrita e leitura).
-- [ ] **O ramo do 404 da Graph, decidido** (caixa 5 do KAM-248, medida em `../docs/evidencia/KAM-248.md`): a Graph responde `200 {"success":true}` ao `DELETE` de uma subscrição que já não existe, e não 404. O `cancelarSubscricao` continua a tratar um 404 como sucesso; decidir se o ramo fica (um WABA apagado, não medido) ou sai (um 404 de um *proxy* mal encaminhado daria por desligado um canal vivo), com o ensaio que o fixa.
-- [ ] **O resto da purga** (caixa 6 do KAM-248): as conversas no Chatwoot — a conta apagada antes de a purga apagar a `handoff_accounts`, que é de onde a conta se lê, e por um processo que tenha o `chatwoot_platform_token` (o `offboarding-dados` não o tem) — e os trabalhos da fila com o tenant na Valkey; cada um no `purge_log`.
+- [x] **O ramo do 404 da Graph, decidido** (caixa 5 do KAM-248, medida em `../docs/evidencia/KAM-248.md`): a Graph responde `200 {"success":true}` ao `DELETE` de uma subscrição que já não existe, e não 404. O `cancelarSubscricao` continua a tratar um 404 como sucesso; decidir se o ramo fica (um WABA apagado, não medido) ou sai (um 404 de um *proxy* mal encaminhado daria por desligado um canal vivo), com o ensaio que o fixa.
+- [x] **O resto da purga** (caixa 6 do KAM-248): as conversas no Chatwoot — a conta apagada antes de a purga apagar a `handoff_accounts`, que é de onde a conta se lê, e por um processo que tenha o `chatwoot_platform_token` (o `offboarding-dados` não o tem) — e os trabalhos da fila com o tenant na Valkey; cada um no `purge_log`.
 - [ ] **O simulacro** (caixa 7 do KAM-248), pelo guião do §4 do `../docs/runbooks/offboarding.md`, com a evidência no anexo deste ticket.
 
 ### Detalhes Técnicos
@@ -5795,6 +5795,39 @@ O off-boarding de ponta a ponta em `prod` sem passos à mão, com o simulacro em
 
 - [ ] Critérios satisfeitos; as caixas do KAM-248 revistas com a evidência.
 - [ ] O *runbook* sem passos à mão no `../docs/offboarding.md`; sem segredos.
+
+### Decisões do executor
+
+Duas escolhas que o bloco deixou para decidir, tomadas pelo critério que o próprio bloco dá; são reversíveis, e o
+fundador pode desfazê-las.
+
+- **A ligação do e-mail só se consome com o OTP certo** (critério 1). Com o OTP errado, a ligação só se lê
+  (`ligacaoDoEmailValida`), e o dono que errou o código não perde a ligação. As duas provas continuam a ser
+  perguntadas sempre, e a resposta diz quais faltam.
+- **O ramo do 404 sai** (critério 5). A repetição medida do `DELETE` é um `200 {"success":true}`, e um 404 de um
+  *proxy* mal encaminhado daria por desligado um canal vivo. Um WABA apagado do lado da Meta, que não foi
+  medido, pára a fase com alerta, e o *runbook* diz o que fazer.
+
+### Verificação dos Critérios de Aceitação
+
+Sete critérios, **dois marcados**; dois parciais e três por marcar, cada um com o seu credor. O que não fecha
+espera um acto de fora (o fornecedor de e-mail, a D3, o projecto Doppler, a infraestrutura de `prod` e o
+simulacro), e não se finge.
+
+| Critério | Estado | Evidência nomeada |
+|---|---|---|
+| 1 — o pedido do titular de ponta a ponta | parcial | **A rota existe, e abre o pedido.** No painel, `POST /painel/encerramento/provas` emite a ligação e o OTP pelo `ProvasNaBase`, com um por pedido e a sua ligação à base; `POST /painel/encerramento` confere as duas (`provasEmFalta`). O `onboarding-lote` abre o pedido pelo `abrirPedido` (`POST /interno/encerramento/abrir`), como `kamba_batch`, e só depois de conferir na base, como `kamba_app`, que as duas provas daquele tenant foram consumidas na janela (`provasConferidasNaBase`). Ensaios: `../services/onboarding-web/tests/encerramento.test.ts`; os dois de base em `../packages/core-ts/tests_bd/offboarding.bd.test.ts` («o pedido aberto pelo lote com as provas que o painel consumiu (KAM-332)»), incluindo as provas de outro tenant e as que estão fora da janela; e no X-01, os grupos `painel` (marca `encerramento=a`, com o tenant de B no corpo, na consulta e no cabeçalho) e `encerramento-interno` (quatro 401 e `portas=0`). Os dois limites do KAM-248 fecham assim: a ligação só se consome com o OTP certo (ver «Decisões do executor»), e o `ProvasNaBase` monta-se por pedido. **O que falta:** a entrega da ligação ao e-mail verificado da `owner_contacts`. Não há fornecedor de e-mail (KAM-115, fundador), e a porta `entregarLigacao` falha com `PortaSemAdaptadorError`; o passo responde 503 e o código não sai. Credor: o **fundador** (a escolha) e o **KAM-115** (o adaptador) |
+| 2 — a entrega do certificado | por marcar | Espera o fornecedor de e-mail do **KAM-115** (fundador). Até lá, a `entrega_sem_adaptador` e a entrega à mão do `../docs/offboarding.md` §7 |
+| 3 — a Medusa | por marcar | Espera a **D3** (fundador), que continua por ratificar |
+| 4 — o *token* de cada WABA pelo projecto Doppler | parcial | **O código está pronto, pelo padrão do KAM-250:** o `CofrePorFamilia` lê as famílias do projecto (`meta_client_token` e `meta_pin_2fa`) pelo `DopplerSecretProvider`, que passa a aceitar o nome em maiúsculas e a esquecer a descarga, e lê o resto pelo cofre do processo. O `cofreDosTokensDoWaba` monta-o quando o *token* de leitura existe. O `EscritorPeloGravador` cunha e revoga pelo `DopplerGravador`, que ganha o `apagar`. Está ligado no `onboarding-lote` e no `worker-canal-consumidor`. Sem o *token* de leitura no ambiente, nada muda face a hoje. Os dois segredos novos estão no `../ops/secrets-inventory.yaml`, e a emenda é a §9 do `../docs/adr/ADR-L002-injeccao-de-segredos.md`. Ensaio: `../packages/core-ts/tests/secrets.tokens_do_waba.test.ts`, com o cofre composto contra duplos que lêem o texto do pedido. **A parte de `prod` vai num PR próprio, a seguir a este** (decisão do fundador de 2026-12-10): os dois *compose*, o *egress* para a API do Doppler (o `proxy-saida` e a contagem do canário), os manifestos do k3s de *staging*, a ligação no terceiro consumidor (a entrada do `worker-canal`) e o consumidor no inventário, com as duas variáveis vazias por omissão. O projecto chama-se `kamba-meta-tokens` (decisão do fundador de 2026-12-10), que é o valor por omissão do `KAMBA_META_TOKENS_PROJECTO`. **Credor da criação do projecto, das configurações `staging` e `prod` e dos dois *tokens*: o fundador**, fora do repositório. A forma da API que apaga é NÃO VERIFICADO. **Lacuna achada:** o escritor do Embedded Signup não tem processo em `prod`, porque o GWY não monta o `POST /internal/channels`. O escritor fica pronto e sem chamador, e o *token* de um canal novo não chega ao projecto. Credor: o **fundador**, que decide o processo que monta o ES em `prod`. Não se resolve aqui |
+| 5 — o ramo do 404 da Graph, decidido | marcado | O ramo **sai** (ver «Decisões do executor»). O `cancelarSubscricao` deixa o 404 subir como `GraphRecusouError`, e a fase `canal` pára com alerta. Ensaios: `../packages/core-ts/tests/offboarding_ciclo.test.ts` — «é idempotente do lado de fora: o DELETE repetido é o 200 medido, e conclui» e «um 404 sobe (KAM-332)». A linha da fase `canal` em `../docs/runbooks/offboarding.md` diz o que fazer com um 404 |
+| 6 — o resto da purga | marcado | **No processo de lote, que tem o `chatwoot_platform_token`**, o `purgarExternas` corre no D30, antes da purga dos dados, com o mesmo trinco consultivo e a mesma pergunta da disputa. A conta do Chatwoot lê-se da `handoff_accounts` como `kamba_batch` e apaga-se pelo `DELETE` da Platform API (`apagarConta`), e os trabalhos do tenant saem de cada fila da Valkey (`filaPelaValkey`). Cada um escreve a sua linha no `purge_log` (`chatwoot.conta`, `valkey.trabalhos`). A purga Python apaga a `handoff_accounts` **primeiro**, e só depois de as duas estarem em `ok`; sem isso, não apaga nada e fica `em_curso`. O certificado (1.2.0) passa a listá-las nas apagadas. Ensaios: `../packages/core-ts/tests/offboarding_purga_externa.test.ts`, com o contrato do `DELETE` contra um `fetch` que lê o método, o caminho e o *token*; `../packages/core-ts/tests_bd/offboarding_purga.bd.test.ts`, no `tests_lote` do *gate* 8: a listagem, as linhas no `purge_log` real, a idempotência, a falha que volta e o trinco partilhado com o Python; `../packages/core-ts/tests_bd/offboarding_fila.bd.test.ts`, contra a Valkey do *gate*: corrido à mão, verde, mas fora de qualquer suite, porque a `tests_lote` não levanta fila e pô-la lá é alteração de *gate*; `../db/tests/test_offboarding.py` (`test_sem_o_chatwoot_e_a_fila_em_ok_a_handoff_accounts_fica`); e `../libs/py-core/tests/test_offboarding.py`. NÃO VERIFICADO: a forma do `DELETE` do Chatwoot e se ele apaga a conta e as conversas de imediato, e a descoberta das filas por `bull:*:meta` numa Valkey de `prod` |
+| 7 — o simulacro | por marcar | Espera o resto em *staging*: o e-mail (critério 1), a D3 (critério 3) e o projecto Doppler (critério 4), pelas pré-condições do §4 do `../docs/runbooks/offboarding.md`. Cada reaplicação em *staging* pede a autorização do fundador |
+
+| DoD | Estado | Evidência nomeada |
+|---|---|---|
+| Critérios satisfeitos; as caixas do KAM-248 revistas | parcial | Dois de sete marcados, dois parciais e três por marcar, cada um com o seu credor (acima). As caixas do KAM-248 que este ticket herdou estão revistas uma a uma na tabela de cima: 1 a 6 do KAM-248 correspondem aos critérios 1 a 6 daqui, e a 7 ao 7 |
+| O *runbook* sem passos à mão; sem segredos | parcial | O `../docs/offboarding.md` §6 diz o pedido do titular de ponta a ponta e que o ramo do 404 saiu. O §6 diz também o resto da purga, e o *runbook* a linha dela. A entrega do certificado continua à mão (§7) até ao critério 2, e um WABA apagado do lado da Meta marca-se à mão. Nenhum segredo, IP, nome de nó nem id da Meta no diff; os telefones dos ensaios são da série 999 |
 
 ### Handoff para Claude Code
 
@@ -5905,3 +5938,4 @@ Testes: contrato por adaptador, integração com a base, e o simulacro em stagin
 | 1.52 | Dezembro 2026 | **KAM-304**: entra a secção de verificação do bloco das chaves fora da forma canónica no off-boarding — **três** critérios e **uma** linha de DoD, todos satisfeitos. A purga apaga-as pela `apagar_fora_da_forma` da guarda e conta-as na unidade `sto.objectos_fora_da_forma` do `purge_log`; a exportação regista-as em `indisponiveis`. Sem migração e sem emenda do dicionário. O `MotorS3` passa a codificar a chave na URL. | Equipa KAMBÁ |
 | 1.53 | Dezembro 2026 | **Aresta recíproca, sem alteração de conteúdo:** o `Bloqueia` do KAM-092 ganha o **KAM-325** (EPIC-02), que projecta o `restrito` dos canais no tenant pelo `transition_tenant` da `0058`. | Equipa KAMBÁ |
 | 1.54 | Dezembro 2026 | **KAM-332 acrescentado**, no PR do **KAM-248**, que o abre e não o implementa: o credor das caixas do KAM-248 que não fecharam, uma a uma, e do que o fundador decidiu a 2026-12-09 (P1 a P4) e ainda não está feito. **E o KAM-248** ganha as quatro decisões do fundador, a caixa 8 fechada (revisão `0101`) e a secção de verificação. **Aresta recíproca:** o `Bloqueia` do KAM-248 ganha o KAM-332. | Equipa KAMBÁ |
+| 1.55 | Dezembro 2026 | **KAM-332**: entram as decisões do executor e as secções de verificação do bloco. **Dois** critérios marcados (o 5: o ramo do 404 da Graph sai; o 6: o resto da purga, a conta do Chatwoot e a fila, no processo de lote), dois parciais e três por marcar, cada um com o seu credor. O critério 1 tem a rota do titular de ponta a ponta, com o pedido aberto no lote depois de as provas serem conferidas na base, e espera o fornecedor de e-mail. O critério 4 tem o código do leitor e do escritor pelo projecto Doppler, e espera o projecto, os *tokens* e a infraestrutura de `prod`, que são do fundador. | Equipa KAMBÁ |

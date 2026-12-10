@@ -124,12 +124,14 @@ import { LigadorPorHttp } from "./ligador.ts";
 import { CanalPeloCom } from "./painel/canal.ts";
 import { ComercioPorHttp } from "./painel/comercio.ts";
 import type {
+  EncerramentoDoPainel,
   OpcoesDaConversa,
   OpcoesDaFoto,
   OpcoesDaTroca,
   OpcoesDoPainel,
   TesteDoPainel,
 } from "./painel/rotas.ts";
+import { PortaSemAdaptadorError, ProvasNaBase } from "@kamba/core-ts/offboarding";
 import { IdempotenciaNaBase } from "./painel/idempotencia_sql.ts";
 import { RevogacoesNaBase } from "./painel/revogacoes_sql.ts";
 import { socialPeloAgr } from "./painel/social.ts";
@@ -763,6 +765,48 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
         })
       : undefined,
     teste: montarTeste(),
+    encerramento: montarEncerramento(),
+  };
+}
+
+/** As ligações das provas do encerramento: uma por pedido, e os donos que encerram são poucos. *Proposta*. */
+const LIGACOES_DAS_PROVAS = 2;
+
+/**
+ * O pedido de encerramento do titular (KAM-332, critério 1), **só com a ligação
+ * `kamba_app` e a rota interna do lote**: as provas guardam-se na base, e o pedido
+ * abre-o o lote, que tem o `kamba_batch`. Sem uma das duas, as duas rotas
+ * respondem 503.
+ *
+ * **A ligação ao e-mail não tem fornecedor** (KAM-115, decisão do fundador por
+ * tomar): a entrega levanta `PortaSemAdaptadorError`, e a rota das provas pára
+ * antes de mandar o código. O código vai pelo mesmo `OtpProvider` do registo.
+ */
+function montarEncerramento(): EncerramentoDoPainel | undefined {
+  if (URL_DA_APP === "" || clienteDoLote === null) {
+    log.info({ outcome: "painel_encerramento_desligado" });
+    return undefined;
+  }
+  const pool = poolDe(URL_DA_APP, "provas", LIGACOES_DAS_PROVAS);
+  const lote = clienteDoLote;
+  return {
+    async comProvas(uso) {
+      const cliente = await pool.connect();
+      try {
+        return await uso(
+          new ProvasNaBase({
+            bd: cliente,
+            otp: { contadores, provedor: provedorDoOtp, chave: pepper, alerta: alertaDoOtp },
+          }),
+        );
+      } finally {
+        cliente.release();
+      }
+    },
+    entregarLigacao: async () => {
+      throw new PortaSemAdaptadorError("email");
+    },
+    abrir: (tenantId) => lote.abrirEncerramento(tenantId),
   };
 }
 

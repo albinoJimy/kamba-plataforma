@@ -10,7 +10,14 @@
  * POST /interno/guia/desistir   sai da lista
  * POST /interno/guia/gate       um dos dois gates do guia (meta_es, meta_pagamento)
  * POST /interno/guia/revisao    abre o caso es_falhado na fila de revisão
+ * POST /interno/encerramento/abrir
+ *                               o pedido de encerramento do titular (KAM-332)
  * ```
+ *
+ * **A do encerramento lê o `tenant_id` do corpo**, e é a única: o pedido é do
+ * tenant, e não de um caso. Não confia nele às cegas: abre com o
+ * `provasConferidasNaBase`, que só diz sim se o painel consumiu as duas provas
+ * **desse** tenant há minutos. Com a credencial e sem as provas, nada abre (401).
  *
  * ## Porque existe (decisão do fundador de 2026-11-22, A)
  *
@@ -58,6 +65,11 @@ import {
   type GatesDoOnboarding,
   type MotivoDeFalha,
 } from "@kamba/core-ts/guia";
+import {
+  ConfirmacaoIncompletaError,
+  EstadoDoTenantError,
+  type RespostaDoPedido,
+} from "@kamba/core-ts/offboarding";
 import type { ClienteSql } from "@kamba/core-ts/tenant_guard";
 
 /** O cabeçalho da credencial. O nome é o da API interna do COM. */
@@ -68,6 +80,9 @@ export const REF_DA_CREDENCIAL_DO_LOTE = "onboarding_lote_token";
 
 /** O prefixo das oito operações. */
 export const PREFIXO_DO_GUIA = "/interno/guia";
+
+/** A operação do encerramento do titular (KAM-332). */
+export const CAMINHO_DO_ENCERRAMENTO = "/interno/encerramento/abrir";
 
 /** As oito operações, pelo nome do caminho. Lista fechada. */
 export const OPERACOES_DO_GUIA = [
@@ -100,6 +115,8 @@ export interface OpcoesDaRotaInterna {
    * API interna do COM escreve para a `com_internal_token`.
    */
   readonly credencial: string;
+  /** O pedido de encerramento (KAM-332). Sem ele, a operação responde 503. */
+  readonly encerramento?: { abrir(tenantId: string): Promise<RespostaDoPedido> };
   readonly log?: Pick<Logger, "warn">;
 }
 
@@ -247,6 +264,21 @@ export function criarAppInterna(o: OpcoesDaRotaInterna): Hono {
     }
     await revisao.abrir(id, "es_falhado", motivo as MotivoDeFalha);
     return c.json({ aberto: true }, 200);
+  });
+
+  app.post(CAMINHO_DO_ENCERRAMENTO, async (c) => {
+    const bruto = (await corpoDe(c.req.raw))?.["tenant_id"];
+    const tenantId = typeof bruto === "string" ? bruto.toLowerCase() : "";
+    if (!UUID.test(tenantId)) return c.json({ erro: "pedido" }, 400);
+    if (o.encerramento === undefined) return c.json({ erro: "indisponivel" }, 503);
+    try {
+      const r = await o.encerramento.abrir(tenantId);
+      return c.json({ aberto: r.aberto, d0: r.d0.toISOString(), aviso: r.aviso }, 200);
+    } catch (erro) {
+      if (erro instanceof ConfirmacaoIncompletaError) return c.json({ erro: "confirmacao" }, 401);
+      if (erro instanceof EstadoDoTenantError) return c.json({ erro: "estado" }, 409);
+      throw erro;
+    }
   });
 
   return app;
