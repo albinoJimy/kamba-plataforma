@@ -101,6 +101,7 @@ import {
   MetricasDoConsentimento,
 } from "./metricas.ts";
 import { preencher, provaDeConsentimento } from "./prova.ts";
+import { TEXTO_DA_CONFIRMACAO_DO_PARAR, TEXTO_DO_SABER_MAIS } from "./textos.ts";
 
 /** O que uma passagem pelo gate precisa de saber da mensagem que chegou. */
 export interface Mensagem {
@@ -339,9 +340,8 @@ export class ConsentGate {
     // quem registra prova —, e é isso que impede uma acção nova de cair em
     // silêncio por nenhuma das duas.
     const precisaDoTexto = enviaMensagem(accao) || registaProva(accao);
-    const textoMostrado = precisaDoTexto
-      ? preencher(vigente.texto, await this.#loja(mensagem.tenantId))
-      : "";
+    const loja = precisaDoTexto ? await this.#loja(mensagem.tenantId) : "";
+    const textoMostrado = precisaDoTexto ? preencher(vigente.texto, loja) : "";
 
     let registou = false;
     if (accao === "registar_e_seguir") {
@@ -430,10 +430,14 @@ export class ConsentGate {
       // para o parecer, porque o texto que foi revisto é este. Fica na dívida
       // 78. A confirmação do «PARAR» é a única sem botões: ela responde e não
       // pergunta.
+      // KAM-333 (critério 7, decisão do fundador de 2026-12-10): o «Saber mais»
+      // e a confirmação do «PARAR» têm texto próprio; só o aviso repete o vigente.
       const corpo: CorpoDoAviso =
         accao === "registar_revogacao"
-          ? { texto: textoMostrado, botoes: [] }
-          : { texto: textoMostrado, botoes: [...BOTOES] };
+          ? { texto: preencher(TEXTO_DA_CONFIRMACAO_DO_PARAR, loja), botoes: [] }
+          : accao === "enviar_politica"
+            ? { texto: preencher(TEXTO_DO_SABER_MAIS, loja), botoes: [...BOTOES] }
+            : { texto: textoMostrado, botoes: [...BOTOES] };
       const wamid = await this.#enviar(destino, corpo);
       if (wamid === null) {
         // **Não é falha silenciosa.** Uma mensagem que não saiu é uma loja que

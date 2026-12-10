@@ -15,7 +15,13 @@ import { afterEach, test } from "node:test";
 import { MetricasDoHnd } from "@kamba/core-ts/hnd";
 import type pg from "pg";
 
-import { ESPERA_POR_CHAMADA_MS, type Portas, montagem } from "../src/hnd_servidor.ts";
+import {
+  ESPERA_POR_CHAMADA_MS,
+  MSG_HUMANO_A_CAMINHO,
+  type Portas,
+  mensagemDaPassagem,
+  montagem,
+} from "../src/hnd_servidor.ts";
 
 const T = "11111111-1111-4111-8111-111111111111";
 const V = "33333333-3333-4333-8333-333333333333";
@@ -105,7 +111,9 @@ test("um Chatwoot que nao responde degrada a passagem antes do tecto do AGR", as
       init?.signal?.addEventListener("abort", () => falhar(new DOMException("cortado", "AbortError")));
     })) as typeof fetch;
   const { cliente, estado } = ligacao();
-  const { p, enfileirados } = portas();
+  const { p: base, enfileirados } = portas();
+  // Numa passagem degradada a mensagem «humano a caminho» nao sai (criterio 5).
+  const p: Portas = { ...base, enviar: async () => assert.fail("a passagem degradada nao envia") };
   const inicio = performance.now();
   const r = await montagem({ connect: async () => cliente }, p).passagem.abrir(PEDIDO);
   const decorrido = performance.now() - inicio;
@@ -135,4 +143,42 @@ test("cada pedido tira a sua ligacao e devolve-a, mesmo a falhar", async () => {
     ligacoes.map((l) => l.estado.libertada),
     [1, 1],
   );
+});
+
+// KAM-333, criterio 5 (decisao de 2026-12-10, opcao A): a mensagem sai do HND, fora do guarda.
+test("a mensagem da passagem sai sem doBot, com a chave da passagem e o canal da conversa", async () => {
+  const pedidos: Record<string, unknown>[] = [];
+  const bd = {
+    query: async <R,>(_t: string, v?: readonly unknown[]) => {
+      assert.deepEqual(v, [T, V]);
+      return { rows: [{ channel_id: "c-1", phone_number_id: "p-1" }] as unknown as readonly R[] };
+    },
+  };
+  const saiu = await mensagemDaPassagem(PEDIDO, bd, async (pedido) => {
+    pedidos.push(pedido as unknown as Record<string, unknown>);
+    return { ok: true, id: "o-1", wamid: "w-1", repetido: false } as never;
+  });
+  assert.equal(saiu, true);
+  assert.equal(pedidos.length, 1);
+  assert.equal(pedidos[0]?.doBot, false);
+  assert.equal(pedidos[0]?.idempotencyKey, `hnd:${PEDIDO.handoffId}:msg`);
+  assert.equal(pedidos[0]?.channelId, "c-1");
+  assert.equal(pedidos[0]?.phoneNumberId, "p-1");
+  assert.deepEqual(pedidos[0]?.corpo, { tipo: "texto", texto: MSG_HUMANO_A_CAMINHO });
+});
+
+test("sem conversa, a mensagem da passagem nao se envia", async () => {
+  const bd = { query: async <R,>() => ({ rows: [] as readonly R[] }) };
+  const saiu = await mensagemDaPassagem(PEDIDO, bd, async () => assert.fail("nao devia enviar"));
+  assert.equal(saiu, false);
+});
+
+test("o texto que o AGR compos (com a apresentacao) e o que sai", async () => {
+  let texto = "";
+  const bd = { query: async <R,>() => ({ rows: [{ channel_id: "c", phone_number_id: "p" }] as unknown as readonly R[] }) };
+  await mensagemDaPassagem({ ...PEDIDO, mensagem: "Sou o assistente.\nVou passar." }, bd, async (pedido) => {
+    texto = pedido.corpo.tipo === "texto" ? pedido.corpo.texto : "";
+    return { ok: true } as never;
+  });
+  assert.equal(texto, "Sou o assistente.\nVou passar.");
 });

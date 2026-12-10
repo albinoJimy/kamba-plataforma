@@ -587,10 +587,19 @@ services:
         KAMBA_COMMIT_SHA: ${KAMBA_COMMIT_SHA:?o deploy passa o SHA da release}
     command: ["node", "services/worker-canal/src/hnd_servidor.ts"]
     environment:
-      <<: *node-env
+      # KAM-333, criterio 5: a mensagem «humano a caminho» sai daqui pelo `Saida`,
+      # que fala com a Graph pelo `proxy-saida`, como o consumidor `outbound`.
+      <<: [*node-env, *saida]
+      NODE_USE_ENV_PROXY: "1"
       HND_PORT: "3026"
       KAMBA_ENV: staging
       KAMBA_HND_DB_URL: ${KAMBA_HND_DB_URL:?o deploy passa a cadeia de ligacao do kamba_app}
+      KAMBA_HND_IDENTITY_DB_URL: ${KAMBA_HND_IDENTITY_DB_URL:?o deploy passa a cadeia de ligacao do kamba_identity}
+      KAMBA_SECRET_KEK_TOKEN_CLIENTE: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE:?o cofre entrega a KEK dos tokens de cliente}
+      KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR:-}
+      KAMBA_SECRET_META_CLIENT_TOKEN__STAGING: ${KAMBA_SECRET_META_CLIENT_TOKEN__STAGING:-}
+      KAMBA_SECRET_KEK_CONTACT_DEK: ${KAMBA_SECRET_KEK_CONTACT_DEK:?o cofre entrega a KEK das DEK de contacto}
+      KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR: ${KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR:-}
       KAMBA_QUEUE_URL: redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?o cofre entrega a credencial da fila}@queue:6379
       KAMBA_AGR_URL: http://agr:8000
       KAMBA_CHATWOOT_URL: http://chatwoot:3000

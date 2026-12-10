@@ -33,7 +33,7 @@ class TestOTodo(unittest.TestCase):
         self.assertEqual(set(lint.implantacoes(OBJECTOS)), set(SERVICOS) | {gerar.DNS})
         self.assertEqual(
             SAEM & set(SERVICOS),
-            {"gwy", "agr", "litellm", "onboarding-lote", "worker-canal-entrada", "worker-canal-consumidor", "pay"},
+            {"gwy", "agr", "litellm", "onboarding-lote", "worker-canal-entrada", "worker-canal-consumidor", "worker-canal-hnd", "pay"},
         )
 
 

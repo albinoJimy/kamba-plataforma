@@ -141,7 +141,7 @@ class Handoff:
         self.motivos: list[str] = []
 
     def abrir(
-        self, *, handoff_id, tenant_id, contact_id, conversation_id, motivo, resumo
+        self, *, handoff_id, tenant_id, contact_id, conversation_id, motivo, resumo, mensagem=""
     ) -> str:
         if not self.disponivel:
             raise nos_vendedor.HandoffIndisponivel("HND em baixo")

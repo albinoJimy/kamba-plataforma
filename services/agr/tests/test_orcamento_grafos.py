@@ -129,7 +129,9 @@ class TestOAceitoDoCliente(unittest.TestCase):
         # E nenhuma tool correu: nem pesquisa nem pedido.
         self.assertEqual(backend.chamadas, {})
         self.assertEqual(estado["handoff"]["status"], "waiting")
-        self.assertIn("passar a conversa", saida.textos[0])
+        # A «humano a caminho» vai ao HND, que a envia (KAM-333, criterio 5).
+        self.assertEqual(saida.textos, [])
+        self.assertIn("passar a conversa", recebido["mensagem"])
 
     def test_o_botao_aceitar_e_o_mesmo_caminho(self) -> None:
         ultimo = _ultimo(regras.ENVIADO)

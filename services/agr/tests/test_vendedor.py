@@ -106,7 +106,7 @@ class Handoff:
         self.recebido: list[dict[str, str]] = []
 
     def abrir(
-        self, *, handoff_id, tenant_id, contact_id, conversation_id, motivo, resumo
+        self, *, handoff_id, tenant_id, contact_id, conversation_id, motivo, resumo, mensagem=""
     ) -> str:
         if not self.disponivel:
             raise nos_mod.HandoffIndisponivel("HND em baixo")
@@ -121,6 +121,7 @@ class Handoff:
                 "conversation_id": conversation_id,
                 "motivo": motivo,
                 "resumo": resumo,
+                "mensagem": mensagem,
             }
         )
         return f"ext-{handoff_id[:8]}"
@@ -855,7 +856,8 @@ class TestErrosDeNegocio(unittest.TestCase):
         self.assertEqual(backend.chamadas["propose_cart"], 2)
         self.assertEqual(final["handoff"]["status"], "waiting")
         self.assertEqual(len(hnd.abertos), 1)
-        self.assertIn("passar a conversa", conversa.saida.textos[-1])
+        # KAM-333: a mensagem vai ao HND, que a envia depois de aceitar.
+        self.assertIn("passar a conversa", hnd.recebido[-1]["mensagem"])
 
     def test_um_upstream_que_passa_a_segunda_nao_vai_a_handoff(self) -> None:
         """O retry serve para alguma coisa: uma avaria so e recuperada."""
@@ -1252,19 +1254,15 @@ class TestSmokeGolden(unittest.TestCase):
                 grafo, _deps, _backend, saida, _lig = montar(hnd=Handoff())
                 final = correr(grafo, estado_de(texto))
 
-                # Uma so mensagem por turno (§15.1), e a chave e **uma de
-                # duas**: a do turno (`turn_id:seq`) quando a resposta sai pelo
-                # `send`, e a do §11 (`{handoff_id}:msg`) quando e o
-                # `handoff_prepare` a enfileirar. Sao dois esquemas de chave e
-                # nao um descuido — o §11 escreve o dele por extenso, e e
-                # idempotente pelo `handoff_id` em vez do turno porque o no pode
-                # repetir sem o turno mudar.
+                # Uma so mensagem por turno (§15.1), pela chave do turno. Numa
+                # passagem aceite o AGR nao envia nenhuma: a mensagem «humano a
+                # caminho» sai do anfitriao do HND (KAM-333, criterio 5).
+                if (final.get("handoff") or {}).get("status") == "waiting":
+                    self.assertEqual(saida.enviadas, [])
+                    continue
                 self.assertEqual(len(saida.enviadas), 1, saida.enviadas)
                 chave = saida.enviadas[0][1]
-                if final.get("handoff"):
-                    self.assertEqual(chave, f"{final['handoff']['id']}:msg")
-                else:
-                    self.assertEqual(chave, f"{final['turn_id']}:0")
+                self.assertEqual(chave, f"{final['turn_id']}:0")
 
                 # O rascunho que saiu passou a camada 2, ou veio de um texto
                 # estatico (que nao leva numeros). Nos dois casos, nenhum numero
@@ -1510,9 +1508,9 @@ class TestHandoffComInterrupt(unittest.TestCase):
         self.assertIn("__interrupt__", parcial)
         self.assertEqual(parcial["handoff"]["status"], "waiting")
         self.assertNotEqual(parcial.get("stage"), "done")
-        # E a mensagem «um colega vem a caminho» ja saiu, pelo §11.
-        self.assertEqual(len(saida.enviadas), 1)
-        self.assertIn("passar a conversa", saida.textos[0])
+        # A mensagem «um colega vem a caminho» foi ao HND, que a envia (KAM-333).
+        self.assertEqual(len(saida.enviadas), 0)
+        self.assertIn("passar a conversa", hnd.recebido[0]["mensagem"])
 
         final = asyncio.run(
             grafo.ainvoke(Command(resume={"outcome": "resumed"}), config)
@@ -1521,8 +1519,8 @@ class TestHandoffComInterrupt(unittest.TestCase):
         self.assertEqual(final["handoff"]["status"], "resumed")
         self.assertEqual(final["handoff"]["outcome"], "resumed")
         self.assertEqual(final["stage"], "done")
-        # Nada de novo saiu: um desfecho `resumed` nao manda mensagem.
-        self.assertEqual(len(saida.enviadas), 1)
+        # Nada saiu: um desfecho `resumed` nao manda mensagem.
+        self.assertEqual(len(saida.enviadas), 0)
 
     def test_no_timeout_saem_as_alternativas_com_chave_propria(self) -> None:
         from langgraph.types import Command
@@ -1539,8 +1537,9 @@ class TestHandoffComInterrupt(unittest.TestCase):
         )
 
         self.assertEqual(final["stage"], "done")
-        self.assertEqual(len(saida.enviadas), 2)
-        texto, chave, _botoes = saida.enviadas[1]
+        # Uma so: a «humano a caminho» foi ao HND (KAM-333).
+        self.assertEqual(len(saida.enviadas), 1)
+        texto, chave, _botoes = saida.enviadas[0]
         self.assertIn("Ainda não houve resposta", texto)
         self.assertEqual(chave, f"{final['handoff']['id']}:timeout")
 
@@ -1747,10 +1746,13 @@ class TestAchadosDaRevisao(unittest.TestCase):
         )
         for texto, caminho in casos:
             with self.subTest(caminho=caminho):
-                grafo, _deps, _backend, saida, _lig = montar(hnd=Handoff())
+                hnd = Handoff()
+                grafo, _deps, _backend, saida, _lig = montar(hnd=hnd)
                 correr(grafo, estado_de(texto))
-                self.assertTrue(saida.enviadas, caminho)
-                self.assertIn("assistente automatico", saida.textos[0], caminho)
+                # Na passagem a primeira mensagem e a que o HND envia (KAM-333).
+                textos = [r["mensagem"] for r in hnd.recebido] if caminho == "handoff" else saida.textos
+                self.assertTrue(textos, caminho)
+                self.assertIn("assistente automatico", textos[0], caminho)
 
     def test_a_nota_de_voz_sem_stt_tambem_se_identifica(self) -> None:
         grafo, _deps, _backend, saida, _lig = montar()
@@ -1849,7 +1851,11 @@ class TestAchadosDaRevisao(unittest.TestCase):
 
     # ------------------------------------------------------------ achado 11
     def test_o_hnd_recebe_cinco_campos_e_nenhum_texto_do_cliente(self) -> None:
-        """O estado inteiro atravessava para o HND, com a janela dentro."""
+        """O estado inteiro atravessava para o HND, com a janela dentro.
+
+        Seis desde o KAM-333: a `mensagem` e o texto nosso que o HND envia ao
+        cliente («humano a caminho»), e tambem nao leva texto do cliente.
+        """
         canario = "O-MEU-BI-E-UM-CANARIO"
         hnd = Handoff()
         grafo, _deps, _backend, _saida, _lig = montar(hnd=hnd)
@@ -1859,7 +1865,7 @@ class TestAchadosDaRevisao(unittest.TestCase):
         recebido = hnd.recebido[0]
         self.assertEqual(
             sorted(recebido),
-            ["contact_id", "conversation_id", "handoff_id", "motivo", "resumo", "tenant_id"],
+            ["contact_id", "conversation_id", "handoff_id", "mensagem", "motivo", "resumo", "tenant_id"],
         )
         for campo, valor in recebido.items():
             with self.subTest(campo=campo):
@@ -1964,7 +1970,8 @@ class TestAchadosDaRevisao(unittest.TestCase):
         """A metade da regra 1 do §11 que cabe a este modulo.
 
         O ensaio vizinho afirma que o `handoff_id` nao muda; o que torna as duas
-        mensagens **uma** e a chave `{hid}:msg` ser a mesma.
+        mensagens **uma** e a chave `hnd:{hid}:msg` do HND (KAM-333) ser a
+        mesma, e ela deriva do `handoff_id` que vai nos dois pedidos.
         """
         hnd = Handoff()
         _grafo, deps, _backend, saida, _lig = montar(hnd=hnd)
@@ -1973,6 +1980,6 @@ class TestAchadosDaRevisao(unittest.TestCase):
         asyncio.run(nos_mod.handoff_prepare(deps)(estado))
         asyncio.run(nos_mod.handoff_prepare(deps)(estado))
 
-        chaves = {chave for _texto, chave, _botoes in saida.enviadas}
-        self.assertEqual(len(saida.enviadas), 2)
-        self.assertEqual(len(chaves), 1)
+        self.assertEqual(saida.enviadas, [])
+        self.assertEqual(len({r["handoff_id"] for r in hnd.recebido}), 1)
+        self.assertEqual(len(hnd.recebido), 2)

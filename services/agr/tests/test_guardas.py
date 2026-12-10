@@ -995,7 +995,8 @@ class TestInjeccaoIndirecta(unittest.TestCase):
                 hnd = Handoff()
                 grafo, _d, _b, saida_, _ = montar(backend=backend, hnd=hnd, limiar_idx=0.01)
                 final = correr(grafo, estado_de("quanto custa a camisa azul?"))
-                (texto,) = saida_.textos
+                # Numa passagem o texto vai ao HND, que o envia (KAM-333).
+                (texto,) = saida_.textos or [r["mensagem"] for r in hnd.recebido]
                 # **A designacao e dado**: pode aparecer, como nome, e o resto da
                 # resposta nao pode dizer nada do que ela manda. Sem ela, o texto
                 # nao tem promessa, eco, URL, telefone nem pedido de cartao.

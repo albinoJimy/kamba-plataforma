@@ -18,6 +18,11 @@
  *   `services/agr/src/kamba_agr/handoff/servico.py`). Com o tecto de omissão
  *   do cliente (10 s cada) o AGR degradava enquanto o anfitrião punha a
  *   conversa em `humano`.
+ * - **A mensagem «humano a caminho» sai daqui** (critério 5, decisão do
+ *   fundador de 2026-12-10, opção A): depois de o provedor aceitar a passagem e
+ *   a máquina pôr a conversa em `humano`, pelo `Saida`, com `doBot: false` e a
+ *   chave da passagem. O AGR já não a envia: saía como bot numa conversa em
+ *   `humano`, e o `PreSendGuard` (§10.2) calava-a. Numa passagem degradada não sai.
  */
 
 import { serve } from "@hono/node-server";
@@ -33,6 +38,14 @@ import {
 } from "@kamba/core-ts/hnd";
 import { type Logger, instalar } from "@kamba/core-ts/logger";
 import { METRICAS_DOS_MODOS, MaquinaDeModos, passagemPelaMaquina } from "@kamba/core-ts/modos";
+import { type ClienteDeIdentidade, EnvKeyProvider, Identidade } from "@kamba/core-ts/identity";
+import { REF_DA_KEK } from "@kamba/core-ts/onboarding";
+import {
+  type EnviarResposta,
+  clienteDaGraphPorCanal,
+  destinatarioPelaIdentidade,
+  envioPeloSaida,
+} from "@kamba/core-ts/resposta";
 import { EnvSecretProvider, Secrets, isAmbiente } from "@kamba/core-ts/secrets";
 import { comTenant } from "@kamba/core-ts/tenant_guard";
 import pg from "pg";
@@ -54,6 +67,58 @@ export const LIGACOES = 8;
 export const ESPERA_POR_LIGACAO_MS = 2_000;
 
 const SEGREDO_DA_API = "agr_internal_token";
+
+/** O texto «humano a caminho», o que o AGR enviava (`MSG_HUMANO_A_CAMINHO`). */
+export const MSG_HUMANO_A_CAMINHO = "Vou passar a conversa a um colega da loja. Ele responde-lhe aqui.";
+
+/** O canal da conversa: o `Pedido` do `Saida` precisa dos dois. */
+export const SQL_CANAL_DA_CONVERSA = `
+  SELECT c.channel_id, tc.phone_number_id
+    FROM platform.conversations c
+    JOIN platform.tenant_channels tc
+      ON tc.tenant_id = c.tenant_id AND tc.id = c.channel_id
+   WHERE c.tenant_id = $1 AND c.id = $2`;
+
+/** O que a mensagem da passagem precisa de saber da passagem aceite. */
+export interface PassagemAceite {
+  readonly tenantId: string;
+  readonly contactId: string;
+  readonly conversationId: string;
+  readonly handoffId: string;
+  /** O texto que o AGR compôs; sem ele, o `MSG_HUMANO_A_CAMINHO`. */
+  readonly mensagem?: string;
+}
+
+/**
+ * Envia «humano a caminho» de uma passagem aceite. Devolve `true` quando saiu.
+ *
+ * A chave é a da passagem (`hnd:<handoff_id>:msg`): uma repetição do pedido do
+ * AGR sobre a mesma passagem dá a mesma chave, e o `Saida` não envia duas vezes.
+ */
+export async function mensagemDaPassagem(
+  p: PassagemAceite,
+  bd: ClienteSql,
+  enviar: EnviarResposta,
+): Promise<boolean> {
+  const { rows } = await bd.query<{ channel_id: string; phone_number_id: string }>(SQL_CANAL_DA_CONVERSA, [
+    p.tenantId,
+    p.conversationId,
+  ]);
+  const canal = rows[0];
+  if (canal === undefined) return false;
+  const r = await enviar({
+    tenantId: p.tenantId,
+    channelId: canal.channel_id,
+    contactId: p.contactId,
+    conversationId: p.conversationId,
+    phoneNumberId: canal.phone_number_id,
+    idempotencyKey: `hnd:${p.handoffId}:msg`,
+    corpo: { tipo: "texto", texto: p.mensagem ?? MSG_HUMANO_A_CAMINHO },
+    // Não é o bot: a conversa já está em `humano`, e o guarda calava-a (§10.2).
+    doBot: false,
+  });
+  return r.ok;
+}
 
 /** As métricas do HND deste processo: uma instância, como as dos modos. */
 export const METRICAS_DO_HND = new MetricasDoHnd();
@@ -85,6 +150,8 @@ export interface Portas {
   readonly saida: (tenantId: string) => string;
   readonly fila: ReturnType<typeof criarFilaDoEspelho>;
   readonly metricas: MetricasDoHnd;
+  /** O envio pelo `Saida`. Sem ele (dev sem a KEK) a mensagem da passagem não sai. */
+  readonly enviar?: EnviarResposta;
   readonly log?: Logger;
 }
 
@@ -135,7 +202,7 @@ export function montar(ligacao: pg.ClientBase, tenantId: string, p: Portas) {
     metricas: METRICAS_DOS_MODOS,
     ...(p.log === undefined ? {} : { log: p.log }),
   });
-  return { passagem: passagemPelaMaquina({ bd: ligacao, handoff, maquina }), maquina };
+  return { passagem: passagemPelaMaquina({ bd: ligacao, handoff, maquina }), maquina, bd };
 }
 
 /** A montagem do `criarAppDoHnd`: cada chamada tira uma ligação do *pool* e devolve-a. */
@@ -155,12 +222,55 @@ export function montagem(pool: { connect(): Promise<Pick<pg.PoolClient, "release
   return {
     credencial: () => p.cofre.get(SEGREDO_DA_API), // kamba:secrets-inventory dinamico a constante SEGREDO_DA_API deste ficheiro e a dona do nome; alcanca agr_internal_token
     passagem: {
-      abrir: (pedido) => com(pedido.tenantId, (m) => m.passagem.abrir(pedido)),
+      abrir: async (pedido) => {
+        const r = await com(pedido.tenantId, (m) => m.passagem.abrir(pedido));
+        const enviar = p.enviar;
+        if (r.aberto.estado === "waiting" && enviar !== undefined) {
+          // shortcut: fora do pedido do AGR (o tecto dele são 10 s, e o Chatwoot já
+          // gasta até 7,5 s); um processo que caia aqui perde a mensagem, e a
+          // passagem fica aberta. Revê-se se a mensagem passar a ir por fila.
+          void com(pedido.tenantId, (m) => mensagemDaPassagem(pedido, m.bd, enviar)).then(
+            (saiu) => {
+              if (!saiu) p.log?.warn({ outcome: "mensagem_da_passagem_nao_saiu", tenant_id: pedido.tenantId });
+            },
+            () => p.log?.warn({ outcome: "mensagem_da_passagem_falhou", tenant_id: pedido.tenantId }),
+          );
+        }
+        return r;
+      },
       receber: (tenantId, segredo, corpo) => com(tenantId, (m) => m.passagem.receber(tenantId, segredo, corpo)),
     },
     maquina: { disparar: (alvo, gatilho) => com(alvo.tenantId, (m) => m.maquina.disparar(alvo, gatilho)) },
     ...(p.log === undefined ? {} : { log: p.log }),
   };
+}
+
+/** O `Saida` deste processo: o *token* do canal pela KEK, o destinatário pela identidade. */
+async function envioDoHnd(pool: pg.Pool, cofre: Secrets, ambiente: "staging" | "prod", log: Logger): Promise<EnviarResposta> {
+  const identidades = new pg.Pool({
+    connectionString: exigir("KAMBA_HND_IDENTITY_DB_URL"),
+    // Não emite eventos: o nome só identifica a ligação `kamba_identity`.
+    application_name: "worker-canal:hnd-identidade",
+    max: 2,
+    connectionTimeoutMillis: ESPERA_POR_LIGACAO_MS,
+  });
+  vigiarConjunto(identidades, "ligacao_da_identidade_caiu", log);
+  const identidade = await Identidade.arrancar({
+    chaves: new EnvKeyProvider({ ambiente, env: process.env }),
+    env: process.env,
+    soLeEndpoints: true,
+  });
+  return envioPeloSaida({
+    tomar: () => pool.connect(),
+    devolver: (ligacao, erro) => (ligacao as pg.PoolClient).release(erro === undefined ? undefined : true),
+    meta: clienteDaGraphPorCanal({ cofre }),
+    destinatario: destinatarioPelaIdentidade({
+      identidade,
+      tomar: async (): Promise<ClienteDeIdentidade> => identidades.connect(),
+      devolver: (ligacao, erro) => (ligacao as pg.PoolClient).release(erro === undefined ? undefined : true),
+    }),
+    log,
+  });
 }
 
 async function principal(): Promise<void> {
@@ -170,7 +280,7 @@ async function principal(): Promise<void> {
   const cofre = await Secrets.arrancar({
     servico: SERVICE,
     provider: new EnvSecretProvider({ ambiente }),
-    obrigatorios: [SEGREDO_DA_API],
+    obrigatorios: ambiente === "dev" ? [SEGREDO_DA_API] : [SEGREDO_DA_API, REF_DA_KEK],
   });
   // O `application_name` e o `produtor` do `conversation.mode_changed` (KAM-282):
   // sem ele o publicador bloqueia o evento. O tecto de espera por uma ligacao livre
@@ -182,6 +292,7 @@ async function principal(): Promise<void> {
     connectionTimeoutMillis: ESPERA_POR_LIGACAO_MS,
   });
   vigiarConjunto(pool, "ligacao_da_base_caiu", log);
+  const enviar = ambiente === "dev" ? undefined : await envioDoHnd(pool, cofre, ambiente, log);
   const fila = criarFilaDoEspelho(exigir("KAMBA_QUEUE_URL"));
   const callback = exigir("KAMBA_HND_CALLBACK_URL").replace(/\/+$/, "");
   const app = criarAppDoHnd(
@@ -192,6 +303,7 @@ async function principal(): Promise<void> {
       saida: (t) => `${callback}/hnd/callback/${t}`,
       fila,
       metricas: METRICAS_DO_HND,
+      ...(enviar === undefined ? {} : { enviar }),
       log,
     }),
   );

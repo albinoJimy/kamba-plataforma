@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Canais WhatsApp e Handoff |
-| Versão | 1.34 |
+| Versão | 1.35 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/10_Onboarding_Governanca.md` (§6–§7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
@@ -4263,6 +4263,18 @@ espelho.
 Que um pedido de humano em *staging* abra uma conversa no Chatwoot e deixe um `conversation.mode_changed` v3 com
 `publicado_at`, e que o `resolved` dessa conversa deixe outro.
 
+### Decisões do fundador
+
+**2026-12-10**, nas palavras dele, «1A 2A», pedidas pela sessão de execução e respondidas pela coordenação:
+
+1. **Critério 5 — opção A.** A mensagem «humano a caminho» sai do anfitrião do HND (`worker-canal-hnd`), pelo
+   `Saida`, com `doBot: false`, depois de o provedor aceitar a passagem e de a máquina pôr a conversa em `humano`; o
+   AGR deixa de a enviar e manda o texto no pedido da passagem (`mensagem`, com a apresentação do `02` §8.4 quando é
+   a primeira mensagem). Sai uma vez, pela chave `hnd:<handoff_id>:msg`; numa passagem degradada não sai. O
+   invariante do `01` §10.2 fica intacto.
+2. **Critério 7 — opção A.** Os textos do «Saber mais» e da confirmação do «PARAR» entram como foram propostos
+   (`packages/core-ts/src/consentimento/textos.ts`, versão 1), com a leitura jurídica `(a confirmar por parecer)`.
+
 ### Critérios de Aceitação
 
 - [ ] O Chatwoot de *staging* tem a *platform app* do `KAMBA_SECRET_CHATWOOT_PLATFORM_TOKEN`, criada por um passo
@@ -4439,3 +4451,4 @@ Regras: o token entra cifrado pelo segredos do nó (KAM-296); nunca no compose d
 | 1.32 | Dezembro 2026 | **KAM-329: as três decisões do fundador de 2026-12-10 registadas, e os critérios 3, 4 e 5 ligados.** Critério 3, opção C (falha fechada; o texto v1 aprovado semeado só em *staging*); critério 5, opção A (o nono gatilho `pausa_do_assistente`, emenda 1.174 do dicionário); critério 4, a leitura confirmada (em `pausada`, o aviso e depois o «Continuar»). Caixas 4 e 5 marcadas; a 3 parcial. O KAM-333 ganha o ensaio do gate e da pausa em *staging* e os dois defeitos do `ConsentGate` (o «Saber mais» e a confirmação do «PARAR»). | Equipa KAMBÁ |
 | 1.33 | Dezembro 2026 | **KAM-337 acrescentado e entregue no mesmo PR.** Em *staging*, o aviso do `ConsentGate` do KAM-329 não saía da entrada do `worker-canal`, que não recebia o *token* cifrado do canal da loja de ensaio: a loja ficava muda. A entrada passa a lê-lo no *compose* de *staging* e no manifesto gerado, com um ensaio no `tools/k3s_staging`. O `Bloqueia` do KAM-329 ganha o KAM-337. | Equipa KAMBÁ |
 | 1.34 | Dezembro 2026 | **KAM-337: o critério 3 medido em *staging*.** Com a `4990d38f` aplicada, o aviso do `ConsentGate` saiu e foi lido (`outbound_messages` em `read`, sem `aviso_nao_saiu`), e a resposta do Vendedor seguiu-se ao consentimento. A linha 3 da verificação passa de «por medir» a satisfeito. | Equipa KAMBÁ |
+| 1.35 | Dezembro 2026 | **KAM-333: as decisões do fundador de 2026-12-10 («1A 2A»).** Critério 5, opção A: a mensagem «humano a caminho» sai do anfitrião do HND, sem `doBot`, depois de a passagem ser aceite, e o invariante do `01` §10.2 fica intacto. Critério 7, opção A: os textos do «Saber mais» e da confirmação do «PARAR» entram como propostos. | Equipa KAMBÁ |
