@@ -205,6 +205,42 @@ class SaidaPorLigarError(RuntimeError):
 DESFECHO_SERVICO_INDISPONIVEL = "servico_indisponivel"
 
 
+async def recorte_da_entrada(grafo: Any, config: dict[str, Any], janela: list[Any]) -> list[Any]:
+    """Os `RemoveMessage` que fazem a entrada do turno caber na janela (KAM-338).
+
+    **O recorte do `ingest` chega tarde para a primeira gravacao do turno.** O
+    LangGraph aplica a entrada e grava um *checkpoint* (o passo do `__start__`)
+    antes de o `ingest` correr: o estado guardado no fim do turno anterior
+    (`JANELA_MAXIMA`, a resposta incluida) mais as mensagens novas passava o
+    tecto, o `aput` levantava `JanelaExcedidaError` e, a partir da 11.a troca,
+    nenhuma conversa guardava estado — medido em *staging* a 2026-12-10, com o
+    carrinho a esquecer o artigo de um turno para o outro.
+
+    Le o estado guardado e devolve a remocao das mais antigas que excedem, para
+    irem **na propria entrada**, a frente das novas. O recorte do `ingest`
+    continua a ser o que deixa lugar para a resposta.
+    """
+    # Um duplo de ensaio sem `aget_state` nao tem checkpointer: nada a recortar.
+    # Em producao o grafo vem no `_GrafoDoTurno`, que o delega (KAM-338).
+    ler = getattr(grafo, "aget_state", None)
+    if ler is None or not janela:
+        return []
+    from langchain_core.messages import RemoveMessage
+
+    from .checkpointer import JANELA_MAXIMA
+
+    atual = await ler(config)
+    guardadas = list((getattr(atual, "values", None) or {}).get("messages") or ())
+    # shortcut: um lote coalescido com `JANELA_MAXIMA` mensagens ou mais nao
+    # cabe nem com todas as guardadas removidas, e o `aput` levanta; com o ritmo
+    # de 20 por minuto e a coalescencia de 1,5 s nao se mediu, revê-se se o
+    # `agr_coalesced_total` mostrar lotes acima de 10.
+    excesso = len(guardadas) + len(janela) - JANELA_MAXIMA
+    if excesso <= 0:
+        return []
+    return [RemoveMessage(id=m.id) for m in guardadas[:excesso] if getattr(m, "id", None)]
+
+
 def sem_grafos(_invocacao: InvocacaoDoAgente) -> Grafo:
     """A porta `grafos` que levanta sempre. **Nao e a do processo.**
 
@@ -576,9 +612,15 @@ class ExecutorDeTurnos:
                         grafo = None
                         desfecho = DESFECHO_SERVICO_INDISPONIVEL
                     if grafo is not None:
-                        await grafo.ainvoke(
-                            estado, {"configurable": {"thread_id": thread_id}}
-                        )
+                        config = {"configurable": {"thread_id": thread_id}}
+                        # KAM-338: as mais antigas saem na propria entrada, para a
+                        # gravacao do `__start__` nao passar a janela.
+                        if janela:
+                            estado["messages"] = [
+                                *await recorte_da_entrada(grafo, config, janela),
+                                *janela,
+                            ]
+                        await grafo.ainvoke(estado, config)
                         desfecho = "executado"
         except BaseException as erro:  # noqa: BLE001 — repassado a quem chama
             METRICAS.contar(METRICA_TURNOS, "falhou")

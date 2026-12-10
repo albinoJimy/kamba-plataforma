@@ -236,6 +236,14 @@ class _GrafoDoTurno:
             _CONCIERGE.reset(marca_da_politica)
             _ADMISSAO.reset(marca)
 
+    async def aget_state(self, config: dict[str, Any]) -> Any:
+        """O estado guardado da *thread*, para o `recorte_da_entrada` (KAM-338).
+
+        Sem ele o recorte nao via nada atras deste embrulho, e a gravacao do
+        `__start__` passava a janela em producao (achado 1 da revisao).
+        """
+        return await self._grafo.aget_state(config)
+
 
 class PortaDeGrafos:
     """As tres portas `grafos`: a do turno e as duas por `thread_id`."""
