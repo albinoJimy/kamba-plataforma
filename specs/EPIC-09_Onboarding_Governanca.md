@@ -5820,6 +5820,9 @@ fundador pode desfazê-las.
   ausente no projecto Doppler descarrega a configuração de novo a cada leitura; e, se o lote passar do tecto do
   painel depois de abrir, o dono vê 503 e, ao repetir, 401 com o pedido já aberto. Ligar o *token* de leitura sem
   copiar antes para o projecto os *tokens* que ainda vivem no ambiente corta-os: é um passo do PR de `prod`.
+- **As duas rotas do painel ficam fora da borda.** `/painel/encerramento` e `/painel/encerramento/provas` estão em
+  `FORA_DA_BORDA` (`../tools/compose_prod/tests/borda_staging.py`), com a razão escrita: o pedido do titular espera o
+  fornecedor de e-mail, e o `Caddyfile` de `prod` não se mexe. O credor de as levar à borda é quem ligar o critério 1.
 
 ### Verificação dos Critérios de Aceitação
 
