@@ -129,6 +129,28 @@ export interface ModosDoChr {
   (alvo: { readonly tenantId: string; readonly conversationId: string }): Promise<Modo>;
 }
 
+/**
+ * O `ConsentGate` do KAM-022, como o CHR o usa (KAM-329): corre numa mensagem
+ * **do cliente** numa conversa em `bot` ou `pausada`, e diz se o AGR pode ser
+ * invocado e o modo que a conversa tem depois dele. Quem o monta traduz a
+ * entrada e liga a máquina de modos (`consentimentoPelaMaquina`, `modos/`).
+ */
+export interface ConsentimentoDoChr {
+  (pedido: {
+    readonly tenantId: string;
+    readonly contactId: string;
+    readonly conversationId: string;
+    readonly channelId: string;
+    readonly phoneNumberId: string;
+    readonly wamid: string;
+    /** A hora da Meta, ou `null` quando o *webhook* não a trouxe. */
+    readonly hora: string | null;
+    readonly botao: string | null;
+    readonly texto: string | null;
+    readonly modo: Modo;
+  }): Promise<{ readonly invocaAgr: boolean; readonly modo: Modo }>;
+}
+
 /** Quem põe uma linha na quarentena. É o `porEmQuarentena` do KAM-013. */
 export interface Quarentena {
   (evento: EventoDeEntrada, motivo: MotivoDoChr): Promise<void>;
@@ -260,6 +282,7 @@ export class Chr {
   readonly #comTenant: ComTenant;
   readonly #midia: RecepcaoDeMidia | undefined;
   readonly #modos: ModosDoChr | undefined;
+  readonly #consentimento: ConsentimentoDoChr | undefined;
 
   constructor(opcoes: {
     readonly resolvedor: ResolvedorDeCanal;
@@ -273,6 +296,8 @@ export class Chr {
     readonly midia?: RecepcaoDeMidia;
     /** Sem ela, o modo é o lido ao abrir a conversa, como antes do KAM-327. */
     readonly modos?: ModosDoChr;
+    /** Sem ele, a mensagem do cliente vai ao AGR sem o aviso, como antes do KAM-329. */
+    readonly consentimento?: ConsentimentoDoChr;
   }) {
     this.#resolvedor = opcoes.resolvedor;
     this.#contacto = opcoes.contacto;
@@ -284,6 +309,7 @@ export class Chr {
     this.#comTenant = opcoes.comTenant;
     this.#midia = opcoes.midia;
     this.#modos = opcoes.modos;
+    this.#consentimento = opcoes.consentimento;
   }
 
 
@@ -435,10 +461,50 @@ export class Chr {
     // dono expirou; em `humano` e `pausada` não muda nada — uma mensagem
     // qualquer não desfaz um opt-out. Em `bot` a célula é `sem_efeito`, e não se
     // abre transacção por cada mensagem para o confirmar.
-    const modo =
+    let modo =
       conversa.mode !== MODO_POR_OMISSAO && this.#modos !== undefined
         ? await this.#modos({ tenantId: contexto.tenant_id, conversationId: conversa.id })
         : conversa.mode;
+
+    // ------------------------------------------------ 5c. o consentimento
+    //
+    // KAM-329. A mensagem do **cliente** passa pelo `ConsentGate` antes do AGR
+    // (em `bot`) e é o que reactiva uma conversa pausada (em `pausada`, depois
+    // do aviso). O dono não passa: ele não é titular de dados da loja dele. Em
+    // `dono` e `humano` a mensagem é de uma pessoa para uma pessoa, e o AGR não
+    // corre. O gate pode mudar o modo («Falar com a loja», «PARAR», o
+    // «Continuar» em `pausada`), e é o modo que ele devolve que decide abaixo.
+    // Só com a matriz de estados a deixar processar: num tenant `pendente`,
+    // `suspenso` ou `encerrado` o gate não grava prova nem muda modos, e a
+    // mensagem segue para a recusa do estado como antes (achado 4 da revisão).
+    if (
+      this.#consentimento !== undefined &&
+      persona === "cliente" &&
+      evento.kind === "message" &&
+      (modo === MODO_POR_OMISSAO || modo === "pausada") &&
+      tenantGate(contexto.estado_tenant, contexto.estado_canal, PROCESSAR).permitido
+    ) {
+      const passagem = await this.#consentimento({
+        tenantId: contexto.tenant_id,
+        contactId,
+        conversationId: conversa.id,
+        channelId: contexto.channel_id,
+        // Não é nulo aqui: sem ele o canal não se resolvia (passo 1).
+        phoneNumberId: phoneNumberId ?? "",
+        wamid: evento.eventKey,
+        hora: evento.hora ?? null,
+        botao: evento.botao ?? null,
+        texto: evento.texto ?? null,
+        modo,
+      });
+      modo = passagem.modo;
+      if (modo === MODO_POR_OMISSAO && !passagem.invocaAgr) {
+        return this.#barradoPeloConsentimento(evento, contexto, {
+          conversationId: conversa.id,
+          contactId,
+        });
+      }
+    }
 
     // --------------------------------------------------------- 6. entregar
     if (modo !== MODO_POR_OMISSAO) {
@@ -620,6 +686,30 @@ export class Chr {
       contexto,
       decisao,
       saida: saidaAutomatica(contexto.estado_tenant, contexto.estado_canal),
+      invocacao: null,
+      motivo: null,
+      ...resto,
+    };
+  }
+
+  #barradoPeloConsentimento(
+    evento: EventoDeEntrada,
+    contexto: ChannelContext,
+    resto: {
+      readonly conversationId: string | null;
+      readonly contactId: string | null;
+    },
+  ): ResultadoDoChr {
+    this.#metricas.contar(METRICA_RESOLUCOES, "barrado_pelo_consentimento");
+    this.#registar?.({
+      outcome: "chr_barrado_pelo_consentimento",
+      ...(evento.waType === null ? {} : { wa_type: evento.waType }),
+    });
+    return {
+      desfecho: "barrado_pelo_consentimento",
+      contexto,
+      decisao: null,
+      saida: null,
       invocacao: null,
       motivo: null,
       ...resto,

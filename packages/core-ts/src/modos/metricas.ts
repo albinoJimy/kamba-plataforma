@@ -37,7 +37,7 @@
  *
  * ## Etiquetas: uma por métrica, e de lista fechada
  *
- * O `gatilho` tem oito valores (`GATILHOS`) e o `motivo` da supressão tem dois;
+ * O `gatilho` tem nove valores (`GATILHOS`) e o `motivo` da supressão tem dois;
  * nenhum cresce com o tráfego. **Nenhuma métrica leva `tenant_id`,
  * `conversation_id` nem `contact_id`** (`docs/seguranca/ameacas_stride.md`,
  * OBS-I) — e no caso destas é mais do que cardinalidade: uma série por conversa

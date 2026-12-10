@@ -3,8 +3,8 @@
  *
  * Pura: não toca na base, não lê o relógio (recebe-o), não registra nada. É
  * `docs/tecnica/01` §10.2 em código, e a bateria
- * `tests/modos.transicoes.test.ts` afirma sobre as **trinta e duas** células —
- * quatro modos × oito gatilhos —, uma a uma, e não sobre uma amostra. Uma
+ * `tests/modos.transicoes.test.ts` afirma sobre as **trinta e seis** células —
+ * quatro modos × nove gatilhos —, uma a uma, e não sobre uma amostra. Uma
  * amostra prova que as células que se escolheram estão certas; o que o critério
  * 1 pede é «qualquer outra transição é rejeitada», e isso só se prova
  * enumerando.
@@ -43,7 +43,7 @@
  *
  * Porque o teste exaustivo precisa de a **percorrer**, e um `switch` não se
  * percorre. Com a tabela como dado, `tests/modos.transicoes.test.ts` afirma
- * duas coisas que um `switch` não deixaria afirmar: que as 32 células existem
+ * duas coisas que um `switch` não deixaria afirmar: que as 36 células existem
  * (nenhum par fica sem decisão escrita) e que o conjunto das que `transita`
  * é **exactamente** o do §10.2 mais as duas declaradas acima.
  */
@@ -111,6 +111,7 @@ export const TABELA: Readonly<Record<Modo, Readonly<Record<Gatilho, Celula>>>> =
     sem_humano_24h: { para: null, rejeitada: true, fonte: "invariante" },
     // Reactivar só se aplica a quem está pausado.
     cliente_reactivou: { para: null, rejeitada: true, fonte: "invariante" },
+    pausa_do_assistente: { para: "pausada", rejeitada: false, fonte: "01§10.2 tabela" },
   },
   // ------------------------------------------------------------------ dono
   dono: {
@@ -133,6 +134,7 @@ export const TABELA: Readonly<Record<Modo, Readonly<Record<Gatilho, Celula>>>> =
     opt_out: { para: "pausada", rejeitada: false, fonte: "01§10.2 tabela" },
     sem_humano_24h: { para: null, rejeitada: true, fonte: "invariante" },
     cliente_reactivou: { para: null, rejeitada: true, fonte: "invariante" },
+    pausa_do_assistente: { para: null, rejeitada: false, fonte: "invariante" },
   },
   // ---------------------------------------------------------------- humano
   humano: {
@@ -153,6 +155,7 @@ export const TABELA: Readonly<Record<Modo, Readonly<Record<Gatilho, Celula>>>> =
     opt_out: { para: "pausada", rejeitada: false, fonte: "01§10.2 tabela" },
     sem_humano_24h: { para: "pausada", rejeitada: false, fonte: "01§10.2 tabela" },
     cliente_reactivou: { para: null, rejeitada: true, fonte: "invariante" },
+    pausa_do_assistente: { para: null, rejeitada: false, fonte: "invariante" },
   },
   // --------------------------------------------------------------- pausada
   pausada: {
@@ -174,6 +177,7 @@ export const TABELA: Readonly<Record<Modo, Readonly<Record<Gatilho, Celula>>>> =
     opt_out: { para: null, rejeitada: false, fonte: "01§10.2 tabela" },
     sem_humano_24h: { para: null, rejeitada: true, fonte: "invariante" },
     cliente_reactivou: { para: "bot", rejeitada: false, fonte: "01§10.2 tabela" },
+    pausa_do_assistente: { para: null, rejeitada: false, fonte: "invariante" },
   },
 };
 

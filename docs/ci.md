@@ -51,7 +51,7 @@ Cada gate é um alvo `make ci-<n>`. O *workflow* só os orquestra. Três razões
 | 3b | Nomes canónicos | `make ci-3b` | Arquitecto de Plataforma | KAM-111 (activo desde o KAM-111) |
 | 3c | Coerência do backlog: o §4 do `specs/INDICE.md`, o bloco de cada ticket e a tabela-resumo do §3 de cada epic | `make ci-3c` | Arquitecto de Plataforma | KAM-138 (activo desde o KAM-138) |
 | 4 | Unit e cobertura — e, desde o KAM-173, as suites Python nas duas ordens, ao lado da cobertura desde o KAM-311 | `make ci-4` | Plataforma | **proposta** |
-| 5 | Integração | `make ci-5` *(reservado)* | Arquitecto de Plataforma (sugerido no KAM-333) | KAM-333, aberto a 2026-12-09 por decisão do fundador; até o ligar, corre sem bloquear (`ADR-L014`) |
+| 5 | Integração | `make ci-5` *(reservado)* | Arquitecto de Plataforma (sugerido no KAM-334) | KAM-334, aberto a 2026-12-09 por decisão do fundador; até o ligar, corre sem bloquear (`ADR-L014`) |
 | 6 | Isolamento de tenant e de contacto: a enumeração das superfícies e a cobertura de casos (KAM-066), o *lint* do `SET LOCAL`, os *logs* sem identificadores (X-11) e a camada SQL (RLS, X-03, X-04, X-05) | `make ci-6` | Segurança | `docs/tecnica/09` §7 (activo desde o KAM-004; o X-11 entrou com o KAM-068; a suite ponta a ponta entrou com o KAM-066) |
 | 7 | Contratos | `make ci-7` | Plataforma | KAM-007 (eventos); KAM-024 (webhooks da Meta, por fazer) |
 | 8 | Migrações: aplicar, reverter, voltar a aplicar | `make ci-8` | Plataforma | `docs/tecnica/09` §7 (activo desde o KAM-003) |
@@ -2704,7 +2704,7 @@ resposta seria pior do que nomeá-las:
 2. **O gate 5 (integração) não é reclamado por nenhum ticket.**
    `specs/EPIC-01` atribui os gates 5–8 a KAM-003, KAM-004, KAM-007 e KAM-024,
    mas nenhum dos quatro menciona o gate 5. **Fechada a 2026-12-09:** o fundador
-   decidiu «Abrir ticket», e reclama-o o KAM-333.
+   decidiu «Abrir ticket», e reclama-o o KAM-334.
 3. **O gate 10 (SAST) não tem ticket.** O KAM-002 exclui-o explicitamente.
 4. **A série `D` significa duas coisas** — decisão aberta e prazo em dias — e isso
    limita o que o gate 3 pode garantir (§3).
@@ -3310,4 +3310,4 @@ sobrevivem ao PR.
 | 1.75 | Dezembro 2026 | **KAM-311: o `ordem-dos-ensaios` corre ao lado do `coverage-python` no *gate* 4.** O `ci-4` lança-o em segundo plano, com o registo em `ci/coverage/ordem-dos-ensaios.log`, e o `wait` espera pelos dois; um vermelho de qualquer um falha o alvo, e o `coverage_gate` só corre com os dois verdes. Nenhuma passagem sai. A receita abre com um `trap` que manda TERM ao grupo num Ctrl-C, e fica presa por igualdade de texto. O `test_9` do `test_golden` muta uma cópia e não o `nos.py` real, e o `test_minimizacao` publica o `ci/pii/` com `os.replace`. O passo `make ci-4` desce de 1 671 s para 1 033 s pelas medianas, com quatro amostras antes e três depois. Medido no §3. | Equipa KAMBÁ |
 | 1.76 | Dezembro 2026 | **KAM-320: as suites dos guiões da `software-factory` correm no *gate* 4.** O `ci-4` lança o alvo `suites-da-fabrica` em segundo plano, ao lado do `coverage-python`, com o registo em `ci/coverage/suites-da-fabrica.log`. Decisão do fundador de 2026-12-07, pela proposta do KAM-316. | Equipa KAMBÁ |
 | 1.77 | Dezembro 2026 | **KAM-078: o registo dos *gates* reservados é o `ADR-L014`**, por decisão do fundador de 2026-12-09 (opção A do runbook de deploy §6.2), e não um *waiver*. O §1, os reservados e o §5 passam a dizer que um ADR citado no comentário do *job* também é registo, que é o que o *lint* do gate 18 já aceitava. | Equipa KAMBÁ |
-| 1.78 | Dezembro 2026 | **O gate 5 ganha dono: o KAM-333**, aberto no PR do KAM-328 pela decisão do fundador de 2026-12-09 («Abrir ticket»). A linha do §2 deixa de dizer «lacuna» e a lacuna 2 do §7 fecha. A matriz `gates-reservados` e o `make ci-5` passam do rótulo velho `KAM-003` para o KAM-333. O critério do gate não muda: continua reservado, sem bloquear, pelo `ADR-L014` | Equipa KAMBÁ |
+| 1.78 | Dezembro 2026 | **O gate 5 ganha dono: o KAM-334**, aberto no PR do KAM-328 pela decisão do fundador de 2026-12-09 («Abrir ticket»). A linha do §2 deixa de dizer «lacuna» e a lacuna 2 do §7 fecha. A matriz `gates-reservados` e o `make ci-5` passam do rótulo velho `KAM-003` para o KAM-334. O critério do gate não muda: continua reservado, sem bloquear, pelo `ADR-L014` | Equipa KAMBÁ |

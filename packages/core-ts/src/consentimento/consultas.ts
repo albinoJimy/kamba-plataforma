@@ -131,6 +131,25 @@ export const SQL_AVISOS_ENVIADOS = `
    WHERE tenant_id = $1
      AND conversation_id = $2
      AND idempotency_key LIKE $3
+     AND created_at >= coalesce($4::timestamptz, '-infinity')
+`;
+
+/**
+ * Quando a conversa entrou na pausa corrente (KAM-329): o último
+ * `conversation.mode_changed` dela com `modo = pausada`. Como a conversa está em
+ * `pausada`, o último evento para `pausada` é a entrada na pausa de agora — uma
+ * saída teria emitido outro modo, e uma nova entrada outro `pausada`.
+ *
+ * `NULL` quando a retenção já apagou o evento (o outbox publicado purga-se).
+ */
+export const SQL_INICIO_DA_PAUSA = `
+  SELECT max(criado_at) AS desde
+    FROM platform.events_outbox
+   WHERE tenant_id = $1
+     AND tipo = 'conversation.mode_changed'
+     AND agregado_tipo = 'conversa'
+     AND agregado_id = $2
+     AND envelope -> 'payload' ->> 'modo' = 'pausada'
 `;
 
 /**

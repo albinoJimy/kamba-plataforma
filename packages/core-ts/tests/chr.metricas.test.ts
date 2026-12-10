@@ -44,13 +44,14 @@ describe("os nomes", () => {
     }
   });
 
-  it("os cinco desfechos sao os da emenda 1.20", () => {
+  it("os seis desfechos: os cinco da emenda 1.20 e o do consentimento (KAM-329)", () => {
     assert.deepEqual([...DESFECHOS], [
       "encaminhado",
       "entregue_ao_dono",
       "em_quarentena",
       "fluxo_b_recusado",
       "estado_recusou",
+      "barrado_pelo_consentimento",
     ]);
   });
 });
@@ -147,9 +148,9 @@ describe("MetricasDoChr", () => {
   });
 
   it("nenhuma etiqueta e um identificador, e isso e a lista fechada", () => {
-    // `docs/seguranca/ameacas_stride.md`, OBS-I. As duas listas tem cinco e
+    // `docs/seguranca/ameacas_stride.md`, OBS-I. As duas listas tem seis e
     // dois valores e nao crescem com o trafego.
-    assert.equal(DESFECHOS.length, 5);
+    assert.equal(DESFECHOS.length, 6);
     assert.equal(MOTIVOS_DO_CHR.length, 2);
     for (const valor of [...DESFECHOS, ...MOTIVOS_DO_CHR]) {
       assert.match(valor, /^[a-z][a-z0-9_]*$/);

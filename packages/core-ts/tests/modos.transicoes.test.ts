@@ -2,7 +2,7 @@
  * A tabela de transições dos modos da conversa (KAM-018, critério 1).
  *
  * **O teste é exaustivo e não uma amostra**, e é isso que o critério pede: as
- * **trinta e duas** células — quatro modos × oito gatilhos — são afirmadas uma a
+ * **trinta e seis** células — quatro modos × nove gatilhos — são afirmadas uma a
  * uma contra uma tabela escrita à mão neste ficheiro, e não derivada da
  * `TABELA` do módulo. Uma expectativa derivada da implementação prova que a
  * implementação é igual a si mesma.
@@ -14,7 +14,7 @@
  *    `docs/tecnica/01` §10.2 mais as duas declaradas (o `dono → humano` do
  *    diagrama e o `pausada → humano` de `E1` §4);
  * 3. **qualquer outra transição é rejeitada** — e «qualquer outra» é o
- *    complemento das 32, que só se pode afirmar enumerando.
+ *    complemento das 36, que só se pode afirmar enumerando.
  */
 
 import assert from "node:assert/strict";
@@ -41,7 +41,7 @@ const SILENCIO_LONGO = new Date(T0.getTime() - SILENCIO_DO_DONO_MS - 1);
 const SILENCIO_CURTO = new Date(T0.getTime() - 1);
 
 /**
- * O que **cada uma** das 32 células faz. Escrita à mão, a partir de
+ * O que **cada uma** das 36 células faz. Escrita à mão, a partir de
  * `docs/tecnica/01` §10.2 e do critério 1, e não derivada da `TABELA`.
  *
  * `"→<modo>"` transita, `"-"` é sem efeito, `"x"` é rejeitada. A forma curta é
@@ -62,6 +62,7 @@ const ESPERADO: Readonly<Record<Modo, Readonly<Record<Gatilho, string>>>> = {
     opt_out: "→pausada",
     sem_humano_24h: "x",
     cliente_reactivou: "x",
+    pausa_do_assistente: "→pausada",
   },
   dono: {
     echo_do_dono: "-",
@@ -72,6 +73,7 @@ const ESPERADO: Readonly<Record<Modo, Readonly<Record<Gatilho, string>>>> = {
     opt_out: "→pausada",
     sem_humano_24h: "x",
     cliente_reactivou: "x",
+    pausa_do_assistente: "-",
   },
   humano: {
     echo_do_dono: "-",
@@ -82,6 +84,7 @@ const ESPERADO: Readonly<Record<Modo, Readonly<Record<Gatilho, string>>>> = {
     opt_out: "→pausada",
     sem_humano_24h: "→pausada",
     cliente_reactivou: "x",
+    pausa_do_assistente: "-",
   },
   pausada: {
     echo_do_dono: "-",
@@ -92,6 +95,7 @@ const ESPERADO: Readonly<Record<Modo, Readonly<Record<Gatilho, string>>>> = {
     opt_out: "-",
     sem_humano_24h: "x",
     cliente_reactivou: "→bot",
+    pausa_do_assistente: "-",
   },
 };
 
@@ -102,10 +106,10 @@ function comoTexto(modo: Modo, gatilho: Gatilho, ultima: Date | null): string {
   return `→${resposta.para}`;
 }
 
-describe("as 32 celulas da tabela (criterio 1)", () => {
-  it("sao 4 modos x 8 gatilhos, e a tabela tem-nas todas", () => {
+describe("as 36 celulas da tabela (criterio 1)", () => {
+  it("sao 4 modos x 9 gatilhos, e a tabela tem-nas todas", () => {
     assert.equal(MODOS.length, 4);
-    assert.equal(GATILHOS.length, 8);
+    assert.equal(GATILHOS.length, 9);
     let celulas = 0;
     for (const modo of MODOS) {
       for (const gatilho of GATILHOS) {
@@ -113,7 +117,7 @@ describe("as 32 celulas da tabela (criterio 1)", () => {
         celulas += 1;
       }
     }
-    assert.equal(celulas, 32);
+    assert.equal(celulas, 36);
   });
 
   // **Uma asserção por célula**, com o nome do par na mensagem: quando uma
@@ -155,9 +159,9 @@ describe("as 32 celulas da tabela (criterio 1)", () => {
     }
   });
 
-  it("qualquer outra transicao e rejeitada: o complemento das 32 e vazio", () => {
-    // O que isto afirma é que **não há** par (modo, gatilho) fora dos 32, e que
-    // nenhum dos 32 transita para um modo que o `ESPERADO` não nomeie. É o
+  it("qualquer outra transicao e rejeitada: o complemento das 36 e vazio", () => {
+    // O que isto afirma é que **não há** par (modo, gatilho) fora dos 36, e que
+    // nenhum dos 36 transita para um modo que o `ESPERADO` não nomeie. É o
     // «qualquer outra» do critério, e só se consegue dizer por enumeração.
     const transitam = celulasQueTransitam();
     for (const { de, gatilho, para } of transitam) {
@@ -171,7 +175,7 @@ describe("as 32 celulas da tabela (criterio 1)", () => {
 });
 
 describe("de onde vem cada transicao", () => {
-  it("as doze transicoes, com a fonte de cada uma", () => {
+  it("as treze transicoes, com a fonte de cada uma", () => {
     // A `fonte` de cada célula é o que permite auditar as duas que vão além do
     // critério 1. Se alguém acrescentar uma célula `invariante` que transite,
     // este teste falha — e é o que se quer: uma transição sem fonte escrita é
@@ -189,11 +193,12 @@ describe("de onde vem cada transicao", () => {
     );
     assert.deepEqual(porFonte.get("01§10.2 diagrama"), ["dono+handoff_pedido→humano"]);
     assert.deepEqual(porFonte.get("E1§4"), ["pausada+handoff_pedido→humano"]);
-    // As dez da tabela do §10.2 e do critério 1.
+    // As onze da tabela do §10.2 e do critério 1 (a última, a emenda 1.171).
     assert.deepEqual((porFonte.get("01§10.2 tabela") ?? []).sort(), [
       "bot+echo_do_dono→dono",
       "bot+handoff_pedido→humano",
       "bot+opt_out→pausada",
+      "bot+pausa_do_assistente→pausada",
       "dono+cliente_escreveu→bot",
       "dono+comando_bot→bot",
       "dono+opt_out→pausada",

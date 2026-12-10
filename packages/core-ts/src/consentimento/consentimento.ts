@@ -61,6 +61,7 @@ import {
   FINALIDADE_DO_AVISO,
   FINALIDADE_DO_HUMANO,
   PREFIXO_DO_AVISO,
+  SUFIXO_EM_PAUSA,
   type ClienteSql,
   type CorpoDoAviso,
   type Decisao,
@@ -77,6 +78,7 @@ import {
 } from "./contrato.ts";
 import {
   SQL_AVISOS_ENVIADOS,
+  SQL_INICIO_DA_PAUSA,
   SQL_ESTADO,
   SQL_NOME_DA_LOJA,
   SQL_REGISTAR,
@@ -181,13 +183,43 @@ export class ConsentGate {
     return estadoDoConsentimento(linhas.rows[0] ?? null, versaoVigente);
   }
 
-  /** Quantos avisos já saíram nesta conversa (critério 3). */
-  async avisosEnviados(tenantId: string, conversationId: string): Promise<number> {
+  /**
+   * Quantos avisos já saíram nesta conversa (critério 3); com `emPausa`, só os
+   * enviados com a conversa em `pausada` (KAM-329), pelo sufixo da chave.
+   */
+  async avisosEnviados(
+    tenantId: string,
+    conversationId: string,
+    emPausa = false,
+  ): Promise<number> {
     const linhas = await this.#bd.query<{ avisos: number | string }>(
       SQL_AVISOS_ENVIADOS,
-      [tenantId, conversationId, `${PREFIXO_DO_AVISO}:${conversationId}:%`],
+      [
+        tenantId,
+        conversationId,
+        `${PREFIXO_DO_AVISO}:${conversationId}:%${emPausa ? SUFIXO_EM_PAUSA : ""}`,
+        // Em pausa contam só os avisos **desta** pausa (KAM-329, achados 1 e 2 da
+        // revisão): um aviso ou um «Continuar» de uma pausa antiga não reactiva a
+        // de agora, e o tecto de avisos recomeça em cada pausa.
+        emPausa ? await this.#inicioDaPausa(tenantId, conversationId) : null,
+      ],
     );
     return Number(linhas.rows[0]?.avisos ?? 0);
+  }
+
+  /**
+   * O instante em que a conversa entrou na pausa corrente, ou `null`.
+   *
+   * shortcut: sem o evento (a retenção do outbox já o apagou) contam os avisos
+   * em pausa de todas as pausas, e um «Continuar» de uma pausa anterior também
+   * já purgada reactiva; revê-se se a conversa ganhar a coluna do instante do modo.
+   */
+  async #inicioDaPausa(tenantId: string, conversationId: string): Promise<Date | string | null> {
+    const linhas = await this.#bd.query<{ desde: Date | string | null }>(SQL_INICIO_DA_PAUSA, [
+      tenantId,
+      conversationId,
+    ]);
+    return linhas.rows[0]?.desde ?? null;
   }
 
   /** O nome da loja, para o marcador do texto. */
@@ -243,7 +275,8 @@ export class ConsentGate {
    * fechada), e isso é deliberado: o caminho de uma mensagem de um cliente não
    * se interrompe por uma decisão de política, interrompe-se por um defeito.
    */
-  async tratar(mensagem: Mensagem): Promise<Resultado> {
+  async tratar(mensagem: Mensagem, opcoes: { readonly emPausa?: boolean } = {}): Promise<Resultado> {
+    const emPausa = opcoes.emPausa === true;
     const vigente = await this.textoVigente();
     if (vigente === null) {
       // **Falha fechada.** Sem aviso para mostrar não há consentimento a
@@ -266,13 +299,27 @@ export class ConsentGate {
     // A contagem só se lê quando a decisão pode depender dela: um botão e um
     // «PARAR» decidem-se sem ela, e uma consulta por mensagem que não a usa era
     // uma leitura por cada mensagem de cada conversa da plataforma.
+    // Em `pausada` o texto recebe o aviso mesmo com consentimento válido, e o
+    // «Continuar» precisa de saber se houve aviso em pausa (KAM-329).
     const precisaDaContagem =
-      (linha === "texto" || linha === "outro") && estado !== "valido";
+      (linha === "texto" || linha === "outro" || (emPausa && linha === "continuar")) &&
+      (estado !== "valido" || emPausa);
     const avisos = precisaDaContagem
       ? await this.avisosEnviados(mensagem.tenantId, mensagem.conversationId)
       : 0;
+    // Em pausa, o tecto e o «Continuar» lêem os avisos da pausa corrente; a
+    // contagem total continua a numerar a chave, que tem de ser única na conversa.
+    const avisosEmPausa =
+      emPausa && precisaDaContagem && avisos > 0
+        ? await this.avisosEnviados(mensagem.tenantId, mensagem.conversationId, true)
+        : 0;
 
-    const accao = accaoDoAviso(mensagem.entrada, estado, avisos);
+    const accao = accaoDoAviso(
+      mensagem.entrada,
+      estado,
+      avisos,
+      emPausa ? { avisosEmPausa } : undefined,
+    );
 
     // **O texto preenchido lê-se tarde, e isso foi um defeito medido — duas
     // vezes.** A primeira versão calculava-o aqui, sempre, incluindo no caso
@@ -360,7 +407,7 @@ export class ConsentGate {
     if (enviaMensagem(accao)) {
       const chave =
         accao === "enviar_aviso"
-          ? this.#chaveDoAviso(mensagem.conversationId, avisos + 1)
+          ? this.#chaveDoAviso(mensagem.conversationId, avisos + 1) + (emPausa ? SUFIXO_EM_PAUSA : "")
           : `${accao}:${mensagem.wamid}`;
       const destino: DestinoDoAviso = {
         tenantId: mensagem.tenantId,
