@@ -618,6 +618,29 @@ class TestPrecoENomeComOExecutorReal(unittest.TestCase):
         self.assertIsNone(re.search(r"\d", _sem_linhas_de_item(texto)))
         self.assertTrue(final["draft"]["ok"])
 
+    def test_a_negociacao_de_um_fixo_diz_o_preco_e_nao_sob_consulta(self) -> None:
+        """O `retrieve` marca a oferta da negociacao como `sob_consulta`; o COM corrige-o.
+
+        Achado da revisao adversarial: com o SKU-300, que e `sob_consulta` de
+        verdade, o ensaio acima nao via a linha deixar de sobrepor o modo.
+        """
+        from kamba_agr.orcamento import regras
+        from test_orcamento_grafos import (  # type: ignore[import-not-found]
+            PortaEmMemoria,
+            _Conversa,
+            _Pedidos,
+            _ultimo,
+            _vendedor,
+        )
+
+        backend = backend_com_o_executor_real()
+        porta = PortaEmMemoria(_ultimo(regras.ENVIADO, sku="SKU-100"))
+        grafo, saida, _ = _vendedor(_Pedidos(), porta, backend=backend)
+        _Conversa(grafo).turno("e com 10% de desconto?")
+        self.assertEqual(backend.chamadas.get("get_price_stock"), 1)
+        self.assertIn("SKU-100 - Camisa Azul - 12 500 Kz", saida.textos[-1])
+        self.assertNotIn("sob consulta", saida.textos[-1])
+
     def test_o_duplo_tem_a_forma_do_executor_real(self) -> None:
         """O duplo e o executor real, sobre o mesmo catalogo, dao a mesma forma.
 
