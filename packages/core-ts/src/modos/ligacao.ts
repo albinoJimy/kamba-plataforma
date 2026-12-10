@@ -125,7 +125,7 @@ export interface PedidoDaPassagem {
 
 /** O que o anfitrião do HND precisa de quem o monta. */
 export interface DependenciasDaPassagem {
-  /** A ligação `kamba_app`. É a das transacções do HND. */
+  /** A ligação `kamba_app` da leitura da passagem. O HND traz a sua. */
   readonly bd: ClienteDoTenant;
   readonly handoff: Pick<Handoff, "openHandoff" | "receber">;
   readonly maquina: Pick<MaquinaDeModos, "disparar">;
@@ -146,9 +146,14 @@ export function chaveDoContactoNoProvedor(tenantId: string, contactId: string): 
  * O HND ligado à máquina: o `handoff_pedido` quando o provedor aceitou, e o
  * `handoff_resolvido` quando o *callback* do provedor diz `resolved`.
  *
- * **Duas transacções, pela ordem do `tratadorDoEcho`.** O HND corre numa, com
- * contexto; a máquina noutra, depois do `COMMIT` — a ligação é uma só, e a
- * máquina abre a sua.
+ * **O HND corre fora de qualquer transacção desta cola**, com o contexto que
+ * quem o monta lhe dá (como no `handoff.bd.test.ts`), e é de propósito: o
+ * `openHandoff` escreve a linha **antes** de chamar o provedor (nota 1 do
+ * `provedor.ts`), e o `receber` pede a retoma ao AGR por HTTP — embrulhados num
+ * `comTenant`, um `ROLLBACK` levava a linha e deixava uma conversa órfã no
+ * provedor, e a linha da passagem ficava trancada enquanto o CAS do AGR
+ * esperava por ela (achado 2 da revisão adversarial). A leitura da conversa e a
+ * máquina correm cada uma na sua transacção, depois.
  *
  * **Só quando há quem atenda.** O `handoff_pedido` dispara-se com a passagem
  * em `waiting` (a conversa existe no provedor). Uma passagem `degraded` não
@@ -162,16 +167,14 @@ export function passagemPelaMaquina(d: DependenciasDaPassagem): {
 } {
   return {
     async abrir(p) {
-      const aberto = await comTenant(d.bd, p.tenantId, () =>
-        d.handoff.openHandoff({
-          tenantId: p.tenantId,
-          chaveDoContacto: chaveDoContactoNoProvedor(p.tenantId, p.contactId),
-          conversationId: p.conversationId,
-          handoffId: p.handoffId,
-          motivo: p.motivo,
-          resumo: p.resumo,
-        }),
-      );
+      const aberto = await d.handoff.openHandoff({
+        tenantId: p.tenantId,
+        chaveDoContacto: chaveDoContactoNoProvedor(p.tenantId, p.contactId),
+        conversationId: p.conversationId,
+        handoffId: p.handoffId,
+        motivo: p.motivo,
+        resumo: p.resumo,
+      });
       const modo =
         aberto.estado === "waiting"
           ? await d.maquina.disparar(
@@ -189,21 +192,23 @@ export function passagemPelaMaquina(d: DependenciasDaPassagem): {
      * A conversa lê-se pela passagem **e** pelo `external_id` do *callback*:
      * um atributo `handoffId` que aponte para uma passagem nossa a partir de
      * outra conversa do provedor é o caso que o `receber` recusa em silêncio
-     * (`retoma_noutra_conversa`), e aqui também não transita.
+     * (`retoma_noutra_conversa`), e aqui também não transita. E só a passagem
+     * **mais recente** da conversa: um `resolved` atrasado de uma passagem
+     * antiga não devolve a `bot` uma conversa que outra pessoa está a atender
+     * (achado 3 da revisão adversarial).
      */
     async receber(tenantId, segredo, corpo) {
-      let conversa: string | null = null;
-      const veredicto = await comTenant(d.bd, tenantId, async () => {
-        const v = await d.handoff.receber(tenantId, segredo, corpo);
-        const e = v.aceite ? lerAcontecimento(corpo) : null;
-        if (e?.acontecimento === "estado_mudou" && e.estado !== null && outcomeDoProvedor(e.estado) === "resolved") {
-          const r = (await d.bd.query(SQL_CONVERSA_DA_PASSAGEM, [tenantId, e.handoffId, e.externalId])) as {
-            readonly rows: readonly { readonly conversation_id?: unknown }[];
-          };
-          const id = r.rows[0]?.conversation_id;
-          conversa = typeof id === "string" ? id : null;
-        }
-        return v;
+      const veredicto = await d.handoff.receber(tenantId, segredo, corpo);
+      const e = veredicto.aceite ? lerAcontecimento(corpo) : null;
+      if (e?.acontecimento !== "estado_mudou" || e.estado === null || outcomeDoProvedor(e.estado) !== "resolved") {
+        return veredicto;
+      }
+      const conversa = await comTenant(d.bd, tenantId, async () => {
+        const r = (await d.bd.query(SQL_CONVERSA_DA_PASSAGEM, [tenantId, e.handoffId, e.externalId])) as {
+          readonly rows: readonly { readonly conversation_id?: unknown }[];
+        };
+        const id = r.rows[0]?.conversation_id;
+        return typeof id === "string" ? id : null;
       });
       if (conversa !== null) {
         await d.maquina.disparar({ tenantId, conversationId: conversa }, "handoff_resolvido");

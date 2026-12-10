@@ -17,7 +17,7 @@
  * verificação do KAM-329.
  */
 
-import { CABECALHO_DO_BOT, type Corpo, type Veredicto } from "@kamba/core-ts/hnd";
+import { CABECALHO_DO_BOT, type Corpo, type Veredicto, segredoConfere } from "@kamba/core-ts/hnd";
 import type { Logger } from "@kamba/core-ts/logger";
 import type { PedidoDaPassagem, passagemPelaMaquina } from "@kamba/core-ts/modos";
 import { Hono } from "hono";
@@ -51,14 +51,6 @@ function lerPedido(corpo: unknown): PedidoDaPassagem | null {
   };
 }
 
-function igual(a: string, b: string): boolean {
-  // Tempo constante sobre o comprimento esperado; o vazio nunca confere.
-  if (b.length === 0 || a.length !== b.length) return false;
-  let d = 0;
-  for (let i = 0; i < a.length; i += 1) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return d === 0;
-}
-
 export function criarAppDoHnd(m: MontagemDoHnd): Hono {
   const app = new Hono();
   app.onError((erro, c) => {
@@ -67,7 +59,7 @@ export function criarAppDoHnd(m: MontagemDoHnd): Hono {
   });
 
   app.post("/internal/handoff", async (c) => {
-    if (!igual(c.req.header(CABECALHO_INTERNO) ?? "", await m.credencial())) {
+    if (!segredoConfere(c.req.header(CABECALHO_INTERNO) ?? null, await m.credencial())) {
       return c.json({ error: "unauthorized" }, 401);
     }
     const pedido = lerPedido(await c.req.json().catch(() => null));
@@ -84,7 +76,9 @@ export function criarAppDoHnd(m: MontagemDoHnd): Hono {
     if (!UUID.test(tenantId)) return c.json({ error: "unauthorized" }, 401);
     const corpo = (await c.req.json().catch(() => ({}))) as Corpo;
     const v: Veredicto = await m.passagem.receber(tenantId, c.req.header(CABECALHO_DO_BOT) ?? null, corpo);
-    return v.aceite ? c.json({ ok: true }, 200) : c.json({ error: v.motivo }, v.estado as 401);
+    // A recusa é uma só, sem o motivo: o motivo conta-se no HND, e no corpo era
+    // um oráculo («sem_secret» contra «conta_desconhecida») sobre outro tenant.
+    return v.aceite ? c.json({ ok: true }, 200) : c.json({ error: "unauthorized" }, 401);
   });
 
   return app;

@@ -987,6 +987,23 @@ describe("os modos da conversa contra a base", () => {
       assert.equal((await estadoDe(conversa.id)).mode, "humano");
       assert.deepEqual(await modosEmitidos(conversa.id), [[3, "humano"]]);
     });
+
+    it("um `resolved` atrasado de uma passagem antiga nao devolve a `bot` a conversa da passagem actual", async () => {
+      const conversa = await abrir(tenantA, canalA);
+      const base = { tenantId: tenantA, contactId: conversa.contactId, conversationId: conversa.id, motivo: "m", resumo: "r" };
+      const h1 = `hid-329-h1-${conversa.id}`;
+      const h2 = `hid-329-h2-${conversa.id}`;
+      await passagemPelaMaquina({ bd: app, handoff: hnd("waiting", "cw-1") as never, maquina: maquina(app) }).abrir({ ...base, handoffId: h1 });
+      await passagemPelaMaquina({ bd: app, handoff: hnd("waiting", "cw-1") as never, maquina: maquina(app) }).receber(tenantA, "s", resolvido(h1, "cw-1"));
+      // A segunda passagem abre-se depois: o `opened_at` dela e posterior.
+      await admin.query("UPDATE platform.handoffs SET opened_at = now() - interval '1 hour' WHERE handoff_id = $1", [h1]);
+      const segunda = passagemPelaMaquina({ bd: app, handoff: hnd("waiting", "cw-2") as never, maquina: maquina(app) });
+      await segunda.abrir({ ...base, handoffId: h2 });
+      assert.equal((await estadoDe(conversa.id)).mode, "humano");
+      await segunda.receber(tenantA, "s", resolvido(h1, "cw-1"));
+      assert.equal((await estadoDe(conversa.id)).mode, "humano");
+      assert.deepEqual(await modosEmitidos(conversa.id), [[3, "humano"], [3, "bot"], [3, "humano"]]);
+    });
   });
 
   // ---------------------------------------------------------------------------

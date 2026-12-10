@@ -194,6 +194,14 @@ WEBHOOK_DO_GWY = (
 #: O *callback* do facilitador (KAM-278): o *token* no caminho e a assinatura do corpo.
 CALLBACK_DO_PAY = ("rota:pay:app:criarApp:POST:/hooks/pay/:provider/:webhook_token",)
 
+#: As duas rotas do anfitriao do HND (KAM-329): a interna do AGR, com o tenant
+#: no corpo e a credencial de rede, e o *callback* do *agent bot*, com o tenant no
+#: caminho e o `secret` do bot dele.
+ROTAS_DO_HND = (
+    "rota:worker-canal:hnd:criarAppDoHnd:POST:/hnd/callback/:tenantId",
+    "rota:worker-canal:hnd:criarAppDoHnd:POST:/internal/handoff",
+)
+
 #: `POST /internal/channels` — o `tenant_id` vem **no corpo**, e por isso e o
 #: alvo de IDOR mais directo do conjunto.
 CANAIS_DO_GWY = ("rota:gwy:canais:montarCanais:POST:/internal/channels",)
@@ -636,6 +644,16 @@ registar_caso(
 #: pede o simulador (`tools/meta-sim`, KAM-024). Fica dito em vez de ficar por
 #: dizer, e esta na caixa do criterio 3 do bloco como **parcial**, com o credor.
 ESTADOS_DOS_CANAIS = (*RECUSAS_ACEITAVEIS, 502)
+
+registar_caso(
+    id="X-01/ts/hnd",
+    bateria="X-01",
+    camada="rotas",
+    enumeravel=ROTAS_DO_HND,
+    fn=_caso_ts("hnd", ROTAS_DO_HND, com_idor=True, aceitaveis=(401,)),
+    precisa="node",
+    origens=("corpo", "cabecalhos", "erro"),
+)
 
 registar_caso(
     id="X-01/ts/canais",

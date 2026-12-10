@@ -526,6 +526,84 @@ async function grupoDoCallbackDoPay(relatorio: Relatorio): Promise<void> {
   }
 }
 
+// ------------------------------------------------------ o anfitriao do HND
+
+const ITEM_DO_HND_INTERNO = "rota:worker-canal:hnd:criarAppDoHnd:POST:/internal/handoff";
+const ITEM_DO_HND_CALLBACK = "rota:worker-canal:hnd:criarAppDoHnd:POST:/hnd/callback/:tenantId";
+
+/**
+ * As duas rotas do anfitriao do HND (KAM-329), sem base: o `criarAppDoHnd` real
+ * sobre uma `passagem` em memoria que so aceita o `secret` de A no tenant de A.
+ *
+ * A rota interna e atacada com os identificadores de B no corpo, **sem** a
+ * credencial de rede e com uma errada; o *callback*, com o tenant de B (e o
+ * canario) no caminho, sem `secret` e com o de A. As oito respostas tem de ser
+ * a mesma recusa, e a `passagem` nao pode ter sido chamada com nada de B.
+ */
+async function grupoDoHnd(relatorio: Relatorio): Promise<void> {
+  const canario = canarioOuSubstituto();
+  const tenantB = ambiente("KAMBA_X01_TENANT_B") || "sem-tenant-b";
+  const tenantA = randomUUID();
+  const segredoDeA = "segredo-de-ensaio-x01-a";
+  let app: AppHono;
+  let chamadas = 0;
+  try {
+    const { criarAppDoHnd } = (await importarDoRepo("services/worker-canal/src/hnd.ts")) as {
+      criarAppDoHnd: (m: unknown) => AppHono;
+    };
+    app = criarAppDoHnd({
+      credencial: () => "credencial-de-ensaio-x01",
+      passagem: {
+        abrir: async () => {
+          chamadas += 1;
+          return { aberto: { externalId: canario, repetido: false, estado: "waiting" }, modo: null };
+        },
+        receber: async (tenantId: string, segredo: string | null) => {
+          if (tenantId === tenantA && segredo === segredoDeA) {
+            chamadas += 1;
+            return { aceite: true };
+          }
+          return { aceite: false, motivo: "secret_errado", estado: 401 };
+        },
+      },
+    });
+  } catch (erro) {
+    relatorio.rotas.push({
+      item: ITEM_DO_HND_INTERNO, metodo: "POST", caminho: "/internal/handoff",
+      estado: 0, corpo: "", cabecalhos: {}, executado: false,
+      nota: `nao se conseguiu montar o anfitriao do HND: ${razao(erro)}`,
+    });
+    return;
+  }
+  const corpo = JSON.stringify({
+    tenant_id: tenantB, contact_id: tenantB, conversation_id: tenantB,
+    handoff_id: canario, motivo: canario, resumo: canario,
+  });
+  for (const cabecalhos of [{}, { "x-kamba-interno": canario }]) {
+    relatorio.rotas.push(
+      await medir(ITEM_DO_HND_INTERNO, "POST", "/internal/handoff", app, {
+        method: "POST", body: corpo, headers: { "content-type": "application/json", ...cabecalhos },
+      }),
+    );
+  }
+  for (const alvo of [tenantB, canario]) {
+    for (const cabecalhos of [{}, { "x-kamba-hnd-bot": segredoDeA }]) {
+      const medida = await medir(ITEM_DO_HND_CALLBACK, "POST", `/hnd/callback/${encodeURIComponent(alvo)}`, app, {
+        method: "POST", body: JSON.stringify({ event: "conversation_status_changed", conversation: { id: canario } }),
+        headers: { "content-type": "application/json", ...cabecalhos },
+      });
+      relatorio.rotas.push({ ...medida, caminho: "/hnd/callback/x" });
+    }
+  }
+  if (chamadas !== 0) {
+    relatorio.rotas.push({
+      item: ITEM_DO_HND_INTERNO, metodo: "POST", caminho: "/internal/handoff",
+      estado: 0, corpo: "", cabecalhos: {}, executado: false,
+      nota: `a passagem foi chamada ${chamadas} vez(es) com o que se sabe de B`,
+    });
+  }
+}
+
 // ------------------------------------------------------------------ o webhook
 
 const ITEM_DO_WEBHOOK_GET = "rota:gwy:webhook:montarWebhook:GET:/wa/webhook";
@@ -4441,6 +4519,7 @@ const GRUPOS: Record<string, (relatorio: Relatorio) => Promise<void>> = {
   sondas: grupoDasSondas,
   webhook: grupoDoWebhook,
   "callback-pay": grupoDoCallbackDoPay,
+  hnd: grupoDoHnd,
   canais: grupoDosCanais,
   contacto: grupoDoContacto,
   // O nome tem de ser o mesmo do `GRUPOS` do `condutor/ponte.py`: um grupo que

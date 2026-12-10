@@ -139,6 +139,8 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
             + x01_rotas.ROTAS_DA_EQUIPA
             + x01_rotas.ROTAS_DO_LOTE
             + x01_rotas.ROTAS_INTERNAS_DO_GUIA
+            # KAM-329: as duas do anfitriao do HND.
+            + x01_rotas.ROTAS_DO_HND
         )
         # **As tres listas do AGR subtraem-se, e nao duas.** O conjunto de
         # TypeScript deriva-se por subtraccao, pelo que uma lista nova do AGR

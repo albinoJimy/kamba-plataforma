@@ -94,6 +94,9 @@ GRUPOS = (
     # KAM-278: o callback do facilitador no servico de pagamentos de `staging`,
     # sem base: o `hooks.ts` real sobre duplos, atacado com o que se sabe de B.
     "callback-pay",
+    # KAM-329: as duas rotas do anfitriao do HND, sem base: a interna sem a
+    # credencial e o *callback* com o tenant de B no caminho.
+    "hnd",
     "canais",
     "contacto",
     "com-interna",

@@ -266,6 +266,14 @@ class TestProvedorDoHnd(unittest.TestCase):
         self.assertEqual(cabecalhos, {"x-kamba-interno": "c"})
         self.assertEqual(carga["conversation_id"], CONVERSA)
 
+    def test_o_cofre_em_falha_degrada_e_nao_rebenta_o_turno(self) -> None:
+        def sem_segredo() -> str:
+            raise KeyError("agr_internal_token")
+
+        provedor = ProvedorDoHnd(base="http://hnd", credencial=sem_segredo, transporte=lambda *_: (200, {}))
+        with self.assertRaises(HandoffIndisponivel):
+            self._abrir(provedor)
+
     def test_degradado_recusado_ou_sem_referencia_levanta_e_o_servico_degrada(self) -> None:
         for estado, corpo in ((503, {"estado": "degraded"}), (401, {}), (200, {})):
             provedor, _ = self._provedor(estado, corpo)

@@ -922,6 +922,12 @@ def main() -> int:
     # `compilar` recusa o par (criterio 8). Vai embrulhada na `PoliticaDoTurno`,
     # que a le **fora** da *event loop*, na resolucao do turno: o `send` e
     # `async` e a leitura e sincrona (ver `grafos.py`).
+    # KAM-329: com `KAMBA_HND_URL`, o pedido de humano vai ao anfitriao do HND,
+    # que abre a passagem e dispara `handoff_pedido` na maquina; sem ela, o
+    # `ProvedorPorLigar` degrada, como antes.
+    provedor_do_hnd = _provedor_do_hnd(
+        lambda: segredos.get(SEGREDO_DA_API)  # kamba:secrets-inventory dinamico a constante SEGREDO_DA_API do api_interna.py e a dona do nome; alcanca agr_internal_token
+    )
     portas_do_grafo = {
         "tools": tools,
         # KAM-224: a resposta do turno grava-se na `agent_replies` e sai como
@@ -935,15 +941,7 @@ def main() -> int:
             canal_de=canal_do_turno,
             aviso=lambda motivo: log.info(outcome="saida", error_code=motivo),
         ),
-        # KAM-329: com `KAMBA_HND_URL`, o pedido de humano vai ao anfitriao do
-        # HND, que abre a passagem e dispara `handoff_pedido` na maquina; sem
-        # ela, o `ProvedorPorLigar` degrada, como antes.
-        "hnd": ServicoDeHandoff(
-            provedor=_provedor_do_hnd(
-                lambda: segredos.get(SEGREDO_DA_API)  # kamba:secrets-inventory dinamico a constante SEGREDO_DA_API do api_interna.py e a dona do nome; alcanca agr_internal_token
-            ),
-            metricas=METRICAS,
-        ),
+        "hnd": ServicoDeHandoff(provedor_do_hnd, metricas=METRICAS),
         "metricas": METRICAS,
         "admitir": admitir,
         # KAM-235: o nome da loja na apresentacao, lido pela `PortaDeGrafos`

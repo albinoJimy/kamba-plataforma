@@ -5813,7 +5813,7 @@ MUTACOES = [
      '        "degradacao": __import__("kamba_agr.degradacao").degradacao.SemDegradacao(),',
      AGR_UNIT),
     ('grafos: o servico de handoff fica por ligar', AG_MAIN,
-     '        "hnd": ServicoDeHandoff(metricas=METRICAS),',
+     '        "hnd": ServicoDeHandoff(provedor_do_hnd, metricas=METRICAS),',
      '        "hnd": None,',
      AGR_UNIT),
     ('grafos: a admissao volta ao admite sempre', AG_MAIN,

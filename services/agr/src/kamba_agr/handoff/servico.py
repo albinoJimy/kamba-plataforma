@@ -154,9 +154,13 @@ class ProvedorDoHnd:
         motivo: str,
         resumo: str,
     ) -> str:
+        try:
+            credencial = self._credencial()
+        except Exception as erro:  # noqa: BLE001 — o cofre em falha degrada, nao rebenta o turno
+            raise HandoffIndisponivel("hnd_sem_credencial") from erro
         estado, corpo = self._transporte(
             self._url,
-            {"x-kamba-interno": self._credencial()},
+            {"x-kamba-interno": credencial},
             {
                 "handoff_id": handoff_id,
                 "tenant_id": tenant_id,
