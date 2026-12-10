@@ -792,6 +792,7 @@ function montarEncerramento(): EncerramentoDoPainel | undefined {
   return {
     async comProvas(uso) {
       const cliente = await pool.connect();
+      let estragada: Error | undefined;
       try {
         return await uso(
           new ProvasNaBase({
@@ -799,8 +800,12 @@ function montarEncerramento(): EncerramentoDoPainel | undefined {
             otp: { contadores, provedor: provedorDoOtp, chave: pepper, alerta: alertaDoOtp },
           }),
         );
+      } catch (erro) {
+        // Uma ligação com a transacção a meio não volta ao conjunto.
+        estragada = erro instanceof Error ? erro : new Error("provas falharam");
+        throw erro;
       } finally {
-        cliente.release();
+        cliente.release(estragada);
       }
     },
     entregarLigacao: async () => {

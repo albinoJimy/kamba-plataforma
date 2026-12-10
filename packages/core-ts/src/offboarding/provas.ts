@@ -264,10 +264,14 @@ export const CONFERIDA_NO_PAINEL = "conferida_no_painel";
  */
 export const JANELA_DA_CONFIRMACAO_MIN = 5;
 
-/** A prova foi consumida desde `$3`. O `usado_at` do OTP é o `now()` da base, e o da ligação o relógio de quem a consumiu. */
+/**
+ * A prova foi consumida entre `$3` e `$4`. O `usado_at` do OTP é o `now()` da
+ * base, e o da ligação o relógio de quem a consumiu. O limite de cima recusa um
+ * `usado_at` no futuro, que deixava a janela aberta (revisão de segurança).
+ */
 export const SQL_PROVA_CONSUMIDA = `
   SELECT 1 AS consumida FROM platform.offboarding_prova
-   WHERE tenant_id = $1 AND prova = $2 AND usado_at >= $3`;
+   WHERE tenant_id = $1 AND prova = $2 AND usado_at >= $3 AND usado_at <= $4`;
 
 /**
  * A `ProvasDoTitular` do lote: confere, na base, que o painel consumiu as duas
@@ -279,14 +283,25 @@ export const SQL_PROVA_CONSUMIDA = `
  * `tenant_id` desta tabela (`0101`). Uma ligação por pedido, pela razão do
  * `noTenant`.
  *
- * O limite que fica, escrito: dentro da janela, um pedido cancelado reabre-se
- * com as mesmas provas. O cancelamento não tem rota ainda.
+ * **O que isto prova, e o que não prova.** O `usado_at` do OTP também se grava
+ * quando o código expira ou as tentativas acabam, mas a ligação só se consome
+ * com o OTP certo (`provasEmFalta`): as duas consumidas na janela são o acerto.
+ * Não resiste a quem tenha o `kamba_app`, que escreve a `offboarding_prova` de
+ * qualquer tenant; esse tem o `onboarding-web`, e com ele a credencial do lote,
+ * que é a barreira a sério. Uma marca que só o acerto escreva pede uma coluna e
+ * um privilégio novos, e é proposta ao fundador.
+ *
+ * shortcut: dentro da janela, um pedido cancelado reabre-se com as mesmas
+ * provas; revê-se quando o cancelamento pelo titular tiver rota.
  */
 export function provasConferidasNaBase(bd: ClienteSql, relogio: () => Date = () => new Date()): ProvasDoTitular {
   const consumida = async (tenantId: string, prova: Prova, valor: string): Promise<boolean> => {
     if (valor !== CONFERIDA_NO_PAINEL || !UUID.test(tenantId)) return false;
-    const desde = new Date(relogio().getTime() - JANELA_DA_CONFIRMACAO_MIN * 60_000);
-    return (await noTenant(bd, tenantId, SQL_PROVA_CONSUMIDA, [tenantId, prova, desde])).length === 1;
+    const agora = relogio();
+    const desde = new Date(agora.getTime() - JANELA_DA_CONFIRMACAO_MIN * 60_000);
+    // Um minuto de folga para cima: o `usado_at` do OTP é o relógio da base.
+    const ate = new Date(agora.getTime() + 60_000);
+    return (await noTenant(bd, tenantId, SQL_PROVA_CONSUMIDA, [tenantId, prova, desde, ate])).length === 1;
   };
   return {
     otpConfere: (tenantId, codigo) => consumida(tenantId, "otp", codigo),

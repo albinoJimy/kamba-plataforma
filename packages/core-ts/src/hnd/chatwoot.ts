@@ -447,8 +447,11 @@ export class ArquivoDoChatwoot implements ArquivoDoProvedor {
    * imagem fixada, nem se o Chatwoot apaga logo ou num *job* dele. O ensaio de
    * contrato fixa esta forma contra um duplo; o simulacro em *staging* mede-a.
    *
-   * O 404 conta como apagada **só com a sonda a confirmar** que a base é um
-   * Chatwoot, pela razão do `arquivarConta` (achado 5 do KAM-233).
+   * O 404 conta como «já não existe» **só com duas confirmações**: a sonda diz
+   * que a base é um Chatwoot (achado 5 do KAM-233), e a leitura da própria conta,
+   * na família da rota do `PATCH` medido, também dá 404. Uma imagem que não
+   * encaminhasse o `DELETE` respondia 404 a ele e 200 à leitura: a unidade
+   * falha, em vez de dar por apagadas conversas que ficaram (revisão adversarial).
    */
   async apagarConta(accountId: number): Promise<"apagada" | "inexistente"> {
     try {
@@ -456,7 +459,13 @@ export class ArquivoDoChatwoot implements ArquivoDoProvedor {
     } catch (erro) {
       if (!(erro instanceof RespostaInesperadaError) || erro.estado !== 404) throw erro;
       await this.#chamador.json<unknown>("GET", CAMINHO_DA_SONDA, this.#tokenDaPlataforma, {});
-      return "inexistente";
+      try {
+        await this.#chamador.json<unknown>("GET", `/platform/api/v1/accounts/${accountId}`, this.#tokenDaPlataforma, {});
+      } catch (lida) {
+        if (lida instanceof RespostaInesperadaError && lida.estado === 404) return "inexistente";
+        throw lida;
+      }
+      throw erro;
     }
     return "apagada";
   }

@@ -88,8 +88,9 @@ export function filaPelaValkey(url: string): { removerDoTenant(tenantId: string)
               for (const t of trabalhos) if (t.id !== undefined && eDoTenant(t.data, tenantId)) doTenant.add(t.id);
             }
             for (const id of doTenant) {
-              if ((await fila.remove(id)) !== 1) throw new TrabalhoQueFicouError();
-              removidos += 1;
+              if ((await fila.remove(id)) === 1) removidos += 1;
+              // 0 é um trabalho já aparado (saiu sozinho) ou trancado (ficou).
+              else if ((await fila.getJob(id)) !== undefined) throw new TrabalhoQueFicouError();
             }
           } finally {
             await fila.close();

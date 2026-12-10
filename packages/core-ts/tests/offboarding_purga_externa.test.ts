@@ -58,10 +58,19 @@ describe("o DELETE da conta no Chatwoot (forma NÃO VERIFICADA, fixada aqui)", (
     assert.deepEqual(f.pedidos, [{ metodo: "DELETE", caminho: "/platform/api/v1/accounts/42", token: "p-ensaio" }]);
   });
 
-  it("um 404 só conta como apagada com a sonda a confirmar que a base é um Chatwoot", async () => {
-    const f = chatwootFalso({ "DELETE /platform/api/v1/accounts/42": 404, "GET /api": 200 });
+  it("um 404 só conta como já ausente com a sonda e a leitura da conta a confirmar", async () => {
+    // A rota do DELETE não encaminhada: 404 a ele e a conta ainda lá. Sobe.
+    await assert.rejects(
+      chatwootFalso({ "DELETE /platform/api/v1/accounts/42": 404, "GET /api": 200, "GET /platform/api/v1/accounts/42": 200 })
+        .arquivo.apagarConta(42),
+    );
+    const f = chatwootFalso({ "DELETE /platform/api/v1/accounts/42": 404, "GET /api": 200, "GET /platform/api/v1/accounts/42": 404 });
     assert.equal(await f.arquivo.apagarConta(42), "inexistente");
-    assert.deepEqual(f.pedidos.map((p) => `${p.metodo} ${p.caminho}`), ["DELETE /platform/api/v1/accounts/42", "GET /api"]);
+    assert.deepEqual(f.pedidos.map((p) => `${p.metodo} ${p.caminho}`), [
+      "DELETE /platform/api/v1/accounts/42",
+      "GET /api",
+      "GET /platform/api/v1/accounts/42",
+    ]);
     // Um proxy mal encaminhado dá 404 em tudo: sobe, e a unidade falha.
     await assert.rejects(chatwootFalso({ "DELETE /platform/api/v1/accounts/42": 404, "GET /api": 404 }).arquivo.apagarConta(42));
   });

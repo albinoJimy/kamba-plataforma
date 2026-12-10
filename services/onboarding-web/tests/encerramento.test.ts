@@ -140,6 +140,20 @@ describe("as provas do encerramento (POST /painel/encerramento/provas)", () => {
     assert.equal(r.status, 401);
     assert.deepEqual(m.pedidos, []);
   });
+
+  it("de outro sítio, ou sem corpo JSON, não reemite as provas (403)", async () => {
+    const m = montar();
+    const alheio = post("/painel/encerramento/provas", {});
+    alheio.headers.set("sec-fetch-site", "cross-site");
+    assert.equal((await m.app.fetch(alheio)).status, 403);
+    const formulario = new Request("http://127.0.0.1/painel/encerramento/provas", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", cookie: COOKIE_A },
+      body: "x=1",
+    });
+    assert.equal((await m.app.fetch(formulario)).status, 403);
+    assert.deepEqual(m.pedidos, []);
+  });
 });
 
 describe("o pedido de encerramento (POST /painel/encerramento)", () => {

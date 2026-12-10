@@ -18,6 +18,8 @@
  * tenant, e não de um caso. Não confia nele às cegas: abre com o
  * `provasConferidasNaBase`, que só diz sim se o painel consumiu as duas provas
  * **desse** tenant há minutos. Com a credencial e sem as provas, nada abre (401).
+ * A barreira a sério é a credencial: quem tem o `onboarding-web` tem também o
+ * `kamba_app`, que escreve as provas (ver o `provasConferidasNaBase`).
  *
  * ## Porque existe (decisão do fundador de 2026-11-22, A)
  *

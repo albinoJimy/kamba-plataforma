@@ -21438,7 +21438,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.77"
     conceito: "O token de cada WABA pelo projecto"
-    canonico: "o projecto kamba-meta-tokens (proposta; KAMBA_META_TOKENS_PROJECTO) com as famílias FAMILIAS_DOS_TOKENS_DO_WABA = {meta_client_token, meta_pin_2fa}; os tokens doppler_meta_tokens_escrita e doppler_meta_tokens_leitura"
+    canonico: "o projecto kamba-meta-tokens (decisão do fundador de 2026-12-10, o valor por omissão de KAMBA_META_TOKENS_PROJECTO) com as famílias FAMILIAS_DOS_TOKENS_DO_WABA = {meta_client_token, meta_pin_2fa}; os tokens doppler_meta_tokens_escrita e doppler_meta_tokens_leitura"
     literais:
       - "kamba-meta-tokens"
       - "KAMBA_META_TOKENS_PROJECTO"

@@ -863,4 +863,21 @@ describe("o pedido aberto pelo lote com as provas que o painel consumiu (KAM-332
       ConfirmacaoIncompletaError,
     );
   });
+
+  it("um usado_at no futuro não deixa a janela aberta (revisão de segurança)", async () => {
+    const { tenant } = await tenantAtivo("off-provas-lote-futuro");
+    const { provas, codigo, relogio } = provasNaBase(app);
+    relogio.agora = new Date();
+    await provas.emitirOtp(tenant, new Telefone("+244 999 000 617", [PEPPER_DAS_PROVAS]));
+    assert.equal(await provas.otpConfere(tenant, codigo()), true);
+    const { token } = await provas.emitirLigacao(tenant);
+    assert.equal(await provas.ligacaoDoEmailConfere(tenant, token), true);
+    await admin.query(
+      "UPDATE platform.offboarding_prova SET usado_at = now() + interval '1 day' WHERE tenant_id = $1",
+      [tenant],
+    );
+    const marca = CONFERIDA_NO_PAINEL;
+    const pedido = { tenantId: tenant, origem: "titular" as const, otp: marca, tokenDoEmail: marca, agora: D0 };
+    await assert.rejects(abrirPedido(lote, pedido, provasConferidasNaBase(app)), ConfirmacaoIncompletaError);
+  });
 });

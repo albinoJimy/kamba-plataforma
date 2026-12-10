@@ -54,7 +54,7 @@ import type { ConjuntoSql } from "../revisao/sql.ts";
 import { DIAS_DE_CANCELAMENTO, ESTADOS_DA_FASE, FASES, type CanalDaMeta, type EstadoDaFase, type Fase, type PortasDaRevogacao } from "./contrato.ts";
 import type { PortaDosTelefones } from "./telefones.ts";
 import { desligarCanal, revogar, verificarPendentes, type ClienteSql } from "./encerramento.ts";
-import { purgarExternas, SQL_PURGAS_EXTERNAS_POR_CORRER, UNIDADES_DA_PURGA_EXTERNA, type PortasDaPurgaExterna } from "./purga_externa.ts";
+import { PurgaEmCursoError, purgarExternas, SQL_PURGAS_EXTERNAS_POR_CORRER, UNIDADES_DA_PURGA_EXTERNA, type PortasDaPurgaExterna } from "./purga_externa.ts";
 import { FASES_DO_CICLO, type FaseDoCiclo, type MetricasDoOffboarding } from "./metricas.ts";
 
 /** Uma volta a cada 15 minutos: o prazo mais curto que este ciclo mede é de um dia (*proposta*). */
@@ -297,15 +297,16 @@ export class CicloDoOffboarding {
         const { rows } = await this.#o.lote.query(SQL_PURGAS_EXTERNAS_POR_CORRER, [agora, [...UNIDADES_DA_PURGA_EXTERNA]]);
         tenants = rows.map((r) => String(r.tenant_id));
       } catch {
-        falhas.add("listagem");
+        falhas.add("purga");
       }
       for (const tenantId of tenants) {
         try {
           const desfecho = await this.#comLigacao((bd) => purgarExternas(bd, { tenantId, portas: purga, agora }));
           if (desfecho === "falhou") falhas.add("purga");
           else feitas.purga = (feitas.purga ?? 0) + 1;
-        } catch {
-          falhas.add("purga");
+        } catch (erro) {
+          // A purga Python a correr no mesmo tenant: a volta seguinte retoma.
+          if (!(erro instanceof PurgaEmCursoError)) falhas.add("purga");
         }
       }
     }

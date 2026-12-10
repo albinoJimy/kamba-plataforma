@@ -190,13 +190,12 @@ async function correr(
   return falhou ? "falhou" : "concluida";
 }
 
-/** 1 com a conta apagada (ou já ausente), 0 sem conta: um tenant que nunca passou a humano. */
+/** 1 com a conta apagada; 0 sem conta (um tenant que nunca passou a humano) ou com ela já ausente. */
 async function apagarAConta(
   bd: ClienteSql,
   o: { readonly tenantId: string; readonly portas: PortasDaPurgaExterna },
 ): Promise<number> {
   const linha = (await bd.query(SQL_CONTA_DO_CHATWOOT, [o.tenantId])).rows[0];
   if (linha === undefined) return 0;
-  await o.portas.chatwoot.apagarConta(Number(linha.account_id));
-  return 1;
+  return (await o.portas.chatwoot.apagarConta(Number(linha.account_id))) === "apagada" ? 1 : 0;
 }

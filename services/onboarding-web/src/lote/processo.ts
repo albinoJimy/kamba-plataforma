@@ -1294,6 +1294,7 @@ export function encerramentoDoLote(lote: ConjuntoSql, app: ConjuntoSql): { abrir
   return {
     async abrir(tenantId) {
       const l = await lote.connect();
+      let estragada: Error | undefined;
       try {
         const a = await app.connect();
         try {
@@ -1307,11 +1308,15 @@ export function encerramentoDoLote(lote: ConjuntoSql, app: ConjuntoSql): { abrir
             { origem: "titular", tenantId, otp: marca, tokenDoEmail: marca, agora: new Date() },
             provasConferidasNaBase(a as unknown as ClienteDoOffboarding),
           );
+        } catch (erro) {
+          // Uma ligação com a transacção a meio não volta ao conjunto.
+          estragada = erro instanceof Error ? erro : new Error("encerramento falhou");
+          throw erro;
         } finally {
-          a.release();
+          a.release(estragada);
         }
       } finally {
-        l.release();
+        l.release(estragada);
       }
     },
   };

@@ -299,27 +299,6 @@ export const SQL_REABRIR_FASE = `
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /**
- * Abre o pedido de encerramento (fase `verificacao`, critério 1).
- *
- * **Pelo titular**: exige as duas provas, e as duas são perguntadas — uma falta
- * não deixa a outra por perguntar, e o erro diz quais faltaram. As provas
- * verifica-as a porta que o processo injecta (`provas`), e não o pedido: o
- * pedido traz só os códigos. O tenant tem de estar `ativo` ou `suspenso`.
- * **Por T&S**: exige o tenant `suspenso` (a aresta `suspenso -> encerrado` do
- * bloco) e uma sanção `encerramento` do KAM-097 em vigor para ele.
- *
- * **Um tenant `restrito` não se encerra**: o grafo da `0058` não tem a aresta
- * `restrito -> encerrado`, e acrescentá-la é decidir o que a restrição da Meta
- * permite — volta ao fundador.
- *
- * Escreve as sete fases de uma vez, com os prazos do calendário. Repetir devolve
- * o pedido que existe. **Um pedido cancelado reabre-se** com um pedido novo
- * verificado, e o calendário recomeça do novo D0. **Um pedido de T&S sobre um
- * pedido vivo do titular toma-o**: a origem passa a T&S, e deixa de se poder
- * cancelar — senão um titular que previsse a sanção pedia e cancelava, e
- * ficava fora do alcance dela (achado 1 da revisão adversarial).
- */
-/**
  * As provas do titular que faltam, perguntadas as duas (KAM-332, critério 1).
  *
  * **O OTP primeiro, e a ligação só se consome com ele certo.** Antes, as duas
@@ -349,6 +328,27 @@ export async function provasEmFalta(
   return falta;
 }
 
+/**
+ * Abre o pedido de encerramento (fase `verificacao`, critério 1).
+ *
+ * **Pelo titular**: exige as duas provas, e as duas são perguntadas — uma falta
+ * não deixa a outra por perguntar, e o erro diz quais faltaram. As provas
+ * verifica-as a porta que o processo injecta (`provas`), e não o pedido: o
+ * pedido traz só os códigos. O tenant tem de estar `ativo` ou `suspenso`.
+ * **Por T&S**: exige o tenant `suspenso` (a aresta `suspenso -> encerrado` do
+ * bloco) e uma sanção `encerramento` do KAM-097 em vigor para ele.
+ *
+ * **Um tenant `restrito` não se encerra**: o grafo da `0058` não tem a aresta
+ * `restrito -> encerrado`, e acrescentá-la é decidir o que a restrição da Meta
+ * permite — volta ao fundador.
+ *
+ * Escreve as sete fases de uma vez, com os prazos do calendário. Repetir devolve
+ * o pedido que existe. **Um pedido cancelado reabre-se** com um pedido novo
+ * verificado, e o calendário recomeça do novo D0. **Um pedido de T&S sobre um
+ * pedido vivo do titular toma-o**: a origem passa a T&S, e deixa de se poder
+ * cancelar — senão um titular que previsse a sanção pedia e cancelava, e
+ * ficava fora do alcance dela (achado 1 da revisão adversarial).
+ */
 export async function abrirPedido(
   bd: ClienteSql,
   pedido: PedidoDoTitular | PedidoDeTrustSafety,

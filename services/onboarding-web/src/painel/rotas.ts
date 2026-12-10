@@ -1546,6 +1546,14 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
       falhou("encerramento_provas", "sem_sessao");
       return json({ erro: "sessao" }, 401);
     }
+    // Um formulário de outro sítio leva o *cookie* `Lax` e reemitia as provas,
+    // anulando um encerramento em curso (revisão de segurança): a mesma guarda
+    // de origem do `contacto`, e o corpo em JSON do segundo passo.
+    const sitio = c.req.header("sec-fetch-site");
+    if ((sitio !== undefined && sitio !== "same-origin") || (await corpoDaReentrada(c)) === null) {
+      falhou("encerramento_provas", "invalido");
+      return json({ erro: "invalido" }, 403);
+    }
     const tenantId = sessao.s.tenantId;
     try {
       const telefone = await r.telefoneDoCaso(sessao.s.dono);
