@@ -223,8 +223,9 @@ jobs:
           path: ci/release/artefactos/
           if-no-files-found: error
 
-  # Cada migracao nova declara-se `expand`, `contract` ou `expand-only`; uma que nao
-  # o diga falha aqui, e o `lock-e-runner` espera por este job: nao chega a staging.
+  # Cada migracao nova declara-se `expand`, `contract` ou `expand-only`, e as tres
+  # tem um downgrade() com corpo (KAM-336); uma que nao o diga falha aqui, como no
+  # gate 8, e o `lock-e-runner` espera por este job: nao chega a staging.
   # «Nova» e a que o commit acrescenta face a base (KAM-336): num PR, a base do PR;
   # num `push`, o `before`; num `workflow_dispatch`, o pai do commit. Uma base que o
   # git nao resolve sai 2, e nunca «0 revisoes novas»; por isso a historia inteira.
