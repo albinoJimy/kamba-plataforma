@@ -308,7 +308,21 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v5
+        with:
+          # A regra da fase le o que o commit acrescenta face a base (KAM-336).
+          fetch-depth: 0
       - uses: ./.github/actions/preparar
+      # KAM-336, por decisao do fundador de 2026-12-10 («(a) passo no gate 8
+      # (rec.)»): cada revisao nova declara a fase, e todas tem um downgrade()
+      # com corpo, porque o ciclo deste gate desce ate `base`. Corre antes do
+      # `make ci-8`: leva menos de um segundo. A base e a do PR, o `before` num
+      # `push`, ou o pai do commit num `workflow_dispatch`; uma que o git nao
+      # resolve sai 2, e nunca «0 revisoes novas».
+      - name: release migracoes (a fase das revisoes novas)
+        working-directory: tools
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD~1' }}
+        run: python -m release --root .. migracoes --base "$BASE"
       - name: make ci-8
         # O alvo levanta o seu proprio PostgreSQL com `docker run`, em vez de um
         # `services:` do workflow. E de proposito: assim o gate corre igual na

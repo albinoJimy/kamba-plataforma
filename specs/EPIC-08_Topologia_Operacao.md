@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.83 |
+| Versão | 1.84 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -6303,7 +6303,7 @@ cada reaplicação diz-se antes à coordenação.
 | Imagem do *runner* | `../infra/release/Dockerfile`, `../infra/release/egress.yaml` | A `PYTHON_IMAGE` do `db/Dockerfile`, como `nobody`. Leva o `kubectl` v1.37.4, o `cosign` v3.1.6 e o `crane` v0.22.1, copiados de imagens oficiais fixadas por *digest* (medido a 2026-12-10), e a árvore do *commit* sem `docs/` nem `specs/` |
 | O *job* que puxa | `../tools/release/puxar.py`, `../infra/k3s/release/puxar.yaml` | O §6.4 do runbook: atestação e assinaturas antes de qualquer escrita, a árvore extraída do *digest* atestado, o `release staging`, a guarda do *smoke*, o `ConfigMap` do desfecho e o alerta. Corre no espaço `kamba-release`, com `Role` só, sem `secrets` |
 | Objectos do cluster com o operador | `../tools/k3s_staging/aplicar.py` | `--sem-objectos-do-cluster` salta o que não tem espaço. A `EndpointSlice` da API lê-se pelo nome `kubernetes` (**CONFIRMADO** no nó a 2026-12-10, k3s v1.37.2), para o `resourceNames` servir |
-| Migrações | `../tools/release/migracoes.py`, `../db/migrations/README.md` | Cada revisão nova declara `fase` (`expand`, `contract` ou `expand-only`). `expand` e `contract` exigem um `downgrade()` com corpo. «Nova» é a que o commit acrescenta face a uma base (`--base`, desde o **KAM-336**), e não a que passa de um número: a 0101, do KAM-248, fundiu antes da regra e fica como está |
+| Migrações | `../tools/release/migracoes.py`, `../db/migrations/README.md` | Cada revisão nova declara `fase` (`expand`, `contract` ou `expand-only`). As três fases exigem um `downgrade()` com corpo (a `expand-only` desde o **KAM-336**). «Nova» é a que o commit acrescenta face a uma base (`--base`, desde o **KAM-336**), e não a que passa de um número: a 0101, do KAM-248, fundiu antes da regra e fica como está. Corre no gate 8 desde o KAM-336 |
 | Inventário do gate 11 | `../ci/supply-chain/imagens.yaml`, `../ci/supply-chain/licencas.yaml` | As cinco imagens novas, com `cosign: por_apurar`, e as licenças: Apache-2.0 nas cinco. CONFIRMADO para o crane, o kubectl e o Trivy; INDÍCIO para o cosign e o Grype, que a detecção do GitHub dá como NOASSERTION |
 
 **Medido nesta árvore:**
@@ -6330,7 +6330,9 @@ cada reaplicação diz-se antes à coordenação.
 
 **Uma inferência a levar ao fundador:** uma revisão `expand-only` sem `downgrade()`
 provavelmente parte o gate 8, que desce até `base` (NÃO VERIFICADO). Mudar isso é mudar o
-critério de um gate. Medi-la é um critério do **KAM-336**.
+critério de um gate. Medi-la é um critério do **KAM-336**. **Medida e decidida no KAM-336:**
+parte, sem `downgrade()` e só com `pass`. O fundador escolheu a 2026-12-10 «(i) downgrade
+com corpo (rec.)»: a regra exige-o também à `expand-only`, e o critério do 8 não muda.
 
 **A revisão adversarial da segunda volta** (uma, sobre `42c06d16..915b638e`) deu dez achados.
 Nenhum limite foi violado, e nenhum caminho implanta uma imagem que o *workflow* de `main` não
@@ -6542,3 +6544,4 @@ credor das quatro é este ticket.
 | 1.81 | Dezembro 2026 | Escrita como 1.79 e renumerada duas vezes na integração: depois da 1.79 do KAM-322, e depois da 1.80 do fecho do KAM-322 (#388). **KAM-328, primeira volta**, sem *workflow*: as três decisões prévias do fundador de 2026-12-09 ficam no bloco, na secção «Primeira volta (2026-12-09): as três decisões prévias». As etiquetas `dinheiro`, `seguranca` e `isolamento` foram criadas pelo `gh`. A visibilidade dos pacotes volta ao fundador, porque a API REST de pacotes não tem rota que a mude e um pacote publicado por *workflow* nasce privado. O *scanner* fica medido (Trivy e Grype contra a imagem `gwy`) e proposto. O desenho do *job* do cluster mede que o `aplicar` escreve objectos do cluster e lê `kube-system`, o que diverge da letra do critério 5. O bloco ganha a «Verificação dos Critérios de Aceitação», com as caixas devolvidas a credor. O gate 5 ganha dono, o **KAM-335** (EPIC-01). As respostas do fundador de 2026-12-10 entram no bloco: o Trivy decide o gate 14 e o Grype corre só para relatório; a visibilidade muda-a ele na web; e a letra do critério 5 é emendada para `Role` estreitas por `resourceNames`. **Segunda volta**: o *workflow* de *release*, a imagem do *runner*, o *job* que puxa (espaço `kamba-release`, só `Role`), o `--sem-objectos-do-cluster` do `aplicar` e a regra da `fase` das migrações; nada aplicado ao cluster. | Equipa KAMBÁ |
 | 1.82 | Dezembro 2026 | Escrita como 1.82; renumera-se na integração se outra fundir antes. **KAM-328: a primeira corrida em `main`** (`48614437068`, sobre `51af54fb`). Medidos o *digest* do *metadata-file*, o OIDC do `cosign`, o envelope do `verify-attestation`, as assinaturas das 7 imagens sem credenciais, a regra da `fase` e o *lock* real. Os critérios 2 e 4 ficam satisfeitos. O critério 8 fica parcial: o *job* `aprovacao-medida` abortou por `bash -e`, e corrige-se no mesmo PR. Falta a instalação do *job* no cluster, do operador. | Equipa KAMBÁ |
 | 1.83 | Dezembro 2026 | Escrita como 1.82 e renumerada na integração, depois da 1.82 do KAM-328 (#391). O bloco do **KAM-328** deixa de falar da dispensa por número: desde o **KAM-336** (EPIC-01), a regra da `fase` mede as revisões que o commit acrescenta face a uma base, e corre em PR sem bloquear. | Equipa KAMBÁ |
+| 1.84 | Dezembro 2026 | Escrita como 1.84; renumera-se na integração se outra fundir antes. O bloco do **KAM-328** com a decisão do fundador de 2026-12-10 no **KAM-336**: a inferência sobre o `expand-only` fica medida e decidida («(i) downgrade com corpo (rec.)»), e a regra da `fase` corre no gate 8. | Equipa KAMBÁ |

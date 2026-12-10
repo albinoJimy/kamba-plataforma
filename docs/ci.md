@@ -54,7 +54,7 @@ Cada gate é um alvo `make ci-<n>`. O *workflow* só os orquestra. Três razões
 | 5 | Integração | `make ci-5` *(reservado)* | Arquitecto de Plataforma (sugerido no KAM-335) | KAM-335, aberto a 2026-12-09 por decisão do fundador; até o ligar, corre sem bloquear (`ADR-L014`) |
 | 6 | Isolamento de tenant e de contacto: a enumeração das superfícies e a cobertura de casos (KAM-066), o *lint* do `SET LOCAL`, os *logs* sem identificadores (X-11) e a camada SQL (RLS, X-03, X-04, X-05) | `make ci-6` | Segurança | `docs/tecnica/09` §7 (activo desde o KAM-004; o X-11 entrou com o KAM-068; a suite ponta a ponta entrou com o KAM-066) |
 | 7 | Contratos | `make ci-7` | Plataforma | KAM-007 (eventos); KAM-024 (webhooks da Meta, por fazer) |
-| 8 | Migrações: aplicar, reverter, voltar a aplicar | `make ci-8` | Plataforma | `docs/tecnica/09` §7 (activo desde o KAM-003) |
+| 8 | Migrações: aplicar, reverter, voltar a aplicar — e, desde o KAM-336, cada revisão que o PR acrescenta declara a `fase` e tem um `downgrade()` com corpo | `release migracoes --base` e `make ci-8` | Plataforma | `docs/tecnica/09` §7 (activo desde o KAM-003) |
 | 9 | Segredos (árvore **e** história do PR) | `make ci-9` | Segurança | **proposta** |
 | 10 | SAST | — | — | **lacuna**: sem ticket |
 | 11 | SCA, licenças, vulnerabilidades e SBOM | `make ci-11` | Segurança | `docs/tecnica/09` §7 |
@@ -1854,7 +1854,12 @@ o schema. Quatro coisas tornam isso seguro em vez de assustador:
   contra um `.env` errado ou uma variável herdada da *shell*: sem ele, o *gate*
   estava a um esquecimento de apagar a base de desenvolvimento.
 
-No *workflow* o *job* chama `make ci-8` e mais nada. Não há `services:`, de
+No *workflow* o *job* chama `make ci-8` e, antes dele, a regra da `fase` das revisões
+novas (`python -m release migracoes --base <base>`, KAM-336): cada revisão que o PR
+acrescenta declara `expand`, `contract` ou `expand-only` e tem um `downgrade()` com corpo,
+porque o ciclo deste *gate* desce até `base`. Leva menos de um segundo, e o *checkout* do
+*job* traz a história inteira para o `git diff` contra a base. É a escolha do fundador de
+2026-12-10, «(a) passo no gate 8 (rec.)», e muda o critério deste *gate*. Não há `services:`, de
 propósito: a imagem, o *digest* e as credenciais vivem num sítio só, e o *gate*
 corre igual na máquina e no *runner* — verificado nos dois sentidos, num
 contentor Linux e directamente em Windows, porque o `pg8000` é Python puro.
@@ -3311,3 +3316,4 @@ sobrevivem ao PR.
 | 1.76 | Dezembro 2026 | **KAM-320: as suites dos guiões da `software-factory` correm no *gate* 4.** O `ci-4` lança o alvo `suites-da-fabrica` em segundo plano, ao lado do `coverage-python`, com o registo em `ci/coverage/suites-da-fabrica.log`. Decisão do fundador de 2026-12-07, pela proposta do KAM-316. | Equipa KAMBÁ |
 | 1.77 | Dezembro 2026 | **KAM-078: o registo dos *gates* reservados é o `ADR-L014`**, por decisão do fundador de 2026-12-09 (opção A do runbook de deploy §6.2), e não um *waiver*. O §1, os reservados e o §5 passam a dizer que um ADR citado no comentário do *job* também é registo, que é o que o *lint* do gate 18 já aceitava. | Equipa KAMBÁ |
 | 1.78 | Dezembro 2026 | **O gate 5 ganha dono: o KAM-335**, aberto no PR do KAM-328 pela decisão do fundador de 2026-12-09 («Abrir ticket»). A linha do §2 deixa de dizer «lacuna» e a lacuna 2 do §7 fecha. A matriz `gates-reservados` e o `make ci-5` passam do rótulo velho `KAM-003` para o KAM-335. O critério do gate não muda: continua reservado, sem bloquear, pelo `ADR-L014` | Equipa KAMBÁ |
+| 1.79 | Dezembro 2026 | Escrita como 1.79; renumera-se na integração se outra fundir antes. **KAM-336: o gate 8 passa a correr a regra da `fase` das migrações**, por decisão do fundador de 2026-12-10, «(a) passo no gate 8 (rec.)». Um passo `release migracoes --base` antes do `make ci-8`, com o *checkout* da história inteira: cada revisão que o PR acrescenta declara `expand`, `contract` ou `expand-only`, e as três têm um `downgrade()` com corpo («(i) downgrade com corpo (rec.)», a mesma data). Muda o critério do 8; nenhum contexto exigido novo, e o `needs` do agregador não muda. | Equipa KAMBÁ |
