@@ -1223,7 +1223,7 @@ test("KAM-190: o /metrics do onboarding-web serve as series do painel que as rot
     },
   );
   await app.fetch(get("/painel/produtos", ""));
-  await app.fetch(get("/painel/produtos", cookieDe(sessaoA())));
+  await app.fetch(get("/painel/produtos", cookieDe(sessaoA(new Date()))));
   const r = await app.fetch(new Request("http://127.0.0.1/metrics"));
   assert.equal(r.status, 200);
   assert.match(r.headers.get("content-type") ?? "", /^text\/plain; version=0\.0\.4/);
