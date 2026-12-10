@@ -1,0 +1,461 @@
+# Release para staging, por puxar — KAM-328 (opcao C do fundador, 2026-12-09)
+#
+# O CI constroi cada imagem nossa, publica-a por digest no registo de
+# contentores do GitHub, assina-a com o cosign keyless (OIDC), tira-lhe o SBOM e
+# o varrimento CycloneDX, gera o `release.lock` dos digests construidos e
+# publica a imagem do runner (`infra/release/Dockerfile`) com o `release.json`
+# atestado. A etiqueta `staging` dessa imagem e o que o job do cluster le: ele
+# confere as assinaturas e implanta. **Nada de fora entra no no**, e nada aqui
+# toca em `prod`.
+#
+# Sem chaves estaticas: o unico token e o `github.token` do proprio workflow, e o
+# cosign assina com a identidade OIDC deste ficheiro. Nenhuma referencia ao cofre
+# do GitHub aparece abaixo, nem neste comentario: o gate 11
+# (`tools/supply_chain/ci_chaves.py`) varre o texto inteiro.
+#
+# Este workflow **nao e gate**: nenhum job leva `gate <n>` no nome nem a chave
+# `gate-<n>` (o gate 18, `tools/release/pipeline.py`, le-os assim), nao entra nos
+# `needs` do agregador do `ci.yaml` nem nos contextos exigidos do ruleset. O
+# gate 14 (`make ci-14`) fica desligado ate o fundador o ligar: os artefactos que
+# ele le ficam publicados em `ci/release/artefactos/`, e ele nao corre aqui.
+#
+# Num PR so corre quando muda este ficheiro ou `infra/release/`, e so prova que
+# tudo constroi: nao publica, nao assina, nao varre nem move etiqueta nenhuma.
+
+name: release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/release.yaml
+      - infra/release/**
+
+permissions:
+  contents: read
+
+concurrency:
+  # Em `main` as corridas do mesmo evento ficam em serie e nenhuma se cancela a
+  # meio. O GitHub guarda uma so corrida pendente por grupo, e a mais nova
+  # substitui a pendente mais velha: o que chega a staging e o commit mais recente.
+  # O evento entra no grupo para que um `workflow_dispatch` nao substitua um
+  # `push` pendente (achado 6 da revisao). Um `push` e um `workflow_dispatch`
+  # podem por isso correr ao mesmo tempo, e a etiqueta `staging` ficar na mais
+  # lenta; o job do cluster recusa uma `corrida` que nao seja mais nova do que a
+  # ultima tentada, pelo que nunca volta para tras.
+  group: release-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  # O que se constroi le-se do repositorio, e nao de uma lista escrita aqui: a
+  # uniao dos Dockerfiles do compose de producao (pelo mesmo leitor que o
+  # `release lock gerar` usa), dos do compose de staging
+  # (`k3s_instalacao.imagens.dockerfiles`, que ja junta o `db/Dockerfile`).
+  plano:
+    name: "plano das imagens"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      dockerfiles: ${{ steps.plano.outputs.dockerfiles }}
+      servicos: ${{ steps.plano.outputs.servicos }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Dockerfiles a construir, e o de cada servico de producao
+        id: plano
+        working-directory: tools
+        run: |
+          set -euo pipefail
+          python - >> "$GITHUB_OUTPUT" <<'FIM'
+          import json
+          from pathlib import Path
+          from k3s_instalacao import imagens
+          from supply_chain import compose
+          raiz = Path("..").resolve()
+          lido = compose.ler(raiz / "infra/compose/docker-compose.prod.yml", raiz)
+          doc = lido.documento
+          servicos = {}
+          for nome, (_no, chaves) in sorted(lido.servicos.items()):
+              if "build" not in chaves:
+                  continue
+              build = doc.mapa(doc.resolver(chaves["build"]))
+              # A imagem constroi-se com a raiz por contexto; outro contexto era outra imagem.
+              if doc.resolver(build["context"]).texto() != "../..":
+                  raise SystemExit(f"{nome}: o contexto do build nao e a raiz do repositorio")
+              servicos[nome] = doc.resolver(build["dockerfile"]).texto()
+          dockerfiles = sorted(set(servicos.values()) | set(imagens.dockerfiles(raiz)))
+          print("servicos=" + json.dumps(servicos, sort_keys=True))
+          print("dockerfiles=" + json.dumps(dockerfiles))
+          FIM
+          cat "$GITHUB_OUTPUT"
+
+  imagens:
+    name: "imagem ${{ matrix.dockerfile }}"
+    needs: plano
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        dockerfile: ${{ fromJSON(needs.plano.outputs.dockerfiles) }}
+    env:
+      DOCKERFILE: ${{ matrix.dockerfile }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: nome e repositorio da imagem
+        id: ref
+        run: |
+          set -euo pipefail
+          # O nome e a pasta do Dockerfile, como o `nome_da_imagem` do k3s_instalacao.
+          nome=$(basename "$(dirname "$DOCKERFILE")")
+          echo "nome=$nome" >> "$GITHUB_OUTPUT"
+          echo "repo=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/kamba/$nome" >> "$GITHUB_OUTPUT"
+          mkdir -p ci/release/artefactos
+      - name: entrar no registo
+        if: github.event_name != 'pull_request'
+        env:
+          TOKEN: ${{ github.token }}
+        run: echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - name: construir (e publicar, fora de PR)
+        env:
+          REPO: ${{ steps.ref.outputs.repo }}
+        run: |
+          set -euo pipefail
+          publicar=()
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            publicar=(--tag "$REPO:$GITHUB_SHA" --push)
+          fi
+          docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
+            --build-arg KAMBA_COMMIT_SHA=${{ github.sha }} \
+            --metadata-file "$RUNNER_TEMP/metadata.json" \
+            -f "$DOCKERFILE" "${publicar[@]}" .
+      - name: cosign e crane, do andar `ferramentas` (digests fixados no Dockerfile)
+        if: github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          docker buildx build --platform linux/amd64 -f infra/release/Dockerfile \
+            --target ferramentas --output "type=local,dest=$RUNNER_TEMP/bin" infra/release
+          chmod +x "$RUNNER_TEMP"/bin/*
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: digest publicado
+        id: digest
+        if: github.event_name != 'pull_request'
+        env:
+          REPO: ${{ steps.ref.outputs.repo }}
+          NOME: ${{ steps.ref.outputs.nome }}
+        run: |
+          set -euo pipefail
+          digest=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["containerimage.digest"])' "$RUNNER_TEMP/metadata.json")
+          # Com o driver `docker` do buildx, o `containerimage.digest` pode ser o
+          # id da imagem e nao o do manifesto publicado (NAO VERIFICADO no runner;
+          # mede-se na primeira corrida). Assinar esse era assinar nada: confere-se
+          # contra o que o registo serve para a etiqueta, e diferente falha.
+          servido=$(crane digest "$REPO:$GITHUB_SHA")
+          if [ "$digest" != "$servido" ]; then
+            echo "o metadata-file diz $digest e o registo serve $servido para $REPO:$GITHUB_SHA" >&2
+            exit 1
+          fi
+          echo "imagem=$REPO@$digest" >> "$GITHUB_OUTPUT"
+          printf '{"dockerfile": "%s", "imagem": "%s"}\n' "$DOCKERFILE" "$REPO@$digest" \
+            > "ci/release/artefactos/$NOME.ref.json"
+      - name: assinar (cosign keyless)
+        if: github.event_name != 'pull_request'
+        env:
+          IMAGEM: ${{ steps.digest.outputs.imagem }}
+        run: cosign sign --yes "$IMAGEM"
+      # O Trivy decide o gate 14 (escolha do fundador de 2026-12-10). Corre a
+      # imagem oficial fixada por digest, e nunca o `trivy-action` nem o
+      # `setup-trivy`, que foram o vector do GHSA-69fq-xp46-6x23. Le a imagem do
+      # registo pelo digest, que e o que o `metadata.component` tem de nomear.
+      - name: SBOM CycloneDX (Trivy)
+        if: github.event_name != 'pull_request'
+        uses: docker://ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ github.token }}
+        with:
+          args: image --image-src remote --format cyclonedx --output ci/release/artefactos/${{ steps.ref.outputs.nome }}.sbom.json ${{ steps.digest.outputs.imagem }}
+      - name: varrimento CycloneDX (Trivy)
+        if: github.event_name != 'pull_request'
+        uses: docker://ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ github.token }}
+        with:
+          args: image --image-src remote --format cyclonedx --scanners vuln --output ci/release/artefactos/${{ steps.ref.outputs.nome }}.vulns.json ${{ steps.digest.outputs.imagem }}
+      # O Grype e so relatorio: ve o runtime do Node, que o Trivy nao ve, e nao
+      # decide nada. Por isso nao trava o job quando falha (este job nao e gate).
+      - name: segundo varrimento, so relatorio (Grype)
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        timeout-minutes: 30
+        uses: docker://ghcr.io/anchore/grype:v0.122.1@sha256:661583704a253c0448ed63998b5ea2cd9d5a76ee71eedc4aed439b8ce3e93a1c
+        env:
+          GRYPE_REGISTRY_AUTH_AUTHORITY: ghcr.io
+          GRYPE_REGISTRY_AUTH_USERNAME: ${{ github.actor }}
+          GRYPE_REGISTRY_AUTH_PASSWORD: ${{ github.token }}
+        with:
+          args: registry:${{ steps.digest.outputs.imagem }} -o cyclonedx-json --file ci/release/artefactos/${{ steps.ref.outputs.nome }}.grype.json
+      - name: arquivar os artefactos da imagem
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: imagem-${{ steps.ref.outputs.nome }}
+          path: ci/release/artefactos/
+          if-no-files-found: error
+
+  # Cada migracao declara-se `expand`, `contract` ou `expand-only`; uma que nao o
+  # diga falha aqui, e o `lock-e-runner` espera por este job: nao chega a staging.
+  migracoes:
+    name: "migracoes com fase declarada"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: python -m release migracoes
+        working-directory: tools
+        run: python -m release --root .. migracoes
+
+  lock-e-runner:
+    name: "release.lock e imagem do runner"
+    needs: [plano, imagens, migracoes]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    env:
+      SERVICOS: ${{ needs.plano.outputs.servicos }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: repositorio da imagem do runner
+        id: ref
+        run: echo "repo=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/kamba/release" >> "$GITHUB_OUTPUT"
+      - name: juntar os artefactos das imagens
+        if: github.event_name != 'pull_request'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: imagem-*
+          merge-multiple: true
+          path: ci/release/por-imagem
+      # O `construidos.json` ({servico do compose de producao: ref@digest}) sai
+      # do Dockerfile de cada servico; o lock gera-se dele pelo `release lock
+      # gerar`, que recusa um servico `build:` sem digest. Os artefactos do gate
+      # 14 ficam com o nome de cada servico do lock, que e o que o `imagem.py`
+      # (`verificar`) procura: `<servico>.sbom.json` e `<servico>.vulns.json`.
+      - name: construidos.json, release.lock e release.json
+        if: github.event_name != 'pull_request'
+        working-directory: tools
+        run: |
+          set -euo pipefail
+          python - <<'FIM'
+          import json, os, shutil, sys
+          from pathlib import Path
+          from release import cli
+          raiz = Path("..").resolve()
+          pasta = raiz / "ci" / "release"
+          entrada = pasta / "por-imagem"
+          imagens = {}
+          for ficheiro in sorted(entrada.glob("*.ref.json")):
+              dados = json.loads(ficheiro.read_text(encoding="utf-8"))
+              imagens[dados["dockerfile"]] = dados["imagem"]
+          servicos = json.loads(os.environ["SERVICOS"])
+          em_falta = sorted({d for d in servicos.values() if d not in imagens})
+          if em_falta:
+              raise SystemExit(f"sem digest para {', '.join(em_falta)}")
+          construidos = {s: imagens[d] for s, d in servicos.items()}
+          (pasta / "construidos.json").write_text(json.dumps(construidos, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+          codigo = cli.main([
+              "--root", str(raiz), "lock", "gerar",
+              "--construidos", str(pasta / "construidos.json"),
+              "--commit", os.environ["GITHUB_SHA"],
+              "--saida", str(pasta / "release.lock"),
+          ])
+          if codigo:
+              sys.exit(codigo)
+          artefactos = pasta / "artefactos"
+          artefactos.mkdir(exist_ok=True)
+          for servico, dockerfile in servicos.items():
+              nome = Path(dockerfile).parent.name
+              for tipo in ("sbom", "vulns"):
+                  shutil.copyfile(entrada / f"{nome}.{tipo}.json", artefactos / f"{servico}.{tipo}.json")
+          release = {
+              "formato": 1,
+              "commit": os.environ["GITHUB_SHA"],
+              # A frescura: o job do cluster recusa uma corrida que nao seja mais nova do
+              # que a ultima tentada, e uma etiqueta movida para um runner antigo nao passa.
+              "corrida": ${{ github.run_number }},
+              "lock": json.loads((pasta / "release.lock").read_text(encoding="utf-8")),
+              "imagens": imagens,
+          }
+          (pasta / "release.json").write_text(json.dumps(release, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+          print(f"release.lock: {len(construidos)} servicos construidos de {len(imagens)} imagens")
+          FIM
+      - name: arvore do commit para o contexto do runner
+        run: |
+          set -euo pipefail
+          arvore="$RUNNER_TEMP/arvore"
+          mkdir -p "$arvore"
+          git archive --format=tar HEAD -- . ':(exclude)docs' ':(exclude)specs' | tar -x -C "$arvore"
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            # Num PR so se prova que a imagem constroi; nao se publica.
+            echo '{}' > "$arvore/release.json"
+          else
+            cp ci/release/release.json "$arvore/release.json"
+          fi
+          echo "ARVORE=$arvore" >> "$GITHUB_ENV"
+      - name: entrar no registo
+        if: github.event_name != 'pull_request'
+        env:
+          TOKEN: ${{ github.token }}
+        run: echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - name: construir o runner (e publicar, fora de PR)
+        env:
+          REPO: ${{ steps.ref.outputs.repo }}
+        run: |
+          set -euo pipefail
+          publicar=()
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            publicar=(--tag "$REPO:$GITHUB_SHA" --push)
+          fi
+          docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
+            --metadata-file "$RUNNER_TEMP/metadata.json" \
+            -f "$ARVORE/infra/release/Dockerfile" "${publicar[@]}" "$ARVORE"
+      - name: cosign e crane, do andar `ferramentas`
+        if: github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          docker buildx build --platform linux/amd64 -f "$ARVORE/infra/release/Dockerfile" \
+            --target ferramentas --output "type=local,dest=$RUNNER_TEMP/bin" "$ARVORE/infra/release"
+          chmod +x "$RUNNER_TEMP"/bin/*
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: digest publicado do runner
+        id: digest
+        if: github.event_name != 'pull_request'
+        env:
+          REPO: ${{ steps.ref.outputs.repo }}
+        run: |
+          set -euo pipefail
+          digest=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["containerimage.digest"])' "$RUNNER_TEMP/metadata.json")
+          servido=$(crane digest "$REPO:$GITHUB_SHA")
+          if [ "$digest" != "$servido" ]; then
+            echo "o metadata-file diz $digest e o registo serve $servido para $REPO:$GITHUB_SHA" >&2
+            exit 1
+          fi
+          echo "imagem=$REPO@$digest" >> "$GITHUB_OUTPUT"
+      - name: assinar e atestar o runner com o release.json
+        if: github.event_name != 'pull_request'
+        env:
+          IMAGEM: ${{ steps.digest.outputs.imagem }}
+        run: |
+          set -euo pipefail
+          cosign sign --yes "$IMAGEM"
+          cosign attest --yes --type https://kamba.invalid/release/v1 \
+            --predicate ci/release/release.json "$IMAGEM"
+      # A etiqueta movel que o job do cluster le. So de `main`, por `push`: um
+      # `workflow_dispatch` publica e assina, mas nao muda o que staging puxa.
+      - name: mover a etiqueta staging
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          IMAGEM: ${{ steps.digest.outputs.imagem }}
+        run: crane tag "$IMAGEM" staging
+      - name: arquivar o lock, o release.json e os artefactos do gate 14
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: |
+            ci/release/release.lock
+            ci/release/release.json
+            ci/release/construidos.json
+            ci/release/artefactos/
+          if-no-files-found: error
+      - name: resumo
+        if: github.event_name != 'pull_request'
+        env:
+          IMAGEM: ${{ steps.digest.outputs.imagem }}
+        run: |
+          {
+            echo "### Release $GITHUB_SHA"
+            echo
+            echo "- runner: \`$IMAGEM\`"
+            echo "- etiqueta \`staging\` movida: $([ "$GITHUB_EVENT_NAME" = push ] && echo sim || echo nao)"
+            echo
+            echo '```json'
+            cat ci/release/release.lock
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # **Medicao, nao gate.** O criterio 8 do KAM-328 pede que fique medido se o
+  # `github.token` com `pull-requests: read` le as revisoes dos PRs da release
+  # (NAO VERIFICADO no KAM-078). Este job corre a decisao do gate 16 para cada
+  # PR do commit e escreve no resumo o que o token leu e o codigo de cada um.
+  # Sai sempre 0: um codigo 1 aqui e o dado que se queria medir (um PR sem
+  # aprovacoes, como todos hoje, por decisao do fundador), e um vermelho num
+  # job de medicao seria lido como um gate. Nao depende do deploy, que corre no
+  # cluster depois de o workflow acabar.
+  aprovacao-medida:
+    name: "medicao das revisoes dos PRs do commit"
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: o token le as revisoes? e a decisao de cada PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          resumo="$GITHUB_STEP_SUMMARY"
+          echo "### Medicao: revisoes dos PRs deste commit" >> "$resumo"
+          echo >> "$resumo"
+          if ! prs=$(gh api repos/${{ github.repository }}/commits/${{ github.sha }}/pulls --jq '.[].number' 2>&1); then
+            echo "A lista de PRs do commit nao se leu: $prs" >> "$resumo"
+            exit 0
+          fi
+          if [ -z "$prs" ]; then
+            echo "Nenhum PR associado ao commit." >> "$resumo"
+            exit 0
+          fi
+          echo "| PR | o token leu as revisoes | \`release aprovacao\` (codigo) |" >> "$resumo"
+          echo "|---|---|---|" >> "$resumo"
+          for n in $prs; do
+            if leitura=$(gh pr view "$n" --repo "$GITHUB_REPOSITORY" --json reviews --jq '.reviews | length' 2>&1); then
+              leu="sim, $leitura revisoes"
+            else
+              leu="nao: $(echo "$leitura" | head -1)"
+            fi
+            (cd tools && python -m release --root .. aprovacao --repo "$GITHUB_REPOSITORY" --pr "$n")
+            codigo=$?
+            echo "| #$n | $leu | $codigo |" >> "$resumo"
+          done
+          exit 0

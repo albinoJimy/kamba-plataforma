@@ -566,3 +566,60 @@ componentes:
     ligacoes:
       - "imagem:nginxinc/nginx-unprivileged"
     nota: A pagina da politica de privacidade de staging (KAM-310); nao existe em prod.
+
+  # KAM-328: as ferramentas do workflow de release e da imagem do runner. As
+  # licencas leram-se do `LICENSE` de cada repositorio, na etiqueta da versao.
+  - componente: cosign
+    versao: "3.1.6"
+    licenca: Apache-2.0
+    data_verificacao: "2026-12-10"
+    fonte: "https://github.com/sigstore/cosign/blob/v3.1.6/LICENSE; texto Apache 2.0 de 201 linhas, lido o inicio e o fim (a deteccao do GitHub da NOASSERTION)"
+    estado_verificacao: INDÍCIO
+    estado: permitido
+    ligacoes:
+      - "imagem:ghcr.io/sigstore/cosign/cosign"
+    nota: Assina e verifica as imagens nossas (workflow de release e job do cluster).
+
+  - componente: crane
+    versao: "0.22.1"
+    licenca: Apache-2.0
+    data_verificacao: "2026-12-10"
+    fonte: "https://github.com/google/go-containerregistry/blob/v0.22.1/LICENSE; a deteccao do GitHub da Apache-2.0 e o cabecalho concorda"
+    estado_verificacao: CONFIRMADO
+    estado: permitido
+    ligacoes:
+      - "imagem:gcr.io/go-containerregistry/crane"
+    nota: Le digests, move a etiqueta `staging` e exporta a arvore da imagem do runner.
+
+  - componente: kubectl
+    versao: "1.37.4"
+    licenca: Apache-2.0
+    data_verificacao: "2026-12-10"
+    fonte: "https://github.com/kubernetes/kubernetes/blob/v1.37.4/LICENSE; a deteccao do GitHub da Apache-2.0 e o cabecalho concorda"
+    estado_verificacao: CONFIRMADO
+    estado: permitido
+    ligacoes:
+      - "imagem:registry.k8s.io/kubectl"
+    nota: O cliente que o `release staging` chama dentro do job do cluster.
+
+  - componente: trivy
+    versao: "0.77.0"
+    licenca: Apache-2.0
+    data_verificacao: "2026-12-10"
+    fonte: "https://github.com/aquasecurity/trivy/blob/v0.77.0/LICENSE; a deteccao do GitHub da Apache-2.0 e o cabecalho concorda"
+    estado_verificacao: CONFIRMADO
+    estado: permitido
+    ligacoes:
+      - "imagem:ghcr.io/aquasecurity/trivy"
+    nota: SBOM e varrimento CycloneDX de cada imagem nossa, que o gate 14 le (escolha do fundador de 2026-12-10).
+
+  - componente: grype
+    versao: "0.122.1"
+    licenca: Apache-2.0
+    data_verificacao: "2026-12-10"
+    fonte: "https://github.com/anchore/grype/blob/v0.122.1/LICENSE; texto Apache 2.0 de 201 linhas, lido o inicio e o fim (a deteccao do GitHub da NOASSERTION)"
+    estado_verificacao: INDÍCIO
+    estado: permitido
+    ligacoes:
+      - "imagem:ghcr.io/anchore/grype"
+    nota: Segundo varrimento, so relatorio; cobre o runtime do Node, que o Trivy nao ve (escolha do fundador de 2026-12-10).

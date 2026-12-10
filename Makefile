@@ -1393,9 +1393,9 @@ define GATE_RESERVADO
 @$(PYTHON) tools/ci_gate_reservado.py --root $(ROOT) --gate $(1) --nome "$(2)" --ticket "$(3)"
 endef
 
-## ci-5: gate 5 — integracao (reservado; KAM-003)
+## ci-5: gate 5 — integracao (reservado; KAM-335)
 ci-5:
-	$(call GATE_RESERVADO,5,integracao contra Postgres e fila reais,KAM-003)
+	$(call GATE_RESERVADO,5,integracao contra Postgres e fila reais,KAM-335)
 
 ## ci-6: gate 6 — isolamento de tenant: RLS FORCE, X-03, X-04, X-05 (KAM-004)
 ci-6:
