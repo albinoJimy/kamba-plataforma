@@ -75,6 +75,8 @@ def constantes_py(ficheiro: Path) -> dict[str, object]:
 #: O que o `__main__.py` do agr le do ambiente, com valor por omissao ou recusa propria.
 LIDAS_PELO_AGR = {
     "VARIAVEL_DO_COM", "llm_aliases.VARIAVEL_DA_PASTA", "VARIAVEL_DO_PROXY", "VARIAVEL_DE_AMBIENTE",
+    # KAM-329: o `KAMBA_HND_URL`, opcional (sem ele fica o `ProvedorPorLigar`).
+    "VARIAVEL_DO_HND",
 }
 
 
