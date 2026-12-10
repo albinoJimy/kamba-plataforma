@@ -191,7 +191,7 @@ ela não existia, tendo-a. Vinte e seis eram `| CA | Estado | Evidência |`, que
 79**, e fez aparecer um oitavo bloco com divergência.
 
 Dois pisos: `MINIMO_DE_BLOCOS` (150) apanha um `glob` que deixe de casar;
-`MINIMO_DE_BLOCOS_MEDIDOS` (**137**) apanha o modo de falha mais perigoso deste
+`MINIMO_DE_BLOCOS_MEDIDOS` (**138**) apanha o modo de falha mais perigoso deste
 *lint* — uma mudança na forma do cabeçalho põe o emparelhamento a zero e a saída
 continua a dizer «0 achados». Abaixo de qualquer um deles o comando sai com **2**.
 
@@ -463,4 +463,4 @@ importações é mais longa do que parece.)
 | 1.73 | Dezembro 2026 | **KAM-327: o piso sobe para 135, nas três superfícies.** Medido na árvore do ramo sobre a `main` em `dff2c92b`: **270** emparelhados (269 na `main`, com o KAM-102 do #380, mais a secção de verificação do KAM-327); `270 // 2` são 135. | Equipa KAMBÁ |
 | 1.74 | Dezembro 2026 | **KAM-331: o piso sobe para 136, nas três superfícies.** Medido na árvore do ramo sobre a `main` em `bf45d3af`: **272** emparelhados (271 na `main`, mais o bloco do KAM-331), e `272 // 2` são 136. | Equipa KAMBÁ |
 | 1.75 | Dezembro 2026 | **KAM-329: o piso sobe para 137, nas três superfícies.** Medido na árvore do ramo sobre a `main` em `1bbd8726`: **274** emparelhados, e `274 // 2` são 137. | Equipa KAMBÁ |
-| 1.76 | Dezembro 2026 | **KAM-328: o piso fica em 137, nas três superfícies.** Medido na árvore da integração com a `main` em `f63e2134`: **275** emparelhados (a `main`, com o KAM-329, mais o bloco do KAM-328, que ganha a secção de verificação), e `275 // 2` são 137. | Equipa KAMBÁ |
+| 1.76 | Dezembro 2026 | **KAM-328: o piso sobe para 138, nas três superfícies.** Medido na árvore da integração com a `main` em `15567b49`: **276** emparelhados (a `main`, com o KAM-329 e o KAM-334, mais o bloco do KAM-328, que ganha a secção de verificação), e `276 // 2` são 138. | Equipa KAMBÁ |

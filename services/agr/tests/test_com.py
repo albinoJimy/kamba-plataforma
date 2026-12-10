@@ -527,9 +527,10 @@ def offer_view_do_catalogo(catalogo: tuple[Any, ...]):
     """Um transporte que serve a `OfferView` do COM a partir do catalogo de ensaio.
 
     E a forma do `vistaDaOferta` do COM (`services/com/src/produtos/formato.ts`)
-    depois da emenda 1.172: nove campos, o `precoMinor` em cadeia de digitos.
+    depois da emenda 1.175: onze campos, o `precoMinor` e a quantidade em cadeias de digitos.
     """
     from kamba_agr.validador.render import SOB_CONSULTA_DISPLAY, preco_display
+    from kamba_agr.verticais.vendedor.fakes import DISPONIBILIDADE
 
     def transporte(url, cabecalhos, corpo, timeout):
         assert url.endswith("/internal/offer-view"), url
@@ -547,12 +548,16 @@ def offer_view_do_catalogo(catalogo: tuple[Any, ...]):
                                 if produto.preco_minor is None
                                 else preco_display(produto.preco_minor, produto.preco_tipo)
                             ),
-                            "stockModo": "garantido",
-                            "disponibilidade": "em stock",
+                            "stockModo": produto.stock_modo,
+                            "disponibilidade": DISPONIBILIDADE[produto.stock_modo],
                             "atualizadoAt": "2026-12-09T10:00:00.000Z",
                             "nome": produto.designacao,
                             "precoMinor": None if produto.preco_minor is None else str(produto.preco_minor),
                             "currency": "AOA",
+                            # KAM-334: so num `garantido`, como o `vistaDaOferta`; a
+                            # reservada e uma, para o *fact* ser a diferenca e nao a coluna.
+                            "stockQuantidade": str(produto.stock + 1) if produto.stock_modo == "garantido" else None,
+                            "stockReservada": "1" if produto.stock_modo == "garantido" else None,
                         },
                     },
                 )
@@ -561,9 +566,9 @@ def offer_view_do_catalogo(catalogo: tuple[Any, ...]):
     return transporte
 
 
-def backend_com_o_executor_real():
+def backend_com_o_executor_real(catalogo: tuple[Any, ...] | None = None):
     """O duplo de ensaio com o `get_price_stock` **real** (`tls/com.py`) no lugar do dele."""
-    from kamba_agr.verticais.vendedor.fakes import BackendDeEnsaio
+    from kamba_agr.verticais.vendedor.fakes import CATALOGO, BackendDeEnsaio
 
     class ComOExecutorReal(BackendDeEnsaio):
         def get_price_stock(self, pedido):  # noqa: D102
@@ -575,7 +580,7 @@ def backend_com_o_executor_real():
             )
             return executores_do_com(cliente)["get_price_stock"](pedido)
 
-    return ComOExecutorReal()
+    return ComOExecutorReal(catalogo=CATALOGO if catalogo is None else catalogo)
 
 
 class TestPrecoENomeComOExecutorReal(unittest.TestCase):
@@ -651,11 +656,11 @@ class TestPrecoENomeComOExecutorReal(unittest.TestCase):
         from kamba_agr.tls.vendedor import ArgumentosDeGetPriceStock
         from kamba_agr.verticais.vendedor.fakes import BackendDeEnsaio
 
-        duplo = BackendDeEnsaio()
+        duplo = BackendDeEnsaio(catalogo=CATALOGO_COM_OS_TRES_MODOS)
         skus = tuple(p.sku for p in duplo.catalogo)
         pedido = Pedido(ctx=contexto(), args=ArgumentosDeGetPriceStock(skus=skus), timeout_ms=2000)
         do_duplo = duplo.get_price_stock(pedido)
-        do_real = backend_com_o_executor_real().get_price_stock(pedido)
+        do_real = backend_com_o_executor_real(CATALOGO_COM_OS_TRES_MODOS).get_price_stock(pedido)
         self.assertEqual(
             [sorted(linha) for linha in do_duplo.data["linhas"]],
             [sorted(linha) for linha in do_real.data["linhas"]],
@@ -668,6 +673,93 @@ class TestPrecoENomeComOExecutorReal(unittest.TestCase):
             [(l["sku"], l["nome"], l["preco_tipo"], l["preco_display"]) for l in do_duplo.data["linhas"]],
             [(l["sku"], l["nome"], l["preco_tipo"], l["preco_display"]) for l in do_real.data["linhas"]],
         )
+        # KAM-334: o modo por linha, e o *fact* `stock` so nos dois `garantido`.
+        self.assertEqual(
+            [(l["stock_modo"], l["disponibilidade"]) for l in do_duplo.data["linhas"]],
+            [(l["stock_modo"], l["disponibilidade"]) for l in do_real.data["linhas"]],
+        )
+        self.assertEqual(
+            sorted(f.sku for f in do_real.facts if f.kind == "stock"), ["SKU-100", "SKU-200", "SKU-300"]
+        )
+
+
+def _catalogo_com_os_tres_modos() -> tuple[Any, ...]:
+    from kamba_agr.verticais.vendedor.fakes import CATALOGO, Produto
+
+    return CATALOGO + (
+        Produto("SKU-400", "Sapatos de couro", "fixo", 2_000_000, 4, "indicativo"),
+        Produto("SKU-500", "Mala de viagem", "fixo", 3_000_000, 3, "confirmar_dono"),
+    )
+
+
+CATALOGO_COM_OS_TRES_MODOS = _catalogo_com_os_tres_modos()
+
+
+class TestStockComOExecutorReal(unittest.TestCase):
+    """KAM-334: o *fact* `stock` do executor real, e «N unidades» na resposta.
+
+    Decisao A do fundador (2026-12-10): o cliente ouve o numero, so num
+    `garantido` que declarou a quantidade. Com o executor do KAM-331 — sem
+    *fact* `stock` — o primeiro ensaio falha sem as unidades.
+    """
+
+    def test_quanto_custa_mostra_as_unidades_livres(self) -> None:
+        from test_vendedor import correr, estado_de, montar  # type: ignore[import-not-found]
+
+        grafo, _, backend, saida, _ = montar(backend=backend_com_o_executor_real())
+        correr(grafo, estado_de("quanto custa a camisa azul?"))
+        self.assertEqual(backend.chamadas.get("get_price_stock"), 1)
+        # A quantidade servida e 8 com uma reservada: o numero e a diferenca.
+        self.assertIn("SKU-100 - Camisa Azul - 12 500 Kz - 7 unidades", saida.textos[-1])
+
+    def test_sem_garantido_ou_sem_quantidade_nao_ha_fact_stock(self) -> None:
+        from kamba_agr.tls.especificacoes import Pedido
+        from kamba_agr.tls.vendedor import ArgumentosDeGetPriceStock
+
+        pedido = Pedido(
+            ctx=contexto(), args=ArgumentosDeGetPriceStock(skus=("SKU-400", "SKU-500")), timeout_ms=2000
+        )
+        resposta = backend_com_o_executor_real(CATALOGO_COM_OS_TRES_MODOS).get_price_stock(pedido)
+        self.assertEqual([f.kind for f in resposta.facts], ["price", "price"])
+
+    def test_um_indicativo_com_numero_nao_da_fact_stock(self) -> None:
+        """A guarda do modo e do executor, e nao so do COM: um COM que mandasse o numero nao basta."""
+        from kamba_agr.tls.especificacoes import Pedido
+        from kamba_agr.tls.vendedor import ArgumentosDeGetPriceStock
+
+        def transporte(url, cabecalhos, corpo, timeout):
+            valor = {"sku": corpo["sku"], "precoTipo": "fixo", "precoDisplay": "1 000 Kz", "stockModo": "indicativo",
+                     "disponibilidade": "disponível, a confirmar", "atualizadoAt": "2026-12-10T10:00:00.000Z",
+                     "nome": "Sapatos", "precoMinor": "100000", "currency": "AOA",
+                     "stockQuantidade": "9", "stockReservada": "0"}
+            return RespostaDoCom(200, {"tipo": "ok", "valor": valor})
+
+        cliente = ClienteDoCom(base="http://com:3002", credencial=lambda: CREDENCIAL, transporte=transporte)
+        pedido = Pedido(ctx=contexto(), args=ArgumentosDeGetPriceStock(skus=("SKU-400",)), timeout_ms=2000)
+        resposta = executores_do_com(cliente)["get_price_stock"](pedido)
+        self.assertEqual([f.kind for f in resposta.facts], ["price"])
+
+    def test_uma_unidade_diz_se_no_singular(self) -> None:
+        from kamba_agr.validador.render import Oferta, renderizar
+        from kamba_agr.tls.erros import Fact
+
+        facts = (Fact("f1", "price", 100000, "2026-12-10T10:00:00Z", "SKU-1"), Fact("f2", "stock", 1, "2026-12-10T10:00:00Z", "SKU-1"))
+        texto = renderizar(
+            [{"type": "item", "sku": "SKU-1", "show": ["name", "price", "stock"]}],
+            facts,
+            (Oferta(sku="SKU-1", nome="Sapatos", preco_tipo="fixo"),),
+        ).texto
+        self.assertEqual(texto, "SKU-1 - Sapatos - 1 000 Kz - 1 unidade")
+
+    def test_um_valor_que_nao_e_so_digitos_nao_vira_numero(self) -> None:
+        from kamba_agr.tls.com import _livre
+
+        self.assertEqual(_livre("20", "1"), 19)
+        self.assertEqual(_livre("0", "0"), 0)
+        for quantidade, reservada in (
+            (None, "0"), ("20", None), ("-1", "0"), ("2.5", "0"), ("٣", "0"), (20, "1"), ("1", "2"),
+        ):
+            self.assertIsNone(_livre(quantidade, reservada), (quantidade, reservada))
 
 
 class TestOCanalDoRascunho(unittest.TestCase):

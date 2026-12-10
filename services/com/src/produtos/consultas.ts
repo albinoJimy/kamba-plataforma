@@ -81,7 +81,7 @@
 export const SQL_TERMOS = `
   SELECT sku, nome, preco_tipo, preco_minor, currency,
          preco_atualizado_at, preco_valido_ate,
-         stock_modo, stock_verificado_at, estado, categoria_restrita,
+         stock_modo, stock_quantidade, stock_reservada, stock_verificado_at, estado, categoria_restrita,
          categoria, atualizado_at
     FROM platform.offer_terms
    WHERE tenant_id = $1 AND sku = $2 AND deleted_at IS NULL
@@ -108,7 +108,7 @@ export const SQL_TERMOS = `
 export const SQL_TERMOS_PARA_ESCRITA = `
   SELECT sku, nome, preco_tipo, preco_minor, currency,
          preco_atualizado_at, preco_valido_ate,
-         stock_modo, stock_verificado_at, estado, categoria_restrita,
+         stock_modo, stock_quantidade, stock_reservada, stock_verificado_at, estado, categoria_restrita,
          categoria, atualizado_at
     FROM platform.offer_terms
    WHERE tenant_id = $1 AND sku = $2 AND deleted_at IS NULL
@@ -194,17 +194,16 @@ export const SQL_PUBLICAR = `
 /**
  * Renova o `stock_verificado_at` de um SKU. É o ajuste de stock do critério 5.
  *
- * **Não há coluna de quantidade em `offer_terms`, e isso não é omissão desta
- * revisão.** O §5.4 põe o stock no Registo (`commerce.stock_levels` na opção C,
- * o módulo de inventário do Medusa na B) e dá a esta tabela o **modo** e o
- * instante da última conferência, que é o que governa o que o agente pode dizer.
- * O número de unidades é do Registo, e o Registo da opção B não existe em
- * `infra/compose/` — o KAM-042 registou-o. Logo o que este `UPDATE` escreve é o
- * que esta tabela tem: o modo e o instante.
+ * **Não escreve a `stock_quantidade`, e a coluna existe desde a `0033`.** O
+ * `kamba_app` não tem `UPDATE (stock_quantidade)`: os escritores dela são a
+ * lista fechada do dicionário §3.46 (a loja de `staging` e a semente de dev,
+ * com o `kamba_batch`, e a função da `0094`, que só subtrai). A escrita pelo dono
+ * é a 5B do EPIC-05, com ticket próprio. Logo este `UPDATE` escreve o modo e o
+ * instante.
  *
  * A quantidade do ajuste atravessa o módulo e sai no payload do
  * `stock.adjusted`, que é quem a leva ao DAT, e é por isso que um ajuste é
- * auditável e emitido sem haver coluna para ele.
+ * auditável e emitido sem ser gravado.
  */
 export const SQL_AJUSTAR_STOCK = `
   UPDATE platform.offer_terms

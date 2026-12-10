@@ -33,9 +33,12 @@ sem nome e sem preco. A emenda 1.172 deu a vista o `nome`, o `precoMinor` (o
   `value` de um *fact* e em centimos de AOA (§3.30, emenda 1.39) e o *fact* nao
   leva moeda. Sem isso — um `sob_consulta`, ou um COM anterior a emenda — nao
   ha *fact*, e o renderizador nao diz numero nenhum, que e o lado seguro.
-* **`stock`**: **nao**. A `offer_terms` tem o modo e nao a quantidade (o §5.4
-  poe-na no Registo), e um *fact* `stock` levava um modo onde o KAM-032 espera
-  uma quantidade. O modo continua nos dados (`stock_modo`, `disponibilidade`).
+* **`stock`**: a quantidade livre, `stockQuantidade - stockReservada`, as duas
+  em digitos (KAM-334, emenda 1.175). O COM so as manda num `garantido` que
+  declarou a quantidade (a revisao `0033`); nos outros modos o numero esta por
+  confirmar (§7.3) e vem `null`, e entao nao ha *fact*. O renderizador diz
+  «N unidades» com ele (decisao A do fundador, 2026-12-10). O modo continua nos
+  dados (`stock_modo`, `disponibilidade`).
 * **`nome`**: nos dados, como no `search_catalog`, para o `tools_read` completar
   a oferta que chegou sem ele (a negociacao do KAM-220).
 
@@ -266,6 +269,19 @@ def _contador() -> Callable[[], str]:
     return proximo
 
 
+def _livre(quantidade: object, reservada: object) -> int | None:
+    """A quantidade livre, das duas cadeias de digitos da `OfferView`; `None` sem uma delas.
+
+    Um valor que nao seja so digitos ASCII nao vira numero: e o lado seguro, como
+    no `precoMinor`. A diferenca nunca e negativa porque o `CHECK` da `0033`
+    impede reservar acima da quantidade; se chegasse negativa, nao ha *fact*.
+    """
+    if not all(isinstance(v, str) and v.isascii() and v.isdigit() for v in (quantidade, reservada)):
+        return None
+    livre = int(quantidade) - int(reservada)  # type: ignore[arg-type]
+    return livre if livre >= 0 else None
+
+
 def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
     """As quatro tools do Vendedor que falam com o COM.
 
@@ -276,7 +292,7 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
     proximo_fact = _contador()
 
     def get_price_stock(pedido: Pedido) -> Resposta:
-        """Uma `OfferView` por `sku`, com *fact* `price` (ver a nota do módulo)."""
+        """Uma `OfferView` por `sku`, com *facts* `price` e `stock` (ver a nota do módulo)."""
         linhas = []
         facts = []
         for sku in pedido.args.skus:  # type: ignore[attr-defined]
@@ -310,6 +326,17 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                         fact_id=proximo_fact(),
                         kind="price",
                         value=int(minor),
+                        retrieved_at=_agora(),
+                        sku=sku_lido,
+                    )
+                )
+            livre = _livre(vista.get("stockQuantidade"), vista.get("stockReservada"))
+            if livre is not None and vista.get("stockModo") == "garantido":
+                facts.append(
+                    Fact(
+                        fact_id=proximo_fact(),
+                        kind="stock",
+                        value=livre,
                         retrieved_at=_agora(),
                         sku=sku_lido,
                     )

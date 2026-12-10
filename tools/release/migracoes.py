@@ -21,7 +21,7 @@ COM_DOWN = ("expand", "contract")
 
 # shortcut: as revisões até à 0101 (as que a main tinha a 2026-12-10; a 0101, do KAM-248, fundiu
 # antes desta regra e entrou na integração) ficam sem `fase`,
-# porque as revisões que já existem não se reescrevem; revê-se no KAM-335, que passa a regra
+# porque as revisões que já existem não se reescrevem; revê-se no KAM-336, que passa a regra
 # às revisões que o PR acrescenta e tira este número.
 DISPENSADAS_ATE = 101
 
