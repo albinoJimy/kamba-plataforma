@@ -1600,6 +1600,7 @@ class TestRecorteDaJanela(unittest.TestCase):
     def _conversa_longa(self, *, recortar: bool, turnos: int = 14) -> Any:
         """Uma conversa com a guarda do `aput` em todas as gravacoes (KAM-338)."""
         from kamba_agr.checkpointer import _exigir_janela
+        from kamba_agr.grafos import _GrafoDoTurno
         from kamba_agr.turno import recorte_da_entrada
 
         class SaverComGuarda(InMemorySaver):
@@ -1613,7 +1614,9 @@ class TestRecorteDaJanela(unittest.TestCase):
         async def turno(i: int) -> None:
             janela = [{"role": "user", "content": f"ola outra vez {i}"}]
             entrada: dict[str, Any] = {"turn_id": f"wamid.longa{i}", "input_kind": "text"}
-            remocao = await recorte_da_entrada(conversa.grafo, conversa.config, janela) if recortar else []
+            # Pelo embrulho de producao, que e o que o executor recebe (achado 1).
+            embrulho = _GrafoDoTurno(conversa.grafo, None)
+            remocao = await recorte_da_entrada(embrulho, conversa.config, janela) if recortar else []
             entrada["messages"] = [*remocao, *janela]
             await conversa.grafo.ainvoke(entrada, conversa.config)
 

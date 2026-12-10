@@ -220,7 +220,8 @@ async def recorte_da_entrada(grafo: Any, config: dict[str, Any], janela: list[An
     irem **na propria entrada**, a frente das novas. O recorte do `ingest`
     continua a ser o que deixa lugar para a resposta.
     """
-    # Um grafo de ensaio sem `aget_state` nao tem checkpointer: nada a recortar.
+    # Um duplo de ensaio sem `aget_state` nao tem checkpointer: nada a recortar.
+    # Em producao o grafo vem no `_GrafoDoTurno`, que o delega (KAM-338).
     ler = getattr(grafo, "aget_state", None)
     if ler is None or not janela:
         return []
@@ -230,6 +231,10 @@ async def recorte_da_entrada(grafo: Any, config: dict[str, Any], janela: list[An
 
     atual = await ler(config)
     guardadas = list((getattr(atual, "values", None) or {}).get("messages") or ())
+    # shortcut: um lote coalescido com `JANELA_MAXIMA` mensagens ou mais nao
+    # cabe nem com todas as guardadas removidas, e o `aput` levanta; com o ritmo
+    # de 20 por minuto e a coalescencia de 1,5 s nao se mediu, revê-se se o
+    # `agr_coalesced_total` mostrar lotes acima de 10.
     excesso = len(guardadas) + len(janela) - JANELA_MAXIMA
     if excesso <= 0:
         return []

@@ -7509,9 +7509,9 @@ Nenhuma gravação de um turno passa a janela: as mensagens mais antigas saem na
 
 ### Critérios de Aceitação
 
-- [x] **O `ExecutorDeTurnos` recorta na entrada.** Antes do `ainvoke`, o `recorte_da_entrada` lê o estado guardado e junta à entrada os `RemoveMessage` das mais antigas que excedem a janela. O recorte do `ingest` fica, e continua a deixar lugar para a resposta.
+- [x] **O `ExecutorDeTurnos` recorta na entrada.** Antes do `ainvoke`, o `recorte_da_entrada` lê o estado guardado e junta à entrada os `RemoveMessage` das mais antigas que excedem a janela. O `_GrafoDoTurno` (`grafos.py`), que embrulha o grafo em produção, delega o `aget_state`. O recorte do `ingest` fica, e continua a deixar lugar para a resposta.
 - [x] **Ensaios que mordem:**
-  - uma conversa de 15 turnos sobre o grafo do Vendedor, com a guarda do `aput` em todas as gravações, não levanta e acaba com `JANELA_MAXIMA` mensagens;
+  - uma conversa de 15 trocas sobre o grafo do Vendedor, lido pelo `_GrafoDoTurno` e com a guarda do `aput` em todas as gravações, não levanta e acaba com `JANELA_MAXIMA` mensagens;
   - o controlo sem o recorte na entrada levanta `JanelaExcedidaError`;
   - o `ExecutorDeTurnos` leva a remoção na entrada quando a janela guardada está cheia.
 
@@ -7539,8 +7539,8 @@ Medido na árvore do ramo `feature/KAM-338-janela-na-entrada`, sobre a `main` em
 
 | Critério | Estado | Evidência |
 |---|---|---|
-| 1 — o `ExecutorDeTurnos` recorta na entrada | **satisfeito** | `services/agr/src/kamba_agr/turno.py`: `recorte_da_entrada`, chamado antes do `ainvoke` |
-| 2 — ensaios que mordem | **satisfeito** | `test_vendedor`: `test_uma_conversa_longa_nao_passa_a_janela_em_gravacao_nenhuma` e `test_o_controlo_sem_o_recorte_na_entrada_a_gravacao_levanta`; `test_mensagens`: `test_a_entrada_leva_a_remocao_das_mais_antigas_quando_a_janela_esta_cheia`. Com o `turno.py` da `main`, o ensaio do executor falha (`FAILED (failures=1)`). Com o recorte mutado para tirar uma a menos, o da conversa longa falha (`JanelaExcedidaError`). Suite do AGR local, com o venv nativo: 2765 ensaios, `OK (skipped=1)` |
+| 1 — o `ExecutorDeTurnos` recorta na entrada | **satisfeito** | `services/agr/src/kamba_agr/turno.py`: `recorte_da_entrada`, chamado antes do `ainvoke`; `services/agr/src/kamba_agr/grafos.py`: `_GrafoDoTurno.aget_state`. Achado 1 da revisão adversarial: a primeira versão não o tinha, e o recorte não via nada atrás do embrulho de produção |
+| 2 — ensaios que mordem | **satisfeito** | `test_vendedor`: `test_uma_conversa_longa_nao_passa_a_janela_em_gravacao_nenhuma` e `test_o_controlo_sem_o_recorte_na_entrada_a_gravacao_levanta`; `test_mensagens`: `test_a_entrada_leva_a_remocao_das_mais_antigas_quando_a_janela_esta_cheia`. Com o `turno.py` da `main`, o ensaio do executor falha (`FAILED (failures=1)`). Com o recorte mutado para tirar uma a menos, ou sem o `aget_state` do `_GrafoDoTurno`, o da conversa longa falha (`JanelaExcedidaError`). Suite do AGR local, com o venv nativo: 2765 ensaios, `OK (skipped=1)` |
 | 3 — em *staging*, a conversa volta a guardar estado | **por medir** | Mede-se depois da aplicação em *staging*, com o teste do carrinho pelo WhatsApp |
 
 | DoD | Estado | Evidência |
