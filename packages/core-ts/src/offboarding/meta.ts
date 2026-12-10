@@ -29,7 +29,7 @@
  * O **404** continua tratado como sucesso — o recurso não está lá —, para um WABA
  * que deixou de existir (não medido); qualquer outro erro sobe e a fase fica por
  * concluir. O risco que fica é um 404 de outro sítio (um *proxy* mal
- * encaminhado), e decidir se o ramo fica é do KAM-329. Refazer a subscrição é
+ * encaminhado), e decidir se o ramo fica é do KAM-332. Refazer a subscrição é
  * idempotente pela própria Graph (o simulador do KAM-024 modela-o assim).
  *
  * ## O *token* de cada WABA vem do cofre (KAM-218)

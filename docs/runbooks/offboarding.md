@@ -63,11 +63,11 @@ anterior concluiu; correr a mais não duplica nada (KAM-098, critério 9).
 ## 4. O simulacro em *staging* (KAM-248, critério 7)
 
 **Guião, por correr.** Pela decisão do fundador de 2026-12-09 (P3 = A), o guião fica escrito aqui e a execução
-é do **KAM-329**. Antes de correr, quatro condições, cada uma com o seu dono:
+é do **KAM-332**. Antes de correr, quatro condições, cada uma com o seu dono:
 
 - a **D3** ratificada, com o adaptador da Medusa (o canal arquivado e o catálogo no pacote) — o fundador;
 - o **projecto Doppler dos *tokens* de cada WABA**, com o *token* só de leitura no `onboarding-lote` (P1 = A) — o
-  projecto e o *token* são do fundador, fora do repositório; o leitor é do KAM-329;
+  projecto e o *token* são do fundador, fora do repositório; o leitor é do KAM-332;
 - a `main` com este guião reaplicada em *staging* — **cada reaplicação pede a autorização do fundador**;
 - um tenant **sintético**, só com números da série 999, ligado ao WABA de ensaio de *staging*: a fase `canal`
   cancela-lhe a subscrição, e o fim do simulacro repõe-a (`POST /subscribed_apps`), numa janela combinada com o
@@ -94,7 +94,7 @@ SELECT format('SELECT %L AS tabela, count(*) AS linhas FROM %I.%I WHERE tenant_i
 \gexec
 ```
 
-**A evidência** vai para o anexo do KAM-329: o comando de cada passo, a saída redigida (sem ids da Meta, sem
+**A evidência** vai para o anexo do KAM-332: o comando de cada passo, a saída redigida (sem ids da Meta, sem
 telefones fora da série 999, sem nomes de nó) e o resultado do varrimento.
 
 ## Controlo de versões
@@ -104,4 +104,4 @@ telefones fora da série 999, sem nomes de nó) e o resultado do varrimento.
 | 0.1 | Novembro 2026 | Esboço, com a regra do KAM-210 | Equipa KAMBÁ |
 | 0.2 | Novembro 2026 | KAM-218: a fase `canal` com a Meta ligada e os motivos do *token*; as fases de dados no `offboarding-dados`; a purga dos contactos pelo cofre; a entrega manual do certificado aponta para o §7 do `../offboarding.md` | Equipa KAMBÁ |
 | 0.3 | Novembro 2026 | KAM-247: a linha da `revogacao` deixa de dar o LiteLLM sem base como o estado de `prod`; o proxy tem a `kamba_litellm`, e o 500 passa a ser o sintoma de um arranque sem ela. | Equipa KAMBÁ |
-| 0.4 | Dezembro 2026 | KAM-248: o §4, o guião do simulacro em *staging* (critério 7 do KAM-210), pela decisão do fundador de 2026-12-09 (P3 = A); a execução é do KAM-329. | Equipa KAMBÁ |
+| 0.4 | Dezembro 2026 | KAM-248: o §4, o guião do simulacro em *staging* (critério 7 do KAM-210), pela decisão do fundador de 2026-12-09 (P3 = A); a execução é do KAM-332. | Equipa KAMBÁ |
