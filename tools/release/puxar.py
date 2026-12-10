@@ -14,24 +14,37 @@ mais: o registo de contentores é de terceiros, e uma etiqueta muda de dono a qu
    imagem do *runner*, com a identidade do *workflow* de `main`. Do envelope DSSE tiram-se
    só o `subject[0].digest.sha256` (o `D`) e o `predicate` (o `release.json`): a etiqueta
    só serve para encontrar a atestação, e daqui para a frente tudo vai por `D`.
-2. **O `release.json`**: `formato`, `commit` de 40, cada imagem por *digest*, e o lock
-   pelo `lock.ler` (o mesmo validador do gate 14), com o `commit` igual ao da release.
+2. **O `release.json`**: `formato`, `commit` de 40, `corrida` (o `github.run_number` do
+   *workflow*, inteiro e >= 1), cada imagem por *digest*, e o lock pelo `lock.ler` (o
+   mesmo validador do gate 14), com o `commit` igual ao da release.
 3. **O último.** Se `D` é o que o ConfigMap `kamba-release` diz, sai 0 sem escrever
    nada. Compara-se com a última **tentativa**, e não com o último `implantado`: uma
    release `revertida` não se volta a tentar sozinha (runbook §4.1), e um `reversao_falhou`
    não se corre outra vez por cima (§4.2). Repetir a mesma é apagar a chave `digest`.
+   **A frescura:** um `D` diferente com `corrida` menor ou igual à gravada recusa sem
+   escrever. Sem isto, quem tem escrita nos pacotes movia a etiqueta `staging` para um
+   *runner* antigo, que está assinado, e o *job* implantava-o (achado da revisão).
+   **A interrupção:** se o ConfigMap diz `em_curso`, a corrida anterior morreu a meio
+   (o `activeDeadlineSeconds` do Job, um nó que caiu) e não gravou o desfecho. Não se
+   repete: emite-se o alerta `reversao_falhou`, grava-se `interrompida`, e sai 1.
+   O alerta é o `reversao_falhou`, e não um novo, porque o que se sabe é o mesmo: o
+   estado do espaço é misto e ninguém o repôs, e o que fazer é o runbook §4.2 (não
+   correr outra vez, repor à mão). Um nome novo pedia uma linha no runbook e uma rota no
+   Alertmanager que ninguém decidiu; a causa vai na anotação `causa`.
 4. **As assinaturas, antes de qualquer escrita.** O `cosign verify` de cada imagem do
    `imagens` e de cada `construidos()` do lock. Uma que falhe recusa, e nada se escreveu
    nem no cluster nem no disco que importe.
 5. **A árvore de `D`**, pelo `crane export` por *digest*, só a pasta `kamba/`. Corre-se
    o código **da release**, e não o deste *job*: o deste é o da instalação, e fica velho.
+   Depois, e antes da primeira escrita do `release staging`, grava-se `em_curso` com o
+   `D` e a `corrida`: é o que o passo 3 lê se este Pod morrer a meio.
 6. **O `release staging --sem-objectos-do-cluster`**, com um kubeconfig que aponta à API
    de dentro do cluster e lê o *token* da conta do ficheiro dela (`tokenFile`): o
    *token* não se copia para lado nenhum. As travas e a reversão são as do KAM-078.
 7. **A guarda do *smoke***, se o staging ficou `implantado`. Sem as listas de produção
    **aborta**, e o desfecho é `abortado`, nunca `verde`. **O *pipeline* pára aqui:** o
    gate 16 é do *workflow* de `prod`, que não existe (decisão do fundador de 2026-12-09).
-8. **O desfecho** (digest, commit, estado do staging, estado do *smoke*, hora UTC) no
+8. **O desfecho** (digest, corrida, commit, estado do staging, estado do *smoke*, hora UTC) no
    ConfigMap `kamba-release` de `kamba-staging`. É por aí que se vê o que o *job* fez,
    porque no modelo de puxar o resultado não volta ao CI.
 9. **O alerta `reversao_falhou`** (runbook §4.2 e §7), se a reversão automática não ficou
@@ -95,6 +108,10 @@ RUNBOOK = "https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbook
 DURACAO_DO_ALERTA = _dt.timedelta(hours=24)
 #: Os estados que o `release staging` imprime no `Desfecho`.
 ESTADOS_DO_STAGING = ("implantado", "revertido", "reversao_falhou", "falhou_antes_dos_servicos")
+#: O que se grava antes da primeira escrita do `release staging`, e o que fica se o Pod morrer.
+EM_CURSO = "em_curso"
+#: Uma `em_curso` que a corrida seguinte encontrou: alertada, e não repetida.
+INTERROMPIDA = "interrompida"
 
 Correr = Callable[..., subprocess.CompletedProcess]
 
@@ -161,6 +178,8 @@ class Release:
     #: `sha256:<64>` da imagem do *runner*, tirado do `subject` da atestação.
     digest: str
     commit: str
+    #: O `github.run_number` do *workflow* que a fez: só cresce, e é o que prova a frescura.
+    corrida: int
     lock: lock.Lock
     #: {Dockerfile: referência por *digest*}, a forma do `infra/k3s/imagens.local.json`.
     imagens: dict[str, str]
@@ -207,6 +226,9 @@ def ler_release(digest: str, predicado: object, pasta: Path) -> Release:
     commit = predicado.get("commit")
     if not isinstance(commit, str) or not lock.COMMIT.match(commit):
         raise Recusado("o release.json não tem um commit de 40 hexadecimais")
+    corrida = predicado.get("corrida")
+    if not isinstance(corrida, int) or isinstance(corrida, bool) or corrida < 1:
+        raise Recusado("o release.json não tem uma `corrida` inteira e >= 1")
     imagens = predicado.get("imagens")
     if not isinstance(imagens, dict) or not imagens:
         raise Recusado("o release.json não tem `imagens`")
@@ -222,7 +244,7 @@ def ler_release(digest: str, predicado: object, pasta: Path) -> Release:
         raise Recusado(f"o lock: {erro}") from None
     if lido.commit != commit:
         raise Recusado(f"o lock é do commit {lido.commit[:12]}, e a release do {commit[:12]}")
-    return Release(digest, commit, lido, dict(imagens))
+    return Release(digest, commit, corrida, lido, dict(imagens))
 
 
 def kubeconfig(pasta: Path, conta: Path = CONTA) -> Path:
@@ -259,7 +281,7 @@ def estado_do_staging(resultado: subprocess.CompletedProcess) -> str:
     return "recusado" if resultado.returncode == 2 and estado is None else "erro"
 
 
-def alerta(release: Release, momento: _dt.datetime) -> bytes:
+def alerta(digest: str, commit: str, momento: _dt.datetime, causa: str) -> bytes:
     """O corpo do POST: o alerta `reversao_falhou`, P1 como o runbook §4.2 o diz."""
     return json.dumps([{
         "labels": {
@@ -267,7 +289,7 @@ def alerta(release: Release, momento: _dt.datetime) -> bytes:
         },
         "annotations": {
             "resumo": "A reversão automática do deploy em staging não ficou pronta: runbook §4.2, agora.",
-            "digest": release.digest, "commit": release.commit, "runbook_url": RUNBOOK,
+            "digest": digest, "commit": commit, "causa": causa, "runbook_url": RUNBOOK,
         },
         "startsAt": _hora(momento),
         "endsAt": _hora(momento + DURACAO_DO_ALERTA),
@@ -320,12 +342,41 @@ def _puxar(opcoes, pasta: Path, correr: Correr, extrair, alertar, agora, conta: 
             ["kubectl", "--kubeconfig", str(configuracao), "--context", CONTEXTO, "-n", ESPACO, *args], entrada=entrada,
         )
 
-    ultimo = kubectl("get", "configmap", REGISTO, "--ignore-not-found", "-o", "jsonpath={.data.digest}")
-    if ultimo.returncode != 0:
-        raise OSError(f"kubectl get configmap/{REGISTO} saiu com {ultimo.returncode}")
-    if ultimo.stdout.strip() == digest:
+    def gravar(dados: dict[str, str]) -> bool:
+        feito = kubectl("apply", "--server-side", "--field-manager", REGISTO, "-f", "-", entrada=json.dumps({
+            "apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": REGISTO, "namespace": ESPACO},
+            "data": {**dados, "hora": _hora(agora())},
+        }))
+        if feito.returncode != 0:
+            print(f"erro: o desfecho não se gravou em {ESPACO}/{REGISTO} ({feito.returncode})", file=sys.stderr)
+        return feito.returncode == 0
+
+    lido = kubectl("get", "configmap", REGISTO, "--ignore-not-found", "-o", "json")
+    if lido.returncode != 0:
+        raise OSError(f"kubectl get configmap/{REGISTO} saiu com {lido.returncode}")
+    ultimo = (json.loads(lido.stdout).get("data") or {}) if lido.stdout.strip() else {}
+    if ultimo.get("staging") == EM_CURSO:
+        # A corrida anterior morreu a meio: não se repete, e alguém tem de olhar (runbook §4.2).
+        try:
+            alertar(ALERTMANAGER, alerta(
+                ultimo.get("digest", ""), ultimo.get("commit", ""), agora(), "o job morreu a meio (em_curso)",
+            ))
+        except OSError as erro:
+            print(f"erro: o alerta reversao_falhou não chegou ao Alertmanager: {erro}", file=sys.stderr)
+            return 2
+        print(f"{ultimo.get('digest')} ficou em_curso: interrompida, alerta reversao_falhou emitido")
+        return 1 if gravar({**ultimo, "staging": INTERROMPIDA}) else 2
+    if ultimo.get("digest") == digest:
         print(f"{digest} já foi tentado ({ESPACO}/{REGISTO}): nada a fazer")
         return 0
+    if "corrida" in ultimo:
+        if not ultimo["corrida"].isdigit():
+            raise OSError(f"{ESPACO}/{REGISTO}: a `corrida` gravada não é um inteiro")
+        if release.corrida <= int(ultimo["corrida"]):
+            raise Recusado(
+                f"a corrida {release.corrida} não é mais nova do que a {ultimo['corrida']} já tentada: "
+                "a etiqueta aponta para um runner antigo"
+            )
 
     # Antes de qualquer escrita: uma imagem que não se verifica e nada se escreve.
     recusadas = [r for r in release.a_verificar() if correr(assinatura.comando(r)).returncode != 0]
@@ -336,6 +387,10 @@ def _puxar(opcoes, pasta: Path, correr: Correr, extrair, alertar, agora, conta: 
     arvore = extrair(f"{referencia}@{digest}", pasta / "arvore")
     ficheiro_de_imagens = pasta / "imagens.json"
     ficheiro_de_imagens.write_text(json.dumps(release.imagens), encoding="utf-8")
+    # O que o passo 3 lê se este Pod morrer a meio: a primeira escrita do `release staging` vem a seguir.
+    if not gravar({"digest": digest, "corrida": str(release.corrida), "commit": release.commit,
+                   "staging": EM_CURSO, "smoke": "nao_correu"}):
+        return 2
     # O código que corre é o da release, e não o deste *job*.
     ambiente = {**os.environ, "PYTHONPATH": str(arvore / "tools")}
 
@@ -362,21 +417,13 @@ def _puxar(opcoes, pasta: Path, correr: Correr, extrair, alertar, agora, conta: 
     # O *pipeline* pára aqui: o gate 16 é do *workflow* de `prod`, que não existe.
     print(f"desfecho: staging {estado}, smoke {estado_do_smoke}; o gate 16 não corre (prod não existe)")
 
-    momento = agora()
-    gravado = kubectl("apply", "--server-side", "--field-manager", REGISTO, "-f", "-", entrada=json.dumps({
-        "apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": REGISTO, "namespace": ESPACO},
-        "data": {
-            "digest": digest, "commit": release.commit, "staging": estado, "smoke": estado_do_smoke,
-            "hora": _hora(momento),
-        },
-    }))
-    falhou = False
-    if gravado.returncode != 0:
-        print(f"erro: o desfecho não se gravou em {ESPACO}/{REGISTO} ({gravado.returncode})", file=sys.stderr)
-        falhou = True
+    falhou = not gravar({
+        "digest": digest, "corrida": str(release.corrida), "commit": release.commit,
+        "staging": estado, "smoke": estado_do_smoke,
+    })
     if estado == "reversao_falhou":
         try:
-            alertar(ALERTMANAGER, alerta(release, momento))
+            alertar(ALERTMANAGER, alerta(release.digest, release.commit, agora(), "a reversão automática falhou"))
             print("alerta reversao_falhou emitido")
         except OSError as erro:
             print(f"erro: o alerta reversao_falhou não chegou ao Alertmanager: {erro}", file=sys.stderr)

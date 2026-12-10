@@ -21,8 +21,10 @@
 #
 # ## O espaco `kamba-release`
 #
-# Sem NetworkPolicy: o *job* sai ao registo de contentores e ao sigstore, e o
-# `kamba-staging` nega tudo. A conta `puxador` **nao tem permissao nenhuma** aqui:
+# Com a sua NetworkPolicy (`puxar-saidas`, abaixo): nao entra nada, e so sai o DNS, a
+# 443 e a 6443 (o registo, o sigstore e a API) e a 9093 do Alertmanager de `staging`.
+# Nao e a do `kamba-staging`, que nega tudo e tirava ao *job* o registo e o sigstore.
+# A conta `puxador` **nao tem permissao nenhuma** aqui:
 # so `Role` noutros espacos, nunca `ClusterRole` (criterio 5, emendado a 2026-12-10).
 apiVersion: "v1"
 kind: "List"
@@ -238,6 +240,49 @@ items:
             - namespaceSelector:
                 matchLabels:
                   kubernetes.io/metadata.name: "kamba-release"
+          ports:
+            - port: 9093
+              protocol: "TCP"
+  # Nega por omissao, nos dois sentidos, e so deixa sair o que o *job* usa (achado 5 da
+  # revisao). A 443 e a 6443 vao para `0.0.0.0/0`: o registo de contentores e o sigstore
+  # (Fulcio, Rekor, TUF) estao fora e mudam de endereco, e a API do cluster e o
+  # `kubernetes.default.svc:443`, que a traducao de endereco do servico entrega na 6443 do
+  # no; a politica avalia-se depois dessa traducao (INDICIO, pela forma do k3s, nao medido).
+  - apiVersion: "networking.k8s.io/v1"
+    kind: "NetworkPolicy"
+    metadata:
+      name: "puxar-saidas"
+      namespace: "kamba-release"
+    spec:
+      podSelector: {}
+      policyTypes:
+        - "Ingress"
+        - "Egress"
+      egress:
+        - to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: "kube-system"
+          ports:
+            - port: 53
+              protocol: "UDP"
+            - port: 53
+              protocol: "TCP"
+        - to:
+            - ipBlock:
+                cidr: "0.0.0.0/0"
+          ports:
+            - port: 443
+              protocol: "TCP"
+            - port: 6443
+              protocol: "TCP"
+        - to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: "kamba-staging"
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: "alertmanager"
           ports:
             - port: 9093
               protocol: "TCP"

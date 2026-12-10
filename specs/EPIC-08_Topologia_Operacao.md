@@ -6307,11 +6307,11 @@ cada reaplicação diz-se antes à coordenação.
 | Inventário do gate 11 | `../ci/supply-chain/imagens.yaml`, `../ci/supply-chain/licencas.yaml` | As cinco imagens novas, com `cosign: por_apurar`, e as licenças: Apache-2.0 nas cinco. CONFIRMADO para o crane, o kubectl e o Trivy; INDÍCIO para o cosign e o Grype, que a detecção do GitHub dá como NOASSERTION |
 
 **Medido nesta árvore:**
-- 226 testes do `release` (33 do `puxar`) e 125 do `k3s_staging`, verdes;
+- 235 testes do `release` (42 do `puxar`) e 125 do `k3s_staging`, verdes;
 - `k3s_staging check` conforme; `release pipeline`: «0 gates saltados sem registo»; `release migracoes`: 0 achados;
 - o gate 11 (`supply_chain check`), corrido no contentor do *runner*, que tem `cosign`, com 0 achados. O ensaio negativo, uma cópia do *workflow* com `secrets.X`, dá o achado `chave-estatica-no-ci`;
 - a imagem do *runner* constrói, e dentro dela o `kubectl`, o `cosign`, o `crane` e o `import release, k3s_staging` correm;
-- duas mutações à mão no `puxar` (tirar a recusa das assinaturas; correr a guarda sem deploy) avermelham os testes.
+- sete mutações à mão no `puxar` avermelham os testes: tirar a recusa das assinaturas, correr a guarda sem deploy, ignorar o código de saída do `verify-attestation`, a recusa da `corrida` antiga, a validação da `corrida`, a detecção de `em_curso` e a gravação dele. A revisão adversarial correu mais 18, e 17 morreram: a que sobreviveu era o código de saída, que agora tem teste.
 
 **Por medir, só a primeira corrida o mede:**
 - o *digest* do `--metadata-file` com o *driver* do *runner* (se divergir do registo, o *job* falha de propósito);
@@ -6331,6 +6331,33 @@ cada reaplicação diz-se antes à coordenação.
 **Uma inferência a levar ao fundador:** uma revisão `expand-only` sem `downgrade()`
 provavelmente parte o gate 8, que desce até `base` (NÃO VERIFICADO). Mudar isso é mudar o
 critério de um gate.
+
+**A revisão adversarial da segunda volta** (uma, sobre `42c06d16..915b638e`) deu dez achados.
+Nenhum limite foi violado, e nenhum caminho implanta uma imagem que o *workflow* de `main` não
+tenha assinado. Corrigidos no código: a frescura da atestação (a `corrida` do *workflow*,
+monotónica), o estado `em_curso` antes da primeira escrita, a `NetworkPolicy` do espaço
+`kamba-release`, a concorrência entre `push` e `workflow_dispatch` e o teste do código de saída
+do `verify-attestation`. Ficam como consequências do desenho, e ditas aqui:
+
+- **A regra da `fase` e o *build* só se medem depois da fusão.** Em PR, o *workflow* só corre
+  quando muda ele próprio ou `infra/release/`. Um PR com uma migração sem `fase`, ou com um
+  `Dockerfile` que não constrói, funde verde e deixa o `release` vermelho em `main`: a etiqueta
+  `staging` não se move e nada avisa. Já aconteceu na integração deste PR: a `0101` do KAM-248
+  fundiu antes da regra, e a dispensa subiu para 0101. Passar a verificação para o CI de PR é
+  mudar um gate: **vai ao fundador como proposta**.
+- **Quem pode criar *deployments* em `kamba-staging` pode usar a conta do resolvedor**, que tem
+  uma `ClusterRole` de `list`/`watch` em `namespaces`, `services` e `endpointslices` (`gerar.py`).
+  O Kubernetes não confere o uso de uma `ServiceAccount`, pelo que o `puxador` lê esses três
+  recursos do cluster inteiro, por interposto *pod* (CONFIRMADO pela leitura do RBAC; não medido
+  no cluster). Junta-se ao `pods/exec`, que já equivale a ler os Secrets do espaço.
+- **Uma falha de um *digest* não se repete sozinha**, mesmo transitória (um `kubectl` que falha
+  uma vez, um `RoleBinding` por aplicar no primeiro arranque). Repete-se com um *push* novo, ou
+  apagando a chave `digest` do `ConfigMap` `kamba-release`.
+- **Um objecto do cluster que o `gerar` mude não se detecta**: o *job* diz «saltado» e implanta
+  com o anterior. Reaplica-o o operador, pelo §3.1 do runbook.
+- Em `pull_request`, os *jobs* `imagens` e `lock-e-runner` pedem `packages: write` e
+  `id-token: write`. Os passos que os usam estão guardados por `if`, e quem abre o PR controla o
+  *workflow* de qualquer forma. Separá-los em *jobs* próprios fecha o resto.
 
 ### Verificação dos Critérios de Aceitação
 

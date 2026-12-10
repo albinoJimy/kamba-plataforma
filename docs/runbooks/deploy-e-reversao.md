@@ -331,8 +331,18 @@ No cluster, um `CronJob` no espaço `kamba-release` corre o `python -m release p
 6. se o desfecho é `reversao_falhou`, emite o alerta `reversao_falhou` (P1, §4.2) ao
    Alertmanager de `staging`.
 
-Um *digest* já tentado não se repete: para repetir, apaga-se a chave `digest` desse
-`ConfigMap`.
+Um *digest* já tentado não se repete, nem depois de uma falha transitória: para repetir,
+apaga-se a chave `digest` desse `ConfigMap`, ou faz-se um *push* novo. Uma atestação com a
+`corrida` do *workflow* abaixo da última gravada recusa-se: mover a etiqueta `staging` para uma
+release antiga não a reimplanta. Antes da primeira escrita, o *job* grava `staging: em_curso`.
+Se o Pod morrer a meio (o `activeDeadlineSeconds`, um nó que cai), o *job* seguinte encontra-o,
+não repete nada, grava `interrompida` e emite o `reversao_falhou` com a anotação `causa`: o
+espaço pode estar misto, e o procedimento é o do §4.2.
+
+**O que só a `main` mede.** Em PR, o *workflow* só corre quando muda ele próprio ou
+`infra/release/`. Uma migração sem `fase`, ou um `Dockerfile` que não constrói, funde verde e
+deixa o `release` vermelho em `main`, sem mover a etiqueta. Quem funde vê-o no separador
+*Actions*.
 
 **Passos do operador, uma vez por instalação** (o *job* não se actualiza a si próprio):
 

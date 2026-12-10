@@ -38,11 +38,15 @@ permissions:
   contents: read
 
 concurrency:
-  # Em `main` as corridas ficam em serie e nenhuma se cancela a meio: duas a
-  # mover a etiqueta `staging` ao mesmo tempo deixavam-na no commit mais lento.
-  # O GitHub guarda uma so corrida pendente por grupo, e a mais nova substitui a
-  # pendente mais velha: o que chega a staging e sempre o commit mais recente.
-  group: release-${{ github.ref }}
+  # Em `main` as corridas do mesmo evento ficam em serie e nenhuma se cancela a
+  # meio. O GitHub guarda uma so corrida pendente por grupo, e a mais nova
+  # substitui a pendente mais velha: o que chega a staging e o commit mais recente.
+  # O evento entra no grupo para que um `workflow_dispatch` nao substitua um
+  # `push` pendente (achado 6 da revisao). Um `push` e um `workflow_dispatch`
+  # podem por isso correr ao mesmo tempo, e a etiqueta `staging` ficar na mais
+  # lenta; o job do cluster recusa uma `corrida` que nao seja mais nova do que a
+  # ultima tentada, pelo que nunca volta para tras.
+  group: release-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -301,6 +305,9 @@ jobs:
           release = {
               "formato": 1,
               "commit": os.environ["GITHUB_SHA"],
+              # A frescura: o job do cluster recusa uma corrida que nao seja mais nova do
+              # que a ultima tentada, e uma etiqueta movida para um runner antigo nao passa.
+              "corrida": ${{ github.run_number }},
               "lock": json.loads((pasta / "release.lock").read_text(encoding="utf-8")),
               "imagens": imagens,
           }

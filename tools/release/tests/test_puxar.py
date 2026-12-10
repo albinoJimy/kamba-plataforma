@@ -37,7 +37,8 @@ AGORA = dt.datetime(2026, 12, 10, 12, 0, tzinfo=dt.timezone.utc)
 
 
 def predicado(**mudancas) -> dict:
-    return {"formato": 1, "commit": COMMIT, "lock": json.loads(LOCK.como_json()), "imagens": dict(IMAGENS)} | mudancas
+    return {"formato": 1, "commit": COMMIT, "corrida": 7, "lock": json.loads(LOCK.como_json()),
+            "imagens": dict(IMAGENS)} | mudancas
 
 
 def envelope(predicado_: object, sha: str = D.removeprefix("sha256:"), tipo: str = puxar.TIPO) -> str:
@@ -55,7 +56,12 @@ class Mundo:
         self.atestacoes = [envelope(predicado())]
         #: Quem assinou o quê: tudo a identidade do *workflow*, salvo o que o ensaio mudar.
         self.assinou: dict[str, str] = {}
-        self.ultimo = ""
+        #: O `data` do ConfigMap `kamba-release`; `None` = ainda nao existe.
+        self.registo: dict | None = None
+        #: O `data` que o *job* tinha gravado quando o `release staging` arrancou.
+        self.no_staging: dict | None = None
+        self.gravados: list[dict] = []
+        self.atestacao_rc = 0
         self.staging = ("implantado", 0)
         self.pedidos: list[list[str]] = []
         self.ambientes: list[dict | None] = []
@@ -74,7 +80,9 @@ class Mundo:
             # Atestado pela identidade do *workflow*, sobre a etiqueta, com o emissor das Actions.
             certo = (self.identidade(comando) == self.assinou.get("atestacao", IDENTIDADE)
                      and comando[-1] == f"{REFERENCIA}:staging" and EMISSOR in comando)
-            return self._r(0, "\n".join(self.atestacoes)) if certo else self._r(1, "", "no matching attestations")
+            if not certo:
+                return self._r(1, "", "no matching attestations")
+            return self._r(self.atestacao_rc, "\n".join(self.atestacoes), "erro" if self.atestacao_rc else "")
         if comando[:2] == ["cosign", "verify"]:
             ref = comando[-1]
             certo = self.identidade(comando) == self.assinou.get(ref, IDENTIDADE) and EMISSOR in comando
@@ -82,14 +90,18 @@ class Mundo:
         if comando[0] == "kubectl":
             args = comando[comando.index("-n") + 2:]
             if args[:3] == ["get", "configmap", puxar.REGISTO]:
-                return self._r(0, self.ultimo)
+                return self._r(0, json.dumps({"data": self.registo}) if self.registo is not None else "")
             if args[0] == "apply":
                 self.gravado = json.loads(entrada)
+                self.gravados.append(self.gravado)
+                if not self.grava:
+                    self.registo = dict(self.gravado["data"])
                 return self._r(self.grava)
         if comando[1:4] == ["-m", "release", "--root"]:
             arvore, resto = comando[4], comando[5:]
             assert ambiente["PYTHONPATH"] == str(Path(arvore) / "tools")
             if resto[0] == "staging":
+                self.no_staging = dict(self.registo or {})
                 estado, codigo = self.staging
                 return self._r(codigo, "  - registo\n" + json.dumps({"estado": estado, "registo": []}))
             if resto[0] == "smoke-guarda":
@@ -145,7 +157,7 @@ class TestCaminho(Ensaio):
         self.assertEqual(codigo, 1, saida)
         self.assertEqual(self.mundo.extraidas, [f"{REFERENCIA}@{D}"])
         self.assertEqual(self.mundo.gravado["data"], {
-            "digest": D, "commit": COMMIT, "staging": "implantado", "smoke": "abortado",
+            "digest": D, "corrida": "7", "commit": COMMIT, "staging": "implantado", "smoke": "abortado",
             "hora": "2026-12-10T12:00:00Z",
         })
         self.assertEqual(self.mundo.gravado["metadata"], {"name": "kamba-release", "namespace": "kamba-staging"})
@@ -186,16 +198,97 @@ class TestCaminho(Ensaio):
         self.assertEqual(staging[staging.index("--ambiente") + 1], "staging")
 
     def test_o_mesmo_digest_sai_0_sem_escrever_nada(self):
-        self.mundo.ultimo = D
+        self.mundo.registo = {"digest": D, "corrida": "7", "staging": "implantado"}
         codigo, saida = self.puxar()
         self.assertEqual(codigo, 0, saida)
         self.assertEqual((self.mundo.escritas(), self.mundo.extraidas), ([], []))
         self.assertFalse([p for p in self.mundo.pedidos if p[:2] == ["cosign", "verify"]])
 
     def test_outro_digest_no_registo_implanta(self):
-        self.mundo.ultimo = digest("e")
+        self.mundo.registo = {"digest": digest("e"), "corrida": "6", "staging": "revertido"}
         self.puxar()
         self.assertEqual(self.mundo.extraidas, [f"{REFERENCIA}@{D}"])
+
+
+class TestFrescura(Ensaio):
+    """Achado 2 da revisao: a etiqueta movida para um *runner* antigo, assinado, nao se implanta."""
+
+    def test_uma_corrida_mais_nova_implanta(self):
+        self.mundo.registo = {"digest": digest("e"), "corrida": "6", "staging": "implantado"}
+        self.puxar()
+        self.assertEqual(self.mundo.extraidas, [f"{REFERENCIA}@{D}"])
+        self.assertEqual(self.mundo.gravado["data"]["corrida"], "7")
+
+    def test_negativo_uma_corrida_antiga_ou_igual_recusa_sem_escrever(self):
+        for gravada in ("7", "9"):
+            with self.subTest(gravada):
+                self.setUp()
+                self.mundo.registo = {"digest": digest("e"), "corrida": gravada, "staging": "implantado"}
+                codigo, saida = self.puxar()
+                self.nada_escrito(codigo, saida)
+                self.assertIn("runner antigo", saida)
+                self.assertFalse([p for p in self.mundo.pedidos if p[:2] == ["cosign", "verify"]])
+
+    def test_uma_corrida_gravada_ilegivel_e_erro(self):
+        self.mundo.registo = {"digest": digest("e"), "corrida": "sete", "staging": "implantado"}
+        codigo, _ = self.puxar()
+        self.assertEqual((codigo, self.mundo.escritas()), (2, []))
+
+
+class TestInterrupcao(Ensaio):
+    """Achado 3 da revisao: o Pod que morre a meio deixa `em_curso`, e a corrida seguinte alerta."""
+
+    def test_em_curso_grava_se_antes_da_primeira_escrita_do_staging(self):
+        self.puxar()
+        self.assertEqual(self.mundo.no_staging, {
+            "digest": D, "corrida": "7", "commit": COMMIT, "staging": "em_curso", "smoke": "nao_correu",
+            "hora": "2026-12-10T12:00:00Z",
+        })
+        pedidos = self.mundo.pedidos
+        em_curso = next(i for i, p in enumerate(pedidos) if p[0] == "kubectl" and "apply" in p)
+        verificacoes = [i for i, p in enumerate(pedidos) if p[:2] == ["cosign", "verify"]]
+        staging = next(i for i, p in enumerate(pedidos) if p[1:3] == ["-m", "release"])
+        self.assertLess(max(verificacoes), em_curso)
+        self.assertLess(em_curso, staging)
+        self.assertEqual(self.mundo.gravado["data"]["staging"], "implantado")
+
+    def test_em_curso_que_nao_se_grava_nao_implanta(self):
+        self.mundo.grava = 1
+        codigo, _ = self.puxar()
+        self.assertEqual(codigo, 2)
+        self.assertFalse([p for p in self.mundo.pedidos if p[1:3] == ["-m", "release"]])
+
+    def test_a_corrida_seguinte_que_encontra_em_curso_alerta_e_nao_repete(self):
+        # A primeira morreu no `release staging`: fica o que ela gravou antes.
+        self.puxar()
+        deixado = self.mundo.no_staging
+        for atestada in (D, digest("f")):
+            with self.subTest(atestada):
+                self.setUp()
+                self.mundo.registo = dict(deixado)
+                self.mundo.atestacoes = [envelope(predicado(corrida=8), sha=atestada.removeprefix("sha256:"))]
+                codigo, saida = self.puxar()
+                self.assertEqual(codigo, 1, saida)
+                self.assertEqual((self.mundo.extraidas, [p for p in self.mundo.pedidos if p[1:3] == ["-m", "release"]]),
+                                 ([], []))
+                self.assertFalse([p for p in self.mundo.pedidos if p[:2] == ["cosign", "verify"]])
+                ((_, corpo),) = self.mundo.alertas
+                (alerta,) = json.loads(corpo)
+                self.assertEqual(alerta["labels"]["alertname"], "reversao_falhou")
+                self.assertEqual(alerta["annotations"]["digest"], D)
+                self.assertIn("em_curso", alerta["annotations"]["causa"])
+                self.assertEqual(self.mundo.gravado["data"]["staging"], "interrompida")
+                # E a seguinte, com o mesmo D, ja nao alerta outra vez.
+                if atestada == D:
+                    self.mundo.alertas.clear()
+                    self.assertEqual(self.puxar()[0], 0)
+                    self.assertEqual(self.mundo.alertas, [])
+
+    def test_em_curso_com_o_alerta_que_nao_chega_sai_2_e_fica_em_curso(self):
+        self.mundo.registo = {"digest": D, "corrida": "7", "commit": COMMIT, "staging": "em_curso"}
+        self.mundo.alerta_falha = True
+        codigo, _ = self.puxar()
+        self.assertEqual((codigo, self.mundo.escritas(), self.mundo.registo["staging"]), (2, [], "em_curso"))
 
     def test_cada_imagem_e_verificada_uma_vez_pela_identidade_e_pelo_digest(self):
         self.puxar()
@@ -228,6 +321,13 @@ class TestAssinaturas(Ensaio):
         self.mundo.assinou[so_do_lock.servicos["agr"].imagem] = OUTRA
         self.nada_escrito(*self.puxar())
 
+    def test_negativo_atestacao_com_codigo_de_erro_recusa_mesmo_com_saida_valida(self):
+        """Achado 8: o codigo de saida do `verify-attestation` decide, e nao so o que imprimiu."""
+        self.mundo.atestacao_rc = 1
+        codigo, saida = self.puxar()
+        self.nada_escrito(codigo, saida)
+        self.assertFalse([p for p in self.mundo.pedidos if p[0] == "kubectl"])
+
     def test_cosign_ausente_e_erro_e_nao_recusa_calada(self):
         self.mundo.correr = lambda comando, **_: Mundo._r(127, "", "cosign: binario ausente")
         codigo, _ = self.puxar()
@@ -243,6 +343,10 @@ class TestReleaseJson(Ensaio):
             "sem imagens": predicado(imagens={}),
             "lock invalido": predicado(lock={"formato": 1, "commit": COMMIT, "servicos": {}}),
             "lock de outro commit": predicado(commit="f" * 40),
+            "sem corrida": {k: v for k, v in predicado().items() if k != "corrida"},
+            "corrida zero": predicado(corrida=0),
+            "corrida em texto": predicado(corrida="7"),
+            "corrida booleana": predicado(corrida=True),
             "nao e um mapa": [],
         }
         for nome, mau in maus.items():
@@ -506,8 +610,7 @@ class TestManifesto(unittest.TestCase):
         self.assertEqual(len(itens), len(self.itens))
 
     def test_o_alertmanager_recebe_so_do_espaco_do_job_e_na_porta_dele(self):
-        (politica,) = self.do_tipo("NetworkPolicy")
-        self.assertEqual(politica["metadata"]["namespace"], "kamba-staging")
+        (politica,) = [o for o in self.do_tipo("NetworkPolicy") if o["metadata"]["namespace"] == "kamba-staging"]
         self.assertEqual(politica["spec"]["podSelector"], {"matchLabels": {"app.kubernetes.io/name": "alertmanager"}})
         self.assertEqual(politica["spec"]["policyTypes"], ["Ingress"])
         self.assertEqual(politica["spec"]["ingress"], [{
@@ -518,6 +621,25 @@ class TestManifesto(unittest.TestCase):
         alertmanager = (RAIZ / "infra/k3s/staging/manifestos/alertmanager.yaml").read_text(encoding="utf-8")
         self.assertIn('"--web.listen-address=0.0.0.0:9093"', alertmanager)
         self.assertIn(":9093/", puxar.ALERTMANAGER)
+
+    def test_o_espaco_do_job_nega_por_omissao_e_so_sai_ao_que_usa(self):
+        """Achado 5 da revisao: nada entra, e so sai o DNS, a 443, a 6443 e o Alertmanager."""
+        (politica,) = [o for o in self.do_tipo("NetworkPolicy") if o["metadata"]["namespace"] == "kamba-release"]
+        spec = politica["spec"]
+        self.assertEqual((spec["podSelector"], spec["policyTypes"]), ({}, ["Ingress", "Egress"]))
+        self.assertNotIn("ingress", spec)
+        saidas = {
+            json.dumps(regra["to"], sort_keys=True): sorted((p["protocol"], p["port"]) for p in regra["ports"])
+            for regra in spec["egress"]
+        }
+        def no(espaco):
+            return {"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": espaco}}}
+        self.assertEqual(saidas, {
+            json.dumps([no("kube-system")], sort_keys=True): [("TCP", 53), ("UDP", 53)],
+            json.dumps([{"ipBlock": {"cidr": "0.0.0.0/0"}}], sort_keys=True): [("TCP", 443), ("TCP", 6443)],
+            json.dumps([no("kamba-staging") | {"podSelector": {"matchLabels": {"app.kubernetes.io/name": "alertmanager"}}}],
+                       sort_keys=True): [("TCP", 9093)],
+        })
 
 
 if __name__ == "__main__":
