@@ -314,6 +314,7 @@ SERVICOS_FORA_DA_BORDA: dict[str, str] = {
     "worker-canal-agr-shim": "so a sonda e as metricas",
     "worker-canal-consumidor": "so a sonda e as metricas",
     "worker-canal-entrada": "so a sonda e as metricas",
+    "worker-canal-hnd": "rede interna: o AGR, a entrada e o callback do Chatwoot (KAM-333)",
     "worker-canal-ponte-agr": "so a sonda e as metricas",
     "worker-canal-ponte-idx": "so a sonda e as metricas",
     "worker-canal-publicador": "so a sonda e as metricas",

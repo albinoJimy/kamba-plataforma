@@ -456,6 +456,7 @@ export class ConsentGate {
         mensagem.tenantId,
         mensagem.conversationId,
         passa ? "humano" : "pausada",
+        { contactId: mensagem.contactId, wamid: mensagem.wamid },
       );
     }
 
