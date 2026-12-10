@@ -6481,6 +6481,20 @@ nenhum `password authentication failed` no Postgres nem nos serviços.
 Não medido: o envio de um alerta real ao Alertmanager (nenhuma reversão falhou) e a reversão
 automática no cluster. O *job* fica instalado.
 
+**Quem é credor do «numero alvo vazio ou incompleto».** Não é uma variável do cluster: o `puxar`
+chama a guarda com `--numero ""` escrito no código, num atalho marcado (`shortcut:` em
+`../tools/release/puxar.py`). A guarda (`../tools/release/smoke.py`) confere pela ordem, e a mensagem
+é a da primeira que falha; preenchido o número, abortava na seguinte. Os credores, por essa ordem:
+
+| O que falta | Credor | O passo do fundador |
+|---|---|---|
+| O número de teste da app Meta de `staging` e o seu `phone_number_id` | **KAM-102** (o nome do atalho e da linha do gate 15 no runbook §5) | Obter o número de teste da app de `staging` e pô-lo no cofre de `staging`. Nunca no repositório |
+| As duas listas de produção (números e `phone_number_id`), sem as quais `numero-de-teste` aborta por decisão dele | **o fundador**, ao criar o projecto `prod` do cofre (como na linha do gate 15 da auditoria do KAM-078) | Criar o projecto `prod` do cofre com as listas. O *job* lê-as com um *token* só de leitura e por ficheiro |
+| Passar o número e as listas ao *job*, e o envio do *smoke* | o atalho do `puxar` (**KAM-102**) e o gate 15 do **KAM-078** | Nenhum: é código, depois dos dois de cima |
+
+Mesmo com a guarda a passar, o desfecho é `inconclusivo` e nunca `verde`, enquanto o *smoke* não
+enviar. O critério 6 pede só que aborte, e aborta.
+
 ### Verificação dos Critérios de Aceitação
 
 Quinze caixas (11 critérios e 4 linhas de DoD). **Três marcadas** (os critérios 2 e 4, medidos
