@@ -387,9 +387,10 @@ queue-cli:
 
 ## storage-contrato: contrato do StorageProvider contra um SeaweedFS descartavel (KAM-011)
 storage-contrato:
-	@# Nao e um gate: o ticket nao pede um, e o gate 5 continua reservado. A
-	@# mesma bateria corre no gate 4 sobre o fake e sobre um S3 em memoria; este
-	@# alvo corre-a contra um servidor real, fixado por digest, e apaga-o no fim.
+	@# Desde o KAM-335 e o gate 5 que a corre em cada PR (`ci-5`); este alvo
+	@# fica para a correr sozinha, a mao. A mesma bateria corre no gate 4 sobre
+	@# o fake e sobre um S3 em memoria; aqui corre contra um servidor real,
+	@# fixado por digest, e apaga-o no fim.
 	@$(PYTHON) infra/storage/contrato.py
 
 # =============================================================================
@@ -404,8 +405,8 @@ storage-contrato:
 # o gate 11 em toda a documentacao, nos waivers e nos tickets a jusante.
 #
 # Activos: 1, 2, 3, 4, 9, 11 (KAM-002), 8 (KAM-003) e 6 (KAM-004).
-# Reservados e fail-closed: 5, 7 — falham ate o ticket que os implementa
-# os ligar. Ver `ci-5` para a razao.
+# Reservado: 5 — tem conteudo desde o KAM-335 e corre em cada PR sem bloquear
+# (ADR-L014) ate o fundador o ligar; por isso nao esta no `ci:`. Ver `ci-5`.
 # Fora de ambito: 10 (SAST), 12-18 (KAM-067, KAM-078, KAM-088).
 
 ## ci: corre todos os gates activos (KAM-002 e o gate 8 do KAM-003)
@@ -1382,8 +1383,9 @@ smoke-guarda:
 # tickets que criam o que eles testam. Os que ainda nao existem ficam aqui a
 # **falhar**, de proposito: um job reservado que passasse em silencio fazia
 # parecer que o pipeline cobre o que nao cobre, e ninguem se lembraria de o
-# ligar. Em Outubro de 2026 so o 5 continua reservado — o 6 e o 8 nasceram com
-# o KAM-004 e o KAM-003, e o 7 com o KAM-007.
+# ligar. O 6 e o 8 nasceram com o KAM-004 e o KAM-003, o 7 com o KAM-007, e o 5
+# ganhou conteudo com o KAM-335 (o `ci-5` abaixo): **desde entao nenhum alvo usa
+# esta macro**. Fica para o proximo gate que o §4 nomeie antes de ter ticket.
 #
 # A valvula e `ci/waivers.yaml`, com prazo de 30 dias e referencia — o que forca
 # a revisitar a decisao em vez de a esquecer.
@@ -1393,9 +1395,31 @@ define GATE_RESERVADO
 @$(PYTHON) tools/ci_gate_reservado.py --root $(ROOT) --gate $(1) --nome "$(2)" --ticket "$(3)"
 endef
 
-## ci-5: gate 5 — integracao (reservado; KAM-335)
+## ci-5: gate 5 — integracao: os servicos e o armazenamento contra Postgres, fila e S3 reais (KAM-335; nao bloqueia)
 ci-5:
-	$(call GATE_RESERVADO,5,integracao contra Postgres e fila reais,KAM-335)
+	@echo "==> gate 5: integracao contra PostgreSQL, fila e armazenamento descartaveis"
+	@# Corre em cada PR e **nao bloqueia**: esta na matriz `gates-reservados`,
+	@# fora do `needs` do agregador e do *ruleset* (ADR-L014). Liga-lo e decisao
+	@# do fundador. O que corre e a lista fechada de `docs/ci.md` §2.
+	@#
+	@# Os contentores sobem pelo mecanismo do gate 8 — a base e a fila pelo
+	@# `db/gate_bd.py`, com as imagens fixadas la e no `db/fila_do_gate.py`; o
+	@# armazenamento pelo `infra/storage/contrato.py` —, sem terceira lista de
+	@# imagens, e apagam-se no fim, tambem quando falha.
+	@if [ ! -x "$(VENV_PYTHON)" ]; then \
+	  echo "    ERRO: $(VENV) nao existe. Corra 'make bootstrap'." >&2; exit 1; \
+	fi
+	@command -v docker >/dev/null 2>&1 || { \
+	  echo "    ERRO: o gate 5 precisa do Docker para levantar as dependencias." >&2; \
+	  exit 1; }
+	@# Primeiro o ensaio negativo (criterio 3): sem um contentor, ou com as
+	@# variaveis de ligacao vazias, o gate tem de dar vermelho. Corre em cada
+	@# PR pela razao dos canarios dos gates 3b, 9 e 11.
+	@$(VENV_PYTHON) db/gate5_negativo.py
+	@# Os servicos, cada um como processo, contra a base e a fila.
+	@$(VENV_PYTHON) db/gate_bd.py --suite tests_integracao
+	@# A bateria de contrato do armazenamento contra um SeaweedFS real (KAM-011).
+	@$(VENV_PYTHON) infra/storage/contrato.py
 
 ## ci-6: gate 6 — isolamento de tenant: RLS FORCE, X-03, X-04, X-05 (KAM-004)
 ci-6:
