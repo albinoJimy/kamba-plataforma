@@ -3,7 +3,7 @@
 **Produto:** KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para o mercado angolano
 **Natureza:** Produto/plataforma standalone (sem cliente institucional)
 **Documentos-fonte:** conjunto técnico [`../docs/tecnica/`](../docs/tecnica/INDICE.md) e [`../docs/exploracao/14-tese-minima-e-plano-de-validacao.md`](../docs/exploracao/14-tese-minima-e-plano-de-validacao.md)
-**Versão do conjunto:** 1.153
+**Versão do conjunto:** 1.154
 **Data de emissão:** Outubro de 2026
 **Classificação:** Documento de Referência — Interno
 **Estado:** backlog **proposto** (nenhum ticket ratificado; ver `00_KAMBA_Carta.md` §6)
@@ -12,7 +12,7 @@
 
 ## 1. Propósito
 
-Este conjunto materializa o **backlog executável** da KAMBÁ para a **Fase 0 (Fundação / esqueleto andante)** e a **Fase 1 (Piloto)**. Decompõe o trabalho em **331 tickets atómicos (KAM-001 a KAM-331)** distribuídos por **11 epics** (KAM-111 a KAM-117 foram acrescentados na consolidação, e o KAM-128 a KAM-148, e o KAM-149 depois dela; todos pertencem aos epics indicados no §3.1), cada um com critérios de aceitação SMART, Definition of Done, testes requeridos e prompt de handoff para o **Claude Code (CLI)**.
+Este conjunto materializa o **backlog executável** da KAMBÁ para a **Fase 0 (Fundação / esqueleto andante)** e a **Fase 1 (Piloto)**. Decompõe o trabalho em **332 tickets atómicos (KAM-001 a KAM-332)** distribuídos por **11 epics** (KAM-111 a KAM-117 foram acrescentados na consolidação, e o KAM-128 a KAM-148, e o KAM-149 depois dela; todos pertencem aos epics indicados no §3.1), cada um com critérios de aceitação SMART, Definition of Done, testes requeridos e prompt de handoff para o **Claude Code (CLI)**.
 
 O que **não** está aqui: a Fase 2 (Clusters) e a Fase 3 (Escala). Esses epics (geo e logística, estafetas, analytics e Score, índice federado, AdsEngine, vitrine SEO, API pública, Fluxo B) só se escrevem quando o **Gate do Piloto (KAM-110)** for verde. Está declarado em §6.
 
@@ -50,7 +50,7 @@ O backlog é a interface entre o conjunto técnico (`../docs/tecnica/`) e a exec
 | Epic | Range | N.º tickets | Fase |
 |------|-------|-------------|------|
 | EPIC-01 Fundações e Dados | KAM-001 – KAM-012, KAM-111, KAM-128 – KAM-148, KAM-150 – KAM-174, KAM-177, KAM-180 – KAM-183, KAM-185, KAM-194, KAM-213, KAM-229, KAM-258, KAM-305 – KAM-307, KAM-311 – KAM-317, KAM-320, KAM-326 | 81 | 0–1 |
-| EPIC-02 Canais WhatsApp e Handoff | KAM-013 – KAM-024, KAM-115, KAM-235, KAM-325, KAM-327, KAM-329 | 17 | 0–1 |
+| EPIC-02 Canais WhatsApp e Handoff | KAM-013 – KAM-024, KAM-115, KAM-235, KAM-325, KAM-327, KAM-329, KAM-332 | 18 | 0–1 |
 | EPIC-03 Agent Runtime e Verticais | KAM-025 – KAM-040, KAM-114, KAM-184, KAM-186, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 – KAM-292, KAM-295, KAM-299, KAM-301, KAM-302, KAM-323, KAM-330 | 35 | 0–1 |
 | EPIC-04 Core de Comércio | KAM-041 – KAM-051, KAM-176, KAM-178, KAM-179, KAM-202, KAM-204, KAM-279, KAM-282, KAM-324, KAM-331 | 20 | 0–1 |
 | EPIC-05 Pagamentos e Billing | KAM-052 – KAM-060, KAM-175, KAM-197, KAM-277, KAM-278, KAM-288, KAM-289, KAM-297, KAM-298, KAM-318 | 18 | 0–1 |
@@ -60,7 +60,7 @@ O backlog é a interface entre o conjunto técnico (`../docs/tecnica/`) e a exec
 | EPIC-09 Onboarding e Governação | KAM-086 – KAM-099, KAM-116, KAM-117, KAM-190 – KAM-192, KAM-195, KAM-196, KAM-198, KAM-200, KAM-201, KAM-203, KAM-206 – KAM-210, KAM-218 – KAM-219, KAM-225, KAM-233, KAM-236, KAM-239, KAM-240, KAM-248, KAM-253, KAM-254, KAM-304 | 41 | 1 |
 | EPIC-10 Spikes, Validação e Gates | KAM-100 – KAM-110 | 11 | 0–1 |
 | EPIC-11 Módulos de Entrada | KAM-118 – KAM-127, KAM-211, KAM-215 – KAM-217, KAM-220 – KAM-224, KAM-226 – KAM-228, KAM-230 – KAM-232, KAM-234, KAM-237, KAM-238, KAM-241, KAM-243 – KAM-246, KAM-251, KAM-252, KAM-255, KAM-256, KAM-303 | 38 | 1 |
-| **TOTAL** | **KAM-001 – KAM-331** | **331** | — |
+| **TOTAL** | **KAM-001 – KAM-332** | **332** | — |
 
 ### 3.2 Fases
 
@@ -186,6 +186,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-325 | O lote projecta o `restrito` dos canais no tenant | fix | S | P1 | 1 | KAM-021, KAM-092 |
 | KAM-327 | Ligar a máquina de modos aos serviços: os oito gatilhos disparam e o `conversation.mode_changed` v3 sai em produção | feature | L | P1 | 1 | KAM-018, KAM-326 |
 | KAM-329 | Hospedar o HND e o `ConsentGate` para a máquina de modos: o pedido de humano do AGR, o *webhook* do Chatwoot e o consentimento na entrada | feature | L | P1 | 1 | KAM-327 |
+| KAM-332 | Arrancar o HND em *staging*: o Chatwoot provisionado, o processo do anfitrião e o ensaio dos gatilhos do *handoff* | chore | M | P1 | 1 | KAM-329 |
 
 ### EPIC-03 — Agent Runtime e Verticais
 
@@ -657,3 +658,4 @@ Um defeito encontrado fora do escopo não é corrigido no meio de outro ticket: 
 | 1.151 | Dezembro 2026 | **KAM-327 entregue** no **EPIC-02** (1.30), com cinco caixas vazias, e **KAM-329** acrescentado ao mesmo epic, sem implementação: o credor dos três critérios que pedem anfitrião novo (o provedor do HND no AGR, o *webhook* do Chatwoot e o `ConsentGate` na entrada) e do `cliente_reactivou`. Depende do KAM-327. | Equipa KAMBÁ |
 | 1.152 | Dezembro 2026 | **KAM-330** acrescentado ao **EPIC-03** e entregue no mesmo PR: o `tools_read` do Vendedor substituía a oferta da pesquisa pela linha do `get_price_stock`, que no executor real não traz nome, e a resposta saía só com o `sku` (teste de `staging` de 2026-12-09). Número acima dos dois KAM-328 que estavam abertos: o do #380 ficou KAM-328, o do #379 passou a KAM-329, e a contagem e a gama acertam-se aqui, depois deles. | Equipa KAMBÁ |
 | 1.153 | Dezembro 2026 | **KAM-331** acrescentado ao **EPIC-04** e entregue no mesmo PR: a `OfferView` do COM ganha o nome, o preço em unidade menor e a moeda (emenda 1.172 do dicionário), e o `get_price_stock` real passa a devolver o *fact* `price` — em `staging`, «quero carregador» dava `stg-carregador - `, sem preço. Depende do KAM-178, que o ganha no `Bloqueia`. **Superfícies:** a linha do §4, o §3.1 (o EPIC-04 com **20** e o TOTAL a `KAM-001 – KAM-331` com **331**), o §1, o `../README.md` e a prosa do EPIC-07. Total: 331 tickets em 11 epics. | Equipa KAMBÁ |
+| 1.154 | Dezembro 2026 | **KAM-329** entregue em parte no **EPIC-02** (1.31) e **KAM-332** acrescentado ao mesmo epic, sem implementação: o anfitrião do HND existe como código (a rota interna do AGR e o *callback* do Chatwoot, ligados à máquina de modos), e arrancá-lo em *staging* — o Chatwoot está vazio — é o KAM-332. Depende do KAM-329, que o ganha no `Bloqueia`. **Superfícies:** a linha do §4, o §3.1 (o EPIC-02 com **18** e o TOTAL a `KAM-001 – KAM-332` com **332**), o §1, o `../README.md` e a prosa do EPIC-07. Total: 332 tickets em 11 epics. | Equipa KAMBÁ |

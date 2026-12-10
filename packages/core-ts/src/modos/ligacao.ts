@@ -11,7 +11,14 @@
  * `chr/chr.ts`, passo 5b) e não precisa de cola.
  */
 
+import { createHash } from "node:crypto";
+
 import type { EntregaDoChr } from "../chr/chr.ts";
+import type { Veredicto } from "../hnd/assinatura.ts";
+import type { HandoffAberto } from "../hnd/contrato.ts";
+import { outcomeDoProvedor } from "../hnd/estados.ts";
+import { type Corpo, lerAcontecimento } from "../hnd/eventos.ts";
+import type { Handoff } from "../hnd/provedor.ts";
 import { Coexistente } from "../coexistencia/coexistencia.ts";
 import { SQL_CONVERSA_DO_ECHO } from "../coexistencia/consultas.ts";
 import type { Contacto, ModoDoCanal } from "../coexistencia/contrato.ts";
@@ -20,7 +27,7 @@ import type { MetricasDaCoexistencia } from "../coexistencia/metricas.ts";
 import type { Logger } from "../logger/index.ts";
 import { type ClienteSql as ClienteDoTenant, comTenant } from "../tenant_guard/index.ts";
 import type { ResultadoDaMudanca } from "./contrato.ts";
-import { SQL_TENANTS_DA_INACTIVIDADE } from "./consultas.ts";
+import { SQL_CONVERSA_DA_PASSAGEM, SQL_TENANTS_DA_INACTIVIDADE } from "./consultas.ts";
 import type { MaquinaDeModos } from "./modos.ts";
 
 /** O que o CHR entrega ao dono. Num `echo`, traz a chave `interlocutor`. */
@@ -103,6 +110,106 @@ export function tratadorDoEcho(
       { tenantId, conversationId: echo.conversationId },
       entrega.comandoBot === true ? "comando_bot" : "echo_do_dono",
     );
+  };
+}
+
+/** O que o AGR pede ao anfitrião do HND (KAM-329, critério 1). */
+export interface PedidoDaPassagem {
+  readonly tenantId: string;
+  readonly contactId: string;
+  readonly conversationId: string;
+  readonly handoffId: string;
+  readonly motivo: string;
+  readonly resumo: string;
+}
+
+/** O que o anfitrião do HND precisa de quem o monta. */
+export interface DependenciasDaPassagem {
+  /** A ligação `kamba_app`. É a das transacções do HND. */
+  readonly bd: ClienteDoTenant;
+  readonly handoff: Pick<Handoff, "openHandoff" | "receber">;
+  readonly maquina: Pick<MaquinaDeModos, "disparar">;
+}
+
+/**
+ * A chave opaca do contacto no provedor: nunca o nosso `contact_id` (a nota do
+ * `PedidoDeHandoff`). Estável, para o provedor reencontrar o contacto.
+ *
+ * shortcut: sha256 sem chave secreta — opaca porque o `contact_id` é um UUID
+ * aleatório; passa a HMAC com segredo próprio se a chave sair para mais sítios.
+ */
+export function chaveDoContactoNoProvedor(tenantId: string, contactId: string): string {
+  return createHash("sha256").update(`hnd:${tenantId}:${contactId}`).digest("hex");
+}
+
+/**
+ * O HND ligado à máquina: o `handoff_pedido` quando o provedor aceitou, e o
+ * `handoff_resolvido` quando o *callback* do provedor diz `resolved`.
+ *
+ * **Duas transacções, pela ordem do `tratadorDoEcho`.** O HND corre numa, com
+ * contexto; a máquina noutra, depois do `COMMIT` — a ligação é uma só, e a
+ * máquina abre a sua.
+ *
+ * **Só quando há quem atenda.** O `handoff_pedido` dispara-se com a passagem
+ * em `waiting` (a conversa existe no provedor). Uma passagem `degraded` não
+ * transita: pôr a conversa em `humano` sem humano nenhum calava o cliente até
+ * às 24 h. Uma repetição em `waiting` dispara outra vez, e a célula
+ * `humano + handoff_pedido` é `sem efeito`: não há evento a mais.
+ */
+export function passagemPelaMaquina(d: DependenciasDaPassagem): {
+  abrir(p: PedidoDaPassagem): Promise<{ aberto: HandoffAberto; modo: ResultadoDaMudanca | null }>;
+  receber(tenantId: string, segredo: string | null, corpo: Corpo): Promise<Veredicto>;
+} {
+  return {
+    async abrir(p) {
+      const aberto = await comTenant(d.bd, p.tenantId, () =>
+        d.handoff.openHandoff({
+          tenantId: p.tenantId,
+          chaveDoContacto: chaveDoContactoNoProvedor(p.tenantId, p.contactId),
+          conversationId: p.conversationId,
+          handoffId: p.handoffId,
+          motivo: p.motivo,
+          resumo: p.resumo,
+        }),
+      );
+      const modo =
+        aberto.estado === "waiting"
+          ? await d.maquina.disparar(
+              { tenantId: p.tenantId, conversationId: p.conversationId },
+              "handoff_pedido",
+            )
+          : null;
+      return { aberto, modo };
+    },
+
+    /**
+     * O *callback* do provedor: o `receber` do HND (assinatura, retoma) e,
+     * com `resolved`, o `handoff_resolvido` da conversa **da passagem**.
+     *
+     * A conversa lê-se pela passagem **e** pelo `external_id` do *callback*:
+     * um atributo `handoffId` que aponte para uma passagem nossa a partir de
+     * outra conversa do provedor é o caso que o `receber` recusa em silêncio
+     * (`retoma_noutra_conversa`), e aqui também não transita.
+     */
+    async receber(tenantId, segredo, corpo) {
+      let conversa: string | null = null;
+      const veredicto = await comTenant(d.bd, tenantId, async () => {
+        const v = await d.handoff.receber(tenantId, segredo, corpo);
+        const e = v.aceite ? lerAcontecimento(corpo) : null;
+        if (e?.acontecimento === "estado_mudou" && e.estado !== null && outcomeDoProvedor(e.estado) === "resolved") {
+          const r = (await d.bd.query(SQL_CONVERSA_DA_PASSAGEM, [tenantId, e.handoffId, e.externalId])) as {
+            readonly rows: readonly { readonly conversation_id?: unknown }[];
+          };
+          const id = r.rows[0]?.conversation_id;
+          conversa = typeof id === "string" ? id : null;
+        }
+        return v;
+      });
+      if (conversa !== null) {
+        await d.maquina.disparar({ tenantId, conversationId: conversa }, "handoff_resolvido");
+      }
+      return veredicto;
+    },
   };
 }
 

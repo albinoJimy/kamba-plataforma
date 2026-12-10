@@ -68,8 +68,19 @@ export {
   SQL_TRANCAR_CONVERSA,
 } from "./consultas.ts";
 
-export { tratadorDoEcho, voltaDaInactividade } from "./ligacao.ts";
-export type { DependenciasDoEcho, EntregaAoDono, VoltaDaInactividade } from "./ligacao.ts";
+export {
+  chaveDoContactoNoProvedor,
+  passagemPelaMaquina,
+  tratadorDoEcho,
+  voltaDaInactividade,
+} from "./ligacao.ts";
+export type {
+  DependenciasDaPassagem,
+  DependenciasDoEcho,
+  EntregaAoDono,
+  PedidoDaPassagem,
+  VoltaDaInactividade,
+} from "./ligacao.ts";
 
 export {
   TABELA,

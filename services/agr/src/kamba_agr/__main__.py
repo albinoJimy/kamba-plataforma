@@ -84,7 +84,7 @@ from .grafos import (
     loja_do_turno,
     para_validar,
 )
-from .handoff.servico import ServicoDeHandoff
+from .handoff.servico import ProvedorDoHnd, ServicoDeHandoff
 from .concierge.substituicao import Substituidor
 from .handoff.retoma import Retomador
 from .orcamento.porta import PortaDeOrcamento
@@ -196,6 +196,16 @@ def _cliente_do_com(log: Logger, credencial: CredencialDoCom) -> ClienteDoCom | 
         log.warn(outcome="com_sem_endereco")
         return None
     return ClienteDoCom(base=base, credencial=credencial)
+
+
+#: O endereco do anfitriao do HND na rede interna (KAM-329).
+VARIAVEL_DO_HND = "KAMBA_HND_URL"
+
+
+def _provedor_do_hnd(credencial: Callable[[], str]) -> ProvedorDoHnd | None:
+    """O provedor HTTP do HND, se houver anfitriao. Sem ele, a omissao degrada."""
+    base = os.environ.get(VARIAVEL_DO_HND, "").strip()
+    return ProvedorDoHnd(base=base, credencial=credencial) if base else None
 
 
 def _executores_do_comercio(cliente: ClienteDoCom | None) -> dict[str, Any]:
@@ -885,9 +895,10 @@ def main() -> int:
     #
     # * o `ServicoDeHandoff` e a porta `hnd` que o `build_graph` recebe, e
     #   constroi-se com as outras portas do grafo, mais abaixo (KAM-186). O
-    #   provedor HTTP do HND nao existe no AGR: a omissao e o `ProvedorPorLigar`,
-    #   que **levanta** `HandoffIndisponivel` — a degradacao do
-    #   `docs/tecnica/01` §11.5 e nao uma omissao silenciosa;
+    #   provedor HTTP do HND e o `ProvedorDoHnd` (KAM-329), com `KAMBA_HND_URL`;
+    #   sem ela, a omissao e o `ProvedorPorLigar`, que **levanta**
+    #   `HandoffIndisponivel` — a degradacao do `docs/tecnica/01` §11.5 e nao
+    #   uma omissao silenciosa;
     # * o `Retomador` entra em `/internal/resume`;
     # * a varredura dos prazos nao se constroi aqui, porque **nao ha
     #   agendador** nesta fase (a mesma linha que o `retencao.py` do KAM-026
@@ -924,7 +935,15 @@ def main() -> int:
             canal_de=canal_do_turno,
             aviso=lambda motivo: log.info(outcome="saida", error_code=motivo),
         ),
-        "hnd": ServicoDeHandoff(metricas=METRICAS),
+        # KAM-329: com `KAMBA_HND_URL`, o pedido de humano vai ao anfitriao do
+        # HND, que abre a passagem e dispara `handoff_pedido` na maquina; sem
+        # ela, o `ProvedorPorLigar` degrada, como antes.
+        "hnd": ServicoDeHandoff(
+            provedor=_provedor_do_hnd(
+                lambda: segredos.get(SEGREDO_DA_API)  # kamba:secrets-inventory dinamico a constante SEGREDO_DA_API do api_interna.py e a dona do nome; alcanca agr_internal_token
+            ),
+            metricas=METRICAS,
+        ),
         "metricas": METRICAS,
         "admitir": admitir,
         # KAM-235: o nome da loja na apresentacao, lido pela `PortaDeGrafos`

@@ -1,0 +1,75 @@
+/**
+ * As duas rotas do anfitrião do HND (KAM-329): a credencial, a validação do
+ * pedido e o estado que o AGR lê. A máquina e a base estão na bateria
+ * `core-ts/tests_bd/modos.bd.test.ts`.
+ */
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { CABECALHO_INTERNO, criarAppDoHnd } from "../src/hnd.ts";
+
+const T = "11111111-1111-4111-8111-111111111111";
+const C = "22222222-2222-4222-8222-222222222222";
+const V = "33333333-3333-4333-8333-333333333333";
+const PEDIDO = { tenant_id: T, contact_id: C, conversation_id: V, handoff_id: "h1", motivo: "m", resumo: "r" };
+
+function app(estado: "waiting" | "degraded", aceite = true) {
+  const abertos: unknown[] = [];
+  const recebidos: unknown[] = [];
+  const hono = criarAppDoHnd({
+    credencial: () => "certa",
+    passagem: {
+      async abrir(p) {
+        abertos.push(p);
+        return { aberto: { externalId: estado === "waiting" ? "cw-1" : "", repetido: false, estado }, modo: null };
+      },
+      async receber(tenantId, segredo) {
+        recebidos.push([tenantId, segredo]);
+        return aceite ? { aceite: true } : { aceite: false, motivo: "secret_errado", estado: 401 };
+      },
+    },
+  });
+  return { hono, abertos, recebidos };
+}
+
+function post(hono: ReturnType<typeof app>["hono"], rota: string, corpo: unknown, cabecalhos: Record<string, string>) {
+  return hono.request(rota, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...cabecalhos },
+    body: JSON.stringify(corpo),
+  });
+}
+
+test("sem a credencial interna, 401 e o HND nao e chamado", async () => {
+  const a = app("waiting");
+  for (const cab of [{}, { [CABECALHO_INTERNO]: "errada" }, { [CABECALHO_INTERNO]: "" }]) {
+    assert.equal((await post(a.hono, "/internal/handoff", PEDIDO, cab)).status, 401);
+  }
+  assert.equal(a.abertos.length, 0);
+});
+
+test("um pedido sem um campo, ou com um id que nao e UUID, e 400", async () => {
+  const a = app("waiting");
+  const cab = { [CABECALHO_INTERNO]: "certa" };
+  assert.equal((await post(a.hono, "/internal/handoff", { ...PEDIDO, resumo: "" }, cab)).status, 400);
+  assert.equal((await post(a.hono, "/internal/handoff", { ...PEDIDO, contact_id: "+244..." }, cab)).status, 400);
+  assert.equal(a.abertos.length, 0);
+});
+
+test("aceite: 200 com o external_id; degradado: 503, e o AGR degrada", async () => {
+  const cab = { [CABECALHO_INTERNO]: "certa" };
+  const ok = await post(app("waiting").hono, "/internal/handoff", PEDIDO, cab);
+  assert.equal(ok.status, 200);
+  assert.deepEqual(await ok.json(), { external_id: "cw-1", estado: "waiting" });
+  assert.equal((await post(app("degraded").hono, "/internal/handoff", PEDIDO, cab)).status, 503);
+});
+
+test("o callback leva o tenant e o secret do bot ao HND, e devolve a recusa dele", async () => {
+  const a = app("waiting", false);
+  const r = await post(a.hono, `/hnd/callback/${T}`, {}, { "x-kamba-hnd-bot": "s" });
+  assert.equal(r.status, 401);
+  assert.deepEqual(a.recebidos, [[T, "s"]]);
+  assert.equal((await post(a.hono, "/hnd/callback/nao-uuid", {}, {})).status, 401);
+  assert.equal((await post(app("waiting").hono, `/hnd/callback/${T}`, {}, {})).status, 200);
+});

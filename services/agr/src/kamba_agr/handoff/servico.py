@@ -54,7 +54,8 @@ da pausa **substitui** a excepcao original e conta, em vez de ser engolida.
 
 from __future__ import annotations
 
-from typing import Final
+from collections.abc import Callable
+from typing import Any, Final
 
 from ..metricas import METRICA_HANDOFF, METRICA_HANDOFF_DEGRADADO, MetricasDoAgr
 from .maquina import ESTADO_INICIAL
@@ -92,6 +93,84 @@ class ProvedorPorLigar:
 
     def abrir(self, **_argumentos: object) -> str:
         raise HandoffIndisponivel("provedor_por_ligar")
+
+
+#: A rota do anfitriao do HND no `worker-canal` (KAM-329, criterio 1).
+ROTA_DO_HND: Final = "/internal/handoff"
+
+#: O tecto de um pedido ao HND. O `abrir` e sincrono (a nota da `PortaDeModos`):
+#: um tecto curto e o que limita o tempo em que a *event loop* fica presa.
+TIMEOUT_DO_HND_S: Final = 10.0
+
+Transporte = Callable[[str, dict[str, str], dict[str, Any], float], tuple[int, dict[str, Any]]]
+
+
+def _transporte_httpx(
+    url: str, cabecalhos: dict[str, str], corpo: dict[str, Any], timeout: float
+) -> tuple[int, dict[str, Any]]:
+    import httpx
+
+    try:
+        resposta = httpx.post(url, headers=cabecalhos, json=corpo, timeout=timeout, trust_env=False)
+    except httpx.HTTPError as erro:
+        raise HandoffIndisponivel("hnd_inalcancavel") from erro
+    try:
+        dados = resposta.json()
+    except ValueError:
+        dados = {}
+    return resposta.status_code, dados if isinstance(dados, dict) else {}
+
+
+class ProvedorDoHnd:
+    """O `openHandoff` do HND pela rede interna (KAM-329, criterio 1).
+
+    **O AGR nao escreve o modo.** Pede a passagem ao anfitriao do HND, que a abre
+    no provedor e, so se ele aceitou, dispara `handoff_pedido` na maquina de
+    modos (`passagemPelaMaquina`, `core-ts`). Um 200 traz o `external_id`;
+    qualquer outra resposta — 503 de uma passagem `degraded`, 401, 5xx, rede em
+    baixo — levanta `HandoffIndisponivel`, e o `ServicoDeHandoff` degrada.
+    """
+
+    __slots__ = ("_url", "_credencial", "_transporte")
+
+    def __init__(
+        self,
+        *,
+        base: str,
+        credencial: Callable[[], str],
+        transporte: Transporte | None = None,
+    ) -> None:
+        self._url = base.rstrip("/") + ROTA_DO_HND
+        self._credencial = credencial
+        self._transporte = _transporte_httpx if transporte is None else transporte
+
+    def abrir(
+        self,
+        *,
+        handoff_id: str,
+        tenant_id: str,
+        contact_id: str,
+        conversation_id: str,
+        motivo: str,
+        resumo: str,
+    ) -> str:
+        estado, corpo = self._transporte(
+            self._url,
+            {"x-kamba-interno": self._credencial()},
+            {
+                "handoff_id": handoff_id,
+                "tenant_id": tenant_id,
+                "contact_id": contact_id,
+                "conversation_id": conversation_id,
+                "motivo": motivo,
+                "resumo": resumo,
+            },
+            TIMEOUT_DO_HND_S,
+        )
+        referencia = corpo.get("external_id")
+        if estado != 200 or not isinstance(referencia, str) or not referencia:
+            raise HandoffIndisponivel(f"hnd_{estado}")
+        return referencia
 
 
 class ServicoDeHandoff:

@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Canais WhatsApp e Handoff |
-| Versão | 1.30 |
+| Versão | 1.31 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/10_Onboarding_Governanca.md` (§6–§7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
@@ -114,6 +114,7 @@ constante interpolada no nome, e não como texto literal.
 | KAM-325 | O lote projecta o `restrito` dos canais no tenant | fix | S | P1 | KAM-021, KAM-092 |
 | KAM-327 | Ligar a máquina de modos aos serviços: os oito gatilhos disparam e o `conversation.mode_changed` v3 sai em produção | feature | L | P1 | KAM-018, KAM-326 |
 | KAM-329 | Hospedar o HND e o `ConsentGate` para a máquina de modos: o pedido de humano do AGR, o *webhook* do Chatwoot e o consentimento na entrada | feature | L | P1 | KAM-327 |
+| KAM-332 | Arrancar o HND em *staging*: o Chatwoot provisionado, o processo do anfitrião e o ensaio dos gatilhos do *handoff* | chore | M | P1 | KAM-329 |
 
 ---
 
@@ -4146,7 +4147,7 @@ nenhum telefone nem conteúdo no registo.
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-327 |
-| Bloqueia | — |
+| Bloqueia | KAM-332 |
 | Responsável sugerido | Engenheiro de Canais |
 | Documentos de referência | `../docs/modos-conversa.md` (§9), `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md` (§10.2, §11), `02_Dicionario_de_Dados_Canonico.md` (§3.20; emenda 1.171), `../services/agr/src/kamba_agr/handoff/`, `../packages/core-ts/src/consentimento/`, `../packages/core-ts/src/hnd/` |
 
@@ -4183,6 +4184,22 @@ partir de onde o facto acontece, cada um com o `conversation.mode_changed` v3.
 - [ ] Em *staging*, cada gatilho ligado deixa um `conversation.mode_changed` v3 com `publicado_at`.
 - [ ] Nenhum telefone, conteúdo ou identificador de contacto no registo das transições.
 
+### Verificação dos Critérios de Aceitação
+
+**Zero de cinco caixas marcadas.** Os critérios 1 e 2 estão ligados em código, com a bateria contra a base, e ficam
+**parciais** porque nenhum processo serve o anfitrião em *staging*: o Chatwoot que lá corre está vazio (0
+`platform_apps`, 0 `accounts`, 0 `agent_bots`, medido a 2026-12-10), e arrancá-lo é o **KAM-332**, aberto neste PR.
+Os critérios 3 e 5 esperam pelas duas decisões do fundador, pedidas à sessão-mãe a 2026-12-10 com as opções e a
+consequência medida de cada uma; o 4 depende do 3, e a leitura do «aviso» foi pedida no mesmo pedido.
+
+| Critério | Estado | Evidência |
+|---|---|---|
+| 1 — o pedido de humano do AGR dispara `handoff_pedido` só quando o provedor aceitou, sem SQL em Python | **parcial — caixa vazia** | **O caminho (proposta do executor):** o AGR chama o `ProvedorDoHnd` (`handoff/servico.py`), que faz `POST /internal/handoff` com o `x-kamba-interno` ao anfitrião do HND no `worker-canal` (`src/hnd.ts`, `criarAppDoHnd`); este corre o `openHandoff` numa transacção e, **só com a passagem em `waiting`**, a máquina noutra, depois do `COMMIT` (`passagemPelaMaquina`, `modos/ligacao.ts`). Uma passagem `degraded` responde 503 e o AGR levanta `HandoffIndisponivel`, como antes. O AGR liga-o com `KAMBA_HND_URL`; sem ela fica o `ProvedorPorLigar`. `tests_bd/modos.bd.test.ts`: «o provedor aceitou: `bot -> humano` com a v3» e «o provedor nao aceitou (`degraded`): a conversa fica em `bot` e nada se emite»; `services/worker-canal/tests/hnd.test.ts` (401 sem credencial, 400 sem campo ou sem UUID, 200/503); `services/agr/tests/test_handoff.py`, `TestProvedorDoHnd`. Falta o processo em *staging*: credor **KAM-332** |
+| 2 — `resolved` do Chatwoot dispara `handoff_resolvido` no serviço que recebe o *webhook*, com a assinatura verificada | **parcial — caixa vazia** | A rota `POST /hnd/callback/:tenantId` passa o `x-kamba-hnd-bot` ao `receber` do HND, que verifica o `secret` do bot do tenant (§3.15) e pede a retoma; com `resolved`, a conversa lê-se pela passagem **e** pelo `external_id` do *callback* (`SQL_CONVERSA_DA_PASSAGEM`), e a máquina corre depois do `COMMIT`. `tests_bd/modos.bd.test.ts`: «o `resolved` devolve-a a `bot` com a v3» e «um `resolved` de outra conversa do provedor, ou de outro tenant, nao transita». O *callback* do bot vem do Chatwoot pela rede interna, sem rota pública. Falta o processo em *staging*: credor **KAM-332** |
+| 3 — o `ConsentGate` na entrada, nos dois sentidos; o comportamento sem `consent_texts` decide-se antes | **à espera da decisão do fundador — caixa vazia** | `consent_texts` tem 0 linhas em *staging* (a tabela é global). Opções pedidas: A falha fechada já; B atrás de interruptor; C falha fechada com texto provisório semeado só em *staging* (recomendada); D falha aberta, recusada pelo ADR-010 |
+| 4 — `cliente_reactivou` só quando o KAM-022 diz que o aviso saiu | **à espera — caixa vazia** | Depende do 3. E a letra pede uma leitura: o «PARAR» revoga só a finalidade de *marketing*, e depois dele o gate dá `seguir` sem aviso — à letra, uma conversa pausada nunca reactivava. A leitura proposta (em `pausada`, o gate envia o aviso, e o «Continuar» depois dele dispara `cliente_reactivou`) foi pedida com as duas decisões |
+| 5 — a `PortaDeModos.pausar` pelo gatilho da emenda 1.171, se aceite | **à espera da decisão do fundador — caixa vazia** | Opções pedidas: A aceitar o nono gatilho `pausa_do_assistente` (`bot → pausada`; o contrato v3 não muda) — recomendada; B recusar, e a degradação continua sem pausar |
+
 ### Handoff para Claude Code
 
 ```text
@@ -4191,6 +4208,60 @@ Lê docs/modos-conversa.md §9, services/agr/src/kamba_agr/handoff/, packages/co
 e o bloco do KAM-327 (verificação). Objectivo: handoff_pedido, handoff_resolvido, opt_out e
 cliente_reactivou chegam à MaquinaDeModos. Regras: a máquina é a única escritora do mode;
 nenhum telefone nem conteúdo no registo.
+```
+
+---
+
+## KAM-332 — Arrancar o HND em *staging*: o Chatwoot provisionado, o processo do anfitrião e o ensaio dos gatilhos do *handoff*
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-02 — Canais WhatsApp e Handoff |
+| Fase | 1 |
+| Tipo | chore |
+| Prioridade | P1 |
+| Estimativa | M |
+| Dependências | KAM-329 |
+| Bloqueia | — |
+| Responsável sugerido | Engenheiro de Canais |
+| Documentos de referência | `../docs/modos-conversa.md` (§9), `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md` (§11), `../docs/tecnica/08` (§3.6), `../services/worker-canal/src/hnd.ts`, `../packages/core-ts/src/hnd/`, `../infra/k3s/staging/` |
+
+### Contexto
+
+O KAM-329 entregou o anfitrião do HND como código: as duas rotas (`POST /internal/handoff` do AGR e
+`POST /hnd/callback/:tenantId` do *agent bot*) ligadas à máquina de modos, e o `ProvedorDoHnd` do AGR. Nenhum processo
+as serve, e o Chatwoot de *staging*, que corre, está **vazio** — medido a 2026-12-10: 0 `platform_apps`, 0 `accounts`,
+0 `users`, 0 `agent_bots`, 0 `access_tokens`; o `KAMBA_SECRET_CHATWOOT_PLATFORM_TOKEN` existe no Secret e o Chatwoot
+não o conhece. Nenhum serviço chama o `ensureAccount`, guarda os *tokens* do bot e do utilizador no cofre, ou corre o
+espelho.
+
+### Objectivo
+
+Que um pedido de humano em *staging* abra uma conversa no Chatwoot e deixe um `conversation.mode_changed` v3 com
+`publicado_at`, e que o `resolved` dessa conversa deixe outro.
+
+### Critérios de Aceitação
+
+- [ ] O Chatwoot de *staging* tem a *platform app* do `KAMBA_SECRET_CHATWOOT_PLATFORM_TOKEN`, criada por um passo
+  versionado e repetível, e nunca em `prod`.
+- [ ] O provisionamento (onde vive o *token* da Platform API, `08` §3.6) cria a conta, o utilizador, a *inbox* e o
+  *agent bot* de um tenant activo, e guarda os dois *tokens* e o `secret` do bot no cofre.
+- [ ] Um processo `worker-canal-hnd` serve o `criarAppDoHnd`, no compose de *staging* e no manifesto gerado, com o
+  `KAMBA_HND_URL` do AGR a apontar para ele e o *callback* do bot pela rede interna.
+- [ ] Em *staging*, um pedido de humano e o `resolved` correspondente deixam cada um um `conversation.mode_changed` v3
+  com `publicado_at`, e uma passagem degradada (Chatwoot parado) deixa a conversa em `bot` sem evento.
+
+### Definition of Done
+
+- [ ] Critérios de Aceitação satisfeitos, ou devolvidos com razão e credor nomeado.
+- [ ] Nenhum telefone, *token* ou segredo no repositório, no registo ou no chat.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-332 da KAMBÁ (arrancar o HND em staging). Lê services/worker-canal/src/hnd.ts,
+packages/core-ts/src/hnd/ e a verificação do KAM-329. Objectivo: o handoff_pedido e o handoff_resolvido em staging,
+com a v3 publicada. Regras: o token da Platform API só no provisionamento; staging real, nunca prod.
 ```
 
 ---
@@ -4263,3 +4334,4 @@ nenhum telefone nem conteúdo no registo.
 | 1.28 | Dezembro 2026 | Escrita como 1.27 e renumerada na integração. **Aresta recíproca, sem alteração de conteúdo:** o `Bloqueia` do KAM-018 ganha o **KAM-326** (EPIC-01), a `v3` do `conversation.mode_changed` com os quatro modos da conversa. O critério 6 e a verificação do bloco ficam como estavam: são registo do que foi verdade quando o KAM-018 fundiu. | Equipa KAMBÁ |
 | 1.29 | Dezembro 2026 | **KAM-327 acrescentado**, sem implementação: ligar a máquina de modos do KAM-018 aos serviços, porque nenhum a constrói e o `conversation.mode_changed` v3 do KAM-326 não sai em produção (medido em *staging* a 2026-12-09). Depende do KAM-018 e do KAM-326; o `Bloqueia` do KAM-018 ganha o KAM-327. |
 | 1.30 | Dezembro 2026 | **KAM-327 entregue, com cinco caixas vazias; KAM-329 acrescentado.** A máquina de modos corre no `worker-canal-entrada` (o *echo* do dono, o `/bot` e o `cliente_escreveu`) e no `onboarding-lote` (o `sem_humano_24h`), e cada transição emite a `v3`. Os três critérios que pedem um anfitrião que não existe — o provedor do HND no AGR, o *webhook* do Chatwoot e o `ConsentGate` na entrada — e o `cliente_reactivou` devolvem-se ao **KAM-329**, aberto aqui sem implementação. O `Bloqueia` do KAM-327 ganha o KAM-329; as caixas 1 e 6 do KAM-018 revistas, e continuam vazias. O critério 10 (o *echo* real em *staging*) fica vazio, com credor **KAM-100**: o único canal de *staging* é `cloud_only` e não recebe *echoes*. | Equipa KAMBÁ |
+| 1.31 | Dezembro 2026 | **KAM-329 entregue em parte; KAM-332 acrescentado.** O `handoff_pedido` e o `handoff_resolvido` chegam à máquina pelo anfitrião do HND no `worker-canal` (a rota interna do AGR e o *callback* do Chatwoot), em código e com a bateria contra a base; arrancá-lo em *staging*, onde o Chatwoot está vazio, é o **KAM-332**. Os critérios 3, 4 e 5 esperam pelas decisões do fundador sobre o `ConsentGate` sem `consent_texts` e sobre a emenda 1.171. O `Bloqueia` do KAM-329 ganha o KAM-332. | Equipa KAMBÁ |

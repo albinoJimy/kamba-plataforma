@@ -72,6 +72,7 @@ import {
   avaliar,
   emitirModoMudado,
   origensDe,
+  passagemPelaMaquina,
   tratadorDoEcho,
   voltaDaInactividade,
 } from "../src/modos/index.ts";
@@ -887,6 +888,104 @@ describe("os modos da conversa contra a base", () => {
       assert.ok(primeira.tenants >= 2, "os dois tenants `ativo` deste ensaio");
       assert.equal((await estadoDe(velha.id)).mode, "pausada");
       assert.deepEqual(await eventosDe(velha.id), [[3, "pausada"]]);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  describe("KAM-329 — o HND dispara `handoff_pedido` e `handoff_resolvido` pela maquina", () => {
+    async function modosEmitidos(conversationId: string): Promise<readonly [number, string][]> {
+      const { rows } = await admin.query<{ versao: number; modo: string }>(
+        "SELECT versao, envelope->'payload'->>'modo' AS modo FROM platform.events_outbox " +
+          "WHERE tipo = 'conversation.mode_changed' AND agregado_id = $1 ORDER BY id",
+        [conversationId],
+      );
+      return rows.map((l) => [l.versao, l.modo]);
+    }
+
+    /**
+     * O HND com o provedor de fora substituido: a linha em `handoffs` é real
+     * (escrita pelo administrador, como o `SQL_ABRIR_HANDOFF` a escreveria) e o
+     * estado que o provedor deu é o do ensaio. O resto — a leitura da passagem
+     * como `kamba_app`, a máquina e a `v3` — é o código de produção.
+     */
+    function hnd(estado: "waiting" | "degraded", externalId: string) {
+      return {
+        async openHandoff(p: { tenantId: string; conversationId: string; handoffId: string; motivo: string }) {
+          await admin.query(
+            "INSERT INTO platform.handoffs (handoff_id, tenant_id, conversation_id, motivo, status, external_id) " +
+              "VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (handoff_id) DO NOTHING",
+            [p.handoffId, p.tenantId, p.conversationId, p.motivo, estado, estado === "waiting" ? externalId : null],
+          );
+          return { externalId: estado === "waiting" ? externalId : "", repetido: false, estado };
+        },
+        async receber() {
+          return { aceite: true as const };
+        },
+      };
+    }
+
+    function resolvido(handoffId: string, externalId: string) {
+      return {
+        event: "conversation_status_changed",
+        conversation: { id: externalId, status: "resolved", custom_attributes: { handoffId } },
+      };
+    }
+
+    it("o provedor aceitou: `bot -> humano` com a v3; o `resolved` devolve-a a `bot` com a v3", async () => {
+      const conversa = await abrir(tenantA, canalA);
+      const passagem = passagemPelaMaquina({ bd: app, handoff: hnd("waiting", "cw-42") as never, maquina: maquina(app) });
+      const pedido = {
+        tenantId: tenantA,
+        contactId: conversa.contactId,
+        conversationId: conversa.id,
+        handoffId: `hid-329-${conversa.id}`,
+        motivo: "pedido_do_cliente",
+        resumo: "quer falar com a loja",
+      };
+      const { aberto, modo } = await passagem.abrir(pedido);
+      assert.equal(aberto.estado, "waiting");
+      assert.equal(modo?.modo, "humano");
+      assert.equal((await estadoDe(conversa.id)).mode, "humano");
+      // Repetir o pedido nao emite de novo: `humano + handoff_pedido` e sem efeito.
+      await passagem.abrir(pedido);
+      const v = await passagem.receber(tenantA, "segredo", resolvido(pedido.handoffId, "cw-42"));
+      assert.equal(v.aceite, true);
+      assert.equal((await estadoDe(conversa.id)).mode, "bot");
+      assert.deepEqual(await modosEmitidos(conversa.id), [[3, "humano"], [3, "bot"]]);
+    });
+
+    it("o provedor nao aceitou (`degraded`): a conversa fica em `bot` e nada se emite", async () => {
+      const conversa = await abrir(tenantA, canalA);
+      const passagem = passagemPelaMaquina({ bd: app, handoff: hnd("degraded", "") as never, maquina: maquina(app) });
+      const { modo } = await passagem.abrir({
+        tenantId: tenantA,
+        contactId: conversa.contactId,
+        conversationId: conversa.id,
+        handoffId: `hid-329-deg-${conversa.id}`,
+        motivo: "pedido_do_cliente",
+        resumo: "quer falar com a loja",
+      });
+      assert.equal(modo, null);
+      assert.equal((await estadoDe(conversa.id)).mode, "bot");
+      assert.deepEqual(await modosEmitidos(conversa.id), []);
+    });
+
+    it("um `resolved` de outra conversa do provedor, ou de outro tenant, nao transita", async () => {
+      const conversa = await abrir(tenantA, canalA);
+      const passagem = passagemPelaMaquina({ bd: app, handoff: hnd("waiting", "cw-7") as never, maquina: maquina(app) });
+      const handoffId = `hid-329-outra-${conversa.id}`;
+      await passagem.abrir({
+        tenantId: tenantA,
+        contactId: conversa.contactId,
+        conversationId: conversa.id,
+        handoffId,
+        motivo: "pedido_do_cliente",
+        resumo: "x",
+      });
+      await passagem.receber(tenantA, "segredo", resolvido(handoffId, "cw-8"));
+      await passagem.receber(tenantB, "segredo", resolvido(handoffId, "cw-7"));
+      assert.equal((await estadoDe(conversa.id)).mode, "humano");
+      assert.deepEqual(await modosEmitidos(conversa.id), [[3, "humano"]]);
     });
   });
 

@@ -319,7 +319,9 @@ Até ao KAM-327 nenhum serviço construía a máquina, e uma conversa nunca saí
 | `comando_bot` | um *echo* cujo texto é `/bot` | o mesmo; a explosão marca `comandoBot: true` e o corpo não entra no `EventoDeEntrada` (ADR-010), como o `eTeste` do KAM-202 |
 | `cliente_escreveu` | uma `message` do cliente numa conversa fora de `bot` | o CHR, pela porta `modos` (passo 5b): o modo que a máquina devolve decide entre o AGR e o dono |
 | `sem_humano_24h` | 24 h em `humano` sem humano | o `onboarding-lote`, a cada `intervaloMs` |
-| `handoff_pedido`, `handoff_resolvido`, `opt_out`, `cliente_reactivou` | o AGR, o *webhook* do Chatwoot e o `ConsentGate` | **por ligar**: nenhum dos três anfitriões existe. Ver a verificação do KAM-327 no EPIC-02 |
+| `handoff_pedido` | o provedor do HND aceitou a passagem (`waiting`) | o AGR pede-a pelo `ProvedorDoHnd` (`POST /internal/handoff`, `x-kamba-interno`) ao anfitrião do HND no `worker-canal` (`hnd.ts`), que corre o `openHandoff` e, só com `waiting`, a máquina — `passagemPelaMaquina` (`modos/ligacao.ts`, KAM-329). Uma passagem `degraded` responde 503, o AGR degrada e o modo não muda |
+| `handoff_resolvido` | o *callback* `conversation_status_changed` com `resolved` | a rota `POST /hnd/callback/:tenantId` do mesmo anfitrião: o `receber` do HND verifica o `secret` do bot e pede a retoma; a conversa lê-se pela passagem **e** pelo `external_id` do *callback*, e a máquina corre depois do `COMMIT` (KAM-329) |
+| `opt_out`, `cliente_reactivou` | o `ConsentGate` | **por ligar**: o comportamento sem `consent_texts` é decisão do fundador (KAM-329, critério 3) |
 
 O `worker-canal-entrada` constrói **uma** máquina (`maquinaDaEntrada`), com o
 `emitirModoMudado` por omissão e as métricas em `METRICAS_DOS_MODOS`, que o
@@ -358,3 +360,4 @@ este ticket não fecha:
 | 1.0 | Outubro 2026 | Primeira versão, KAM-018 — a parte que não depende de coexistência. A revisão `0016` (dois `GRANT UPDATE` por coluna, zero DDL), a tabela de 32 células com as três divergências da §10.2 resolvidas e declaradas, o `PreSendGuard` sob `pg_advisory_xact_lock`, o `onOptOut` por contacto, o *job* das 24 h com o relógio em `handoffs.opened_at`, e a porta `MudarModo` do KAM-022 **ligada**. Ficam de fora, com a razão escrita: a transição `bot→dono` por *echo* (KAM-017) e a métrica `echo_latency_ms` (KAM-100, critério de saída do L6). | Equipa KAMBÁ |
 | 1.1 | Dezembro 2026 | KAM-326: o §7 regista a `v3` de `conversation.mode_changed` como feita; a máquina emite `{thread_id, modo}` com os quatro modos. | Equipa KAMBÁ |
 | 1.2 | Dezembro 2026 | KAM-327: §9 novo, a ligação aos serviços — o *echo*, o `/bot`, o `cliente_escreveu` e o *job* das 24 h chegam à máquina; o §6 diz quem chama o *job* e o §7 risca as duas linhas que ficaram ligadas.; o §9 regista os três riscos que a revisão adversarial deixou. | Equipa KAMBÁ |
+| 1.3 | Dezembro 2026 | KAM-329: o §9 liga o `handoff_pedido` e o `handoff_resolvido` ao anfitrião do HND no `worker-canal` (a rota interna do AGR e o *callback* do Chatwoot); o `opt_out` e o `cliente_reactivou` esperam pela decisão do fundador sobre o `ConsentGate`. | Equipa KAMBÁ |

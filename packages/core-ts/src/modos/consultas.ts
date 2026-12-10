@@ -314,3 +314,16 @@ export const SQL_TENANTS_DA_INACTIVIDADE = `
    WHERE estado = 'ativo'
    ORDER BY id
 `;
+
+/**
+ * A conversa de uma passagem resolvida (KAM-329): pela passagem **e** pela
+ * conversa do provedor que o *callback* trouxe. Com contexto de tenant, como
+ * `kamba_app` (a `0011` dá-lhe `SELECT` em `handoffs`).
+ */
+export const SQL_CONVERSA_DA_PASSAGEM = `
+  SELECT conversation_id::text AS conversation_id
+    FROM platform.handoffs
+   WHERE tenant_id = $1
+     AND handoff_id = $2
+     AND external_id = $3
+`;
