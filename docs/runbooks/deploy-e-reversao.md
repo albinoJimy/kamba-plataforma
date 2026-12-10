@@ -312,7 +312,7 @@ pacotes mudados registam-se no bloco do KAM-328.
 1. constrói as sete imagens nossas e publica-as por *digest*, com o `${{ github.token }}`;
 2. assina-as com `cosign` *keyless*;
 3. tira o SBOM e o varrimento de cada uma, com o Trivy, mais o relatório do Grype, que não bloqueia;
-4. recusa uma migração sem `fase` (`python -m release migracoes`);
+4. recusa uma migração nova sem `fase` (`python -m release migracoes --base <before>`);
 5. gera o `release.lock` e o `release.json`;
 6. publica, assina e atesta a imagem do *runner* (`kamba/release`), e move-lhe a etiqueta `staging`.
 
@@ -339,10 +339,12 @@ Se o Pod morrer a meio (o `activeDeadlineSeconds`, um nó que cai), o *job* segu
 não repete nada, grava `interrompida` e emite o `reversao_falhou` com a anotação `causa`: o
 espaço pode estar misto, e o procedimento é o do §4.2.
 
-**O que só a `main` mede.** Em PR, o *workflow* só corre quando muda ele próprio ou
-`infra/release/`. Uma migração sem `fase`, ou um `Dockerfile` que não constrói, funde verde e
-deixa o `release` vermelho em `main`, sem mover a etiqueta. Quem funde vê-o no separador
-*Actions*. Levar a regra ao CI de PR é o **KAM-336**.
+**O que só a `main` mede.** Em PR, o *workflow* corre quando muda ele próprio,
+`infra/release/`, `db/migrations/` ou `tools/release/` (KAM-336). Aí mede as revisões que o
+PR acrescenta face à base, mas **não bloqueia**: não é contexto exigido. Um `Dockerfile` que
+não constrói num PR que não toque esses caminhos, ou uma migração sem `fase` num PR que se
+funda com o `release` vermelho, deixa o `release` vermelho em `main`, sem mover a etiqueta.
+Quem funde vê-o no separador *Actions*. Ligar a regra a um *gate* é decisão do fundador.
 
 **Passos do operador, uma vez por instalação** (o *job* não se actualiza a si próprio):
 
@@ -383,3 +385,4 @@ Fora desse espaço, só `get` por `resourceNames`: o `ConfigMap`
 | 0.2 | Dezembro 2026 | O deploy em `staging` pelo `python -m release staging` (§3.1): o `aplicar` do k3s com reversão automática para a revisão de antes, medido contra o nó. O gatilho automático passa a três opções ao fundador, com o conflito do gate 11 (§6.3) | Equipa KAMBÁ |
 | 0.3 | Dezembro 2026 | As decisões do fundador de 2026-12-09: o gate 5 pela opção A (ADR-L014, §6.2), o gatilho pela opção C com ticket próprio (KAM-328, §6.3), a guarda do *smoke* a abortar em `staging` (§5) e o ensaio das 1.500 mensagens adiado para o KAM-102 (§7) | Equipa KAMBÁ |
 | 0.4 | Dezembro 2026 | A primeira volta do KAM-328 (§6.3): as etiquetas criadas, a visibilidade dos pacotes devolvida ao fundador (não há rota na API para a mudar) e o *scanner* medido e proposto. O gate 5 ganha dono, o KAM-335. As respostas do fundador de 2026-12-10 (Trivy com o Grype só para relatório; a visibilidade mudada por ele na web, com o passo dele no §6.3). A segunda volta: o §6.4, o *workflow* de *release* e o *job* que puxa, por instalar | Equipa KAMBÁ |
+| 0.5 | Dezembro 2026 | O KAM-336 no §6.4: o *workflow* de *release* corre também em PR que toque `db/migrations/` ou `tools/release/`, e a regra da `fase` mede as revisões que o commit acrescenta face a uma base (`--base`), sem número a dispensar as antigas. Num PR não bloqueia | Equipa KAMBÁ |
