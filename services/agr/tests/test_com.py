@@ -527,7 +527,7 @@ def offer_view_do_catalogo(catalogo: tuple[Any, ...]):
     """Um transporte que serve a `OfferView` do COM a partir do catalogo de ensaio.
 
     E a forma do `vistaDaOferta` do COM (`services/com/src/produtos/formato.ts`)
-    depois da emenda 1.173: onze campos, o `precoMinor` e a quantidade em cadeias de digitos.
+    depois da emenda 1.175: onze campos, o `precoMinor` e a quantidade em cadeias de digitos.
     """
     from kamba_agr.validador.render import SOB_CONSULTA_DISPLAY, preco_display
     from kamba_agr.verticais.vendedor.fakes import DISPONIBILIDADE
@@ -554,7 +554,7 @@ def offer_view_do_catalogo(catalogo: tuple[Any, ...]):
                             "nome": produto.designacao,
                             "precoMinor": None if produto.preco_minor is None else str(produto.preco_minor),
                             "currency": "AOA",
-                            # KAM-332: so num `garantido`, como o `vistaDaOferta`; a
+                            # KAM-334: so num `garantido`, como o `vistaDaOferta`; a
                             # reservada e uma, para o *fact* ser a diferenca e nao a coluna.
                             "stockQuantidade": str(produto.stock + 1) if produto.stock_modo == "garantido" else None,
                             "stockReservada": "1" if produto.stock_modo == "garantido" else None,
@@ -673,7 +673,7 @@ class TestPrecoENomeComOExecutorReal(unittest.TestCase):
             [(l["sku"], l["nome"], l["preco_tipo"], l["preco_display"]) for l in do_duplo.data["linhas"]],
             [(l["sku"], l["nome"], l["preco_tipo"], l["preco_display"]) for l in do_real.data["linhas"]],
         )
-        # KAM-332: o modo por linha, e o *fact* `stock` so nos dois `garantido`.
+        # KAM-334: o modo por linha, e o *fact* `stock` so nos dois `garantido`.
         self.assertEqual(
             [(l["stock_modo"], l["disponibilidade"]) for l in do_duplo.data["linhas"]],
             [(l["stock_modo"], l["disponibilidade"]) for l in do_real.data["linhas"]],
@@ -696,7 +696,7 @@ CATALOGO_COM_OS_TRES_MODOS = _catalogo_com_os_tres_modos()
 
 
 class TestStockComOExecutorReal(unittest.TestCase):
-    """KAM-332: o *fact* `stock` do executor real, e «N unidades» na resposta.
+    """KAM-334: o *fact* `stock` do executor real, e «N unidades» na resposta.
 
     Decisao A do fundador (2026-12-10): o cliente ouve o numero, so num
     `garantido` que declarou a quantidade. Com o executor do KAM-331 — sem

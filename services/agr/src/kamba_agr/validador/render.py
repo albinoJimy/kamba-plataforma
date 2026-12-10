@@ -322,7 +322,7 @@ def _item(bloco: dict, facts: tuple[Any, ...], por_sku: dict[str, Oferta]) -> st
             quantos = _inteiro(fact.value) if fact is not None else None
             if quantos is None:
                 raise BlocoInvalidoError(f"sem *fact* `stock` inteiro para {sku!r}")
-            # KAM-332: com o *fact* `stock` real chega o «1», e «1 unidades» lia-se mal.
+            # KAM-334: com o *fact* `stock` real chega o «1», e «1 unidades» lia-se mal.
             partes.append("1 unidade" if quantos == 1 else f"{quantos} unidades")
     return " - ".join(partes)
 

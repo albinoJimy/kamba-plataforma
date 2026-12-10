@@ -545,7 +545,7 @@ test("KAM-331: o offer-view leva o nome e o precoMinor como cadeia de digitos", 
   assert.equal(corpo.valor["currency"], "AOA");
 });
 
-test("KAM-332: o offer-view leva a quantidade e a reservada como cadeias de digitos", async () => {
+test("KAM-334: o offer-view leva a quantidade e a reservada como cadeias de digitos", async () => {
   // O AGR faz o *fact* `stock` da diferenca; como o `precoMinor`, sao `bigint`.
   const { aplicacao } = app();
   const r = await aplicacao.fetch(

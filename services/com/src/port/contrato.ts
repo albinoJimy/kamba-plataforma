@@ -345,7 +345,7 @@ export interface OfferView {
   readonly currency: string;
   /**
    * A quantidade declarada (`offer_terms.stock_quantidade`, revisão `0033`).
-   * KAM-332: **só num `garantido`**, e `null` nos outros modos ou quando nunca
+   * KAM-334: **só num `garantido`**, e `null` nos outros modos ou quando nunca
    * foi declarada. A ToolLayer faz de `stockQuantidade - stockReservada` o
    * *fact* `stock` (ADR-007). Sai na API interna como cadeia de dígitos.
    */

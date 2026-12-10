@@ -34,7 +34,7 @@ sem nome e sem preco. A emenda 1.172 deu a vista o `nome`, o `precoMinor` (o
   leva moeda. Sem isso — um `sob_consulta`, ou um COM anterior a emenda — nao
   ha *fact*, e o renderizador nao diz numero nenhum, que e o lado seguro.
 * **`stock`**: a quantidade livre, `stockQuantidade - stockReservada`, as duas
-  em digitos (KAM-332, emenda 1.173). O COM so as manda num `garantido` que
+  em digitos (KAM-334, emenda 1.175). O COM so as manda num `garantido` que
   declarou a quantidade (a revisao `0033`); nos outros modos o numero esta por
   confirmar (§7.3) e vem `null`, e entao nao ha *fact*. O renderizador diz
   «N unidades» com ele (decisao A do fundador, 2026-12-10). O modo continua nos

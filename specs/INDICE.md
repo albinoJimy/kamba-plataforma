@@ -3,7 +3,7 @@
 **Produto:** KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para o mercado angolano
 **Natureza:** Produto/plataforma standalone (sem cliente institucional)
 **Documentos-fonte:** conjunto técnico [`../docs/tecnica/`](../docs/tecnica/INDICE.md) e [`../docs/exploracao/14-tese-minima-e-plano-de-validacao.md`](../docs/exploracao/14-tese-minima-e-plano-de-validacao.md)
-**Versão do conjunto:** 1.155
+**Versão do conjunto:** 1.157
 **Data de emissão:** Outubro de 2026
 **Classificação:** Documento de Referência — Interno
 **Estado:** backlog **proposto** (nenhum ticket ratificado; ver `00_KAMBA_Carta.md` §6)
@@ -52,7 +52,7 @@ O backlog é a interface entre o conjunto técnico (`../docs/tecnica/`) e a exec
 | EPIC-01 Fundações e Dados | KAM-001 – KAM-012, KAM-111, KAM-128 – KAM-148, KAM-150 – KAM-174, KAM-177, KAM-180 – KAM-183, KAM-185, KAM-194, KAM-213, KAM-229, KAM-258, KAM-305 – KAM-307, KAM-311 – KAM-317, KAM-320, KAM-326 | 81 | 0–1 |
 | EPIC-02 Canais WhatsApp e Handoff | KAM-013 – KAM-024, KAM-115, KAM-235, KAM-325, KAM-327, KAM-329, KAM-333 | 18 | 0–1 |
 | EPIC-03 Agent Runtime e Verticais | KAM-025 – KAM-040, KAM-114, KAM-184, KAM-186, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 – KAM-292, KAM-295, KAM-299, KAM-301, KAM-302, KAM-323, KAM-330 | 35 | 0–1 |
-| EPIC-04 Core de Comércio | KAM-041 – KAM-051, KAM-176, KAM-178, KAM-179, KAM-202, KAM-204, KAM-279, KAM-282, KAM-324, KAM-331, KAM-332 | 21 | 0–1 |
+| EPIC-04 Core de Comércio | KAM-041 – KAM-051, KAM-176, KAM-178, KAM-179, KAM-202, KAM-204, KAM-279, KAM-282, KAM-324, KAM-331, KAM-334 | 21 | 0–1 |
 | EPIC-05 Pagamentos e Billing | KAM-052 – KAM-060, KAM-175, KAM-197, KAM-277, KAM-278, KAM-288, KAM-289, KAM-297, KAM-298, KAM-318 | 18 | 0–1 |
 | EPIC-06 Índice e Pesquisa | KAM-061 – KAM-064, KAM-193, KAM-199, KAM-212 | 7 | 1 |
 | EPIC-07 Segurança e Conformidade | KAM-065 – KAM-074, KAM-112, KAM-113, KAM-149, KAM-189, KAM-205, KAM-274, KAM-286, KAM-300 | 18 | 0–1 |
@@ -252,7 +252,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-282 | Os eventos do consumidor de pagamentos e da entrada do canal saem com o `produtor` preenchido | fix | S | P1 | 1 | KAM-055 |
 | KAM-324 | O documento 03 diverge do 04 e do dicionário: quem declara o pagamento manual e quantas tentativas antes da DLQ | fix | XS | P2 | 1 | KAM-044 |
 | KAM-331 | O Vendedor não diz o preço: a `OfferView` do COM não traz número nem nome | fix | S | P1 | 1 | KAM-178 |
-| KAM-332 | O Vendedor não diz o stock: a quantidade da `0033` não chega ao *fact* | fix | S | P2 | 1 | KAM-331, KAM-045 |
+| KAM-334 | O Vendedor não diz o stock: a quantidade da `0033` não chega ao *fact* | fix | S | P2 | 1 | KAM-331, KAM-045 |
 
 ### EPIC-05 — Pagamentos e Billing
 
@@ -662,5 +662,5 @@ Um defeito encontrado fora do escopo não é corrigido no meio de outro ticket: 
 | 1.153 | Dezembro 2026 | **KAM-331** acrescentado ao **EPIC-04** e entregue no mesmo PR: a `OfferView` do COM ganha o nome, o preço em unidade menor e a moeda (emenda 1.172 do dicionário), e o `get_price_stock` real passa a devolver o *fact* `price` — em `staging`, «quero carregador» dava `stg-carregador - `, sem preço. Depende do KAM-178, que o ganha no `Bloqueia`. **Superfícies:** a linha do §4, o §3.1 (o EPIC-04 com **20** e o TOTAL a `KAM-001 – KAM-331` com **331**), o §1, o `../README.md` e a prosa do EPIC-07. Total: 331 tickets em 11 epics. | Equipa KAMBÁ |
 | 1.154 | Dezembro 2026 | Escrita como 1.151 e renumerada na integração, depois do KAM-327, do KAM-330 e do KAM-331 (o número do credor passou de KAM-329 a KAM-332, que a `main` tomou entretanto). **KAM-332** acrescentado ao **EPIC-09**, no PR do **KAM-248**, que o abre e não o implementa: o credor das caixas do KAM-248 que não fecharam e do que o fundador decidiu a 2026-12-09 (P1 a P4) e ainda não está feito — o pedido do titular de ponta a ponta, o *token* de cada WABA pelo projecto Doppler, a Medusa, o 404 da Graph, o Chatwoot e a fila na purga, e o simulacro. Número: o menor livre nas quatro fontes (o número seguinte está reclamado por um PR aberto). **Superfícies:** a linha do §4, a gama e a contagem do §1, a linha do EPIC-09 (**42**) e o TOTAL do §3.1, a «Tabela Resumo» do epic e o `../README.md`. **Aresta recíproca:** o `Bloqueia` do KAM-248 ganha o KAM-332. **329** tickets em 11 epics. | Equipa KAMBÁ |
 | 1.155 | Dezembro 2026 | Escrita como 1.154 e renumerada na integração, depois do KAM-248 (o credor passou de KAM-332, que a `main` tomou entretanto, a KAM-333). **KAM-329** entregue em parte no **EPIC-02** (1.31) e **KAM-333** acrescentado ao mesmo epic, sem implementação: o anfitrião do HND existe como código (a rota interna do AGR e o *callback* do Chatwoot, ligados à máquina de modos), e arrancá-lo em *staging* — o Chatwoot está vazio — é o KAM-333. Depende do KAM-329, que o ganha no `Bloqueia`. **Superfícies:** a linha do §4, o §3.1 (o EPIC-02 com **18** e o TOTAL a `KAM-001 – KAM-333` com **333**), o §1, o `../README.md` e a prosa do EPIC-07. Total: 333 tickets em 11 epics. | Equipa KAMBÁ |
-| 1.156 | Dezembro 2026 | **KAM-332** acrescentado ao **EPIC-04**, e **não entregue no mesmo PR**: o *fact* `stock` do `get_price_stock`, a metade do stock que o KAM-331 deixou em aberto. Depende do KAM-331 e do KAM-045, que o ganham no `Bloqueia`. **Superfícies:** o §1 e o §3 passam a 332 tickets, a linha do EPIC-04 passa a 21, o §4 ganha a linha, e o `README.md` e o `EPIC-07` dizem 332. | Equipa KAMBÁ |
-| 1.157 | Dezembro 2026 | **KAM-332 entregue**: o *fact* `stock` do `get_price_stock`, com a decisão A do fundador (o cliente ouve «N unidades» só num `garantido` que declarou a quantidade). Emenda 1.173 do dicionário; a dívida 181 fica paga. | Equipa KAMBÁ |
+| 1.156 | Dezembro 2026 | Escrita como 1.154 e renumerada na integração, depois do KAM-248 e do KAM-329 (o ticket passou de KAM-332, que a `main` tomou entretanto, a KAM-334). **KAM-334** acrescentado ao **EPIC-04**, e **não entregue no mesmo PR**: o *fact* `stock` do `get_price_stock`, a metade do stock que o KAM-331 deixou em aberto. Depende do KAM-331 e do KAM-045, que o ganham no `Bloqueia`. **Superfícies:** o §1 e o §3 passam a 334 tickets, a linha do EPIC-04 passa a 21, o §4 ganha a linha, e o `README.md` e o `EPIC-07` dizem 334. | Equipa KAMBÁ |
+| 1.157 | Dezembro 2026 | Escrita como 1.155 e renumerada na integração, depois do KAM-248 e do KAM-329 (o ticket passou de KAM-332, que a `main` tomou entretanto, a KAM-334). **KAM-334 entregue**: o *fact* `stock` do `get_price_stock`, com a decisão A do fundador (o cliente ouve «N unidades» só num `garantido` que declarou a quantidade). Emenda 1.175 do dicionário; a dívida 181 fica paga. | Equipa KAMBÁ |

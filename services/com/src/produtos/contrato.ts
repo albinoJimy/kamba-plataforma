@@ -281,7 +281,7 @@ export interface TermosDaOferta {
  *
  * **Estende a `OfferView` da porta em vez de a substituir.** A porta declara
  * onze campos (dicionário §3.39: seis até à emenda 1.172 do KAM-331, que lhe
- * deu o `nome`, o `precoMinor` e a `currency`, e nove até à 1.173 do KAM-332,
+ * deu o `nome`, o `precoMinor` e a `currency`, e nove até à 1.175 do KAM-334,
  * que lhe deu o `stockQuantidade` e o `stockReservada`) e o `getOfferView`
  * devolve-a tal e qual; os `avisos` são o duodécimo e vivem aqui, porque
  * acrescentá-los ao tipo da porta era alargar um contrato fechado sem

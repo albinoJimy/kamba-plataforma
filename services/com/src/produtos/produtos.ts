@@ -602,7 +602,7 @@ export function confirmacaoValida(c: OwnerConfirmation): boolean {
  * A vista da oferta, formatada com o modo (critérios 2 e 3).
  *
  * Devolve a `OfferView` da porta — **onze campos**, que é o que o §3.39 declara
- * (seis até ao KAM-331, emenda 1.172; nove até ao KAM-332, emenda 1.173).
+ * (seis até ao KAM-331, emenda 1.172; nove até ao KAM-334, emenda 1.175).
  * Os `avisos` do critério 3 são o duodécimo e saem pelo `vistaDaOfertaCompleta`,
  * porque acrescentá-los ao tipo da porta era alargar um contrato fechado que o
  * KAM-042 pinou num teste.

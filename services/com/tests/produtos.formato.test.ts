@@ -322,7 +322,7 @@ test("criterio 2: a vista tem os onze campos do contrato, mais os avisos", () =>
   assert.equal(vista.nome, "Arroz 5 kg");
   assert.equal(vista.precoMinor, 1_250_000n);
   assert.equal(vista.currency, "AOA");
-  // KAM-332: a quantidade e a reservada da linha, num `garantido`.
+  // KAM-334: a quantidade e a reservada da linha, num `garantido`.
   assert.equal(vista.stockQuantidade, 20n);
   assert.equal(vista.stockReservada, 1n);
   // O `atualizadoAt` é a coluna `atualizado_at` e não um `greatest` dos dois
@@ -330,7 +330,7 @@ test("criterio 2: a vista tem os onze campos do contrato, mais os avisos", () =>
   assert.equal(vista.atualizadoAt, oferta().atualizadoAt);
 });
 
-test("KAM-332: a quantidade so sai num garantido que a declarou", () => {
+test("KAM-334: a quantidade so sai num garantido que a declarou", () => {
   // Nos outros dois modos o numero esta por confirmar (§7.3), e nulo e «nao
   // declarada», que nao e zero: em nenhum dos tres casos o contrato leva numero.
   for (const stockModo of ["indicativo", "confirmar_dono"] as const) {

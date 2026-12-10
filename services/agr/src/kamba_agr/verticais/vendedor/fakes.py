@@ -181,7 +181,7 @@ class BackendDeEnsaio:
     def get_price_stock(self, pedido: Pedido) -> Resposta:
         """A forma do executor real (`tls/com.py`): linhas e *facts* `price` e `stock`.
 
-        O *fact* `stock` so num `garantido`, como o real (KAM-332). Este duplo
+        O *fact* `stock` so num `garantido`, como o real (KAM-334). Este duplo
         devolvia `nome`, `price` e `stock` quando o real nao devolvia nenhum, e
         foi assim que o preco em falta escapou aos ensaios ate staging (KAM-331). O
         `test_o_duplo_tem_a_forma_do_executor_real` (`test_com.py`) prende as

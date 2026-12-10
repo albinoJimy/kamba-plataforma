@@ -763,7 +763,7 @@ test("criterio 5: uma quantidade negativa ou fraccionada e recusada antes de esc
 test("criterio 2: o getOfferView da porta devolve os onze campos do contrato", async () => {
   // Os `avisos` do critério 3 são o duodécimo e **não** saem pela porta: o §3.39
   // do dicionário fecha a `OfferView` em onze (seis até ao KAM-331, emenda
-  // 1.172; nove até ao KAM-332, emenda 1.173). Quem os quer chama o módulo.
+  // 1.172; nove até ao KAM-334, emenda 1.175). Quem os quer chama o módulo.
   const { cliente } = base();
   const porta = adaptadorMedusa(deps(cliente), () => AGORA);
   const resultado = await porta.getOfferView(ctx(), SKU);
