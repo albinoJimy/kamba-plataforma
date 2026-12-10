@@ -491,7 +491,7 @@ export class MaquinaDeModos {
       // defeito nosso.
       //
       // **O gatilho NÃO entra no `outcome`, e isso foi um defeito medido.** A
-      // primeira versão escrevia `modo_rejeitado_${gatilho}`, e um dos oito
+      // primeira versão escrevia `modo_rejeitado_${gatilho}`, e um dos nove
       // gatilhos — o `sem_humano_24h` — não cabe na gramática do campo: um
       // segmento é letras com até três dígitos **no fim**, ou um número, e
       // `24h` não é nenhum dos dois (`logger/politica.ts`). Em modo estrito,

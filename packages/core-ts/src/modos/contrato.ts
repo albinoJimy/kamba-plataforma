@@ -20,7 +20,7 @@
  *
  * ## O que este módulo não decide
  *
- * A **detecção** de dois dos oito gatilhos é coexistência e é KAM-017: o
+ * A **detecção** de dois dos nove gatilhos é coexistência e é KAM-017: o
  * `echo_do_dono` precisa de `smb_message_echoes` com o `wamid` ausente de
  * `outbound_messages`, e o `comando_bot` chega pela mesma via (o `/bot` é uma
  * mensagem que o dono escreve na app do WhatsApp). O que está aqui é a
@@ -59,6 +59,10 @@ export { MODOS, MODO_POR_OMISSAO, type Modo };
  *                      conversa estava pausada. É um gatilho distinto do
  *                      `cliente_escreveu` de propósito: a reactivação exige o
  *                      aviso, e quem decide que ele saiu é KAM-022
+ * `pausa_do_assistente` o AGR pausou a conversa: o *handoff* degradou (o
+ *                      provedor não aceitou) ou o cliente abusou (KAM-033).
+ *                      **Não é o `opt_out`**, que é o «PARAR» do titular. Emenda
+ *                      1.171, aceite pelo fundador a 2026-12-10 (KAM-329)
  */
 export const GATILHOS = [
   "echo_do_dono",
@@ -69,6 +73,7 @@ export const GATILHOS = [
   "opt_out",
   "sem_humano_24h",
   "cliente_reactivou",
+  "pausa_do_assistente",
 ] as const;
 export type Gatilho = (typeof GATILHOS)[number];
 

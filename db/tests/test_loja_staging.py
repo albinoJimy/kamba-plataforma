@@ -647,6 +647,20 @@ class TestBase(ComBase):
         tipos = self._ler("SELECT tipo FROM platform.events_outbox WHERE tenant_id = %s ORDER BY tipo", (loja.TENANT,))
         self.assertEqual(tipos, [["tenant.activated"], ["tenant.approved"], ["tenant.provisioned"]])
 
+    def test_o_texto_do_consentimento_e_o_aprovado_e_so_um(self) -> None:
+        """KAM-329, decisao de 2026-12-10 (opcao C): o gate tem texto em staging."""
+        self.semear()
+        self.semear()
+        self.assertEqual(
+            self._ler(
+                "SELECT version, purpose, texto = %s, hash = sha256(convert_to(texto, 'UTF8')) "
+                "  FROM platform.consent_texts",
+                (loja.TEXTO_DO_CONSENTIMENTO,),
+            ),
+            [[loja.VERSAO_DO_CONSENTIMENTO, "transacao", True, True]],
+        )
+        self.assertEqual(loja.TEXTO_DO_CONSENTIMENTO.count("{loja}"), 2)
+
     def test_a_loja_fica_activa_sem_conta_de_pagamento(self) -> None:
         """A conta e o confirmador sao do KAM-278 (ADR-L013 (q))."""
         self.semear()

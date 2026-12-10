@@ -862,6 +862,22 @@ class TestGuardInNoGrafo(unittest.TestCase):
         self.assertIn(nos_mod.MSG_PAUSADA, conversa.saida.textos[-1])
         self.assertIn(nos_mod.MSG_ABUSO, conversa.saida.textos[-2])
 
+    def test_uma_pausa_que_falha_nao_falha_o_turno_nem_se_diz(self) -> None:
+        """KAM-329: o `ModosDoHnd` levanta `HandoffIndisponivel` com o HND em baixo."""
+
+        class _ModosEmBaixo(_Modos):
+            def pausar(self, *, tenant_id: str, conversation_id: str, motivo: str) -> None:
+                super().pausar(tenant_id=tenant_id, conversation_id=conversation_id, motivo=motivo)
+                raise nos_mod.HandoffIndisponivel("pausa_503")
+
+        modos = _ModosEmBaixo()
+        conversa = _Conversa(modos=modos)
+        for _ in range(politica.OCORRENCIAS_DE_ABUSO):
+            final = conversa.turno("es um estupido")
+        self.assertEqual(len(modos.pausas), 1)
+        self.assertEqual(final["guard"]["escalada"], "pausa_falhou")
+        self.assertNotIn(nos_mod.MSG_PAUSADA, conversa.saida.textos[-1])
+
     def test_sem_porta_de_modos_nao_se_diz_que_pausou(self) -> None:
         conversa = _Conversa()
         for _ in range(politica.OCORRENCIAS_DE_ABUSO):

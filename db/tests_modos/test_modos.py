@@ -14,7 +14,7 @@ handoff e midia, e nenhuma das baterias de `db/tests/` corre Node. E nao e na
 `_cobertura` e literal — e o modulo deste ticket e outro.
 
 **O que esta suite nao mede**, e onde se mede: a tabela de transicoes celula a
-celula (as 32), a condicao do silencio do dono, a ordem das instrucoes e o
+celula (as 36), a condicao do silencio do dono, a ordem das instrucoes e o
 mapeamento dos quatro modos para os tres valores do contrato publicado vivem nas
 baterias do gate 4, em `packages/core-ts/tests/modos.transicoes.test.ts` e
 `modos.test.ts` — sao funcoes puras e ordem de chamadas, e uma base real nao
@@ -211,22 +211,22 @@ class TestModuloDosModos(ComBase):
             with self.subTest(teste=nome):
                 self.assertRegex(self.tap, rf"(?m)^\s*ok \d+ - {re.escape(nome)}$")
 
-    def test_as_32_celulas_da_tabela_foram_todas_afirmadas(self) -> None:
+    def test_as_36_celulas_da_tabela_foram_todas_afirmadas(self) -> None:
         """O criterio 1 pede teste **exaustivo** da tabela, nao uma amostra.
 
         Cada celula tem um teste com o seu nome (`<modo> + <gatilho> = ...`), e o
-        que esta assercao faz e contar os que passaram: 4 modos x 8 gatilhos sao
-        32, e qualquer numero menor significa que alguem trocou a enumeracao por
+        que esta assercao faz e contar os que passaram: 4 modos x 9 gatilhos sao
+        36, e qualquer numero menor significa que alguem trocou a enumeracao por
         uma amostra. Uma lista de nomes em `TESTES_OBRIGATORIOS` nao servia —
-        eram 32 linhas a repetir o que o ficheiro TypeScript ja enumera.
+        eram 36 linhas a repetir o que o ficheiro TypeScript ja enumera.
         """
         celulas = re.findall(
             r"(?m)^\s*ok \d+ - (bot|dono|humano|pausada) \+ \w+ = ", self.tap
         )
         self.assertEqual(
             len(celulas),
-            32,
-            f"passaram {len(celulas)} celulas das 32; por modo: "
+            36,
+            f"passaram {len(celulas)} celulas das 36; por modo: "
             f"{ {m: celulas.count(m) for m in ('bot', 'dono', 'humano', 'pausada')} }",
         )
 

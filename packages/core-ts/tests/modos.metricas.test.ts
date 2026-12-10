@@ -84,7 +84,7 @@ describe("MetricasDosModos", () => {
     );
   });
 
-  it("os oito gatilhos sao sufixos validos nas duas metricas que os levam", () => {
+  it("os nove gatilhos sao sufixos validos nas duas metricas que os levam", () => {
     for (const gatilho of GATILHOS) {
       m.contar(METRICA_TRANSICOES, gatilho);
       m.contar(METRICA_REJEITADAS, gatilho);

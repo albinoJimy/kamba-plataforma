@@ -81,6 +81,24 @@ describe("explosao: mensagens", () => {
     ]);
   });
 
+  it("o `timestamp` da Meta sai como `hora` ISO, e um valor ilegivel nao sai (KAM-329)", () => {
+    const hora = (timestamp: unknown) =>
+      (explodir(
+        corpoDe(
+          mudancaDeMensagens({
+            messaging_product: "whatsapp",
+            metadata: METADATA,
+            messages: [{ id: "wamid.AAA", type: "text", timestamp, text: { body: "ola" } }],
+          }),
+        ),
+        RESUMO,
+      ).eventos[0] as { hora?: string }).hora;
+    assert.equal(hora("1765357200"), "2025-12-10T09:00:00.000Z");
+    assert.equal(hora("1765357200x"), undefined);
+    assert.equal(hora(1765357200), undefined);
+    assert.equal(hora("9".repeat(13)), undefined);
+  });
+
   it("tres mensagens no mesmo corpo dao tres eventos", () => {
     const { eventos } = explodir(
       corpoDe(

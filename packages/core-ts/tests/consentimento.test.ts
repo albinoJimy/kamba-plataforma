@@ -39,8 +39,10 @@ import {
   MetricasDoConsentimento,
   PALAVRAS_DE_PARAR,
   SEPARADOR,
+  SUFIXO_EM_PAUSA,
   SQL_AVISOS_ENVIADOS,
   SQL_ESTADO,
+  SQL_INICIO_DA_PAUSA,
   SQL_REGISTAR,
   SQL_TEXTO_VIGENTE,
   SufixoInvalidoError,
@@ -87,6 +89,8 @@ class BaseFalsa {
   versao: { version: string; texto: string } | null = { version: "v1", texto: TEXTO };
   estado: { accepted: boolean; text_version: string } | null = null;
   avisos = 0;
+  /** Os avisos com a chave em pausa (KAM-329), que o padrão `...:pausa` conta. */
+  avisosEmPausa = 0;
   readonly provas = new Set<string>();
 
   async query<T>(texto: string, valores?: readonly unknown[]): Promise<{ rows: readonly T[] }> {
@@ -98,8 +102,12 @@ class BaseFalsa {
     if (texto === SQL_ESTADO) {
       return { rows: (this.estado === null ? [] : [this.estado]) as unknown as readonly T[] };
     }
+    if (texto === SQL_INICIO_DA_PAUSA) {
+      return { rows: [{ desde: null }] as unknown as readonly T[] };
+    }
     if (texto === SQL_AVISOS_ENVIADOS) {
-      return { rows: [{ avisos: this.avisos }] as unknown as readonly T[] };
+      const emPausa = String(valores?.[2] ?? "").endsWith(SUFIXO_EM_PAUSA);
+      return { rows: [{ avisos: emPausa ? this.avisosEmPausa : this.avisos }] as unknown as readonly T[] };
     }
     if (texto === SQL_REGISTAR) {
       // A idempotencia **da base**, imitada: a mesma prova para o mesmo trio
@@ -901,5 +909,71 @@ describe("as tres finalidades que este modulo escreve", () => {
       }
     }
     assert.deepEqual([...escritas].sort(), ["atendimento", "marketing", "transacao"]);
+  });
+});
+
+// ------------------------------------------------ a conversa em pausa (KAM-329)
+describe("o gate com a conversa em `pausada` (KAM-329, criterio 4)", () => {
+  it("**o texto recebe o aviso mesmo com consentimento valido**, com a chave em pausa", async () => {
+    const { gate, bd, enviadas } = montar();
+    bd.estado = { accepted: true, text_version: "v1" };
+    bd.avisos = 1;
+    const r = await gate.tratar(mensagem(LIVRE), { emPausa: true });
+    assert.equal(r.accao, "enviar_aviso");
+    assert.equal(r.invocaAgr, false);
+    assert.equal(enviadas[0]?.destino.idempotencyKey, `aviso:${CONVERSA}:2${SUFIXO_EM_PAUSA}`);
+    // Fora da pausa, o mesmo texto segue: o comportamento do KAM-022 fica.
+    assert.equal((await gate.tratar(mensagem(LIVRE))).accao, "seguir");
+  });
+
+  it("**o «Continuar» sem aviso em pausa recebe o aviso**, e nao reactiva", async () => {
+    const { gate, bd } = montar();
+    bd.estado = { accepted: true, text_version: "v1" };
+    bd.avisos = 1;
+    bd.avisosEmPausa = 0;
+    const r = await gate.tratar(mensagem(BOTAO("continuar")), { emPausa: true });
+    assert.equal(r.accao, "enviar_aviso");
+    assert.equal(r.invocaAgr, false);
+  });
+
+  it("**o «Continuar» depois do aviso em pausa autoriza**, e regista quando falta", async () => {
+    const { gate, bd } = montar();
+    bd.avisos = 2;
+    bd.avisosEmPausa = 1;
+    const r = await gate.tratar(mensagem(BOTAO("continuar")), { emPausa: true });
+    assert.equal(r.accao, "registar_e_seguir");
+    assert.equal(r.invocaAgr, true);
+    assert.equal(r.registou, true);
+  });
+
+  it("**o PARAR e o «Falar com a loja» em pausa fazem o mesmo que fora dela**", async () => {
+    const { gate } = montar();
+    assert.equal((await gate.tratar(mensagem(PARAR), { emPausa: true })).accao, "registar_revogacao");
+    assert.equal(
+      (await gate.tratar(mensagem(BOTAO("falar_com_a_loja"), { wamid: "wamid.ENSAIO000002" }), { emPausa: true })).accao,
+      "passar_a_humano",
+    );
+  });
+
+  it("**a matriz: em pausa so o texto, o outro e o «Continuar» sem aviso mudam**", () => {
+    for (const estado of ESTADOS) {
+      [LIVRE, OUTRO].forEach((entrada: Entrada) => {
+        assert.equal(accaoDoAviso(entrada, estado, 0, { avisosEmPausa: 0 }), "enviar_aviso");
+        // O tecto, em pausa, e o dos avisos desta pausa, e nao o da conversa.
+        assert.equal(accaoDoAviso(entrada, estado, 9, { avisosEmPausa: 0 }), "enviar_aviso");
+        assert.equal(
+          accaoDoAviso(entrada, estado, 9, { avisosEmPausa: AVISOS_ANTES_DO_HUMANO }),
+          "passar_a_humano",
+        );
+      });
+      assert.equal(accaoDoAviso(BOTAO("continuar"), estado, 1, { avisosEmPausa: 0 }), "enviar_aviso");
+      assert.equal(
+        accaoDoAviso(BOTAO("continuar"), estado, 1, { avisosEmPausa: 1 }),
+        accaoDoAviso(BOTAO("continuar"), estado, 1),
+      );
+      [PARAR, BOTAO("falar_com_a_loja"), BOTAO("saber_mais")].forEach((entrada: Entrada) => {
+        assert.equal(accaoDoAviso(entrada, estado, 0, { avisosEmPausa: 0 }), accaoDoAviso(entrada, estado, 0));
+      });
+    }
   });
 });
