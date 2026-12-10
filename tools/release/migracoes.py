@@ -21,8 +21,8 @@ COM_DOWN = ("expand", "contract")
 
 # shortcut: as revisões até à 0101 (as que a main tinha a 2026-12-10; a 0101, do KAM-248, fundiu
 # antes desta regra e entrou na integração) ficam sem `fase`,
-# porque as revisões que já existem não se reescrevem; revê-se se alguma delas voltar a
-# ser editada, ou se se decidir classificá-las num ticket próprio.
+# porque as revisões que já existem não se reescrevem; revê-se no KAM-334, que passa a regra
+# às revisões que o PR acrescenta e tira este número.
 DISPENSADAS_ATE = 101
 
 _REVISAO = re.compile(r"^(\d{4,})_.+\.py$")

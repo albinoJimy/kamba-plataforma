@@ -6039,7 +6039,7 @@ Testes: os ensaios por forma, o inventário e a substituição do Postgres no n�
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-078 |
-| Bloqueia | — |
+| Bloqueia | KAM-334 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `../docs/runbooks/deploy-e-reversao.md` (§3.1, §5, §6, §7), `../docs/adr/ADR-L014-gates-reservados-sem-bloquear.md`, `../tools/release/`, `../tools/k3s_staging/`, `../tools/supply_chain/ci_chaves.py`, `../ci/licenses.yaml`, `../ci/thresholds.yaml`, `../.github/workflows/ci.yaml` |
 
@@ -6330,7 +6330,7 @@ cada reaplicação diz-se antes à coordenação.
 
 **Uma inferência a levar ao fundador:** uma revisão `expand-only` sem `downgrade()`
 provavelmente parte o gate 8, que desce até `base` (NÃO VERIFICADO). Mudar isso é mudar o
-critério de um gate.
+critério de um gate. Medi-la é um critério do **KAM-334**.
 
 **A revisão adversarial da segunda volta** (uma, sobre `42c06d16..915b638e`) deu dez achados.
 Nenhum limite foi violado, e nenhum caminho implanta uma imagem que o *workflow* de `main` não
@@ -6344,7 +6344,8 @@ do `verify-attestation`. Ficam como consequências do desenho, e ditas aqui:
   `Dockerfile` que não constrói, funde verde e deixa o `release` vermelho em `main`: a etiqueta
   `staging` não se move e nada avisa. Já aconteceu na integração deste PR: a `0101` do KAM-248
   fundiu antes da regra, e a dispensa subiu para 0101. Passar a verificação para o CI de PR é
-  mudar um gate: **vai ao fundador como proposta**.
+  mudar um gate. **O fundador decidiu a 2026-12-10:** «Ticket próprio (rec.)». É o **KAM-334**
+  (EPIC-01), e este PR funde com a dispensa até à 0101.
 - **Quem pode criar *deployments* em `kamba-staging` pode usar a conta do resolvedor**, que tem
   uma `ClusterRole` de `list`/`watch` em `namespaces`, `services` e `endpointslices` (`gerar.py`).
   O Kubernetes não confere o uso de uma `ServiceAccount`, pelo que o `puxador` lê esses três
@@ -6374,7 +6375,7 @@ ramo `feature/KAM-328-gatilho-por-puxar`, sobre a `main` em `ea306edc` e integra
 | 4 | O `release.lock` dos *digests* construídos | **parcial** | O `lock-e-runner` gera-o dos 15 serviços `build:`, com o `release lock gerar`. Ensaiado localmente com 7 *digests* falsos: 15 construídos, e o `lock verificar` conforme | este ticket, depois da fusão |
 | 5 | O *job* no cluster, com `Role` e não `ClusterRole` | **parcial** | Escrito (`puxar.py`, `puxar.yaml`), só com `Role`. Fora do espaço, só as duas leituras por `resourceNames`. A recusa por outra identidade está testada sem rede, e não escreve nada. Por instalar no cluster | o operador (instalação, dita antes à coordenação); depois, este ticket |
 | 6 | A guarda do *smoke* aborta e nunca dá `verde` | **parcial** | O `puxar` chama-a depois de um `implantado`. Sem as listas de produção dá `abortado`, e uma guarda que passasse daria `inconclusivo`. Não há chamada ao gate 16, e o teste negativo prova que depois da guarda só se grava o desfecho. Por medir no cluster | este ticket, depois da instalação |
-| 7 | Migrações `expand`/`contract` | **parcial** | `release migracoes` no *workflow*, antes do lock. 11 testes; a árvore real dá 0 achados. As revisões até à 0101 ficam dispensadas (`shortcut:`). O N-1 contra o *schema* N não é deste ticket | este ticket, depois da fusão; a inferência do gate 8, o fundador |
+| 7 | Migrações `expand`/`contract` | **parcial** | `release migracoes` no *workflow*, antes do lock. 11 testes; a árvore real dá 0 achados. As revisões até à 0101 ficam dispensadas (`shortcut:`). O N-1 contra o *schema* N não é deste ticket | este ticket, depois da fusão; a regra no CI de PR e a inferência do gate 8, o **KAM-334** |
 | 8 | `make ci-16 PR=<n>` por PR da release, e se o `github.token` lê as revisões | **parcial** | O job `aprovacao-medida` corre o `release aprovacao` e o `gh pr view --json reviews` por PR do *commit*, e escreve no resumo se o token leu. É medição: não bloqueia | este ticket, depois da primeira corrida |
 | 9 | O alerta `reversao_falhou` | **parcial** | O `puxar` envia-o ao Alertmanager de `staging` (P1, com o *digest*, o *commit* e o runbook). Uma `NetworkPolicy` só deixa entrar o espaço `kamba-release`, na 9093. Testado sem rede. Se o envio falha, o *job* sai com 2 | este ticket, depois da instalação |
 | 10 | Proposta do *job* `gate-18-pipeline`, não ligada | **parcial** | A medição está feita nesta árvore: `release pipeline` → «0 gates saltados sem registo», rc=0. O texto do *job* no runbook §6.1 vem do KAM-078, e a mudança ao agregador (`needs` e `esperados`) está lá em prosa, não em texto exacto. A proposta segue para a coordenação com este PR. Marca-se quando houver o texto exacto do agregador e a resposta do fundador registada. Não se ligou | este ticket; a resposta: o fundador |

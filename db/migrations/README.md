@@ -152,8 +152,8 @@ pelo `ast`, sem as importar.
 **As revisões até à `0101` estão dispensadas** (`DISPENSADAS_ATE`): eram as que a `main`
 tinha quando a regra entrou (a `0101`, do KAM-248, fundiu antes dela), e uma revisão aplicada não se reescreve — mudar-lhe o texto
 desalinhava o ficheiro do que já correu nas bases. A dispensa é um atalho marcado
-`shortcut:` no código; revê-se se alguma delas voltar a ser editada ou se um ticket as
-classificar.
+`shortcut:` no código. Revê-se no **KAM-334**, que passa a regra às revisões que o PR
+acrescenta, a mede no CI de PR e tira este número.
 
 ## Revisões
 

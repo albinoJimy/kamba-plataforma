@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Fundações e Dados |
-| Versão | 1.73 |
+| Versão | 1.74 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -137,6 +137,7 @@ KAM-144.
 | [KAM-320](tickets/KAM-320.md) | As suites dos guiões da `software-factory` não correm em nenhum *gate*, e passam a correr no 4 | chore | S | P2 | KAM-311, KAM-316 |
 | [KAM-326](tickets/KAM-326.md) | O `conversation.mode_changed` perde a distinção entre o dono e um humano: a v3 com os quatro modos da conversa | fix | S | P1 | KAM-007, KAM-018 |
 | [KAM-333](tickets/KAM-333.md) | O gate 5 (integração) não tem dono: os serviços contra Postgres, fila e armazenamento reais, em contentores | chore | M | P1 | KAM-002 |
+| [KAM-334](tickets/KAM-334.md) | A regra da `fase` das migrações só se mede depois da fusão: levá-la ao CI de PR | chore | S | P2 | KAM-002, KAM-328 |
 
 ---
 
@@ -243,3 +244,4 @@ KAM-144.
 | 1.71 | Dezembro 2026 | **KAM-320** acrescentado e entregue: as suites dos guiões da `software-factory` passam a correr no *gate* 4, pela decisão do fundador de 2026-12-07 sobre a proposta do KAM-316. | Equipa KAMBÁ |
 | 1.72 | Dezembro 2026 | **KAM-326** acrescentado e entregue. O bloco vive em `tickets/KAM-326.md`, pela convenção do KAM-155: a `v3` do `conversation.mode_changed`, com os quatro modos da conversa, pela decisão do fundador de 2026-12-09. O `Bloqueia` do `tickets/KAM-007.md` ganha o KAM-326. | Equipa KAMBÁ |
 | 1.73 | Dezembro 2026 | **KAM-333** acrescentado, sem implementação, no PR do KAM-328 (EPIC-08), pela decisão do fundador de 2026-12-09 sobre o gate 5: «Abrir ticket». O bloco vive em `tickets/KAM-333.md`, pela convenção do KAM-155. Reclama o *gate* 5 (integração), que nenhum ticket reclamava: o rótulo `KAM-003` da matriz `gates-reservados` estava velho. Diz o que o `make ci-5` correrá e o critério, e deixa ligá-lo ao fundador. O `Bloqueia` do `tickets/KAM-002.md` ganha-o. Escrito como KAM-331 e renumerado duas vezes: uma casa na integração, depois do KAM-331 do #382 (EPIC-04); e outra quando o PR #384 abriu com o número seguinte, que o #383 acabou por tomar ao fundir primeiro. | Equipa KAMBÁ |
+| 1.74 | Dezembro 2026 | **KAM-334** acrescentado, sem implementação, no PR do KAM-328 (EPIC-08), pela decisão do fundador de 2026-12-10: «Ticket próprio (rec.)». O bloco vive em `tickets/KAM-334.md`. A regra da `fase` das migrações só corre no `release.yaml`, que em PR não corre para uma migração: a `0101` do KAM-248 fundiu sem `fase`. O ticket passa a regra às revisões que o PR acrescenta, a mede no CI de PR e traz ao fundador as duas formas de a ligar, com o tempo. O `Bloqueia` do `tickets/KAM-002.md` e o do KAM-328 ganham-no. | Equipa KAMBÁ |

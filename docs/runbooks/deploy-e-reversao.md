@@ -342,7 +342,7 @@ espaço pode estar misto, e o procedimento é o do §4.2.
 **O que só a `main` mede.** Em PR, o *workflow* só corre quando muda ele próprio ou
 `infra/release/`. Uma migração sem `fase`, ou um `Dockerfile` que não constrói, funde verde e
 deixa o `release` vermelho em `main`, sem mover a etiqueta. Quem funde vê-o no separador
-*Actions*.
+*Actions*. Levar a regra ao CI de PR é o **KAM-334**.
 
 **Passos do operador, uma vez por instalação** (o *job* não se actualiza a si próprio):
 
