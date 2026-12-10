@@ -404,15 +404,14 @@ storage-contrato:
 # A numeracao e a do §4 do Engineering Standards, e nao se renumera: o gate 11 e
 # o gate 11 em toda a documentacao, nos waivers e nos tickets a jusante.
 #
-# Activos: 1, 2, 3, 4, 9, 11 (KAM-002), 8 (KAM-003) e 6 (KAM-004).
-# Reservado: 5 — tem conteudo desde o KAM-335 e corre em cada PR sem bloquear
-# (ADR-L014) ate o fundador o ligar; por isso nao esta no `ci:`. Ver `ci-5`.
+# Activos: 1, 2, 3, 4, 9, 11 (KAM-002), 8 (KAM-003), 6 (KAM-004) e 5 (KAM-335,
+# ligado pelo fundador a 2026-12-10).
 # Fora de ambito: 10 (SAST), 12-18 (KAM-067, KAM-078, KAM-088).
 
 ## ci: corre todos os gates activos (KAM-002 e o gate 8 do KAM-003)
-ci: ci-1 ci-2 ci-3 ci-3b ci-3c ci-4 ci-6 ci-7 ci-8 ci-9 ci-11 ci-waivers
+ci: ci-1 ci-2 ci-3 ci-3b ci-3c ci-4 ci-5 ci-6 ci-7 ci-8 ci-9 ci-11 ci-waivers
 	@echo
-	@echo "ci: todos os gates activos estao verdes (1, 2, 3, 3b, 3c, 4, 6, 7, 8, 9, 11)."
+	@echo "ci: todos os gates activos estao verdes (1, 2, 3, 3b, 3c, 4, 5, 6, 7, 8, 9, 11)."
 
 ## ci-waivers: valida ci/waivers.yaml (prazo, referencia, alcance)
 ci-waivers:
@@ -612,7 +611,7 @@ compose-prod-lint:
 # Vale pelos dois caminhos, e o segundo e o que parece inofensivo:
 #
 #   1. um *job* novo no `.github/workflows/ci.yaml` acrescenta um **contexto
-#      exigido** ao *ruleset* da `main`, e teria de entrar no `esperados=11`
+#      exigido** ao *ruleset* da `main`, e teria de entrar no `esperados=12`
 #      escrito a mao da porta final;
 #   2. uma linha dentro do `ci-2` — o caminho que o `log-lint` e o `money-lint`
 #      usaram — **nao** cria contexto novo, mas muda o **critério** de um portao
@@ -1395,12 +1394,13 @@ define GATE_RESERVADO
 @$(PYTHON) tools/ci_gate_reservado.py --root $(ROOT) --gate $(1) --nome "$(2)" --ticket "$(3)"
 endef
 
-## ci-5: gate 5 — integracao: os servicos e o armazenamento contra Postgres, fila e S3 reais (KAM-335; nao bloqueia)
+## ci-5: gate 5 — integracao: os servicos e o armazenamento contra Postgres, fila e S3 reais (KAM-335)
 ci-5:
 	@echo "==> gate 5: integracao contra PostgreSQL, fila e armazenamento descartaveis"
-	@# Corre em cada PR e **nao bloqueia**: esta na matriz `gates-reservados`,
-	@# fora do `needs` do agregador e do *ruleset* (ADR-L014). Liga-lo e decisao
-	@# do fundador. O que corre e a lista fechada de `docs/ci.md` §2.
+	@# Bloqueia desde que o fundador o ligou, a 2026-12-10: job
+	@# `gate-5-integracao`, no `needs` do agregador. Antes correu sem bloquear
+	@# na matriz `gates-reservados` (ADR-L014). O que corre e a lista fechada de
+	@# `docs/ci.md` §2.
 	@#
 	@# Os contentores sobem pelo mecanismo do gate 8 — a base e a fila pelo
 	@# `db/gate_bd.py`, com as imagens fixadas la e no `db/fila_do_gate.py`; o

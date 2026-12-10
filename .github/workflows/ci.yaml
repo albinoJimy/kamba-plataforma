@@ -317,50 +317,35 @@ jobs:
         run: make ci-8
 
   # ---------------------------------------------------------------------------
-  # Gates reservados — correm sem bloquear ate o fundador os ligar
+  # Gate 5 — integracao (KAM-335)
   # ---------------------------------------------------------------------------
   #
-  # Os gates reservados existem no §4 do Engineering Standards e sao
-  # implementados pelos tickets que criam o que eles testam. Enquanto nao tem
-  # conteudo ficam aqui a falhar: um job reservado que passasse em silencio
-  # fazia o pipeline parecer que cobre o que nao cobre, e nada obrigaria
-  # ninguem a liga-lo.
-  #
-  # **Sobra so o 5, e desde o KAM-335 tem conteudo:** o `make ci-5` levanta
-  # PostgreSQL, fila e armazenamento e corre contra eles os servicos e a
-  # bateria de contrato do armazenamento (`docs/ci.md` §2). Continua aqui, sem
-  # bloquear, porque liga-lo acrescenta um contexto exigido ao *ruleset* de
-  # `main`, e isso e decisao do fundador. O 7 saiu desta matriz com o KAM-007 e
-  # tem job proprio, sem `continue-on-error` e dentro do `needs` do agregador —
+  # Os servicos como processo, contra PostgreSQL, fila e armazenamento reais em
+  # contentores, e a bateria de contrato do armazenamento (`docs/ci.md` §2, «O
+  # que o gate 5 corre»). Correu sem bloquear na matriz `gates-reservados`
+  # (ADR-L014) ate o fundador o ligar, a 2026-12-10: «Ligar, PR a seguir», e
+  # «So pelos needs» — bloqueia pelo agregador, como o 3b, o 3c, o 6, o 7 e o
+  # 8, sem contexto exigido novo no *ruleset*.
+  # Saiu de la como o 7 com o KAM-007: job proprio, sem `continue-on-error` e
+  # dentro do `needs` do agregador,
   # que e o que distingue «ligado» de «ligado a fingir».
-  #
-  # `continue-on-error: true` para que **nao bloqueiem** o merge hoje — nao estao
-  # nos *required checks* —, mas um vermelho aparece em cada PR.
-  #
-  # O registo e o ADR-L014, por decisao do fundador de 2026-12-09: um gate
-  # reservado corre sem bloquear ate o ticket que o cria o ligar, e so os gates
-  # que a tabela do ADR lista. Outro gate nesta matriz pede linha nova no ADR
-  # (o lint do gate 18 nao o confere: aceita qualquer ADR-L que exista).
-
-  gates-reservados:
-    name: "gate 5 — reservado (nao bloqueia)"
+  gate-5-integracao:
+    name: "gate 5 — integracao"
     runs-on: ubuntu-latest
-    continue-on-error: true
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - gate: 5
-            ticket: KAM-335
     steps:
       - uses: actions/checkout@v5
-      # A toolchain inteira e nao so o Python (KAM-335): o gate 5 arranca os
-      # servicos Node e o AGR, e a suite corre com o `.venv`.
+      # A toolchain inteira e nao so o Python: o gate 5 arranca os servicos
+      # Node e o AGR, e a suite corre com o `.venv`.
       - uses: ./.github/actions/preparar
-      - name: "gate ${{ matrix.gate }} (${{ matrix.ticket }})"
-        run: make ci-${{ matrix.gate }}
+      - name: make ci-5
+        # O alvo levanta os seus proprios contentores, como o gate 8: a base e
+        # a fila pelo `db/gate_bd.py`, o armazenamento pelo
+        # `infra/storage/contrato.py`. A imagem, o digest e as credenciais
+        # descartaveis vivem num sitio so, e o gate corre igual na maquina e no
+        # runner.
+        run: make ci-5
 
   # ---------------------------------------------------------------------------
   # Vigia da prova nocturna — KAM-143
@@ -500,6 +485,7 @@ jobs:
       - gate-3b-nomes-canonicos
       - gate-3c-backlog
       - gate-4-unit
+      - gate-5-integracao
       - gate-6-isolamento
       - gate-7-contratos
       - gate-8-migracoes
@@ -534,11 +520,12 @@ jobs:
             exit 1
           fi
           contados=$(printf '%s' "$resultados" | grep -c '"result": *"success"')
-          # Onze desde o KAM-138, que acrescentou o gate 3c; eram dez desde o
-          # KAM-007, que ligou o gate 7. Este numero e escrito a mao de
+          # Doze desde o KAM-335, que ligou o gate 5; eram onze desde o
+          # KAM-138, que acrescentou o gate 3c, e dez desde o KAM-007, que ligou
+          # o gate 7. Este numero e escrito a mao de
           # proposito: um gate novo que entre no `needs` e nao entre aqui faz a
           # porta falhar, e quem o acrescentou vem ler porque.
-          esperados=11
+          esperados=12
           if [ "$contados" -ne "$esperados" ]; then
             echo "::error::esperava $esperados gates e contei $contados"
             echo "Um gate que desapareca do \`needs\` desapareceria tambem desta"

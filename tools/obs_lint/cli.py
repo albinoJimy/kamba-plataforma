@@ -18,7 +18,7 @@ isso e decisao do fundador — nao de quem escreve o ticket. Vale pelos dois
 caminhos possiveis, e e preciso dize-lo porque o segundo parece inofensivo:
 
 1. um *job* novo no `.github/workflows/ci.yaml` acrescenta um **contexto
-   exigido** ao *ruleset* da `main` (e teria de entrar no `esperados=11`
+   exigido** ao *ruleset* da `main` (e teria de entrar no `esperados=12`
    escrito a mao da porta final);
 2. entrar num alvo `ci-*` que ja existe — o caminho que o `log-lint` e o
    `money-lint` usaram — **nao** cria contexto novo, mas muda o **critério** de

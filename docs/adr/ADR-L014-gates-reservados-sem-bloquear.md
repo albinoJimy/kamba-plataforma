@@ -35,14 +35,15 @@ que o cria o ligar**. Um *gate* é reservado quando o §4 dos *Standards* o nome
 o que ele testa ainda não existe. Fica vermelho à vista em cada PR e não impede a
 fusão.
 
-**Vale só para os *gates* desta lista:**
+**Vale só para os *gates* desta lista, e a lista está vazia desde a versão 1.3.**
+O último, o gate 5 — Integração, foi ligado pelo [`KAM-335`](../../specs/tickets/KAM-335.md)
+por decisão do fundador de 2026-12-10 («Ligar, PR a seguir»): saiu da matriz,
+ganhou o *job* `gate-5-integracao` e entrou no `needs` do agregador. O *job*
+`gates-reservados` saiu do `ci.yaml` com ele, porque a matriz ficava vazia. A
+história da linha está no «Controlo de versões».
 
-| *Gate* | Ticket que a matriz nomeia | Nota |
-|---|---|---|
-| 5 — Integração | KAM-335 (desde a versão 1.1; até lá, KAM-003 na matriz) | O rótulo KAM-003 estava velho: o bloco do KAM-003 (`specs/tickets/KAM-003.md`) não fala do gate 5, do `ci-5` nem de integração, e tem as caixas marcadas (**CONFIRMADO** por leitura). O fundador decidiu a 2026-12-09 «Abrir ticket», e o [`KAM-335`](../../specs/tickets/KAM-335.md) reclama-o. **Desde a versão 1.2 tem conteúdo**: o `make ci-5` corre os serviços e o armazenamento contra dependências reais ([`../ci.md`](../ci.md) §2), e pode ficar verde. Ligá-lo continua a ser decisão dele |
-
-Pôr outro *gate* na matriz `gates-reservados` exige uma linha nova nesta tabela,
-com o ticket que o cria. Essa linha é decisão do fundador, como esta. **O *lint*
+Reservar outro *gate* (recriando a matriz `gates-reservados`) exige devolver a
+esta secção uma tabela com a linha dele e o ticket que o cria. Essa linha é decisão do fundador, como esta. **O *lint*
 não o confere:** o `pipeline.verificar` aceita qualquer `ADR-LNNN` que exista, seja
 qual for o *gate*. Fazê-lo conferir seria mudar o critério de um *gate*, e isso é
 decisão do fundador.
@@ -59,7 +60,9 @@ e uma aprovação que se dá por rotina deixa de ser uma decisão.
 
 - O comentário do `gates-reservados` passa a citar este ADR num comentário de
   linha inteira, que é a forma que o `pipeline.verificar` lê. Com ele,
-  `make ci-18` sai com zero achados contra os *workflows* reais.
+  `make ci-18` sai com zero achados contra os *workflows* reais. Desde a versão
+  1.3 o *job* já não existe, e com ele saiu o `continue-on-error` que o achado
+  acusava.
 - **Não liga o gate 18 ao CI.** O *job* `gate-18-pipeline` do runbook §6.1
   acrescenta um contexto exigido ao *ruleset*, e isso continua a ser decisão do
   fundador. O credor é o KAM-328.
@@ -77,3 +80,4 @@ e uma aprovação que se dá por rotina deixa de ser uma decisão.
 | 1.0 | Dezembro 2026 | Primeira versão, no PR do KAM-078: a decisão do fundador de 2026-12-09 sobre o gate 5 (opção A do runbook §6.2) | Equipa KAMBÁ |
 | 1.1 | Dezembro 2026 | O gate 5 ganha dono: o **KAM-335**, aberto no PR do KAM-328 pela decisão do fundador de 2026-12-09 («Abrir ticket»). A linha da tabela e a matriz `gates-reservados` passam do rótulo velho `KAM-003` para o KAM-335, e a consequência que deixava a linha sem fim fecha. O critério do gate não muda: continua reservado, sem bloquear, até o KAM-335 o ligar | Equipa KAMBÁ |
 | 1.2 | Dezembro 2026 | **KAM-335: o gate 5 passa a ter conteúdo.** O `make ci-5` deixa de ser o `GATE_RESERVADO`: levanta PostgreSQL, fila e SeaweedFS pelo `db/gate_bd.py` e pelo `infra/storage/contrato.py`, corre o ensaio negativo, a suite `tests_integracao` (cada serviço como processo) e a bateria de contrato do armazenamento — a lista fechada está no `docs/ci.md` §2. Pode, por isso, ficar verde, e um vermelho passa a dizer alguma coisa. **A linha do gate 5 fica nesta tabela**: o *job* continua na matriz `gates-reservados`, com `continue-on-error`, fora do `needs` do agregador e do *ruleset*, porque ligá-lo é decisão do fundador. Sai no PR que o ligar | Equipa KAMBÁ |
+| 1.3 | Dezembro 2026 | **KAM-335: o gate 5 é ligado**, por decisão do fundador de 2026-12-10 («Ligar, PR a seguir»). Sai da matriz `gates-reservados` e ganha o *job* `gate-5-integracao`, sem `continue-on-error`, no `needs` do agregador `gates do KAM-002` (`esperados=12`), como o gate 7 com o KAM-007, e sem contexto exigido novo no *ruleset* («Só pelos needs», do fundador, na mesma data). A linha dele sai da tabela, que fica vazia, e o *job* `gates-reservados` sai do `ci.yaml`. A decisão de política mantém-se para um *gate* futuro | Equipa KAMBÁ |
