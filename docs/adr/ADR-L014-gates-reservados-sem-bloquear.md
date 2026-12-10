@@ -39,7 +39,7 @@ fusão.
 
 | *Gate* | Ticket que a matriz nomeia | Nota |
 |---|---|---|
-| 5 — Integração | KAM-335 (desde a versão 1.1; até lá, KAM-003 na matriz) | O rótulo KAM-003 estava velho: o bloco do KAM-003 (`specs/tickets/KAM-003.md`) não fala do gate 5, do `ci-5` nem de integração, e tem as caixas marcadas (**CONFIRMADO** por leitura). O fundador decidiu a 2026-12-09 «Abrir ticket», e o [`KAM-335`](../../specs/tickets/KAM-335.md) reclama-o. Ligá-lo continua a ser decisão dele |
+| 5 — Integração | KAM-335 (desde a versão 1.1; até lá, KAM-003 na matriz) | O rótulo KAM-003 estava velho: o bloco do KAM-003 (`specs/tickets/KAM-003.md`) não fala do gate 5, do `ci-5` nem de integração, e tem as caixas marcadas (**CONFIRMADO** por leitura). O fundador decidiu a 2026-12-09 «Abrir ticket», e o [`KAM-335`](../../specs/tickets/KAM-335.md) reclama-o. **Desde a versão 1.2 tem conteúdo**: o `make ci-5` corre os serviços e o armazenamento contra dependências reais ([`../ci.md`](../ci.md) §2), e pode ficar verde. Ligá-lo continua a ser decisão dele |
 
 Pôr outro *gate* na matriz `gates-reservados` exige uma linha nova nesta tabela,
 com o ticket que o cria. Essa linha é decisão do fundador, como esta. **O *lint*
@@ -76,3 +76,4 @@ e uma aprovação que se dá por rotina deixa de ser uma decisão.
 |---|---|---|---|
 | 1.0 | Dezembro 2026 | Primeira versão, no PR do KAM-078: a decisão do fundador de 2026-12-09 sobre o gate 5 (opção A do runbook §6.2) | Equipa KAMBÁ |
 | 1.1 | Dezembro 2026 | O gate 5 ganha dono: o **KAM-335**, aberto no PR do KAM-328 pela decisão do fundador de 2026-12-09 («Abrir ticket»). A linha da tabela e a matriz `gates-reservados` passam do rótulo velho `KAM-003` para o KAM-335, e a consequência que deixava a linha sem fim fecha. O critério do gate não muda: continua reservado, sem bloquear, até o KAM-335 o ligar | Equipa KAMBÁ |
+| 1.2 | Dezembro 2026 | **KAM-335: o gate 5 passa a ter conteúdo.** O `make ci-5` deixa de ser o `GATE_RESERVADO`: levanta PostgreSQL, fila e SeaweedFS pelo `db/gate_bd.py` e pelo `infra/storage/contrato.py`, corre o ensaio negativo, a suite `tests_integracao` (cada serviço como processo) e a bateria de contrato do armazenamento — a lista fechada está no `docs/ci.md` §2. Pode, por isso, ficar verde, e um vermelho passa a dizer alguma coisa. **A linha do gate 5 fica nesta tabela**: o *job* continua na matriz `gates-reservados`, com `continue-on-error`, fora do `needs` do agregador e do *ruleset*, porque ligá-lo é decisão do fundador. Sai no PR que o ligar | Equipa KAMBÁ |
