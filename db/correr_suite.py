@@ -68,6 +68,9 @@ def main() -> int:
         # KAM-198: o processo de lote do onboarding — o ciclo da fila, o
         # screening como `kamba_app` e a quota entre processos.
         "tests_lote",
+        # KAM-335: o gate 5 — cada servico como processo, contra a base e a
+        # fila reais.
+        "tests_integracao",
     ):
         print(f"suite desconhecida: {directorio!r}", file=sys.stderr)
         return 2
