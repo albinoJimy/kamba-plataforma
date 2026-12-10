@@ -256,7 +256,7 @@ Cinco das dezasseis negativas existem porque a revisão adversarial mediu o furo
 >
 > O critério 3 escreve «o CI falha». Este ticket entrega o *lint* e a medição de que ele morde, e **pára aí**: ligar uma verificação que trava fusões é alteração de **regra de bloqueio**, e isso é decisão do fundador.
 >
-> Vale pelos dois caminhos, e o segundo é o que parece inofensivo: um *job* novo no `ci.yaml` acrescenta um **contexto exigido** ao *ruleset* da `main` (e teria de entrar no `esperados=11` escrito à mão); e uma linha dentro do `ci-2` — o caminho que o `log-lint` e o `money-lint` usaram — não cria contexto novo mas muda o **critério** de um portão que já bloqueia. É a mesma fronteira, por outra porta.
+> Vale pelos dois caminhos, e o segundo é o que parece inofensivo: um *job* novo no `ci.yaml` acrescenta um **contexto exigido** ao *ruleset* da `main` (e teria de entrar no `esperados=12` escrito à mão); e uma linha dentro do `ci-2` — o caminho que o `log-lint` e o `money-lint` usaram — não cria contexto novo mas muda o **critério** de um portão que já bloqueia. É a mesma fronteira, por outra porta.
 >
 > Para ligar, quando essa decisão existir, é **uma linha** no alvo `ci-2` do `Makefile`, ao lado do `@$(MAKE) log-lint`:
 >
@@ -315,3 +315,4 @@ Há uma verificação que lê o **texto servido** em vez do código: `services/a
 | 1.22 | Novembro 2026 | **KAM-225**, propagação do inventário de módulos: o `libs/py-core/src/kamba_core/registo_pg/metricas.py` traz **dois** nomes sem etiquetas — o contador `registo_pg_tecto_recusado_total` (a recusa `42501` sobre `platform.trust_level` lida do registo do PostgreSQL pelo recolector `registo-pg`) e o *gauge* `registo_pg_idade_do_registo_segundos` —, citados pelas regras `confianca_tecto_recusado_no_registo` e `registo_pg_registo_parado`. O §1 e o §2.1 passam a **34 módulos, 163 nomes** e **165** declaradas, com um parágrafo no §2.1 e uma nota no §6. | Equipa KAMBÁ |
 | 1.23 | Novembro 2026 | **KAM-208**: o domínio do `ts_sinais_total{tipo}` passa a dez, com o `comprador_noutra_loja_do_dono`, e o do `ts_varreduras_total{varredura}` a seis, com o `pseudonimos` e o `compradores_do_dono`. Nenhum módulo nem nome novo: as contagens do inventário não se movem. Escrita como 1.22 e renumerada na integração, depois do KAM-225. | Equipa KAMBÁ |
 | 1.24 | Novembro 2026 | **KAM-251**: o consumidor `dono` raspado (`job` `onboarding_provisionamento`), e a `tenant_guard_tecto_recusado_total` servida por quatro processos. Nenhuma contagem muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
+| 1.25 | Dezembro 2026 | KAM-335: o `esperados` do agregador passa a **12**, com o gate 5 ligado por decisão do fundador de 2026-12-10. Só a contagem citada muda | Equipa KAMBÁ |
