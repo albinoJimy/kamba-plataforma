@@ -73,10 +73,24 @@ export const SQL_SOMAR_TENTATIVA_DA_PROVA = `
   UPDATE platform.offboarding_prova SET tentativas = tentativas + 1
    WHERE tenant_id = $1 AND prova = $2 AND usado_at IS NULL RETURNING tentativas`;
 
-/** O `apagar` da porta **não apaga** (o `kamba_app` não tem `DELETE`): marca o desafio usado. */
+/**
+ * O `apagar` da porta **não apaga** (o `kamba_app` não tem `DELETE`): marca o desafio usado.
+ * O `RETURNING` diz quem o marcou: de dois acertos concorrentes, só um ganha.
+ */
 export const SQL_USAR_PROVA = `
   UPDATE platform.offboarding_prova SET usado_at = now()
-   WHERE tenant_id = $1 AND prova = $2 AND usado_at IS NULL`;
+   WHERE tenant_id = $1 AND prova = $2 AND usado_at IS NULL
+  RETURNING 1 AS usada`;
+
+/**
+ * O desafio já estava usado quando este pedido o quis marcar: outro pedido
+ * concorrente chegou primeiro. O `Otp` decide «acertou» antes do `apagar`, e
+ * sem isto dois pedidos com o código certo acertavam os dois (achado da revisão
+ * adversarial do KAM-248).
+ */
+export class ProvaJaUsadaError extends Error {
+  override readonly name = "ProvaJaUsadaError";
+}
 
 /** Consome a ligação: só uma vez, só dentro da validade, só com o *token* certo. */
 export const SQL_CONSUMIR_LIGACAO = `
@@ -142,7 +156,8 @@ export function otpDoEncerramentoNaBase(bd: ClienteSql): RepositorioDeOtp {
     },
     async apagar(tenantId: string) {
       if (!UUID.test(tenantId)) return;
-      await noTenant(bd, tenantId, SQL_USAR_PROVA, [tenantId, "otp"]);
+      const linhas = await noTenant(bd, tenantId, SQL_USAR_PROVA, [tenantId, "otp"]);
+      if (linhas.length === 0) throw new ProvaJaUsadaError("o desafio do OTP ja estava usado");
     },
   };
 }
@@ -195,7 +210,13 @@ export class ProvasNaBase implements ProvasDoTitular {
   }
 
   async otpConfere(tenantId: string, codigo: string): Promise<boolean> {
-    return (await this.#otp.verificar(tenantId, codigo)) === "acertou";
+    try {
+      return (await this.#otp.verificar(tenantId, codigo)) === "acertou";
+    } catch (erro) {
+      // Perdeu a corrida para outro pedido: o desafio é de uso único.
+      if (erro instanceof ProvaJaUsadaError) return false;
+      throw erro;
+    }
   }
 
   async ligacaoDoEmailConfere(tenantId: string, token: string): Promise<boolean> {

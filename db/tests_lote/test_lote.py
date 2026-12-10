@@ -154,6 +154,7 @@ TESTES_OBRIGATORIOS = (
     "o OTP e a ligação conferem uma vez cada, e a base guarda só os resumos",
     "a ligação vencida, a de outro tenant e o token errado não conferem; o OTP esgota às cinco erradas",
     "o pedido do titular abre com as duas provas da base, e o resultado não leva nada do dono",
+    "de dois acertos concorrentes do mesmo OTP, só um confere",
     # KAM-200: o consumidor (1), a escada pela porta com o evento (8 e 9), e as
     # varreduras auditadas com a mudanca de conta (2 e 5).
     "o consumidor como kamba_app: a encomenda do próprio dono dá um auto_compra e o aviso, e a reentrega é duplicada",

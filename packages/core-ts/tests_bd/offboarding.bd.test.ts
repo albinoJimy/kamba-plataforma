@@ -51,6 +51,8 @@ import {
   PortaSemAdaptadorError,
   ProvasNaBase,
   REVOGACAO_SEM_ADAPTADOR,
+  SQL_USAR_PROVA,
+  resumoDoToken,
   SQL_CONTAGEM_DAS_FASES,
   type CanalDaMeta,
   type PortasDaRevogacao,
@@ -713,8 +715,10 @@ describe("as provas do titular na base (KAM-248)", () => {
       [tenant],
     );
     assert.deepEqual(rows.map((r) => r.prova), ["email", "otp"]);
-    const guardado = JSON.stringify(rows);
-    assert.ok(!guardado.includes(otp) && !guardado.includes(token), "o código e o token não se guardam");
+    // Só os resumos: o do e-mail é o `sha256` do token, e o do OTP um HMAC de 64 hexadecimais.
+    assert.equal(rows[0].segredo_hmac, resumoDoToken(token));
+    assert.match(rows[1].segredo_hmac, /^[0-9a-f]{64}$/);
+    assert.ok(rows.every((r) => r.segredo_hmac !== otp && r.segredo_hmac !== token), "o código e o token não se guardam");
 
     assert.equal(await provas.otpConfere(tenant, otp), true);
     assert.equal(await provas.otpConfere(tenant, otp), false, "uso único do OTP");
@@ -749,7 +753,7 @@ describe("as provas do titular na base (KAM-248)", () => {
     const otp = codigo();
     const { token } = await provas.emitirLigacao(tenant);
     await assert.rejects(
-      abrirPedido(lote, { tenantId: tenant, origem: "titular", otp: "999999", tokenDoEmail: token, agora: D0 }, provas),
+      abrirPedido(lote, { tenantId: tenant, origem: "titular", otp: otp === "999999" ? "999998" : "999999", tokenDoEmail: token, agora: D0 }, provas),
       ConfirmacaoIncompletaError,
     );
     // A ligação foi consumida pelo pedido recusado: o titular pede outra.
@@ -760,5 +764,45 @@ describe("as provas do titular na base (KAM-248)", () => {
     const texto = JSON.stringify(v.resultado);
     assert.ok(!texto.includes(otp) && !texto.includes(nova.token), "nem o código nem o token no resultado");
     assert.deepEqual(v.resultado.confirmacoes, ["otp", "email"]);
+  });
+
+  it("de dois acertos concorrentes do mesmo OTP, só um confere", async () => {
+    const tenant = await criarTenant(admin, "off-provas-corrida");
+    meus.push(tenant);
+    const app2 = await ligar("app");
+    try {
+      const um = provasNaBase(app);
+      await um.provas.emitirOtp(tenant, new Telefone("+244 999 000 614", [PEPPER_DAS_PROVAS]));
+      const otp = um.codigo();
+      // O segundo pedido pára à porta do `apagar`, depois de já ter comparado: a
+      // janela da corrida, aberta de propósito e não por sorte.
+      let chegou!: () => void;
+      const chegada = new Promise<void>((r) => { chegou = r; });
+      let soltar!: () => void;
+      const solto = new Promise<void>((r) => { soltar = r; });
+      const bd2 = {
+        async query(sql: string, valores?: readonly unknown[]) {
+          if (sql === SQL_USAR_PROVA) { chegou(); await solto; }
+          return app2.query(sql, valores as unknown[]);
+        },
+      };
+      const dois = new ProvasNaBase({
+        bd: bd2 as unknown as pg.Client,
+        relogio: () => um.relogio.agora,
+        otp: {
+          contadores: new ContadoresEmMemoria(),
+          provedor: new OtpPorSmsLocal({ sms: um.sms, pepperDoDestino: PEPPER_DO_DESTINO_DAS_PROVAS }),
+          chave: PEPPER_DAS_PROVAS,
+          relogio: () => um.relogio.agora,
+        },
+      });
+      const segundo = dois.otpConfere(tenant, otp);
+      await chegada;
+      assert.equal(await um.provas.otpConfere(tenant, otp), true, "o primeiro a marcar confere");
+      soltar();
+      assert.equal(await segundo, false, "o que perdeu a corrida não confere");
+    } finally {
+      await app2.end();
+    }
   });
 });

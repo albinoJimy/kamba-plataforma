@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Documento | `docs/offboarding.md` |
-| Ticket | KAM-098 — Off-boarding: exportação, revogação, purga e certificado; KAM-210 e KAM-218 — o off-boarding em produção |
+| Ticket | KAM-098 — Off-boarding: exportação, revogação, purga e certificado; KAM-210 e KAM-218 — o off-boarding em produção; KAM-248 — o que depende de fora |
 | Estado | **Proposta.** As fases estão na revisão do off-boarding e medidas em `db/tests/test_offboarding.py` e em `packages/core-ts/tests_bd/offboarding.bd.test.ts`; o processo de lote corre as fases do lado TypeScript desde o KAM-210, e as de dados correm no processo `offboarding-dados` desde o KAM-218 (§6 e §7); algumas portas para fora continuam sem adaptador (§6). Todos os prazos são *proposta* |
 | Âmbito | O que acontece, e em que ordem, quando uma PME pede para sair ou quando T&S encerra um tenant suspenso; o que se apaga, o que fica e porquê; e o que fazer quando uma fase pára |
 | Fontes | `docs/tecnica/10` §15.2; `docs/tecnica/08` §8.4, §8.8 e §11; `specs/02` §3.55 e §3.77; ADR-010, ADR-014; E1, E3 §6 |
@@ -150,15 +150,15 @@ desde a `0101` (KAM-248)**: pela decisão do fundador de 2026-12-09 (P4 = A), o 
 `purge_log`.
 
 **As provas do titular (KAM-248).** O OTP ao telefone do dono e a ligação ao e-mail dele guardam-se na base
-(`platform.offboarding_prova`, revisão `0101`): o OTP é o do onboarding (o `Otp` do KAM-116, com os mesmos limites,
-pela porta de SMS), a ligação é um *token* de 32 octetos de que a base só guarda o resumo, e cada prova confere uma
+(`platform.offboarding_prova`, revisão `0101`): o OTP é o do registo (o `Otp` do KAM-086 e do KAM-236, com os mesmos limites,
+pela porta de SMS do KAM-116), a ligação é um *token* de 32 octetos de que a base só guarda o resumo, e cada prova confere uma
 vez. O `ProvasNaBase` é a porta que o `abrirPedido` pede; a entrega da ligação por e-mail e a rota do titular que o
 chama não existem ainda.
 
 **O que falta** (credor **KAM-329**, com a razão de cada um no bloco dele): a rota do titular de ponta a ponta e o
 envio da ligação por e-mail, e a entrega do certificado — não há fornecedor de e-mail escolhido (fundador, KAM-115);
 a Medusa na revogação e o catálogo dela no pacote (a D3 por ratificar); o *token* de cada WABA pelo projecto Doppler
-(P1); o 404 da Graph a uma subscrição já removida, se não ficar medido no KAM-248; o Chatwoot e os trabalhos das
+(P1); decidir se o ramo do 404 do `cancelarSubscricao` fica, agora que a Graph mediu `200` à repetição ([`evidencia/KAM-248.md`](evidencia/KAM-248.md)); o Chatwoot e os trabalhos das
 filas na purga; e o simulacro em *staging*, pelo guião do [`runbooks/offboarding.md`](runbooks/offboarding.md) §4. O
 pedido de eliminação aos fornecedores de LLM e STT é um acto do fundador. A fase `revogacao` medida em *staging* com
 o LiteLLM com base continua por medir (o KAM-247 mediu-a na pilha local). A assinatura do certificado é HMAC, e não
