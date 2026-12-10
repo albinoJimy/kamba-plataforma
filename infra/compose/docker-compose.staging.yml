@@ -288,6 +288,11 @@ services:
       KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR: ${KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR:-}
       KAMBA_SECRET_KEK_TOKEN_CLIENTE: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE:?o cofre entrega a KEK dos tokens de cliente}
       KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR:-}
+      # KAM-335: o *token* do canal da loja de ensaio, como no consumidor. O aviso
+      # do `ConsentGate` (KAM-329) sai desta entrada pelo `Saida`, com a credencial
+      # do canal; sem ela o envio recusa-se (`sem_segredo`), o gate regista
+      # `aviso_nao_saiu` e a loja fica muda. O compose de `prod` nao a tem.
+      KAMBA_SECRET_META_CLIENT_TOKEN__STAGING: ${KAMBA_SECRET_META_CLIENT_TOKEN__STAGING:-}
       KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento}
       KAMBA_STORAGE_BUCKET: ${KAMBA_STORAGE_BUCKET:?o deploy nomeia o bucket}
       KAMBA_STORAGE_REGION: ${KAMBA_STORAGE_REGION:?o deploy nomeia a regiao}

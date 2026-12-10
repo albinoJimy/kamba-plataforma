@@ -240,6 +240,13 @@ class TestCifrado(Guiao):
         self.assertNotIn(COMO["de"], CLASSIFICACAO.base)
         self.assertNotIn(CANAL, valores.Configuracao(RAIZ).terceiros)
 
+    def test_a_entrada_tambem_le_o_token_do_canal(self):
+        # KAM-335: o aviso do ConsentGate sai da entrada pelo Saida, com a credencial do canal. Sem o
+        # token no molde dela, o envio sai sem credencial e a loja fica muda (medido em staging).
+        _, chaves = valores.molde(SERVICOS["worker-canal-entrada"], CLASSIFICACAO)
+        self.assertIn(CANAL, chaves)
+        self.assertIn("KAMBA_SECRET_KEK_TOKEN_CLIENTE", chaves)
+
     def test_sem_o_valor_dado_fica_vazio_e_por_preencher(self):
         r = self.correr_com(None)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -340,7 +347,8 @@ class TestConfiguracaoDoCifrado(unittest.TestCase):
                 valores.Configuracao(RAIZ, self.configuracao(mudar))
 
     def test_recusa_um_cifrado_que_o_servico_dele_nao_le(self):
-        caminho = self.configuracao(lambda t: t.replace("no: worker-canal-consumidor", "no: worker-canal-entrada"))
+        # A entrada le-o desde o KAM-335: o publicador e um servico que nao o le.
+        caminho = self.configuracao(lambda t: t.replace("no: worker-canal-consumidor", "no: worker-canal-publicador"))
         with self.assertRaises(fonte.FormaDesconhecida):
             valores.Classificacao(RAIZ, SERVICOS, valores.Configuracao(RAIZ, caminho))
 

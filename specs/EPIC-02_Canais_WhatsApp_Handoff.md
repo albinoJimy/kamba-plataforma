@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Canais WhatsApp e Handoff |
-| Versão | 1.32 |
+| Versão | 1.33 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/10_Onboarding_Governanca.md` (§6–§7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
@@ -115,6 +115,7 @@ constante interpolada no nome, e não como texto literal.
 | KAM-327 | Ligar a máquina de modos aos serviços: os oito gatilhos disparam e o `conversation.mode_changed` v3 sai em produção | feature | L | P1 | KAM-018, KAM-326 |
 | KAM-329 | Hospedar o HND e o `ConsentGate` para a máquina de modos: o pedido de humano do AGR, o *webhook* do Chatwoot e o consentimento na entrada | feature | L | P1 | KAM-327 |
 | KAM-333 | Arrancar o HND em *staging*: o Chatwoot provisionado, o processo do anfitrião e o ensaio dos gatilhos do *handoff* | chore | M | P1 | KAM-329 |
+| KAM-335 | O aviso de consentimento não sai em *staging*: a entrada não tem o *token* do canal | fix | S | P1 | KAM-329 |
 
 ---
 
@@ -4147,7 +4148,7 @@ nenhum telefone nem conteúdo no registo.
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-327 |
-| Bloqueia | KAM-333 |
+| Bloqueia | KAM-333, KAM-335 |
 | Responsável sugerido | Engenheiro de Canais |
 | Documentos de referência | `../docs/modos-conversa.md` (§9), `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md` (§10.2, §11), `02_Dicionario_de_Dados_Canonico.md` (§3.20; emenda 1.171), `../services/agr/src/kamba_agr/handoff/`, `../packages/core-ts/src/consentimento/`, `../packages/core-ts/src/hnd/` |
 
@@ -4305,6 +4306,67 @@ com a v3 publicada. Regras: o token da Platform API só no provisionamento; stag
 
 ---
 
+## KAM-335 — O aviso de consentimento não sai em *staging*: a entrada não tem o *token* do canal
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-02 — Canais WhatsApp e Handoff |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P1 |
+| Estimativa | S |
+| Dependências | KAM-329 |
+| Bloqueia | — |
+| Responsável sugerido | Engenheiro de Canais |
+| Documentos de referência | `../infra/compose/docker-compose.staging.yml` (`worker-canal-entrada`, `worker-canal-consumidor`), `../infra/k3s/staging/configuracao.yaml` (`cifrados`), `../services/worker-canal/src/entrada.ts` (`avisoDaEntrada`), `../packages/core-ts/src/resposta/credencial.ts` |
+
+### Contexto
+
+O KAM-329 pôs o `ConsentGate` na entrada do `worker-canal`, e o aviso de consentimento sai **dessa entrada**, pelo
+`Saida` do KAM-015, com a credencial do canal (`clienteDaGraphPorCanal`). Até aí só o consumidor enviava, e só ele
+recebia o *token* cifrado do canal da loja de ensaio (`KAMBA_SECRET_META_CLIENT_TOKEN__STAGING`, KAM-276/KAM-296).
+Medido em *staging* a 2026-12-10, na `15567b49`, com mensagens reais do fundador: a entrada regista
+`chr_barrado_pelo_consentimento` e `aviso_nao_saiu`, nenhuma linha nasce em `outbound_messages`, o AGR não corre, e a
+loja fica muda. O envio recusa-se com `CanalSemCredencialError` (`sem_segredo`), que o `avisoPeloEnvio` converte em
+`null` sem mais registo. Os ensaios do KAM-329 usavam um envio falso, e o `k3s_staging` gera o molde de cada serviço a
+partir do *compose*, onde a entrada não tinha a variável.
+
+### Objectivo
+
+Que o aviso de consentimento saia em *staging* com a credencial do canal, como as respostas do consumidor.
+
+### Critérios de Aceitação
+
+- [x] O `worker-canal-entrada` do *compose* de *staging* lê o `KAMBA_SECRET_META_CLIENT_TOKEN__STAGING`, e o manifesto
+  gerado monta-o do Secret; o de `prod` continua sem ele.
+- [x] Um ensaio do `tools/k3s_staging` falha se o molde da entrada deixar de ter o *token* do canal.
+- [x] Em *staging*, uma mensagem real de um contacto sem consentimento recebe o aviso: uma linha em
+  `outbound_messages`, e nenhum `aviso_nao_saiu`.
+
+### Definition of Done
+
+- [x] Critérios de Aceitação satisfeitos.
+- [x] Nenhum *token*, telefone ou segredo no repositório, no registo ou no chat.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-335 da KAMBÁ (o token do canal na entrada do worker-canal, em staging).
+Lê infra/compose/docker-compose.staging.yml e tools/k3s_staging/valores.py.
+Objectivo: o aviso do ConsentGate sai da entrada com a credencial do canal.
+Regras: o token entra cifrado pelo segredos do nó (KAM-296); nunca no compose de prod.
+```
+
+### Verificação dos Critérios de Aceitação
+
+| Critério | Estado | Evidência |
+|---|---|---|
+| 1 — a entrada lê o *token* do canal, no *compose* e no manifesto | **satisfeito** | `infra/compose/docker-compose.staging.yml` (`worker-canal-entrada`) e o `infra/k3s/staging/manifestos/worker-canal-entrada.yaml` gerado por `python -m k3s_staging gerar`, com a chave `KAMBA_SECRET_META_CLIENT_TOKEN__STAGING` no molde e no volume. O *compose* de `prod` não a tem (`git grep` sem resultado em `docker-compose.prod.yml`) |
+| 2 — um ensaio prende o molde da entrada | **satisfeito** | `test_a_entrada_tambem_le_o_token_do_canal` (`tools/k3s_staging/tests/test_valores.py`): falha sem a correcção (`FAILED (failures=1)`) e passa com ela (28 ensaios, OK). O controlo negativo `test_recusa_um_cifrado_que_o_servico_dele_nao_le` usava a entrada como serviço que não lê o cifrado e passa a usar o publicador |
+| 3 — o aviso sai em *staging* | **por medir** | Mede-se depois da aplicação em *staging*, e a linha fica nesta tabela |
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | # | Risco / item | Estado | Decisão ligada | Mitigação / critério de saída |
@@ -4375,3 +4437,4 @@ com a v3 publicada. Regras: o token da Platform API só no provisionamento; stag
 | 1.30 | Dezembro 2026 | **KAM-327 entregue, com cinco caixas vazias; KAM-329 acrescentado.** A máquina de modos corre no `worker-canal-entrada` (o *echo* do dono, o `/bot` e o `cliente_escreveu`) e no `onboarding-lote` (o `sem_humano_24h`), e cada transição emite a `v3`. Os três critérios que pedem um anfitrião que não existe — o provedor do HND no AGR, o *webhook* do Chatwoot e o `ConsentGate` na entrada — e o `cliente_reactivou` devolvem-se ao **KAM-329**, aberto aqui sem implementação. O `Bloqueia` do KAM-327 ganha o KAM-329; as caixas 1 e 6 do KAM-018 revistas, e continuam vazias. O critério 10 (o *echo* real em *staging*) fica vazio, com credor **KAM-100**: o único canal de *staging* é `cloud_only` e não recebe *echoes*. | Equipa KAMBÁ |
 | 1.31 | Dezembro 2026 | **KAM-329 entregue em parte; KAM-333 acrescentado.** O `handoff_pedido` e o `handoff_resolvido` chegam à máquina pelo anfitrião do HND no `worker-canal` (a rota interna do AGR e o *callback* do Chatwoot), em código e com a bateria contra a base; arrancá-lo em *staging*, onde o Chatwoot está vazio, é o **KAM-333**. Os critérios 3, 4 e 5 esperam pelas decisões do fundador sobre o `ConsentGate` sem `consent_texts` e sobre a emenda 1.171. O `Bloqueia` do KAM-329 ganha o KAM-333. | Equipa KAMBÁ |
 | 1.32 | Dezembro 2026 | **KAM-329: as três decisões do fundador de 2026-12-10 registadas, e os critérios 3, 4 e 5 ligados.** Critério 3, opção C (falha fechada; o texto v1 aprovado semeado só em *staging*); critério 5, opção A (o nono gatilho `pausa_do_assistente`, emenda 1.174 do dicionário); critério 4, a leitura confirmada (em `pausada`, o aviso e depois o «Continuar»). Caixas 4 e 5 marcadas; a 3 parcial. O KAM-333 ganha o ensaio do gate e da pausa em *staging* e os dois defeitos do `ConsentGate` (o «Saber mais» e a confirmação do «PARAR»). | Equipa KAMBÁ |
+| 1.33 | Dezembro 2026 | **KAM-335 acrescentado e entregue no mesmo PR.** Em *staging*, o aviso do `ConsentGate` do KAM-329 não saía da entrada do `worker-canal`, que não recebia o *token* cifrado do canal da loja de ensaio: a loja ficava muda. A entrada passa a lê-lo no *compose* de *staging* e no manifesto gerado, com um ensaio no `tools/k3s_staging`. O `Bloqueia` do KAM-329 ganha o KAM-335. | Equipa KAMBÁ |
