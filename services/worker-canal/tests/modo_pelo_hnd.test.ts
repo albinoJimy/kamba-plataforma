@@ -10,6 +10,7 @@ import { modoPeloHnd } from "../src/entrada.ts";
 
 const T = "11111111-1111-4111-8111-111111111111";
 const V = "33333333-3333-4333-8333-333333333333";
+const ABERTA = JSON.stringify({ external_id: "cw-1", estado: "waiting" });
 const ORIGEM = { contactId: "22222222-2222-4222-8222-222222222222", wamid: "wamid.X" };
 
 function montar(resposta: () => Promise<Response>) {
@@ -30,7 +31,7 @@ function montar(resposta: () => Promise<Response>) {
 }
 
 test("com o HND a abrir, a porta antiga nao corre", async () => {
-  const { modo, pedidos, porta } = montar(async () => new Response("{}", { status: 200 }));
+  const { modo, pedidos, porta } = montar(async () => new Response(ABERTA, { status: 200 }));
   await modo(T, V, "humano", ORIGEM);
   assert.deepEqual(porta, []);
   assert.equal(pedidos.length, 1);
@@ -43,7 +44,7 @@ test("com o HND a abrir, a porta antiga nao corre", async () => {
 });
 
 test("a mesma mensagem da a mesma passagem, outra mensagem outra", async () => {
-  const { modo, pedidos } = montar(async () => new Response("{}", { status: 200 }));
+  const { modo, pedidos } = montar(async () => new Response(ABERTA, { status: 200 }));
   await modo(T, V, "humano", ORIGEM);
   await modo(T, V, "humano", ORIGEM);
   await modo(T, V, "humano", { ...ORIGEM, wamid: "wamid.Y" });
@@ -54,6 +55,8 @@ test("a mesma mensagem da a mesma passagem, outra mensagem outra", async () => {
 
 for (const [nome, resposta] of [
   ["degradada", async () => new Response("{}", { status: 503 })],
+  // Uma repeticao cuja primeira tentativa nunca abriu no Chatwoot: 200, sem conversa.
+  ["repetida sem conversa", async () => new Response(JSON.stringify({ external_id: "", estado: "waiting" }), { status: 200 })],
   ["recusada", async () => new Response("{}", { status: 401 })],
   ["sem resposta", async () => Promise.reject(new TypeError("rede"))],
 ] as const) {
@@ -65,7 +68,7 @@ for (const [nome, resposta] of [
 }
 
 test("a pausa nao passa pelo HND", async () => {
-  const { modo, pedidos, porta } = montar(async () => new Response("{}", { status: 200 }));
+  const { modo, pedidos, porta } = montar(async () => new Response(ABERTA, { status: 200 }));
   await modo(T, V, "pausada", ORIGEM);
   assert.equal(pedidos.length, 0);
   assert.deepEqual(porta, [[T, V, "pausada"]]);

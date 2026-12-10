@@ -392,7 +392,13 @@ export function modoPeloHnd(d: {
         }),
         signal: AbortSignal.timeout(ESPERA_DO_HND_MS),
       }).then(
-        (r) => r.status,
+        // Um 200 sem `external_id` e uma passagem repetida que nunca abriu no Chatwoot
+        // (a linha ficou `waiting` sem conversa): nao e uma passagem aberta.
+        async (r) => {
+          const corpo = (await r.json().catch(() => null)) as { external_id?: unknown } | null;
+          const aberta = typeof corpo?.external_id === "string" && corpo.external_id !== "";
+          return r.status === 200 && !aberta ? -1 : r.status;
+        },
         () => 0,
       );
       if (estado === 200) return;

@@ -21,7 +21,7 @@
  */
 
 import { serve } from "@hono/node-server";
-import { healthz } from "@kamba/core-ts";
+import { healthz, vigiarConjunto } from "@kamba/core-ts";
 import {
   ClienteDoChatwoot,
   type ClienteSql,
@@ -49,6 +49,9 @@ export const ESPERA_POR_CHAMADA_MS = 2_500;
 
 /** Ligações do *pool*. *Proposta*: duas réplicas de 192 MiB, e a base tem tecto por papel. */
 export const LIGACOES = 8;
+
+/** O tecto de espera por uma ligação livre do *pool*. *Proposta*. */
+export const ESPERA_POR_LIGACAO_MS = 2_000;
 
 const SEGREDO_DA_API = "agr_internal_token";
 
@@ -136,13 +139,17 @@ export function montar(ligacao: pg.ClientBase, tenantId: string, p: Portas) {
 }
 
 /** A montagem do `criarAppDoHnd`: cada chamada tira uma ligação do *pool* e devolve-a. */
-export function montagem(pool: Pick<pg.Pool, "connect">, p: Portas): MontagemDoHnd {
+export function montagem(pool: { connect(): Promise<Pick<pg.PoolClient, "release"> & pg.ClientBase> }, p: Portas): MontagemDoHnd {
   async function com<T>(tenantId: string, f: (m: ReturnType<typeof montar>) => Promise<T>): Promise<T> {
     const ligacao = await pool.connect();
     try {
-      return await f(montar(ligacao, tenantId, p));
-    } finally {
+      const r = await f(montar(ligacao, tenantId, p));
       ligacao.release();
+      return r;
+    } catch (erro) {
+      // Uma ligação que falhou pode ter ficado a meio de uma transacção: destrói-se.
+      ligacao.release(erro instanceof Error ? erro : true);
+      throw erro;
     }
   }
   return {
@@ -165,8 +172,16 @@ async function principal(): Promise<void> {
     provider: new EnvSecretProvider({ ambiente }),
     obrigatorios: [SEGREDO_DA_API],
   });
-  const pool = new pg.Pool({ connectionString: exigir("KAMBA_HND_DB_URL"), max: LIGACOES });
-  pool.on("error", (erro) => log.excepcao(erro, "ligacao_caiu"));
+  // O `application_name` e o `produtor` do `conversation.mode_changed` (KAM-282):
+  // sem ele o publicador bloqueia o evento. O tecto de espera por uma ligacao livre
+  // cabe no do AGR com as tres chamadas ao Chatwoot (7,5 s + 2 s < 10 s).
+  const pool = new pg.Pool({
+    connectionString: exigir("KAMBA_HND_DB_URL"),
+    application_name: "worker-canal:hnd",
+    max: LIGACOES,
+    connectionTimeoutMillis: ESPERA_POR_LIGACAO_MS,
+  });
+  vigiarConjunto(pool, "ligacao_da_base_caiu", log);
   const fila = criarFilaDoEspelho(exigir("KAMBA_QUEUE_URL"));
   const callback = exigir("KAMBA_HND_CALLBACK_URL").replace(/\/+$/, "");
   const app = criarAppDoHnd(

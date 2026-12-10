@@ -1,0 +1,11 @@
+# Lista de saidas de `worker-canal-hnd` — KAM-067 criterio 9; servico do KAM-333.
+#
+# Negado por omissao: o que nao esta em `destinos` nao sai.
+#
+# O anfitriao do HND so fala com servicos da rede interna: o Chatwoot
+# (`http://chatwoot:3000`), o AGR (`http://agr:8000`), a base e a fila. Nada
+# sai para fora do cluster, pelo que a lista e vazia.
+version: 1
+servico: worker-canal-hnd
+por_omissao: negar
+destinos: []
