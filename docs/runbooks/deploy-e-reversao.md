@@ -289,10 +289,20 @@ que o `aprovacao.py` já lê.
 - **O registo é o de contentores do GitHub**, mas a visibilidade dos pacotes não se
   muda pelo `gh`: a API REST de pacotes não tem rota para isso, e um pacote
   publicado por *workflow* nasce privado, sem herdar a visibilidade do repositório.
-  A forma (o fundador na interface web, ou um *token* só de leitura num `Secret` do
-  espaço) voltou ao fundador.
-- **O *scanner*** foi medido (Trivy e Grype contra uma imagem nossa) e proposto; a
-  escolha é do fundador.
+  A forma voltou ao fundador, que a 2026-12-10 escolheu «A: mudas na web».
+- **O *scanner*** foi medido (Trivy e Grype contra uma imagem nossa). A 2026-12-10
+  o fundador escolheu «Trivy + Grype relatório»: o Trivy 0.77.0, fixado pelo
+  *digest*, decide o gate 14; o Grype corre como segundo varrimento, só para
+  relatório, e não bloqueia. Ligar o gate 14 continua a ser decisão dele.
+
+**Passo do fundador, depois da primeira publicação** (credor: o fundador). Em
+GitHub → o repositório → *Packages*, para cada pacote que o *workflow* publicou
+(seis imagens: `agr`, `com`, `gwy`, `onboarding-web`, `worker-canal` e `db`):
+*Package settings* → *Danger Zone* → *Change visibility* → *Public* (o caminho na
+interface é INDÍCIO, lido da documentação do GitHub). A mudança é só num sentido:
+um pacote público não volta a privado (CONFIRMADO na mesma documentação). Até ele a fazer, o *job* do
+cluster não consegue puxar as imagens, e o *deploy* falha fechado. A data e os
+pacotes mudados registam-se no bloco do KAM-328.
 
 ## 7. O que não está feito, e porquê
 
@@ -314,4 +324,4 @@ que o `aprovacao.py` já lê.
 | 0.1 | Novembro 2026 | Primeira versão, na preparação do KAM-078 (lote 24): o caminho, o *rolling*, a reversão automática e a manual, a guarda do *smoke*, e a proposta de ligação ao fundador. Nunca ensaiado contra um *host* | Equipa KAMBÁ |
 | 0.2 | Dezembro 2026 | O deploy em `staging` pelo `python -m release staging` (§3.1): o `aplicar` do k3s com reversão automática para a revisão de antes, medido contra o nó. O gatilho automático passa a três opções ao fundador, com o conflito do gate 11 (§6.3) | Equipa KAMBÁ |
 | 0.3 | Dezembro 2026 | As decisões do fundador de 2026-12-09: o gate 5 pela opção A (ADR-L014, §6.2), o gatilho pela opção C com ticket próprio (KAM-328, §6.3), a guarda do *smoke* a abortar em `staging` (§5) e o ensaio das 1.500 mensagens adiado para o KAM-102 (§7) | Equipa KAMBÁ |
-| 0.4 | Dezembro 2026 | A primeira volta do KAM-328 (§6.3): as etiquetas criadas, a visibilidade dos pacotes devolvida ao fundador (não há rota na API para a mudar) e o *scanner* medido e proposto. O gate 5 ganha dono, o KAM-333 | Equipa KAMBÁ |
+| 0.4 | Dezembro 2026 | A primeira volta do KAM-328 (§6.3): as etiquetas criadas, a visibilidade dos pacotes devolvida ao fundador (não há rota na API para a mudar) e o *scanner* medido e proposto. O gate 5 ganha dono, o KAM-333. As respostas do fundador de 2026-12-10 (Trivy com o Grype só para relatório; a visibilidade mudada por ele na web, com o passo dele no §6.3) | Equipa KAMBÁ |
