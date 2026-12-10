@@ -160,6 +160,14 @@ class TestBase(_ComRepositorio):
         self._commit()
         self._um_achado_contra(base, f"{NOVA}_nova.py: falta `fase")
 
+    def test_nome_fora_do_ascii_e_com_espaco_conta_como_novo(self) -> None:
+        # Sem `-z`, o git citava «"db/.../0102_migra\\303\\247\\303\\243o.py"» e a revisão escapava.
+        for nome in (f"{NOVA}_migração.py", f"{NOVA}_com espaço.py"):
+            with self.subTest(nome=nome):
+                self._revisao(nome, SEM_DOWN)
+                self._commit()
+                self.assertIn(nome, migracoes.novas(self.raiz, self.base))
+
     def test_so_a_pasta_das_revisoes_e_so_o_nivel_dela(self) -> None:
         (self.pasta / "sub").mkdir()
         (self.pasta / "sub" / f"{NOVA}_funda.py").write_text(SEM_DOWN, encoding="utf-8")

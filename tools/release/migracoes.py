@@ -79,17 +79,18 @@ def novas(raiz: Path, base: str) -> set[str]:
     if resolvida is None or resolvida.returncode != 0:
         raise ValueError(f"a base {base!r} não se resolve num commit")
     # `--no-renames`: uma revisão nova parecida com uma apagada sairia como R, e não como A.
+    # `-z`: sem ele o git cita um nome fora do ASCII (`core.quotepath`), e a revisão escapava.
     diff = _git(
-        "diff", "--name-only", "--no-renames", "--diff-filter=A",
+        "diff", "--name-only", "-z", "--no-renames", "--diff-filter=A",
         f"{resolvida.stdout.strip()}...HEAD", "--", PASTA,
     )
     if diff.returncode != 0:
         raise ValueError(f"git diff contra a base {base!r} falhou: {diff.stderr.strip()}")
     prefixo = PASTA + "/"
     return {
-        linha[len(prefixo):]
-        for linha in diff.stdout.splitlines()
-        if linha.startswith(prefixo) and "/" not in linha[len(prefixo):]
+        caminho[len(prefixo):]
+        for caminho in diff.stdout.split("\0")
+        if caminho.startswith(prefixo) and "/" not in caminho[len(prefixo):]
     }
 
 
