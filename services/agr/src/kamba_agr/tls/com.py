@@ -10,7 +10,7 @@ modulo e esse credor para as que falam com o COM.
 
 | Tool | Rota | Estado |
 |---|---|---|
-| `get_price_stock` | `POST /internal/offer-view` | ligada, **sem *facts* numericos** |
+| `get_price_stock` | `POST /internal/offer-view` | ligada, com *fact* `price` (KAM-331) |
 | `propose_cart` | `POST /internal/propose-cart` | ligada, com *fact* `total` |
 | `criar_pedido` | `POST /internal/create-order` | ligada |
 | `get_order_status` | `POST /internal/get-order` | ligada |
@@ -20,25 +20,27 @@ O `search_catalog` fala com o **IDX** (§6.2) e nao com o COM: o `idx.candidatos
 vive na base da plataforma (ADR-006), e o executor dele esta em `tls/idx.py`,
 ligado pelo KAM-061.
 
-## O `get_price_stock` nao devolve *facts*, e isso e um achado e nao um atalho
+## O `get_price_stock` devolve o *fact* `price` e nao o `stock`
 
-O §6.2 diz que ele «devolve *facts* `price` e `stock`». A `OfferView` do §3.2 —
-que e o que o `getOfferView` da porta entrega — tem `precoTipo`,
-`precoDisplay`, `stockModo`, `disponibilidade` e `atualizadoAt`, e **nenhum
-numero**: o preco vem **ja formatado** («preco opaco», KAM-043) e o stock vem
-como *modo* e nao como quantidade, porque o §5.4 poe a quantidade no Registo e
-da a `offer_terms` so o modo.
+O §6.2 diz que ele «devolve *facts* `price` e `stock`». Ate ao KAM-331 a
+`OfferView` (§3.39/§3.40) nao tinha numero nem nome, e este executor nao
+devolvia *fact* nenhum: o renderizador so mostra o preco com um *fact* `price`
+inteiro para o `sku`, e em staging «quero carregador» deu `stg-carregador - `,
+sem nome e sem preco. A emenda 1.172 deu a vista o `nome`, o `precoMinor` (o
+`offer_terms.preco_minor`, em cadeia de digitos) e a `currency`.
 
-Logo um *fact* `price` construido daqui teria de levar uma **cadeia** no `value`,
-e o dicionario manda dinheiro em unidade menor inteira; e um *fact* `stock`
-teria de levar um modo onde o KAM-032 espera uma quantidade. Inventar um numero
-a partir de um texto formatado era o pior dos dois mundos — um numero com
-proveniencia a dizer o que ninguem mediu.
+* **`price`**: so com `precoMinor` em digitos **e** `currency` `AOA`, porque o
+  `value` de um *fact* e em centimos de AOA (§3.30, emenda 1.39) e o *fact* nao
+  leva moeda. Sem isso — um `sob_consulta`, ou um COM anterior a emenda — nao
+  ha *fact*, e o renderizador nao diz numero nenhum, que e o lado seguro.
+* **`stock`**: **nao**. A `offer_terms` tem o modo e nao a quantidade (o §5.4
+  poe-na no Registo), e um *fact* `stock` levava um modo onde o KAM-032 espera
+  uma quantidade. O modo continua nos dados (`stock_modo`, `disponibilidade`).
+* **`nome`**: nos dados, como no `search_catalog`, para o `tools_read` completar
+  a oferta que chegou sem ele (a negociacao do KAM-220).
 
-Por isso este executor devolve os **dados** (que e o que o `compose` precisa
-para dizer o preco pelo texto que o COM formatou) e **nenhum *fact***, e a
-divergencia fica devolvida com o credor na verificacao do bloco KAM-178: dar
-numero ao `get_price_stock` e alargar a `OfferView` do §3.39/§3.40, que e canon.
+O numero vai **so** no *fact*, e nao nos dados: o preco nunca vai em prompt
+(ADR-007), e o que o modelo pode ver e o `preco_display`, que ja era texto.
 
 ## O ambito de dados do `get_order_status` e **do executor**
 
@@ -274,8 +276,9 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
     proximo_fact = _contador()
 
     def get_price_stock(pedido: Pedido) -> Resposta:
-        """Uma `OfferView` por `sku`. **Sem *facts***: ver a nota do módulo."""
+        """Uma `OfferView` por `sku`, com *fact* `price` (ver a nota do módulo)."""
         linhas = []
+        facts = []
         for sku in pedido.args.skus:  # type: ignore[attr-defined]
             try:
                 vista = cliente.chamar(
@@ -293,9 +296,28 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                 if erro.codigo != NOT_FOUND:
                     raise
                 continue
+            sku_lido = str(vista.get("sku", sku))
+            minor = vista.get("precoMinor")
+            if (
+                isinstance(minor, str)
+                and minor.isascii()
+                and minor.isdigit()
+                and vista.get("currency") == "AOA"
+                and vista.get("precoTipo") != "sob_consulta"
+            ):
+                facts.append(
+                    Fact(
+                        fact_id=proximo_fact(),
+                        kind="price",
+                        value=int(minor),
+                        retrieved_at=_agora(),
+                        sku=sku_lido,
+                    )
+                )
             linhas.append(
                 {
-                    "sku": str(vista.get("sku", sku)),
+                    "sku": sku_lido,
+                    "nome": str(vista.get("nome") or ""),
                     "preco_tipo": str(vista.get("precoTipo", "")),
                     "preco_display": vista.get("precoDisplay"),
                     "stock_modo": str(vista.get("stockModo", "")),
@@ -305,7 +327,7 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
             )
         if not linhas:
             raise ErroDeBackend(NOT_FOUND, "nenhum dos skus esta no catalogo")
-        return Resposta(data={"linhas": tuple(linhas)})
+        return Resposta(data={"linhas": tuple(linhas)}, facts=tuple(facts))
 
     def propose_cart(pedido: Pedido) -> Resposta:
         """O total somado no **backend**, com *fact* `total` (ADR-007)."""

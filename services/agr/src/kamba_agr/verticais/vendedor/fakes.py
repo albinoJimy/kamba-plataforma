@@ -49,6 +49,7 @@ from ...tls.erros import (
     Fact,
 )
 from ...tls.especificacoes import ErroDeBackend, Pedido, Resposta
+from ...validador.render import SOB_CONSULTA_DISPLAY, preco_display
 
 #: O instante dos *facts* de ensaio. Fixo para que uma bateria nao dependa do
 #: relogio; quem precisar de o mover passa `retrieved_at` ao construir.
@@ -167,7 +168,15 @@ class BackendDeEnsaio:
         return Resposta(data={"candidatos": tuple(candidatos)})
 
     def get_price_stock(self, pedido: Pedido) -> Resposta:
-        """*Facts* `price` e `stock` por `sku`, com `retrieved_at` (§6.2)."""
+        """A forma do executor real (`tls/com.py`): linhas e *fact* `price`.
+
+        **Sem *fact* `stock`**, porque o real nao o tem: a `OfferView` traz o
+        modo e nao a quantidade. Este duplo devolvia `nome`, `price` e `stock`
+        quando o real nao devolvia nenhum, e foi assim que o preco em falta
+        escapou aos ensaios ate staging (KAM-331). O
+        `test_o_duplo_tem_a_forma_do_executor_real` (`test_com.py`) prende as
+        duas formas uma a outra.
+        """
         self._contar("get_price_stock")
         self._avaria("get_price_stock")
         facts: list[Fact] = []
@@ -179,6 +188,14 @@ class BackendDeEnsaio:
                     "sku": produto.sku,
                     "nome": produto.designacao,
                     "preco_tipo": produto.preco_tipo,
+                    "preco_display": (
+                        SOB_CONSULTA_DISPLAY
+                        if produto.preco_minor is None
+                        else preco_display(produto.preco_minor, produto.preco_tipo)
+                    ),
+                    "stock_modo": "garantido",
+                    "disponibilidade": "em stock",
+                    "atualizado_at": self.retrieved_at,
                 }
             )
             # Um `sob_consulta` **nao** leva *fact* `price`: o preco nao existe,
@@ -186,7 +203,6 @@ class BackendDeEnsaio:
             # proveniencia a dizer que o fato e de graca.
             if produto.preco_minor is not None:
                 facts.append(self._fact("price", produto.preco_minor, produto.sku))
-            facts.append(self._fact("stock", produto.stock, produto.sku))
         return Resposta(data={"linhas": tuple(linhas)}, facts=tuple(facts))
 
     def propose_cart(self, pedido: Pedido) -> Resposta:

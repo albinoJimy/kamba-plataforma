@@ -348,7 +348,7 @@ jobs:
       matrix:
         include:
           - gate: 5
-            ticket: KAM-331
+            ticket: KAM-332
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6

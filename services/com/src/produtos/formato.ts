@@ -286,6 +286,12 @@ export function vistaDaOferta(
     // dizer-lhe «preço sob consulta» no campo da disponibilidade escondia-o.
     disponibilidade: DISPONIBILIDADE[termos.stockModo],
     atualizadoAt: termos.atualizadoAt,
+    // KAM-331: o número e o nome, ao lado do texto. O `precoMinor` é o da
+    // coluna mesmo num preço vencido: o modo efectivo (`a_partir_de`) vai no
+    // `precoTipo`, e é ele que diz ao renderizador que o número é um mínimo.
+    nome: termos.nome,
+    precoMinor: termos.precoMinor,
+    currency: termos.currency,
     avisos: avisosDaOferta(termos, agora),
   };
 }

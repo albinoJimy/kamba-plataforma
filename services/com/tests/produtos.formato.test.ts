@@ -300,17 +300,24 @@ test("a disponibilidade nao muda com o preco: sob_consulta pode estar em stock",
   assert.equal(vista.disponibilidade, "em stock");
 });
 
-test("criterio 2: a vista tem os seis campos do contrato, mais os avisos", () => {
+test("criterio 2: a vista tem os nove campos do contrato, mais os avisos", () => {
   const vista = vistaDaOferta(oferta(), AGORA);
   assert.deepEqual(Object.keys(vista).sort(), [
     "atualizadoAt",
     "avisos",
+    "currency",
     "disponibilidade",
+    "nome",
     "precoDisplay",
+    "precoMinor",
     "precoTipo",
     "sku",
     "stockModo",
   ]);
+  // KAM-331: o número e o nome são os da linha, e não derivados do texto.
+  assert.equal(vista.nome, "Arroz 5 kg");
+  assert.equal(vista.precoMinor, 1_250_000n);
+  assert.equal(vista.currency, "AOA");
   // O `atualizadoAt` é a coluna `atualizado_at` e não um `greatest` dos dois
   // instantes anuláveis do §5.4 — ver a razão na revisão `0028`.
   assert.equal(vista.atualizadoAt, oferta().atualizadoAt);

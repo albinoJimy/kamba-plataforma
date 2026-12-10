@@ -771,6 +771,41 @@ async def _toque(conversa: _Conversa, carrinho: dict[str, Any], indice: int) -> 
 # -------------------------------------------------------- erros e degradacao
 
 
+class TestNomeDaOfertaNoPrecoEStock(unittest.TestCase):
+    """KAM-330: a `OfferView` do COM nao traz nome, e o nome da pesquisa fica."""
+
+    @staticmethod
+    def _sem_nome(preco_tipo: str | None) -> BackendDeEnsaio:
+        """O duplo com a linha do executor real (`tls/com.py`): sem `nome`."""
+
+        class SemNome(BackendDeEnsaio):
+            def get_price_stock(self, pedido):  # noqa: N805
+                resposta = super().get_price_stock(pedido)
+                linhas = tuple(
+                    {
+                        "sku": linha["sku"],
+                        "preco_tipo": linha["preco_tipo"] if preco_tipo is None else preco_tipo,
+                    }
+                    for linha in resposta.data["linhas"]
+                )
+                return type(resposta)(data={"linhas": linhas}, facts=resposta.facts)
+
+        return SemNome()
+
+    def _resposta(self, backend: BackendDeEnsaio) -> str:
+        grafo, _, backend, saida, _ = montar(backend=backend)
+        correr(grafo, estado_de("quanto custa a camisa azul?"))
+        self.assertEqual(backend.chamadas.get("get_price_stock"), 1)
+        return saida.textos[-1]
+
+    def test_a_linha_sem_nome_nao_apaga_o_nome_da_pesquisa(self) -> None:
+        # A forma do incidente de staging: o modo do preco vem, o nome nao.
+        self.assertIn("SKU-100 - Camisa Azul - 12 500 Kz", self._resposta(self._sem_nome(None)))
+
+    def test_um_modo_de_preco_vazio_nao_apaga_o_da_pesquisa(self) -> None:
+        self.assertIn("SKU-100 - Camisa Azul - 12 500 Kz", self._resposta(self._sem_nome("")))
+
+
 class TestErrosDeNegocio(unittest.TestCase):
     """Criterio 6: chegam ao `compose` **e nao criam pedido**."""
 
