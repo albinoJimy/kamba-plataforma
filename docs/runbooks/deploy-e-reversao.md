@@ -297,12 +297,60 @@ que o `aprovacao.py` já lê.
 
 **Passo do fundador, depois da primeira publicação** (credor: o fundador). Em
 GitHub → o repositório → *Packages*, para cada pacote que o *workflow* publicou
-(seis imagens: `agr`, `com`, `gwy`, `onboarding-web`, `worker-canal` e `db`):
+(sete imagens, mais a do *runner*: `agr`, `com`, `gwy`, `onboarding-web`, `pay`, `worker-canal`, `db` e `release`):
 *Package settings* → *Danger Zone* → *Change visibility* → *Public* (o caminho na
 interface é INDÍCIO, lido da documentação do GitHub). A mudança é só num sentido:
 um pacote público não volta a privado (CONFIRMADO na mesma documentação). Até ele a fazer, o *job* do
 cluster não consegue puxar as imagens, e o *deploy* falha fechado. A data e os
 pacotes mudados registam-se no bloco do KAM-328.
+
+### 6.4 O *job* que puxa (KAM-328, segunda volta)
+
+**O que corre sozinho.** Em cada `push` para `main`, o *workflow*
+`.github/workflows/release.yaml` faz o seguinte:
+
+1. constrói as sete imagens nossas e publica-as por *digest*, com o `${{ github.token }}`;
+2. assina-as com `cosign` *keyless*;
+3. tira o SBOM e o varrimento de cada uma, com o Trivy, mais o relatório do Grype, que não bloqueia;
+4. recusa uma migração sem `fase` (`python -m release migracoes`);
+5. gera o `release.lock` e o `release.json`;
+6. publica, assina e atesta a imagem do *runner* (`kamba/release`), e move-lhe a etiqueta `staging`.
+
+O gate 14 **não corre**: está desligado. Os artefactos ficam na disposição que o
+`make ci-14` lê, para se medir à mão.
+
+No cluster, um `CronJob` no espaço `kamba-release` corre o `python -m release puxar`:
+
+1. confere a atestação da etiqueta `staging` e a assinatura de cada imagem, antes de
+   qualquer escrita;
+2. extrai a árvore do *digest* atestado;
+3. corre o §3.1 com `--sem-objectos-do-cluster`;
+4. corre a guarda do *smoke*, que aborta sem as listas de produção e **pára antes do
+   gate 16**;
+5. grava o desfecho no `ConfigMap` `kamba-release` de `kamba-staging`;
+6. se o desfecho é `reversao_falhou`, emite o alerta `reversao_falhou` (P1, §4.2) ao
+   Alertmanager de `staging`.
+
+Um *digest* já tentado não se repete: para repetir, apaga-se a chave `digest` desse
+`ConfigMap`.
+
+**Passos do operador, uma vez por instalação** (o *job* não se actualiza a si próprio):
+
+1. O fundador muda para públicos os oito pacotes (§6.3). Sem isso, o *kubelet* não
+   puxa as imagens.
+2. Os objectos do cluster que o *job* não escreve (o `Namespace` e o `ClusterRole`
+   e o `ClusterRoleBinding` do resolvedor) já os aplicou o deploy à mão do §3.1: o
+   espaço `kamba-staging` existe (lido no nó a 2026-12-10). Se o `gerar` os mudar,
+   voltam a aplicar-se à mão, pelo §3.1.
+3. Aplica o `infra/k3s/release/puxar.yaml`, com a imagem do *runner* posta por
+   *digest* pelo comando do cabeçalho desse ficheiro. A imagem tem de ser uma que o
+   `cosign verify` confirme com a identidade do *workflow* de `main`. Repete-se
+   quando a imagem que corre o *job* muda.
+
+As permissões são só `Role`. Em `kamba-staging`, as do `aplicar`, sem `secrets`.
+Fora desse espaço, só `get` por `resourceNames`: o `ConfigMap`
+`kube-system/kamba-ambiente` e a `EndpointSlice` `default/kubernetes`. Na prática,
+`pods/exec` mais criar Pods equivale a ler os Secrets do espaço (INDÍCIO).
 
 ## 7. O que não está feito, e porquê
 
@@ -313,8 +361,8 @@ pacotes mudados registam-se no bloco do KAM-328.
 | O fio ponta a ponta contra o `meta-sim` | O `worker-canal` monta o cliente da Graph sem base configurável (`clienteDaGraphPorCanal({ cofre })`), pelo que uma resposta sai sempre para `graph.facebook.com`. Tornar a base configurável é uma porta de saída nova — eixo de segurança, decisão a tomar antes | coordenação / fundador |
 | Gate 15 ao número real (≤ 15 s, p95 de 20) | Não há número de teste da app Meta de *staging* | KAM-102 |
 | `paga` via sandbox ProxyPay | Credenciais do sandbox | KAM-056 |
-| Alerta para `reversao_falhou` | Não há *pipeline* que o emita | KAM-328 |
-| O gatilho automático `merge → staging` | O gate 11 recusa `secrets.*` num *workflow*, e a API e o registo do nó não são públicos. O fundador escolheu a opção C (puxar) a 2026-12-09 | KAM-328 |
+| Alerta para `reversao_falhou` | Escrito no `puxar` (§6.4); por medir no cluster, porque o *job* ainda não está instalado | KAM-328 |
+| O gatilho automático `merge → staging` | Escrito (§6.4): o *workflow* e o *job* que puxa. Falta a primeira corrida em `main`, a visibilidade dos pacotes (o fundador) e a instalação do *job* (o operador, dito antes à coordenação) | KAM-328 |
 | O *smoke* em `staging` | A guarda aborta sem as listas de produção, e o fundador decidiu a 2026-12-09 mantê-la assim (§5) | o fundador, ao criar o projecto `prod` do cofre |
 
 ## 8. Controlo de versões
@@ -324,4 +372,4 @@ pacotes mudados registam-se no bloco do KAM-328.
 | 0.1 | Novembro 2026 | Primeira versão, na preparação do KAM-078 (lote 24): o caminho, o *rolling*, a reversão automática e a manual, a guarda do *smoke*, e a proposta de ligação ao fundador. Nunca ensaiado contra um *host* | Equipa KAMBÁ |
 | 0.2 | Dezembro 2026 | O deploy em `staging` pelo `python -m release staging` (§3.1): o `aplicar` do k3s com reversão automática para a revisão de antes, medido contra o nó. O gatilho automático passa a três opções ao fundador, com o conflito do gate 11 (§6.3) | Equipa KAMBÁ |
 | 0.3 | Dezembro 2026 | As decisões do fundador de 2026-12-09: o gate 5 pela opção A (ADR-L014, §6.2), o gatilho pela opção C com ticket próprio (KAM-328, §6.3), a guarda do *smoke* a abortar em `staging` (§5) e o ensaio das 1.500 mensagens adiado para o KAM-102 (§7) | Equipa KAMBÁ |
-| 0.4 | Dezembro 2026 | A primeira volta do KAM-328 (§6.3): as etiquetas criadas, a visibilidade dos pacotes devolvida ao fundador (não há rota na API para a mudar) e o *scanner* medido e proposto. O gate 5 ganha dono, o KAM-333. As respostas do fundador de 2026-12-10 (Trivy com o Grype só para relatório; a visibilidade mudada por ele na web, com o passo dele no §6.3) | Equipa KAMBÁ |
+| 0.4 | Dezembro 2026 | A primeira volta do KAM-328 (§6.3): as etiquetas criadas, a visibilidade dos pacotes devolvida ao fundador (não há rota na API para a mudar) e o *scanner* medido e proposto. O gate 5 ganha dono, o KAM-333. As respostas do fundador de 2026-12-10 (Trivy com o Grype só para relatório; a visibilidade mudada por ele na web, com o passo dele no §6.3). A segunda volta: o §6.4, o *workflow* de *release* e o *job* que puxa, por instalar | Equipa KAMBÁ |

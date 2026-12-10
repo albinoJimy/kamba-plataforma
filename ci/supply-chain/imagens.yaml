@@ -448,6 +448,73 @@ imagens:
       Compensacao em vigor: digest fixado, e so corre no ensaio local da instalacao.
       Em falta: SBOM por imagem e varrimento das camadas (KAM-078).
 
+  # KAM-328: o workflow de release (`.github/workflows/release.yaml`) e a imagem
+  # do runner que o job do cluster corre (`infra/release/Dockerfile`). Os tres
+  # primeiros so dao o binario, copiado para a imagem do runner e para o runner
+  # das Actions; o Trivy e o Grype correm como passos `docker://` do workflow.
+  - nome: ghcr.io/sigstore/cosign/cosign
+    etiqueta: v3.1.6
+    digest: "sha256:7d08ec40d6f6fd9ced81a498c367ee6d4dd90d73218f58a791f78661bdbef769"
+    lido_em: "2026-12-10"
+    lido_de: "docker buildx imagetools inspect ghcr.io/sigstore/cosign/cosign:v3.1.6 (indice OCI multi-arquitectura)"
+    componentes:
+      - cosign
+    cosign: por_apurar
+    cosign_razao: >-
+      Nao se apurou com que identidade o projecto assina as suas imagens.
+      Compensacao em vigor: digest fixado; so se copia o binario, que assina e
+      verifica as nossas. Em falta: verificar a assinatura do proprio cosign.
+
+  - nome: gcr.io/go-containerregistry/crane
+    etiqueta: v0.22.1
+    digest: "sha256:1f968817b95790bed063f71175aa6b8ff879fa17064020415f3e18bb6e6a36e1"
+    lido_em: "2026-12-10"
+    lido_de: "docker buildx imagetools inspect gcr.io/go-containerregistry/crane:v0.22.1 (indice OCI multi-arquitectura)"
+    componentes:
+      - crane
+    cosign: por_apurar
+    cosign_razao: >-
+      Nao se apurou se ha assinatura cosign publicada para esta imagem.
+      Compensacao em vigor: digest fixado; so se copia o binario.
+
+  - nome: registry.k8s.io/kubectl
+    etiqueta: v1.37.4
+    digest: "sha256:ffa73f706fa1bd37dee6b5300670334b0275a8754ac263f7623b1ff51e219c21"
+    lido_em: "2026-12-10"
+    lido_de: "docker buildx imagetools inspect registry.k8s.io/kubectl:v1.37.4 (lista de manifestos multi-arquitectura)"
+    componentes:
+      - kubectl
+    cosign: por_apurar
+    cosign_razao: >-
+      Nao se conferiu a assinatura que o projecto Kubernetes publica para as
+      imagens do registry.k8s.io. Compensacao em vigor: digest fixado; so se
+      copia o binario.
+
+  - nome: ghcr.io/aquasecurity/trivy
+    etiqueta: 0.77.0
+    digest: "sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36"
+    lido_em: "2026-12-10"
+    lido_de: "docker buildx imagetools inspect ghcr.io/aquasecurity/trivy:0.77.0 (indice OCI); o mesmo digest da medicao do KAM-328 de 2026-12-10"
+    componentes:
+      - trivy
+    cosign: por_apurar
+    cosign_razao: >-
+      Nao se conferiu a assinatura do Trivy. Compensacao em vigor: digest
+      fixado, a 0.77.0 fica fora do intervalo do GHSA-69fq-xp46-6x23, e nunca
+      pelo `trivy-action` nem pelo `setup-trivy` (KAM-328).
+
+  - nome: ghcr.io/anchore/grype
+    etiqueta: v0.122.1
+    digest: "sha256:661583704a253c0448ed63998b5ea2cd9d5a76ee71eedc4aed439b8ce3e93a1c"
+    lido_em: "2026-12-10"
+    lido_de: "docker buildx imagetools inspect ghcr.io/anchore/grype:v0.122.1 (lista de manifestos); o mesmo digest da medicao do KAM-328"
+    componentes:
+      - grype
+    cosign: por_apurar
+    cosign_razao: >-
+      Nao se conferiu a assinatura do Grype. Compensacao em vigor: digest
+      fixado, e corre so como relatorio: nao decide nada.
+
 # Codigo que lanca contentores sem passar por um compose. Um
 # `subprocess.run(["docker", "run", imagem])` nao e um manifesto, e nenhum
 # leitor estruturado o encontra: o ficheiro declara-se aqui, com a constante de

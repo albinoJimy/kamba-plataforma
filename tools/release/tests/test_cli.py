@@ -126,6 +126,18 @@ class TestCli(unittest.TestCase):
     def test_ficheiro_inexistente_e_2(self) -> None:
         self.assertEqual(_correr("reconciliar", "--ensaio", str(self.pasta / "nao.json"))[0], 2)
 
+    def test_migracoes_chama_o_verificar_e_um_achado_e_1(self) -> None:
+        # KAM-328, criterio 7: o subcomando so liga o `migracoes.verificar` a raiz.
+        from release import migracoes
+        from unittest import mock
+
+        with mock.patch.object(migracoes, "verificar", return_value=["db/x.py: sem fase"]) as verificar:
+            codigo, texto = _correr("migracoes")
+        self.assertEqual((codigo, verificar.call_args.args[0]), (1, RAIZ.resolve()))
+        self.assertIn("db/x.py: sem fase", texto)
+        with mock.patch.object(migracoes, "verificar", return_value=[]):
+            self.assertEqual(_correr("migracoes")[0], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

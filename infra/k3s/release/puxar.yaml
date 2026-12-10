@@ -1,0 +1,318 @@
+# O *job* que puxa a release e a implanta em `staging` (KAM-328, opcao C do fundador).
+#
+# Escrito a mao, na forma do `tools/k3s_staging/yaml_estrito.py` (o ensaio do
+# `tools/release/tests/test_puxar.py` le-o por ele). NAO o aplica o `aplicar` nem o
+# `puxar`: aplica-o o operador, uma vez por instalacao, com o kubeconfig dele, e de novo
+# quando a imagem do *runner* que corre o *job* mudar. O *job* nao se actualiza a si proprio.
+#
+# ## A imagem, que este ficheiro nao traz
+#
+# O contentor do CronJob **nao tem a chave da imagem**, de proposito: o gate 11
+# (`tools/supply_chain/imagens.py`) le essa chave em qualquer YAML, e exige um digest
+# registado no inventario; o da `kamba/release` so existe depois do *workflow*, e uma
+# referencia por preencher era um achado `imagem-sem-digest` ou `imagem-nao-resolvida`.
+# O operador poe-na na instalacao, por *digest*, sem editar o ficheiro:
+#
+#   PYTHONPATH=tools python -c 'import json, pathlib, sys; from k3s_staging import yaml_estrito as y; l = y.ler(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")); [o["spec"]["jobTemplate"]["spec"]["template"]["spec"]["containers"][0].update(image=sys.argv[2]) for o in l["items"] if o["kind"] == "CronJob"]; print(json.dumps(l))' \
+#     infra/k3s/release/puxar.yaml ghcr.io/<dono>/kamba/release@sha256:<64> \
+#     | kubectl --kubeconfig <o do operador> apply --server-side --field-manager kamba-release-operador -f -
+#
+# Sem esse passo o `kubectl` recusa o CronJob: um contentor sem imagem nao e valido.
+#
+# ## O espaco `kamba-release`
+#
+# Sem NetworkPolicy: o *job* sai ao registo de contentores e ao sigstore, e o
+# `kamba-staging` nega tudo. A conta `puxador` **nao tem permissao nenhuma** aqui:
+# so `Role` noutros espacos, nunca `ClusterRole` (criterio 5, emendado a 2026-12-10).
+apiVersion: "v1"
+kind: "List"
+items:
+  - apiVersion: "v1"
+    kind: "Namespace"
+    metadata:
+      name: "kamba-release"
+      labels:
+        pod-security.kubernetes.io/audit: "restricted"
+        pod-security.kubernetes.io/enforce: "restricted"
+        pod-security.kubernetes.io/warn: "restricted"
+  - apiVersion: "v1"
+    kind: "ServiceAccount"
+    metadata:
+      name: "puxador"
+      namespace: "kamba-release"
+    automountServiceAccountToken: false
+    # O que o `aplicar` e o `release staging` pedem ao `kubectl` neste espaco
+    # (`tools/k3s_staging/aplicar.py`, `tools/release/staging.py`), e o ConfigMap do desfecho:
+    #   apply --server-side   get, create e patch de cada tipo que os manifestos trazem
+    #                         (o Namespace e as ClusterRole saltam: `--sem-objectos-do-cluster`)
+    #   get, delete           configmaps (a marca `base-preparada`, os moldes dos passos), jobs
+    #   rollout status/undo   deployments; o `undo --to-revision` procura nas replicasets
+    #   exec, logs            pods/exec, pods/log, e os pods de cada Deployment e Job
+    #   patch, delete         cronjobs (a reversao)
+    # Sem `secrets`: o `aplicar` nunca le o Secret dos valores. MAS `pods/exec` e criar
+    # Deployments e Jobs (que criam Pods que montam esse Secret) equivale, na pratica, a
+    # le-lo: quem tem esta conta tem os valores de `staging` (INDICIO, pela forma como o
+    # RBAC do Kubernetes avalia a criacao de Pods, nao medido). O `get` no `pods/exec` e o
+    # do `kubectl exec` por *websocket*, nas versoes que o pedem (INDICIO).
+  - apiVersion: "rbac.authorization.k8s.io/v1"
+    kind: "Role"
+    metadata:
+      name: "puxador"
+      namespace: "kamba-staging"
+    rules:
+      - apiGroups:
+          - ""
+        resources:
+          - "configmaps"
+        verbs:
+          - "get"
+          - "create"
+          - "patch"
+          - "delete"
+      - apiGroups:
+          - ""
+        resources:
+          - "services"
+          - "serviceaccounts"
+          - "persistentvolumeclaims"
+        verbs:
+          - "get"
+          - "create"
+          - "patch"
+      - apiGroups:
+          - ""
+        resources:
+          - "pods"
+        verbs:
+          - "get"
+          - "list"
+          - "watch"
+      - apiGroups:
+          - ""
+        resources:
+          - "pods/log"
+        verbs:
+          - "get"
+      - apiGroups:
+          - ""
+        resources:
+          - "pods/exec"
+        verbs:
+          - "create"
+          - "get"
+      - apiGroups:
+          - "apps"
+        resources:
+          - "deployments"
+        verbs:
+          - "get"
+          - "list"
+          - "watch"
+          - "create"
+          - "patch"
+      - apiGroups:
+          - "apps"
+        resources:
+          - "replicasets"
+        verbs:
+          - "get"
+          - "list"
+          - "watch"
+      - apiGroups:
+          - "batch"
+        resources:
+          - "jobs"
+        verbs:
+          - "get"
+          - "list"
+          - "watch"
+          - "create"
+          - "patch"
+          - "delete"
+      - apiGroups:
+          - "batch"
+        resources:
+          - "cronjobs"
+        verbs:
+          - "get"
+          - "list"
+          - "create"
+          - "patch"
+          - "delete"
+      - apiGroups:
+          - "networking.k8s.io"
+        resources:
+          - "networkpolicies"
+        verbs:
+          - "get"
+          - "create"
+          - "patch"
+  - apiVersion: "rbac.authorization.k8s.io/v1"
+    kind: "RoleBinding"
+    metadata:
+      name: "puxador"
+      namespace: "kamba-staging"
+    roleRef:
+      apiGroup: "rbac.authorization.k8s.io"
+      kind: "Role"
+      name: "puxador"
+    subjects:
+      - kind: "ServiceAccount"
+        name: "puxador"
+        namespace: "kamba-release"
+    # A trava do `aplicar`: o cluster diz que e `staging` (`exigir_cluster_de_staging`).
+  - apiVersion: "rbac.authorization.k8s.io/v1"
+    kind: "Role"
+    metadata:
+      name: "puxador"
+      namespace: "kube-system"
+    rules:
+      - apiGroups:
+          - ""
+        resources:
+          - "configmaps"
+        verbs:
+          - "get"
+        resourceNames:
+          - "kamba-ambiente"
+  - apiVersion: "rbac.authorization.k8s.io/v1"
+    kind: "RoleBinding"
+    metadata:
+      name: "puxador"
+      namespace: "kube-system"
+    roleRef:
+      apiGroup: "rbac.authorization.k8s.io"
+      kind: "Role"
+      name: "puxador"
+    subjects:
+      - kind: "ServiceAccount"
+        name: "puxador"
+        namespace: "kamba-release"
+    # O endereco da API, para a saida do resolvedor (`api_do_cluster`). Pelo nome: o
+    # `resourceNames` nao serve um `list` por etiqueta. Nome CONFIRMADO no no a 2026-12-10.
+  - apiVersion: "rbac.authorization.k8s.io/v1"
+    kind: "Role"
+    metadata:
+      name: "puxador"
+      namespace: "default"
+    rules:
+      - apiGroups:
+          - "discovery.k8s.io"
+        resources:
+          - "endpointslices"
+        verbs:
+          - "get"
+        resourceNames:
+          - "kubernetes"
+  - apiVersion: "rbac.authorization.k8s.io/v1"
+    kind: "RoleBinding"
+    metadata:
+      name: "puxador"
+      namespace: "default"
+    roleRef:
+      apiGroup: "rbac.authorization.k8s.io"
+      kind: "Role"
+      name: "puxador"
+    subjects:
+      - kind: "ServiceAccount"
+        name: "puxador"
+        namespace: "kamba-release"
+    # So o espaco `kamba-release` chega ao Alertmanager de `staging`, e so na porta dele
+    # (`--web.listen-address=0.0.0.0:9093` em `infra/k3s/staging/manifestos/alertmanager.yaml`),
+    # para o alerta `reversao_falhou`. A etiqueta `kubernetes.io/metadata.name` poe-na o
+    # proprio Kubernetes em cada espaco. O resto do que o Alertmanager recebe (a `rede-ops`)
+    # nao muda.
+  - apiVersion: "networking.k8s.io/v1"
+    kind: "NetworkPolicy"
+    metadata:
+      name: "alertmanager-recebe-do-release"
+      namespace: "kamba-staging"
+    spec:
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: "alertmanager"
+      policyTypes:
+        - "Ingress"
+      ingress:
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: "kamba-release"
+          ports:
+            - port: 9093
+              protocol: "TCP"
+  - apiVersion: "batch/v1"
+    kind: "CronJob"
+    metadata:
+      name: "puxar"
+      namespace: "kamba-release"
+      labels:
+        app.kubernetes.io/name: "puxar"
+    spec:
+      # *Proposta*: de cinco em cinco minutos. Uma release igual a ultima sai logo com 0.
+      schedule: "*/5 * * * *"
+      concurrencyPolicy: "Forbid"
+      successfulJobsHistoryLimit: 3
+      failedJobsHistoryLimit: 3
+      jobTemplate:
+        spec:
+          # Um deploy que falha nao se repete no mesmo Job: decide a corrida seguinte.
+          # *Proposta*: duas horas, para um deploy pendurado nao travar o `Forbid` para sempre.
+          backoffLimit: 0
+          activeDeadlineSeconds: 7200
+          template:
+            metadata:
+              labels:
+                app.kubernetes.io/name: "puxar"
+            spec:
+              # So aqui: o *job* fala com a API pela conta dele (o `tokenFile` do kubeconfig).
+              automountServiceAccountToken: true
+              containers:
+                - name: "puxar"
+                  # Sem a chave da imagem: ver o cabecalho.
+                  imagePullPolicy: "IfNotPresent"
+                  command:
+                    - "python"
+                    - "-m"
+                    - "release"
+                    - "puxar"
+                    - "--referencia"
+                    - "ghcr.io/albinojimy/kamba/release"
+                    - "--identidade"
+                    - "https://github.com/albinoJimy/kamba-plataforma/.github/workflows/release.yaml@refs/heads/main"
+                  env:
+                    - name: "HOME"
+                      value: "/tmp"
+                  resources:
+                    limits:
+                      cpu: "1"
+                      memory: "1Gi"
+                    requests:
+                      cpu: "100m"
+                      memory: "256Mi"
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                      drop:
+                        - "ALL"
+                    readOnlyRootFilesystem: true
+                    runAsGroup: 65534
+                    runAsNonRoot: true
+                    runAsUser: 65534
+                    seccompProfile:
+                      type: "RuntimeDefault"
+                  volumeMounts:
+                    - mountPath: "/tmp"
+                      name: "tmp"
+              enableServiceLinks: false
+              restartPolicy: "Never"
+              securityContext:
+                fsGroup: 65534
+                runAsNonRoot: true
+                seccompProfile:
+                  type: "RuntimeDefault"
+              serviceAccountName: "puxador"
+              volumes:
+                - emptyDir:
+                    sizeLimit: "2Gi"
+                  name: "tmp"

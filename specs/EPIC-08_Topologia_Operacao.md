@@ -6178,7 +6178,7 @@ saídas, e a escolha é do fundador:**
 
 | Opção | O que é | Custo |
 |---|---|---|
-| A | O fundador muda a visibilidade na interface web, uma vez por pacote, depois da primeira publicação. São seis imagens: `agr`, `com`, `gwy`, `onboarding-web` e `worker-canal` (os 15 serviços `build:` do *compose* de produção saem de 5 `Dockerfile`) e a `db` do `k3s_staging` | seis cliques, uma vez; uma imagem nova pede outro. Segundo o resumo da mesma página, uma imagem pública não volta a privada (**NÃO VERIFICADO** à letra) |
+| A | O fundador muda a visibilidade na interface web, uma vez por pacote, depois da primeira publicação. São oito imagens: `agr`, `com`, `gwy`, `onboarding-web` e `worker-canal` (os 15 serviços `build:` do *compose* de produção saem de 5 `Dockerfile`), o `pay` (que só o *compose* de `staging` constrói), a `db` do `k3s_staging` e a `release` do *job* que puxa. A primeira volta contou seis, sem o `pay` nem a `release`; corrigido na segunda | oito cliques, uma vez; uma imagem nova pede outro. Segundo o resumo da mesma página, uma imagem pública não volta a privada (**NÃO VERIFICADO** à letra) |
 | B | As imagens ficam privadas, e o *job* do cluster lê-as com um *token* clássico só com `read:packages`, num `Secret` do espaço `kamba-staging`, que o fundador cria | um segredo no cluster, com prazo e renovação; o GitHub continua sem segredo nenhum |
 
 Recomendação: **A.** É a que a decisão de 2026-12-09 já queria (imagens
@@ -6286,6 +6286,52 @@ Kubernetes recusa a quem cria uma `ClusterRole` sem as permissões que ela dá.
   dispensaria a segunda leitura (**NÃO VERIFICADO** contra o uso que o `aplicar`
   lhe dá).
 
+### Segunda volta (2026-12-10): o *workflow* e o *job* que puxa
+
+Pedida pela coordenação a 2026-12-10, no mesmo PR, com quatro limites:
+- o *workflow* não entra como contexto exigido nem nos `needs` do agregador;
+- nenhum critério de gate muda, nem o `../ci/thresholds.yaml`;
+- só `staging`;
+- o gate 14 fica desligado.
+
+Nenhum dos quatro se tocou. **Nada se aplicou ao cluster**: o *job* instala-o o operador, e
+cada reaplicação diz-se antes à coordenação.
+
+| Peça | Ficheiros | O que faz |
+|---|---|---|
+| *Workflow* de *release* | `../.github/workflows/release.yaml` | Em `push` para `main` e `workflow_dispatch`: o `plano` lê o que se constrói do *compose* de produção e do comando das imagens; hoje são 7 `Dockerfile` e 15 serviços. As `imagens` constroem, publicam por *digest* com o `${{ github.token }}` e conferem o *digest* contra o registo. Assinam com `cosign` *keyless*, tiram o SBOM e o varrimento do Trivy, e o relatório do Grype, que não bloqueia. As `migracoes` vêm a seguir. O `lock-e-runner` faz o `release.lock`, o `release.json` e a imagem do *runner*, que assina, atesta e etiqueta `staging`. A `aprovacao-medida` é medição e não gate. Em `pull_request` que lhe mexa, só constrói |
+| Imagem do *runner* | `../infra/release/Dockerfile`, `../infra/release/egress.yaml` | A `PYTHON_IMAGE` do `db/Dockerfile`, como `nobody`. Leva o `kubectl` v1.37.4, o `cosign` v3.1.6 e o `crane` v0.22.1, copiados de imagens oficiais fixadas por *digest* (medido a 2026-12-10), e a árvore do *commit* sem `docs/` nem `specs/` |
+| O *job* que puxa | `../tools/release/puxar.py`, `../infra/k3s/release/puxar.yaml` | O §6.4 do runbook: atestação e assinaturas antes de qualquer escrita, a árvore extraída do *digest* atestado, o `release staging`, a guarda do *smoke*, o `ConfigMap` do desfecho e o alerta. Corre no espaço `kamba-release`, com `Role` só, sem `secrets` |
+| Objectos do cluster com o operador | `../tools/k3s_staging/aplicar.py` | `--sem-objectos-do-cluster` salta o que não tem espaço. A `EndpointSlice` da API lê-se pelo nome `kubernetes` (**CONFIRMADO** no nó a 2026-12-10, k3s v1.37.2), para o `resourceNames` servir |
+| Migrações | `../tools/release/migracoes.py`, `../db/migrations/README.md` | Cada revisão nova declara `fase` (`expand`, `contract` ou `expand-only`). `expand` e `contract` exigem um `downgrade()` com corpo. As revisões até à 0100 ficam dispensadas (`shortcut:` no código) |
+| Inventário do gate 11 | `../ci/supply-chain/imagens.yaml`, `../ci/supply-chain/licencas.yaml` | As cinco imagens novas, com `cosign: por_apurar`, e as licenças: Apache-2.0 nas cinco. CONFIRMADO para o crane, o kubectl e o Trivy; INDÍCIO para o cosign e o Grype, que a detecção do GitHub dá como NOASSERTION |
+
+**Medido nesta árvore:**
+- 226 testes do `release` (33 do `puxar`) e 125 do `k3s_staging`, verdes;
+- `k3s_staging check` conforme; `release pipeline`: «0 gates saltados sem registo»; `release migracoes`: 0 achados;
+- o gate 11 (`supply_chain check`), corrido no contentor do *runner*, que tem `cosign`, com 0 achados. O ensaio negativo, uma cópia do *workflow* com `secrets.X`, dá o achado `chave-estatica-no-ci`;
+- a imagem do *runner* constrói, e dentro dela o `kubectl`, o `cosign`, o `crane` e o `import release, k3s_staging` correm;
+- duas mutações à mão no `puxar` (tirar a recusa das assinaturas; correr a guarda sem deploy) avermelham os testes.
+
+**Por medir, só a primeira corrida o mede:**
+- o *digest* do `--metadata-file` com o *driver* do *runner* (se divergir do registo, o *job* falha de propósito);
+- o OIDC do `cosign` num passo `run:`;
+- a forma do envelope do `cosign verify-attestation`;
+- o `tokenFile` num *kubeconfig*;
+- a rota do Alertmanager;
+- a saída do *pod* ao registo e ao sigstore;
+- o `canario` do gate 11, que passou dos 1500 s nesta máquina.
+
+**Decisões *proposta*:**
+- o `schedule` de cinco em cinco minutos e o `activeDeadlineSeconds` de 7200;
+- o `endsAt` do alerta a 24 h;
+- o *job* sai 1 depois de qualquer deploy, porque nada é verde sem o *smoke* e o gate 16;
+- um *digest* já tentado não se repete sozinho.
+
+**Uma inferência a levar ao fundador:** uma revisão `expand-only` sem `downgrade()`
+provavelmente parte o gate 8, que desce até `base` (NÃO VERIFICADO). Mudar isso é mudar o
+critério de um gate.
+
 ### Verificação dos Critérios de Aceitação
 
 Quinze caixas (11 critérios e 4 linhas de DoD). **Nenhuma marcada**: cada uma
@@ -6296,14 +6342,14 @@ ramo `feature/KAM-328-gatilho-por-puxar`, sobre a `main` em `ea306edc` e integra
 | # | Critério | Estado | Evidência | Credor |
 |---|---|---|---|---|
 | 1 | As três decisões prévias | **parcial** | As etiquetas existem (`gh label list`, 2026-12-09). O registo é o do GitHub, mas a visibilidade não se muda pelo `gh` (secção acima). O *scanner* está medido e proposto, e a licença só se regista em `../ci/licenses.yaml` depois da escolha | este ticket; o fundador respondeu a 2026-12-10 (o *scanner* e a forma da visibilidade). Falta a licença em `../ci/licenses.yaml` e a visibilidade mudada por ele depois da primeira publicação |
-| 2 | *Workflow* que constrói e publica por *digest* com o `github.token` | **vazia** | Não se escreveu: publicar sem visibilidade decidida deixa pacotes privados que o *job* não lê | este ticket (as duas respostas chegaram a 2026-12-10) |
-| 3 | `cosign` *keyless*, SBOM e varrimento por imagem; `make ci-14` contra os artefactos reais | **vazia** | O formato do varrimento já foi conferido contra o `imagem.py` (secção da medição). Falta o *pipeline*. O *scanner* está escolhido: Trivy para o gate, Grype só para relatório | este ticket; ligar o gate 14, o fundador |
-| 4 | O `release.lock` dos *digests* construídos | **vazia** | Precisa dos *digests* do critério 2 | este ticket |
-| 5 | O *job* no cluster, com `Role` e não `ClusterRole` | **vazia** | O desenho mediu que o `aplicar` escreve objectos do cluster e lê fora do espaço (secção acima). A letra foi emendada a 2026-12-10 por decisão do fundador: `Role` estreitas por `resourceNames` | este ticket |
-| 6 | A guarda do *smoke* aborta e nunca dá `verde` | **vazia** | A guarda e o seu teste negativo existem desde o KAM-078; falta o *pipeline* que a chama depois do deploy | este ticket |
-| 7 | Migrações `expand`/`contract` | **vazia** | Não se tocou | este ticket |
-| 8 | `make ci-16` por PR da release, e se o `github.token` lê as revisões | **vazia** | As etiquetas de que o gate 16 precisa já existem. A leitura das revisões mede-se dentro de um *workflow* | este ticket |
-| 9 | O alerta `reversao_falhou` | **vazia** | Precisa do *job* do critério 5 | este ticket |
+| 2 | *Workflow* que constrói e publica por *digest* com o `github.token` | **parcial** | Escrito (`release.yaml`). O gate 11 dá 0 achados sobre ele, e o ensaio negativo com `secrets.X` dá achado. A publicação só se mede na primeira corrida em `main` | este ticket, depois da fusão |
+| 3 | `cosign` *keyless*, SBOM e varrimento por imagem; `make ci-14` contra os artefactos reais | **parcial** | Escrito: assinatura, SBOM e varrimento do Trivy por imagem, o Grype para relatório, e os artefactos na disposição do `imagem.py`. O gate 14 está desligado e **não corre** no *workflow*. O `make ci-14` contra os artefactos reais mede-se à mão depois da primeira corrida, e espera-se vermelho (as 4 críticas da medição) | este ticket; ligar o gate 14, o fundador |
+| 4 | O `release.lock` dos *digests* construídos | **parcial** | O `lock-e-runner` gera-o dos 15 serviços `build:`, com o `release lock gerar`. Ensaiado localmente com 7 *digests* falsos: 15 construídos, e o `lock verificar` conforme | este ticket, depois da fusão |
+| 5 | O *job* no cluster, com `Role` e não `ClusterRole` | **parcial** | Escrito (`puxar.py`, `puxar.yaml`), só com `Role`. Fora do espaço, só as duas leituras por `resourceNames`. A recusa por outra identidade está testada sem rede, e não escreve nada. Por instalar no cluster | o operador (instalação, dita antes à coordenação); depois, este ticket |
+| 6 | A guarda do *smoke* aborta e nunca dá `verde` | **parcial** | O `puxar` chama-a depois de um `implantado`. Sem as listas de produção dá `abortado`, e uma guarda que passasse daria `inconclusivo`. Não há chamada ao gate 16, e o teste negativo prova que depois da guarda só se grava o desfecho. Por medir no cluster | este ticket, depois da instalação |
+| 7 | Migrações `expand`/`contract` | **parcial** | `release migracoes` no *workflow*, antes do lock. 11 testes; a árvore real dá 0 achados. As revisões até à 0100 ficam dispensadas (`shortcut:`). O N-1 contra o *schema* N não é deste ticket | este ticket, depois da fusão; a inferência do gate 8, o fundador |
+| 8 | `make ci-16 PR=<n>` por PR da release, e se o `github.token` lê as revisões | **parcial** | O job `aprovacao-medida` corre o `release aprovacao` e o `gh pr view --json reviews` por PR do *commit*, e escreve no resumo se o token leu. É medição: não bloqueia | este ticket, depois da primeira corrida |
+| 9 | O alerta `reversao_falhou` | **parcial** | O `puxar` envia-o ao Alertmanager de `staging` (P1, com o *digest*, o *commit* e o runbook). Uma `NetworkPolicy` só deixa entrar o espaço `kamba-release`, na 9093. Testado sem rede. Se o envio falha, o *job* sai com 2 | este ticket, depois da instalação |
 | 10 | Proposta do *job* `gate-18-pipeline`, não ligada | **parcial** | A medição está feita nesta árvore: `release pipeline` → «0 gates saltados sem registo», rc=0. O texto do *job* no runbook §6.1 vem do KAM-078, e a mudança ao agregador (`needs` e `esperados`) está lá em prosa, não em texto exacto. A proposta segue para a coordenação com este PR. Marca-se quando houver o texto exacto do agregador e a resposta do fundador registada. Não se ligou | este ticket; a resposta: o fundador |
 | 11 | Nada muda em `prod` | **parcial** | Esta volta não toca em `prod`: o diff não tem *deploy*, `environment` nem revisores. O critério só se fecha com o ticket inteiro | este ticket |
 
@@ -6433,4 +6479,4 @@ credor das quatro é este ticket.
 | 1.76 | Dezembro 2026 | **KAM-322** entregue, menos a substituição do Postgres no nó, que espera pela fusão (critério 6, NÃO VERIFICADO, com credor). Os `Client` de arranque saem com desfecho próprio (`sairQuandoCair`), os da fábrica `ligar` largam só o seu no `ligacaoPorFila` do `core-ts`, e os `Pool` levam os dois ouvintes (`vigiarConjunto`). Um ensaio por forma e o inventário das 30 ligações matam os nove mutantes do código e os 17 de sítio | Equipa KAMBÁ |
 | 1.77 | Dezembro 2026 | Escrita como 1.77; renumera-se na integração se outra fundir antes. **KAM-319** entregue: medida no nó, só com leituras, a origem de cada pacote rejeitado à frente do resolvedor, ligada ao Pod e ao contentor (todos na espera, nenhum no contentor do *job*, e a corrida é de cada Pod novo e não do minuto partilhado). O fundador escolheu a opção A, que muda a letra do critério 2 do KAM-309 e do critério 3 deste para contar só o contentor do *job* e o segundo do fim da espera. Os 15 minutos partilhados medidos depois dela fecham o critério 3 deste e o critério 2 e a linha 1 da DoD do KAM-309. Anexo novo: `../docs/evidencia/KAM-319.md` | Equipa KAMBÁ |
 | 1.78 | Dezembro 2026 | Escrita como 1.78; renumera-se na integração se outra fundir antes. **KAM-078 fechado** pelas decisões do fundador de 2026-12-09, trazidas pela coordenação: o gate 5 pela opção A (o `ADR-L014`, citado no comentário do *job* `gates-reservados`, e o `make ci-18` passa de 1 achado a 0); o gatilho `merge → staging` pela C; a guarda do *smoke* a abortar em `staging`; e o ensaio das 1.500 mensagens adiado para o KAM-102. O bloco ganha as secções «Decisões do fundador de 2026-12-09» e «Verificação dos Critérios de Aceitação», com **nenhuma caixa marcada** e as treze devolvidas com credor (a reversão em `staging`, 193 s, fica parcial: a letra pede o `release.lock`), e com a tabela «O que outros blocos esperam do KAM-078», que passa cada um a um credor novo; o `Bloqueia` ganha o KAM-328. A segunda volta deixa de dizer que a sonda lia a cada 2 s: lia a cada 4 s, aproximadamente. **KAM-328** acrescentado, sem implementação: o gatilho por puxar, credor do *pipeline* do KAM-078, que começa pelas três decisões prévias do runbook §6.3 (registo, *scanner* e etiquetas). | Equipa KAMBÁ |
-| 1.79 | Dezembro 2026 | **KAM-328, primeira volta**, sem *workflow*: as três decisões prévias do fundador de 2026-12-09 ficam no bloco, na secção «Primeira volta (2026-12-09): as três decisões prévias». As etiquetas `dinheiro`, `seguranca` e `isolamento` foram criadas pelo `gh`. A visibilidade dos pacotes volta ao fundador, porque a API REST de pacotes não tem rota que a mude e um pacote publicado por *workflow* nasce privado. O *scanner* fica medido (Trivy e Grype contra a imagem `gwy`) e proposto. O desenho do *job* do cluster mede que o `aplicar` escreve objectos do cluster e lê `kube-system`, o que diverge da letra do critério 5. O bloco ganha a «Verificação dos Critérios de Aceitação», com as caixas devolvidas a credor. O gate 5 ganha dono, o **KAM-333** (EPIC-01). As respostas do fundador de 2026-12-10 entram no bloco: o Trivy decide o gate 14 e o Grype corre só para relatório; a visibilidade muda-a ele na web; e a letra do critério 5 é emendada para `Role` estreitas por `resourceNames`. | Equipa KAMBÁ |
+| 1.79 | Dezembro 2026 | **KAM-328, primeira volta**, sem *workflow*: as três decisões prévias do fundador de 2026-12-09 ficam no bloco, na secção «Primeira volta (2026-12-09): as três decisões prévias». As etiquetas `dinheiro`, `seguranca` e `isolamento` foram criadas pelo `gh`. A visibilidade dos pacotes volta ao fundador, porque a API REST de pacotes não tem rota que a mude e um pacote publicado por *workflow* nasce privado. O *scanner* fica medido (Trivy e Grype contra a imagem `gwy`) e proposto. O desenho do *job* do cluster mede que o `aplicar` escreve objectos do cluster e lê `kube-system`, o que diverge da letra do critério 5. O bloco ganha a «Verificação dos Critérios de Aceitação», com as caixas devolvidas a credor. O gate 5 ganha dono, o **KAM-333** (EPIC-01). As respostas do fundador de 2026-12-10 entram no bloco: o Trivy decide o gate 14 e o Grype corre só para relatório; a visibilidade muda-a ele na web; e a letra do critério 5 é emendada para `Role` estreitas por `resourceNames`. **Segunda volta**: o *workflow* de *release*, a imagem do *runner*, o *job* que puxa (espaço `kamba-release`, só `Role`), o `--sem-objectos-do-cluster` do `aplicar` e a regra da `fase` das migrações; nada aplicado ao cluster. | Equipa KAMBÁ |
