@@ -10,7 +10,7 @@
 #    incluindo os que levantam PostgreSQL e os que correm SCA. Aqui corre um *job*
 #    de segundos.
 # 2. **A conta do agregador.** O `gates-em-ambito` do `ci.yaml` conta os `needs`
-#    (`esperados=11`) e um *job* que entrasse na lista obrigava a mexer nesse
+#    (`esperados=12`) e um *job* que entrasse na lista obrigava a mexer nesse
 #    numero — a mesma razao pela qual o `mutacoes.yaml` tambem vive fora.
 #
 # **Porque nao cabe no *gate* 2.** O titulo de um PR nao vive no ramo: chega pelo

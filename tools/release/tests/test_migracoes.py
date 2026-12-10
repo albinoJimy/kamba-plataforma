@@ -69,8 +69,7 @@ class TestVerificar(_ComRepositorio):
     def test_conformes_nao_dao_achado(self) -> None:
         self._revisao(f"{NOVA}_a.py", 'fase = "expand"\n' + COM_DOWN)
         self._revisao("0102_b.py", 'fase: str = "contract"\n' + COM_DOWN)
-        self._revisao("0103_c.py", 'fase = "expand-only"\n' + SEM_DOWN)
-        self._revisao("0104_d.py", 'fase = "expand-only"\n' + DOWN_VAZIO)
+        self._revisao("0103_c.py", 'fase = "expand-only"\n' + COM_DOWN)
         self.assertEqual(migracoes.verificar(self.raiz, self.base), [])
 
     def test_sem_fase(self) -> None:
@@ -87,14 +86,17 @@ class TestVerificar(_ComRepositorio):
         self._revisao(f"{NOVA}_a.py", 'def _f():\n    fase = "expand"\n' + COM_DOWN)
         self._um_achado("falta `fase")
 
-    def test_expand_e_contract_com_down_vazio(self) -> None:
+    def test_todas_as_fases_com_down_vazio(self) -> None:
+        # KAM-336, decisão do fundador de 2026-12-10: a `expand-only` também, porque
+        # o gate 8 desce até `base` e parte sem um `downgrade()` que desfaça.
         corpos = {
             "pass": DOWN_VAZIO,
             "...": SEM_DOWN + "\n\ndef downgrade():\n    ...\n",
             "raise": SEM_DOWN + '\n\ndef downgrade():\n    raise NotImplementedError("não")\n',
             "sem downgrade": SEM_DOWN,
         }
-        for fase in ("expand", "contract"):
+        self.assertEqual(migracoes.FASES, ("expand", "contract", "expand-only"))
+        for fase in migracoes.FASES:
             for caso, corpo in corpos.items():
                 with self.subTest(fase=fase, caso=caso):
                     self._revisao(f"{NOVA}_a.py", f'fase = "{fase}"\n' + corpo)

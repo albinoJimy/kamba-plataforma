@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.83 |
+| Versão | 1.85 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -6305,7 +6305,7 @@ cada reaplicação diz-se antes à coordenação.
 | Imagem do *runner* | `../infra/release/Dockerfile`, `../infra/release/egress.yaml` | A `PYTHON_IMAGE` do `db/Dockerfile`, como `nobody`. Leva o `kubectl` v1.37.4, o `cosign` v3.1.6 e o `crane` v0.22.1, copiados de imagens oficiais fixadas por *digest* (medido a 2026-12-10), e a árvore do *commit* sem `docs/` nem `specs/` |
 | O *job* que puxa | `../tools/release/puxar.py`, `../infra/k3s/release/puxar.yaml` | O §6.4 do runbook: atestação e assinaturas antes de qualquer escrita, a árvore extraída do *digest* atestado, o `release staging`, a guarda do *smoke*, o `ConfigMap` do desfecho e o alerta. Corre no espaço `kamba-release`, com `Role` só, sem `secrets` |
 | Objectos do cluster com o operador | `../tools/k3s_staging/aplicar.py` | `--sem-objectos-do-cluster` salta o que não tem espaço. A `EndpointSlice` da API lê-se pelo nome `kubernetes` (**CONFIRMADO** no nó a 2026-12-10, k3s v1.37.2), para o `resourceNames` servir |
-| Migrações | `../tools/release/migracoes.py`, `../db/migrations/README.md` | Cada revisão nova declara `fase` (`expand`, `contract` ou `expand-only`). `expand` e `contract` exigem um `downgrade()` com corpo. «Nova» é a que o commit acrescenta face a uma base (`--base`, desde o **KAM-336**), e não a que passa de um número: a 0101, do KAM-248, fundiu antes da regra e fica como está |
+| Migrações | `../tools/release/migracoes.py`, `../db/migrations/README.md` | Cada revisão nova declara `fase` (`expand`, `contract` ou `expand-only`). As três fases exigem um `downgrade()` com corpo (a `expand-only` desde o **KAM-336**). «Nova» é a que o commit acrescenta face a uma base (`--base`, desde o **KAM-336**), e não a que passa de um número: a 0101, do KAM-248, fundiu antes da regra e fica como está. Corre no gate 8 desde o KAM-336 |
 | Inventário do gate 11 | `../ci/supply-chain/imagens.yaml`, `../ci/supply-chain/licencas.yaml` | As cinco imagens novas, com `cosign: por_apurar`, e as licenças: Apache-2.0 nas cinco. CONFIRMADO para o crane, o kubectl e o Trivy; INDÍCIO para o cosign e o Grype, que a detecção do GitHub dá como NOASSERTION |
 
 **Medido nesta árvore:**
@@ -6332,7 +6332,9 @@ cada reaplicação diz-se antes à coordenação.
 
 **Uma inferência a levar ao fundador:** uma revisão `expand-only` sem `downgrade()`
 provavelmente parte o gate 8, que desce até `base` (NÃO VERIFICADO). Mudar isso é mudar o
-critério de um gate. Medi-la é um critério do **KAM-336**.
+critério de um gate. Medi-la é um critério do **KAM-336**. **Medida e decidida no KAM-336:**
+parte, sem `downgrade()` e só com `pass`. O fundador escolheu a 2026-12-10 «(i) downgrade
+com corpo (rec.)»: a regra exige-o também à `expand-only`, e o critério do 8 não muda.
 
 **A revisão adversarial da segunda volta** (uma, sobre `42c06d16..915b638e`) deu dez achados.
 Nenhum limite foi violado, e nenhum caminho implanta uma imagem que o *workflow* de `main` não
@@ -6391,6 +6393,62 @@ real do passo sob `bash -e`, com o `gh` e o `python` falsos.
 **O que falta medir** pede a instalação do *job* no cluster, que é do operador (§6.4 do runbook):
 o `tokenFile`, a rota até ao Alertmanager e a primeira implantação real até à guarda do *smoke*.
 
+### A instalação em `staging` (2026-12-10)
+
+O fundador autorizou a instalação do `puxar.yaml` só em `staging`, com a imagem do *runner*
+fixada por *digest* (`release@sha256:d5bd19e3…`, a `corrida` 6). Antes de aplicar, medido e
+**CONFIRMADO**: os 8 pacotes servem o manifesto sem credenciais; o `cosign verify` do *runner*
+pela identidade de `main` dá rc 0; o `apply --server-side --dry-run=server` valida o que fica
+fora do espaço novo. Aplicado às 20:16 UTC e desinstalado com `kubectl delete -f` às 21:24 UTC.
+
+**Medido no cluster, CONFIRMADO:**
+
+- **O RBAC do `puxador`** (`kubectl auth can-i --as`): cria *deployments* e altera *configmaps* em
+  `kamba-staging`, e não lista nem lê *secrets*; em `kube-system` lê o `kamba-ambiente` e não
+  outro; em `default` lê a `EndpointSlice` `kubernetes`; em `kamba-release` não cria nem lista
+  *pods*.
+- **O `tokenFile`**: o *job* falou com a API e aplicou dezenas de objectos de `kamba-staging`.
+- **A rota até ao Alertmanager**: um *pod* no espaço `kamba-release`, sob a `puxar-saidas`, chegou
+  a `alertmanager.kamba-staging:9093/-/ready` pela `alertmanager-recebe-do-release` e recebeu
+  `200 OK`. O envio de um alerta real não se mediu.
+- **A saída ao registo e ao sigstore**: dentro do cluster, a atestação e as 7 assinaturas
+  verificaram antes de qualquer escrita.
+
+**A primeira puxada falhou antes dos serviços.** A corrida 7 (`4990d38f`) gravou
+`staging: falhou_antes_dos_servicos` e `smoke: nao_correu`: o passo `bootstrap` esperou 60 min
+pela imagem `db` e o `aplicar` saiu com 1. Nenhum *Deployment* mudou, e **a guarda do *smoke* não
+chegou a correr**: o critério 6 continua por medir no cluster. Uma segunda corrida (a 13,
+`5c0e5cc3`) reaplicou os `ConfigMap` e as `NetworkPolicy` e ficou presa no mesmo passo; a
+desinstalação interrompeu-a.
+
+**O pull do GHCR no nó:**
+
+- CONFIRMADO: as puxadas pedidas pelo *kubelet* recebem `403 Forbidden` no pedido do *token*
+  (`ghcr.io/token?scope=repository:…:pull`). O registo do k3s tem 384 linhas destas entre as
+  20:17 e as 21:29 UTC, 352 da `db` e 32 do `release`.
+- CONFIRMADO: do mesmo nó, o pedido anónimo ao *token* dá 200 em 13 de 13, seguidos e com o
+  cabeçalho do containerd, e o `crictl pull` da imagem do *runner* e das duas `db` sai com 0. O nó
+  só sai por IPv4. O 403 não depende, pois, da origem, da frequência nem do cabeçalho.
+- CONFIRMADO: o `/root/.docker/config.json` do nó, de 2026-01-27, tem uma entrada `auths` para
+  `ghcr.io`; nenhuma `ServiceAccount` de `kamba-staging` tem `imagePullSecrets`.
+- INDÍCIO: o *kubelet* do k3s, que corre como root, lê esse ficheiro e envia a credencial, que o
+  GHCR recusa; o `crictl` e o `curl` não a enviam. A saída não é pôr uma credencial: é tirar
+  esta, ou dar-lhe acesso aos pacotes. Decide o fundador, porque o ficheiro é dele.
+- NÃO VERIFICADO: o pedido do *token* com essa credencial, que não se usou.
+
+**Um efeito das medições:** os `crictl pull` deixaram a imagem `db` no nó, e o `passo-1` da segunda
+corrida arrancou e completou às 21:29 UTC, depois da desinstalação. É o `db/bootstrap.py`, idempotente:
+repôs os atributos e as palavras-passe dos papéis a partir dos valores do ambiente.
+
+**Outro implantador em `staging` (INDÍCIO):** durante a puxada, a imagem do `agr` mudou no registo
+interno, de `6471c777…` para `890a3e6e…`, sem passar pelo *job*. Outra sessão ou o operador
+implanta à mão ao mesmo tempo.
+
+**O que ficou em `kamba-staging`:** os `ConfigMap` e as `NetworkPolicy` do `5c0e5cc3`, que o
+fundador mandou deixar. Por ordem dele, apagaram-se às 21:36 UTC o `Job` `passo-1` e o `ConfigMap`
+`kamba-release`, que guardava `staging: em_curso` e `smoke: nao_correu` da corrida 13 (`5c0e5cc3`):
+com ele, uma reinstalação encontraria `em_curso` e alertaria.
+
 ### Verificação dos Critérios de Aceitação
 
 Quinze caixas (11 critérios e 4 linhas de DoD). **Duas marcadas** (os critérios 2 e 4, medidos
@@ -6405,11 +6463,11 @@ ramo `feature/KAM-328-gatilho-por-puxar`, sobre a `main` em `ea306edc` e integra
 | 2 | *Workflow* que constrói e publica por *digest* com o `github.token` | **satisfeito** | Escrito (`release.yaml`). O gate 11 dá 0 achados sobre ele, e o ensaio negativo com `secrets.X` dá achado. Medido na primeira corrida em `main` (`48614437068`, sobre `51af54fb`): as 7 imagens publicadas com o `github.token`, e o *digest* do *metadata-file* confere com o que o registo serve em todas | — |
 | 3 | `cosign` *keyless*, SBOM e varrimento por imagem; `make ci-14` contra os artefactos reais | **parcial** | Escrito: assinatura, SBOM e varrimento do Trivy por imagem, o Grype para relatório, e os artefactos na disposição do `imagem.py`. O gate 14 está desligado e **não corre** no *workflow*. O `make ci-14` contra os artefactos reais mede-se à mão depois da primeira corrida, e espera-se vermelho (as 4 críticas da medição) | este ticket; ligar o gate 14, o fundador |
 | 4 | O `release.lock` dos *digests* construídos | **satisfeito** | O `lock-e-runner` gera-o dos 15 serviços `build:`, com o `release lock gerar`. O lock da corrida `48614437068`, descarregado: 25 serviços, 15 construídos e 10 de terceiros, nenhum sem *digest*, e o `release lock verificar` dá «conforme» | — |
-| 5 | O *job* no cluster, com `Role` e não `ClusterRole` | **parcial** | Escrito (`puxar.py`, `puxar.yaml`), só com `Role`. Fora do espaço, só as duas leituras por `resourceNames`. A recusa por outra identidade está testada sem rede, e não escreve nada. Por instalar no cluster | o operador (instalação, dita antes à coordenação); depois, este ticket |
-| 6 | A guarda do *smoke* aborta e nunca dá `verde` | **parcial** | O `puxar` chama-a depois de um `implantado`. Sem as listas de produção dá `abortado`, e uma guarda que passasse daria `inconclusivo`. Não há chamada ao gate 16, e o teste negativo prova que depois da guarda só se grava o desfecho. Por medir no cluster | este ticket, depois da instalação |
+| 5 | O *job* no cluster, com `Role` e não `ClusterRole` | **parcial** | Escrito (`puxar.py`, `puxar.yaml`), só com `Role`. Fora do espaço, só as duas leituras por `resourceNames`. A recusa por outra identidade está testada sem rede, e não escreve nada. Instalado e desinstalado a 2026-12-10: o RBAC medido no cluster confere (secção «A instalação em `staging`») | o fundador (o pull do GHCR no nó); depois, a reinstalação e este ticket |
+| 6 | A guarda do *smoke* aborta e nunca dá `verde` | **parcial** | O `puxar` chama-a depois de um `implantado`. Sem as listas de produção dá `abortado`, e uma guarda que passasse daria `inconclusivo`. Não há chamada ao gate 16, e o teste negativo prova que depois da guarda só se grava o desfecho. A primeira puxada no cluster falhou antes dos serviços, e a guarda não correu | este ticket, depois da reinstalação |
 | 7 | Migrações `expand`/`contract` | **parcial** | `release migracoes` no *workflow*, antes do lock. 11 testes; a árvore real dá 0 achados. Desde o **KAM-336**, a regra mede as revisões que o commit acrescenta face a uma base, e as que fundiram antes dela ficam como estão. O N-1 contra o *schema* N não é deste ticket | este ticket, depois da fusão; a regra no CI de PR e a inferência do gate 8, o **KAM-336** |
 | 8 | `make ci-16 PR=<n>` por PR da release, e se o `github.token` lê as revisões | **parcial** | O job `aprovacao-medida` corre o `release aprovacao` e o `gh pr view --json reviews` por PR do *commit*, e escreve no resumo se o token leu. É medição: não bloqueia. Na primeira corrida em `main`, o `release aprovacao` do #386 deu «0 de 1 aprovações (ninguém)», e o passo abortou antes do resumo: o GitHub corre-o com `bash -e`. Corrigido com `\|\| codigo=$?`, e o `test_aprovacao_medida.py` corre o texto real do passo sob `bash -e` com uma recusa: sai 0 e escreve a linha, e a forma antiga aborta. O «0» não distingue um *token* que não lê de um PR sem revisões | a próxima corrida em `main` depois da correcção |
-| 9 | O alerta `reversao_falhou` | **parcial** | O `puxar` envia-o ao Alertmanager de `staging` (P1, com o *digest*, o *commit* e o runbook). Uma `NetworkPolicy` só deixa entrar o espaço `kamba-release`, na 9093. Testado sem rede. Se o envio falha, o *job* sai com 2 | este ticket, depois da instalação |
+| 9 | O alerta `reversao_falhou` | **parcial** | O `puxar` envia-o ao Alertmanager de `staging` (P1, com o *digest*, o *commit* e o runbook). Uma `NetworkPolicy` só deixa entrar o espaço `kamba-release`, na 9093. Testado sem rede. Se o envio falha, o *job* sai com 2. A rota está medida no cluster (200 do Alertmanager a partir de `kamba-release`); um alerta real não | este ticket, depois da reinstalação |
 | 10 | Proposta do *job* `gate-18-pipeline`, não ligada | **parcial** | A medição está feita nesta árvore: `release pipeline` → «0 gates saltados sem registo», rc=0. O texto do *job* no runbook §6.1 vem do KAM-078, e a mudança ao agregador (`needs` e `esperados`) está lá em prosa, não em texto exacto. A proposta segue para a coordenação com este PR. Marca-se quando houver o texto exacto do agregador e a resposta do fundador registada. Não se ligou | este ticket; a resposta: o fundador |
 | 11 | Nada muda em `prod` | **parcial** | Esta volta não toca em `prod`: o diff não tem *deploy*, `environment` nem revisores. O critério só se fecha com o ticket inteiro | este ticket |
 
@@ -6544,3 +6602,5 @@ credor das quatro é este ticket.
 | 1.81 | Dezembro 2026 | Escrita como 1.79 e renumerada duas vezes na integração: depois da 1.79 do KAM-322, e depois da 1.80 do fecho do KAM-322 (#388). **KAM-328, primeira volta**, sem *workflow*: as três decisões prévias do fundador de 2026-12-09 ficam no bloco, na secção «Primeira volta (2026-12-09): as três decisões prévias». As etiquetas `dinheiro`, `seguranca` e `isolamento` foram criadas pelo `gh`. A visibilidade dos pacotes volta ao fundador, porque a API REST de pacotes não tem rota que a mude e um pacote publicado por *workflow* nasce privado. O *scanner* fica medido (Trivy e Grype contra a imagem `gwy`) e proposto. O desenho do *job* do cluster mede que o `aplicar` escreve objectos do cluster e lê `kube-system`, o que diverge da letra do critério 5. O bloco ganha a «Verificação dos Critérios de Aceitação», com as caixas devolvidas a credor. O gate 5 ganha dono, o **KAM-335** (EPIC-01). As respostas do fundador de 2026-12-10 entram no bloco: o Trivy decide o gate 14 e o Grype corre só para relatório; a visibilidade muda-a ele na web; e a letra do critério 5 é emendada para `Role` estreitas por `resourceNames`. **Segunda volta**: o *workflow* de *release*, a imagem do *runner*, o *job* que puxa (espaço `kamba-release`, só `Role`), o `--sem-objectos-do-cluster` do `aplicar` e a regra da `fase` das migrações; nada aplicado ao cluster. | Equipa KAMBÁ |
 | 1.82 | Dezembro 2026 | Escrita como 1.82; renumera-se na integração se outra fundir antes. **KAM-328: a primeira corrida em `main`** (`48614437068`, sobre `51af54fb`). Medidos o *digest* do *metadata-file*, o OIDC do `cosign`, o envelope do `verify-attestation`, as assinaturas das 7 imagens sem credenciais, a regra da `fase` e o *lock* real. Os critérios 2 e 4 ficam satisfeitos. O critério 8 fica parcial: o *job* `aprovacao-medida` abortou por `bash -e`, e corrige-se no mesmo PR. Falta a instalação do *job* no cluster, do operador. | Equipa KAMBÁ |
 | 1.83 | Dezembro 2026 | Escrita como 1.82 e renumerada na integração, depois da 1.82 do KAM-328 (#391). O bloco do **KAM-328** deixa de falar da dispensa por número: desde o **KAM-336** (EPIC-01), a regra da `fase` mede as revisões que o commit acrescenta face a uma base, e corre em PR sem bloquear. | Equipa KAMBÁ |
+| 1.84 | Dezembro 2026 | Escrita como 1.84; renumera-se na integração se outra fundir antes. **KAM-328: a instalação em `staging`**, autorizada pelo fundador. Medidos no cluster o RBAC do `puxador`, o `tokenFile`, a rota até ao Alertmanager e a verificação das assinaturas. A primeira puxada falhou antes dos serviços: o *kubelet* recebe 403 do GHCR, com o INDÍCIO de uma credencial antiga no nó; o *job* foi desinstalado. A guarda do *smoke* não correu. Nenhuma caixa muda. | Equipa KAMBÁ |
+| 1.85 | Dezembro 2026 | Escrita como 1.84, renumerada para 1.85 na integração do #395; renumera-se outra vez se o #397 fundir antes. O bloco do **KAM-328** com a decisão do fundador de 2026-12-10 no **KAM-336**: a inferência sobre o `expand-only` fica medida e decidida («(i) downgrade com corpo (rec.)»), e a regra da `fase` corre no gate 8. | Equipa KAMBÁ |

@@ -575,11 +575,11 @@ class _Conversa:
     o grafo contra a nossa ideia de persistencia, nao contra a dele.
     """
 
-    def __init__(self, **extra: Any) -> None:
+    def __init__(self, checkpointer: Any = None, **extra: Any) -> None:
         self.tenant = "11111111-1111-4111-8111-111111111111"
         self.contacto = "33333333-3333-4333-8333-333333333333"
         self.grafo, self.deps, self.backend, self.saida, self.ligacao = montar(
-            checkpointer=InMemorySaver(), **extra
+            checkpointer=checkpointer or InMemorySaver(), **extra
         )
         self._primeiro = True
 
@@ -1595,6 +1595,48 @@ class TestRecorteDaJanela(unittest.TestCase):
         self.assertLessEqual(len(final["messages"]), JANELA_MAXIMA)
         # **E contra a guarda a serio**, nao contra a nossa aritmetica.
         _exigir_janela({"channel_values": {"messages": list(final["messages"])}})
+
+    def _conversa_longa(self, *, recortar: bool, turnos: int = 14) -> Any:
+        """Uma conversa com a guarda do `aput` em todas as gravacoes (KAM-338)."""
+        from kamba_agr.checkpointer import _exigir_janela
+        from kamba_agr.grafos import _GrafoDoTurno
+        from kamba_agr.turno import recorte_da_entrada
+
+        class SaverComGuarda(InMemorySaver):
+            def put(self, config, checkpoint, metadata, new_versions):
+                _exigir_janela(checkpoint)
+                return super().put(config, checkpoint, metadata, new_versions)
+
+        conversa = _Conversa(checkpointer=SaverComGuarda())
+        conversa.turno("ola")
+
+        async def turno(i: int) -> None:
+            janela = [{"role": "user", "content": f"ola outra vez {i}"}]
+            entrada: dict[str, Any] = {"turn_id": f"wamid.longa{i}", "input_kind": "text"}
+            # Pelo embrulho de producao, que e o que o executor recebe (achado 1).
+            embrulho = _GrafoDoTurno(conversa.grafo, None)
+            remocao = await recorte_da_entrada(embrulho, conversa.config, janela) if recortar else []
+            entrada["messages"] = [*remocao, *janela]
+            await conversa.grafo.ainvoke(entrada, conversa.config)
+
+        for i in range(turnos):
+            asyncio.run(turno(i))
+        return conversa
+
+    def test_uma_conversa_longa_nao_passa_a_janela_em_gravacao_nenhuma(self) -> None:
+        """KAM-338: com o recorte na entrada, a 11.a troca e as seguintes gravam."""
+        from kamba_agr.checkpointer import JANELA_MAXIMA
+
+        conversa = self._conversa_longa(recortar=True)
+        guardadas = conversa.grafo.get_state(conversa.config).values["messages"]
+        self.assertEqual(len(guardadas), JANELA_MAXIMA)
+
+    def test_o_controlo_sem_o_recorte_na_entrada_a_gravacao_levanta(self) -> None:
+        """O defeito de *staging*: o `ingest` recorta tarde para o `__start__`."""
+        from kamba_agr.checkpointer import JanelaExcedidaError
+
+        with self.assertRaises(JanelaExcedidaError):
+            self._conversa_longa(recortar=False)
 
     def test_o_recorte_deixa_lugar_para_a_resposta_do_turno(self) -> None:
         """`JANELA_MAXIMA - 1`, porque o §15.1 fixa uma mensagem por turno."""

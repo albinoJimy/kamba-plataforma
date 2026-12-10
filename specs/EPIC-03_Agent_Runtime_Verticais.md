@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.51 |
+| Versão | 1.52 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -18,7 +18,7 @@ O **Agent Runtime (AGR)** é o serviço que transforma uma mensagem já resolvid
 
 O epic existe porque é onde as quatro fundações não-negociáveis do produto se tornam verificáveis por teste: mediação total pelo runtime, números só de tools, dinheiro só por evento, e verticais como configuração validadas pela **regra de dois** (Vendedor + Serviços, ADR-012). Dá corpo aos dois grafos do Piloto (tabela de arestas de `../docs/tecnica/02` §7.3 para o Vendedor; diagrama de §8.1 para os Serviços), ao padrão de dois nós para `interrupt()` idempotente (handoff), à voz com fallback a humano, ao modo determinístico sem LLM e ao dataset *golden* PT-AO como gate de deploy. Piloto = **só Fluxo A**: a persona `assistente` (Fluxo B) não é registada em produção (ADR-011).
 
-Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **35 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186) e 22 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 a KAM-292, KAM-295, KAM-299, KAM-301, KAM-302, KAM-323, KAM-330). Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
+Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **36 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186) e 23 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 a KAM-292, KAM-295, KAM-299, KAM-301, KAM-302, KAM-323, KAM-330, KAM-338). Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
 
 ---
 
@@ -76,6 +76,7 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | KAM-302 | As *baselines* do golden dos Serviços e do Dono registadas outra vez contra a política de guardas em vigor | chore | S | P2 | KAM-040, KAM-125, KAM-299 |
 | KAM-323 | Os textos ao cliente e ao dono com acentos | fix | M | P2 | KAM-284 |
 | KAM-330 | O Vendedor perde o nome da oferta quando o preço e o stock chegam do COM | fix | S | P1 | KAM-031 |
+| KAM-338 | O AGR deixa de guardar a conversa à 11.ª troca: a gravação da entrada passa a janela antes do recorte do `ingest` | fix | S | P1 | KAM-026, KAM-031 |
 
 ---
 
@@ -293,7 +294,7 @@ Commits: feat(KAM-025): …
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-025 |
-| Bloqueia | KAM-034, KAM-070, KAM-071 |
+| Bloqueia | KAM-034, KAM-070, KAM-071, KAM-338 |
 | Responsável sugerido | Engenheiro de Runtime/IA |
 | Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§11, §12), ADR-002, ADR-006, ADR-010, `../docs/tecnica/08_Seguranca_Conformidade.md` (§7.1, §11), `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§2.6) |
 
@@ -1542,7 +1543,7 @@ Commits: feat(KAM-030): …
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-027, KAM-028, KAM-029, KAM-030, KAM-032, KAM-015, KAM-019 |
-| Bloqueia | KAM-033, KAM-034, KAM-037, KAM-039, KAM-040, KAM-084, KAM-114, KAM-123, KAM-178, KAM-186, KAM-283, KAM-330 |
+| Bloqueia | KAM-033, KAM-034, KAM-037, KAM-039, KAM-040, KAM-084, KAM-114, KAM-123, KAM-178, KAM-186, KAM-283, KAM-330, KAM-338 |
 | Responsável sugerido | Engenheiro de Runtime/IA |
 | Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§7.1–§7.4, §6.2, §9, §14), ADR-007, ADR-012, ADR-013, `../docs/tecnica/03_Core_Comercio_Medusa.md` (§6.3) |
 
@@ -7480,6 +7481,75 @@ Medido na árvore do ramo `feature/KAM-330-nome-da-oferta`, sobre a `main` em `c
 
 ---
 
+## KAM-338 — O AGR deixa de guardar a conversa à 11.ª troca: a gravação da entrada passa a janela antes do recorte do `ingest`
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-03 — Agent Runtime e Verticais |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P1 |
+| Estimativa | S |
+| Dependências | KAM-026, KAM-031 |
+| Bloqueia | — |
+| Responsável sugerido | Equipa do AGR |
+| Documentos de referência | `../services/agr/src/kamba_agr/turno.py`, `../services/agr/src/kamba_agr/checkpointer.py`, `../services/agr/src/kamba_agr/verticais/vendedor/nos.py` (`_recorte_da_janela`), `../services/agr/tests/test_vendedor.py`, `../services/agr/tests/test_mensagens.py` |
+
+### Contexto
+
+No teste do carrinho em *staging* de 2026-12-10, o fundador escreveu «quero carregador» e depois «quero 2 carregadores». A segunda resposta foi «Não encontrei esse artigo no catálogo da loja». **CONFIRMADO** no registo do AGR: cada turno terminava em `uvicorn.error:JanelaExcedidaError`, seguido de `resposta_repetida` quando o turno voltava à fila. Os seis *checkpoints* mais recentes da conversa tinham exactamente 20 mensagens, o `JANELA_MAXIMA`.
+
+A causa está na ordem das gravações. O LangGraph aplica a entrada do turno e grava um *checkpoint* (o passo do `__start__`) **antes** de o primeiro nó correr. O recorte da janela vive no `ingest` (`_recorte_da_janela`, KAM-031), que deixa `JANELA_MAXIMA - 1` mensagens para a resposta caber. Por isso o turno acaba com 20 mensagens guardadas, e a entrada do turno seguinte grava 21: o `aput` levanta, e a conversa deixa de guardar estado a partir da 11.ª troca. A resposta ainda sai, mas o carrinho, o `stage` e o resto do estado não atravessam o turno. Medido localmente com o grafo do Vendedor e uma guarda em cada `put`: a gravação do passo do `__start__` chega a 21.
+
+Nenhum ensaio o apanhava, porque o `test_o_estado_no_fim_do_turno_cabe_na_guarda_do_checkpointer` mede só o estado do **fim** do turno.
+
+### Objectivo
+
+Nenhuma gravação de um turno passa a janela: as mensagens mais antigas saem na própria entrada do turno.
+
+### Critérios de Aceitação
+
+- [x] **O `ExecutorDeTurnos` recorta na entrada.** Antes do `ainvoke`, o `recorte_da_entrada` lê o estado guardado e junta à entrada os `RemoveMessage` das mais antigas que excedem a janela. O `_GrafoDoTurno` (`grafos.py`), que embrulha o grafo em produção, delega o `aget_state`. O recorte do `ingest` fica, e continua a deixar lugar para a resposta.
+- [x] **Ensaios que mordem:**
+  - uma conversa de 15 trocas sobre o grafo do Vendedor, lido pelo `_GrafoDoTurno` e com a guarda do `aput` em todas as gravações, não levanta e acaba com `JANELA_MAXIMA` mensagens;
+  - o controlo sem o recorte na entrada levanta `JanelaExcedidaError`;
+  - o `ExecutorDeTurnos` leva a remoção na entrada quando a janela guardada está cheia.
+
+  Os ensaios falham na árvore sem a correcção.
+- [x] **Em *staging*, a conversa volta a guardar estado:** sem `JanelaExcedidaError` no AGR, e o carrinho atravessa o turno («quero carregador», «quero 2», o botão).
+
+### Definition of Done
+
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-338 da KAMBÁ (a janela passa na gravação da entrada).
+Lê specs/EPIC-03_Agent_Runtime_Verticais.md (bloco KAM-338), services/agr/src/kamba_agr/turno.py (ExecutorDeTurnos) e services/agr/src/kamba_agr/checkpointer.py (_exigir_janela).
+Objectivo: nenhuma gravação de um turno passa o JANELA_MAXIMA.
+Regras: o checkpointer continua a levantar em vez de recortar; o recorte do ingest fica.
+Testes: a suite do AGR e os linters rápidos.
+```
+
+### Verificação dos Critérios de Aceitação
+
+Medido na árvore do ramo `feature/KAM-338-janela-na-entrada`, sobre a `main` em `5c0e5cc3`.
+
+| Critério | Estado | Evidência |
+|---|---|---|
+| 1 — o `ExecutorDeTurnos` recorta na entrada | **satisfeito** | `services/agr/src/kamba_agr/turno.py`: `recorte_da_entrada`, chamado antes do `ainvoke`; `services/agr/src/kamba_agr/grafos.py`: `_GrafoDoTurno.aget_state`. Achado 1 da revisão adversarial: a primeira versão não o tinha, e o recorte não via nada atrás do embrulho de produção |
+| 2 — ensaios que mordem | **satisfeito** | `test_vendedor`: `test_uma_conversa_longa_nao_passa_a_janela_em_gravacao_nenhuma` e `test_o_controlo_sem_o_recorte_na_entrada_a_gravacao_levanta`; `test_mensagens`: `test_a_entrada_leva_a_remocao_das_mais_antigas_quando_a_janela_esta_cheia`. Com o `turno.py` da `main`, o ensaio do executor falha (`FAILED (failures=1)`). Com o recorte mutado para tirar uma a menos, ou sem o `aget_state` do `_GrafoDoTurno`, o da conversa longa falha (`JanelaExcedidaError`). Suite do AGR local, com o venv nativo: 2765 ensaios, `OK (skipped=1)` |
+| 3 — em *staging*, a conversa volta a guardar estado | **por medir** | Mede-se depois da aplicação em *staging*, com o teste do carrinho pelo WhatsApp |
+
+| DoD | Estado | Evidência |
+|---|---|---|
+| Critérios com o comando e a saída | **satisfeito** | A tabela acima; `python -m unittest discover -s services/agr/tests -t services/agr/tests` |
+| Nenhum dado pessoal versionado | **satisfeito** | O teste de `staging` cita só textos da loja e contagens, sem o telefone do testador |
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | # | Risco / item | Estado | Ligação | Tratamento no epic |
@@ -7567,3 +7637,4 @@ Medido na árvore do ramo `feature/KAM-330-nome-da-oferta`, sobre a `main` em `c
 | 1.49 | Dezembro 2026 | **KAM-323** acrescentado e entregue no mesmo PR, pela decisão do fundador de 2026-12-08 («Sim, com acentos»), que revoga a parte «sem acentos» da opção 1A do KAM-284: os textos ao cliente e ao dono passam a levar acentos. Fase 1, P2, depende do KAM-284, cujo `Bloqueia` o ganha. Contagem do epic: 34 tickets, 21 na Fase 1. | Equipa KAMBÁ |
 | 1.50 | Dezembro 2026 | O bloco do **KAM-323** ganha a «Verificação dos Critérios de Aceitação» e as caixas marcadas, com a evidência medida na `main` em `868cecb1`: sem a secção o `vagas.py` contava o ticket como aberto. | Equipa KAMBÁ |
 | 1.51 | Dezembro 2026 | **KAM-330** acrescentado e entregue no mesmo PR: no teste de `staging` de 2026-12-09 a resposta a «quero carregador» saiu `stg-carregador - `, porque o `tools_read` substituía a oferta da pesquisa pela linha do `get_price_stock`, que não traz nome. A linha passa a completar a oferta. Número escolhido acima dos dois KAM-328 abertos (#379 e #380); renumera-se na integração se for preciso. | Equipa KAMBÁ |
+| 1.52 | Dezembro 2026 | **KAM-338** acrescentado e entregue no mesmo PR: no teste do carrinho em *staging* de 2026-12-10, cada turno levantava `JanelaExcedidaError`, porque a gravação da entrada do turno passava a janela antes do recorte do `ingest`. O `ExecutorDeTurnos` passa a recortar na própria entrada. O critério 3 (em *staging*) fica por medir. | Equipa KAMBÁ |

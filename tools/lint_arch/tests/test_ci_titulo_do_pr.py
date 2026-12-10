@@ -101,7 +101,7 @@ class TestOJobEOContexto(unittest.TestCase):
 
     def test_o_job_nao_tem_continue_on_error(self) -> None:
         # E o que distingue «ligado» de «ligado a fingir» — a frase e do
-        # comentario do `gates-reservados` no `ci.yaml`.
+        # comentario do `gate-5-integracao` no `ci.yaml`.
         self.assertNotIn("continue-on-error", _job(JOB))
 
     def test_o_contexto_ainda_nao_esta_no_espelho_do_ruleset(self) -> None:
@@ -124,11 +124,11 @@ class TestOJobEOContexto(unittest.TestCase):
 
     def test_o_job_nao_entrou_na_conta_do_agregador_do_ci(self) -> None:
         # O `gates-em-ambito` do `ci.yaml` conta os `needs` a mao
-        # (`esperados=11`). Este *job* vive noutro *workflow* e nao entra la — se
+        # (`esperados=12`). Este *job* vive noutro *workflow* e nao entra la — se
         # alguem o mudar de sitio, esta linha diz-lhe que a conta tambem muda.
         ci = CI.read_text(encoding="utf-8")
         self.assertNotIn(JOB, ci)
-        self.assertIn("          esperados=11\n", ci)
+        self.assertIn("          esperados=12\n", ci)
 
 
 class TestOsDoisPassos(unittest.TestCase):
