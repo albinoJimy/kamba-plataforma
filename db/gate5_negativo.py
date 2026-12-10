@@ -24,8 +24,15 @@ O caso 2 e o unico que levanta um contentor (o PostgreSQL, pelo `gate_bd.py`,
 que o apaga no fim). A suite verifica a fila **antes** de aplicar migracoes ou
 arrancar processos, pelo que o caso custa o arranque da base e pouco mais.
 
-Sai com 0 se os cinco derem vermelho; com 1 se algum der verde, que e um gate
-que nao falha fechado; com 2 se nao conseguiu correr (sem Docker).
+Vermelho **pela razao certa**: cada caso tem uma marca que a saida tem de
+trazer (o nome da variavel em falta, a ligacao recusada). Um codigo diferente de
+zero sem a marca — um erro de *import*, a base que nao arrancou no caso 2, um
+filtro que nao casa nenhum teste — nao prova a guarda que o caso diz provar, e
+conta como falha do ensaio.
+
+Sai com 0 se os cinco derem vermelho pela razao certa; com 1 se algum der verde
+ou vermelho por outra razao, que e um gate cuja guarda nao esta provada; com 2 se
+nao conseguiu correr (sem Docker).
 """
 
 from __future__ import annotations
@@ -83,21 +90,28 @@ def _vazias(nomes: tuple[str, ...]) -> dict[str, str]:
     return ambiente
 
 
-def _codigo(comando: list[str], ambiente: dict[str, str], cwd: Path) -> int:
+#: O que corre um caso: o codigo de saida e o que ele escreveu.
+Resultado = tuple[int, str]
+
+
+def _codigo(comando: list[str], ambiente: dict[str, str], cwd: Path) -> Resultado:
     try:
-        return subprocess.run(
+        feito = subprocess.run(
             comando,
             cwd=cwd,
             env=ambiente,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=LIMITE,
-        ).returncode
+        )
     except subprocess.TimeoutExpired:
-        return 0
+        return 0, f"passou de {LIMITE}s"
+    return feito.returncode, feito.stdout + feito.stderr
 
 
-def caso_sem_variaveis_dos_servicos() -> int:
+def caso_sem_variaveis_dos_servicos() -> Resultado:
     return _codigo(
         [sys.executable, "correr_suite.py", SUITE],
         _vazias(LIGACAO_DOS_SERVICOS),
@@ -105,20 +119,26 @@ def caso_sem_variaveis_dos_servicos() -> int:
     )
 
 
-def caso_sem_a_fila() -> int:
+def caso_sem_a_fila() -> Resultado:
     # Tira-se a fila do ambiente deste processo antes de o `gate_bd` o copiar:
     # um `KAMBA_FILA_PORT` herdado de quem chama fazia o caso medir outra fila.
     for nome in ("KAMBA_FILA_HOST", "KAMBA_FILA_PORT", "KAMBA_QUEUE_URL",
                  "KAMBA_GATE_FILA", "KAMBA_GATE_REDE"):
         os.environ.pop(nome, None)
 
+    # A saida guarda-se ao lado: o `gate_bd` devolve so o codigo, e um 2 dele
+    # (a base que nao arrancou) chega aqui sem saida nenhuma, e logo sem a marca.
+    saida: list[str] = []
+
     def correr(ambiente: dict[str, str], suite: str) -> int:
-        return _codigo([sys.executable, "correr_suite.py", suite], ambiente, DB)
+        codigo, texto = _codigo([sys.executable, "correr_suite.py", suite], ambiente, DB)
+        saida.append(texto)
+        return codigo
 
-    return gate_bd.com_contentor(SUITE, com_fila=False, correr=correr)
+    return gate_bd.com_contentor(SUITE, com_fila=False, correr=correr), "".join(saida)
 
 
-def _bateria_python(ambiente: dict[str, str], filtro: str | None = None) -> int:
+def _bateria_python(ambiente: dict[str, str], filtro: str | None = None) -> Resultado:
     testes = RAIZ / "libs" / "py-core" / "tests" / "integracao"
     comando = [sys.executable, "-m", "unittest", "discover", "-s", str(testes), "-t", str(testes)]
     if filtro:
@@ -127,11 +147,11 @@ def _bateria_python(ambiente: dict[str, str], filtro: str | None = None) -> int:
     return _codigo(comando, ambiente, RAIZ)
 
 
-def caso_armazenamento_python_sem_variaveis() -> int:
+def caso_armazenamento_python_sem_variaveis() -> Resultado:
     return _bateria_python(_vazias(LIGACAO_DO_ARMAZENAMENTO))
 
 
-def caso_armazenamento_typescript_sem_variaveis() -> int:
+def caso_armazenamento_typescript_sem_variaveis() -> Resultado:
     import contrato
 
     ambiente = _vazias(LIGACAO_DO_ARMAZENAMENTO)
@@ -142,7 +162,7 @@ def caso_armazenamento_typescript_sem_variaveis() -> int:
     return _codigo(comando, ambiente_ts, contrato.TS_PACOTE)
 
 
-def caso_armazenamento_sem_o_contentor() -> int:
+def caso_armazenamento_sem_o_contentor() -> Resultado:
     import contrato
 
     porta = contrato.porta_livre()
@@ -167,13 +187,30 @@ def caso_armazenamento_sem_o_contentor() -> int:
     return _bateria_python(ambiente, "InteropEscreve")
 
 
+#: (titulo, caso, marca). A marca e o texto da guarda que o caso prova: a
+#: mensagem do `exigir_ambiente` (`tests_integracao/base.py`), a do `ler_config`
+#: do armazenamento nas duas linguagens, e a ligacao recusada.
 CASOS = (
-    ("suite dos servicos com as variaveis de ligacao vazias", caso_sem_variaveis_dos_servicos),
-    ("suite dos servicos sem o contentor da fila", caso_sem_a_fila),
-    ("armazenamento (Python) com as variaveis vazias", caso_armazenamento_python_sem_variaveis),
-    ("armazenamento (TypeScript) com as variaveis vazias", caso_armazenamento_typescript_sem_variaveis),
-    ("armazenamento (Python) sem o contentor", caso_armazenamento_sem_o_contentor),
+    ("suite dos servicos com as variaveis de ligacao vazias",
+     caso_sem_variaveis_dos_servicos, "KAMBA_DB_HOST, KAMBA_DB_PORT"),
+    ("suite dos servicos sem o contentor da fila",
+     caso_sem_a_fila, "faltam: KAMBA_FILA_PORT"),
+    ("armazenamento (Python) com as variaveis vazias",
+     caso_armazenamento_python_sem_variaveis, "KAMBA_STORAGE_ENDPOINT em falta"),
+    ("armazenamento (TypeScript) com as variaveis vazias",
+     caso_armazenamento_typescript_sem_variaveis, "KAMBA_STORAGE_ENDPOINT em falta"),
+    ("armazenamento (Python) sem o contentor",
+     caso_armazenamento_sem_o_contentor, "ConnectionRefusedError"),
 )
+
+
+def veredicto(codigo: int, saida: str, marca: str) -> str | None:
+    """`None` se o caso deu vermelho pela razao certa; senao, o que correu mal."""
+    if codigo == 0:
+        return "VERDE: nao falha fechado"
+    if marca not in saida:
+        return f"vermelho sem a marca {marca!r}: a guarda nao ficou provada"
+    return None
 
 
 def main() -> int:
@@ -181,21 +218,24 @@ def main() -> int:
         print("gate 5, ensaio negativo: falta o docker", file=sys.stderr)
         return 2
     print("==> gate 5: ensaio negativo (cada caso tem de dar vermelho)", flush=True)
-    verdes = []
-    for titulo, caso in CASOS:
-        codigo = caso()
-        estado = "vermelho, como devia" if codigo != 0 else "VERDE: nao falha fechado"
-        print(f"    {titulo}: codigo {codigo} - {estado}", flush=True)
-        if codigo == 0:
-            verdes.append(titulo)
-    if verdes:
+    maus = []
+    for titulo, caso, marca in CASOS:
+        codigo, saida = caso()
+        problema = veredicto(codigo, saida, marca)
+        print(f"    {titulo}: codigo {codigo} - {problema or 'vermelho, como devia'}", flush=True)
+        if problema:
+            maus.append(titulo)
+            # O fim da saida, para quem le o job: so ASCII, que o runner e a
+            # consola do Windows nao concordam noutra coisa.
+            print(saida[-1500:].encode("ascii", "replace").decode(), file=sys.stderr)
+    if maus:
         print(
-            f"gate 5: {len(verdes)} caso(s) do ensaio negativo passaram verdes; o "
-            "gate nao falha fechado.",
+            f"gate 5: {len(maus)} caso(s) do ensaio negativo nao deram vermelho pela "
+            "razao certa; a guarda deles nao esta provada.",
             file=sys.stderr,
         )
         return 1
-    print("    os cinco casos dao vermelho.")
+    print("    os cinco casos dao vermelho, cada um pela sua guarda.")
     return 0
 
 

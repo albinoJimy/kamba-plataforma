@@ -93,7 +93,10 @@ class TestOComContraABase(ComServico):
         codigo, resposta = self._listar(tenant)
         self.assertEqual(codigo, 200, f"{resposta}{self.com.diagnostico()}")
         skus = sorted(item["sku"] for item in resposta["valor"]["itens"])
-        # So a do tenant pedido: a do outro esta na mesma tabela e a RLS esconde-a.
+        # So a do tenant pedido. O que isto mede e o contexto posto pela ligacao:
+        # com `FORCE` e sem contexto viriam zero linhas. A oferta do outro fica de
+        # fora tambem pelo `WHERE tenant_id` da consulta, e por isso esta linha
+        # nao prova a RLS por si — prova-a o `tests_ten` do gate 6.
         self.assertEqual(skus, [sku])
 
     def test_sem_a_credencial_interna_responde_401(self) -> None:

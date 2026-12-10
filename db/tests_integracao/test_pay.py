@@ -34,6 +34,10 @@ class TestOPayContraABase(ComServico):
                 "KAMBA_ENV": "dev",
                 "KAMBA_PAY_DB_URL": url_da_base("pay_encomendas"),
                 "KAMBA_PAY_HOOKS_DB_URL": url_da_base("pay_hooks"),
+                # Dita, e nao herdada: o `gate_bd` exporta a URL de dentro da
+                # rede, que com `node` no anfitriao nao resolve, e o consumidor
+                # do PAY ficava cego com o `/healthz` verde.
+                "KAMBA_QUEUE_URL": node.url_da_fila(),
                 "PORT": str(cls.porta),
                 "HOST": "127.0.0.1",
             },
