@@ -562,9 +562,11 @@ class TestCertificado(unittest.TestCase):
         self.assertNotEqual(por_tabela["platform.onboarding_case"], FUNDAMENTO_BRANQUEAMENTO)
         # Q3b = A (2026-11-22): o caso fica `sem_caminho`, e o fundamento nomeia as tres FK.
         self.assertEqual(por_tabela["platform.onboarding_case"], FUNDAMENTO_CASO_DE_ONBOARDING)
-        for fk in ("kyc_check", "screening_decision", "review_case", "onboarding_otp",
-                   "onboarding_guia"):
+        for fk in ("kyc_check", "screening_decision", "review_case"):
             self.assertIn(fk, FUNDAMENTO_CASO_DE_ONBOARDING)
+        # KAM-248 (decisao do fundador de 2026-12-09, P4 = A): o OTP e o guia saem pela purga.
+        for fk in ("onboarding_otp", "onboarding_guia"):
+            self.assertNotIn(fk, FUNDAMENTO_CASO_DE_ONBOARDING)
         self.assertIn("branqueamento", FUNDAMENTO_BRANQUEAMENTO)
         self.assertIn("parecer", FUNDAMENTO_BRANQUEAMENTO)
 

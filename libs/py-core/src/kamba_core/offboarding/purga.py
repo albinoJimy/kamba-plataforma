@@ -50,7 +50,10 @@ STO nao**: expiram pelo `retain_until` de cada objecto, e o certificado di-lo.
 a lista de espera do caso, as accoes e as mudancas de telefone do dono, os
 pedidos de orcamento, a marca e o conteudo, as ingestoes do catalogo e os
 trabalhos de foto. Nenhuma tem gatilho de `DELETE`, e o `kamba_batch` nao ganha
-leitura delas alem do `tenant_id`.
+leitura delas alem do `tenant_id`. **Desde o KAM-248** (revisao `0101`) saem
+tambem as provas do encerramento, e o desafio do OTP, o estado do guia e as
+revogacoes do painel (decisao do fundador de 2026-12-09, P4 = A); os dois
+primeiros apontam ao caso, que continua a ficar pelas tres FK de cima.
 
 ## Disputa aberta suspende a purga
 
@@ -142,6 +145,14 @@ CAMINHOS_DO_ENCERRAMENTO: Final[tuple[Caminho, ...]] = (
     Caminho("platform.onboarding_gate"),
     Caminho("platform.onboarding_smoke"),
     Caminho("platform.waitlist_entry"),
+    # KAM-248: os desafios das duas provas do titular (revisao `0101`).
+    Caminho("platform.offboarding_prova"),
+    # KAM-248 (decisao do fundador de 2026-12-09, P4 = A)
+    Caminho("platform.onboarding_otp"),
+    # KAM-248 (decisao do fundador de 2026-12-09, P4 = A)
+    Caminho("platform.onboarding_guia"),
+    # KAM-248 (decisao do fundador de 2026-12-09, P4 = A)
+    Caminho("platform.painel_revogacao"),
     Caminho(
         "platform.conversations",
         ("platform.outbound_messages", "platform.handoffs", "platform.media_assets"),

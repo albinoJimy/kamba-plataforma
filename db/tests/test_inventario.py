@@ -3099,6 +3099,20 @@ INVENTARIO["quote_requests"] = {
     "enviado_at": ("timestamp with time zone", SIM, None, "nao"),
 }
 
+#: Os desafios das duas provas do titular no pedido de encerramento (KAM-248,
+#: revisao das provas do encerramento): o OTP e a ligacao ao e-mail, um por prova
+#: e por tenant. **So o HMAC** do codigo ou o `sha256` do *token*, nunca o codigo
+#: nem o *token*. Marca-se usado; a aplicacao nao apaga, a purga sim.
+INVENTARIO["offboarding_prova"] = {
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "prova": ("text", NAO, None, "nao"),
+    "segredo_hmac": ("text", NAO, None, "nao — HMAC do codigo ou sha256 do token, nunca o segredo"),
+    "expira_at": ("timestamp with time zone", NAO, None, "nao"),
+    "tentativas": ("integer", NAO, "0", "nao"),
+    "usado_at": ("timestamp with time zone", SIM, None, "nao"),
+    "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+
 #: As fases do encerramento de um tenant (KAM-098, revisao do off-boarding).
 #: **Nenhum dado pessoal**: uma fase, um estado, um prazo e um resultado que
 #: leva contagens, resumos `sha256` e instantes — as provas do pedido nao se
@@ -4070,6 +4084,9 @@ class TestInventario(ComBase):
                         # tenant, sem cascata. Um tenant encerrado fica, e as
                         # fases sao a prova do encerramento.
                         "offboarding_run_tenant_fk",
+                        # KAM-248 (revisao das provas do encerramento): os
+                        # desafios apontam o tenant, sem cascata. Saem pela purga.
+                        "offboarding_prova_tenant_fk",
                         # KAM-118 (revisao do canal do dono): a ficha aponta o
                         # tenant e, pelo par, o contacto, sem cascata. Apagar um
                         # contacto nao apaga a prova de que lhe foi pedida uma
@@ -5050,6 +5067,15 @@ class TestInventario(ComBase):
                     "offboarding_run_fase_ck",
                     "offboarding_run_pkey",
                     "offboarding_run_resultado_ck",
+                    # ---------- KAM-248 (revisao das provas do encerramento)
+                    #
+                    # **Quatro.** A chave `(tenant_id, prova)`, o dominio da
+                    # `prova`, a forma do HMAC e as tentativas nao negativas. A
+                    # FK conta-se no bloco das FK.
+                    "offboarding_prova_pkey",
+                    "offboarding_prova_prova_ck",
+                    "offboarding_prova_segredo_hmac_ck",
+                    "offboarding_prova_tentativas_ck",
                     # ---------- KAM-118 (revisao do canal do dono)
                     #
                     # **Sete.** O dominio do `papel` na `contacts`; e na ficha a

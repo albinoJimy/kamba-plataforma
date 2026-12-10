@@ -3,8 +3,9 @@
 O que so uma base prova, e por isso este ficheiro existe:
 
 1. **O estado do guia** isola pelo tenant do caso (a receita de sementes do
-   X-05 nao o cobre: ver `sementes.SEM_RECEITA_COM_RAZAO`), nao se apaga, e o
-   `kamba_batch` so muda o estado (a volta dos 30 minutos).
+   X-05 nao o cobre: ver `sementes.SEM_RECEITA_COM_RAZAO`), o `kamba_app` nao o
+   apaga, e o `kamba_batch` so muda o estado (a volta dos 30 minutos) e apaga-o
+   na purga do encerramento (KAM-248, `0101`: decisao do fundador P4 = A).
 2. **A busca pelo numero ligado** (a forma da D1-A do KAM-236): ve o guia de
    qualquer tenant, devolve **so** o caso e o tenant, devolve um so, e so o
    `kamba_app` a executa. E a politica `guia_busca` nao abre nada ao `kamba_app`.
@@ -111,7 +112,7 @@ class TestGuiaNaBase(ComBase):
         )
         self.admin.execute("ROLLBACK TO SAVEPOINT fk")
 
-    def test_o_guia_nao_se_apaga_e_o_estado_e_o_motivo_sao_fechados(self) -> None:
+    def test_o_app_nao_apaga_o_guia_e_o_estado_e_o_motivo_sao_fechados(self) -> None:
         onb, tenant = self._caso()
         self._guia(onb, tenant)
         self._como("kamba_app", tenant)
@@ -126,7 +127,7 @@ class TestGuiaNaBase(ComBase):
                 )
                 self.admin.execute("ROLLBACK TO SAVEPOINT forma")
 
-    def test_o_lote_ve_todos_os_tenants_e_so_muda_o_estado(self) -> None:
+    def test_o_lote_ve_todos_os_tenants_muda_so_o_estado_e_apaga_na_purga(self) -> None:
         onb, tenant = self._caso()
         self._guia(onb, tenant)
         self._como("kamba_batch", None)
@@ -139,9 +140,18 @@ class TestGuiaNaBase(ComBase):
             f"UPDATE {GUIA} SET phone_number_id = 'outro' WHERE onboarding_id = %s", (onb,),
         )
         self._de_volta()
+        # A purga do encerramento apaga o guia (KAM-248, `0101`): o `kamba_batch`
+        # tem `DELETE`, e atravessa os tenants como no abandono.
         self._como("kamba_batch", None)
+        self.admin.execute(f"DELETE FROM {GUIA} WHERE onboarding_id = %s", (onb,))
+        self.assertEqual(self.admin.rowcount, 1, "a purga apaga o guia de qualquer tenant")
+        self._de_volta()
+        # E o `kamba_app`, com o contexto do proprio tenant, continua sem `DELETE`.
+        self._como("kamba_app", tenant)
         self.assertErroSql(PRIVILEGIO_INSUFICIENTE, self.admin, f"DELETE FROM {GUIA} WHERE onboarding_id = %s", (onb,))
         self._de_volta()
+        self.admin.execute(f"SELECT count(*) FROM {GUIA} WHERE onboarding_id = %s", (onb,))
+        self.assertEqual(self.admin.fetchone()[0], 1, "o guia continua la depois da recusa ao app")
 
     # ------------------------------------------------------------ a busca pelo numero
 
