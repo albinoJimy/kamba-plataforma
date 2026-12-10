@@ -127,16 +127,23 @@ class TestCli(unittest.TestCase):
         self.assertEqual(_correr("reconciliar", "--ensaio", str(self.pasta / "nao.json"))[0], 2)
 
     def test_migracoes_chama_o_verificar_e_um_achado_e_1(self) -> None:
-        # KAM-328, criterio 7: o subcomando so liga o `migracoes.verificar` a raiz.
+        # KAM-328, criterio 7: o subcomando so liga o `migracoes.verificar` a raiz e a base.
         from release import migracoes
         from unittest import mock
 
         with mock.patch.object(migracoes, "verificar", return_value=["db/x.py: sem fase"]) as verificar:
-            codigo, texto = _correr("migracoes")
-        self.assertEqual((codigo, verificar.call_args.args[0]), (1, RAIZ.resolve()))
+            codigo, texto = _correr("migracoes", "--base", "abc")
+        self.assertEqual((codigo, verificar.call_args.args), (1, (RAIZ.resolve(), "abc")))
         self.assertIn("db/x.py: sem fase", texto)
         with mock.patch.object(migracoes, "verificar", return_value=[]):
-            self.assertEqual(_correr("migracoes")[0], 0)
+            self.assertEqual(_correr("migracoes", "--base", "abc")[0], 0)
+
+    def test_migracoes_sem_base_ou_com_base_que_nao_se_le_e_2(self) -> None:
+        # KAM-336: sem base nao se sabe o que e novo; nunca «0 revisoes novas».
+        with self.assertRaises(SystemExit) as saida, contextlib.redirect_stderr(io.StringIO()):
+            cli.main(["--root", str(RAIZ), "migracoes"])
+        self.assertEqual(saida.exception.code, 2)
+        self.assertEqual(_correr("migracoes", "--base", "0" * 40)[0], 2)
 
 
 if __name__ == "__main__":

@@ -6303,7 +6303,7 @@ cada reaplicação diz-se antes à coordenação.
 | Imagem do *runner* | `../infra/release/Dockerfile`, `../infra/release/egress.yaml` | A `PYTHON_IMAGE` do `db/Dockerfile`, como `nobody`. Leva o `kubectl` v1.37.4, o `cosign` v3.1.6 e o `crane` v0.22.1, copiados de imagens oficiais fixadas por *digest* (medido a 2026-12-10), e a árvore do *commit* sem `docs/` nem `specs/` |
 | O *job* que puxa | `../tools/release/puxar.py`, `../infra/k3s/release/puxar.yaml` | O §6.4 do runbook: atestação e assinaturas antes de qualquer escrita, a árvore extraída do *digest* atestado, o `release staging`, a guarda do *smoke*, o `ConfigMap` do desfecho e o alerta. Corre no espaço `kamba-release`, com `Role` só, sem `secrets` |
 | Objectos do cluster com o operador | `../tools/k3s_staging/aplicar.py` | `--sem-objectos-do-cluster` salta o que não tem espaço. A `EndpointSlice` da API lê-se pelo nome `kubernetes` (**CONFIRMADO** no nó a 2026-12-10, k3s v1.37.2), para o `resourceNames` servir |
-| Migrações | `../tools/release/migracoes.py`, `../db/migrations/README.md` | Cada revisão nova declara `fase` (`expand`, `contract` ou `expand-only`). `expand` e `contract` exigem um `downgrade()` com corpo. As revisões até à 0101 ficam dispensadas (`shortcut:` no código): a 0101, do KAM-248, fundiu antes da regra e entrou na integração |
+| Migrações | `../tools/release/migracoes.py`, `../db/migrations/README.md` | Cada revisão nova declara `fase` (`expand`, `contract` ou `expand-only`). `expand` e `contract` exigem um `downgrade()` com corpo. «Nova» é a que o commit acrescenta face a uma base (`--base`, desde o **KAM-336**), e não a que passa de um número: a 0101, do KAM-248, fundiu antes da regra e fica como está |
 | Inventário do gate 11 | `../ci/supply-chain/imagens.yaml`, `../ci/supply-chain/licencas.yaml` | As cinco imagens novas, com `cosign: por_apurar`, e as licenças: Apache-2.0 nas cinco. CONFIRMADO para o crane, o kubectl e o Trivy; INDÍCIO para o cosign e o Grype, que a detecção do GitHub dá como NOASSERTION |
 
 **Medido nesta árvore:**
@@ -6343,9 +6343,10 @@ do `verify-attestation`. Ficam como consequências do desenho, e ditas aqui:
   quando muda ele próprio ou `infra/release/`. Um PR com uma migração sem `fase`, ou com um
   `Dockerfile` que não constrói, funde verde e deixa o `release` vermelho em `main`: a etiqueta
   `staging` não se move e nada avisa. Já aconteceu na integração deste PR: a `0101` do KAM-248
-  fundiu antes da regra, e a dispensa subiu para 0101. Passar a verificação para o CI de PR é
-  mudar um gate. **O fundador decidiu a 2026-12-10:** «Ticket próprio (rec.)». É o **KAM-336**
-  (EPIC-01), e este PR funde com a dispensa até à 0101.
+  fundiu antes da regra. Passar a verificação para o CI de PR é mudar um gate. **O fundador
+  decidiu a 2026-12-10:** «Ticket próprio (rec.)». É o **KAM-336** (EPIC-01), que mede a regra
+  sobre as revisões que o PR acrescenta, sem número a dispensar as antigas, e a corre em PR sem
+  bloquear; ligá-la continua a ser do fundador.
 - **Quem pode criar *deployments* em `kamba-staging` pode usar a conta do resolvedor**, que tem
   uma `ClusterRole` de `list`/`watch` em `namespaces`, `services` e `endpointslices` (`gerar.py`).
   O Kubernetes não confere o uso de uma `ServiceAccount`, pelo que o `puxador` lê esses três
@@ -6375,7 +6376,7 @@ ramo `feature/KAM-328-gatilho-por-puxar`, sobre a `main` em `ea306edc` e integra
 | 4 | O `release.lock` dos *digests* construídos | **parcial** | O `lock-e-runner` gera-o dos 15 serviços `build:`, com o `release lock gerar`. Ensaiado localmente com 7 *digests* falsos: 15 construídos, e o `lock verificar` conforme | este ticket, depois da fusão |
 | 5 | O *job* no cluster, com `Role` e não `ClusterRole` | **parcial** | Escrito (`puxar.py`, `puxar.yaml`), só com `Role`. Fora do espaço, só as duas leituras por `resourceNames`. A recusa por outra identidade está testada sem rede, e não escreve nada. Por instalar no cluster | o operador (instalação, dita antes à coordenação); depois, este ticket |
 | 6 | A guarda do *smoke* aborta e nunca dá `verde` | **parcial** | O `puxar` chama-a depois de um `implantado`. Sem as listas de produção dá `abortado`, e uma guarda que passasse daria `inconclusivo`. Não há chamada ao gate 16, e o teste negativo prova que depois da guarda só se grava o desfecho. Por medir no cluster | este ticket, depois da instalação |
-| 7 | Migrações `expand`/`contract` | **parcial** | `release migracoes` no *workflow*, antes do lock. 11 testes; a árvore real dá 0 achados. As revisões até à 0101 ficam dispensadas (`shortcut:`). O N-1 contra o *schema* N não é deste ticket | este ticket, depois da fusão; a regra no CI de PR e a inferência do gate 8, o **KAM-336** |
+| 7 | Migrações `expand`/`contract` | **parcial** | `release migracoes` no *workflow*, antes do lock. 11 testes; a árvore real dá 0 achados. Desde o **KAM-336**, a regra mede as revisões que o commit acrescenta face a uma base, e as que fundiram antes dela ficam como estão. O N-1 contra o *schema* N não é deste ticket | este ticket, depois da fusão; a regra no CI de PR e a inferência do gate 8, o **KAM-336** |
 | 8 | `make ci-16 PR=<n>` por PR da release, e se o `github.token` lê as revisões | **parcial** | O job `aprovacao-medida` corre o `release aprovacao` e o `gh pr view --json reviews` por PR do *commit*, e escreve no resumo se o token leu. É medição: não bloqueia | este ticket, depois da primeira corrida |
 | 9 | O alerta `reversao_falhou` | **parcial** | O `puxar` envia-o ao Alertmanager de `staging` (P1, com o *digest*, o *commit* e o runbook). Uma `NetworkPolicy` só deixa entrar o espaço `kamba-release`, na 9093. Testado sem rede. Se o envio falha, o *job* sai com 2 | este ticket, depois da instalação |
 | 10 | Proposta do *job* `gate-18-pipeline`, não ligada | **parcial** | A medição está feita nesta árvore: `release pipeline` → «0 gates saltados sem registo», rc=0. O texto do *job* no runbook §6.1 vem do KAM-078, e a mudança ao agregador (`needs` e `esperados`) está lá em prosa, não em texto exacto. A proposta segue para a coordenação com este PR. Marca-se quando houver o texto exacto do agregador e a resposta do fundador registada. Não se ligou | este ticket; a resposta: o fundador |

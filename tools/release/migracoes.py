@@ -8,22 +8,25 @@ A regra (`db/migrations/README.md`, «A fase de cada revisão»): cada revisão
 Lê-se pelo `ast`, sem importar: importar uma revisão corre o código dela, e o
 `alembic.op` só existe dentro de um contexto de migração. Um ficheiro que o `ast` não
 lê é achado, e não «nada a dizer».
+
+KAM-336: a `fase` exige-se às revisões que a árvore acrescenta face a uma base
+(`git diff --diff-filter=A <base>...HEAD`), e não a partir de um número. As que já
+existiam não se reescrevem: uma revisão aplicada que mudasse de texto desalinhava o
+ficheiro do que já correu nas bases. Sem base não se sabe o que é novo, e uma base que
+o `git` não resolve é erro, nunca «0 revisões novas».
 """
 
 from __future__ import annotations
 
 import ast
 import re
+import subprocess
 from pathlib import Path
 
 FASES = ("expand", "contract", "expand-only")
 COM_DOWN = ("expand", "contract")
 
-# shortcut: as revisões até à 0101 (as que a main tinha a 2026-12-10; a 0101, do KAM-248, fundiu
-# antes desta regra e entrou na integração) ficam sem `fase`,
-# porque as revisões que já existem não se reescrevem; revê-se no KAM-336, que passa a regra
-# às revisões que o PR acrescenta e tira este número.
-DISPENSADAS_ATE = 101
+PASTA = "db/migrations/versions"
 
 _REVISAO = re.compile(r"^(\d{4,})_.+\.py$")
 
@@ -58,14 +61,51 @@ def _downgrade_com_corpo(arvore: ast.Module) -> bool:
     return False
 
 
-def verificar(raiz: Path) -> list[str]:
-    """Os achados das revisões de `raiz`; vazia se todas estão conformes."""
-    pasta = raiz / "db" / "migrations" / "versions"
+def novas(raiz: Path, base: str) -> set[str]:
+    """Os nomes das revisões que `HEAD` acrescenta face a `base`.
+
+    `ValueError` se a base não se resolve ou não tem antepassado comum com `HEAD`.
+    """
+    def _git(*argumentos: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["git", "-C", str(raiz), *argumentos],
+            capture_output=True, text=True, encoding="utf-8", check=False,
+        )
+
+    # Uma base que comece por `-` o git lia como opção.
+    resolvida = None if not base or base.startswith("-") else _git(
+        "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}"
+    )
+    if resolvida is None or resolvida.returncode != 0:
+        raise ValueError(f"a base {base!r} não se resolve num commit")
+    # `--no-renames`: uma revisão nova parecida com uma apagada sairia como R, e não como A.
+    diff = _git(
+        "diff", "--name-only", "--no-renames", "--diff-filter=A",
+        f"{resolvida.stdout.strip()}...HEAD", "--", PASTA,
+    )
+    if diff.returncode != 0:
+        raise ValueError(f"git diff contra a base {base!r} falhou: {diff.stderr.strip()}")
+    prefixo = PASTA + "/"
+    return {
+        linha[len(prefixo):]
+        for linha in diff.stdout.splitlines()
+        if linha.startswith(prefixo) and "/" not in linha[len(prefixo):]
+    }
+
+
+def verificar(raiz: Path, base: str) -> list[str]:
+    """Os achados das revisões de `raiz`; vazia se todas estão conformes.
+
+    O nome e a leitura pelo `ast` confirmam-se em todas; a `fase`, só nas que a
+    árvore acrescenta face a `base` (`novas`).
+    """
+    pasta = raiz / PASTA
     if not pasta.is_dir():
         return [f"{pasta.as_posix()}: o directório das revisões não existe"]
+    acrescentadas = novas(raiz, base)
     achados: list[str] = []
     for ficheiro in sorted(pasta.glob("*.py")):
-        nome = f"db/migrations/versions/{ficheiro.name}"
+        nome = f"{PASTA}/{ficheiro.name}"
         correspondencia = _REVISAO.match(ficheiro.name)
         if correspondencia is None:
             # O Alembic carrega todo o .py da pasta: um nome fora do padrão escapava à regra.
@@ -76,7 +116,7 @@ def verificar(raiz: Path) -> list[str]:
         except (SyntaxError, ValueError) as erro:
             achados.append(f"{nome}: o ast não o lê ({erro.__class__.__name__}: {erro})")
             continue
-        if int(correspondencia.group(1)) <= DISPENSADAS_ATE:
+        if ficheiro.name not in acrescentadas:
             continue
         valor = _fase(arvore)
         if valor is None:

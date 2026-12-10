@@ -19,8 +19,11 @@
 # gate 14 (`make ci-14`) fica desligado ate o fundador o ligar: os artefactos que
 # ele le ficam publicados em `ci/release/artefactos/`, e ele nao corre aqui.
 #
-# Num PR so corre quando muda este ficheiro ou `infra/release/`, e so prova que
-# tudo constroi: nao publica, nao assina, nao varre nem move etiqueta nenhuma.
+# Num PR so corre quando muda este ficheiro, `infra/release/`, as revisoes de
+# `db/migrations/` ou `tools/release/` (KAM-336: a regra da `fase` mede-se antes da
+# fusao), e so prova que tudo constroi e que as revisoes novas declaram a fase: nao
+# publica, nao assina, nao varre nem move etiqueta nenhuma. Num PR nao bloqueia: nao
+# e contexto exigido, e liga-lo e decisao do fundador.
 
 name: release
 
@@ -33,6 +36,8 @@ on:
     paths:
       - .github/workflows/release.yaml
       - infra/release/**
+      - db/migrations/**
+      - tools/release/**
 
 permissions:
   contents: read
@@ -218,8 +223,11 @@ jobs:
           path: ci/release/artefactos/
           if-no-files-found: error
 
-  # Cada migracao declara-se `expand`, `contract` ou `expand-only`; uma que nao o
-  # diga falha aqui, e o `lock-e-runner` espera por este job: nao chega a staging.
+  # Cada migracao nova declara-se `expand`, `contract` ou `expand-only`; uma que nao
+  # o diga falha aqui, e o `lock-e-runner` espera por este job: nao chega a staging.
+  # «Nova» e a que o commit acrescenta face a base (KAM-336): num PR, a base do PR;
+  # num `push`, o `before`; num `workflow_dispatch`, o pai do commit. Uma base que o
+  # git nao resolve sai 2, e nunca «0 revisoes novas»; por isso a historia inteira.
   migracoes:
     name: "migracoes com fase declarada"
     runs-on: ubuntu-latest
@@ -228,12 +236,16 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: python -m release migracoes
         working-directory: tools
-        run: python -m release --root .. migracoes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD~1' }}
+        run: python -m release --root .. migracoes --base "$BASE"
 
   lock-e-runner:
     name: "release.lock e imagem do runner"

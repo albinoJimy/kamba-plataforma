@@ -149,11 +149,14 @@ fase = "expand-only"   # acrescenta e não tem descida que valha a pena
 achados. Verifica-o `tools/release/migracoes.py` (`verificar(raiz)`), que lê as revisões
 pelo `ast`, sem as importar.
 
-**As revisões até à `0101` estão dispensadas** (`DISPENSADAS_ATE`): eram as que a `main`
-tinha quando a regra entrou (a `0101`, do KAM-248, fundiu antes dela), e uma revisão aplicada não se reescreve — mudar-lhe o texto
-desalinhava o ficheiro do que já correu nas bases. A dispensa é um atalho marcado
-`shortcut:` no código. Revê-se no **KAM-336**, que passa a regra às revisões que o PR
-acrescenta, a mede no CI de PR e tira este número.
+**Nova é a que o commit acrescenta face a uma base** (KAM-336):
+`python -m release migracoes --base <commit>` lê-as do `git diff --diff-filter=A
+<base>...HEAD`. As revisões que já existiam não se reescrevem — mudar o texto de uma
+revisão aplicada desalinhava o ficheiro do que já correu nas bases —, e por isso as que
+fundiram antes da regra (até à `0101`) ficam como estão, sem número a dispensá-las. Sem
+`--base`, ou com uma base que o `git` não resolve, o comando sai 2: nunca «0 revisões
+novas». O *workflow* `release.yaml` corre-o em cada PR que toque `db/migrations/` ou
+`tools/release/`, **sem bloquear**: ligá-lo a um *gate* é decisão do fundador.
 
 ## Revisões
 
