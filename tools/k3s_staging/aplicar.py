@@ -70,6 +70,10 @@ def argumentos(analisador: argparse.ArgumentParser) -> None:
     analisador.add_argument("--configuracao", type=Path, help=f"por omissao, {valores_mod.CONFIGURACAO}")
     analisador.add_argument("--imagens", type=Path, help=f"por omissao, {IMAGENS}")
     analisador.add_argument("--espera", type=int, default=900, help="segundos por cada servico a ficar pronto")
+    analisador.add_argument(
+        "--sem-objectos-do-cluster", action="store_true",
+        help="nao escreve os objectos sem espaco (Namespace, ClusterRole...): ficam com o operador (KAM-328)",
+    )
 
 
 # --------------------------------------------------------------- as recusas
@@ -238,8 +242,24 @@ def completar(objecto: dict, imagens: dict[str, str], resolvedor: str, marcas: d
 # ---------------------------------------------------------------- o cluster
 
 
+#: Os objectos do cluster, e nao do espaco, que os manifestos trazem.
+DO_CLUSTER = ("Namespace", "ClusterRole", "ClusterRoleBinding")
+
+
+def do_cluster(objecto: dict) -> bool:
+    """Um objecto sem espaco: um dos `DO_CLUSTER`, ou qualquer outro sem `metadata.namespace`."""
+    return objecto["kind"] in DO_CLUSTER or (
+        objecto["kind"] != "List" and not objecto.get("metadata", {}).get("namespace")
+    )
+
+
 class Cluster:
     """O `kubectl`, sempre com o ficheiro que lhe deram e o espaco desta pilha."""
+
+    #: Com `--sem-objectos-do-cluster` (o *job* que puxa, KAM-328): os objectos sem espaco nao
+    #: se escrevem. A conta do *job* so tem `Role`, e quem cria uma `ClusterRole` tem de ter
+    #: as permissoes que ela da; ficam com o operador, pelo caminho manual do runbook §3.1.
+    so_do_espaco: bool = False
 
     def __init__(self, kubeconfig: Path, contexto: str, espera: int) -> None:
         self.kubeconfig = kubeconfig.resolve()
@@ -269,6 +289,16 @@ class Cluster:
             return None
 
     def aplicar(self, objectos: list[dict]) -> None:
+        if self.so_do_espaco:
+            saltados = [o for o in objectos if do_cluster(o)]
+            if saltados:
+                print("saltado, fica com o operador: " + " ".join(
+                    f"{o['kind']}/{o['metadata']['name']}" for o in saltados
+                ))
+            objectos = [o for o in objectos if not do_cluster(o)]
+            if not objectos:
+                # Uma `List` vazia o `kubectl apply` recusa-a.
+                return
         # Do lado do servidor: a outra forma guarda uma copia do Secret numa anotacao. E a
         # lista vai pela entrada: nenhum valor passa por um argumento nem por um ficheiro.
         self.exigir(
@@ -476,12 +506,15 @@ class PilhaDoCluster:
 
 
 def api_do_cluster(cluster: Cluster) -> dict:
-    """A saida do resolvedor, para os enderecos que a API tem agora."""
-    fatias = json.loads(cluster.exigir(
-        "get", "endpointslices", "-n", "default", "-l", "kubernetes.io/service-name=kubernetes", "-o", "json"
-    ))["items"]
-    enderecos = sorted({a for f in fatias for e in f["endpoints"] for a in e["addresses"] if ":" not in a})
-    portas = {p["port"] for f in fatias for p in f["ports"]}
+    """A saida do resolvedor, para os enderecos que a API tem agora.
+
+    Pelo nome, e nao pela etiqueta `kubernetes.io/service-name`: o *job* que puxa (KAM-328) so
+    tem `get` a esta `EndpointSlice` por `resourceNames`, e um `list` por etiqueta nao passa
+    por ai. O nome `kubernetes` foi CONFIRMADO no no a 2026-12-10 (k3s v1.37.2).
+    """
+    fatia = json.loads(cluster.exigir("get", "endpointslice", "kubernetes", "-n", "default", "-o", "json"))
+    enderecos = sorted({a for e in fatia.get("endpoints") or [] for a in e["addresses"] if ":" not in a})
+    portas = {p["port"] for p in fatia.get("ports") or []}
     if not enderecos or len(portas) != 1:
         raise Falhou("a API do cluster nao diz onde esta")
     return gerar.api_do_cluster(enderecos, portas.pop())
@@ -505,6 +538,7 @@ def correr(raiz: Path, opcoes: argparse.Namespace, cluster_de: Callable[..., Clu
         raise Recusado("os manifestos versionados nao sao os gerados: " + ", ".join(divergentes))
     objectos = lint.ler(raiz)
     cluster = cluster_de(opcoes.kubeconfig, opcoes.contexto, opcoes.espera)
+    cluster.so_do_espaco = getattr(opcoes, "sem_objectos_do_cluster", False)
     try:
         exigir_cluster_de_staging(cluster)
         versao = exigir_valores_no_cluster(cluster, classificacao)

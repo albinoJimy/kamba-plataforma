@@ -65,9 +65,9 @@ class Falso(aplicar.Cluster):
             saida = self.ambiente
         elif args[:2] == ("get", "secret"):
             raise AssertionError("o comando leu o Secret dos valores")
-        elif args[:2] == ("get", "endpointslices"):
-            fatia = {"endpoints": [{"addresses": ["192.0.2.9"]}], "ports": [{"port": 6443}]}
-            saida = json.dumps({"items": [fatia]})
+        elif args[:3] == ("get", "endpointslice", "kubernetes"):
+            # Pelo nome, um objecto so (KAM-328): o RBAC por `resourceNames` nao serve um `list`.
+            saida = json.dumps({"endpoints": [{"addresses": ["192.0.2.9"]}], "ports": [{"port": 6443}]})
         elif args[:2] == ("get", "pods"):
             saida = "pod/x"
         elif args[0] == "exec":
@@ -420,6 +420,38 @@ class TestAplicar(Ensaio):
 
     def test_o_registo_de_uma_falha_sai_redigido(self):
         self.assertEqual(aplicar.redigir(f"x {VALOR} DatabaseError pg8000.core"), "x *** DatabaseError pg8000.core")
+
+
+    def test_sem_objectos_do_cluster_so_escreve_os_do_espaco(self):
+        """KAM-328: o *job* que puxa so tem `Role`; os objectos sem espaco ficam com o operador."""
+        cluster = Falso()
+        codigo, saida = self.aplicar(cluster, "--sem-objectos-do-cluster")
+        self.assertEqual(codigo, 0, saida)
+        self.assertEqual([o for o in cluster.aplicados if aplicar.do_cluster(o)], [])
+        self.assertEqual({o["metadata"]["namespace"] for o in cluster.aplicados}, {gerar.ESPACO})
+        # O registo diz quais saltou, e sao os que a forma completa escreve.
+        completo = Falso()
+        self.aplicar(completo)
+        saltados = sorted(f"{o['kind']}/{o['metadata']['name']}" for o in completo.aplicados if aplicar.do_cluster(o))
+        self.assertIn("Namespace/kamba-staging", saltados)
+        self.assertTrue(any(s.startswith("ClusterRole/") for s in saltados))
+        for nome in saltados:
+            self.assertIn(nome, saida)
+        # O `00-espaco.yaml` so tem o Namespace: a `List` vazia nao chega ao `kubectl`.
+        self.assertEqual(len([p for p in cluster.pedidos if p[0] == "apply"]),
+                         len([p for p in completo.pedidos if p[0] == "apply"]) - 1)
+
+    def test_um_objecto_sem_espaco_e_do_cluster(self):
+        self.assertTrue(aplicar.do_cluster({"kind": "PriorityClass", "metadata": {"name": "x"}}))
+        self.assertTrue(aplicar.do_cluster({"kind": "ClusterRole", "metadata": {"name": "x", "namespace": "y"}}))
+        self.assertFalse(aplicar.do_cluster({"kind": "List", "metadata": {}}))
+        self.assertFalse(aplicar.do_cluster({"kind": "ConfigMap", "metadata": {"name": "x", "namespace": "y"}}))
+
+    def test_a_api_le_se_pelo_nome(self):
+        cluster = Falso()
+        self.aplicar(cluster)
+        self.assertIn(("get", "endpointslice", "kubernetes", "-n", "default", "-o", "json"), cluster.pedidos)
+        self.assertFalse([p for p in cluster.pedidos if "-l" in p and "endpointslice" in " ".join(p)])
 
 
 class TestCluster(Ensaio):

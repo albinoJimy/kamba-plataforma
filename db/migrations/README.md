@@ -133,6 +133,28 @@ outros serviços usam troca-lhes as credenciais.
 > por isso o Alembic corre num contentor dentro dela: é o serviço `migracoes`, do
 > KAM-264. O KAM-003 não o entregou.
 
+## A fase de cada revisão
+
+KAM-328, critério 7. Cada revisão nova declara, ao nível do módulo, a sua fase:
+
+```python
+fase = "expand"        # acrescenta; a versão anterior da aplicação continua a funcionar
+fase = "contract"      # remove o que uma versão anterior deixou de usar
+fase = "expand-only"   # acrescenta e não tem descida que valha a pena
+```
+
+`expand` e `contract` exigem um `downgrade()` com corpo — não só `pass`, `...` ou
+`raise` —, que é o `down` que o gate 8 desce e testa. Outro valor, uma revisão nova sem
+`fase`, um nome fora de `NNNN_<descrição>.py` ou um ficheiro que o `ast` não lê são
+achados. Verifica-o `tools/release/migracoes.py` (`verificar(raiz)`), que lê as revisões
+pelo `ast`, sem as importar.
+
+**As revisões até à `0101` estão dispensadas** (`DISPENSADAS_ATE`): eram as que a `main`
+tinha quando a regra entrou (a `0101`, do KAM-248, fundiu antes dela), e uma revisão aplicada não se reescreve — mudar-lhe o texto
+desalinhava o ficheiro do que já correu nas bases. A dispensa é um atalho marcado
+`shortcut:` no código. Revê-se no **KAM-336**, que passa a regra às revisões que o PR
+acrescenta, a mede no CI de PR e tira este número.
+
 ## Revisões
 
 | Revisão | Ticket | O que faz |

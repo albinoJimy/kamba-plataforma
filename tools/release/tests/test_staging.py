@@ -203,6 +203,14 @@ class TestDeploy(Ensaio):
         self.assertEqual(espera, staging.ESPERA_S)
         self.assertLessEqual(2 * espera, PRAZO_DE_REVERSAO_S)
 
+    def test_aceita_a_opcao_do_job_que_puxa(self):
+        # KAM-328: o `release staging` chama o `aplicar.argumentos`, e a opcao chega ao `aplicar`.
+        analisador = argparse.ArgumentParser()
+        staging.argumentos(analisador)
+        base = ["--ambiente", "staging", "--kubeconfig", "k", "--contexto", "c"]
+        self.assertTrue(analisador.parse_args([*base, "--sem-objectos-do-cluster"]).sem_objectos_do_cluster)
+        self.assertFalse(analisador.parse_args(base).sem_objectos_do_cluster)
+
     def test_anotacao_atrasada_nao_esconde_o_que_mudou(self):
         # O controlador ainda nao escreveu a revisao nova: compara-se o modelo, e reverte-se na mesma.
         desfecho = self.implantar([deployment("gwy", QUEBRADA)], anotacao_atrasada=True)

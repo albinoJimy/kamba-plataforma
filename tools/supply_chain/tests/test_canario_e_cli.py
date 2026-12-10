@@ -93,7 +93,9 @@ class TestRepositorioReal(unittest.TestCase):
         #
         # **KAM-310: de 22 para 23.** O `nginxinc/nginx-unprivileged`, a pagina da
         # politica de privacidade, **so em *staging***.
-        self.assertEqual(resumo["imagens"], 23)
+        # KAM-328: mais cinco, o cosign, o crane e o kubectl da imagem do runner, e o
+        # Trivy e o Grype do workflow de release; todas por apurar.
+        self.assertEqual(resumo["imagens"], 28)
         self.assertEqual(resumo["cosign"]["verificar"], 1)
         # As quatro novas entram todas `por_apurar`: ninguem verificou se os
         # projectos publicam assinatura, e `n/a` afirmaria que **nao** existe.
@@ -104,7 +106,7 @@ class TestRepositorioReal(unittest.TestCase):
         # razao.
         # **KAM-271: de 12 para 21.** As nove entram `por_apurar` pela mesma razao.
         # **KAM-310: de 21 para 22.** O nginx da politica de privacidade, pela mesma razao.
-        self.assertEqual(resumo["cosign"]["por_apurar"], 22)
+        self.assertEqual(resumo["cosign"]["por_apurar"], 27)
 
         _, resumo = runtime.verificar(ROOT)
         # **KAM-264: de 5 para 6.** O `db/Dockerfile`, o passo da base do compose de
@@ -118,7 +120,8 @@ class TestRepositorioReal(unittest.TestCase):
         #
         # **KAM-278: de 8 para 9.** O `services/pay/Dockerfile`, o servico de
         # pagamentos, com a mesma base Node dos servicos.
-        self.assertEqual(resumo["dockerfiles"], 9)
+        # KAM-328: o decimo e o `infra/release/Dockerfile`, o do runner.
+        self.assertEqual(resumo["dockerfiles"], 10)
         # KAM-019: oito mais os quatro do compose do spike, todos `read_only`.
         # **KAM-030: mais um**, o proxy LiteLLM do `make llm-proxy` — tambem
         # `read_only`, com `cap_drop: ALL` e `no-new-privileges`.
@@ -234,7 +237,8 @@ class TestRepositorioReal(unittest.TestCase):
         # destes com destino: a *sandbox* do facilitador de pagamentos.
         # **KAM-310: de 36 para 37.** O `privacidade`, com `destinos: []`: serve um
         # ficheiro ao `proxy-tls` e nao chama ninguem.
-        self.assertEqual(resumo["servicos"], 37)
+        # KAM-328: o 38.o e o `infra/release/egress.yaml`.
+        self.assertEqual(resumo["servicos"], 38)
         # **E os destinos de 3 para 8**, que e a conta que importa ler devagar:
         # os 3 do `litellm` continuam, o `gwy` passa a declarar
         # `graph.facebook.com` (ADR-001 faz dele o unico servico que fala com a
@@ -272,7 +276,9 @@ class TestRepositorioReal(unittest.TestCase):
         # **KAM-278: de 15 para 16.** O `pay` declara a *sandbox* do ProxyPay. O
         # proxy de producao nao a abre: so a lista de saidas de *staging* no k3s
         # (`infra/k3s/staging/saidas.yaml`) a tem.
-        self.assertEqual(resumo["destinos"], 16)
+        # KAM-328: mais quatro, os do runner (o registo, as camadas dele e os dois do
+        # Sigstore).
+        self.assertEqual(resumo["destinos"], 20)
 
         _, resumo = licencas.verificar(ROOT)
         self.assertEqual(resumo["estados"]["pendente_de_decisao"], 2)  # redis e valkey: D12

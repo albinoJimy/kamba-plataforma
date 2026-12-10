@@ -253,7 +253,7 @@ que é o que faria os cinco deixarem de bloquear de uma vez — é vermelho no
 `make ruleset` também, porque ele é um dos sete.
 
 Fora dos `needs:` do agregador há dois *jobs* que falham **por desenho** e não
-bloqueiam nada: o `gate 5 — reservado (nao bloqueia)`, até o KAM-003 o ligar, e
+bloqueiam nada: o `gate 5 — reservado (nao bloqueia)`, até o KAM-335 o ligar, e
 a `vigia — prova nocturna (nao bloqueia)`. Um *job* vermelho que não impede
 fusão nenhuma é o que a lacuna 30 descreve.
 

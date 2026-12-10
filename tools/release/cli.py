@@ -10,6 +10,13 @@
     python -m release reconciliar --ensaio F
     python -m release tag --tipo T (--anterior vX.Y.Z | --primeira) --lock F --sboms DIR --verificacao F --destino DIR
     python -m release staging --ambiente staging --kubeconfig F --contexto C [--imagens F] [--espera S] [--sonda URL]
+        [--sem-objectos-do-cluster]
+    python -m release puxar --referencia ghcr.io/<dono>/kamba/release --identidade I [--emissor E]
+    python -m release migracoes
+
+O `puxar` e o *job* do cluster do KAM-328 (`puxar.py`): confere a release assinada e corre
+o `staging` da arvore dela. O `migracoes` e o criterio 7 do KAM-328 (`migracoes.py`): cada
+revisao diz se e `expand`, `contract` ou `expand-only`.
 
 Codigo de saida 0 = passa, 1 = recusado ou com achados, 2 = erro de utilizacao
 ou de configuracao. **Um 2 nunca e verde**: uma configuracao que nao se le nao
@@ -24,7 +31,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import aprovacao, imagem, lock, pipeline, rolling, smoke, staging, tag
+from . import aprovacao, imagem, lock, migracoes, pipeline, puxar, rolling, smoke, staging, tag
 
 COMPOSE_DE_PRODUCAO = Path("infra") / "compose" / "docker-compose.prod.yml"
 
@@ -164,6 +171,22 @@ def _staging(args: argparse.Namespace, raiz: Path) -> int:
     return 0 if desfecho.estado == "implantado" else 1
 
 
+def _puxar(args: argparse.Namespace, _raiz: Path) -> int:
+    # So o repositorio: com etiqueta ou *digest*, a etiqueta `staging` nao seria a que se le.
+    if "@" in args.referencia or ":" in args.referencia.rsplit("/", 1)[-1]:
+        print("puxar: --referencia e o repositorio, sem etiqueta nem digest", file=sys.stderr)
+        return 2
+    return puxar.puxar(args)
+
+
+def _migracoes(_args: argparse.Namespace, raiz: Path) -> int:
+    achados = migracoes.verificar(raiz)
+    for achado in achados:
+        print(achado)
+    print(f"migracoes: {len(achados)} achado(s)")
+    return 1 if achados else 0
+
+
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="release", description="caminho de release (KAM-078)")
     p.add_argument("--root", default=".")
@@ -212,12 +235,20 @@ def _parser() -> argparse.ArgumentParser:
     s.add_argument("--destino", required=True)
 
     staging.argumentos(sub.add_parser("staging", help="deploy em staging, com reversao automatica"))
+
+    s = sub.add_parser("puxar", help="o job do cluster: confere a release assinada e implanta em staging (KAM-328)")
+    s.add_argument("--referencia", required=True, help="ghcr.io/<dono>/kamba/release, sem etiqueta nem digest")
+    s.add_argument("--identidade", required=True, help="o workflow que assina, como o cosign o le no certificado")
+    s.add_argument("--emissor", default=imagem.EMISSOR_DAS_ACTIONS)
+
+    sub.add_parser("migracoes", help="cada migracao declara a fase: expand, contract ou expand-only (KAM-328)")
     return p
 
 
 _COMANDOS = {
     "lock": _lock, "imagem": _imagem, "aprovacao": _aprovacao, "pipeline": _pipeline,
     "smoke-guarda": _smoke_guarda, "reconciliar": _reconciliar, "tag": _tag, "staging": _staging,
+    "puxar": _puxar, "migracoes": _migracoes,
 }
 
 

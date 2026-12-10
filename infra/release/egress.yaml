@@ -1,0 +1,37 @@
+# Lista de saidas da imagem do runner de release (`infra/release/Dockerfile`) — KAM-328.
+#
+# Negado por omissao: o que nao esta em `destinos` nao sai. O job que a corre
+# vive no espaco `kamba-release`, sem NetworkPolicy, porque tem de sair a estes
+# destinos (o `kamba-staging` nega tudo). A API do Kubernetes e interna ao
+# cluster e nao entra aqui.
+#
+# Os destinos sao os do registo de contentores do GitHub e da instancia publica
+# do Sigstore que o `cosign verify` usa. Que sejam exactamente estes e NAO
+# VERIFICADO: mede-se na primeira corrida do job no cluster.
+#
+# Cada destino: `fqdn`, `porta`, `protocolo`, `razao` e `ticket` (KAM-NNN).
+
+version: 1
+servico: release
+por_omissao: negar
+destinos:
+  - fqdn: ghcr.io
+    porta: 443
+    protocolo: https
+    razao: "Le a etiqueta staging, as assinaturas, a atestacao e as imagens por digest (crane e cosign)"
+    ticket: KAM-328
+  - fqdn: pkg-containers.githubusercontent.com
+    porta: 443
+    protocolo: https
+    razao: "As camadas das imagens do ghcr.io sao servidas daqui por redireccionamento (crane export)"
+    ticket: KAM-328
+  - fqdn: tuf-repo-cdn.sigstore.dev
+    porta: 443
+    protocolo: https
+    razao: "A raiz de confianca do Sigstore (TUF), que o cosign verify actualiza"
+    ticket: KAM-328
+  - fqdn: rekor.sigstore.dev
+    porta: 443
+    protocolo: https
+    razao: "O registo de transparencia, que o cosign verify consulta para as assinaturas keyless"
+    ticket: KAM-328

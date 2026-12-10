@@ -39,7 +39,7 @@ fusão.
 
 | *Gate* | Ticket que a matriz nomeia | Nota |
 |---|---|---|
-| 5 — Integração | KAM-003, na matriz | O rótulo da matriz está velho: o bloco do KAM-003 (`specs/tickets/KAM-003.md`) não fala do gate 5, do `ci-5` nem de integração, e tem as caixas marcadas (**CONFIRMADO** por leitura). O [`../ci.md`](../ci.md) §2 está certo: «nenhum ticket o reclama». Quem o cria é decisão do fundador |
+| 5 — Integração | KAM-335 (desde a versão 1.1; até lá, KAM-003 na matriz) | O rótulo KAM-003 estava velho: o bloco do KAM-003 (`specs/tickets/KAM-003.md`) não fala do gate 5, do `ci-5` nem de integração, e tem as caixas marcadas (**CONFIRMADO** por leitura). O fundador decidiu a 2026-12-09 «Abrir ticket», e o [`KAM-335`](../../specs/tickets/KAM-335.md) reclama-o. Ligá-lo continua a ser decisão dele |
 
 Pôr outro *gate* na matriz `gates-reservados` exige uma linha nova nesta tabela,
 com o ticket que o cria. Essa linha é decisão do fundador, como esta. **O *lint*
@@ -63,9 +63,10 @@ e uma aprovação que se dá por rotina deixa de ser uma decisão.
 - **Não liga o gate 18 ao CI.** O *job* `gate-18-pipeline` do runbook §6.1
   acrescenta um contexto exigido ao *ruleset*, e isso continua a ser decisão do
   fundador. O credor é o KAM-328.
-- **Fica em aberto, e não é deste ADR:** quem cria o gate 5. Nenhum ticket o
-  reclama (o rótulo `KAM-003` da matriz está velho), e enquanto ninguém o reclamar
-  a linha do gate 5 nesta tabela não tem fim. O credor é o fundador.
+- **Ficava em aberto, e não era deste ADR:** quem cria o gate 5. Nenhum ticket o
+  reclamava (o rótulo `KAM-003` da matriz estava velho). **Desde a versão 1.1, o
+  KAM-335**, aberto por decisão do fundador de 2026-12-09: a linha do gate 5 nesta
+  tabela acaba no PR que o ligar.
 - **Reverte-se** por decisão do fundador: com um *waiver* (a opção B) ou ligando o
   *gate*.
 
@@ -74,3 +75,4 @@ e uma aprovação que se dá por rotina deixa de ser uma decisão.
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
 | 1.0 | Dezembro 2026 | Primeira versão, no PR do KAM-078: a decisão do fundador de 2026-12-09 sobre o gate 5 (opção A do runbook §6.2) | Equipa KAMBÁ |
+| 1.1 | Dezembro 2026 | O gate 5 ganha dono: o **KAM-335**, aberto no PR do KAM-328 pela decisão do fundador de 2026-12-09 («Abrir ticket»). A linha da tabela e a matriz `gates-reservados` passam do rótulo velho `KAM-003` para o KAM-335, e a consequência que deixava a linha sem fim fecha. O critério do gate não muda: continua reservado, sem bloquear, até o KAM-335 o ligar | Equipa KAMBÁ |
