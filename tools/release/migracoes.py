@@ -2,8 +2,12 @@
 
 A regra (`db/migrations/README.md`, «A fase de cada revisão»): cada revisão
 `db/migrations/versions/NNNN_*.py` declara, ao nível do módulo, `fase = "expand"`,
-`"contract"` ou `"expand-only"`. As duas primeiras exigem um `downgrade()` com corpo
-— não só `pass`, `...` ou `raise` —, porque o `down` é o que o gate 8 desce e testa.
+`"contract"` ou `"expand-only"`. As três exigem um `downgrade()` com corpo — não só
+`pass`, `...` ou `raise` —, porque o `down` é o que o gate 8 desce e testa: o ciclo
+dele vai até `base`. A `expand-only` exige-o desde o KAM-336, por decisão do fundador
+de 2026-12-10 («(i) downgrade com corpo (rec.)»): sem `downgrade()`, ou só com `pass`,
+o gate 8 parte (medido no ensaio do KAM-336), e a `expand-only` fica como marca de
+intenção para quem lê.
 
 Lê-se pelo `ast`, sem importar: importar uma revisão corre o código dela, e o
 `alembic.op` só existe dentro de um contexto de migração. Um ficheiro que o `ast` não
@@ -24,7 +28,6 @@ import subprocess
 from pathlib import Path
 
 FASES = ("expand", "contract", "expand-only")
-COM_DOWN = ("expand", "contract")
 
 PASTA = "db/migrations/versions"
 
@@ -130,7 +133,7 @@ def verificar(raiz: Path, base: str) -> list[str]:
                 f"e é {ast.unparse(valor)}"
             )
             continue
-        if fase in COM_DOWN and not _downgrade_com_corpo(arvore):
+        if not _downgrade_com_corpo(arvore):
             achados.append(
                 f"{nome}: a fase {fase} exige um downgrade() que não seja só pass, ... ou raise"
             )
