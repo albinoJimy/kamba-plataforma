@@ -4,8 +4,8 @@ Directório reservado pelo **KAM-001**; o conteúdo é do **KAM-003**.
 
 As migrações do schema `platform` correm por **Alembic**; as do Medusa são do
 próprio Medusa (`docs/tecnica/09` §7). O padrão é **expand/contract**: acrescentar,
-migrar dados, remover só numa versão posterior. Cada migração tem `down` ou é
-marcada *expand-only*, e o teste de subir/descer é o *gate* 8 (`make ci-8`).
+migrar dados, remover só numa versão posterior. Cada migração tem um `down` com corpo,
+e o teste de subir/descer é o *gate* 8 (`make ci-8`).
 
 O que o KAM-001 cria e que já se aplica aqui: o compose de desenvolvimento
 levanta o PostgreSQL 18.6 com `vector` e `pg_trgm` activos e as três bases
@@ -140,14 +140,17 @@ KAM-328, critério 7. Cada revisão nova declara, ao nível do módulo, a sua fa
 ```python
 fase = "expand"        # acrescenta; a versão anterior da aplicação continua a funcionar
 fase = "contract"      # remove o que uma versão anterior deixou de usar
-fase = "expand-only"   # acrescenta e não tem descida que valha a pena
+fase = "expand-only"   # acrescenta; a descida existe só para o gate 8
 ```
 
-`expand` e `contract` exigem um `downgrade()` com corpo — não só `pass`, `...` ou
-`raise` —, que é o `down` que o gate 8 desce e testa. Outro valor, uma revisão nova sem
-`fase`, um nome fora de `NNNN_<descrição>.py` ou um ficheiro que o `ast` não lê são
-achados. Verifica-o `tools/release/migracoes.py` (`verificar(raiz)`), que lê as revisões
-pelo `ast`, sem as importar.
+**As três fases exigem um `downgrade()` com corpo** — não só `pass`, `...` ou `raise` —,
+que é o `down` que o gate 8 desce e testa: o ciclo dele vai até `base`. A `expand-only`
+exige-o desde o KAM-336, por decisão do fundador de 2026-12-10 («(i) downgrade com corpo
+(rec.)»). O ensaio do KAM-336 mediu que uma `expand-only` sem `downgrade()`, ou só com
+`pass`, parte o gate 8, e a `expand-only` fica como marca de intenção para quem lê.
+Outro valor, uma revisão nova sem `fase`, um nome fora de `NNNN_<descrição>.py` ou um
+ficheiro que o `ast` não lê são achados. Verifica-o `tools/release/migracoes.py`
+(`verificar(raiz, base)`), que lê as revisões pelo `ast`, sem as importar.
 
 **Nova é a que o commit acrescenta face a uma base** (KAM-336):
 `python -m release migracoes --base <commit>` lê-as do `git diff --diff-filter=A
@@ -155,8 +158,11 @@ pelo `ast`, sem as importar.
 revisão aplicada desalinhava o ficheiro do que já correu nas bases —, e por isso as que
 fundiram antes da regra (até à `0101`) ficam como estão, sem número a dispensá-las. Sem
 `--base`, ou com uma base que o `git` não resolve, o comando sai 2: nunca «0 revisões
-novas». O *workflow* `release.yaml` corre-o em cada PR que toque `db/migrations/` ou
-`tools/release/`, **sem bloquear**: ligá-lo a um *gate* é decisão do fundador.
+novas». **Corre no gate 8**, antes do `make ci-8`, por decisão do fundador de
+2026-12-10 («(a) passo no gate 8 (rec.)»): um PR com uma revisão nova sem `fase`, ou sem
+`downgrade()` com corpo, não funde. O *workflow* `release.yaml` corre-o também, em cada PR
+que toque `db/migrations/` ou `tools/release/`, e em `main` antes de mover a etiqueta
+`staging`.
 
 ## Revisões
 
