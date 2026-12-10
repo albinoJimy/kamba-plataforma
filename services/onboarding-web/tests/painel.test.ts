@@ -1220,6 +1220,8 @@ test("KAM-190: o /metrics do onboarding-web serve as series do painel que as rot
       metricas: m.metricas,
       casos: { porId: async (id) => m.casos.get(id) ?? null },
       anelDaAssinatura: [CHAVE, null],
+      // Sem relogio, a sessao cunhada em INICIO caducava 30 dias depois pela hora real.
+      relogio: () => m.agora,
     },
   );
   await app.fetch(get("/painel/produtos", ""));

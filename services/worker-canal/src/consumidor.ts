@@ -485,9 +485,14 @@ if (import.meta.main) {
   try {
     await principal();
   } catch (erro) {
-    if (!(erro instanceof BaseDaGraphRecusadaError)) throw erro;
-    // Uma excepção não tratada deixa só a classe no registo; esta nomeia a variável.
-    log.error({ outcome: 'arranque_recusado', error_code: VARIAVEL_DA_BASE_DA_GRAPH });
+    if (erro instanceof BaseDaGraphRecusadaError) {
+      // Uma excepção não tratada deixa só a classe no registo; esta nomeia a variável.
+      log.error({ outcome: 'arranque_recusado', error_code: VARIAVEL_DA_BASE_DA_GRAPH });
+    } else {
+      // A base em baixo quando o kubelet religa o contentor que o `sairQuandoCair`
+      // fez sair: desfecho próprio, e não a `excepcao_nao_tratada` (KAM-322, critério 6).
+      log.excepcao(erro, 'arranque_falhou');
+    }
     process.exit(1);
   }
 }
