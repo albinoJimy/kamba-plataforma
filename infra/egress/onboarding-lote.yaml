@@ -15,6 +15,9 @@
 # (estao no `NO_PROXY`): a fase `revogacao` apaga a chave do tenant e suspende a
 # conta de atendimento dele. Sao destinos internos, e nao entram em `destinos`.
 # O aviso ao dono nao sai deste processo (nao ha agregador de SMS escolhido).
+# **Desde o KAM-332 sai tambem para o `api.doppler.com`**, pelo `proxy-saida`,
+# para ler o *token* do WABA do projecto `kamba-meta-tokens`, quando o *token*
+# de leitura dele estiver no ambiente.
 version: 1
 servico: onboarding-lote
 por_omissao: negar
@@ -27,3 +30,14 @@ destinos:
       o `POST` do `subscribed_apps` do WABA do tenant que sai, com o *token* de
       cliente dele. Nenhuma outra operacao da Graph corre neste processo.
     ticket: KAM-218
+
+  - fqdn: api.doppler.com
+    porta: 443
+    protocolo: https
+    razao: >-
+      O *token* de cada WABA, do projecto Doppler `kamba-meta-tokens`, com o
+      *token* so de leitura dele (a fase `canal` do off-boarding). Decisao do fundador de 2026-12-10.
+      So sai com `KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA` no ambiente; vazio,
+      o *token* le-se do ambiente, como antes. O Doppler e subprocessador «sem
+      dados pessoais» (`docs/tecnica/08` §8.3); a forma da API e NAO VERIFICADO.
+    ticket: KAM-332

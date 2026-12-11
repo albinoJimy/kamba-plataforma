@@ -188,6 +188,11 @@ test("regra: configuração de staging contra um processo de prod é recusada na
   }
   // E o caminho inverso também: `prod` apresentado a um processo de `staging`.
   assert.throws(() => doppler({ ambiente: "staging", config: "prod" }), AmbienteErradoError);
+  // KAM-332: o slug do Doppler vale para o seu ambiente, e so para ele.
+  assert.doesNotThrow(() => doppler({ ambiente: "prod", config: "prd" }));
+  assert.doesNotThrow(() => doppler({ ambiente: "staging", config: "stg" }));
+  assert.throws(() => doppler({ ambiente: "prod", config: "stg" }), AmbienteErradoError);
+  assert.throws(() => doppler({ ambiente: "staging", config: "prd" }), AmbienteErradoError);
 });
 
 test("regra: se a resposta identificar a configuração servida, uma diferente é recusada", async () => {

@@ -174,7 +174,8 @@ describe("KAM-332 — o token de cada WABA pelo projecto Doppler", () => {
     assert.equal(await r.cofre.get(ref), "123456");
     const url = new URL(p.leituras[0]?.url ?? "");
     assert.equal(url.searchParams.get("project"), "projecto-de-ensaio");
-    assert.equal(url.searchParams.get("config"), "prod");
+    // O slug da configuracao de `prod` no Doppler, e nao o nome do ambiente (KAM-332).
+    assert.equal(url.searchParams.get("config"), "prd");
     assert.equal(p.leituras[0]?.cabecalhos.authorization, "Bearer dp.st.leitura");
   });
 });

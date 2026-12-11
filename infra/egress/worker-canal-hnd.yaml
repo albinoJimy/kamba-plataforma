@@ -21,3 +21,14 @@ destinos:
       do fundador de 2026-12-10). Destino de transferencia internacional ja
       reconhecido (ADR-008), o mesmo do `worker-canal-consumidor`.
     ticket: KAM-333
+
+  - fqdn: api.doppler.com
+    porta: 443
+    protocolo: https
+    razao: >-
+      O *token* de cada WABA, do projecto Doppler `kamba-meta-tokens`, com o
+      *token* so de leitura dele (a mensagem da passagem do HND). Decisao do fundador de 2026-12-10.
+      So sai com `KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA` no ambiente; vazio,
+      o *token* le-se do ambiente, como antes. O Doppler e subprocessador «sem
+      dados pessoais» (`docs/tecnica/08` §8.3); a forma da API e NAO VERIFICADO.
+    ticket: KAM-332

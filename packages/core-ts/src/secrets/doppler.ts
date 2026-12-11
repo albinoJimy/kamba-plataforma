@@ -29,6 +29,7 @@ import {
   AmbienteErradoError,
   type Ambiente,
   CofreInacessivelError,
+  eConfiguracaoDoAmbiente,
   SecretAusenteError,
   type SecretProvider,
   type SecretRef,
@@ -139,10 +140,10 @@ export interface DopplerOpcoes {
   /**
    * Nome da configuração Doppler.
    *
-   * Tem de ser igual a `ambiente`. Os três projectos do Piloto chamam-se
-   * `dev`, `staging` e `prod` (`docs/tecnica/09` §6) e as configurações herdam o
-   * nome: assim a guarda em baixo é uma comparação de texto e não uma tabela de
-   * tradução que alguém mantém mal.
+   * Tem de ser a de `ambiente`: o nome dele (`dev`, `staging`, `prod`, os três
+   * projectos do Piloto, `docs/tecnica/09` §6), ou o *slug* que o Doppler dá à
+   * configuração desse ambiente (`CONFIGURACAO_DO_DOPPLER`: `stg`, `prd`), que é o
+   * do projecto `kamba-meta-tokens` (KAM-332).
    */
   readonly config: string;
   /** *Service token*. Nunca aparece em mensagem de erro nem em log. */
@@ -202,7 +203,7 @@ export class DopplerSecretProvider implements SecretProvider {
     // conta**. Esta é a metade que se pode ter sem conta, e vale por si: um
     // processo de `prod` configurado com a configuração de `staging` recusa-se a
     // existir, em vez de servir pedidos reais com chaves de teste.
-    if (opcoes.config !== opcoes.ambiente) {
+    if (!eConfiguracaoDoAmbiente(opcoes.ambiente, opcoes.config)) {
       throw new AmbienteErradoError("doppler", opcoes.ambiente, opcoes.config);
     }
     if (opcoes.tokenServico.trim() === "") {

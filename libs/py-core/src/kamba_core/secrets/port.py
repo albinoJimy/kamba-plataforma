@@ -45,7 +45,7 @@ AMBIENTES = ("dev", "staging", "prod")
 #: A configuracao de cada ambiente num projecto Doppler: o *slug* por omissao do
 #: Doppler. CONFIRMADO pelo fundador para os dois projectos que existem,
 #: `kamba-llm-chaves` e `kamba-meta-tokens`: as configuracoes chamam-se `stg` e
-#: `prd` (KAM-340). O PR de `prod` do KAM-332 poe a mesma tabela no `core-ts`.
+#: `prd` (KAM-340). A mesma tabela do `core-ts` (`CONFIGURACAO_DO_DOPPLER`, KAM-332).
 CONFIGURACAO_DO_DOPPLER: dict[str, str] = {"dev": "dev", "staging": "stg", "prod": "prd"}
 
 
