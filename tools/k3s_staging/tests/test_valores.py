@@ -32,6 +32,10 @@ KUBECTL_FALSO = textwrap.dedent('''
         json.dump(dados, open(estado, "w"))
     if args[:1] == ["apply"]:
         objecto = json.loads(sys.stdin.read())
+        # O `atendimento` sobe a versao por `kubectl patch` e fica dono dela: sem forcar, conflito.
+        if (os.environ.get("KAMBA_VERSAO_DE_OUTRO") and objecto["kind"] == "ConfigMap"
+                and "--force-conflicts" not in args):
+            sys.exit(1)
         dados["objectos"][objecto["kind"] + "/" + objecto["metadata"]["name"]] = objecto
         dados.setdefault("escritas", []).append(objecto["kind"])
         guardar()
@@ -203,6 +207,12 @@ class TestGuiao(Guiao):
                 self.assertEqual(self.correr(KAMBA_FALHA=falha).returncode, 1)
         self.marcar("staging")
         self.assertEqual(self.correr(KAMBA_FALHA="kamba-ambiente").returncode, 2)
+
+    def test_a_versao_que_o_atendimento_subiu_nao_trava_os_nomes(self):
+        """KAM-333: o `atendimento` faz `patch` a versao; o `segredos` forca a escrita dos nomes."""
+        self.correr()
+        r = self.correr(KAMBA_VERSAO_DE_OUTRO="1")
+        self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_a_entrada_que_hoje_nao_se_le_guarda_a_de_ontem(self):
         self.correr()

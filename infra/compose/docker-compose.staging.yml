@@ -637,6 +637,7 @@ services:
     networks:
       - app
       - data
+      - atendimento
     mem_limit: 192m
     cpus: 0.25
     healthcheck:
@@ -1241,6 +1242,7 @@ services:
     networks:
       - app
       - data
+      - atendimento
     mem_limit: 128m
     cpus: 0.25
     healthcheck:
@@ -1343,10 +1345,18 @@ services:
       REDIS_URL: redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?o cofre entrega a credencial da fila}@queue:6379/1
       SECRET_KEY_BASE: ${CHATWOOT_SECRET_KEY_BASE:?do cofre (KAM-010), projecto staging}
       FRONTEND_URL: ${CHATWOOT_FRONTEND_URL:?o FQDN de staging do painel}
+      # KAM-333 («A»): os webhooks para o `worker-canal-hnd`, que nao tem IP publico. Sem isto
+      # o SafeFetch recusava todos os callbacks (medido em staging a 2026-12-11).
+      SAFE_FETCH_ALLOW_PRIVATE_NETWORK: "true"
     command: ["bundle", "exec", "rails", "server", "-b", "0.0.0.0", "-p", "3000"]
+    # KAM-333, decisao do fundador de 2026-12-11 («A»): o Chatwoot so sai para o HND
+    # (callbacks), para a base e para a fila. Fora de `app` e de `data`, que lhe davam o AGR,
+    # o COM e o PAY: com o SAFE_FETCH_ALLOW_PRIVATE_NETWORK ligado, um webhook de um
+    # administrador de conta chegava la. O `onboarding-lote` fica ao alcance por partilhar
+    # `atendimento` (chama o arquivo da conta), e so serve /healthz e /metrics.
     networks:
-      - app
-      - data
+      - atendimento
+      - atendimento-dados
     mem_limit: 3072m
     cpus: 2.0
     healthcheck:
@@ -1384,10 +1394,18 @@ services:
       REDIS_URL: redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?o cofre entrega a credencial da fila}@queue:6379/1
       SECRET_KEY_BASE: ${CHATWOOT_SECRET_KEY_BASE:?do cofre (KAM-010), projecto staging}
       FRONTEND_URL: ${CHATWOOT_FRONTEND_URL:?o FQDN de staging do painel}
+      # KAM-333 («A»): os webhooks para o `worker-canal-hnd`, que nao tem IP publico. Sem isto
+      # o SafeFetch recusava todos os callbacks (medido em staging a 2026-12-11).
+      SAFE_FETCH_ALLOW_PRIVATE_NETWORK: "true"
     command: ["bundle", "exec", "sidekiq", "-C", "config/sidekiq.yml"]
+    # KAM-333, decisao do fundador de 2026-12-11 («A»): o Chatwoot so sai para o HND
+    # (callbacks), para a base e para a fila. Fora de `app` e de `data`, que lhe davam o AGR,
+    # o COM e o PAY: com o SAFE_FETCH_ALLOW_PRIVATE_NETWORK ligado, um webhook de um
+    # administrador de conta chegava la. O `onboarding-lote` fica ao alcance por partilhar
+    # `atendimento` (chama o arquivo da conta), e so serve /healthz e /metrics.
     networks:
-      - app
-      - data
+      - atendimento
+      - atendimento-dados
     mem_limit: 2048m
     cpus: 1.5
     healthcheck:
@@ -1513,6 +1531,7 @@ services:
       - postgres-log:/var/log/postgresql
     networks:
       - data
+      - atendimento-dados
     mem_limit: 5120m
     cpus: 2.0
     healthcheck:
@@ -1545,6 +1564,7 @@ services:
       - queue-data:/data
     networks:
       - data
+      - atendimento-dados
     mem_limit: 768m
     cpus: 1.0
     healthcheck:
@@ -1817,6 +1837,14 @@ networks:
     internal: true
   # KAM-255: so o `proxy-tls` e o `seaweedfs`, como em `prod`.
   sto:
+    driver: bridge
+    internal: true
+  # KAM-333: o Chatwoot e quem o chama (o HND e o arquivo do `onboarding-lote`).
+  atendimento:
+    driver: bridge
+    internal: true
+  # KAM-333: o Chatwoot e o estado dele, sem o resto da rede `data`.
+  atendimento-dados:
     driver: bridge
     internal: true
 
