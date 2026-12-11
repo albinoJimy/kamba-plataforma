@@ -126,6 +126,37 @@ test("um Chatwoot que nao responde degrada a passagem antes do tecto do AGR", as
   assert.equal(estado.libertada, 1);
 });
 
+// KAM-333, criterio 9: o turno do AGR segura o advisory lock da conversa enquanto espera por
+// esta resposta, e o `handoff_pedido` toma o mesmo lock. A resposta nao pode esperar por ele
+// (em staging, a 2026-12-11, esperava ate o AGR desistir aos 10 s e dar a passagem por degradada).
+test("a passagem aceite responde sem esperar pela tranca da conversa", async () => {
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify({ id: 5, source_id: "s-5", contact_inboxes: [{ source_id: "s-5" }], payload: { contact: { id: 5, contact_inboxes: [{ source_id: "s-5" }] } } }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    })) as typeof fetch;
+  const { cliente, estado } = ligacao();
+  let pedidaATranca!: () => void;
+  const tranca = new Promise<void>((r) => (pedidaATranca = r));
+  const original = cliente.query.bind(cliente);
+  (cliente as unknown as { query: (t: string) => Promise<unknown> }).query = (texto: string) => {
+    if (texto.includes("SELECT contact_id::text")) return Promise.resolve({ rows: [{ contact_id: PEDIDO.contactId }] });
+    if (texto.includes("pg_advisory_xact_lock")) {
+      pedidaATranca();
+      return new Promise(() => {}); // o turno do AGR nunca a larga, neste ensaio
+    }
+    return original(texto);
+  };
+  const { p: base } = portas();
+  const p: Portas = { ...base, enviar: async () => assert.fail("a mensagem sai depois da transicao") };
+  const pool = { connect: async () => cliente };
+  const r = await montagem(pool, p).passagem.abrir(PEDIDO);
+
+  assert.equal(r.aberto.estado, "waiting");
+  assert.equal(r.modo, null);
+  await tranca; // e a transicao ficou a espera da tranca, depois da resposta
+});
+
 test("cada pedido tira a sua ligacao e devolve-a, mesmo a falhar", async () => {
   const ligacoes = [ligacao(true), ligacao(true)];
   let tiradas = 0;

@@ -143,12 +143,15 @@ if conta.get("origem") == "existia":
 if conta.get("origem") != "criada" or not conta.get("bot") or not conta.get("utilizador"):
     sair(1, "a conta nao se criou")
 
-# Os tokens no Secret, por um gestor de campos proprio: o `segredos` nao os apaga.
+# Os tokens no Secret, por um gestor de campos proprio: o `segredos` nao os apaga. Com `--force-conflicts`
+# porque o `segredos` ja e dono das duas chaves (escreve-as vazias, por preencher), e sem ele o
+# `apply` recusava (medido em staging a 2026-12-11). A corrida seguinte do `segredos` le o valor e
+# escreve o mesmo, e um valor igual nao e conflito.
 parcial = {"apiVersion": "v1", "kind": "Secret",
            "metadata": {"name": ESPEC["segredo"], "namespace": espaco_nome},
            "data": {ESPEC["bot"]: base64.b64encode(conta["bot"].encode()).decode(),
                     ESPEC["utilizador"]: base64.b64encode(conta["utilizador"].encode()).decode()}}
-if kubectl("apply", "--server-side", "--field-manager", "kamba-atendimento", "-f", "-",
+if kubectl("apply", "--server-side", "--force-conflicts", "--field-manager", "kamba-atendimento", "-f", "-",
            entrada=json.dumps(parcial)).returncode != 0:
     sair(1, "os tokens nao se escreveram no Secret; a conta %s ficou orfa no Chatwoot"
          % conta["conta"].get("accountId"))

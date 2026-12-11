@@ -28,6 +28,9 @@ KUBECTL = textwrap.dedent('''
     if args[:1] == ["apply"]:
         objecto = json.loads(sys.stdin.read())
         if objecto["kind"] == "Secret":  # o preludio aplica o Namespace; so o Secret conta aqui
+            # O `segredos` e dono das duas chaves: sem `--force-conflicts` o servidor recusa (medido).
+            if "--force-conflicts" not in args:
+                sys.exit(1)
             dados["aplicados"].append(objecto)
         guardar()
     elif "patch" in args:
