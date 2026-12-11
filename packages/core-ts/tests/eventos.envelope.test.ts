@@ -7,7 +7,7 @@
  */
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import {
@@ -230,10 +230,28 @@ describe("o domínio de `finalidades` é imposto pelo leitor, e pela versão", (
     // Fail-closed: uma `v3` do envelope acrescenta a sua linha em
     // `FINALIDADES_POR_VERSAO`. Aceitá-la sem domínio era aceitar qualquer
     // finalidade por a versão ser nova.
-    recusa(com({ versao: 3 }), "nao tem dominio de finalidades declarado");
+    recusa(com({ versao: 99 }), "nao tem dominio de finalidades declarado");
   });
 
-  it("as duas versões declaradas são as que os contratos têm", () => {
-    assert.deepEqual([...FINALIDADES_POR_VERSAO.keys()].sort(), [1, 2]);
+  it("cada versão de cada contrato tem domínio, e é o enum do contrato", () => {
+    // KAM-333: esta lista estava fixa em [1, 2], e a `v3` do `conversation.mode_changed`
+    // (KAM-326) entrou sem a sua linha — o publicador recusava-a em staging. Lê-se agora o
+    // catálogo inteiro, como o `eventos.contratos.test.ts`, e não uma lista escrita à mão.
+    const raiz = new URL("../../../contratos/eventos/", import.meta.url);
+    let vistas = 0;
+    for (const tipo of readdirSync(raiz)) {
+      for (const ficheiro of readdirSync(new URL(`${tipo}/`, raiz))) {
+        if (!/^v\d+\.schema\.json$/.test(ficheiro)) continue;
+        const schema = JSON.parse(readFileSync(new URL(`${tipo}/${ficheiro}`, raiz), "utf8")) as {
+          properties: { versao: { const: number }; finalidades: { items: { enum: string[] } } };
+        };
+        const versao = schema.properties.versao.const;
+        const dominio = FINALIDADES_POR_VERSAO.get(versao);
+        assert.ok(dominio, `${tipo}/${ficheiro}: a versao ${versao} nao tem linha em FINALIDADES_POR_VERSAO`);
+        assert.deepEqual([...dominio].sort(), [...schema.properties.finalidades.items.enum].sort(), `${tipo}/${ficheiro}`);
+        vistas += 1;
+      }
+    }
+    assert.ok(vistas > 90, `so ${vistas} contratos lidos`);
   });
 });

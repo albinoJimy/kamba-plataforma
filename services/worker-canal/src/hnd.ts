@@ -35,7 +35,7 @@ import { Hono } from "hono";
 export const CABECALHO_INTERNO = "x-kamba-interno";
 
 export interface MontagemDoHnd {
-  readonly passagem: ReturnType<typeof passagemPelaMaquina>;
+  readonly passagem: Pick<ReturnType<typeof passagemPelaMaquina>, "abrir" | "receber">;
   readonly maquina: Pick<MaquinaDeModos, "disparar">;
   /** Lida a cada pedido: o segredo roda (`agr_internal_token`). */
   readonly credencial: () => Promise<string> | string;

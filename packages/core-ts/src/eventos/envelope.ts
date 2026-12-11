@@ -115,6 +115,10 @@ export const FINALIDADES_SO_NA_V2: readonly string[] = FINALIDADES.filter(
 export const FINALIDADES_POR_VERSAO: ReadonlyMap<number, readonly string[]> = new Map([
   [1, FINALIDADES_V1 as readonly string[]],
   [2, FINALIDADES as readonly string[]],
+  // KAM-333: a `v3` de `conversation.mode_changed` (KAM-326) tem as dez da `v2`. Sem esta linha o
+  // publicador recusava-a como `envelope_invalido` e nenhum evento v3 ganhava `publicado_at` (medido
+  // em staging a 2026-12-11).
+  [3, FINALIDADES as readonly string[]],
 ]);
 
 export type Finalidade = (typeof FINALIDADES)[number];
