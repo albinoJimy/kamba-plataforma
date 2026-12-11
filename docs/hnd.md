@@ -336,6 +336,12 @@ E o **corpo** do evento de conversa não traz `conversation`: é a própria conv
 (`conversation.webhook_data.merge(event:)`), com o agente em `meta.assignee`. O
 `lerAcontecimento` lê-a aí quando o evento é `conversation_status_changed`.
 
+A fila da passagem degradada leva o `jobId` `abertura/<handoff_id>`, não `abertura:<handoff_id>`: o
+BullMQ 6 recusa `:` num id próprio (CONFIRMADO em *staging* a 2026-12-11). Com `:`, a passagem
+degradada respondia 500 ao AGR, e o AGR punha a conversa em pausa. O tecto de cada chamada ao
+Chatwoot passou a 2,9 s e a espera pela ligação a 1 s (*proposta*): o primeiro `POST /contacts`
+levou 2,13 s no Chatwoot e caiu nos 2,5 s.
+
 ### Porque é que isto é no HND e não no GWY
 
 O `docs/tecnica/08` §3.6 diz «verificados **pelo GWY**» e o `docs/tecnica/02`
@@ -462,3 +468,4 @@ pede, e o que ela responde está em
 | 1.3 | 2026-10-27 | **A fronteira da saída de `waiting` ficou decidida, e é a emenda 1.42 (§3.32).** O `ESTADOS_QUE_FECHAM` passa a `["degraded"]` e este módulo deixa de escrever o `status` no desfecho `resolved`: passa a chamar `POST /internal/resume` (`retoma.ts`, novo), porque era o `close` deste lado a correr primeiro que fazia o *compare-and-set* do AGR não casar — e com ele o `Command(resume=…)` nunca corria e o `interrupt()` ficava pendente para sempre (ANALISE-35, achado 1: o caminho feliz, todas as vezes). O `resolver` ganha instrução própria (`SQL_MARCAR_RESOLVER`), porque o ADR-010 mantém a identidade do agente fora do AGR, e o `thread_id` do corpo vem da linha da passagem com o `external_id` do *callback* no predicado (`SQL_THREAD_DA_PASSAGEM`). Novas §5.1, §5.2 e a tabela de respostas. |
 | 1.4 | 2026-12-11 | **KAM-333: o Chatwoot assina os *callbacks* e gera o `secret` do bot** (§7, CONFIRMADO no v4.18.0): a rota verifica o HMAC de `X-Chatwoot-Signature` com 300 s de tolerância (*proposta*), o provisionamento lê o `secret` pela API da conta, e a *inbox* deixa de ter `webhook_url`. |
 | 1.5 | 2026-12-11 | **KAM-333: o `conversation_status_changed` do Chatwoot traz a conversa no topo do corpo** (§7, CONFIRMADO no v4.18.0): o `lerAcontecimento` lê-a aí, e o agente em `meta.assignee`. |
+| 1.6 | 2026-12-11 | **KAM-333: a fila da passagem degradada e o tecto por chamada** (§7): `jobId` sem `:`, que o BullMQ 6 recusa; tecto de 2,9 s por chamada e 1 s de espera pela ligação (*proposta*). |

@@ -58,14 +58,19 @@ import { SERVICE, VERSION } from "./meta.ts";
 
 export const PORTA_POR_OMISSAO = 3026;
 
-/** O tecto de cada chamada ao Chatwoot. Três chamadas: 7,5 s, abaixo dos 10 s do AGR. */
-export const ESPERA_POR_CHAMADA_MS = 2_500;
+/**
+ * O tecto de cada chamada ao Chatwoot. *Proposta*: três chamadas e a espera pela ligação
+ * (8,7 s + 1 s) ficam abaixo dos 10 s do AGR. Com 2,5 s, o primeiro `POST /contacts` de um
+ * contacto (2,13 s no servidor do Chatwoot, medido em *staging* a 2026-12-11, KAM-333) caía no
+ * tecto e a passagem degradava.
+ */
+export const ESPERA_POR_CHAMADA_MS = 2_900;
 
 /** Ligações do *pool*. *Proposta*: duas réplicas de 192 MiB, e a base tem tecto por papel. */
 export const LIGACOES = 8;
 
-/** O tecto de espera por uma ligação livre do *pool*. *Proposta*. */
-export const ESPERA_POR_LIGACAO_MS = 2_000;
+/** O tecto de espera por uma ligação livre do *pool*. *Proposta*: cede 1 s às chamadas ao Chatwoot (KAM-333). */
+export const ESPERA_POR_LIGACAO_MS = 1_000;
 
 const SEGREDO_DA_API = "agr_internal_token";
 /** A da entrada, so para o `POST /internal/handoff` (decisao «3A», KAM-333). */
@@ -320,7 +325,7 @@ async function principal(): Promise<void> {
   });
   // O `application_name` e o `produtor` do `conversation.mode_changed` (KAM-282):
   // sem ele o publicador bloqueia o evento. O tecto de espera por uma ligacao livre
-  // cabe no do AGR com as tres chamadas ao Chatwoot (7,5 s + 2 s < 10 s).
+  // cabe no do AGR com as tres chamadas ao Chatwoot (8,7 s + 1 s < 10 s).
   const pool = new pg.Pool({
     connectionString: exigir("KAMBA_HND_DB_URL"),
     application_name: "worker-canal:hnd",
