@@ -11,9 +11,11 @@ do `segredos` (que gera o `secret` do bot) e do `aplicar` (o Chatwoot e o `onboa
    segunda corrida nao muda nada;
 3. **a conta da loja**: no `onboarding-lote` em execucao, o servico de *provisioning* onde vive o *token* da
    Platform API (`docs/tecnica/08` §3.6), o `ProvisionadorDoChatwoot` cria conta, utilizador, *inbox* e
-   *agent bot*, com o `secret` do bot do Secret e o *callback* para o `worker-canal-hnd` pela rede interna;
-4. os dois *tokens* vao para o Secret **antes** da linha de `handoff_accounts`, a ordem do `ensureAccount`:
-   uma linha sem *tokens* atras fazia todas as passagens falharem sem dizer porque;
+   *agent bot*, com o *callback* para o `worker-canal-hnd` pela rede interna;
+4. os dois *tokens* e o `secret` do bot vao para o Secret **antes** da linha de `handoff_accounts`, a ordem
+   do `ensureAccount`: uma linha sem *tokens* atras fazia todas as passagens falharem sem dizer porque. O
+   `secret` e o que o Chatwoot gerou (ele ignora o que se lhe manda, KAM-333); com a conta ja criada,
+   le-se outra vez pela API da conta e escreve-se se mudou;
 5. sobe a versao dos valores, para o `aplicar` seguinte trocar os Pods que leem os *tokens*.
 
 Diz so o que aconteceu e o `account_id`. Codigo de saida: 0 feito, 1 um passo falhou, 2 recusa.
@@ -68,18 +70,28 @@ try {
     const lida = await comTenant(bd, e.tenant, () => bd.query(h.SQL_CONTA, [e.tenant, h.PROVEDORES[0]]));
     if (e.passo === 'criar') {
       if (lida.rows.length > 0) {
-        r = e.tem_tokens ? { origem: 'existia', conta: lida.rows[0].account_id } : { erro: 'ContaSemTokens' };
+        if (!e.utilizador) {
+          r = { erro: 'ContaSemTokens' };
+        } else {
+          const k = lida.rows[0];
+          const segredo = await new h.ProvisionadorDoChatwoot({
+            base: process.env.KAMBA_CHATWOOT_URL,
+            tokenDaPlataforma: '',
+            urlDeSaida: e.saida,
+            palavraPasseDoUtilizador: async () => '',
+          }).lerSegredoDoBot({ accountId: Number(k.account_id), botId: Number(k.bot_id) }, e.utilizador);
+          r = { origem: 'existia', conta: k.account_id, segredo };
+        }
       } else {
         const { randomBytes } = await import('node:crypto');
         const c = await new h.ProvisionadorDoChatwoot({
           base: process.env.KAMBA_CHATWOOT_URL,
           tokenDaPlataforma: process.env.KAMBA_SECRET_CHATWOOT_PLATFORM_TOKEN,
           urlDeSaida: e.saida,
-          segredoDoBot: e.secret,
           // So para o Chatwoot aceitar o utilizador (maiuscula e digito): nunca se usa, entra-se pelo token.
           palavraPasseDoUtilizador: async () => 'Aa1-' + randomBytes(24).toString('base64url'),
         }).criarConta(e.tenant);
-        r = { origem: 'criada', conta: c.conta, bot: c.tokenDoBot, utilizador: c.tokenDoUtilizador };
+        r = { origem: 'criada', conta: c.conta, bot: c.tokenDoBot, utilizador: c.tokenDoUtilizador, segredo: c.segredoDoBot };
       }
     } else {
       const k = e.conta;
@@ -102,9 +114,9 @@ CORPO = r'''
 # O `sh -c` do servico, o do `cifrar` (KAM-296): a pasta em argumento, o codigo em `$0`.
 NA_PASTA = 'cd "$1" && shift && exec node --input-type=module -e "$0" "$@"'
 espaco_nome = ESPEC["espaco"]["metadata"]["name"]
-plataforma, segredo = actuais.get(ESPEC["plataforma"], ""), actuais.get(ESPEC["secret"], "")
-if not plataforma or not segredo:
-    sair(1, "o Secret nao tem o token da plataforma ou o secret do bot: corra antes o `segredos`")
+plataforma = actuais.get(ESPEC["plataforma"], "")
+if not plataforma:
+    sair(1, "o Secret nao tem o token da plataforma: corra antes o `segredos`")
 
 
 def no_servico(servico, comando, entrada):
@@ -134,32 +146,50 @@ print("atendimento: platform app %s" % app["platform_app"])
 
 servico, pasta = ESPEC["provisionamento"]
 correr = ["/bin/sh", "-c", NA_PASTA, ESPEC["node"], pasta]
-tem_tokens = bool(actuais.get(ESPEC["bot"])) and bool(actuais.get(ESPEC["utilizador"]))
-conta = no_servico(servico, correr, {"passo": "criar", "tenant": ESPEC["tenant"], "secret": segredo,
-                                     "saida": ESPEC["saida"], "tem_tokens": tem_tokens})
+utilizador = actuais.get(ESPEC["utilizador"], "") if actuais.get(ESPEC["bot"]) else ""
+conta = no_servico(servico, correr, {"passo": "criar", "tenant": ESPEC["tenant"], "saida": ESPEC["saida"],
+                                     "utilizador": utilizador})
+
+
+def subir_versao():
+    lida = kubectl("-n", espaco_nome, "get", "configmap", ESPEC["nomes_cm"], "-o", "jsonpath={.data.versao}")
+    nova = int(lida.stdout.strip() or "0") + 1
+    if kubectl("-n", espaco_nome, "patch", "configmap", ESPEC["nomes_cm"], "--type", "merge",
+               "-p", json.dumps({"data": {"versao": str(nova)}})).returncode != 0:
+        sair(1, "a versao dos valores nao subiu: o `aplicar` nao troca os Pods")
+    return nova
+
+
+def escrever(chaves, falha):
+    parcial = {"apiVersion": "v1", "kind": "Secret",
+               "metadata": {"name": ESPEC["segredo"], "namespace": espaco_nome},
+               "data": {n: base64.b64encode(v.encode()).decode() for n, v in chaves.items()}}
+    if kubectl("apply", "--server-side", "--force-conflicts", "--field-manager", "kamba-atendimento", "-f", "-",
+               entrada=json.dumps(parcial)).returncode != 0:
+        sair(1, falha)
+
+
 if conta.get("origem") == "existia":
-    print("atendimento: a conta %s ja existia, com os tokens no Secret" % conta.get("conta"))
+    if not conta.get("segredo"):
+        sair(1, "o Chatwoot nao devolveu o secret do bot")
+    if conta["segredo"] == actuais.get(ESPEC["secret"], ""):
+        print("atendimento: a conta %s ja existia, com os tokens e o secret do bot no Secret" % conta.get("conta"))
+        sys.exit(0)
+    escrever({ESPEC["secret"]: conta["segredo"]}, "o secret do bot nao se escreveu no Secret")
+    print("atendimento: a conta %s ja existia; o secret do bot mudou no Secret, versao %d"
+          % (conta.get("conta"), subir_versao()))
+    print("atendimento: seguinte: o `aplicar`, que troca o worker-canal-hnd e o agr")
     sys.exit(0)
-if conta.get("origem") != "criada" or not conta.get("bot") or not conta.get("utilizador"):
+if conta.get("origem") != "criada" or not all(conta.get(k) for k in ("bot", "utilizador", "segredo")):
     sair(1, "a conta nao se criou")
 
 # Os tokens no Secret, por um gestor de campos proprio: o `segredos` nao os apaga. Com `--force-conflicts`
 # porque o `segredos` ja e dono das duas chaves (escreve-as vazias, por preencher), e sem ele o
 # `apply` recusava (medido em staging a 2026-12-11). A corrida seguinte do `segredos` le o valor e
 # escreve o mesmo, e um valor igual nao e conflito.
-parcial = {"apiVersion": "v1", "kind": "Secret",
-           "metadata": {"name": ESPEC["segredo"], "namespace": espaco_nome},
-           "data": {ESPEC["bot"]: base64.b64encode(conta["bot"].encode()).decode(),
-                    ESPEC["utilizador"]: base64.b64encode(conta["utilizador"].encode()).decode()}}
-if kubectl("apply", "--server-side", "--force-conflicts", "--field-manager", "kamba-atendimento", "-f", "-",
-           entrada=json.dumps(parcial)).returncode != 0:
-    sair(1, "os tokens nao se escreveram no Secret; a conta %s ficou orfa no Chatwoot"
-         % conta["conta"].get("accountId"))
-lida = kubectl("-n", espaco_nome, "get", "configmap", ESPEC["nomes_cm"], "-o", "jsonpath={.data.versao}")
-versao = int(lida.stdout.strip() or "0") + 1
-if kubectl("-n", espaco_nome, "patch", "configmap", ESPEC["nomes_cm"], "--type", "merge",
-           "-p", json.dumps({"data": {"versao": str(versao)}})).returncode != 0:
-    sair(1, "a versao dos valores nao subiu: o `aplicar` nao troca os Pods")
+escrever({ESPEC["bot"]: conta["bot"], ESPEC["utilizador"]: conta["utilizador"], ESPEC["secret"]: conta["segredo"]},
+         "os tokens nao se escreveram no Secret; a conta %s ficou orfa no Chatwoot" % conta["conta"].get("accountId"))
+versao = subir_versao()
 
 guardada = no_servico(servico, correr, {"passo": "guardar", "tenant": ESPEC["tenant"], "conta": conta["conta"]})
 print("atendimento: conta %s criada; tokens no Secret, versao %d; linha %s"

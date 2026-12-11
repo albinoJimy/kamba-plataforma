@@ -48,8 +48,12 @@ KUBECTL = textwrap.dedent('''
         guardar()
         if "deployment/chatwoot" in args:
             print(json.dumps({"platform_app": "criada"}))
+        elif pedido["passo"] == "criar" and pedido.get("utilizador"):
+            # A conta ja existe: o secret do bot le-se outra vez da API da conta (KAM-333).
+            print(json.dumps({"origem": "existia", "conta": 7, "segredo": "sec-do-chatwoot"}))
         elif pedido["passo"] == "criar":
-            print(json.dumps({"origem": "criada", "conta": {"accountId": 7}, "bot": "tok-bot-xyz", "utilizador": "tok-uti-xyz"}))
+            print(json.dumps({"origem": "criada", "conta": {"accountId": 7}, "bot": "tok-bot-xyz",
+                              "utilizador": "tok-uti-xyz", "segredo": "sec-do-chatwoot"}))
         else:
             print(json.dumps({"origem": "inserida"}))
 ''')
@@ -91,12 +95,28 @@ class TestAtendimento(unittest.TestCase):
         (parcial,) = estado["aplicados"]
         self.assertEqual(parcial["metadata"]["name"], valores.SEGREDO)
         dados = {k: base64.b64decode(v).decode() for k, v in parcial["data"].items()}
-        self.assertEqual(dados, {atendimento.BOT: "tok-bot-xyz", atendimento.UTILIZADOR: "tok-uti-xyz"})
+        self.assertEqual(dados, {atendimento.BOT: "tok-bot-xyz", atendimento.UTILIZADOR: "tok-uti-xyz",
+                                 atendimento.SECRET_DO_BOT: "sec-do-chatwoot"})
         self.assertEqual(estado["versao"], "4")
         self.assertEqual(len(estado["execs"]), 3)
-        for valor in ("tok-bot-xyz", "tok-uti-xyz", "p" * 32, "s" * 32):
+        for valor in ("tok-bot-xyz", "tok-uti-xyz", "sec-do-chatwoot", "p" * 32, "s" * 32):
             self.assertNotIn(valor, r.stdout + r.stderr)
         self.assertRegex(r.stdout, re.compile(r"conta 7 criada"))
+
+
+    def test_com_a_conta_criada_o_secret_do_chatwoot_substitui_o_do_secret(self):
+        """KAM-333: o Chatwoot ignora o secret que se lhe manda; o que vale e o dele."""
+        tokens = {atendimento.PLATAFORMA: "p" * 32, atendimento.BOT: "b" * 32, atendimento.UTILIZADOR: "u" * 32}
+        r = self.correr({**tokens, atendimento.SECRET_DO_BOT: "s" * 32})
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        (parcial,) = self.lido()["aplicados"]
+        self.assertEqual({k: base64.b64decode(v).decode() for k, v in parcial["data"].items()},
+                         {atendimento.SECRET_DO_BOT: "sec-do-chatwoot"})
+        self.assertEqual(self.lido()["versao"], "4")
+        self.assertNotIn("sec-do-chatwoot", r.stdout + r.stderr)
+        r = self.correr({**tokens, atendimento.SECRET_DO_BOT: "sec-do-chatwoot"})
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual((self.lido()["aplicados"], self.lido()["versao"]), ([], "3"))
 
 
 if __name__ == "__main__":

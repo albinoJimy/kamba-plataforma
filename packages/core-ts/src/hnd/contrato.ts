@@ -124,6 +124,8 @@ export interface ContaCriada {
   readonly conta: ContaDeAtendimento;
   readonly tokenDoBot: string;
   readonly tokenDoUtilizador: string;
+  /** O `secret` com que o provedor assina os *callbacks*; é ele que o gera (KAM-333). */
+  readonly segredoDoBot: string;
 }
 
 /**

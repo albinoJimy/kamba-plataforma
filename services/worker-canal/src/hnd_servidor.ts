@@ -263,6 +263,7 @@ export function montagem(pool: { connect(): Promise<Pick<pg.PoolClient, "release
   return {
     credencial: () => p.cofre.get(SEGREDO_DA_API), // kamba:secrets-inventory dinamico a constante SEGREDO_DA_API deste ficheiro e a dona do nome; alcanca agr_internal_token
     credencialDaEntrada: () => p.cofre.get(SEGREDO_DA_ENTRADA), // kamba:secrets-inventory dinamico a constante SEGREDO_DA_ENTRADA deste ficheiro e a dona do nome; alcanca hnd_internal_token
+    segredoDoBot: (t) => p.cofre.get(`chatwoot_bot_secret/${t}`), // kamba:secrets-inventory dinamico chatwoot_bot_secret, uma instancia por tenant
     passagem: {
       abrir: async (pedido) => {
         const aberto = await com(pedido.tenantId, (m) => m.passagem.abrirNoProvedor(pedido));

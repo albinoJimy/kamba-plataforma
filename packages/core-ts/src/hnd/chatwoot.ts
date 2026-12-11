@@ -240,8 +240,6 @@ export interface ConfiguracaoDoProvisionamento extends Transporte {
   readonly tokenDaPlataforma: string;
   /** Para onde o *agent bot* manda os *callbacks*: o nosso HND. */
   readonly urlDeSaida: string;
-  /** O `secret` do bot, que é o que autentica os *callbacks* de volta. */
-  readonly segredoDoBot: string;
   /**
    * A palavra-passe do utilizador da conta, pedida ao cofre.
    *
@@ -265,14 +263,12 @@ export class ProvisionadorDoChatwoot implements ProvisionadorDoProvedor {
   readonly #chamador: Chamador;
   readonly #tokenDaPlataforma: string;
   readonly #urlDeSaida: string;
-  readonly #segredoDoBot: string;
   readonly #palavraPasse: () => Promise<string>;
 
   constructor(configuracao: ConfiguracaoDoProvisionamento) {
     this.#chamador = new Chamador(configuracao);
     this.#tokenDaPlataforma = configuracao.tokenDaPlataforma;
     this.#urlDeSaida = configuracao.urlDeSaida;
-    this.#segredoDoBot = configuracao.segredoDoBot;
     this.#palavraPasse = configuracao.palavraPasseDoUtilizador;
   }
 
@@ -280,7 +276,8 @@ export class ProvisionadorDoChatwoot implements ProvisionadorDoProvedor {
    * Cria conta, utilizador da conta, *inbox* de tipo `api` e *agent bot*, e
    * liga o bot ao *inbox*.
    *
-   * **Seis pedidos, e a ordem é a que o spike mediu.** Cada um depende do
+   * **Sete pedidos: os seis cuja ordem o spike mediu e, no fim, a leitura do
+   * `secret` do bot (KAM-333, `lerSegredoDoBot`).** Cada um depende do
    * anterior: o utilizador precisa da conta para se lhe ligar, o *inbox*
    * precisa do *token* do utilizador, o `set_agent_bot` precisa do *inbox* e
    * do bot. A primeira versão fazia três, dois deles com o *token* errado.
@@ -338,7 +335,9 @@ export class ProvisionadorDoChatwoot implements ProvisionadorDoProvedor {
       utilizador.access_token,
       {
         name: `kamba-${tenantId}`,
-        channel: { type: TIPO_DE_INBOX, webhook_url: this.#urlDeSaida },
+        // Sem `webhook_url` (KAM-333): o *agent bot* recebe as mesmas mensagens e os mesmos
+        // estados, e o *webhook* da *inbox* assinava com outro `secret`, que a API nao deixa fixar.
+        channel: { type: TIPO_DE_INBOX },
       },
     );
 
@@ -352,7 +351,6 @@ export class ProvisionadorDoChatwoot implements ProvisionadorDoProvedor {
         account_id: conta.id,
         bot_type: TIPO_DE_BOT,
         outgoing_url: this.#urlDeSaida,
-        secret: this.#segredoDoBot,
       },
     );
     if (!bot.access_token) {
@@ -373,16 +371,29 @@ export class ProvisionadorDoChatwoot implements ProvisionadorDoProvedor {
       { agent_bot: bot.id },
     );
 
+    const contaCriada = { accountId: conta.id, inboxId: caixa.id, botId: bot.id, providerUserId: utilizador.id };
     return {
-      conta: {
-        accountId: conta.id,
-        inboxId: caixa.id,
-        botId: bot.id,
-        providerUserId: utilizador.id,
-      },
+      conta: contaCriada,
       tokenDoBot: bot.access_token,
       tokenDoUtilizador: utilizador.access_token,
+      segredoDoBot: await this.lerSegredoDoBot(contaCriada, utilizador.access_token),
     };
+  }
+
+  /**
+   * O `secret` do *agent bot*, com que o Chatwoot assina os *callbacks* (KAM-333).
+   *
+   * **O Chatwoot gera-o e ignora o que se lhe mande:** a Platform API não aceita o
+   * `secret` na criação e não o devolve. A API da conta devolve-o a um administrador
+   * (`PAPEL_DO_UTILIZADOR`). CONFIRMADO no v4.18.0 de *staging* a 2026-12-11.
+   */
+  async lerSegredoDoBot(conta: Pick<ContaDeAtendimento, "accountId" | "botId">, tokenDoUtilizador: string): Promise<string> {
+    const caminho = `/api/v1/accounts/${conta.accountId}/agent_bots/${conta.botId}`;
+    const lido = await this.#chamador.json<{ secret?: unknown }>("GET", caminho, tokenDoUtilizador, {});
+    if (typeof lido.secret !== "string" || lido.secret.length === 0) {
+      throw new RespostaInesperadaError(caminho, 200, "o bot veio sem secret; sem ele nenhum callback se verifica");
+    }
+    return lido.secret;
   }
 }
 
