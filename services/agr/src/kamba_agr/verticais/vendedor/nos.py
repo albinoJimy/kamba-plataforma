@@ -164,6 +164,18 @@ MSG_NAO_ENTENDI: Final = (
 MSG_REPETIR: Final = (
     "Não consegui ouvir a nota de voz. Pode escrever a sua mensagem?"
 )
+#: KAM-341 (defeito 5): a resposta ao «Cancelar», que saia com o texto de fora
+#: de ambito. Nao diz «cancelei a encomenda»: o botao larga o carrinho, e nao
+#: ha encomenda nenhuma a cancelar.
+MSG_CANCELADO: Final = (
+    "Está bem, não avanço com esse pedido. Se quiser outra coisa, diga-me o que procura."
+)
+#: KAM-341 (defeitos 2 e 3): a resposta a um botao que o Vendedor nao conhece —
+#: o «Continuar» do aviso de consentimento e o caso medido. Pede o que o cliente
+#: procura em vez de reclassificar uma frase de outro turno.
+MSG_DIGA_O_QUE_PROCURA: Final = (
+    "Obrigado. Diga-me o que procura, e eu ajudo."
+)
 MSG_FORA_DE_AMBITO: Final = (
     "Só posso ajudar com os produtos, os preços e os pedidos desta loja. "
     "Prefere falar com um colega?"
@@ -562,6 +574,73 @@ def _texto_do_cliente(estado: Mapping[str, Any]) -> str:
     return ""
 
 
+def _texto_do_turno(estado: Mapping[str, Any]) -> str:
+    """O texto do cliente **deste** turno: vazio num turno de botao.
+
+    KAM-341 (defeito 2, CONFIRMADO no *checkpoint* de staging): num toque a
+    janela nao traz mensagem nova (so uma `text` traz `message_id`, KAM-232), e
+    o `_texto_do_cliente` devolvia a ultima frase guardada — a de ontem. As
+    regras davam `comprar` e o `cart_build` mostrava um carrinho antigo. O
+    Dono ja estava protegido (o `_botao_do_turno` dele, achado 2 do KAM-211).
+    """
+    if estado.get("input_kind") == "interactive":
+        return ""
+    return _texto_do_cliente(estado)
+
+
+#: As frases que **oferecem** um colega, e que por isso levam o botao
+#: `falar_com_humano` (KAM-341, defeito 1; §9.2 e C8). «Passar a conversa a um
+#: colega» nao casa de proposito: e o anuncio de uma passagem, nao uma oferta.
+_OFERECE_COLEGA: Final = re.compile(
+    r"(?:falar com|passar a) um colega|colega pode ajudar", re.IGNORECASE
+)
+
+
+def oferece_um_colega(texto: str) -> bool:
+    """Se o texto oferece ao cliente um colega da loja."""
+    return bool(_OFERECE_COLEGA.search(texto))
+
+
+#: O «sim» a oferta de um colega. **So a mensagem inteira**, e so depois de uma
+#: resposta nossa que o ofereceu **numa pergunta**: e isso que nao reabre o
+#: achado 13 — «quero comprar uma camisa para o meu colega» nao e uma resposta
+#: curta a uma oferta —, e que impede um «ok» ao `MSG_NAO_ENTENDI`, que nao
+#: pergunta nada, de abrir uma passagem (achado 3 da revisao do KAM-341).
+_SIM_A_OFERTA: Final = re.compile(
+    r"^\W*(?:sim|pode ser|claro|ok|quero|(?:um |o )?colega|sim,? (?:por favor|quero|pode ser|(?:um |o )?colega))\W*$"
+)
+
+
+def _ultima_resposta(estado: Mapping[str, Any]) -> str:
+    """O texto da ultima resposta do assistente na janela, ou vazio."""
+    for mensagem in reversed(list(estado.get("messages") or ())):
+        papel = (
+            mensagem.get("role")
+            if isinstance(mensagem, Mapping)
+            else getattr(mensagem, "type", None)
+        )
+        if papel in ("assistant", "ai"):
+            conteudo = (
+                mensagem.get("content")
+                if isinstance(mensagem, Mapping)
+                else getattr(mensagem, "content", "")
+            )
+            return conteudo if isinstance(conteudo, str) else ""
+    return ""
+
+
+def aceitou_o_colega(estado: Mapping[str, Any], texto: str) -> bool:
+    """Se o cliente respondeu «sim» (ou «colega») a uma oferta nossa de colega."""
+    from ...validador.normalizacao import sem_acento
+
+    oferta = _ultima_resposta(estado).rstrip()
+    return (
+        bool(_SIM_A_OFERTA.search(sem_acento(texto.lower())))
+        and oferece_um_colega(oferta)
+        and oferta.endswith("?")
+    )
+
+
 def textos_do_turno(estado: Mapping[str, Any]) -> str:
     """O texto de **todas** as mensagens do cliente deste turno, juntas.
 
@@ -938,7 +1017,10 @@ _REGRAS_DE_INTENCAO: Final = (
     # «quero comprar uma camisa azul **para o meu colega**» saia como `humano` e
     # ia a *handoff* — e `colega` e uma palavra das nossas proprias mensagens
     # estaticas.
-    ("humano", r"\b(?:falar com (?:uma |um )?(?:pessoa|humano|atendente|alguem|colega)|atendente|operador|funcionari\w*)\b"),
+    # KAM-341 (defeito 4): «quero falar com dono» caia em `produto`. O dono e a
+    # loja entram **so como objecto do «falar com»**, pela mesma regra do
+    # achado 13: «para o meu colega» e «da loja» continuam a nao ser `humano`.
+    ("humano", r"\b(?:falar com (?:uma |um |o |a )?(?:pessoa|humano|atendente|alguem|colega|dono|dona|loja)|atendente|operador|funcionari\w*)\b"),
     ("info_loja", r"\b(?:horario|aberto|fecha\w*|morada|endereco|onde (?:fica|estao|e))\b"),
     # **O `comprar` vem antes do `encomenda` e do `pagamento_estado`**, e exige
     # um verbo de compra ou um determinante depois do «quero»: um `quero` nu
@@ -1514,25 +1596,18 @@ def classify(deps: Dependencias):
         opcao = _intencao_da_opcao(botao)
         if opcao is not None:
             return _com_motivo_de_humano({"intent": opcao})
-        texto_do_turno = _texto_do_cliente(estado)
+        texto_do_turno = _texto_do_turno(estado)
         if botao == BOTAO_CANCELAR or pediu_cancelamento(texto_do_turno):
-            # shortcut: o §7.3 **nao tem no de cancelamento** — nao esta nas
-            # vinte e uma entradas —, pelo que o cancelar cai em `outro` e sai
-            # com texto estatico. O que nao se pode deixar e o carrinho de pe:
-            # um `confirm:` que chegasse depois encontrava `awaiting_confirm` e
-            # criava a encomenda que o cliente acabou de cancelar. Larga-se o
-            # carrinho.
+            # O §7.3 nao tem no de cancelamento, e nao precisa: o cancelar e um
+            # `outro` que larga o carrinho, e o `safe_reply` (aresta 17) responde
+            # com o `MSG_CANCELADO` — ver o `_fora_de_ambito_do_turno`. O carrinho
+            # larga-se aqui porque um `confirm:` que chegasse depois encontrava
+            # `awaiting_confirm` e criava a encomenda que o cliente cancelou.
             #
-            # **O credor era o KAM-037 e deixou de poder ser.** Aquele ticket
-            # fundiu e **nao** pagou este atalho, de proposito: os menus que ele
-            # desenha sao do modo **degradado** (`degradado/textos.py`) e um no
-            # de cancelamento no grafo **normal** nao e nenhum dos seus oito
-            # criterios. Deixar o credor a apontar para um ticket fechado era um
-            # ponteiro morto, que e a classe de defeito que este repositorio
-            # persegue. Limite: o cancelar continua a sair por texto estatico e o
-            # carrinho e largado; revê-se quando alguem acrescentar o no de
-            # cancelamento ao §7.3 — e e esse ticket o credor, porque e ele que
-            # muda o documento.
+            # KAM-341 (defeito 5): ate aqui saia com o texto de fora de ambito
+            # («So posso ajudar com os produtos…»), e era esse o limite do atalho
+            # que este comentario levava, sem credor vivo. Com a frase propria,
+            # o comportamento fica completo e o atalho pago.
             return {"intent": "outro", "cart": None, "stage": "browsing"}
 
         # KAM-220. O botao «Aceito» decide como os outros identificadores
@@ -1553,6 +1628,17 @@ def classify(deps: Dependencias):
             # no `intencao_sem_llm`.
             return _com_motivo_de_humano({"intent": _intencao_degradada(botao, texto)})
 
+        # A condicao e escrita assim, e nao como a do `guard_in`, para a mutacao
+        # do gate 8 que ancora naquela continuar a ter um so sitio.
+        e_um_toque = estado.get("input_kind") == "interactive"
+        if e_um_toque:
+            # KAM-341 (defeito 2): **um botao que nao conhecemos nao reclassifica
+            # texto** — nem o antigo da janela, nem o identificador como frase.
+            # Sai pelo `safe_reply`, que pede o que o cliente procura.
+            return {"intent": "outro"}
+        if aceitou_o_colega(estado, texto):
+            # KAM-341 (defeito 1): o «sim» a «Prefere falar com um colega?».
+            return {"intent": "humano", "handoff_motivo": MOTIVO_PEDIDO}
         intencao = intencao_por_regras(texto)
         # KAM-220. **Depois das regras, e so onde elas nao decidiram outra
         # coisa** (achado 2 da revisao): «quero falar com um humano, o total esta
@@ -2392,6 +2478,13 @@ def compose(deps: Dependencias):
 
         if not blocos:
             blocos.append({"type": "text", "text": MSG_NAO_ENTENDI})
+        # KAM-341 (defeito 1): uma frase que oferece um colega leva o botao,
+        # salvo se o turno ja leva botoes (o carrinho e a oferta ja trazem o
+        # `falar_com_humano`).
+        if not any(b["type"] == "buttons" for b in blocos) and any(
+            b["type"] == "text" and oferece_um_colega(b["text"]) for b in blocos
+        ):
+            blocos.append({"type": "buttons", "ids": [BOTAO_HUMANO]})
         # **Preserva o rascunho em vez de o substituir.** Um `dict` novo
         # apagava o `dados` que o `tools_info` e o `order_status` deixaram, e a
         # revisao adversarial mediu a consequencia na segunda passagem do ciclo
@@ -2638,10 +2731,14 @@ def unknown_reply(deps: Dependencias):
         # Uma pergunta da normalizacao (KAM-062), se o `retrieve` a deixou: uma
         # so, pela ordem do `PERGUNTAS_DO_IDX`. Sem ela, o «nao encontrei».
         avisos = tuple(estado.get("avisos") or ())
+        texto = MSG_NAO_ENTENDI
         for pergunta in PERGUNTAS_DO_IDX:
             if pergunta in avisos:
-                return _resposta_estatica(FRASE_DO_AVISO[pergunta])
-        return _resposta_estatica(MSG_NAO_ENTENDI)
+                texto = FRASE_DO_AVISO[pergunta]
+                break
+        resposta = _resposta_estatica(texto)
+        resposta["draft"]["botoes"] = botoes_seguros_da_guarda(estado, texto)
+        return resposta
 
     return no
 
@@ -2682,22 +2779,25 @@ def texto_seguro_da_guarda(estado: Mapping[str, Any], fora_de_ambito: str) -> st
     return fora_de_ambito
 
 
-def botoes_seguros_da_guarda(estado: Mapping[str, Any]) -> tuple[str, ...]:
-    """O botao de humano no *cool-down*: «falar com humano presente em toda a conversa»."""
+def botoes_seguros_da_guarda(estado: Mapping[str, Any], texto: str) -> tuple[str, ...]:
+    """O botao de humano no *cool-down* e **sempre que o texto oferece um colega**.
+
+    KAM-341 (defeito 1): «Prefere falar com um colega?» saia sem o botao, e o
+    «Sim» do turno seguinte ia ao modelo sem contexto. Uma pergunta sem saida.
+    """
     guarda = estado.get("guard")
     if isinstance(guarda, Mapping) and guarda.get("origem") == "cooldown":
         return (BOTAO_HUMANO,)
-    return ()
+    return (BOTAO_HUMANO,) if oferece_um_colega(texto) else ()
 
 
 def safe_reply(deps: Dependencias):
     """Linhas 9, 17 e 33 -> 34: o texto seguro, escolhido pelo que o trouxe."""
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
-        resposta = _resposta_estatica(
-            texto_seguro_da_guarda(estado, _fora_de_ambito_do_turno(estado))
-        )
-        resposta["draft"]["botoes"] = botoes_seguros_da_guarda(estado)
+        texto = texto_seguro_da_guarda(estado, _fora_de_ambito_do_turno(estado))
+        resposta = _resposta_estatica(texto)
+        resposta["draft"]["botoes"] = botoes_seguros_da_guarda(estado, texto)
         return resposta
 
     return no
@@ -2713,6 +2813,20 @@ def _fora_de_ambito_do_turno(estado: Mapping[str, Any]) -> str:
     for aviso in (ORCAMENTO_FECHADO, ORCAMENTO_EM_CURSO):
         if aviso in avisos:
             return FRASE_DO_AVISO[aviso]
+    # KAM-341: o cancelar (defeito 5) e o botao que nao conhecemos (defeito 2),
+    # **so quando foi o `classify` que mandou para aqui** (aresta 17). A aresta 9
+    # tambem chega com o fora de ambito, e la «nao quero saber de futebol» nao e
+    # cancelamento nenhum, nem o carrinho foi largado (achado 1 da revisao). O
+    # `intent` e do turno (`reiniciar`), pelo que a aresta 9 o ve a `None`.
+    if estado.get("intent") == "outro":
+        botao = _botao_do_turno(estado)
+        if botao == BOTAO_CANCELAR or pediu_cancelamento(_texto_do_turno(estado)):
+            return MSG_CANCELADO
+        # Um «Aceito» cuja proposta nao se leu e nosso e nao e desconhecido:
+        # «Obrigado» seria falso (achado 2 da revisao). Fica o fora de ambito,
+        # com o botao de colega.
+        if botao and referencia_do_aceito(botao) is None:
+            return MSG_DIGA_O_QUE_PROCURA
     return MSG_FORA_DE_AMBITO
 
 
