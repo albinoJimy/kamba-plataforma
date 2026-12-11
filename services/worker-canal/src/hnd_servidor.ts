@@ -81,11 +81,48 @@ export const MSG_HUMANO_A_CAMINHO = "Vou passar a conversa a um colega da loja. 
 
 /** O canal da conversa: o `Pedido` do `Saida` precisa dos dois. */
 export const SQL_CANAL_DA_CONVERSA = `
-  SELECT c.channel_id, tc.phone_number_id
+  SELECT c.channel_id, tc.phone_number_id, c.contact_id
     FROM platform.conversations c
     JOIN platform.tenant_channels tc
       ON tc.tenant_id = c.tenant_id AND tc.id = c.channel_id
    WHERE c.tenant_id = $1 AND c.id = $2`;
+
+/** O aviso de uma passagem degradada: o texto do AGR (`MSG_DEGRADADO`, `vendedor/nos.py`). */
+export const MSG_DEGRADADO =
+  "Não consigo passar a conversa a um colega agora. A loja responde-lhe aqui assim que puder.";
+
+/**
+ * Envia o aviso de passagem degradada a uma conversa que a pausa do AGR acabou de pôr em
+ * `pausada` (KAM-333). `doBot: false`, como o «humano a caminho»: em `pausada` o guarda
+ * calava o do bot. Devolve `true` quando saiu.
+ *
+ * A chave leva o instante: só a pausa que mudou o modo chama isto, e uma repetição do
+ * pedido não muda nada; duas degradações da mesma conversa, horas depois, são dois avisos.
+ */
+export async function avisoDaDegradacao(
+  alvo: { readonly tenantId: string; readonly conversationId: string },
+  bd: ClienteSql,
+  enviar: EnviarResposta,
+  agora: () => number = Date.now,
+): Promise<boolean> {
+  const { rows } = await bd.query<{ channel_id: string; phone_number_id: string; contact_id: string }>(
+    SQL_CANAL_DA_CONVERSA,
+    [alvo.tenantId, alvo.conversationId],
+  );
+  const canal = rows[0];
+  if (canal === undefined) return false;
+  const r = await enviar({
+    tenantId: alvo.tenantId,
+    channelId: canal.channel_id,
+    contactId: canal.contact_id,
+    conversationId: alvo.conversationId,
+    phoneNumberId: canal.phone_number_id,
+    idempotencyKey: `hnd:degradado:${alvo.conversationId}:${agora()}`,
+    corpo: { tipo: "texto", texto: MSG_DEGRADADO },
+    doBot: false,
+  });
+  return r.ok;
+}
 
 /** O que a mensagem da passagem precisa de saber da passagem aceite. */
 export interface PassagemAceite {
@@ -279,6 +316,16 @@ export function montagem(pool: { connect(): Promise<Pick<pg.PoolClient, "release
       receber: (tenantId, segredo, corpo) => com(tenantId, (m) => m.passagem.receber(tenantId, segredo, corpo)),
     },
     maquina: { disparar: (alvo, gatilho) => com(alvo.tenantId, (m) => m.maquina.disparar(alvo, gatilho)) },
+    avisarDegradacao: async (alvo) => {
+      const enviar = p.enviar;
+      if (enviar === undefined) return;
+      try {
+        const saiu = await com(alvo.tenantId, (m) => avisoDaDegradacao(alvo, m.bd, enviar));
+        if (!saiu) p.log?.warn({ outcome: "aviso_da_degradacao_nao_saiu", tenant_id: alvo.tenantId });
+      } catch {
+        p.log?.warn({ outcome: "aviso_da_degradacao_falhou", tenant_id: alvo.tenantId });
+      }
+    },
     ...(p.log === undefined ? {} : { log: p.log }),
   };
 }
