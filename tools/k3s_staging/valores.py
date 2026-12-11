@@ -492,7 +492,9 @@ nomes_cm = {
     "metadata": {"name": ESPEC["nomes_cm"], "namespace": espaco_nome},
     "data": {"nomes": " ".join(sorted(valores)), "versao": str(versao)},
 }
-if kubectl("apply", "--server-side", "--field-manager", "kamba-staging", "-f", "-",
+# KAM-333: o `atendimento` sobe a versao por `kubectl patch`, e fica dono do campo; sem forcar,
+# o servidor recusava esta escrita por conflito (medido em staging a 2026-12-11).
+if kubectl("apply", "--server-side", "--force-conflicts", "--field-manager", "kamba-staging", "-f", "-",
            entrada=json.dumps(nomes_cm)).returncode != 0:
     sair(1, "os nomes nao se escreveram")
 print("segredos: %d chaves, %d geradas e %d mantidas; versao %d" % (

@@ -22,6 +22,7 @@ function app(estado: "waiting" | "degraded", aceite = true) {
   const disparados: unknown[] = [];
   const hono = criarAppDoHnd({
     credencial: () => "certa",
+    credencialDaEntrada: () => "da-entrada",
     maquina: {
       async disparar(alvo, gatilho) {
         disparados.push([alvo.tenantId, alvo.conversationId, gatilho]);
@@ -59,6 +60,16 @@ test("sem a credencial interna, 401 e o HND nao e chamado", async () => {
   assert.equal(a.abertos.length, 0);
 });
 
+test("a credencial da entrada abre a passagem, e nao pausa conversas (decisao 3A, KAM-333)", async () => {
+  const a = app("waiting");
+  const cab = { [CABECALHO_INTERNO]: "da-entrada" };
+  assert.equal((await post(a.hono, "/internal/handoff", PEDIDO, cab)).status, 200);
+  assert.equal(a.abertos.length, 1);
+  const pausa = { tenant_id: T, conversation_id: V, motivo: "handoff_degradado" };
+  assert.equal((await post(a.hono, "/internal/modos/pausa", pausa, cab)).status, 401);
+  assert.equal(a.disparados.length, 0);
+});
+
 test("um pedido sem um campo, ou com um id que nao e UUID, e 400", async () => {
   const a = app("waiting");
   const cab = { [CABECALHO_INTERNO]: "certa" };
@@ -94,10 +105,29 @@ test("a pausa do AGR: credencial, motivo da lista e UUID; dispara pausa_do_assis
   assert.equal(a.disparados.length, 0);
   const ok = await post(a.hono, "/internal/modos/pausa", { ...corpo, motivo: "abuso" }, cab);
   assert.equal(ok.status, 200);
-  assert.deepEqual(await ok.json(), { modo: "pausada" });
+  assert.deepEqual(await ok.json(), { aceite: true });
   assert.deepEqual(a.disparados, [[T, V, "pausa_do_assistente"]]);
-  // Outra conversa (de outro tenant, ou purgada): 404, e não 500.
-  assert.equal((await post(a.hono, "/internal/modos/pausa", { ...corpo, conversation_id: C }, cab)).status, 404);
+  // Outra conversa (de outro tenant, ou purgada): 200 sem efeito e sem 500 (KAM-333, critério 9:
+  // a transição corre depois da resposta, e a recusa fica no log).
+  assert.equal((await post(a.hono, "/internal/modos/pausa", { ...corpo, conversation_id: C }, cab)).status, 200);
+});
+
+// KAM-333, critério 9: a pausa responde sem esperar pela tranca que o turno do AGR segura.
+test("a pausa responde sem esperar pela transição", async () => {
+  let comecou = false;
+  const a = criarAppDoHnd({
+    credencial: () => "certa",
+    passagem: { abrir: async () => assert.fail(), receber: async () => assert.fail() } as never,
+    maquina: {
+      disparar: () => {
+        comecou = true;
+        return new Promise(() => {}); // o turno nunca larga a tranca, neste ensaio
+      },
+    } as never,
+  });
+  const r = await post(a, "/internal/modos/pausa", { tenant_id: T, conversation_id: V, motivo: "abuso" }, { [CABECALHO_INTERNO]: "certa" });
+  assert.equal(r.status, 200);
+  assert.ok(comecou);
 });
 
 test("a mensagem do AGR chega a passagem; acima do tecto fica de fora (KAM-333)", async () => {

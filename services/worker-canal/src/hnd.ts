@@ -35,10 +35,15 @@ import { Hono } from "hono";
 export const CABECALHO_INTERNO = "x-kamba-interno";
 
 export interface MontagemDoHnd {
-  readonly passagem: ReturnType<typeof passagemPelaMaquina>;
+  readonly passagem: Pick<ReturnType<typeof passagemPelaMaquina>, "abrir" | "receber">;
   readonly maquina: Pick<MaquinaDeModos, "disparar">;
   /** Lida a cada pedido: o segredo roda (`agr_internal_token`). */
   readonly credencial: () => Promise<string> | string;
+  /**
+   * A da entrada (`hnd_internal_token`, decisao «3A» do fundador de 2026-12-11, KAM-333):
+   * vale so no `POST /internal/handoff`. Quem a tem nao pausa conversas nem corre turnos do AGR.
+   */
+  readonly credencialDaEntrada?: () => Promise<string> | string;
   readonly log?: Logger;
 }
 
@@ -89,7 +94,11 @@ export function criarAppDoHnd(m: MontagemDoHnd): Hono {
   });
 
   app.post("/internal/handoff", async (c) => {
-    if (!segredoConfere(c.req.header(CABECALHO_INTERNO) ?? null, await m.credencial())) {
+    const recebida = c.req.header(CABECALHO_INTERNO) ?? null;
+    const confere =
+      segredoConfere(recebida, await m.credencial()) ||
+      (m.credencialDaEntrada !== undefined && segredoConfere(recebida, await m.credencialDaEntrada()));
+    if (!confere) {
       return c.json({ error: "unauthorized" }, 401);
     }
     const pedido = lerPedido(await c.req.json().catch(() => null));
@@ -107,13 +116,16 @@ export function criarAppDoHnd(m: MontagemDoHnd): Hono {
     }
     const alvo = lerPausa(await c.req.json().catch(() => null));
     if (alvo === null) return c.json({ error: "invalid" }, 400);
-    try {
-      const { modo } = await m.maquina.disparar(alvo, "pausa_do_assistente");
-      return c.json({ modo }, 200);
-    } catch (erro) {
-      if (erro instanceof ConversaDesconhecidaError) return c.json({ error: "not_found" }, 404);
-      throw erro;
-    }
+    // KAM-333, criterio 9: o AGR pede a pausa de dentro do turno, com o advisory lock da
+    // conversa na mao, e o `pausa_do_assistente` toma o mesmo lock (ADR-L004). Esperar por ele
+    // aqui era um impasse que so o tecto de 10 s do AGR desfazia, e a conversa ficava em `bot`.
+    // Responde-se primeiro; a transicao entra quando o turno larga a tranca.
+    // shortcut: uma conversa desconhecida ja nao da 404 ao AGR, so `pausa_sem_conversa` no log,
+    // e um processo que caia antes da transicao perde a pausa; reve-se se a pausa for por fila.
+    void m.maquina.disparar(alvo, "pausa_do_assistente").catch((erro: unknown) => {
+      m.log?.warn({ outcome: erro instanceof ConversaDesconhecidaError ? "pausa_sem_conversa" : "pausa_falhou", tenant_id: alvo.tenantId });
+    });
+    return c.json({ aceite: true }, 200);
   });
 
   app.post("/hnd/callback/:tenantId", async (c) => {

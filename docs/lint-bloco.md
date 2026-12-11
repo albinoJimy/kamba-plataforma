@@ -191,7 +191,7 @@ ela não existia, tendo-a. Vinte e seis eram `| CA | Estado | Evidência |`, que
 79**, e fez aparecer um oitavo bloco com divergência.
 
 Dois pisos: `MINIMO_DE_BLOCOS` (150) apanha um `glob` que deixe de casar;
-`MINIMO_DE_BLOCOS_MEDIDOS` (**140**) apanha o modo de falha mais perigoso deste
+`MINIMO_DE_BLOCOS_MEDIDOS` (**141**) apanha o modo de falha mais perigoso deste
 *lint* — uma mudança na forma do cabeçalho põe o emparelhamento a zero e a saída
 continua a dizer «0 achados». Abaixo de qualquer um deles o comando sai com **2**.
 
@@ -467,3 +467,4 @@ importações é mais longa do que parece.)
 | 1.77 | Dezembro 2026 | Escrita como 1.77; renumera-se na integração se outra fundir antes. **KAM-336: o piso sobe para 139, nas três superfícies.** Medido na árvore da fusão com a `main` em `4990d38f`: **278** emparelhados (277 na `main`, com o #389, mais o bloco do KAM-336, que ganha a secção de verificação), e `278 // 2` são 139. | Equipa KAMBÁ |
 | 1.78 | Dezembro 2026 | KAM-335: o agregador «gates do KAM-002» passa a ter **doze** `needs`, com o gate 5 ligado por decisão do fundador de 2026-12-10. Só a contagem do §«o que ligar custa» muda; o piso não | Equipa KAMBÁ |
 | 1.79 | Dezembro 2026 | Escrita como 1.79; renumera-se na integração se outra fundir antes. **KAM-332: o piso sobe para 140, nas três superfícies, com o bloco do KAM-332**, que ganha a secção de verificação. Medido na árvore da integração com a `main` em `de457ef5`: **280** emparelhados, e `280 // 2` são 140. | Equipa KAMBÁ |
+| 1.80 | Dezembro 2026 | **KAM-341: o piso sobe para 141, nas três superfícies, com o bloco do KAM-341**, que tem a secção de verificação. Medido na árvore da integração com a `main` em `1602f248` (com o KAM-340): **282** emparelhados, e `282 // 2` são 141. | Equipa KAMBÁ |

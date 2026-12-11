@@ -134,6 +134,10 @@ class TestAsRecusas(unittest.TestCase):
     def test_config_de_outro_ambiente_recusa_construir(self) -> None:
         with self.assertRaises(AmbienteErradoError):
             DopplerGravador("prod", "kamba-llm-chaves", "staging", "dp.st.x", _Transporte())
+        # KAM-340: o *slug* do Doppler vale so para o seu ambiente.
+        with self.assertRaises(AmbienteErradoError):
+            DopplerGravador("prod", "kamba-llm-chaves", "stg", "dp.st.x", _Transporte())
+        self.assertEqual(DopplerGravador("prod", "kamba-llm-chaves", "prd", "dp.st.x", _Transporte()).config, "prd")
 
     def test_sem_token_recusa_construir(self) -> None:
         with self.assertRaises(CofreInacessivelError):

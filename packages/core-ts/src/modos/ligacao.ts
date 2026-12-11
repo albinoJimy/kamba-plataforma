@@ -165,27 +165,39 @@ export function chaveDoContactoNoProvedor(tenantId: string, contactId: string): 
  */
 export function passagemPelaMaquina(d: DependenciasDaPassagem): {
   abrir(p: PedidoDaPassagem): Promise<{ aberto: HandoffAberto; modo: ResultadoDaMudanca | null }>;
+  abrirNoProvedor(p: PedidoDaPassagem): Promise<HandoffAberto>;
+  transitar(p: PedidoDaPassagem, aberto: HandoffAberto): Promise<ResultadoDaMudanca | null>;
   receber(tenantId: string, segredo: string | null, corpo: Corpo): Promise<Veredicto>;
 } {
+  const abrirNoProvedor = (p: PedidoDaPassagem): Promise<HandoffAberto> =>
+    d.handoff.openHandoff({
+      tenantId: p.tenantId,
+      chaveDoContacto: chaveDoContactoNoProvedor(p.tenantId, p.contactId),
+      conversationId: p.conversationId,
+      handoffId: p.handoffId,
+      motivo: p.motivo,
+      resumo: p.resumo,
+    });
+  const transitar = async (p: PedidoDaPassagem, aberto: HandoffAberto): Promise<ResultadoDaMudanca | null> =>
+    aberto.estado === "waiting"
+      ? d.maquina.disparar({ tenantId: p.tenantId, conversationId: p.conversationId }, "handoff_pedido")
+      : null;
   return {
     async abrir(p) {
-      const aberto = await d.handoff.openHandoff({
-        tenantId: p.tenantId,
-        chaveDoContacto: chaveDoContactoNoProvedor(p.tenantId, p.contactId),
-        conversationId: p.conversationId,
-        handoffId: p.handoffId,
-        motivo: p.motivo,
-        resumo: p.resumo,
-      });
-      const modo =
-        aberto.estado === "waiting"
-          ? await d.maquina.disparar(
-              { tenantId: p.tenantId, conversationId: p.conversationId },
-              "handoff_pedido",
-            )
-          : null;
-      return { aberto, modo };
+      const aberto = await abrirNoProvedor(p);
+      return { aberto, modo: await transitar(p, aberto) };
     },
+
+    /**
+     * Os dois passos do `abrir`, à parte (KAM-333, critério 9). **Quem chama de dentro
+     * de um turno do AGR não pode esperar pelo `transitar`:** o turno segura o
+     * *advisory lock* `{tenant}:{contacto}` e o `handoff_pedido` toma o mesmo, de
+     * propósito (ADR-L004) — esperar por ele era um impasse que só o tecto de 10 s
+     * do AGR desfazia (medido em staging a 2026-12-11). O anfitrião do HND responde
+     * depois do `abrirNoProvedor` e transita a seguir, quando o turno larga a tranca.
+     */
+    abrirNoProvedor,
+    transitar,
 
     /**
      * O *callback* do provedor: o `receber` do HND (assinatura, retoma) e,

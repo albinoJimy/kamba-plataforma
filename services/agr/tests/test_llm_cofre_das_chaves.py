@@ -91,7 +91,9 @@ class TestOsTresCaminhos(unittest.TestCase):
         self.assertEqual(ler("litellm_screening_key"), "sk-do-screening")
         url, cabecalhos = doppler.pedidos[0]
         self.assertIn("project=projecto-de-ensaio", url)
-        self.assertIn("config=prod", url)
+        # O *slug* da configuracao de `prod` no Doppler, e nao o nome do
+        # ambiente: o projecto foi criado com `stg` e `prd` (KAM-340).
+        self.assertIn("config=prd&", url)
         self.assertEqual(cabecalhos["authorization"], "Bearer dp.st.leitura")
 
     def test_o_token_de_leitura_e_o_do_inventario(self) -> None:

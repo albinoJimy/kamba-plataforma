@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.53 |
+| Versão | 1.54 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -18,7 +18,7 @@ O **Agent Runtime (AGR)** é o serviço que transforma uma mensagem já resolvid
 
 O epic existe porque é onde as quatro fundações não-negociáveis do produto se tornam verificáveis por teste: mediação total pelo runtime, números só de tools, dinheiro só por evento, e verticais como configuração validadas pela **regra de dois** (Vendedor + Serviços, ADR-012). Dá corpo aos dois grafos do Piloto (tabela de arestas de `../docs/tecnica/02` §7.3 para o Vendedor; diagrama de §8.1 para os Serviços), ao padrão de dois nós para `interrupt()` idempotente (handoff), à voz com fallback a humano, ao modo determinístico sem LLM e ao dataset *golden* PT-AO como gate de deploy. Piloto = **só Fluxo A**: a persona `assistente` (Fluxo B) não é registada em produção (ADR-011).
 
-Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **37 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186) e 24 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 a KAM-292, KAM-295, KAM-299, KAM-301, KAM-302, KAM-323, KAM-330, KAM-338, KAM-341). Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
+Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **38 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186) e 25 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 a KAM-292, KAM-295, KAM-299, KAM-301, KAM-302, KAM-323, KAM-330, KAM-338, KAM-340, KAM-341). Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
 
 ---
 
@@ -77,6 +77,7 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | KAM-323 | Os textos ao cliente e ao dono com acentos | fix | M | P2 | KAM-284 |
 | KAM-330 | O Vendedor perde o nome da oferta quando o preço e o stock chegam do COM | fix | S | P1 | KAM-031 |
 | KAM-338 | O AGR deixa de guardar a conversa à 11.ª troca: a gravação da entrada passa a janela antes do recorte do `ingest` | fix | S | P1 | KAM-026, KAM-031 |
+| KAM-340 | O AGR pede ao Doppler a configuração pelo *slug* (`stg`, `prd`), e não pelo nome do ambiente | fix | S | P1 | KAM-250 |
 | KAM-341 | O Vendedor perde o fio da conversa: a oferta de colega sem botão, o toque que relê a frase de ontem, o «dono» e o «Cancelar» | fix | S | P1 | KAM-031, KAM-033 |
 
 ---
@@ -5611,7 +5612,7 @@ Testes: contrato contra o duplo e o provisionamento, o reinício e a revogação
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-247, KAM-010 |
-| Bloqueia | — |
+| Bloqueia | KAM-340 |
 | Responsável sugerido | Engenheiro de Runtime/IA, com o Engenheiro de Plataforma (segredos) |
 | Documentos de referência | bloco KAM-247, `../docs/evidencia/KAM-247.md` §3, `../infra/llm/chaves.py`, `../docs/adr/ADR-L002-injeccao-de-segredos.md` §6, `../ops/secrets-inventory.yaml` (`litellm_virtual_key`, `litellm_screening_key`), `../packages/core-ts/src/provisioning/passos.ts` (o passo `chave_llm` do KAM-091) |
 
@@ -7551,6 +7552,74 @@ Medido na árvore do ramo `feature/KAM-338-janela-na-entrada`, sobre a `main` em
 
 ---
 
+## KAM-340 — O AGR pede ao Doppler a configuração pelo *slug* (`stg`, `prd`), e não pelo nome do ambiente
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-03 — Agent Runtime e Verticais |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P1 |
+| Estimativa | S |
+| Dependências | KAM-250 |
+| Bloqueia | — |
+| Responsável sugerido | Equipa do AGR |
+| Documentos de referência | `../libs/py-core/src/kamba_core/secrets/doppler.py`, `../libs/py-core/src/kamba_core/secrets/escrita.py`, `../services/agr/src/kamba_agr/llm/cofre_das_chaves.py`, `../infra/llm/chaves.py`, `../docs/adr/ADR-L002-injeccao-de-segredos.md` (§7) |
+
+### Contexto
+
+Achado da revisão adversarial do PR de `prod` do KAM-332. O leitor Doppler (`DopplerSecretProvider`) e o gravador
+(`DopplerGravador`) exigiam que a configuração tivesse o nome do ambiente (`staging`, `prod`), e o AGR e o
+provisionamento das chaves pediam-na assim. O fundador confirmou a 2026-12-11 que as configurações do projecto
+`kamba-llm-chaves` se chamam «stg e prd», os *slugs* por omissão do Doppler, como as do `kamba-meta-tokens`. Com o
+*token* de leitura ligado, o pedido ia a uma configuração que não existe, e o AGR não lia as chaves virtuais.
+
+### Objectivo
+
+O AGR e o provisionamento leem e gravam as chaves na configuração certa do projecto, e a guarda do KAM-010 continua a
+recusar a configuração de outro ambiente.
+
+### Critérios de Aceitação
+
+- [x] **A tabela dos *slugs* no `kamba_core.secrets`** (`CONFIGURACAO_DO_DOPPLER`: `dev`, `stg`, `prd`), e a guarda do leitor e do gravador aceita o *slug* só para o seu ambiente.
+- [x] **O AGR e o provisionamento pedem o *slug*:** o `cofre_das_chaves` e o `CofreDoppler` do `infra/llm/chaves.py`.
+- [x] **Ensaios que mordem:** o pedido de `prod` vai a `config=prd`, na leitura do AGR e na escrita e leitura do provisionamento; `prod` com `stg` e `staging` com `prd` continuam recusados. Os ensaios falham com cada uma das três ligações mutada.
+- [ ] **Em *staging*, o AGR lê as chaves do projecto**, com o *token* de leitura no ambiente.
+
+### Definition of Done
+
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Nenhum segredo nem dado pessoal em ficheiro versionado.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-340 da KAMBÁ (o slug da configuração do Doppler no AGR).
+Lê specs/EPIC-03_Agent_Runtime_Verticais.md (blocos KAM-250 e KAM-340), libs/py-core/src/kamba_core/secrets/doppler.py,
+escrita.py e port.py, services/agr/src/kamba_agr/llm/cofre_das_chaves.py e infra/llm/chaves.py.
+Objectivo: o pedido ao Doppler vai à configuração stg ou prd do projecto das chaves.
+Regras: a guarda do KAM-010 continua a recusar a configuração de outro ambiente.
+Testes: os ensaios do segredo do py-core e os do AGR.
+```
+
+### Verificação dos Critérios de Aceitação
+
+Medido na árvore do ramo `fix/KAM-340-slug-do-doppler-no-agr`, sobre a `main` em `dbcf6257`.
+
+| Critério | Estado | Evidência |
+|---|---|---|
+| 1 — a tabela dos *slugs* e a guarda | **satisfeito** | `../libs/py-core/src/kamba_core/secrets/port.py` (`CONFIGURACAO_DO_DOPPLER`, `e_configuracao_do_ambiente`), chamada pelo `doppler.py` e pelo `escrita.py`. `test_secrets_negativos`: `test_o_slug_do_doppler_vale_so_para_o_seu_ambiente`; `test_secrets_escrita`: `test_config_de_outro_ambiente_recusa_construir` |
+| 2 — o AGR e o provisionamento pedem o *slug* | **satisfeito** | `../services/agr/src/kamba_agr/llm/cofre_das_chaves.py` e `../infra/llm/chaves.py` (`CofreDoppler`) passam `CONFIGURACAO_DO_DOPPLER[ambiente]` |
+| 3 — ensaios que mordem | **satisfeito** | `test_llm_cofre_das_chaves` (`config=prd&`) e `test_llm_chaves` (a escrita com `config` = `prd` e a leitura com `config=prd&`). Com o `cofre_das_chaves` mutado para o nome do ambiente: 1 falha; com a guarda a aceitar qualquer *slug*: 4 falhas; com o `CofreDoppler` mutado: 1 falha. Sem mutação: 82 OK no segredo do py-core e 58 OK nos dois do AGR |
+| 4 — em *staging*, o AGR lê as chaves do projecto | **por medir** | Mede-se depois da aplicação, com o *token* de leitura do projecto no Secret do k3s; credor: o fundador, que o dá ao nó |
+
+| DoD | Estado | Evidência |
+|---|---|---|
+| Critérios com o comando e a saída | **satisfeito** | A tabela acima; `python -m unittest discover -s libs/py-core/tests -t libs/py-core/tests -p "test_secrets_*.py"` e `python -m unittest test_llm_cofre_das_chaves test_llm_chaves` em `services/agr/tests` |
+| Nenhum segredo nem dado pessoal | **satisfeito** | Os ensaios usam *tokens* de ensaio (`dp.st.*`) e o tenant fixo dos ensaios |
+
+---
+
 ## KAM-341 — O Vendedor perde o fio da conversa: a oferta de colega sem botão, o toque que relê a frase de ontem, o «dono» e o «Cancelar»
 
 | Campo | Valor |
@@ -7718,4 +7787,5 @@ Testes: a suite do AGR e os linters rápidos.
 | 1.50 | Dezembro 2026 | O bloco do **KAM-323** ganha a «Verificação dos Critérios de Aceitação» e as caixas marcadas, com a evidência medida na `main` em `868cecb1`: sem a secção o `vagas.py` contava o ticket como aberto. | Equipa KAMBÁ |
 | 1.51 | Dezembro 2026 | **KAM-330** acrescentado e entregue no mesmo PR: no teste de `staging` de 2026-12-09 a resposta a «quero carregador» saiu `stg-carregador - `, porque o `tools_read` substituía a oferta da pesquisa pela linha do `get_price_stock`, que não traz nome. A linha passa a completar a oferta. Número escolhido acima dos dois KAM-328 abertos (#379 e #380); renumera-se na integração se for preciso. | Equipa KAMBÁ |
 | 1.52 | Dezembro 2026 | **KAM-338** acrescentado e entregue no mesmo PR: no teste do carrinho em *staging* de 2026-12-10, cada turno levantava `JanelaExcedidaError`, porque a gravação da entrada do turno passava a janela antes do recorte do `ingest`. O `ExecutorDeTurnos` passa a recortar na própria entrada. O critério 3 (em *staging*) fica por medir. | Equipa KAMBÁ |
-| 1.53 | Dezembro 2026 | **KAM-341** acrescentado e entregue no mesmo PR: no teste da demo em *staging* de 2026-12-11, a oferta de colega saía sem botão, o «Continuar» do consentimento relia a frase do dia anterior e mostrava um carrinho antigo, «quero falar com dono» caía em `produto` e o «Cancelar» respondia com o texto de fora de âmbito. Os cinco ficam resolvidos. Para o da frase barrada pelo gate, a decisão do fundador de 2026-12-11 (opção A) é não a guardar: o «Continuar» recebe o convite para dizer o que procura. | Equipa KAMBÁ |
+| 1.53 | Dezembro 2026 | **KAM-340** acrescentado e entregue no mesmo PR: o AGR e o provisionamento das chaves pedem ao Doppler a configuração pelo *slug* (`stg`, `prd`), que o fundador confirmou a 2026-12-11; a guarda do KAM-010 aceita-o só para o seu ambiente. | Equipa KAMBÁ |
+| 1.54 | Dezembro 2026 | Escrita como 1.53 e renumerada na integração, depois do KAM-340 (#406). **KAM-341** acrescentado e entregue no mesmo PR: no teste da demo em *staging* de 2026-12-11, a oferta de colega saía sem botão, o «Continuar» do consentimento relia a frase do dia anterior e mostrava um carrinho antigo, «quero falar com dono» caía em `produto` e o «Cancelar» respondia com o texto de fora de âmbito. Os cinco ficam resolvidos. Para o da frase barrada pelo gate, a decisão do fundador de 2026-12-11 (opção A) é não a guardar: o «Continuar» recebe o convite para dizer o que procura. | Equipa KAMBÁ |

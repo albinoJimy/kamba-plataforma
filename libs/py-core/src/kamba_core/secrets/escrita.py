@@ -50,6 +50,7 @@ from .doppler import RespostaHttp
 from .env import nome_da_variavel
 from .port import (
     AmbienteErradoError,
+    e_configuracao_do_ambiente,
     CofreInacessivelError,
     SecretRef,
     familia_da_ref,
@@ -154,7 +155,7 @@ class DopplerGravador:
     ) -> None:
         # A mesma guarda do `DopplerSecretProvider`: um processo de `prod` com a
         # configuracao de `staging` recusa-se a existir.
-        if config != ambiente:
+        if not e_configuracao_do_ambiente(ambiente, config):
             raise AmbienteErradoError("doppler", ambiente, config)
         if token_servico.strip() == "":
             raise CofreInacessivelError("doppler", "service token de escrita nao configurado")

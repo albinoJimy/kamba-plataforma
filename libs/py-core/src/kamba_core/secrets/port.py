@@ -42,6 +42,20 @@ SecretRef = str
 #: Ambientes com projectos de cofre separados (`docs/tecnica/09` §6).
 AMBIENTES = ("dev", "staging", "prod")
 
+#: A configuracao de cada ambiente num projecto Doppler: o *slug* por omissao do
+#: Doppler. CONFIRMADO pelo fundador para os dois projectos que existem,
+#: `kamba-llm-chaves` e `kamba-meta-tokens`: as configuracoes chamam-se `stg` e
+#: `prd` (KAM-340). A mesma tabela do `core-ts` (`CONFIGURACAO_DO_DOPPLER`, KAM-332).
+CONFIGURACAO_DO_DOPPLER: dict[str, str] = {"dev": "dev", "staging": "stg", "prod": "prd"}
+
+
+def e_configuracao_do_ambiente(ambiente: str, config: str) -> bool:
+    """Se `config` e a configuracao de `ambiente`: o nome dele, ou o *slug* do Doppler.
+
+    A guarda do KAM-010 fica: a configuracao de outro ambiente continua recusada.
+    """
+    return config == ambiente or config == CONFIGURACAO_DO_DOPPLER.get(ambiente)
+
 #: Forma aceite de uma referencia. O limite de comprimento nao e estetica: e o
 #: que impede que um **valor** passado por engano onde devia ir uma referencia
 #: apareca numa mensagem de erro.
