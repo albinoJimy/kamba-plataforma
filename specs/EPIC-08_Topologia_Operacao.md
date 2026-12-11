@@ -6550,6 +6550,8 @@ Achado da revisão adversarial do ticket do AGR (PR #406). O fundador confirmou 
 ambiente se chamam «stg e prd», os *slugs* por omissão do Doppler. O `cloud-init` do `host-base` lia a chave do WireGuard e
 a credencial do *break-glass* com `--config '${ambiente}'`, isto é `staging` ou `prod`, configurações que não existem: assim que
 a CLI do cofre estiver no *host* (KAM-010), o WireGuard não subiria e o *break-glass* ficaria fechado. O *runbook* de exportação pedia `--config staging`.
+**O projecto fica fora deste ticket, por decisão do fundador a 2026-12-11** («B, ticket próprio»): há um só projecto `kamba`, e passar-lhe
+o `--project` muda o critério do `env-lint` e a guarda do *smoke*, que hoje separam os ambientes pelo projecto. O credor é o ticket seguinte.
 
 ### Objectivo
 
@@ -6587,7 +6589,7 @@ Medido na árvore do ramo `fix/KAM-341-slug-do-doppler-no-cloud-init`, sobre a `
 | 1 — o `host-base` traduz o ambiente no *slug* | **satisfeito** | `../infra/modules/host-base/main.tf` (`local.configuracao_do_cofre`) e `../infra/modules/host-base/cloud-init.yaml.tftpl` (os dois `--config '${configuracao_do_cofre}'`). Renderizado com OpenTofu 1.10.6 em contentor, para `staging` e `prod`, contra o da `main`: só mudam as duas linhas `--config` (`staging` → `stg`, `prod` → `prd`) e três linhas de comentário YAML |
 | 2 — o *runbook* pede `--config stg` | **satisfeito** | `../ops/runbooks/secrets-export.md` §5 e §6 |
 | 3 — ensaio que morde | **satisfeito** | `python -m unittest tests.test_breakglass.TestOModuloDoHost` em `db/`: 5 OK. Com o pedido do WireGuard de volta a `${ambiente}`: 1 falha; com `staging = "staging"` na tabela: 1 falha |
-| 4 — num *host* novo, o WireGuard sobe | **por medir** | Na próxima criação de um *host*, depois de a CLI do cofre lá estar (KAM-010) e de fechada a pergunta do projecto (dívida 163: o `env.yaml` dá `--project staging`); credor: o fundador, que cria os *hosts* |
+| 4 — num *host* novo, o WireGuard sobe | **por medir** | Na próxima criação de um *host*, depois de a CLI do cofre lá estar (KAM-010) e de o `--project` passar a `kamba` (dívida 163, meia paga; credor: o ticket seguinte); credor: o fundador, que cria os *hosts* |
 
 | DoD | Estado | Evidência |
 |---|---|---|
