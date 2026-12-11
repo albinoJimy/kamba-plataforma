@@ -1628,7 +1628,10 @@ def classify(deps: Dependencias):
             # no `intencao_sem_llm`.
             return _com_motivo_de_humano({"intent": _intencao_degradada(botao, texto)})
 
-        if estado.get("input_kind") == "interactive":
+        # A condicao e escrita assim, e nao como a do `guard_in`, para a mutacao
+        # do gate 8 que ancora naquela continuar a ter um so sitio.
+        e_um_toque = estado.get("input_kind") == "interactive"
+        if e_um_toque:
             # KAM-341 (defeito 2): **um botao que nao conhecemos nao reclassifica
             # texto** — nem o antigo da janela, nem o identificador como frase.
             # Sai pelo `safe_reply`, que pede o que o cliente procura.
