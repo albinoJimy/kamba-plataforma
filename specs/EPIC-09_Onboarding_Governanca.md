@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Onboarding e Governação |
-| Versão | 1.56 |
+| Versão | 1.57 |
 | Data | Dezembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/10_Onboarding_Governanca.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` (ADR-019) |
@@ -87,6 +87,7 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | KAM-254 | Guia do ES pelo lote, o que ficou do KAM-239: os efeitos remotos sem atomicidade, o convite sem via e o X-01 sobre a base | fix | M | P2 | KAM-239 |
 | KAM-304 | Off-boarding: a purga e a exportação tratam uma chave de objecto fora da forma canónica, em vez de falharem a fase | fix | S | P1 | KAM-252 |
 | KAM-332 | Off-boarding, o que ficou do KAM-248: o pedido do titular de ponta a ponta, o *token* de cada WABA pelo projecto Doppler, a Medusa, o 404 da Graph, o resto da purga e o simulacro | feature | L | P1 | KAM-248 |
+| KAM-339 | Off-boarding: a marca de acerto nas provas do titular, que o `kamba_app` não escreve | fix | M | P1 | KAM-332 |
 
 ---
 
@@ -5752,7 +5753,7 @@ Testes: unitários, integração contra o SeaweedFS real e adversarial (outro te
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-248 |
-| Bloqueia | — |
+| Bloqueia | KAM-339 |
 | Responsável sugerido | Engenheiro de Plataforma (TEN), com o Responsável de Segurança |
 | Documentos de referência | `EPIC-09_Onboarding_Governanca.md` (blocos KAM-233 e KAM-248), `../docs/offboarding.md`, `../docs/runbooks/offboarding.md` (§4, o guião do simulacro), `../docs/adr/ADR-L002-injeccao-de-segredos.md` (§7), `../packages/core-ts/src/offboarding/provas.ts` |
 
@@ -5810,8 +5811,8 @@ fundador pode desfazê-las.
 - **A segunda barreira do lote é a credencial** (revisão de segurança). O lote confere que as duas provas do tenant
   foram consumidas na janela, com limite de cima, e isso só é o acerto porque a ligação se consome com o OTP certo.
   Quem tenha o `kamba_app` escreve a `offboarding_prova` de qualquer tenant; esse tem o `onboarding-web`, e com ele a
-  credencial do lote. Uma marca que só o acerto escreva pede uma coluna e um privilégio novos: é **proposta** ao
-  fundador. Ficam dois limites com credor na medição das APIs: o `apagar` do Doppler aceita 404 sem sonda (sem
+  credencial do lote. Uma marca que só o acerto escreva pede uma coluna e um privilégio novos: o fundador decidiu-a como
+  ticket próprio a 2026-12-10, e o credor da lacuna é o **KAM-339**. Ficam dois limites com credor na medição das APIs: o `apagar` do Doppler aceita 404 sem sonda (sem
   chamador em `prod`), e o 404 do Chatwoot conta como «já não existe» só com a sonda a responder e a leitura da conta
   também em 404.
 - **Limites da revisão adversarial, escritos e não corrigidos** (PLAUSÍVEIS, com a medição em *staging* do critério 7
@@ -5819,7 +5820,8 @@ fundador pode desfazê-las.
   entre a pergunta da disputa e o `DELETE` do Chatwoot não o trava (a mesma classe da purga Python no STO); um segredo
   ausente no projecto Doppler descarrega a configuração de novo a cada leitura; e, se o lote passar do tecto do
   painel depois de abrir, o dono vê 503 e, ao repetir, 401 com o pedido já aberto. Ligar o *token* de leitura sem
-  copiar antes para o projecto os *tokens* que ainda vivem no ambiente corta-os: é um passo do PR de `prod`.
+  copiar antes para o projecto os *tokens* que ainda vivem no ambiente corta-os: o PR de `prod` escreve a ordem no §5
+  do `../docs/runbooks/offboarding.md`.
 - **As duas rotas do painel ficam fora da borda.** `/painel/encerramento` e `/painel/encerramento/provas` estão em
   `FORA_DA_BORDA` (`../tools/compose_prod/tests/borda_staging.py`), com a razão escrita: o pedido do titular espera o
   fornecedor de e-mail, e o `Caddyfile` de `prod` não se mexe. O credor de as levar à borda é quem ligar o critério 1.
@@ -5835,7 +5837,7 @@ simulacro), e não se finge.
 | 1 — o pedido do titular de ponta a ponta | parcial | **A rota existe, e abre o pedido.** No painel, `POST /painel/encerramento/provas` emite a ligação e o OTP pelo `ProvasNaBase`, com um por pedido e a sua ligação à base; `POST /painel/encerramento` confere as duas (`provasEmFalta`). O `onboarding-lote` abre o pedido pelo `abrirPedido` (`POST /interno/encerramento/abrir`), como `kamba_batch`, e só depois de conferir na base, como `kamba_app`, que as duas provas daquele tenant foram consumidas na janela (`provasConferidasNaBase`). Ensaios: `../services/onboarding-web/tests/encerramento.test.ts`; os dois de base em `../packages/core-ts/tests_bd/offboarding.bd.test.ts` («o pedido aberto pelo lote com as provas que o painel consumiu (KAM-332)»), incluindo as provas de outro tenant e as que estão fora da janela; e no X-01, os grupos `painel` (marca `encerramento=a`, com o tenant de B no corpo, na consulta e no cabeçalho) e `encerramento-interno` (quatro 401 e `portas=0`). Os dois limites do KAM-248 fecham assim: a ligação só se consome com o OTP certo (ver «Decisões do executor»), e o `ProvasNaBase` monta-se por pedido. **O que falta:** a entrega da ligação ao e-mail verificado da `owner_contacts`. Não há fornecedor de e-mail (KAM-115, fundador), e a porta `entregarLigacao` falha com `PortaSemAdaptadorError`; o passo responde 503 e o código não sai. Credor: o **fundador** (a escolha) e o **KAM-115** (o adaptador) |
 | 2 — a entrega do certificado | por marcar | Espera o fornecedor de e-mail do **KAM-115** (fundador). Até lá, a `entrega_sem_adaptador` e a entrega à mão do `../docs/offboarding.md` §7 |
 | 3 — a Medusa | por marcar | Espera a **D3** (fundador), que continua por ratificar |
-| 4 — o *token* de cada WABA pelo projecto Doppler | parcial | **O código está pronto, pelo padrão do KAM-250:** o `CofrePorFamilia` lê as famílias do projecto (`meta_client_token` e `meta_pin_2fa`) pelo `DopplerSecretProvider`, que passa a aceitar o nome em maiúsculas e a esquecer a descarga, e lê o resto pelo cofre do processo. O `cofreDosTokensDoWaba` monta-o quando o *token* de leitura existe. O `EscritorPeloGravador` cunha e revoga pelo `DopplerGravador`, que ganha o `apagar`. Está ligado no `onboarding-lote` e no `worker-canal-consumidor`. Sem o *token* de leitura no ambiente, nada muda face a hoje. Os dois segredos novos estão no `../ops/secrets-inventory.yaml`, e a emenda é a §9 do `../docs/adr/ADR-L002-injeccao-de-segredos.md`. Ensaio: `../packages/core-ts/tests/secrets.tokens_do_waba.test.ts`, com o cofre composto contra duplos que lêem o texto do pedido. **A parte de `prod` vai num PR próprio, a seguir a este** (decisão do fundador de 2026-12-10): os dois *compose*, o *egress* para a API do Doppler (o `proxy-saida` e a contagem do canário), os manifestos do k3s de *staging*, a ligação no terceiro consumidor (a entrada do `worker-canal`) e o consumidor no inventário, com as duas variáveis vazias por omissão. O projecto chama-se `kamba-meta-tokens` (decisão do fundador de 2026-12-10), que é o valor por omissão do `KAMBA_META_TOKENS_PROJECTO`. O projecto, as configurações `staging` e `prod` e os dois *tokens* de cada uma (leitura e escrita) **foram criados pelo fundador a 2026-12-10**, fora do repositório; os valores nunca passam pelo *chat* nem pelo repositório. **Credor de pôr o *token* de leitura no ambiente dos servidores, depois de o PR de `prod` fundir: o fundador**. A forma da API que apaga é NÃO VERIFICADO. **Lacuna achada:** o escritor do Embedded Signup não tem processo em `prod`, porque o GWY não monta o `POST /internal/channels`. O escritor fica pronto e sem chamador, e o *token* de um canal novo não chega ao projecto. Credor: o **fundador**, que decide o processo que monta o ES em `prod`. Não se resolve aqui |
+| 4 — o *token* de cada WABA pelo projecto Doppler | parcial | **O código está pronto, pelo padrão do KAM-250:** o `CofrePorFamilia` lê as famílias do projecto (`meta_client_token` e `meta_pin_2fa`) pelo `DopplerSecretProvider`, que passa a aceitar o nome em maiúsculas e a esquecer a descarga, e lê o resto pelo cofre do processo. O `cofreDosTokensDoWaba` monta-o quando o *token* de leitura existe. O `EscritorPeloGravador` cunha e revoga pelo `DopplerGravador`, que ganha o `apagar`. Está ligado no `onboarding-lote`, no `worker-canal-consumidor` e, desde o PR de `prod`, na entrada do `worker-canal` e no `worker-canal-hnd`, e pede a configuração pelo *slug* do Doppler (`stg`, `prd`: o projecto foi criado com eles; a guarda do KAM-010 aceita-o só para o seu ambiente). Sem o *token* de leitura no ambiente, nada muda face a hoje. Os dois segredos novos estão no `../ops/secrets-inventory.yaml`, e a emenda é a §9 do `../docs/adr/ADR-L002-injeccao-de-segredos.md`. Ensaio: `../packages/core-ts/tests/secrets.tokens_do_waba.test.ts`, com o cofre composto contra duplos que lêem o texto do pedido. **A parte de `prod` entra num PR próprio** (decisão do fundador de 2026-12-10): os dois *compose* passam `KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA` e `KAMBA_META_TOKENS_PROJECTO` aos processos do canal (três em `prod`, e o `worker-canal-hnd` em *staging*), **vazias por omissão** (`:-`); o `api.doppler.com` entra no *egress* do `onboarding-lote`, do `worker-canal-consumidor`, do `worker-canal-entrada` e do `worker-canal-hnd` (a contagem do canário do `supply_chain` passa de 21 a 25), pelo `proxy-saida`, que já o tinha (KAM-250); o *token* de leitura entra nos `terceiros` do k3s de *staging*, vazio, com os manifestos regenerados; a entrada e o HND do `worker-canal` leem pelo cofre composto; o inventário ganha o MED e o HND; e o §5 do `../docs/runbooks/offboarding.md` dá a **ordem de operação**: copiar para o projecto os *tokens* de canal que ainda vivem no ambiente, e só depois ligar o de leitura. O projecto chama-se `kamba-meta-tokens` (decisão do fundador de 2026-12-10), que é o valor por omissão do `KAMBA_META_TOKENS_PROJECTO`. O projecto, as configurações `stg` e `prd` (os *slugs* do Doppler para `staging` e `prod`) e os dois *tokens* de cada uma (leitura e escrita) **foram criados pelo fundador a 2026-12-10**, fora do repositório; os valores nunca passam pelo *chat* nem pelo repositório. **Credor de pôr o *token* de leitura no ambiente dos servidores, depois de o PR de `prod` fundir e pela ordem do §5 do *runbook*: o fundador**; a fase `canal` a cancelar a subscrição em `prod` mede-se depois disso, no simulacro (critério 7). A forma da API que apaga é NÃO VERIFICADO. **Lacuna achada:** o escritor do Embedded Signup não tem processo em `prod`, porque o GWY não monta o `POST /internal/channels`. O escritor fica pronto e sem chamador, e o *token* de um canal novo não chega ao projecto. Credor: o **fundador**, que decide o processo que monta o ES em `prod`. Não se resolve aqui |
 | 5 — o ramo do 404 da Graph, decidido | marcado | O ramo **sai** (ver «Decisões do executor»). O `cancelarSubscricao` deixa o 404 subir como `GraphRecusouError`, e a fase `canal` pára com alerta. Ensaios: `../packages/core-ts/tests/offboarding_ciclo.test.ts` — «é idempotente do lado de fora: o DELETE repetido é o 200 medido, e conclui» e «um 404 sobe (KAM-332)». A linha da fase `canal` em `../docs/runbooks/offboarding.md` diz o que fazer com um 404 |
 | 6 — o resto da purga | marcado | **No processo de lote, que tem o `chatwoot_platform_token`**, o `purgarExternas` corre no D30, antes da purga dos dados, com o mesmo trinco consultivo e a mesma pergunta da disputa. A conta do Chatwoot lê-se da `handoff_accounts` como `kamba_batch` e apaga-se pelo `DELETE` da Platform API (`apagarConta`), e os trabalhos do tenant saem de cada fila da Valkey (`filaPelaValkey`). Cada um escreve a sua linha no `purge_log` (`chatwoot.conta`, `valkey.trabalhos`). A purga Python apaga a `handoff_accounts` **primeiro**, e só depois de as duas estarem em `ok`; sem isso, não apaga nada e fica `em_curso`. O certificado (1.2.0) passa a listá-las nas apagadas. Ensaios: `../packages/core-ts/tests/offboarding_purga_externa.test.ts`, com o contrato do `DELETE` contra um `fetch` que lê o método, o caminho e o *token*; `../packages/core-ts/tests_bd/offboarding_purga.bd.test.ts`, no `tests_lote` do *gate* 8: a listagem, as linhas no `purge_log` real, a idempotência, a falha que volta e o trinco partilhado com o Python; `../packages/core-ts/tests_bd/offboarding_fila.bd.test.ts`, contra a fila do *gate* 5: **feito no KAM-335 (#402)**, por decisão do fundador de 2026-12-10 («Vai para o gate 5») — corre no `make ci-5` pelo `../db/tests_integracao/test_offboarding_fila.py`, que exige o teste como passado e recusa o salto (até aí, corrido à mão e fora de qualquer suite, porque a `tests_lote` não levanta fila); `../db/tests/test_offboarding.py` (`test_sem_o_chatwoot_e_a_fila_em_ok_a_handoff_accounts_fica`); e `../libs/py-core/tests/test_offboarding.py`. NÃO VERIFICADO: a forma do `DELETE` do Chatwoot e se ele apaga a conta e as conversas de imediato, e a descoberta das filas por `bull:*:meta` numa Valkey de `prod` |
 | 7 — o simulacro | por marcar | Espera o resto em *staging*: o e-mail (critério 1), a D3 (critério 3) e o projecto Doppler (critério 4), pelas pré-condições do §4 do `../docs/runbooks/offboarding.md`. Cada reaplicação em *staging* pede a autorização do fundador |
@@ -5856,6 +5858,71 @@ o 404 da Graph, o Chatwoot e a fila na purga, e o simulacro em staging.
 Regras: cada caixa espera o seu dono (a D3, os fornecedores, o projecto Doppler, o fundador); uma porta sem
 adaptador falha e nunca finge; nenhum dado pessoal no resultado das fases; contactar um fornecedor é do fundador.
 Testes: contrato por adaptador, integração com a base, e o simulacro em staging.
+```
+
+---
+
+## KAM-339 — Off-boarding: a marca de acerto nas provas do titular, que o `kamba_app` não escreve
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-09 — Onboarding e Governação |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P1 |
+| Estimativa | M |
+| Dependências | KAM-332 |
+| Bloqueia | — |
+| Responsável sugerido | Engenheiro de Plataforma (TEN), com o Responsável de Segurança |
+| Documentos de referência | `EPIC-09_Onboarding_Governanca.md` (bloco KAM-332, «Decisões do executor», a segunda barreira do lote), `../docs/offboarding.md`, `../packages/core-ts/src/offboarding/provas.ts`, `../services/onboarding-web/src/lote/interno.ts` |
+
+### Contexto
+
+Aberto no PR de `prod` do KAM-332, por decisão do fundador de 2026-12-10 («Ticket próprio»). A revisão de segurança
+do KAM-332 mediu que a rota interna do lote (`POST /interno/encerramento/abrir`) confere que as duas provas do
+tenant foram consumidas na janela pelo `usado_at` da `offboarding_prova`, e que **quem tenha o `kamba_app` escreve
+essa coluna** para qualquer tenant. Hoje a barreira a sério é a credencial do lote (`onboarding_lote_token`), que o
+`onboarding-web` também tem. O consumo só é acerto porque a ligação se consome com o OTP certo, e isso vive no
+código, não na base.
+
+### Objectivo
+
+O lote abre o pedido só com provas que a base garante terem sido acertadas, e um processo com o `kamba_app` não
+consegue fingi-lo.
+
+### Critérios de Aceitação
+
+- [ ] **A marca de acerto** na `offboarding_prova`, escrita só pelo caminho que confere o OTP e consome a ligação, e por um papel ou função que o `kamba_app` não tem. O nome da coluna entra primeiro no dicionário (§3.77), marcado como proposta.
+- [ ] **A migração de privilégio**, na revisão livre seguinte medida na integração, com *downgrade* com corpo: o `kamba_app` perde a escrita da marca, e o caminho do acerto ganha-a. Um privilégio novo na base é decisão do fundador: entrega-se a migração com a medição, e liga-se com a resposta dele.
+- [ ] **O lote confere a marca**, e não o `usado_at`, no `provasConferidasNaBase`; o `shortcut:` do KAM-332 sobre a janela revê-se.
+- [ ] **O ensaio de que o `kamba_app` não forja a marca**, contra a base do *gate* 8: a escrita directa da marca como `kamba_app` falha com `42501`, para o próprio tenant e para outro, e o lote recusa um pedido com o `usado_at` escrito à mão e sem a marca.
+- [ ] O `../docs/offboarding.md` e o bloco do KAM-332 deixam de dizer que a barreira a sério é só a credencial.
+
+### Detalhes Técnicos
+
+- **Componentes:** GOV, TEN, a base.
+- **Fora deste ticket:** a credencial do lote e quem a tem; o cancelamento do pedido pelo titular.
+
+### Testes Requeridos
+
+- Integração: a recusa da escrita da marca como `kamba_app` e o lote contra a base do *gate* 8.
+- Unidade: a rota interna do lote com uma prova consumida sem marca.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com a migração e o ensaio nomeados.
+- [ ] Sem segredos, e só telefones da série 999 nos ensaios.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-339 da KAMBÁ (a marca de acerto nas provas do titular do off-boarding).
+Lê specs/EPIC-09_Onboarding_Governanca.md (blocos KAM-332 e KAM-339), docs/offboarding.md,
+packages/core-ts/src/offboarding/provas.ts e services/onboarding-web/src/lote/interno.ts.
+Objectivo: uma marca que só o acerto do OTP escreve, que o kamba_app não forja, e que o lote confere.
+Regras: o nome novo entra no dicionário como proposta antes do código; a migração usa a revisão livre
+seguinte e não há outra por fundir; o privilégio novo é do fundador, entrega-se como proposta com a medição.
+Testes: o 42501 do kamba_app e o lote que recusa sem a marca, contra a base do gate 8.
 ```
 
 ---
@@ -5956,3 +6023,4 @@ Testes: contrato por adaptador, integração com a base, e o simulacro em stagin
 | 1.54 | Dezembro 2026 | **KAM-332 acrescentado**, no PR do **KAM-248**, que o abre e não o implementa: o credor das caixas do KAM-248 que não fecharam, uma a uma, e do que o fundador decidiu a 2026-12-09 (P1 a P4) e ainda não está feito. **E o KAM-248** ganha as quatro decisões do fundador, a caixa 8 fechada (revisão `0101`) e a secção de verificação. **Aresta recíproca:** o `Bloqueia` do KAM-248 ganha o KAM-332. | Equipa KAMBÁ |
 | 1.55 | Dezembro 2026 | **KAM-332**: entram as decisões do executor e as secções de verificação do bloco. **Dois** critérios marcados (o 5: o ramo do 404 da Graph sai; o 6: o resto da purga, a conta do Chatwoot e a fila, no processo de lote), dois parciais e três por marcar, cada um com o seu credor. O critério 1 tem a rota do titular de ponta a ponta, com o pedido aberto no lote depois de as provas serem conferidas na base, e espera o fornecedor de e-mail. O critério 4 tem o código do leitor e do escritor pelo projecto Doppler, e espera o projecto, os *tokens* e a infraestrutura de `prod`, que são do fundador. | Equipa KAMBÁ |
 | 1.56 | Dezembro 2026 | **KAM-332, critério 6:** o ensaio da fila a sério (`offboarding_fila.bd.test.ts`) deixa de correr só à mão e entra no gate 5 com o KAM-335 (#402), por decisão do fundador de 2026-12-10 («Vai para o gate 5»). A linha do critério diz-o; o estado do critério não muda | Equipa KAMBÁ |
+| 1.57 | Dezembro 2026 | Escrita como 1.56 e renumerada na integração, depois da 1.56 do KAM-335 (#402). **KAM-339 acrescentado**, no PR de `prod` do **KAM-332**, pela decisão do fundador de 2026-12-10 («Ticket próprio»): a marca de acerto nas provas do titular, que o `kamba_app` não escreve, credora da segunda barreira do lote. No bloco do KAM-332: a caixa 4 com a parte de `prod` (vazia por omissão) e a ordem de operação. | Equipa KAMBÁ |

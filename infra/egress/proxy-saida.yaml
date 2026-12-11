@@ -96,5 +96,8 @@ destinos:
       Declarado por `agr` (KAM-250): a leitura das chaves virtuais do LiteLLM do
       projecto Doppler delas, por decisao do fundador de 2026-11-24. O Doppler e
       subprocessador «sem dados pessoais» (`docs/tecnica/08` §8.3); a forma da
-      API e NAO VERIFICADO.
+      API e NAO VERIFICADO. Desde o KAM-332, declarado tambem pelo
+      `onboarding-lote`, pelo `worker-canal-consumidor`, pelo
+      `worker-canal-entrada` e pelo `worker-canal-hnd` (so em *staging*): o *token* de cada WABA, do projecto
+      `kamba-meta-tokens` (decisao do fundador de 2026-12-10).
     ticket: KAM-250

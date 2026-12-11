@@ -27,7 +27,7 @@ destinos:
   - fqdn: api.doppler.com
     porta: 443
     protocolo: https
-    razao: A leitura das chaves virtuais do LiteLLM, pelo agr (KAM-275).
+    razao: A leitura das chaves virtuais do LiteLLM, pelo agr (KAM-275); e, desde o KAM-332, a do token de cada WABA do projecto kamba-meta-tokens, pelos processos do canal, só com o token de leitura no Secret.
     ticket: KAM-275
 sem_destino:
   - fqdn: lookaside.fbsbx.com

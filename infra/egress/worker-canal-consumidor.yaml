@@ -13,7 +13,8 @@
 # `proxy-saida` (`*saida` no compose), como o `gwy`.
 #
 # **Em dev nao sai** (KAM-265): so esta em redes `internal: true`, e envia para o
-# `graph-falso`. O destino abaixo e o de *staging* e de producao.
+# `graph-falso`. Os destinos abaixo sao os de *staging* e de producao; o
+# `api.doppler.com` e o do *token* do canal pelo projecto dele (KAM-332).
 version: 1
 servico: worker-canal-consumidor
 por_omissao: negar
@@ -29,3 +30,14 @@ destinos:
       Outbound, que o KAM-224 pos neste consumidor. Destino de transferencia
       internacional ja reconhecido (ADR-008), o mesmo do `gwy`.
     ticket: KAM-227
+
+  - fqdn: api.doppler.com
+    porta: 443
+    protocolo: https
+    razao: >-
+      O *token* de cada WABA, do projecto Doppler `kamba-meta-tokens`, com o
+      *token* so de leitura dele (o envio do Outbound). Decisao do fundador de 2026-12-10.
+      So sai com `KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA` no ambiente; vazio,
+      o *token* le-se do ambiente, como antes. O Doppler e subprocessador «sem
+      dados pessoais» (`docs/tecnica/08` §8.3); a forma da API e NAO VERIFICADO.
+    ticket: KAM-332

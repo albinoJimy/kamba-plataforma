@@ -281,17 +281,22 @@ declara num *compose*, e a fase `canal` do encerramento parava com `sem_segredo`
    não existe lá), pelo que o escritor fica pronto e sem chamador.
 3. Lêem-nas pela API, com o `doppler_meta_tokens_leitura` (só leitura, só esse
    projecto), os processos que usam o *token*: o `onboarding-lote` (a fase `canal`) e
-   o `worker-canal-consumidor`. A entrada do `worker-canal`, que também o lê, espera a
-   decisão de `prod` com o resto da infraestrutura. O leitor é o `CofrePorFamilia`: a família do projecto pelo
+   o `worker-canal-consumidor`, a entrada do `worker-canal` (o MED e o aviso) e, em *staging*, o `worker-canal-hnd`.
+   Pedem a configuração do ambiente pelo *slug* do Doppler (`stg`, `prd`), com que o projecto foi criado. O leitor é o `CofrePorFamilia`: a família do projecto pelo
    `DopplerSecretProvider`, e tudo o resto pelo cofre do processo. Um *token* gravado
    depois da última descarga lê-se sem esperar o TTL dela (a descarga esquece-se uma
    vez), e um *token* ausente no projecto **não** se procura no ambiente.
 4. Sem o *token* de leitura, nada muda face a hoje: a família lê-se do ambiente, onde
    não está, e a fase `canal` pára com `sem_segredo` e alerta. Fecha, e não abre.
 
-**Fora do repositório, do fundador:** criar o projecto e os dois *tokens*. O
-*compose*, o *egress* para a API do Doppler e os manifestos de *staging* dos processos
-que lêem são infraestrutura de `prod`, e entram com a decisão dele.
+**Fora do repositório, do fundador:** criar o projecto e os dois *tokens* (feito a
+2026-12-10). O *compose* de `prod` e de *staging* passa o *token* de leitura e o nome do
+projecto **vazios por omissão**, com o *egress* para a API do Doppler pelo `proxy-saida`
+e os manifestos de *staging* (KAM-332, por decisão do fundador de 2026-12-10); a ordem de operação está no §5 do
+`docs/runbooks/offboarding.md`. Pôr o
+*token* de leitura nos servidores é do fundador, e **só depois** de copiar para o
+projecto os *tokens* de canal que ainda vivem no ambiente: o leitor não volta ao ambiente
+para essas famílias, e ligá-lo antes corta esses canais.
 
 **O que fica NÃO VERIFICADO.** Além do que o §7 já deixa (`A_CONFIRMAR_ESCRITA`), o
 pedido que apaga um segredo (`A_CONFIRMAR_ESCRITA.apagar`): o `revogar` assume
