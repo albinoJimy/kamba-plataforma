@@ -80,7 +80,10 @@ export function lerAcontecimento(corpo: Corpo): HumanEvent | null {
   const acontecimento = EVENTO_DO_PROVEDOR[nome];
   if (acontecimento === undefined) return null;
 
-  const conversa = objecto(corpo["conversation"]) ?? {};
+  // KAM-333: nos eventos de conversa o Chatwoot manda a conversa no topo do corpo
+  // (`conversation.webhook_data.merge(event:)`, `AgentBotListener` do v4.18.0, CONFIRMADO);
+  // so os de mensagem a trazem em `conversation`.
+  const conversa = objecto(corpo["conversation"]) ?? (acontecimento === "estado_mudou" ? corpo : {});
   const atributos = objecto(conversa["custom_attributes"]) ?? {};
   const handoffId = texto(atributos[ATRIBUTO_DO_HANDOFF]);
   const externalId = texto(conversa["id"]) ?? String(conversa["id"] ?? "");
@@ -126,7 +129,9 @@ export function lerAcontecimento(corpo: Corpo): HumanEvent | null {
  * razão para o ter.
  */
 export function identificadorDoAgente(corpo: Corpo): string | null {
-  const remetente = objecto(corpo["sender"]) ?? objecto(corpo["assignee"]);
+  // KAM-333: no evento de conversa do Chatwoot o agente vem em `meta.assignee`.
+  const remetente =
+    objecto(corpo["sender"]) ?? objecto(corpo["assignee"]) ?? objecto(objecto(corpo["meta"])?.["assignee"]);
   if (remetente === null) return null;
   const id = remetente["id"];
   if (typeof id === "number") return String(id);
