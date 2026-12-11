@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Fundações e Dados |
-| Versão | 1.76 |
+| Versão | 1.77 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -247,3 +247,4 @@ KAM-144.
 | 1.74 | Dezembro 2026 | **KAM-336** acrescentado, sem implementação, no PR do KAM-328 (EPIC-08), pela decisão do fundador de 2026-12-10: «Ticket próprio (rec.)». O bloco vive em `tickets/KAM-336.md`. A regra da `fase` das migrações só corre no `release.yaml`, que em PR não corre para uma migração: a `0101` do KAM-248 fundiu sem `fase`. O ticket passa a regra às revisões que o PR acrescenta, a mede no CI de PR e traz ao fundador as duas formas de a ligar, com o tempo. O `Bloqueia` do `tickets/KAM-002.md` e o do KAM-328 ganham-no. Escrito como KAM-334 e renumerado duas vezes na integração, quando o #385 tomou o KAM-333 e o #384 o KAM-334. | Equipa KAMBÁ |
 | 1.75 | Dezembro 2026 | Escrita como 1.75; renumera-se na integração se outra fundir antes. **KAM-336** entregue, menos a ligação, que é do fundador: o `release migracoes --base` mede a `fase` nas revisões que o commit acrescenta, sem o `DISPENSADAS_ATE`, e o `release.yaml` corre-o em PR que toque `db/migrations/**` ou `tools/release/**`, sem bloquear. A suspeita do `expand-only` medida no gate 8, e as duas formas de ligar a regra (um passo no gate 8, ou um *job* no agregador) propostas com o tempo. O bloco ganha a «Verificação dos Critérios de Aceitação». | Equipa KAMBÁ |
 | 1.76 | Dezembro 2026 | Escrita como 1.76; renumera-se na integração se outra fundir antes. **KAM-336, a decisão do fundador de 2026-12-10**: «(a) passo no gate 8 (rec.)» e «(i) downgrade com corpo (rec.)». A regra da `fase` corre no gate 8, e as três fases exigem um `downgrade()` com corpo. O bloco ganha «A decisão do fundador». | Equipa KAMBÁ |
+| 1.77 | Dezembro 2026 | Escrita como 1.77; renumera-se na integração se outra fundir antes. **KAM-336 fechado**, depois do #394: a secção de verificação ganha a corrida da regra em `main` (critério 1) e a corrida em PR da forma (a), com o gate 8 em 21 min 22 s (critério 4). Os dois eram parciais à letra e o fundador leu-os a 2026-12-11 como «Satisfeitos (rec.)»; as caixas ficam marcadas. | Equipa KAMBÁ |
