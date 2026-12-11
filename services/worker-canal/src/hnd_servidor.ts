@@ -229,15 +229,25 @@ export function montagem(pool: { connect(): Promise<Pick<pg.PoolClient, "release
    * entra a seguir. Até lá a conversa é do humano na mesma: o AGR lê uma passagem em
    * `waiting` como dele (`consultas.py`).
    *
-   * shortcut: um processo que caia entre a resposta e o `transitar` deixa a passagem
-   * aberta com a conversa em `bot` (e o AGR calado pela passagem em `waiting`) e perde
-   * a mensagem; revê-se se a passagem passar a ir por fila.
+   * shortcut: um processo que caia entre a resposta e o `transitar`, ou duas tentativas
+   * falhadas, deixam a passagem aberta com a conversa em `bot` (o AGR calado pela passagem
+   * em `waiting`, mas fora do relógio das 24 h, que só pausa `humano`); revê-se com um
+   * reconciliador de `waiting` com a conversa em `bot`, ou com a passagem por fila.
    */
   async function depoisDeAberta(pedido: PedidoDaPassagem & { readonly mensagem?: string }, aberto: HandoffAberto) {
-    try {
-      await com(pedido.tenantId, (m) => m.passagem.transitar(pedido, aberto));
-    } catch {
-      p.log?.warn({ outcome: "modo_da_passagem_falhou", tenant_id: pedido.tenantId });
+    // Duas tentativas: a primeira pode falhar so por esperar por uma ligacao livre (2 s).
+    // Repetir e seguro, porque `humano + handoff_pedido` nao tem efeito.
+    for (let tentativa = 1; tentativa <= 2; tentativa += 1) {
+      try {
+        await com(pedido.tenantId, (m) => m.passagem.transitar(pedido, aberto));
+        break;
+      } catch (erro) {
+        p.log?.warn({
+          outcome: "modo_da_passagem_falhou",
+          tenant_id: pedido.tenantId,
+          error_code: erro instanceof Error ? erro.name : "desconhecido",
+        });
+      }
     }
     const enviar = p.enviar;
     if (enviar === undefined) return;

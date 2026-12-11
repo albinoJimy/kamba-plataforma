@@ -94,10 +94,29 @@ test("a pausa do AGR: credencial, motivo da lista e UUID; dispara pausa_do_assis
   assert.equal(a.disparados.length, 0);
   const ok = await post(a.hono, "/internal/modos/pausa", { ...corpo, motivo: "abuso" }, cab);
   assert.equal(ok.status, 200);
-  assert.deepEqual(await ok.json(), { modo: "pausada" });
+  assert.deepEqual(await ok.json(), { aceite: true });
   assert.deepEqual(a.disparados, [[T, V, "pausa_do_assistente"]]);
-  // Outra conversa (de outro tenant, ou purgada): 404, e não 500.
-  assert.equal((await post(a.hono, "/internal/modos/pausa", { ...corpo, conversation_id: C }, cab)).status, 404);
+  // Outra conversa (de outro tenant, ou purgada): 200 sem efeito e sem 500 (KAM-333, critério 9:
+  // a transição corre depois da resposta, e a recusa fica no log).
+  assert.equal((await post(a.hono, "/internal/modos/pausa", { ...corpo, conversation_id: C }, cab)).status, 200);
+});
+
+// KAM-333, critério 9: a pausa responde sem esperar pela tranca que o turno do AGR segura.
+test("a pausa responde sem esperar pela transição", async () => {
+  let comecou = false;
+  const a = criarAppDoHnd({
+    credencial: () => "certa",
+    passagem: { abrir: async () => assert.fail(), receber: async () => assert.fail() } as never,
+    maquina: {
+      disparar: () => {
+        comecou = true;
+        return new Promise(() => {}); // o turno nunca larga a tranca, neste ensaio
+      },
+    } as never,
+  });
+  const r = await post(a, "/internal/modos/pausa", { tenant_id: T, conversation_id: V, motivo: "abuso" }, { [CABECALHO_INTERNO]: "certa" });
+  assert.equal(r.status, 200);
+  assert.ok(comecou);
 });
 
 test("a mensagem do AGR chega a passagem; acima do tecto fica de fora (KAM-333)", async () => {
