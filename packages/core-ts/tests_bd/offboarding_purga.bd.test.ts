@@ -9,7 +9,7 @@
  * um *hold* do tenant no `audit_log` pára tudo; e o trinco é o da purga Python.
  * O Chatwoot e a fila são duplos espiões: o contrato do `DELETE` está nos ensaios
  * sem base, e a fila a sério no `offboarding_fila.bd.test.ts`, que precisa da
- * Valkey que a suite `tests_lote` não levanta.
+ * Valkey que a suite `tests_lote` não levanta e por isso corre no gate 5 (KAM-335).
  *
  * As fases do pedido semeiam-se como administrador, com a forma do `abrirPedido`.
  * Nada aqui é um dado real.
