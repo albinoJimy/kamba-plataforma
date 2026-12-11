@@ -19,7 +19,9 @@ Tres regras, todas do criterio 3 do ticket:
    como falha, mas um salto nao diz o que faltou.
 2. **Os processos sao os de producao.** Os Node pelo `tests_entrada/node.py`
    (com `node` no `PATH`, ou a imagem oficial na rede do gate); o AGR por
-   `python -m kamba_agr`, que e o `CMD` do `Dockerfile` dele.
+   `python -m kamba_agr`, que e o `CMD` do `Dockerfile` dele. A excepcao e o
+   `test_offboarding_fila.py`, que corre um ensaio do `core-ts` contra a fila
+   (decisao do fundador de 2026-12-10, «Vai para o gate 5»).
 3. **Os segredos nascem aqui.** Cada valor e gerado nesta execucao, passa ao
    processo pelo ambiente e morre com ele; nenhum vive em ficheiro.
 """
