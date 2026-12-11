@@ -17,6 +17,7 @@ import type pg from "pg";
 
 import {
   ESPERA_POR_CHAMADA_MS,
+  ESPERA_POR_LIGACAO_MS,
   MSG_HUMANO_A_CAMINHO,
   type Portas,
   mensagemDaPassagem,
@@ -101,7 +102,7 @@ afterEach(() => {
 });
 
 test("as tres chamadas de uma abertura cabem no tecto do AGR", () => {
-  assert.ok(3 * ESPERA_POR_CHAMADA_MS < tectoDoAgrMs());
+  assert.ok(3 * ESPERA_POR_CHAMADA_MS + ESPERA_POR_LIGACAO_MS < tectoDoAgrMs());
 });
 
 test("um Chatwoot que nao responde degrada a passagem antes do tecto do AGR", async () => {

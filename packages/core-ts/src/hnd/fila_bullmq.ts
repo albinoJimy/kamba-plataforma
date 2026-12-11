@@ -31,6 +31,15 @@ export const JOB_DO_ESPELHO = "hnd";
 /** Quantos *jobs* acabados ficam, para a idempotência sobreviver. *Proposta*. */
 const GUARDADOS = 10_000;
 
+/**
+ * O `jobId` como o BullMQ o aceita: sem `:` (`Custom Id cannot contain :`, CONFIRMADO no
+ * BullMQ 6 de *staging* a 2026-12-11, KAM-333). O separador lógico passa a `/`; nem o
+ * `handoff_id` nem o `wamid` levam `:`, por isso dois ids diferentes não colidem.
+ */
+export function idDoBullmq(jobId: string): string {
+  return jobId.replaceAll(":", "/");
+}
+
 export interface FilaDoEspelhoBullmq extends FilaDoEspelho {
   fechar(): Promise<void>;
 }
@@ -48,8 +57,9 @@ export function criarFilaDoEspelho(url: string): FilaDoEspelhoBullmq {
       if (typeof carga.tenant_id !== "string" || carga.tenant_id === "") {
         throw new TypeError(`hnd-espelho: o job ${jobId} nao leva tenant_id`);
       }
-      if ((await fila.getJob(jobId)) !== undefined) return false;
-      await fila.add(JOB_DO_ESPELHO, carga, { jobId, removeOnComplete: GUARDADOS, removeOnFail: GUARDADOS });
+      const id = idDoBullmq(jobId);
+      if ((await fila.getJob(id)) !== undefined) return false;
+      await fila.add(JOB_DO_ESPELHO, carga, { jobId: id, removeOnComplete: GUARDADOS, removeOnFail: GUARDADOS });
       return true;
     },
     pendentes: () => fila.getWaitingCount(),
