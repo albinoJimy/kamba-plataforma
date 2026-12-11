@@ -75,7 +75,7 @@ function buscarFalso(
       url,
       metodo: String(opcoes.method),
       token: cabecalhos["api_access_token"] ?? null,
-      corpo: JSON.parse(String(opcoes.body)) as Record<string, unknown>,
+      corpo: (opcoes.body === undefined ? {} : JSON.parse(String(opcoes.body))) as Record<string, unknown>,
     });
     const resultado = responder(url);
     if (resultado instanceof Error) throw resultado;
@@ -101,7 +101,6 @@ function montarProvisionamento(
   const provisionador = new ProvisionadorDoChatwoot({
     tokenDaPlataforma: PLATAFORMA,
     urlDeSaida: "https://hnd.kamba.localhost/callbacks",
-    segredoDoBot: SEGREDO,
     palavraPasseDoUtilizador: async () => PALAVRA_PASSE,
     buscar: buscarFalso(pedidos, responder),
   });
@@ -140,6 +139,7 @@ function provisionamentoBom(url: string): Resposta {
   if (url.includes("/platform/api/v1/agent_bots")) {
     return { estado: 200, corpo: { id: 30, access_token: DO_BOT } };
   }
+  if (url.includes("/api/v1/accounts/10/agent_bots/30")) return { estado: 200, corpo: { id: 30, secret: SEGREDO } };
   if (url.includes("/set_agent_bot")) return { estado: 200, corpo: {} };
   if (url.includes("/inboxes")) return { estado: 200, corpo: { id: 20 } };
   return { estado: 200, corpo: { id: 1 } };
@@ -163,7 +163,7 @@ function aberturaBoa(url: string): Resposta {
 }
 
 describe("o provisionamento (criterio 1 e 2)", () => {
-  it("**sao seis pedidos, pela ordem que o spike mediu**", async () => {
+  it("**sao sete pedidos: os seis que o spike mediu e o secret do bot** (KAM-333)", async () => {
     const { provisionador, pedidos } = montarProvisionamento(provisionamentoBom);
     const criada = await provisionador.criarConta("t1");
 
@@ -176,6 +176,7 @@ describe("o provisionamento (criterio 1 e 2)", () => {
         "/api/v1/accounts/10/inboxes",
         "/platform/api/v1/agent_bots",
         "/api/v1/accounts/10/inboxes/20/set_agent_bot",
+        "/api/v1/accounts/10/agent_bots/30",
       ],
     );
     assert.deepEqual(criada.conta, {
@@ -249,6 +250,28 @@ describe("o provisionamento (criterio 1 e 2)", () => {
     const ligacao = pedidos.find((p) => p.url.includes("account_users"));
     assert.equal(ligacao?.corpo["role"], PAPEL_DO_UTILIZADOR);
     assert.equal(ligacao?.corpo["user_id"], 40);
+  });
+
+  it("**o secret do bot e o que o Chatwoot gerou, lido pela API da conta** (KAM-333)", async () => {
+    // A Platform API ignora o `secret` na criacao e nao o devolve; o Chatwoot gera-o e
+    // assina os callbacks com ele (CONFIRMADO no v4.18.0 a 2026-12-11).
+    const { provisionador, pedidos } = montarProvisionamento(provisionamentoBom);
+    const criada = await provisionador.criarConta("t1");
+    assert.equal(criada.segredoDoBot, SEGREDO);
+    const lido = pedidos.find((p) => p.url.endsWith("/agent_bots/30"));
+    assert.equal(lido?.metodo, "GET");
+    assert.equal(lido?.token, DO_UTILIZADOR);
+    const bot = pedidos.find((p) => p.url.endsWith("/platform/api/v1/agent_bots"));
+    assert.ok(!("secret" in (bot?.corpo ?? {})), "o nosso secret nao vai: o Chatwoot ignora-o");
+    const inbox = pedidos.find((p) => p.url.endsWith("/inboxes"));
+    assert.ok(!("webhook_url" in (inbox?.corpo["channel"] as Record<string, unknown>)), "so o bot recebe os callbacks");
+  });
+
+  it("**um bot sem secret na API da conta levanta** (KAM-333)", async () => {
+    const { provisionador } = montarProvisionamento((url) =>
+      url.includes("/api/v1/accounts/10/agent_bots/30") ? { estado: 200, corpo: { id: 30 } } : provisionamentoBom(url),
+    );
+    await assert.rejects(() => provisionador.criarConta("t1"), RespostaInesperadaError);
   });
 
   it("**os dois access_token sao devolvidos, porque so se veem uma vez**", async () => {

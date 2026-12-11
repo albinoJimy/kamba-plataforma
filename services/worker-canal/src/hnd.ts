@@ -7,8 +7,9 @@
  *   no provedor e, **só se ele aceitou** (`waiting`), a máquina dispara
  *   `handoff_pedido`. Responde 200 com o `external_id`, ou 503 numa passagem
  *   `degraded` — e o AGR degrada (§11.5).
- * - `POST /hnd/callback/:tenantId` — o *agent bot* do Chatwoot. Autenticada pelo
- *   `secret` do bot deste tenant (o `receber` do HND, §3.15); com `resolved`, a
+ * - `POST /hnd/callback/:tenantId` — o *agent bot* do Chatwoot. Autenticada pela
+ *   assinatura do Chatwoot com o `secret` do bot deste tenant (KAM-333; o `receber`
+ *   do HND, §3.15); com `resolved`, a
  *   máquina dispara `handoff_resolvido`.
  * - `POST /internal/modos/pausa` — o AGR pausa a conversa (o *handoff* degradou,
  *   ou o cliente abusou). Mesma credencial da primeira; a máquina dispara
@@ -21,7 +22,14 @@
  * verificação do KAM-329.
  */
 
-import { CABECALHO_DO_BOT, type Corpo, type Veredicto, segredoConfere } from "@kamba/core-ts/hnd";
+import {
+  CABECALHO_DA_ASSINATURA_DO_CHATWOOT,
+  CABECALHO_DO_MOMENTO_DO_CHATWOOT,
+  type Corpo,
+  type Veredicto,
+  assinaturaDoChatwootValida,
+  segredoConfere,
+} from "@kamba/core-ts/hnd";
 import type { Logger } from "@kamba/core-ts/logger";
 import {
   ConversaDesconhecidaError,
@@ -44,8 +52,13 @@ export interface MontagemDoHnd {
    * vale so no `POST /internal/handoff`. Quem a tem nao pausa conversas nem corre turnos do AGR.
    */
   readonly credencialDaEntrada?: () => Promise<string> | string;
+  /** O `secret` do *agent bot* do tenant, com que o Chatwoot assina os *callbacks* (KAM-333). */
+  readonly segredoDoBot: (tenantId: string) => Promise<string> | string;
   readonly log?: Logger;
 }
+
+/** Uma assinatura que nao confere: um texto com espacos, que nenhum `secret` gerado e. */
+const ASSINATURA_ERRADA = "assinatura que nao confere";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -131,8 +144,25 @@ export function criarAppDoHnd(m: MontagemDoHnd): Hono {
   app.post("/hnd/callback/:tenantId", async (c) => {
     const tenantId = c.req.param("tenantId");
     if (!UUID.test(tenantId)) return c.json({ error: "unauthorized" }, 401);
-    const corpo = (await c.req.json().catch(() => ({}))) as Corpo;
-    const v: Veredicto = await m.passagem.receber(tenantId, c.req.header(CABECALHO_DO_BOT) ?? null, corpo);
+    const bruto = await c.req.text().catch(() => "");
+    let corpo: Corpo = {};
+    try {
+      const lido: unknown = JSON.parse(bruto);
+      if (typeof lido === "object" && lido !== null) corpo = lido as Corpo;
+    } catch {
+      // Um corpo que nao e JSON fica vazio, e o HND recusa-o (`tipo_desconhecido`).
+    }
+    // KAM-333: o Chatwoot assina o corpo e nunca manda o `secret` (`assinaturaDoChatwootValida`).
+    // Sem os dois cabecalhos vai `null`, e o HND recusa antes de qualquer I/O (`sem_secret`);
+    // com uma assinatura que nao confere vai um texto que nunca e o `secret` (`secret_errado`).
+    const momento = c.req.header(CABECALHO_DO_MOMENTO_DO_CHATWOOT) ?? null;
+    const assinatura = c.req.header(CABECALHO_DA_ASSINATURA_DO_CHATWOOT) ?? null;
+    let segredo: string | null = null;
+    if (momento !== null || assinatura !== null) {
+      const esperado = await m.segredoDoBot(tenantId);
+      segredo = assinaturaDoChatwootValida(bruto, momento, assinatura, esperado) ? esperado : ASSINATURA_ERRADA;
+    }
+    const v: Veredicto = await m.passagem.receber(tenantId, segredo, corpo);
     // A recusa é uma só, sem o motivo: o motivo conta-se no HND, e no corpo era
     // um oráculo («sem_secret» contra «conta_desconhecida») sobre outro tenant.
     return v.aceite ? c.json({ ok: true }, 200) : c.json({ error: "unauthorized" }, 401);

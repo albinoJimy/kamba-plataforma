@@ -31,7 +31,7 @@
  * tamanho não é «mais ou menos certo», é de outro bot.
  */
 
-import { timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 
 /** Porque é que um *callback* foi recusado. Lista fechada, é etiqueta. */
 export const MOTIVOS_DE_RECUSA = [
@@ -105,4 +105,43 @@ export function avaliar(
     return { aceite: false, motivo: "conta_desconhecida", estado: ESTADO_DE_RECUSA };
   }
   return { aceite: true };
+}
+
+/**
+ * KAM-333: como o Chatwoot 4.x assina os *webhooks* (`lib/webhooks/trigger.rb`, CONFIRMADO no
+ * v4.18.0 de *staging* a 2026-12-11): nunca manda o `secret` em claro, manda
+ * `X-Chatwoot-Timestamp: <segundos>` e `X-Chatwoot-Signature: sha256=<hex>`, o HMAC-SHA256 de
+ * `"<segundos>.<corpo>"` com o `secret` do *agent bot*.
+ */
+export const CABECALHO_DA_ASSINATURA_DO_CHATWOOT = "x-chatwoot-signature";
+export const CABECALHO_DO_MOMENTO_DO_CHATWOOT = "x-chatwoot-timestamp";
+
+/** *Proposta*: o desvio aceite entre o momento assinado e o relógio do HND. */
+export const TOLERANCIA_DA_ASSINATURA_S = 300;
+
+const ASSINATURA = /^sha256=([0-9a-f]{64})$/;
+
+/**
+ * `true` quando o corpo vem assinado com o `secret`, num momento a menos de
+ * `TOLERANCIA_DA_ASSINATURA_S` do relógio. O corpo é o texto tal como chegou: um corpo
+ * relido e reescrito já não é o que se assinou.
+ *
+ * shortcut: dentro da tolerância, o mesmo pedido repetido passa outra vez; a retoma é
+ * idempotente pelo CAS do AGR e o envio pela chave da mensagem; revê-se se o
+ * `X-Chatwoot-Delivery` tiver de ir para a base.
+ */
+export function assinaturaDoChatwootValida(
+  corpo: string,
+  momento: string | null,
+  assinatura: string | null,
+  segredo: string,
+  agoraS: number = Date.now() / 1000,
+): boolean {
+  if (segredo.length === 0 || momento === null || assinatura === null) return false;
+  if (!/^[0-9]{1,12}$/.test(momento)) return false;
+  if (Math.abs(agoraS - Number(momento)) > TOLERANCIA_DA_ASSINATURA_S) return false;
+  const hex = ASSINATURA.exec(assinatura)?.[1];
+  if (hex === undefined) return false;
+  const esperado = createHmac("sha256", segredo).update(`${momento}.${corpo}`).digest();
+  return timingSafeEqual(esperado, Buffer.from(hex, "hex"));
 }

@@ -154,6 +154,7 @@ class ProvedorFalso {
       conta,
       tokenDoBot: `bot-${conta.accountId}`,
       tokenDoUtilizador: `utilizador-${conta.accountId}`,
+      segredoDoBot: `secret-${conta.accountId}`,
     };
   }
   readonly abrirConversa = async (abertura: AberturaNoProvedor): Promise<string> => {
