@@ -6,7 +6,7 @@
     docker compose --env-file F -f infra/compose/docker-compose.staging.yml \\
         --profile sto-proprio up -d --wait
 
-Seis passos, por esta ordem, e **o primeiro que falha para tudo**: o codigo de
+Sete passos, por esta ordem, e **o primeiro que falha para tudo**: o codigo de
 saida e 1, o nome dele sai no `stderr` com os que ficaram por correr, e a pilha nao
 se levanta. Cada passo repete-se sem estragar o que esta feito: corrige-se a causa e
 corre-se outra vez do principio.
@@ -15,6 +15,8 @@ corre-se outra vez do principio.
     alembic     `alembic upgrade head`: o esquema da plataforma
     subscricoes `db/subscricoes_staging.py`: as linhas de `evt_subscricoes` dos
                 consumidores que so `staging` corre (KAM-279)
+    consentimento `db/consentimento_staging.py`: o texto do aviso de `transacao`, se
+                nao ha nenhum vigente (KAM-333); sem ele a loja fica muda
     papel       `db/papel_do_chatwoot.py`: o papel, a base e as extensoes do Chatwoot
     chatwoot    `rails db:chatwoot_prepare`, na imagem e com o ambiente do servico;
                 e a semente dele conferida, porque uma segunda corrida nao a repoe
@@ -25,7 +27,7 @@ interpole (`$`) ou desescape, e uma variavel que ja esteja no ambiente deste pro
 com outro valor (o ambiente ganha ao `--env-file` no compose), recusam-se com 2: a
 base ficava com uma senha e os servicos com outra.
 
-Os quatro primeiros correm num contentor da imagem de `db/Dockerfile`, na rede
+Os cinco primeiros correm num contentor da imagem de `db/Dockerfile`, na rede
 `data` do projecto, com **so** as variaveis que leem e pelo nome (`-e NOME`): nenhum
 valor vai em argumento, e o que se imprime sai sem os valores do ficheiro. O `dev`
 tem o servico `migracoes` para isto; `staging` nao, para que a pilha que se ensaia
@@ -161,6 +163,10 @@ def subscricoes(pilha: Pilha) -> str:
     return pilha.na_base(DO_ALEMBIC, "python", "db/subscricoes_staging.py")
 
 
+def consentimento(pilha: Pilha) -> str:
+    return pilha.na_base(DO_ALEMBIC, "python", "db/consentimento_staging.py")
+
+
 def papel(pilha: Pilha) -> str:
     nomes = DO_PAPEL + tuple(n for n in DO_PAPEL_SE_HOUVER if pilha.valores.get(n))
     return pilha.na_base(nomes, "python", "db/papel_do_chatwoot.py")
@@ -233,6 +239,7 @@ PASSOS: dict[str, Callable[[Pilha], str]] = {
     "bootstrap": bootstrap,
     "alembic": alembic,
     "subscricoes": subscricoes,
+    "consentimento": consentimento,
     "papel": papel,
     "chatwoot": chatwoot,
     "bucket": bucket,

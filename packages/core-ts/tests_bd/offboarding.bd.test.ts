@@ -49,8 +49,11 @@ import {
   CicloDoOffboarding,
   MetricasDoOffboarding,
   PortaSemAdaptadorError,
+  CONFERIDA_NO_PAINEL,
+  JANELA_DA_CONFIRMACAO_MIN,
   ProvasNaBase,
   REVOGACAO_SEM_ADAPTADOR,
+  provasConferidasNaBase,
   SQL_USAR_PROVA,
   resumoDoToken,
   SQL_CONTAGEM_DAS_FASES,
@@ -754,15 +757,14 @@ describe("as provas do titular na base (KAM-248)", () => {
     const { token } = await provas.emitirLigacao(tenant);
     await assert.rejects(
       abrirPedido(lote, { tenantId: tenant, origem: "titular", otp: otp === "999999" ? "999998" : "999999", tokenDoEmail: token, agora: D0 }, provas),
-      ConfirmacaoIncompletaError,
+      (e: unknown) => e instanceof ConfirmacaoIncompletaError && /falta: otp$/.test(e.message),
     );
-    // A ligação foi consumida pelo pedido recusado: o titular pede outra.
-    const nova = await provas.emitirLigacao(tenant);
-    await abrirPedido(lote, { tenantId: tenant, origem: "titular", otp, tokenDoEmail: nova.token, agora: D0 }, provas);
+    // KAM-332: o OTP errado não gasta a ligação — a mesma serve com o código certo.
+    await abrirPedido(lote, { tenantId: tenant, origem: "titular", otp, tokenDoEmail: token, agora: D0 }, provas);
     const v = (await fases(tenant)).verificacao;
     assert.ok(v !== undefined);
     const texto = JSON.stringify(v.resultado);
-    assert.ok(!texto.includes(otp) && !texto.includes(nova.token), "nem o código nem o token no resultado");
+    assert.ok(!texto.includes(otp) && !texto.includes(token), "nem o código nem o token no resultado");
     assert.deepEqual(v.resultado.confirmacoes, ["otp", "email"]);
   });
 
@@ -804,5 +806,78 @@ describe("as provas do titular na base (KAM-248)", () => {
     } finally {
       await app2.end();
     }
+  });
+});
+
+describe("o pedido aberto pelo lote com as provas que o painel consumiu (KAM-332)", () => {
+  let app: pg.Client;
+  before(async () => {
+    app = await ligar("app");
+  });
+  after(async () => {
+    await admin.query("DELETE FROM platform.offboarding_prova WHERE tenant_id = ANY($1::uuid[])", [meus]);
+    await app.end();
+  });
+
+  it("sem as duas provas consumidas nada abre; consumidas no painel, o lote abre como kamba_batch", async () => {
+    const { tenant } = await tenantAtivo("off-provas-lote");
+    const { provas, codigo, relogio } = provasNaBase(app);
+    relogio.agora = new Date();
+    const conferidas = provasConferidasNaBase(app);
+    const marca = CONFERIDA_NO_PAINEL;
+    const pedido = { tenantId: tenant, origem: "titular" as const, otp: marca, tokenDoEmail: marca, agora: D0 };
+
+    await provas.emitirOtp(tenant, new Telefone("+244 999 000 615", [PEPPER_DAS_PROVAS]));
+    const otp = codigo();
+    const { token } = await provas.emitirLigacao(tenant);
+    // Emitidas e não consumidas: o lote recusa as duas.
+    await assert.rejects(abrirPedido(lote, pedido, conferidas), /falta: otp, email$/);
+    // Só o OTP consumido: falta a ligação.
+    assert.equal(await provas.otpConfere(tenant, otp), true);
+    await assert.rejects(abrirPedido(lote, pedido, conferidas), /falta: email$/);
+    assert.equal(await provas.ligacaoDoEmailConfere(tenant, token), true);
+
+    // Um código a sério no lugar do marcador não serve: o lote não confere códigos.
+    await assert.rejects(abrirPedido(lote, { ...pedido, otp }, conferidas), /falta: otp$/);
+    const r = await abrirPedido(lote, pedido, conferidas);
+    assert.equal(r.aberto, true);
+    assert.deepEqual((await fases(tenant)).verificacao?.resultado.confirmacoes, ["otp", "email"]);
+  });
+
+  it("as provas consumidas de outro tenant, ou fora da janela, não abrem", async () => {
+    const a = await tenantAtivo("off-provas-lote-a");
+    const b = await tenantAtivo("off-provas-lote-b");
+    const { provas, codigo, relogio } = provasNaBase(app);
+    relogio.agora = new Date();
+    await provas.emitirOtp(a.tenant, new Telefone("+244 999 000 616", [PEPPER_DAS_PROVAS]));
+    assert.equal(await provas.otpConfere(a.tenant, codigo()), true);
+    const { token } = await provas.emitirLigacao(a.tenant);
+    assert.equal(await provas.ligacaoDoEmailConfere(a.tenant, token), true);
+
+    const marca = CONFERIDA_NO_PAINEL;
+    const pedidoDeB = { tenantId: b.tenant, origem: "titular" as const, otp: marca, tokenDoEmail: marca, agora: D0 };
+    await assert.rejects(abrirPedido(lote, pedidoDeB, provasConferidasNaBase(app)), ConfirmacaoIncompletaError);
+    const depois = () => new Date(Date.now() + (JANELA_DA_CONFIRMACAO_MIN + 1) * 60_000);
+    await assert.rejects(
+      abrirPedido(lote, { ...pedidoDeB, tenantId: a.tenant }, provasConferidasNaBase(app, depois)),
+      ConfirmacaoIncompletaError,
+    );
+  });
+
+  it("um usado_at no futuro não deixa a janela aberta (revisão de segurança)", async () => {
+    const { tenant } = await tenantAtivo("off-provas-lote-futuro");
+    const { provas, codigo, relogio } = provasNaBase(app);
+    relogio.agora = new Date();
+    await provas.emitirOtp(tenant, new Telefone("+244 999 000 617", [PEPPER_DAS_PROVAS]));
+    assert.equal(await provas.otpConfere(tenant, codigo()), true);
+    const { token } = await provas.emitirLigacao(tenant);
+    assert.equal(await provas.ligacaoDoEmailConfere(tenant, token), true);
+    await admin.query(
+      "UPDATE platform.offboarding_prova SET usado_at = now() + interval '1 day' WHERE tenant_id = $1",
+      [tenant],
+    );
+    const marca = CONFERIDA_NO_PAINEL;
+    const pedido = { tenantId: tenant, origem: "titular" as const, otp: marca, tokenDoEmail: marca, agora: D0 };
+    await assert.rejects(abrirPedido(lote, pedido, provasConferidasNaBase(app)), ConfirmacaoIncompletaError);
   });
 });

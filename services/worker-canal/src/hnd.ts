@@ -45,7 +45,7 @@ export interface MontagemDoHnd {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Os seis campos, todos texto não vazio; os três identificadores em UUID. */
-function lerPedido(corpo: unknown): PedidoDaPassagem | null {
+function lerPedido(corpo: unknown): (PedidoDaPassagem & { readonly mensagem?: string }) | null {
   if (typeof corpo !== "object" || corpo === null) return null;
   const c = corpo as Record<string, unknown>;
   const campos = ["tenant_id", "contact_id", "conversation_id", "handoff_id", "motivo", "resumo"];
@@ -58,8 +58,16 @@ function lerPedido(corpo: unknown): PedidoDaPassagem | null {
     handoffId: c.handoff_id as string,
     motivo: c.motivo as string,
     resumo: c.resumo as string,
+    // KAM-333, critério 5: o texto «humano a caminho» que o AGR compôs (com a
+    // apresentação, se for a primeira mensagem). Opcional e limitado.
+    ...(typeof c.mensagem === "string" && c.mensagem.length > 0 && c.mensagem.length <= TECTO_DA_MENSAGEM
+      ? { mensagem: c.mensagem }
+      : {}),
   };
 }
+
+/** O tecto do texto da passagem: o do corpo de uma mensagem de texto da Graph. */
+export const TECTO_DA_MENSAGEM = 4_096;
 
 /** Os dois motivos da `PortaDeModos.pausar` do AGR (`handoff/servico.py`, `vendedor/nos.py`). */
 export const MOTIVOS_DA_PAUSA = ["handoff_degradado", "abuso"] as const;

@@ -65,6 +65,7 @@ class PortaDoProvedor(Protocol):
         conversation_id: str,
         motivo: str,
         resumo: str,
+        mensagem: str = "",
     ) -> str: ...
 
 

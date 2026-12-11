@@ -185,8 +185,8 @@ chegava ao cofre: ninguém o escrevia.
    roubar reescreve chaves de LLM, e mais nada. O gravador recusa, do lado do
    cliente, qualquer família fora das duas.
 3. Lê-as o AGR **pela API**, pelo `DopplerSecretProvider`, com o
-   `doppler_llm_chaves_leitura`: só leitura, só esse projecto. É o **único** sítio
-   onde um serviço lê um segredo pela API e não do ambiente. Um tenant novo não
+   `doppler_llm_chaves_leitura`: só leitura, só esse projecto. Era o **único** sítio
+   onde um serviço lia um segredo pela API e não do ambiente, até ao §9 (KAM-332). Um tenant novo não
    pede reinício; o AGR não ganha acesso a mais nenhum segredo; e a saída para
    `api.doppler.com` passa pelo `proxy-saida`, declarada em `services/agr/egress.yaml`.
 4. Em `staging` e `prod`, sem o *token* de leitura, as chaves **não** se lêem do
@@ -255,3 +255,45 @@ num reinício do anfitrião, e sem o ficheiro um contentor não se cria nem arra
 e não abre, mas os serviços só voltam depois de o gravador correr outra vez, antes do
 compose. Isto não está medido: falta um anfitrião (D1). O compose de `staging` não está
 no âmbito desta emenda.
+
+## §9 — Emenda *proposta* (KAM-332): o *token* de cada WABA vive num projecto Doppler próprio, pelo padrão do §7
+
+**Estado: proposta**, até o fundador a ratificar. A escolha foi dele, a 2026-12-09
+(P1 = A), no bloco do KAM-248 (`specs/EPIC-09_Onboarding_Governanca.md`, «Decisões do
+fundador»).
+
+**O que a (A) não consegue servir**, pela razão do §7: o criptograma do *token* de
+cliente lê-se como `meta_client_token/<sufixo>`, com o sufixo cunhado no Embedded
+Signup e guardado na `tenant_channels.token_ref`. Um nome que depende do canal não se
+declara num *compose*, e a fase `canal` do encerramento parava com `sem_segredo`.
+
+**A excepção, e o seu tamanho.**
+
+1. As famílias `meta_client_token` e `meta_pin_2fa` (o PIN do número, que o Embedded
+   Signup cunha no mesmo cofre) vivem num **projecto Doppler só delas**
+   (`kamba-meta-tokens`, decisão do fundador de 2026-12-10; `KAMBA_META_TOKENS_PROJECTO`), com as
+   configurações `staging` e `prod`. A KEK que o abre (`kek_token_cliente`) **não**:
+   fica no ambiente, e quem lê o projecto sem ela só vê criptogramas.
+2. Escreve-as quem conclui o Embedded Signup, pelo `SecretWriter` (`cunhar` e
+   `revogar`) sobre o `DopplerGravador` (`EscritorPeloGravador`), com o
+   `doppler_meta_tokens_escrita`. O gravador recusa qualquer outra família. Nenhum
+   processo de `prod` monta ainda o Embedded Signup (a rota interna dos canais do GWY
+   não existe lá), pelo que o escritor fica pronto e sem chamador.
+3. Lêem-nas pela API, com o `doppler_meta_tokens_leitura` (só leitura, só esse
+   projecto), os processos que usam o *token*: o `onboarding-lote` (a fase `canal`) e
+   o `worker-canal-consumidor`. A entrada do `worker-canal`, que também o lê, espera a
+   decisão de `prod` com o resto da infraestrutura. O leitor é o `CofrePorFamilia`: a família do projecto pelo
+   `DopplerSecretProvider`, e tudo o resto pelo cofre do processo. Um *token* gravado
+   depois da última descarga lê-se sem esperar o TTL dela (a descarga esquece-se uma
+   vez), e um *token* ausente no projecto **não** se procura no ambiente.
+4. Sem o *token* de leitura, nada muda face a hoje: a família lê-se do ambiente, onde
+   não está, e a fase `canal` pára com `sem_segredo` e alerta. Fecha, e não abre.
+
+**Fora do repositório, do fundador:** criar o projecto e os dois *tokens*. O
+*compose*, o *egress* para a API do Doppler e os manifestos de *staging* dos processos
+que lêem são infraestrutura de `prod`, e entram com a decisão dele.
+
+**O que fica NÃO VERIFICADO.** Além do que o §7 já deixa (`A_CONFIRMAR_ESCRITA`), o
+pedido que apaga um segredo (`A_CONFIRMAR_ESCRITA.apagar`): o `revogar` assume
+`DELETE /v3/configs/config/secret` e aceita 200 e 404. Medido só contra um Doppler
+falso que lê o texto do pedido (`packages/core-ts/tests/secrets.tokens_do_waba.test.ts`).

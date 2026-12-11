@@ -9,7 +9,7 @@ import { test } from "node:test";
 
 import { ConversaDesconhecidaError } from "@kamba/core-ts/modos";
 
-import { CABECALHO_INTERNO, criarAppDoHnd } from "../src/hnd.ts";
+import { CABECALHO_INTERNO, TECTO_DA_MENSAGEM, criarAppDoHnd } from "../src/hnd.ts";
 
 const T = "11111111-1111-4111-8111-111111111111";
 const C = "22222222-2222-4222-8222-222222222222";
@@ -98,4 +98,13 @@ test("a pausa do AGR: credencial, motivo da lista e UUID; dispara pausa_do_assis
   assert.deepEqual(a.disparados, [[T, V, "pausa_do_assistente"]]);
   // Outra conversa (de outro tenant, ou purgada): 404, e não 500.
   assert.equal((await post(a.hono, "/internal/modos/pausa", { ...corpo, conversation_id: C }, cab)).status, 404);
+});
+
+test("a mensagem do AGR chega a passagem; acima do tecto fica de fora (KAM-333)", async () => {
+  const cab = { [CABECALHO_INTERNO]: "certa" };
+  const a = app("waiting");
+  await post(a.hono, "/internal/handoff", { ...PEDIDO, mensagem: "Vou passar." }, cab);
+  await post(a.hono, "/internal/handoff", { ...PEDIDO, mensagem: "x".repeat(TECTO_DA_MENSAGEM + 1) }, cab);
+  assert.equal((a.abertos[0] as { mensagem?: string }).mensagem, "Vou passar.");
+  assert.equal((a.abertos[1] as { mensagem?: string }).mensagem, undefined);
 });

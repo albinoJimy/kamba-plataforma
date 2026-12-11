@@ -77,7 +77,7 @@ items:
                 - name: "NODE_ENV"
                   value: "production"
                 - name: "NO_PROXY"
-                  value: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,prometheus,proxy-tls,langfuse,.internal"
+                  value: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,worker-canal-hnd,prometheus,proxy-tls,langfuse,.internal"
                 - name: "POSTGRES_HOST"
                   value: "postgres"
                 - name: "RAILS_ENV"

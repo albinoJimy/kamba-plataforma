@@ -131,7 +131,7 @@ class TestBorda(unittest.TestCase):
         )
         # A conta de hoje: um leitor que perca uma rota avermelha, e quem acrescentar
         # uma muda este numero a ver.
-        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 51)
+        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 53)  # KAM-332: as duas do encerramento
 
     def test_uma_forma_de_rota_que_nao_se_le_levanta(self):
         cabeca = "const app = new Hono();\n"
@@ -364,7 +364,7 @@ def refere_o_pay(texto: str) -> list[str]:
 class TestPassoDaBase(unittest.TestCase):
     def test_a_ordem(self):
         self.assertEqual(
-            list(preparar_staging.PASSOS), ["bootstrap", "alembic", "subscricoes", "papel", "chatwoot", "bucket"]
+            list(preparar_staging.PASSOS), ["bootstrap", "alembic", "subscricoes", "consentimento", "papel", "chatwoot", "bucket"]
         )
 
     def test_o_primeiro_que_falha_para_tudo_e_diz_o_que_falta(self):

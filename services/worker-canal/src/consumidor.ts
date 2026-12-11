@@ -85,6 +85,7 @@ import {
   ArranqueAbortadoError,
   EnvSecretProvider,
   Secrets,
+  cofreDosTokensDoWaba,
   isAmbiente,
   type Ambiente,
 } from '@kamba/core-ts/secrets';
@@ -310,7 +311,12 @@ function baseDaGraph(env: Readonly<Record<string, string | undefined>>): string 
 export async function portasDoOutbound(a: ArranqueDoOutbound): Promise<PortasDeProducao> {
   const ambiente = ambienteDoOutbound(a.env);
   const base = baseDaGraph(a.env);
-  const provider = new EnvSecretProvider({ ambiente, env: a.env });
+  // KAM-332: o token de cada WABA pelo projecto Doppler dele, se o token de
+  // leitura estiver no ambiente; sem ele, o cofre do ambiente, como antes.
+  const { cofre: provider } = await cofreDosTokensDoWaba({
+    base: new EnvSecretProvider({ ambiente, env: a.env }),
+    env: a.env,
+  });
   const cofre = await Secrets.arrancar({
     servico: SERVICO_DO_CONSUMIDOR,
     provider,

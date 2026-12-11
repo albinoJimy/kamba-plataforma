@@ -54,6 +54,8 @@ import {
   linhaDaEntrada,
   normalizar,
   preencher,
+  TEXTO_DA_CONFIRMACAO_DO_PARAR,
+  TEXTO_DO_SABER_MAIS,
   provaDeConsentimento,
   registaProva,
   resumoDoTexto,
@@ -668,12 +670,16 @@ describe("o gate: «Falar com a loja» e «Saber mais» (criterio 3)", () => {
     // mensagem so, que e o que o criterio 1 promete. A primeira versao enviava
     // o texto **sem** botoes e deixava o cliente sem accao nenhuma.
     assert.deepEqual([...(enviadas[0]?.corpo.botoes ?? [])], [...BOTOES]);
+    // KAM-333, criterio 7: o texto proprio e nao o aviso (divida 78), com a loja.
+    assert.equal(enviadas[0]?.corpo.texto, preencher(TEXTO_DO_SABER_MAIS, LOJA));
   });
 
   it("**a confirmacao do PARAR e a unica sem botoes**: ela responde e nao pergunta", async () => {
     const { gate, enviadas } = montar();
     await gate.tratar(mensagem(PARAR));
     assert.deepEqual([...(enviadas[0]?.corpo.botoes ?? [])], []);
+    // KAM-333, criterio 7: a confirmacao propria, sem reenviar o aviso.
+    assert.equal(enviadas[0]?.corpo.texto, preencher(TEXTO_DA_CONFIRMACAO_DO_PARAR, LOJA));
   });
 
   it("**texto livre tres vezes acaba numa pessoa**", async () => {

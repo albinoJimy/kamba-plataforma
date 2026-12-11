@@ -299,6 +299,36 @@ export const SQL_REABRIR_FASE = `
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /**
+ * As provas do titular que faltam, perguntadas as duas (KAM-332, critério 1).
+ *
+ * **O OTP primeiro, e a ligação só se consome com ele certo.** Antes, as duas
+ * consumiam-se pela ordem do pedido, e um OTP errado gastava a ligação do
+ * e-mail, que é a prova cara de repetir (outro e-mail). Com o OTP errado, a
+ * ligação só se **lê** (`ligacaoDoEmailValida`), para o erro dizer se ela também
+ * falta; com o OTP certo, consome-se. O inverso não se protege: o OTP certo com
+ * a ligação errada fica gasto, e um código novo é um SMS.
+ */
+export async function provasEmFalta(
+  provas: ProvasDoTitular,
+  tenantId: string,
+  otp: string | null,
+  token: string | null,
+): Promise<("otp" | "email")[]> {
+  const falta: ("otp" | "email")[] = [];
+  const otpConfere = otp !== null && otp !== "" && (await provas.otpConfere(tenantId, otp));
+  if (!otpConfere) falta.push("otp");
+  let email = false;
+  if (token !== null && token !== "") {
+    email =
+      otpConfere || provas.ligacaoDoEmailValida === undefined
+        ? await provas.ligacaoDoEmailConfere(tenantId, token)
+        : await provas.ligacaoDoEmailValida(tenantId, token);
+  }
+  if (!email) falta.push("email");
+  return falta;
+}
+
+/**
  * Abre o pedido de encerramento (fase `verificacao`, critério 1).
  *
  * **Pelo titular**: exige as duas provas, e as duas são perguntadas — uma falta
@@ -327,14 +357,7 @@ export async function abrirPedido(
   let prova: Resultado;
   if (pedido.origem === "titular") {
     if (provas === null) throw new ConfirmacaoIncompletaError(["otp", "email"]);
-    const falta: string[] = [];
-    const otp = pedido.otp !== null && pedido.otp !== "" && (await provas.otpConfere(pedido.tenantId, pedido.otp));
-    if (!otp) falta.push("otp");
-    const email =
-      pedido.tokenDoEmail !== null &&
-      pedido.tokenDoEmail !== "" &&
-      (await provas.ligacaoDoEmailConfere(pedido.tenantId, pedido.tokenDoEmail));
-    if (!email) falta.push("email");
+    const falta = await provasEmFalta(provas, pedido.tenantId, pedido.otp, pedido.tokenDoEmail);
     if (falta.length > 0) throw new ConfirmacaoIncompletaError(falta);
     prova = { confirmacoes: ["otp", "email"] };
   } else {

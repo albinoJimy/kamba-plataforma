@@ -11,8 +11,12 @@
 #   armazenamento (dado no comando) e o *commit* que se aplica. O endereço público vale duas vezes: para o Chatwoot
 #   e para o AGR assinar os URLs do STO que o navegador abre (KAM-255), sempre em `https`, porque o Traefik termina
 #   o TLS e a borda encaminha o objecto ao `seaweedfs`.
-# `gerados`: segredos que o nó gera e que nenhum serviço lê, só um passo da base. O *token* do *webhook* da conta
-#   ProxyPay (KAM-278) lê-o o `db/loja_staging.py conta-proxypay`, e quem configura o portal lê-o no nó.
+# `gerados`: segredos que o nó gera e que nenhum serviço exige ao arranque. O *token* do *webhook* da conta
+#   ProxyPay (KAM-278) lê-o o `db/loja_staging.py conta-proxypay`, e quem configura o portal lê-o no nó. O `secret`
+#   do *agent bot* da loja (KAM-333) lê-o o `python -m k3s_staging atendimento`, que o dá ao Chatwoot, e o
+#   `worker-canal-hnd` e o `agr`, que o verificam.
+# KAM-333: os dois *tokens* do Chatwoot da loja (o do bot e o do utilizador da conta) estão nos `terceiros` porque
+#   ninguém os gera: o Chatwoot emite-os uma vez, e o `atendimento` escreve-os no Secret, no nó.
 # `cifrados` (KAM-296): segredos que entram **cifrados com a KEK da loja**, e não em claro. O fundador dá o valor em
 #   claro ao nó, pelo ambiente do `segredos` (a variável `de`, pela porta do Doppler), e o guião cifra-o dentro do
 #   serviço que o lê (`no`, na `pasta` de onde ele resolve o `@kamba/core-ts`), com a KEK dele, para o `tenant` da
@@ -40,8 +44,11 @@ terceiros:
   - KAMBA_SECRET_LLM_PROVIDER_KEY__anthropic
   - KAMBA_SECRET_PROXYPAY_API_KEY
   - KAMBA_SECRET_DOPPLER_LLM_CHAVES_LEITURA
+  - KAMBA_SECRET_CHATWOOT_BOT_TOKEN__00000000_0000_4000_8000_000000276001
+  - KAMBA_SECRET_CHATWOOT_USER_TOKEN__00000000_0000_4000_8000_000000276001
 gerados:
   - KAMBA_LOJA_PROXYPAY_WEBHOOK
+  - KAMBA_SECRET_CHATWOOT_BOT_SECRET__00000000_0000_4000_8000_000000276001
 cifrados:
   KAMBA_SECRET_META_CLIENT_TOKEN__STAGING:
     de: LOJA_TOKEN_DO_CANAL

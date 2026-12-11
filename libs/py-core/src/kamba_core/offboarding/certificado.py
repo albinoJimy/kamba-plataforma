@@ -18,11 +18,12 @@ ciclo, e um ensaio confronta o que se passa com o do ficheiro.
 ## O que fica fora da base tambem se declara
 
 O `purge_log` so conhece esta base. O que vive fora dela e nao tem caminho de
-eliminacao nesta versao — os objectos do STO (incluindo os bytes da midia cujas
-linhas a purga apagou), o Chatwoot, os *traces*, as *caches* e os fornecedores de
-LLM e STT — vai na lista do que ficou, **com o fundamento**, e nunca calado
-(achado 6 da revisao adversarial). E o canal do titular sai depois da entrega:
-o certificado di-lo.
+eliminacao nesta versao — os *traces*, as *caches* e os fornecedores de LLM e
+STT — vai na lista do que ficou, **com o fundamento**, e nunca calado (achado 6
+da revisao adversarial). Os objectos do STO (KAM-210), a conta do Chatwoot e os
+trabalhos da fila (KAM-332) tem caminho, e as suas unidades no `purge_log`: saem
+da lista quando ha uma linha `ok` delas, e vao para as apagadas por escopo. E o
+canal do titular sai depois da entrega: o certificado di-lo.
 
 ## A assinatura e HMAC, e diz-se
 
@@ -47,16 +48,25 @@ from typing import Any, Final
 from .. import tenant_guard
 from ..direitos.exportacao import documento, resumo
 from ..retencao import politica, purge_log
-from .purga import UNIDADE_DO_STO, UNIDADE_DO_STO_FORA_DA_FORMA
+from .purga import UNIDADE_DO_STO, UNIDADE_DO_STO_FORA_DA_FORMA, UNIDADES_EXTERNAS
 from .contrato import FaseForaDeOrdem, auditar, exigir_pedido_vivo, ler_fases, marcar
 
 #: As unidades do STO no `purge_log`: as duas contam no escopo `sto` (a dos fora
 #: da forma canonica e do KAM-304).
 UNIDADES_DO_STO: Final = (UNIDADE_DO_STO, UNIDADE_DO_STO_FORA_DA_FORMA)
 
+#: O escopo de cada unidade de fora da base no `purge_log`. A conta do Chatwoot e
+#: os trabalhos da fila sao do KAM-332, e escreve-os o processo de lote.
+ESCOPO_DA_UNIDADE: Final = {
+    **{u: "sto" for u in UNIDADES_DO_STO},
+    UNIDADES_EXTERNAS[0]: "chatwoot",
+    UNIDADES_EXTERNAS[1]: "fila",
+}
+
 #: A versao do formato do certificado, em SemVer. 1.1.0 (KAM-210): os objectos
-#: do STO apagados, no escopo `sto` das `apagadas`.
-VERSAO_DO_CERTIFICADO: Final = "1.1.0"
+#: do STO apagados, no escopo `sto` das `apagadas`. 1.2.0 (KAM-332): tambem os
+#: escopos `chatwoot` e `fila`.
+VERSAO_DO_CERTIFICADO: Final = "1.2.0"
 
 ALGORITMO: Final = "HMAC-SHA256"
 
@@ -88,10 +98,9 @@ FUNDAMENTO_CANAL_DO_TITULAR: Final = (
     "o contacto por onde este certificado chega ao titular; apaga-se logo a seguir a entrega"
 )
 
-#: O que vive fora da base e nao tem caminho de eliminacao nesta versao, com o
-#: fundamento. O `sto` sai da lista quando a purga o apagou (a unidade
-#: `sto.objectos` com `ok`, KAM-210); os outros quatro, quando o credor deles
-#: (KAM-218) lhes der caminho.
+#: O que vive fora da base, com o fundamento de ficar. O `sto` e o `chatwoot` saem
+#: da lista quando uma unidade deles tem `ok` (KAM-210, KAM-332); os outros tres,
+#: quando o credor deles lhes der caminho.
 ESCOPOS_SEM_CAMINHO: Final[tuple[tuple[str, str], ...]] = (
     ("sto", "objectos no armazenamento (fotos, midia recebida, pacotes de exportacao): "
             "expiram pelo prazo de retencao de cada objecto, sem eliminacao antecipada nesta versao"),
@@ -144,18 +153,19 @@ def montar(
         raise ValueError("o ciclo das copias e um numero de dias positivo")
     apagadas: dict[str, int] = {}
     retidas: dict[str, str] = {}
-    objectos_apagados: int | None = None
+    objectos: dict[str, int] = {}
     for tabela, resultado, _motivo, linhas in registos:
-        if resultado == "ok" and tabela in UNIDADES_DO_STO:
-            objectos_apagados = (objectos_apagados or 0) + int(linhas)
+        escopo = ESCOPO_DA_UNIDADE.get(tabela)
+        if resultado == "ok" and escopo is not None:
+            objectos[escopo] = objectos.get(escopo, 0) + int(linhas)
         elif resultado == "ok":
             apagadas[tabela] = apagadas.get(tabela, 0) + int(linhas)
     for tabela, resultado, motivo, _linhas in registos:
         # Uma tabela que saiu numa execucao nao fica retida por outra.
         if resultado == "ok" or tabela in apagadas:
             continue
-        if tabela in UNIDADES_DO_STO:
-            # O STO declara-se pelo escopo, abaixo, e nao como tabela.
+        if tabela in ESCOPO_DA_UNIDADE:
+            # O que vive fora da base declara-se pelo escopo, abaixo, e nao como tabela.
             continue
         if motivo == purge_log.MOTIVO_BRANQUEAMENTO_SEM_PARECER:
             retidas[tabela] = FUNDAMENTO_BRANQUEAMENTO
@@ -174,13 +184,12 @@ def montar(
         "emitido_at": emitido_at.isoformat(),
         "apagadas": [
             *({"tabela": t, "linhas": n} for t, n in sorted(apagadas.items())),
-            *([] if objectos_apagados is None else [{"escopo": "sto", "objectos": objectos_apagados}]),
+            *({"escopo": e, "objectos": n} for e, n in sorted(objectos.items())),
         ],
         "retidas": [
             *({"classe": c.nome, "fundamento": FUNDAMENTO_FISCAL} for c in fiscais),
             *({"tabela": t, "fundamento": f} for t, f in sorted(retidas.items())),
-            *({"escopo": e, "fundamento": f} for e, f in ESCOPOS_SEM_CAMINHO
-              if not (e == "sto" and objectos_apagados is not None)),
+            *({"escopo": e, "fundamento": f} for e, f in ESCOPOS_SEM_CAMINHO if e not in objectos),
         ],
         "prazo_fiscal": {"fiscal_retention_years": anos_fiscais, "estado": "NAO VERIFICADO"},
         "copias_de_seguranca": {

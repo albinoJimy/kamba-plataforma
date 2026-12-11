@@ -35,8 +35,10 @@ GRUPO_POR_NOME = {"node": 1000, "nobody": 65534}
 ENTRADA_DO_NODE = ("/usr/local/bin/docker-entrypoint.sh",)
 #: O `com-pagamentos` (KAM-279) e o `pay` (KAM-278) sao so de `staging`, como o `registo-pg`:
 #: o compose de `prod` nao os tem, e a entrada e a da imagem do Node. O `gwy` saiu daqui
-#: com o KAM-293, que o pos a arrancar pelo lancador em `prod`.
-ENTRADAS = {"registo-pg": (), "com-pagamentos": ENTRADA_DO_NODE, "pay": ENTRADA_DO_NODE}
+#: com o KAM-293, que o pos a arrancar pelo lancador em `prod`. O `worker-canal-hnd` (KAM-333)
+#: tambem e so de `staging`, enquanto o anfitriao do HND nao entra no compose de `prod`.
+ENTRADAS = {"registo-pg": (), "com-pagamentos": ENTRADA_DO_NODE, "pay": ENTRADA_DO_NODE,
+            "worker-canal-hnd": ENTRADA_DO_NODE}
 LANCADOR = ("/bin/sh", segredos.LANCADOR_NO_CONTENTOR)
 
 

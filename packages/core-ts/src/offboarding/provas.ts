@@ -36,6 +36,16 @@
  *   enquanto o agregador do KAM-116 estiver `pendente`. As duas escolhas são do
  *   fundador.
  * - **Nada do dono no resultado:** o `abrirPedido` grava só `confirmacoes`.
+ *
+ * ## Quem confere, e quem abre (KAM-332, critério 1)
+ *
+ * O painel do dono confere as duas provas (`provasEmFalta` sobre o
+ * `ProvasNaBase`): só o `onboarding-web` tem o `pepper_onboarding_ident` de que o
+ * HMAC do código precisa. O pedido abre-o o processo de lote, que é quem tem o
+ * `kamba_batch` (o `onboarding-web` não o tem, D2-A do KAM-236), pela rota
+ * interna dele. O lote não confia no chamador às cegas: abre com o
+ * `provasConferidasNaBase`, que só diz sim se as **duas** provas do tenant foram
+ * consumidas na base há menos de `JANELA_DA_CONFIRMACAO_MIN`.
  */
 
 import { createHash, randomBytes } from "node:crypto";
@@ -91,6 +101,12 @@ export const SQL_USAR_PROVA = `
 export class ProvaJaUsadaError extends Error {
   override readonly name = "ProvaJaUsadaError";
 }
+
+/** A ligação vale, sem a consumir: a mesma condição do `SQL_CONSUMIR_LIGACAO`. */
+export const SQL_LIGACAO_VALIDA = `
+  SELECT 1 AS valida FROM platform.offboarding_prova
+   WHERE tenant_id = $1 AND prova = 'email' AND usado_at IS NULL
+     AND expira_at > $3 AND segredo_hmac = $2`;
 
 /** Consome a ligação: só uma vez, só dentro da validade, só com o *token* certo. */
 export const SQL_CONSUMIR_LIGACAO = `
@@ -219,11 +235,76 @@ export class ProvasNaBase implements ProvasDoTitular {
     }
   }
 
-  async ligacaoDoEmailConfere(tenantId: string, token: string): Promise<boolean> {
+  ligacaoDoEmailConfere(tenantId: string, token: string): Promise<boolean> {
+    return this.#ligacao(SQL_CONSUMIR_LIGACAO, tenantId, token);
+  }
+
+  ligacaoDoEmailValida(tenantId: string, token: string): Promise<boolean> {
+    return this.#ligacao(SQL_LIGACAO_VALIDA, tenantId, token);
+  }
+
+  async #ligacao(sql: string, tenantId: string, token: string): Promise<boolean> {
     if (!UUID.test(tenantId) || typeof token !== "string" || token === "" || token.length > 256) return false;
-    const linhas = await noTenant(this.#bd, tenantId, SQL_CONSUMIR_LIGACAO, [
-      tenantId, resumoDoToken(token), this.#relogio(),
-    ]);
+    const linhas = await noTenant(this.#bd, tenantId, sql, [tenantId, resumoDoToken(token), this.#relogio()]);
     return linhas.length === 1;
   }
+}
+
+// ------------------------------------------- o pedido aberto pelo lote (KAM-332)
+
+/**
+ * O que o painel manda ao lote no lugar do código e do *token*: já os conferiu.
+ * O código e o *token* não viajam até ao lote.
+ */
+export const CONFERIDA_NO_PAINEL = "conferida_no_painel";
+
+/**
+ * Há quanto tempo, no máximo, a prova foi consumida, em minutos. ***Proposta***:
+ * o painel confere e chama o lote no mesmo pedido.
+ */
+export const JANELA_DA_CONFIRMACAO_MIN = 5;
+
+/**
+ * A prova foi consumida entre `$3` e `$4`. O `usado_at` do OTP é o `now()` da
+ * base, e o da ligação o relógio de quem a consumiu. O limite de cima recusa um
+ * `usado_at` no futuro, que deixava a janela aberta (revisão de segurança).
+ */
+export const SQL_PROVA_CONSUMIDA = `
+  SELECT 1 AS consumida FROM platform.offboarding_prova
+   WHERE tenant_id = $1 AND prova = $2 AND usado_at >= $3 AND usado_at <= $4`;
+
+/**
+ * A `ProvasDoTitular` do lote: confere, na base, que o painel consumiu as duas
+ * provas do tenant há menos de `JANELA_DA_CONFIRMACAO_MIN`. Só aceita o
+ * `CONFERIDA_NO_PAINEL`: um código ou um *token* a sério que chegue aqui é um
+ * chamador enganado, e recusa.
+ *
+ * **Sobre o `kamba_app`**, sob a RLS do tenant: o `kamba_batch` só lê o
+ * `tenant_id` desta tabela (`0101`). Uma ligação por pedido, pela razão do
+ * `noTenant`.
+ *
+ * **O que isto prova, e o que não prova.** O `usado_at` do OTP também se grava
+ * quando o código expira ou as tentativas acabam, mas a ligação só se consome
+ * com o OTP certo (`provasEmFalta`): as duas consumidas na janela são o acerto.
+ * Não resiste a quem tenha o `kamba_app`, que escreve a `offboarding_prova` de
+ * qualquer tenant; esse tem o `onboarding-web`, e com ele a credencial do lote,
+ * que é a barreira a sério. Uma marca que só o acerto escreva pede uma coluna e
+ * um privilégio novos, e é proposta ao fundador.
+ *
+ * shortcut: dentro da janela, um pedido cancelado reabre-se com as mesmas
+ * provas; revê-se quando o cancelamento pelo titular tiver rota.
+ */
+export function provasConferidasNaBase(bd: ClienteSql, relogio: () => Date = () => new Date()): ProvasDoTitular {
+  const consumida = async (tenantId: string, prova: Prova, valor: string): Promise<boolean> => {
+    if (valor !== CONFERIDA_NO_PAINEL || !UUID.test(tenantId)) return false;
+    const agora = relogio();
+    const desde = new Date(agora.getTime() - JANELA_DA_CONFIRMACAO_MIN * 60_000);
+    // Um minuto de folga para cima: o `usado_at` do OTP é o relógio da base.
+    const ate = new Date(agora.getTime() + 60_000);
+    return (await noTenant(bd, tenantId, SQL_PROVA_CONSUMIDA, [tenantId, prova, desde, ate])).length === 1;
+  };
+  return {
+    otpConfere: (tenantId, codigo) => consumida(tenantId, "otp", codigo),
+    ligacaoDoEmailConfere: (tenantId, token) => consumida(tenantId, "email", token),
+  };
 }
