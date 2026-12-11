@@ -177,8 +177,8 @@ chegava ao cofre: ninguém o escrevia.
 
 1. As duas famílias que o proxy emite — `litellm_virtual_key` (por tenant) e
    `litellm_screening_key` — vivem num **projecto Doppler só delas**
-   (`kamba-llm-chaves`, *proposta*, com as configurações `staging` e `prod`), e não
-   na configuração do ambiente.
+   (`kamba-llm-chaves`, *proposta*, com as configurações `stg` e `prd`, os *slugs* do Doppler para
+   `staging` e `prod`: KAM-340), e não na configuração do ambiente.
 2. Escreve-as o provisionamento (`infra/llm/chaves.py` e o passo `chave_llm` da
    saga do KAM-091), pela porta `GravadorDeSegredo.gravar(ref, valor)`, com o
    `doppler_llm_chaves_escrita`: um *token* limitado a esse projecto. Quem o
@@ -272,7 +272,7 @@ declara num *compose*, e a fase `canal` do encerramento parava com `sem_segredo`
 1. As famílias `meta_client_token` e `meta_pin_2fa` (o PIN do número, que o Embedded
    Signup cunha no mesmo cofre) vivem num **projecto Doppler só delas**
    (`kamba-meta-tokens`, decisão do fundador de 2026-12-10; `KAMBA_META_TOKENS_PROJECTO`), com as
-   configurações `staging` e `prod`. A KEK que o abre (`kek_token_cliente`) **não**:
+   configurações `stg` e `prd` (os *slugs* do Doppler para `staging` e `prod`). A KEK que o abre (`kek_token_cliente`) **não**:
    fica no ambiente, e quem lê o projecto sem ela só vê criptogramas.
 2. Escreve-as quem conclui o Embedded Signup, pelo `SecretWriter` (`cunhar` e
    `revogar`) sobre o `DopplerGravador` (`EscritorPeloGravador`), com o

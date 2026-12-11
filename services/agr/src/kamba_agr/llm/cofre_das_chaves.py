@@ -43,6 +43,7 @@ from collections.abc import Callable, Mapping
 from typing import Final
 
 from kamba_core.secrets import (
+    CONFIGURACAO_DO_DOPPLER,
     PROJECTO_DAS_CHAVES_POR_OMISSAO,
     VARIAVEL_DO_PROJECTO,
     DopplerSecretProvider,
@@ -132,8 +133,10 @@ def leitor_das_chaves(
 
         return sem_token, "chaves_sem_token_de_leitura"
     projecto = env.get(VARIAVEL_DO_PROJECTO, PROJECTO_DAS_CHAVES_POR_OMISSAO)
+    # O *slug* do Doppler (`stg`, `prd`), e nao o nome do ambiente: o projecto
+    # das chaves foi criado com ele (KAM-340).
     provedor = DopplerSecretProvider(
-        ambiente, projecto, ambiente, token, transporte, agora=agora
+        ambiente, projecto, CONFIGURACAO_DO_DOPPLER[ambiente], token, transporte, agora=agora
     )
     # A fachada `Secrets` da a janela de ultimo valor conhecido com o Doppler em
     # baixo (KAM-010), e nao a da a uma chave **apagada**: revogar continua imediato.

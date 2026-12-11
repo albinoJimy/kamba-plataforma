@@ -37,6 +37,7 @@ from .env import PREFIXO, SUFIXO_ANTERIOR, nome_da_variavel
 from .kid import kids_das_versoes
 from .port import (
     AmbienteErradoError,
+    e_configuracao_do_ambiente,
     CofreInacessivelError,
     SecretAusenteError,
     SecretRef,
@@ -144,7 +145,7 @@ class DopplerSecretProvider:
         # provar sem conta**. Esta e a metade que se tem sem conta, e vale por
         # si: um processo de `prod` configurado com a configuracao de `staging`
         # recusa-se a existir, em vez de servir pedidos reais com chaves de teste.
-        if config != ambiente:
+        if not e_configuracao_do_ambiente(ambiente, config):
             raise AmbienteErradoError("doppler", ambiente, config)
         if token_servico.strip() == "":
             raise CofreInacessivelError("doppler", "service token nao configurado")

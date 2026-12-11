@@ -196,6 +196,14 @@ class TestAmbienteDoCofre(unittest.TestCase):
         with self.assertRaises(AmbienteErradoError):
             doppler(ambiente="staging", config="prod")
 
+    def test_o_slug_do_doppler_vale_so_para_o_seu_ambiente(self) -> None:
+        # KAM-340: as configuracoes dos projectos chamam-se `stg` e `prd`.
+        self.assertEqual(doppler(ambiente="prod", config="prd").config, "prd")
+        self.assertEqual(doppler(ambiente="staging", config="stg").config, "stg")
+        for ambiente, config in (("prod", "stg"), ("staging", "prd"), ("dev", "stg")):
+            with self.subTest(ambiente=ambiente, config=config), self.assertRaises(AmbienteErradoError):
+                doppler(ambiente=ambiente, config=config)
+
     def test_config_diferente_na_resposta_e_recusada(self) -> None:
         provider = doppler(
             ambiente="prod",
