@@ -558,7 +558,7 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
     ("worker-canal-entrada", "KAMBA_HND_URL"): (
         "o HND (KAM-333) so corre em `staging`; sem ele o «Falar com a loja» so muda o modo", "por decidir",
     ),
-    ("worker-canal-entrada", "KAMBA_SECRET_AGR_INTERNAL_TOKEN"): (
+    ("worker-canal-entrada", "KAMBA_SECRET_HND_INTERNAL_TOKEN"): (
         "idem: a credencial do HND so se pede com o `KAMBA_HND_URL`", "por decidir",
     ),
     ("idx", "KAMBA_IDX_REINDEX_INTERVALO_S"): ("tem omissao no codigo (60 s)", None),
