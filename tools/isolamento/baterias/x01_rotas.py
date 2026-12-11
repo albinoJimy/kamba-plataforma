@@ -176,6 +176,10 @@ SONDAS_TS = (
     "rota:worker-canal:consumidor:criarApp:GET:/metrics",
     "rota:worker-canal:entrada:criarApp:GET:/healthz",
     "rota:worker-canal:entrada:criarApp:GET:/metrics",
+    # KAM-333: o processo do anfitriao do HND. O `/metrics` serve as series do
+    # HND e dos modos, de dominios fechados e sem tenant.
+    "rota:worker-canal:hnd_servidor:criarApp:GET:/healthz",
+    "rota:worker-canal:hnd_servidor:criarApp:GET:/metrics",
     # KAM-194: a ponte fila -> consumidor Python. O `/metrics` serve o
     # `evt_ponte_total{outcome}`, sem `consumer` nem tenant; e aqui que um
     # rotulo por tenant ficaria vermelho.

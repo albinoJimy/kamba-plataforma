@@ -452,7 +452,9 @@ class TestOServicoSatisfazOGrafo(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(delta["handoff"]["status"], "waiting")
         self.assertEqual(delta["handoff"]["external_id"], "cw-1")
         self.assertEqual(delta["handoff_seq"], 1)
-        self.assertEqual(len(saida.por_chave), 1)
+        # KAM-333, criterio 5: a mensagem vai no pedido, e o HND envia-a.
+        self.assertEqual(len(saida.por_chave), 0)
+        self.assertIn("passar a conversa", provedor.chamadas[0]["mensagem"])
 
     async def test_o_provedor_em_baixo_acaba_em_degraded_sem_excepcao(self) -> None:
         """Criterio 6, fim a fim: `HandoffIndisponivel` -> `degraded`.
@@ -508,10 +510,14 @@ class TestIdempotenciaDoPrepare(unittest.IsolatedAsyncioTestCase):
                 continue
             self.assertEqual(delta["handoff"]["status"], "waiting")
 
-        self.assertEqual(falhas, 1)
+        # KAM-333: o no ja nao enfileira, e a janela entre o provedor e o envio
+        # passou para o HND (a chave `hnd:<handoff_id>:msg` do `Saida`).
+        self.assertEqual(falhas, 0)
         self.assertEqual(len(provedor.chamadas), 5, "o no foi corrido cinco vezes")
         self.assertEqual(len(provedor.conversas), 1, "1 conversa no HND")
-        self.assertEqual(len(saida.por_chave), 1, "1 mensagem ao cliente")
+        # KAM-333, criterio 5: a mensagem ao cliente sai do HND, pela chave da
+        # passagem (`hnd:<handoff_id>:msg`); o AGR ja nao envia nenhuma.
+        self.assertEqual(len(saida.por_chave), 0, "o AGR nao envia a mensagem da passagem")
 
     async def test_as_cinco_execucoes_pedem_sempre_a_mesma_chave(self) -> None:
         """**A asserção que nao depende do duplo.**
@@ -532,9 +538,10 @@ class TestIdempotenciaDoPrepare(unittest.IsolatedAsyncioTestCase):
         entrada = estado_de_handoff()
         for _ in range(5):
             await no(dict(entrada))
-        self.assertEqual(len(set(saida.chaves)), 1)
+        # A chave da mensagem deriva do `handoff_id` no HND (KAM-333): e ele que
+        # tem de ser o mesmo nas cinco.
+        self.assertEqual(saida.chaves, [])
         self.assertEqual(len({c["handoff_id"] for c in provedor.chamadas}), 1)
-        self.assertTrue(saida.chaves[0].endswith(":msg"))
 
     async def test_o_handoff_seguinte_tem_outro_identificador_mesmo_depois_de_degradar(
         self,
@@ -605,7 +612,6 @@ class TestIdempotenciaDoPrepare(unittest.IsolatedAsyncioTestCase):
         segundo = await no(estado_de_handoff(handoff_seq=primeiro["handoff_seq"]))
         self.assertNotEqual(primeiro["handoff"]["id"], segundo["handoff"]["id"])
         self.assertEqual(len(provedor.conversas), 2)
-        self.assertEqual(len(saida.por_chave), 2)
 
 
 # ------------------------------------------------------------------ a retoma

@@ -279,6 +279,12 @@ export type MudarModo = (
   tenantId: string,
   conversationId: string,
   modo: "humano" | "pausada",
+  /**
+   * De quem e de que mensagem (KAM-333, critério 8): o «Falar com a loja» abre
+   * uma passagem no HND, que precisa do contacto, e o `wamid` dá-lhe uma chave
+   * que a repetição do *job* não duplica.
+   */
+  origem?: { readonly contactId: string; readonly wamid: string },
 ) => Promise<void>;
 
 /** As dependências do gate. */

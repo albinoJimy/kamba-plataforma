@@ -153,6 +153,7 @@ class ProvedorDoHnd:
         conversation_id: str,
         motivo: str,
         resumo: str,
+        mensagem: str = "",
     ) -> str:
         try:
             credencial = self._credencial()
@@ -168,6 +169,8 @@ class ProvedorDoHnd:
                 "conversation_id": conversation_id,
                 "motivo": motivo,
                 "resumo": resumo,
+                # KAM-333, criterio 5: o HND envia-a depois de aceitar a passagem.
+                "mensagem": mensagem,
             },
             TIMEOUT_DO_HND_S,
         )
@@ -252,6 +255,7 @@ class ServicoDeHandoff:
         conversation_id: str,
         motivo: str,
         resumo: str,
+        mensagem: str = "",
     ) -> str:
         """Abre a passagem no provedor e devolve o identificador externo.
 
@@ -266,6 +270,7 @@ class ServicoDeHandoff:
                 conversation_id=conversation_id,
                 motivo=motivo,
                 resumo=resumo,
+                mensagem=mensagem,
             )
         except HandoffIndisponivel:
             self._degradar(tenant_id=tenant_id, conversation_id=conversation_id)

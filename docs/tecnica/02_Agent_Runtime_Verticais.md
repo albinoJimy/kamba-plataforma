@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Técnica — Agent Runtime e Verticais |
-| Versão | 1.20 |
+| Versão | 1.21 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `00_Arquitectura_Solucao.md`, `evidencia/E4_Stack_Licencas.md`, `evidencia/E1_Meta_WhatsApp.md`, `../exploracao/11-arquitetura-detalhada-engenharia.md` §4, `../exploracao/12-diagramas-c4-fluxogramas.md` C4.1, `../exploracao/14-tese-minima-e-plano-de-validacao.md` §3A |
@@ -753,10 +753,12 @@ def handoff_prepare(deps):
         try:
             ref = deps.hnd.open_handoff(handoff_id=hid, tenant_id=state["tenant_id"], contact_id=state["contact_id"],
                                         conversation_id=state["conversation_id"], motivo=state["handoff_motivo"],
-                                        resumo=summarise(state))                 # idempotente por hid no HND
+                                        resumo=summarise(state),                 # idempotente por hid no HND
+                                        mensagem=com_apresentacao(state, MSG_HUMANO_A_CAMINHO))  # KAM-333
         except HandoffUnavailable:
             return {"handoff": {"id": hid, "status": "degraded"}}               # -> aresta "degraded" -> send
-        deps.outbound.queue_text(state, MSG_HUMANO_A_CAMINHO, key=f"{hid}:msg")  # idempotente por key
+        # KAM-333 (decisao do fundador de 2026-12-10): a mensagem sai do HND, com
+        # doBot=false e key=f"hnd:{hid}:msg", depois de a passagem ser aceite.
         return {"handoff": {"id": hid, "external_id": ref, "status": "waiting"}, "handoff_seq": state["handoff_seq"] + 1}
     return node
 
@@ -1074,3 +1076,4 @@ Metering por módulo (KAM-124); budgets LiteLLM por tenant incluem o custo de im
 | 1.18 | Dezembro 2026 | KAM-303: §21.3 — o `create_product_draft` muda também o nome de um produto publicado, no Registo e pelo caminho do COM do KAM-202, só numa oferta publicada no Registo e com o *screening* do nome novo a permitir; a ingestão publicada continua final. O `get_catalog_status` devolve as referências dos publicados. Escolha da coordenação de 2026-12-05 (via b do bloco), reversível. | Equipa KAMBÁ |
 | 1.19 | Dezembro 2026 | **KAM-318**: o §6.1 passo 4 ganha a `declarar_pagamento` na `DISPENSAS_DO_PASSO_4` (decisão 4 do fundador de 2026-12-07, «declara logo»): só regista a declaração do cliente e abre a acção `confirmar_pagamento` do dono; quem paga é a `manual_confirmar`, com o valor que o dono escreve. | Equipa KAMBÁ |
 | 1.20 | Dezembro 2026 | **KAM-334**: a linha do `get_price_stock` no §6.2 diz quando há *fact* `stock` — só num `garantido` que declarou a quantidade. Paga a dívida 181 com o §3.2 do `03`. | Equipa KAMBÁ |
+| 1.21 | Dezembro 2026 | **KAM-333** (critério 5, decisão do fundador de 2026-12-10, opção A): o `handoff_prepare` do §11 já não enfileira a mensagem «humano a caminho»; manda-a ao HND no pedido da passagem (`mensagem`, com a apresentação do §8.4 quando é a primeira), e o anfitrião do HND envia-a pelo `Saida`, com `doBot: false` e a chave `hnd:{hid}:msg`, depois de o provedor aceitar e de a conversa passar a `humano`. Saía como bot numa conversa já em `humano`, e o guarda do `01` §10.2 calava-a; o invariante fica intacto. | Equipa KAMBÁ |

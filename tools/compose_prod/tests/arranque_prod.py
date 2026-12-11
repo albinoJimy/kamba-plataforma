@@ -555,6 +555,12 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
         ("onboarding-lote", nome): ("tem omissao no codigo", None)
         for nome in ("LOTE_INTERVALO_MS", "LOTE_TRUST_INTERVALO_MS", "LOTE_OFFBOARDING_INTERVALO_MS")
     },
+    ("worker-canal-entrada", "KAMBA_HND_URL"): (
+        "o HND (KAM-333) so corre em `staging`; sem ele o «Falar com a loja» so muda o modo", "por decidir",
+    ),
+    ("worker-canal-entrada", "KAMBA_SECRET_AGR_INTERNAL_TOKEN"): (
+        "idem: a credencial do HND so se pede com o `KAMBA_HND_URL`", "por decidir",
+    ),
     ("idx", "KAMBA_IDX_REINDEX_INTERVALO_S"): ("tem omissao no codigo (60 s)", None),
     ("idx", "KAMBA_IDX_REINDEX_LOTE"): ("tem omissao no codigo", None),
     ("offboarding-dados", "KAMBA_OFFBOARDING_INTERVALO_S"): ("tem omissao no codigo", None),

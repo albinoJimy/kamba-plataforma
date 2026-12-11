@@ -364,7 +364,7 @@ def refere_o_pay(texto: str) -> list[str]:
 class TestPassoDaBase(unittest.TestCase):
     def test_a_ordem(self):
         self.assertEqual(
-            list(preparar_staging.PASSOS), ["bootstrap", "alembic", "subscricoes", "papel", "chatwoot", "bucket"]
+            list(preparar_staging.PASSOS), ["bootstrap", "alembic", "subscricoes", "consentimento", "papel", "chatwoot", "bucket"]
         )
 
     def test_o_primeiro_que_falha_para_tudo_e_diz_o_que_falta(self):

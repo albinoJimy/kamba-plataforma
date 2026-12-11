@@ -168,6 +168,8 @@ MSG_FORA_DE_AMBITO: Final = (
     "Só posso ajudar com os produtos, os preços e os pedidos desta loja. "
     "Prefere falar com um colega?"
 )
+#: KAM-333 (criterio 5): ja nao sai pelo `send` daqui. Vai ao HND no pedido da
+#: passagem (`mensagem`), e e o anfitriao que a envia depois de a aceitar.
 MSG_HUMANO_A_CAMINHO: Final = (
     "Vou passar a conversa a um colega da loja. Ele responde-lhe aqui."
 )
@@ -377,6 +379,7 @@ class PortaDeHandoff(Protocol):
         conversation_id: str,
         motivo: str,
         resumo: str,
+        mensagem: str = "",
     ) -> str: ...
 
 
@@ -2837,16 +2840,18 @@ def handoff_prepare(deps: Dependencias):
                 conversation_id=estado["conversation_id"],
                 motivo=motivo,
                 resumo=_resumo(estado),
+                # O texto que o HND envia, com a apresentacao do criterio 8 se for
+                # a primeira mensagem: so o AGR sabe se e (KAM-333).
+                mensagem=com_apresentacao(deps, estado, MSG_HUMANO_A_CAMINHO),
             )
         except HandoffIndisponivel:
             # O §11: `HandoffUnavailable` -> `degraded` -> aresta 37 -> `send`.
             # O §14 acrescenta a conversa em `pausada`, que e do CHR e nao daqui.
             return _degradado(estado, hid)
-        await deps.saida.enfileirar(
-            estado,
-            com_apresentacao(deps, estado, MSG_HUMANO_A_CAMINHO),
-            chave=f"{hid}:msg",
-        )
+        # KAM-333, criterio 5 (decisao do fundador de 2026-12-10, opcao A): a
+        # mensagem «humano a caminho» sai do anfitriao do HND, sem `doBot`,
+        # depois de a passagem ser aceite (`hnd_servidor.ts`). Daqui saia como
+        # bot numa conversa ja em `humano`, e o guarda do §10.2 calava-a.
         # O `handoff_seq` sobe **aqui** e nao no `handoff_close`: e o que faz o
         # *handoff* seguinte da mesma conversa ter outro `handoff_id`. Se subisse
         # no fim, dois *handoffs* seguidos partilhavam o identificador e o

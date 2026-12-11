@@ -412,10 +412,11 @@ class TestORepositorio(unittest.TestCase):
             "rota:agr:kamba_agr/llm/screening:rotas:POST:/internal/screening", ids
         )
 
-    def test_as_seis_sondas_do_worker_canal_nao_colapsam_numa(self) -> None:
-        """Seis apps do mesmo servico servem `/healthz`, e sao seis itens.
+    def test_as_sete_sondas_do_worker_canal_nao_colapsam_numa(self) -> None:
+        """Sete apps do mesmo servico servem `/healthz`, e sao sete itens.
 
-        Eram cinco ate ao KAM-194, que trouxe a do `ponte.ts`.
+        Eram cinco ate ao KAM-194, que trouxe a do `ponte.ts`, e seis ate ao
+        KAM-333, que trouxe a do `hnd_servidor.ts`.
 
         Mediu-se: com a chave sem o modulo, as cinco colapsavam numa e
         dezassete rotas de TypeScript apareciam como doze — um caso escrito
@@ -428,7 +429,7 @@ class TestORepositorio(unittest.TestCase):
             if identificador.startswith("rota:worker-canal:")
             and identificador.endswith(":GET:/healthz")
         }
-        self.assertEqual(len(sondas), 6, sorted(sondas))
+        self.assertEqual(len(sondas), 7, sorted(sondas))
 
 
 if __name__ == "__main__":

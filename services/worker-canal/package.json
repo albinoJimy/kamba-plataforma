@@ -2,7 +2,7 @@
   "name": "@kamba/worker-canal",
   "version": "0.1.0",
   "private": true,
-  "description": "Worker de canal — cinco processos (entrada, agr_shim, publicador, consumidor, ponte), um servico de compose cada",
+  "description": "Worker de canal — seis processos (entrada, agr_shim, publicador, consumidor, ponte, hnd), um servico de compose cada",
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
@@ -14,7 +14,8 @@
     "test": "node --test tests/*.test.ts",
     "entrada": "node src/entrada.ts",
     "agr_shim": "node src/agr_shim.ts",
-    "ponte": "node src/ponte.ts"
+    "ponte": "node src/ponte.ts",
+    "hnd": "node src/hnd_servidor.ts"
   },
   "dependencies": {
     "@hono/node-server": "2.1.4",

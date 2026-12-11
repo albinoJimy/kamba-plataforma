@@ -364,6 +364,18 @@ const SONDAS: readonly Sonda[] = [
     caminho: "/metrics",
   },
   {
+    item: "rota:worker-canal:hnd_servidor:criarApp:GET:/healthz",
+    modulo: "services/worker-canal/src/hnd_servidor.ts",
+    fabrica: "criarApp",
+    caminho: "/healthz",
+  },
+  {
+    item: "rota:worker-canal:hnd_servidor:criarApp:GET:/metrics",
+    modulo: "services/worker-canal/src/hnd_servidor.ts",
+    fabrica: "criarApp",
+    caminho: "/metrics",
+  },
+  {
     item: "rota:worker-canal:publicador:criarApp:GET:/healthz",
     modulo: "services/worker-canal/src/publicador.ts",
     fabrica: "criarApp",

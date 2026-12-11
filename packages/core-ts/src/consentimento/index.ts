@@ -72,6 +72,7 @@ export {
   resumoDoTexto,
   type CamposDaProva,
 } from "./prova.ts";
+export { TEXTO_DA_CONFIRMACAO_DO_PARAR, TEXTO_DO_SABER_MAIS, VERSAO_DOS_TEXTOS_DO_GATE } from "./textos.ts";
 
 export {
   CONTADORES,

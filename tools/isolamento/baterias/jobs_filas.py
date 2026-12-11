@@ -20,6 +20,7 @@ dois sitios onde o nome e calculado em execucao.
 ```text
 job:agr-inbound   `FILA_AGR`      o turno do AGR; o job chama-se `turno`
 job:wa-inbound    `FILA_ENTRADA`  a entrada do canal; o job chama-se `wa`
+job:hnd-espelho   `FILA_DO_ESPELHO` a abertura degradada e o espelho do HND (KAM-333)
 job:…/filas_bullmq.ts#nome      `new Queue(nome)` — as filas de evento
 job:…/trabalhador_bullmq.ts#fila `new Worker(fila)` — idem, do lado do consumo
 job:…/ponte_bullmq.ts#fila      `new Worker(fila)` — a ponte para o Python (KAM-194)
@@ -62,7 +63,7 @@ from ..casos import registar_caso
 RAIZ = Path(__file__).resolve().parents[3]
 
 #: As duas filas com nome literal.
-FILAS_NOMEADAS = ("job:agr-inbound", "job:wa-inbound")
+FILAS_NOMEADAS = ("job:agr-inbound", "job:wa-inbound", "job:hnd-espelho")
 
 #: Os sitios em que o nome e calculado: as filas de evento. O terceiro e o
 #: `new Worker(fila)` da ponte fila -> consumidor Python (KAM-194): consome as
@@ -115,6 +116,14 @@ CONTRATO_DA_FILA = {
         "JOB_ENTRADA",
         "phone_number_id",
         "tenant_id",
+    ),
+    # KAM-333: a abertura degradada e o espelho do HND. Depois do CHR, como a
+    # `agr-inbound`: o `enfileirar` recusa a carga sem `tenant_id`.
+    "job:hnd-espelho": (
+        "packages/core-ts/src/hnd/fila_bullmq.ts",
+        "JOB_DO_ESPELHO",
+        "tenant_id",
+        None,
     ),
 }
 
