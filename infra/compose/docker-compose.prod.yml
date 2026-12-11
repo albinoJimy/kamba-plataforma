@@ -396,6 +396,14 @@ services:
       # as duas do armazenamento assinam o `put` da foto.
       KAMBA_SECRET_KEK_TOKEN_CLIENTE: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE:?o cofre entrega a KEK dos tokens de cliente}
       KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR:-}
+      # KAM-332 (decisao do fundador de 2026-12-10). O token de cada WABA le-se do
+      # projecto Doppler `kamba-meta-tokens` (o nome vazio e esse), com este token
+      # so de leitura dele, pela API (`api.doppler.com`, pelo `proxy-saida`).
+      # **Opcional e vazio por omissao**: sem ele, o token le-se do ambiente, como
+      # antes. Antes de o ligar, copiar para o projecto os tokens que ainda vivem
+      # no ambiente (runbook do off-boarding, a ordem de operacao).
+      KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA: ${KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA:-}
+      KAMBA_META_TOKENS_PROJECTO: ${KAMBA_META_TOKENS_PROJECTO:-}
       KAMBA_SECRET_STORAGE_ACCESS_KEY_ID: ${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?o cofre entrega a chave de acesso do armazenamento}
       KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY: ${KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY:?o cofre entrega o segredo do armazenamento}
     entrypoint: ["/bin/sh", "/run/kamba/lancador.sh", "/usr/local/bin/docker-entrypoint.sh"]
@@ -596,6 +604,14 @@ services:
       KAMBA_CONSUMIDOR_IDENTITY_DB_URL: ${KAMBA_CONSUMIDOR_IDENTITY_DB_URL:?o deploy passa a cadeia de ligacao do kamba_identity}
       KAMBA_SECRET_KEK_TOKEN_CLIENTE: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE:?o cofre entrega a KEK dos tokens de cliente}
       KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR:-}
+      # KAM-332 (decisao do fundador de 2026-12-10). O token de cada WABA le-se do
+      # projecto Doppler `kamba-meta-tokens` (o nome vazio e esse), com este token
+      # so de leitura dele, pela API (`api.doppler.com`, pelo `proxy-saida`).
+      # **Opcional e vazio por omissao**: sem ele, o token le-se do ambiente, como
+      # antes. Antes de o ligar, copiar para o projecto os tokens que ainda vivem
+      # no ambiente (runbook do off-boarding, a ordem de operacao).
+      KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA: ${KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA:-}
+      KAMBA_META_TOKENS_PROJECTO: ${KAMBA_META_TOKENS_PROJECTO:-}
       KAMBA_SECRET_KEK_CONTACT_DEK: ${KAMBA_SECRET_KEK_CONTACT_DEK:?o cofre entrega a KEK das DEK de contacto}
       KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR: ${KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR:-}
       KAMBA_SECRET_STORAGE_ACCESS_KEY_ID: ${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?o cofre entrega a chave de acesso do armazenamento}
@@ -1273,6 +1289,14 @@ services:
       # lancador do cofre (ADR-L002). Sem a KEK a fase falha pelo nome.
       KAMBA_SECRET_KEK_TOKEN_CLIENTE: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE:?o cofre entrega a KEK dos tokens de cliente}
       KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR:-}
+      # KAM-332 (decisao do fundador de 2026-12-10). O token de cada WABA le-se do
+      # projecto Doppler `kamba-meta-tokens` (o nome vazio e esse), com este token
+      # so de leitura dele, pela API (`api.doppler.com`, pelo `proxy-saida`).
+      # **Opcional e vazio por omissao**: sem ele, o token le-se do ambiente, como
+      # antes. Antes de o ligar, copiar para o projecto os tokens que ainda vivem
+      # no ambiente (runbook do off-boarding, a ordem de operacao).
+      KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA: ${KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA:-}
+      KAMBA_META_TOKENS_PROJECTO: ${KAMBA_META_TOKENS_PROJECTO:-}
       KAMBA_SECRET_LITELLM_MASTER_KEY: ${KAMBA_SECRET_LITELLM_MASTER_KEY:?do cofre (KAM-010)}
       KAMBA_SECRET_CHATWOOT_PLATFORM_TOKEN: ${KAMBA_SECRET_CHATWOOT_PLATFORM_TOKEN:?do cofre (KAM-010)}
       KAMBA_LOTE_IDENTITY_DB_URL: ${KAMBA_LOTE_IDENTITY_DB_URL:?o deploy passa a cadeia de ligacao do kamba_identity}

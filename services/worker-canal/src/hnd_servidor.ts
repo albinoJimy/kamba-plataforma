@@ -46,7 +46,7 @@ import {
   destinatarioPelaIdentidade,
   envioPeloSaida,
 } from "@kamba/core-ts/resposta";
-import { EnvSecretProvider, Secrets, isAmbiente } from "@kamba/core-ts/secrets";
+import { EnvSecretProvider, Secrets, cofreDosTokensDoWaba, isAmbiente } from "@kamba/core-ts/secrets";
 import { comTenant } from "@kamba/core-ts/tenant_guard";
 import pg from "pg";
 
@@ -277,9 +277,12 @@ async function principal(): Promise<void> {
   const log = instalar(SERVICE);
   const ambiente = process.env.KAMBA_ENV?.trim() ?? "dev";
   if (!isAmbiente(ambiente)) throw new Error("KAMBA_ENV fora de dev/staging/prod");
+  // KAM-332: o token de cada WABA pelo projecto Doppler dele, se o token de
+  // leitura estiver no ambiente; sem ele, o cofre do ambiente, como antes.
+  const { cofre: provider } = await cofreDosTokensDoWaba({ base: new EnvSecretProvider({ ambiente }), env: process.env });
   const cofre = await Secrets.arrancar({
     servico: SERVICE,
-    provider: new EnvSecretProvider({ ambiente }),
+    provider,
     obrigatorios: ambiente === "dev" ? [SEGREDO_DA_API] : [SEGREDO_DA_API, REF_DA_KEK],
   });
   // O `application_name` e o `produtor` do `conversation.mode_changed` (KAM-282):

@@ -284,7 +284,11 @@ class TestRepositorioReal(unittest.TestCase):
         # Sigstore).
         # KAM-333: o `worker-canal-hnd` declara a Graph API, um declarante novo de
         # um destino que ja existia (conta por declaracao, como o `consumidor`).
-        self.assertEqual(resumo["destinos"], 21)
+        # **KAM-332: de 21 para 25.** O `onboarding-lote`, o `worker-canal-consumidor`,
+        # o `worker-canal-entrada` e o `worker-canal-hnd` declaram `api.doppler.com`
+        # (o *token* de cada WABA do projecto `kamba-meta-tokens`): quatro declarantes
+        # novos de um destino que o proxy ja abria (KAM-250), sem FQDN novo.
+        self.assertEqual(resumo["destinos"], 25)
 
         _, resumo = licencas.verificar(ROOT)
         self.assertEqual(resumo["estados"]["pendente_de_decisao"], 2)  # redis e valkey: D12

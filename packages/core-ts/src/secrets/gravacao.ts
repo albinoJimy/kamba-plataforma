@@ -28,6 +28,7 @@
 
 import { nomeDaVariavel } from "./env.ts";
 import {
+  eConfiguracaoDoAmbiente,
   AmbienteErradoError,
   type Ambiente,
   CofreInacessivelError,
@@ -145,7 +146,7 @@ export class DopplerGravador implements GravadorDeSegredo {
   readonly #baseUrl: string;
 
   constructor(o: DopplerGravadorOpcoes) {
-    if (o.config !== o.ambiente) throw new AmbienteErradoError("doppler", o.ambiente, o.config);
+    if (!eConfiguracaoDoAmbiente(o.ambiente, o.config)) throw new AmbienteErradoError("doppler", o.ambiente, o.config);
     if (o.tokenServico.trim() === "") {
       throw new CofreInacessivelError("doppler", "service token de escrita não configurado");
     }
