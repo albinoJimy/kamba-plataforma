@@ -478,6 +478,9 @@ runcmd:
   #
   # NAO VERIFICADO: os subcomandos do Doppler estao marcados NAO VERIFICADO em
   # `ops/runbooks/secrets-export.md` §7, e nenhum destes correu.
+  #
+  # A configuracao e o *slug* do Doppler (`stg`, `prd`), e nao o nome do
+  # ambiente: os projectos foram criados com ele (KAM-341).
   - |
     set -euo pipefail
     referencia='${referencia_do_segredo_wireguard}'
@@ -491,7 +494,7 @@ runcmd:
       exit 1
     fi
     install -m 0600 /etc/wireguard/wg0.conf.modelo /etc/wireguard/wg0.conf
-    chave="$(doppler secrets get --project "$projecto" --config '${ambiente}' --plain "$nome")"
+    chave="$(doppler secrets get --project "$projecto" --config '${configuracao_do_cofre}' --plain "$nome")"
     printf 'PrivateKey = %s\n' "$chave" >> /etc/wireguard/wg0.conf
     unset chave
     systemctl enable --now wg-quick@wg0
@@ -512,7 +515,7 @@ runcmd:
       echo "host-base: o segredo $referencia nao se le, e o break-glass fica fechado." >&2
       exit 1
     fi
-    senha="$(doppler secrets get --project "$projecto" --config '${ambiente}' --plain "$nome")"
+    senha="$(doppler secrets get --project "$projecto" --config '${configuracao_do_cofre}' --plain "$nome")"
     printf 'KAMBA_SECRET_DB_BREAKGLASS_PASSWORD=%s\n' "$senha" >> /etc/kamba/breakglass.env
     unset senha
     chmod 0600 /etc/kamba/breakglass.env

@@ -99,10 +99,14 @@ em vez de conselhos.
    ```sh
    # NÃO VERIFICADO: confirmar o subcomando e as opções em docs.doppler.com.
    doppler secrets download --no-file --format json \
-       --project kamba --config staging \
+       --project kamba --config stg \
      | gpg --symmetric --cipher-algo AES256 \
-           --output "kamba-staging-$(date -u +%Y%m%dT%H%M%SZ).json.gpg"
+           --output "kamba-stg-$(date -u +%Y%m%dT%H%M%SZ).json.gpg"
    ```
+
+   A configuração é o *slug* do Doppler, e não o nome do ambiente: `stg` para
+   `staging` e `prd` para `prod` (confirmado pelo fundador a 2026-12-11, KAM-341).
+   O ficheiro leva o mesmo *slug*, para o passo 1 do §6 o poder conferir.
 
    O `--no-file` e o *pipe* existem para que o JSON em claro **não toque o
    disco**. Se a versão da CLI não tiver um equivalente, o procedimento é
@@ -111,7 +115,7 @@ em vez de conselhos.
 3. **Conferir a contagem contra o inventário**, sem abrir os valores:
 
    ```sh
-   gpg --decrypt kamba-staging-*.json.gpg \
+   gpg --decrypt kamba-stg-*.json.gpg \
      | python -c 'import json,sys; print(len(json.load(sys.stdin)))'
    ```
 
@@ -134,7 +138,7 @@ o `make smoke` passar**.
 
 | # | Passo | Verificação |
 |---|---|---|
-| 1 | Declarar o incidente e o ambiente. Confirmar, em voz alta, que o ficheiro é **do mesmo ambiente** | o nome do ficheiro e o `--config` coincidem |
+| 1 | Declarar o incidente e o ambiente. Confirmar, em voz alta, que o ficheiro é **do mesmo ambiente** | o *slug* no nome do ficheiro e o `--config` coincidem (`stg` ou `prd`) |
 | 2 | Criar o projecto e a configuração no cofre, se foi isso que se perdeu | a configuração existe e está vazia |
 | 3 | Decifrar para `tmpfs` e carregar | `doppler secrets upload <ficheiro>` (**NÃO VERIFICADO**, confirmar o subcomando) |
 | 4 | Conferir a contagem, como no §5.3 | igual ao export |

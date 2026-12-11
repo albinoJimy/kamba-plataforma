@@ -1766,6 +1766,25 @@ class TestOModuloDoHost(unittest.TestCase):
         self.assertTrue(grupos, "o ensaio nao leu os grupos das contas")
         self.assertEqual(grupos & {"adm", "systemd-journal", "wheel"}, set())
 
+    def test_o_cofre_e_lido_pelo_slug_da_configuracao(self) -> None:
+        """KAM-341: as configuracoes dos projectos Doppler chamam-se `stg` e `prd`."""
+        principal = (self.MODULO / "main.tf").read_text(encoding="utf-8")
+        [tabela] = re.findall(r"configuracao_do_cofre = \{(.*?)\}\[var\.ambiente\]", principal)
+        self.assertEqual(
+            dict(re.findall(r'(\w+) = "(\w+)"', tabela)),
+            {"dev": "dev", "staging": "stg", "prod": "prd"},
+        )
+        self.assertIn("configuracao_do_cofre           = local.configuracao_do_cofre", principal)
+        modelo = (self.MODULO / "cloud-init.yaml.tftpl").read_text(encoding="utf-8")
+        pedidos = re.findall(r"doppler secrets get [^\n]*", modelo)
+        self.assertEqual(len(pedidos), 2, "o WireGuard e o break-glass")
+        for pedido in pedidos:
+            self.assertIn("--config '${configuracao_do_cofre}'", pedido)
+        # Nenhum outro pedido ao cofre, de outra forma, leva o nome do ambiente.
+        for linha in modelo.splitlines():
+            if "doppler " in linha and not linha.lstrip().startswith(("#", "echo")):
+                self.assertNotIn("${ambiente}", linha)
+
     def test_o_perfil_de_revisao_so_existe_em_staging_nos_dois_lados(self) -> None:
         self.assertEqual(bg.AMBIENTES_DO_PERFIL["revisao"], ("staging",))
         variaveis = (self.MODULO / "variables.tf").read_text(encoding="utf-8")

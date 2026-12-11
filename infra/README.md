@@ -173,8 +173,9 @@ Uma referência de segredo tem a forma `<projecto>/<ID_EM_MAIÚSCULAS>`, onde o
 `segredo-de-outro-ambiente` — que é o teste negativo do critério 5.
 
 > **Uma divergência que este ticket teve de resolver para escrever a tabela.**
-> O `../ops/runbooks/secrets-export.md` escreve `--project kamba --config staging`,
-> isto é **um** projecto `kamba` com três configurações. O doc 09 §6 e o código
+> O `../ops/runbooks/secrets-export.md` escreve `--project kamba --config stg` (o
+> `--config` passou ao *slug* do Doppler no KAM-341), isto é **um** projecto `kamba`
+> com três configurações. O doc 09 §6 e o código
 > (`../packages/core-ts/src/secrets/doppler.ts`, que recusa o arranque quando
 > `config != ambiente`) dizem **três projectos** chamados `dev`, `staging` e
 > `prod`. Seguiu-se o doc 09 e o código, porque o comando do runbook está

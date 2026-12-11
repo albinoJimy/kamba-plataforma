@@ -16,6 +16,12 @@ locals {
     [for s in local.servicos_de_contentor : "${local.programa_breakglass} contentor ${s}"],
   )
 
+  # KAM-341: a configuracao de cada ambiente nos projectos Doppler e o
+  # *slug* do Doppler (`stg`, `prd`), confirmado pelo fundador a 2026-12-11; e a
+  # tabela `CONFIGURACAO_DO_DOPPLER` do `kamba_core.secrets` e do `core-ts`. Um
+  # ambiente fora dela falha no `plan`, em vez de pedir uma configuracao que nao existe.
+  configuracao_do_cofre = { dev = "dev", staging = "stg", prod = "prd" }[var.ambiente]
+
   cloud_init = templatefile("${path.module}/cloud-init.yaml.tftpl", {
     ambiente                        = var.ambiente
     utilizador                      = var.utilizador
@@ -24,6 +30,7 @@ locals {
     etiqueta_do_disco_nvme          = var.etiqueta_do_disco_nvme
     porta_wireguard                 = var.porta_wireguard
     referencia_do_segredo_wireguard = var.referencia_do_segredo_wireguard
+    configuracao_do_cofre           = local.configuracao_do_cofre
     # KAM-259: o acesso de excepcao auditado.
     chaves_ssh_de_breakglass         = var.chaves_ssh_de_breakglass
     referencia_do_segredo_breakglass = var.referencia_do_segredo_breakglass
