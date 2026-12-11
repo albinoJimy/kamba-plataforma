@@ -2,8 +2,9 @@
  * A purga da fila contra uma Valkey real (KAM-332, critério 6): o
  * `filaPelaValkey` remove os trabalhos do tenant de cada fila, em todos os
  * estados, e deixa os de outro. Precisa da `KAMBA_QUEUE_URL`, e **não está em
- * nenhuma suite do gate 8**: a `tests_lote` não levanta fila, e saltar é falhar.
- * Corre-se à mão contra a fila do gate (`gate_bd.com_contentor(..., com_fila=True)`).
+ * nenhuma suite do gate 8**: a `tests_lote` não levanta fila. Corre no gate 5
+ * (KAM-335), pelo `db/tests_integracao/test_offboarding_fila.py`, que lhe dá a
+ * fila do gate e trata o salto como falha.
  * Nada aqui é um dado real.
  */
 
