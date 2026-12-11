@@ -21,16 +21,18 @@
  * ## Idempotente do lado de fora
  *
  * O contrato que o KAM-098 deixou: um *crash* entre a chamada e a gravação do
- * passo repete-a, e por isso **um recurso que já não existe é sucesso**. Cancelar
- * a subscrição de um WABA que já não a tem responde, na Graph, com um erro que
- * **não** é um erro: medido no WABA de teste de *staging* a 2026-12-09 (KAM-248,
- * `docs/evidencia/KAM-248.md`), o `DELETE` repetido responde `200` com
- * `{"success":true}`, como o primeiro, e a repetição conclui pelo caminho normal.
- * O **404** continua tratado como sucesso — o recurso não está lá —, para um WABA
- * que deixou de existir (não medido); qualquer outro erro sobe e a fase fica por
- * concluir. O risco que fica é um 404 de outro sítio (um *proxy* mal
- * encaminhado), e decidir se o ramo fica é do KAM-332. Refazer a subscrição é
- * idempotente pela própria Graph (o simulador do KAM-024 modela-o assim).
+ * passo repete-a, e a repetição tem de concluir. Conclui sem ramo nenhum: medido
+ * no WABA de teste de *staging* a 2026-12-09 (KAM-248, `docs/evidencia/KAM-248.md`),
+ * o `DELETE` de uma subscrição que já não existe responde `200` com
+ * `{"success":true}`, como o primeiro.
+ *
+ * **Um 404 sobe, como qualquer outro erro** (KAM-332, critério 5): a fase fica por
+ * concluir e a regra `offboarding_fase_parada` avisa. A Graph não o dá à
+ * repetição, e um 404 de outro sítio (um *proxy* mal encaminhado) dava por
+ * desligado um canal que continua a receber *webhooks*. O caso que se perde é o
+ * WABA apagado pelo cliente (não medido): pára a fase, e o *runbook* da fase
+ * parada diz o que fazer. Refazer a subscrição é idempotente pela própria Graph
+ * (o simulador do KAM-024 modela-o assim).
  *
  * ## O *token* de cada WABA vem do cofre (KAM-218)
  *
@@ -54,7 +56,6 @@
 
 import { anelDaKek, decifrarToken, TokenCifradoInvalidoError } from "../onboarding/cifra.ts";
 import { CAMPOS_DE_WEBHOOK, type Graph } from "../onboarding/contrato.ts";
-import { GraphRecusouError } from "../onboarding/graph.ts";
 // O `id` da KEK vem do ficheiro estreito que o *gate* 9 dispensa.
 import { REF_DA_KEK } from "../onboarding/segredos.ts";
 import { SecretAusenteError, SecretRefInvalidaError, type SecretProvider } from "../secrets/port.ts";
@@ -82,14 +83,8 @@ export class CanalDaMetaPelaGraph implements CanalDaMeta {
   }
 
   async cancelarSubscricao(wabaId: string): Promise<void> {
-    const token = await this.#token(wabaId);
-    try {
-      await this.#graph.anularSubscricao(wabaId, token);
-    } catch (erro) {
-      // O recurso já não está lá: é o sucesso de uma repetição (ver a nota do módulo).
-      if (erro instanceof GraphRecusouError && erro.estado === 404) return;
-      throw erro;
-    }
+    // Sem ramo do 404: a repetição medida é um 200 (ver a nota do módulo).
+    await this.#graph.anularSubscricao(wabaId, await this.#token(wabaId));
   }
 
   async subscreverWebhooks(wabaId: string): Promise<void> {

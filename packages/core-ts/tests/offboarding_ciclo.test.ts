@@ -244,8 +244,10 @@ describe("o ciclo do off-boarding", () => {
 
 /**
  * A Graph falsa: guarda cada pedido (método e caminho) e responde pelo caminho.
- * Um `DELETE` ao `subscribed_apps` de um WABA desconhecido dá 404, como um
- * recurso que já não está lá; qualquer outro caminho dá 400.
+ * Um `DELETE` ao `subscribed_apps` de um WABA que já não tem a subscrição dá
+ * `200 {"success":true}`, como a Graph de *staging* respondeu à repetição
+ * (`docs/evidencia/KAM-248.md`); o `estadoDoDelete` troca-o por um erro.
+ * Qualquer outro caminho dá 400.
  */
 function graphFalsa(o: { conhecidos?: string[]; estadoDoDelete?: number } = {}) {
   const pedidos: { method: string; caminho: string; auth: string | undefined; corpo?: string }[] = [];
@@ -256,7 +258,7 @@ function graphFalsa(o: { conhecidos?: string[]; estadoDoDelete?: number } = {}) 
     if (m === null) return { status: 400, json: async () => ({ error: { code: 100 } }) };
     const waba = decodeURIComponent(m[1] ?? "");
     if (opcoes.method === "DELETE" && !(o.conhecidos ?? []).includes(waba)) {
-      return { status: o.estadoDoDelete ?? 404, json: async () => ({ error: { code: 100 } }) };
+      if (o.estadoDoDelete !== undefined) return { status: o.estadoDoDelete, json: async () => ({ error: { code: 100 } }) };
     }
     return { status: 200, json: async () => ({ success: true }) };
   };
@@ -276,12 +278,20 @@ describe("o adaptador da Meta (CanalDaMetaPelaGraph)", () => {
     );
   });
 
-  it("é idempotente do lado de fora: um WABA que já não tem a subscrição (404) é sucesso", async () => {
+  it("é idempotente do lado de fora: o DELETE repetido é o 200 medido, e conclui", async () => {
     const g = graphFalsa({ conhecidos: [] });
     const canal = new CanalDaMetaPelaGraph(g.graph, token);
     await canal.cancelarSubscricao("w1");
     await canal.cancelarSubscricao("w1");
     assert.equal(g.pedidos.length, 2);
+  });
+
+  it("um 404 sobe (KAM-332): um proxy mal encaminhado não dá por desligado um canal vivo", async () => {
+    const g = graphFalsa({ conhecidos: [], estadoDoDelete: 404 });
+    await assert.rejects(
+      new CanalDaMetaPelaGraph(g.graph, token).cancelarSubscricao("w1"),
+      (e: unknown) => e instanceof GraphRecusouError && e.estado === 404,
+    );
   });
 
   it("outro erro da Graph sobe, e a fase fica por concluir", async () => {

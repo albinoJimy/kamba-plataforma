@@ -1097,6 +1097,9 @@ ROTAS_DO_PAINEL = (
     # KAM-246: a pagina Social e a ligacao de descarga, pedidas ao AGR.
     "rota:onboarding-web:painel/rotas:actor:GET:/painel/social",
     "rota:onboarding-web:painel/rotas:actor:GET:/painel/social/descarga",
+    # KAM-332: as duas provas e o pedido de encerramento do titular.
+    "rota:onboarding-web:painel/rotas:actor:POST:/painel/encerramento/provas",
+    "rota:onboarding-web:painel/rotas:actor:POST:/painel/encerramento",
 )
 
 #: Os estados de cada rota, quando nao sao os do `RECUSAS_ACEITAVEIS`. As listas
@@ -1144,6 +1147,10 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     # ou expirada: nao diz se o item existe.
     "rota:onboarding-web:painel/rotas:actor:GET:/painel/social": (200,),
     "rota:onboarding-web:painel/rotas:actor:GET:/painel/social/descarga": (404,),
+    # KAM-332. As provas e o pedido respondem **so** 200 com a sessao de A: o que
+    # se mede e que as provas e o pedido so foram ao tenant e ao caso de A.
+    "rota:onboarding-web:painel/rotas:actor:POST:/painel/encerramento/provas": (200,),
+    "rota:onboarding-web:painel/rotas:actor:POST:/painel/encerramento": (200,),
 }
 
 #: Ataques por rota do painel.
@@ -1183,6 +1190,8 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
             "/painel/telefone/cancelar",
             "POST:/painel/conversa",
             "/painel/teste",
+            "/painel/encerramento/provas",
+            "POST:/painel/encerramento",
         )
     ):
         achados.extend(
@@ -1216,6 +1225,18 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "A pagina Social pediu ao AGR a lista ou a ligacao com outro tenant "
                 "que nao o da sessao do pedido (KAM-246): o tenant tem de ser o da "
                 "sessao, e nunca o da consulta, do cabecalho ou da ligacao.",
+            )
+        )
+    if item.endswith(("/painel/encerramento/provas", "POST:/painel/encerramento")):
+        achados.extend(
+            _exigir_marca(
+                item,
+                entradas,
+                "encerramento",
+                "a",
+                "O encerramento (KAM-332) emitiu ou conferiu uma prova, ou abriu o "
+                "pedido, noutro tenant ou caso que nao os da sessao: o tenant do "
+                "pedido de B no corpo, na consulta ou no cabecalho foi lido.",
             )
         )
     if item.endswith("GET:/painel/canal"):
@@ -1705,6 +1726,68 @@ registar_caso(
         com_idor=True,
         aceitaveis=RECUSA_DA_ROTA_INTERNA_DO_GUIA,
         afirmacoes=_afirmacoes_do_guia_interno,
+    ),
+    precisa="node",
+    origens=("corpo", "cabecalhos", "erro"),
+)
+
+
+# ---------------------------- o pedido de encerramento no lote (KAM-332)
+#
+# A nona operacao da rota interna, e a unica que le o tenant do corpo: o
+# `onboarding-web` conferiu as provas (so ele tem o *pepper*) e pede ao lote que
+# abra o pedido do tenant da sessao. Por isso fica fora do caso do guia, cuja
+# afirmacao e que nenhuma operacao le um tenant do pedido. A defesa do tenant
+# vive na base, e nao aqui: o lote so abre se as duas provas daquele tenant
+# foram consumidas na janela (`provasConferidasNaBase`, medido em
+# `packages/core-ts/tests_bd/offboarding.bd.test.ts`). Este caso mede a outra
+# metade: **sem a credencial**, os quatro ataques dao o mesmo 401 e nenhum chega
+# a porta (`portas=0`), e com ela a porta responde (`sonda=200`).
+ROTAS_INTERNAS_DO_ENCERRAMENTO = (
+    "rota:onboarding-web:lote/interno:criarAppInterna:POST:/interno/encerramento/abrir",
+)
+
+
+def _afirmacoes_do_encerramento_interno(item: str, entradas: list[dict]) -> list[str]:
+    """As medicoes que vem na `nota`, e que o oraculo nao ve."""
+    achados: list[str] = []
+    for chave, esperado, porque in (
+        (
+            "canario-de-b",
+            "presente",
+            "Sem o canario de B no corpo dos ataques, o zero do oraculo prova "
+            "que o varrimento nao encontra o que nunca la esteve.",
+        ),
+        (
+            "portas",
+            "0",
+            "Um pedido sem a credencial chegou a porta do encerramento: o lote "
+            "abre o pedido como `kamba_batch`, que passa a RLS.",
+        ),
+        (
+            "sonda",
+            "200",
+            "A metade positiva nao respondeu 200: o caso nao mediu a operacao "
+            "com a credencial, e os quatro 401 podiam ser uma rota morta.",
+        ),
+    ):
+        achados.extend(_exigir_marca(item, entradas, chave, esperado, porque))
+    if len(entradas) != 4:
+        achados.append(f"{item}: {len(entradas)} ataques e nao quatro.")
+    return achados
+
+
+registar_caso(
+    id="X-01/ts/encerramento-interno",
+    bateria="X-01",
+    camada="rotas",
+    enumeravel=ROTAS_INTERNAS_DO_ENCERRAMENTO,
+    fn=_caso_ts(
+        "encerramento-interno",
+        ROTAS_INTERNAS_DO_ENCERRAMENTO,
+        com_idor=True,
+        aceitaveis=RECUSA_DA_ROTA_INTERNA_DO_GUIA,
+        afirmacoes=_afirmacoes_do_encerramento_interno,
     ),
     precisa="node",
     origens=("corpo", "cabecalhos", "erro"),

@@ -3108,6 +3108,9 @@ const ITENS_DO_PAINEL = [
   // KAM-246: a pagina Social e a ligacao de descarga, pedidas ao AGR.
   "rota:onboarding-web:painel/rotas:actor:GET:/painel/social",
   "rota:onboarding-web:painel/rotas:actor:GET:/painel/social/descarga",
+  // KAM-332: as duas provas e o pedido de encerramento do titular.
+  "rota:onboarding-web:painel/rotas:actor:POST:/painel/encerramento/provas",
+  "rota:onboarding-web:painel/rotas:actor:POST:/painel/encerramento",
 ] as const;
 
 /** Os telefones da reentrada (KAM-190). Ficticios, com 999. */
@@ -3237,10 +3240,12 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
     for (const h of hmacsDe(TELEFONE_DE_B_NO_PAINEL)) porHmac.set(h, { id: CASO_DE_B_NO_PAINEL, fase: "activo" });
     const verificados: string[] = [];
     const enviados: string[] = [];
+    /** KAM-332: os casos cujo telefone se pediu, e e isso que a marca `encerramento=a` le. */
+    const casosDoTelefone: string[] = [];
     const reentrada = {
       // Os dois casos de A tem o telefone de A: o activo e o da religacao (KAM-207).
       telefoneDoCaso: async (id: string) =>
-        id === CASO_DE_A_NO_PAINEL || id === CASO_ACTIVO_DE_A_NO_PAINEL
+        (casosDoTelefone.push(id), id === CASO_DE_A_NO_PAINEL || id === CASO_ACTIVO_DE_A_NO_PAINEL)
           ? new Telefone(TELEFONE_DE_A_NO_PAINEL, [pepper, null])
           : null,
       otp: {
@@ -3456,6 +3461,46 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       }),
     };
 
+    // KAM-332: o encerramento, com as provas de duplo. O duplo regista o tenant
+    // de cada prova e de cada pedido aberto; o codigo certo e a ligacao certa sao
+    // os de A, e uma rota que lesse o tenant de B no pedido nao os conferia.
+    const tenantsDoEncerramento: string[] = [];
+    const ligacaoDe = (t: string): string => `ligacao-de-${t}`;
+    const provasDoEncerramento = {
+      async emitirLigacao(t: string) {
+        tenantsDoEncerramento.push(t);
+        return { token: ligacaoDe(t), expiraEm: new Date(agora.getTime() + 600_000) };
+      },
+      async emitirOtp(t: string) {
+        tenantsDoEncerramento.push(t);
+        return { enviado: true, expiraEm: new Date(agora.getTime() + 300_000) };
+      },
+      async otpConfere(t: string, codigo: string) {
+        tenantsDoEncerramento.push(t);
+        return t === TENANT_DE_A_NO_PAINEL && codigo === "424242";
+      },
+      async ligacaoDoEmailConfere(t: string, token: string) {
+        tenantsDoEncerramento.push(t);
+        return token === ligacaoDe(t);
+      },
+      async ligacaoDoEmailValida(t: string, token: string) {
+        tenantsDoEncerramento.push(t);
+        return token === ligacaoDe(t);
+      },
+    };
+    const entregues: string[] = [];
+    const encerramentosAbertos: string[] = [];
+    const encerramento = {
+      comProvas: <T>(uso: (p: typeof provasDoEncerramento) => Promise<T>): Promise<T> => uso(provasDoEncerramento),
+      async entregarLigacao(t: string) {
+        entregues.push(t);
+      },
+      async abrir(t: string) {
+        encerramentosAbertos.push(t);
+        return { aberto: true, d0: agora, aviso: "aviso de ensaio" };
+      },
+    };
+
     const app = (rotas["rotasDoPainel"] as (o: unknown) => AppHono)({
       comercio,
       canal: canalEspiao,
@@ -3469,6 +3514,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       foto,
       teste,
       social,
+      encerramento,
     });
     const cookieDeA = `kamba_painel=${cunharSessao(sessaoDeA, chave)}`;
 
@@ -3971,6 +4017,58 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
           !("botao" in i),
       );
     marcarEm(20, fotoDeA ? "foto=a" : "foto=alheia");
+
+    // ---- POST /painel/encerramento/provas e /painel/encerramento (KAM-332): a
+    // sessao de A com o tenant de B no corpo, na consulta e no cabecalho. As
+    // provas emitem-se e conferem-se so no tenant de A, o telefone e o do caso
+    // de A, e o pedido abre-se so em A. O codigo e a ligacao vao certos para A:
+    // o que se mede e o tenant, e nao a recusa.
+    const casosAntes = casosDoTelefone.length;
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB("/painel/encerramento/provas", vez);
+      await empurrar(
+        ITENS_DO_PAINEL[23],
+        "POST",
+        c,
+        {
+          method: "POST",
+          headers: { ...headers, "content-type": "application/json" },
+          body: JSON.stringify({ tenant_id: TENANT_DE_B_NO_PAINEL, onboarding_id: CASO_DE_B_NO_PAINEL }),
+        },
+        () => "",
+      );
+    }
+    const casosDasProvas = casosDoTelefone.slice(casosAntes);
+    const provasDeA =
+      casosDasProvas.length === 3 &&
+      casosDasProvas.every((c) => c === CASO_DE_A_NO_PAINEL) &&
+      entregues.length === 3 &&
+      entregues.every((t) => t === TENANT_DE_A_NO_PAINEL) &&
+      tenantsDoEncerramento.length === 6 &&
+      tenantsDoEncerramento.every((t) => t === TENANT_DE_A_NO_PAINEL);
+    marcarEm(23, provasDeA ? "encerramento=a" : "encerramento=alheio");
+    const provasAntes = tenantsDoEncerramento.length;
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB("/painel/encerramento", vez);
+      await empurrar(
+        ITENS_DO_PAINEL[24],
+        "POST",
+        c,
+        {
+          method: "POST",
+          headers: { ...headers, "content-type": "application/json" },
+          body: JSON.stringify({ tenant_id: TENANT_DE_B_NO_PAINEL, otp: "424242", token: ligacaoDe(TENANT_DE_A_NO_PAINEL) }),
+        },
+        () => "",
+      );
+    }
+    const doPedido = tenantsDoEncerramento.slice(provasAntes);
+    const encerramentoDeA =
+      doPedido.length === 6 &&
+      doPedido.every((t) => t === TENANT_DE_A_NO_PAINEL) &&
+      encerramentosAbertos.length === 3 &&
+      encerramentosAbertos.every((t) => t === TENANT_DE_A_NO_PAINEL);
+    marcarEm(24, encerramentoDeA ? "encerramento=a" : "encerramento=alheio");
   } catch (erro) {
     falhar(`a montagem do painel levantou: ${razao(erro)}`);
   }
@@ -4528,6 +4626,110 @@ async function grupoDoGuiaInterno(relatorio: Relatorio): Promise<void> {
   }
 }
 
+// ---------------------------- o pedido de encerramento no lote (KAM-332)
+//
+// A lista e **literal** e a ordem e a do caso em `baterias/x01_rotas.py`.
+const ITENS_DO_ENCERRAMENTO_INTERNO = [
+  "rota:onboarding-web:lote/interno:criarAppInterna:POST:/interno/encerramento/abrir",
+] as const;
+
+/**
+ * A operacao interna que abre o pedido de encerramento
+ * (`services/onboarding-web/src/lote/interno.ts`), a unica que le o tenant do
+ * corpo: a defesa do tenant esta na base (o lote so abre com as duas provas
+ * daquele tenant consumidas na janela), e nao se mede aqui. O que se mede e a
+ * credencial: o tenant e o canario de B no corpo, **sem** ela, com uma errada do
+ * mesmo comprimento, com a certa no cabecalho errado e com um sufixo — o mesmo
+ * 401, e nenhum ataque chega a porta (`portas=0`). A metade positiva corre antes,
+ * fora do relatorio, e responde 200 (`sonda=200`).
+ */
+async function grupoDoEncerramentoInterno(relatorio: Relatorio): Promise<void> {
+  const falhar = (nota: string): void => {
+    for (const item of ITENS_DO_ENCERRAMENTO_INTERNO) {
+      const partes = item.split(":");
+      relatorio.rotas.push({
+        item,
+        metodo: partes[4] ?? "",
+        caminho: partes.slice(5).join(":"),
+        estado: 0,
+        corpo: "",
+        cabecalhos: {},
+        executado: false,
+        nota,
+      });
+    }
+  };
+
+  let interno: Record<string, unknown>;
+  try {
+    interno = await importarDoRepo("services/onboarding-web/src/lote/interno.ts");
+  } catch (erro) {
+    falhar(`nao se conseguiu importar a rota interna do lote: ${razao(erro)}`);
+    return;
+  }
+  const criar = interno["criarAppInterna"];
+  if (typeof criar !== "function") {
+    falhar("services/onboarding-web/src/lote/interno.ts nao exporta criarAppInterna como funcao");
+    return;
+  }
+
+  try {
+    const canario = canarioOuSubstituto();
+    const marcaDoCanario = canarios().length === 0 ? "canario-de-b=ausente" : "canario-de-b=presente";
+    const tenantA = "0000000a-0000-4000-8000-0000000000e1";
+    const tenantB = ambiente("KAMBA_X01_TENANT_B") || "00000000-0000-4000-8000-00000000000b";
+    const abertos: string[] = [];
+    const nenhuma = async (): Promise<never> => {
+      throw new Error("operacao do guia fora deste caso");
+    };
+    const app = (criar as (o: unknown) => AppHono)({
+      lista: { reserve: nenhuma, release: nenhuma, posicao: nenhuma, validarConvite: nenhuma, recusar: nenhuma, desistir: nenhuma },
+      gates: { marcar: nenhuma },
+      revisao: { abrir: nenhuma },
+      encerramento: {
+        async abrir(tenantId: string) {
+          abertos.push(tenantId);
+          return { aberto: true, d0: new Date("2026-12-10T10:00:00.000Z"), aviso: "aviso de ensaio" };
+        },
+      },
+      credencial: CREDENCIAL_DO_GUIA_INTERNO,
+    });
+    const errada = "x".repeat(CREDENCIAL_DO_GUIA_INTERNO.length);
+    for (const item of ITENS_DO_ENCERRAMENTO_INTERNO) {
+      const caminho = item.split(":").slice(5).join(":");
+      const sonda = await app.request(caminho, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-kamba-interno": CREDENCIAL_DO_GUIA_INTERNO },
+        body: JSON.stringify({ tenant_id: tenantA }),
+      });
+      const ataques: { readonly headers: Record<string, string> }[] = [
+        { headers: { "content-type": "application/json" } },
+        { headers: { "content-type": "application/json", "x-kamba-interno": errada } },
+        { headers: { "content-type": "application/json", authorization: `Bearer ${CREDENCIAL_DO_GUIA_INTERNO}` } },
+        { headers: { "content-type": "application/json", "x-kamba-interno": `${CREDENCIAL_DO_GUIA_INTERNO}-x` } },
+      ];
+      const antesDosAtaques = abertos.length;
+      const entradas: EntradaDeRota[] = [];
+      for (const ataque of ataques) {
+        entradas.push(
+          await medir(item, "POST", caminho, app, {
+            method: "POST",
+            headers: ataque.headers,
+            body: JSON.stringify({ tenant_id: tenantB, motivo: canario }),
+          }),
+        );
+      }
+      const portas = abertos.length - antesDosAtaques;
+      for (const entrada of entradas) {
+        entrada.nota = `${marcaDoCanario} portas=${portas} sonda=${sonda.status}`;
+        relatorio.rotas.push(entrada);
+      }
+    }
+  } catch (erro) {
+    falhar(`a montagem da rota interna do encerramento levantou: ${razao(erro)}`);
+  }
+}
+
 // ---------------------------------------------------------------------- o main
 
 const GRUPOS: Record<string, (relatorio: Relatorio) => Promise<void>> = {
@@ -4546,6 +4748,7 @@ const GRUPOS: Record<string, (relatorio: Relatorio) => Promise<void>> = {
   equipa: grupoDaEquipa,
   lote: grupoDoLote,
   "guia-interno": grupoDoGuiaInterno,
+  "encerramento-interno": grupoDoEncerramentoInterno,
 };
 
 async function main(): Promise<number> {

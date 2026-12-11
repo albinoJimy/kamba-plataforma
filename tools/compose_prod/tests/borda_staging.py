@@ -263,6 +263,9 @@ def rotas_de(pasta: Path) -> set[str]:
 
 _EQUIPA = "a consola da equipa nao se monta sem o fornecedor de identidade (KAM-196)"
 _GUIA = "o guia so se monta com as quatro variaveis dele, que staging nao passa; quem o ligar poe-no na borda"
+#: KAM-332: o pedido de encerramento do titular. Sem fornecedor de e-mail, a ligacao nao sai e
+#: o primeiro passo responde 503; a borda leva as duas quando o criterio 1 fechar (KAM-115).
+_ENCERRAMENTO = "o pedido do titular espera o fornecedor de e-mail (KAM-332, criterio 1); quem o ligar poe-no na borda"
 
 #: O que um servico serve e a borda **nao** encaminha, e porque. Fechada: uma rota
 #: nova sem linha na borda nem aqui avermelha, e uma linha daqui sem rota tambem.
@@ -286,6 +289,7 @@ FORA_DA_BORDA: dict[str, dict[str, str]] = {
              "/api/lista/convite", "/api/lista/recusar", "/api/lista/desistir"),
             _GUIA,
         ),
+        **dict.fromkeys(("/painel/encerramento", "/painel/encerramento/provas"), _ENCERRAMENTO),
     },
     "pay": {
         "/healthz": "a sonda e do compose; na borda, o `/healthz` e o do gwy",

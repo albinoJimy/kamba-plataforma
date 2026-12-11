@@ -137,8 +137,14 @@ export const ACTOR_DO_ENCERRAMENTO = "kamba_batch:offboarding";
 export interface ProvasDoTitular {
   /** O OTP mandado ao telefone provado do dono confere? */
   otpConfere(tenantId: string, codigo: string): Promise<boolean>;
-  /** A ligação mandada ao e-mail registado foi aberta com este *token*? */
+  /** A ligação mandada ao e-mail registado foi aberta com este *token*? Consome-a. */
   ligacaoDoEmailConfere(tenantId: string, token: string): Promise<boolean>;
+  /**
+   * A ligação confere, **sem a consumir**? Opcional: quem a tem deixa o
+   * `provasEmFalta` gastar a ligação só com o OTP certo (KAM-332). Sem ela, a
+   * ligação consome-se sempre, como antes.
+   */
+  ligacaoDoEmailValida?(tenantId: string, token: string): Promise<boolean>;
 }
 
 /**

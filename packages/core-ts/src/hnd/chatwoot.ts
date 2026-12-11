@@ -402,8 +402,8 @@ export interface ConfiguracaoDoArquivo extends Transporte {
  * `status: suspended`. Medido na imagem fixada (`docs/evidencia/KAM-233.md`
  * §5): 200 e o estado no corpo, 200 outra vez numa repetição, 404 numa conta
  * que não existe, e a conta suspensa a recusar com 401 a API dela, a *inbox*
- * incluída. **Não apaga nada**: o `DELETE` da conta destrói as conversas, e o
- * encerramento não o usa.
+ * incluída. O arquivo **não apaga nada**: quem apaga é o `apagarConta`, na purga
+ * do D30 (KAM-332), porque o `DELETE` da conta destrói as conversas.
  */
 export class ArquivoDoChatwoot implements ArquivoDoProvedor {
   readonly #chamador: Chamador;
@@ -436,6 +436,38 @@ export class ArquivoDoChatwoot implements ArquivoDoProvedor {
       throw new RespostaInesperadaError(caminho, 200, "a conta nao ficou suspensa");
     }
     return "arquivada";
+  }
+
+  /**
+   * A conta apagada, com as conversas dela (KAM-332, critério 6): a purga do D30.
+   *
+   * **A forma do pedido é NÃO VERIFICADO**: `DELETE /platform/api/v1/accounts/<id>`
+   * com o *token* da Platform API, um 2xx quando apaga e um 404 numa conta que já
+   * não existe, por analogia com o `PATCH` medido acima — ninguém o mediu na
+   * imagem fixada, nem se o Chatwoot apaga logo ou num *job* dele. O ensaio de
+   * contrato fixa esta forma contra um duplo; o simulacro em *staging* mede-a.
+   *
+   * O 404 conta como «já não existe» **só com duas confirmações**: a sonda diz
+   * que a base é um Chatwoot (achado 5 do KAM-233), e a leitura da própria conta,
+   * na família da rota do `PATCH` medido, também dá 404. Uma imagem que não
+   * encaminhasse o `DELETE` respondia 404 a ele e 200 à leitura: a unidade
+   * falha, em vez de dar por apagadas conversas que ficaram (revisão adversarial).
+   */
+  async apagarConta(accountId: number): Promise<"apagada" | "inexistente"> {
+    try {
+      await this.#chamador.vazio("DELETE", `/platform/api/v1/accounts/${accountId}`, this.#tokenDaPlataforma, {});
+    } catch (erro) {
+      if (!(erro instanceof RespostaInesperadaError) || erro.estado !== 404) throw erro;
+      await this.#chamador.json<unknown>("GET", CAMINHO_DA_SONDA, this.#tokenDaPlataforma, {});
+      try {
+        await this.#chamador.json<unknown>("GET", `/platform/api/v1/accounts/${accountId}`, this.#tokenDaPlataforma, {});
+      } catch (lida) {
+        if (lida instanceof RespostaInesperadaError && lida.estado === 404) return "inexistente";
+        throw lida;
+      }
+      throw erro;
+    }
+    return "apagada";
   }
 }
 
