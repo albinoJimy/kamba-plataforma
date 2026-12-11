@@ -22,6 +22,7 @@ function app(estado: "waiting" | "degraded", aceite = true) {
   const disparados: unknown[] = [];
   const hono = criarAppDoHnd({
     credencial: () => "certa",
+    credencialDaEntrada: () => "da-entrada",
     maquina: {
       async disparar(alvo, gatilho) {
         disparados.push([alvo.tenantId, alvo.conversationId, gatilho]);
@@ -57,6 +58,16 @@ test("sem a credencial interna, 401 e o HND nao e chamado", async () => {
     assert.equal((await post(a.hono, "/internal/handoff", PEDIDO, cab)).status, 401);
   }
   assert.equal(a.abertos.length, 0);
+});
+
+test("a credencial da entrada abre a passagem, e nao pausa conversas (decisao 3A, KAM-333)", async () => {
+  const a = app("waiting");
+  const cab = { [CABECALHO_INTERNO]: "da-entrada" };
+  assert.equal((await post(a.hono, "/internal/handoff", PEDIDO, cab)).status, 200);
+  assert.equal(a.abertos.length, 1);
+  const pausa = { tenant_id: T, conversation_id: V, motivo: "handoff_degradado" };
+  assert.equal((await post(a.hono, "/internal/modos/pausa", pausa, cab)).status, 401);
+  assert.equal(a.disparados.length, 0);
 });
 
 test("um pedido sem um campo, ou com um id que nao e UUID, e 400", async () => {

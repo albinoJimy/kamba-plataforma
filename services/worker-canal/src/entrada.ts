@@ -170,8 +170,8 @@ const VARIAVEL_DA_FILA = "KAMBA_QUEUE_URL";
 const VARIAVEL_DA_PORTA = "ENTRADA_PORT";
 /** O anfitrião do HND (KAM-333). Sem ela, o «Falar com a loja» só muda o modo. */
 const VARIAVEL_DO_HND = "KAMBA_HND_URL";
-/** A credencial que o HND verifica: a mesma que o AGR lhe apresenta. */
-const SEGREDO_DO_HND = "agr_internal_token";
+/** A credencial que o HND aceita so no `POST /internal/handoff` (decisao «3A», KAM-333). */
+const SEGREDO_DO_HND = "hnd_internal_token";
 /** O tecto do pedido ao HND: o pior caso dele, três chamadas de 2,5 s. */
 const ESPERA_DO_HND_MS = 10_000;
 
@@ -416,7 +416,7 @@ async function credencialDoHnd(env: Readonly<Record<string, string | undefined>>
     provider: new EnvSecretProvider({ ambiente: ambienteDaMidia(env), env }),
     obrigatorios: [SEGREDO_DO_HND],
   });
-  return () => cofre.get(SEGREDO_DO_HND); // kamba:secrets-inventory dinamico a constante SEGREDO_DO_HND deste ficheiro e a dona do nome; alcanca agr_internal_token
+  return () => cofre.get(SEGREDO_DO_HND); // kamba:secrets-inventory dinamico a constante SEGREDO_DO_HND deste ficheiro e a dona do nome; alcanca hnd_internal_token
 }
 
 export function criarApp(registo?: Logger): Hono {

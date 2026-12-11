@@ -39,6 +39,11 @@ export interface MontagemDoHnd {
   readonly maquina: Pick<MaquinaDeModos, "disparar">;
   /** Lida a cada pedido: o segredo roda (`agr_internal_token`). */
   readonly credencial: () => Promise<string> | string;
+  /**
+   * A da entrada (`hnd_internal_token`, decisao «3A» do fundador de 2026-12-11, KAM-333):
+   * vale so no `POST /internal/handoff`. Quem a tem nao pausa conversas nem corre turnos do AGR.
+   */
+  readonly credencialDaEntrada?: () => Promise<string> | string;
   readonly log?: Logger;
 }
 
@@ -89,7 +94,11 @@ export function criarAppDoHnd(m: MontagemDoHnd): Hono {
   });
 
   app.post("/internal/handoff", async (c) => {
-    if (!segredoConfere(c.req.header(CABECALHO_INTERNO) ?? null, await m.credencial())) {
+    const recebida = c.req.header(CABECALHO_INTERNO) ?? null;
+    const confere =
+      segredoConfere(recebida, await m.credencial()) ||
+      (m.credencialDaEntrada !== undefined && segredoConfere(recebida, await m.credencialDaEntrada()));
+    if (!confere) {
       return c.json({ error: "unauthorized" }, 401);
     }
     const pedido = lerPedido(await c.req.json().catch(() => null));
