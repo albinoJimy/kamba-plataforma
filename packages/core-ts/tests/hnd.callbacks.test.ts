@@ -180,6 +180,33 @@ describe("a leitura do corpo", () => {
     assert.equal(acontecimento?.mensagemId, null);
   });
 
+  it("le o conversation_status_changed na forma do Chatwoot 4.18, com a conversa no topo (KAM-333)", () => {
+    // `AgentBotListener#conversation_status_changed`: `conversation.webhook_data.merge(event:,
+    // changed_attributes:)`. Sem `conversation`; o agente em `meta.assignee`.
+    const acontecimento = lerAcontecimento({
+      event: "conversation_status_changed",
+      id: 9001,
+      status: "resolved",
+      custom_attributes: { [ATRIBUTO_DO_HANDOFF]: "h_abc" },
+      meta: { assignee: { id: 7, name: "Beto" }, sender: { id: 3 } },
+      messages: [],
+      changed_attributes: [{ status: { previous_value: "open", current_value: "resolved" } }],
+    });
+    assert.equal(acontecimento?.acontecimento, "estado_mudou");
+    assert.equal(acontecimento?.externalId, "9001");
+    assert.equal(acontecimento?.handoffId, "h_abc");
+    assert.equal(acontecimento?.estado, "resolved");
+    assert.equal(acontecimento?.resolver, "7");
+  });
+
+  it("uma mensagem sem `conversation` nao se le pelo topo do corpo (KAM-333)", () => {
+    const corpo = { ...doAgente() } as Record<string, unknown>;
+    const conversa = corpo["conversation"] as Record<string, unknown>;
+    delete corpo["conversation"];
+    Object.assign(corpo, { custom_attributes: conversa["custom_attributes"] });
+    assert.equal(lerAcontecimento(corpo as Corpo), null);
+  });
+
   it("**os tres tipos que nao tratamos devolvem null**", () => {
     // O provedor manda cinco (`docs/tecnica/01` §11.3) e aceitamos dois. Os
     // outros tres sao recusados pelo chamador com 401, e nao ignorados com um
