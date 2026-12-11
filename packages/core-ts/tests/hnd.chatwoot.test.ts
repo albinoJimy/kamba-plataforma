@@ -163,12 +163,13 @@ function aberturaBoa(url: string): Resposta {
 }
 
 describe("o provisionamento (criterio 1 e 2)", () => {
-  it("**sao sete pedidos: os seis que o spike mediu e o secret do bot** (KAM-333)", async () => {
+  it("**sao seis pedidos, pela ordem que o spike mediu**", async () => {
     const { provisionador, pedidos } = montarProvisionamento(provisionamentoBom);
     const criada = await provisionador.criarConta("t1");
 
+    // KAM-333: um setimo, a leitura do secret do bot, vem depois destes (ver o teste do secret).
     assert.deepEqual(
-      pedidos.map((p) => p.url.replace("http://chatwoot.localhost:3000", "")),
+      pedidos.slice(0, 6).map((p) => p.url.replace("http://chatwoot.localhost:3000", "")),
       [
         "/platform/api/v1/accounts",
         "/platform/api/v1/users",
@@ -176,7 +177,6 @@ describe("o provisionamento (criterio 1 e 2)", () => {
         "/api/v1/accounts/10/inboxes",
         "/platform/api/v1/agent_bots",
         "/api/v1/accounts/10/inboxes/20/set_agent_bot",
-        "/api/v1/accounts/10/agent_bots/30",
       ],
     );
     assert.deepEqual(criada.conta, {
@@ -260,6 +260,7 @@ describe("o provisionamento (criterio 1 e 2)", () => {
     assert.equal(criada.segredoDoBot, SEGREDO);
     const lido = pedidos.find((p) => p.url.endsWith("/agent_bots/30"));
     assert.equal(lido?.metodo, "GET");
+    assert.equal(pedidos.at(-1), lido, "e o ultimo pedido, depois do set_agent_bot");
     assert.equal(lido?.token, DO_UTILIZADOR);
     const bot = pedidos.find((p) => p.url.endsWith("/platform/api/v1/agent_bots"));
     assert.ok(!("secret" in (bot?.corpo ?? {})), "o nosso secret nao vai: o Chatwoot ignora-o");
