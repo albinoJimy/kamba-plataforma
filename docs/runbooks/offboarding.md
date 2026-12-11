@@ -98,6 +98,42 @@ SELECT format('SELECT %L AS tabela, count(*) AS linhas FROM %I.%I WHERE tenant_i
 **A evidência** vai para o anexo do KAM-332: o comando de cada passo, a saída redigida (sem ids da Meta, sem
 telefones fora da série 999, sem nomes de nó) e o resultado do varrimento.
 
+## 5. Ligar o *token* de leitura do projecto `kamba-meta-tokens` (KAM-332)
+
+O `onboarding-lote`, o `worker-canal-consumidor`, a entrada do `worker-canal` e, em *staging*, o `worker-canal-hnd`
+leem o *token* de cada WABA (`meta_client_token`, e o `meta_pin_2fa`) do projecto Doppler `kamba-meta-tokens` **só**
+quando `KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA` está no ambiente. Vazio, que é a omissão nos dois *compose* e no
+k3s de *staging*, leem-no do ambiente, como antes. Com ele, essas duas famílias **não** se procuram no ambiente: um
+*token* que ainda viva em variável deixa de se ler, e o canal dele pára. O pedido vai à configuração do ambiente
+pelo *slug* do Doppler: `stg` em *staging*, `prd` em `prod`.
+
+**Com o *token* de leitura, o Doppler passa a ser condição de arranque destes processos**: cada um descarrega a
+configuração antes de aceitar trabalho, e um Doppler que não responde, ou um *token* recusado, deixa-os a reiniciar
+(na entrada, pára o CHR, as activações e o AGR, e não só o canal).
+
+**A ordem de operação**, do fundador, por ambiente (`staging` e depois `prod`):
+
+1. Listar os *tokens* de canal que hoje vivem no ambiente dos servidores: as variáveis
+   `KAMBA_SECRET_META_CLIENT_TOKEN__<sufixo>`.
+2. Copiar cada uma para a configuração do ambiente no projecto `kamba-meta-tokens` (`stg` ou `prd`), **com o mesmo
+   nome**, e com o **criptograma** que o processo recebe, e não o valor em claro: o leitor decifra-o com a KEK do
+   ambiente, que não vai para o projecto. Em *staging* o criptograma do canal da loja só existe no Secret
+   `kamba-staging-valores` (o Doppler do nó tem o valor em claro, que o comando `segredos` cifra): copia-se dessa
+   chave do Secret, no nó, sem o mostrar no terminal. Depois de uma rotação da KEK, repete-se a cópia.
+3. Confirmar no painel do Doppler que cada nome copiado existe na configuração certa. Não se mostra o valor.
+4. Só então pôr o *token* de leitura no ambiente dos servidores, e reiniciar os processos. No k3s de *staging*, na
+   chave `KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA` do Secret: dado pelo Doppler do nó, entra em cada corrida
+   seguinte do `segredos`.
+5. Medir: os processos arrancam sem reinícios, um envio do Outbound e uma fase `canal` de ensaio leem o *token*.
+   Um `sem_segredo` na fase `canal`, ou um envio que falha com o cofre, diz que falta um nome no projecto; um ciclo de
+   reinícios no arranque diz que o Doppler não respondeu ou recusou o *token*.
+6. **Recuar**: tirar o *token* de leitura e reiniciar os processos, que voltam a ler o ambiente. No k3s de *staging*,
+   tirá-lo do Doppler do nó **não chega**: o `segredos` guarda a chave que já está no Secret. Esvazia-se à mão a chave
+   `KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA` do Secret `kamba-staging-valores`, e reiniciam-se os Pods dos quatro
+   processos. Depois volta-se ao 2.
+
+`KAMBA_META_TOKENS_PROJECTO` só se dá se o projecto tiver outro nome; vazio, é `kamba-meta-tokens`.
+
 ## Controlo de versões
 
 | Versão | Data | Alteração | Autor |
@@ -107,3 +143,4 @@ telefones fora da série 999, sem nomes de nó) e o resultado do varrimento.
 | 0.3 | Novembro 2026 | KAM-247: a linha da `revogacao` deixa de dar o LiteLLM sem base como o estado de `prod`; o proxy tem a `kamba_litellm`, e o 500 passa a ser o sintoma de um arranque sem ela. | Equipa KAMBÁ |
 | 0.4 | Dezembro 2026 | KAM-248: o §4, o guião do simulacro em *staging* (critério 7 do KAM-210), pela decisão do fundador de 2026-12-09 (P3 = A); a execução é do KAM-332. | Equipa KAMBÁ |
 | 0.5 | Dezembro 2026 | KAM-332: na linha da fase `canal`, um 404 da Graph deixa de ser sucesso; o passo 2 do simulacro usa as rotas do painel e espera pelo adaptador de e-mail; a linha do resto da purga (o Chatwoot e a fila, no processo de lote) e o varrimento da conta e da fila no simulacro. | Equipa KAMBÁ |
+| 0.6 | Dezembro 2026 | KAM-332, o PR de `prod`: o §5, a ordem de operação para ligar o *token* de leitura do projecto `kamba-meta-tokens` sem cortar os canais cujo *token* ainda vive no ambiente | Equipa KAMBÁ |

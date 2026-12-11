@@ -27,6 +27,7 @@ import { DopplerSecretProvider, transportePorFetch, type Transporte } from "./do
 import { cunharRef, type SecretWriter } from "./escrita.ts";
 import type { DopplerGravador } from "./gravacao.ts";
 import {
+  CONFIGURACAO_DO_DOPPLER,
   SecretAusenteError,
   type Ambiente,
   type SecretProvider,
@@ -159,7 +160,9 @@ export async function cofreDosTokensDoWaba(o: {
   const leitor = new DopplerSecretProvider({
     ambiente: o.base.ambiente,
     projecto,
-    config: o.base.ambiente,
+    // O *slug* do Doppler (`stg`, `prd`), e não o nome do ambiente: o projecto
+    // `kamba-meta-tokens` foi criado com ele.
+    config: CONFIGURACAO_DO_DOPPLER[o.base.ambiente],
     tokenServico: token,
     transporte: o.transporte ?? transportePorFetch,
   });

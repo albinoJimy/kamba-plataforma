@@ -288,6 +288,14 @@ services:
       KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR: ${KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR:-}
       KAMBA_SECRET_KEK_TOKEN_CLIENTE: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE:?o cofre entrega a KEK dos tokens de cliente}
       KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR:-}
+      # KAM-332 (decisao do fundador de 2026-12-10). O token de cada WABA le-se do
+      # projecto Doppler `kamba-meta-tokens` (o nome vazio e esse), com este token
+      # so de leitura dele, pela API (`api.doppler.com`, pelo `proxy-saida`).
+      # **Opcional e vazio por omissao**: sem ele, o token le-se do ambiente, como
+      # antes. Antes de o ligar, copiar para o projecto os tokens que ainda vivem
+      # no ambiente (runbook do off-boarding, a ordem de operacao).
+      KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA: ${KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA:-}
+      KAMBA_META_TOKENS_PROJECTO: ${KAMBA_META_TOKENS_PROJECTO:-}
       # KAM-337: o *token* do canal da loja de ensaio, como no consumidor. O aviso
       # do `ConsentGate` (KAM-329) sai desta entrada pelo `Saida`, com a credencial
       # do canal; sem ela o envio recusa-se (`sem_segredo`), o gate regista
@@ -434,6 +442,14 @@ services:
       KAMBA_CONSUMIDOR_IDENTITY_DB_URL: ${KAMBA_CONSUMIDOR_IDENTITY_DB_URL:?o deploy passa a cadeia de ligacao do kamba_identity}
       KAMBA_SECRET_KEK_TOKEN_CLIENTE: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE:?o cofre entrega a KEK dos tokens de cliente}
       KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR:-}
+      # KAM-332 (decisao do fundador de 2026-12-10). O token de cada WABA le-se do
+      # projecto Doppler `kamba-meta-tokens` (o nome vazio e esse), com este token
+      # so de leitura dele, pela API (`api.doppler.com`, pelo `proxy-saida`).
+      # **Opcional e vazio por omissao**: sem ele, o token le-se do ambiente, como
+      # antes. Antes de o ligar, copiar para o projecto os tokens que ainda vivem
+      # no ambiente (runbook do off-boarding, a ordem de operacao).
+      KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA: ${KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA:-}
+      KAMBA_META_TOKENS_PROJECTO: ${KAMBA_META_TOKENS_PROJECTO:-}
       # KAM-276: o *token* do canal da loja de ensaio, cifrado com a KEK acima. A
       # `token_ref` desse canal e `meta_client_token/STAGING`, e o nome da
       # variavel deriva dela: por isso a instancia e fixa. No cluster entra
@@ -597,6 +613,14 @@ services:
       KAMBA_HND_IDENTITY_DB_URL: ${KAMBA_HND_IDENTITY_DB_URL:?o deploy passa a cadeia de ligacao do kamba_identity}
       KAMBA_SECRET_KEK_TOKEN_CLIENTE: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE:?o cofre entrega a KEK dos tokens de cliente}
       KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR:-}
+      # KAM-332 (decisao do fundador de 2026-12-10). O token de cada WABA le-se do
+      # projecto Doppler `kamba-meta-tokens` (o nome vazio e esse), com este token
+      # so de leitura dele, pela API (`api.doppler.com`, pelo `proxy-saida`).
+      # **Opcional e vazio por omissao**: sem ele, o token le-se do ambiente, como
+      # antes. Antes de o ligar, copiar para o projecto os tokens que ainda vivem
+      # no ambiente (runbook do off-boarding, a ordem de operacao).
+      KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA: ${KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA:-}
+      KAMBA_META_TOKENS_PROJECTO: ${KAMBA_META_TOKENS_PROJECTO:-}
       KAMBA_SECRET_META_CLIENT_TOKEN__STAGING: ${KAMBA_SECRET_META_CLIENT_TOKEN__STAGING:-}
       KAMBA_SECRET_KEK_CONTACT_DEK: ${KAMBA_SECRET_KEK_CONTACT_DEK:?o cofre entrega a KEK das DEK de contacto}
       KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR: ${KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR:-}
@@ -1178,6 +1202,14 @@ services:
       # lancador do cofre (ADR-L002). Sem a KEK a fase falha pelo nome.
       KAMBA_SECRET_KEK_TOKEN_CLIENTE: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE:?o cofre entrega a KEK dos tokens de cliente}
       KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR:-}
+      # KAM-332 (decisao do fundador de 2026-12-10). O token de cada WABA le-se do
+      # projecto Doppler `kamba-meta-tokens` (o nome vazio e esse), com este token
+      # so de leitura dele, pela API (`api.doppler.com`, pelo `proxy-saida`).
+      # **Opcional e vazio por omissao**: sem ele, o token le-se do ambiente, como
+      # antes. Antes de o ligar, copiar para o projecto os tokens que ainda vivem
+      # no ambiente (runbook do off-boarding, a ordem de operacao).
+      KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA: ${KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA:-}
+      KAMBA_META_TOKENS_PROJECTO: ${KAMBA_META_TOKENS_PROJECTO:-}
       # KAM-233 (decisao do fundador de 2026-11-21, Q1 = A): a fase `revogacao`
       # apaga a chave do tenant no LiteLLM pelo alias e suspende a conta dele no
       # Chatwoot, os dois na rede `app` e fora do `proxy-saida` (o `NO_PROXY`

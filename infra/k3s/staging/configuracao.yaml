@@ -15,6 +15,9 @@
 #   ProxyPay (KAM-278) lê-o o `db/loja_staging.py conta-proxypay`, e quem configura o portal lê-o no nó. O `secret`
 #   do *agent bot* da loja (KAM-333) lê-o o `python -m k3s_staging atendimento`, que o dá ao Chatwoot, e o
 #   `worker-canal-hnd` e o `agr`, que o verificam.
+# KAM-332: o *token* de leitura do projecto `kamba-meta-tokens` está nos `terceiros` e fica vazio: ligá-lo corta o
+#   canal cujo *token* ainda vive no ambiente (o cifrado abaixo). Primeiro copia-se esse *token* para o projecto
+#   (runbook do off-boarding, a ordem de operação), e só depois se dá o de leitura ao nó.
 # KAM-333: os dois *tokens* do Chatwoot da loja (o do bot e o do utilizador da conta) estão nos `terceiros` porque
 #   ninguém os gera: o Chatwoot emite-os uma vez, e o `atendimento` escreve-os no Secret, no nó.
 # `cifrados` (KAM-296): segredos que entram **cifrados com a KEK da loja**, e não em claro. O fundador dá o valor em
@@ -44,6 +47,7 @@ terceiros:
   - KAMBA_SECRET_LLM_PROVIDER_KEY__anthropic
   - KAMBA_SECRET_PROXYPAY_API_KEY
   - KAMBA_SECRET_DOPPLER_LLM_CHAVES_LEITURA
+  - KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA
   - KAMBA_SECRET_CHATWOOT_BOT_TOKEN__00000000_0000_4000_8000_000000276001
   - KAMBA_SECRET_CHATWOOT_USER_TOKEN__00000000_0000_4000_8000_000000276001
 gerados:

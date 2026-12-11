@@ -63,6 +63,21 @@ export const AMBIENTES = ["dev", "staging", "prod"] as const;
 /** Ambiente em que o processo corre. */
 export type Ambiente = (typeof AMBIENTES)[number];
 
+/**
+ * A configuração de cada ambiente num projecto Doppler: o *slug* por omissão do
+ * Doppler (`dev`, `stg`, `prd`). CONFIRMADO no projecto `kamba-meta-tokens`, que o
+ * fundador criou a 2026-12-10 com as configurações `stg` e `prd` (KAM-332).
+ */
+export const CONFIGURACAO_DO_DOPPLER: Readonly<Record<Ambiente, string>> = { dev: "dev", staging: "stg", prod: "prd" };
+
+/**
+ * Se `config` é a configuração de `ambiente`: o nome dele, ou o *slug* do Doppler.
+ * A guarda do KAM-010 fica: a configuração de outro ambiente continua recusada.
+ */
+export function eConfiguracaoDoAmbiente(ambiente: Ambiente, config: string): boolean {
+  return config === ambiente || config === CONFIGURACAO_DO_DOPPLER[ambiente];
+}
+
 /** `true` se `valor` é um dos três ambientes canónicos. */
 export function isAmbiente(valor: unknown): valor is Ambiente {
   return typeof valor === "string" && (AMBIENTES as readonly string[]).includes(valor);

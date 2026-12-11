@@ -129,6 +129,7 @@ import {
   ArranqueAbortadoError,
   EnvSecretProvider,
   Secrets,
+  cofreDosTokensDoWaba,
   isAmbiente,
 } from "@kamba/core-ts/secrets";
 import { type StorageConfig, type StorageProvider, criarStorageS3, lerConfig } from "@kamba/core-ts/storage";
@@ -632,9 +633,12 @@ export interface ArranqueDaMidia {
  */
 export async function midiaDaEntrada(a: ArranqueDaMidia): Promise<RecepcaoDeMidia | undefined> {
   const ambiente = ambienteDaMidia(a.env);
+  // KAM-332: o token de cada WABA pelo projecto Doppler dele, se o token de
+  // leitura estiver no ambiente; sem ele, o cofre do ambiente, como antes.
+  const { cofre: provider } = await cofreDosTokensDoWaba({ base: new EnvSecretProvider({ ambiente, env: a.env }), env: a.env });
   const cofre = await Secrets.arrancar({
     servico: SERVICO_DO_COFRE,
-    provider: new EnvSecretProvider({ ambiente, env: a.env }),
+    provider,
     // A KEK abre o criptograma do `token_ref` do canal; as duas do
     // armazenamento assinam o `put` no STO. Obrigatorias onde o inventario as
     // declara obrigatorias; em `dev` o processo arranca sem elas.
@@ -735,9 +739,12 @@ export interface ArranqueDoAviso {
  */
 export async function avisoDaEntrada(a: ArranqueDoAviso): Promise<EnviarAviso> {
   const ambiente = ambienteDaMidia(a.env);
+  // KAM-332: o token de cada WABA pelo projecto Doppler dele, se o token de
+  // leitura estiver no ambiente; sem ele, o cofre do ambiente, como antes.
+  const { cofre: provider } = await cofreDosTokensDoWaba({ base: new EnvSecretProvider({ ambiente, env: a.env }), env: a.env });
   const cofre = await Secrets.arrancar({
     servico: SERVICO_DO_COFRE,
-    provider: new EnvSecretProvider({ ambiente, env: a.env }),
+    provider,
     obrigatorios: ambiente === "dev" ? [] : ["kek_token_cliente"],
   });
   if (ambiente === "dev" && !(await cofre.getRing("kek_token_cliente").then(() => true, () => false))) {
