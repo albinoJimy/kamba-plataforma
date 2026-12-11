@@ -38,6 +38,50 @@ items:
   - apiVersion: "networking.k8s.io/v1"
     kind: "NetworkPolicy"
     metadata:
+      name: "rede-atendimento"
+      namespace: "kamba-staging"
+    spec:
+      podSelector:
+        matchLabels:
+          kamba/rede-atendimento: "sim"
+      policyTypes:
+        - "Ingress"
+        - "Egress"
+      ingress:
+        - from:
+            - podSelector:
+                matchLabels:
+                  kamba/rede-atendimento: "sim"
+      egress:
+        - to:
+            - podSelector:
+                matchLabels:
+                  kamba/rede-atendimento: "sim"
+  - apiVersion: "networking.k8s.io/v1"
+    kind: "NetworkPolicy"
+    metadata:
+      name: "rede-atendimento-dados"
+      namespace: "kamba-staging"
+    spec:
+      podSelector:
+        matchLabels:
+          kamba/rede-atendimento-dados: "sim"
+      policyTypes:
+        - "Ingress"
+        - "Egress"
+      ingress:
+        - from:
+            - podSelector:
+                matchLabels:
+                  kamba/rede-atendimento-dados: "sim"
+      egress:
+        - to:
+            - podSelector:
+                matchLabels:
+                  kamba/rede-atendimento-dados: "sim"
+  - apiVersion: "networking.k8s.io/v1"
+    kind: "NetworkPolicy"
+    metadata:
       name: "rede-data"
       namespace: "kamba-staging"
     spec:

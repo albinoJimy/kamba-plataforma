@@ -47,6 +47,7 @@ items:
             app.kubernetes.io/name: "worker-canal-hnd"
             kamba/rede-app: "sim"
             kamba/rede-data: "sim"
+            kamba/rede-atendimento: "sim"
             kamba/saida: "sim"
         spec:
           automountServiceAccountToken: false

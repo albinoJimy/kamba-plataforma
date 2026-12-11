@@ -43,8 +43,8 @@ items:
         metadata:
           labels:
             app.kubernetes.io/name: "chatwoot-worker"
-            kamba/rede-app: "sim"
-            kamba/rede-data: "sim"
+            kamba/rede-atendimento: "sim"
+            kamba/rede-atendimento-dados: "sim"
         spec:
           automountServiceAccountToken: false
           containers:
@@ -79,6 +79,8 @@ items:
                   value: "postgres"
                 - name: "RAILS_ENV"
                   value: "production"
+                - name: "SAFE_FETCH_ALLOW_PRIVATE_NETWORK"
+                  value: "true"
               readinessProbe:
                 exec:
                   command:

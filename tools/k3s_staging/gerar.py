@@ -277,8 +277,12 @@ def contentor_de_espera(imagem: str | None = None) -> dict:
     }
 
 
+#: As redes onde esta a base. A `atendimento-dados` e a do Chatwoot (KAM-333), que saiu da `data`.
+REDES_DA_BASE = ("data", "atendimento-dados")
+
+
 def espera_pela_base(servico: fonte.Servico) -> bool:
-    return "data" in servico.redes and servico.nome not in ESTADO
+    return any(r in servico.redes for r in REDES_DA_BASE) and servico.nome not in ESTADO
 
 
 def pod(raiz: Path, servico: fonte.Servico, sai: bool, chaves: list[str] | None = None) -> dict:

@@ -66,6 +66,7 @@ items:
           labels:
             app.kubernetes.io/name: "postgres"
             kamba/rede-data: "sim"
+            kamba/rede-atendimento-dados: "sim"
         spec:
           automountServiceAccountToken: false
           containers:
