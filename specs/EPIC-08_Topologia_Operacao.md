@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.86 |
+| Versão | 1.87 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -4998,7 +4998,7 @@ O que os treze serviços leem do ambiente e o *compose* de `prod` não dá, ou d
 | `onboarding-lote` | `LOTE_TRUST_INTERVALO_MS` | Tem omissão no código | — |
 | `onboarding-lote` | `LOTE_OFFBOARDING_INTERVALO_MS` | Tem omissão no código | — |
 | `worker-canal-entrada` | `KAMBA_HND_URL` | O HND (KAM-333) só corre em *staging*; sem ele o «Falar com a loja» só muda o modo | por decidir |
-| `worker-canal-entrada` | `KAMBA_SECRET_AGR_INTERNAL_TOKEN` | Idem: a credencial do HND só se pede com o `KAMBA_HND_URL` | por decidir |
+| `worker-canal-entrada` | `KAMBA_SECRET_HND_INTERNAL_TOKEN` | Idem: a credencial do HND só se pede com o `KAMBA_HND_URL`; é o `hnd_internal_token` próprio da entrada (decisão «3A» do fundador de 2026-12-11, KAM-333) | por decidir |
 | `idx` | `KAMBA_IDX_REINDEX_INTERVALO_S` | Tem omissão no código (60 s) | — |
 | `idx` | `KAMBA_IDX_REINDEX_LOTE` | Tem omissão no código | — |
 | `offboarding-dados` | `KAMBA_OFFBOARDING_INTERVALO_S` | Tem omissão no código | — |
@@ -6655,3 +6655,4 @@ credor das quatro é este ticket.
 | 1.84 | Dezembro 2026 | Escrita como 1.84; renumera-se na integração se outra fundir antes. **KAM-328: a instalação em `staging`**, autorizada pelo fundador. Medidos no cluster o RBAC do `puxador`, o `tokenFile`, a rota até ao Alertmanager e a verificação das assinaturas. A primeira puxada falhou antes dos serviços: o *kubelet* recebe 403 do GHCR, com o INDÍCIO de uma credencial antiga no nó; o *job* foi desinstalado. A guarda do *smoke* não correu. Nenhuma caixa muda. | Equipa KAMBÁ |
 | 1.85 | Dezembro 2026 | Escrita como 1.84, renumerada para 1.85 na integração do #395; renumera-se outra vez se o #397 fundir antes. O bloco do **KAM-328** com a decisão do fundador de 2026-12-10 no **KAM-336**: a inferência sobre o `expand-only` fica medida e decidida («(i) downgrade com corpo (rec.)»), e a regra da `fase` corre no gate 8. | Equipa KAMBÁ |
 | 1.86 | Dezembro 2026 | Escrita como 1.85, renumerada para 1.86 na integração do #394; renumera-se outra vez se outra fundir antes. **KAM-328: a reinstalação e a primeira implantação em `staging`.** O 403 do GHCR fica CONFIRMADO como a credencial do `ghcr.io` no nó, que o fundador mandou tirar. A primeira puxada falhada tinha tirado a marca `base-preparada`. A reinstalação implantou a `corrida` 16 (`60f81ebe`), repôs a marca e gravou `implantado` com o *smoke* `abortado`. O critério 6 fica satisfeito. | Equipa KAMBÁ |
+| 1.87 | Dezembro 2026 | **KAM-333, decisão «3A» do fundador de 2026-12-11:** na lista fechada do arranque de `prod`, a entrada do `worker-canal-entrada` passa do `KAMBA_SECRET_AGR_INTERNAL_TOKEN` para o `KAMBA_SECRET_HND_INTERNAL_TOKEN`, a credencial própria que apresenta ao HND. | Equipa KAMBÁ |

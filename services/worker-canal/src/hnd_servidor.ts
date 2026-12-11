@@ -68,6 +68,8 @@ export const LIGACOES = 8;
 export const ESPERA_POR_LIGACAO_MS = 2_000;
 
 const SEGREDO_DA_API = "agr_internal_token";
+/** A da entrada, so para o `POST /internal/handoff` (decisao «3A», KAM-333). */
+const SEGREDO_DA_ENTRADA = "hnd_internal_token";
 
 /** O texto «humano a caminho», o que o AGR enviava (`MSG_HUMANO_A_CAMINHO`). */
 export const MSG_HUMANO_A_CAMINHO = "Vou passar a conversa a um colega da loja. Ele responde-lhe aqui.";
@@ -260,6 +262,7 @@ export function montagem(pool: { connect(): Promise<Pick<pg.PoolClient, "release
   }
   return {
     credencial: () => p.cofre.get(SEGREDO_DA_API), // kamba:secrets-inventory dinamico a constante SEGREDO_DA_API deste ficheiro e a dona do nome; alcanca agr_internal_token
+    credencialDaEntrada: () => p.cofre.get(SEGREDO_DA_ENTRADA), // kamba:secrets-inventory dinamico a constante SEGREDO_DA_ENTRADA deste ficheiro e a dona do nome; alcanca hnd_internal_token
     passagem: {
       abrir: async (pedido) => {
         const aberto = await com(pedido.tenantId, (m) => m.passagem.abrirNoProvedor(pedido));
@@ -312,7 +315,7 @@ async function principal(): Promise<void> {
   const cofre = await Secrets.arrancar({
     servico: SERVICE,
     provider,
-    obrigatorios: ambiente === "dev" ? [SEGREDO_DA_API] : [SEGREDO_DA_API, REF_DA_KEK],
+    obrigatorios: ambiente === "dev" ? [SEGREDO_DA_API] : [SEGREDO_DA_API, SEGREDO_DA_ENTRADA, REF_DA_KEK],
   });
   // O `application_name` e o `produtor` do `conversation.mode_changed` (KAM-282):
   // sem ele o publicador bloqueia o evento. O tecto de espera por uma ligacao livre

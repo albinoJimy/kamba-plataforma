@@ -302,9 +302,10 @@ services:
       # `aviso_nao_saiu` e a loja fica muda. O compose de `prod` nao a tem.
       KAMBA_SECRET_META_CLIENT_TOKEN__STAGING: ${KAMBA_SECRET_META_CLIENT_TOKEN__STAGING:-}
       # KAM-333, criterio 8: o «Falar com a loja» do `ConsentGate` abre uma
-      # passagem no HND, com a credencial que o HND verifica (a do AGR).
+      # passagem no HND, com uma credencial propria que o HND aceita so nessa rota
+      # (`hnd_internal_token`, decisao «3A» do fundador de 2026-12-11).
       KAMBA_HND_URL: http://worker-canal-hnd:3026
-      KAMBA_SECRET_AGR_INTERNAL_TOKEN: ${KAMBA_SECRET_AGR_INTERNAL_TOKEN:?o cofre entrega a credencial da API interna do AGR}
+      KAMBA_SECRET_HND_INTERNAL_TOKEN: ${KAMBA_SECRET_HND_INTERNAL_TOKEN:?o cofre entrega a credencial da entrada para o HND}
       KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento}
       KAMBA_STORAGE_BUCKET: ${KAMBA_STORAGE_BUCKET:?o deploy nomeia o bucket}
       KAMBA_STORAGE_REGION: ${KAMBA_STORAGE_REGION:?o deploy nomeia a regiao}
@@ -629,6 +630,7 @@ services:
       KAMBA_CHATWOOT_URL: http://chatwoot:3000
       KAMBA_HND_CALLBACK_URL: http://worker-canal-hnd:3026
       KAMBA_SECRET_AGR_INTERNAL_TOKEN: ${KAMBA_SECRET_AGR_INTERNAL_TOKEN:?o cofre entrega a credencial da API interna do AGR}
+      KAMBA_SECRET_HND_INTERNAL_TOKEN: ${KAMBA_SECRET_HND_INTERNAL_TOKEN:?o cofre entrega a credencial da entrada para o HND}
       KAMBA_SECRET_CHATWOOT_BOT_TOKEN__00000000_0000_4000_8000_000000276001: ${KAMBA_SECRET_CHATWOOT_BOT_TOKEN__00000000_0000_4000_8000_000000276001:-}
       KAMBA_SECRET_CHATWOOT_USER_TOKEN__00000000_0000_4000_8000_000000276001: ${KAMBA_SECRET_CHATWOOT_USER_TOKEN__00000000_0000_4000_8000_000000276001:-}
       KAMBA_SECRET_CHATWOOT_BOT_SECRET__00000000_0000_4000_8000_000000276001: ${KAMBA_SECRET_CHATWOOT_BOT_SECRET__00000000_0000_4000_8000_000000276001:-}
