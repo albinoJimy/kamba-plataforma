@@ -20,9 +20,11 @@ dois sitios onde o nome e calculado em execucao.
 ```text
 job:agr-inbound   `FILA_AGR`      o turno do AGR; o job chama-se `turno`
 job:wa-inbound    `FILA_ENTRADA`  a entrada do canal; o job chama-se `wa`
+job:hnd-espelho   `FILA_DO_ESPELHO` a abertura degradada e o espelho do HND (KAM-333)
 job:…/filas_bullmq.ts#nome      `new Queue(nome)` — as filas de evento
 job:…/trabalhador_bullmq.ts#fila `new Worker(fila)` — idem, do lado do consumo
 job:…/ponte_bullmq.ts#fila      `new Worker(fila)` — a ponte para o Python (KAM-194)
+job:…/offboarding/fila.ts#nome  `new Queue(nome)` — a purga da fila no off-boarding (KAM-332)
 ```
 
 ## O que se prova numa fila, e nao e o que se prova numa rota
@@ -61,7 +63,7 @@ from ..casos import registar_caso
 RAIZ = Path(__file__).resolve().parents[3]
 
 #: As duas filas com nome literal.
-FILAS_NOMEADAS = ("job:agr-inbound", "job:wa-inbound")
+FILAS_NOMEADAS = ("job:agr-inbound", "job:wa-inbound", "job:hnd-espelho")
 
 #: Os sitios em que o nome e calculado: as filas de evento. O terceiro e o
 #: `new Worker(fila)` da ponte fila -> consumidor Python (KAM-194): consome as
@@ -73,6 +75,13 @@ FILAS_DE_EVENTO = (
     "job:packages/core-ts/src/eventos/trabalhador_bullmq.ts#fila",
     "job:packages/core-ts/src/eventos/ponte_bullmq.ts#fila",
 )
+
+#: O `new Queue(nome)` da purga do off-boarding (KAM-332): abre **todas** as filas
+#: BullMQ (descobertas pela chave `bull:<fila>:meta`) para remover os trabalhos do
+#: tenant que sai. Atravessa tenants por natureza; o que se prova e que so remove
+#: o que o predicado `eDoTenant` diz ser do tenant pedido.
+FILAS_DA_PURGA = ("job:packages/core-ts/src/offboarding/fila.ts#nome",)
+PURGA_DA_FILA = "packages/core-ts/src/offboarding/fila.ts"
 
 #: Os modulos que dao os nomes de fila a ponte. Um `filasDaPonte` que deixasse
 #: de chamar o `filasDe` do `particao.ts` construia os nomes a mao — e um nome
@@ -107,6 +116,14 @@ CONTRATO_DA_FILA = {
         "JOB_ENTRADA",
         "phone_number_id",
         "tenant_id",
+    ),
+    # KAM-333: a abertura degradada e o espelho do HND. Depois do CHR, como a
+    # `agr-inbound`: o `enfileirar` recusa a carga sem `tenant_id`.
+    "job:hnd-espelho": (
+        "packages/core-ts/src/hnd/fila_bullmq.ts",
+        "JOB_DO_ESPELHO",
+        "tenant_id",
+        None,
     ),
 }
 
@@ -219,6 +236,35 @@ def _de_evento(ctx) -> list[str]:  # noqa: ANN001
     return achados
 
 
+def _purga(ctx) -> list[str]:  # noqa: ANN001
+    """A purga so remove o que o predicado do tenant escolhe, e le-o dos dados do *job*."""
+    caminho = ctx.raiz / PURGA_DA_FILA
+    if not caminho.is_file():
+        return [f"job (purga): {PURGA_DA_FILA} nao existe. O item ficou a apontar para o vazio."]
+    fonte = caminho.read_text(encoding="utf-8")
+    achados: list[str] = []
+    # O unico sitio onde um id entra na lista do que se remove e atras do predicado.
+    if not re.search(r"if\s*\([^)]*eDoTenant\(\s*t\.data\s*,\s*tenantId\s*\)\)\s*doTenant\.add\(", fonte):
+        achados.append(
+            f"job (purga): {PURGA_DA_FILA} deixou de juntar os ids pelo `eDoTenant(t.data, tenantId)`. "
+            "Uma purga que remove sem o predicado apaga trabalhos de outros tenants."
+        )
+    if len(re.findall(r"\.remove\(", fonte)) != 1 or not re.search(r"for\s*\(const id of doTenant\)", fonte):
+        achados.append(
+            f"job (purga): {PURGA_DA_FILA} remove fora da lista do tenant. So os ids que o "
+            "predicado escolheu podem sair."
+        )
+    # O predicado compara a igualdade estrita com o tenant pedido, nos tres sitios
+    # onde os produtores desta casa o poem.
+    for campo in ("d.tenant_id === tenantId", "d.tenantId === tenantId", "envelope.tenant_id === tenantId"):
+        if campo not in fonte:
+            achados.append(
+                f"job (purga): o `eDoTenant` deixou de comparar `{campo}`. Um campo que o "
+                "predicado nao le e um trabalho do tenant que fica, ou um de outro que sai."
+            )
+    return achados
+
+
 registar_caso(
     id="JOB/filas-nomeadas",
     bateria="J-01",
@@ -235,6 +281,16 @@ registar_caso(
     camada="filas",
     enumeravel=FILAS_DE_EVENTO,
     fn=_de_evento,
+    precisa="nada",
+    origens=(),
+)
+
+registar_caso(
+    id="JOB/purga-da-fila",
+    bateria="J-01",
+    camada="filas",
+    enumeravel=FILAS_DA_PURGA,
+    fn=_purga,
     precisa="nada",
     origens=(),
 )

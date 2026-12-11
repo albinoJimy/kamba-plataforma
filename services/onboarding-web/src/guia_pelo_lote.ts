@@ -43,7 +43,10 @@ import type {
   MotivoDeFalha,
 } from "@kamba/core-ts/guia";
 
-import { CABECALHO_DO_LOTE, PREFIXO_DO_GUIA, type OperacaoDoGuia } from "./lote/interno.ts";
+import type { RespostaDoPedido } from "@kamba/core-ts/offboarding";
+
+import { CABECALHO_DO_LOTE, CAMINHO_DO_ENCERRAMENTO, PREFIXO_DO_GUIA, type OperacaoDoGuia } from "./lote/interno.ts";
+import { EstadoDoEncerramentoError } from "./painel/rotas.ts";
 
 /** O tecto de cada pedido ao lote, em ms. ***Proposta***: uma operação é uma transacção curta. */
 export const TECTO_DO_LOTE_MS = 5_000;
@@ -51,9 +54,9 @@ export const TECTO_DO_LOTE_MS = 5_000;
 /** O lote não respondeu, ou respondeu fora do contrato. Ver a nota do módulo. */
 export class LoteIndisponivelError extends Error {
   override readonly name = "LoteIndisponivelError";
-  readonly operacao: OperacaoDoGuia;
+  readonly operacao: OperacaoDoGuia | "encerramento";
 
-  constructor(operacao: OperacaoDoGuia, motivo: string) {
+  constructor(operacao: OperacaoDoGuia | "encerramento", motivo: string) {
     super(`o lote nao respondeu a ${operacao}: ${motivo}`);
     this.operacao = operacao;
   }
@@ -80,9 +83,40 @@ export class ClienteDoLote {
   }
 
   async chamar(operacao: OperacaoDoGuia, corpo: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const { estado, json } = await this.#post(operacao, `${PREFIXO_DO_GUIA}/${operacao}`, corpo);
+    if (estado === 409) {
+      const motivo = json["recusa"];
+      if (typeof motivo === "string" && (MOTIVOS_DE_RECUSA as readonly string[]).includes(motivo)) {
+        throw new ListaRecusadaError(motivo as MotivoDeRecusa);
+      }
+    }
+    if (estado !== 200) throw new LoteIndisponivelError(operacao, `http_${estado}`);
+    return json;
+  }
+
+  /**
+   * O pedido de encerramento do titular (KAM-332): o lote abre-o depois de
+   * conferir, na base, que as duas provas foram consumidas. Um 409 é o tenant
+   * num estado de onde não se encerra; o resto é o lote indisponível.
+   */
+  async abrirEncerramento(tenantId: string): Promise<RespostaDoPedido> {
+    const { estado, json } = await this.#post("encerramento", CAMINHO_DO_ENCERRAMENTO, { tenant_id: tenantId });
+    if (estado === 409) throw new EstadoDoEncerramentoError("o tenant nao se encerra neste estado");
+    const d0 = typeof json["d0"] === "string" ? new Date(json["d0"]) : null;
+    if (estado !== 200 || typeof json["aberto"] !== "boolean" || typeof json["aviso"] !== "string" || d0 === null || Number.isNaN(d0.getTime())) {
+      throw new LoteIndisponivelError("encerramento", `http_${estado}`);
+    }
+    return { aberto: json["aberto"], d0, aviso: json["aviso"] };
+  }
+
+  async #post(
+    operacao: OperacaoDoGuia | "encerramento",
+    caminho: string,
+    corpo: Record<string, unknown>,
+  ): Promise<{ readonly estado: number; readonly json: Record<string, unknown> }> {
     let resposta: Response;
     try {
-      resposta = await this.#buscar(`${this.#o.base}${PREFIXO_DO_GUIA}/${operacao}`, {
+      resposta = await this.#buscar(`${this.#o.base}${caminho}`, {
         method: "POST",
         headers: { "content-type": "application/json", [CABECALHO_DO_LOTE]: await this.#o.credencial() },
         body: JSON.stringify(corpo),
@@ -98,14 +132,7 @@ export class ClienteDoLote {
       lido = null;
     }
     const json = typeof lido === "object" && lido !== null && !Array.isArray(lido) ? (lido as Record<string, unknown>) : {};
-    if (resposta.status === 409) {
-      const motivo = json["recusa"];
-      if (typeof motivo === "string" && (MOTIVOS_DE_RECUSA as readonly string[]).includes(motivo)) {
-        throw new ListaRecusadaError(motivo as MotivoDeRecusa);
-      }
-    }
-    if (resposta.status !== 200) throw new LoteIndisponivelError(operacao, `http_${resposta.status}`);
-    return json;
+    return { estado: resposta.status, json };
   }
 }
 

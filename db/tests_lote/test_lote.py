@@ -50,6 +50,9 @@ FICHEIROS = (
     "tests_bd/capacidade.bd.test.ts",
     "tests_bd/regua.bd.test.ts",
     "tests_bd/offboarding.bd.test.ts",
+    # KAM-332: o resto da purga (a conta do Chatwoot e a fila) pelo processo de
+    # lote, sobre o `purge_log` real e o trinco da purga Python.
+    "tests_bd/offboarding_purga.bd.test.ts",
     # KAM-200: o T&S corre no processo de lote (o consumidor, as varreduras e as
     # decisoes da fila), e so a base prova a porta, o registo e os triggers.
     "tests_bd/trust.bd.test.ts",
@@ -86,6 +89,9 @@ GRUPOS = (
     "o off-boarding contra a base",
     # KAM-248: as provas do titular na `offboarding_prova` da `0101`, como `kamba_app`.
     "as provas do titular na base (KAM-248)",
+    # KAM-332: o pedido aberto pelo lote e o resto da purga.
+    "o pedido aberto pelo lote com as provas que o painel consumiu (KAM-332)",
+    "o resto da purga contra a base",
     "Trust & Safety em produção contra a base",
     "a confiança gradual a correr contra a base",
     "adversarial (f) do KAM-096, os dois lados: a recusa da base e o alerta (KAM-219)",

@@ -139,6 +139,8 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
             + x01_rotas.ROTAS_DA_EQUIPA
             + x01_rotas.ROTAS_DO_LOTE
             + x01_rotas.ROTAS_INTERNAS_DO_GUIA
+            # KAM-332: a operacao interna que abre o pedido de encerramento.
+            + x01_rotas.ROTAS_INTERNAS_DO_ENCERRAMENTO
             # KAM-329: as duas do anfitriao do HND.
             + x01_rotas.ROTAS_DO_HND
         )
@@ -243,7 +245,9 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
         )
 
     def test_as_quatro_filas(self) -> None:
-        declaradas = set(jobs_filas.FILAS_NOMEADAS) | set(jobs_filas.FILAS_DE_EVENTO)
+        declaradas = (
+            set(jobs_filas.FILAS_NOMEADAS) | set(jobs_filas.FILAS_DE_EVENTO) | set(jobs_filas.FILAS_DA_PURGA)
+        )
         self.assertEqual(
             declaradas, {item for item in self.itens if item.startswith("job:")}
         )

@@ -46,6 +46,13 @@
  *     POST  /painel/foto            uma foto do dono para o catálogo (KAM-243): o
  *                                   corpo são os bytes (`image/jpeg` ou
  *                                   `image/png`), com o tecto do MED
+ *     POST  /painel/encerramento/provas
+ *                                   as duas provas do encerramento (KAM-332): a
+ *                                   ligação ao e-mail do dono e o código ao
+ *                                   telefone do caso
+ *     POST  /painel/encerramento    o código e o *token* da ligação: conferidas
+ *                                   as duas aqui, o processo de lote abre o
+ *                                   pedido (`abrirPedido`)
  *
  * ## A troca de telefone (KAM-211, com a regra C do KAM-223)
  *
@@ -172,6 +179,7 @@ import {
 } from "@kamba/core-ts/dono";
 import { FASE_DA_RELIGACAO, GuiaRecusadoError } from "@kamba/core-ts/guia";
 import type { Logger } from "@kamba/core-ts/logger";
+import { provasEmFalta, type ProvasNaBase, type RespostaDoPedido } from "@kamba/core-ts/offboarding";
 
 import { csp } from "../pagina.ts";
 import { enderecoDoPedido } from "../rotas.ts";
@@ -398,6 +406,38 @@ export interface TesteDoPainel {
   iniciar(onboardingId: string, tenantId: string): Promise<{ readonly instrucoes: string; readonly expiraEm: Date }>;
 }
 
+/**
+ * O pedido de encerramento do titular (KAM-332, critério 1). As provas
+ * confere-as o painel, que tem o *pepper* do código; o pedido abre-o o processo
+ * de lote, que tem o `kamba_batch` (`../../../../packages/core-ts/src/offboarding/provas.ts`).
+ */
+export interface EncerramentoDoPainel {
+  /**
+   * Corre `uso` com um `ProvasNaBase` sobre uma ligação **só deste pedido**, e
+   * devolve-a no fim: o adaptador guarda um cliente, e dois pedidos não o
+   * partilham (achado da revisão adversarial do KAM-248).
+   */
+  comProvas<T>(uso: (provas: ProvasDoPainel) => Promise<T>): Promise<T>;
+  /**
+   * Manda a ligação ao e-mail verificado do dono. **Sem fornecedor de e-mail
+   * (KAM-115), levanta**, e a rota pára antes de mandar o código.
+   */
+  entregarLigacao(tenantId: string, ligacao: { readonly token: string; readonly expiraEm: Date }): Promise<void>;
+  /** O pedido aberto pelo processo de lote. `EstadoDoEncerramentoError` se o tenant não se encerra. */
+  abrir(tenantId: string): Promise<RespostaDoPedido>;
+}
+
+/** O que as rotas usam do `ProvasNaBase`: emitir as duas provas e conferi-las. */
+export type ProvasDoPainel = Pick<
+  ProvasNaBase,
+  "emitirOtp" | "emitirLigacao" | "otpConfere" | "ligacaoDoEmailConfere" | "ligacaoDoEmailValida"
+>;
+
+/** O tenant não está num estado de onde se encerra: o lote respondeu 409. */
+export class EstadoDoEncerramentoError extends Error {
+  override readonly name = "EstadoDoEncerramentoError";
+}
+
 /** O que as rotas do painel precisam. */
 export interface OpcoesDoPainel {
   readonly comercio: Comercio;
@@ -435,6 +475,12 @@ export interface OpcoesDoPainel {
    * resto do painel serve igual.
    */
   readonly social?: SocialDoPainel | undefined;
+  /**
+   * O pedido de encerramento (KAM-332). **Opcional**: sem ele, as duas rotas
+   * respondem 503. O código vai ao telefone do caso pela `reentrada`, que
+   * também tem de estar.
+   */
+  readonly encerramento?: EncerramentoDoPainel | undefined;
   /** O preço máximo em Kz (critério 5). */
   readonly precoMaximoKz?: bigint | undefined;
   readonly relogio?: (() => Date) | undefined;
@@ -1478,6 +1524,100 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
     }
     log?.info({ outcome: "painel_teste_iniciado" });
     return json({ instrucoes: aberta.instrucoes, expira_em: aberta.expiraEm.toISOString() }, 200, sessao.renovar);
+  });
+
+  /**
+   * As duas provas do encerramento (KAM-332, critério 1): a ligação ao e-mail
+   * verificado do dono **primeiro**, e só depois o código ao telefone do caso —
+   * sem fornecedor de e-mail, nada sai e a resposta é 503. O tenant e o caso são
+   * os da sessão, e só eles. O código obedece às barreiras do `Otp`, que recusam
+   * em silêncio, como na reentrada.
+   */
+  app.post("/painel/encerramento/provas", async (c) => {
+    metricas.pedido("encerramento_provas");
+    const e = opcoes.encerramento;
+    const r = opcoes.reentrada;
+    if (e === undefined || r === undefined) {
+      falhou("encerramento_provas", "indisponivel");
+      return json({ erro: "indisponivel" }, 503);
+    }
+    const sessao = await sessaoDe(c.req.header("cookie"));
+    if (sessao === null) {
+      falhou("encerramento_provas", "sem_sessao");
+      return json({ erro: "sessao" }, 401);
+    }
+    // Um formulário de outro sítio leva o *cookie* `Lax` e reemitia as provas,
+    // anulando um encerramento em curso (revisão de segurança): a mesma guarda
+    // de origem do `contacto`, e o corpo em JSON do segundo passo.
+    const sitio = c.req.header("sec-fetch-site");
+    if ((sitio !== undefined && sitio !== "same-origin") || (await corpoDaReentrada(c)) === null) {
+      falhou("encerramento_provas", "invalido");
+      return json({ erro: "invalido" }, 403);
+    }
+    const tenantId = sessao.s.tenantId;
+    try {
+      const telefone = await r.telefoneDoCaso(sessao.s.dono);
+      if (telefone === null) throw new Error("caso sem telefone");
+      const envio = await e.comProvas(async (provas) => {
+        await e.entregarLigacao(tenantId, await provas.emitirLigacao(tenantId));
+        return provas.emitirOtp(tenantId, telefone);
+      });
+      if (!envio.enviado) log?.info({ outcome: "painel_encerramento_codigo_nao_enviado", error_code: envio.recusa });
+    } catch (erro) {
+      // Só o nome: uma porta sem adaptador é o caso de hoje, e não é do dono.
+      falhou("encerramento_provas", "indisponivel");
+      log?.warn({ outcome: "painel_encerramento_provas_falhou", error_code: erro instanceof Error ? erro.name : "desconhecido" });
+      return json({ erro: "indisponivel" }, 503, sessao.renovar);
+    }
+    log?.info({ outcome: "painel_encerramento_provas" });
+    return json({ pedidas: true }, 200, sessao.renovar);
+  });
+
+  /**
+   * O pedido de encerramento: o código e o *token* da ligação. As duas provas
+   * perguntam-se sempre, e a ligação só se gasta com o código certo
+   * (`provasEmFalta`); uma que falte dá **401** com as que faltam, e nada se
+   * abre. Conferidas, o processo de lote abre o pedido.
+   */
+  app.post("/painel/encerramento", async (c) => {
+    metricas.pedido("encerramento");
+    const e = opcoes.encerramento;
+    if (e === undefined) {
+      falhou("encerramento", "indisponivel");
+      return json({ erro: "indisponivel" }, 503);
+    }
+    const sessao = await sessaoDe(c.req.header("cookie"));
+    if (sessao === null) {
+      falhou("encerramento", "sem_sessao");
+      return json({ erro: "sessao" }, 401);
+    }
+    const corpo = await corpoDaReentrada(c);
+    const otp = corpo?.["otp"];
+    const token = corpo?.["token"];
+    if (corpo === null || typeof otp !== "string" || typeof token !== "string") {
+      falhou("encerramento", "invalido");
+      return json({ erro: "corpo" }, 400, sessao.renovar);
+    }
+    const tenantId = sessao.s.tenantId;
+    let resposta: RespostaDoPedido;
+    try {
+      const falta = await e.comProvas((provas) => provasEmFalta(provas, tenantId, otp, token));
+      if (falta.length > 0) {
+        falhou("encerramento", "confirmacao");
+        return json({ erro: "confirmacao", falta }, 401, sessao.renovar);
+      }
+      resposta = await e.abrir(tenantId);
+    } catch (erro) {
+      if (erro instanceof EstadoDoEncerramentoError) {
+        falhou("encerramento", "conflito");
+        return json({ erro: "estado" }, 409, sessao.renovar);
+      }
+      falhou("encerramento", "indisponivel");
+      log?.warn({ outcome: "painel_encerramento_falhou", error_code: erro instanceof Error ? erro.name : "desconhecido" });
+      return json({ erro: "indisponivel" }, 503, sessao.renovar);
+    }
+    log?.info({ outcome: resposta.aberto ? "painel_encerramento_aberto" : "painel_encerramento_repetido" });
+    return json({ aberto: resposta.aberto, d0: resposta.d0.toISOString(), aviso: resposta.aviso }, 200, sessao.renovar);
   });
 
   return app;

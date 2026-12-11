@@ -89,7 +89,7 @@ x-saida: &saida
   # o COM com `trust_env=False`, que e interno e nunca passa pelo proxy.
   HTTP_PROXY: http://proxy-saida:3128
   HTTPS_PROXY: http://proxy-saida:3128
-  NO_PROXY: localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,prometheus,proxy-tls,langfuse,.internal
+  NO_PROXY: localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,worker-canal-hnd,prometheus,proxy-tls,langfuse,.internal
 
 x-node: &node
   <<: *endurecido
@@ -293,6 +293,10 @@ services:
       # do canal; sem ela o envio recusa-se (`sem_segredo`), o gate regista
       # `aviso_nao_saiu` e a loja fica muda. O compose de `prod` nao a tem.
       KAMBA_SECRET_META_CLIENT_TOKEN__STAGING: ${KAMBA_SECRET_META_CLIENT_TOKEN__STAGING:-}
+      # KAM-333, criterio 8: o «Falar com a loja» do `ConsentGate` abre uma
+      # passagem no HND, com a credencial que o HND verifica (a do AGR).
+      KAMBA_HND_URL: http://worker-canal-hnd:3026
+      KAMBA_SECRET_AGR_INTERNAL_TOKEN: ${KAMBA_SECRET_AGR_INTERNAL_TOKEN:?o cofre entrega a credencial da API interna do AGR}
       KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento}
       KAMBA_STORAGE_BUCKET: ${KAMBA_STORAGE_BUCKET:?o deploy nomeia o bucket}
       KAMBA_STORAGE_REGION: ${KAMBA_STORAGE_REGION:?o deploy nomeia a regiao}
@@ -567,6 +571,69 @@ services:
       agr:
         condition: service_healthy
 
+  # KAM-333: o anfitriao do HND (KAM-329), o processo que serve o `criarAppDoHnd`:
+  # o `POST /internal/handoff` e a pausa do AGR, e o *callback* do *agent bot*
+  # do Chatwoot pela rede interna. Le do cofre os dois *tokens* e o `secret` do
+  # bot da loja de ensaio (o tenant de `db/loja_staging.py`), que o
+  # `python -m k3s_staging atendimento` provisiona; nunca o *token* da Platform
+  # API (`docs/tecnica/08` §3.6). Sem `*saida`: so fala com o Chatwoot, o AGR, a
+  # base e a fila. O compose de `prod` nao o tem.
+  worker-canal-hnd:
+    <<: *node
+    build:
+      context: ../..
+      dockerfile: services/worker-canal/Dockerfile
+      args:
+        KAMBA_COMMIT_SHA: ${KAMBA_COMMIT_SHA:?o deploy passa o SHA da release}
+    command: ["node", "services/worker-canal/src/hnd_servidor.ts"]
+    environment:
+      # KAM-333, criterio 5: a mensagem «humano a caminho» sai daqui pelo `Saida`,
+      # que fala com a Graph pelo `proxy-saida`, como o consumidor `outbound`.
+      <<: [*node-env, *saida]
+      NODE_USE_ENV_PROXY: "1"
+      HND_PORT: "3026"
+      KAMBA_ENV: staging
+      KAMBA_HND_DB_URL: ${KAMBA_HND_DB_URL:?o deploy passa a cadeia de ligacao do kamba_app}
+      KAMBA_HND_IDENTITY_DB_URL: ${KAMBA_HND_IDENTITY_DB_URL:?o deploy passa a cadeia de ligacao do kamba_identity}
+      KAMBA_SECRET_KEK_TOKEN_CLIENTE: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE:?o cofre entrega a KEK dos tokens de cliente}
+      KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR:-}
+      KAMBA_SECRET_META_CLIENT_TOKEN__STAGING: ${KAMBA_SECRET_META_CLIENT_TOKEN__STAGING:-}
+      KAMBA_SECRET_KEK_CONTACT_DEK: ${KAMBA_SECRET_KEK_CONTACT_DEK:?o cofre entrega a KEK das DEK de contacto}
+      KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR: ${KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR:-}
+      KAMBA_QUEUE_URL: redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?o cofre entrega a credencial da fila}@queue:6379
+      KAMBA_AGR_URL: http://agr:8000
+      KAMBA_CHATWOOT_URL: http://chatwoot:3000
+      KAMBA_HND_CALLBACK_URL: http://worker-canal-hnd:3026
+      KAMBA_SECRET_AGR_INTERNAL_TOKEN: ${KAMBA_SECRET_AGR_INTERNAL_TOKEN:?o cofre entrega a credencial da API interna do AGR}
+      KAMBA_SECRET_CHATWOOT_BOT_TOKEN__00000000_0000_4000_8000_000000276001: ${KAMBA_SECRET_CHATWOOT_BOT_TOKEN__00000000_0000_4000_8000_000000276001:-}
+      KAMBA_SECRET_CHATWOOT_USER_TOKEN__00000000_0000_4000_8000_000000276001: ${KAMBA_SECRET_CHATWOOT_USER_TOKEN__00000000_0000_4000_8000_000000276001:-}
+      KAMBA_SECRET_CHATWOOT_BOT_SECRET__00000000_0000_4000_8000_000000276001: ${KAMBA_SECRET_CHATWOOT_BOT_SECRET__00000000_0000_4000_8000_000000276001:-}
+    deploy:
+      replicas: 2
+    networks:
+      - app
+      - data
+    mem_limit: 192m
+    cpus: 0.25
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3026/healthz')
+          .then(r => process.exit(r.ok ? 0 : 1))
+          .catch(() => process.exit(1))
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 300s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      queue:
+        condition: service_healthy
+
   agr:
     <<: *endurecido
     user: "nobody"
@@ -598,6 +665,10 @@ services:
       # verifica-a: tem de ser o mesmo valor, e e obrigatoria ao arranque dos dois.
       KAMBA_SECRET_COM_INTERNAL_TOKEN: ${KAMBA_SECRET_COM_INTERNAL_TOKEN:?o cofre entrega a credencial da API interna do COM}
       KAMBA_COM_URL: ${KAMBA_COM_URL:-http://com:3002}
+      # KAM-333: o pedido de humano e a pausa vao ao anfitriao do HND (KAM-329); o
+      # `secret` do bot da loja de ensaio verifica a retoma que ele pede.
+      KAMBA_HND_URL: http://worker-canal-hnd:3026
+      KAMBA_SECRET_CHATWOOT_BOT_SECRET__00000000_0000_4000_8000_000000276001: ${KAMBA_SECRET_CHATWOOT_BOT_SECRET__00000000_0000_4000_8000_000000276001:-}
       # KAM-231 (decisao do fundador de 2026-11-21, P4 opcao A). O ambiente
       # e o deste compose: sem ele o AGR lia `dev`, e nem a recusa de arranque
       # sem o STO nem o «so imagens sinteticas fora de prod» do pipeline do

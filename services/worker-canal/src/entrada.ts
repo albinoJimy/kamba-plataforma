@@ -55,6 +55,8 @@
  * valor, levanta também: um valor desconhecido não desliga a guarda.
  */
 
+import { createHash } from "node:crypto";
+
 import { serve } from "@hono/node-server";
 import { healthz, sairQuandoCair } from "@kamba/core-ts";
 import {
@@ -75,6 +77,7 @@ import {
   ConsentGate,
   type EnviarAviso,
   METRICAS_DO_CONSENTIMENTO,
+  type MudarModo,
   TITULOS_DOS_BOTOES,
 } from "@kamba/core-ts/consentimento";
 import {
@@ -133,6 +136,8 @@ import { METRICAS_DA_GUARDA, comTenant } from "@kamba/core-ts/tenant_guard";
 import { Hono } from "hono";
 import { Client } from "pg";
 
+import { CABECALHO_INTERNO as CABECALHO_DO_HND } from "./hnd.ts";
+
 import { SERVICE, VERSION } from "./meta.ts";
 
 const log = instalar(SERVICE);
@@ -162,6 +167,12 @@ const VARIAVEL_DO_RESOLVEDOR = "KAMBA_CHR_RESOLVER_DB_URL";
 const VARIAVEL_DA_IDENTIDADE = "KAMBA_CHR_IDENTITY_DB_URL";
 const VARIAVEL_DA_FILA = "KAMBA_QUEUE_URL";
 const VARIAVEL_DA_PORTA = "ENTRADA_PORT";
+/** O anfitrião do HND (KAM-333). Sem ela, o «Falar com a loja» só muda o modo. */
+const VARIAVEL_DO_HND = "KAMBA_HND_URL";
+/** A credencial que o HND verifica: a mesma que o AGR lhe apresenta. */
+const SEGREDO_DO_HND = "agr_internal_token";
+/** O tecto do pedido ao HND: o pior caso dele, três chamadas de 2,5 s. */
+const ESPERA_DO_HND_MS = 10_000;
 
 function exigir(nome: string): string {
   const valor = process.env[nome];
@@ -340,6 +351,71 @@ export function maquinaDaEntrada(bd: ClienteSqlDoTenant & ClienteSqlDosModos, lo
     metricas: METRICAS_DOS_MODOS,
     ...(log === undefined ? {} : { log }),
   });
+}
+
+/**
+ * O «Falar com a loja» do `ConsentGate` abre uma passagem no HND (KAM-333,
+ * critério 8), como o pedido de humano do AGR: o HND cria a conversa no
+ * Chatwoot e só então dispara o `handoff_pedido`. Antes, a porta só mudava o
+ * modo, e a conversa ficava em `humano` sem ninguém do outro lado.
+ *
+ * **Recai na porta antiga quando o HND não abre** (sem resposta, degradada,
+ * recusa): o cliente pediu a loja, e o assistente calado é melhor do que o
+ * assistente a responder a quem pediu uma pessoa. O `sem_humano_24h` tira-a de
+ * lá, como antes. A pausa (`pausada`) não passa pelo HND.
+ *
+ * O `handoff_id` deriva do `wamid`: a repetição do *job* da mesma mensagem cai
+ * na mesma passagem, e o HND não abre segunda conversa no Chatwoot.
+ */
+export function modoPeloHnd(d: {
+  readonly hnd: string;
+  readonly credencial: () => Promise<string>;
+  readonly porta: MudarModo;
+  readonly buscar?: typeof fetch;
+  readonly log?: Logger;
+}): MudarModo {
+  const buscar = d.buscar ?? fetch;
+  return async (tenantId, conversationId, modo, origem) => {
+    if (modo === "humano" && origem !== undefined) {
+      const h = createHash("sha256").update(`consentimento:${tenantId}:${origem.wamid}`).digest("hex");
+      const handoffId = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+      const estado = await buscar(`${d.hnd}/internal/handoff`, {
+        method: "POST",
+        headers: { "content-type": "application/json", [CABECALHO_DO_HND]: await d.credencial() },
+        body: JSON.stringify({
+          tenant_id: tenantId,
+          contact_id: origem.contactId,
+          conversation_id: conversationId,
+          handoff_id: handoffId,
+          motivo: "falar_com_a_loja",
+          resumo: "O cliente pediu para falar com a loja no aviso de consentimento.",
+        }),
+        signal: AbortSignal.timeout(ESPERA_DO_HND_MS),
+      }).then(
+        // Um 200 sem `external_id` e uma passagem repetida que nunca abriu no Chatwoot
+        // (a linha ficou `waiting` sem conversa): nao e uma passagem aberta.
+        async (r) => {
+          const corpo = (await r.json().catch(() => null)) as { external_id?: unknown } | null;
+          const aberta = typeof corpo?.external_id === "string" && corpo.external_id !== "";
+          return r.status === 200 && !aberta ? -1 : r.status;
+        },
+        () => 0,
+      );
+      if (estado === 200) return;
+      d.log?.warn({ outcome: "passagem_do_consentimento_recaiu", error_code: `hnd_${estado}` });
+    }
+    await d.porta(tenantId, conversationId, modo, origem);
+  };
+}
+
+/** A credencial do HND, do cofre deste processo. Só se pede com o `KAMBA_HND_URL`. */
+async function credencialDoHnd(env: Readonly<Record<string, string | undefined>>): Promise<() => Promise<string>> {
+  const cofre = await Secrets.arrancar({
+    servico: SERVICO_DO_COFRE,
+    provider: new EnvSecretProvider({ ambiente: ambienteDaMidia(env), env }),
+    obrigatorios: [SEGREDO_DO_HND],
+  });
+  return () => cofre.get(SEGREDO_DO_HND); // kamba:secrets-inventory dinamico a constante SEGREDO_DO_HND deste ficheiro e a dona do nome; alcanca agr_internal_token
 }
 
 export function criarApp(registo?: Logger): Hono {
@@ -750,6 +826,16 @@ async function principal(): Promise<void> {
   const filaDoAgr = criarFilaDoAgr(urlDaFila);
   // KAM-327: a maquina de modos, antes de o processo aceitar trabalho.
   const maquina = maquinaDaEntrada(bd, log);
+  // KAM-333: com o HND, o «Falar com a loja» abre uma passagem nele.
+  const hnd = process.env[VARIAVEL_DO_HND]?.trim().replace(/\/+$/, "");
+  const modoDoConsentimento: MudarModo = hnd
+    ? modoPeloHnd({
+        hnd,
+        credencial: await credencialDoHnd(process.env),
+        porta: maquina.portaDoConsentGate(),
+        log,
+      })
+    : maquina.portaDoConsentGate();
   // KAM-329: o enviador do aviso do consentimento, tambem antes.
   const enviarAviso = await avisoDaEntrada({
     env: process.env,
@@ -832,7 +918,7 @@ async function principal(): Promise<void> {
         new ConsentGate({
           bd: comTenantPorInstrucao(bd, tenantId),
           enviar: enviarAviso,
-          modo: maquina.portaDoConsentGate(),
+          modo: modoDoConsentimento,
           log,
           metricas: METRICAS_DO_CONSENTIMENTO,
         }),

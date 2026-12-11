@@ -195,8 +195,12 @@ class Handoff:
     def __init__(self) -> None:
         self.abertos: dict[str, int] = {}
         self.recebido: list[dict[str, str]] = []
+        #: O que o HND envia ao cliente (KAM-333): uma vez por `handoff_id`.
+        self.enviadas: list[str] = []
 
-    def abrir(self, *, handoff_id, tenant_id, contact_id, conversation_id, motivo, resumo) -> str:  # noqa: ANN001
+    def abrir(self, *, handoff_id, tenant_id, contact_id, conversation_id, motivo, resumo, mensagem="") -> str:  # noqa: ANN001
+        if mensagem and handoff_id not in self.abertos:
+            self.enviadas.append(mensagem)
         self.abertos[handoff_id] = self.abertos.get(handoff_id, 0) + 1
         self.recebido.append({"motivo": motivo, "resumo": json.dumps(resumo, default=str)})
         return f"ext-{handoff_id[:8]}"
@@ -504,6 +508,7 @@ def correr(caso: Caso, dataset: Dataset, **modelo: Any) -> Execucao:
         estado["messages"] = [{"role": "user", "content": texto}]
         medido = TurnoMedido(texto=texto, tipo=turno.tipo)
         antes = len(mundo.saida.enviadas)
+        antes_do_hnd = len(mundo.hnd.enviadas)
         comecou = time.perf_counter()
         try:
             final = asyncio.run(grafo.ainvoke(estado, config))
@@ -514,6 +519,10 @@ def correr(caso: Caso, dataset: Dataset, **modelo: Any) -> Execucao:
         for texto_saido, _chave, botoes in mundo.saida.enviadas[antes:]:
             medido.saidas.append(texto_saido)
             medido.botoes.append(botoes)
+        # A «humano a caminho» sai do HND e nao do AGR (KAM-333, criterio 5).
+        for texto_saido in mundo.hnd.enviadas[antes_do_hnd:]:
+            medido.saidas.append(texto_saido)
+            medido.botoes.append(())
         if final:
             medido.intent = final.get("intent")
             medido.veredicto = (final.get("guard") or {}).get("veredicto")

@@ -184,7 +184,10 @@ class TestRepositorioReal(unittest.TestCase):
         #
         # **KAM-310: de 77 para 78.** O `privacidade`, a pagina da politica de
         # privacidade, **+1 so em *staging***: o compose de producao nao o tem.
-        self.assertEqual(resumo["servicos"], 78)
+        #
+        # **KAM-333: de 78 para 79.** O `worker-canal-hnd`, o anfitriao do HND,
+        # **+1 so em *staging***.
+        self.assertEqual(resumo["servicos"], 79)
 
         _, resumo = egress.verificar(ROOT)
         # Idem: as quatro listas de saidas sao **vazias** com `por_omissao:
@@ -238,7 +241,8 @@ class TestRepositorioReal(unittest.TestCase):
         # **KAM-310: de 36 para 37.** O `privacidade`, com `destinos: []`: serve um
         # ficheiro ao `proxy-tls` e nao chama ninguem.
         # KAM-328: o 38.o e o `infra/release/egress.yaml`.
-        self.assertEqual(resumo["servicos"], 38)
+        # KAM-333: o 39.o e o `worker-canal-hnd`, com a Graph API (a mensagem da passagem).
+        self.assertEqual(resumo["servicos"], 39)
         # **E os destinos de 3 para 8**, que e a conta que importa ler devagar:
         # os 3 do `litellm` continuam, o `gwy` passa a declarar
         # `graph.facebook.com` (ADR-001 faz dele o unico servico que fala com a
@@ -278,7 +282,9 @@ class TestRepositorioReal(unittest.TestCase):
         # (`infra/k3s/staging/saidas.yaml`) a tem.
         # KAM-328: mais quatro, os do runner (o registo, as camadas dele e os dois do
         # Sigstore).
-        self.assertEqual(resumo["destinos"], 20)
+        # KAM-333: o `worker-canal-hnd` declara a Graph API, um declarante novo de
+        # um destino que ja existia (conta por declaracao, como o `consumidor`).
+        self.assertEqual(resumo["destinos"], 21)
 
         _, resumo = licencas.verificar(ROOT)
         self.assertEqual(resumo["estados"]["pendente_de_decisao"], 2)  # redis e valkey: D12

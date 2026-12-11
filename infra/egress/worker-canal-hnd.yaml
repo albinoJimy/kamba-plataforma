@@ -1,0 +1,23 @@
+# Lista de saidas de `worker-canal-hnd` — KAM-067 criterio 9; servico do KAM-333.
+#
+# Negado por omissao: o que nao esta em `destinos` nao sai.
+#
+# O anfitriao do HND fala com servicos da rede interna — o Chatwoot
+# (`http://chatwoot:3000`), o AGR (`http://agr:8000`), a base e a fila — e, desde
+# o criterio 5 do KAM-333, envia a mensagem «humano a caminho» pelo `Saida`, que
+# fala com a Graph API pelo `proxy-saida` (`*saida` no compose), como o
+# `worker-canal-consumidor`.
+version: 1
+servico: worker-canal-hnd
+por_omissao: negar
+destinos:
+  - fqdn: graph.facebook.com
+    porta: 443
+    protocolo: https
+    razao: >-
+      Graph API da Meta, para a mensagem «humano a caminho» de uma passagem
+      aceite (`POST /<versao>/<phone_number_id>/messages`, `outbound/cliente.ts`),
+      com o *token* do canal lido pelo `token_ref` (KAM-333, criterio 5, decisao
+      do fundador de 2026-12-10). Destino de transferencia internacional ja
+      reconhecido (ADR-008), o mesmo do `worker-canal-consumidor`.
+    ticket: KAM-333

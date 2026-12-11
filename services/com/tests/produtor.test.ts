@@ -263,6 +263,7 @@ test("KAM-282: tirar o nome às ligações que emitem é recusado", () => {
     ["services/com/src/server.ts", 'application_name: "com"'],
     ["services/com/src/payments/consumidor.ts", "application_name: `com:${qual}`"],
     ["services/worker-canal/src/entrada.ts", 'application_name: "worker-canal:entrada"'],
+    ["services/worker-canal/src/hnd_servidor.ts", 'application_name: "worker-canal:hnd"'],
   ] as const) {
     const texto = FONTES.get(ficheiro) ?? "";
     assert.equal(texto.split(nome).length, 2, `${ficheiro} tem de ter ${nome} uma vez`);

@@ -73,6 +73,7 @@ export {
   A_CONFIRMAR,
   DopplerSecretProvider,
   interpretarDescargaPlana,
+  transportePorFetch,
 } from "./doppler.ts";
 export type {
   DopplerOpcoes,
@@ -90,6 +91,7 @@ export {
   PROJECTO_DAS_CHAVES_POR_OMISSAO,
   VARIAVEL_DO_PROJECTO,
   corpoDoPedido,
+  transporteDeEscritaPorFetch,
 } from "./gravacao.ts";
 export type {
   DopplerGravadorOpcoes,
@@ -97,6 +99,18 @@ export type {
   PedidoHttpDeEscrita,
   TransporteDeEscrita,
 } from "./gravacao.ts";
+
+export {
+  CofrePorFamilia,
+  EscritorPeloGravador,
+  FAMILIAS_DOS_TOKENS_DO_WABA,
+  PROJECTO_DO_WABA_POR_OMISSAO,
+  REF_DA_ESCRITA_DO_WABA,
+  REF_DA_LEITURA_DO_WABA,
+  VARIAVEL_DO_PROJECTO_DO_WABA,
+  cofreDosTokensDoWaba,
+} from "./tokens_do_waba.ts";
+export type { LeitorDoProjecto } from "./tokens_do_waba.ts";
 
 export { ArranqueAbortadoError, Secrets, TTL_ULTIMO_VALOR_MS } from "./arranque.ts";
 export type { SecretsOpcoes } from "./arranque.ts";

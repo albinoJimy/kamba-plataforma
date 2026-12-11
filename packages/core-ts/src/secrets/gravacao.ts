@@ -55,6 +55,8 @@ export const A_CONFIRMAR_ESCRITA = {
   resposta: "o código de sucesso; este adaptador aceita só 200 — docs.doppler.com",
   nomes:
     "a regra de nomes de segredo; o gravador escreve o nome em maiúsculas (o hex do tenant_id incluído) e o leitor Python aceita as duas caixas — docs.doppler.com",
+  apagar:
+    "caminho, método e parâmetros do pedido que apaga um segredo; `apagar` assume DELETE /v3/configs/config/secret?project=&config=&name= e aceita 200 e 404 — docs.doppler.com (KAM-332)",
   limiteDoToken:
     "que um service token de escrita fica limitado ao projecto e à configuração para que foi emitido — E4 §2.14 di-lo em resumo",
 } as const;
@@ -66,8 +68,8 @@ export class FamiliaNaoGravavelError extends Error {
 
   constructor(familia: string) {
     super(
-      `o gravador não escreve a família ${JSON.stringify(familia)}: só as chaves ` +
-        "virtuais do LiteLLM vivem no projecto dele (decisão do fundador, KAM-250)",
+      `o gravador não escreve a família ${JSON.stringify(familia)}: só as do ` +
+        "projecto dele (as chaves virtuais do LiteLLM, KAM-250; os tokens de cada WABA, KAM-332)",
     );
     this.familia = familia;
   }
@@ -89,6 +91,8 @@ export interface GravadorDeSegredo {
 
 /** Pedido HTTP de escrita, reduzido ao que este adaptador faz. */
 export interface PedidoHttpDeEscrita {
+  /** Por omissão, `POST`. O `apagar` (KAM-332) pede `DELETE`. */
+  readonly metodo?: "POST" | "DELETE";
   readonly url: string;
   readonly cabecalhos: Readonly<Record<string, string>>;
   readonly corpo: string;
@@ -96,6 +100,20 @@ export interface PedidoHttpDeEscrita {
 
 /** Transporte de escrita injectado. */
 export type TransporteDeEscrita = (pedido: PedidoHttpDeEscrita) => Promise<RespostaHttp>;
+
+/**
+ * O transporte de escrita pelo `fetch` do Node (KAM-332), com prazo. O método é o
+ * do pedido; sem ele, `POST`.
+ */
+export const transporteDeEscritaPorFetch: TransporteDeEscrita = async (pedido) => {
+  const r = await fetch(pedido.url, {
+    method: pedido.metodo ?? "POST",
+    headers: { ...pedido.cabecalhos },
+    ...(pedido.metodo === "DELETE" ? {} : { body: pedido.corpo }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  return { status: r.status, corpo: await r.text() };
+};
 
 /** O corpo do pedido. **NÃO VERIFICADO** (`A_CONFIRMAR_ESCRITA.corpo`). */
 export function corpoDoPedido(projecto: string, config: string, nome: string, valor: string): string {
@@ -177,6 +195,41 @@ export class DopplerGravador implements GravadorDeSegredo {
     if (resposta.status !== 200) {
       // Sem o corpo: uma resposta de erro pode ecoar o pedido.
       throw new CofreInacessivelError(this.nome, `escrita falhou: HTTP ${resposta.status}`);
+    }
+  }
+
+  /**
+   * Apaga o segredo de `ref` (KAM-332). **Idempotente**: um segredo que já não
+   * existe (404) resolve, pela razão do `SecretWriter.revogar`. **NÃO VERIFICADO**
+   * (`A_CONFIRMAR_ESCRITA.apagar`).
+   */
+  async apagar(ref: SecretRef): Promise<void> {
+    const r = validarRef(ref);
+    const familia = familiaDaRef(r);
+    if (!this.#familias.has(familia)) throw new FamiliaNaoGravavelError(familia);
+    const consulta =
+      `project=${encodeURIComponent(this.projecto)}&config=${encodeURIComponent(this.config)}` +
+      `&name=${encodeURIComponent(nomeDaVariavel(r).toUpperCase())}`;
+    let resposta: RespostaHttp;
+    try {
+      resposta = await this.#transporte({
+        metodo: "DELETE",
+        url: `${this.#baseUrl}/v3/configs/config/secret?${consulta}`,
+        cabecalhos: { authorization: `Bearer ${this.#token}`, accept: "application/json" },
+        corpo: "",
+      });
+    } catch (erro) {
+      const nome = erro instanceof Error ? erro.name : typeof erro;
+      throw new CofreInacessivelError(this.nome, `transporte falhou: ${nome}`);
+    }
+    if (resposta.status === 401 || resposta.status === 403) {
+      throw new CofreInacessivelError(
+        this.nome,
+        `credencial de escrita recusada (HTTP ${resposta.status}) para ${this.projecto}/${this.config}`,
+      );
+    }
+    if (resposta.status !== 200 && resposta.status !== 404) {
+      throw new CofreInacessivelError(this.nome, `apagar falhou: HTTP ${resposta.status}`);
     }
   }
 }

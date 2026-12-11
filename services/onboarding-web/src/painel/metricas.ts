@@ -57,6 +57,9 @@ export const ROTAS_DO_PAINEL = [
   // KAM-246: a página Social e a ligação de descarga.
   "social",
   "social_descarga",
+  // KAM-332: o pedido de encerramento do titular — as provas e o pedido.
+  "encerramento_provas",
+  "encerramento",
 ] as const;
 export type RotaDoPainel = (typeof ROTAS_DO_PAINEL)[number];
 

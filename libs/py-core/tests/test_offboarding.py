@@ -78,6 +78,9 @@ class BaseFalsa:
         self.hold_a_meio_em: str | None = None
         self.holds: set[str] = set()
         self.por_correr: list[tuple[str, str]] = []
+        # KAM-332: a ultima linha de cada unidade de fora, como o processo de lote a deixa.
+        self.externas: dict[str, tuple[str, str]] = {
+            "chatwoot.conta": ("ok", "e-chatwoot"), "valkey.trabalhos": ("ok", "e-fila")}
 
 
 class Cursor:
@@ -140,6 +143,11 @@ class Cursor:
                 b.holds.add(A)
             self.rowcount = 2
             b.apagadas[tabela] = b.apagadas.get(tabela, 0) + 2
+        elif "DISTINCT ON (tabela)" in sql and "FROM platform.purge_log" in sql:
+            # A espera da purga (KAM-332): a ultima linha de cada unidade pedida, do tenant.
+            t, unidades = parametros
+            assert "tenant_id = %s" in sql and "ORDER BY tabela, iniciado_at DESC" in sql
+            self._linhas = [(u, *b.externas[u]) for u in unidades if u in b.externas]
         elif "FROM platform.purge_log" in sql:
             execucoes, t = parametros
             # A contagem e a que o texto pede: `linhas + objectos` desde o KAM-210.
@@ -435,6 +443,52 @@ class TestPurga(unittest.TestCase):
         self.assertEqual(base.fases[A]["purga"].estado, "suspensa_disputa")
         self.assertNotIn("platform.conversations", base.apagadas, "parou na unidade seguinte")
 
+    def test_sem_as_unidades_de_fora_a_handoff_accounts_nao_sai_e_a_fase_nao_conclui(self) -> None:
+        # KAM-332, criterio 6: a conta do Chatwoot le-se da `handoff_accounts`.
+        for nome, externas in (
+            ("sem nenhuma", {}),
+            ("so o chatwoot", {"chatwoot.conta": ("ok", "e1")}),
+            ("a fila falhou", {"chatwoot.conta": ("ok", "e1"), "valkey.trabalhos": ("falhou", "e2")}),
+        ):
+            with self.subTest(nome=nome):
+                base = BaseFalsa({A: ate_a_purga()})
+                base.externas = externas
+                with self.assertRaises(FaseForaDeOrdem):
+                    self.correr(base)
+                self.assertEqual(base.apagadas, {}, "nada apagado, a handoff_accounts incluida")
+                self.assertEqual(base.purge_log, [], "e nada escrito")
+                self.assertEqual(base.fases[A]["purga"].estado, "em_curso")
+        base.externas = {"chatwoot.conta": ("ok", "e1"), "valkey.trabalhos": ("ok", "e3")}
+        r = self.correr(base)
+        self.assertEqual(base.fases[A]["purga"].estado, "concluida")
+        self.assertIn("platform.handoff_accounts", base.apagadas)
+        self.assertEqual(r["execucoes"], ["e1", "e3", r["execucao_id"]], "o certificado le as duas")
+
+    def test_a_espera_vem_depois_da_disputa(self) -> None:
+        base = BaseFalsa({A: ate_a_purga()}, disputas=1)
+        base.externas = {}
+        self.assertEqual(self.correr(base)["disputa"], ["encomenda_em_disputa"])
+        self.assertEqual(base.fases[A]["purga"].estado, "suspensa_disputa")
+
+    def test_a_reaplicacao_nao_espera_pelas_unidades_de_fora(self) -> None:
+        # Nao vem na copia da base: sairam com a purga de antes do restauro.
+        base = BaseFalsa({A: ate_a_purga()})
+        base.externas = {}
+        purgado_em = D0 + timedelta(days=31)
+        self.assertEqual(reaplicar_apos_restauro(
+            lambda: Ligacao(base), purgado_em - timedelta(hours=1), D0 + timedelta(days=40),
+            purgados_externos=[(A, purgado_em)], holds_externos=hold.Holds()), [A])
+        self.assertIn("platform.handoff_accounts", base.apagadas)
+
+    def test_as_constantes_do_lado_typescript_sao_as_desta_purga(self) -> None:
+        from kamba_core.offboarding.purga import CLASSE, UNIDADES_EXTERNAS
+
+        ts = (RAIZ / "packages/core-ts/src/offboarding/purga_externa.ts").read_text(encoding="utf-8")
+        self.assertIn(f'VERSAO_DA_POLITICA_DA_PURGA = "{politica.VERSAO_DA_POLITICA}"', ts)
+        self.assertIn(f'CLASSE_DA_PURGA = "{CLASSE}"', ts)
+        self.assertIn(f'UNIDADE_DO_CHATWOOT = "{UNIDADES_EXTERNAS[0]}"', ts)
+        self.assertIn(f'UNIDADE_DA_FILA = "{UNIDADES_EXTERNAS[1]}"', ts)
+
     def test_o_canal_do_titular_nao_sai_na_purga(self) -> None:
         base = BaseFalsa({A: ate_a_purga()})
         r = self.correr(base)
@@ -541,6 +595,20 @@ class TestCertificado(unittest.TestCase):
                     ("platform.contacts", "recusada", "sem_caminho", 0)]
         return montar(A, D0, registos, copias_expiram_em_dias=kw.get("dias", 35), anos_fiscais=None)
 
+    def test_a_conta_do_chatwoot_e_a_fila_saem_da_lista_do_que_fica_quando_tem_ok(self) -> None:
+        # KAM-332: as duas unidades do processo de lote, por escopo. Um `falhou` de
+        # outra execucao nao as faz voltar a lista.
+        d = montar(A, D0, [("chatwoot.conta", "ok", None, 1), ("valkey.trabalhos", "falhou", "erro", 0),
+                           ("valkey.trabalhos", "ok", None, 3)],
+                   copias_expiram_em_dias=35, anos_fiscais=None)
+        self.assertEqual(d["apagadas"], [{"escopo": "chatwoot", "objectos": 1}, {"escopo": "fila", "objectos": 3}])
+        escopos = {x.get("escopo") for x in d["retidas"]}
+        self.assertNotIn("chatwoot", escopos)
+        self.assertTrue({"sto", "traces", "caches", "fornecedores_llm_stt"} <= escopos)
+        self.assertFalse({"chatwoot.conta", "valkey.trabalhos"} & {x.get("tabela") for x in d["retidas"]})
+        # Sem linha `ok`, o Chatwoot continua declarado com o fundamento.
+        self.assertIn("chatwoot", {x.get("escopo") for x in self.doc()["retidas"]})
+
     def test_lista_o_que_saiu_e_o_que_ficou_com_fundamento(self) -> None:
         d = self.doc()
         self.assertEqual(d["apagadas"], [{"tabela": "platform.conversations", "linhas": 4}])
@@ -622,7 +690,8 @@ class TestCertificado(unittest.TestCase):
         purgar(abrir, A, D0 + timedelta(days=31))
         self.assertEqual(base.fases[A]["purga"].estado, "falhada")
         purgar(abrir, A, D0 + timedelta(days=32))
-        self.assertEqual(len(base.fases[A]["purga"].resultado["execucoes"]), 2)
+        # As duas corridas, e as duas execucoes das unidades de fora (KAM-332) uma so vez.
+        self.assertEqual(len(base.fases[A]["purga"].resultado["execucoes"]), 4)
         entregues: list[bytes] = []
         emitir_certificado(abrir, A, D0 + timedelta(days=32), chave=CHAVE, kid="k1",
                            copias_expiram_em_dias=35,
@@ -846,7 +915,7 @@ class TestPurgaDoSto(unittest.TestCase):
                            copias_expiram_em_dias=35,
                            entregar=lambda t, corpo: (entregues.append(corpo), True)[1])
         cert = json.loads(entregues[0])
-        self.assertEqual(cert["versao"], "1.1.0")
+        self.assertEqual(cert["versao"], "1.2.0")
         self.assertIn({"escopo": "sto", "objectos": 2}, cert["apagadas"])
         escopos = {x.get("escopo") for x in cert["retidas"]}
         self.assertNotIn("sto", escopos)

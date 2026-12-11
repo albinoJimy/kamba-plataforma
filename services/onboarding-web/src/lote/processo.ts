@@ -155,13 +155,18 @@ import { estadoDaCorrelacao, type EstadoDaCorrelacao } from "@kamba/core-ts/iden
 import { METRICAS_DA_GUARDA, comTenant } from "@kamba/core-ts/tenant_guard";
 import {
   CANAL_SEM_ADAPTADOR,
+  CONFERIDA_NO_PAINEL,
   CanalDaMetaPelaGraph,
   ChaveDoLlmPeloProxy,
   CicloDoOffboarding,
   INTERVALO_DO_OFFBOARDING_POR_OMISSAO_MS,
   MetricasDoOffboarding,
+  PURGA_SEM_ADAPTADOR,
   REVOGACAO_SEM_ADAPTADOR,
   TELEFONES_SEM_ADAPTADOR,
+  abrirPedido,
+  filaPelaValkey,
+  provasConferidasNaBase,
   telefonesPeloCofre,
   tokenDoWabaPeloCofre,
   type PoolDaIdentidade,
@@ -169,6 +174,7 @@ import {
   type CofreDoToken,
   type PortasDoCiclo,
   type ResultadoDoCicloDoOffboarding,
+  type RespostaDoPedido as RespostaDoPedidoDoLote,
 } from "@kamba/core-ts/offboarding";
 import { ArquivoDoChatwoot, arquivarContaDoTenant } from "@kamba/core-ts/hnd";
 import type { PoolDaInscricao } from "@kamba/core-ts/inscricao";
@@ -429,6 +435,11 @@ export const VARIAVEIS_DA_REVOGACAO = {
  * (`GraphHttp`), só com as duas operações que o adaptador usa: o `app_id` e o
  * `app_secret` servem a troca do *code*, que não corre neste processo, e por isso
  * vão vazios — o tipo `Pick` impede de a chamar.
+ *
+ * **O resto da purga** (KAM-332, critério 6): a conta do Chatwoot apaga-se pela
+ * mesma Platform API e o mesmo *token*, e os trabalhos do tenant saem da fila da
+ * `KAMBA_QUEUE_URL`. Sem a base ou a fila no ambiente, a unidade fica sem
+ * adaptador: falha, e a purga do lado dos dados espera por ela.
  */
 export function portasDoOffboarding(o: {
   readonly lote: ConjuntoSql;
@@ -456,6 +467,9 @@ export function portasDoOffboarding(o: {
   const baseDoChatwoot = (o.env[VARIAVEIS_DA_REVOGACAO.chatwoot] ?? "").trim();
   const proxy = async () =>
     new ChaveDoLlmPeloProxy({ base: baseDoLlm, chaveMestra: await cofre.get("litellm_master_key"), ...buscar });
+  const chatwoot = async () =>
+    new ArquivoDoChatwoot({ base: baseDoChatwoot, tokenDaPlataforma: await cofre.get("chatwoot_platform_token"), ...buscar });
+  const urlDaFila = (o.env[VARIAVEIS_DO_LOTE.fila] ?? "").trim();
   return {
     canal: new CanalDaMetaPelaGraph(graph, tokenDoWabaPeloCofre({ bd: o.lote, cofre })),
     telefones: o.telefones ?? TELEFONES_SEM_ADAPTADOR,
@@ -484,6 +498,13 @@ export function portasDoOffboarding(o: {
                 }),
             },
       sessoesDoPainel: o.app === undefined ? REVOGACAO_SEM_ADAPTADOR.sessoesDoPainel : new RevogacoesNaBase(o.app),
+    },
+    purga: {
+      chatwoot:
+        baseDoChatwoot === ""
+          ? PURGA_SEM_ADAPTADOR.chatwoot
+          : { apagarConta: async (accountId) => (await chatwoot()).apagarConta(accountId) },
+      fila: urlDaFila === "" ? PURGA_SEM_ADAPTADOR.fila : filaPelaValkey(urlDaFila),
     },
   };
 }
@@ -945,6 +966,7 @@ export function montarProcesso(o: OpcoesDoProcesso): ProcessoDeLote {
       canal: CANAL_SEM_ADAPTADOR,
       revogacao: REVOGACAO_SEM_ADAPTADOR,
       telefones: TELEFONES_SEM_ADAPTADOR,
+      purga: PURGA_SEM_ADAPTADOR,
     },
     metricas: metricasDoOffboarding,
     ...(o.relogio === undefined ? {} : { relogio: o.relogio }),
@@ -1263,6 +1285,44 @@ export class CredencialDoGuiaEmFaltaError extends Error {
 }
 
 /**
+ * O pedido de encerramento do titular (KAM-332, critério 1), aberto pelo lote.
+ * **Duas ligações só deste pedido**: o `kamba_batch` para o `abrirPedido`, que
+ * abre uma transacção nela, e o `kamba_app` para conferir, sob a RLS do tenant,
+ * que o painel consumiu as duas provas — o `kamba_batch` não as lê.
+ */
+export function encerramentoDoLote(lote: ConjuntoSql, app: ConjuntoSql): { abrir(tenantId: string): Promise<RespostaDoPedidoDoLote> } {
+  return {
+    async abrir(tenantId) {
+      const l = await lote.connect();
+      let estragada: Error | undefined;
+      try {
+        const a = await app.connect();
+        try {
+          // Dois tipos para o mesmo objecto do `pg` (os três `ClienteSql` do
+          // `core-ts`, KAM-200): o do offboarding declara o `rowCount`, e a
+          // ligação tem-no. O mesmo cast do `CicloDoOffboarding`.
+          type ClienteDoOffboarding = Parameters<typeof abrirPedido>[0];
+          const marca = CONFERIDA_NO_PAINEL;
+          return await abrirPedido(
+            l as unknown as ClienteDoOffboarding,
+            { origem: "titular", tenantId, otp: marca, tokenDoEmail: marca, agora: new Date() },
+            provasConferidasNaBase(a as unknown as ClienteDoOffboarding),
+          );
+        } catch (erro) {
+          // Uma ligação com a transacção a meio não volta ao conjunto.
+          estragada = erro instanceof Error ? erro : new Error("encerramento falhou");
+          throw erro;
+        } finally {
+          a.release(estragada);
+        }
+      } finally {
+        l.release(estragada);
+      }
+    },
+  };
+}
+
+/**
  * **O arranque inteiro, menos as ligações e a porta.** Verifica os papéis antes
  * de montar o que quer que seja, monta o processo sobre a lista de efeitos da
  * base, e devolve a app que serve as métricas **do ciclo** — a mesma instância
@@ -1303,6 +1363,7 @@ export async function arrancar(o: {
           gates: processo.guia.gates,
           revisao: processo.guia.revisao,
           credencial: o.guia.credencial,
+          encerramento: encerramentoDoLote(o.lote, o.app),
           log: o.log,
         });
   return {

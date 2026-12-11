@@ -113,6 +113,7 @@ export {
 } from "./retoma.ts";
 
 export { Handoff, type Dependencias, type FilaDoEspelho } from "./provedor.ts";
+export { FILA_DO_ESPELHO, JOB_DO_ESPELHO, criarFilaDoEspelho, type FilaDoEspelhoBullmq } from "./fila_bullmq.ts";
 export { arquivarContaDoTenant } from "./arquivo.ts";
 
 export {
