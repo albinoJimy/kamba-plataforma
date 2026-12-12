@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { criarFilaDoEspelho } from "../src/hnd/fila_bullmq.ts";
+import { criarFilaDoEspelho, idDoBullmq } from "../src/hnd/fila_bullmq.ts";
 
 test("uma carga sem tenant_id nao entra na fila", async () => {
   // Uma porta onde ninguém escuta: a recusa tem de vir antes de qualquer ligação.
@@ -18,4 +18,10 @@ test("uma carga sem tenant_id nao entra na fila", async () => {
   } finally {
     await fila.fechar().catch(() => {});
   }
+});
+
+test("o jobId que vai ao BullMQ nao leva `:`, que o BullMQ recusa (KAM-333)", () => {
+  assert.equal(idDoBullmq("abertura:h_abc"), "abertura/h_abc");
+  assert.equal(idDoBullmq("espelho:wamid.HBgM"), "espelho/wamid.HBgM");
+  assert.notEqual(idDoBullmq("abertura:x"), idDoBullmq("espelho:x"));
 });
