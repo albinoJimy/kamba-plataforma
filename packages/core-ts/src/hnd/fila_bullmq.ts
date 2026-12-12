@@ -6,10 +6,10 @@
  * `jobId` é a idempotência: um segundo `add` com o mesmo `jobId` não cria
  * *job* nenhum, e é por isso que o `enfileirar` diz se o *job* é novo.
  *
- * **Quem drena esta fila ainda não existe.** O KAM-333 liga o anfitrião do HND
- * em *staging*; o trabalhador que reabre as passagens degradadas e espelha as
- * mensagens é o credor do §14 (reconciliação). Os *jobs* ficam em Redis, à
- * espera dele, em vez de se perderem.
+ * **Quem drena esta fila é o anfitrião do HND** (KAM-343, `criarConsumidorDoEspelho`):
+ * espelha as mensagens do cliente na conversa do Chatwoot e reabre as passagens
+ * degradadas. Cada *job* tenta `TENTATIVAS` vezes com recuo exponencial, porque o caso
+ * normal de uma falha é o Chatwoot em baixo.
  *
  * **Falha depressa, e é o contrário do `criarFilaDoAgr`.** Esta fila é chamada
  * dentro do pedido do AGR (`POST /internal/handoff`), que tem tecto; com a
@@ -17,12 +17,13 @@
  * Aqui um Redis em baixo é um erro do pedido, e o AGR degrada.
  */
 
-import { Queue } from "bullmq";
+import { Queue, Worker } from "bullmq";
+import { Redis } from "ioredis";
 
-import { opcoesDaUrl } from "../eventos/filas_bullmq.ts";
+import { LIGACAO_QUE_ESPERA, opcoesDaUrl } from "../eventos/filas_bullmq.ts";
 import type { FilaDoEspelho } from "./provedor.ts";
 
-/** O nome da fila. *Proposta*: nenhum consumidor a lê ainda. */
+/** O nome da fila. *Proposta*. */
 export const FILA_DO_ESPELHO = "hnd-espelho";
 
 /** O nome de cada *job* desta fila. */
@@ -30,6 +31,13 @@ export const JOB_DO_ESPELHO = "hnd";
 
 /** Quantos *jobs* acabados ficam, para a idempotência sobreviver. *Proposta*. */
 const GUARDADOS = 10_000;
+
+/**
+ * Tentativas de um *job*, com recuo exponencial a partir de `RECUO_MS`. *Proposta*
+ * (KAM-343, decisão 4 do fundador por tomar): 30 s, 1, 2, 4 … min, cerca de 2 h ao todo.
+ */
+export const TENTATIVAS = 8;
+export const RECUO_MS = 30_000;
 
 /**
  * O `jobId` como o BullMQ o aceita: sem `:` (`Custom Id cannot contain :`, CONFIRMADO no
@@ -59,10 +67,47 @@ export function criarFilaDoEspelho(url: string): FilaDoEspelhoBullmq {
       }
       const id = idDoBullmq(jobId);
       if ((await fila.getJob(id)) !== undefined) return false;
-      await fila.add(JOB_DO_ESPELHO, carga, { jobId: id, removeOnComplete: GUARDADOS, removeOnFail: GUARDADOS });
+      await fila.add(JOB_DO_ESPELHO, carga, {
+        jobId: id,
+        removeOnComplete: GUARDADOS,
+        removeOnFail: GUARDADOS,
+        attempts: TENTATIVAS,
+        backoff: { type: "exponential", delay: RECUO_MS },
+      });
       return true;
     },
     pendentes: () => fila.getWaitingCount(),
     fechar: () => fila.close(),
+  };
+}
+
+/** Trata um *job*: o `jobId` lógico (com `:`) e a carga. Levantar é tentar outra vez. */
+export type TratarDoEspelho = (jobId: string, carga: Readonly<Record<string, unknown>>) => Promise<void>;
+
+/**
+ * O consumidor da fila (KAM-343). O `jobId` é o do BullMQ (`espelho/<wamid>`,
+ * `abertura/<handoff_id>`): o prefixo diz o tipo, e o `wamid` pode levar `/`, pelo que não se desfaz.
+ */
+export function criarConsumidorDoEspelho(
+  url: string,
+  tratar: TratarDoEspelho,
+  aoFalhar?: (jobId: string, tentativas: number) => void,
+): { fechar(): Promise<void> } {
+  const ligacao = new Redis({ ...opcoesDaUrl(url), ...LIGACAO_QUE_ESPERA });
+  ligacao.on("error", () => {});
+  const trabalhador = new Worker(
+    FILA_DO_ESPELHO,
+    async (job) => tratar(job.id ?? "", (job.data ?? {}) as Record<string, unknown>),
+    { connection: ligacao, concurrency: 4 },
+  );
+  trabalhador.on("error", () => {});
+  if (aoFalhar !== undefined) {
+    trabalhador.on("failed", (job) => aoFalhar(job?.id ?? "", job?.attemptsMade ?? 0));
+  }
+  return {
+    async fechar() {
+      await trabalhador.close();
+      ligacao.disconnect();
+    },
   };
 }

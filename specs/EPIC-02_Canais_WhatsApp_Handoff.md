@@ -4421,6 +4421,8 @@ O fundador pediu que o cliente nunca fique sem resposta, e que o portão de cons
 2. **Corte 2, Chatwoot → cliente.** O `responderAoCliente` (`resposta.ts`) não tem chamador, e ninguém regista o `onHumanEvent`: o `message_created` do agente é aceite com 200 e descartado. **Latente:** o `lerAcontecimento` (`eventos.ts`) não olha para o `private`, e a nota privada com o resumo que o próprio HND escreve na abertura sai como `outgoing`. Ligar o corte 2 sem o filtro mandava o resumo ao cliente.
 3. **Corte 3, a reabertura.** A fila `hnd-espelho` não tem consumidor (`fila_bullmq.ts`, nota do módulo), e os *jobs* `abertura:<handoff_id>` de uma passagem degradada ficam em Redis para sempre. Um consumidor ingénuo, que só gravasse a conversa pelo `SQL_MARCAR_ABERTA`, deixava a conversa em `pausada` com a passagem em `waiting`, e o AGR recusa turnos enquanto houver uma `waiting` (`consultas.py`): o cliente ficava calado sem prazo.
 
+**E um décimo terceiro, encontrado ao confirmar o corte 3:** o `resolved` de uma passagem a que o AGR não espera nunca devolve a conversa ao bot. O AGR só faz `interrupt()` numa passagem que o HND aceitou; numa degradada manda a mensagem e acaba o turno (`handoff/portas.py`), e a do «Falar com a loja» nasce na entrada, sem grafo. O `receber` pedia a retoma na mesma: sem *checkpoint* o AGR recusa-a (`grafos.py`), sem `interrupt()` o `Command(resume=…)` não tem o que acordar, o `receber` levantava, e o `handoff_resolvido` nunca corria. A conversa ficava em `humano` para sempre.
+
 Os outros nove, por fase de correcção:
 
 - **O guarda cala o que o AGR promete.** No abuso, o `MSG_PAUSADA` (`nos.py`) sai depois da pausa em fogo-e-esquece, como bot numa conversa já `pausada`, e o `PreSendGuard` suprime-o (`guarda.ts`); além disso promete um colega sem abrir passagem. No *timeout* das 24 h, o `MSG_ALTERNATIVAS` sai com `doBot: true` numa conversa em `humano` e é calado da mesma maneira. A varredura dos prazos (`Prazos.varrer`) não tem agendador (`__main__.py`, nota do *handoff*).
@@ -4444,7 +4446,7 @@ Cada critério lê-se «um cliente em X recebe Y, ou um humano vê a mensagem»,
 
 - [ ] **1. Corte 1.** Um cliente em `humano` com uma passagem aberta escreve, e o agente vê a mensagem na conversa do Chatwoot dessa passagem, uma vez por `wamid`. Uma mensagem que não é texto aparece com o tipo entre parêntesis rectos. Com o Chatwoot em baixo, a mensagem fica na fila e chega quando ele voltar.
 - [ ] **2. Corte 2.** O agente responde no Chatwoot, e o cliente recebe a resposta no WhatsApp, uma vez por mensagem do provedor (`responderAoCliente`, `doBot: false`). A nota privada nunca chega ao cliente, e as mensagens que o próprio HND escreve (o espelho e o resumo) também não. Com a janela de 24 h fechada, o agente vê no Chatwoot uma nota privada a dizê-lo, com o *template* proposto.
-- [ ] **3. Corte 3.** Uma passagem degradada é reaberta pelo consumidor da fila quando o Chatwoot volta. Com a conversa em `pausada`, ela passa a `humano` e o cliente recebe o «humano a caminho». Com a conversa já noutro modo, ou a passagem já fechada, a passagem fecha e nada se abre. Em nenhum caso fica a conversa em `pausada` ou em `bot` com a passagem em `waiting`.
+- [ ] **3. Corte 3.** Uma passagem degradada é reaberta pelo consumidor da fila quando o Chatwoot volta. Com a conversa em `pausada`, ela passa a `humano` e o cliente recebe o «humano a caminho». Com a conversa já noutro modo, ou a passagem já fechada, a passagem fecha e nada se abre. Em nenhum caso fica a conversa em `pausada` ou em `bot` com a passagem em `waiting`. E o `resolved` de uma passagem a que o AGR não espera (degradada, ou do «Falar com a loja») devolve a conversa ao bot.
 
 **Fase 2 — as mensagens que o guarda cala.**
 
@@ -4505,7 +4507,10 @@ Testes: as suites do core-ts, do worker-canal e do AGR, e o WhatsApp em staging.
 
 | Critério | Estado | Evidência |
 |---|---|---|
-| 1 a 15 | **por medir** | Ticket aberto a 2026-12-12; cada fase regista aqui a sua evidência |
+| 1 — o espelho | **em código, por medir em *staging*** | `EntregaDoCanal.dono` enfileira `espelho:<wamid>` em `humano` (`cargaDoEspelho`, com o texto que o CHR passa agora na entrega); o consumidor `criarConsumidorDoEspelho` no anfitrião do HND chama o `Handoff.espelharNaPassagem`; oito tentativas com recuo exponencial (proposta, decisão 4). Ensaios: `o canal com o colega (KAM-343)` em `hnd.provedor.test.ts` e `hnd_espelho.test.ts` |
+| 2 — a resposta do agente | **em código, por medir em *staging*** | `respostaDoAgente` registado no `onHumanEvent` de cada `Handoff`, pelo `responderAoCliente` com `doBot: false`; o `lerAcontecimento` larga a nota privada e o que o *agent bot* escreve, e o `receber` aceita-os com 200 em vez de 401; com a janela fechada, a nota privada ao agente (`ClienteDoChatwoot.nota`). Ensaios: `a resposta do agente chega ao cliente…`, `com a janela fechada o agente ve uma nota privada`, `o eco do espelho e a nota privada sao aceites sem efeito…` |
+| 3 — a reabertura | **em código, por medir em *staging*** | `tratarDoEspelho` (`abertura/<id>`): conversa em `pausada` ou `humano` → `Handoff.reabrir` (a passagem fica `degraded`, com a conversa gravada pelo `SQL_GRAVAR_CONVERSA`), `handoff_pedido` e o «humano a caminho»; noutro modo → `cancelled`. O `resolved` de uma passagem sem grafo fecha-a no HND (`MOTIVOS_SEM_GRAFO`), sem retoma. Ensaios: `a reabertura de uma conversa pausada…`, `com o cliente de volta ao bot…`, `uma passagem degraded fecha-se no resolved, sem retoma`, `a passagem do «Falar com a loja» fecha-se…`. Contra o `provedor.ts` e o `eventos.ts` de antes, 8 dos 10 ensaios novos do provedor falham |
+| 4 a 15 | **por medir** | Ticket aberto a 2026-12-12; cada fase regista aqui a sua evidência |
 
 ---
 

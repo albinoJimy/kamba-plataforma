@@ -34,8 +34,12 @@ import {
   type HandoffAberto,
   MetricasDoHnd,
   SemPrivilegioError,
+  type HumanEvent,
+  type TratarDoEspelho,
   clienteDaRetoma,
+  criarConsumidorDoEspelho,
   criarFilaDoEspelho,
+  responderAoCliente,
 } from "@kamba/core-ts/hnd";
 import { type Logger, instalar } from "@kamba/core-ts/logger";
 import { METRICAS_DOS_MODOS, MaquinaDeModos, type PedidoDaPassagem, passagemPelaMaquina } from "@kamba/core-ts/modos";
@@ -122,6 +126,72 @@ export async function avisoDaDegradacao(
     doBot: false,
   });
   return r.ok;
+}
+
+/** A passagem de uma resposta do agente, com o que o envio dela precisa (KAM-343, corte 2). */
+export const SQL_DESTINO_DA_PASSAGEM = `
+  SELECT h.conversation_id, h.external_id, c.contact_id, c.channel_id, tc.phone_number_id
+    FROM platform.handoffs h
+    JOIN platform.conversations c
+      ON c.tenant_id = h.tenant_id AND c.id = h.conversation_id
+    JOIN platform.tenant_channels tc
+      ON tc.tenant_id = c.tenant_id AND tc.id = c.channel_id
+   WHERE h.tenant_id = $1 AND h.handoff_id = $2`;
+
+/** A passagem de uma reabertura e o modo da conversa dela (KAM-343, corte 3). */
+export const SQL_CONVERSA_DA_REABERTURA = `
+  SELECT h.conversation_id, c.contact_id, c.mode
+    FROM platform.handoffs h
+    JOIN platform.conversations c
+      ON c.tenant_id = h.tenant_id AND c.id = h.conversation_id
+   WHERE h.tenant_id = $1 AND h.handoff_id = $2 AND h.status = 'degraded'`;
+
+/** A nota privada ao agente quando a janela de 24 h fechou (KAM-343). *Proposta*. */
+export function notaDaJanelaFechada(template: string): string {
+  return `A sua resposta não chegou ao cliente: a janela de 24 h do WhatsApp fechou. Para retomar a conversa é preciso um template (proposto: «${template}»).`;
+}
+
+/**
+ * A resposta do agente no Chatwoot ao cliente (KAM-343, corte 2): o `onHumanEvent` do
+ * `Handoff`. Só a passagem cuja conversa no provedor é a do *callback*; com a janela
+ * fechada, a nota privada ao agente.
+ */
+export async function respostaDoAgente(
+  tenantId: string,
+  e: HumanEvent,
+  bd: ClienteSql,
+  handoff: Pick<Handoff, "notaNaConversa">,
+  enviar: EnviarResposta,
+  log?: Logger,
+): Promise<void> {
+  if (e.acontecimento !== "mensagem_de_agente") return;
+  const { rows } = await bd.query<{
+    conversation_id: string;
+    external_id: string | null;
+    contact_id: string;
+    channel_id: string;
+    phone_number_id: string;
+  }>(SQL_DESTINO_DA_PASSAGEM, [tenantId, e.handoffId]);
+  const d = rows[0];
+  if (d === undefined || d.external_id !== e.externalId) {
+    log?.warn({ outcome: "resposta_sem_passagem", tenant_id: tenantId });
+    return;
+  }
+  await responderAoCliente(
+    e,
+    {
+      tenantId,
+      channelId: d.channel_id,
+      contactId: d.contact_id,
+      conversationId: d.conversation_id,
+      phoneNumberId: d.phone_number_id,
+    },
+    { enviar },
+    async (aviso) => {
+      await handoff.notaNaConversa(tenantId, e.externalId, notaDaJanelaFechada(aviso.templateProposto));
+    },
+    log,
+  );
 }
 
 /** O que a mensagem da passagem precisa de saber da passagem aceite. */
@@ -242,16 +312,23 @@ export function montar(ligacao: pg.ClientBase, tenantId: string, p: Portas) {
     metricas: p.metricas,
     ...(p.log === undefined ? {} : { log: p.log }),
   });
+  const enviar = p.enviar;
+  if (enviar !== undefined) {
+    handoff.onHumanEvent((e) => respostaDoAgente(tenantId, e, bd, handoff, enviar, p.log));
+  }
   const maquina = new MaquinaDeModos({
     comTenant: (t, trabalho) => comTenant(ligacao, t, () => trabalho(ligacao)),
     metricas: METRICAS_DOS_MODOS,
     ...(p.log === undefined ? {} : { log: p.log }),
   });
-  return { passagem: passagemPelaMaquina({ bd: ligacao, handoff, maquina }), maquina, bd };
+  return { passagem: passagemPelaMaquina({ bd: ligacao, handoff, maquina }), maquina, bd, handoff };
 }
 
 /** A montagem do `criarAppDoHnd`: cada chamada tira uma ligação do *pool* e devolve-a. */
-export function montagem(pool: { connect(): Promise<Pick<pg.PoolClient, "release"> & pg.ClientBase> }, p: Portas): MontagemDoHnd {
+export function montagem(
+  pool: { connect(): Promise<Pick<pg.PoolClient, "release"> & pg.ClientBase> },
+  p: Portas,
+): MontagemDoHnd & { readonly espelho: TratarDoEspelho } {
   async function com<T>(tenantId: string, f: (m: ReturnType<typeof montar>) => Promise<T>): Promise<T> {
     const ligacao = await pool.connect();
     try {
@@ -316,6 +393,7 @@ export function montagem(pool: { connect(): Promise<Pick<pg.PoolClient, "release
       receber: (tenantId, segredo, corpo) => com(tenantId, (m) => m.passagem.receber(tenantId, segredo, corpo)),
     },
     maquina: { disparar: (alvo, gatilho) => com(alvo.tenantId, (m) => m.maquina.disparar(alvo, gatilho)) },
+    espelho: (jobId, carga) => tratarDoEspelho(jobId, carga, com, p),
     avisarDegradacao: async (alvo) => {
       const enviar = p.enviar;
       if (enviar === undefined) return;
@@ -328,6 +406,82 @@ export function montagem(pool: { connect(): Promise<Pick<pg.PoolClient, "release
     },
     ...(p.log === undefined ? {} : { log: p.log }),
   };
+}
+
+/** Uma volta da fila `hnd-espelho` sobre uma ligação do *pool*, com o tenant da carga. */
+type Com = <T>(tenantId: string, f: (m: ReturnType<typeof montar>) => Promise<T>) => Promise<T>;
+
+function texto(v: unknown): string | null {
+  return typeof v === "string" && v.length > 0 ? v : null;
+}
+
+/**
+ * Um *job* da fila `hnd-espelho` (KAM-343). Levantar é voltar a tentar, com recuo.
+ *
+ * - `espelho/<wamid>`, corte 1: a mensagem do cliente na conversa da passagem. Uma
+ *   passagem ainda sem conversa lá (degradada) espera pela reabertura.
+ * - `abertura/<handoff_id>`, corte 3: reabre a passagem degradada se a conversa ainda
+ *   espera por alguém (`pausada` ou `humano`), põe-na em `humano` e manda o «humano a
+ *   caminho»; se o cliente já voltou ao bot, cancela a passagem. A passagem **fica**
+ *   `degraded`: nunca `waiting` sem um `interrupt()` no AGR à espera dela.
+ */
+export async function tratarDoEspelho(
+  jobId: string,
+  carga: Readonly<Record<string, unknown>>,
+  com: Com,
+  p: Pick<Portas, "enviar" | "log">,
+): Promise<void> {
+  const tenantId = texto(carga.tenant_id);
+  if (tenantId === null) return;
+  if (jobId.startsWith("espelho")) {
+    const conversa = texto(carga.conversation_id);
+    const wamid = texto(carga.wamid);
+    if (conversa === null || wamid === null) {
+      p.log?.warn({ outcome: "espelho_sem_conversa", tenant_id: tenantId });
+      return;
+    }
+    const r = await com(tenantId, (m) =>
+      m.handoff.espelharNaPassagem(tenantId, conversa, {
+        wamid,
+        direccao: "entrada",
+        waType: texto(carga.wa_type) ?? "desconhecido",
+        texto: texto(carga.texto) ?? "",
+        criadoEm: new Date(texto(carga.criado_em) ?? Date.now()),
+      }),
+    );
+    if (r === "por_abrir") throw new Error("espelho: a passagem ainda nao tem conversa no provedor");
+    p.log?.info({ outcome: `espelho_${r}`, tenant_id: tenantId });
+    return;
+  }
+  if (!jobId.startsWith("abertura")) return;
+  const handoffId = texto(carga.handoff_id);
+  if (handoffId === null) return;
+  const linha = await com(tenantId, async (m) => {
+    const { rows } = await m.bd.query<{ conversation_id: string; contact_id: string; mode: string }>(
+      SQL_CONVERSA_DA_REABERTURA,
+      [tenantId, handoffId],
+    );
+    return rows[0];
+  });
+  if (linha === undefined) return; // ja nao esta degradada
+  if (linha.mode !== "pausada" && linha.mode !== "humano") {
+    // O cliente ja voltou ao bot (o «Continuar», ou o fim da pausa): ninguem espera.
+    await com(tenantId, (m) => m.handoff.close(handoffId, "cancelled"));
+    p.log?.info({ outcome: "reabertura_cancelada", tenant_id: tenantId });
+    return;
+  }
+  const externo = await com(tenantId, (m) =>
+    m.handoff.reabrir(tenantId, handoffId, texto(carga.chave_do_contacto) ?? "", texto(carga.resumo) ?? ""),
+  );
+  if (externo === null) return;
+  const alvo = { tenantId, conversationId: linha.conversation_id };
+  if (linha.mode === "pausada") await com(tenantId, (m) => m.maquina.disparar(alvo, "handoff_pedido"));
+  const enviar = p.enviar;
+  if (enviar === undefined) return;
+  const saiu = await com(tenantId, (m) =>
+    mensagemDaPassagem({ tenantId, contactId: linha.contact_id, conversationId: linha.conversation_id, handoffId }, m.bd, enviar),
+  );
+  if (!saiu) p.log?.warn({ outcome: "mensagem_da_passagem_nao_saiu", tenant_id: tenantId });
 }
 
 /** O `Saida` deste processo: o *token* do canal pela KEK, o destinatário pela identidade. */
@@ -383,19 +537,22 @@ async function principal(): Promise<void> {
   const enviar = ambiente === "dev" ? undefined : await envioDoHnd(pool, cofre, ambiente, log);
   const fila = criarFilaDoEspelho(exigir("KAMBA_QUEUE_URL"));
   const callback = exigir("KAMBA_HND_CALLBACK_URL").replace(/\/+$/, "");
-  const app = criarAppDoHnd(
-    montagem(pool, {
-      cofre,
-      chatwoot: exigir("KAMBA_CHATWOOT_URL"),
-      agr: exigir("KAMBA_AGR_URL").replace(/\/+$/, ""),
-      saida: (t) => `${callback}/hnd/callback/${t}`,
-      fila,
-      metricas: METRICAS_DO_HND,
-      ...(enviar === undefined ? {} : { enviar }),
-      log,
-    }),
-  );
+  const montada = montagem(pool, {
+    cofre,
+    chatwoot: exigir("KAMBA_CHATWOOT_URL"),
+    agr: exigir("KAMBA_AGR_URL").replace(/\/+$/, ""),
+    saida: (t) => `${callback}/hnd/callback/${t}`,
+    fila,
+    metricas: METRICAS_DO_HND,
+    ...(enviar === undefined ? {} : { enviar }),
+    log,
+  });
+  const app = criarAppDoHnd(montada);
   app.route("/", criarApp());
+  // KAM-343: o consumidor da fila do espelho e das reaberturas.
+  const consumidor = criarConsumidorDoEspelho(exigir("KAMBA_QUEUE_URL"), montada.espelho, () =>
+    log.warn({ outcome: "espelho_tentativa_falhou" }),
+  );
 
   const bruto = process.env.HND_PORT?.trim();
   const porta = bruto ? Number(bruto) : PORTA_POR_OMISSAO;
@@ -407,6 +564,7 @@ async function principal(): Promise<void> {
   for (const sinal of ["SIGTERM", "SIGINT"] as const) process.on(sinal, () => paragem.abort());
   await new Promise<void>((pronto) => paragem.signal.addEventListener("abort", () => pronto(), { once: true }));
   servidor.close();
+  await consumidor.fechar().catch(() => {});
   await fila.fechar().catch(() => {});
   await pool.end().catch(() => {});
 }

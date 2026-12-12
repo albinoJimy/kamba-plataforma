@@ -1,0 +1,184 @@
+/**
+ * O canal com o colega (KAM-343): o espelho do cliente no Chatwoot, a resposta do agente
+ * ao cliente e a reabertura de uma passagem degradada.
+ *
+ * Cada ensaio falha na árvore sem a correcção: antes dela nenhum destes símbolos existia,
+ * e a `EntregaDoCanal.dono` só contava.
+ */
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import type { HumanEvent } from "@kamba/core-ts/hnd";
+import type { Pedido, Resultado } from "@kamba/core-ts/outbound";
+
+import { EntregaDoCanal, cargaDoEspelho } from "../src/entrada.ts";
+import { MSG_HUMANO_A_CAMINHO, respostaDoAgente, tratarDoEspelho } from "../src/hnd_servidor.ts";
+
+const T = "11111111-1111-4111-8111-111111111111";
+const V = "33333333-3333-4333-8333-333333333333";
+const C = "22222222-2222-4222-8222-222222222222";
+
+const CONTEXTO = { tenant_id: T, channel_id: "canal" } as never;
+
+function entrega(modo: "humano" | "dono" | "pausada", texto: string | null = "quero trocar") {
+  return { contexto: CONTEXTO, conversationId: V, contactId: C, wamid: "wamid.A", modo, mensagem: { waType: texto === null ? "image" : "text", texto } };
+}
+
+test("o espelho so leva a mensagem de uma conversa em humano", () => {
+  assert.equal(cargaDoEspelho(entrega("dono")), null);
+  assert.equal(cargaDoEspelho(entrega("pausada")), null);
+  const carga = cargaDoEspelho(entrega("humano"));
+  assert.equal(carga?.conversation_id, V);
+  assert.equal(carga?.texto, "quero trocar");
+  // Um tipo sem texto vai com o tipo entre parênteses rectos.
+  assert.equal(cargaDoEspelho(entrega("humano", null))?.texto, "[image]");
+});
+
+test("a entrega ao dono enfileira o espelho por wamid, e uma fila em baixo nao a faz falhar", async () => {
+  const jobs: string[] = [];
+  const avisos: unknown[] = [];
+  const fila = {
+    enfileirar: async (id: string) => {
+      jobs.push(id);
+      return true;
+    },
+    pendentes: async () => 0,
+  };
+  const dono = new EntregaDoCanal(async () => {}, undefined, { fila });
+  await dono.dono(entrega("humano") as never);
+  assert.deepEqual(jobs, ["espelho:wamid.A"]);
+
+  const emBaixo = new EntregaDoCanal(async () => {}, undefined, {
+    fila: { enfileirar: async () => Promise.reject(new Error("redis")), pendentes: async () => 0 },
+    log: { warn: (c: unknown) => avisos.push(c) } as never,
+  });
+  await emBaixo.dono(entrega("humano") as never);
+  assert.equal(avisos.length, 1);
+});
+
+/** Um `montar` falso: o que o `tratarDoEspelho` pede a cada volta. */
+function montagemFalsa(modo: string | null, desfechoDoEspelho = "espelhada") {
+  const feito: string[] = [];
+  const m = {
+    handoff: {
+      espelharNaPassagem: async () => {
+        feito.push("espelhar");
+        return desfechoDoEspelho;
+      },
+      reabrir: async () => {
+        feito.push("reabrir");
+        return "cw-9";
+      },
+      close: async (_id: string, outcome: string) => {
+        feito.push(`close:${outcome}`);
+      },
+    },
+    maquina: {
+      disparar: async (_a: unknown, gatilho: string) => {
+        feito.push(gatilho);
+        return { mudou: true, modo: "humano" };
+      },
+    },
+    bd: {
+      query: async (sql: string) => {
+        if (sql.includes("c.mode")) return { rows: modo === null ? [] : [{ conversation_id: V, contact_id: C, mode: modo }] };
+        if (sql.includes("tc.phone_number_id")) return { rows: [{ channel_id: "canal", phone_number_id: "pn", contact_id: C }] };
+        return { rows: [] };
+      },
+    },
+  };
+  const com = (async (_t: string, f: (x: never) => Promise<unknown>) => f(m as never)) as never;
+  return { feito, com };
+}
+
+function enviador() {
+  const enviados: Pedido[] = [];
+  const enviar = async (p: Pedido): Promise<Resultado> => {
+    enviados.push(p);
+    return { ok: true, wamid: "w", repetido: false } as Resultado;
+  };
+  return { enviados, enviar };
+}
+
+test("um espelho cuja passagem ainda nao tem conversa la levanta, para a fila voltar a tentar", async () => {
+  const { com } = montagemFalsa("humano", "por_abrir");
+  await assert.rejects(tratarDoEspelho("espelho/wamid.A", { tenant_id: T, conversation_id: V, wamid: "wamid.A" }, com, {}));
+  const ok = montagemFalsa("humano");
+  await tratarDoEspelho("espelho/wamid.A", { tenant_id: T, conversation_id: V, wamid: "wamid.A", texto: "x" }, ok.com, {});
+  assert.deepEqual(ok.feito, ["espelhar"]);
+});
+
+test("**a reabertura de uma conversa pausada pe-la em humano e avisa o cliente**", async () => {
+  const { feito, com } = montagemFalsa("pausada");
+  const { enviados, enviar } = enviador();
+  await tratarDoEspelho("abertura/h1", { tenant_id: T, handoff_id: "h1", chave_do_contacto: "k", resumo: "r" }, com, { enviar });
+  assert.deepEqual(feito, ["reabrir", "handoff_pedido"]);
+  assert.equal(enviados.length, 1);
+  assert.equal(enviados[0]?.doBot, false);
+  assert.equal(enviados[0]?.idempotencyKey, "hnd:h1:msg");
+  assert.equal(enviados[0]?.corpo.tipo === "texto" && enviados[0].corpo.texto, MSG_HUMANO_A_CAMINHO);
+});
+
+test("**com o cliente de volta ao bot a reabertura cancela a passagem e nao abre nada**", async () => {
+  const { feito, com } = montagemFalsa("bot");
+  const { enviados, enviar } = enviador();
+  await tratarDoEspelho("abertura/h1", { tenant_id: T, handoff_id: "h1" }, com, { enviar });
+  assert.deepEqual(feito, ["close:cancelled"]);
+  assert.equal(enviados.length, 0);
+});
+
+test("uma passagem que ja nao esta degradada nao se reabre", async () => {
+  const { feito, com } = montagemFalsa(null);
+  await tratarDoEspelho("abertura/h1", { tenant_id: T, handoff_id: "h1" }, com, {});
+  assert.deepEqual(feito, []);
+});
+
+function resposta(troca: Partial<HumanEvent> = {}): HumanEvent {
+  return {
+    acontecimento: "mensagem_de_agente",
+    externalId: "cw-1",
+    handoffId: "h1",
+    texto: "Ola, sou a Ana da loja.",
+    mensagemId: "77",
+    estado: null,
+    resolver: "7",
+    ...troca,
+  };
+}
+
+function baseDaResposta(externalId: string | null) {
+  return {
+    query: async () => ({
+      rows: [{ conversation_id: V, external_id: externalId, contact_id: C, channel_id: "canal", phone_number_id: "pn" }],
+    }),
+  } as never;
+}
+
+test("**a resposta do agente chega ao cliente, sem passar pelo guarda**", async () => {
+  const { enviados, enviar } = enviador();
+  const notas: string[] = [];
+  const handoff = { notaNaConversa: async (_t: string, _e: string, n: string) => (notas.push(n), true) };
+  await respostaDoAgente(T, resposta(), baseDaResposta("cw-1"), handoff, enviar);
+  assert.equal(enviados.length, 1);
+  assert.equal(enviados[0]?.doBot, false);
+  assert.equal(enviados[0]?.conversationId, V);
+  assert.equal(enviados[0]?.idempotencyKey, "hnd:h1:77");
+  assert.deepEqual(notas, []);
+});
+
+test("uma resposta de outra conversa no provedor nao sai", async () => {
+  const { enviados, enviar } = enviador();
+  const handoff = { notaNaConversa: async () => true };
+  await respostaDoAgente(T, resposta({ externalId: "cw-outra" }), baseDaResposta("cw-1"), handoff, enviar);
+  assert.equal(enviados.length, 0);
+});
+
+test("**com a janela fechada o agente ve uma nota privada**", async () => {
+  const notas: string[] = [];
+  const handoff = { notaNaConversa: async (_t: string, e: string, n: string) => (notas.push(`${e}:${n}`), true) };
+  const enviar = async (): Promise<Resultado> => ({ ok: false, motivo: "WINDOW_CLOSED" }) as Resultado;
+  await respostaDoAgente(T, resposta(), baseDaResposta("cw-1"), handoff, enviar);
+  assert.equal(notas.length, 1);
+  assert.match(notas[0] ?? "", /^cw-1:.*janela de 24 h/);
+});
