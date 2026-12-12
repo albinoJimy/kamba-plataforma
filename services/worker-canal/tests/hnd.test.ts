@@ -17,7 +17,8 @@ const C = "22222222-2222-4222-8222-222222222222";
 const V = "33333333-3333-4333-8333-333333333333";
 const PEDIDO = { tenant_id: T, contact_id: C, conversation_id: V, handoff_id: "h1", motivo: "m", resumo: "r" };
 
-function app(estado: "waiting" | "degraded", aceite = true) {
+function app(estado: "waiting" | "degraded", aceite = true, mudou = true) {
+  const avisados: unknown[] = [];
   const abertos: unknown[] = [];
   const recebidos: unknown[] = [];
   const disparados: unknown[] = [];
@@ -29,8 +30,11 @@ function app(estado: "waiting" | "degraded", aceite = true) {
       async disparar(alvo, gatilho) {
         disparados.push([alvo.tenantId, alvo.conversationId, gatilho]);
         if (alvo.conversationId !== V) throw new ConversaDesconhecidaError();
-        return { resposta: { tipo: "transita", para: "pausada" }, modo: "pausada", mudou: true, ganhou: true, eventoId: null };
+        return { resposta: { tipo: "transita", para: "pausada" }, modo: "pausada", mudou, ganhou: true, eventoId: null };
       },
+    },
+    avisarDegradacao: async (alvo) => {
+      avisados.push([alvo.tenantId, alvo.conversationId]);
     },
     passagem: {
       async abrir(p) {
@@ -43,7 +47,7 @@ function app(estado: "waiting" | "degraded", aceite = true) {
       },
     },
   });
-  return { hono, abertos, recebidos, disparados };
+  return { hono, abertos, recebidos, disparados, avisados };
 }
 
 function post(hono: ReturnType<typeof app>["hono"], rota: string, corpo: unknown, cabecalhos: Record<string, string>) {
@@ -162,4 +166,33 @@ test("a mensagem do AGR chega a passagem; acima do tecto fica de fora (KAM-333)"
   await post(a.hono, "/internal/handoff", { ...PEDIDO, mensagem: "x".repeat(TECTO_DA_MENSAGEM + 1) }, cab);
   assert.equal((a.abertos[0] as { mensagem?: string }).mensagem, "Vou passar.");
   assert.equal((a.abertos[1] as { mensagem?: string }).mensagem, undefined);
+});
+
+test("a pausa por handoff_degradado avisa o cliente, e so quando mudou o modo (KAM-333)", async () => {
+  const cab = { [CABECALHO_INTERNO]: "certa" };
+  const corpo = { tenant_id: T, conversation_id: V, motivo: "handoff_degradado" };
+  const esperar = () => new Promise((r) => setImmediate(r));
+
+  const a = app("waiting");
+  assert.equal((await post(a.hono, "/internal/modos/pausa", corpo, cab)).status, 200);
+  await esperar();
+  assert.deepEqual(a.avisados, [[T, V]], "a degradacao avisa");
+
+  // Controlo negativo: a pausa por abuso nao e uma degradacao.
+  const b = app("waiting");
+  await post(b.hono, "/internal/modos/pausa", { ...corpo, motivo: "abuso" }, cab);
+  await esperar();
+  assert.deepEqual(b.avisados, []);
+
+  // Controlo negativo: a repeticao do pedido (o modo ja era `pausada`) nao repete o aviso.
+  const c = app("waiting", true, false);
+  await post(c.hono, "/internal/modos/pausa", corpo, cab);
+  await esperar();
+  assert.deepEqual(c.avisados, []);
+
+  // Controlo negativo: a conversa desconhecida nao avisa ninguem.
+  const d = app("waiting");
+  await post(d.hono, "/internal/modos/pausa", { ...corpo, conversation_id: C }, cab);
+  await esperar();
+  assert.deepEqual(d.avisados, []);
 });

@@ -54,6 +54,11 @@ export interface MontagemDoHnd {
   readonly credencialDaEntrada?: () => Promise<string> | string;
   /** O `secret` do *agent bot* do tenant, com que o Chatwoot assina os *callbacks* (KAM-333). */
   readonly segredoDoBot: (tenantId: string) => Promise<string> | string;
+  /**
+   * Avisa o cliente de que a passagem degradou (KAM-333): só depois de a pausa por
+   * `handoff_degradado` ter mudado mesmo a conversa para `pausada`. Ver a rota da pausa.
+   */
+  readonly avisarDegradacao?: (alvo: { readonly tenantId: string; readonly conversationId: string }) => Promise<void>;
   readonly log?: Logger;
 }
 
@@ -90,13 +95,13 @@ export const TECTO_DA_MENSAGEM = 4_096;
 /** Os dois motivos da `PortaDeModos.pausar` do AGR (`handoff/servico.py`, `vendedor/nos.py`). */
 export const MOTIVOS_DA_PAUSA = ["handoff_degradado", "abuso"] as const;
 
-function lerPausa(corpo: unknown): { tenantId: string; conversationId: string } | null {
+function lerPausa(corpo: unknown): { tenantId: string; conversationId: string; motivo: (typeof MOTIVOS_DA_PAUSA)[number] } | null {
   if (typeof corpo !== "object" || corpo === null) return null;
   const c = corpo as Record<string, unknown>;
   if (typeof c.tenant_id !== "string" || !UUID.test(c.tenant_id)) return null;
   if (typeof c.conversation_id !== "string" || !UUID.test(c.conversation_id)) return null;
   if (!(MOTIVOS_DA_PAUSA as readonly unknown[]).includes(c.motivo)) return null;
-  return { tenantId: c.tenant_id, conversationId: c.conversation_id };
+  return { tenantId: c.tenant_id, conversationId: c.conversation_id, motivo: c.motivo as (typeof MOTIVOS_DA_PAUSA)[number] };
 }
 
 export function criarAppDoHnd(m: MontagemDoHnd): Hono {
@@ -135,9 +140,18 @@ export function criarAppDoHnd(m: MontagemDoHnd): Hono {
     // Responde-se primeiro; a transicao entra quando o turno larga a tranca.
     // shortcut: uma conversa desconhecida ja nao da 404 ao AGR, so `pausa_sem_conversa` no log,
     // e um processo que caia antes da transicao perde a pausa; reve-se se a pausa for por fila.
-    void m.maquina.disparar(alvo, "pausa_do_assistente").catch((erro: unknown) => {
-      m.log?.warn({ outcome: erro instanceof ConversaDesconhecidaError ? "pausa_sem_conversa" : "pausa_falhou", tenant_id: alvo.tenantId });
-    });
+    // KAM-333: o desenho da degradacao e «mensagem ao cliente, conversa `pausada`» (`02` §14,
+    // emenda 1.171). O AGR compoe a mensagem, mas pausa antes de ela sair, e o guarda cala-a
+    // (`suppressed_by_human`). Sai daqui, com `doBot: false`, como o «humano a caminho»: so
+    // quando esta pausa mudou o modo, para uma repeticao do pedido nao repetir o aviso.
+    void m.maquina
+      .disparar(alvo, "pausa_do_assistente")
+      .then(async (r) => {
+        if (alvo.motivo === "handoff_degradado" && r.mudou && r.modo === "pausada") await m.avisarDegradacao?.(alvo);
+      })
+      .catch((erro: unknown) => {
+        m.log?.warn({ outcome: erro instanceof ConversaDesconhecidaError ? "pausa_sem_conversa" : "pausa_falhou", tenant_id: alvo.tenantId });
+      });
     return c.json({ aceite: true }, 200);
   });
 

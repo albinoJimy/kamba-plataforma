@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.87 |
+| Versão | 1.88 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -85,6 +85,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | KAM-321 | Os serviços de `staging` que abrem a base esperam pelas regras de rede do Pod novo, como os passos e os `CronJob` | fix | S | P1 | KAM-309 |
 | KAM-322 | As ligações ao Postgres de longa duração sem tratador de `error`: uma substituição da base derruba o `worker-canal` | fix | M | P1 | — |
 | KAM-328 | O gatilho `merge → staging` por puxar: o CI publica por *digest* e assina, e um *job* no cluster confere e implanta | feature | L | P1 | KAM-078 |
+| KAM-342 | O `cloud-init` do *host* e o *runbook* de exportação pedem ao Doppler a configuração pelo *slug* (`stg`, `prd`) | fix | S | P1 | KAM-075 |
 
 ---
 
@@ -98,7 +99,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-001 |
-| Bloqueia | KAM-076, KAM-077, KAM-259 |
+| Bloqueia | KAM-076, KAM-077, KAM-259, KAM-342 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `../docs/tecnica/09_Topologia_Operacao_Escala.md` (§5.3, §6, §8.2), `../docs/tecnica/08_Seguranca_Conformidade.md` (§5), ADR-008, ADR-014, `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (requisito 24) |
 
@@ -6529,6 +6530,74 @@ credor das quatro é este ticket.
 
 ---
 
+## KAM-342 — O `cloud-init` do *host* e o *runbook* de exportação pedem ao Doppler a configuração pelo *slug* (`stg`, `prd`)
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-08 — Topologia e Operação |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P1 |
+| Estimativa | S |
+| Dependências | KAM-075 |
+| Bloqueia | — |
+| Responsável sugerido | Plataforma/SRE |
+| Documentos de referência | `../infra/modules/host-base/main.tf`, `../infra/modules/host-base/cloud-init.yaml.tftpl`, `../ops/runbooks/secrets-export.md`, `../docs/dividas-documentais.md` (163) |
+
+### Contexto
+
+Achado da revisão adversarial do KAM-340 (PR #406). O fundador confirmou a 2026-12-11 que as configurações dos projectos Doppler do
+ambiente se chamam «stg e prd», os *slugs* por omissão do Doppler. O `cloud-init` do `host-base` lia a chave do WireGuard e
+a credencial do *break-glass* com `--config '${ambiente}'`, isto é `staging` ou `prod`, configurações que não existem: assim que
+a CLI do cofre estiver no *host* (KAM-010), o WireGuard não subiria e o *break-glass* ficaria fechado. O *runbook* de exportação pedia `--config staging`.
+**O projecto fica fora deste ticket, por decisão do fundador a 2026-12-11** («B, ticket próprio»): há um só projecto `kamba`, e passar-lhe
+o `--project` muda o critério do `env-lint` e a guarda do *smoke*, que hoje separam os ambientes pelo projecto. O credor é o ticket seguinte.
+
+### Objectivo
+
+Um *host* novo lê os dois segredos da configuração certa, e o *runbook* exporta a configuração que existe.
+
+### Critérios de Aceitação
+
+- [x] **O `host-base` traduz o ambiente no *slug*:** o `local.configuracao_do_cofre` (`dev`, `stg`, `prd`), a mesma tabela do `CONFIGURACAO_DO_DOPPLER`, passa ao modelo, e os dois `doppler secrets get` pedem-no. Um ambiente fora da tabela falha no `plan`. Nada mais muda no que corre no *host*.
+- [x] **O *runbook* de exportação pede `--config stg`**, e o ficheiro cifrado leva o mesmo *slug*, que o passo 1 do restauro confere.
+- [x] **Ensaio que morde:** `test_o_cofre_e_lido_pelo_slug_da_configuracao` lê a tabela do `main.tf` e os dois pedidos do modelo; falha com um pedido de volta a `${ambiente}` e com a tabela de volta ao nome do ambiente, e nenhuma outra linha com `doppler` leva `${ambiente}`.
+- [ ] **Num *host* novo, o WireGuard sobe e o *break-glass* lê a credencial**, medido na próxima criação de um *host*.
+
+### Definition of Done
+
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Nenhum segredo, endereço ou dado pessoal em ficheiro versionado.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-342 da KAMBÁ (o slug da configuração do Doppler no cloud-init).
+Lê specs/EPIC-08_Topologia_Operacao.md (bloco KAM-342), infra/modules/host-base/main.tf e cloud-init.yaml.tftpl,
+e ops/runbooks/secrets-export.md.
+Objectivo: o cloud-init e o runbook pedem a configuração stg ou prd.
+Regras: só o nome da configuração muda no que corre no host; o projecto fica como está (dívida 163).
+Testes: db/tests/test_breakglass.py (TestOModuloDoHost).
+```
+
+### Verificação dos Critérios de Aceitação
+
+Medido na árvore do ramo `fix/KAM-342-slug-do-doppler-no-cloud-init`, sobre a `main` em `de0ab465`.
+
+| Critério | Estado | Evidência |
+|---|---|---|
+| 1 — o `host-base` traduz o ambiente no *slug* | **satisfeito** | `../infra/modules/host-base/main.tf` (`local.configuracao_do_cofre`) e `../infra/modules/host-base/cloud-init.yaml.tftpl` (os dois `--config '${configuracao_do_cofre}'`). Renderizado com OpenTofu 1.10.6 em contentor, para `staging` e `prod`, contra o da `main`: só mudam as duas linhas `--config` (`staging` → `stg`, `prod` → `prd`) e três linhas de comentário YAML |
+| 2 — o *runbook* pede `--config stg` | **satisfeito** | `../ops/runbooks/secrets-export.md` §5 e §6 |
+| 3 — ensaio que morde | **satisfeito** | `python -m unittest tests.test_breakglass.TestOModuloDoHost` em `db/`: 5 OK. Com o pedido do WireGuard de volta a `${ambiente}`: 1 falha; com `staging = "staging"` na tabela: 1 falha |
+| 4 — num *host* novo, o WireGuard sobe | **por medir** | Na próxima criação de um *host*, depois de a CLI do cofre lá estar (KAM-010) e de o `--project` passar a `kamba` (dívida 163, meia paga; credor: o ticket seguinte); credor: o fundador, que cria os *hosts* |
+
+| DoD | Estado | Evidência |
+|---|---|---|
+| Critérios com o comando e a saída | **satisfeito** | A tabela acima |
+| Nenhum segredo, endereço ou dado pessoal | **satisfeito** | O diff só tem nomes de configuração e referências |
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | Risco / item | Estado | Decisão | Tratamento no epic |
@@ -6656,3 +6725,4 @@ credor das quatro é este ticket.
 | 1.85 | Dezembro 2026 | Escrita como 1.84, renumerada para 1.85 na integração do #395; renumera-se outra vez se o #397 fundir antes. O bloco do **KAM-328** com a decisão do fundador de 2026-12-10 no **KAM-336**: a inferência sobre o `expand-only` fica medida e decidida («(i) downgrade com corpo (rec.)»), e a regra da `fase` corre no gate 8. | Equipa KAMBÁ |
 | 1.86 | Dezembro 2026 | Escrita como 1.85, renumerada para 1.86 na integração do #394; renumera-se outra vez se outra fundir antes. **KAM-328: a reinstalação e a primeira implantação em `staging`.** O 403 do GHCR fica CONFIRMADO como a credencial do `ghcr.io` no nó, que o fundador mandou tirar. A primeira puxada falhada tinha tirado a marca `base-preparada`. A reinstalação implantou a `corrida` 16 (`60f81ebe`), repôs a marca e gravou `implantado` com o *smoke* `abortado`. O critério 6 fica satisfeito. | Equipa KAMBÁ |
 | 1.87 | Dezembro 2026 | **KAM-333, decisão «3A» do fundador de 2026-12-11:** na lista fechada do arranque de `prod`, a entrada do `worker-canal-entrada` passa do `KAMBA_SECRET_AGR_INTERNAL_TOKEN` para o `KAMBA_SECRET_HND_INTERNAL_TOKEN`, a credencial própria que apresenta ao HND. | Equipa KAMBÁ |
+| 1.88 | Dezembro 2026 | Escrita como 1.87 e renumerada na integração, depois da 1.87 do KAM-333; o ticket foi escrito como KAM-341 e passou a KAM-342, que o #407 tomou o número. **KAM-342** acrescentado e entregue no mesmo PR: o `cloud-init` do `host-base` (WireGuard e *break-glass*) e o *runbook* de exportação pedem ao Doppler a configuração pelo *slug* (`stg`, `prd`), que o fundador confirmou a 2026-12-11. **Aresta recíproca:** o `Bloqueia` do KAM-075. | Equipa KAMBÁ |

@@ -4149,7 +4149,7 @@ nenhum telefone nem conteúdo no registo.
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-327 |
-| Bloqueia | KAM-333, KAM-337 |
+| Bloqueia | KAM-333, KAM-337, KAM-343 |
 | Responsável sugerido | Engenheiro de Canais |
 | Documentos de referência | `../docs/modos-conversa.md` (§9), `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md` (§10.2, §11), `02_Dicionario_de_Dados_Canonico.md` (§3.20; emenda 1.171), `../services/agr/src/kamba_agr/handoff/`, `../packages/core-ts/src/consentimento/`, `../packages/core-ts/src/hnd/` |
 
@@ -4425,10 +4425,10 @@ Os outros nove, por fase de correcção:
 
 - **O guarda cala o que o AGR promete.** No abuso, o `MSG_PAUSADA` (`nos.py`) sai depois da pausa em fogo-e-esquece, como bot numa conversa já `pausada`, e o `PreSendGuard` suprime-o (`guarda.ts`); além disso promete um colega sem abrir passagem. No *timeout* das 24 h, o `MSG_ALTERNATIVAS` sai com `doBot: true` numa conversa em `humano` e é calado da mesma maneira. A varredura dos prazos (`Prazos.varrer`) não tem agendador (`__main__.py`, nota do *handoff*).
 - **Passagens `waiting` órfãs.** Caso 2c: uma abertura que falha com 4xx, sem conta ou sem cofre deixa a linha `waiting` sem `external_id` e sem *job*; depois do «Continuar», a conversa volta a `bot` e o AGR fica calado até às 24 h. Caso 1b: o `transitar` falha duas vezes (`hnd_servidor.ts`, `shortcut:` do `depoisDeAberta`), a conversa fica em `bot` com a passagem em `waiting`, e o AGR fica calado sem prazo.
-- **Consentimento.** D3: o tecto de dois avisos conta a vida inteira da conversa, e os avisos que falharam contam (`consultas.ts`, `SQL_AVISOS_ENVIADOS`); um texto novo pode mandar o cliente directo a humano sem aviso. Um aviso que não sai só deixa registo, e o *job* conclui sem repetição (`entrada.ts`). O «PARAR» em `humano` ou `dono` é ignorado (`chr.ts`, contra o critério 5 do `parar.ts`). O «Falar com a loja» com o HND degradado põe a conversa em `humano` sem Chatwoot e sem mensagem (`modoPeloHnd`).
-- **D2.** A `mensagem_estatica` de um *tenant* ou canal suspenso nunca é enviada: a entrada ignora o resultado do `tratar` (CONFIRMADO).
+- **Consentimento.** O tecto de dois avisos conta a vida inteira da conversa, e os avisos que falharam contam (`consultas.ts`, `SQL_AVISOS_ENVIADOS`); um texto novo pode mandar o cliente directo a humano sem aviso. Um aviso que não sai só deixa registo, e o *job* conclui sem repetição (`entrada.ts`). O «PARAR» em `humano` ou `dono` é ignorado (`chr.ts`, contra o critério 5 do `parar.ts`). O «Falar com a loja» com o HND degradado põe a conversa em `humano` sem Chatwoot e sem mensagem (`modoPeloHnd`).
+- **O tenant suspenso.** A `mensagem_estatica` de um *tenant* ou canal suspenso nunca é enviada: a entrada ignora o resultado do `tratar` (CONFIRMADO).
 - **PAY.** O `MSG_PEDIDO_REGISTADO` promete a referência de pagamento «aqui», e nada a envia ao cliente (`services/com/src/orders/create_order.ts`).
-- **D0.** O `consent_texts` só tem texto semeado em *staging*; em `prod`, sem texto vigente, o portão barra tudo em silêncio (`consentimento.ts`). Este ticket não toca em `prod`: entrega a proposta de publicação.
+- **O texto em `prod`.** O `consent_texts` só tem texto semeado em *staging*; em `prod`, sem texto vigente, o portão barra tudo em silêncio (`consentimento.ts`). Este ticket não toca em `prod`: entrega a proposta de publicação.
 
 **Fora deste ticket**, também da análise de 2026-12-12 e por triar: o ritmo acima de 20/min descartado sem resposta (`api_interna.py`), o tecto do *tenant* esgotado (503), a vertical recusada, `sem_conversa`, o reencaminhamento em corrida, a excepção persistente que esgota as tentativas, o *checkpoint* ilegível, a base, o AGR ou a fila esgotados sem DLQ, a reentrega tardia que abre uma janela de 24 h falsa, as chamadas síncronas `abrir`/`pausar` que prendem a *event loop*, e o *callback* com o segredo dessincronizado. Abrem-se como achados (L1) depois da fase 1.
 
@@ -4457,19 +4457,19 @@ Cada critério lê-se «um cliente em X recebe Y, ou um humano vê a mensagem»,
 
 **Fase 4 — o consentimento.**
 
-- [ ] **7. D3.** Um cliente a quem um aviso falhou, ou que recebe uma versão nova do texto, recebe o aviso, segundo a decisão 2.
+- [ ] **7.** Um cliente a quem um aviso falhou, ou que recebe uma versão nova do texto, recebe o aviso, segundo a decisão 2.
 - [ ] **8.** Um aviso que não saiu repete-se, segundo a decisão 4, e o cliente recebe-o ou o painel vê a falha.
 - [ ] **9.** Um cliente em `humano` ou `dono` que escreve «PARAR» recebe a confirmação, e a conversa segue o critério 5 do `parar.ts`.
 - [ ] **10.** Um cliente que toca «Falar com a loja» com o HND degradado recebe uma mensagem a dizer que a loja responde quando puder, e a passagem fica na fila para o corte 3.
 
 **Fase 5 — o tenant suspenso e o pagamento.**
 
-- [ ] **11. D2.** Um cliente de um *tenant* ou canal suspenso recebe a `mensagem_estatica`.
+- [ ] **11.** Um cliente de um *tenant* ou canal suspenso recebe a `mensagem_estatica`.
 - [ ] **12. PAY.** Um cliente que fecha um pedido recebe a referência de pagamento no WhatsApp, ou a mensagem de que ela não pôde ser gerada.
 
 **Fase 6 — o texto de consentimento em `prod`.**
 
-- [ ] **13. D0.** A proposta de publicação do texto vigente em `prod` (quem o semeia, por que comando, com que prova) está escrita e entregue ao fundador. Nenhuma escrita em `prod` neste ticket.
+- [ ] **13.** A proposta de publicação do texto vigente em `prod` (quem o semeia, por que comando, com que prova) está escrita e entregue ao fundador. Nenhuma escrita em `prod` neste ticket.
 
 **Transversais.**
 
@@ -4584,4 +4584,4 @@ Testes: as suites do core-ts, do worker-canal e do AGR, e o WhatsApp em staging.
 | 1.35 | Dezembro 2026 | **KAM-333: as decisões do fundador de 2026-12-10 («1A 2A»).** Critério 5, opção A: a mensagem «humano a caminho» sai do anfitrião do HND, sem `doBot`, depois de a passagem ser aceite, e o invariante do `01` §10.2 fica intacto. Critério 7, opção A: os textos do «Saber mais» e da confirmação do «PARAR» entram como propostos. | Equipa KAMBÁ |
 | 1.36 | Dezembro 2026 | **KAM-333: a decisão do fundador de 2026-12-11 («3A»).** A entrada passa a chamar o HND com uma credencial própria, `hnd_internal_token`, aceite só no `POST /internal/handoff`, num PR de seguimento; o `agr_internal_token` volta a ser só do AGR. | Equipa KAMBÁ |
 | 1.37 | Dezembro 2026 | **KAM-333: a decisão do fundador de 2026-12-11 sobre os *callbacks* do Chatwoot («A»).** O `SAFE_FETCH_ALLOW_PRIVATE_NETWORK` ligado no `chatwoot` e no `chatwoot-worker`, e a saída do Chatwoot só para o HND, a base e a fila, pelas redes `atendimento` e `atendimento-dados`. | Equipa KAMBÁ |
-| 1.38 | Dezembro 2026 | **KAM-343 acrescentado**, sem implementação: a leitura do fluxo de conversa de 2026-12-12 encontrou doze silêncios, e o pior está confirmado no código — depois do «humano a caminho», o canal com o colega está cortado nos dois sentidos (o espelho e a resposta do agente sem chamador, e a fila `hnd-espelho` sem consumidor). Seis fases, um PR cada, e quatro decisões do fundador por tomar. Depende do KAM-329 e do KAM-333; o `Bloqueia` do KAM-333 ganha-o. | Equipa KAMBÁ |
+| 1.38 | Dezembro 2026 | **KAM-343 acrescentado**, sem implementação: a leitura do fluxo de conversa de 2026-12-12 encontrou doze silêncios, e o pior está confirmado no código — depois do «humano a caminho», o canal com o colega está cortado nos dois sentidos (o espelho e a resposta do agente sem chamador, e a fila `hnd-espelho` sem consumidor). Seis fases, um PR cada, e quatro decisões do fundador por tomar. Depende do KAM-329 e do KAM-333; o `Bloqueia` do KAM-329 e o do KAM-333 ganham-no. | Equipa KAMBÁ |
