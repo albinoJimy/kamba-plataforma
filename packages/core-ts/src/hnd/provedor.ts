@@ -232,6 +232,8 @@ export class Handoff implements HandoffProvider {
     const refDoUtilizador = this.#refDoTokenDoUtilizador(tenantId);
     await this.#guardarSegredo(refDoBot, criada.tokenDoBot);
     await this.#guardarSegredo(refDoUtilizador, criada.tokenDoUtilizador);
+    // KAM-333: o `secret` com que o provedor assina os *callbacks*, que e ele que gera.
+    await this.#guardarSegredo(`chatwoot_bot_secret/${tenantId}`, criada.segredoDoBot); // kamba:secrets-inventory dinamico chatwoot_bot_secret, uma instancia por tenant
 
     const linhas = await this.#bd.query<{ account_id: string }>(SQL_GUARDAR_CONTA, [
       tenantId,

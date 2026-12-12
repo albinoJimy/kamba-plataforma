@@ -16,7 +16,7 @@ locals {
     [for s in local.servicos_de_contentor : "${local.programa_breakglass} contentor ${s}"],
   )
 
-  # KAM-341: a configuracao de cada ambiente nos projectos Doppler e o
+  # KAM-342: a configuracao de cada ambiente nos projectos Doppler e o
   # *slug* do Doppler (`stg`, `prd`), confirmado pelo fundador a 2026-12-11; e a
   # tabela `CONFIGURACAO_DO_DOPPLER` do `kamba_core.secrets` e do `core-ts`. Um
   # ambiente fora dela falha no `plan`, em vez de pedir uma configuracao que nao existe.

@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Canais WhatsApp e Handoff |
-| Versão | 1.35 |
+| Versão | 1.37 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/10_Onboarding_Governanca.md` (§6–§7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
@@ -4275,6 +4275,23 @@ Que um pedido de humano em *staging* abra uma conversa no Chatwoot e deixe um `c
 2. **Critério 7 — opção A.** Os textos do «Saber mais» e da confirmação do «PARAR» entram como foram propostos
    (`packages/core-ts/src/consentimento/textos.ts`, versão 1), com a leitura jurídica `(a confirmar por parecer)`.
 
+**2026-12-11**, nas palavras dele, «3A» e, para os *callbacks*, «A», pedidas pela sessão de execução e respondidas
+pela coordenação:
+
+3. **Credencial da entrada para o HND (critério 8, achado 4 da revisão adversarial) — opção A.** O
+   `worker-canal-entrada` deixa de apresentar o `agr_internal_token` ao HND: passa a ter uma credencial própria,
+   `hnd_internal_token`, gerada no nó, que o HND aceita só no `POST /internal/handoff`. O `agr_internal_token` volta
+   a ser só do AGR, como pede a regra «uma credencial por serviço» do `ops/secrets-inventory.yaml`. Entra num PR de
+   seguimento deste ticket; até lá, a entrada continua com o `agr_internal_token` (o estado do #400).
+4. **Os *callbacks* do Chatwoot para o HND — opção A.** O Chatwoot só enviava *webhooks* para anfitriões com IP
+   público (o `SafeFetch`), e recusava todos os do `worker-canal-hnd` (medido em *staging* a 2026-12-11: 8 do
+   *agent bot* e 7 da *inbox*). Liga-se o `SAFE_FETCH_ALLOW_PRIVATE_NETWORK` no `chatwoot` e no `chatwoot-worker`, e
+   a saída do Chatwoot fica só no HND, na base e na fila (mais o proxy de saída): sai das redes `app` e `data` para
+   as redes `atendimento` (com o HND e o `onboarding-lote`, que chama o arquivo da conta e só serve `/healthz` e
+   `/metrics`) e `atendimento-dados` (com o `postgres` e a `queue`). Sem isto, um *webhook* posto por um
+   administrador de conta chegava ao AGR, ao COM e ao PAY. Mede-se com controlo negativo a partir do *pod* do
+   Chatwoot.
+
 ### Critérios de Aceitação
 
 - [ ] O Chatwoot de *staging* tem a *platform app* do `KAMBA_SECRET_CHATWOOT_PLATFORM_TOKEN`, criada por um passo
@@ -4452,3 +4469,5 @@ Regras: o token entra cifrado pelo segredos do nó (KAM-296); nunca no compose d
 | 1.33 | Dezembro 2026 | **KAM-337 acrescentado e entregue no mesmo PR.** Em *staging*, o aviso do `ConsentGate` do KAM-329 não saía da entrada do `worker-canal`, que não recebia o *token* cifrado do canal da loja de ensaio: a loja ficava muda. A entrada passa a lê-lo no *compose* de *staging* e no manifesto gerado, com um ensaio no `tools/k3s_staging`. O `Bloqueia` do KAM-329 ganha o KAM-337. | Equipa KAMBÁ |
 | 1.34 | Dezembro 2026 | **KAM-337: o critério 3 medido em *staging*.** Com a `4990d38f` aplicada, o aviso do `ConsentGate` saiu e foi lido (`outbound_messages` em `read`, sem `aviso_nao_saiu`), e a resposta do Vendedor seguiu-se ao consentimento. A linha 3 da verificação passa de «por medir» a satisfeito. | Equipa KAMBÁ |
 | 1.35 | Dezembro 2026 | **KAM-333: as decisões do fundador de 2026-12-10 («1A 2A»).** Critério 5, opção A: a mensagem «humano a caminho» sai do anfitrião do HND, sem `doBot`, depois de a passagem ser aceite, e o invariante do `01` §10.2 fica intacto. Critério 7, opção A: os textos do «Saber mais» e da confirmação do «PARAR» entram como propostos. | Equipa KAMBÁ |
+| 1.36 | Dezembro 2026 | **KAM-333: a decisão do fundador de 2026-12-11 («3A»).** A entrada passa a chamar o HND com uma credencial própria, `hnd_internal_token`, aceite só no `POST /internal/handoff`, num PR de seguimento; o `agr_internal_token` volta a ser só do AGR. | Equipa KAMBÁ |
+| 1.37 | Dezembro 2026 | **KAM-333: a decisão do fundador de 2026-12-11 sobre os *callbacks* do Chatwoot («A»).** O `SAFE_FETCH_ALLOW_PRIVATE_NETWORK` ligado no `chatwoot` e no `chatwoot-worker`, e a saída do Chatwoot só para o HND, a base e a fila, pelas redes `atendimento` e `atendimento-dados`. | Equipa KAMBÁ |

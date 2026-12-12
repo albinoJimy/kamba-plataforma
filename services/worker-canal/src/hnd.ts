@@ -7,8 +7,9 @@
  *   no provedor e, **só se ele aceitou** (`waiting`), a máquina dispara
  *   `handoff_pedido`. Responde 200 com o `external_id`, ou 503 numa passagem
  *   `degraded` — e o AGR degrada (§11.5).
- * - `POST /hnd/callback/:tenantId` — o *agent bot* do Chatwoot. Autenticada pelo
- *   `secret` do bot deste tenant (o `receber` do HND, §3.15); com `resolved`, a
+ * - `POST /hnd/callback/:tenantId` — o *agent bot* do Chatwoot. Autenticada pela
+ *   assinatura do Chatwoot com o `secret` do bot deste tenant (KAM-333; o `receber`
+ *   do HND, §3.15); com `resolved`, a
  *   máquina dispara `handoff_resolvido`.
  * - `POST /internal/modos/pausa` — o AGR pausa a conversa (o *handoff* degradou,
  *   ou o cliente abusou). Mesma credencial da primeira; a máquina dispara
@@ -21,7 +22,14 @@
  * verificação do KAM-329.
  */
 
-import { CABECALHO_DO_BOT, type Corpo, type Veredicto, segredoConfere } from "@kamba/core-ts/hnd";
+import {
+  CABECALHO_DA_ASSINATURA_DO_CHATWOOT,
+  CABECALHO_DO_MOMENTO_DO_CHATWOOT,
+  type Corpo,
+  type Veredicto,
+  assinaturaDoChatwootValida,
+  segredoConfere,
+} from "@kamba/core-ts/hnd";
 import type { Logger } from "@kamba/core-ts/logger";
 import {
   ConversaDesconhecidaError,
@@ -35,12 +43,22 @@ import { Hono } from "hono";
 export const CABECALHO_INTERNO = "x-kamba-interno";
 
 export interface MontagemDoHnd {
-  readonly passagem: ReturnType<typeof passagemPelaMaquina>;
+  readonly passagem: Pick<ReturnType<typeof passagemPelaMaquina>, "abrir" | "receber">;
   readonly maquina: Pick<MaquinaDeModos, "disparar">;
   /** Lida a cada pedido: o segredo roda (`agr_internal_token`). */
   readonly credencial: () => Promise<string> | string;
+  /**
+   * A da entrada (`hnd_internal_token`, decisao «3A» do fundador de 2026-12-11, KAM-333):
+   * vale so no `POST /internal/handoff`. Quem a tem nao pausa conversas nem corre turnos do AGR.
+   */
+  readonly credencialDaEntrada?: () => Promise<string> | string;
+  /** O `secret` do *agent bot* do tenant, com que o Chatwoot assina os *callbacks* (KAM-333). */
+  readonly segredoDoBot: (tenantId: string) => Promise<string> | string;
   readonly log?: Logger;
 }
+
+/** Uma assinatura que nao confere: um texto com espacos, que nenhum `secret` gerado e. */
+const ASSINATURA_ERRADA = "assinatura que nao confere";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -89,7 +107,11 @@ export function criarAppDoHnd(m: MontagemDoHnd): Hono {
   });
 
   app.post("/internal/handoff", async (c) => {
-    if (!segredoConfere(c.req.header(CABECALHO_INTERNO) ?? null, await m.credencial())) {
+    const recebida = c.req.header(CABECALHO_INTERNO) ?? null;
+    const confere =
+      segredoConfere(recebida, await m.credencial()) ||
+      (m.credencialDaEntrada !== undefined && segredoConfere(recebida, await m.credencialDaEntrada()));
+    if (!confere) {
       return c.json({ error: "unauthorized" }, 401);
     }
     const pedido = lerPedido(await c.req.json().catch(() => null));
@@ -107,20 +129,40 @@ export function criarAppDoHnd(m: MontagemDoHnd): Hono {
     }
     const alvo = lerPausa(await c.req.json().catch(() => null));
     if (alvo === null) return c.json({ error: "invalid" }, 400);
-    try {
-      const { modo } = await m.maquina.disparar(alvo, "pausa_do_assistente");
-      return c.json({ modo }, 200);
-    } catch (erro) {
-      if (erro instanceof ConversaDesconhecidaError) return c.json({ error: "not_found" }, 404);
-      throw erro;
-    }
+    // KAM-333, criterio 9: o AGR pede a pausa de dentro do turno, com o advisory lock da
+    // conversa na mao, e o `pausa_do_assistente` toma o mesmo lock (ADR-L004). Esperar por ele
+    // aqui era um impasse que so o tecto de 10 s do AGR desfazia, e a conversa ficava em `bot`.
+    // Responde-se primeiro; a transicao entra quando o turno larga a tranca.
+    // shortcut: uma conversa desconhecida ja nao da 404 ao AGR, so `pausa_sem_conversa` no log,
+    // e um processo que caia antes da transicao perde a pausa; reve-se se a pausa for por fila.
+    void m.maquina.disparar(alvo, "pausa_do_assistente").catch((erro: unknown) => {
+      m.log?.warn({ outcome: erro instanceof ConversaDesconhecidaError ? "pausa_sem_conversa" : "pausa_falhou", tenant_id: alvo.tenantId });
+    });
+    return c.json({ aceite: true }, 200);
   });
 
   app.post("/hnd/callback/:tenantId", async (c) => {
     const tenantId = c.req.param("tenantId");
     if (!UUID.test(tenantId)) return c.json({ error: "unauthorized" }, 401);
-    const corpo = (await c.req.json().catch(() => ({}))) as Corpo;
-    const v: Veredicto = await m.passagem.receber(tenantId, c.req.header(CABECALHO_DO_BOT) ?? null, corpo);
+    const bruto = await c.req.text().catch(() => "");
+    let corpo: Corpo = {};
+    try {
+      const lido: unknown = JSON.parse(bruto);
+      if (typeof lido === "object" && lido !== null) corpo = lido as Corpo;
+    } catch {
+      // Um corpo que nao e JSON fica vazio, e o HND recusa-o (`tipo_desconhecido`).
+    }
+    // KAM-333: o Chatwoot assina o corpo e nunca manda o `secret` (`assinaturaDoChatwootValida`).
+    // Sem os dois cabecalhos vai `null`, e o HND recusa antes de qualquer I/O (`sem_secret`);
+    // com uma assinatura que nao confere vai um texto que nunca e o `secret` (`secret_errado`).
+    const momento = c.req.header(CABECALHO_DO_MOMENTO_DO_CHATWOOT) ?? null;
+    const assinatura = c.req.header(CABECALHO_DA_ASSINATURA_DO_CHATWOOT) ?? null;
+    let segredo: string | null = null;
+    if (momento !== null || assinatura !== null) {
+      const esperado = await m.segredoDoBot(tenantId);
+      segredo = assinaturaDoChatwootValida(bruto, momento, assinatura, esperado) ? esperado : ASSINATURA_ERRADA;
+    }
+    const v: Veredicto = await m.passagem.receber(tenantId, segredo, corpo);
     // A recusa é uma só, sem o motivo: o motivo conta-se no HND, e no corpo era
     // um oráculo («sem_secret» contra «conta_desconhecida») sobre outro tenant.
     return v.aceite ? c.json({ ok: true }, 200) : c.json({ error: "unauthorized" }, 401);

@@ -290,6 +290,7 @@ class ProvedorFalso {
       // alguem um dia copia para um ambiente.
       tokenDoBot: "o do bot",
       tokenDoUtilizador: "o do utilizador",
+      segredoDoBot: "o secret do bot",
     };
   };
 
@@ -1258,7 +1259,7 @@ describe("as metricas do HND", () => {
 });
 
 describe("o que o spike e a revisao fecharam", () => {
-  it("**os dois access_token vao para o cofre, e so eles**", async () => {
+  it("**os dois access_token e o secret do bot vao para o cofre, e so eles** (KAM-333)", async () => {
     // O provedor mostra-os **uma vez**, no corpo da criacao. A primeira versao
     // nao os capturava: dois segredos gerados e nada a guarda-los, pelo que
     // nenhuma operacao posterior os podia usar.
@@ -1266,11 +1267,11 @@ describe("o que o spike e a revisao fecharam", () => {
     await hnd.ensureAccount(TENANT);
     assert.deepEqual(
       cofre.map((e) => e.ref).sort(),
-      [`chatwoot_bot_token/${TENANT}`, `chatwoot_user_token/${TENANT}`],
+      [`chatwoot_bot_secret/${TENANT}`, `chatwoot_bot_token/${TENANT}`, `chatwoot_user_token/${TENANT}`],
     );
     assert.deepEqual(
       cofre.map((e) => e.segredo).sort(),
-      ["o do bot", "o do utilizador"],
+      ["o do bot", "o do utilizador", "o secret do bot"],
     );
   });
 

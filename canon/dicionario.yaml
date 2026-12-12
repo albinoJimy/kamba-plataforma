@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.176"
+versao_dicionario: "1.177"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -7744,19 +7744,25 @@ entradas:
     variantes_literais: []
   - seccao: "3.29"
     conceito: "Projecto das chaves virtuais"
-    canonico: "kamba-llm-chaves (proposta; KAMBA_LLM_CHAVES_PROJECTO), com as configurações staging e prod"
+    canonico: "kamba-llm-chaves (proposta; KAMBA_LLM_CHAVES_PROJECTO), com as configurações stg e prd (os slugs do Doppler para staging e prod, CONFIGURACAO_DO_DOPPLER; emenda 1.177, KAM-340)"
     literais:
       - "kamba-llm-chaves"
       - "KAMBA_LLM_CHAVES_PROJECTO"
+      - "stg"
+      - "prd"
       - "staging"
       - "prod"
+      - "CONFIGURACAO_DO_DOPPLER"
     nomes:
       - "kamba"
       - "llm"
       - "chaves"
       - "KAMBA_LLM_CHAVES_PROJECTO"
+      - "stg"
+      - "prd"
       - "staging"
       - "prod"
+      - "CONFIGURACAO_DO_DOPPLER"
     nomes_nota:
       - "litellm_screening_key"
       - "tenant_id"

@@ -112,6 +112,7 @@ if str(_PY_CORE) not in sys.path:
     sys.path.insert(0, str(_PY_CORE))
 
 from kamba_core.secrets import (  # noqa: E402
+    CONFIGURACAO_DO_DOPPLER,
     PROJECTO_DAS_CHAVES_POR_OMISSAO,
     VARIAVEL_DO_PROJECTO,
     CofreInacessivelError,
@@ -567,12 +568,14 @@ class CofreDoppler:
     """
 
     def __init__(self, ambiente: str, projecto: str, token: str) -> None:
+        # O *slug* do Doppler (`stg`, `prd`): o projecto foi criado com ele (KAM-340).
+        config = CONFIGURACAO_DO_DOPPLER[ambiente]
         self._leitor = DopplerSecretProvider(
-            ambiente, projecto, ambiente, token, transporte_http_de_leitura,
+            ambiente, projecto, config, token, transporte_http_de_leitura,
             ttl_descarga_s=0.0,
         )
         self._gravador = DopplerGravador(
-            ambiente, projecto, ambiente, token, transporte_http_de_escrita
+            ambiente, projecto, config, token, transporte_http_de_escrita
         )
 
     def ler(self, ref: str) -> str | None:

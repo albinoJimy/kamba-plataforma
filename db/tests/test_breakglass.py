@@ -1767,7 +1767,7 @@ class TestOModuloDoHost(unittest.TestCase):
         self.assertEqual(grupos & {"adm", "systemd-journal", "wheel"}, set())
 
     def test_o_cofre_e_lido_pelo_slug_da_configuracao(self) -> None:
-        """KAM-341: as configuracoes dos projectos Doppler chamam-se `stg` e `prd`."""
+        """KAM-342: as configuracoes dos projectos Doppler chamam-se `stg` e `prd`."""
         principal = (self.MODULO / "main.tf").read_text(encoding="utf-8")
         [tabela] = re.findall(r"configuracao_do_cofre = \{(.*?)\}\[var\.ambiente\]", principal)
         self.assertEqual(

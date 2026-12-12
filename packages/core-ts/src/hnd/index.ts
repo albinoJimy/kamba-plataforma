@@ -48,8 +48,12 @@ export {
 } from "./estados.ts";
 
 export {
+  CABECALHO_DA_ASSINATURA_DO_CHATWOOT,
+  CABECALHO_DO_MOMENTO_DO_CHATWOOT,
   ESTADO_DE_RECUSA,
   MOTIVOS_DE_RECUSA,
+  TOLERANCIA_DA_ASSINATURA_S,
+  assinaturaDoChatwootValida,
   avaliar,
   segredoConfere,
   type MotivoDeRecusa,

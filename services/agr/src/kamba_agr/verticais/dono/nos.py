@@ -694,7 +694,7 @@ def safe_reply(deps: Dependencias):
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
         resposta = _resposta_estatica(texto_seguro_da_guarda(estado, MSG_FORA_DE_AMBITO))
-        resposta["draft"]["botoes"] = botoes_seguros_da_guarda(estado)
+        resposta["draft"]["botoes"] = botoes_seguros_da_guarda(estado, resposta["draft"]["texto"])
         return resposta
 
     return no

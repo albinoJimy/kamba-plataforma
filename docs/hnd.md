@@ -311,6 +311,31 @@ Três decisões que o código escreve e que valem mais do que a lista:
   nunca faz uma consulta — é o que impede o uso do *endpoint* como gerador de
   carga.
 
+### O Chatwoot assina, e não manda o `secret` (KAM-333)
+
+**CONFIRMADO no Chatwoot v4.18.0 de *staging* a 2026-12-11** (`lib/webhooks/trigger.rb`):
+o `secret` nunca vai em claro. Vão `X-Chatwoot-Timestamp` (segundos) e
+`X-Chatwoot-Signature: sha256=<hex>`, o HMAC-SHA256 de `"<segundos>.<corpo>"`. E o
+Chatwoot **gera** o `secret` do bot: a Platform API ignora o que se lhe mande na
+criação e não o devolve; a API da conta devolve-o a um administrador. Daí três coisas:
+
+- a rota `POST /hnd/callback/:tenantId` verifica a assinatura sobre o corpo tal como
+  chegou, com o `secret` do bot do cofre e uma tolerância de 300 s ao momento
+  (*proposta*), e só então entrega o `secret` ao `receber`; sem os cabeçalhos entrega
+  nada (`sem_secret`, sem I/O), com uma assinatura que não confere entrega um texto
+  que nunca é o `secret` (`secret_errado`);
+- o provisionamento lê o `secret` pela API da conta (`lerSegredoDoBot`) e o
+  `ensureAccount` guarda-o em `chatwoot_bot_secret/<tenant>`;
+- a *inbox* deixa de ter `webhook_url`: o *agent bot* recebe as mesmas mensagens e
+  os mesmos estados, e o *webhook* da *inbox* assinava com outro `secret`, do canal,
+  que a API não deixa fixar.
+
+Um *callback* recusado não volta: o Chatwoot regista o erro e não repete.
+
+E o **corpo** do evento de conversa não traz `conversation`: é a própria conversa, no topo
+(`conversation.webhook_data.merge(event:)`), com o agente em `meta.assignee`. O
+`lerAcontecimento` lê-a aí quando o evento é `conversation_status_changed`.
+
 ### Porque é que isto é no HND e não no GWY
 
 O `docs/tecnica/08` §3.6 diz «verificados **pelo GWY**» e o `docs/tecnica/02`
@@ -435,3 +460,5 @@ pede, e o que ela responde está em
 | 1.1 | 2026-10-21 | **O spike correu, e a §3 é o que ele mediu.** O veredicto é `O TOKEN DO BOT CHEGA` — o `pending → open` com o *token* do *agent bot* responde 200 e o plano B não é preciso para o estado. O que mudou o desenho foram as outras cinco medições: o *token* da Platform API dá 401 nos *endpoints* da conta, o *inbox* precisa de um utilizador ligado por `account_users`, o `set_agent_bot` é obrigatório, a conversa precisa de um contacto que exista, e o *token* do bot não cria contactos — pelo que o do utilizador é preciso em execução e a `handoff_accounts` passa a ter duas `SecretRef` e o `provider_user_id` (emenda 1.23). O cliente separou-se em dois objectos, pelo `tecnica/08` §3.6. E a chave do contacto passou a ser **opaca**: a primeira versão mandava o nosso `contact_id` para fora, contra o ADR-010. |
 | 1.2 | 2026-10-22 | **KAM-018: a razão pela qual o `setBotMuted` não é executável mudou, e a §9 di-lo.** O privilégio existe — a revisão `0016` concede `UPDATE (mode, last_human_activity_at)` a `kamba_app` —, pelo que a frase «`kamba_app` não tem `UPDATE (mode)`» deixou de ser verdade. O `setBotMuted` continua a levantar porque ligá-lo é alterar este provedor, e o KAM-018 não o faz para não alargar escopo em silêncio. A caixa do critério fica vazia, agora por esta razão, e a §9 diz como se liga. |
 | 1.3 | 2026-10-27 | **A fronteira da saída de `waiting` ficou decidida, e é a emenda 1.42 (§3.32).** O `ESTADOS_QUE_FECHAM` passa a `["degraded"]` e este módulo deixa de escrever o `status` no desfecho `resolved`: passa a chamar `POST /internal/resume` (`retoma.ts`, novo), porque era o `close` deste lado a correr primeiro que fazia o *compare-and-set* do AGR não casar — e com ele o `Command(resume=…)` nunca corria e o `interrupt()` ficava pendente para sempre (ANALISE-35, achado 1: o caminho feliz, todas as vezes). O `resolver` ganha instrução própria (`SQL_MARCAR_RESOLVER`), porque o ADR-010 mantém a identidade do agente fora do AGR, e o `thread_id` do corpo vem da linha da passagem com o `external_id` do *callback* no predicado (`SQL_THREAD_DA_PASSAGEM`). Novas §5.1, §5.2 e a tabela de respostas. |
+| 1.4 | 2026-12-11 | **KAM-333: o Chatwoot assina os *callbacks* e gera o `secret` do bot** (§7, CONFIRMADO no v4.18.0): a rota verifica o HMAC de `X-Chatwoot-Signature` com 300 s de tolerância (*proposta*), o provisionamento lê o `secret` pela API da conta, e a *inbox* deixa de ter `webhook_url`. |
+| 1.5 | 2026-12-11 | **KAM-333: o `conversation_status_changed` do Chatwoot traz a conversa no topo do corpo** (§7, CONFIRMADO no v4.18.0): o `lerAcontecimento` lê-a aí, e o agente em `meta.assignee`. |

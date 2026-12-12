@@ -682,12 +682,14 @@ class TestOComandoComOCofre(unittest.TestCase):
         self.assertEqual(cab["authorization"], "Bearer dp.st.escrita")
         enviado = json.loads(corpo)
         self.assertEqual(enviado["project"], "kamba-llm-chaves")
-        self.assertEqual(enviado["config"], "prod")
+        # O *slug* do Doppler, na escrita e na leitura (KAM-340).
+        self.assertEqual(enviado["config"], "prd")
         self.assertEqual(
             enviado["secrets"],
             {"KAMBA_SECRET_LITELLM_VIRTUAL_KEY__" + TENANT.replace("-", "_"): "sk-valor-de-ensaio"},
         )
         self.assertIn("project=kamba-llm-chaves", pedidos[2][0])
+        self.assertIn("config=prd&", pedidos[2][0])
 
 
 if __name__ == "__main__":

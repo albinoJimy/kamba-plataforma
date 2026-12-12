@@ -1191,7 +1191,7 @@ def safe_reply(deps: Dependencias):
         # ambito **desta** vertical. Os outros (cartao, abuso, pausa, saida
         # bloqueada) sao da plataforma e iguais nas duas.
         resposta = _resposta_estatica(texto_seguro_da_guarda(estado, MSG_FORA_DE_AMBITO))
-        resposta["draft"]["botoes"] = botoes_seguros_da_guarda(estado)
+        resposta["draft"]["botoes"] = botoes_seguros_da_guarda(estado, resposta["draft"]["texto"])
         return resposta
 
     return no

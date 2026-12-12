@@ -5,6 +5,7 @@
  */
 
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import { test } from "node:test";
 
 import { ConversaDesconhecidaError } from "@kamba/core-ts/modos";
@@ -22,6 +23,8 @@ function app(estado: "waiting" | "degraded", aceite = true) {
   const disparados: unknown[] = [];
   const hono = criarAppDoHnd({
     credencial: () => "certa",
+    credencialDaEntrada: () => "da-entrada",
+    segredoDoBot: () => "segredo-do-bot",
     maquina: {
       async disparar(alvo, gatilho) {
         disparados.push([alvo.tenantId, alvo.conversationId, gatilho]);
@@ -59,6 +62,16 @@ test("sem a credencial interna, 401 e o HND nao e chamado", async () => {
   assert.equal(a.abertos.length, 0);
 });
 
+test("a credencial da entrada abre a passagem, e nao pausa conversas (decisao 3A, KAM-333)", async () => {
+  const a = app("waiting");
+  const cab = { [CABECALHO_INTERNO]: "da-entrada" };
+  assert.equal((await post(a.hono, "/internal/handoff", PEDIDO, cab)).status, 200);
+  assert.equal(a.abertos.length, 1);
+  const pausa = { tenant_id: T, conversation_id: V, motivo: "handoff_degradado" };
+  assert.equal((await post(a.hono, "/internal/modos/pausa", pausa, cab)).status, 401);
+  assert.equal(a.disparados.length, 0);
+});
+
 test("um pedido sem um campo, ou com um id que nao e UUID, e 400", async () => {
   const a = app("waiting");
   const cab = { [CABECALHO_INTERNO]: "certa" };
@@ -75,13 +88,35 @@ test("aceite: 200 com o external_id; degradado: 503, e o AGR degrada", async () 
   assert.equal((await post(app("degraded").hono, "/internal/handoff", PEDIDO, cab)).status, 503);
 });
 
-test("o callback leva o tenant e o secret do bot ao HND, e devolve a recusa dele", async () => {
+/** Os cabecalhos com que o Chatwoot 4.18 assina (`lib/webhooks/trigger.rb`). */
+function assinado(corpo: unknown, segredo: string, momento = Math.floor(Date.now() / 1000)) {
+  const texto = JSON.stringify(corpo);
+  const hex = createHmac("sha256", segredo).update(`${momento}.${texto}`).digest("hex");
+  return { "x-chatwoot-timestamp": String(momento), "x-chatwoot-signature": `sha256=${hex}` };
+}
+
+test("o callback assinado pelo Chatwoot leva o secret do bot ao HND, e devolve a recusa dele", async () => {
+  const corpo = { event: "conversation_status_changed" };
   const a = app("waiting", false);
-  const r = await post(a.hono, `/hnd/callback/${T}`, {}, { "x-kamba-hnd-bot": "s" });
-  assert.equal(r.status, 401);
-  assert.deepEqual(a.recebidos, [[T, "s"]]);
+  assert.equal((await post(a.hono, `/hnd/callback/${T}`, corpo, assinado(corpo, "segredo-do-bot"))).status, 401);
+  assert.deepEqual(a.recebidos, [[T, "segredo-do-bot"]]);
   assert.equal((await post(a.hono, "/hnd/callback/nao-uuid", {}, {})).status, 401);
-  assert.equal((await post(app("waiting").hono, `/hnd/callback/${T}`, {}, {})).status, 200);
+  assert.equal((await post(app("waiting").hono, `/hnd/callback/${T}`, corpo, assinado(corpo, "segredo-do-bot"))).status, 200);
+});
+
+test("o callback sem assinatura, com outra chave, antigo ou com o corpo mudado nao leva o secret (KAM-333)", async () => {
+  const corpo = { event: "conversation_status_changed" };
+  const a = app("waiting");
+  const velho = Math.floor(Date.now() / 1000) - 301;
+  await post(a.hono, `/hnd/callback/${T}`, corpo, {});
+  await post(a.hono, `/hnd/callback/${T}`, corpo, { "x-kamba-hnd-bot": "segredo-do-bot" });
+  await post(a.hono, `/hnd/callback/${T}`, corpo, assinado(corpo, "outro"));
+  await post(a.hono, `/hnd/callback/${T}`, corpo, assinado(corpo, "segredo-do-bot", velho));
+  await post(a.hono, `/hnd/callback/${T}`, { event: "outro" }, assinado(corpo, "segredo-do-bot"));
+  const segredos = (a.recebidos as [string, string | null][]).map(([, s]) => s);
+  assert.equal(segredos.length, 5);
+  assert.ok(segredos.every((s) => s !== "segredo-do-bot"));
+  assert.equal(segredos[0], null);
 });
 
 test("a pausa do AGR: credencial, motivo da lista e UUID; dispara pausa_do_assistente", async () => {
@@ -94,10 +129,30 @@ test("a pausa do AGR: credencial, motivo da lista e UUID; dispara pausa_do_assis
   assert.equal(a.disparados.length, 0);
   const ok = await post(a.hono, "/internal/modos/pausa", { ...corpo, motivo: "abuso" }, cab);
   assert.equal(ok.status, 200);
-  assert.deepEqual(await ok.json(), { modo: "pausada" });
+  assert.deepEqual(await ok.json(), { aceite: true });
   assert.deepEqual(a.disparados, [[T, V, "pausa_do_assistente"]]);
-  // Outra conversa (de outro tenant, ou purgada): 404, e não 500.
-  assert.equal((await post(a.hono, "/internal/modos/pausa", { ...corpo, conversation_id: C }, cab)).status, 404);
+  // Outra conversa (de outro tenant, ou purgada): 200 sem efeito e sem 500 (KAM-333, critério 9:
+  // a transição corre depois da resposta, e a recusa fica no log).
+  assert.equal((await post(a.hono, "/internal/modos/pausa", { ...corpo, conversation_id: C }, cab)).status, 200);
+});
+
+// KAM-333, critério 9: a pausa responde sem esperar pela tranca que o turno do AGR segura.
+test("a pausa responde sem esperar pela transição", async () => {
+  let comecou = false;
+  const a = criarAppDoHnd({
+    credencial: () => "certa",
+    segredoDoBot: () => assert.fail(),
+    passagem: { abrir: async () => assert.fail(), receber: async () => assert.fail() } as never,
+    maquina: {
+      disparar: () => {
+        comecou = true;
+        return new Promise(() => {}); // o turno nunca larga a tranca, neste ensaio
+      },
+    } as never,
+  });
+  const r = await post(a, "/internal/modos/pausa", { tenant_id: T, conversation_id: V, motivo: "abuso" }, { [CABECALHO_INTERNO]: "certa" });
+  assert.equal(r.status, 200);
+  assert.ok(comecou);
 });
 
 test("a mensagem do AGR chega a passagem; acima do tecto fica de fora (KAM-333)", async () => {

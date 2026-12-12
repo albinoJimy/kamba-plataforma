@@ -105,7 +105,7 @@ em vez de conselhos.
    ```
 
    A configuração é o *slug* do Doppler, e não o nome do ambiente: `stg` para
-   `staging` e `prd` para `prod` (confirmado pelo fundador a 2026-12-11, KAM-341).
+   `staging` e `prd` para `prod` (confirmado pelo fundador a 2026-12-11, KAM-342).
    O ficheiro leva o mesmo *slug*, para o passo 1 do §6 o poder conferir.
 
    O `--no-file` e o *pipe* existem para que o JSON em claro **não toque o

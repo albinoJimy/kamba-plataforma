@@ -56,6 +56,7 @@ from .kid import (
 from .openbao_fake import OpenBaoFakeProvider
 from .port import (
     AMBIENTES,
+    CONFIGURACAO_DO_DOPPLER,
     AmbienteErradoError,
     CofreInacessivelError,
     SecretAusenteError,
@@ -69,6 +70,7 @@ from .port import (
 
 __all__ = [
     "AMBIENTES",
+    "CONFIGURACAO_DO_DOPPLER",
     "A_CONFIRMAR",
     "A_CONFIRMAR_ESCRITA",
     "FAMILIAS_DAS_CHAVES_DO_LLM",

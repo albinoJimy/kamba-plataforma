@@ -31,13 +31,14 @@ import {
   ClienteDoChatwoot,
   type ClienteSql,
   Handoff,
+  type HandoffAberto,
   MetricasDoHnd,
   SemPrivilegioError,
   clienteDaRetoma,
   criarFilaDoEspelho,
 } from "@kamba/core-ts/hnd";
 import { type Logger, instalar } from "@kamba/core-ts/logger";
-import { METRICAS_DOS_MODOS, MaquinaDeModos, passagemPelaMaquina } from "@kamba/core-ts/modos";
+import { METRICAS_DOS_MODOS, MaquinaDeModos, type PedidoDaPassagem, passagemPelaMaquina } from "@kamba/core-ts/modos";
 import { type ClienteDeIdentidade, EnvKeyProvider, Identidade } from "@kamba/core-ts/identity";
 import { REF_DA_KEK } from "@kamba/core-ts/onboarding";
 import {
@@ -67,6 +68,8 @@ export const LIGACOES = 8;
 export const ESPERA_POR_LIGACAO_MS = 2_000;
 
 const SEGREDO_DA_API = "agr_internal_token";
+/** A da entrada, so para o `POST /internal/handoff` (decisao «3A», KAM-333). */
+const SEGREDO_DA_ENTRADA = "hnd_internal_token";
 
 /** O texto «humano a caminho», o que o AGR enviava (`MSG_HUMANO_A_CAMINHO`). */
 export const MSG_HUMANO_A_CAMINHO = "Vou passar a conversa a um colega da loja. Ele responde-lhe aqui.";
@@ -219,24 +222,54 @@ export function montagem(pool: { connect(): Promise<Pick<pg.PoolClient, "release
       throw erro;
     }
   }
+  /**
+   * O `handoff_pedido` e a mensagem da passagem, **depois** de responder ao AGR (KAM-333,
+   * critério 9). O AGR chama de dentro do turno, com o *advisory lock* da conversa na mão,
+   * e o `handoff_pedido` toma o mesmo lock: esperar por ele aqui era um impasse que só o
+   * tecto de 10 s do AGR desfazia, e o AGR dava a passagem por `degraded` (medido em
+   * staging a 2026-12-11). Fora do pedido, o `transitar` espera pelo fim do turno e
+   * entra a seguir. Até lá a conversa é do humano na mesma: o AGR lê uma passagem em
+   * `waiting` como dele (`consultas.py`).
+   *
+   * shortcut: um processo que caia entre a resposta e o `transitar`, ou duas tentativas
+   * falhadas, deixam a passagem aberta com a conversa em `bot` (o AGR calado pela passagem
+   * em `waiting`, mas fora do relógio das 24 h, que só pausa `humano`); revê-se com um
+   * reconciliador de `waiting` com a conversa em `bot`, ou com a passagem por fila.
+   */
+  async function depoisDeAberta(pedido: PedidoDaPassagem & { readonly mensagem?: string }, aberto: HandoffAberto) {
+    // Duas tentativas: a primeira pode falhar so por esperar por uma ligacao livre (2 s).
+    // Repetir e seguro, porque `humano + handoff_pedido` nao tem efeito.
+    for (let tentativa = 1; tentativa <= 2; tentativa += 1) {
+      try {
+        await com(pedido.tenantId, (m) => m.passagem.transitar(pedido, aberto));
+        break;
+      } catch (erro) {
+        p.log?.warn({
+          outcome: "modo_da_passagem_falhou",
+          tenant_id: pedido.tenantId,
+          error_code: erro instanceof Error ? erro.name : "desconhecido",
+        });
+      }
+    }
+    const enviar = p.enviar;
+    if (enviar === undefined) return;
+    try {
+      const saiu = await com(pedido.tenantId, (m) => mensagemDaPassagem(pedido, m.bd, enviar));
+      if (!saiu) p.log?.warn({ outcome: "mensagem_da_passagem_nao_saiu", tenant_id: pedido.tenantId });
+    } catch {
+      p.log?.warn({ outcome: "mensagem_da_passagem_falhou", tenant_id: pedido.tenantId });
+    }
+  }
   return {
     credencial: () => p.cofre.get(SEGREDO_DA_API), // kamba:secrets-inventory dinamico a constante SEGREDO_DA_API deste ficheiro e a dona do nome; alcanca agr_internal_token
+    credencialDaEntrada: () => p.cofre.get(SEGREDO_DA_ENTRADA), // kamba:secrets-inventory dinamico a constante SEGREDO_DA_ENTRADA deste ficheiro e a dona do nome; alcanca hnd_internal_token
+    segredoDoBot: (t) => p.cofre.get(`chatwoot_bot_secret/${t}`), // kamba:secrets-inventory dinamico chatwoot_bot_secret, uma instancia por tenant
     passagem: {
       abrir: async (pedido) => {
-        const r = await com(pedido.tenantId, (m) => m.passagem.abrir(pedido));
-        const enviar = p.enviar;
-        if (r.aberto.estado === "waiting" && enviar !== undefined) {
-          // shortcut: fora do pedido do AGR (o tecto dele são 10 s, e o Chatwoot já
-          // gasta até 7,5 s); um processo que caia aqui perde a mensagem, e a
-          // passagem fica aberta. Revê-se se a mensagem passar a ir por fila.
-          void com(pedido.tenantId, (m) => mensagemDaPassagem(pedido, m.bd, enviar)).then(
-            (saiu) => {
-              if (!saiu) p.log?.warn({ outcome: "mensagem_da_passagem_nao_saiu", tenant_id: pedido.tenantId });
-            },
-            () => p.log?.warn({ outcome: "mensagem_da_passagem_falhou", tenant_id: pedido.tenantId }),
-          );
-        }
-        return r;
+        const aberto = await com(pedido.tenantId, (m) => m.passagem.abrirNoProvedor(pedido));
+        if (aberto.estado === "waiting") void depoisDeAberta(pedido, aberto);
+        // O modo muda depois da resposta: ver `depoisDeAberta`. O AGR só lê o `aberto`.
+        return { aberto, modo: null };
       },
       receber: (tenantId, segredo, corpo) => com(tenantId, (m) => m.passagem.receber(tenantId, segredo, corpo)),
     },
@@ -283,7 +316,7 @@ async function principal(): Promise<void> {
   const cofre = await Secrets.arrancar({
     servico: SERVICE,
     provider,
-    obrigatorios: ambiente === "dev" ? [SEGREDO_DA_API] : [SEGREDO_DA_API, REF_DA_KEK],
+    obrigatorios: ambiente === "dev" ? [SEGREDO_DA_API] : [SEGREDO_DA_API, SEGREDO_DA_ENTRADA, REF_DA_KEK],
   });
   // O `application_name` e o `produtor` do `conversation.mode_changed` (KAM-282):
   // sem ele o publicador bloqueia o evento. O tecto de espera por uma ligacao livre
