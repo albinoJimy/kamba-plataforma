@@ -18,7 +18,9 @@ import type pg from "pg";
 import {
   ESPERA_POR_CHAMADA_MS,
   ESPERA_POR_LIGACAO_MS,
+  MSG_DEGRADADO,
   MSG_HUMANO_A_CAMINHO,
+  avisoDaDegradacao,
   type Portas,
   mensagemDaPassagem,
   montagem,
@@ -213,4 +215,33 @@ test("o texto que o AGR compos (com a apresentacao) e o que sai", async () => {
     return { ok: true } as never;
   });
   assert.equal(texto, "Sou o assistente.\nVou passar.");
+});
+
+test("o aviso da degradacao sai como nao-bot, ao contacto da conversa, com o texto do AGR (KAM-333)", async () => {
+  const pedidos: Record<string, unknown>[] = [];
+  const bd = {
+    query: async <R,>() => ({
+      rows: [{ channel_id: "c-1", phone_number_id: "p-1", contact_id: PEDIDO.contactId }] as unknown as readonly R[],
+    }),
+  };
+  const saiu = await avisoDaDegradacao({ tenantId: T, conversationId: V }, bd, async (pedido) => {
+    pedidos.push(pedido as unknown as Record<string, unknown>);
+    return { ok: true, id: "o-1", wamid: "w-1", repetido: false } as never;
+  }, () => 7);
+  assert.equal(saiu, true);
+  assert.equal(pedidos.length, 1);
+  assert.equal(pedidos[0]?.doBot, false, "em `pausada` o guarda calava o do bot");
+  assert.equal(pedidos[0]?.contactId, PEDIDO.contactId);
+  assert.equal(pedidos[0]?.idempotencyKey, `hnd:degradado:${V}:7`);
+  assert.deepEqual(pedidos[0]?.corpo, { tipo: "texto", texto: MSG_DEGRADADO });
+  // O texto e o do AGR, que deixou de chegar ao cliente: as duas copias nao divergem.
+  const agr = readFileSync(new URL("../../agr/src/kamba_agr/verticais/vendedor/nos.py", import.meta.url), "utf8");
+  const m = /^MSG_DEGRADADO: Final = \(\n((?:\s+"[^"]*"\n)+)\)/m.exec(agr);
+  assert.ok(m, "MSG_DEGRADADO nao encontrado no nos.py do AGR");
+  assert.equal([...(m[1] ?? "").matchAll(/"([^"]*)"/g)].map((x) => x[1]).join(""), MSG_DEGRADADO);
+});
+
+test("sem conversa, o aviso da degradacao nao se envia (KAM-333)", async () => {
+  const bd = { query: async <R,>() => ({ rows: [] as readonly R[] }) };
+  assert.equal(await avisoDaDegradacao({ tenantId: T, conversationId: V }, bd, async () => assert.fail("nao devia enviar")), false);
 });
