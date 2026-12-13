@@ -23,8 +23,10 @@ export {
   FINALIDADE_DO_AVISO,
   FINALIDADE_DO_HUMANO,
   PREFIXO_DO_AVISO,
+  REPETICOES_DO_AVISO_MS,
   SUFIXO_EM_PAUSA,
   TITULOS_DOS_BOTOES,
+  chaveDaRepeticao,
   type Accao,
   type BotaoDoAviso,
   type ClienteSql,
@@ -38,6 +40,8 @@ export {
   type EstadoDoConsentimento,
   type Finalidade,
   type MudarModo,
+  type OrigemDaMudanca,
+  type RepetirAviso,
   type TextoVigente,
 } from "./contrato.ts";
 
@@ -47,6 +51,9 @@ export {
   SQL_INICIO_DA_PAUSA,
   SQL_ESTADO,
   SQL_NOME_DA_LOJA,
+  SQL_PAROU_DESDE,
+  SQL_PAROU_NA_PASSAGEM,
+  SQL_REPETICAO_DISPENSADA,
   SQL_REGISTAR,
   SQL_TEXTO_VIGENTE,
 } from "./consultas.ts";

@@ -41,6 +41,13 @@ import {
   criarFilaDoEspelho,
   responderAoCliente,
 } from "@kamba/core-ts/hnd";
+import {
+  FINALIDADE_DO_AVISO,
+  SQL_PAROU_DESDE,
+  SQL_PAROU_NA_PASSAGEM,
+  SQL_REPETICAO_DISPENSADA,
+  SQL_TEXTO_VIGENTE,
+} from "@kamba/core-ts/consentimento";
 import { type Logger, instalar } from "@kamba/core-ts/logger";
 import {
   METRICAS_DOS_MODOS,
@@ -52,6 +59,7 @@ import {
 import { type ClienteDeIdentidade, EnvKeyProvider, Identidade } from "@kamba/core-ts/identity";
 import { REF_DA_KEK } from "@kamba/core-ts/onboarding";
 import {
+  CanalSemCredencialError,
   type EnviarResposta,
   clienteDaGraphPorCanal,
   destinatarioPelaIdentidade,
@@ -163,9 +171,22 @@ export async function avisoDaDegradacao(
   return avisoAoCliente(alvo, MSG_DEGRADADO, `hnd:degradado:${alvo.conversationId}:${agora()}`, bd, enviar);
 }
 
-/** A passagem de uma resposta do agente, com o que o envio dela precisa (KAM-343, corte 2). */
+/**
+ * A passagem de uma resposta do agente, com o que o envio dela precisa (KAM-343, corte 2), e
+ * se o cliente disse «PARAR» depois de ela abrir (`parou`, achado 1 da revisão da fase 4a):
+ * a resposta do colega já não lhe vai, até a volta do lote fechar a passagem.
+ */
 export const SQL_DESTINO_DA_PASSAGEM = `
-  SELECT h.conversation_id, h.external_id, c.contact_id, c.channel_id, tc.phone_number_id
+  SELECT h.conversation_id, h.external_id, c.contact_id, c.channel_id, tc.phone_number_id,
+         EXISTS (
+           SELECT 1
+             FROM platform.consent_event e
+            WHERE e.tenant_id = h.tenant_id
+              AND e.contact_id = c.contact_id
+              AND e.purpose = 'marketing'
+              AND NOT e.accepted
+              AND e.registado_em >= h.opened_at
+         ) AS parou
     FROM platform.handoffs h
     JOIN platform.conversations c
       ON c.tenant_id = h.tenant_id AND c.id = h.conversation_id
@@ -180,6 +201,10 @@ export const SQL_CONVERSA_DA_REABERTURA = `
     JOIN platform.conversations c
       ON c.tenant_id = h.tenant_id AND c.id = h.conversation_id
    WHERE h.tenant_id = $1 AND h.handoff_id = $2 AND h.status = 'degraded'`;
+
+/** A nota privada ao agente quando o cliente disse «PARAR» (KAM-343, fase 4). *Proposta*. */
+export const NOTA_DO_PARAR =
+  "O cliente pediu para parar de receber mensagens. A sua resposta não lhe foi enviada, e esta passagem vai fechar.";
 
 /** A nota privada ao agente quando a janela de 24 h fechou (KAM-343). *Proposta*. */
 export function notaDaJanelaFechada(template: string): string {
@@ -206,10 +231,17 @@ export async function respostaDoAgente(
     contact_id: string;
     channel_id: string;
     phone_number_id: string;
+    parou?: boolean;
   }>(SQL_DESTINO_DA_PASSAGEM, [tenantId, e.handoffId]);
   const d = rows[0];
   if (d === undefined || d.external_id !== e.externalId) {
     log?.warn({ outcome: "resposta_sem_passagem", tenant_id: tenantId });
+    return;
+  }
+  if (d.parou === true) {
+    // Quem disse «PARAR» não recebe mais nada desta passagem; o colega sabe porquê.
+    log?.info({ outcome: "resposta_depois_do_parar", tenant_id: tenantId });
+    await handoff.notaNaConversa(tenantId, e.externalId, NOTA_DO_PARAR);
     return;
   }
   // KAM-343: o colega respondeu, e e actividade humana. Sem isto, a volta das 24 h pausava
@@ -448,7 +480,12 @@ export function montagem(
       receber: (tenantId, segredo, corpo) => com(tenantId, (m) => m.passagem.receber(tenantId, segredo, corpo)),
     },
     maquina: { disparar: (alvo, gatilho) => com(alvo.tenantId, (m) => m.maquina.disparar(alvo, gatilho)) },
-    espelho: (jobId, carga) => tratarDoEspelho(jobId, carga, com, p),
+    espelho: (jobId, carga) =>
+      tratarDoEspelho(jobId, carga, com, p, async (pedido) => {
+        // A passagem que o HND não recebeu (critério 10): abre-a como o `POST /internal/handoff`.
+        const aberto = await com(pedido.tenantId, (m) => m.passagem.abrirNoProvedor(pedido));
+        if (aberto.estado === "waiting" && aberto.externalId !== "") await depoisDeAberta(pedido, aberto);
+      }),
     avisarPausa: async (alvo) => {
       const enviar = p.enviar;
       if (enviar === undefined) return;
@@ -467,6 +504,14 @@ export function montagem(
     ...(p.log === undefined ? {} : { log: p.log }),
   };
 }
+
+/** A passagem já existe (KAM-343, critério 10): o HND recebeu o pedido, e a fila não o abre outra vez. */
+export const SQL_PASSAGEM_EXISTE = `
+  SELECT 1 FROM platform.handoffs WHERE tenant_id = $1 AND handoff_id = $2`;
+
+/** O modo de uma conversa: o pedido que o HND não recebeu só se abre se ela ainda espera por alguém. */
+export const SQL_MODO_DA_CONVERSA = `
+  SELECT mode FROM platform.conversations WHERE tenant_id = $1 AND id = $2`;
 
 /** Uma volta da fila `hnd-espelho` sobre uma ligação do *pool*, com o tenant da carga. */
 type Com = <T>(tenantId: string, f: (m: ReturnType<typeof montar>) => Promise<T>) => Promise<T>;
@@ -487,15 +532,58 @@ function texto(v: unknown): string | null {
  * - `expirado/<handoff_id>/<hora>`, critérios 5 e 6: a volta do lote achou a passagem
  *   por concluir; fecha-a como `timeout` e, se não for órfã, manda as alternativas, uma vez
  *   por passagem. Uma repetição depois de ela fechar volta a mandá-las (a chave de-duplica).
+ * - `repeticao/<k>/<chave>`, critério 8: a repetição `k` de uma mensagem do gate que não
+ *   saiu (decisão 4A, ao fim de 1, 5 e 15 min). Não sai se alguma coisa já chegou ao cliente
+ *   depois da falha; se a última falhar, o painel vê `aviso_esgotado`.
+ * - `passagem/<handoff_id>`, critério 10: o «Falar com a loja» que o HND não recebeu. Abre-o
+ *   se a passagem ainda não existe e a conversa ainda espera por alguém.
  */
 export async function tratarDoEspelho(
   jobId: string,
   carga: Readonly<Record<string, unknown>>,
   com: Com,
   p: Pick<Portas, "enviar" | "log">,
+  abrir?: (pedido: PedidoDaPassagem) => Promise<void>,
 ): Promise<void> {
   const tenantId = texto(carga.tenant_id);
   if (tenantId === null) return;
+  if (jobId.startsWith("repeticao")) {
+    await repetirAviso(tenantId, carga, com, p);
+    return;
+  }
+  if (jobId.startsWith("passagem")) {
+    const pedido = {
+      tenantId,
+      contactId: texto(carga.contact_id),
+      conversationId: texto(carga.conversation_id),
+      handoffId: texto(carga.handoff_id),
+      motivo: texto(carga.motivo),
+      resumo: texto(carga.resumo),
+    };
+    const { contactId, conversationId, handoffId, motivo, resumo } = pedido;
+    if (abrir === undefined || contactId === null || conversationId === null || handoffId === null || motivo === null || resumo === null) {
+      p.log?.warn({ outcome: "passagem_ilegivel", tenant_id: tenantId });
+      return;
+    }
+    const pedidoEm = texto(carga.pedido_em);
+    const espera = await com(tenantId, async (m) => {
+      const existe = await m.bd.query(SQL_PASSAGEM_EXISTE, [tenantId, handoffId]);
+      if (existe.rows.length > 0) return false;
+      // Quem disse «PARAR» depois de pedir a loja já não recebe o «humano a caminho».
+      if (pedidoEm !== null) {
+        const parou = await m.bd.query<{ parou: boolean }>(SQL_PAROU_DESDE, [tenantId, conversationId, new Date(pedidoEm)]);
+        if (parou.rows[0]?.parou === true) return false;
+      }
+      const { rows } = await m.bd.query<{ mode: string }>(SQL_MODO_DA_CONVERSA, [tenantId, conversationId]);
+      return rows[0]?.mode === "humano" || rows[0]?.mode === "pausada";
+    });
+    if (!espera) {
+      p.log?.info({ outcome: "passagem_sem_efeito", tenant_id: tenantId });
+      return;
+    }
+    await abrir({ tenantId, contactId, conversationId, handoffId, motivo, resumo });
+    return;
+  }
   if (jobId.startsWith("expirado")) {
     const handoffId = texto(carga.handoff_id);
     if (handoffId === null) return;
@@ -507,6 +595,11 @@ export async function tratarDoEspelho(
     }
     // A orfa estava em `bot`: o Vendedor volta a responder, e a retoma do AGR ja diz o resto.
     if (carga.orfa === true) return;
+    // O `orfa` leu-se ao enfileirar; um «PARAR» depois disso tambem cala as alternativas.
+    if (await parouNaPassagem(com, tenantId, handoffId)) {
+      p.log?.info({ outcome: "alternativas_depois_do_parar", tenant_id: tenantId });
+      return;
+    }
     const enviar = p.enviar;
     if (enviar === undefined) return;
     const alvo = { tenantId, conversationId: r.conversationId };
@@ -545,6 +638,11 @@ export async function tratarDoEspelho(
     return rows[0];
   });
   if (linha === undefined) return; // ja nao esta degradada
+  // Quem disse «PARAR» depois de a passagem abrir: nao se reabre, e a volta do lote fecha-a.
+  if (await parouNaPassagem(com, tenantId, handoffId)) {
+    p.log?.info({ outcome: "reabertura_depois_do_parar", tenant_id: tenantId });
+    return;
+  }
   if (linha.mode !== "pausada" && linha.mode !== "humano") {
     // O *job* nasce quando a passagem degrada, e o modo so muda depois: a pausa do AGR
     // entra quando o turno larga a tranca, o `humano` do «Falar com a loja» depois da
@@ -565,6 +663,77 @@ export async function tratarDoEspelho(
     mensagemDaPassagem({ tenantId, contactId: linha.contact_id, conversationId: linha.conversation_id, handoffId }, m.bd, enviar),
   );
   if (!saiu) p.log?.warn({ outcome: "mensagem_da_passagem_nao_saiu", tenant_id: tenantId });
+}
+
+/** O contacto da passagem disse «PARAR» depois de ela abrir? */
+async function parouNaPassagem(com: Com, tenantId: string, handoffId: string): Promise<boolean> {
+  const { rows } = await com(tenantId, (m) => m.bd.query<{ parou: boolean }>(SQL_PAROU_NA_PASSAGEM, [tenantId, handoffId]));
+  return rows[0]?.parou === true;
+}
+
+/** Uma repetição do aviso do gate (KAM-343, critério 8). Ver `tratarDoEspelho`. */
+async function repetirAviso(
+  tenantId: string,
+  carga: Readonly<Record<string, unknown>>,
+  com: Com,
+  p: Pick<Portas, "enviar" | "log">,
+): Promise<void> {
+  const conversationId = texto(carga.conversation_id);
+  const contactId = texto(carga.contact_id);
+  const channelId = texto(carga.channel_id);
+  const phoneNumberId = texto(carga.phone_number_id);
+  const original = texto(carga.original);
+  const chave = texto(carga.chave);
+  const versao = texto(carga.versao_do_aviso);
+  const corpo = carga.corpo as Parameters<EnviarResposta>[0]["corpo"] | undefined;
+  if (
+    conversationId === null || contactId === null || channelId === null || phoneNumberId === null ||
+    original === null || chave === null || typeof corpo !== "object" || corpo === null
+  ) {
+    p.log?.warn({ outcome: "repeticao_ilegivel", tenant_id: tenantId });
+    return;
+  }
+  const enviar = p.enviar;
+  if (enviar === undefined) return;
+  const motivo = await com(tenantId, async (m) => {
+    const { rows } = await m.bd.query<{ saiu: boolean; parou: boolean }>(SQL_REPETICAO_DISPENSADA, [
+      tenantId,
+      conversationId,
+      original,
+    ]);
+    if (rows[0]?.parou === true) return "parou";
+    if (rows[0]?.saiu === true) return "saiu";
+    if (versao === null) return null;
+    // Um aviso de um texto que deixou de vigorar não se repete (achado 4 da revisão da fase 4):
+    // o «Continuar» seguinte gravava a prova do texto novo, que o cliente não viu.
+    const vigente = await m.bd.query<{ version: string }>(SQL_TEXTO_VIGENTE, [FINALIDADE_DO_AVISO, null]);
+    return vigente.rows[0]?.version === versao ? null : "texto_mudou";
+  });
+  if (motivo !== null) {
+    p.log?.info({ outcome: `repeticao_dispensada_${motivo}`, tenant_id: tenantId });
+    return;
+  }
+  const r = await enviar({
+    tenantId,
+    channelId,
+    contactId,
+    conversationId,
+    phoneNumberId,
+    idempotencyKey: chave,
+    corpo,
+    // A mensagem é da plataforma: o guarda calava a do bot numa conversa em `pausada`.
+    doBot: false,
+  }).catch((erro: unknown) => {
+    if (erro instanceof CanalSemCredencialError) return null;
+    throw erro;
+  });
+  if (r !== null && r.ok) {
+    p.log?.info({ outcome: "aviso_repetido", tenant_id: tenantId });
+    return;
+  }
+  // A última que falha é o que o painel vê: o cliente ficou sem o aviso (decisão 4A).
+  if (carga.ultima === true) p.log?.error({ outcome: "aviso_esgotado", tenant_id: tenantId });
+  else p.log?.warn({ outcome: "repeticao_do_aviso_falhou", tenant_id: tenantId });
 }
 
 /** O `Saida` deste processo: o *token* do canal pela KEK, o destinatário pela identidade. */

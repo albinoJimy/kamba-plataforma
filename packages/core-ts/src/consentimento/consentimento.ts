@@ -73,8 +73,10 @@ import {
   type EstadoDoConsentimento,
   type Finalidade,
   type MudarModo,
+  type RepetirAviso,
   type TextoVigente,
   BOTOES,
+  REPETICOES_DO_AVISO_MS,
 } from "./contrato.ts";
 import {
   SQL_AVISOS_DO_TECTO,
@@ -132,6 +134,7 @@ export class ConsentGate {
   readonly #enviar: EnviarAviso;
   readonly #emitir: Emitir | null;
   readonly #modo: MudarModo | null;
+  readonly #repetir: RepetirAviso | null;
   readonly #log: Logger | undefined;
   readonly #metricas: MetricasDoConsentimento;
   readonly #agora: (() => Date) | undefined;
@@ -142,6 +145,7 @@ export class ConsentGate {
     this.#enviar = dependencias.enviar;
     this.#emitir = dependencias.emitir ?? null;
     this.#modo = dependencias.modo ?? null;
+    this.#repetir = dependencias.repetir ?? null;
     this.#log = dependencias.log;
     this.#metricas = dependencias.metricas ?? METRICAS_DO_CONSENTIMENTO;
     this.#agora = dependencias.agora;
@@ -455,6 +459,12 @@ export class ConsentGate {
         // não respondeu, e o critério 1 promete «exactamente 1 mensagem de
         // saída».
         this.#log?.error({ outcome: "aviso_nao_saiu" });
+        // KAM-343, critério 8 (decisão 4A): repete-se ao fim de 1, 5 e 15 min, fora deste
+        // *job*. Uma falha a agendar não desfaz a decisão: fica no registo, e o cliente
+        // que voltar a escrever recebe o aviso de novo (o falhado não conta para o tecto).
+        await this.#repetir?.(destino, corpo, REPETICOES_DO_AVISO_MS, accao === "enviar_aviso" ? vigente.version : null).catch(() => {
+          this.#log?.error({ outcome: "aviso_sem_repeticao" });
+        });
       } else {
         mensagens = 1;
         if (accao === "enviar_aviso") this.#metricas.contar(METRICA_AVISOS);
@@ -471,7 +481,12 @@ export class ConsentGate {
         mensagem.tenantId,
         mensagem.conversationId,
         passa ? "humano" : "pausada",
-        { contactId: mensagem.contactId, wamid: mensagem.wamid },
+        {
+          contactId: mensagem.contactId,
+          wamid: mensagem.wamid,
+          channelId: mensagem.channelId,
+          phoneNumberId: mensagem.phoneNumberId,
+        },
       );
     }
 

@@ -767,6 +767,59 @@ describe("os modos da conversa contra a base", () => {
       for (const nome of ["pausadaRecente", "orfaRecente", "humano"]) assert.ok(!achadas.has(ids[nome] ?? ""), nome);
     });
 
+    it("**a passagem de quem disse «PARAR» fecha-se ja, sem as alternativas** (KAM-343, achado 1 da revisao da fase 4a)", async () => {
+      /** Uma revogacao de `marketing` do contacto, registada no instante dado. */
+      async function revogar(contactId: string, quando: Date, accepted = false, daMeta: Date = quando): Promise<void> {
+        await admin.query(
+          "INSERT INTO platform.consent_event " +
+            "(tenant_id, contact_id, purpose, text_version, accepted, canal, evidence_hash, ocorrido_em, registado_em) " +
+            "VALUES ($1, $2, 'marketing', 'v1', $3, 'whatsapp', $4, $5, $6)",
+          [tenantA, contactId, accepted, Buffer.alloc(32, Math.floor(Math.random() * 256)), daMeta, quando],
+        );
+      }
+      const casos = {
+        // Pausada pelo «PARAR» uma hora depois de a passagem abrir: sai ja, como orfa.
+        parou: { modo: "pausada", aberta: 2 * 3600_000, revogada: 3600_000, accepted: false },
+        // A hora da Meta e anterior a abertura (segundos, relogio dela), mas registamo-la depois.
+        metaAtrasada: { modo: "pausada", aberta: 10_000, revogada: 5_000, accepted: false, meta: 20_000 },
+        // A revogacao e anterior a passagem: e de outra conversa da vida dele, e nao conta.
+        parouAntes: { modo: "pausada", aberta: 2 * 3600_000, revogada: 3 * 3600_000, accepted: false },
+        // Um consentimento dado (nao revogado) nao fecha nada.
+        aceitou: { modo: "pausada", aberta: 2 * 3600_000, revogada: 3600_000, accepted: true },
+        // Ainda em `humano` (o «PARAR» nao pausou): nao e deste ramo.
+        humano: { modo: "humano", aberta: 2 * 3600_000, revogada: 3600_000, accepted: false },
+      } as const;
+      const ids: Record<string, string> = {};
+      for (const [nome, caso] of Object.entries(casos)) {
+        const conversa = await abrir(tenantA, canalA);
+        await forcar(conversa.id, caso.modo, null);
+        ids[nome] = `h-parar-${nome}-${conversa.id}`;
+        await admin.query(
+          "INSERT INTO platform.handoffs (handoff_id, tenant_id, conversation_id, motivo, opened_at) " +
+            "VALUES ($1, $2, $3, 'ensaio', $4)",
+          [ids[nome], tenantA, conversa.id, new Date(T0.getTime() - caso.aberta)],
+        );
+        await revogar(
+          conversa.contactId,
+          new Date(T0.getTime() - caso.revogada),
+          caso.accepted,
+          new Date(T0.getTime() - ("meta" in caso ? caso.meta : caso.revogada)),
+        );
+      }
+      const { rows } = await comTenantReal(app, tenantA, () =>
+        app.query<{ handoff_id: string; orfa: boolean }>(SQL_PASSAGENS_A_EXPIRAR, [
+          tenantA,
+          new Date(T0.getTime() - PRAZO_DA_PASSAGEM_MS),
+          new Date(T0.getTime() - PRAZO_DA_ORFA_MS),
+          1000,
+        ]),
+      );
+      const achadas = new Map(rows.map((l) => [l.handoff_id, l.orfa]));
+      assert.equal(achadas.get(ids.parou ?? ""), true, "a de quem parou sai, e sem alternativas");
+      assert.equal(achadas.get(ids.metaAtrasada ?? ""), true, "conta o nosso relogio, e nao o da Meta");
+      for (const nome of ["parouAntes", "aceitou", "humano"]) assert.ok(!achadas.has(ids[nome] ?? ""), nome);
+    });
+
     it("uma conversa em `humano` sem actividade e sem handoff NAO e pausada", async () => {
       // O lado seguro, declarado no `SQL_PAUSAR_POR_INACTIVIDADE`: ficar em
       // `humano` mantém o bot calado, e o invariante do §10.2 é que o bot não

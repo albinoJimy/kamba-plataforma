@@ -39,7 +39,10 @@ import {
   MetricasDoConsentimento,
   PALAVRAS_DE_PARAR,
   SEPARADOR,
+  REPETICOES_DO_AVISO_MS,
   SUFIXO_EM_PAUSA,
+  chaveDaRepeticao,
+  type RepetirAviso,
   SQL_AVISOS_DO_TECTO,
   SQL_AVISOS_ENVIADOS,
   SQL_ESTADO,
@@ -149,7 +152,7 @@ interface Montagem {
 }
 
 function montar(
-  troca: { readonly envia?: boolean } = {},
+  troca: { readonly envia?: boolean; readonly repetir?: RepetirAviso } = {},
 ): Montagem {
   const bd = new BaseFalsa();
   const metricas = new MetricasDoConsentimento();
@@ -183,6 +186,7 @@ function montar(
     modo: async (_t, _c, modo) => {
       modos.push(modo);
     },
+    ...(troca.repetir === undefined ? {} : { repetir: troca.repetir }),
     agora: () => new Date(HORA),
   });
   return { gate, bd, metricas, enviadas, emitidos, modos, registo };
@@ -599,6 +603,36 @@ describe("o gate: o primeiro contacto (criterio 1)", () => {
     assert.equal(r.mensagens, 0);
     assert.equal(metricas.ler()[METRICA_AVISOS], undefined);
     assert.ok(registo.some((l) => l.outcome === "aviso_nao_saiu"));
+  });
+
+  it("**um aviso que nao sai agenda as tres repeticoes, ao fim de 1, 5 e 15 min** (KAM-343, criterio 8)", async () => {
+    const pedidas: unknown[][] = [];
+    const { gate, enviadas } = montar({ envia: false, repetir: async (...a) => void pedidas.push(a) });
+    await gate.tratar(mensagem(LIVRE));
+    assert.equal(pedidas.length, 1);
+    assert.deepEqual(pedidas[0]?.[0], enviadas[0]?.destino);
+    assert.deepEqual(pedidas[0]?.[1], enviadas[0]?.corpo);
+    assert.deepEqual(pedidas[0]?.[2], [60_000, 300_000, 900_000]);
+    // O aviso leva a versao vigente: a repeticao nao sai se o texto mudar entretanto.
+    assert.equal(pedidas[0]?.[3], "v1");
+    assert.deepEqual([...REPETICOES_DO_AVISO_MS], [60_000, 300_000, 900_000]);
+  });
+
+  it("um aviso que sai nao se repete, e uma repeticao que nao se agenda fica no registo", async () => {
+    const pedidas: unknown[] = [];
+    await montar({ repetir: async (...a) => void pedidas.push(a) }).gate.tratar(mensagem(LIVRE));
+    assert.deepEqual(pedidas, []);
+    const { gate, registo } = montar({ envia: false, repetir: async () => Promise.reject(new Error("redis")) });
+    const r = await gate.tratar(mensagem(LIVRE));
+    assert.equal(r.invocaAgr, false);
+    assert.ok(registo.some((l) => l.outcome === "aviso_sem_repeticao"));
+  });
+
+  it("**a chave de cada repeticao e nova, e a da pausa continua a acabar no sufixo**", () => {
+    assert.equal(chaveDaRepeticao("aviso:v:2", 1), "aviso:v:2:r1");
+    assert.equal(chaveDaRepeticao("aviso:v:2:pausa", 3), "aviso:v:2:r3:pausa");
+    assert.ok(chaveDaRepeticao("aviso:v:2:pausa", 3).endsWith(SUFIXO_EM_PAUSA));
+    assert.equal(chaveDaRepeticao("enviar_politica:wamid.A", 2), "enviar_politica:wamid.A:r2");
   });
 });
 

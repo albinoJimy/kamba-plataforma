@@ -15,7 +15,7 @@ import { createHash } from "node:crypto";
 
 import type { ConsentimentoDoChr, EntregaDoChr } from "../chr/chr.ts";
 import type { ConsentGate } from "../consentimento/consentimento.ts";
-import { BOTOES, type BotaoDoAviso, type Entrada } from "../consentimento/contrato.ts";
+import { BOTOES, type BotaoDoAviso, type Entrada, type MudarModo } from "../consentimento/contrato.ts";
 import type { Veredicto } from "../hnd/assinatura.ts";
 import type { HandoffAberto } from "../hnd/contrato.ts";
 import { outcomeDoProvedor } from "../hnd/estados.ts";
@@ -348,22 +348,24 @@ export interface DependenciasDoConsentimento {
    */
   readonly gate: (tenantId: string) => Pick<ConsentGate, "tratar">;
   readonly maquina: Pick<MaquinaDeModos, "disparar">;
+  /**
+   * Quem abre a passagem do «Falar com um colega» em `pausada` (KAM-343, decisão 3A): a
+   * mesma porta que o gate usa no «Falar com a loja» (o `modoPeloHnd`), com `pedido:
+   * "colega"`. Sem ela o botão cai em `outro`, e recebe o aviso.
+   */
+  readonly colega?: MudarModo;
   readonly agora?: () => Date;
 }
 
 /**
  * O `id` do botão «Falar com um colega» que o assistente mostra (`services/agr`,
  * `BOTAO_HUMANO`). Não é um botão do aviso: em `bot` cai em `outro` e segue para o AGR,
- * que abre a passagem com o resumo da conversa.
+ * que abre a passagem com o resumo da conversa. Em `pausada` ver `consentimentoPelaMaquina`.
  */
 export const BOTAO_DO_COLEGA = "falar_com_humano";
 
 /** A entrada do gate, a partir do que o CHR tem: o `id` do botão ou o texto. */
-export function entradaDoConsentimento(botao: string | null, texto: string | null, emPausa = false): Entrada {
-  // **Em `pausada`, o «Falar com um colega» abre a passagem já** (KAM-343, decisão 3A do
-  // fundador de 2026-12-13): o AGR não corre, e o botão caía em `outro`, que recebia o
-  // aviso; o cliente que pediu uma pessoa só passava a humano à terceira mensagem.
-  if (emPausa && botao === BOTAO_DO_COLEGA) return { tipo: "botao", id: "falar_com_a_loja" };
+export function entradaDoConsentimento(botao: string | null, texto: string | null): Entrada {
   if (botao !== null) {
     return (BOTOES as readonly string[]).includes(botao)
       ? { tipo: "botao", id: botao as BotaoDoAviso }
@@ -388,6 +390,21 @@ export function consentimentoPelaMaquina(d: DependenciasDoConsentimento): Consen
   const agora = d.agora ?? (() => new Date());
   return async (p) => {
     const emPausa = p.modo === "pausada";
+    if (emPausa && p.botao === BOTAO_DO_COLEGA && d.colega !== undefined) {
+      // **Em `pausada`, o «Falar com um colega» abre a passagem já** (KAM-343, decisão 3A do
+      // fundador de 2026-12-13): o AGR não corre, e o botão caía em `outro`, que recebia o
+      // aviso. **Fora do gate** (achado 3 da revisão da fase 4a): o «Falar com a loja» do gate
+      // grava uma prova `atendimento` com o texto do aviso, e aqui o cliente não viu aviso
+      // nenhum; o resumo que o agente lê também é outro.
+      await d.colega(p.tenantId, p.conversationId, "humano", {
+        contactId: p.contactId,
+        wamid: p.wamid,
+        channelId: p.channelId,
+        phoneNumberId: p.phoneNumberId,
+        pedido: "colega",
+      });
+      return { invocaAgr: false, modo: "humano" };
+    }
     const r = await d.gate(p.tenantId).tratar(
       {
         tenantId: p.tenantId,
@@ -400,7 +417,7 @@ export function consentimentoPelaMaquina(d: DependenciasDoConsentimento): Consen
         // reentrega desse *webhook* registaria segunda prova; revê-se se o
         // `consent_event` mostrar duplicados com o mesmo `wamid`.
         hora: p.hora ?? agora().toISOString(),
-        entrada: entradaDoConsentimento(p.botao, p.texto, emPausa),
+        entrada: entradaDoConsentimento(p.botao, p.texto),
       },
       { emPausa },
     );

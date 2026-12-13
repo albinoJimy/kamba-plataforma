@@ -44,6 +44,14 @@ export const TENTATIVAS = 8;
 export const RECUO_MS = 30_000;
 
 /**
+ * As tentativas do pedido que o HND não recebeu (KAM-343, critério 10, achado 2 da revisão da
+ * fase 4): com o mesmo recuo, a 12.ª chega perto das 34 h, para lá das 23 h da passagem. Com
+ * as oito da fila o pedido morria ao fim de uma hora de HND em baixo, e a conversa ficava em
+ * `humano` sem passagem que nenhuma volta apanha. *Proposta*.
+ */
+export const TENTATIVAS_DA_PASSAGEM = 12;
+
+/**
  * O `jobId` como o BullMQ o aceita: sem `:` (`Custom Id cannot contain :`, CONFIRMADO no
  * BullMQ 6 de *staging* a 2026-12-11, KAM-333). O separador lógico passa a `/`; nem o
  * `handoff_id` nem o `wamid` levam `:`, por isso dois ids diferentes não colidem.
@@ -63,7 +71,7 @@ export function criarFilaDoEspelho(url: string): FilaDoEspelhoBullmq {
   // Sem ouvinte, um erro de ligação do `ioredis` derruba o processo (a linha do `criarFilaDoAgr`).
   fila.on("error", () => {});
   return {
-    async enfileirar(jobId, carga) {
+    async enfileirar(jobId, carga, opcoes) {
       // O trabalhador que a drenar decide o contexto pelo `tenant_id` da carga
       // (a bateria J-01 do gate 6): um *job* sem ele não tem de quem ser.
       if (typeof carga.tenant_id !== "string" || carga.tenant_id === "") {
@@ -75,8 +83,9 @@ export function criarFilaDoEspelho(url: string): FilaDoEspelhoBullmq {
         jobId: id,
         removeOnComplete: { age: GUARDADO_S },
         removeOnFail: { age: FALHADO_S },
-        attempts: TENTATIVAS,
+        attempts: opcoes?.tentativas ?? TENTATIVAS,
         backoff: { type: "exponential", delay: RECUO_MS },
+        ...(opcoes?.atrasoMs === undefined ? {} : { delay: opcoes.atrasoMs }),
       });
       return true;
     },
@@ -90,7 +99,7 @@ export type TratarDoEspelho = (jobId: string, carga: Readonly<Record<string, unk
 
 /**
  * O consumidor da fila (KAM-343). O `jobId` é o do BullMQ (`espelho/<wamid>`,
- * `abertura/<handoff_id>`): o prefixo diz o tipo, e o `wamid` pode levar `/`, pelo que não se desfaz.
+ * `abertura/<handoff_id>`, `passagem/<handoff_id>`, `repeticao/<k>/<chave>`): o prefixo diz o tipo, e o `wamid` pode levar `/`, pelo que não se desfaz.
  */
 export function criarConsumidorDoEspelho(
   url: string,
