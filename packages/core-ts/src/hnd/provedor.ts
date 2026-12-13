@@ -348,8 +348,15 @@ export class Handoff implements HandoffProvider {
     if (linha === null || linha.status !== "degraded") return null;
     if (linha.external_id) return linha.external_id;
     const conta = await this.ensureAccount(tenantId);
+    // shortcut: o `abrirConversa` nao e idempotente (cria a conversa e depois a nota; se a
+    // nota falha, a tentativa seguinte cria outra), revê-se num L1 com a procura pelo atributo.
     const externalId = await this.#provedor.abrirConversa({ conta, handoffId, chaveDoContacto, resumo });
-    await this.#bd.query(SQL_GRAVAR_CONVERSA, [tenantId, handoffId, externalId]);
+    const gravada = await this.#bd.query(SQL_GRAVAR_CONVERSA, [tenantId, handoffId, externalId]);
+    if (gravada.rows.length === 0) {
+      // O «Continuar» ou o `resolved` chegaram durante a abertura: nao ha a quem passar.
+      this.#log?.warn({ outcome: "handoff_reaberto_sem_efeito", tenant_id: tenantId });
+      return null;
+    }
     this.#log?.info({ outcome: "handoff_reaberto", tenant_id: tenantId });
     return externalId;
   }
@@ -602,6 +609,10 @@ export class Handoff implements HandoffProvider {
       if (linha.external_id && linha.external_id !== e.externalId) {
         this.#log?.warn({ outcome: "retoma_de_outra_conversa", tenant_id: tenantId });
         return;
+      }
+      if (!linha.external_id) {
+        // Grava a conversa antes de fechar: o `handoff_resolvido` dos modos procura-a.
+        await this.#bd.query(SQL_MARCAR_ABERTA, [tenantId, e.handoffId, e.externalId, ["waiting", "degraded"]]);
       }
       const estado = estadoDe(outcome);
       const fechada = await this.#bd.query<{ status: string }>(SQL_FECHAR, [e.handoffId, estado, ["waiting", "degraded"]]);

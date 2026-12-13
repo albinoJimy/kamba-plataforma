@@ -29,12 +29,16 @@ export const FILA_DO_ESPELHO = "hnd-espelho";
 /** O nome de cada *job* desta fila. */
 export const JOB_DO_ESPELHO = "hnd";
 
-/** Quantos *jobs* acabados ficam, para a idempotência sobreviver. *Proposta*. */
-const GUARDADOS = 10_000;
+/**
+ * Quanto tempo fica um *job* acabado. A carga leva o texto do cliente e o resumo: guarda-se
+ * o mínimo. A de-duplicação do espelho é do Chatwoot (o `wamid` no `source_id`). *Proposta*.
+ */
+const GUARDADO_S = 3_600;
+const FALHADO_S = 86_400;
 
 /**
  * Tentativas de um *job*, com recuo exponencial a partir de `RECUO_MS`. *Proposta*
- * (KAM-343, decisão 4 do fundador por tomar): 30 s, 1, 2, 4 … min, cerca de 2 h ao todo.
+ * (KAM-343, decisão 4 do fundador por tomar): 30 s, 1, 2, 4 … min, cerca de 64 min ao todo.
  */
 export const TENTATIVAS = 8;
 export const RECUO_MS = 30_000;
@@ -69,8 +73,8 @@ export function criarFilaDoEspelho(url: string): FilaDoEspelhoBullmq {
       if ((await fila.getJob(id)) !== undefined) return false;
       await fila.add(JOB_DO_ESPELHO, carga, {
         jobId: id,
-        removeOnComplete: GUARDADOS,
-        removeOnFail: GUARDADOS,
+        removeOnComplete: { age: GUARDADO_S },
+        removeOnFail: { age: FALHADO_S },
         attempts: TENTATIVAS,
         backoff: { type: "exponential", delay: RECUO_MS },
       });

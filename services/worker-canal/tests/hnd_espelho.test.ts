@@ -120,11 +120,11 @@ test("**a reabertura de uma conversa pausada pe-la em humano e avisa o cliente**
   assert.equal(enviados[0]?.corpo.tipo === "texto" && enviados[0].corpo.texto, MSG_HUMANO_A_CAMINHO);
 });
 
-test("**com o cliente de volta ao bot a reabertura cancela a passagem e nao abre nada**", async () => {
+test("**com a conversa ainda em bot a reabertura levanta, sem cancelar nem abrir nada**", async () => {
   const { feito, com } = montagemFalsa("bot");
   const { enviados, enviar } = enviador();
-  await tratarDoEspelho("abertura/h1", { tenant_id: T, handoff_id: "h1" }, com, { enviar });
-  assert.deepEqual(feito, ["close:cancelled"]);
+  await assert.rejects(tratarDoEspelho("abertura/h1", { tenant_id: T, handoff_id: "h1" }, com, { enviar }));
+  assert.deepEqual(feito, []);
   assert.equal(enviados.length, 0);
 });
 

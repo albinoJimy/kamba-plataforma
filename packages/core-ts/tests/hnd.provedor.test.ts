@@ -51,6 +51,7 @@ import {
   RetomaIndisponivelError,
   SemPrivilegioError,
   estadoDe,
+  lerAcontecimento,
   threadDe,
   type AberturaNoProvedor,
   type ContaCriada,
@@ -1103,6 +1104,22 @@ describe("a fronteira da retoma (emenda 1.42, credor do criterio 3 do KAM-034)",
     assert.deepEqual(agr.pedidos, []);
   });
 
+  it("**uma passagem sem grafo ainda sem conversa gravada grava-a antes de fechar** (KAM-343)", async () => {
+    // O `handoff_resolvido` dos modos procura a passagem pela conversa de la.
+    const { hnd, bd } = montar();
+    await hnd.ensureAccount(TENANT);
+    await hnd.openHandoff(pedido({ motivo: "falar_com_a_loja" }));
+    const linha = bd.handoffs.get("h_abc");
+    assert.ok(linha);
+    const externo = linha.external_id;
+    linha.external_id = null;
+
+    await hnd.receber(TENANT, SEGREDO, corpoResolvido());
+
+    assert.equal(linha.status, "resumed");
+    assert.equal(linha.external_id, externo);
+  });
+
   it("**uma passagem sem grafo de outra conversa nao fecha** (KAM-343)", async () => {
     const { hnd, bd, registo } = montar();
     await hnd.ensureAccount(TENANT);
@@ -1457,6 +1474,21 @@ describe("o canal com o colega (KAM-343)", () => {
     assert.equal(provedor.conversasAbertas, 1);
   });
 
+  it("**o «Continuar» durante a reabertura deixa-a sem efeito** (KAM-343)", async () => {
+    const { hnd, bd, provedor } = montar();
+    await hnd.ensureAccount(TENANT);
+    provedor.emBaixo = true;
+    await hnd.openHandoff(pedido());
+    provedor.emBaixo = false;
+    provedor.antesDeAbrir = () => {
+      const linha = bd.handoffs.get("h_abc");
+      if (linha) linha.status = "cancelled";
+    };
+
+    assert.equal(await hnd.reabrir(TENANT, "h_abc", CONTACTO, "resumo"), null);
+    assert.equal(bd.handoffs.get("h_abc")?.external_id, null);
+  });
+
   it("com o provedor ainda em baixo a reabertura levanta, para a fila voltar a tentar", async () => {
     const { hnd, provedor } = montar();
     await hnd.ensureAccount(TENANT);
@@ -1470,6 +1502,14 @@ describe("o canal com o colega (KAM-343)", () => {
     await hnd.ensureAccount(TENANT);
     assert.equal(await hnd.notaNaConversa(TENANT, "cw-9", "janela fechada"), true);
     assert.deepEqual(provedor.notas, ["cw-9:janela fechada"]);
+  });
+
+  it("**a nota privada e o que o agent bot escreve nao sao resposta ao cliente**", () => {
+    const conversa = { id: 5, custom_attributes: { handoffId: "h_abc" } };
+    const base = { event: "message_created", message_type: "outgoing", content: "x", id: 3, conversation: conversa };
+    assert.notEqual(lerAcontecimento(base), null, "a resposta de um agente e resposta");
+    assert.equal(lerAcontecimento({ ...base, private: true }), null);
+    assert.equal(lerAcontecimento({ ...base, sender: { id: 1, type: "agent_bot" } }), null);
   });
 
   it("**o eco do espelho e a nota privada sao aceites sem efeito, e nao 401**", async () => {

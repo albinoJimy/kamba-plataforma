@@ -465,10 +465,12 @@ export async function tratarDoEspelho(
   });
   if (linha === undefined) return; // ja nao esta degradada
   if (linha.mode !== "pausada" && linha.mode !== "humano") {
-    // O cliente ja voltou ao bot (o «Continuar», ou o fim da pausa): ninguem espera.
-    await com(tenantId, (m) => m.handoff.close(handoffId, "cancelled"));
-    p.log?.info({ outcome: "reabertura_cancelada", tenant_id: tenantId });
-    return;
+    // O *job* nasce quando a passagem degrada, e o modo so muda depois: a pausa do AGR
+    // entra quando o turno larga a tranca, o `humano` do «Falar com a loja» depois da
+    // resposta HTTP. Cancelar aqui perdia a corrida quase sempre; levanta-se, e a fila
+    // volta a tentar. O «Continuar» cancela a passagem, e a linha deixa de vir.
+    // shortcut: esgotadas as tentativas a passagem fica degraded, revê-se com a fase 3 (órfãs).
+    throw new Error("reabertura: a conversa ainda nao saiu do bot");
   }
   const externo = await com(tenantId, (m) =>
     m.handoff.reabrir(tenantId, handoffId, texto(carga.chave_do_contacto) ?? "", texto(carga.resumo) ?? ""),
