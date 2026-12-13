@@ -26,7 +26,14 @@ import {
   type ProvasDoPainel,
 } from "../src/painel/rotas.ts";
 import { NOME_DO_COOKIE_DO_PAINEL, RevogacoesEmMemoria, cunharSessao, novaSessao } from "../src/painel/sessao.ts";
-import { ConfirmacaoIncompletaError, EstadoDoTenantError } from "@kamba/core-ts/offboarding";
+import {
+  CONFERIDA_NO_PAINEL,
+  ConfirmacaoIncompletaError,
+  EstadoDoTenantError,
+  SQL_PROVA_CONSUMIDA,
+  abrirPedido,
+  provasConferidasNaBase,
+} from "@kamba/core-ts/offboarding";
 
 const TENANT_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const TENANT_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -279,5 +286,53 @@ describe("a operação interna do lote e o cliente dela", () => {
   it("um tenant sem forma de UUID é 400", async () => {
     const app = interna(async () => ({ aberto: true, d0: AGORA, aviso: "" }));
     await assert.rejects(cliente(app).abrirEncerramento("nao-e-uuid"), /http_400/);
+  });
+
+  // KAM-339: as duas provas consumidas (o `usado_at` escrito, à mão ou pelo
+  // esgotamento) e sem a marca de acerto não abrem. A base falsa lê do SQL a
+  // coluna que a consulta compara com a janela, e responde por essa coluna: se a
+  // consulta voltar ao `usado_at`, este ensaio abre o pedido e fica vermelho.
+  it("as provas consumidas sem a marca de acerto dão 401, e nada abre (KAM-339)", async () => {
+    const recente = new Date(AGORA.getTime() - 60_000);
+    const linhas: Record<string, Record<string, Date | null>> = {
+      otp: { usado_at: recente, acertado_at: null },
+      email: { usado_at: recente, acertado_at: null },
+    };
+    const consultas: string[] = [];
+    const bd = {
+      async query(sql: string, v: readonly unknown[] = []) {
+        if (sql !== SQL_PROVA_CONSUMIDA) return { rows: [] };
+        const coluna = /AND (\w+) >= \$3/.exec(sql)?.[1] ?? "";
+        consultas.push(coluna);
+        const valor = linhas[String(v[1])]?.[coluna] ?? null;
+        const dentro = valor !== null && valor >= (v[2] as Date) && valor <= (v[3] as Date);
+        return { rows: dentro ? [{ consumida: 1 }] : [] };
+      },
+    };
+    const lote = { query: async () => { throw new Error("o lote não devia escrever"); } };
+    const marca = CONFERIDA_NO_PAINEL;
+    const app = interna((t) =>
+      abrirPedido(
+        lote as never,
+        { origem: "titular", tenantId: t, otp: marca, tokenDoEmail: marca, agora: AGORA },
+        provasConferidasNaBase(bd as never, () => AGORA),
+      ),
+    );
+    const pedir = () =>
+      app.fetch(
+        new Request(`http://lote.invalid${CAMINHO_DO_ENCERRAMENTO}`, {
+          method: "POST",
+          headers: { "content-type": "application/json", [CABECALHO_DO_LOTE]: CREDENCIAL },
+          body: JSON.stringify({ tenant_id: TENANT_A }),
+        }),
+      );
+    const r = await pedir();
+    assert.equal(r.status, 401);
+    assert.deepEqual(await r.json(), { erro: "confirmacao" });
+    assert.deepEqual(consultas, ["acertado_at", "acertado_at"], "o lote pergunta pela marca, e pelas duas provas");
+    // O controlo: com a marca na janela, as provas conferem e o pedido segue para a base.
+    linhas["otp"]!["acertado_at"] = recente;
+    linhas["email"]!["acertado_at"] = recente;
+    assert.equal((await pedir()).status, 500, "com a marca, o lote passa às provas e tenta escrever");
   });
 });

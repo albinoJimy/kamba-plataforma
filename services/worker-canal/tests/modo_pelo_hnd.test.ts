@@ -6,7 +6,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { modoPeloHnd } from "../src/entrada.ts";
+import { MSG_LOJA_RESPONDE_QUANDO_PUDER, RESUMO_DO_COLEGA, RESUMO_DA_LOJA, modoPeloHnd } from "../src/entrada.ts";
+import { MSG_DEGRADADO } from "../src/hnd_servidor.ts";
+import { TENTATIVAS_DA_PASSAGEM } from "@kamba/core-ts/hnd";
 
 const T = "11111111-1111-4111-8111-111111111111";
 const V = "33333333-3333-4333-8333-333333333333";
@@ -72,4 +74,103 @@ test("a pausa nao passa pelo HND", async () => {
   await modo(T, V, "pausada", ORIGEM);
   assert.equal(pedidos.length, 0);
   assert.deepEqual(porta, [[T, V, "pausada"]]);
+});
+
+// ------------------------------------------------------------------ KAM-343, critério 10
+
+/** Com o aviso ao cliente e a fila do corte 3, como o `principal` monta. */
+function montarComAviso(resposta: () => Promise<Response>) {
+  const avisos: { chave: string; texto: string; botoes: number }[] = [];
+  const jobs: { id: string; carga: Record<string, unknown>; opcoes?: { tentativas?: number } }[] = [];
+  const porta: unknown[] = [];
+  const modo = modoPeloHnd({
+    hnd: "http://hnd.invalid",
+    credencial: async () => "certa",
+    porta: async (...a) => {
+      porta.push(a.slice(0, 3));
+    },
+    buscar: (async () => resposta()) as typeof fetch,
+    avisar: async (destino, corpo) => {
+      avisos.push({ chave: destino.idempotencyKey, texto: corpo.texto, botoes: corpo.botoes.length });
+      return "wamid.saiu";
+    },
+    fila: {
+      enfileirar: async (id, carga, opcoes) => {
+        jobs.push({ id, carga: { ...carga }, ...(opcoes ? { opcoes } : {}) });
+        return true;
+      },
+    },
+  });
+  return { modo, avisos, jobs, porta };
+}
+
+const COM_CANAL = { ...ORIGEM, channelId: "canal-1", phoneNumberId: "pn-1" };
+
+test("o texto ao cliente e o do HND degradado", () => {
+  assert.equal(MSG_LOJA_RESPONDE_QUANDO_PUDER, MSG_DEGRADADO);
+});
+
+test("**com o HND a abrir, o cliente nao recebe o aviso da loja nem nada se enfileira** (criterio 10)", async () => {
+  const { modo, avisos, jobs } = montarComAviso(async () => new Response(ABERTA, { status: 200 }));
+  await modo(T, V, "humano", COM_CANAL);
+  assert.deepEqual(avisos, []);
+  assert.deepEqual(jobs, []);
+});
+
+for (const [nome, resposta, enfileira] of [
+  // A degradada ja esta na fila do corte 3, pelo `abertura:` que o HND enfileirou.
+  ["degradada", async () => new Response("{}", { status: 503 }), false],
+  ["repetida sem conversa", async () => new Response(JSON.stringify({ external_id: "" }), { status: 200 }), false],
+  ["recusada", async () => new Response("{}", { status: 401 }), true],
+  ["com erro", async () => new Response("{}", { status: 500 }), true],
+  ["inalcancavel", async () => Promise.reject(new TypeError("rede")), true],
+] as const) {
+  test(`**com o HND ${nome}, o cliente sabe que a loja responde quando puder** (criterio 10)`, async () => {
+    const { modo, avisos, jobs, porta } = montarComAviso(resposta);
+    await modo(T, V, "humano", COM_CANAL);
+    assert.deepEqual(porta, [[T, V, "humano"]]);
+    assert.deepEqual(avisos, [{ chave: "hnd:loja_quando_puder:wamid.X", texto: MSG_LOJA_RESPONDE_QUANDO_PUDER, botoes: 0 }]);
+    if (!enfileira) {
+      assert.deepEqual(jobs, []);
+      return;
+    }
+    assert.equal(jobs.length, 1);
+    assert.match(jobs[0]!.id, /^passagem:[0-9a-f-]{36}$/);
+    assert.equal(jobs[0]!.carga.tenant_id, T);
+    assert.equal(jobs[0]!.carga.conversation_id, V);
+    assert.equal(jobs[0]!.carga.motivo, "falar_com_a_loja");
+    assert.equal(jobs[0]!.carga.resumo, RESUMO_DA_LOJA);
+    assert.equal(`passagem:${jobs[0]!.carga.handoff_id as string}`, jobs[0]!.id);
+    // Mais tentativas do que o espelho (achado 2), e a hora do pedido, para o PARAR depois dele.
+    assert.equal(jobs[0]!.opcoes?.tentativas, TENTATIVAS_DA_PASSAGEM);
+    assert.ok(!Number.isNaN(Date.parse(jobs[0]!.carga.pedido_em as string)));
+  });
+}
+
+test("um aviso da loja que nao sai nao desfaz o modo, e uma fila em baixo tambem nao", async () => {
+  const porta: unknown[] = [];
+  const modo = modoPeloHnd({
+    hnd: "http://hnd.invalid",
+    credencial: async () => "certa",
+    porta: async (...a) => {
+      porta.push(a.slice(0, 3));
+    },
+    buscar: (async () => Promise.reject(new TypeError("rede"))) as typeof fetch,
+    avisar: async () => Promise.reject(new Error("meta")),
+    fila: { enfileirar: async () => Promise.reject(new Error("redis")) },
+  });
+  await modo(T, V, "humano", COM_CANAL);
+  assert.deepEqual(porta, [[T, V, "humano"]]);
+});
+
+test("**o «Falar com um colega» em pausa leva o resumo proprio, e o da loja o dele** (decisao 3A)", async () => {
+  const { modo, pedidos } = montar(async () => new Response(ABERTA, { status: 200 }));
+  await modo(T, V, "humano", { ...ORIGEM, pedido: "colega" });
+  await modo(T, V, "humano", { ...ORIGEM, wamid: "wamid.Z" });
+  const resumos = pedidos.map((p) => (JSON.parse(p.init.body as string) as { resumo: string; motivo: string }));
+  assert.equal(resumos[0]?.resumo, RESUMO_DO_COLEGA);
+  assert.equal(resumos[1]?.resumo, RESUMO_DA_LOJA);
+  // O mesmo motivo: as duas nascem na entrada, sem grafo do AGR (`MOTIVOS_SEM_GRAFO`).
+  assert.equal(resumos[0]?.motivo, "falar_com_a_loja");
+  assert.doesNotMatch(RESUMO_DO_COLEGA, /aviso/);
 });

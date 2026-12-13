@@ -100,7 +100,15 @@ import { RetomaRecusadaError, threadDe, type DesfechoDaRetoma, type PedidoDeReto
  * `removeOnComplete` decide quanto tempo a de-duplicação dura.
  */
 export interface FilaDoEspelho {
-  enfileirar(jobId: string, carga: Readonly<Record<string, unknown>>): Promise<boolean>;
+  /**
+   * `atrasoMs`: o *job* só fica disponível depois disto (KAM-343, as repetições do aviso).
+   * `tentativas`: no lugar das `TENTATIVAS` da fila (o pedido que o HND não recebeu).
+   */
+  enfileirar(
+    jobId: string,
+    carga: Readonly<Record<string, unknown>>,
+    opcoes?: { readonly atrasoMs?: number; readonly tentativas?: number },
+  ): Promise<boolean>;
   /** Quantas mensagens estão à espera. Alimenta a `hnd_mirror_pendentes`. */
   pendentes(): Promise<number>;
 }

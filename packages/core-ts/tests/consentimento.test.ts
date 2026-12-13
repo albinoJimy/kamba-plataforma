@@ -39,7 +39,11 @@ import {
   MetricasDoConsentimento,
   PALAVRAS_DE_PARAR,
   SEPARADOR,
+  REPETICOES_DO_AVISO_MS,
   SUFIXO_EM_PAUSA,
+  chaveDaRepeticao,
+  type RepetirAviso,
+  SQL_AVISOS_DO_TECTO,
   SQL_AVISOS_ENVIADOS,
   SQL_ESTADO,
   SQL_INICIO_DA_PAUSA,
@@ -88,11 +92,13 @@ class BaseFalsa {
   readonly pedidos: string[] = [];
   readonly parametros: unknown[][] = [];
   /** `null` significa «não há versão vigente», que é o estado em que a `0015` nasce. */
-  versao: { version: string; texto: string } | null = { version: "v1", texto: TEXTO };
+  versao: { version: string; texto: string; vigente_desde?: string } | null = { version: "v1", texto: TEXTO };
   estado: { accepted: boolean; text_version: string } | null = null;
   avisos = 0;
   /** Os avisos com a chave em pausa (KAM-329), que o padrão `...:pausa` conta. */
   avisosEmPausa = 0;
+  /** Os do tecto fora da pausa (KAM-343, 2A); `null` = todos os `avisos` contam. */
+  doTecto: number | null = null;
   readonly provas = new Set<string>();
 
   async query<T>(texto: string, valores?: readonly unknown[]): Promise<{ rows: readonly T[] }> {
@@ -108,8 +114,12 @@ class BaseFalsa {
       return { rows: [{ desde: null }] as unknown as readonly T[] };
     }
     if (texto === SQL_AVISOS_ENVIADOS) {
+      return { rows: [{ avisos: this.avisos }] as unknown as readonly T[] };
+    }
+    if (texto === SQL_AVISOS_DO_TECTO) {
       const emPausa = String(valores?.[2] ?? "").endsWith(SUFIXO_EM_PAUSA);
-      return { rows: [{ avisos: emPausa ? this.avisosEmPausa : this.avisos }] as unknown as readonly T[] };
+      const n = emPausa ? this.avisosEmPausa : (this.doTecto ?? this.avisos);
+      return { rows: [{ avisos: n }] as unknown as readonly T[] };
     }
     if (texto === SQL_REGISTAR) {
       // A idempotencia **da base**, imitada: a mesma prova para o mesmo trio
@@ -142,7 +152,7 @@ interface Montagem {
 }
 
 function montar(
-  troca: { readonly envia?: boolean } = {},
+  troca: { readonly envia?: boolean; readonly repetir?: RepetirAviso } = {},
 ): Montagem {
   const bd = new BaseFalsa();
   const metricas = new MetricasDoConsentimento();
@@ -176,6 +186,7 @@ function montar(
     modo: async (_t, _c, modo) => {
       modos.push(modo);
     },
+    ...(troca.repetir === undefined ? {} : { repetir: troca.repetir }),
     agora: () => new Date(HORA),
   });
   return { gate, bd, metricas, enviadas, emitidos, modos, registo };
@@ -532,6 +543,21 @@ describe("a prova reproduzivel (criterio 7)", () => {
 // --------------------------------------------------- o gate, de ponta a ponta
 
 describe("o gate: o primeiro contacto (criterio 1)", () => {
+  it("**o tecto conta so os avisos do texto vigente que nao falharam** (KAM-343, decisao 2A)", async () => {
+    const { gate, bd, enviadas } = montar();
+    bd.versao = { version: "v2", texto: TEXTO, vigente_desde: "2026-12-01T00:00:00.000Z" };
+    bd.avisos = 2;
+    bd.doTecto = 0;
+    const r = await gate.tratar(mensagem(LIVRE));
+    // Com os dois de antes a contar, a conversa passava a humano sem o cliente ver o aviso novo.
+    assert.equal(r.accao, "enviar_aviso");
+    // A chave continua numerada por todos: a terceira, e nao a primeira outra vez.
+    assert.equal(enviadas[0]?.destino.idempotencyKey, `aviso:${CONVERSA}:3`);
+    const pedido = bd.parametros[bd.pedidos.indexOf(SQL_AVISOS_DO_TECTO)];
+    assert.equal(pedido?.[3], "2026-12-01T00:00:00.000Z");
+    assert.ok(SQL_AVISOS_DO_TECTO.includes("state NOT IN ('failed', 'suppressed_by_human')"));
+  });
+
   it("**exactamente 1 mensagem de saida e 0 invocacoes do AGR**", async () => {
     const { gate, enviadas, metricas } = montar();
     const r = await gate.tratar(mensagem(LIVRE));
@@ -577,6 +603,36 @@ describe("o gate: o primeiro contacto (criterio 1)", () => {
     assert.equal(r.mensagens, 0);
     assert.equal(metricas.ler()[METRICA_AVISOS], undefined);
     assert.ok(registo.some((l) => l.outcome === "aviso_nao_saiu"));
+  });
+
+  it("**um aviso que nao sai agenda as tres repeticoes, ao fim de 1, 5 e 15 min** (KAM-343, criterio 8)", async () => {
+    const pedidas: unknown[][] = [];
+    const { gate, enviadas } = montar({ envia: false, repetir: async (...a) => void pedidas.push(a) });
+    await gate.tratar(mensagem(LIVRE));
+    assert.equal(pedidas.length, 1);
+    assert.deepEqual(pedidas[0]?.[0], enviadas[0]?.destino);
+    assert.deepEqual(pedidas[0]?.[1], enviadas[0]?.corpo);
+    assert.deepEqual(pedidas[0]?.[2], [60_000, 300_000, 900_000]);
+    // O aviso leva a versao vigente: a repeticao nao sai se o texto mudar entretanto.
+    assert.equal(pedidas[0]?.[3], "v1");
+    assert.deepEqual([...REPETICOES_DO_AVISO_MS], [60_000, 300_000, 900_000]);
+  });
+
+  it("um aviso que sai nao se repete, e uma repeticao que nao se agenda fica no registo", async () => {
+    const pedidas: unknown[] = [];
+    await montar({ repetir: async (...a) => void pedidas.push(a) }).gate.tratar(mensagem(LIVRE));
+    assert.deepEqual(pedidas, []);
+    const { gate, registo } = montar({ envia: false, repetir: async () => Promise.reject(new Error("redis")) });
+    const r = await gate.tratar(mensagem(LIVRE));
+    assert.equal(r.invocaAgr, false);
+    assert.ok(registo.some((l) => l.outcome === "aviso_sem_repeticao"));
+  });
+
+  it("**a chave de cada repeticao e nova, e a da pausa continua a acabar no sufixo**", () => {
+    assert.equal(chaveDaRepeticao("aviso:v:2", 1), "aviso:v:2:r1");
+    assert.equal(chaveDaRepeticao("aviso:v:2:pausa", 3), "aviso:v:2:r3:pausa");
+    assert.ok(chaveDaRepeticao("aviso:v:2:pausa", 3).endsWith(SUFIXO_EM_PAUSA));
+    assert.equal(chaveDaRepeticao("enviar_politica:wamid.A", 2), "enviar_politica:wamid.A:r2");
   });
 });
 

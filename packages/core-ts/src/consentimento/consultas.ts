@@ -36,7 +36,7 @@
  * consentimento a registar e o AGR não corre.
  */
 export const SQL_TEXTO_VIGENTE = `
-  SELECT version, texto
+  SELECT version, texto, vigente_desde
     FROM platform.consent_texts
    WHERE purpose = $1
      AND vigente_desde <= coalesce($2, now())
@@ -131,7 +131,26 @@ export const SQL_AVISOS_ENVIADOS = `
    WHERE tenant_id = $1
      AND conversation_id = $2
      AND idempotency_key LIKE $3
-     AND created_at >= coalesce($4::timestamptz, '-infinity')
+`;
+
+/**
+ * Os avisos que contam para o tecto (KAM-343, decisão 2A do fundador de 2026-12-13): só os
+ * do texto vigente — os enviados desde o `vigente_desde` dele, `$4` — e só os que podiam ter
+ * chegado ao cliente: um aviso `failed` ou `suppressed_by_human` não foi visto, e contá-lo
+ * mandava a conversa a humano sem o cliente ter lido aviso nenhum. Em pausa, `$5` é o início
+ * da pausa (KAM-329) e `$3` o padrão com o sufixo dela.
+ *
+ * A numeração da chave continua a ser o `SQL_AVISOS_ENVIADOS`, que conta todos: a chave tem
+ * de ser única na conversa, e um aviso antigo com o mesmo número calava o novo.
+ */
+export const SQL_AVISOS_DO_TECTO = `
+  SELECT count(*)::bigint AS avisos
+    FROM platform.outbound_messages
+   WHERE tenant_id = $1
+     AND conversation_id = $2
+     AND idempotency_key LIKE $3
+     AND created_at >= GREATEST($4::timestamptz, coalesce($5::timestamptz, '-infinity'))
+     AND state NOT IN ('failed', 'suppressed_by_human')
 `;
 
 /**
@@ -166,4 +185,82 @@ export const SQL_NOME_DA_LOJA = `
   SELECT nome
     FROM platform.tenants
    WHERE id = $1
+`;
+
+/**
+ * O contacto da conversa `$2` revogou o `marketing` desde o instante `$3` (KAM-343, fase 4)?
+ * Pelo `registado_em`, o nosso relógio, e não pelo `ocorrido_em`, que é o da Meta e tem
+ * resolução de segundos (achado 3 da revisão da fase 4): o instante comparado é nosso.
+ * Lê-se antes de escrever a quem pediu para parar, fora do *job* que o pediu.
+ */
+export const SQL_PAROU_DESDE = `
+  SELECT EXISTS (
+           SELECT 1
+             FROM platform.consent_event e
+             JOIN platform.conversations c
+               ON c.tenant_id = e.tenant_id AND c.contact_id = e.contact_id
+            WHERE e.tenant_id = $1
+              AND c.id = $2
+              AND e.purpose = 'marketing'
+              AND NOT e.accepted
+              AND e.registado_em >= $3
+         ) AS parou
+`;
+
+/** O mesmo, desde que a passagem `$2` abriu: a reabertura e as alternativas não lhe vão. */
+export const SQL_PAROU_NA_PASSAGEM = `
+  SELECT EXISTS (
+           SELECT 1
+             FROM platform.handoffs h
+             JOIN platform.conversations c
+               ON c.tenant_id = h.tenant_id AND c.id = h.conversation_id
+             JOIN platform.consent_event e
+               ON e.tenant_id = c.tenant_id AND e.contact_id = c.contact_id
+            WHERE h.tenant_id = $1
+              AND h.handoff_id = $2
+              AND e.purpose = 'marketing'
+              AND NOT e.accepted
+              AND e.registado_em >= h.opened_at
+         ) AS parou
+`;
+
+/**
+ * A repetição `k` de uma mensagem do gate ainda é precisa (KAM-343, critério 8)? Duas perguntas,
+ * as duas contadas da linha **falhada** da mensagem original (`$3`, a chave dela), lida da base
+ * e não do relógio de quem enfileirou:
+ *
+ * - `saiu`: alguma coisa chegou à conversa `$2` depois dela, que não falhou nem foi calada (uma
+ *   repetição anterior, a resposta do assistente, o aviso de uma mensagem seguinte);
+ * - `parou`: o contacto revogou o `marketing` depois dela (achado 6 da revisão da fase 4).
+ *
+ * Sem a linha original (o canal sem credencial não a deixa nascer) as duas são falsas, e a
+ * repetição tenta.
+ */
+export const SQL_REPETICAO_DISPENSADA = `
+  WITH original AS (
+         SELECT o.created_at, c.contact_id
+           FROM platform.outbound_messages o
+           JOIN platform.conversations c
+             ON c.tenant_id = o.tenant_id AND c.id = o.conversation_id
+          WHERE o.tenant_id = $1
+            AND o.conversation_id = $2
+            AND o.idempotency_key = $3
+       )
+  SELECT EXISTS (
+           SELECT 1
+             FROM platform.outbound_messages m, original
+            WHERE m.tenant_id = $1
+              AND m.conversation_id = $2
+              AND m.created_at > original.created_at
+              AND m.state NOT IN ('failed', 'suppressed_by_human')
+         ) AS saiu,
+         EXISTS (
+           SELECT 1
+             FROM platform.consent_event e, original
+            WHERE e.tenant_id = $1
+              AND e.contact_id = original.contact_id
+              AND e.purpose = 'marketing'
+              AND NOT e.accepted
+              AND e.registado_em >= original.created_at
+         ) AS parou
 `;

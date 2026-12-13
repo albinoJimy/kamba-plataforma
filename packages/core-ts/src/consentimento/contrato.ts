@@ -212,6 +212,8 @@ export interface Decisao {
 export interface TextoVigente {
   readonly version: string;
   readonly texto: string;
+  /** Desde quando vigora: o tecto de avisos conta só os deste texto (KAM-343, decisão 2A). */
+  readonly vigenteDesde: Date | string;
 }
 
 /**
@@ -284,7 +286,59 @@ export type MudarModo = (
    * uma passagem no HND, que precisa do contacto, e o `wamid` dá-lhe uma chave
    * que a repetição do *job* não duplica.
    */
-  origem?: { readonly contactId: string; readonly wamid: string },
+  origem?: OrigemDaMudanca,
+) => Promise<void>;
+
+/**
+ * De quem e de que mensagem é a mudança de modo. O canal vai junto (KAM-343, critério 10):
+ * com o HND inalcançável, quem abre a passagem avisa o cliente por ele.
+ */
+export interface OrigemDaMudanca {
+  readonly contactId: string;
+  readonly wamid: string;
+  readonly channelId?: string;
+  readonly phoneNumberId?: string;
+  /**
+   * Quem pediu a pessoa: o «Falar com a loja» do aviso (omissão) ou o «Falar com um colega»
+   * do assistente com a conversa em `pausada` (KAM-343, decisão 3A). Só muda o resumo que o
+   * agente lê no Chatwoot.
+   */
+  readonly pedido?: "loja" | "colega";
+}
+
+/**
+ * As repetições de um aviso que não saiu (KAM-343, critério 8, decisão 4A do fundador de
+ * 2026-12-13): ao fim de 1, 5 e 15 minutos, contados da falha. Depois da terceira, o
+ * painel vê-a (`aviso_esgotado`).
+ */
+export const REPETICOES_DO_AVISO_MS = [60_000, 300_000, 900_000] as const;
+
+/**
+ * A chave da repetição `k` (1, 2 ou 3) de uma mensagem do gate. Uma chave nova por repetição,
+ * porque o `Saida` não reenvia uma chave que já passou. O sufixo da pausa fica no fim: o tecto
+ * em pausa conta as chaves que acabam nele, e uma repetição que chegou ao cliente é um aviso
+ * que ele viu.
+ */
+export function chaveDaRepeticao(chave: string, k: number): string {
+  const emPausa = chave.endsWith(SUFIXO_EM_PAUSA);
+  const raiz = emPausa ? chave.slice(0, -SUFIXO_EM_PAUSA.length) : chave;
+  return `${raiz}:r${k}${emPausa ? SUFIXO_EM_PAUSA : ""}`;
+}
+
+/**
+ * Porta 4: agenda as repetições de uma mensagem do gate que não saiu (KAM-343, critério 8).
+ * Quem a liga põe-nas numa fila com atraso; o gate só diz o quê e para onde.
+ */
+export type RepetirAviso = (
+  destino: DestinoDoAviso,
+  corpo: CorpoDoAviso,
+  atrasosMs: readonly number[],
+  /**
+   * A versão do texto no corpo, quando ele é o aviso (achado 4 da revisão da fase 4): uma
+   * repetição de um texto que entretanto deixou de vigorar não sai, porque o «Continuar»
+   * seguinte gravava a prova do texto novo, que o cliente não viu.
+   */
+  versao: string | null,
 ) => Promise<void>;
 
 /** As dependências do gate. */
@@ -293,6 +347,8 @@ export interface Dependencias {
   readonly enviar: EnviarAviso;
   readonly emitir?: Emitir | null;
   readonly modo?: MudarModo | null;
+  /** As repetições do aviso que não saiu. Sem ela, a falha só fica no registo. */
+  readonly repetir?: RepetirAviso | null;
   readonly log?: Logger;
   /** O relógio, por parâmetro. `undefined` deixa o `now()` à base. */
   readonly agora?: () => Date;

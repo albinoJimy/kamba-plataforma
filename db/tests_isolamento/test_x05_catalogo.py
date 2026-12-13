@@ -1628,6 +1628,15 @@ class TestFicheirosDePolitica(unittest.TestCase):
     #: `kamba_pay_encomendas`. `../tests_pagamentos/test_papel_do_pay.py` mede-o.
     PAY_NA_ALLOWLIST = "platform.pay_lojas_a_reconciliar(p_provider text)"
 
+    #: A marca de acerto das provas do encerramento (KAM-339, revisao `0102`;
+    #: decisao do fundador de 2026-12-13, «A, com o limite escrito»), na forma
+    #: da `0084`: o `kamba_app` nao tem `UPDATE` na `acertado_at`, e o `EXECUTE`
+    #: e so dele. `../tests/test_marca_de_acerto_schema.py` mede o `42501`.
+    MARCA_DE_ACERTO_NA_ALLOWLIST = (
+        "platform.offboarding_acertar("
+        "p_tenant uuid, p_resumo text, p_agora timestamp with time zone)"
+    )
+
     def test_os_ficheiros_reais_leem_se_e_tem_o_que_esta_declarado(self) -> None:
         """Os dois nasceram vazios e deixaram de o estar no KAM-012.
 
@@ -1679,7 +1688,8 @@ class TestFicheirosDePolitica(unittest.TestCase):
             | {self.GUIA_NA_ALLOWLIST}
             | {self.BREAKGLASS_NA_ALLOWLIST}
             | {self.STOCK_NA_ALLOWLIST}
-            | {self.PAY_NA_ALLOWLIST},
+            | {self.PAY_NA_ALLOWLIST}
+            | {self.MARCA_DE_ACERTO_NA_ALLOWLIST},
         )
 
 

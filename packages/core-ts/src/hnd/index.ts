@@ -126,6 +126,7 @@ export {
   JOB_DO_ESPELHO,
   RECUO_MS,
   TENTATIVAS,
+  TENTATIVAS_DA_PASSAGEM,
   criarConsumidorDoEspelho,
   criarFilaDoEspelho,
   type FilaDoEspelhoBullmq,

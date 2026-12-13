@@ -75,6 +75,7 @@ export {
 export {
   chaveDoContactoNoProvedor,
   consentimentoPelaMaquina,
+  BOTAO_DO_COLEGA,
   entradaDoConsentimento,
   passagemPelaMaquina,
   tratadorDoEcho,

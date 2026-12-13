@@ -24,6 +24,7 @@ import {
   identidadeDaEntrada,
   avisoPeloEnvio,
   maquinaDaEntrada,
+  repeticaoPelaFila,
 } from "../src/entrada.ts";
 import { CanalSemCredencialError } from "@kamba/core-ts/resposta";
 import {
@@ -390,5 +391,32 @@ describe("avisoPeloEnvio (KAM-329)", () => {
       throw new Error("rede");
     });
     await assert.rejects(outro(destino, { texto: "x", botoes: [] }), /rede/);
+  });
+});
+
+describe("repeticaoPelaFila (KAM-343, criterio 8)", () => {
+  it("**tres jobs com atraso, de uma vez, cada um com a sua chave e o corpo do Saida**", async () => {
+    const jobs: { id: string; carga: Record<string, unknown>; atrasoMs: number | undefined }[] = [];
+    const repetir = repeticaoPelaFila({
+      enfileirar: async (id, carga, opcoes) => {
+        jobs.push({ id, carga: { ...carga }, atrasoMs: opcoes?.atrasoMs });
+        return true;
+      },
+    });
+    await repetir(
+      { tenantId: "t", contactId: "c", conversationId: "v", channelId: "ch", phoneNumberId: "p", idempotencyKey: "aviso:v:2:pausa" },
+      { texto: "o aviso", botoes: ["continuar"] },
+      [60_000, 300_000, 900_000],
+      "v2",
+    );
+    assert.deepEqual(jobs.map((j) => [j.id, j.atrasoMs, j.carga.chave, j.carga.ultima]), [
+      ["repeticao:1:aviso:v:2:pausa", 60_000, "aviso:v:2:r1:pausa", false],
+      ["repeticao:2:aviso:v:2:pausa", 300_000, "aviso:v:2:r2:pausa", false],
+      ["repeticao:3:aviso:v:2:pausa", 900_000, "aviso:v:2:r3:pausa", true],
+    ]);
+    assert.equal(jobs[0]?.carga.tenant_id, "t");
+    assert.equal(jobs[0]?.carga.original, "aviso:v:2:pausa");
+    assert.equal(jobs[0]?.carga.versao_do_aviso, "v2");
+    assert.deepEqual(jobs[0]?.carga.corpo, { tipo: "botoes", texto: "o aviso", botoes: [{ id: "continuar", titulo: "Continuar" }] });
   });
 });

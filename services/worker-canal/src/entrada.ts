@@ -75,10 +75,13 @@ import { criarFilaDoAgr } from "@kamba/core-ts/chr/fila";
 import { METRICAS_DA_COEXISTENCIA } from "@kamba/core-ts/coexistencia";
 import {
   ConsentGate,
+  type CorpoDoAviso,
   type EnviarAviso,
   METRICAS_DO_CONSENTIMENTO,
   type MudarModo,
+  type RepetirAviso,
   TITULOS_DOS_BOTOES,
+  chaveDaRepeticao,
 } from "@kamba/core-ts/consentimento";
 import {
   FILA_ENTRADA,
@@ -95,7 +98,7 @@ import {
   tratarCorpo,
 } from "@kamba/core-ts/entrada";
 import { METRICAS, filasDe } from "@kamba/core-ts/eventos";
-import { type FilaDoEspelho, criarFilaDoEspelho } from "@kamba/core-ts/hnd";
+import { type FilaDoEspelho, TENTATIVAS_DA_PASSAGEM, criarFilaDoEspelho } from "@kamba/core-ts/hnd";
 import { criarTrabalhadores } from "@kamba/core-ts/eventos/trabalhador_bullmq";
 import { type ClienteDeIdentidade, EnvKeyProvider, Identidade } from "@kamba/core-ts/identity";
 import { type Logger, instalar } from "@kamba/core-ts/logger";
@@ -401,6 +404,13 @@ export function maquinaDaEntrada(bd: ClienteSqlDoTenant & ClienteSqlDosModos, lo
  *
  * O `handoff_id` deriva do `wamid`: a repetição do *job* da mesma mensagem cai
  * na mesma passagem, e o HND não abre segunda conversa no Chatwoot.
+ *
+ * **Quando o HND não abre, o cliente sabe-o** (KAM-343, critério 10): recebe o
+ * `MSG_LOJA_RESPONDE_QUANDO_PUDER`, com `doBot: false`, uma vez por mensagem. A
+ * passagem fica na fila do corte 3: numa degradada (503) já lá está, pelo
+ * `abertura:<handoff_id>` que o HND enfileirou; com o HND inalcançável (sem
+ * resposta, 5xx, recusa), a entrada enfileira o pedido inteiro em
+ * `passagem:<handoff_id>`, e o consumidor do anfitrião do HND abre-o quando voltar.
  */
 export function modoPeloHnd(d: {
   readonly hnd: string;
@@ -408,23 +418,31 @@ export function modoPeloHnd(d: {
   readonly porta: MudarModo;
   readonly buscar?: typeof fetch;
   readonly log?: Logger;
+  /** Para o aviso ao cliente quando a passagem não abre (critério 10). */
+  readonly avisar?: EnviarAviso;
+  /** A fila `hnd-espelho`, para o pedido que o HND não recebeu (critério 10). */
+  readonly fila?: Pick<FilaDoEspelho, "enfileirar">;
 }): MudarModo {
   const buscar = d.buscar ?? fetch;
   return async (tenantId, conversationId, modo, origem) => {
     if (modo === "humano" && origem !== undefined) {
       const h = createHash("sha256").update(`consentimento:${tenantId}:${origem.wamid}`).digest("hex");
       const handoffId = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+      const pedido = {
+        tenant_id: tenantId,
+        contact_id: origem.contactId,
+        conversation_id: conversationId,
+        handoff_id: handoffId,
+        // O mesmo motivo nos dois botões: a passagem nasce na entrada, sem grafo do AGR
+        // (`MOTIVOS_SEM_GRAFO`). Só o resumo que o agente lê diz quem a pediu.
+        motivo: "falar_com_a_loja",
+        resumo: origem.pedido === "colega" ? RESUMO_DO_COLEGA : RESUMO_DA_LOJA,
+      };
+      const pedidoEm = new Date().toISOString();
       const estado = await buscar(`${d.hnd}/internal/handoff`, {
         method: "POST",
         headers: { "content-type": "application/json", [CABECALHO_DO_HND]: await d.credencial() },
-        body: JSON.stringify({
-          tenant_id: tenantId,
-          contact_id: origem.contactId,
-          conversation_id: conversationId,
-          handoff_id: handoffId,
-          motivo: "falar_com_a_loja",
-          resumo: "O cliente pediu para falar com a loja no aviso de consentimento.",
-        }),
+        body: JSON.stringify(pedido),
         signal: AbortSignal.timeout(ESPERA_DO_HND_MS),
       }).then(
         // Um 200 sem `external_id` e uma passagem repetida que nunca abriu no Chatwoot
@@ -438,10 +456,49 @@ export function modoPeloHnd(d: {
       );
       if (estado === 200) return;
       d.log?.warn({ outcome: "passagem_do_consentimento_recaiu", error_code: `hnd_${estado}` });
+      // O modo primeiro: o assistente calado é o que o cliente pediu, mesmo que o aviso falhe.
+      await d.porta(tenantId, conversationId, modo, origem);
+      // 503 é uma passagem degradada, já na fila; -1 uma que existe sem conversa lá fora.
+      if (estado !== 503 && estado !== -1 && d.fila !== undefined) {
+        // `pedido_em`: um «PARAR» depois dele cancela a abertura (achado 1 da revisão da fase 4).
+        // Tentativas para lá das 23 h da passagem (achado 2).
+        await d.fila.enfileirar(`passagem:${handoffId}`, { ...pedido, pedido_em: pedidoEm }, { tentativas: TENTATIVAS_DA_PASSAGEM }).catch(() => {
+          d.log?.error({ outcome: "passagem_do_consentimento_perdida", tenant_id: tenantId });
+        });
+      }
+      if (d.avisar !== undefined && origem.channelId !== undefined && origem.phoneNumberId !== undefined) {
+        const saiu = await d
+          .avisar(
+            {
+              tenantId,
+              contactId: origem.contactId,
+              conversationId,
+              channelId: origem.channelId,
+              phoneNumberId: origem.phoneNumberId,
+              idempotencyKey: `hnd:loja_quando_puder:${origem.wamid}`,
+            },
+            { texto: MSG_LOJA_RESPONDE_QUANDO_PUDER, botoes: [] },
+          )
+          .catch(() => null);
+        if (saiu === null) d.log?.warn({ outcome: "aviso_da_loja_nao_saiu", tenant_id: tenantId });
+      }
+      return;
     }
     await d.porta(tenantId, conversationId, modo, origem);
   };
 }
+
+/** O resumo da passagem do «Falar com a loja» do aviso, como o agente o lê no Chatwoot. */
+export const RESUMO_DA_LOJA = "O cliente pediu para falar com a loja no aviso de consentimento.";
+/** O do «Falar com um colega» do assistente, com a conversa em pausa (KAM-343, decisão 3A). */
+export const RESUMO_DO_COLEGA = "O cliente pediu para falar com um colega, com a conversa em pausa.";
+
+/**
+ * O que o cliente recebe quando o «Falar com a loja» não abre a passagem (KAM-343,
+ * critério 10). O mesmo texto do `MSG_DEGRADADO` do HND e do AGR (`vendedor/nos.py`).
+ */
+export const MSG_LOJA_RESPONDE_QUANDO_PUDER =
+  "Não consigo passar a conversa a um colega agora. A loja responde-lhe aqui assim que puder.";
 
 /** A credencial do HND, do cofre deste processo. Só se pede com o `KAMBA_HND_URL`. */
 async function credencialDoHnd(env: Readonly<Record<string, string | undefined>>): Promise<() => Promise<string>> {
@@ -727,6 +784,54 @@ export async function midiaDaEntrada(a: ArranqueDaMidia): Promise<RecepcaoDeMidi
 // fica muda: e a decisao do fundador de 2026-12-10 (opcao C), com o texto v1
 // semeado so em `staging` (`db/loja_staging.py`).
 
+/** O corpo do `Saida` de uma mensagem do gate: texto, ou texto com os botões do aviso. */
+export function corpoDoEnvio(corpo: CorpoDoAviso): Parameters<EnviarResposta>[0]["corpo"] {
+  return corpo.botoes.length === 0
+    ? { tipo: "texto", texto: corpo.texto }
+    : {
+        tipo: "botoes",
+        texto: corpo.texto,
+        botoes: corpo.botoes.map((id) => ({ id, titulo: TITULOS_DOS_BOTOES[id] })),
+      };
+}
+
+/**
+ * As repetições de uma mensagem do gate que não saiu (KAM-343, critério 8, decisão 4A):
+ * um *job* com atraso por repetição na fila `hnd-espelho`, todos de uma vez, que o
+ * consumidor do anfitrião do HND envia com `doBot: false` (`repeticao/<k>/<chave>`).
+ * Enfileirados juntos, e não um depois do outro: um processo que caia entre duas
+ * repetições não perde as seguintes. Cada um verifica antes de enviar se alguma coisa já
+ * chegou ao cliente depois da falha.
+ *
+ * A carga leva o corpo: é o texto do aviso, da plataforma, e nunca o do cliente.
+ */
+export function repeticaoPelaFila(fila: Pick<FilaDoEspelho, "enfileirar">): RepetirAviso {
+  return async (destino, corpo, atrasosMs, versao) => {
+    let k = 0;
+    for (const atrasoMs of atrasosMs) {
+      k += 1;
+      await fila.enfileirar(
+        `repeticao:${k}:${destino.idempotencyKey}`,
+        {
+          tenant_id: destino.tenantId,
+          contact_id: destino.contactId,
+          conversation_id: destino.conversationId,
+          channel_id: destino.channelId,
+          phone_number_id: destino.phoneNumberId,
+          // A chave da original: o consumidor conta dela o que saiu e o «PARAR» (a linha falhada).
+          original: destino.idempotencyKey,
+          chave: chaveDaRepeticao(destino.idempotencyKey, k),
+          repeticao: k,
+          ultima: k === atrasosMs.length,
+          ...(versao === null ? {} : { versao_do_aviso: versao }),
+          corpo: corpoDoEnvio(corpo),
+        },
+        { atrasoMs },
+      );
+    }
+  };
+}
+
 /** O `EnviarAviso` do gate sobre um `EnviarResposta`. Um envio recusado e `null`. */
 export function avisoPeloEnvio(enviar: EnviarResposta): EnviarAviso {
   return async (destino, corpo) => {
@@ -739,14 +844,7 @@ export function avisoPeloEnvio(enviar: EnviarResposta): EnviarAviso {
       conversationId: destino.conversationId,
       phoneNumberId: destino.phoneNumberId,
       idempotencyKey: destino.idempotencyKey,
-      corpo:
-        corpo.botoes.length === 0
-          ? { tipo: "texto", texto: corpo.texto }
-          : {
-              tipo: "botoes",
-              texto: corpo.texto,
-              botoes: corpo.botoes.map((id) => ({ id, titulo: TITULOS_DOS_BOTOES[id] })),
-            },
+      corpo: corpoDoEnvio(corpo),
       // Não é o bot: o aviso é da plataforma, e o `PreSendGuard` calava-o numa
       // conversa em `pausada`, que é onde o critério 4 o pede.
       doBot: false,
@@ -867,16 +965,6 @@ async function principal(): Promise<void> {
   const filaDoAgr = criarFilaDoAgr(urlDaFila);
   // KAM-327: a maquina de modos, antes de o processo aceitar trabalho.
   const maquina = maquinaDaEntrada(bd, log);
-  // KAM-333: com o HND, o «Falar com a loja» abre uma passagem nele.
-  const hnd = process.env[VARIAVEL_DO_HND]?.trim().replace(/\/+$/, "");
-  const modoDoConsentimento: MudarModo = hnd
-    ? modoPeloHnd({
-        hnd,
-        credencial: await credencialDoHnd(process.env),
-        porta: maquina.portaDoConsentGate(),
-        log,
-      })
-    : maquina.portaDoConsentGate();
   // KAM-329: o enviador do aviso do consentimento, tambem antes.
   const enviarAviso = await avisoDaEntrada({
     env: process.env,
@@ -885,6 +973,21 @@ async function principal(): Promise<void> {
     ligacaoDeIdentidade: identidadeBd,
     log,
   });
+  // KAM-343: a fila `hnd-espelho` (o espelho, as repeticoes do aviso, o pedido que o HND
+  // nao recebeu), sobre o mesmo Redis da entrada.
+  const filaDoEspelho = criarFilaDoEspelho(urlDaFila);
+  // KAM-333: com o HND, o «Falar com a loja» abre uma passagem nele.
+  const hnd = process.env[VARIAVEL_DO_HND]?.trim().replace(/\/+$/, "");
+  const modoDoConsentimento: MudarModo = hnd
+    ? modoPeloHnd({
+        hnd,
+        credencial: await credencialDoHnd(process.env),
+        porta: maquina.portaDoConsentGate(),
+        log,
+        avisar: enviarAviso,
+        fila: filaDoEspelho,
+      })
+    : maquina.portaDoConsentGate();
   const entrega = new EntregaDoCanal(
     (invocacao) => filaDoAgr.publicar(invocacao),
     tratadorDoEcho({
@@ -902,8 +1005,8 @@ async function principal(): Promise<void> {
         return { contactId: resolvido.contactId };
       },
     }),
-    // KAM-343: o espelho no Chatwoot, sobre o mesmo Redis da entrada.
-    { fila: criarFilaDoEspelho(urlDaFila), log },
+    // KAM-343: o espelho no Chatwoot.
+    { fila: filaDoEspelho, log },
   );
 
   const chr = new Chr({
@@ -962,10 +1065,15 @@ async function principal(): Promise<void> {
           bd: comTenantPorInstrucao(bd, tenantId),
           enviar: enviarAviso,
           modo: modoDoConsentimento,
+          // KAM-343, critério 8: só com o HND, que é quem drena a fila e envia.
+          ...(hnd ? { repetir: repeticaoPelaFila(filaDoEspelho) } : {}),
           log,
           metricas: METRICAS_DO_CONSENTIMENTO,
         }),
       maquina,
+      // KAM-343, decisão 3A: o «Falar com um colega» em `pausada` abre a passagem pela
+      // mesma porta do «Falar com a loja», sem prova de consentimento.
+      colega: modoDoConsentimento,
     }),
   });
 
@@ -1040,6 +1148,7 @@ async function principal(): Promise<void> {
   await activacoes.fechar();
   servidor.close();
   await filaDoAgr.fechar().catch(() => {});
+  await filaDoEspelho.fechar().catch(() => {});
   await bd.end().catch(() => {});
   await identidadeBd.end().catch(() => {});
   await resolvedorBd.end().catch(() => {});

@@ -36,7 +36,10 @@ import type pg from "pg";
 import {
   ConsentGate,
   MetricasDoConsentimento,
+  SQL_PAROU_DESDE,
+  SQL_PAROU_NA_PASSAGEM,
   SQL_REGISTAR,
+  SQL_REPETICAO_DISPENSADA,
   preencher,
   provaDeConsentimento,
   resumoDoTexto,
@@ -44,7 +47,17 @@ import {
   type DestinoDoAviso,
   type Entrada,
 } from "../src/consentimento/index.ts";
+import {
+  Chr,
+  type ClienteDoChr,
+  type EntregaDoChr,
+  MetricasDoChr,
+  ResolvedorDeCanal,
+} from "../src/chr/index.ts";
 import { SQL_EMITIR_MODE_CHANGED } from "../src/modos/consultas.ts";
+import type { Modo } from "../src/modos/index.ts";
+import { BOTAO_DO_COLEGA, consentimentoPelaMaquina } from "../src/modos/index.ts";
+import { linhaDeCanal, mensagemDe } from "../tests/apoio/chr-base-falsa.ts";
 import {
   BASE_DESCARTAVEL,
   apagarTenant,
@@ -468,6 +481,201 @@ describe("o consentimento contra a base", () => {
     });
   });
 
+  // ---------------------------- KAM-343, fase 4: o colega em pausa e o «PARAR» com humano
+
+  describe("o colega em pausa e o «PARAR» com um colega (KAM-343, fase 4)", () => {
+    it("**em `pausada`, o «Falar com um colega» abre a passagem sem prova nem aviso** (decisao 3A, achado 3)", async () => {
+      const contacto = await criarContacto(tenantA);
+      const conversa = await abrirConversa(tenantA, canalA, contacto);
+      const { gate, enviadas } = gateDe(tenantA);
+      const pedidos: unknown[][] = [];
+      const porta = consentimentoPelaMaquina({
+        gate: () => gate,
+        maquina: { disparar: async () => Promise.reject(new Error("nao devia disparar")) },
+        colega: async (...a) => void pedidos.push(a),
+      });
+      const r = await porta({
+        tenantId: tenantA,
+        contactId: contacto,
+        conversationId: conversa,
+        channelId: canalA,
+        phoneNumberId: pnidA,
+        wamid: wamid("COLEGA"),
+        hora: HORA,
+        botao: BOTAO_DO_COLEGA,
+        texto: null,
+        modo: "pausada",
+      });
+      assert.deepEqual(r, { invocaAgr: false, modo: "humano" });
+      assert.equal(pedidos.length, 1);
+      assert.equal((pedidos[0]?.[3] as { pedido?: string }).pedido, "colega");
+      // Nenhuma prova de um aviso que o cliente nao viu, e nenhum aviso.
+      const { rows } = await admin.query("SELECT 1 FROM platform.consent_event WHERE tenant_id = $1 AND contact_id = $2", [
+        tenantA,
+        contacto,
+      ]);
+      assert.equal(rows.length, 0);
+      assert.equal(enviadas.length, 0);
+    });
+
+    it("**o «PARAR» com um colega a responder revoga, pausa, e chega ao colega em `humano`** (criterio 9, achado 1)", async () => {
+      const contacto = await criarContacto(tenantA);
+      const conversa = await abrirConversa(tenantA, canalA, contacto);
+      const { gate, modos } = gateDe(tenantA);
+      const entregas: (Modo | null)[] = [];
+      const base: ClienteDoChr = {
+        query: async (sql: string) => {
+          if (sql.includes("INSERT INTO platform.conversations")) return { rows: [{ id: conversa, mode: "humano" }] };
+          if (/SELECT\s+papel\s+FROM\s+platform\.contacts/i.test(sql)) return { rows: [{ papel: "cliente" }] };
+          return { rows: [] };
+        },
+      };
+      const entrega: EntregaDoChr = {
+        agr: async () => Promise.reject(new Error("o AGR nao corre")),
+        dono: async (e) => void entregas.push(e.modo),
+      };
+      const chr = new Chr({
+        resolvedor: new ResolvedorDeCanal({ query: async () => ({ rows: [linhaDeCanal({ tenant_id: tenantA, channel_id: canalA })] }) }),
+        contacto: async () => ({ contactId: contacto }),
+        entrega,
+        quarentena: async () => {},
+        metricas: new MetricasDoChr(),
+        comTenant: async (_t, trabalho) => trabalho(base),
+        modos: async () => "humano",
+        consentimento: consentimentoPelaMaquina({
+          gate: () => gate,
+          maquina: { disparar: async () => Promise.reject(new Error("nao devia disparar")) },
+        }),
+      });
+      const r = await chr.tratar(mensagemDe({ texto: "Parar.", hora: HORA, eventKey: wamid("PARAR"), phoneNumberId: pnidA }) as never);
+      assert.equal(r.desfecho, "entregue_ao_dono");
+      assert.deepEqual(modos, ["pausada"]);
+      // O colega ve o «PARAR» no Chatwoot: a entrega vai em `humano`, que e o que o espelho leva.
+      assert.deepEqual(entregas, ["humano"]);
+      const { rows } = await admin.query<{ purpose: string; accepted: boolean }>(
+        "SELECT purpose, accepted FROM platform.consent_actual WHERE tenant_id = $1 AND contact_id = $2",
+        [tenantA, contacto],
+      );
+      assert.deepEqual(rows.map((l) => `${l.purpose}=${l.accepted}`), ["marketing=false"]);
+    });
+
+    it("com o colega a responder, uma mensagem que nao e «PARAR» nao passa pelo gate", async () => {
+      const contacto = await criarContacto(tenantA);
+      const conversa = await abrirConversa(tenantA, canalA, contacto);
+      const tratados: unknown[] = [];
+      const entregas: (Modo | null)[] = [];
+      const base: ClienteDoChr = {
+        query: async (sql: string) => {
+          if (sql.includes("INSERT INTO platform.conversations")) return { rows: [{ id: conversa, mode: "humano" }] };
+          if (/SELECT\s+papel\s+FROM\s+platform\.contacts/i.test(sql)) return { rows: [{ papel: "cliente" }] };
+          return { rows: [] };
+        },
+      };
+      const chr = new Chr({
+        resolvedor: new ResolvedorDeCanal({ query: async () => ({ rows: [linhaDeCanal({ tenant_id: tenantA, channel_id: canalA })] }) }),
+        contacto: async () => ({ contactId: contacto }),
+        entrega: { agr: async () => {}, dono: async (e) => void entregas.push(e.modo) },
+        quarentena: async () => {},
+        metricas: new MetricasDoChr(),
+        comTenant: async (_t, trabalho) => trabalho(base),
+        modos: async () => "humano",
+        consentimento: async (p) => {
+          tratados.push(p);
+          return { invocaAgr: false, modo: "pausada" };
+        },
+      });
+      await chr.tratar(mensagemDe({ texto: "pode parar de me mandar isso?", hora: HORA, eventKey: wamid("FRASE") }) as never);
+      assert.deepEqual(tratados, []);
+      assert.deepEqual(entregas, ["humano"]);
+    });
+  });
+
+  describe("as tres leituras do anfitriao do HND (KAM-343, fase 4, achado 7)", () => {
+    const T = new Date("2026-12-13T10:00:00.000Z");
+    const em = (ms: number) => new Date(T.getTime() + ms);
+
+    async function saida(conversa: string, contacto: string, chave: string, estado: string, quando: Date): Promise<void> {
+      await admin.query(
+        "INSERT INTO platform.outbound_messages " +
+          "(tenant_id, channel_id, contact_id, conversation_id, idempotency_key, kind, state, created_at) " +
+          "VALUES ($1, $2, $3, $4, $5, 'service', $6, $7)",
+        [tenantA, canalA, contacto, conversa, chave, estado, quando],
+      );
+    }
+
+    async function prova(contacto: string, purpose: string, accepted: boolean, quando: Date): Promise<void> {
+      await admin.query(
+        "INSERT INTO platform.consent_event " +
+          "(tenant_id, contact_id, purpose, text_version, accepted, canal, evidence_hash, ocorrido_em, registado_em) " +
+          "VALUES ($1, $2, $3, 'v1', $4, 'whatsapp', $5, $6, $6)",
+        [tenantA, contacto, purpose, accepted, Buffer.from(resumoDoTexto(`${contacto}:${purpose}:${quando.toISOString()}`)), quando],
+      );
+    }
+
+    async function dispensada(conversa: string, original: string): Promise<{ saiu: boolean; parou: boolean }> {
+      const { rows } = await bdDe(tenantA).query<{ saiu: boolean; parou: boolean }>(SQL_REPETICAO_DISPENSADA, [
+        tenantA,
+        conversa,
+        original,
+      ]);
+      return rows[0] ?? { saiu: false, parou: false };
+    }
+
+    it("**a repeticao: so conta o que chegou depois da linha falhada, nesta conversa**", async () => {
+      const contacto = await criarContacto(tenantA);
+      const conversa = await abrirConversa(tenantA, canalA, contacto);
+      // Uma conversa por contacto e canal (`conversations_tenant_contact_channel_uq`): a outra e de outro contacto.
+      const outroContacto = await criarContacto(tenantA);
+      const outra = await abrirConversa(tenantA, canalA, outroContacto);
+      const original = `aviso:${conversa}:1`;
+      await saida(conversa, contacto, original, "failed", T);
+      // Antes da falha, falhada depois, calada depois, e noutra conversa: nada disto e «saiu».
+      await saida(conversa, contacto, `antes:${conversa}`, "read", em(-60_000));
+      await saida(conversa, contacto, `${original}:r1`, "failed", em(60_000));
+      await saida(conversa, contacto, `calada:${conversa}`, "suppressed_by_human", em(90_000));
+      await saida(outra, outroContacto, `outra:${outra}`, "sent", em(120_000));
+      assert.deepEqual(await dispensada(conversa, original), { saiu: false, parou: false });
+      // Uma repeticao que chegou ao cliente dispensa as seguintes.
+      await saida(conversa, contacto, `${original}:r2`, "sent", em(300_000));
+      assert.equal((await dispensada(conversa, original)).saiu, true);
+    });
+
+    it("**a repeticao: um «PARAR» depois da falha dispensa-a, um antes nao; sem a original, tenta**", async () => {
+      const contacto = await criarContacto(tenantA);
+      const conversa = await abrirConversa(tenantA, canalA, contacto);
+      const original = `aviso:${conversa}:1`;
+      await saida(conversa, contacto, original, "failed", T);
+      await prova(contacto, "marketing", false, em(-60_000));
+      await prova(contacto, "transacao", false, em(30_000));
+      assert.deepEqual(await dispensada(conversa, original), { saiu: false, parou: false });
+      await prova(contacto, "marketing", false, em(30_000));
+      assert.equal((await dispensada(conversa, original)).parou, true);
+      assert.deepEqual(await dispensada(conversa, `aviso:${conversa}:9`), { saiu: false, parou: false });
+    });
+
+    it("**o «PARAR» desde um instante, e desde que a passagem abriu**", async () => {
+      const contacto = await criarContacto(tenantA);
+      const conversa = await abrirConversa(tenantA, canalA, contacto);
+      const passagem = `h-parou-${conversa}`;
+      await admin.query(
+        "INSERT INTO platform.handoffs (handoff_id, tenant_id, conversation_id, motivo, opened_at) VALUES ($1, $2, $3, 'ensaio', $4)",
+        [passagem, tenantA, conversa, T],
+      );
+      const desde = async (quando: Date) =>
+        (await bdDe(tenantA).query<{ parou: boolean }>(SQL_PAROU_DESDE, [tenantA, conversa, quando])).rows[0]?.parou;
+      const naPassagem = async () =>
+        (await bdDe(tenantA).query<{ parou: boolean }>(SQL_PAROU_NA_PASSAGEM, [tenantA, passagem])).rows[0]?.parou;
+      await prova(contacto, "marketing", false, em(-60_000));
+      await prova(contacto, "marketing", true, em(60_000));
+      assert.equal(await desde(T), false);
+      assert.equal(await naPassagem(), false);
+      await prova(contacto, "marketing", false, em(120_000));
+      assert.equal(await desde(T), true);
+      assert.equal(await desde(em(180_000)), false);
+      assert.equal(await naPassagem(), true);
+    });
+  });
+
   // ------------------------------------------- a conversa em pausa (KAM-329)
 
   describe("a conversa em `pausada` (KAM-329, criterio 4)", () => {
@@ -482,6 +690,30 @@ describe("o consentimento contra a base", () => {
         JSON.stringify({ thread_id: `thr-${conversa}`, modo: "pausada" }),
       ]);
     }
+
+    it("**um aviso que falhou nao conta para o tecto, e a chave continua a numerar todos** (KAM-343, decisao 2A)", async () => {
+      const contacto = await criarContacto(tenantA);
+      const conversa = await abrirConversa(tenantA, canalA, contacto);
+      const quem = { tenant: tenantA, contacto, conversa, canal: canalA, pnid: pnidA };
+      const { gate } = gateDe(tenantA);
+      const texto: Entrada = { tipo: "texto", texto: "ola" };
+      await gate.tratar(mensagem(texto, quem, "F1"));
+      await gate.tratar(mensagem(texto, quem, "F2"));
+      // O primeiro aviso nao chegou ao cliente: a Meta recusou-o.
+      await admin.query(
+        "UPDATE platform.outbound_messages SET state = 'failed' WHERE tenant_id = $1 AND idempotency_key = $2",
+        [tenantA, `aviso:${conversa}:1`],
+      );
+      const r = await gate.tratar(mensagem(texto, quem, "F3"));
+      assert.equal(r.accao, "enviar_aviso", "com o falhado a contar, passava a humano sem o cliente ver dois avisos");
+      const { rows } = await admin.query<{ n: string }>(
+        "SELECT count(*)::text AS n FROM platform.outbound_messages WHERE tenant_id = $1 AND idempotency_key = $2",
+        [tenantA, `aviso:${conversa}:3`],
+      );
+      assert.equal(rows[0]?.n, "1");
+      // Com dois que chegaram, a mensagem seguinte passa a uma pessoa (o tecto do criterio 3).
+      assert.equal((await gate.tratar(mensagem(texto, quem, "F4"))).accao, "passar_a_humano");
+    });
 
     it("**o tecto e o «Continuar» contam so os avisos da pausa corrente**", async () => {
       const contacto = await criarContacto(tenantA);
@@ -554,6 +786,26 @@ describe("o consentimento contra a base", () => {
       assert.equal(r.estado, "desactualizado");
       assert.equal(r.accao, "enviar_aviso");
       assert.equal(r.invocaAgr, false);
+      await admin.query("DELETE FROM platform.consent_texts WHERE version = 'v2'");
+    });
+
+    it("**os avisos de um texto anterior nao contam para o tecto do texto novo** (KAM-343, decisao 2A)", async () => {
+      const contacto = await criarContacto(tenantA);
+      const conversa = await abrirConversa(tenantA, canalA, contacto);
+      const quem = { tenant: tenantA, contacto, conversa, canal: canalA, pnid: pnidA };
+      const texto: Entrada = { tipo: "texto", texto: "ola" };
+      await gateDe(tenantA).gate.tratar(mensagem(texto, quem, "T1"));
+      await gateDe(tenantA).gate.tratar(mensagem(texto, quem, "T2"));
+      // Os dois avisos sao do texto `v1`, de antes da `v2` entrar em vigor.
+      await admin.query(
+        "UPDATE platform.outbound_messages SET created_at = '2026-09-01T00:00:00Z' " +
+          "WHERE tenant_id = $1 AND conversation_id = $2",
+        [tenantA, conversa],
+      );
+      await publicarTexto("v2", `${MARCADOR} tem texto novo`, "2026-10-01T00:00:00Z");
+      const r = await gateDe(tenantA).gate.tratar(mensagem(texto, quem, "T3"));
+      assert.equal(r.versao, "v2");
+      assert.equal(r.accao, "enviar_aviso", "com os da v1 a contar, passava a humano sem mostrar a v2");
       await admin.query("DELETE FROM platform.consent_texts WHERE version = 'v2'");
     });
 
