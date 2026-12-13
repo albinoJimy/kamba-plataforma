@@ -18,14 +18,15 @@ from contract_diff import catalogo, cli, exemplos, gerar, pii, subscricoes
 
 RAIZ = Path(__file__).resolve().parents[3]
 
-#: Os quarenta e seis **tipos** do dicionario §3.5: os trinta e oito da emenda
+#: Os quarenta e sete **tipos** do dicionario §3.5: os trinta e oito da emenda
 #: 1.11, os dois do KAM-050 (1.83), o `screening.violation_detected` da 1.84
 #: (KAM-191), o `billing.cycle_paid` do KAM-059, os dois `quote.*` do KAM-123, o
-#: `agent.replied` do KAM-224 e o `content.approved` do KAM-122 (1.137).
+#: `agent.replied` do KAM-224, o `content.approved` do KAM-122 (1.137) e o
+#: `payment.reference_failed` do KAM-343 (1.179).
 #: Escritos aqui a
 #: mao e nao lidos do dicionario: se alguem apagar um contrato **e** a linha do
 #: dicionario, uma contagem derivada dos dois continuava a bater.
-ESPERADOS = 46
+ESPERADOS = 47
 
 #: As versoes publicadas de cada tipo. Sao **duas** desde o KAM-159, que
 #: acrescentou a `v2` a todos: a uniao das finalidades de consentimento alarga
@@ -563,8 +564,9 @@ class TestSubscricoesDoRegisto(unittest.TestCase):
         # as sete do consumidor de Trust & Safety (KAM-200), e as duas da resposta
         # do AGR, uma do `outbound` e uma do `painel` (KAM-224), e a do consumidor
         # `dono` (KAM-215), cujo ficheiro e o `dono_provisionamento.yaml`, e as
-        # duas do Vendedor do KAM-284 (a referencia emitida e a encomenda paga).
-        self.assertEqual(len(lidas), 28, [(s.consumer, s.tipo) for s in lidas])
+        # duas do Vendedor do KAM-284 (a referencia emitida e a encomenda paga), e
+        # as duas do KAM-343 (o cancelamento e a referencia recusada).
+        self.assertEqual(len(lidas), 30, [(s.consumer, s.tipo) for s in lidas])
         # O `consumer` vem do `id` da vertical, e do `consumidor` da quarta
         # forma, e nao do nome do ficheiro.
         self.assertEqual({s.consumer for s in lidas}, {"vendedor", "servicos", "idx", "chr", "trust", "outbound", "painel", "dono"})
@@ -697,11 +699,12 @@ class TestCli(unittest.TestCase):
         do registo), o KAM-201 a do `chr`, o KAM-200 as sete do `trust`, e o
         KAM-098 as duas do `chr` da suspensao e do encerramento, e o KAM-224 a do
         `outbound` e a do `painel`, e o KAM-215 a do `dono`, e o KAM-284 as duas
-        do Vendedor (a referencia emitida e a encomenda paga): sao vinte e oito.
+        do Vendedor (a referencia emitida e a encomenda paga), e o KAM-343 as duas
+        do cancelamento e da referencia recusada: sao trinta.
         """
         codigo, texto = self.correr("subscricoes")
         self.assertEqual(codigo, cli.SAIDA_OK, texto)
-        self.assertIn("28 subscricao(oes) lida(s)", texto)
+        self.assertIn("30 subscricao(oes) lida(s)", texto)
 
     def test_sem_base_diz_que_nao_correu(self) -> None:
         """Uma verificacao que se desliga tem de o dizer na saida."""
