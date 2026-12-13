@@ -94,7 +94,7 @@ export const SQL_ABRIR_HANDOFF = `
  * Parâmetros: o `tenant_id` e o `handoff_id`.
  */
 export const SQL_THREAD_DA_PASSAGEM = `
-  SELECT c.contact_id, h.external_id
+  SELECT c.contact_id, h.external_id, h.status, h.motivo
     FROM platform.handoffs h
     JOIN platform.conversations c
       ON c.tenant_id = h.tenant_id
@@ -182,6 +182,39 @@ export const SQL_MARCAR_ABERTA = `
      AND handoff_id = $2
      AND status = ANY($4::text[])
    RETURNING handoff_id, status
+`;
+
+/**
+ * Grava a conversa de uma passagem degradada que a fila reabriu, **sem** a pôr em
+ * `waiting` (KAM-343, corte 3).
+ *
+ * O AGR não espera por ela: degradou, mandou a mensagem e acabou o turno, sem
+ * `interrupt()`. Uma `waiting` fechava-lhe a porta (`consultas.py`) sem que ninguém a
+ * retomasse; `degraded` com `external_id` diz o que é verdade, e o `resolved` fecha-a
+ * pelo `SQL_FECHAR`, que aceita `degraded`.
+ */
+export const SQL_GRAVAR_CONVERSA = `
+  UPDATE platform.handoffs
+     SET external_id = $3
+   WHERE tenant_id = $1
+     AND handoff_id = $2
+     AND status = 'degraded'
+     AND external_id IS NULL
+   RETURNING handoff_id
+`;
+
+/**
+ * A passagem por concluir mais recente de uma conversa (KAM-343, corte 1): é para a
+ * conversa dela, no provedor, que o espelho vai.
+ */
+export const SQL_PASSAGEM_DA_CONVERSA = `
+  SELECT handoff_id, status, external_id
+    FROM platform.handoffs
+   WHERE tenant_id = $1
+     AND conversation_id = $2
+     AND status IN ('waiting', 'degraded')
+   ORDER BY opened_at DESC
+   LIMIT 1
 `;
 
 /**

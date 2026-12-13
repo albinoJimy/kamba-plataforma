@@ -66,7 +66,7 @@ import {
   type Provedor,
 } from "./contrato.ts";
 import { arquivarContaDoTenant } from "./arquivo.ts";
-import { lerAcontecimento, type Corpo } from "./eventos.ts";
+import { EVENTO_DO_PROVEDOR, lerAcontecimento, type Corpo } from "./eventos.ts";
 import { ESTADOS_QUE_FECHAM, concluido, estadoDe, outcomeDoProvedor } from "./estados.ts";
 import {
   METRICA_HANDOFFS,
@@ -78,11 +78,13 @@ import {
   SQL_ABRIR_HANDOFF,
   SQL_CONTA,
   SQL_FECHAR,
+  SQL_GRAVAR_CONVERSA,
   SQL_GUARDAR_CONTA,
   SQL_HANDOFF_POR_ID,
   SQL_MARCAR_ABERTA,
   SQL_MARCAR_DEGRADADA,
   SQL_MARCAR_RESOLVER,
+  SQL_PASSAGEM_DA_CONVERSA,
   SQL_THREAD_DA_PASSAGEM,
 } from "./consultas.ts";
 import { threadDe, type DesfechoDaRetoma, type PedidoDeRetoma } from "./retoma.ts";
@@ -101,6 +103,17 @@ export interface FilaDoEspelho {
   /** Quantas mensagens estão à espera. Alimenta a `hnd_mirror_pendentes`. */
   pendentes(): Promise<number>;
 }
+
+/**
+ * Os motivos de uma passagem que o grafo do AGR não pediu, e por isso não espera
+ * (KAM-343): o «Falar com a loja» do `ConsentGate` (`modoPeloHnd`, na entrada). Uma
+ * retoma não tinha `interrupt()` que acordar, e sem *checkpoint* o AGR recusa-a; o
+ * `resolved` fecha-a aqui.
+ */
+export const MOTIVOS_SEM_GRAFO: readonly string[] = ["falar_com_a_loja"];
+
+/** O que o espelho de uma mensagem fez (KAM-343, corte 1). */
+export type DesfechoDoEspelho = "espelhada" | "sem_passagem" | "por_abrir";
 
 /** O que o provedor precisa para funcionar. */
 export interface Dependencias {
@@ -291,6 +304,71 @@ export class Handoff implements HandoffProvider {
     this.#metricas.medir(METRICA_PENDENTES, await this.#fila.pendentes());
   }
 
+  /**
+   * Espelha uma mensagem na conversa do provedor da passagem por concluir desta
+   * conversa (KAM-343, corte 1). Quem chama é o consumidor da fila `hnd-espelho`.
+   *
+   * `por_abrir` quando a passagem ainda não tem conversa lá (degradada, à espera da
+   * reabertura): o consumidor volta a tentar. `sem_passagem` quando não há nenhuma.
+   */
+  async espelharNaPassagem(
+    tenantId: string,
+    conversationId: string,
+    m: MirrorMessage,
+  ): Promise<DesfechoDoEspelho> {
+    const passagens = await this.#bd.query<{ external_id: string | null }>(SQL_PASSAGEM_DA_CONVERSA, [
+      tenantId,
+      conversationId,
+    ]);
+    const passagem = passagens.rows[0];
+    if (passagem === undefined) return "sem_passagem";
+    if (!passagem.external_id) return "por_abrir";
+    const conta = await this.#conta(tenantId);
+    if (conta === null) return "por_abrir";
+    await this.#provedor.espelhar(conta, passagem.external_id, m);
+    return "espelhada";
+  }
+
+  /**
+   * Reabre no provedor uma passagem que degradou (KAM-343, corte 3). Quem chama é o
+   * consumidor da fila, com a carga do *job* `abertura:<handoff_id>`.
+   *
+   * Devolve a conversa lá fora, ou `null` quando a passagem já não está `degraded`
+   * (o `resolved` ou o cancelamento chegaram antes). A passagem **fica** `degraded`:
+   * ver o `SQL_GRAVAR_CONVERSA`. Com o provedor em baixo levanta
+   * `ProvedorIndisponivelError`, e a fila volta a tentar.
+   */
+  async reabrir(
+    tenantId: string,
+    handoffId: string,
+    chaveDoContacto: string,
+    resumo: string,
+  ): Promise<string | null> {
+    const linha = await this.#porId(tenantId, handoffId);
+    if (linha === null || linha.status !== "degraded") return null;
+    if (linha.external_id) return linha.external_id;
+    const conta = await this.ensureAccount(tenantId);
+    // shortcut: o `abrirConversa` nao e idempotente (cria a conversa e depois a nota; se a
+    // nota falha, a tentativa seguinte cria outra), revê-se num L1 com a procura pelo atributo.
+    const externalId = await this.#provedor.abrirConversa({ conta, handoffId, chaveDoContacto, resumo });
+    const gravada = await this.#bd.query(SQL_GRAVAR_CONVERSA, [tenantId, handoffId, externalId]);
+    if (gravada.rows.length === 0) {
+      // O «Continuar» ou o `resolved` chegaram durante a abertura: nao ha a quem passar.
+      this.#log?.warn({ outcome: "handoff_reaberto_sem_efeito", tenant_id: tenantId });
+      return null;
+    }
+    this.#log?.info({ outcome: "handoff_reaberto", tenant_id: tenantId });
+    return externalId;
+  }
+
+  /** Uma nota privada na conversa do provedor (KAM-343). `false` quando não há como. */
+  async notaNaConversa(tenantId: string, externalId: string, texto: string): Promise<boolean> {
+    const conta = await this.#conta(tenantId);
+    if (conta === null || this.#provedor.nota === undefined) return false;
+    await this.#provedor.nota(conta, externalId, texto);
+    return true;
+  }
+
   /** O `jobId` do espelho. É o `wamid`, e é isso que de-duplica. */
   #jobDoEspelho(wamid: string): string {
     return `espelho:${wamid}`;
@@ -436,6 +514,11 @@ export class Handoff implements HandoffProvider {
     if (!veredicto.aceite) return this.#recusar(tenantId, veredicto.motivo, veredicto);
 
     const acontecimento = lerAcontecimento(corpo);
+    if (acontecimento === null && typeof corpo["event"] === "string" && Object.hasOwn(EVENTO_DO_PROVEDOR, corpo["event"])) {
+      // KAM-343: um tipo que aceitamos sem nada para nos (o eco do espelho, a nota privada,
+      // uma conversa sem a passagem). Nao e recusa: o espelho dava um 401 por mensagem.
+      return { aceite: true };
+    }
     if (acontecimento === null) {
       return this.#recusar(tenantId, "tipo_desconhecido", {
         aceite: false,
@@ -511,10 +594,30 @@ export class Handoff implements HandoffProvider {
     const linhas = await this.#bd.query<{
       contact_id: string;
       external_id: string | null;
+      status: string;
+      motivo: string;
     }>(SQL_THREAD_DA_PASSAGEM, [tenantId, e.handoffId]);
     const linha = linhas.rows[0];
     if (linha === undefined) {
       this.#log?.warn({ outcome: "retoma_sem_passagem", tenant_id: tenantId });
+      return;
+    }
+    if (linha.status === "degraded" || MOTIVOS_SEM_GRAFO.includes(linha.motivo)) {
+      // KAM-343: o AGR nao espera por esta passagem (degradou sem `interrupt()`, ou
+      // nasceu do «Falar com a loja»). A retoma falhava, o `receber` levantava, e o
+      // `handoff_resolvido` nunca corria: a conversa ficava em `humano` para sempre.
+      if (linha.external_id && linha.external_id !== e.externalId) {
+        this.#log?.warn({ outcome: "retoma_de_outra_conversa", tenant_id: tenantId });
+        return;
+      }
+      // Grava a conversa antes de fechar (o `handoff_resolvido` dos modos procura-a), e passa
+      // por `waiting` para o `resolver` se escrever, como na passagem com grafo (ADR-010).
+      await this.#bd.query(SQL_MARCAR_ABERTA, [tenantId, e.handoffId, e.externalId, ["waiting", "degraded"]]);
+      if (e.resolver !== null) await this.#bd.query(SQL_MARCAR_RESOLVER, [tenantId, e.handoffId, e.resolver]);
+      const estado = estadoDe(outcome);
+      const fechada = await this.#bd.query<{ status: string }>(SQL_FECHAR, [e.handoffId, estado, ["waiting", "degraded"]]);
+      if (fechada.rows.length > 0) this.#metricas.contar(METRICA_HANDOFFS, estado);
+      this.#log?.info({ outcome: fechada.rows.length > 0 ? "handoff_fechado_sem_grafo" : "handoff_fecho_sem_efeito", tenant_id: tenantId });
       return;
     }
     if (!linha.external_id) {

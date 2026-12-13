@@ -2635,8 +2635,16 @@ MUTACOES = [
     # ainda nao tem conversa gravada» de «o atributo e de outra conversa», e
     # **tudo** passa a recuperar-se, a passagem de outra conversa incluida.
     ('handoff: a consulta do thread deixa de trazer a conversa gravada', HND_SQL,
-     '  SELECT c.contact_id, h.external_id\n',
-     '  SELECT c.contact_id\n', HANDOFF),
+     '  SELECT c.contact_id, h.external_id, h.status, h.motivo\n',
+     '  SELECT c.contact_id, h.status, h.motivo\n', HANDOFF),
+    # KAM-343: a nota privada e o que o *agent bot* escreve nunca vao ao cliente.
+    ('handoff: a nota privada volta a ir ao cliente', HND_EVENTOS,
+     '    if (corpo["private"] === true || objecto(corpo["sender"])?.["type"] === "agent_bot") return null;',
+     '    if (false) return null;', HANDOFF),
+    # KAM-343: o `resolved` de uma passagem a que o AGR nao espera fecha-a no HND.
+    ('handoff: a passagem sem grafo volta a pedir retoma', HND_PROVEDOR,
+     '    if (linha.status === "degraded" || MOTIVOS_SEM_GRAFO.includes(linha.motivo)) {',
+     '    if (false) {', HANDOFF),
     ('handoff: a passagem que nao existe passa a retomar-se', HND_PROVEDOR,
      '    if (linha === undefined) {',
      '    if (false) {', HANDOFF),
@@ -2661,7 +2669,13 @@ MUTACOES = [
     # pendente para sempre, invisivel porque a varredura dos prazos filtra
     # `waiting`.
     ('handoff: a recuperacao pelo callback desaparece', HND_PROVEDOR,
-     '    if (!linha.external_id) {',
+     '\n    if (!linha.external_id) {',
+     '\n    if (false) {', HANDOFF),
+    ('handoff: a passagem sem grafo fecha sem gravar a conversa do callback', HND_PROVEDOR,
+     '      await this.#bd.query(SQL_MARCAR_ABERTA, [tenantId, e.handoffId, e.externalId, ["waiting", "degraded"]]);\n      if (e.resolver',
+     '      if (e.resolver', HANDOFF),
+    ('handoff: a reabertura ignora o cancelamento que chegou durante ela', HND_PROVEDOR,
+     '    if (gravada.rows.length === 0) {',
      '    if (false) {', HANDOFF),
     ('handoff: a recuperacao passa a aceitar uma passagem concluida', HND_PROVEDOR,
      '        e.externalId,\n        ["waiting", "degraded"],',

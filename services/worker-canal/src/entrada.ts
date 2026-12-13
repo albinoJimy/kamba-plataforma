@@ -95,6 +95,7 @@ import {
   tratarCorpo,
 } from "@kamba/core-ts/entrada";
 import { METRICAS, filasDe } from "@kamba/core-ts/eventos";
+import { type FilaDoEspelho, criarFilaDoEspelho } from "@kamba/core-ts/hnd";
 import { criarTrabalhadores } from "@kamba/core-ts/eventos/trabalhador_bullmq";
 import { type ClienteDeIdentidade, EnvKeyProvider, Identidade } from "@kamba/core-ts/identity";
 import { type Logger, instalar } from "@kamba/core-ts/logger";
@@ -302,6 +303,8 @@ export function encaminhadorDaEntrada(m: MontagemDaEntrada): EncaminhadorDoCanal
 export class EntregaDoCanal implements EntregaDoChr {
   readonly #publicar: (invocacao: Parameters<EntregaDoChr["agr"]>[0]) => Promise<void>;
   readonly #echo: ((entrega: EntregaAoDono) => Promise<unknown>) | null;
+  readonly #espelho: FilaDoEspelho | null;
+  readonly #log: Logger | null;
   /** Quantas mensagens foram para o dono/HND em vez do AGR. */
   aoDono = 0;
   /** Quantos turnos foram para o AGR. */
@@ -314,9 +317,12 @@ export class EntregaDoCanal implements EntregaDoChr {
   constructor(
     publicar: (invocacao: Parameters<EntregaDoChr["agr"]>[0]) => Promise<void>,
     echo?: (entrega: EntregaAoDono) => Promise<unknown>,
+    espelho?: { readonly fila: FilaDoEspelho; readonly log?: Logger },
   ) {
     this.#publicar = publicar;
     this.#echo = echo ?? null;
+    this.#espelho = espelho?.fila ?? null;
+    this.#log = espelho?.log ?? null;
   }
 
   async agr(invocacao: Parameters<EntregaDoChr["agr"]>[0]): Promise<void> {
@@ -334,10 +340,38 @@ export class EntregaDoCanal implements EntregaDoChr {
    */
   async dono(entrega: EntregaAoDono): Promise<void> {
     this.aoDono += 1;
+    await this.#espelhar(entrega);
     // O tratador ignora uma `message`: essa já transitou no CHR, pelo
     // `cliente_escreveu` (passo 5b).
     await this.#echo?.(entrega);
   }
+
+  async #espelhar(entrega: EntregaAoDono): Promise<void> {
+    const carga = this.#espelho === null ? null : cargaDoEspelho(entrega);
+    if (carga === null || this.#espelho === null) return;
+    // Sem `throw`: a mensagem ja foi aceite pelo CHR, e repetir o *job* da entrada nao a
+    // voltava a entregar. A falha fica no registo, sem o corpo.
+    await this.#espelho.enfileirar(`espelho:${entrega.wamid}`, carga).catch(() => {
+      this.#log?.warn({ outcome: "espelho_nao_enfileirado", tenant_id: entrega.contexto.tenant_id });
+    });
+  }
+}
+
+/**
+ * O espelho no Chatwoot de uma mensagem do cliente em `humano` (KAM-343, corte 1).
+ * Enfileira-se em `hnd-espelho`, e o consumidor do anfitrião do HND leva-a à conversa da
+ * passagem. Um tipo sem texto vai com o tipo entre parêntesis rectos.
+ */
+export function cargaDoEspelho(entrega: EntregaAoDono): Readonly<Record<string, unknown>> | null {
+  if (entrega.modo !== "humano" || entrega.mensagem === undefined || entrega.conversationId === null) return null;
+  return {
+    tenant_id: entrega.contexto.tenant_id,
+    conversation_id: entrega.conversationId,
+    wamid: entrega.wamid,
+    wa_type: entrega.mensagem.waType,
+    texto: entrega.mensagem.texto ?? `[${entrega.mensagem.waType}]`,
+    criado_em: new Date().toISOString(),
+  };
 }
 
 /**
@@ -868,6 +902,8 @@ async function principal(): Promise<void> {
         return { contactId: resolvido.contactId };
       },
     }),
+    // KAM-343: o espelho no Chatwoot, sobre o mesmo Redis da entrada.
+    { fila: criarFilaDoEspelho(urlDaFila), log },
   );
 
   const chr = new Chr({
