@@ -3111,6 +3111,8 @@ INVENTARIO["offboarding_prova"] = {
     "tentativas": ("integer", NAO, "0", "nao"),
     "usado_at": ("timestamp with time zone", SIM, None, "nao"),
     "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    # KAM-339 (`0102`): a marca de acerto, que so a `offboarding_acertar` escreve.
+    "acertado_at": ("timestamp with time zone", SIM, None, "nao"),
 }
 
 #: As fases do encerramento de um tenant (KAM-098, revisao do off-boarding).
