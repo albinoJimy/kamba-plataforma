@@ -69,6 +69,9 @@ revision = "0102"
 down_revision = "0101"
 branch_labels = None
 depends_on = None
+# A versao anterior continua a funcionar: a coluna e anulavel, a funcao e nova, e o
+# painel antigo escreve o `usado_at` a mao, que continua concedido.
+fase = "expand"
 
 PROVAS = "platform.offboarding_prova"
 FUNCAO = "platform.offboarding_acertar"
