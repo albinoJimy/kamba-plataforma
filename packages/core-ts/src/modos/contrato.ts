@@ -90,7 +90,10 @@ export type Gatilho = (typeof GATILHOS)[number];
 export const SILENCIO_DO_DONO_MS = 30 * 60 * 1_000;
 
 /**
- * Quanto tempo em `humano` sem actividade humana pausa a conversa. 24 h.
+ * Quanto tempo em `humano` sem actividade humana pausa a conversa. **23 h** (KAM-343,
+ * decisão A do fundador de 2026-12-13): a passagem expira com a janela de serviço da Meta
+ * ainda aberta, e as alternativas saem como texto. Eram 24 h, e às 24 h a janela que conta
+ * da mensagem do pedido já tinha fechado.
  *
  * O número está no critério 7 e em `docs/tecnica/01` §10.2 («sem resposta
  * humana em 24h»), e **não** é a janela de serviço da Meta: essa é a
@@ -98,7 +101,7 @@ export const SILENCIO_DO_DONO_MS = 30 * 60 * 1_000;
  * acidente. Separadas de propósito — calibrar uma não move a outra, e a da Meta
  * não é nossa para calibrar (`E1` §4, CONFIRMADO).
  */
-export const SEM_HUMANO_MS = 24 * 60 * 60 * 1_000;
+export const SEM_HUMANO_MS = 23 * 60 * 60 * 1_000;
 
 /**
  * O que a tabela de transições responde a um par (modo, gatilho).

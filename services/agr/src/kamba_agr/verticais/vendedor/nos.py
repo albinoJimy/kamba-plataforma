@@ -226,9 +226,13 @@ MSG_ABUSO: Final = (
     "Vamos manter a conversa com respeito. Posso ajudar com os produtos, os "
     "preços e os pedidos desta loja, ou passar a um colega."
 )
-#: KAM-033, criterio 5: a conversa pausada por abuso repetido.
+#: KAM-033, criterio 5: a conversa pausada por abuso repetido. KAM-343: nao
+#: promete um colega, porque ninguem foi chamado, e e o mesmo texto que o HND
+#: manda com `doBot: false` (`MSG_PAUSADA_POR_ABUSO`, `hnd_servidor.ts`): a
+#: pausa entra antes de esta resposta sair, e o guarda cala-a.
 MSG_PAUSADA: Final = (
-    "A conversa ficou em pausa. Um colega da loja responde-lhe aqui."
+    "Vou fazer uma pausa nesta conversa. Quando quiser continuar, é só "
+    "escrever-me."
 )
 #: KAM-033, criterio 6: uma resposta que o `guard_out` bloqueou. **Nao diz
 #: porque**: explicar que se bloqueou um telefone ou uma promessa era ensinar a

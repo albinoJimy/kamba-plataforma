@@ -87,7 +87,7 @@ import {
   SQL_PASSAGEM_DA_CONVERSA,
   SQL_THREAD_DA_PASSAGEM,
 } from "./consultas.ts";
-import { threadDe, type DesfechoDaRetoma, type PedidoDeRetoma } from "./retoma.ts";
+import { RetomaRecusadaError, threadDe, type DesfechoDaRetoma, type PedidoDeRetoma } from "./retoma.ts";
 
 /**
  * A fila do espelho, por porta.
@@ -359,6 +359,48 @@ export class Handoff implements HandoffProvider {
     }
     this.#log?.info({ outcome: "handoff_reaberto", tenant_id: tenantId });
     return externalId;
+  }
+
+  /**
+   * Fecha como `timeout` uma passagem que a volta do lote achou (KAM-343, critérios 5 e 6).
+   * Com grafo à espera, pela retoma do AGR (o CAS dele); sem grafo (degradada, ou do «Falar
+   * com a loja»), ou com a retoma recusada (404), aqui. Com o AGR em baixo levanta, e a fila
+   * volta a tentar.
+   *
+   * Devolve a conversa e o estado **final** da passagem, lido depois: quem chama só avisa o
+   * cliente com `timeout`. Uma repetição depois de a passagem fechar devolve `timeout` outra
+   * vez, para o aviso que falhou voltar a sair (a chave dele é por passagem). `null` quando a
+   * passagem não é deste tenant.
+   */
+  async expirar(
+    tenantId: string,
+    handoffId: string,
+  ): Promise<{ readonly conversationId: string; readonly estado: string } | null> {
+    const linha = await this.#porId(tenantId, handoffId);
+    if (linha === null) return null;
+    if (linha.status !== "waiting" && linha.status !== "degraded") {
+      return { conversationId: linha.conversation_id, estado: linha.status };
+    }
+    const estado = estadoDe("timeout");
+    if (linha.status === "waiting" && !MOTIVOS_SEM_GRAFO.includes(linha.motivo)) {
+      const contacto = (
+        await this.#bd.query<{ contact_id: string }>(SQL_THREAD_DA_PASSAGEM, [tenantId, handoffId])
+      ).rows[0];
+      if (contacto !== undefined) {
+        try {
+          const desfecho = await this.#retomar({ threadId: threadDe(tenantId, contacto.contact_id), handoffId, outcome: "timeout" });
+          if (desfecho === "retomado") this.#metricas.contar(METRICA_HANDOFFS, estado);
+        } catch (erro) {
+          // O 404 do AGR: nenhum `interrupt()` à espera desta passagem. Fecha-se aqui.
+          if (!(erro instanceof RetomaRecusadaError)) throw erro;
+        }
+      }
+    }
+    const fechada = await this.#bd.query(SQL_FECHAR, [handoffId, estado, ["waiting", "degraded"]]);
+    if (fechada.rows.length > 0) this.#metricas.contar(METRICA_HANDOFFS, estado);
+    this.#log?.info({ outcome: "handoff_expirado", tenant_id: tenantId });
+    const depois = await this.#porId(tenantId, handoffId);
+    return { conversationId: linha.conversation_id, estado: depois?.status ?? linha.status };
   }
 
   /** Uma nota privada na conversa do provedor (KAM-343). `false` quando não há como. */
