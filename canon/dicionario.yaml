@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.179"
+versao_dicionario: "1.180"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -1354,7 +1354,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Tipos do Piloto"
-    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved"
+    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved"
     literais:
       - "order.created"
       - "order.paid"
@@ -1366,6 +1366,7 @@ entradas:
       - "payment.manual_confirmed"
       - "payment.failed"
       - "payment.expired"
+      - "payment.reference_failed"
       - "review.requested"
       - "review.created"
       - "query.resolved"
@@ -1413,6 +1414,7 @@ entradas:
       - "payment.manual_confirmed"
       - "payment.failed"
       - "payment.expired"
+      - "payment.reference_failed"
       - "review.requested"
       - "review.created"
       - "query.resolved"
@@ -1450,6 +1452,15 @@ entradas:
       - "agent.replied"
       - "content.approved"
     nomes_nota:
+      - "payment.reference_failed"
+      - "order.created"
+      - "sem_conta"
+      - "tecto"
+      - "order"
+      - "order_id"
+      - "motivo"
+      - "pay"
+      - "kamba_pay_encomendas"
       - "content.approved"
       - "content_item"
       - "content_item_id"
@@ -1467,7 +1478,6 @@ entradas:
       - "quote"
       - "quote_id"
       - "billing.cycle_paid"
-      - "order"
       - "billing_cycle"
       - "id"
       - "billing_cycle_id"
@@ -25187,6 +25197,32 @@ entradas:
       - "TO"
       - "public"
       - "payment_events_billing_papel"
+    variantes_literais: []
+  - seccao: "3.88"
+    conceito: "Restritiva da emissão do serviço de pagamentos"
+    canonico: "pay_encomendas_so_a_recusa em platform.events_outbox e em platform.evt_agregado_seq, AS RESTRICTIVE FOR ALL TO kamba_pay_encomendas: no outbox só o tipo payment.reference_failed (§3.5) do agregado order; no contador, só o agregado order"
+    literais:
+      - "pay_encomendas_so_a_recusa"
+      - "platform.events_outbox"
+      - "platform.evt_agregado_seq"
+      - "AS RESTRICTIVE FOR ALL TO kamba_pay_encomendas"
+      - "order"
+      - "order"
+    nomes:
+      - "pay_encomendas_so_a_recusa"
+      - "platform.events_outbox"
+      - "platform.evt_agregado_seq"
+      - "AS"
+      - "RESTRICTIVE"
+      - "FOR"
+      - "ALL"
+      - "TO"
+      - "kamba_pay_encomendas"
+      - "order"
+    nomes_nota:
+      - "evt_emitir"
+      - "INSERT"
+      - "order"
     variantes_literais: []
 
 tabelas:

@@ -18,7 +18,15 @@ import { type Efeito, validarPayload } from "@kamba/core-ts/eventos";
 
 import { EVENTOS_DO_CANCELAMENTO, consumirFechoDaEncomenda } from "./cancelamento.ts";
 import { type DependenciasDaEmissao, emitirReferencia } from "./emissao.ts";
+import { SQL_EMITIR_RECUSA } from "./sql.ts";
 import type { Sql } from "./worker.ts";
+
+/**
+ * As recusas que o cliente ouve logo, pelo `payment.reference_failed` (KAM-343, critério
+ * 12; decisão A do fundador): a loja sem conta que cobre e o tecto. O `confirmacao_dono`
+ * espera pelo dono, e o `encomenda_fechada` já teve o seu aviso pelo `order.cancelled`.
+ */
+export const RECUSAS_AO_CLIENTE = ["sem_conta", "tecto"] as const;
 
 /** Os eventos que o consumidor `pay` consome. */
 export const EVENTOS_DO_PAY = ["order.created", ...EVENTOS_DO_CANCELAMENTO] as const;
@@ -60,7 +68,15 @@ export function criarEfeito(deps: DependenciasDoConsumo): Efeito {
     validarPayload(envelope.tipo, envelope.versao, envelope.payload);
     const orderId = String((envelope.payload as { order_id: unknown }).order_id);
     const resultado = await emitirReferencia(bd as unknown as Sql, envelope.tenant_id, orderId, emissao);
-    if (resultado.tipo === "recusada") deps.alertar(`pay_cobranca_recusada_${resultado.motivo}`);
+    if (resultado.tipo === "recusada") {
+      deps.alertar(`pay_cobranca_recusada_${resultado.motivo}`);
+      if ((RECUSAS_AO_CLIENTE as readonly string[]).includes(resultado.motivo)) {
+        const payload = { order_id: orderId, motivo: resultado.motivo };
+        validarPayload("payment.reference_failed", 1, payload);
+        // Na transacção do consumo: um evento que repete não emite duas vezes.
+        await (bd as unknown as Sql).query(SQL_EMITIR_RECUSA, [envelope.tenant_id, orderId, JSON.stringify(payload)]);
+      }
+    }
     deps.relatar(`referencia_${resultado.tipo}`);
   };
 }

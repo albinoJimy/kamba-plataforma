@@ -247,7 +247,7 @@ export class Saida {
       if (estado === null) return this.#recusar(pedido, "STATE_REFUSED");
     }
 
-    const decisao = decidir(pedido.corpo, janela, this.#agora(), template, estado);
+    const decisao = decidir(pedido.corpo, janela, this.#agora(), template, estado, pedido.estatica === true);
     if (!decisao.enviar) return this.#recusar(pedido, decisao.motivo);
 
     // 3. O guarda do KAM-018, só para o bot, e falha fechada.

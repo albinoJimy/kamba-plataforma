@@ -83,6 +83,8 @@ APPEND = _consulta("SQL_APPEND_PAYMENT_EVENT", HOOKS)
 VENCIDAS = _consulta("SQL_COBRANCAS_VENCIDAS")
 PAGAVEIS = _consulta("SQL_COBRANCAS_PAGAVEIS")
 ESTADO_DA_COBRANCA = _consulta("SQL_ESTADO_DA_COBRANCA")
+#: KAM-343: o `payment.reference_failed` de uma recusa definitiva, pelo papel do servico.
+EMITIR_RECUSA = _consulta("SQL_EMITIR_RECUSA")
 TRANCAR = _consulta("SQL_TRANCAR_COBRANCA_DA_ENCOMENDA", EXPIRACAO_DO_CORE)
 #: A metade do COM da barreira: ha cobranca desta encomenda?
 COBRANCA_EXISTE = _consulta("SQL_COBRANCA_DA_ENCOMENDA_EXISTE", CONSULTAS_DO_COM)
@@ -220,6 +222,33 @@ class TestConta(ComServicoPay):
         self.assertIn(self.tenant, lojas)
 
 
+class TestRecusa(ComServicoPay):
+    """KAM-343, criterio 12: a recusa sai pelo `evt_emitir`, com o papel e o produtor do servico."""
+
+    def test_a_recusa_publica_o_payment_reference_failed_com_o_produtor(self) -> None:
+        payload = '{"order_id": "%s", "motivo": "sem_conta"}' % self.encomenda
+        (linha,) = self.correr(EMITIR_RECUSA, self.tenant, self.encomenda, payload)
+        self.assertIsNotNone(linha[0])
+        self.assertEqual(self.envelopes("payment.reference_failed"), [[PRODUTOR]])
+        self.semente.execute(
+            "SELECT envelope->'payload'->>'motivo', agregado_tipo FROM platform.events_outbox "
+            "WHERE tenant_id = %s AND tipo = 'payment.reference_failed'",
+            (self.tenant,),
+        )
+        self.assertEqual([list(x) for x in self.semente.fetchall()], [["sem_conta", "order"]])
+
+    def test_o_papel_nao_emite_outro_tipo(self) -> None:
+        """A restritiva `pay_encomendas_so_a_recusa`: um `payment.confirmed` fora da porta recusa."""
+        self.assertErroSql(
+            PRIVILEGIO_INSUFICIENTE, self.app,
+            "SELECT platform.evt_emitir('payment.confirmed', 1::smallint, %s::uuid, 'order', %s, '{}'::jsonb)",
+            (self.tenant, self.encomenda),
+        )
+
+    def test_o_papel_continua_sem_ler_o_outbox(self) -> None:
+        self.assertErroSql(PRIVILEGIO_INSUFICIENTE, self.app, "SELECT 1 FROM platform.events_outbox", ())
+
+
 class TestCadeias(ComServicoPay):
     def test_cada_cadeia_do_pay_e_exercitada_aqui(self) -> None:
         """Nos dois sentidos: uma cadeia nova no `sql.ts` sem ensaio aqui avermelha."""
@@ -229,7 +258,7 @@ class TestCadeias(ComServicoPay):
         self.assertEqual(declaradas, exportadas)
         exercitadas = {c.nome for c in (ENCOMENDA, CONTA_DA_LOJA, TECTO, DA_ENCOMENDA, POR_ID, INSERIR,
                                         POR_REFERENCIA, JA_REGISTADO, SEGREDOS, VENCIDAS, ESTADO_DA_COBRANCA,
-                                        PAGAVEIS, TECTO_MANUAL)}
+                                        PAGAVEIS, TECTO_MANUAL, EMITIR_RECUSA)}
         self.assertEqual(exercitadas, exportadas)
 
 

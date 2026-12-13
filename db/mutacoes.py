@@ -3175,6 +3175,11 @@ MUTACOES = [
     ('criterio 9: a mensagem de sessao passa a pedir a accao de template', SAIDA_DECISAO,
      '  service: "responder_sessao",',
      '  service: "enviar_template_utilidade",', SAIDA),
+    # KAM-343, criterio 11: a «Loja temporariamente indisponivel» pergunta pela
+    # `mensagem_estatica`; sem isto, um tenant suspenso recusa-a como a resposta de sessao.
+    ('saida: a mensagem estatica volta a pedir a resposta de sessao', SAIDA_DECISAO,
+     '    const accao: Accao = estatica ? "mensagem_estatica" : ACCAO_POR_CATEGORIA.service;',
+     '    const accao: Accao = ACCAO_POR_CATEGORIA.service;', SAIDA),
     ('criterio 9: um canal que a porta nao encontra volta a enviar', SAIDA_ADAPTER,
      '      if (estado === null) return this.#recusar(pedido, "STATE_REFUSED");',
      '      if (false) return this.#recusar(pedido, "STATE_REFUSED");', SAIDA),
@@ -5097,6 +5102,10 @@ MUTACOES = [
     # O COM e o AGR leem o mesmo evento em filas independentes: sem isto, a
     # referencia de uma encomenda que o COM ainda nao passou a
     # `aguarda_pagamento` saia na mesma.
+    # KAM-343, decisao M1: so a recusa e o silencio do dono falam com o cliente.
+    ('eventos_agr: qualquer cancelamento passa a falar ao cliente', AG_EVT_HANDLERS,
+     '    return motivos is not None and envelope.payload.get("motivo") not in motivos',
+     '    return False', AGR_UNIT),
     ('eventos_agr: a referencia de uma encomenda ja paga sai na mesma', AG_EVT_HANDLERS,
      "        encomenda.estado != ESTADO_A_PAGAR\n        or encomenda.cobranca is None",
      "        encomenda.cobranca is None",

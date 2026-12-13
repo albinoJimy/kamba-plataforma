@@ -213,6 +213,14 @@ export interface Pedido {
    */
   readonly doBot: boolean;
   /**
+   * `true` na «Loja temporariamente indisponível» de um tenant ou canal `suspenso`
+   * (KAM-343, critério 11; `docs/tecnica/01` §7.2). A matriz do KAM-009 recusa a resposta
+   * de sessão nesse estado e autoriza só esta mensagem, e é este campo que o diz ao
+   * `decidir`. Ausente, a decisão é a de sempre. Só morde com a porta do estado ligada
+   * (hoje, só nos ensaios): em produção quem decide é a `saidaAutomatica` do CHR.
+   */
+  readonly estatica?: boolean;
+  /**
    * Quando começou o turno do AGR que produziu este envio. **KAM-018.**
    *
    * É o `turn.started_at` do pseudocódigo do critério 2 do KAM-018

@@ -877,6 +877,10 @@ class ConsumidorDeEventos:
                 # metrica — credor **KAM-080**, que e quem tem as metricas e os
                 # alertas, e nao se inventa aqui.
                 handlers.confirmar_marcacao_com_sinal(envelope, self._marcacoes)
+            if do_humano and handlers.motivo_calado(envelope):
+                # KAM-343: um cancelamento que nao fala com o cliente tambem nao
+                # interrompe o colega (o do proprio dono, por exemplo).
+                return
             if do_humano:
                 # Criterio 5: a conversa esta com um humano. **Notifica-se o
                 # HND** e nao o cliente — e o evento consome-se, porque repetir

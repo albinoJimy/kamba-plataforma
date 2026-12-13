@@ -66,6 +66,7 @@ import {
   METRICAS_DO_CHR,
   type RecepcaoDeMidia,
   ResolvedorDeCanal,
+  type ResultadoDoChr,
   efeitoDaActivacao,
   emitirContactMerged,
   repontarConversas,
@@ -237,27 +238,85 @@ export class EncaminhadorQueSoRegista implements Encaminhador {
 export class EncaminhadorDoCanal extends EncaminhadorQueSoRegista {
   readonly #chr: Chr;
   readonly #statuses: ((evento: EventoDeEntrada) => Promise<unknown>) | null;
+  readonly #estatica: SaidaDoEstado | null;
 
   /**
    * `statuses` é o braço `outbound` (KAM-235): o `estagioDosStatuses`, que
    * escreve o estado da mensagem e o `delivered_at` pelo `Saida.ingerir`. Sem
    * ele, o braço conta e mais nada, como antes.
    */
-  constructor(chr: Chr, statuses?: (evento: EventoDeEntrada) => Promise<unknown>) {
+  constructor(
+    chr: Chr,
+    statuses?: (evento: EventoDeEntrada) => Promise<unknown>,
+    estatica?: SaidaDoEstado,
+  ) {
     super();
     this.#chr = chr;
     this.#statuses = statuses ?? null;
+    this.#estatica = estatica ?? null;
   }
 
   override async chr(evento: EventoDeEntrada): Promise<void> {
     this.entregues.push(evento);
-    await this.#chr.tratar(evento);
+    const resultado = await this.#chr.tratar(evento);
+    // KAM-343, critério 11: a saída automática que a matriz autoriza num tenant ou canal
+    // `suspenso`. Antes o resultado ficava por ler e o cliente não recebia nada.
+    await this.#estatica?.(resultado, evento);
   }
 
   override async outbound(evento: EventoDeEntrada): Promise<void> {
     this.entregues.push(evento);
     await this.#statuses?.(evento);
   }
+}
+
+/** A saída automática de um resultado do CHR (KAM-343, critério 11). */
+export type SaidaDoEstado = (resultado: ResultadoDoChr, evento: EventoDeEntrada) => Promise<void>;
+
+/**
+ * A «Loja temporariamente indisponível» (`docs/tecnica/01` §7.2). O texto do §7.2, como
+ * *proposta*: o fundador ainda não o reviu.
+ */
+export const MSG_LOJA_INDISPONIVEL = "Loja temporariamente indisponível.";
+
+/** O bloco da regra «uma vez por contacto/24 h» do §7.2. */
+const BLOCO_DA_ESTATICA_MS = 24 * 3_600_000;
+
+/**
+ * A `mensagem_estatica` que o CHR devolve num tenant ou canal `suspenso`, pelo `Saida`
+ * com `estatica: true` e `doBot: false` (a mensagem é da plataforma, não do bot).
+ *
+ * shortcut: «uma vez por contacto/24 h» faz-se pela chave, por bloco de 24 h desde a época;
+ * um contacto que escreva dos dois lados de uma fronteira recebe-a duas vezes em menos de
+ * 24 h. Revê-se se o painel mostrar queixas, com uma leitura da última enviada.
+ */
+export function mensagemEstatica(
+  enviar: EnviarResposta,
+  log?: Pick<Logger, "info" | "warn">,
+  agora: () => number = Date.now,
+): SaidaDoEstado {
+  return async (r, evento) => {
+    if (r.saida !== "mensagem_estatica") return;
+    if (r.contexto === null || r.conversationId === null || r.contactId === null || evento.phoneNumberId === null) return;
+    const enviado = await enviar({
+      tenantId: r.contexto.tenant_id,
+      channelId: r.contexto.channel_id,
+      contactId: r.contactId,
+      conversationId: r.conversationId,
+      phoneNumberId: evento.phoneNumberId,
+      idempotencyKey: `estatica:${r.contactId}:${Math.floor(agora() / BLOCO_DA_ESTATICA_MS)}`,
+      corpo: { tipo: "texto", texto: MSG_LOJA_INDISPONIVEL },
+      doBot: false,
+      estatica: true,
+    }).catch((erro: unknown) => {
+      if (erro instanceof CanalSemCredencialError) return null;
+      throw erro;
+    });
+    // shortcut: um `repetido` e a chave do bloco ja gasta, mesmo que o primeiro envio tenha
+    // falhado na Meta; o cliente espera pelo bloco seguinte. Revê-se com o estado da linha.
+    if (enviado !== null && enviado.ok) log?.info({ outcome: enviado.repetido ? "estatica_repetida" : "estatica_enviada" });
+    else log?.warn({ outcome: "estatica_nao_saiu", error_code: enviado === null ? "sem_credencial" : enviado.motivo });
+  };
 }
 
 /** O que o `encaminhadorDaEntrada` precisa do processo. */
@@ -267,6 +326,8 @@ export interface MontagemDaEntrada {
   /** A ligação `kamba_app` do processo: a do CHR, e a do estágio. */
   readonly bd: ClienteSqlDoTenant & ClienteSqlDaSaida;
   readonly log: Logger;
+  /** A saída automática de um tenant ou canal `suspenso` (KAM-343, critério 11). */
+  readonly estatica?: SaidaDoEstado;
 }
 
 type ClienteSqlDoTenant = Parameters<typeof comTenant>[0];
@@ -288,9 +349,13 @@ export function encaminhadorDaEntrada(m: MontagemDaEntrada): EncaminhadorDoCanal
     comTenant: (tenant, trabalho) => comTenant(m.bd, tenant, () => trabalho(m.bd)),
     log: m.log,
   });
-  return new EncaminhadorDoCanal(m.chr, async (evento) => {
-    m.log.info({ outcome: `estado_${await estagio(evento)}` });
-  });
+  return new EncaminhadorDoCanal(
+    m.chr,
+    async (evento) => {
+      m.log.info({ outcome: `estado_${await estagio(evento)}` });
+    },
+    m.estatica,
+  );
 }
 
 /**
@@ -870,6 +935,15 @@ export interface ArranqueDoAviso {
  * aviso não sai — o gate regista `aviso_nao_saiu` e o AGR não corre.
  */
 export async function avisoDaEntrada(a: ArranqueDoAviso): Promise<EnviarAviso> {
+  const enviar = await envioDaEntrada(a);
+  return enviar === null ? async () => null : avisoPeloEnvio(enviar);
+}
+
+/**
+ * O `EnviarResposta` deste processo, ou `null` em `dev` sem a KEK: o do aviso do
+ * consentimento e o da `mensagem_estatica` (KAM-343).
+ */
+export async function envioDaEntrada(a: ArranqueDoAviso): Promise<EnviarResposta | null> {
   const ambiente = ambienteDaMidia(a.env);
   // KAM-332: o token de cada WABA pelo projecto Doppler dele, se o token de
   // leitura estiver no ambiente; sem ele, o cofre do ambiente, como antes.
@@ -881,12 +955,11 @@ export async function avisoDaEntrada(a: ArranqueDoAviso): Promise<EnviarAviso> {
   });
   if (ambiente === "dev" && !(await cofre.getRing("kek_token_cliente").then(() => true, () => false))) {
     a.log?.warn({ outcome: "aviso_desligado_em_dev" });
-    return async () => null;
+    return null;
   }
   // Uma ligação só, a do processo: o CHR trata um *job* de cada vez, e o gate
   // corre fora de qualquer transacção (cada instrução tem a sua).
-  return avisoPeloEnvio(
-    envioPeloSaida({
+  return envioPeloSaida({
       tomar: async () => a.ligacao,
       devolver: () => {},
       meta: clienteDaGraphPorCanal({ cofre }),
@@ -896,8 +969,7 @@ export async function avisoDaEntrada(a: ArranqueDoAviso): Promise<EnviarAviso> {
         devolver: () => {},
       }),
       ...(a.log === undefined ? {} : { log: a.log }),
-    }),
-  );
+    });
 }
 
 async function principal(): Promise<void> {
@@ -966,13 +1038,15 @@ async function principal(): Promise<void> {
   // KAM-327: a maquina de modos, antes de o processo aceitar trabalho.
   const maquina = maquinaDaEntrada(bd, log);
   // KAM-329: o enviador do aviso do consentimento, tambem antes.
-  const enviarAviso = await avisoDaEntrada({
+  // KAM-343: o mesmo envio leva a `mensagem_estatica` de um tenant ou canal suspenso.
+  const envio = await envioDaEntrada({
     env: process.env,
     ligacao: bd,
     identidade,
     ligacaoDeIdentidade: identidadeBd,
     log,
   });
+  const enviarAviso: EnviarAviso = envio === null ? async () => null : avisoPeloEnvio(envio);
   // KAM-343: a fila `hnd-espelho` (o espelho, as repeticoes do aviso, o pedido que o HND
   // nao recebeu), sobre o mesmo Redis da entrada.
   const filaDoEspelho = criarFilaDoEspelho(urlDaFila);
@@ -1077,7 +1151,13 @@ async function principal(): Promise<void> {
     }),
   });
 
-  const encaminhador = encaminhadorDaEntrada({ chr, resolvedor, bd, log });
+  const encaminhador = encaminhadorDaEntrada({
+    chr,
+    resolvedor,
+    bd,
+    log,
+    ...(envio === null ? {} : { estatica: mensagemEstatica(envio, log) }),
+  });
   // O `log` da biblioteca tem *allowlist* de campos (`docs/tecnica/08` §7.3), e
   // é o `tratarCorpo` que escolhe o que lá cabe: o `outcome`, o `msg_id` já
   // opaco e o `wa_type` da lista fechada. **Nada do corpo passa por aqui**.

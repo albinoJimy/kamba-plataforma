@@ -303,6 +303,16 @@ TEXTOS: Final[Mapping[tuple[str, str], str]] = {
     ("vendedor", "order.expired"): (
         "O seu pedido expirou e foi libertado. Se ainda quiser, podemos fazer outro."
     ),
+    # KAM-343, criterio 12 (decisao A do fundador de 2026-12-13): a recusa definitiva do
+    # servico de pagamentos chega no `order.created`, com a janela ainda aberta.
+    ("vendedor", "payment.reference_failed"): (
+        "Não foi possível gerar a referência de pagamento do seu pedido; a loja vai contactá-lo."
+    ),
+    # KAM-343 (decisao M1 do fundador de 2026-12-13): so com os motivos do dono (ver
+    # `MOTIVOS_AO_CLIENTE`).
+    ("vendedor", "order.cancelled"): (
+        "A loja não confirmou o seu pedido. Se ainda quiser, podemos fazer outro."
+    ),
     ("servicos", "booking.created"): "A sua marcação está confirmada.",
     ("servicos", "booking.reminder_due"): (
         "Lembramos a sua marcação. Se precisar de mudar, diga-nos."
@@ -592,6 +602,22 @@ def contacto_do_evento(envelope: Envelope, contactos: PortaDeContacto) -> str:
     )
 
 
+#: Os motivos do `order.cancelled` que o cliente ouve (KAM-343, decisao M1 do fundador):
+#: a recusa do dono e o silencio dele (`CAUSA_DA_RECUSA` e `CAUSA_DO_SILENCIO` do
+#: `owner_confirmation.ts`), depois de o `MSG_PEDIDO_REGISTADO` ter prometido o aviso
+#: «aqui». O `sem_referencia` fica calado: a recusa do servico de pagamentos ja avisou
+#: pelo `payment.reference_failed` (decisao A), e o cancelamento so liberta o stock.
+MOTIVOS_AO_CLIENTE: Final[Mapping[str, tuple[str, ...]]] = {
+    "order.cancelled": ("dono_recusa", "ttl"),
+}
+
+
+def motivo_calado(envelope: Envelope) -> bool:
+    """`True` num tipo com `MOTIVOS_AO_CLIENTE` cujo motivo nao fala com ninguem."""
+    motivos = MOTIVOS_AO_CLIENTE.get(envelope.tipo)
+    return motivos is not None and envelope.payload.get("motivo") not in motivos
+
+
 def accoes_de(
     envelope: Envelope,
     *,
@@ -623,6 +649,8 @@ def accoes_de(
     par = (subscricao.vertical, envelope.tipo)
     dono_por = envelope.tipo if DESTINATARIO_DONO in subscricao.notifica else None
     if not fala_com_o_cliente(subscricao):
+        return AccoesDoEvento(cliente=None, dono_por=dono_por)
+    if motivo_calado(envelope):
         return AccoesDoEvento(cliente=None, dono_por=dono_por)
     if not contact_id or not conversation_id:
         # **Nao se inventa uma conversa.** Chegar aqui sem conversa quer dizer

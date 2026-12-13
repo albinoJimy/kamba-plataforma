@@ -2171,6 +2171,10 @@ PRIVILEGIOS_DO_PAY_ENCOMENDAS = {
     "events_log": {"SELECT"},
     "events_consumed": {"SELECT", "INSERT"},
     "events_dlq": {"INSERT"},
+    # KAM-343 (`0103`): emite o `payment.reference_failed` pelo `evt_emitir`, que
+    # corre como quem chama — o que o `kamba_batch` recebeu na `0058`, sem ler o *outbox*.
+    "events_outbox": {"INSERT"},
+    "evt_agregado_seq": {"SELECT", "INSERT"},
 }
 ESPERADO_POR_TABELA = {
     tabela: dict(
@@ -2248,6 +2252,7 @@ COLUNAS_POR_PAPEL = {
     ("kamba_app", "evt_agregado_seq", "UPDATE"): {"seq"},
     # KAM-092: o lote emite pelas portas do tenant, pela mesma razao.
     ("kamba_batch", "evt_agregado_seq", "UPDATE"): {"seq"},
+    ("kamba_pay_encomendas", "evt_agregado_seq", "UPDATE"): {"seq"},
     # KAM-006: o `once(key, fn)` fecha a accao que ele proprio abriu, e so o
     # desfecho. Mudar `consumer`, `event_id` ou `accao` era reescrever a chave
     # de idempotencia de outra accao.
@@ -3936,7 +3941,7 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.deny_mutation": set(),
     "platform.dpa_em_falta": {"kamba_batch"},
     "platform.evento_emitido": {"kamba_batch"},
-    "platform.evt_emitir": {"kamba_app", "kamba_batch"},
+    "platform.evt_emitir": {"kamba_app", "kamba_batch", "kamba_pay_encomendas"},
     "platform.evt_limpar_consumidos": {"kamba_batch"},
     "platform.evt_limpar_dlq": {"kamba_batch"},
     "platform.exigir_dupla_de_ops": set(),

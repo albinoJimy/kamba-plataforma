@@ -526,6 +526,7 @@ emite é especulação.
 | `payment.manual_confirmed` | PAY | COM†, DAT | order | P0 | P | `order_id`, `valor_minor`, `currency`, `autenticacao` |
 | `payment.failed` | PAY | HND, COM†, DAT | order | P0 | P | `order_id`, `provider`, `referencia`?, `motivo` |
 | `payment.expired` | PAY | HND, COM†, DAT | order | P0 | P | `order_id`, `provider`, `referencia`, `expira_at` |
+| `payment.reference_failed` | PAY | AGR, DAT | order | P0 | P | `order_id`, `motivo` |
 | `review.requested` | REP | AGR | order | P1 | P | `order_id` |
 | `review.created` | AGR/REP | REP, IDX, DAT | order | P1 | P | `order_id`, `review_id`, `nota` |
 | `query.resolved` | AGR | DAT, IDX, Ops | conversa | P1 | P | `thread_id`, `turn_id` |
@@ -597,3 +598,4 @@ fica o que o envelope não traz e mais nada.
 | 1.7 | Novembro 2026 | **KAM-050.** §10: entram `order.exception` e `order.refund_requested`, os dois tipos que o KAM-050 publica (o catálogo passa a quarenta tipos). Os consumidores são os do `tecnica/06` §5; nenhum está implementado, e é isso que a secção de verificação do KAM-050 diz da notificação ao dono e a ops. | Equipa KAMBÁ |
 | 1.8 | Novembro 2026 | **KAM-264.** §6: o compose de desenvolvimento migra a base no `up`, e o publicador fica atrás do perfil `consumidores` por tamanho da pilha e não por falta de tabelas. | Equipa KAMBÁ |
 | 1.9 | Dezembro 2026 | **KAM-326.** §10: a carga do `conversation.mode_changed` é a da `v3`, `thread_id` e `modo` com os quatro modos da conversa. | Equipa KAMBÁ |
+| 1.10 | Dezembro 2026 | **KAM-343.** §10: entra o `payment.reference_failed`, a recusa definitiva da referência pelo serviço de pagamentos (sem conta, tecto), que o AGR lê para avisar o cliente com a janela aberta (decisão A do fundador de 2026-12-13). | Equipa KAMBÁ |

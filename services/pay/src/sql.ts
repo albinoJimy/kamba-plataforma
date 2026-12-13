@@ -153,6 +153,20 @@ export const SQL_COBRANCAS_PAGAVEIS = `
    ORDER BY valid_until, id
 `;
 
+/**
+ * O `payment.reference_failed` de uma recusa definitiva (KAM-343, critério 12; decisão A
+ * do fundador de 2026-12-13), na transacção do consumo do `order.created` e no contexto
+ * do tenant. `$1` o tenant, `$2` a encomenda, `$3` o *payload*; o `produtor` é o
+ * `application_name` da ligação (`pay`). O `evt_emitir` corre como quem chama: o papel
+ * precisa do `INSERT` no *outbox* e no contador (revisão `0103`).
+ */
+export const SQL_EMITIR_RECUSA = `
+  SELECT platform.evt_emitir(
+    'payment.reference_failed', 1::smallint, $1::uuid, 'order', $2, $3::jsonb,
+    'P0', ARRAY['transacao']::text[]
+  ) AS event_id
+`;
+
 /** Os nomes que a suite de base de dados exercita, nos dois sentidos. */
 export const CADEIAS_DO_PAY = [
   "SQL_ENCOMENDA_A_COBRAR",
@@ -168,4 +182,5 @@ export const CADEIAS_DO_PAY = [
   "SQL_COBRANCAS_VENCIDAS",
   "SQL_ESTADO_DA_COBRANCA",
   "SQL_COBRANCAS_PAGAVEIS",
+  "SQL_EMITIR_RECUSA",
 ] as const;

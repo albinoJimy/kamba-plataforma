@@ -155,6 +155,7 @@ export function decidir(
   agora: Date,
   template: Template | null,
   estado: EstadoParaEnvio | null = null,
+  estatica = false,
 ): Decisao {
   // 1. A forma, antes de tudo (critério 7).
   const forma = formaInvalida(corpo);
@@ -172,7 +173,11 @@ export function decidir(
     // §8.2 que diz «Notificação com janela aberta: mensagem livre, não
     // template», e a razão é custo: a `utility` dentro da janela passou a ser
     // paga desde 2026-10-01 (`E1` §1).
-    if (!permiteEstado(estado, "service")) {
+    // A «Loja temporariamente indisponível» (KAM-343, critério 11) pergunta à matriz pela
+    // `mensagem_estatica`, que um `suspenso` autoriza e a `responder_sessao` não; o resto,
+    // pela `responder_sessao`.
+    const accao: Accao = estatica ? "mensagem_estatica" : ACCAO_POR_CATEGORIA.service;
+    if (estado !== null && !tenantGate(estado.estadoTenant, estado.estadoCanal, accao).permitido) {
       return { enviar: false, motivo: "STATE_REFUSED" };
     }
     return { enviar: true, kind: "service", templateName: null };

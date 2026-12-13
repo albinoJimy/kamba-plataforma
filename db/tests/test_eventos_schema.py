@@ -1270,11 +1270,13 @@ class TestDowngradeDa0004(ComBase):
             )
             return tuple(cursor.fetchone())
 
-        self.assertEqual(estado(), (1, 3))
+        # Quatro na cabeca: as tres da 0004 e a restritiva `pay_encomendas_so_a_recusa`
+        # do `events_outbox` (0103, KAM-343), que tambem cai no downgrade.
+        self.assertEqual(estado(), (1, 4))
         alembic_ok("downgrade", "0003")
         self.assertEqual(estado(), (0, 0))
         alembic_ok("upgrade", "head")
-        self.assertEqual(estado(), (1, 3))
+        self.assertEqual(estado(), (1, 4))
 
     def test_com_linhas_e_sem_copia_o_downgrade_e_recusado(self) -> None:
         from tests.base import TABELAS_ATE_0004, alembic

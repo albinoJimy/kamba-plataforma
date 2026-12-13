@@ -411,6 +411,18 @@ export interface PayloadPaymentManualConfirmedV2 {
   };
 }
 
+/** Payload de `payment.reference_failed` v1. */
+export interface PayloadPaymentReferenceFailed {
+  readonly order_id: string;
+  readonly motivo: "sem_conta" | "tecto";
+}
+
+/** Payload de `payment.reference_failed` v2. */
+export interface PayloadPaymentReferenceFailedV2 {
+  readonly order_id: string;
+  readonly motivo: "sem_conta" | "tecto";
+}
+
 /** Payload de `payment.reference_issued` v1. */
 export interface PayloadPaymentReferenceIssued {
   readonly order_id: string;
@@ -1047,6 +1059,19 @@ export const CATALOGO = {
       2: {
         obrigatorios: ["autenticacao", "currency", "order_id", "valor_minor"],
         permitidos: ["autenticacao", "currency", "order_id", "valor_minor"],
+      },
+    },
+  },
+  "payment.reference_failed": {
+    versoes: [1, 2],
+    formas: {
+      1: {
+        obrigatorios: ["motivo", "order_id"],
+        permitidos: ["motivo", "order_id"],
+      },
+      2: {
+        obrigatorios: ["motivo", "order_id"],
+        permitidos: ["motivo", "order_id"],
       },
     },
   },

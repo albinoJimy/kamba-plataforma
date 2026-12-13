@@ -79,17 +79,26 @@ export class BaseFalsa {
     };
     return this.estado.factos.flatMap((f) => (mapa[f.tipo] === undefined ? [] : [mapa[f.tipo] as string]));
   }
+  /**
+   * Os `payment.reference_failed` emitidos (KAM-343): `<ligação> <tenant> <encomenda> <payload>`,
+   * com a ligação `transaccao` (uma transacção própria) ou `consumo` (a do consumo).
+   */
+  readonly recusas: string[] = [];
+  #emTransaccao = 0;
   /** As trancas da encomenda pedidas, pela ordem (`SQL_TRANCAR_COBRANCA_DA_ENCOMENDA`). */
   readonly trancas: string[] = [];
 
   /** Uma transacção: o estado copia-se à entrada e repõe-se se o trabalho levantar. */
   readonly transaccao = async <T>(tenantId: string, trabalho: (bd: Sql) => Promise<T>): Promise<T> => {
     const antes = _copia(this.estado);
+    this.#emTransaccao += 1;
     try {
       return await trabalho(this.ligacao(tenantId));
     } catch (erro) {
       this.estado = antes;
       throw erro;
+    } finally {
+      this.#emTransaccao -= 1;
     }
   };
 
@@ -187,6 +196,9 @@ export class BaseFalsa {
               Date.parse(c.valid_until) > Date.parse(String(v[2])),
           )
           .sort((a, b) => Date.parse(a.valid_until) - Date.parse(b.valid_until));
+      case "SQL_EMITIR_RECUSA":
+        this.recusas.push(`${this.#emTransaccao > 0 ? "transaccao" : "consumo"} ${String(v[0])} ${String(v[1])} ${String(v[2])}`);
+        return [{ event_id: "evento" }];
       case "SQL_ESTADO_DA_COBRANCA":
         return [...e.cobrancas.values()].filter((c) => doTenant(c) && c.id === v[0]);
       default:

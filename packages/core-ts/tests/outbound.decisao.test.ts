@@ -286,6 +286,25 @@ describe("a matriz do KAM-009 e a ultima barreira (KAM-021, criterio 9)", () => 
     });
   });
 
+  it("**a «Loja temporariamente indisponivel» sai num tenant ou canal suspenso, onde a resposta de sessao nao sai** (KAM-343, criterio 11)", () => {
+    const SUSPENSO = { estadoTenant: "suspenso", estadoCanal: "ativo" };
+    const CANAL_SUSPENSO = { estadoTenant: "ativo", estadoCanal: "suspenso" };
+    const sai = { enviar: true, kind: "service", templateName: null };
+    assert.deepEqual(decidir(TEXTO, ABERTA, AGORA, null, SUSPENSO, true), sai);
+    assert.deepEqual(decidir(TEXTO, ABERTA, AGORA, null, CANAL_SUSPENSO, true), sai);
+    // A resposta de sessao continua recusada no suspenso: so a estatica passa.
+    assert.deepEqual(decidir(TEXTO, ABERTA, AGORA, null, SUSPENSO), { enviar: false, motivo: "STATE_REFUSED" });
+    // A matriz recusa-a num tenant encerrado ou num canal desligado (`mensagem_estatica: false`).
+    for (const fechado of [
+      { estadoTenant: "encerrado", estadoCanal: "ativo" },
+      { estadoTenant: "ativo", estadoCanal: "desligado" },
+    ]) {
+      assert.deepEqual(decidir(TEXTO, ABERTA, AGORA, null, fechado, true), { enviar: false, motivo: "STATE_REFUSED" });
+    }
+    // Fora da janela, nem a estatica sai em texto livre.
+    assert.deepEqual(decidir(TEXTO, FECHADA, AGORA, null, SUSPENSO, true).enviar, false);
+  });
+
   it("**um canal restrito continua a responder dentro da janela**", () => {
     // E a linha `restrito` da matriz: `responder_sessao: true`. O criterio 2
     // escreve-o por extenso — «mantem respostas dentro da janela».

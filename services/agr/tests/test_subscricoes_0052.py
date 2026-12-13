@@ -52,15 +52,22 @@ def linhas_da_revisao() -> list[tuple[str, str, str, str, str]]:
 #: `order.paid` (KAM-284). As linhas `agr_*` das duas sao, juntas, as que o
 #: registo deriva.
 SUFIXO_DA_REFERENCIA = "_referencia_e_paga_ao_cliente.py"
+#: E a da recusa da referencia e do `order.cancelled` ao cliente (KAM-343).
+SUFIXO_DO_CANCELAMENTO = "_recusa_da_referencia_ao_cliente.py"
 
 
 def linhas_da_referencia() -> list[tuple[str, str, str, str, str]]:
-    [ficheiro] = sorted((RAIZ / "db" / "migrations" / "versions").glob(f"*{SUFIXO_DA_REFERENCIA}"))
-    arvore = ast.parse(ficheiro.read_text(encoding="utf-8"))
-    for no in arvore.body:
-        if isinstance(no, ast.Assign) and [getattr(a, "id", None) for a in no.targets] == ["LINHAS"]:
-            return [tuple(linha) for linha in ast.literal_eval(no.value)]
-    raise AssertionError(f"{ficheiro.name} nao tem a constante LINHAS")
+    linhas: list[tuple[str, str, str, str, str]] = []
+    for sufixo in (SUFIXO_DA_REFERENCIA, SUFIXO_DO_CANCELAMENTO):
+        [ficheiro] = sorted((RAIZ / "db" / "migrations" / "versions").glob(f"*{sufixo}"))
+        arvore = ast.parse(ficheiro.read_text(encoding="utf-8"))
+        for no in arvore.body:
+            if isinstance(no, ast.Assign) and [getattr(a, "id", None) for a in no.targets] == ["LINHAS"]:
+                linhas += [tuple(linha) for linha in ast.literal_eval(no.value)]
+                break
+        else:
+            raise AssertionError(f"{ficheiro.name} nao tem a constante LINHAS")
+    return linhas
 
 
 def _bool(texto: str) -> bool:
@@ -155,13 +162,15 @@ def linhas_do_chr() -> list[tuple[str, str, str, str, str]]:
 
 
 class TestRevisaoDaReferencia(unittest.TestCase):
-    """A revisao do KAM-284: duas linhas do `agr_vendedor`, nenhuma da `0052`."""
+    """As revisoes do KAM-284 e do KAM-343: quatro linhas do `agr_vendedor`, nenhuma da `0052`."""
 
     def test_sao_as_duas_do_vendedor_e_a_de_pagamento_exige_ordem(self) -> None:
         self.assertEqual(
             sorted(linhas_da_referencia()),
             [
+                ("agr_vendedor", "order.cancelled", "1", "transacao", "false"),
                 ("agr_vendedor", "order.paid", "1", "transacao", "false"),
+                ("agr_vendedor", "payment.reference_failed", "1", "transacao", "true"),
                 ("agr_vendedor", "payment.reference_issued", "1", "transacao", "true"),
             ],
         )
