@@ -92,7 +92,7 @@ export type DesfechoDaResposta =
 export async function responderAoCliente(
   acontecimento: HumanEvent,
   destino: DestinoDaResposta,
-  saida: Saida,
+  saida: Pick<Saida, "enviar">,
   avisarPainel: AvisarPainel,
   log?: Logger,
 ): Promise<DesfechoDaResposta> {

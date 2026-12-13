@@ -89,7 +89,9 @@ export {
   SQL_HANDOFF_POR_ID,
   SQL_MARCAR_ABERTA,
   SQL_MARCAR_DEGRADADA,
+  SQL_GRAVAR_CONVERSA,
   SQL_MARCAR_RESOLVER,
+  SQL_PASSAGEM_DA_CONVERSA,
   SQL_THREAD_DA_PASSAGEM,
 } from "./consultas.ts";
 
@@ -116,8 +118,17 @@ export {
   type PedidoDeRetoma,
 } from "./retoma.ts";
 
-export { Handoff, type Dependencias, type FilaDoEspelho } from "./provedor.ts";
-export { FILA_DO_ESPELHO, JOB_DO_ESPELHO, criarFilaDoEspelho, type FilaDoEspelhoBullmq } from "./fila_bullmq.ts";
+export { Handoff, MOTIVOS_SEM_GRAFO, type Dependencias, type DesfechoDoEspelho, type FilaDoEspelho } from "./provedor.ts";
+export {
+  FILA_DO_ESPELHO,
+  JOB_DO_ESPELHO,
+  RECUO_MS,
+  TENTATIVAS,
+  criarConsumidorDoEspelho,
+  criarFilaDoEspelho,
+  type FilaDoEspelhoBullmq,
+  type TratarDoEspelho,
+} from "./fila_bullmq.ts";
 export { arquivarContaDoTenant } from "./arquivo.ts";
 
 export {

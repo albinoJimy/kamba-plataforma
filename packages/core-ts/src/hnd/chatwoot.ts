@@ -619,6 +619,20 @@ export class ClienteDoChatwoot implements ClienteDoProvedor {
     );
   }
 
+  /**
+   * Uma nota privada na conversa, para o agente e nunca para o cliente (KAM-343): o
+   * aviso de que a resposta dele não saiu porque a janela de 24 h fechou.
+   */
+  async nota(conta: ContaDeAtendimento, conversa: string, texto: string): Promise<void> {
+    const token = await this.#tokenDoBot(conta);
+    await this.#chamador.vazio(
+      "POST",
+      `/api/v1/accounts/${conta.accountId}/conversations/${conversa}/messages`,
+      token,
+      { content: texto, message_type: "outgoing", private: true },
+    );
+  }
+
   async fecharConversa(conta: ContaDeAtendimento, externalId: string): Promise<void> {
     const token = await this.#tokenDoBot(conta);
     await this.#chamador.vazio(

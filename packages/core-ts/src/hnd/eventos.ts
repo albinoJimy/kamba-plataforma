@@ -93,6 +93,9 @@ export function lerAcontecimento(corpo: Corpo): HumanEvent | null {
     // So o que vem do agente. Ver a nota da funcao: o `incoming` e o eco do
     // nosso proprio espelho, e trata-lo como resposta era um ciclo.
     if (texto(corpo["message_type"]) !== "outgoing") return null;
+    // KAM-343: a nota privada (o resumo que o proprio HND escreve na abertura e o aviso da
+    // janela fechada sao `outgoing`) e o que o *agent bot* escreve nunca vao ao cliente.
+    if (corpo["private"] === true || objecto(corpo["sender"])?.["type"] === "agent_bot") return null;
     return {
       acontecimento,
       externalId,

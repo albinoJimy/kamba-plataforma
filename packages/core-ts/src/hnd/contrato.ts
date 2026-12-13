@@ -322,6 +322,8 @@ export interface ClienteDoProvedor {
   ): Promise<void>;
   /** Fecha a conversa no provedor. */
   fecharConversa(conta: ContaDeAtendimento, externalId: string): Promise<void>;
+  /** Uma nota privada, só para o agente (KAM-343). Opcional: sem ela, o aviso fica no registo. */
+  nota?(conta: ContaDeAtendimento, externalId: string, texto: string): Promise<void>;
 }
 
 /**

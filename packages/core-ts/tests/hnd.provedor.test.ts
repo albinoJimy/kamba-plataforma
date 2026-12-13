@@ -40,15 +40,18 @@ import {
   SQL_ABRIR_HANDOFF,
   SQL_CONTA,
   SQL_FECHAR,
+  SQL_GRAVAR_CONVERSA,
   SQL_GUARDAR_CONTA,
   SQL_HANDOFF_POR_ID,
   SQL_MARCAR_ABERTA,
   SQL_MARCAR_DEGRADADA,
   SQL_MARCAR_RESOLVER,
+  SQL_PASSAGEM_DA_CONVERSA,
   SQL_THREAD_DA_PASSAGEM,
   RetomaIndisponivelError,
   SemPrivilegioError,
   estadoDe,
+  lerAcontecimento,
   threadDe,
   type AberturaNoProvedor,
   type ContaCriada,
@@ -123,6 +126,8 @@ class BaseFalsa {
       [SQL_CONTA, "conta"],
       [SQL_THREAD_DA_PASSAGEM, "thread_da_passagem"],
       [SQL_MARCAR_RESOLVER, "marcar_resolver"],
+      [SQL_PASSAGEM_DA_CONVERSA, "passagem_da_conversa"],
+      [SQL_GRAVAR_CONVERSA, "gravar_conversa"],
     ];
     return nomes.find(([sql]) => sql === texto)?.[1] ?? "desconhecida";
   }
@@ -199,9 +204,23 @@ class BaseFalsa {
         contactId === undefined
           ? []
           : [
-              { contact_id: contactId, external_id: linha.external_id },
+              { contact_id: contactId, external_id: linha.external_id, status: linha.status, motivo: linha.motivo },
             ],
       );
+    }
+    if (nome === "passagem_da_conversa") {
+      // A mais recente por concluir da conversa (KAM-343).
+      const por = [...this.handoffs.values()]
+        .filter((l) => l.tenant_id === String(valores[0]) && l.conversation_id === String(valores[1]))
+        .filter((l) => l.status === "waiting" || l.status === "degraded")
+        .sort((a, b) => b.opened_at.getTime() - a.opened_at.getTime());
+      return linhas(por.slice(0, 1).map((l) => ({ handoff_id: l.handoff_id, status: l.status, external_id: l.external_id })));
+    }
+    if (nome === "gravar_conversa") {
+      const linha = this.handoffs.get(String(valores[1]));
+      if (linha === undefined || linha.status !== "degraded" || linha.external_id !== null) return linhas([]);
+      linha.external_id = String(valores[2]);
+      return linhas([{ handoff_id: linha.handoff_id }]);
     }
     if (nome === "marcar_resolver") {
       // **Só de `waiting`**, e é isso que faz do *webhook* duplicado um *no-op*
@@ -267,6 +286,8 @@ class ProvedorFalso {
   contasCriadas = 0;
   conversasAbertas = 0;
   espelhos = 0;
+  readonly espelhadas: { externalId: string; wamid: string }[] = [];
+  readonly notas: string[] = [];
   fechos = 0;
   emBaixo = false;
   readonly aberturas: AberturaNoProvedor[] = [];
@@ -312,8 +333,14 @@ class ProvedorFalso {
     return `cw-${this.conversasAbertas}`;
   };
 
-  readonly espelhar = async (): Promise<void> => {
+  readonly espelhar = async (_conta: ContaDeAtendimento, externalId: string, m: MirrorMessage): Promise<void> => {
     this.espelhos += 1;
+    if (this.emBaixo) throw new ProvedorIndisponivelError("espelhar: sem resposta");
+    this.espelhadas.push({ externalId, wamid: m.wamid });
+  };
+
+  readonly nota = async (_conta: ContaDeAtendimento, externalId: string, texto: string): Promise<void> => {
+    this.notas.push(`${externalId}:${texto}`);
   };
 
   readonly fecharConversa = async (): Promise<void> => {
@@ -456,6 +483,7 @@ function montar(): Montagem {
       abrirConversa: provedor.abrirConversa,
       espelhar: provedor.espelhar,
       fecharConversa: provedor.fecharConversa,
+      nota: provedor.nota,
     },
     provisionador: { criarConta: provedor.criarConta },
     fila,
@@ -1036,43 +1064,75 @@ describe("a fronteira da retoma (emenda 1.42, credor do criterio 3 do KAM-034)",
     assert.ok(registo.some((l) => l["outcome"] === "retoma_sem_passagem"));
   });
 
-  it("**uma passagem degraded com a conversa criada la retoma-se**", async () => {
-    // **O defeito que a revisao adversarial mediu, e era o desta emenda por
-    // outra porta.** O `abrirConversa` cria a conversa no provedor e so depois
-    // publica a nota privada: se a nota falhar, a passagem fica `degraded` com
-    // `external_id` nulo **e a conversa esta aberta la, com o atributo**. Um
-    // colega resolve-a, o *callback* chega — e com o `external_id` no predicado
-    // da consulta isto dava zero linhas: nenhuma retoma, 200 ao provedor (que
-    // para de reenviar), e o `interrupt()` pendente para sempre. Invisivel: a
-    // varredura dos prazos filtra `waiting` e esta ficava `degraded`.
+  it("**uma passagem degraded fecha-se no resolved, sem retoma** (KAM-343)", async () => {
+    // Era «retoma-se», com uma *thread* interrompida semeada a mao. **O AGR nao
+    // interrompe numa passagem degradada:** o 503 do HND da `HandoffIndisponivel`,
+    // o no manda a mensagem e o turno acaba no `send` (`handoff/portas.py`). A
+    // retoma nao tinha nada que acordar: em producao, sem `interrupt()`, o
+    // `Command(resume=...)` falhava, o `receber` levantava e o `handoff_resolvido`
+    // nunca corria (a conversa ficava em `humano`). Agora fecha-se aqui.
     const { hnd, bd, agr, provedor, registo } = montar();
     await hnd.ensureAccount(TENANT);
     provedor.emBaixo = true;
     const aberta = await hnd.openHandoff(pedido());
     assert.equal(aberta.estado, "degraded");
-    assert.equal(bd.handoffs.get("h_abc")?.external_id, null, "sem conversa gravada");
-    agr.interrompidas.add(threadDe(TENANT, CONTACTO));
 
-    // O provedor tem a conversa `cw-7` com o atributo desta passagem.
     await hnd.receber(
       TENANT,
       SEGREDO,
       corpoResolvido({
-        conversation: {
-          id: "cw-7",
-          status: "resolved",
-          custom_attributes: { handoffId: "h_abc" },
-        },
+        conversation: { id: "cw-7", status: "resolved", custom_attributes: { handoffId: "h_abc" } },
       }),
     );
 
-    // A passagem recupera-se — a conversa fica gravada — e a retoma corre.
-    assert.equal(bd.handoffs.get("h_abc")?.external_id, "cw-7");
-    assert.equal(bd.handoffs.get("h_abc")?.resolver, "7");
     assert.equal(bd.handoffs.get("h_abc")?.status, "resumed");
-    assert.equal(agr.comandos, 1);
-    assert.deepEqual([...agr.interrompidas], []);
-    assert.ok(registo.some((l) => l["outcome"] === "handoff_recuperado_pelo_callback"));
+    assert.deepEqual(agr.pedidos, [], "nenhuma retoma ao AGR");
+    assert.ok(registo.some((l) => l["outcome"] === "handoff_fechado_sem_grafo"));
+  });
+
+  it("**a passagem do «Falar com a loja» fecha-se no resolved, sem retoma** (KAM-343)", async () => {
+    // Nasce na entrada (`modoPeloHnd`), sem grafo do AGR: sem *checkpoint* a retoma
+    // e recusada (`grafos.py`), e a conversa ficava em `humano` para sempre.
+    const { hnd, bd, agr } = montar();
+    await hnd.ensureAccount(TENANT);
+    await hnd.openHandoff(pedido({ motivo: "falar_com_a_loja" }));
+    agr.emBaixo = true;
+
+    await hnd.receber(TENANT, SEGREDO, corpoResolvido());
+
+    assert.equal(bd.handoffs.get("h_abc")?.status, "resumed");
+    assert.deepEqual(agr.pedidos, []);
+  });
+
+  it("**uma passagem sem grafo ainda sem conversa gravada grava-a antes de fechar** (KAM-343)", async () => {
+    // O `handoff_resolvido` dos modos procura a passagem pela conversa de la.
+    const { hnd, bd } = montar();
+    await hnd.ensureAccount(TENANT);
+    await hnd.openHandoff(pedido({ motivo: "falar_com_a_loja" }));
+    const linha = bd.handoffs.get("h_abc");
+    assert.ok(linha);
+    const externo = linha.external_id;
+    linha.external_id = null;
+
+    await hnd.receber(TENANT, SEGREDO, corpoResolvido());
+
+    assert.equal(linha.status, "resumed");
+    assert.equal(linha.external_id, externo);
+  });
+
+  it("**uma passagem sem grafo de outra conversa nao fecha** (KAM-343)", async () => {
+    const { hnd, bd, registo } = montar();
+    await hnd.ensureAccount(TENANT);
+    await hnd.openHandoff(pedido({ motivo: "falar_com_a_loja" }));
+    await hnd.receber(
+      TENANT,
+      SEGREDO,
+      corpoResolvido({
+        conversation: { id: "cw-outra", status: "resolved", custom_attributes: { handoffId: "h_abc" } },
+      }),
+    );
+    assert.equal(bd.handoffs.get("h_abc")?.status, "waiting");
+    assert.ok(registo.some((l) => l["outcome"] === "retoma_de_outra_conversa"));
   });
 
   it("**uma passagem em waiting sem conversa gravada tambem retoma**", async () => {
@@ -1364,5 +1424,106 @@ describe("o que o spike e a revisao fecharam", () => {
     const { hnd, registo } = montar();
     await hnd.close("h_que_nao_existe", "resolved");
     assert.ok(registo.some((l) => l.outcome === "handoff_fecho_sem_efeito"));
+  });
+});
+
+describe("o canal com o colega (KAM-343)", () => {
+  it("o espelho vai a conversa da passagem aberta, uma vez por mensagem", async () => {
+    const { hnd, provedor } = montar();
+    await hnd.ensureAccount(TENANT);
+    await hnd.openHandoff(pedido());
+    assert.equal(await hnd.espelharNaPassagem(TENANT, CONVERSA, mensagem("wamid.1")), "espelhada");
+    assert.deepEqual(provedor.espelhadas, [{ externalId: "cw-1", wamid: "wamid.1" }]);
+  });
+
+  it("sem passagem nao espelha, e uma degradada espera pela reabertura", async () => {
+    const { hnd, provedor } = montar();
+    await hnd.ensureAccount(TENANT);
+    assert.equal(await hnd.espelharNaPassagem(TENANT, CONVERSA, mensagem("wamid.1")), "sem_passagem");
+    provedor.emBaixo = true;
+    await hnd.openHandoff(pedido());
+    assert.equal(await hnd.espelharNaPassagem(TENANT, CONVERSA, mensagem("wamid.2")), "por_abrir");
+    assert.deepEqual(provedor.espelhadas, []);
+  });
+
+  it("**a reabertura grava a conversa e a passagem fica degraded, nunca waiting**", async () => {
+    // Uma `waiting` sem `interrupt()` no AGR fechava-lhe a porta sem ninguem a retomar.
+    const { hnd, bd, provedor } = montar();
+    await hnd.ensureAccount(TENANT);
+    provedor.emBaixo = true;
+    await hnd.openHandoff(pedido());
+    provedor.emBaixo = false;
+
+    const externo = await hnd.reabrir(TENANT, "h_abc", CONTACTO, "resumo");
+
+    assert.equal(externo, "cw-2");
+    assert.equal(bd.handoffs.get("h_abc")?.status, "degraded");
+    assert.equal(bd.handoffs.get("h_abc")?.external_id, "cw-2");
+    // A segunda volta nao abre outra conversa la fora.
+    assert.equal(await hnd.reabrir(TENANT, "h_abc", CONTACTO, "resumo"), "cw-2");
+    assert.equal(provedor.conversasAbertas, 2);
+    // E o espelho ja tem para onde ir.
+    assert.equal(await hnd.espelharNaPassagem(TENANT, CONVERSA, mensagem("wamid.3")), "espelhada");
+  });
+
+  it("a reabertura de uma passagem que ja nao esta degradada nao abre nada", async () => {
+    const { hnd, provedor } = montar();
+    await hnd.ensureAccount(TENANT);
+    await hnd.openHandoff(pedido());
+    assert.equal(await hnd.reabrir(TENANT, "h_abc", CONTACTO, "resumo"), null);
+    assert.equal(provedor.conversasAbertas, 1);
+  });
+
+  it("**o «Continuar» durante a reabertura deixa-a sem efeito** (KAM-343)", async () => {
+    const { hnd, bd, provedor } = montar();
+    await hnd.ensureAccount(TENANT);
+    provedor.emBaixo = true;
+    await hnd.openHandoff(pedido());
+    provedor.emBaixo = false;
+    provedor.antesDeAbrir = () => {
+      const linha = bd.handoffs.get("h_abc");
+      if (linha) linha.status = "cancelled";
+    };
+
+    assert.equal(await hnd.reabrir(TENANT, "h_abc", CONTACTO, "resumo"), null);
+    assert.equal(bd.handoffs.get("h_abc")?.external_id, null);
+  });
+
+  it("com o provedor ainda em baixo a reabertura levanta, para a fila voltar a tentar", async () => {
+    const { hnd, provedor } = montar();
+    await hnd.ensureAccount(TENANT);
+    provedor.emBaixo = true;
+    await hnd.openHandoff(pedido());
+    await assert.rejects(hnd.reabrir(TENANT, "h_abc", CONTACTO, "resumo"), ProvedorIndisponivelError);
+  });
+
+  it("a nota privada vai a conversa do provedor", async () => {
+    const { hnd, provedor } = montar();
+    await hnd.ensureAccount(TENANT);
+    assert.equal(await hnd.notaNaConversa(TENANT, "cw-9", "janela fechada"), true);
+    assert.deepEqual(provedor.notas, ["cw-9:janela fechada"]);
+  });
+
+  it("**a nota privada e o que o agent bot escreve nao sao resposta ao cliente**", () => {
+    const conversa = { id: 5, custom_attributes: { handoffId: "h_abc" } };
+    const base = { event: "message_created", message_type: "outgoing", content: "x", id: 3, conversation: conversa };
+    assert.notEqual(lerAcontecimento(base), null, "a resposta de um agente e resposta");
+    assert.equal(lerAcontecimento({ ...base, private: true }), null);
+    assert.equal(lerAcontecimento({ ...base, sender: { id: 1, type: "agent_bot" } }), null);
+  });
+
+  it("**o eco do espelho e a nota privada sao aceites sem efeito, e nao 401**", async () => {
+    const { hnd } = montar();
+    await hnd.ensureAccount(TENANT);
+    const conversa = { id: 5, custom_attributes: { handoffId: "h_abc" } };
+    for (const corpo of [
+      { event: "message_created", message_type: "incoming", content: "eco", id: 1, conversation: conversa },
+      { event: "message_created", message_type: "outgoing", private: true, content: "resumo", id: 2, conversation: conversa },
+    ]) {
+      assert.deepEqual(await hnd.receber(TENANT, SEGREDO, corpo), { aceite: true });
+    }
+    // Um tipo que nao aceitamos continua a ser recusado.
+    const v = await hnd.receber(TENANT, SEGREDO, { event: "conversation_created" });
+    assert.equal(v.aceite, false);
   });
 });

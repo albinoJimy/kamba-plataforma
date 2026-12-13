@@ -116,6 +116,11 @@ export interface EntregaDoChr {
      * `comando_bot`, e não o `echo_do_dono`. Ausente em tudo o resto.
      */
     readonly comandoBot?: true;
+    /**
+     * O tipo e o texto de uma `message` do cliente (KAM-343): o que o espelho no
+     * provedor de atendimento mostra ao agente. Ausente num `echo`.
+     */
+    readonly mensagem?: { readonly waType: string; readonly texto: string | null };
   }): Promise<void>;
 }
 
@@ -519,6 +524,8 @@ export class Chr {
         contactId,
         wamid: evento.eventKey,
         modo,
+        // KAM-343: o que o espelho no Chatwoot mostra ao agente, numa conversa em `humano`.
+        mensagem: { waType: evento.waType ?? "desconhecido", texto: evento.texto ?? null },
       });
       return this.#entregue(evento, contexto, {
         conversationId: conversa.id,

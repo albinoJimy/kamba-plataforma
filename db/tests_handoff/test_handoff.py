@@ -141,10 +141,11 @@ TESTES_OBRIGATORIOS = (
     # provedor, porque o `abrirConversa` cria-a antes de a nota privada
     # poder falhar. Com o `external_id` no predicado, o *callback* legitimo
     # dela caia em silencio e o `interrupt()` ficava pendente para sempre.
-    "**uma passagem degraded com a conversa criada la retoma-se**",
+    # KAM-343: a degradada fecha-se no HND, sem retoma (o AGR nao tem grafo a espera dela).
+    "**uma passagem degraded fecha-se no resolved, sem retoma** (KAM-343)",
     "**uma passagem em waiting sem conversa gravada tambem retoma**",
     "**uma passagem ja concluida nao se recupera pelo callback**",
-    "**uma passagem degraded com a conversa criada la recupera-se e retoma**",
+    "**uma passagem degraded com a conversa criada la grava-a e fecha-se, sem retoma**",
     "**o recusado do AGR e alcancavel: um thread que nao e da passagem**",
     # O orcamento total do cliente, que o tecto do sono sozinho nao dava.
     "**o orcamento total impede a segunda tentativa**",
