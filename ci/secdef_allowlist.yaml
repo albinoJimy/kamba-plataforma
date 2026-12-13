@@ -447,3 +447,21 @@ funcoes:
       ele, e com o de outro tenant nao encontra a reserva; nenhuma politica nova.
       `EXECUTE` so do `kamba_app`. `db/tests_encomendas/test_consumo_de_stock.py`
       mede a descida, a repeticao, os tenants e o `42501` dos outros papeis.
+
+  - funcao: platform.offboarding_acertar(p_tenant uuid, p_resumo text, p_agora timestamp with time zone)
+    adr: ADR-015
+    razao: >-
+      A marca de acerto das provas do titular no pedido de encerramento (KAM-339,
+      revisao `0102`; decisao do fundador de 2026-12-13, «A, com o limite
+      escrito», na forma da `0084`). Consome a ligacao do e-mail so com o OTP do
+      mesmo tenant ja consumido, e grava a `acertado_at` nas duas provas, que o
+      lote confere. E a unica escritora da coluna: o `kamba_app` nao tem
+      `INSERT` nem `UPDATE` dela, e com `SECURITY INVOKER` era preciso dar-lho,
+      e com ele a marca escrevia-se a mao para qualquer tenant. O `DEFINER` nao
+      atravessa o `FORCE`: corre sob a RLS do tenant do contexto e nao marca
+      outro; nenhuma politica nova. `EXECUTE` so do `kamba_app`. **O limite,
+      aceite pelo fundador:** o `kamba_app` emite as provas, pelo que quem o
+      tenha reemite a ligacao com um *token* seu e marca-a por esta funcao;
+      contra esse, a barreira e a credencial do lote. `db/tests/test_marca_de_acerto_schema.py`
+      mede o `42501` da escrita directa, a funcao, os tenants, o `EXECUTE` e o
+      limite.
