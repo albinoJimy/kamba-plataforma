@@ -52,6 +52,7 @@ import {
   RetomaIndisponivelError,
   RetomaRecusadaError,
   SemPrivilegioError,
+  EVENTOS_SEM_EFEITO,
   estadoDe,
   lerAcontecimento,
   threadDe,
@@ -870,6 +871,39 @@ describe("os callbacks (criterio 5)", () => {
     });
     assert.equal(veredicto.aceite, false);
     assert.equal(hnd.metricas.ler()[`${METRICA_RECUSAS}:tipo_desconhecido`], 1);
+  });
+
+  it("**os cinco tipos conhecidos do Chatwoot 4.18 sao aceites sem efeito, e um de fora da 401** (KAM-333)", async () => {
+    // Decisao do fundador de 2026-12-13: o Chatwoot manda-os a todo o agent bot, e cada
+    // passagem dava uma ou duas recusas que nao diziam nada.
+    const { hnd, bd, agr } = montar();
+    await hnd.ensureAccount(TENANT);
+    await hnd.openHandoff(pedido());
+    const vistos: HumanEvent[] = [];
+    hnd.onHumanEvent(async (e) => {
+      vistos.push(e);
+    });
+    const conversation = { id: "cw-1", status: "resolved", custom_attributes: { handoffId: "h_abc" } };
+    assert.deepEqual([...EVENTOS_SEM_EFEITO].sort(), [
+      "conversation_opened",
+      "conversation_resolved",
+      "conversation_updated",
+      "message_updated",
+      "webwidget_triggered",
+    ]);
+    for (const event of EVENTOS_SEM_EFEITO) {
+      // Com o corpo de um `resolved` verdadeiro, e mesmo assim nada se retoma: so o
+      // `conversation_status_changed` fecha a passagem.
+      assert.deepEqual(await hnd.receber(TENANT, SEGREDO, { event, ...conversation, conversation }), { aceite: true }, event);
+    }
+    assert.equal(hnd.metricas.ler()[`${METRICA_RECUSAS}:tipo_desconhecido`], undefined);
+    assert.deepEqual(vistos, []);
+    assert.deepEqual(agr.pedidos, []);
+    assert.equal(bd.handoffs.get("h_abc")?.status, "waiting");
+    for (const event of ["conversation_created", "conversation_typing_on", "inventado"]) {
+      assert.equal((await hnd.receber(TENANT, SEGREDO, { event, conversation })).aceite, false, event);
+    }
+    assert.equal(hnd.metricas.ler()[`${METRICA_RECUSAS}:tipo_desconhecido`], 3);
   });
 
   it("**um resolved do provedor pede a retoma ao AGR**", async () => {
