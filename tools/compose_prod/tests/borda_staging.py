@@ -340,6 +340,8 @@ DO_CHATWOOT = [
         "/manifest.json", *ICONES_DO_CHATWOOT,
     )
 ]
+#: As do Chatwoot que so *staging* encaminha: em `prod` fica so o painel.
+SO_EM_STAGING_DO_CHATWOOT = [r for r in DO_CHATWOOT if r[1] != "/app/*"]
 
 #: KAM-310: a pagina da politica de privacidade de *staging*. O `privacidade` e um nginx que
 #: serve um ficheiro, e nao tem codigo de onde ler rotas: a borda leva-lhe **so** o caminho
