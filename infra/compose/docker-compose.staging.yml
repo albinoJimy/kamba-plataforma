@@ -134,6 +134,8 @@ services:
       - edge
       - app
       - sto
+      # KAM-333: o ecra do Chatwoot (`reverse_proxy chatwoot:3000`), que saiu da `app` no #408.
+      - atendimento
     mem_limit: 512m
     cpus: 0.5
     healthcheck:
