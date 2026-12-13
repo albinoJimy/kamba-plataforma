@@ -205,7 +205,7 @@ import {
 import { ListaDeEspera, ListaSql, MetricasDaLista, type AvisoDaLista } from "@kamba/core-ts/capacidade";
 import { gatesDoGuiaNaBase } from "@kamba/core-ts/guia";
 import { projectarRestricao, type ConjuntoDoLote } from "@kamba/core-ts/qualidade";
-import { MaquinaDeModos, voltaDaInactividade } from "@kamba/core-ts/modos";
+import { MaquinaDeModos, voltaDaInactividade, voltaDasPassagens } from "@kamba/core-ts/modos";
 import { filaDoGuia } from "@kamba/core-ts/revisao";
 import { Hono } from "hono";
 import pg from "pg";
@@ -1164,14 +1164,44 @@ export async function voltaDosModos(
   lote: ConjuntoDoLote,
   maquina: Pick<MaquinaDeModos, "pausarPorInactividade">,
   log: Pick<Logger, "info" | "error">,
-  aoPausar?: (tenantId: string, conversas: readonly string[]) => Promise<void>,
 ): Promise<void> {
   try {
-    const r = await voltaDaInactividade(lote, maquina, aoPausar);
+    const r = await voltaDaInactividade(lote, maquina);
     if (r.falhas === 0) log.info({ outcome: "modos_inactividade_concluida" });
     else log.error({ outcome: "modos_inactividade_com_falhas", error_code: "pausa_falhou" });
   } catch {
     log.error({ outcome: "modos_inactividade_falhou", error_code: "modos_inactividade_falhou" });
+  }
+}
+
+/**
+ * Uma volta das passagens por concluir (KAM-343, critérios 5 e 6), e a sua linha de registo:
+ * cada tenant `ativo` com o `kamba_app` no `comTenant` dele, como a máquina do lote.
+ */
+export async function voltaDasPassagensDoLote(
+  lote: ConjuntoDoLote,
+  app: ConjuntoDoLote,
+  enfileirar: (jobId: string, carga: Readonly<Record<string, unknown>>) => Promise<boolean>,
+  log: Pick<Logger, "info" | "error">,
+): Promise<void> {
+  const daTenant = async (tenantId: string, sql: string, valores: readonly unknown[]) => {
+    const ligacao = await app.connect();
+    let estragada: Error | undefined;
+    try {
+      return await comTenant(ligacao, tenantId, async () => (await ligacao.query(sql, [...valores])).rows);
+    } catch (erro) {
+      estragada = erro instanceof Error ? erro : new Error("comTenant falhou");
+      throw erro;
+    } finally {
+      ligacao.release(estragada);
+    }
+  };
+  try {
+    const r = await voltaDasPassagens(lote, daTenant, enfileirar);
+    if (r.falhas === 0) log.info({ outcome: "passagens_volta_concluida" });
+    else log.error({ outcome: "passagens_volta_com_falhas", error_code: "passagem_falhou" });
+  } catch {
+    log.error({ outcome: "passagens_volta_falhou", error_code: "passagens_volta_falhou" });
   }
 }
 

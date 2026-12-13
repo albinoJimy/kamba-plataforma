@@ -35,8 +35,12 @@ import { explodir } from "../src/entrada/explosao.ts";
 import {
   type EntregaAoDono,
   type Gatilho,
+  PRAZO_DA_ORFA_MS,
+  PRAZO_DA_PASSAGEM_MS,
+  SQL_PASSAGENS_A_EXPIRAR,
   SQL_TENANTS_DA_INACTIVIDADE,
   passagemPelaMaquina,
+  voltaDasPassagens,
   tratadorDoEcho,
   voltaDaInactividade,
 } from "../src/modos/index.ts";
@@ -333,20 +337,33 @@ describe("KAM-327 — a volta das 24 h", () => {
 });
 
 describe("KAM-343 — o que o cliente recebe a volta das passagens", () => {
-  it("a volta das 24 h passa as conversas que pausou, por tenant", async () => {
-    const lote = { query: async () => ({ rows: [{ tenant_id: "a" }, { tenant_id: "b" }] }) };
-    const passadas: [string, readonly string[]][] = [];
-    await voltaDaInactividade(
+  it("**a volta das passagens enfileira cada uma por passagem e por hora, e a falha de um tenant nao para os outros**", async () => {
+    const lote = { query: async () => ({ rows: [{ tenant_id: "a" }, { tenant_id: "b" }, { tenant_id: "c" }] }) };
+    const jobs: [string, Readonly<Record<string, unknown>>][] = [];
+    const pedidos: unknown[][] = [];
+    const agora = () => 10 * 3_600_000 + 5;
+    const volta = await voltaDasPassagens(
       lote,
-      {
-        pausarPorInactividade: async (tenant) =>
-          tenant === "a" ? { pausadas: 2, ids: ["1", "2"], eventos: [] } : { pausadas: 0, ids: [], eventos: [] },
+      async (tenant, sql, valores) => {
+        assert.equal(sql, SQL_PASSAGENS_A_EXPIRAR);
+        pedidos.push([...valores]);
+        if (tenant === "b") throw new Error("base em baixo");
+        return tenant === "a" ? [{ handoff_id: "h1", orfa: false }, { handoff_id: "h2", orfa: true }] : [];
       },
-      async (tenant, ids) => {
-        passadas.push([tenant, ids]);
+      async (jobId, carga) => {
+        jobs.push([jobId, carga]);
+        return true;
       },
+      agora,
     );
-    assert.deepEqual(passadas, [["a", ["1", "2"]]]);
+    assert.deepEqual(volta, { tenants: 3, passagens: 2, falhas: 1 });
+    assert.deepEqual(jobs, [
+      ["expirado:h1:10", { tenant_id: "a", handoff_id: "h1", orfa: false }],
+      ["expirado:h2:10", { tenant_id: "a", handoff_id: "h2", orfa: true }],
+    ]);
+    // Os dois limites: 24 h para a expirada, 15 min para a orfa (decisao 4A).
+    assert.deepEqual(pedidos[0]?.slice(0, 3), ["a", new Date(agora() - PRAZO_DA_PASSAGEM_MS), new Date(agora() - PRAZO_DA_ORFA_MS)]);
+    assert.equal(PRAZO_DA_ORFA_MS, 15 * 60_000);
   });
 
   it("**o resolved que devolve a conversa ao bot avisa o cliente; o que nao muda o modo, nao** (decisao 1A)", async () => {

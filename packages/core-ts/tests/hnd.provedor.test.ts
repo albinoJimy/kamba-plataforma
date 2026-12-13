@@ -49,6 +49,7 @@ import {
   SQL_PASSAGEM_DA_CONVERSA,
   SQL_THREAD_DA_PASSAGEM,
   RetomaIndisponivelError,
+  RetomaRecusadaError,
   SemPrivilegioError,
   estadoDe,
   lerAcontecimento,
@@ -385,6 +386,8 @@ class AgrFalso {
   comandos = 0;
   /** Força a porta a levantar, como o 503 do `grafo_nao_registado`. */
   emBaixo = false;
+  /** O 404 do AGR real: nenhum `interrupt()` a espera. O cliente levanta, nao devolve (KAM-343). */
+  semInterrupt = false;
   readonly #bd: BaseFalsa;
 
   // Campo e atribuição, e não um parâmetro-propriedade: o `node --test` corre
@@ -409,6 +412,7 @@ class AgrFalso {
     this.estadoNaChegada = vista?.status ?? null;
     this.resolverNaChegada = vista?.resolver ?? null;
     if (this.emBaixo) throw new RetomaIndisponivelError(503, "grafo_nao_registado");
+    if (this.semInterrupt) throw new RetomaRecusadaError(pedido.handoffId);
     const corte = pedido.threadId.indexOf(":");
     const tenantId = pedido.threadId.slice(0, corte);
     const contactId = pedido.threadId.slice(corte + 1);
@@ -1104,29 +1108,48 @@ describe("a fronteira da retoma (emenda 1.42, credor do criterio 3 do KAM-034)",
     assert.deepEqual(agr.pedidos, []);
   });
 
-  it("**a passagem que expira as 24 h com o grafo a espera fecha-se pela retoma do AGR** (KAM-343, criterio 5)", async () => {
+  it("**a passagem que expira com o grafo a espera fecha-se pela retoma do AGR** (KAM-343, criterio 5)", async () => {
     const { hnd, agr, bd } = await comPassagemAEspera();
-    assert.equal(await hnd.expirar(TENANT, CONVERSA), "h_abc");
+    assert.deepEqual(await hnd.expirar(TENANT, "h_abc"), { conversationId: CONVERSA, estado: "timeout" });
     assert.equal(agr.pedidos.length, 1);
     assert.equal(agr.pedidos[0]?.outcome, "timeout");
     assert.equal(bd.handoffs.get("h_abc")?.status, "timeout");
+    // Uma repeticao (o aviso falhou) devolve `timeout` outra vez, sem nova retoma.
+    assert.deepEqual(await hnd.expirar(TENANT, "h_abc"), { conversationId: CONVERSA, estado: "timeout" });
+    assert.equal(agr.pedidos.length, 1);
   });
 
-  it("**a passagem sem grafo expira no HND, sem retoma, e a retoma recusada tambem** (KAM-343, criterio 5)", async () => {
+  it("**a passagem sem grafo expira no HND, sem retoma** (KAM-343, criterio 5)", async () => {
     const loja = montar();
     await loja.hnd.ensureAccount(TENANT);
     await loja.hnd.openHandoff(pedido({ motivo: "falar_com_a_loja" }));
-    assert.equal(await loja.hnd.expirar(TENANT, CONVERSA), "h_abc");
+    assert.deepEqual(await loja.hnd.expirar(TENANT, "h_abc"), { conversationId: CONVERSA, estado: "timeout" });
     assert.deepEqual(loja.agr.pedidos, []);
     assert.equal(loja.bd.handoffs.get("h_abc")?.status, "timeout");
-    // Com o grafo sem `interrupt()` pendente, o AGR recusa, e a passagem nao fica `waiting`.
+  });
+
+  it("**o 404 do AGR (sem interrupt a espera) fecha a passagem aqui, e nao a deixa em waiting** (KAM-343, criterio 6)", async () => {
     const orfa = montar();
     await orfa.hnd.ensureAccount(TENANT);
     await orfa.hnd.openHandoff(pedido());
-    assert.equal(await orfa.hnd.expirar(TENANT, CONVERSA), "h_abc");
+    orfa.agr.semInterrupt = true;
+    assert.deepEqual(await orfa.hnd.expirar(TENANT, "h_abc"), { conversationId: CONVERSA, estado: "timeout" });
     assert.equal(orfa.bd.handoffs.get("h_abc")?.status, "timeout");
-    // Uma conversa sem passagem por concluir nao tem o que expirar.
-    assert.equal(await orfa.hnd.expirar(TENANT, CONVERSA), null);
+  });
+
+  it("o AGR em baixo levanta, e a passagem fica por concluir para a fila voltar a tentar", async () => {
+    const { hnd, agr, bd } = await comPassagemAEspera();
+    agr.emBaixo = true;
+    await assert.rejects(hnd.expirar(TENANT, "h_abc"), RetomaIndisponivelError);
+    assert.equal(bd.handoffs.get("h_abc")?.status, "waiting");
+  });
+
+  it("uma passagem ja resolvida, ou de outro tenant, nao se expira", async () => {
+    const { hnd, bd } = await comPassagemAEspera();
+    await hnd.receber(TENANT, SEGREDO, corpoResolvido());
+    assert.deepEqual(await hnd.expirar(TENANT, "h_abc"), { conversationId: CONVERSA, estado: "resumed" });
+    assert.equal(bd.handoffs.get("h_abc")?.status, "resumed");
+    assert.equal(await hnd.expirar("99999999-9999-4999-8999-999999999999", "h_abc"), null);
   });
 
   it("**uma passagem sem grafo ainda sem conversa gravada grava-a antes de fechar** (KAM-343)", async () => {

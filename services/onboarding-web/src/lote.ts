@@ -61,6 +61,7 @@ import {
   voltaDaProjeccao,
   maquinaDoLote,
   INTERVALO_DAS_24H_MS,
+  voltaDasPassagensDoLote,
   voltaDosModos,
   registarVoltaDoOffboarding,
   registarVoltaDoTrust,
@@ -211,16 +212,17 @@ async function principal(): Promise<void> {
     // KAM-327: o `sem_humano_24h` da máquina de modos, uma volta de cada vez.
     // Idempotente pelo predicado: uma volta a mais pausa zero. KAM-343: de 15 em
     // 15 min (decisão 4A do fundador), e cada conversa pausada vai ao HND pela
-    // fila `hnd-espelho`, que fecha a passagem e manda as alternativas.
+    // fila `hnd-espelho` (uma volta das passagens por concluir, logo a seguir), que
+    // fecha a passagem e manda as alternativas.
     const maquina = maquinaDoLote(app);
     const { criarFilaDoEspelho } = await import("@kamba/core-ts/hnd");
     const filaDoEspelho = criarFilaDoEspelho(config.urlDaFila);
-    const aoPausar = async (tenantId: string, conversas: readonly string[]): Promise<void> => {
-      for (const c of conversas) await filaDoEspelho.enfileirar(`expirado:${c}`, { tenant_id: tenantId, conversation_id: c });
-    };
+    const enfileirar = (jobId: string, carga: Readonly<Record<string, unknown>>) => filaDoEspelho.enfileirar(jobId, carga);
     let modosEmCurso: Promise<void> | null = null;
     const pausar = (): void => {
-      modosEmCurso ??= voltaDosModos(lote, maquina, log, aoPausar).finally(() => (modosEmCurso = null));
+      modosEmCurso ??= voltaDosModos(lote, maquina, log)
+        .then(() => voltaDasPassagensDoLote(lote, app, enfileirar, log))
+        .finally(() => (modosEmCurso = null));
     };
     const pararModos = setInterval(pausar, INTERVALO_DAS_24H_MS);
     pararModos.unref();

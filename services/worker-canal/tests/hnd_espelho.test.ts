@@ -66,7 +66,11 @@ test("a entrega ao dono enfileira o espelho por wamid, e uma fila em baixo nao a
 });
 
 /** Um `montar` falso: o que o `tratarDoEspelho` pede a cada volta. */
-function montagemFalsa(modo: string | null, desfechoDoEspelho = "espelhada", expirada: string | null = "h1") {
+function montagemFalsa(
+  modo: string | null,
+  desfechoDoEspelho = "espelhada",
+  expirada: { conversationId: string; estado: string } | null = { conversationId: V, estado: "timeout" },
+) {
   const feito: string[] = [];
   const m = {
     handoff: {
@@ -159,9 +163,9 @@ function resposta(troca: Partial<HumanEvent> = {}): HumanEvent {
   };
 }
 
-function baseDaResposta(externalId: string | null) {
+function baseDaResposta(externalId: string | null, consultas: unknown[][] = []) {
   return {
-    query: async () => ({
+    query: async (sql: string, valores: unknown[]) => (consultas.push([sql, ...valores]), {
       rows: [{ conversation_id: V, external_id: externalId, contact_id: C, channel_id: "canal", phone_number_id: "pn" }],
     }),
   } as never;
@@ -195,23 +199,30 @@ test("**com a janela fechada o agente ve uma nota privada**", async () => {
   assert.match(notas[0] ?? "", /^cw-1:.*janela de 24 h/);
 });
 
-test("**a volta das 24 h fecha a passagem e manda as alternativas pelo HND, uma vez por passagem** (KAM-343, criterio 5)", async () => {
+test("**a passagem expirada fecha-se e o cliente recebe as alternativas pelo HND, uma vez por passagem** (KAM-343, criterio 5)", async () => {
   const { feito, com } = montagemFalsa("pausada");
   const { enviados, enviar } = enviador();
-  await tratarDoEspelho("expirado/" + V, { tenant_id: T, conversation_id: V }, com, { enviar });
+  await tratarDoEspelho("expirado/h1/10", { tenant_id: T, handoff_id: "h1", orfa: false }, com, { enviar });
   assert.deepEqual(feito, ["expirar"]);
   assert.equal(enviados.length, 1);
   assert.equal(enviados[0]?.doBot, false);
   assert.equal(enviados[0]?.idempotencyKey, "hnd:h1:timeout");
+  assert.equal(enviados[0]?.conversationId, V);
   assert.equal(enviados[0]?.corpo.tipo === "texto" && enviados[0].corpo.texto, MSG_ALTERNATIVAS);
 });
 
-test("uma conversa pausada sem passagem nao recebe alternativas", async () => {
-  const { feito, com } = montagemFalsa("pausada", "espelhada", null);
-  const { enviados, enviar } = enviador();
-  await tratarDoEspelho("expirado/" + V, { tenant_id: T, conversation_id: V }, com, { enviar });
-  assert.deepEqual(feito, ["expirar"]);
-  assert.equal(enviados.length, 0);
+test("a orfa, a passagem que um colega resolveu entretanto e a de outro tenant nao levam alternativas", async () => {
+  for (const [carga, expirada] of [
+    [{ orfa: true }, { conversationId: V, estado: "timeout" }],
+    [{ orfa: false }, { conversationId: V, estado: "resumed" }],
+    [{ orfa: false }, null],
+  ] as const) {
+    const { feito, com } = montagemFalsa("pausada", "espelhada", expirada);
+    const { enviados, enviar } = enviador();
+    await tratarDoEspelho("expirado/h1/10", { tenant_id: T, handoff_id: "h1", ...carga }, com, { enviar });
+    assert.deepEqual(feito, ["expirar"]);
+    assert.equal(enviados.length, 0);
+  }
 });
 
 test("o aviso do HND sai com doBot false e a chave que lhe dao (KAM-343)", async () => {
@@ -228,4 +239,14 @@ test("o aviso do HND sai com doBot false e a chave que lhe dao (KAM-343)", async
 
 test("os textos do HND nao prometem um colega que ninguem chamou (KAM-343, criterio 4)", () => {
   assert.doesNotMatch(MSG_PAUSADA_POR_ABUSO, /colega/);
+});
+
+test("**a resposta do colega conta como actividade humana** (KAM-343): a volta das 24 h nao pausa uma conversa atendida", async () => {
+  const { enviar } = enviador();
+  const consultas: unknown[][] = [];
+  const handoff = { notaNaConversa: async () => true };
+  await respostaDoAgente(T, resposta(), baseDaResposta("cw-1", consultas), handoff, enviar);
+  const actividade = consultas.find(([sql]) => String(sql).includes("last_human_activity_at"));
+  assert.ok(actividade, "o last_human_activity_at tem de se escrever");
+  assert.deepEqual(actividade.slice(2, 3), [V]);
 });

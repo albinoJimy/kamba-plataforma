@@ -42,7 +42,13 @@ import {
   responderAoCliente,
 } from "@kamba/core-ts/hnd";
 import { type Logger, instalar } from "@kamba/core-ts/logger";
-import { METRICAS_DOS_MODOS, MaquinaDeModos, type PedidoDaPassagem, passagemPelaMaquina } from "@kamba/core-ts/modos";
+import {
+  METRICAS_DOS_MODOS,
+  MaquinaDeModos,
+  type PedidoDaPassagem,
+  SQL_REGISTAR_ACTIVIDADE_HUMANA,
+  passagemPelaMaquina,
+} from "@kamba/core-ts/modos";
 import { type ClienteDeIdentidade, EnvKeyProvider, Identidade } from "@kamba/core-ts/identity";
 import { REF_DA_KEK } from "@kamba/core-ts/onboarding";
 import {
@@ -206,6 +212,9 @@ export async function respostaDoAgente(
     log?.warn({ outcome: "resposta_sem_passagem", tenant_id: tenantId });
     return;
   }
+  // KAM-343: o colega respondeu, e e actividade humana. Sem isto, a volta das 24 h pausava
+  // uma conversa atendida e dizia ao cliente que ninguem tinha respondido.
+  await bd.query(SQL_REGISTAR_ACTIVIDADE_HUMANA, [tenantId, d.conversation_id, new Date()]);
   await responderAoCliente(
     e,
     {
@@ -475,8 +484,9 @@ function texto(v: unknown): string | null {
  *   espera por alguém (`pausada` ou `humano`), põe-na em `humano` e manda o «humano a
  *   caminho»; se o cliente já voltou ao bot, cancela a passagem. A passagem **fica**
  *   `degraded`: nunca `waiting` sem um `interrupt()` no AGR à espera dela.
- * - `expirado/<conversation_id>`, critério 5: a volta das 24 h do lote pausou a conversa;
- *   fecha a passagem como `timeout` e manda as alternativas, uma vez por passagem.
+ * - `expirado/<handoff_id>/<hora>`, critérios 5 e 6: a volta do lote achou a passagem
+ *   por concluir; fecha-a como `timeout` e, se não for órfã, manda as alternativas, uma vez
+ *   por passagem. Uma repetição depois de ela fechar volta a mandá-las (a chave de-duplica).
  */
 export async function tratarDoEspelho(
   jobId: string,
@@ -487,16 +497,19 @@ export async function tratarDoEspelho(
   const tenantId = texto(carga.tenant_id);
   if (tenantId === null) return;
   if (jobId.startsWith("expirado")) {
-    const conversa = texto(carga.conversation_id);
-    if (conversa === null) return;
-    const handoffId = await com(tenantId, (m) => m.handoff.expirar(tenantId, conversa));
-    if (handoffId === null) {
-      p.log?.info({ outcome: "expiracao_sem_passagem", tenant_id: tenantId });
+    const handoffId = texto(carga.handoff_id);
+    if (handoffId === null) return;
+    const r = await com(tenantId, (m) => m.handoff.expirar(tenantId, handoffId));
+    // So o `timeout`: uma passagem que um colega resolveu entretanto nao leva alternativas.
+    if (r === null || r.estado !== "timeout") {
+      p.log?.info({ outcome: "expiracao_sem_efeito", tenant_id: tenantId });
       return;
     }
+    // A orfa estava em `bot`: o Vendedor volta a responder, e a retoma do AGR ja diz o resto.
+    if (carga.orfa === true) return;
     const enviar = p.enviar;
     if (enviar === undefined) return;
-    const alvo = { tenantId, conversationId: conversa };
+    const alvo = { tenantId, conversationId: r.conversationId };
     const saiu = await com(tenantId, (m) => avisoAoCliente(alvo, MSG_ALTERNATIVAS, `hnd:${handoffId}:timeout`, m.bd, enviar));
     if (!saiu) p.log?.warn({ outcome: "alternativas_nao_sairam", tenant_id: tenantId });
     return;

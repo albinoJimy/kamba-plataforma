@@ -231,7 +231,7 @@ export const SQL_PAUSAR_POR_INACTIVIDADE = `
      SET mode = $4
    WHERE c.tenant_id = $1
      AND c.mode = ANY($3::text[])
-     AND COALESCE(
+     AND GREATEST(
            c.last_human_activity_at,
            (SELECT max(h.opened_at) FROM platform.handoffs AS h
              WHERE h.tenant_id = c.tenant_id AND h.conversation_id = c.id)
@@ -308,6 +308,37 @@ export const SQL_EMITIR_MODE_CHANGED = `
  * `platform.tenants`; o `kamba_app` não a lê. Cada tenant da lista corre depois
  * no `comTenant` da máquina, como `kamba_app`.
  */
+/**
+ * As passagens por concluir que a volta do lote fecha (KAM-343, critérios 5 e 6), de um tenant:
+ *
+ * - `expira`: por concluir há mais do que o prazo (`$2`), numa conversa que a volta das 24 h
+ *   já pôs em `pausada`. O cliente recebe as alternativas;
+ * - `orfa`: em `waiting` há mais de 15 min (`$3`, decisão 4A) numa conversa em `bot` — a
+ *   abertura que falhou sem *job*, ou o `transitar` que falhou. O AGR recusa turnos enquanto
+ *   ela existir; fecha-se, e o Vendedor volta a responder.
+ *
+ * **Pela passagem e não pela conversa**: uma volta que falhe a meio não perde nada, porque a
+ * passagem continua por concluir e a volta seguinte volta a encontrá-la.
+ */
+/** O prazo de uma passagem por concluir numa conversa pausada (KAM-343, critério 5). */
+export const PRAZO_DA_PASSAGEM_MS = 24 * 3_600_000;
+/** O prazo de uma passagem órfã: decisão 4A do fundador de 2026-12-13. */
+export const PRAZO_DA_ORFA_MS = 15 * 60_000;
+/** Quantas passagens por tenant numa volta. *Proposta*: a seguinte apanha o resto. */
+export const TECTO_DAS_PASSAGENS = 100;
+
+export const SQL_PASSAGENS_A_EXPIRAR = `
+  SELECT h.handoff_id, (c.mode = 'bot') AS orfa
+    FROM platform.handoffs h
+    JOIN platform.conversations c
+      ON c.tenant_id = h.tenant_id AND c.id = h.conversation_id
+   WHERE h.tenant_id = $1
+     AND (   (h.status IN ('waiting', 'degraded') AND c.mode = 'pausada' AND h.opened_at < $2)
+          OR (h.status = 'waiting' AND c.mode = 'bot' AND h.opened_at < $3))
+   ORDER BY h.opened_at
+   LIMIT $4
+`;
+
 export const SQL_TENANTS_DA_INACTIVIDADE = `
   SELECT id::text AS tenant_id
     FROM platform.tenants
