@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.88 |
+| Versão | 1.89 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -86,6 +86,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | KAM-322 | As ligações ao Postgres de longa duração sem tratador de `error`: uma substituição da base derruba o `worker-canal` | fix | M | P1 | — |
 | KAM-328 | O gatilho `merge → staging` por puxar: o CI publica por *digest* e assina, e um *job* no cluster confere e implanta | feature | L | P1 | KAM-078 |
 | KAM-342 | O `cloud-init` do *host* e o *runbook* de exportação pedem ao Doppler a configuração pelo *slug* (`stg`, `prd`) | fix | S | P1 | KAM-075 |
+| KAM-344 | O projecto Doppler passa a `kamba`, e os ambientes separam-se pelo par (projecto, configuração) | fix | S | P1 | KAM-075, KAM-342 |
 
 ---
 
@@ -99,7 +100,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-001 |
-| Bloqueia | KAM-076, KAM-077, KAM-259, KAM-342 |
+| Bloqueia | KAM-076, KAM-077, KAM-259, KAM-342, KAM-344 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `../docs/tecnica/09_Topologia_Operacao_Escala.md` (§5.3, §6, §8.2), `../docs/tecnica/08_Seguranca_Conformidade.md` (§5), ADR-008, ADR-014, `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (requisito 24) |
 
@@ -171,7 +172,7 @@ do fundador. Os comandos e os números estão em
 | 2 | Numa conta vazia, `infra apply staging` produz um *host* com Docker, utilizador não-root, WireGuard e disco NVMe em ≤ 30 min (mediana de 3 execuções); segundo `apply` não altera nada | **não satisfeito** | **Zero execuções, e portanto nenhum número.** Não há conta nem fornecedor (D1), e um `apply` pára na barreira — medido: `tofu plan` em `infra/envs/prod` → **1**, com quatro precondições falhadas e **zero recursos planeados** (`../docs/evidencia/KAM-075.md` §1.5). Os 30 min continuam ***proposta*** do `../docs/tecnica/09` §8.2, onde entram no orçamento de RTO. O que existe: o documento cloud-init que instala as quatro coisas nomeadas (`infra/modules/host-base/cloud-init.yaml.tftpl`), com a formatação do disco condicional a `blkid -L` para que um segundo arranque não apague a base de dados — **desenho, não medição** —, e o procedimento cronometrado em `infra/README.md` §5, que diz o que conta para os 30 min e o que não conta. **Nenhuma das quatro coisas foi observada num *host*** |
 | 3 | `staging` cria-se e destrói-se com um comando; restaurar um *backup* de `prod` em `staging` falha por controlo (teste negativo) | **parcial** | **A metade negativa está feita e medida.** `dados.restauro_de` em `infra/envs/*/env.yaml` está vazia nos três, e qualquer ambiente que não seja `prod` com `prod` nessa lista faz o gate 2 falhar com `restauro-de-prod` — canário: um dos 25 casos, e teste `test_staging_a_aceitar_restauro_de_prod`. É o primeiro mecanismo que impede o que a linha **D10t** do `GoLive_Gate.md` dá hoje como «satisfeito por desenho e **não por medição**». **A metade positiva não:** «um comando» que cria e destrói depende da D1 pela razão acima. Os comandos estão escritos (`infra/README.md` §5) e **nunca correram**. A caixa fica vazia porque o critério tem duas metades e só uma se cumpre |
 | 4 | `prod` arranca com `kamba_data_class=synthetic`; passar a `real` exige referência de decisão D1 e ≥ 1 `apd_ref`, senão o *pipeline* recusa | **satisfeito** | `infra/envs/prod/env.yaml` tem `dados.classe: synthetic`, `decisao_d1: null` e `apd_refs: []`. O *pipeline* que recusa é o **gate 2**: `tools/env_lint` dá `real-sem-d1` e `real-sem-apd-ref`, e as duas metades testam-se **separadas** de propósito (dois casos do canário, um por metade; `test_real_sem_d1_e_sem_apd_ref_da_os_dois_achados`). A metade positiva também tem teste — `test_real_com_as_duas_referencias_passa` —, que é o que prova que isto é uma barreira e não um bloqueio permanente. Verifica-se também a forma das duas referências e que a etiqueta de custo não minta sobre a classe. **A forma da referência de D1 é *proposta* deste ticket** (`D1/<AAAA-MM-DD>/<slug>`, em `../specs/02_Dicionario_de_Dados_Canonico.md` §3.41): nenhuma existia, e os dois critérios que a exigem escrevem-na sem formato. **E recusa o ambiente, não o destino** — o gate por destino é do KAM-069 e a `tenant_destinations` não existe (linha D1t do `GoLive_Gate.md`). **A força da barreira está escrita, e é menor do que parece:** verifica a **forma** das duas referências, não a existência da decisão nem do protocolo — um `decisao_d1` inventado passa, medido em revisão adversarial. Vale contra a distracção, que é o modo de falha real; o que impede a entrada de dados reais de verdade é o `GoLive_Gate.md`, que é um acto humano com assinatura (`infra/ENVIRONMENTS.md` §5) |
-| 5 | Mapeamento ambiente → projecto de segredos definido; chaves Meta e do facilitador distintas por ambiente; *scan* de segredos limpo; um segredo de `prod` referenciado em `staging` faz o *pipeline* falhar | **satisfeito** | **O mapeamento:** `dev` → `local` (que é a ausência de projecto, doc 09 §6: «Local, não reutilizáveis»), `staging` → `staging`, `prod` → `prod`, em `infra/envs/*/env.yaml` e na tabela de `infra/README.md` §4. **Chaves distintas:** derivam-se (`<projecto>/<ID_EM_MAIÚSCULAS>`, com o `ID` vindo de `../ops/secrets-inventory.yaml`), e o lint **não confia na derivação** — calcula as três referências de `meta_app_secret` e de `proxypay_api_key` e exige que difiram duas a duas (`chave-partilhada-entre-ambientes`; teste `test_dois_ambientes_no_mesmo_projecto`). ***Scan* limpo:** `python -m scan_secrets --root .. tree` → **0**, «limpo — 1606 ficheiros seguidos pelo git». **O negativo:** `prod/META_APP_SECRET` escrito dentro de `infra/envs/staging/` dá `segredo-de-outro-ambiente` — **em duas formas**, o `.tf` e o `terraform.tfvars`, que o OpenTofu auto-carrega (dois casos do canário). **Os projectos não são criados aqui:** são do KAM-010, e este ticket só declara o mapeamento e falha quando é violado, como o bloco manda |
+| 5 | Mapeamento ambiente → projecto de segredos definido; chaves Meta e do facilitador distintas por ambiente; *scan* de segredos limpo; um segredo de `prod` referenciado em `staging` faz o *pipeline* falhar | **satisfeito** | **O mapeamento:** `dev` → `local` (que é a ausência de projecto, doc 09 §6: «Local, não reutilizáveis»), `staging` → `staging`, `prod` → `prod`, em `infra/envs/*/env.yaml` e na tabela de `infra/README.md` §4. **Chaves distintas:** derivam-se (`<projecto>/<ID_EM_MAIÚSCULAS>`, com o `ID` vindo de `../ops/secrets-inventory.yaml`), e o lint **não confia na derivação** — calcula as três referências de `meta_app_secret` e de `proxypay_api_key` e exige que difiram duas a duas (`chave-partilhada-entre-ambientes`; teste `test_dois_ambientes_no_mesmo_projecto`). ***Scan* limpo:** `python -m scan_secrets --root .. tree` → **0**, «limpo — 1606 ficheiros seguidos pelo git». **O negativo:** `prod/META_APP_SECRET` escrito dentro de `infra/envs/staging/` dá `segredo-de-outro-ambiente` — **em duas formas**, o `.tf` e o `terraform.tfvars`, que o OpenTofu auto-carrega (dois casos do canário). **Os projectos não são criados aqui:** são do KAM-010, e este ticket só declara o mapeamento e falha quando é violado, como o bloco manda **Releitura (KAM-344, decisão do fundador de 2026-12-11, «B, ticket próprio»):** o mapeamento passa a ser ambiente → **(projecto, configuração)** — `staging` → (`kamba`, `stg`), `prod` → (`kamba`, `prd`) — e o que o critério pede continua de pé com a mesma letra, lida sobre o par: as chaves são distintas porque os pares o são (`par-repetido`, `configuracao-divergente-do-modulo`, `chave-partilhada-entre-ambientes`, canário do `env_lint`), e «um segredo de `prod` referenciado em `staging`» é hoje a configuração `prd` pedida em `staging` — no `env.yaml`, na tabela do `host-base` ou no argumento `ambiente` que a raiz de `staging` passa aos módulos —, e o gate 2 recusa as três (`configuracao-divergente-do-modulo`, `ambiente-do-modulo-divergente`). A forma literal `prod/META_APP_SECRET` deixou de existir, porque não há projecto `prod`; o negativo do canário passou a um projecto de outro ambiente (`local/META_APP_SECRET` em `staging`) |
 | 6 | Checklist de portabilidade preenchida: 0 recursos geridos proprietários sem equivalente documentado | **satisfeito** | `infra/PORTABILIDADE.md`: **oito** classes de recurso, cada uma com forma portátil e equivalente documentado; contagem de recursos geridos proprietários = **0**. A §1 desse documento escreve a distinção que torna o zero honesto: um zero de conjunto vazio (não há fornecedor) e um zero mantido por **regra verificada por máquina** — nenhum ficheiro de configuração nativa fora de `infra/modules/provider-*/` declara `resource`, `data` ou `provider` — e **nas duas formas que o OpenTofu carrega**, o `.tf` e o `.tf.json` —, achado `recurso-fora-da-costura` (dois casos do canário; nove testes entre `TestPortabilidade` e `TestFormasNativasDoOpenTofu`, incluindo o falso positivo de prosa). **E a §3 nomeia as duas linhas que não fecham**, as duas depois da revisão adversarial: a classe 5 (identidade federada não tem equivalente portátil, devolvida como **critério de aceitação da D1**) e a classe 3 (a forma portátil é `nftables` e **não está implementada** — é do KAM-077) |
 | 7 | Etiquetas de custo por ambiente e custo mensal registado a partir de uma cotação real (não do doc 09) | **parcial** | **As etiquetas estão feitas:** `kamba_env` e `kamba_data_class` nos três ambientes, a atravessar a costura (`infra/modules/provider-pendente/variables.tf`), com o gate 2 a exigir que a etiqueta de classe não minta sobre `dados.classe` (`etiqueta-de-classe-divergente`, um caso do canário). **O custo não, e não é possível hoje:** o critério exige «cotação real (não do doc 09)» e `../docs/tecnica/evidencia/validacao/Alojamento_Cotacoes.md` registra **«Nenhuma pedida»**. `custo.mensal_usd` é `null` nos três, declarado NÃO VERIFICADO. Pedir cotações é o KAM-105 |
 
@@ -6540,7 +6541,7 @@ credor das quatro é este ticket.
 | Prioridade | P1 |
 | Estimativa | S |
 | Dependências | KAM-075 |
-| Bloqueia | — |
+| Bloqueia | KAM-344 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `../infra/modules/host-base/main.tf`, `../infra/modules/host-base/cloud-init.yaml.tftpl`, `../ops/runbooks/secrets-export.md`, `../docs/dividas-documentais.md` (163) |
 
@@ -6589,12 +6590,85 @@ Medido na árvore do ramo `fix/KAM-342-slug-do-doppler-no-cloud-init`, sobre a `
 | 1 — o `host-base` traduz o ambiente no *slug* | **satisfeito** | `../infra/modules/host-base/main.tf` (`local.configuracao_do_cofre`) e `../infra/modules/host-base/cloud-init.yaml.tftpl` (os dois `--config '${configuracao_do_cofre}'`). Renderizado com OpenTofu 1.10.6 em contentor, para `staging` e `prod`, contra o da `main`: só mudam as duas linhas `--config` (`staging` → `stg`, `prod` → `prd`) e três linhas de comentário YAML |
 | 2 — o *runbook* pede `--config stg` | **satisfeito** | `../ops/runbooks/secrets-export.md` §5 e §6 |
 | 3 — ensaio que morde | **satisfeito** | `python -m unittest tests.test_breakglass.TestOModuloDoHost` em `db/`: 5 OK. Com o pedido do WireGuard de volta a `${ambiente}`: 1 falha; com `staging = "staging"` na tabela: 1 falha |
-| 4 — num *host* novo, o WireGuard sobe | **por medir** | Na próxima criação de um *host*, depois de a CLI do cofre lá estar (KAM-010) e de o `--project` passar a `kamba` (dívida 163, meia paga; credor: o ticket seguinte); credor: o fundador, que cria os *hosts* |
+| 4 — num *host* novo, o WireGuard sobe | **por medir** | Na próxima criação de um *host*, depois de a CLI do cofre lá estar (KAM-010) e de o `--project` passar a `kamba`, o que o KAM-344 fez (dívida 163, paga); credor: o fundador, que cria os *hosts* |
 
 | DoD | Estado | Evidência |
 |---|---|---|
 | Critérios com o comando e a saída | **satisfeito** | A tabela acima |
 | Nenhum segredo, endereço ou dado pessoal | **satisfeito** | O diff só tem nomes de configuração e referências |
+
+---
+
+## KAM-344 — O projecto Doppler passa a `kamba`, e os ambientes separam-se pelo par (projecto, configuração)
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-08 — Topologia e Operação |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P1 |
+| Estimativa | S |
+| Dependências | KAM-075, KAM-342 |
+| Bloqueia | — |
+| Responsável sugerido | Plataforma/SRE |
+| Documentos de referência | `../infra/envs/*/env.yaml`, `../infra/ENVIRONMENTS.md`, `../tools/env_lint/`, `../tools/release/smoke.py`, `../specs/02_Dicionario_de_Dados_Canonico.md` §3 (infraestrutura), `../docs/dividas-documentais.md` (163) |
+
+### Contexto
+
+O fundador decidiu a 2026-12-11 que há **um só** projecto Doppler para os segredos do ambiente, `kamba`, com uma configuração por
+ambiente («kamba (stg, prd)»), e que a mudança ia num ticket próprio («B, ticket próprio»). O KAM-342 passou o `--config` ao *slug*;
+o `--project` ficou com os nomes dos ambientes (`staging`, `prod`), projectos que não existem. Passá-lo a `kamba` não era só mudar o
+`env.yaml`: o gate 2 (`env_lint`) e a guarda do *smoke* (gate 15) separavam os ambientes **pelo projecto**, e medido na `main`
+(`a9b4dea6`) o `env_lint` dava cinco achados com `kamba` nos dois ambientes (`matriz-divergente` ×2, `projecto-repetido`,
+`chave-partilhada-entre-ambientes` ×2), e a guarda abortava sempre em `staging` por o projecto ser o de `prod`.
+
+### Objectivo
+
+Os *hosts* pedem os segredos ao projecto `kamba`, e o que separa `staging` de `prod` — no gate 2 e na guarda do *smoke* — é o par
+(projecto, configuração).
+
+### Critérios de Aceitação
+
+- [x] **O `env.yaml` declara o par:** `segredos.projecto: kamba` em `staging` e `prod`, e `segredos.configuracao` (`dev`, `stg`, `prd`); a matriz do `infra/ENVIRONMENTS.md` diz o mesmo (§2 e §7).
+- [x] **O gate 2 separa pelo par:** `par-repetido` em vez de `projecto-repetido`, `configuracao-divergente-do-modulo` contra a tabela do `host-base`, `ambiente-do-modulo-divergente` contra o argumento `ambiente` que cada raiz passa aos módulos, a chave de cada ambiente calculada com a configuração; o canário muta a configuração do `env.yaml`, a tabela do módulo e o argumento.
+- [x] **A guarda do *smoke* separa pelo par:** `--configuracao` obrigatório; o par de `prod` aborta, uma configuração vazia aborta, e o par tem de ser o que o ambiente declara. O Job do cluster passa o par do `env.yaml` da árvore da *release*, e o alvo `smoke-guarda` do `Makefile` leva `SMOKE_CONFIGURACAO` (decisão do fundador de 2026-12-13, «Aceito 1 e 2 (rec.)»).
+- [x] **No que corre nos servidores só muda o `--project`:** renderização do `host-base` com OpenTofu, para `staging` e `prod`, contra a `main`.
+- [x] **Canon:** emenda 1.178 do dicionário (*proposta*), doc 09 §6 (1.11), releitura do critério 5 do KAM-075 e a dívida 163 paga.
+
+### Definition of Done
+
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] O `env_lint` medido antes e depois, na mesma árvore.
+- [x] Nenhum segredo, endereço ou dado pessoal em ficheiro versionado.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-344 da KAMBÁ (o projecto Doppler kamba, e o par projecto/configuração).
+Lê specs/EPIC-08_Topologia_Operacao.md (blocos KAM-075, KAM-342 e KAM-344), infra/envs/*/env.yaml, infra/ENVIRONMENTS.md,
+tools/env_lint/ e tools/release/smoke.py.
+Objectivo: o --project passa a kamba, e o env_lint e a guarda do smoke separam os ambientes pelo par (projecto, configuração).
+Regras: no que corre nos servidores só muda o --project; mexer no gate leva a medição antes e depois.
+Testes: tools/env_lint/tests, o canário do env_lint, tools/release/tests (smoke, cli, puxar).
+```
+
+### Verificação dos Critérios de Aceitação
+
+Medido na árvore do ramo `feature/KAM-344-projecto-kamba-no-cofre`, sobre a `main` em `a9b4dea6`.
+
+| Critério | Estado | Evidência |
+|---|---|---|
+| 1 — o `env.yaml` declara o par | **satisfeito** | `../infra/envs/{dev,staging,prod}/env.yaml` e `../infra/ENVIRONMENTS.md` (1.6). `python -m env_lint --root .. lint` → **0 achados**, «3 ambientes, **13** linhas de matriz» (eram 12: entra a `segredos.configuracao`) |
+| 2 — o gate 2 separa pelo par | **satisfeito** | **Antes**, na `main`: `lint` → 0 achados, 12 linhas; `canario` → 25 de 25 casos, 23 achados distintos; 94 testes OK. E com `kamba` nos dois `env.yaml` da `main`: **5 achados**, exit 1. **Depois**: `lint` → 0 achados; `canario` → **27 de 27** casos, **25** achados distintos, 11 de 11 regras; `unittest discover -s env_lint/tests` → **104 OK**. O `ambiente-do-modulo-divergente` e a leitura da tabela sem comentários vêm da revisão adversarial: com um só projecto, um `ambiente = "prod"` em `infra/envs/staging/main.tf` dava ao *host* de staging as chaves de produção com **0 achados**, medido antes da correcção |
+| 3 — a guarda do *smoke* separa pelo par | **satisfeito** | `unittest release.tests.test_smoke release.tests.test_cli release.tests.test_puxar` → antes 89 OK, depois **92 OK**; casos novos: a configuração `prd` (em três grafias) aborta, a vazia aborta, a de outro ambiente aborta, e o Job passa `kamba`/`stg`. **Medido na CLI, alvo `staging` com as chaves de produção** (`smoke-guarda --ambiente staging --numero +999000000001 …`): **antes**, na `main` (`a9b4dea6`), `--projecto prod` → `ABORTADO: … 'prod', o de producao` e `--projecto kamba --configuracao prd` → erro do argparse (o par não existia); **depois**, `--projecto kamba --configuracao prd` → `ABORTADO: o projecto e a configuracao de segredos sao 'kamba' e 'prd', os de producao`, exit 1, também com `PRD ` em maiúsculas e espaço; sem `--configuracao` → exit 2; `--configuracao stg` → `ABORTADO` pela falta das listas de produção, que é o comportamento desenhado. A linha do alvo do `Makefile`, corrida com `SMOKE_CONFIGURACAO=prd`, dá o mesmo `ABORTADO`. O `Makefile` e o `puxar.py` mudaram por decisão do fundador de 2026-12-13, «Aceito 1 e 2 (rec.)» |
+| 4 — nos servidores só muda o `--project` | **satisfeito** | `cloud_init` do `host-base` renderizado com OpenTofu 1.10.6 em contentor, para `staging` e `prod`, na `main` e no ramo: mudam as duas `referencia=` (`staging/…` e `prod/…` → `kamba/…`, de onde sai o `--project`) e linhas de comentário YAML; os dois `--config` já estavam em `stg`/`prd` (KAM-342) |
+| 5 — canon | **satisfeito** | Dicionário 1.178 (*proposta*); `../docs/tecnica/09_Topologia_Operacao_Escala.md` 1.11; releitura no critério 5 do KAM-075; dívida 163 riscada (`../docs/dividas-documentais.md` 1.132) |
+
+| DoD | Estado | Evidência |
+|---|---|---|
+| Critérios com o comando e a saída | **satisfeito** | A tabela acima |
+| O `env_lint` antes e depois | **satisfeito** | Critério 2 |
+| Nenhum segredo, endereço ou dado pessoal | **satisfeito** | O diff só tem nomes de projecto, de configuração e referências |
 
 ---
 
@@ -6726,3 +6800,4 @@ Medido na árvore do ramo `fix/KAM-342-slug-do-doppler-no-cloud-init`, sobre a `
 | 1.86 | Dezembro 2026 | Escrita como 1.85, renumerada para 1.86 na integração do #394; renumera-se outra vez se outra fundir antes. **KAM-328: a reinstalação e a primeira implantação em `staging`.** O 403 do GHCR fica CONFIRMADO como a credencial do `ghcr.io` no nó, que o fundador mandou tirar. A primeira puxada falhada tinha tirado a marca `base-preparada`. A reinstalação implantou a `corrida` 16 (`60f81ebe`), repôs a marca e gravou `implantado` com o *smoke* `abortado`. O critério 6 fica satisfeito. | Equipa KAMBÁ |
 | 1.87 | Dezembro 2026 | **KAM-333, decisão «3A» do fundador de 2026-12-11:** na lista fechada do arranque de `prod`, a entrada do `worker-canal-entrada` passa do `KAMBA_SECRET_AGR_INTERNAL_TOKEN` para o `KAMBA_SECRET_HND_INTERNAL_TOKEN`, a credencial própria que apresenta ao HND. | Equipa KAMBÁ |
 | 1.88 | Dezembro 2026 | Escrita como 1.87 e renumerada na integração, depois da 1.87 do KAM-333; o ticket foi escrito como KAM-341 e passou a KAM-342, que o #407 tomou o número. **KAM-342** acrescentado e entregue no mesmo PR: o `cloud-init` do `host-base` (WireGuard e *break-glass*) e o *runbook* de exportação pedem ao Doppler a configuração pelo *slug* (`stg`, `prd`), que o fundador confirmou a 2026-12-11. **Aresta recíproca:** o `Bloqueia` do KAM-075. | Equipa KAMBÁ |
+| 1.89 | Dezembro 2026 | **KAM-344** acrescentado e entregue no mesmo PR, por decisão do fundador de 2026-12-11 («kamba (stg, prd)»; «B, ticket próprio») e de 2026-12-13 para o `Makefile` e o `puxar.py` («Aceito 1 e 2 (rec.)»): o projecto Doppler passa a `kamba`, e o gate 2 e a guarda do *smoke* separam os ambientes pelo par (projecto, configuração). Releitura no critério 5 do KAM-075; o critério 4 do KAM-342 perde a dependência do `--project`. **Arestas recíprocas:** o `Bloqueia` do KAM-075 e do KAM-342. | Equipa KAMBÁ |

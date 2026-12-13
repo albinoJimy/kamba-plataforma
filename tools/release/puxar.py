@@ -408,8 +408,13 @@ def _puxar(opcoes, pasta: Path, correr: Correr, extrair, alertar, agora, conta: 
     if estado == "implantado":
         # shortcut: a guarda corre sem número de teste nem listas de produção, e aborta sempre;
         # rever quando houver o número de teste e as listas de produção (KAM-102).
+        # KAM-344: o par de segredos que o `env.yaml` da árvore da *release* declara
+        # (`kamba`, `stg`); um par em falta passa vazio e a guarda aborta.
+        segredos = (smoke._env_yaml(arvore, AMBIENTE) or {}).get("segredos") or {}
         guarda = na_arvore(
-            "smoke-guarda", "--ambiente", AMBIENTE, "--numero", "", "--projecto", AMBIENTE,
+            "smoke-guarda", "--ambiente", AMBIENTE, "--numero", "",
+            "--projecto", str(segredos.get("projecto") or ""),
+            "--configuracao", str(segredos.get("configuracao") or ""),
             "--graph-base", f"https://{smoke.ANFITRIAO_DA_META}",
         )
         # A guarda que passa ainda não é um *smoke*: sem ele, `inconclusivo`, nunca `verde`.

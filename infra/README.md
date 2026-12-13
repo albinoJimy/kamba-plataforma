@@ -155,32 +155,41 @@ que **não** verifica está em [`../tools/env_lint/README.md`](../tools/env_lint
 
 ---
 
-## 4. O mapeamento ambiente → projecto de segredos
+## 4. O mapeamento ambiente → (projecto, configuração) de segredos
 
-| Ambiente | Projecto | Cofre | Fonte |
-|---|---|---|---|
-| `dev` | `local` — sem projecto remoto | nenhum | doc 09 §6: «Local, não reutilizáveis» |
-| `staging` | `staging` | Doppler | doc 09 §6: «Projecto Doppler `staging`» |
-| `prod` | `prod` | Doppler | doc 09 §6: «Projecto `prod`» |
+| Ambiente | Projecto | Configuração | Cofre | Fonte |
+|---|---|---|---|---|
+| `dev` | `local` — sem projecto remoto | `dev` | nenhum | doc 09 §6: «Local, não reutilizáveis» |
+| `staging` | `kamba` | `stg` | Doppler | doc 09 §6 (1.11) e decisão do fundador de 2026-12-11 |
+| `prod` | `kamba` | `prd` | Doppler | doc 09 §6 (1.11) e decisão do fundador de 2026-12-11 |
 
-**Os projectos são criados pelo KAM-010, que já está entregue.** Este ticket
-define o mapeamento e **falha quando ele é violado**; não cria projectos e não
-toca no cofre.
+**Os projectos são criados pelo KAM-010, que já está entregue.** O `env.yaml`
+define o mapeamento e o gate 2 **falha quando ele é violado**; não se criam
+projectos aqui nem se toca no cofre.
+
+**O que separa os ambientes é o par, e não o projecto** (KAM-344). O fundador
+decidiu a 2026-12-11 que há um só projecto Doppler, `kamba`, com uma
+configuração por ambiente («kamba (stg, prd)»), e que a mudança ia em ticket
+próprio («B, ticket próprio»). O gate 2 recusa dois ambientes no mesmo par
+(`par-repetido`) e uma configuração que não seja a que a tabela do
+`modules/host-base/main.tf` pede ao ambiente (`configuracao-divergente-do-modulo`), e um argumento
+`ambiente` passado aos módulos por `envs/<e>/` que não seja `local.env.ambiente`
+nem `"<e>"` (`ambiente-do-modulo-divergente`): é dele que sai a configuração.
 
 Uma referência de segredo tem a forma `<projecto>/<ID_EM_MAIÚSCULAS>`, onde o
-`ID` é um `id` de `../ops/secrets-inventory.yaml`. Escrever
-`prod/META_APP_SECRET` dentro de `envs/staging/` faz o gate 2 falhar com
-`segredo-de-outro-ambiente` — que é o teste negativo do critério 5.
+`ID` é um `id` de `../ops/secrets-inventory.yaml`, e lê-se na configuração do
+ambiente. Escrever a referência de um projecto que não é o do ambiente — p. ex.
+`local/META_APP_SECRET` dentro de `envs/staging/` — faz o gate 2 falhar com
+`segredo-de-outro-ambiente`. **Uma referência `kamba/<ID>` já não diz se é de
+`staging` ou de `prod`:** o teste negativo do critério 5 passou da referência
+para o par (releitura no bloco do KAM-075, EPIC-08).
 
-> **Uma divergência que este ticket teve de resolver para escrever a tabela.**
-> O `../ops/runbooks/secrets-export.md` escreve `--project kamba --config stg` (o
-> `--config` passou ao *slug* do Doppler no KAM-342), isto é **um** projecto `kamba`
-> com três configurações. O doc 09 §6 e o código
-> (`../packages/core-ts/src/secrets/doppler.ts`, que recusa o arranque quando
-> `config != ambiente`) dizem **três projectos** chamados `dev`, `staging` e
-> `prod`. Seguiu-se o doc 09 e o código, porque o comando do runbook está
-> marcado **NÃO VERIFICADO** nesse mesmo ficheiro. Registado em
-> `../docs/dividas-documentais.md`; resolve-se com uma conta Doppler, que não existe.
+> **A divergência que o KAM-075 teve de resolver para escrever a tabela está
+> fechada.** O `../ops/runbooks/secrets-export.md` escrevia **um** projecto
+> `kamba`; o doc 09 §6 e o código diziam três projectos com os nomes dos
+> ambientes, e seguiu-se o doc 09. O fundador fixou a forma do *runbook* a
+> 2026-12-11, e o KAM-344 passou-a ao `env.yaml`, ao doc 09 §6 e ao gate 2
+> (dívida 163 de `../docs/dividas-documentais.md`, paga).
 
 ---
 

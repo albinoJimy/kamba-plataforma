@@ -17,7 +17,7 @@ de `main` — alteração de regra de bloqueio, que é decisão do fundador.
 | 1 — a matriz é verificada contra a configuração real | Lê as 7 linhas da §2 e as 5 da §7 de `infra/ENVIRONMENTS.md` e compara cada token com `infra/envs/*/env.yaml` | `matriz-divergente`, `matriz-linha-em-falta`, `matriz-linha-a-mais`, `configuracao-sem-a-chave` |
 | 3 — restaurar um *backup* de `prod` em `staging` falha por controlo | Nenhum ambiente além de `prod` pode ter `prod` em `dados.restauro_de` | `restauro-de-prod`, `restauro-desconhecido`, `restauro-mal-formado` |
 | 4 — `real` exige decisão D1 e `apd_ref` | `dados.classe: real` sem `decisao_d1` ou sem `apd_refs` falha; as duas formas são validadas | `real-sem-d1`, `real-sem-apd-ref`, `d1-mal-formada`, `d1-sem-classe-real`, `apd-ref-mal-formada`, `classe-desconhecida`, `etiqueta-de-classe-divergente` |
-| 5 — mapeamento ambiente → projecto, e um segredo de `prod` em `staging` falha | Os três projectos são distintos; uma referência `<projecto>/<ID>` dentro de `infra/envs/<e>/` tem de ser do projecto de `<e>` | `projecto-repetido`, `projecto-local-fora-de-dev`, `projecto-em-falta`, `chave-partilhada-entre-ambientes`, `segredo-de-outro-ambiente`, `segredo-fora-de-um-ambiente`, `segredo-fora-do-inventario`, `segredo-nao-existe-no-ambiente` |
+| 5 — mapeamento ambiente → (projecto, configuração), e um segredo de outro ambiente falha | Os três pares (projecto, configuração) são distintos e a configuração é a que o `host-base` pede (KAM-344); uma referência `<projecto>/<ID>` dentro de `infra/envs/<e>/` tem de ser de um projecto de `<e>` | `par-repetido`, `configuracao-divergente-do-modulo`, `ambiente-do-modulo-divergente`, `projecto-local-fora-de-dev`, `projecto-em-falta`, `chave-partilhada-entre-ambientes`, `segredo-de-outro-ambiente`, `segredo-fora-de-um-ambiente`, `segredo-fora-do-inventario`, `segredo-nao-existe-no-ambiente` |
 | 6 — 0 recursos proprietários sem equivalente | Nenhum `.tf` fora de `infra/modules/provider-*/` declara `resource`, `data` ou `provider` | `recurso-fora-da-costura` |
 | (Detalhes Técnicos) DNS com TTL baixo | `dns.ttl_segundos` presente e ≤ 300 (***proposta***, não medição) | `ttl-ausente`, `ttl-acima-do-proposto` |
 | (transversal) Esquema e estrutura | Os três `env.yaml` existem, declaram o ambiente da sua pasta, e não têm chaves que o leitor não conheça. E **só existem três pastas** em `infra/envs/`: uma quarta era invisível a quatro das cinco verificações | `ambiente-em-falta`, `ambiente-mal-declarado`, `ambiente-desconhecido`, `chave-desconhecida`, `dados-ausente`, `segredo-nomeado-ausente-do-inventario`, `versao-desconhecida` |
@@ -57,11 +57,33 @@ Uma referência de segredo tem a forma `<projecto_de_segredos>/<ID_EM_MAIÚSCULA
 - O **`ID`** é um `id` do inventário do KAM-010 (`ops/secrets-inventory.yaml`),
   em maiúsculas.
 
+**A referência não diz o ambiente; o par diz** (KAM-344, decisão do fundador de
+2026-12-11, «B, ticket próprio»). Há um só projecto Doppler, `kamba`, e a chave
+de cada ambiente lê-se na sua **configuração** (`segredos.configuracao`: `stg`,
+`prd`), que o `infra/modules/host-base/main.tf` deriva do ambiente pela tabela
+`configuracao_do_cofre`. O lint exige que a configuração declarada seja a da
+tabela (`configuracao-divergente-do-modulo`) e que nenhum par se repita
+(`par-repetido`).
+
 Nada disto se escreve duas vezes. A consequência é que «chaves Meta e do
 facilitador **distintas** por ambiente» (doc 09 §6) passa a ser **consequência**
-de três projectos distintos, e não disciplina de quem escreve. O lint não
-confia nessa consequência: calcula as três referências de `meta_app_secret` e
-de `proxypay_api_key` e exige que sejam diferentes duas a duas.
+de três pares distintos, e não disciplina de quem escreve. O lint não confia
+nessa consequência: calcula a chave de `meta_app_secret` e de
+`proxypay_api_key` em cada ambiente — a referência mais a configuração — e
+exige que sejam diferentes duas a duas.
+
+**O que se perdeu com um só projecto, e tem de ser dito:** uma referência
+literal `kamba/<ID>` escrita em `infra/envs/staging/` já não se distingue de uma
+copiada de `prod` — lê-se com a configuração que o argumento `ambiente` do
+módulo dá. A separação passou da referência para dois sítios, e o lint vê os
+dois: a tabela do `host-base`, que o canário muta e o `db/tests/test_breakglass.py`
+fixa, e o argumento `ambiente` que cada raiz de `infra/envs/<e>/` passa aos
+módulos, que só pode ser `local.env.ambiente` (com o `local.env` lido do
+`env.yaml` da própria pasta) ou o literal `"<e>"`
+(`ambiente-do-modulo-divergente`). Sem isto, um `ambiente = "prod"` em
+`infra/envs/staging/main.tf` dava ao *host* de staging as chaves de produção
+com zero achados (revisão adversarial do KAM-344). Os comentários da tabela
+não contam, e um ambiente repetido nela é ilegível (código 2).
 
 ## 3. O que este verificador NÃO cobre
 

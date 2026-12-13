@@ -463,8 +463,8 @@ runcmd:
   # (a) O PROJECTO NAO SE DEITA FORA. A primeira versao fazia `cut -d/ -f2` e
   #     usava so a segunda metade da referencia — ou seja, deitava fora
   #     exactamente o **projecto**, que e a metade que todo o criterio 5
-  #     existe para preservar («tres projectos distintos dao tres referencias
-  #     distintas»). O comando ficava a depender de um projecto implicito
+  #     existe para preservar (com o `--config`, «tres pares distintos dao
+  #     tres chaves distintas»). O comando ficava a depender de um projecto implicito
   #     configurado fora da IaC, que e a forma de um host de `staging` ler um
   #     segredo de `prod` sem ninguem notar. Agora passam-se as duas metades.
   #
@@ -480,7 +480,8 @@ runcmd:
   # `ops/runbooks/secrets-export.md` §7, e nenhum destes correu.
   #
   # A configuracao e o *slug* do Doppler (`stg`, `prd`), e nao o nome do
-  # ambiente: os projectos foram criados com ele (KAM-342).
+  # ambiente (KAM-342); o projecto e `kamba` nos dois, e e o par que os separa
+  # (KAM-344).
   - |
     set -euo pipefail
     referencia='${referencia_do_segredo_wireguard}'

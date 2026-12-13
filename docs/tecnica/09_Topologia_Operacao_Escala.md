@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Técnica — Topologia, Operação e Escala |
-| Versão | 1.10 |
+| Versão | 1.11 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `00_Arquitectura_Solucao.md`, `../exploracao/11-arquitetura-detalhada-engenharia.md` §1, §10, §11, `../exploracao/08-arquitetura-tecnica-v2.md` §7–§8 |
@@ -228,7 +228,7 @@ Folga alvo: ≤ 65% de memória e ≤ 60% de CPU em hora de ponta; alarme a 80%.
 | Meta | Mocks do webhook (corpo assinado com segredo de teste) | **Número de teste** da app Meta de *staging* (WABA de teste) e, na semana 1–3, 1–3 números +244 reais para o spike de coexistência (H3) | Números dos clientes via Embedded Signup v4 |
 | Facilitador | Mock | **Sandbox ProxyPay** (`api.sandbox.proxypay.co.ao`; OPG: `900000000` aceita, `900002004` timeout, `900003000` recusa — CONFIRMADO) e sandbox AppyPay (INDÍCIO) | Produção por PME |
 | LLM | Chave de teste com *budget* mínimo | Chave própria, *budget* baixo; Langfuse v4 **só aqui**, dados sintéticos | Chaves virtuais por tenant |
-| Segredos | Local, não reutilizáveis | Projecto Doppler `staging` | Projecto `prod`; chaves Meta e do facilitador distintas por ambiente |
+| Segredos | Local, não reutilizáveis | Projecto Doppler `kamba`, configuração `stg` | Projecto `kamba`, configuração `prd`; chaves Meta e do facilitador distintas por ambiente |
 | Acesso | Equipa | Equipa | Break-glass auditado |
 | Factura AGT | Mock | Sandbox do parceiro (Vero: sandbox que não submete à AGT, INDÍCIO) | Produção |
 
@@ -627,3 +627,4 @@ Isto soma-se ao custo técnico do doc 09 §9; com 10 PMEs são ~13 a ~45 USD/mê
 | 1.8 | Dezembro 2026 | **KAM-288**: a linha do `pay` no §3.1 diz o papel de base com que corre (o `kamba_pay_encomendas`, revisão `0097`, decisão 1A do fundador de 2026-12-03) em vez de o anunciar para antes de `prod`. O serviço continua fora do *compose* de `prod`. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.9 | Dezembro 2026 | KAM-257: §2, a linha do ADR-014 e a do `minio` — a D6 fechou por SeaweedFS no k3s dos servidores do fundador (decisão dele de 2026-12-05, `00_Arquitectura_Solucao.md` §13.3); deixam de dizer «ou S3 gerido». | Equipa KAMBÁ |
 | 1.10 | Dezembro 2026 | **KAM-255**, por decisão do fundador de 2026-12-05 (opção A, respondida no chat da coordenação; B, a borda em `data`, e C, um contentor intermédio, recusadas), que muda o critério do *gate* de redes: a regra 2 do §3.2 ganha a quinta rede, `sto`, interna e só com o `proxy-tls` e o `seaweedfs`: a borda lê por ela um objecto da classe `arte` por URL assinado, sem entrar em `data`. A `compose_prod lint` recusa um terceiro membro. | Equipa KAMBÁ |
+| 1.11 | Dezembro 2026 | **KAM-344**, por decisão do fundador de 2026-12-11 («kamba (stg, prd)»; «B, ticket próprio»): a linha «Segredos» do §6 passa de um projecto Doppler por ambiente a um só projecto, `kamba`, com a configuração `stg` em `staging` e `prd` em `prod`. As chaves continuam distintas por ambiente, porque o que as separa é o par (projecto, configuração), que o *gate* 2 verifica. | Equipa KAMBÁ |
