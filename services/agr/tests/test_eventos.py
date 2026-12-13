@@ -2437,8 +2437,8 @@ class TestHandlers(unittest.TestCase):
         self.assertIsNotNone(accoes.cliente)
         self.assertIsNone(accoes.dono_por)
 
-    def test_o_order_cancelled_sem_referencia_avisa_o_cliente_e_os_outros_motivos_nao(self) -> None:
-        """KAM-343, criterio 12: a referencia que nao pode ser gerada chega ao cliente."""
+    def test_o_order_cancelled_do_dono_avisa_o_cliente_e_o_sem_referencia_nao(self) -> None:
+        """KAM-343, decisao M1: a recusa e o silencio do dono chegam ao cliente."""
         def accoes(motivo: str):
             return handlers.accoes_de(
                 env.ler_envelope(
@@ -2449,13 +2449,31 @@ class TestHandlers(unittest.TestCase):
                 conversation_id=CONVERSA,
             )
 
-        aviso = accoes("sem_referencia").cliente
-        self.assertIsNotNone(aviso)
-        self.assertEqual(aviso.texto, handlers.TEXTOS[("vendedor", "order.cancelled")])
-        self.assertIn("referência", aviso.texto)
         # Os motivos do COM: `CAUSA_DA_RECUSA` e `CAUSA_DO_SILENCIO` do `owner_confirmation.ts`.
-        for outro in ("dono_recusa", "ttl", ""):
+        for motivo in ("dono_recusa", "ttl"):
+            aviso = accoes(motivo).cliente
+            self.assertIsNotNone(aviso, motivo)
+            self.assertEqual(aviso.texto, handlers.TEXTOS[("vendedor", "order.cancelled")])
+        # O `sem_referencia` ja avisou pelo `payment.reference_failed` (decisao A).
+        for outro in ("sem_referencia", ""):
             self.assertIsNone(accoes(outro).cliente, outro)
+
+    def test_a_referencia_recusada_avisa_o_cliente(self) -> None:
+        """KAM-343, criterio 12 (decisao A): o `payment.reference_failed` fala com o cliente."""
+        accoes = handlers.accoes_de(
+            env.ler_envelope(
+                envelope_cru(
+                    tipo="payment.reference_failed",
+                    payload={"order_id": CONTACTO, "motivo": "sem_conta"},
+                )
+            ),
+            subscricao=subscricao_de("vendedor", "payment.reference_failed", "cliente"),
+            contact_id=CONTACTO,
+            conversation_id=CONVERSA,
+        )
+        self.assertIsNotNone(accoes.cliente)
+        self.assertIn("referência", accoes.cliente.texto)
+        self.assertIsNone(accoes.dono_por)
 
     def test_o_stock_low_avisa_o_dono_e_nao_fala_ao_cliente(self) -> None:
         """O terceiro par que estava no `AO_DONO`, agora pelo `registry/`.

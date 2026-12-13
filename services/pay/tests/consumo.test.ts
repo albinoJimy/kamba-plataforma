@@ -99,6 +99,31 @@ describe("consumo: o efeito encaminha cada evento do pay", () => {
   });
 });
 
+describe("consumo: a recusa definitiva avisa o cliente (KAM-343, criterio 12)", () => {
+  it("sem conta, o payment.reference_failed sai na transaccao do consumo", async () => {
+    m = await montar({ semProxyPay: true });
+    const { efeito, outcomes } = efeitoDe(m);
+    await efeito(bd(m), envelope("order.created"));
+    assert.deepEqual(outcomes, ["alerta:pay_cobranca_recusada_sem_conta", "referencia_recusada"]);
+    assert.deepEqual(m.base.recusas, [`${TENANT} ${ENCOMENDA} {"order_id":"${ENCOMENDA}","motivo":"sem_conta"}`]);
+  });
+
+  it("acima do tecto, tambem", async () => {
+    m = await montar({ tecto: 1n });
+    const { efeito } = efeitoDe(m);
+    await efeito(bd(m), envelope("order.created"));
+    assert.equal(m.base.recusas.length, 1);
+    assert.match(m.base.recusas[0] ?? "", /"motivo":"tecto"/);
+  });
+
+  it("a encomenda emitida nao emite recusa nenhuma", async () => {
+    m = await montar();
+    const { efeito } = efeitoDe(m);
+    await efeito(bd(m), envelope("order.created"));
+    assert.deepEqual(m.base.recusas, []);
+  });
+});
+
 describe("consumo: as subscricoes de staging dizem os mesmos eventos", () => {
   it("cada evento do efeito tem a linha do pay, e o pay nao subscreve mais nenhum", () => {
     const texto = readFileSync(new URL("db/subscricoes_staging.py", RAIZ), "utf8");

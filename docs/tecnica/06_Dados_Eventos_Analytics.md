@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Técnica — Dados, Eventos e Analytics (EVT e DAT) |
-| Versão | 1.12 |
+| Versão | 1.13 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../exploracao/11-arquitetura-detalhada-engenharia.md` §2, §3, §8; `../exploracao/13-big-picture-ecossistema.md` §9.5; `../exploracao/06-expansao-plataforma.md` §3, §5 |
@@ -148,6 +148,7 @@ Chave de ordem = `agregado`. Consumidores marcados «†» exigem ordem por agre
 | `payment.confirmed` | PAY, **só** por callback autenticado (ADR-013) | COM†, AGR, REP, DAT, Score (D) | order | P0 | P |
 | `payment.manual_confirmed` | PAY (`ManualProvider`; confirmação humana auditada, limite de valor) | COM†, **AGR**, DAT (contado à parte) | order | P0 | P |
 | `payment.failed` / `payment.expired` | PAY (valor ou referência divergente / TTL) | HND (humano), COM†, DAT | order | P0 | P |
+| `payment.reference_failed` | PAY (recusa definitiva da referência no `order.created`: sem conta, tecto; KAM-343) | AGR (avisa o cliente), DAT | order | P0 | P |
 | `billing.cycle_paid` | PAY (projecção do ledger: a cobrança do ciclo da assinatura fica `paga`, por evento autenticado ou por confirmação de ops com dupla aprovação; KAM-059) | régua de cobrança (KAM-058), DAT | billing_cycle | P0 | P |
 | `quote.requested` | AGR (pedido de orçamento de um produto `sob_consulta`, na transacção da `quote_requests`; um pedido repetido em dez minutos não emite; KAM-123) | DAT; o aviso ao dono é o credor KAM-220 | quote | P0 | P |
 | `quote.sent` | AGR (proposta enviada ao cliente depois do botão do dono, ou libertada quando a janela abre; KAM-123) | DAT | quote | P0 | P |
@@ -677,3 +678,4 @@ O Score tem contrato próprio com consentimento da PME por exportação, versão
 | 1.10 | Novembro 2026 | KAM-224: §5 — entra o `agent.replied`, a resposta de um turno do AGR (decisão 2 do fundador de 2026-11-19, bloco do KAM-217). Agregado `conversation`, com o `conversation_id`; classe **P0**: o *payload* leva o `reply_id` e os identificadores, e **o texto fica na `platform.agent_replies`**, que os consumidores leem por ele — a regra do §7.1, sem PII crua em eventos | Equipa KAMBÁ |
 | 1.11 | Novembro 2026 | KAM-122: §5 — entra o `content.approved`, a aprovação de um item do módulo social pelo dono, que o dicionário §3.7 já nomeava (emenda 1.137). Agregado `content_item`, com o `content_item_id`; classe **P0**: o *payload* leva o `content_item_id` e a `versao` do item, e **a legenda e a arte ficam na `platform.content_items` e no STO**. Sem consumidor no Piloto: os publicadores de redes são Diferidos (D13) | Equipa KAMBÁ |
 | 1.12 | Dezembro 2026 | KAM-277: §5 — o COM deixa de ser consumidor do `order.created`: a reserva é na transacção que cria a encomenda, para que a referência só nasça com stock guardado. Nenhum contrato muda. Decisão do fundador de 2026-12-01, no bloco do KAM-277 (EPIC-05), 2A. | Equipa KAMBÁ |
+| 1.13 | Dezembro 2026 | KAM-343: §5 — entra o `payment.reference_failed`, emitido pelo serviço de pagamentos quando recusa a referência de vez (sem conta, tecto), para o AGR avisar o cliente com a janela aberta (decisão A do fundador de 2026-12-13). O cancelamento por prazo da encomenda sem cobrança continua, e passa a só libertar o stock. | Equipa KAMBÁ |

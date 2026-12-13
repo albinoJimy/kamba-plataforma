@@ -303,11 +303,15 @@ TEXTOS: Final[Mapping[tuple[str, str], str]] = {
     ("vendedor", "order.expired"): (
         "O seu pedido expirou e foi libertado. Se ainda quiser, podemos fazer outro."
     ),
-    # KAM-343, criterio 12: so com o motivo `sem_referencia` (ver `MOTIVOS_AO_CLIENTE`).
-    # Texto *proposta*, por rever pelo fundador.
+    # KAM-343, criterio 12 (decisao A do fundador de 2026-12-13): a recusa definitiva do
+    # servico de pagamentos chega no `order.created`, com a janela ainda aberta.
+    ("vendedor", "payment.reference_failed"): (
+        "Não foi possível gerar a referência de pagamento do seu pedido; a loja vai contactá-lo."
+    ),
+    # KAM-343 (decisao M1 do fundador de 2026-12-13): so com os motivos do dono (ver
+    # `MOTIVOS_AO_CLIENTE`).
     ("vendedor", "order.cancelled"): (
-        "Não foi possível gerar a referência de pagamento do seu pedido, e ele foi "
-        "cancelado. Se ainda quiser, podemos fazer outro."
+        "A loja não confirmou o seu pedido. Se ainda quiser, podemos fazer outro."
     ),
     ("servicos", "booking.created"): "A sua marcação está confirmada.",
     ("servicos", "booking.reminder_due"): (
@@ -598,13 +602,13 @@ def contacto_do_evento(envelope: Envelope, contactos: PortaDeContacto) -> str:
     )
 
 
-#: Os motivos do `order.cancelled` que o cliente ouve (KAM-343, criterio 12). So o
-#: `sem_referencia` (`MOTIVO_SEM_REFERENCIA` do `@kamba/core-ts/pagamentos`): a encomenda
-#: que o servico de pagamentos recusou (sem conta, tecto) e o COM cancelou por prazo,
-#: depois de o `MSG_PEDIDO_REGISTADO` ter prometido o aviso «aqui». Um cancelamento do
-#: dono ou do proprio cliente tem outro caminho, e um texto sobre a referencia era falso.
+#: Os motivos do `order.cancelled` que o cliente ouve (KAM-343, decisao M1 do fundador):
+#: a recusa do dono e o silencio dele (`CAUSA_DA_RECUSA` e `CAUSA_DO_SILENCIO` do
+#: `owner_confirmation.ts`), depois de o `MSG_PEDIDO_REGISTADO` ter prometido o aviso
+#: «aqui». O `sem_referencia` fica calado: a recusa do servico de pagamentos ja avisou
+#: pelo `payment.reference_failed` (decisao A), e o cancelamento so liberta o stock.
 MOTIVOS_AO_CLIENTE: Final[Mapping[str, tuple[str, ...]]] = {
-    "order.cancelled": ("sem_referencia",),
+    "order.cancelled": ("dono_recusa", "ttl"),
 }
 
 

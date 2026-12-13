@@ -79,6 +79,8 @@ export class BaseFalsa {
     };
     return this.estado.factos.flatMap((f) => (mapa[f.tipo] === undefined ? [] : [mapa[f.tipo] as string]));
   }
+  /** Os `payment.reference_failed` emitidos (KAM-343): `<tenant> <encomenda> <payload>`. */
+  readonly recusas: string[] = [];
   /** As trancas da encomenda pedidas, pela ordem (`SQL_TRANCAR_COBRANCA_DA_ENCOMENDA`). */
   readonly trancas: string[] = [];
 
@@ -187,6 +189,9 @@ export class BaseFalsa {
               Date.parse(c.valid_until) > Date.parse(String(v[2])),
           )
           .sort((a, b) => Date.parse(a.valid_until) - Date.parse(b.valid_until));
+      case "SQL_EMITIR_RECUSA":
+        this.recusas.push(`${String(v[0])} ${String(v[1])} ${String(v[2])}`);
+        return [{ event_id: "evento" }];
       case "SQL_ESTADO_DA_COBRANCA":
         return [...e.cobrancas.values()].filter((c) => doTenant(c) && c.id === v[0]);
       default:

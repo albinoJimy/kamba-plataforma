@@ -139,9 +139,15 @@ subscriptions:
     versao: 1
     notifica:
       - cliente
-  # KAM-343, criterio 12: so o motivo `sem_referencia` fala com o cliente
-  # (`MOTIVOS_AO_CLIENTE` do `eventos/handlers.py`).
+  # KAM-343: so os motivos do dono falam com o cliente (`MOTIVOS_AO_CLIENTE` do
+  # `eventos/handlers.py`, decisao M1 do fundador).
   - tipo: order.cancelled
+    versao: 1
+    notifica:
+      - cliente
+  # KAM-343, criterio 12 (decisao A do fundador): a referencia que o servico de
+  # pagamentos recusou, com a janela ainda aberta.
+  - tipo: payment.reference_failed
     versao: 1
     notifica:
       - cliente
