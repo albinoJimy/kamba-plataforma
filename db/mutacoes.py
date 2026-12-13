@@ -3428,9 +3428,9 @@ MUTACOES = [
     ('modos: o silencio do dono passa de 30 minutos a 30 segundos', MO_CONTRATO,
      "export const SILENCIO_DO_DONO_MS = 30 * 60 * 1_000;",
      "export const SILENCIO_DO_DONO_MS = 30 * 1_000;", "tests_modos"),
-    ('modos: as 24 h sem humano passam a 24 minutos', MO_CONTRATO,
-     "export const SEM_HUMANO_MS = 24 * 60 * 60 * 1_000;",
-     "export const SEM_HUMANO_MS = 24 * 60 * 1_000;", "tests_modos"),
+    ('modos: as 23 h sem humano passam a 23 minutos', MO_CONTRATO,
+     "export const SEM_HUMANO_MS = 23 * 60 * 60 * 1_000;",
+     "export const SEM_HUMANO_MS = 23 * 60 * 1_000;", "tests_modos"),
     # KAM-326: a tabela de colapso saiu com a v3, e o que esta mutacao mede
     # passou a ser o contrario -- o `dono` volta a sair como `humano`.
     ('modos: o modo `dono` volta a sair como `humano` no evento', MO_EVENTOS,

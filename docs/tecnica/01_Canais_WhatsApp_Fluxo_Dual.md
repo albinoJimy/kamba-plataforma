@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Técnica — Canais WhatsApp e Fluxo Dual |
-| Versão | 1.9 |
+| Versão | 1.10 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `00_Arquitectura_Solucao.md`, `evidencia/E1_Meta_WhatsApp.md`, `evidencia/E4_Stack_Licencas.md`, `../exploracao/11-arquitetura-detalhada-engenharia.md` §6 |
@@ -568,7 +568,7 @@ stateDiagram-v2
     dono --> bot: dono devolve com comando
     dono --> humano: dono abre conversa no Chatwoot
     humano --> bot: conversa resolvida no Chatwoot
-    humano --> pausada: sem resposta humana em 24h
+    humano --> pausada: sem resposta humana em 23h
     pausada --> bot: cliente escreve de novo apos aviso
     bot --> pausada: opt out do cliente
     bot --> pausada: pausa pedida pelo assistente
@@ -580,7 +580,7 @@ stateDiagram-v2
 | bot → dono | `smb_message_echoes` cujo `wamid` **não** está em `outbound_messages` (não foi enviada por nós) | — |
 | dono → bot | Cliente escreve depois de `silencio_dono_min` sem actividade do dono, **ou** o dono envia o comando `/bot` | `silencio_dono_min = 30` |
 | humano → bot | Webhook Chatwoot `conversation_status_changed` → `resolved` | — |
-| qualquer → pausada | Opt-out «PARAR»; ou 24 h sem humano após handoff | — |
+| qualquer → pausada | Opt-out «PARAR»; ou 23 h sem humano após handoff (KAM-343) | — |
 | bot → pausada | `pausa_do_assistente`: o AGR pausa por *handoff* degradado ou por abuso (emenda aceite a 2026-12-10, KAM-329) | — |
 | pausada → bot | `cliente_reactivou`: o cliente toca em «Continuar» depois do aviso do `ConsentGate` (KAM-329) | — |
 
@@ -920,3 +920,4 @@ Correcção face ao documento exploratório: `../exploracao/10` e `../exploracao
 | 1.7 | Dezembro 2026 | KAM-257: §14, L12 — a localização de objecto de mídia deixa de ser decisão aberta: a D6 fechou por SeaweedFS no k3s dos servidores do fundador (decisão dele de 2026-12-05, `00_Arquitectura_Solucao.md` §13.3). | Equipa KAMBÁ |
 | 1.8 | Dezembro 2026 | KAM-327: §10.2 — emenda *proposta*, por aceitar, de um nono gatilho para a pausa que o AGR pede por *handoff* degradado ou por abuso; até lá a `PortaDeModos.pausar` fica por ligar. | Equipa KAMBÁ |
 | 1.9 | Dezembro 2026 | KAM-329: §10.2 — a emenda do nono gatilho é aceite pelo fundador a 2026-12-10 (opção A): `pausa_do_assistente`, `bot → pausada`, no diagrama e na tabela; e a linha `pausada → bot` diz que a reactivação é o «Continuar» depois do aviso do `ConsentGate`. | Equipa KAMBÁ |
+| 1.10 | Dezembro 2026 | KAM-343: §10.2 — o prazo sem humano depois do *handoff* passa de 24 h a **23 h**, pela decisão A do fundador de 2026-12-13: a janela de serviço da Meta conta da última mensagem do cliente, que é quase sempre a do pedido, e às 24 h as alternativas já não saíam como texto. O nome do gatilho (`sem_humano_24h`) não muda: é etiqueta de métrica e lista fechada do dicionário §3.20. | Equipa KAMBÁ |

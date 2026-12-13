@@ -320,8 +320,12 @@ export const SQL_EMITIR_MODE_CHANGED = `
  * **Pela passagem e não pela conversa**: uma volta que falhe a meio não perde nada, porque a
  * passagem continua por concluir e a volta seguinte volta a encontrá-la.
  */
-/** O prazo de uma passagem por concluir numa conversa pausada (KAM-343, critério 5). */
-export const PRAZO_DA_PASSAGEM_MS = 24 * 3_600_000;
+/**
+ * O prazo de uma passagem por concluir numa conversa pausada (KAM-343, critério 5): 23 h,
+ * pela decisão A do fundador de 2026-12-13, com a janela da Meta ainda aberta. O mesmo que
+ * o `SEM_HUMANO_MS`, de que a conversa pausada depende.
+ */
+export const PRAZO_DA_PASSAGEM_MS = 23 * 3_600_000;
 /** O prazo de uma passagem órfã: decisão 4A do fundador de 2026-12-13. */
 export const PRAZO_DA_ORFA_MS = 15 * 60_000;
 /** Quantas passagens por tenant numa volta. *Proposta*: a seguinte apanha o resto. */

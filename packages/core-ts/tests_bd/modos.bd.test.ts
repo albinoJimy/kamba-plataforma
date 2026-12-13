@@ -734,10 +734,10 @@ describe("os modos da conversa contra a base", () => {
       assert.equal((await estadoDe(conversa.id)).mode, "humano");
     });
 
-    it("**as passagens a expirar: a de uma conversa pausada com mais de 24 h, e a orfa em bot com mais de 15 min** (KAM-343)", async () => {
+    it("**as passagens a expirar: a de uma conversa pausada com mais de 23 h, e a orfa em bot com mais de 15 min** (KAM-343)", async () => {
       const casos = {
         pausada: { modo: "pausada", aberta: 25 * 3600_000 },
-        pausadaRecente: { modo: "pausada", aberta: 23 * 3600_000 },
+        pausadaRecente: { modo: "pausada", aberta: 22 * 3600_000 },
         orfa: { modo: "bot", aberta: 20 * 60_000 },
         orfaRecente: { modo: "bot", aberta: 5 * 60_000 },
         humano: { modo: "humano", aberta: 30 * 3600_000 },

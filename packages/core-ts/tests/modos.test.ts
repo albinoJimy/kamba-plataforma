@@ -298,8 +298,8 @@ describe("o job das 24 h (criterio 7)", () => {
     assert.equal(metricas.ler()[`${METRICA_TRANSICOES}:sem_humano_24h`], 1);
   });
 
-  it("sao 24 h, e nao a janela de servico da Meta", () => {
-    assert.equal(SEM_HUMANO_MS, 24 * 60 * 60 * 1000);
+  it("sao 23 h, uma antes de a janela de servico da Meta fechar (KAM-343, decisao A)", () => {
+    assert.equal(SEM_HUMANO_MS, 23 * 60 * 60 * 1000);
   });
 
   it("o predicado do SQL vem da tabela e nao de um modo escrito a mao", async () => {
