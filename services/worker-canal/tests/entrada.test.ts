@@ -24,6 +24,8 @@ import {
   identidadeDaEntrada,
   avisoPeloEnvio,
   maquinaDaEntrada,
+  MSG_LOJA_INDISPONIVEL,
+  mensagemEstatica,
 } from "../src/entrada.ts";
 import { CanalSemCredencialError } from "@kamba/core-ts/resposta";
 import {
@@ -390,5 +392,63 @@ describe("avisoPeloEnvio (KAM-329)", () => {
       throw new Error("rede");
     });
     await assert.rejects(outro(destino, { texto: "x", botoes: [] }), /rede/);
+  });
+});
+
+describe("KAM-343, criterio 11: a mensagem estatica de um tenant ou canal suspenso", () => {
+  const resultado = (saida: string | null) =>
+    ({
+      desfecho: "estado_recusou",
+      contexto: { tenant_id: "t-1", channel_id: "c-1" },
+      decisao: null,
+      saida,
+      conversationId: "v-1",
+      contactId: "k-1",
+      invocacao: null,
+      motivo: null,
+    }) as never;
+  const evento = { phoneNumberId: "pn-1" } as never;
+
+  it("**sai uma vez por contacto e bloco de 24 h, com estatica e doBot false**", async () => {
+    const pedidos: Record<string, unknown>[] = [];
+    const enviar = async (p: Record<string, unknown>) => (pedidos.push(p), { ok: true, id: "o", wamid: "w", kind: "service", repetido: false });
+    const saida = mensagemEstatica(enviar as never, undefined, () => 3 * 24 * 3_600_000 + 5);
+    await saida(resultado("mensagem_estatica"), evento);
+    assert.equal(pedidos.length, 1);
+    assert.equal(pedidos[0]?.estatica, true);
+    assert.equal(pedidos[0]?.doBot, false);
+    assert.equal(pedidos[0]?.idempotencyKey, "estatica:k-1:3");
+    assert.equal(pedidos[0]?.phoneNumberId, "pn-1");
+    assert.deepEqual(pedidos[0]?.corpo, { tipo: "texto", texto: MSG_LOJA_INDISPONIVEL });
+  });
+
+  it("nada sai sem a saida estatica (a mensagem de teste, um tenant activo) nem sem conversa", async () => {
+    const pedidos: unknown[] = [];
+    const saida = mensagemEstatica((async (p: unknown) => (pedidos.push(p), { ok: true })) as never);
+    await saida(resultado(null), evento);
+    await saida(resultado("mensagem_de_teste"), evento);
+    await saida({ ...(resultado("mensagem_estatica") as object), conversationId: null } as never, evento);
+    assert.equal(pedidos.length, 0);
+  });
+
+  it("um canal sem credencial nao parte o job, e outra falha sobe", async () => {
+    const semCredencial = mensagemEstatica((async () => {
+      throw new CanalSemCredencialError("sem_segredo");
+    }) as never);
+    await semCredencial(resultado("mensagem_estatica"), evento);
+    const outra = mensagemEstatica((async () => {
+      throw new Error("rede");
+    }) as never);
+    await assert.rejects(outra(resultado("mensagem_estatica"), evento));
+  });
+
+  it("**o encaminhador passa o resultado do CHR a saida do estado**", async () => {
+    const vistos: unknown[] = [];
+    const chr = { tratar: async () => "o-resultado" } as unknown as ConstructorParameters<typeof EncaminhadorDoCanal>[0];
+    const encaminhador = new EncaminhadorDoCanal(chr, undefined, async (r) => {
+      vistos.push(r);
+    });
+    await encaminhador.chr({} as never);
+    assert.deepEqual(vistos, ["o-resultado"]);
   });
 });

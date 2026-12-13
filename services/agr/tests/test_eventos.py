@@ -2437,6 +2437,25 @@ class TestHandlers(unittest.TestCase):
         self.assertIsNotNone(accoes.cliente)
         self.assertIsNone(accoes.dono_por)
 
+    def test_o_order_cancelled_sem_referencia_avisa_o_cliente_e_os_outros_motivos_nao(self) -> None:
+        """KAM-343, criterio 12: a referencia que nao pode ser gerada chega ao cliente."""
+        def accoes(motivo: str):
+            return handlers.accoes_de(
+                env.ler_envelope(
+                    envelope_cru(tipo="order.cancelled", payload={"order_id": CONTACTO, "motivo": motivo})
+                ),
+                subscricao=subscricao_de("vendedor", "order.cancelled", "cliente"),
+                contact_id=CONTACTO,
+                conversation_id=CONVERSA,
+            )
+
+        aviso = accoes("sem_referencia").cliente
+        self.assertIsNotNone(aviso)
+        self.assertEqual(aviso.texto, handlers.TEXTOS[("vendedor", "order.cancelled")])
+        self.assertIn("referência", aviso.texto)
+        for outro in ("cliente_desistiu", "dono", ""):
+            self.assertIsNone(accoes(outro).cliente, outro)
+
     def test_o_stock_low_avisa_o_dono_e_nao_fala_ao_cliente(self) -> None:
         """O terceiro par que estava no `AO_DONO`, agora pelo `registry/`.
 

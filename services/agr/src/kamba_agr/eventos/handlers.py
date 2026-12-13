@@ -303,6 +303,12 @@ TEXTOS: Final[Mapping[tuple[str, str], str]] = {
     ("vendedor", "order.expired"): (
         "O seu pedido expirou e foi libertado. Se ainda quiser, podemos fazer outro."
     ),
+    # KAM-343, criterio 12: so com o motivo `sem_referencia` (ver `MOTIVOS_AO_CLIENTE`).
+    # Texto *proposta*, por rever pelo fundador.
+    ("vendedor", "order.cancelled"): (
+        "Não foi possível gerar a referência de pagamento do seu pedido, e ele foi "
+        "cancelado. Se ainda quiser, podemos fazer outro."
+    ),
     ("servicos", "booking.created"): "A sua marcação está confirmada.",
     ("servicos", "booking.reminder_due"): (
         "Lembramos a sua marcação. Se precisar de mudar, diga-nos."
@@ -592,6 +598,16 @@ def contacto_do_evento(envelope: Envelope, contactos: PortaDeContacto) -> str:
     )
 
 
+#: Os motivos do `order.cancelled` que o cliente ouve (KAM-343, criterio 12). So o
+#: `sem_referencia` (`MOTIVO_SEM_REFERENCIA` do `@kamba/core-ts/pagamentos`): a encomenda
+#: que o servico de pagamentos recusou (sem conta, tecto) e o COM cancelou por prazo,
+#: depois de o `MSG_PEDIDO_REGISTADO` ter prometido o aviso «aqui». Um cancelamento do
+#: dono ou do proprio cliente tem outro caminho, e um texto sobre a referencia era falso.
+MOTIVOS_AO_CLIENTE: Final[Mapping[str, tuple[str, ...]]] = {
+    "order.cancelled": ("sem_referencia",),
+}
+
+
 def accoes_de(
     envelope: Envelope,
     *,
@@ -623,6 +639,9 @@ def accoes_de(
     par = (subscricao.vertical, envelope.tipo)
     dono_por = envelope.tipo if DESTINATARIO_DONO in subscricao.notifica else None
     if not fala_com_o_cliente(subscricao):
+        return AccoesDoEvento(cliente=None, dono_por=dono_por)
+    motivos = MOTIVOS_AO_CLIENTE.get(envelope.tipo)
+    if motivos is not None and envelope.payload.get("motivo") not in motivos:
         return AccoesDoEvento(cliente=None, dono_por=dono_por)
     if not contact_id or not conversation_id:
         # **Nao se inventa uma conversa.** Chegar aqui sem conversa quer dizer
