@@ -63,6 +63,7 @@ export {
 export {
   ATRIBUTO_DO_HANDOFF,
   EVENTO_DO_PROVEDOR,
+  EVENTOS_SEM_EFEITO,
   identificadorDoAgente,
   lerAcontecimento,
   type Corpo,

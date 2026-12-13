@@ -15,6 +15,12 @@
  * mesma razão que o KAM-013 escreveu para o `motivo` da quarentena — o que não
  * se consegue encaminhar deixa linha.
  *
+ * **Com uma excepção fechada, por decisão do fundador de 2026-12-13 (KAM-333,
+ * decisão 5).** O Chatwoot 4.18 manda a todo o *agent bot* mais cinco tipos que
+ * conhecemos e não tratamos (`EVENTOS_SEM_EFEITO`, lidos no `AgentBotListener`
+ * instalado), e cada passagem dava uma ou duas recusas que não diziam nada. Esses
+ * são aceites sem efeito; um tipo fora das duas listas continua a dar 401.
+ *
  * ## O que **não** se lê do corpo
  *
  * Nada que identifique a pessoa do lado do cliente. O corpo do provedor traz a
@@ -35,6 +41,20 @@ export const EVENTO_DO_PROVEDOR: Readonly<Record<string, Acontecimento>> = {
   message_created: "mensagem_de_agente",
   conversation_status_changed: "estado_mudou",
 };
+
+/**
+ * Os tipos do Chatwoot 4.18 que conhecemos e não tratamos: aceites sem efeito, e não
+ * recusados (decisão do fundador de 2026-12-13, KAM-333). Lista fechada: o
+ * `AgentBotListener` do v4.18.0 manda estes cinco e os dois do `EVENTO_DO_PROVEDOR`
+ * (CONFIRMADO no código instalado em *staging*).
+ */
+export const EVENTOS_SEM_EFEITO: ReadonlySet<string> = new Set([
+  "conversation_opened",
+  "conversation_resolved",
+  "conversation_updated",
+  "message_updated",
+  "webwidget_triggered",
+]);
 
 /**
  * O atributo da conversa onde o `handoff_id` vive, do lado do provedor.
