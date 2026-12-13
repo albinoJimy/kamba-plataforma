@@ -298,8 +298,8 @@ describe("o job das 24 h (criterio 7)", () => {
     assert.equal(metricas.ler()[`${METRICA_TRANSICOES}:sem_humano_24h`], 1);
   });
 
-  it("sao 24 h, e nao a janela de servico da Meta", () => {
-    assert.equal(SEM_HUMANO_MS, 24 * 60 * 60 * 1000);
+  it("sao 23 h, uma antes de a janela de servico da Meta fechar (KAM-343, decisao A)", () => {
+    assert.equal(SEM_HUMANO_MS, 23 * 60 * 60 * 1000);
   });
 
   it("o predicado do SQL vem da tabela e nao de um modo escrito a mao", async () => {
@@ -321,7 +321,9 @@ describe("o job das 24 h (criterio 7)", () => {
     // A base falsa não tem `handoffs`; o que se afirma aqui é que o SQL **vai**
     // buscar o `opened_at` do *handoff* mais recente. A prova de que funciona é
     // contra a base real (`tests_bd/modos.bd.test.ts`).
-    assert.match(SQL_PAUSAR_POR_INACTIVIDADE, /COALESCE\(/);
+    // KAM-343: o mais recente dos dois, e nao o primeiro nao nulo (um `COALESCE` deixava uma
+    // actividade humana antiga ganhar a uma passagem nova).
+    assert.match(SQL_PAUSAR_POR_INACTIVIDADE, /GREATEST\(/);
     assert.match(SQL_PAUSAR_POR_INACTIVIDADE, /max\(h\.opened_at\)/);
     assert.match(SQL_PAUSAR_POR_INACTIVIDADE, /platform\.handoffs/);
   });

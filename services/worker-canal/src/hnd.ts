@@ -55,10 +55,15 @@ export interface MontagemDoHnd {
   /** O `secret` do *agent bot* do tenant, com que o Chatwoot assina os *callbacks* (KAM-333). */
   readonly segredoDoBot: (tenantId: string) => Promise<string> | string;
   /**
-   * Avisa o cliente de que a passagem degradou (KAM-333): só depois de a pausa por
-   * `handoff_degradado` ter mudado mesmo a conversa para `pausada`. Ver a rota da pausa.
+   * Avisa o cliente de que a conversa pausou, com o texto do motivo: a passagem degradada
+   * (KAM-333) ou o abuso (KAM-343, critério 4). Só depois de a pausa ter mudado mesmo a
+   * conversa para `pausada`. Ver a rota da pausa.
    */
-  readonly avisarDegradacao?: (alvo: { readonly tenantId: string; readonly conversationId: string }) => Promise<void>;
+  readonly avisarPausa?: (alvo: {
+    readonly tenantId: string;
+    readonly conversationId: string;
+    readonly motivo: (typeof MOTIVOS_DA_PAUSA)[number];
+  }) => Promise<void>;
   readonly log?: Logger;
 }
 
@@ -147,7 +152,8 @@ export function criarAppDoHnd(m: MontagemDoHnd): Hono {
     void m.maquina
       .disparar(alvo, "pausa_do_assistente")
       .then(async (r) => {
-        if (alvo.motivo === "handoff_degradado" && r.mudou && r.modo === "pausada") await m.avisarDegradacao?.(alvo);
+        // KAM-343: o abuso tambem pausa antes de a resposta sair, e o guarda calava o `MSG_PAUSADA`.
+        if (r.mudou && r.modo === "pausada") await m.avisarPausa?.(alvo);
       })
       .catch((erro: unknown) => {
         m.log?.warn({ outcome: erro instanceof ConversaDesconhecidaError ? "pausa_sem_conversa" : "pausa_falhou", tenant_id: alvo.tenantId });

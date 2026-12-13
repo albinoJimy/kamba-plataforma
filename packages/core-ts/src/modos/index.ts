@@ -66,6 +66,10 @@ export {
   SQL_SUPRIMIR_ENVIO,
   SQL_TENANTS_DA_INACTIVIDADE,
   SQL_TRANCAR_CONVERSA,
+  SQL_PASSAGENS_A_EXPIRAR,
+  PRAZO_DA_PASSAGEM_MS,
+  PRAZO_DA_ORFA_MS,
+  TECTO_DAS_PASSAGENS,
 } from "./consultas.ts";
 
 export {
@@ -75,6 +79,7 @@ export {
   passagemPelaMaquina,
   tratadorDoEcho,
   voltaDaInactividade,
+  voltaDasPassagens,
 } from "./ligacao.ts";
 export type {
   DependenciasDaPassagem,

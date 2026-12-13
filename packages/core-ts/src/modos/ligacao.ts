@@ -29,7 +29,14 @@ import type { MetricasDaCoexistencia } from "../coexistencia/metricas.ts";
 import type { Logger } from "../logger/index.ts";
 import { type ClienteSql as ClienteDoTenant, comTenant } from "../tenant_guard/index.ts";
 import type { ResultadoDaMudanca } from "./contrato.ts";
-import { SQL_CONVERSA_DA_PASSAGEM, SQL_TENANTS_DA_INACTIVIDADE } from "./consultas.ts";
+import {
+  PRAZO_DA_ORFA_MS,
+  PRAZO_DA_PASSAGEM_MS,
+  SQL_CONVERSA_DA_PASSAGEM,
+  SQL_PASSAGENS_A_EXPIRAR,
+  SQL_TENANTS_DA_INACTIVIDADE,
+  TECTO_DAS_PASSAGENS,
+} from "./consultas.ts";
 import type { MaquinaDeModos } from "./modos.ts";
 
 /** O que o CHR entrega ao dono. Num `echo`, traz a chave `interlocutor`. */
@@ -131,6 +138,15 @@ export interface DependenciasDaPassagem {
   readonly bd: ClienteDoTenant;
   readonly handoff: Pick<Handoff, "openHandoff" | "receber">;
   readonly maquina: Pick<MaquinaDeModos, "disparar">;
+  /**
+   * Quando o `resolved` devolveu a conversa ao bot (KAM-343, decisão 1A do fundador): quem
+   * monta avisa o cliente. Só quando esta chamada mudou o modo.
+   */
+  readonly aoVoltarAoBot?: (alvo: {
+    readonly tenantId: string;
+    readonly conversationId: string;
+    readonly handoffId: string;
+  }) => Promise<void>;
 }
 
 /**
@@ -225,7 +241,10 @@ export function passagemPelaMaquina(d: DependenciasDaPassagem): {
         return typeof id === "string" ? id : null;
       });
       if (conversa !== null) {
-        await d.maquina.disparar({ tenantId, conversationId: conversa }, "handoff_resolvido");
+        const r = await d.maquina.disparar({ tenantId, conversationId: conversa }, "handoff_resolvido");
+        if (r.mudou && r.modo === "bot") {
+          await d.aoVoltarAoBot?.({ tenantId, conversationId: conversa, handoffId: e.handoffId });
+        }
       }
       return veredicto;
     },
@@ -269,6 +288,55 @@ export async function voltaDaInactividade(
     }
   }
   return { tenants: rows.length, pausadas, eventos, falhas };
+}
+
+/** O que uma volta das passagens fez. Em números: o registo não leva tenants. */
+export interface VoltaDasPassagens {
+  readonly tenants: number;
+  readonly passagens: number;
+  readonly falhas: number;
+}
+
+/**
+ * Uma volta das passagens por concluir (KAM-343, critérios 5 e 6): cada tenant `ativo`, na
+ * sua transacção (`daTenant`, com o `kamba_app`), e cada passagem achada vai ao HND pela fila
+ * `hnd-espelho`, num *job* por passagem e por hora. Idempotente pelo predicado: a passagem só
+ * sai da consulta quando fecha, e uma falha a meio apanha-se na volta seguinte.
+ */
+export async function voltaDasPassagens(
+  lote: { query(sql: string): Promise<{ readonly rows: readonly Readonly<Record<string, unknown>>[] }> },
+  daTenant: (
+    tenantId: string,
+    sql: string,
+    valores: readonly unknown[],
+  ) => Promise<readonly Readonly<Record<string, unknown>>[]>,
+  enfileirar: (jobId: string, carga: Readonly<Record<string, unknown>>) => Promise<boolean>,
+  agora: () => number = Date.now,
+): Promise<VoltaDasPassagens> {
+  const { rows } = await lote.query(SQL_TENANTS_DA_INACTIVIDADE);
+  const instante = agora();
+  const hora = Math.floor(instante / 3_600_000);
+  let passagens = 0;
+  let falhas = 0;
+  for (const linha of rows) {
+    const tenantId = String(linha.tenant_id);
+    try {
+      const achadas = await daTenant(tenantId, SQL_PASSAGENS_A_EXPIRAR, [
+        tenantId,
+        new Date(instante - PRAZO_DA_PASSAGEM_MS),
+        new Date(instante - PRAZO_DA_ORFA_MS),
+        TECTO_DAS_PASSAGENS,
+      ]);
+      for (const p of achadas) {
+        const handoffId = String(p.handoff_id);
+        await enfileirar(`expirado:${handoffId}:${hora}`, { tenant_id: tenantId, handoff_id: handoffId, orfa: p.orfa === true });
+        passagens += 1;
+      }
+    } catch {
+      falhas += 1;
+    }
+  }
+  return { tenants: rows.length, passagens, falhas };
 }
 
 /** O que o `consentimentoPelaMaquina` precisa. */

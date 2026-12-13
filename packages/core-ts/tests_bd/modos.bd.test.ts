@@ -67,6 +67,9 @@ import {
   MaquinaDeModos,
   MetricasDosModos,
   METRICA_SUPRIMIDAS,
+  PRAZO_DA_ORFA_MS,
+  PRAZO_DA_PASSAGEM_MS,
+  SQL_PASSAGENS_A_EXPIRAR,
   SQL_CONVERSA_PARA_MODO,
   SQL_MUDAR_MODO,
   avaliar,
@@ -714,6 +717,54 @@ describe("os modos da conversa contra a base", () => {
       const r = await maquina(app).pausarPorInactividade(tenantA);
       assert.ok(r.ids.includes(antiga.id));
       assert.ok(!r.ids.includes(nova.id));
+    });
+
+    it("**uma passagem nova ganha a uma actividade humana antiga** (KAM-343): o relogio e o GREATEST dos dois", async () => {
+      // Com o `COALESCE`, o dono que respondeu ha uma semana fazia pausar, 15 min depois do
+      // «humano a caminho», a conversa de uma passagem aberta ha duas horas.
+      const conversa = await abrir(tenantA, canalA);
+      await forcar(conversa.id, "humano", new Date(T0.getTime() - 7 * 24 * 3600_000));
+      await admin.query(
+        "INSERT INTO platform.handoffs (handoff_id, tenant_id, conversation_id, motivo, opened_at) " +
+          "VALUES ($1, $2, $3, 'ensaio', $4)",
+        [`h-greatest-${conversa.id}`, tenantA, conversa.id, new Date(T0.getTime() - 2 * 3600_000)],
+      );
+      const r = await maquina(app).pausarPorInactividade(tenantA);
+      assert.ok(!r.ids.includes(conversa.id));
+      assert.equal((await estadoDe(conversa.id)).mode, "humano");
+    });
+
+    it("**as passagens a expirar: a de uma conversa pausada com mais de 23 h, e a orfa em bot com mais de 15 min** (KAM-343)", async () => {
+      const casos = {
+        pausada: { modo: "pausada", aberta: 25 * 3600_000 },
+        pausadaRecente: { modo: "pausada", aberta: 22 * 3600_000 },
+        orfa: { modo: "bot", aberta: 20 * 60_000 },
+        orfaRecente: { modo: "bot", aberta: 5 * 60_000 },
+        humano: { modo: "humano", aberta: 30 * 3600_000 },
+      } as const;
+      const ids: Record<string, string> = {};
+      for (const [nome, caso] of Object.entries(casos)) {
+        const conversa = await abrir(tenantA, canalA);
+        await forcar(conversa.id, caso.modo, null);
+        ids[nome] = `h-expira-${nome}-${conversa.id}`;
+        await admin.query(
+          "INSERT INTO platform.handoffs (handoff_id, tenant_id, conversation_id, motivo, opened_at) " +
+            "VALUES ($1, $2, $3, 'ensaio', $4)",
+          [ids[nome], tenantA, conversa.id, new Date(T0.getTime() - caso.aberta)],
+        );
+      }
+      const { rows } = await comTenantReal(app, tenantA, () =>
+        app.query<{ handoff_id: string; orfa: boolean }>(SQL_PASSAGENS_A_EXPIRAR, [
+          tenantA,
+          new Date(T0.getTime() - PRAZO_DA_PASSAGEM_MS),
+          new Date(T0.getTime() - PRAZO_DA_ORFA_MS),
+          1000,
+        ]),
+      );
+      const achadas = new Map(rows.map((l) => [l.handoff_id, l.orfa]));
+      assert.equal(achadas.get(ids.pausada ?? ""), false);
+      assert.equal(achadas.get(ids.orfa ?? ""), true);
+      for (const nome of ["pausadaRecente", "orfaRecente", "humano"]) assert.ok(!achadas.has(ids[nome] ?? ""), nome);
     });
 
     it("uma conversa em `humano` sem actividade e sem handoff NAO e pausada", async () => {
