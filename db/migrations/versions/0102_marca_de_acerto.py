@@ -44,6 +44,11 @@ pedido; nao prova que o dono recebeu o codigo. A reemissao pela aplicacao poe o
 consumida. Fecha-lo pede que quem emite as provas nao seja o
 `kamba_app` (um papel proprio do painel), o que e decisao do fundador.
 
+## Decisao
+
+Do fundador, a 2026-12-13: «A, com o limite escrito». A revisao entra como
+esta, na forma da `0084`; um papel proprio do painel (B) nao se abre agora.
+
 ## O `downgrade`
 
 Larga a funcao e a coluna, por esta ordem (a funcao le a coluna). As marcas

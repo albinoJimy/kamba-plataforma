@@ -5894,8 +5894,8 @@ consegue fingi-lo.
 
 ### Critérios de Aceitação
 
-- [ ] **A marca de acerto** na `offboarding_prova`, escrita só pelo caminho que confere o OTP e consome a ligação, e por um papel ou função que o `kamba_app` não tem. O nome da coluna entra primeiro no dicionário (§3.77), marcado como proposta.
-- [ ] **A migração de privilégio**, na revisão livre seguinte medida na integração, com *downgrade* com corpo: o `kamba_app` perde a escrita da marca, e o caminho do acerto ganha-a. Um privilégio novo na base é decisão do fundador: entrega-se a migração com a medição, e liga-se com a resposta dele.
+- [x] **A marca de acerto** na `offboarding_prova`, escrita só pelo caminho que confere o OTP e consome a ligação, e por um papel ou função que o `kamba_app` não tem. O nome da coluna entra primeiro no dicionário (§3.77), marcado como proposta.
+- [x] **A migração de privilégio**, na revisão livre seguinte medida na integração, com *downgrade* com corpo: o `kamba_app` perde a escrita da marca, e o caminho do acerto ganha-a. Um privilégio novo na base é decisão do fundador: entrega-se a migração com a medição, e liga-se com a resposta dele.
 - [x] **O lote confere a marca**, e não o `usado_at`, no `provasConferidasNaBase`; o `shortcut:` do KAM-332 sobre a janela revê-se.
 - [x] **O ensaio de que o `kamba_app` não forja a marca**, contra a base do *gate* 8: a escrita directa da marca como `kamba_app` falha com `42501`, para o próprio tenant e para outro, e o lote recusa um pedido com o `usado_at` escrito à mão e sem a marca.
 - [x] O `../docs/offboarding.md` e o bloco do KAM-332 deixam de dizer que a barreira a sério é só a credencial.
@@ -5912,11 +5912,14 @@ consegue fingi-lo.
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com a migração e o ensaio nomeados.
+- [x] Critérios satisfeitos, com a migração e o ensaio nomeados.
 - [x] Sem segredos, e só telefones da série 999 nos ensaios.
 
 ### Decisões do executor
 
+- **Decisão do fundador de 2026-12-13** («A, com o limite escrito (rec.)»): a revisão `0102` entra como está, na
+  forma da `0084` — a marca escrita por uma função que o `kamba_app` executa e não contorna. O limite fica escrito
+  neste bloco e no `../docs/offboarding.md`. Um papel próprio do painel (a opção B) não se abre agora.
 - **Uma função, e não um papel.** A marca é a coluna `acertado_at`, e a sua única escritora é a função
   `platform.offboarding_acertar` (revisão `0102`), `SECURITY DEFINER` do `kamba_migrator`, com `EXECUTE` só para o
   `kamba_app`: é a forma que o fundador escolheu para as buscas da `0084` (recusou um papel novo, C). A função consome a
@@ -5938,20 +5941,20 @@ consegue fingi-lo.
 
 ### Verificação dos Critérios de Aceitação
 
-Cinco critérios, **três marcados** e dois parciais. Os dois parciais esperam a mesma resposta do fundador: o privilégio
-novo, e se a marca basta escrita por uma função que o `kamba_app` executa.
+Cinco critérios, **os cinco marcados**. O 1 e o 2 marcam-se com a decisão do fundador de 2026-12-13, que aceitou o
+privilégio novo e a leitura da letra do critério 1 (a função que o `kamba_app` executa), com o limite escrito.
 
 | Critério | Estado | Evidência nomeada |
 |---|---|---|
-| 1 — a marca de acerto | parcial | **Entregue pela letra do caminho, não pela letra do papel.** A `acertado_at` entrou no dicionário como proposta (§3.77, emenda 1.179, linha «A marca de acerto das provas») antes do código, e só a escreve a `platform.offboarding_acertar`, chamada pela `ligacaoDoEmailConfere` do `ProvasNaBase` (`../packages/core-ts/src/offboarding/provas.ts`). A letra pede «um papel ou função que o `kamba_app` não tem», e o `kamba_app` **executa** a função: é ele quem consome a ligação. A leitura escrita e devolvida ao fundador: o `kamba_app` não escreve a marca, e só a obtém pela transição inteira da função. Ensaios: `test_a_funcao_marca_as_duas_so_com_o_otp_consumido_e_uma_vez`, `test_a_ligacao_vencida_nao_se_consome`, `test_a_funcao_nao_marca_outro_tenant` e `test_so_o_kamba_app_executa_a_funcao`, em `../db/tests/test_marca_de_acerto_schema.py` |
-| 2 — a migração de privilégio | parcial | `../db/migrations/versions/0102_marca_de_acerto.py`, sobre a `0101`, com *downgrade* com corpo (larga a função e a coluna), medido por `test_desce_e_volta` do mesmo ficheiro e pelo da `0101`. Livre na `main` (`f0a24261`) e nos PR abertos a 2026-12-13. **Espera a resposta do fundador** para se ligar: um privilégio novo na base é dele |
+| 1 — a marca de acerto | marcado | **Entregue pela letra do caminho; a letra do papel lida e aceite pelo fundador a 2026-12-13.** A `acertado_at` entrou no dicionário como proposta (§3.77, emenda 1.179, linha «A marca de acerto das provas») antes do código, e só a escreve a `platform.offboarding_acertar`, chamada pela `ligacaoDoEmailConfere` do `ProvasNaBase` (`../packages/core-ts/src/offboarding/provas.ts`). A letra pede «um papel ou função que o `kamba_app` não tem», e o `kamba_app` **executa** a função: é ele quem consome a ligação. A leitura, aceite pelo fundador: o `kamba_app` não escreve a marca, e só a obtém pela função; o limite (quem o tem reemite a ligação e marca-a pela função, e contra esse a barreira é a credencial do lote) fica medido por `test_o_limite_quem_emite_as_provas_marca_as_pela_funcao`. Ensaios: `test_a_funcao_marca_as_duas_so_com_o_otp_consumido_e_uma_vez`, `test_a_ligacao_vencida_nao_se_consome`, `test_a_funcao_nao_marca_outro_tenant` e `test_so_o_kamba_app_executa_a_funcao`, em `../db/tests/test_marca_de_acerto_schema.py` |
+| 2 — a migração de privilégio | marcado | `../db/migrations/versions/0102_marca_de_acerto.py`, sobre a `0101`, com *downgrade* com corpo (larga a função e a coluna), medido por `test_desce_e_volta` do mesmo ficheiro e pelo da `0101`. Livre na `main` (`d4cd2512`) e nos PR abertos a 2026-12-13. Ligada pela decisão do fundador de 2026-12-13 («A, com o limite escrito») |
 | 3 — o lote confere a marca | marcado | O `SQL_PROVA_CONSUMIDA` compara com a janela a `acertado_at`, e já não o `usado_at`, com o limite de cima, e só a conta numa prova consumida. O `shortcut:` do KAM-332 foi revisto: a reemissão já não deixa uma marca a valer («acertadas e depois reemitidas, as provas não abrem…», em `../packages/core-ts/tests_bd/offboarding.bd.test.ts`), e fica só o pedido cancelado que se reabre na janela. Unidade: «as provas consumidas sem a marca de acerto dão 401, e nada abre (KAM-339)», em `../services/onboarding-web/tests/encerramento.test.ts`, que fica vermelho com a consulta de volta ao `usado_at` (medido) |
 | 4 — o ensaio de que o `kamba_app` não forja a marca | marcado | Contra a base do *gate* 8: «o kamba_app não escreve a marca, e o usado_at escrito à mão sem ela não abre (KAM-339)», em `../packages/core-ts/tests_bd/offboarding.bd.test.ts` e obrigatório no `../db/tests_lote/test_lote.py` — o `42501` no `UPDATE` e no `INSERT` da marca, no próprio tenant e no contexto de outro, e o `usado_at` das duas provas escrito à mão como `kamba_app` (aceite) sem abrir o pedido. O mesmo `42501` em Python: `test_o_kamba_app_nao_escreve_a_marca_no_seu_tenant_nem_no_de_outro` |
 | 5 — a prosa da barreira | marcado | O `../docs/offboarding.md` §6 diz as duas barreiras do lote e o limite; o bloco do KAM-332 («Decisões do executor») diz que a segunda barreira passou a ser também a marca. Os comentários do `provasConferidasNaBase` e da rota interna dizem o mesmo |
 
 | DoD | Estado | Evidência nomeada |
 |---|---|---|
-| Critérios satisfeitos, com a migração e o ensaio nomeados | parcial | Três de cinco marcados; os dois parciais esperam o fundador (acima). A migração e os ensaios estão nomeados |
+| Critérios satisfeitos, com a migração e o ensaio nomeados | marcado | Cinco de cinco, o 1 e o 2 com a decisão do fundador de 2026-12-13. A migração e os ensaios estão nomeados (acima) |
 | Sem segredos, e só telefones da série 999 nos ensaios | marcado | Nenhum segredo no diff; o único telefone novo é `+244 999 000 618`, no ensaio de base |
 
 ### Handoff para Claude Code
@@ -6065,4 +6068,4 @@ Testes: o 42501 do kamba_app e o lote que recusa sem a marca, contra a base do g
 | 1.55 | Dezembro 2026 | **KAM-332**: entram as decisões do executor e as secções de verificação do bloco. **Dois** critérios marcados (o 5: o ramo do 404 da Graph sai; o 6: o resto da purga, a conta do Chatwoot e a fila, no processo de lote), dois parciais e três por marcar, cada um com o seu credor. O critério 1 tem a rota do titular de ponta a ponta, com o pedido aberto no lote depois de as provas serem conferidas na base, e espera o fornecedor de e-mail. O critério 4 tem o código do leitor e do escritor pelo projecto Doppler, e espera o projecto, os *tokens* e a infraestrutura de `prod`, que são do fundador. | Equipa KAMBÁ |
 | 1.56 | Dezembro 2026 | **KAM-332, critério 6:** o ensaio da fila a sério (`offboarding_fila.bd.test.ts`) deixa de correr só à mão e entra no gate 5 com o KAM-335 (#402), por decisão do fundador de 2026-12-10 («Vai para o gate 5»). A linha do critério diz-o; o estado do critério não muda | Equipa KAMBÁ |
 | 1.57 | Dezembro 2026 | Escrita como 1.56 e renumerada na integração, depois da 1.56 do KAM-335 (#402). **KAM-339 acrescentado**, no PR de `prod` do **KAM-332**, pela decisão do fundador de 2026-12-10 («Ticket próprio»): a marca de acerto nas provas do titular, que o `kamba_app` não escreve, credora da segunda barreira do lote. No bloco do KAM-332: a caixa 4 com a parte de `prod` (vazia por omissão) e a ordem de operação. | Equipa KAMBÁ |
-| 1.58 | Dezembro 2026 | **KAM-339**: entram as decisões do executor e as secções de verificação do bloco da marca de acerto. **Três** critérios marcados (o lote confere a marca, o ensaio do `42501` contra a base do *gate* 8, e a prosa) e **dois parciais**, que esperam o fundador: a revisão `0102` (a coluna `acertado_at` e a função `platform.offboarding_acertar`, que o `kamba_app` executa e não contorna) e a leitura da letra «um papel ou função que o `kamba_app` não tem». O limite fica medido e escrito: quem tem o `kamba_app` emite as provas, e pode reemiti-las e consumi-las pela função. No bloco do KAM-332, a segunda barreira do lote passa a ser também a marca. | Equipa KAMBÁ |
+| 1.58 | Dezembro 2026 | **KAM-339**: entram as decisões do executor e as secções de verificação do bloco da marca de acerto. **Os cinco** critérios marcados: o lote confere a marca, o ensaio do `42501` contra a base do *gate* 8, a prosa, e — pela decisão do fundador de 2026-12-13 («A, com o limite escrito») — a revisão `0102` (a coluna `acertado_at` e a função `platform.offboarding_acertar`, que o `kamba_app` executa e não contorna) e a leitura da letra «um papel ou função que o `kamba_app` não tem». O papel próprio do painel (B) não se abre agora. O limite fica medido e escrito: quem tem o `kamba_app` emite as provas, e pode reemiti-las e consumi-las pela função. No bloco do KAM-332, a segunda barreira do lote passa a ser também a marca. | Equipa KAMBÁ |
