@@ -48,6 +48,9 @@ revision = "0103"
 down_revision = "0102"
 branch_labels = None
 depends_on = None
+# A versao anterior continua a funcionar: so concede, acrescenta linhas de subscricao e
+# uma restritiva para um papel que antes nao escrevia no outbox.
+fase = "expand"
 
 #: `(consumer, tipo, versao_max, finalidade, exige_ordem)`, na forma da `0052`.
 LINHAS = (

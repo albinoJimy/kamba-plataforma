@@ -315,7 +315,11 @@ export const SQL_EMITIR_MODE_CHANGED = `
  *   já pôs em `pausada`. O cliente recebe as alternativas;
  * - `orfa`: em `waiting` há mais de 15 min (`$3`, decisão 4A) numa conversa em `bot` — a
  *   abertura que falhou sem *job*, ou o `transitar` que falhou. O AGR recusa turnos enquanto
- *   ela existir; fecha-se, e o Vendedor volta a responder.
+ *   ela existir; fecha-se, e o Vendedor volta a responder;
+ * - o «PARAR» (KAM-343, achado 1 da revisão da fase 4a): por concluir numa conversa `pausada`
+ *   cujo contacto revogou o `marketing` depois de a passagem abrir. Fecha-se sem prazo e sai
+ *   como `orfa`, **sem as alternativas**: quem pediu para parar não recebe mais nada. Pelo
+ *   `registado_em` (o nosso relógio, como o `opened_at`) e não pelo `ocorrido_em` da Meta.
  *
  * **Pela passagem e não pela conversa**: uma volta que falhe a meio não perde nada, porque a
  * passagem continua por concluir e a volta seguinte volta a encontrá-la.
@@ -332,12 +336,23 @@ export const PRAZO_DA_ORFA_MS = 15 * 60_000;
 export const TECTO_DAS_PASSAGENS = 100;
 
 export const SQL_PASSAGENS_A_EXPIRAR = `
-  SELECT h.handoff_id, (c.mode = 'bot') AS orfa
+  SELECT h.handoff_id, (c.mode = 'bot' OR p.parou) AS orfa
     FROM platform.handoffs h
     JOIN platform.conversations c
       ON c.tenant_id = h.tenant_id AND c.id = h.conversation_id
+   CROSS JOIN LATERAL (
+         SELECT EXISTS (
+                  SELECT 1
+                    FROM platform.consent_event e
+                   WHERE e.tenant_id = h.tenant_id
+                     AND e.contact_id = c.contact_id
+                     AND e.purpose = 'marketing'
+                     AND NOT e.accepted
+                     AND e.registado_em >= h.opened_at
+                ) AS parou
+       ) p
    WHERE h.tenant_id = $1
-     AND (   (h.status IN ('waiting', 'degraded') AND c.mode = 'pausada' AND h.opened_at < $2)
+     AND (   (h.status IN ('waiting', 'degraded') AND c.mode = 'pausada' AND (h.opened_at < $2 OR p.parou))
           OR (h.status = 'waiting' AND c.mode = 'bot' AND h.opened_at < $3))
    ORDER BY h.opened_at
    LIMIT $4

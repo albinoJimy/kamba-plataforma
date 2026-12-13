@@ -55,6 +55,7 @@
  * autoriza (`saida`) para quem enviar a usar.
  */
 
+import { eParar } from "../consentimento/parar.ts";
 import type { Persona } from "../dono/contrato.ts";
 import { personaDe } from "../dono/persona.ts";
 import type { EventoDeEntrada, Interlocutor } from "../entrada/explosao.ts";
@@ -470,6 +471,8 @@ export class Chr {
       conversa.mode !== MODO_POR_OMISSAO && this.#modos !== undefined
         ? await this.#modos({ tenantId: contexto.tenant_id, conversationId: conversa.id })
         : conversa.mode;
+    // O modo com que a mensagem se entrega ao dono, quando não é o que fica (ver o «PARAR»).
+    let modoDaEntrega: Modo | null = null;
 
     // ------------------------------------------------ 5c. o consentimento
     //
@@ -486,7 +489,11 @@ export class Chr {
       this.#consentimento !== undefined &&
       persona === "cliente" &&
       evento.kind === "message" &&
-      (modo === MODO_POR_OMISSAO || modo === "pausada") &&
+      (modo === MODO_POR_OMISSAO ||
+        modo === "pausada" ||
+        // KAM-343: o «PARAR» vale «em qualquer ponto» (critério 5 do KAM-022), também com
+        // um colega ou o dono a responder. Só ele: o resto da conversa é de pessoa a pessoa.
+        ((modo === "humano" || modo === "dono") && evento.texto != null && eParar(evento.texto))) &&
       tenantGate(contexto.estado_tenant, contexto.estado_canal, PROCESSAR).permitido
     ) {
       const passagem = await this.#consentimento({
@@ -502,6 +509,11 @@ export class Chr {
         texto: evento.texto ?? null,
         modo,
       });
+      // KAM-343, achado 1 da revisão da fase 4a: o «PARAR» com um colega a responder pausa a
+      // conversa, mas o colega tem de o ver no Chatwoot, e o espelho só leva o que se entrega
+      // em `humano`. Entrega-se com o modo de partida; a passagem fecha na volta seguinte do
+      // lote (`SQL_PASSAGENS_A_EXPIRAR`, sem as alternativas).
+      modoDaEntrega = modo === "humano" && passagem.modo === "pausada" ? modo : passagem.modo;
       modo = passagem.modo;
       if (modo === MODO_POR_OMISSAO && !passagem.invocaAgr) {
         return this.#barradoPeloConsentimento(evento, contexto, {
@@ -523,7 +535,7 @@ export class Chr {
         conversationId: conversa.id,
         contactId,
         wamid: evento.eventKey,
-        modo,
+        modo: modoDaEntrega ?? modo,
         // KAM-343: o que o espelho no Chatwoot mostra ao agente, numa conversa em `humano`.
         mensagem: { waType: evento.waType ?? "desconhecido", texto: evento.texto ?? null },
       });

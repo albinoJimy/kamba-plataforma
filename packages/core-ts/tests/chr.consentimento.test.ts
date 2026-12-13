@@ -23,7 +23,7 @@ import {
 import type { AgentInvocation } from "../src/chr/index.ts";
 import type { Mensagem, Resultado } from "../src/consentimento/index.ts";
 import type { Gatilho, Modo } from "../src/modos/index.ts";
-import { consentimentoPelaMaquina, entradaDoConsentimento } from "../src/modos/index.ts";
+import { BOTAO_DO_COLEGA, consentimentoPelaMaquina, entradaDoConsentimento } from "../src/modos/index.ts";
 import { linhaDeCanal, mensagemDe } from "./apoio/chr-base-falsa.ts";
 
 const TENANT = "11111111-1111-4111-8111-111111111111";
@@ -58,11 +58,14 @@ class Base implements ClienteDoChr {
 class Entrega implements EntregaDoChr {
   readonly aoAgr: AgentInvocation[] = [];
   aoDono = 0;
+  /** O modo com que cada mensagem chegou ao dono: o espelho no Chatwoot lê-o. */
+  readonly modos: (Modo | null)[] = [];
   async agr(invocacao: AgentInvocation): Promise<void> {
     this.aoAgr.push(invocacao);
   }
-  async dono(): Promise<void> {
+  async dono(entrega: Parameters<EntregaDoChr["dono"]>[0]): Promise<void> {
     this.aoDono += 1;
+    this.modos.push(entrega.modo);
   }
 }
 
@@ -139,11 +142,25 @@ describe("o passo 5c do CHR (KAM-329)", () => {
     assert.equal(entrega.aoAgr.length, 0);
   });
 
-  it("em `humano` e `dono` o gate nao corre", async () => {
+  it("em `humano` e `dono` o gate nao corre, salvo o «PARAR»", async () => {
     for (const modo of ["humano", "dono"] as const) {
       const { chr, pedidos } = montar(modo, "cliente", { invocaAgr: true, modo: "bot" });
       await chr.tratar(TEXTO);
       assert.equal(pedidos.length, 0, modo);
+    }
+  });
+
+  it("**o «PARAR» com um colega ou o dono a responder passa pelo gate e pausa** (KAM-343)", async () => {
+    for (const modo of ["humano", "dono"] as const) {
+      const { chr, entrega, pedidos } = montar(modo, "cliente", { invocaAgr: false, modo: "pausada" });
+      const r = await chr.tratar(mensagemDe({ texto: "PARAR", hora: "2026-12-10T09:00:00.000Z" }));
+      assert.equal(pedidos.length, 1, modo);
+      assert.equal(pedidos[0]?.modo, modo);
+      assert.equal(r.desfecho, "entregue_ao_dono");
+      assert.equal(entrega.aoAgr.length, 0);
+      // Com um colega, entrega-se em `humano`, para o espelho o levar ao Chatwoot (achado 1
+      // da revisão da fase 4a); com o dono, no modo que fica.
+      assert.deepEqual(entrega.modos, [modo === "humano" ? "humano" : "pausada"], modo);
     }
   });
 });
@@ -201,6 +218,57 @@ describe("o consentimentoPelaMaquina (KAM-329, criterio 4)", () => {
     assert.deepEqual(entradaDoConsentimento("produto_7", null), { tipo: "outro" });
     assert.deepEqual(entradaDoConsentimento(null, "PARAR"), { tipo: "texto", texto: "PARAR" });
     assert.deepEqual(entradaDoConsentimento(null, null), { tipo: "outro" });
+  });
+
+  it("**em `pausada`, o «Falar com um colega» abre a passagem fora do gate, sem prova** (KAM-343, decisao 3A)", async () => {
+    const pedidos: unknown[] = [];
+    const tratados: unknown[] = [];
+    const porta = consentimentoPelaMaquina({
+      gate: () => ({
+        tratar: async (m: Mensagem) => {
+          tratados.push(m);
+          return resultado({});
+        },
+      }),
+      maquina: { disparar: async () => Promise.reject(new Error("nao devia disparar")) },
+      colega: async (...a) => {
+        pedidos.push(a);
+      },
+    });
+    const r = await porta({ ...PEDIDO, modo: "pausada", botao: BOTAO_DO_COLEGA, texto: null });
+    assert.deepEqual(r, { invocaAgr: false, modo: "humano" });
+    // O gate nao corre: nao ha aviso nem prova de um aviso que o cliente nao viu.
+    assert.deepEqual(tratados, []);
+    assert.deepEqual(pedidos, [
+      [
+        TENANT,
+        CONVERSA,
+        "humano",
+        { contactId: "c-1", wamid: PEDIDO.wamid, channelId: CANAL, phoneNumberId: "pnid-1", pedido: "colega" },
+      ],
+    ]);
+    assert.equal(BOTAO_DO_COLEGA, "falar_com_humano");
+  });
+
+  it("em `bot`, o «Falar com um colega» e do assistente: o gate decide, e o botao e `outro`", async () => {
+    const colega: unknown[] = [];
+    const tratados: Mensagem[] = [];
+    const porta = consentimentoPelaMaquina({
+      gate: () => ({
+        tratar: async (m: Mensagem) => {
+          tratados.push(m);
+          return resultado({ invocaAgr: true });
+        },
+      }),
+      maquina: { disparar: async () => Promise.reject(new Error("nao devia disparar")) },
+      colega: async (...a) => {
+        colega.push(a);
+      },
+    });
+    assert.deepEqual(await porta({ ...PEDIDO, modo: "bot", botao: BOTAO_DO_COLEGA, texto: null }), { invocaAgr: true, modo: "bot" });
+    assert.deepEqual(colega, []);
+    assert.deepEqual(tratados[0]?.entrada, { tipo: "outro" });
+    assert.deepEqual(entradaDoConsentimento(BOTAO_DO_COLEGA, null), { tipo: "outro" });
   });
 
   it("em `bot` passa o que o gate decide e nao dispara nada", async () => {
