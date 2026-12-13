@@ -483,6 +483,30 @@ describe("o consentimento contra a base", () => {
       ]);
     }
 
+    it("**um aviso que falhou nao conta para o tecto, e a chave continua a numerar todos** (KAM-343, decisao 2A)", async () => {
+      const contacto = await criarContacto(tenantA);
+      const conversa = await abrirConversa(tenantA, canalA, contacto);
+      const quem = { tenant: tenantA, contacto, conversa, canal: canalA, pnid: pnidA };
+      const { gate } = gateDe(tenantA);
+      const texto: Entrada = { tipo: "texto", texto: "ola" };
+      await gate.tratar(mensagem(texto, quem, "F1"));
+      await gate.tratar(mensagem(texto, quem, "F2"));
+      // O primeiro aviso nao chegou ao cliente: a Meta recusou-o.
+      await admin.query(
+        "UPDATE platform.outbound_messages SET state = 'failed' WHERE tenant_id = $1 AND idempotency_key = $2",
+        [tenantA, `aviso:${conversa}:1`],
+      );
+      const r = await gate.tratar(mensagem(texto, quem, "F3"));
+      assert.equal(r.accao, "enviar_aviso", "com o falhado a contar, passava a humano sem o cliente ver dois avisos");
+      const { rows } = await admin.query<{ n: string }>(
+        "SELECT count(*)::text AS n FROM platform.outbound_messages WHERE tenant_id = $1 AND idempotency_key = $2",
+        [tenantA, `aviso:${conversa}:3`],
+      );
+      assert.equal(rows[0]?.n, "1");
+      // Com dois que chegaram, a mensagem seguinte passa a uma pessoa (o tecto do criterio 3).
+      assert.equal((await gate.tratar(mensagem(texto, quem, "F4"))).accao, "passar_a_humano");
+    });
+
     it("**o tecto e o «Continuar» contam so os avisos da pausa corrente**", async () => {
       const contacto = await criarContacto(tenantA);
       const conversa = await abrirConversa(tenantA, canalA, contacto);
@@ -554,6 +578,26 @@ describe("o consentimento contra a base", () => {
       assert.equal(r.estado, "desactualizado");
       assert.equal(r.accao, "enviar_aviso");
       assert.equal(r.invocaAgr, false);
+      await admin.query("DELETE FROM platform.consent_texts WHERE version = 'v2'");
+    });
+
+    it("**os avisos de um texto anterior nao contam para o tecto do texto novo** (KAM-343, decisao 2A)", async () => {
+      const contacto = await criarContacto(tenantA);
+      const conversa = await abrirConversa(tenantA, canalA, contacto);
+      const quem = { tenant: tenantA, contacto, conversa, canal: canalA, pnid: pnidA };
+      const texto: Entrada = { tipo: "texto", texto: "ola" };
+      await gateDe(tenantA).gate.tratar(mensagem(texto, quem, "T1"));
+      await gateDe(tenantA).gate.tratar(mensagem(texto, quem, "T2"));
+      // Os dois avisos sao do texto `v1`, de antes da `v2` entrar em vigor.
+      await admin.query(
+        "UPDATE platform.outbound_messages SET created_at = '2026-09-01T00:00:00Z' " +
+          "WHERE tenant_id = $1 AND conversation_id = $2",
+        [tenantA, conversa],
+      );
+      await publicarTexto("v2", `${MARCADOR} tem texto novo`, "2026-10-01T00:00:00Z");
+      const r = await gateDe(tenantA).gate.tratar(mensagem(texto, quem, "T3"));
+      assert.equal(r.versao, "v2");
+      assert.equal(r.accao, "enviar_aviso", "com os da v1 a contar, passava a humano sem mostrar a v2");
       await admin.query("DELETE FROM platform.consent_texts WHERE version = 'v2'");
     });
 

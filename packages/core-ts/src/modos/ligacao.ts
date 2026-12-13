@@ -351,8 +351,19 @@ export interface DependenciasDoConsentimento {
   readonly agora?: () => Date;
 }
 
+/**
+ * O `id` do botão «Falar com um colega» que o assistente mostra (`services/agr`,
+ * `BOTAO_HUMANO`). Não é um botão do aviso: em `bot` cai em `outro` e segue para o AGR,
+ * que abre a passagem com o resumo da conversa.
+ */
+export const BOTAO_DO_COLEGA = "falar_com_humano";
+
 /** A entrada do gate, a partir do que o CHR tem: o `id` do botão ou o texto. */
-export function entradaDoConsentimento(botao: string | null, texto: string | null): Entrada {
+export function entradaDoConsentimento(botao: string | null, texto: string | null, emPausa = false): Entrada {
+  // **Em `pausada`, o «Falar com um colega» abre a passagem já** (KAM-343, decisão 3A do
+  // fundador de 2026-12-13): o AGR não corre, e o botão caía em `outro`, que recebia o
+  // aviso; o cliente que pediu uma pessoa só passava a humano à terceira mensagem.
+  if (emPausa && botao === BOTAO_DO_COLEGA) return { tipo: "botao", id: "falar_com_a_loja" };
   if (botao !== null) {
     return (BOTOES as readonly string[]).includes(botao)
       ? { tipo: "botao", id: botao as BotaoDoAviso }
@@ -389,7 +400,7 @@ export function consentimentoPelaMaquina(d: DependenciasDoConsentimento): Consen
         // reentrega desse *webhook* registaria segunda prova; revê-se se o
         // `consent_event` mostrar duplicados com o mesmo `wamid`.
         hora: p.hora ?? agora().toISOString(),
-        entrada: entradaDoConsentimento(p.botao, p.texto),
+        entrada: entradaDoConsentimento(p.botao, p.texto, emPausa),
       },
       { emPausa },
     );

@@ -23,7 +23,7 @@ import {
 import type { AgentInvocation } from "../src/chr/index.ts";
 import type { Mensagem, Resultado } from "../src/consentimento/index.ts";
 import type { Gatilho, Modo } from "../src/modos/index.ts";
-import { consentimentoPelaMaquina, entradaDoConsentimento } from "../src/modos/index.ts";
+import { BOTAO_DO_COLEGA, consentimentoPelaMaquina, entradaDoConsentimento } from "../src/modos/index.ts";
 import { linhaDeCanal, mensagemDe } from "./apoio/chr-base-falsa.ts";
 
 const TENANT = "11111111-1111-4111-8111-111111111111";
@@ -139,11 +139,22 @@ describe("o passo 5c do CHR (KAM-329)", () => {
     assert.equal(entrega.aoAgr.length, 0);
   });
 
-  it("em `humano` e `dono` o gate nao corre", async () => {
+  it("em `humano` e `dono` o gate nao corre, salvo o «PARAR»", async () => {
     for (const modo of ["humano", "dono"] as const) {
       const { chr, pedidos } = montar(modo, "cliente", { invocaAgr: true, modo: "bot" });
       await chr.tratar(TEXTO);
       assert.equal(pedidos.length, 0, modo);
+    }
+  });
+
+  it("**o «PARAR» com um colega ou o dono a responder passa pelo gate e pausa** (KAM-343)", async () => {
+    for (const modo of ["humano", "dono"] as const) {
+      const { chr, entrega, pedidos } = montar(modo, "cliente", { invocaAgr: false, modo: "pausada" });
+      const r = await chr.tratar(mensagemDe({ texto: "PARAR", hora: "2026-12-10T09:00:00.000Z" }));
+      assert.equal(pedidos.length, 1, modo);
+      assert.equal(pedidos[0]?.modo, modo);
+      assert.equal(r.desfecho, "entregue_ao_dono");
+      assert.equal(entrega.aoAgr.length, 0);
     }
   });
 });
@@ -201,6 +212,14 @@ describe("o consentimentoPelaMaquina (KAM-329, criterio 4)", () => {
     assert.deepEqual(entradaDoConsentimento("produto_7", null), { tipo: "outro" });
     assert.deepEqual(entradaDoConsentimento(null, "PARAR"), { tipo: "texto", texto: "PARAR" });
     assert.deepEqual(entradaDoConsentimento(null, null), { tipo: "outro" });
+  });
+
+  it("**em `pausada`, o «Falar com um colega» do assistente e o «Falar com a loja»** (KAM-343, decisao 3A)", () => {
+    // Em pausa o AGR nao corre: o botao abre a passagem pelo gate, sem o aviso.
+    assert.deepEqual(entradaDoConsentimento(BOTAO_DO_COLEGA, null, true), { tipo: "botao", id: "falar_com_a_loja" });
+    // Em `bot` e do assistente: segue para o AGR, que abre a passagem com o resumo.
+    assert.deepEqual(entradaDoConsentimento(BOTAO_DO_COLEGA, null), { tipo: "outro" });
+    assert.equal(BOTAO_DO_COLEGA, "falar_com_humano");
   });
 
   it("em `bot` passa o que o gate decide e nao dispara nada", async () => {

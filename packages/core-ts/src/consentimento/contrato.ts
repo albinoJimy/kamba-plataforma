@@ -212,6 +212,8 @@ export interface Decisao {
 export interface TextoVigente {
   readonly version: string;
   readonly texto: string;
+  /** Desde quando vigora: o tecto de avisos conta só os deste texto (KAM-343, decisão 2A). */
+  readonly vigenteDesde: Date | string;
 }
 
 /**

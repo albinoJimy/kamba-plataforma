@@ -77,6 +77,7 @@ import {
   BOTOES,
 } from "./contrato.ts";
 import {
+  SQL_AVISOS_DO_TECTO,
   SQL_AVISOS_ENVIADOS,
   SQL_INICIO_DA_PAUSA,
   SQL_ESTADO,
@@ -155,7 +156,7 @@ export class ConsentGate {
 
   /** A versão vigente do aviso, ou `null` quando não há nenhuma publicada. */
   async textoVigente(finalidade: Finalidade = FINALIDADE_DO_AVISO): Promise<TextoVigente | null> {
-    const linhas = await this.#bd.query<{ version: string; texto: string }>(
+    const linhas = await this.#bd.query<{ version: string; texto: string; vigente_desde: Date | string }>(
       SQL_TEXTO_VIGENTE,
       [finalidade, this.#instante()],
     );
@@ -167,7 +168,7 @@ export class ConsentGate {
       this.#log?.error({ outcome: "aviso_sem_versao_vigente" });
       return null;
     }
-    return { version: linha.version, texto: linha.texto };
+    return { version: linha.version, texto: linha.texto, vigenteDesde: linha.vigente_desde };
   }
 
   /** O estado do consentimento de um contacto, contra a versão dada. */
@@ -184,27 +185,36 @@ export class ConsentGate {
     return estadoDoConsentimento(linhas.rows[0] ?? null, versaoVigente);
   }
 
+  /** Quantos avisos já saíram nesta conversa, todos: é o que numera a chave do seguinte. */
+  async avisosEnviados(tenantId: string, conversationId: string): Promise<number> {
+    const linhas = await this.#bd.query<{ avisos: number | string }>(SQL_AVISOS_ENVIADOS, [
+      tenantId,
+      conversationId,
+      `${PREFIXO_DO_AVISO}:${conversationId}:%`,
+    ]);
+    return Number(linhas.rows[0]?.avisos ?? 0);
+  }
+
   /**
-   * Quantos avisos já saíram nesta conversa (critério 3); com `emPausa`, só os
-   * enviados com a conversa em `pausada` (KAM-329), pelo sufixo da chave.
+   * Quantos avisos contam para o tecto (critério 3): os do texto vigente que não falharam
+   * (KAM-343, decisão 2A); com `emPausa`, só os enviados na pausa corrente (KAM-329).
    */
-  async avisosEnviados(
+  async avisosDoTecto(
     tenantId: string,
     conversationId: string,
+    vigente: TextoVigente,
     emPausa = false,
   ): Promise<number> {
-    const linhas = await this.#bd.query<{ avisos: number | string }>(
-      SQL_AVISOS_ENVIADOS,
-      [
-        tenantId,
-        conversationId,
-        `${PREFIXO_DO_AVISO}:${conversationId}:%${emPausa ? SUFIXO_EM_PAUSA : ""}`,
-        // Em pausa contam só os avisos **desta** pausa (KAM-329, achados 1 e 2 da
-        // revisão): um aviso ou um «Continuar» de uma pausa antiga não reactiva a
-        // de agora, e o tecto de avisos recomeça em cada pausa.
-        emPausa ? await this.#inicioDaPausa(tenantId, conversationId) : null,
-      ],
-    );
+    const linhas = await this.#bd.query<{ avisos: number | string }>(SQL_AVISOS_DO_TECTO, [
+      tenantId,
+      conversationId,
+      `${PREFIXO_DO_AVISO}:${conversationId}:%${emPausa ? SUFIXO_EM_PAUSA : ""}`,
+      vigente.vigenteDesde,
+      // Em pausa contam só os avisos **desta** pausa (KAM-329, achados 1 e 2 da
+      // revisão): um aviso ou um «Continuar» de uma pausa antiga não reactiva a
+      // de agora, e o tecto de avisos recomeça em cada pausa.
+      emPausa ? await this.#inicioDaPausa(tenantId, conversationId) : null,
+    ]);
     return Number(linhas.rows[0]?.avisos ?? 0);
   }
 
@@ -308,18 +318,19 @@ export class ConsentGate {
     const avisos = precisaDaContagem
       ? await this.avisosEnviados(mensagem.tenantId, mensagem.conversationId)
       : 0;
-    // Em pausa, o tecto e o «Continuar» lêem os avisos da pausa corrente; a
-    // contagem total continua a numerar a chave, que tem de ser única na conversa.
-    const avisosEmPausa =
-      emPausa && precisaDaContagem && avisos > 0
-        ? await this.avisosEnviados(mensagem.tenantId, mensagem.conversationId, true)
+    // O tecto e o «Continuar» lêem os avisos do texto vigente que não falharam (e, em
+    // pausa, os da pausa corrente); a contagem total continua a numerar a chave, que tem
+    // de ser única na conversa.
+    const doTecto =
+      precisaDaContagem && avisos > 0
+        ? await this.avisosDoTecto(mensagem.tenantId, mensagem.conversationId, vigente, emPausa)
         : 0;
 
     const accao = accaoDoAviso(
       mensagem.entrada,
       estado,
-      avisos,
-      emPausa ? { avisosEmPausa } : undefined,
+      doTecto,
+      emPausa ? { avisosEmPausa: doTecto } : undefined,
     );
 
     // **O texto preenchido lê-se tarde, e isso foi um defeito medido — duas

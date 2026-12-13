@@ -55,6 +55,7 @@
  * autoriza (`saida`) para quem enviar a usar.
  */
 
+import { eParar } from "../consentimento/parar.ts";
 import type { Persona } from "../dono/contrato.ts";
 import { personaDe } from "../dono/persona.ts";
 import type { EventoDeEntrada, Interlocutor } from "../entrada/explosao.ts";
@@ -486,7 +487,11 @@ export class Chr {
       this.#consentimento !== undefined &&
       persona === "cliente" &&
       evento.kind === "message" &&
-      (modo === MODO_POR_OMISSAO || modo === "pausada") &&
+      (modo === MODO_POR_OMISSAO ||
+        modo === "pausada" ||
+        // KAM-343: o «PARAR» vale «em qualquer ponto» (critério 5 do KAM-022), também com
+        // um colega ou o dono a responder. Só ele: o resto da conversa é de pessoa a pessoa.
+        ((modo === "humano" || modo === "dono") && evento.texto != null && eParar(evento.texto))) &&
       tenantGate(contexto.estado_tenant, contexto.estado_canal, PROCESSAR).permitido
     ) {
       const passagem = await this.#consentimento({

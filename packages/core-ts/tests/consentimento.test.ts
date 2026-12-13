@@ -40,6 +40,7 @@ import {
   PALAVRAS_DE_PARAR,
   SEPARADOR,
   SUFIXO_EM_PAUSA,
+  SQL_AVISOS_DO_TECTO,
   SQL_AVISOS_ENVIADOS,
   SQL_ESTADO,
   SQL_INICIO_DA_PAUSA,
@@ -88,11 +89,13 @@ class BaseFalsa {
   readonly pedidos: string[] = [];
   readonly parametros: unknown[][] = [];
   /** `null` significa «não há versão vigente», que é o estado em que a `0015` nasce. */
-  versao: { version: string; texto: string } | null = { version: "v1", texto: TEXTO };
+  versao: { version: string; texto: string; vigente_desde?: string } | null = { version: "v1", texto: TEXTO };
   estado: { accepted: boolean; text_version: string } | null = null;
   avisos = 0;
   /** Os avisos com a chave em pausa (KAM-329), que o padrão `...:pausa` conta. */
   avisosEmPausa = 0;
+  /** Os do tecto fora da pausa (KAM-343, 2A); `null` = todos os `avisos` contam. */
+  doTecto: number | null = null;
   readonly provas = new Set<string>();
 
   async query<T>(texto: string, valores?: readonly unknown[]): Promise<{ rows: readonly T[] }> {
@@ -108,8 +111,12 @@ class BaseFalsa {
       return { rows: [{ desde: null }] as unknown as readonly T[] };
     }
     if (texto === SQL_AVISOS_ENVIADOS) {
+      return { rows: [{ avisos: this.avisos }] as unknown as readonly T[] };
+    }
+    if (texto === SQL_AVISOS_DO_TECTO) {
       const emPausa = String(valores?.[2] ?? "").endsWith(SUFIXO_EM_PAUSA);
-      return { rows: [{ avisos: emPausa ? this.avisosEmPausa : this.avisos }] as unknown as readonly T[] };
+      const n = emPausa ? this.avisosEmPausa : (this.doTecto ?? this.avisos);
+      return { rows: [{ avisos: n }] as unknown as readonly T[] };
     }
     if (texto === SQL_REGISTAR) {
       // A idempotencia **da base**, imitada: a mesma prova para o mesmo trio
@@ -532,6 +539,21 @@ describe("a prova reproduzivel (criterio 7)", () => {
 // --------------------------------------------------- o gate, de ponta a ponta
 
 describe("o gate: o primeiro contacto (criterio 1)", () => {
+  it("**o tecto conta so os avisos do texto vigente que nao falharam** (KAM-343, decisao 2A)", async () => {
+    const { gate, bd, enviadas } = montar();
+    bd.versao = { version: "v2", texto: TEXTO, vigente_desde: "2026-12-01T00:00:00.000Z" };
+    bd.avisos = 2;
+    bd.doTecto = 0;
+    const r = await gate.tratar(mensagem(LIVRE));
+    // Com os dois de antes a contar, a conversa passava a humano sem o cliente ver o aviso novo.
+    assert.equal(r.accao, "enviar_aviso");
+    // A chave continua numerada por todos: a terceira, e nao a primeira outra vez.
+    assert.equal(enviadas[0]?.destino.idempotencyKey, `aviso:${CONVERSA}:3`);
+    const pedido = bd.parametros[bd.pedidos.indexOf(SQL_AVISOS_DO_TECTO)];
+    assert.equal(pedido?.[3], "2026-12-01T00:00:00.000Z");
+    assert.ok(SQL_AVISOS_DO_TECTO.includes("state NOT IN ('failed', 'suppressed_by_human')"));
+  });
+
   it("**exactamente 1 mensagem de saida e 0 invocacoes do AGR**", async () => {
     const { gate, enviadas, metricas } = montar();
     const r = await gate.tratar(mensagem(LIVRE));

@@ -42,6 +42,7 @@ export {
 } from "./contrato.ts";
 
 export {
+  SQL_AVISOS_DO_TECTO,
   SQL_AVISOS_ENVIADOS,
   SQL_INICIO_DA_PAUSA,
   SQL_ESTADO,

@@ -36,7 +36,7 @@
  * consentimento a registar e o AGR não corre.
  */
 export const SQL_TEXTO_VIGENTE = `
-  SELECT version, texto
+  SELECT version, texto, vigente_desde
     FROM platform.consent_texts
    WHERE purpose = $1
      AND vigente_desde <= coalesce($2, now())
@@ -131,7 +131,26 @@ export const SQL_AVISOS_ENVIADOS = `
    WHERE tenant_id = $1
      AND conversation_id = $2
      AND idempotency_key LIKE $3
-     AND created_at >= coalesce($4::timestamptz, '-infinity')
+`;
+
+/**
+ * Os avisos que contam para o tecto (KAM-343, decisão 2A do fundador de 2026-12-13): só os
+ * do texto vigente — os enviados desde o `vigente_desde` dele, `$4` — e só os que podiam ter
+ * chegado ao cliente: um aviso `failed` ou `suppressed_by_human` não foi visto, e contá-lo
+ * mandava a conversa a humano sem o cliente ter lido aviso nenhum. Em pausa, `$5` é o início
+ * da pausa (KAM-329) e `$3` o padrão com o sufixo dela.
+ *
+ * A numeração da chave continua a ser o `SQL_AVISOS_ENVIADOS`, que conta todos: a chave tem
+ * de ser única na conversa, e um aviso antigo com o mesmo número calava o novo.
+ */
+export const SQL_AVISOS_DO_TECTO = `
+  SELECT count(*)::bigint AS avisos
+    FROM platform.outbound_messages
+   WHERE tenant_id = $1
+     AND conversation_id = $2
+     AND idempotency_key LIKE $3
+     AND created_at >= GREATEST($4::timestamptz, coalesce($5::timestamptz, '-infinity'))
+     AND state NOT IN ('failed', 'suppressed_by_human')
 `;
 
 /**
