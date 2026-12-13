@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Documento | Infraestrutura — matriz de ambientes `dev` / `staging` / `prod` |
-| Versão | 1.5 |
+| Versão | 1.6 |
 | Data | Dezembro de 2026 |
 | Classificação | Documento de Referência — Interno; **verificado por máquina** |
 | Ticket | KAM-075 (EPIC-08) |
@@ -44,7 +44,7 @@ compara byte a byte não pode depender de como alguém escreveu «não-root».
 | Meta | `meta.modo` | `mock` — *webhook* com corpo assinado por segredo de teste | `numero-de-teste` — WABA de teste da app Meta de *staging*; **e, na semana 1–3, 1–3 números +244 reais** para o *spike* de coexistência (H3) — ver §5.1 | `producao` — números dos clientes via Embedded Signup v4 |
 | Facilitador | `facilitador.modo` | `mock` | `sandbox` — ProxyPay em `api.sandbox.proxypay.co.ao` (§4) | `producao` — por PME |
 | LLM | `llm.modo` | `chave-de-teste` — *budget* mínimo | `chave-propria` — *budget* baixo | `chaves-virtuais-por-tenant` |
-| Segredos | `segredos.projecto` | `local` — não reutilizáveis, sem projecto remoto | `staging` — projecto Doppler | `prod` — projecto Doppler |
+| Segredos | `segredos.projecto` | `local` — não reutilizáveis, sem projecto remoto | `kamba` — projecto Doppler, configuração `stg` (§7) | `kamba` — projecto Doppler, configuração `prd` (§7) |
 | Acesso | `acesso.modo` | `equipa` | `equipa` | `break-glass-auditado` — registo em `audit_log` |
 
 **As sete chaves são as sete que o critério 1 do KAM-075 nomeia** — dados,
@@ -288,6 +288,7 @@ verificadas pelo `env_lint` como as outras.
 | Etiqueta de classe de dados | `custo.etiquetas.kamba_data_class` | `synthetic` | `synthetic` | `synthetic` | Segue `dados.classe`; o `env_lint` exige que sejam iguais, senão a etiqueta mente sobre o que o recurso guarda |
 | Custo mensal | `custo.mensal_usd` | `null` | `null` | `null` | **NÃO VERIFICADO** — ver §6 |
 | Restauro aceite de | `dados.restauro_de` | `[]` | `[]` | `[]` | O controlo do critério 3: `staging` com `prod` nesta lista faz o gate falhar com `restauro-de-prod` |
+| Configuração do cofre | `segredos.configuracao` | `dev` | `stg` | `prd` | KAM-344, decisão do fundador de 2026-12-11 (um só projecto `kamba`, «stg e prd»). **O que separa os ambientes é o par (projecto, configuração)**: o `env_lint` exige que nenhum par se repita (`par-repetido`) e que a configuração seja a que a tabela do `modules/host-base/main.tf` pede ao ambiente (`configuracao-divergente-do-modulo`). Emenda a linha «Segredos» do doc 09 §6, que nomeia um projecto por ambiente |
 
 ---
 
@@ -301,3 +302,4 @@ verificadas pelo `env_lint` como as outras.
 | 1.3 | Dezembro de 2026 | KAM-274: §5.2 nova, o destino do LLM em `staging` (linha (h) do ADR-L013): as duas variáveis, a linha da loja e o comando. As sete linhas e os *tokens* não mudam | Equipa KAMBÁ |
 | 1.4 | Dezembro de 2026 | KAM-275: §5.2, as duas variáveis ligam-se no *compose* de `staging`, com o fornecedor dos *aliases* de `staging`; o fornecedor, o modelo, o tecto e os dois booleanos que o fundador decidiu. As sete linhas e os *tokens* não mudam | Equipa KAMBÁ |
 | 1.5 | Dezembro de 2026 | KAM-263: o §2.0 ganha os perfis do acesso de excepção (operação e revisão), as listas fechadas de serviços (decisão do fundador de 2026-12-05), a linha `breakglass.action` por acção e o reinício, no fecho de uma sessão de revisão, dos serviços em que ela entrou. As sete linhas e os *tokens* não mudam, e o `acesso.modo` dos dois ambientes também não. | Equipa KAMBÁ |
+| 1.6 | Dezembro de 2026 | KAM-344: a linha «Segredos» do §2 passa a `kamba` em `staging` e em `prod`, e o §7 ganha a linha `segredos.configuracao` (`dev`, `stg`, `prd`). Decisão do fundador de 2026-12-11 («kamba (stg, prd)»; «B, ticket próprio»): um só projecto Doppler, e os ambientes separam-se pelo par (projecto, configuração), que o `env_lint` verifica. | Equipa KAMBÁ |

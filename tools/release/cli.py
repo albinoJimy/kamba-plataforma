@@ -6,7 +6,7 @@
     python -m release imagem --lock F --artefactos DIR (--cosign-chave K | --cosign-identidade I)
     python -m release aprovacao (--pr-json F | --pr N [N ...])
     python -m release pipeline
-    python -m release smoke-guarda --ambiente A --numero N --projecto P --graph-base U [--producao F]
+    python -m release smoke-guarda --ambiente A --numero N --projecto P --configuracao C --graph-base U [--producao F]
     python -m release reconciliar --ensaio F
     python -m release tag --tipo T (--anterior vX.Y.Z | --primeira) --lock F --sboms DIR --verificacao F --destino DIR
     python -m release staging --ambiente staging --kubeconfig F --contexto C [--imagens F] [--espera S] [--sonda URL]
@@ -116,7 +116,8 @@ def _pipeline(_args: argparse.Namespace, raiz: Path) -> int:
 
 def _smoke_guarda(args: argparse.Namespace, raiz: Path) -> int:
     numeros = ids = None
-    alvo = smoke.Alvo(args.ambiente, args.numero, args.phone_number_id, args.projecto, args.graph_base)
+    alvo = smoke.Alvo(args.ambiente, args.numero, args.phone_number_id, args.projecto,
+                      args.graph_base, args.configuracao)
     try:
         if args.producao:
             # Sem conversoes: um ficheiro com a chave errada, um texto no lugar
@@ -220,6 +221,9 @@ def _parser() -> argparse.ArgumentParser:
     s.add_argument("--numero", required=True)
     s.add_argument("--phone-number-id", default="")
     s.add_argument("--projecto", required=True)
+    # KAM-344: com um so projecto, a configuracao e a metade do par que separa
+    # as chaves de producao. Obrigatoria: um par sem ela nao se prova.
+    s.add_argument("--configuracao", required=True)
     s.add_argument("--graph-base", required=True)
     s.add_argument("--producao")
 

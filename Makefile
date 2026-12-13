@@ -1342,6 +1342,9 @@ SMOKE_AMBIENTE ?= staging
 SMOKE_NUMERO ?=
 SMOKE_PHONE_NUMBER_ID ?=
 SMOKE_PROJECTO ?=
+# KAM-344, decisao do fundador de 2026-12-13 («Aceito 1 e 2 (rec.)»): a guarda
+# separa pelo par (projecto, configuracao), e o `--configuracao` e obrigatorio.
+SMOKE_CONFIGURACAO ?=
 SMOKE_GRAPH_BASE ?=
 SMOKE_PRODUCAO ?=
 
@@ -1374,7 +1377,7 @@ ci-18:
 ## smoke-guarda: aborta se o alvo do smoke for producao (KAM-078)
 smoke-guarda:
 	@echo "==> guarda do smoke (KAM-078)"
-	@$(PYTHON) -c "import sys; sys.path.insert(0, 'tools'); from release.cli import main; sys.exit(main(['--root', '$(ROOT)', 'smoke-guarda', '--ambiente', '$(SMOKE_AMBIENTE)', '--numero', '$(SMOKE_NUMERO)', '--phone-number-id', '$(SMOKE_PHONE_NUMBER_ID)', '--projecto', '$(SMOKE_PROJECTO)', '--graph-base', '$(SMOKE_GRAPH_BASE)'] + (['--producao', '$(SMOKE_PRODUCAO)'] if '$(SMOKE_PRODUCAO)' else [])))"
+	@$(PYTHON) -c "import sys; sys.path.insert(0, 'tools'); from release.cli import main; sys.exit(main(['--root', '$(ROOT)', 'smoke-guarda', '--ambiente', '$(SMOKE_AMBIENTE)', '--numero', '$(SMOKE_NUMERO)', '--phone-number-id', '$(SMOKE_PHONE_NUMBER_ID)', '--projecto', '$(SMOKE_PROJECTO)', '--configuracao', '$(SMOKE_CONFIGURACAO)', '--graph-base', '$(SMOKE_GRAPH_BASE)'] + (['--producao', '$(SMOKE_PRODUCAO)'] if '$(SMOKE_PRODUCAO)' else [])))"
 
 # --- Gates reservados, fail-closed ------------------------------------------
 #

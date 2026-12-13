@@ -168,8 +168,18 @@ medidas também. Uma resposta errada é `vermelho` mesmo com a Meta em baixo nas
 outras.
 
 **Em `staging`, hoje, a guarda aborta sempre**, e é o comportamento desenhado: as
-listas de produção vêm do projecto `prod` do cofre, que não existe enquanto não houver
-produção. Medido a 2026-12-06:
+listas de produção vêm da configuração `prd` do projecto `kamba` do cofre, que não
+existe enquanto não houver produção. **Desde o KAM-344 a guarda pede o par**
+(projecto, configuração), e o `--configuracao` é obrigatório; medido a 2026-12-13,
+na árvore:
+
+```text
+$ python -m release --root .. smoke-guarda --ambiente staging --numero +999000000001     --phone-number-id 999000000001 --projecto kamba --configuracao stg --graph-base https://graph.facebook.com
+ABORTADO: sem a lista de numeros de producao nao se prova que o alvo nao e producao
+```
+
+A medição original, de 2026-12-06, com o projecto que então era o de `staging` e
+antes do `--configuracao`:
 
 ```text
 $ python -m release --root .. smoke-guarda --ambiente staging --numero +999000000001     --phone-number-id 999000000001 --projecto staging --graph-base https://graph.facebook.com
@@ -178,7 +188,7 @@ ABORTADO: sem a lista de numeros de producao nao se prova que o alvo nao e produ
 
 Aceitar listas vazias enquanto não há produção afrouxa uma guarda. **O fundador
 decidiu a 2026-12-09 manter a guarda a abortar**: não se aceitam listas vazias, e o
-*smoke* em `staging` espera pelas listas do projecto `prod` do cofre.
+*smoke* em `staging` espera pelas listas da configuração `prd` do cofre.
 
 ## 6. Proposta ao fundador: a ligação ao *pipeline*
 
@@ -388,3 +398,4 @@ Fora desse espaço, só `get` por `resourceNames`: o `ConfigMap`
 | 0.4 | Dezembro 2026 | A primeira volta do KAM-328 (§6.3): as etiquetas criadas, a visibilidade dos pacotes devolvida ao fundador (não há rota na API para a mudar) e o *scanner* medido e proposto. O gate 5 ganha dono, o KAM-335. As respostas do fundador de 2026-12-10 (Trivy com o Grype só para relatório; a visibilidade mudada por ele na web, com o passo dele no §6.3). A segunda volta: o §6.4, o *workflow* de *release* e o *job* que puxa, por instalar | Equipa KAMBÁ |
 | 0.5 | Dezembro 2026 | O KAM-336 no §6.4: o *workflow* de *release* corre também em PR que toque `db/migrations/` ou `tools/release/`, e a regra da `fase` mede as revisões que o commit acrescenta face a uma base (`--base`), sem número a dispensar as antigas. Num PR não bloqueia | Equipa KAMBÁ |
 | 0.6 | Dezembro 2026 | Escrita como 0.6; renumera-se na integração se outra fundir antes. O §6.4 com a decisão do fundador de 2026-12-10 no KAM-336, «(a) passo no gate 8 (rec.)»: a regra da `fase` bloqueia pelo gate 8 em todos os PRs | Equipa KAMBÁ |
+| 0.7 | Dezembro 2026 | Escrita como 0.7; renumera-se na integração se outra fundir antes. O §5 com o KAM-344: a guarda do *smoke* pede o par (projecto, configuração), com `--projecto kamba --configuracao stg`, e as listas de produção vêm da configuração `prd` do projecto `kamba`. O comando de 2026-12-06 fica como medição histórica; o de agora foi medido a 2026-12-13 e dá o mesmo `ABORTADO` | Equipa KAMBÁ |

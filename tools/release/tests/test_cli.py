@@ -60,7 +60,7 @@ class TestCli(unittest.TestCase):
     def _guarda(self, producao) -> tuple[int, str]:
         return _correr(
             "smoke-guarda", "--ambiente", "staging", "--numero", "999200000002",
-            "--phone-number-id", "pn-teste", "--projecto", "staging",
+            "--phone-number-id", "pn-teste", "--projecto", "kamba", "--configuracao", "stg",
             "--graph-base", "https://graph.facebook.com",
             "--producao", self._escrever("prod.json", producao),
         )

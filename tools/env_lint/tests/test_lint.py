@@ -18,6 +18,15 @@ import unittest
 from env_lint import lint, matriz
 
 
+#: A tabela do `host-base` (KAM-342), e o ficheiro onde ela vive na fixture.
+CONFIGURACAO = {"dev": "dev", "staging": "stg", "prod": "prd"}
+MODULO = (
+    "locals {\n"
+    '  configuracao_do_cofre = { dev = "dev", staging = "stg", prod = "prd" }[var.ambiente]\n'
+    "}\n"
+)
+
+
 def _ambiente(nome: str, **sobrepor) -> dict:
     """Um `env.yaml` valido, com as sobreposicoes pedidas por caminho pontuado."""
     base = {
@@ -46,6 +55,7 @@ def _ambiente(nome: str, **sobrepor) -> dict:
         "llm": {"modo": "chave-de-teste", "budget": "minimo"},
         "segredos": {
             "projecto": "local" if nome == "dev" else nome,
+            "configuracao": CONFIGURACAO[nome],
             "cofre": "nenhum" if nome == "dev" else "doppler",
         },
         "acesso": {"modo": "equipa"},
@@ -92,7 +102,7 @@ def _dados(**sobrepor_por_ambiente) -> lint.Dados:
             "proxypay_api_key": ("staging", "prod"),
             "vpn_wireguard_admin": ("staging", "prod"),
         },
-        ficheiros={"infra/envs/dev/env.yaml": "# nada\n"},
+        ficheiros={"infra/envs/dev/env.yaml": "# nada\n", lint.CAMINHO_DO_MODULO_DO_COFRE: MODULO},
         pastas_de_ambiente=lint.AMBIENTES,
     )
 
@@ -178,13 +188,92 @@ class TestRestauro(unittest.TestCase):
 
 
 class TestSegredos(unittest.TestCase):
-    def test_dois_ambientes_no_mesmo_projecto(self) -> None:
-        dados = _dados(staging={"segredos__projecto": "prod"})
+    def test_um_so_projecto_com_uma_configuracao_por_ambiente_passa(self) -> None:
+        # A forma que o fundador decidiu a 2026-12-11 (KAM-344): `kamba`, com
+        # `stg` e `prd`. O projecto repete-se; o par nao.
+        dados = _dados(staging={"segredos__projecto": "kamba"}, prod={"segredos__projecto": "kamba"})
+        self.assertEqual(_codigos(dados), set())
+
+    def test_dois_ambientes_no_mesmo_par(self) -> None:
+        dados = _dados(
+            staging={"segredos__projecto": "kamba", "segredos__configuracao": "prd"},
+            prod={"segredos__projecto": "kamba"},
+        )
         codigos = _codigos(dados)
-        self.assertIn("projecto-repetido", codigos)
+        self.assertIn("par-repetido", codigos)
         # E a consequencia que o criterio 5 nomeia: as chaves deixam de ser
         # distintas por ambiente.
         self.assertIn("chave-partilhada-entre-ambientes", codigos)
+
+    def test_a_configuracao_que_o_modulo_nao_pede(self) -> None:
+        # O nome do ambiente no lugar do *slug*, que era o defeito do KAM-342.
+        dados = _dados(staging={"segredos__configuracao": "staging"})
+        self.assertIn("configuracao-divergente-do-modulo", _codigos(dados))
+
+    def test_a_configuracao_em_falta(self) -> None:
+        dados = _dados()
+        del dados.ambientes["prod"]["segredos"]["configuracao"]
+        self.assertIn("configuracao-divergente-do-modulo", _codigos(dados))
+
+    def test_a_tabela_do_modulo_mudada(self) -> None:
+        dados = _dados()
+        dados.ficheiros[lint.CAMINHO_DO_MODULO_DO_COFRE] = MODULO.replace('staging = "stg"', 'staging = "prd"')
+        self.assertIn("configuracao-divergente-do-modulo", _codigos(dados))
+
+    def test_um_comentario_na_tabela_nao_decide(self) -> None:
+        # O OpenTofu da `prd` a staging; o comentario nao pode fazer o lint ler `stg`.
+        dados = _dados()
+        dados.ficheiros[lint.CAMINHO_DO_MODULO_DO_COFRE] = MODULO.replace(
+            'staging = "stg"', 'staging = "prd" /* staging = "stg" */'
+        )
+        self.assertIn("configuracao-divergente-do-modulo", _codigos(dados))
+
+    def test_a_tabela_com_um_ambiente_repetido_e_codigo_2(self) -> None:
+        dados = _dados()
+        dados.ficheiros[lint.CAMINHO_DO_MODULO_DO_COFRE] = MODULO.replace(
+            'staging = "stg"', 'staging = "stg", staging = "prd"'
+        )
+        with self.assertRaises(lint.ConfiguracaoInvalida):
+            lint.avaliar(dados)
+
+    def test_o_ambiente_passado_ao_modulo(self) -> None:
+        # Com um so projecto, a configuracao do host sai deste argumento.
+        raiz = 'locals {\n  env = yamldecode(file("${path.module}/env.yaml"))\n}\nmodule "h" {\n  ambiente = %s\n}\n'
+        dados = _dados()
+        dados.ficheiros["infra/envs/staging/main.tf"] = raiz % "local.env.ambiente"
+        self.assertEqual(_codigos(dados), set())
+        dados.ficheiros["infra/envs/staging/main.tf"] = raiz % '"staging"'
+        self.assertEqual(_codigos(dados), set())
+        for errado in ('"prod"', "var.ambiente", 'local.env.ambiente # "prod"x'):
+            dados.ficheiros["infra/envs/staging/main.tf"] = raiz % errado
+            if errado.startswith("local.env.ambiente #"):
+                self.assertEqual(_codigos(dados), set(), errado)  # o comentario nao conta
+                continue
+            self.assertIn("ambiente-do-modulo-divergente", _codigos(dados), errado)
+
+    def test_o_local_env_de_outra_pasta(self) -> None:
+        dados = _dados()
+        dados.ficheiros["infra/envs/staging/main.tf"] = (
+            'locals {\n  env = yamldecode(file("${path.module}/../prod/env.yaml"))\n}\n'
+            'module "h" {\n  ambiente = local.env.ambiente\n}\n'
+        )
+        self.assertIn("ambiente-do-modulo-divergente", _codigos(dados))
+
+    def test_a_tabela_do_modulo_ilegivel_e_codigo_2(self) -> None:
+        dados = _dados()
+        dados.ficheiros[lint.CAMINHO_DO_MODULO_DO_COFRE] = "# sem tabela\n"
+        with self.assertRaises(lint.ConfiguracaoInvalida):
+            lint.avaliar(dados)
+
+    def test_o_projecto_partilhado_le_se_no_ambiente_da_pasta(self) -> None:
+        # Com `kamba` em dois ambientes, a referencia `kamba/ID` em
+        # `infra/envs/staging/` e a de `staging`: a configuracao vem do ambiente.
+        dados = _dados(staging={"segredos__projecto": "kamba"}, prod={"segredos__projecto": "kamba"})
+        dados.ficheiros["infra/envs/staging/x.tf"] = 'x = "kamba/META_APP_SECRET"\n'
+        dados.ficheiros["infra/envs/prod/x.tf"] = 'x = "kamba/META_APP_SECRET"\n'
+        self.assertEqual(_codigos(dados), set())
+        dados.ficheiros["infra/envs/staging/x.tf"] = 'x = "local/META_APP_SECRET"\n'
+        self.assertIn("segredo-de-outro-ambiente", _codigos(dados))
 
     def test_projecto_local_so_em_dev(self) -> None:
         dados = _dados(prod={"segredos__projecto": "local"})
@@ -210,7 +299,7 @@ class TestSegredos(unittest.TestCase):
 
     def test_referencia_dentro_de_um_modulo(self) -> None:
         dados = _dados()
-        dados.ficheiros["infra/modules/host-base/main.tf"] = 'x = "prod/META_APP_SECRET"\n'
+        dados.ficheiros["infra/modules/host-base/main.tf"] += 'x = "prod/META_APP_SECRET"\n'
         self.assertIn("segredo-fora-de-um-ambiente", _codigos(dados))
 
     def test_segredo_que_nao_existe_naquele_ambiente(self) -> None:
@@ -274,7 +363,7 @@ class TestPortabilidade(unittest.TestCase):
 
     def test_provider_num_modulo_comum(self) -> None:
         dados = _dados()
-        dados.ficheiros["infra/modules/host-base/main.tf"] = 'provider "aws" {}\n'
+        dados.ficheiros["infra/modules/host-base/main.tf"] += 'provider "aws" {}\n'
         self.assertIn("recurso-fora-da-costura", _codigos(dados))
 
     def test_resource_dentro_da_costura_passa(self) -> None:

@@ -140,10 +140,10 @@ export interface DopplerOpcoes {
   /**
    * Nome da configuração Doppler.
    *
-   * Tem de ser a de `ambiente`: o nome dele (`dev`, `staging`, `prod`, os três
-   * projectos do Piloto, `docs/tecnica/09` §6), ou o *slug* que o Doppler dá à
-   * configuração desse ambiente (`CONFIGURACAO_DO_DOPPLER`: `stg`, `prd`), que é o
-   * do projecto `kamba-meta-tokens` (KAM-332).
+   * Tem de ser a de `ambiente`: o nome dele (`dev`, `staging`, `prod`), ou o
+   * *slug* que o Doppler dá à configuração desse ambiente
+   * (`CONFIGURACAO_DO_DOPPLER`: `stg`, `prd`), que é o do projecto `kamba`
+   * (KAM-344, `docs/tecnica/09` §6) e o do `kamba-meta-tokens` (KAM-332).
    */
   readonly config: string;
   /** *Service token*. Nunca aparece em mensagem de erro nem em log. */

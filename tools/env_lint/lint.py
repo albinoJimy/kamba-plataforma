@@ -98,6 +98,22 @@ CAMINHO_MATRIZ = "infra/ENVIRONMENTS.md"
 #: facilitador **distintas** por ambiente». Os `id` sao os do inventario.
 SEGREDOS_QUE_TEM_DE_SER_DISTINTOS = ("meta_app_secret", "proxypay_api_key")
 
+#: O modulo que pede as chaves ao cofre nos *hosts*, e a tabela dele que traduz
+#: o ambiente na configuracao do Doppler (KAM-342). O `segredos.configuracao` de
+#: cada `env.yaml` tem de ser o que esta tabela pede: sem esta comparacao, a
+#: configuracao declarada podia dizer `stg` enquanto o *host* pedia outra.
+CAMINHO_DO_MODULO_DO_COFRE = "infra/modules/host-base/main.tf"
+_TABELA_DO_MODULO = re.compile(
+    r"^\s*configuracao_do_cofre\s*=\s*\{([^}]*)\}\[var\.ambiente\]", re.M
+)
+_PAR_DA_TABELA = re.compile(r'(\w+)\s*=\s*"([^"]*)"')
+_COMENTARIO_HCL = re.compile(r"/\*.*?\*/|#[^\n]*|//[^\n]*", re.S)
+#: O argumento `ambiente` de um bloco de modulo, ate ao fim da linha.
+_ARGUMENTO_AMBIENTE = re.compile(r"^\s*ambiente\s*=\s*(.+?)\s*$", re.M)
+_ENV_DA_PROPRIA_PASTA = re.compile(
+    r'^\s*env\s*=\s*yamldecode\(file\("\$\{path\.module\}/env\.yaml"\)\)\s*$', re.M
+)
+
 #: Blocos de HCL que so podem existir atras da costura do fornecedor.
 _BLOCO_DE_RECURSO = re.compile(r"^\s*(resource|data|provider)\s+\"", re.MULTILINE)
 
@@ -185,7 +201,7 @@ _CHAVES = {
     "meta": {"modo", "assina_corpo"},
     "facilitador": {"modo", "proxypay_base", "sandbox_appypay"},
     "llm": {"modo", "budget"},
-    "segredos": {"projecto", "cofre"},
+    "segredos": {"projecto", "configuracao", "cofre"},
     "acesso": {"modo"},
     "dns": {"ttl_segundos"},
     "custo": {"etiquetas", "mensal_usd"},
@@ -209,6 +225,7 @@ CHAVES_ACRESCENTADAS = (
     "custo.etiquetas.kamba_data_class",
     "custo.mensal_usd",
     "dados.restauro_de",
+    "segredos.configuracao",
 )
 
 
@@ -605,10 +622,92 @@ def _projectos(dados: Dados) -> dict[str, str]:
     return lido
 
 
+def _configuracoes(dados: Dados) -> dict[str, str]:
+    lido = {}
+    for ambiente, bruto in dados.ambientes.items():
+        configuracao = (bruto.get("segredos") or {}).get("configuracao")
+        if isinstance(configuracao, str) and configuracao:
+            lido[ambiente] = configuracao
+    return lido
+
+
+def tabela_do_modulo(dados: Dados) -> dict[str, str]:
+    """A tabela `configuracao_do_cofre` do `host-base`, ambiente -> configuracao.
+
+    Ilegivel e `ConfiguracaoInvalida` (codigo 2), e nao um dicionario vazio: uma
+    tabela que nao se le nao pode parecer uma tabela que concorda.
+    """
+    texto = dados.ficheiros.get(CAMINHO_DO_MODULO_DO_COFRE, "")
+    achada = _TABELA_DO_MODULO.findall(texto)
+    if len(achada) != 1:
+        raise ConfiguracaoInvalida(
+            f"{CAMINHO_DO_MODULO_DO_COFRE}: esperava-se uma tabela "
+            f"`configuracao_do_cofre = {{...}}[var.ambiente]` e acharam-se {len(achada)}"
+        )
+    # Os comentarios saem antes de ler os pares, e uma chave repetida e ilegivel:
+    # um `staging = "stg"` comentado depois do real dava ao `dict` o valor errado.
+    corpo = _COMENTARIO_HCL.sub("", achada[0])
+    pares = _PAR_DA_TABELA.findall(corpo)
+    tabela = dict(pares)
+    if len(tabela) != len(pares):
+        raise ConfiguracaoInvalida(
+            f"{CAMINHO_DO_MODULO_DO_COFRE}: a tabela `configuracao_do_cofre` repete um ambiente"
+        )
+    return tabela
+
+
+def _ambiente_passado_ao_modulo(dados: Dados) -> list[Achado]:
+    """O argumento `ambiente` que cada raiz de `infra/envs/<e>/` passa aos modulos.
+
+    Com um so projecto (KAM-344), a configuracao que o *host* pede sai so deste
+    argumento, pela tabela do `host-base`: `ambiente = "prod"` dentro de
+    `infra/envs/staging/` dava ao *host* de staging as chaves de producao, e o
+    resto do lint, que le o `env.yaml`, nao o via. So se aceita
+    `local.env.ambiente`, com o `local.env` lido do `env.yaml` da propria pasta,
+    ou o literal do nome da pasta.
+    """
+    achados = []
+    for caminho, texto in sorted(dados.ficheiros.items()):
+        partes = caminho.split("/")
+        if len(partes) != 4 or partes[:2] != ["infra", "envs"] or not caminho.endswith(".tf"):
+            continue
+        ambiente = partes[2]
+        aceites = {"local.env.ambiente", f'"{ambiente}"'}
+        sem_comentarios = _COMENTARIO_HCL.sub("", texto)
+        for valor in _ARGUMENTO_AMBIENTE.findall(sem_comentarios):
+            if valor not in aceites:
+                achados.append(
+                    Achado(
+                        "ambiente-do-modulo-divergente",
+                        caminho,
+                        f"`ambiente = {valor}` dentro da pasta {ambiente!r}: a configuracao "
+                        "do cofre sai deste argumento, e so `local.env.ambiente` ou "
+                        f'"{ambiente}" a mantem neste ambiente',
+                    )
+                )
+        if "local.env." in sem_comentarios and not _ENV_DA_PROPRIA_PASTA.search(sem_comentarios):
+            achados.append(
+                Achado(
+                    "ambiente-do-modulo-divergente",
+                    caminho,
+                    "usa `local.env` sem o ler de `${path.module}/env.yaml`: o ambiente "
+                    "passado aos modulos podia ser o de outra pasta",
+                )
+            )
+    return achados
+
+
 def _regra_projectos(dados: Dados) -> list[Achado]:
-    """O criterio 5, primeira metade: o mapeamento ambiente -> projecto."""
+    """O criterio 5, primeira metade: o mapeamento ambiente -> (projecto, configuracao).
+
+    **O que separa os ambientes e o par, e nao o projecto** (KAM-344, decisao do
+    fundador de 2026-12-11, «B, ticket proprio»): ha um so projecto Doppler,
+    `kamba`, com uma configuracao por ambiente (`stg`, `prd`). Dois ambientes
+    podem partilhar o projecto; nao podem partilhar o par.
+    """
     achados = []
     projectos = _projectos(dados)
+    configuracoes = _configuracoes(dados)
     for ambiente in sorted(set(dados.ambientes) - set(projectos)):
         achados.append(
             Achado(
@@ -627,22 +726,43 @@ def _regra_projectos(dados: Dados) -> list[Achado]:
                     "(doc 09 §6: «Local, nao reutilizaveis»)",
                 )
             )
-    vistos: dict[str, str] = {}
-    for ambiente, projecto in sorted(projectos.items()):
-        if projecto in vistos:
+
+    # A configuracao declarada e a que o `host-base` pede. Uma em falta compara
+    # como `None` e da achado: nao ha par sem ela.
+    tabela = tabela_do_modulo(dados)
+    for ambiente in sorted(dados.ambientes):
+        esperada = tabela.get(ambiente)
+        if configuracoes.get(ambiente) != esperada:
             achados.append(
                 Achado(
-                    "projecto-repetido",
+                    "configuracao-divergente-do-modulo",
                     f"infra/envs/{ambiente}/env.yaml",
-                    f"o projecto {projecto!r} ja e de {vistos[projecto]!r}. Dois ambientes "
-                    "no mesmo projecto partilham chaves, e o doc 09 §6 exige-as distintas",
+                    f"`segredos.configuracao` e {configuracoes.get(ambiente)!r} e o "
+                    f"{CAMINHO_DO_MODULO_DO_COFRE} pede {esperada!r} a este ambiente",
+                )
+            )
+
+    achados.extend(_ambiente_passado_ao_modulo(dados))
+
+    vistos: dict[tuple[str, str | None], str] = {}
+    for ambiente, projecto in sorted(projectos.items()):
+        par = (projecto, configuracoes.get(ambiente))
+        if par in vistos:
+            achados.append(
+                Achado(
+                    "par-repetido",
+                    f"infra/envs/{ambiente}/env.yaml",
+                    f"o projecto {projecto!r} com a configuracao {par[1]!r} ja e de "
+                    f"{vistos[par]!r}. Dois ambientes no mesmo par partilham chaves, e o "
+                    "doc 09 §6 exige-as distintas",
                 )
             )
         else:
-            vistos[projecto] = ambiente
+            vistos[par] = ambiente
 
-    # A metade que o criterio 5 nomeia por extenso. NAO se assume que projectos
-    # distintos bastam: calculam-se as referencias e exige-se que difiram.
+    # A metade que o criterio 5 nomeia por extenso. NAO se assume que pares
+    # distintos bastam: calcula-se a chave de cada ambiente — a referencia mais a
+    # configuracao em que ela se le — e exige-se que difiram.
     for identificador in SEGREDOS_QUE_TEM_DE_SER_DISTINTOS:
         if identificador not in dados.inventario:
             achados.append(
@@ -654,21 +774,20 @@ def _regra_projectos(dados: Dados) -> list[Achado]:
             )
             continue
         onde_existe = dados.inventario[identificador]
-        referencias: dict[str, str] = {}
+        chaves: dict[str, str] = {}
         for ambiente, projecto in sorted(projectos.items()):
             if ambiente not in onde_existe:
                 continue
-            referencia = f"{projecto}/{identificador.upper()}"
-            if referencia in referencias.values():
+            chave = f"{projecto}/{identificador.upper()} na configuracao {configuracoes.get(ambiente)!r}"
+            if chave in chaves.values():
                 achados.append(
                     Achado(
                         "chave-partilhada-entre-ambientes",
                         f"infra/envs/{ambiente}/env.yaml",
-                        f"a referencia {referencia!r} de {identificador!r} repete-se "
-                        "noutro ambiente",
+                        f"a chave {chave} de {identificador!r} repete-se noutro ambiente",
                     )
                 )
-            referencias[ambiente] = referencia
+            chaves[ambiente] = chave
     return achados
 
 
@@ -678,10 +797,16 @@ def _regra_referencias_de_segredo(dados: Dados) -> list[Achado]:
     projectos = _projectos(dados)
     if not projectos:
         return achados
-    por_projecto = {projecto: ambiente for ambiente, projecto in projectos.items()}
+    # Um projecto pode ser de mais do que um ambiente (KAM-344): a referencia
+    # `kamba/ID` dentro de `infra/envs/staging/` le-se com a configuracao de
+    # `staging`, que o `host-base` deriva do ambiente e nao da referencia. O que
+    # continua a ser de outro ambiente e um projecto que nao e o deste.
+    por_projecto: dict[str, set[str]] = {}
+    for ambiente, projecto in projectos.items():
+        por_projecto.setdefault(projecto, set()).add(ambiente)
     # Um padrao por projecto, e a segunda metade tem de ser um `id` do
     # inventario em maiusculas: assim a palavra «prod» em prosa nao dispara
-    # nada, e o que dispara e `prod/META_APP_SECRET`.
+    # nada, e o que dispara e `local/META_APP_SECRET` dentro de `infra/envs/prod/`.
     #
     # A OLHADA NEGATIVA NO FIM NAO E ZELO: sem ela, `prod/LEIA-ME` casava
     # `prod/LEIA` — a corrida para de maiusculas no hifen, que e fronteira de
@@ -714,7 +839,7 @@ def _regra_referencias_de_segredo(dados: Dados) -> list[Achado]:
                         )
                     )
                     continue
-                ambiente_da_referencia = por_projecto[projecto]
+                ambientes_da_referencia = sorted(por_projecto[projecto])
                 if dono is None:
                     achados.append(
                         Achado(
@@ -725,12 +850,12 @@ def _regra_referencias_de_segredo(dados: Dados) -> list[Achado]:
                             "variavel, derivada de `segredos.projecto`",
                         )
                     )
-                elif ambiente_da_referencia != dono:
+                elif dono not in ambientes_da_referencia:
                     achados.append(
                         Achado(
                             "segredo-de-outro-ambiente",
                             f"{caminho}:{numero}",
-                            f"referencia {projecto}/{maiusculas} (de {ambiente_da_referencia!r}) "
+                            f"referencia {projecto}/{maiusculas} (de {ambientes_da_referencia}) "
                             f"dentro de infra/envs/{dono}/. O criterio 5 exige que isto falhe",
                         )
                     )
