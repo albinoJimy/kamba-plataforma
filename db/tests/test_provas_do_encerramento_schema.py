@@ -2,7 +2,7 @@
 
 O que so uma base prova, e por isso este ficheiro existe:
 
-1. **A forma**: as sete colunas, e as restricoes que recusam uma prova fora da
+1. **A forma**: as oito colunas (a `acertado_at` e do KAM-339, `0102`), e as restricoes que recusam uma prova fora da
    lista, um HMAC fora da forma e tentativas negativas.
 2. **A RLS**: um tenant nao le nem muda o desafio de outro como `kamba_app`, e
    nao o escreve no tenant de outro.
@@ -66,7 +66,7 @@ class TestProvasDoEncerramento(ComBase):
 
     # ------------------------------------------------------------ a forma
 
-    def test_as_colunas_sao_as_sete(self) -> None:
+    def test_as_colunas_sao_as_oito(self) -> None:
         self.assertEqual(
             self.consultar(
                 "SELECT column_name::text, data_type::text, is_nullable::text "
@@ -82,6 +82,7 @@ class TestProvasDoEncerramento(ComBase):
                 ("tentativas", "integer", "NO"),
                 ("usado_at", "timestamp with time zone", "YES"),
                 ("criado_at", "timestamp with time zone", "NO"),
+                ("acertado_at", "timestamp with time zone", "YES"),
             ],
         )
 

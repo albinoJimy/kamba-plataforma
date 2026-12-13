@@ -121,6 +121,9 @@ TESTES_OBRIGATORIOS = (
     "a carência esconde do lote a marca de quem ainda está a correr os efeitos",
     "reaplicar um pedir_info não desfaz a fase que mudou depois da decisão; sem mudança, aplica-a",
     "o processo arranca em prod com as duas credenciais, serve /healthz e /metrics, e pára no SIGTERM",
+    # KAM-339: o ensaio do criterio 4, contra a base do gate 8.
+    "o kamba_app não escreve a marca, e o usado_at escrito à mão sem ela não abre (KAM-339)",
+    "acertadas e depois reemitidas, as provas não abrem: a marca fica, mas a prova voltou a estar por usar (KAM-339)",
     # KAM-092: as duas portas da aprovacao, ligadas. A decisao humana e o
     # `k1_ok` passam a `aprovado` so pelo `advance_case`, com o agregador; e a
     # aprovacao automatica entra na amostra do KAM-089.

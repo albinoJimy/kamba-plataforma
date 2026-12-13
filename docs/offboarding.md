@@ -163,10 +163,16 @@ da sessão, nunca o do pedido:
 |---|---|---|
 | `POST /painel/encerramento/provas` | emite a ligação ao e-mail **primeiro** e entrega-a; só depois envia o OTP ao telefone do caso do dono | o `onboarding-web`, que tem o *pepper* do OTP, com um `ProvasNaBase` por pedido e a sua ligação à base (`kamba_app`) |
 | `POST /painel/encerramento` | confere as duas provas com o código e o *token*; a ligação só se consome com o código certo, e uma que falte dá 401 com as que faltam | o mesmo `ProvasNaBase` (`provasEmFalta`) |
-| `POST /interno/encerramento/abrir` | abre o pedido (`abrirPedido`, origem `titular`) e escreve as sete fases | o `onboarding-lote`, como `kamba_batch`, que só abre se as duas provas daquele tenant foram consumidas nos últimos 5 min (`provasConferidasNaBase`, *proposta*) |
+| `POST /interno/encerramento/abrir` | abre o pedido (`abrirPedido`, origem `titular`) e escreve as sete fases | o `onboarding-lote`, como `kamba_batch`, que só abre se as duas provas daquele tenant têm a marca de acerto dos últimos 5 min (`provasConferidasNaBase`, *proposta*; a marca é do KAM-339) |
 
 O pedido abre-se no lote porque só o `kamba_batch` escreve o `offboarding_run`, e as provas conferem-se no painel
-porque só ele tem o *pepper*; o lote não as repete, mas confirma na base que foram consumidas. **Sem fornecedor de
+porque só ele tem o *pepper*; o lote não as repete, mas confirma na base que foram acertadas.
+**As barreiras do lote são duas (KAM-339, revisão `0102`):** a credencial `onboarding_lote_token`, e a marca
+`acertado_at`, que só a função `platform.offboarding_acertar` escreve, ao consumir a ligação com o OTP do tenant já
+consumido. O `kamba_app` não a escreve (`42501`), e um `usado_at` escrito à mão, ou gravado pelo esgotamento do OTP,
+já não abre sozinho o pedido; a função não distingue o OTP acertado do esgotado, e quem só a chama depois do acerto
+é o painel. **O limite:** o `kamba_app` emite as provas, e quem o tenha pode reemitir a ligação com um
+*token* seu e consumi-la pela função; contra esse, a barreira é a credencial. **Sem fornecedor de
 e-mail**, a entrega da ligação falha (`PortaSemAdaptadorError`), o código não sai e o passo responde 503: nada finge
 que foi enviado. **O limite escrito:** dentro da janela de 5 min, um pedido que o dono cancelou pode voltar a
 abrir-se com as mesmas provas.
