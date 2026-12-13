@@ -118,8 +118,12 @@
 			reverse_proxy privacidade:8080
 		}
 
-		# O painel de atendimento. O resto das rotas dele está na lista fechada.
-		handle /app/* {
+		# O painel de atendimento, e o mínimo que a UI do agente pede (KAM-333): os
+		# activos (`/vite/*`, ícones, `/manifest.json`), a sessão (`/auth/*`), a API da
+		# conta (`/api/v1/*`), o *websocket* (`/cable`) e os anexos. Nenhum colide com
+		# rotas nossas (o `test_staging.py` confere). Só em `staging`.
+		@painel_do_chatwoot path /app/* /auth/* /api/v1/* /cable /vite/* /brand-assets/* /rails/active_storage/* /manifest.json /favicon-16x16.png /favicon-32x32.png /favicon-96x96.png /android-icon-192x192.png /ms-icon-144x144.png /apple-icon-57x57.png /apple-icon-60x60.png /apple-icon-72x72.png /apple-icon-76x76.png /apple-icon-114x114.png /apple-icon-120x120.png /apple-icon-144x144.png /apple-icon-152x152.png /apple-icon-180x180.png
+		handle @painel_do_chatwoot {
 			reverse_proxy chatwoot:3000
 		}
 

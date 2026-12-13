@@ -324,10 +324,24 @@ SERVICOS_FORA_DA_BORDA: dict[str, str] = {
     "worker-canal-publicador": "so a sonda e as metricas",
 }
 
-#: O Chatwoot e de terceiros e nao se le do codigo: aqui so o painel, como em `prod`.
-#: As outras rotas dele (`/api/*`, `/auth/*`, `/cable`, `/vite/*`...) ficam fora ate
-#: haver um nome proprio para ele na entrada (achado 11 do `docs/evidencia/KAM-076.md`).
-DO_CHATWOOT = [("", "/app/*", "chatwoot")]
+#: O Chatwoot e de terceiros e nao se le do codigo: a lista e fechada e escrita a mao.
+#: Em *staging* e o minimo da UI do agente (KAM-333, medido nos pedidos da pagina de
+#: entrada): o painel, os activos, a sessao, a API da conta, o *websocket* e os anexos.
+#: Em `prod` so o painel, ate haver um nome proprio para ele na entrada (achado 11 do
+#: `docs/evidencia/KAM-076.md`).
+ICONES_DO_CHATWOOT = (
+    "/favicon-16x16.png", "/favicon-32x32.png", "/favicon-96x96.png", "/android-icon-192x192.png",
+    "/ms-icon-144x144.png", *(f"/apple-icon-{n}x{n}.png" for n in (57, 60, 72, 76, 114, 120, 144, 152, 180)),
+)
+DO_CHATWOOT = [
+    ("", r, "chatwoot")
+    for r in (
+        "/app/*", "/auth/*", "/api/v1/*", "/cable", "/vite/*", "/brand-assets/*", "/rails/active_storage/*",
+        "/manifest.json", *ICONES_DO_CHATWOOT,
+    )
+]
+#: As do Chatwoot que so *staging* encaminha: em `prod` fica so o painel.
+SO_EM_STAGING_DO_CHATWOOT = [r for r in DO_CHATWOOT if r[1] != "/app/*"]
 
 #: KAM-310: a pagina da politica de privacidade de *staging*. O `privacidade` e um nginx que
 #: serve um ficheiro, e nao tem codigo de onde ler rotas: a borda leva-lhe **so** o caminho
