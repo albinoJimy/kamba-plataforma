@@ -33,8 +33,8 @@ function app(estado: "waiting" | "degraded", aceite = true, mudou = true) {
         return { resposta: { tipo: "transita", para: "pausada" }, modo: "pausada", mudou, ganhou: true, eventoId: null };
       },
     },
-    avisarDegradacao: async (alvo) => {
-      avisados.push([alvo.tenantId, alvo.conversationId]);
+    avisarPausa: async (alvo) => {
+      avisados.push([alvo.tenantId, alvo.conversationId, alvo.motivo]);
     },
     passagem: {
       async abrir(p) {
@@ -176,13 +176,13 @@ test("a pausa por handoff_degradado avisa o cliente, e so quando mudou o modo (K
   const a = app("waiting");
   assert.equal((await post(a.hono, "/internal/modos/pausa", corpo, cab)).status, 200);
   await esperar();
-  assert.deepEqual(a.avisados, [[T, V]], "a degradacao avisa");
+  assert.deepEqual(a.avisados, [[T, V, "handoff_degradado"]], "a degradacao avisa");
 
-  // Controlo negativo: a pausa por abuso nao e uma degradacao.
+  // KAM-343, criterio 4: a pausa por abuso tambem avisa, com o motivo dela.
   const b = app("waiting");
   await post(b.hono, "/internal/modos/pausa", { ...corpo, motivo: "abuso" }, cab);
   await esperar();
-  assert.deepEqual(b.avisados, []);
+  assert.deepEqual(b.avisados, [[T, V, "abuso"]]);
 
   // Controlo negativo: a repeticao do pedido (o modo ja era `pausada`) nao repete o aviso.
   const c = app("waiting", true, false);

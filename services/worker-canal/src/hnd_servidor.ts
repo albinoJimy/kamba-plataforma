@@ -96,18 +96,30 @@ export const MSG_DEGRADADO =
   "Não consigo passar a conversa a um colega agora. A loja responde-lhe aqui assim que puder.";
 
 /**
- * Envia o aviso de passagem degradada a uma conversa que a pausa do AGR acabou de pôr em
- * `pausada` (KAM-333). `doBot: false`, como o «humano a caminho»: em `pausada` o guarda
- * calava o do bot. Devolve `true` quando saiu.
- *
- * A chave leva o instante: só a pausa que mudou o modo chama isto, e uma repetição do
- * pedido não muda nada; duas degradações da mesma conversa, horas depois, são dois avisos.
+ * O aviso da pausa por abuso (KAM-343, critério 4). *Proposta*: não promete um colega, porque
+ * ninguém foi chamado; o cliente que volta a escrever recebe o aviso da pausa e o «Continuar».
  */
-export async function avisoDaDegradacao(
+export const MSG_PAUSADA_POR_ABUSO =
+  "Vou fazer uma pausa nesta conversa. Quando quiser continuar, é só escrever-me.";
+
+/** As alternativas ao fim das 24 h: o texto do AGR (`MSG_ALTERNATIVAS`, `vendedor/nos.py`). */
+export const MSG_ALTERNATIVAS =
+  "Ainda não houve resposta de um colega. Pode ligar para a loja, escrever um e-mail, ou passar por lá; ou escrever-me outra vez por aqui.";
+
+/** O fim do atendimento com o colega (KAM-343, decisão 1A do fundador de 2026-12-13). */
+export const MSG_FIM_DO_ATENDIMENTO =
+  "O seu atendimento com o colega terminou. Se precisar de mais alguma coisa, é só escrever.";
+
+/**
+ * Envia ao cliente de uma conversa um texto do HND, com `doBot: false`: em `pausada` ou em
+ * `humano` o guarda calava o do bot. Devolve `true` quando saiu.
+ */
+export async function avisoAoCliente(
   alvo: { readonly tenantId: string; readonly conversationId: string },
+  texto: string,
+  chave: string,
   bd: ClienteSql,
   enviar: EnviarResposta,
-  agora: () => number = Date.now,
 ): Promise<boolean> {
   const { rows } = await bd.query<{ channel_id: string; phone_number_id: string; contact_id: string }>(
     SQL_CANAL_DA_CONVERSA,
@@ -121,11 +133,28 @@ export async function avisoDaDegradacao(
     contactId: canal.contact_id,
     conversationId: alvo.conversationId,
     phoneNumberId: canal.phone_number_id,
-    idempotencyKey: `hnd:degradado:${alvo.conversationId}:${agora()}`,
-    corpo: { tipo: "texto", texto: MSG_DEGRADADO },
+    idempotencyKey: chave,
+    corpo: { tipo: "texto", texto },
     doBot: false,
   });
   return r.ok;
+}
+
+/**
+ * Envia o aviso de passagem degradada a uma conversa que a pausa do AGR acabou de pôr em
+ * `pausada` (KAM-333). `doBot: false`, como o «humano a caminho»: em `pausada` o guarda
+ * calava o do bot. Devolve `true` quando saiu.
+ *
+ * A chave leva o instante: só a pausa que mudou o modo chama isto, e uma repetição do
+ * pedido não muda nada; duas degradações da mesma conversa, horas depois, são dois avisos.
+ */
+export async function avisoDaDegradacao(
+  alvo: { readonly tenantId: string; readonly conversationId: string },
+  bd: ClienteSql,
+  enviar: EnviarResposta,
+  agora: () => number = Date.now,
+): Promise<boolean> {
+  return avisoAoCliente(alvo, MSG_DEGRADADO, `hnd:degradado:${alvo.conversationId}:${agora()}`, bd, enviar);
 }
 
 /** A passagem de uma resposta do agente, com o que o envio dela precisa (KAM-343, corte 2). */
@@ -321,7 +350,24 @@ export function montar(ligacao: pg.ClientBase, tenantId: string, p: Portas) {
     metricas: METRICAS_DOS_MODOS,
     ...(p.log === undefined ? {} : { log: p.log }),
   });
-  return { passagem: passagemPelaMaquina({ bd: ligacao, handoff, maquina }), maquina, bd, handoff };
+  // KAM-343, decisão 1A: o `resolved` que devolve a conversa ao bot diz-lho, uma vez por passagem.
+  const aoVoltarAoBot =
+    enviar === undefined
+      ? undefined
+      : async (alvo: { readonly tenantId: string; readonly conversationId: string; readonly handoffId: string }) => {
+          try {
+            const saiu = await avisoAoCliente(alvo, MSG_FIM_DO_ATENDIMENTO, `hnd:${alvo.handoffId}:fim`, bd, enviar);
+            if (!saiu) p.log?.warn({ outcome: "aviso_do_fim_nao_saiu", tenant_id: alvo.tenantId });
+          } catch {
+            p.log?.warn({ outcome: "aviso_do_fim_falhou", tenant_id: alvo.tenantId });
+          }
+        };
+  return {
+    passagem: passagemPelaMaquina({ bd: ligacao, handoff, maquina, ...(aoVoltarAoBot === undefined ? {} : { aoVoltarAoBot }) }),
+    maquina,
+    bd,
+    handoff,
+  };
 }
 
 /** A montagem do `criarAppDoHnd`: cada chamada tira uma ligação do *pool* e devolve-a. */
@@ -394,14 +440,19 @@ export function montagem(
     },
     maquina: { disparar: (alvo, gatilho) => com(alvo.tenantId, (m) => m.maquina.disparar(alvo, gatilho)) },
     espelho: (jobId, carga) => tratarDoEspelho(jobId, carga, com, p),
-    avisarDegradacao: async (alvo) => {
+    avisarPausa: async (alvo) => {
       const enviar = p.enviar;
       if (enviar === undefined) return;
+      const nome = alvo.motivo === "abuso" ? "abuso" : "degradacao";
       try {
-        const saiu = await com(alvo.tenantId, (m) => avisoDaDegradacao(alvo, m.bd, enviar));
-        if (!saiu) p.log?.warn({ outcome: "aviso_da_degradacao_nao_saiu", tenant_id: alvo.tenantId });
+        const saiu = await com(alvo.tenantId, (m) =>
+          alvo.motivo === "abuso"
+            ? avisoAoCliente(alvo, MSG_PAUSADA_POR_ABUSO, `hnd:abuso:${alvo.conversationId}:${Date.now()}`, m.bd, enviar)
+            : avisoDaDegradacao(alvo, m.bd, enviar),
+        );
+        if (!saiu) p.log?.warn({ outcome: `aviso_da_${nome}_nao_saiu`, tenant_id: alvo.tenantId });
       } catch {
-        p.log?.warn({ outcome: "aviso_da_degradacao_falhou", tenant_id: alvo.tenantId });
+        p.log?.warn({ outcome: `aviso_da_${nome}_falhou`, tenant_id: alvo.tenantId });
       }
     },
     ...(p.log === undefined ? {} : { log: p.log }),
@@ -424,6 +475,8 @@ function texto(v: unknown): string | null {
  *   espera por alguém (`pausada` ou `humano`), põe-na em `humano` e manda o «humano a
  *   caminho»; se o cliente já voltou ao bot, cancela a passagem. A passagem **fica**
  *   `degraded`: nunca `waiting` sem um `interrupt()` no AGR à espera dela.
+ * - `expirado/<conversation_id>`, critério 5: a volta das 24 h do lote pausou a conversa;
+ *   fecha a passagem como `timeout` e manda as alternativas, uma vez por passagem.
  */
 export async function tratarDoEspelho(
   jobId: string,
@@ -433,6 +486,21 @@ export async function tratarDoEspelho(
 ): Promise<void> {
   const tenantId = texto(carga.tenant_id);
   if (tenantId === null) return;
+  if (jobId.startsWith("expirado")) {
+    const conversa = texto(carga.conversation_id);
+    if (conversa === null) return;
+    const handoffId = await com(tenantId, (m) => m.handoff.expirar(tenantId, conversa));
+    if (handoffId === null) {
+      p.log?.info({ outcome: "expiracao_sem_passagem", tenant_id: tenantId });
+      return;
+    }
+    const enviar = p.enviar;
+    if (enviar === undefined) return;
+    const alvo = { tenantId, conversationId: conversa };
+    const saiu = await com(tenantId, (m) => avisoAoCliente(alvo, MSG_ALTERNATIVAS, `hnd:${handoffId}:timeout`, m.bd, enviar));
+    if (!saiu) p.log?.warn({ outcome: "alternativas_nao_sairam", tenant_id: tenantId });
+    return;
+  }
   if (jobId.startsWith("espelho")) {
     const conversa = texto(carga.conversation_id);
     const wamid = texto(carga.wamid);

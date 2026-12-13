@@ -1104,6 +1104,31 @@ describe("a fronteira da retoma (emenda 1.42, credor do criterio 3 do KAM-034)",
     assert.deepEqual(agr.pedidos, []);
   });
 
+  it("**a passagem que expira as 24 h com o grafo a espera fecha-se pela retoma do AGR** (KAM-343, criterio 5)", async () => {
+    const { hnd, agr, bd } = await comPassagemAEspera();
+    assert.equal(await hnd.expirar(TENANT, CONVERSA), "h_abc");
+    assert.equal(agr.pedidos.length, 1);
+    assert.equal(agr.pedidos[0]?.outcome, "timeout");
+    assert.equal(bd.handoffs.get("h_abc")?.status, "timeout");
+  });
+
+  it("**a passagem sem grafo expira no HND, sem retoma, e a retoma recusada tambem** (KAM-343, criterio 5)", async () => {
+    const loja = montar();
+    await loja.hnd.ensureAccount(TENANT);
+    await loja.hnd.openHandoff(pedido({ motivo: "falar_com_a_loja" }));
+    assert.equal(await loja.hnd.expirar(TENANT, CONVERSA), "h_abc");
+    assert.deepEqual(loja.agr.pedidos, []);
+    assert.equal(loja.bd.handoffs.get("h_abc")?.status, "timeout");
+    // Com o grafo sem `interrupt()` pendente, o AGR recusa, e a passagem nao fica `waiting`.
+    const orfa = montar();
+    await orfa.hnd.ensureAccount(TENANT);
+    await orfa.hnd.openHandoff(pedido());
+    assert.equal(await orfa.hnd.expirar(TENANT, CONVERSA), "h_abc");
+    assert.equal(orfa.bd.handoffs.get("h_abc")?.status, "timeout");
+    // Uma conversa sem passagem por concluir nao tem o que expirar.
+    assert.equal(await orfa.hnd.expirar(TENANT, CONVERSA), null);
+  });
+
   it("**uma passagem sem grafo ainda sem conversa gravada grava-a antes de fechar** (KAM-343)", async () => {
     // O `handoff_resolvido` dos modos procura a passagem pela conversa de la.
     const { hnd, bd } = montar();

@@ -283,6 +283,9 @@ export const PORTA_POR_OMISSAO = 3014;
 /** Uma volta por minuto: o alerta dos 80% é de um prazo em dias úteis. */
 export const INTERVALO_POR_OMISSAO_MS = 60_000;
 
+/** O intervalo da volta das 24 h dos modos (KAM-343, decisão 4A do fundador): 15 min. */
+export const INTERVALO_DAS_24H_MS = 15 * 60_000;
+
 /** O nome do papel de cada ligação, como o `current_user` o devolve. */
 export const PAPEIS_DO_LOTE = { lote: "kamba_batch", app: "kamba_app" } as const;
 
@@ -1161,9 +1164,10 @@ export async function voltaDosModos(
   lote: ConjuntoDoLote,
   maquina: Pick<MaquinaDeModos, "pausarPorInactividade">,
   log: Pick<Logger, "info" | "error">,
+  aoPausar?: (tenantId: string, conversas: readonly string[]) => Promise<void>,
 ): Promise<void> {
   try {
-    const r = await voltaDaInactividade(lote, maquina);
+    const r = await voltaDaInactividade(lote, maquina, aoPausar);
     if (r.falhas === 0) log.info({ outcome: "modos_inactividade_concluida" });
     else log.error({ outcome: "modos_inactividade_com_falhas", error_code: "pausa_falhou" });
   } catch {

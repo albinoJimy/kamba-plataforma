@@ -13,7 +13,15 @@ import type { HumanEvent } from "@kamba/core-ts/hnd";
 import type { Pedido, Resultado } from "@kamba/core-ts/outbound";
 
 import { EntregaDoCanal, cargaDoEspelho } from "../src/entrada.ts";
-import { MSG_HUMANO_A_CAMINHO, respostaDoAgente, tratarDoEspelho } from "../src/hnd_servidor.ts";
+import {
+  MSG_ALTERNATIVAS,
+  MSG_FIM_DO_ATENDIMENTO,
+  MSG_HUMANO_A_CAMINHO,
+  MSG_PAUSADA_POR_ABUSO,
+  avisoAoCliente,
+  respostaDoAgente,
+  tratarDoEspelho,
+} from "../src/hnd_servidor.ts";
 
 const T = "11111111-1111-4111-8111-111111111111";
 const V = "33333333-3333-4333-8333-333333333333";
@@ -58,10 +66,14 @@ test("a entrega ao dono enfileira o espelho por wamid, e uma fila em baixo nao a
 });
 
 /** Um `montar` falso: o que o `tratarDoEspelho` pede a cada volta. */
-function montagemFalsa(modo: string | null, desfechoDoEspelho = "espelhada") {
+function montagemFalsa(modo: string | null, desfechoDoEspelho = "espelhada", expirada: string | null = "h1") {
   const feito: string[] = [];
   const m = {
     handoff: {
+      expirar: async () => {
+        feito.push("expirar");
+        return expirada;
+      },
       espelharNaPassagem: async () => {
         feito.push("espelhar");
         return desfechoDoEspelho;
@@ -181,4 +193,39 @@ test("**com a janela fechada o agente ve uma nota privada**", async () => {
   await respostaDoAgente(T, resposta(), baseDaResposta("cw-1"), handoff, enviar);
   assert.equal(notas.length, 1);
   assert.match(notas[0] ?? "", /^cw-1:.*janela de 24 h/);
+});
+
+test("**a volta das 24 h fecha a passagem e manda as alternativas pelo HND, uma vez por passagem** (KAM-343, criterio 5)", async () => {
+  const { feito, com } = montagemFalsa("pausada");
+  const { enviados, enviar } = enviador();
+  await tratarDoEspelho("expirado/" + V, { tenant_id: T, conversation_id: V }, com, { enviar });
+  assert.deepEqual(feito, ["expirar"]);
+  assert.equal(enviados.length, 1);
+  assert.equal(enviados[0]?.doBot, false);
+  assert.equal(enviados[0]?.idempotencyKey, "hnd:h1:timeout");
+  assert.equal(enviados[0]?.corpo.tipo === "texto" && enviados[0].corpo.texto, MSG_ALTERNATIVAS);
+});
+
+test("uma conversa pausada sem passagem nao recebe alternativas", async () => {
+  const { feito, com } = montagemFalsa("pausada", "espelhada", null);
+  const { enviados, enviar } = enviador();
+  await tratarDoEspelho("expirado/" + V, { tenant_id: T, conversation_id: V }, com, { enviar });
+  assert.deepEqual(feito, ["expirar"]);
+  assert.equal(enviados.length, 0);
+});
+
+test("o aviso do HND sai com doBot false e a chave que lhe dao (KAM-343)", async () => {
+  const { enviados, enviar } = enviador();
+  const bd = { query: async () => ({ rows: [{ channel_id: "canal", phone_number_id: "pn", contact_id: C }] }) } as never;
+  assert.equal(await avisoAoCliente({ tenantId: T, conversationId: V }, MSG_FIM_DO_ATENDIMENTO, "hnd:h1:fim", bd, enviar), true);
+  assert.equal(enviados[0]?.doBot, false);
+  assert.equal(enviados[0]?.idempotencyKey, "hnd:h1:fim");
+  // Sem canal, nao sai nada.
+  const vazio = { query: async () => ({ rows: [] }) } as never;
+  assert.equal(await avisoAoCliente({ tenantId: T, conversationId: V }, MSG_FIM_DO_ATENDIMENTO, "k", vazio, enviar), false);
+  assert.equal(enviados.length, 1);
+});
+
+test("os textos do HND nao prometem um colega que ninguem chamou (KAM-343, criterio 4)", () => {
+  assert.doesNotMatch(MSG_PAUSADA_POR_ABUSO, /colega/);
 });

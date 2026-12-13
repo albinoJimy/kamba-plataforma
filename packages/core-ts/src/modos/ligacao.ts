@@ -131,6 +131,15 @@ export interface DependenciasDaPassagem {
   readonly bd: ClienteDoTenant;
   readonly handoff: Pick<Handoff, "openHandoff" | "receber">;
   readonly maquina: Pick<MaquinaDeModos, "disparar">;
+  /**
+   * Quando o `resolved` devolveu a conversa ao bot (KAM-343, decisão 1A do fundador): quem
+   * monta avisa o cliente. Só quando esta chamada mudou o modo.
+   */
+  readonly aoVoltarAoBot?: (alvo: {
+    readonly tenantId: string;
+    readonly conversationId: string;
+    readonly handoffId: string;
+  }) => Promise<void>;
 }
 
 /**
@@ -225,7 +234,10 @@ export function passagemPelaMaquina(d: DependenciasDaPassagem): {
         return typeof id === "string" ? id : null;
       });
       if (conversa !== null) {
-        await d.maquina.disparar({ tenantId, conversationId: conversa }, "handoff_resolvido");
+        const r = await d.maquina.disparar({ tenantId, conversationId: conversa }, "handoff_resolvido");
+        if (r.mudou && r.modo === "bot") {
+          await d.aoVoltarAoBot?.({ tenantId, conversationId: conversa, handoffId: e.handoffId });
+        }
       }
       return veredicto;
     },
@@ -254,6 +266,11 @@ export interface VoltaDaInactividade {
 export async function voltaDaInactividade(
   lote: { query(sql: string): Promise<{ readonly rows: readonly Readonly<Record<string, unknown>>[] }> },
   maquina: Pick<MaquinaDeModos, "pausarPorInactividade">,
+  /**
+   * As conversas que esta volta pausou, por tenant (KAM-343, critério 5): quem monta pede
+   * ao HND que feche a passagem delas e avise o cliente. Uma falha conta como as outras.
+   */
+  aoPausar?: (tenantId: string, conversas: readonly string[]) => Promise<void>,
 ): Promise<VoltaDaInactividade> {
   const { rows } = await lote.query(SQL_TENANTS_DA_INACTIVIDADE);
   let pausadas = 0;
@@ -264,6 +281,7 @@ export async function voltaDaInactividade(
       const r = await maquina.pausarPorInactividade(String(linha.tenant_id));
       pausadas += r.pausadas;
       eventos += r.eventos.length;
+      if (r.ids.length > 0) await aoPausar?.(String(linha.tenant_id), r.ids);
     } catch {
       falhas += 1;
     }

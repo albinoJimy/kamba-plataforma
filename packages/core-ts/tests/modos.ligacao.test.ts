@@ -36,6 +36,7 @@ import {
   type EntregaAoDono,
   type Gatilho,
   SQL_TENANTS_DA_INACTIVIDADE,
+  passagemPelaMaquina,
   tratadorDoEcho,
   voltaDaInactividade,
 } from "../src/modos/index.ts";
@@ -328,5 +329,50 @@ describe("KAM-327 — a volta das 24 h", () => {
     });
     assert.deepEqual(vistos, ["a", "b", "c"]);
     assert.deepEqual(volta, { tenants: 3, pausadas: 4, eventos: 4, falhas: 1 });
+  });
+});
+
+describe("KAM-343 — o que o cliente recebe a volta das passagens", () => {
+  it("a volta das 24 h passa as conversas que pausou, por tenant", async () => {
+    const lote = { query: async () => ({ rows: [{ tenant_id: "a" }, { tenant_id: "b" }] }) };
+    const passadas: [string, readonly string[]][] = [];
+    await voltaDaInactividade(
+      lote,
+      {
+        pausarPorInactividade: async (tenant) =>
+          tenant === "a" ? { pausadas: 2, ids: ["1", "2"], eventos: [] } : { pausadas: 0, ids: [], eventos: [] },
+      },
+      async (tenant, ids) => {
+        passadas.push([tenant, ids]);
+      },
+    );
+    assert.deepEqual(passadas, [["a", ["1", "2"]]]);
+  });
+
+  it("**o resolved que devolve a conversa ao bot avisa o cliente; o que nao muda o modo, nao** (decisao 1A)", async () => {
+    const corpo = {
+      event: "conversation_status_changed",
+      conversation: { id: "cw-1", status: "resolved", custom_attributes: { handoffId: "h_abc" } },
+    };
+    const bd = { query: async () => ({ rows: [{ conversation_id: "conv-1" }] }) };
+    for (const [mudou, modo, esperado] of [
+      [true, "bot", 1],
+      [false, "bot", 0],
+      [true, "pausada", 0],
+    ] as const) {
+      const avisos: unknown[] = [];
+      const passagem = passagemPelaMaquina({
+        bd: bd as never,
+        handoff: { receber: async () => ({ aceite: true }), openHandoff: async () => assert.fail("nao abre") } as never,
+        maquina: { disparar: async () => ({ mudou, modo }) as never },
+        aoVoltarAoBot: async (alvo) => {
+          avisos.push(alvo);
+        },
+      });
+      const tenant = "11111111-1111-4111-8111-111111111111";
+      await passagem.receber(tenant, "s", corpo);
+      assert.equal(avisos.length, esperado, `${mudou}/${modo}`);
+      if (esperado === 1) assert.deepEqual(avisos[0], { tenantId: tenant, conversationId: "conv-1", handoffId: "h_abc" });
+    }
   });
 });

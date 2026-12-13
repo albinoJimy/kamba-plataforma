@@ -60,6 +60,7 @@ import {
   registarVoltaDaConfianca,
   voltaDaProjeccao,
   maquinaDoLote,
+  INTERVALO_DAS_24H_MS,
   voltaDosModos,
   registarVoltaDoOffboarding,
   registarVoltaDoTrust,
@@ -207,14 +208,21 @@ async function principal(): Promise<void> {
     const pararProjeccao = setInterval(projectar, config.intervaloMs);
     pararProjeccao.unref();
     projectar();
-    // KAM-327: o `sem_humano_24h` da máquina de modos, ao ritmo da fila e uma
-    // volta de cada vez. Idempotente pelo predicado: uma volta a mais pausa zero.
+    // KAM-327: o `sem_humano_24h` da máquina de modos, uma volta de cada vez.
+    // Idempotente pelo predicado: uma volta a mais pausa zero. KAM-343: de 15 em
+    // 15 min (decisão 4A do fundador), e cada conversa pausada vai ao HND pela
+    // fila `hnd-espelho`, que fecha a passagem e manda as alternativas.
     const maquina = maquinaDoLote(app);
+    const { criarFilaDoEspelho } = await import("@kamba/core-ts/hnd");
+    const filaDoEspelho = criarFilaDoEspelho(config.urlDaFila);
+    const aoPausar = async (tenantId: string, conversas: readonly string[]): Promise<void> => {
+      for (const c of conversas) await filaDoEspelho.enfileirar(`expirado:${c}`, { tenant_id: tenantId, conversation_id: c });
+    };
     let modosEmCurso: Promise<void> | null = null;
     const pausar = (): void => {
-      modosEmCurso ??= voltaDosModos(lote, maquina, log).finally(() => (modosEmCurso = null));
+      modosEmCurso ??= voltaDosModos(lote, maquina, log, aoPausar).finally(() => (modosEmCurso = null));
     };
-    const pararModos = setInterval(pausar, config.intervaloMs);
+    const pararModos = setInterval(pausar, INTERVALO_DAS_24H_MS);
     pararModos.unref();
     pausar();
     // E o consumidor dos sete tipos de evento de T&S, como `kamba_app`. O
@@ -255,7 +263,11 @@ async function principal(): Promise<void> {
     // em baixo, fechar um *worker* espera por uma ligação que não vem, e um
     // `SIGTERM` que pendura é um contentor que o orquestrador mata à força.
     await Promise.race([
-      Promise.all([consumo.fechar().catch(() => {}), painel.fechar().catch(() => {})]),
+      Promise.all([
+        consumo.fechar().catch(() => {}),
+        painel.fechar().catch(() => {}),
+        filaDoEspelho.fechar().catch(() => {}),
+      ]),
       new Promise<void>((pronto) => setTimeout(pronto, 10_000).unref()),
     ]);
     servidor.close();
