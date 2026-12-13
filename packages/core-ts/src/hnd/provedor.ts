@@ -85,6 +85,7 @@ import {
   SQL_MARCAR_DEGRADADA,
   SQL_MARCAR_RESOLVER,
   SQL_PASSAGEM_DA_CONVERSA,
+  SQL_PASSAGEM_E_PEDIDO,
   SQL_THREAD_DA_PASSAGEM,
 } from "./consultas.ts";
 import { RetomaRecusadaError, threadDe, type DesfechoDaRetoma, type PedidoDeRetoma } from "./retoma.ts";
@@ -358,7 +359,52 @@ export class Handoff implements HandoffProvider {
       return null;
     }
     this.#log?.info({ outcome: "handoff_reaberto", tenant_id: tenantId });
+    await this.#depoisDeAbrir(tenantId, handoffId);
     return externalId;
+  }
+
+  /**
+   * Deixa a conversa pronta para o colega (KAM-333), pela fila e **fora** da abertura: o
+   * pedido do AGR tem um tecto de 10 s, e as três chamadas da abertura já gastam o
+   * orçamento dele (`ESPERA_POR_CHAMADA_MS`). Uma fila em baixo não desfaz a passagem:
+   * fica o aviso, e a conversa abre-se à mão no separador «Pendentes».
+   */
+  async #depoisDeAbrir(tenantId: string, handoffId: string): Promise<void> {
+    await this.#fila.enfileirar(`aberta:${handoffId}`, { tenant_id: tenantId, handoff_id: handoffId }).catch(() => {
+      this.#log?.warn({ outcome: "abertura_ao_agente_nao_enfileirada", tenant_id: tenantId });
+    });
+  }
+
+  /**
+   * O *job* `aberta:<handoff_id>` (KAM-333): espelha a mensagem do cliente que pediu a
+   * passagem e põe a conversa à vista dos agentes. Sem ela, o colega via só o resumo, que
+   * de propósito não leva o texto do cliente (`_resumo` do AGR), e a conversa ficava em
+   * «Pendentes». Repetir é seguro: o `source_id` é o `message_id`, e o `open` de uma
+   * conversa aberta não muda nada.
+   *
+   * `false` quando já não há a quem passar (a passagem fechou, ou não tem conversa lá).
+   */
+  async prepararParaOAgente(tenantId: string, handoffId: string): Promise<boolean> {
+    const linha = (
+      await this.#bd.query<{ external_id: string; message_id: string | null; texto: string | null; criado_at: Date | null }>(
+        SQL_PASSAGEM_E_PEDIDO,
+        [tenantId, handoffId],
+      )
+    ).rows[0];
+    if (linha === undefined) return false;
+    const conta = await this.#conta(tenantId);
+    if (conta === null) return false;
+    if (linha.message_id !== null && linha.texto !== null) {
+      await this.#provedor.espelhar(conta, linha.external_id, {
+        wamid: linha.message_id,
+        direccao: "entrada",
+        waType: "text",
+        texto: linha.texto,
+        criadoEm: linha.criado_at ?? new Date(),
+      });
+    }
+    await this.#provedor.abrirAosAgentes?.(conta, linha.external_id);
+    return true;
   }
 
   /**
@@ -505,6 +551,7 @@ export class Handoff implements HandoffProvider {
     }
     this.#metricas.contar(METRICA_HANDOFFS, "waiting");
     this.#log?.info({ outcome: "handoff_aberto", tenant_id: pedido.tenantId });
+    await this.#depoisDeAbrir(pedido.tenantId, pedido.handoffId);
     return { externalId, repetido: false, estado: "waiting" };
   }
 

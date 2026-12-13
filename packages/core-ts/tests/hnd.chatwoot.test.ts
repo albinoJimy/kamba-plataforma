@@ -567,6 +567,15 @@ describe("o espelho e o fecho", () => {
     assert.equal(pedidos[0]?.token, DO_BOT);
   });
 
+  it("**a conversa abre-se aos agentes com o token do bot** (KAM-333)", async () => {
+    // A caixa com bot activo cria-a `pending`: so o `toggle_status` a poe em `open`.
+    const { cliente, pedidos } = montarCliente(() => ({ estado: 200, corpo: {} }));
+    await cliente.abrirAosAgentes(CONTA, "9001");
+    assert.ok(pedidos[0]?.url.endsWith("/conversations/9001/toggle_status"));
+    assert.equal(pedidos[0]?.corpo["status"], "open");
+    assert.equal(pedidos[0]?.token, DO_BOT);
+  });
+
   it("**o cliente de execucao nao conhece o token da plataforma**", async () => {
     // E a propriedade do `docs/tecnica/08` §3.6: «o token da Platform API
     // (poderoso) so existe no servico de provisioning, nunca no AGR». A

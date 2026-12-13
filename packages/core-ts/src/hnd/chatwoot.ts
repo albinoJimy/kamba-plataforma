@@ -517,7 +517,9 @@ export class ClienteDoChatwoot implements ClienteDoProvedor {
   }
 
   /**
-   * Cria o contacto, a conversa, põe-na em `open` e deixa a nota privada.
+   * Cria o contacto, a conversa e deixa a nota privada. O `status: "open"` do pedido não
+   * vinga numa caixa com *bot* activo, que cria `pending`: é o `abrirAosAgentes`, pelo *job*
+   * `aberta`, que a põe em `open` (KAM-333).
    *
    * **O `pending → open` com o *token* do bot está CONFIRMADO** pelo spike do
    * critério 8 — 200, com `"current_status":"open"` no corpo —, e é por isso
@@ -630,6 +632,22 @@ export class ClienteDoChatwoot implements ClienteDoProvedor {
       `/api/v1/accounts/${conta.accountId}/conversations/${conversa}/messages`,
       token,
       { content: texto, message_type: "outgoing", private: true },
+    );
+  }
+
+  /**
+   * `pending → open`, com o *token* do bot (KAM-333). O `status: "open"` da criação não
+   * chega: o `Conversation#set_active_bot_conversation` do Chatwoot 4.18 põe `pending` a
+   * qualquer conversa nova de uma caixa com *bot* activo (CONFIRMADO no código instalado e
+   * em *staging* a 2026-12-13), e a conversa só aparecia no separador «Pendentes».
+   */
+  async abrirAosAgentes(conta: ContaDeAtendimento, externalId: string): Promise<void> {
+    const token = await this.#tokenDoBot(conta);
+    await this.#chamador.vazio(
+      "POST",
+      `/api/v1/accounts/${conta.accountId}/conversations/${externalId}/toggle_status`,
+      token,
+      { status: "open" },
     );
   }
 
