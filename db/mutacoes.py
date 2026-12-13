@@ -2669,7 +2669,13 @@ MUTACOES = [
     # pendente para sempre, invisivel porque a varredura dos prazos filtra
     # `waiting`.
     ('handoff: a recuperacao pelo callback desaparece', HND_PROVEDOR,
-     '    if (!linha.external_id) {',
+     '\n    if (!linha.external_id) {',
+     '\n    if (false) {', HANDOFF),
+    ('handoff: a passagem sem grafo fecha sem gravar a conversa do callback', HND_PROVEDOR,
+     '      if (!linha.external_id) {\n        // Grava',
+     '      if (false) {\n        // Grava', HANDOFF),
+    ('handoff: a reabertura ignora o cancelamento que chegou durante ela', HND_PROVEDOR,
+     '    if (gravada.rows.length === 0) {',
      '    if (false) {', HANDOFF),
     ('handoff: a recuperacao passa a aceitar uma passagem concluida', HND_PROVEDOR,
      '        e.externalId,\n        ["waiting", "degraded"],',
