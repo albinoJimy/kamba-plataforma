@@ -5055,8 +5055,8 @@ MUTACOES = [
     # `aguarda_pagamento` saia na mesma.
     # KAM-343, criterio 12: so o cancelamento sem referencia fala com o cliente.
     ('eventos_agr: qualquer cancelamento passa a falar da referencia ao cliente', AG_EVT_HANDLERS,
-     '    if motivos is not None and envelope.payload.get("motivo") not in motivos:',
-     '    if False:', AGR_UNIT),
+     '    return motivos is not None and envelope.payload.get("motivo") not in motivos',
+     '    return False', AGR_UNIT),
     ('eventos_agr: a referencia de uma encomenda ja paga sai na mesma', AG_EVT_HANDLERS,
      "        encomenda.estado != ESTADO_A_PAGAR\n        or encomenda.cobranca is None",
      "        encomenda.cobranca is None",

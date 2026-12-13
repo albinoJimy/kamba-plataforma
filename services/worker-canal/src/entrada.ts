@@ -309,7 +309,9 @@ export function mensagemEstatica(
       if (erro instanceof CanalSemCredencialError) return null;
       throw erro;
     });
-    if (enviado !== null && enviado.ok) log?.info({ outcome: "estatica_enviada" });
+    // shortcut: um `repetido` e a chave do bloco ja gasta, mesmo que o primeiro envio tenha
+    // falhado na Meta; o cliente espera pelo bloco seguinte. Revê-se com o estado da linha.
+    if (enviado !== null && enviado.ok) log?.info({ outcome: enviado.repetido ? "estatica_repetida" : "estatica_enviada" });
     else log?.warn({ outcome: "estatica_nao_saiu", error_code: enviado === null ? "sem_credencial" : enviado.motivo });
   };
 }

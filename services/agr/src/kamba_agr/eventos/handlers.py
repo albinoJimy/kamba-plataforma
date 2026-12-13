@@ -608,6 +608,12 @@ MOTIVOS_AO_CLIENTE: Final[Mapping[str, tuple[str, ...]]] = {
 }
 
 
+def motivo_calado(envelope: Envelope) -> bool:
+    """`True` num tipo com `MOTIVOS_AO_CLIENTE` cujo motivo nao fala com ninguem."""
+    motivos = MOTIVOS_AO_CLIENTE.get(envelope.tipo)
+    return motivos is not None and envelope.payload.get("motivo") not in motivos
+
+
 def accoes_de(
     envelope: Envelope,
     *,
@@ -640,8 +646,7 @@ def accoes_de(
     dono_por = envelope.tipo if DESTINATARIO_DONO in subscricao.notifica else None
     if not fala_com_o_cliente(subscricao):
         return AccoesDoEvento(cliente=None, dono_por=dono_por)
-    motivos = MOTIVOS_AO_CLIENTE.get(envelope.tipo)
-    if motivos is not None and envelope.payload.get("motivo") not in motivos:
+    if motivo_calado(envelope):
         return AccoesDoEvento(cliente=None, dono_por=dono_por)
     if not contact_id or not conversation_id:
         # **Nao se inventa uma conversa.** Chegar aqui sem conversa quer dizer
