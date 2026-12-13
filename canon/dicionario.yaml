@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.177"
+versao_dicionario: "1.178"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -10979,32 +10979,68 @@ entradas:
     variantes_literais: []
   - seccao: "3.41"
     conceito: "Projecto de segredos por ambiente"
-    canonico: "dev → local; staging → staging; prod → prod"
+    canonico: "dev → local; staging → kamba; prod → kamba"
     literais:
       - "dev"
       - "local"
       - "staging"
-      - "staging"
+      - "kamba"
       - "prod"
-      - "prod"
+      - "kamba"
     nomes:
       - "dev"
       - "local"
       - "staging"
+      - "kamba"
       - "prod"
     nomes_nota:
       - "staging"
       - "prod"
+      - "kamba"
       - "local"
+      - "env.yaml"
+    variantes_literais: []
+  - seccao: "3.41"
+    conceito: "Configuração do cofre por ambiente"
+    canonico: "segredos.configuracao: dev → dev; staging → stg; prod → prd"
+    literais:
+      - "segredos.configuracao"
+      - "dev"
+      - "dev"
+      - "staging"
+      - "stg"
+      - "prod"
+      - "prd"
+    nomes:
+      - "segredos.configuracao"
+      - "dev"
+      - "staging"
+      - "stg"
+      - "prod"
+      - "prd"
+    nomes_nota:
+      - "CONFIGURACAO_DO_DOPPLER"
+      - "configuracao_do_cofre"
+      - "par"
+      - "repetido"
+      - "host"
+      - "base"
+      - "configuracao"
+      - "divergente"
+      - "do"
+      - "modulo"
+      - "prod"
     variantes_literais: []
   - seccao: "3.41"
     conceito: "Referência a um segredo, na infraestrutura"
-    canonico: "<projecto_de_segredos>/<ID_EM_MAIÚSCULAS> — p. ex. staging/META_APP_SECRET"
+    canonico: "<projecto_de_segredos>/<ID_EM_MAIÚSCULAS> — p. ex. kamba/META_APP_SECRET"
     literais: []
     nomes: []
     nomes_nota:
       - "ID"
       - "id"
+      - "staging"
+      - "prod"
     variantes_literais: []
   - seccao: "3.41"
     conceito: "Ambientes de que um ambiente aceita restauro"

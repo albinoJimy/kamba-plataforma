@@ -13,6 +13,7 @@ import datetime as dt
 import http.server
 import io
 import json
+import shutil
 import subprocess
 import tarfile
 import tempfile
@@ -115,6 +116,10 @@ class Mundo:
     def extrair(self, referencia: str, destino: Path) -> Path:
         self.extraidas.append(referencia)
         (destino / "kamba" / "tools").mkdir(parents=True)
+        # O `env.yaml` de staging da árvore, de onde a guarda tira o par (KAM-344).
+        env = destino / "kamba" / "infra" / "envs" / "staging"
+        env.mkdir(parents=True)
+        shutil.copyfile(RAIZ / "infra" / "envs" / "staging" / "env.yaml", env / "env.yaml")
         return destino / "kamba"
 
     def alertar(self, url: str, corpo: bytes) -> None:
@@ -163,6 +168,13 @@ class TestCaminho(Ensaio):
         self.assertEqual(self.mundo.gravado["metadata"], {"name": "kamba-release", "namespace": "kamba-staging"})
         self.assertIn("ABORTADO", saida)
         self.assertEqual(self.mundo.alertas, [])
+
+    def test_a_guarda_recebe_o_par_de_segredos_do_env_yaml_da_arvore(self):
+        """KAM-344: o projecto e a configuracao que o `env.yaml` de staging declara."""
+        self.puxar()
+        (guarda,) = [p for p in self.mundo.pedidos if "smoke-guarda" in p]
+        self.assertEqual(guarda[guarda.index("--projecto") + 1], "kamba")
+        self.assertEqual(guarda[guarda.index("--configuracao") + 1], "stg")
 
     def test_a_guarda_abortada_nunca_e_verde_e_nada_corre_depois(self):
         """O teste negativo do criterio 6: depois da guarda so se grava o desfecho."""

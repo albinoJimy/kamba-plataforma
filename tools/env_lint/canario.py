@@ -7,7 +7,7 @@ por regra, numa pasta, e exige-se que cada negativa falhe. Aqui isso nao
 funciona, e vale dizer porque em vez de se inventar uma forma nova em silencio.
 
 As regras deste lint sao sobre **relacoes entre tres ambientes e uma tabela**:
-«dois projectos nao se repetem», «a matriz bate com a configuracao», «uma
+«dois pares (projecto, configuracao) nao se repetem», «a matriz bate com a configuracao», «uma
 referencia de `prod` nao aparece em `staging`». Uma *fixture* para uma dessas
 regras nao e um ficheiro — e uma arvore inteira: uma matriz, tres `env.yaml` e
 os `.tf`. Dezesseis regras davam dezesseis copias da arvore, e dezesseis copias
@@ -56,6 +56,20 @@ def _dados(dados: lint.Dados, ambiente: str) -> dict:
 
 def _exige(condicao: bool, mensagem: str) -> str | None:
     return None if condicao else mensagem
+
+
+def _segredos(dados: lint.Dados, ambiente: str) -> dict:
+    return dados.ambientes[ambiente]["segredos"]
+
+
+def _par(dados: lint.Dados, ambiente: str) -> tuple:
+    return (_segredos(dados, ambiente)["projecto"], _segredos(dados, ambiente).get("configuracao"))
+
+
+#: A entrada de `staging` na tabela do `host-base`, como o KAM-342 a escreveu.
+_LINHA_DE_STAGING = 'staging = "stg"'
+_RAIZ_DE_STAGING = "infra/envs/staging/main.tf"
+_ARGUMENTO_DE_STAGING = "ambiente                        = local.env.ambiente"
 
 
 def _injectar(dados: lint.Dados, caminho: str, linha: str) -> None:
@@ -146,14 +160,44 @@ CASOS: tuple[Caso, ...] = (
         ),
     ),
     Caso(
-        "projecto-repetido",
-        "`staging` e `prod` no mesmo projecto de segredos (criterio 5)",
+        "par-repetido",
+        "`staging` com a configuracao de `prod` no mesmo projecto (criterio 5, KAM-344)",
         lambda d: _exige(
-            d.ambientes["staging"]["segredos"]["projecto"]
-            != d.ambientes["prod"]["segredos"]["projecto"],
-            "staging e prod ja partilham projecto",
+            _par(d, "staging") != _par(d, "prod")
+            and _segredos(d, "staging")["projecto"] == _segredos(d, "prod")["projecto"],
+            "staging e prod ja nao partilham so o projecto",
         ),
-        lambda d: d.ambientes["staging"]["segredos"].__setitem__("projecto", "prod"),
+        lambda d: _segredos(d, "staging").__setitem__(
+            "configuracao", _segredos(d, "prod")["configuracao"]
+        ),
+    ),
+    Caso(
+        "configuracao-divergente-do-modulo",
+        "a tabela do `host-base` a pedir a `staging` a configuracao de `prod` (KAM-344)",
+        lambda d: _exige(
+            _LINHA_DE_STAGING in d.ficheiros.get(lint.CAMINHO_DO_MODULO_DO_COFRE, ""),
+            "a tabela do host-base ja nao da `stg` a staging",
+        ),
+        lambda d: d.ficheiros.__setitem__(
+            lint.CAMINHO_DO_MODULO_DO_COFRE,
+            d.ficheiros[lint.CAMINHO_DO_MODULO_DO_COFRE].replace(
+                _LINHA_DE_STAGING, 'staging = "prd"'
+            ),
+        ),
+    ),
+    Caso(
+        "ambiente-do-modulo-divergente",
+        "a raiz de `staging` a passar `ambiente = \"prod\"` ao `host-base` (KAM-344)",
+        lambda d: _exige(
+            _ARGUMENTO_DE_STAGING in d.ficheiros.get(_RAIZ_DE_STAGING, ""),
+            "a raiz de staging ja nao passa `ambiente = local.env.ambiente`",
+        ),
+        lambda d: d.ficheiros.__setitem__(
+            _RAIZ_DE_STAGING,
+            d.ficheiros[_RAIZ_DE_STAGING].replace(
+                _ARGUMENTO_DE_STAGING, 'ambiente = "prod"', 1
+            ),
+        ),
     ),
     Caso(
         "projecto-local-fora-de-dev",
@@ -168,12 +212,12 @@ CASOS: tuple[Caso, ...] = (
     ),
     Caso(
         "segredo-de-outro-ambiente",
-        "um segredo de `prod` referenciado em `staging` (criterio 5, o negativo)",
+        "um segredo do projecto de `dev` referenciado em `staging` (criterio 5, o negativo)",
         lambda d: _exige(
             "meta_app_secret" in d.inventario, "meta_app_secret saiu do inventario"
         ),
         lambda d: _injectar(
-            d, "infra/envs/staging/main.tf", '  segredo = "prod/META_APP_SECRET"'
+            d, "infra/envs/staging/main.tf", '  segredo = "local/META_APP_SECRET"'
         ),
     ),
     Caso(
@@ -183,7 +227,7 @@ CASOS: tuple[Caso, ...] = (
             "meta_app_secret" in d.inventario, "meta_app_secret saiu do inventario"
         ),
         lambda d: _injectar(
-            d, "infra/modules/host-base/main.tf", '  segredo = "staging/META_APP_SECRET"'
+            d, "infra/modules/host-base/main.tf", '  segredo = "kamba/META_APP_SECRET"'
         ),
     ),
     Caso(
@@ -204,7 +248,7 @@ CASOS: tuple[Caso, ...] = (
             "segredo_inventado" not in d.inventario, "o inventario tem um segredo_inventado"
         ),
         lambda d: _injectar(
-            d, "infra/envs/prod/main.tf", '  segredo = "prod/SEGREDO_INVENTADO"'
+            d, "infra/envs/prod/main.tf", '  segredo = "kamba/SEGREDO_INVENTADO"'
         ),
     ),
     Caso(
@@ -265,14 +309,14 @@ CASOS: tuple[Caso, ...] = (
     ),
     Caso(
         "segredo-de-outro-ambiente",
-        "um segredo de `prod` num `terraform.tfvars` de `staging`, que o OpenTofu auto-carrega",
+        "um segredo do projecto de `dev` num `terraform.tfvars` de `staging`, que o OpenTofu auto-carrega",
         lambda d: _exige(
             "infra/envs/staging/terraform.tfvars" not in d.ficheiros,
             "ja existe um terraform.tfvars em staging",
         ),
         lambda d: d.ficheiros.__setitem__(
             "infra/envs/staging/terraform.tfvars",
-            'referencia_meta = "prod/META_APP_SECRET"\n',
+            'referencia_meta = "local/META_APP_SECRET"\n',
         ),
     ),
     Caso(

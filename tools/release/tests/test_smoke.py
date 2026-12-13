@@ -17,13 +17,14 @@ PRODUCAO_FICTICIA = "999200000002"
 SIMULADOR = "http://meta-sim:8090"
 
 
-def _alvo(ambiente: str = "staging", numero: str = TESTE, projecto: str = "staging",
-          base: str = "https://graph.facebook.com", pnid: str = "pn-teste") -> smoke.Alvo:
-    return smoke.Alvo(ambiente, numero, pnid, projecto, base)
+def _alvo(ambiente: str = "staging", numero: str = TESTE, projecto: str = "kamba",
+          base: str = "https://graph.facebook.com", pnid: str = "pn-teste",
+          configuracao: str = "stg") -> smoke.Alvo:
+    return smoke.Alvo(ambiente, numero, pnid, projecto, base, configuracao)
 
 
 def _dev(**kw) -> smoke.Alvo:
-    return _alvo(**{"ambiente": "dev", "projecto": "local", "base": SIMULADOR, **kw})
+    return _alvo(**{"ambiente": "dev", "projecto": "local", "configuracao": "dev", "base": SIMULADOR, **kw})
 
 
 def _producao(numeros=(PRODUCAO_FICTICIA,), ids=("pn-prod",)) -> smoke.Producao:
@@ -56,9 +57,16 @@ class TestGuarda(unittest.TestCase):
         self.assertAborta(_alvo(pnid="pn-prod"), _producao(), "phone_number_id")
 
     def test_negativo_aborta_com_as_chaves_de_producao(self) -> None:
-        for projecto in ("prod", "Prod", " prod "):
-            with self.subTest(projecto=projecto):
-                self.assertAborta(_alvo(projecto=projecto), _producao(), "chaves do smoke")
+        # KAM-344: o mesmo projecto que `staging`; o que da as chaves de
+        # producao e a configuracao `prd`, em qualquer grafia.
+        for configuracao in ("prd", "PRD", " prd "):
+            with self.subTest(configuracao=configuracao):
+                self.assertAborta(_alvo(configuracao=configuracao), _producao(), "chaves do smoke")
+
+    def test_negativo_sem_a_configuracao_aborta(self) -> None:
+        for configuracao in ("", "  "):
+            with self.subTest(configuracao=configuracao):
+                self.assertAborta(_alvo(configuracao=configuracao), _producao(), "nao se prova")
 
     # --- fail-closed ---------------------------------------------------------
 
@@ -84,6 +92,10 @@ class TestGuarda(unittest.TestCase):
     def test_projecto_de_outro_ambiente_aborta(self) -> None:
         self.assertAborta(_alvo(projecto="local"), _producao(), "o de staging")
 
+    def test_configuracao_de_outro_ambiente_aborta(self) -> None:
+        # O nome do ambiente no lugar do *slug*: nao e o par de `staging`.
+        self.assertAborta(_alvo(configuracao="staging"), _producao(), "o de staging")
+
     def test_prod_aborta_sempre(self) -> None:
         self.assertAborta(_alvo(ambiente="prod", projecto="outro"), _producao(), "nunca corre em producao")
 
@@ -93,8 +105,8 @@ class TestGuarda(unittest.TestCase):
     def test_numero_incompleto_aborta(self) -> None:
         self.assertAborta(_alvo(numero="12345"), _producao(), "incompleto")
 
-    def test_o_projecto_de_producao_vem_do_env_yaml(self) -> None:
-        self.assertEqual(_producao().projecto, "prod")
+    def test_o_par_de_producao_vem_do_env_yaml(self) -> None:
+        self.assertEqual((_producao().projecto, _producao().configuracao), ("kamba", "prd"))
 
     # --- os caminhos que passam ----------------------------------------------
 

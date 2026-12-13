@@ -23,10 +23,13 @@ publico nao pode listar. Por isso a guarda **nao confia so na lista**:
 | `meta.modo: mock` (o `dev`) | numero no intervalo ficticio do `tools/meta-sim` (`999…`) e base da Graph cujo anfitriao **nao** seja da Meta |
 | `meta.modo: numero-de-teste` (o `staging`) | as duas listas de producao **presentes e bem formadas** — numeros e `phone_number_id`; sem elas aborta, porque nao se prova que o alvo nao e producao —, o alvo a dizer o seu `phone_number_id`, e os dois fora das listas |
 
-Em qualquer modo, o projecto de segredos igual ao de `prod` aborta, e diferente
-do que o proprio ambiente declara tambem (comparados sem maiusculas nem espacos):
-e a outra metade do criterio («chaves distintas»), e o `env_lint` ja a prende do
-lado da configuracao. E em qualquer modo um numero ou `phone_number_id` que
+Em qualquer modo, o par de segredos (projecto, configuracao) igual ao de `prod`
+aborta, e diferente do que o proprio ambiente declara tambem (comparados sem
+maiusculas nem espacos): e a outra metade do criterio («chaves distintas»), e o
+`env_lint` ja a prende do lado da configuracao. **E o par, e nao o projecto**
+(KAM-344, decisao do fundador de 2026-12-11): ha um so projecto Doppler,
+`kamba`, e o que separa as chaves de `staging` das de `prod` e a configuracao
+(`stg`, `prd`). Uma configuracao vazia aborta: sem ela o par nao se prova. E em qualquer modo um numero ou `phone_number_id` que
 esteja nas listas, quando as ha, aborta.
 
 **Os numeros comparam-se pelos ultimos nove algarismos**, para que a mesma linha
@@ -68,6 +71,9 @@ class Alvo:
     phone_number_id: str
     projecto_de_segredos: str
     graph_base: str
+    #: A configuracao do cofre de onde vem as chaves do smoke (`stg`, ...). Com
+    #: um so projecto, e ela que separa as chaves de producao (KAM-344).
+    configuracao_de_segredos: str
 
 
 @dataclasses.dataclass(frozen=True)
@@ -75,6 +81,7 @@ class Producao:
     """O que identifica producao. `numeros is None` = lista desconhecida."""
 
     projecto: str
+    configuracao: str
     numeros: frozenset[str] | None
     phone_number_ids: frozenset[str] = frozenset()
 
@@ -101,7 +108,7 @@ def _normal(texto: str) -> str:
 
 
 def producao_declarada(raiz: Path, numeros: Iterable[str] | None, ids: Iterable[str] | None = ()) -> Producao:
-    """O projecto de `prod` lido do `env.yaml`; a lista vem de fora.
+    """O par de segredos de `prod` lido do `env.yaml`; a lista vem de fora.
 
     **Uma lista dada tem de servir.** Vazia, com um elemento que nao e texto, ou
     com um numero de menos de nove algarismos levanta `SmokeAbortado`: uma lista
@@ -109,9 +116,14 @@ def producao_declarada(raiz: Path, numeros: Iterable[str] | None, ids: Iterable[
     numero que ela devia conter (achado da revisao adversarial).
     """
     prod = _env_yaml(raiz, "prod") or {}
-    projecto = _normal(str((prod.get("segredos") or {}).get("projecto") or ""))
-    if not projecto:
-        raise SmokeAbortado("infra/envs/prod/env.yaml sem `segredos.projecto`: nao se sabe o que evitar")
+    segredos = prod.get("segredos") or {}
+    projecto = _normal(str(segredos.get("projecto") or ""))
+    configuracao = _normal(str(segredos.get("configuracao") or ""))
+    if not projecto or not configuracao:
+        raise SmokeAbortado(
+            "infra/envs/prod/env.yaml sem `segredos.projecto` e `segredos.configuracao`: "
+            "nao se sabe o que evitar"
+        )
     lista: frozenset[str] | None = None
     if numeros is not None:
         if isinstance(numeros, str) or not all(isinstance(n, str) for n in numeros):
@@ -124,6 +136,7 @@ def producao_declarada(raiz: Path, numeros: Iterable[str] | None, ids: Iterable[
         raise SmokeAbortado("os phone_number_id de producao tem de ser textos nao vazios")
     return Producao(
         projecto=projecto,
+        configuracao=configuracao,
         numeros=lista,
         phone_number_ids=frozenset(i.strip() for i in identificadores),
     )
@@ -155,18 +168,24 @@ def guardar(alvo: Alvo, producao: Producao, raiz: Path) -> None:
     modo = str((declarado.get("meta") or {}).get("modo") or "")
     if modo not in ("mock", "numero-de-teste"):
         raise SmokeAbortado(f"`meta.modo` de {alvo.ambiente} e {modo!r}: so `mock` e `numero-de-teste`")
-    projecto = _normal(alvo.projecto_de_segredos)
-    if projecto == producao.projecto:
+    par = (_normal(alvo.projecto_de_segredos), _normal(alvo.configuracao_de_segredos))
+    if not par[1]:
+        raise SmokeAbortado("sem a configuracao de segredos: o par (projecto, configuracao) nao se prova")
+    if par == (producao.projecto, producao.configuracao):
         raise SmokeAbortado(
-            f"o projecto de segredos e {producao.projecto!r}, o de producao: as chaves "
-            "do smoke tem de ser distintas"
+            f"o projecto e a configuracao de segredos sao {par[0]!r} e {par[1]!r}, os de "
+            "producao: as chaves do smoke tem de ser distintas"
         )
-    # E o do proprio ambiente, quando ele o declara: um projecto que nao e nem o
-    # de prod nem o do alvo e um segredo de outro sitio.
-    proprio = _normal(str((declarado.get("segredos") or {}).get("projecto") or ""))
-    if proprio and projecto != proprio:
+    # E o do proprio ambiente, quando ele o declara: um par que nao e nem o de
+    # prod nem o do alvo e um segredo de outro sitio.
+    segredos = declarado.get("segredos") or {}
+    proprio = (
+        _normal(str(segredos.get("projecto") or "")),
+        _normal(str(segredos.get("configuracao") or "")),
+    )
+    if proprio[0] and par != proprio:
         raise SmokeAbortado(
-            f"o projecto de segredos e {projecto!r} e o de {alvo.ambiente} e {proprio!r}"
+            f"o par de segredos e {par!r} e o de {alvo.ambiente} e {proprio!r}"
         )
 
     numero = _digitos(alvo.numero)
