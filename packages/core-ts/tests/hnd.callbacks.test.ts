@@ -208,9 +208,9 @@ describe("a leitura do corpo", () => {
   });
 
   it("**os tres tipos que nao tratamos devolvem null**", () => {
-    // O provedor manda cinco (`docs/tecnica/01` §11.3) e aceitamos dois. Os
-    // outros tres sao recusados pelo chamador com 401, e nao ignorados com um
-    // 200: com 200 ele para de reenviar e nos nunca sabemos.
+    // O provedor manda cinco (`docs/tecnica/01` §11.3) e aceitamos dois. O
+    // `lerAcontecimento` nao os traduz; quem decide entre o 401 e o aceite sem
+    // efeito e o `receber` (KAM-333, `EVENTOS_SEM_EFEITO`).
     for (const nome of [
       "conversation_created",
       "conversation_updated",

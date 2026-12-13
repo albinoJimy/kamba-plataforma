@@ -66,7 +66,7 @@ import {
   type Provedor,
 } from "./contrato.ts";
 import { arquivarContaDoTenant } from "./arquivo.ts";
-import { EVENTO_DO_PROVEDOR, lerAcontecimento, type Corpo } from "./eventos.ts";
+import { EVENTO_DO_PROVEDOR, EVENTOS_SEM_EFEITO, lerAcontecimento, type Corpo } from "./eventos.ts";
 import { ESTADOS_QUE_FECHAM, concluido, estadoDe, outcomeDoProvedor } from "./estados.ts";
 import {
   METRICA_HANDOFFS,
@@ -611,9 +611,15 @@ export class Handoff implements HandoffProvider {
     if (!veredicto.aceite) return this.#recusar(tenantId, veredicto.motivo, veredicto);
 
     const acontecimento = lerAcontecimento(corpo);
-    if (acontecimento === null && typeof corpo["event"] === "string" && Object.hasOwn(EVENTO_DO_PROVEDOR, corpo["event"])) {
+    const evento = typeof corpo["event"] === "string" ? corpo["event"] : null;
+    if (acontecimento === null && evento !== null && Object.hasOwn(EVENTO_DO_PROVEDOR, evento)) {
       // KAM-343: um tipo que aceitamos sem nada para nos (o eco do espelho, a nota privada,
       // uma conversa sem a passagem). Nao e recusa: o espelho dava um 401 por mensagem.
+      return { aceite: true };
+    }
+    if (acontecimento === null && evento !== null && EVENTOS_SEM_EFEITO.has(evento)) {
+      // KAM-333, decisao do fundador de 2026-12-13: um tipo conhecido do provedor que nao
+      // tratamos. Os de fora das duas listas continuam a ser recusados.
       return { aceite: true };
     }
     if (acontecimento === null) {
