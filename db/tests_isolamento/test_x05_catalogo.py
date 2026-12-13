@@ -621,8 +621,12 @@ class TestCatalogoReal(ComBase):
                 ("events_dlq", "tenant_iso", "ALL", "{public}"),
                 ("events_log", "tenant_iso", "ALL", "{public}"),
                 ("events_log_default", "tenant_iso", "ALL", "{public}"),
+                # KAM-343: a restritiva do servico de pagamentos, que so emite o
+                # `payment.reference_failed` («pay» < «ten»).
+                ("events_outbox", "pay_encomendas_so_a_recusa", "ALL", "{kamba_pay_encomendas}"),
                 ("events_outbox", "tenant_iso", "ALL", "{public}"),
                 ("evt_acoes", "tenant_iso", "ALL", "{public}"),
+                ("evt_agregado_seq", "pay_encomendas_so_a_recusa", "ALL", "{kamba_pay_encomendas}"),
                 ("evt_agregado_seq", "tenant_iso", "ALL", "{public}"),
                 # KAM-019: as duas do handoff, pela ordem da coleccao `C`.
                 # KAM-054 (0032): as quatro, com a `tenant_iso` e **so**

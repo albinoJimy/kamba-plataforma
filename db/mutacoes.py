@@ -5053,8 +5053,8 @@ MUTACOES = [
     # O COM e o AGR leem o mesmo evento em filas independentes: sem isto, a
     # referencia de uma encomenda que o COM ainda nao passou a
     # `aguarda_pagamento` saia na mesma.
-    # KAM-343, criterio 12: so o cancelamento sem referencia fala com o cliente.
-    ('eventos_agr: qualquer cancelamento passa a falar da referencia ao cliente', AG_EVT_HANDLERS,
+    # KAM-343, decisao M1: so a recusa e o silencio do dono falam com o cliente.
+    ('eventos_agr: qualquer cancelamento passa a falar ao cliente', AG_EVT_HANDLERS,
      '    return motivos is not None and envelope.payload.get("motivo") not in motivos',
      '    return False', AGR_UNIT),
     ('eventos_agr: a referencia de uma encomenda ja paga sai na mesma', AG_EVT_HANDLERS,

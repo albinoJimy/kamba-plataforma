@@ -237,6 +237,14 @@ class TestRecusa(ComServicoPay):
         )
         self.assertEqual([list(x) for x in self.semente.fetchall()], [["sem_conta", "order"]])
 
+    def test_o_papel_nao_emite_outro_tipo(self) -> None:
+        """A restritiva `pay_encomendas_so_a_recusa`: um `payment.confirmed` fora da porta recusa."""
+        self.assertErroSql(
+            PRIVILEGIO_INSUFICIENTE, self.app,
+            "SELECT platform.evt_emitir('payment.confirmed', 1::smallint, %s::uuid, 'order', %s, '{}'::jsonb)",
+            (self.tenant, self.encomenda),
+        )
+
     def test_o_papel_continua_sem_ler_o_outbox(self) -> None:
         self.assertErroSql(PRIVILEGIO_INSUFICIENTE, self.app, "SELECT 1 FROM platform.events_outbox", ())
 

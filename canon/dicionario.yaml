@@ -25167,6 +25167,39 @@ entradas:
       - "public"
       - "payment_events_billing_papel"
     variantes_literais: []
+  - seccao: "3.88"
+    conceito: "Restritiva da emissão do serviço de pagamentos"
+    canonico: "pay_encomendas_so_a_recusa em platform.events_outbox (USING (tipo = 'payment.reference_failed' AND agregado_tipo = 'order')) e em platform.evt_agregado_seq (USING (agregado_tipo = 'order')), AS RESTRICTIVE FOR ALL TO kamba_pay_encomendas"
+    literais:
+      - "pay_encomendas_so_a_recusa"
+      - "platform.events_outbox"
+      - "USING (tipo = 'payment.reference_failed' AND agregado_tipo = 'order')"
+      - "platform.evt_agregado_seq"
+      - "USING (agregado_tipo = 'order')"
+      - "AS RESTRICTIVE FOR ALL TO kamba_pay_encomendas"
+    nomes:
+      - "pay_encomendas_so_a_recusa"
+      - "platform.events_outbox"
+      - "USING"
+      - "tipo"
+      - "payment.reference_failed"
+      - "AND"
+      - "agregado_tipo"
+      - "order"
+      - "platform.evt_agregado_seq"
+      - "AS"
+      - "RESTRICTIVE"
+      - "FOR"
+      - "ALL"
+      - "TO"
+      - "kamba_pay_encomendas"
+    nomes_nota:
+      - "evt_emitir"
+      - "INSERT"
+      - "payment.confirmed"
+      - "payment.reference_failed"
+      - "order"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"

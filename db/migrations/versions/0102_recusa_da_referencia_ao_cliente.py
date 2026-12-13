@@ -22,6 +22,12 @@ das tabelas.
 no contador e `UPDATE (seq)` nele, e `EXECUTE` na funcao. Nenhuma leitura do
 *outbox*: a RLS do tenant continua a valer, e o papel so emite no tenant do contexto.
 
+**E so este tipo.** O `evt_emitir` aceita qualquer `p_tipo`, e sem mais nada o papel
+podia escrever um `payment.confirmed` sem passar pela porta do *ledger* (achado da
+revisao adversarial). A restritiva `pay_encomendas_so_a_recusa`, na forma da
+`pay_encomendas_sem_ciclos` da `0097`, prende-o ao `payment.reference_failed` do
+agregado `order` no *outbox*, e ao agregado `order` no contador.
+
 ## O `downgrade`
 
 Apaga as duas linhas **e so estas**, pela chave primaria `(consumer, tipo)`, e
@@ -68,9 +74,22 @@ def upgrade() -> None:
     op.execute("GRANT SELECT, INSERT ON platform.evt_agregado_seq TO kamba_pay_encomendas")
     op.execute("GRANT UPDATE (seq) ON platform.evt_agregado_seq TO kamba_pay_encomendas")
     op.execute(f"GRANT EXECUTE ON FUNCTION {EVT_EMITIR} TO kamba_pay_encomendas")
+    op.execute(
+        "CREATE POLICY pay_encomendas_so_a_recusa ON platform.events_outbox "
+        "AS RESTRICTIVE FOR ALL TO kamba_pay_encomendas "
+        "USING (tipo = 'payment.reference_failed' AND agregado_tipo = 'order') "
+        "WITH CHECK (tipo = 'payment.reference_failed' AND agregado_tipo = 'order')"
+    )
+    op.execute(
+        "CREATE POLICY pay_encomendas_so_a_recusa ON platform.evt_agregado_seq "
+        "AS RESTRICTIVE FOR ALL TO kamba_pay_encomendas "
+        "USING (agregado_tipo = 'order') WITH CHECK (agregado_tipo = 'order')"
+    )
 
 
 def downgrade() -> None:
+    op.execute("DROP POLICY pay_encomendas_so_a_recusa ON platform.evt_agregado_seq")
+    op.execute("DROP POLICY pay_encomendas_so_a_recusa ON platform.events_outbox")
     op.execute(f"REVOKE EXECUTE ON FUNCTION {EVT_EMITIR} FROM kamba_pay_encomendas")
     op.execute("REVOKE UPDATE (seq) ON platform.evt_agregado_seq FROM kamba_pay_encomendas")
     op.execute("REVOKE SELECT, INSERT ON platform.evt_agregado_seq FROM kamba_pay_encomendas")

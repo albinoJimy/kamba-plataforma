@@ -105,7 +105,9 @@ describe("consumo: a recusa definitiva avisa o cliente (KAM-343, criterio 12)", 
     const { efeito, outcomes } = efeitoDe(m);
     await efeito(bd(m), envelope("order.created"));
     assert.deepEqual(outcomes, ["alerta:pay_cobranca_recusada_sem_conta", "referencia_recusada"]);
-    assert.deepEqual(m.base.recusas, [`${TENANT} ${ENCOMENDA} {"order_id":"${ENCOMENDA}","motivo":"sem_conta"}`]);
+    // Pela ligação do consumo, e não por uma transacção própria: a repetição do evento
+    // pára no `events_consumed`, e o aviso não sai duas vezes.
+    assert.deepEqual(m.base.recusas, [`consumo ${TENANT} ${ENCOMENDA} {"order_id":"${ENCOMENDA}","motivo":"sem_conta"}`]);
   });
 
   it("acima do tecto, tambem", async () => {
