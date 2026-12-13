@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Canais WhatsApp e Handoff |
-| Versão | 1.38 |
+| Versão | 1.39 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/10_Onboarding_Governanca.md` (§6–§7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
@@ -4482,10 +4482,15 @@ Cada critério lê-se «um cliente em X recebe Y, ou um humano vê a mensagem»,
 
 Perguntadas a 2026-12-12; a resposta regista-se aqui, com a data, antes de a fase que dela depende fundir.
 
-1. O que o cliente recebe quando a conversa volta ao bot depois do `resolved` (fase 1). **Por decidir.**
-2. Se o tecto de avisos de consentimento se reinicia, e quando (fase 4). **Por decidir.**
-3. Se, em `pausada`, «falar com um colega» abre a passagem logo, sem o aviso (fase 4). **Por decidir.**
-4. Os prazos novos, que são proposta: o fecho de uma `waiting` órfã, o intervalo da varredura das 24 h e a repetição do aviso (fases 2 a 4). **Por decidir.**
+**2026-12-13**, nas palavras dele, «1A 2A 3A 4A», pedidas pela sessão de execução e respondidas pela coordenação:
+
+1. **O fim do atendimento — opção A.** Quando o `resolved` do Chatwoot devolve a conversa ao bot, o HND envia, com
+   `doBot: false`, «O seu atendimento com o colega terminou. Se precisar de mais alguma coisa, é só escrever.»
+2. **O tecto dos avisos de consentimento — opção A.** Conta só os avisos da versão vigente do texto, e os avisos
+   que falharam não contam.
+3. **«Falar com um colega» em `pausada` — opção A.** Abre a passagem logo, sem o aviso.
+4. **Os prazos — opção A, os três propostos.** Uma `waiting` órfã fecha como `timeout` aos 15 min; a varredura das
+   24 h corre de 15 em 15 min; o aviso de consentimento que não saiu repete-se três vezes, ao fim de 1, 5 e 15 min.
 
 ### Definition of Done
 
@@ -4511,7 +4516,10 @@ Testes: as suites do core-ts, do worker-canal e do AGR, e o WhatsApp em staging.
 | 2 — a resposta do agente | **em código, por medir em *staging*** | `respostaDoAgente` registado no `onHumanEvent` de cada `Handoff`, pelo `responderAoCliente` com `doBot: false`; o `lerAcontecimento` larga a nota privada e o que o *agent bot* escreve, e o `receber` aceita-os com 200 em vez de 401; com a janela fechada, a nota privada ao agente (`ClienteDoChatwoot.nota`). Ensaios: `a resposta do agente chega ao cliente…`, `com a janela fechada o agente ve uma nota privada`, `o eco do espelho e a nota privada sao aceites sem efeito…` |
 | 3 — a reabertura | **em código, por medir em *staging*** | `tratarDoEspelho` (`abertura/<id>`): conversa em `pausada` ou `humano` → `Handoff.reabrir` (a passagem fica `degraded`, com a conversa gravada pelo `SQL_GRAVAR_CONVERSA`), `handoff_pedido` e o «humano a caminho»; com a conversa ainda em `bot`, o *job* levanta e a fila volta a tentar (o modo muda depois de a passagem degradar), e um cancelamento durante a abertura deixa-a sem efeito. O `resolved` de uma passagem sem grafo fecha-a no HND (`MOTIVOS_SEM_GRAFO`), sem retoma. Ensaios: `a reabertura de uma conversa pausada…`, `com a conversa ainda em bot…`, `o «Continuar» durante a reabertura…`, `uma passagem sem grafo ainda sem conversa gravada…`, `uma passagem degraded fecha-se no resolved, sem retoma`, `a passagem do «Falar com a loja» fecha-se…`. Contra o `provedor.ts` e o `eventos.ts` de antes, 8 dos 10 ensaios novos do provedor falham |
 | Revisão adversarial da fase 1 | **feita** | Dez achados. **Corrigidos** (CONFIRMADO): a reabertura cancelava a passagem porque o *job* corre antes de o modo sair de `bot` (1 e 2); o `reabrir` não lia o resultado do `SQL_GRAVAR_CONVERSA` (3); o fecho sem grafo não gravava a conversa do *callback*, e o `handoff_resolvido` dos modos não a achava (6); o comentário das tentativas dizia 2 h e são cerca de 64 min (8); a fila guardava o texto do cliente em 10 000 *jobs* acabados, e passa a uma hora (falhados, um dia) (9). **Por fechar, com `shortcut:`**: o `abrirConversa` não é idempotente, e uma nota falhada numa tentativa cria outra conversa no provedor (5, CONFIRMADO, vai a L1). **PLAUSÍVEL, sem alteração**: o `resolved` entre a gravação e o `handoff_pedido` (4, janela de segundos); o que o cliente escreve em `pausada` não se espelha depois da reabertura (7, fora da letra do critério 1); a resposta do agente depois do `resolved` chega ao cliente (10, decisão do fundador). Duas mutações novas no `db/mutacoes.py`, e as duas mordem |
-| 4 a 15 | **por medir** | Ticket aberto a 2026-12-12; cada fase regista aqui a sua evidência |
+| Decisão 1A — o fim do atendimento | **em código, por medir em *staging*** | `passagemPelaMaquina.receber`: o `handoff_resolvido` que mudou o modo para `bot` chama o `aoVoltarAoBot`, e o anfitrião do HND envia o `MSG_FIM_DO_ATENDIMENTO` com `doBot: false` e a chave `hnd:<handoff_id>:fim` (uma vez por passagem). Ensaio: `o resolved que devolve a conversa ao bot avisa o cliente…` em `modos.ligacao.test.ts`, com os dois controlos (o modo não mudou; mudou para outro) |
+| 4 — a pausa por abuso | **em código, por medir em *staging*** | A rota `POST /internal/modos/pausa` avisa o cliente de **qualquer** pausa que mudou o modo para `pausada`, com o texto do motivo; para o abuso, o `MSG_PAUSADA_POR_ABUSO` (*proposta*, «Vou fazer uma pausa nesta conversa. Quando quiser continuar, é só escrever-me.»), com `doBot: false`. O `MSG_PAUSADA` do AGR passa ao mesmo texto: já não promete um colega que ninguém chamou. Ensaios: `a pausa por handoff_degradado avisa o cliente…` (agora com o abuso a avisar) em `hnd.test.ts`, e `os textos do HND nao prometem um colega…` |
+| 5 — o *timeout* das 24 h | **em código, por medir em *staging*** | **Leitura:** o agendador é o do processo de lote (KAM-327), que já corria o `sem_humano_24h` por *tenant* e pausava a conversa em silêncio; o `Prazos.varrer` do AGR pede o papel `kamba_batch`, que o AGR não tem. A volta passa a correr de 15 em 15 min (`INTERVALO_DAS_24H_MS`, decisão 4A), e cada conversa que ela pausa vai ao HND pela fila `hnd-espelho` (`expirado:<conversation_id>`). O consumidor chama o `Handoff.expirar`, que fecha a passagem como `timeout` pela retoma do AGR (com grafo à espera) ou no HND (sem grafo, ou com a retoma recusada), e envia o `MSG_ALTERNATIVAS` com `doBot: false` e a chave `hnd:<handoff_id>:timeout`. Ensaios: `a volta das 24 h fecha a passagem e manda as alternativas…` (`hnd_espelho.test.ts`), `a passagem que expira as 24 h com o grafo a espera…` e `a passagem sem grafo expira no HND…` (`hnd.provedor.test.ts`), `a volta das 24 h passa as conversas que pausou…` (`modos.ligacao.test.ts`). Duas mutações novas, e as duas mordem |
+| 6 a 15 | **por medir** | Ticket aberto a 2026-12-12; cada fase regista aqui a sua evidência |
 
 ---
 
@@ -4590,4 +4598,5 @@ Testes: as suites do core-ts, do worker-canal e do AGR, e o WhatsApp em staging.
 | 1.35 | Dezembro 2026 | **KAM-333: as decisões do fundador de 2026-12-10 («1A 2A»).** Critério 5, opção A: a mensagem «humano a caminho» sai do anfitrião do HND, sem `doBot`, depois de a passagem ser aceite, e o invariante do `01` §10.2 fica intacto. Critério 7, opção A: os textos do «Saber mais» e da confirmação do «PARAR» entram como propostos. | Equipa KAMBÁ |
 | 1.36 | Dezembro 2026 | **KAM-333: a decisão do fundador de 2026-12-11 («3A»).** A entrada passa a chamar o HND com uma credencial própria, `hnd_internal_token`, aceite só no `POST /internal/handoff`, num PR de seguimento; o `agr_internal_token` volta a ser só do AGR. | Equipa KAMBÁ |
 | 1.37 | Dezembro 2026 | **KAM-333: a decisão do fundador de 2026-12-11 sobre os *callbacks* do Chatwoot («A»).** O `SAFE_FETCH_ALLOW_PRIVATE_NETWORK` ligado no `chatwoot` e no `chatwoot-worker`, e a saída do Chatwoot só para o HND, a base e a fila, pelas redes `atendimento` e `atendimento-dados`. | Equipa KAMBÁ |
+| 1.39 | Dezembro 2026 | **KAM-343, fase 2: as mensagens que o guarda cala.** As quatro decisões do fundador de 2026-12-13 («1A 2A 3A 4A») ficam no bloco. A pausa por abuso avisa o cliente pelo HND, com um texto que não promete um colega; o `resolved` que devolve a conversa ao bot diz-lho (decisão 1A); e a volta das 24 h do processo de lote, agora de 15 em 15 min, fecha a passagem como `timeout` e manda as alternativas pelo HND. Critérios 4 e 5 em código, por medir em *staging*. | Equipa KAMBÁ |
 | 1.38 | Dezembro 2026 | **KAM-343 acrescentado**, sem implementação: a leitura do fluxo de conversa de 2026-12-12 encontrou doze silêncios, e o pior está confirmado no código — depois do «humano a caminho», o canal com o colega está cortado nos dois sentidos (o espelho e a resposta do agente sem chamador, e a fila `hnd-espelho` sem consumidor). Seis fases, um PR cada, e quatro decisões do fundador por tomar. Depende do KAM-329 e do KAM-333; o `Bloqueia` do KAM-329 e o do KAM-333 ganham-no. | Equipa KAMBÁ |
