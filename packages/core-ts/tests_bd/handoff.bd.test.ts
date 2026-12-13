@@ -866,7 +866,9 @@ describe("o handoff contra a base", () => {
       assert.equal(deA.rows[0]?.external_id, aberta.externalId);
     });
 
-    it("**uma passagem degraded com a conversa criada la recupera-se e retoma**", async () => {
+    it("**uma passagem degraded com a conversa criada la grava-a e fecha-se, sem retoma**", async () => {
+      // KAM-343: uma passagem degradada nao tem `interrupt()` no AGR (degradou sem ele), e a
+      // retoma era recusada; o `resolved` fecha-a no HND, com a conversa e o `resolver`.
       // **O defeito que a revisao adversarial mediu, contra a base.** O
       // `abrirConversa` cria a conversa no provedor e so depois publica a nota
       // privada: se a nota falhar, a passagem fica `degraded` com `external_id`
@@ -905,9 +907,9 @@ describe("o handoff contra a base", () => {
         ["h_recuperada"],
       );
       assert.equal(linha.rows[0]?.external_id, "cw-criada-no-provedor", "a conversa fica gravada");
-      assert.equal(linha.rows[0]?.status, "resumed", "e o CAS vence");
+      assert.equal(linha.rows[0]?.status, "resumed", "e a passagem fecha");
       assert.equal(linha.rows[0]?.resolver, "7");
-      assert.equal(pedidos.length, 1);
+      assert.equal(pedidos.length, 0, "sem retoma: nao ha grafo a espera");
     });
 
     it("**o recusado do AGR e alcancavel: um thread que nao e da passagem**", async () => {

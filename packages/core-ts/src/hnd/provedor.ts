@@ -610,10 +610,10 @@ export class Handoff implements HandoffProvider {
         this.#log?.warn({ outcome: "retoma_de_outra_conversa", tenant_id: tenantId });
         return;
       }
-      if (!linha.external_id) {
-        // Grava a conversa antes de fechar: o `handoff_resolvido` dos modos procura-a.
-        await this.#bd.query(SQL_MARCAR_ABERTA, [tenantId, e.handoffId, e.externalId, ["waiting", "degraded"]]);
-      }
+      // Grava a conversa antes de fechar (o `handoff_resolvido` dos modos procura-a), e passa
+      // por `waiting` para o `resolver` se escrever, como na passagem com grafo (ADR-010).
+      await this.#bd.query(SQL_MARCAR_ABERTA, [tenantId, e.handoffId, e.externalId, ["waiting", "degraded"]]);
+      if (e.resolver !== null) await this.#bd.query(SQL_MARCAR_RESOLVER, [tenantId, e.handoffId, e.resolver]);
       const estado = estadoDe(outcome);
       const fechada = await this.#bd.query<{ status: string }>(SQL_FECHAR, [e.handoffId, estado, ["waiting", "degraded"]]);
       if (fechada.rows.length > 0) this.#metricas.contar(METRICA_HANDOFFS, estado);
