@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.179"
+versao_dicionario: "1.180"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -21101,9 +21101,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.77"
     conceito: "As provas do encerramento"
-    canonico: "platform.offboarding_prova(tenant_id, prova, segredo_hmac, expira_at, tentativas, usado_at, criado_at), com prova ∈ {otp, email}; o adaptador ProvasNaBase"
+    canonico: "platform.offboarding_prova(tenant_id, prova, segredo_hmac, expira_at, tentativas, usado_at, criado_at, acertado_at), com prova ∈ {otp, email}; o adaptador ProvasNaBase"
     literais:
-      - "platform.offboarding_prova(tenant_id, prova, segredo_hmac, expira_at, tentativas, usado_at, criado_at)"
+      - "platform.offboarding_prova(tenant_id, prova, segredo_hmac, expira_at, tentativas, usado_at, criado_at, acertado_at)"
       - "prova"
       - "otp"
       - "email"
@@ -21117,10 +21117,12 @@ entradas:
       - "tentativas"
       - "usado_at"
       - "criado_at"
+      - "acertado_at"
       - "otp"
       - "email"
       - "ProvasNaBase"
     nomes_nota:
+      - "acertado_at"
       - "tenant_id"
       - "prova"
       - "FORCE"
@@ -21131,6 +21133,33 @@ entradas:
       - "kamba_app"
       - "usado_at"
       - "kamba_batch"
+    variantes_literais: []
+  - seccao: "3.77"
+    conceito: "A marca de acerto das provas"
+    canonico: "offboarding_prova.acertado_at; a função platform.offboarding_acertar(p_tenant, p_resumo, p_agora), chamada pela ligacaoDoEmailConfere do ProvasNaBase"
+    literais:
+      - "offboarding_prova.acertado_at"
+      - "platform.offboarding_acertar(p_tenant, p_resumo, p_agora)"
+      - "ligacaoDoEmailConfere"
+      - "ProvasNaBase"
+    nomes:
+      - "offboarding_prova.acertado_at"
+      - "platform.offboarding_acertar"
+      - "p_tenant"
+      - "p_resumo"
+      - "p_agora"
+      - "ligacaoDoEmailConfere"
+      - "ProvasNaBase"
+    nomes_nota:
+      - "SECURITY"
+      - "DEFINER"
+      - "kamba_migrator"
+      - "NOBYPASSRLS"
+      - "FORCE"
+      - "kamba_app"
+      - "INSERT"
+      - "UPDATE"
+      - "usado_at"
     variantes_literais: []
   - seccao: "3.77"
     conceito: "O aviso ao dono"
@@ -21485,6 +21514,8 @@ entradas:
       - "onboarding_lote_token"
       - "kamba_batch"
       - "kamba_app"
+      - "acertado_at"
+      - "usado_at"
       - "confirmacao"
       - "estado"
     variantes_literais: []
@@ -26714,10 +26745,21 @@ tabelas:
       - "tentativas"
       - "usado_at"
       - "criado_at"
+      - "acertado_at"
     aberta: false
-    assinatura: "platform.offboarding_prova(tenant_id, prova, segredo_hmac, expira_at, tentativas, usado_at, criado_at)"
+    assinatura: "platform.offboarding_prova(tenant_id, prova, segredo_hmac, expira_at, tentativas, usado_at, criado_at, acertado_at)"
     seccao: "3.77"
     conceito: "As provas do encerramento"
+  - nome: "offboarding_acertar"
+    esquema: "platform"
+    colunas:
+      - "p_tenant"
+      - "p_resumo"
+      - "p_agora"
+    aberta: false
+    assinatura: "platform.offboarding_acertar(p_tenant, p_resumo, p_agora)"
+    seccao: "3.77"
+    conceito: "A marca de acerto das provas"
   - nome: "definir_dono"
     esquema: "platform"
     colunas:

@@ -2171,7 +2171,7 @@ PRIVILEGIOS_DO_PAY_ENCOMENDAS = {
     "events_log": {"SELECT"},
     "events_consumed": {"SELECT", "INSERT"},
     "events_dlq": {"INSERT"},
-    # KAM-343 (`0102`): emite o `payment.reference_failed` pelo `evt_emitir`, que
+    # KAM-343 (`0103`): emite o `payment.reference_failed` pelo `evt_emitir`, que
     # corre como quem chama — o que o `kamba_batch` recebeu na `0058`, sem ler o *outbox*.
     "events_outbox": {"INSERT"},
     "evt_agregado_seq": {"SELECT", "INSERT"},
@@ -3963,6 +3963,8 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.module_cost_ledger_recusar": set(),
     "platform.next_state": {"kamba_app", "kamba_batch"},
     "platform.oferta_publicavel": {"kamba_app", "kamba_batch"},
+    # KAM-339 (0102): o painel consome a ligacao e grava a marca de acerto.
+    "platform.offboarding_acertar": {"kamba_app"},
     "platform.offer_terms_categoria_na_publicacao": set(),
     "platform.offer_terms_publicacao_segura": set(),
     "platform.onboarding_case_fase_at": set(),

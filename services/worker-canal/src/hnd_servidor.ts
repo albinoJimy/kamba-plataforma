@@ -484,6 +484,8 @@ function texto(v: unknown): string | null {
  *   espera por alguém (`pausada` ou `humano`), põe-na em `humano` e manda o «humano a
  *   caminho»; se o cliente já voltou ao bot, cancela a passagem. A passagem **fica**
  *   `degraded`: nunca `waiting` sem um `interrupt()` no AGR à espera dela.
+ * - `aberta/<handoff_id>`, KAM-333: a passagem tem conversa no provedor; espelha a mensagem
+ *   do cliente que a pediu e põe a conversa à vista dos agentes.
  * - `expirado/<handoff_id>/<hora>`, critérios 5 e 6: a volta do lote achou a passagem
  *   por concluir; fecha-a como `timeout` e, se não for órfã, manda as alternativas, uma vez
  *   por passagem. Uma repetição depois de ela fechar volta a mandá-las (a chave de-duplica).
@@ -512,6 +514,14 @@ export async function tratarDoEspelho(
     const alvo = { tenantId, conversationId: r.conversationId };
     const saiu = await com(tenantId, (m) => avisoAoCliente(alvo, MSG_ALTERNATIVAS, `hnd:${handoffId}:timeout`, m.bd, enviar));
     if (!saiu) p.log?.warn({ outcome: "alternativas_nao_sairam", tenant_id: tenantId });
+    return;
+  }
+  // Antes do `abertura`, de que nao e prefixo: o id chega com `/` (`idDoBullmq`).
+  if (jobId.startsWith("aberta")) {
+    const handoffId = texto(carga.handoff_id);
+    if (handoffId === null) return;
+    const pronta = await com(tenantId, (m) => m.handoff.prepararParaOAgente(tenantId, handoffId));
+    p.log?.info({ outcome: pronta ? "conversa_pronta_para_o_agente" : "abertura_ao_agente_sem_efeito", tenant_id: tenantId });
     return;
   }
   if (jobId.startsWith("espelho")) {

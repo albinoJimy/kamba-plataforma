@@ -47,6 +47,7 @@ import {
   SQL_MARCAR_DEGRADADA,
   SQL_MARCAR_RESOLVER,
   SQL_PASSAGEM_DA_CONVERSA,
+  SQL_PASSAGEM_E_PEDIDO,
   SQL_THREAD_DA_PASSAGEM,
   RetomaIndisponivelError,
   RetomaRecusadaError,
@@ -113,6 +114,8 @@ class BaseFalsa {
    * isto não podia exercitar o `close`.
    */
   tenantDaSessao = TENANT;
+  /** As linhas da `agent_messages` (KAM-333): o `SQL_PASSAGEM_E_PEDIDO` escolhe uma. */
+  readonly mensagens: { message_id: string; conversation_id: string; canal: string; texto: string; criado_at: Date }[] = [];
   /** Força o `ON CONFLICT` do `SQL_GUARDAR_CONTA` a perder, para o caso órfão. */
   contaJaGravadaPorOutro = false;
 
@@ -129,6 +132,7 @@ class BaseFalsa {
       [SQL_MARCAR_RESOLVER, "marcar_resolver"],
       [SQL_PASSAGEM_DA_CONVERSA, "passagem_da_conversa"],
       [SQL_GRAVAR_CONVERSA, "gravar_conversa"],
+      [SQL_PASSAGEM_E_PEDIDO, "passagem_e_pedido"],
     ];
     return nomes.find(([sql]) => sql === texto)?.[1] ?? "desconhecida";
   }
@@ -217,6 +221,27 @@ class BaseFalsa {
         .sort((a, b) => b.opened_at.getTime() - a.opened_at.getTime());
       return linhas(por.slice(0, 1).map((l) => ({ handoff_id: l.handoff_id, status: l.status, external_id: l.external_id })));
     }
+    if (nome === "passagem_e_pedido") {
+      // O predicado da consulta: a passagem por concluir e com conversa la fora, e a ultima
+      // mensagem do WhatsApp da conversa ate a abertura, com no maximo 60 s.
+      const linha = this.handoffs.get(String(valores[1]));
+      if (
+        linha === undefined ||
+        linha.tenant_id !== String(valores[0]) ||
+        !["waiting", "degraded"].includes(linha.status) ||
+        linha.external_id === null
+      ) {
+        return linhas([]);
+      }
+      const aberta = linha.opened_at.getTime();
+      const m = this.mensagens
+        .filter((x) => x.conversation_id === linha.conversation_id && x.canal === "whatsapp")
+        .filter((x) => x.criado_at.getTime() <= aberta && x.criado_at.getTime() > aberta - 60_000)
+        .sort((a, b) => b.criado_at.getTime() - a.criado_at.getTime())[0];
+      return linhas([
+        { external_id: linha.external_id, message_id: m?.message_id ?? null, texto: m?.texto ?? null, criado_at: m?.criado_at ?? null },
+      ]);
+    }
     if (nome === "gravar_conversa") {
       const linha = this.handoffs.get(String(valores[1]));
       if (linha === undefined || linha.status !== "degraded" || linha.external_id !== null) return linhas([]);
@@ -288,6 +313,8 @@ class ProvedorFalso {
   conversasAbertas = 0;
   espelhos = 0;
   readonly espelhadas: { externalId: string; wamid: string }[] = [];
+  /** As conversas postas a vista dos agentes (KAM-333), pela ordem. */
+  readonly abertasAosAgentes: string[] = [];
   readonly notas: string[] = [];
   fechos = 0;
   emBaixo = false;
@@ -346,6 +373,11 @@ class ProvedorFalso {
 
   readonly fecharConversa = async (): Promise<void> => {
     this.fechos += 1;
+  };
+
+  readonly abrirAosAgentes = async (_conta: ContaDeAtendimento, externalId: string): Promise<void> => {
+    if (this.emBaixo) throw new ProvedorIndisponivelError("abrirAosAgentes: sem resposta");
+    this.abertasAosAgentes.push(externalId);
   };
 }
 
@@ -488,6 +520,7 @@ function montar(): Montagem {
       espelhar: provedor.espelhar,
       fecharConversa: provedor.fecharConversa,
       nota: provedor.nota,
+      abrirAosAgentes: provedor.abrirAosAgentes,
     },
     provisionador: { criarConta: provedor.criarConta },
     fila,
@@ -1573,5 +1606,101 @@ describe("o canal com o colega (KAM-343)", () => {
     // Um tipo que nao aceitamos continua a ser recusado.
     const v = await hnd.receber(TENANT, SEGREDO, { event: "conversation_created" });
     assert.equal(v.aceite, false);
+  });
+});
+
+describe("a conversa pronta para o colega (KAM-333)", () => {
+  const PEDIDO_ID = "55555555-5555-4555-8555-555555555555";
+
+  function semear(bd: BaseFalsa, segundosAntes: number, canal = "whatsapp", message_id = PEDIDO_ID): void {
+    bd.mensagens.push({
+      message_id,
+      conversation_id: CONVERSA,
+      canal,
+      texto: "quero falar com uma pessoa",
+      criado_at: new Date(T0.getTime() - segundosAntes * 1000),
+    });
+  }
+
+  it("**a abertura enfileira o job `aberta`, e a degradada nao**", async () => {
+    const { hnd, fila, provedor } = montar();
+    await hnd.ensureAccount(TENANT);
+    await hnd.openHandoff(pedido());
+    assert.deepEqual(fila.jobs.get("aberta:h_abc"), { tenant_id: TENANT, handoff_id: "h_abc" });
+
+    const outra = montar();
+    await outra.hnd.ensureAccount(TENANT);
+    outra.provedor.emBaixo = true;
+    await outra.hnd.openHandoff(pedido());
+    assert.equal(outra.fila.jobs.has("aberta:h_abc"), false, "sem conversa la fora nao ha nada a preparar");
+    // E a reabertura, quando chega a conversa, enfileira-o.
+    outra.provedor.emBaixo = false;
+    await outra.hnd.reabrir(TENANT, "h_abc", CONTACTO, "resumo");
+    assert.equal(outra.fila.jobs.has("aberta:h_abc"), true);
+    assert.equal(provedor.abertasAosAgentes.length, 0, "a abertura nao chama o provedor uma quarta vez");
+  });
+
+  it("**uma fila em baixo nao desfaz a passagem**", async () => {
+    const { hnd, fila, registo } = montar();
+    await hnd.ensureAccount(TENANT);
+    fila.enfileirar = async () => Promise.reject(new Error("redis"));
+    const r = await hnd.openHandoff(pedido());
+    assert.equal(r.estado, "waiting");
+    assert.ok(registo.some((l) => l["outcome"] === "abertura_ao_agente_nao_enfileirada"));
+  });
+
+  it("**espelha a mensagem que pediu a passagem e abre a conversa aos agentes**", async () => {
+    const { hnd, bd, provedor } = montar();
+    await hnd.ensureAccount(TENANT);
+    await hnd.openHandoff(pedido());
+    semear(bd, 3);
+
+    assert.equal(await hnd.prepararParaOAgente(TENANT, "h_abc"), true);
+    // O `message_id` no lugar do `wamid`: e o `source_id`, e a repeticao nao duplica la.
+    assert.deepEqual(provedor.espelhadas, [{ externalId: "cw-1", wamid: PEDIDO_ID }]);
+    assert.deepEqual(provedor.abertasAosAgentes, ["cw-1"]);
+  });
+
+  it("**fora da janela, ou de outro canal, nao espelha nada, e abre na mesma**", async () => {
+    for (const [segundos, canal] of [[61, "whatsapp"], [3, "painel"], [-1, "whatsapp"]] as const) {
+      const { hnd, bd, provedor } = montar();
+      await hnd.ensureAccount(TENANT);
+      await hnd.openHandoff(pedido());
+      semear(bd, segundos, canal);
+      assert.equal(await hnd.prepararParaOAgente(TENANT, "h_abc"), true);
+      assert.deepEqual(provedor.espelhadas, [], `${segundos} s, ${canal}`);
+      assert.deepEqual(provedor.abertasAosAgentes, ["cw-1"]);
+    }
+  });
+
+  it("leva a ultima mensagem da janela", async () => {
+    const { hnd, bd, provedor } = montar();
+    await hnd.ensureAccount(TENANT);
+    await hnd.openHandoff(pedido());
+    semear(bd, 30, "whatsapp", "66666666-6666-4666-8666-666666666666");
+    semear(bd, 2);
+    await hnd.prepararParaOAgente(TENANT, "h_abc");
+    assert.deepEqual(provedor.espelhadas.map((e) => e.wamid), [PEDIDO_ID]);
+  });
+
+  it("**uma passagem que ja fechou nao toca no provedor**", async () => {
+    const { hnd, bd, provedor } = montar();
+    await hnd.ensureAccount(TENANT);
+    await hnd.openHandoff(pedido());
+    semear(bd, 3);
+    const linha = bd.handoffs.get("h_abc");
+    if (linha) linha.status = "resumed";
+    assert.equal(await hnd.prepararParaOAgente(TENANT, "h_abc"), false);
+    assert.deepEqual(provedor.espelhadas, []);
+    assert.deepEqual(provedor.abertasAosAgentes, []);
+  });
+
+  it("com o provedor em baixo levanta, para a fila voltar a tentar", async () => {
+    const { hnd, bd, provedor } = montar();
+    await hnd.ensureAccount(TENANT);
+    await hnd.openHandoff(pedido());
+    semear(bd, 3);
+    provedor.emBaixo = true;
+    await assert.rejects(hnd.prepararParaOAgente(TENANT, "h_abc"), ProvedorIndisponivelError);
   });
 });

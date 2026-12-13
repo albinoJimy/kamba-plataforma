@@ -832,9 +832,10 @@ describe("o pedido aberto pelo lote com as provas que o painel consumiu (KAM-332
     const { token } = await provas.emitirLigacao(tenant);
     // Emitidas e não consumidas: o lote recusa as duas.
     await assert.rejects(abrirPedido(lote, pedido, conferidas), /falta: otp, email$/);
-    // Só o OTP consumido: falta a ligação.
+    // Só o OTP consumido: nenhuma das duas tem a marca, que só o consumo da
+    // ligação escreve, e nas duas linhas (KAM-339).
     assert.equal(await provas.otpConfere(tenant, otp), true);
-    await assert.rejects(abrirPedido(lote, pedido, conferidas), /falta: email$/);
+    await assert.rejects(abrirPedido(lote, pedido, conferidas), /falta: otp, email$/);
     assert.equal(await provas.ligacaoDoEmailConfere(tenant, token), true);
 
     // Um código a sério no lugar do marcador não serve: o lote não confere códigos.
@@ -864,7 +865,7 @@ describe("o pedido aberto pelo lote com as provas que o painel consumiu (KAM-332
     );
   });
 
-  it("um usado_at no futuro não deixa a janela aberta (revisão de segurança)", async () => {
+  it("uma marca no futuro não deixa a janela aberta (revisão de segurança)", async () => {
     const { tenant } = await tenantAtivo("off-provas-lote-futuro");
     const { provas, codigo, relogio } = provasNaBase(app);
     relogio.agora = new Date();
@@ -873,11 +874,77 @@ describe("o pedido aberto pelo lote com as provas que o painel consumiu (KAM-332
     const { token } = await provas.emitirLigacao(tenant);
     assert.equal(await provas.ligacaoDoEmailConfere(tenant, token), true);
     await admin.query(
-      "UPDATE platform.offboarding_prova SET usado_at = now() + interval '1 day' WHERE tenant_id = $1",
+      "UPDATE platform.offboarding_prova SET acertado_at = now() + interval '1 day' WHERE tenant_id = $1",
       [tenant],
     );
     const marca = CONFERIDA_NO_PAINEL;
     const pedido = { tenantId: tenant, origem: "titular" as const, otp: marca, tokenDoEmail: marca, agora: D0 };
     await assert.rejects(abrirPedido(lote, pedido, provasConferidasNaBase(app)), ConfirmacaoIncompletaError);
+  });
+
+  it("o kamba_app não escreve a marca, e o usado_at escrito à mão sem ela não abre (KAM-339)", async () => {
+    const { tenant } = await tenantAtivo("off-provas-lote-a-mao");
+    const outro = await criarTenant(admin, "off-provas-lote-a-mao-outro");
+    meus.push(outro);
+    const { provas, relogio } = provasNaBase(app);
+    relogio.agora = new Date();
+    await provas.emitirOtp(tenant, new Telefone("+244 999 000 618", [PEPPER_DAS_PROVAS]));
+    await provas.emitirLigacao(tenant);
+
+    /** Uma escrita como `kamba_app`, no contexto de `contexto`, e o código do erro. */
+    const comoApp = async (contexto: string, sql: string): Promise<string | number> => {
+      await app.query("BEGIN");
+      try {
+        await app.query("SELECT set_config('app.tenant_id', $1, true)", [contexto]);
+        const r = await app.query(sql, [tenant]);
+        await app.query("COMMIT");
+        return r.rowCount ?? 0;
+      } catch (erro) {
+        await app.query("ROLLBACK");
+        return (erro as { code?: string }).code ?? "sem_codigo";
+      }
+    };
+    const marcar = "UPDATE platform.offboarding_prova SET acertado_at = now() WHERE tenant_id = $1";
+    const inserir =
+      "INSERT INTO platform.offboarding_prova (tenant_id, prova, segredo_hmac, expira_at, acertado_at) " +
+      "VALUES ($1, 'otp', repeat('c', 64), now() + interval '5 minutes', now())";
+    // A escrita directa da marca falha por privilégio, no próprio tenant e no contexto de outro.
+    assert.equal(await comoApp(tenant, marcar), "42501");
+    assert.equal(await comoApp(outro, marcar), "42501");
+    assert.equal(await comoApp(tenant, inserir), "42501");
+    assert.equal(await comoApp(outro, inserir), "42501");
+
+    // O `usado_at` o `kamba_app` escreve-o (é o esgotamento do OTP): as duas «consumidas» à mão.
+    assert.equal(await comoApp(tenant, "UPDATE platform.offboarding_prova SET usado_at = now() WHERE tenant_id = $1"), 2);
+    const marca = CONFERIDA_NO_PAINEL;
+    const pedido = { tenantId: tenant, origem: "titular" as const, otp: marca, tokenDoEmail: marca, agora: D0 };
+    await assert.rejects(abrirPedido(lote, pedido, provasConferidasNaBase(app)), /falta: otp, email$/);
+    assert.equal((await fases(tenant)).verificacao, undefined, "nada abriu");
+  });
+
+  it("acertadas e depois reemitidas, as provas não abrem: a marca fica, mas a prova voltou a estar por usar (KAM-339)", async () => {
+    const { tenant } = await tenantAtivo("off-provas-lote-reemitidas");
+    const { provas, codigo, relogio } = provasNaBase(app);
+    relogio.agora = new Date();
+    await provas.emitirOtp(tenant, new Telefone("+244 999 000 619", [PEPPER_DAS_PROVAS]));
+    assert.equal(await provas.otpConfere(tenant, codigo()), true);
+    const { token } = await provas.emitirLigacao(tenant);
+    assert.equal(await provas.ligacaoDoEmailConfere(tenant, token), true);
+    const marca = CONFERIDA_NO_PAINEL;
+    const pedido = { tenantId: tenant, origem: "titular" as const, otp: marca, tokenDoEmail: marca, agora: D0 };
+    // O controlo: acertadas, as duas conferem no lote.
+    const conferidas = provasConferidasNaBase(app);
+    assert.equal(await conferidas.otpConfere(tenant, marca), true);
+    assert.equal(await conferidas.ligacaoDoEmailConfere(tenant, marca), true);
+    // Reemitidas: a marca continua na base, e o lote já não as conta.
+    await provas.emitirLigacao(tenant);
+    relogio.agora = new Date(relogio.agora.getTime() + 61_000);
+    await provas.emitirOtp(tenant, new Telefone("+244 999 000 619", [PEPPER_DAS_PROVAS]));
+    const { rows } = await admin.query(
+      "SELECT count(*)::int AS n FROM platform.offboarding_prova WHERE tenant_id = $1 AND acertado_at IS NOT NULL",
+      [tenant],
+    );
+    assert.equal(rows[0].n, 2, "reemitir não apaga a marca");
+    await assert.rejects(abrirPedido(lote, pedido, conferidas), /falta: otp, email$/);
   });
 });

@@ -36,15 +36,16 @@ revoga o que o `upgrade` concedeu. O `upgrade` nao usa `ON CONFLICT`, pela razao
 
 ## Numero
 
-`0102` e provisorio, sobre a `0101`: renumera-se na integracao.
+Escrita como `0102`, sobre a `0101`, e renumerada na integracao para `0103`, sobre a
+`0102` do KAM-339.
 """
 
 from __future__ import annotations
 
 from alembic import op
 
-revision = "0102"
-down_revision = "0101"
+revision = "0103"
+down_revision = "0102"
 branch_labels = None
 depends_on = None
 

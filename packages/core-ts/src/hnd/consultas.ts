@@ -204,6 +204,37 @@ export const SQL_GRAVAR_CONVERSA = `
 `;
 
 /**
+ * A passagem com conversa no provedor, e a mensagem do cliente que a pediu (KAM-333).
+ * Parâmetros: `tenant_id`, `handoff_id`.
+ *
+ * A mensagem é a última do WhatsApp **desta** conversa até à abertura, se tiver no máximo
+ * 60 s: a passagem nasce no turno dessa mensagem (do AGR, ou do «Falar com a loja»). Sem
+ * nenhuma na janela, `message_id` vem `NULL` e só a conversa se abre ao agente.
+ * shortcut: a mensagem escolhe-se pela hora e não pelo identificador (o pedido do AGR não o
+ * traz); duas mensagens no mesmo segundo levam a última. Revê-se se o pedido passar a trazer
+ * o `message_id`.
+ */
+export const SQL_PASSAGEM_E_PEDIDO = `
+  SELECT h.external_id, m.message_id::text AS message_id, m.texto, m.criado_at
+    FROM platform.handoffs h
+    LEFT JOIN LATERAL (
+      SELECT a.message_id, a.texto, a.criado_at
+        FROM platform.agent_messages a
+       WHERE a.tenant_id = h.tenant_id
+         AND a.conversation_id = h.conversation_id
+         AND a.canal = 'whatsapp'
+         AND a.criado_at <= h.opened_at
+         AND a.criado_at > h.opened_at - interval '60 seconds'
+       ORDER BY a.criado_at DESC
+       LIMIT 1
+    ) m ON true
+   WHERE h.tenant_id = $1
+     AND h.handoff_id = $2
+     AND h.status IN ('waiting', 'degraded')
+     AND h.external_id IS NOT NULL
+`;
+
+/**
  * A passagem por concluir mais recente de uma conversa (KAM-343, corte 1): é para a
  * conversa dela, no provedor, que o espelho vai.
  */

@@ -30,7 +30,7 @@ CONTRATOS = RAIZ / "contratos" / "eventos"
 #: dois do KAM-050 (1.83), o `screening.violation_detected` da 1.84 (KAM-191), o
 #: `billing.cycle_paid` do KAM-059, os dois `quote.*` do KAM-123, o
 #: `agent.replied` do KAM-224, o `content.approved` do KAM-122 e o
-#: `payment.reference_failed` do KAM-343 (1.179).
+#: `payment.reference_failed` do KAM-343 (1.180).
 ESPERADOS = 47
 
 #: Os sete do `docs/tecnica/06` §7.3.

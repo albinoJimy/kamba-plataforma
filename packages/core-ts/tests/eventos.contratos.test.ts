@@ -113,7 +113,7 @@ describe("o catálogo que o validador lê", () => {
     // `screening.violation_detected` da emenda 1.84 do dicionário (KAM-191) e o
     // `billing.cycle_paid` da 1.96 (KAM-059), os dois `quote.*` do KAM-123, o
     // `agent.replied` do KAM-224, o `content.approved` do KAM-122 e o
-    // `payment.reference_failed` do KAM-343 (emenda 1.179).
+    // `payment.reference_failed` do KAM-343 (emenda 1.180).
     assert.equal(tiposComContrato().length, 47);
   });
 

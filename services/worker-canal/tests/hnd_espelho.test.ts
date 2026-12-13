@@ -86,6 +86,10 @@ function montagemFalsa(
         feito.push("reabrir");
         return "cw-9";
       },
+      prepararParaOAgente: async (_t: string, h: string) => {
+        feito.push(`preparar:${h}`);
+        return true;
+      },
       close: async (_id: string, outcome: string) => {
         feito.push(`close:${outcome}`);
       },
@@ -123,6 +127,16 @@ test("um espelho cuja passagem ainda nao tem conversa la levanta, para a fila vo
   const ok = montagemFalsa("humano");
   await tratarDoEspelho("espelho/wamid.A", { tenant_id: T, conversation_id: V, wamid: "wamid.A", texto: "x" }, ok.com, {});
   assert.deepEqual(ok.feito, ["espelhar"]);
+});
+
+test("**o job `aberta` prepara a conversa para o colega, e o `abertura` nao** (KAM-333)", async () => {
+  // O id chega como o BullMQ o guarda, com `/` (`idDoBullmq`).
+  const { feito, com } = montagemFalsa("humano");
+  await tratarDoEspelho("aberta/h1", { tenant_id: T, handoff_id: "h1" }, com, {});
+  assert.deepEqual(feito, ["preparar:h1"]);
+  const outra = montagemFalsa("pausada");
+  await tratarDoEspelho("abertura/h1", { tenant_id: T, handoff_id: "h1", chave_do_contacto: "k", resumo: "r" }, outra.com, {});
+  assert.equal(outra.feito.includes("preparar:h1"), false);
 });
 
 test("**a reabertura de uma conversa pausada pe-la em humano e avisa o cliente**", async () => {
