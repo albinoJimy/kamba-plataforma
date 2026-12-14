@@ -41,6 +41,7 @@ import {
   SQL_TENANTS_DA_INACTIVIDADE,
   passagemPelaMaquina,
   voltaDasPassagens,
+  SQL_HUMANO_SEM_PASSAGEM,
   tratadorDoEcho,
   voltaDaInactividade,
 } from "../src/modos/index.ts";
@@ -345,9 +346,14 @@ describe("KAM-343 — o que o cliente recebe a volta das passagens", () => {
     const volta = await voltaDasPassagens(
       lote,
       async (tenant, sql, valores) => {
+        if (tenant === "b") throw new Error("base em baixo");
+        if (sql === SQL_HUMANO_SEM_PASSAGEM) {
+          // KAM-343, decisao 6A: o prazo e o da passagem, contado da ultima mensagem do cliente.
+          assert.deepEqual(valores.slice(0, 2), [tenant, new Date(agora() - PRAZO_DA_PASSAGEM_MS)]);
+          return tenant === "c" ? [{ conversation_id: "v9" }] : [];
+        }
         assert.equal(sql, SQL_PASSAGENS_A_EXPIRAR);
         pedidos.push([...valores]);
-        if (tenant === "b") throw new Error("base em baixo");
         return tenant === "a" ? [{ handoff_id: "h1", orfa: false }, { handoff_id: "h2", orfa: true }] : [];
       },
       async (jobId, carga) => {
@@ -356,10 +362,11 @@ describe("KAM-343 — o que o cliente recebe a volta das passagens", () => {
       },
       agora,
     );
-    assert.deepEqual(volta, { tenants: 3, passagens: 2, falhas: 1 });
+    assert.deepEqual(volta, { tenants: 3, passagens: 2, semPassagem: 1, falhas: 1 });
     assert.deepEqual(jobs, [
       ["expirado:h1:10", { tenant_id: "a", handoff_id: "h1", orfa: false }],
       ["expirado:h2:10", { tenant_id: "a", handoff_id: "h2", orfa: true }],
+      ["sem_passagem:v9:10", { tenant_id: "c", conversation_id: "v9", hora: 10 }],
     ]);
     // Os dois limites: 24 h para a expirada, 15 min para a orfa (decisao 4A).
     assert.deepEqual(pedidos[0]?.slice(0, 3), ["a", new Date(agora() - PRAZO_DA_PASSAGEM_MS), new Date(agora() - PRAZO_DA_ORFA_MS)]);

@@ -16,9 +16,15 @@
  * ## O que conta como «PARAR», e o que não conta
  *
  * **Conta:** a palavra sozinha, em qualquer caixa, com ou sem acentos, com
- * espaços à volta, com pontuação final, e os sinónimos que uma pessoa em Angola
- * escreveria — `STOP` (que a Meta usa nos avisos dela em inglês), `SAIR` e
- * `CANCELAR`.
+ * espaços à volta, com pontuação final, e `STOP` (que a Meta usa nos avisos dela
+ * em inglês).
+ *
+ * **`SAIR` e `CANCELAR` já não contam** (KAM-343, decisão 4A do fundador de
+ * 2026-12-14): «cancelar» é o que o cliente escreve para largar um carrinho ou
+ * uma encomenda, e tratá-lo como opt-out pausava a conversa e revogava o
+ * *marketing* a quem só queria desistir de um pedido. «sair» tem a mesma
+ * ambiguidade. Os dois seguem para o assistente, que os trata como
+ * cancelamento (`pediu_cancelamento` no AGR).
  *
  * **Não conta:** a palavra dentro de uma frase. «não parar» e «pode parar de
  * me mandar isso?» **não** disparam, e isso é escolha com um custo de cada
@@ -36,13 +42,12 @@
 /**
  * As palavras que valem como opt-out, já sem acentos e em minúsculas.
  *
- * `parar` é a do critério. As outras três são as que uma pessoa escreve de
- * facto: `stop` porque é a que a Meta usa nos avisos em inglês e muita gente
- * copia, `sair` e `cancelar` porque são o português corrente para o mesmo
- * pedido. **Não** entram `nao` nem `chega`: a primeira é uma resposta a
- * qualquer pergunta e a segunda é ambígua.
+ * `parar` é a do critério; `stop` é a que a Meta usa nos avisos em inglês e
+ * muita gente copia. **Não** entram `sair` nem `cancelar` (decisão 4A, ver a nota
+ * do módulo), nem `nao` nem `chega`: a primeira é uma resposta a qualquer
+ * pergunta e a segunda é ambígua.
  */
-export const PALAVRAS_DE_PARAR = ["parar", "stop", "sair", "cancelar"] as const;
+export const PALAVRAS_DE_PARAR = ["parar", "stop"] as const;
 
 /**
  * Normaliza um texto para comparação: sem acentos, minúsculas, sem pontuação

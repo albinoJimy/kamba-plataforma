@@ -358,6 +358,30 @@ export const SQL_PASSAGENS_A_EXPIRAR = `
    LIMIT $4
 `;
 
+/**
+ * As conversas em `humano` sem passagem nenhuma e sem actividade humana (KAM-343, decisão 6A
+ * do fundador de 2026-12-14), de um tenant. O `SQL_PAUSAR_POR_INACTIVIDADE` deixa-as em
+ * `humano` para sempre (os dois relógios a `NULL`), e ninguém as vê: o espelho no Chatwoot
+ * precisa da passagem. A volta do lote devolve-as a `bot`, com um aviso ao cliente.
+ *
+ * O relógio é a última mensagem do cliente (`$2`, o `PRAZO_DA_PASSAGEM_MS`): 23 h depois dela
+ * a janela da Meta ainda está aberta para o aviso. `$3` é o tecto por volta.
+ */
+export const SQL_HUMANO_SEM_PASSAGEM = `
+  SELECT c.id::text AS conversation_id
+    FROM platform.conversations c
+   WHERE c.tenant_id = $1
+     AND c.mode = 'humano'
+     AND c.last_human_activity_at IS NULL
+     AND c.last_inbound_at < $2
+     AND NOT EXISTS (
+           SELECT 1 FROM platform.handoffs h
+            WHERE h.tenant_id = c.tenant_id AND h.conversation_id = c.id
+         )
+   ORDER BY c.last_inbound_at
+   LIMIT $3
+`;
+
 export const SQL_TENANTS_DA_INACTIVIDADE = `
   SELECT id::text AS tenant_id
     FROM platform.tenants

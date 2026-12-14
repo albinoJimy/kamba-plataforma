@@ -91,7 +91,7 @@ const ESPERADO: Readonly<Record<Modo, Readonly<Record<Gatilho, string>>>> = {
     cliente_escreveu: "-",
     comando_bot: "x",
     handoff_pedido: "→humano",
-    handoff_resolvido: "x",
+    handoff_resolvido: "→bot",
     opt_out: "-",
     sem_humano_24h: "x",
     cliente_reactivou: "→bot",
@@ -188,11 +188,13 @@ describe("de onde vem cada transicao", () => {
     }
     assert.deepEqual(
       [...porFonte.keys()].sort(),
-      ["01§10.2 diagrama", "01§10.2 tabela", "E1§4"],
+      ["01§10.2 diagrama", "01§10.2 tabela", "E1§4", "fundador 2026-12-14"],
       "nenhuma transicao pode ter fonte `invariante`",
     );
     assert.deepEqual(porFonte.get("01§10.2 diagrama"), ["dono+handoff_pedido→humano"]);
     assert.deepEqual(porFonte.get("E1§4"), ["pausada+handoff_pedido→humano"]);
+    // KAM-343, decisão 6A: «resolvido» volta sempre a `bot`, também de `pausada`.
+    assert.deepEqual(porFonte.get("fundador 2026-12-14"), ["pausada+handoff_resolvido→bot"]);
     // As onze da tabela do §10.2 e do critério 1 (a última, a emenda 1.171).
     assert.deepEqual((porFonte.get("01§10.2 tabela") ?? []).sort(), [
       "bot+echo_do_dono→dono",
@@ -272,7 +274,7 @@ describe("origensDe: o predicado que a base aplica", () => {
   it("so inclui os modos cuja celula aponta para esse destino", () => {
     // **Não é «todos os modos menos o destino».** Um `opt_out` concorrente com
     // um `handoff_pedido` não se deve poder aplicar sobre o resultado do outro.
-    assert.deepEqual([...origensDe("handoff_resolvido", "bot")], ["humano"]);
+    assert.deepEqual([...origensDe("handoff_resolvido", "bot")].sort(), ["humano", "pausada"]);
     assert.deepEqual([...origensDe("cliente_reactivou", "bot")], ["pausada"]);
     assert.deepEqual([...origensDe("echo_do_dono", "dono")], ["bot"]);
     assert.deepEqual([...origensDe("handoff_pedido", "humano")].sort(), [

@@ -39,6 +39,13 @@
  * negar-lhe o caminho que a política exige. Está declarada aqui, na secção de
  * verificação do ticket, e tem um teste com o seu nome.
  *
+ * ## E outra vem de uma decisão do fundador
+ *
+ * `pausada + handoff_resolvido → bot` (KAM-343, decisão 6A de 2026-12-14): «resolvido»
+ * volta sempre a `bot`, também a partir de `pausada`. Até aqui era rejeitada, e uma
+ * passagem resolvida no Chatwoot deixava a conversa pausada sem ninguém a responder.
+ * A §10.2 não a tem; a divergência fica registada no bloco do KAM-343.
+ *
  * ## Porque é que a tabela é um objecto e não um `switch`
  *
  * Porque o teste exaustivo precisa de a **percorrer**, e um `switch` não se
@@ -74,7 +81,7 @@ export interface Celula {
   /** Só na célula `dono + cliente_escreveu`. Ver `silencioExpirou`. */
   readonly condicao?: "silencio_do_dono";
   /** Onde está escrita. Lista fechada, porque é o que o teste confere. */
-  readonly fonte: "01§10.2 tabela" | "01§10.2 diagrama" | "E1§4" | "invariante";
+  readonly fonte: "01§10.2 tabela" | "01§10.2 diagrama" | "E1§4" | "fundador 2026-12-14" | "invariante";
 }
 
 /**
@@ -171,7 +178,8 @@ export const TABELA: Readonly<Record<Modo, Readonly<Record<Gatilho, Celula>>>> =
     // módulo: negar esta célula era negar o escalonamento a humano que a
     // Messaging Policy exige em todas as conversas.
     handoff_pedido: { para: "humano", rejeitada: false, fonte: "E1§4" },
-    handoff_resolvido: { para: null, rejeitada: true, fonte: "invariante" },
+    // KAM-343, decisão 6A: «resolvido» volta sempre a `bot`. Ver a nota do módulo.
+    handoff_resolvido: { para: "bot", rejeitada: false, fonte: "fundador 2026-12-14" },
     // Já está pausada. Repetir o «PARAR» não é defeito nem transição — e é o
     // que torna o `onOptOut` idempotente sem chave nenhuma.
     opt_out: { para: null, rejeitada: false, fonte: "01§10.2 tabela" },

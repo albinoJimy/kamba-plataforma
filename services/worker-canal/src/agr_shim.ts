@@ -50,8 +50,10 @@ import {
   METRICA_JOBS,
   METRICAS_DO_SHIM,
   VARIAVEL_DO_AGR,
+  avisoDaFalha,
   criarShimDoAgr,
 } from "@kamba/core-ts/agr";
+import { criarFilaDoEspelho } from "@kamba/core-ts/hnd";
 import { type Logger, instalar } from "@kamba/core-ts/logger";
 import { EnvSecretProvider, Secrets, isAmbiente } from "@kamba/core-ts/secrets";
 import { Hono } from "hono";
@@ -130,6 +132,9 @@ async function principal(): Promise<void> {
     obrigatorios: [SEGREDO_DA_API],
   });
 
+  // KAM-343, decisão 6A: o turno perdido de vez avisa o cliente, pelo anfitrião do HND (este
+  // processo não abre a base nem tem o `Saida`). A mesma fila e o mesmo Redis do CHR.
+  const filaDoEspelho = criarFilaDoEspelho(urlDaFila);
   const shim = criarShimDoAgr({
     url: urlDaFila,
     agr: urlDoAgr,
@@ -141,9 +146,16 @@ async function principal(): Promise<void> {
       // interlocutor em base64 (`docs/logs.md` §2.1).
       log.info({ outcome: desfecho });
     },
-    aoFalhar: (erro) => {
+    aoFalhar: (erro, _tentativa, final, dados) => {
       METRICAS_DO_SHIM.contar(METRICA_FALHAS);
       log.excepcao(erro, "agr_shim");
+      const aviso = final ? avisoDaFalha(dados) : null;
+      if (aviso === null) return;
+      // shortcut: com o Redis em baixo neste instante o aviso perde-se (fica a linha no registo);
+      // revê-se se o `aviso_da_falha_perdido` aparecer nos registos de staging.
+      filaDoEspelho.enfileirar(aviso.jobId, aviso.carga).catch(() => {
+        log.error({ outcome: "aviso_da_falha_perdido" });
+      });
     },
   });
 
@@ -168,6 +180,7 @@ async function principal(): Promise<void> {
   // interrompia, mas fechar a ligação à fila sim. É a mesma ordem do
   // `entrada.ts`, e pela mesma razão.
   await shim.fechar();
+  await filaDoEspelho.fechar();
   servidor.close();
 }
 
