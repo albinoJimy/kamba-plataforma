@@ -55,8 +55,8 @@ class TestStaging(unittest.TestCase):
         self.assertIn("fluxo_sem_staging", achado)
 
     def test_um_bloco_em_specs_tickets(self):
-        (self.raiz / "specs" / "tickets" / "KAM-350.md").write_text(
-            bloco(350, FLUXO, "- [ ] Em staging"), encoding="utf-8")
+        (self.raiz / "specs" / "tickets" / "KAM-347.md").write_text(
+            bloco(347, FLUXO, "- [ ] Em staging"), encoding="utf-8")
         self.epic()
         self.assertEqual(len(self.achados()), 1)
 
@@ -116,12 +116,12 @@ class TestDividas(unittest.TestCase):
         )
 
     def test_conforme(self):
-        self.assertEqual(self.achados("| 3 | fundador | 2026-12-31 | KAM-350 |", "| 4 | fundador | 2026-12-14 | — |"), [])
+        self.assertEqual(self.achados("| 3 | fundador | 2026-12-31 | KAM-343 |", "| 4 | fundador | 2026-12-14 | — |"), [])
 
     def test_prazo_vencido_dono_vazio_e_linha_paga(self):
         achados = self.achados(
-            "| 2 | fundador | 2026-12-31 | KAM-350 |",
-            "| 3 | fundador | 2026-12-13 | KAM-350 |",
+            "| 2 | fundador | 2026-12-31 | KAM-343 |",
+            "| 3 | fundador | 2026-12-13 | KAM-343 |",
             "| 4 | — | 2026-12-31 | — |",
         )
         self.assertEqual(
@@ -130,7 +130,7 @@ class TestDividas(unittest.TestCase):
         )
 
     def test_prazo_que_nao_e_data(self):
-        (achado,) = self.achados("| 3 | fundador | em breve | KAM-350 |")
+        (achado,) = self.achados("| 3 | fundador | em breve | KAM-343 |")
         self.assertIn("sem_dono_ou_prazo", achado)
 
     def test_sem_a_seccao_sai_2(self):
