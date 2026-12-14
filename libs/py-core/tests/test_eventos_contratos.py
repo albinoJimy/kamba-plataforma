@@ -38,9 +38,9 @@ PROIBIDOS = ("telefone", "msisdn", "bsuid", "nome", "morada", "texto", "email")
 
 
 #: Os contratos: dois por pasta desde o KAM-159 — 92 ficheiros em 46 pastas
-#: desde o KAM-122 —, 93 com a `v3` de `conversation.mode_changed` (KAM-326), e 95
-#: com o `payment.reference_failed` (KAM-343).
-ESPERADOS_CONTRATOS = 95
+#: desde o KAM-122 —, 93 com a `v3` de `conversation.mode_changed` (KAM-326), 95
+#: com o `payment.reference_failed` (KAM-343), e 96 com a `v3` dele (a falha tecnica).
+ESPERADOS_CONTRATOS = 96
 
 
 def versoes_de(tipo: str) -> list[int]:

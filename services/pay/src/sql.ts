@@ -156,13 +156,16 @@ export const SQL_COBRANCAS_PAGAVEIS = `
 /**
  * O `payment.reference_failed` de uma recusa definitiva (KAM-343, critério 12; decisão A
  * do fundador de 2026-12-13), na transacção do consumo do `order.created` e no contexto
- * do tenant. `$1` o tenant, `$2` a encomenda, `$3` o *payload*; o `produtor` é o
- * `application_name` da ligação (`pay`). O `evt_emitir` corre como quem chama: o papel
- * precisa do `INSERT` no *outbox* e no contador (revisão `0103`).
+ * do tenant; e a falha técnica (decisão «avaria técnica A»), numa transacção própria
+ * depois de o consumo abrir a DLQ. `$1` o tenant, `$2` a encomenda, `$3` o *payload*;
+ * o `produtor` é o `application_name` da ligação (`pay`). O `evt_emitir` corre como
+ * quem chama: o papel precisa do `INSERT` no *outbox* e no contador (revisão `0103`).
+ * Na `v3`, a única com o motivo `falha_tecnica` (revisão `0104`): o `VERSAO_DA_RECUSA` do
+ * `consumo.ts`, e um ensaio cruza os dois.
  */
 export const SQL_EMITIR_RECUSA = `
   SELECT platform.evt_emitir(
-    'payment.reference_failed', 1::smallint, $1::uuid, 'order', $2, $3::jsonb,
+    'payment.reference_failed', 3::smallint, $1::uuid, 'order', $2, $3::jsonb,
     'P0', ARRAY['transacao']::text[]
   ) AS event_id
 `;

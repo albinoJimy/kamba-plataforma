@@ -124,8 +124,8 @@ describe("o catálogo que o validador lê", () => {
     //
     // **Em todas as versões**, e não só na `v1`: desde o KAM-159 há dois
     // contratos por pasta — 92 em 46 pastas desde o KAM-122, e 93 com a `v3`
-    // de `conversation.mode_changed` (KAM-326), e 95 com as duas do
-    // `payment.reference_failed` (KAM-343) —, e um
+    // de `conversation.mode_changed` (KAM-326), 95 com as duas do
+    // `payment.reference_failed` (KAM-343), e 96 com a `v3` dele (a falha técnica) —, e um
     // produtor novo pode escrever a última. Validar só a primeira deixava a mais recente por verificar
     // deste lado.
     let validados = 0;
@@ -137,7 +137,7 @@ describe("o catálogo que o validador lê", () => {
         validados += 1;
       }
     }
-    assert.equal(validados, 95);
+    assert.equal(validados, 96);
   });
 });
 

@@ -54,20 +54,24 @@ def linhas_da_revisao() -> list[tuple[str, str, str, str, str]]:
 SUFIXO_DA_REFERENCIA = "_referencia_e_paga_ao_cliente.py"
 #: E a da recusa da referencia e do `order.cancelled` ao cliente (KAM-343).
 SUFIXO_DO_CANCELAMENTO = "_recusa_da_referencia_ao_cliente.py"
+#: E a que sobe o `payment.reference_failed` a `v3`, com a falha tecnica (KAM-343). Vem
+#: depois, e a linha dela substitui a da mesma chave.
+SUFIXO_DA_FALHA_TECNICA = "_falha_tecnica_da_referencia.py"
 
 
 def linhas_da_referencia() -> list[tuple[str, str, str, str, str]]:
-    linhas: list[tuple[str, str, str, str, str]] = []
-    for sufixo in (SUFIXO_DA_REFERENCIA, SUFIXO_DO_CANCELAMENTO):
+    linhas: dict[tuple[str, str], tuple[str, str, str, str, str]] = {}
+    for sufixo in (SUFIXO_DA_REFERENCIA, SUFIXO_DO_CANCELAMENTO, SUFIXO_DA_FALHA_TECNICA):
         [ficheiro] = sorted((RAIZ / "db" / "migrations" / "versions").glob(f"*{sufixo}"))
         arvore = ast.parse(ficheiro.read_text(encoding="utf-8"))
         for no in arvore.body:
             if isinstance(no, ast.Assign) and [getattr(a, "id", None) for a in no.targets] == ["LINHAS"]:
-                linhas += [tuple(linha) for linha in ast.literal_eval(no.value)]
+                for linha in ast.literal_eval(no.value):
+                    linhas[(linha[0], linha[1])] = tuple(linha)
                 break
         else:
             raise AssertionError(f"{ficheiro.name} nao tem a constante LINHAS")
-    return linhas
+    return list(linhas.values())
 
 
 def _bool(texto: str) -> bool:
@@ -170,7 +174,7 @@ class TestRevisaoDaReferencia(unittest.TestCase):
             [
                 ("agr_vendedor", "order.cancelled", "1", "transacao", "false"),
                 ("agr_vendedor", "order.paid", "1", "transacao", "false"),
-                ("agr_vendedor", "payment.reference_failed", "1", "transacao", "true"),
+                ("agr_vendedor", "payment.reference_failed", "3", "transacao", "true"),
                 ("agr_vendedor", "payment.reference_issued", "1", "transacao", "true"),
             ],
         )

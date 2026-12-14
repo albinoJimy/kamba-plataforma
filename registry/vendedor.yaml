@@ -146,9 +146,10 @@ subscriptions:
     notifica:
       - cliente
   # KAM-343, criterio 12 (decisao A do fundador): a referencia que o servico de
-  # pagamentos recusou, com a janela ainda aberta.
+  # pagamentos recusou, com a janela ainda aberta. A `v3` traz a falha tecnica (decisao
+  # «avaria técnica A», revisao `0104`), e o `pay` so emite a `v3`.
   - tipo: payment.reference_failed
-    versao: 1
+    versao: 3
     notifica:
       - cliente
   # Sem `cliente`: o §12 da `stock.low` como «aviso ao dono» e mais nada, e um

@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.180"
+versao_dicionario: "1.181"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -1453,13 +1453,17 @@ entradas:
       - "content.approved"
     nomes_nota:
       - "payment.reference_failed"
+      - "falha_tecnica"
       - "order.created"
+      - "pay"
+      - "v3"
+      - "v1"
+      - "agr_vendedor"
       - "sem_conta"
       - "tecto"
       - "order"
       - "order_id"
       - "motivo"
-      - "pay"
       - "kamba_pay_encomendas"
       - "content.approved"
       - "content_item"
@@ -1498,7 +1502,6 @@ entradas:
       - "screening_decision.conteudo_sha256"
       - "evt_emitir"
       - "tenant_id"
-      - "v1"
       - "v2"
       - "finalidades"
       - "order.exception"

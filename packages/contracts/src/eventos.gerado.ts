@@ -423,6 +423,12 @@ export interface PayloadPaymentReferenceFailedV2 {
   readonly motivo: "sem_conta" | "tecto";
 }
 
+/** Payload de `payment.reference_failed` v3. */
+export interface PayloadPaymentReferenceFailedV3 {
+  readonly order_id: string;
+  readonly motivo: "sem_conta" | "tecto" | "falha_tecnica";
+}
+
 /** Payload de `payment.reference_issued` v1. */
 export interface PayloadPaymentReferenceIssued {
   readonly order_id: string;
@@ -1063,13 +1069,17 @@ export const CATALOGO = {
     },
   },
   "payment.reference_failed": {
-    versoes: [1, 2],
+    versoes: [1, 2, 3],
     formas: {
       1: {
         obrigatorios: ["motivo", "order_id"],
         permitidos: ["motivo", "order_id"],
       },
       2: {
+        obrigatorios: ["motivo", "order_id"],
+        permitidos: ["motivo", "order_id"],
+      },
+      3: {
         obrigatorios: ["motivo", "order_id"],
         permitidos: ["motivo", "order_id"],
       },
