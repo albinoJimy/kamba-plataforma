@@ -71,6 +71,8 @@ def main() -> int:
         # KAM-335: o gate 5 — cada servico como processo, contra a base e a
         # fila reais.
         "tests_integracao",
+        # KAM-345: as jornadas do cliente pela pilha inteira (gate G1).
+        "tests_jornadas",
     ):
         print(f"suite desconhecida: {directorio!r}", file=sys.stderr)
         return 2

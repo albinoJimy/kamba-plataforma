@@ -1,0 +1,124 @@
+/**
+ * A invariante I2 do cliente (KAM-345, E1): **nenhum modo que não seja `bot` é um
+ * beco sem saída para o cliente.**
+ *
+ * Todo o modo não-bot (`dono`, `humano`, `pausada`) tem de chegar a `bot` por
+ * transições que o cliente consegue provocar sozinho ou que o tempo provoca por
+ * ele: um prazo, o cliente a escrever, ou um gesto do cliente **de que ele foi
+ * instruído** no modo de onde parte. Uma transição que só um terceiro dispara (o
+ * dono, o agente do Chatwoot, o AGR) não conta: sem prazo, o cliente pode esperar
+ * por ela para sempre — o «humano para sempre» que o staging mostrou.
+ *
+ * **A propriedade é gerada sobre a `TABELA`**, e não escrita modo a modo: o que
+ * este ficheiro declara à mão é a natureza de cada **gatilho** (quem o dispara) e
+ * onde o cliente recebe a instrução de cada gesto. Um gatilho novo sem
+ * classificação parte o primeiro teste; uma célula da tabela que corte o
+ * caminho de um modo até `bot` parte o segundo, nomeando o modo.
+ */
+
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { GATILHOS, type Gatilho, MODOS, type Modo, TABELA } from "../src/modos/index.ts";
+
+type Quem = "prazo" | "cliente" | "terceiro";
+
+/** Quem dispara cada gatilho. Fechado sobre `GATILHOS`: ver o primeiro teste. */
+const QUEM_DISPARA: Readonly<Record<Gatilho, Quem>> = {
+  echo_do_dono: "terceiro",
+  // O gesto natural: escrever. Não pede instrução nenhuma.
+  cliente_escreveu: "cliente",
+  comando_bot: "terceiro",
+  handoff_pedido: "cliente",
+  // O `resolved` do Chatwoot: um agente, sem prazo.
+  handoff_resolvido: "terceiro",
+  opt_out: "cliente",
+  // O *job* do KAM-327 sobre as passagens abertas.
+  sem_humano_24h: "prazo",
+  cliente_reactivou: "cliente",
+  // O AGR, quando a passagem degrada ou o cliente abusa.
+  pausa_do_assistente: "terceiro",
+};
+
+/**
+ * Os gestos do cliente que precisam de instrução, e os modos em que ela lhe chega.
+ *
+ * - `cliente_reactivou`: em `pausada` o `ConsentGate` reenvia o aviso com o botão
+ *   «Continuar» a cada mensagem (`consentimentoPelaMaquina`, `modos/ligacao.ts`).
+ * - `handoff_pedido`: o botão «Falar com um colega» do assistente em `bot`, e o
+ *   «Falar com a loja» do mesmo aviso em `pausada`.
+ *
+ * O `cliente_escreveu` não está aqui: escrever não se ensina.
+ */
+const INSTRUIDO_EM: Readonly<Partial<Record<Gatilho, readonly Modo[]>>> = {
+  cliente_reactivou: ["pausada"],
+  handoff_pedido: ["bot", "pausada"],
+};
+
+type Tabela = typeof TABELA;
+
+function util(de: Modo, gatilho: Gatilho): boolean {
+  const quem = QUEM_DISPARA[gatilho];
+  if (quem === "prazo") return true;
+  if (quem === "terceiro") return false;
+  if (gatilho === "cliente_escreveu") return true;
+  return (INSTRUIDO_EM[gatilho] ?? []).includes(de);
+}
+
+/** Os modos não-bot de onde `bot` não se alcança só por transições úteis ao cliente. */
+function modosSemSaida(tabela: Tabela): Modo[] {
+  const chegaABot = new Set<Modo>(["bot"]);
+  let mudou = true;
+  while (mudou) {
+    mudou = false;
+    for (const de of MODOS) {
+      if (chegaABot.has(de)) continue;
+      for (const gatilho of GATILHOS) {
+        const celula = tabela[de][gatilho];
+        if (celula.rejeitada || celula.para === null || !util(de, gatilho)) continue;
+        if (chegaABot.has(celula.para)) {
+          chegaABot.add(de);
+          mudou = true;
+          break;
+        }
+      }
+    }
+  }
+  return MODOS.filter((m) => !chegaABot.has(m));
+}
+
+describe("I2 — todo o modo não-bot tem saída para o cliente (KAM-345)", () => {
+  it("cada gatilho tem quem o dispara, e só os da lista", () => {
+    assert.deepEqual(Object.keys(QUEM_DISPARA).sort(), [...GATILHOS].sort());
+    for (const gatilho of Object.keys(INSTRUIDO_EM) as Gatilho[]) {
+      assert.equal(QUEM_DISPARA[gatilho], "cliente", gatilho);
+    }
+  });
+
+  it("nenhum modo da TABELA fica sem caminho até bot", () => {
+    assert.deepEqual(modosSemSaida(TABELA), []);
+  });
+
+  it("a propriedade morde: sem o «Continuar», a pausada e o humano ficam presos", () => {
+    // O canário do próprio ensaio: uma propriedade que nunca falha não mede nada.
+    const semReactivar = {
+      ...TABELA,
+      pausada: {
+        ...TABELA.pausada,
+        cliente_reactivou: { para: null, rejeitada: true, fonte: "invariante" as const },
+      },
+    };
+    assert.deepEqual(modosSemSaida(semReactivar), ["humano", "pausada"]);
+  });
+
+  it("a propriedade morde: um modo que só um terceiro desfaz não conta como saída", () => {
+    const soPeloAgente = {
+      ...TABELA,
+      humano: {
+        ...TABELA.humano,
+        sem_humano_24h: { para: null, rejeitada: true, fonte: "invariante" as const },
+      },
+    };
+    assert.deepEqual(modosSemSaida(soPeloAgente), ["humano"]);
+  });
+});

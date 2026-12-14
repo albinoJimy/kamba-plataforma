@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 from apoio import invocacao_crua
+from contadores_ast import contadores_de_ids
 from kamba_agr.contexto import ler_invocacao
 from kamba_agr.estado import (
     ESTAGIO_INICIAL,
@@ -144,10 +145,13 @@ class TestEstadoInicial(unittest.TestCase):
         # botao `confirm:{sku}` chega no turno seguinte ao da oferta. O `cart`
         # (KAM-283) e a setima, pela mesma razao. O `handoff_seq` (KAM-333) e a
         # oitava, pela do `turn_seq`: e a metade do `handoff_id`.
+        # **Os contadores dos ids nao se escrevem aqui a mao desde o KAM-345**: o
+        # `contadores_de_ids` le-os da fonte (I4), e um contador novo num id
+        # entra nesta lista sem ninguem se lembrar dele.
         fora = {
-            "turn_seq", "slots", "stage", "pii_map", "guard_contadores",
-            "orcamento_oferecido", "cart", "handoff_seq",
-        }
+            "slots", "stage", "pii_map", "guard_contadores",
+            "orcamento_oferecido", "cart",
+        } | contadores_de_ids()
         for chave in fora:
             self.assertNotIn(chave, estado, chave)
             self.assertIn(chave, ConversaState.__annotations__, chave)
