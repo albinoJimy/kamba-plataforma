@@ -36,6 +36,7 @@ import type pg from "pg";
 import {
   ConsentGate,
   MetricasDoConsentimento,
+  SQL_AVISOS_ESGOTADOS,
   SQL_PAROU_DESDE,
   SQL_PAROU_NA_PASSAGEM,
   SQL_REGISTAR,
@@ -651,6 +652,29 @@ describe("o consentimento contra a base", () => {
       await prova(contacto, "marketing", false, em(30_000));
       assert.equal((await dispensada(conversa, original)).parou, true);
       assert.deepEqual(await dispensada(conversa, `aviso:${conversa}:9`), { saiu: false, parou: false });
+    });
+
+    it("**o tecto 6A: so a ultima repeticao falhada de cada aviso, de todas as pausas, nesta conversa**", async () => {
+      const contacto = await criarContacto(tenantA);
+      const conversa = await abrirConversa(tenantA, canalA, contacto);
+      const outroContacto = await criarContacto(tenantA);
+      const outra = await abrirConversa(tenantA, canalA, outroContacto);
+      const esgotados = async () =>
+        Number(
+          (await bdDe(tenantA).query<{ esgotados: string }>(SQL_AVISOS_ESGOTADOS, [tenantA, conversa, `aviso:${conversa}:%:r3%`]))
+            .rows[0]?.esgotados,
+        );
+      await saida(conversa, contacto, `aviso:${conversa}:1`, "failed", T);
+      await saida(conversa, contacto, `aviso:${conversa}:1:r1`, "failed", em(60_000));
+      await saida(conversa, contacto, `aviso:${conversa}:1:r3`, "failed", em(120_000));
+      // Uma r3 que saiu, a r3 de outro prefixo, e a de outra conversa: nao contam.
+      await saida(conversa, contacto, `aviso:${conversa}:2:r3`, "sent", em(180_000));
+      await saida(conversa, contacto, `parar:${conversa}:1:r3`, "failed", em(200_000));
+      await saida(outra, outroContacto, `aviso:${outra}:1:r3`, "failed", em(220_000));
+      assert.equal(await esgotados(), 1);
+      // A de um aviso em pausa conta.
+      await saida(conversa, contacto, `aviso:${conversa}:3:r3:pausa`, "failed", em(240_000));
+      assert.equal(await esgotados(), 2);
     });
 
     it("**o «PARAR» desde um instante, e desde que a passagem abriu**", async () => {

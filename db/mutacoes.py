@@ -3305,6 +3305,10 @@ MUTACOES = [
     ('consentimento: os avisos de um texto anterior voltam a contar para o tecto', CS_SQL,
      "GREATEST($4::timestamptz, coalesce($5::timestamptz, '-infinity'))",
      "coalesce($5::timestamptz, '-infinity')", SAIDA),
+    # KAM-343, decisao 6A: o tecto dos avisos falhados conta so as repeticoes que falharam.
+    ('consentimento: o tecto 6A conta as repeticoes que sairam', CS_SQL,
+     "     AND state = 'failed'\n",
+     "", SAIDA),
     ('consentimento: o PARAR passa a disparar dentro de uma frase', CS_PARAR,
      "  return (PALAVRAS_DE_PARAR as readonly string[]).includes(limpo);",
      "  return PALAVRAS_DE_PARAR.some((p) => limpo.includes(p));", SAIDA),

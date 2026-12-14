@@ -25,6 +25,8 @@
  *   `humano`, e o `PreSendGuard` (§10.2) calava-a. Numa passagem degradada não sai.
  */
 
+import { createHash } from "node:crypto";
+
 import { serve } from "@hono/node-server";
 import { healthz, vigiarConjunto } from "@kamba/core-ts";
 import {
@@ -42,7 +44,11 @@ import {
   responderAoCliente,
 } from "@kamba/core-ts/hnd";
 import {
+  AVISOS_ESGOTADOS_ANTES_DO_HUMANO,
   FINALIDADE_DO_AVISO,
+  PREFIXO_DO_AVISO,
+  REPETICOES_DO_AVISO_MS,
+  SQL_AVISOS_ESGOTADOS,
   SQL_PAROU_DESDE,
   SQL_PAROU_NA_PASSAGEM,
   SQL_REPETICAO_DISPENSADA,
@@ -482,9 +488,11 @@ export function montagem(
     maquina: { disparar: (alvo, gatilho) => com(alvo.tenantId, (m) => m.maquina.disparar(alvo, gatilho)) },
     espelho: (jobId, carga) =>
       tratarDoEspelho(jobId, carga, com, p, async (pedido) => {
-        // A passagem que o HND não recebeu (critério 10): abre-a como o `POST /internal/handoff`.
+        // A passagem que o HND não recebeu (critério 10) e a do tecto dos avisos falhados
+        // (decisão 6A): abre-a como o `POST /internal/handoff`.
         const aberto = await com(pedido.tenantId, (m) => m.passagem.abrirNoProvedor(pedido));
         if (aberto.estado === "waiting" && aberto.externalId !== "") await depoisDeAberta(pedido, aberto);
+        return aberto;
       }),
     avisarPausa: async (alvo) => {
       const enviar = p.enviar;
@@ -536,7 +544,8 @@ function texto(v: unknown): string | null {
  *   por passagem. Uma repetição depois de ela fechar volta a mandá-las (a chave de-duplica).
  * - `repeticao/<k>/<chave>`, critério 8: a repetição `k` de uma mensagem do gate que não
  *   saiu (decisão 4A, ao fim de 1, 5 e 15 min). Não sai se alguma coisa já chegou ao cliente
- *   depois da falha; se a última falhar, o painel vê `aviso_esgotado`.
+ *   depois da falha; se a última falhar, o painel vê `aviso_esgotado`. Ao 2.º aviso de
+ *   consentimento esgotado na conversa (decisão 6A), abre a passagem como o «Falar com a loja».
  * - `passagem/<handoff_id>`, critério 10: o «Falar com a loja» que o HND não recebeu. Abre-o
  *   se a passagem ainda não existe e a conversa ainda espera por alguém.
  */
@@ -545,12 +554,12 @@ export async function tratarDoEspelho(
   carga: Readonly<Record<string, unknown>>,
   com: Com,
   p: Pick<Portas, "enviar" | "log">,
-  abrir?: (pedido: PedidoDaPassagem) => Promise<void>,
+  abrir?: (pedido: PedidoDaPassagem) => Promise<HandoffAberto>,
 ): Promise<void> {
   const tenantId = texto(carga.tenant_id);
   if (tenantId === null) return;
   if (jobId.startsWith("repeticao")) {
-    await repetirAviso(tenantId, carga, com, p);
+    await repetirAviso(tenantId, carga, com, p, abrir);
     return;
   }
   if (jobId.startsWith("passagem")) {
@@ -681,12 +690,61 @@ async function parouNaPassagem(com: Com, tenantId: string, handoffId: string): P
   return rows[0]?.parou === true;
 }
 
+/** O resumo que o agente lê na passagem do tecto dos avisos falhados (decisão 6A). *Proposta*. */
+export const RESUMO_DO_TECTO =
+  "O aviso de consentimento não chegou ao cliente duas vezes; a conversa passou para a loja.";
+
+/**
+ * O tecto absoluto dos avisos que falharam (KAM-343, decisão 6A): a última repetição de um
+ * aviso de consentimento falhou, e com esta são `AVISOS_ESGOTADOS_ANTES_DO_HUMANO` na conversa.
+ * Abre a passagem como o «Falar com a loja» — no Chatwoot, sem prova de consentimento — e, se
+ * a passagem ficou degradada, põe já a conversa em `humano`, como o «Falar com a loja» faz
+ * quando o HND não abre: a reabertura degradada só reabre o que espera por alguém. Só com a
+ * conversa em `bot` ou `pausada`: uma que já está com alguém não se mexe. E nunca a quem já
+ * disse «PARAR» na conversa, a qualquer momento: a fase 4 não dá passagem a quem pediu para parar.
+ *
+ * O tecto é **absoluto**, como a decisão diz: depois de uma passagem resolvida, cada aviso que
+ * volte a esgotar-se abre outra. A passagem identifica-se pela chave da repetição esgotada: a
+ * repetição do *job* volta à mesma, e uma passagem que já existe (`repetido`) não mexe no modo.
+ *
+ * shortcut: a contagem e o modo lêem-se sem a tranca da conversa, e dois avisos que se esgotem
+ * no mesmo instante podem abrir duas passagens; revê-se se o painel mostrar
+ * `tecto_dos_avisos_falhados` duplicado na mesma conversa.
+ */
+async function tectoDosAvisos(
+  alvo: { readonly tenantId: string; readonly contactId: string; readonly conversationId: string; readonly chave: string },
+  com: Com,
+  p: Pick<Portas, "log">,
+  abrir: (pedido: PedidoDaPassagem) => Promise<HandoffAberto>,
+): Promise<void> {
+  const { tenantId, contactId, conversationId, chave } = alvo;
+  const padrao = `${PREFIXO_DO_AVISO}:${conversationId}:%:r${REPETICOES_DO_AVISO_MS.length}%`;
+  const passa = await com(tenantId, async (m) => {
+    const { rows } = await m.bd.query<{ esgotados: number | string }>(SQL_AVISOS_ESGOTADOS, [tenantId, conversationId, padrao]);
+    if (Number(rows[0]?.esgotados ?? 0) < AVISOS_ESGOTADOS_ANTES_DO_HUMANO) return false;
+    const modo = await m.bd.query<{ mode: string }>(SQL_MODO_DA_CONVERSA, [tenantId, conversationId]);
+    if (modo.rows[0]?.mode !== "bot" && modo.rows[0]?.mode !== "pausada") return false;
+    const parou = await m.bd.query<{ parou: boolean }>(SQL_PAROU_DESDE, [tenantId, conversationId, new Date(0)]);
+    return parou.rows[0]?.parou !== true;
+  });
+  if (!passa) return;
+  const h = createHash("sha256").update(`tecto:${tenantId}:${chave}`).digest("hex");
+  const handoffId = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+  const aberto = await abrir({ tenantId, contactId, conversationId, handoffId, motivo: "falar_com_a_loja", resumo: RESUMO_DO_TECTO });
+  // Só a que ficou sem conversa no provedor; uma que já existia (resolvida, cancelada) não.
+  if (!aberto.repetido && (aberto.estado === "degraded" || (aberto.estado === "waiting" && aberto.externalId === ""))) {
+    await com(tenantId, (m) => m.maquina.disparar({ tenantId, conversationId }, "handoff_pedido"));
+  }
+  p.log?.warn({ outcome: "tecto_dos_avisos_falhados", tenant_id: tenantId });
+}
+
 /** Uma repetição do aviso do gate (KAM-343, critério 8). Ver `tratarDoEspelho`. */
 async function repetirAviso(
   tenantId: string,
   carga: Readonly<Record<string, unknown>>,
   com: Com,
   p: Pick<Portas, "enviar" | "log">,
+  abrir?: (pedido: PedidoDaPassagem) => Promise<HandoffAberto>,
 ): Promise<void> {
   const conversationId = texto(carga.conversation_id);
   const contactId = texto(carga.contact_id);
@@ -742,8 +800,15 @@ async function repetirAviso(
     return;
   }
   // A última que falha é o que o painel vê: o cliente ficou sem o aviso (decisão 4A).
-  if (carga.ultima === true) p.log?.error({ outcome: "aviso_esgotado", tenant_id: tenantId });
-  else p.log?.warn({ outcome: "repeticao_do_aviso_falhou", tenant_id: tenantId });
+  if (carga.ultima !== true) {
+    p.log?.warn({ outcome: "repeticao_do_aviso_falhou", tenant_id: tenantId });
+    return;
+  }
+  p.log?.error({ outcome: "aviso_esgotado", tenant_id: tenantId });
+  // Só o aviso de consentimento: a confirmação do «PARAR» e o «Saber mais» não abrem passagem.
+  if (abrir !== undefined && original.startsWith(`${PREFIXO_DO_AVISO}:`)) {
+    await tectoDosAvisos({ tenantId, contactId, conversationId, chave }, com, p, abrir);
+  }
 }
 
 /** O `Saida` deste processo: o *token* do canal pela KEK, o destinatário pela identidade. */

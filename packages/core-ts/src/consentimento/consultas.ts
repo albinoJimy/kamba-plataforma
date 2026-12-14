@@ -264,3 +264,19 @@ export const SQL_REPETICAO_DISPENSADA = `
               AND e.registado_em >= original.created_at
          ) AS parou
 `;
+
+/**
+ * Quantos avisos de consentimento se esgotaram na conversa `$2` (KAM-343, decisão 6A): a
+ * **última** repetição falhada de cada um, pela chave dela (`$3`, o padrão
+ * `aviso:{conversation_id}:%:r{n}%`, com ou sem o sufixo da pausa). Todas as versões do texto e
+ * todas as pausas: o tecto é absoluto. Uma repetição que nem chegou a ter linha (o canal sem
+ * credencial) não conta.
+ */
+export const SQL_AVISOS_ESGOTADOS = `
+  SELECT count(*)::bigint AS esgotados
+    FROM platform.outbound_messages
+   WHERE tenant_id = $1
+     AND conversation_id = $2
+     AND idempotency_key LIKE $3
+     AND state = 'failed'
+`;
