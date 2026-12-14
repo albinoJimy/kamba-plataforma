@@ -129,6 +129,12 @@ export type Resposta =
 export interface EstadoDaConversa {
   readonly mode: Modo;
   readonly ultimaActividadeHumana: Date | null;
+  /**
+   * KAM-333, decisão 2A: há passagem a humano por concluir (`waiting`). Só se lê em
+   * `pausada + cliente_escreveu`; ausente conta como «há», e a conversa não sai da pausa
+   * por um valor que ninguém leu.
+   */
+  readonly passagemAberta?: boolean;
 }
 
 /**

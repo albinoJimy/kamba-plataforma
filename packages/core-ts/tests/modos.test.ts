@@ -35,6 +35,7 @@ import {
   SQL_REGISTAR_ACTIVIDADE_HUMANA,
   SQL_SUPRIMIR_ENVIO,
   SQL_TRANCAR_CONVERSA,
+  SQL_PASSAGEM_ABERTA,
   avaliar,
   criarGuarda,
   emitirModoMudado,
@@ -62,6 +63,7 @@ const CONSULTAS = {
   pausar: SQL_PAUSAR_POR_INACTIVIDADE,
   suprimir: SQL_SUPRIMIR_ENVIO,
   emitir: SQL_EMITIR_MODE_CHANGED,
+  passagem: SQL_PASSAGEM_ABERTA,
 };
 
 let bd: BaseFalsa;
@@ -229,6 +231,37 @@ describe("a maquina de modos", () => {
     const r = await m.disparar({ tenantId: TENANT, conversationId: CONVERSA }, "opt_out");
     assert.equal(r.mudou, true);
     assert.equal(r.eventoId, null);
+  });
+});
+
+describe("a pausa sem colega chamado nao prende o cliente (KAM-333, decisao 2A)", () => {
+  it("sem passagem aberta, o cliente que escreve volta ao bot", async () => {
+    bd.semear(CONVERSA, { contact_id: CONTACTO, mode: "pausada", last_human_activity_at: null });
+    const r = await maquina().disparar({ tenantId: TENANT, conversationId: CONVERSA }, "cliente_escreveu");
+    assert.equal(r.modo, "bot");
+    assert.equal(r.mudou, true);
+    // Leu-se dentro do *lock* (a base falsa exige-o) e o `UPDATE` só sai de `pausada` ou `dono`.
+    assert.ok(bd.vistas.some((v) => v.sql === SQL_PASSAGEM_ABERTA));
+    const mudar = bd.vistas.find((v) => v.sql === SQL_MUDAR_MODO);
+    assert.deepEqual([...(mudar?.parametros[3] as string[])].sort(), ["dono", "pausada"]);
+  });
+
+  it("com um colega chamado (passagem `waiting`), a pausa fica", async () => {
+    bd.semear(CONVERSA, {
+      contact_id: CONTACTO,
+      mode: "pausada",
+      last_human_activity_at: null,
+      passagem_aberta: true,
+    });
+    const r = await maquina().disparar({ tenantId: TENANT, conversationId: CONVERSA }, "cliente_escreveu");
+    assert.equal(r.modo, "pausada");
+    assert.equal(r.mudou, false);
+  });
+
+  it("noutro modo e noutro gatilho nao se le a passagem", async () => {
+    bd.semear(CONVERSA, { contact_id: CONTACTO, mode: "humano", last_human_activity_at: null });
+    await maquina().disparar({ tenantId: TENANT, conversationId: CONVERSA }, "cliente_escreveu");
+    assert.ok(!bd.vistas.some((v) => v.sql === SQL_PASSAGEM_ABERTA));
   });
 });
 

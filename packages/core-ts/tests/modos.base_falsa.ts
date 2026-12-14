@@ -28,6 +28,8 @@ export interface Linha {
   contact_id: string;
   mode: Modo;
   last_human_activity_at: Date | null;
+  /** KAM-333, 2A: há passagem `waiting` nesta conversa. Omissão: não há. */
+  passagem_aberta?: boolean;
 }
 
 /**
@@ -70,6 +72,8 @@ export class BaseFalsa {
     readonly pausar: string;
     readonly suprimir: string;
     readonly emitir: string;
+    /** KAM-333, 2A. Opcional: as baterias que não a usam não a passam. */
+    readonly passagem?: string;
   };
 
   constructor(consultas: BaseFalsa["consultas"]) {
@@ -120,6 +124,11 @@ export class BaseFalsa {
           { mode: linha?.mode, last_human_activity_at: linha?.last_human_activity_at },
         ].filter(() => linha !== undefined),
       };
+    }
+    if (c.passagem !== undefined && sql === c.passagem) {
+      this.#exigirTranca(sql);
+      const linha = this.conversas.get(String(parametros[1]));
+      return { rows: [{ aberta: linha?.passagem_aberta === true }] };
     }
     if (sql === c.doContacto) {
       this.#exigirTranca(sql);

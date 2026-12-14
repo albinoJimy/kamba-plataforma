@@ -3479,6 +3479,12 @@ MUTACOES = [
      "  return agora.getTime() - estado.ultimaActividadeHumana.getTime() >= SILENCIO_DO_DONO_MS;",
      "  return agora.getTime() - estado.ultimaActividadeHumana.getTime() > SILENCIO_DO_DONO_MS;",
      "tests_modos"),
+    ('modos: a pausa sem colega sai mesmo sem se ter lido a passagem', MO_TRANSICOES,
+     '  if (celula.condicao === "sem_passagem_aberta" && estado.passagemAberta !== false) {',
+     '  if (celula.condicao === "sem_passagem_aberta" && estado.passagemAberta === true) {',
+     "tests_modos"),
+    # KAM-333, decisao 2A: um valor por ler devolvia o cliente ao bot com um colega
+    # a caminho. A pausa so sai quando se leu que nao ha passagem aberta.
     ('modos: um gatilho rejeitado passa a ser sem efeito', MO_TRANSICOES,
      '  if (celula.rejeitada) return { tipo: "rejeitada" };',
      '  if (false) return { tipo: "rejeitada" };', "tests_modos"),
@@ -6297,9 +6303,9 @@ MUTACOES = [
      '''        self._contar(METRICA_HANDOFF_DEGRADADO, None)
         self._contar(METRICA_HANDOFF, "degraded")
         if self._modos is None:
-            return''',
+            return False''',
      '''        if self._modos is None:
-            return
+            return False
         self._contar(METRICA_HANDOFF_DEGRADADO, None)
         self._contar(METRICA_HANDOFF, "degraded")''',
      AGR_UNIT),
@@ -6490,11 +6496,23 @@ MUTACOES = [
      '    resposta["handoff_seq"] = int(estado.get("handoff_seq") or 0) + 1\n',
      '',
      AGR_UNIT),
-    # O `openHandoff` escreve a linha **antes** de falar com o provedor, pelo que
-    # um Chatwoot em baixo deixa a passagem la com este `hid`. Sem o `seq` a
-    # subir, o *handoff* seguinte da mesma conversa recalcula o mesmo
-    # identificador e e engolido pela idempotencia do primeiro: o cliente pede
-    # ajuda outra vez e ninguem e chamado.
+    # O `handoff_seq` conta as passagens tentadas, tambem as degradadas. Desde o
+    # KAM-333 (decisao 1A) o id ja nao sai dele, mas o contador continua a ser
+    # estado da conversa, e o ensaio do achado 9 mede-o.
+    ('handoff: o handoff_id volta a sair do contador do checkpoint', AG_VEN_NOS,
+     '''    return id_estavel("handoff", f"{estado['thread_id']}:{estado['turn_id']}")''',
+     '''    return id_estavel("handoff", f"{estado['thread_id']}:{int(estado.get('handoff_seq') or 0)}")''',
+     AGR_UNIT),
+    # KAM-333, decisao 1A: o contador repete-se (o `estado_inicial` antes do #427,
+    # a retencao do *checkpoint*), o id cai numa passagem fechada, o HND responde
+    # 503 e a conversa degrada. O reteste de *staging* de 2026-12-14.
+    ('handoff: a pausa da plataforma volta a compor a resposta do bot', AG_VEN_NOS,
+     '            return _degradado(estado, hid, compor=False)\n',
+     '            return _degradado(estado, hid)\n',
+     AGR_UNIT),
+    # KAM-333, decisao 3A: o `MSG_DEGRADADO` do bot vai ao guarda numa conversa
+    # ja pausada e fica `suppressed_by_human` para sempre, ao lado do aviso da
+    # plataforma.
     ('handoff: a mensagem de alternativas deixa de nomear os canais', AG_VEN_NOS,
      '''    "Ainda não houve resposta de um colega. Pode ligar para a loja, escrever "
     "um e-mail, ou passar por lá; ou escrever-me outra vez por aqui."''',

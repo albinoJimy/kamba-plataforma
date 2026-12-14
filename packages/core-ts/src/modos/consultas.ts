@@ -99,6 +99,19 @@ export const SQL_CONTACTO_DA_CONVERSA = `
  * isso que não corre antes do `SQL_TRANCAR_CONVERSA`. Ver
  * `SQL_CONTACTO_DA_CONVERSA` para a que corre antes, e porque são duas.
  */
+/**
+ * Há passagem a humano por concluir nesta conversa (KAM-333, decisão 2A). **Só com o
+ * *lock* tomado**, como a leitura do modo: decide a célula `pausada + cliente_escreveu`.
+ * `kamba_app` lê `handoffs` (revisão `0011`).
+ */
+export const SQL_PASSAGEM_ABERTA = `
+  SELECT EXISTS (
+    SELECT 1
+      FROM platform.handoffs
+     WHERE tenant_id = $1 AND conversation_id = $2 AND status = 'waiting'
+  ) AS aberta
+`;
+
 export const SQL_CONVERSA_PARA_MODO = `
   SELECT mode, last_human_activity_at
     FROM platform.conversations
