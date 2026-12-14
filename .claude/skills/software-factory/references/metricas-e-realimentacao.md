@@ -140,9 +140,9 @@ LIGADO EM:  o PR — ou «proposta ao fundador», se ligar muda um gate
 
 Se nenhum portão mecânico o apanha, o destino é o **padrão nomeado** de
 [`revisao-adversarial.md`](revisao-adversarial.md#padrões-de-defeito-neste-repositório), e
-diz-se porquê. O que não serve é a correcção sozinha: a dívida 134 (o `handoff_seq` que reinicia)
-foi corrigida no KAM-333 sem portão para a classe, e a classe voltou a travar o fundador no mesmo
-mês. Os incidentes de 2026-12-14 fecharam assim: a estação jornada do cliente, o G3 (a caixa de
+diz-se porquê. O que não serve é a lição sem portão: a dívida 134 (o `handoff_seq` que reinicia)
+esteve no registo desde o KAM-114, sem dono nem prazo e sem portão para a classe, até travar o
+fundador em `staging` a 2026-12-14; o KAM-333 pagou-a depois de morder. Os incidentes de 2026-12-14 fecharam assim: a estação jornada do cliente, o G3 (a caixa de
 `staging` medida), o G4 (dono e prazo nas dívidas de código) e a guarda do `aplicar` que recusa o
 que não fundiu (KAM-346 a KAM-349).
 

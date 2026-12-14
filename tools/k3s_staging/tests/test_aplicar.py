@@ -533,17 +533,19 @@ class TestNaPrincipal(unittest.TestCase):
         self.exigir(self.fundido)
 
     def test_recusas(self):
+        # Cada caso com a sua razao: um Recusado de outro sitio nao conta (revisao, M4).
         casos = {
-            "imagens de um ramo por fundir": (self.fundido, self.por_fundir),
-            "HEAD num ramo por fundir": (self.por_fundir, self.fundido),
-            "sem commit": (self.fundido, None),
-            "commit que nao e um sha": (self.fundido, "--all"),
-            "commit desconhecido": (self.fundido, "f" * 40),
+            "imagens de um ramo por fundir": (self.fundido, self.por_fundir, r"as imagens .* nao estao em"),
+            "HEAD num ramo por fundir": (self.por_fundir, self.fundido, r"o HEAD .* nao estao em"),
+            "sem commit": (self.fundido, None, "nao diz de que commit"),
+            "commit vazio": (self.fundido, "", "nao diz de que commit"),
+            "commit que nao e um sha": (self.fundido, "--all", "nao diz de que commit"),
+            "commit desconhecido": (self.fundido, "f" * 40, r"as imagens .* nao estao em"),
         }
-        for caso, (head, commit) in casos.items():
+        for caso, (head, commit, razao) in casos.items():
             with self.subTest(caso):
                 self.git("checkout", "-q", head)
-                with self.assertRaises(aplicar.Recusado):
+                with self.assertRaisesRegex(aplicar.Recusado, razao):
                     self.exigir(commit)
 
     def test_arvore_suja_recusa(self):
@@ -551,6 +553,16 @@ class TestNaPrincipal(unittest.TestCase):
         (self.raiz / "a").write_text("2", encoding="utf-8")
         with self.assertRaisesRegex(aplicar.Recusado, "por committar"):
             self.exigir(self.fundido)
+
+    def test_ficheiro_por_versionar_recusa(self):
+        self.git("checkout", "-q", self.fundido)
+        (self.raiz / "novo").write_text("x", encoding="utf-8")
+        with self.assertRaisesRegex(aplicar.Recusado, "por committar"):
+            self.exigir(self.fundido)
+
+    def test_sem_repositorio_recusa(self):
+        with tempfile.TemporaryDirectory() as fora, self.assertRaisesRegex(aplicar.Recusado, "nao le a arvore"):
+            aplicar.exigir_na_principal(Path(fora), {"commit": self.fundido})
 
 
 class TestFormaDaLoja(unittest.TestCase):

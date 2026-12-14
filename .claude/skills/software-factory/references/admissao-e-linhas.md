@@ -330,8 +330,9 @@ uma vista que o ciclo de um ticket não tem, e **não substitui** a auditoria de
 SKILL.md §1.8, que compara o pedido com o entregue.
 
 **A linha de release não existe ainda, e isso diz-se.** Quando os gates 14 e 18 nascerem
-(KAM-078), esta linha ganha um segundo destino; até lá, qualquer passo que pareça um deploy é
-trabalho sem linha, e pára aqui. O KAM-088 **não** é isso: é o screening de categorias, dono do
+(KAM-078), esta linha ganha um segundo destino; até lá, qualquer passo que pareça um deploy **de
+produção** é trabalho sem linha, e pára aqui. O de `staging` existe, à mão, e só aplica o que já
+fundiu (L4, KAM-349). O KAM-088 **não** é isso: é o screening de categorias, dono do
 gate 12.
 
 ---

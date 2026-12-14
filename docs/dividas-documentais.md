@@ -248,9 +248,10 @@ D-01 a D-12), os tickets KAM-139 a KAM-141, `seguranca/lacunas.md` §3 e
 ## Dívidas que exigem código
 
 Uma dívida que exige código não é resíduo textual: é ticket. A **134** mostrou o que custa
-deixá-la aqui sem dono — era o mesmo defeito do `turn_seq` do KAM-291, ficou na lista do KAM-114
-ao KAM-333, e a 2026-12-14 a mesma classe de defeito (um `handoff_id` derivado de um contador
-do *checkpoint*) travou o fundador no WhatsApp de `staging`.
+deixá-la aqui sem dono — o KAM-114 encontrou-a ao medir o mesmo defeito no seu `turn_seq`, ficou
+na lista sem dono nem prazo, e a 2026-12-14 mordeu: um `handoff_id` derivado de um contador do
+*checkpoint* travou o fundador no WhatsApp de `staging` (o HND respondeu 503 e a conversa
+degradou). O KAM-333 pagou-a depois de morder.
 
 O `python -m lint_backlog.dividas` (G4, KAM-348) trata como dívida de código a que cita
 `services/*/src` ou `packages/*/src`, e a que tiver linha nesta tabela. Cada uma precisa de

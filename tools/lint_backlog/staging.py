@@ -43,13 +43,25 @@ SUPERFICIES = (
     "packages/core-ts/src/hnd/",
     "packages/core-ts/src/outbound/",
     "packages/core-ts/src/resposta/",
+    "packages/core-ts/src/coexistencia/",
+    "packages/core-ts/src/dono/",
+    "packages/core-ts/src/avisos/",
     "services/agr/src/kamba_agr/verticais/",
     "services/agr/src/kamba_agr/dono/",
     "services/agr/src/kamba_agr/concierge/",
     "services/agr/src/kamba_agr/handoff/",
+    "services/agr/src/kamba_agr/guardas/",
+    "services/agr/src/kamba_agr/eventos/",
     "services/agr/src/kamba_agr/turno.py",
     "services/agr/src/kamba_agr/grafos.py",
+    "services/agr/src/kamba_agr/estado.py",
+    "services/agr/src/kamba_agr/conversa.py",
+    "services/agr/src/kamba_agr/mensagens.py",
+    "services/agr/src/kamba_agr/saida.py",
+    "services/agr/src/kamba_agr/degradacao.py",
+    "services/agr/src/kamba_agr/api_interna.py",
     "services/worker-canal/src/",
+    "services/pay/src/consumo.ts",
 )
 PISO = 346
 VERIFICACAO = "### Verificação dos Critérios de Aceitação"
@@ -57,7 +69,10 @@ CAIXA = re.compile(r"^\s*- \[([ xX])\] (.*)$")
 STAGING = re.compile(r"staging", re.I)
 #: Um bloco cita o caminho a partir da raiz, com `../../` a frente, ou so a partir do
 #: pacote (`kamba_agr/verticais/...`, `src/hnd/...`): casam-se os dois ultimos segmentos.
-_CITADO = re.compile("|".join(re.escape("/".join(s.rstrip("/").split("/")[-2:])) for s in SUPERFICIES))
+#: Com fronteira dos dois lados: `src/hnd` nao casa `src/hndx` (revisao, M6).
+_CITADO = re.compile(
+    r"(?<![\w.-])(?:" + "|".join(re.escape("/".join(s.rstrip("/").split("/")[-2:])) for s in SUPERFICIES) + r")(?![\w-])"
+)
 
 
 def blocos(raiz: Path) -> list[tuple[str, str, list[str]]]:

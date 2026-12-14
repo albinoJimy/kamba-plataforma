@@ -72,8 +72,15 @@ class TestStaging(unittest.TestCase):
             self.assertEqual(staging.main(["--root", str(self.raiz), "--aviso"]), 0)
 
     def test_o_repositorio_le_se(self):
-        with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(staging.main(["--root", str(RAIZ), "--aviso"]), 0)
+        # `achados` e nao `main --aviso`, que sai 0 ate quando nao le (revisao, M5).
+        self.assertIsInstance(staging.achados(RAIZ, staging.PISO), list)
+
+    def test_a_citacao_tem_fronteira(self):
+        self.assertTrue(staging._CITADO.search("toca em `src/hnd/x.ts`"))
+        self.assertTrue(staging._CITADO.search("o `kamba_agr/turno.py`."))
+        for falso in ("src/hndx/y.ts", "kamba_agr/turno.pyc", "outsrc/hnd/z"):
+            with self.subTest(falso):
+                self.assertIsNone(staging._CITADO.search(falso))
 
 
 LISTA = """# Dividas
@@ -132,6 +139,17 @@ class TestDividas(unittest.TestCase):
     def test_prazo_que_nao_e_data(self):
         (achado,) = self.achados("| 3 | fundador | em breve | KAM-343 |")
         self.assertIn("sem_dono_ou_prazo", achado)
+        # A forma de data sem ser data e achado da linha, nao ficheiro ilegivel (revisao, L12).
+        (achado,) = self.achados("| 3 | fundador | 2026-13-45 | KAM-343 |")
+        self.assertIn("sem_dono_ou_prazo", achado)
+
+    def test_src_so_conta_na_coluna_onde(self):
+        (self.raiz / dividas.REGISTO).write_text(
+            LISTA.replace("| prosa | x | KAM-001 |", "| ver `services/agr/src/x.py` | x | KAM-001 |").format(
+                linhas="| 3 | fundador | 2026-12-31 | KAM-343 |\n"),
+            encoding="utf-8",
+        )
+        self.assertEqual(dividas.achados(self.raiz, self.HOJE), [])
 
     def test_sem_a_seccao_sai_2(self):
         (self.raiz / dividas.REGISTO).write_text("# Dividas\n\n## Lista\n", encoding="utf-8")
@@ -146,8 +164,7 @@ class TestDividas(unittest.TestCase):
             self.assertEqual(dividas.main(["--root", str(self.raiz), "--hoje", "2026-12-14"]), 1)
 
     def test_o_repositorio_le_se(self):
-        with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(dividas.main(["--root", str(RAIZ), "--aviso"]), 0)
+        self.assertIsInstance(dividas.achados(RAIZ, datetime.date(2026, 12, 14)), list)
 
 
 if __name__ == "__main__":

@@ -222,7 +222,8 @@ def publicar(raiz: Path, registo: Registo, construtor=construir) -> dict[str, st
             else:
                 print(f"ja la estava: {nome}")
             lidos[dockerfile] = f"{REGISTO}/{nome}@{digest}"
-    return lidos
+    # O `aplicar` so aplica imagens de um commit da principal (KAM-349); e o sha com que se construiu.
+    return lidos | {"commit": sha}
 
 
 def escrever(raiz: Path, lidos: dict[str, str]) -> None:
@@ -244,13 +245,12 @@ def main(argv: list[str] | None = None) -> int:
     try:
         so_staging(args.ambiente, os.environ.get("KAMBA_ENV"))
         lidos = publicar(args.raiz, Registo(args.ligar, contexto_tls(args.juncao)))
-        # O `aplicar` so aplica imagens de um commit da principal (KAM-349), e le-o daqui.
-        escrever(args.raiz, lidos | {"commit": arvore(args.raiz)[1]})
+        escrever(args.raiz, lidos)
     except RecusadoError as erro:
         print(f"imagens: {erro}", file=sys.stderr)
         return 3
     except (RegistoError, OSError, subprocess.CalledProcessError) as erro:
         print(f"imagens: {erro}", file=sys.stderr)
         return 1
-    print(f"{len(lidos)} imagens em {SAIDA}")
+    print(f"{len(lidos) - ('commit' in lidos)} imagens em {SAIDA}")
     return 0

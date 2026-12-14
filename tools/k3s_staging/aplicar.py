@@ -126,9 +126,17 @@ _COMMIT = re.compile(r"[0-9a-f]{40}")
 def exigir_na_principal(raiz: Path, imagens: dict[str, str], principal: str = PRINCIPAL) -> None:
     """O commit das imagens e o `HEAD` (de onde saem os manifestos) estao na principal, e a arvore limpa."""
     def git(*args: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(["git", "-C", str(raiz), *args], capture_output=True, text=True)
+        try:
+            return subprocess.run(["git", "-C", str(raiz), *args], capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace")
+        except OSError as erro:
+            raise Recusado(f"o git nao corre ({erro}): sem ele nao se confere a principal") from None
 
-    if git("status", "--porcelain", "--untracked-files=no").stdout.strip():
+    # Os por versionar contam: um ficheiro novo tambem entra nos manifestos (o ignorado nao).
+    estado = git("status", "--porcelain")
+    if estado.returncode != 0:
+        raise Recusado(f"o git nao le a arvore: {estado.stderr.strip()}")
+    if estado.stdout.strip():
         raise Recusado("a arvore tem alteracoes por committar: os manifestos nao seriam os da principal")
     commit = imagens.get("commit", "")
     if not _COMMIT.fullmatch(commit):

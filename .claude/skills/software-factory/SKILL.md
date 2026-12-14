@@ -204,8 +204,9 @@ entretanto cada `CONFIRMADO` re-verifica-se contra a árvore que vai fundir. Em 
 do que não devia existir) e `Skill(skill: "security-review")` quando o diff toca RLS, segredos,
 identidade ou egress; e o revisor do ECC do eixo do diff, pelo nome (`ecc:python-reviewer` e mais
 quatro: [«Os revisores do ECC»](references/revisao-adversarial.md#os-revisores-do-ecc)). **Se o diff toca no
-fluxo do cliente** (`chr`, `consentimento`, `modos`, `hnd`, `outbound`, `resposta`, os nós do AGR —
-o `gates_do_diff.py` di-lo), corre também a **estação jornada do cliente**: um revisor que recebe o
+fluxo do cliente** (`chr`, `consentimento`, `modos`, `hnd`, `outbound`, `resposta`, os nós e o
+estado do AGR, o `worker-canal` — a lista é o `SUPERFICIES` do `lint_backlog.staging`, e o
+`gates_do_diff.py` di-lo), corre também a **estação jornada do cliente**: um revisor que recebe o
 diagrama do fluxo, as invariantes I1–I4 e o diff
 ([«A estação jornada do cliente»](references/revisao-adversarial.md#a-estação-jornada-do-cliente)). Em trabalho documental, um subagente `general-purpose` que recebe **o documento e os requisitos, nunca as tuas justificações**
 ([`references/revisao-adversarial.md`](references/revisao-adversarial.md)). Nenhum achado gera
@@ -263,7 +264,8 @@ reciprocidade; segunda passagem a 0). Sem ela, `NÃO VERIFICADO`, que é informa
 «provavelmente está bem» não é. Antes de fechar, `Skill(skill: "ponytail:ponytail-debt")`: um
 `shortcut:` que saia `no-trigger` emenda-se no próprio comentário, no mesmo PR. **Um ticket do
 fluxo do cliente só conta como feito com a caixa de `staging` medida** (G3): uma caixa «por medir»
-deixa-o aberto, e o `python -m lint_backlog.staging` di-lo por máquina.
+deixa-o aberto, e o `python -m lint_backlog.staging` di-lo por máquina — no gate 3c **em aviso**
+desde 2026-12-14; passa a bloquear só com a decisão do fundador, depois da medição.
 
 ## 2. Velocidade
 

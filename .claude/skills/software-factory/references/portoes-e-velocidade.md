@@ -18,7 +18,7 @@ lógica fica presa à plataforma de CI, e qualquer gate corre à mão com o mesm
 pipeline usa.
 
 ```bash
-make ci        # os onze activos — lento; raramente é o que queres
+make ci        # os doze activos — lento; raramente é o que queres
 make ci-3c     # um gate
 ```
 
@@ -34,7 +34,7 @@ gate → alvo → dono é a do `docs/ci.md` §2 — consulta-a lá, não de mem�
 | 3b | Nomes canónicos | `make ci-3b` | activo |
 | 3c | Coerência do backlog (mestre ↔ epics) | `make ci-3c` | activo |
 | 4 | Unit e cobertura | `make ci-4` | activo |
-| 5 | Integração | `make ci-5` | **reservado, fail-closed** |
+| 5 | Integração | `make ci-5` | activo (desde o KAM-335) |
 | 6 | Isolamento de tenant (RLS, X-03/04/05) e X-11 | `make ci-6` | activo |
 | 7 | Contratos de evento, e webhooks da Meta | `make ci-7` | activo |
 | 8 | **Primeiro** `db/mutacoes.py --aplicaveis`, depois migrações: aplicar, reverter, voltar a aplicar | `make ci-8` | activo |
@@ -43,8 +43,9 @@ gate → alvo → dono é a do `docs/ci.md` §2 — consulta-a lá, não de mem�
 | 11 | SCA, licenças, vulnerabilidades, SBOM, cadeia de abastecimento | `make ci-11` | activo |
 | 12–18 | Categorias, eval, imagem, deploy, aprovação, tag | — | KAM-067, KAM-078, KAM-088 |
 
-**Um gate reservado falha de propósito.** O 5 continua a avermelhar com
-`tools/ci_gate_reservado.py` até o ticket que o implementa o ligar: um *job* reservado que
+**Um gate reservado falha de propósito.** Desde o KAM-335 não há nenhum (o 5 era o último);
+se um gate novo nascer reservado, avermelha com `tools/ci_gate_reservado.py` até o ticket que o
+implementa o ligar: um *job* reservado que
 passasse em silêncio fazia parecer que o pipeline cobre o que não cobre, e ninguém se lembraria
 de o ligar. A válvula é `ci/waivers.yaml`, com prazo de 30 dias e referência — o que força a
 revisitar a decisão em vez de a esquecer. `make ci-waivers` valida-a.

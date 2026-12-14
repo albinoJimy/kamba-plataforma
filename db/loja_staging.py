@@ -1150,14 +1150,15 @@ def correr(opcoes: argparse.Namespace, cluster_de=None) -> dict:
         aplicar.exigir_ficheiro_proprio(opcoes.kubeconfig)
     except aplicar.Recusado as erro:
         raise Recusa(str(erro)) from None
-    cluster = (cluster_de or aplicar.Cluster)(opcoes.kubeconfig, opcoes.contexto, opcoes.espera)
-    exigir_o_cluster(cluster)  # trava 2
     servicos = fonte.ler(RAIZ)
     try:
         imagens = aplicar.ler_imagens(RAIZ, opcoes.imagens, servicos.values())
-        aplicar.exigir_na_principal(RAIZ, imagens)  # KAM-349: so o que ja fundiu corre em staging
+        # KAM-349: so o que ja fundiu corre em staging; antes de falar com o cluster
+        aplicar.exigir_na_principal(RAIZ, imagens)
     except aplicar.Recusado as erro:
         raise Recusa(str(erro)) from None
+    cluster = (cluster_de or aplicar.Cluster)(opcoes.kubeconfig, opcoes.contexto, opcoes.espera)
+    exigir_o_cluster(cluster)  # trava 2
     loja = Loja(cluster, valores, imagens, servicos)
     if opcoes.comando == "semear":
         return loja.semear(opcoes.espera, activar=not opcoes.sem_activar)

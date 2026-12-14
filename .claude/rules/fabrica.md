@@ -56,7 +56,8 @@ Decisões do fundador de 2026-12-14 (E5 a E7; KAM-346 a KAM-349).
   oráculo de propósito (o `ESPERADOS` dos contratos, o `esperados=N` da porta final),
   diz-se no comentário porquê.
 - **Um diff no fluxo do cliente** (`chr`, `consentimento`, `modos`, `hnd`, `outbound`,
-  `resposta`, os nós do AGR) leva a estação «jornada do cliente», com as invariantes
+  `resposta`, os nós e o estado do AGR, o `worker-canal`: o `SUPERFICIES` de
+  `tools/lint_backlog/staging.py`) leva a estação «jornada do cliente», com as invariantes
   I1–I4, e o ticket só fecha com a medição em `staging` feita (G3).
 - **Uma dívida que exige código é ticket**, e até lá tem dono e prazo na tabela de
   `docs/dividas-documentais.md` (G4).

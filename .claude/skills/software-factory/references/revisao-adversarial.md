@@ -253,8 +253,9 @@ mais fácil de procurar.
 
 **Id derivado de contador no *checkpoint*.** `handoff_id = sha256(thread_id:handoff_seq)` com o
 `handoff_seq` reposto a 0 em cada turno: a segunda passagem a humano tem o mesmo id da primeira, e
-o `ON CONFLICT DO NOTHING` engole-a sem erro (dívida 134; o `turn_seq` do KAM-291; o incidente de
-2026-12-14). Antídoto: um id nasce de algo que não volta atrás — um UUID, o `message_id` da Meta —,
+o `ON CONFLICT DO NOTHING` engole-a: ninguém é chamado, e em `staging`, a 2026-12-14, o HND
+respondeu 503 e a conversa degradou (dívida 134; o mesmo defeito que o KAM-114 mediu no
+`turn_seq`). Antídoto: um id nasce de algo que não volta atrás — um UUID, o `message_id` da Meta —,
 e o ensaio corre **dois** turnos sobre o mesmo *checkpoint*.
 
 **Estado sem saída.** Um modo ou um estado que o diff alcança e de que nada o tira: sem relógio,

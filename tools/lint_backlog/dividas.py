@@ -4,9 +4,9 @@
 
 O `docs/dividas-documentais.md` e para residuos textuais; «o que exige codigo ou
 decisao e ticket». A divida 134 era codigo (o `handoff_seq` que reinicia, o mesmo
-defeito do `turn_seq` do KAM-291) e ficou na lista do KAM-114 ao KAM-333 sem dono
-nem prazo; a 2026-12-14 a mesma classe (um `handoff_id` de um contador do
-*checkpoint*) travou o fundador em `staging`. Este lint le a lista e a tabela
+defeito que o KAM-114 mediu no seu `turn_seq`) e ficou na lista sem dono nem prazo
+ate morder: a 2026-12-14 o `handoff_id` repetido travou o fundador em `staging`, e
+so depois o KAM-333 a pagou. Este lint le a lista e a tabela
 «Dividas que exigem codigo» do mesmo ficheiro e da:
 
     sem_dono_ou_prazo   divida de codigo sem linha na tabela, ou com o dono ou o
@@ -49,7 +49,8 @@ def _tabela(texto: str, titulo: str) -> list[list[str]]:
 
 def achados(raiz: Path, hoje: datetime.date) -> list[str]:
     texto = (raiz / REGISTO).read_text(encoding="utf-8")
-    abertas = {c[0]: " ".join(c[1:]) for c in _tabela(texto, LISTA) if c[0].isdigit()}
+    # So a coluna «Onde»: um `services/*/src` citado na prosa do «O que» nao faz a divida de codigo (revisao, M8).
+    abertas = {c[0]: c[1] if len(c) > 1 else "" for c in _tabela(texto, LISTA) if c[0].isdigit()}
     codigo = {}
     for celulas in _tabela(texto, CODIGO):
         if len(celulas) != 4:
@@ -63,9 +64,13 @@ def achados(raiz: Path, hoje: datetime.date) -> list[str]:
         if not cita_src and numero not in codigo:
             continue
         dono, prazo, ticket = codigo.get(numero, ("", "", ""))
-        if dono in ("", "—", "-") or not DATA.fullmatch(prazo):
+        try:
+            data = datetime.date.fromisoformat(prazo) if DATA.fullmatch(prazo) else None
+        except ValueError:  # 2026-13-45 tem a forma e nao e data: e da linha, nao do ficheiro todo
+            data = None
+        if dono in ("", "—", "-") or data is None:
             saida.append(f"divida {numero}: sem_dono_ou_prazo — divida de codigo sem dono ou sem prazo AAAA-MM-DD")
-        elif datetime.date.fromisoformat(prazo) < hoje:
+        elif data < hoje:
             saida.append(f"divida {numero}: prazo_vencido — o prazo era {prazo}")
         if cita_src and not TICKET.search(ticket):
             saida.append(f"divida {numero}: src_sem_ticket — cita `{SRC.search(corpo).group(0)}` e nao tem ticket")
