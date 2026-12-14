@@ -637,6 +637,87 @@ class TestIdempotenciaDoPrepare(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(provedor.conversas), 2)
 
 
+
+class HndFalso:
+    """O `POST /internal/handoff` do anfitriao do HND, pelo transporte do `ProvedorDoHnd`.
+
+    Segue o `openHandoff` do `core-ts` e o `hnd.ts`: o `handoff_id` e a chave
+    primaria e o `SQL_ABRIR_HANDOFF` e `ON CONFLICT (handoff_id) DO NOTHING`. Um id
+    novo abre (`waiting`, 200); um repetido devolve a linha que ja la esta: 200 com
+    o mesmo `external_id` se continua aberta, 503 com o `estado` se nao.
+    """
+
+    def __init__(self, linhas: dict[str, str] | None = None) -> None:
+        self.linhas: dict[str, str] = dict(linhas or {})
+        self.externos: dict[str, str] = {}
+
+    def __call__(self, url, cabecalhos, carga, timeout):
+        hid = carga["handoff_id"]
+        if hid not in self.linhas:
+            self.linhas[hid] = "waiting"
+            self.externos[hid] = f"cw-{len(self.externos) + 1}"
+        estado = self.linhas[hid]
+        if estado != "waiting":
+            return 503, {"estado": estado}
+        return 200, {"external_id": self.externos[hid], "estado": estado}
+
+
+class TestPedidoNovoDepoisDeUmaPassagemFechada(unittest.IsolatedAsyncioTestCase):
+    """KAM-333: o reteste de *staging* de 2026-12-14, reproduzido.
+
+    O *thread* ja teve uma passagem, fechada (`resumed`), no `handoff_seq` 0, e o
+    *checkpoint* chega a este turno com o contador a 0 (o historial que o
+    `estado_inicial` deixou antes do #427, ou um *checkpoint* perdido). O pedido
+    novo de humano tem de abrir uma passagem nova; hoje deriva o `handoff_id` da
+    fechada, o HND devolve-a com 503 e a conversa degrada.
+
+    **Fica como falha esperada** ate o fundador escolher a correccao (a forma do
+    `handoff_id` esta na analise do fluxo do vendedor). O `expectedFailure` e o
+    alarme: quando a correccao entrar, o teste passa, o *unittest* conta um sucesso
+    inesperado e a suite falha ate se tirar o decorador.
+    """
+
+    def _no(self, hnd: HndFalso):
+        provedor = ProvedorDoHnd(base="http://hnd/", credencial=lambda: "c", transporte=hnd)
+        deps = nos_mod.Dependencias(
+            tools=None,
+            saida=SaidaFalsa(),
+            hnd=ServicoDeHandoff(provedor, metricas=MetricasDoAgr()),
+        )
+        return nos_mod.handoff_prepare(deps)
+
+    @staticmethod
+    def _hid(seq: int) -> str:
+        return nos_mod._handoff_id(estado_de_handoff(handoff_seq=seq))
+
+    async def test_controlo_sem_passagem_anterior_o_pedido_abre(self) -> None:
+        """O controlo: o mesmo pedido, num *thread* sem passagens, abre. O falso abre."""
+        hnd = HndFalso()
+        delta = await self._no(hnd)(estado_de_handoff(handoff_seq=0))
+        self.assertEqual(delta["handoff"]["status"], "waiting")
+        self.assertEqual(hnd.linhas, {self._hid(0): "waiting"})
+
+    async def test_controlo_uma_passagem_aberta_repetida_e_a_mesma(self) -> None:
+        """O que qualquer correccao tem de manter: a repeticao de uma aberta nao abre outra."""
+        hnd = HndFalso({self._hid(0): "waiting"})
+        hnd.externos[self._hid(0)] = "cw-aberta"
+        delta = await self._no(hnd)(estado_de_handoff(handoff_seq=0))
+        self.assertEqual(delta["handoff"]["external_id"], "cw-aberta")
+        self.assertEqual(len(hnd.linhas), 1)
+
+    @unittest.expectedFailure
+    async def test_com_uma_fechada_no_seq_0_e_o_contador_a_0_o_pedido_novo_abre(self) -> None:
+        for fechada in ("resumed", "timeout", "cancelled"):
+            with self.subTest(fechada=fechada):
+                hnd = HndFalso({self._hid(0): fechada})
+                delta = await self._no(hnd)(estado_de_handoff(handoff_seq=0))
+                self.assertEqual(delta["handoff"]["status"], "waiting")
+                # Abriu uma passagem **nova**, e a fechada ficou como estava.
+                abertas = [h for h, s in hnd.linhas.items() if s == "waiting"]
+                self.assertEqual(len(abertas), 1)
+                self.assertNotEqual(abertas[0], self._hid(0))
+                self.assertEqual(hnd.linhas[self._hid(0)], fechada)
+
 # ------------------------------------------------------------------ a retoma
 
 
