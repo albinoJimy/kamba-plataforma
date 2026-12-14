@@ -70,6 +70,7 @@ import {
   PRAZO_DA_ORFA_MS,
   PRAZO_DA_PASSAGEM_MS,
   SQL_PASSAGENS_A_EXPIRAR,
+  SQL_PAUSA_POR_DEGRADACAO,
   SQL_CONVERSA_PARA_MODO,
   SQL_MUDAR_MODO,
   avaliar,
@@ -818,6 +819,44 @@ describe("os modos da conversa contra a base", () => {
       assert.equal(achadas.get(ids.parou ?? ""), true, "a de quem parou sai, e sem alternativas");
       assert.equal(achadas.get(ids.metaAtrasada ?? ""), true, "conta o nosso relogio, e nao o da Meta");
       for (const nome of ["parouAntes", "aceitou", "humano"]) assert.ok(!achadas.has(ids[nome] ?? ""), nome);
+    });
+
+    it("**so a pausa da passagem degradada sai quando o cliente escreve** (KAM-333, decisao 2A)", async () => {
+      // A revisao adversarial: o «PARAR» e o abuso nao deixam passagem `degraded`, e em `bot`
+      // o gate le a finalidade `transacao`, que o PARAR nao revoga — o AGR respondia.
+      type Passagem = { readonly status: string; readonly ha: number };
+      const casos: Record<string, { readonly passagens: readonly Passagem[]; readonly parou?: number; readonly sai: boolean }> = {
+        degradada: { passagens: [{ status: "degraded", ha: 3600_000 }], sai: true },
+        semPassagem: { passagens: [], sai: false },
+        parouDepois: { passagens: [{ status: "degraded", ha: 3600_000 }], parou: 60_000, sai: false },
+        parouAntes: { passagens: [{ status: "degraded", ha: 3600_000 }], parou: 2 * 3600_000, sai: true },
+        colegaChamado: { passagens: [{ status: "degraded", ha: 3600_000 }, { status: "waiting", ha: 60_000 }], sai: false },
+        ultimaFechada: { passagens: [{ status: "degraded", ha: 3 * 3600_000 }, { status: "resumed", ha: 3600_000 }], sai: false },
+      };
+      for (const [nome, caso] of Object.entries(casos)) {
+        const conversa = await abrir(tenantA, canalA);
+        await forcar(conversa.id, "pausada", null);
+        for (const [i, p] of caso.passagens.entries()) {
+          await admin.query(
+            "INSERT INTO platform.handoffs (handoff_id, tenant_id, conversation_id, motivo, status, opened_at) " +
+              "VALUES ($1, $2, $3, 'ensaio', $4, $5)",
+            [`h-2a-${nome}-${i}-${conversa.id}`, tenantA, conversa.id, p.status, new Date(T0.getTime() - p.ha)],
+          );
+        }
+        if (caso.parou !== undefined) {
+          const quando = new Date(T0.getTime() - caso.parou);
+          await admin.query(
+            "INSERT INTO platform.consent_event " +
+              "(tenant_id, contact_id, purpose, text_version, accepted, canal, evidence_hash, ocorrido_em, registado_em) " +
+              "VALUES ($1, $2, 'marketing', 'v1', false, 'whatsapp', $3, $4, $4)",
+            [tenantA, conversa.contactId, Buffer.alloc(32, Math.floor(Math.random() * 256)), quando],
+          );
+        }
+        const { rows } = await comTenantReal(app, tenantA, () =>
+          app.query<{ sai: boolean }>(SQL_PAUSA_POR_DEGRADACAO, [tenantA, conversa.id]),
+        );
+        assert.equal(rows[0]?.sai, caso.sai, nome);
+      }
     });
 
     it("uma conversa em `humano` sem actividade e sem handoff NAO e pausada", async () => {

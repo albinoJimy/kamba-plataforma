@@ -28,8 +28,10 @@ export interface Linha {
   contact_id: string;
   mode: Modo;
   last_human_activity_at: Date | null;
-  /** KAM-333, 2A: há passagem `waiting` nesta conversa. Omissão: não há. */
-  passagem_aberta?: boolean;
+  /** KAM-333, 2A: a pausa é a da passagem degradada. Omissão: não é. */
+  pausa_por_degradacao?: boolean;
+  /** KAM-333, 3A: instante do último «PARAR» do contacto. Omissão: nunca. */
+  parou_em?: Date;
 }
 
 /**
@@ -74,6 +76,8 @@ export class BaseFalsa {
     readonly emitir: string;
     /** KAM-333, 2A. Opcional: as baterias que não a usam não a passam. */
     readonly passagem?: string;
+    /** KAM-333, 3A. Opcional, como a de cima. */
+    readonly parou?: string;
   };
 
   constructor(consultas: BaseFalsa["consultas"]) {
@@ -128,7 +132,14 @@ export class BaseFalsa {
     if (c.passagem !== undefined && sql === c.passagem) {
       this.#exigirTranca(sql);
       const linha = this.conversas.get(String(parametros[1]));
-      return { rows: [{ aberta: linha?.passagem_aberta === true }] };
+      return { rows: [{ sai: linha?.pausa_por_degradacao === true }] };
+    }
+    if (c.parou !== undefined && sql === c.parou) {
+      this.#exigirTranca(sql);
+      const linha = this.conversas.get(String(parametros[1]));
+      const desde = parametros[2] as Date;
+      const parou = linha?.parou_em !== undefined && linha.parou_em.getTime() >= desde.getTime();
+      return { rows: [{ parou }] };
     }
     if (sql === c.doContacto) {
       this.#exigirTranca(sql);

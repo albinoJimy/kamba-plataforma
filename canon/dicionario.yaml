@@ -4390,7 +4390,6 @@ entradas:
       - "dono"
       - "cliente_escreveu"
       - "pausada"
-      - "waiting"
     variantes_literais: []
   - seccao: "3.20"
     conceito: "Tempo em atendimento humano sem humano que pausa a conversa"
@@ -4463,18 +4462,22 @@ entradas:
     variantes_literais: []
   - seccao: "3.20"
     conceito: "Porque é que um envio do bot foi descartado"
-    canonico: "reply_suppressed_total.motivo ∈ {modo, actividade_humana, sem_turno}"
+    canonico: "reply_suppressed_total.motivo ∈ {modo, actividade_humana, sem_turno, opt_out}"
     literais:
       - "reply_suppressed_total.motivo"
       - "modo"
       - "actividade_humana"
       - "sem_turno"
+      - "opt_out"
     nomes:
       - "reply_suppressed_total.motivo"
       - "modo"
       - "actividade_humana"
       - "sem_turno"
+      - "opt_out"
     nomes_nota:
+      - "opt_out"
+      - "pausada"
       - "modo"
       - "actividade_humana"
       - "sem_turno"
@@ -27544,6 +27547,7 @@ dominios:
       - "modo"
       - "actividade_humana"
       - "sem_turno"
+      - "opt_out"
     seccao: "3.20"
     conceito: "Porque é que um envio do bot foi descartado"
     so_no_registo: false

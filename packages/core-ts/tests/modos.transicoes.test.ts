@@ -49,9 +49,9 @@ const SILENCIO_CURTO = new Date(T0.getTime() - 1);
  * que permite conferi-las lado a lado.
  *
  * O contexto usado é `SILENCIO_LONGO` — o dono calado há muito —, que é o que
- * torna a célula `dono + cliente_escreveu` uma transição — e sem passagem aberta,
- * que torna a `pausada + cliente_escreveu` uma (KAM-333, 2A). Os casos contrários
- * têm teste próprio, mais abaixo.
+ * torna a célula `dono + cliente_escreveu` uma transição — e a pausa da passagem
+ * degradada, que torna a `pausada + cliente_escreveu` uma (KAM-333, 2A). Os casos
+ * contrários têm teste próprio, mais abaixo.
  */
 const ESPERADO: Readonly<Record<Modo, Readonly<Record<Gatilho, string>>>> = {
   bot: {
@@ -102,7 +102,7 @@ const ESPERADO: Readonly<Record<Modo, Readonly<Record<Gatilho, string>>>> = {
 
 function comoTexto(modo: Modo, gatilho: Gatilho, ultima: Date | null): string {
   const resposta = transitar(
-    { mode: modo, ultimaActividadeHumana: ultima, passagemAberta: false },
+    { mode: modo, ultimaActividadeHumana: ultima, pausaPorDegradacao: true },
     gatilho,
     T0,
   );
@@ -265,20 +265,24 @@ describe("o silencio do dono (criterio 1)", () => {
   });
 });
 
-describe("a pausa sem passagem aberta (KAM-333, decisao 2A)", () => {
-  const em = (passagemAberta?: boolean) =>
+describe("a pausa da degradacao (KAM-333, decisao 2A)", () => {
+  const em = (pausaPorDegradacao?: boolean) =>
     transitar(
-      { mode: "pausada", ultimaActividadeHumana: null, ...(passagemAberta === undefined ? {} : { passagemAberta }) },
+      {
+        mode: "pausada",
+        ultimaActividadeHumana: null,
+        ...(pausaPorDegradacao === undefined ? {} : { pausaPorDegradacao }),
+      },
       "cliente_escreveu",
       T0,
     );
 
-  it("sem passagem aberta, o cliente que escreve volta ao bot", () => {
-    assert.deepEqual(em(false), { tipo: "transita", para: "bot" });
+  it("na pausa da passagem degradada, o cliente que escreve volta ao bot", () => {
+    assert.deepEqual(em(true), { tipo: "transita", para: "bot" });
   });
 
-  it("com passagem aberta, ou sem a ter lido, a pausa fica", () => {
-    assert.deepEqual(em(true), { tipo: "sem_efeito" });
+  it("noutra pausa, ou sem a ter lido, a pausa fica", () => {
+    assert.deepEqual(em(false), { tipo: "sem_efeito" });
     assert.deepEqual(em(), { tipo: "sem_efeito" });
   });
 });

@@ -464,9 +464,9 @@ export class Chr {
     // KAM-327. Fora de `bot`, a mensagem do cliente é o `cliente_escreveu` da
     // máquina, numa transacção dela, **depois** de a da conversa fechar (a
     // ligação é uma só). Em `dono` devolve a palavra ao bot se o silêncio do
-    // dono expirou; em `humano` não muda nada; em `pausada` devolve-a ao bot se
-    // não houver colega chamado (KAM-333, decisão 2A) — e o opt-out não se desfaz
-    // por isso: em `bot` o gate abaixo corre na mesma mensagem. Em `bot` a célula é `sem_efeito`, e não se
+    // dono expirou; em `humano` não muda nada; em `pausada` devolve-a ao bot só se
+    // for a pausa da passagem degradada (KAM-333, decisão 2A) — a do «PARAR» e a do
+    // abuso ficam, e é o gate abaixo, em pausa, que as trata. Em `bot` a célula é `sem_efeito`, e não se
     // abre transacção por cada mensagem para o confirmar.
     let modo =
       conversa.mode !== MODO_POR_OMISSAO && this.#modos !== undefined

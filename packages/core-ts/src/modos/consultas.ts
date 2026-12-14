@@ -100,16 +100,59 @@ export const SQL_CONTACTO_DA_CONVERSA = `
  * `SQL_CONTACTO_DA_CONVERSA` para a que corre antes, e porque são duas.
  */
 /**
- * Há passagem a humano por concluir nesta conversa (KAM-333, decisão 2A). **Só com o
- * *lock* tomado**, como a leitura do modo: decide a célula `pausada + cliente_escreveu`.
- * `kamba_app` lê `handoffs` (revisão `0011`).
+ * A pausa desta conversa é a da passagem degradada, sem colega chamado (KAM-333, decisão
+ * 2A): a passagem mais recente está `degraded`, nenhuma está `waiting`, e o contacto não
+ * revogou o `marketing` («PARAR») desde que ela abriu. **Só com o *lock* tomado**, como a
+ * leitura do modo: decide a célula `pausada + cliente_escreveu`. `kamba_app` lê `handoffs`
+ * (revisão `0011`) e `consent_event` (`0015`).
+ *
+ * shortcut: a pausa por abuso não deixa rasto com instante, e uma conversa cuja última
+ * passagem degradou e que depois foi pausada por abuso sai como a da degradação; revê-se
+ * quando a pausa guardar o motivo.
  */
-export const SQL_PASSAGEM_ABERTA = `
+export const SQL_PAUSA_POR_DEGRADACAO = `
+  SELECT NOT EXISTS (
+           SELECT 1
+             FROM platform.handoffs
+            WHERE tenant_id = $1 AND conversation_id = $2 AND status = 'waiting'
+         )
+     AND COALESCE((
+           SELECT h.status = 'degraded'
+              AND NOT EXISTS (
+                    SELECT 1
+                      FROM platform.consent_event e
+                      JOIN platform.conversations c
+                        ON c.tenant_id = e.tenant_id AND c.contact_id = e.contact_id
+                     WHERE e.tenant_id = $1
+                       AND c.id = $2
+                       AND e.purpose = 'marketing'
+                       AND NOT e.accepted
+                       AND h.opened_at <= e.registado_em
+                  )
+             FROM platform.handoffs h
+            WHERE h.tenant_id = $1 AND h.conversation_id = $2
+            ORDER BY h.opened_at DESC
+            LIMIT 1
+         ), false) AS sai
+`;
+
+/**
+ * O cliente desta conversa disse «PARAR» desde `$3` (o início do turno): há revogação
+ * `marketing` registada depois dele (KAM-333, decisão 3A). Só dá o motivo da supressão;
+ * a decisão de suprimir é do modo. `kamba_app` lê `consent_event` (revisão `0015`).
+ */
+export const SQL_PAROU_DURANTE_O_TURNO = `
   SELECT EXISTS (
     SELECT 1
-      FROM platform.handoffs
-     WHERE tenant_id = $1 AND conversation_id = $2 AND status = 'waiting'
-  ) AS aberta
+      FROM platform.consent_event e
+      JOIN platform.conversations c
+        ON c.tenant_id = e.tenant_id AND c.contact_id = e.contact_id
+     WHERE e.tenant_id = $1
+       AND c.id = $2
+       AND e.purpose = 'marketing'
+       AND NOT e.accepted
+       AND e.registado_em >= $3
+  ) AS parou
 `;
 
 export const SQL_CONVERSA_PARA_MODO = `

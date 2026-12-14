@@ -35,7 +35,8 @@ import {
   SQL_REGISTAR_ACTIVIDADE_HUMANA,
   SQL_SUPRIMIR_ENVIO,
   SQL_TRANCAR_CONVERSA,
-  SQL_PASSAGEM_ABERTA,
+  SQL_PAUSA_POR_DEGRADACAO,
+  SQL_PAROU_DURANTE_O_TURNO,
   avaliar,
   criarGuarda,
   emitirModoMudado,
@@ -63,7 +64,8 @@ const CONSULTAS = {
   pausar: SQL_PAUSAR_POR_INACTIVIDADE,
   suprimir: SQL_SUPRIMIR_ENVIO,
   emitir: SQL_EMITIR_MODE_CHANGED,
-  passagem: SQL_PASSAGEM_ABERTA,
+  passagem: SQL_PAUSA_POR_DEGRADACAO,
+  parou: SQL_PAROU_DURANTE_O_TURNO,
 };
 
 let bd: BaseFalsa;
@@ -234,25 +236,25 @@ describe("a maquina de modos", () => {
   });
 });
 
-describe("a pausa sem colega chamado nao prende o cliente (KAM-333, decisao 2A)", () => {
-  it("sem passagem aberta, o cliente que escreve volta ao bot", async () => {
-    bd.semear(CONVERSA, { contact_id: CONTACTO, mode: "pausada", last_human_activity_at: null });
-    const r = await maquina().disparar({ tenantId: TENANT, conversationId: CONVERSA }, "cliente_escreveu");
-    assert.equal(r.modo, "bot");
-    assert.equal(r.mudou, true);
-    // Leu-se dentro do *lock* (a base falsa exige-o) e o `UPDATE` só sai de `pausada` ou `dono`.
-    assert.ok(bd.vistas.some((v) => v.sql === SQL_PASSAGEM_ABERTA));
-    const mudar = bd.vistas.find((v) => v.sql === SQL_MUDAR_MODO);
-    assert.deepEqual([...(mudar?.parametros[3] as string[])].sort(), ["dono", "pausada"]);
-  });
-
-  it("com um colega chamado (passagem `waiting`), a pausa fica", async () => {
+describe("a pausa da degradacao nao prende o cliente (KAM-333, decisao 2A)", () => {
+  it("na pausa da passagem degradada, o cliente que escreve volta ao bot", async () => {
     bd.semear(CONVERSA, {
       contact_id: CONTACTO,
       mode: "pausada",
       last_human_activity_at: null,
-      passagem_aberta: true,
+      pausa_por_degradacao: true,
     });
+    const r = await maquina().disparar({ tenantId: TENANT, conversationId: CONVERSA }, "cliente_escreveu");
+    assert.equal(r.modo, "bot");
+    assert.equal(r.mudou, true);
+    // Leu-se dentro do *lock* (a base falsa exige-o) e o `UPDATE` só sai de `pausada` ou `dono`.
+    assert.ok(bd.vistas.some((v) => v.sql === SQL_PAUSA_POR_DEGRADACAO));
+    const mudar = bd.vistas.find((v) => v.sql === SQL_MUDAR_MODO);
+    assert.deepEqual([...(mudar?.parametros[3] as string[])].sort(), ["dono", "pausada"]);
+  });
+
+  it("noutra pausa (o PARAR, o abuso, um colega chamado), a pausa fica", async () => {
+    bd.semear(CONVERSA, { contact_id: CONTACTO, mode: "pausada", last_human_activity_at: null });
     const r = await maquina().disparar({ tenantId: TENANT, conversationId: CONVERSA }, "cliente_escreveu");
     assert.equal(r.modo, "pausada");
     assert.equal(r.mudou, false);
@@ -261,7 +263,7 @@ describe("a pausa sem colega chamado nao prende o cliente (KAM-333, decisao 2A)"
   it("noutro modo e noutro gatilho nao se le a passagem", async () => {
     bd.semear(CONVERSA, { contact_id: CONTACTO, mode: "humano", last_human_activity_at: null });
     await maquina().disparar({ tenantId: TENANT, conversationId: CONVERSA }, "cliente_escreveu");
-    assert.ok(!bd.vistas.some((v) => v.sql === SQL_PASSAGEM_ABERTA));
+    assert.ok(!bd.vistas.some((v) => v.sql === SQL_PAUSA_POR_DEGRADACAO));
   });
 });
 
@@ -541,6 +543,30 @@ describe("a guarda pre-envio (criterio 2)", () => {
       assert.equal(d.suprimida, "sup-1");
     });
   }
+
+  it("o PARAR depois do inicio do turno descarta com motivo `opt_out` (KAM-333, 3A)", async () => {
+    bd.semear(CONVERSA, {
+      contact_id: CONTACTO,
+      mode: "pausada",
+      last_human_activity_at: null,
+      parou_em: new Date(T0.getTime() + 1_000),
+    });
+    const d = await avaliar({ comTenant: bd.comTenant(), metricas }, pedido());
+    assert.equal(d.passa, false);
+    assert.equal(d.motivo, "opt_out");
+    assert.equal(d.suprimida, "sup-1", "a linha da supressao continua a escrever-se");
+    assert.equal(metricas.ler()[`${METRICA_SUPRIMIDAS}:opt_out`], 1);
+  });
+
+  it("um PARAR anterior ao turno nao e o motivo: fica `modo`", async () => {
+    bd.semear(CONVERSA, {
+      contact_id: CONTACTO,
+      mode: "pausada",
+      last_human_activity_at: null,
+      parou_em: new Date(T0.getTime() - 1),
+    });
+    assert.equal((await avaliar({ comTenant: bd.comTenant(), metricas }, pedido())).motivo, "modo");
+  });
 
   it("actividade humana depois do inicio do turno descarta, mesmo em `bot`", async () => {
     // É a corrida do §10.3: o turno começou em t0, o *echo* chegou em t0+1 s, a

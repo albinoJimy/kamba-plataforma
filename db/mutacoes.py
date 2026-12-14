@@ -3479,12 +3479,13 @@ MUTACOES = [
      "  return agora.getTime() - estado.ultimaActividadeHumana.getTime() >= SILENCIO_DO_DONO_MS;",
      "  return agora.getTime() - estado.ultimaActividadeHumana.getTime() > SILENCIO_DO_DONO_MS;",
      "tests_modos"),
-    ('modos: a pausa sem colega sai mesmo sem se ter lido a passagem', MO_TRANSICOES,
-     '  if (celula.condicao === "sem_passagem_aberta" && estado.passagemAberta !== false) {',
-     '  if (celula.condicao === "sem_passagem_aberta" && estado.passagemAberta === true) {',
+    ('modos: qualquer pausa sai quando o cliente escreve', MO_TRANSICOES,
+     '  if (celula.condicao === "pausa_por_degradacao" && estado.pausaPorDegradacao !== true) {',
+     '  if (celula.condicao === "pausa_por_degradacao" && estado.pausaPorDegradacao === false) {',
      "tests_modos"),
-    # KAM-333, decisao 2A: um valor por ler devolvia o cliente ao bot com um colega
-    # a caminho. A pausa so sai quando se leu que nao ha passagem aberta.
+    # KAM-333, decisao 2A e revisao adversarial: um valor por ler devolvia ao bot a
+    # conversa de quem disse «PARAR», e em `bot` o gate le a finalidade `transacao`,
+    # que o PARAR nao revoga: o AGR respondia a quem pediu para parar.
     ('modos: um gatilho rejeitado passa a ser sem efeito', MO_TRANSICOES,
      '  if (celula.rejeitada) return { tipo: "rejeitada" };',
      '  if (false) return { tipo: "rejeitada" };', "tests_modos"),
@@ -3523,6 +3524,12 @@ MUTACOES = [
     # uma linha; a mutacao sai, porque mata-la exigia inventar um caminho que
     # nenhum codigo percorre, e inventa-lo era pior do que declarar o limite.
     # ------------------------------------------------------------------ a guarda
+    ('modos: o PARAR durante o turno volta a suprimir como modo', MO_GUARDA,
+     '          return suprimir(cliente, metricas, dependencias.log, pedido, "opt_out");',
+     '          return suprimir(cliente, metricas, dependencias.log, pedido, "modo");',
+     "tests_modos"),
+    # KAM-333, decisao 3A: a resposta pendente que um PARAR descartou fica com o
+    # motivo de um humano na conversa, e o painel nao distingue os dois.
     ('modos: a guarda deixa de olhar para o modo', MO_GUARDA,
      "    if (modo !== MODO_POR_OMISSAO) {",
      "    if (false) {", "tests_modos"),

@@ -130,11 +130,12 @@ export interface EstadoDaConversa {
   readonly mode: Modo;
   readonly ultimaActividadeHumana: Date | null;
   /**
-   * KAM-333, decisão 2A: há passagem a humano por concluir (`waiting`). Só se lê em
-   * `pausada + cliente_escreveu`; ausente conta como «há», e a conversa não sai da pausa
-   * por um valor que ninguém leu.
+   * KAM-333, decisão 2A: a pausa é a da passagem degradada, sem colega chamado — a última
+   * passagem da conversa está `degraded`, nenhuma está `waiting`, e o cliente não disse
+   * «PARAR» desde que ela abriu. Só se lê em `pausada + cliente_escreveu`; ausente conta
+   * como `false`, e a conversa não sai da pausa por um valor que ninguém leu.
    */
-  readonly passagemAberta?: boolean;
+  readonly pausaPorDegradacao?: boolean;
 }
 
 /**
