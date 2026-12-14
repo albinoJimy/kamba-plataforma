@@ -174,6 +174,15 @@ export const AVISOS_ANTES_DO_HUMANO = 2;
 export const PREFIXO_DO_AVISO = "aviso";
 
 /**
+ * O tecto absoluto dos avisos que falharam (KAM-343, decisão 6A do fundador de 2026-12-13):
+ * ao **2.º** aviso esgotado na mesma conversa — o aviso e as três repetições, todos falhados
+ * (`aviso_esgotado`) —, a conversa passa a humano como no «Falar com a loja», com a passagem
+ * no Chatwoot e sem prova de consentimento. Os avisos falhados não contam para o tecto dos
+ * avisos (decisão 2A), e sem isto um canal que nunca entrega repetia avisos para sempre.
+ */
+export const AVISOS_ESGOTADOS_ANTES_DO_HUMANO = 2;
+
+/**
  * O sufixo da chave de um aviso enviado com a conversa em `pausada` (KAM-329):
  * `aviso:{conversation_id}:{n}:pausa`. O `n` continua a contar todos os avisos
  * da conversa (o tecto do critério 3), e o sufixo é o que diz ao «Continuar»
