@@ -1,4 +1,4 @@
-"""Ensaio do hook dos padroes P1 e P3 (KAM-350).
+"""Ensaio do hook dos padroes P1 e P3 (KAM-345).
 
 Corre-se da raiz: python -m unittest discover -s .claude/hooks/tests
 Cada caso que morde tem o par que passa; a raiz e um directorio temporario, para
@@ -118,7 +118,7 @@ class TestP1(Base):
 
 
 class TestP1FormasDoHash(Base):
-    """Os falsos negativos da revisao adversarial do KAM-350, cada um a morder."""
+    """Os falsos negativos da revisao adversarial do KAM-345, cada um a morder."""
 
     def test_cada_forma_de_hash_morde(self):
         formas = {

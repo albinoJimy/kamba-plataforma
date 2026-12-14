@@ -1,4 +1,4 @@
-"""Ensaio do gerador do FILEMAP (KAM-350). Corre-se de `scripts/`:
+"""Ensaio do gerador do FILEMAP (KAM-345). Corre-se de `scripts/`:
 python -m unittest discover -s tests
 """
 

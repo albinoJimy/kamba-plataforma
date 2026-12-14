@@ -1,4 +1,4 @@
-"""Gera o FILEMAP.md da skill conversa-do-cliente (P9 do ADR-L015, KAM-350).
+"""Gera o FILEMAP.md da skill conversa-do-cliente (P9 do ADR-L015, KAM-345).
 
 Lista, por superficie do fluxo do cliente, os ficheiros de codigo que o git segue
 (fora dos ensaios) e a primeira linha do comentario ou docstring de cada um. Le o

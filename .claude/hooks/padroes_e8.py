@@ -1,4 +1,4 @@
-"""Hook PreToolUse (Edit, Write, MultiEdit) dos padroes partilhados P1 e P3 (ADR-L015, KAM-350).
+"""Hook PreToolUse (Edit, Write, MultiEdit) dos padroes partilhados P1 e P3 (ADR-L015, KAM-345).
 
 Le do stdin o JSON que o Claude Code entrega ao hook e olha so para o texto que a
 edicao *acrescenta*:

@@ -4,11 +4,11 @@
 |---|---|
 | Estado | **Proposto** — nada ratificado. O fundador aprovou a E8 a 2026-12-14 («Aprovo a E8»): a direcção e a construção do P8 e do P9. A forma de cada componente, as regras que o impõem e qualquer ligação a um *gate* continuam por decidir, padrão a padrão |
 | Data | 2026-12-14 |
-| Ticket | [KAM-350](../../specs/tickets/KAM-350.md) — os dez padrões em proposta, os *hooks* de edição (P8) e a skill de domínio (P9) |
+| Ticket | [KAM-345](../../specs/tickets/KAM-345.md) — os dez padrões em proposta, os *hooks* de edição (P8) e a skill de domínio (P9) |
 | Âmbito | Local (ver [`README.md`](README.md)): o código que fala com o cliente de WhatsApp — `packages/core-ts/src/{chr,consentimento,modos,hnd,outbound,resposta}/`, `services/agr/src/kamba_agr/` (os nós, o concierge, o *handoff*) e `services/worker-canal/src/`. Não muda nenhum *gate*, nenhum contrato de evento e nenhuma tabela |
 | Decisores | O fundador, padrão a padrão. Este ADR só propõe |
 | ADRs canónicos aplicáveis | — |
-| Documentos aplicáveis | [`../../.claude/skills/conversa-do-cliente/SKILL.md`](../../.claude/skills/conversa-do-cliente/SKILL.md) (P9, com as invariantes I1–I4 e a tabela acontecimento → comportamento); [`../../.claude/hooks/padroes_e8.py`](../../.claude/hooks/padroes_e8.py) (P8); a estação «jornada do cliente» da `software-factory` (KAM-346, E5) |
+| Documentos aplicáveis | [`../../.claude/skills/conversa-do-cliente/SKILL.md`](../../.claude/skills/conversa-do-cliente/SKILL.md) (P9, com as invariantes I1–I4 e a tabela acontecimento → comportamento); [`../../.claude/hooks/padroes_e8.py`](../../.claude/hooks/padroes_e8.py) (P8); a estação «jornada do cliente» da `software-factory` (E5, por fundir a 2026-12-14) |
 | Substitui | — |
 
 ## Contexto
@@ -27,7 +27,7 @@ passado todos os *gates* e todas as revisões:
 
 A análise mostrou que **cada ticket reinventa o seu mecanismo** — um contador, uma pausa, um
 texto, uma chamada entre serviços — e que os bloqueios nascem nas costuras entre eles. As
-invariantes e as revisões (E1–E7, KAM-345 a KAM-349) apanham o defeito depois de escrito. Este
+invariantes e as revisões (E1–E7, noutras sessões, por fundir a 2026-12-14) apanham o defeito depois de escrito. Este
 ADR propõe a outra metade: **componentes partilhados com a regra dentro**, para que um agente
 novo nem consiga escrever o defeito.
 
