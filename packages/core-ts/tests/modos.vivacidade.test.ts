@@ -1,5 +1,5 @@
 /**
- * A invariante I2 do cliente (KAM-345, E1): **nenhum modo que não seja `bot` é um
+ * A invariante I2 do cliente (KAM-346, E1): **nenhum modo que não seja `bot` é um
  * beco sem saída para o cliente.**
  *
  * Todo o modo não-bot (`dono`, `humano`, `pausada`) tem de chegar a `bot` por
@@ -87,7 +87,7 @@ function modosSemSaida(tabela: Tabela): Modo[] {
   return MODOS.filter((m) => !chegaABot.has(m));
 }
 
-describe("I2 — todo o modo não-bot tem saída para o cliente (KAM-345)", () => {
+describe("I2 — todo o modo não-bot tem saída para o cliente (KAM-346)", () => {
   it("cada gatilho tem quem o dispara, e só os da lista", () => {
     assert.deepEqual(Object.keys(QUEM_DISPARA).sort(), [...GATILHOS].sort());
     for (const gatilho of Object.keys(INSTRUIDO_EM) as Gatilho[]) {

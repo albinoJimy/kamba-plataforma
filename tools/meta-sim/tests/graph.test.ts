@@ -64,7 +64,7 @@ describe("envio (cenarios 200, 130429 N vezes, 131049, 5xx)", () => {
     assert.equal(resposta.cabecalhos?.["retry-after"], "1");
   });
 
-  it("KAM-345: os destinatarios recusados levam 400 e o seu codigo definitivo, sempre", () => {
+  it("KAM-346: os destinatarios recusados levam 400 e o seu codigo definitivo, sempre", () => {
     const g = servidor();
     for (const [para, codigo] of Object.entries(DESTINATARIOS_RECUSADOS)) {
       for (let i = 0; i < 2; i += 1) {

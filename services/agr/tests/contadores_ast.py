@@ -1,4 +1,4 @@
-"""Os contadores do *checkpoint* que entram num id de idempotencia (KAM-345, I4).
+"""Os contadores do *checkpoint* que entram num id de idempotencia (KAM-346, I4).
 
 Le a fonte do AGR pelo `ast`, pela razao do `politica_ast.py`: a resposta do
 codigo **escrito**, sem importar nada.

@@ -1,4 +1,4 @@
-"""A pilha da conversa, levantada uma vez para todas as jornadas (KAM-345, E2).
+"""A pilha da conversa, levantada uma vez para todas as jornadas (KAM-346, E2).
 
     python db/gate_bd.py --suite tests_jornadas      # ou: make ci-g1
 

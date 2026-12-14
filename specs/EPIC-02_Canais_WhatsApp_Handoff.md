@@ -117,7 +117,7 @@ constante interpolada no nome, e não como texto literal.
 | KAM-333 | Arrancar o HND em *staging*: o Chatwoot provisionado, o processo do anfitrião e o ensaio dos gatilhos do *handoff* | chore | M | P1 | KAM-329 |
 | KAM-337 | O aviso de consentimento não sai em *staging*: a entrada não tem o *token* do canal | fix | S | P1 | KAM-329 |
 | KAM-343 | O cliente de WhatsApp nunca fica sem resposta: o canal com o colega, as mensagens que o guarda cala e as passagens órfãs | fix | L | P1 | KAM-329, KAM-333 |
-| KAM-345 | As jornadas do cliente pela pilha inteira e as invariantes do que lhe chega | chore | L | P1 | KAM-343 |
+| KAM-346 | As jornadas do cliente pela pilha inteira e as invariantes do que lhe chega | chore | L | P1 | KAM-343 |
 
 ---
 
@@ -4418,7 +4418,7 @@ Regras: o token entra cifrado pelo segredos do nó (KAM-296); nunca no compose d
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-329, KAM-333 |
-| Bloqueia | KAM-345 |
+| Bloqueia | KAM-346 |
 | Responsável sugerido | Engenheiro de Canais, com a equipa do AGR |
 | Documentos de referência | `../packages/core-ts/src/hnd/` (`provedor.ts`, `resposta.ts`, `eventos.ts`, `fila_bullmq.ts`, `chatwoot.ts`), `../services/worker-canal/src/hnd_servidor.ts`, `../services/worker-canal/src/entrada.ts` (`EntregaDoCanal`), `../packages/core-ts/src/chr/chr.ts` (passo 6), `../packages/core-ts/src/modos/guarda.ts`, `../packages/core-ts/src/consentimento/`, `../services/agr/src/kamba_agr/verticais/vendedor/nos.py`, `../services/agr/src/kamba_agr/__main__.py`, `../docs/modos-conversa.md` |
 
@@ -4560,7 +4560,7 @@ Testes: as suites do core-ts, do worker-canal e do AGR, e o WhatsApp em staging.
 
 ---
 
-## KAM-345 — As jornadas do cliente pela pilha inteira e as invariantes do que lhe chega
+## KAM-346 — As jornadas do cliente pela pilha inteira e as invariantes do que lhe chega
 
 | Campo | Valor |
 |---|---|
@@ -4599,8 +4599,8 @@ Que cada defeito de conversa conhecido tenha uma jornada que o mostra a vermelho
 ### Handoff para Claude Code
 
 ```text
-És o executor do ticket KAM-345 da KAMBÁ (as jornadas do cliente e as invariantes E1).
-Lê specs/EPIC-02_Canais_WhatsApp_Handoff.md (bloco KAM-345), db/tests_jornadas/ e docs/adr/ADR-L016-jornadas-do-cliente-em-aviso.md.
+És o executor do ticket KAM-346 da KAMBÁ (as jornadas do cliente e as invariantes E1).
+Lê specs/EPIC-02_Canais_WhatsApp_Handoff.md (bloco KAM-346), db/tests_jornadas/ e docs/adr/ADR-L016-jornadas-do-cliente-em-aviso.md.
 Objectivo: invariantes I1 a I4 como código e as jornadas pela pilha inteira, ligadas como gate G1 em aviso.
 Regras: não corrigir defeitos do produto; marcar cada jornada vermelha com o defeito; nada em prod nem em staging.
 Testes: make ci-g1, as suites do core-ts, do meta-sim, do worker-canal e do AGR.
@@ -4700,4 +4700,4 @@ Testes: make ci-g1, as suites do core-ts, do meta-sim, do worker-canal e do AGR.
 | 1.42 | Dezembro 2026 | **KAM-343, fase 5: a loja suspensa e a referência.** Critério 11: o cliente de um *tenant* ou canal suspenso recebe a `mensagem_estatica`, uma vez por contacto e bloco de 24 h. Critério 12, pelas decisões A e M1 do fundador de 2026-12-13: a recusa definitiva da referência publica o `payment.reference_failed`, que o AGR lê para avisar o cliente com a janela aberta, e a recusa ou o silêncio do dono na confirmação também o avisam. Por medir em *staging*. | Equipa KAMBÁ |
 | 1.43 | Dezembro 2026 | **KAM-343: o tecto dos avisos falhados (decisão 6A do fundador de 2026-12-13).** Ao 2.º aviso de consentimento esgotado na mesma conversa, o HND abre a passagem como o «Falar com a loja», no Chatwoot e sem prova de consentimento. Por medir em *staging*. | Equipa KAMBÁ |
 | 1.44 | Dezembro 2026 | **KAM-343: a referência que falha por avaria (decisão «avaria técnica A» do fundador, 2026-12-14).** Critério 12: o `order.created` que acaba na DLQ do `pay` publica o `payment.reference_failed` com o motivo `falha_tecnica`, na `v3` do contrato, e o cliente recebe o mesmo aviso; a revisão `0104` sobe a subscrição do AGR à `v3`; o gancho `naDlq` do `paraDlq` do core-ts, na transacção da entrada. Decisão 7 registada. | Equipa KAMBÁ (redigido por agente) |
-| 1.45 | Dezembro 2026 | **KAM-345 acrescentado e entregue no mesmo PR**, pela decisão do fundador de 2026-12-14 («Sim, tudo»): as invariantes I1 a I4 como código e as jornadas do cliente pela pilha inteira, ligadas como gate G1 em aviso (ADR-L016). Depende do KAM-343, cujo `Bloqueia` o ganha. | Equipa KAMBÁ |
+| 1.45 | Dezembro 2026 | **KAM-346 acrescentado e entregue no mesmo PR**, pela decisão do fundador de 2026-12-14 («Sim, tudo»): as invariantes I1 a I4 como código e as jornadas do cliente pela pilha inteira, ligadas como gate G1 em aviso (ADR-L016). Depende do KAM-343, cujo `Bloqueia` o ganha. | Equipa KAMBÁ |

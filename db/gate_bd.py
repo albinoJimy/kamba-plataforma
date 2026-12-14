@@ -296,7 +296,7 @@ SUITES = (
     # E a unica suite desta lista que o `ci-8` nao invoca; o
     # `test_toda_a_suite_de_base_de_dados_e_invocada_por_um_gate` le o `ci-5`.
     "tests_integracao",
-    # KAM-345: as jornadas do cliente pela pilha inteira (gate G1, so aviso,
+    # KAM-346: as jornadas do cliente pela pilha inteira (gate G1, so aviso,
     # ADR-L016). Como a de cima, so a invoca o seu alvo (`ci-g1`).
     "tests_jornadas",
 )

@@ -597,7 +597,7 @@ class TestOQueSoORepositorioPodeAfirmar(unittest.TestCase):
             set(),
             "o gate 5 invoca uma suite que o gate 8 ja corre",
         )
-        # KAM-345: as jornadas do cliente sao do G1 (`ci-g1`, so aviso, ADR-L016).
+        # KAM-346: as jornadas do cliente sao do G1 (`ci-g1`, so aviso, ADR-L016).
         no_ci = invocadas("ci-8") | invocadas("ci-6") | no_5 | invocadas("ci-g1")
         self.assertEqual(
             declaradas - no_ci,

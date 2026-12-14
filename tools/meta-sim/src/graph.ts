@@ -94,7 +94,7 @@ export const CENARIOS_DE_ENVIO = [
 export type CenarioDeEnvio = (typeof CENARIOS_DE_ENVIO)[number];
 
 /**
- * KAM-345: os destinatários fictícios a quem a Graph recusa **sempre** o envio, com um erro
+ * KAM-346: os destinatários fictícios a quem a Graph recusa **sempre** o envio, com um erro
  * definitivo. Servem as jornadas do cliente (`db/tests_jornadas`), que correm o servidor como
  * processo e não o podem `programar`; fora deles o plano decide, como antes.
  */
@@ -461,7 +461,7 @@ export class GraphFalso {
     if (recusa !== undefined) {
       return {
         estado: 400,
-        corpo: erroDoGraph(recusa, "Recipient refused by the fake Graph (KAM-345)", this.#fbtrace()) as unknown as Record<
+        corpo: erroDoGraph(recusa, "Recipient refused by the fake Graph (KAM-346)", this.#fbtrace()) as unknown as Record<
           string,
           unknown
         >,

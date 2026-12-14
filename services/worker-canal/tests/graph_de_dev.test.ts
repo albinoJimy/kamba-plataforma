@@ -1,5 +1,5 @@
 /**
- * A base da Graph fora do `outbound` (KAM-345): a entrada envia ao Graph falso só em `dev`.
+ * A base da Graph fora do `outbound` (KAM-346): a entrada envia ao Graph falso só em `dev`.
  */
 
 import assert from 'node:assert/strict';
@@ -7,7 +7,7 @@ import { describe, it } from 'node:test';
 
 import { BaseDaGraphRecusadaError, VARIAVEL_DA_BASE_DA_GRAPH, baseDaGraphNoAmbiente } from '../src/graph_de_dev.ts';
 
-describe('baseDaGraphNoAmbiente (KAM-345)', () => {
+describe('baseDaGraphNoAmbiente (KAM-346)', () => {
   it('em dev devolve a origem, e sem a variável a omissão', () => {
     assert.equal(baseDaGraphNoAmbiente('dev', { [VARIAVEL_DA_BASE_DA_GRAPH]: 'http://127.0.0.1:3026' }), 'http://127.0.0.1:3026');
     assert.equal(baseDaGraphNoAmbiente('dev', {}), undefined);

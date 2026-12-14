@@ -4,7 +4,7 @@
 |---|---|
 | Estado | Aceite |
 | Data | 2026-12-14 |
-| Ticket | KAM-345 — Jornadas do cliente pela pilha inteira e invariantes do que lhe chega |
+| Ticket | KAM-346 — Jornadas do cliente pela pilha inteira e invariantes do que lhe chega |
 | Âmbito | Local (ver [`README.md`](README.md)): o *job* `gate-g1-jornadas` de [`../../.github/workflows/ci.yaml`](../../.github/workflows/ci.yaml) e o alvo `make ci-g1`. Não acrescenta contexto exigido ao *ruleset* de `main`, não entra no `needs` do agregador `gates do KAM-002` e não entra no `make ci` |
 | Decisores | **O fundador, a 2026-12-14** («Sim, tudo»), na estrutura anti-bloqueio trazida pela sessão de coordenação: o G1 entra «primeiro só como aviso, uma semana, a medir falsos alarmes» |
 | ADRs canónicos aplicáveis | — |
@@ -13,7 +13,7 @@
 
 ## Contexto
 
-O KAM-345 traz cerca de dez jornadas que atravessam os serviços reais (GWY →
+O KAM-346 traz cerca de dez jornadas que atravessam os serviços reais (GWY →
 entrada → modos → AGR → HND → saída), sobre o Graph falso do `tools/meta-sim`, contra
 PostgreSQL e fila descartáveis, e afirmam sobre o que sai para o cliente as
 invariantes I1 e I3 (`db/tests_jornadas/invariantes.py`). Várias falham hoje por
@@ -31,7 +31,7 @@ O G1 corre em cada PR com `continue-on-error: true`, **fora** do `needs` do agre
 fora dos contextos exigidos do *ruleset* e fora do `make ci`, como o gate 13
 (ADR-L012). Fica vermelho à vista e não impede a fusão.
 
-**Durante uma semana** a contar da fusão do KAM-345, cada vermelho do G1 regista-se
+**Durante uma semana** a contar da fusão do KAM-346, cada vermelho do G1 regista-se
 como **defeito** (uma jornada falhou por uma invariante, sem marca) ou **falso
 alarme** (o arnês, o prazo ou o *runner*). A medição entrega-se ao fundador com a
 proposta de o tornar bloqueante; **tornar o G1 bloqueante é decisão dele** e não
@@ -56,4 +56,4 @@ deste ADR.
 
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
-| 1.0 | Dezembro 2026 | Primeira versão, no PR do KAM-345: o G1 em aviso por uma semana de medição, pela decisão do fundador de 2026-12-14 | Equipa KAMBÁ |
+| 1.0 | Dezembro 2026 | Primeira versão, no PR do KAM-346: o G1 em aviso por uma semana de medição, pela decisão do fundador de 2026-12-14 | Equipa KAMBÁ |

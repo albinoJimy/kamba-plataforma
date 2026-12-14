@@ -145,7 +145,7 @@ class TestEstadoInicial(unittest.TestCase):
         # botao `confirm:{sku}` chega no turno seguinte ao da oferta. O `cart`
         # (KAM-283) e a setima, pela mesma razao. O `handoff_seq` (KAM-333) e a
         # oitava, pela do `turn_seq`: e a metade do `handoff_id`.
-        # **Os contadores dos ids nao se escrevem aqui a mao desde o KAM-345**: o
+        # **Os contadores dos ids nao se escrevem aqui a mao desde o KAM-346**: o
         # `contadores_de_ids` le-os da fonte (I4), e um contador novo num id
         # entra nesta lista sem ninguem se lembrar dele.
         fora = {

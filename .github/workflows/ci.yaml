@@ -476,7 +476,7 @@ jobs:
           fi
 
   # ---------------------------------------------------------------------------
-  # Gate G1, as jornadas do cliente — KAM-345 (aviso)
+  # Gate G1, as jornadas do cliente — KAM-346 (aviso)
   # ---------------------------------------------------------------------------
   #
   # Cerca de dez jornadas pela pilha inteira (GWY, entrada, modos, AGR, HND,

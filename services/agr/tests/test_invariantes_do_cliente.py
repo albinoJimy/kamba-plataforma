@@ -1,4 +1,4 @@
-"""A invariante I4 do cliente (KAM-345, E1), gerada do codigo do AGR.
+"""A invariante I4 do cliente (KAM-346, E1), gerada do codigo do AGR.
 
 **Nenhum id de idempotencia deriva de um contador mutavel do *checkpoint* sem
 semente estavel.** Os contadores vem do `contadores_ast.py`, que le a fonte; a
@@ -47,7 +47,7 @@ class TestI4ContadoresDosIds(unittest.TestCase):
 
     @unittest.expectedFailure
     def test_nenhum_contador_de_id_recomeca_numa_constante(self) -> None:
-        # DEFEITO (KAM-345, aberto): o `handoff_seq` recomeca em 0
+        # DEFEITO (KAM-346, aberto): o `handoff_seq` recomeca em 0
         # (`verticais/vendedor/nos.py`, `_handoff_id` e as duas escritas
         # `int(estado.get("handoff_seq") or 0) + 1`). Depois de a retencao apagar
         # o *checkpoint*, o primeiro pedido de humano da conversa volta a

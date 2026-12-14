@@ -1,4 +1,4 @@
-"""As invariantes da E1 sobre o que sai para o cliente, e o cliente que as provoca (KAM-345).
+"""As invariantes da E1 sobre o que sai para o cliente, e o cliente que as provoca (KAM-346).
 
 - **I1** cada mensagem do cliente tem uma saida util dentro de `PRAZO_DA_SAIDA_S`: um
   envio que o Graph aceitou para o numero dele, ou a mensagem espelhada no Chatwoot.
@@ -29,7 +29,7 @@ import urllib.request
 
 import semente_dev as semente
 
-#: O prazo da I1, em segundos. *Proposta* (KAM-345), por calibrar com a medicao da
+#: O prazo da I1, em segundos. *Proposta* (KAM-346), por calibrar com a medicao da
 #: semana de aviso do G1: cobre o turno do AGR sem LLM e um envio da saida.
 PRAZO_DA_SAIDA_S = 60.0
 

@@ -1,4 +1,4 @@
-"""As jornadas do cliente pela pilha inteira (KAM-345, E2; gate G1, so aviso).
+"""As jornadas do cliente pela pilha inteira (KAM-346, E2; gate G1, so aviso).
 
 Cada jornada e um contacto novo a falar com a loja de dev, pelos servicos reais
 (`pilha.py`), e afirma as invariantes da E1 (`invariantes.py`) sobre o que lhe chega.

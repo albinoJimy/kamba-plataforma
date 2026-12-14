@@ -49,11 +49,11 @@ export const CODIGOS_PROPOSTOS = {
   /** Um 5xx do Graph precisa de um código no corpo de erro. */
   erroInterno: 1,
   /**
-   * KAM-345: o destinatário fora da lista de teste da app (o que o número de teste da Meta
+   * KAM-346: o destinatário fora da lista de teste da app (o que o número de teste da Meta
    * devolve, `docs/runbooks/compra-real-staging.md` 1.5). Erro definitivo: não se repete.
    */
   destinatarioNaoPermitido: 131030,
-  /** KAM-345: a permissão recusada à app. Erro definitivo, como o de cima. */
+  /** KAM-346: a permissão recusada à app. Erro definitivo, como o de cima. */
   semPermissao: 10,
 } as const;
 

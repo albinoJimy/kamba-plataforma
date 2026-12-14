@@ -1,7 +1,7 @@
 /**
  * A base da Graph de `dev` (KAM-265), partilhada pelos processos que enviam ao cliente.
  *
- * Nasceu no `consumidor.ts`; o KAM-345 tira-a de lá para a entrada (o aviso do
+ * Nasceu no `consumidor.ts`; o KAM-346 tira-a de lá para a entrada (o aviso do
  * consentimento e a `mensagem_estatica`) enviar ao mesmo Graph falso nas jornadas do
  * cliente. As regras são as de sempre: só em `dev`, e só uma origem.
  */
@@ -40,7 +40,7 @@ export function baseDaGraph(env: Readonly<Record<string, string | undefined>>): 
 }
 
 /**
- * A base da Graph de um processo que não é o `outbound` (KAM-345): fora de `dev` a variável
+ * A base da Graph de um processo que não é o `outbound` (KAM-346): fora de `dev` a variável
  * definida recusa, como no `ambienteDoOutbound`; em `dev`, a do `baseDaGraph`.
  */
 export function baseDaGraphNoAmbiente(

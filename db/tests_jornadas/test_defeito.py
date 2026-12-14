@@ -1,4 +1,4 @@
-"""O `@defeito` mede o que promete, sem pilha (KAM-345)."""
+"""O `@defeito` mede o que promete, sem pilha (KAM-346)."""
 
 from __future__ import annotations
 

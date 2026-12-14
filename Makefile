@@ -1806,9 +1806,9 @@ ci-13-pesquisa:
 	@# da revisao adversarial: o *job* ficava vermelho em todo o PR, sem regressao).
 	@cd tools && $(ROOT)/$(VENV_PYTHON) -m eval_search.gate verificar ../ci/eval-pesquisa/relatorio.json
 
-## ci-g1: gate G1 — as jornadas do cliente pela pilha inteira (aviso; KAM-345, ADR-L016)
+## ci-g1: gate G1 — as jornadas do cliente pela pilha inteira (aviso; KAM-346, ADR-L016)
 ci-g1:
-	@echo "==> gate G1 (aviso): as jornadas do cliente pela pilha inteira (KAM-345)"
+	@echo "==> gate G1 (aviso): as jornadas do cliente pela pilha inteira (KAM-346)"
 	@# Fora do `ci:` e do `needs` do agregador: corre em aviso uma semana, a
 	@# medir falsos alarmes, e torna-lo bloqueante e decisao do fundador
 	@# (ADR-L016). A base e a fila sobem pelo `db/gate_bd.py`, como no gate 5.

@@ -946,7 +946,7 @@ export async function avisoDaEntrada(a: ArranqueDoAviso): Promise<EnviarAviso> {
  */
 export async function envioDaEntrada(a: ArranqueDoAviso): Promise<EnviarResposta | null> {
   const ambiente = ambienteDaMidia(a.env);
-  // KAM-345: em `dev`, o Graph falso das jornadas do cliente; fora dele a variável recusa.
+  // KAM-346: em `dev`, o Graph falso das jornadas do cliente; fora dele a variável recusa.
   const base = baseDaGraphNoAmbiente(ambiente, a.env);
   // KAM-332: o token de cada WABA pelo projecto Doppler dele, se o token de
   // leitura estiver no ambiente; sem ele, o cofre do ambiente, como antes.
