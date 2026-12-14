@@ -36,10 +36,12 @@ VERSOES_POR_TIPO = 2
 #: Os **ficheiros** de contrato. E o que o catalogo devolve, e nao o numero de
 #: tipos — distincao que so passou a existir no dia em que nasceu a primeira
 #: segunda versao.
-#: Os tipos com uma `v3`. **Um**: o `conversation.mode_changed`, que troca o
+#: Os tipos com uma `v3`. **Dois**: o `conversation.mode_changed`, que troca o
 #: `channel_mode` de tres valores pelo `modo` com os quatro modos da conversa
-#: (KAM-326). Escrito a mao pela razao do `ESPERADOS`.
-COM_V3 = frozenset({"conversation.mode_changed"})
+#: (KAM-326), e o `payment.reference_failed`, que alarga o `motivo` com a
+#: `falha_tecnica` (KAM-343, decisao «avaria tecnica A»). Escrito a mao pela
+#: razao do `ESPERADOS`.
+COM_V3 = frozenset({"conversation.mode_changed", "payment.reference_failed"})
 
 ESPERADOS_FICHEIROS = ESPERADOS * VERSOES_POR_TIPO + len(COM_V3)
 

@@ -587,6 +587,68 @@ describe("processar(): a política das seis tentativas", () => {
     assert.match(resultado.erro ?? "", /a rede caiu/);
   });
 
+  it("o naDlq corre na transacção que abre a entrada, depois do INSERT (KAM-343)", async () => {
+    const vistos: string[] = [];
+    const resultado = await processar(
+      {
+        ...base({ tentativa: TENTATIVAS }),
+        maquina: new MaquinaFalsa("aguarda_pagamento"),
+        naDlq: async (b, e) => {
+          await b.query("SELECT 'o aviso'");
+          vistos.push(e.tipo);
+        },
+      },
+      async () => {
+        throw new Error("a rede caiu");
+      },
+    );
+    assert.equal(resultado.desfecho, "dlq");
+    assert.deepEqual(vistos, ["payment.confirmed"]);
+    const desde = bd.instrucoes.lastIndexOf("BEGIN");
+    assert.deepEqual(
+      bd.instrucoes.slice(desde).map((i) => i.split(" ").slice(0, 2).join(" ")),
+      ["BEGIN", "SELECT set_config('app.tenant_id',", "INSERT INTO", "SELECT 'o", "COMMIT"],
+    );
+  });
+
+  it("o naDlq não corre numa entrada que já estava aberta", async () => {
+    bd.abriuDlq = 0;
+    let chamado = false;
+    await processar(
+      {
+        ...base({ tentativa: TENTATIVAS }),
+        maquina: new MaquinaFalsa("aguarda_pagamento"),
+        naDlq: async () => {
+          chamado = true;
+        },
+      },
+      async () => {
+        throw new Error("a rede caiu");
+      },
+    );
+    assert.equal(chamado, false);
+  });
+
+  it("uma falha do naDlq reverte a entrada e sobe, para o evento voltar", async () => {
+    await assert.rejects(
+      processar(
+        {
+          ...base({ tentativa: TENTATIVAS }),
+          maquina: new MaquinaFalsa("aguarda_pagamento"),
+          naDlq: async () => {
+            throw new Error("o aviso falhou");
+          },
+        },
+        async () => {
+          throw new Error("a rede caiu");
+        },
+      ),
+      /o aviso falhou/,
+    );
+    assert.equal(bd.instrucoes.at(-1), "ROLLBACK");
+    assert.ok(!bd.instrucoes.includes("COMMIT"));
+  });
+
   it("um duplicado não conta tentativa nem toca na DLQ", async () => {
     bd.marcou = 0;
     const resultado = await processar(

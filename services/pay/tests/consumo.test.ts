@@ -11,7 +11,8 @@ import { afterEach, describe, it } from "node:test";
 
 import type { ClienteSql, Envelope } from "@kamba/core-ts/eventos";
 
-import { EVENTOS_DO_PAY, criarEfeito } from "../src/consumo.ts";
+import { EVENTOS_DO_PAY, VERSAO_DA_RECUSA, criarEfeito, criarNaDlq } from "../src/consumo.ts";
+import { SQL_EMITIR_RECUSA } from "../src/sql.ts";
 import { emitirReferencia } from "../src/emissao.ts";
 import { CHAVE, ENCOMENDA, TENANT, type Montagem, montar } from "./montagem.ts";
 
@@ -123,6 +124,54 @@ describe("consumo: a recusa definitiva avisa o cliente (KAM-343, criterio 12)", 
     const { efeito } = efeitoDe(m);
     await efeito(bd(m), envelope("order.created"));
     assert.deepEqual(m.base.recusas, []);
+  });
+});
+
+describe("consumo: a falha tecnica na DLQ avisa o cliente (KAM-343, decisao avaria tecnica A)", () => {
+  function naDlqDe(): { naDlq: ReturnType<typeof criarNaDlq>; alertas: string[] } {
+    const alertas: string[] = [];
+    return { naDlq: criarNaDlq({ alertar: (a) => alertas.push(a) }), alertas };
+  }
+
+  it("o order.created na DLQ emite o payment.reference_failed com falha_tecnica, na ligacao da DLQ", async () => {
+    m = await montar();
+    const { naDlq, alertas } = naDlqDe();
+    await naDlq(bd(m), envelope("order.created"));
+    // Pela ligação que o `paraDlq` lhe passa, dentro da transacção dele: nenhuma própria.
+    assert.deepEqual(m.base.recusas, [`consumo ${TENANT} ${ENCOMENDA} {"order_id":"${ENCOMENDA}","motivo":"falha_tecnica"}`]);
+    assert.deepEqual(alertas, ["pay_cobranca_recusada_falha_tecnica"]);
+    assert.deepEqual(m.servidor.registo, [], "o aviso nao chama o facilitador");
+  });
+
+  it("com a referencia ja gravada, nao diz ao cliente que falhou", async () => {
+    m = await montar();
+    const r = await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao);
+    if (r.tipo !== "emitida") throw new Error("a emissao nao emitiu");
+    const { naDlq, alertas } = naDlqDe();
+    await naDlq(bd(m), envelope("order.created"));
+    assert.deepEqual(m.base.recusas, []);
+    assert.deepEqual(alertas, ["pay_falha_tecnica_com_referencia"]);
+  });
+
+  for (const tipo of ["order.cancelled", "order.expired"]) {
+    it(`${tipo} na DLQ nao avisa ninguem`, async () => {
+      m = await montar();
+      const { naDlq, alertas } = naDlqDe();
+      await naDlq(bd(m), envelope(tipo));
+      assert.deepEqual(m.base.recusas, []);
+      assert.deepEqual(alertas, []);
+    });
+  }
+
+  it("uma falha da emissao alerta e sobe, para a entrada reverter", async () => {
+    const { naDlq, alertas } = naDlqDe();
+    const caida: ClienteSql = { query: async () => Promise.reject(new Error("base em baixo")) };
+    await assert.rejects(naDlq(caida, envelope("order.created")), /base em baixo/);
+    assert.deepEqual(alertas, ["pay_aviso_de_falha_tecnica_falhou"]);
+  });
+
+  it("o SQL emite a versao que o payload valida", () => {
+    assert.match(SQL_EMITIR_RECUSA, new RegExp(`'payment\\.reference_failed', ${VERSAO_DA_RECUSA}::smallint`));
   });
 });
 

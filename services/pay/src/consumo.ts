@@ -14,11 +14,11 @@
  * cruza as duas nos dois sentidos.
  */
 
-import { type Efeito, validarPayload } from "@kamba/core-ts/eventos";
+import { type ClienteSql, type Efeito, type Envelope, validarPayload } from "@kamba/core-ts/eventos";
 
 import { EVENTOS_DO_CANCELAMENTO, consumirFechoDaEncomenda } from "./cancelamento.ts";
 import { type DependenciasDaEmissao, emitirReferencia } from "./emissao.ts";
-import { SQL_EMITIR_RECUSA } from "./sql.ts";
+import { SQL_COBRANCA_DA_ENCOMENDA, SQL_EMITIR_RECUSA } from "./sql.ts";
 import type { Sql } from "./worker.ts";
 
 /**
@@ -27,6 +27,9 @@ import type { Sql } from "./worker.ts";
  * espera pelo dono, e o `encomenda_fechada` já teve o seu aviso pelo `order.cancelled`.
  */
 export const RECUSAS_AO_CLIENTE = ["sem_conta", "tecto"] as const;
+
+/** A versão do `payment.reference_failed` que o `pay` emite: a `v3` tem a `falha_tecnica`. */
+export const VERSAO_DA_RECUSA = 3;
 
 /** Os eventos que o consumidor `pay` consome. */
 export const EVENTOS_DO_PAY = ["order.created", ...EVENTOS_DO_CANCELAMENTO] as const;
@@ -72,11 +75,48 @@ export function criarEfeito(deps: DependenciasDoConsumo): Efeito {
       deps.alertar(`pay_cobranca_recusada_${resultado.motivo}`);
       if ((RECUSAS_AO_CLIENTE as readonly string[]).includes(resultado.motivo)) {
         const payload = { order_id: orderId, motivo: resultado.motivo };
-        validarPayload("payment.reference_failed", 1, payload);
+        validarPayload("payment.reference_failed", VERSAO_DA_RECUSA, payload);
         // Na transacção do consumo: um evento que repete não emite duas vezes.
         await (bd as unknown as Sql).query(SQL_EMITIR_RECUSA, [envelope.tenant_id, orderId, JSON.stringify(payload)]);
       }
     }
     deps.relatar(`referencia_${resultado.tipo}`);
+  };
+}
+
+/**
+ * O aviso da falha técnica (KAM-343, decisão «avaria técnica A» do fundador): o
+ * `order.created` que esgotou as tentativas, ou que não tem tentativa que o resolva, e
+ * abriu a DLQ — o adaptador em baixo, ou um erro que não é recusa. O cliente recebe o
+ * mesmo aviso das recusas, pelo `payment.reference_failed` com o motivo
+ * `falha_tecnica`. O fecho dos outros eventos não avisa ninguém: a encomenda já fechou.
+ *
+ * Corre **na transacção que abre a entrada** (`OpcoesDaDlq.naDlq`), com o contexto do
+ * tenant já posto: sem intervalo entre a entrada e o aviso. Uma falha alerta e sobe, e
+ * a entrada reverte com ela; o evento volta à fila.
+ *
+ * **Não avisa se a cobrança já tem referência.** A referência grava-se numa
+ * transacção própria antes de o consumo confirmar (`ReferenciasDaEncomenda`): um
+ * consumo que falha depois dela deixa uma referência pagável, e dizer ao cliente que
+ * falhou era mandá-lo embora de uma encomenda que ainda pode pagar. Fica o alerta.
+ */
+export function criarNaDlq(deps: Pick<DependenciasDoConsumo, "alertar">) {
+  return async (bd: ClienteSql, envelope: Envelope): Promise<void> => {
+    if (envelope.tipo !== "order.created") return;
+    const orderId = String((envelope.payload as { order_id: unknown }).order_id);
+    const payload = { order_id: orderId, motivo: "falha_tecnica" };
+    try {
+      validarPayload("payment.reference_failed", VERSAO_DA_RECUSA, payload);
+      const { rows } = await bd.query(SQL_COBRANCA_DA_ENCOMENDA, [orderId]);
+      if (rows.some((c) => c["referencia"] !== null && c["referencia"] !== undefined)) {
+        deps.alertar("pay_falha_tecnica_com_referencia");
+        return;
+      }
+      await bd.query(SQL_EMITIR_RECUSA, [envelope.tenant_id, orderId, JSON.stringify(payload)]);
+    } catch (erro) {
+      deps.alertar("pay_aviso_de_falha_tecnica_falhou");
+      throw erro;
+    }
+    deps.alertar("pay_cobranca_recusada_falha_tecnica");
   };
 }

@@ -2459,21 +2459,27 @@ class TestHandlers(unittest.TestCase):
             self.assertIsNone(accoes(outro).cliente, outro)
 
     def test_a_referencia_recusada_avisa_o_cliente(self) -> None:
-        """KAM-343, criterio 12 (decisao A): o `payment.reference_failed` fala com o cliente."""
-        accoes = handlers.accoes_de(
-            env.ler_envelope(
-                envelope_cru(
-                    tipo="payment.reference_failed",
-                    payload={"order_id": CONTACTO, "motivo": "sem_conta"},
-                )
-            ),
-            subscricao=subscricao_de("vendedor", "payment.reference_failed", "cliente"),
-            contact_id=CONTACTO,
-            conversation_id=CONVERSA,
-        )
-        self.assertIsNotNone(accoes.cliente)
-        self.assertIn("referência", accoes.cliente.texto)
-        self.assertIsNone(accoes.dono_por)
+        """KAM-343, criterio 12 (decisao A): o `payment.reference_failed` fala com o cliente.
+
+        Na `v3`, a que o `pay` emite, e com o mesmo aviso na falha tecnica (decisao
+        «avaria técnica A»).
+        """
+        for motivo in ("sem_conta", "tecto", "falha_tecnica"):
+            accoes = handlers.accoes_de(
+                env.ler_envelope(
+                    envelope_cru(
+                        tipo="payment.reference_failed",
+                        versao=3,
+                        payload={"order_id": CONTACTO, "motivo": motivo},
+                    )
+                ),
+                subscricao=subscricao_de("vendedor", "payment.reference_failed", "cliente"),
+                contact_id=CONTACTO,
+                conversation_id=CONVERSA,
+            )
+            self.assertIsNotNone(accoes.cliente, motivo)
+            self.assertEqual(accoes.cliente.texto, handlers.TEXTOS[("vendedor", "payment.reference_failed")])
+            self.assertIsNone(accoes.dono_por)
 
     def test_o_stock_low_avisa_o_dono_e_nao_fala_ao_cliente(self) -> None:
         """O terceiro par que estava no `AO_DONO`, agora pelo `registry/`.

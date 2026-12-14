@@ -57,7 +57,7 @@ CONSUMIDORES = (
     "consumidor:agr_vendedor:payment.reference_issued@1",
     "consumidor:agr_vendedor:order.paid@1",
     "consumidor:agr_vendedor:order.cancelled@1",
-    "consumidor:agr_vendedor:payment.reference_failed@1",
+    "consumidor:agr_vendedor:payment.reference_failed@3",
     "consumidor:agr_servicos:booking.created@1",
     "consumidor:agr_servicos:booking.reminder_due@1",
     "consumidor:agr_servicos:payment.confirmed@1",

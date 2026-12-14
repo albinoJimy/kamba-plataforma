@@ -66,7 +66,7 @@ import {
 } from './consumo.ts';
 import type { Efeito } from './consumo.ts';
 import { SQL_DEFINIR_TENANT } from './consultas_consumo.ts';
-import { paraDlqSemEnvelope } from './dlq.ts';
+import { type OpcoesDaDlq, paraDlqSemEnvelope } from './dlq.ts';
 import type { Envelope } from './envelope.ts';
 import { lerEnvelope } from './envelope.ts';
 import type { MaquinaDeEstados } from './estados.ts';
@@ -202,6 +202,12 @@ export interface OpcoesDoTrabalhador {
    * ter outra via que repare o que ficou por fazer.
    */
   readonly depois?: (envelope: Envelope) => Promise<void>;
+  /**
+   * O aviso na transacção que abre uma entrada da DLQ do consumo
+   * (`OpcoesDaDlq.naDlq`, KAM-343). Não corre na entrada sem envelope
+   * (`paraDlqSemEnvelope`): sem envelope não há de quem nem de quê avisar.
+   */
+  readonly naDlq?: OpcoesDaDlq['naDlq'];
 }
 
 /**
@@ -338,7 +344,7 @@ export interface Trabalhadores {
  * reinício.
  */
 export function criarTrabalhadores(opcoes: OpcoesDoTrabalhador): Trabalhadores {
-  const { ligar, subscricao, filas, efeito, maquina, metricas, url, log, escada, depois } = opcoes;
+  const { ligar, subscricao, filas, efeito, maquina, metricas, url, log, escada, depois, naDlq } = opcoes;
   // `LIGACAO_QUE_ESPERA`, e **não** a do publicador: o BullMQ recusa um
   // `Worker` cujo cliente tenha `maxRetriesPerRequest` diferente de `null`, e
   // tem razão — um *worker* fica bloqueado à espera do próximo *job*, e uma
@@ -420,6 +426,7 @@ export function criarTrabalhadores(opcoes: OpcoesDoTrabalhador): Trabalhadores {
               tentativa,
               ...(maquina === undefined ? {} : { maquina }),
               ...(metricas === undefined ? {} : { metricas }),
+              ...(naDlq === undefined ? {} : { naDlq }),
             },
             efeito,
           );

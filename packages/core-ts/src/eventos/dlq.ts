@@ -106,6 +106,15 @@ export interface OpcoesDaDlq {
   readonly envelope: Envelope;
   readonly erro: string;
   readonly tentativas: number;
+  /**
+   * O que corre **na transacção que abre a entrada**, depois do `INSERT` e só se ele
+   * abriu (KAM-343): o produtor avisa quem esperava pelo efeito que não houve. Na
+   * mesma transacção para não haver intervalo entre a entrada e o aviso — um
+   * processo que morresse no meio deixava a entrada aberta e o aviso perdido, e a
+   * repetição já não abre nada. Uma falha reverte a entrada e sobe: o evento volta
+   * à fila, como qualquer escrita da DLQ que falha.
+   */
+  readonly naDlq?: (bd: ClienteSql, envelope: Envelope) => Promise<void>;
 }
 
 export interface ResultadoDaDlq {
@@ -133,7 +142,7 @@ export interface ResultadoDaDlq {
  * evento que falhou seis vezes desaparecia sem deixar linha.
  */
 export async function paraDlq(opcoes: OpcoesDaDlq): Promise<ResultadoDaDlq> {
-  const { bd, consumer, envelope, erro, tentativas } = opcoes;
+  const { bd, consumer, envelope, erro, tentativas, naDlq } = opcoes;
   // A métrica **não** se actualiza aqui, e são duas razões. A primeira é de
   // privilégio: `evt_dlq_open` lê a tabela, e quem consome não tem `SELECT`
   // nela (o `id` é sequencial e não pode ser lido por um papel com RLS). A
@@ -149,7 +158,7 @@ export async function paraDlq(opcoes: OpcoesDaDlq): Promise<ResultadoDaDlq> {
     JSON.stringify(envelope),
     erro,
     tentativas,
-  ]);
+  ], naDlq === undefined ? undefined : (b) => naDlq(b, envelope));
 }
 
 export interface OpcoesDaDlqSemEnvelope {
@@ -210,6 +219,7 @@ async function escreverNaDlq(
   bd: ClienteSql,
   tenantId: string,
   parametros: readonly unknown[],
+  aoAbrir?: (bd: ClienteSql) => Promise<void>,
 ): Promise<ResultadoDaDlq> {
   const tipo = String(parametros[2]);
   let rowCount: number | null = 0;
@@ -217,6 +227,7 @@ async function escreverNaDlq(
   try {
     await bd.query(SQL_DEFINIR_TENANT, [tenantId, true]);
     ({ rowCount } = await bd.query(SQL_PARA_DLQ, parametros));
+    if (aoAbrir !== undefined && (rowCount ?? 0) > 0) await aoAbrir(bd);
     await bd.query('COMMIT');
   } catch (falha) {
     try {

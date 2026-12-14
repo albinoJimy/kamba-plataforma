@@ -398,6 +398,12 @@ class PayloadPaymentReferenceFailedV2(TypedDict):
     motivo: str
 
 
+class PayloadPaymentReferenceFailedV3(TypedDict):
+    """Payload de `payment.reference_failed` v3."""
+    order_id: str
+    motivo: str
+
+
 class PayloadPaymentReferenceIssued(TypedDict):
     """Payload de `payment.reference_issued` v1."""
     order_id: str
@@ -1026,13 +1032,17 @@ CATALOGO: dict[str, dict[str, object]] = {
         },
     },
     "payment.reference_failed": {
-        "versoes": [1, 2],
+        "versoes": [1, 2, 3],
         "formas": {
             1: {
                 "obrigatorios": ['motivo', 'order_id'],
                 "permitidos": ['motivo', 'order_id'],
             },
             2: {
+                "obrigatorios": ['motivo', 'order_id'],
+                "permitidos": ['motivo', 'order_id'],
+            },
+            3: {
                 "obrigatorios": ['motivo', 'order_id'],
                 "permitidos": ['motivo', 'order_id'],
             },

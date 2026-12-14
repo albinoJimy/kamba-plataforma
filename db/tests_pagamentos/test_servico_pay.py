@@ -231,11 +231,25 @@ class TestRecusa(ComServicoPay):
         self.assertIsNotNone(linha[0])
         self.assertEqual(self.envelopes("payment.reference_failed"), [[PRODUTOR]])
         self.semente.execute(
-            "SELECT envelope->'payload'->>'motivo', agregado_tipo FROM platform.events_outbox "
+            "SELECT envelope->'payload'->>'motivo', agregado_tipo, versao FROM platform.events_outbox "
             "WHERE tenant_id = %s AND tipo = 'payment.reference_failed'",
             (self.tenant,),
         )
-        self.assertEqual([list(x) for x in self.semente.fetchall()], [["sem_conta", "order"]])
+        # A `v3`, a unica com a `falha_tecnica` (revisao `0104`).
+        self.assertEqual([list(x) for x in self.semente.fetchall()], [["sem_conta", "order", 3]])
+
+    def test_a_falha_tecnica_publica_pela_mesma_porta(self) -> None:
+        """Decisao «avaria técnica A»: o motivo `falha_tecnica`, pela mesma cadeia e papel."""
+        payload = '{"order_id": "%s", "motivo": "falha_tecnica"}' % self.encomenda
+        (linha,) = self.correr(EMITIR_RECUSA, self.tenant, self.encomenda, payload)
+        self.assertIsNotNone(linha[0])
+        self.confirmar(self.app, self.tenant)
+        self.semente.execute(
+            "SELECT envelope->'payload'->>'motivo', versao FROM platform.events_outbox "
+            "WHERE tenant_id = %s AND tipo = 'payment.reference_failed'",
+            (self.tenant,),
+        )
+        self.assertEqual([list(x) for x in self.semente.fetchall()], [["falha_tecnica", 3]])
 
     def test_o_papel_nao_emite_outro_tipo(self) -> None:
         """A restritiva `pay_encomendas_so_a_recusa`: um `payment.confirmed` fora da porta recusa."""

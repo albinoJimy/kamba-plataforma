@@ -24,7 +24,7 @@
 
 import { Adiar, EstadoIncompativel, ForaDeOrdem, TENTATIVAS, consumir } from './consumo.ts';
 import type { Efeito, OpcoesDoConsumo } from './consumo.ts';
-import { paraDlq } from './dlq.ts';
+import { type OpcoesDaDlq, paraDlq } from './dlq.ts';
 import { METRICA_RETENTATIVAS, type Metricas } from './metricas.ts';
 
 export type DesfechoDoTrabalho = 'aplicado' | 'duplicado' | 'adiado' | 'dlq';
@@ -42,6 +42,8 @@ export interface OpcoesDoTrabalho extends OpcoesDoConsumo {
   readonly tentativa: number;
   /** Quantas tentativas no total. Por omissão, as seis do critério 2. */
   readonly tentativasMaximas?: number;
+  /** O aviso na transacção que abre a entrada da DLQ (`OpcoesDaDlq.naDlq`, KAM-343). */
+  readonly naDlq?: OpcoesDaDlq['naDlq'];
 }
 
 /**
@@ -69,6 +71,7 @@ export async function processar(
     bd: opcoes.bd,
     consumer: opcoes.consumer,
     envelope: opcoes.envelope,
+    ...(opcoes.naDlq === undefined ? {} : { naDlq: opcoes.naDlq }),
   };
   if (!Number.isInteger(tentativa) || tentativa < 1) {
     throw new RangeError(`tentativa tem de ser um inteiro >= 1: ${tentativa}`);

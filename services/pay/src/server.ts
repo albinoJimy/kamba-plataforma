@@ -46,7 +46,7 @@ import { comTenant } from "@kamba/core-ts/tenant_guard";
 
 import { criarApp } from "./app.ts";
 import { ConfiguracaoRecusada, VARIAVEIS, lerConfiguracao, type Configuracao } from "./config.ts";
-import { criarEfeito } from "./consumo.ts";
+import { criarEfeito, criarNaDlq } from "./consumo.ts";
 import { type DependenciasDaEmissao, type TransaccaoDeTenant } from "./emissao.ts";
 import { agendarExpiracao } from "./expiracao.ts";
 import { SERVICE } from "./meta.ts";
@@ -198,12 +198,13 @@ const adaptadorDaConta: DependenciasDaEmissao["adaptador"] = (conta, referencias
     referencias,
   });
 
-const efeito = criarEfeito({
+const dependenciasDoConsumo = {
   activo: rps !== null,
   emissao: { transaccao, adaptador: adaptadorDaConta },
-  relatar: (outcome) => log.info({ outcome }),
-  alertar: (alerta) => alertar(alerta, {}),
-});
+  relatar: (outcome: string) => log.info({ outcome }),
+  alertar: (alerta: string) => alertar(alerta, {}),
+};
+const efeito = criarEfeito(dependenciasDoConsumo);
 
 // Sem o RPS o consumo corre na mesma: a conta manual (KAM-318) emite sem ele,
 // e o efeito devolve à fila só o que chamaria o facilitador.
@@ -219,6 +220,7 @@ const consumo =
         subscricao: { consumer: CONSUMIDOR, exigeOrdem: false },
         filas: filasDe(CONSUMIDOR),
         efeito,
+        naDlq: criarNaDlq(dependenciasDoConsumo),
         metricas: METRICAS,
         url: process.env[VARIAVEIS.fila] ?? "",
         log: (dados) => log.info({ outcome: `consumo_${String(dados.desfecho)}` }),
