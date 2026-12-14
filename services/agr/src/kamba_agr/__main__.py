@@ -948,7 +948,7 @@ def main() -> int:
             canal_de=canal_do_turno,
             aviso=lambda motivo: log.info(outcome="saida", error_code=motivo),
         ),
-        "hnd": ServicoDeHandoff(provedor_do_hnd, modos_do_hnd, metricas=METRICAS),
+        "hnd": ServicoDeHandoff(provedor_do_hnd, modos_do_hnd, metricas=METRICAS, log=log),
         "modos": modos_do_hnd,
         "metricas": METRICAS,
         "admitir": admitir,

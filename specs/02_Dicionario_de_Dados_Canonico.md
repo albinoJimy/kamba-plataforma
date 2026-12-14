@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.181 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.182 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -2211,7 +2211,9 @@ mesma conversa derivam o **mesmo** `handoff_id` e o segundo é engolido pelo `ON
 CONFLICT` do HND: ninguém é chamado. Medido ao implementar este ticket (duas
 passagens, um `handoff_id`, uma linha com contagem 2). É código fundido e fora de
 âmbito; o credor é o **KAM-031**/**KAM-034** e o remédio é o mesmo que o
-`turn_seq` usou.
+`turn_seq` usou. **Pago no KAM-333 (versão 1.182)**, quando o segundo pedido de
+humano do reteste em *staging* de 2026-12-14 degradou por isto: o `handoff_seq`
+saiu do `estado_inicial` e atravessa os turnos pelo *checkpoint*.
 
 **O custo do critério 6 não é coluna desta tabela, e as duas razões mediram-se.**
 Ele manda gravar «custo da chamada (de `llm_call_log` por `turn_id`)», e: (1) a
@@ -2314,8 +2316,8 @@ a quem o critério 4 devolve o «bloquear em vez de sinalizar».
   devolve-o por escrito ao **Responsável de Produto**;
 * **o texto pré-aprovado para quando o HND está em baixo**, se alguém decidir que
   o cliente não pode ficar sem resposta. Mesmo credor;
-* **o `handoff_seq` que reinicia em cada turno** (ver acima): **KAM-031** e
-  **KAM-034**;
+* ~~**o `handoff_seq` que reinicia em cada turno** (ver acima): **KAM-031** e
+  **KAM-034**~~ — pago no KAM-333;
 * **a mensagem nova do cliente com um rascunho pendente**, que abre um segundo
   rascunho em vez de substituir o primeiro. Não sai mensagem nenhuma e o prazo
   fecha o órfão, mas fechá-lo na hora pedia que a invariante do §11 soubesse de
@@ -5669,3 +5671,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.179 | Dezembro 2026 | **Emenda (*proposta*), KAM-339: a marca de acerto nas provas do titular.** Sobre a 1.178 do KAM-344. §3.77: a `offboarding_prova` ganha a `acertado_at` (**oito** colunas), e uma linha nova — a marca de acerto e a função `platform.offboarding_acertar`, `SECURITY DEFINER` e única escritora da coluna, com `EXECUTE` só para o `kamba_app`, que não a escreve à mão; a linha da abertura do pedido no lote passa a contar a janela pela marca. Revisão `0102`, depois da `0101`. Número **provisório**: renumera-se na integração. **O privilégio novo é decisão do fundador**: aceite a 2026-12-13 («A, com o limite escrito»), na forma da `0084` | Equipa KAMBÁ |
 | 1.180 | Dezembro 2026 | **Emenda (*proposta*), KAM-343: o `payment.reference_failed`.** Sobre a 1.179 do KAM-339. Escrita como 1.179 e renumerada na integração. Decisão A do fundador de 2026-12-13. §3.5 (tipos do Piloto): quarenta e sete, com a recusa definitiva da referência pelo serviço de pagamentos (`sem_conta`, `tecto`), agregado `order`, classe P0, payload `order_id` e `motivo`. Contratos `v1` e `v2` na pasta do tipo, em `contratos/eventos/`. A revisão `0103` subscreve-o no `agr_vendedor` e dá ao `kamba_pay_encomendas` o que o `evt_emitir` pede a quem chama, preso a este tipo pela restritiva `pay_encomendas_so_a_recusa` (§3.88). Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
 | 1.181 | Dezembro 2026 | **Emenda (*proposta*), KAM-343: a falha técnica da referência.** Decisão «avaria técnica A» do fundador de 2026-12-14. §3.5 (tipos do Piloto): o `payment.reference_failed` ganha o motivo `falha_tecnica`, o do `order.created` que acaba na DLQ do serviço de pagamentos. Contrato `v3` na pasta do tipo, em `contratos/eventos/`; a revisão `0104` sobe o `versao_max` da subscrição do `agr_vendedor` a 3. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
+| 1.182 | Dezembro 2026 | **Correcção de código, KAM-333: o `handoff_seq` atravessa os turnos.** Paga a dívida que a §3.34 registou no KAM-114: com `0` no `estado_inicial`, o segundo pedido de humano de uma conversa derivava o `handoff_id` do primeiro e o `ON CONFLICT` do HND devolvia a passagem antiga. Medido em *staging* a 2026-12-14 (o `handoff_id` da passagem de 13/12 é o de `handoff_seq = 0`, e o reteste degradou sem linha nova). Sem nome novo e sem DDL. |

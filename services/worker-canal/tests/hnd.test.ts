@@ -17,12 +17,14 @@ const C = "22222222-2222-4222-8222-222222222222";
 const V = "33333333-3333-4333-8333-333333333333";
 const PEDIDO = { tenant_id: T, contact_id: C, conversation_id: V, handoff_id: "h1", motivo: "m", resumo: "r" };
 
-function app(estado: "waiting" | "degraded", aceite = true, mudou = true) {
+function app(estado: "waiting" | "degraded" | "resumed", aceite = true, mudou = true) {
+  const avisos: Record<string, unknown>[] = [];
   const avisados: unknown[] = [];
   const abertos: unknown[] = [];
   const recebidos: unknown[] = [];
   const disparados: unknown[] = [];
   const hono = criarAppDoHnd({
+    log: { warn: (c: Record<string, unknown>) => avisos.push(c) } as never,
     credencial: () => "certa",
     credencialDaEntrada: () => "da-entrada",
     segredoDoBot: () => "segredo-do-bot",
@@ -47,7 +49,7 @@ function app(estado: "waiting" | "degraded", aceite = true, mudou = true) {
       },
     },
   });
-  return { hono, abertos, recebidos, disparados, avisados };
+  return { hono, abertos, recebidos, disparados, avisados, avisos };
 }
 
 function post(hono: ReturnType<typeof app>["hono"], rota: string, corpo: unknown, cabecalhos: Record<string, string>) {
@@ -90,6 +92,24 @@ test("aceite: 200 com o external_id; degradado: 503, e o AGR degrada", async () 
   assert.equal(ok.status, 200);
   assert.deepEqual(await ok.json(), { external_id: "cw-1", estado: "waiting" });
   assert.equal((await post(app("degraded").hono, "/internal/handoff", PEDIDO, cab)).status, 503);
+});
+
+test("cada recusa da passagem deixa o motivo no log, sem o corpo (KAM-333)", async () => {
+  const cab = { [CABECALHO_INTERNO]: "certa" };
+  const a = app("resumed");
+  assert.equal((await post(a.hono, "/internal/handoff", PEDIDO, {})).status, 401);
+  assert.equal((await post(a.hono, "/internal/handoff", { ...PEDIDO, resumo: "" }, cab)).status, 400);
+  // A passagem que ja existia e fechou: o `handoff_id` repetido do reteste de 2026-12-14.
+  assert.equal((await post(a.hono, "/internal/handoff", PEDIDO, cab)).status, 503);
+  assert.deepEqual(a.avisos, [
+    { outcome: "passagem_recusada", error_code: "unauthorized" },
+    { outcome: "passagem_recusada", error_code: "invalid" },
+    { outcome: "passagem_recusada", error_code: "estado_resumed", tenant_id: T },
+  ]);
+  // O aceite nao avisa.
+  const ok = app("waiting");
+  assert.equal((await post(ok.hono, "/internal/handoff", PEDIDO, cab)).status, 200);
+  assert.deepEqual(ok.avisos, []);
 });
 
 /** Os cabecalhos com que o Chatwoot 4.18 assina (`lib/webhooks/trigger.rb`). */

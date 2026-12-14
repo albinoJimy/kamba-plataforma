@@ -196,7 +196,13 @@ def estado_inicial(invocacao: InvocacaoDoAgente) -> dict[str, Any]:
         # e quem le faz `estado.get("slots") or {}` — nunca `estado["slots"]`.
         "draft": None,
         "citation_retries": 0,
-        "handoff_seq": 0,
+        # KAM-333. **O `handoff_seq` NAO entra aqui**, pela razao do `turn_seq`
+        # abaixo, e o defeito foi medido em staging a 2026-12-14: com `0` nesta
+        # tabela, o `handoff_id = sha256(thread_id:handoff_seq)` do segundo pedido
+        # de humano da conversa era o do primeiro, o `ON CONFLICT (handoff_id) DO
+        # NOTHING` do HND devolvia a passagem antiga (`resumed`), o HND respondia
+        # 503 e a conversa degradava sem chegar ao Chatwoot. O `handoff_prepare`
+        # le-o com `estado.get("handoff_seq") or 0`, que trata o primeiro turno.
         "handoff": None,
         # KAM-037. **Entra aqui**, como o `concierge` e ao contrario do
         # `turn_seq`: e do turno, e e esta reposicao que faz o modo degradado de

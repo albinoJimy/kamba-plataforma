@@ -121,13 +121,20 @@ export function criarAppDoHnd(m: MontagemDoHnd): Hono {
     const confere =
       segredoConfere(recebida, await m.credencial()) ||
       (m.credencialDaEntrada !== undefined && segredoConfere(recebida, await m.credencialDaEntrada()));
+    // KAM-333: cada recusa deixa uma linha, sem o corpo. Antes era muda deste lado, e o
+    // reteste de 2026-12-14 teve de ser deduzido da base.
     if (!confere) {
+      m.log?.warn({ outcome: "passagem_recusada", error_code: "unauthorized" });
       return c.json({ error: "unauthorized" }, 401);
     }
     const pedido = lerPedido(await c.req.json().catch(() => null));
-    if (pedido === null) return c.json({ error: "invalid" }, 400);
+    if (pedido === null) {
+      m.log?.warn({ outcome: "passagem_recusada", error_code: "invalid" });
+      return c.json({ error: "invalid" }, 400);
+    }
     const { aberto } = await m.passagem.abrir(pedido);
     if (aberto.estado !== "waiting") {
+      m.log?.warn({ outcome: "passagem_recusada", error_code: `estado_${aberto.estado}`, tenant_id: pedido.tenantId });
       return c.json({ estado: aberto.estado }, 503);
     }
     return c.json({ external_id: aberto.externalId, estado: aberto.estado }, 200);

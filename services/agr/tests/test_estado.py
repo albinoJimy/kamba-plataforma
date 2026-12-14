@@ -84,7 +84,8 @@ CHAVES_DO_521 = (
     # mesma medicao que o KAM-114 fez para o `turn_seq`.
     "draft",
     "citation_retries",
-    "handoff_seq",
+    # **O `handoff_seq` NAO esta aqui desde o KAM-333**, pela razao do `turn_seq`:
+    # a 0 em cada turno, o segundo pedido de humano repetia o `handoff_id` do primeiro.
     "handoff",
     # KAM-114, emenda 1.44. **Nao esta no bloco do §5.3**, que este ticket nao
     # altera: vem do bloco do KAM-114 e do dicionario §3.34. O
@@ -119,7 +120,7 @@ class TestEstadoInicial(unittest.TestCase):
         estado = estado_inicial(ler_invocacao(invocacao_crua()))
         self.assertEqual(sorted(estado), sorted(CHAVES_DO_521))
 
-    def test_sete_chaves_do_estado_nao_nascem_no_estado_inicial(self) -> None:
+    def test_oito_chaves_do_estado_nao_nascem_no_estado_inicial(self) -> None:
         """E o que as deixa atravessar turnos. Ver as notas no `estado.py`.
 
         O `guard_contadores` (KAM-033) e a quinta, e pela mesma razao: um
@@ -141,10 +142,11 @@ class TestEstadoInicial(unittest.TestCase):
         estado = estado_inicial(ler_invocacao(invocacao_crua()))
         # O `orcamento_oferecido` (KAM-220) e a sexta, pela razao do `stage`: o
         # botao `confirm:{sku}` chega no turno seguinte ao da oferta. O `cart`
-        # (KAM-283) e a setima, pela mesma razao.
+        # (KAM-283) e a setima, pela mesma razao. O `handoff_seq` (KAM-333) e a
+        # oitava, pela do `turn_seq`: e a metade do `handoff_id`.
         fora = {
             "turn_seq", "slots", "stage", "pii_map", "guard_contadores",
-            "orcamento_oferecido", "cart",
+            "orcamento_oferecido", "cart", "handoff_seq",
         }
         for chave in fora:
             self.assertNotIn(chave, estado, chave)
