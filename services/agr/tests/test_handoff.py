@@ -395,6 +395,29 @@ class TestServico(unittest.TestCase):
         self.assertEqual(exposicao.get(f"{METRICA_HANDOFF}:degraded"), 1)
         self.assertIsNone(exposicao.get(f"{METRICA_HANDOFF}:waiting"))
 
+    def test_a_recusa_do_provedor_deixa_o_codigo_no_log(self) -> None:
+        """KAM-333: o reteste de 2026-12-14 degradou com o log calado deste lado."""
+        avisos: list[dict] = []
+
+        class Log:
+            def warn(self, **campos) -> None:
+                avisos.append(campos)
+
+        servico = ServicoDeHandoff(ProvedorFalso(falha=True), metricas=self.metricas, log=Log())
+        with self.assertRaises(HandoffIndisponivel):
+            servico.abrir(
+                handoff_id="h1",
+                tenant_id=TENANT,
+                contact_id=CONTACTO,
+                conversation_id=CONVERSA,
+                motivo=nos_mod.MOTIVO_PEDIDO,
+                resumo="",
+            )
+        self.assertEqual(
+            avisos,
+            [{"outcome": "handoff_indisponivel", "error_code": "provedor_em_baixo", "tenant_id": TENANT}],
+        )
+
     def test_sem_porta_de_modos_conta_a_degradacao_de_qualquer_maneira(self) -> None:
         """Um `None` silencioso era pior do que a porta nao existir."""
         servico = ServicoDeHandoff(ProvedorFalso(falha=True), metricas=self.metricas)

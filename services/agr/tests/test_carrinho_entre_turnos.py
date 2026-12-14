@@ -395,7 +395,7 @@ class TestOQueSeReiniciaPorTurno(ComConversa):
     DO_TURNO = {
         "summary": None, "stt": None, "guard": None, "intent": None, "admissao": None,
         "facts": [], "ofertas": [], "avisos": [], "handoff_motivo": None, "draft": None,
-        "citation_retries": 0, "handoff_seq": 0, "handoff": None, "degradado": None,
+        "citation_retries": 0, "handoff": None, "degradado": None,
         "orcamento": None, "concierge": None, "botao": None, "asset_id": None,
     }
     DA_INVOCACAO = {
@@ -413,6 +413,9 @@ class TestOQueSeReiniciaPorTurno(ComConversa):
         sujo["cart"] = {"cart_id": "C1", "expira_at": 1.0}
         sujo["slots"] = {"servico": "corte"}
         sujo["stage"] = "awaiting_confirm"
+        # KAM-333: o ordinal do *handoff* atravessa, ou o segundo pedido de humano
+        # da conversa repete o `handoff_id` do primeiro e o HND engole-o.
+        sujo["handoff_seq"] = 1
         a_entrada = self._a_entrada(sujo, entrada)
         for campo, valor in self.DO_TURNO.items():
             with self.subTest(campo=campo):
@@ -421,7 +424,7 @@ class TestOQueSeReiniciaPorTurno(ComConversa):
             with self.subTest(campo=campo):
                 self.assertEqual(a_entrada[campo], entrada[campo])
         # E o outro lado: o que atravessa atravessou.
-        for campo in ("cart", "slots", "stage"):
+        for campo in ("cart", "slots", "stage", "handoff_seq"):
             with self.subTest(atravessa=campo):
                 self.assertNotIn(campo, entrada)
                 self.assertEqual(a_entrada[campo], sujo[campo])

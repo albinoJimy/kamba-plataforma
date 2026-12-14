@@ -234,17 +234,19 @@ class ServicoDeHandoff:
     em `pausada`.
     """
 
-    __slots__ = ("_provedor", "_modos", "_metricas")
+    __slots__ = ("_provedor", "_modos", "_metricas", "_log")
 
     def __init__(
         self,
         provedor: PortaDoProvedor | None = None,
         modos: PortaDeModos | None = None,
         metricas: MetricasDoAgr | None = None,
+        log: Any | None = None,
     ) -> None:
         self._provedor = ProvedorPorLigar() if provedor is None else provedor
         self._modos = modos
         self._metricas = metricas
+        self._log = log
 
     def abrir(
         self,
@@ -272,7 +274,15 @@ class ServicoDeHandoff:
                 resumo=resumo,
                 mensagem=mensagem,
             )
-        except HandoffIndisponivel:
+        except HandoffIndisponivel as erro:
+            # KAM-333: o porque da recusa (`hnd_503`, `hnd_401`, `hnd_inalcancavel`...). Sem
+            # esta linha, uma degradacao em staging so deixava dois `log_biblioteca` do httpx.
+            if self._log is not None:
+                self._log.warn(
+                    outcome="handoff_indisponivel",
+                    error_code=str(erro.args[0]) if erro.args else None,
+                    tenant_id=tenant_id,
+                )
             self._degradar(tenant_id=tenant_id, conversation_id=conversation_id)
             raise
         self._contar(METRICA_HANDOFF, ESTADO_INICIAL)
