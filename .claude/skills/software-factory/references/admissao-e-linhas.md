@@ -198,9 +198,10 @@ gh pr merge <n> --squash
 **Quatro armadilhas desta linha:**
 
 - **O estado do PR lê-se por nome, não por contagem.** `UNSTABLE` é a palavra do GitHub para «só
-  falham contextos não-obrigatórios», e aqui é o estado normal: o *gate* 5 e a
-  `vigia — prova nocturna` têm `continue-on-error` e ficam **fora do `needs`** da porta final, pelo
-  que avermelham sempre. E **o 4 e o 8 são os dois mais lentos do conjunto** — o 8 sozinho levou
+  falham contextos não-obrigatórios», e aqui é o estado normal: a `vigia — prova nocturna` e o
+  *gate* 13 (aviso) têm `continue-on-error` e ficam **fora do `needs`** da porta final, pelo que
+  podem avermelhar sem travar. O *gate* 5 **bloqueia desde o KAM-335** (está no `needs`, e a porta
+  conta doze). E **o 4 e o 8 são os dois mais lentos do conjunto** — o 8 sozinho levou
   16 min 17 s no PR `#95`, medido a 2026-11-02 —, logo «dois pendentes» quase nunca é um PR a
   meio: é um PR à
   espera dos dois últimos a chegar. Ler a contagem em vez dos nomes faz parecer progresso o que é
@@ -232,10 +233,12 @@ SAI     correcção pela L2, e o gate ou teste que reproduz a falha
 | **Portões** | os do eixo, mais o que passou a cobrir a falha |
 | **Autoridade** | eu |
 
-**Esta linha não termina em produção, porque não há produção.** A KAMBÁ está em Piloto: não há
-*release*, não há deploy, e os gates 14 e 18 do `specs/01` §4 (imagem, release) são do
-**KAM-078** — com a parte de assinatura e SBOM que o KAM-067 já consome —, por fazer. A prova final de uma correcção é **o portão que a reproduz**, não um
-*run* em produção — e é por isso que esta linha desagua sempre na realimentação do SKILL.md §3.
+**Esta linha não termina em produção, porque não há produção.** Há `staging`, num k3s de um nó, e
+o deploy lá **existe e é à mão**: `python -m k3s_staging --root .. aplicar` (KAM-272), que desde o
+KAM-349 só aplica imagens e manifestos de um commit que já está em `publico/main`. O gatilho por
+puxar do KAM-328 está escrito; se corre hoje no nó é `NÃO VERIFICADO`. A prova final de uma
+correcção é **o portão que a reproduz** — e, no fluxo do cliente, também a caixa de `staging`
+medida (G3, KAM-347) —, e é por isso que esta linha desagua sempre na realimentação do SKILL.md §3.
 
 ```bash
 make up && make smoke     # a pilha de desenvolvimento e o /healthz de cada serviço

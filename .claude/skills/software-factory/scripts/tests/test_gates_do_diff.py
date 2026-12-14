@@ -133,10 +133,22 @@ class TestEixos(unittest.TestCase):
 
 
 class TestRegras(unittest.TestCase):
-    def test_sao_as_doze_do_criterio_3_cada_uma_com_licao(self) -> None:
-        self.assertEqual(len(DADOS["transversais"]), 12)
+    def test_sao_as_treze_cada_uma_com_licao(self) -> None:
+        # As doze do criterio 3 do KAM-315, e a estacao «jornada do cliente» do KAM-346.
+        self.assertEqual(len(DADOS["transversais"]), 13)
         for regra in DADOS["transversais"]:
             self.assertTrue(regra["licao"].strip(), regra["regra"])
+
+    def test_a_estacao_jornada_tem_as_superficies_do_g3(self) -> None:
+        """KAM-346: o gatilho da estacao e o `lint_backlog.staging` (G3) leem a mesma lista."""
+        sys.path.insert(0, str(Path(__file__).resolve().parents[5] / "tools"))
+        from lint_backlog.staging import SUPERFICIES
+
+        (regra,) = [r for r in DADOS["transversais"] if "jornada do cliente" in r["regra"]]
+        self.assertEqual(regra["caminhos"], [s + "*" if s.endswith("/") else s for s in SUPERFICIES])
+        nomes = [r["regra"] for r, _ in plano(m("packages/core-ts/src/hnd/estados.ts", "x")).transversais]
+        self.assertIn(regra["regra"], nomes)
+        self.assertNotIn(regra["regra"], [r["regra"] for r, _ in plano(m("services/gwy/src/app.ts", "x")).transversais])
 
     def test_um_gate_citado_que_nao_existe_e_recusado(self) -> None:
         partido = {**DADOS, "eixos": [{"tocaste": "x", "caminhos": ["*"], "gates": ["ci-99"]}]}

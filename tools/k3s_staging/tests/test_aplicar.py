@@ -92,6 +92,10 @@ class Ensaio(unittest.TestCase):
         remendo = mock.patch.dict(os.environ, limpo, clear=True)
         remendo.start()
         self.addCleanup(remendo.stop)
+        # A guarda da principal (KAM-349) le o git desta arvore, que e um ramo por fundir: ensaia-se a parte.
+        principal = mock.patch.object(aplicar, "exigir_na_principal")
+        self.na_principal = principal.start()
+        self.addCleanup(principal.stop)
 
     def configuracao(self, **mudancas: str) -> Path:
         texto = (RAIZ / valores.CONFIGURACAO).read_text(encoding="utf-8")
@@ -198,6 +202,14 @@ class TestAplicar(Ensaio):
         esperas = [p[2].removeprefix("deployment/") for p in cluster.pedidos if p[:2] == ("rollout", "status")]
         self.assertEqual(esperas[:4], [gerar.DNS, *gerar.ESTADO])
         self.assertEqual(set(esperas), set(SERVICOS) | {gerar.DNS})
+
+    def test_a_guarda_da_principal_corre_antes_do_cluster(self):
+        """KAM-349: fora do ensaio, a guarda corre, e uma recusa dela nao fala com o cluster."""
+        self.na_principal.side_effect = aplicar.Recusado("por fundir")
+        cluster = Falso()
+        codigo, saida = self.aplicar(cluster)
+        self.assertEqual((codigo, cluster.pedidos), (2, []), saida)
+        self.assertIn("por fundir", saida)
 
     def test_o_que_falta_ao_manifesto_chega_la(self):
         cluster = Falso()
@@ -488,6 +500,57 @@ def _com(cluster: Falso):
     original = aplicar.correr
     return lambda raiz, opcoes: original(raiz, opcoes, cluster_de=lambda *_: cluster)
 
+
+
+class TestNaPrincipal(unittest.TestCase):
+    """KAM-349: so se aplica o que ja fundiu. Um repositorio de ensaio com a principal e um ramo por cima."""
+
+    def setUp(self) -> None:
+        pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(pasta.cleanup)
+        self.raiz = Path(pasta.name)
+        self.git("init", "-q")
+        (self.raiz / "a").write_text("1", encoding="utf-8")
+        self.git("add", "a")
+        self.git("commit", "-qm", "fundido")
+        self.fundido = self.git("rev-parse", "HEAD")
+        self.git("update-ref", aplicar.PRINCIPAL, self.fundido)
+        self.git("commit", "-q", "--allow-empty", "-m", "por fundir")
+        self.por_fundir = self.git("rev-parse", "HEAD")
+
+    def git(self, *args: str) -> str:
+        return subprocess.run(
+            ["git", "-C", str(self.raiz), "-c", "user.name=x", "-c", "user.email=x@x.test",
+             "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", *args],
+            check=True, capture_output=True, text=True,
+        ).stdout.strip()
+
+    def exigir(self, commit: str | None) -> None:
+        aplicar.exigir_na_principal(self.raiz, {} if commit is None else {"commit": commit})
+
+    def test_o_que_fundiu_passa(self):
+        self.git("checkout", "-q", self.fundido)
+        self.exigir(self.fundido)
+
+    def test_recusas(self):
+        casos = {
+            "imagens de um ramo por fundir": (self.fundido, self.por_fundir),
+            "HEAD num ramo por fundir": (self.por_fundir, self.fundido),
+            "sem commit": (self.fundido, None),
+            "commit que nao e um sha": (self.fundido, "--all"),
+            "commit desconhecido": (self.fundido, "f" * 40),
+        }
+        for caso, (head, commit) in casos.items():
+            with self.subTest(caso):
+                self.git("checkout", "-q", head)
+                with self.assertRaises(aplicar.Recusado):
+                    self.exigir(commit)
+
+    def test_arvore_suja_recusa(self):
+        self.git("checkout", "-q", self.fundido)
+        (self.raiz / "a").write_text("2", encoding="utf-8")
+        with self.assertRaisesRegex(aplicar.Recusado, "por committar"):
+            self.exigir(self.fundido)
 
 
 class TestFormaDaLoja(unittest.TestCase):

@@ -244,7 +244,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         so_staging(args.ambiente, os.environ.get("KAMBA_ENV"))
         lidos = publicar(args.raiz, Registo(args.ligar, contexto_tls(args.juncao)))
-        escrever(args.raiz, lidos)
+        # O `aplicar` so aplica imagens de um commit da principal (KAM-349), e le-o daqui.
+        escrever(args.raiz, lidos | {"commit": arvore(args.raiz)[1]})
     except RecusadoError as erro:
         print(f"imagens: {erro}", file=sys.stderr)
         return 3

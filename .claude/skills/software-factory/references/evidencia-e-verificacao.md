@@ -219,12 +219,13 @@ que estava errada, porque apagar um erro sem o nomear é o mesmo defeito ao cont
 O que é verdade hoje:
 
 1. **O CI existe e bloqueia.** Dos 18 gates de `specs/01_Engineering_Standards_e_Handoff.md` §4
-   correm os que `docs/ci.md` §3 lista, e **onze bloqueiam o merge** pela porta final «gates do
-   KAM-002». Os restantes continuam a ser o alvo. **Dois pormenores que enganam:** o *gate* 5 está
-   **reservado e falha de propósito** — tem `continue-on-error` e não está no `needs` da porta
-   final —, pelo que um PR com o gate 5 vermelho e tudo o mais verde está pronto a fundir; e um
+   correm os que `docs/ci.md` §3 lista, e **doze bloqueiam o merge** pela porta final «gates do
+   KAM-002». Os restantes continuam a ser o alvo. **Dois pormenores que enganam:** o *gate* 5
+   **bloqueia desde o KAM-335** (até lá estava reservado, com `continue-on-error` e fora do
+   `needs`, e um vermelho dele não travava nada; quem ainda o ler assim funde um PR partido); e um
    gate novo que entre no `needs` tem de entrar também no `esperados=N` escrito à mão dessa porta,
-   senão ela falha.
+   senão ela falha. Esse `N` é à mão **de propósito**, e o KAM-349 deixou-o assim: derivado do
+   próprio `needs`, a contagem deixava de ver um gate que saísse dele.
 2. **A auditoria de changeset é obrigatória.** `git status --short` e `git diff --stat` comparam o
    que mudou com o que era suposto mudar. Uma edição em lote por script fecha com a leitura do
    diff, não com a confiança no script. O `.gitattributes` fixa LF para que um documento não

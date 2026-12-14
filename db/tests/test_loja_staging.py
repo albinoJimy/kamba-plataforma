@@ -117,6 +117,10 @@ class Ensaio(unittest.TestCase):
         remendo = mock.patch.dict(os.environ, limpo, clear=True)
         remendo.start()
         self.addCleanup(remendo.stop)
+        # A guarda da principal (KAM-349) tem o seu ensaio no `test_aplicar`; aqui le-se o git de um ramo por fundir.
+        principal = mock.patch.object(loja._ferramentas()[0], "exigir_na_principal")
+        principal.start()
+        self.addCleanup(principal.stop)
         self.cluster = Falso()
 
     def env_file(self, **mudancas: str | None) -> Path:

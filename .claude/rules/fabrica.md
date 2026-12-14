@@ -42,6 +42,27 @@ dependem de haver ticket. Origem: KAM-316.
   revê>`.** A palavra-chave fica em inglês, porque é por ela que o `ponytail-debt`
   procura. Um atalho sem limite escrito é defeito, não atalho.
 
+## Coordenação entre sessões e lições
+
+Decisões do fundador de 2026-12-14 (E5 a E7; KAM-346 a KAM-349).
+
+- **Quem afirma o estado da principal faz `git fetch publico` antes**, na mesma mensagem.
+  «Já está na `main`», «a `main` tem N», «ninguém tem o número» ditos com um *fetch* velho
+  são afirmações sobre outra árvore.
+- **Em `staging` só se aplica o que já fundiu.** O `k3s_staging aplicar` e a `loja_staging`
+  recusam um commit fora de `publico/main` (KAM-349); não se contornam. Uma migração de um
+  ramo por fundir na base de `staging` não se desfaz com outro `aplicar`.
+- **Contagens não se escrevem à mão onde o código ou o catálogo as dão.** Onde a mão é o
+  oráculo de propósito (o `ESPERADOS` dos contratos, o `esperados=N` da porta final),
+  diz-se no comentário porquê.
+- **Um diff no fluxo do cliente** (`chr`, `consentimento`, `modos`, `hnd`, `outbound`,
+  `resposta`, os nós do AGR) leva a estação «jornada do cliente», com as invariantes
+  I1–I4, e o ticket só fecha com a medição em `staging` feita (G3).
+- **Uma dívida que exige código é ticket**, e até lá tem dono e prazo na tabela de
+  `docs/dividas-documentais.md` (G4).
+- **Cada incidente fecha com o portão que o teria apanhado, nomeado na evidência** (E7).
+  Uma correcção sem portão deixa a classe aberta.
+
 ## Autoridade
 
 - **Alterar um gate é decisão do fundador.** Mudar o que um gate corre, o critério

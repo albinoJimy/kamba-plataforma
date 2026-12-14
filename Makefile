@@ -896,6 +896,9 @@ mermaid:
 ci-3c:
 	@echo "==> gate 3c: coerencia do backlog"
 	@$(PYTHON) -c "import sys; sys.path.insert(0, 'tools'); from lint_backlog.cli import main; sys.exit(main(['--root', '$(ROOT)', 'check']))"
+	@# G3 e G4 (KAM-347, KAM-348): uma semana em aviso, decisao do fundador de 2026-12-14; tirar o --aviso e dele.
+	@$(PYTHON) -c "import sys; sys.path.insert(0, 'tools'); from lint_backlog.staging import main; sys.exit(main(['--root', '$(ROOT)', '--aviso']))"
+	@$(PYTHON) -c "import sys; sys.path.insert(0, 'tools'); from lint_backlog.dividas import main; sys.exit(main(['--root', '$(ROOT)', '--aviso']))"
 
 ## chatwoot-spike: o spike do L7 (KAM-019) contra um Chatwoot 4.18 real
 chatwoot-spike:

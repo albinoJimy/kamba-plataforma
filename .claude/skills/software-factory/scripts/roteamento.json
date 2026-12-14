@@ -51,6 +51,12 @@
       "comandos": [
         {
           "cmd": "(cd tools && python -m lint_backlog --root .. check)"
+        },
+        {
+          "cmd": "(cd tools && python -m lint_backlog.staging --root .. --aviso)"
+        },
+        {
+          "cmd": "(cd tools && python -m lint_backlog.dividas --root .. --aviso)"
         }
       ]
     },
@@ -691,6 +697,32 @@
       ],
       "nota": "A cadeia do alembic é sequencial: um segundo ramo com a revisão seguinte parte-a num buraco. Confirma que nenhum PR aberto tem outra revisão (gh pr list --json files).",
       "licao": "2026-11-08: duas 0037 em dois PRs abertos (#158, #159) e uma 0038 sobre uma 0037 que a main não tinha."
+    },
+    {
+      "regra": "O diff toca no fluxo do cliente: estação «jornada do cliente» na revisão",
+      "caminhos": [
+        "packages/core-ts/src/chr/*",
+        "packages/core-ts/src/consentimento/*",
+        "packages/core-ts/src/modos/*",
+        "packages/core-ts/src/hnd/*",
+        "packages/core-ts/src/outbound/*",
+        "packages/core-ts/src/resposta/*",
+        "services/agr/src/kamba_agr/verticais/*",
+        "services/agr/src/kamba_agr/dono/*",
+        "services/agr/src/kamba_agr/concierge/*",
+        "services/agr/src/kamba_agr/handoff/*",
+        "services/agr/src/kamba_agr/turno.py",
+        "services/agr/src/kamba_agr/grafos.py",
+        "services/worker-canal/src/*"
+      ],
+      "gates": [],
+      "comandos": [
+        {
+          "cmd": "(cd tools && python -m lint_backlog.staging --root .. --aviso)"
+        }
+      ],
+      "nota": "Lança o revisor da estação com o diagrama do fluxo, as invariantes I1–I4 e o diff (references/revisao-adversarial.md, «A estação jornada do cliente»). O ticket só fecha com a caixa de staging medida (G3).",
+      "licao": "2026-12-14: um handoff_id derivado de um contador do checkpoint, o modo pausada sem saída e uma resposta suprimida para sempre passaram todos os gates e revisões, porque a revisão só via o diff."
     }
   ]
 }

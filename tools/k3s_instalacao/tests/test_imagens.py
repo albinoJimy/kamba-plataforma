@@ -369,8 +369,10 @@ class TestPublicar(unittest.TestCase):
             codigo = imagens.main(
                 ["imagens", "--ambiente", "staging", "--ligar", "x:1", "--juncao", "/x", "--raiz", str(self.raiz)])
         self.assertEqual(codigo, 0)
+        # KAM-349: com o commit de que sao, que o `aplicar` confere contra a principal.
         self.assertEqual(
-            json.loads((self.raiz / imagens.SAIDA).read_text(encoding="utf-8")), {"db/Dockerfile": "x"})
+            json.loads((self.raiz / imagens.SAIDA).read_text(encoding="utf-8")),
+            {"db/Dockerfile": "x", "commit": imagens.arvore(self.raiz)[1]})
 
     def test_escreve_o_ficheiro_dos_digests(self) -> None:
         (self.raiz / imagens.SAIDA).parent.mkdir(parents=True)
