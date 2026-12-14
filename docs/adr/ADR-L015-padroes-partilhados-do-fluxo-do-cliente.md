@@ -1,0 +1,195 @@
+# ADR-L015 — Dez padrões partilhados para o fluxo do cliente
+
+| Campo | Valor |
+|---|---|
+| Estado | **Proposto** — nada ratificado. O fundador aprovou a E8 a 2026-12-14 («Aprovo a E8»): a direcção e a construção do P8 e do P9. A forma de cada componente, as regras que o impõem e qualquer ligação a um *gate* continuam por decidir, padrão a padrão |
+| Data | 2026-12-14 |
+| Ticket | [KAM-350](../../specs/tickets/KAM-350.md) — os dez padrões em proposta, os *hooks* de edição (P8) e a skill de domínio (P9) |
+| Âmbito | Local (ver [`README.md`](README.md)): o código que fala com o cliente de WhatsApp — `packages/core-ts/src/{chr,consentimento,modos,hnd,outbound,resposta}/`, `services/agr/src/kamba_agr/` (os nós, o concierge, o *handoff*) e `services/worker-canal/src/`. Não muda nenhum *gate*, nenhum contrato de evento e nenhuma tabela |
+| Decisores | O fundador, padrão a padrão. Este ADR só propõe |
+| ADRs canónicos aplicáveis | — |
+| Documentos aplicáveis | [`../../.claude/skills/conversa-do-cliente/SKILL.md`](../../.claude/skills/conversa-do-cliente/SKILL.md) (P9, com as invariantes I1–I4 e a tabela acontecimento → comportamento); [`../../.claude/hooks/padroes_e8.py`](../../.claude/hooks/padroes_e8.py) (P8); a estação «jornada do cliente» da `software-factory` (KAM-346, E5) |
+| Substitui | — |
+
+## Contexto
+
+A 2026-12-14 o fundador ficou travado no WhatsApp de `staging` por seis defeitos que tinham
+passado todos os *gates* e todas as revisões:
+
+| # | Defeito | Classe | Padrão que a fecha |
+|---|---|---|---|
+| D1 | O `handoff_id` derivava de um contador do *checkpoint* (`sha256(thread_id:handoff_seq)`, `services/agr/src/kamba_agr/verticais/vendedor/nos.py:2939`) e colidiu com uma passagem antiga | id de contador mutável | P1 |
+| D2 | O modo `pausada` não tinha saída nem instrução ao cliente | estado sem saída | P2 |
+| D3 | Uma resposta do bot ficou suprimida para sempre pelo guarda | falha muda | P3, P4 |
+| D4 | A pergunta do primeiro contacto perdeu-se | estado que engole a mensagem | P2 |
+| D5 | «cancelar» estava na lista de palavras do PARAR | palavra com dois sentidos | P6 |
+| D6 | A confirmação do PARAR dizia ao cliente uma coisa que não acontecia | texto que promete sem prova | P3, P10 |
+
+A análise mostrou que **cada ticket reinventa o seu mecanismo** — um contador, uma pausa, um
+texto, uma chamada entre serviços — e que os bloqueios nascem nas costuras entre eles. As
+invariantes e as revisões (E1–E7, KAM-345 a KAM-349) apanham o defeito depois de escrito. Este
+ADR propõe a outra metade: **componentes partilhados com a regra dentro**, para que um agente
+novo nem consiga escrever o defeito.
+
+Três padrões vêm da análise dos repositórios da Kapso (`github.com/gokapso`), relatada pela
+sessão que conduziu a E8 e **não verificada neste ticket**: *hooks* que impõem invariantes por
+código e não por *prompt* (P8), uma skill curta que encaminha para as referências com uma tabela
+acontecimento → comportamento (P9) e documentação executável (P10). O que a Kapso não resolve —
+a saída por prazo, o aviso imposto pelo sistema e a resposta composta antes de o modo mudar —
+resolvem-no o P2, o P3 e o P4.
+
+## Decisão proposta
+
+Dez padrões. Cada um diz o defeito que fecha, a forma do componente e a regra que o impõe. Os
+caminhos são **propostas**: o P8 lê os do P1 e do P3 para saber quando passa de aviso a recusa.
+
+### P1 — `id_estavel(dominio, semente)`
+
+- **Fecha:** a classe do `turn_seq` e do `handoff_seq` (D1; a dívida 134, do KAM-114 ao KAM-333).
+  Um contador do *checkpoint* reinicia com o *thread*, com a re-execução ou com a migração do
+  estado, e o id derivado dele repete-se.
+- **Forma:** uma função, igual nas duas linguagens, em `libs/py-core/src/kamba_core/id_estavel.py`
+  e `packages/core-ts/src/id_estavel/index.ts`. `id_estavel(dominio, semente)` devolve
+  `sha256(dominio + ":" + semente)` em hexadecimal. O `dominio` separa os espaços (`handoff`,
+  `draft`, `oferta`), e a **semente é imutável**: o `wamid` da mensagem que causou o acto, ou o
+  `turn_id`. Nunca um contador do *checkpoint*, nunca um valor lido de `estado.get(...)` que o
+  estado possa reescrever. Um ensaio partilhado fixa o mesmo resultado nas duas linguagens.
+- **Regra:** o *hook* do P8 recusa um `hashlib.sha256` ou `createHash("sha256")` com um `*_seq`
+  ou um `estado.get(` a cinco linhas, fora do `id_estavel`. Hoje avisa, porque o componente não
+  existe. Medido sobre a árvore a 2026-12-14: **cinco** sítios em código —
+  `concierge/maquina.py:97` e `:133`, `guardas/classificador.py:92`, `verticais/vendedor/nos.py:2559`
+  e `:2942`. Migrar um id que já está gravado muda a chave de idempotência: cada sítio é decisão
+  do ticket do vendedor que o corrigir, não deste.
+
+### P2 — Molde único de máquinas de estados
+
+- **Fecha:** o modo `pausada` sem saída (D2) e o primeiro contacto que engole a pergunta (D4).
+  Cada máquina — os modos da conversa, a passagem a humano, a encomenda, o *onboarding* — foi
+  escrita à mão, e nenhuma obrigava a dizer como se sai.
+- **Forma:** uma tabela declarativa por máquina, carregada por um validador comum. Cada estado
+  diz as transições, com o gatilho. **Cada estado não-normal** (tudo o que não é o bot a
+  responder) declara três campos obrigatórios: a **saída por prazo** (a duração e o estado de
+  destino), o **texto ao cliente** (um id do catálogo do P3) e o **destino da mensagem que chega
+  nesse estado** (respondida, guardada e reprocessada à saída, ou entregue a um humano). A tabela
+  dos modos de hoje está em `packages/core-ts/src/modos/transicoes.ts`.
+- **Regra:** a máquina **valida-se ao carregar**. Um estado não-normal sem prazo, sem texto ou
+  sem destino da mensagem faz o serviço recusar o arranque, e um ensaio do molde carrega todas
+  as máquinas registadas. A invariante I2 da skill do P9 é a mesma regra, lida pelo revisor.
+
+### P3 — Caminho único de envio e catálogo de textos de fonte única
+
+- **Fecha:** a resposta suprimida sem nada no lugar (D3) e o texto que promete o que não
+  acontece (D6). Os textos ao cliente vivem hoje em constantes `MSG_*` e `TEXTO_*` espalhadas
+  pelos serviços.
+- **Forma:** um catálogo, `canon/textos-ao-cliente.yaml`, de onde um gerador escreve
+  `libs/py-core/src/kamba_core/textos/catalogo.py` e `packages/core-ts/src/textos/catalogo.ts`.
+  Cada texto tem `id`, `texto`, `botoes` (ids de intenção do P6) e **`accao_seguinte`,
+  obrigatório**: o que o cliente pode fazer a seguir, dito no próprio texto. Um só caminho envia
+  ao cliente, e recebe um id do catálogo, não uma *string*. **Uma supressão envia a substituta**
+  que o catálogo associa ao caso — nunca nada.
+- **Regra:** o *hook* do P8 recusa uma constante `MSG_*` ou `TEXTO_*` nova em código quando o
+  catálogo existir; hoje avisa. O gerador corre num ensaio que falha se o gerado divergir da
+  fonte. **163** constantes `MSG_*`/`TEXTO_*` em código a 2026-12-14 (medido com o padrão do
+  *hook*): a migração é por ticket, a começar pelos textos do PARAR e da pausa.
+
+### P4 — A resposta leva a versão do modo da composição
+
+- **Fecha:** o guarda que suprime para sempre (D3): compara a resposta com o modo **actual**, e
+  uma resposta composta antes de uma mudança de modo, ou depois de uma pausa já desfeita, fica
+  calada sem razão. A análise do guarda está em `packages/core-ts/src/modos/guarda.ts`.
+- **Forma:** o modo da conversa tem uma **versão** que sobe a cada transição. A resposta leva a
+  versão do momento em que foi composta, e o guarda compara versões: entrega se for a mesma,
+  suprime **com substituta** (P3) se for anterior. As pausas passam a **eventos ordenados no
+  *outbox***, com a versão, em vez de chamadas *fire-and-forget* entre serviços.
+- **Regra:** o guarda não aceita uma resposta sem versão (erro de tipo em TS, recusa em Python),
+  e um ensaio cobre a resposta composta antes da pausa e entregue depois dela.
+
+### P5 — Contrato único entre serviços
+
+- **Fecha:** a recusa entre serviços que o chamador lê como sucesso, ou repete sem fim — a mesma
+  costura onde o HND recusou passagens sem rasto (KAM-333).
+- **Forma:** todo o erro de uma rota interna tem a forma `{codigo, repetivel, motivo}`. **Toda a
+  recusa fica registada** no *log* de quem recusa, com o `codigo`. O cliente da rota decide por
+  `repetivel`, não pelo estado HTTP nem pelo texto do `motivo`.
+- **Regra:** um ensaio de contrato por rota interna (a forma do erro), e o cliente partilhado é
+  o único que as chama: quem chama `fetch` ou `httpx` a uma rota interna à mão sai no P7.
+
+### P6 — Catálogo de intenções e de palavras
+
+- **Fecha:** «cancelar» no PARAR (D5) — a mesma palavra a querer dizer «não quero mais
+  mensagens» e «não quero esta encomenda».
+- **Forma:** um catálogo de intenções. Os botões enviam **ids de intenção**, nunca o texto do
+  botão. As listas de palavras (o PARAR, os botões, as intenções do Vendedor) declaram-se lá, e
+  uma **verificação de colisões** recusa a mesma palavra, normalizada, em duas intenções.
+  Junta-se a **tabela dos erros da Graph** com a acção de cada código — `repetir`, `corrigir` ou
+  `desistir` —, com o **131030** lá escrito (destinatário fora da lista permitida: `corrigir`,
+  não `repetir`), e com a regra de que um `retry_after` **não se sobrepõe** a «não repetir».
+- **Regra:** a verificação de colisões e a tabela da Graph correm num ensaio; um código da Graph
+  sem linha na tabela cai em `desistir` com registo, nunca em `repetir`.
+
+### P7 — Moldes para o que se cria muitas vezes
+
+- **Fecha:** a reinvenção. Cada rota interna, estado, texto ou nó novo do AGR começa de uma
+  página em branco, e é aí que o contador, a pausa sem saída e o texto solto entram.
+- **Forma:** moldes, ou um gerador, para **rota interna nova** (com o contrato do P5), **estado
+  novo** (com os três campos do P2), **texto novo** (uma entrada do catálogo do P3, com
+  `accao_seguinte`) e **nó novo do AGR** (com o `id_estavel` do P1 e o envio pelo caminho do P3).
+- **Regra:** a skill do P9 manda usar o molde; o *hook* do P8 apanha o que se escreve à mão.
+
+### P8 — *Hooks* de edição
+
+- **Fecha:** a regra que vive só no *prompt* e que um agente novo não leu.
+- **Forma:** *hooks* `PreToolUse` do Claude Code sobre `Edit`, `Write` e `MultiEdit`, declarados
+  em `.claude/settings.json` e escritos em `.claude/hooks/padroes_e8.py`. Olham só para o texto
+  que a edição **acrescenta**, em código fora dos ensaios, e respondem com a mensagem que aponta
+  para o padrão. **Construído neste ticket** para o P1 e o P3: avisam enquanto o componente não
+  existir e recusam quando existir. Nunca autorizam nada (não devolvem `allow`), e uma entrada
+  ilegível deixa passar com aviso no *stderr*.
+- **Regra:** o próprio *hook*, com o ensaio `.claude/hooks/tests/test_padroes_e8.py`. Ligar o
+  ensaio a um *gate* (por exemplo, ao lado das `suites-da-fabrica`) é decisão do fundador.
+
+### P9 — Skill de domínio
+
+- **Fecha:** o agente que mexe no fluxo sem saber o que o resto do fluxo promete ao cliente.
+- **Forma:** `.claude/skills/conversa-do-cliente/` — um `SKILL.md` curto que encaminha («vais
+  mexer em X, lê Y»), as invariantes I1–I4, a tabela acontecimento → comportamento obrigatório,
+  uma referência por superfície com o ficheiro e a linha da peça principal, e um `FILEMAP.md`
+  gerado por guião. **Construída neste ticket.**
+- **Regra:** a `description` faz a skill disparar sempre que o trabalho toca numa das
+  superfícies; o FILEMAP regenera-se e um ensaio falha se divergir da árvore.
+
+### P10 — Documentação executável, e não afirmar sem evidência
+
+- **Fecha:** o texto que promete o que não acontece (D6) e a referência que envelhece calada.
+- **Forma:** cada promessa de um texto ao cliente («deixa de receber mensagens», «a loja
+  responde até amanhã») nomeia, no catálogo, o ensaio que a prova. Cada exemplo de uma referência
+  da skill é um ensaio ou um comando que corre. Uma afirmação sobre o comportamento do fluxo,
+  num ticket ou numa referência, cita o ensaio, o comando ou o `ficheiro:linha`; sem isso é
+  `NÃO VERIFICADO`.
+- **Regra:** um ensaio que lê o catálogo e falha num texto com promessa sem ensaio nomeado; o
+  FILEMAP do P9 é o primeiro documento gerado.
+
+## Consequências
+
+- **O que este ticket entrega:** o P8 (os *hooks*, em aviso) e o P9 (a skill). O resto é
+  proposta, e **entra com as correcções do vendedor**, que ainda esperam decisão do fundador.
+- **Quando o `id_estavel` ou o catálogo aparecerem, o *hook* passa a recusar sozinho**, sem PR
+  ao *hook*. É uma mudança de comportamento do ambiente de todos os agentes que nasce de um
+  ficheiro novo: quem o criar diz no PR que liga a recusa.
+- **Falsos alarmes do P1:** o `estado.get(` a cinco linhas apanha também uma semente imutável
+  lida do estado (`classificador.py:92` usa o `turn_id`). Com o `id_estavel` a existir, isso é o
+  pretendido: o id passa pelo `id_estavel` de qualquer forma.
+- **O que fica por decidir pelo fundador:** a forma de cada componente (P1–P7, P10); ligar o
+  ensaio dos *hooks* a um *gate*; e ligar a validação das máquinas, do catálogo e das colisões
+  aos *gates* que já existem.
+
+## Alternativas consideradas
+
+- **Só invariantes e revisão (E1–E7).** Apanham o defeito depois de escrito, numa revisão que
+  depende de quem a faz; os seis defeitos de 2026-12-14 passaram por revisões. Mantêm-se, e este
+  ADR acrescenta-lhes os componentes.
+- **Lints no CI em vez de *hooks*.** Apanham no PR, depois de o agente construir em cima do
+  defeito. Os *hooks* apanham na edição; os lints entram com os componentes, por decisão do
+  fundador.
+- **Uma regra na `software-factory`.** É *prompt*: um agente que não a carrega não a vê. A
+  skill do P9 dispara pela `description`, e o P8 não depende de nenhum *prompt*.
