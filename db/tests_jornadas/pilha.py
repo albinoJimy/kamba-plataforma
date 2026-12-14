@@ -14,8 +14,9 @@ O que **nao** e de producao, e porque:
 
 - o Graph e o `tools/meta-sim` (KAM-265), com dois destinatarios que recusa sempre
   (por `to`: a jornada desses clientes nao lhes da BSUID, para a saida usar o telefone);
-- o HND em `dev` nao envia nada ao cliente (`hnd_servidor.ts`, o `enviar` so fora de
-  `dev`): o fim do atendimento e as mensagens do agente nao se vem aqui, so no Chatwoot;
+- o HND em `dev` so envia ao cliente com a base do Graph falso, que a pilha lhe da
+  (`hnd_servidor.ts`, KAM-346): sem ela o «colega a caminho» nao saia e a I1 do pedido
+  de uma pessoa nunca se cumpria;
 - o Chatwoot e o `ChatwootFalso` abaixo: responde as nove rotas que o HND usa e
   assina os *callbacks* como o Chatwoot 4.18 (`assinatura.ts`);
 - a conta de atendimento do tenant entra pela base e pelo ambiente do HND, porque o
@@ -345,6 +346,8 @@ class Pilha:
                     "KAMBA_HND_IDENTITY_DB_URL": url_da_base("identity"),
                     "KAMBA_HND_CALLBACK_URL": hnd,
                     "KAMBA_CHATWOOT_URL": self.chatwoot.base,
+                    # Com a base do Graph falso o HND envia ao cliente tambem em `dev`.
+                    "KAMBA_META_GRAPH_BASE": base_do_graph,
                     "KAMBA_AGR_URL": f"http://127.0.0.1:{self.porta_do_agr}",
                 },
                 "hnd",

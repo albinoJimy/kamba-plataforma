@@ -522,6 +522,9 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
     ("worker-canal-consumidor", "KAMBA_META_GRAPH_BASE"): (
         "so existe em `dev`; fora dele o consumidor recusa-a", None,
     ),
+    ("worker-canal-entrada", "KAMBA_META_GRAPH_BASE"): (
+        "so existe em `dev`, para o aviso ir ao Graph falso (KAM-346); fora dele a entrada recusa-a", None,
+    ),
     ("com", "COM_DELIVERY_ENABLED"): ("bandeira: so «1» a liga, e esta desligada no Piloto", None),
     ("com", "COM_RESERVA_NA_CRIACAO"): ("bandeira do KAM-279: so «1» a liga, e `prod` nao a liga", None),
     ("com", "KAMBA_SECRET_KEK_CONTACT_DEK"): (
