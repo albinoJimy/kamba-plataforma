@@ -12,7 +12,10 @@ fila descartaveis do `db/gate_bd.py`:
 
 O que **nao** e de producao, e porque:
 
-- o Graph e o `tools/meta-sim` (KAM-265), com dois destinatarios que recusa sempre;
+- o Graph e o `tools/meta-sim` (KAM-265), com dois destinatarios que recusa sempre
+  (por `to`: a jornada desses clientes nao lhes da BSUID, para a saida usar o telefone);
+- o HND em `dev` nao envia nada ao cliente (`hnd_servidor.ts`, o `enviar` so fora de
+  `dev`): o fim do atendimento e as mensagens do agente nao se vem aqui, so no Chatwoot;
 - o Chatwoot e o `ChatwootFalso` abaixo: responde as nove rotas que o HND usa e
   assina os *callbacks* como o Chatwoot 4.18 (`assinatura.ts`);
 - a conta de atendimento do tenant entra pela base e pelo ambiente do HND, porque o
@@ -466,6 +469,7 @@ class Pilha:
             do_GET = do_POST = _responder  # noqa: N815
 
         if not esperar_por(lambda: not responde(porta), 15):
+            self._esperar(self._lancar_o_agr(), porta)
             raise AssertionError("o AGR nao largou a porta")
         self._avariado = ThreadingHTTPServer(("127.0.0.1", porta), Avariado)
         threading.Thread(target=self._avariado.serve_forever, daemon=True).start()
@@ -489,14 +493,22 @@ class Pilha:
 
     # -- o que sai para o cliente -------------------------------------------
 
-    def enviados_ao_graph(self, telefone: str) -> list[dict]:
-        """Os envios que o Graph falso aceitou para este destinatario, pela ordem."""
+    def enviados_ao_graph(self, telefone: str, bsuid: str | None = None) -> list[dict]:
+        """Os envios ao Graph falso para este destinatario, pela ordem.
+
+        A saida escreve `recipient` com o BSUID quando o contacto o tem, e `to` com o
+        telefone so na falta (`outbound/cliente.ts`, `baseDaMeta`): conta os dois.
+        """
         codigo, corpo = pedir("GET", self.porta_do_graph, "/ensaio/registo")
         if codigo != 200:
             raise AssertionError(f"o Graph falso nao deu o registo ({codigo})")
         return [
             p for p in json.loads(corpo)["pedidos"]
-            if p["caminho"].endswith("/messages") and (p.get("corpo") or {}).get("to") == telefone
+            if p["caminho"].endswith("/messages")
+            and (
+                (p.get("corpo") or {}).get("to") == telefone
+                or (bsuid is not None and (p.get("corpo") or {}).get("recipient") == bsuid)
+            )
         ]
 
     def ler(self, consulta: str, *valores) -> list[tuple]:

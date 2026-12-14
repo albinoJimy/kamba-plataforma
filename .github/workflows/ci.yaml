@@ -484,7 +484,7 @@ jobs:
   # invariantes do que chega ao cliente. **Nao bloqueia**: corre uma semana em
   # aviso a medir falsos alarmes, e torna-lo bloqueante e decisao do fundador.
   # Fora do `needs` do agregador e dos contextos exigidos do *ruleset*.
-  # ADR-L015
+  # ADR-L016
   gate-g1-jornadas:
     name: "gate G1 — jornadas do cliente (aviso, nao bloqueia)"
     runs-on: ubuntu-latest

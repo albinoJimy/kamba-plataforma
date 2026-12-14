@@ -1,4 +1,4 @@
-# ADR-L015 — As jornadas do cliente (G1) correm em aviso durante uma semana de medição
+# ADR-L016 — As jornadas do cliente (G1) correm em aviso durante uma semana de medição
 
 | Campo | Valor |
 |---|---|

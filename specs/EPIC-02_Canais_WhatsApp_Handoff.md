@@ -4572,7 +4572,7 @@ Testes: as suites do core-ts, do worker-canal e do AGR, e o WhatsApp em staging.
 | Dependências | KAM-343 |
 | Bloqueia | — |
 | Responsável sugerido | Engenheiro de Plataforma, com o Engenheiro de Canais |
-| Documentos de referência | `../db/tests_jornadas/` (`pilha.py`, `invariantes.py`, `test_jornadas.py`), `../packages/core-ts/tests/modos.vivacidade.test.ts`, `../packages/core-ts/src/modos/transicoes.ts`, `../services/agr/tests/contadores_ast.py`, `../services/agr/tests/test_invariantes_do_cliente.py`, `../tools/meta-sim/src/graph.ts`, `../docs/adr/ADR-L015-jornadas-do-cliente-em-aviso.md`, `../docs/ci.md` §2 e §3 |
+| Documentos de referência | `../db/tests_jornadas/` (`pilha.py`, `invariantes.py`, `test_jornadas.py`), `../packages/core-ts/tests/modos.vivacidade.test.ts`, `../packages/core-ts/src/modos/transicoes.ts`, `../services/agr/tests/contadores_ast.py`, `../services/agr/tests/test_invariantes_do_cliente.py`, `../tools/meta-sim/src/graph.ts`, `../docs/adr/ADR-L016-jornadas-do-cliente-em-aviso.md`, `../docs/ci.md` §2 e §3 |
 
 ### Contexto
 
@@ -4587,7 +4587,7 @@ Que cada defeito de conversa conhecido tenha uma jornada que o mostra a vermelho
 1. **I1 a I4 como código.** I1 (cada mensagem do cliente tem saída útil em 60 s, *proposta*: envio aceite ou espelho no Chatwoot; `suppressed_by_human` não conta) e I3 (nenhuma resposta suprimida sem substituta) em `db/tests_jornadas/invariantes.py`; I2 (cada modo fora de `bot` tem saída por prazo ou por um gesto do cliente que lhe foi ensinado) **gerada sobre a `TABELA`** de `transicoes.ts`, com canário; I4 (nenhum id de idempotência deriva de um contador do *checkpoint* sem semente estável) com a lista dos contadores **lida do código** por AST, e o `test_estado.py` a usá-la.
 2. **Dez jornadas obrigatórias e uma de base**, pelos serviços reais sobre o Graph falso e contra base e fila reais: primeiro contacto com pergunta e «Continuar»; pedido de uma pessoa; segundo pedido depois de uma passagem fechada; Chatwoot em baixo; «PARAR» a meio da resposta; «Cancelar» com carrinho; `pausada` com texto livre; resolvido com a conversa já em `pausada`; erro definitivo da Graph (131030 e 10); falha do AGR que esgota as tentativas.
 3. **Cada jornada que falha hoje leva `@defeito("<nome>")`** com o defeito no comentário; só uma `InvarianteViolada` conta como falha esperada, e uma marcada que passa parte a suite.
-4. **Gate G1 em aviso** (`make ci-g1`, *job* `gate-g1-jornadas`): `continue-on-error`, fora do `needs` do agregador e do `make ci`, com o [ADR-L015](../docs/adr/ADR-L015-jornadas-do-cliente-em-aviso.md). Torná-lo bloqueante é passo seguinte, com a medição de uma semana entregue ao fundador.
+4. **Gate G1 em aviso** (`make ci-g1`, *job* `gate-g1-jornadas`): `continue-on-error`, fora do `needs` do agregador e do `make ci`, com o [ADR-L016](../docs/adr/ADR-L016-jornadas-do-cliente-em-aviso.md). Torná-lo bloqueante é passo seguinte, com a medição de uma semana entregue ao fundador.
 5. **Nenhum defeito do produto corrigido aqui**: as correcções esperam decisões do fundador.
 
 ### Definition of Done
@@ -4600,7 +4600,7 @@ Que cada defeito de conversa conhecido tenha uma jornada que o mostra a vermelho
 
 ```text
 És o executor do ticket KAM-345 da KAMBÁ (as jornadas do cliente e as invariantes E1).
-Lê specs/EPIC-02_Canais_WhatsApp_Handoff.md (bloco KAM-345), db/tests_jornadas/ e docs/adr/ADR-L015-jornadas-do-cliente-em-aviso.md.
+Lê specs/EPIC-02_Canais_WhatsApp_Handoff.md (bloco KAM-345), db/tests_jornadas/ e docs/adr/ADR-L016-jornadas-do-cliente-em-aviso.md.
 Objectivo: invariantes I1 a I4 como código e as jornadas pela pilha inteira, ligadas como gate G1 em aviso.
 Regras: não corrigir defeitos do produto; marcar cada jornada vermelha com o defeito; nada em prod nem em staging.
 Testes: make ci-g1, as suites do core-ts, do meta-sim, do worker-canal e do AGR.
@@ -4700,4 +4700,4 @@ Testes: make ci-g1, as suites do core-ts, do meta-sim, do worker-canal e do AGR.
 | 1.42 | Dezembro 2026 | **KAM-343, fase 5: a loja suspensa e a referência.** Critério 11: o cliente de um *tenant* ou canal suspenso recebe a `mensagem_estatica`, uma vez por contacto e bloco de 24 h. Critério 12, pelas decisões A e M1 do fundador de 2026-12-13: a recusa definitiva da referência publica o `payment.reference_failed`, que o AGR lê para avisar o cliente com a janela aberta, e a recusa ou o silêncio do dono na confirmação também o avisam. Por medir em *staging*. | Equipa KAMBÁ |
 | 1.43 | Dezembro 2026 | **KAM-343: o tecto dos avisos falhados (decisão 6A do fundador de 2026-12-13).** Ao 2.º aviso de consentimento esgotado na mesma conversa, o HND abre a passagem como o «Falar com a loja», no Chatwoot e sem prova de consentimento. Por medir em *staging*. | Equipa KAMBÁ |
 | 1.44 | Dezembro 2026 | **KAM-343: a referência que falha por avaria (decisão «avaria técnica A» do fundador, 2026-12-14).** Critério 12: o `order.created` que acaba na DLQ do `pay` publica o `payment.reference_failed` com o motivo `falha_tecnica`, na `v3` do contrato, e o cliente recebe o mesmo aviso; a revisão `0104` sobe a subscrição do AGR à `v3`; o gancho `naDlq` do `paraDlq` do core-ts, na transacção da entrada. Decisão 7 registada. | Equipa KAMBÁ (redigido por agente) |
-| 1.45 | Dezembro 2026 | **KAM-345 acrescentado e entregue no mesmo PR**, pela decisão do fundador de 2026-12-14 («Sim, tudo»): as invariantes I1 a I4 como código e as jornadas do cliente pela pilha inteira, ligadas como gate G1 em aviso (ADR-L015). Depende do KAM-343, cujo `Bloqueia` o ganha. | Equipa KAMBÁ |
+| 1.45 | Dezembro 2026 | **KAM-345 acrescentado e entregue no mesmo PR**, pela decisão do fundador de 2026-12-14 («Sim, tudo»): as invariantes I1 a I4 como código e as jornadas do cliente pela pilha inteira, ligadas como gate G1 em aviso (ADR-L016). Depende do KAM-343, cujo `Bloqueia` o ganha. | Equipa KAMBÁ |

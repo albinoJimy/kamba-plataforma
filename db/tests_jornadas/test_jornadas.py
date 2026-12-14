@@ -224,7 +224,9 @@ class Jornadas(unittest.TestCase):
         cliente.consentir()
         passagem = self._pedir_humano(cliente)
         cliente.dizer("PARAR", rotulo="PARAR em humano")
-        esperar(lambda: cliente.modo() == "pausada", 15)
+        if not esperar(lambda: cliente.modo() == "pausada", 15):
+            # Pre-condicao da jornada, nao a invariante: e erro do arnes.
+            raise AssertionError(f"o PARAR em humano nao pausou a conversa (modo {cliente.modo()!r})")
         codigo = self.pilha.chatwoot.resolver(self.pilha.porta_do_hnd, semente.TENANT, self.pilha.segredo_do_bot, passagem)
         if codigo >= 300:
             raise InvarianteViolada(f"o HND recusou o resolvido de uma conversa em pausada ({codigo})")
@@ -243,22 +245,21 @@ class Jornadas(unittest.TestCase):
         A I1 nao se pode cumprir para quem a Graph recusa; o que se afirma e o que a
         loja ve: a linha da saida em `failed`, com o codigo, sem repeticoes.
         """
-        for numero, codigo in ((RECUSADO_131030, "131030"), (RECUSADO_10, "10")):
-            with self.subTest(codigo=codigo):
-                cliente = Cliente(self.pilha, numero)
-                cliente.escrever("Ola")
-                cliente.contacto_id()
-                if not esperar(
-                    lambda: any(e == codigo and s == "failed" for s, e in cliente._saida())
-                ):
-                    raise InvarianteViolada(
-                        f"a recusa {codigo} da Graph nao ficou registada como falha definitiva "
-                        f"(saida: {cliente._saida()})"
-                    )
-                tentativas = len(self.pilha.enviados_ao_graph(numero))
-                time.sleep(10)
-                if len(self.pilha.enviados_ao_graph(numero)) > tentativas:
-                    raise InvarianteViolada(f"a Graph recusou com {codigo} e a saida repetiu o envio")
+        # Sem `subTest`: dentro dele o `expectedFailure` engolia um erro do arnes.
+        for numero, codigo in ((RECUSADO_131030, 131030), (RECUSADO_10, 10)):
+            # Sem BSUID, para a saida escrever `to` e o Graph falso o recusar.
+            cliente = Cliente(self.pilha, numero, com_bsuid=False)
+            cliente.escrever("Ola")
+            cliente.contacto_id()
+            if not esperar(lambda: any(e == codigo and s == "failed" for s, e in cliente._saida())):
+                raise InvarianteViolada(
+                    f"a recusa {codigo} da Graph nao ficou registada como falha definitiva "
+                    f"(saida: {cliente._saida()})"
+                )
+            tentativas = len(self.pilha.enviados_ao_graph(numero))
+            time.sleep(10)
+            if len(self.pilha.enviados_ao_graph(numero)) > tentativas:
+                raise InvarianteViolada(f"a Graph recusou com {codigo} e a saida repetiu o envio")
 
     # KAM-333: quando o turno do AGR falha de vez o *job* fica em `failed` e o
     # cliente nao recebe nada. Correccao aprovada: uma mensagem final na falha
@@ -275,7 +276,7 @@ class Jornadas(unittest.TestCase):
             self.pilha.reparar_o_agr()
         cliente.exigir_substitutas()
 
-    def test_11_conversa_sa(self) -> None:
+    def test_00_conversa_sa(self) -> None:
         """A linha de base: consentir e perguntar dao resposta. Se esta falha, o arnes falha."""
         cliente = Cliente(self.pilha)
         cliente.consentir()

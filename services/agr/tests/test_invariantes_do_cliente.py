@@ -29,7 +29,7 @@ class TestI4ContadoresDosIds(unittest.TestCase):
     def test_o_leitor_encontra_os_contadores_e_morde_o_canario(self) -> None:
         # Sem isto, um leitor que nao encontra nada passava as duas afirmacoes
         # abaixo em vazio.
-        self.assertTrue(contadores_de_ids())
+        self.assertLessEqual({"turn_seq", "handoff_seq"}, contadores_de_ids())
         self.assertEqual(contadores_de_ids([("canario.py", _CANARIO)]), {"x_seq"})
         self.assertEqual(
             escritas_sem_semente({"x_seq"}, [("canario.py", _CANARIO)]),

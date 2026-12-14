@@ -81,11 +81,11 @@ def esperar(condicao, segundos: float = PRAZO_DA_SAIDA_S, passo: float = 0.5) ->
 class Cliente:
     """Um contacto ficticio: assina o *webhook* como a Meta e afirma a I1 e a I3."""
 
-    def __init__(self, pilha, numero: str | None = None) -> None:
+    def __init__(self, pilha, numero: str | None = None, *, com_bsuid: bool = True) -> None:
         self.pilha = pilha
         # O indicativo `999` nao e de pais nenhum; os dois recusados vem do meta-sim.
         self.numero = numero or "999" + "".join(secrets.choice("0123456789") for _ in range(9))
-        self.utilizador = "AO." + secrets.token_hex(12).upper()
+        self.utilizador = "AO." + secrets.token_hex(12).upper() if com_bsuid else None
         self._antes = {linha[0] for linha in pilha.ler("SELECT contact_id FROM platform.contacts")}
         self.contacto: str | None = None
 
@@ -93,17 +93,14 @@ class Cliente:
 
     def _enviar(self, mensagem: dict) -> str:
         wamid = "wamid." + secrets.token_urlsafe(24)
-        item = {
-            "from": self.numero,
-            "from_user_id": self.utilizador,
-            "id": wamid,
-            "timestamp": str(int(time.time())),
-            **mensagem,
-        }
+        item = {"from": self.numero, "id": wamid, "timestamp": str(int(time.time())), **mensagem}
+        perfil = {"profile": {"name": "Cliente Jornada"}, "wa_id": self.numero}
+        if self.utilizador is not None:
+            item["from_user_id"] = perfil["user_id"] = self.utilizador
         valor = {
             "messaging_product": "whatsapp",
             "metadata": {"display_phone_number": "999000266001", "phone_number_id": semente.PHONE_NUMBER_ID},
-            "contacts": [{"profile": {"name": "Cliente Jornada"}, "user_id": self.utilizador, "wa_id": self.numero}],
+            "contacts": [perfil],
             "messages": [item],
         }
         corpo = json.dumps(
@@ -136,7 +133,17 @@ class Cliente:
 
     def aceites(self) -> list[dict]:
         """Os envios que o Graph aceitou para este numero, pela ordem."""
-        return [p for p in self.pilha.enviados_ao_graph(self.numero) if p["estado"] == 200]
+        return [p for p in self.pilha.enviados_ao_graph(self.numero, self.utilizador) if p["estado"] == 200]
+
+    def quieto(self, segundos: float = 4.0, tecto: float = 30.0) -> None:
+        """Espera que a saida acalme, para um envio atrasado nao contar a I1 do passo seguinte."""
+        fim = time.monotonic() + tecto
+        vistos, desde = len(self.aceites()), time.monotonic()
+        while time.monotonic() < fim and time.monotonic() - desde < segundos:
+            time.sleep(0.5)
+            agora = len(self.aceites())
+            if agora != vistos:
+                vistos, desde = agora, time.monotonic()
 
     def textos(self) -> list[str]:
         textos = []
@@ -183,6 +190,7 @@ class Cliente:
 
     def dizer(self, texto: str | None = None, *, botao: str | None = None, rotulo: str = "") -> str:
         """Envia e exige a I1 para esta mensagem."""
+        self.quieto()
         antes = len(self.aceites())
         wamid = self.escrever(texto) if botao is None else self.tocar(botao)
         self.exigir_saida([wamid], antes, rotulo or (texto or botao or ""))
@@ -240,3 +248,4 @@ class Cliente:
 
         if not esperar(aceitou):
             raise AssertionError(f"o «Continuar» nao registou o consentimento (modo {self.modo()!r})")
+        self.quieto()
