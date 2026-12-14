@@ -54,12 +54,17 @@ caminhos são **propostas**: o P8 lê os do P1 e do P3 para saber quando passa d
   `draft`, `oferta`), e a **semente é imutável**: o `wamid` da mensagem que causou o acto, ou o
   `turn_id`. Nunca um contador do *checkpoint*, nunca um valor lido de `estado.get(...)` que o
   estado possa reescrever. Um ensaio partilhado fixa o mesmo resultado nas duas linguagens.
-- **Regra:** o *hook* do P8 recusa um `hashlib.sha256` ou `createHash("sha256")` com um `*_seq`
-  ou um `estado.get(` a cinco linhas, fora do `id_estavel`. Hoje avisa, porque o componente não
-  existe. Medido sobre a árvore a 2026-12-14: **cinco** sítios em código —
-  `concierge/maquina.py:97` e `:133`, `guardas/classificador.py:92`, `verticais/vendedor/nos.py:2559`
-  e `:2942`. Migrar um id que já está gravado muda a chave de idempotência: cada sítio é decisão
-  do ticket do vendedor que o corrigir, não deste.
+- **Regra:** o *hook* do P8 recusa um hash que derive um id — `hashlib.*(`, `sha256(` importado,
+  `createHash(` com qualquer aspa e algoritmo, `uuid5(` — com um `*_seq` (ou `*Seq`) ou um
+  `estado.get(` a cinco linhas, fora do `id_estavel`. Hoje avisa, porque o componente não existe.
+  Medido sobre a árvore a 2026-12-14 (`python .claude/hooks/padroes_e8.py --medir`): **cinco**
+  sítios, dos quais **três** derivam de um contador — `concierge/maquina.py:97` (`draft_id`, de
+  `turn_seq`), `verticais/vendedor/nos.py:2559` (a oferta, de `turn_seq`) e `:2942` (`handoff_id`,
+  de `handoff_seq`) — e **dois** são falsos alarmes que já usam a semente imutável:
+  `concierge/maquina.py:133` (o literal `"turn_seq:"` com o `turn_id`) e
+  `guardas/classificador.py:92` (o `turn_id` lido do estado). Migrar um id que já está gravado
+  muda a chave de idempotência: cada sítio é decisão do ticket do vendedor que o corrigir, não
+  deste.
 
 ### P2 — Molde único de máquinas de estados
 
@@ -89,8 +94,11 @@ caminhos são **propostas**: o P8 lê os do P1 e do P3 para saber quando passa d
   que o catálogo associa ao caso — nunca nada.
 - **Regra:** o *hook* do P8 recusa uma constante `MSG_*` ou `TEXTO_*` nova em código quando o
   catálogo existir; hoje avisa. O gerador corre num ensaio que falha se o gerado divergir da
-  fonte. **163** constantes `MSG_*`/`TEXTO_*` em código a 2026-12-14 (medido com o padrão do
-  *hook*): a migração é por ticket, a começar pelos textos do PARAR e da pausa.
+  fonte. **36** constantes `MSG_*`/`TEXTO_*` com valor de texto no código do produto, fora dos
+  textos ao lojista (`verticais/dono/`, `kamba_agr/dono/`), a 2026-12-14
+  (`python .claude/hooks/padroes_e8.py --medir`): a migração é por ticket, a começar pelos textos
+  do PARAR e da pausa. Os textos ao lojista ficam fora deste catálogo até o fundador dizer se
+  entram.
 
 ### P4 — A resposta leva a versão do modo da composição
 
@@ -142,9 +150,15 @@ caminhos são **propostas**: o P8 lê os do P1 e do P3 para saber quando passa d
 - **Forma:** *hooks* `PreToolUse` do Claude Code sobre `Edit`, `Write` e `MultiEdit`, declarados
   em `.claude/settings.json` e escritos em `.claude/hooks/padroes_e8.py`. Olham só para o texto
   que a edição **acrescenta**, em código fora dos ensaios, e respondem com a mensagem que aponta
-  para o padrão. **Construído neste ticket** para o P1 e o P3: avisam enquanto o componente não
-  existir e recusam quando existir. Nunca autorizam nada (não devolvem `allow`), e uma entrada
-  ilegível deixa passar com aviso no *stderr*.
+  para o padrão. **Construído neste ticket** para o P1 e o P3, no código do produto (`packages/`,
+  `services/`, `libs/`; um worktree em `.claude/worktrees/` lê-se como a sua própria árvore):
+  avisam enquanto o componente não existir e recusam quando existir. Nunca autorizam nada (não
+  devolvem `allow`), e uma entrada ilegível deixa passar com aviso no *stderr*.
+- **Limite:** o *hook* só vê o `Edit`, o `Write` e o `MultiEdit`. **Uma escrita pelo `Bash`**
+  (heredoc, `sed`, um guião Python) **ou pelo `NotebookEdit` passa-lhe ao lado**, e é a prática
+  corrente nesta máquina. O que fecha esse caminho são os ensaios e os *lints* que entram com
+  cada componente (o do P1, o gerador do P3), no CI, por decisão do fundador. Até lá, «nem
+  consiga escrever» é verdade para as ferramentas de edição, não para a *shell*.
 - **Regra:** o próprio *hook*, com o ensaio `.claude/hooks/tests/test_padroes_e8.py`. Ligar o
   ensaio a um *gate* (por exemplo, ao lado das `suites-da-fabrica`) é decisão do fundador.
 
@@ -176,9 +190,10 @@ caminhos são **propostas**: o P8 lê os do P1 e do P3 para saber quando passa d
 - **Quando o `id_estavel` ou o catálogo aparecerem, o *hook* passa a recusar sozinho**, sem PR
   ao *hook*. É uma mudança de comportamento do ambiente de todos os agentes que nasce de um
   ficheiro novo: quem o criar diz no PR que liga a recusa.
-- **Falsos alarmes do P1:** o `estado.get(` a cinco linhas apanha também uma semente imutável
-  lida do estado (`classificador.py:92` usa o `turn_id`). Com o `id_estavel` a existir, isso é o
-  pretendido: o id passa pelo `id_estavel` de qualquer forma.
+- **Falsos alarmes do P1:** a janela de cinco linhas apanha também uma semente imutável ao pé de
+  um contador ou lida do estado (`classificador.py:92` usa o `turn_id`; `maquina.py:133` tem o
+  literal `"turn_seq:"`). Com o `id_estavel` a existir, isso é o pretendido: o id passa pelo
+  `id_estavel` de qualquer forma.
 - **O que fica por decidir pelo fundador:** a forma de cada componente (P1–P7, P10); ligar o
   ensaio dos *hooks* a um *gate*; e ligar a validação das máquinas, do catálogo e das colisões
   aos *gates* que já existem.
@@ -192,4 +207,5 @@ caminhos são **propostas**: o P8 lê os do P1 e do P3 para saber quando passa d
   defeito. Os *hooks* apanham na edição; os lints entram com os componentes, por decisão do
   fundador.
 - **Uma regra na `software-factory`.** É *prompt*: um agente que não a carrega não a vê. A
-  skill do P9 dispara pela `description`, e o P8 não depende de nenhum *prompt*.
+  skill do P9 dispara pela `description`, e o P8 não depende de nenhum *prompt* — dentro do
+  limite das ferramentas que vê (§P8).

@@ -18,8 +18,8 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[4]
 SAIDA = Path(__file__).resolve().parents[1] / "FILEMAP.md"
 
-# As mesmas superficies do G3 (`tools/lint_backlog/staging.py`, KAM-347) e da estacao
-# «jornada do cliente» (KAM-346), com o nome que a skill lhes da.
+# As mesmas superficies do G3 (`tools/lint_backlog/staging.py`) e da estacao «jornada do
+# cliente», que chegam com o PR da estrutura anti-bloqueio (por fundir a 2026-12-14).
 SUPERFICIES = (
     ("CHR (entrada da mensagem)", "packages/core-ts/src/chr/"),
     ("Consentimento e PARAR", "packages/core-ts/src/consentimento/"),

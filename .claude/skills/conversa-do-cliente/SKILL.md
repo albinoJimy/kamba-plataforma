@@ -20,9 +20,11 @@ ficheiro. Esta skill encaminha: diz-te o que ler antes de mexer, e o que o resto
 | **I3** | Nenhuma resposta suprimida fica sem substituta | Que guarda, recusa ou *dedup* cala uma resposta, e o que sai em vez dela? |
 | **I4** | Nenhum id deriva de um contador mutável | Que id nasce de um `*_seq`, do estado ou de uma sequência que reinicia, e o que colide quando reinicia? |
 
-São as mesmas da estação «jornada do cliente» da `software-factory` (KAM-346). Os padrões que as
+São as mesmas da estação «jornada do cliente» da `software-factory`, que chega com o KAM-346
+(por fundir a 2026-12-14). Os padrões que as
 tornam impossíveis de partir estão no [`ADR-L015`](../../../docs/adr/ADR-L015-padroes-partilhados-do-fluxo-do-cliente.md),
-**em proposta**; os *hooks* do P1 e do P3 (`.claude/hooks/padroes_e8.py`) já avisam na edição.
+**em proposta**; os *hooks* do P1 e do P3 (`.claude/hooks/padroes_e8.py`) já avisam na edição, mas não veem o
+que escreves pelo `Bash`.
 
 ## Vais mexer em X, lê Y
 

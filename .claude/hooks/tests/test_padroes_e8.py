@@ -117,7 +117,55 @@ class TestP1(Base):
         self.assertEqual(self.avaliar(entrada)[0], "aviso")
 
 
+class TestP1FormasDoHash(Base):
+    """Os falsos negativos da revisao adversarial do KAM-350, cada um a morder."""
+
+    def test_cada_forma_de_hash_morde(self):
+        formas = {
+            "sha256 importado": "from hashlib import sha256\nh = sha256(f'{t}:{handoff_seq}'.encode())\n",
+            "hashlib.new": "h = hashlib.new('sha256', str(estado.get('handoff_seq')).encode())\n",
+            "sha1": "h = hashlib.sha1(f'{t}:{handoff_seq}'.encode())\n",
+            "uuid5": "h = uuid5(NS, f'{t}:{handoff_seq}')\n",
+        }
+        for nome, novo in formas.items():
+            with self.subTest(nome):
+                self.assertEqual(self.avaliar(edit(NOS, novo))[0], "aviso")
+        for nome, novo in {
+            "crase": "const h = createHash(`sha256`).update(String(state.handoffSeq));\n",
+            "maiusculas": "const h = createHash('SHA256').update(`${t}:${turn_seq}`);\n",
+        }.items():
+            with self.subTest(nome):
+                self.assertEqual(self.avaliar(edit(CHR, novo))[0], "aviso")
+
+    def test_uma_copia_do_caso_antigo_ao_lado_dele_morde(self):
+        copia = HANDOFF_ID.replace("_handoff_id", "_draft_id").replace("handoff_seq", "draft_seq")
+        self.assertEqual(self.avaliar(edit(NOS, HANDOFF_ID + copia, antigo=HANDOFF_ID))[0], "aviso")
+        self.criar(NOS, HANDOFF_ID)
+        self.assertEqual(self.avaliar(write(NOS, HANDOFF_ID + copia))[0], "aviso")
+
+    def test_fora_do_produto_nao_morde(self):
+        self.assertIsNone(self.avaliar(edit("tools/compra_real/base.py", HANDOFF_ID + 'MSG_X = "y"\n')))
+        self.assertIsNone(self.avaliar(edit("db/mutacoes.py", HANDOFF_ID)))
+
+    def test_num_worktree_a_raiz_e_a_do_worktree(self):
+        self.criar(h.ID_ESTAVEL[".py"])  # na arvore principal, nao no worktree
+        decisao, msg = self.avaliar(edit(".claude/worktrees/w1/" + NOS, HANDOFF_ID))
+        self.assertEqual(decisao, "aviso")
+        self.assertIn(NOS + " deriva", msg)
+        self.criar(".claude/worktrees/w1/" + h.ID_ESTAVEL[".py"])
+        self.assertEqual(self.avaliar(edit(".claude/worktrees/w1/" + NOS, HANDOFF_ID))[0], "deny")
+
+
 class TestP3(Base):
+    def test_constante_que_nao_e_texto_passa(self):
+        self.assertIsNone(self.avaliar(edit(NOS, "TEXTO_MAXIMO = 4096\n")))
+        self.assertIsNone(self.avaliar(edit(CHR, "export const TEXTO_MAXIMO: number = 4096;\n")))
+
+    def test_os_textos_ao_lojista_ficam_de_fora(self):
+        dono = "services/agr/src/kamba_agr/verticais/dono/nos.py"
+        self.assertIsNone(self.avaliar(edit(dono, 'MSG_STOCK = "Acabou o stock."\n')))
+
+
     def test_constante_nova_em_python_morde_em_aviso(self):
         decisao, msg = self.avaliar(edit(NOS, 'MSG_PAUSA = "A loja vai responder."\n'))
         self.assertEqual(decisao, "aviso")
@@ -166,8 +214,10 @@ class TestProcesso(unittest.TestCase):
             ficheiro = str(Path(raiz) / NOS)
             r = self.correr(json.dumps(edit(ficheiro, HANDOFF_ID)), raiz)
             self.assertEqual(r.returncode, 0)
+            self.assertTrue(r.stdout.isascii())  # o stdout do Windows nao e UTF-8
             saida = json.loads(r.stdout)
             self.assertIn("systemMessage", saida)
+            self.assertIn("\u00a7P1", saida["systemMessage"])
             self.assertNotIn("permissionDecision", saida["hookSpecificOutput"])  # nunca autoriza
 
             alvo = Path(raiz) / h.ID_ESTAVEL[".py"]

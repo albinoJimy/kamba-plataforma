@@ -74,8 +74,9 @@ completa dos ficheiros está no [`../FILEMAP.md`](../FILEMAP.md).
 - **Turno:** `services/agr/src/kamba_agr/turno.py:271`, `ExecutorDeTurnos`; grafos em `grafos.py:248`.
 - **Degradação:** `services/agr/src/kamba_agr/degradacao.py:267`; textos determinísticos em
   `verticais/vendedor/degradado/textos.py`. Falha de infra sobe como 503 e o job volta à fila.
-- **Ids por contador (I4), medidos pelo *hook* do P1:** `nos.py:2559` (oferta, `turn_seq`) e
-  `:2942` (`handoff_seq`); `concierge/maquina.py:97` (`draft_id`, `turn_seq`) e `:133`.
+- **Ids por contador (I4)**, medidos com `python .claude/hooks/padroes_e8.py --medir`:
+  `nos.py:2559` (oferta, `turn_seq`) e `:2942` (`handoff_seq`); `concierge/maquina.py:97`
+  (`draft_id`, `turn_seq`). O `maquina.py:133` também sai, mas já deriva do `turn_id`.
 - **Parte-se:** I4, e I3 quando o nó envia por baixo do guarda numa conversa que já mudou de modo.
 
 ## worker-canal
