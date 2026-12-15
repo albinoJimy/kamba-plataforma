@@ -4943,6 +4943,8 @@ Medido a 2026-12-15 sobre a `publico/main` `55eba280`. A toolchain correu em Doc
 - **BAIXA 9, CONFIRMADO — a 09 aceitava contagem a mais.** Corrigido: exige exactamente 2.
 - **BAIXA 10, CONFIRMADO — prosa.** Corrigida nos Detalhes, na *skill* e no *runbook*.
 
+**Depois da revisão, medido no compose de `staging`:** a entrada e o HND têm duas réplicas, e cada Pod conta só o que enviou. A G2 lê o `/metrics` de **todos os Pods** dos três processos (`pods_de`, pela etiqueta `app.kubernetes.io/name`; a conta do `puxar` já tem `get`/`list` em `pods`). O falso dá duas réplicas por serviço, e o ensaio confere que se leram as seis. **Gate 8:** as mutações do 10 e do 131030 passam a «voltam a repetir» (`corrigir` → `repetir`), e as duas do SQL dos modos levam contexto que as torna únicas; mais duas novas mordem o prazo da pausa (o PARAR e o colega à espera). `--aplicaveis`: 1406 conferidas, 0 não aplicáveis. As duas do `outbound` foram corridas à mão em Docker: 4 falhas em cada uma. As do `modos` dependem da base, e ficam para a prova nocturna.
+
 **O portão que teria apanhado cada desvio.** A G1 é o portão das 11 a 16 e da 09; a G2 é o da
 desistência em `staging`; os três alertas são o portão em produção.
 

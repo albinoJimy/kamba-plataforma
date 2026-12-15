@@ -125,7 +125,8 @@ process.stdout.write(t.split('\\n').filter((l) => /^(outbound_window_closed_tota
 """
 
 #: Os tres processos que enviam ao cliente, cada um com o seu registo da saida (KAM-353): o consumidor
-#: das respostas do AGR, a entrada dos avisos do gate e o HND dos textos dele. Uma replica cada.
+#: das respostas do AGR, a entrada dos avisos do gate e o HND dos textos dele. A entrada e o HND tem
+#: duas replicas em `staging`, e cada Pod conta so o que enviou: le-se o `/metrics` de todos.
 ENVIADORES = ("worker-canal-consumidor", "worker-canal-entrada", "worker-canal-hnd")
 
 #: As funcoes puras do guiao: o ensaio corre-as sozinhas.
@@ -406,14 +407,27 @@ def jornada_do_humano():
     cliente.exigir_substitutas()
 
 
+def pods_de(deployment):
+    """Os Pods de um servico, pela etiqueta dos manifestos (`gerar.py`, `NOME`)."""
+    feito = kubectl("-n", ESPACO, "get", "pods", "-l", "app.kubernetes.io/name=" + deployment,
+                    "--field-selector=status.phase=Running", "-o", "name", tempo=60)
+    return [l.strip() for l in feito.stdout.splitlines() if l.strip().startswith("pod/")] if feito.returncode == 0 else []
+
+
 def metricas():
-    """As linhas dos contadores dos tres processos que enviam; `None` quando um nao se leu."""
+    """As linhas dos contadores de cada Pod dos tres processos que enviam; `None` quando um nao se leu."""
     linhas = []
     for deployment in ESPEC["enviadores"]:
-        feito = no_pod(deployment, ESPEC["node_metricas"], "")
-        if feito.returncode != 0:
+        pods = pods_de(deployment)
+        if not pods:
             return None
-        linhas.append(feito.stdout)
+        for pod in pods:
+            feito = kubectl("-n", ESPACO, "exec", "-i", pod, "-c", deployment, "--",
+                            *(ESPEC["lancador"] + ["/bin/sh", "-c", NA_PASTA, ESPEC["node_metricas"]]),
+                            entrada="", tempo=60)
+            if feito.returncode != 0:
+                return None
+            linhas.append(feito.stdout)
     return "\n".join(linhas)
 
 

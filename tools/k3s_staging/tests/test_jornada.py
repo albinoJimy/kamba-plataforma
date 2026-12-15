@@ -68,16 +68,20 @@ KUBECTL = textwrap.dedent('''
     elif "secret" in args or "secrets" in args:
         d["leu_o_secret"] = True
         print("Error from server (Forbidden): secrets is forbidden", file=sys.stderr); sys.exit(1)
+    elif args[2:4] == ["get", "pods"]:
+        # Duas replicas por servico, como a entrada e o HND em `staging`.
+        nome = [a for a in args if a.startswith("app.kubernetes.io/name=")][0].split("=", 1)[1]
+        print("pod/%s-a" % nome); print("pod/%s-b" % nome)
     elif any("/metrics" in a for a in args):
-        # O `/metrics` de cada processo que envia: o falso poe a contagem toda no consumidor, e 0 nos outros.
-        if "deployment/worker-canal-consumidor" in args:
+        # O `/metrics` de cada Pod que envia: o falso poe a contagem toda no 1.o Pod do consumidor, 0 nos outros.
+        if "pod/worker-canal-consumidor-a" in args:
             lidas = d.get("metricas_lidas", 0); d["metricas_lidas"] = lidas + 1
             valor = 0 if avaria == "reinicio" and lidas else d.get("send_failed", 0) + (5 if avaria == "reinicio" else 0)
         else:
             valor = 0
         print('outbound_window_closed_total{motivo="SEND_FAILED"} %d' % valor)
         print('reply_suppressed_total{motivo="sem_turno"} 0', end="")
-        d.setdefault("metricas_de", []).append([a for a in args if a.startswith("deployment/")][0])
+        d.setdefault("metricas_de", []).append([a for a in args if a.startswith("pod/")][0])
         guardar()
     elif "deployment/worker-canal-entrada" in args:
         e = json.loads(sys.stdin.read())
@@ -278,10 +282,10 @@ class TestGuiao(unittest.TestCase):
         self.assertTrue(passo["ok"])
         self.assertGreater(passo["falhadas"], 0)
         self.assertEqual(passo["contadas"], passo["falhadas"])
-        # Os tres processos que enviam, antes e depois.
+        # Todos os Pods dos tres processos que enviam, antes e depois.
         self.assertEqual(sorted(set(self.lido()["metricas_de"])),
-                         ["deployment/worker-canal-consumidor", "deployment/worker-canal-entrada",
-                          "deployment/worker-canal-hnd"])
+                         sorted("pod/%s-%s" % (n, p) for n in ("worker-canal-consumidor", "worker-canal-entrada",
+                                                               "worker-canal-hnd") for p in "ab"))
 
     def test_uma_desistencia_sem_rasto_falha_e_limpa_na_mesma(self) -> None:
         feito = self.correr(KAMBA_AVARIA="sem_rasto")
