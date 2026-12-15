@@ -74,6 +74,7 @@ import {
   envioPeloSaida,
 } from "@kamba/core-ts/resposta";
 import { EnvSecretProvider, Secrets, cofreDosTokensDoWaba, isAmbiente } from "@kamba/core-ts/secrets";
+import { baseDaGraphNoAmbiente } from "./graph_de_dev.ts";
 import { comTenant } from "@kamba/core-ts/tenant_guard";
 import pg from "pg";
 
@@ -928,7 +929,13 @@ async function repetirAviso(
 }
 
 /** O `Saida` deste processo: o *token* do canal pela KEK, o destinatário pela identidade. */
-async function envioDoHnd(pool: pg.Pool, cofre: Secrets, ambiente: "staging" | "prod", log: Logger): Promise<EnviarResposta> {
+async function envioDoHnd(
+  pool: pg.Pool,
+  cofre: Secrets,
+  ambiente: "dev" | "staging" | "prod",
+  log: Logger,
+  base: string | undefined,
+): Promise<EnviarResposta> {
   const identidades = new pg.Pool({
     connectionString: exigir("KAMBA_HND_IDENTITY_DB_URL"),
     // Não emite eventos: o nome só identifica a ligação `kamba_identity`.
@@ -945,7 +952,7 @@ async function envioDoHnd(pool: pg.Pool, cofre: Secrets, ambiente: "staging" | "
   return envioPeloSaida({
     tomar: () => pool.connect(),
     devolver: (ligacao, erro) => (ligacao as pg.PoolClient).release(erro === undefined ? undefined : true),
-    meta: clienteDaGraphPorCanal({ cofre }),
+    meta: clienteDaGraphPorCanal({ cofre, ...(base === undefined ? {} : { base }) }),
     destinatario: destinatarioPelaIdentidade({
       identidade,
       tomar: async (): Promise<ClienteDeIdentidade> => identidades.connect(),
@@ -977,7 +984,11 @@ async function principal(): Promise<void> {
     connectionTimeoutMillis: ESPERA_POR_LIGACAO_MS,
   });
   vigiarConjunto(pool, "ligacao_da_base_caiu", log);
-  const enviar = ambiente === "dev" ? undefined : await envioDoHnd(pool, cofre, ambiente, log);
+  // KAM-346: em `dev` so envia com a base do Graph falso (as jornadas do cliente);
+  // sem ela, como antes, nao envia. Fora de `dev` a variavel recusa o arranque.
+  const base = baseDaGraphNoAmbiente(ambiente, process.env);
+  const enviar =
+    ambiente === "dev" && base === undefined ? undefined : await envioDoHnd(pool, cofre, ambiente, log, base);
   const fila = criarFilaDoEspelho(exigir("KAMBA_QUEUE_URL"));
   const callback = exigir("KAMBA_HND_CALLBACK_URL").replace(/\/+$/, "");
   const montada = montagem(pool, {

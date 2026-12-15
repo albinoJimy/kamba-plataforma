@@ -93,6 +93,20 @@ export const CENARIOS_DE_ENVIO = [
 ] as const;
 export type CenarioDeEnvio = (typeof CENARIOS_DE_ENVIO)[number];
 
+/**
+ * KAM-346: os destinatários fictícios a quem a Graph recusa **sempre** o envio, com um erro
+ * definitivo. Servem as jornadas do cliente (`db/tests_jornadas`), que correm o servidor como
+ * processo e não o podem `programar`; fora deles o plano decide, como antes. Pelo telefone
+ * (`to`) e pelo BSUID (`recipient`): um contacto sem BSUID não tem telefone legível e a saída
+ * recusa-o antes da rede (`NO_RECIPIENT`, `resposta/destinatario.ts`), por isso a jornada usa o BSUID.
+ */
+export const DESTINATARIOS_RECUSADOS: Readonly<Record<string, number>> = {
+  "999100000131": CODIGOS_PROPOSTOS.destinatarioNaoPermitido,
+  "999100000010": CODIGOS_PROPOSTOS.semPermissao,
+  "AO.000000000000999100000131": CODIGOS_PROPOSTOS.destinatarioNaoPermitido,
+  "AO.000000000000999100000010": CODIGOS_PROPOSTOS.semPermissao,
+};
+
 /** O plano programável. Tudo opcional; por omissão, tudo responde 200. */
 export interface Plano {
   /**
@@ -446,7 +460,18 @@ export class GraphFalso {
       };
     }
 
-    const para = typeof pedido.corpo?.to === "string" ? pedido.corpo.to : "";
+    const destino = pedido.corpo?.recipient ?? pedido.corpo?.to;
+    const para = typeof destino === "string" ? destino : "";
+    const recusa = DESTINATARIOS_RECUSADOS[para];
+    if (recusa !== undefined) {
+      return {
+        estado: 400,
+        corpo: erroDoGraph(recusa, "Recipient refused by the fake Graph (KAM-346)", this.#fbtrace()) as unknown as Record<
+          string,
+          unknown
+        >,
+      };
+    }
     return {
       estado: 200,
       corpo: {

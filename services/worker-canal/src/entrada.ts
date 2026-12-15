@@ -144,6 +144,7 @@ import { Client } from "pg";
 
 import { CABECALHO_INTERNO as CABECALHO_DO_HND } from "./hnd.ts";
 
+import { baseDaGraphNoAmbiente } from "./graph_de_dev.ts";
 import { SERVICE, VERSION } from "./meta.ts";
 
 const log = instalar(SERVICE);
@@ -945,6 +946,8 @@ export async function avisoDaEntrada(a: ArranqueDoAviso): Promise<EnviarAviso> {
  */
 export async function envioDaEntrada(a: ArranqueDoAviso): Promise<EnviarResposta | null> {
   const ambiente = ambienteDaMidia(a.env);
+  // KAM-346: em `dev`, o Graph falso das jornadas do cliente; fora dele a variável recusa.
+  const base = baseDaGraphNoAmbiente(ambiente, a.env);
   // KAM-332: o token de cada WABA pelo projecto Doppler dele, se o token de
   // leitura estiver no ambiente; sem ele, o cofre do ambiente, como antes.
   const { cofre: provider } = await cofreDosTokensDoWaba({ base: new EnvSecretProvider({ ambiente, env: a.env }), env: a.env });
@@ -962,7 +965,7 @@ export async function envioDaEntrada(a: ArranqueDoAviso): Promise<EnviarResposta
   return envioPeloSaida({
       tomar: async () => a.ligacao,
       devolver: () => {},
-      meta: clienteDaGraphPorCanal({ cofre }),
+      meta: clienteDaGraphPorCanal({ cofre, ...(base === undefined ? {} : { base }) }),
       destinatario: destinatarioPelaIdentidade({
         identidade: a.identidade,
         tomar: async () => a.ligacaoDeIdentidade,

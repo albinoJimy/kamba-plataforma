@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Canais WhatsApp e Handoff |
-| Versão | 1.47 |
+| Versão | 1.48 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/10_Onboarding_Governanca.md` (§6–§7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
@@ -117,6 +117,7 @@ constante interpolada no nome, e não como texto literal.
 | KAM-333 | Arrancar o HND em *staging*: o Chatwoot provisionado, o processo do anfitrião e o ensaio dos gatilhos do *handoff* | chore | M | P1 | KAM-329 |
 | KAM-337 | O aviso de consentimento não sai em *staging*: a entrada não tem o *token* do canal | fix | S | P1 | KAM-329 |
 | KAM-343 | O cliente de WhatsApp nunca fica sem resposta: o canal com o colega, as mensagens que o guarda cala e as passagens órfãs | fix | L | P1 | KAM-329, KAM-333 |
+| KAM-346 | As jornadas do cliente pela pilha inteira e as invariantes do que lhe chega | chore | L | P1 | KAM-343 |
 
 ---
 
@@ -4417,7 +4418,7 @@ Regras: o token entra cifrado pelo segredos do nó (KAM-296); nunca no compose d
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-329, KAM-333 |
-| Bloqueia | — |
+| Bloqueia | KAM-346 |
 | Responsável sugerido | Engenheiro de Canais, com a equipa do AGR |
 | Documentos de referência | `../packages/core-ts/src/hnd/` (`provedor.ts`, `resposta.ts`, `eventos.ts`, `fila_bullmq.ts`, `chatwoot.ts`), `../services/worker-canal/src/hnd_servidor.ts`, `../services/worker-canal/src/entrada.ts` (`EntregaDoCanal`), `../packages/core-ts/src/chr/chr.ts` (passo 6), `../packages/core-ts/src/modos/guarda.ts`, `../packages/core-ts/src/consentimento/`, `../services/agr/src/kamba_agr/verticais/vendedor/nos.py`, `../services/agr/src/kamba_agr/__main__.py`, `../docs/modos-conversa.md` |
 
@@ -4579,6 +4580,64 @@ Testes: as suites do core-ts, do worker-canal e do AGR, e o WhatsApp em staging.
 
 ---
 
+## KAM-346 — As jornadas do cliente pela pilha inteira e as invariantes do que lhe chega
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-02 — Canais WhatsApp e Handoff |
+| Fase | 1 |
+| Tipo | chore |
+| Prioridade | P1 |
+| Estimativa | L |
+| Dependências | KAM-343 |
+| Bloqueia | — |
+| Responsável sugerido | Engenheiro de Plataforma, com o Engenheiro de Canais |
+| Documentos de referência | `../db/tests_jornadas/` (`pilha.py`, `invariantes.py`, `test_jornadas.py`), `../packages/core-ts/tests/modos.vivacidade.test.ts`, `../packages/core-ts/src/modos/transicoes.ts`, `../services/agr/tests/contadores_ast.py`, `../services/agr/tests/test_invariantes_do_cliente.py`, `../tools/meta-sim/src/graph.ts`, `../docs/adr/ADR-L016-jornadas-do-cliente-em-aviso.md`, `../docs/ci.md` §2 e §3 |
+
+### Contexto
+
+Os silêncios do KAM-343 foram encontrados por leitura e corrigidos um a um, e cada correcção tinha os seus unitários verdes. Nenhum ensaio atravessava a conversa inteira do lado do cliente, por isso um silêncio que só aparece na junção de dois serviços (a pergunta guardada pelo aviso, a resposta calada pelo guarda, a passagem que não fecha) passava todos os *gates*. O fundador aprovou a 2026-12-14 («Sim, tudo») a estrutura anti-bloqueio; este ticket é a peça E1 (as invariantes como código) e a E2 (as jornadas, ligadas como gate G1 em aviso). As peças E5 a E7 são de outro ticket.
+
+### Objectivo
+
+Que cada defeito de conversa conhecido tenha uma jornada que o mostra a vermelho, marcada com o nome do defeito, e que a correcção o prove passando-a.
+
+### Critérios de Aceitação
+
+1. **I1 a I4 como código.** I1 (cada mensagem do cliente tem saída útil em 60 s, *proposta*: envio aceite ou espelho no Chatwoot; `suppressed_by_human` não conta) e I3 (nenhuma resposta suprimida sem substituta) em `db/tests_jornadas/invariantes.py`; I2 (cada modo fora de `bot` tem saída por prazo ou por um gesto do cliente que lhe foi ensinado) **gerada sobre a `TABELA`** de `transicoes.ts`, com canário; I4 (nenhum id de idempotência deriva de um contador do *checkpoint* sem semente estável) com a lista dos contadores **lida do código** por AST, e o `test_estado.py` a usá-la.
+2. **Dez jornadas obrigatórias e uma de base**, pelos serviços reais sobre o Graph falso e contra base e fila reais: primeiro contacto com pergunta e «Continuar»; pedido de uma pessoa; segundo pedido depois de uma passagem fechada; Chatwoot em baixo; «PARAR» a meio da resposta; «Cancelar» com carrinho; `pausada` com texto livre; resolvido com a conversa já em `pausada`; erro definitivo da Graph (131030 e 10); falha do AGR que esgota as tentativas.
+3. **Cada jornada que falha hoje leva `@defeito("<nome>")`** com o defeito no comentário; só uma `InvarianteViolada` conta como falha esperada, e uma marcada que passa parte a suite.
+4. **Gate G1 em aviso** (`make ci-g1`, *job* `gate-g1-jornadas`): `continue-on-error`, fora do `needs` do agregador e do `make ci`, com o [ADR-L016](../docs/adr/ADR-L016-jornadas-do-cliente-em-aviso.md). Torná-lo bloqueante é passo seguinte, com a medição de uma semana entregue ao fundador.
+5. **Nenhum defeito do produto corrigido aqui**: as correcções esperam decisões do fundador.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos ou devolvidos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone real nem outro dado pessoal em ficheiro versionado.
+- [ ] Nada em `prod` nem em *staging*.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-346 da KAMBÁ (as jornadas do cliente e as invariantes E1).
+Lê specs/EPIC-02_Canais_WhatsApp_Handoff.md (bloco KAM-346), db/tests_jornadas/ e docs/adr/ADR-L016-jornadas-do-cliente-em-aviso.md.
+Objectivo: invariantes I1 a I4 como código e as jornadas pela pilha inteira, ligadas como gate G1 em aviso.
+Regras: não corrigir defeitos do produto; marcar cada jornada vermelha com o defeito; nada em prod nem em staging.
+Testes: make ci-g1, as suites do core-ts, do meta-sim, do worker-canal e do AGR.
+```
+
+### Verificação dos Critérios de Aceitação
+
+| Critério | Estado | Evidência |
+|---|---|---|
+| 1 — as invariantes como código | **por medir** | Preenche-se no PR |
+| 2 — as jornadas | **por medir** | Preenche-se com a primeira corrida do G1 |
+| 3 — as marcas | **por medir** | Preenche-se com a primeira corrida do G1 |
+| 4 — o G1 em aviso | **por medir** | Preenche-se no PR |
+| 5 — sem correcções do produto | **por medir** | Preenche-se no PR |
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | # | Risco / item | Estado | Decisão ligada | Mitigação / critério de saída |
@@ -4664,3 +4723,4 @@ Testes: as suites do core-ts, do worker-canal e do AGR, e o WhatsApp em staging.
 | 1.45 | Dezembro 2026 | **KAM-343, critério 13: a publicação do texto em `prod`, em proposta.** A proposta fica em `docs/consentimento.md` §9 (1.2): quem semeia o texto, por que comando e com que prova. Três decisões ficam para o fundador. Nada corrido em `prod`. | Equipa KAMBÁ |
 | 1.46 | Dezembro 2026 | **KAM-343: as correcções 4A a 6A do fluxo do vendedor (decisões 8 a 10 do fundador, 2026-12-14).** «cancelar» e «sair» deixam de ser «PARAR», e a confirmação diz o que acontece; a pergunta do primeiro contacto responde-se depois do «Continuar»; o aviso de pausa próprio, a mensagem quando o assistente falha de vez, o prazo do `humano` sem passagem, o «resolvido» que volta sempre a `bot` e os erros 10 e 131030 definitivos. Por medir em *staging*. | Equipa KAMBÁ (redigido por agente) |
 | 1.47 | Dezembro 2026 | **KAM-343, critério 13 entregue.** A proposta do texto em `prod` (`docs/consentimento.md` §9) foi entregue ao fundador a 2026-12-15, e a caixa 13 fica marcada. As três decisões da §9.2 continuam abertas e não bloqueiam enquanto não houver `prod`. | Equipa KAMBÁ |
+| 1.48 | Dezembro 2026 | **KAM-346 acrescentado e entregue no mesmo PR**, pela decisão do fundador de 2026-12-14 («Sim, tudo»): as invariantes I1 a I4 como código e as jornadas do cliente pela pilha inteira, ligadas como gate G1 em aviso (ADR-L016). Depende do KAM-343, cujo `Bloqueia` o ganha. | Equipa KAMBÁ |
