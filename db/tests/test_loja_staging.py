@@ -117,6 +117,10 @@ class Ensaio(unittest.TestCase):
         remendo = mock.patch.dict(os.environ, limpo, clear=True)
         remendo.start()
         self.addCleanup(remendo.stop)
+        # A guarda da principal (KAM-350) tem o seu ensaio no `test_aplicar`; aqui le-se o git de um ramo por fundir.
+        principal = mock.patch.object(loja._ferramentas()[0], "exigir_na_principal")
+        principal.start()
+        self.addCleanup(principal.stop)
         self.cluster = Falso()
 
     def env_file(self, **mudancas: str | None) -> Path:
@@ -187,6 +191,14 @@ class TestTravas(Ensaio):
                 self.assertIn(f"`{ambiente or 'nenhum'}`", erro)
                 # So a pergunta do ambiente: nenhum trabalho, nenhuma escrita.
                 self.assertEqual([p[:2] for p in self.cluster.pedidos], [("get", "configmap")])
+
+    def test_imagens_por_fundir_recusam_antes_do_cluster(self) -> None:
+        """KAM-350: a loja chama a guarda da principal, e chama-a antes de falar com o cluster."""
+        aplicar = loja._ferramentas()[0]
+        with mock.patch.object(aplicar, "exigir_na_principal", side_effect=aplicar.Recusado("nao estao em publico/main")):
+            codigo, _, erro = self.correr("semear")
+        self.assertEqual((codigo, "publico/main" in erro), (2, True))
+        self.assertEqual(self.cluster.pedidos, [])
 
     def test_controlo_com_as_duas_chega_a_base(self) -> None:
         self.cluster = Falso(registo=json.dumps({"platform.tenants": 1}))

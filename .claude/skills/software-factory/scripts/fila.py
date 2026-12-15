@@ -51,8 +51,8 @@ import superficies as sup  # noqa: E402
 
 VERSIONS = "db/migrations/versions"
 
-#: O GitHub diz `UNSTABLE` quando so falham verificacoes nao exigidas — os dois
-#: vermelhos de desenho desta casa (`gate 5 — reservado`, `vigia`). E o estado
+#: O GitHub diz `UNSTABLE` quando so falham verificacoes nao exigidas — o vermelho
+#: de desenho desta casa e a `vigia` (o gate 5 bloqueia desde o KAM-335). E o estado
 #: fundivel. `BLOCKED` e exigido vermelho **ou pendente**; `DIRTY` e conflito.
 FUNDIVEIS = {"CLEAN", "UNSTABLE", "HAS_HOOKS"}
 POR_INTEGRAR = {"DIRTY", "BEHIND"}

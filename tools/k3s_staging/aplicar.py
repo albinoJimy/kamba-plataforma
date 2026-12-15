@@ -6,7 +6,8 @@
 Antes de falar com o cluster: o ambiente tem de ser `staging`, dito no argumento **e**
 sem que o processo diga outro; os dados tem de ser sinteticos; o `--kubeconfig` e
 um ficheiro proprio, com o contexto pelo nome, e nunca o da maquina; e cada imagem nossa tem de vir
-por *digest* do ficheiro que o comando das imagens escreve (KAM-271). Qualquer falha recusa com 2, e
+por *digest* do ficheiro que o comando das imagens escreve (KAM-271), construidas de um commit que
+ja esta em `publico/main`, com o `HEAD` tambem la e a arvore limpa (KAM-350). Qualquer falha recusa com 2, e
 nada se aplicou. A primeira coisa que se pede ao cluster e que diga que ambiente e
 (`kube-system/kamba-ambiente`, que a instalacao escreve, KAM-271): outro valor, ou nenhum, recusa
 antes de escrever. A segunda e que o Secret dos valores tenha todas as chaves que os moldes leem:
@@ -114,6 +115,38 @@ def exigir_cluster_de_staging(cluster: Cluster) -> None:
     ).strip()
     if saida != AMBIENTE:
         raise Recusado(f"o cluster diz ser `{saida or 'nenhum'}` (kube-system/{IDENTIDADE}): so `{AMBIENTE}`")
+
+
+#: So se aplica o que ja fundiu (KAM-350). A 2026-12-14 a migracao 0102 de um ramo por fundir
+#: chegou a base de `staging`, e um `aplicar` seguinte, da `main`, nao a desfaz.
+PRINCIPAL = "refs/remotes/publico/main"
+_COMMIT = re.compile(r"[0-9a-f]{40}")
+
+
+def exigir_na_principal(raiz: Path, imagens: dict[str, str], principal: str = PRINCIPAL) -> None:
+    """O commit das imagens e o `HEAD` (de onde saem os manifestos) estao na principal, e a arvore limpa."""
+    def git(*args: str) -> subprocess.CompletedProcess[str]:
+        try:
+            return subprocess.run(["git", "-C", str(raiz), *args], capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace")
+        except OSError as erro:
+            raise Recusado(f"o git nao corre ({erro}): sem ele nao se confere a principal") from None
+
+    # Os por versionar contam: um ficheiro novo tambem entra nos manifestos (o ignorado nao).
+    estado = git("status", "--porcelain")
+    if estado.returncode != 0:
+        raise Recusado(f"o git nao le a arvore: {estado.stderr.strip()}")
+    if estado.stdout.strip():
+        raise Recusado("a arvore tem alteracoes por committar: os manifestos nao seriam os da principal")
+    commit = imagens.get("commit", "")
+    if not _COMMIT.fullmatch(commit):
+        raise Recusado(f"{Path(IMAGENS).name} nao diz de que commit sao as imagens: corre outra vez o comando das imagens")
+    for o_que, sha in (("as imagens", commit), ("o HEAD", "HEAD")):
+        if git("merge-base", "--is-ancestor", sha, principal).returncode != 0:
+            raise Recusado(
+                f"{o_que} ({sha}) nao estao em `{principal}`: so se aplica o que ja fundiu "
+                "(se acabou de fundir, `git fetch publico` primeiro)"
+            )
 
 
 def ler_imagens(raiz: Path, caminho: Path | None, servicos: Iterable[fonte.Servico]) -> dict[str, str]:
@@ -532,6 +565,9 @@ def correr(raiz: Path, opcoes: argparse.Namespace, cluster_de: Callable[..., Clu
     servicos = fonte.ler(raiz)
     classificacao = valores_mod.Classificacao(raiz, servicos, configuracao)
     imagens = ler_imagens(raiz, opcoes.imagens, servicos.values())
+    if not getattr(opcoes, "ensaio", False):
+        # O ensaio do KAM-272 corre de proposito sobre um ramo por fundir, num k3s descartavel.
+        exigir_na_principal(raiz, imagens)
     mapas = configuracoes(raiz, servicos)
     divergentes = gerar.gerar(raiz, escrever=False)
     if divergentes:

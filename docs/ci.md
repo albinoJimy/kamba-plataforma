@@ -758,6 +758,14 @@ Três decisões que o tornam utilizável:
   esteja declarado falha desde o primeiro dia; quando as listas esvaziarem, as
   duas passam a falha sem ninguém mexer no código. Uma declaração que deixe de
   casar alguma coisa **falha** (código 2), como nos irmãos.
+- **Dois passos a seguir, em aviso (KAM-348 e KAM-349, 2026-12-14):** o
+  `python -m lint_backlog.staging` (G3) dá o ticket do fluxo do cliente contado
+  como feito com a caixa de `staging` por marcar, e o `python -m
+  lint_backlog.dividas` (G4) dá a dívida de código do
+  [`dividas-documentais.md`](dividas-documentais.md) sem dono, sem prazo, com o
+  prazo vencido ou sem ticket. Os dois correm com `--aviso`: imprimem e saem 0,
+  também quando não conseguem ler. Passá-los a bloquear é decisão do fundador,
+  com a medição da semana.
 
   **E as listas esvaziaram.** Hoje o ficheiro **não declara nada** — as três
   chaves estão ausentes —, pelo que as duas verificações já falham desde o
@@ -3389,3 +3397,4 @@ sobrevivem ao PR.
 | 1.81 | Dezembro 2026 | Escrita como 1.79, renumerada para 1.81 na integração do #393 e do #398. **KAM-336: o gate 8 passa a correr a regra da `fase` das migrações**, por decisão do fundador de 2026-12-10, «(a) passo no gate 8 (rec.)». Um passo `release migracoes --base` antes do `make ci-8`, com o *checkout* da história inteira: cada revisão que o PR acrescenta declara `expand`, `contract` ou `expand-only`, e as três têm um `downgrade()` com corpo («(i) downgrade com corpo (rec.)», a mesma data). Muda o critério do 8; nenhum contexto exigido novo, e o `needs` do agregador não muda. | Equipa KAMBÁ |
 | 1.82 | Dezembro 2026 | **KAM-335: o ensaio da fila do KAM-332 entra no gate 5**, por decisão do fundador de 2026-12-10, «Vai para o gate 5». O `offboarding_fila.bd.test.ts` corre na suite `tests_integracao` pelo módulo novo `test_offboarding_fila.py`, que lhe passa a fila do *gate* e exige o teste como passado e sem salto. A lista fechada do §2 ganha a linha 8, e a do armazenamento passa a 9. Nenhuma suite sai do 8, o alvo `ci-5` não muda, e nenhum contexto exigido nem o `needs` do agregador mudam | Equipa KAMBÁ |
 | 1.83 | Dezembro 2026 | **KAM-346: o gate G1 entra no CI como aviso.** *Job* `gate-g1-jornadas` e alvo `make ci-g1`: as jornadas do cliente pela pilha inteira (suite `tests_jornadas`), com as invariantes I1 e I3. **Não bloqueia** (decisão do fundador de 2026-12-14, [ADR-L016](adr/ADR-L016-jornadas-do-cliente-em-aviso.md)): `continue-on-error`, fora do `needs` do agregador, fora dos contextos exigidos e fora do alvo `ci:`, uma semana a medir falsos alarmes. Os doze activos do `make ci` e o `esperados` não mudam. | Equipa KAMBÁ |
+| 1.84 | Dezembro 2026 | **KAM-348 e KAM-349: o gate 3c ganha dois passos em aviso**, o G3 (`lint_backlog.staging`, a caixa de `staging` dos tickets do fluxo do cliente) e o G4 (`lint_backlog.dividas`, dono e prazo nas dívidas de código), aprovados pelo fundador a 2026-12-14 com uma semana em aviso antes de bloquear. Os dois saem 0 com `--aviso`; nenhum contexto exigido nem o `needs` do agregador mudam | Equipa KAMBÁ |

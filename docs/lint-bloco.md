@@ -191,7 +191,7 @@ ela não existia, tendo-a. Vinte e seis eram `| CA | Estado | Evidência |`, que
 79**, e fez aparecer um oitavo bloco com divergência.
 
 Dois pisos: `MINIMO_DE_BLOCOS` (150) apanha um `glob` que deixe de casar;
-`MINIMO_DE_BLOCOS_MEDIDOS` (**143**) apanha o modo de falha mais perigoso deste
+`MINIMO_DE_BLOCOS_MEDIDOS` (**145**) apanha o modo de falha mais perigoso deste
 *lint* — uma mudança na forma do cabeçalho põe o emparelhamento a zero e a saída
 continua a dizer «0 achados». Abaixo de qualquer um deles o comando sai com **2**.
 
@@ -470,3 +470,4 @@ importações é mais longa do que parece.)
 | 1.80 | Dezembro 2026 | **KAM-341: o piso sobe para 141, nas três superfícies, com o bloco do KAM-341**, que tem a secção de verificação. Medido na árvore da integração com a `main` em `1602f248` (com o KAM-340): **282** emparelhados, e `282 // 2` são 141. | Equipa KAMBÁ |
 | 1.81 | Dezembro 2026 | **KAM-344: o piso sobe para 142, nas três superfícies.** Medido na árvore da integração com a `main` em `83fa5846` (com o KAM-343): **284** emparelhados, e `284 // 2` são 142. | Equipa KAMBÁ |
 | 1.82 | Dezembro 2026 | **KAM-345: o piso sobe para 143, nas três superfícies.** Escrita como 1.82; renumera-se na integração se outra fundir antes. Medido sobre a `publico/main` em `2399874a`: **286** emparelhados, com a secção de verificação do KAM-345, e `286 // 2` são 143. Sobem o `MINIMO_DE_BLOCOS_MEDIDOS` do `lint.py`, o literal do inventário do `mutacao.py` e este §4. | Equipa KAMBÁ |
+| 1.83 | Dezembro 2026 | **KAM-347 a KAM-350: o piso sobe para 145, nas três superfícies.** Medido sobre a fusão com a `publico/main` em `2a421e87`: **290** emparelhados (286 na `main`, mais as quatro secções de verificação), e `290 // 2` são 145. Sobem o `MINIMO_DE_BLOCOS_MEDIDOS` do `lint.py`, o literal do inventário do `mutacao.py` e este §4. | Equipa KAMBÁ |

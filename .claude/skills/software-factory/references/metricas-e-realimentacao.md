@@ -4,6 +4,7 @@ Lê este ficheiro quando fechares uma linha e for preciso converter o que aprend
 
 - [Seis indicadores](#seis-indicadores)
 - [Um escape vira portão](#um-escape-vira-portão)
+- [Cada incidente fecha com o seu portão](#cada-incidente-fecha-com-o-seu-portão)
 - [O que faz de um portão um portão](#o-que-faz-de-um-portão-um-portão)
 - [Padrões de escape neste repositório](#padrões-de-escape-neste-repositório)
 
@@ -123,6 +124,27 @@ Fechei o defeito aqui.
 Quantos outros sítios têm esta forma?
 A verificação que acabei de escrever varre-os todos, ou só o meu?
 ```
+
+### Cada incidente fecha com o seu portão
+
+Decisão do fundador de 2026-12-14 (E7). Um incidente — o fundador travado em `staging`, um
+vermelho em `main`, um escape que a revisão não viu — **não fecha com a correcção**. Fecha quando
+a evidência do ticket que o corrige nomeia o portão que o teria apanhado:
+
+```text
+INCIDENTE:  o que aconteceu, onde e quando
+PORTÃO:     o comando (gate, lint, ensaio nomeado ou estação), e o gate onde corre
+MORDE:      o achado que ele dá na árvore com o defeito (a mutação que o prova)
+LIGADO EM:  o PR — ou «proposta ao fundador», se ligar muda um gate
+```
+
+Se nenhum portão mecânico o apanha, o destino é o **padrão nomeado** de
+[`revisao-adversarial.md`](revisao-adversarial.md#padrões-de-defeito-neste-repositório), e
+diz-se porquê. O que não serve é a lição sem portão: a dívida 134 (o `handoff_seq` que reinicia)
+esteve no registo desde o KAM-114, sem dono nem prazo e sem portão para a classe, até travar o
+fundador em `staging` a 2026-12-14; o KAM-333 pagou-a depois de morder. Os incidentes de 2026-12-14 fecharam assim: a estação jornada do cliente, o G3 (a caixa de
+`staging` medida), o G4 (dono e prazo nas dívidas de código) e a guarda do `aplicar` que recusa o
+que não fundiu (KAM-347 a KAM-350).
 
 ---
 

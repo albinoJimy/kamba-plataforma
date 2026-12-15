@@ -4,6 +4,7 @@ Lê este ficheiro quando estiveres a rever — o teu trabalho ou o de outro agen
 
 - [O guião](#o-guião)
 - [Os revisores do ECC](#os-revisores-do-ecc)
+- [A estação jornada do cliente](#a-estação-jornada-do-cliente)
 - [Verificação do achado](#verificação-do-achado)
 - [Evidência antes de conclusão](#evidência-antes-de-conclusão)
 - [Regressão documental](#regressão-documental)
@@ -73,6 +74,43 @@ chamam-se **pelo nome**, pelo eixo do diff.
   ticket. Nunca a conclusão nem as justificações de quem fez o trabalho.
 - **Os achados deles passam pela mesma verificação** (`CONFIRMADO` / `PLAUSÍVEL` / `MORTO`).
 - Trazem instruções próprias e só têm Read, Grep, Glob e Bash: não editam o ramo.
+
+---
+
+## A estação jornada do cliente
+
+Decisão do fundador de 2026-12-14 (KAM-347). Nesse dia o fundador ficou travado no WhatsApp de
+`staging` com três defeitos que tinham passado todos os gates e todas as revisões: um
+`handoff_id` derivado de um contador do *checkpoint*, que colidiu; o modo `pausada` sem saída; e
+uma resposta do bot suprimida para sempre. **Cada revisor tinha visto só o seu diff, e ninguém
+era dono da jornada.**
+
+**Quando corre: sempre que o diff toca no fluxo do cliente** — `chr`, `consentimento`, `modos`,
+`hnd`, `outbound` e `resposta` do `core-ts`, os nós e a vertical do AGR, o `worker-canal`. Não se
+decide de memória: o `gates_do_diff.py` imprime-a como regra transversal, e a lista de caminhos é
+uma só, o `SUPERFICIES` de `tools/lint_backlog/staging.py`, que um ensaio confere contra o
+`roteamento.json`. Corre na **mesma passagem** dos outros revisores: não é segunda leitura.
+
+**O que o revisor recebe**, e nada mais (nunca as justificações de quem fez):
+
+1. **o diagrama do fluxo** — o da jornada do cliente, quando a E1 o publicar; até lá, o §10.2 do
+   `docs/tecnica/01` (quem tem a palavra), o §8.1 (a janela de 24 h) e o §7.2 do `docs/tecnica/02`
+   (o grafo do Vendedor);
+2. **as quatro invariantes**;
+3. **o diff**.
+
+| # | Invariante | A pergunta que o revisor faz ao diff |
+|---|---|---|
+| **I1** | Toda a mensagem do cliente tem saída útil num prazo | Que mensagem entra por aqui e não leva a resposta, a passagem a humano ou o aviso, e em quanto tempo? |
+| **I2** | Todo o modo não-bot tem saída, com prazo ou com instrução ao cliente | Que estado do diagrama este diff alcança e de onde já não sai — por relógio, por gatilho ou por uma frase que diga ao cliente o que fazer? |
+| **I3** | Nenhuma resposta suprimida fica sem substituta | Que guarda, recusa ou *dedup* cala uma resposta, e o que sai em vez dela? |
+| **I4** | Nenhum id deriva de um contador mutável | Que identificador nasce de um contador do *checkpoint*, do estado ou de uma sequência que reinicia, e o que colide quando reinicia? |
+
+Cada invariante sai `RESPEITADA`, `VIOLADA` ou `FORA DO DIFF`, com o caminho do diagrama que a
+decide. Uma `VIOLADA` é achado com **cenário concreto** — a mensagem, o estado em que chega, e o
+silêncio ou a colisão que dá — e passa pela verificação como os outros. O ticket só fecha com a
+medição em `staging` feita (G3, `python -m lint_backlog.staging`, em aviso até o fundador o
+ligar).
 
 ---
 
@@ -212,6 +250,32 @@ zero.
 **Contagem desactualizada.** «12 ADRs» quando são 20, «13 documentos activos» quando são 14 com o 00 compilado,
 totais por epic que não somam. É a assinatura típica de uma alteração feita a meio — e o sinal
 mais fácil de procurar.
+
+**Id derivado de contador no *checkpoint*.** `handoff_id = sha256(thread_id:handoff_seq)` com o
+`handoff_seq` reposto a 0 em cada turno: a segunda passagem a humano tem o mesmo id da primeira, e
+o `ON CONFLICT DO NOTHING` engole-a: ninguém é chamado, e em `staging`, a 2026-12-14, o HND
+respondeu 503 e a conversa degradou (dívida 134; o mesmo defeito que o KAM-114 mediu no
+`turn_seq`). Antídoto: um id nasce de algo que não volta atrás — um UUID, o `message_id` da Meta —,
+e o ensaio corre **dois** turnos sobre o mesmo *checkpoint*.
+
+**Estado sem saída.** Um modo ou um estado que o diff alcança e de que nada o tira: sem relógio,
+sem gatilho e sem frase ao cliente que diga como sair (o `pausada` de 2026-12-14). Antídoto: para
+cada estado novo ou alcançado, nomear a aresta de saída e o ensaio que a percorre (I2).
+
+**Falha muda.** Uma resposta que não sai, uma passagem que não abre, um envio recusado — e nenhum
+log, métrica ou alerta que o diga. Um `DO NOTHING`, um `except: pass`, um *fallback* que devolve
+vazio. Antídoto: cada caminho de falha deixa rasto com nome, e o ensaio afirma o rasto e não só a
+ausência de excepção (o `ecc:silent-failure-hunter` é o revisor deste eixo).
+
+**Texto que promete o que não acontece.** «Vou chamar um colega» sem passagem aberta, «responda
+PARAR» num estado que ignora o `opt_out`, um botão que o grafo não conhece. Antídoto: cada frase ao
+cliente que anuncia uma acção aponta para o código que a faz, e o ensaio verifica a acção, não a
+frase.
+
+**Palavra com dois sentidos entre vocabulários.** O mesmo termo com dois significados em dois
+sítios — «dono» como papel (quem tem a loja) e como modo da conversa, «humano» como intenção do
+Vendedor e como modo. Cada lado está certo e a junção falha. Antídoto: o termo vai ao dicionário §3
+com um sentido, ou passa a dois nomes.
 
 **Decisão do utilizador apresentada como facto estabelecido.** Uma escolha do fundador é uma
 decisão, não uma validação de mercado. A Carta, o dicionário e a classificação dos ADRs são

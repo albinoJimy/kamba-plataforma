@@ -222,7 +222,8 @@ def publicar(raiz: Path, registo: Registo, construtor=construir) -> dict[str, st
             else:
                 print(f"ja la estava: {nome}")
             lidos[dockerfile] = f"{REGISTO}/{nome}@{digest}"
-    return lidos
+    # O `aplicar` so aplica imagens de um commit da principal (KAM-350); e o sha com que se construiu.
+    return lidos | {"commit": sha}
 
 
 def escrever(raiz: Path, lidos: dict[str, str]) -> None:
@@ -251,5 +252,5 @@ def main(argv: list[str] | None = None) -> int:
     except (RegistoError, OSError, subprocess.CalledProcessError) as erro:
         print(f"imagens: {erro}", file=sys.stderr)
         return 1
-    print(f"{len(lidos)} imagens em {SAIDA}")
+    print(f"{len(lidos) - ('commit' in lidos)} imagens em {SAIDA}")
     return 0

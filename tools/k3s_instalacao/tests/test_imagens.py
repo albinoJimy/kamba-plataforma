@@ -325,7 +325,10 @@ class TestPublicar(unittest.TestCase):
 
     def publicar(self, registo: imagens.Registo) -> dict[str, str]:
         with contextlib.redirect_stdout(io.StringIO()):
-            return imagens.publicar(self.raiz, registo, self.construir)
+            lidos = imagens.publicar(self.raiz, registo, self.construir)
+        # KAM-350: o commit escrito e o mesmo com que se construiu, sem segunda leitura do HEAD.
+        self.assertEqual(lidos.pop("commit"), imagens.arvore(self.raiz)[1])
+        return lidos
 
     def test_a_segunda_volta_da_os_mesmos_e_nao_constroi(self) -> None:
         registo = RegistoFalso()
@@ -363,14 +366,16 @@ class TestPublicar(unittest.TestCase):
         with (
             mock.patch.dict(os.environ, ambiente, clear=True),
             mock.patch.object(imagens, "contexto_tls"),
-            mock.patch.object(imagens, "publicar", return_value={"db/Dockerfile": "x"}),
+            mock.patch.object(imagens, "publicar", return_value={"db/Dockerfile": "x", "commit": "c" * 40}),
             contextlib.redirect_stdout(io.StringIO()),
         ):
             codigo = imagens.main(
                 ["imagens", "--ambiente", "staging", "--ligar", "x:1", "--juncao", "/x", "--raiz", str(self.raiz)])
         self.assertEqual(codigo, 0)
+        # KAM-350: com o commit de que sao, que o `aplicar` confere contra a principal.
         self.assertEqual(
-            json.loads((self.raiz / imagens.SAIDA).read_text(encoding="utf-8")), {"db/Dockerfile": "x"})
+            json.loads((self.raiz / imagens.SAIDA).read_text(encoding="utf-8")),
+            {"db/Dockerfile": "x", "commit": "c" * 40})
 
     def test_escreve_o_ficheiro_dos_digests(self) -> None:
         (self.raiz / imagens.SAIDA).parent.mkdir(parents=True)

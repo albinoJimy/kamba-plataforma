@@ -84,8 +84,6 @@ CONSUMIDORES: dict[str, dict[str, int]] = {
     ".github/workflows/mutacoes.yaml": {"fatias": 6},
 }
 
-TOTAL_DE_JOBS = 16
-
 
 def _blocos_de_jobs(texto: str) -> dict[str, str]:
     """`{chave do job: corpo}` para um *workflow*, a dois espacos de indentacao."""
@@ -313,16 +311,8 @@ class TestConsumidoresDaAccao(unittest.TestCase):
         self.assertEqual(
             vistos, CONSUMIDORES,
             "a lista de consumidores da accao `preparar` mudou. Se foi "
-            "deliberado, corrija o `CONSUMIDORES` e o `TOTAL_DE_JOBS` deste "
-            "ficheiro — e corrija tambem qualquer texto que cite o numero",
-        )
-
-    def test_o_total_de_jobs_e_o_declarado(self) -> None:
-        """Um bloco pode ser seis *jobs*: e o caso do `fatias`."""
-        self.assertEqual(
-            sum(n for job in CONSUMIDORES.values() for n in job.values()),
-            TOTAL_DE_JOBS,
-            "o `TOTAL_DE_JOBS` deixou de bater com o `CONSUMIDORES`",
+            "deliberado, corrija o `CONSUMIDORES` deste ficheiro — e corrija "
+            "tambem qualquer texto que cite o numero",
         )
 
 

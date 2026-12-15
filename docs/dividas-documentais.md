@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Âmbito | Contradições e resíduos encontrados nos documentos **fora do âmbito** do ticket que os encontrou |
-| Regra | Uma linha por dívida. Só para **resíduos textuais**; o que exige código ou decisão é ticket (`../specs/01_Engineering_Standards_e_Handoff.md` §6) |
+| Regra | Uma linha por dívida. Só para **resíduos textuais**; o que exige código ou decisão é ticket (`../specs/01_Engineering_Standards_e_Handoff.md` §6), e a dívida de código tem dono e prazo na tabela «Dívidas que exigem código» (G4, KAM-349) |
 | Estado | Vivo — cada revisão acrescenta; quem corrige risca a linha no mesmo PR |
 
 | Aprovação | Nome | Data |
@@ -245,6 +245,23 @@ D-01 a D-12), os tickets KAM-139 a KAM-141, `seguranca/lacunas.md` §3 e
 | 219 | `../specs/tickets/KAM-010.md`, linha 3 da tabela de verificação | **Diz que «o alvo, o nome do *job* e as cinco linhas a acrescentar» estão no §4 do README do `secrets_inventory`, e que são do KAM-002, que ainda não fundiu.** O KAM-002 fundiu, e o §4 diz desde o KAM-269 o que é: ligar o alvo a um *gate* é decisão do fundador, com os passos e a medição. O critério fica `parcial` como está | `../tools/secrets_inventory/README.md` §4 | KAM-269 |
 | 220 | `../infra/compose/docker-compose.staging.yml`, as mensagens `${…:?do cofre (KAM-010), projecto staging}` | **Dezassete mensagens de variável em falta dizem «projecto staging»**, e desde o KAM-344 o projecto Doppler é um só, `kamba`, com a configuração `stg` («kamba (stg, prd)», decisão do fundador de 2026-12-11). Só o texto da mensagem está errado: a variável e o comportamento (o Compose recusa arrancar sem ela) estão certos. **Não se emendou no KAM-344**, porque o Compose de `staging` corre no servidor e a regra do ticket era que, fora do `--project` e do `--config`, nada mudasse nos servidores sem o fundador; o texto certo é «projecto kamba, configuração stg» | `../infra/ENVIRONMENTS.md` §7 e `../infra/envs/staging/env.yaml` (`segredos`) | Revisão adversarial do KAM-344 |
 
+## Dívidas que exigem código
+
+Uma dívida que exige código não é resíduo textual: é ticket. A **134** mostrou o que custa
+deixá-la aqui sem dono — o KAM-114 encontrou-a ao medir o mesmo defeito no seu `turn_seq`, ficou
+na lista sem dono nem prazo, e a 2026-12-14 mordeu: um `handoff_id` derivado de um contador do
+*checkpoint* travou o fundador no WhatsApp de `staging` (o HND respondeu 503 e a conversa
+degradou). O KAM-333 pagou-a depois de morder.
+
+O `python -m lint_backlog.dividas` (G4, KAM-349) trata como dívida de código a que cita
+`services/*/src` ou `packages/*/src`, e a que tiver linha nesta tabela. Cada uma precisa de
+**dono**, de **prazo** em `AAAA-MM-DD` ainda por vencer, e, se cita `src`, do **ticket** que a
+paga. Quem paga a dívida risca a linha da lista e tira a desta tabela no mesmo PR. O lint entra
+como **aviso** por uma semana, a medir os falsos alarmes; passá-lo a bloquear é do fundador.
+
+| # | Dono | Prazo | Ticket |
+|---|---|---|---|
+
 ## Controlo de versões
 
 | Versão | Data | Alteração | Autor |
@@ -383,3 +400,4 @@ D-01 a D-12), os tickets KAM-139 a KAM-141, `seguranca/lacunas.md` §3 e
 | 1.131 | Dezembro 2026 | **KAM-342**: a **163** fica meio paga — o `--config` do *runbook* de exportação e do `cloud-init` do `host-base` passa ao *slug* do Doppler (`stg`, `prd`), confirmado pelo fundador a 2026-12-11; o projecto, que o fundador fixou em `kamba` na mesma data, fica para o ticket seguinte («B, ticket próprio»). | Equipa KAMBÁ |
 | 1.132 | Dezembro 2026 | **KAM-344**: a **163** fica paga e riscada — o `--project` passa a `kamba`, decisão do fundador de 2026-12-11, e o gate 2 e a guarda do *smoke* separam os ambientes pelo par (projecto, configuração). | Equipa KAMBÁ |
 | 1.133 | Dezembro 2026 | **KAM-344**: entra a **220**, as dezassete mensagens do Compose de `staging` que ainda dizem «projecto staging», que o ticket não emendou por correrem no servidor | Equipa KAMBÁ |
+| 1.134 | Dezembro 2026 | **KAM-349**: a secção «Dívidas que exigem código», com dono, prazo e ticket, e o `lint_backlog.dividas` (G4) que a lê, em aviso. A tabela nasce vazia: o dono e o prazo de cada dívida são do fundador, e o lint conta as que faltam. | Equipa KAMBÁ |

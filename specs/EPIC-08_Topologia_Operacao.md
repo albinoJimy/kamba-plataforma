@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.90 |
+| Versão | 1.91 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -4204,7 +4204,7 @@ Testes: a instalação repetida, o volume e o varrimento.
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-270, KAM-273 |
-| Bloqueia | KAM-275, KAM-276, KAM-278, KAM-279, KAM-280, KAM-281, KAM-294, KAM-310 |
+| Bloqueia | KAM-275, KAM-276, KAM-278, KAM-279, KAM-280, KAM-281, KAM-294, KAM-310, KAM-350 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `../infra/compose/docker-compose.staging.yml`, `../infra/compose/conjunto-reduzido.yaml`, `../tools/supply_chain/`, `../tools/compose_prod/lint.py`, `../infra/egress/`, `../db/bootstrap.py`, `../db/migrations/README.md` |
 
@@ -6803,3 +6803,4 @@ Medido na árvore do ramo `feature/KAM-344-projecto-kamba-no-cofre`, sobre a `ma
 | 1.88 | Dezembro 2026 | Escrita como 1.87 e renumerada na integração, depois da 1.87 do KAM-333; o ticket foi escrito como KAM-341 e passou a KAM-342, que o #407 tomou o número. **KAM-342** acrescentado e entregue no mesmo PR: o `cloud-init` do `host-base` (WireGuard e *break-glass*) e o *runbook* de exportação pedem ao Doppler a configuração pelo *slug* (`stg`, `prd`), que o fundador confirmou a 2026-12-11. **Aresta recíproca:** o `Bloqueia` do KAM-075. | Equipa KAMBÁ |
 | 1.89 | Dezembro 2026 | **KAM-344** acrescentado e entregue no mesmo PR, por decisão do fundador de 2026-12-11 («kamba (stg, prd)»; «B, ticket próprio») e de 2026-12-13 para o `Makefile` e o `puxar.py` («Aceito 1 e 2 (rec.)»): o projecto Doppler passa a `kamba`, e o gate 2 e a guarda do *smoke* separam os ambientes pelo par (projecto, configuração). Releitura no critério 5 do KAM-075; o critério 4 do KAM-342 perde a dependência do `--project`. **Arestas recíprocas:** o `Bloqueia` do KAM-075 e do KAM-342. | Equipa KAMBÁ |
 | 1.90 | Dezembro 2026 | **KAM-346:** a lista fechada do bloco do KAM-293 ganha a linha `worker-canal-entrada` / `KAMBA_META_GRAPH_BASE`. A entrada e o HND (que não está no *compose* de `prod`) passam a ler a base da Graph só em `dev`, para o aviso de consentimento e as mensagens do HND irem ao Graph falso nas jornadas do cliente, e recusam-na fora de `dev`, como o consumidor. É a mesma entrada da `LISTA_FECHADA` do `tools/compose_prod`. | Equipa KAMBÁ |
+| 1.91 | Dezembro 2026 | O `Bloqueia` do **KAM-272** ganha o **KAM-350** (EPIC-01), que faz o `aplicar` recusar imagens e manifestos de um commit fora de `publico/main`. | Equipa KAMBÁ |
