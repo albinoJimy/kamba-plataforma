@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Canais WhatsApp e Handoff |
-| Versão | 1.49 |
+| Versão | 1.50 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/10_Onboarding_Governanca.md` (§6–§7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
@@ -4306,36 +4306,63 @@ pela coordenação:
 
 ### Critérios de Aceitação
 
-- [ ] O Chatwoot de *staging* tem a *platform app* do `KAMBA_SECRET_CHATWOOT_PLATFORM_TOKEN`, criada por um passo
+- [x] O Chatwoot de *staging* tem a *platform app* do `KAMBA_SECRET_CHATWOOT_PLATFORM_TOKEN`, criada por um passo
   versionado e repetível, e nunca em `prod`.
-- [ ] O provisionamento (onde vive o *token* da Platform API, `08` §3.6) cria a conta, o utilizador, a *inbox* e o
+- [x] O provisionamento (onde vive o *token* da Platform API, `08` §3.6) cria a conta, o utilizador, a *inbox* e o
   *agent bot* de um tenant activo, e guarda os dois *tokens* e o `secret` do bot no cofre.
-- [ ] Um processo `worker-canal-hnd` serve o `criarAppDoHnd`, no compose de *staging* e no manifesto gerado, com o
+- [x] Um processo `worker-canal-hnd` serve o `criarAppDoHnd`, no compose de *staging* e no manifesto gerado, com o
   `KAMBA_HND_URL` do AGR a apontar para ele e o *callback* do bot pela rede interna.
-- [ ] Em *staging*, um pedido de humano e o `resolved` correspondente deixam cada um um `conversation.mode_changed` v3
+- [x] Em *staging*, um pedido de humano e o `resolved` correspondente deixam cada um um `conversation.mode_changed` v3
   com `publicado_at`, e uma passagem degradada (Chatwoot parado) deixa a conversa em `bot` sem evento.
-- [ ] A mensagem de passagem («humano a caminho») e a das alternativas das 24 h chegam ao cliente com a conversa já em
+- [x] A mensagem de passagem («humano a caminho») e a das alternativas das 24 h chegam ao cliente com a conversa já em
   `humano`. Hoje o guarda (`modos/guarda.ts`) suprime qualquer envio do bot fora de `bot`, e o `handoff_pedido`
   dispara antes de a mensagem sair (achado 1 da revisão adversarial do KAM-329). Mexer no invariante do §10.2 é
   decisão do fundador.
-- [ ] O texto `transacao` v1 está em `consent_texts` de *staging* (`python db/loja_staging.py ... semear`), e uma
+- [x] O texto `transacao` v1 está em `consent_texts` de *staging* (`python db/loja_staging.py ... semear`), e uma
   mensagem real de um cliente passa pelo `ConsentGate` do KAM-329: o aviso chega com os três botões, o «Continuar»
   deixa uma linha em `consent_actual`, e a mensagem seguinte chega ao AGR. Em *staging*, a pausa do assistente e o
   «Continuar» numa conversa pausada deixam cada um um `conversation.mode_changed` v3 com `publicado_at`.
-- [ ] O «Saber mais» envia um texto próprio e não o mesmo aviso (dívida 78), e a confirmação do «PARAR» tem texto
+- [x] O «Saber mais» envia um texto próprio e não o mesmo aviso (dívida 78), e a confirmação do «PARAR» tem texto
   próprio, sem reenviar o aviso; os dois textos aprovados pelo fundador antes de entrarem.
-- [ ] O «Falar com a loja» do `ConsentGate` (e o terceiro texto livre) abre uma passagem no HND, como o pedido de
+- [x] O «Falar com a loja» do `ConsentGate` (e o terceiro texto livre) abre uma passagem no HND, como o pedido de
   humano do AGR, em vez de só mudar o modo: hoje a conversa passa a `humano` sem ninguém do outro lado, e só o
   `sem_humano_24h` a tira de lá (achado 7 da revisão adversarial do KAM-329, PLAUSÍVEL).
-- [ ] O anfitrião aguenta pedidos concorrentes (uma ligação por pedido, ou um *pool*), e o tecto do AGR
+- [x] O anfitrião aguenta pedidos concorrentes (uma ligação por pedido, ou um *pool*), e o tecto do AGR
   (`TIMEOUT_DO_HND_S`) cobre o pior caso do anfitrião (três chamadas ao Chatwoot de 10 s cada): com um tecto mais
   curto, o AGR degrada enquanto o anfitrião põe a conversa em `humano`. O `abrir` do AGR é síncrono e prende a
   *event loop* durante o pedido (a restrição que a `PortaDeModos` já escreve).
 
 ### Definition of Done
 
-- [ ] Critérios de Aceitação satisfeitos, ou devolvidos com razão e credor nomeado.
-- [ ] Nenhum telefone, *token* ou segredo no repositório, no registo ou no chat.
+- [x] Critérios de Aceitação satisfeitos, ou devolvidos com razão e credor nomeado.
+- [x] Nenhum telefone, *token* ou segredo no repositório, no registo ou no chat.
+
+### Verificação dos Critérios de Aceitação
+
+**Nove de nove satisfeitos.** Medido em *staging* a 2026-12-15, com a main `7efb2d54` a correr (o
+`KAMBA_COMMIT_SHA` dos Pods do `agr`, do `com` e dos `worker-canal`). A medição foi feita pela base, pelo Chatwoot e
+pelos manifestos, só com contagens, horas e prefixos de chave, sem telefones, wamids, *tokens* nem conteúdo. As
+conversas aparecem pelos seis primeiros caracteres de um `md5` do contacto. O código passou pela revisão adversarial
+do #432: dois achados ALTA e um MÉDIO corrigidos, um MÉDIO aceite como consequência da decisão 2A. Os critérios 7 e
+8 não tiveram cliente real em *staging* e fecham-se pelo código e pelos ensaios; vão no reteste do fundador no
+WhatsApp (abaixo).
+
+| Critério | Estado | Evidência |
+|---|---|---|
+| 1 — a *platform app*, por passo versionado e repetível, nunca em `prod` | **satisfeito** | No Chatwoot de *staging*, pelo `rails runner`: 1 `platform_apps` (`kamba-staging`) e 1 `access_tokens` de dono `PlatformApp`. Em 2026-12-10 havia 0. O passo é o `atendimento` do `k3s_staging` (`tools/k3s_staging/atendimento.py`, passo 2; uma segunda corrida não muda nada). O `aplicar.exigir_staging` recusa outro ambiente antes de tocar no nó; `tools/k3s_staging/tests/test_atendimento.py` |
+| 2 — o provisionamento cria conta, utilizador, *inbox* e *agent bot*, e guarda os *tokens* e o `secret` no cofre | **satisfeito** | Chatwoot: 1 `accounts`, 2 `users`, 1 `inboxes` (`Channel::Api`, com o bot), 1 `agent_bots`. `access_tokens`: `AgentBot`=1, `User`=2. O Secret `kamba-staging-valores` tem `KAMBA_SECRET_CHATWOOT_BOT_TOKEN__…`, `…_USER_TOKEN__…` e `…_BOT_SECRET__…` do tenant da loja de ensaio (só os nomes foram lidos). `platform.handoff_accounts` tem 1 linha. Corre no `onboarding-lote`, onde vive o *token* da Platform API (`08` §3.6) |
+| 3 — um `worker-canal-hnd` serve o `criarAppDoHnd`, com o `KAMBA_HND_URL` e o *callback* pela rede interna | **satisfeito** | `Deployment/worker-canal-hnd` com 2/2 réplicas, a correr `services/worker-canal/src/hnd_servidor.ts`. Está em `infra/compose/docker-compose.staging.yml` e em `infra/k3s/staging/`. O `KAMBA_HND_URL` do Pod do `agr` é `http://worker-canal-hnd:3026`, e o `outgoing_url` do *agent bot* aponta ao mesmo anfitrião interno |
+| 4 — o pedido de humano e o `resolved` deixam cada um uma v3 com `publicado_at`; a passagem degradada não abre | **satisfeito, pela leitura emendada** | Em `events_outbox`, os 10 `conversation.mode_changed` são todos v3 e todos publicados. As duas passagens retomadas: `56c8c0`, `humano` 12-11 09:44:39 e `bot` 14:18:37; `8447a7`, `humano` 12-13 17:32:22 e `bot` 17:48:10. Cada `bot` segue o `resumed_at` da passagem em menos de 1 s, e todas as publicações levaram menos de 1,2 s, salvo a primeira (2 h 03 m, a 2026-12-11; causa NÃO VERIFICADA). **A passagem degradada já não deixa a conversa em `bot` sem evento:** pelo desenho da degradação («mensagem ao cliente, conversa `pausada`», `02` §14, emenda 1.171, aceite pelo fundador no KAM-329, decisão 2), a de 12-11 15:33 (`dc6220`, sem `external_id`) deixou um `pausada` v3 publicado e nenhum `humano`. A célula `pausada + cliente_escreveu` da decisão 2A do fundador devolve-a a `bot` |
+| 5 — o «humano a caminho» e as alternativas das 24 h chegam com a conversa já em `humano` | **satisfeito** | Decisão 1 (opção A): a saída é do anfitrião, com `doBot: false` e a chave `hnd:<handoff_id>:msg`. Em *staging*, as duas saídas `hnd:…:msg` foram criadas depois do evento `humano` da mesma conversa (09:44:54 depois de 09:44:39; 17:32:23 depois de 17:32:22) e estão `read`. A `hnd:…:fim` do `resolved` saiu às 17:48:10. Nenhuma ficou `suppressed_by_human`. As alternativas das 24 h saem pela mesma porta (`hnd:<handoff_id>:timeout`). Não houve passagem de 24 h em *staging*; o ensaio é o `services/worker-canal/tests/hnd_espelho.test.ts` («a passagem expirada fecha-se e o cliente recebe as alternativas pelo HND, uma vez por passagem»), e o da mensagem é o `hnd_servidor.test.ts` («a mensagem da passagem sai sem doBot, com a chave da passagem e o canal da conversa») |
+| 6 — `transacao` v1 semeado; uma mensagem real passa o `ConsentGate`; a pausa e o «Continuar» deixam v3 | **satisfeito** | `consent_texts`: `transacao` v1, vigente. `consent_actual`: 4 linhas `transacao` aceites (v1), com 4 `consent_event` de canal `whatsapp`. Em todas as quatro conversas, a primeira resposta do AGR saiu 3 a 11 s depois do «Continuar» (`8447a7`, `56c8c0`, `dc6220`, `0c8b63`). Pausa e «Continuar» em `8447a7`: `pausada` às 12-13 19:21:02 (`worker-canal:hnd`, publicado em 1,1 s), a saída `aviso:…:pausa` às 12-14 07:47:35, e `bot` às 07:48:22 (`worker-canal:entrada`, o `cliente_reactivou`, publicado em 0,3 s). O mesmo ciclo repetiu-se às 18:33/18:47 |
+| 7 — o «Saber mais» e a confirmação do «PARAR» com texto próprio, aprovados pelo fundador | **satisfeito, em código** | Os textos estão em `packages/core-ts/src/consentimento/textos.ts` (`TEXTO_DO_SABER_MAIS`, a confirmação do PARAR). Aprovações do fundador: decisão 2 de 2026-12-10 (versão 1) e decisão 4A de 2026-12-14 (versão 2 da confirmação, KAM-343), `(a confirmar por parecer)`. Ensaios: `packages/core-ts/tests/consentimento.test.ts` (««Saber mais» envia o texto e repete o aviso, sem autorizar»; «a confirmação do PARAR é a única sem botões»; «a confirmação do PARAR diz o que acontece»). Em *staging* não houve nenhum «Saber mais» nem «PARAR» real depois da versão 2 |
+| 8 — o «Falar com a loja» do gate abre uma passagem no HND | **satisfeito, em código** | O `worker-canal-entrada` pede a passagem ao HND com o motivo `falar_com_a_loja` (`services/worker-canal/src/entrada.ts`). Se o HND não abre, recai na porta antiga e avisa o cliente (`hnd:loja_quando_puder:…`). Ensaios: `services/worker-canal/tests/modo_pelo_hnd.test.ts` (seis casos, incluindo «a mesma mensagem dá a mesma passagem, outra mensagem outra»). Em *staging* as três passagens são `pedido_humano`: o botão não foi tocado |
+| 9 — o anfitrião aguenta pedidos concorrentes, e o `TIMEOUT_DO_HND_S` cobre o pior caso | **satisfeito** | Um *pool* de `LIGACOES = 8`, uma ligação por pedido (`hnd_servidor.ts`). O pior caso deixou de ser 3 × 10 s: cada chamada ao Chatwoot tem tecto de `ESPERA_POR_CHAMADA_MS = 2 900` e a espera pela ligação `ESPERA_POR_LIGACAO_MS = 1 000`, o que dá 3 × 2,9 s + 1 s = 9,7 s, abaixo do `TIMEOUT_DO_HND_S = 10.0` do AGR (`handoff/servico.py`). Os valores são *proposta*; o 2,9 s vem do `POST /contacts` medido a 2026-12-11 (2,13 s). Ensaios: `hnd_servidor.test.ts`, «as três chamadas de uma abertura cabem no tecto do AGR» e «um Chatwoot que não responde degrada a passagem antes do tecto do AGR» |
+
+**O reteste do fundador no WhatsApp** é a prova viva que a base não dá. Faz parte do fecho do KAM-343, que ele bloqueia,
+e não devolve nenhuma caixa deste ticket: o «Saber mais» e o «PARAR» (critério 7), o «Falar com a loja» (critério 8),
+e, das decisões 1A a 3A de 2026-12-14 (#432), o segundo pedido de humano com outra passagem, o aviso da degradação
+com botões, e a pausa do PARAR que não sai com texto livre.
 
 ### Handoff para Claude Code
 
@@ -4725,3 +4752,4 @@ Testes: make ci-g1, as suites do core-ts, do meta-sim, do worker-canal e do AGR.
 | 1.47 | Dezembro 2026 | **KAM-343, critério 13 entregue.** A proposta do texto em `prod` (`docs/consentimento.md` §9) foi entregue ao fundador a 2026-12-15, e a caixa 13 fica marcada. As três decisões da §9.2 continuam abertas e não bloqueiam enquanto não houver `prod`. | Equipa KAMBÁ |
 | 1.48 | Dezembro 2026 | **KAM-346 acrescentado e entregue no mesmo PR**, pela decisão do fundador de 2026-12-14 («Sim, tudo»): as invariantes I1 a I4 como código e as jornadas do cliente pela pilha inteira, ligadas como gate G1 em aviso (ADR-L016). Depende do KAM-343, cujo `Bloqueia` o ganha. | Equipa KAMBÁ |
 | 1.49 | Dezembro 2026 | KAM-343, **decisão 10 do fundador (2026-12-15, «Sim, continua parada»)**: a conversa pausada pelo «PARAR» não volta a `bot` pelo «resolvido» no Chatwoot; só o «Continuar» a reactiva. A condição `pausa_sem_parar` deixa de ser *proposta*; o código não muda. | Equipa KAMBÁ |
+| 1.50 | Dezembro 2026 | **KAM-333 entregue.** A verificação dos nove critérios foi medida em *staging* a 2026-12-15, com a main `7efb2d54`: a *platform app*, a conta, a *inbox* e o *agent bot* do Chatwoot, o `worker-canal-hnd` com o `KAMBA_HND_URL`, as v3 publicadas do pedido de humano, do `resolved`, da pausa e do «Continuar», o consentimento até ao AGR, e o tecto do AGR (9,7 s < 10 s). Os critérios 7 e 8 fecham-se em código; a prova viva vai no reteste do fundador (KAM-343). O critério 4 lê-se pela emenda 1.171 (a degradação pausa). | Equipa KAMBÁ (redigido por agente) |
