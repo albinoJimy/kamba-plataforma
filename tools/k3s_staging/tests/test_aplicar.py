@@ -25,6 +25,19 @@ IMAGENS = {o: IMAGEM for o in {s.dockerfile for s in SERVICOS.values() if s.dock
     aplicar.DB: "registo.exemplo/kamba/db@sha256:" + "b" * 64
 }
 
+#: O G2 (KAM-351) corre em cada `aplicar` que acaba em 0, e lancaria o guiao com o `kubectl` a serio. Os
+#: ensaios dele sao o `test_jornada` e o `test_o_staging_do_puxar_corre_o_g2`; aqui fica de fora.
+_SEM_G2 = mock.patch.object(aplicar, "g2", return_value=0)
+
+
+def setUpModule() -> None:
+    _SEM_G2.start()
+
+
+def tearDownModule() -> None:
+    _SEM_G2.stop()
+
+
 
 CLASSIFICACAO = valores.Classificacao(RAIZ, SERVICOS, valores.Configuracao(RAIZ))
 #: Um valor que, se aparecesse fora do no, o ensaio apanhava.

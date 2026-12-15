@@ -24,7 +24,9 @@ from k3s_staging import aplicar, jornada
 RAIZ = Path(__file__).resolve().parents[3]
 SEGREDO = "segredo-da-app-de-ensaio"
 
-#: Um `kubectl` falso com uma pilha minima: o GWY confere a assinatura e cada mensagem tem a sua saida.
+#: Um `kubectl` falso com uma pilha minima: cada mensagem tem a sua saida. Os segredos so existem dentro dos
+#: Pods, atras do lancador (sem ele o GWY diz `SEM` e a entrada nao tem chave); ler o Secret ou escrever
+#: fica anotado, e o guiao nunca o pode fazer (a trava do `aplicar`, e a conta `puxador` nao o deixa).
 #: `KAMBA_AVARIA` escolhe o defeito: `sem_saida` (a I1 falha), `token` (a Graph recusa por outra razao),
 #: `intruso` (outra pessoa escreve a loja na mesma hora), `repeticao` (o PARAR so tem a repeticao de um
 #: aviso anterior), `aceita` (a Graph aceita: a reactivacao mede-se).
@@ -54,21 +56,24 @@ KUBECTL = textwrap.dedent('''
         estado = "sent" if avaria == "aceita" else "failed"
         codigo = "" if avaria == "aceita" else "10" if avaria == "token" else codigo
         d["saida"].append([str(uuid.uuid4()), contacto, estado, codigo, agora(), chave or "resp:" + uuid.uuid4().hex])
-    if args[:1] == ["apply"]:
-        sys.stdin.read()
+    d["kubectl"].append(args[:2])
+    lancador = "/run/kamba/lancador.sh" in args
+    if args[:1] == ["apply"] or "apply" in args:
+        sys.stdin.read(); d["escritas"] += 1
     elif "kamba-ambiente" in args:
         print(os.environ.get("KAMBA_CLUSTER", "staging"), end="")
-    elif "secret" in args:
-        pepper = b"k-ensaio351:" + base64.b64encode(CHAVE)
-        print(json.dumps({"data": {"KAMBA_SECRET_META_APP_SECRET": base64.b64encode(b"@SEGREDO@").decode(),
-                                   "KAMBA_SECRET_PEPPER_CONTACT_HMAC": base64.b64encode(pepper).decode()}}), end="")
-    elif "deployment/gwy" in args:
+    elif "secret" in args or "secrets" in args:
+        d["leu_o_secret"] = True
+        print("Error from server (Forbidden): secrets is forbidden", file=sys.stderr); sys.exit(1)
+    elif "deployment/worker-canal-entrada" in args:
         e = json.loads(sys.stdin.read())
-        d["webhooks"].append(e["corpo"])
-        certa = "sha256=" + hmac.new(b"@SEGREDO@", e["corpo"].encode(), hashlib.sha256).hexdigest()
-        if e["assinatura"] != certa:
-            print("401"); guardar(); sys.exit(0)
-        m = json.loads(e["corpo"])["entry"][0]["changes"][0]["value"]["messages"][0]
+        print(json.dumps([endpoint(e["bsuid"])] if lancador else []))
+    elif "deployment/gwy" in args:
+        corpo = sys.stdin.read()
+        if not lancador:
+            print("SEM"); sys.exit(0)
+        d["webhooks"].append(corpo)
+        m = json.loads(corpo)["entry"][0]["changes"][0]["value"]["messages"][0]
         quem = m["from_user_id"]
         if avaria == "intruso" and not d["intruso"]:
             # Outra pessoa escreve a loja pela primeira vez, antes da nossa mensagem: o contacto e mais novo.
@@ -163,20 +168,19 @@ class TestFuncoes(unittest.TestCase):
         self.assertEqual(desfecho("suppressed_by_human", "", aceites, recusas), "suprimido")
         self.assertEqual(desfecho("queued", "", aceites, recusas), "pendente")
 
-    def test_a_assinatura_e_a_da_meta(self) -> None:
+    def test_o_corpo_leva_o_bsuid_como_a_meta(self) -> None:
         corpo = self.f["corpo_do_webhook"]("999000000001", "ZZ.x", "wamid.a", 1, {"type": "text"}, "w", "t")
-        self.assertEqual(
-            self.f["assinar"]("k", corpo), "sha256=" + hmac.new(b"k", corpo.encode(), hashlib.sha256).hexdigest()
-        )
         mensagem = json.loads(corpo)["entry"][0]["changes"][0]["value"]["messages"][0]
         self.assertEqual(mensagem["from_user_id"], "ZZ.x")
 
     def test_o_hmac_do_bsuid_e_o_da_identidade(self) -> None:
-        # O vector escreve-se pela forma do `identity/cripto.ts` (`hmacDePesquisa`), a mao.
-        chave = bytes(range(32))
-        esperado = hmac.new(chave, b"kamba.identity.v1\x00bsuid\x00t-1\x00ZZ.x", hashlib.sha256).hexdigest()
-        versionada = "k1:" + base64.b64encode(chave).decode()
-        self.assertEqual(self.f["hmac_do_bsuid"](versionada, "t-1", "ZZ.x"), esperado)
+        # Calcula-se no Pod da entrada (a chave nao sai de la), na forma do `hmacDePesquisa`: o dominio, o
+        # tipo, o tenant e o valor separados por NUL. A corrida em `staging` prova o valor; isto prova a forma.
+        cripto = (RAIZ / "packages" / "core-ts" / "src" / "identity" / "cripto.ts").read_text(encoding="utf-8")
+        self.assertIn('const DOMINIO_DE_PESQUISA = "kamba.identity.v1";', cripto)
+        self.assertIn("${DOMINIO_DE_PESQUISA}\\0${tipo}\\0${tenant}\\0", cripto)
+        self.assertIn("'kamba.identity.v1\\0bsuid\\0' + e.tenant + '\\0' + e.bsuid", jornada.NODE_HMAC)
+        self.assertIn(f"['{jornada.PEPPER}', '{jornada.PEPPER}_ANTERIOR']", jornada.NODE_HMAC)
 
     def test_a_repeticao_de_um_aviso_reconhece_se_pela_chave(self) -> None:
         # `chaveDaRepeticao` (`consentimento/contrato.ts`): `<raiz>:r<k>`, com o `:pausa` no fim.
@@ -202,7 +206,8 @@ class TestGuiao(unittest.TestCase):
         self.estado.write_text(json.dumps({
             "relogio": 0, "webhooks": [], "contactos": [], "por_bsuid": {}, "modo": {}, "consentiu": [],
             "respostas": [], "passagens": [], "saida": [], "consultas": [], "limpos": [], "chatwoot_apagados": [],
-            "endpoints": {}, "intruso": None, "entradas_apagadas": [],
+            "endpoints": {}, "intruso": None, "entradas_apagadas": [], "kubectl": [], "escritas": 0,
+            "leu_o_secret": False,
         }))
         configuracao = {"POSTGRES_USER": "admin", "KAMBA_DB_NAME": "base"}
         texto = jornada.guiao("staging", [sys.executable, str(self.pasta / "kubectl.py")], configuracao)
@@ -282,6 +287,14 @@ class TestGuiao(unittest.TestCase):
         falhado = [p for p in self.traco(feito) if p["ok"] is False][0]
         self.assertEqual(falhado["saida"][0]["desfecho"], "falhou")
 
+    def test_nunca_le_o_secret_nem_escreve_no_cluster(self) -> None:
+        # A trava do `aplicar`, e o que a conta `puxador` pode: o G2 corre no Pod do `puxar` (KAM-351).
+        feito = self.correr()
+        self.assertEqual(feito.returncode, 0, feito.stderr)
+        d = self.lido()
+        self.assertFalse(d["leu_o_secret"])
+        self.assertEqual(d["escritas"], 0)
+
     def test_um_cluster_que_nao_e_staging_recusa_antes_de_injectar(self) -> None:
         feito = self.correr(KAMBA_CLUSTER="prod")
         self.assertEqual(feito.returncode, 2)
@@ -299,26 +312,39 @@ class TestG2(unittest.TestCase):
         return feito, saida.getvalue()
 
     def test_verde_diz_podes_testar(self) -> None:
-        _, texto = self.correr_g2(0, jornada_ssh="root@no", jornada_chave=Path("k"))
+        _, texto = self.correr_g2(0, kubeconfig=Path("k"), contexto="c")
         self.assertIn(aplicar.PODES_TESTAR, texto)
 
     def test_vermelho_nao_deixa_testar(self) -> None:
-        codigo, texto = self.correr_g2(1, jornada_ssh="root@no", jornada_chave=Path("k"))
+        codigo, texto = self.correr_g2(1, kubeconfig=Path("k"), contexto="c")
         self.assertEqual(codigo, 1)
         self.assertNotIn(aplicar.PODES_TESTAR, texto)
         self.assertIn(aplicar.NAO_TESTES, texto)
 
-    def test_sem_destino_diz_que_esta_por_medir(self) -> None:
-        _, texto = self.correr_g2(0, jornada_ssh=None, jornada_chave=None)
-        self.assertIn(aplicar.SEM_G2, texto)
-        self.assertNotIn(aplicar.PODES_TESTAR, texto)
+    def test_corre_sempre_com_o_kubectl_do_aplicar(self) -> None:
+        # Sem `ssh`: o `aplicar` so tem o `--kubeconfig` e o `--contexto`, e e com eles que a jornada corre.
+        vistos = []
+        destino = argparse.Namespace(ambiente="staging", kubeconfig=Path("k"), contexto="c")
+        with redirect_stdout(io.StringIO()):
+            aplicar.g2(RAIZ, destino, correr_jornada=lambda _r, o: vistos.append(o) or 0)
+        self.assertEqual([(o.ambiente, o.kubeconfig, o.contexto) for o in vistos], [("staging", Path("k"), "c")])
+
+    def test_com_o_kubeconfig_o_guiao_corre_aqui_com_esse_kubectl(self) -> None:
+        with tempfile.TemporaryDirectory() as pasta:
+            lido = Path(pasta) / "guiao.py"
+            copiar = [sys.executable, "-c", f"import sys; open({str(lido)!r}, 'w').write(sys.stdin.read())"]
+            destino = argparse.Namespace(ambiente="staging", kubeconfig=Path("kc"), contexto="ctx")
+            self.assertEqual(jornada.comando(RAIZ, destino, transporte=copiar), 0)
+            texto = lido.read_text(encoding="utf-8")
+        espec = json.loads(base64.b64decode(re.search(r'b64decode\("([^"]+)"\)', texto).group(1)))
+        self.assertEqual(espec["kubectl"], ["kubectl", "--kubeconfig", "kc", "--context", "ctx"])
 
     def test_uma_excepcao_da_jornada_nao_sobe_ao_aplicar(self) -> None:
         def rebenta(_r, _o):
             raise FileNotFoundError("ssh")
 
         saida = io.StringIO()
-        destino = argparse.Namespace(ambiente="staging", jornada_ssh="root@no", jornada_chave=Path("k"))
+        destino = argparse.Namespace(ambiente="staging", kubeconfig=Path("k"), contexto="c")
         with redirect_stdout(saida), redirect_stderr(io.StringIO()):
             self.assertEqual(aplicar.g2(RAIZ, destino, correr_jornada=rebenta), 1)
         self.assertIn(aplicar.NAO_TESTES, saida.getvalue())
