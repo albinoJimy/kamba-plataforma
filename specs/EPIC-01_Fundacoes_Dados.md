@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Fundações e Dados |
-| Versão | 1.79 |
+| Versão | 1.80 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -255,3 +255,4 @@ KAM-144.
 | 1.77 | Dezembro 2026 | Escrita como 1.77; renumera-se na integração se outra fundir antes. **KAM-336 fechado**, depois do #394: a secção de verificação ganha a corrida da regra em `main` (critério 1) e a corrida em PR da forma (a), com o gate 8 em 21 min 22 s (critério 4). Os dois eram parciais à letra e o fundador leu-os a 2026-12-11 como «Satisfeitos (rec.)»; as caixas ficam marcadas. | Equipa KAMBÁ |
 | 1.78 | Dezembro 2026 | Escrita como 1.78; renumera-se na integração se outra fundir antes. **KAM-345** acrescentado e entregue no mesmo PR, pela decisão do fundador de 2026-12-14 («Aprovo a E8»): o `ADR-L015` em proposta, os *hooks* de edição (P8) e a skill `conversa-do-cliente` (P9). O bloco vive em `tickets/KAM-345.md`. | Equipa KAMBÁ |
 | 1.79 | Dezembro 2026 | **KAM-347, KAM-348, KAM-349 e KAM-350** acrescentados e entregues no mesmo PR, pela decisão do fundador de 2026-12-14 sobre a estrutura anti-bloqueio do cliente (E5 a E7, G3 e G4). Os blocos vivem em `tickets/`. | Equipa KAMBÁ |
+| 1.80 | Dezembro 2026 | **KAM-350, defeito depois da fusão:** a guarda da principal precisava do `git`, e a imagem de release não o tem; o `puxar` de `staging` recusava todas as corridas. Na árvore da release (sem `.git`, com o `release.json`) a principal prova-se pela atestação do *workflow* de `main`. O bloco ganha o incidente na forma da E7 e o ensaio que o teria apanhado. | Equipa KAMBÁ |
