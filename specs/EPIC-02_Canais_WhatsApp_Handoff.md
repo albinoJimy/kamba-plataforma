@@ -4988,6 +4988,12 @@ Medido a 2026-12-15 sobre a `publico/main` `55eba280`. A toolchain correu em Doc
 
 **Depois da revisão, medido no compose de `staging`:** a entrada e o HND têm duas réplicas, e cada Pod conta só o que enviou. A G2 lê o `/metrics` de **todos os Pods** dos três processos (`pods_de`, pela etiqueta `app.kubernetes.io/name`; a conta do `puxar` já tem `get`/`list` em `pods`). O falso dá duas réplicas por serviço, e o ensaio confere que se leram as seis. **Gate 8:** as mutações do 10 e do 131030 passam a «voltam a repetir» (`corrigir` → `repetir`), e as duas do SQL dos modos levam contexto que as torna únicas; mais duas novas mordem o prazo da pausa (o PARAR e o colega à espera). `--aplicaveis`: 1406 conferidas, 0 não aplicáveis. As duas do `outbound` foram corridas à mão em Docker: 4 falhas em cada uma. As do `modos` dependem da base, e ficam para a prova nocturna.
 
+**A G2 em `staging` depois da fusão do #443 (c7e17b0d) ficou vermelha, por defeito da G2.** O passo «desistencia com rasto» deu `contadas` 2 contra `falhadas` 9. O `contador()` devolvia a **primeira** série do texto, e o texto juntava o `/metrics` dos cinco Pods: só o consumidor contava. A entrada e o HND contaram as outras, e o *runtime* estava certo: só há um sítio que escreve `failed` com código (`#falhar` no `!vaiRepetir`), e ele conta sempre. Corrigido na raiz:
+- o `contador` soma as séries;
+- a medição faz-se Pod a Pod (`subida`): um Pod que reinicia ou desaparece a meio torna-a inconclusiva, mesmo com a soma a subir.
+
+O ensaio que o teria apanhado: o falso da G2 espalha as desistências pelos seis Pods, em vez de as pôr todas no primeiro, e `test_o_contador_soma_os_pods_e_a_subida_e_pod_a_pod` lê três séries num texto. Com o `contador` antigo, este ensaio falha.
+
 **O portão que teria apanhado cada desvio.** A G1 é o portão das 11 a 16 e da 09; a G2 é o da
 desistência em `staging`; os três alertas são o portão em produção.
 
