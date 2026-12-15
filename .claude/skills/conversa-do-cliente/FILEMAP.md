@@ -4,7 +4,7 @@ Gerado por `scripts/filemap.py` a partir do `git ls-files`; não se edita à mã
 Regenera-se com `python .claude/skills/conversa-do-cliente/scripts/filemap.py`.
 Ensaios fora. A descrição é a primeira linha do comentário de topo de cada ficheiro.
 
-## CHR (entrada da mensagem)
+## packages/core-ts/src/chr/
 
 | Ficheiro | Descrição |
 |---|---|
@@ -21,7 +21,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `packages/core-ts/src/chr/invocacao.ts` | O *job* que o CHR entrega ao AGR: contrato `agent_invocation` (KAM-014). |
 | `packages/core-ts/src/chr/metricas.ts` | As métricas do CHR (KAM-014, DoD «Custo e observabilidade», ADR-018). |
 
-## Consentimento e PARAR
+## packages/core-ts/src/consentimento/
 
 | Ficheiro | Descrição |
 |---|---|
@@ -35,7 +35,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `packages/core-ts/src/consentimento/prova.ts` | A prova reproduzível: o `evidence_hash` e o texto preenchido (KAM-022). |
 | `packages/core-ts/src/consentimento/textos.ts` | Os dois textos próprios do `ConsentGate` (KAM-333, critério 7): o do «Saber |
 
-## Modos da conversa
+## packages/core-ts/src/modos/
 
 | Ficheiro | Descrição |
 |---|---|
@@ -49,7 +49,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `packages/core-ts/src/modos/modos.ts` | A máquina de modos da conversa (KAM-018). |
 | `packages/core-ts/src/modos/transicoes.ts` | A tabela de transições dos modos da conversa (KAM-018, critério 1). |
 
-## HND (passagem a humano)
+## packages/core-ts/src/hnd/
 
 | Ficheiro | Descrição |
 |---|---|
@@ -67,7 +67,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `packages/core-ts/src/hnd/resposta.ts` | A resposta humana que sai ao cliente pelo Outbound (KAM-019, critério 6). |
 | `packages/core-ts/src/hnd/retoma.ts` | O cliente de `POST /internal/resume`: o HND pede ao AGR que retome (KAM-019). |
 
-## Outbound (envio)
+## packages/core-ts/src/outbound/
 
 | Ficheiro | Descrição |
 |---|---|
@@ -83,7 +83,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `packages/core-ts/src/outbound/metricas.ts` | As métricas da saída de canal (KAM-015, DoD «Custo e observabilidade»). |
 | `packages/core-ts/src/outbound/tarifas.ts` | As tarifas da Meta, e o custo de uma mensagem entregue (KAM-015, critério 4). |
 
-## Resposta
+## packages/core-ts/src/resposta/
 
 | Ficheiro | Descrição |
 |---|---|
@@ -96,29 +96,46 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `packages/core-ts/src/resposta/index.ts` | A resposta do AGR, do lado de quem a entrega (KAM-224). Ver `./contrato.ts`. |
 | `packages/core-ts/src/resposta/sql.ts` | As instruções dos dois consumidores da resposta do AGR (KAM-224). |
 
-## Worker do canal
+## packages/core-ts/src/coexistencia/
 
 | Ficheiro | Descrição |
 |---|---|
-| `services/worker-canal/src/agr_shim.ts` | O processo que consome a fila `agr-inbound` e entrega ao AGR (KAM-025). |
-| `services/worker-canal/src/app.ts` | Worker de canal — a sonda do `server.ts`, e mais nada. |
-| `services/worker-canal/src/consumidor.ts` | O processo do consumidor de eventos (KAM-006). |
-| `services/worker-canal/src/entrada.ts` | O processo que consome a fila de entrada do webhook (KAM-013). |
-| `services/worker-canal/src/hnd.ts` | O anfitrião do HND: as duas rotas que levam o *handoff* à máquina de modos |
-| `services/worker-canal/src/hnd_servidor.ts` | O processo do anfitrião do HND (KAM-333): serve o `criarAppDoHnd` do KAM-329. |
-| `services/worker-canal/src/meta.ts` | Identidade do serviço, lida do seu próprio `package.json`. |
-| `services/worker-canal/src/ponte.ts` | O processo da ponte fila → consumidor Python (KAM-194). |
-| `services/worker-canal/src/publicador.ts` | Processo do publicador de eventos (KAM-005). |
-| `services/worker-canal/src/server.ts` | Arranque do worker-canal. |
+| `packages/core-ts/src/coexistencia/coexistencia.ts` | A coexistência: histórico, sincronização de 24 h, *echoes* e desligamento |
+| `packages/core-ts/src/coexistencia/consultas.ts` | O SQL da coexistência (KAM-017). |
+| `packages/core-ts/src/coexistencia/contrato.ts` | O vocabulário da coexistência: tipos, portas e listas fechadas (KAM-017). |
+| `packages/core-ts/src/coexistencia/eventos.ts` | A emissão de `channel.updated` e de `channel.inactivity_warning` (KAM-017, |
+| `packages/core-ts/src/coexistencia/index.ts` | A coexistência: histórico, sincronização de 24 h, *echoes* e desligamento — |
+| `packages/core-ts/src/coexistencia/metricas.ts` | As métricas da coexistência (KAM-017). |
 
-## AGR: turno e grafos
+## packages/core-ts/src/dono/
 
 | Ficheiro | Descrição |
 |---|---|
-| `services/agr/src/kamba_agr/grafos.py` | A porta `grafos` do AGR, ligada ao registo de verticais (KAM-186). |
-| `services/agr/src/kamba_agr/turno.py` | Correr um turno: a secção critica do AGR (KAM-025 criterios 2, 4 e 6). |
+| `packages/core-ts/src/dono/contrato.ts` | O vocabulário do canal do dono (KAM-118), do lado TypeScript. |
+| `packages/core-ts/src/dono/conversa.ts` | A `OwnerPort` (KAM-223): o dono fala com o Assistente do Dono pelo painel. |
+| `packages/core-ts/src/dono/conversa_sql.ts` | As instruções da `OwnerPort` (KAM-223), como `kamba_app` com o tenant da sessão. |
+| `packages/core-ts/src/dono/foto.ts` | A foto do dono pelo painel (KAM-243): o mesmo caminho da do WhatsApp. |
+| `packages/core-ts/src/dono/index.ts` | O canal do dono (KAM-118): persona, canal, proactivas, troca de telefone e o |
+| `packages/core-ts/src/dono/persona.ts` | Quem fala: a persona de um remetente e o canal do dono (KAM-118, critérios 1 |
+| `packages/core-ts/src/dono/proactivas.ts` | A política de mensagens ao dono no Piloto (KAM-118, critério 8). |
+| `packages/core-ts/src/dono/provisionamento.ts` | O contacto `dono` nasce do `tenant.provisioned` (KAM-118, critério 3). |
+| `packages/core-ts/src/dono/sql.ts` | Os adaptadores de base do canal do dono (KAM-211): a troca de telefone e o |
+| `packages/core-ts/src/dono/troca.ts` | A mudança de telefone do dono (KAM-118, critério 4), com a prova de posse |
 
-## AGR: verticais (nos)
+## packages/core-ts/src/avisos/
+
+| Ficheiro | Descrição |
+|---|---|
+| `packages/core-ts/src/avisos/avisos.ts` | O aviso ao dono por canal alternativo (KAM-115). |
+| `packages/core-ts/src/avisos/consultas.ts` | O SQL do aviso ao dono (KAM-115). |
+| `packages/core-ts/src/avisos/contrato.ts` | O vocabulário do aviso ao dono: tipos, portas e listas fechadas (KAM-115). |
+| `packages/core-ts/src/avisos/decisao.ts` | As decisões do aviso ao dono, sem base de dados e sem relógio de sistema |
+| `packages/core-ts/src/avisos/fornecedor.ts` | O fornecedor de e-mail como subprocessador, e o *gate* de `prod` (KAM-115, |
+| `packages/core-ts/src/avisos/index.ts` | O aviso ao dono por canal alternativo: o KAM-115. |
+| `packages/core-ts/src/avisos/metricas.ts` | As métricas do aviso ao dono (KAM-115, DoD «Custo e observabilidade»). |
+| `packages/core-ts/src/avisos/modelos.ts` | Os cinco modelos do aviso, e a lista branca dos parâmetros (KAM-115, critério 5). |
+
+## services/agr/src/kamba_agr/verticais/
 
 | Ficheiro | Descrição |
 |---|---|
@@ -148,14 +165,14 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/agr/src/kamba_agr/verticais/vendedor/grafo.py` | O `build_graph` do §7.4 — o grafo do Vendedor, montado a partir da tabela. |
 | `services/agr/src/kamba_agr/verticais/vendedor/nos.py` | Os **vinte e quatro** nos do grafo do Vendedor (§7.3, §7.4) — e o §7.4 fixa |
 
-## AGR: dono
+## services/agr/src/kamba_agr/dono/
 
 | Ficheiro | Descrição |
 |---|---|
 | `services/agr/src/kamba_agr/dono/__init__.py` | O canal do dono no AGR (KAM-118): o portao das accoes sensiveis. |
 | `services/agr/src/kamba_agr/dono/accoes.py` | As accoes sensiveis do dono: propor, e confirmar so por botao (KAM-118). |
 
-## AGR: concierge
+## services/agr/src/kamba_agr/concierge/
 
 | Ficheiro | Descrição |
 |---|---|
@@ -169,7 +186,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/agr/src/kamba_agr/concierge/servico.py` | O *compare-and-set* da decisao e a retoma do grafo (KAM-114, criterios 2 e 4). |
 | `services/agr/src/kamba_agr/concierge/substituicao.py` | A substituicao de um rascunho pendente quando o humano toma a palavra. |
 
-## AGR: handoff
+## services/agr/src/kamba_agr/handoff/
 
 | Ficheiro | Descrição |
 |---|---|
@@ -180,3 +197,104 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/agr/src/kamba_agr/handoff/prazos.py` | O prazo de 24 h: a varredura que retoma com `outcome=timeout` (criterio 7). |
 | `services/agr/src/kamba_agr/handoff/retoma.py` | A retoma por *compare-and-set* e o `Command(resume=...)` (criterios 3 e 8). |
 | `services/agr/src/kamba_agr/handoff/servico.py` | O `HandoffService` do §11: a abertura idempotente e a degradacao (KAM-034). |
+
+## services/agr/src/kamba_agr/guardas/
+
+| Ficheiro | Descrição |
+|---|---|
+| `services/agr/src/kamba_agr/guardas/__init__.py` | Os guardrails de entrada e de saida do AGR (KAM-033, `docs/tecnica/02` §8.4). |
+| `services/agr/src/kamba_agr/guardas/classificador.py` | O classificador barato do §8.4: o `kamba-router`, so quando as regras nao decidem. |
+| `services/agr/src/kamba_agr/guardas/contadores.py` | Os contadores por contacto (criterio 5): injeccao por hora e abuso por dia. |
+| `services/agr/src/kamba_agr/guardas/entrada.py` | A mensagem do cliente, segura para persistir: a unica via para a janela. |
+| `services/agr/src/kamba_agr/guardas/politica.py` | A politica dos guardrails: padroes, limiares e a versao SemVer (KAM-033). |
+| `services/agr/src/kamba_agr/guardas/prompt.py` | Dados nao fiaveis entram no *prompt* delimitados, e nunca como instrucao. |
+| `services/agr/src/kamba_agr/guardas/regras.py` | As regras deterministicas de entrada (§8.4): os seis veredictos, a custo zero. |
+| `services/agr/src/kamba_agr/guardas/saida.py` | As regras de saida (§8.4, linhas de saida): os quatro veredictos. |
+
+## services/agr/src/kamba_agr/eventos/
+
+| Ficheiro | Descrição |
+|---|---|
+| `services/agr/src/kamba_agr/eventos/__init__.py` | `kamba_agr.eventos` — as verticais acordam por evento (KAM-038). |
+| `services/agr/src/kamba_agr/eventos/consultas.py` | O SQL da subscricao de eventos (KAM-038). |
+| `services/agr/src/kamba_agr/eventos/consumo.py` | A entrega de um evento ao AGR, do corpo ao efeito (KAM-038). |
+| `services/agr/src/kamba_agr/eventos/desfechos.py` | As tres listas fechadas da subscricao de eventos (KAM-038, dicionario §3.33). |
+| `services/agr/src/kamba_agr/eventos/dlq.py` | A fila de mortos do consumidor do AGR (KAM-038, criterios 2 e 3). |
+| `services/agr/src/kamba_agr/eventos/encomenda.py` | A encomenda de um evento, lida no COM: o contacto e a cobranca emitida (KAM-284). |
+| `services/agr/src/kamba_agr/eventos/entitlement.py` | Que vertical esta activa para este *tenant* (KAM-038). |
+| `services/agr/src/kamba_agr/eventos/envelope.py` | O envelope de evento v1, lido e recusado (KAM-038, `docs/tecnica/06` §4). |
+| `services/agr/src/kamba_agr/eventos/handlers.py` | Os *handlers* de Piloto: o que cada evento manda dizer, e a quem (KAM-038). |
+| `services/agr/src/kamba_agr/eventos/notificacao.py` | As duas saidas de uma notificacao por evento (KAM-038, criterios 6 e 7). |
+| `services/agr/src/kamba_agr/eventos/pela_resposta.py` | A `PortaDeNotificacao` pela resposta do AGR (KAM-221, sobre o KAM-224). |
+| `services/agr/src/kamba_agr/eventos/subscricoes.py` | Das `subscriptions` do registo aos consumidores do AGR (KAM-038, criterio 1). |
+| `services/agr/src/kamba_agr/eventos/turnos.py` | O turno por evento: `turn_id = event_id`, sob a tranca (KAM-038, criterio 5). |
+
+## services/agr/src/kamba_agr/turno.py
+
+| Ficheiro | Descrição |
+|---|---|
+| `services/agr/src/kamba_agr/turno.py` | Correr um turno: a secção critica do AGR (KAM-025 criterios 2, 4 e 6). |
+
+## services/agr/src/kamba_agr/grafos.py
+
+| Ficheiro | Descrição |
+|---|---|
+| `services/agr/src/kamba_agr/grafos.py` | A porta `grafos` do AGR, ligada ao registo de verticais (KAM-186). |
+
+## services/agr/src/kamba_agr/estado.py
+
+| Ficheiro | Descrição |
+|---|---|
+| `services/agr/src/kamba_agr/estado.py` | O `ConversaState` base e o estado inicial de um turno (`docs/tecnica/02` §5.3). |
+
+## services/agr/src/kamba_agr/conversa.py
+
+| Ficheiro | Descrição |
+|---|---|
+| `services/agr/src/kamba_agr/conversa.py` | Quem tem a palavra: a leitura que o criterio 6 obriga. |
+
+## services/agr/src/kamba_agr/mensagens.py
+
+| Ficheiro | Descrição |
+|---|---|
+| `services/agr/src/kamba_agr/mensagens.py` | A mensagem de texto de um turno, lida pelo identificador (KAM-223). |
+
+## services/agr/src/kamba_agr/saida.py
+
+| Ficheiro | Descrição |
+|---|---|
+| `services/agr/src/kamba_agr/saida.py` | A saida do AGR: o evento de resposta do turno (KAM-224). |
+
+## services/agr/src/kamba_agr/degradacao.py
+
+| Ficheiro | Descrição |
+|---|---|
+| `services/agr/src/kamba_agr/degradacao.py` | O detector de degradacao do AGR (KAM-037, `docs/tecnica/02` §14). |
+
+## services/agr/src/kamba_agr/api_interna.py
+
+| Ficheiro | Descrição |
+|---|---|
+| `services/agr/src/kamba_agr/api_interna.py` | A API interna do AGR: `/internal/turn` e `/internal/resume` (criterio 1). |
+
+## services/worker-canal/src/
+
+| Ficheiro | Descrição |
+|---|---|
+| `services/worker-canal/src/agr_shim.ts` | O processo que consome a fila `agr-inbound` e entrega ao AGR (KAM-025). |
+| `services/worker-canal/src/app.ts` | Worker de canal — a sonda do `server.ts`, e mais nada. |
+| `services/worker-canal/src/consumidor.ts` | O processo do consumidor de eventos (KAM-006). |
+| `services/worker-canal/src/entrada.ts` | O processo que consome a fila de entrada do webhook (KAM-013). |
+| `services/worker-canal/src/graph_de_dev.ts` | A base da Graph de `dev` (KAM-265), partilhada pelos processos que enviam ao cliente. |
+| `services/worker-canal/src/hnd.ts` | O anfitrião do HND: as duas rotas que levam o *handoff* à máquina de modos |
+| `services/worker-canal/src/hnd_servidor.ts` | O processo do anfitrião do HND (KAM-333): serve o `criarAppDoHnd` do KAM-329. |
+| `services/worker-canal/src/meta.ts` | Identidade do serviço, lida do seu próprio `package.json`. |
+| `services/worker-canal/src/ponte.ts` | O processo da ponte fila → consumidor Python (KAM-194). |
+| `services/worker-canal/src/publicador.ts` | Processo do publicador de eventos (KAM-005). |
+| `services/worker-canal/src/server.ts` | Arranque do worker-canal. |
+
+## services/pay/src/consumo.ts
+
+| Ficheiro | Descrição |
+|---|---|
+| `services/pay/src/consumo.ts` | O efeito do consumidor `pay`: que evento faz o quê. Vive fora do `server.ts` |
