@@ -216,17 +216,21 @@ class Jornadas(unittest.TestCase):
 
     # KAM-343: o `resolved` de uma passagem cuja conversa ja esta em `pausada` nao a
     # devolve ao assistente (a celula `pausada.handoff_resolvido` e `sem efeito`).
-    # Correccao aprovada: o resolvido volta sempre a `bot`.
+    # Correccao aprovada: o resolvido volta a `bot` tambem a partir de `pausada`.
+    # **Fora daqui, de proposito:** a pausa de quem disse «PARAR» desde a ultima
+    # passagem fica pausada (decisao 10 do #433, proposta a espera do fundador); a
+    # jornada pausa a conversa sem «PARAR» para nao fixar uma decisao por tomar.
     @defeito("resolvido em pausada nao volta ao assistente")
     def test_08_resolvido_com_a_conversa_ja_em_pausada(self) -> None:
-        """O agente fecha a passagem depois de o cliente ter mandado PARAR em `humano`."""
+        """O agente fecha a passagem de uma conversa que, entretanto, ficou em `pausada`."""
         cliente = Cliente(self.pilha)
         cliente.consentir()
         passagem = self._pedir_humano(cliente)
-        cliente.dizer("PARAR", rotulo="PARAR em humano")
-        if not esperar(lambda: cliente.modo() == "pausada", 15):
-            # Pre-condicao da jornada, nao a invariante: e erro do arnes.
-            raise AssertionError(f"o PARAR em humano nao pausou a conversa (modo {cliente.modo()!r})")
+        # A pausa do assistente (abuso, degradacao) poe-se pela base, como na 07.
+        self.pilha.ler(
+            "UPDATE platform.conversations SET mode = 'pausada' WHERE contact_id = %s RETURNING 1",
+            cliente.contacto_id(),
+        )
         codigo = self.pilha.chatwoot.resolver(self.pilha.porta_do_hnd, semente.TENANT, self.pilha.segredo_do_bot, passagem)
         if codigo >= 300:
             raise InvarianteViolada(f"o HND recusou o resolvido de uma conversa em pausada ({codigo})")
