@@ -116,7 +116,7 @@ export PYTHONPATH := $(PYTHONPATH_ALL)
         obs-lint obs-promtool \
         bloco-lint \
         subprocessadores \
-        ordem-dos-ensaios suites-da-fabrica isolamento-a-seco ci-13-pesquisa \
+        ordem-dos-ensaios suites-da-fabrica isolamento-a-seco ci-13-pesquisa ci-g1 \
         release-lock ci-14 ci-16 ci-17 ci-18 smoke-guarda
 
 ## help: lista os comandos disponiveis
@@ -1808,6 +1808,20 @@ ci-13-pesquisa:
 	@# depois do `cd tools` apontava para um `tools/.venv` que nao existe (achado 1
 	@# da revisao adversarial: o *job* ficava vermelho em todo o PR, sem regressao).
 	@cd tools && $(ROOT)/$(VENV_PYTHON) -m eval_search.gate verificar ../ci/eval-pesquisa/relatorio.json
+
+## ci-g1: gate G1 — as jornadas do cliente pela pilha inteira (aviso; KAM-346, ADR-L016)
+ci-g1:
+	@echo "==> gate G1 (aviso): as jornadas do cliente pela pilha inteira (KAM-346)"
+	@# Fora do `ci:` e do `needs` do agregador: corre em aviso uma semana, a
+	@# medir falsos alarmes, e torna-lo bloqueante e decisao do fundador
+	@# (ADR-L016). A base e a fila sobem pelo `db/gate_bd.py`, como no gate 5.
+	@if [ ! -x "$(VENV_PYTHON)" ]; then \
+	  echo "    ERRO: $(VENV) nao existe. Corra 'make bootstrap'." >&2; exit 1; \
+	fi
+	@command -v docker >/dev/null 2>&1 || { \
+	  echo "    ERRO: o gate G1 precisa do Docker para levantar as dependencias." >&2; \
+	  exit 1; }
+	@$(VENV_PYTHON) db/gate_bd.py --suite tests_jornadas
 
 # -----------------------------------------------------------------------------
 # Limpeza

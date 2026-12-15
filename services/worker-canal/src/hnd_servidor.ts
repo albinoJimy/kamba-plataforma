@@ -53,6 +53,8 @@ import {
   SQL_PAROU_NA_PASSAGEM,
   SQL_REPETICAO_DISPENSADA,
   SQL_TEXTO_VIGENTE,
+  TITULOS_DOS_BOTOES,
+  type BotaoDoAviso,
 } from "@kamba/core-ts/consentimento";
 import { type Logger, instalar } from "@kamba/core-ts/logger";
 import {
@@ -72,6 +74,7 @@ import {
   envioPeloSaida,
 } from "@kamba/core-ts/resposta";
 import { EnvSecretProvider, Secrets, cofreDosTokensDoWaba, isAmbiente } from "@kamba/core-ts/secrets";
+import { baseDaGraphNoAmbiente } from "./graph_de_dev.ts";
 import { comTenant } from "@kamba/core-ts/tenant_guard";
 import pg from "pg";
 
@@ -116,6 +119,13 @@ export const MSG_DEGRADADO =
   "Não consigo passar a conversa a um colega agora. A loja responde-lhe aqui assim que puder.";
 
 /**
+ * Os botões do aviso da degradação (KAM-333, decisão 2A): o cliente tem por onde sair da
+ * pausa. São os do aviso de consentimento, e o gate trata-os como lá: «Continuar» volta ao
+ * assistente, «Falar com a loja» pede outra vez um colega.
+ */
+export const BOTOES_DA_DEGRADACAO: readonly BotaoDoAviso[] = ["continuar", "falar_com_a_loja"];
+
+/**
  * O aviso da pausa por abuso (KAM-343, critério 4). *Proposta*: não promete um colega, porque
  * ninguém foi chamado; o cliente que volta a escrever recebe o aviso da pausa e o «Continuar».
  */
@@ -125,6 +135,20 @@ export const MSG_PAUSADA_POR_ABUSO =
 /** As alternativas ao fim das 24 h: o texto do AGR (`MSG_ALTERNATIVAS`, `vendedor/nos.py`). */
 export const MSG_ALTERNATIVAS =
   "Ainda não houve resposta de um colega. Pode ligar para a loja, escrever um e-mail, ou passar por lá; ou escrever-me outra vez por aqui.";
+
+/**
+ * A conversa em `humano` que ninguém chegou a receber volta ao assistente (KAM-343, decisão 6A
+ * do fundador de 2026-12-14). `(a confirmar por parecer)`.
+ */
+export const MSG_SEM_PASSAGEM =
+  "Não conseguimos passar a sua conversa a uma pessoa da loja. O assistente volta a responder-lhe aqui; se ainda quiser falar com a loja, peça outra vez.";
+
+/**
+ * O assistente falhou de vez e o cliente fica a saber (KAM-343, decisão 6A do fundador de
+ * 2026-12-14). `(a confirmar por parecer)`.
+ */
+export const MSG_ASSISTENTE_FALHOU =
+  "Desculpe, não consegui responder à sua mensagem por uma falha técnica. Volte a escrever-me daqui a pouco; a loja também lhe pode responder aqui.";
 
 /** O fim do atendimento com o colega (KAM-343, decisão 1A do fundador de 2026-12-13). */
 export const MSG_FIM_DO_ATENDIMENTO =
@@ -140,6 +164,7 @@ export async function avisoAoCliente(
   chave: string,
   bd: ClienteSql,
   enviar: EnviarResposta,
+  botoes: readonly BotaoDoAviso[] = [],
 ): Promise<boolean> {
   const { rows } = await bd.query<{ channel_id: string; phone_number_id: string; contact_id: string }>(
     SQL_CANAL_DA_CONVERSA,
@@ -154,7 +179,10 @@ export async function avisoAoCliente(
     conversationId: alvo.conversationId,
     phoneNumberId: canal.phone_number_id,
     idempotencyKey: chave,
-    corpo: { tipo: "texto", texto },
+    corpo:
+      botoes.length === 0
+        ? { tipo: "texto", texto }
+        : { tipo: "botoes", texto, botoes: botoes.map((id) => ({ id, titulo: TITULOS_DOS_BOTOES[id] })) },
     doBot: false,
   });
   return r.ok;
@@ -174,7 +202,14 @@ export async function avisoDaDegradacao(
   enviar: EnviarResposta,
   agora: () => number = Date.now,
 ): Promise<boolean> {
-  return avisoAoCliente(alvo, MSG_DEGRADADO, `hnd:degradado:${alvo.conversationId}:${agora()}`, bd, enviar);
+  return avisoAoCliente(
+    alvo,
+    MSG_DEGRADADO,
+    `hnd:degradado:${alvo.conversationId}:${agora()}`,
+    bd,
+    enviar,
+    BOTOES_DA_DEGRADACAO,
+  );
 }
 
 /**
@@ -521,11 +556,85 @@ export const SQL_PASSAGEM_EXISTE = `
 export const SQL_MODO_DA_CONVERSA = `
   SELECT mode FROM platform.conversations WHERE tenant_id = $1 AND id = $2`;
 
+/** Alguma passagem da conversa: a que voltaria a `bot` sem passagem pode ter ganho uma entretanto. */
+export const SQL_PASSAGEM_DA_CONVERSA = `
+  SELECT 1 FROM platform.handoffs WHERE tenant_id = $1 AND conversation_id = $2 LIMIT 1`;
+
 /** Uma volta da fila `hnd-espelho` sobre uma ligação do *pool*, com o tenant da carga. */
 type Com = <T>(tenantId: string, f: (m: ReturnType<typeof montar>) => Promise<T>) => Promise<T>;
 
 function texto(v: unknown): string | null {
   return typeof v === "string" && v.length > 0 ? v : null;
+}
+
+/**
+ * A conversa em `humano` sem passagem volta a `bot`, com aviso (KAM-343, decisão 6A). Pela
+ * máquina, com o `handoff_resolvido` (a única aresta `humano → bot`), e só se continua sem
+ * passagem: o pedido da fila (critério 10) pode tê-la aberto entretanto. Um aviso que não sai
+ * **lança**, e a fila volta a tentar: a conversa já está em `bot`, e a chave do aviso é a mesma.
+ */
+async function semPassagem(
+  tenantId: string,
+  carga: Readonly<Record<string, unknown>>,
+  com: Com,
+  p: Pick<Portas, "enviar" | "log">,
+): Promise<void> {
+  const conversa = texto(carga.conversation_id);
+  if (conversa === null) return;
+  const alvo = { tenantId, conversationId: conversa };
+  const voltou = await com(tenantId, async (m) => {
+    const { rows } = await m.bd.query(SQL_PASSAGEM_DA_CONVERSA, [tenantId, conversa]);
+    if (rows.length > 0) return false;
+    const r = await m.maquina.disparar(alvo, "handoff_resolvido");
+    // Também quando já estava em `bot`: é a repetição de um *job* cujo aviso não saiu.
+    return r.modo === "bot";
+  });
+  if (!voltou) {
+    p.log?.info({ outcome: "sem_passagem_sem_efeito", tenant_id: tenantId });
+    return;
+  }
+  p.log?.warn({ outcome: "humano_sem_passagem_voltou_ao_bot", tenant_id: tenantId });
+  const enviar = p.enviar;
+  if (enviar === undefined) return;
+  const chave = `hnd:sem_passagem:${conversa}:${String(carga.hora ?? "")}`;
+  const saiu = await com(tenantId, (m) => avisoAoCliente(alvo, MSG_SEM_PASSAGEM, chave, m.bd, enviar));
+  if (!saiu) {
+    p.log?.warn({ outcome: "aviso_sem_passagem_nao_saiu", tenant_id: tenantId });
+    throw new Error("sem_passagem: o aviso nao saiu");
+  }
+}
+
+/**
+ * O turno que o AGR não conseguiu responder depois das tentativas todas (KAM-343, decisão
+ * 6A): o cliente recebe uma mensagem, uma vez por `wamid`, se a conversa ainda está em `bot`
+ * (em `humano` ou `pausada` responde outra pessoa, ou ninguém deve). Um aviso que não sai
+ * **lança**, e a fila volta a tentar com a mesma chave.
+ */
+async function assistenteFalhou(
+  tenantId: string,
+  carga: Readonly<Record<string, unknown>>,
+  com: Com,
+  p: Pick<Portas, "enviar" | "log">,
+): Promise<void> {
+  const conversa = texto(carga.conversation_id);
+  const wamid = texto(carga.wamid);
+  const enviar = p.enviar;
+  if (conversa === null || wamid === null || enviar === undefined) return;
+  const alvo = { tenantId, conversationId: conversa };
+  const saiu = await com(tenantId, async (m) => {
+    const { rows } = await m.bd.query<{ mode: string }>(SQL_MODO_DA_CONVERSA, [tenantId, conversa]);
+    if (rows[0]?.mode !== "bot") return null;
+    return avisoAoCliente(alvo, MSG_ASSISTENTE_FALHOU, `agr:falhou:${wamid}`, m.bd, enviar);
+  });
+  if (saiu === null) {
+    p.log?.info({ outcome: "falha_do_assistente_fora_do_bot", tenant_id: tenantId });
+    return;
+  }
+  if (!saiu) {
+    p.log?.warn({ outcome: "aviso_da_falha_nao_saiu", tenant_id: tenantId });
+    throw new Error("assistente_falhou: o aviso nao saiu");
+  }
+  p.log?.warn({ outcome: "assistente_falhou_cliente_avisado", tenant_id: tenantId });
 }
 
 /**
@@ -560,6 +669,14 @@ export async function tratarDoEspelho(
   if (tenantId === null) return;
   if (jobId.startsWith("repeticao")) {
     await repetirAviso(tenantId, carga, com, p, abrir);
+    return;
+  }
+  if (jobId.startsWith("sem_passagem")) {
+    await semPassagem(tenantId, carga, com, p);
+    return;
+  }
+  if (jobId.startsWith("assistente_falhou")) {
+    await assistenteFalhou(tenantId, carga, com, p);
     return;
   }
   if (jobId.startsWith("passagem")) {
@@ -812,7 +929,13 @@ async function repetirAviso(
 }
 
 /** O `Saida` deste processo: o *token* do canal pela KEK, o destinatário pela identidade. */
-async function envioDoHnd(pool: pg.Pool, cofre: Secrets, ambiente: "staging" | "prod", log: Logger): Promise<EnviarResposta> {
+async function envioDoHnd(
+  pool: pg.Pool,
+  cofre: Secrets,
+  ambiente: "dev" | "staging" | "prod",
+  log: Logger,
+  base: string | undefined,
+): Promise<EnviarResposta> {
   const identidades = new pg.Pool({
     connectionString: exigir("KAMBA_HND_IDENTITY_DB_URL"),
     // Não emite eventos: o nome só identifica a ligação `kamba_identity`.
@@ -829,7 +952,7 @@ async function envioDoHnd(pool: pg.Pool, cofre: Secrets, ambiente: "staging" | "
   return envioPeloSaida({
     tomar: () => pool.connect(),
     devolver: (ligacao, erro) => (ligacao as pg.PoolClient).release(erro === undefined ? undefined : true),
-    meta: clienteDaGraphPorCanal({ cofre }),
+    meta: clienteDaGraphPorCanal({ cofre, ...(base === undefined ? {} : { base }) }),
     destinatario: destinatarioPelaIdentidade({
       identidade,
       tomar: async (): Promise<ClienteDeIdentidade> => identidades.connect(),
@@ -861,7 +984,11 @@ async function principal(): Promise<void> {
     connectionTimeoutMillis: ESPERA_POR_LIGACAO_MS,
   });
   vigiarConjunto(pool, "ligacao_da_base_caiu", log);
-  const enviar = ambiente === "dev" ? undefined : await envioDoHnd(pool, cofre, ambiente, log);
+  // KAM-346: em `dev` so envia com a base do Graph falso (as jornadas do cliente);
+  // sem ela, como antes, nao envia. Fora de `dev` a variavel recusa o arranque.
+  const base = baseDaGraphNoAmbiente(ambiente, process.env);
+  const enviar =
+    ambiente === "dev" && base === undefined ? undefined : await envioDoHnd(pool, cofre, ambiente, log, base);
   const fila = criarFilaDoEspelho(exigir("KAMBA_QUEUE_URL"));
   const callback = exigir("KAMBA_HND_CALLBACK_URL").replace(/\/+$/, "");
   const montada = montagem(pool, {

@@ -471,6 +471,17 @@ describe("o backoff do 130429, de ponta a ponta (criterio 6)", () => {
     assert.deepEqual(dormiu.slice(1), [], "nao houve espera de backoff nenhuma");
   });
 
+  it("**o 10 e o 131030 sao definitivos: uma chamada, mesmo com Retry-After** (KAM-343, decisao 6A)", async () => {
+    // Padrao P6 da E8: o Retry-After diz quando repetir, nao se se repete.
+    for (const codigo of [10, 131030]) {
+      const { saida, meta, dormiu } = montar({ guiao: [{ ok: false, codigo, estadoHttp: 400, esperar: 5 }, OK] });
+      const resultado = await saida.enviar(pedido());
+      assert.equal(resultado.ok, false, String(codigo));
+      assert.equal(meta.chamadas, 1, String(codigo));
+      assert.deepEqual(dormiu.slice(1), [], String(codigo));
+    }
+  });
+
   it("o Retry-After manda sobre o backoff calculado", async () => {
     // `docs/tecnica/01` §16: respeitar o `Retry-After`. Dois segundos são
     // 2 000 ms de base, e com `aleatorio = 0` a espera é 1 000 — oito vezes a

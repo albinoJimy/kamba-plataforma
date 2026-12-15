@@ -32,7 +32,7 @@ from kamba_agr.handoff.autenticacao import (
     tenant_do_thread,
     verificador,
 )
-from kamba_agr.handoff.portas import HandoffIndisponivel
+from kamba_agr.handoff.portas import ConversaPausadaPelaPlataforma, HandoffIndisponivel
 from kamba_agr.handoff.prazos import PRAZO_SEGUNDOS, Prazos
 from kamba_agr.handoff.retoma import (
     DESFECHOS_DA_RETOMA,
@@ -228,6 +228,7 @@ def estado_de_handoff(**sobrepor):
         "tenant_id": TENANT,
         "contact_id": CONTACTO,
         "conversation_id": CONVERSA,
+        "turn_id": "wamid.pedido-1",
         "handoff_seq": 0,
         "handoff_motivo": nos_mod.MOTIVO_PEDIDO,
         "intent": "humano",
@@ -380,7 +381,8 @@ class TestServico(unittest.TestCase):
         servico = ServicoDeHandoff(
             ProvedorFalso(falha=True), modos=modos, metricas=self.metricas
         )
-        with self.assertRaises(HandoffIndisponivel):
+        # A subclasse diz ao no que a pausa resultou (KAM-333, decisao 3A).
+        with self.assertRaises(ConversaPausadaPelaPlataforma):
             servico.abrir(
                 handoff_id="h1",
                 tenant_id=TENANT,
@@ -496,8 +498,38 @@ class TestOServicoSatisfazOGrafo(unittest.IsolatedAsyncioTestCase):
         )
         delta = await nos_mod.handoff_prepare(deps)(estado_de_handoff())
         self.assertEqual(delta["handoff"]["status"], "degraded")
-        self.assertEqual(delta["draft"]["texto"], nos_mod.MSG_DEGRADADO)
         self.assertEqual(modos.pausadas, [(TENANT, CONVERSA, MOTIVO_DA_PAUSA)])
+        # KAM-333, decisao 3A: a pausa resultou, e o aviso e da plataforma.
+        self.assertIsNone(delta["draft"])
+
+    async def test_pausada_pela_plataforma_o_send_nao_envia_nada(self) -> None:
+        """KAM-333, decisao 3A: a conversa que o AGR pos em `pausada` nao recebe
+        resposta composta; a mensagem do anfitriao do HND e a unica que sai. Antes,
+        o `MSG_DEGRADADO` do bot ia ao guarda numa conversa ja pausada e ficava
+        `suppressed_by_human` para sempre."""
+        saida = SaidaFalsa()
+        deps = nos_mod.Dependencias(
+            tools=None,
+            saida=saida,
+            hnd=ServicoDeHandoff(
+                ProvedorFalso(falha=True), modos=ModosFalsos(), metricas=MetricasDoAgr()
+            ),
+        )
+        estado = estado_de_handoff()
+        estado.update(await nos_mod.handoff_prepare(deps)(estado))
+        self.assertEqual(await nos_mod.send(deps)(estado), {})
+        self.assertEqual(saida.chaves, [])
+
+    async def test_sem_quem_pause_o_no_compoe_o_aviso(self) -> None:
+        """O controlo: sem porta de modos a conversa fica em `bot`, ninguem mais
+        avisa, e o `MSG_DEGRADADO` do no e o aviso."""
+        deps = nos_mod.Dependencias(
+            tools=None,
+            saida=SaidaFalsa(),
+            hnd=ServicoDeHandoff(ProvedorFalso(falha=True), metricas=MetricasDoAgr()),
+        )
+        delta = await nos_mod.handoff_prepare(deps)(estado_de_handoff())
+        self.assertEqual(delta["draft"]["texto"], nos_mod.MSG_DEGRADADO)
 
     async def test_a_classe_apanhada_pelo_no_e_a_do_pacote_handoff(self) -> None:
         from kamba_agr.handoff.portas import HandoffIndisponivel as DoPacote
@@ -569,15 +601,13 @@ class TestIdempotenciaDoPrepare(unittest.IsolatedAsyncioTestCase):
     async def test_o_handoff_seguinte_tem_outro_identificador_mesmo_depois_de_degradar(
         self,
     ) -> None:
-        """**O ramo degradado tambem sobe o `handoff_seq`** (achado 9).
+        """O pedido seguinte, noutra mensagem, nao reusa o id do degradado (achado 9).
 
         O `openHandoff` do §11.4 escreve a linha **antes** de falar com o
         provedor, pelo que uma falha do Chatwoot deixa a passagem la com este
-        `hid` e a excepcao sobe. Sem o `seq` a subir, o *handoff* seguinte da
-        mesma conversa recalculava o **mesmo** identificador e batia nessa
-        linha — e a idempotencia por `handoff_id`, que existe para proteger a
-        repeticao do mesmo *handoff*, passava a engolir um *handoff* diferente:
-        o cliente pedia ajuda outra vez e ninguem era chamado.
+        `hid`. O pedido seguinte da conversa vem noutra mensagem, e desde o
+        KAM-333 (decisao 1A) e a mensagem que da o id: outro `turn_id`, outro
+        `hid`, mesmo com o `handoff_seq` igual.
         """
         deps_em_baixo = nos_mod.Dependencias(
             tools=None,
@@ -598,7 +628,7 @@ class TestIdempotenciaDoPrepare(unittest.IsolatedAsyncioTestCase):
             hnd=ServicoDeHandoff(provedor, metricas=MetricasDoAgr()),
         )
         seguinte = await nos_mod.handoff_prepare(deps_de_pe)(
-            estado_de_handoff(handoff_seq=degradado["handoff_seq"])
+            estado_de_handoff(turn_id="wamid.pedido-2", handoff_seq=0)
         )
         self.assertNotEqual(degradado["handoff"]["id"], seguinte["handoff"]["id"])
 
@@ -632,10 +662,98 @@ class TestIdempotenciaDoPrepare(unittest.IsolatedAsyncioTestCase):
         )
         no = nos_mod.handoff_prepare(deps)
         primeiro = await no(estado_de_handoff(handoff_seq=0))
-        segundo = await no(estado_de_handoff(handoff_seq=primeiro["handoff_seq"]))
+        segundo = await no(estado_de_handoff(turn_id="wamid.pedido-2", handoff_seq=0))
         self.assertNotEqual(primeiro["handoff"]["id"], segundo["handoff"]["id"])
         self.assertEqual(len(provedor.conversas), 2)
 
+
+
+class HndFalso:
+    """O `POST /internal/handoff` do anfitriao do HND, pelo transporte do `ProvedorDoHnd`.
+
+    Segue o `openHandoff` do `core-ts` e o `hnd.ts`: o `handoff_id` e a chave
+    primaria e o `SQL_ABRIR_HANDOFF` e `ON CONFLICT (handoff_id) DO NOTHING`. Um id
+    novo abre (`waiting`, 200); um repetido devolve a linha que ja la esta: 200 com
+    o mesmo `external_id` se continua aberta, 503 com o `estado` se nao.
+    """
+
+    def __init__(self, linhas: dict[str, str] | None = None) -> None:
+        self.linhas: dict[str, str] = dict(linhas or {})
+        self.externos: dict[str, str] = {}
+
+    def __call__(self, url, cabecalhos, carga, timeout):
+        hid = carga["handoff_id"]
+        if hid not in self.linhas:
+            self.linhas[hid] = "waiting"
+            self.externos[hid] = f"cw-{len(self.externos) + 1}"
+        estado = self.linhas[hid]
+        if estado != "waiting":
+            return 503, {"estado": estado}
+        return 200, {"external_id": self.externos[hid], "estado": estado}
+
+
+class TestPedidoNovoDepoisDeUmaPassagemFechada(unittest.IsolatedAsyncioTestCase):
+    """KAM-333: o reteste de *staging* de 2026-12-14, reproduzido.
+
+    O *thread* ja teve uma passagem, fechada (`resumed`), no `handoff_seq` 0, e o
+    *checkpoint* chega a este turno com o contador a 0 (o historial que o
+    `estado_inicial` deixou antes do #427, ou um *checkpoint* perdido). O pedido
+    novo de humano tem de abrir uma passagem nova. Antes da decisao 1A o
+    `handoff_id` saia do contador, era o da fechada, o HND devolvia-a com 503 e a
+    conversa degradava. Com a semente na mensagem, a passagem antiga e de outra
+    mensagem e nao colide, seja qual for o contador.
+    """
+
+    def _no(self, hnd: HndFalso):
+        provedor = ProvedorDoHnd(base="http://hnd/", credencial=lambda: "c", transporte=hnd)
+        deps = nos_mod.Dependencias(
+            tools=None,
+            saida=SaidaFalsa(),
+            hnd=ServicoDeHandoff(provedor, metricas=MetricasDoAgr()),
+        )
+        return nos_mod.handoff_prepare(deps)
+
+    #: A mensagem que abriu a passagem antiga, ja fechada.
+    ANTIGA = "wamid.pedido-antigo"
+
+    @staticmethod
+    def _hid(turn_id: str = "wamid.pedido-1") -> str:
+        return nos_mod._handoff_id(estado_de_handoff(turn_id=turn_id))
+
+    async def test_controlo_sem_passagem_anterior_o_pedido_abre(self) -> None:
+        """O controlo: o mesmo pedido, num *thread* sem passagens, abre. O falso abre."""
+        hnd = HndFalso()
+        delta = await self._no(hnd)(estado_de_handoff(handoff_seq=0))
+        self.assertEqual(delta["handoff"]["status"], "waiting")
+        self.assertEqual(hnd.linhas, {self._hid(): "waiting"})
+
+    async def test_controlo_uma_passagem_aberta_repetida_e_a_mesma(self) -> None:
+        """O que qualquer correccao tem de manter: a repeticao de uma aberta nao abre outra."""
+        hnd = HndFalso({self._hid(): "waiting"})
+        hnd.externos[self._hid()] = "cw-aberta"
+        delta = await self._no(hnd)(estado_de_handoff(handoff_seq=0))
+        self.assertEqual(delta["handoff"]["external_id"], "cw-aberta")
+        self.assertEqual(len(hnd.linhas), 1)
+
+    async def test_com_uma_fechada_no_seq_0_e_o_contador_a_0_o_pedido_novo_abre(self) -> None:
+        for fechada in ("resumed", "timeout", "cancelled"):
+            with self.subTest(fechada=fechada):
+                hnd = HndFalso({self._hid(self.ANTIGA): fechada})
+                delta = await self._no(hnd)(estado_de_handoff(handoff_seq=0))
+                self.assertEqual(delta["handoff"]["status"], "waiting")
+                # Abriu uma passagem **nova**, e a fechada ficou como estava.
+                abertas = [h for h, s in hnd.linhas.items() if s == "waiting"]
+                self.assertEqual(len(abertas), 1)
+                self.assertNotEqual(abertas[0], self._hid(self.ANTIGA))
+                self.assertEqual(hnd.linhas[self._hid(self.ANTIGA)], fechada)
+
+    def test_o_id_nao_depende_do_contador_do_checkpoint(self) -> None:
+        """O P1: o mesmo pedido com o `handoff_seq` reiniciado da o mesmo id, e
+        a mensagem seguinte outro. Era o contador que decidia, e repetia-se."""
+        self.assertEqual(
+            self._hid(), nos_mod._handoff_id(estado_de_handoff(handoff_seq=7))
+        )
+        self.assertNotEqual(self._hid(), self._hid("wamid.pedido-2"))
 
 # ------------------------------------------------------------------ a retoma
 

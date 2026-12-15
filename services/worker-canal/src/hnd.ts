@@ -162,8 +162,13 @@ export function criarAppDoHnd(m: MontagemDoHnd): Hono {
         // KAM-343: o abuso tambem pausa antes de a resposta sair, e o guarda calava o `MSG_PAUSADA`.
         if (r.mudou && r.modo === "pausada") await m.avisarPausa?.(alvo);
       })
-      .catch((erro: unknown) => {
-        m.log?.warn({ outcome: erro instanceof ConversaDesconhecidaError ? "pausa_sem_conversa" : "pausa_falhou", tenant_id: alvo.tenantId });
+      .catch(async (erro: unknown) => {
+        const desconhecida = erro instanceof ConversaDesconhecidaError;
+        m.log?.warn({ outcome: desconhecida ? "pausa_sem_conversa" : "pausa_falhou", tenant_id: alvo.tenantId });
+        // KAM-333, decisão 3A: o AGR já não compõe o aviso da degradação quando esta rota
+        // respondeu 200, pelo que uma pausa falhada sem aviso deixava o cliente sem mensagem
+        // nenhuma. A conversa ficou em `bot`, e o aviso sai daqui na mesma.
+        if (!desconhecida && alvo.motivo === "handoff_degradado") await m.avisarPausa?.(alvo);
       });
     return c.json({ aceite: true }, 200);
   });

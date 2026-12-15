@@ -59,6 +59,7 @@ Cada gate é um alvo `make ci-<n>`. O *workflow* só os orquestra. Três razões
 | 10 | SAST | — | — | **lacuna**: sem ticket |
 | 11 | SCA, licenças, vulnerabilidades e SBOM | `make ci-11` | Segurança | `docs/tecnica/09` §7 |
 | 13 (pesquisa) | *Eval* da pesquisa: o `golden_search` contra a linha de base (§14.3 do `docs/tecnica/05`). **Aviso, não bloqueia** | `make ci-13-pesquisa` | Engenheiro de Dados/Pesquisa | KAM-199; aviso por decisão do fundador de 2026-11-16 ([ADR-L012](adr/ADR-L012-pesquisa-no-piloto.md)) |
+| G1 (jornadas) | As jornadas do cliente pela pilha inteira, sobre o Graph falso, a afirmar as invariantes I1 e I3 do que lhe chega (`db/tests_jornadas/`). **Aviso, não bloqueia** | `make ci-g1` | Engenheiro de Plataforma | KAM-346; aviso por uma semana de medição, por decisão do fundador de 2026-12-14 ([ADR-L016](adr/ADR-L016-jornadas-do-cliente-em-aviso.md)) |
 | 12, 13 (agente), 14–18 | Categorias, *eval* do agente, imagem, deploy, aprovação, tag | — | ver KAM-067, KAM-078, KAM-088 | — |
 
 `make ci` corre os **doze** activos: os seis do KAM-002 (1, 2, 3, 4, 9 e 11), o 8 do KAM-003, o 6 do KAM-004, o 7 do KAM-007, o 3b do KAM-111, o 3c do KAM-138 e o 5 do KAM-335. A frase dizia «nove» e depois «dez» — o 7 estava a faltar na conta desde que o KAM-007 o ligou, e o KAM-138 limitou-se a incrementar. `make ci-waivers` valida as excepções.
@@ -2561,6 +2562,24 @@ candidatos.jsonl`, e o `python -m eval_search.gate anexo` dá a linha do
 `idx.eval_relatorio` com os termos que a corrida mediu. A revisão do KAM-199 só
 deixa activar uma entrada `origem = 'dataset'` que esse relatório mediu.
 
+### Gate G1 — as jornadas do cliente, em aviso (KAM-346)
+
+O alvo `make ci-g1` levanta a base e a fila pelo `db/gate_bd.py` e corre a suite
+`tests_jornadas`: o GWY, a entrada, o AGR (sem LLM), o HND, o *shim*, o publicador e
+o consumidor de saída como processos, o Graph falso do `tools/meta-sim` e um
+Chatwoot falso dentro do ensaio. Cada jornada é um contacto novo e afirma a **I1**
+(cada mensagem do cliente tem saída útil — envio aceite pelo Graph ou espelho no
+Chatwoot — em 60 s, *proposta*) e a **I3** (nenhuma resposta `suppressed_by_human`
+fica sem substituta). A I2 e a I4 correm nas suites do código
+(`modos.vivacidade.test.ts`, `test_invariantes_do_cliente.py`).
+
+Uma jornada que falha por um defeito do produto leva `@defeito("<nome>")`: conta como
+falha esperada só se falhar por uma invariante, e passa a `unexpected success` (vermelho)
+quando o defeito se corrige. O *job* `gate-g1-jornadas` tem `continue-on-error`, fica
+fora do `needs` do agregador, dos contextos exigidos e do `make ci`
+([ADR-L016](adr/ADR-L016-jornadas-do-cliente-em-aviso.md)): uma semana a medir falsos
+alarmes, e a promoção a bloqueante volta ao fundador com a medição.
+
 ---
 
 ## 4. Gates reservados (nenhum desde o KAM-335)
@@ -3377,4 +3396,5 @@ sobrevivem ao PR.
 | 1.80 | Dezembro 2026 | **KAM-335: o gate 5 é ligado**, por decisão do fundador de 2026-12-10 («Ligar, PR a seguir»). Sai da matriz `gates-reservados` (o *job* sai do `ci.yaml`, porque a matriz ficava vazia) e ganha o *job* `gate-5-integracao`, sem `continue-on-error`, nos `needs` do agregador `gates do KAM-002`, com `esperados=12`, e **sem** contexto exigido novo no *ruleset* (decisão do fundador de 2026-12-10, «Só pelos needs», como o 3b, o 3c, o 6, o 7 e o 8); o `make ci` passa a correr o `ci-5`. Os três passos do §4 são os do gate 7 com o KAM-007. O cabeçalho, a linha 5 do §2, a contagem dos activos (**doze**), o §4 (nenhum reservado) e a lacuna 30 deixam de o dar por reservado; as duas frases que diziam «o `esperados` continua em 11» passam a dizer que não mudou com aqueles *gates*. A linha sai também do `ADR-L014` (1.3) | Equipa KAMBÁ |
 | 1.81 | Dezembro 2026 | Escrita como 1.79, renumerada para 1.81 na integração do #393 e do #398. **KAM-336: o gate 8 passa a correr a regra da `fase` das migrações**, por decisão do fundador de 2026-12-10, «(a) passo no gate 8 (rec.)». Um passo `release migracoes --base` antes do `make ci-8`, com o *checkout* da história inteira: cada revisão que o PR acrescenta declara `expand`, `contract` ou `expand-only`, e as três têm um `downgrade()` com corpo («(i) downgrade com corpo (rec.)», a mesma data). Muda o critério do 8; nenhum contexto exigido novo, e o `needs` do agregador não muda. | Equipa KAMBÁ |
 | 1.82 | Dezembro 2026 | **KAM-335: o ensaio da fila do KAM-332 entra no gate 5**, por decisão do fundador de 2026-12-10, «Vai para o gate 5». O `offboarding_fila.bd.test.ts` corre na suite `tests_integracao` pelo módulo novo `test_offboarding_fila.py`, que lhe passa a fila do *gate* e exige o teste como passado e sem salto. A lista fechada do §2 ganha a linha 8, e a do armazenamento passa a 9. Nenhuma suite sai do 8, o alvo `ci-5` não muda, e nenhum contexto exigido nem o `needs` do agregador mudam | Equipa KAMBÁ |
-| 1.83 | Dezembro 2026 | **KAM-348 e KAM-349: o gate 3c ganha dois passos em aviso**, o G3 (`lint_backlog.staging`, a caixa de `staging` dos tickets do fluxo do cliente) e o G4 (`lint_backlog.dividas`, dono e prazo nas dívidas de código), aprovados pelo fundador a 2026-12-14 com uma semana em aviso antes de bloquear. Os dois saem 0 com `--aviso`; nenhum contexto exigido nem o `needs` do agregador mudam | Equipa KAMBÁ |
+| 1.83 | Dezembro 2026 | **KAM-346: o gate G1 entra no CI como aviso.** *Job* `gate-g1-jornadas` e alvo `make ci-g1`: as jornadas do cliente pela pilha inteira (suite `tests_jornadas`), com as invariantes I1 e I3. **Não bloqueia** (decisão do fundador de 2026-12-14, [ADR-L016](adr/ADR-L016-jornadas-do-cliente-em-aviso.md)): `continue-on-error`, fora do `needs` do agregador, fora dos contextos exigidos e fora do alvo `ci:`, uma semana a medir falsos alarmes. Os doze activos do `make ci` e o `esperados` não mudam. | Equipa KAMBÁ |
+| 1.84 | Dezembro 2026 | **KAM-348 e KAM-349: o gate 3c ganha dois passos em aviso**, o G3 (`lint_backlog.staging`, a caixa de `staging` dos tickets do fluxo do cliente) e o G4 (`lint_backlog.dividas`, dono e prazo nas dívidas de código), aprovados pelo fundador a 2026-12-14 com uma semana em aviso antes de bloquear. Os dois saem 0 com `--aviso`; nenhum contexto exigido nem o `needs` do agregador mudam | Equipa KAMBÁ |

@@ -336,7 +336,7 @@ SQL_THREADS_INACTIVAS = """
 # O `thread_id` nao e coluna de `handoffs`, e por isso o vinculo entre o
 # *thread* e a passagem passa pelo `contact_id` da conversa. Um `thread_id` e
 # `{tenant_id}:{contact_id}` (§3.1), e o `handoff_id` e
-# `sha256(thread_id:handoff_seq)` — **irreversivel**, pelo que nao se consegue
+# `id_estavel("handoff", thread_id:turn_id)` (KAM-333, 1A) — **irreversivel**, pelo que nao se consegue
 # ler o *thread* de volta a partir dele. Sem o vinculo no predicado, um
 # `handoff_id` do mesmo *tenant* mas de **outro contacto** retomava: o CAS
 # acertava, e o `Command(resume=...)` ia ao *thread* errado — isto e, a

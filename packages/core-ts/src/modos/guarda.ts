@@ -53,7 +53,12 @@
 import { Logger } from "../logger/index.ts";
 import type { Pedido, PreSendGuard } from "../outbound/contrato.ts";
 import { MODO_POR_OMISSAO, type ComTenant, type ClienteSql } from "./contrato.ts";
-import { SQL_CONVERSA_PARA_MODO, SQL_SUPRIMIR_ENVIO, SQL_TRANCAR_CONVERSA } from "./consultas.ts";
+import {
+  SQL_CONVERSA_PARA_MODO,
+  SQL_PAROU_DURANTE_O_TURNO,
+  SQL_SUPRIMIR_ENVIO,
+  SQL_TRANCAR_CONVERSA,
+} from "./consultas.ts";
 import {
   METRICA_SUPRIMIDAS,
   MetricasDosModos,
@@ -156,6 +161,20 @@ export async function avaliar(
       // conversa em modo dono/humano» (`docs/tecnica/01` §10.2). Um modo que o
       // código não conheça cai aqui também, e isso é o lado certo — não se
       // adivinha um modo para deixar passar um envio.
+      //
+      // KAM-333, decisão 3A: se a pausa veio de um «PARAR» depois de o turno começar, a
+      // resposta pendente é descartada com o motivo dela (`opt_out`), e não confundida com
+      // um humano na conversa.
+      if (modo === "pausada" && pedido.turnoIniciadoEm !== undefined) {
+        const lido = await cliente.query(SQL_PAROU_DURANTE_O_TURNO, [
+          pedido.tenantId,
+          pedido.conversationId,
+          pedido.turnoIniciadoEm,
+        ]);
+        if (lido.rows[0]?.["parou"] === true) {
+          return suprimir(cliente, metricas, dependencias.log, pedido, "opt_out");
+        }
+      }
       return suprimir(cliente, metricas, dependencias.log, pedido, "modo");
     }
     if (pedido.turnoIniciadoEm === undefined) {

@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Fundações e Dados |
-| Versão | 1.78 |
+| Versão | 1.79 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -138,6 +138,7 @@ KAM-144.
 | [KAM-326](tickets/KAM-326.md) | O `conversation.mode_changed` perde a distinção entre o dono e um humano: a v3 com os quatro modos da conversa | fix | S | P1 | KAM-007, KAM-018 |
 | [KAM-335](tickets/KAM-335.md) | O gate 5 (integração) não tem dono: os serviços contra Postgres, fila e armazenamento reais, em contentores | chore | M | P1 | KAM-002 |
 | [KAM-336](tickets/KAM-336.md) | A regra da `fase` das migrações só se mede depois da fusão: levá-la ao CI de PR | chore | S | P2 | KAM-002, KAM-328 |
+| [KAM-345](tickets/KAM-345.md) | Cada ticket do fluxo do cliente reinventa o seu contador, a sua pausa e o seu texto: os dez padrões partilhados em proposta (ADR-L015), os *hooks* de edição e a skill de domínio | chore | M | P1 | — |
 | [KAM-347](tickets/KAM-347.md) | A revisão só via o diff e ninguém era dono da jornada do cliente: a estação «jornada do cliente», os padrões de 2026-12-14 e a regra de que cada incidente fecha com o seu portão | chore | S | P1 | KAM-162 |
 | [KAM-348](tickets/KAM-348.md) | Um ticket do fluxo do cliente fundiu com a caixa de `staging` vazia e contou como feito: o G3 lê-o por máquina, em aviso | chore | S | P1 | KAM-347 |
 | [KAM-349](tickets/KAM-349.md) | As dívidas que exigem código ficam no registo documental sem dono nem prazo: o G4 lê-as por máquina, em aviso | chore | S | P1 | KAM-142 |
@@ -252,4 +253,5 @@ KAM-144.
 | 1.75 | Dezembro 2026 | Escrita como 1.75; renumera-se na integração se outra fundir antes. **KAM-336** entregue, menos a ligação, que é do fundador: o `release migracoes --base` mede a `fase` nas revisões que o commit acrescenta, sem o `DISPENSADAS_ATE`, e o `release.yaml` corre-o em PR que toque `db/migrations/**` ou `tools/release/**`, sem bloquear. A suspeita do `expand-only` medida no gate 8, e as duas formas de ligar a regra (um passo no gate 8, ou um *job* no agregador) propostas com o tempo. O bloco ganha a «Verificação dos Critérios de Aceitação». | Equipa KAMBÁ |
 | 1.76 | Dezembro 2026 | Escrita como 1.76; renumera-se na integração se outra fundir antes. **KAM-336, a decisão do fundador de 2026-12-10**: «(a) passo no gate 8 (rec.)» e «(i) downgrade com corpo (rec.)». A regra da `fase` corre no gate 8, e as três fases exigem um `downgrade()` com corpo. O bloco ganha «A decisão do fundador». | Equipa KAMBÁ |
 | 1.77 | Dezembro 2026 | Escrita como 1.77; renumera-se na integração se outra fundir antes. **KAM-336 fechado**, depois do #394: a secção de verificação ganha a corrida da regra em `main` (critério 1) e a corrida em PR da forma (a), com o gate 8 em 21 min 22 s (critério 4). Os dois eram parciais à letra e o fundador leu-os a 2026-12-11 como «Satisfeitos (rec.)»; as caixas ficam marcadas. | Equipa KAMBÁ |
-| 1.78 | Dezembro 2026 | Escrita como 1.78; renumera-se na integração se outra fundir antes. **KAM-347, KAM-348, KAM-349 e KAM-350** acrescentados e entregues no mesmo PR, pela decisão do fundador de 2026-12-14 sobre a estrutura anti-bloqueio do cliente (E5 a E7, G3 e G4). Os blocos vivem em `tickets/`. | Equipa KAMBÁ |
+| 1.78 | Dezembro 2026 | Escrita como 1.78; renumera-se na integração se outra fundir antes. **KAM-345** acrescentado e entregue no mesmo PR, pela decisão do fundador de 2026-12-14 («Aprovo a E8»): o `ADR-L015` em proposta, os *hooks* de edição (P8) e a skill `conversa-do-cliente` (P9). O bloco vive em `tickets/KAM-345.md`. | Equipa KAMBÁ |
+| 1.79 | Dezembro 2026 | **KAM-347, KAM-348, KAM-349 e KAM-350** acrescentados e entregues no mesmo PR, pela decisão do fundador de 2026-12-14 sobre a estrutura anti-bloqueio do cliente (E5 a E7, G3 e G4). Os blocos vivem em `tickets/`. | Equipa KAMBÁ |

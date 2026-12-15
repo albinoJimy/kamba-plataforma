@@ -99,6 +99,84 @@ export const SQL_CONTACTO_DA_CONVERSA = `
  * isso que não corre antes do `SQL_TRANCAR_CONVERSA`. Ver
  * `SQL_CONTACTO_DA_CONVERSA` para a que corre antes, e porque são duas.
  */
+/**
+ * A pausa desta conversa é a da passagem degradada, sem colega chamado (KAM-333, decisão
+ * 2A): a passagem mais recente está `degraded`, nenhuma está `waiting`, e o contacto não
+ * revogou o `marketing` («PARAR») desde que ela abriu. **Só com o *lock* tomado**, como a
+ * leitura do modo: decide a célula `pausada + cliente_escreveu`. `kamba_app` lê `handoffs`
+ * (revisão `0011`) e `consent_event` (`0015`).
+ *
+ * shortcut: a pausa por abuso não deixa rasto com instante, e uma conversa cuja última
+ * passagem degradou e que depois foi pausada por abuso sai como a da degradação; revê-se
+ * quando a pausa guardar o motivo.
+ */
+export const SQL_PAUSA_POR_DEGRADACAO = `
+  SELECT NOT EXISTS (
+           SELECT 1
+             FROM platform.handoffs
+            WHERE tenant_id = $1 AND conversation_id = $2 AND status = 'waiting'
+         )
+     AND COALESCE((
+           SELECT h.status = 'degraded'
+              AND NOT EXISTS (
+                    SELECT 1
+                      FROM platform.consent_event e
+                      JOIN platform.conversations c
+                        ON c.tenant_id = e.tenant_id AND c.contact_id = e.contact_id
+                     WHERE e.tenant_id = $1
+                       AND c.id = $2
+                       AND e.purpose = 'marketing'
+                       AND NOT e.accepted
+                       AND h.opened_at <= e.registado_em
+                  )
+             FROM platform.handoffs h
+            WHERE h.tenant_id = $1 AND h.conversation_id = $2
+            ORDER BY h.opened_at DESC
+            LIMIT 1
+         ), false) AS sai
+`;
+
+/**
+ * A pausa não veio de um «PARAR» (KAM-343, decisão 10, *proposta*): nenhuma revogação de
+ * `marketing` do contacto desde que a última passagem da conversa abriu. Pelo `registado_em`,
+ * o nosso relógio, como o `opened_at`. Sem passagem nenhuma, qualquer revogação conta.
+ */
+export const SQL_PAUSA_SEM_PARAR = `
+  SELECT NOT EXISTS (
+           SELECT 1
+             FROM platform.consent_event e
+             JOIN platform.conversations c
+               ON c.tenant_id = e.tenant_id AND c.contact_id = e.contact_id
+            WHERE e.tenant_id = $1
+              AND c.id = $2
+              AND e.purpose = 'marketing'
+              AND NOT e.accepted
+              AND e.registado_em >= COALESCE((
+                    SELECT max(h.opened_at) FROM platform.handoffs h
+                     WHERE h.tenant_id = $1 AND h.conversation_id = $2
+                  ), '-infinity'::timestamptz)
+         ) AS sai
+`;
+
+/**
+ * O cliente desta conversa disse «PARAR» desde `$3` (o início do turno): há revogação
+ * `marketing` registada depois dele (KAM-333, decisão 3A). Só dá o motivo da supressão;
+ * a decisão de suprimir é do modo. `kamba_app` lê `consent_event` (revisão `0015`).
+ */
+export const SQL_PAROU_DURANTE_O_TURNO = `
+  SELECT EXISTS (
+    SELECT 1
+      FROM platform.consent_event e
+      JOIN platform.conversations c
+        ON c.tenant_id = e.tenant_id AND c.contact_id = e.contact_id
+     WHERE e.tenant_id = $1
+       AND c.id = $2
+       AND e.purpose = 'marketing'
+       AND NOT e.accepted
+       AND e.registado_em >= $3
+  ) AS parou
+`;
+
 export const SQL_CONVERSA_PARA_MODO = `
   SELECT mode, last_human_activity_at
     FROM platform.conversations
@@ -356,6 +434,30 @@ export const SQL_PASSAGENS_A_EXPIRAR = `
           OR (h.status = 'waiting' AND c.mode = 'bot' AND h.opened_at < $3))
    ORDER BY h.opened_at
    LIMIT $4
+`;
+
+/**
+ * As conversas em `humano` sem passagem nenhuma e sem actividade humana (KAM-343, decisão 6A
+ * do fundador de 2026-12-14), de um tenant. O `SQL_PAUSAR_POR_INACTIVIDADE` deixa-as em
+ * `humano` para sempre (os dois relógios a `NULL`), e ninguém as vê: o espelho no Chatwoot
+ * precisa da passagem. A volta do lote devolve-as a `bot`, com um aviso ao cliente.
+ *
+ * O relógio é a última mensagem do cliente (`$2`, o `PRAZO_DA_PASSAGEM_MS`): 23 h depois dela
+ * a janela da Meta ainda está aberta para o aviso. `$3` é o tecto por volta.
+ */
+export const SQL_HUMANO_SEM_PASSAGEM = `
+  SELECT c.id::text AS conversation_id
+    FROM platform.conversations c
+   WHERE c.tenant_id = $1
+     AND c.mode = 'humano'
+     AND c.last_human_activity_at IS NULL
+     AND c.last_inbound_at < $2
+     AND NOT EXISTS (
+           SELECT 1 FROM platform.handoffs h
+            WHERE h.tenant_id = c.tenant_id AND h.conversation_id = c.id
+         )
+   ORDER BY c.last_inbound_at
+   LIMIT $3
 `;
 
 export const SQL_TENANTS_DA_INACTIVIDADE = `

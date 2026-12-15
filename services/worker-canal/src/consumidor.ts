@@ -50,6 +50,7 @@ import { instalar } from '@kamba/core-ts/logger';
 import { Hono } from 'hono';
 import pg, { Client } from 'pg';
 
+import { BaseDaGraphRecusadaError, VARIAVEL_DA_BASE_DA_GRAPH, baseDaGraph } from './graph_de_dev.ts';
 import { SERVICE, VERSION } from './meta.ts';
 import {
   INTERVALO_POR_OMISSAO,
@@ -91,6 +92,8 @@ import {
 } from '@kamba/core-ts/secrets';
 import { criarStorageS3, lerConfig } from '@kamba/core-ts/storage';
 
+export { BaseDaGraphRecusadaError, VARIAVEL_DA_BASE_DA_GRAPH } from './graph_de_dev.ts';
+
 const log = instalar(SERVICE);
 
 /** A porta do `/metrics` deste processo. A do publicador é a 3011. */
@@ -120,13 +123,6 @@ const VARIAVEL_DA_FILA = 'KAMBA_QUEUE_URL';
 const VARIAVEL_DA_IDENTIDADE = 'KAMBA_CONSUMIDOR_IDENTITY_DB_URL';
 /** O ambiente do cofre e das chaves de identidade. Sem omissão para o `outbound`. */
 const VARIAVEL_DO_AMBIENTE = 'KAMBA_ENV';
-/**
- * A base da Graph, **só em `dev`** (KAM-265, nome *proposta*): é por ela que o
- * *compose* de dev aponta o envio ao Graph falso do `tools/meta-sim`. Fora de `dev`
- * a variável definida, com que valor for, recusa o arranque: uma base trocada levava
- * o *token* do canal e a resposta ao cliente para onde ela dissesse.
- */
-export const VARIAVEL_DA_BASE_DA_GRAPH = 'KAMBA_META_GRAPH_BASE';
 const VARIAVEL_DO_CONSUMER = 'KAMBA_CONSUMER';
 const VARIAVEL_DA_PORTA = 'CONSUMIDOR_PORT';
 
@@ -181,15 +177,6 @@ export class SaidaSemPortasError extends Error {
     );
     this.name = 'SaidaSemPortasError';
     this.emFalta = emFalta;
-  }
-}
-
-/** A base da Graph configurada onde não pode, ou sem forma (KAM-265). A mensagem não leva o valor. */
-export class BaseDaGraphRecusadaError extends Error {
-  override readonly name = 'BaseDaGraphRecusadaError';
-
-  constructor(motivo: string) {
-    super(`arranque recusado: ${VARIAVEL_DA_BASE_DA_GRAPH} ${motivo}`);
   }
 }
 
@@ -282,21 +269,6 @@ export function ambienteDoOutbound(env: Readonly<Record<string, string | undefin
   return declarado;
 }
 
-/**
- * A base da Graph de `dev`, ou `undefined` sem a variável: a omissão do cliente.
- *
- * Um valor vazio ou sem forma **recusa**, e não cai na omissão, que é a Graph real.
- */
-function baseDaGraph(env: Readonly<Record<string, string | undefined>>): string | undefined {
-  const bruto = env[VARIAVEL_DA_BASE_DA_GRAPH];
-  if (bruto === undefined) return undefined;
-  const url = URL.canParse(bruto) ? new URL(bruto) : null;
-  // Só a origem: um caminho, uma consulta ou uma credencial no URL não se usam.
-  if (url === null || !['http:', 'https:'].includes(url.protocol) || `${url.origin}/` !== url.href) {
-    throw new BaseDaGraphRecusadaError('tem de ser uma origem http ou https, sem mais nada');
-  }
-  return url.origin;
-}
 
 /**
  * Monta as duas portas de produção do `outbound` (KAM-227), ou recusa.

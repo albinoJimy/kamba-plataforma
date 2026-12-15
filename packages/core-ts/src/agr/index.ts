@@ -56,7 +56,9 @@ export {
   AJUSTES_DO_SHIM,
   AgrIndisponivelError,
   CredencialRecusadaError,
+  avisoDaFalha,
   chamarOTurno,
+  falhaFinal,
   type OpcoesDoShim,
 } from "./shim.ts";
 

@@ -217,9 +217,80 @@ a ligação que o `ComBase` dá nunca confirma; passou a afirmar o privilégio, 
 o que o critério pede, e quem exercita a escrita de verdade é o ensaio em Node
 contra dados confirmados.
 
+## 9. A publicação do texto em `prod` (proposta, KAM-343 critério 13)
+
+> **Proposta, por decidir pelo fundador.** Nada aqui foi corrido em `prod`, e este
+> ticket não escreve em `prod`. O texto é jurídico e fica **(a confirmar por parecer)**.
+
+**O problema.** Em `staging` o texto vigente de `transacao` entra pelo passo
+`consentimento` do `db/preparar_staging.py` (`db/consentimento_staging.py`), que o
+`python -m k3s_staging aplicar` corre sempre. Em `prod` não há passo nenhum: a
+`0015` não insere texto, de propósito (§6), e a decisão C do fundador de 2026-12-10
+diz que nenhuma migração o leva a `prod`. Uma base de `prod` nasce, portanto, com a
+`consent_texts` vazia, e o `ConsentGate` cala a loja. O registo diz porquê, mas o cliente escreve
+e não recebe nada (o silêncio que o KAM-343 fecha).
+
+**O que se publica.** O texto que o fundador aprovou a 2026-12-10 («Aprovo assim»):
+a versão `1` de `transacao`, com o marcador `{loja}`. É o `TEXTO_DO_CONSENTIMENTO` e
+o `VERSAO_DO_CONSENTIMENTO` de `db/loja_staging.py`, que é a única cópia versionada.
+Três frases ficam a confirmar por parecer: o papel da KAMBÁ (A-01), o tratamento fora
+de Angola (A-02) e a Meta como destinatária (A-08).
+
+O *hash* esperado é o `sha256` do texto **com os marcadores `{loja}`**, em UTF-8 e
+sem quebra de linha final, que é a forma que o semeador grava
+(`sha256(convert_to(texto, 'UTF8'))`):
+
+```text
+65275ffce189ea084549570b72df5f83e731795f5972e8a129a21dcb799de2b5
+```
+
+**CONFIRMADO** a 2026-12-14 contra duas fontes independentes. A primeira é o original
+que o fundador aprovou, nas notas partilhadas da sessão (`KAM-329-texto-consentimento.txt`,
+fora do repositório), tirando a quebra de linha final do ficheiro. A segunda é a cópia
+de `db/loja_staging.py`. Sem tirar essa quebra, o *hash* do ficheiro é outro.
+
+### 9.1 As três perguntas do critério
+
+| Pergunta | Proposta | Alternativa que a proposta não recomenda |
+|---|---|---|
+| **Quem o semeia** | O operador do *deploy* de `prod`: o fundador, ou quem ele nomear (`docs/runbooks/deploy-e-reversao.md` §6.3: «sem deploy a `prod` até decisão sua») | Um *job* do CI à parte: daria ao CI escrita em `prod` para um acto raro |
+| **Por que comando** | Um terceiro passo, `consentimento`, no `db/preparar_prod.py` (KAM-293), que o *deploy* já corre depois do passo de migrações (KAM-078) e antes do `up`. É o semeador de `staging` com uma guarda a mais: recebe o *hash* esperado acima e recusa, com código 1, se o texto da imagem der outro. Corre como `migrator`, o dono das tabelas, como em `staging` (a `0015` dá a carga ao `kamba_batch`; a escolha é do fundador). Como o passo falha o *deploy* quando não consegue semear, a ordem «migrações → texto → tráfego» passa a ser imposta e não só escrita | Uma migração de dados: contraria a decisão C e a razão da `0015` (§6). Um `INSERT` à mão: não deixa prova de que o texto é o aprovado |
+| **Com que prova** | Três saídas, registadas em `docs/evidencia/` sem o texto e sem dados pessoais. (1) Antes: `SELECT count(*) FROM platform.consent_texts WHERE purpose = 'transacao'` dá 0. Se não der, pára e lê-se o que lá está, porque uma linha com `vigente_desde` futuro faz o `INSERT` falhar na chave `(version, purpose)`. (2) A linha do passo («texto `transacao` criado»). (3) Depois: `SELECT version, encode(hash, 'hex'), encode(sha256(convert_to(texto, 'UTF8')), 'hex'), vigente_desde FROM platform.consent_texts WHERE purpose = 'transacao'`, com os dois *hashes* iguais ao esperado. A coluna `hash` só tem `octet_length = 32` como restrição e não está presa ao texto, por isso recalcula-se. Prova de comportamento: no registo do `worker-canal` não há nenhum `outcome: "aviso_sem_versao_vigente"` depois do passo | A `consent_blocked_total{accao="enviar_aviso"}`: cresce também no primeiro contacto normal, que recebe o aviso, por isso não distingue os dois casos. Um número de teste numa loja de `prod`: não há ainda loja nem número de `prod`, e deixava `consent_event` de teste em `prod` |
+
+### 9.2 O que o fundador decide
+
+1. **Alargar a decisão C.** A C diz «só em `staging`». Publicar em `prod`, por qualquer
+   caminho, reabre-a, e só o fundador a reabre.
+2. **Publicar antes ou depois do parecer.** Antes: a loja de `prod` fala desde o
+   primeiro dia, com três frases por confirmar. Depois: `prod` fica muda até ao
+   parecer (KAM-104), que é o lado seguro do §6.
+3. **O passo no `preparar_prod` (§9.1), ou outro caminho, e com que papel.** O passo é
+   código, com ticket e revisão próprios. Este documento não o escreve.
+
+### 9.3 Limites que a proposta não fecha
+
+- **Uma versão 2 não passa por este passo.** Ele só insere se não houver nenhum
+  `transacao` vigente, e com a v1 em vigor responde «já havia». Uma v2 entra como linha
+  nova com `vigente_desde` futuro e `version` nova, por outro modo do comando, que fica
+  por desenhar.
+- **Um texto errado não se corrige no sítio.** Um `UPDATE` ou `DELETE` de uma versão já
+  mostrada parte a ligação de `consent_event.text_version` à prova, que é *append-only*
+  por critério (revisão `0015`). O caminho é uma versão nova (o limite anterior). Até ela existir,
+  a correcção é a loja muda, apagando a linha **antes** de algum aviso ter saído.
+- **A tabela não é *append-only*.** A `0015` concede `INSERT`, `UPDATE` e `DELETE` ao
+  `kamba_batch`. Fechá-lo pede uma revisão nova.
+- **O texto vive num ficheiro de `staging`** (`db/loja_staging.py`). Funciona, porque a
+  imagem leva os `db/*.py`, mas o nome mente. Mudá-lo de sítio faz parte do código da
+  decisão 3.
+- **Ainda não existe a configuração `prd` do projecto `kamba` do cofre, nem uma base
+  de `prod`** (`docs/runbooks/deploy-e-reversao.md` §5). Duas corridas simultâneas do
+  passo não duplicam a linha, por causa da chave primária, mas a segunda acaba em erro
+  e não em «já havia».
+
 ## Controlo de versões
 
 | Versão | Data | Descrição | Autor |
 |---|---|---|---|
 | 1.0 | Outubro 2026 | Primeira versão, KAM-022. A revisão `0015` (duas tabelas e **a primeira vista do esquema**), o `ConsentGate` com a matriz de dezoito células, o «PARAR», o `evidence_hash` reprodutível e as cinco métricas. A `consent_texts` nasce vazia e o gate falha fechada: o texto está a confirmar por parecer (KAM-104). | Equipa KAMBÁ |
 | 1.1 | Outubro 2026 | **KAM-018: a porta `MudarModo` está ligada.** A §7 dizia que ela ficava por ligar porque «este módulo não tem o privilégio»; a revisão `0016` concede-o a `kamba_app` e o `portaDoConsentGate` do `MaquinaDeModos` liga-a, traduzindo o modo que a porta pede no gatilho da tabela de transições. Nada do `ConsentGate` muda: ele já chamava a porta quando ela existisse, e o que faltava era quem a implementasse. | Equipa KAMBÁ |
+| 1.2 | Dezembro 2026 | **KAM-343, critério 13: a publicação do texto em `prod`, em proposta (§9).** Quem o semeia (o operador do *deploy*), por que comando (um passo `consentimento` no `db/preparar_prod.py`, com o *hash* aprovado) e com que prova, mais as três decisões do fundador e os limites. A revisão adversarial juntou o *hash* esperado, conferido contra o original, e trocou a prova pela métrica pelo registo. Nada corrido em `prod`. | Equipa KAMBÁ |

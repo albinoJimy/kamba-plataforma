@@ -129,6 +129,19 @@ export type Resposta =
 export interface EstadoDaConversa {
   readonly mode: Modo;
   readonly ultimaActividadeHumana: Date | null;
+  /**
+   * KAM-333, decisão 2A: a pausa é a da passagem degradada, sem colega chamado — a última
+   * passagem da conversa está `degraded`, nenhuma está `waiting`, e o cliente não disse
+   * «PARAR» desde que ela abriu. Só se lê em `pausada + cliente_escreveu`; ausente conta
+   * como `false`, e a conversa não sai da pausa por um valor que ninguém leu.
+   */
+  readonly pausaPorDegradacao?: boolean;
+  /**
+   * KAM-343, decisão 10 (*proposta*): a pausa não veio de um «PARAR» — o cliente não revogou o
+   * `marketing` desde que a última passagem da conversa abriu. Só se lê em `pausada +
+   * handoff_resolvido`; ausente conta como `false`, e a pausa fica.
+   */
+  readonly pausaSemParar?: boolean;
 }
 
 /**

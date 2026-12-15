@@ -201,8 +201,9 @@ def estado_inicial(invocacao: InvocacaoDoAgente) -> dict[str, Any]:
         # tabela, o `handoff_id = sha256(thread_id:handoff_seq)` do segundo pedido
         # de humano da conversa era o do primeiro, o `ON CONFLICT (handoff_id) DO
         # NOTHING` do HND devolvia a passagem antiga (`resumed`), o HND respondia
-        # 503 e a conversa degradava sem chegar ao Chatwoot. O `handoff_prepare`
-        # le-o com `estado.get("handoff_seq") or 0`, que trata o primeiro turno.
+        # 503 e a conversa degradava sem chegar ao Chatwoot. Desde a decisao 1A o
+        # id ja nao sai do contador (`id_estavel`, semeado pelo `turn_id`); o
+        # `handoff_seq` continua a contar as passagens, lido com `or 0`.
         "handoff": None,
         # KAM-037. **Entra aqui**, como o `concierge` e ao contrario do
         # `turn_seq`: e do turno, e e esta reposicao que faz o modo degradado de

@@ -16,5 +16,19 @@
   "deniedMcpServers": [
     { "serverName": "plugin:ecc:chrome-devtools" },
     { "serverName": "chrome-devtools" }
-  ]
+  ],
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/padroes_e8.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
 }

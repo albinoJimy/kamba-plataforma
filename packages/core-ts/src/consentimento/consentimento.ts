@@ -104,7 +104,7 @@ import {
   MetricasDoConsentimento,
 } from "./metricas.ts";
 import { preencher, provaDeConsentimento } from "./prova.ts";
-import { TEXTO_DA_CONFIRMACAO_DO_PARAR, TEXTO_DO_SABER_MAIS } from "./textos.ts";
+import { TEXTO_DA_CONFIRMACAO_DO_PARAR, TEXTO_DO_AVISO_DE_PAUSA, TEXTO_DO_SABER_MAIS } from "./textos.ts";
 
 /** O que uma passagem pelo gate precisa de saber da mensagem que chegou. */
 export interface Mensagem {
@@ -127,6 +127,22 @@ export interface Resultado extends Decisao {
   /** A versão vigente do texto, ou `null` quando não há nenhuma. */
   readonly versao: string | null;
   readonly estado: EstadoDoConsentimento;
+}
+
+/**
+ * O tecto do corpo de uma mensagem interactiva com botões: 1024 caracteres (INDÍCIO,
+ * documentação pública da Cloud API). Acima dele a Meta recusa o envio.
+ */
+export const MAXIMO_DO_CORPO_COM_BOTOES = 1024;
+
+/**
+ * O aviso de pausa com o texto do aviso a seguir (KAM-343, 6A), ou só o texto do aviso quando
+ * os dois juntos passam o tecto: a prova que o «Continuar» grava é a desse texto, e uma
+ * mensagem recusada deixava o cliente sem nenhuma.
+ */
+export function comAvisoDePausa(pausa: string, textoMostrado: string): string {
+  const junto = `${pausa}\n\n${textoMostrado}`;
+  return junto.length <= MAXIMO_DO_CORPO_COM_BOTOES ? junto : textoMostrado;
 }
 
 export class ConsentGate {
@@ -452,7 +468,18 @@ export class ConsentGate {
           ? { texto: preencher(TEXTO_DA_CONFIRMACAO_DO_PARAR, loja), botoes: [] }
           : accao === "enviar_politica"
             ? { texto: preencher(TEXTO_DO_SABER_MAIS, loja), botoes: [...BOTOES] }
-            : { texto: textoMostrado, botoes: [...BOTOES] };
+            : emPausa
+              ? {
+                  // KAM-343, decisão 6A: a pausa tem aviso próprio. Com o consentimento
+                  // válido basta ele; sem ele, o texto do aviso vai a seguir, porque o
+                  // «Continuar» grava a prova desse texto.
+                  texto:
+                    estado === "valido"
+                      ? preencher(TEXTO_DO_AVISO_DE_PAUSA, loja)
+                      : comAvisoDePausa(preencher(TEXTO_DO_AVISO_DE_PAUSA, loja), textoMostrado),
+                  botoes: [...BOTOES],
+                }
+              : { texto: textoMostrado, botoes: [...BOTOES] };
       const wamid = await this.#enviar(destino, corpo);
       if (wamid === null) {
         // **Não é falha silenciosa.** Uma mensagem que não saiu é uma loja que

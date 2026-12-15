@@ -476,6 +476,29 @@ jobs:
           fi
 
   # ---------------------------------------------------------------------------
+  # Gate G1, as jornadas do cliente — KAM-346 (aviso)
+  # ---------------------------------------------------------------------------
+  #
+  # Cerca de dez jornadas pela pilha inteira (GWY, entrada, modos, AGR, HND,
+  # saida) sobre o Graph falso, contra base e fila descartaveis, a afirmar as
+  # invariantes do que chega ao cliente. **Nao bloqueia**: corre uma semana em
+  # aviso a medir falsos alarmes, e torna-lo bloqueante e decisao do fundador.
+  # Fora do `needs` do agregador e dos contextos exigidos do *ruleset*.
+  # ADR-L016
+  gate-g1-jornadas:
+    name: "gate G1 — jornadas do cliente (aviso, nao bloqueia)"
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/preparar
+      - name: make ci-g1
+        run: make ci-g1
+
+  # ---------------------------------------------------------------------------
   # Resumo
   # ---------------------------------------------------------------------------
 

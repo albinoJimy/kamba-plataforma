@@ -210,6 +210,36 @@ export const SQL_GRAVAR_MENSAGEM_DO_WHATSAPP = `
 `;
 
 /**
+ * A pergunta que o cliente fez antes do «Continuar» e a que ninguém respondeu
+ * (KAM-343, decisão 5A do fundador de 2026-12-14). Como `kamba_app`, com o tenant
+ * no `app.tenant_id`. Parâmetros: `tenant_id`, `conversation_id`.
+ *
+ * É a última mensagem `whatsapp` da conversa, das últimas 24 h (*proposta*), depois
+ * da qual **só saiu o que o gate envia** — o aviso (com as repetições e o sufixo
+ * de pausa) e o «Saber mais». Uma resposta do assistente, do HND ou de uma pessoa
+ * depois dela quer dizer que já foi respondida. A chave nula conta como resposta.
+ */
+export const SQL_PERGUNTA_PENDENTE = `
+  SELECT m.message_id::text AS message_id
+    FROM platform.agent_messages m
+   WHERE m.tenant_id = $1
+     AND m.conversation_id = $2
+     AND m.canal = 'whatsapp'
+     AND m.criado_at > now() - interval '24 hours'
+     AND NOT EXISTS (
+           SELECT 1
+             FROM platform.outbound_messages o
+            WHERE o.tenant_id = $1
+              AND o.conversation_id = $2
+              AND o.created_at > m.criado_at
+              AND coalesce(o.idempotency_key, '') NOT LIKE 'aviso:%'
+              AND coalesce(o.idempotency_key, '') NOT LIKE 'enviar_politica:%'
+         )
+   ORDER BY m.criado_at DESC
+   LIMIT 1
+`;
+
+/**
  * As conversas do contacto absorvido numa fusão. Como `kamba_identity`, dentro
  * da transacção da fusão.
  *

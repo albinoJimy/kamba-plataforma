@@ -2394,8 +2394,8 @@ MUTACOES = [
      'const canal = this.#balde(this.#porCanal, phoneNumberId, debito, agoraMs, true);',
      SAIDA),
     ('saida: o 131049 passa a repetir-se', SAIDA_LIMITES,
-     'export const CODIGOS_QUE_SE_REPETEM: readonly number[] = [',
-     'export const CODIGOS_QUE_SE_REPETEM: readonly number[] = [\n  131049,',
+     '  130429: "repetir",\n',
+     '  130429: "repetir",\n  131049: "repetir",\n',
      SAIDA),
     ('saida: o jitter passa a poder dar zero', SAIDA_LIMITES,
      '  return Math.round(base / 2 + (base / 2) * aleatorio);',
@@ -3319,8 +3319,68 @@ MUTACOES = [
      "    .toLowerCase()\n    .replace(/[^\\p{L}\\p{N}\\s]/gu, \" \")",
      "    .replace(/[^\\p{L}\\p{N}\\s]/gu, \" \")", SAIDA),
     ('consentimento: a lista de opt-out perde o PARAR do criterio', CS_PARAR,
-     'export const PALAVRAS_DE_PARAR = ["parar", "stop", "sair", "cancelar"] as const;',
-     'export const PALAVRAS_DE_PARAR = ["stop", "sair", "cancelar"] as const;', SAIDA),
+     'export const PALAVRAS_DE_PARAR = ["parar", "stop"] as const;',
+     'export const PALAVRAS_DE_PARAR = ["stop"] as const;', SAIDA),
+    # KAM-343, decisao 5A: a pergunta pendente e a ultima a que so o gate respondeu.
+    ('chr: a pergunta pendente deixa de ver qualquer resposta depois dela', 'packages/core-ts/src/chr/consultas.ts',
+     "              AND coalesce(o.idempotency_key, '') NOT LIKE 'enviar_politica:%'\n",
+     "              AND false\n", SAIDA),
+    ('chr: o aviso do gate passa a contar como resposta a pergunta', 'packages/core-ts/src/chr/consultas.ts',
+     "              AND coalesce(o.idempotency_key, '') NOT LIKE 'aviso:%'\n",
+     "", SAIDA),
+    ('chr: a pergunta retomada vai como o toque no Continuar', 'packages/core-ts/src/chr/chr.ts',
+     '      type: retomada ? "text" : (evento.waType ?? "outro"),',
+     '      type: evento.waType ?? "outro",', SAIDA),
+    ('chr: o texto deixa de se guardar antes do gate', 'packages/core-ts/src/chr/chr.ts',
+     "      messageId = await this.#gravarTexto(evento, contexto.tenant_id, contactId, conversa.id);\n      const passagem",
+     "      const passagem", SAIDA),
+    ('modos: o segundo Continuar volta a retomar a pergunta', 'packages/core-ts/src/modos/ligacao.ts',
+     'retoma: r.accao === "registar_e_seguir" && r.registou };',
+     'retoma: r.accao === "registar_e_seguir" || r.accao === "seguir" };', SAIDA),
+    ('chr: a pergunta pendente esquece a janela de 24 h', 'packages/core-ts/src/chr/consultas.ts',
+     "     AND m.criado_at > now() - interval '24 hours'\n",
+     "", SAIDA),
+    ('chr: o Continuar deixa de retomar a pergunta pendente', 'packages/core-ts/src/chr/chr.ts',
+     "if (modo === MODO_POR_OMISSAO && passagem.retoma === true && evento.botao === BOTAO_CONTINUAR) {",
+     "if (false) {", SAIDA),
+    # KAM-343, decisao 6A (padrao P6 da E8): 10 e 131030 sao definitivos.
+    ('outbound: o 10 volta a repetir-se', 'packages/core-ts/src/outbound/limites.ts',
+     '  10: "nao_repetir",', '  10: "repetir",', SAIDA),
+    ('outbound: o 131030 deixa de ser definitivo', 'packages/core-ts/src/outbound/limites.ts',
+     '  131030: "nao_repetir",', '', SAIDA),
+    ('resposta: o codigo definitivo volta a adiar o reenvio', 'packages/core-ts/src/resposta/efeito.ts',
+     '  return eFalha(resultado.motivo) && !eAmbiguo(resultado.codigo) && !eDefinitivo(resultado.codigo);',
+     '  return eFalha(resultado.motivo) && !eAmbiguo(resultado.codigo);', SAIDA),
+    ('resposta: a linha falhada com codigo definitivo volta a reenviar-se', 'packages/core-ts/src/resposta/efeito.ts',
+     '(estado === "failed" && !ambiguo && !definitivo)', '(estado === "failed" && !ambiguo)', SAIDA),
+    # KAM-343, decisao 6A: a pausa tem aviso proprio.
+    ('consentimento: a pausa volta a mandar so o aviso de consentimento', 'packages/core-ts/src/consentimento/consentimento.ts',
+     '                      ? preencher(TEXTO_DO_AVISO_DE_PAUSA, loja)\n',
+     '                      ? textoMostrado\n', SAIDA),
+    # KAM-343, decisao 6A: «resolvido» volta sempre a bot, tambem de pausada.
+    ('modos: o resolvido volta a ser rejeitado em pausada', 'packages/core-ts/src/modos/transicoes.ts',
+     '      condicao: "pausa_sem_parar",\n      fonte: "fundador 2026-12-14",',
+     '      condicao: "pausa_sem_parar",\n      fonte: "fundador 2026-12-14",\n      ...{ para: null, rejeitada: true },', "tests_modos"),
+    # KAM-343, decisao 10 (proposta): a pausa do PARAR nao sai com o resolvido.
+    ('modos: o resolvido tira da pausa quem disse PARAR', 'packages/core-ts/src/modos/transicoes.ts',
+     '  if (celula.condicao === "pausa_sem_parar" && estado.pausaSemParar !== true) {',
+     '  if (false) {', "tests_modos"),
+    ('modos: a pausa sem PARAR esquece a passagem e conta qualquer revogacao', MO_SQL,
+     "              AND e.registado_em >= COALESCE((\n                    SELECT max(h.opened_at) FROM platform.handoffs h\n",
+     "              AND e.registado_em >= COALESCE((\n                    SELECT min(h.opened_at) FROM platform.handoffs h\n", "tests_modos"),
+    # KAM-343, decisao 6A: o humano sem passagem tem prazo.
+    ('modos: o humano sem passagem conta as conversas com passagem', MO_SQL,
+     "            WHERE h.tenant_id = c.tenant_id AND h.conversation_id = c.id\n         )\n   ORDER BY c.last_inbound_at",
+     "            WHERE false\n         )\n   ORDER BY c.last_inbound_at", "tests_modos"),
+    ('modos: o humano sem passagem esquece o prazo do cliente', MO_SQL,
+     "     AND c.last_inbound_at < $2\n", "", "tests_modos"),
+    ('modos: o humano sem passagem conta as que tiveram actividade', MO_SQL,
+     "     AND c.mode = 'humano'\n     AND c.last_human_activity_at IS NULL\n",
+     "     AND c.mode = 'humano'\n", "tests_modos"),
+    # KAM-343, decisao 4A: «cancelar» e do carrinho, nao e opt-out.
+    ('consentimento: o cancelar volta a ser PARAR', CS_PARAR,
+     'export const PALAVRAS_DE_PARAR = ["parar", "stop"] as const;',
+     'export const PALAVRAS_DE_PARAR = ["parar", "stop", "cancelar"] as const;', SAIDA),
     ('consentimento: o texto livre passa a autorizar o agente', CS_DECISAO,
      '  texto: {\n    ausente: "enviar_aviso",\n    desactualizado: "enviar_aviso",\n    valido: "seguir",\n  },',
      '  texto: {\n    ausente: "seguir",\n    desactualizado: "seguir",\n    valido: "seguir",\n  },',
@@ -3479,6 +3539,13 @@ MUTACOES = [
      "  return agora.getTime() - estado.ultimaActividadeHumana.getTime() >= SILENCIO_DO_DONO_MS;",
      "  return agora.getTime() - estado.ultimaActividadeHumana.getTime() > SILENCIO_DO_DONO_MS;",
      "tests_modos"),
+    ('modos: qualquer pausa sai quando o cliente escreve', MO_TRANSICOES,
+     '  if (celula.condicao === "pausa_por_degradacao" && estado.pausaPorDegradacao !== true) {',
+     '  if (celula.condicao === "pausa_por_degradacao" && estado.pausaPorDegradacao === false) {',
+     "tests_modos"),
+    # KAM-333, decisao 2A e revisao adversarial: um valor por ler devolvia ao bot a
+    # conversa de quem disse «PARAR», e em `bot` o gate le a finalidade `transacao`,
+    # que o PARAR nao revoga: o AGR respondia a quem pediu para parar.
     ('modos: um gatilho rejeitado passa a ser sem efeito', MO_TRANSICOES,
      '  if (celula.rejeitada) return { tipo: "rejeitada" };',
      '  if (false) return { tipo: "rejeitada" };', "tests_modos"),
@@ -3517,6 +3584,12 @@ MUTACOES = [
     # uma linha; a mutacao sai, porque mata-la exigia inventar um caminho que
     # nenhum codigo percorre, e inventa-lo era pior do que declarar o limite.
     # ------------------------------------------------------------------ a guarda
+    ('modos: o PARAR durante o turno volta a suprimir como modo', MO_GUARDA,
+     '          return suprimir(cliente, metricas, dependencias.log, pedido, "opt_out");',
+     '          return suprimir(cliente, metricas, dependencias.log, pedido, "modo");',
+     "tests_modos"),
+    # KAM-333, decisao 3A: a resposta pendente que um PARAR descartou fica com o
+    # motivo de um humano na conversa, e o painel nao distingue os dois.
     ('modos: a guarda deixa de olhar para o modo', MO_GUARDA,
      "    if (modo !== MODO_POR_OMISSAO) {",
      "    if (false) {", "tests_modos"),
@@ -6297,9 +6370,9 @@ MUTACOES = [
      '''        self._contar(METRICA_HANDOFF_DEGRADADO, None)
         self._contar(METRICA_HANDOFF, "degraded")
         if self._modos is None:
-            return''',
+            return False''',
      '''        if self._modos is None:
-            return
+            return False
         self._contar(METRICA_HANDOFF_DEGRADADO, None)
         self._contar(METRICA_HANDOFF, "degraded")''',
      AGR_UNIT),
@@ -6490,11 +6563,23 @@ MUTACOES = [
      '    resposta["handoff_seq"] = int(estado.get("handoff_seq") or 0) + 1\n',
      '',
      AGR_UNIT),
-    # O `openHandoff` escreve a linha **antes** de falar com o provedor, pelo que
-    # um Chatwoot em baixo deixa a passagem la com este `hid`. Sem o `seq` a
-    # subir, o *handoff* seguinte da mesma conversa recalcula o mesmo
-    # identificador e e engolido pela idempotencia do primeiro: o cliente pede
-    # ajuda outra vez e ninguem e chamado.
+    # O `handoff_seq` conta as passagens tentadas, tambem as degradadas. Desde o
+    # KAM-333 (decisao 1A) o id ja nao sai dele, mas o contador continua a ser
+    # estado da conversa, e o ensaio do achado 9 mede-o.
+    ('handoff: o handoff_id volta a sair do contador do checkpoint', AG_VEN_NOS,
+     '''    return id_estavel("handoff", f"{estado['thread_id']}:{estado['turn_id']}")''',
+     '''    return id_estavel("handoff", f"{estado['thread_id']}:{int(estado.get('handoff_seq') or 0)}")''',
+     AGR_UNIT),
+    # KAM-333, decisao 1A: o contador repete-se (o `estado_inicial` antes do #427,
+    # a retencao do *checkpoint*), o id cai numa passagem fechada, o HND responde
+    # 503 e a conversa degrada. O reteste de *staging* de 2026-12-14.
+    ('handoff: a pausa da plataforma volta a compor a resposta do bot', AG_VEN_NOS,
+     '            return _degradado(estado, hid, compor=False)\n',
+     '            return _degradado(estado, hid)\n',
+     AGR_UNIT),
+    # KAM-333, decisao 3A: o `MSG_DEGRADADO` do bot vai ao guarda numa conversa
+    # ja pausada e fica `suppressed_by_human` para sempre, ao lado do aviso da
+    # plataforma.
     ('handoff: a mensagem de alternativas deixa de nomear os canais', AG_VEN_NOS,
      '''    "Ainda não houve resposta de um colega. Pode ligar para a loja, escrever "
     "um e-mail, ou passar por lá; ou escrever-me outra vez por aqui."''',

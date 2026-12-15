@@ -50,6 +50,9 @@ FICHEIROS = (
     # KAM-211: o `reply.id` do botao ate ao `agent_invocation`, e a troca de
     # telefone do dono pela `definir_dono` como `kamba_identity`.
     "tests/chr.botao.test.ts",
+    # KAM-343: o passo 5c com o gate (o «PARAR» com um colega, o colega em pausa e a pergunta
+    # do primeiro contacto, decisao 5A) — sem ele, o `chr.ts` ficava abaixo do estrato.
+    "tests/chr.consentimento.test.ts",
     "tests_bd/chr.bd.test.ts",
     "tests_bd/dono.bd.test.ts",
     # KAM-215: o dono nasce do provisionamento — o caso avanca pela porta como
