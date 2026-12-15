@@ -60,6 +60,7 @@ Cada gate é um alvo `make ci-<n>`. O *workflow* só os orquestra. Três razões
 | 11 | SCA, licenças, vulnerabilidades e SBOM | `make ci-11` | Segurança | `docs/tecnica/09` §7 |
 | 13 (pesquisa) | *Eval* da pesquisa: o `golden_search` contra a linha de base (§14.3 do `docs/tecnica/05`). **Aviso, não bloqueia** | `make ci-13-pesquisa` | Engenheiro de Dados/Pesquisa | KAM-199; aviso por decisão do fundador de 2026-11-16 ([ADR-L012](adr/ADR-L012-pesquisa-no-piloto.md)) |
 | G1 (jornadas) | As jornadas do cliente pela pilha inteira, sobre o Graph falso, a afirmar as invariantes I1 e I3 do que lhe chega (`db/tests_jornadas/`). **Aviso, não bloqueia** | `make ci-g1` | Engenheiro de Plataforma | KAM-346; aviso por uma semana de medição, por decisão do fundador de 2026-12-14 ([ADR-L016](adr/ADR-L016-jornadas-do-cliente-em-aviso.md)) |
+| G2 (jornada em `staging`) | A jornada do cliente contra a instalação de `staging`, no nó, com a I1 e a I3 e a limpeza do que criou (`tools/k3s_staging/jornada.py`). **Aviso, não bloqueia**; não é *job* do CI | `make jornada-staging`, ou o `aplicar` com `--jornada-ssh` | Engenheiro de Plataforma | KAM-351; aviso por uma semana de medição, por decisão do fundador de 2026-12-14 |
 | 12, 13 (agente), 14–18 | Categorias, *eval* do agente, imagem, deploy, aprovação, tag | — | ver KAM-067, KAM-078, KAM-088 | — |
 
 `make ci` corre os **doze** activos: os seis do KAM-002 (1, 2, 3, 4, 9 e 11), o 8 do KAM-003, o 6 do KAM-004, o 7 do KAM-007, o 3b do KAM-111, o 3c do KAM-138 e o 5 do KAM-335. A frase dizia «nove» e depois «dez» — o 7 estava a faltar na conta desde que o KAM-007 o ligou, e o KAM-138 limitou-se a incrementar. `make ci-waivers` valida as excepções.
@@ -2587,6 +2588,20 @@ fora do `needs` do agregador, dos contextos exigidos e do `make ci`
 ([ADR-L016](adr/ADR-L016-jornadas-do-cliente-em-aviso.md)): uma semana a medir falsos
 alarmes, e a promoção a bloqueante volta ao fundador com a medição.
 
+### Gate G2 — a jornada do cliente contra o `staging` real, em aviso (KAM-351)
+
+Não é um *job* do CI: corre contra a instalação. O `make jornada-staging` (ou o `aplicar` com
+`--jornada-ssh` e `--jornada-chave`) manda ao nó, pelo `ssh`, um guião que injecta no GWY de
+`staging` *webhooks* assinados de dois contactos sintéticos e segue a conversa pela base: o
+primeiro contacto com consentimento, o PARAR com «Continuar» e o pedido de humano, com a **I1** a
+cada mensagem e a **I3** por contacto. A I1 de `staging` aceita a saída enviada pela Graph ou
+recusada **pelo destino**, que é sintético (um número `999` e um BSUID `ZZ.` que a Meta não
+atribui): nada sai para ninguém. Com esse destino o «aceite» da Graph e a reactivação do PARAR ficam **por medir** (o 100 da Graph é genérico), e o «podes testar» di-lo. No fim limpa o Chatwoot e a base, falhe ou passe. O traço leva só
+identificadores. **Em aviso:** o `aplicar` diz «podes testar» só com a jornada verde e não muda o
+código de saída; passá-lo a bloquear é do fundador, depois de uma semana a medir falsos alarmes.
+O desenho, o limite do destino sintético e as propostas estão no bloco do
+[KAM-351](../specs/EPIC-02_Canais_WhatsApp_Handoff.md).
+
 ---
 
 ## 4. Gates reservados (nenhum desde o KAM-335)
@@ -3405,4 +3420,5 @@ sobrevivem ao PR.
 | 1.82 | Dezembro 2026 | **KAM-335: o ensaio da fila do KAM-332 entra no gate 5**, por decisão do fundador de 2026-12-10, «Vai para o gate 5». O `offboarding_fila.bd.test.ts` corre na suite `tests_integracao` pelo módulo novo `test_offboarding_fila.py`, que lhe passa a fila do *gate* e exige o teste como passado e sem salto. A lista fechada do §2 ganha a linha 8, e a do armazenamento passa a 9. Nenhuma suite sai do 8, o alvo `ci-5` não muda, e nenhum contexto exigido nem o `needs` do agregador mudam | Equipa KAMBÁ |
 | 1.83 | Dezembro 2026 | **KAM-346: o gate G1 entra no CI como aviso.** *Job* `gate-g1-jornadas` e alvo `make ci-g1`: as jornadas do cliente pela pilha inteira (suite `tests_jornadas`), com as invariantes I1 e I3. **Não bloqueia** (decisão do fundador de 2026-12-14, [ADR-L016](adr/ADR-L016-jornadas-do-cliente-em-aviso.md)): `continue-on-error`, fora do `needs` do agregador, fora dos contextos exigidos e fora do alvo `ci:`, uma semana a medir falsos alarmes. Os doze activos do `make ci` e o `esperados` não mudam. | Equipa KAMBÁ |
 | 1.84 | Dezembro 2026 | **KAM-348 e KAM-349: o gate 3c ganha dois passos em aviso**, o G3 (`lint_backlog.staging`, a caixa de `staging` dos tickets do fluxo do cliente) e o G4 (`lint_backlog.dividas`, dono e prazo nas dívidas de código), aprovados pelo fundador a 2026-12-14 com uma semana em aviso antes de bloquear. Os dois saem 0 com `--aviso`; nenhum contexto exigido nem o `needs` do agregador mudam | Equipa KAMBÁ |
-| 1.85 | Dezembro 2026 | Escrita como 1.85; renumera-se na integração se outra fundir antes. **KAM-352: o gate 3c ganha a E4**, o `lint_cliente` com quatro verificações do fluxo do cliente em aviso, aprovadas pelo fundador a 2026-12-14 com uma semana em aviso antes de bloquear, e o canário delas, que bloqueia. Nenhum contexto exigido nem o `needs` do agregador mudam | Equipa KAMBÁ |
+| 1.85 | Dezembro 2026 | **KAM-351: o gate G2**, a jornada do cliente contra o `staging` real depois do `aplicar` (`make jornada-staging`), **em aviso**: não é *job* do CI, não entra em contexto exigido nem no `needs` do agregador, e não muda o código de saída do `aplicar`. Os doze activos do `make ci` e o `esperados` não mudam. | Equipa KAMBÁ |
+| 1.86 | Dezembro 2026 | Escrita como 1.85 e renumerada para 1.86 na integração, depois do KAM-351. **KAM-352: o gate 3c ganha a E4**, o `lint_cliente` com quatro verificações do fluxo do cliente em aviso, aprovadas pelo fundador a 2026-12-14 com uma semana em aviso antes de bloquear, e o canário delas, que bloqueia. Nenhum contexto exigido nem o `needs` do agregador mudam | Equipa KAMBÁ |

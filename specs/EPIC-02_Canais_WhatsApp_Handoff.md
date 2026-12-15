@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Canais WhatsApp e Handoff |
-| Versão | 1.49 |
+| Versão | 1.51 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/10_Onboarding_Governanca.md` (§6–§7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
@@ -118,6 +118,7 @@ constante interpolada no nome, e não como texto literal.
 | KAM-337 | O aviso de consentimento não sai em *staging*: a entrada não tem o *token* do canal | fix | S | P1 | KAM-329 |
 | KAM-343 | O cliente de WhatsApp nunca fica sem resposta: o canal com o colega, as mensagens que o guarda cala e as passagens órfãs | fix | L | P1 | KAM-329, KAM-333 |
 | KAM-346 | As jornadas do cliente pela pilha inteira e as invariantes do que lhe chega | chore | L | P1 | KAM-343 |
+| KAM-351 | O fundador era o primeiro a testar cada instalação de `staging`: a jornada do cliente corre sozinha depois do `aplicar`, e o «podes testar» espera por ela (G2, em aviso) | chore | M | P1 | KAM-346, KAM-272 |
 
 ---
 
@@ -4306,36 +4307,63 @@ pela coordenação:
 
 ### Critérios de Aceitação
 
-- [ ] O Chatwoot de *staging* tem a *platform app* do `KAMBA_SECRET_CHATWOOT_PLATFORM_TOKEN`, criada por um passo
+- [x] O Chatwoot de *staging* tem a *platform app* do `KAMBA_SECRET_CHATWOOT_PLATFORM_TOKEN`, criada por um passo
   versionado e repetível, e nunca em `prod`.
-- [ ] O provisionamento (onde vive o *token* da Platform API, `08` §3.6) cria a conta, o utilizador, a *inbox* e o
+- [x] O provisionamento (onde vive o *token* da Platform API, `08` §3.6) cria a conta, o utilizador, a *inbox* e o
   *agent bot* de um tenant activo, e guarda os dois *tokens* e o `secret` do bot no cofre.
-- [ ] Um processo `worker-canal-hnd` serve o `criarAppDoHnd`, no compose de *staging* e no manifesto gerado, com o
+- [x] Um processo `worker-canal-hnd` serve o `criarAppDoHnd`, no compose de *staging* e no manifesto gerado, com o
   `KAMBA_HND_URL` do AGR a apontar para ele e o *callback* do bot pela rede interna.
-- [ ] Em *staging*, um pedido de humano e o `resolved` correspondente deixam cada um um `conversation.mode_changed` v3
+- [x] Em *staging*, um pedido de humano e o `resolved` correspondente deixam cada um um `conversation.mode_changed` v3
   com `publicado_at`, e uma passagem degradada (Chatwoot parado) deixa a conversa em `bot` sem evento.
-- [ ] A mensagem de passagem («humano a caminho») e a das alternativas das 24 h chegam ao cliente com a conversa já em
+- [x] A mensagem de passagem («humano a caminho») e a das alternativas das 24 h chegam ao cliente com a conversa já em
   `humano`. Hoje o guarda (`modos/guarda.ts`) suprime qualquer envio do bot fora de `bot`, e o `handoff_pedido`
   dispara antes de a mensagem sair (achado 1 da revisão adversarial do KAM-329). Mexer no invariante do §10.2 é
   decisão do fundador.
-- [ ] O texto `transacao` v1 está em `consent_texts` de *staging* (`python db/loja_staging.py ... semear`), e uma
+- [x] O texto `transacao` v1 está em `consent_texts` de *staging* (`python db/loja_staging.py ... semear`), e uma
   mensagem real de um cliente passa pelo `ConsentGate` do KAM-329: o aviso chega com os três botões, o «Continuar»
   deixa uma linha em `consent_actual`, e a mensagem seguinte chega ao AGR. Em *staging*, a pausa do assistente e o
   «Continuar» numa conversa pausada deixam cada um um `conversation.mode_changed` v3 com `publicado_at`.
-- [ ] O «Saber mais» envia um texto próprio e não o mesmo aviso (dívida 78), e a confirmação do «PARAR» tem texto
+- [x] O «Saber mais» envia um texto próprio e não o mesmo aviso (dívida 78), e a confirmação do «PARAR» tem texto
   próprio, sem reenviar o aviso; os dois textos aprovados pelo fundador antes de entrarem.
-- [ ] O «Falar com a loja» do `ConsentGate` (e o terceiro texto livre) abre uma passagem no HND, como o pedido de
+- [x] O «Falar com a loja» do `ConsentGate` (e o terceiro texto livre) abre uma passagem no HND, como o pedido de
   humano do AGR, em vez de só mudar o modo: hoje a conversa passa a `humano` sem ninguém do outro lado, e só o
   `sem_humano_24h` a tira de lá (achado 7 da revisão adversarial do KAM-329, PLAUSÍVEL).
-- [ ] O anfitrião aguenta pedidos concorrentes (uma ligação por pedido, ou um *pool*), e o tecto do AGR
+- [x] O anfitrião aguenta pedidos concorrentes (uma ligação por pedido, ou um *pool*), e o tecto do AGR
   (`TIMEOUT_DO_HND_S`) cobre o pior caso do anfitrião (três chamadas ao Chatwoot de 10 s cada): com um tecto mais
   curto, o AGR degrada enquanto o anfitrião põe a conversa em `humano`. O `abrir` do AGR é síncrono e prende a
   *event loop* durante o pedido (a restrição que a `PortaDeModos` já escreve).
 
 ### Definition of Done
 
-- [ ] Critérios de Aceitação satisfeitos, ou devolvidos com razão e credor nomeado.
-- [ ] Nenhum telefone, *token* ou segredo no repositório, no registo ou no chat.
+- [x] Critérios de Aceitação satisfeitos, ou devolvidos com razão e credor nomeado.
+- [x] Nenhum telefone, *token* ou segredo no repositório, no registo ou no chat.
+
+### Verificação dos Critérios de Aceitação
+
+**Nove de nove satisfeitos.** Medido em *staging* a 2026-12-15, com a main `7efb2d54` a correr (o
+`KAMBA_COMMIT_SHA` dos Pods do `agr`, do `com` e dos `worker-canal`). A medição foi feita pela base, pelo Chatwoot e
+pelos manifestos, só com contagens, horas e prefixos de chave, sem telefones, wamids, *tokens* nem conteúdo. As
+conversas aparecem pelos seis primeiros caracteres de um `md5` do contacto. O código passou pela revisão adversarial
+do #432: dois achados ALTA e um MÉDIO corrigidos, um MÉDIO aceite como consequência da decisão 2A. Os critérios 7 e
+8 não tiveram cliente real em *staging* e fecham-se pelo código e pelos ensaios; vão no reteste do fundador no
+WhatsApp (abaixo).
+
+| Critério | Estado | Evidência |
+|---|---|---|
+| 1 — a *platform app*, por passo versionado e repetível, nunca em `prod` | **satisfeito** | No Chatwoot de *staging*, pelo `rails runner`: 1 `platform_apps` (`kamba-staging`) e 1 `access_tokens` de dono `PlatformApp`. Em 2026-12-10 havia 0. O passo é o `atendimento` do `k3s_staging` (`tools/k3s_staging/atendimento.py`, passo 2; uma segunda corrida não muda nada). O `aplicar.exigir_staging` recusa outro ambiente antes de tocar no nó; `tools/k3s_staging/tests/test_atendimento.py` |
+| 2 — o provisionamento cria conta, utilizador, *inbox* e *agent bot*, e guarda os *tokens* e o `secret` no cofre | **satisfeito** | Chatwoot: 1 `accounts`, 2 `users`, 1 `inboxes` (`Channel::Api`, com o bot), 1 `agent_bots`. `access_tokens`: `AgentBot`=1, `User`=2. O Secret `kamba-staging-valores` tem `KAMBA_SECRET_CHATWOOT_BOT_TOKEN__…`, `…_USER_TOKEN__…` e `…_BOT_SECRET__…` do tenant da loja de ensaio (só os nomes foram lidos). `platform.handoff_accounts` tem 1 linha. Corre no `onboarding-lote`, onde vive o *token* da Platform API (`08` §3.6) |
+| 3 — um `worker-canal-hnd` serve o `criarAppDoHnd`, com o `KAMBA_HND_URL` e o *callback* pela rede interna | **satisfeito** | `Deployment/worker-canal-hnd` com 2/2 réplicas, a correr `services/worker-canal/src/hnd_servidor.ts`. Está em `infra/compose/docker-compose.staging.yml` e em `infra/k3s/staging/`. O `KAMBA_HND_URL` do Pod do `agr` é `http://worker-canal-hnd:3026`, e o `outgoing_url` do *agent bot* aponta ao mesmo anfitrião interno |
+| 4 — o pedido de humano e o `resolved` deixam cada um uma v3 com `publicado_at`; a passagem degradada não abre | **satisfeito, pela leitura emendada** | Em `events_outbox`, os 10 `conversation.mode_changed` são todos v3 e todos publicados. As duas passagens retomadas: `56c8c0`, `humano` 12-11 09:44:39 e `bot` 14:18:37; `8447a7`, `humano` 12-13 17:32:22 e `bot` 17:48:10. Cada `bot` segue o `resumed_at` da passagem em menos de 1 s, e todas as publicações levaram menos de 1,2 s, salvo a primeira (2 h 03 m, a 2026-12-11; causa NÃO VERIFICADA). **A passagem degradada já não deixa a conversa em `bot` sem evento:** pelo desenho da degradação («mensagem ao cliente, conversa `pausada`», `02` §14, emenda 1.171, aceite pelo fundador no KAM-329, decisão 2), a de 12-11 15:33 (`dc6220`, sem `external_id`) deixou um `pausada` v3 publicado e nenhum `humano`. A célula `pausada + cliente_escreveu` da decisão 2A do fundador devolve-a a `bot` |
+| 5 — o «humano a caminho» e as alternativas das 24 h chegam com a conversa já em `humano` | **satisfeito** | Decisão 1 (opção A): a saída é do anfitrião, com `doBot: false` e a chave `hnd:<handoff_id>:msg`. Em *staging*, as duas saídas `hnd:…:msg` foram criadas depois do evento `humano` da mesma conversa (09:44:54 depois de 09:44:39; 17:32:23 depois de 17:32:22) e estão `read`. A `hnd:…:fim` do `resolved` saiu às 17:48:10. Nenhuma ficou `suppressed_by_human`. As alternativas das 24 h saem pela mesma porta (`hnd:<handoff_id>:timeout`). Não houve passagem de 24 h em *staging*; o ensaio é o `services/worker-canal/tests/hnd_espelho.test.ts` («a passagem expirada fecha-se e o cliente recebe as alternativas pelo HND, uma vez por passagem»), e o da mensagem é o `hnd_servidor.test.ts` («a mensagem da passagem sai sem doBot, com a chave da passagem e o canal da conversa») |
+| 6 — `transacao` v1 semeado; uma mensagem real passa o `ConsentGate`; a pausa e o «Continuar» deixam v3 | **satisfeito** | `consent_texts`: `transacao` v1, vigente. `consent_actual`: 4 linhas `transacao` aceites (v1), com 4 `consent_event` de canal `whatsapp`. Em todas as quatro conversas, a primeira resposta do AGR saiu 3 a 11 s depois do «Continuar» (`8447a7`, `56c8c0`, `dc6220`, `0c8b63`). Pausa e «Continuar» em `8447a7`: `pausada` às 12-13 19:21:02 (`worker-canal:hnd`, publicado em 1,1 s), a saída `aviso:…:pausa` às 12-14 07:47:35, e `bot` às 07:48:22 (`worker-canal:entrada`, o `cliente_reactivou`, publicado em 0,3 s). O mesmo ciclo repetiu-se às 18:33/18:47 |
+| 7 — o «Saber mais» e a confirmação do «PARAR» com texto próprio, aprovados pelo fundador | **satisfeito, em código** | Os textos estão em `packages/core-ts/src/consentimento/textos.ts` (`TEXTO_DO_SABER_MAIS`, a confirmação do PARAR). Aprovações do fundador: decisão 2 de 2026-12-10 (versão 1) e decisão 4A de 2026-12-14 (versão 2 da confirmação, KAM-343), `(a confirmar por parecer)`. Ensaios: `packages/core-ts/tests/consentimento.test.ts` (««Saber mais» envia o texto e repete o aviso, sem autorizar»; «a confirmação do PARAR é a única sem botões»; «a confirmação do PARAR diz o que acontece»). Em *staging* não houve nenhum «Saber mais» nem «PARAR» real depois da versão 2 |
+| 8 — o «Falar com a loja» do gate abre uma passagem no HND | **satisfeito, em código** | O `worker-canal-entrada` pede a passagem ao HND com o motivo `falar_com_a_loja` (`services/worker-canal/src/entrada.ts`). Se o HND não abre, recai na porta antiga e avisa o cliente (`hnd:loja_quando_puder:…`). Ensaios: `services/worker-canal/tests/modo_pelo_hnd.test.ts` (seis casos, incluindo «a mesma mensagem dá a mesma passagem, outra mensagem outra»). Em *staging* as três passagens são `pedido_humano`: o botão não foi tocado |
+| 9 — o anfitrião aguenta pedidos concorrentes, e o `TIMEOUT_DO_HND_S` cobre o pior caso | **satisfeito** | Um *pool* de `LIGACOES = 8`, uma ligação por pedido (`hnd_servidor.ts`). O pior caso deixou de ser 3 × 10 s: cada chamada ao Chatwoot tem tecto de `ESPERA_POR_CHAMADA_MS = 2 900` e a espera pela ligação `ESPERA_POR_LIGACAO_MS = 1 000`, o que dá 3 × 2,9 s + 1 s = 9,7 s, abaixo do `TIMEOUT_DO_HND_S = 10.0` do AGR (`handoff/servico.py`). Os valores são *proposta*; o 2,9 s vem do `POST /contacts` medido a 2026-12-11 (2,13 s). Ensaios: `hnd_servidor.test.ts`, «as três chamadas de uma abertura cabem no tecto do AGR» e «um Chatwoot que não responde degrada a passagem antes do tecto do AGR» |
+
+**O reteste do fundador no WhatsApp** é a prova viva que a base não dá. Faz parte do fecho do KAM-343, que ele bloqueia,
+e não devolve nenhuma caixa deste ticket: o «Saber mais» e o «PARAR» (critério 7), o «Falar com a loja» (critério 8),
+e, das decisões 1A a 3A de 2026-12-14 (#432), o segundo pedido de humano com outra passagem, o aviso da degradação
+com botões, e a pausa do PARAR que não sai com texto livre.
 
 ### Handoff para Claude Code
 
@@ -4590,7 +4618,7 @@ Testes: as suites do core-ts, do worker-canal e do AGR, e o WhatsApp em staging.
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-343 |
-| Bloqueia | — |
+| Bloqueia | KAM-351 |
 | Responsável sugerido | Engenheiro de Plataforma, com o Engenheiro de Canais |
 | Documentos de referência | `../db/tests_jornadas/` (`pilha.py`, `invariantes.py`, `test_jornadas.py`), `../packages/core-ts/tests/modos.vivacidade.test.ts`, `../packages/core-ts/src/modos/transicoes.ts`, `../services/agr/tests/contadores_ast.py`, `../services/agr/tests/test_invariantes_do_cliente.py`, `../tools/meta-sim/src/graph.ts`, `../docs/adr/ADR-L016-jornadas-do-cliente-em-aviso.md`, `../docs/ci.md` §2 e §3 |
 
@@ -4635,6 +4663,135 @@ Testes: make ci-g1, as suites do core-ts, do meta-sim, do worker-canal e do AGR.
 | 3 — as marcas | **por medir** | Preenche-se com a primeira corrida do G1 |
 | 4 — o G1 em aviso | **por medir** | Preenche-se no PR |
 | 5 — sem correcções do produto | **por medir** | Preenche-se no PR |
+
+---
+
+## KAM-351 — O fundador era o primeiro a testar cada instalação de `staging`: a jornada do cliente corre sozinha depois do `aplicar`, e o «podes testar» espera por ela (G2, em aviso)
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-02 — Canais WhatsApp e Handoff |
+| Fase | 1 |
+| Tipo | chore |
+| Prioridade | P1 |
+| Estimativa | M |
+| Dependências | KAM-346, KAM-272 |
+| Bloqueia | — |
+| Responsável sugerido | Engenheiro de Plataforma, com o Engenheiro de Canais |
+| Documentos de referência | `../tools/k3s_staging/jornada.py`, `../tools/k3s_staging/aplicar.py` (`g2`), `../Makefile` (alvo `jornada-staging`), `../db/tests_jornadas/invariantes.py`, `../docs/adr/ADR-L016-jornadas-do-cliente-em-aviso.md`, `../docs/ci.md` §3 (Gate G2), `../packages/core-ts/src/resposta/destinatario.ts`, `../packages/core-ts/src/consentimento/decisao.ts` |
+
+### Contexto
+
+Depois de cada instalação de `staging` o primeiro cliente era o fundador, com o telemóvel dele, e
+era ele quem encontrava a conversa partida. O G1 do KAM-346 corre as jornadas sobre um Graph falso e
+uma base descartável: prova o código, não a instalação. O fundador aprovou a 2026-12-14 a E3 da
+estrutura anti-bloqueio: uma conversa automática com um contacto de teste contra o `staging` real,
+depois de cada `aplicar`, e o aviso «podes testar» só depois de ela passar.
+
+**Substitui o KAM-268** (EPIC-08), que o fundador fechou sem entrega a 2026-12-15 pela E3: o comando
+ponta a ponta contra simuladores dá lugar a esta conversa contra o `staging` real, e as onze caixas
+dele ficam com este ticket como credor. Do KAM-268 vale o que aqui se cumpre: o circuito seguido por
+identificador (critério 2), o traço só com identificadores (critério 7) e o código de saída 0 passou,
+1 falhou, 2 recusa sem injectar (`jornada.py`; ensaios `test_passa_e_limpa_os_dois_contactos`,
+`test_sem_saida_falha_a_i1_e_limpa_na_mesma`, `test_um_cluster_que_nao_e_staging_recusa_antes_de_injectar`).
+
+### Objectivo
+
+Um comando versionado que corre a jornada do cliente pelos serviços instalados, afirma as
+invariantes I1 e I3 sobre o que sai, limpa o que criou e se liga ao `aplicar` como gate G2 em aviso.
+
+### Critérios de Aceitação
+
+- [x] **Um comando versionado**, `make jornada-staging` (`python -m k3s_staging jornada`), corre no nó pelo `ssh`, como o `segredos` e o `atendimento`: injecta no GWY de `staging` um *webhook* assinado de um contacto sintético, com o *app secret* lido do Secret do nó, que nunca sai de lá.
+- [x] **Segue a conversa por identificadores** (`contact_id`, `conversation_id`, `reply_id`, `outbound_id`, `handoff_id`) até à resposta do AGR, e confirma que cada saída chegou a um desfecho da Graph aceite pela I1 de `staging`.
+- [x] **Percorre as três jornadas pedidas:** o primeiro contacto com consentimento (a pergunta, o aviso, «Continuar», a resposta do AGR), o PARAR com «Continuar» (a confirmação, a pausa, o aviso da pausa, o botão) e o pedido de humano (a passagem com conversa no Chatwoot, o modo `humano`, a saída útil), com a I1 a cada mensagem e a I3 por contacto.
+- [x] **Limpa o que criou**, mesmo quando falha a meio: a conversa e o contacto no Chatwoot e as linhas de cada contacto na base, numa transacção; o que fica está dito (Detalhes).
+- [x] **O envio para a Meta não sai para ninguém real:** o destino é sintético por construção (Detalhes), e a proposta de um destino que a Graph aceite vai ao fundador.
+- [x] **Ligado ao `aplicar` como G2, em aviso:** com `--jornada-ssh` e `--jornada-chave`, o `aplicar` corre a jornada depois de tudo pronto; o «podes testar» só sai com ela verde, e o código de saída do `aplicar` não muda.
+- [x] **O traço leva só identificadores**, estados e códigos: nunca o telefone, o `wamid` nem o texto.
+- [x] Em *staging*: a jornada corrida contra a instalação de `staging` real, com o tempo de uma corrida.
+
+### Detalhes Técnicos
+
+- **O destino.** `staging` não tem destino de teste: o Graph falso (`tools/meta-sim`) só existe em `dev`, e a base da Graph recusa o arranque fora de `dev` (`graph_de_dev.ts`). O contacto tem um número `999` + 9 dígitos (indicativo reservado pela UIT) e um BSUID `ZZ.KAMBA-JORNADA-<16 hex>`: a Meta dá BSUIDs `<país>.<algarismos>`, e `ZZ` com letras nunca é de ninguém. O BSUID é obrigatório: sem ele a resposta sai `NO_RECIPIENT` antes da rede (`resposta/destinatario.ts`). **Medido:** a Graph real recusa-o com o código 100, e nada sai.
+- **A I1 de `staging`** é a do G1 com o «aceite» medido na nossa saída: depois da mensagem, uma linha de `outbound_messages` do passo (as repetições `:rN` de um aviso anterior, `chaveDaRepeticao`, não contam) num desfecho final da Graph — enviada (`sent`, `delivered`, `read`) ou recusada **pelo destino** (`RECUSAS_DO_DESTINO`: 131026, 131030, 100, *proposta*). Outra recusa (o *token*, a permissão, sem código) é falha. **Limite:** o 100 é o «parâmetro inválido» genérico, e um corpo nosso mal formado também o daria; o «aceite para envio» só se mede com um destino que a Graph aceite (a proposta A, abaixo), e o «podes testar» do `aplicar` di-lo. O espelho no Chatwoot não conta aqui: a passagem conta pela `external_id` e o modo `humano`, e a limpeza conta as mensagens do cliente na conversa.
+- **O limite do destino sintético.** Em `pausada` só reactiva o «Continuar» que vem depois de um aviso da pausa que podia ter chegado (KAM-329; decisão 2A do KAM-343, `SQL_AVISOS_DO_TECTO` tira os `failed`). Com o aviso recusado pelo destino o produto lê o botão como texto, e bem: a reactivação fica **por medir**, e o traço di-lo (`passo: reactivacao`, `por_medir`). Mede-se sozinha quando a Graph aceitar o aviso.
+- **A limpeza** apaga, como o administrador da base e numa transacção, pela ordem das chaves estrangeiras (todas `NO ACTION`, medido no `pg_constraint` de `staging`): `handoffs` e mais dezanove tabelas com `contact_id`, até `contacts`, e a `inbound_events` de cada mensagem pelo `wamid`. **Fica, e está dito:** a `tool_audit` e a `audit_log` (*append-only* de propósito, só identificadores); os eventos da `events_outbox` (purga da retenção); e os trabalhos atrasados da repetição do aviso falhado na fila `hnd-espelho` (1, 5 e 15 min, critério 8 do KAM-343), que correm sobre um contacto que já não existe, saem `NO_RECIPIENT` sem enviar e deixam `espelho_tentativa_falhou` no registo do HND.
+- **O contacto** é o do nosso BSUID, pelo HMAC dele na `contact_endpoints` (a forma do `identity/cripto.ts`, com a chave de pesquisa lida do Secret no nó): outra pessoa que escreva à loja à mesma hora nunca é tomada pelo contacto sintético, nem apagada.
+
+#### Proposta ao fundador: o destino que a Graph aceita
+
+Para medir o envio **aceite** (e, com ele, a reactivação depois do PARAR), a Graph tem de aceitar a mensagem, e isso só acontece com um destinatário real. Três opções:
+
+- **A (recomendada):** um número da empresa, dedicado a ensaio (um cartão SIM que não é de nenhuma pessoa), registado como destinatário na app da Meta. A jornada usa o BSUID dele, que entra pelo Secret do nó e nunca pelo repositório. As mensagens chegam a um telemóvel da empresa, e mais nenhum.
+- **B:** um sumidouro na saída de `staging` para os BSUID `ZZ.KAMBA-JORNADA-`, que marca `sent` sem chamar a Graph. Não sai nada, mas é um simulador num ambiente que o fundador quis sem simuladores (ADR-L013), e prova o sumidouro, não a Graph.
+- **C:** ficar como está: a recusa pelo destino prova o caminho até à Graph e a reactivação fica por medir.
+
+#### Proposta ao fundador: passar o G2 a bloquear
+
+Depois de uma semana em aviso (até 2026-12-22), com a contagem das corridas e dos falsos alarmes: tirar o aviso do `g2` do `aplicar` (o código de saída passa a ser o da jornada). Muda uma regra de bloqueio, e por isso é do fundador.
+
+### Testes Requeridos
+
+- As funções puras do guião: o destino sintético, o desfecho de cada estado e código, a assinatura, o HMAC do BSUID contra um vector escrito à mão, a chave das repetições, o `uuid` que não deixa passar SQL.
+- O guião inteiro contra um `kubectl` falso: passa e limpa os dois contactos; o traço sem telefone, `wamid` nem texto; sem saída falha a I1 e limpa na mesma; outra recusa da Graph é falha; um cluster que não é `staging` recusa antes de injectar; outra pessoa a escrever não é o contacto nem se apaga; a repetição de um aviso anterior não cumpre a I1; com a Graph a aceitar, a reactivação mede-se.
+- O G2: verde diz «podes testar», vermelho não, sem destino diz «por medir», uma excepção da jornada não sobe, e o `aplicar` não muda de código.
+
+### Definition of Done
+
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Nenhum segredo, telefone, `wamid` nem endereço do nó em ficheiro versionado.
+- [x] Nada em `prod`.
+- [x] Revisão adversarial uma vez, com os achados resolvidos (verificação abaixo).
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-351 da KAMBÁ (a jornada do cliente contra o staging real, gate G2).
+Lê tools/k3s_staging/jornada.py, tools/k3s_staging/atendimento.py, db/tests_jornadas/ e o ADR-L016.
+Objectivo: depois do aplicar, um contacto sintético fala com a loja de staging pelos serviços instalados, com a I1 e a I3, e limpa o que criou.
+Regras: corre no nó (o app secret não sai de lá); o destino nunca é uma pessoa; o traço só leva identificadores; em aviso.
+Testes: python -m unittest k3s_staging.tests.test_jornada; make jornada-staging contra o staging.
+```
+
+### Verificação dos Critérios de Aceitação
+
+Medido a 2026-12-15 contra a instalação de `staging` em curso (só da `publico/main`, KAM-350), com
+`make jornada-staging`, a partir desta máquina e pelo `ssh` do nó.
+
+| Critério | Estado | Evidência |
+|---|---|---|
+| 1. O comando | **satisfeito** | `tools/k3s_staging/jornada.py`, subcomando `jornada` do `cli.py`, alvo `jornada-staging` do `Makefile`. O *app secret* lê-se do Secret no nó e assina lá |
+| 2. Seguir por identificadores | **satisfeito** | O traço da corrida `4c09b917f9cb`: `contact_id`, `conversation_id`, `reply_id`, `outbound_id` e `handoff_id`, com o estado e o código de cada saída |
+| 3. As três jornadas | **satisfeito, com um limite** | Corrida `4c09b917f9cb`: o primeiro contacto (aviso, «Continuar», consentimento, resposta do AGR), o PARAR (confirmação, `pausada`, aviso da pausa, botão) e o pedido de humano (passagem com conversa no Chatwoot, modo `humano`); I1 a cada mensagem e I3 = 0 órfãs nos dois contactos. **Limite:** a reactivação depois do PARAR fica **por medir** com o destino sintético (Detalhes), e o traço di-lo |
+| 4. A limpeza | **satisfeito** | Fim da corrida: `contactos: 2`, `contactos_restantes: 0`; no Chatwoot 1 conversa e 1 contacto apagados, com 1 mensagem do cliente espelhada. O ensaio `test_sem_saida_falha_a_i1_e_limpa_na_mesma` prova a limpeza numa falha a meio. O que fica está nos Detalhes |
+| 5. Nada para ninguém real | **satisfeito** | Cada saída da corrida: `failed`, código **100** da Graph real (o BSUID `ZZ.`). **Limite:** o 100 é genérico, e um corpo nosso mal formado também o daria; o «aceite» só se mede com a proposta A, acima, para o fundador |
+| 6. O G2 no `aplicar`, em aviso | **satisfeito** | `aplicar.g2`; `TestG2` (5 ensaios): «podes testar» só com verde, e diz o que fica por medir; vermelho, sem destino e uma excepção da jornada (sem `ssh`, chave ilegível) dizem-no, e o código do `aplicar` não muda |
+| 7. O traço | **satisfeito** | `test_o_traco_nao_leva_telefone_wamid_nem_texto`; o traço da corrida leva só ids, estados, códigos e tempos |
+| 8. Em *staging* | **satisfeito** | Corrida `4c09b917f9cb`: **76,2 s** de ponta a ponta nesta máquina, **66,1 s** no nó; código 0 |
+
+**Ensaios:** `cd tools && python -m unittest k3s_staging.tests.test_jornada` — 22 ensaios, OK; a suite
+inteira do `k3s_staging` (`python -m unittest discover -s k3s_staging/tests -t .`), 159, OK.
+
+**Medido pelo caminho** (as corridas antes das verdes, todas limpas no fim):
+
+- sem BSUID a saída falha `NO_RECIPIENT` antes da rede, sem código: o BSUID entrou no contacto sintético;
+- o «Continuar» logo a seguir ao PARAR fica em `pausada`, e o «Continuar» depois de um aviso da pausa recusado também: é a regra do KAM-329 com a decisão 2A, e não defeito (Detalhes);
+- a passagem ganha a `external_id` do Chatwoot cerca de um segundo depois de abrir: a jornada espera pelas duas;
+- o `rails runner` do Chatwoot precisa do lançador (o `secret_key_base` vem do Secret), como no `atendimento`;
+- a 1.ª corrida, sem BSUID, deixou um contacto por a limpeza ter uma tabela sem `contact_id` (`manual_confirmations`); apagou-se à mão, pela mesma ordem, e a tabela saiu da lista.
+
+**Revisão adversarial:** uma, por um agente sem o contexto do autor, sobre o diff inteiro. Treze achados; o que se fez a cada um:
+
+- **ALTA 1, CONFIRMADO — a limpeza podia apagar outra pessoa.** O contacto escolhia-se pela janela temporal. Corrigido: identifica-se pelo HMAC do nosso BSUID na `contact_endpoints` (`hmac_do_bsuid`, a forma do `identity/cripto.ts`, com a chave lida do Secret no nó). Ensaios: `test_o_hmac_do_bsuid_e_o_da_identidade` (vector escrito à mão) e `test_outra_pessoa_a_escrever_nao_e_o_contacto_nem_se_apaga`. A corrida verde já o usou.
+- **ALTA 2, CONFIRMADO — o 100 da Graph é genérico.** Não se corrige sem um destino que a Graph aceite: fica dito no docstring, nos Detalhes, no critério 5 e no próprio «podes testar» do `aplicar`, que nomeia o que fica por medir. A proposta A do destino resolve-o.
+- **ALTA 3, CONFIRMADO — as repetições dos avisos cumpriam a I1 de outro passo.** Corrigido: a saída do passo exclui as chaves `:rN` (`chaveDaRepeticao`). Ensaios: `test_a_repeticao_de_um_aviso_reconhece_se_pela_chave` e `test_a_repeticao_de_um_aviso_anterior_nao_cumpre_a_i1`; tirar a exclusão do guião põe este último vermelho (mutação corrida).
+- **MÉDIA 4, CONFIRMADO — uma excepção do G2 mudava o código do `aplicar`.** Corrigido: o `g2` apanha-a, diz «não testes» e devolve 1, que o `correr` ignora. Ensaio `test_uma_excepcao_da_jornada_nao_sobe_ao_aplicar`.
+- **MÉDIA 5, CONFIRMADO em parte — limpeza incompleta.** A `inbound_events` das mensagens sai agora pelo `wamid` (ensaio no `test_passa_e_limpa_os_dois_contactos`). Os trabalhos atrasados das repetições ficam, como os Detalhes já diziam: medido que saem `NO_RECIPIENT` antes de inserir, e o registo do HND diz `espelho_tentativa_falhou`.
+- **MÉDIA 6, CONFIRMADO — a reactivação nunca se mede.** Assumido: o traço e o «podes testar» dizem-no. Ensaio novo `test_com_a_graph_a_aceitar_a_reactivacao_mede_se` cobre o ramo que só a proposta A acende.
+- **MÉDIA 7 — os ensaios confirmavam a implementação.** O falso ganhou o HMAC (oráculo escrito à mão), outra pessoa na janela, a repetição e a Graph a aceitar. **Fica:** o falso não avalia SQL, e uma mutação que mantenha os hashes no texto da consulta sobrevive (corrida); a ordem das chaves estrangeiras assenta na medição em `staging` e nas corridas reais; a I3 é, neste guião, coberta pela I1 de cada mensagem, e fica pela paridade com o G1.
+- **BAIXA 8, CONFIRMADO — o docstring dizia «nenhum BSUID».** Corrigido.
+- **BAIXA 9 a 13** (o `ssh` morto aos 900 s sem a limpeza remota, os 15 min que o `aplicar` pode esperar, o `apply` do Namespace no prelúdio, um contacto que nascesse depois dos 30 s, a notificação de agentes do Chatwoot): aceites e por medir, nenhum muda o desfecho de uma corrida normal; o 9 e o 12 são PLAUSÍVEIS, o 13 NÃO VERIFICADO.
 
 ---
 
@@ -4725,3 +4882,5 @@ Testes: make ci-g1, as suites do core-ts, do meta-sim, do worker-canal e do AGR.
 | 1.47 | Dezembro 2026 | **KAM-343, critério 13 entregue.** A proposta do texto em `prod` (`docs/consentimento.md` §9) foi entregue ao fundador a 2026-12-15, e a caixa 13 fica marcada. As três decisões da §9.2 continuam abertas e não bloqueiam enquanto não houver `prod`. | Equipa KAMBÁ |
 | 1.48 | Dezembro 2026 | **KAM-346 acrescentado e entregue no mesmo PR**, pela decisão do fundador de 2026-12-14 («Sim, tudo»): as invariantes I1 a I4 como código e as jornadas do cliente pela pilha inteira, ligadas como gate G1 em aviso (ADR-L016). Depende do KAM-343, cujo `Bloqueia` o ganha. | Equipa KAMBÁ |
 | 1.49 | Dezembro 2026 | KAM-343, **decisão 10 do fundador (2026-12-15, «Sim, continua parada»)**: a conversa pausada pelo «PARAR» não volta a `bot` pelo «resolvido» no Chatwoot; só o «Continuar» a reactiva. A condição `pausa_sem_parar` deixa de ser *proposta*; o código não muda. | Equipa KAMBÁ |
+| 1.50 | Dezembro 2026 | **KAM-333 entregue.** A verificação dos nove critérios foi medida em *staging* a 2026-12-15, com a main `7efb2d54`: a *platform app*, a conta, a *inbox* e o *agent bot* do Chatwoot, o `worker-canal-hnd` com o `KAMBA_HND_URL`, as v3 publicadas do pedido de humano, do `resolved`, da pausa e do «Continuar», o consentimento até ao AGR, e o tecto do AGR (9,7 s < 10 s). Os critérios 7 e 8 fecham-se em código; a prova viva vai no reteste do fundador (KAM-343). O critério 4 lê-se pela emenda 1.171 (a degradação pausa). | Equipa KAMBÁ (redigido por agente) |
+| 1.51 | Dezembro 2026 | **KAM-351 acrescentado e entregue no mesmo PR**, pela decisão do fundador de 2026-12-14 sobre a E3 da estrutura anti-bloqueio: a jornada do cliente contra o `staging` real depois de cada `aplicar` (`make jornada-staging`), ligada como gate G2 em aviso, com a proposta do destino que a Graph aceita. Depende do KAM-346 e do KAM-272, cujos `Bloqueia` o ganham. Substitui o KAM-268, fechado pelo #436, e é o credor das onze caixas dele. | Equipa KAMBÁ |
