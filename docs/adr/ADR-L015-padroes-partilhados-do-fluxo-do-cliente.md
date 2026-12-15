@@ -27,7 +27,7 @@ passado todos os *gates* e todas as revisões:
 
 A análise mostrou que **cada ticket reinventa o seu mecanismo** — um contador, uma pausa, um
 texto, uma chamada entre serviços — e que os bloqueios nascem nas costuras entre eles. As
-invariantes e as revisões (E1–E7, noutras sessões, por fundir a 2026-12-14) apanham o defeito depois de escrito. Este
+invariantes e as revisões (E1–E7: KAM-346, #429, e KAM-347 a KAM-350, #430) apanham o defeito depois de escrito. Este
 ADR propõe a outra metade: **componentes partilhados com a regra dentro**, para que um agente
 novo nem consiga escrever o defeito.
 
