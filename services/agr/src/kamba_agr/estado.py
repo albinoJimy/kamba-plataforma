@@ -446,6 +446,11 @@ class ConversaState(TypedDict, total=False):
     #: e por isso fica fora do `CAMPOS_DO_TURNO` e do `estado_inicial`, como o
     #: `stage`: o botao chega sempre no turno seguinte ao da oferta.
     orcamento_oferecido: dict[str, Any] | None
+    #: KAM-358. O unico artigo mostrado no ultimo turno que mostrou artigos:
+    #: `{"sku", "nome", "preco_tipo", "em"}`. **Atravessa turnos**, como o
+    #: `orcamento_oferecido`: e o «esse» do «quero comprar 1» do turno seguinte.
+    #: O prazo e o do carrinho (`_ultima_oferta_valida`). So com a flag da jornada.
+    ultima_oferta: dict[str, Any] | None
     #: KAM-112. O mapa `token -> valor original` da minimizacao de PII, que e o
     #: que permite a re-identificacao do criterio 6.
     #:

@@ -90,6 +90,7 @@ from ...tls.vendedor import LIMITE_DA_QUERY
 from ...validador.render import BlocoInvalidoError, NomeComPrecoError, Oferta, renderizar
 from ...validador.veredicto import Policy, medir_validacao, validar
 from .arestas import (
+    ARTIGO_EM_FALTA,
     AVISOS,
     INTENCOES,
     MOEDA_ESTRANGEIRA,
@@ -256,6 +257,25 @@ MSG_PEDIDO_REGISTADO: Final = (
     "O seu pedido ficou registado. A loja confirma o pagamento e avisa-o aqui."
 )
 
+#: KAM-358. Os tres textos da jornada, **propostos ao fundador e por aprovar**.
+#: So saem com `KAMBA_JORNADA_DO_VENDEDOR=ligada` (`Dependencias.jornada`). Num
+#: `dict` e nao em `MSG_*` porque sao proposta: o registo leva-os com o sufixo
+#: `_proposta` (o precedente do KAM-353), e a aprovacao muda-lhes o nome.
+TEXTOS_PROPOSTOS: Final = {
+    # A resposta a uma saudacao sem mais nada («ola», «bom dia»): diz o que o
+    # assistente faz e pede o produto, sem oferecer o colega.
+    "boas_vindas": (
+        "Olá! Posso dizer-lhe o preço e se há stock dos produtos desta loja, e "
+        "registar o seu pedido. Que produto procura?"
+    ),
+    # O «quero comprar» que nao nomeia o artigo, sem oferta recente.
+    "qual_artigo": "Qual é o artigo que quer comprar? Diga-me o nome.",
+    # O passo seguinte depois de um artigo com stock, sem carrinho no turno. Pede
+    # a forma que o `classify` e o `quantidade_pedida` leem («quero 2»): um
+    # numero solto nao e compra, e sem digitos, que um bloco `text` nao leva.
+    "passo_seguinte": "Quer encomendar? Escreva «quero» e o número de unidades.",
+}
+
 #: Um digito, para as guardas que precisam de saber se um texto leva numeros.
 _DIGITO: Final = re.compile(r"\d")
 
@@ -279,6 +299,7 @@ FRASE_DO_AVISO: Final = {
     REFERENCIA_EM_FALTA: (
         "Diga-me a referência do pedido e eu consulto-o."
     ),
+    ARTIGO_EM_FALTA: TEXTOS_PROPOSTOS["qual_artigo"],
     # As tres perguntas da normalizacao (KAM-062). Sao a **unica** mensagem do
     # turno (`unknown_reply`), e por isso perguntas e nao avisos.
     TERMO_AMBIGUO: (
@@ -545,6 +566,10 @@ class Dependencias:
     #: mensagem segue o fluxo de sempre — o lado seguro, pela razao do
     #: `accoes_do_dono`.
     pagamentos_manuais: Any | None = None
+    #: KAM-358. A flag `KAMBA_JORNADA_DO_VENDEDOR`: a saudacao, o ultimo artigo
+    #: oferecido e o passo seguinte. Desligada por omissao — os textos sao
+    #: proposta ao fundador.
+    jornada: bool = False
 
     def __post_init__(self) -> None:
         if self.relogio is None:
@@ -1233,6 +1258,57 @@ def intencao_por_regras(texto: str) -> str | None:
     return None
 
 
+#: KAM-358. Uma mensagem que e **so** saudacao: «ola», «bom dia», «oi, tudo
+#: bem?». Ancorada nas duas pontas: «ola, tem carregadores?» nao e saudacao, e
+#: segue as regras de sempre. Sem acentos, como as outras.
+_SAUDACAO: Final = re.compile(
+    r"^(?:\W*(?:ola|oi|ole|boas|bom dia|boa tarde|boa noite|tudo bem|tudo bom|"
+    r"como esta|como vai|e ai|hello|hi)\b)+\W*$"
+)
+
+
+def e_saudacao(texto: str) -> bool:
+    """Se a mensagem e so uma saudacao (KAM-358)."""
+    from ...validador.normalizacao import sem_acento
+
+    return bool(_SAUDACAO.match(sem_acento(texto.lower()).strip()))
+
+
+#: KAM-358. As palavras de um pedido de compra que **nao** nomeiam artigo:
+#: «quero comprar 1», «levo esse», «sim, quero duas». Palavras de duas letras ou
+#: menos (o, a, de, um) nao contam. Uma palavra fora desta lista e um artigo
+#: nomeado — e a pesquisa que o nao encontrou continua a dizer `NOT_FOUND`.
+_SEM_ARTIGO: Final = frozenset(
+    "quero queria comprar compro levar levo encomendar encomendo adiciona "
+    "adicionar mais esse essa este esta isso isto desse dessa deste desta entao "
+    "sim pode ser favor por pfv uma dois duas tres quatro cinco seis sete oito "
+    "nove dez unidade unidades caixa caixas par pares mesmo mesma tambem agora "
+    "ele ela dele dela artigo produto ok okay quantidade".split()
+)
+
+
+def nomeia_artigo(texto: str) -> bool:
+    """Se o texto nomeia um artigo, por exclusao das palavras de compra (KAM-358)."""
+    from ...validador.normalizacao import sem_acento
+
+    palavras = re.findall(r"[a-z]+", sem_acento(texto.lower()))
+    return any(len(p) > 2 and p not in _SEM_ARTIGO for p in palavras)
+
+
+def _ultima_oferta_valida(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, str] | None:
+    """A oferta do turno anterior, se ainda estiver no prazo (KAM-358).
+
+    O prazo e o do carrinho (`ttl_do_carrinho_s`): uma oferta mais velha do que um
+    carrinho ja nao e «essa» para o cliente.
+    """
+    ultima = estado.get("ultima_oferta")
+    if not isinstance(ultima, Mapping) or not ultima.get("sku"):
+        return None
+    if deps.relogio() - float(ultima.get("em") or 0) > deps.ttl_do_carrinho_s:
+        return None
+    return _oferta_crua(ultima)
+
+
 #: As palavras que **reclamam** um numero como quantidade. Sem uma delas, um
 #: numero no texto do cliente nao e uma quantidade: e um tamanho, um numero de
 #: porta, uma hora, ou o numero de bolsos de uma camisa.
@@ -1645,6 +1721,10 @@ def classify(deps: Dependencias):
             # KAM-341 (defeito 1): o «sim» a «Prefere falar com um colega?».
             return {"intent": "humano", "handoff_motivo": MOTIVO_PEDIDO}
         intencao = intencao_por_regras(texto)
+        if intencao is None and deps.jornada and e_saudacao(texto):
+            # KAM-358: a saudacao nao vai ao modelo. Sai pelo `safe_reply`
+            # (aresta 17), que responde com as boas-vindas em vez do fora de ambito.
+            return {"intent": "outro"}
         # KAM-220. **Depois das regras, e so onde elas nao decidiram outra
         # coisa** (achado 2 da revisao): «quero falar com um humano, o total esta
         # errado» e um pedido de humano, e «qual e o total da minha encomenda?»
@@ -1880,6 +1960,14 @@ def cart_build(deps: Dependencias):
             for c in pesquisa.data.get("candidatos") or ()
             if float(c.get("score", 0)) >= deps.limiar_idx
         ]
+        if not candidatos and deps.jornada and not nomeia_artigo(texto):
+            # KAM-358: «quero comprar 1» pesquisava a frase inteira e dizia que o
+            # artigo nao existia. Sem artigo nomeado, e o da oferta anterior; sem
+            # ela, pergunta-se qual — «nao me disse qual» nao e «nao existe».
+            anterior = _ultima_oferta_valida(deps, estado)
+            if anterior is None:
+                return {"avisos": _avisos_com(estado, ARTIGO_EM_FALTA)}
+            candidatos = [anterior]
         if not candidatos:
             return {"avisos": _avisos_com(estado, NOT_FOUND)}
         escolhido = candidatos[0]
@@ -2481,6 +2569,9 @@ def compose(deps: Dependencias):
             )
             delta["orcamento_oferecido"] = oferta
 
+        if deps.jornada:
+            delta.update(_jornada(deps, ofertas, facts, blocos, tem_o_total))
+
         if not blocos:
             blocos.append({"type": "text", "text": MSG_NAO_ENTENDI})
         # KAM-341 (defeito 1): uma frase que oferece um colega leva o botao,
@@ -2501,6 +2592,35 @@ def compose(deps: Dependencias):
         return delta
 
     return no
+
+
+def _jornada(
+    deps: Dependencias,
+    ofertas: tuple[Any, ...],
+    facts: Sequence[Any],
+    blocos: list[dict[str, Any]],
+    tem_o_total: bool,
+) -> dict[str, Any]:
+    """KAM-358: guarda o artigo mostrado e propoe o passo seguinte.
+
+    So um artigo e «esse» para o turno seguinte; com dois ou mais, ou com
+    nenhum mostrado, a lembranca anterior larga-se (com nenhum fica: um turno
+    sobre o horario nao apaga o artigo de ha pouco). O passo seguinte so sai com
+    um artigo com stock, sem carrinho e sem botoes no turno (o orcamento tem os
+    dele).
+    """
+    delta: dict[str, Any] = {}
+    if len(ofertas) == 1:
+        delta["ultima_oferta"] = dict(_oferta_crua(ofertas[0]), em=deps.relogio())
+    elif ofertas:
+        delta["ultima_oferta"] = None
+    com_stock = any(
+        f.kind == "stock" and f.sku in {o["sku"] for o in ofertas} and (f.value or 0) > 0
+        for f in facts
+    )
+    if com_stock and not tem_o_total and not any(b["type"] == "buttons" for b in blocos):
+        blocos.append({"type": "text", "text": TEXTOS_PROPOSTOS["passo_seguinte"]})
+    return delta
 
 
 def _oferta_de_orcamento(
@@ -2800,7 +2920,16 @@ def safe_reply(deps: Dependencias):
     """Linhas 9, 17 e 33 -> 34: o texto seguro, escolhido pelo que o trouxe."""
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
-        texto = texto_seguro_da_guarda(estado, _fora_de_ambito_do_turno(estado))
+        fora = _fora_de_ambito_do_turno(estado)
+        if (
+            deps.jornada
+            and estado.get("intent") == "outro"
+            and e_saudacao(_texto_do_turno(estado))
+        ):
+            # KAM-358: «ola» recebia o fora de ambito com o botao de colega. So
+            # na aresta 17 (o `intent` e do turno), e as guardas decidem primeiro.
+            fora = TEXTOS_PROPOSTOS["boas_vindas"]
+        texto = texto_seguro_da_guarda(estado, fora)
         resposta = _resposta_estatica(texto)
         resposta["draft"]["botoes"] = botoes_seguros_da_guarda(estado, texto)
         return resposta

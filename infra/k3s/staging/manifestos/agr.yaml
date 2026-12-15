@@ -77,6 +77,8 @@ items:
                   value: "staging"
                 - name: "KAMBA_HND_URL"
                   value: "http://worker-canal-hnd:3026"
+                - name: "KAMBA_JORNADA_DO_VENDEDOR"
+                  value: "ligada"
                 - name: "KAMBA_LLM_DIR"
                   value: "/etc/kamba/llm"
                 - name: "KAMBA_VALIDACAO_DESTINO_LLM"

@@ -376,6 +376,9 @@ SAIDA_SEM_CONSUMIDORES = 8
 #: defeito que o `chaves.ts` do KAM-008 ja escreveu por extenso.
 VARIAVEL_DE_AMBIENTE = "KAMBA_ENV"
 
+#: KAM-358. A flag da jornada do Vendedor: so `ligada` a liga.
+VARIAVEL_DA_JORNADA = "KAMBA_JORNADA_DO_VENDEDOR"
+
 
 def _ambiente(ambiente: dict[str, str] | None = None) -> str:
     valor = (ambiente if ambiente is not None else os.environ).get(
@@ -989,6 +992,9 @@ def main() -> int:
         # nao o `LIMIAR_IDX` do duplo — que comparado com um RRF mandava toda a
         # pesquisa para o `unknown_reply`.
         "limiar_idx": LIMIAR_DO_RRF,
+        # KAM-358: a saudacao, o ultimo artigo e o passo seguinte do Vendedor,
+        # com textos propostos ao fundador. Desligada por omissao.
+        "jornada": os.environ.get(VARIAVEL_DA_JORNADA, "") == "ligada",
     }
     try:
         grafos_do_processo = compilar(verticais, portas_do_grafo)
