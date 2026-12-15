@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Fundações e Dados |
-| Versão | 1.79 |
+| Versão | 1.80 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -143,6 +143,7 @@ KAM-144.
 | [KAM-348](tickets/KAM-348.md) | Um ticket do fluxo do cliente fundiu com a caixa de `staging` vazia e contou como feito: o G3 lê-o por máquina, em aviso | chore | S | P1 | KAM-347 |
 | [KAM-349](tickets/KAM-349.md) | As dívidas que exigem código ficam no registo documental sem dono nem prazo: o G4 lê-as por máquina, em aviso | chore | S | P1 | KAM-142 |
 | [KAM-350](tickets/KAM-350.md) | Uma migração de um ramo por fundir chegou à base de `staging`: o `aplicar` recusa o que não está em `publico/main`, e as contagens à mão que se derivam | fix | S | P1 | KAM-272 |
+| [KAM-352](tickets/KAM-352.md) | Um id de contador, a palavra com dois sentidos, o texto copiado e a recusa muda chegaram ao cliente: quatro verificações automáticas, em aviso | chore | M | P1 | KAM-345, KAM-348 |
 
 ---
 
@@ -255,3 +256,4 @@ KAM-144.
 | 1.77 | Dezembro 2026 | Escrita como 1.77; renumera-se na integração se outra fundir antes. **KAM-336 fechado**, depois do #394: a secção de verificação ganha a corrida da regra em `main` (critério 1) e a corrida em PR da forma (a), com o gate 8 em 21 min 22 s (critério 4). Os dois eram parciais à letra e o fundador leu-os a 2026-12-11 como «Satisfeitos (rec.)»; as caixas ficam marcadas. | Equipa KAMBÁ |
 | 1.78 | Dezembro 2026 | Escrita como 1.78; renumera-se na integração se outra fundir antes. **KAM-345** acrescentado e entregue no mesmo PR, pela decisão do fundador de 2026-12-14 («Aprovo a E8»): o `ADR-L015` em proposta, os *hooks* de edição (P8) e a skill `conversa-do-cliente` (P9). O bloco vive em `tickets/KAM-345.md`. | Equipa KAMBÁ |
 | 1.79 | Dezembro 2026 | **KAM-347, KAM-348, KAM-349 e KAM-350** acrescentados e entregues no mesmo PR, pela decisão do fundador de 2026-12-14 sobre a estrutura anti-bloqueio do cliente (E5 a E7, G3 e G4). Os blocos vivem em `tickets/`. | Equipa KAMBÁ |
+| 1.80 | Dezembro 2026 | Escrita como 1.80; renumera-se na integração se outra fundir antes. **KAM-352** acrescentado e entregue no mesmo PR, pela decisão do fundador de 2026-12-14 sobre a E4 da estrutura anti-bloqueio do cliente: quatro verificações do fluxo (ids de contador, registo dos textos, palavras com dois sentidos, recusas sem registo), em aviso no gate 3c, com canário. O `Bloqueia` do KAM-345 e do KAM-348 ganha o KAM-352. | Equipa KAMBÁ |

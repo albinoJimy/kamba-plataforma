@@ -57,6 +57,12 @@
         },
         {
           "cmd": "(cd tools && python -m lint_backlog.dividas --root .. --aviso)"
+        },
+        {
+          "cmd": "(cd tools && python -m lint_cliente --root .. check --aviso)"
+        },
+        {
+          "cmd": "(cd tools && python -m lint_cliente --root .. canario)"
         }
       ]
     },
@@ -731,6 +737,9 @@
       "comandos": [
         {
           "cmd": "(cd tools && python -m lint_backlog.staging --root .. --aviso)"
+        },
+        {
+          "cmd": "(cd tools && python -m lint_cliente --root .. check --aviso)"
         }
       ],
       "nota": "Lança o revisor da estação com o diagrama do fluxo, as invariantes I1–I4 e o diff (references/revisao-adversarial.md, «A estação jornada do cliente»). O ticket só fecha com a caixa de staging medida (G3).",
