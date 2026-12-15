@@ -54,6 +54,9 @@ import {
   type EntregaDoChr,
   MetricasDoChr,
   ResolvedorDeCanal,
+  SQL_PERGUNTA_PENDENTE,
+  messageIdDe,
+  type AgentInvocation,
 } from "../src/chr/index.ts";
 import { SQL_EMITIR_MODE_CHANGED } from "../src/modos/consultas.ts";
 import type { Modo } from "../src/modos/index.ts";
@@ -560,6 +563,53 @@ describe("o consentimento contra a base", () => {
       assert.deepEqual(rows.map((l) => `${l.purpose}=${l.accepted}`), ["marketing=false"]);
     });
 
+    it("**a pergunta do primeiro contacto e a que o AGR recebe depois do «Continuar»** (decisao 5A)", async () => {
+      const contacto = await criarContacto(tenantA);
+      const conversa = await abrirConversa(tenantA, canalA, contacto);
+      const { gate, enviadas } = gateDe(tenantA);
+      const real = bdDe(tenantA);
+      const base: ClienteDoChr = {
+        query: async (sql: string, valores?: readonly unknown[]) => {
+          if (sql.includes("INSERT INTO platform.conversations")) return { rows: [{ id: conversa, mode: "bot" }] };
+          if (/SELECT\s+papel\s+FROM\s+platform\.contacts/i.test(sql)) return { rows: [{ papel: "cliente" }] };
+          // O texto e a pergunta pendente, na base a serio.
+          return real.query(sql, valores) as never;
+        },
+      };
+      const aoAgr: AgentInvocation[] = [];
+      const chr = new Chr({
+        resolvedor: new ResolvedorDeCanal({ query: async () => ({ rows: [linhaDeCanal({ tenant_id: tenantA, channel_id: canalA })] }) }),
+        contacto: async () => ({ contactId: contacto }),
+        entrega: { agr: async (i) => void aoAgr.push(i), dono: async () => Promise.reject(new Error("nao vai ao dono")) },
+        quarentena: async () => {},
+        metricas: new MetricasDoChr(),
+        comTenant: async (_t, trabalho) => trabalho(base),
+        consentimento: consentimentoPelaMaquina({
+          gate: () => gate,
+          maquina: { disparar: async () => Promise.reject(new Error("nao devia disparar")) },
+        }),
+      });
+      const pergunta = wamid("PERGUNTA");
+      const primeiro = await chr.tratar(mensagemDe({ texto: "tem arroz?", hora: HORA, eventKey: pergunta, phoneNumberId: pnidA }) as never);
+      assert.equal(primeiro.desfecho, "barrado_pelo_consentimento");
+      assert.equal(enviadas.length, 1);
+      const r = await chr.tratar(
+        mensagemDe({ waType: "interactive", botao: "continuar", hora: HORA, eventKey: wamid("CONTINUAR"), phoneNumberId: pnidA }) as never,
+      );
+      assert.equal(r.desfecho, "encaminhado");
+      assert.equal(aoAgr.length, 1);
+      assert.equal(aoAgr[0]?.message_id, messageIdDe(tenantA, pergunta));
+      assert.equal(aoAgr[0]?.type, "text");
+      assert.equal(aoAgr[0]?.botao, undefined);
+      // O segundo «Continuar» ja nao grava consentimento, e nao responde outra vez a pergunta.
+      await chr.tratar(
+        mensagemDe({ waType: "interactive", botao: "continuar", hora: HORA, eventKey: wamid("CONTINUAR2"), phoneNumberId: pnidA }) as never,
+      );
+      assert.equal(aoAgr.length, 2);
+      assert.equal(aoAgr[1]?.message_id, undefined);
+      assert.equal(aoAgr[1]?.botao, "continuar");
+    });
+
     it("com o colega a responder, uma mensagem que nao e «PARAR» nao passa pelo gate", async () => {
       const contacto = await criarContacto(tenantA);
       const conversa = await abrirConversa(tenantA, canalA, contacto);
@@ -675,6 +725,38 @@ describe("o consentimento contra a base", () => {
       // A de um aviso em pausa conta.
       await saida(conversa, contacto, `aviso:${conversa}:3:r3:pausa`, "failed", em(240_000));
       assert.equal(await esgotados(), 2);
+    });
+
+    it("**a pergunta pendente: a ultima mensagem a que so o gate respondeu** (KAM-343, decisao 5A)", async () => {
+      const contacto = await criarContacto(tenantA);
+      const conversa = await abrirConversa(tenantA, canalA, contacto);
+      const agora = Date.now();
+      const quando = (ms: number) => new Date(agora + ms);
+      async function texto(q: Date): Promise<string> {
+        const { rows } = await admin.query<{ message_id: string }>(
+          "INSERT INTO platform.agent_messages (tenant_id, contact_id, conversation_id, canal, texto, criado_at) " +
+            "VALUES ($1, $2, $3, 'whatsapp', 'ensaio', $4) RETURNING message_id::text",
+          [tenantA, contacto, conversa, q],
+        );
+        return rows[0]?.message_id ?? "";
+      }
+      const pendente = async () =>
+        (await bdDe(tenantA).query<{ message_id: string }>(SQL_PERGUNTA_PENDENTE, [tenantA, conversa])).rows[0]
+          ?.message_id ?? null;
+
+      assert.equal(await pendente(), null);
+      // Uma pergunta antiga (mais de 24 h) nao conta.
+      await texto(quando(-25 * 3_600_000));
+      assert.equal(await pendente(), null);
+      // A pergunta com o aviso, a repeticao e o «Saber mais» depois: continua pendente.
+      const pergunta = await texto(quando(-120_000));
+      await saida(conversa, contacto, `aviso:${conversa}:1`, "sent", quando(-110_000));
+      await saida(conversa, contacto, `aviso:${conversa}:1:r1`, "sent", quando(-100_000));
+      await saida(conversa, contacto, `enviar_politica:wamid.SM`, "sent", quando(-90_000));
+      assert.equal(await pendente(), pergunta);
+      // Uma resposta qualquer depois dela: ja foi respondida.
+      await saida(conversa, contacto, `resposta:${conversa}`, "sent", quando(-60_000));
+      assert.equal(await pendente(), null);
     });
 
     it("**o «PARAR» desde um instante, e desde que a passagem abriu**", async () => {

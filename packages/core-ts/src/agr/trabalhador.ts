@@ -22,7 +22,7 @@ import { Redis } from "ioredis";
 import { FILA_AGR } from "../chr/contrato.ts";
 import { LIGACAO_QUE_ESPERA, opcoesDaUrl } from "../eventos/filas_bullmq.ts";
 import { CONCORRENCIA, TRANCA_DO_JOB_MS } from "./contrato.ts";
-import { AJUSTES_DO_SHIM, type OpcoesDoShim, chamarOTurno } from "./shim.ts";
+import { AJUSTES_DO_SHIM, type OpcoesDoShim, chamarOTurno, falhaFinal } from "./shim.ts";
 
 export interface ShimDoAgr {
   readonly trabalhador: Worker;
@@ -62,7 +62,9 @@ export function criarShimDoAgr(opcoes: OpcoesDoShim): ShimDoAgr {
   trabalhador.on("error", () => {});
   if (opcoes.aoFalhar) {
     trabalhador.on("failed", (job, erro) => {
-      opcoes.aoFalhar?.(erro, job?.attemptsMade ?? 0);
+      const feitas = job?.attemptsMade ?? 0;
+      // KAM-343, decisão 6A: quem ouve precisa de saber se é a última, e de quem era o turno.
+      opcoes.aoFalhar?.(erro, feitas, falhaFinal(erro, feitas, job?.opts.attempts ?? 1), job?.data);
     });
   }
 

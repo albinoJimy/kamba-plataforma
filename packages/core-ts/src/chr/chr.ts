@@ -56,13 +56,19 @@
  */
 
 import { eParar } from "../consentimento/parar.ts";
+import type { BotaoDoAviso } from "../consentimento/contrato.ts";
 import type { Persona } from "../dono/contrato.ts";
 import { personaDe } from "../dono/persona.ts";
 import type { EventoDeEntrada, Interlocutor } from "../entrada/explosao.ts";
 import type { PedidoDeMidia, ResultadoDeMidia } from "../med/contrato.ts";
 import { type Accao, type DecisaoDoGate, tenantGate } from "../ten/estados.ts";
 import type { ResolvedorDeCanal } from "./canal.ts";
-import { SQL_GRAVAR_MENSAGEM_DO_WHATSAPP, SQL_MARCAR_TESTE_RECEBIDO, SQL_PAPEL } from "./consultas.ts";
+import {
+  SQL_GRAVAR_MENSAGEM_DO_WHATSAPP,
+  SQL_MARCAR_TESTE_RECEBIDO,
+  SQL_PAPEL,
+  SQL_PERGUNTA_PENDENTE,
+} from "./consultas.ts";
 import { abrirConversa, type Conversa } from "./conversas.ts";
 import {
   type AgentInvocation,
@@ -86,6 +92,10 @@ import {
  * KAM-013 — e pela mesma razão: o tratador é de outro ticket, e um tratador
  * inventado aqui era desenho sem critério de aceitação.
  */
+
+/** O «Continuar» do aviso de consentimento: depois dele, a pergunta pendente responde-se (5A). */
+const BOTAO_CONTINUAR: BotaoDoAviso = "continuar";
+
 export interface EntregaDoChr {
   /** O turno vai ao AGR (KAM-025). Idempotente: ver `jobIdDe`. */
   agr(invocacao: AgentInvocation): Promise<void>;
@@ -154,7 +164,16 @@ export interface ConsentimentoDoChr {
     readonly botao: string | null;
     readonly texto: string | null;
     readonly modo: Modo;
-  }): Promise<{ readonly invocaAgr: boolean; readonly modo: Modo }>;
+  }): Promise<{
+    readonly invocaAgr: boolean;
+    readonly modo: Modo;
+    /**
+     * KAM-343, decisão 5A: o «Continuar» desbloqueou o assistente **agora** — o gate gravou o
+     * consentimento, ou a pausa reactivou-se. Só então se retoma a pergunta pendente: um
+     * «Continuar» antigo, ou o segundo de dois, não a responde outra vez.
+     */
+    readonly retoma?: boolean;
+  }>;
 }
 
 /** Quem põe uma linha na quarentena. É o `porEmQuarentena` do KAM-013. */
@@ -474,6 +493,9 @@ export class Chr {
         : conversa.mode;
     // O modo com que a mensagem se entrega ao dono, quando não é o que fica (ver o «PARAR»).
     let modoDaEntrega: Modo | null = null;
+    // O texto já gravado na `agent_messages` (6a), e a pergunta que o «Continuar» retoma (5A).
+    let messageId: string | null = null;
+    let retomada = false;
 
     // ------------------------------------------------ 5c. o consentimento
     //
@@ -497,6 +519,10 @@ export class Chr {
         ((modo === "humano" || modo === "dono") && evento.texto != null && eParar(evento.texto))) &&
       tenantGate(contexto.estado_tenant, contexto.estado_canal, PROCESSAR).permitido
     ) {
+      // KAM-343, decisão 5A: o texto guarda-se **antes** do gate, para a pergunta do primeiro
+      // contacto (ou da pausa) não se perder no aviso — o «Continuar» responde-lhe a seguir.
+      // `(a confirmar por parecer)`: o texto fica guardado antes do consentimento.
+      messageId = await this.#gravarTexto(evento, contexto.tenant_id, contactId, conversa.id);
       const passagem = await this.#consentimento({
         tenantId: contexto.tenant_id,
         contactId,
@@ -516,6 +542,19 @@ export class Chr {
       // lote (`SQL_PASSAGENS_A_EXPIRAR`, sem as alternativas).
       modoDaEntrega = modo === "humano" && passagem.modo === "pausada" ? modo : passagem.modo;
       modo = passagem.modo;
+      // shortcut: retoma só a última pergunta pendente (duas antes do «Continuar» dão uma
+      // resposta), e uma resposta da loja pelo telemóvel não a marca como respondida; revê-se
+      // se as jornadas do cliente o mostrarem.
+      if (modo === MODO_POR_OMISSAO && passagem.retoma === true && evento.botao === BOTAO_CONTINUAR) {
+        const pendente = await this.#comTenant(contexto.tenant_id, (cliente) =>
+          cliente.query(SQL_PERGUNTA_PENDENTE, [contexto.tenant_id, conversa.id]),
+        );
+        const id = pendente.rows[0]?.["message_id"];
+        if (typeof id === "string") {
+          messageId = id;
+          retomada = true;
+        }
+      }
       if (modo === MODO_POR_OMISSAO && !passagem.invocaAgr) {
         return this.#barradoPeloConsentimento(evento, contexto, {
           conversationId: conversa.id,
@@ -572,20 +611,8 @@ export class Chr {
     // `wamid` não grava segunda linha. Grava-se **antes** de entregar: se a
     // entrega falhar, o *job* da `wa-inbound` repete, a linha fica a mesma, e o
     // AGR nunca recebe um identificador que não se lê.
-    let messageId: string | null = null;
-    const corpo = evento.texto;
-    if (evento.kind === "message" && typeof corpo === "string" && corpo !== "") {
-      const id = messageIdDe(contexto.tenant_id, evento.eventKey);
-      await this.#comTenant(contexto.tenant_id, (cliente) =>
-        cliente.query(SQL_GRAVAR_MENSAGEM_DO_WHATSAPP, [
-          id,
-          contexto.tenant_id,
-          contactId,
-          conversa.id,
-          corpo,
-        ]),
-      );
-      messageId = id;
+    if (messageId === null) {
+      messageId = await this.#gravarTexto(evento, contexto.tenant_id, contactId, conversa.id);
     }
 
     // ------------------------------------------ 6b. a foto do dono, pelo MED
@@ -630,10 +657,11 @@ export class Chr {
       contactId,
       conversationId: conversa.id,
       wamid: evento.eventKey,
-      type: evento.waType ?? "outro",
+      // A pergunta retomada vai como o texto que era, e não como o toque no «Continuar».
+      type: retomada ? "text" : (evento.waType ?? "outro"),
       modo,
       persona,
-      botao: evento.botao ?? null,
+      botao: retomada ? null : (evento.botao ?? null),
       messageId,
       assetId,
     });
@@ -653,6 +681,22 @@ export class Chr {
       invocacao,
       motivo: null,
     };
+  }
+
+  /** Grava o texto de uma `message` na `agent_messages` (KAM-232), ou `null` sem texto. */
+  async #gravarTexto(
+    evento: EventoDeEntrada,
+    tenantId: string,
+    contactId: string,
+    conversationId: string,
+  ): Promise<string | null> {
+    const corpo = evento.texto;
+    if (evento.kind !== "message" || typeof corpo !== "string" || corpo === "") return null;
+    const id = messageIdDe(tenantId, evento.eventKey);
+    await this.#comTenant(tenantId, (cliente) =>
+      cliente.query(SQL_GRAVAR_MENSAGEM_DO_WHATSAPP, [id, tenantId, contactId, conversationId, corpo]),
+    );
+    return id;
   }
 
   async #paraQuarentena(

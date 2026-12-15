@@ -70,7 +70,9 @@ import {
   PRAZO_DA_ORFA_MS,
   PRAZO_DA_PASSAGEM_MS,
   SQL_PASSAGENS_A_EXPIRAR,
+  SQL_HUMANO_SEM_PASSAGEM,
   SQL_PAUSA_POR_DEGRADACAO,
+  SQL_PAUSA_SEM_PARAR,
   SQL_CONVERSA_PARA_MODO,
   SQL_MUDAR_MODO,
   avaliar,
@@ -768,6 +770,42 @@ describe("os modos da conversa contra a base", () => {
       for (const nome of ["pausadaRecente", "orfaRecente", "humano"]) assert.ok(!achadas.has(ids[nome] ?? ""), nome);
     });
 
+    it("**o `humano` sem passagem nem actividade, 23 h depois do cliente, volta a `bot`** (KAM-343, decisao 6A)", async () => {
+      const casos = {
+        presa: { modo: "humano", inbound: 24 * 3600_000, humana: null, passagem: false },
+        recente: { modo: "humano", inbound: 22 * 3600_000, humana: null, passagem: false },
+        comPassagem: { modo: "humano", inbound: 24 * 3600_000, humana: null, passagem: true },
+        comActividade: { modo: "humano", inbound: 24 * 3600_000, humana: 30 * 3600_000, passagem: false },
+        pausada: { modo: "pausada", inbound: 24 * 3600_000, humana: null, passagem: false },
+      } as const;
+      const ids: Record<string, string> = {};
+      for (const [nome, caso] of Object.entries(casos)) {
+        const conversa = await abrir(tenantA, canalA);
+        ids[nome] = conversa.id;
+        await forcar(conversa.id, caso.modo, caso.humana === null ? null : new Date(T0.getTime() - caso.humana));
+        await admin.query("UPDATE platform.conversations SET last_inbound_at = $2 WHERE id = $1", [
+          conversa.id,
+          new Date(T0.getTime() - caso.inbound),
+        ]);
+        if (caso.passagem) {
+          await admin.query(
+            "INSERT INTO platform.handoffs (handoff_id, tenant_id, conversation_id, motivo, opened_at) VALUES ($1, $2, $3, 'ensaio', $4)",
+            [`h-sem-${conversa.id}`, tenantA, conversa.id, new Date(T0.getTime() - 30 * 3600_000)],
+          );
+        }
+      }
+      const { rows } = await comTenantReal(app, tenantA, () =>
+        app.query<{ conversation_id: string }>(SQL_HUMANO_SEM_PASSAGEM, [
+          tenantA,
+          new Date(T0.getTime() - PRAZO_DA_PASSAGEM_MS),
+          1000,
+        ]),
+      );
+      const achadas = new Set(rows.map((l) => l.conversation_id));
+      assert.ok(achadas.has(ids.presa ?? ""));
+      for (const nome of ["recente", "comPassagem", "comActividade", "pausada"]) assert.ok(!achadas.has(ids[nome] ?? ""), nome);
+    });
+
     it("**a passagem de quem disse «PARAR» fecha-se ja, sem as alternativas** (KAM-343, achado 1 da revisao da fase 4a)", async () => {
       /** Uma revogacao de `marketing` do contacto, registada no instante dado. */
       async function revogar(contactId: string, quando: Date, accepted = false, daMeta: Date = quando): Promise<void> {
@@ -854,6 +892,40 @@ describe("os modos da conversa contra a base", () => {
         }
         const { rows } = await comTenantReal(app, tenantA, () =>
           app.query<{ sai: boolean }>(SQL_PAUSA_POR_DEGRADACAO, [tenantA, conversa.id]),
+        );
+        assert.equal(rows[0]?.sai, caso.sai, nome);
+      }
+    });
+
+    it("**o resolvido tira da pausa, menos quem disse «PARAR» desde a ultima passagem** (KAM-343, decisao 10)", async () => {
+      const casos: Record<string, { readonly passagens: readonly number[]; readonly parou?: number; readonly sai: boolean }> = {
+        semParar: { passagens: [3600_000], sai: true },
+        parouDepois: { passagens: [3600_000], parou: 60_000, sai: false },
+        parouAntes: { passagens: [3600_000], parou: 2 * 3600_000, sai: true },
+        // Duas passagens e o «PARAR» entre elas: conta a ultima, e a pausa sai.
+        parouEntreAsDuas: { passagens: [5 * 3600_000, 3600_000], parou: 2 * 3600_000, sai: true },
+      };
+      for (const [nome, caso] of Object.entries(casos)) {
+        const conversa = await abrir(tenantA, canalA);
+        await forcar(conversa.id, "pausada", null);
+        for (const [i, ha] of caso.passagens.entries()) {
+          await admin.query(
+            "INSERT INTO platform.handoffs (handoff_id, tenant_id, conversation_id, motivo, status, opened_at) " +
+              "VALUES ($1, $2, $3, 'ensaio', 'waiting', $4)",
+            [`h-10-${nome}-${i}-${conversa.id}`, tenantA, conversa.id, new Date(T0.getTime() - ha)],
+          );
+        }
+        if (caso.parou !== undefined) {
+          const quando = new Date(T0.getTime() - caso.parou);
+          await admin.query(
+            "INSERT INTO platform.consent_event " +
+              "(tenant_id, contact_id, purpose, text_version, accepted, canal, evidence_hash, ocorrido_em, registado_em) " +
+              "VALUES ($1, $2, 'marketing', 'v1', false, 'whatsapp', $3, $4, $4)",
+            [tenantA, conversa.contactId, Buffer.alloc(32, Math.floor(Math.random() * 256)), quando],
+          );
+        }
+        const { rows } = await comTenantReal(app, tenantA, () =>
+          app.query<{ sai: boolean }>(SQL_PAUSA_SEM_PARAR, [tenantA, conversa.id]),
         );
         assert.equal(rows[0]?.sai, caso.sai, nome);
       }

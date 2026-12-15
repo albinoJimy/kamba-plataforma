@@ -13,8 +13,8 @@
  * O `{loja}` é o `MARCADOR_DA_LOJA` do `prova.ts`, preenchido pelo `preencher`.
  */
 
-/** A versão dos dois textos. Sobe com qualquer alteração aprovada. */
-export const VERSAO_DOS_TEXTOS_DO_GATE = "1";
+/** A versão dos textos. Sobe com qualquer alteração aprovada. */
+export const VERSAO_DOS_TEXTOS_DO_GATE = "2";
 
 /** O «Saber mais»: vai com os três botões do aviso. */
 export const TEXTO_DO_SABER_MAIS = [
@@ -28,6 +28,24 @@ export const TEXTO_DO_SABER_MAIS = [
   "Toque em Continuar para seguir com o assistente, ou em Falar com a loja para ser atendido por uma pessoa.",
 ].join("\n");
 
-/** A confirmação do «PARAR»: sem botões, responde e não pergunta. */
+/**
+ * A confirmação do «PARAR»: sem botões, responde e não pergunta.
+ *
+ * **Versão 2 (KAM-343, decisão 4A do fundador de 2026-12-14)**, `(a confirmar por
+ * parecer)`. A versão 1 prometia «respondemos como antes», e não era o que
+ * acontece: o «PARAR» pausa a conversa, o assistente deixa de responder, e quem
+ * volta a escrever recebe o aviso de pausa com «Continuar» e «Falar com a loja».
+ * O texto diz isso.
+ */
 export const TEXTO_DA_CONFIRMACAO_DO_PARAR =
-  "Feito: a {loja} não lhe vai enviar promoções. Se voltar a escrever-nos, respondemos como antes.";
+  "Feito: a {loja} não lhe vai enviar promoções, e o assistente deixa de responder nesta conversa. Se voltar a escrever-nos, pode escolher continuar com o assistente ou falar com uma pessoa da loja.";
+
+/**
+ * O aviso de pausa (KAM-343, decisão 6A do fundador de 2026-12-14), `(a confirmar por
+ * parecer)`. Até aqui, quem escrevia numa conversa em `pausada` recebia o aviso de
+ * consentimento sem uma palavra sobre a pausa. Vai com os três botões do aviso; com o
+ * consentimento por dar (ou de um texto anterior), o texto do aviso vai a seguir, porque
+ * o «Continuar» grava a prova desse texto.
+ */
+export const TEXTO_DO_AVISO_DE_PAUSA =
+  "Esta conversa está em pausa: o assistente da {loja} não está a responder. Toque em Continuar para voltar a falar com o assistente, ou em Falar com a loja para ser atendido por uma pessoa.";

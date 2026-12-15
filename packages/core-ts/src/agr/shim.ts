@@ -83,6 +83,31 @@ import {
  * `TRANCA_DO_JOB_MS` de `contrato.ts` — que é o que um teste lê sem abrir
  * ligação nenhuma. Achado da revisão adversarial.
  */
+/**
+ * `true` quando a falha é a última do *job* (KAM-343, decisão 6A): um `UnrecoverableError`, ou
+ * as tentativas esgotadas. O `failed` do BullMQ dispara em **cada** tentativa falhada, e só a
+ * última deixa o cliente sem resposta.
+ */
+export function falhaFinal(erro: unknown, feitas: number, tentativas: number): boolean {
+  return erro instanceof UnrecoverableError || feitas >= tentativas;
+}
+
+/**
+ * O *job* da fila do HND que avisa o cliente de um turno perdido (KAM-343, decisão 6A), a partir
+ * da invocação do CHR; `null` quando ela não traz o que o aviso precisa. Uma vez por `wamid`.
+ */
+export function avisoDaFalha(dados: unknown): { readonly jobId: string; readonly carga: Readonly<Record<string, string>> } | null {
+  if (typeof dados !== "object" || dados === null) return null;
+  const d = dados as Readonly<Record<string, unknown>>;
+  const [tenant, conversa, wamid] = [d["tenant_id"], d["conversation_id"], d["wamid"]];
+  if (typeof tenant !== "string" || typeof conversa !== "string" || typeof wamid !== "string") return null;
+  if (tenant === "" || conversa === "" || wamid === "") return null;
+  return {
+    jobId: `assistente_falhou:${wamid}`,
+    carga: { tenant_id: tenant, conversation_id: conversa, wamid },
+  };
+}
+
 export const AJUSTES_DO_SHIM = {
   backoffStrategy: (tentativasFeitas: number): number =>
     atrasoDaTentativaDoConsumidor(Math.max(tentativasFeitas, 1)),
@@ -134,7 +159,7 @@ export interface OpcoesDoShim {
    * escreve nada por si quando ninguém ouve o acontecimento `failed`, e o
    * silêncio é a pior forma de perder uma conversa.
    */
-  readonly aoFalhar?: (erro: unknown, tentativa: number) => void;
+  readonly aoFalhar?: (erro: unknown, tentativa: number, final: boolean, dados: unknown) => void;
   /** Injectável para teste. Por omissão, o `fetch` global. */
   readonly buscar?: typeof fetch;
 }

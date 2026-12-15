@@ -94,8 +94,10 @@ transitam:
 | `humano` | `opt_out` | `pausada` | §10.2 tabela |
 | `pausada` | `cliente_reactivou` | `bot` | §10.2 tabela |
 | `pausada` | `handoff_pedido` | `humano` | **`E1` §4** |
+| `pausada` | `cliente_escreveu` | `bot` | decisão 2A do fundador, KAM-333 (só a pausa da passagem degradada) |
+| `pausada` | `handoff_resolvido` | `bot` | decisão 6A do fundador, KAM-343 (menos a pausa do «PARAR»: *proposta*, decisão 10) |
 
-As outras vinte e três são `sem_efeito` (o gatilho é legítimo e não muda o modo) ou
+As outras vinte e uma são `sem_efeito` (o gatilho é legítimo e não muda o modo) ou
 `rejeitada` (não faz sentido neste modo). **A distinção não é cosmética:** sem o
 `sem_efeito`, cada mensagem do cliente numa conversa em `bot` registava uma
 transição rejeitada, e o contador de rejeições media tráfego em vez de defeitos.
@@ -366,3 +368,4 @@ este ticket não fecha:
 | 1.3 | Dezembro 2026 | KAM-329: o §9 liga o `handoff_pedido` e o `handoff_resolvido` ao anfitrião do HND no `worker-canal` (a rota interna do AGR e o *callback* do Chatwoot); o `opt_out` e o `cliente_reactivou` esperam pela decisão do fundador sobre o `ConsentGate`. | Equipa KAMBÁ |
 | 1.4 | Dezembro 2026 | KAM-329: o nono gatilho `pausa_do_assistente` (36 células, treze transições) e o `ConsentGate` no passo 5c do CHR, com as decisões do fundador de 2026-12-10 (opções C e A, e a leitura do critério 4). | Equipa KAMBÁ |
 | 1.5 | Dezembro 2026 | KAM-333, decisão 2A do fundador (2026-12-14): a célula `pausada + cliente_escreveu` passa a `bot` quando a pausa é a da passagem degradada (condição `pausa_por_degradacao`, lida pela máquina dentro do *lock* com o `SQL_PAUSA_POR_DEGRADACAO`: a última passagem está `degraded`, nenhuma `waiting`, e sem «PARAR» desde que ela abriu; por ler, a pausa fica). A pausa da degradação deixa de prender o cliente. A do «PARAR» e a do abuso ficam como estavam: em `bot` o `ConsentGate` lê a finalidade `transacao`, que o «PARAR» não revoga. Catorze transições nas 36 células. | Equipa KAMBÁ (redigido por agente) |
+| 1.6 | Dezembro 2026 | KAM-343, decisão 6A do fundador (2026-12-14): a célula `pausada + handoff_resolvido` passa a `bot` (condição `pausa_sem_parar`, lida dentro do *lock* com o `SQL_PAUSA_SEM_PARAR`): o «resolvido» no Chatwoot deixa de prender a conversa pausada. **Menos a pausa do «PARAR»** — o cliente revogou o `marketing` desde que a última passagem abriu —, que só o «Continuar» reactiva: *proposta*, decisão 10, à espera do fundador. As duas linhas da 2A e da 6A entram na tabela. Quinze transições nas 36 células. | Equipa KAMBÁ (redigido por agente) |

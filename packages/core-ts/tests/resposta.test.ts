@@ -537,6 +537,20 @@ describe("efeitoDoOutbound", () => {
     }
   });
 
+  it("**uma recusa definitiva (10, 131030) não adia nem reenvia** (KAM-343, decisão 6A)", async () => {
+    for (const codigo of [10, 131030]) {
+      const bd = new BaseFalsa();
+      const linha = bd.nova();
+      const saida = outbound({ ok: false, motivo: "SEND_FAILED", codigo });
+      const desfechos: string[] = [];
+      await efeitoDoOutbound(saida.enviar, { aoTratar: (d, m) => desfechos.push(`${d}:${m}`) })(bd, envelope(payload(linha)));
+      assert.equal(saida.pedidos.length, 1, String(codigo));
+      assert.equal(desfechos.length, 1, String(codigo));
+      assert.match(desfechos[0]!, /SEND_FAILED/);
+      assert.equal(decidirEnvio({ state: "failed", wamid: null, error_code: codigo }).podeReenviar, false);
+    }
+  });
+
   it("decidirEnvio: o wamid manda sobre o estado, e um código ambíguo não deixa reenviar", () => {
     assert.deepEqual(decidirEnvio(undefined), { saiu: false, podeReenviar: true, estado: "sem_linha" });
     assert.deepEqual(decidirEnvio({ state: "queued", wamid: null }), { saiu: false, podeReenviar: true, estado: "queued" });

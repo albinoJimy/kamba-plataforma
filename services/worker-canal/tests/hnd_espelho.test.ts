@@ -21,7 +21,11 @@ import {
   MSG_PAUSADA_POR_ABUSO,
   NOTA_DO_PARAR,
   RESUMO_DO_TECTO,
+  MSG_ASSISTENTE_FALHOU,
+  MSG_SEM_PASSAGEM,
+  SQL_CANAL_DA_CONVERSA,
   SQL_MODO_DA_CONVERSA,
+  SQL_PASSAGEM_DA_CONVERSA,
   SQL_PASSAGEM_EXISTE,
   avisoAoCliente,
   respostaDoAgente,
@@ -285,11 +289,19 @@ function baseDaFase4(o: {
   esgotados?: number;
   /** O PARAR na conversa, so para o `SQL_PAROU_DESDE` (a repeticao le o `parou`). */
   parouNaConversa?: boolean;
+  /** KAM-343, 6A: a conversa ja tem passagem; a maquina nao mudou o modo. */
+  comPassagem?: boolean;
+  naoMudou?: boolean;
 }) {
   const consultas: [string, unknown[]][] = [];
   const disparos: string[] = [];
   const m = {
-    maquina: { disparar: async (_alvo: unknown, gatilho: string) => void disparos.push(gatilho) },
+    maquina: {
+      disparar: async (_alvo: unknown, gatilho: string) => {
+        disparos.push(gatilho);
+        return { mudou: o.naoMudou !== true, modo: "bot" };
+      },
+    },
     bd: {
       query: async (sql: string, valores: unknown[] = []) => {
         consultas.push([sql, valores]);
@@ -299,6 +311,8 @@ function baseDaFase4(o: {
         if (sql === SQL_PASSAGEM_EXISTE) return { rows: o.passagemExiste === true ? [{ "?column?": 1 }] : [] };
         if (sql === SQL_MODO_DA_CONVERSA) return { rows: o.modo == null ? [] : [{ mode: o.modo }] };
         if (sql === SQL_AVISOS_ESGOTADOS) return { rows: [{ esgotados: String(o.esgotados ?? 0) }] };
+        if (sql === SQL_PASSAGEM_DA_CONVERSA) return { rows: o.comPassagem === true ? [{ "?column?": 1 }] : [] };
+        if (sql === SQL_CANAL_DA_CONVERSA) return { rows: [{ channel_id: "canal-1", phone_number_id: "pn-1", contact_id: "c-1" }] };
         throw new Error(`consulta inesperada: ${sql.slice(0, 40)}`);
       },
     },
@@ -506,4 +520,59 @@ test("**a resposta do colega nao chega a quem disse PARAR; o colega ve uma nota*
   await respostaDoAgente(T, resposta(), bd, handoff, enviar);
   assert.equal(enviados.length, 0);
   assert.deepEqual(notas, [`cw-1:${NOTA_DO_PARAR}`]);
+});
+
+// ------------------------------------------------------------------ KAM-343, decisao 6A
+
+test("**o `humano` sem passagem volta a `bot` e o cliente e avisado, uma vez por volta** (decisao 6A)", async () => {
+  const { com, disparos } = baseDaFase4({});
+  const { enviados, enviar } = enviador();
+  const { linhas, log } = registo();
+  await tratarDoEspelho("sem_passagem/" + V + "/7", { tenant_id: T, conversation_id: V, hora: 7 }, com, { enviar, log });
+  assert.deepEqual(disparos, ["handoff_resolvido"]);
+  assert.equal(enviados.length, 1);
+  assert.equal((enviados[0]?.corpo as { texto: string }).texto, MSG_SEM_PASSAGEM);
+  assert.equal(enviados[0]?.idempotencyKey, `hnd:sem_passagem:${V}:7`);
+  assert.equal(enviados[0]?.doBot, false);
+  assert.ok(linhas.some((l) => l.outcome === "humano_sem_passagem_voltou_ao_bot"));
+});
+
+test("o `humano` que entretanto ganhou passagem nao volta nem e avisado", async () => {
+  const { com, disparos } = baseDaFase4({ comPassagem: true });
+  const { enviados, enviar } = enviador();
+  await tratarDoEspelho("sem_passagem/" + V + "/7", { tenant_id: T, conversation_id: V, hora: 7 }, com, { enviar });
+  assert.equal(enviados.length, 0);
+  assert.equal(disparos.length, 0);
+});
+
+test("**o aviso que nao sai lanca, e a repeticao do job (ja em `bot`) envia com a mesma chave** (achado 3)", async () => {
+  const falha = async (): Promise<Resultado> => ({ ok: false, motivo: "SEND_FAILED", codigo: 1 }) as Resultado;
+  const primeira = baseDaFase4({});
+  await assert.rejects(
+    tratarDoEspelho("sem_passagem/" + V + "/7", { tenant_id: T, conversation_id: V, hora: 7 }, primeira.com, { enviar: falha }),
+  );
+  const repeticao = baseDaFase4({ naoMudou: true });
+  const { enviados, enviar } = enviador();
+  await tratarDoEspelho("sem_passagem/" + V + "/7", { tenant_id: T, conversation_id: V, hora: 7 }, repeticao.com, { enviar });
+  assert.equal(enviados[0]?.idempotencyKey, `hnd:sem_passagem:${V}:7`);
+  const turno = baseDaFase4({ modo: "bot" });
+  await assert.rejects(
+    tratarDoEspelho("assistente_falhou/wamid.X", { tenant_id: T, conversation_id: V, wamid: "wamid.X" }, turno.com, { enviar: falha }),
+  );
+});
+
+test("**o turno que o AGR perdeu de vez avisa o cliente em `bot`, e so em `bot`** (decisao 6A)", async () => {
+  const { com } = baseDaFase4({ modo: "bot" });
+  const { enviados, enviar } = enviador();
+  await tratarDoEspelho("assistente_falhou/wamid.X", { tenant_id: T, conversation_id: V, wamid: "wamid.X" }, com, { enviar });
+  assert.equal(enviados.length, 1);
+  assert.equal((enviados[0]?.corpo as { texto: string }).texto, MSG_ASSISTENTE_FALHOU);
+  assert.equal(enviados[0]?.idempotencyKey, "agr:falhou:wamid.X");
+  assert.equal(enviados[0]?.doBot, false);
+  for (const modo of ["humano", "pausada", "dono", null]) {
+    const fora = baseDaFase4({ modo });
+    const e = enviador();
+    await tratarDoEspelho("assistente_falhou/wamid.X", { tenant_id: T, conversation_id: V, wamid: "wamid.X" }, fora.com, { enviar: e.enviar });
+    assert.equal(e.enviados.length, 0, String(modo));
+  }
 });

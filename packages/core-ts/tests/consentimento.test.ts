@@ -59,6 +59,8 @@ import {
   normalizar,
   preencher,
   TEXTO_DA_CONFIRMACAO_DO_PARAR,
+  TEXTO_DO_AVISO_DE_PAUSA,
+  VERSAO_DOS_TEXTOS_DO_GATE,
   TEXTO_DO_SABER_MAIS,
   provaDeConsentimento,
   registaProva,
@@ -258,10 +260,23 @@ describe("a deteccao do PARAR (criterio 5)", () => {
       "  PARAR  ",
       "parar!",
       "STOP",
-      "Cancelar",
+      "Stop.",
     ]) {
       assert.equal(eParar(variante), true, variante);
     }
+  });
+
+  it("**«cancelar» e «sair» nao sao PARAR: sao do carrinho e da encomenda** (KAM-343, decisao 4A)", () => {
+    for (const palavra of ["cancelar", "Cancelar", "CANCELAR!", "sair", "Sair"]) {
+      assert.equal(eParar(palavra), false, palavra);
+    }
+  });
+
+  it("**a confirmacao do PARAR diz o que acontece, e nao promete «como antes»** (decisao 4A)", () => {
+    assert.doesNotMatch(TEXTO_DA_CONFIRMACAO_DO_PARAR, /como antes/);
+    assert.match(TEXTO_DA_CONFIRMACAO_DO_PARAR, /deixa de responder/);
+    assert.match(TEXTO_DA_CONFIRMACAO_DO_PARAR, /continuar com o assistente/);
+    assert.equal(VERSAO_DOS_TEXTOS_DO_GATE, "2");
   });
 
   it("**a palavra dentro de uma frase nao dispara**, e isso e escolha", () => {
@@ -283,8 +298,8 @@ describe("a deteccao do PARAR (criterio 5)", () => {
     assert.equal(normalizar("Olá,  mundo"), "ola mundo");
   });
 
-  it("**as quatro palavras estao declaradas e nao escritas num `if`**", () => {
-    assert.deepEqual([...PALAVRAS_DE_PARAR], ["parar", "stop", "sair", "cancelar"]);
+  it("**as palavras estao declaradas e nao escritas num `if`**", () => {
+    assert.deepEqual([...PALAVRAS_DE_PARAR], ["parar", "stop"]);
   });
 });
 
@@ -986,6 +1001,27 @@ describe("o gate com a conversa em `pausada` (KAM-329, criterio 4)", () => {
     assert.equal(enviadas[0]?.destino.idempotencyKey, `aviso:${CONVERSA}:2${SUFIXO_EM_PAUSA}`);
     // Fora da pausa, o mesmo texto segue: o comportamento do KAM-022 fica.
     assert.equal((await gate.tratar(mensagem(LIVRE))).accao, "seguir");
+  });
+
+  it("**o aviso em pausa diz que a conversa esta em pausa** (KAM-343, decisao 6A)", async () => {
+    const { gate, bd, enviadas } = montar();
+    bd.estado = { accepted: true, text_version: "v1" };
+    bd.avisos = 1;
+    await gate.tratar(mensagem(LIVRE), { emPausa: true });
+    // Com o consentimento valido, so o aviso de pausa: nao se repete o texto ja aceite.
+    assert.equal(enviadas[0]?.corpo.texto, preencher(TEXTO_DO_AVISO_DE_PAUSA, LOJA));
+    assert.equal(enviadas[0]?.corpo.botoes.length, 3);
+    // Sem consentimento, o texto do aviso vai a seguir: o «Continuar» grava a prova dele.
+    const outro = montar();
+    await outro.gate.tratar(mensagem(LIVRE), { emPausa: true });
+    assert.equal(
+      outro.enviadas[0]?.corpo.texto,
+      `${preencher(TEXTO_DO_AVISO_DE_PAUSA, LOJA)}\n\n${preencher(TEXTO, LOJA)}`,
+    );
+    // Fora da pausa, o aviso e o de sempre.
+    const fora = montar();
+    await fora.gate.tratar(mensagem(LIVRE));
+    assert.equal(fora.enviadas[0]?.corpo.texto, preencher(TEXTO, LOJA));
   });
 
   it("**o «Continuar» sem aviso em pausa recebe o aviso**, e nao reactiva", async () => {

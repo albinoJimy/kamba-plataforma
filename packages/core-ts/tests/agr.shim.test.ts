@@ -32,6 +32,7 @@ import {
   chamarOTurno,
   desfechoDe,
 } from "../src/agr/index.ts";
+import { TENTATIVAS_DO_AGR, avisoDaFalha, falhaFinal } from "../src/agr/index.ts";
 
 const CREDENCIAL = "credencial de teste do agr";
 
@@ -286,5 +287,33 @@ describe("as métricas do shim", () => {
     metricas.contar(METRICA_FALHAS);
     metricas.repor();
     assert.deepEqual(metricas.ler(), {});
+  });
+});
+
+describe("o turno perdido de vez avisa o cliente (KAM-343, decisao 6A)", () => {
+  it("**so a ultima falha e final: as tentativas esgotadas, ou o UnrecoverableError**", () => {
+    const erro = new Error("503");
+    for (let feitas = 1; feitas < TENTATIVAS_DO_AGR; feitas += 1) {
+      assert.equal(falhaFinal(erro, feitas, TENTATIVAS_DO_AGR), false, String(feitas));
+    }
+    assert.equal(falhaFinal(erro, TENTATIVAS_DO_AGR, TENTATIVAS_DO_AGR), true);
+    assert.equal(falhaFinal(new UnrecoverableError("400"), 1, TENTATIVAS_DO_AGR), true);
+  });
+
+  it("**o job do aviso vai pelo `wamid`, com o tenant e a conversa, e nada mais**", () => {
+    const invocacao = {
+      tenant_id: "t-1",
+      conversation_id: "c-1",
+      wamid: "wamid.X",
+      contact_id: "k-1",
+      modo: "bot",
+    };
+    assert.deepEqual(avisoDaFalha(invocacao), {
+      jobId: "assistente_falhou:wamid.X",
+      carga: { tenant_id: "t-1", conversation_id: "c-1", wamid: "wamid.X" },
+    });
+    for (const mau of [null, "x", {}, { ...invocacao, wamid: "" }, { ...invocacao, tenant_id: 1 }]) {
+      assert.equal(avisoDaFalha(mau), null, JSON.stringify(mau));
+    }
   });
 });

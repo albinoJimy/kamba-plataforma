@@ -39,6 +39,14 @@
  * negar-lhe o caminho que a política exige. Está declarada aqui, na secção de
  * verificação do ticket, e tem um teste com o seu nome.
  *
+ * ## E outra vem de uma decisão do fundador
+ *
+ * `pausada + handoff_resolvido → bot` (KAM-343, decisão 6A de 2026-12-14): «resolvido»
+ * volta a `bot` também a partir de `pausada` — menos a pausa do «PARAR» (condição
+ * `pausa_sem_parar`, decisão 10, *proposta* à espera do fundador). Até aqui era rejeitada, e uma
+ * passagem resolvida no Chatwoot deixava a conversa pausada sem ninguém a responder.
+ * A §10.2 não a tem; a divergência fica registada no bloco do KAM-343.
+ *
  * ## Porque é que a tabela é um objecto e não um `switch`
  *
  * Porque o teste exaustivo precisa de a **percorrer**, e um `switch` não se
@@ -72,12 +80,19 @@ export interface Celula {
   /** `rejeitada` quando o gatilho não faz sentido neste modo. */
   readonly rejeitada: boolean;
   /**
-   * Só nas células `dono + cliente_escreveu` (ver `silencioExpirou`) e
-   * `pausada + cliente_escreveu` (a pausa da degradação, KAM-333 decisão 2A).
+   * Só nas células `dono + cliente_escreveu` (ver `silencioExpirou`),
+   * `pausada + cliente_escreveu` (a pausa da degradação, KAM-333 decisão 2A) e
+   * `pausada + handoff_resolvido` (a pausa que não veio de um «PARAR», KAM-343).
    */
-  readonly condicao?: "silencio_do_dono" | "pausa_por_degradacao";
+  readonly condicao?: "silencio_do_dono" | "pausa_por_degradacao" | "pausa_sem_parar";
   /** Onde está escrita. Lista fechada, porque é o que o teste confere. */
-  readonly fonte: "01§10.2 tabela" | "01§10.2 diagrama" | "E1§4" | "KAM-333 2A" | "invariante";
+  readonly fonte:
+    | "01§10.2 tabela"
+    | "01§10.2 diagrama"
+    | "E1§4"
+    | "KAM-333 2A"
+    | "fundador 2026-12-14"
+    | "invariante";
 }
 
 /**
@@ -181,7 +196,15 @@ export const TABELA: Readonly<Record<Modo, Readonly<Record<Gatilho, Celula>>>> =
     // módulo: negar esta célula era negar o escalonamento a humano que a
     // Messaging Policy exige em todas as conversas.
     handoff_pedido: { para: "humano", rejeitada: false, fonte: "E1§4" },
-    handoff_resolvido: { para: null, rejeitada: true, fonte: "invariante" },
+    // KAM-343, decisão 6A: «resolvido» volta a `bot`. Ver a nota do módulo. **Menos a pausa
+    // do «PARAR»** (decisão 10, *proposta* à espera do fundador): essa só o «Continuar» do
+    // cliente a reactiva, como a regra do KAM-333 2A para a `cliente_escreveu`.
+    handoff_resolvido: {
+      para: "bot",
+      rejeitada: false,
+      condicao: "pausa_sem_parar",
+      fonte: "fundador 2026-12-14",
+    },
     // Já está pausada. Repetir o «PARAR» não é defeito nem transição — e é o
     // que torna o `onOptOut` idempotente sem chave nenhuma.
     opt_out: { para: null, rejeitada: false, fonte: "01§10.2 tabela" },
@@ -232,6 +255,10 @@ export function transitar(
   }
   if (celula.condicao === "pausa_por_degradacao" && estado.pausaPorDegradacao !== true) {
     // Outra pausa, um colega chamado, ou não se leu: a pausa fica.
+    return { tipo: "sem_efeito" };
+  }
+  if (celula.condicao === "pausa_sem_parar" && estado.pausaSemParar !== true) {
+    // O cliente disse «PARAR» desde que a passagem abriu, ou não se leu: a pausa fica.
     return { tipo: "sem_efeito" };
   }
   // **Não há aqui um `if (celula.para === estado.mode)`, e a ausência é
