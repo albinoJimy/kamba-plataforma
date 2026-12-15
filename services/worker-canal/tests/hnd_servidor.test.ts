@@ -233,7 +233,15 @@ test("o aviso da degradacao sai como nao-bot, ao contacto da conversa, com o tex
   assert.equal(pedidos[0]?.doBot, false, "em `pausada` o guarda calava o do bot");
   assert.equal(pedidos[0]?.contactId, PEDIDO.contactId);
   assert.equal(pedidos[0]?.idempotencyKey, `hnd:degradado:${V}:7`);
-  assert.deepEqual(pedidos[0]?.corpo, { tipo: "texto", texto: MSG_DEGRADADO });
+  // KAM-333, decisão 2A: com os dois botões de saída da pausa.
+  assert.deepEqual(pedidos[0]?.corpo, {
+    tipo: "botoes",
+    texto: MSG_DEGRADADO,
+    botoes: [
+      { id: "continuar", titulo: "Continuar" },
+      { id: "falar_com_a_loja", titulo: "Falar com a loja" },
+    ],
+  });
   // O texto e o do AGR, que deixou de chegar ao cliente: as duas copias nao divergem.
   const agr = readFileSync(new URL("../../agr/src/kamba_agr/verticais/vendedor/nos.py", import.meta.url), "utf8");
   const m = /^MSG_DEGRADADO: Final = \(\n((?:\s+"[^"]*"\n)+)\)/m.exec(agr);

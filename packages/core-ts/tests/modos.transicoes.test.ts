@@ -49,8 +49,9 @@ const SILENCIO_CURTO = new Date(T0.getTime() - 1);
  * que permite conferi-las lado a lado.
  *
  * O contexto usado é `SILENCIO_LONGO` — o dono calado há muito —, que é o que
- * torna a célula `dono + cliente_escreveu` uma transição. O caso contrário tem
- * teste próprio, mais abaixo.
+ * torna a célula `dono + cliente_escreveu` uma transição — e a pausa da passagem
+ * degradada, que torna a `pausada + cliente_escreveu` uma (KAM-333, 2A). Os casos
+ * contrários têm teste próprio, mais abaixo.
  */
 const ESPERADO: Readonly<Record<Modo, Readonly<Record<Gatilho, string>>>> = {
   bot: {
@@ -88,7 +89,7 @@ const ESPERADO: Readonly<Record<Modo, Readonly<Record<Gatilho, string>>>> = {
   },
   pausada: {
     echo_do_dono: "-",
-    cliente_escreveu: "-",
+    cliente_escreveu: "→bot",
     comando_bot: "x",
     handoff_pedido: "→humano",
     handoff_resolvido: "x",
@@ -100,7 +101,11 @@ const ESPERADO: Readonly<Record<Modo, Readonly<Record<Gatilho, string>>>> = {
 };
 
 function comoTexto(modo: Modo, gatilho: Gatilho, ultima: Date | null): string {
-  const resposta = transitar({ mode: modo, ultimaActividadeHumana: ultima }, gatilho, T0);
+  const resposta = transitar(
+    { mode: modo, ultimaActividadeHumana: ultima, pausaPorDegradacao: true },
+    gatilho,
+    T0,
+  );
   if (resposta.tipo === "rejeitada") return "x";
   if (resposta.tipo === "sem_efeito") return "-";
   return `→${resposta.para}`;
@@ -175,7 +180,7 @@ describe("as 36 celulas da tabela (criterio 1)", () => {
 });
 
 describe("de onde vem cada transicao", () => {
-  it("as treze transicoes, com a fonte de cada uma", () => {
+  it("as catorze transicoes, com a fonte de cada uma", () => {
     // A `fonte` de cada célula é o que permite auditar as duas que vão além do
     // critério 1. Se alguém acrescentar uma célula `invariante` que transite,
     // este teste falha — e é o que se quer: uma transição sem fonte escrita é
@@ -188,11 +193,13 @@ describe("de onde vem cada transicao", () => {
     }
     assert.deepEqual(
       [...porFonte.keys()].sort(),
-      ["01§10.2 diagrama", "01§10.2 tabela", "E1§4"],
+      ["01§10.2 diagrama", "01§10.2 tabela", "E1§4", "KAM-333 2A"],
       "nenhuma transicao pode ter fonte `invariante`",
     );
     assert.deepEqual(porFonte.get("01§10.2 diagrama"), ["dono+handoff_pedido→humano"]);
     assert.deepEqual(porFonte.get("E1§4"), ["pausada+handoff_pedido→humano"]);
+    // A decisão 2A do fundador (2026-12-14): a pausa sem colega chamado não prende.
+    assert.deepEqual(porFonte.get("KAM-333 2A"), ["pausada+cliente_escreveu→bot"]);
     // As onze da tabela do §10.2 e do critério 1 (a última, a emenda 1.171).
     assert.deepEqual((porFonte.get("01§10.2 tabela") ?? []).sort(), [
       "bot+echo_do_dono→dono",
@@ -255,6 +262,28 @@ describe("o silencio do dono (criterio 1)", () => {
     // comando `/bot`». Se o comando esperasse pelo silêncio, o dono não tinha
     // forma de devolver a conversa ao bot imediatamente.
     assert.equal(comoTexto("dono", "comando_bot", SILENCIO_CURTO), "→bot");
+  });
+});
+
+describe("a pausa da degradacao (KAM-333, decisao 2A)", () => {
+  const em = (pausaPorDegradacao?: boolean) =>
+    transitar(
+      {
+        mode: "pausada",
+        ultimaActividadeHumana: null,
+        ...(pausaPorDegradacao === undefined ? {} : { pausaPorDegradacao }),
+      },
+      "cliente_escreveu",
+      T0,
+    );
+
+  it("na pausa da passagem degradada, o cliente que escreve volta ao bot", () => {
+    assert.deepEqual(em(true), { tipo: "transita", para: "bot" });
+  });
+
+  it("noutra pausa, ou sem a ter lido, a pausa fica", () => {
+    assert.deepEqual(em(false), { tipo: "sem_efeito" });
+    assert.deepEqual(em(), { tipo: "sem_efeito" });
   });
 });
 

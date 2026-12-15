@@ -71,10 +71,13 @@ export interface Celula {
   readonly para: Modo | null;
   /** `rejeitada` quando o gatilho não faz sentido neste modo. */
   readonly rejeitada: boolean;
-  /** Só na célula `dono + cliente_escreveu`. Ver `silencioExpirou`. */
-  readonly condicao?: "silencio_do_dono";
+  /**
+   * Só nas células `dono + cliente_escreveu` (ver `silencioExpirou`) e
+   * `pausada + cliente_escreveu` (a pausa da degradação, KAM-333 decisão 2A).
+   */
+  readonly condicao?: "silencio_do_dono" | "pausa_por_degradacao";
   /** Onde está escrita. Lista fechada, porque é o que o teste confere. */
-  readonly fonte: "01§10.2 tabela" | "01§10.2 diagrama" | "E1§4" | "invariante";
+  readonly fonte: "01§10.2 tabela" | "01§10.2 diagrama" | "E1§4" | "KAM-333 2A" | "invariante";
 }
 
 /**
@@ -162,10 +165,17 @@ export const TABELA: Readonly<Record<Modo, Readonly<Record<Gatilho, Celula>>>> =
     // O dono responder a um cliente que pediu para parar é assunto do dono, e
     // não liga o bot. O modo fica.
     echo_do_dono: { para: null, rejeitada: false, fonte: "invariante" },
-    // **Não é a reactivação.** O §10.2 diz «o cliente escreve de novo **após
-    // aviso**», e o aviso é KAM-022: uma mensagem qualquer de um cliente que
-    // pediu para parar não desfaz o opt-out. O bot continua calado.
-    cliente_escreveu: { para: null, rejeitada: false, fonte: "invariante" },
+    // KAM-333, decisão 2A do fundador (2026-12-14): a pausa da passagem degradada não tem
+    // colega a caminho, e o cliente que escreve volta ao bot em vez de ficar preso. **Só
+    // essa.** A do «PARAR» e a do abuso ficam como estavam — o gate em `pausada` envia o
+    // aviso e só o «Continuar» reactiva —, porque em `bot` o gate lê a finalidade
+    // `transacao`, que o «PARAR» não revoga, e o AGR responderia a quem pediu para parar.
+    cliente_escreveu: {
+      para: "bot",
+      rejeitada: false,
+      condicao: "pausa_por_degradacao",
+      fonte: "KAM-333 2A",
+    },
     comando_bot: { para: null, rejeitada: true, fonte: "invariante" },
     // De `E1` §4 (CONFIRMADO), citado no Contexto do ticket. Ver a nota do
     // módulo: negar esta célula era negar o escalonamento a humano que a
@@ -218,6 +228,10 @@ export function transitar(
   if (celula.condicao === "silencio_do_dono" && !silencioExpirou(estado, agora)) {
     // O dono falou há pouco: a conversa continua dele. Não é rejeição — o
     // gatilho é legítimo, só não é a hora.
+    return { tipo: "sem_efeito" };
+  }
+  if (celula.condicao === "pausa_por_degradacao" && estado.pausaPorDegradacao !== true) {
+    // Outra pausa, um colega chamado, ou não se leu: a pausa fica.
     return { tipo: "sem_efeito" };
   }
   // **Não há aqui um `if (celula.para === estado.mode)`, e a ausência é
