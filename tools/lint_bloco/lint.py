@@ -908,7 +908,11 @@ REGRAS_OBRIGATORIAS = ("estado_contra_caixa",)
 #: **Do 287.o ao 290.o chegam com o KAM-347 a KAM-350**, sobre a fusao com a
 #: `publico/main` em `2a421e87`: **290 medidos**, e `290 // 2` sao 145. Sobe para
 #: 145, que serve ate aos 291.
-MINIMO_DE_BLOCOS_MEDIDOS = 145
+#:
+#: **O 291.o e o 292.o chegam com o KAM-268 e o KAM-333**, sobre a fusao com a
+#: `publico/main` em `f3aa364a`: **292 medidos**, e `292 // 2` sao 146. Sobe para
+#: 146, que serve ate aos 293.
+MINIMO_DE_BLOCOS_MEDIDOS = 146
 
 #: Quantos blocos existem, no minimo. O mesmo argumento, para a camada de baixo:
 #: se o `ler_blocos` deixar de ver a populacao, o piso de cima podia continuar a
