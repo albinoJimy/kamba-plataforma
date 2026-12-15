@@ -144,13 +144,14 @@ class TestEstadoInicial(unittest.TestCase):
         # O `orcamento_oferecido` (KAM-220) e a sexta, pela razao do `stage`: o
         # botao `confirm:{sku}` chega no turno seguinte ao da oferta. O `cart`
         # (KAM-283) e a setima, pela mesma razao. O `handoff_seq` (KAM-333) e a
-        # oitava, pela do `turn_seq`: e a metade do `handoff_id`.
+        # oitava: desde o #432 ja nao entra no `handoff_id` (`id_estavel`), mas
+        # continua a contar as passagens e o `estado_inicial` nao o pode zerar.
         # **Os contadores dos ids nao se escrevem aqui a mao desde o KAM-346**: o
         # `contadores_de_ids` le-os da fonte (I4), e um contador novo num id
         # entra nesta lista sem ninguem se lembrar dele.
         fora = {
             "slots", "stage", "pii_map", "guard_contadores",
-            "orcamento_oferecido", "cart",
+            "orcamento_oferecido", "cart", "handoff_seq",
         } | contadores_de_ids()
         for chave in fora:
             self.assertNotIn(chave, estado, chave)

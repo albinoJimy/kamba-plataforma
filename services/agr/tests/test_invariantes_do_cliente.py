@@ -29,7 +29,9 @@ class TestI4ContadoresDosIds(unittest.TestCase):
     def test_o_leitor_encontra_os_contadores_e_morde_o_canario(self) -> None:
         # Sem isto, um leitor que nao encontra nada passava as duas afirmacoes
         # abaixo em vazio.
-        self.assertLessEqual({"turn_seq", "handoff_seq"}, contadores_de_ids())
+        # Desde o #432 (KAM-333, 1A) o `handoff_id` vem do `id_estavel` do py-core e
+        # ja nao le o `handoff_seq`: so o `turn_seq` entra num hash no AGR.
+        self.assertLessEqual({"turn_seq"}, contadores_de_ids())
         self.assertEqual(contadores_de_ids([("canario.py", _CANARIO)]), {"x_seq"})
         self.assertEqual(
             escritas_sem_semente({"x_seq"}, [("canario.py", _CANARIO)]),
@@ -45,17 +47,11 @@ class TestI4ContadoresDosIds(unittest.TestCase):
                 self.assertNotIn(chave, estado)
                 self.assertIn(chave, ConversaState.__annotations__)
 
-    @unittest.expectedFailure
     def test_nenhum_contador_de_id_recomeca_numa_constante(self) -> None:
-        # DEFEITO (KAM-346, aberto): o `handoff_seq` recomeca em 0
-        # (`verticais/vendedor/nos.py`, `_handoff_id` e as duas escritas
-        # `int(estado.get("handoff_seq") or 0) + 1`). Depois de a retencao apagar
-        # o *checkpoint*, o primeiro pedido de humano da conversa volta a
-        # `sha256(thread_id:0)` e colide com a passagem antiga no `ON CONFLICT
-        # (handoff_id) DO NOTHING` do HND — a degradacao de staging de
-        # 2026-12-14. O `turn_seq` tem semente (`primeiro_ordinal`, KAM-291).
-        # A correccao espera pela decisao do fundador; quando entrar, este
-        # ensaio passa e o `expectedFailure` parte a suite: tira-o.
+        # O defeito do `handoff_seq` (recomecava em 0 e, depois da retencao do
+        # *checkpoint*, colidia com a passagem antiga no HND) fechou no #432
+        # (KAM-333, decisao 1A: `id_estavel("handoff", thread_id:turn_id)`). O
+        # `turn_seq` tem semente (`primeiro_ordinal`, KAM-291).
         self.assertEqual(escritas_sem_semente(contadores_de_ids()), [])
 
 
