@@ -144,7 +144,7 @@ diz-se porquê. O que não serve é a lição sem portão: a dívida 134 (o `han
 esteve no registo desde o KAM-114, sem dono nem prazo e sem portão para a classe, até travar o
 fundador em `staging` a 2026-12-14; o KAM-333 pagou-a depois de morder. Os incidentes de 2026-12-14 fecharam assim: a estação jornada do cliente, o G3 (a caixa de
 `staging` medida), o G4 (dono e prazo nas dívidas de código) e a guarda do `aplicar` que recusa o
-que não fundiu (KAM-346 a KAM-349).
+que não fundiu (KAM-347 a KAM-350).
 
 ---
 

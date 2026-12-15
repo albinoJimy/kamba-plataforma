@@ -1,4 +1,4 @@
-"""G4 — uma divida que exige codigo tem dono, prazo e ticket (KAM-348).
+"""G4 — uma divida que exige codigo tem dono, prazo e ticket (KAM-349).
 
     python -m lint_backlog.dividas --root .. [--aviso] [--hoje AAAA-MM-DD]
 

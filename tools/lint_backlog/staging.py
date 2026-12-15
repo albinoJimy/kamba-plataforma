@@ -1,4 +1,4 @@
-"""G3 — um ticket do fluxo do cliente so fecha com a medicao em staging feita (KAM-347).
+"""G3 — um ticket do fluxo do cliente so fecha com a medicao em staging feita (KAM-348).
 
     python -m lint_backlog.staging --root .. [--aviso] [--piso KAM-NNN]
 
@@ -63,7 +63,7 @@ SUPERFICIES = (
     "services/worker-canal/src/",
     "services/pay/src/consumo.ts",
 )
-PISO = 346
+PISO = 347
 VERIFICACAO = "### Verificação dos Critérios de Aceitação"
 CAIXA = re.compile(r"^\s*- \[([ xX])\] (.*)$")
 STAGING = re.compile(r"staging", re.I)

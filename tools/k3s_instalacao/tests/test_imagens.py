@@ -326,7 +326,7 @@ class TestPublicar(unittest.TestCase):
     def publicar(self, registo: imagens.Registo) -> dict[str, str]:
         with contextlib.redirect_stdout(io.StringIO()):
             lidos = imagens.publicar(self.raiz, registo, self.construir)
-        # KAM-349: o commit escrito e o mesmo com que se construiu, sem segunda leitura do HEAD.
+        # KAM-350: o commit escrito e o mesmo com que se construiu, sem segunda leitura do HEAD.
         self.assertEqual(lidos.pop("commit"), imagens.arvore(self.raiz)[1])
         return lidos
 
@@ -372,7 +372,7 @@ class TestPublicar(unittest.TestCase):
             codigo = imagens.main(
                 ["imagens", "--ambiente", "staging", "--ligar", "x:1", "--juncao", "/x", "--raiz", str(self.raiz)])
         self.assertEqual(codigo, 0)
-        # KAM-349: com o commit de que sao, que o `aplicar` confere contra a principal.
+        # KAM-350: com o commit de que sao, que o `aplicar` confere contra a principal.
         self.assertEqual(
             json.loads((self.raiz / imagens.SAIDA).read_text(encoding="utf-8")),
             {"db/Dockerfile": "x", "commit": "c" * 40})

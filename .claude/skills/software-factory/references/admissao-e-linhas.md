@@ -235,10 +235,10 @@ SAI     correcção pela L2, e o gate ou teste que reproduz a falha
 
 **Esta linha não termina em produção, porque não há produção.** Há `staging`, num k3s de um nó, e
 o deploy lá **existe e é à mão**: `python -m k3s_staging --root .. aplicar` (KAM-272), que desde o
-KAM-349 só aplica imagens e manifestos de um commit que já está em `publico/main`. O gatilho por
+KAM-350 só aplica imagens e manifestos de um commit que já está em `publico/main`. O gatilho por
 puxar do KAM-328 está escrito; se corre hoje no nó é `NÃO VERIFICADO`. A prova final de uma
 correcção é **o portão que a reproduz** — e, no fluxo do cliente, também a caixa de `staging`
-medida (G3, KAM-347) —, e é por isso que esta linha desagua sempre na realimentação do SKILL.md §3.
+medida (G3, KAM-348) —, e é por isso que esta linha desagua sempre na realimentação do SKILL.md §3.
 
 ```bash
 make up && make smoke     # a pilha de desenvolvimento e o /healthz de cada serviço
@@ -332,7 +332,7 @@ SKILL.md §1.8, que compara o pedido com o entregue.
 **A linha de release não existe ainda, e isso diz-se.** Quando os gates 14 e 18 nascerem
 (KAM-078), esta linha ganha um segundo destino; até lá, qualquer passo que pareça um deploy **de
 produção** é trabalho sem linha, e pára aqui. O de `staging` existe, à mão, e só aplica o que já
-fundiu (L4, KAM-349). O KAM-088 **não** é isso: é o screening de categorias, dono do
+fundiu (L4, KAM-350). O KAM-088 **não** é isso: é o screening de categorias, dono do
 gate 12.
 
 ---

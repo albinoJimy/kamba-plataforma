@@ -92,7 +92,7 @@ class Ensaio(unittest.TestCase):
         remendo = mock.patch.dict(os.environ, limpo, clear=True)
         remendo.start()
         self.addCleanup(remendo.stop)
-        # A guarda da principal (KAM-349) le o git desta arvore, que e um ramo por fundir: ensaia-se a parte.
+        # A guarda da principal (KAM-350) le o git desta arvore, que e um ramo por fundir: ensaia-se a parte.
         principal = mock.patch.object(aplicar, "exigir_na_principal")
         self.na_principal = principal.start()
         self.addCleanup(principal.stop)
@@ -204,7 +204,7 @@ class TestAplicar(Ensaio):
         self.assertEqual(set(esperas), set(SERVICOS) | {gerar.DNS})
 
     def test_a_guarda_da_principal_corre_antes_do_cluster(self):
-        """KAM-349: fora do ensaio, a guarda corre, e uma recusa dela nao fala com o cluster."""
+        """KAM-350: fora do ensaio, a guarda corre, e uma recusa dela nao fala com o cluster."""
         self.na_principal.side_effect = aplicar.Recusado("por fundir")
         cluster = Falso()
         codigo, saida = self.aplicar(cluster)
@@ -503,7 +503,7 @@ def _com(cluster: Falso):
 
 
 class TestNaPrincipal(unittest.TestCase):
-    """KAM-349: so se aplica o que ja fundiu. Um repositorio de ensaio com a principal e um ramo por cima."""
+    """KAM-350: so se aplica o que ja fundiu. Um repositorio de ensaio com a principal e um ramo por cima."""
 
     def setUp(self) -> None:
         pasta = tempfile.TemporaryDirectory()

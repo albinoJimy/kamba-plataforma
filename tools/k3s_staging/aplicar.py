@@ -7,7 +7,7 @@ Antes de falar com o cluster: o ambiente tem de ser `staging`, dito no argumento
 sem que o processo diga outro; os dados tem de ser sinteticos; o `--kubeconfig` e
 um ficheiro proprio, com o contexto pelo nome, e nunca o da maquina; e cada imagem nossa tem de vir
 por *digest* do ficheiro que o comando das imagens escreve (KAM-271), construidas de um commit que
-ja esta em `publico/main`, com o `HEAD` tambem la e a arvore limpa (KAM-349). Qualquer falha recusa com 2, e
+ja esta em `publico/main`, com o `HEAD` tambem la e a arvore limpa (KAM-350). Qualquer falha recusa com 2, e
 nada se aplicou. A primeira coisa que se pede ao cluster e que diga que ambiente e
 (`kube-system/kamba-ambiente`, que a instalacao escreve, KAM-271): outro valor, ou nenhum, recusa
 antes de escrever. A segunda e que o Secret dos valores tenha todas as chaves que os moldes leem:
@@ -117,7 +117,7 @@ def exigir_cluster_de_staging(cluster: Cluster) -> None:
         raise Recusado(f"o cluster diz ser `{saida or 'nenhum'}` (kube-system/{IDENTIDADE}): so `{AMBIENTE}`")
 
 
-#: So se aplica o que ja fundiu (KAM-349). A 2026-12-14 a migracao 0102 de um ramo por fundir
+#: So se aplica o que ja fundiu (KAM-350). A 2026-12-14 a migracao 0102 de um ramo por fundir
 #: chegou a base de `staging`, e um `aplicar` seguinte, da `main`, nao a desfaz.
 PRINCIPAL = "refs/remotes/publico/main"
 _COMMIT = re.compile(r"[0-9a-f]{40}")

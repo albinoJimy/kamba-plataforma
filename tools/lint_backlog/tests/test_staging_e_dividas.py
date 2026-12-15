@@ -1,4 +1,4 @@
-"""G3 e G4 (KAM-347, KAM-348): os achados, o modo aviso e o que nao se consegue ler."""
+"""G3 e G4 (KAM-348, KAM-349): os achados, o modo aviso e o que nao se consegue ler."""
 
 from __future__ import annotations
 

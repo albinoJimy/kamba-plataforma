@@ -44,13 +44,13 @@ dependem de haver ticket. Origem: KAM-316.
 
 ## Coordenação entre sessões e lições
 
-Decisões do fundador de 2026-12-14 (E5 a E7; KAM-346 a KAM-349).
+Decisões do fundador de 2026-12-14 (E5 a E7; KAM-347 a KAM-350).
 
 - **Quem afirma o estado da principal faz `git fetch publico` antes**, na mesma mensagem.
   «Já está na `main`», «a `main` tem N», «ninguém tem o número» ditos com um *fetch* velho
   são afirmações sobre outra árvore.
 - **Em `staging` só se aplica o que já fundiu.** O `k3s_staging aplicar` e a `loja_staging`
-  recusam um commit fora de `publico/main` (KAM-349); não se contornam. Uma migração de um
+  recusam um commit fora de `publico/main` (KAM-350); não se contornam. Uma migração de um
   ramo por fundir na base de `staging` não se desfaz com outro `aplicar`.
 - **Contagens não se escrevem à mão onde o código ou o catálogo as dão.** Onde a mão é o
   oráculo de propósito (o `ESPERADOS` dos contratos, o `esperados=N` da porta final),

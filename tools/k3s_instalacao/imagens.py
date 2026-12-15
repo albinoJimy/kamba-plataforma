@@ -222,7 +222,7 @@ def publicar(raiz: Path, registo: Registo, construtor=construir) -> dict[str, st
             else:
                 print(f"ja la estava: {nome}")
             lidos[dockerfile] = f"{REGISTO}/{nome}@{digest}"
-    # O `aplicar` so aplica imagens de um commit da principal (KAM-349); e o sha com que se construiu.
+    # O `aplicar` so aplica imagens de um commit da principal (KAM-350); e o sha com que se construiu.
     return lidos | {"commit": sha}
 
 

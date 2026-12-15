@@ -117,7 +117,7 @@ class Ensaio(unittest.TestCase):
         remendo = mock.patch.dict(os.environ, limpo, clear=True)
         remendo.start()
         self.addCleanup(remendo.stop)
-        # A guarda da principal (KAM-349) tem o seu ensaio no `test_aplicar`; aqui le-se o git de um ramo por fundir.
+        # A guarda da principal (KAM-350) tem o seu ensaio no `test_aplicar`; aqui le-se o git de um ramo por fundir.
         principal = mock.patch.object(loja._ferramentas()[0], "exigir_na_principal")
         principal.start()
         self.addCleanup(principal.stop)
@@ -193,7 +193,7 @@ class TestTravas(Ensaio):
                 self.assertEqual([p[:2] for p in self.cluster.pedidos], [("get", "configmap")])
 
     def test_imagens_por_fundir_recusam_antes_do_cluster(self) -> None:
-        """KAM-349: a loja chama a guarda da principal, e chama-a antes de falar com o cluster."""
+        """KAM-350: a loja chama a guarda da principal, e chama-a antes de falar com o cluster."""
         aplicar = loja._ferramentas()[0]
         with mock.patch.object(aplicar, "exigir_na_principal", side_effect=aplicar.Recusado("nao estao em publico/main")):
             codigo, _, erro = self.correr("semear")

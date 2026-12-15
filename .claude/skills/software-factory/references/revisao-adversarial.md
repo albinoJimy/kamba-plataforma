@@ -79,7 +79,7 @@ chamam-se **pelo nome**, pelo eixo do diff.
 
 ## A estação jornada do cliente
 
-Decisão do fundador de 2026-12-14 (KAM-346). Nesse dia o fundador ficou travado no WhatsApp de
+Decisão do fundador de 2026-12-14 (KAM-347). Nesse dia o fundador ficou travado no WhatsApp de
 `staging` com três defeitos que tinham passado todos os gates e todas as revisões: um
 `handoff_id` derivado de um contador do *checkpoint*, que colidiu; o modo `pausada` sem saída; e
 uma resposta do bot suprimida para sempre. **Cada revisor tinha visto só o seu diff, e ninguém

@@ -224,7 +224,7 @@ O que é verdade hoje:
    **bloqueia desde o KAM-335** (até lá estava reservado, com `continue-on-error` e fora do
    `needs`, e um vermelho dele não travava nada; quem ainda o ler assim funde um PR partido); e um
    gate novo que entre no `needs` tem de entrar também no `esperados=N` escrito à mão dessa porta,
-   senão ela falha. Esse `N` é à mão **de propósito**, e o KAM-349 deixou-o assim: derivado do
+   senão ela falha. Esse `N` é à mão **de propósito**, e o KAM-350 deixou-o assim: derivado do
    próprio `needs`, a contagem deixava de ver um gate que saísse dele.
 2. **A auditoria de changeset é obrigatória.** `git status --short` e `git diff --stat` comparam o
    que mudou com o que era suposto mudar. Uma edição em lote por script fecha com a leitura do

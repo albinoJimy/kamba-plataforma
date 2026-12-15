@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Âmbito | Contradições e resíduos encontrados nos documentos **fora do âmbito** do ticket que os encontrou |
-| Regra | Uma linha por dívida. Só para **resíduos textuais**; o que exige código ou decisão é ticket (`../specs/01_Engineering_Standards_e_Handoff.md` §6), e a dívida de código tem dono e prazo na tabela «Dívidas que exigem código» (G4, KAM-348) |
+| Regra | Uma linha por dívida. Só para **resíduos textuais**; o que exige código ou decisão é ticket (`../specs/01_Engineering_Standards_e_Handoff.md` §6), e a dívida de código tem dono e prazo na tabela «Dívidas que exigem código» (G4, KAM-349) |
 | Estado | Vivo — cada revisão acrescenta; quem corrige risca a linha no mesmo PR |
 
 | Aprovação | Nome | Data |
@@ -253,7 +253,7 @@ na lista sem dono nem prazo, e a 2026-12-14 mordeu: um `handoff_id` derivado de 
 *checkpoint* travou o fundador no WhatsApp de `staging` (o HND respondeu 503 e a conversa
 degradou). O KAM-333 pagou-a depois de morder.
 
-O `python -m lint_backlog.dividas` (G4, KAM-348) trata como dívida de código a que cita
+O `python -m lint_backlog.dividas` (G4, KAM-349) trata como dívida de código a que cita
 `services/*/src` ou `packages/*/src`, e a que tiver linha nesta tabela. Cada uma precisa de
 **dono**, de **prazo** em `AAAA-MM-DD` ainda por vencer, e, se cita `src`, do **ticket** que a
 paga. Quem paga a dívida risca a linha da lista e tira a desta tabela no mesmo PR. O lint entra
@@ -400,4 +400,4 @@ como **aviso** por uma semana, a medir os falsos alarmes; passá-lo a bloquear �
 | 1.131 | Dezembro 2026 | **KAM-342**: a **163** fica meio paga — o `--config` do *runbook* de exportação e do `cloud-init` do `host-base` passa ao *slug* do Doppler (`stg`, `prd`), confirmado pelo fundador a 2026-12-11; o projecto, que o fundador fixou em `kamba` na mesma data, fica para o ticket seguinte («B, ticket próprio»). | Equipa KAMBÁ |
 | 1.132 | Dezembro 2026 | **KAM-344**: a **163** fica paga e riscada — o `--project` passa a `kamba`, decisão do fundador de 2026-12-11, e o gate 2 e a guarda do *smoke* separam os ambientes pelo par (projecto, configuração). | Equipa KAMBÁ |
 | 1.133 | Dezembro 2026 | **KAM-344**: entra a **220**, as dezassete mensagens do Compose de `staging` que ainda dizem «projecto staging», que o ticket não emendou por correrem no servidor | Equipa KAMBÁ |
-| 1.134 | Dezembro 2026 | **KAM-348**: a secção «Dívidas que exigem código», com dono, prazo e ticket, e o `lint_backlog.dividas` (G4) que a lê, em aviso. A tabela nasce vazia: o dono e o prazo de cada dívida são do fundador, e o lint conta as que faltam. | Equipa KAMBÁ |
+| 1.134 | Dezembro 2026 | **KAM-349**: a secção «Dívidas que exigem código», com dono, prazo e ticket, e o `lint_backlog.dividas` (G4) que a lê, em aviso. A tabela nasce vazia: o dono e o prazo de cada dívida são do fundador, e o lint conta as que faltam. | Equipa KAMBÁ |

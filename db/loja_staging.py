@@ -1153,7 +1153,7 @@ def correr(opcoes: argparse.Namespace, cluster_de=None) -> dict:
     servicos = fonte.ler(RAIZ)
     try:
         imagens = aplicar.ler_imagens(RAIZ, opcoes.imagens, servicos.values())
-        # KAM-349: so o que ja fundiu corre em staging; antes de falar com o cluster
+        # KAM-350: so o que ja fundiu corre em staging; antes de falar com o cluster
         aplicar.exigir_na_principal(RAIZ, imagens)
     except aplicar.Recusado as erro:
         raise Recusa(str(erro)) from None

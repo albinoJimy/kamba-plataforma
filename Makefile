@@ -896,7 +896,7 @@ mermaid:
 ci-3c:
 	@echo "==> gate 3c: coerencia do backlog"
 	@$(PYTHON) -c "import sys; sys.path.insert(0, 'tools'); from lint_backlog.cli import main; sys.exit(main(['--root', '$(ROOT)', 'check']))"
-	@# G3 e G4 (KAM-347, KAM-348): uma semana em aviso, decisao do fundador de 2026-12-14; tirar o --aviso e dele.
+	@# G3 e G4 (KAM-348, KAM-349): uma semana em aviso, decisao do fundador de 2026-12-14; tirar o --aviso e dele.
 	@$(PYTHON) -c "import sys; sys.path.insert(0, 'tools'); from lint_backlog.staging import main; sys.exit(main(['--root', '$(ROOT)', '--aviso']))"
 	@$(PYTHON) -c "import sys; sys.path.insert(0, 'tools'); from lint_backlog.dividas import main; sys.exit(main(['--root', '$(ROOT)', '--aviso']))"
 

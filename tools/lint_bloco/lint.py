@@ -902,7 +902,7 @@ REGRAS_OBRIGATORIAS = ("estado_contra_caixa",)
 #: `83fa5846` (com o KAM-343): **284 medidos**, e `284 // 2` sao 142.
 #: Sobe para 142, que serve ate aos 285.
 #:
-#: **Do 285.o ao 288.o chegam com o KAM-346 a KAM-349**, sobre a `publico/main` em
+#: **Do 285.o ao 288.o chegam com o KAM-347 a KAM-350**, sobre a `publico/main` em
 #: `2399874a`: **288 medidos**, e `288 // 2` sao 144. Sobe para 144, que serve ate
 #: aos 289 (renumera-se na integracao se o KAM-345 fundir antes com blocos seus).
 MINIMO_DE_BLOCOS_MEDIDOS = 144
