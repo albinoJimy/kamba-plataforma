@@ -38,6 +38,9 @@ const QUEM_DISPARA: Readonly<Record<Gatilho, Quem>> = {
   cliente_reactivou: "cliente",
   // O AGR, quando a passagem degrada ou o cliente abusa.
   pausa_do_assistente: "terceiro",
+  // A volta das 24 h do lote (KAM-353, D1). A célula tem a condição `pausa_sem_parar`, que é
+  // parcial: a I2 não a conta como saída, e a pausada sai pelo «Continuar» como antes.
+  prazo_da_pausa: "prazo",
 };
 
 /**

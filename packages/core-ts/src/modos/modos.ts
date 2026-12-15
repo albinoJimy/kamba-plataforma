@@ -247,7 +247,7 @@ export class MaquinaDeModos {
               ...lido,
               pausaPorDegradacao: await this.#pausaPorDegradacao(cliente, alvo.tenantId, alvo.conversationId),
             }
-          : lido.mode === "pausada" && (gatilho === "handoff_resolvido" || gatilho === "prazo_da_pausa")
+          : lido.mode === "pausada" && gatilho === "handoff_resolvido"
             ? { ...lido, pausaSemParar: await this.#pausaSemParar(cliente, alvo.tenantId, alvo.conversationId) }
             : lido;
       return this.#aplicar(

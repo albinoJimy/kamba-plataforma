@@ -222,7 +222,8 @@ export const TABELA: Readonly<Record<Modo, Readonly<Record<Gatilho, Celula>>>> =
     pausa_do_assistente: { para: null, rejeitada: false, fonte: "invariante" },
     // KAM-353, decisão D1 do fundador (2026-12-15): a pausa vencida volta a `bot`, **menos a do
     // «PARAR»** (decisão 10), como o `handoff_resolvido`. O SQL do lote já a deixa de fora
-    // (`SQL_REACTIVAR_PAUSAS_VENCIDAS`); a condição diz o mesmo à tabela.
+    // (`SQL_REACTIVAR_PAUSAS_VENCIDAS`); a condição diz o mesmo à tabela. Pelo `disparar` a
+    // condição não se lê, e o gatilho fica sem efeito (o lado seguro): o único caminho é o lote.
     prazo_da_pausa: {
       para: "bot",
       rejeitada: false,
