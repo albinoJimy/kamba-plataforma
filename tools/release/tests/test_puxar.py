@@ -7,6 +7,7 @@ a verdadeira, sobre esta árvore — é ela que aborta sem as listas de produç�
 
 from __future__ import annotations
 
+import argparse
 import base64
 import contextlib
 import datetime as dt
@@ -22,8 +23,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from k3s_staging import yaml_estrito
+from k3s_staging import aplicar, yaml_estrito
 from release import cli, puxar
+from release import staging as release_staging
 from release.tests.apoio import COMMIT, RAIZ, digest, lock_com
 
 REFERENCIA = "ghcr.io/dono/kamba/release"
@@ -208,6 +210,20 @@ class TestCaminho(Ensaio):
         for opcao in ("--sem-objectos-do-cluster", "--kubeconfig", "--contexto", "--imagens"):
             self.assertIn(opcao, staging)
         self.assertEqual(staging[staging.index("--ambiente") + 1], "staging")
+
+    def test_o_staging_do_puxar_corre_o_g2(self):
+        # KAM-351: o G2 pedia o `ssh` do no, que o `release staging` do `puxar` nao tem, e a instalacao
+        # automatica dizia «G2 nao correu» em cada release. Com os argumentos que o `puxar` passa de facto,
+        # o G2 tem de chamar a jornada, com o `kubectl` do `aplicar`.
+        self.puxar()
+        (staging,) = [p for p in self.mundo.pedidos if p[1:3] == ["-m", "release"] and p[5] == "staging"]
+        analisador = argparse.ArgumentParser()
+        release_staging.argumentos(analisador)
+        opcoes = analisador.parse_args(staging[6:])
+        vistos = []
+        with contextlib.redirect_stdout(io.StringIO()):
+            aplicar.g2(RAIZ, opcoes, correr_jornada=lambda _r, o: vistos.append(o) or 0)
+        self.assertEqual([(o.kubeconfig, o.contexto) for o in vistos], [(opcoes.kubeconfig, opcoes.contexto)])
 
     def test_o_mesmo_digest_sai_0_sem_escrever_nada(self):
         self.mundo.registo = {"digest": D, "corrida": "7", "staging": "implantado"}

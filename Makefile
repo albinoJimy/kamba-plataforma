@@ -1825,9 +1825,9 @@ ci-g1:
 
 ## jornada-staging: gate G2 — a jornada do cliente contra o staging real, no no (aviso; KAM-351)
 jornada-staging:
-	@# Corre no no pelo ssh, como o `segredos`: o app secret da Meta nunca sai de la. O destino e a
-	@# chave nao se versionam: STAGING_SSH=root@<no> STAGING_CHAVE=<ficheiro>. O `aplicar` corre-a
-	@# sozinho com --jornada-ssh e --jornada-chave. Em aviso: torna-la bloqueante e do fundador.
+	@# A mao, no no pelo ssh. O destino e a chave nao se versionam: STAGING_SSH=root@<no>
+	@# STAGING_CHAVE=<ficheiro>. O `aplicar` (e o `puxar` de cada release) corre-a sozinho com o
+	@# kubeconfig dele, sem ssh. Em aviso: torna-la bloqueante e do fundador.
 	@test -n "$(STAGING_SSH)" -a -n "$(STAGING_CHAVE)" || { \
 	  echo "    ERRO: diga STAGING_SSH=root@<no> e STAGING_CHAVE=<ficheiro>." >&2; exit 2; }
 	@cd tools && $(PYTHON) -m k3s_staging --root .. jornada --ambiente staging \

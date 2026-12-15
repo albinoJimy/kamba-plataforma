@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Canais WhatsApp e Handoff |
-| Versão | 1.51 |
+| Versão | 1.52 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/10_Onboarding_Governanca.md` (§6–§7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
@@ -4707,7 +4707,7 @@ invariantes I1 e I3 sobre o que sai, limpa o que criou e se liga ao `aplicar` co
 - [x] **Percorre as três jornadas pedidas:** o primeiro contacto com consentimento (a pergunta, o aviso, «Continuar», a resposta do AGR), o PARAR com «Continuar» (a confirmação, a pausa, o aviso da pausa, o botão) e o pedido de humano (a passagem com conversa no Chatwoot, o modo `humano`, a saída útil), com a I1 a cada mensagem e a I3 por contacto.
 - [x] **Limpa o que criou**, mesmo quando falha a meio: a conversa e o contacto no Chatwoot e as linhas de cada contacto na base, numa transacção; o que fica está dito (Detalhes).
 - [x] **O envio para a Meta não sai para ninguém real:** o destino é sintético por construção (Detalhes), e a proposta de um destino que a Graph aceite vai ao fundador.
-- [x] **Ligado ao `aplicar` como G2, em aviso:** com `--jornada-ssh` e `--jornada-chave`, o `aplicar` corre a jornada depois de tudo pronto; o «podes testar» só sai com ela verde, e o código de saída do `aplicar` não muda.
+- [x] **Ligado ao `aplicar` como G2, em aviso:** o `aplicar` corre a jornada depois de tudo pronto, com o `kubectl` dele — e por isso também o `release staging` do `puxar`, em cada release; o «podes testar» só sai com ela verde, e o código de saída do `aplicar` não muda.
 - [x] **O traço leva só identificadores**, estados e códigos: nunca o telefone, o `wamid` nem o texto.
 - [x] Em *staging*: a jornada corrida contra a instalação de `staging` real, com o tempo de uma corrida.
 
@@ -4735,7 +4735,7 @@ Depois de uma semana em aviso (até 2026-12-22), com a contagem das corridas e d
 
 - As funções puras do guião: o destino sintético, o desfecho de cada estado e código, a assinatura, o HMAC do BSUID contra um vector escrito à mão, a chave das repetições, o `uuid` que não deixa passar SQL.
 - O guião inteiro contra um `kubectl` falso: passa e limpa os dois contactos; o traço sem telefone, `wamid` nem texto; sem saída falha a I1 e limpa na mesma; outra recusa da Graph é falha; um cluster que não é `staging` recusa antes de injectar; outra pessoa a escrever não é o contacto nem se apaga; a repetição de um aviso anterior não cumpre a I1; com a Graph a aceitar, a reactivação mede-se.
-- O G2: verde diz «podes testar», vermelho não, sem destino diz «por medir», uma excepção da jornada não sobe, e o `aplicar` não muda de código.
+- O G2: verde diz «podes testar», vermelho não, uma excepção da jornada não sobe, e o `aplicar` não muda de código; corre sempre, com o `kubectl` do `aplicar`, e também com os argumentos que o `puxar` passa ao `release staging` (`test_o_staging_do_puxar_corre_o_g2`); o guião nunca lê o Secret nem escreve no cluster.
 
 ### Definition of Done
 
@@ -4792,6 +4792,14 @@ inteira do `k3s_staging` (`python -m unittest discover -s k3s_staging/tests -t .
 - **MÉDIA 7 — os ensaios confirmavam a implementação.** O falso ganhou o HMAC (oráculo escrito à mão), outra pessoa na janela, a repetição e a Graph a aceitar. **Fica:** o falso não avalia SQL, e uma mutação que mantenha os hashes no texto da consulta sobrevive (corrida); a ordem das chaves estrangeiras assenta na medição em `staging` e nas corridas reais; a I3 é, neste guião, coberta pela I1 de cada mensagem, e fica pela paridade com o G1.
 - **BAIXA 8, CONFIRMADO — o docstring dizia «nenhum BSUID».** Corrigido.
 - **BAIXA 9 a 13** (o `ssh` morto aos 900 s sem a limpeza remota, os 15 min que o `aplicar` pode esperar, o `apply` do Namespace no prelúdio, um contacto que nascesse depois dos 30 s, a notificação de agentes do Chatwoot): aceites e por medir, nenhum muda o desfecho de uma corrida normal; o 9 e o 12 são PLAUSÍVEIS, o 13 NÃO VERIFICADO.
+
+**Correcção depois da fusão (o G2 no `puxar`).** O #441 fundiu, e o `puxar` instalou-o em `staging`, mas o registo do Job dizia «G2 nao correu (sem --jornada-ssh e --jornada-chave)»: o G2 pedia o `ssh` do nó, e o `release staging` do `puxar` corre no cluster, sem ele. A E3 ficava por cumprir na instalação de cada release. Corrigido:
+
+- o G2 corre **sempre**, com o `--kubeconfig` e o `--contexto` do próprio `aplicar`, e o guião corre onde o `aplicar` corre (no `puxar`, o Pod dele); os argumentos `--jornada-ssh` e `--jornada-chave` saíram. À mão, o `make jornada-staging` continua pelo `ssh`;
+- o guião **nunca lê um Secret** (a trava do `aplicar`; a conta `puxador` não o pode): o *webhook* assina-se dentro do Pod do GWY e o HMAC do BSUID calcula-se dentro do da entrada, os dois pelo lançador, que já tem os valores. Não precisa de RBAC novo: a conta já tem `pods/exec` no espaço de `staging`;
+- **o portão que o teria apanhado** é o `test_o_staging_do_puxar_corre_o_g2` (`tools/release/tests/test_puxar.py`, gate 4): com os argumentos que o `puxar` passa de facto, o G2 tem de chamar a jornada. Corrido contra o `aplicar.py` da `main` antes da correcção, falha; com ela, passa;
+- o *runner* do CronJob **não** acompanha as releases (nada mexe na imagem dele, e o `puxar.yaml` di-lo), mas não precisa: o `puxar` corre o `release staging` da **árvore da release**, e a correcção vive aí. Chega a `staging` com a release seguinte, sem reaplicar o CronJob;
+- medido o guião novo contra o `staging` real, pelo `ssh`: corrida `716f45d3d36c`, código 0, **86,1 s** de ponta a ponta (81,2 s no nó), contactos 2 e restantes 0. A corrida dentro do `puxar` mede-se na release seguinte, no registo do Job.
 
 ---
 
@@ -4884,3 +4892,4 @@ inteira do `k3s_staging` (`python -m unittest discover -s k3s_staging/tests -t .
 | 1.49 | Dezembro 2026 | KAM-343, **decisão 10 do fundador (2026-12-15, «Sim, continua parada»)**: a conversa pausada pelo «PARAR» não volta a `bot` pelo «resolvido» no Chatwoot; só o «Continuar» a reactiva. A condição `pausa_sem_parar` deixa de ser *proposta*; o código não muda. | Equipa KAMBÁ |
 | 1.50 | Dezembro 2026 | **KAM-333 entregue.** A verificação dos nove critérios foi medida em *staging* a 2026-12-15, com a main `7efb2d54`: a *platform app*, a conta, a *inbox* e o *agent bot* do Chatwoot, o `worker-canal-hnd` com o `KAMBA_HND_URL`, as v3 publicadas do pedido de humano, do `resolved`, da pausa e do «Continuar», o consentimento até ao AGR, e o tecto do AGR (9,7 s < 10 s). Os critérios 7 e 8 fecham-se em código; a prova viva vai no reteste do fundador (KAM-343). O critério 4 lê-se pela emenda 1.171 (a degradação pausa). | Equipa KAMBÁ (redigido por agente) |
 | 1.51 | Dezembro 2026 | **KAM-351 acrescentado e entregue no mesmo PR**, pela decisão do fundador de 2026-12-14 sobre a E3 da estrutura anti-bloqueio: a jornada do cliente contra o `staging` real depois de cada `aplicar` (`make jornada-staging`), ligada como gate G2 em aviso, com a proposta do destino que a Graph aceita. Depende do KAM-346 e do KAM-272, cujos `Bloqueia` o ganham. Substitui o KAM-268, fechado pelo #436, e é o credor das onze caixas dele. | Equipa KAMBÁ |
+| 1.52 | Dezembro 2026 | **KAM-351, a correcção do G2 no `puxar`:** o G2 pedia o `ssh` do nó e a instalação automática nunca o corria; corre agora sempre, com o `kubectl` do `aplicar`, e o guião deixou de ler o Secret. Portão: `test_o_staging_do_puxar_corre_o_g2`. | Equipa KAMBÁ |

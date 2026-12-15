@@ -76,8 +76,6 @@ def argumentos(analisador: argparse.ArgumentParser) -> None:
         "--sem-objectos-do-cluster", action="store_true",
         help="nao escreve os objectos sem espaco (Namespace, ClusterRole...): ficam com o operador (KAM-328)",
     )
-    analisador.add_argument("--jornada-ssh", help="o G2 (KAM-351): o destino do ssh do no; nao se versiona")
-    analisador.add_argument("--jornada-chave", type=Path, help="o G2 (KAM-351): a chave do ssh do no")
 
 
 # --------------------------------------------------------------- as recusas
@@ -629,7 +627,6 @@ def correr(raiz: Path, opcoes: argparse.Namespace, cluster_de: Callable[..., Clu
 PODES_TESTAR = ("k3s_staging: G2 verde, a jornada do cliente passou em staging: podes testar"
                 " (com o destino sintetico, o aceite da Graph e a reactivacao do PARAR ficam por medir)")
 NAO_TESTES = "k3s_staging: G2 (aviso) vermelho: a jornada do cliente falhou em staging; nao testes ainda"
-SEM_G2 = "k3s_staging: G2 nao correu (sem --jornada-ssh e --jornada-chave): a jornada esta por medir"
 
 
 def g2(raiz: Path, opcoes: argparse.Namespace, correr_jornada: Callable[..., int] | None = None) -> int:
@@ -637,13 +634,14 @@ def g2(raiz: Path, opcoes: argparse.Namespace, correr_jornada: Callable[..., int
 
     O aviso «podes testar» so sai com a jornada verde; vermelha, diz-se e o `aplicar` sai na mesma com 0.
     Passar o G2 a bloquear e decisao do fundador, depois de uma semana a medir falsos alarmes.
+
+    Corre sempre, com o `kubectl` do proprio `aplicar` (o `--kubeconfig` e o `--contexto`): e assim que
+    chega ao `release staging` do `puxar`, que corre no cluster sem `ssh` (KAM-351; ate aqui pedia o `ssh`
+    do no, e a instalacao automatica nunca o corria).
     """
-    if not (getattr(opcoes, "jornada_ssh", None) and getattr(opcoes, "jornada_chave", None)):
-        print(SEM_G2)
-        return 0
     from . import jornada
 
-    destino = argparse.Namespace(ambiente=opcoes.ambiente, ssh=opcoes.jornada_ssh, chave=opcoes.jornada_chave)
+    destino = argparse.Namespace(ambiente=opcoes.ambiente, kubeconfig=opcoes.kubeconfig, contexto=opcoes.contexto)
     try:
         codigo = (correr_jornada or jornada.comando)(raiz, destino)
     except Exception as erro:  # noqa: BLE001 - em aviso: nada do G2 muda o codigo do `aplicar`.

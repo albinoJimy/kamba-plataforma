@@ -60,7 +60,7 @@ Cada gate é um alvo `make ci-<n>`. O *workflow* só os orquestra. Três razões
 | 11 | SCA, licenças, vulnerabilidades e SBOM | `make ci-11` | Segurança | `docs/tecnica/09` §7 |
 | 13 (pesquisa) | *Eval* da pesquisa: o `golden_search` contra a linha de base (§14.3 do `docs/tecnica/05`). **Aviso, não bloqueia** | `make ci-13-pesquisa` | Engenheiro de Dados/Pesquisa | KAM-199; aviso por decisão do fundador de 2026-11-16 ([ADR-L012](adr/ADR-L012-pesquisa-no-piloto.md)) |
 | G1 (jornadas) | As jornadas do cliente pela pilha inteira, sobre o Graph falso, a afirmar as invariantes I1 e I3 do que lhe chega (`db/tests_jornadas/`). **Aviso, não bloqueia** | `make ci-g1` | Engenheiro de Plataforma | KAM-346; aviso por uma semana de medição, por decisão do fundador de 2026-12-14 ([ADR-L016](adr/ADR-L016-jornadas-do-cliente-em-aviso.md)) |
-| G2 (jornada em `staging`) | A jornada do cliente contra a instalação de `staging`, no nó, com a I1 e a I3 e a limpeza do que criou (`tools/k3s_staging/jornada.py`). **Aviso, não bloqueia**; não é *job* do CI | `make jornada-staging`, ou o `aplicar` com `--jornada-ssh` | Engenheiro de Plataforma | KAM-351; aviso por uma semana de medição, por decisão do fundador de 2026-12-14 |
+| G2 (jornada em `staging`) | A jornada do cliente contra a instalação de `staging`, no nó, com a I1 e a I3 e a limpeza do que criou (`tools/k3s_staging/jornada.py`). **Aviso, não bloqueia**; não é *job* do CI | o `aplicar` no fim, com o kubeconfig dele (e por isso o `puxar` de cada release); ou `make jornada-staging`, pelo `ssh` | Engenheiro de Plataforma | KAM-351; aviso por uma semana de medição, por decisão do fundador de 2026-12-14 |
 | 12, 13 (agente), 14–18 | Categorias, *eval* do agente, imagem, deploy, aprovação, tag | — | ver KAM-067, KAM-078, KAM-088 | — |
 
 `make ci` corre os **doze** activos: os seis do KAM-002 (1, 2, 3, 4, 9 e 11), o 8 do KAM-003, o 6 do KAM-004, o 7 do KAM-007, o 3b do KAM-111, o 3c do KAM-138 e o 5 do KAM-335. A frase dizia «nove» e depois «dez» — o 7 estava a faltar na conta desde que o KAM-007 o ligou, e o KAM-138 limitou-se a incrementar. `make ci-waivers` valida as excepções.
@@ -2583,8 +2583,10 @@ alarmes, e a promoção a bloqueante volta ao fundador com a medição.
 
 ### Gate G2 — a jornada do cliente contra o `staging` real, em aviso (KAM-351)
 
-Não é um *job* do CI: corre contra a instalação. O `make jornada-staging` (ou o `aplicar` com
-`--jornada-ssh` e `--jornada-chave`) manda ao nó, pelo `ssh`, um guião que injecta no GWY de
+Não é um *job* do CI: corre contra a instalação, **no fim de cada `aplicar`** — e por isso de cada
+release que o `puxar` instala —, com o `kubectl` do próprio `aplicar`; à mão, o `make jornada-staging`
+manda o mesmo guião ao nó pelo `ssh`. O guião nunca lê um Secret (o *webhook* assina-se no Pod do GWY
+e o HMAC do contacto calcula-se no da entrada, pelo lançador) e injecta no GWY de
 `staging` *webhooks* assinados de dois contactos sintéticos e segue a conversa pela base: o
 primeiro contacto com consentimento, o PARAR com «Continuar» e o pedido de humano, com a **I1** a
 cada mensagem e a **I3** por contacto. A I1 de `staging` aceita a saída enviada pela Graph ou
@@ -3414,3 +3416,4 @@ sobrevivem ao PR.
 | 1.83 | Dezembro 2026 | **KAM-346: o gate G1 entra no CI como aviso.** *Job* `gate-g1-jornadas` e alvo `make ci-g1`: as jornadas do cliente pela pilha inteira (suite `tests_jornadas`), com as invariantes I1 e I3. **Não bloqueia** (decisão do fundador de 2026-12-14, [ADR-L016](adr/ADR-L016-jornadas-do-cliente-em-aviso.md)): `continue-on-error`, fora do `needs` do agregador, fora dos contextos exigidos e fora do alvo `ci:`, uma semana a medir falsos alarmes. Os doze activos do `make ci` e o `esperados` não mudam. | Equipa KAMBÁ |
 | 1.84 | Dezembro 2026 | **KAM-348 e KAM-349: o gate 3c ganha dois passos em aviso**, o G3 (`lint_backlog.staging`, a caixa de `staging` dos tickets do fluxo do cliente) e o G4 (`lint_backlog.dividas`, dono e prazo nas dívidas de código), aprovados pelo fundador a 2026-12-14 com uma semana em aviso antes de bloquear. Os dois saem 0 com `--aviso`; nenhum contexto exigido nem o `needs` do agregador mudam | Equipa KAMBÁ |
 | 1.85 | Dezembro 2026 | **KAM-351: o gate G2**, a jornada do cliente contra o `staging` real depois do `aplicar` (`make jornada-staging`), **em aviso**: não é *job* do CI, não entra em contexto exigido nem no `needs` do agregador, e não muda o código de saída do `aplicar`. Os doze activos do `make ci` e o `esperados` não mudam. | Equipa KAMBÁ |
+| 1.86 | Dezembro 2026 | **KAM-351, a correcção do G2 no `puxar`:** o G2 pedia o `ssh` do nó (`--jornada-ssh`, `--jornada-chave`), que o `release staging` do `puxar` não tem, e a instalação automática dizia «G2 não correu» em cada release. Corre agora sempre, com o `kubectl` do `aplicar`, e o guião deixou de ler o Secret. O portão que o teria apanhado é o `test_o_staging_do_puxar_corre_o_g2` (gate 4). | Equipa KAMBÁ |

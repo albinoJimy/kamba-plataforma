@@ -11,12 +11,25 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from k3s_staging import aplicar
 from release import cli, staging
 from release.rolling import PRAZO_DE_REVERSAO_S
 
 QUEBRADA = "registo/gwy@sha256:" + "b" * 64
 BOA = "registo/gwy@sha256:" + "a" * 64
 NOVA = "registo/gwy@sha256:" + "c" * 64
+
+#: O G2 (KAM-351) corre em cada `aplicar` que acaba em 0, e lancaria o guiao com o `kubectl` a serio. Os
+#: ensaios dele sao o `test_jornada` e o `test_o_staging_do_puxar_corre_o_g2`; aqui fica de fora.
+_SEM_G2 = mock.patch.object(aplicar, "g2", return_value=0)
+
+
+def setUpModule() -> None:
+    _SEM_G2.start()
+
+
+def tearDownModule() -> None:
+    _SEM_G2.stop()
 
 
 class Relogio:

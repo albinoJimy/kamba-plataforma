@@ -1,9 +1,12 @@
 """A jornada do cliente contra o `staging` real, depois de cada instalacao: o gate G2 (KAM-351).
 
     python -m k3s_staging --root .. jornada --ambiente staging --ssh root@<no> --chave <ficheiro>
+    (e o `aplicar`, no fim, com o `--kubeconfig` e o `--contexto` dele: o G2 de cada instalacao)
 
-Corre no no, como o `segredos` e o `atendimento` (KAM-294, KAM-333), e pela mesma razao: o *app secret*
-da Meta assina o *webhook* la e nunca passa por esta maquina. Um contacto sintetico fala com a loja de
+O guiao corre no no, pelo `ssh`, ou onde corre o `aplicar` (o Pod do `puxar`, KAM-328), e so fala com o
+cluster pelo `kubectl`. **Nunca le um Secret** (a trava do `aplicar`, e a conta `puxador` nao o pode): o
+*webhook* assina-se dentro do Pod do GWY, e o HMAC do BSUID calcula-se dentro do da entrada, os dois pelo
+lancador, que ja tem os valores. Um contacto sintetico fala com a loja de
 ensaio (`db/loja_staging.py`) pelos servicos que estao a correr, e afirma as invariantes da E1
 (`db/tests_jornadas/invariantes.py`, ADR-L016) sobre o que lhe chega:
 
@@ -33,6 +36,7 @@ from __future__ import annotations
 
 import base64
 import json
+import sys
 from pathlib import Path
 
 from . import aplicar, fonte, gerar, valores
@@ -41,7 +45,7 @@ from . import aplicar, fonte, gerar, valores
 TENANT = "00000000-0000-4000-8000-000000276001"
 #: O prazo da I1, o mesmo do G1 (`db/tests_jornadas/invariantes.py`, `PRAZO_DA_SAIDA_S`); o ensaio confere-o.
 PRAZO_DA_SAIDA_S = 60.0
-#: A chave do *app secret* no Secret do no.
+#: A variavel do *app secret* no ambiente do GWY (o lancador le-a do Secret montado).
 APP_SECRET = "KAMBA_SECRET_" + "META_APP_SECRET"
 
 #: As recusas da Graph que dizem «este destinatario nao existe ou nao pode receber», e mais nada: e o
@@ -49,7 +53,7 @@ APP_SECRET = "KAMBA_SECRET_" + "META_APP_SECRET"
 #: lista de teste) e 100 (parametro invalido, o `to`); a primeira corrida mede o que a Graph da.
 RECUSAS_DO_DESTINO = ("131026", "131030", "100")
 
-#: A chave de pesquisa do contacto no Secret (`<kid>:<base64>`; `identity/chaves.ts`), e a anterior na rotacao.
+#: A chave de pesquisa do contacto no ambiente da entrada (`<kid>:<base64>`; `identity/chaves.ts`), e a anterior.
 PEPPER = "KAMBA_SECRET_PEPPER_CONTACT_HMAC"
 
 #: Os estados da saida em que a Graph aceitou o envio.
@@ -75,17 +79,39 @@ contactos.each { |c| c.destroy! if c.conversations.reload.empty? }
 puts JSON.generate({ conversas: conversas.size, mensagens_do_cliente: mensagens, contactos: contactos.size })
 """
 
-#: No GWY, com o ambiente dele: o pedido assinado a porta do proprio Pod. Saida: so o estado HTTP.
+#: No GWY, pelo lancador: assina o corpo com o *app secret* do proprio Pod e manda-o a porta dele. Saida:
+#: so o estado HTTP, ou `SEM` sem o segredo.
 NODE = """
+import { createHmac } from 'node:crypto';
+let corpo = '';
+for await (const p of process.stdin) corpo += p;
+const segredo = process.env.@APP@ || '';
+if (!segredo) { process.stdout.write('SEM'); process.exit(0); }
+const r = await fetch('http://127.0.0.1:' + process.env.PORT + '/wa/webhook', {
+  method: 'POST', body: corpo,
+  headers: { 'content-type': 'application/json',
+             'x-hub-signature-256': 'sha256=' + createHmac('sha256', segredo).update(corpo).digest('hex') },
+});
+process.stdout.write(String(r.status));
+""".replace("@APP@", APP_SECRET)
+
+#: Na entrada, pelo lancador: o `bsuid_hmac` do BSUID (`identity/cripto.ts`, `hmacDePesquisa`) com a chave
+#: actual e a anterior. Saida: a lista em hex; a chave nunca sai do Pod.
+NODE_HMAC = r"""
+import { createHmac } from 'node:crypto';
 let t = '';
 for await (const p of process.stdin) t += p;
 const e = JSON.parse(t);
-const r = await fetch('http://127.0.0.1:' + process.env.PORT + '/wa/webhook', {
-  method: 'POST', body: e.corpo,
-  headers: { 'content-type': 'application/json', 'x-hub-signature-256': e.assinatura },
-});
-process.stdout.write(String(r.status));
-"""
+const r = [];
+for (const n of ['@PEPPER@', '@PEPPER@_ANTERIOR']) {
+  const v = process.env[n] || '';
+  const i = v.indexOf(':');
+  if (i < 1) continue;
+  r.push(createHmac('sha256', Buffer.from(v.slice(i + 1), 'base64'))
+    .update('kamba.identity.v1\0bsuid\0' + e.tenant + '\0' + e.bsuid, 'utf8').digest('hex'));
+}
+process.stdout.write(JSON.stringify(r));
+""".replace("@PEPPER@", PEPPER)
 
 #: As funcoes puras do guiao: o ensaio corre-as sozinhas.
 FUNCOES = r'''
@@ -117,10 +143,6 @@ def corpo_do_webhook(numero, bsuid, wamid, instante, mensagem, waba, telefone_id
                        "entry": [{"id": waba, "changes": [{"field": "messages", "value": valor}]}]})
 
 
-def assinar(segredo, corpo):
-    return "sha256=" + hmac.new(segredo.encode(), corpo.encode(), hashlib.sha256).hexdigest()
-
-
 def desfecho(estado, codigo, aceites, recusas):
     """`aceite`, `recusado_pelo_destino`, `pendente` ou `falhou` para uma linha da saida."""
     if estado in aceites:
@@ -132,13 +154,6 @@ def desfecho(estado, codigo, aceites, recusas):
     return "pendente"
 
 
-def hmac_do_bsuid(chave_versionada, tenant, bsuid):
-    """O `bsuid_hmac` da `contact_endpoints` (`identity/cripto.ts`, `hmacDePesquisa`), em hex."""
-    chave = base64.b64decode(chave_versionada.split(":", 1)[1])
-    mensagem = ("kamba.identity.v1\0bsuid\0" + tenant + "\0" + bsuid).encode()
-    return hmac.new(chave, mensagem, hashlib.sha256).hexdigest()
-
-
 #: As repeticoes de um aviso do gate (`consentimento/contrato.ts`, `chaveDaRepeticao`): nao sao do passo.
 REPETICAO = ":r[0-9]+(:pausa)?$"
 
@@ -148,16 +163,13 @@ def uuid_valido(texto):
 '''
 
 CORPO = r'''
-import hashlib, hmac, random, time
+import random, time
 
 ESPACO = ESPEC["espaco"]["metadata"]["name"]
 TENANT = ESPEC["tenant"]
 PRAZO = ESPEC["prazo"]
 TRACO = secrets.token_hex(6)
 INICIO = time.monotonic()
-segredo_da_app = actuais.get(ESPEC["app_secret"], "")
-if not segredo_da_app:
-    sair(2, "o Secret nao tem o app secret da Meta: corra antes o `segredos`")
 
 
 class Falhou(Exception):
@@ -200,6 +212,12 @@ if not canal:
     sair(2, "a loja de ensaio nao tem canal: corra antes o `semear` da loja")
 WABA, TELEFONE_ID = canal[0]
 NA_PASTA = 'exec node --input-type=module -e "$0"'
+
+
+def no_pod(deployment, codigo, entrada):
+    """O `codigo` em Node dentro do Pod, pelo lancador: com o ambiente do servico, sem o ler daqui."""
+    return kubectl("-n", ESPACO, "exec", "-i", "deployment/" + deployment, "-c", deployment, "--",
+                   *(ESPEC["lancador"] + ["/bin/sh", "-c", NA_PASTA, codigo]), entrada=entrada, tempo=60)
 FINAIS = ("aceite", "recusado_pelo_destino")
 clientes = []
 
@@ -218,6 +236,7 @@ class Cliente:
         self.contacto = None
         self.escritas = []
         self.wamids = []
+        self.hashes = None
         clientes.append(self)
 
     def enviar(self, mensagem):
@@ -225,10 +244,10 @@ class Cliente:
         wamid = "wamid." + base64.urlsafe_b64encode(secrets.token_bytes(18)).decode().rstrip("=")
         self.wamids.append(wamid)
         corpo = corpo_do_webhook(self.numero, self.bsuid, wamid, int(time.time()), mensagem, WABA, TELEFONE_ID)
-        feito = kubectl("-n", ESPACO, "exec", "-i", "deployment/gwy", "-c", "gwy", "--", "/bin/sh", "-c", NA_PASTA,
-                        ESPEC["node"], entrada=json.dumps({"corpo": corpo, "assinatura": assinar(segredo_da_app, corpo)}),
-                        tempo=60)
+        feito = no_pod("gwy", ESPEC["node"], corpo)
         estado = feito.stdout.strip()[-3:]
+        if estado == "SEM":
+            sair(2, "o GWY nao tem o app secret da Meta: corra antes o `segredos`")
         if feito.returncode != 0 or estado != "200":
             raise Falhou("o GWY respondeu %s ao webhook assinado" % (estado or "codigo %d" % feito.returncode))
         if self.contacto is None:
@@ -246,10 +265,16 @@ class Cliente:
 
     def _novo(self):
         """O contacto do nosso BSUID, pelo HMAC dele: nunca o de outra pessoa que escreva a mesma hora."""
-        chaves = [actuais[n] for n in (ESPEC["pepper"], ESPEC["pepper"] + "_ANTERIOR") if ":" in actuais.get(n, "")]
-        if not chaves:
-            sair(2, "o Secret nao tem a chave de pesquisa do contacto")
-        hashes = ", ".join("decode('%s', 'hex')" % hmac_do_bsuid(c, TENANT, self.bsuid) for c in chaves)
+        if self.hashes is None:
+            feito = no_pod("worker-canal-entrada", ESPEC["node_hmac"], json.dumps({"tenant": TENANT, "bsuid": self.bsuid}))
+            try:
+                lidos = json.loads(feito.stdout.strip().splitlines()[-1])
+            except (IndexError, ValueError):
+                raise Falhou("o HMAC do BSUID nao se calculou na entrada (codigo %d)" % feito.returncode)
+            self.hashes = [h for h in lidos if re.match(r"^[0-9a-f]{64}$", h)]
+            if not self.hashes:
+                sair(2, "a entrada nao tem a chave de pesquisa do contacto")
+        hashes = ", ".join("decode('%s', 'hex')" % h for h in self.hashes)
         linhas = sql("/*q:contactos*/ SELECT DISTINCT contact_id FROM platform.contact_endpoints "
                      "WHERE tenant_id = '%s' AND tipo = 'bsuid' AND bsuid_hmac IN (%s);" % (TENANT, hashes))
         if len(linhas) > 1:
@@ -421,18 +446,15 @@ sys.exit(codigo)
 
 
 def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str]) -> str:
-    # O preludio do `segredos`: as duas travas e o Secret lido, no no.
-    preludio = valores.GUIAO[: valores.GUIAO.index("\n\ndef b64(")].replace('"segredos: "', '"jornada: "')
+    # O preludio do `segredos` so ate as duas travas: sem escrever o espaco e sem ler o Secret.
+    preludio = valores.GUIAO[: valores.GUIAO.index("\nespaco = kubectl(")].replace('"segredos: "', '"jornada: "')
     especificacao = {
         "ambiente": ambiente,
         "kubectl": kubectl,
-        "segredo": valores.SEGREDO,
         "espaco": gerar.espaco(),
         "lancador": list(fonte.LANCADOR),
         "tenant": TENANT,
         "prazo": PRAZO_DA_SAIDA_S,
-        "app_secret": APP_SECRET,
-        "pepper": PEPPER,
         "aceites": list(ACEITES),
         "recusas": list(RECUSAS_DO_DESTINO),
         "limpeza": list(LIMPEZA),
@@ -440,6 +462,7 @@ def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str]) -> st
         "base": configuracao["KAMBA_DB_NAME"],
         "ruby": RUBY,
         "node": NODE,
+        "node_hmac": NODE_HMAC,
     }
     codificada = base64.b64encode(json.dumps(especificacao).encode()).decode()
     # A especificacao chega como lista; o `desfecho` compara com tuplos.
@@ -448,11 +471,16 @@ def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str]) -> st
 
 
 def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
+    """No no pelo `ssh` (`--ssh`, `--chave`), ou aqui com o `kubectl` do `aplicar` (`--kubeconfig`, `--contexto`)."""
     aplicar.exigir_staging(opcoes.ambiente, {})
-    if transporte is None:
-        transporte = valores.transporte_ssh(opcoes.ssh, opcoes.chave)
     configuracao = valores.Configuracao(raiz).valores
-    return valores.correr_no_no(transporte, guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao), tempo=900)
+    if getattr(opcoes, "kubeconfig", None):
+        kubectl = ["kubectl", "--kubeconfig", str(opcoes.kubeconfig), "--context", opcoes.contexto]
+        transporte = transporte or [sys.executable, "-"]
+    else:
+        kubectl = ["k3s", "kubectl"]
+        transporte = transporte or valores.transporte_ssh(opcoes.ssh, opcoes.chave)
+    return valores.correr_no_no(transporte, guiao(opcoes.ambiente, kubectl, configuracao), tempo=900)
 
 
 def argumentos(analisador) -> None:
