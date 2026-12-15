@@ -899,6 +899,10 @@ ci-3c:
 	@# G3 e G4 (KAM-348, KAM-349): uma semana em aviso, decisao do fundador de 2026-12-14; tirar o --aviso e dele.
 	@$(PYTHON) -c "import sys; sys.path.insert(0, 'tools'); from lint_backlog.staging import main; sys.exit(main(['--root', '$(ROOT)', '--aviso']))"
 	@$(PYTHON) -c "import sys; sys.path.insert(0, 'tools'); from lint_backlog.dividas import main; sys.exit(main(['--root', '$(ROOT)', '--aviso']))"
+	@# E4 (KAM-352): ids de contador, registo dos textos, palavras com dois sentidos e recusas sem
+	@# registo. Uma semana em aviso, decisao do fundador de 2026-12-14; tirar o --aviso e dele. O canario bloqueia.
+	@$(PYTHON) -c "import sys; sys.path.insert(0, 'tools'); from lint_cliente.cli import main; sys.exit(main(['--root', '$(ROOT)', 'check', '--aviso']))"
+	@$(PYTHON) -c "import sys; sys.path.insert(0, 'tools'); from lint_cliente.cli import main; sys.exit(main(['--root', '$(ROOT)', 'canario']))"
 
 ## chatwoot-spike: o spike do L7 (KAM-019) contra um Chatwoot 4.18 real
 chatwoot-spike:

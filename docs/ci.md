@@ -767,6 +767,13 @@ Três decisões que o tornam utilizável:
   prazo vencido ou sem ticket. Os dois correm com `--aviso`: imprimem e saem 0,
   também quando não conseguem ler. Passá-los a bloquear é decisão do fundador,
   com a medição da semana.
+- **E mais dois, a E4 (KAM-352, 2026-12-14):** o `python -m lint_cliente check
+  --aviso` corre quatro verificações do fluxo do cliente — um id derivado de um
+  contador mutável, o texto ao cliente fora do registo `canon/textos-ao-cliente.yaml`
+  ou divergente dele, a palavra com dois sentidos entre o PARAR e os botões, e a
+  recusa entre serviços sem *log* com o motivo —, em aviso como o G3 e o G4. O
+  `python -m lint_cliente canario` **bloqueia**: prova que cada uma das quatro
+  morde o defeito que a abriu.
 
   **E as listas esvaziaram.** Hoje o ficheiro **não declara nada** — as três
   chaves estão ausentes —, pelo que as duas verificações já falham desde o
@@ -3414,3 +3421,4 @@ sobrevivem ao PR.
 | 1.83 | Dezembro 2026 | **KAM-346: o gate G1 entra no CI como aviso.** *Job* `gate-g1-jornadas` e alvo `make ci-g1`: as jornadas do cliente pela pilha inteira (suite `tests_jornadas`), com as invariantes I1 e I3. **Não bloqueia** (decisão do fundador de 2026-12-14, [ADR-L016](adr/ADR-L016-jornadas-do-cliente-em-aviso.md)): `continue-on-error`, fora do `needs` do agregador, fora dos contextos exigidos e fora do alvo `ci:`, uma semana a medir falsos alarmes. Os doze activos do `make ci` e o `esperados` não mudam. | Equipa KAMBÁ |
 | 1.84 | Dezembro 2026 | **KAM-348 e KAM-349: o gate 3c ganha dois passos em aviso**, o G3 (`lint_backlog.staging`, a caixa de `staging` dos tickets do fluxo do cliente) e o G4 (`lint_backlog.dividas`, dono e prazo nas dívidas de código), aprovados pelo fundador a 2026-12-14 com uma semana em aviso antes de bloquear. Os dois saem 0 com `--aviso`; nenhum contexto exigido nem o `needs` do agregador mudam | Equipa KAMBÁ |
 | 1.85 | Dezembro 2026 | **KAM-351: o gate G2**, a jornada do cliente contra o `staging` real depois do `aplicar` (`make jornada-staging`), **em aviso**: não é *job* do CI, não entra em contexto exigido nem no `needs` do agregador, e não muda o código de saída do `aplicar`. Os doze activos do `make ci` e o `esperados` não mudam. | Equipa KAMBÁ |
+| 1.86 | Dezembro 2026 | Escrita como 1.85 e renumerada para 1.86 na integração, depois do KAM-351. **KAM-352: o gate 3c ganha a E4**, o `lint_cliente` com quatro verificações do fluxo do cliente em aviso, aprovadas pelo fundador a 2026-12-14 com uma semana em aviso antes de bloquear, e o canário delas, que bloqueia. Nenhum contexto exigido nem o `needs` do agregador mudam | Equipa KAMBÁ |
