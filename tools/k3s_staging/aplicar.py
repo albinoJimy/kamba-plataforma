@@ -75,6 +75,8 @@ def argumentos(analisador: argparse.ArgumentParser) -> None:
         "--sem-objectos-do-cluster", action="store_true",
         help="nao escreve os objectos sem espaco (Namespace, ClusterRole...): ficam com o operador (KAM-328)",
     )
+    analisador.add_argument("--jornada-ssh", help="o G2 (KAM-351): o destino do ssh do no; nao se versiona")
+    analisador.add_argument("--jornada-chave", type=Path, help="o G2 (KAM-351): a chave do ssh do no")
 
 
 # --------------------------------------------------------------- as recusas
@@ -578,10 +580,41 @@ def correr(raiz: Path, opcoes: argparse.Namespace, cluster_de: Callable[..., Clu
     try:
         exigir_cluster_de_staging(cluster)
         versao = exigir_valores_no_cluster(cluster, classificacao)
-        return _aplicar(raiz, cluster, objectos, servicos, imagens, mapas, classificacao, versao)
+        feito = _aplicar(raiz, cluster, objectos, servicos, imagens, mapas, classificacao, versao)
     except Falhou as erro:
         print(f"k3s_staging: {erro}", file=sys.stderr)
         return 1
+    if feito == 0:
+        g2(raiz, opcoes)
+    return feito
+
+
+#: O que o G2 diz no fim. So o primeiro deixa testar.
+PODES_TESTAR = ("k3s_staging: G2 verde, a jornada do cliente passou em staging: podes testar"
+                " (com o destino sintetico, o aceite da Graph e a reactivacao do PARAR ficam por medir)")
+NAO_TESTES = "k3s_staging: G2 (aviso) vermelho: a jornada do cliente falhou em staging; nao testes ainda"
+SEM_G2 = "k3s_staging: G2 nao correu (sem --jornada-ssh e --jornada-chave): a jornada esta por medir"
+
+
+def g2(raiz: Path, opcoes: argparse.Namespace, correr_jornada: Callable[..., int] | None = None) -> int:
+    """O gate G2 (KAM-351): a jornada do cliente depois do `aplicar`, **em aviso**.
+
+    O aviso «podes testar» so sai com a jornada verde; vermelha, diz-se e o `aplicar` sai na mesma com 0.
+    Passar o G2 a bloquear e decisao do fundador, depois de uma semana a medir falsos alarmes.
+    """
+    if not (getattr(opcoes, "jornada_ssh", None) and getattr(opcoes, "jornada_chave", None)):
+        print(SEM_G2)
+        return 0
+    from . import jornada
+
+    destino = argparse.Namespace(ambiente=opcoes.ambiente, ssh=opcoes.jornada_ssh, chave=opcoes.jornada_chave)
+    try:
+        codigo = (correr_jornada or jornada.comando)(raiz, destino)
+    except Exception as erro:  # noqa: BLE001 - em aviso: nada do G2 muda o codigo do `aplicar`.
+        print("k3s_staging: G2 nao correu: " + type(erro).__name__, file=sys.stderr)
+        codigo = 1
+    print(PODES_TESTAR if codigo == 0 else NAO_TESTES)
+    return codigo
 
 
 def _aplicar(raiz: Path, cluster: Cluster, objectos: lint.Objectos, servicos: dict[str, fonte.Servico],

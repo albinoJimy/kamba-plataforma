@@ -1,0 +1,461 @@
+"""A jornada do cliente contra o `staging` real, depois de cada instalacao: o gate G2 (KAM-351).
+
+    python -m k3s_staging --root .. jornada --ambiente staging --ssh root@<no> --chave <ficheiro>
+
+Corre no no, como o `segredos` e o `atendimento` (KAM-294, KAM-333), e pela mesma razao: o *app secret*
+da Meta assina o *webhook* la e nunca passa por esta maquina. Um contacto sintetico fala com a loja de
+ensaio (`db/loja_staging.py`) pelos servicos que estao a correr, e afirma as invariantes da E1
+(`db/tests_jornadas/invariantes.py`, ADR-L016) sobre o que lhe chega:
+
+1. **o primeiro contacto com consentimento**: uma pergunta, o aviso, «Continuar»; o consentimento fica
+   registado, a conversa volta a `bot` e a pergunta tem resposta do AGR, aceite para envio;
+2. **o PARAR com «Continuar»**: a confirmacao sai e a conversa fica em `pausada`; o texto seguinte recebe o
+   aviso da pausa, e o «Continuar» devolve a conversa ao assistente;
+3. **o pedido de humano**: abre a passagem, com conversa no Chatwoot e saida util;
+4. a **I3** sobre o contacto inteiro; e, aconteca o que acontecer, **a limpeza**: a conversa do Chatwoot
+   e as linhas do contacto na base, por esta ordem.
+
+**O destino do envio** e o BSUID do contacto, `ZZ.KAMBA-JORNADA-<16 hex>`: a resposta vai por ele
+(`resposta/destinatario.ts`), e a Meta nunca da um BSUID assim, por isso a Graph real recusa-o e nao chega
+a ninguem. O numero (`999` + 9 digitos, indicativo reservado pela UIT) so entra no *webhook*, e a base
+guarda dele o HMAC. A I1 em `staging` e a do G1 com o «aceite» medido na nossa saida: uma linha de
+`outbound_messages` do passo (as repeticoes `:rN` de um aviso anterior nao contam) num estado final da
+Graph — enviada, ou recusada **pelo destino** (`RECUSAS_DO_DESTINO`). Qualquer outra recusa (o *token*, a
+permissao) e falha. **Limite:** o 100 da Graph e generico; com o destino sintetico um corpo mal formado
+tambem o da, e o «aceite» so se mede com um destino que a Graph aceite (a proposta A do bloco).
+
+**O traco** leva so identificadores internos, estados e codigos: nunca o telefone, o `wamid` nem o texto.
+
+Codigo de saida: 0 passou, 1 uma invariante ou um passo falhou, 2 recusa (nada se injectou).
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+from pathlib import Path
+
+from . import aplicar, fonte, gerar, valores
+
+#: O tenant da loja de ensaio (`db/loja_staging.py`, `TENANT`); o ensaio confere-o.
+TENANT = "00000000-0000-4000-8000-000000276001"
+#: O prazo da I1, o mesmo do G1 (`db/tests_jornadas/invariantes.py`, `PRAZO_DA_SAIDA_S`); o ensaio confere-o.
+PRAZO_DA_SAIDA_S = 60.0
+#: A chave do *app secret* no Secret do no.
+APP_SECRET = "KAMBA_SECRET_" + "META_APP_SECRET"
+
+#: As recusas da Graph que dizem «este destinatario nao existe ou nao pode receber», e mais nada: e o
+#: desfecho esperado de um numero `999`. *Proposta* (KAM-351): 131026 (nao entregavel), 131030 (fora da
+#: lista de teste) e 100 (parametro invalido, o `to`); a primeira corrida mede o que a Graph da.
+RECUSAS_DO_DESTINO = ("131026", "131030", "100")
+
+#: A chave de pesquisa do contacto no Secret (`<kid>:<base64>`; `identity/chaves.ts`), e a anterior na rotacao.
+PEPPER = "KAMBA_SECRET_PEPPER_CONTACT_HMAC"
+
+#: Os estados da saida em que a Graph aceitou o envio.
+ACEITES = ("sent", "delivered", "read")
+
+#: As linhas do contacto, pela ordem em que as chaves estrangeiras as deixam sair (todas `NO ACTION`,
+#: medido no `pg_constraint` de `staging` a 2026-12-15). A `tool_audit` e a `audit_log` sao *append-only*
+#: de proposito e ficam: so levam identificadores.
+LIMPEZA = (
+    "handoffs", "outbound_messages", "agent_replies", "agent_messages", "media_assets", "quote_requests",
+    "price_quotes", "consent_event", "contact_endpoints", "contact_deks", "contact_xtenant_pseudonym",
+    "fraud_signals", "owner_actions", "owner_phone_changes", "payment_confirmers", "orders_mirror", "dsar_requests", "erasure_ledger", "conversations", "contacts",
+)
+
+#: No Chatwoot, com o ambiente dele. Entrada: os `handoffId` da jornada. Saida: contagens.
+RUBY = """
+ids = JSON.parse(STDIN.read)
+conversas = Conversation.where("custom_attributes->>'handoffId' IN (?)", ids.empty? ? [""] : ids).to_a
+mensagens = conversas.sum { |c| c.messages.where(message_type: :incoming).count }
+contactos = conversas.map(&:contact).compact.uniq
+conversas.each(&:destroy!)
+contactos.each { |c| c.destroy! if c.conversations.reload.empty? }
+puts JSON.generate({ conversas: conversas.size, mensagens_do_cliente: mensagens, contactos: contactos.size })
+"""
+
+#: No GWY, com o ambiente dele: o pedido assinado a porta do proprio Pod. Saida: so o estado HTTP.
+NODE = """
+let t = '';
+for await (const p of process.stdin) t += p;
+const e = JSON.parse(t);
+const r = await fetch('http://127.0.0.1:' + process.env.PORT + '/wa/webhook', {
+  method: 'POST', body: e.corpo,
+  headers: { 'content-type': 'application/json', 'x-hub-signature-256': e.assinatura },
+});
+process.stdout.write(String(r.status));
+"""
+
+#: As funcoes puras do guiao: o ensaio corre-as sozinhas.
+FUNCOES = r'''
+def numero_sintetico(aleatorio):
+    """`999` + 9 digitos: o indicativo 999 e reservado pela UIT, de pais nenhum."""
+    return "999" + "".join(aleatorio.choice("0123456789") for _ in range(9))
+
+
+def bsuid_sintetico(aleatorio):
+    """Um BSUID que a Meta nunca atribui: `ZZ` (codigo de pais reservado) e letras, onde ela usa algarismos.
+
+    Sem BSUID a resposta nao sai (`resposta/destinatario.ts`, `NO_RECIPIENT`): o CHR guarda do telefone
+    do *webhook* so o HMAC. E o BSUID que leva a resposta a Graph real, e por isso e ele que nao pode ser
+    de ninguem.
+    """
+    return "ZZ.KAMBA-JORNADA-" + "".join(aleatorio.choice("0123456789abcdef") for _ in range(16))
+
+
+def corpo_do_webhook(numero, bsuid, wamid, instante, mensagem, waba, telefone_id):
+    item = {"from": numero, "from_user_id": bsuid, "id": wamid, "timestamp": str(instante)}
+    item.update(mensagem)
+    valor = {
+        "messaging_product": "whatsapp",
+        "metadata": {"display_phone_number": "999000351001", "phone_number_id": telefone_id},
+        "contacts": [{"profile": {"name": "Cliente Jornada"}, "wa_id": numero, "user_id": bsuid}],
+        "messages": [item],
+    }
+    return json.dumps({"object": "whatsapp_business_account",
+                       "entry": [{"id": waba, "changes": [{"field": "messages", "value": valor}]}]})
+
+
+def assinar(segredo, corpo):
+    return "sha256=" + hmac.new(segredo.encode(), corpo.encode(), hashlib.sha256).hexdigest()
+
+
+def desfecho(estado, codigo, aceites, recusas):
+    """`aceite`, `recusado_pelo_destino`, `pendente` ou `falhou` para uma linha da saida."""
+    if estado in aceites:
+        return "aceite"
+    if estado == "failed":
+        return "recusado_pelo_destino" if (codigo or "") in recusas else "falhou"
+    if estado == "suppressed_by_human":
+        return "suprimido"
+    return "pendente"
+
+
+def hmac_do_bsuid(chave_versionada, tenant, bsuid):
+    """O `bsuid_hmac` da `contact_endpoints` (`identity/cripto.ts`, `hmacDePesquisa`), em hex."""
+    chave = base64.b64decode(chave_versionada.split(":", 1)[1])
+    mensagem = ("kamba.identity.v1\0bsuid\0" + tenant + "\0" + bsuid).encode()
+    return hmac.new(chave, mensagem, hashlib.sha256).hexdigest()
+
+
+#: As repeticoes de um aviso do gate (`consentimento/contrato.ts`, `chaveDaRepeticao`): nao sao do passo.
+REPETICAO = ":r[0-9]+(:pausa)?$"
+
+
+def uuid_valido(texto):
+    return re.match(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", texto or "") is not None
+'''
+
+CORPO = r'''
+import hashlib, hmac, random, time
+
+ESPACO = ESPEC["espaco"]["metadata"]["name"]
+TENANT = ESPEC["tenant"]
+PRAZO = ESPEC["prazo"]
+TRACO = secrets.token_hex(6)
+INICIO = time.monotonic()
+segredo_da_app = actuais.get(ESPEC["app_secret"], "")
+if not segredo_da_app:
+    sair(2, "o Secret nao tem o app secret da Meta: corra antes o `segredos`")
+
+
+class Falhou(Exception):
+    pass
+
+
+def emitir(passo, ok, **ids):
+    linha = {"jornada": TRACO, "passo": passo, "ok": ok, "t_s": round(time.monotonic() - INICIO, 1)}
+    linha.update(ids)
+    print(json.dumps(linha, sort_keys=True), flush=True)
+
+
+def sql(texto):
+    feito = kubectl("-n", ESPACO, "exec", "-i", "deployment/postgres", "--", "psql", "-U", ESPEC["admin"],
+                    "-d", ESPEC["base"], "-v", "ON_ERROR_STOP=1", "-v", "VERBOSITY=terse", "-qAt", "-F", "|",
+                    entrada=texto, tempo=120)
+    if feito.returncode != 0:
+        erro = ([l for l in feito.stderr.splitlines() if "ERROR" in l] or ["codigo %d" % feito.returncode])[0]
+        raise Falhou("a base recusou: " + erro[:160])
+    return [linha.split("|") for linha in feito.stdout.splitlines() if linha]
+
+
+def um(texto):
+    linhas = sql(texto)
+    return linhas[0][0] if linhas else ""
+
+
+def esperar(condicao, segundos=PRAZO):
+    fim = time.monotonic() + segundos
+    while True:
+        r = condicao()
+        if r or time.monotonic() >= fim:
+            return r
+        time.sleep(1)
+
+
+canal = sql("/*q:canal*/ SELECT waba_id, phone_number_id FROM platform.tenant_channels "
+            "WHERE tenant_id = '%s' ORDER BY id LIMIT 1;" % TENANT)
+if not canal:
+    sair(2, "a loja de ensaio nao tem canal: corra antes o `semear` da loja")
+WABA, TELEFONE_ID = canal[0]
+NA_PASTA = 'exec node --input-type=module -e "$0"'
+FINAIS = ("aceite", "recusado_pelo_destino")
+clientes = []
+
+
+def de(linha):
+    return desfecho(linha[1], linha[2], ESPEC["aceites"], ESPEC["recusas"])
+
+
+class Cliente:
+    """Um contacto sintetico: numero `999` e BSUID que a Meta nunca atribui. Afirma a I1 e a I3."""
+
+    def __init__(self):
+        aleatorio = random.SystemRandom()
+        self.numero = numero_sintetico(aleatorio)
+        self.bsuid = bsuid_sintetico(aleatorio)
+        self.contacto = None
+        self.escritas = []
+        self.wamids = []
+        clientes.append(self)
+
+    def enviar(self, mensagem):
+        self.escritas.append(um("/*q:relogio*/ SELECT clock_timestamp();"))
+        wamid = "wamid." + base64.urlsafe_b64encode(secrets.token_bytes(18)).decode().rstrip("=")
+        self.wamids.append(wamid)
+        corpo = corpo_do_webhook(self.numero, self.bsuid, wamid, int(time.time()), mensagem, WABA, TELEFONE_ID)
+        feito = kubectl("-n", ESPACO, "exec", "-i", "deployment/gwy", "-c", "gwy", "--", "/bin/sh", "-c", NA_PASTA,
+                        ESPEC["node"], entrada=json.dumps({"corpo": corpo, "assinatura": assinar(segredo_da_app, corpo)}),
+                        tempo=60)
+        estado = feito.stdout.strip()[-3:]
+        if feito.returncode != 0 or estado != "200":
+            raise Falhou("o GWY respondeu %s ao webhook assinado" % (estado or "codigo %d" % feito.returncode))
+        if self.contacto is None:
+            self.contacto = esperar(self._novo, 30)
+            if not self.contacto:
+                raise Falhou("a primeira mensagem nao criou contacto: a entrada nao a leu")
+            emitir("primeira mensagem", True, contact_id=self.contacto)
+
+    def escrever(self, texto):
+        self.enviar({"type": "text", "text": {"body": texto}})
+
+    def tocar(self, botao):
+        self.enviar({"type": "interactive",
+                     "interactive": {"type": "button_reply", "button_reply": {"id": botao, "title": botao}}})
+
+    def _novo(self):
+        """O contacto do nosso BSUID, pelo HMAC dele: nunca o de outra pessoa que escreva a mesma hora."""
+        chaves = [actuais[n] for n in (ESPEC["pepper"], ESPEC["pepper"] + "_ANTERIOR") if ":" in actuais.get(n, "")]
+        if not chaves:
+            sair(2, "o Secret nao tem a chave de pesquisa do contacto")
+        hashes = ", ".join("decode('%s', 'hex')" % hmac_do_bsuid(c, TENANT, self.bsuid) for c in chaves)
+        linhas = sql("/*q:contactos*/ SELECT DISTINCT contact_id FROM platform.contact_endpoints "
+                     "WHERE tenant_id = '%s' AND tipo = 'bsuid' AND bsuid_hmac IN (%s);" % (TENANT, hashes))
+        if len(linhas) > 1:
+            raise Falhou("inconclusivo: o BSUID sintetico tem %d contactos" % len(linhas))
+        return linhas[0][0] if linhas and uuid_valido(linhas[0][0]) else None
+
+    def saida_desde(self, instante):
+        return sql("/*q:saida*/ SELECT id, state, coalesce(error_code::text, '') FROM platform.outbound_messages "
+                   "WHERE contact_id = '%s' AND created_at > '%s' AND idempotency_key !~ '%s' ORDER BY created_at;"
+                   % (self.contacto, instante, REPETICAO))
+
+    def exigir_saida(self, rotulo):
+        """I1 em `staging`: depois da ultima mensagem, uma saida que a Graph aceitou ou que o destino recusou."""
+        desde = self.escritas[-1]
+        uteis = esperar(lambda: [l for l in self.saida_desde(desde) if de(l) in FINAIS] or None)
+        resumo = [{"outbound_id": l[0], "estado": l[1], "codigo": l[2] or None, "desfecho": de(l)}
+                  for l in self.saida_desde(desde)]
+        emitir(rotulo, bool(uteis), invariante="I1", contact_id=self.contacto, saida=resumo)
+        if not uteis:
+            raise Falhou("I1: '%s' sem saida aceite para envio em %d s" % (rotulo, PRAZO))
+        return uteis
+
+    def modo(self):
+        return um("/*q:modo*/ SELECT mode FROM platform.conversations WHERE contact_id = '%s' "
+                  "ORDER BY last_inbound_at DESC NULLS LAST LIMIT 1;" % self.contacto)
+
+    def exigir_modo(self, rotulo, esperado):
+        if esperar(lambda: self.modo() == esperado, 30) is not True:
+            emitir(rotulo, False, contact_id=self.contacto, modo=self.modo() or None)
+            raise Falhou("'%s': a conversa ficou em %r e nao em %r" % (rotulo, self.modo(), esperado))
+
+    def consentir(self, pergunta):
+        """O primeiro contacto: a pergunta, o aviso, "Continuar", o consentimento e a resposta do AGR."""
+        self.escrever(pergunta)
+        self.exigir_saida("o aviso do consentimento")
+        self.tocar("continuar")
+        aceitou = esperar(lambda: um("/*q:consentiu*/ SELECT count(*) FROM platform.consent_event "
+                                     "WHERE contact_id = '%s' AND accepted;" % self.contacto) not in ("", "0"))
+        if not aceitou:
+            emitir("continuar", False, contact_id=self.contacto, modo=self.modo() or None)
+            raise Falhou("o 'Continuar' nao registou o consentimento")
+        self.exigir_modo("continuar", "bot")
+        respostas = esperar(lambda: sql("/*q:respostas*/ SELECT reply_id, conversation_id FROM platform.agent_replies "
+                                        "WHERE contact_id = '%s' ORDER BY criado_at;" % self.contacto))
+        emitir("resposta do AGR", bool(respostas), contact_id=self.contacto,
+               conversation_id=respostas[0][1] if respostas else None, reply_ids=[r[0] for r in respostas or []])
+        if not respostas:
+            raise Falhou("I1: a pergunta do primeiro contacto nunca teve resposta do AGR")
+        self.exigir_saida("a resposta a pergunta do primeiro contacto")
+
+    def exigir_substitutas(self):
+        """I3: cada resposta suprimida tem uma substituta depois da mensagem que a precedeu."""
+        orfas = 0
+        for (suprimida,) in sql("/*q:suprimidas*/ SELECT created_at FROM platform.outbound_messages "
+                                "WHERE contact_id = '%s' AND state = 'suppressed_by_human';" % self.contacto):
+            desde = max([e for e in self.escritas if e <= suprimida] or [suprimida])
+            if not [l for l in self.saida_desde(desde) if de(l) in FINAIS]:
+                orfas += 1
+        emitir("I3", orfas == 0, invariante="I3", contact_id=self.contacto, orfas=orfas)
+        if orfas:
+            raise Falhou("I3: %d resposta(s) suprimida(s) sem substituta" % orfas)
+
+
+def jornada_do_parar():
+    """O primeiro contacto com consentimento, e o PARAR com "Continuar"."""
+    cliente = Cliente()
+    cliente.consentir("Bom dia, que produtos tem?")
+    cliente.escrever("PARAR")
+    cliente.exigir_saida("PARAR")
+    cliente.exigir_modo("PARAR", "pausada")
+    cliente.escrever("ainda estao ai?")
+    aviso = cliente.exigir_saida("texto em pausada (o aviso da pausa)")
+    cliente.tocar("continuar")
+    cliente.exigir_saida("continuar em pausada")
+    # Em `pausada`, so reactiva o "Continuar" que vem depois de um aviso da pausa que podia ter chegado ao
+    # cliente (KAM-329; decisao 2A do KAM-343, `SQL_AVISOS_DO_TECTO`): um aviso recusado pelo destino nao
+    # conta, e o botao le-se como texto. Com o destino sintetico a reactivacao so se mede quando a Graph
+    # aceitar o aviso (a proposta do destino de teste, KAM-351).
+    if any(de(l) == "aceite" for l in aviso):
+        cliente.exigir_modo("continuar em pausada", "bot")
+        emitir("reactivacao", True, contact_id=cliente.contacto, modo="bot")
+    else:
+        cliente.exigir_modo("continuar em pausada", "pausada")
+        emitir("reactivacao", True, contact_id=cliente.contacto, modo="pausada",
+               por_medir="o aviso da pausa foi recusado pelo destino sintetico; a regra manda ignorar o botao")
+    cliente.exigir_substitutas()
+
+
+def jornada_do_humano():
+    """O pedido de humano: a passagem, a conversa no Chatwoot, a saida util."""
+    cliente = Cliente()
+    cliente.consentir("Ola, tem carregadores?")
+    cliente.escrever("quero falar com uma pessoa")
+    # A passagem abre e so depois ganha a conversa do Chatwoot (`external_id`): espera-se pelas duas.
+    abertas = esperar(lambda: sql("/*q:passagens*/ SELECT h.handoff_id, h.status, coalesce(h.external_id, '') "
+                                  "FROM platform.handoffs h JOIN platform.conversations c "
+                                  "ON c.id = h.conversation_id WHERE c.contact_id = '%s' AND h.external_id IS NOT NULL "
+                                  "AND h.opened_at >= '%s';" % (cliente.contacto, cliente.escritas[-1])))
+    emitir("pedido de humano", bool(abertas), contact_id=cliente.contacto, modo=cliente.modo() or None,
+           passagens=[{"handoff_id": a[0], "estado": a[1], "no_chatwoot": bool(a[2])} for a in abertas or []])
+    if not abertas:
+        raise Falhou("o pedido de uma pessoa nao abriu passagem com conversa no Chatwoot")
+    cliente.exigir_saida("pedido de humano")
+    cliente.exigir_modo("pedido de humano", "humano")
+    cliente.exigir_substitutas()
+
+
+def limpar():
+    """A conversa do Chatwoot e as linhas de cada contacto. Corre sempre, e diz o que ficou."""
+    contactos = [c for c in clientes if c.contacto]
+    feito = {"contactos": len(contactos)}
+    if not contactos:
+        return feito
+    lista = ", ".join("'%s'" % c.contacto for c in contactos)
+    # A saida acalma antes de apagar: um envio atrasado nao recriava a linha depois da limpeza.
+    finais = ESPEC["aceites"] + ("failed", "suppressed_by_human")
+    esperar(lambda: not [l for c in contactos for l in c.saida_desde(c.escritas[0]) if l[1] not in finais], 30)
+    time.sleep(5)
+    passagens = [l[0] for l in sql("/*q:todas-passagens*/ SELECT h.handoff_id FROM platform.handoffs h "
+                                   "JOIN platform.conversations c ON c.id = h.conversation_id "
+                                   "WHERE c.contact_id IN (%s);" % lista)]
+    if passagens:
+        # Pelo lancador, como o `atendimento`: o ambiente do Chatwoot vem do Secret.
+        r = kubectl("-n", ESPACO, "exec", "-i", "deployment/chatwoot", "-c", "chatwoot", "--",
+                    *(ESPEC["lancador"] + ["bundle", "exec", "rails", "runner", ESPEC["ruby"]]),
+                    entrada=json.dumps(passagens), tempo=300)
+        try:
+            feito["chatwoot"] = json.loads(r.stdout.strip().splitlines()[-1])
+        except (IndexError, ValueError):
+            feito["chatwoot"] = {"erro": "codigo %d" % r.returncode}
+    # Numa transaccao: ou sai tudo, ou nada, e diz-se.
+    ordens = ["BEGIN;"]
+    for tabela in ESPEC["limpeza"]:
+        if tabela == "handoffs":
+            ordens.append("DELETE FROM platform.handoffs WHERE conversation_id IN "
+                          "(SELECT id FROM platform.conversations WHERE contact_id IN (%s));" % lista)
+        else:
+            ordens.append("DELETE FROM platform.%s WHERE contact_id IN (%s);" % (tabela, lista))
+    # A entrada (`inbound_events`, sem tenant nem contacto): o `event_key` de uma mensagem e o `wamid`.
+    wamids = ", ".join("'%s'" % w for c in clientes for w in c.wamids)
+    if wamids:
+        ordens.append("DELETE FROM platform.inbound_events WHERE kind = 'message' AND event_key IN (%s);" % wamids)
+    ordens.append("COMMIT;")
+    sql("/*q:limpar*/\n" + "\n".join(ordens))
+    feito["contactos_restantes"] = int(um("/*q:restante*/ SELECT count(*) FROM platform.contacts "
+                                          "WHERE contact_id IN (%s);" % lista) or 0)
+    return feito
+
+
+resultado, codigo = "passou", 0
+try:
+    for jornada in (jornada_do_parar, jornada_do_humano):
+        emitir(jornada.__name__, True, inicio=True)
+        jornada()
+except Falhou as erro:
+    resultado, codigo = "falhou", 1
+    print("jornada: " + str(erro), file=sys.stderr)
+finally:
+    try:
+        limpeza = limpar()
+    except Falhou as erro:
+        limpeza, codigo = {"erro": str(erro)}, 1
+        print("jornada: a limpeza falhou: " + str(erro), file=sys.stderr)
+    if limpeza.get("contactos_restantes") or "erro" in limpeza.get("chatwoot", {}):
+        codigo = 1
+    emitir("fim", codigo == 0, resultado=resultado, limpeza=limpeza, duracao_s=round(time.monotonic() - INICIO, 1))
+sys.exit(codigo)
+'''
+
+
+def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str]) -> str:
+    # O preludio do `segredos`: as duas travas e o Secret lido, no no.
+    preludio = valores.GUIAO[: valores.GUIAO.index("\n\ndef b64(")].replace('"segredos: "', '"jornada: "')
+    especificacao = {
+        "ambiente": ambiente,
+        "kubectl": kubectl,
+        "segredo": valores.SEGREDO,
+        "espaco": gerar.espaco(),
+        "lancador": list(fonte.LANCADOR),
+        "tenant": TENANT,
+        "prazo": PRAZO_DA_SAIDA_S,
+        "app_secret": APP_SECRET,
+        "pepper": PEPPER,
+        "aceites": list(ACEITES),
+        "recusas": list(RECUSAS_DO_DESTINO),
+        "limpeza": list(LIMPEZA),
+        "admin": configuracao["POSTGRES_USER"],
+        "base": configuracao["KAMBA_DB_NAME"],
+        "ruby": RUBY,
+        "node": NODE,
+    }
+    codificada = base64.b64encode(json.dumps(especificacao).encode()).decode()
+    # A especificacao chega como lista; o `desfecho` compara com tuplos.
+    tuplos = 'ESPEC["aceites"] = tuple(ESPEC["aceites"]); ESPEC["recusas"] = tuple(ESPEC["recusas"])\n'
+    return preludio.replace("@ESPEC@", codificada) + "\n" + tuplos + FUNCOES + CORPO
+
+
+def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
+    aplicar.exigir_staging(opcoes.ambiente, {})
+    if transporte is None:
+        transporte = valores.transporte_ssh(opcoes.ssh, opcoes.chave)
+    configuracao = valores.Configuracao(raiz).valores
+    return valores.correr_no_no(transporte, guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao), tempo=900)
+
+
+def argumentos(analisador) -> None:
+    analisador.add_argument("--ambiente", required=True)
+    analisador.add_argument("--ssh", required=True, help="o destino do ssh; nao se versiona")
+    analisador.add_argument("--chave", type=Path, required=True)
