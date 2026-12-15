@@ -4661,6 +4661,13 @@ uma base descartável: prova o código, não a instalação. O fundador aprovou 
 estrutura anti-bloqueio: uma conversa automática com um contacto de teste contra o `staging` real,
 depois de cada `aplicar`, e o aviso «podes testar» só depois de ela passar.
 
+**Substitui o KAM-268** (EPIC-08), que o fundador fechou sem entrega a 2026-12-15 pela E3: o comando
+ponta a ponta contra simuladores dá lugar a esta conversa contra o `staging` real, e as onze caixas
+dele ficam com este ticket como credor. Do KAM-268 vale o que aqui se cumpre: o circuito seguido por
+identificador (critério 2), o traço só com identificadores (critério 7) e o código de saída 0 passou,
+1 falhou, 2 recusa sem injectar (`jornada.py`; ensaios `test_passa_e_limpa_os_dois_contactos`,
+`test_sem_saida_falha_a_i1_e_limpa_na_mesma`, `test_um_cluster_que_nao_e_staging_recusa_antes_de_injectar`).
+
 ### Objectivo
 
 Um comando versionado que corre a jornada do cliente pelos serviços instalados, afirma as
@@ -4848,4 +4855,4 @@ inteira do `k3s_staging` (`python -m unittest discover -s k3s_staging/tests -t .
 | 1.47 | Dezembro 2026 | **KAM-343, critério 13 entregue.** A proposta do texto em `prod` (`docs/consentimento.md` §9) foi entregue ao fundador a 2026-12-15, e a caixa 13 fica marcada. As três decisões da §9.2 continuam abertas e não bloqueiam enquanto não houver `prod`. | Equipa KAMBÁ |
 | 1.48 | Dezembro 2026 | **KAM-346 acrescentado e entregue no mesmo PR**, pela decisão do fundador de 2026-12-14 («Sim, tudo»): as invariantes I1 a I4 como código e as jornadas do cliente pela pilha inteira, ligadas como gate G1 em aviso (ADR-L016). Depende do KAM-343, cujo `Bloqueia` o ganha. | Equipa KAMBÁ |
 | 1.49 | Dezembro 2026 | KAM-343, **decisão 10 do fundador (2026-12-15, «Sim, continua parada»)**: a conversa pausada pelo «PARAR» não volta a `bot` pelo «resolvido» no Chatwoot; só o «Continuar» a reactiva. A condição `pausa_sem_parar` deixa de ser *proposta*; o código não muda. | Equipa KAMBÁ |
-| 1.50 | Dezembro 2026 | **KAM-351 acrescentado e entregue no mesmo PR**, pela decisão do fundador de 2026-12-14 sobre a E3 da estrutura anti-bloqueio: a jornada do cliente contra o `staging` real depois de cada `aplicar` (`make jornada-staging`), ligada como gate G2 em aviso, com a proposta do destino que a Graph aceita. Depende do KAM-346 e do KAM-272, cujos `Bloqueia` o ganham. | Equipa KAMBÁ |
+| 1.50 | Dezembro 2026 | **KAM-351 acrescentado e entregue no mesmo PR**, pela decisão do fundador de 2026-12-14 sobre a E3 da estrutura anti-bloqueio: a jornada do cliente contra o `staging` real depois de cada `aplicar` (`make jornada-staging`), ligada como gate G2 em aviso, com a proposta do destino que a Graph aceita. Depende do KAM-346 e do KAM-272, cujos `Bloqueia` o ganham. Substitui o KAM-268, fechado pelo #436, e é o credor das onze caixas dele. | Equipa KAMBÁ |
