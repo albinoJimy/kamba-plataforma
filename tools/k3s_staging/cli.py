@@ -11,7 +11,7 @@ from pathlib import Path
 
 from kamba_yaml import YamlSubsetError
 
-from . import aplicar, atendimento, fonte, gerar, jobs, lint, valores, yaml_estrito
+from . import aplicar, atendimento, fonte, gerar, jobs, jornada, lint, valores, yaml_estrito
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -28,6 +28,8 @@ def main(argv: list[str] | None = None) -> int:
     valores.argumentos(s)
     t = comandos.add_parser("atendimento", help="a platform app e a conta da loja no Chatwoot, no no (KAM-333)")
     atendimento.argumentos(t)
+    j = comandos.add_parser("jornada", help="a jornada do cliente contra o staging real, no no: o gate G2 (KAM-351)")
+    jornada.argumentos(j)
     opcoes = analisador.parse_args(argv)
     raiz = opcoes.root.resolve()
     try:
@@ -41,6 +43,8 @@ def main(argv: list[str] | None = None) -> int:
             return valores.comando(raiz, opcoes)
         if opcoes.comando == "atendimento":
             return atendimento.comando(raiz, opcoes)
+        if opcoes.comando == "jornada":
+            return jornada.comando(raiz, opcoes)
         if opcoes.comando == "gerar":
             mudados = gerar.gerar(raiz, escrever=not opcoes.verificar)
             for ficheiro in mudados:

@@ -1,0 +1,347 @@
+"""A jornada do cliente em `staging` (KAM-351, G2): o guiao do no contra um `kubectl` falso."""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import hmac
+import io
+import json
+import os
+import random
+import re
+import subprocess
+import sys
+import tempfile
+import textwrap
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+from k3s_staging import aplicar, jornada
+
+RAIZ = Path(__file__).resolve().parents[3]
+SEGREDO = "segredo-da-app-de-ensaio"
+
+#: Um `kubectl` falso com uma pilha minima: o GWY confere a assinatura e cada mensagem tem a sua saida.
+#: `KAMBA_AVARIA` escolhe o defeito: `sem_saida` (a I1 falha), `token` (a Graph recusa por outra razao),
+#: `intruso` (outra pessoa escreve a loja na mesma hora), `repeticao` (o PARAR so tem a repeticao de um
+#: aviso anterior), `aceita` (a Graph aceita: a reactivacao mede-se).
+#: O HMAC do BSUID escreve-se aqui a partir do `identity/cripto.ts`, e nao do guiao: e o oraculo.
+KUBECTL = textwrap.dedent('''
+    import base64, hashlib, hmac, json, os, re, sys, uuid
+    estado_f = os.environ["KAMBA_ESTADO"]
+    d = json.load(open(estado_f))
+    args = sys.argv[1:]
+    avaria = os.environ.get("KAMBA_AVARIA", "")
+    def guardar():
+        json.dump(d, open(estado_f, "w"))
+    def agora():
+        d["relogio"] += 1
+        return "2026-12-15 08:00:%06.3f+00" % d["relogio"]
+    CHAVE = b"\\x07" * 32
+    def endpoint(bsuid):
+        texto = "kamba.identity.v1\\0bsuid\\0" + "00000000-0000-4000-8000-000000276001" + "\\0" + bsuid
+        return hmac.new(CHAVE, texto.encode(), hashlib.sha256).hexdigest()
+    def novo(bsuid):
+        c = str(uuid.uuid4())
+        d["contactos"].append([c, agora()]); d["modo"][c] = "consentimento"; d["endpoints"][endpoint(bsuid)] = c
+        return c
+    def saida(contacto, codigo="100", chave=None):
+        if avaria == "sem_saida":
+            return
+        estado = "sent" if avaria == "aceita" else "failed"
+        codigo = "" if avaria == "aceita" else "10" if avaria == "token" else codigo
+        d["saida"].append([str(uuid.uuid4()), contacto, estado, codigo, agora(), chave or "resp:" + uuid.uuid4().hex])
+    if args[:1] == ["apply"]:
+        sys.stdin.read()
+    elif "kamba-ambiente" in args:
+        print(os.environ.get("KAMBA_CLUSTER", "staging"), end="")
+    elif "secret" in args:
+        pepper = b"k-ensaio351:" + base64.b64encode(CHAVE)
+        print(json.dumps({"data": {"KAMBA_SECRET_META_APP_SECRET": base64.b64encode(b"@SEGREDO@").decode(),
+                                   "KAMBA_SECRET_PEPPER_CONTACT_HMAC": base64.b64encode(pepper).decode()}}), end="")
+    elif "deployment/gwy" in args:
+        e = json.loads(sys.stdin.read())
+        d["webhooks"].append(e["corpo"])
+        certa = "sha256=" + hmac.new(b"@SEGREDO@", e["corpo"].encode(), hashlib.sha256).hexdigest()
+        if e["assinatura"] != certa:
+            print("401"); guardar(); sys.exit(0)
+        m = json.loads(e["corpo"])["entry"][0]["changes"][0]["value"]["messages"][0]
+        quem = m["from_user_id"]
+        if avaria == "intruso" and not d["intruso"]:
+            # Outra pessoa escreve a loja pela primeira vez, antes da nossa mensagem: o contacto e mais novo.
+            d["intruso"] = novo("AO.1234567890")
+        c = d["por_bsuid"].get(quem)
+        if c is None:
+            c = d["por_bsuid"][quem] = novo(quem)
+        botao = m.get("interactive", {}).get("button_reply", {}).get("id")
+        texto = m.get("text", {}).get("body", "")
+        if botao == "continuar" and d["modo"][c] == "consentimento":
+            d["consentiu"].append(c); d["modo"][c] = "bot"; d["respostas"].append([str(uuid.uuid4()), c])
+        elif botao == "continuar" and d["modo"][c] == "pausada" and avaria == "aceita":
+            d["modo"][c] = "bot"
+        elif texto == "PARAR":
+            d["modo"][c] = "pausada"
+            if avaria == "repeticao":
+                # A confirmacao nao sai; sai a repeticao r1 de um aviso anterior, que nao e deste passo.
+                saida(c, chave="gate:aviso:" + c + ":r1")
+                print("200"); guardar(); sys.exit(0)
+        elif "pessoa" in texto:
+            d["modo"][c] = "humano"; d["passagens"].append(["h" + uuid.uuid4().hex, c, agora()])
+        saida(c)
+        print("200"); guardar()
+    elif "deployment/chatwoot" in args:
+        ids = json.loads(sys.stdin.read())
+        d["chatwoot_apagados"] += ids
+        print(json.dumps({"conversas": len(ids), "mensagens_do_cliente": len(ids), "contactos": len(ids)}))
+        guardar()
+    elif "deployment/postgres" in args:
+        q = sys.stdin.read()
+        d["consultas"].append(q)
+        nome = re.search(r"/\\*q:([a-z-]+)\\*/", q).group(1)
+        ids = re.findall(r"'([0-9a-f-]{36})'", q)
+        if nome == "canal":
+            print("waba-1|tel-1")
+        elif nome == "relogio":
+            print(agora())
+        elif nome == "contactos":
+            for h in re.findall(r"decode\\('([0-9a-f]{64})', 'hex'\\)", q):
+                if h in d["endpoints"]:
+                    print(d["endpoints"][h])
+        elif nome == "saida":
+            desde = re.search(r"created_at > '([^']+)'", q).group(1)
+            fora = re.search(r"idempotency_key !~ '([^']+)'", q)
+            for i, c, s, cod, t, chave in d["saida"]:
+                if c == ids[0] and t > desde and not (fora and re.search(fora.group(1), chave)):
+                    print("|".join([i, s, cod]))
+        elif nome == "modo":
+            print(d["modo"].get(ids[0], ""))
+        elif nome == "consentiu":
+            print(int(ids[0] in d["consentiu"]))
+        elif nome == "respostas":
+            for r, c in d["respostas"]:
+                if c == ids[0]:
+                    print(r + "|conv-" + c[:8])
+        elif nome in ("passagens", "todas-passagens"):
+            for h, c, _ in d["passagens"]:
+                if c in ids:
+                    print(h + "|waiting|7" if nome == "passagens" else h)
+        elif nome == "limpar":
+            d["limpos"] += sorted(set(ids)); d["contactos"] = [x for x in d["contactos"] if x[0] not in ids]
+            d["entradas_apagadas"] += re.findall(r"'(wamid\\.[^']+)'", q)
+        elif nome == "restante":
+            print(sum(1 for c, _ in d["contactos"] if c in ids))
+        guardar()
+''').replace("@SEGREDO@", SEGREDO)
+
+
+class TestFuncoes(unittest.TestCase):
+    """As funcoes puras do guiao, corridas sozinhas."""
+
+    def setUp(self) -> None:
+        self.f: dict = {"json": json, "hmac": hmac, "hashlib": hashlib, "re": re, "base64": base64}
+        exec(jornada.FUNCOES, self.f)  # noqa: S102 - o texto e deste modulo
+
+    def test_o_destino_e_sintetico_por_construcao(self) -> None:
+        aleatorio = random.Random(7)
+        for _ in range(200):
+            numero = self.f["numero_sintetico"](aleatorio)
+            self.assertRegex(numero, r"^999[0-9]{9}$")
+            # A Meta da BSUIDs `<pais>.<algarismos>`: `ZZ` e letras nunca sao de ninguem.
+            self.assertRegex(self.f["bsuid_sintetico"](aleatorio), r"^ZZ\.KAMBA-JORNADA-[0-9a-f]{16}$")
+
+    def test_o_desfecho_so_aceita_a_recusa_do_destino(self) -> None:
+        desfecho = self.f["desfecho"]
+        aceites, recusas = jornada.ACEITES, jornada.RECUSAS_DO_DESTINO
+        self.assertEqual(desfecho("delivered", "", aceites, recusas), "aceite")
+        self.assertEqual(desfecho("failed", "100", aceites, recusas), "recusado_pelo_destino")
+        # O token, a permissao, um erro sem codigo: e falha, nao destino.
+        for codigo in ("10", "190", "131000", ""):
+            self.assertEqual(desfecho("failed", codigo, aceites, recusas), "falhou", codigo)
+        self.assertEqual(desfecho("suppressed_by_human", "", aceites, recusas), "suprimido")
+        self.assertEqual(desfecho("queued", "", aceites, recusas), "pendente")
+
+    def test_a_assinatura_e_a_da_meta(self) -> None:
+        corpo = self.f["corpo_do_webhook"]("999000000001", "ZZ.x", "wamid.a", 1, {"type": "text"}, "w", "t")
+        self.assertEqual(
+            self.f["assinar"]("k", corpo), "sha256=" + hmac.new(b"k", corpo.encode(), hashlib.sha256).hexdigest()
+        )
+        mensagem = json.loads(corpo)["entry"][0]["changes"][0]["value"]["messages"][0]
+        self.assertEqual(mensagem["from_user_id"], "ZZ.x")
+
+    def test_o_hmac_do_bsuid_e_o_da_identidade(self) -> None:
+        # O vector escreve-se pela forma do `identity/cripto.ts` (`hmacDePesquisa`), a mao.
+        chave = bytes(range(32))
+        esperado = hmac.new(chave, b"kamba.identity.v1\x00bsuid\x00t-1\x00ZZ.x", hashlib.sha256).hexdigest()
+        versionada = "k1:" + base64.b64encode(chave).decode()
+        self.assertEqual(self.f["hmac_do_bsuid"](versionada, "t-1", "ZZ.x"), esperado)
+
+    def test_a_repeticao_de_um_aviso_reconhece_se_pela_chave(self) -> None:
+        # `chaveDaRepeticao` (`consentimento/contrato.ts`): `<raiz>:r<k>`, com o `:pausa` no fim.
+        for chave in ("g:a:r1", "g:a:r3:pausa"):
+            self.assertRegex(chave, self.f["REPETICAO"])
+        for chave in ("g:a", "g:a:pausa", "resp:r1x"):
+            self.assertNotRegex(chave, self.f["REPETICAO"])
+
+    def test_o_uuid_valido_nao_deixa_passar_sql(self) -> None:
+        self.assertTrue(self.f["uuid_valido"]("00000000-0000-4000-8000-000000276001"))
+        self.assertFalse(self.f["uuid_valido"]("x' OR '1'='1"))
+
+
+class TestGuiao(unittest.TestCase):
+    def setUp(self) -> None:
+        pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(pasta.cleanup)
+        self.pasta = Path(pasta.name)
+        (self.pasta / "kubectl.py").write_text(KUBECTL, encoding="utf-8")
+        self.estado = self.pasta / "estado.json"
+
+    def correr(self, **ambiente: str) -> subprocess.CompletedProcess[str]:
+        self.estado.write_text(json.dumps({
+            "relogio": 0, "webhooks": [], "contactos": [], "por_bsuid": {}, "modo": {}, "consentiu": [],
+            "respostas": [], "passagens": [], "saida": [], "consultas": [], "limpos": [], "chatwoot_apagados": [],
+            "endpoints": {}, "intruso": None, "entradas_apagadas": [],
+        }))
+        configuracao = {"POSTGRES_USER": "admin", "KAMBA_DB_NAME": "base"}
+        texto = jornada.guiao("staging", [sys.executable, str(self.pasta / "kubectl.py")], configuracao)
+        # O prazo da I1 encurta-se no ensaio: a avaria espera-o inteiro.
+        texto = texto.replace("PRAZO = ESPEC[\"prazo\"]", "PRAZO = 2").replace("time.sleep(5)", "")
+        return subprocess.run(
+            [sys.executable, "-"], input=texto, capture_output=True, text=True, timeout=300,
+            env={**os.environ, "KAMBA_ESTADO": str(self.estado), **ambiente},
+        )
+
+    def lido(self) -> dict:
+        return json.loads(self.estado.read_text())
+
+    def traco(self, feito: subprocess.CompletedProcess[str]) -> list[dict]:
+        return [json.loads(linha) for linha in feito.stdout.splitlines() if linha.startswith("{")]
+
+    def test_passa_e_limpa_os_dois_contactos(self) -> None:
+        feito = self.correr()
+        self.assertEqual(feito.returncode, 0, feito.stderr)
+        fim = self.traco(feito)[-1]
+        self.assertEqual((fim["passo"], fim["resultado"]), ("fim", "passou"))
+        self.assertEqual(fim["limpeza"]["contactos"], 2)
+        self.assertEqual(fim["limpeza"]["contactos_restantes"], 0)
+        d = self.lido()
+        self.assertEqual(len(d["limpos"]), 2)
+        self.assertEqual(len(d["chatwoot_apagados"]), 1)
+        # A reactivacao, com o destino a recusar, fica por medir e di-lo.
+        reactivacao = [p for p in self.traco(feito) if p["passo"] == "reactivacao"][0]
+        self.assertIn("por_medir", reactivacao)
+        # A entrada de cada mensagem sai tambem, pelo `wamid`.
+        wamids = [json.loads(c)["entry"][0]["changes"][0]["value"]["messages"][0]["id"] for c in d["webhooks"]]
+        self.assertEqual(sorted(d["entradas_apagadas"]), sorted(wamids))
+
+    def test_outra_pessoa_a_escrever_nao_e_o_contacto_nem_se_apaga(self) -> None:
+        feito = self.correr(KAMBA_AVARIA="intruso")
+        self.assertEqual(feito.returncode, 0, feito.stderr)
+        d = self.lido()
+        self.assertNotIn(d["intruso"], d["limpos"])
+        self.assertIn(d["intruso"], [c for c, _ in d["contactos"]])
+
+    def test_a_repeticao_de_um_aviso_anterior_nao_cumpre_a_i1(self) -> None:
+        feito = self.correr(KAMBA_AVARIA="repeticao")
+        self.assertEqual(feito.returncode, 1)
+        self.assertIn("I1: 'PARAR'", feito.stderr)
+
+    def test_com_a_graph_a_aceitar_a_reactivacao_mede_se(self) -> None:
+        feito = self.correr(KAMBA_AVARIA="aceita")
+        self.assertEqual(feito.returncode, 0, feito.stderr)
+        reactivacao = [p for p in self.traco(feito) if p["passo"] == "reactivacao"][0]
+        self.assertEqual(reactivacao["modo"], "bot")
+        self.assertNotIn("por_medir", reactivacao)
+
+    def test_o_traco_nao_leva_telefone_wamid_nem_texto(self) -> None:
+        feito = self.correr()
+        d = self.lido()
+        segredos_do_traco = {SEGREDO}
+        for corpo in d["webhooks"]:
+            valor = json.loads(corpo)["entry"][0]["changes"][0]["value"]
+            m = valor["messages"][0]
+            segredos_do_traco |= {m["from"], m["id"], m["from_user_id"]}
+            # O "PARAR" e tambem o nome do passo, uma constante da jornada: os outros textos nao aparecem.
+            if "text" in m and m["text"]["body"] != "PARAR":
+                segredos_do_traco.add(m["text"]["body"])
+        saida = feito.stdout + feito.stderr
+        for valor in segredos_do_traco:
+            self.assertNotIn(valor, saida)
+
+    def test_sem_saida_falha_a_i1_e_limpa_na_mesma(self) -> None:
+        feito = self.correr(KAMBA_AVARIA="sem_saida")
+        self.assertEqual(feito.returncode, 1)
+        self.assertIn("I1:", feito.stderr)
+        self.assertEqual(len(self.lido()["limpos"]), 1)
+
+    def test_outra_recusa_da_graph_e_falha(self) -> None:
+        feito = self.correr(KAMBA_AVARIA="token")
+        self.assertEqual(feito.returncode, 1)
+        falhado = [p for p in self.traco(feito) if p["ok"] is False][0]
+        self.assertEqual(falhado["saida"][0]["desfecho"], "falhou")
+
+    def test_um_cluster_que_nao_e_staging_recusa_antes_de_injectar(self) -> None:
+        feito = self.correr(KAMBA_CLUSTER="prod")
+        self.assertEqual(feito.returncode, 2)
+        self.assertEqual(self.lido()["webhooks"], [])
+
+
+class TestG2(unittest.TestCase):
+    """O G2 no `aplicar`: em aviso, e o «podes testar» so com a jornada verde."""
+
+    def correr_g2(self, codigo: int, **opcoes) -> tuple[int, str]:
+        saida = io.StringIO()
+        destino = argparse.Namespace(ambiente="staging", **opcoes)
+        with redirect_stdout(saida):
+            feito = aplicar.g2(RAIZ, destino, correr_jornada=lambda _r, _o: codigo)
+        return feito, saida.getvalue()
+
+    def test_verde_diz_podes_testar(self) -> None:
+        _, texto = self.correr_g2(0, jornada_ssh="root@no", jornada_chave=Path("k"))
+        self.assertIn(aplicar.PODES_TESTAR, texto)
+
+    def test_vermelho_nao_deixa_testar(self) -> None:
+        codigo, texto = self.correr_g2(1, jornada_ssh="root@no", jornada_chave=Path("k"))
+        self.assertEqual(codigo, 1)
+        self.assertNotIn(aplicar.PODES_TESTAR, texto)
+        self.assertIn(aplicar.NAO_TESTES, texto)
+
+    def test_sem_destino_diz_que_esta_por_medir(self) -> None:
+        _, texto = self.correr_g2(0, jornada_ssh=None, jornada_chave=None)
+        self.assertIn(aplicar.SEM_G2, texto)
+        self.assertNotIn(aplicar.PODES_TESTAR, texto)
+
+    def test_uma_excepcao_da_jornada_nao_sobe_ao_aplicar(self) -> None:
+        def rebenta(_r, _o):
+            raise FileNotFoundError("ssh")
+
+        saida = io.StringIO()
+        destino = argparse.Namespace(ambiente="staging", jornada_ssh="root@no", jornada_chave=Path("k"))
+        with redirect_stdout(saida), redirect_stderr(io.StringIO()):
+            self.assertEqual(aplicar.g2(RAIZ, destino, correr_jornada=rebenta), 1)
+        self.assertIn(aplicar.NAO_TESTES, saida.getvalue())
+
+    def test_o_aplicar_nao_muda_de_codigo_pelo_g2(self) -> None:
+        # Em aviso (KAM-351): o `correr` devolve o do `_aplicar` e chama o G2 so depois de um 0.
+        fonte = (RAIZ / "tools" / "k3s_staging" / "aplicar.py").read_text(encoding="utf-8")
+        self.assertIn("    if feito == 0:\n        g2(raiz, opcoes)\n    return feito\n", fonte)
+
+
+class TestConstantes(unittest.TestCase):
+    def test_o_guiao_e_ascii(self) -> None:
+        # O `ssh` manda-o em UTF-8, mas o `python3 -` do no e a consola daqui leem o que lhes da a gana.
+        jornada.guiao("staging", ["k"], {"POSTGRES_USER": "a", "KAMBA_DB_NAME": "b"}).encode("ascii")
+
+    def test_o_tenant_e_o_da_loja_de_ensaio(self) -> None:
+        texto = (RAIZ / "db" / "loja_staging.py").read_text(encoding="utf-8")
+        self.assertIn(f'TENANT = "{jornada.TENANT}"', texto)
+
+    def test_o_prazo_e_o_da_i1_do_g1(self) -> None:
+        texto = (RAIZ / "db" / "tests_jornadas" / "invariantes.py").read_text(encoding="utf-8")
+        self.assertIn(f"PRAZO_DA_SAIDA_S = {jornada.PRAZO_DA_SAIDA_S}", texto)
+
+
+if __name__ == "__main__":
+    unittest.main()

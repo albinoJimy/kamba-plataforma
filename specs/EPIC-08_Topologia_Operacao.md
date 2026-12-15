@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.92 |
+| Versão | 1.93 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -3772,7 +3772,7 @@ Que um comando, numa máquina só com Docker e Python, levante a pilha de dev, s
 
 ### Verificação dos Critérios de Aceitação
 
-**Fechado sem entrega, substituído pela E3 (o ticket que a sessão da E3 abre).** O fundador parou este ticket a 2026-12-01: queria um ambiente real num k3s dele, e não uma pilha verde contra simuladores. A 2026-12-15 decidiu fechá-lo («Sim, fecha-o»), porque a E3 corre a conversa do cliente ponta a ponta contra o *staging* real depois de cada instalação. Nenhum critério foi medido, e nenhum código deste ticket existe. O que dele ainda vale — o circuito seguido por identificador, o traço só com identificadores e o código de saída 0/1/2 — passa à E3 como credor.
+**Fechado sem entrega, substituído pela E3, que é o KAM-351 (EPIC-02).** O fundador parou este ticket a 2026-12-01: queria um ambiente real num k3s dele, e não uma pilha verde contra simuladores. A 2026-12-15 decidiu fechá-lo («Sim, fecha-o»), porque a E3 corre a conversa do cliente ponta a ponta contra o *staging* real depois de cada instalação. Nenhum critério foi medido, e nenhum código deste ticket existe. O que dele ainda vale — o circuito seguido por identificador, o traço só com identificadores e o código de saída 0/1/2 — passa à E3 como credor.
 
 | # | Critério | Estado | Evidência | Credor |
 |---|---|---|---|---|
@@ -4222,7 +4222,7 @@ Testes: a instalação repetida, o volume e o varrimento.
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-270, KAM-273 |
-| Bloqueia | KAM-275, KAM-276, KAM-278, KAM-279, KAM-280, KAM-281, KAM-294, KAM-310, KAM-350 |
+| Bloqueia | KAM-275, KAM-276, KAM-278, KAM-279, KAM-280, KAM-281, KAM-294, KAM-310, KAM-350, KAM-351 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `../infra/compose/docker-compose.staging.yml`, `../infra/compose/conjunto-reduzido.yaml`, `../tools/supply_chain/`, `../tools/compose_prod/lint.py`, `../infra/egress/`, `../db/bootstrap.py`, `../db/migrations/README.md` |
 
@@ -6823,3 +6823,4 @@ Medido na árvore do ramo `feature/KAM-344-projecto-kamba-no-cofre`, sobre a `ma
 | 1.90 | Dezembro 2026 | **KAM-346:** a lista fechada do bloco do KAM-293 ganha a linha `worker-canal-entrada` / `KAMBA_META_GRAPH_BASE`. A entrada e o HND (que não está no *compose* de `prod`) passam a ler a base da Graph só em `dev`, para o aviso de consentimento e as mensagens do HND irem ao Graph falso nas jornadas do cliente, e recusam-na fora de `dev`, como o consumidor. É a mesma entrada da `LISTA_FECHADA` do `tools/compose_prod`. | Equipa KAMBÁ |
 | 1.91 | Dezembro 2026 | O `Bloqueia` do **KAM-272** ganha o **KAM-350** (EPIC-01), que faz o `aplicar` recusar imagens e manifestos de um commit fora de `publico/main`. | Equipa KAMBÁ |
 | 1.92 | Dezembro 2026 | **KAM-268 fechado sem entrega**, por decisão do fundador de 2026-12-15 («Sim, fecha-o»): substituído pela E3 (o ticket que a sessão da E3 abre), a conversa sintética contra o *staging* real. As onze caixas ficam devolvidas à E3. | Equipa KAMBÁ |
+| 1.93 | Dezembro 2026 | O `Bloqueia` do **KAM-272** ganha o **KAM-351** (EPIC-02), que corre a jornada do cliente depois do `aplicar` como gate G2 em aviso. O fecho do **KAM-268** nomeia o ticket da E3 que o substitui: o KAM-351. | Equipa KAMBÁ |
