@@ -27,6 +27,9 @@
 #   8   regras neste ficheiro: as 4 linhas acima dao **5** regras (a fila da
 #       duas, uma por servico), mais **3** que NAO sao do §9.2 e vao marcadas
 #       como tal (`alvo_em_baixo`, e os dois do KAM-037)
+#   +3  do KAM-353, que tambem NAO sao do §9.2: as respostas do bot que nao
+#       chegam ao cliente (janela fechada, desistencia da Graph, supressao sem
+#       turno). Ficam **11**
 #
 # Uma regra sobre uma serie que ninguem produz nunca dispara, e um alerta que
 # nunca dispara **parece cobertura** — e pior do que a sua ausencia, porque
@@ -240,3 +243,57 @@ groups:
         annotations:
           resumo: O disjuntor do LLM abriu — o modelo ficou inalcancavel.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/degradacao-do-agr.md
+
+      # ------------------------------------ NAO SAO DO §9.2 (KAM-353, I1 e I3)
+      #
+      # Uma resposta do bot que nao chega ao cliente nao fica muda do nosso lado
+      # (ADR-L015 §P6, e as invariantes I1 e I3 da skill `conversa-do-cliente`).
+      # As tres series vem do `/metrics` do consumidor `outbound`, que as expoe
+      # desde o KAM-353; antes so a base as via. Nascem a 1 (o `exposicao()` da
+      # saida e o do guarda so emitem a serie etiquetada no primeiro
+      # acontecimento), e por isso levam o remedio do «nasceu» do cabecalho. A
+      # severidade e a janela de cada uma sao *proposta*.
+
+      # A Meta so aceita *template* com a janela de 24 h fechada, e a resposta do
+      # bot fica sem sair (`WINDOW_CLOSED`, sem chamada HTTP). Os orcamentos voltam
+      # a sair por *template* (`reemitir_pela_janela`); o resto nao, e sair por
+      # *template* espera por uma decisao do fundador (KAM-353).
+      - alert: resposta_com_janela_fechada
+        expr: 'increase(outbound_window_closed_total{motivo="WINDOW_CLOSED"}[15m]) > 0 or (outbound_window_closed_total{motivo="WINDOW_CLOSED"} > 0 unless outbound_window_closed_total{motivo="WINDOW_CLOSED"} offset 15m)'
+        for: 0m
+        labels:
+          severity: P3
+          componente: worker-canal
+        annotations:
+          resumo: Uma resposta do bot nao saiu porque a janela de 24 h do cliente fechou.
+          qual_tenant: Le-se do campo tenant_id do registo `janela_fechada`; a metrica nao leva etiqueta de tenant (OBS-I).
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/resposta-que-nao-chegou.md
+
+      # A Graph recusou de vez (`corrigir` ou `desistir` da tabela
+      # `ACCAO_DO_CODIGO`, ou um `repetir` que esgotou as tentativas). O registo
+      # diz qual: `envio_a_corrigir` pede uma correccao nossa, `envio_desistido`
+      # nao.
+      - alert: envio_desistido_pela_graph
+        expr: 'increase(outbound_window_closed_total{motivo="SEND_FAILED"}[15m]) > 0 or (outbound_window_closed_total{motivo="SEND_FAILED"} > 0 unless outbound_window_closed_total{motivo="SEND_FAILED"} offset 15m)'
+        for: 0m
+        labels:
+          severity: P2
+          componente: worker-canal
+        annotations:
+          resumo: A Graph recusou de vez uma resposta ao cliente; o codigo esta no registo e na `outbound_messages`.
+          qual_tenant: Le-se do campo tenant_id do registo `envio_a_corrigir` ou `envio_desistido` (OBS-I).
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/resposta-que-nao-chegou.md
+
+      # O guarda calou uma resposta do bot sem o instante do turno: falha fechada,
+      # e nada vai no lugar dela (I3). O contador **deve** ficar a zero
+      # (`modos/guarda.ts`): um so e defeito de ligacao.
+      - alert: resposta_suprimida_sem_turno
+        expr: 'increase(reply_suppressed_total{motivo="sem_turno"}[15m]) > 0 or (reply_suppressed_total{motivo="sem_turno"} > 0 unless reply_suppressed_total{motivo="sem_turno"} offset 15m)'
+        for: 0m
+        labels:
+          severity: P2
+          componente: worker-canal
+        annotations:
+          resumo: O guarda calou uma resposta do bot sem o instante do turno, e o cliente ficou sem ela.
+          qual_tenant: Le-se do campo tenant_id do registo `suprimido_sem_turno` (OBS-I).
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/resposta-que-nao-chegou.md

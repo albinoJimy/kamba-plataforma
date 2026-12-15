@@ -104,6 +104,14 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_ALTERNATIVAS"
       - "services/worker-canal/src/hnd_servidor.ts#MSG_ALTERNATIVAS"
 
+  # KAM-353, decisao D3 (proposta ao fundador): o de cima diz «escrever-me outra vez por aqui»,
+  # e em `pausada` quem escreve recebe o aviso de pausa. Sai so com KAMBA_TEXTOS_DA_PAUSA=ligada.
+  - id: alternativas_ao_fim_das_24h_proposta
+    texto: "Ainda não houve resposta de um colega. Pode ligar para a loja, escrever um e-mail, ou passar por lá. Se voltar a escrever-me por aqui, pode escolher continuar com o assistente ou falar com uma pessoa da loja."
+    accao_seguinte: "ligar, escrever um e-mail ou ir à loja; ou voltar a escrever, e escolher continuar ou falar com uma pessoa"
+    copias:
+      - "services/worker-canal/src/hnd_servidor.ts#TEXTOS_PROPOSTOS.alternativas"
+
   - id: vendedor_apresentacao_sem_nome
     texto: "Sou o assistente automático desta loja. Posso ajudar com produtos, preços e pedidos."
     accao_seguinte: "perguntar por produtos, preços ou pedidos"
@@ -129,6 +137,14 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_PAUSADA"
       - "services/worker-canal/src/hnd_servidor.ts#MSG_PAUSADA_POR_ABUSO"
+
+  # KAM-353, decisao D2 (proposta ao fundador): o de cima diz «é só escrever-me», e quem
+  # escreve recebe o aviso de pausa. Sai so com KAMBA_TEXTOS_DA_PAUSA=ligada.
+  - id: pausa_por_abuso_proposta
+    texto: "Vou fazer uma pausa nesta conversa. Se voltar a escrever-me, pode escolher continuar com o assistente ou falar com uma pessoa da loja."
+    accao_seguinte: "voltar a escrever, e escolher continuar ou falar com uma pessoa"
+    copias:
+      - "services/worker-canal/src/hnd_servidor.ts#TEXTOS_PROPOSTOS.pausaPorAbuso"
 
   - id: vendedor_saida_bloqueada
     texto: "Não consigo responder a isso por aqui. Prefere falar com um colega da loja?"

@@ -104,6 +104,27 @@ export const SILENCIO_DO_DONO_MS = 30 * 60 * 1_000;
 export const SEM_HUMANO_MS = 23 * 60 * 60 * 1_000;
 
 /**
+ * **O prazo da pausa** (KAM-353, invariante I2, padrão P2): uma conversa `pausada` cujo cliente
+ * não escreve há tanto tempo volta a `bot`, em silêncio, na volta do lote, e a próxima
+ * mensagem dele chega ao assistente. **Menos a pausa do «PARAR»**, que é *opt-out* do titular:
+ * só o «Continuar» dele a reactiva (decisão 10). Nem a que tem um colega à espera.
+ *
+ * *Proposta*, à espera do fundador (decisão D1 do KAM-353): o número e o desfecho. Corre só
+ * com `KAMBA_PAUSA_COM_PRAZO=ligada` no processo do lote (`VARIAVEL_DO_PRAZO_DA_PAUSA`),
+ * desligada por omissão. 24 h é o que a janela de serviço da Meta já dá: depois delas não sai
+ * texto nenhum ao cliente, e o que reabre a conversa é a mensagem dele.
+ */
+export const PRAZO_DA_PAUSA_MS = 24 * 60 * 60 * 1_000;
+
+/** A variável que liga o prazo da pausa no lote (KAM-353). Só o valor `ligada` a liga. */
+export const VARIAVEL_DO_PRAZO_DA_PAUSA = "KAMBA_PAUSA_COM_PRAZO";
+
+/** `true` só com `KAMBA_PAUSA_COM_PRAZO=ligada`: a flag nasce desligada (KAM-353, D1). */
+export function prazoDaPausaLigado(ambiente: Readonly<Record<string, string | undefined>>): boolean {
+  return (ambiente[VARIAVEL_DO_PRAZO_DA_PAUSA] ?? "").trim() === "ligada";
+}
+
+/**
  * O que a tabela de transições responde a um par (modo, gatilho).
  *
  * **Três respostas e não duas**, e a terceira é a que faz o resto funcionar:

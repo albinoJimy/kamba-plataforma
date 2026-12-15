@@ -353,3 +353,96 @@ tests:
             exp_annotations:
               resumo: O disjuntor do LLM abriu — o modelo ficou inalcancavel.
               runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/degradacao-do-agr.md
+
+  # ===================================== KAM-353: o que nao chega ao cliente
+
+  - interval: 1m
+    name: "resposta_com_janela_fechada: a primeira, serie nascida a 1 — TEM de disparar"
+    input_series:
+      - series: 'outbound_window_closed_total{motivo="WINDOW_CLOSED",job="consumidor",instance="consumidor-1:3012"}'
+        values: '_x20 1x60'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: resposta_com_janela_fechada
+        exp_alerts:
+          - exp_labels:
+              severity: P3
+              componente: worker-canal
+              motivo: WINDOW_CLOSED
+              job: consumidor
+              instance: consumidor-1:3012
+            exp_annotations:
+              resumo: "Uma resposta do bot nao saiu porque a janela de 24 h do cliente fechou."
+              qual_tenant: "Le-se do campo tenant_id do registo `janela_fechada`; a metrica nao leva etiqueta de tenant (OBS-I)."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/resposta-que-nao-chegou.md
+
+  - interval: 1m
+    name: "resposta_com_janela_fechada: uma vez e mais nada — resolve passada a janela"
+    input_series:
+      - series: 'outbound_window_closed_total{motivo="WINDOW_CLOSED",job="consumidor",instance="consumidor-1:3012"}'
+        values: '_x20 1x120'
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: resposta_com_janela_fechada
+        exp_alerts: []
+
+  - interval: 1m
+    name: "envio_desistido_pela_graph: a primeira, serie nascida a 1 — TEM de disparar"
+    input_series:
+      - series: 'outbound_window_closed_total{motivo="SEND_FAILED",job="consumidor",instance="consumidor-1:3012"}'
+        values: '_x20 1x60'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: envio_desistido_pela_graph
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: worker-canal
+              motivo: SEND_FAILED
+              job: consumidor
+              instance: consumidor-1:3012
+            exp_annotations:
+              resumo: "A Graph recusou de vez uma resposta ao cliente; o codigo esta no registo e na `outbound_messages`."
+              qual_tenant: "Le-se do campo tenant_id do registo `envio_a_corrigir` ou `envio_desistido` (OBS-I)."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/resposta-que-nao-chegou.md
+
+  - interval: 1m
+    name: "envio_desistido_pela_graph: uma vez e mais nada — resolve passada a janela"
+    input_series:
+      - series: 'outbound_window_closed_total{motivo="SEND_FAILED",job="consumidor",instance="consumidor-1:3012"}'
+        values: '_x20 1x120'
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: envio_desistido_pela_graph
+        exp_alerts: []
+
+  - interval: 1m
+    name: "resposta_suprimida_sem_turno: a primeira, serie nascida a 1 — TEM de disparar"
+    input_series:
+      - series: 'reply_suppressed_total{motivo="sem_turno",job="consumidor",instance="consumidor-1:3012"}'
+        values: '_x20 1x60'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: resposta_suprimida_sem_turno
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: worker-canal
+              motivo: sem_turno
+              job: consumidor
+              instance: consumidor-1:3012
+            exp_annotations:
+              resumo: "O guarda calou uma resposta do bot sem o instante do turno, e o cliente ficou sem ela."
+              qual_tenant: "Le-se do campo tenant_id do registo `suprimido_sem_turno` (OBS-I)."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/resposta-que-nao-chegou.md
+
+  - interval: 1m
+    name: "resposta_suprimida_sem_turno: uma vez e mais nada — resolve passada a janela"
+    input_series:
+      - series: 'reply_suppressed_total{motivo="sem_turno",job="consumidor",instance="consumidor-1:3012"}'
+        values: '_x20 1x120'
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: resposta_suprimida_sem_turno
+        exp_alerts: []
+

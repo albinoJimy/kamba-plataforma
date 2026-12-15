@@ -23,6 +23,7 @@ import {
   ESPERA_MAXIMA_DE_DEBITO_MS,
   Balde,
   ACCAO_DO_CODIGO,
+  accaoDoCodigo,
   CODIGOS_QUE_SE_REPETEM,
   eDefinitivo,
   CODIGO_DO_CARREGAMENTO,
@@ -291,10 +292,18 @@ describe("o backoff (criterio 6)", () => {
     assert.ok(!vaiRepetir(131047, 1));
   });
 
-  it("**a tabela codigo->accao: 10 e 131030 sao definitivos** (KAM-343, decisao 6A)", () => {
+  it("**fora da tabela a accao e `desistir`, nunca `repetir`** (KAM-353, ADR-L015 §P6)", () => {
+    for (const codigo of [131026, 131047, 131049, -1, null, undefined]) {
+      assert.equal(accaoDoCodigo(codigo), "desistir", String(codigo));
+    }
+    assert.equal(accaoDoCodigo(130429), "repetir");
+    assert.deepEqual(new Set(Object.values(ACCAO_DO_CODIGO)), new Set(["repetir", "corrigir"]));
+  });
+
+  it("**a tabela codigo->accao: 10 e 131030 sao `corrigir`, e definitivos** (KAM-343, decisao 6A; KAM-353)", () => {
     assert.deepEqual([...CODIGOS_QUE_SE_REPETEM].sort((a, b) => a - b), [1, 2, 130429]);
     for (const codigo of [10, 131030]) {
-      assert.equal(ACCAO_DO_CODIGO[codigo], "nao_repetir", String(codigo));
+      assert.equal(ACCAO_DO_CODIGO[codigo], "corrigir", String(codigo));
       assert.ok(eDefinitivo(codigo), String(codigo));
       assert.ok(!vaiRepetir(codigo, 1), String(codigo));
     }

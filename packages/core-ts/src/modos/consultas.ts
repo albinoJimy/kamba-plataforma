@@ -318,6 +318,51 @@ export const SQL_PAUSAR_POR_INACTIVIDADE = `
 `;
 
 /**
+ * O prazo da pausa (KAM-353, D1, *proposta* atrás da flag): devolve a `bot` as conversas
+ * `pausada` cujo cliente não escreve desde antes de `$2`. Idempotente pelo predicado, como o
+ * `SQL_PAUSAR_POR_INACTIVIDADE`: a linha sai da consulta quando deixa de estar em `$3`.
+ *
+ * **Ficam pausadas** (o lado seguro, como no `SQL_PAUSA_SEM_PARAR`):
+ * - a do «PARAR»: o cliente revogou o `marketing` desde a última passagem da conversa (ou
+ *   desde sempre, sem passagem). É *opt-out* do titular, e só o «Continuar» dele a reactiva
+ *   (decisão 10);
+ * - a que tem uma passagem `waiting`: um colega pode estar a caminho;
+ * - a sem `last_inbound_at`: sem relógio, não se adivinha.
+ *
+ * shortcut: a pausa do PARAR reconhece-se pela revogação desde a última passagem, como no
+ * `SQL_PAUSA_SEM_PARAR`; quem fez PARAR, «Continuar» e depois foi pausado por abuso ou
+ * degradação sem passagem pelo meio fica sem prazo (o «Continuar» não regista aceitação de
+ * `marketing`), e sai só pelo «Continuar». Revê-se com a decisão D1 do KAM-353, se o fundador
+ * a ligar: o modo precisa de guardar porque pausou.
+ *
+ * `$3` é a origem (`pausada`) e `$4` o destino (`bot`), passados por quem chama, como no
+ * `SQL_PAUSAR_POR_INACTIVIDADE`: o SQL não escreve modo nenhum à mão.
+ */
+export const SQL_REACTIVAR_PAUSAS_VENCIDAS = `
+  UPDATE platform.conversations AS c
+     SET mode = $4
+   WHERE c.tenant_id = $1
+     AND c.mode = ANY($3::text[])
+     AND c.last_inbound_at < $2
+     AND NOT EXISTS (
+           SELECT 1 FROM platform.handoffs AS h
+            WHERE h.tenant_id = c.tenant_id AND h.conversation_id = c.id AND h.status = 'waiting'
+         )
+     AND NOT EXISTS (
+           SELECT 1 FROM platform.consent_event AS e
+            WHERE e.tenant_id = c.tenant_id
+              AND e.contact_id = c.contact_id
+              AND e.purpose = 'marketing'
+              AND NOT e.accepted
+              AND e.registado_em >= COALESCE((
+                    SELECT max(h.opened_at) FROM platform.handoffs AS h
+                     WHERE h.tenant_id = c.tenant_id AND h.conversation_id = c.id
+                  ), '-infinity'::timestamptz)
+         )
+  RETURNING c.id::text AS id, c.contact_id::text AS contact_id
+`;
+
+/**
  * Registra um envio do bot que o guarda descartou. Como `kamba_app`, com
  * contexto.
  *

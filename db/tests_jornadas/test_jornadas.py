@@ -10,10 +10,12 @@ As jornadas correm pela ordem do nome; a que avaria o AGR repoe-no antes de sair
 
 from __future__ import annotations
 
+import contextlib
 import time
 import unittest
+import uuid
 
-from tests_jornadas.invariantes import ERRO_DO_ARNES, Cliente, InvarianteViolada, esperar
+from tests_jornadas.invariantes import ERRO_DO_ARNES, Cliente, InvarianteViolada, defeito, esperar
 from tests_jornadas.pilha import TEXTO_DO_AVISO, parar_a_pilha, pilha
 
 import semente_dev as semente
@@ -29,6 +31,16 @@ PEDIDO_DE_HUMANO = "quero falar com uma pessoa"
 #: A frase da confirmacao do PARAR que promete o que nao acontece (`parar.ts`,
 #: `TEXTO_DA_CONFIRMACAO_DO_PARAR`): a correccao aprovada tira-a.
 FRASE_FALSA_DO_PARAR = "respondemos como antes"
+
+#: O comeco das alternativas ao fim das 24 h, o de hoje e o proposto (`hnd_servidor.ts`,
+#: `MSG_ALTERNATIVAS` e `TEXTOS_PROPOSTOS.alternativas`).
+COMECO_DAS_ALTERNATIVAS = "Ainda não houve resposta de um colega"
+#: A promessa do texto de hoje que a conversa em `pausada` nao cumpre (KAM-353, D3): quem volta a
+#: escrever recebe o aviso da pausa, e nao o assistente.
+PROMESSA_DAS_ALTERNATIVAS = "escrever-me outra vez por aqui"
+
+#: O contador da saida que leva a desistencia e a janela fechada (`outbound/metricas.ts`).
+CONTADOR_DA_SAIDA = "outbound_window_closed_total"
 
 
 def setUpModule() -> None:  # noqa: N802
@@ -69,6 +81,49 @@ class Jornadas(unittest.TestCase):
         if not esperar(lambda: len(self._passagens(cliente)) > antes):
             raise InvarianteViolada("o pedido de uma pessoa nao abriu passagem")
         return str(self._passagens(cliente)[-1][0])
+
+    def _pausar_sem_parar(self, cliente: Cliente) -> None:
+        """A pausa do assistente (abuso, degradacao), posta pela base como na 07: sem «PARAR»."""
+        self.pilha.ler(
+            "UPDATE platform.conversations SET mode = 'pausada' WHERE contact_id = %s RETURNING 1",
+            cliente.contacto_id(),
+        )
+
+    def _envelhecer(self, cliente: Cliente) -> None:
+        """A ultima mensagem do cliente passa a ser de ha 25 h (a janela anda com ela: `conversations_janela_ck`)."""
+        self.pilha.ler(
+            "UPDATE platform.conversations SET last_inbound_at = now() - interval '25 hours', "
+            "window_expires_at = now() - interval '1 hour' WHERE contact_id = %s RETURNING 1",
+            cliente.contacto_id(),
+        )
+
+    @contextlib.contextmanager
+    def _janela_fechada(self, cliente: Cliente):
+        """Enquanto dura, a janela da conversa do cliente fica fechada, mesmo depois de ele escrever.
+
+        Um *trigger* de ensaio na base reescreve a entrada como de ha 25 h a cada actualizacao
+        da conversa: e a forma de levar uma resposta ate a saida com a janela da Meta fechada.
+        """
+        contacto = str(uuid.UUID(cliente.contacto_id()))
+        cursor = self.pilha.admin.cursor()
+        # O de uma corrida morta a meio (SIGKILL) sai primeiro: senao o CREATE TRIGGER falhava.
+        cursor.execute("DROP TRIGGER IF EXISTS kamba_jornada_janela_fechada ON platform.conversations")
+        cursor.execute(
+            "CREATE OR REPLACE FUNCTION platform.kamba_jornada_janela_fechada() RETURNS trigger "
+            "LANGUAGE plpgsql AS $$ BEGIN NEW.last_inbound_at := now() - interval '25 hours'; "
+            "NEW.window_expires_at := now() - interval '1 hour'; RETURN NEW; END $$"
+        )
+        cursor.execute(
+            "CREATE TRIGGER kamba_jornada_janela_fechada BEFORE UPDATE ON platform.conversations "
+            f"FOR EACH ROW WHEN (NEW.contact_id = '{contacto}') "
+            "EXECUTE FUNCTION platform.kamba_jornada_janela_fechada()"
+        )
+        try:
+            self._envelhecer(cliente)
+            yield
+        finally:
+            cursor.execute("DROP TRIGGER IF EXISTS kamba_jornada_janela_fechada ON platform.conversations")
+            cursor.execute("DROP FUNCTION IF EXISTS platform.kamba_jornada_janela_fechada()")
 
     # ------------------------------------------------------------ as jornadas
 
@@ -243,6 +298,8 @@ class Jornadas(unittest.TestCase):
         A I1 nao se pode cumprir para quem a Graph recusa; o que se afirma e o que a
         loja ve: a linha da saida em `failed`, com o codigo, sem repeticoes.
         """
+        # KAM-353 (P6): cada desistencia deixa rasto e conta para o alerta `envio_desistido_pela_graph`.
+        desistidas = self.pilha.contador(CONTADOR_DA_SAIDA, "SEND_FAILED")
         # Sem `subTest`: dentro dele o `expectedFailure` engolia um erro do arnes.
         for numero, codigo in ((RECUSADO_131030, 131030), (RECUSADO_10, 10)):
             # Com o BSUID que o Graph falso recusa: sem BSUID a saida recusa antes da rede.
@@ -258,6 +315,10 @@ class Jornadas(unittest.TestCase):
             time.sleep(10)
             if len(self.pilha.enviados_ao_graph(numero, cliente.utilizador)) > tentativas:
                 raise InvarianteViolada(f"a Graph recusou com {codigo} e a saida repetiu o envio")
+        # Exactamente duas: o 131030 e o 10 sao `corrigir`, sem reenvio; uma a mais era dupla contagem.
+        contadas = self.pilha.contador(CONTADOR_DA_SAIDA, "SEND_FAILED") - desistidas
+        if contadas != 2:
+            raise InvarianteViolada(f"P6: duas recusas definitivas da Graph e {contadas:.0f} contada(s) para o alerta")
 
     # KAM-333: quando o turno do AGR falha de vez o *job* fica em `failed` e o
     # cliente nao recebe nada. Correccao aprovada, entregue no #432/#433: uma mensagem final na falha
@@ -271,6 +332,99 @@ class Jornadas(unittest.TestCase):
             cliente.dizer("Tem bolo de chocolate?", rotulo="pergunta com o AGR avariado")
         finally:
             self.pilha.reparar_o_agr()
+        cliente.exigir_substitutas()
+
+    # KAM-353 (I1, D4): uma resposta livre com a janela de 24 h fechada nao sai (a Meta so aceita um
+    # *template*). Sem *template* aprovado, o minimo e o rasto e o alerta: o contador sobe.
+    def test_11_janela_fechada_deixa_rasto(self) -> None:
+        """A resposta que a janela fechada recusa conta para o alerta `resposta_com_janela_fechada`."""
+        cliente = Cliente(self.pilha)
+        cliente.consentir()
+        recusadas = self.pilha.contador(CONTADOR_DA_SAIDA, "WINDOW_CLOSED")
+        with self._janela_fechada(cliente):
+            cliente.escrever("Tem bolo de chocolate?")
+            if not esperar(lambda: self.pilha.contador(CONTADOR_DA_SAIDA, "WINDOW_CLOSED") > recusadas):
+                raise InvarianteViolada(
+                    f"I1/P6: a resposta com a janela fechada nao deixou rasto (saida: {cliente._saida()})"
+                )
+
+    # KAM-353, D4 (proposta ao fundador): fora da janela so sai um *template* aprovado pela Meta, e o
+    # produto nao tem nenhum para responder; a I1 nao se cumpre. Sai a marca com o *template*.
+    @defeito("janela_fechada_sem_template")
+    def test_12_janela_fechada_sem_template(self) -> None:
+        """Com a janela fechada, a pergunta do cliente tem uma saida util (um *template*)."""
+        cliente = Cliente(self.pilha)
+        cliente.consentir()
+        with self._janela_fechada(cliente):
+            cliente.dizer("Tem bolo de chocolate?", rotulo="pergunta com a janela fechada")
+
+    # KAM-353, D1 (proposta, atras da flag `KAMBA_PAUSA_COM_PRAZO`): a pausa do assistente
+    # (abuso, degradacao) volta a `bot` 24 h depois da ultima mensagem do cliente.
+    def test_13_pausa_com_prazo(self) -> None:
+        """Com a flag, a volta do lote devolve ao assistente a pausa vencida."""
+        cliente = Cliente(self.pilha)
+        cliente.consentir()
+        self._pausar_sem_parar(cliente)
+        self._envelhecer(cliente)
+        self.pilha.volta_dos_modos(prazo_da_pausa=True)
+        if cliente.modo() != "bot":
+            raise InvarianteViolada(f"I2: a pausa vencida nao voltou ao assistente (modo {cliente.modo()!r})")
+
+    # KAM-353, D1: sem a flag (o de hoje), a pausa do assistente nao tem prazo e so sai pelo
+    # «Continuar» do cliente (P2, I2). A marca sai quando o fundador ligar a flag por omissao.
+    @defeito("pausa_sem_prazo")
+    def test_14_pausa_sem_prazo(self) -> None:
+        """Sem a flag, a pausa vencida fica: a volta do lote nao a ve."""
+        cliente = Cliente(self.pilha)
+        cliente.consentir()
+        self._pausar_sem_parar(cliente)
+        self._envelhecer(cliente)
+        self.pilha.volta_dos_modos(prazo_da_pausa=False)
+        if cliente.modo() != "bot":
+            raise InvarianteViolada(f"I2: a pausa nao tem prazo (modo {cliente.modo()!r} passadas 25 h)")
+
+    # Decisao 10 (#433): a pausa do «PARAR» so sai pelo «Continuar» do cliente, com prazo ou sem ele.
+    def test_15_o_prazo_nao_toca_no_parar(self) -> None:
+        """Com a flag ligada, a pausa de quem disse «PARAR» fica, passadas 25 h."""
+        cliente = Cliente(self.pilha)
+        cliente.consentir()
+        cliente.dizer("PARAR")
+        if not esperar(lambda: cliente.modo() == "pausada", 30):
+            raise AssertionError(f"o «PARAR» nao pausou a conversa (modo {cliente.modo()!r})")
+        self._envelhecer(cliente)
+        self.pilha.volta_dos_modos(prazo_da_pausa=True)
+        if cliente.modo() != "pausada":
+            raise InvarianteViolada(f"decisao 10: o prazo reactivou uma pausa do «PARAR» (modo {cliente.modo()!r})")
+
+    # KAM-353, D3 (proposta, atras da flag `KAMBA_TEXTOS_DA_PAUSA`): as alternativas ao fim das
+    # 24 h prometem «escrever-me outra vez por aqui», e quem o faz, com a conversa em `pausada`,
+    # recebe o aviso da pausa e nao o assistente. A marca sai com o texto novo por omissao.
+    @defeito("alternativas_prometem_resposta")
+    def test_16_as_alternativas_dizem_o_que_acontece(self) -> None:
+        """Depois das alternativas, o que o texto promete a quem volta a escrever acontece."""
+        cliente = Cliente(self.pilha)
+        cliente.consentir()
+        passagem = self._pedir_humano(cliente)
+        # A passagem abriu ha 25 h sem colega: a volta pausa a conversa e o HND manda as alternativas.
+        self.pilha.ler(
+            "UPDATE platform.handoffs SET opened_at = now() - interval '25 hours' WHERE handoff_id = %s RETURNING 1",
+            passagem,
+        )
+        self.pilha.volta_dos_modos(prazo_da_pausa=False, passagens=True)
+
+        def alternativas() -> list[str]:
+            return [t for t in cliente.textos() if t.startswith(COMECO_DAS_ALTERNATIVAS)]
+
+        if not esperar(lambda: bool(alternativas())):
+            raise AssertionError(f"as alternativas nao chegaram ao cliente (modo {cliente.modo()!r})")
+        respostas = len(cliente.respostas_do_agente())
+        cliente.dizer("ola, ainda ai?", rotulo="texto depois das alternativas")
+        if PROMESSA_DAS_ALTERNATIVAS in alternativas()[-1] and not esperar(
+            lambda: len(cliente.respostas_do_agente()) > respostas, 30
+        ):
+            raise InvarianteViolada(
+                f"I2: as alternativas prometem o assistente e a conversa ficou em {cliente.modo()!r}"
+            )
         cliente.exigir_substitutas()
 
     def test_00_conversa_sa(self) -> None:

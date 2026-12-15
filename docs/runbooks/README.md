@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.12 |
+| Versão | 1.13 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -32,7 +32,7 @@
 | RB-K09 | [`RB-K09-flood-e-denial-of-wallet.md`](RB-K09-flood-e-denial-of-wallet.md) | Pico de um contacto ou IP; custo de LLM anómalo | P3 → P1 | `llm_sem_budget` (via RB-K03); manual | N2 |
 | RB-K10 | [`RB-K10-incidente-de-seguranca.md`](RB-K10-incidente-de-seguranca.md) | Incidente de segurança | P1 | **manual**, por desenho | — |
 
-Fora da lista fechada do §13 há mais dez: quatro que alertas reais apontam,
+Fora da lista fechada do §13 há mais onze: quatro que alertas reais apontam,
 [`degradacao-do-agr.md`](degradacao-do-agr.md) (KAM-037),
 [`orcamento-de-erro.md`](orcamento-de-erro.md) (KAM-082),
 [`trust-e-safety.md`](trust-e-safety.md) (KAM-200) e
@@ -43,7 +43,8 @@ alerta, [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md) (KAM-030),
 [`compra-real-staging.md`](compra-real-staging.md) (KAM-281) e
 [`../../ops/runbooks/secrets-export.md`](../../ops/runbooks/secrets-export.md)
 (KAM-010), e um cujo alerta é uma linha de uma vista e não uma regra Prometheus,
-[`churn.md`](churn.md) (KAM-117). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
+[`churn.md`](churn.md) (KAM-117). O KAM-353 acrescentou um, que alertas reais apontam:
+[`resposta-que-nao-chegou.md`](resposta-que-nao-chegou.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
 estes têm dono próprio. Entram nas duas listas do §5 porque a regra do §9.2 vale
 para eles também.
 
@@ -156,12 +157,13 @@ KAM-200 acrescentou o `kamba-trust.yml`, com as duas regras de Trust & Safety, a
 off-boarding, o KAM-203 a do recálculo da confiança no `kamba-trust.yml`, e o
 KAM-219 a da recusa da base sobre o tecto, no mesmo ficheiro, e o KAM-225 a
 da mesma recusa lida do registo do PostgreSQL e a do registo parado, ainda no
-mesmo; o `obs_lint` verifica o `runbook_url` das dezassete.
+mesmo; o KAM-353 as três do que não chega ao cliente no `kamba.yml`, com o
+[`resposta-que-nao-chegou.md`](resposta-que-nao-chegou.md); o `obs_lint` verifica o `runbook_url` das vinte.
 
 **Nenhum alerta foi removido nem alterado aqui.** Mudar o que dispara, ou para
 onde aponta, é do fundador; o que se entrega é a medição.
 
-### 5.1 As dezassete regras que existem, e para onde apontam
+### 5.1 As vinte regras que existem, e para onde apontam
 
 | Regra | Sev. | Aponta para | O runbook fala dela? | Nota |
 |---|---|---|---|---|
@@ -182,10 +184,13 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `confianca_tecto_escrita_recusada` | P2 | `trust-e-safety.md` | sim | KAM-219. Não é do §9.2; a severidade e a janela são *proposta*, e só vê o que passa pelo `tenant_guard` |
 | `confianca_tecto_recusado_no_registo` | P2 | `trust-e-safety.md` | sim | KAM-225. Não é do §9.2; a severidade e a janela são *proposta*, e lê o registo do PostgreSQL pelo `registo-pg` |
 | `registo_pg_registo_parado` | P2 | `trust-e-safety.md` | sim | KAM-225. Não é do §9.2; as duas horas são *proposta*. O recolector deixou de ver o registo |
+| `resposta_com_janela_fechada` | P3 | `resposta-que-nao-chegou.md` | sim | KAM-353. Não é do §9.2; a severidade e a janela são *proposta* |
+| `envio_desistido_pela_graph` | P2 | `resposta-que-nao-chegou.md` | sim | KAM-353. Não é do §9.2; a severidade e a janela são *proposta* |
+| `resposta_suprimida_sem_turno` | P2 | `resposta-que-nao-chegou.md` | sim | KAM-353. Não é do §9.2; o contador deve ficar a zero |
 
 ### 5.2 Lista A — alertas sem runbook
 
-**Entre as regras escritas: nenhuma.** As dezassete têm `runbook_url`, e o
+**Entre as regras escritas: nenhuma.** As vinte têm `runbook_url`, e o
 `tools/obs_lint` exige que o ficheiro exista.
 
 **Entre os alertas que o §9.2 pede e não estão escritos: um.** A linha
@@ -290,3 +295,4 @@ procedimento.
 | 1.10 | Novembro 2026 | **KAM-078 (preparação do lote 24)**: entra o [`deploy-e-reversao.md`](deploy-e-reversao.md) na lista dos que ficam fora do §13 (passam a nove) e nos procedimentos sem alerta do §5 (passam a quatro), com a nota de que a reversão que falha devia ter alerta e não tem. | Equipa KAMBÁ |
 | 1.11 | Novembro 2026 | **KAM-260**: recriar um serviço de `prod` para ler um segredo novo passa a escrever primeiro o ficheiro do serviço que o lançador carrega (ADR-L002 §8, *proposta*). | Equipa KAMBÁ |
 | 1.12 | Dezembro 2026 | **KAM-281**: entra o [`compra-real-staging.md`](compra-real-staging.md), o guião da compra real em `staging`, na lista dos que ficam fora do §13 (passam a dez) e nos procedimentos sem alerta do §5 (passam a cinco). | Equipa KAMBÁ |
+| 1.13 | Dezembro 2026 | **KAM-353**: entra o [`resposta-que-nao-chegou.md`](resposta-que-nao-chegou.md), o runbook das três regras novas do `kamba.yml` (`resposta_com_janela_fechada`, `envio_desistido_pela_graph`, `resposta_suprimida_sem_turno`), na lista dos que ficam fora do §13 (passam a onze) e na tabela do §5.1 (passam a vinte). | Equipa KAMBÁ |

@@ -205,7 +205,7 @@ import {
 import { ListaDeEspera, ListaSql, MetricasDaLista, type AvisoDaLista } from "@kamba/core-ts/capacidade";
 import { gatesDoGuiaNaBase } from "@kamba/core-ts/guia";
 import { projectarRestricao, type ConjuntoDoLote } from "@kamba/core-ts/qualidade";
-import { MaquinaDeModos, voltaDaInactividade, voltaDasPassagens } from "@kamba/core-ts/modos";
+import { MaquinaDeModos, prazoDaPausaLigado, voltaDaInactividade, voltaDasPassagens } from "@kamba/core-ts/modos";
 import { filaDoGuia } from "@kamba/core-ts/revisao";
 import { Hono } from "hono";
 import pg from "pg";
@@ -1162,11 +1162,13 @@ export function maquinaDoLote(app: ConjuntoDoLote): MaquinaDeModos {
  */
 export async function voltaDosModos(
   lote: ConjuntoDoLote,
-  maquina: Pick<MaquinaDeModos, "pausarPorInactividade">,
+  maquina: Pick<MaquinaDeModos, "pausarPorInactividade"> & Partial<Pick<MaquinaDeModos, "reactivarPausasVencidas">>,
   log: Pick<Logger, "info" | "error">,
+  /** KAM-353, D1: o prazo da pausa (`KAMBA_PAUSA_COM_PRAZO=ligada`), desligado por omissão. */
+  prazoDaPausa = prazoDaPausaLigado(process.env),
 ): Promise<void> {
   try {
-    const r = await voltaDaInactividade(lote, maquina);
+    const r = await voltaDaInactividade(lote, maquina, prazoDaPausa);
     if (r.falhas === 0) log.info({ outcome: "modos_inactividade_concluida" });
     else log.error({ outcome: "modos_inactividade_com_falhas", error_code: "pausa_falhou" });
   } catch {

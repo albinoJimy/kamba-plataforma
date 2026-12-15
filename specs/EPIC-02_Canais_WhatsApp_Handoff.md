@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Canais WhatsApp e Handoff |
-| Versão | 1.52 |
+| Versão | 1.53 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/10_Onboarding_Governanca.md` (§6–§7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
@@ -119,6 +119,7 @@ constante interpolada no nome, e não como texto literal.
 | KAM-343 | O cliente de WhatsApp nunca fica sem resposta: o canal com o colega, as mensagens que o guarda cala e as passagens órfãs | fix | L | P1 | KAM-329, KAM-333 |
 | KAM-346 | As jornadas do cliente pela pilha inteira e as invariantes do que lhe chega | chore | L | P1 | KAM-343 |
 | KAM-351 | O fundador era o primeiro a testar cada instalação de `staging`: a jornada do cliente corre sozinha depois do `aplicar`, e o «podes testar» espera por ela (G2, em aviso) | chore | M | P1 | KAM-346, KAM-272 |
+| KAM-353 | Os cinco desvios da conversa do cliente: a pausa sem prazo, os textos que prometem o que não acontece, a janela fechada em silêncio e as desistências sem rasto | fix | M | P1 | KAM-346, KAM-351, KAM-352 |
 
 ---
 
@@ -4618,7 +4619,7 @@ Testes: as suites do core-ts, do worker-canal e do AGR, e o WhatsApp em staging.
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-343 |
-| Bloqueia | KAM-351 |
+| Bloqueia | KAM-351, KAM-353 |
 | Responsável sugerido | Engenheiro de Plataforma, com o Engenheiro de Canais |
 | Documentos de referência | `../db/tests_jornadas/` (`pilha.py`, `invariantes.py`, `test_jornadas.py`), `../packages/core-ts/tests/modos.vivacidade.test.ts`, `../packages/core-ts/src/modos/transicoes.ts`, `../services/agr/tests/contadores_ast.py`, `../services/agr/tests/test_invariantes_do_cliente.py`, `../tools/meta-sim/src/graph.ts`, `../docs/adr/ADR-L016-jornadas-do-cliente-em-aviso.md`, `../docs/ci.md` §2 e §3 |
 
@@ -4676,7 +4677,7 @@ Testes: make ci-g1, as suites do core-ts, do meta-sim, do worker-canal e do AGR.
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-346, KAM-272 |
-| Bloqueia | — |
+| Bloqueia | KAM-353 |
 | Responsável sugerido | Engenheiro de Plataforma, com o Engenheiro de Canais |
 | Documentos de referência | `../tools/k3s_staging/jornada.py`, `../tools/k3s_staging/aplicar.py` (`g2`), `../Makefile` (alvo `jornada-staging`), `../db/tests_jornadas/invariantes.py`, `../docs/adr/ADR-L016-jornadas-do-cliente-em-aviso.md`, `../docs/ci.md` §3 (Gate G2), `../packages/core-ts/src/resposta/destinatario.ts`, `../packages/core-ts/src/consentimento/decisao.ts` |
 
@@ -4803,6 +4804,152 @@ inteira do `k3s_staging` (`python -m unittest discover -s k3s_staging/tests -t .
 
 ---
 
+## KAM-353 — Os cinco desvios da conversa do cliente: a pausa sem prazo, os textos que prometem o que não acontece, a janela fechada em silêncio e as desistências sem rasto
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-02 — Canais WhatsApp e Handoff |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P1 |
+| Estimativa | M |
+| Dependências | KAM-346, KAM-351, KAM-352 |
+| Bloqueia | — |
+| Responsável sugerido | Engenheiro de Canais |
+| Documentos de referência | `../.claude/skills/conversa-do-cliente/references/acontecimentos.md`, `../docs/adr/ADR-L015-padroes-partilhados-do-fluxo-do-cliente.md` (P2, P6), `../packages/core-ts/src/outbound/limites.ts`, `../packages/core-ts/src/outbound/adapter.ts`, `../packages/core-ts/src/modos/consultas.ts`, `../services/worker-canal/src/hnd_servidor.ts`, `../services/worker-canal/src/consumidor.ts`, `../canon/textos-ao-cliente.yaml`, `../docs/runbooks/resposta-que-nao-chegou.md` |
+
+### Contexto
+
+A tabela de acontecimentos da *skill* `conversa-do-cliente` (E8) marcou cinco linhas **DIVERGE**: o
+código não fazia o que as invariantes I1–I3 e os padrões P2 e P6 do ADR-L015 pedem. O fundador
+aprovou a estrutura anti-bloqueio (E1–E8) e mandou corrigi-las a 2026-12-15, com uma regra: o que
+precisa de decisão dele e é reversível entra **atrás de uma flag desligada**, com a proposta e a
+recomendação escritas aqui; o que não precisa entra ligado.
+
+### Objectivo
+
+Nenhum dos cinco desvios fica calado: cada um ou se corrige, ou deixa rasto e alerta e espera pela
+decisão do fundador atrás de uma flag.
+
+### Critérios de Aceitação
+
+- [x] **1. A pausa tem prazo (P2, I2), atrás da flag.** Com `KAMBA_PAUSA_COM_PRAZO=ligada`, a volta das 24 h do lote devolve a `bot` a conversa `pausada` cujo cliente não escreve há 24 h (`SQL_REACTIVAR_PAUSAS_VENCIDAS`). Fica pausada a do «PARAR» (decisão 10: só o «Continuar» a reactiva), a que tem uma passagem `waiting` e a sem relógio. Desligada por omissão: decisão **D1**.
+- [x] **2 e 3. Os textos da pausa e das alternativas não prometem o que não acontece, atrás da flag.** Os textos propostos estão em `canon/textos-ao-cliente.yaml` com a acção seguinte, e o HND manda-os com `KAMBA_TEXTOS_DA_PAUSA=ligada`. Decisões **D2** e **D3**. Medido: o guarda cala sempre o `MSG_ALTERNATIVAS` do AGR fora de `bot`. Em `bot` ele passa, e a promessa é verdadeira, porque o assistente responde (Detalhes).
+- [x] **4. A janela de 24 h fechada deixa rasto e alerta (I1), ligado.** Os processos que enviam (o consumidor, a entrada e o HND) expõem o `outbound_window_closed_total` no `/metrics`, e o alerta `resposta_com_janela_fechada` (P3) lê-o. A saída útil fora da janela precisa de um *template* aprovado pela Meta: decisão **D4**.
+- [x] **5. Cada desistência deixa rasto e alerta (P6), ligado.** A tabela de códigos ganha `corrigir`: o 131030 (ADR-L015 §P6) e o 10. Um código fora dela é `desistir` (`accaoDoCodigo`). Cada envio que o `Saida` larga deixa `envio_a_corrigir` ou `envio_recusado` no registo, com o código, e sobe o `outbound_window_closed_total{motivo="SEND_FAILED"}`, que o alerta `envio_desistido_pela_graph` (P2) lê. Vale para os três processos que enviam: o consumidor (respostas do AGR), a entrada (avisos do gate) e o HND (os textos dele), cada um com o registo no seu `/metrics`.
+- [x] **I3. Nenhuma supressão sem substituta, ligado.** Por construção, os motivos `modo`, `actividade_humana` e `opt_out` têm substituta: o aviso da pausa, o colega e a confirmação do PARAR. O `sem_turno` não tem. Passa a ter rasto: o `reply_suppressed_total` aparece no `/metrics` do consumidor, e o alerta `resposta_suprimida_sem_turno` (P2) lê-o.
+- [x] **As jornadas G1 e G2 com casos novos para cada desvio**, e a evidência nomeada (Verificação).
+
+### Detalhes Técnicos
+
+- **Os códigos (P6).** As fontes estão em `limites.ts`:
+  - **`repetir`:** o 130429 (CONFIRMADO, E1 §5); o 1 e o 2 (o significado é **NÃO VERIFICADO** na E1; vêm do KAM-015).
+  - **`corrigir`:** o 131030 (a acção é a do ADR-L015 §P6, aprovado); o 10 (a decisão 6A do KAM-343). O significado dos dois é **INDÍCIO** (documentação pública da Cloud API), **NÃO VERIFICADO** na E1.
+  - O 131047 (fora da janela) e o 131049 (frequência por utilizador) ficam fora da tabela, com o reenvio único que já tinham.
+  - Um código sem linha é `desistir` no `Saida`: não se repete ali, deixa registo e conta para o alerta. Numa resposta do AGR, o efeito ainda faz o reenvio único 60 s depois (KAM-227) quando o código não é `corrigir` nem ambíguo, e a mesma resposta pode contar duas vezes: o contador conta tentativas largadas, não respostas.
+  - O `-1` (a Graph sem resposta legível) conta também: é ambíguo, e o runbook di-lo.
+- **Os alertas** são três regras novas em `infra/compose/prometheus/regras/kamba.yml`, com testes promtool. Todas usam o remédio dos contadores que nascem a 1 e apontam para o *runbook* `docs/runbooks/resposta-que-nao-chegou.md`. Severidades e janelas são **proposta**: não foram calibradas.
+- **Os textos novos não são constantes `MSG_*`.** O *hook* da E8 (`padroes_e8.py`) recusa um `MSG_*` novo no código do produto. Por isso os dois textos vivem no objecto `TEXTOS_PROPOSTOS` de `hnd_servidor.ts`, registado no catálogo com cópia `OBJECTO.chave` (o `lint_cliente` aceita-a). Os textos de hoje ficam como estão até à decisão.
+- **O `MSG_ALTERNATIVAS` do AGR** sai com a chave `<h>:timeout`, e o do HND com `hnd:<h>:timeout`. As chaves diferem.
+  - Fora de `bot`, o guarda cala o do AGR. Ensaio: `modos.test.ts`, «a medicao do KAM-353».
+  - Em `bot` passa, em dois casos:
+    - na passagem órfã, de propósito;
+    - na corrida em que o cliente toca «Continuar» entre a retoma e o envio. Esse cliente recebe as duas mensagens.
+  - Alinhar as chaves não resolve a corrida: uma supressão escreve a linha com a chave e bloquearia o envio do HND. Fica dito, sem correcção.
+  - O `MSG_PAUSADA` do AGR entra depois da pausa, e o guarda cala-o sempre (KAM-343). O texto que chega ao cliente é o do HND.
+- **Os limites do prazo da pausa** (D1, proposta):
+  - quem fez PARAR, «Continuar» e foi depois pausado por abuso ou degradação, sem passagem pelo meio, fica sem prazo: a revogação antiga ainda casa (o mesmo critério do `SQL_PAUSA_SEM_PARAR`), e sai pelo «Continuar». Está como `shortcut:` no SQL;
+  - uma conversa `humano` sem passagem `waiting` e com o cliente calado há 24 h pode ser pausada e reactivada na mesma volta, com dois `mode_changed` (PLAUSÍVEL, não medido).
+- **O prazo da pausa não conta transição nem tem gatilho próprio.** Um gatilho `prazo_da_pausa` exige emenda do dicionário canónico. O evento sai com a origem `cliente_reactivou` e o registo diz `modo_reactivado_pelo_prazo_da_pausa`. A emenda vai com a D1.
+
+#### Decisões ao fundador
+
+- **D1 — o prazo da pausa.** **Recomendado:** ligar `KAMBA_PAUSA_COM_PRAZO`. Uma pausa do assistente (abuso, degradação) volta a `bot`, em silêncio, 24 h depois da última mensagem do cliente. Ficam fora o «PARAR» e a passagem com colega à espera. Com a decisão vai a emenda do dicionário (o gatilho `prazo_da_pausa`). Alternativas:
+  - outro prazo (o `PRAZO_DA_PAUSA_MS` é um só valor);
+  - avisar o cliente ao reactivar, o que leva um texto novo e, fora da janela, um *template*;
+  - não ter prazo, mantendo a I2 só pelo «Continuar».
+- **D2 — o texto da pausa por abuso.** **Recomendado:** ligar `KAMBA_TEXTOS_DA_PAUSA`, com «Vou fazer uma pausa nesta conversa. Se voltar a escrever-me, pode escolher continuar com o assistente ou falar com uma pessoa da loja.» O de hoje («é só escrever-me») promete uma conversa que a pausa não dá: quem escreve recebe o aviso da pausa.
+- **D3 — o texto das alternativas ao fim das 24 h.** **Recomendado:** a mesma flag, com «Ainda não houve resposta de um colega. Pode ligar para a loja, escrever um e-mail, ou passar por lá. Se voltar a escrever-me por aqui, pode escolher continuar com o assistente ou falar com uma pessoa da loja.» A cópia do AGR fica, porque só sai em `bot`, onde a promessa é verdadeira.
+- **D4 — a janela fechada.** **Recomendado:** um *template* *utility* aprovado pela Meta para responder fora das 24 h. Exemplo: «Recebemos a sua mensagem. Toque em Continuar para retomarmos a conversa.» A saída passa a usá-lo quando a recusa for `WINDOW_CLOSED`. Até lá ficam o rasto e o alerta. O texto, a categoria e a aprovação são do fundador e da Meta. O preço da categoria fica **NÃO VERIFICADO**.
+
+### Testes Requeridos
+
+- **`outbound.limites`:** a tabela com `corrigir`; fora dela, `desistir`.
+- **`outbound.adapter`:** cada desistência deixa a acção no registo e o `SEND_FAILED` contado.
+- **`consumidor`:** o `/metrics` expõe os contadores da saída e dos modos.
+- **`modos.ligacao`:** a flag do prazo desligada por omissão; ligada, a volta chama a reactivação.
+- **`tests_bd/modos.bd`:** com base real, a pausa vencida sai; a recente, a sem relógio, a do PARAR, a com colega e a de `humano` ficam; a operação é idempotente.
+- **`modos`:** a medição do `MSG_ALTERNATIVAS` do AGR.
+- **`hnd_espelho`:** os textos de hoje por omissão; os propostos só com a flag.
+- **promtool:** dois testes por regra nova.
+- **G1:**
+  - a 09 com o contador das desistências;
+  - jornadas 11 a 16 (Verificação).
+- **G2:** a desistência com rasto (`jornada_da_desistencia`), com três ensaios contra o `kubectl` falso.
+
+### Definition of Done
+
+- [x] Critérios satisfeitos, com a evidência de cada um.
+- [x] As decisões D1–D4 escritas, cada uma com a recomendação; nada ligado que precise delas.
+- [x] Nenhum telefone, `wamid`, segredo ou endereço do nó no repositório.
+- [x] Revisão adversarial uma vez, com os achados resolvidos (Verificação).
+- [ ] A medição em `staging` (G3): a G2 verde depois da fusão, lida no registo do Job do `puxar`.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-353 da KAMBÁ (os cinco desvios da tabela de acontecimentos).
+Lê .claude/skills/conversa-do-cliente/references/acontecimentos.md, o ADR-L015 (P2, P6) e as invariantes I1-I4.
+Objectivo: cada desvio corrigido, ou com rasto e alerta e a decisão do fundador atrás de uma flag desligada.
+Regras: texto ao cliente e mudança de gate são decisão do fundador; o reversível entra atrás de uma flag.
+Testes: os do core-ts e do worker-canal, promtool, obs_lint, lint_cliente, G1 (tests_jornadas) e G2 (k3s_staging).
+```
+
+### Verificação dos Critérios de Aceitação
+
+Medido a 2026-12-15 sobre a `publico/main` `55eba280`. A toolchain correu em Docker
+(`node:24.21.0-trixie-slim`, `prom/prometheus:v3.7.3`).
+
+| Critério | Estado | Evidência |
+|---|---|---|
+| 1. A pausa com prazo | **satisfeito, atrás da flag** | Ensaio de base `o prazo da pausa (KAM-353, D1)` (`tests_bd/modos.bd.test.ts`). G1: `test_13_pausa_com_prazo` (passa com a flag); `test_14_pausa_sem_prazo` (`@defeito("pausa_sem_prazo")`, o de hoje); `test_15_o_prazo_nao_toca_no_parar` (decisão 10). A volta é a do lote (`tests/apoio/volta_dos_modos.ts`) |
+| 2 e 3. Os textos | **proposta, atrás da flag** | `hnd_espelho.test.ts` («os textos da pausa»). G1: `test_16_as_alternativas_dizem_o_que_acontece` (`@defeito("alternativas_prometem_resposta")`): sai a marca quando o texto novo for o de omissão. Pausa por abuso: o G1 não a provoca ponta a ponta (o abuso vem da guarda do AGR), e fica no ensaio do HND |
+| 4. A janela fechada | **rasto e alerta; saída útil por decidir (D4)** | G1: `test_11_janela_fechada_deixa_rasto` (o contador `WINDOW_CLOSED` sobe); `test_12_janela_fechada_sem_template` (`@defeito("janela_fechada_sem_template")`, a I1). Alerta `resposta_com_janela_fechada` com testes promtool |
+| 5. As desistências | **satisfeito** | `outbound.adapter.test.ts` («cada desistencia deixa rasto e alerta»); `outbound.limites.test.ts`. G1: `test_09_erro_definitivo_da_graph` conta as duas recusas no `/metrics`. G2: `jornada_da_desistencia`, com os ensaios `test_cada_desistencia_da_graph_conta_para_o_alerta`, `test_uma_desistencia_sem_rasto_falha_e_limpa_na_mesma` e `test_o_pod_que_reinicia_a_meio_e_inconclusivo_e_nao_verde` |
+| I3. A supressão | **satisfeito** | `consumidor.test.ts` (o `/metrics` traz o `reply_suppressed_total`); alerta `resposta_suprimida_sem_turno` com testes promtool; a G2 regista as supressões `sem_turno` da corrida |
+| G1 e G2 | **G2 por medir depois da fusão** | O G1 corre no CI (em aviso). O G2 corre no `puxar` depois da instalação, e lê-se no registo do Job |
+
+**Ensaios corridos:**
+
+- **core-ts:** `modos`, `modos.ligacao`, `outbound.limites`, `outbound.adapter` e `resposta` — 226, 0 falhas.
+- **worker-canal:** `hnd_espelho`, `consumidor` e `entrada` — 81, 0 falhas (depois da revisão adversarial).
+- **onboarding-web:** `lote` — 44, 0 falhas.
+- **Typecheck:** `tsc` dos três pacotes sem erros.
+- **promtool:** `test rules` — SUCCESS.
+- **obs_lint:** `lint` com 0 achados; canário a morder; suite com 96 ensaios, OK.
+- **lint_cliente:** `check` dá os mesmos 38 achados da `main`, nenhum novo; canário a morder.
+- **G2:** `python -m unittest k3s_staging.tests.test_jornada` — 28 ensaios, OK.
+
+**Revisão adversarial:** uma, por um agente sem o contexto do autor, sobre o diff inteiro. Dez achados; o que se fez a cada um:
+
+- **ALTA 1, CONFIRMADO — a G2 contava as linhas `failed` das três saídas contra o contador de uma só.** A entrada e o HND montavam o `Saida` com um registo de métricas privado, que nenhum `/metrics` expunha: a confirmação do PARAR recusada pelo destino deixava a G2 vermelha. Corrigido na raiz: a entrada e o HND contam no `METRICAS_DA_SAIDA` e expõem-no (ensaios no `entrada.test.ts` e no `hnd_espelho.test.ts`); a G2 soma os três processos e conta só as linhas com um código de `RECUSAS_DO_DESTINO`; a G1 soma as três portas. O falso da G2 confere que lê os três.
+- **MÉDIA 2, CONFIRMADO — o alerta e a prosa cobriam só as respostas do AGR.** Resolvido pelo 1; o critério 5, a *skill* e o *runbook* dizem os três processos.
+- **MÉDIA 3, CONFIRMADO — o registo dizia `envio_desistido` antes do reenvio único do efeito (KAM-227).** O registo volta a `envio_recusado` (o nome de antes) para o que não é `corrigir`; o contador conta tentativas largadas, e o *runbook* e os Detalhes dizem que uma resposta pode contar duas.
+- **MÉDIA 4, CONFIRMADO na leitura — PARAR, «Continuar» e depois uma pausa sem passagem fica sem prazo.** Limite declarado da D1, com `shortcut:` no SQL: o critério é o do `SQL_PAUSA_SEM_PARAR`, e o cliente sai pelo «Continuar» (a I2 cumpre-se; falta só o prazo).
+- **BAIXA/MÉDIA 5, CONFIRMADO — o `-1` (sem resposta legível) conta como desistência «pela graph».** Fica a contar (é envio largado e ambíguo); o *runbook* tem a entrada dele.
+- **BAIXA 6, PLAUSÍVEL — pausar e reactivar na mesma volta.** Limite declarado nos Detalhes.
+- **BAIXA 7, CONFIRMADO — sem gatilho próprio.** Já declarado; vai com a emenda da D1.
+- **BAIXA 8, PLAUSÍVEL — o *trigger* de ensaio de uma corrida morta.** Corrigido: `DROP TRIGGER IF EXISTS` antes do `CREATE`.
+- **BAIXA 9, CONFIRMADO — a 09 aceitava contagem a mais.** Corrigido: exige exactamente 2.
+- **BAIXA 10, CONFIRMADO — prosa.** Corrigida nos Detalhes, na *skill* e no *runbook*.
+
+**Depois da revisão, medido no compose de `staging`:** a entrada e o HND têm duas réplicas, e cada Pod conta só o que enviou. A G2 lê o `/metrics` de **todos os Pods** dos três processos (`pods_de`, pela etiqueta `app.kubernetes.io/name`; a conta do `puxar` já tem `get`/`list` em `pods`). O falso dá duas réplicas por serviço, e o ensaio confere que se leram as seis. **Gate 8:** as mutações do 10 e do 131030 passam a «voltam a repetir» (`corrigir` → `repetir`), e as duas do SQL dos modos levam contexto que as torna únicas; mais duas novas mordem o prazo da pausa (o PARAR e o colega à espera). `--aplicaveis`: 1406 conferidas, 0 não aplicáveis. As duas do `outbound` foram corridas à mão em Docker: 4 falhas em cada uma. As do `modos` dependem da base, e ficam para a prova nocturna.
+
+**O portão que teria apanhado cada desvio.** A G1 é o portão das 11 a 16 e da 09; a G2 é o da
+desistência em `staging`; os três alertas são o portão em produção.
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | # | Risco / item | Estado | Decisão ligada | Mitigação / critério de saída |
@@ -4893,3 +5040,4 @@ inteira do `k3s_staging` (`python -m unittest discover -s k3s_staging/tests -t .
 | 1.50 | Dezembro 2026 | **KAM-333 entregue.** A verificação dos nove critérios foi medida em *staging* a 2026-12-15, com a main `7efb2d54`: a *platform app*, a conta, a *inbox* e o *agent bot* do Chatwoot, o `worker-canal-hnd` com o `KAMBA_HND_URL`, as v3 publicadas do pedido de humano, do `resolved`, da pausa e do «Continuar», o consentimento até ao AGR, e o tecto do AGR (9,7 s < 10 s). Os critérios 7 e 8 fecham-se em código; a prova viva vai no reteste do fundador (KAM-343). O critério 4 lê-se pela emenda 1.171 (a degradação pausa). | Equipa KAMBÁ (redigido por agente) |
 | 1.51 | Dezembro 2026 | **KAM-351 acrescentado e entregue no mesmo PR**, pela decisão do fundador de 2026-12-14 sobre a E3 da estrutura anti-bloqueio: a jornada do cliente contra o `staging` real depois de cada `aplicar` (`make jornada-staging`), ligada como gate G2 em aviso, com a proposta do destino que a Graph aceita. Depende do KAM-346 e do KAM-272, cujos `Bloqueia` o ganham. Substitui o KAM-268, fechado pelo #436, e é o credor das onze caixas dele. | Equipa KAMBÁ |
 | 1.52 | Dezembro 2026 | **KAM-351, a correcção do G2 no `puxar`:** o G2 pedia o `ssh` do nó e a instalação automática nunca o corria; corre agora sempre, com o `kubectl` do `aplicar`, e o guião deixou de ler o Secret. Portão: `test_o_staging_do_puxar_corre_o_g2`. | Equipa KAMBÁ |
+| 1.53 | Dezembro 2026 | **KAM-353 acrescentado e entregue no mesmo PR**, pela ordem do fundador de 2026-12-15 sobre os cinco desvios DIVERGE da tabela de acontecimentos (E8): as desistências e a janela fechada com rasto e alerta, o `reply_suppressed_total` exposto, e a pausa com prazo e os textos da pausa atrás de flags desligadas, com as decisões D1–D4 ao fundador. Depende do KAM-346, do KAM-351 e do KAM-352, cujos `Bloqueia` o ganham. | Equipa KAMBÁ (redigido por agente) |

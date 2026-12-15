@@ -120,7 +120,7 @@ import {
   consentimentoPelaMaquina,
   tratadorDoEcho,
 } from "@kamba/core-ts/modos";
-import { type ClienteSql as ClienteSqlDaSaida, estagioDosStatuses } from "@kamba/core-ts/outbound";
+import { METRICAS_DA_SAIDA, type ClienteSql as ClienteSqlDaSaida, estagioDosStatuses } from "@kamba/core-ts/outbound";
 import {
   CanalSemCredencialError,
   type EnviarResposta,
@@ -606,7 +606,7 @@ export function criarApp(registo?: Logger): Hono {
     // KAM-231: e as do MED, que corre neste processo desde que recebe a foto do dono.
     // KAM-327: e as da maquina de modos e da coexistencia, que correm aqui.
     // KAM-329: e as do `ConsentGate`, cujo `consent_blocked_total` diz «sem texto».
-    c.text(`${METRICAS_DO_WORKER.exposicao()}${METRICAS_DO_CHR.exposicao()}${METRICAS_DA_GUARDA.exposicao()}${METRICAS_DA_MIDIA.exposicao()}${METRICAS_DOS_MODOS.exposicao()}${METRICAS_DA_COEXISTENCIA.exposicao()}${METRICAS_DO_CONSENTIMENTO.exposicao()}`, 200, {
+    c.text(`${METRICAS_DO_WORKER.exposicao()}${METRICAS_DO_CHR.exposicao()}${METRICAS_DA_GUARDA.exposicao()}${METRICAS_DA_MIDIA.exposicao()}${METRICAS_DOS_MODOS.exposicao()}${METRICAS_DA_COEXISTENCIA.exposicao()}${METRICAS_DO_CONSENTIMENTO.exposicao()}${METRICAS_DA_SAIDA.exposicao()}`, 200, {
       "content-type": "text/plain; version=0.0.4; charset=utf-8",
     }),
   );
@@ -972,6 +972,8 @@ export async function envioDaEntrada(a: ArranqueDoAviso): Promise<EnviarResposta
         devolver: () => {},
       }),
       ...(a.log === undefined ? {} : { log: a.log }),
+      // KAM-353: as desistências e a janela fechada dos avisos contam no registo que o `/metrics` expõe.
+      metricas: METRICAS_DA_SAIDA,
     });
 }
 

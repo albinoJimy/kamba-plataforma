@@ -545,6 +545,22 @@ describe("a guarda pre-envio (criterio 2)", () => {
     });
   }
 
+  it("**a medicao do KAM-353: o MSG_ALTERNATIVAS do AGR so e calado fora de `bot`**", async () => {
+    // O AGR enfileira as alternativas no `handoff_close` com a chave `<handoff>:timeout`, e o
+    // HND manda as dele com `hnd:<handoff>:timeout` e `doBot: false`. As duas chaves diferem,
+    // e por isso so o guarda impede a do AGR de sair em duplicado. Ele cala-a em `humano` e
+    // em `pausada` (a passagem expirou em atendimento humano); **deixa-a passar em `bot`**: a
+    // passagem orfa (de proposito: o HND nao manda as dele) e a conversa que voltou a `bot`
+    // entre a retoma e o envio (o «Continuar» do cliente), que recebe as duas.
+    const alternativas = pedido({ idempotencyKey: "h1:timeout", corpo: { tipo: "texto", texto: "alternativas" } });
+    for (const [modo, passa] of [["humano", false], ["pausada", false], ["bot", true]] as const) {
+      bd = new BaseFalsa(CONSULTAS);
+      bd.semear(CONVERSA, { contact_id: CONTACTO, mode: modo, last_human_activity_at: null });
+      const d = await avaliar({ comTenant: bd.comTenant(), metricas }, alternativas);
+      assert.equal(d.passa, passa, modo);
+    }
+  });
+
   it("o PARAR depois do inicio do turno descarta com motivo `opt_out` (KAM-333, 3A)", async () => {
     bd.semear(CONVERSA, {
       contact_id: CONTACTO,

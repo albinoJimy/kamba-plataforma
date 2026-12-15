@@ -256,6 +256,8 @@ export function passagemPelaMaquina(d: DependenciasDaPassagem): {
 export interface VoltaDaInactividade {
   readonly tenants: number;
   readonly pausadas: number;
+  /** As pausas vencidas que voltaram a `bot` (KAM-353, D1). Zero com a flag desligada. */
+  readonly reactivadas: number;
   readonly eventos: number;
   /** Quantos tenants falharam. A falha de um não pára os outros. */
   readonly falhas: number;
@@ -273,10 +275,13 @@ export interface VoltaDaInactividade {
  */
 export async function voltaDaInactividade(
   lote: { query(sql: string): Promise<{ readonly rows: readonly Readonly<Record<string, unknown>>[] }> },
-  maquina: Pick<MaquinaDeModos, "pausarPorInactividade">,
+  maquina: Pick<MaquinaDeModos, "pausarPorInactividade"> & Partial<Pick<MaquinaDeModos, "reactivarPausasVencidas">>,
+  /** KAM-353, D1: o prazo da pausa, só com a flag `KAMBA_PAUSA_COM_PRAZO` ligada. */
+  prazoDaPausa = false,
 ): Promise<VoltaDaInactividade> {
   const { rows } = await lote.query(SQL_TENANTS_DA_INACTIVIDADE);
   let pausadas = 0;
+  let reactivadas = 0;
   let eventos = 0;
   let falhas = 0;
   for (const linha of rows) {
@@ -284,11 +289,16 @@ export async function voltaDaInactividade(
       const r = await maquina.pausarPorInactividade(String(linha.tenant_id));
       pausadas += r.pausadas;
       eventos += r.eventos.length;
+      if (prazoDaPausa && maquina.reactivarPausasVencidas !== undefined) {
+        const v = await maquina.reactivarPausasVencidas(String(linha.tenant_id));
+        reactivadas += v.pausadas;
+        eventos += v.eventos.length;
+      }
     } catch {
       falhas += 1;
     }
   }
-  return { tenants: rows.length, pausadas, eventos, falhas };
+  return { tenants: rows.length, pausadas, reactivadas, eventos, falhas };
 }
 
 /** O que uma volta das passagens fez. Em números: o registo não leva tenants. */

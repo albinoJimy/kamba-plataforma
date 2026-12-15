@@ -54,6 +54,7 @@ import {
   type Modo,
   type Resposta,
   type ResultadoDaMudanca,
+  PRAZO_DA_PAUSA_MS,
   SEM_HUMANO_MS,
 } from "./contrato.ts";
 import {
@@ -64,6 +65,7 @@ import {
   SQL_PAUSA_POR_DEGRADACAO,
   SQL_PAUSA_SEM_PARAR,
   SQL_PAUSAR_POR_INACTIVIDADE,
+  SQL_REACTIVAR_PAUSAS_VENCIDAS,
   SQL_REGISTAR_ACTIVIDADE_HUMANA,
   SQL_TRANCAR_CONVERSA,
 } from "./consultas.ts";
@@ -370,6 +372,42 @@ export class MaquinaDeModos {
       }
       if (ids.length > 0) {
         this.#log?.info({ outcome: "modo_pausado_por_inactividade", tenant_id: tenantId });
+      }
+      return { pausadas: ids.length, ids, eventos };
+    });
+  }
+
+  /**
+   * **O prazo da pausa** (KAM-353, I2; *proposta* D1, atrás da flag `KAMBA_PAUSA_COM_PRAZO`,
+   * que é o lote quem lê): devolve a `bot`, em silêncio, as conversas `pausada` cujo cliente
+   * não escreve há `PRAZO_DA_PAUSA_MS`, menos a do «PARAR» e a que tem um colega à espera
+   * (ver `SQL_REACTIVAR_PAUSAS_VENCIDAS`). Idempotente pelo predicado, e por tenant, como o
+   * `pausarPorInactividade`.
+   *
+   * A origem é a da célula do «Continuar» (`cliente_reactivou` → `bot`), lida da tabela: é a
+   * mesma saída, por relógio em vez de por gesto. **Não conta em
+   * `conv_mode_transitions_total`**: a etiqueta é o gatilho, e um gatilho próprio
+   * (`prazo_da_pausa`) é uma emenda do dicionário que espera pela decisão D1.
+   */
+  async reactivarPausasVencidas(tenantId: string): Promise<ResultadoDaInactividade> {
+    const origens = origensDe("cliente_reactivou", "bot");
+    const limite = new Date(this.#agora().getTime() - PRAZO_DA_PAUSA_MS);
+    return this.#comTenant(tenantId, async (cliente) => {
+      const resultado = await cliente.query(SQL_REACTIVAR_PAUSAS_VENCIDAS, [tenantId, limite, origens, "bot"]);
+      const ids: string[] = [];
+      const eventos: string[] = [];
+      for (const linha of resultado.rows) {
+        const id = linha.id;
+        const contactId = linha.contact_id;
+        if (typeof id !== "string" || typeof contactId !== "string") {
+          throw new ConversaIlegivelError("o `id` ou o `contact_id` da conversa reactivada nao veio como texto");
+        }
+        ids.push(id);
+        const eventoId = await this.#emitirSeHouverPorta(cliente, tenantId, id, contactId, "bot");
+        if (eventoId !== null) eventos.push(eventoId);
+      }
+      if (ids.length > 0) {
+        this.#log?.info({ outcome: "modo_reactivado_pelo_prazo_da_pausa", tenant_id: tenantId });
       }
       return { pausadas: ids.length, ids, eventos };
     });

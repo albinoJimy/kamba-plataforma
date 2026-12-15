@@ -381,7 +381,7 @@ class Pilha:
             ),
             porta,
         )
-        porta = porta_livre()
+        porta = self.porta_do_consumidor = porta_livre()
         self._esperar(
             self._node(
                 "services/worker-canal", "src/consumidor.ts",
@@ -398,7 +398,7 @@ class Pilha:
             ),
             porta,
         )
-        porta = porta_livre()
+        porta = self.porta_da_entrada = porta_livre()
         self._esperar(
             self._node(
                 "services/worker-canal", "src/entrada.ts",
@@ -513,6 +513,38 @@ class Pilha:
                 or (bsuid is not None and (p.get("corpo") or {}).get("recipient") == bsuid)
             )
         ]
+
+    def contador(self, nome: str, motivo: str) -> float:
+        """A soma de `nome{motivo="..."}` nos tres processos que enviam ao cliente (o consumidor
+        das respostas, a entrada dos avisos e o HND dos textos dele); 0 antes de nascer."""
+        serie = f'{nome}{{motivo="{motivo}"}} '
+        total = 0.0
+        for porta in (self.porta_do_consumidor, self.porta_da_entrada, self.porta_do_hnd):
+            codigo, corpo = pedir("GET", porta, "/metrics")
+            if codigo != 200:
+                raise AssertionError(f"o /metrics da porta {porta} respondeu {codigo}")
+            for linha in corpo.decode().splitlines():
+                if linha.startswith(serie):
+                    total += float(linha[len(serie):])
+        return total
+
+    def volta_dos_modos(self, prazo_da_pausa: bool, passagens: bool = False) -> None:
+        """Uma volta das 24 h dos modos, a do lote (`tests/apoio/volta_dos_modos.ts`), e espera por ela.
+
+        Com `passagens`, a seguir a volta das passagens por concluir, pela fila `hnd-espelho`.
+        """
+        extra = {"KAMBA_LOTE_DB_URL": url_da_base("batch"), "KAMBA_APP_DB_URL": url_da_base("app"),
+                 "KAMBA_QUEUE_URL": self.ambiente["KAMBA_QUEUE_URL"] if passagens else ""}
+        if prazo_da_pausa:
+            extra["KAMBA_PAUSA_COM_PRAZO"] = "ligada"
+        processo = node.lancar("services/onboarding-web", "tests/apoio/volta_dos_modos.ts",
+                               {**self.ambiente, **extra}, "volta-dos-modos")
+        if not esperar_por(lambda: not processo.vivo(), ARRANQUE):
+            processo.parar()
+            raise AssertionError("a volta dos modos nao acabou")
+        texto = processo.parar()
+        if "feita" not in texto or "modos_inactividade_concluida" not in texto:
+            raise AssertionError(f"a volta dos modos falhou: {texto[-800:]}")
 
     def ler(self, consulta: str, *valores) -> list[tuple]:
         cursor = self.admin.cursor()

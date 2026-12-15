@@ -28,6 +28,9 @@ import {
   SQL_PASSAGEM_DA_CONVERSA,
   SQL_PASSAGEM_EXISTE,
   avisoAoCliente,
+  TEXTOS_PROPOSTOS,
+  VARIAVEL_DOS_TEXTOS_DA_PAUSA,
+  textosDaPausa,
   respostaDoAgente,
   tratarDoEspelho,
 } from "../src/hnd_servidor.ts";
@@ -262,6 +265,20 @@ test("o aviso do HND sai com doBot false e a chave que lhe dao (KAM-343)", async
 
 test("os textos do HND nao prometem um colega que ninguem chamou (KAM-343, criterio 4)", () => {
   assert.doesNotMatch(MSG_PAUSADA_POR_ABUSO, /colega/);
+});
+
+test("**os textos da pausa: os de hoje por omissao, os propostos so com a flag** (KAM-353, D2 e D3)", () => {
+  assert.deepEqual(textosDaPausa({}), { abuso: MSG_PAUSADA_POR_ABUSO, alternativas: MSG_ALTERNATIVAS });
+  assert.deepEqual(textosDaPausa({ [VARIAVEL_DOS_TEXTOS_DA_PAUSA]: "sim" }).abuso, MSG_PAUSADA_POR_ABUSO);
+  const propostos = textosDaPausa({ [VARIAVEL_DOS_TEXTOS_DA_PAUSA]: "ligada" });
+  assert.deepEqual(propostos, { abuso: TEXTOS_PROPOSTOS.pausaPorAbuso, alternativas: TEXTOS_PROPOSTOS.alternativas });
+  // P10: em `pausada`, escrever da o aviso com o «Continuar» e o «Falar com a loja», e nao o
+  // assistente. Os propostos dizem isso, e nao prometem um colega a caminho.
+  for (const texto of Object.values(propostos)) {
+    assert.doesNotMatch(texto, /é só escrever|escrever-me outra vez/);
+    assert.match(texto, /pode escolher continuar com o assistente ou falar com uma pessoa da loja/);
+  }
+  assert.equal(VARIAVEL_DOS_TEXTOS_DA_PAUSA, "KAMBA_TEXTOS_DA_PAUSA");
 });
 
 test("**a resposta do colega conta como actividade humana** (KAM-343): a volta das 24 h nao pausa uma conversa atendida", async () => {
@@ -575,4 +592,11 @@ test("**o turno que o AGR perdeu de vez avisa o cliente em `bot`, e so em `bot`*
     await tratarDoEspelho("assistente_falhou/wamid.X", { tenant_id: T, conversation_id: V, wamid: "wamid.X" }, fora.com, { enviar: e.enviar });
     assert.equal(e.enviados.length, 0, String(modo));
   }
+});
+
+test("KAM-353: o /metrics do HND expoe a saida dos textos do HND (desistencias e janela fechada)", async () => {
+  const { criarApp } = await import("../src/hnd_servidor.ts");
+  const texto = await (await criarApp().request("/metrics")).text();
+  assert.match(texto, /^# TYPE outbound_window_closed_total counter$/m);
+  assert.match(texto, /^# TYPE reply_suppressed_total counter$/m);
 });

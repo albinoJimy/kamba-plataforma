@@ -29,7 +29,8 @@ SEGREDO = "segredo-da-app-de-ensaio"
 #: fica anotado, e o guiao nunca o pode fazer (a trava do `aplicar`, e a conta `puxador` nao o deixa).
 #: `KAMBA_AVARIA` escolhe o defeito: `sem_saida` (a I1 falha), `token` (a Graph recusa por outra razao),
 #: `intruso` (outra pessoa escreve a loja na mesma hora), `repeticao` (o PARAR so tem a repeticao de um
-#: aviso anterior), `aceita` (a Graph aceita: a reactivacao mede-se).
+#: aviso anterior), `aceita` (a Graph aceita: a reactivacao mede-se), `sem_rasto` (o consumidor nao conta
+#: a desistencia, o defeito do KAM-353), `reinicio` (o contador do consumidor volta a zero a meio).
 #: O HMAC do BSUID escreve-se aqui a partir do `identity/cripto.ts`, e nao do guiao: e o oraculo.
 KUBECTL = textwrap.dedent('''
     import base64, hashlib, hmac, json, os, re, sys, uuid
@@ -56,6 +57,8 @@ KUBECTL = textwrap.dedent('''
         estado = "sent" if avaria == "aceita" else "failed"
         codigo = "" if avaria == "aceita" else "10" if avaria == "token" else codigo
         d["saida"].append([str(uuid.uuid4()), contacto, estado, codigo, agora(), chave or "resp:" + uuid.uuid4().hex])
+        if estado == "failed" and avaria != "sem_rasto":
+            d["send_failed"] = d.get("send_failed", 0) + 1
     d["kubectl"].append(args[:2])
     lancador = "/run/kamba/lancador.sh" in args
     if args[:1] == ["apply"] or "apply" in args:
@@ -65,6 +68,21 @@ KUBECTL = textwrap.dedent('''
     elif "secret" in args or "secrets" in args:
         d["leu_o_secret"] = True
         print("Error from server (Forbidden): secrets is forbidden", file=sys.stderr); sys.exit(1)
+    elif args[2:4] == ["get", "pods"]:
+        # Duas replicas por servico, como a entrada e o HND em `staging`.
+        nome = [a for a in args if a.startswith("app.kubernetes.io/name=")][0].split("=", 1)[1]
+        print("pod/%s-a" % nome); print("pod/%s-b" % nome)
+    elif any("/metrics" in a for a in args):
+        # O `/metrics` de cada Pod que envia: o falso poe a contagem toda no 1.o Pod do consumidor, 0 nos outros.
+        if "pod/worker-canal-consumidor-a" in args:
+            lidas = d.get("metricas_lidas", 0); d["metricas_lidas"] = lidas + 1
+            valor = 0 if avaria == "reinicio" and lidas else d.get("send_failed", 0) + (5 if avaria == "reinicio" else 0)
+        else:
+            valor = 0
+        print('outbound_window_closed_total{motivo="SEND_FAILED"} %d' % valor)
+        print('reply_suppressed_total{motivo="sem_turno"} 0', end="")
+        d.setdefault("metricas_de", []).append([a for a in args if a.startswith("pod/")][0])
+        guardar()
     elif "deployment/worker-canal-entrada" in args:
         e = json.loads(sys.stdin.read())
         print(json.dumps([endpoint(e["bsuid"])] if lancador else []))
@@ -136,6 +154,9 @@ KUBECTL = textwrap.dedent('''
         elif nome == "limpar":
             d["limpos"] += sorted(set(ids)); d["contactos"] = [x for x in d["contactos"] if x[0] not in ids]
             d["entradas_apagadas"] += re.findall(r"'(wamid\\.[^']+)'", q)
+        elif nome == "falhadas":
+            recusas = re.findall(r"'([0-9]+)'", q.split("IN (")[-1])
+            print(sum(1 for _, c, s, cod, *_ in d["saida"] if c in ids and s == "failed" and cod in recusas))
         elif nome == "restante":
             print(sum(1 for c, _ in d["contactos"] if c in ids))
         guardar()
@@ -189,6 +210,18 @@ class TestFuncoes(unittest.TestCase):
         for chave in ("g:a", "g:a:pausa", "resp:r1x"):
             self.assertNotRegex(chave, self.f["REPETICAO"])
 
+    def test_o_contador_le_a_serie_da_exposicao(self) -> None:
+        texto = ('# TYPE outbound_window_closed_total counter\n'
+                 'outbound_window_closed_total{motivo="SEND_FAILED"} 3\n'
+                 'outbound_window_closed_total{motivo="WINDOW_CLOSED"} 1\n')
+        contador = self.f["contador"]
+        self.assertEqual(contador(texto, "outbound_window_closed_total", "SEND_FAILED"), 3.0)
+        self.assertEqual(contador(texto, "outbound_window_closed_total", "WINDOW_CLOSED"), 1.0)
+        # A serie que ainda nao nasceu vale 0; e um prefixo do nome nao e o nome.
+        self.assertEqual(contador(texto, "outbound_window_closed_total", "SEND"), 0.0)
+        self.assertEqual(contador(texto, "outbound_window_closed", "SEND_FAILED"), 0.0)
+        self.assertEqual(contador(None, "outbound_window_closed_total", "SEND_FAILED"), 0.0)
+
     def test_o_uuid_valido_nao_deixa_passar_sql(self) -> None:
         self.assertTrue(self.f["uuid_valido"]("00000000-0000-4000-8000-000000276001"))
         self.assertFalse(self.f["uuid_valido"]("x' OR '1'='1"))
@@ -240,6 +273,30 @@ class TestGuiao(unittest.TestCase):
         # A entrada de cada mensagem sai tambem, pelo `wamid`.
         wamids = [json.loads(c)["entry"][0]["changes"][0]["value"]["messages"][0]["id"] for c in d["webhooks"]]
         self.assertEqual(sorted(d["entradas_apagadas"]), sorted(wamids))
+
+    def test_cada_desistencia_da_graph_conta_para_o_alerta(self) -> None:
+        # KAM-353 (P6): o destino sintetico e recusado; cada linha `failed` sobe o contador do consumidor.
+        feito = self.correr()
+        self.assertEqual(feito.returncode, 0, feito.stderr)
+        passo = [p for p in self.traco(feito) if p["passo"] == "desistencia com rasto"][0]
+        self.assertTrue(passo["ok"])
+        self.assertGreater(passo["falhadas"], 0)
+        self.assertEqual(passo["contadas"], passo["falhadas"])
+        # Todos os Pods dos tres processos que enviam, antes e depois.
+        self.assertEqual(sorted(set(self.lido()["metricas_de"])),
+                         sorted("pod/%s-%s" % (n, p) for n in ("worker-canal-consumidor", "worker-canal-entrada",
+                                                               "worker-canal-hnd") for p in "ab"))
+
+    def test_uma_desistencia_sem_rasto_falha_e_limpa_na_mesma(self) -> None:
+        feito = self.correr(KAMBA_AVARIA="sem_rasto")
+        self.assertEqual(feito.returncode, 1)
+        self.assertIn("P6:", feito.stderr)
+        self.assertEqual(len(self.lido()["limpos"]), 2)
+
+    def test_o_pod_que_reinicia_a_meio_e_inconclusivo_e_nao_verde(self) -> None:
+        feito = self.correr(KAMBA_AVARIA="reinicio")
+        self.assertEqual(feito.returncode, 1)
+        self.assertIn("inconclusivo", feito.stderr)
 
     def test_outra_pessoa_a_escrever_nao_e_o_contacto_nem_se_apaga(self) -> None:
         feito = self.correr(KAMBA_AVARIA="intruso")

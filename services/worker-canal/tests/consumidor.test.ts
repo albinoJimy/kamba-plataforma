@@ -34,6 +34,7 @@ import {
   SaidaSemPortasError,
   VARIAVEL_DA_BASE_DA_GRAPH,
   ambienteDoOutbound,
+  criarApp,
   efeitoDoConsumidor,
   exigirOrdemNosPagamentos,
   portasDoOutbound,
@@ -108,6 +109,15 @@ describe("o efeito do consumidor, pelo nome (KAM-224)", () => {
     tomar: async () => ligacaoQueNaoServe,
     devolver: () => {},
   };
+
+  it("**o /metrics expoe as recusas da saida e as supressoes do guarda** (KAM-353, I1 e I3)", async () => {
+    // As regras `resposta_com_janela_fechada`, `envio_desistido_pela_graph` e
+    // `resposta_suprimida_sem_turno` leem estas duas; sem elas no `/metrics` do consumidor o
+    // alerta nunca dispara.
+    const texto = await (await criarApp().request("/metrics")).text();
+    assert.match(texto, /^# TYPE outbound_window_closed_total counter$/m);
+    assert.match(texto, /^# TYPE reply_suppressed_total counter$/m);
+  });
 
   it("o outbound recusa arrancar sem o cliente da Meta e sem o destinatário, e nomeia os dois", () => {
     assert.throws(
