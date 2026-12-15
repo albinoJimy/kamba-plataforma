@@ -15,6 +15,8 @@ import { CABECALHO_INTERNO, TECTO_DA_MENSAGEM, criarAppDoHnd } from "../src/hnd.
 const T = "11111111-1111-4111-8111-111111111111";
 const C = "22222222-2222-4222-8222-222222222222";
 const V = "33333333-3333-4333-8333-333333333333";
+/** Uma conversa cuja transicao falha na base (KAM-333, 3A). */
+const FALHA = "44444444-4444-4444-8444-444444444444";
 const PEDIDO = { tenant_id: T, contact_id: C, conversation_id: V, handoff_id: "h1", motivo: "m", resumo: "r" };
 
 function app(estado: "waiting" | "degraded" | "resumed", aceite = true, mudou = true) {
@@ -31,6 +33,7 @@ function app(estado: "waiting" | "degraded" | "resumed", aceite = true, mudou = 
     maquina: {
       async disparar(alvo, gatilho) {
         disparados.push([alvo.tenantId, alvo.conversationId, gatilho]);
+        if (alvo.conversationId === FALHA) throw new Error("base em baixo");
         if (alvo.conversationId !== V) throw new ConversaDesconhecidaError();
         return { resposta: { tipo: "transita", para: "pausada" }, modo: "pausada", mudou, ganhou: true, eventoId: null };
       },
@@ -215,4 +218,22 @@ test("a pausa por handoff_degradado avisa o cliente, e so quando mudou o modo (K
   await post(d.hono, "/internal/modos/pausa", { ...corpo, conversation_id: C }, cab);
   await esperar();
   assert.deepEqual(d.avisados, []);
+});
+
+test("a pausa da degradacao que falha avisa na mesma; a do abuso nao (KAM-333, 3A)", async () => {
+  // O AGR deixou de compor o aviso quando esta rota responde 200: sem isto, uma pausa
+  // falhada deixava o cliente sem mensagem nenhuma.
+  const cab = { [CABECALHO_INTERNO]: "certa" };
+  const esperar = () => new Promise((r) => setImmediate(r));
+  const a = app("waiting");
+  await post(a.hono, "/internal/modos/pausa", { tenant_id: T, conversation_id: FALHA, motivo: "handoff_degradado" }, cab);
+  await esperar();
+  await esperar();
+  assert.deepEqual(a.avisados, [[T, FALHA, "handoff_degradado"]]);
+  assert.equal(a.avisos.at(-1)?.["outcome"], "pausa_falhou");
+  const b = app("waiting");
+  await post(b.hono, "/internal/modos/pausa", { tenant_id: T, conversation_id: FALHA, motivo: "abuso" }, cab);
+  await esperar();
+  await esperar();
+  assert.deepEqual(b.avisados, []);
 });

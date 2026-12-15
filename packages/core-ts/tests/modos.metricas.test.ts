@@ -39,11 +39,13 @@ describe("os nomes", () => {
     assert.ok(!(CONTADORES as readonly string[]).includes("echo_latency_ms"));
   });
 
-  it("os tres motivos de supressao, pela ordem em que estao escritos", () => {
+  it("os quatro motivos de supressao, pela ordem em que estao escritos", () => {
+    // O `opt_out` e do KAM-333 (decisao 3A): o PARAR depois do inicio do turno.
     assert.deepEqual([...MOTIVOS_DE_SUPRESSAO], [
       "modo",
       "actividade_humana",
       "sem_turno",
+      "opt_out",
     ]);
   });
 });

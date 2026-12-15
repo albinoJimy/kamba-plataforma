@@ -52,6 +52,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Final, Protocol
 
+from kamba_core.id_estavel import id_estavel
 from langgraph.types import interrupt
 
 from ... import guardas
@@ -69,7 +70,7 @@ from ...llm.erros import ErroDeLlm
 from ...orcamento.regras import referencia_do_aceito
 from ...saida import PREFIXO_DO_ACEITO
 from ...concierge.portas import ConciergeSemServicoError
-from ...handoff.portas import HandoffIndisponivel
+from ...handoff.portas import ConversaPausadaPelaPlataforma, HandoffIndisponivel
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO, Confirmation, ToolContext
 from ...tls.erros import (
     ENTITLEMENT_DENIED,
@@ -2937,9 +2938,17 @@ def _chave_de_envio(
 
 
 def _handoff_id(estado: Mapping[str, Any]) -> str:
-    """`sha256(thread_id:handoff_seq)` — estavel entre re-execucoes (§11)."""
-    cru = f"{estado['thread_id']}:{int(estado.get('handoff_seq') or 0)}"
-    return hashlib.sha256(cru.encode()).hexdigest()
+    """`id_estavel("handoff", thread_id:turn_id)` — estavel entre re-execucoes (§11).
+
+    KAM-333, decisao 1A do fundador (2026-12-14). A semente e o `turn_id`, o id
+    da mensagem do cliente que disparou o pedido: imutavel, e o mesmo em cada
+    repeticao do *job*, e outro em cada mensagem nova. Era `thread_id:handoff_seq`,
+    e o contador do *checkpoint* repetia-se (o `estado_inicial` antes do #427, os
+    30 dias de retencao do *checkpoint* contra uma `handoffs` que nunca se purga):
+    o id caia numa passagem ja fechada e o HND respondia 503. O `handoff_seq`
+    continua a contar passagens, mas ja nao entra no id.
+    """
+    return id_estavel("handoff", f"{estado['thread_id']}:{estado['turn_id']}")
 
 
 def handoff_prepare(deps: Dependencias):
@@ -2962,18 +2971,22 @@ def handoff_prepare(deps: Dependencias):
                 # a primeira mensagem: so o AGR sabe se e (KAM-333).
                 mensagem=com_apresentacao(deps, estado, MSG_HUMANO_A_CAMINHO),
             )
+        except ConversaPausadaPelaPlataforma:
+            # KAM-333, decisao 3A: a pausa resultou e o anfitriao do HND avisa o
+            # cliente. Sem rascunho, o `send` nao envia: a mensagem da plataforma
+            # e a unica que sai.
+            return _degradado(estado, hid, compor=False)
         except HandoffIndisponivel:
             # O §11: `HandoffUnavailable` -> `degraded` -> aresta 37 -> `send`.
-            # O §14 acrescenta a conversa em `pausada`, que e do CHR e nao daqui.
+            # Sem pausa (sem porta de modos), a conversa continua em `bot` e o
+            # aviso e este.
             return _degradado(estado, hid)
         # KAM-333, criterio 5 (decisao do fundador de 2026-12-10, opcao A): a
         # mensagem «humano a caminho» sai do anfitriao do HND, sem `doBot`,
         # depois de a passagem ser aceite (`hnd_servidor.ts`). Daqui saia como
         # bot numa conversa ja em `humano`, e o guarda do §10.2 calava-a.
-        # O `handoff_seq` sobe **aqui** e nao no `handoff_close`: e o que faz o
-        # *handoff* seguinte da mesma conversa ter outro `handoff_id`. Se subisse
-        # no fim, dois *handoffs* seguidos partilhavam o identificador e o
-        # segundo era engolido pela idempotencia do primeiro.
+        # O `handoff_seq` conta as passagens da conversa; o id ja nao depende
+        # dele (decisao 1A, ver `_handoff_id`).
         return {
             "handoff": {
                 "id": hid,
@@ -2987,26 +3000,18 @@ def handoff_prepare(deps: Dependencias):
     return no
 
 
-def _degradado(estado: Mapping[str, Any], hid: str) -> dict[str, Any]:
+def _degradado(
+    estado: Mapping[str, Any], hid: str, *, compor: bool = True
+) -> dict[str, Any]:
     """O ramo `degraded` da linha 37, com a mensagem que o `send` leva.
 
-    **O `handoff_seq` sobe tambem aqui, e a primeira versao nao o fazia** —
-    achado 9 da revisao adversarial do KAM-034. A razao e que o ramo degradado
-    **tambem** pode ter deixado uma linha no HND: o `openHandoff` do §11.4
-    escreve a passagem **antes** de falar com o provedor («a linha antes da
-    chamada ao terceiro, como o KAM-015 fez com o envio»), pelo que uma falha do
-    Chatwoot deixa a linha la com este `hid` e a excepcao sobe. Sem o `seq` a
-    subir, o *handoff* **seguinte** da mesma conversa recalculava o **mesmo**
-    identificador e batia nessa linha — e a idempotencia por `handoff_id`, que
-    existe para proteger a repeticao do mesmo *handoff*, passava a engolir um
-    *handoff* diferente.
-
-    O `hid` continua estavel **dentro** da mesma execucao repetida, que e o que
-    o criterio 1 pede: o delta de um no que levanta nao e aceite, pelo que a
-    repeticao do *job* recalcula o mesmo valor. O que muda e o *handoff*
-    seguinte, que e outro pedido de ajuda e tem de ter outra chave.
+    O `handoff_seq` sobe tambem aqui (achado 9 do KAM-034), para contar a
+    passagem tentada. A propriedade que o achado protegia — o pedido seguinte
+    nao bater na linha que o `openHandoff` deixou — e hoje do `_handoff_id`:
+    outra mensagem, outro id (KAM-333, decisao 1A). Dentro da repeticao do
+    mesmo *job* o `turn_id` e o mesmo, e o id tambem.
     """
-    resposta = _resposta_estatica(MSG_DEGRADADO)
+    resposta = _resposta_estatica(MSG_DEGRADADO) if compor else {"draft": None}
     resposta["handoff"] = {"id": hid, "status": "degraded"}
     resposta["handoff_seq"] = int(estado.get("handoff_seq") or 0) + 1
     return resposta

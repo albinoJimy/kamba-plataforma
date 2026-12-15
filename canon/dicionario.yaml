@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.182"
+versao_dicionario: "1.183"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -3209,16 +3209,28 @@ entradas:
     variantes_literais: []
   - seccao: "3.15"
     conceito: "Identificador de uma passagem"
-    canonico: "handoffs.handoff_id = hash(thread_id, ordinal_do_handoff)"
+    canonico: 'handoffs.handoff_id = id_estavel("handoff", thread_id:turn_id)'
     literais:
       - "handoffs.handoff_id"
-      - "hash(thread_id, ordinal_do_handoff)"
+      - 'id_estavel("handoff", thread_id:turn_id)'
     nomes:
       - "handoffs.handoff_id"
+      - "id_estavel"
+      - "handoff"
+      - "thread_id"
+      - "turn_id"
+    nomes_nota:
       - "hash"
       - "thread_id"
       - "ordinal_do_handoff"
-    nomes_nota:
+      - "id_estavel"
+      - "dominio"
+      - "semente"
+      - "sha256"
+      - "kamba_core.id_estavel"
+      - "ADR"
+      - "L015"
+      - "_seq"
       - "interrupt"
       - "openHandoff"
     variantes_literais: []
@@ -4377,6 +4389,7 @@ entradas:
     nomes_nota:
       - "dono"
       - "cliente_escreveu"
+      - "pausada"
     variantes_literais: []
   - seccao: "3.20"
     conceito: "Tempo em atendimento humano sem humano que pausa a conversa"
@@ -4449,18 +4462,22 @@ entradas:
     variantes_literais: []
   - seccao: "3.20"
     conceito: "Porque é que um envio do bot foi descartado"
-    canonico: "reply_suppressed_total.motivo ∈ {modo, actividade_humana, sem_turno}"
+    canonico: "reply_suppressed_total.motivo ∈ {modo, actividade_humana, sem_turno, opt_out}"
     literais:
       - "reply_suppressed_total.motivo"
       - "modo"
       - "actividade_humana"
       - "sem_turno"
+      - "opt_out"
     nomes:
       - "reply_suppressed_total.motivo"
       - "modo"
       - "actividade_humana"
       - "sem_turno"
+      - "opt_out"
     nomes_nota:
+      - "opt_out"
+      - "pausada"
       - "modo"
       - "actividade_humana"
       - "sem_turno"
@@ -25652,13 +25669,12 @@ tabelas:
     assinatura: "conversations(id, tenant_id, contact_id, channel_id, mode, last_inbound_at, window_expires_at, last_human_activity_at)"
     seccao: "3.13"
     conceito: "Conversa entre um contacto e um canal"
-  - nome: "hash"
+  - nome: "id_estavel"
     esquema: ""
     colunas:
       - "thread_id"
-      - "ordinal_do_handoff"
     aberta: false
-    assinatura: "hash(thread_id, ordinal_do_handoff)"
+    assinatura: 'id_estavel("handoff", thread_id:turn_id)'
     seccao: "3.15"
     conceito: "Identificador de uma passagem"
   - nome: "clock_timestamp"
@@ -27531,6 +27547,7 @@ dominios:
       - "modo"
       - "actividade_humana"
       - "sem_turno"
+      - "opt_out"
     seccao: "3.20"
     conceito: "Porque é que um envio do bot foi descartado"
     so_no_registo: false
