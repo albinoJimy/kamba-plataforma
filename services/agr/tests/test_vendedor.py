@@ -801,10 +801,10 @@ class TestNomeDaOfertaNoPrecoEStock(unittest.TestCase):
 
     def test_a_linha_sem_nome_nao_apaga_o_nome_da_pesquisa(self) -> None:
         # A forma do incidente de staging: o modo do preco vem, o nome nao.
-        self.assertIn("SKU-100 - Camisa Azul - 12 500 Kz", self._resposta(self._sem_nome(None)))
+        self.assertIn("Camisa Azul - 12 500 Kz", self._resposta(self._sem_nome(None)))
 
     def test_um_modo_de_preco_vazio_nao_apaga_o_da_pesquisa(self) -> None:
-        self.assertIn("SKU-100 - Camisa Azul - 12 500 Kz", self._resposta(self._sem_nome("")))
+        self.assertIn("Camisa Azul - 12 500 Kz", self._resposta(self._sem_nome("")))
 
 
 class TestErrosDeNegocio(unittest.TestCase):
@@ -1413,7 +1413,9 @@ class TestOutrosNos(unittest.TestCase):
         correr(grafo, estado_de("quanto custa o fato por medida?"))
         texto = saida.textos[0]
         self.assertIn("preço sob consulta", texto)
-        self.assertIn("SKU-300", texto)
+        # KAM-358 («Esconder os dois»): o nome, e nao o `sku`.
+        self.assertIn("Fato por medida", texto)
+        self.assertNotIn("SKU-300", texto)
 
     def test_o_catalogo_de_ensaio_tem_os_tres_modos_de_preco(self) -> None:
         self.assertEqual(

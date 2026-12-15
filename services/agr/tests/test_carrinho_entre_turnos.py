@@ -197,8 +197,10 @@ class TestOsDoisTurnos(ComConversa):
         novas = self.conversa.saida.enviadas[antes:]
         self.assertEqual(len(novas), 1)
         texto, _chave, botoes = novas[0]
-        self.assertIn("SKU-200", texto)
-        self.assertNotIn("SKU-100", texto)
+        # KAM-358 («Esconder os dois»): o `sku` ja nao vai no texto; mede-se pela
+        # oferta do turno, e o texto e uma linha so (a do artigo novo).
+        self.assertEqual([o["sku"] for o in final["ofertas"]], ["SKU-200"])
+        self.assertEqual(len(texto.splitlines()), 1)
         self.assertNotIn("Total", texto)
         self.assertNotIn(botao, botoes)
         self.assertFalse([b for b in final["draft"]["blocos"] if b["type"] == "total"])

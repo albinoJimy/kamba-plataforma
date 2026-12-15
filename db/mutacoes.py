@@ -5292,14 +5292,20 @@ MUTACOES = [
      AGR_UNIT),
     # O que a reserva do intervalo do nome abre, e que esta guarda fecha: um
     # nome escrito pela PME como «Camisa 99 999 Kz» citava um preco sem *fact*.
-    ('cit: o item deixa de levar o sku', AG_VAL_REND,
-     "    partes = [sku]",
-     "    partes = []",
+    # KAM-358 («Esconder os dois»): o `sku` ja nao vai no texto, vai no vinculo.
+    # Sem ele, ou com o `sku` errado, a linha do preco tem de recusar.
+    ('cit: o item deixa de entregar o vinculo do sku', AG_VAL_REND,
+     '            vinculos.append((linhas[-1], bloco["sku"]))',
+     '            vinculos.append((linhas[-1], ""))',
+     AGR_UNIT),
+    ('cit: a camada 2 ignora o vinculo do renderer', AG_VAL_VER,
+     "        if extra:",
+     "        if False:",
      AGR_UNIT),
     # O §6.3 do `docs/tecnica/05`: «resposta com `sku` ausente e rejeitada».
     ('cit: os botoes passam a entrar no corpo da mensagem', AG_VAL_REND,
-     "    return Renderizacao(texto=\"\\n\".join(linhas), botoes=tuple(botoes))",
-     "    return Renderizacao(texto=\"\\n\".join(linhas + botoes), botoes=tuple(botoes))",
+     '        texto="\\n".join(linhas), botoes=tuple(botoes), vinculos=tuple(vinculos)',
+     '        texto="\\n".join(linhas + botoes), botoes=tuple(botoes), vinculos=tuple(vinculos)',
      AGR_UNIT),
     # Um `confirm:c_77` no corpo da mensagem da `number_unbacked`: o *renderer*
     # a falhar o seu proprio validador.
