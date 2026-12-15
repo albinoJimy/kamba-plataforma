@@ -32,11 +32,11 @@ PEDIDO_DE_HUMANO = "quero falar com uma pessoa"
 #: `TEXTO_DA_CONFIRMACAO_DO_PARAR`): a correccao aprovada tira-a.
 FRASE_FALSA_DO_PARAR = "respondemos como antes"
 
-#: O comeco das alternativas ao fim das 24 h, o de hoje e o proposto (`hnd_servidor.ts`,
-#: `MSG_ALTERNATIVAS` e `TEXTOS_PROPOSTOS.alternativas`).
+#: O comeco das alternativas ao fim das 24 h, o de antes e o aprovado (`hnd_servidor.ts`,
+#: `MSG_ALTERNATIVAS` e `TEXTOS_APROVADOS.alternativas`).
 COMECO_DAS_ALTERNATIVAS = "Ainda não houve resposta de um colega"
-#: A promessa do texto de hoje que a conversa em `pausada` nao cumpre (KAM-353, D3): quem volta a
-#: escrever recebe o aviso da pausa, e nao o assistente.
+#: A promessa do texto de antes que a conversa em `pausada` nao cumpre (KAM-353, D3): quem volta a
+#: escrever recebe o aviso da pausa, e nao o assistente. O aprovado ja nao a faz.
 PROMESSA_DAS_ALTERNATIVAS = "escrever-me outra vez por aqui"
 
 #: O contador da saida que leva a desistencia e a janela fechada (`outbound/metricas.ts`).
@@ -358,8 +358,8 @@ class Jornadas(unittest.TestCase):
         with self._janela_fechada(cliente):
             cliente.dizer("Tem bolo de chocolate?", rotulo="pergunta com a janela fechada")
 
-    # KAM-353, D1 (proposta, atras da flag `KAMBA_PAUSA_COM_PRAZO`): a pausa do assistente
-    # (abuso, degradacao) volta a `bot` 24 h depois da ultima mensagem do cliente.
+    # KAM-353, D1 do fundador (2026-12-15), atras da flag `KAMBA_PAUSA_COM_PRAZO`: a pausa do
+    # assistente (abuso, degradacao) volta a `bot` 24 h depois da ultima mensagem do cliente.
     def test_13_pausa_com_prazo(self) -> None:
         """Com a flag, a volta do lote devolve ao assistente a pausa vencida."""
         cliente = Cliente(self.pilha)
@@ -370,16 +370,15 @@ class Jornadas(unittest.TestCase):
         if cliente.modo() != "bot":
             raise InvarianteViolada(f"I2: a pausa vencida nao voltou ao assistente (modo {cliente.modo()!r})")
 
-    # KAM-353, D1: sem a flag (o de hoje), a pausa do assistente nao tem prazo e so sai pelo
-    # «Continuar» do cliente (P2, I2). A marca sai quando o fundador ligar a flag por omissao.
-    @defeito("pausa_sem_prazo")
-    def test_14_pausa_sem_prazo(self) -> None:
-        """Sem a flag, a pausa vencida fica: a volta do lote nao a ve."""
+    # KAM-353, D1 do fundador (2026-12-15): a flag vem ligada por omissao em `staging`, e a pilha
+    # arranca como `staging`. Era `@defeito("pausa_sem_prazo")`: sem prazo, so o «Continuar» saia.
+    def test_14_a_pausa_tem_prazo_por_omissao(self) -> None:
+        """Com o ambiente de `staging`, a volta do lote devolve ao assistente a pausa vencida."""
         cliente = Cliente(self.pilha)
         cliente.consentir()
         self._pausar_sem_parar(cliente)
         self._envelhecer(cliente)
-        self.pilha.volta_dos_modos(prazo_da_pausa=False)
+        self.pilha.volta_dos_modos()
         if cliente.modo() != "bot":
             raise InvarianteViolada(f"I2: a pausa nao tem prazo (modo {cliente.modo()!r} passadas 25 h)")
 
@@ -396,10 +395,10 @@ class Jornadas(unittest.TestCase):
         if cliente.modo() != "pausada":
             raise InvarianteViolada(f"decisao 10: o prazo reactivou uma pausa do «PARAR» (modo {cliente.modo()!r})")
 
-    # KAM-353, D3 (proposta, atras da flag `KAMBA_TEXTOS_DA_PAUSA`): as alternativas ao fim das
-    # 24 h prometem «escrever-me outra vez por aqui», e quem o faz, com a conversa em `pausada`,
-    # recebe o aviso da pausa e nao o assistente. A marca sai com o texto novo por omissao.
-    @defeito("alternativas_prometem_resposta")
+    # KAM-353, D3 do fundador (2026-12-15): as alternativas de antes prometiam «escrever-me outra
+    # vez por aqui», e quem o fazia, com a conversa em `pausada`, recebia o aviso da pausa e nao o
+    # assistente. O texto aprovado sai com `KAMBA_TEXTOS_DA_PAUSA`, ligada em `staging` e na pilha.
+    # Era `@defeito("alternativas_prometem_resposta")`.
     def test_16_as_alternativas_dizem_o_que_acontece(self) -> None:
         """Depois das alternativas, o que o texto promete a quem volta a escrever acontece."""
         cliente = Cliente(self.pilha)

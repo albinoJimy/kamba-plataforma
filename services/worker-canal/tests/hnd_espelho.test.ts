@@ -28,7 +28,7 @@ import {
   SQL_PASSAGEM_DA_CONVERSA,
   SQL_PASSAGEM_EXISTE,
   avisoAoCliente,
-  TEXTOS_PROPOSTOS,
+  TEXTOS_APROVADOS,
   VARIAVEL_DOS_TEXTOS_DA_PAUSA,
   textosDaPausa,
   respostaDoAgente,
@@ -267,14 +267,14 @@ test("os textos do HND nao prometem um colega que ninguem chamou (KAM-343, crite
   assert.doesNotMatch(MSG_PAUSADA_POR_ABUSO, /colega/);
 });
 
-test("**os textos da pausa: os de hoje por omissao, os propostos so com a flag** (KAM-353, D2 e D3)", () => {
+test("**os textos da pausa: os de antes por omissao, os aprovados com a flag** (KAM-353, D2 e D3)", () => {
   assert.deepEqual(textosDaPausa({}), { abuso: MSG_PAUSADA_POR_ABUSO, alternativas: MSG_ALTERNATIVAS });
   assert.deepEqual(textosDaPausa({ [VARIAVEL_DOS_TEXTOS_DA_PAUSA]: "sim" }).abuso, MSG_PAUSADA_POR_ABUSO);
-  const propostos = textosDaPausa({ [VARIAVEL_DOS_TEXTOS_DA_PAUSA]: "ligada" });
-  assert.deepEqual(propostos, { abuso: TEXTOS_PROPOSTOS.pausaPorAbuso, alternativas: TEXTOS_PROPOSTOS.alternativas });
+  const aprovados = textosDaPausa({ [VARIAVEL_DOS_TEXTOS_DA_PAUSA]: "ligada" });
+  assert.deepEqual(aprovados, { abuso: TEXTOS_APROVADOS.pausaPorAbuso, alternativas: TEXTOS_APROVADOS.alternativas });
   // P10: em `pausada`, escrever da o aviso com o «Continuar» e o «Falar com a loja», e nao o
-  // assistente. Os propostos dizem isso, e nao prometem um colega a caminho.
-  for (const texto of Object.values(propostos)) {
+  // assistente. Os aprovados dizem isso, e nao prometem um colega a caminho.
+  for (const texto of Object.values(aprovados)) {
     assert.doesNotMatch(texto, /é só escrever|escrever-me outra vez/);
     assert.match(texto, /pode escolher continuar com o assistente ou falar com uma pessoa da loja/);
   }

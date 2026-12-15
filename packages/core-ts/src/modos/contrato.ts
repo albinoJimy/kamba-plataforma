@@ -63,6 +63,10 @@ export { MODOS, MODO_POR_OMISSAO, type Modo };
  *                      provedor não aceitou) ou o cliente abusou (KAM-033).
  *                      **Não é o `opt_out`**, que é o «PARAR» do titular. Emenda
  *                      1.171, aceite pelo fundador a 2026-12-10 (KAM-329)
+ * `prazo_da_pausa`     a pausa do assistente venceu: o cliente não escreve há
+ *                      `PRAZO_DA_PAUSA_MS`, e a volta do lote devolve-a a `bot`.
+ *                      **Não a do «PARAR»** (decisão 10). Decisão D1 do fundador
+ *                      de 2026-12-15 (KAM-353), com a emenda do dicionário
  */
 export const GATILHOS = [
   "echo_do_dono",
@@ -74,6 +78,7 @@ export const GATILHOS = [
   "sem_humano_24h",
   "cliente_reactivou",
   "pausa_do_assistente",
+  "prazo_da_pausa",
 ] as const;
 export type Gatilho = (typeof GATILHOS)[number];
 
@@ -109,10 +114,11 @@ export const SEM_HUMANO_MS = 23 * 60 * 60 * 1_000;
  * mensagem dele chega ao assistente. **Menos a pausa do «PARAR»**, que é *opt-out* do titular:
  * só o «Continuar» dele a reactiva (decisão 10). Nem a que tem um colega à espera.
  *
- * *Proposta*, à espera do fundador (decisão D1 do KAM-353): o número e o desfecho. Corre só
- * com `KAMBA_PAUSA_COM_PRAZO=ligada` no processo do lote (`VARIAVEL_DO_PRAZO_DA_PAUSA`),
- * desligada por omissão. 24 h é o que a janela de serviço da Meta já dá: depois delas não sai
- * texto nenhum ao cliente, e o que reabre a conversa é a mensagem dele.
+ * Decisão D1 do fundador de 2026-12-15 (KAM-353): 24 h, e a pausa do «PARAR» de fora. Corre
+ * com `KAMBA_PAUSA_COM_PRAZO=ligada` no processo do lote (`VARIAVEL_DO_PRAZO_DA_PAUSA`): ligada
+ * no compose de `staging`, e desligada no código e em `prod` até a medição em `staging` a
+ * confirmar. 24 h é o que a janela de serviço da Meta já dá: depois delas não sai texto nenhum
+ * ao cliente, e o que reabre a conversa é a mensagem dele.
  */
 export const PRAZO_DA_PAUSA_MS = 24 * 60 * 60 * 1_000;
 

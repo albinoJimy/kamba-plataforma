@@ -74,9 +74,9 @@ topologia de ligações (KAM-078).
 
 ## 3. A tabela de transições, e os três sítios onde a fonte discorda de si mesma
 
-A `TABELA` do `transicoes.ts` tem **36 células** — quatro modos × nove gatilhos,
-desde que o fundador aceitou o nono a 2026-12-10 (KAM-329) — e todas estão
-escritas: um caso por omissão deixava um gatilho novo passar em silêncio. Treze
+A `TABELA` do `transicoes.ts` tem **40 células** — quatro modos × dez gatilhos,
+desde que o fundador aceitou o décimo a 2026-12-15 (KAM-353, D1) — e todas estão
+escritas: um caso por omissão deixava um gatilho novo passar em silêncio. Dezasseis
 transitam:
 
 | De | Gatilho | Para | Fonte |
@@ -96,8 +96,9 @@ transitam:
 | `pausada` | `handoff_pedido` | `humano` | **`E1` §4** |
 | `pausada` | `cliente_escreveu` | `bot` | decisão 2A do fundador, KAM-333 (só a pausa da passagem degradada) |
 | `pausada` | `handoff_resolvido` | `bot` | decisão 6A do fundador, KAM-343 (menos a pausa do «PARAR»: *proposta*, decisão 10) |
+| `pausada` | `prazo_da_pausa` | `bot` | decisão D1 do fundador, KAM-353 (24 h sem o cliente escrever; menos a pausa do «PARAR» e a que tem um colega à espera) |
 
-As outras vinte e uma são `sem_efeito` (o gatilho é legítimo e não muda o modo) ou
+As outras vinte e quatro são `sem_efeito` (o gatilho é legítimo e não muda o modo) ou
 `rejeitada` (não faz sentido neste modo). **A distinção não é cosmética:** sem o
 `sem_efeito`, cada mensagem do cliente numa conversa em `bot` registava uma
 transição rejeitada, e o contador de rejeições media tráfego em vez de defeitos.
@@ -370,3 +371,4 @@ este ticket não fecha:
 | 1.5 | Dezembro 2026 | KAM-333, decisão 2A do fundador (2026-12-14): a célula `pausada + cliente_escreveu` passa a `bot` quando a pausa é a da passagem degradada (condição `pausa_por_degradacao`, lida pela máquina dentro do *lock* com o `SQL_PAUSA_POR_DEGRADACAO`: a última passagem está `degraded`, nenhuma `waiting`, e sem «PARAR» desde que ela abriu; por ler, a pausa fica). A pausa da degradação deixa de prender o cliente. A do «PARAR» e a do abuso ficam como estavam: em `bot` o `ConsentGate` lê a finalidade `transacao`, que o «PARAR» não revoga. Catorze transições nas 36 células. | Equipa KAMBÁ (redigido por agente) |
 | 1.6 | Dezembro 2026 | KAM-343, decisão 6A do fundador (2026-12-14): a célula `pausada + handoff_resolvido` passa a `bot` (condição `pausa_sem_parar`, lida dentro do *lock* com o `SQL_PAUSA_SEM_PARAR`): o «resolvido» no Chatwoot deixa de prender a conversa pausada. **Menos a pausa do «PARAR»** — o cliente revogou o `marketing` desde que a última passagem abriu —, que só o «Continuar» reactiva: *proposta*, decisão 10, à espera do fundador. As duas linhas da 2A e da 6A entram na tabela. Quinze transições nas 36 células. | Equipa KAMBÁ (redigido por agente) |
 | 1.7 | Dezembro 2026 | KAM-343, **decisão 10 do fundador (2026-12-15, «Sim, continua parada»)**: a pausa do «PARAR» não sai pelo «resolvido» no Chatwoot; só o «Continuar» do cliente a reactiva. O comportamento da 1.6 (condição `pausa_sem_parar`) passa de *proposta* a decidido; o código não muda. | Equipa KAMBÁ (redigido por agente) |
+| 1.8 | Dezembro 2026 | KAM-353, **decisão D1 do fundador (2026-12-15, «Sim, 24 h»)**: o décimo gatilho, `prazo_da_pausa` (emenda 1.184 do dicionário). A volta das 24 h do lote devolve a `bot` a pausa vencida, menos a do «PARAR» e a que tem um colega à espera; ligada no compose de `staging` (`KAMBA_PAUSA_COM_PRAZO=ligada`). §3: 40 células, dezasseis transitam. | Equipa KAMBÁ (redigido por agente) |
