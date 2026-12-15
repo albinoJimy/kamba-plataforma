@@ -18,23 +18,12 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[4]
 SAIDA = Path(__file__).resolve().parents[1] / "FILEMAP.md"
 
-# As mesmas superficies do G3 (`tools/lint_backlog/staging.py`) e da estacao «jornada do
-# cliente», que chegam com o PR da estrutura anti-bloqueio (por fundir a 2026-12-14).
-SUPERFICIES = (
-    ("CHR (entrada da mensagem)", "packages/core-ts/src/chr/"),
-    ("Consentimento e PARAR", "packages/core-ts/src/consentimento/"),
-    ("Modos da conversa", "packages/core-ts/src/modos/"),
-    ("HND (passagem a humano)", "packages/core-ts/src/hnd/"),
-    ("Outbound (envio)", "packages/core-ts/src/outbound/"),
-    ("Resposta", "packages/core-ts/src/resposta/"),
-    ("Worker do canal", "services/worker-canal/src/"),
-    ("AGR: turno e grafos", "services/agr/src/kamba_agr/turno.py"),
-    ("AGR: turno e grafos", "services/agr/src/kamba_agr/grafos.py"),
-    ("AGR: verticais (nos)", "services/agr/src/kamba_agr/verticais/"),
-    ("AGR: dono", "services/agr/src/kamba_agr/dono/"),
-    ("AGR: concierge", "services/agr/src/kamba_agr/concierge/"),
-    ("AGR: handoff", "services/agr/src/kamba_agr/handoff/"),
-)
+# As superficies sao as do G3, lidas da fonte: uma copia a mao divergiu dela no dia em
+# que o G3 fundiu (KAM-347 acrescentou `coexistencia`, `avisos`, `guardas`…).
+sys.path.insert(0, str(RAIZ / "tools"))
+from lint_backlog.staging import SUPERFICIES as _DO_G3  # noqa: E402
+
+SUPERFICIES = tuple((c, c) for c in _DO_G3)  # (titulo, caminho); o titulo e o caminho
 EXTENSOES = {".py", ".ts"}
 
 

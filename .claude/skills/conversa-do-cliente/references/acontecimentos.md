@@ -1,34 +1,45 @@
 # Acontecimento → comportamento obrigatório
 
-Para cada acontecimento: o que o cliente **tem de** receber (texto, botões) e como a conversa
-volta ao bot, que é o que as invariantes I1–I4 exigem; e o que o código faz **hoje**, lido a
-2026-12-14 (caminhos a partir da raiz do repositório). Onde os dois divergem, está escrito
-**DIVERGE**: é defeito conhecido, à espera das correcções do vendedor que o fundador ainda não
-decidiu. **Não o copies para código novo**, e não o «corrijas» de passagem fora do ticket dele.
+Para cada acontecimento: o que o cliente **tem de** receber (texto e botões) e como a conversa
+volta ao bot, que é o que as invariantes I1–I4 exigem; e o que o código faz **hoje**. Os factos
+foram lidos a 2026-12-15 na `publico/main` em `e8141ddb`, depois das correcções do vendedor
+(KAM-333 #432, KAM-343 #433). Os caminhos contam a partir da raiz do repositório.
 
-Os textos obrigatórios descrevem-se pelo que dizem; a redacção é do catálogo do P3 quando
-existir. Hoje são constantes, e o nome delas está na coluna «Hoje».
+Onde o obrigatório e o actual divergem, está escrito **DIVERGE**. É um defeito conhecido, que
+espera ticket: **não o copies para código novo**, e não o corrijas de passagem fora do ticket que
+o trata. **FECHADO** marca um desvio de 2026-12-14 que as correcções resolveram.
+
+Os textos obrigatórios descrevem-se pelo que dizem. A redacção há-de vir do catálogo do P3,
+quando ele existir; por agora são constantes, e o nome de cada uma está na coluna «Hoje».
 
 ## A tabela
 
 | Acontecimento | Obrigatório: texto e botões | Obrigatório: como volta | Hoje |
 |---|---|---|---|
-| **Passagem a humano falhou** (HND recusa, provedor em baixo, `degraded`) | Diz que a loja não pode atender agora e **o que o cliente pode fazer** (esperar até quando, ou outro canal). Botões: os do aviso, para voltar ao bot | Prazo: volta ao bot por aviso + «Continuar», ou por outro pedido de humano (I2) | `MSG_DEGRADADO` sai pelo anfitrião com `doBot:false` (`services/worker-canal/src/hnd_servidor.ts:115`, `:497-506`), sem botões; no «Falar com a loja», `MSG_LOJA_RESPONDE_QUANDO_PUDER` (`services/worker-canal/src/entrada.ts:565`). O AGR também envia `MSG_DEGRADADO` (`services/agr/src/kamba_agr/verticais/vendedor/nos.py:188`); que o guarda a cala, por a pausa entrar antes, é **NÃO VERIFICADO**. Fica em `pausada` |
-| **Pausa** (`pausada`: abuso, opt-out, `pausa_do_assistente`, `sem_humano_24h`) | Diz porquê e **como sair**. Cada mensagem seguinte recebe o aviso com os botões `continuar`, `falar_com_a_loja`, `saber_mais` | Saída por «Continuar» (→ `bot`) ou por pedido de humano (→ `humano`). **Obrigatório também um prazo** (P2) | Sem prazo: só `cliente_reactivou` e `handoff_pedido` saem (`packages/core-ts/src/modos/transicoes.ts:165-180`); uma mensagem qualquer não desfaz a pausa. Aviso com botões em `packages/core-ts/src/consentimento/consentimento.ts:455`; tecto de 2 avisos e depois passa a humano (`packages/core-ts/src/consentimento/decisao.ts:172-177`). **DIVERGE** no prazo (I2). E no texto: `MSG_PAUSADA_POR_ABUSO` (`services/worker-canal/src/hnd_servidor.ts:122`) e `MSG_PAUSADA` (`nos.py:233`) dizem «é só escrever-me», quando escrever dá o aviso e não o bot. **DIVERGE** (P3, P10), a mesma classe do PARAR |
-| **PARAR** | Confirma o que deixa de acontecer e **diz a verdade** sobre como voltar. Sem botões | Volta por aviso + «Continuar» — e o texto tem de o dizer | `TEXTO_DA_CONFIRMACAO_DO_PARAR` (`packages/core-ts/src/consentimento/textos.ts:32`) diz «Se voltar a escrever-nos, respondemos como antes», mas o código só reactiva com aviso + «Continuar» (`transicoes.ts:165-168`; `decisao.ts:158-167`). **DIVERGE** (P3, P10). A lista `PALAVRAS_DE_PARAR` tem «cancelar» (`packages/core-ts/src/consentimento/parar.ts:45`), que é também intenção do Vendedor. **DIVERGE** (P6) |
-| **Primeiro contacto** (consentimento `ausente`) | O aviso de consentimento, com os botões | **A pergunta que veio com o primeiro contacto é respondida** depois do «Continuar» (I1) | O AGR não corre (`packages/core-ts/src/chr/chr.ts:518-523`); ao «Continuar», o Vendedor responde `MSG_DIGA_O_QUE_PROCURA` (`nos.py:176`) e a pergunta inicial perde-se: não há mecanismo que a reprocesse. **DIVERGE** (I1; P2, destino da mensagem) |
-| **Janela de 24 h fechada** | Uma resposta do bot que não pode sair em sessão sai por *template* aprovado, ou fica registada como não entregue **com rasto** | O cliente que volta a escrever reabre a janela | `WINDOW_CLOSED` sem chamada HTTP (`packages/core-ts/src/outbound/decisao.ts:170`), desfecho `recusada`; só os orçamentos voltam a sair por *template* (`services/agr/src/kamba_agr/tls/orcamento.py:1082`). Ao agente humano vai a nota `notaDaJanelaFechada` (`hnd_servidor.ts:216`). Nada ao cliente: **DIVERGE** em parte (I1) |
-| **Erro definitivo da Graph** | O que não sai não fica mudo do nosso lado: a acção do código decide (`repetir`, `corrigir`, `desistir`), e `desistir` deixa rasto e alerta | — | `SEND_FAILED` e `failed` na base (`packages/core-ts/src/outbound/adapter.ts:357-368`); um reenvio 60 s depois (`packages/core-ts/src/resposta/efeito.ts:168-216`). Só 130429, 1 e 2 se repetem (`packages/core-ts/src/outbound/limites.ts:383-389`); o **131030 não aparece no código** e o `Retry-After` serve de base ao atraso (`limites.ts:372-375`). Falta a tabela código → acção (P6) |
-| **Falha do AGR** | LLM ou carga: o modo determinístico responde (menu, lista, referência). Infra: o cliente recebe um aviso se as tentativas se esgotarem | Volta sozinho quando o AGR responde | Determinístico: `MSG_MENU`, `MSG_LISTA`, `MSG_SEM_CATALOGO`, `MSG_PEDE_REFERENCIA` (`services/agr/src/kamba_agr/verticais/vendedor/degradado/textos.py:135-168`); detector em `services/agr/src/kamba_agr/degradacao.py:267`. Infra: 503 e o job volta à fila; esgotado, fica `failed` **sem nada ao cliente** (`packages/core-ts/src/chr/fila.ts:24-37`). **DIVERGE** (I1) |
-| **Passagem resolvida** | Diz que o atendimento com o colega terminou e que pode continuar a escrever | `handoff_resolvido` → `bot` | `MSG_FIM_DO_ATENDIMENTO` (`hnd_servidor.ts:130`, `:401-411`), chave `hnd:{handoffId}:fim`; o bot volta a responder. Conforme |
-| **Timeout da passagem** (23 h sem humano) | Diz que ninguém respondeu, as alternativas, e **o que acontece se escrever outra vez** | Volta por aviso + «Continuar»; o texto tem de bater com isso | `sem_humano_24h` põe em `pausada` (`packages/core-ts/src/modos/modos.ts:329`; `SEM_HUMANO_MS` = 23 h em `modos/contrato.ts:104`); o lote envia `MSG_ALTERNATIVAS` (`hnd_servidor.ts:126`), que diz «ou escrever-me outra vez por aqui», quando o que vem a seguir é o aviso e não o bot. **DIVERGE** (P10, a confirmar com ensaio). O AGR também enfileira `MSG_ALTERNATIVAS` (`nos.py:3070-3073`), com outra chave; que o guarda a cala sempre é **NÃO VERIFICADO** |
+| **A passagem a humano falhou** (o HND recusa, o provedor está em baixo, `degraded`) | Diz que a loja não pode atender agora e **o que o cliente pode fazer**. Leva os botões para voltar ao bot ou pedir a loja | Volta ao bot quando o cliente escreve ou toca num botão (I2) | O anfitrião envia `MSG_DEGRADADO` (`services/worker-canal/src/hnd_servidor.ts:118`) pelo `avisoDaDegradacao` (`:199-214`), com `BOTOES_DA_DEGRADACAO` = `continuar`, `falar_com_a_loja` (`:126`). A conversa vai a `pausada` e sai para `bot` quando o cliente escreve (`packages/core-ts/src/modos/transicoes.ts:188-193`, condição `pausa_por_degradacao`, KAM-333 2A). Com a pausa feita, o AGR não compõe texto (`services/agr/src/kamba_agr/verticais/vendedor/nos.py:2974-2978`). **FECHADO** |
+| **Pausa** (`pausada` por abuso, PARAR, `pausa_do_assistente` ou `sem_humano_24h`) | Diz que a conversa está em pausa e **como sair**. Cada mensagem seguinte recebe o aviso com os botões | Sai pelo «Continuar» (→ `bot`) ou por pedido de humano (→ `humano`). **Também é obrigatório um prazo** (P2) | Em pausa, o texto livre recebe `TEXTO_DO_AVISO_DE_PAUSA` (`packages/core-ts/src/consentimento/textos.ts:50`), que diz o que faz cada botão (`consentimento/consentimento.ts:470-482`). Ao 2.º aviso a conversa passa a humano (`consentimento/decisao.ts:173-176`). Saídas: `cliente_reactivou` e `handoff_pedido` (`transicoes.ts:212`, `:198`); `handoff_resolvido`, excepto na pausa do PARAR (`:202-207`, decisão 10); e a mensagem do cliente só na pausa por degradação. **Não há prazo: DIVERGE** (I2). Além disso, `MSG_PAUSADA_POR_ABUSO` (`services/worker-canal/src/hnd_servidor.ts:132`) e `MSG_PAUSADA` (`nos.py:234`) dizem «é só escrever-me», quando escrever dá o aviso e não o bot. **DIVERGE** (P3, P10) |
+| **PARAR** | Confirma o que deixa de acontecer e **diz a verdade** sobre como voltar. Sem botões | Volta pelo aviso + «Continuar», e o texto di-lo | `TEXTO_DA_CONFIRMACAO_DO_PARAR` v2 (`consentimento/textos.ts:40`): «o assistente deixa de responder […] pode escolher continuar com o assistente ou falar com uma pessoa da loja». O código cumpre-o: `pausada` (`consentimento.ts:503-519`), e depois o aviso com os botões. `PALAVRAS_DE_PARAR` = `parar`, `stop` (`consentimento/parar.ts:50`): «cancelar» e «sair» saíram (decisão 4A). **FECHADO** |
+| **Primeiro contacto** (consentimento `ausente`) | O aviso de consentimento, com os botões | **A pergunta que veio com o primeiro contacto é respondida** depois do «Continuar» (I1) | O texto grava-se antes do gate (`packages/core-ts/src/chr/chr.ts:523-527`). No «Continuar», a pergunta pendente retoma-se (`:545-557`, `SQL_PERGUNTA_PENDENTE` em `chr/consultas.ts:222`) e vai ao AGR como texto. **FECHADO**, com um `shortcut:` declarado: só se retoma a última pergunta pendente |
+| **Janela de 24 h fechada** | A resposta do bot que não pode sair em sessão sai por *template* aprovado, ou fica registada como não entregue, **com rasto** | O cliente que volta a escrever reabre a janela | `WINDOW_CLOSED` sem chamada HTTP (`packages/core-ts/src/outbound/decisao.ts:170`), desfecho `recusada`. Só os orçamentos voltam a sair por *template* (`services/agr/src/kamba_agr/tls/orcamento.py:1082`). Ao agente humano vai a nota `notaDaJanelaFechada` (`hnd_servidor.ts:251`). Ao cliente não vai nada: **DIVERGE** em parte (I1) |
+| **Erro definitivo da Graph** | O que não sai não fica mudo do nosso lado: o código decide a acção (`repetir`, `corrigir` ou `desistir`), e `desistir` deixa rasto e alerta | — | A tabela `ACCAO_DO_CODIGO` (`packages/core-ts/src/outbound/limites.ts:392-407`) tem `10` e `131030` como `nao_repetir` (`:400`, `:403`); repetem-se 130429, 1 e 2. Uma falha definitiva não leva o reenvio dos 60 s (`packages/core-ts/src/resposta/efeito.ts:342`, `:373`). A tabela só tem `repetir` e `nao_repetir`: **faltam `corrigir` e o alerta do `desistir`, DIVERGE em parte** (P6) |
+| **Falha do AGR** | Com o LLM em baixo ou carga a mais, responde o modo determinístico. Numa falha de infraestrutura, o cliente é avisado quando as tentativas se esgotam | Volta sozinho quando o AGR responde | Modo determinístico: `MSG_MENU`, `MSG_LISTA`, `MSG_SEM_CATALOGO`, `MSG_PEDE_REFERENCIA` (`services/agr/src/kamba_agr/verticais/vendedor/degradado/textos.py:135-170`). Esgotadas as tentativas, o *shim* cria o job `assistente_falhou` (`packages/core-ts/src/agr/shim.ts:99-109`), e o HND envia `MSG_ASSISTENTE_FALHOU` (`hnd_servidor.ts:150`) se a conversa estiver em `bot`. **FECHADO**. O comentário de `chr/fila.ts:24-37` ficou desactualizado |
+| **Passagem resolvida** | Diz que o atendimento com o colega terminou e que pode continuar a escrever | `handoff_resolvido` → `bot` | `MSG_FIM_DO_ATENDIMENTO` (`hnd_servidor.ts:154`), com a chave `hnd:{handoffId}:fim` (`:441`). Uma conversa em pausa por PARAR fica parada (decisão 10). Conforme |
+| **Timeout da passagem** (23 h sem humano) | Diz que ninguém respondeu e as alternativas, e **o que acontece se escrever outra vez** | Volta pelo aviso + «Continuar», e o texto tem de bater com isso | `sem_humano_24h` põe a conversa em `pausada` (`packages/core-ts/src/modos/modos.ts:338`; `SEM_HUMANO_MS` = 23 h, `modos/contrato.ts:104`). O lote envia `MSG_ALTERNATIVAS` (`hnd_servidor.ts:136`), excepto em passagem órfã ou depois de um PARAR. O texto diz «ou escrever-me outra vez por aqui», mas quem escreve recebe o aviso de pausa. **DIVERGE** (P10). O AGR também enfileira `MSG_ALTERNATIVAS` (`nos.py:3075-3078`), com outra chave; que o guarda a cale sempre é **NÃO VERIFICADO** |
 
 ## Supressão: o caso que atravessa todos
 
-O guarda (`packages/core-ts/src/modos/guarda.ts:119`, `avaliar`) suprime uma resposta do bot quando
-o modo **actual** não é `bot`, quando falta `turnoIniciadoEm`, quando o instante é ilegível, ou
-quando houve actividade humana depois do início do turno. `suprimir` (`:216`) grava
-`suppressed_by_human` e devolve `false`, que o *adapter* converte em `GUARD_REFUSED`
-(`packages/core-ts/src/outbound/adapter.ts:266-268`). **Não há substituta** (I3), e compara com o
-modo de agora, não com o do momento em que a resposta foi composta (P4). Os textos do HND saem com
-`doBot:false` e não passam pelo guarda.
+O guarda (`packages/core-ts/src/modos/guarda.ts:124`, `avaliar`) suprime uma resposta do bot em
+quatro casos:
+
+- o modo **actual** não é `bot`;
+- falta o `turnoIniciadoEm`;
+- o instante é ilegível;
+- houve actividade humana depois do início do turno.
+
+Em `pausada`, um PARAR depois do início do turno muda o motivo para `opt_out` (`:165-176`).
+`suprimir` (`:235`) grava `suppressed_by_human` e devolve `false`, e o *adapter* converte-o em
+`GUARD_REFUSED` (`packages/core-ts/src/outbound/adapter.ts:266-268`).
+
+- **Não há substituta** (I3).
+- O guarda compara com o modo de agora, não com o do momento em que a resposta foi composta (P4).
+- Os textos do HND saem com `doBot:false` e não passam pelo guarda.

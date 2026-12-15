@@ -20,11 +20,12 @@ ficheiro. Esta skill encaminha: diz-te o que ler antes de mexer, e o que o resto
 | **I3** | Nenhuma resposta suprimida fica sem substituta | Que guarda, recusa ou *dedup* cala uma resposta, e o que sai em vez dela? |
 | **I4** | Nenhum id deriva de um contador mutável | Que id nasce de um `*_seq`, do estado ou de uma sequência que reinicia, e o que colide quando reinicia? |
 
-São as mesmas da estação «jornada do cliente» da `software-factory`, que chega com a estrutura
-anti-bloqueio (por fundir a 2026-12-14). Os padrões que as
+São as mesmas da estação «jornada do cliente» da `software-factory`, fundida com a estrutura
+anti-bloqueio (KAM-347, #430). Os padrões que as
 tornam impossíveis de partir estão no [`ADR-L015`](../../../docs/adr/ADR-L015-padroes-partilhados-do-fluxo-do-cliente.md),
-**em proposta**; os *hooks* do P1 e do P3 (`.claude/hooks/padroes_e8.py`) já avisam na edição, mas não veem o
-que escreves pelo `Bash`.
+aprovado pelo fundador a 2026-12-15. Os *hooks* do P1 e do P3 (`.claude/hooks/padroes_e8.py`) actuam na
+edição: o P1 **recusa** em Python, porque o `id_estavel` já existe, e avisa em TS; o P3 avisa. Não veem
+o que escreves pelo `Bash`.
 
 ## Vais mexer em X, lê Y
 
@@ -43,7 +44,8 @@ que escreves pelo `Bash`.
 ## Regras que valem já, antes dos componentes do ADR-L015
 
 - **Um id deriva de uma semente imutável** — o `wamid` ou o `turn_id` —, nunca de um `*_seq` do
-  *checkpoint* (I4; P1). O `_handoff_id` do vendedor é o contra-exemplo.
+  *checkpoint* (I4; P1). O `_handoff_id` do vendedor foi o contra-exemplo, e desde o KAM-333
+  usa o `id_estavel` de `libs/py-core/src/kamba_core/id_estavel.py`.
 - **Um estado não-normal diz como se sai** e o texto que o diz ao cliente (I2; P2).
 - **Quem cala uma resposta põe outra no lugar** (I3; P3). Uma supressão que só grava
   `suppressed_by_human` é o defeito.
