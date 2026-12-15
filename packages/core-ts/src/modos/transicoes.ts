@@ -3,8 +3,8 @@
  *
  * Pura: não toca na base, não lê o relógio (recebe-o), não registra nada. É
  * `docs/tecnica/01` §10.2 em código, e a bateria
- * `tests/modos.transicoes.test.ts` afirma sobre as **trinta e seis** células —
- * quatro modos × nove gatilhos —, uma a uma, e não sobre uma amostra. Uma
+ * `tests/modos.transicoes.test.ts` afirma sobre as **quarenta** células —
+ * quatro modos × dez gatilhos —, uma a uma, e não sobre uma amostra. Uma
  * amostra prova que as células que se escolheram estão certas; o que o critério
  * 1 pede é «qualquer outra transição é rejeitada», e isso só se prova
  * enumerando.
@@ -47,11 +47,14 @@
  * passagem resolvida no Chatwoot deixava a conversa pausada sem ninguém a responder.
  * A §10.2 não a tem; a divergência fica registada no bloco do KAM-343.
  *
+ * E `pausada + prazo_da_pausa → bot` (KAM-353, decisão D1 de 2026-12-15): a pausa vencida volta
+ * ao assistente, com a mesma condição `pausa_sem_parar`. Fica no bloco do KAM-353.
+ *
  * ## Porque é que a tabela é um objecto e não um `switch`
  *
  * Porque o teste exaustivo precisa de a **percorrer**, e um `switch` não se
  * percorre. Com a tabela como dado, `tests/modos.transicoes.test.ts` afirma
- * duas coisas que um `switch` não deixaria afirmar: que as 36 células existem
+ * duas coisas que um `switch` não deixaria afirmar: que as 40 células existem
  * (nenhum par fica sem decisão escrita) e que o conjunto das que `transita`
  * é **exactamente** o do §10.2 mais as duas declaradas acima.
  */
@@ -92,11 +95,12 @@ export interface Celula {
     | "E1§4"
     | "KAM-333 2A"
     | "fundador 2026-12-14"
+    | "fundador 2026-12-15"
     | "invariante";
 }
 
 /**
- * A tabela. Modo → gatilho → célula, e **todas as 32 estão escritas**.
+ * A tabela. Modo → gatilho → célula, e **todas as 40 estão escritas**.
  *
  * Uma célula em falta é um `TypeError` em compilação (os dois `Record` são
  * completos sobre `Modo` e `Gatilho`), e é por isso que não há caso por omissão
@@ -130,6 +134,8 @@ export const TABELA: Readonly<Record<Modo, Readonly<Record<Gatilho, Celula>>>> =
     // Reactivar só se aplica a quem está pausado.
     cliente_reactivou: { para: null, rejeitada: true, fonte: "invariante" },
     pausa_do_assistente: { para: "pausada", rejeitada: false, fonte: "01§10.2 tabela" },
+    // O prazo é de uma pausa, e em `bot` não há nenhuma.
+    prazo_da_pausa: { para: null, rejeitada: true, fonte: "invariante" },
   },
   // ------------------------------------------------------------------ dono
   dono: {
@@ -153,6 +159,7 @@ export const TABELA: Readonly<Record<Modo, Readonly<Record<Gatilho, Celula>>>> =
     sem_humano_24h: { para: null, rejeitada: true, fonte: "invariante" },
     cliente_reactivou: { para: null, rejeitada: true, fonte: "invariante" },
     pausa_do_assistente: { para: null, rejeitada: false, fonte: "invariante" },
+    prazo_da_pausa: { para: null, rejeitada: true, fonte: "invariante" },
   },
   // ---------------------------------------------------------------- humano
   humano: {
@@ -174,6 +181,8 @@ export const TABELA: Readonly<Record<Modo, Readonly<Record<Gatilho, Celula>>>> =
     sem_humano_24h: { para: "pausada", rejeitada: false, fonte: "01§10.2 tabela" },
     cliente_reactivou: { para: null, rejeitada: true, fonte: "invariante" },
     pausa_do_assistente: { para: null, rejeitada: false, fonte: "invariante" },
+    // Quem tem um colega em atendimento não está pausado: o prazo não se aplica.
+    prazo_da_pausa: { para: null, rejeitada: true, fonte: "invariante" },
   },
   // --------------------------------------------------------------- pausada
   pausada: {
@@ -211,6 +220,16 @@ export const TABELA: Readonly<Record<Modo, Readonly<Record<Gatilho, Celula>>>> =
     sem_humano_24h: { para: null, rejeitada: true, fonte: "invariante" },
     cliente_reactivou: { para: "bot", rejeitada: false, fonte: "01§10.2 tabela" },
     pausa_do_assistente: { para: null, rejeitada: false, fonte: "invariante" },
+    // KAM-353, decisão D1 do fundador (2026-12-15): a pausa vencida volta a `bot`, **menos a do
+    // «PARAR»** (decisão 10), como o `handoff_resolvido`. O SQL do lote já a deixa de fora
+    // (`SQL_REACTIVAR_PAUSAS_VENCIDAS`); a condição diz o mesmo à tabela. Pelo `disparar` a
+    // condição não se lê, e o gatilho fica sem efeito (o lado seguro): o único caminho é o lote.
+    prazo_da_pausa: {
+      para: "bot",
+      rejeitada: false,
+      condicao: "pausa_sem_parar",
+      fonte: "fundador 2026-12-15",
+    },
   },
 };
 

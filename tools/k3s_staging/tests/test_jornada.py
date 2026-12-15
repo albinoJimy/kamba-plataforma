@@ -58,6 +58,13 @@ KUBECTL = textwrap.dedent('''
         codigo = "" if avaria == "aceita" else "10" if avaria == "token" else codigo
         d["saida"].append([str(uuid.uuid4()), contacto, estado, codigo, agora(), chave or "resp:" + uuid.uuid4().hex])
         if estado == "failed" and avaria != "sem_rasto":
+            # Cada desistencia conta no Pod que enviou, a roda pelos seis: o consumidor, a entrada e
+            # o HND, duas replicas cada. Uma G2 que lesse so um Pod via um sexto do que se contou.
+            pods = ["pod/%s-%s" % (n, r) for n in ("worker-canal-consumidor", "worker-canal-entrada",
+                                                   "worker-canal-hnd") for r in "ab"]
+            por_pod = d.setdefault("send_failed_por_pod", {})
+            pod = pods[d.get("send_failed", 0) % len(pods)]
+            por_pod[pod] = por_pod.get(pod, 0) + 1
             d["send_failed"] = d.get("send_failed", 0) + 1
     d["kubectl"].append(args[:2])
     lancador = "/run/kamba/lancador.sh" in args
@@ -73,12 +80,13 @@ KUBECTL = textwrap.dedent('''
         nome = [a for a in args if a.startswith("app.kubernetes.io/name=")][0].split("=", 1)[1]
         print("pod/%s-a" % nome); print("pod/%s-b" % nome)
     elif any("/metrics" in a for a in args):
-        # O `/metrics` de cada Pod que envia: o falso poe a contagem toda no 1.o Pod do consumidor, 0 nos outros.
-        if "pod/worker-canal-consumidor-a" in args:
+        # O `/metrics` de cada Pod que envia: cada um com o que contou. No `reinicio`, o 1.o Pod do
+        # consumidor volta a zero entre o `antes` e o `depois`.
+        pod = [a for a in args if a.startswith("pod/")][0]
+        valor = d.get("send_failed_por_pod", {}).get(pod, 0)
+        if avaria == "reinicio" and pod == "pod/worker-canal-consumidor-a":
             lidas = d.get("metricas_lidas", 0); d["metricas_lidas"] = lidas + 1
-            valor = 0 if avaria == "reinicio" and lidas else d.get("send_failed", 0) + (5 if avaria == "reinicio" else 0)
-        else:
-            valor = 0
+            valor = 0 if lidas else valor + 5
         print('outbound_window_closed_total{motivo="SEND_FAILED"} %d' % valor)
         print('reply_suppressed_total{motivo="sem_turno"} 0', end="")
         d.setdefault("metricas_de", []).append([a for a in args if a.startswith("pod/")][0])
@@ -220,7 +228,24 @@ class TestFuncoes(unittest.TestCase):
         # A serie que ainda nao nasceu vale 0; e um prefixo do nome nao e o nome.
         self.assertEqual(contador(texto, "outbound_window_closed_total", "SEND"), 0.0)
         self.assertEqual(contador(texto, "outbound_window_closed", "SEND_FAILED"), 0.0)
-        self.assertEqual(contador(None, "outbound_window_closed_total", "SEND_FAILED"), 0.0)
+
+    def test_o_contador_soma_os_pods_e_a_subida_e_pod_a_pod(self) -> None:
+        # A G2 de `staging` de 2026-12-15 leu so a primeira linha: `contadas` 2 contra 9 `falhadas`.
+        serie = 'outbound_window_closed_total{motivo="SEND_FAILED"} %d'
+        self.assertEqual(self.f["contador"]("\n".join(serie % n for n in (2, 4, 3)),
+                                            "outbound_window_closed_total", "SEND_FAILED"), 9.0)
+        subida = self.f["subida"]
+        antes = {"pod/a": serie % 1, "pod/b": serie % 5}
+        self.assertEqual(subida(antes, {"pod/a": serie % 3, "pod/b": serie % 9},
+                                "outbound_window_closed_total", "SEND_FAILED"), 6.0)
+        # Um Pod novo contou tudo depois do `antes`.
+        self.assertEqual(subida(antes, {"pod/a": serie % 1, "pod/b": serie % 5, "pod/c": serie % 2},
+                                "outbound_window_closed_total", "SEND_FAILED"), 2.0)
+        # Um Pod que reiniciou (desceu) ou desapareceu torna a medicao inconclusiva, mesmo com a soma a subir.
+        self.assertIsNone(subida(antes, {"pod/a": serie % 9, "pod/b": serie % 0},
+                                 "outbound_window_closed_total", "SEND_FAILED"))
+        self.assertIsNone(subida(antes, {"pod/a": serie % 9}, "outbound_window_closed_total", "SEND_FAILED"))
+        self.assertEqual(self.f["contador"](None, "outbound_window_closed_total", "SEND_FAILED"), 0.0)
 
     def test_o_uuid_valido_nao_deixa_passar_sql(self) -> None:
         self.assertTrue(self.f["uuid_valido"]("00000000-0000-4000-8000-000000276001"))
@@ -275,7 +300,8 @@ class TestGuiao(unittest.TestCase):
         self.assertEqual(sorted(d["entradas_apagadas"]), sorted(wamids))
 
     def test_cada_desistencia_da_graph_conta_para_o_alerta(self) -> None:
-        # KAM-353 (P6): o destino sintetico e recusado; cada linha `failed` sobe o contador do consumidor.
+        # KAM-353 (P6): o destino sintetico e recusado; cada linha `failed` sobe o contador do Pod que a
+        # enviou, e o falso espalha-as pelos seis: so a soma de todos da as `falhadas`.
         feito = self.correr()
         self.assertEqual(feito.returncode, 0, feito.stderr)
         passo = [p for p in self.traco(feito) if p["passo"] == "desistencia com rasto"][0]

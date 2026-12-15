@@ -612,6 +612,9 @@ services:
       NODE_USE_ENV_PROXY: "1"
       HND_PORT: "3026"
       KAMBA_ENV: staging
+      # KAM-353, decisoes D2 e D3 do fundador (2026-12-15): os textos aprovados da pausa por
+      # abuso e das alternativas as 24 h. Ligados em *staging*; em producao esperam pela medicao.
+      KAMBA_TEXTOS_DA_PAUSA: ligada
       KAMBA_HND_DB_URL: ${KAMBA_HND_DB_URL:?o deploy passa a cadeia de ligacao do kamba_app}
       KAMBA_HND_IDENTITY_DB_URL: ${KAMBA_HND_IDENTITY_DB_URL:?o deploy passa a cadeia de ligacao do kamba_identity}
       KAMBA_SECRET_KEK_TOKEN_CLIENTE: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE:?o cofre entrega a KEK dos tokens de cliente}
@@ -1195,6 +1198,10 @@ services:
       NODE_USE_ENV_PROXY: "1"
       KAMBA_AMBIENTE: staging
       LOTE_PORT: "3014"
+      # KAM-353, decisao D1 do fundador (2026-12-15): a pausa do assistente volta a `bot` 24 h
+      # depois da ultima mensagem do cliente (menos a do «PARAR»). Ligada em *staging*; em
+      # producao espera pela medicao daqui (G3 do ticket).
+      KAMBA_PAUSA_COM_PRAZO: ligada
       # `kamba_batch` (a fila atravessa tenants, e as varreduras de T&S) e
       # `kamba_app` (a decisao humana de screening, dentro do `comTenant` do
       # tenant do caso, e o consumidor de T&S, KAM-200).

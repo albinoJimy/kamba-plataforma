@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Canais WhatsApp e Handoff |
-| Versão | 1.53 |
+| Versão | 1.55 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/10_Onboarding_Governanca.md` (§6–§7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
@@ -120,6 +120,7 @@ constante interpolada no nome, e não como texto literal.
 | KAM-346 | As jornadas do cliente pela pilha inteira e as invariantes do que lhe chega | chore | L | P1 | KAM-343 |
 | KAM-351 | O fundador era o primeiro a testar cada instalação de `staging`: a jornada do cliente corre sozinha depois do `aplicar`, e o «podes testar» espera por ela (G2, em aviso) | chore | M | P1 | KAM-346, KAM-272 |
 | KAM-353 | Os cinco desvios da conversa do cliente: a pausa sem prazo, os textos que prometem o que não acontece, a janela fechada em silêncio e as desistências sem rasto | fix | M | P1 | KAM-346, KAM-351, KAM-352 |
+| KAM-354 | O template `retomar_conversa` na janela fechada: a saída envia-o, e a entrada lê o botão dele | feat | M | P1 | KAM-353 |
 
 ---
 
@@ -4814,7 +4815,7 @@ inteira do `k3s_staging` (`python -m unittest discover -s k3s_staging/tests -t .
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-346, KAM-351, KAM-352 |
-| Bloqueia | — |
+| Bloqueia | KAM-354 |
 | Responsável sugerido | Engenheiro de Canais |
 | Documentos de referência | `../.claude/skills/conversa-do-cliente/references/acontecimentos.md`, `../docs/adr/ADR-L015-padroes-partilhados-do-fluxo-do-cliente.md` (P2, P6), `../packages/core-ts/src/outbound/limites.ts`, `../packages/core-ts/src/outbound/adapter.ts`, `../packages/core-ts/src/modos/consultas.ts`, `../services/worker-canal/src/hnd_servidor.ts`, `../services/worker-canal/src/consumidor.ts`, `../canon/textos-ao-cliente.yaml`, `../docs/runbooks/resposta-que-nao-chegou.md` |
 
@@ -4833,8 +4834,8 @@ decisão do fundador atrás de uma flag.
 
 ### Critérios de Aceitação
 
-- [x] **1. A pausa tem prazo (P2, I2), atrás da flag.** Com `KAMBA_PAUSA_COM_PRAZO=ligada`, a volta das 24 h do lote devolve a `bot` a conversa `pausada` cujo cliente não escreve há 24 h (`SQL_REACTIVAR_PAUSAS_VENCIDAS`). Fica pausada a do «PARAR» (decisão 10: só o «Continuar» a reactiva), a que tem uma passagem `waiting` e a sem relógio. Desligada por omissão: decisão **D1**.
-- [x] **2 e 3. Os textos da pausa e das alternativas não prometem o que não acontece, atrás da flag.** Os textos propostos estão em `canon/textos-ao-cliente.yaml` com a acção seguinte, e o HND manda-os com `KAMBA_TEXTOS_DA_PAUSA=ligada`. Decisões **D2** e **D3**. Medido: o guarda cala sempre o `MSG_ALTERNATIVAS` do AGR fora de `bot`. Em `bot` ele passa, e a promessa é verdadeira, porque o assistente responde (Detalhes).
+- [x] **1. A pausa tem prazo (P2, I2), atrás da flag, ligada em `staging` (D1 decidida).** Com `KAMBA_PAUSA_COM_PRAZO=ligada`, a volta das 24 h do lote devolve a `bot` a conversa `pausada` cujo cliente não escreve há 24 h (`SQL_REACTIVAR_PAUSAS_VENCIDAS`). Fica pausada a do «PARAR» (decisão 10: só o «Continuar» a reactiva), a que tem uma passagem `waiting` e a sem relógio. Decisão **D1** do fundador (2026-12-15): ligada no compose de `staging`, desligada no código e em `prod` até à medição; o gatilho próprio `prazo_da_pausa` entra com a emenda 1.184 do dicionário.
+- [x] **2 e 3. Os textos da pausa e das alternativas não prometem o que não acontece, atrás da flag, ligada em `staging` (D2 e D3 decididas).** Os textos aprovados estão em `canon/textos-ao-cliente.yaml` com a acção seguinte, e o HND manda-os com `KAMBA_TEXTOS_DA_PAUSA=ligada`. Decisões **D2** e **D3** do fundador (2026-12-15). Medido: o guarda cala sempre o `MSG_ALTERNATIVAS` do AGR fora de `bot`. Em `bot` ele passa, e a promessa é verdadeira, porque o assistente responde (Detalhes).
 - [x] **4. A janela de 24 h fechada deixa rasto e alerta (I1), ligado.** Os processos que enviam (o consumidor, a entrada e o HND) expõem o `outbound_window_closed_total` no `/metrics`, e o alerta `resposta_com_janela_fechada` (P3) lê-o. A saída útil fora da janela precisa de um *template* aprovado pela Meta: decisão **D4**.
 - [x] **5. Cada desistência deixa rasto e alerta (P6), ligado.** A tabela de códigos ganha `corrigir`: o 131030 (ADR-L015 §P6) e o 10. Um código fora dela é `desistir` (`accaoDoCodigo`). Cada envio que o `Saida` larga deixa `envio_a_corrigir` ou `envio_recusado` no registo, com o código, e sobe o `outbound_window_closed_total{motivo="SEND_FAILED"}`, que o alerta `envio_desistido_pela_graph` (P2) lê. Vale para os três processos que enviam: o consumidor (respostas do AGR), a entrada (avisos do gate) e o HND (os textos dele), cada um com o registo no seu `/metrics`.
 - [x] **I3. Nenhuma supressão sem substituta, ligado.** Por construção, os motivos `modo`, `actividade_humana` e `opt_out` têm substituta: o aviso da pausa, o colega e a confirmação do PARAR. O `sem_turno` não tem. Passa a ter rasto: o `reply_suppressed_total` aparece no `/metrics` do consumidor, e o alerta `resposta_suprimida_sem_turno` (P2) lê-o.
@@ -4857,10 +4858,10 @@ decisão do fundador atrás de uma flag.
     - na corrida em que o cliente toca «Continuar» entre a retoma e o envio. Esse cliente recebe as duas mensagens.
   - Alinhar as chaves não resolve a corrida: uma supressão escreve a linha com a chave e bloquearia o envio do HND. Fica dito, sem correcção.
   - O `MSG_PAUSADA` do AGR entra depois da pausa, e o guarda cala-o sempre (KAM-343). O texto que chega ao cliente é o do HND.
-- **Os limites do prazo da pausa** (D1, proposta):
+- **Os limites do prazo da pausa** (D1):
   - quem fez PARAR, «Continuar» e foi depois pausado por abuso ou degradação, sem passagem pelo meio, fica sem prazo: a revogação antiga ainda casa (o mesmo critério do `SQL_PAUSA_SEM_PARAR`), e sai pelo «Continuar». Está como `shortcut:` no SQL;
   - uma conversa `humano` sem passagem `waiting` e com o cliente calado há 24 h pode ser pausada e reactivada na mesma volta, com dois `mode_changed` (PLAUSÍVEL, não medido).
-- **O prazo da pausa não conta transição nem tem gatilho próprio.** Um gatilho `prazo_da_pausa` exige emenda do dicionário canónico. O evento sai com a origem `cliente_reactivou` e o registo diz `modo_reactivado_pelo_prazo_da_pausa`. A emenda vai com a D1.
+- **O prazo da pausa tem gatilho próprio desde a D1.** Com a emenda 1.184 do dicionário, `prazo_da_pausa` é o décimo gatilho: a célula `pausada + prazo_da_pausa → bot` (condição `pausa_sem_parar`, fonte «fundador 2026-12-15») dá a origem ao `UPDATE`, e a volta conta `conv_mode_transitions_total{gatilho="prazo_da_pausa"}`. O registo continua a dizer `modo_reactivado_pelo_prazo_da_pausa`.
 
 #### Decisões ao fundador
 
@@ -4871,6 +4872,48 @@ decisão do fundador atrás de uma flag.
 - **D2 — o texto da pausa por abuso.** **Recomendado:** ligar `KAMBA_TEXTOS_DA_PAUSA`, com «Vou fazer uma pausa nesta conversa. Se voltar a escrever-me, pode escolher continuar com o assistente ou falar com uma pessoa da loja.» O de hoje («é só escrever-me») promete uma conversa que a pausa não dá: quem escreve recebe o aviso da pausa.
 - **D3 — o texto das alternativas ao fim das 24 h.** **Recomendado:** a mesma flag, com «Ainda não houve resposta de um colega. Pode ligar para a loja, escrever um e-mail, ou passar por lá. Se voltar a escrever-me por aqui, pode escolher continuar com o assistente ou falar com uma pessoa da loja.» A cópia do AGR fica, porque só sai em `bot`, onde a promessa é verdadeira.
 - **D4 — a janela fechada.** **Recomendado:** um *template* *utility* aprovado pela Meta para responder fora das 24 h. Exemplo: «Recebemos a sua mensagem. Toque em Continuar para retomarmos a conversa.» A saída passa a usá-lo quando a recusa for `WINDOW_CLOSED`. Até lá ficam o rasto e o alerta. O texto, a categoria e a aprovação são do fundador e da Meta. O preço da categoria fica **NÃO VERIFICADO**.
+
+#### Decisões do fundador (2026-12-15)
+
+Respondidas pela coordenação, pelas recomendações acima:
+
+| Decisão | Resposta | O que entra |
+|---|---|---|
+| **D1** | «Sim, 24 h», com a pausa do «PARAR» de fora | `KAMBA_PAUSA_COM_PRAZO=ligada` no `onboarding-lote` do compose de `staging` (e nos manifestos gerados); a emenda 1.184 do dicionário (o gatilho `prazo_da_pausa`, 40 células); `docs/modos-conversa.md` 1.8. A G1 `test_14_a_pausa_tem_prazo_por_omissao` deixa de ser `@defeito` |
+| **D2** | Aprovado o texto da pausa por abuso, tal como proposto | `KAMBA_TEXTOS_DA_PAUSA=ligada` no `worker-canal-hnd` do compose de `staging`; `TEXTOS_APROVADOS.pausaPorAbuso`; `pausa_por_abuso_aprovado` no catálogo |
+| **D3** | Aprovado o texto das alternativas às 24 h, tal como proposto | A mesma flag; `TEXTOS_APROVADOS.alternativas`; `alternativas_ao_fim_das_24h_aprovado` no catálogo. A G1 `test_16_as_alternativas_dizem_o_que_acontece` deixa de ser `@defeito` |
+| **D4** | Preparar o *template* *utility*; a submissão à Meta e o clique são do fundador. **Corpo aprovado a 2026-12-15** | O pacote abaixo; o corpo no catálogo. O envio e a leitura do botão são o KAM-354, à espera da aprovação da Meta. A G1 `test_12` fica `@defeito("janela_fechada_sem_template")` até haver *template* aprovado e a saída o usar |
+
+**As flags ficam desligadas no código e em `prod`.** Em `prod` ligam-se depois da medição em `staging`, que é a G3 deste ticket.
+
+#### D4 — o *template* para a Meta (a submeter pelo fundador)
+
+**Para que serve.** A saída recusa uma resposta livre quando a última mensagem do cliente tem mais de 24 h. É o `WINDOW_CLOSED`, por exemplo nas alternativas que o HND manda quando a passagem fica 24 h sem colega. Fora da janela só sai um *template* aprovado, e o *template* só pode **iniciar** a conversa (E1 §2, CONFIRMADO). Com ele, o cliente fica a saber que a mensagem dele não se perdeu. Ao tocar no botão abre uma janela nova.
+
+| Campo | Valor (*proposta*) | Estado |
+|---|---|---|
+| Nome | `retomar_conversa` (minúsculas e `_`) | *proposta* |
+| Categoria | **Utility** | As três categorias de *template* (marketing, utility, authentication) estão em E1 §2, CONFIRMADO. Que a Meta aceite este texto como *utility* e não o reclassifique como *marketing* é **NÃO VERIFICADO** |
+| Língua | Português (Portugal), código `pt_PT` | **INDÍCIO**: não está no E1. Confirmar na lista de línguas do WhatsApp Manager ao criar |
+| Corpo | «Recebemos a sua mensagem e ainda não lhe conseguimos responder. Toque em Continuar para retomarmos a conversa.» | **Aprovado pelo fundador a 2026-12-15.** Registado em `canon/textos-ao-cliente.yaml` (`template_retomar_conversa`). Sem variáveis, o que evita a revisão de exemplos |
+| Botões | Um de resposta rápida: «Continuar» | *proposta*. O título é o mesmo do botão do aviso da pausa |
+| Cabeçalho e rodapé | Nenhum | *proposta* |
+| Preço | **NÃO VERIFICADO**. O E1 §2 dá 0,004 USD por *utility* entregue em «Rest of Africa» desde 1 Out 2026. Fica por confirmar que Angola entra nessa região e que o preço é esse no dia do envio | NÃO VERIFICADO |
+
+**Passo a passo (fundador).** É NÃO VERIFICADO até se ver no ecrã: a interface da Meta muda.
+
+1. No WhatsApp Manager da conta de `staging`, abrir **Message templates** e escolher **Create template**.
+2. Categoria **Utility**. Nome `retomar_conversa`. Língua Português (Portugal).
+3. Corpo: o texto acima, sem variáveis. Sem cabeçalho e sem rodapé.
+4. Botões: **Quick reply**, com o texto «Continuar».
+5. Submeter. Esperar pelo estado **Approved**. Se a Meta o puser em *marketing*, **não aceitar**: o preço é outro e os limites por utilizador também (E1 §7). Volta à coordenação.
+6. Com o *template* aprovado em `staging`, dizer à coordenação o nome e a língua aprovados. Só depois se repete em `prod`.
+
+**O código que falta depois da aprovação da Meta** é o **KAM-354** (credor deste bloco, à espera da aprovação da Meta):
+
+- **A saída manda o *template*.** Quando a resposta é recusada com `WINDOW_CLOSED`, a saída envia o *template* em vez de largar. O tecto é um por conversa e por janela fechada, contra a duplicação. Quem chama já tem a chave de idempotência.
+- **A entrada lê o botão do *template*.** Hoje lê só `interactive.button_reply` e `list_reply` (`entrada/explosao.ts`). A resposta a um botão de *template* chega noutra forma, `type: "button"` com `payload` (**INDÍCIO**, não está no E1). Sem esta leitura, o «Continuar» do *template* não reactiva a conversa.
+- **A G1 confirma o resultado.** A `test_12_janela_fechada_sem_template` deixa de ser `@defeito`.
 
 ### Testes Requeridos
 
@@ -4912,9 +4955,9 @@ Medido a 2026-12-15 sobre a `publico/main` `55eba280`. A toolchain correu em Doc
 
 | Critério | Estado | Evidência |
 |---|---|---|
-| 1. A pausa com prazo | **satisfeito, atrás da flag** | Ensaio de base `o prazo da pausa (KAM-353, D1)` (`tests_bd/modos.bd.test.ts`). G1: `test_13_pausa_com_prazo` (passa com a flag); `test_14_pausa_sem_prazo` (`@defeito("pausa_sem_prazo")`, o de hoje); `test_15_o_prazo_nao_toca_no_parar` (decisão 10). A volta é a do lote (`tests/apoio/volta_dos_modos.ts`) |
-| 2 e 3. Os textos | **proposta, atrás da flag** | `hnd_espelho.test.ts` («os textos da pausa»). G1: `test_16_as_alternativas_dizem_o_que_acontece` (`@defeito("alternativas_prometem_resposta")`): sai a marca quando o texto novo for o de omissão. Pausa por abuso: o G1 não a provoca ponta a ponta (o abuso vem da guarda do AGR), e fica no ensaio do HND |
-| 4. A janela fechada | **rasto e alerta; saída útil por decidir (D4)** | G1: `test_11_janela_fechada_deixa_rasto` (o contador `WINDOW_CLOSED` sobe); `test_12_janela_fechada_sem_template` (`@defeito("janela_fechada_sem_template")`, a I1). Alerta `resposta_com_janela_fechada` com testes promtool |
+| 1. A pausa com prazo | **satisfeito; ligada em `staging` (D1)** | Ensaio de base `o prazo da pausa (KAM-353, D1)` (`tests_bd/modos.bd.test.ts`). `modos.transicoes.test.ts`: 40 células, e `pausada+prazo_da_pausa→bot` com a fonte «fundador 2026-12-15». G1: `test_13_pausa_com_prazo` (passa com a flag); `test_14_a_pausa_tem_prazo_por_omissao` (a pilha arranca como `staging`; era `@defeito`); `test_15_o_prazo_nao_toca_no_parar` (decisão 10). A volta é a do lote (`tests/apoio/volta_dos_modos.ts`) |
+| 2 e 3. Os textos | **aprovados; ligados em `staging` (D2, D3)** | `hnd_espelho.test.ts` («os textos da pausa»). G1: `test_16_as_alternativas_dizem_o_que_acontece` (a pilha arranca o HND com a flag, como `staging`; era `@defeito`). Pausa por abuso: o G1 não a provoca ponta a ponta (o abuso vem da guarda do AGR), e fica no ensaio do HND |
+| 4. A janela fechada | **rasto e alerta; *template* preparado, à espera da Meta (D4)** | G1: `test_11_janela_fechada_deixa_rasto` (o contador `WINDOW_CLOSED` sobe); `test_12_janela_fechada_sem_template` (`@defeito("janela_fechada_sem_template")`, a I1). Alerta `resposta_com_janela_fechada` com testes promtool |
 | 5. As desistências | **satisfeito** | `outbound.adapter.test.ts` («cada desistencia deixa rasto e alerta»); `outbound.limites.test.ts`. G1: `test_09_erro_definitivo_da_graph` conta as duas recusas no `/metrics`. G2: `jornada_da_desistencia`, com os ensaios `test_cada_desistencia_da_graph_conta_para_o_alerta`, `test_uma_desistencia_sem_rasto_falha_e_limpa_na_mesma` e `test_o_pod_que_reinicia_a_meio_e_inconclusivo_e_nao_verde` |
 | I3. A supressão | **satisfeito** | `consumidor.test.ts` (o `/metrics` traz o `reply_suppressed_total`); alerta `resposta_suprimida_sem_turno` com testes promtool; a G2 regista as supressões `sem_turno` da corrida |
 | G1 e G2 | **G2 por medir depois da fusão** | O G1 corre no CI (em aviso). O G2 corre no `puxar` depois da instalação, e lê-se no registo do Job |
@@ -4945,10 +4988,74 @@ Medido a 2026-12-15 sobre a `publico/main` `55eba280`. A toolchain correu em Doc
 
 **Depois da revisão, medido no compose de `staging`:** a entrada e o HND têm duas réplicas, e cada Pod conta só o que enviou. A G2 lê o `/metrics` de **todos os Pods** dos três processos (`pods_de`, pela etiqueta `app.kubernetes.io/name`; a conta do `puxar` já tem `get`/`list` em `pods`). O falso dá duas réplicas por serviço, e o ensaio confere que se leram as seis. **Gate 8:** as mutações do 10 e do 131030 passam a «voltam a repetir» (`corrigir` → `repetir`), e as duas do SQL dos modos levam contexto que as torna únicas; mais duas novas mordem o prazo da pausa (o PARAR e o colega à espera). `--aplicaveis`: 1406 conferidas, 0 não aplicáveis. As duas do `outbound` foram corridas à mão em Docker: 4 falhas em cada uma. As do `modos` dependem da base, e ficam para a prova nocturna.
 
+**A G2 em `staging` depois da fusão do #443 (c7e17b0d) ficou vermelha, por defeito da G2.** O passo «desistencia com rasto» deu `contadas` 2 contra `falhadas` 9. O `contador()` devolvia a **primeira** série do texto, e o texto juntava o `/metrics` dos cinco Pods: só o consumidor contava. A entrada e o HND contaram as outras, e o *runtime* estava certo: só há um sítio que escreve `failed` com código (`#falhar` no `!vaiRepetir`), e ele conta sempre. Corrigido na raiz:
+- o `contador` soma as séries;
+- a medição faz-se Pod a Pod (`subida`): um Pod que reinicia ou desaparece a meio torna-a inconclusiva, mesmo com a soma a subir.
+
+O ensaio que o teria apanhado: o falso da G2 espalha as desistências pelos seis Pods, em vez de as pôr todas no primeiro, e `test_o_contador_soma_os_pods_e_a_subida_e_pod_a_pod` lê três séries num texto. Com o `contador` antigo, este ensaio falha.
+
 **O portão que teria apanhado cada desvio.** A G1 é o portão das 11 a 16 e da 09; a G2 é o da
 desistência em `staging`; os três alertas são o portão em produção.
 
 ---
+
+## KAM-354 — O template `retomar_conversa` na janela fechada: a saída envia-o, e a entrada lê o botão dele
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-02 — Canais WhatsApp e Handoff |
+| Fase | 1 |
+| Tipo | feat |
+| Prioridade | P1 |
+| Estimativa | M |
+| Dependências | KAM-353 |
+| Bloqueia | — |
+| Responsável sugerido | Engenheiro de Canais |
+| Documentos de referência | KAM-353 (D4, «o *template* para a Meta»), `../canon/textos-ao-cliente.yaml` (`template_retomar_conversa`), `../packages/core-ts/src/outbound/decisao.ts`, `../packages/core-ts/src/entrada/explosao.ts`, `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` §2 |
+
+**Estado: à espera da aprovação da Meta.** O fundador submete o *template* `retomar_conversa` (passo a passo no bloco do KAM-353). O ticket arranca quando ele disser o nome e a língua aprovados em `staging`.
+
+### Contexto
+
+Fora da janela de 24 h a Meta só aceita um *template* aprovado (E1 §2, CONFIRMADO). A saída recusa a resposta livre com `WINDOW_CLOSED`, e desde o KAM-353 isso deixa rasto e dispara alerta. Mas ao cliente não chega nada, e a I1 não se cumpre: a G1 `test_12_janela_fechada_sem_template` continua `@defeito`. Na decisão D4 de 2026-12-15, o fundador mandou preparar o *template* `retomar_conversa` e aprovou-lhe o corpo: «Recebemos a sua mensagem e ainda não lhe conseguimos responder. Toque em Continuar para retomarmos a conversa.» O botão é uma resposta rápida, «Continuar».
+
+### Objectivo
+
+Com a janela fechada, o cliente recebe o *template* em vez do silêncio. O «Continuar» dele reabre a janela e reactiva a conversa, como o «Continuar» do aviso da pausa.
+
+### Critérios de Aceitação
+
+- [ ] **1. A saída envia o *template*.** Quando a resposta é recusada com `WINDOW_CLOSED`, sai o `retomar_conversa` na língua aprovada. Sai uma vez por conversa e por janela fechada, contra a duplicação, e com a chave de idempotência de quem chama. Nome e língua vêm de configuração, e ficam desligados enquanto não houver aprovação em cada ambiente.
+- [ ] **2. A entrada lê o botão do *template*.** A resposta a um botão de *template* chega numa forma diferente da `interactive.button_reply` que a entrada lê hoje: `type: "button"` com `payload` (**INDÍCIO**; mede-se antes de escrever o código). O «Continuar» do *template* dispara o mesmo gesto que o do aviso.
+- [ ] **3. A G1 confirma o resultado.** A `test_12_janela_fechada_sem_template` deixa de ser `@defeito`, e a G2 mede-o em `staging` (G3).
+
+### Detalhes Técnicos
+
+- O *template* é *utility*. Se a Meta o reclassificar como *marketing*, o ticket pára e volta ao fundador: o preço é outro, e os limites por utilizador também (E1 §7).
+- O preço fica **NÃO VERIFICADO**. O E1 §2 dá 0,004 USD por *utility* entregue em «Rest of Africa».
+- O texto já está no catálogo. A cópia no código entra como `copias` dessa entrada, e não como constante `MSG_*`, que o *hook* da E8 recusa.
+
+### Testes Requeridos
+
+- `outbound`: o `WINDOW_CLOSED` envia o *template* uma vez, e não o repete na mesma janela fechada.
+- `entrada`: a resposta ao botão do *template* reactiva a conversa `pausada`.
+- G1: a `test_12` passa sem a marca.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com a evidência de cada um.
+- [ ] Revisão adversarial uma vez.
+- [ ] A medição em `staging` (G3).
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-354 da KAMBÁ (o template retomar_conversa na janela fechada).
+Arranca só depois de o fundador dizer o nome e a língua aprovados pela Meta em staging.
+Lê o bloco do KAM-353 (D4), o canon/textos-ao-cliente.yaml e o E1 §2.
+Mede primeiro a forma do webhook da resposta a um botão de template; não a inventes.
+Testes: core-ts (outbound, entrada), G1 (tests_jornadas, test_12) e G2 (k3s_staging).
+```
 
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
@@ -5041,3 +5148,5 @@ desistência em `staging`; os três alertas são o portão em produção.
 | 1.51 | Dezembro 2026 | **KAM-351 acrescentado e entregue no mesmo PR**, pela decisão do fundador de 2026-12-14 sobre a E3 da estrutura anti-bloqueio: a jornada do cliente contra o `staging` real depois de cada `aplicar` (`make jornada-staging`), ligada como gate G2 em aviso, com a proposta do destino que a Graph aceita. Depende do KAM-346 e do KAM-272, cujos `Bloqueia` o ganham. Substitui o KAM-268, fechado pelo #436, e é o credor das onze caixas dele. | Equipa KAMBÁ |
 | 1.52 | Dezembro 2026 | **KAM-351, a correcção do G2 no `puxar`:** o G2 pedia o `ssh` do nó e a instalação automática nunca o corria; corre agora sempre, com o `kubectl` do `aplicar`, e o guião deixou de ler o Secret. Portão: `test_o_staging_do_puxar_corre_o_g2`. | Equipa KAMBÁ |
 | 1.53 | Dezembro 2026 | **KAM-353 acrescentado e entregue no mesmo PR**, pela ordem do fundador de 2026-12-15 sobre os cinco desvios DIVERGE da tabela de acontecimentos (E8): as desistências e a janela fechada com rasto e alerta, o `reply_suppressed_total` exposto, e a pausa com prazo e os textos da pausa atrás de flags desligadas, com as decisões D1–D4 ao fundador. Depende do KAM-346, do KAM-351 e do KAM-352, cujos `Bloqueia` o ganham. | Equipa KAMBÁ (redigido por agente) |
+| 1.54 | Dezembro 2026 | **KAM-353, as decisões do fundador de 2026-12-15** (D1 a D4), num segundo PR depois do #443: as flags `KAMBA_PAUSA_COM_PRAZO` e `KAMBA_TEXTOS_DA_PAUSA` ligadas no compose de `staging`; o gatilho `prazo_da_pausa` (emenda 1.184 do dicionário); os textos da pausa aprovados no catálogo; as G1 14 e 16 sem `@defeito`; o pacote do *template* `retomar_conversa` para o fundador submeter à Meta. | Equipa KAMBÁ (redigido por agente) |
+| 1.55 | Dezembro 2026 | **KAM-354 acrescentado** (credor do KAM-353, à espera da aprovação da Meta): o envio do *template* `retomar_conversa` na janela fechada e a leitura do botão dele. Na D4 do KAM-353, o corpo do *template* fica aprovado pelo fundador (2026-12-15). | Equipa KAMBÁ (redigido por agente) |

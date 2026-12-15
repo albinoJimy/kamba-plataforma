@@ -138,30 +138,32 @@ export const MSG_ALTERNATIVAS =
   "Ainda não houve resposta de um colega. Pode ligar para a loja, escrever um e-mail, ou passar por lá; ou escrever-me outra vez por aqui.";
 
 /**
- * **Os textos propostos ao fundador** (KAM-353, decisões D2 e D3), registados em
- * `canon/textos-ao-cliente.yaml`. O `MSG_PAUSADA_POR_ABUSO` e o `MSG_ALTERNATIVAS` dizem «é
+ * **Os textos aprovados pelo fundador** (KAM-353, decisões D2 e D3 de 2026-12-15), registados
+ * em `canon/textos-ao-cliente.yaml`. O `MSG_PAUSADA_POR_ABUSO` e o `MSG_ALTERNATIVAS` dizem «é
  * só escrever-me» e «escrever-me outra vez por aqui», e quem escreve em `pausada` recebe o
- * aviso de pausa e não o assistente (P3, P10). Os propostos dizem o que acontece, com as
- * palavras da confirmação do «PARAR» v2 que o fundador já aprovou. Saem só com
- * `KAMBA_TEXTOS_DA_PAUSA=ligada` (`textosDaPausa`); desligada, que é a omissão, saem os de hoje.
+ * aviso de pausa e não o assistente (P3, P10). Os aprovados dizem o que acontece, com as
+ * palavras da confirmação do «PARAR» v2. Saem com `KAMBA_TEXTOS_DA_PAUSA=ligada`
+ * (`textosDaPausa`), ligada no compose de `staging`; desligada, que é a omissão no código e em
+ * `prod` até à medição em `staging`, saem os de antes. Não são constantes `MSG_*` porque o
+ * *hook* da E8 (`padroes_e8.py`) recusa uma nova.
  */
-export const TEXTOS_PROPOSTOS = {
+export const TEXTOS_APROVADOS = {
   pausaPorAbuso:
     "Vou fazer uma pausa nesta conversa. Se voltar a escrever-me, pode escolher continuar com o assistente ou falar com uma pessoa da loja.",
   alternativas:
     "Ainda não houve resposta de um colega. Pode ligar para a loja, escrever um e-mail, ou passar por lá. Se voltar a escrever-me por aqui, pode escolher continuar com o assistente ou falar com uma pessoa da loja.",
 };
 
-/** A variável que troca os dois textos da pausa pelos propostos (KAM-353). Só `ligada` a liga. */
+/** A variável que troca os dois textos da pausa pelos aprovados (KAM-353). Só `ligada` a liga. */
 export const VARIAVEL_DOS_TEXTOS_DA_PAUSA = "KAMBA_TEXTOS_DA_PAUSA";
 
-/** Os textos da pausa por abuso e das alternativas: os de hoje, ou os propostos com a flag. */
+/** Os textos da pausa por abuso e das alternativas: os de antes, ou os aprovados com a flag. */
 export function textosDaPausa(ambiente: Readonly<Record<string, string | undefined>> = process.env): {
   readonly abuso: string;
   readonly alternativas: string;
 } {
   return (ambiente[VARIAVEL_DOS_TEXTOS_DA_PAUSA] ?? "").trim() === "ligada"
-    ? { abuso: TEXTOS_PROPOSTOS.pausaPorAbuso, alternativas: TEXTOS_PROPOSTOS.alternativas }
+    ? { abuso: TEXTOS_APROVADOS.pausaPorAbuso, alternativas: TEXTOS_APROVADOS.alternativas }
     : { abuso: MSG_PAUSADA_POR_ABUSO, alternativas: MSG_ALTERNATIVAS };
 }
 

@@ -175,16 +175,37 @@ REPETICAO = ":r[0-9]+(:pausa)?$"
 
 
 def contador(texto, nome, motivo):
-    """O valor de `nome{motivo="..."}` na exposicao Prometheus; 0 quando a serie ainda nao nasceu."""
+    """A soma de `nome{motivo="..."}` na exposicao Prometheus; 0 quando a serie ainda nao nasceu.
+
+    Soma, e nao a primeira: um texto com o `/metrics` de varios Pods traz uma linha por Pod. Ler
+    so a primeira deu `contadas` 2 contra 9 na G2 de `staging` (KAM-353, 2026-12-15).
+    """
+    total = 0.0
     for linha in (texto or "").splitlines():
         m = re.match(r'^%s\{motivo="%s"\}\s+([0-9.e+]+)$' % (re.escape(nome), re.escape(motivo)), linha.strip())
         if m:
-            return float(m.group(1))
-    return 0.0
+            total += float(m.group(1))
+    return total
 
 
 def uuid_valido(texto):
     return re.match(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", texto or "") is not None
+
+def subida(antes, depois, nome, motivo):
+    """Quanto o contador subiu, Pod a Pod; `None` quando um Pod reiniciou ou desapareceu a meio.
+
+    Um Pod que reinicia volta a zero, e um que desaparece leva o que contou: nos dois casos a soma
+    mente sem ficar negativa, e a medicao e inconclusiva. Um Pod novo contou tudo depois do `antes`.
+    """
+    total = 0.0
+    for pod, texto in antes.items():
+        if pod not in depois:
+            return None
+        delta = contador(depois[pod], nome, motivo) - contador(texto, nome, motivo)
+        if delta < 0:
+            return None
+        total += delta
+    return total + sum(contador(t, nome, motivo) for pod, t in depois.items() if pod not in antes)
 '''
 
 CORPO = r'''
@@ -415,8 +436,8 @@ def pods_de(deployment):
 
 
 def metricas():
-    """As linhas dos contadores de cada Pod dos tres processos que enviam; `None` quando um nao se leu."""
-    linhas = []
+    """Os contadores de cada Pod dos tres processos que enviam, `{pod: texto}`; `None` quando um nao se leu."""
+    linhas = {}
     for deployment in ESPEC["enviadores"]:
         pods = pods_de(deployment)
         if not pods:
@@ -427,8 +448,9 @@ def metricas():
                             entrada="", tempo=60)
             if feito.returncode != 0:
                 return None
-            linhas.append(feito.stdout)
-    return "\n".join(linhas)
+            linhas[pod] = feito.stdout
+    return linhas
+
 
 
 def jornada_da_desistencia(antes):
@@ -448,14 +470,13 @@ def jornada_da_desistencia(antes):
     if antes is None or depois is None:
         emitir("desistencia com rasto", False, falhadas=falhadas, por_medir="um /metrics dos que enviam nao se leu")
         raise Falhou("o /metrics de um dos processos que enviam nao se leu")
-    subiu = contador(depois, "outbound_window_closed_total", "SEND_FAILED") - \
-        contador(antes, "outbound_window_closed_total", "SEND_FAILED")
-    sem_turno = contador(depois, "reply_suppressed_total", "sem_turno") - \
-        contador(antes, "reply_suppressed_total", "sem_turno")
-    emitir("desistencia com rasto", subiu >= falhadas, falhadas=falhadas, contadas=subiu, suprimidas_sem_turno=sem_turno,
-           janela_fechada=contador(depois, "outbound_window_closed_total", "WINDOW_CLOSED"))
-    if subiu < 0:
-        raise Falhou("inconclusivo: o contador desceu (um Pod reiniciou a meio)")
+    subiu = subida(antes, depois, "outbound_window_closed_total", "SEND_FAILED")
+    sem_turno = subida(antes, depois, "reply_suppressed_total", "sem_turno")
+    emitir("desistencia com rasto", subiu is not None and subiu >= falhadas, falhadas=falhadas, contadas=subiu,
+           suprimidas_sem_turno=sem_turno, pods=len(depois),
+           janela_fechada=subida(antes, depois, "outbound_window_closed_total", "WINDOW_CLOSED"))
+    if subiu is None:
+        raise Falhou("inconclusivo: um Pod dos que enviam reiniciou ou desapareceu a meio")
     if subiu < falhadas:
         raise Falhou("P6: %d envio(s) recusados pela Graph e so %d contado(s) para o alerta" % (falhadas, subiu))
 

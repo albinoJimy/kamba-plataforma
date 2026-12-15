@@ -104,13 +104,21 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_ALTERNATIVAS"
       - "services/worker-canal/src/hnd_servidor.ts#MSG_ALTERNATIVAS"
 
-  # KAM-353, decisao D3 (proposta ao fundador): o de cima diz «escrever-me outra vez por aqui»,
-  # e em `pausada` quem escreve recebe o aviso de pausa. Sai so com KAMBA_TEXTOS_DA_PAUSA=ligada.
-  - id: alternativas_ao_fim_das_24h_proposta
+  # KAM-353, decisao D3 do fundador (2026-12-15): APROVADO. O de cima diz «escrever-me outra vez
+  # por aqui», e em `pausada` quem escreve recebe o aviso de pausa. Sai com
+  # KAMBA_TEXTOS_DA_PAUSA=ligada (ligada no compose de staging; prod espera pela medicao).
+  - id: alternativas_ao_fim_das_24h_aprovado
     texto: "Ainda não houve resposta de um colega. Pode ligar para a loja, escrever um e-mail, ou passar por lá. Se voltar a escrever-me por aqui, pode escolher continuar com o assistente ou falar com uma pessoa da loja."
     accao_seguinte: "ligar, escrever um e-mail ou ir à loja; ou voltar a escrever, e escolher continuar ou falar com uma pessoa"
     copias:
-      - "services/worker-canal/src/hnd_servidor.ts#TEXTOS_PROPOSTOS.alternativas"
+      - "services/worker-canal/src/hnd_servidor.ts#TEXTOS_APROVADOS.alternativas"
+
+  # KAM-353, D4: o corpo do template `retomar_conversa` (utility, pt_PT, botao de resposta rapida
+  # «Continuar»), APROVADO pelo fundador a 2026-12-15. A submissao a Meta e dele. Ainda sem copia
+  # no codigo: o envio na janela fechada e a leitura do botao sao o KAM-354.
+  - id: template_retomar_conversa
+    texto: "Recebemos a sua mensagem e ainda não lhe conseguimos responder. Toque em Continuar para retomarmos a conversa."
+    accao_seguinte: "tocar em Continuar"
 
   - id: vendedor_apresentacao_sem_nome
     texto: "Sou o assistente automático desta loja. Posso ajudar com produtos, preços e pedidos."
@@ -138,13 +146,14 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_PAUSADA"
       - "services/worker-canal/src/hnd_servidor.ts#MSG_PAUSADA_POR_ABUSO"
 
-  # KAM-353, decisao D2 (proposta ao fundador): o de cima diz «é só escrever-me», e quem
-  # escreve recebe o aviso de pausa. Sai so com KAMBA_TEXTOS_DA_PAUSA=ligada.
-  - id: pausa_por_abuso_proposta
+  # KAM-353, decisao D2 do fundador (2026-12-15): APROVADO. O de cima diz «é só escrever-me», e
+  # quem escreve recebe o aviso de pausa. Sai com KAMBA_TEXTOS_DA_PAUSA=ligada (ligada no compose
+  # de staging; prod espera pela medicao).
+  - id: pausa_por_abuso_aprovado
     texto: "Vou fazer uma pausa nesta conversa. Se voltar a escrever-me, pode escolher continuar com o assistente ou falar com uma pessoa da loja."
     accao_seguinte: "voltar a escrever, e escolher continuar ou falar com uma pessoa"
     copias:
-      - "services/worker-canal/src/hnd_servidor.ts#TEXTOS_PROPOSTOS.pausaPorAbuso"
+      - "services/worker-canal/src/hnd_servidor.ts#TEXTOS_APROVADOS.pausaPorAbuso"
 
   - id: vendedor_saida_bloqueada
     texto: "Não consigo responder a isso por aqui. Prefere falar com um colega da loja?"

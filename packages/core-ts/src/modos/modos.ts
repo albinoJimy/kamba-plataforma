@@ -378,19 +378,18 @@ export class MaquinaDeModos {
   }
 
   /**
-   * **O prazo da pausa** (KAM-353, I2; *proposta* D1, atrás da flag `KAMBA_PAUSA_COM_PRAZO`,
-   * que é o lote quem lê): devolve a `bot`, em silêncio, as conversas `pausada` cujo cliente
+   * **O prazo da pausa** (KAM-353, I2; decisão D1 do fundador de 2026-12-15, atrás da flag
+   * `KAMBA_PAUSA_COM_PRAZO`, que é o lote quem lê): devolve a `bot`, em silêncio, as conversas `pausada` cujo cliente
    * não escreve há `PRAZO_DA_PAUSA_MS`, menos a do «PARAR» e a que tem um colega à espera
    * (ver `SQL_REACTIVAR_PAUSAS_VENCIDAS`). Idempotente pelo predicado, e por tenant, como o
    * `pausarPorInactividade`.
    *
-   * A origem é a da célula do «Continuar» (`cliente_reactivou` → `bot`), lida da tabela: é a
-   * mesma saída, por relógio em vez de por gesto. **Não conta em
-   * `conv_mode_transitions_total`**: a etiqueta é o gatilho, e um gatilho próprio
-   * (`prazo_da_pausa`) é uma emenda do dicionário que espera pela decisão D1.
+   * O gatilho é o `prazo_da_pausa` (emenda do dicionário da D1), e a origem lê-se da tabela.
+   * Conta em `conv_mode_transitions_total{gatilho="prazo_da_pausa"}`, depois da emissão,
+   * como o `pausarPorInactividade`.
    */
   async reactivarPausasVencidas(tenantId: string): Promise<ResultadoDaInactividade> {
-    const origens = origensDe("cliente_reactivou", "bot");
+    const origens = origensDe("prazo_da_pausa", "bot");
     const limite = new Date(this.#agora().getTime() - PRAZO_DA_PAUSA_MS);
     return this.#comTenant(tenantId, async (cliente) => {
       const resultado = await cliente.query(SQL_REACTIVAR_PAUSAS_VENCIDAS, [tenantId, limite, origens, "bot"]);
@@ -404,6 +403,7 @@ export class MaquinaDeModos {
         }
         ids.push(id);
         const eventoId = await this.#emitirSeHouverPorta(cliente, tenantId, id, contactId, "bot");
+        this.#metricas.contar(METRICA_TRANSICOES, "prazo_da_pausa");
         if (eventoId !== null) eventos.push(eventoId);
       }
       if (ids.length > 0) {

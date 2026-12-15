@@ -349,6 +349,8 @@ class Pilha:
                     # Com a base do Graph falso o HND envia ao cliente tambem em `dev`.
                     "KAMBA_META_GRAPH_BASE": base_do_graph,
                     "KAMBA_AGR_URL": f"http://127.0.0.1:{self.porta_do_agr}",
+                    # KAM-353, D2 e D3: os textos aprovados da pausa, como no compose de `staging`.
+                    "KAMBA_TEXTOS_DA_PAUSA": "ligada",
                 },
                 "hnd",
                 self.porta_do_hnd,
@@ -528,9 +530,10 @@ class Pilha:
                     total += float(linha[len(serie):])
         return total
 
-    def volta_dos_modos(self, prazo_da_pausa: bool, passagens: bool = False) -> None:
+    def volta_dos_modos(self, prazo_da_pausa: bool = True, passagens: bool = False) -> None:
         """Uma volta das 24 h dos modos, a do lote (`tests/apoio/volta_dos_modos.ts`), e espera por ela.
 
+        O prazo da pausa vem ligado por omissao, como no compose de `staging` (KAM-353, D1).
         Com `passagens`, a seguir a volta das passagens por concluir, pela fila `hnd-espelho`.
         """
         extra = {"KAMBA_LOTE_DB_URL": url_da_base("batch"), "KAMBA_APP_DB_URL": url_da_base("app"),

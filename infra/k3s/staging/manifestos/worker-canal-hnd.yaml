@@ -78,6 +78,8 @@ items:
                   value: "staging"
                 - name: "KAMBA_HND_CALLBACK_URL"
                   value: "http://worker-canal-hnd:3026"
+                - name: "KAMBA_TEXTOS_DA_PAUSA"
+                  value: "ligada"
                 - name: "NODE_ENV"
                   value: "production"
                 - name: "NODE_USE_ENV_PROXY"

@@ -76,6 +76,8 @@ items:
                   value: "staging"
                 - name: "KAMBA_LLM_PROXY_URL"
                   value: "http://litellm:4000"
+                - name: "KAMBA_PAUSA_COM_PRAZO"
+                  value: "ligada"
                 - name: "LOTE_PORT"
                   value: "3014"
                 - name: "NODE_ENV"

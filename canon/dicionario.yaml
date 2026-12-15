@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.183"
+versao_dicionario: "1.184"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -4339,7 +4339,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.20"
     conceito: "Gatilho de uma transição de modo"
-    canonico: "conv_mode_transitions_total.gatilho ∈ {echo_do_dono, cliente_escreveu, comando_bot, handoff_pedido, handoff_resolvido, opt_out, sem_humano_24h, cliente_reactivou, pausa_do_assistente}"
+    canonico: "conv_mode_transitions_total.gatilho ∈ {echo_do_dono, cliente_escreveu, comando_bot, handoff_pedido, handoff_resolvido, opt_out, sem_humano_24h, cliente_reactivou, pausa_do_assistente, prazo_da_pausa}"
     literais:
       - "conv_mode_transitions_total.gatilho"
       - "echo_do_dono"
@@ -4351,6 +4351,7 @@ entradas:
       - "sem_humano_24h"
       - "cliente_reactivou"
       - "pausa_do_assistente"
+      - "prazo_da_pausa"
     nomes:
       - "conv_mode_transitions_total.gatilho"
       - "echo_do_dono"
@@ -4362,6 +4363,7 @@ entradas:
       - "sem_humano_24h"
       - "cliente_reactivou"
       - "pausa_do_assistente"
+      - "prazo_da_pausa"
     nomes_nota:
       - "DESFECHOS"
       - "tipo"
@@ -4370,6 +4372,9 @@ entradas:
       - "wamid"
       - "outbound_messages"
       - "comando_bot"
+      - "prazo_da_pausa"
+      - "bot"
+      - "pausada"
     variantes_literais: []
   - seccao: "3.20"
     conceito: "O que a tabela de transições responde"
@@ -27539,6 +27544,7 @@ dominios:
       - "sem_humano_24h"
       - "cliente_reactivou"
       - "pausa_do_assistente"
+      - "prazo_da_pausa"
     seccao: "3.20"
     conceito: "Gatilho de uma transição de modo"
     so_no_registo: false
