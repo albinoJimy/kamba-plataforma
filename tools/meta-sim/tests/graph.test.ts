@@ -68,12 +68,12 @@ describe("envio (cenarios 200, 130429 N vezes, 131049, 5xx)", () => {
     const g = servidor();
     for (const [para, codigo] of Object.entries(DESTINATARIOS_RECUSADOS)) {
       for (let i = 0; i < 2; i += 1) {
-        const resposta = enviar(g, { to: para });
+        const resposta = enviar(g, para.startsWith("AO.") ? { recipient: para } : { to: para });
         assert.equal(resposta.estado, 400);
         assert.equal(erroDe(resposta).code, codigo);
       }
     }
-    assert.deepEqual(Object.values(DESTINATARIOS_RECUSADOS).sort((a, b) => a - b), [10, 131030]);
+    assert.deepEqual(Object.values(DESTINATARIOS_RECUSADOS).sort((a, b) => a - b), [10, 10, 131030, 131030]);
     assert.equal(enviar(g).estado, 200);
   });
 

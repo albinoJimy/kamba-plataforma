@@ -21,6 +21,8 @@ import semente_dev as semente
 #: Os dois destinatarios que o Graph falso recusa sempre (`tools/meta-sim/src/graph.ts`).
 RECUSADO_131030 = "999100000131"
 RECUSADO_10 = "999100000010"
+#: Os BSUIDs que o meta-sim recusa: sem BSUID a saida nem chega a rede (`NO_RECIPIENT`).
+BSUID_RECUSADO = {RECUSADO_131030: "AO.000000000000999100000131", RECUSADO_10: "AO.000000000000999100000010"}
 
 PEDIDO_DE_HUMANO = "quero falar com uma pessoa"
 
@@ -243,8 +245,8 @@ class Jornadas(unittest.TestCase):
         """
         # Sem `subTest`: dentro dele o `expectedFailure` engolia um erro do arnes.
         for numero, codigo in ((RECUSADO_131030, 131030), (RECUSADO_10, 10)):
-            # Sem BSUID, para a saida escrever `to` e o Graph falso o recusar.
-            cliente = Cliente(self.pilha, numero, com_bsuid=False)
+            # Com o BSUID que o Graph falso recusa: sem BSUID a saida recusa antes da rede.
+            cliente = Cliente(self.pilha, numero, utilizador=BSUID_RECUSADO[numero])
             cliente.escrever("Ola")
             cliente.contacto_id()
             if not esperar(lambda: any(e == codigo and s == "failed" for s, e in cliente._saida())):
@@ -252,9 +254,9 @@ class Jornadas(unittest.TestCase):
                     f"a recusa {codigo} da Graph nao ficou registada como falha definitiva "
                     f"(saida: {cliente._saida()})"
                 )
-            tentativas = len(self.pilha.enviados_ao_graph(numero))
+            tentativas = len(self.pilha.enviados_ao_graph(numero, cliente.utilizador))
             time.sleep(10)
-            if len(self.pilha.enviados_ao_graph(numero)) > tentativas:
+            if len(self.pilha.enviados_ao_graph(numero, cliente.utilizador)) > tentativas:
                 raise InvarianteViolada(f"a Graph recusou com {codigo} e a saida repetiu o envio")
 
     # KAM-333: quando o turno do AGR falha de vez o *job* fica em `failed` e o

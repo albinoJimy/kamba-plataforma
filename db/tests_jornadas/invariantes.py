@@ -81,18 +81,23 @@ def esperar(condicao, segundos: float = PRAZO_DA_SAIDA_S, passo: float = 0.5) ->
 class Cliente:
     """Um contacto ficticio: assina o *webhook* como a Meta e afirma a I1 e a I3."""
 
-    def __init__(self, pilha, numero: str | None = None, *, com_bsuid: bool = True) -> None:
+    def __init__(
+        self, pilha, numero: str | None = None, *, com_bsuid: bool = True, utilizador: str | None = None
+    ) -> None:
         self.pilha = pilha
         # O indicativo `999` nao e de pais nenhum; os dois recusados vem do meta-sim.
         self.numero = numero or "999" + "".join(secrets.choice("0123456789") for _ in range(9))
-        self.utilizador = "AO." + secrets.token_hex(12).upper() if com_bsuid else None
+        self.utilizador = utilizador or ("AO." + secrets.token_hex(12).upper() if com_bsuid else None)
         self._antes = {linha[0] for linha in pilha.ler("SELECT contact_id FROM platform.contacts")}
         self.contacto: str | None = None
+        # A hora de cada mensagem do cliente, pelo relogio da base (o da `created_at`).
+        self.escritas_at: list = []
 
     # -- o que o cliente faz ---------------------------------------------
 
     def _enviar(self, mensagem: dict) -> str:
         wamid = "wamid." + secrets.token_urlsafe(24)
+        self.escritas_at.append(self.pilha.ler("SELECT clock_timestamp()")[0][0])
         item = {"from": self.numero, "id": wamid, "timestamp": str(int(time.time())), **mensagem}
         perfil = {"profile": {"name": "Cliente Jornada"}, "wa_id": self.numero}
         if self.utilizador is not None:
@@ -217,17 +222,30 @@ class Cliente:
         )
 
     def exigir_substitutas(self) -> None:
-        """I3: cada resposta suprimida tem, depois dela, uma mensagem que sai."""
+        """I3: cada resposta suprimida tem uma substituta que sai ao cliente.
+
+        A substituta e um envio aceite depois da ultima mensagem do cliente anterior a
+        supressao, e nao depois da supressao: a confirmacao do «PARAR» sai quando o
+        cliente o escreve, e a resposta pendente que ele cala so chega depois (#432).
+        """
         linhas = self.pilha.ler(
-            "SELECT s.created_at, EXISTS (SELECT 1 FROM platform.outbound_messages o "
-            "  WHERE o.contact_id = s.contact_id AND o.created_at > s.created_at "
-            "    AND o.state IN ('sent', 'delivered', 'read')) "
-            "FROM platform.outbound_messages s WHERE s.contact_id = %s AND s.state = 'suppressed_by_human'",
+            "SELECT created_at FROM platform.outbound_messages "
+            "WHERE contact_id = %s AND state = 'suppressed_by_human'",
             self.contacto_id(),
         )
-        orfas = [linha[0] for linha in linhas if not linha[1]]
+        orfas = []
+        for (suprimida,) in linhas:
+            anteriores = [t for t in self.escritas_at if t <= suprimida]
+            desde = max(anteriores) if anteriores else suprimida
+            if not self.pilha.ler(
+                "SELECT 1 FROM platform.outbound_messages WHERE contact_id = %s AND created_at > %s "
+                "AND state IN ('sent', 'delivered', 'read')",
+                self.contacto_id(),
+                desde,
+            ):
+                orfas.append(suprimida)
         if orfas:
-            raise InvarianteViolada(f"I3: {len(orfas)} resposta(s) suprimida(s) sem envio posterior ao cliente")
+            raise InvarianteViolada(f"I3: {len(orfas)} resposta(s) suprimida(s) sem substituta que saisse ao cliente")
 
     def consentir(self) -> None:
         """O primeiro contacto aceite: «Ola», o aviso e «Continuar», registado na base.
