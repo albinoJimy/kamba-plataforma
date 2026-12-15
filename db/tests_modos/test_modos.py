@@ -14,7 +14,7 @@ handoff e midia, e nenhuma das baterias de `db/tests/` corre Node. E nao e na
 `_cobertura` e literal — e o modulo deste ticket e outro.
 
 **O que esta suite nao mede**, e onde se mede: a tabela de transicoes celula a
-celula (as 36), a condicao do silencio do dono, a ordem das instrucoes e o
+celula (modos x gatilhos), a condicao do silencio do dono, a ordem das instrucoes e o
 mapeamento dos quatro modos para os tres valores do contrato publicado vivem nas
 baterias do gate 4, em `packages/core-ts/tests/modos.transicoes.test.ts` e
 `modos.test.ts` — sao funcoes puras e ordem de chamadas, e uma base real nao
@@ -49,6 +49,18 @@ from kamba_yaml import load_file  # noqa: E402
 #: medida de `src/modos/` nao incluiria o que eles exercitam — a tabela de
 #: transicoes inteira, a exposicao das metricas e o mapeamento do evento — e o limiar do estrato
 #: `critico` nao se podia aplicar por ficheiro.
+def _lista_ts(ficheiro: str, nome: str) -> tuple[str, ...]:
+    """Os valores de `export const <nome> = [...] as const` no TypeScript: a contagem vem da fonte."""
+    texto = (node.RAIZ / "packages" / "core-ts" / "src" / ficheiro).read_text(encoding="utf-8")
+    corpo = re.search(rf"export const {nome} = \[(.*?)\] as const;", texto, re.S)
+    assert corpo, f"{nome} nao se leu em {ficheiro}"
+    return tuple(re.findall(r'"(\w+)"', corpo.group(1)))
+
+
+#: A tabela e `MODOS` x `GATILHOS` (KAM-018; o `prazo_da_pausa` do KAM-353 deu-lhe 40 celulas).
+MODOS = _lista_ts("chr/contrato.ts", "MODOS")
+GATILHOS = _lista_ts("modos/contrato.ts", "GATILHOS")
+
 FICHEIROS = (
     "tests/modos.transicoes.test.ts",
     "tests/modos.metricas.test.ts",
@@ -211,23 +223,22 @@ class TestModuloDosModos(ComBase):
             with self.subTest(teste=nome):
                 self.assertRegex(self.tap, rf"(?m)^\s*ok \d+ - {re.escape(nome)}$")
 
-    def test_as_36_celulas_da_tabela_foram_todas_afirmadas(self) -> None:
+    def test_todas_as_celulas_da_tabela_foram_afirmadas(self) -> None:
         """O criterio 1 pede teste **exaustivo** da tabela, nao uma amostra.
 
         Cada celula tem um teste com o seu nome (`<modo> + <gatilho> = ...`), e o
-        que esta assercao faz e contar os que passaram: 4 modos x 9 gatilhos sao
-        36, e qualquer numero menor significa que alguem trocou a enumeracao por
-        uma amostra. Uma lista de nomes em `TESTES_OBRIGATORIOS` nao servia —
-        eram 36 linhas a repetir o que o ficheiro TypeScript ja enumera.
+        que esta assercao faz e contar, por par, os que passaram: cada par de
+        `MODOS` x `GATILHOS` tem de aparecer, e so uma vez. O numero vem das duas
+        listas do TypeScript, nao se escreve aqui (E6): o 36 a mao partiu-se com o
+        10.o gatilho.
         """
-        celulas = re.findall(
-            r"(?m)^\s*ok \d+ - (bot|dono|humano|pausada) \+ \w+ = ", self.tap
-        )
+        pares = re.findall(r"(?m)^\s*ok \d+ - (\w+) \+ (\w+) = ", self.tap)
+        esperados = [(m, g) for m in MODOS for g in GATILHOS]
         self.assertEqual(
-            len(celulas),
-            36,
-            f"passaram {len(celulas)} celulas das 36; por modo: "
-            f"{ {m: celulas.count(m) for m in ('bot', 'dono', 'humano', 'pausada')} }",
+            sorted(pares),
+            sorted(esperados),
+            f"passaram {len(pares)} celulas das {len(esperados)}; em falta: "
+            f"{sorted(set(esperados) - set(pares))}; a mais: {sorted(set(pares) - set(esperados))}",
         )
 
     def test_a_medicao_da_corrida_saiu_no_registo(self) -> None:
