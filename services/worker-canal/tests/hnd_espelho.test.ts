@@ -593,3 +593,10 @@ test("**o turno que o AGR perdeu de vez avisa o cliente em `bot`, e so em `bot`*
     assert.equal(e.enviados.length, 0, String(modo));
   }
 });
+
+test("KAM-353: o /metrics do HND expoe a saida dos textos do HND (desistencias e janela fechada)", async () => {
+  const { criarApp } = await import("../src/hnd_servidor.ts");
+  const texto = await (await criarApp().request("/metrics")).text();
+  assert.match(texto, /^# TYPE outbound_window_closed_total counter$/m);
+  assert.match(texto, /^# TYPE reply_suppressed_total counter$/m);
+});

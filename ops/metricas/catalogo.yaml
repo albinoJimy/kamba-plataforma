@@ -826,12 +826,15 @@ metricas:
   - nome: outbound_window_closed_total
     tipo: counter
     fonte: packages/core-ts/src/outbound/metricas.ts
+    # O consumidor (respostas do AGR) e a entrada (avisos do gate); o HND
+    # tambem a expoe, mas so corre em `staging` e nao tem *scrape*.
     exposta_por:
       - consumidor
+      - entrada
     ajuda: >-
       Envios recusados antes ou depois da chamada, por motivo. Inclui o
-      WINDOW_CLOSED, que nao gasta chamada HTTP, e o SEND_FAILED, a desistencia
-      depois da Graph.
+      WINDOW_CLOSED, que nao gasta chamada HTTP, e o SEND_FAILED, cada
+      tentativa que o Saida larga depois da Graph.
     etiquetas:
       # Os onze `MOTIVOS_DE_RECUSA`, em maiusculas no codigo (WINDOW_CLOSED,
       # SEND_FAILED, ...): fora da gramatica dos valores, e por isso pelo tecto,

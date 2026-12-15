@@ -66,6 +66,7 @@ import {
 } from "@kamba/core-ts/modos";
 import { type ClienteDeIdentidade, EnvKeyProvider, Identidade } from "@kamba/core-ts/identity";
 import { REF_DA_KEK } from "@kamba/core-ts/onboarding";
+import { METRICAS_DA_SAIDA } from "@kamba/core-ts/outbound";
 import {
   CanalSemCredencialError,
   type EnviarResposta,
@@ -382,7 +383,7 @@ export function criarApp(): Hono {
   const app = new Hono();
   app.get("/healthz", (c) => c.json(healthz(SERVICE, VERSION)));
   app.get("/metrics", (c) =>
-    c.text(`${METRICAS_DO_HND.exposicao()}${METRICAS_DOS_MODOS.exposicao()}`, 200, {
+    c.text(`${METRICAS_DO_HND.exposicao()}${METRICAS_DOS_MODOS.exposicao()}${METRICAS_DA_SAIDA.exposicao()}`, 200, {
       "content-type": "text/plain; version=0.0.4; charset=utf-8",
     }),
   );
@@ -987,6 +988,8 @@ async function envioDoHnd(
       devolver: (ligacao, erro) => (ligacao as pg.PoolClient).release(erro === undefined ? undefined : true),
     }),
     log,
+    // KAM-353: as desistências e a janela fechada dos textos do HND contam no registo que o `/metrics` expõe.
+    metricas: METRICAS_DA_SAIDA,
   });
 }
 

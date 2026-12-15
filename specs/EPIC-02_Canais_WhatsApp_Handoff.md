@@ -4835,8 +4835,8 @@ decisão do fundador atrás de uma flag.
 
 - [x] **1. A pausa tem prazo (P2, I2), atrás da flag.** Com `KAMBA_PAUSA_COM_PRAZO=ligada`, a volta das 24 h do lote devolve a `bot` a conversa `pausada` cujo cliente não escreve há 24 h (`SQL_REACTIVAR_PAUSAS_VENCIDAS`). Fica pausada a do «PARAR» (decisão 10: só o «Continuar» a reactiva), a que tem uma passagem `waiting` e a sem relógio. Desligada por omissão: decisão **D1**.
 - [x] **2 e 3. Os textos da pausa e das alternativas não prometem o que não acontece, atrás da flag.** Os textos propostos estão em `canon/textos-ao-cliente.yaml` com a acção seguinte, e o HND manda-os com `KAMBA_TEXTOS_DA_PAUSA=ligada`. Decisões **D2** e **D3**. Medido: o guarda cala sempre o `MSG_ALTERNATIVAS` do AGR fora de `bot`. Em `bot` ele passa, e a promessa é verdadeira, porque o assistente responde (Detalhes).
-- [x] **4. A janela de 24 h fechada deixa rasto e alerta (I1), ligado.** O consumidor da saída expõe o `outbound_window_closed_total` no `/metrics`, e o alerta `resposta_com_janela_fechada` (P3) lê-o. A saída útil fora da janela precisa de um *template* aprovado pela Meta: decisão **D4**.
-- [x] **5. Cada desistência deixa rasto e alerta (P6), ligado.** A tabela de códigos ganha `corrigir`: o 131030 (ADR-L015 §P6) e o 10. Um código fora dela é `desistir` (`accaoDoCodigo`). Cada envio que a saída larga deixa `envio_a_corrigir` ou `envio_desistido` no registo, com o código, e sobe o `outbound_window_closed_total{motivo="SEND_FAILED"}`, que o alerta `envio_desistido_pela_graph` (P2) lê.
+- [x] **4. A janela de 24 h fechada deixa rasto e alerta (I1), ligado.** Os processos que enviam (o consumidor, a entrada e o HND) expõem o `outbound_window_closed_total` no `/metrics`, e o alerta `resposta_com_janela_fechada` (P3) lê-o. A saída útil fora da janela precisa de um *template* aprovado pela Meta: decisão **D4**.
+- [x] **5. Cada desistência deixa rasto e alerta (P6), ligado.** A tabela de códigos ganha `corrigir`: o 131030 (ADR-L015 §P6) e o 10. Um código fora dela é `desistir` (`accaoDoCodigo`). Cada envio que o `Saida` larga deixa `envio_a_corrigir` ou `envio_recusado` no registo, com o código, e sobe o `outbound_window_closed_total{motivo="SEND_FAILED"}`, que o alerta `envio_desistido_pela_graph` (P2) lê. Vale para os três processos que enviam: o consumidor (respostas do AGR), a entrada (avisos do gate) e o HND (os textos dele), cada um com o registo no seu `/metrics`.
 - [x] **I3. Nenhuma supressão sem substituta, ligado.** Por construção, os motivos `modo`, `actividade_humana` e `opt_out` têm substituta: o aviso da pausa, o colega e a confirmação do PARAR. O `sem_turno` não tem. Passa a ter rasto: o `reply_suppressed_total` aparece no `/metrics` do consumidor, e o alerta `resposta_suprimida_sem_turno` (P2) lê-o.
 - [x] **As jornadas G1 e G2 com casos novos para cada desvio**, e a evidência nomeada (Verificação).
 
@@ -4846,7 +4846,8 @@ decisão do fundador atrás de uma flag.
   - **`repetir`:** o 130429 (CONFIRMADO, E1 §5); o 1 e o 2 (o significado é **NÃO VERIFICADO** na E1; vêm do KAM-015).
   - **`corrigir`:** o 131030 (a acção é a do ADR-L015 §P6, aprovado); o 10 (a decisão 6A do KAM-343). O significado dos dois é **INDÍCIO** (documentação pública da Cloud API), **NÃO VERIFICADO** na E1.
   - O 131047 (fora da janela) e o 131049 (frequência por utilizador) ficam fora da tabela, com o reenvio único que já tinham.
-  - Um código sem linha é `desistir`, com registo e alerta.
+  - Um código sem linha é `desistir` no `Saida`: não se repete ali, deixa registo e conta para o alerta. Numa resposta do AGR, o efeito ainda faz o reenvio único 60 s depois (KAM-227) quando o código não é `corrigir` nem ambíguo, e a mesma resposta pode contar duas vezes: o contador conta tentativas largadas, não respostas.
+  - O `-1` (a Graph sem resposta legível) conta também: é ambíguo, e o runbook di-lo.
 - **Os alertas** são três regras novas em `infra/compose/prometheus/regras/kamba.yml`, com testes promtool. Todas usam o remédio dos contadores que nascem a 1 e apontam para o *runbook* `docs/runbooks/resposta-que-nao-chegou.md`. Severidades e janelas são **proposta**: não foram calibradas.
 - **Os textos novos não são constantes `MSG_*`.** O *hook* da E8 (`padroes_e8.py`) recusa um `MSG_*` novo no código do produto. Por isso os dois textos vivem no objecto `TEXTOS_PROPOSTOS` de `hnd_servidor.ts`, registado no catálogo com cópia `OBJECTO.chave` (o `lint_cliente` aceita-a). Os textos de hoje ficam como estão até à decisão.
 - **O `MSG_ALTERNATIVAS` do AGR** sai com a chave `<h>:timeout`, e o do HND com `hnd:<h>:timeout`. As chaves diferem.
@@ -4856,6 +4857,9 @@ decisão do fundador atrás de uma flag.
     - na corrida em que o cliente toca «Continuar» entre a retoma e o envio. Esse cliente recebe as duas mensagens.
   - Alinhar as chaves não resolve a corrida: uma supressão escreve a linha com a chave e bloquearia o envio do HND. Fica dito, sem correcção.
   - O `MSG_PAUSADA` do AGR entra depois da pausa, e o guarda cala-o sempre (KAM-343). O texto que chega ao cliente é o do HND.
+- **Os limites do prazo da pausa** (D1, proposta):
+  - quem fez PARAR, «Continuar» e foi depois pausado por abuso ou degradação, sem passagem pelo meio, fica sem prazo: a revogação antiga ainda casa (o mesmo critério do `SQL_PAUSA_SEM_PARAR`), e sai pelo «Continuar». Está como `shortcut:` no SQL;
+  - uma conversa `humano` sem passagem `waiting` e com o cliente calado há 24 h pode ser pausada e reactivada na mesma volta, com dois `mode_changed` (PLAUSÍVEL, não medido).
 - **O prazo da pausa não conta transição nem tem gatilho próprio.** Um gatilho `prazo_da_pausa` exige emenda do dicionário canónico. O evento sai com a origem `cliente_reactivou` e o registo diz `modo_reactivado_pelo_prazo_da_pausa`. A emenda vai com a D1.
 
 #### Decisões ao fundador
@@ -4918,13 +4922,26 @@ Medido a 2026-12-15 sobre a `publico/main` `55eba280`. A toolchain correu em Doc
 **Ensaios corridos:**
 
 - **core-ts:** `modos`, `modos.ligacao`, `outbound.limites`, `outbound.adapter` e `resposta` — 226, 0 falhas.
-- **worker-canal:** `hnd_espelho` e `consumidor` — 54, 0 falhas.
+- **worker-canal:** `hnd_espelho`, `consumidor` e `entrada` — 81, 0 falhas (depois da revisão adversarial).
 - **onboarding-web:** `lote` — 44, 0 falhas.
 - **Typecheck:** `tsc` dos três pacotes sem erros.
 - **promtool:** `test rules` — SUCCESS.
 - **obs_lint:** `lint` com 0 achados; canário a morder; suite com 96 ensaios, OK.
 - **lint_cliente:** `check` dá os mesmos 38 achados da `main`, nenhum novo; canário a morder.
 - **G2:** `python -m unittest k3s_staging.tests.test_jornada` — 28 ensaios, OK.
+
+**Revisão adversarial:** uma, por um agente sem o contexto do autor, sobre o diff inteiro. Dez achados; o que se fez a cada um:
+
+- **ALTA 1, CONFIRMADO — a G2 contava as linhas `failed` das três saídas contra o contador de uma só.** A entrada e o HND montavam o `Saida` com um registo de métricas privado, que nenhum `/metrics` expunha: a confirmação do PARAR recusada pelo destino deixava a G2 vermelha. Corrigido na raiz: a entrada e o HND contam no `METRICAS_DA_SAIDA` e expõem-no (ensaios no `entrada.test.ts` e no `hnd_espelho.test.ts`); a G2 soma os três processos e conta só as linhas com um código de `RECUSAS_DO_DESTINO`; a G1 soma as três portas. O falso da G2 confere que lê os três.
+- **MÉDIA 2, CONFIRMADO — o alerta e a prosa cobriam só as respostas do AGR.** Resolvido pelo 1; o critério 5, a *skill* e o *runbook* dizem os três processos.
+- **MÉDIA 3, CONFIRMADO — o registo dizia `envio_desistido` antes do reenvio único do efeito (KAM-227).** O registo volta a `envio_recusado` (o nome de antes) para o que não é `corrigir`; o contador conta tentativas largadas, e o *runbook* e os Detalhes dizem que uma resposta pode contar duas.
+- **MÉDIA 4, CONFIRMADO na leitura — PARAR, «Continuar» e depois uma pausa sem passagem fica sem prazo.** Limite declarado da D1, com `shortcut:` no SQL: o critério é o do `SQL_PAUSA_SEM_PARAR`, e o cliente sai pelo «Continuar» (a I2 cumpre-se; falta só o prazo).
+- **BAIXA/MÉDIA 5, CONFIRMADO — o `-1` (sem resposta legível) conta como desistência «pela graph».** Fica a contar (é envio largado e ambíguo); o *runbook* tem a entrada dele.
+- **BAIXA 6, PLAUSÍVEL — pausar e reactivar na mesma volta.** Limite declarado nos Detalhes.
+- **BAIXA 7, CONFIRMADO — sem gatilho próprio.** Já declarado; vai com a emenda da D1.
+- **BAIXA 8, PLAUSÍVEL — o *trigger* de ensaio de uma corrida morta.** Corrigido: `DROP TRIGGER IF EXISTS` antes do `CREATE`.
+- **BAIXA 9, CONFIRMADO — a 09 aceitava contagem a mais.** Corrigido: exige exactamente 2.
+- **BAIXA 10, CONFIRMADO — prosa.** Corrigida nos Detalhes, na *skill* e no *runbook*.
 
 **O portão que teria apanhado cada desvio.** A G1 é o portão das 11 a 16 e da 09; a G2 é o da
 desistência em `staging`; os três alertas são o portão em produção.

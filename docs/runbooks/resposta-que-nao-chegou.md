@@ -6,10 +6,12 @@
 | Alertas | `resposta_com_janela_fechada` (P3), `envio_desistido_pela_graph` (P2), `resposta_suprimida_sem_turno` (P2), em [`../../infra/compose/prometheus/regras/kamba.yml`](../../infra/compose/prometheus/regras/kamba.yml) |
 | Estado | **Proposta.** As severidades e as janelas são *proposta*; nenhum ensaio do procedimento |
 
-Os três alertas dizem a mesma coisa de três sítios: uma resposta que o assistente compôs
-não saiu, e o cliente pode ter ficado sem saída útil (invariante I1) ou sem substituta
-(I3). As métricas vêm do `/metrics` do consumidor `outbound` do `worker-canal` (`job`
-`consumidor`). Nenhuma leva o *tenant* nem o contacto (OBS-I): o *tenant* lê-se do campo
+Os três alertas dizem a mesma coisa de três sítios: uma mensagem ao cliente não saiu, e
+ele pode ter ficado sem saída útil (invariante I1) ou sem substituta (I3). As métricas
+vêm do `/metrics` dos processos do `worker-canal` que enviam: o consumidor `outbound` (as
+respostas do AGR, `job` `consumidor`), a entrada (os avisos do gate, `job` `entrada`) e o
+anfitrião do HND (os textos dele; só em `staging`, sem *scrape* em `prod`). A etiqueta `job`
+diz de qual. Nenhuma leva o *tenant* nem o contacto (OBS-I): o *tenant* lê-se do campo
 `tenant_id` do registo, e o resto da base.
 
 ## 1. `resposta_com_janela_fechada`
@@ -28,17 +30,22 @@ da `platform.agent_replies` fica com `entregue_at` a `NULL`.
 
 ## 2. `envio_desistido_pela_graph`
 
-A Graph recusou de vez (registo `envio_a_corrigir` ou `envio_desistido`, com o
-`error_code`). A linha da `platform.outbound_messages` fica `failed` com o código. A acção
+O `Saida` largou um envio (registo `envio_a_corrigir` ou `envio_recusado`, com o
+`error_code`). A linha da `platform.outbound_messages` fica `failed` com o código. Conta
+**cada tentativa largada**: uma resposta do AGR com um código que não é `corrigir` tem o
+reenvio único do efeito 60 s depois (KAM-227), e se ele também falhar conta duas vezes. A acção
 de cada código está na tabela `ACCAO_DO_CODIGO` de `packages/core-ts/src/outbound/limites.ts`.
 
 - **`envio_a_corrigir`** (o `10` e o `131030`): o pedido volta a ser recusado até alguém
   corrigir a configuração. O `10` é a permissão da aplicação; o `131030`, um destinatário
   fora da lista de números permitidos de um número de teste. Corrige do lado da Meta, e
   não reenvies à mão: o cliente já pode ter escrito outra vez.
-- **`envio_desistido`**: um código fora da tabela, ou um `130429` que esgotou as
-  tentativas. Se o código se repete e tem significado conhecido, acrescenta-o à tabela
-  com a fonte, ou com `NÃO VERIFICADO`.
+- **`envio_recusado`**: um código fora da tabela (a acção dele é `desistir`, P6), ou um
+  `130429` que esgotou as tentativas. Se o código se repete e tem significado conhecido,
+  acrescenta-o à tabela com a fonte, ou com `NÃO VERIFICADO`.
+- **`error_code` `-1`**: a Graph não deu resposta legível (*timeout*, rede). É ambíguo: a
+  mensagem pode ter saído, e por isso não se reenvia. O nome do alerta diz «pela graph»,
+  mas aqui é a ligação a ela; vê a saída de rede do nó antes da Meta.
 
 ## 3. `resposta_suprimida_sem_turno`
 

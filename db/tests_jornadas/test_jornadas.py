@@ -106,6 +106,8 @@ class Jornadas(unittest.TestCase):
         """
         contacto = str(uuid.UUID(cliente.contacto_id()))
         cursor = self.pilha.admin.cursor()
+        # O de uma corrida morta a meio (SIGKILL) sai primeiro: senao o CREATE TRIGGER falhava.
+        cursor.execute("DROP TRIGGER IF EXISTS kamba_jornada_janela_fechada ON platform.conversations")
         cursor.execute(
             "CREATE OR REPLACE FUNCTION platform.kamba_jornada_janela_fechada() RETURNS trigger "
             "LANGUAGE plpgsql AS $$ BEGIN NEW.last_inbound_at := now() - interval '25 hours'; "
@@ -313,9 +315,10 @@ class Jornadas(unittest.TestCase):
             time.sleep(10)
             if len(self.pilha.enviados_ao_graph(numero, cliente.utilizador)) > tentativas:
                 raise InvarianteViolada(f"a Graph recusou com {codigo} e a saida repetiu o envio")
+        # Exactamente duas: o 131030 e o 10 sao `corrigir`, sem reenvio; uma a mais era dupla contagem.
         contadas = self.pilha.contador(CONTADOR_DA_SAIDA, "SEND_FAILED") - desistidas
-        if contadas < 2:
-            raise InvarianteViolada(f"P6: duas recusas definitivas da Graph e so {contadas:.0f} contada(s) para o alerta")
+        if contadas != 2:
+            raise InvarianteViolada(f"P6: duas recusas definitivas da Graph e {contadas:.0f} contada(s) para o alerta")
 
     # KAM-333: quando o turno do AGR falha de vez o *job* fica em `failed` e o
     # cliente nao recebe nada. Correccao aprovada, entregue no #432/#433: uma mensagem final na falha

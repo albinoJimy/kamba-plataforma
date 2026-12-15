@@ -357,13 +357,16 @@ export class Saida {
 
       if (!vaiRepetir(resposta.codigo, tentativa)) {
         await this.#falhar(pedido.tenantId, enfileirada, resposta.codigo);
-        // KAM-353 (P6): a desistência deixa rasto (a linha `failed` com o código, e este
-        // registo com a acção da tabela) e alerta (`outbound_window_closed_total{motivo=
-        // "SEND_FAILED"}`, regra `envio_desistido_pela_graph`). Um `repetir` que esgotou as
-        // tentativas também é desistência.
+        // KAM-353 (P6): o envio que o `Saida` larga deixa rasto (a linha `failed` com o código,
+        // e este registo) e conta para o alerta (`outbound_window_closed_total{motivo=
+        // "SEND_FAILED"}`, regra `envio_desistido_pela_graph`). Conta-se **cada tentativa
+        // largada**: um código que não é `corrigir` pode ter o reenvio único do efeito
+        // (KAM-227), e então a mesma resposta conta duas vezes; o -1 (`CODIGO_SEM_CODIGO`) é a
+        // Graph sem resposta legível, ambíguo, e conta também. `envio_a_corrigir` diz que só
+        // alguém do nosso lado o resolve (ADR-L015 §P6).
         this.#metricas.contar(METRICA_JANELA_FECHADA, "SEND_FAILED");
         this.#log?.warn({
-          outcome: accaoDoCodigo(resposta.codigo) === "corrigir" ? "envio_a_corrigir" : "envio_desistido",
+          outcome: accaoDoCodigo(resposta.codigo) === "corrigir" ? "envio_a_corrigir" : "envio_recusado",
           tenant_id: pedido.tenantId,
           // `error_code` e **texto** na *allowlist* do logger, nao numero: e
           // um codigo de dominio e nao uma grandeza, e somar codigos de erro

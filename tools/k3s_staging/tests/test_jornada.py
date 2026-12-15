@@ -68,6 +68,17 @@ KUBECTL = textwrap.dedent('''
     elif "secret" in args or "secrets" in args:
         d["leu_o_secret"] = True
         print("Error from server (Forbidden): secrets is forbidden", file=sys.stderr); sys.exit(1)
+    elif any("/metrics" in a for a in args):
+        # O `/metrics` de cada processo que envia: o falso poe a contagem toda no consumidor, e 0 nos outros.
+        if "deployment/worker-canal-consumidor" in args:
+            lidas = d.get("metricas_lidas", 0); d["metricas_lidas"] = lidas + 1
+            valor = 0 if avaria == "reinicio" and lidas else d.get("send_failed", 0) + (5 if avaria == "reinicio" else 0)
+        else:
+            valor = 0
+        print('outbound_window_closed_total{motivo="SEND_FAILED"} %d' % valor)
+        print('reply_suppressed_total{motivo="sem_turno"} 0', end="")
+        d.setdefault("metricas_de", []).append([a for a in args if a.startswith("deployment/")][0])
+        guardar()
     elif "deployment/worker-canal-entrada" in args:
         e = json.loads(sys.stdin.read())
         print(json.dumps([endpoint(e["bsuid"])] if lancador else []))
@@ -100,12 +111,6 @@ KUBECTL = textwrap.dedent('''
             d["modo"][c] = "humano"; d["passagens"].append(["h" + uuid.uuid4().hex, c, agora()])
         saida(c)
         print("200"); guardar()
-    elif "deployment/worker-canal-consumidor" in args:
-        lidas = d.get("metricas_lidas", 0); d["metricas_lidas"] = lidas + 1
-        valor = 0 if avaria == "reinicio" and lidas else d.get("send_failed", 0) + (5 if avaria == "reinicio" else 0)
-        print('outbound_window_closed_total{motivo="SEND_FAILED"} %d' % valor)
-        print('reply_suppressed_total{motivo="sem_turno"} 0', end="")
-        guardar()
     elif "deployment/chatwoot" in args:
         ids = json.loads(sys.stdin.read())
         d["chatwoot_apagados"] += ids
@@ -146,7 +151,8 @@ KUBECTL = textwrap.dedent('''
             d["limpos"] += sorted(set(ids)); d["contactos"] = [x for x in d["contactos"] if x[0] not in ids]
             d["entradas_apagadas"] += re.findall(r"'(wamid\\.[^']+)'", q)
         elif nome == "falhadas":
-            print(sum(1 for _, c, s, *_ in d["saida"] if c in ids and s == "failed"))
+            recusas = re.findall(r"'([0-9]+)'", q.split("IN (")[-1])
+            print(sum(1 for _, c, s, cod, *_ in d["saida"] if c in ids and s == "failed" and cod in recusas))
         elif nome == "restante":
             print(sum(1 for c, _ in d["contactos"] if c in ids))
         guardar()
@@ -272,6 +278,10 @@ class TestGuiao(unittest.TestCase):
         self.assertTrue(passo["ok"])
         self.assertGreater(passo["falhadas"], 0)
         self.assertEqual(passo["contadas"], passo["falhadas"])
+        # Os tres processos que enviam, antes e depois.
+        self.assertEqual(sorted(set(self.lido()["metricas_de"])),
+                         ["deployment/worker-canal-consumidor", "deployment/worker-canal-entrada",
+                          "deployment/worker-canal-hnd"])
 
     def test_uma_desistencia_sem_rasto_falha_e_limpa_na_mesma(self) -> None:
         feito = self.correr(KAMBA_AVARIA="sem_rasto")

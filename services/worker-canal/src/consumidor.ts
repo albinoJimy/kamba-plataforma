@@ -413,7 +413,7 @@ async function principal(): Promise<void> {
     // O motivo não vai ao registo: o `outcome` tem gramática fechada, e o
     // desfecho chega para a métrica. O detalhe vive na `outbound_messages`.
     aoTratar: (desfecho) => log.info({ outcome: `resposta_${desfecho}` }),
-    // KAM-353: o motivo de uma recusa (`janela_fechada`, `envio_desistido`, `suprimido_*`) vai
+    // KAM-353: o motivo de uma recusa (`janela_fechada`, `envio_recusado`, `envio_a_corrigir`, `suprimido_*`) vai
     // ao registo pelo `Saida` e pelo guarda, e as métricas deles saem no `/metrics`.
     log,
     metricas: METRICAS_DA_SAIDA,

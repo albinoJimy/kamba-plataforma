@@ -311,7 +311,8 @@ describe("KAM-327: a maquina de modos do processo", () => {
 
   it("o /metrics expoe as metricas da maquina e da coexistencia", async () => {
     const texto = await (await criarApp().request("/metrics")).text();
-    for (const nome of ["conv_mode_transitions_total", "conv_mode_rejected_total", "coex_echo_total"]) {
+    // KAM-353: e a saida dos avisos (as desistencias e a janela fechada contam aqui).
+    for (const nome of ["conv_mode_transitions_total", "conv_mode_rejected_total", "coex_echo_total", "outbound_window_closed_total"]) {
       assert.match(texto, new RegExp(`^# TYPE ${nome} counter$`, "m"), nome);
     }
   });

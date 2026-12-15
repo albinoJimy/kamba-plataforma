@@ -487,8 +487,8 @@ describe("o backoff do 130429, de ponta a ponta (criterio 6)", () => {
       [{ ok: false, codigo: 131030, estadoHttp: 400, esperar: null }, 131030, 1, "envio_a_corrigir"],
       [{ ok: false, codigo: 10, estadoHttp: 403, esperar: null }, 10, 1, "envio_a_corrigir"],
       // Fora da tabela: `desistir` (P6). O 130429 que esgota as tentativas tambem.
-      [FREQUENCIA, 131049, 1, "envio_desistido"],
-      [debito(), 130429, 4, "envio_desistido"],
+      [FREQUENCIA, 131049, 1, "envio_recusado"],
+      [debito(), 130429, 4, "envio_recusado"],
     ];
     for (const [resposta, codigo, vezes, outcome] of casos) {
       const { saida, registo } = montar({ guiao: Array.from({ length: vezes }, () => resposta) });
@@ -868,7 +868,7 @@ describe("o registo nao leva o wamid em claro (DoD «Privacidade»)", () => {
     const { saida, registo } = montar({ guiao: [FREQUENCIA] });
     await saida.enviar(pedido());
 
-    const recusada = registo.find((linha) => linha["outcome"] === "envio_desistido");
+    const recusada = registo.find((linha) => linha["outcome"] === "envio_recusado");
     assert.equal(recusada?.["error_code"], "131049");
     assert.equal(typeof recusada?.["error_code"], "string");
   });
@@ -891,7 +891,7 @@ describe("o registo nao leva o wamid em claro (DoD «Privacidade»)", () => {
 
     assert.equal(resultado.ok, false);
     assert.equal(resultado.ok === false ? resultado.codigo : 0, -1, "o codigo chega a quem chama");
-    const recusada = registo.find((linha) => linha["outcome"] === "envio_desistido");
+    const recusada = registo.find((linha) => linha["outcome"] === "envio_recusado");
     assert.equal(recusada?.["error_code"], SEM_CODIGO_NO_REGISTO);
   });
 

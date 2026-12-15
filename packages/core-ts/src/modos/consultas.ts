@@ -329,6 +329,12 @@ export const SQL_PAUSAR_POR_INACTIVIDADE = `
  * - a que tem uma passagem `waiting`: um colega pode estar a caminho;
  * - a sem `last_inbound_at`: sem relógio, não se adivinha.
  *
+ * shortcut: a pausa do PARAR reconhece-se pela revogação desde a última passagem, como no
+ * `SQL_PAUSA_SEM_PARAR`; quem fez PARAR, «Continuar» e depois foi pausado por abuso ou
+ * degradação sem passagem pelo meio fica sem prazo (o «Continuar» não regista aceitação de
+ * `marketing`), e sai só pelo «Continuar». Revê-se com a decisão D1 do KAM-353, se o fundador
+ * a ligar: o modo precisa de guardar porque pausou.
+ *
  * `$3` é a origem (`pausada`) e `$4` o destino (`bot`), passados por quem chama, como no
  * `SQL_PAUSAR_POR_INACTIVIDADE`: o SQL não escreve modo nenhum à mão.
  */
