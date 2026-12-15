@@ -170,7 +170,7 @@ def avaliar(entrada: dict, raiz: Path) -> tuple[str, str] | None:
         texto = (
             f"P1 (id estavel): {rel} deriva um id por hash de um contador mutavel do estado "
             f"({'; '.join(p1)}). Um contador do checkpoint reinicia e colide com uma passagem "
-            f"antiga (o handoff_id do vendedor). Usa `id_estavel(dominio, semente)` com uma "
+            f"antiga (o handoff_id do vendedor). Usa `id_estavel(dominio, semente)` (`idEstavel` em TS) com uma "
             f"semente imutavel (o wamid ou o turn_id). Ver {ADR} §P1 e a invariante I4."
         )
         (recusas if existe else avisos).append(
@@ -184,7 +184,8 @@ def avaliar(entrada: dict, raiz: Path) -> tuple[str, str] | None:
             texto = (
                 f"P3 (texto ao cliente): {rel} define {', '.join(p3)} fora do catalogo. Todo o "
                 f"texto ao cliente vive em `{CATALOGO_FONTE}`, com o campo obrigatorio "
-                f"`accao_seguinte`, e o Python e o TS geram-se dele. Ver {ADR} §P3."
+                f"`accao_seguinte`; a copia no codigo regista-se nas `copias` dele, e o "
+                f"`tools/lint_cliente` compara-a (KAM-352). Ver {ADR} §P3."
             )
             (recusas if existe else avisos).append(
                 texto if existe else texto + " Aviso apenas: o catalogo ainda nao existe."

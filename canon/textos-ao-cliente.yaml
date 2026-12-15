@@ -1,0 +1,312 @@
+# Os textos ao cliente de WhatsApp, num registo so (padrao P3 do ADR-L015; KAM-352, E4).
+#
+# Proposta: nada aqui esta ratificado. Os textos sao os que o codigo envia hoje, tal e
+# qual; o registo nao os muda, compara-os. O `tools/lint_cliente` (verificacao
+# `textos`) le este ficheiro e da achado:
+#
+#   texto_divergente      uma copia no codigo difere do texto daqui;
+#   copia_desaparecida    a constante de uma copia ja nao existe, ou deixou de ser literal;
+#   copia_por_registar    uma constante com o mesmo texto que nao esta nas `copias`;
+#   texto_fora_do_registo uma constante MSG_* ou TEXTO_* com texto que nao esta aqui;
+#   texto_sem_saida       um texto sem `accao_seguinte`: nao diz ao cliente o que fazer.
+#
+# O nome de um texto no codigo e MSG_*, TEXTO_*, AVISO_*, MENSAGEM_* ou *AO_CLIENTE*.
+# Cada texto tem `texto` (uma linha) ou `linhas` (juntam-se com uma quebra de linha), e
+# `accao_seguinte`: a saida que o proprio texto oferece ao cliente. `null` e a declaracao
+# honesta de que o texto nao oferece nenhuma, e da achado ate alguem a dar. Um fragmento
+# de uma mensagem maior leva `parte_de` em vez de `accao_seguinte`.
+#
+# As copias escrevem-se `caminho#CONSTANTE`. Os textos ao lojista (`verticais/dono/`,
+# `kamba_agr/dono/`) ficam fora: entrarem e decisao do fundador ainda aberta.
+#
+# Com este ficheiro presente, o hook `.claude/hooks/padroes_e8.py` recusa uma
+# constante MSG_* ou TEXTO_* nova no codigo do produto (ADR-L015 §P8).
+version: 1
+
+textos:
+  # --- Consentimento e PARAR (core-ts) -----------------------------------------
+  - id: consentimento_saber_mais
+    linhas:
+      - "Mais sobre como tratamos os seus dados na {loja}:"
+      - ""
+      - "• Quem responde é um assistente automático, um programa de inteligência artificial da plataforma KAMBÁ, em nome da loja. Pode pedir para falar com uma pessoa da loja a qualquer momento."
+      - "• Usamos o seu número ou identificador do WhatsApp, as mensagens que nos envia e os dados dos seus pedidos e pagamentos, só para lhe responder e tratar das suas encomendas."
+      - "• Quem os vê: a {loja}, a KAMBÁ e os fornecedores técnicos do serviço, como o WhatsApp e o serviço de inteligência artificial, alguns fora de Angola."
+      - "• Pode pedir para ver, corrigir ou apagar os seus dados, escrevendo-nos aqui. Para não receber promoções, escreva PARAR."
+      - ""
+      - "Toque em Continuar para seguir com o assistente, ou em Falar com a loja para ser atendido por uma pessoa."
+    accao_seguinte: "tocar em Continuar ou em Falar com a loja"
+    copias:
+      - "packages/core-ts/src/consentimento/textos.ts#TEXTO_DO_SABER_MAIS"
+
+  - id: confirmacao_do_parar
+    texto: "Feito: a {loja} não lhe vai enviar promoções, e o assistente deixa de responder nesta conversa. Se voltar a escrever-nos, pode escolher continuar com o assistente ou falar com uma pessoa da loja."
+    accao_seguinte: "voltar a escrever, e escolher continuar ou falar com uma pessoa"
+    copias:
+      - "packages/core-ts/src/consentimento/textos.ts#TEXTO_DA_CONFIRMACAO_DO_PARAR"
+
+  - id: aviso_de_pausa
+    texto: "Esta conversa está em pausa: o assistente da {loja} não está a responder. Toque em Continuar para voltar a falar com o assistente, ou em Falar com a loja para ser atendido por uma pessoa."
+    accao_seguinte: "tocar em Continuar ou em Falar com a loja"
+    copias:
+      - "packages/core-ts/src/consentimento/textos.ts#TEXTO_DO_AVISO_DE_PAUSA"
+
+  # --- Vendedor (AGR) -----------------------------------------------------------
+  - id: vendedor_nao_entendi
+    texto: "Não encontrei nada no catálogo da loja para o que pediu. Pode dizer de outra maneira, ou falar com um colega da loja."
+    accao_seguinte: "dizer de outra maneira, ou falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_NAO_ENTENDI"
+
+  - id: vendedor_repetir
+    texto: "Não consegui ouvir a nota de voz. Pode escrever a sua mensagem?"
+    accao_seguinte: "escrever a mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_REPETIR"
+
+  - id: vendedor_cancelado
+    texto: "Está bem, não avanço com esse pedido. Se quiser outra coisa, diga-me o que procura."
+    accao_seguinte: "dizer o que procura"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_CANCELADO"
+
+  - id: vendedor_diga_o_que_procura
+    texto: "Obrigado. Diga-me o que procura, e eu ajudo."
+    accao_seguinte: "dizer o que procura"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_DIGA_O_QUE_PROCURA"
+
+  - id: vendedor_fora_de_ambito
+    texto: "Só posso ajudar com os produtos, os preços e os pedidos desta loja. Prefere falar com um colega?"
+    accao_seguinte: "perguntar por produtos, preços ou pedidos, ou falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_FORA_DE_AMBITO"
+
+  - id: humano_a_caminho
+    texto: "Vou passar a conversa a um colega da loja. Ele responde-lhe aqui."
+    accao_seguinte: "esperar: um colega responde nesta conversa"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_HUMANO_A_CAMINHO"
+      - "services/worker-canal/src/hnd_servidor.ts#MSG_HUMANO_A_CAMINHO"
+
+  - id: passagem_degradada
+    texto: "Não consigo passar a conversa a um colega agora. A loja responde-lhe aqui assim que puder."
+    accao_seguinte: "esperar: a loja responde nesta conversa"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_DEGRADADO"
+      - "services/worker-canal/src/hnd_servidor.ts#MSG_DEGRADADO"
+      - "services/worker-canal/src/entrada.ts#MSG_LOJA_RESPONDE_QUANDO_PUDER"
+
+  - id: alternativas_ao_fim_das_24h
+    texto: "Ainda não houve resposta de um colega. Pode ligar para a loja, escrever um e-mail, ou passar por lá; ou escrever-me outra vez por aqui."
+    accao_seguinte: "ligar, escrever um e-mail, ir à loja, ou escrever outra vez aqui"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_ALTERNATIVAS"
+      - "services/worker-canal/src/hnd_servidor.ts#MSG_ALTERNATIVAS"
+
+  - id: vendedor_apresentacao_sem_nome
+    texto: "Sou o assistente automático desta loja. Posso ajudar com produtos, preços e pedidos."
+    accao_seguinte: "perguntar por produtos, preços ou pedidos"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_APRESENTACAO_SEM_NOME"
+
+  # Um aviso, que vai no lugar da resposta: nao diz o que fazer a seguir.
+  - id: vendedor_dados_de_cartao
+    texto: "Por segurança, não envie dados de cartão ou de conta por aqui. A loja nunca os pede nesta conversa."
+    accao_seguinte: null
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_CARTAO"
+
+  - id: vendedor_abuso
+    texto: "Vamos manter a conversa com respeito. Posso ajudar com os produtos, os preços e os pedidos desta loja, ou passar a um colega."
+    accao_seguinte: "perguntar por produtos, preços ou pedidos, ou pedir um colega"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_ABUSO"
+
+  - id: pausa_por_abuso
+    texto: "Vou fazer uma pausa nesta conversa. Quando quiser continuar, é só escrever-me."
+    accao_seguinte: "escrever outra vez para continuar"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_PAUSADA"
+      - "services/worker-canal/src/hnd_servidor.ts#MSG_PAUSADA_POR_ABUSO"
+
+  - id: vendedor_saida_bloqueada
+    texto: "Não consigo responder a isso por aqui. Prefere falar com um colega da loja?"
+    accao_seguinte: "falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_SAIDA_BLOQUEADA"
+
+  # O texto diz «falar com humano»; o botao que vai com ele diz «Falar com um colega»
+  # (`TITULOS` da `saida.py`). Na proposta ao fundador do KAM-352.
+  - id: vendedor_cooldown
+    texto: "Um colega da loja vai responder-lhe aqui. Se preferir, toque em falar com humano."
+    accao_seguinte: "esperar pelo colega, ou tocar em falar com humano"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_COOLDOWN"
+
+  - id: vendedor_oferta_de_orcamento
+    texto: "O preço deste artigo é dado pelo dono da loja. Quer que lhe peça o orçamento?"
+    accao_seguinte: "confirmar o pedido de orçamento"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_ORCAMENTO_OFERTA"
+
+  - id: vendedor_pedido_registado
+    texto: "O seu pedido ficou registado. A loja confirma o pagamento e avisa-o aqui."
+    accao_seguinte: "esperar o aviso da loja nesta conversa"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_PEDIDO_REGISTADO"
+
+  # --- Modo degradado do vendedor (AGR) ----------------------------------------
+  - id: degradado_menu
+    texto: "Neste momento posso ajudar com estas opções. Escolha a que precisa."
+    accao_seguinte: "escolher uma das opções"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/degradado/textos.py#MSG_MENU"
+
+  - id: degradado_lista
+    texto: "Não consegui tratar esse pedido agora. Posso ajudar com o seguinte."
+    accao_seguinte: "escolher uma das opções da lista"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/degradado/textos.py#MSG_LISTA"
+
+  - id: degradado_sem_catalogo
+    texto: "Não consigo consultar o catálogo da loja neste momento. Pode escrever-me outra vez mais tarde, ou falar com um colega da loja."
+    accao_seguinte: "escrever mais tarde, ou falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/degradado/textos.py#MSG_SEM_CATALOGO"
+
+  - id: degradado_pede_referencia
+    texto: "Diga-me a referência do pedido e eu consulto-o. Ou escolha outra opção."
+    accao_seguinte: "dizer a referência do pedido, ou escolher outra opção"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/degradado/textos.py#MSG_PEDE_REFERENCIA"
+
+  # --- Servicos (AGR) -------------------------------------------------------------
+  - id: servicos_fora_de_ambito
+    texto: "Só posso tratar de marcações e dar informações desta loja. Prefere falar com um colega?"
+    accao_seguinte: "pedir uma marcação ou informações, ou falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/servicos/nos.py#MSG_FORA_DE_AMBITO"
+
+  - id: servicos_repetir
+    texto: "Não consegui ouvir bem essa mensagem. Pode escrever o que precisa?"
+    accao_seguinte: "escrever o que precisa"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/servicos/nos.py#MSG_REPETIR"
+
+  - id: servicos_nao_entendi
+    texto: "Não percebi o que precisa. Posso tratar de marcações e dar informações da loja."
+    accao_seguinte: "pedir uma marcação ou informações"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/servicos/nos.py#MSG_NAO_ENTENDI"
+
+  # --- Pagamento por referencia (AGR) -------------------------------------------
+  - id: pagamento_abertura
+    texto: "Para pagar o seu pedido, use Pagamentos por Referência no Multicaixa Express ou num ATM."
+    accao_seguinte: "pagar por referência no Multicaixa Express ou num ATM"
+    copias:
+      - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTO_DE_ABERTURA"
+
+  - id: pagamento_prazo
+    texto: "Pode pagar até:"
+    parte_de: pagamento_abertura
+    copias:
+      - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTO_DO_PRAZO"
+
+  - id: pagamento_valor_manual
+    texto: "Valor a transferir:"
+    parte_de: pagamento_abertura
+    copias:
+      - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTO_DO_VALOR_MANUAL"
+
+  # A copia tripla que a revisao adversarial do KAM-352 achou fora do registo: o
+  # `handlers.py` diz «copia fiel... muda-se la primeiro».
+  - id: pagamento_manual_confirmado_pela_loja
+    texto: "O pagamento do pedido {numero_publico} é confirmado pela loja, não pela KAMBÁ. Um comprovativo enviado por mensagem não confirma pagamento."
+    accao_seguinte: "esperar a confirmação da loja"
+    copias:
+      - "packages/core-ts/src/pagamentos/manual.ts#AVISOS.aoCliente"
+      - "services/agr/src/kamba_agr/eventos/handlers.py#AVISO_DO_MANUAL_AO_CLIENTE"
+      - "services/agr/src/kamba_agr/tls/pagamento_manual.py#AO_CLIENTE"
+
+  - id: pagamento_manual_sem_numero
+    texto: "Quem confirma o pagamento do seu pedido é a loja, não a KAMBÁ. Um comprovativo enviado por mensagem não confirma pagamento."
+    accao_seguinte: "esperar a confirmação da loja"
+    copias:
+      - "services/agr/src/kamba_agr/tls/pagamento_manual.py#AO_CLIENTE_SEM_NUMERO"
+
+  - id: pagamento_manual_desafio
+    texto: "Escreva o valor que viu na sua app do banco, em kwanzas."
+    accao_seguinte: "escrever o valor que viu na app do banco"
+    copias:
+      - "services/agr/src/kamba_agr/tls/pagamento_manual.py#DESAFIO"
+
+  # Dois avisos anti-phishing com o mesmo nome e textos diferentes: o da OPG (sem
+  # acentos) vai colado a cada mensagem da aprovacao; o da regua, ao pedido de pagamento.
+  - id: anti_phishing_opg
+    texto: "A aprovacao aparece na sua app do banco; nunca partilhe o PIN."
+    accao_seguinte: "aprovar na app do banco"
+    copias:
+      - "packages/core-ts/src/pagamentos/proxypay/opg.ts#AVISO_ANTI_PHISHING"
+
+  - id: anti_phishing_regua
+    texto: "A KAMBÁ nunca lhe pede senhas, códigos nem pagamentos para outra conta. Pague só pelo painel ou pela forma de pagamento indicada nesta mensagem."
+    accao_seguinte: "pagar só pelo painel ou pela forma indicada"
+    copias:
+      - "packages/core-ts/src/pagamentos/regua.ts#AVISO_ANTI_PHISHING"
+
+  - id: pagamento_acima_do_tecto
+    texto: "Este pedido ainda nao pode ser pago por este meio. Proponha outro meio de pagamento ou aguarde a confirmacao pelo facilitador."
+    accao_seguinte: "propor outro meio de pagamento, ou esperar a confirmação"
+    copias:
+      - "packages/core-ts/src/confianca/guard.ts#MENSAGEM_ACIMA_DO_TECTO"
+
+  # --- Worker-canal: entrada e HND -------------------------------------------------
+  # A mensagem estatica de um tenant suspenso (`docs/tecnica/01` §7.2, proposta por rever
+  # pelo fundador): nao diz ao cliente se volta, nem a quem recorrer.
+  - id: loja_indisponivel
+    texto: "Loja temporariamente indisponível."
+    accao_seguinte: null
+    copias:
+      - "services/worker-canal/src/entrada.ts#MSG_LOJA_INDISPONIVEL"
+
+  - id: passagem_recusada
+    texto: "Não conseguimos passar a sua conversa a uma pessoa da loja. O assistente volta a responder-lhe aqui; se ainda quiser falar com a loja, peça outra vez."
+    accao_seguinte: "continuar com o assistente, ou pedir a loja outra vez"
+    copias:
+      - "services/worker-canal/src/hnd_servidor.ts#MSG_SEM_PASSAGEM"
+
+  - id: assistente_falhou
+    texto: "Desculpe, não consegui responder à sua mensagem por uma falha técnica. Volte a escrever-me daqui a pouco; a loja também lhe pode responder aqui."
+    accao_seguinte: "escrever outra vez daqui a pouco"
+    copias:
+      - "services/worker-canal/src/hnd_servidor.ts#MSG_ASSISTENTE_FALHOU"
+
+  - id: fim_do_atendimento
+    texto: "O seu atendimento com o colega terminou. Se precisar de mais alguma coisa, é só escrever."
+    accao_seguinte: "escrever outra vez"
+    copias:
+      - "services/worker-canal/src/hnd_servidor.ts#MSG_FIM_DO_ATENDIMENTO"
+
+# Constantes MSG_* ou TEXTO_* que nao sao uma mensagem ao cliente.
+fora_do_registo:
+  - copia: "libs/py-core/src/kamba_core/direitos/contrato.py#TEXTO_DA_OPOSICAO"
+    razao: "e um codigo de direito (`dsar:oposicao`), nao um texto"
+  - copia: "services/com/src/produtos/formato.ts#TEXTO_SOB_CONSULTA"
+    razao: "rotulo do preco dentro da ficha de um produto, nao uma mensagem com saida propria"
+  - copia: "libs/py-core/src/kamba_core/catalogo/repositorio.py#MENSAGEM_DA_LIMITACAO"
+    razao: "motivo de uma recusa interna, nao chega ao cliente"
+  - copia: "libs/py-core/src/kamba_core/foto/servico.py#AVISO_ESTRANGEIRO"
+    razao: "aviso ao lojista que envia a foto"
+  - copia: "packages/core-ts/src/activacao/contrato.ts#MENSAGEM_DE_FALHA_AO_DONO"
+    razao: "texto ao lojista, no teste de activacao"
+  - copia: "packages/core-ts/src/offboarding/contrato.ts#AVISO_DA_APP_BUSINESS"
+    razao: "texto ao lojista, no encerramento da conta"
+  - copia: "services/agr/src/kamba_agr/eventos/dlq.py#AVISO_SEM_ENVELOPE"
+    razao: "linha de registo da fila de mortos, nao chega ao cliente"
+  - copia: "services/agr/src/kamba_agr/eventos/notificacao.py#ACCAO_AO_CLIENTE"
+    razao: "e um codigo de accao (`notificar_cliente`), nao um texto"
+  - copia: "services/onboarding-web/src/pagina_guia.ts#AVISO_DO_BOT"
+    razao: "texto ao lojista, na pagina do guia"
+  - copia: "services/onboarding-web/src/pagina_guia.ts#AVISO_DO_TOKEN"
+    razao: "texto ao lojista, na pagina do guia"
