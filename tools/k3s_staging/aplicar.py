@@ -7,7 +7,8 @@ Antes de falar com o cluster: o ambiente tem de ser `staging`, dito no argumento
 sem que o processo diga outro; os dados tem de ser sinteticos; o `--kubeconfig` e
 um ficheiro proprio, com o contexto pelo nome, e nunca o da maquina; e cada imagem nossa tem de vir
 por *digest* do ficheiro que o comando das imagens escreve (KAM-271), construidas de um commit que
-ja esta em `publico/main`, com o `HEAD` tambem la e a arvore limpa (KAM-350). Qualquer falha recusa com 2, e
+ja esta em `publico/main`, com o `HEAD` tambem la e a arvore limpa (KAM-350); na arvore da imagem de
+release, sem git, as do `release.json` atestado (`exigir_da_release`). Qualquer falha recusa com 2, e
 nada se aplicou. A primeira coisa que se pede ao cluster e que diga que ambiente e
 (`kube-system/kamba-ambiente`, que a instalacao escreve, KAM-271): outro valor, ou nenhum, recusa
 antes de escrever. A segunda e que o Secret dos valores tenha todas as chaves que os moldes leem:
@@ -123,8 +124,43 @@ PRINCIPAL = "refs/remotes/publico/main"
 _COMMIT = re.compile(r"[0-9a-f]{40}")
 
 
+#: O `release.json` que o *workflow* de release poe na raiz da arvore da imagem (KAM-328).
+RELEASE = "release.json"
+#: A conta de servico montada no Pod do `puxar` (`tools/release/puxar.py`, `CONTA`). Sem ela nao
+#: e o *job* do cluster, e um `release.json` numa copia sem `.git` nao prova nada (revisao do fix).
+CONTA_DO_POD = Path("/var/run/secrets/kubernetes.io/serviceaccount/token")
+
+
+def exigir_da_release(raiz: Path, imagens: dict[str, str]) -> None:
+    """Na arvore da imagem de release: as imagens sao as do `release.json` que la vem.
+
+    Essa arvore e um `git archive`, sem `.git` nem `git` na imagem (o defeito do KAM-350: o
+    *job* que puxa recusava todas as corridas). A principal prova-se ai pela assinatura: o
+    `puxar` so extrai a arvore de uma imagem atestada pelo *workflow* de `refs/heads/main`, e
+    o `release.json` e o predicado dessa atestacao. Aqui confere-se que se aplica o que ele diz.
+    """
+    try:
+        release = json.loads((raiz / RELEASE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise Recusado(f"{RELEASE}: nao se le, e sem git nao ha outra prova da principal") from None
+    if not isinstance(release, dict) or not _COMMIT.fullmatch(str(release.get("commit", ""))):
+        raise Recusado(f"{RELEASE} nao diz de que commit e: so se aplica uma release de `main`")
+    if imagens.get("commit", release["commit"]) != release["commit"]:
+        raise Recusado(f"as imagens sao do commit {imagens['commit']}, e a release do {release['commit']}")
+    if {k: v for k, v in imagens.items() if k != "commit"} != release.get("imagens"):
+        raise Recusado(f"as imagens nao sao as do {RELEASE}: so se aplica a release atestada")
+
+
 def exigir_na_principal(raiz: Path, imagens: dict[str, str], principal: str = PRINCIPAL) -> None:
-    """O commit das imagens e o `HEAD` (de onde saem os manifestos) estao na principal, e a arvore limpa."""
+    """O commit das imagens e o `HEAD` (de onde saem os manifestos) estao na principal, e a arvore limpa.
+
+    Sem `.git`, com o `release.json` e dentro do Pod do `puxar`, e a arvore da imagem de release:
+    `exigir_da_release`. Fora do Pod a guarda e sempre a do git, que numa copia sem `.git` recusa.
+    """
+    if not (raiz / ".git").exists() and (raiz / RELEASE).is_file() and CONTA_DO_POD.is_file():
+        exigir_da_release(raiz, imagens)
+        return
+
     def git(*args: str) -> subprocess.CompletedProcess[str]:
         try:
             return subprocess.run(["git", "-C", str(raiz), *args], capture_output=True, text=True,

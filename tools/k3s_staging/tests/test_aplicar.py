@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import contextlib
 import io
 import json
@@ -563,6 +564,117 @@ class TestNaPrincipal(unittest.TestCase):
     def test_sem_repositorio_recusa(self):
         with tempfile.TemporaryDirectory() as fora, self.assertRaisesRegex(aplicar.Recusado, "nao le a arvore"):
             aplicar.exigir_na_principal(Path(fora), {"commit": self.fundido})
+
+
+def _imagens() -> dict[str, str]:
+    origens = {s.dockerfile for s in SERVICOS.values() if s.dockerfile} | {aplicar.DB}
+    return {o: f"ghcr.io/x/i{n}@sha256:{'a' * 64}" for n, o in enumerate(sorted(origens))}
+
+
+class TestArvoreDaRelease(unittest.TestCase):
+    """KAM-350, o defeito: na imagem de release nao ha `git` nem `.git`, e o `puxar` recusava tudo.
+
+    Ai a principal prova-se pela atestacao do *workflow* de `main`, cujo predicado e o
+    `release.json` da raiz da arvore; a guarda confere que se aplica o que ele diz.
+    """
+
+    COMMIT = "c" * 40
+
+    def setUp(self) -> None:
+        pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(pasta.cleanup)
+        self.fora = Path(pasta.name)
+        self.arvore = self.fora / "kamba"
+        self.arvore.mkdir()
+        self.imagens = _imagens()
+        self.release({"commit": self.COMMIT, "imagens": self.imagens})
+        (self.fora / "token").write_text("x", encoding="utf-8")
+        pod = mock.patch.object(aplicar, "CONTA_DO_POD", self.fora / "token")
+        pod.start()
+        self.addCleanup(pod.stop)
+
+    def release(self, conteudo: object) -> None:
+        (self.arvore / aplicar.RELEASE).write_text(json.dumps(conteudo), encoding="utf-8")
+
+    def test_as_imagens_da_release_passam_com_e_sem_commit(self):
+        aplicar.exigir_na_principal(self.arvore, dict(self.imagens))
+        aplicar.exigir_na_principal(self.arvore, {**self.imagens, "commit": self.COMMIT})
+
+    def test_recusas(self):
+        outra = {**self.imagens, aplicar.DB: f"ghcr.io/x/outra@sha256:{'b' * 64}"}
+        casos = {
+            "imagens que nao sao as da release": ({"commit": self.COMMIT, "imagens": self.imagens}, outra, "nao sao as do"),
+            "imagens de outro commit": ({"commit": self.COMMIT, "imagens": self.imagens},
+                                        {**self.imagens, "commit": "d" * 40}, "e a release do"),
+            # O *workflow* poe `{}` num PR, que nao se publica: nunca e uma release de `main`.
+            "release.json de um PR": ({}, self.imagens, "nao diz de que commit"),
+            "commit que nao e um sha": ({"commit": "main", "imagens": self.imagens}, self.imagens, "nao diz de que commit"),
+            "release.json que nao e um objecto": ([], self.imagens, "nao diz de que commit"),
+        }
+        for caso, (release, imagens, razao) in casos.items():
+            with self.subTest(caso):
+                self.release(release)
+                with self.assertRaisesRegex(aplicar.Recusado, razao):
+                    aplicar.exigir_na_principal(self.arvore, imagens)
+
+    def test_release_json_ilegivel_recusa(self):
+        (self.arvore / aplicar.RELEASE).write_text("{", encoding="utf-8")
+        with self.assertRaisesRegex(aplicar.Recusado, "nao se le"):
+            aplicar.exigir_na_principal(self.arvore, self.imagens)
+
+    def test_com_git_a_guarda_e_a_do_git_mesmo_com_release_json(self):
+        # Um `release.json` posto a mao numa copia de trabalho nao salta a guarda do git.
+        (self.arvore / ".git").write_text("gitdir: /nao/existe\n", encoding="utf-8")
+        with self.assertRaisesRegex(aplicar.Recusado, "git"):
+            aplicar.exigir_na_principal(self.arvore, self.imagens)
+
+    def test_fora_do_pod_a_guarda_e_a_do_git(self):
+        # Um `git archive` com um `release.json` copiado a mao, na maquina do operador.
+        (self.fora / "token").unlink()
+        with mock.patch.dict(os.environ, {"PATH": str(self.fora)}), \
+                self.assertRaisesRegex(aplicar.Recusado, "o git nao corre"):
+            aplicar.exigir_na_principal(self.arvore, self.imagens)
+
+    def test_o_aplicar_corre_no_ambiente_da_imagem_de_release(self):
+        """A arvore como o *workflow* a poe na imagem, sem `git` no PATH, ate ao cluster.
+
+        E o ensaio que teria apanhado o defeito: sem o `release.json` (a guarda de antes) a
+        mesma corrida recusa por falta do `git`.
+        """
+        listados = subprocess.run(
+            # O que o *workflow* arquiva, menos o que o `.dockerignore` da raiz tira da imagem.
+            ["git", "-C", str(RAIZ), "ls-files", "-z", "--", ".", ":(exclude)docs", ":(exclude)specs",
+             ":(exclude).github", ":(exclude).claude", ":(exclude,glob)*.md"],
+            check=True, capture_output=True,
+        ).stdout.decode("utf-8").split("\0")
+        for nome in filter(None, listados):
+            if (RAIZ / nome).is_file():
+                (self.arvore / nome).parent.mkdir(parents=True, exist_ok=True)
+                (self.arvore / nome).write_bytes((RAIZ / nome).read_bytes())
+        (self.fora / "imagens.json").write_text(json.dumps(self.imagens), encoding="utf-8")
+        (self.fora / "kubeconfig").write_text("x", encoding="utf-8")
+        sem_git = self.fora / "bin"
+        sem_git.mkdir()
+        analisador = argparse.ArgumentParser()
+        aplicar.argumentos(analisador)
+        # A chamada do `puxar` (`tools/release/puxar.py`): as imagens do `release.json`, sem `commit`.
+        opcoes = analisador.parse_args([
+            "--ambiente", "staging", "--kubeconfig", str(self.fora / "kubeconfig"), "--contexto", "c",
+            "--imagens", str(self.fora / "imagens.json"), "--sem-objectos-do-cluster",
+        ])
+
+        class Chegou(Exception):
+            pass
+
+        def ao_cluster(*_):
+            raise Chegou
+
+        with mock.patch.dict(os.environ, {"PATH": str(sem_git)}):
+            with self.assertRaises(Chegou):
+                aplicar.correr(self.arvore, opcoes, cluster_de=ao_cluster)
+            (self.arvore / aplicar.RELEASE).unlink()
+            with self.assertRaisesRegex(aplicar.Recusado, "o git nao corre"):
+                aplicar.correr(self.arvore, opcoes, cluster_de=ao_cluster)
 
 
 class TestFormaDaLoja(unittest.TestCase):
