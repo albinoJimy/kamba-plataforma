@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.54 |
+| Versão | 1.55 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -18,7 +18,7 @@ O **Agent Runtime (AGR)** é o serviço que transforma uma mensagem já resolvid
 
 O epic existe porque é onde as quatro fundações não-negociáveis do produto se tornam verificáveis por teste: mediação total pelo runtime, números só de tools, dinheiro só por evento, e verticais como configuração validadas pela **regra de dois** (Vendedor + Serviços, ADR-012). Dá corpo aos dois grafos do Piloto (tabela de arestas de `../docs/tecnica/02` §7.3 para o Vendedor; diagrama de §8.1 para os Serviços), ao padrão de dois nós para `interrupt()` idempotente (handoff), à voz com fallback a humano, ao modo determinístico sem LLM e ao dataset *golden* PT-AO como gate de deploy. Piloto = **só Fluxo A**: a persona `assistente` (Fluxo B) não é registada em produção (ADR-011).
 
-Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **38 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186) e 25 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 a KAM-292, KAM-295, KAM-299, KAM-301, KAM-302, KAM-323, KAM-330, KAM-338, KAM-340, KAM-341). Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
+Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **39 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186) e 26 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 a KAM-292, KAM-295, KAM-299, KAM-301, KAM-302, KAM-323, KAM-330, KAM-338, KAM-340, KAM-341, KAM-357). Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
 
 ---
 
@@ -79,6 +79,7 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | KAM-338 | O AGR deixa de guardar a conversa à 11.ª troca: a gravação da entrada passa a janela antes do recorte do `ingest` | fix | S | P1 | KAM-026, KAM-031 |
 | KAM-340 | O AGR pede ao Doppler a configuração pelo *slug* (`stg`, `prd`), e não pelo nome do ambiente | fix | S | P1 | KAM-250 |
 | KAM-341 | O Vendedor perde o fio da conversa: a oferta de colega sem botão, o toque que relê a frase de ontem, o «dono» e o «Cancelar» | fix | S | P1 | KAM-031, KAM-033 |
+| KAM-357 | A apresentação do produto ao cliente não leva imagem | feature | M | P2 | KAM-031, KAM-032 |
 
 ---
 
@@ -1545,7 +1546,7 @@ Commits: feat(KAM-030): …
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-027, KAM-028, KAM-029, KAM-030, KAM-032, KAM-015, KAM-019 |
-| Bloqueia | KAM-033, KAM-034, KAM-037, KAM-039, KAM-040, KAM-084, KAM-114, KAM-123, KAM-178, KAM-186, KAM-283, KAM-330, KAM-338, KAM-341 |
+| Bloqueia | KAM-033, KAM-034, KAM-037, KAM-039, KAM-040, KAM-084, KAM-114, KAM-123, KAM-178, KAM-186, KAM-283, KAM-330, KAM-338, KAM-341, KAM-355, KAM-356, KAM-357 |
 | Responsável sugerido | Engenheiro de Runtime/IA |
 | Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§7.1–§7.4, §6.2, §9, §14), ADR-007, ADR-012, ADR-013, `../docs/tecnica/03_Core_Comercio_Medusa.md` (§6.3) |
 
@@ -1843,7 +1844,7 @@ pontuação a perder a última palavra de qualquer pergunta terminada em `?`.
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-028 |
-| Bloqueia | KAM-031, KAM-123 |
+| Bloqueia | KAM-031, KAM-123, KAM-357 |
 | Responsável sugerido | Engenheiro de Runtime/IA |
 | Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§9, §8.2), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§7.1), `../docs/tecnica/05_Indice_Pesquisa_Motor_Atencao.md` (§6.3), ADR-007, proposta 02-A |
 
@@ -7699,6 +7700,60 @@ Testes: a suite do AGR e os linters rápidos.
 
 ---
 
+## KAM-357 — A apresentação do produto ao cliente não leva imagem
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-03 — Agent Runtime e Verticais |
+| Fase | 1 |
+| Tipo | feature |
+| Prioridade | P2 |
+| Estimativa | M |
+| Dependências | KAM-031, KAM-032 |
+| Bloqueia | — |
+| Responsável sugerido | Equipa do AGR |
+| Documentos de referência | `../services/agr/src/kamba_agr/verticais/vendedor/nos.py` (`compose`), `../services/agr/src/kamba_agr/validador/render.py`, `../docs/tecnica/02` §6.2, §6.5; KAM-020 (mídia) |
+
+### Contexto
+
+Achado da análise do fluxo de venda (2026-12-15). O `compose` do Vendedor monta só quatro tipos de bloco — `text`, `item`, `total`, `buttons` (`services/agr/src/kamba_agr/verticais/vendedor/nos.py`) — e a oferta que vem do `search_catalog` traz `{sku, nome, preco_tipo, score}`, sem URL de imagem. O *download* e o armazenamento de mídia com URL interna assinada existem (KAM-020), mas não ligam ao bloco de produto. O documento de referência do fluxo pede uma fotografia por produto.
+
+**Toca o vocabulário de blocos e o validador de citação — decisão do fundador (L6).** Os tipos de bloco são canon, e o `validate` decide por valor conhecido: um bloco novo passa pelo validador (KAM-032). A imagem não é número (o ADR-007 não a proíbe), mas o bloco é novo — proposta, não edição directa. O nome do bloco ou campo de mídia é **proposta**, e entra no dicionário §3 marcado como tal antes de ser implementado.
+
+### Objectivo
+
+Uma oferta pode levar a imagem do produto (URL interna assinada, KAM-020), e o `compose` mostra-a no bloco do artigo, degradando a só-texto quando não há imagem — se e como o fundador aprovar o bloco novo.
+
+### Critérios de Aceitação (propostos, pendentes da decisão do fundador)
+
+- [ ] O vocabulário de blocos ganha a mídia por proposta assinada (bloco `media` ou campo no `item`), e o validador de citação aceita-a.
+- [ ] A oferta leva a URL interna assinada da imagem do produto (KAM-020); o `compose` mostra-a quando existe e degrada a só-texto quando não.
+- [ ] Nada fora do catálogo da loja sai na imagem; o caminho ao cliente continua a ser só o `send` → *Outbound* (§6.2).
+- [ ] *Golden* do Vendedor com oferta com e sem imagem; o validador barra uma imagem que não cite o produto.
+- [ ] A suite do AGR passa, a *golden* do Vendedor incluída.
+
+### Detalhes Técnicos
+
+A imagem entra no `item` (ou num bloco `media`) com a URL assinada do KAM-020, e o `validador/render.py` ganha a regra do bloco novo. A mídia já existe; o que falta é ligá-la à oferta e ao bloco, e ensinar o validador. Nada se liga antes da decisão do fundador sobre o bloco novo.
+
+### Definition of Done
+
+- [ ] Decisão do fundador sobre o bloco de mídia registada (dicionário §3 como proposta; ADR local se mudar o validador).
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-357 da KAMBÁ (imagem do produto ao cliente).
+NÃO começes sem a decisão do fundador sobre o bloco de mídia (o vocabulário de blocos é canon).
+Lê specs/EPIC-03_Agent_Runtime_Verticais.md (bloco KAM-357), services/agr/src/kamba_agr/verticais/vendedor/nos.py (compose) e services/agr/src/kamba_agr/validador/render.py.
+Objectivo: a oferta leva a imagem (KAM-020) e o compose mostra-a, com o validador a aceitar o bloco novo.
+Testes: a golden do Vendedor com e sem imagem.
+```
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | # | Risco / item | Estado | Ligação | Tratamento no epic |
@@ -7789,3 +7844,4 @@ Testes: a suite do AGR e os linters rápidos.
 | 1.52 | Dezembro 2026 | **KAM-338** acrescentado e entregue no mesmo PR: no teste do carrinho em *staging* de 2026-12-10, cada turno levantava `JanelaExcedidaError`, porque a gravação da entrada do turno passava a janela antes do recorte do `ingest`. O `ExecutorDeTurnos` passa a recortar na própria entrada. O critério 3 (em *staging*) fica por medir. | Equipa KAMBÁ |
 | 1.53 | Dezembro 2026 | **KAM-340** acrescentado e entregue no mesmo PR: o AGR e o provisionamento das chaves pedem ao Doppler a configuração pelo *slug* (`stg`, `prd`), que o fundador confirmou a 2026-12-11; a guarda do KAM-010 aceita-o só para o seu ambiente. | Equipa KAMBÁ |
 | 1.54 | Dezembro 2026 | Escrita como 1.53 e renumerada na integração, depois do KAM-340 (#406). **KAM-341** acrescentado e entregue no mesmo PR: no teste da demo em *staging* de 2026-12-11, a oferta de colega saía sem botão, o «Continuar» do consentimento relia a frase do dia anterior e mostrava um carrinho antigo, «quero falar com dono» caía em `produto` e o «Cancelar» respondia com o texto de fora de âmbito. Os cinco ficam resolvidos. Para o da frase barrada pelo gate, a decisão do fundador de 2026-12-11 (opção A) é não a guardar: o «Continuar» recebe o convite para dizer o que procura. | Equipa KAMBÁ |
+| 1.55 | Dezembro 2026 | **KAM-357** acrescentado, da análise do fluxo de venda de 2026-12-15: a apresentação do produto ao cliente não leva imagem — o `compose` do Vendedor só faz `text`/`item`/`total`/`buttons` e a oferta não traz URL de imagem, embora a mídia com URL interna assinada já exista (KAM-020). **Proposta** pendente da decisão do fundador sobre o vocabulário de blocos e o validador de citação (KAM-032). O `Bloqueia` do KAM-031 e do KAM-032 ganha-o. | Equipa KAMBÁ (redigido por agente) |
