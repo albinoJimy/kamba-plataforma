@@ -22,7 +22,9 @@ import {
   BASE_DO_BACKOFF_MS,
   ESPERA_MAXIMA_DE_DEBITO_MS,
   Balde,
+  ACCAO_DO_CODIGO,
   CODIGOS_QUE_SE_REPETEM,
+  eDefinitivo,
   CODIGO_DO_CARREGAMENTO,
   CODIGO_SEM_CODIGO,
   ClienteDaGraph,
@@ -287,6 +289,24 @@ describe("o backoff (criterio 6)", () => {
 
   it("o 131047 tambem nao: se chegou ali, a decisao falhou antes", () => {
     assert.ok(!vaiRepetir(131047, 1));
+  });
+
+  it("**a tabela codigo->accao: 10 e 131030 sao definitivos** (KAM-343, decisao 6A)", () => {
+    assert.deepEqual([...CODIGOS_QUE_SE_REPETEM].sort((a, b) => a - b), [1, 2, 130429]);
+    for (const codigo of [10, 131030]) {
+      assert.equal(ACCAO_DO_CODIGO[codigo], "nao_repetir", String(codigo));
+      assert.ok(eDefinitivo(codigo), String(codigo));
+      assert.ok(!vaiRepetir(codigo, 1), String(codigo));
+    }
+    // Fora da tabela nao e definitivo: o reenvio unico do efeito continua a valer.
+    assert.ok(!eDefinitivo(131026));
+    // O 131047 e o 131049 nao se repetem no `Saida`, mas nao sao definitivos: fora da decisao.
+    for (const codigo of [131047, 131049]) {
+      assert.ok(!vaiRepetir(codigo, 1));
+      assert.ok(!eDefinitivo(codigo));
+    }
+    assert.ok(!eDefinitivo(null));
+    assert.ok(!eDefinitivo(130429));
   });
 });
 

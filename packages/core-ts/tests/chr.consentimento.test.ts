@@ -24,6 +24,7 @@ import type { AgentInvocation } from "../src/chr/index.ts";
 import type { Mensagem, Resultado } from "../src/consentimento/index.ts";
 import type { Gatilho, Modo } from "../src/modos/index.ts";
 import { BOTAO_DO_COLEGA, consentimentoPelaMaquina, entradaDoConsentimento } from "../src/modos/index.ts";
+import { SQL_GRAVAR_MENSAGEM_DO_WHATSAPP, SQL_PERGUNTA_PENDENTE } from "../src/chr/index.ts";
 import { linhaDeCanal, mensagemDe } from "./apoio/chr-base-falsa.ts";
 
 const TENANT = "11111111-1111-4111-8111-111111111111";
@@ -40,11 +41,19 @@ class Canais implements ClienteDoChr {
 class Base implements ClienteDoChr {
   readonly modo: Modo;
   readonly papel: "cliente" | "dono";
+  /** As instruções, por ordem (o texto gravado na `agent_messages`, a pergunta pendente). */
+  readonly consultas: string[] = [];
+  /** O `message_id` que a `SQL_PERGUNTA_PENDENTE` devolve, ou nenhum. */
+  pendente: string | null = null;
   constructor(modo: Modo, papel: "cliente" | "dono") {
     this.modo = modo;
     this.papel = papel;
   }
   async query(sql: string) {
+    this.consultas.push(sql);
+    if (sql === SQL_PERGUNTA_PENDENTE) {
+      return { rows: this.pendente === null ? [] : [{ message_id: this.pendente }] };
+    }
     if (sql.includes("INSERT INTO platform.conversations")) {
       return { rows: [{ id: CONVERSA, mode: this.modo }] };
     }
@@ -72,7 +81,7 @@ class Entrega implements EntregaDoChr {
 function montar(
   modo: Modo,
   papel: "cliente" | "dono",
-  resposta: { invocaAgr: boolean; modo: Modo },
+  resposta: { invocaAgr: boolean; modo: Modo; retoma?: boolean },
 ) {
   const pedidos: Parameters<ConsentimentoDoChr>[0][] = [];
   const entrega = new Entrega();
@@ -91,10 +100,58 @@ function montar(
       return resposta;
     },
   });
-  return { chr, entrega, pedidos };
+  return { chr, entrega, pedidos, bd };
 }
 
 const TEXTO = mensagemDe({ texto: "tem arroz?", hora: "2026-12-10T09:00:00.000Z" });
+
+describe("a pergunta do primeiro contacto nao se perde (KAM-343, decisao 5A)", () => {
+  const CONTINUAR = mensagemDe({
+    eventKey: "wamid.CONT",
+    waType: "interactive",
+    botao: "continuar",
+    hora: "2026-12-10T09:01:00.000Z",
+  });
+
+  it("**o texto barrado pelo gate fica guardado antes do aviso**", async () => {
+    const { chr, bd } = montar("bot", "cliente", { invocaAgr: false, modo: "bot" });
+    assert.equal((await chr.tratar(TEXTO)).desfecho, "barrado_pelo_consentimento");
+    assert.equal(bd.consultas.filter((s) => s === SQL_GRAVAR_MENSAGEM_DO_WHATSAPP).length, 1);
+  });
+
+  it("**depois do «Continuar», o AGR responde a pergunta pendente, e nao ao toque**", async () => {
+    const { chr, entrega, bd } = montar("bot", "cliente", { invocaAgr: true, modo: "bot", retoma: true });
+    bd.pendente = "99999999-9999-4999-8999-999999999999";
+    assert.equal((await chr.tratar(CONTINUAR)).desfecho, "encaminhado");
+    const inv = entrega.aoAgr[0]!;
+    assert.equal(inv.message_id, bd.pendente);
+    assert.equal(inv.type, "text");
+    assert.equal(inv.botao, undefined);
+    assert.equal(inv.wamid, "wamid.CONT");
+  });
+
+  it("sem pergunta pendente, o «Continuar» chega ao AGR como toque, como antes", async () => {
+    const { chr, entrega } = montar("bot", "cliente", { invocaAgr: true, modo: "bot", retoma: true });
+    await chr.tratar(CONTINUAR);
+    assert.equal(entrega.aoAgr[0]?.botao, "continuar");
+    assert.equal(entrega.aoAgr[0]?.message_id, undefined);
+  });
+
+  it("um texto autorizado nao procura pergunta pendente, nem um «Continuar» barrado", async () => {
+    const a = montar("bot", "cliente", { invocaAgr: true, modo: "bot" });
+    await a.chr.tratar(TEXTO);
+    assert.ok(!a.bd.consultas.includes(SQL_PERGUNTA_PENDENTE));
+    const b = montar("bot", "cliente", { invocaAgr: false, modo: "bot" });
+    await b.chr.tratar(CONTINUAR);
+    assert.ok(!b.bd.consultas.includes(SQL_PERGUNTA_PENDENTE));
+    // Um «Continuar» que nao desbloqueou nada agora (o segundo, ou um antigo): nao retoma.
+    const c = montar("bot", "cliente", { invocaAgr: true, modo: "bot", retoma: false });
+    c.bd.pendente = "99999999-9999-4999-8999-999999999999";
+    await c.chr.tratar(CONTINUAR);
+    assert.ok(!c.bd.consultas.includes(SQL_PERGUNTA_PENDENTE));
+    assert.equal(c.entrega.aoAgr[0]?.botao, "continuar");
+  });
+});
 
 describe("o passo 5c do CHR (KAM-329)", () => {
   it("o cliente em `bot`: o gate barra e o AGR nao recebe nada", async () => {
@@ -265,7 +322,11 @@ describe("o consentimentoPelaMaquina (KAM-329, criterio 4)", () => {
         colega.push(a);
       },
     });
-    assert.deepEqual(await porta({ ...PEDIDO, modo: "bot", botao: BOTAO_DO_COLEGA, texto: null }), { invocaAgr: true, modo: "bot" });
+    assert.deepEqual(await porta({ ...PEDIDO, modo: "bot", botao: BOTAO_DO_COLEGA, texto: null }), {
+      invocaAgr: true,
+      modo: "bot",
+      retoma: false,
+    });
     assert.deepEqual(colega, []);
     assert.deepEqual(tratados[0]?.entrada, { tipo: "outro" });
     assert.deepEqual(entradaDoConsentimento(BOTAO_DO_COLEGA, null), { tipo: "outro" });
@@ -273,7 +334,7 @@ describe("o consentimentoPelaMaquina (KAM-329, criterio 4)", () => {
 
   it("em `bot` passa o que o gate decide e nao dispara nada", async () => {
     const { porta, tratados, disparados } = adaptador(resultado({ invocaAgr: true }));
-    assert.deepEqual(await porta({ ...PEDIDO, modo: "bot" }), { invocaAgr: true, modo: "bot" });
+    assert.deepEqual(await porta({ ...PEDIDO, modo: "bot" }), { invocaAgr: true, modo: "bot", retoma: false });
     assert.equal(tratados[0]?.emPausa, false);
     assert.equal(tratados[0]?.mensagem.hora, PEDIDO.hora);
     assert.deepEqual(disparados, []);
@@ -284,6 +345,7 @@ describe("o consentimentoPelaMaquina (KAM-329, criterio 4)", () => {
     assert.deepEqual(await sim.porta({ ...PEDIDO, modo: "pausada", botao: "continuar", texto: null }), {
       invocaAgr: true,
       modo: "bot",
+      retoma: true,
     });
     assert.equal(sim.tratados[0]?.emPausa, true);
     assert.deepEqual(sim.disparados, ["cliente_reactivou"]);
@@ -295,7 +357,15 @@ describe("o consentimentoPelaMaquina (KAM-329, criterio 4)", () => {
 
   it("uma reactivacao que a maquina nao fez nao invoca o AGR", async () => {
     const { porta } = adaptador(resultado({ invocaAgr: true }), "pausada");
-    assert.deepEqual(await porta({ ...PEDIDO, modo: "pausada" }), { invocaAgr: false, modo: "pausada" });
+    assert.deepEqual(await porta({ ...PEDIDO, modo: "pausada" }), { invocaAgr: false, modo: "pausada", retoma: false });
+  });
+
+  it("**a retoma da pergunta so quando este «Continuar» gravou o consentimento** (KAM-343, decisao 5A)", async () => {
+    const gravou = adaptador(resultado({ accao: "registar_e_seguir", invocaAgr: true, registou: true }));
+    assert.equal((await gravou.porta({ ...PEDIDO, modo: "bot", botao: "continuar", texto: null })).retoma, true);
+    // A prova ja existia (corrida, ou repeticao do job): nao retoma outra vez.
+    const repetido = adaptador(resultado({ accao: "registar_e_seguir", invocaAgr: true, registou: false }));
+    assert.equal((await repetido.porta({ ...PEDIDO, modo: "bot", botao: "continuar", texto: null })).retoma, false);
   });
 
   it("«Falar com a loja» e «PARAR» devolvem o modo que o gate pediu", async () => {

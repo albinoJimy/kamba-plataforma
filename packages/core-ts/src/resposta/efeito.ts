@@ -105,6 +105,7 @@ import { Adiar, type Efeito } from "../eventos/consumo.ts";
 import type { Envelope } from "../eventos/envelope.ts";
 import type { ClienteSql } from "../eventos/publicador.ts";
 import { CODIGO_SEM_CODIGO } from "../outbound/cliente.ts";
+import { eDefinitivo } from "../outbound/limites.ts";
 import { IDIOMA_BASE, type Corpo, type Pedido, type Resultado } from "../outbound/contrato.ts";
 import { ObjectoInexistenteError } from "../storage/port.ts";
 import { ArteRecusadaError, chaveDaArte, type LerArte } from "./arte.ts";
@@ -337,8 +338,10 @@ export function decidirEnvio(linha: Record<string, unknown> | undefined): Estado
   const comWamid = linha["wamid"] !== null && linha["wamid"] !== undefined;
   const codigo = linha["error_code"];
   const ambiguo = eAmbiguo(typeof codigo === "number" ? codigo : codigo === null || codigo === undefined ? null : Number(codigo));
+  // KAM-343, decisão 6A: um código definitivo (`ACCAO_DO_CODIGO`) não se reenvia.
+  const definitivo = eDefinitivo(typeof codigo === "number" ? codigo : codigo == null ? null : Number(codigo));
   const podeReenviar =
-    !saiu && !comWamid && (estado === "queued" || (estado === "failed" && !ambiguo));
+    !saiu && !comWamid && (estado === "queued" || (estado === "failed" && !ambiguo && !definitivo));
   return { saiu, podeReenviar, estado: ambiguo && estado === "failed" ? "failed_ambiguo" : estado };
 }
 
@@ -366,7 +369,8 @@ function eFalha(motivo: string): boolean {
 
 /** Uma falha do `Saida` de que se sabe que não saiu: débito nosso, ou recusa com código. */
 function naoSaiu(resultado: { readonly motivo: string; readonly codigo: number | null }): boolean {
-  return eFalha(resultado.motivo) && !eAmbiguo(resultado.codigo);
+  // Um código definitivo (decisão 6A) não saiu, e também não se adia: o reenvio teria a mesma recusa.
+  return eFalha(resultado.motivo) && !eAmbiguo(resultado.codigo) && !eDefinitivo(resultado.codigo);
 }
 
 /** O desfecho de uma mensagem: saiu (e como), ou não saiu (e porquê). */

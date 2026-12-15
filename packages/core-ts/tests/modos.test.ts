@@ -161,7 +161,8 @@ describe("a maquina de modos", () => {
       "handoff_resolvido",
     );
     const mudar = bd.vistas.find((v) => v.sql === SQL_MUDAR_MODO);
-    assert.deepEqual(mudar?.parametros[3], ["humano"]);
+    // `humano` e `pausada` (KAM-343, decisão 6A), e não o `dono`: não é «qualquer modo menos o destino».
+    assert.deepEqual(mudar?.parametros[3], ["humano", "pausada"]);
     assert.match(SQL_MUDAR_MODO, /AND antes\.mode = ANY\(\$4::text\[\]\)/);
   });
 

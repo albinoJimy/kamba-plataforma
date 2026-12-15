@@ -33,6 +33,7 @@ import {
   PRAZO_DA_ORFA_MS,
   PRAZO_DA_PASSAGEM_MS,
   SQL_CONVERSA_DA_PASSAGEM,
+  SQL_HUMANO_SEM_PASSAGEM,
   SQL_PASSAGENS_A_EXPIRAR,
   SQL_TENANTS_DA_INACTIVIDADE,
   TECTO_DAS_PASSAGENS,
@@ -294,6 +295,8 @@ export async function voltaDaInactividade(
 export interface VoltaDasPassagens {
   readonly tenants: number;
   readonly passagens: number;
+  /** As conversas em `humano` sem passagem que voltam a `bot` (KAM-343, decisão 6A). */
+  readonly semPassagem: number;
   readonly falhas: number;
 }
 
@@ -317,6 +320,7 @@ export async function voltaDasPassagens(
   const instante = agora();
   const hora = Math.floor(instante / 3_600_000);
   let passagens = 0;
+  let semPassagem = 0;
   let falhas = 0;
   for (const linha of rows) {
     const tenantId = String(linha.tenant_id);
@@ -332,11 +336,22 @@ export async function voltaDasPassagens(
         await enfileirar(`expirado:${handoffId}:${hora}`, { tenant_id: tenantId, handoff_id: handoffId, orfa: p.orfa === true });
         passagens += 1;
       }
+      // KAM-343, decisão 6A: o `humano` sem passagem tem prazo, e volta a `bot` com aviso.
+      const presas = await daTenant(tenantId, SQL_HUMANO_SEM_PASSAGEM, [
+        tenantId,
+        new Date(instante - PRAZO_DA_PASSAGEM_MS),
+        TECTO_DAS_PASSAGENS,
+      ]);
+      for (const c of presas) {
+        const conversa = String(c.conversation_id);
+        await enfileirar(`sem_passagem:${conversa}:${hora}`, { tenant_id: tenantId, conversation_id: conversa, hora });
+        semPassagem += 1;
+      }
     } catch {
       falhas += 1;
     }
   }
-  return { tenants: rows.length, passagens, falhas };
+  return { tenants: rows.length, passagens, semPassagem, falhas };
 }
 
 /** O que o `consentimentoPelaMaquina` precisa. */
@@ -423,12 +438,14 @@ export function consentimentoPelaMaquina(d: DependenciasDoConsentimento): Consen
     );
     if (r.passaAHumano) return { invocaAgr: false, modo: "humano" };
     if (r.pausaAConversa) return { invocaAgr: false, modo: "pausada" };
-    if (!emPausa) return { invocaAgr: r.invocaAgr, modo: p.modo };
+    // KAM-343, decisão 5A: a pergunta pendente só se retoma quando este «Continuar» gravou o
+    // consentimento (o segundo de dois já não grava, e não a responde outra vez).
+    if (!emPausa) return { invocaAgr: r.invocaAgr, modo: p.modo, retoma: r.accao === "registar_e_seguir" && r.registou };
     if (!r.invocaAgr) return { invocaAgr: false, modo: "pausada" };
     const m = await d.maquina.disparar(
       { tenantId: p.tenantId, conversationId: p.conversationId },
       "cliente_reactivou",
     );
-    return { invocaAgr: m.modo === "bot", modo: m.modo };
+    return { invocaAgr: m.modo === "bot", modo: m.modo, retoma: m.mudou && m.modo === "bot" };
   };
 }

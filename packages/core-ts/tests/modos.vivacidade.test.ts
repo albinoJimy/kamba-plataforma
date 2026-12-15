@@ -60,9 +60,10 @@ type Tabela = typeof TABELA;
 /**
  * As condições que só abrem a célula para uma parte das conversas do modo. A do
  * silêncio do dono não está aqui: o prazo expira sempre. A da degradação está
- * (KAM-333, 2A): a pausada do «PARAR» e a do abuso não passam por ela.
+ * (KAM-333, 2A): a pausada do «PARAR» e a do abuso não passam por ela. A
+ * `pausa_sem_parar` também (KAM-343, decisão 10 em proposta): a do «PARAR» fica.
  */
-const CONDICOES_PARCIAIS: ReadonlySet<string> = new Set(["pausa_por_degradacao"]);
+const CONDICOES_PARCIAIS: ReadonlySet<string> = new Set(["pausa_por_degradacao", "pausa_sem_parar"]);
 
 function util(de: Modo, gatilho: Gatilho, condicao?: string): boolean {
   if (condicao !== undefined && CONDICOES_PARCIAIS.has(condicao)) return false;

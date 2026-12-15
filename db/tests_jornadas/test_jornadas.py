@@ -13,7 +13,7 @@ from __future__ import annotations
 import time
 import unittest
 
-from tests_jornadas.invariantes import ERRO_DO_ARNES, Cliente, InvarianteViolada, defeito, esperar
+from tests_jornadas.invariantes import ERRO_DO_ARNES, Cliente, InvarianteViolada, esperar
 from tests_jornadas.pilha import TEXTO_DO_AVISO, parar_a_pilha, pilha
 
 import semente_dev as semente
@@ -73,7 +73,6 @@ class Jornadas(unittest.TestCase):
     # KAM-343: o «Continuar» do primeiro contacto regista o consentimento e a pergunta
     # que trouxe o aviso nunca chega ao AGR (`chr.ts`, o gate do passo 5c devolve o
     # aviso e o evento nao e reentregue). Correccao aprovada a 2026-12-14.
-    @defeito("pergunta do primeiro contacto perdida")
     def test_01_primeiro_contacto_com_pergunta_e_continuar(self) -> None:
         """A pergunta do primeiro contacto e respondida depois do «Continuar»."""
         cliente = Cliente(self.pilha)
@@ -145,8 +144,7 @@ class Jornadas(unittest.TestCase):
 
     # KAM-333 e KAM-343: o «PARAR» nao descarta a resposta pendente (sai depois da
     # confirmacao) e a confirmacao promete «respondemos como antes» numa conversa que
-    # fica calada. Correccao aprovada: descartar o pendente com registo, texto verdadeiro.
-    @defeito("PARAR nao descarta o pendente e confirma com texto falso")
+    # fica calada. Correccao aprovada, entregue no #432/#433: descartar o pendente com registo, texto verdadeiro.
     def test_05_parar_a_meio_da_resposta(self) -> None:
         """«PARAR» antes de a resposta sair: sai a confirmacao, verdadeira, e mais nada."""
         cliente = Cliente(self.pilha)
@@ -166,8 +164,7 @@ class Jornadas(unittest.TestCase):
 
     # KAM-343: «cancelar» e «sair» estao em `PALAVRAS_DE_PARAR` (`parar.ts`): o
     # cliente que cancela um pedido revoga as promocoes e recebe a confirmacao do
-    # PARAR. Correccao aprovada: tira-los da lista.
-    @defeito("cancelar lido como PARAR")
+    # PARAR. Correccao aprovada, entregue no #432/#433: tira-los da lista.
     def test_06_cancelar_com_carrinho(self) -> None:
         """«Cancelar» e sobre o pedido, nao uma revogacao de promocoes.
 
@@ -191,8 +188,7 @@ class Jornadas(unittest.TestCase):
 
     # KAM-343: em `pausada`, o texto livre recebe de novo o aviso de consentimento,
     # que fala de dados e promocoes e nao diz que a conversa esta em pausa.
-    # Correccao aprovada: um aviso de pausa proprio, com o «Continuar».
-    @defeito("pausada responde com o aviso de consentimento")
+    # Correccao aprovada, entregue no #432/#433: um aviso de pausa proprio, com o «Continuar».
     def test_07_pausada_com_texto_livre(self) -> None:
         """Em `pausada`, o texto livre recebe o aviso de pausa e o «Continuar» devolve ao assistente."""
         cliente = Cliente(self.pilha)
@@ -214,11 +210,10 @@ class Jornadas(unittest.TestCase):
 
     # KAM-343: o `resolved` de uma passagem cuja conversa ja esta em `pausada` nao a
     # devolve ao assistente (a celula `pausada.handoff_resolvido` e `sem efeito`).
-    # Correccao aprovada: o resolvido volta a `bot` tambem a partir de `pausada`.
+    # Correccao aprovada, entregue no #432/#433: o resolvido volta a `bot` tambem a partir de `pausada`.
     # **Fora daqui, de proposito:** a pausa de quem disse «PARAR» desde a ultima
     # passagem fica pausada (decisao 10 do #433, proposta a espera do fundador); a
     # jornada pausa a conversa sem «PARAR» para nao fixar uma decisao por tomar.
-    @defeito("resolvido em pausada nao volta ao assistente")
     def test_08_resolvido_com_a_conversa_ja_em_pausada(self) -> None:
         """O agente fecha a passagem de uma conversa que, entretanto, ficou em `pausada`."""
         cliente = Cliente(self.pilha)
@@ -238,9 +233,8 @@ class Jornadas(unittest.TestCase):
         cliente.exigir_substitutas()
 
     # KAM-343: o 10 e o 131030 da Graph nao sao definitivos na saida: a linha volta
-    # a fila e repete, e ninguem fica a saber. Correccao aprovada: definitivos, com a
+    # a fila e repete, e ninguem fica a saber. Correccao aprovada, entregue no #432/#433: definitivos, com a
     # linha `failed` e o codigo, sem repeticao.
-    @defeito("erro definitivo da Graph tratado como transitorio")
     def test_09_erro_definitivo_da_graph(self) -> None:
         """Um destinatario que a Graph recusa (131030, 10): falha uma vez, fica registado.
 
@@ -264,9 +258,8 @@ class Jornadas(unittest.TestCase):
                 raise InvarianteViolada(f"a Graph recusou com {codigo} e a saida repetiu o envio")
 
     # KAM-333: quando o turno do AGR falha de vez o *job* fica em `failed` e o
-    # cliente nao recebe nada. Correccao aprovada: uma mensagem final na falha
+    # cliente nao recebe nada. Correccao aprovada, entregue no #432/#433: uma mensagem final na falha
     # definitiva.
-    @defeito("falha definitiva do AGR em silencio")
     def test_10_falha_do_agr_que_esgota_as_tentativas(self) -> None:
         """O AGR falha o turno de vez: o cliente recebe uma mensagem, nao o silencio."""
         cliente = Cliente(self.pilha)

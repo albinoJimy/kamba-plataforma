@@ -136,6 +136,12 @@ export interface EstadoDaConversa {
    * como `false`, e a conversa não sai da pausa por um valor que ninguém leu.
    */
   readonly pausaPorDegradacao?: boolean;
+  /**
+   * KAM-343, decisão 10 (*proposta*): a pausa não veio de um «PARAR» — o cliente não revogou o
+   * `marketing` desde que a última passagem da conversa abriu. Só se lê em `pausada +
+   * handoff_resolvido`; ausente conta como `false`, e a pausa fica.
+   */
+  readonly pausaSemParar?: boolean;
 }
 
 /**
