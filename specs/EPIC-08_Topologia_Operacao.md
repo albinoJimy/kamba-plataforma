@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.91 |
+| Versão | 1.92 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -3770,6 +3770,24 @@ Que um comando, numa máquina só com Docker e Python, levante a pilha de dev, s
 - [ ] Critérios satisfeitos, com o comando, o traço e o tempo de cada corrida registados.
 - [ ] Nenhum segredo, telefone real, NIF ou IBAN em ficheiro versionado nem no traço.
 
+### Verificação dos Critérios de Aceitação
+
+**Fechado sem entrega, substituído pela E3 (o ticket que a sessão da E3 abre).** O fundador parou este ticket a 2026-12-01: queria um ambiente real num k3s dele, e não uma pilha verde contra simuladores. A 2026-12-15 decidiu fechá-lo («Sim, fecha-o»), porque a E3 corre a conversa do cliente ponta a ponta contra o *staging* real depois de cada instalação. Nenhum critério foi medido, e nenhum código deste ticket existe. O que dele ainda vale — o circuito seguido por identificador, o traço só com identificadores e o código de saída 0/1/2 — passa à E3 como credor.
+
+| # | Critério | Estado | Evidência | Credor |
+|---|---|---|---|---|
+| 1 | Um comando faz tudo | **devolvido** | Não medido: o ticket fecha sem entrega, por decisão do fundador | E3 |
+| 2 | O circuito | **devolvido** | Não medido: o ticket fecha sem entrega, por decisão do fundador | E3 |
+| 3 | O elo do consumo diz o que aconteceu | **devolvido** | Não medido: o ticket fecha sem entrega, por decisão do fundador | E3 |
+| 4 | O código de saída | **devolvido** | Não medido: o ticket fecha sem entrega, por decisão do fundador | E3 |
+| 5 | Repete-se | **devolvido** | Não medido: o ticket fecha sem entrega, por decisão do fundador | E3 |
+| 6 | Nada de fora | **devolvido** | Não medido: o ticket fecha sem entrega, por decisão do fundador | E3 |
+| 7 | O traço só leva identificadores | **devolvido** | Não medido: o ticket fecha sem entrega, por decisão do fundador | E3 |
+| 8 | O que isto não prova fica escrito na saída | **devolvido** | Não medido: o ticket fecha sem entrega, por decisão do fundador | E3 |
+| 9 | Corre localmente | **devolvido** | Não medido: o ticket fecha sem entrega, por decisão do fundador | E3 |
+| 10 | Critérios satisfeitos, com o comando, o traço e o tempo de c | **devolvido** | Não medido: o ticket fecha sem entrega, por decisão do fundador | E3 |
+| 11 | Nenhum segredo, telefone real, NIF ou IBAN em ficheiro versi | **devolvido** | Não medido: o ticket fecha sem entrega, por decisão do fundador | E3 |
+
 ### Handoff para Claude Code
 
 ```text
@@ -6804,3 +6822,4 @@ Medido na árvore do ramo `feature/KAM-344-projecto-kamba-no-cofre`, sobre a `ma
 | 1.89 | Dezembro 2026 | **KAM-344** acrescentado e entregue no mesmo PR, por decisão do fundador de 2026-12-11 («kamba (stg, prd)»; «B, ticket próprio») e de 2026-12-13 para o `Makefile` e o `puxar.py` («Aceito 1 e 2 (rec.)»): o projecto Doppler passa a `kamba`, e o gate 2 e a guarda do *smoke* separam os ambientes pelo par (projecto, configuração). Releitura no critério 5 do KAM-075; o critério 4 do KAM-342 perde a dependência do `--project`. **Arestas recíprocas:** o `Bloqueia` do KAM-075 e do KAM-342. | Equipa KAMBÁ |
 | 1.90 | Dezembro 2026 | **KAM-346:** a lista fechada do bloco do KAM-293 ganha a linha `worker-canal-entrada` / `KAMBA_META_GRAPH_BASE`. A entrada e o HND (que não está no *compose* de `prod`) passam a ler a base da Graph só em `dev`, para o aviso de consentimento e as mensagens do HND irem ao Graph falso nas jornadas do cliente, e recusam-na fora de `dev`, como o consumidor. É a mesma entrada da `LISTA_FECHADA` do `tools/compose_prod`. | Equipa KAMBÁ |
 | 1.91 | Dezembro 2026 | O `Bloqueia` do **KAM-272** ganha o **KAM-350** (EPIC-01), que faz o `aplicar` recusar imagens e manifestos de um commit fora de `publico/main`. | Equipa KAMBÁ |
+| 1.92 | Dezembro 2026 | **KAM-268 fechado sem entrega**, por decisão do fundador de 2026-12-15 («Sim, fecha-o»): substituído pela E3 (o ticket que a sessão da E3 abre), a conversa sintética contra o *staging* real. As onze caixas ficam devolvidas à E3. | Equipa KAMBÁ |
