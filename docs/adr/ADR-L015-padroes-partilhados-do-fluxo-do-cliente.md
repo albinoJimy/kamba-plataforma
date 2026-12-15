@@ -2,11 +2,11 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | **Proposto** — nada ratificado. O fundador aprovou a E8 a 2026-12-14 («Aprovo a E8»): a direcção e a construção do P8 e do P9. A forma de cada componente, as regras que o impõem e qualquer ligação a um *gate* continuam por decidir, padrão a padrão |
+| Estado | **Aceite** — o fundador aprovou o ADR a 2026-12-15 («ADR aprovado»), depois de ter aprovado a E8 a 2026-12-14 («Aprovo a E8»). Aprovados os dez padrões, na forma e com as regras aqui escritas. **Continuam por decidir** as ligações a *gates* (§«Consequências»), que são decisões de *gate* à parte |
 | Data | 2026-12-14 |
-| Ticket | [KAM-345](../../specs/tickets/KAM-345.md) — os dez padrões em proposta, os *hooks* de edição (P8) e a skill de domínio (P9) |
+| Ticket | [KAM-345](../../specs/tickets/KAM-345.md) — os dez padrões, os *hooks* de edição (P8) e a skill de domínio (P9) |
 | Âmbito | Local (ver [`README.md`](README.md)): o código que fala com o cliente de WhatsApp — `packages/core-ts/src/{chr,consentimento,modos,hnd,outbound,resposta}/`, `services/agr/src/kamba_agr/` (os nós, o concierge, o *handoff*) e `services/worker-canal/src/`. Não muda nenhum *gate*, nenhum contrato de evento e nenhuma tabela |
-| Decisores | O fundador, padrão a padrão. Este ADR só propõe |
+| Decisores | **O fundador, a 2026-12-15** («ADR aprovado») |
 | ADRs canónicos aplicáveis | — |
 | Documentos aplicáveis | [`../../.claude/skills/conversa-do-cliente/SKILL.md`](../../.claude/skills/conversa-do-cliente/SKILL.md) (P9, com as invariantes I1–I4 e a tabela acontecimento → comportamento); [`../../.claude/hooks/padroes_e8.py`](../../.claude/hooks/padroes_e8.py) (P8); a estação «jornada do cliente» da `software-factory` (E5, por fundir a 2026-12-14) |
 | Substitui | — |
@@ -38,10 +38,11 @@ acontecimento → comportamento (P9) e documentação executável (P10). O que a
 a saída por prazo, o aviso imposto pelo sistema e a resposta composta antes de o modo mudar —
 resolvem-no o P2, o P3 e o P4.
 
-## Decisão proposta
+## Decisão
 
-Dez padrões. Cada um diz o defeito que fecha, a forma do componente e a regra que o impõe. Os
-caminhos são **propostas**: o P8 lê os do P1 e do P3 para saber quando passa de aviso a recusa.
+Dez padrões, aprovados pelo fundador a 2026-12-15. Cada um diz o defeito que fecha, a forma do
+componente e a regra que o impõe. Os caminhos são os que o P8 lê, no P1 e no P3, para saber
+quando passa de aviso a recusa: quem construir o componente põe-no lá.
 
 ### P1 — `id_estavel(dominio, semente)`
 
@@ -185,18 +186,24 @@ caminhos são **propostas**: o P8 lê os do P1 e do P3 para saber quando passa d
 
 ## Consequências
 
-- **O que este ticket entrega:** o P8 (os *hooks*, em aviso) e o P9 (a skill). O resto é
-  proposta, e **entra com as correcções do vendedor**, que ainda esperam decisão do fundador.
+- **O que o KAM-345 entrega:** o P8 (os *hooks*, em aviso) e o P9 (a skill). O P1 a P7 e o P10
+  estão aprovados como desenho e **entram com as correcções do vendedor**, cada um no ticket que
+  o constrói.
 - **Quando o `id_estavel` ou o catálogo aparecerem, o *hook* passa a recusar sozinho**, sem PR
-  ao *hook*. É uma mudança de comportamento do ambiente de todos os agentes que nasce de um
+  ao *hook*. **O de Python apareceu com o KAM-333** (#432,
+  `libs/py-core/src/kamba_core/id_estavel.py`), que migrou o `handoff_id`: desde então o P1
+  **recusa** em Python e avisa em TS. A 2026-12-15, o `--medir` dá **quatro** sítios: os três
+  antigos que ficam (`maquina.py:97` e `:133`, `classificador.py:92`) e a oferta do vendedor
+  (`nos.py:2560`). É uma mudança de comportamento do ambiente de todos os agentes que nasce de um
   ficheiro novo: quem o criar diz no PR que liga a recusa.
 - **Falsos alarmes do P1:** a janela de cinco linhas apanha também uma semente imutável ao pé de
   um contador ou lida do estado (`classificador.py:92` usa o `turn_id`; `maquina.py:133` tem o
   literal `"turn_seq:"`). Com o `id_estavel` a existir, isso é o pretendido: o id passa pelo
   `id_estavel` de qualquer forma.
-- **O que fica por decidir pelo fundador:** a forma de cada componente (P1–P7, P10); ligar o
-  ensaio dos *hooks* a um *gate*; e ligar a validação das máquinas, do catálogo e das colisões
-  aos *gates* que já existem.
+- **O que fica por decidir pelo fundador**, por ser decisão de *gate* e não de desenho: ligar o
+  ensaio dos *hooks* e o da skill a um *gate*; e ligar a validação das máquinas, do catálogo e
+  das colisões aos *gates* que já existem. Também fica por decidir se os textos ao lojista entram
+  no catálogo do P3 (até lá, ficam fora).
 
 ## Alternativas consideradas
 
