@@ -49,8 +49,9 @@ const SILENCIO_CURTO = new Date(T0.getTime() - 1);
  * que permite conferi-las lado a lado.
  *
  * O contexto usado é `SILENCIO_LONGO` — o dono calado há muito —, que é o que
- * torna a célula `dono + cliente_escreveu` uma transição. O caso contrário tem
- * teste próprio, mais abaixo.
+ * torna a célula `dono + cliente_escreveu` uma transição — e a pausa da passagem
+ * degradada, que torna a `pausada + cliente_escreveu` uma (KAM-333, 2A). Os casos
+ * contrários têm teste próprio, mais abaixo.
  */
 const ESPERADO: Readonly<Record<Modo, Readonly<Record<Gatilho, string>>>> = {
   bot: {
@@ -88,7 +89,7 @@ const ESPERADO: Readonly<Record<Modo, Readonly<Record<Gatilho, string>>>> = {
   },
   pausada: {
     echo_do_dono: "-",
-    cliente_escreveu: "-",
+    cliente_escreveu: "→bot",
     comando_bot: "x",
     handoff_pedido: "→humano",
     handoff_resolvido: "→bot",
@@ -100,7 +101,11 @@ const ESPERADO: Readonly<Record<Modo, Readonly<Record<Gatilho, string>>>> = {
 };
 
 function comoTexto(modo: Modo, gatilho: Gatilho, ultima: Date | null): string {
-  const resposta = transitar({ mode: modo, ultimaActividadeHumana: ultima }, gatilho, T0);
+  const resposta = transitar(
+    { mode: modo, ultimaActividadeHumana: ultima, pausaPorDegradacao: true, pausaSemParar: true },
+    gatilho,
+    T0,
+  );
   if (resposta.tipo === "rejeitada") return "x";
   if (resposta.tipo === "sem_efeito") return "-";
   return `→${resposta.para}`;
@@ -175,7 +180,7 @@ describe("as 36 celulas da tabela (criterio 1)", () => {
 });
 
 describe("de onde vem cada transicao", () => {
-  it("as treze transicoes, com a fonte de cada uma", () => {
+  it("as quinze transicoes, com a fonte de cada uma", () => {
     // A `fonte` de cada célula é o que permite auditar as duas que vão além do
     // critério 1. Se alguém acrescentar uma célula `invariante` que transite,
     // este teste falha — e é o que se quer: uma transição sem fonte escrita é
@@ -188,12 +193,14 @@ describe("de onde vem cada transicao", () => {
     }
     assert.deepEqual(
       [...porFonte.keys()].sort(),
-      ["01§10.2 diagrama", "01§10.2 tabela", "E1§4", "fundador 2026-12-14"],
+      ["01§10.2 diagrama", "01§10.2 tabela", "E1§4", "KAM-333 2A", "fundador 2026-12-14"],
       "nenhuma transicao pode ter fonte `invariante`",
     );
     assert.deepEqual(porFonte.get("01§10.2 diagrama"), ["dono+handoff_pedido→humano"]);
     assert.deepEqual(porFonte.get("E1§4"), ["pausada+handoff_pedido→humano"]);
-    // KAM-343, decisão 6A: «resolvido» volta sempre a `bot`, também de `pausada`.
+    // A decisão 2A do fundador (2026-12-14): a pausa sem colega chamado não prende.
+    assert.deepEqual(porFonte.get("KAM-333 2A"), ["pausada+cliente_escreveu→bot"]);
+    // KAM-343, decisão 6A: «resolvido» volta a `bot` também de `pausada` (menos a do «PARAR»).
     assert.deepEqual(porFonte.get("fundador 2026-12-14"), ["pausada+handoff_resolvido→bot"]);
     // As onze da tabela do §10.2 e do critério 1 (a última, a emenda 1.171).
     assert.deepEqual((porFonte.get("01§10.2 tabela") ?? []).sort(), [
@@ -260,6 +267,28 @@ describe("o silencio do dono (criterio 1)", () => {
   });
 });
 
+describe("a pausa da degradacao (KAM-333, decisao 2A)", () => {
+  const em = (pausaPorDegradacao?: boolean) =>
+    transitar(
+      {
+        mode: "pausada",
+        ultimaActividadeHumana: null,
+        ...(pausaPorDegradacao === undefined ? {} : { pausaPorDegradacao }),
+      },
+      "cliente_escreveu",
+      T0,
+    );
+
+  it("na pausa da passagem degradada, o cliente que escreve volta ao bot", () => {
+    assert.deepEqual(em(true), { tipo: "transita", para: "bot" });
+  });
+
+  it("noutra pausa, ou sem a ter lido, a pausa fica", () => {
+    assert.deepEqual(em(false), { tipo: "sem_efeito" });
+    assert.deepEqual(em(), { tipo: "sem_efeito" });
+  });
+});
+
 describe("origensDe: o predicado que a base aplica", () => {
   it("nao inclui o modo de destino", () => {
     // Senão o `UPDATE` casava uma linha que já estava no destino, e uma
@@ -287,5 +316,18 @@ describe("origensDe: o predicado que a base aplica", () => {
   it("um gatilho que nao chega a esse destino devolve lista vazia", () => {
     assert.deepEqual([...origensDe("cliente_escreveu", "humano")], []);
     assert.deepEqual([...origensDe("opt_out", "bot")], []);
+  });
+});
+
+describe("o resolvido de uma conversa pausada (KAM-343, decisoes 6A e 10)", () => {
+  it("**volta a `bot`, menos a pausa do «PARAR»: essa so o «Continuar» a reactiva**", () => {
+    const pausada = { mode: "pausada" as const, ultimaActividadeHumana: null };
+    assert.deepEqual(transitar({ ...pausada, pausaSemParar: true }, "handoff_resolvido", T0), {
+      tipo: "transita",
+      para: "bot",
+    });
+    // O cliente disse «PARAR» desde que a passagem abriu, ou nao se leu: a pausa fica.
+    assert.equal(transitar({ ...pausada, pausaSemParar: false }, "handoff_resolvido", T0).tipo, "sem_efeito");
+    assert.equal(transitar(pausada, "handoff_resolvido", T0).tipo, "sem_efeito");
   });
 });

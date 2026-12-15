@@ -16,7 +16,7 @@ contador aqui:
 
 | Peca | Quem a garante |
 |---|---|
-| o `handoff_id` ser o mesmo em todas as execucoes | o no (`sha256(thread_id:handoff_seq)`, KAM-031) |
+| o `handoff_id` ser o mesmo em todas as execucoes | o no (`id_estavel("handoff", thread_id:turn_id)`, KAM-333) |
 | uma conversa no provedor | o `ON CONFLICT (handoff_id) DO NOTHING` do `SQL_ABRIR_HANDOFF` do HND |
 | uma mensagem ao cliente | a `UNIQUE (tenant_id, idempotency_key)` de `outbound_messages`, com a chave `{hid}:msg` |
 
@@ -59,7 +59,12 @@ from typing import Any, Final
 
 from ..metricas import METRICA_HANDOFF, METRICA_HANDOFF_DEGRADADO, MetricasDoAgr
 from .maquina import ESTADO_INICIAL
-from .portas import HandoffIndisponivel, PortaDeModos, PortaDoProvedor
+from .portas import (
+    ConversaPausadaPelaPlataforma,
+    HandoffIndisponivel,
+    PortaDeModos,
+    PortaDoProvedor,
+)
 
 #: O `motivo` com que a conversa e pausada numa degradacao. E o unico valor que
 #: este servico passa a `PortaDeModos`, e existe para que o registo do outro
@@ -283,13 +288,17 @@ class ServicoDeHandoff:
                     error_code=str(erro.args[0]) if erro.args else None,
                     tenant_id=tenant_id,
                 )
-            self._degradar(tenant_id=tenant_id, conversation_id=conversation_id)
+            if self._degradar(tenant_id=tenant_id, conversation_id=conversation_id):
+                raise ConversaPausadaPelaPlataforma(*erro.args) from erro
             raise
         self._contar(METRICA_HANDOFF, ESTADO_INICIAL)
         return referencia
 
-    def _degradar(self, *, tenant_id: str, conversation_id: str) -> None:
+    def _degradar(self, *, tenant_id: str, conversation_id: str) -> bool:
         """Conta a degradacao e pausa a conversa, se houver quem a pause.
+
+        Devolve `True` quando pausou: o aviso ao cliente e entao da plataforma
+        (KAM-333, decisao 3A). Sem porta de modos, `False`, e o no compoe.
 
         **Conta antes de pausar**, e nao e indiferente: uma pausa que levante
         faz a excepcao subir daqui, e o contador que ficasse depois nunca
@@ -300,12 +309,13 @@ class ServicoDeHandoff:
         self._contar(METRICA_HANDOFF_DEGRADADO, None)
         self._contar(METRICA_HANDOFF, "degraded")
         if self._modos is None:
-            return
+            return False
         self._modos.pausar(
             tenant_id=tenant_id,
             conversation_id=conversation_id,
             motivo=MOTIVO_DA_PAUSA,
         )
+        return True
 
     def _contar(self, metrica: str, etiqueta: str | None) -> None:
         if self._metricas is not None:

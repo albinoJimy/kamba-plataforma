@@ -61,6 +61,8 @@ import {
   SQL_CONVERSAS_DO_CONTACTO,
   SQL_CONVERSA_PARA_MODO,
   SQL_MUDAR_MODO,
+  SQL_PAUSA_POR_DEGRADACAO,
+  SQL_PAUSA_SEM_PARAR,
   SQL_PAUSAR_POR_INACTIVIDADE,
   SQL_REGISTAR_ACTIVIDADE_HUMANA,
   SQL_TRANCAR_CONVERSA,
@@ -234,11 +236,18 @@ export class MaquinaDeModos {
       // sobre `bot`, a segunda perdia pelo predicado do `UPDATE` (o desfecho
       // certo pela razão errada) e `conv_mode_transitions_total` contava uma
       // transição que não aconteceu.
-      const estado = await this.#lerEstado(
-        cliente,
-        alvo.tenantId,
-        alvo.conversationId,
-      );
+      const lido = await this.#lerEstado(cliente, alvo.tenantId, alvo.conversationId);
+      // KAM-333, decisão 2A: a célula `pausada + cliente_escreveu` depende de a pausa ser a
+      // da degradação. Só aqui se lê, dentro do *lock*: as outras células não precisam.
+      const estado =
+        lido.mode === "pausada" && gatilho === "cliente_escreveu"
+          ? {
+              ...lido,
+              pausaPorDegradacao: await this.#pausaPorDegradacao(cliente, alvo.tenantId, alvo.conversationId),
+            }
+          : lido.mode === "pausada" && gatilho === "handoff_resolvido"
+            ? { ...lido, pausaSemParar: await this.#pausaSemParar(cliente, alvo.tenantId, alvo.conversationId) }
+            : lido;
       return this.#aplicar(
         cliente,
         alvo.tenantId,
@@ -450,6 +459,20 @@ export class MaquinaDeModos {
       throw new ConversaIlegivelError("o `contact_id` nao veio como texto");
     }
     return contactId;
+  }
+
+  /** A pausa é a da passagem degradada (KAM-333, 2A). **Só** com o *lock* tomado. */
+  async #pausaPorDegradacao(cliente: ClienteSql, tenantId: string, conversationId: string): Promise<boolean> {
+    const { rows } = await cliente.query(SQL_PAUSA_POR_DEGRADACAO, [tenantId, conversationId]);
+    // Só um `true` lido tira da pausa: um ilegível deixa-a, que é o lado seguro.
+    return rows[0]?.["sai"] === true;
+  }
+
+  /** A pausa não veio de um «PARAR» (KAM-343, decisão 10). **Só** com o *lock* tomado. */
+  async #pausaSemParar(cliente: ClienteSql, tenantId: string, conversationId: string): Promise<boolean> {
+    const { rows } = await cliente.query(SQL_PAUSA_SEM_PARAR, [tenantId, conversationId]);
+    // Só um `true` lido tira da pausa.
+    return rows[0]?.["sai"] === true;
   }
 
   /** O modo e a actividade humana. **Só** depois de o *lock* estar tomado. */

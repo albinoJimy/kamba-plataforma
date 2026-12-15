@@ -877,8 +877,9 @@ class TestErrosDeNegocio(unittest.TestCase):
         self.assertEqual(final["handoff"]["status"], "degraded")
         self.assertIn("Não consigo passar a conversa", conversa.saida.textos[-1])
 
-    def test_o_handoff_id_e_estavel_e_sobe_com_o_seq(self) -> None:
-        """§11: «estavel entre re-execucoes», e outro no *handoff* seguinte."""
+    def test_o_handoff_id_e_estavel_e_muda_com_a_mensagem(self) -> None:
+        """§11: «estavel entre re-execucoes», e outro no *handoff* seguinte, que
+        vem noutra mensagem (KAM-333, decisao 1A: a semente e o `turn_id`)."""
         hnd = Handoff()
         conversa = _Conversa(hnd=hnd)
         primeiro = conversa.turno("quero falar com uma pessoa")
@@ -887,8 +888,9 @@ class TestErrosDeNegocio(unittest.TestCase):
 
         estado = dict(primeiro, handoff_motivo="pedido_humano")
         self.assertEqual(nos_mod._handoff_id(estado), nos_mod._handoff_id(estado))
+        self.assertEqual(nos_mod._handoff_id(dict(estado, handoff_seq=0)), primeiro_id)
         self.assertNotEqual(
-            nos_mod._handoff_id(dict(estado, handoff_seq=2)), primeiro_id
+            nos_mod._handoff_id(dict(estado, turn_id="wamid.outra")), primeiro_id
         )
 
 

@@ -42,7 +42,8 @@
  * ## E outra vem de uma decisão do fundador
  *
  * `pausada + handoff_resolvido → bot` (KAM-343, decisão 6A de 2026-12-14): «resolvido»
- * volta sempre a `bot`, também a partir de `pausada`. Até aqui era rejeitada, e uma
+ * volta a `bot` também a partir de `pausada` — menos a pausa do «PARAR» (condição
+ * `pausa_sem_parar`, decisão 10, *proposta* à espera do fundador). Até aqui era rejeitada, e uma
  * passagem resolvida no Chatwoot deixava a conversa pausada sem ninguém a responder.
  * A §10.2 não a tem; a divergência fica registada no bloco do KAM-343.
  *
@@ -78,10 +79,20 @@ export interface Celula {
   readonly para: Modo | null;
   /** `rejeitada` quando o gatilho não faz sentido neste modo. */
   readonly rejeitada: boolean;
-  /** Só na célula `dono + cliente_escreveu`. Ver `silencioExpirou`. */
-  readonly condicao?: "silencio_do_dono";
+  /**
+   * Só nas células `dono + cliente_escreveu` (ver `silencioExpirou`),
+   * `pausada + cliente_escreveu` (a pausa da degradação, KAM-333 decisão 2A) e
+   * `pausada + handoff_resolvido` (a pausa que não veio de um «PARAR», KAM-343).
+   */
+  readonly condicao?: "silencio_do_dono" | "pausa_por_degradacao" | "pausa_sem_parar";
   /** Onde está escrita. Lista fechada, porque é o que o teste confere. */
-  readonly fonte: "01§10.2 tabela" | "01§10.2 diagrama" | "E1§4" | "fundador 2026-12-14" | "invariante";
+  readonly fonte:
+    | "01§10.2 tabela"
+    | "01§10.2 diagrama"
+    | "E1§4"
+    | "KAM-333 2A"
+    | "fundador 2026-12-14"
+    | "invariante";
 }
 
 /**
@@ -169,17 +180,31 @@ export const TABELA: Readonly<Record<Modo, Readonly<Record<Gatilho, Celula>>>> =
     // O dono responder a um cliente que pediu para parar é assunto do dono, e
     // não liga o bot. O modo fica.
     echo_do_dono: { para: null, rejeitada: false, fonte: "invariante" },
-    // **Não é a reactivação.** O §10.2 diz «o cliente escreve de novo **após
-    // aviso**», e o aviso é KAM-022: uma mensagem qualquer de um cliente que
-    // pediu para parar não desfaz o opt-out. O bot continua calado.
-    cliente_escreveu: { para: null, rejeitada: false, fonte: "invariante" },
+    // KAM-333, decisão 2A do fundador (2026-12-14): a pausa da passagem degradada não tem
+    // colega a caminho, e o cliente que escreve volta ao bot em vez de ficar preso. **Só
+    // essa.** A do «PARAR» e a do abuso ficam como estavam — o gate em `pausada` envia o
+    // aviso e só o «Continuar» reactiva —, porque em `bot` o gate lê a finalidade
+    // `transacao`, que o «PARAR» não revoga, e o AGR responderia a quem pediu para parar.
+    cliente_escreveu: {
+      para: "bot",
+      rejeitada: false,
+      condicao: "pausa_por_degradacao",
+      fonte: "KAM-333 2A",
+    },
     comando_bot: { para: null, rejeitada: true, fonte: "invariante" },
     // De `E1` §4 (CONFIRMADO), citado no Contexto do ticket. Ver a nota do
     // módulo: negar esta célula era negar o escalonamento a humano que a
     // Messaging Policy exige em todas as conversas.
     handoff_pedido: { para: "humano", rejeitada: false, fonte: "E1§4" },
-    // KAM-343, decisão 6A: «resolvido» volta sempre a `bot`. Ver a nota do módulo.
-    handoff_resolvido: { para: "bot", rejeitada: false, fonte: "fundador 2026-12-14" },
+    // KAM-343, decisão 6A: «resolvido» volta a `bot`. Ver a nota do módulo. **Menos a pausa
+    // do «PARAR»** (decisão 10, *proposta* à espera do fundador): essa só o «Continuar» do
+    // cliente a reactiva, como a regra do KAM-333 2A para a `cliente_escreveu`.
+    handoff_resolvido: {
+      para: "bot",
+      rejeitada: false,
+      condicao: "pausa_sem_parar",
+      fonte: "fundador 2026-12-14",
+    },
     // Já está pausada. Repetir o «PARAR» não é defeito nem transição — e é o
     // que torna o `onOptOut` idempotente sem chave nenhuma.
     opt_out: { para: null, rejeitada: false, fonte: "01§10.2 tabela" },
@@ -226,6 +251,14 @@ export function transitar(
   if (celula.condicao === "silencio_do_dono" && !silencioExpirou(estado, agora)) {
     // O dono falou há pouco: a conversa continua dele. Não é rejeição — o
     // gatilho é legítimo, só não é a hora.
+    return { tipo: "sem_efeito" };
+  }
+  if (celula.condicao === "pausa_por_degradacao" && estado.pausaPorDegradacao !== true) {
+    // Outra pausa, um colega chamado, ou não se leu: a pausa fica.
+    return { tipo: "sem_efeito" };
+  }
+  if (celula.condicao === "pausa_sem_parar" && estado.pausaSemParar !== true) {
+    // O cliente disse «PARAR» desde que a passagem abriu, ou não se leu: a pausa fica.
     return { tipo: "sem_efeito" };
   }
   // **Não há aqui um `if (celula.para === estado.mode)`, e a ausência é

@@ -53,6 +53,8 @@ import {
   SQL_PAROU_NA_PASSAGEM,
   SQL_REPETICAO_DISPENSADA,
   SQL_TEXTO_VIGENTE,
+  TITULOS_DOS_BOTOES,
+  type BotaoDoAviso,
 } from "@kamba/core-ts/consentimento";
 import { type Logger, instalar } from "@kamba/core-ts/logger";
 import {
@@ -116,6 +118,13 @@ export const MSG_DEGRADADO =
   "Não consigo passar a conversa a um colega agora. A loja responde-lhe aqui assim que puder.";
 
 /**
+ * Os botões do aviso da degradação (KAM-333, decisão 2A): o cliente tem por onde sair da
+ * pausa. São os do aviso de consentimento, e o gate trata-os como lá: «Continuar» volta ao
+ * assistente, «Falar com a loja» pede outra vez um colega.
+ */
+export const BOTOES_DA_DEGRADACAO: readonly BotaoDoAviso[] = ["continuar", "falar_com_a_loja"];
+
+/**
  * O aviso da pausa por abuso (KAM-343, critério 4). *Proposta*: não promete um colega, porque
  * ninguém foi chamado; o cliente que volta a escrever recebe o aviso da pausa e o «Continuar».
  */
@@ -154,6 +163,7 @@ export async function avisoAoCliente(
   chave: string,
   bd: ClienteSql,
   enviar: EnviarResposta,
+  botoes: readonly BotaoDoAviso[] = [],
 ): Promise<boolean> {
   const { rows } = await bd.query<{ channel_id: string; phone_number_id: string; contact_id: string }>(
     SQL_CANAL_DA_CONVERSA,
@@ -168,7 +178,10 @@ export async function avisoAoCliente(
     conversationId: alvo.conversationId,
     phoneNumberId: canal.phone_number_id,
     idempotencyKey: chave,
-    corpo: { tipo: "texto", texto },
+    corpo:
+      botoes.length === 0
+        ? { tipo: "texto", texto }
+        : { tipo: "botoes", texto, botoes: botoes.map((id) => ({ id, titulo: TITULOS_DOS_BOTOES[id] })) },
     doBot: false,
   });
   return r.ok;
@@ -188,7 +201,14 @@ export async function avisoDaDegradacao(
   enviar: EnviarResposta,
   agora: () => number = Date.now,
 ): Promise<boolean> {
-  return avisoAoCliente(alvo, MSG_DEGRADADO, `hnd:degradado:${alvo.conversationId}:${agora()}`, bd, enviar);
+  return avisoAoCliente(
+    alvo,
+    MSG_DEGRADADO,
+    `hnd:degradado:${alvo.conversationId}:${agora()}`,
+    bd,
+    enviar,
+    BOTOES_DA_DEGRADACAO,
+  );
 }
 
 /**
