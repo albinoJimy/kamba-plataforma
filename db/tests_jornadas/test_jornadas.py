@@ -119,11 +119,9 @@ class Jornadas(unittest.TestCase):
             raise InvarianteViolada("o segundo pedido reusou o `handoff_id` da passagem fechada")
         cliente.exigir_substitutas()
 
-    # KAM-333: com o Chatwoot fora, a passagem degrada e a conversa fica em `pausada`
-    # sem humano nem prazo: o `MSG_DEGRADADO` nao leva botoes e a mensagem seguinte
-    # recebe o aviso de consentimento em vez de resposta. Correccao aprovada: o
-    # degradado com botoes e a `pausada` sem humano a voltar ao assistente.
-    @defeito("passagem degradada deixa a conversa em pausada sem saida")
+    # KAM-333: com o Chatwoot fora, a passagem degrada e a conversa ficava em `pausada`
+    # sem humano nem prazo. Corrigido no #432 (decisao 2A): a pausa da degradacao
+    # volta ao assistente quando o cliente escreve. O G1 do 5cb1a16d mostrou-a a passar.
     def test_04_chatwoot_em_baixo(self) -> None:
         """Com o Chatwoot fora, o pedido de uma pessoa degrada e a conversa nao fica presa."""
         cliente = Cliente(self.pilha)

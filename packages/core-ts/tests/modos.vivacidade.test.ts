@@ -57,7 +57,15 @@ const INSTRUIDO_EM: Readonly<Partial<Record<Gatilho, readonly Modo[]>>> = {
 
 type Tabela = typeof TABELA;
 
-function util(de: Modo, gatilho: Gatilho): boolean {
+/**
+ * As condições que só abrem a célula para uma parte das conversas do modo. A do
+ * silêncio do dono não está aqui: o prazo expira sempre. A da degradação está
+ * (KAM-333, 2A): a pausada do «PARAR» e a do abuso não passam por ela.
+ */
+const CONDICOES_PARCIAIS: ReadonlySet<string> = new Set(["pausa_por_degradacao"]);
+
+function util(de: Modo, gatilho: Gatilho, condicao?: string): boolean {
+  if (condicao !== undefined && CONDICOES_PARCIAIS.has(condicao)) return false;
   const quem = QUEM_DISPARA[gatilho];
   if (quem === "prazo") return true;
   if (quem === "terceiro") return false;
@@ -75,7 +83,7 @@ function modosSemSaida(tabela: Tabela): Modo[] {
       if (chegaABot.has(de)) continue;
       for (const gatilho of GATILHOS) {
         const celula = tabela[de][gatilho];
-        if (celula.rejeitada || celula.para === null || !util(de, gatilho)) continue;
+        if (celula.rejeitada || celula.para === null || !util(de, gatilho, celula.condicao)) continue;
         if (chegaABot.has(celula.para)) {
           chegaABot.add(de);
           mudou = true;
@@ -88,6 +96,17 @@ function modosSemSaida(tabela: Tabela): Modo[] {
 }
 
 describe("I2 — todo o modo não-bot tem saída para o cliente (KAM-346)", () => {
+  it("cada condição da TABELA é conhecida: total (prazo) ou parcial", () => {
+    // Uma condição nova cai aqui antes de a I2 a contar como saída por engano.
+    const conhecidas = new Set(["silencio_do_dono", ...CONDICOES_PARCIAIS]);
+    for (const de of MODOS) {
+      for (const gatilho of GATILHOS) {
+        const c = TABELA[de][gatilho].condicao;
+        if (c !== undefined) assert.ok(conhecidas.has(c), `${de}.${gatilho}: ${c}`);
+      }
+    }
+  });
+
   it("cada gatilho tem quem o dispara, e só os da lista", () => {
     assert.deepEqual(Object.keys(QUEM_DISPARA).sort(), [...GATILHOS].sort());
     for (const gatilho of Object.keys(INSTRUIDO_EM) as Gatilho[]) {
