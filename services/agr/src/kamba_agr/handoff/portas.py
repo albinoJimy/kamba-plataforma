@@ -39,6 +39,15 @@ class HandoffIndisponivel(RuntimeError):
     """
 
 
+class ConversaPausadaPelaPlataforma(HandoffIndisponivel):
+    """A passagem degradou **e** a pausa da conversa resultou (KAM-333, decisao 3A).
+
+    Quem pausou foi o anfitriao do HND, e e ele que avisa o cliente
+    (`avisoDaDegradacao`, `doBot: false`). O no nao compoe resposta: a do bot
+    saia numa conversa ja em `pausada` e o `PreSendGuard` calava-a para sempre.
+    """
+
+
 class PortaDoProvedor(Protocol):
     """O `openHandoff` do `HandoffProvider` (`docs/tecnica/01` §11.1).
 

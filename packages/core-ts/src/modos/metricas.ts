@@ -85,8 +85,12 @@ export const METRICA_SUPRIMIDAS = "reply_suppressed_total";
  * `sem_turno` é o terceiro, e é um defeito de ligação e não de tráfego: um envio
  * do bot que chega ao guarda sem dizer quando começou o turno. Ver
  * `guarda.ts`.
+ *
+ * `opt_out` é o quarto (KAM-333, decisão 3A): a conversa está em `pausada` porque o
+ * cliente disse «PARAR» depois de o turno começar. A resposta pendente descarta-se, e o
+ * motivo diz porquê — a confirmação do PARAR é a mensagem que o cliente recebe no lugar.
  */
-export const MOTIVOS_DE_SUPRESSAO = ["modo", "actividade_humana", "sem_turno"] as const;
+export const MOTIVOS_DE_SUPRESSAO = ["modo", "actividade_humana", "sem_turno", "opt_out"] as const;
 export type MotivoDeSupressao = (typeof MOTIVOS_DE_SUPRESSAO)[number];
 
 /** Os contadores, pela ordem em que saem. Lista fechada. */
