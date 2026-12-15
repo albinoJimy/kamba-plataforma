@@ -379,32 +379,48 @@ export function atrasoMs(
   return Math.round(base / 2 + (base / 2) * aleatorio);
 }
 
-/** O que fazer com um código de erro da Graph: repetir, ou dar a falha por definitiva. */
-export type AccaoDoCodigo = "repetir" | "nao_repetir";
+/**
+ * O que fazer com um código de erro da Graph (padrão P6 do ADR-L015): `repetir`; `corrigir`,
+ * quando o pedido volta a ser recusado até alguém corrigir a configuração do nosso lado; ou
+ * `desistir`, quando a mensagem não sai e não há nada a corrigir. Os dois últimos são
+ * definitivos, e cada desistência deixa rasto e alerta (KAM-353).
+ */
+export type AccaoDoCodigo = "repetir" | "corrigir" | "desistir";
 
 /**
  * **A tabela código→acção** (KAM-343, decisão 6A do fundador de 2026-12-14; padrão P6
- * da E8). Um código que não está aqui não se repete no `Saida`, como até agora, e o
- * reenvio único do efeito de resposta (`resposta/efeito.ts`) continua a valer para ele.
- * Um `nao_repetir` é **definitivo**: nem o `Saida` nem esse reenvio o tentam outra vez,
- * e um `Retry-After` que venha com ele não muda isso.
+ * da E8, KAM-353). Um código que não está aqui não se repete no `Saida`, como até agora, e o
+ * reenvio único do efeito de resposta (`resposta/efeito.ts`) continua a valer para ele; a
+ * acção dele é `desistir` (`accaoDoCodigo`), como o P6 manda. Um `corrigir` ou um `desistir`
+ * da tabela é **definitivo**: nem o `Saida` nem esse reenvio o tentam outra vez, e um
+ * `Retry-After` que venha com ele não muda isso.
+ *
+ * A fonte de cada linha está no comentário dela; o que não tem fonte primária diz-o.
  */
 export const ACCAO_DO_CODIGO: Readonly<Record<number, AccaoDoCodigo>> = {
   // Débito excedido (CONFIRMADO, `E1` §5). É o caso do critério 6.
   130429: "repetir",
-  // Erro interno da Meta. Repetir um 5xx é o que o §14 manda.
+  // Erro interno da Meta. Repetir um 5xx é o que o §14 manda. O significado do 1 e do 2 é
+  // NÃO VERIFICADO na `E1`: vem do KAM-015.
   1: "repetir",
   2: "repetir",
-  // Permissão recusada à aplicação (INDÍCIO, documentação pública da Cloud API): o
-  // mesmo pedido volta a ser recusado.
-  10: "nao_repetir",
-  // O destinatário não está na lista de números permitidos (INDÍCIO, idem): repetir é
-  // gastar débito para a mesma recusa.
-  131030: "nao_repetir",
+  // Permissão recusada à aplicação (INDÍCIO, documentação pública da Cloud API; NÃO
+  // VERIFICADO na `E1`): o mesmo pedido volta a ser recusado até alguém corrigir a
+  // permissão da aplicação.
+  10: "corrigir",
+  // O destinatário não está na lista de números permitidos: `corrigir`, não `repetir`
+  // (ADR-L015 §P6, aprovado pelo fundador a 2026-12-15). O significado é INDÍCIO
+  // (documentação pública da Cloud API), NÃO VERIFICADO na `E1`.
+  131030: "corrigir",
   // O `131047` e o `131049` não se repetem no `Saida` (ver o `vaiRepetir`), mas não entram
   // aqui: a decisão 6A nomeou só o 10 e o 131030, e o reenvio único do efeito continua a
-  // valer para eles.
+  // valer para eles. A acção deles é a de um código fora da tabela, `desistir`.
 };
+
+/** A acção de um código: a da tabela, ou `desistir` para um código que lá não está (P6). */
+export function accaoDoCodigo(codigo: number | null | undefined): AccaoDoCodigo {
+  return (typeof codigo === "number" ? ACCAO_DO_CODIGO[codigo] : undefined) ?? "desistir";
+}
 
 /** Os códigos da Meta que valem uma nova tentativa, lidos da tabela. */
 export const CODIGOS_QUE_SE_REPETEM: readonly number[] = Object.entries(ACCAO_DO_CODIGO)
@@ -413,7 +429,9 @@ export const CODIGOS_QUE_SE_REPETEM: readonly number[] = Object.entries(ACCAO_DO
 
 /** `true` quando a tabela diz que a falha é definitiva: não se repete nem se reenvia. */
 export function eDefinitivo(codigo: number | null | undefined): boolean {
-  return typeof codigo === "number" && ACCAO_DO_CODIGO[codigo] === "nao_repetir";
+  if (typeof codigo !== "number") return false;
+  const accao = ACCAO_DO_CODIGO[codigo];
+  return accao === "corrigir" || accao === "desistir";
 }
 
 /**

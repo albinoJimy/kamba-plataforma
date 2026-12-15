@@ -15,6 +15,8 @@ ensaio (`db/loja_staging.py`) pelos servicos que estao a correr, e afirma as inv
 2. **o PARAR com «Continuar»**: a confirmacao sai e a conversa fica em `pausada`; o texto seguinte recebe o
    aviso da pausa, e o «Continuar» devolve a conversa ao assistente;
 3. **o pedido de humano**: abre a passagem, com conversa no Chatwoot e saida util;
+3a. **a desistencia com rasto** (KAM-353, P6): cada envio que a Graph recusou de vez sobe o contador do
+   alerta `envio_desistido_pela_graph` no consumidor da saida;
 4. a **I3** sobre o contacto inteiro; e, aconteca o que acontecer, **a limpeza**: a conversa do Chatwoot
    e as linhas do contacto na base, por esta ordem.
 
@@ -113,6 +115,17 @@ for (const n of ['@PEPPER@', '@PEPPER@_ANTERIOR']) {
 process.stdout.write(JSON.stringify(r));
 """.replace("@PEPPER@", PEPPER)
 
+#: No consumidor da saida, pelo lancador: as linhas dos dois contadores do KAM-353 no `/metrics` dele.
+#: Saida: so essas linhas (nomes, etiquetas e valores; nenhum identificador).
+NODE_METRICAS = """
+const r = await fetch('http://127.0.0.1:' + (process.env.CONSUMIDOR_PORT || '3012') + '/metrics');
+const t = await r.text();
+process.stdout.write(t.split('\\n').filter((l) => /^(outbound_window_closed_total|reply_suppressed_total)\\{/.test(l)).join('\\n'));
+"""
+
+#: O consumidor da saida em `staging` (`docker-compose.prod.yml`): uma replica.
+CONSUMIDOR = "worker-canal-consumidor"
+
 #: As funcoes puras do guiao: o ensaio corre-as sozinhas.
 FUNCOES = r'''
 def numero_sintetico(aleatorio):
@@ -156,6 +169,15 @@ def desfecho(estado, codigo, aceites, recusas):
 
 #: As repeticoes de um aviso do gate (`consentimento/contrato.ts`, `chaveDaRepeticao`): nao sao do passo.
 REPETICAO = ":r[0-9]+(:pausa)?$"
+
+
+def contador(texto, nome, motivo):
+    """O valor de `nome{motivo="..."}` na exposicao Prometheus; 0 quando a serie ainda nao nasceu."""
+    for linha in (texto or "").splitlines():
+        m = re.match(r'^%s\{motivo="%s"\}\s+([0-9.e+]+)$' % (re.escape(nome), re.escape(motivo)), linha.strip())
+        if m:
+            return float(m.group(1))
+    return 0.0
 
 
 def uuid_valido(texto):
@@ -382,6 +404,39 @@ def jornada_do_humano():
     cliente.exigir_substitutas()
 
 
+def metricas():
+    """As linhas dos contadores do consumidor da saida; `None` quando nao se leram."""
+    feito = no_pod(ESPEC["consumidor"], ESPEC["node_metricas"], "")
+    return feito.stdout if feito.returncode == 0 else None
+
+
+def jornada_da_desistencia(antes):
+    """KAM-353 (P6): cada envio que a Graph recusou de vez deixa rasto e conta para o alerta.
+
+    O destino sintetico e recusado pela Graph (131026, 131030 ou 100): cada linha `failed` dos contactos
+    da jornada e uma desistencia, e o `outbound_window_closed_total{motivo="SEND_FAILED"}` do consumidor
+    tem de ter subido pelo menos outras tantas. Outro trafego so o faz subir mais; um reinicio do Pod a
+    meio poe-no a zero e a medicao fica inconclusiva (e diz-se).
+    """
+    depois = metricas()
+    contactos = ", ".join("'%s'" % c.contacto for c in clientes if c.contacto) or "NULL"
+    falhadas = int(um("/*q:falhadas*/ SELECT count(*) FROM platform.outbound_messages WHERE contact_id IN (%s) "
+                      "AND state = 'failed';" % contactos) or 0)
+    if antes is None or depois is None:
+        emitir("desistencia com rasto", False, falhadas=falhadas, por_medir="o /metrics do consumidor nao se leu")
+        raise Falhou("o /metrics do consumidor da saida nao se leu")
+    subiu = contador(depois, "outbound_window_closed_total", "SEND_FAILED") - \
+        contador(antes, "outbound_window_closed_total", "SEND_FAILED")
+    sem_turno = contador(depois, "reply_suppressed_total", "sem_turno") - \
+        contador(antes, "reply_suppressed_total", "sem_turno")
+    emitir("desistencia com rasto", subiu >= falhadas, falhadas=falhadas, contadas=subiu, suprimidas_sem_turno=sem_turno,
+           janela_fechada=contador(depois, "outbound_window_closed_total", "WINDOW_CLOSED"))
+    if subiu < 0:
+        raise Falhou("inconclusivo: o contador do consumidor desceu (o Pod reiniciou a meio)")
+    if subiu < falhadas:
+        raise Falhou("P6: %d envio(s) recusados pela Graph e so %d contado(s) para o alerta" % (falhadas, subiu))
+
+
 def limpar():
     """A conversa do Chatwoot e as linhas de cada contacto. Corre sempre, e diz o que ficou."""
     contactos = [c for c in clientes if c.contacto]
@@ -426,9 +481,11 @@ def limpar():
 
 resultado, codigo = "passou", 0
 try:
+    antes = metricas()
     for jornada in (jornada_do_parar, jornada_do_humano):
         emitir(jornada.__name__, True, inicio=True)
         jornada()
+    jornada_da_desistencia(antes)
 except Falhou as erro:
     resultado, codigo = "falhou", 1
     print("jornada: " + str(erro), file=sys.stderr)
@@ -463,6 +520,8 @@ def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str]) -> st
         "ruby": RUBY,
         "node": NODE,
         "node_hmac": NODE_HMAC,
+        "node_metricas": NODE_METRICAS,
+        "consumidor": CONSUMIDOR,
     }
     codificada = base64.b64encode(json.dumps(especificacao).encode()).decode()
     # A especificacao chega como lista; o `desfecho` compara com tuplos.

@@ -946,6 +946,53 @@ describe("os modos da conversa contra a base", () => {
       assert.ok(!(await maquina(app).pausarPorInactividade(tenantA)).ids.includes(orfa.id));
     });
 
+    it("**o prazo da pausa (KAM-353, D1): volta a `bot` a pausa vencida, e fica a do «PARAR» e a com colega a espera**", async () => {
+      const vencida = Date.now() - 25 * 3600_000;
+      const casos: Record<string, { modo: string; inbound: number | null; parou?: boolean; esperando?: boolean; sai: boolean }> = {
+        vencida: { modo: "pausada", inbound: vencida, sai: true },
+        recente: { modo: "pausada", inbound: Date.now() - 3600_000, sai: false },
+        semRelogio: { modo: "pausada", inbound: null, sai: false },
+        doParar: { modo: "pausada", inbound: vencida, parou: true, sai: false },
+        comColega: { modo: "pausada", inbound: vencida, esperando: true, sai: false },
+        emHumano: { modo: "humano", inbound: vencida, sai: false },
+      };
+      const ids: Record<string, string> = {};
+      for (const [nome, caso] of Object.entries(casos)) {
+        const conversa = await abrir(tenantA, canalA);
+        ids[nome] = conversa.id;
+        await forcar(conversa.id, caso.modo, null);
+        // A janela anda com a entrada (`conversations_janela_ck`): as duas a `NULL`, ou 24 h depois.
+        await admin.query(
+          "UPDATE platform.conversations SET last_inbound_at = $2, window_expires_at = $2 + interval '24 hours' WHERE id = $1",
+          [conversa.id, caso.inbound === null ? null : new Date(caso.inbound)],
+        );
+        if (caso.parou === true) {
+          await admin.query(
+            "INSERT INTO platform.consent_event " +
+              "(tenant_id, contact_id, purpose, text_version, accepted, canal, evidence_hash, ocorrido_em, registado_em) " +
+              "VALUES ($1, $2, 'marketing', 'v1', false, 'whatsapp', $3, now(), now())",
+            [tenantA, conversa.contactId, Buffer.alloc(32, 7)],
+          );
+        }
+        if (caso.esperando === true) {
+          await admin.query(
+            "INSERT INTO platform.handoffs (handoff_id, tenant_id, conversation_id, motivo, opened_at) " +
+              "VALUES ($1, $2, $3, 'ensaio', now())",
+            [`h-prazo-${conversa.id}`, tenantA, conversa.id],
+          );
+        }
+      }
+      const m = maquina(app, () => new Date());
+      const r = await m.reactivarPausasVencidas(tenantA);
+      for (const [nome, caso] of Object.entries(casos)) {
+        assert.equal(r.ids.includes(ids[nome] ?? ""), caso.sai, nome);
+        assert.equal((await estadoDe(ids[nome] ?? "")).mode, caso.sai ? "bot" : caso.modo, nome);
+      }
+      assert.equal(r.eventos.length, r.pausadas);
+      // Idempotente pelo predicado: a segunda volta ja nao a ve.
+      assert.ok(!(await m.reactivarPausasVencidas(tenantA)).ids.includes(ids.vencida ?? ""));
+    });
+
     it("correr o job duas vezes seguidas pausa N e depois 0", async () => {
       const velha = await abrir(tenantA, canalA);
       await forcar(velha.id, "humano", new Date(T0.getTime() - 25 * 3600_000));

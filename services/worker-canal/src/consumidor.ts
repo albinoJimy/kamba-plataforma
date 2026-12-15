@@ -46,7 +46,7 @@
 
 import { serve } from '@hono/node-server';
 import { healthz, sairQuandoCair, vigiarConjunto } from '@kamba/core-ts';
-import { instalar } from '@kamba/core-ts/logger';
+import { type Logger, instalar } from '@kamba/core-ts/logger';
 import { Hono } from 'hono';
 import pg, { Client } from 'pg';
 
@@ -69,7 +69,8 @@ import { FilasBullmq } from '@kamba/core-ts/eventos/filas_bullmq';
 import { criarTrabalhadores } from '@kamba/core-ts/eventos/trabalhador_bullmq';
 import { EnvKeyProvider, Identidade, type ClienteDeIdentidade } from '@kamba/core-ts/identity';
 import { REF_DA_KEK } from '@kamba/core-ts/onboarding';
-import type { ObterDestinatario } from '@kamba/core-ts/outbound';
+import { METRICAS_DOS_MODOS, type MetricasDosModos } from '@kamba/core-ts/modos';
+import { METRICAS_DA_SAIDA, type MetricasDaSaida, type ObterDestinatario } from '@kamba/core-ts/outbound';
 import {
   CONSUMIDOR_DO_OUTBOUND,
   arteDoSto,
@@ -194,6 +195,14 @@ export interface PortasDoOutbound {
   readonly tomar: () => Promise<LigacaoDoEnvio>;
   readonly devolver: (ligacao: LigacaoDoEnvio, erro?: unknown) => Promise<void> | void;
   readonly aoTratar?: (desfecho: DesfechoDaResposta, motivo?: string) => void;
+  /**
+   * O rasto do `Saida` e do guarda (KAM-353, I1 e I3): o registo e as métricas que o
+   * `/metrics` deste processo expõe. Sem eles a janela fechada, a desistência da Graph e a
+   * supressão sem substituta não deixavam rasto nenhum fora da base.
+   */
+  readonly log?: Logger;
+  readonly metricas?: MetricasDaSaida;
+  readonly metricasDosModos?: MetricasDosModos;
 }
 
 /**
@@ -217,6 +226,9 @@ export function efeitoDoConsumidor(consumer: string, portas: PortasDoOutbound): 
       devolver: portas.devolver,
       meta: portas.meta,
       destinatario: portas.destinatario,
+      ...(portas.log === undefined ? {} : { log: portas.log }),
+      ...(portas.metricas === undefined ? {} : { metricas: portas.metricas }),
+      ...(portas.metricasDosModos === undefined ? {} : { metricasDosModos: portas.metricasDosModos }),
     }),
     {
       ...(portas.aoTratar === undefined ? {} : { aoTratar: portas.aoTratar }),
@@ -346,7 +358,8 @@ export function criarApp(): Hono {
   const app = new Hono();
   app.get('/healthz', (c) => c.json(healthz(SERVICE, VERSION)));
   app.get('/metrics', (c) =>
-    c.text(METRICAS.exposicao(), 200, {
+    // KAM-353: as da saída e as do guarda também, para as regras de alerta das recusas.
+    c.text(`${METRICAS.exposicao()}${METRICAS_DA_SAIDA.exposicao()}${METRICAS_DOS_MODOS.exposicao()}`, 200, {
       'content-type': 'text/plain; version=0.0.4; charset=utf-8',
     }),
   );
@@ -400,6 +413,11 @@ async function principal(): Promise<void> {
     // O motivo não vai ao registo: o `outcome` tem gramática fechada, e o
     // desfecho chega para a métrica. O detalhe vive na `outbound_messages`.
     aoTratar: (desfecho) => log.info({ outcome: `resposta_${desfecho}` }),
+    // KAM-353: o motivo de uma recusa (`janela_fechada`, `envio_desistido`, `suprimido_*`) vai
+    // ao registo pelo `Saida` e pelo guarda, e as métricas deles saem no `/metrics`.
+    log,
+    metricas: METRICAS_DA_SAIDA,
+    metricasDosModos: METRICAS_DOS_MODOS,
   });
 
   const consumo = criarTrabalhadores({

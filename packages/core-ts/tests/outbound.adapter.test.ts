@@ -482,6 +482,24 @@ describe("o backoff do 130429, de ponta a ponta (criterio 6)", () => {
     }
   });
 
+  it("**cada desistencia deixa rasto e alerta: a accao no registo e o SEND_FAILED contado** (KAM-353, P6)", async () => {
+    const casos: readonly (readonly [RespostaDaMeta, number, number, string])[] = [
+      [{ ok: false, codigo: 131030, estadoHttp: 400, esperar: null }, 131030, 1, "envio_a_corrigir"],
+      [{ ok: false, codigo: 10, estadoHttp: 403, esperar: null }, 10, 1, "envio_a_corrigir"],
+      // Fora da tabela: `desistir` (P6). O 130429 que esgota as tentativas tambem.
+      [FREQUENCIA, 131049, 1, "envio_desistido"],
+      [debito(), 130429, 4, "envio_desistido"],
+    ];
+    for (const [resposta, codigo, vezes, outcome] of casos) {
+      const { saida, registo } = montar({ guiao: Array.from({ length: vezes }, () => resposta) });
+      const resultado = await saida.enviar(pedido());
+      assert.equal(resultado.ok, false, outcome);
+      const linha = registo.find((l) => l["outcome"] === outcome);
+      assert.equal(linha?.["error_code"], String(codigo), outcome);
+      assert.equal(saida.metricas.ler()[`${METRICA_JANELA_FECHADA}:SEND_FAILED`], 1, outcome);
+    }
+  });
+
   it("o Retry-After manda sobre o backoff calculado", async () => {
     // `docs/tecnica/01` §16: respeitar o `Retry-After`. Dois segundos são
     // 2 000 ms de base, e com `aleatorio = 0` a espera é 1 000 — oito vezes a
@@ -850,7 +868,7 @@ describe("o registo nao leva o wamid em claro (DoD «Privacidade»)", () => {
     const { saida, registo } = montar({ guiao: [FREQUENCIA] });
     await saida.enviar(pedido());
 
-    const recusada = registo.find((linha) => linha["outcome"] === "envio_recusado");
+    const recusada = registo.find((linha) => linha["outcome"] === "envio_desistido");
     assert.equal(recusada?.["error_code"], "131049");
     assert.equal(typeof recusada?.["error_code"], "string");
   });
@@ -873,7 +891,7 @@ describe("o registo nao leva o wamid em claro (DoD «Privacidade»)", () => {
 
     assert.equal(resultado.ok, false);
     assert.equal(resultado.ok === false ? resultado.codigo : 0, -1, "o codigo chega a quem chama");
-    const recusada = registo.find((linha) => linha["outcome"] === "envio_recusado");
+    const recusada = registo.find((linha) => linha["outcome"] === "envio_desistido");
     assert.equal(recusada?.["error_code"], SEM_CODIGO_NO_REGISTO);
   });
 

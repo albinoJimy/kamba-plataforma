@@ -44,6 +44,8 @@ import {
   SQL_HUMANO_SEM_PASSAGEM,
   tratadorDoEcho,
   voltaDaInactividade,
+  prazoDaPausaLigado,
+  VARIAVEL_DO_PRAZO_DA_PAUSA,
 } from "../src/modos/index.ts";
 import { SQL_POR_WAMID } from "../src/outbound/index.ts";
 import { linhaDeCanal } from "./apoio/chr-base-falsa.ts";
@@ -333,7 +335,35 @@ describe("KAM-327 — a volta das 24 h", () => {
       },
     });
     assert.deepEqual(vistos, ["a", "b", "c"]);
-    assert.deepEqual(volta, { tenants: 3, pausadas: 4, eventos: 4, falhas: 1 });
+    assert.deepEqual(volta, { tenants: 3, pausadas: 4, reactivadas: 0, eventos: 4, falhas: 1 });
+  });
+
+  it("**o prazo da pausa so corre com a flag ligada, e desligada e a omissao** (KAM-353, D1)", async () => {
+    const lote = { query: async () => ({ rows: [{ tenant_id: "a" }] }) };
+    const reactivados: string[] = [];
+    const maquina = {
+      pausarPorInactividade: async () => ({ pausadas: 0, ids: [], eventos: [] }),
+      reactivarPausasVencidas: async (tenant: string) => {
+        reactivados.push(tenant);
+        return { pausadas: 1, ids: ["c"], eventos: ["e"] };
+      },
+    };
+    assert.equal((await voltaDaInactividade(lote, maquina)).reactivadas, 0);
+    assert.equal((await voltaDaInactividade(lote, maquina, false)).reactivadas, 0);
+    assert.deepEqual(reactivados, []);
+    assert.deepEqual(await voltaDaInactividade(lote, maquina, true), {
+      tenants: 1,
+      pausadas: 0,
+      reactivadas: 1,
+      eventos: 1,
+      falhas: 0,
+    });
+    assert.deepEqual(reactivados, ["a"]);
+    // A flag: so `ligada` a liga.
+    assert.equal(prazoDaPausaLigado({}), false);
+    assert.equal(prazoDaPausaLigado({ [VARIAVEL_DO_PRAZO_DA_PAUSA]: "sim" }), false);
+    assert.equal(prazoDaPausaLigado({ [VARIAVEL_DO_PRAZO_DA_PAUSA]: " ligada " }), true);
+    assert.equal(VARIAVEL_DO_PRAZO_DA_PAUSA, "KAMBA_PAUSA_COM_PRAZO");
   });
 });
 

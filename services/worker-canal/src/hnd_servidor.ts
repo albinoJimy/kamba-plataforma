@@ -137,6 +137,34 @@ export const MSG_ALTERNATIVAS =
   "Ainda não houve resposta de um colega. Pode ligar para a loja, escrever um e-mail, ou passar por lá; ou escrever-me outra vez por aqui.";
 
 /**
+ * **Os textos propostos ao fundador** (KAM-353, decisões D2 e D3), registados em
+ * `canon/textos-ao-cliente.yaml`. O `MSG_PAUSADA_POR_ABUSO` e o `MSG_ALTERNATIVAS` dizem «é
+ * só escrever-me» e «escrever-me outra vez por aqui», e quem escreve em `pausada` recebe o
+ * aviso de pausa e não o assistente (P3, P10). Os propostos dizem o que acontece, com as
+ * palavras da confirmação do «PARAR» v2 que o fundador já aprovou. Saem só com
+ * `KAMBA_TEXTOS_DA_PAUSA=ligada` (`textosDaPausa`); desligada, que é a omissão, saem os de hoje.
+ */
+export const TEXTOS_PROPOSTOS = {
+  pausaPorAbuso:
+    "Vou fazer uma pausa nesta conversa. Se voltar a escrever-me, pode escolher continuar com o assistente ou falar com uma pessoa da loja.",
+  alternativas:
+    "Ainda não houve resposta de um colega. Pode ligar para a loja, escrever um e-mail, ou passar por lá. Se voltar a escrever-me por aqui, pode escolher continuar com o assistente ou falar com uma pessoa da loja.",
+};
+
+/** A variável que troca os dois textos da pausa pelos propostos (KAM-353). Só `ligada` a liga. */
+export const VARIAVEL_DOS_TEXTOS_DA_PAUSA = "KAMBA_TEXTOS_DA_PAUSA";
+
+/** Os textos da pausa por abuso e das alternativas: os de hoje, ou os propostos com a flag. */
+export function textosDaPausa(ambiente: Readonly<Record<string, string | undefined>> = process.env): {
+  readonly abuso: string;
+  readonly alternativas: string;
+} {
+  return (ambiente[VARIAVEL_DOS_TEXTOS_DA_PAUSA] ?? "").trim() === "ligada"
+    ? { abuso: TEXTOS_PROPOSTOS.pausaPorAbuso, alternativas: TEXTOS_PROPOSTOS.alternativas }
+    : { abuso: MSG_PAUSADA_POR_ABUSO, alternativas: MSG_ALTERNATIVAS };
+}
+
+/**
  * A conversa em `humano` que ninguém chegou a receber volta ao assistente (KAM-343, decisão 6A
  * do fundador de 2026-12-14). `(a confirmar por parecer)`.
  */
@@ -536,7 +564,7 @@ export function montagem(
       try {
         const saiu = await com(alvo.tenantId, (m) =>
           alvo.motivo === "abuso"
-            ? avisoAoCliente(alvo, MSG_PAUSADA_POR_ABUSO, `hnd:abuso:${alvo.conversationId}:${Date.now()}`, m.bd, enviar)
+            ? avisoAoCliente(alvo, textosDaPausa().abuso, `hnd:abuso:${alvo.conversationId}:${Date.now()}`, m.bd, enviar)
             : avisoDaDegradacao(alvo, m.bd, enviar),
         );
         if (!saiu) p.log?.warn({ outcome: `aviso_da_${nome}_nao_saiu`, tenant_id: alvo.tenantId });
@@ -731,7 +759,7 @@ export async function tratarDoEspelho(
     const enviar = p.enviar;
     if (enviar === undefined) return;
     const alvo = { tenantId, conversationId: r.conversationId };
-    const saiu = await com(tenantId, (m) => avisoAoCliente(alvo, MSG_ALTERNATIVAS, `hnd:${handoffId}:timeout`, m.bd, enviar));
+    const saiu = await com(tenantId, (m) => avisoAoCliente(alvo, textosDaPausa().alternativas, `hnd:${handoffId}:timeout`, m.bd, enviar));
     if (!saiu) p.log?.warn({ outcome: "alternativas_nao_sairam", tenant_id: tenantId });
     return;
   }

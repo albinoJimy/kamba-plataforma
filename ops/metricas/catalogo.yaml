@@ -816,6 +816,43 @@ metricas:
       lento e 0,05 (proposta).
     etiquetas: []
 
+  # ---------------------------------------- consumidor `outbound` (3012)
+  #
+  # KAM-353: o `/metrics` do consumidor `outbound` passa a servir as recusas da
+  # saida e as supressoes do guarda, para os tres alertas do que nao chega ao
+  # cliente (`kamba.yml`). Os dominios sao as listas fechadas do codigo
+  # (`MOTIVOS_DE_RECUSA` de `outbound/contrato.ts`, `MOTIVOS_DE_SUPRESSAO` de
+  # `modos/metricas.ts`).
+  - nome: outbound_window_closed_total
+    tipo: counter
+    fonte: packages/core-ts/src/outbound/metricas.ts
+    exposta_por:
+      - consumidor
+    ajuda: >-
+      Envios recusados antes ou depois da chamada, por motivo. Inclui o
+      WINDOW_CLOSED, que nao gasta chamada HTTP, e o SEND_FAILED, a desistencia
+      depois da Graph.
+    etiquetas:
+      # Os onze `MOTIVOS_DE_RECUSA`, em maiusculas no codigo (WINDOW_CLOSED,
+      # SEND_FAILED, ...): fora da gramatica dos valores, e por isso pelo tecto,
+      # que e o tamanho da lista fechada do codigo.
+      - nome: motivo
+        cardinalidade_maxima: 11
+
+  - nome: reply_suppressed_total
+    tipo: counter
+    fonte: packages/core-ts/src/modos/metricas.ts
+    exposta_por:
+      - consumidor
+    ajuda: Respostas do bot que o guarda calou, por motivo.
+    etiquetas:
+      - nome: motivo
+        dominio:
+          - modo
+          - actividade_humana
+          - sem_turno
+          - opt_out
+
 # ------------------------------------------ as series que o criterio 2 nomeia
 #
 # Doze series. O `estado` de cada uma e medido, e e esta tabela que sustenta a

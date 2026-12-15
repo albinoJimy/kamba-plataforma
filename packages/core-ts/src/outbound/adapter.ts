@@ -82,6 +82,7 @@ import { avancar, ingerir, terminal } from "./estados.ts";
 import {
   ESPERA_MAXIMA_DE_DEBITO_MS,
   Limites,
+  accaoDoCodigo,
   atrasoMs,
   vaiRepetir,
 } from "./limites.ts";
@@ -356,8 +357,13 @@ export class Saida {
 
       if (!vaiRepetir(resposta.codigo, tentativa)) {
         await this.#falhar(pedido.tenantId, enfileirada, resposta.codigo);
+        // KAM-353 (P6): a desistência deixa rasto (a linha `failed` com o código, e este
+        // registo com a acção da tabela) e alerta (`outbound_window_closed_total{motivo=
+        // "SEND_FAILED"}`, regra `envio_desistido_pela_graph`). Um `repetir` que esgotou as
+        // tentativas também é desistência.
+        this.#metricas.contar(METRICA_JANELA_FECHADA, "SEND_FAILED");
         this.#log?.warn({
-          outcome: "envio_recusado",
+          outcome: accaoDoCodigo(resposta.codigo) === "corrigir" ? "envio_a_corrigir" : "envio_desistido",
           tenant_id: pedido.tenantId,
           // `error_code` e **texto** na *allowlist* do logger, nao numero: e
           // um codigo de dominio e nao uma grandeza, e somar codigos de erro

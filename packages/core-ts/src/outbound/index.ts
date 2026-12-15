@@ -78,6 +78,7 @@ export {
   ESPERA_MAXIMA_DE_DEBITO_MS,
   MAXIMO_DE_PARES,
   ACCAO_DO_CODIGO,
+  accaoDoCodigo,
   type AccaoDoCodigo,
   CODIGOS_QUE_SE_REPETEM,
   eDefinitivo,
