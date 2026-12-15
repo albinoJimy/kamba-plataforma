@@ -963,7 +963,7 @@ describe("os modos da conversa contra a base", () => {
         await forcar(conversa.id, caso.modo, null);
         // A janela anda com a entrada (`conversations_janela_ck`): as duas a `NULL`, ou 24 h depois.
         await admin.query(
-          "UPDATE platform.conversations SET last_inbound_at = $2, window_expires_at = $2 + interval '24 hours' WHERE id = $1",
+          "UPDATE platform.conversations SET last_inbound_at = $2::timestamptz, window_expires_at = $2::timestamptz + interval '24 hours' WHERE id = $1",
           [conversa.id, caso.inbound === null ? null : new Date(caso.inbound)],
         );
         if (caso.parou === true) {
