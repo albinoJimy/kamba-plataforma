@@ -704,9 +704,11 @@ services:
       # KAM-358: a saudacao, o ultimo artigo e o passo seguinte do Vendedor, com os
       # textos propostos ao fundador. Ligada so em staging; prod espera pela aprovacao.
       KAMBA_JORNADA_DO_VENDEDOR: ligada
-      # KAM-359: os dois classificadores LLM do Vendedor (kamba-router, claude-haiku-5-5),
-      # ligados por decisao do fundador de 2026-12-16 (D2, «Staging e producao ja»).
-      KAMBA_CLASSIFICADORES_DO_VENDEDOR: ligada
+      # KAM-359: os dois classificadores LLM do Vendedor (kamba-router, claude-haiku-5-5).
+      # Desligados em staging por ordem do fundador de 2026-12-16 («desliga em staging,
+      # trabalhe para funcionar»): sem destino `conversa`, cada frase que as regras nao
+      # decidem degradava. Voltam a `ligada` com a linha `conversa`, depois do PR #455.
+      KAMBA_CLASSIFICADORES_DO_VENDEDOR: desligada
       # KAM-231 (decisao do fundador de 2026-11-21, P4 opcao A). O ambiente
       # e o deste compose: sem ele o AGR lia `dev`, e nem a recusa de arranque
       # sem o STO nem o «so imagens sinteticas fora de prod» do pipeline do
