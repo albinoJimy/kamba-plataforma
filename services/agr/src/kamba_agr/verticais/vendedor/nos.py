@@ -53,6 +53,7 @@ from dataclasses import dataclass, field
 from typing import Any, Final, Protocol
 
 from kamba_core.id_estavel import id_estavel
+from kamba_core.idx.pesquisa import LIMITE_DA_PAGINA, LIMITE_DO_TOTAL
 from langgraph.types import interrupt
 
 from ... import guardas
@@ -68,7 +69,7 @@ from ...guardas.classificador import VEREDICTOS_DO_CLASSIFICADOR
 from ...guardas.entrada import substituicao_na_janela
 from ...llm.erros import ErroDeLlm
 from ...orcamento.regras import referencia_do_aceito
-from ...saida import PREFIXO_DO_ACEITO
+from ...saida import PREFIXO_DE_MAIS, PREFIXO_DO_ACEITO
 from ...concierge.portas import ConciergeSemServicoError
 from ...handoff.portas import ConversaPausadaPelaPlataforma, HandoffIndisponivel
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO, Confirmation, ToolContext
@@ -101,6 +102,7 @@ from .arestas import (
     PAGAMENTO_DECLARADO,
     PAGAMENTO_QUAL_PEDIDO,
     PERGUNTAS_DO_IDX,
+    PESQUISA_EXPIRADA,
     RECUSAS,
     REFERENCIA_EM_FALTA,
     STALE_CONFIRMATION,
@@ -286,6 +288,9 @@ TEXTOS_DA_JORNADA: Final = {
     # a forma que o `classify` e o `quantidade_pedida` leem («quero 2»): um
     # numero solto nao e compra, e sem digitos, que um bloco `text` nao leva.
     "passo_seguinte": "Quer encomendar? Escreva «quero» e o número de unidades.",
+    # KAM-356: um «ver mais» de uma pesquisa antiga (expirada ou ja substituida).
+    # Nao reabre a pagina antiga — pede uma pesquisa nova.
+    "pesquisa_expirou": "Essa lista de produtos já expirou. Diga-me outra vez o que procura.",
 }
 
 #: Um digito, para as guardas que precisam de saber se um texto leva numeros.
@@ -312,6 +317,8 @@ FRASE_DO_AVISO: Final = {
         "Diga-me a referência do pedido e eu consulto-o."
     ),
     ARTIGO_EM_FALTA: TEXTOS_DA_JORNADA["qual_artigo"],
+    # KAM-356: o «ver mais» velho. Nasce no `retrieve`, mostra-se no `unknown_reply`.
+    PESQUISA_EXPIRADA: TEXTOS_DA_JORNADA["pesquisa_expirou"],
     # As tres perguntas da normalizacao (KAM-062). Sao a **unica** mensagem do
     # turno (`unknown_reply`), e por isso perguntas e nao avisos.
     TERMO_AMBIGUO: (
@@ -895,15 +902,16 @@ async def _invocar(
     confirmacao: Confirmation | None = None,
     chave: str | None = None,
     rascunho: Mapping[str, Any] | None = None,
+    paginacao: Mapping[str, Any] | None = None,
 ) -> Any:
     """Uma tool, pela ToolLayer, com o contexto deste turno.
 
     A lista de permitidos vai **sempre**: o passo 1 do `invoke` confronta o nome
     com ela, e omiti-la era pedir a camada que confiasse no chamador.
 
-    O `rascunho` e o do §6.3 (KAM-178) e vai **fora dos argumentos**: o esquema
-    que o modelo ve nao leva a identidade da intencao. Ver a nota do
-    `Pedido.rascunho`.
+    O `rascunho` e o do §6.3 (KAM-178) e a `paginacao` do §6.3 (KAM-356) vao
+    **fora dos argumentos**: o esquema que o modelo ve nao leva a identidade da
+    intencao nem o cursor opaco. Ver a nota do `Pedido.rascunho`.
     """
     return await deps.tools.invoke(
         contexto_de_tool(estado),
@@ -913,6 +921,7 @@ async def _invocar(
         confirmation=confirmacao,
         idempotency_key=chave,
         rascunho=rascunho,
+        paginacao=paginacao,
     )
 
 
@@ -1819,6 +1828,13 @@ def classify(deps: Dependencias):
             if aceito is not None:
                 return aceito
 
+        if deps.jornada and botao.startswith(PREFIXO_DE_MAIS):
+            # KAM-356. «Ver mais» e um **botao**, nao uma 10.a intencao: reusa a
+            # intencao `produto` (aresta 11 -> `retrieve`), que le o cursor do
+            # `id` e a continuacao do estado. Um cursor velho vira «a pesquisa
+            # expirou» no `retrieve`, e as nove intencoes ficam lista fechada.
+            return {"intent": "produto"}
+
         texto = texto_do_turno
         if estado.get("degradado"):
             # KAM-037. **O turno ja nasceu degradado** (disjuntor aberto,
@@ -1983,11 +1999,34 @@ def _degradar(
 
 
 def retrieve(deps: Dependencias):
-    """Linhas 18 e 19: a pesquisa, confrontada com o limiar do IDX."""
+    """Linhas 18 e 19: a pesquisa, confrontada com o limiar do IDX.
+
+    Com a jornada ligada a resposta e paginada (KAM-356): cada pagina tem cinco
+    ofertas, ate quinze no total, e o `search_catalog` leva o cursor pelo canal
+    `paginacao` (fora dos args). Um `mais:{cursor}` continua a pagina; um cursor
+    velho responde «a pesquisa expirou».
+    """
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        e_ver_mais = deps.jornada and _botao_do_turno(estado).startswith(PREFIXO_DE_MAIS)
+        continuacao = _continuacao_valida(deps, estado) if e_ver_mais else None
+        if e_ver_mais and continuacao is None:
+            # KAM-356: «ver mais» velho ou expirado — nao reabre a pagina antiga.
+            return {
+                "ofertas": (),
+                "avisos": _avisos_com(estado, PESQUISA_EXPIRADA),
+                "paginacao": None,
+            }
+        if continuacao is not None:
+            query = continuacao["query"]
+            paginacao = {"cursor": continuacao["cursor"], "limite": LIMITE_DA_PAGINA}
+            total_anterior = int(continuacao.get("total") or 0)
+        else:
+            query = _query_de(_texto_do_cliente(estado))
+            paginacao = {"cursor": None, "limite": LIMITE_DA_PAGINA} if deps.jornada else None
+            total_anterior = 0
         resultado = await _invocar(
-            deps, estado, "search_catalog", {"query": _query_de(_texto_do_cliente(estado))}
+            deps, estado, "search_catalog", {"query": query}, paginacao=paginacao
         )
         anterior = estado.get("orcamento")
         if (
@@ -2030,17 +2069,66 @@ def retrieve(deps: Dependencias):
                 "ofertas": (),
                 "avisos": _avisos_com(estado, _aviso_do_erro(resultado)),
             }
-        return {"ofertas": tuple(_oferta_crua(c) for c in acima)}
+        delta: dict[str, Any] = {"ofertas": tuple(_oferta_crua(c) for c in acima)}
+        if deps.jornada:
+            # KAM-356: o cursor da pagina seguinte (ou `None` no fim) — e o que o
+            # `compose` le para mostrar, ou nao, o botao «ver mais».
+            delta["paginacao"] = _proxima_continuacao(deps, query, resultado, total_anterior)
+        return delta
 
     async def com_a_jornada(estado: dict[str, Any]) -> dict[str, Any]:
         delta = await no(estado)
-        if deps.jornada and not delta.get("ofertas"):
-            # KAM-358 (achado 4): uma pesquisa sem artigo larga o «esse» anterior —
-            # o cliente mudou de assunto, e o «quero 2» seguinte nao e da camisa.
-            delta = dict(delta, ultima_oferta=None)
+        if deps.jornada:
+            if "paginacao" not in delta:
+                # KAM-356: um turno que nao listou (pergunta, falha, negociacao)
+                # encerra a continuacao — um «ver mais» posterior ja nao e desta.
+                delta = dict(delta, paginacao=None)
+            if not delta.get("ofertas"):
+                # KAM-358 (achado 4): uma pesquisa sem artigo larga o «esse»
+                # anterior — o cliente mudou de assunto, e o «quero 2» seguinte
+                # nao e da camisa.
+                delta = dict(delta, ultima_oferta=None)
         return delta
 
     return com_a_jornada
+
+
+def _continuacao_valida(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any] | None:
+    """A continuacao da paginacao, se o «ver mais» ainda vale (KAM-356).
+
+    Vale quando o cursor do botao e **o mesmo** que a continuacao guardada espera
+    (um «ver mais» de uma pagina ja passada, ou de uma pesquisa substituida, traz
+    outro) e dentro do prazo do carrinho. Senao `None`, e o `retrieve` responde «a
+    pesquisa expirou» sem reabrir a pagina antiga — a frescura do checkpointer
+    presa ao thread que a calibracao assinada pede.
+    """
+    cont = estado.get("paginacao")
+    if not isinstance(cont, Mapping) or not cont.get("cursor") or not cont.get("query"):
+        return None
+    botao = _botao_do_turno(estado)
+    if cont["cursor"] != botao[len(PREFIXO_DE_MAIS) :]:
+        return None
+    if deps.relogio() - float(cont.get("em") or 0) > deps.ttl_do_carrinho_s:
+        return None
+    return dict(cont)
+
+
+def _proxima_continuacao(
+    deps: Dependencias, query: str, resultado: Any, total_anterior: int
+) -> dict[str, Any] | None:
+    """A continuacao a guardar depois de uma pagina, ou `None` (KAM-356).
+
+    `None` quando nao ha pagina seguinte ou o total ja chegou ao tecto de quinze
+    (tres paginas de cinco): e o que faz o `compose` nao mostrar «ver mais».
+    """
+    if not resultado.ok:
+        return None
+    n = len(resultado.data.get("candidatos") or ())
+    novo_total = total_anterior + n
+    proximo = resultado.data.get("proximo_cursor")
+    if not (resultado.data.get("ha_mais") and proximo and novo_total < LIMITE_DO_TOTAL):
+        return None
+    return {"query": query, "cursor": proximo, "total": novo_total, "em": deps.relogio()}
 
 
 def _ha_candidatos(deps: Dependencias, resultado: Any) -> bool:
@@ -2719,6 +2807,22 @@ def compose(deps: Dependencias):
 
         if deps.jornada:
             delta.update(_jornada(deps, ofertas, facts, blocos, tem_o_total))
+            cont = estado.get("paginacao")
+            if (
+                # So num turno de pesquisa (o `retrieve` corre so para estas duas),
+                # e nao num de compra com uma continuacao velha ainda no checkpoint.
+                estado.get("intent") in ("produto", "preco_stock")
+                and isinstance(cont, Mapping)
+                and cont.get("cursor")
+                and ofertas
+                and not any(b["type"] == "buttons" for b in blocos)
+            ):
+                # KAM-356: o «ver mais» leva o cursor opaco da proxima pagina no
+                # `id`. So quando ha pagina seguinte (o `retrieve` guardou o cursor)
+                # e o turno ja mostra a lista e nao leva outros botoes (o carrinho).
+                blocos.append(
+                    {"type": "buttons", "ids": [f"{PREFIXO_DE_MAIS}{cont['cursor']}"]}
+                )
             if isinstance(dados, Mapping) and bool(dados.get("pedido_criado")):
                 # Com a encomenda feita, «quero comprar 1» ja nao e esse artigo.
                 delta["ultima_oferta"] = None
@@ -3037,10 +3141,14 @@ def unknown_reply(deps: Dependencias):
         # so, pela ordem do `PERGUNTAS_DO_IDX`. Sem ela, o «nao encontrei».
         avisos = tuple(estado.get("avisos") or ())
         texto = MSG_NAO_ENTENDI
-        for pergunta in PERGUNTAS_DO_IDX:
-            if pergunta in avisos:
-                texto = FRASE_DO_AVISO[pergunta]
-                break
+        if PESQUISA_EXPIRADA in avisos:
+            # KAM-356: «ver mais» velho — a lista expirou, pede-se pesquisa nova.
+            texto = FRASE_DO_AVISO[PESQUISA_EXPIRADA]
+        else:
+            for pergunta in PERGUNTAS_DO_IDX:
+                if pergunta in avisos:
+                    texto = FRASE_DO_AVISO[pergunta]
+                    break
         resposta = _resposta_estatica(texto)
         resposta["draft"]["botoes"] = botoes_seguros_da_guarda(estado, texto)
         return resposta

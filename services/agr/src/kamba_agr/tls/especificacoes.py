@@ -207,6 +207,12 @@ class Pedido:
     #:
     #: `None` numa tool que nao o use, que sao todas menos duas.
     rascunho: Mapping[str, Any] | None = None
+    #: A paginacao do §6.3 (KAM-356): `{"cursor": <opaco|None>, "limite": <int>}`.
+    #: Vem de quem constroi a invocacao — o `retrieve` do grafo —, **fora dos
+    #: `args`**, pela mesma razao do `rascunho`: o cursor e estado opaco do turno e
+    #: o esquema que o modelo ve nao o leva. `None` fora da paginacao (o
+    #: `search_catalog` responde as tres linhas de hoje).
+    paginacao: Mapping[str, Any] | None = None
     #: O **prazo absoluto** da invocacao, em `time.monotonic()` (KAM-230): o
     #: inicio da espera da ToolLayer mais o `timeout_ms`. O `timeout_ms` diz
     #: quanto o executor tinha **ao inicio da ToolLayer**, e nao quando ele
