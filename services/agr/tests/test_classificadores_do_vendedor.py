@@ -116,10 +116,12 @@ class TestNoGrafo(unittest.TestCase):
             classificador_de_guarda=ClassificadorDeGuarda(cliente),
         )
         final = correr(grafo, estado_de(INDECIDIDA))
-        self.assertTrue(final.get("degradado"))
+        self.assertEqual(final.get("degradado"), {"motivo": "timeout"})
         self.assertEqual(len(saida.enviadas), 1)
-        # As duas tentativas falhadas tambem deixam linha.
-        self.assertEqual(len(lig.linhas()), 2)
+        # Achado A1 da revisao: a guarda falhou e o turno degradou ali; o
+        # `classify` nao volta ao modelo. Uma chamada, e a sua linha.
+        self.assertEqual(len(transporte.chamadas), 1)
+        self.assertEqual([l["no_grafo"] for l in lig.linhas()], ["guard_in"])
 
     def test_uma_regra_que_decide_nao_chama_o_modelo(self) -> None:
         transporte = _Transporte()
@@ -163,6 +165,89 @@ class TestAFlag(unittest.TestCase):
         for porta in portas.values():
             self.assertIs(porta._cliente, cliente)
             self.assertEqual(porta._versao_do_grafo, VERSAO_DO_GRAFO)
+
+
+class TestOArranque(unittest.TestCase):
+    """Achados A3 a A5 da revisao: a recusa em `prod` e as portas por ligar."""
+
+    def test_a_flag_so_liga_com_ligada_e_fora_de_prod(self) -> None:
+        from kamba_agr import __main__ as arranque
+
+        self.assertTrue(arranque.classificadores_ligados("ligada", "staging"))
+        self.assertTrue(arranque.classificadores_ligados("ligada", "dev"))
+        self.assertFalse(arranque.classificadores_ligados("ligada", "prod"))
+        self.assertFalse(arranque.classificadores_ligados("", "staging"))
+        self.assertFalse(arranque.classificadores_ligados("sim", "staging"))
+
+    def test_desligada_as_linhas_de_sempre(self) -> None:
+        from kamba_agr import __main__ as arranque
+
+        verticais = {"vendedor": 1, "servicos": 1, "dono": 1}
+        self.assertEqual(
+            arranque.portas_por_ligar(verticais, {"vendedor": {}}),
+            ("classificador", "classificador_de_guarda", "stt"),
+        )
+
+    def test_ligada_as_outras_verticais_dizem_se_pelo_nome(self) -> None:
+        from kamba_agr import __main__ as arranque
+
+        cliente, _, _ = _cliente()
+        portas = arranque.classificadores_do_vendedor(cliente, True)
+        self.assertEqual(
+            arranque.portas_por_ligar({"vendedor": 1, "servicos": 1, "dono": 1}, {"vendedor": portas}),
+            (
+                "classificador:dono", "classificador:servicos",
+                "classificador_de_guarda:dono", "classificador_de_guarda:servicos",
+                "stt",
+            ),
+        )
+
+    def test_sem_a_vertical_do_vendedor_nada_se_diz_ligado(self) -> None:
+        from kamba_agr import __main__ as arranque
+
+        cliente, _, _ = _cliente()
+        portas = arranque.classificadores_do_vendedor(cliente, True)
+        self.assertEqual(
+            arranque.portas_por_ligar({"servicos": 1}, {"vendedor": portas}),
+            ("classificador", "classificador_de_guarda", "stt"),
+        )
+
+
+class TestForaDoCiclo(unittest.TestCase):
+    """Achado A2: a chamada ao modelo nao para o ciclo de eventos."""
+
+    def test_o_ciclo_corre_enquanto_o_modelo_responde(self) -> None:
+        import asyncio
+        import time
+
+        marcas: list[str] = []
+
+        def lento() -> str:
+            time.sleep(0.3)
+            marcas.append("modelo")
+            return "ok"
+
+        async def outro_turno() -> None:
+            await asyncio.sleep(0.01)
+            marcas.append("outro")
+
+        async def os_dois() -> None:
+            await asyncio.gather(nos_mod._fora_do_ciclo(lento), outro_turno())
+
+        asyncio.run(os_dois())
+        self.assertEqual(marcas, ["outro", "modelo"])
+
+    def test_o_contexto_do_turno_vai_junto(self) -> None:
+        import asyncio
+        import contextvars
+
+        marca = contextvars.ContextVar("marca_de_ensaio", default=None)
+
+        async def dentro() -> object:
+            marca.set("turno-1")
+            return await nos_mod._fora_do_ciclo(marca.get)
+
+        self.assertEqual(asyncio.run(dentro()), "turno-1")
 
 
 class TestSoNoVendedor(unittest.TestCase):

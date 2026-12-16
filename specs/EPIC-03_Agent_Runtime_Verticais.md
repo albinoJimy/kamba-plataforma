@@ -7821,7 +7821,12 @@ Só os turnos que as regras não decidem vão ao modelo, e essa fracção **não
 
 - **D1 — o *alias* do `kamba-router`.** Proposta: `claude-haiku-5-5`, o modelo que o `screening-nano` já usa em `staging` (`llm/staging/aliases.yaml`, 1.1.1), com preço na tabela de `staging` e na de `prod`. Hoje o `kamba-router` está `por_decidir` nos dois ficheiros, e **ligar a flag antes disso degrada todos os turnos que as regras não decidem** (o proxy não tem modelo, a chamada falha e o disjuntor abre). Por isso a flag **não** está ligada no compose de `staging`. A escolha muda o `aliases.yaml` (com o *lock*) e é a do KAM-040 para a qualidade.
 - **D2 — o custo por turno**, pela tabela acima: aceitar o tecto, ou pedir um limite de chamadas por turno ou por *tenant* (o orçamento por *tenant* do KAM-030 já existe).
-- **Limite:** a minimização corre sem a `PortaDeCatalogo` (KAM-112): um nome de produto que se pareça com dado pessoal pode chegar mascarado ao modelo. A qualidade disto mede-se no *golden* (KAM-040).
+- **Limites** (com `shortcut:` no código):
+  - a minimização corre sem a `PortaDeCatalogo` (KAM-112): um nome de produto que se pareça com dado pessoal pode chegar mascarado ao modelo; a qualidade disto mede-se no *golden* (KAM-040);
+  - a flag é recusada em `prod` até à D1 e à D2 (o arranque regista `classificadores_recusados`);
+  - as chamadas correm num executor próprio de oito *threads*, número de desenho sem medição de carga;
+  - um turno cancelado a meio da chamada larga a tentativa de meio-aberto do disjuntor com a chamada ainda a correr (achado A6 da revisão, baixo);
+  - um `comprar` vindo do modelo pode abrir uma proposta de carrinho sem botão; se o `propose_cart` do COM reservar stock, um texto manipulado prende stock até ao TTL (achado A7, **NÃO VERIFICADO**). Não há encomenda sem o botão `confirm:`.
 
 ### Definition of Done
 
@@ -7844,11 +7849,13 @@ Testes: a suite do AGR, e em staging o dat.llm_call_log.
 |---|---|---|
 | 1 — o classificador de intenção | **satisfeito** | `verticais/vendedor/classificador.py` (`ClassificadorDeIntencao`, `interpretar`, sem `confirmar`); `test_classificadores_do_vendedor`: `test_a_intencao_que_so_o_modelo_decide`, `test_uma_resposta_fora_da_lista_e_outro`, `test_uma_regra_que_decide_nao_chama_o_modelo`, `test_o_modelo_nunca_da_confirmar` |
 | 2 — o classificador de guarda | **satisfeito** | o `ClassificadorDeGuarda` do KAM-033, ligado; `test_cada_chamada_deixa_uma_linha_sem_o_texto_do_cliente` (a linha `guard_in`) |
-| 3 — o disjuntor | **satisfeito** | os nós já tinham o protocolo do KAM-037; a chamada passa a correr numa *thread* (`_fora_do_ciclo`), como o `screening`; `test_o_modelo_em_baixo_degrada_e_responde_no_mesmo_turno` |
+| 3 — o disjuntor | **satisfeito** | os nós já tinham o protocolo do KAM-037; a chamada corre num executor próprio (`_fora_do_ciclo`); uma falha da guarda degrada o turno ali, e o `classify` não volta ao modelo; `test_o_modelo_em_baixo_degrada_e_responde_no_mesmo_turno` (uma chamada, uma linha), `TestForaDoCiclo` |
 | 4 — a linha de `dat.llm_call_log` | **satisfeito** | pelo `ClienteDeLlm` do KAM-030 com a ligação de ensaio: uma linha por chamada, `papel` `router`, `no_grafo` `guard_in`/`classify`, `trace_id` igual ao `run_id` da `tool_audit`, e sem o texto do cliente (`test_cada_chamada_deixa_uma_linha_sem_o_texto_do_cliente`) |
-| 5 — a flag | **satisfeito** | `KAMBA_CLASSIFICADORES_DO_VENDEDOR`, `classificadores_do_vendedor` e o `por_ligar` do `__main__.py`; `TestAFlag`, `TestSoNoVendedor`; `compose_prod` declara a leitura opcional. Não está ligada em nenhum compose |
+| 5 — a flag | **satisfeito** | `KAMBA_CLASSIFICADORES_DO_VENDEDOR` (emenda 1.186), `classificadores_ligados` (recusa em `prod`), `classificadores_do_vendedor` e `portas_por_ligar` (o Serviços e o Dono continuam a dizer-se por ligar, pelo nome) no `__main__.py`; `TestAFlag`, `TestOArranque`, `TestSoNoVendedor`; `compose_prod` declara a leitura opcional. Não está ligada em nenhum compose |
 | 6 — a proposta ao fundador | **por decidir** | D1 e D2 acima, com a medição |
 | 7 — em *staging* | **por medir** | Espera pela D1: com o `kamba-router` `por_decidir`, ligar a flag só produzia linhas de falha |
+
+**Revisão adversarial.** Um subagente sobre o diff `dd42d308..c6c9cf97`: nove achados, seis confirmados. Corrigidos: uma falha da guarda não degradava o turno e o `classify` voltava ao modelo (duas esperas pelo tecto, duas falhas no disjuntor); as chamadas ocupavam o executor por omissão; nada impedia a flag em `prod`; o arranque deixava de dizer que o Serviços e o Dono continuam sem classificador; o caminho do arranque não tinha ensaio; e a docstring do *golden* e o nome da flag no dicionário. Ficam escritos como limites o cancelamento a meio (A6) e o `comprar` do modelo (A7).
 
 ---
 
