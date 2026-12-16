@@ -7906,13 +7906,12 @@ entradas:
     variantes_literais: []
   - seccao: "3.30"
     conceito: "Referência da imagem de uma oferta"
-    canonico: "media_ref (saída do §6.3, doc 05)"
+    canonico: "media_ref"
     literais:
       - "media_ref"
     nomes:
       - "media_ref"
     nomes_nota:
-      - "com.v_oferta_viva"
       - "Oferta.media_ref"
       - "media"
     variantes_literais: []
