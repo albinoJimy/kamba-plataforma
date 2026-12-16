@@ -829,7 +829,7 @@ Uma revisão independente, que recebeu o diff, os critérios e o bloco, e não o
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-122, KAM-015 |
-| Bloqueia | KAM-255 |
+| Bloqueia | KAM-255, KAM-362 |
 | Responsável sugerido | Engenheiro de Canais com Engenheiro de Runtime/IA |
 | Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§21.3), `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md`, `specs/02_Dicionario_de_Dados_Canonico.md` (§3.77, §3.80, §3.82), bloco KAM-122 (decisão D5), ADR-008, ADR-015, ADR-020 |
 

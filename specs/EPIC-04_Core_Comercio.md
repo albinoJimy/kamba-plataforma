@@ -1857,7 +1857,7 @@ Testes: table-driven, integração com PAY fake, estática, isolamento. PR com o
 | Prioridade | P0 |
 | Estimativa | S |
 | Dependências | KAM-043 |
-| Bloqueia | KAM-061 |
+| Bloqueia | KAM-061, KAM-362 |
 | Responsável sugerido | Engenheiro de Comércio |
 | Documentos de referência | `../docs/tecnica/05_Indice_Pesquisa_Motor_Atencao.md` (§6.3), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§7, §10.1), `../docs/tecnica/08_Seguranca_Conformidade.md` (§3.3), ADR-006, ADR-007 |
 
