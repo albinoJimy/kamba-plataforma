@@ -44,6 +44,7 @@ for _caminho in (
 from kamba_agr.eventos.consultas import (  # noqa: E402
     SQL_ABRIR_DLQ,
     SQL_CONVERSA_DO_CONTACTO,
+    TECTO_DA_ESPERA_S,
 )
 from kamba_core.eventos.consumo import SQL_MARCAR_CONSUMIDO  # noqa: E402
 
@@ -395,6 +396,64 @@ class TestAConversaDoContacto(ComEventos):
             conexao, tenant_id=conversa.tenant_id, contact_id=conversa.contact_id
         )
         self.assertEqual(str(linha[0]), recente)
+
+    def _resposta(self, conversa, *, canal: str = "whatsapp", idade_s: int = 0, entregue: bool = False) -> None:
+        self.semente.execute(
+            "INSERT INTO platform.agent_replies "
+            "(tenant_id, chave, contact_id, conversation_id, canal, texto, criado_at, entregue_at) "
+            "VALUES (%s, %s, %s, %s, %s, 'registado', now() - make_interval(secs => %s), "
+            "        CASE WHEN %s THEN now() END)",
+            (
+                conversa.tenant_id,
+                f"kam-361:{uuid.uuid4()}",
+                conversa.contact_id,
+                conversa.conversation_id,
+                canal,
+                idade_s,
+                entregue,
+            ),
+        )
+
+    def test_a_resposta_por_entregar_da_conversa(self) -> None:
+        """KAM-361: a quarta coluna, que faz a referencia esperar pelo pedido registado."""
+        casos = {
+            "sem respostas": ([], False),
+            "uma por entregar": ([{}], True),
+            "ja entregue": ([{"entregue": True}], False),
+            "do painel": ([{"canal": "painel"}], False),
+            # O tecto: uma resposta que nunca sai nao prende a referencia.
+            "mais velha do que o tecto": ([{"idade_s": TECTO_DA_ESPERA_S + 1}], False),
+            "dentro do tecto": ([{"idade_s": TECTO_DA_ESPERA_S - 10}], True),
+        }
+        for nome, (respostas, esperado) in casos.items():
+            with self.subTest(caso=nome):
+                conversa = self.criar_conversa()
+                self.addCleanup(
+                    self.semente.execute,
+                    "DELETE FROM platform.agent_replies WHERE tenant_id = %s",
+                    (conversa.tenant_id,),
+                )
+                for resposta in respostas:
+                    self._resposta(conversa, **resposta)
+                factories.contexto(self.semente, None)
+                linha = self._ler(
+                    self.ligar("app"), tenant_id=conversa.tenant_id, contact_id=conversa.contact_id
+                )
+                self.assertIs(linha[3], esperado)
+
+    def test_a_resposta_de_outra_conversa_nao_conta(self) -> None:
+        conversa = self.criar_conversa()
+        outra = self.criar_conversa()
+        for c in (conversa, outra):
+            self.addCleanup(
+                self.semente.execute,
+                "DELETE FROM platform.agent_replies WHERE tenant_id = %s",
+                (c.tenant_id,),
+            )
+        self._resposta(outra)
+        factories.contexto(self.semente, None)
+        linha = self._ler(self.ligar("app"), tenant_id=conversa.tenant_id, contact_id=conversa.contact_id)
+        self.assertIs(linha[3], False)
 
 
 class TestOsPrivilegios(ComEventos):

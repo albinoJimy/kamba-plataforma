@@ -22,6 +22,7 @@ import ligacao as ligacao_mod
 
 import tests_agr.base  # noqa: F401 — poe o `kamba_agr` no caminho
 from kamba_agr.tls import pagamento_manual as pm  # noqa: E402
+from tests.factories import TECTO_DO_NIVEL_ZERO
 from tests_pagamentos.base import VALOR
 from tests_pagamentos.manual_base import ComConfirmacaoManual
 
@@ -74,6 +75,46 @@ class TestPagamentoManualDoAgr(ComConfirmacaoManual):
             admin.commit()
         finally:
             admin.close()
+
+    def test_a_loja_so_com_a_conta_manual_cobra_pela_manual(self) -> None:
+        """KAM-361: a regra do `emitirReferencia` do `pay`, lida como `kamba_app`."""
+        self.assertIs(pm.cobra_pela_manual(self.app, self.tenant, VALOR), True)
+
+    def test_a_conta_do_facilitador_tira_a_manual(self) -> None:
+        conta = self.criar_conta(self.tenant, provider="proxypay_rps")
+        for estado, esperado in (
+            ("ativo", False),
+            ("teste_sandbox_ok", False),
+            # A suspensa nao abre a manual (achado 5 do `emissao.ts`).
+            ("suspenso", False),
+            ("credenciais_recebidas", True),
+        ):
+            with self.subTest(estado=estado):
+                self.semente.execute(
+                    "UPDATE platform.payment_accounts SET estado = %s WHERE id = %s", (estado, conta)
+                )
+                self.assertIs(pm.cobra_pela_manual(self.app, self.tenant, VALOR), esperado)
+
+    def test_sem_conta_manual_nao_cobra_pela_manual(self) -> None:
+        self.semente.execute(
+            "UPDATE platform.payment_accounts SET estado = 'credenciais_recebidas' WHERE id = %s",
+            (self.conta,),
+        )
+        self.assertIs(pm.cobra_pela_manual(self.app, self.tenant, VALOR), False)
+
+    def test_fora_dos_tectos_do_pay_nao_cobra_pela_manual(self) -> None:
+        """Achado 2 da revisao do KAM-361: acima de um tecto o `emitirManual` recusa.
+
+        E sem cobranca nao ha instrucoes: o registo nao as pode anunciar.
+        """
+        self.assertIs(pm.cobra_pela_manual(self.app, self.tenant, TECTO_DO_NIVEL_ZERO), True)
+        self.assertIs(pm.cobra_pela_manual(self.app, self.tenant, TECTO_DO_NIVEL_ZERO + 1), False)
+        self.dar_limites(self.tenant, manual_max_minor=VALOR - 1)
+        self.assertIs(pm.cobra_pela_manual(self.app, self.tenant, VALOR), False)
+        self.assertIs(pm.cobra_pela_manual(self.app, self.tenant, VALOR - 1), True)
+        # Sem o M-2 declarado, a `ten_tecto` da `NULL` e o `ManualProvider` recusa.
+        self.dar_limites(self.tenant, manual_max_minor=None)
+        self.assertIs(pm.cobra_pela_manual(self.app, self.tenant, VALOR), False)
 
     def estado_da_cobranca(self) -> str:
         self.semente.execute("SELECT estado FROM platform.payment_charges WHERE id = %s", (self.cobranca,))
