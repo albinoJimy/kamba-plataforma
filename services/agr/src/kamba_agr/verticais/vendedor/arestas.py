@@ -89,7 +89,21 @@ from langgraph.graph import END, START
 #: (`ultima_oferta`) e o aviso `ARTIGO_EM_FALTA`, atras da flag
 #: `KAMBA_JORNADA_DO_VENDEDOR`. Nao e *patch* pela leitura do 1.3.2 (um campo do
 #: estado entra); nao e *major*: um *checkpoint* da 1.3.2 le-se sem ele.
-VERSAO_DO_GRAFO: Final = "1.4.0"
+#:
+#: **1.5.0:** o KAM-356 acrescenta a paginacao «ver mais» do §6.3 — um campo ao
+#: estado que atravessa turnos (`paginacao`) e o aviso `PESQUISA_EXPIRADA`, atras
+#: da mesma flag. Pela leitura do 1.4.0: nao e *patch* (um campo do estado entra);
+#: nao e *major* (um *checkpoint* da 1.4.0 le-se sem ele). **Sem nos nem arestas
+#: novos**: o «ver mais» reusa a intencao `produto` (aresta 11 -> `retrieve`) e o
+#: `retrieve -> unknown_reply` (aresta 19), e as nove intencoes ficam fechadas.
+#:
+#: **1.6.0:** a emenda ao KAM-318 (o «paguei» de 2026-12-16 em `staging`)
+#: acrescenta um campo ao estado que atravessa turnos (`pedido_por_escolher`),
+#: atras da flag `KAMBA_PAGUEI_ESCOLHE_O_PEDIDO`. Pela leitura do 1.4.0: nao e
+#: *patch*; nao e *major* (um *checkpoint* da 1.5.0 le-se sem ele). **Sem nos,
+#: arestas nem avisos novos**: a resposta so com a referencia vai pela intencao
+#: `encomenda` (aresta 14 -> `order_status`).
+VERSAO_DO_GRAFO: Final = "1.6.0"
 
 #: O numero de linhas da tabela de §7.3. Afirma-se para que o numero do criterio
 #: 1 continue verificavel depois de alguem perceber que as arestas sao mais.
@@ -219,6 +233,12 @@ REFERENCIA_EM_FALTA: Final = "REFERENCIA_EM_FALTA"
 #: artigo nao existia. Nasce no `cart_build`, so com a flag da jornada ligada.
 ARTIGO_EM_FALTA: Final = "ARTIGO_EM_FALTA"
 
+#: Um «ver mais» de uma pesquisa antiga (KAM-356): o cursor do botao `mais:` ja
+#: nao casa a continuacao guardada, ou passou o prazo do carrinho. Pela razao do
+#: `ARTIGO_EM_FALTA`: «ja nao vale» nao e «nao existe», nasce no `retrieve` (nao
+#: num backend) e mostra-se no `unknown_reply`. So com a flag da jornada ligada.
+PESQUISA_EXPIRADA: Final = "PESQUISA_EXPIRADA"
+
 #: As tres perguntas da normalizacao PT-AO (KAM-062, `docs/tecnica/05` §5). O
 #: `search_catalog` devolve-as e o `retrieve` poe-nas aqui; o `unknown_reply`
 #: faz **uma** delas, pela ordem desta tupla. Nao sao erros de tool, pela razao
@@ -282,6 +302,7 @@ AVISOS: Final = (
     REFERENCIA_EM_FALTA,
     *PERGUNTAS_DO_IDX,
     ARTIGO_EM_FALTA,
+    PESQUISA_EXPIRADA,
     *AVISOS_DO_ORCAMENTO,
     *AVISOS_DO_PAGAMENTO,
 )

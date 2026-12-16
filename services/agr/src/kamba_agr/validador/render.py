@@ -20,6 +20,18 @@ seu rotulo**, e e por ele que a camada 2 vincula o numero ao `kind`: a entidade
 so se sustenta num `payment_entity` e a referencia num `payment_reference`
 (`ROTULOS_DE_PAGAMENTO`), pela razao do vinculo `sku`<->preco.
 
+**O setimo e o `media`** (KAM-357, calibracao do fundador de 2026-12-16): cita um
+`sku` como o `item`, e e **este modulo** que poe o `media_ref` da oferta
+(`media://{asset_id}` ou nulo, dicionario §3.16) — o modelo nunca escreve o URL
+(ADR-007). **Nao escreve linha nenhuma**: a imagem sai como mensagem propria, com o
+texto dos outros blocos por legenda; sem imagem (`media_ref` nulo) **nao ha bloco**, e
+degrada a so-texto. A regra de citacao e a do `item`: so um `sku` que esta no *output*.
+**A entrega ao cliente fica por decidir** e nao se liga aqui: a `agent_replies.media_ref`
+e o consumidor `outbound` so levam a classe `arte` do KAM-246 (chave do STO, bytes), nao
+a `media_imagem` do KAM-020 (`media://`, `signUrl`); este modulo define e aceita o bloco
+e preenche o `media_ref`, e o caminho ate a Meta espera a decisao de contrato (spike D3 e
+`agent_replies`/Outbound).
+
 ## Tres decisoes que o exemplo do §9.1 nao escreve
 
 **1. Os `buttons` saiem ao lado do texto, e nao dentro dele.** Um id de botao e
@@ -63,8 +75,9 @@ from typing import Any, Final
 
 from .normalizacao import kz_display
 
-#: Os seis blocos do dicionario §3.30. Lista **fechada**.
-BLOCOS: Final = ("text", "item", "total", "buttons", "datetime", "referencia_pagamento")
+#: Os sete blocos do dicionario §3.30. Lista **fechada**. O `media` (KAM-357) e o
+#: setimo: cita um `sku` como o `item` e nao escreve texto (ver o cabecalho).
+BLOCOS: Final = ("text", "item", "total", "buttons", "datetime", "referencia_pagamento", "media")
 
 #: O rotulo de cada linha do `referencia_pagamento`, pelo `kind` que a sustenta,
 #: e pela ordem em que saem (KAM-284). Com acentos, como os textos fixos do AGR
@@ -99,6 +112,10 @@ MODOS_DE_PRECO: Final = (PRECO_FIXO, PRECO_A_PARTIR_DE, PRECO_SOB_CONSULTA)
 
 #: O que se mostra quando nao ha preco publicado (EPIC-04, criterio 2).
 SOB_CONSULTA_DISPLAY: Final = "preço sob consulta"
+
+#: O prefixo de uma referencia interna de midia (dicionario §3.16, KAM-020). Um
+#: `media_ref` de oferta e `media://{asset_id}`, nunca um URL nem a chave do STO.
+PREFIXO_DE_MIDIA: Final = "media://"
 
 _DIGITO: Final = re.compile(r"\d")
 
@@ -153,6 +170,12 @@ class Oferta:
     sku: str
     nome: str
     preco_tipo: str
+    #: KAM-357. A referencia interna da imagem da oferta (`media://{asset_id}` ou
+    #: `None`), vinda do *output* do §6.3 (`docs/tecnica/05`). **Nao e texto da PME**:
+    #: e uma referencia do servidor, pelo que nao abre o buraco que o campo de
+    #: descricao fecharia. A forma (`media://`) e conferida no `__post_init__` — quem
+    #: a resolve numa imagem e o caminho de entrega, por decidir.
+    media_ref: str | None = None
 
     def __post_init__(self) -> None:
         if self.preco_tipo not in MODOS_DE_PRECO:
@@ -163,6 +186,15 @@ class Oferta:
             raise NomeComPrecoError(
                 f"o nome {self.nome!r} traz marca de moeda ou valor monetario: um "
                 "nome e texto da PME e o seu intervalo nao e validado (ADR-007)"
+            )
+        if self.media_ref is not None and not (
+            isinstance(self.media_ref, str) and self.media_ref.startswith(PREFIXO_DE_MIDIA)
+        ):
+            # Fail-closed na fronteira do COM: so uma referencia `media://` do
+            # servidor pode seguir para o envio, nunca um URL arbitrario (ADR-007).
+            raise ValueError(
+                f"um `media_ref` e `{PREFIXO_DE_MIDIA}{{asset_id}}` ou None, "
+                f"nao {self.media_ref!r} (dicionario §3.16)"
             )
 
 
@@ -175,6 +207,9 @@ class Renderizacao:
     #: KAM-358. `(linha, sku)` de cada linha de `item`: o vinculo que o texto ja
     #: nao mostra, e que a camada 2 recebe (ver a decisao 2 do cabecalho).
     vinculos: tuple[tuple[str, str], ...] = ()
+    #: KAM-357. O `media_ref` da imagem a enviar (`media://{asset_id}`), ou `None`
+    #: quando nenhum bloco `media` o pediu. Preenchido aqui, nunca pelo modelo.
+    media: str | None = None
 
 
 def em_luanda(iso_utc: str) -> datetime.datetime:
@@ -339,6 +374,29 @@ def _item(bloco: dict, facts: tuple[Any, ...], por_sku: dict[str, Oferta]) -> st
     return " - ".join(partes)
 
 
+def _media(bloco: dict, por_sku: dict[str, Oferta]) -> str:
+    """O `media_ref` da oferta que o bloco `media` cita (KAM-357).
+
+    **Mesma regra do `item`**: so um `sku` que esta no *output* da tool, e e o
+    *render* que poe o `media_ref` (o modelo nunca o escreve, ADR-007). Levanta
+    sem `sku`, com um `sku` fora do *output*, ou com uma oferta sem `media_ref` —
+    um bloco `media` so se emite quando a oferta tem imagem, e um `media_ref` nulo
+    e a degradacao a so-texto (nao emitir o bloco), nao um bloco meio-preenchido.
+    """
+    sku = bloco.get("sku")
+    if not isinstance(sku, str) or not sku:
+        raise BlocoInvalidoError("um bloco `media` sem `sku` nao se pode citar")
+    oferta = por_sku.get(sku)
+    if oferta is None:
+        raise BlocoInvalidoError(f"o `sku` {sku!r} nao esta no *output* da tool")
+    if not oferta.media_ref:
+        raise BlocoInvalidoError(
+            f"a oferta {sku!r} nao tem `media_ref`: um bloco `media` so se emite "
+            "com imagem (sem ela nao ha bloco, e degrada a so-texto)"
+        )
+    return oferta.media_ref
+
+
 def renderizar(
     blocos: list[dict],
     facts: tuple[Any, ...] = (),
@@ -349,6 +407,7 @@ def renderizar(
     linhas: list[str] = []
     botoes: list[str] = []
     vinculos: list[tuple[str, str]] = []
+    media: str | None = None
 
     for bloco in blocos:
         if not isinstance(bloco, dict):
@@ -397,6 +456,11 @@ def renderizar(
             linhas.append(datahora_display(fact.value))
         elif tipo == "referencia_pagamento":
             linhas.extend(_referencia_pagamento(bloco, facts))
+        elif tipo == "media":
+            # Nao escreve linha: a imagem sai a parte, com o texto por legenda.
+            if media is not None:
+                raise BlocoInvalidoError("so uma imagem por mensagem (um bloco `media`)")
+            media = _media(bloco, por_sku)
         else:  # buttons
             ids = bloco.get("ids", [])
             if not isinstance(ids, (list, tuple)) or not all(isinstance(i, str) for i in ids):
@@ -410,5 +474,5 @@ def renderizar(
             botoes.extend(ids)
 
     return Renderizacao(
-        texto="\n".join(linhas), botoes=tuple(botoes), vinculos=tuple(vinculos)
+        texto="\n".join(linhas), botoes=tuple(botoes), vinculos=tuple(vinculos), media=media
     )

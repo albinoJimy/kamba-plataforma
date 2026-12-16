@@ -80,7 +80,7 @@ import fila_do_gate  # noqa: E402
 #: `ci/supply-chain/imagens.yaml` (`fontes_adicionais`), e `make supply-chain`
 #: falha se o digest daqui deixar de ser o do inventario.
 IMAGEM = (
-    "pgvector/pgvector:0.8.7-pg18"
+    "ghcr.io/albinojimy/kamba/espelho/pgvector/pgvector:0.8.7-pg18"
     "@sha256:2358fcba361ed2233a5ed81b5fe4ca779ccb304120ce531a3bf51c0ed7e2bc11"
 )
 

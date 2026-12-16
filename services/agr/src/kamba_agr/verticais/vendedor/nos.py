@@ -53,6 +53,7 @@ from dataclasses import dataclass, field
 from typing import Any, Final, Protocol
 
 from kamba_core.id_estavel import id_estavel
+from kamba_core.idx.pesquisa import LIMITE_DA_PAGINA, LIMITE_DO_TOTAL
 from langgraph.types import interrupt
 
 from ... import guardas
@@ -68,7 +69,7 @@ from ...guardas.classificador import VEREDICTOS_DO_CLASSIFICADOR
 from ...guardas.entrada import substituicao_na_janela
 from ...llm.erros import ErroDeLlm
 from ...orcamento.regras import referencia_do_aceito
-from ...saida import PREFIXO_DO_ACEITO
+from ...saida import PREFIXO_DE_MAIS, PREFIXO_DO_ACEITO
 from ...concierge.portas import ConciergeSemServicoError
 from ...handoff.portas import ConversaPausadaPelaPlataforma, HandoffIndisponivel
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO, Confirmation, ToolContext
@@ -101,6 +102,7 @@ from .arestas import (
     PAGAMENTO_DECLARADO,
     PAGAMENTO_QUAL_PEDIDO,
     PERGUNTAS_DO_IDX,
+    PESQUISA_EXPIRADA,
     RECUSAS,
     REFERENCIA_EM_FALTA,
     STALE_CONFIRMATION,
@@ -261,6 +263,19 @@ MSG_PEDIDO_REGISTADO: Final = (
     "O seu pedido ficou registado. A loja confirma o pagamento e avisa-o aqui."
 )
 
+#: KAM-361. **Aprovado pelo fundador a 2026-12-16** (D1). O pedido registado quando a
+#: mensagem seguinte sao as instrucoes do pagamento manual (a de demonstracao
+#: incluida), que pedem ao cliente «paguei»: o `MSG_PEDIDO_REGISTADO` dizia que
+#: a loja confirmava, e o cliente ficava sem saber se tinha de fazer alguma
+#: coisa. So sai com `KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO=ligada`, que tambem
+#: garante que as instrucoes chegam depois. Registado em
+#: `canon/textos-ao-cliente.yaml`.
+TEXTOS_DO_REGISTO: Final = {
+    "pedido_registado_manual": (
+        "O seu pedido ficou registado. Na mensagem seguinte tem as instruções de pagamento."
+    ),
+}
+
 #: KAM-358. Os tres textos da jornada, **aprovados pelo fundador a 2026-12-16**
 #: («Aprovo», a cada um). So saem com `KAMBA_JORNADA_DO_VENDEDOR=ligada`
 #: (`Dependencias.jornada`). Registados em `canon/textos-ao-cliente.yaml`.
@@ -277,6 +292,9 @@ TEXTOS_DA_JORNADA: Final = {
     # a forma que o `classify` e o `quantidade_pedida` leem («quero 2»): um
     # numero solto nao e compra, e sem digitos, que um bloco `text` nao leva.
     "passo_seguinte": "Quer encomendar? Escreva «quero» e o número de unidades.",
+    # KAM-356: um «ver mais» de uma pesquisa antiga (expirada ou ja substituida).
+    # Nao reabre a pagina antiga — pede uma pesquisa nova.
+    "pesquisa_expirou": "Essa lista de produtos já expirou. Diga-me outra vez o que procura.",
 }
 
 #: Um digito, para as guardas que precisam de saber se um texto leva numeros.
@@ -303,6 +321,8 @@ FRASE_DO_AVISO: Final = {
         "Diga-me a referência do pedido e eu consulto-o."
     ),
     ARTIGO_EM_FALTA: TEXTOS_DA_JORNADA["qual_artigo"],
+    # KAM-356: o «ver mais» velho. Nasce no `retrieve`, mostra-se no `unknown_reply`.
+    PESQUISA_EXPIRADA: TEXTOS_DA_JORNADA["pesquisa_expirou"],
     # As tres perguntas da normalizacao (KAM-062). Sao a **unica** mensagem do
     # turno (`unknown_reply`), e por isso perguntas e nao avisos.
     TERMO_AMBIGUO: (
@@ -573,6 +593,15 @@ class Dependencias:
     #: oferecido e o passo seguinte. Desligada por omissao — os textos sao
     #: proposta ao fundador.
     jornada: bool = False
+    #: KAM-361. A flag `KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO`: o pedido registado de
+    #: uma cobranca manual anuncia as instrucoes (`TEXTOS_DO_REGISTO`). Desligada
+    #: por omissao; `prod` espera pela medicao em `staging`.
+    pagamento_depois_do_registo: bool = False
+    #: A flag `KAMBA_PAGUEI_ESCOLHE_O_PEDIDO` (emenda ao KAM-318, conversa de
+    #: `staging` de 2026-12-16): o «paguei» escolhe a unica cobranca `emitida`, e
+    #: depois de um «qual pedido?» a resposta so com a referencia declara-o
+    #: (`state.pedido_por_escolher`). Desligada por omissao.
+    paguei_escolhe_o_pedido: bool = False
 
     def __post_init__(self) -> None:
         if self.relogio is None:
@@ -882,15 +911,16 @@ async def _invocar(
     confirmacao: Confirmation | None = None,
     chave: str | None = None,
     rascunho: Mapping[str, Any] | None = None,
+    paginacao: Mapping[str, Any] | None = None,
 ) -> Any:
     """Uma tool, pela ToolLayer, com o contexto deste turno.
 
     A lista de permitidos vai **sempre**: o passo 1 do `invoke` confronta o nome
     com ela, e omiti-la era pedir a camada que confiasse no chamador.
 
-    O `rascunho` e o do §6.3 (KAM-178) e vai **fora dos argumentos**: o esquema
-    que o modelo ve nao leva a identidade da intencao. Ver a nota do
-    `Pedido.rascunho`.
+    O `rascunho` e o do §6.3 (KAM-178) e a `paginacao` do §6.3 (KAM-356) vao
+    **fora dos argumentos**: o esquema que o modelo ve nao leva a identidade da
+    intencao nem o cursor opaco. Ver a nota do `Pedido.rascunho`.
     """
     return await deps.tools.invoke(
         contexto_de_tool(estado),
@@ -900,6 +930,7 @@ async def _invocar(
         confirmation=confirmacao,
         idempotency_key=chave,
         rascunho=rascunho,
+        paginacao=paginacao,
     )
 
 
@@ -1771,6 +1802,18 @@ def classify(deps: Dependencias):
     """Linhas 11 a 17: a intencao. Regras primeiro, modelo so se preciso (§15.1)."""
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        delta = await _intencao(estado)
+        if estado.get("pedido_por_escolher") and "pedido_por_escolher" not in delta and delta.get(
+            "intent"
+        ) != "encomenda":
+            # A pergunta «qual pedido?» vale **um** turno (achado 2 da revisao da
+            # emenda ao KAM-318): o turno que nao vai ao `order_status` larga-a
+            # aqui, ou um token de oito letras meia hora depois («campanha») ainda
+            # ia ao pagamento. O que vai ao `order_status` larga-a la.
+            delta = dict(delta, pedido_por_escolher=None)
+        return delta
+
+    async def _intencao(estado: dict[str, Any]) -> dict[str, Any]:
         botao = _botao_do_turno(estado)
         if botao.startswith(PREFIXO_DE_CONFIRMACAO):
             # **Um botao de confirmacao nunca passa por modelo.** E dinheiro, e
@@ -1814,6 +1857,13 @@ def classify(deps: Dependencias):
             if aceito is not None:
                 return aceito
 
+        if deps.jornada and botao.startswith(PREFIXO_DE_MAIS):
+            # KAM-356. «Ver mais» e um **botao**, nao uma 10.a intencao: reusa a
+            # intencao `produto` (aresta 11 -> `retrieve`), que le o cursor do
+            # `id` e a continuacao do estado. Um cursor velho vira «a pesquisa
+            # expirou» no `retrieve`, e as nove intencoes ficam lista fechada.
+            return {"intent": "produto"}
+
         texto = texto_do_turno
         if estado.get("degradado"):
             # KAM-037. **O turno ja nasceu degradado** (disjuntor aberto,
@@ -1839,6 +1889,18 @@ def classify(deps: Dependencias):
             # KAM-358: a saudacao nao vai ao modelo. Sai pelo `safe_reply`
             # (aresta 17), que responde com as boas-vindas em vez do fora de ambito.
             return {"intent": "outro"}
+        if (
+            (intencao in (None, "outro", "encomenda", "pagamento_estado")
+             or (intencao == "produto" and _FALA_DE_PAGAR.search(sem_acento_minusculo(texto))))
+            and not pediu_para_aceitar(texto)
+            and _pedido_por_escolher(deps, estado, texto)
+        ):
+            # Emenda ao KAM-318: a referencia depois de um «qual pedido?» e a
+            # resposta a ele, e vai ao `order_status` (aresta 14), que a declara.
+            # «quero pagar o X» cai em `produto` pelas regras, e so com «pag…»
+            # se le como pagamento (achado 3); um «aceito» e do orcamento
+            # (achado 6).
+            return {"intent": "encomenda"}
         if (
             deps.jornada
             and intencao in (None, "produto", "comprar")
@@ -1982,11 +2044,34 @@ def _degradar(
 
 
 def retrieve(deps: Dependencias):
-    """Linhas 18 e 19: a pesquisa, confrontada com o limiar do IDX."""
+    """Linhas 18 e 19: a pesquisa, confrontada com o limiar do IDX.
+
+    Com a jornada ligada a resposta e paginada (KAM-356): cada pagina tem cinco
+    ofertas, ate quinze no total, e o `search_catalog` leva o cursor pelo canal
+    `paginacao` (fora dos args). Um `mais:{cursor}` continua a pagina; um cursor
+    velho responde «a pesquisa expirou».
+    """
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        e_ver_mais = deps.jornada and _botao_do_turno(estado).startswith(PREFIXO_DE_MAIS)
+        continuacao = _continuacao_valida(deps, estado) if e_ver_mais else None
+        if e_ver_mais and continuacao is None:
+            # KAM-356: «ver mais» velho ou expirado — nao reabre a pagina antiga.
+            return {
+                "ofertas": (),
+                "avisos": _avisos_com(estado, PESQUISA_EXPIRADA),
+                "paginacao": None,
+            }
+        if continuacao is not None:
+            query = continuacao["query"]
+            paginacao = {"cursor": continuacao["cursor"], "limite": LIMITE_DA_PAGINA}
+            total_anterior = int(continuacao.get("total") or 0)
+        else:
+            query = _query_de(_texto_do_cliente(estado))
+            paginacao = {"cursor": None, "limite": LIMITE_DA_PAGINA} if deps.jornada else None
+            total_anterior = 0
         resultado = await _invocar(
-            deps, estado, "search_catalog", {"query": _query_de(_texto_do_cliente(estado))}
+            deps, estado, "search_catalog", {"query": query}, paginacao=paginacao
         )
         anterior = estado.get("orcamento")
         if (
@@ -2029,17 +2114,66 @@ def retrieve(deps: Dependencias):
                 "ofertas": (),
                 "avisos": _avisos_com(estado, _aviso_do_erro(resultado)),
             }
-        return {"ofertas": tuple(_oferta_crua(c) for c in acima)}
+        delta: dict[str, Any] = {"ofertas": tuple(_oferta_crua(c) for c in acima)}
+        if deps.jornada:
+            # KAM-356: o cursor da pagina seguinte (ou `None` no fim) — e o que o
+            # `compose` le para mostrar, ou nao, o botao «ver mais».
+            delta["paginacao"] = _proxima_continuacao(deps, query, resultado, total_anterior)
+        return delta
 
     async def com_a_jornada(estado: dict[str, Any]) -> dict[str, Any]:
         delta = await no(estado)
-        if deps.jornada and not delta.get("ofertas"):
-            # KAM-358 (achado 4): uma pesquisa sem artigo larga o «esse» anterior —
-            # o cliente mudou de assunto, e o «quero 2» seguinte nao e da camisa.
-            delta = dict(delta, ultima_oferta=None)
+        if deps.jornada:
+            if "paginacao" not in delta:
+                # KAM-356: um turno que nao listou (pergunta, falha, negociacao)
+                # encerra a continuacao — um «ver mais» posterior ja nao e desta.
+                delta = dict(delta, paginacao=None)
+            if not delta.get("ofertas"):
+                # KAM-358 (achado 4): uma pesquisa sem artigo larga o «esse»
+                # anterior — o cliente mudou de assunto, e o «quero 2» seguinte
+                # nao e da camisa.
+                delta = dict(delta, ultima_oferta=None)
         return delta
 
     return com_a_jornada
+
+
+def _continuacao_valida(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any] | None:
+    """A continuacao da paginacao, se o «ver mais» ainda vale (KAM-356).
+
+    Vale quando o cursor do botao e **o mesmo** que a continuacao guardada espera
+    (um «ver mais» de uma pagina ja passada, ou de uma pesquisa substituida, traz
+    outro) e dentro do prazo do carrinho. Senao `None`, e o `retrieve` responde «a
+    pesquisa expirou» sem reabrir a pagina antiga — a frescura do checkpointer
+    presa ao thread que a calibracao assinada pede.
+    """
+    cont = estado.get("paginacao")
+    if not isinstance(cont, Mapping) or not cont.get("cursor") or not cont.get("query"):
+        return None
+    botao = _botao_do_turno(estado)
+    if cont["cursor"] != botao[len(PREFIXO_DE_MAIS) :]:
+        return None
+    if deps.relogio() - float(cont.get("em") or 0) > deps.ttl_do_carrinho_s:
+        return None
+    return dict(cont)
+
+
+def _proxima_continuacao(
+    deps: Dependencias, query: str, resultado: Any, total_anterior: int
+) -> dict[str, Any] | None:
+    """A continuacao a guardar depois de uma pagina, ou `None` (KAM-356).
+
+    `None` quando nao ha pagina seguinte ou o total ja chegou ao tecto de quinze
+    (tres paginas de cinco): e o que faz o `compose` nao mostrar «ver mais».
+    """
+    if not resultado.ok:
+        return None
+    n = len(resultado.data.get("candidatos") or ())
+    novo_total = total_anterior + n
+    proximo = resultado.data.get("proximo_cursor")
+    if not (resultado.data.get("ha_mais") and proximo and novo_total < LIMITE_DO_TOTAL):
+        return None
+    return {"query": query, "cursor": proximo, "total": novo_total, "em": deps.relogio()}
 
 
 def _ha_candidatos(deps: Dependencias, resultado: Any) -> bool:
@@ -2469,6 +2603,11 @@ _NAO_DECLARACAO: Final = re.compile(r"\bnao\s+(?:\w+\s+)?(?:paguei|pagamos|trans
 _NUMERO_DO_PEDIDO: Final = re.compile(r"\b([0-9A-HJKMNP-TV-Z]{8})\b")
 
 
+#: Uma frase sobre pagar (emenda ao KAM-318, achado 3): o que distingue «quero
+#: pagar o X» de «quero o X» quando as regras dao `produto` a ambas.
+_FALA_DE_PAGAR: Final = re.compile(r"\bpag")
+
+
 def declarou_pagamento(texto: str) -> bool:
     """Se o cliente disse que pagou, por palavras (KAM-318)."""
     from ...validador.normalizacao import sem_acento
@@ -2486,8 +2625,33 @@ def declarou_pagamento(texto: str) -> bool:
     )
 
 
-async def _declarar_pagamento(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> dict[str, Any] | None:
+def _pedido_por_escolher(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> str | None:
+    """O numero que responde a um «qual pedido?» do turno anterior, ou `None`.
+
+    So com a flag, so com a pergunta guardada no prazo do carrinho, e so com um
+    `numero_publico` no texto. O numero nao escolhe nada por si: o `declarar`
+    so o usa se casar uma cobranca manual **do proprio contacto**.
+    """
+    if not deps.paguei_escolhe_o_pedido:
+        return None
+    pergunta = estado.get("pedido_por_escolher")
+    if not isinstance(pergunta, Mapping):
+        return None
+    if deps.relogio() - float(pergunta.get("em") or 0) > deps.ttl_do_carrinho_s:
+        return None
+    achado = _NUMERO_DO_PEDIDO.search(texto.upper())
+    return achado.group(1) if achado is not None else None
+
+
+async def _declarar_pagamento(
+    deps: Dependencias, estado: Mapping[str, Any], texto: str, *, so_o_pedido: bool = False
+) -> dict[str, Any] | None:
     """O «paguei» a `declarar_pagamento`, ou `None` se o turno segue o fluxo de sempre.
+
+    Com `so_o_pedido` o turno e a resposta a um «qual pedido?», sem «paguei»: um
+    `qual_pedido` outra vez quer dizer que a referencia nao e de nenhum pedido do
+    contacto a espera, e o turno segue o fluxo de sempre em vez de perguntar de
+    novo.
 
     **Por regra, e nao pelo modelo**, como o «aceito» do orcamento: a declaracao
     e um acto de pagamento, e as palavras que a dizem ja trazem o turno ao
@@ -2505,10 +2669,16 @@ async def _declarar_pagamento(deps: Dependencias, estado: Mapping[str, Any], tex
     )
     if resultado.ok:
         desfecho = resultado.data.get("desfecho")
-        if desfecho == QUAL_PEDIDO:
-            return {"avisos": _avisos_com(estado, PAGAMENTO_QUAL_PEDIDO)}
+        if desfecho == QUAL_PEDIDO and not so_o_pedido:
+            delta: dict[str, Any] = {"avisos": _avisos_com(estado, PAGAMENTO_QUAL_PEDIDO)}
+            if deps.paguei_escolhe_o_pedido:
+                delta["pedido_por_escolher"] = {"em": deps.relogio()}
+            return delta
         if desfecho in (DECLARADO, JA_DECLARADO):
-            return {"avisos": _avisos_com(estado, PAGAMENTO_DECLARADO)}
+            declarado: dict[str, Any] = {"avisos": _avisos_com(estado, PAGAMENTO_DECLARADO)}
+            if deps.paguei_escolhe_o_pedido:
+                declarado["pedido_por_escolher"] = None
+            return declarado
         return None
     if getattr(resultado.error, "codigo", "") in (NOT_FOUND, TOOL_NOT_ALLOWED, ENTITLEMENT_DENIED):
         return None
@@ -2523,9 +2693,18 @@ def order_status(deps: Dependencias):
     """
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        delta = await _estado_ou_declaracao(estado)
+        if estado.get("pedido_por_escolher") and "pedido_por_escolher" not in delta:
+            # A pergunta vale um turno: o que nao a respondeu larga-a.
+            delta = dict(delta, pedido_por_escolher=None)
+        return delta
+
+    async def _estado_ou_declaracao(estado: dict[str, Any]) -> dict[str, Any]:
         texto = _texto_do_cliente(estado)
-        if declarou_pagamento(texto) and "declarar_pagamento" in tuple(deps.tools_permitidas):
-            declarado = await _declarar_pagamento(deps, estado, texto)
+        declarou = declarou_pagamento(texto)
+        respondeu = not declarou and _pedido_por_escolher(deps, estado, texto) is not None
+        if (declarou or respondeu) and "declarar_pagamento" in tuple(deps.tools_permitidas):
+            declarado = await _declarar_pagamento(deps, estado, texto, so_o_pedido=respondeu)
             if declarado is not None:
                 return declarado
         achado = _REFERENCIA.search(texto)
@@ -2700,7 +2879,7 @@ def compose(deps: Dependencias):
         # `total`: so se cita o que este turno produziu.
         dados = rascunho.get("dados") if isinstance(rascunho, Mapping) else None
         if isinstance(dados, Mapping) and dados.get("pedido_criado"):
-            blocos.append({"type": "text", "text": MSG_PEDIDO_REGISTADO})
+            blocos.append({"type": "text", "text": await _frase_do_registo(deps, estado, dados)})
 
         blocos.extend(_blocos_dos_dados(estado))
 
@@ -2718,6 +2897,22 @@ def compose(deps: Dependencias):
 
         if deps.jornada:
             delta.update(_jornada(deps, ofertas, facts, blocos, tem_o_total))
+            cont = estado.get("paginacao")
+            if (
+                # So num turno de pesquisa (o `retrieve` corre so para estas duas),
+                # e nao num de compra com uma continuacao velha ainda no checkpoint.
+                estado.get("intent") in ("produto", "preco_stock")
+                and isinstance(cont, Mapping)
+                and cont.get("cursor")
+                and ofertas
+                and not any(b["type"] == "buttons" for b in blocos)
+            ):
+                # KAM-356: o «ver mais» leva o cursor opaco da proxima pagina no
+                # `id`. So quando ha pagina seguinte (o `retrieve` guardou o cursor)
+                # e o turno ja mostra a lista e nao leva outros botoes (o carrinho).
+                blocos.append(
+                    {"type": "buttons", "ids": [f"{PREFIXO_DE_MAIS}{cont['cursor']}"]}
+                )
             if isinstance(dados, Mapping) and bool(dados.get("pedido_criado")):
                 # Com a encomenda feita, «quero comprar 1» ja nao e esse artigo.
                 delta["ultima_oferta"] = None
@@ -2842,6 +3037,33 @@ async def _modulo_activo_ou_nao(deps: Dependencias, estado: Mapping[str, Any]) -
         return await _modulo_activo(deps, estado)
     except Exception:  # noqa: BLE001 — sem a resposta, nao se oferece
         return False
+
+
+async def _frase_do_registo(
+    deps: Dependencias, estado: Mapping[str, Any], dados: Mapping[str, Any]
+) -> str:
+    """O pedido registado: a frase das instrucoes so quando elas vem a seguir (KAM-361).
+
+    Vem a seguir com a cobranca manual, a encomenda sem confirmacao do dono por
+    fazer (com ela, o `pay` nao emite) e o total dentro dos dois tectos que o
+    `emitirManual` aplica (o de confianca e o M-2). **Na duvida, a frase de sempre**: uma
+    leitura que falha nao tira o turno, e anunciar instrucoes que nao vem era
+    pior do que o texto antigo.
+    """
+    porta = deps.pagamentos_manuais
+    total = str(dados.get("total_minor", ""))
+    if (
+        not deps.pagamento_depois_do_registo
+        or porta is None
+        or dados.get("confirmacao_dono") != "nao_aplicavel"
+        or not total.isdigit()
+    ):
+        return MSG_PEDIDO_REGISTADO
+    try:
+        manual = await porta.cobra_pela_manual(str(estado["tenant_id"]), int(total))
+    except Exception:  # noqa: BLE001 — a frase de sempre, e o turno segue
+        return MSG_PEDIDO_REGISTADO
+    return TEXTOS_DO_REGISTO["pedido_registado_manual"] if manual else MSG_PEDIDO_REGISTADO
 
 
 def _blocos_dos_dados(estado: Mapping[str, Any]) -> list[dict[str, Any]]:
@@ -3009,10 +3231,14 @@ def unknown_reply(deps: Dependencias):
         # so, pela ordem do `PERGUNTAS_DO_IDX`. Sem ela, o «nao encontrei».
         avisos = tuple(estado.get("avisos") or ())
         texto = MSG_NAO_ENTENDI
-        for pergunta in PERGUNTAS_DO_IDX:
-            if pergunta in avisos:
-                texto = FRASE_DO_AVISO[pergunta]
-                break
+        if PESQUISA_EXPIRADA in avisos:
+            # KAM-356: «ver mais» velho — a lista expirou, pede-se pesquisa nova.
+            texto = FRASE_DO_AVISO[PESQUISA_EXPIRADA]
+        else:
+            for pergunta in PERGUNTAS_DO_IDX:
+                if pergunta in avisos:
+                    texto = FRASE_DO_AVISO[pergunta]
+                    break
         resposta = _resposta_estatica(texto)
         resposta["draft"]["botoes"] = botoes_seguros_da_guarda(estado, texto)
         return resposta

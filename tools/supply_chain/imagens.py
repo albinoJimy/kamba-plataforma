@@ -32,6 +32,13 @@ from .base import Achado, ConfiguracaoInvalida, ler_texto, percorrer, relativo
 
 INVENTARIO = "ci/supply-chain/imagens.yaml"
 
+#: O espelho no GHCR das imagens do Docker Hub que o CI puxa (decisao do
+#: fundador a 2026-12-16, depois de o Docker Hub recusar o CI com 429 e
+#: «authentication required»). Debaixo do prefixo vem o nome canonico do Docker
+#: Hub, e o digest e o mesmo: e a mesma imagem, e por isso a mesma linha do
+#: inventario. Quem o enche e o `.github/workflows/espelho.yaml`.
+ESPELHO = "ghcr.io/albinojimy/kamba/espelho/"
+
 COSIGN_VERIFICAR = "verificar"
 COSIGN_NA = "n/a"
 COSIGN_POR_APURAR = "por_apurar"
@@ -95,12 +102,49 @@ def decompor(referencia: str) -> Partes | None:
 def nome_canonico(nome: str) -> str:
     """`docker.io/library/node` e `node` sao a mesma imagem."""
     nome = nome.lower()
+    if nome.startswith(ESPELHO):
+        nome = nome[len(ESPELHO) :]
     for prefixo in ("docker.io/", "index.docker.io/", "registry-1.docker.io/"):
         if nome.startswith(prefixo):
             nome = nome[len(prefixo) :]
     if nome.startswith("library/"):
         nome = nome[len("library/") :]
     return nome
+
+
+def do_docker_hub(nome: str) -> bool:
+    """O nome, tal como esta escrito, faz o motor ir ao Docker Hub.
+
+    Um primeiro segmento com `.` ou `:` (ou `localhost`) e um registo; sem isso
+    o motor completa com `docker.io`. O espelho e um registo, e por isso nao e.
+    """
+    primeiro = nome.lower().split("/", 1)[0]
+    if primeiro in ("docker.io", "index.docker.io", "registry-1.docker.io"):
+        return True
+    return "/" not in nome or not ("." in primeiro or ":" in primeiro or primeiro == "localhost")
+
+
+#: Constantes de `fontes_adicionais` de ensaios que so correm a mao, fora do CI,
+#: e que entregam a imagem a um k3s em Docker sem credencial do GHCR.
+_SO_FORA_DO_CI = frozenset({
+    "infra/k3s/instalacao/ensaio/ensaio.py",
+    "tools/k3s_staging/ensaio.py",
+    "tools/dr_simulacro/ensaio.py",
+    "tools/dr_simulacro/imagem_condutor.py",
+})
+
+
+def _corre_no_ci(referencia: Referencia) -> bool:
+    """Onde uma imagem do Docker Hub tem de vir pelo espelho: o que o CI corre.
+
+    As constantes de `fontes_adicionais` sao ensaios e gates (menos as de
+    `_SO_FORA_DO_CI`); `.github/` e o proprio CI. Os composes e os manifestos de
+    staging e producao ficam com o nome de origem, porque o no nao tem
+    credencial do GHCR.
+    """
+    if referencia.origem.startswith("constante "):
+        return referencia.ficheiro not in _SO_FORA_DO_CI
+    return referencia.ficheiro.startswith(".github/")
 
 
 # ---------------------------------------------------------------- inventario
@@ -583,6 +627,8 @@ _CHAMA_DOCKER = re.compile(
 _LANCA = re.compile(rf"\b{_MOTOR}\s+(?:container\s+|image\s+)?(?:run|pull|create)\b")
 _SUFIXOS_DE_CODIGO = (".py", ".sh", ".bash", ".ts", ".js", ".mjs", ".cjs", ".mk")
 _DIGEST_NA_LINHA = re.compile(r"@(sha256:[0-9a-f]{64})")
+#: O nome (sem etiqueta) de cada referencia com digest numa linha.
+_IMAGEM_NA_LINHA = re.compile(r"([a-z0-9][a-z0-9._/:-]*?)(?::[A-Za-z0-9_][A-Za-z0-9_.-]*)?@sha256:[0-9a-f]{64}")
 
 
 def _lancadores(raiz: Path, inventario: Inventario) -> list[Achado]:
@@ -629,6 +675,16 @@ def _lancadores(raiz: Path, inventario: Inventario) -> list[Achado]:
             # Fora de Python nao ha constante a declarar: a propria linha que
             # nomeia uma imagem tem de trazer um digest do inventario.
             if _LANCA.search(limpa):
+                if do_github and any(
+                    do_docker_hub(imagem) for imagem in _IMAGEM_NA_LINHA.findall(limpa)
+                ):
+                    achados.append(
+                        Achado(
+                            "imagem-do-hub-sem-espelho", ficheiro, numero,
+                            "o CI corre esta linha: uma imagem do Docker Hub vem por "
+                            f"`{ESPELHO}<nome>`, com o mesmo digest",
+                        )
+                    )
                 presentes = set(_DIGEST_NA_LINHA.findall(limpa))
                 if not presentes or not presentes <= digests:
                     achados.append(
@@ -760,6 +816,15 @@ def verificar(raiz: Path, hoje: _datetime.date | None = None) -> tuple[list[Acha
             )
             continue
         usadas.add((nome_canonico(entrada.nome), entrada.digest))
+        if _corre_no_ci(referencia) and do_docker_hub(partes.nome):
+            achados.append(
+                Achado(
+                    "imagem-do-hub-sem-espelho", *onde,
+                    f"{referencia.origem}: `{partes.nome}` vem do Docker Hub e o CI "
+                    f"corre isto. Use `{ESPELHO}{nome_canonico(partes.nome)}`, com o "
+                    "mesmo digest.",
+                )
+            )
         if partes.etiqueta is not None and partes.etiqueta != entrada.etiqueta:
             achados.append(
                 Achado(

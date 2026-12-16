@@ -173,6 +173,16 @@ def executar(pedido: Pedido, ligacao: LigacaoVectorial | None = None) -> Respost
     # O prazo do vector cabe no tecto da tool: quem o corta e o `procurar`,
     # que conta tambem o tempo da porta e da primeira transaccao.
     vectorial = ligacao.actual if ligacao is not None else None
+    # KAM-356: a paginacao «ver mais» chega **fora dos args** (o `Pedido.paginacao`),
+    # porque o cursor e estado opaco do turno e nao argumento do modelo. Sem ela, e
+    # a resposta de tres linhas de hoje (§6.3, `LIMITE_DA_RESPOSTA`).
+    extra: dict[str, Any] = {}
+    if pedido.paginacao:
+        extra = {
+            "pagina": True,
+            "limite": int(pedido.paginacao.get("limite", pesquisa.LIMITE_DA_PAGINA)),
+            "cursor_da_pagina": pedido.paginacao.get("cursor"),
+        }
     inicio = time.perf_counter()
     try:
         procura = pesquisa.procurar(
@@ -182,6 +192,7 @@ def executar(pedido: Pedido, ligacao: LigacaoVectorial | None = None) -> Respost
             max_preco_minor=tecto_de_preco,
             tecto_ms=pedido.timeout_ms,
             vectorial=vectorial,
+            **extra,
         )
     except Exception as erro:
         # O tecto do servidor volta como `UPSTREAM_TIMEOUT`, pela razao do
@@ -211,11 +222,48 @@ def executar(pedido: Pedido, ligacao: LigacaoVectorial | None = None) -> Respost
         duracao_ms=(time.perf_counter() - inicio) * 1_000,
         resultados=len(procura.linhas),
     )
-    candidatos: list[dict[str, Any]] = [
-        {**linha, "score": round(score_normalizado(score, hibrido=hibrido), 4)}
-        for linha, score in procura.linhas
-    ]
-    dados: dict[str, Any] = {"candidatos": tuple(candidatos)}
+    dados: dict[str, Any]
+    if pedido.paginacao:
+        # KAM-356: o limiar do pontuador (`LIMIAR_DO_RRF`) aplica-se **aqui**,
+        # antes de decidir a pagina, e nao so no grafo. A consulta trouxe
+        # `limite+1` linhas cruas, ordenadas por `o_score` desc; o grafo so mostra
+        # as acima do limiar. Aparar pela conta crua (como o `procurar` faz, sem
+        # conhecer o pontuador) deixava o «ver mais» levar a uma pagina onde
+        # **todas** as linhas ficam abaixo do limiar — um beco sem ofertas (achado
+        # 1 da revisao adversarial). Como a ordem e por score desc, as aceites sao
+        # um prefixo: se houver uma `limite+1`-esima aceite, ha pagina seguinte, e
+        # o cursor sai da ultima **mostrada**.
+        limite_da_pagina = int(pedido.paginacao.get("limite", pesquisa.LIMITE_DA_PAGINA))
+        aceites = [
+            (linha, o_score)
+            for linha, o_score in procura.linhas
+            if score_normalizado(o_score, hibrido=hibrido) >= LIMIAR_DO_RRF
+        ]
+        ha_mais = len(aceites) > limite_da_pagina
+        mostradas = aceites[:limite_da_pagina]
+        candidatos = [
+            {**linha, "score": round(score_normalizado(o_score, hibrido=hibrido), 4)}
+            for linha, o_score in mostradas
+        ]
+        dados = {"candidatos": tuple(candidatos), "ha_mais": ha_mais}
+        # shortcut: o cursor guarda o `o_score` cru e o keyset compara-o directo,
+        # por isso a paginacao assume o mesmo modo (lexical/hibrido) entre paginas.
+        # No Piloto so corre lexical (sem modelo escolhido), logo nao muda. Rever
+        # quando o hibrido ligar (KAM-063): fixar o modo no cursor e dar
+        # PESQUISA_EXPIRADA numa mudanca de modo (achado 2 da revisao adversarial).
+        if ha_mais and mostradas:
+            ultima_linha, ultimo_score = mostradas[-1]
+            dados["proximo_cursor"] = pesquisa.codificar_cursor(
+                ultimo_score, ultima_linha["preco_minor"], ultima_linha["sku"]
+            )
+        else:
+            dados["proximo_cursor"] = None
+    else:
+        candidatos = [
+            {**linha, "score": round(score_normalizado(score, hibrido=hibrido), 4)}
+            for linha, score in procura.linhas
+        ]
+        dados = {"candidatos": tuple(candidatos)}
     pergunta = pergunta_da_normalizacao(procura.normalizacao)
     if pergunta is not None:
         dados["pergunta"] = pergunta

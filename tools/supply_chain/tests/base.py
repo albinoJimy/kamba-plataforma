@@ -12,6 +12,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from supply_chain.imagens import ESPELHO
+
 ROOT = Path(__file__).resolve().parents[3]
 
 D_PG = "sha256:" + "1" * 64
@@ -268,7 +270,7 @@ GATE_PY = f'''"""Lanca um contentor."""
 import subprocess
 
 IMAGEM = (
-    "pgvector/pgvector:0.8.7-pg18"
+    "{ESPELHO}pgvector/pgvector:0.8.7-pg18"
     "@{D_PG}"
 )
 

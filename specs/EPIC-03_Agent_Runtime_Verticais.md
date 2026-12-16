@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.60 |
+| Versão | 1.63 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -18,7 +18,7 @@ O **Agent Runtime (AGR)** é o serviço que transforma uma mensagem já resolvid
 
 O epic existe porque é onde as quatro fundações não-negociáveis do produto se tornam verificáveis por teste: mediação total pelo runtime, números só de tools, dinheiro só por evento, e verticais como configuração validadas pela **regra de dois** (Vendedor + Serviços, ADR-012). Dá corpo aos dois grafos do Piloto (tabela de arestas de `../docs/tecnica/02` §7.3 para o Vendedor; diagrama de §8.1 para os Serviços), ao padrão de dois nós para `interrupt()` idempotente (handoff), à voz com fallback a humano, ao modo determinístico sem LLM e ao dataset *golden* PT-AO como gate de deploy. Piloto = **só Fluxo A**: a persona `assistente` (Fluxo B) não é registada em produção (ADR-011).
 
-Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **42 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186) e 29 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 a KAM-292, KAM-295, KAM-299, KAM-301, KAM-302, KAM-323, KAM-330, KAM-338, KAM-340, KAM-341, KAM-357, KAM-358, KAM-359, KAM-364). Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
+Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **44 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186) e 31 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 a KAM-292, KAM-295, KAM-299, KAM-301, KAM-302, KAM-323, KAM-330, KAM-338, KAM-340, KAM-341, KAM-357, KAM-358, KAM-359, KAM-361, KAM-362, KAM-364). Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
 
 ---
 
@@ -82,6 +82,8 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | KAM-357 | A apresentação do produto ao cliente não leva imagem | feature | M | P2 | KAM-031, KAM-032 |
 | KAM-358 | O Vendedor responde mal a «olá», a «quero comprar 1» e acaba o artigo sem passo seguinte | fix | M | P1 | KAM-031, KAM-341 |
 | KAM-359 | Os dois classificadores LLM do Vendedor ligados ao processo do AGR | feature | L | P1 | KAM-030, KAM-033, KAM-037 |
+| KAM-361 | No fim da compra, as instruções de pagamento chegam antes do «pedido registado», e o registo contradiz-as | fix | M | P1 | KAM-284, KAM-318 |
+| KAM-362 | A imagem do produto do catálogo não chega ao cliente pelo Outbound | feature | L | P2 | KAM-051, KAM-061, KAM-246, KAM-357, ext:D3 |
 | KAM-364 | Um `destino_negado` na guarda e no `classify` do Vendedor vale como modelo desligado, sem degradar o turno | fix | S | P1 | KAM-359, KAM-037 |
 
 ---
@@ -6026,7 +6028,7 @@ Testes: os dois turnos, os botões velhos, a repetição e as suites.
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-277, KAM-279 |
-| Bloqueia | KAM-281, KAM-318, KAM-323 |
+| Bloqueia | KAM-281, KAM-318, KAM-323, KAM-361 |
 | Responsável sugerido | Equipa do AGR (com a de Comércio e Pagamentos) |
 | Documentos de referência | `../services/agr/src/kamba_agr/eventos/handlers.py`, `../services/agr/src/kamba_agr/eventos/consumo.py`, `../services/agr/src/kamba_agr/eventos/notificacao.py`, `../services/com/src/api/interna.ts`, ADR-007, ADR-010 |
 
@@ -7713,7 +7715,7 @@ Testes: a suite do AGR e os linters rápidos.
 | Prioridade | P2 |
 | Estimativa | M |
 | Dependências | KAM-031, KAM-032 |
-| Bloqueia | — |
+| Bloqueia | KAM-362 |
 | Responsável sugerido | Equipa do AGR |
 | Documentos de referência | `../services/agr/src/kamba_agr/verticais/vendedor/nos.py` (`compose`), `../services/agr/src/kamba_agr/validador/render.py`, `../docs/tecnica/02` §6.2, §6.5; KAM-020 (mídia) |
 
@@ -7885,6 +7887,7 @@ Só os turnos que as regras não decidem vão ao modelo, e essa fracção **não
   - as chamadas correm num executor próprio de oito *threads*, número de desenho sem medição de carga;
   - um turno cancelado a meio da chamada larga a tentativa de meio-aberto do disjuntor com a chamada ainda a correr (achado A6 da revisão, baixo);
   - um `comprar` vindo do modelo pode abrir uma proposta de carrinho sem botão. **Não prende stock:** o `propose_cart` do COM lê e não escreve («Não escreve, não reserva (KAM-045)», `services/com/src/orders/cart.ts`), CONFIRMADO no código a 2026-12-16, e o achado A7 fica MORTO, sem credor. Não há encomenda sem o botão `confirm:`.
+- **Desligada em `staging` a 2026-12-16, por ordem do fundador («desliga em staging, trabalhe para funcionar»).** Medido em `staging` sobre `85bba9ca`: sem destino `conversa`, cada chamada saiu em `destino_negado` e o turno degradou, e «ola», «quero carregador» e «quero comprar 1» voltaram às respostas que o KAM-358 corrigiu. A flag fica `desligada` no compose de `staging` (e no manifesto gerado) até o PR #455 fundir (a excepção de validação para a `conversa`, e o `destino_negado` sem degradar). **O credor da reactivação é o próprio #455**: repõe `ligada` no compose de `staging` ao integrar esta alteração, o que é seguro porque com ele um `destino_negado` deixa de degradar, e a linha `conversa` escreve-se logo depois de o `puxar` o implantar. O compose de `prod` não muda. O critério 7 fica por medir até lá. **Reposta** `ligada` pelo #455, ao integrar (1.63).
 
 ### Definition of Done
 
@@ -7909,11 +7912,153 @@ Testes: a suite do AGR, e em staging o dat.llm_call_log.
 | 2 — o classificador de guarda | **satisfeito** | o `ClassificadorDeGuarda` do KAM-033, ligado; `test_cada_chamada_deixa_uma_linha_sem_o_texto_do_cliente` (a linha `guard_in`) |
 | 3 — o disjuntor | **satisfeito** | os nós já tinham o protocolo do KAM-037; a chamada corre num executor próprio (`_fora_do_ciclo`); uma falha da guarda degrada o turno ali, e o `classify` não volta ao modelo; `test_o_modelo_em_baixo_degrada_e_responde_no_mesmo_turno` (uma chamada, uma linha), `TestForaDoCiclo` |
 | 4 — a linha de `dat.llm_call_log` | **satisfeito** | pelo `ClienteDeLlm` do KAM-030 com a ligação de ensaio: uma linha por chamada, `papel` `router`, `no_grafo` `guard_in`/`classify`, `trace_id` igual ao `run_id` da `tool_audit`, e sem o texto do cliente (`test_cada_chamada_deixa_uma_linha_sem_o_texto_do_cliente`) |
-| 5 — a flag | **satisfeito** | `KAMBA_CLASSIFICADORES_DO_VENDEDOR` (emenda 1.186), `classificadores_ligados`, `classificadores_do_vendedor` e `portas_por_ligar` (o Serviços e o Dono continuam a dizer-se por ligar, pelo nome) no `__main__.py`; `TestAFlag`, `TestOArranque`, `TestSoNoVendedor`; `compose_prod` declara a leitura. Ligada nos composes de `staging` e de `prod` (D2) |
+| 5 — a flag | **satisfeito** | `KAMBA_CLASSIFICADORES_DO_VENDEDOR` (emenda 1.186), `classificadores_ligados`, `classificadores_do_vendedor` e `portas_por_ligar` (o Serviços e o Dono continuam a dizer-se por ligar, pelo nome) no `__main__.py`; `TestAFlag`, `TestOArranque`, `TestSoNoVendedor`; `compose_prod` declara a leitura. Ligada no compose de `prod` (D2); desligada no de `staging` da 1.59 à 1.63, e ligada de novo pelo #455 |
 | 6 — a proposta ao fundador | **satisfeito** | D1 e D2 decididas a 2026-12-16, com a medição acima; o custo real mede-se na primeira semana de `staging` |
 | 7 — em *staging* | **por medir** | Depois da fusão e da aplicação em `staging`: `dat.llm_call_log` com linhas e uma conversa com uma intenção que só o modelo decide |
 
 **Revisão adversarial.** Um subagente sobre o diff `dd42d308..c6c9cf97`: nove achados, seis confirmados. Corrigidos: uma falha da guarda não degradava o turno e o `classify` voltava ao modelo (duas esperas pelo tecto, duas falhas no disjuntor); as chamadas ocupavam o executor por omissão; nada impedia a flag em `prod`; o arranque deixava de dizer que o Serviços e o Dono continuam sem classificador; o caminho do arranque não tinha ensaio; e a docstring do *golden* e o nome da flag no dicionário. Fica escrito como limite o cancelamento a meio (A6); o `comprar` do modelo (A7) ficou MORTO, porque o `propose_cart` não reserva. A recusa em `prod` do A3 saiu pela D2 do fundador.
+
+---
+
+## KAM-361 — No fim da compra, as instruções de pagamento chegam antes do «pedido registado», e o registo contradiz-as
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-03 — Agent Runtime e Verticais |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P1 |
+| Estimativa | M |
+| Dependências | KAM-284, KAM-318 |
+| Bloqueia | — |
+| Responsável sugerido | Engenheiro de Runtime/IA |
+| Documentos de referência | `../services/agr/src/kamba_agr/eventos/consumo.py` (`_um`), `../services/agr/src/kamba_agr/eventos/consultas.py` (`SQL_CONVERSA_DO_CONTACTO`), `../services/agr/src/kamba_agr/verticais/vendedor/nos.py` (`compose`, `_frase_do_registo`), `../services/agr/src/kamba_agr/tls/pagamento_manual.py`, `../services/pay/src/emissao.ts`, `../canon/textos-ao-cliente.yaml` |
+
+### Contexto
+
+Conversa de teste do fundador em *staging*, a 2026-12-16 às 09:43 UTC, com o *tenant* de ensaio e a cobrança manual de demonstração. Depois do toque em «Confirmar», saíram duas mensagens no mesmo segundo, pela ordem trocada: primeiro as instruções de pagamento («responda paguei»), depois «O seu pedido ficou registado. A loja confirma o pagamento e avisa-o aqui.».
+
+**A causa está medida na base de *staging*.** As duas mensagens são respostas do AGR (`platform.agent_replies` e um `agent.replied` cada), da mesma conversa e na mesma partição. O «pedido registado» foi **emitido primeiro** (outbox às 09:43:01.5, pelo turno, sob a tranca da conversa) e a referência quatro segundos depois (09:43:05.8, pelo consumo do `payment.reference_issued`). Mas o consumidor `outbound` do `worker-canal` entregou a referência às 09:43:05.8 e o registo só às 09:43:06.8: **a fila não garante a ordem de entrega de duas respostas da mesma conversa.** O motivo exacto do atraso do primeiro *job* na fila ficou por medir (o Redis não foi lido).
+
+O segundo defeito é de texto: com a cobrança manual, a mensagem seguinte pede ao cliente que responda «paguei», e o registo diz que «a loja confirma o pagamento». O cliente fica sem saber se tem de fazer alguma coisa.
+
+### Objectivo
+
+A referência de pagamento só sai depois de a resposta anterior da conversa ter saído, por mecanismo e não por espera fixa; e o registo de uma cobrança manual anuncia as instruções. Os dois atrás da flag `KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO` (desligada por omissão), com o texto novo proposto ao fundador.
+
+### Critérios de Aceitação
+
+- [x] **Ordem.** O consumo do `payment.reference_issued` (manual ou por referência), já sob a tranca da conversa, adia pela escada do §6.4 enquanto a conversa tiver uma resposta de WhatsApp por entregar (`entregue_at` nulo) com menos de `TECTO_DA_ESPERA_S` (120 s, *proposta*). A espera corre dentro da transacção do consumo, como `Adiar`, pelo que um duplicado sai `duplicado` antes dela. O tecto larga a espera antes de a escada acabar na DLQ, e uma resposta que nunca sai não prende a referência. Os outros eventos não esperam. Os limites da garantia estão em «Limites conhecidos».
+- [x] **Texto.** Com a cobrança manual (a regra do `emitirReferencia` do `pay`: sem conta do facilitador que ocupe nem suspensa, e com conta `manual` que ocupe), a encomenda sem confirmação do dono por fazer e o total dentro dos dois tectos do `emitirManual` (o de confiança, `trust_level.tecto_pedido_minor`, e o M-2, `manual_max_minor`), o `compose` diz o texto aprovado (D1) em vez do `MSG_PEDIDO_REGISTADO`. Fora disso, ou se a leitura da loja falhar (com `warn` no log, `frase_do_registo`), o texto não muda.
+- [x] **Flag.** Desligada, o consumo e o texto fazem o que faziam; ligada no compose de `staging` e no manifesto gerado, desligada em `prod` até à aprovação do texto.
+- [x] **Texto aprovado pelo fundador** (decisão D1 abaixo, 2026-12-16).
+- [ ] **Em *staging*:** a compra repete-se até ao «paguei», com o registo a chegar antes das instruções.
+
+### Limites conhecidos
+
+- **O tecto de 120 s (*proposta*) não é garantia absoluta.** Um registo que leve mais de 120 s a sair (a escada do próprio `outbound`, um reenvio adiado) deixa a referência sair antes dele. Sem tecto, uma resposta que nunca sai prendia a referência até à DLQ.
+- **A espera gasta a escada do consumidor**, como a encomenda por transitar: as tentativas que a espera consome deixam de servir a uma falha transitória a seguir.
+- **Com o concierge activo** (PLAUSÍVEL, sem ensaio), o «pedido registado» fica na `draft_decisions` até o dono aprovar, sem linha na `agent_replies`: a referência não o vê e sai primeiro. Esperar pela aprovação ficava preso ao mesmo tecto.
+
+### Decisões do fundador
+
+- **D1 — o texto do pedido registado com cobrança manual: aprovado a 2026-12-16** («"Na mensagem seguinte" (Recomendado)»): «O seu pedido ficou registado. Na mensagem seguinte tem as instruções de pagamento.» (id `vendedor_pedido_registado_manual`). A alternativa «Siga as instruções de pagamento abaixo.» ficou de fora.
+
+### Definition of Done
+
+- [x] Ensaios que falham com a ordem trocada: `TestPagamentoDepoisDoRegisto` em `services/agr/tests/test_referencia_ao_cliente.py`; o texto em `TestPedidoRegistadoDaCobrancaManual` (`test_carrinho_entre_turnos.py`).
+- [x] O SQL contra o PostgreSQL: `test_a_resposta_por_entregar_da_conversa` (`db/tests_agr/test_eventos.py`) e os quatro ensaios da loja manual em `db/tests_agr/test_pagamento_manual.py`, com os tectos.
+- [x] Nenhum segredo, telefone nem conteúdo de mensagem do testador em ficheiro versionado.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-361 da KAMBÁ (ordem e texto do fim da compra).
+Lê specs/EPIC-03_Agent_Runtime_Verticais.md (bloco KAM-361), services/agr/src/kamba_agr/eventos/consumo.py (_um) e o compose do vendedor/nos.py.
+Objectivo: a referência espera pela resposta por entregar da conversa; o registo da cobrança manual anuncia as instruções; tudo atrás de KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO.
+Regras: sem sleep; o texto é o aprovado na D1 (canon/textos-ao-cliente.yaml).
+Testes: a suite do AGR, o gate 8 (db/tests_agr) e o lint_cliente.
+```
+
+### Verificação dos Critérios de Aceitação
+
+| Critério | Estado | Evidência |
+|---|---|---|
+| Ordem | satisfeito | `TestPagamentoDepoisDoRegisto` (7 ensaios, `test_o_duplicado_nao_espera` incluído). Mutações: sem a guarda, 4 dos 7 ficam vermelhos; com a espera fora do consumo (a versão anterior), `test_o_duplicado_nao_espera` fica vermelho. O SQL: `test_a_resposta_por_entregar_da_conversa` e `test_a_resposta_de_outra_conversa_nao_conta`, no gate 8 focado (`tests_agr.test_eventos`, `tests_agr.test_pagamento_manual`). |
+| Texto | satisfeito | `TestPedidoRegistadoDaCobrancaManual` (3 ensaios); `test_fora_dos_tectos_do_pay_nao_cobra_pela_manual` e os outros três da loja manual no gate 8. |
+| Flag | satisfeito | `KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO` só em `infra/compose/docker-compose.staging.yml` e no manifesto gerado (`k3s_staging check`), lida no `LIDAS_PELO_AGR`. |
+| Texto aprovado | satisfeito | D1, aprovada pelo fundador a 2026-12-16; o id perde o sufixo `_proposta`. |
+| Em *staging* | não satisfeito | Mede-se depois de fundir e de o `kamba-release/puxar` instalar. |
+
+**Revisão adversarial** (um agente separado, sobre o commit `cc98d948`): sete achados. Corrigidos: o texto anunciava instruções que o `pay` recusa acima dos tectos (2, CONFIRMADO); a espera corria antes da detecção do duplicado (4, CONFIRMADO); a queda para a frase de sempre não deixava rasto (6, CONFIRMADO); as versões dos cabeçalhos (7). Escritos como limites, sem mecanismo novo: o concierge (1, PLAUSÍVEL), a escada partilhada (3) e o tecto (5). O buraco na numeração das contagens fecha quando o número de baixo fundir.
+
+---
+
+## KAM-362 — A imagem do produto do catálogo não chega ao cliente pelo Outbound
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-03 — Agent Runtime e Verticais |
+| Fase | 1 |
+| Tipo | feature |
+| Prioridade | P2 |
+| Estimativa | L |
+| Dependências | KAM-051, KAM-061, KAM-246, KAM-357, ext:D3 |
+| Bloqueia | — |
+| Responsável sugerido | Equipa do AGR com Engenheiro de Canais |
+| Documentos de referência | `../services/agr/src/kamba_agr/verticais/vendedor/nos.py` (`compose`, `send`), `../packages/core-ts/src/resposta/efeito.ts`, `../packages/core-ts/src/resposta/arte.ts`, `../libs/py-core/src/kamba_core/idx/pesquisa.py` (`CAMPOS_DO_CONTRATO`), `../db/tests_produtos` (contrato, gate 8), `specs/02_Dicionario_de_Dados_Canonico.md` (§3.16, §3.80), `../docs/tecnica/05` §6.3; `platform.v_oferta_viva` (KAM-051), KAM-061 (índice e contrato de leitura), KAM-020 (mídia, `signUrl`), KAM-246 (a arte como imagem), KAM-357 (o bloco `media`), ADR-007, ADR-008 |
+
+### Contexto
+
+Achado da entrega do KAM-357 (2026-12-16). O KAM-357 ensinou o validador de citação a aceitar o 7.º bloco `media` e o `compose` do Vendedor a preenchê-lo com o `media_ref` da oferta (`media://{asset_id}`, KAM-020), mas **não ligou a entrega ao cliente**: o `send` → *Outbound* não sabe levar a imagem do catálogo. E o próprio `media_ref` da oferta **ainda não é produzido** — o KAM-357 retira-o do contrato de saída do §6.3 por o código e a vista não o darem (abaixo). A calibração assinada presumia reuso do caminho de imagem da arte do módulo social (KAM-246), e **esse caminho não fecha** para a mídia do catálogo:
+
+- A `agent_replies.media_ref` (dicionário §3.80, KAM-246) tem um `CHECK` que exige a **classe `arte`** (a chave do STO, bytes) e recusa qualquer outra **no próprio INSERT**: um `media://{asset_id}` da classe `media_imagem` (§3.16, KAM-020) nem chega a escrever-se na resposta.
+- O consumidor `outbound` (`packages/core-ts/src/resposta/efeito.ts` → `resposta/arte.ts`) lê a imagem por **bytes de uma chave da classe `arte`** e não sabe resolver um `media://` da classe `media_imagem` por `signUrl`. (A regra de §3.80 de «adiar a resposta inteira» quando a imagem não sai é para uma imagem de `arte` válida — outro modo de falha, não este.)
+- A mídia do catálogo lê-se por `signUrl` (TTL ≤ 300 s, §3.16), não por bytes de uma chave de arte.
+
+Como ainda não há produtor do `media_ref` da oferta (depende do spike **D3**, abaixo), o `compose` degrada sempre a só-texto hoje e **não há regressão** — mas tanto a produção do `media_ref` como a sua ligação ao `send` ficam por fazer, e é o que falta para a imagem do produto chegar ao WhatsApp do cliente.
+
+**Toca dois contratos — proposta, decisão do fundador (L6).** O contrato de leitura da oferta viva (a vista `platform.v_oferta_viva`, KAM-051, que o §6.3 nomeia ilustrativamente `com.v_oferta_viva`; a coluna da mídia depende do spike D3) e o contrato do *Outbound*/`agent_replies` (a classe da mídia e o corpo de imagem na Meta). E **toca egress**: a imagem-por-URL carrega um URL assinado para a Meta, o que passa pelo *gate* de destino (ADR-008) e pela `security-review`. Nada se decide aqui: o ticket entrega a proposta e a medição.
+
+### Objectivo
+
+A oferta viva leva o `media_ref` da imagem do produto do catálogo (`media://{asset_id}`, classe `media_imagem`), e o caminho `compose` → `send` → *Outbound* entrega-a ao cliente antes do texto, degradando a só-texto quando não há imagem — se e como o fundador aprovar a via.
+
+### Caminho da imagem (catálogo → WhatsApp)
+
+1. **Origem — o `media_ref` da oferta em três superfícies concordantes (ext:D3).** O `media_ref` produz-se no contrato de leitura da oferta viva, em três superfícies que o **gate 8** (`db/tests_produtos`) obriga a concordar: a lista de saída do §6.3 do `../docs/tecnica/05` (a tool `search_products` da TLS), o `pesquisa.CAMPOS_DO_CONTRATO` (`libs/py-core/src/kamba_core/idx/pesquisa.py`, KAM-061) e a coluna da vista `platform.v_oferta_viva` (KAM-051). O §6.3 nomeia o contrato de leitura do COM ilustrativamente `com.v_oferta_viva` e di-lo dependente do spike **D3**: a coluna da mídia **não se inventa** — enquanto o D3 não a fixar, o `media_ref` é nulo e o `compose` degrada. (O KAM-357 retira o `media_ref` do contrato de saída do §6.3 por o código e a vista ainda não o produzirem; produzi-lo, concordante nas três superfícies, é a entrega deste ticket.)
+2. **Bloco (KAM-357).** O `compose` preenche o bloco `media` com o `media://{asset_id}` da oferta e o validador aceita-o (entrega do KAM-357).
+3. **Entrega (este ticket).** O `send` tem de levar a classe `media_imagem` até ao *Outbound*: **migração** (relaxar ou estender o `CHECK` da `agent_replies.media_ref` para a classe `media_imagem`, ou classe/caminho novo) e **mudança no consumidor** `outbound` (resolver o `media://` por `signUrl` em vez de bytes de uma chave de arte), provavelmente com um **corpo de imagem-por-URL** na Meta (`image.link`), já que o *Outbound* da arte só carrega bytes.
+
+### Critérios de Aceitação (propostos, pendentes da decisão do fundador)
+
+- [ ] O `media_ref` da oferta entra, **concordante nas três superfícies que o gate 8 (`db/tests_produtos`) verifica**: a saída do §6.3 do `../docs/tecnica/05`, o `pesquisa.CAMPOS_DO_CONTRATO` (KAM-061) e a coluna da vista `platform.v_oferta_viva` (KAM-051); nulo enquanto o D3 não der a coluna de origem.
+- [ ] A `agent_replies.media_ref` (ou o caminho equivalente) aceita a classe `media_imagem` da mídia do catálogo, sem partir a classe `arte` do KAM-246 (migração reversível, com `downgrade`).
+- [ ] O consumidor `outbound` resolve o `media://{asset_id}` da classe `media_imagem` por `signUrl` (TTL ≤ 300 s) e entrega a imagem ao cliente antes do texto; a que se sabe não ter saído adia a resposta inteira, como a arte faz.
+- [ ] O caminho `compose` → `send` liga o `Renderizacao.media` do KAM-357 à inserção na `agent_replies`, e degrada a só-texto quando o `media_ref` é nulo.
+- [ ] A imagem-por-URL à Meta (se for a via) passa pelo *gate* de destino (ADR-008); o destino e a finalidade ficam registados e a `security-review` corre sobre o egress.
+- [ ] *Golden* do Vendedor com oferta com e sem imagem, ponta a ponta até ao *Outbound*; a suite do AGR, a do `core-ts` e o contrato do `db/tests_produtos` passam.
+
+### Detalhes Técnicos
+
+A ligação é cross-componente, em dois troços. **Origem:** acrescentar o `media_ref` às três superfícies concordantes da oferta viva — a vista `platform.v_oferta_viva` (KAM-051), o `pesquisa.CAMPOS_DO_CONTRATO` (KAM-061) e a saída do §6.3 do `../docs/tecnica/05` —, com a coluna de origem no COM a vir do spike **D3** (o §6.3 di-lo «nome ilustrativo»). **Entrega:** a migração e o consumidor `outbound` são do contrato do KAM-246 (`agent_replies`), e o corpo de imagem é do *Outbound* (KAM-015). Nada se liga antes da decisão do fundador sobre a via — (A) imagem-por-URL via `signUrl` + `image.link`, ou (B) copiar o asset do catálogo para a classe `arte` — e do D3, que dá a coluna. O nome de qualquer classe ou campo novo entra no dicionário §3 marcado como **proposta** antes de ser implementado.
+
+### Definition of Done
+
+- [ ] Decisão do fundador sobre a via de entrega (A/B) e sobre o contrato do COM (D3) registada (dicionário §3 como proposta; ADR local se mudar o consumidor ou a migração).
+- [ ] Critérios satisfeitos ou devolvidos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem conteúdo de mensagem em ficheiro versionado.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-362 da KAMBÁ (a entrega da imagem do produto ao cliente).
+NÃO começes sem a decisão do fundador sobre a via de entrega (A: imagem-por-URL via signUrl; B: copiar o asset para a classe arte) nem sem o spike D3 (a coluna de origem da mídia no COM, que a vista platform.v_oferta_viva lê).
+Depende do KAM-357 (o bloco media), do KAM-246 (a agent_replies.media_ref e o consumidor outbound) e do KAM-051/KAM-061 (a oferta viva: a vista platform.v_oferta_viva, o pesquisa.CAMPOS_DO_CONTRATO e a saida do §6.3).
+Dois troços: (1) produzir o media_ref nas tres superficies concordantes que o gate 8 (db/tests_produtos) verifica — a vista platform.v_oferta_viva, o pesquisa.CAMPOS_DO_CONTRATO e a saida do §6.3 do docs/tecnica/05; (2) a entrega: a media:// da classe media_imagem chega ao Outbound (migracao do CHECK da agent_replies.media_ref + consumidor por signUrl + corpo de imagem-por-URL), e o compose liga a Renderizacao.media ao send, degradando a so-texto.
+Le specs/EPIC-03_Agent_Runtime_Verticais.md (bloco KAM-362), services/agr/src/kamba_agr/verticais/vendedor/nos.py (compose/send), packages/core-ts/src/resposta/efeito.ts e resposta/arte.ts, libs/py-core/src/kamba_core/idx/pesquisa.py, db/migrations (platform.v_oferta_viva) e specs/02_Dicionario_de_Dados_Canonico.md §3.16 e §3.80.
+Testes: a golden do Vendedor com e sem imagem ponta a ponta ate ao Outbound, e o contrato do db/tests_produtos (gate 8).
+```
 
 ---
 
@@ -8091,6 +8236,9 @@ Testes: o ClienteDeLlm real com o destino negado, e os casos do KAM-358 com a fl
 | 1.55 | Dezembro 2026 | **KAM-357** acrescentado, da análise do fluxo de venda de 2026-12-15: a apresentação do produto ao cliente não leva imagem — o `compose` do Vendedor só faz `text`/`item`/`total`/`buttons` e a oferta não traz URL de imagem, embora a mídia com URL interna assinada já exista (KAM-020). **Proposta** pendente da decisão do fundador sobre o vocabulário de blocos e o validador de citação (KAM-032). O `Bloqueia` do KAM-031 e do KAM-032 ganha-o. | Equipa KAMBÁ (redigido por agente) |
 | 1.56 | Dezembro 2026 | Escrita como 1.55 e renumerada na integração, depois do KAM-357 (#445). **KAM-358** e **KAM-359** acrescentados, da conversa de teste do fundador em *staging* de 2026-12-15. O KAM-358 é entregue no mesmo PR, atrás da flag `KAMBA_JORNADA_DO_VENDEDOR`: a saudação, o artigo do turno anterior e o passo seguinte, com os textos devolvidos ao fundador (D1); o SKU e o stock exacto deixam de sair ao cliente pela decisão do fundador de 2026-12-15 (D2, «Esconder os dois»), com o vínculo `sku`<->preço a passar do texto para a estrutura do bloco e o §6.3 do `docs/tecnica/05` emendado (1.5). O KAM-359 é o credor da ligação dos dois classificadores que o critério 3 do KAM-039 escrevia «sem ticket no §4». O `Bloqueia` do KAM-030, do KAM-031, do KAM-033, do KAM-037 e do KAM-341 ganha-os. | Equipa KAMBÁ (redigido por agente) |
 | 1.57 | Dezembro 2026 | Escrita como 1.56 e renumerada na integração, depois do KAM-358 (#447). **KAM-359** entregue atrás da flag `KAMBA_CLASSIFICADORES_DO_VENDEDOR`, ligada em `staging` e em `prod` pela decisão do fundador de 2026-12-16 (D1 «claude-haiku-5-5 (Recomendado)», D2 «Staging e produção já»): o `classificador` de intenção (novo, `verticais/vendedor/classificador.py`, sem `confirmar`) e o `classificador_de_guarda` do KAM-033 ligados ao `ClienteDeLlm` só no grafo do Vendedor, com a chamada numa *thread* e o disjuntor do KAM-037. O *alias* fica `claude-haiku-5-5`, e o custo real mede-se na primeira semana de `staging`. | Equipa KAMBÁ (redigido por agente) |
-| 1.58 | Dezembro 2026 | O `Bloqueia` do **KAM-359** ganha o **KAM-363** (EPIC-07): a conversa de `staging` de 2026-12-16 deu `destino_negado` em cada chamada do `router`, por falta da linha da finalidade `conversa`. | Equipa KAMBÁ (redigido por agente) |
-| 1.59 | Dezembro 2026 | **KAM-364** acrescentado, pela decisão do fundador de 2026-12-16 («Sim, abrir ticket (Recomendado)»): um `destino_negado` na guarda e no `classify` do Vendedor vale como modelo desligado, e o turno segue só pelas regras; uma falha real do modelo continua a degradar (A1 do KAM-359). Medido em `staging` sobre `85bba9ca`: sem destino `conversa`, cada turno degradava. O `Bloqueia` do KAM-359 e do KAM-037 ganha o KAM-364. | Equipa KAMBÁ (redigido por agente) |
-| 1.60 | Dezembro 2026 | **KAM-364** implementado no mesmo PR do KAM-363 (pedido da sessão de coordenação: a flag está ligada no compose de `prod`, onde não há destino): o `guard.origem="sem_destino"` (dicionário, emenda 1.187), o `classify` sem segunda ida ao modelo, e os ensaios com o `ClienteDeLlm` e a porta que nega. Critérios 1 a 5 marcados. | Equipa KAMBÁ |
+| 1.58 | Dezembro 2026 | Escrita como 1.57 e renumerada na integração, depois do KAM-359 (#448). **KAM-361** acrescentado e entregue no mesmo PR, da conversa de teste do fundador em *staging* de 2026-12-16 (09:43 UTC): as instruções do pagamento manual chegavam antes do «pedido registado», e o registo dizia que a loja confirmava o pagamento quando as instruções pediam «paguei». A referência passa a esperar, pela escada e sob a tranca da conversa, pela resposta por entregar (`resposta_por_entregar`, com tecto de 120 s); o registo de uma cobrança manual anuncia as instruções, com o texto aprovado pelo fundador no mesmo dia (D1). Tudo atrás de `KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO`, ligada só em *staging*. O `Bloqueia` do KAM-284 e do KAM-318 ganha-o. | Equipa KAMBÁ (redigido por agente) |
+| 1.59 | Dezembro 2026 | Escrita como 1.58 e renumerada na integração, depois do KAM-361 (#452). **KAM-359:** a flag `KAMBA_CLASSIFICADORES_DO_VENDEDOR` desligada no compose de `staging` por ordem do fundador de 2026-12-16, até o PR #455 fundir; `prod` não muda. | Equipa KAMBÁ |
+| 1.60 | Dezembro 2026 | Escrita como 1.57 e renumerada na integração, depois do KAM-361 (#452). **KAM-362** acrescentado, da entrega do KAM-357 de 2026-12-16: a imagem do produto do catálogo não chega ao cliente. O KAM-357 ensinou o validador e o `compose` a tratar o bloco `media`, mas o `send` → *Outbound* não leva a `media://` da classe `media_imagem` (o `CHECK` da `agent_replies.media_ref` e o consumidor `outbound` do KAM-246 só aceitam a classe `arte`, e a mídia do catálogo (KAM-020) lê-se por `signUrl`), e o próprio `media_ref` da oferta ainda não é produzido — o KAM-357 retira-o do contrato de saída do §6.3. O ticket cobre os dois troços: produzir o `media_ref`, concordante nas três superfícies que o gate 8 verifica (a vista `platform.v_oferta_viva` do KAM-051, o `pesquisa.CAMPOS_DO_CONTRATO` do KAM-061 e a saída do §6.3 do `../docs/tecnica/05`), e a entrega pelo *Outbound*. **Proposta** pendente da decisão do fundador sobre a via de entrega (imagem-por-URL vs copiar para a classe `arte`) e do spike D3 (a coluna de origem no COM). Depende do KAM-051, KAM-061, KAM-246 e KAM-357, cujo `Bloqueia` o ganham; `ext:D3` externa. | Equipa KAMBÁ (redigido por agente) |
+| 1.61 | Dezembro 2026 | Escrita como 1.58 e renumerada na integração, depois do KAM-361 (#452), KAM-359 (#457) e KAM-362 (#454). O `Bloqueia` do **KAM-359** ganha o **KAM-363** (EPIC-07): a conversa de `staging` de 2026-12-16 deu `destino_negado` em cada chamada do `router`, por falta da linha da finalidade `conversa`. | Equipa KAMBÁ (redigido por agente) |
+| 1.62 | Dezembro 2026 | Escrita como 1.59 e renumerada na integração, depois do KAM-361 (#452), KAM-359 (#457) e KAM-362 (#454). **KAM-364** acrescentado, pela decisão do fundador de 2026-12-16 («Sim, abrir ticket (Recomendado)»): um `destino_negado` na guarda e no `classify` do Vendedor vale como modelo desligado, e o turno segue só pelas regras; uma falha real do modelo continua a degradar (A1 do KAM-359). Medido em `staging` sobre `85bba9ca`: sem destino `conversa`, cada turno degradava. O `Bloqueia` do KAM-359 e do KAM-037 ganha o KAM-364. | Equipa KAMBÁ (redigido por agente) |
+| 1.63 | Dezembro 2026 | Escrita como 1.60 e renumerada na integração, depois do KAM-361 (#452), KAM-359 (#457) e KAM-362 (#454). **KAM-364** implementado no mesmo PR do KAM-363 (pedido da sessão de coordenação: a flag está ligada no compose de `prod`, onde não há destino): o `guard.origem="sem_destino"` (dicionário, emenda 1.187), o `classify` sem segunda ida ao modelo, e os ensaios com o `ClienteDeLlm` e a porta que nega. Critérios 1 a 5 marcados. Na integração, a flag do KAM-359 volta a `ligada` no compose de `staging` (desligada pela 1.59). | Equipa KAMBÁ |

@@ -708,9 +708,14 @@ class TestContratoDoSubGrafo(unittest.TestCase):
 
         O KAM-220 acrescentou o `quote_request` e subiu-o outra vez, a 1.3.0. O
         KAM-290 mudou dois nos sem acrescentar nenhum, e subiu so a *correccao*,
-        e o KAM-318 (o «paguei» no `order_status`) outra vez.
+        e o KAM-318 (o «paguei» no `order_status`) outra vez. O KAM-358 subiu-o a
+        1.4.0 (campo e aviso novos, sem nó), e o KAM-356 a 1.5.0 (a paginação:
+        o campo `paginacao`, o aviso `PESQUISA_EXPIRADA` e o reuso da intenção
+        `produto` pelo botão «ver mais», tambem sem nó nem aresta novos). A
+        emenda ao KAM-318 de 2026-12-16 subiu-o a 1.6.0 (o campo
+        `pedido_por_escolher`, sem nó, aresta nem aviso novos).
         """
-        self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.4.0")
+        self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.6.0")
 
     def test_o_grafo_compilado_tem_as_arestas_novas(self) -> None:
         grafo, _, _, _, _ = montar()

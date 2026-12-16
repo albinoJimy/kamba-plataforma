@@ -121,7 +121,7 @@ class TestEstadoInicial(unittest.TestCase):
         estado = estado_inicial(ler_invocacao(invocacao_crua()))
         self.assertEqual(sorted(estado), sorted(CHAVES_DO_521))
 
-    def test_oito_chaves_do_estado_nao_nascem_no_estado_inicial(self) -> None:
+    def test_dez_chaves_do_estado_nao_nascem_no_estado_inicial(self) -> None:
         """E o que as deixa atravessar turnos. Ver as notas no `estado.py`.
 
         O `guard_contadores` (KAM-033) e a quinta, e pela mesma razao: um
@@ -154,6 +154,13 @@ class TestEstadoInicial(unittest.TestCase):
             "orcamento_oferecido", "cart", "handoff_seq",
             # KAM-358: o «esse» do «quero comprar 1» chega no turno seguinte.
             "ultima_oferta",
+            # KAM-356: a nona, pela mesma razao que a `ultima_oferta` — a
+            # continuacao do «ver mais» atravessa turnos pelo checkpointer e um
+            # `estado_inicial` que a zerasse esquecia a pagina aberta.
+            "paginacao",
+            # Emenda ao KAM-318: a resposta so com a referencia a um «qual
+            # pedido?» chega no turno seguinte ao da pergunta.
+            "pedido_por_escolher",
         } | contadores_de_ids()
         for chave in fora:
             self.assertNotIn(chave, estado, chave)

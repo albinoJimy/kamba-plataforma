@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Segurança e Conformidade |
-| Versão | 1.79 |
+| Versão | 1.80 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/08_Seguranca_Conformidade.md` |
@@ -507,6 +507,22 @@ correcções.
 
 **Medido no CI** (PR #21, `97d2cc7`): os nove gates e o resumo verdes; o canário leva cerca de
 9 s no *runner*. Sem job novo: `esperados` continua em 9.
+
+**Emenda de 2026-12-16 — o CI puxa as imagens do Docker Hub pelo espelho no GHCR.** O Docker Hub
+recusou o gate 8 com 429 e «authentication required» nos PR #458 e #459. O fundador decidiu espelhar
+no GHCR do projecto, por *digest*. As 16 constantes de `fontes_adicionais` que o CI corre passaram a
+`ghcr.io/albinojimy/kamba/espelho/<nome>`, com o mesmo *digest* e a mesma linha do inventário: são 4
+imagens (`node`, `python`, `pgvector/pgvector`, `valkey/valkey`). O `.github/workflows/espelho.yaml`
+copia-as com o `crane` por *digest*, e só o que falta; `python -m supply_chain.espelho` lista-as e
+recusa uma que o inventário não conheça. A regra nova `imagem-do-hub-sem-espelho` do
+`tools/supply_chain/imagens.py` fica vermelha quando uma dessas constantes ou um workflow pede uma
+imagem ao Docker Hub. Ficam com o Docker Hub: os ensaios que só correm à mão e entregam a imagem a um
+k3s em Docker (`_SO_FORA_DO_CI`); os alvos do `Makefile` fora do CI; os composes e os manifestos de
+staging e produção, porque o nó não tem credencial do GHCR; e o `FROM` dos `Dockerfile`, que é a
+entrada das imagens de produção. **Limite conhecido:** os gates 5 e 6 ainda levantam composes
+(`docker-compose.storage.yml`, `docker-compose.prod.yml`) cujas imagens vêm do Docker Hub
+(`chrislusf/seaweedfs`, `pgvector/pgvector`, `envoyproxy/envoy`), e a regra não os vê. Correr
+localmente um ensaio que use o espelho exige `docker login ghcr.io` com um token `read:packages`.
 
 ### Handoff para Claude Code
 
@@ -2096,7 +2112,7 @@ O `../docs/seguranca/validar.py` é a **única verificação por máquina** dos 
 assert len(KAM) == 138 and len(ADR) == 20 and len(DEC) == 13, (len(KAM), len(ADR), len(DEC))
 ```
 
-O *backlog* tem 362 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
+O *backlog* tem 364 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
 
 ```text
 AssertionError: (143, 20, 13)
@@ -3023,4 +3039,5 @@ Testes: os da excepção no núcleo e no AGR, e a conversa em staging depois da 
 | 1.76 | Dezembro 2026 | **KAM-280 (EPIC-08):** a frase do KAM-071 sobre quem chama a purga a horas, e a caixa 2 da DoD, passam a dizer que o agendamento de `staging` é do KAM-280; o de `prod` continua do KAM-078. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.77 | Dezembro 2026 | **KAM-286**: a forma decidida pelo fundador (lista A, descida (a)) e implementada pela revisão `0096`, com a secção «Verificação dos Critérios de Aceitação». Os sete critérios e as três linhas da DoD marcados. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.78 | Dezembro 2026 | **KAM-300** acrescentado e entregue no mesmo PR: o `AGORA` dos ensaios da base lê-se da transacção do ensaio, e não do relógio da importação. O `Bloqueia` do KAM-071 ganha o KAM-300. A contagem viva do backlog na nota do `assert` passa a **300**. | Equipa KAMBÁ |
-| 1.79 | Dezembro 2026 | **KAM-363** acrescentado e entregue no mesmo PR, pela decisão do fundador de 2026-12-16 («Autorizar destino conversa»): a excepção do ambiente de validação do KAM-274 passa a cobrir a finalidade `conversa`, para o `router` do Vendedor em `staging` (KAM-359), pela linha `pendente` da loja fictícia e sem `apd_ref`; o `linha_de_validacao` ganha `--finalidade`. O `Bloqueia` do KAM-274 ganha o KAM-363. A medição em `staging` fica por fazer depois da fusão. | Equipa KAMBÁ (redigido por agente) |
+| 1.79 | Dezembro 2026 | **KAM-067**: emenda de 2026-12-16 — o CI puxa as imagens do Docker Hub pelo espelho no GHCR (decisão do fundador), com a regra `imagem-do-hub-sem-espelho` e o `.github/workflows/espelho.yaml`. | Equipa KAMBÁ |
+| 1.80 | Dezembro 2026 | Escrita como 1.79 e renumerada na integração, depois do KAM-067 (#460). **KAM-363** acrescentado e entregue no mesmo PR, pela decisão do fundador de 2026-12-16 («Autorizar destino conversa»): a excepção do ambiente de validação do KAM-274 passa a cobrir a finalidade `conversa`, para o `router` do Vendedor em `staging` (KAM-359), pela linha `pendente` da loja fictícia e sem `apd_ref`; o `linha_de_validacao` ganha `--finalidade`. O `Bloqueia` do KAM-274 ganha o KAM-363. A medição em `staging` fica por fazer depois da fusão. | Equipa KAMBÁ (redigido por agente) |

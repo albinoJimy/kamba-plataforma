@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime
 import unittest
 
-from supply_chain import imagens
+from supply_chain import espelho, imagens
 from supply_chain.base import ConfiguracaoInvalida
 from supply_chain.imagens import decompor, nome_canonico
 
@@ -469,3 +469,83 @@ class TestInventarioInvalido(ComArvore):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestEspelho(ComArvore):
+    """O que o CI corre puxa as imagens do Docker Hub pelo espelho no GHCR."""
+
+    def test_o_nome_do_espelho_e_o_da_origem(self) -> None:
+        self.assertEqual(nome_canonico(f"{imagens.ESPELHO}node"), "node")
+        self.assertEqual(nome_canonico(f"{imagens.ESPELHO}pgvector/pgvector"), "pgvector/pgvector")
+
+    def test_do_docker_hub(self) -> None:
+        for nome in ("node", "library/node", "docker.io/library/node", "pgvector/pgvector", "prom/prometheus"):
+            with self.subTest(nome=nome):
+                self.assertTrue(imagens.do_docker_hub(nome))
+        for nome in (f"{imagens.ESPELHO}node", "ghcr.io/x/y", "gcr.io/go-containerregistry/crane",
+                     "localhost/x", "registo:5000/x"):
+            with self.subTest(nome=nome):
+                self.assertFalse(imagens.do_docker_hub(nome))
+
+    def test_constante_com_o_nome_do_docker_hub_e_achado(self) -> None:
+        self.trocar("db/gate.py", f"{imagens.ESPELHO}pgvector", "pgvector")
+        achados, _ = imagens.verificar(self.raiz)
+        self.assertEqual(self.regras(achados), ["imagem-do-hub-sem-espelho"])
+        self.assertEqual(achados[0].ficheiro, "db/gate.py")
+
+    def test_docker_io_explicito_tambem_e_achado(self) -> None:
+        self.trocar("db/gate.py", f"{imagens.ESPELHO}pgvector", "docker.io/pgvector")
+        achados, _ = imagens.verificar(self.raiz)
+        self.assertEqual(self.regras(achados), ["imagem-do-hub-sem-espelho"])
+
+    def test_o_compose_fica_com_o_nome_de_origem(self) -> None:
+        """O no de staging nao tem credencial do GHCR: o compose nao e o CI."""
+        self.assertIn("image: pgvector/pgvector:0.8.7-pg18", self.ler(COMPOSE))
+        achados, _ = imagens.verificar(self.raiz)
+        self.assertEqual([str(a) for a in achados], [])
+
+    def test_linha_de_workflow_que_lanca_do_docker_hub(self) -> None:
+        linha = f"      - run: docker run --rm pgvector/pgvector:0.8.7-pg18@{D_PG} true\n"
+        self.escrever(".github/workflows/ci.yaml", self.ler(".github/workflows/ci.yaml") + linha)
+        achados, _ = imagens.verificar(self.raiz)
+        self.assertEqual(self.regras(achados), ["imagem-do-hub-sem-espelho"])
+        self.trocar(".github/workflows/ci.yaml", "run --rm pgvector", f"run --rm {imagens.ESPELHO}pgvector")
+        achados, _ = imagens.verificar(self.raiz)
+        self.assertEqual([str(a) for a in achados], [])
+
+    def test_container_de_workflow_do_docker_hub(self) -> None:
+        bloco = f"  terceiro:\n    runs-on: ubuntu-latest\n    container: pgvector/pgvector:0.8.7-pg18@{D_PG}\n    steps:\n      - run: make ci-3\n"
+        self.escrever(".github/workflows/ci.yaml", self.ler(".github/workflows/ci.yaml") + bloco)
+        achados, _ = imagens.verificar(self.raiz)
+        self.assertEqual(self.regras(achados), ["imagem-do-hub-sem-espelho"])
+        self.trocar(".github/workflows/ci.yaml", "container: pgvector", f"container: {imagens.ESPELHO}pgvector")
+        self.assertEqual(
+            espelho.pares(self.raiz),
+            [(f"docker.io/pgvector/pgvector@{D_PG}", f"{imagens.ESPELHO}pgvector/pgvector:0.8.7-pg18")],
+        )
+
+    def test_ensaio_que_so_corre_fora_do_ci_fica_com_o_docker_hub(self) -> None:
+        corpo = self.ler("db/gate.py").replace(f"{imagens.ESPELHO}pgvector", "pgvector")
+        self.escrever("tools/dr_simulacro/ensaio.py", corpo.replace("IMAGEM =", "IMAGEM_PG_BASE ="))
+        self.escrever(INVENTARIO, self.ler(INVENTARIO)
+                      + "  - ficheiro: tools/dr_simulacro/ensaio.py\n    constante: IMAGEM_PG_BASE\n")
+        achados, _ = imagens.verificar(self.raiz)
+        self.assertEqual([str(a) for a in achados], [])
+
+    def test_espelho_sem_etiqueta_leva_a_do_inventario(self) -> None:
+        self.trocar("db/gate.py", "pgvector/pgvector:0.8.7-pg18", "pgvector/pgvector")
+        self.assertEqual(
+            espelho.pares(self.raiz),
+            [(f"docker.io/pgvector/pgvector@{D_PG}", f"{imagens.ESPELHO}pgvector/pgvector:0.8.7-pg18")],
+        )
+
+    def test_a_lista_do_espelho(self) -> None:
+        self.assertEqual(
+            espelho.pares(self.raiz),
+            [(f"docker.io/pgvector/pgvector@{D_PG}", f"{imagens.ESPELHO}pgvector/pgvector:0.8.7-pg18")],
+        )
+
+    def test_a_lista_recusa_o_que_o_inventario_nao_conhece(self) -> None:
+        self.trocar("db/gate.py", "0.8.7-pg18", "0.9.0-pg18")
+        with self.assertRaises(SystemExit):
+            espelho.pares(self.raiz)

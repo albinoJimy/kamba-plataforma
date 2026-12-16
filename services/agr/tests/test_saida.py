@@ -283,6 +283,8 @@ class TestTitulosDosBotoes(unittest.TestCase):
             vendedor.BOTAO_CONFIRMAR.format(cart_id="c1"),
             # KAM-226: o «Aceito» que a proposta leva, com a referencia dela.
             f"{vendedor.PREFIXO_DO_ACEITO_ORCAMENTO}ORC-ABCDEFGH",
+            # KAM-356: o «Ver mais» da paginacao, com o cursor opaco.
+            f"{saida.PREFIXO_DE_MAIS}eyJhIjoxfQ",
             servicos.BOTAO_HUMANO,
             servicos.BOTAO_CANCELAR,
             f"{servicos.PREFIXO_DE_CONFIRMACAO}r1",

@@ -382,6 +382,15 @@ VARIAVEL_DE_AMBIENTE = "KAMBA_ENV"
 #: KAM-358. A flag da jornada do Vendedor: so `ligada` a liga.
 VARIAVEL_DA_JORNADA = "KAMBA_JORNADA_DO_VENDEDOR"
 
+#: KAM-361. A referencia de pagamento espera pelo pedido registado, e o registo de
+#: uma cobranca manual anuncia as instrucoes: so `ligada` a liga.
+VARIAVEL_DO_PAGAMENTO_DEPOIS_DO_REGISTO = "KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO"
+
+#: Emenda ao KAM-318 (o «paguei» de 2026-12-16 em `staging`): o «paguei» escolhe
+#: a unica cobranca `emitida`, e a referencia depois de um «qual pedido?»
+#: declara-o. So `ligada` a liga.
+VARIAVEL_DO_PAGUEI_ESCOLHE_O_PEDIDO = "KAMBA_PAGUEI_ESCOLHE_O_PEDIDO"
+
 #: KAM-359. A flag dos dois classificadores LLM do Vendedor: so `ligada` os liga.
 VARIAVEL_DOS_CLASSIFICADORES = "KAMBA_CLASSIFICADORES_DO_VENDEDOR"
 
@@ -595,6 +604,7 @@ def main() -> int:
     # gateway; ate la, e sem modelo escolhido, a pesquisa e lexical.
     ligacao_vectorial = LigacaoVectorial()
     cliente_do_com = _cliente_do_com(log, credencial_do_com)
+    paguei_escolhe_o_pedido = os.environ.get(VARIAVEL_DO_PAGUEI_ESCOLHE_O_PEDIDO, "") == "ligada"
     catalogo = catalogo_do_piloto(
         {
             **_executores_do_comercio(cliente_do_com),
@@ -606,7 +616,7 @@ def main() -> int:
             # KAM-318. O «paguei» do pagamento manual escreve na nossa base (a
             # `manual_declarar` da `0032`, a `owner_actions` e o aviso ao dono):
             # liga-se sempre, como o orcamento.
-            **pagamento_manual.executores(),
+            **pagamento_manual.executores(escolher_por_declarar=paguei_escolhe_o_pedido),
             # KAM-119. As quatro do catalogo do dono: ver o `_executores_do_catalogo`.
             **_executores_do_catalogo(credencial_do_com, entrada_da_foto, ambiente, desligados),
             # KAM-121. As quatro do social: ver o `_executores_do_social`.
@@ -994,6 +1004,9 @@ def main() -> int:
     credencial_do_hnd = lambda: segredos.get(SEGREDO_DA_API)  # noqa: E731 kamba:secrets-inventory dinamico a constante SEGREDO_DA_API do api_interna.py e a dona do nome; alcanca agr_internal_token
     provedor_do_hnd = _provedor_do_hnd(credencial_do_hnd)
     modos_do_hnd = _modos_do_hnd(credencial_do_hnd)
+    pagamento_depois_do_registo = (
+        os.environ.get(VARIAVEL_DO_PAGAMENTO_DEPOIS_DO_REGISTO, "") == "ligada"
+    )
     portas_do_grafo = {
         "tools": tools,
         # KAM-224: a resposta do turno grava-se na `agent_replies` e sai como
@@ -1042,7 +1055,10 @@ def main() -> int:
         # KAM-318: a confirmacao do pagamento manual pelo valor do dono, no no
         # `confirm` do grafo do dono, pela mesma ligacao das accoes (escreve: a
         # `manual_confirmar` e o fecho da `owner_actions`).
-        "pagamentos_manuais": pagamento_manual.PortaDePagamentoManual(ligar_para_accoes),
+        "pagamentos_manuais": pagamento_manual.PortaDePagamentoManual(
+            ligar_para_accoes,
+            aviso=lambda motivo: log.warn(outcome="frase_do_registo", error_code=motivo),
+        ),
         # O limiar do `retrieve` e o do pontuador que o `search_catalog` usa.
         # Ligado o indice real (KAM-061), e o `LIMIAR_DO_RRF` de `tls/idx.py`, e
         # nao o `LIMIAR_IDX` do duplo — que comparado com um RRF mandava toda a
@@ -1051,6 +1067,12 @@ def main() -> int:
         # KAM-358: a saudacao, o ultimo artigo e o passo seguinte do Vendedor,
         # com textos propostos ao fundador. Desligada por omissao.
         "jornada": os.environ.get(VARIAVEL_DA_JORNADA, "") == "ligada",
+        # KAM-361: o texto do pedido registado de uma cobranca manual, proposto
+        # ao fundador. Desligada por omissao.
+        "pagamento_depois_do_registo": pagamento_depois_do_registo,
+        # Emenda ao KAM-318: a mesma flag do executor do `declarar_pagamento`,
+        # para o `order_status` declarar a referencia depois de um «qual pedido?».
+        "paguei_escolhe_o_pedido": paguei_escolhe_o_pedido,
     }
     try:
         grafos_do_processo = compilar(
@@ -1155,6 +1177,7 @@ def main() -> int:
         ler_entitlement=evt.LeitorDeEntitlements(ligar_para_eventos).ler,
         metricas=METRICAS,
         aviso=lambda onde, desfecho: log.warn(outcome=onde, error_code=desfecho),
+        pagamento_depois_do_registo=pagamento_depois_do_registo,
     )
 
     executor = ExecutorDeTurnos(

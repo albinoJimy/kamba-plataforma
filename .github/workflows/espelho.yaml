@@ -1,0 +1,76 @@
+# O espelho no GHCR das imagens do Docker Hub que o CI puxa.
+#
+# Porque existe: a 2026-12-16 o Docker Hub recusou o gate 8 com 429 e
+# «authentication required» (os runners partilham IP, e o limite anonimo e por
+# IP). O fundador decidiu espelhar no GHCR do projecto, fixado por digest.
+#
+# O que faz: `python -m supply_chain.espelho` lista cada imagem que o
+# repositorio pede por `ghcr.io/albinojimy/kamba/espelho/...`, ja conferida
+# contra o `ci/supply-chain/imagens.yaml`; o `crane` copia-a do Docker Hub por
+# digest, indice multi-arquitectura incluido, e so quando o espelho ainda nao a
+# tem. O digest no destino e o mesmo da origem, e confere-se depois de copiar.
+#
+# Corre em cada PR e em cada push a `main`: com tudo copiado leva segundos, e
+# assim um PR que pede uma imagem nova enche o espelho no proprio PR.
+# shortcut: corre ao lado do `ci.yaml` e nao antes dele, pelo que o primeiro run
+# de um PR com imagem nova pode falhar a puxa-la e pede reexecucao; revê-se se
+# isto acontecer mais do que raramente (passa a `needs` no `ci.yaml`).
+
+name: espelho
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: espelho-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  copiar:
+    name: "espelho das imagens no GHCR"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: entrar no GHCR, numa configuracao so para o crane
+        # So o GHCR leva credencial: a configuracao do runner trazia uma para o
+        # docker.io que o Docker Hub recusou com 401 («incorrect username or
+        # password»), e o Docker Hub le-se anonimo.
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/crane"
+          echo "$TOKEN" | DOCKER_CONFIG="$RUNNER_TEMP/crane" docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          jq '{auths: (.auths // {} | keys), credsStore, credHelpers}' ~/.docker/config.json 2>/dev/null || true
+      - name: copiar o que falta
+        run: |
+          set -euo pipefail
+          # O `crane` com o digest que o inventario regista para ele.
+          crane() { docker run --rm -u "$(id -u):$(id -g)" -e DOCKER_CONFIG=/cfg -v "$RUNNER_TEMP/crane:/cfg:ro" gcr.io/go-containerregistry/crane:v0.22.1@sha256:1f968817b95790bed063f71175aa6b8ff879fa17064020415f3e18bb6e6a36e1 "$@"; }
+          PYTHONPATH=tools python3 -m supply_chain.espelho > /tmp/pares
+          cat /tmp/pares
+          while read -r origem destino; do
+            digest=${origem#*@}
+            if [ "$(crane digest "$destino" 2>/dev/null || true)" = "$digest" ]; then
+              echo "ja esta: $destino"
+              continue
+            fi
+            # O Docker Hub recusa por rajadas (429): tres tentativas, com espera.
+            for tentativa in 1 2 3; do
+              crane copy "$origem" "$destino" && break
+              [ "$tentativa" = 3 ] && exit 1
+              sleep 60
+            done
+            [ "$(crane digest "$destino")" = "$digest" ] || { echo "digest diferente em $destino"; exit 1; }
+            echo "copiada: $destino"
+          done < /tmp/pares

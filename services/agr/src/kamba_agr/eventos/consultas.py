@@ -85,7 +85,18 @@ SQL_ABRIR_DLQ = """
 #: nao se sabe.
 #:
 #: Parametros: o `tenant_id` e o `contact_id`.
-SQL_CONVERSA_DO_CONTACTO = """
+#:
+#: **KAM-361: a `resposta_por_entregar`.** Uma resposta de WhatsApp desta conversa
+#: que o `outbound` ainda nao entregou (`entregue_at` nulo), com menos de
+#: `TECTO_DA_ESPERA_S` de idade no relogio da base. E o que faz a referencia de
+#: pagamento esperar pela mensagem do turno que criou a encomenda: a fila do
+#: `outbound` nao garante a ordem de duas respostas da mesma conversa (medido em
+#: staging a 2026-12-16: emitidas por ordem, entregues trocadas). O tecto existe
+#: para que uma resposta que nunca sai (recusada, sem credencial) nao prenda a
+#: referencia ate a DLQ.
+TECTO_DA_ESPERA_S = 120  # *proposta*: cobre ate ao 4.o degrau da escada (§6.4)
+
+SQL_CONVERSA_DO_CONTACTO = f"""
   SELECT c.id::text AS conversa,
          c.mode AS modo,
          EXISTS (
@@ -94,7 +105,16 @@ SQL_CONVERSA_DO_CONTACTO = """
             WHERE h.tenant_id = c.tenant_id
               AND h.conversation_id = c.id
               AND h.status = 'waiting'
-         ) AS handoff_a_espera
+         ) AS handoff_a_espera,
+         EXISTS (
+           SELECT 1
+             FROM platform.agent_replies r
+            WHERE r.tenant_id = c.tenant_id
+              AND r.conversation_id = c.id
+              AND r.canal = 'whatsapp'
+              AND r.entregue_at IS NULL
+              AND r.criado_at > now() - make_interval(secs => {TECTO_DA_ESPERA_S})
+         ) AS resposta_por_entregar
     FROM platform.conversations c
    WHERE c.tenant_id = %s
      AND c.contact_id = %s

@@ -34,7 +34,7 @@ RAIZ = Path(__file__).resolve().parents[2]
 #: **ficheiro** — nao se reimporta de la para que o gate 11 encontre a constante
 #: aqui tambem.
 IMAGEM_NODE = (
-    "node:24.21.0-trixie-slim"
+    "ghcr.io/albinojimy/kamba/espelho/node:24.21.0-trixie-slim"
     "@sha256:173f125896c3b47ddf056734c7ea789d04595a6a08769a8f78e0df642781fb66"
 )
 
