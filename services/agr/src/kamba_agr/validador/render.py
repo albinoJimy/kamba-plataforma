@@ -28,11 +28,16 @@ mensagem, o extractor le-o e da `number_unbacked` — o *renderer* a falhar o se
 proprio validador. Alem disso e o que o canal faz: numa mensagem interactiva os
 botoes sao payload proprio e nao texto (`docs/tecnica/01` §8).
 
-**2. Um bloco `item` leva **sempre** o `sku`.** O §6.3 do `docs/tecnica/05` diz
-«o validador aceita so `sku` e numeros presentes neste *output*; resposta com
-`sku` ausente e rejeitada». Um `item` com `show: ["name", "price"]` e sem `sku`
-visivel seria recusado pela camada 2 — e seria recusado com razao, porque e
-exactamente a forma do «produto errado com preco certo».
+**2. Um bloco `item` leva **sempre** o `sku` — no bloco, e nao no texto.**
+Decisao do fundador de 2026-12-15 (KAM-358, «Esconder os dois»): o cliente ve o
+nome e o preco, e nao o `sku` nem o stock exacto. O risco que a versao anterior
+fechava com o `sku` visivel continua fechado, **pela estrutura**: a linha de um
+`item` sai na `Renderizacao.vinculos` com o `sku` do bloco, e a camada 2 liga
+essa linha a esse `sku` (`validar(..., vinculos=...)`). O «produto errado com
+preco certo» precisa de que o preco de outro `sku` saia na linha, e a camada 2
+so o aceita com um *fact* `price` **deste** `sku`; e o nome de outro produto na
+linha da `name_sku_mismatch`, porque o nome tem de resolver para um `sku` do
+vinculo. O §6.3 do `docs/tecnica/05` ficou emendado no mesmo PR.
 
 **3. Um bloco `text` com digitos **levanta**.** E a regra do §9.1 («o modelo nao
 escreve numeros em prosa») imposta no sitio onde e barata. Degradar em silencio —
@@ -167,6 +172,9 @@ class Renderizacao:
 
     texto: str
     botoes: tuple[str, ...] = ()
+    #: KAM-358. `(linha, sku)` de cada linha de `item`: o vinculo que o texto ja
+    #: nao mostra, e que a camada 2 recebe (ver a decisao 2 do cabecalho).
+    vinculos: tuple[tuple[str, str], ...] = ()
 
 
 def em_luanda(iso_utc: str) -> datetime.datetime:
@@ -303,8 +311,8 @@ def _item(bloco: dict, facts: tuple[Any, ...], por_sku: dict[str, Oferta]) -> st
             f"{desconhecidos} nao sao campos de `item`: {list(CAMPOS_DE_ITEM)}"
         )
 
-    # O `sku` vem sempre primeiro (ver a decisao 2 do cabecalho).
-    partes = [sku]
+    # O `sku` fica no vinculo e nao no texto (decisao 2 do cabecalho, KAM-358).
+    partes: list[str] = []
     for campo in mostrar:
         if campo == "name":
             partes.append(oferta.nome)
@@ -322,8 +330,12 @@ def _item(bloco: dict, facts: tuple[Any, ...], por_sku: dict[str, Oferta]) -> st
             quantos = _inteiro(fact.value) if fact is not None else None
             if quantos is None:
                 raise BlocoInvalidoError(f"sem *fact* `stock` inteiro para {sku!r}")
-            # KAM-334: com o *fact* `stock` real chega o «1», e «1 unidades» lia-se mal.
-            partes.append("1 unidade" if quantos == 1 else f"{quantos} unidades")
+            # KAM-358 («Esconder os dois»): o numero exacto nao sai; so a falta.
+            partes.append("sem stock" if quantos <= 0 else "em stock")
+    if not partes:
+        # `show: []` e a lista dos pendentes ao dono (KAM-220): o lojista
+        # responde pelo `sku`, e a decisao do KAM-358 e sobre o que o cliente ve.
+        return sku
     return " - ".join(partes)
 
 
@@ -336,6 +348,7 @@ def renderizar(
     por_sku = {o.sku: o for o in ofertas}
     linhas: list[str] = []
     botoes: list[str] = []
+    vinculos: list[tuple[str, str]] = []
 
     for bloco in blocos:
         if not isinstance(bloco, dict):
@@ -366,6 +379,7 @@ def renderizar(
             linhas.append(texto)
         elif tipo == "item":
             linhas.append(_item(bloco, facts, por_sku))
+            vinculos.append((linhas[-1], bloco["sku"]))
         elif tipo == "total":
             fact = _fact(facts, kind="total", fact_id=_exigir_fact_id(bloco))
             centimos = _inteiro(fact.value) if fact is not None else None
@@ -395,4 +409,6 @@ def renderizar(
                 )
             botoes.extend(ids)
 
-    return Renderizacao(texto="\n".join(linhas), botoes=tuple(botoes))
+    return Renderizacao(
+        texto="\n".join(linhas), botoes=tuple(botoes), vinculos=tuple(vinculos)
+    )

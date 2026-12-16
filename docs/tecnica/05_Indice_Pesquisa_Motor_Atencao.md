@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Técnica — Índice, Pesquisa e Motor de Atenção (IDX) |
-| Versão | 1.4 |
+| Versão | 1.5 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../exploracao/11-arquitetura-detalhada-engenharia.md` §7, `../exploracao/13-big-picture-ecossistema.md` §9.1, `../exploracao/06-expansao-plataforma.md`, `../exploracao/03-modelo-plataforma-google-angola.md` |
@@ -265,7 +265,7 @@ ORDER BY c.o_score DESC, v.preco_minor ASC
 LIMIT 3;
 ```
 
-Contrato de saída da tool: `[{sku, product_ref, nome, preco_minor, preco_tipo ('fixo'|'a_partir_de'|'sob_consulta'), disponivel, fonte:'registo', lido_em}]`. `preco_minor` vem em cêntimos de AOA (dicionário §2), não em Kz inteiros. O validador de citação (doc 02) aceita **só** `sku` e números presentes neste *output*; resposta com `sku` ausente é rejeitada (cobre «produto errado com preço certo», a lacuna que o ADR-007 assinala). Se o filtro vivo deixar < 3 resultados, o AGR oferece os *indisponíveis* marcados «sem stock — avisar quando houver» e, com `max_preco_minor`, o mais próximo acima do limite.
+Contrato de saída da tool: `[{sku, product_ref, nome, preco_minor, preco_tipo ('fixo'|'a_partir_de'|'sob_consulta'), disponivel, fonte:'registo', lido_em}]`. `preco_minor` vem em cêntimos de AOA (dicionário §2), não em Kz inteiros. O validador de citação (doc 02) aceita **só** `sku` e números presentes neste *output*; uma linha de produto sem `sku` que a ligue é rejeitada (cobre «produto errado com preço certo», a lacuna que o ADR-007 assinala). **Emenda do KAM-358** (decisão do fundador de 2026-12-15, «Esconder os dois»): o `sku` deixa de aparecer no texto ao cliente, que vê o nome e o preço; a ligação faz-se pela estrutura do bloco `item` — o *renderer* entrega ao validador o `sku` de cada linha que escreveu, e o preço só passa com o *fact* `price` desse `sku`. O stock exacto também não aparece: só «sem stock», quando falta. Se o filtro vivo deixar < 3 resultados, o AGR oferece os *indisponíveis* marcados «sem stock — avisar quando houver» e, com `max_preco_minor`, o mais próximo acima do limite.
 
 ### 6.4 Teste executável (CI)
 ```sql
@@ -677,3 +677,4 @@ Por tenant e por dia (`dat.metricas_pesquisa`, doc 06): consultas, `resultado` (
 | 1.2 | Outubro 2026 | KAM-128: As **12** referências aos documentos irmãos de `docs/tecnica/` passam a resolver: eram relativas à antiga raiz do conjunto e, depois de a árvore passar para `docs/`, não resolviam de posição nenhuma. Linha acrescentada pelo **KAM-146**, que paga as onze que o KAM-128 não escreveu. | Equipa KAMBÁ |
 | 1.3 | Outubro 2026 | **KAM-139** (variantes vivas do dicionário): §5.1, §5.2, §6.3, §9.3, §11, §12.3 e §14.1 passam a usar `preco_minor` e `preco_tipo = 'fixo'` (dicionário §3.3), em vez do nome em Kz e do valor antigos. A troca muda a **unidade**, não só o nome: os valores de exemplo são multiplicados por 100 (cêntimos de AOA, dicionário §2) e os tipos SQL passam de `int` a `bigint`. Os derivados em `*_kz` (máximo, mínimo e alvo de preço na normalização; mínimo de valor para rever em §9.3), que o *gate* não apanha por não estarem registados, seguem a mesma regra `*_kz` → `*_minor`. | Equipa KAMBÁ |
 | 1.4 | Outubro 2026 | KAM-140: §12 (A4) — `consent_event.finalidade` passa a `purpose`, que é o nome da forma de referência (`10` §7.2). Era um campo da forma abandonada. Que valores o domínio tem é o KAM-159. | Equipa KAMBÁ |
+| 1.5 | Dezembro 2026 | **KAM-358** (decisão do fundador de 2026-12-15, «Esconder os dois»): §6.3 — o `sku` e o stock exacto deixam de aparecer no texto ao cliente; o vínculo `sku`<->preço que o validador exige passa a vir da estrutura do bloco `item` (o *renderer* entrega o `sku` de cada linha), e o stock só aparece como «sem stock». | Equipa KAMBÁ (redigido por agente) |

@@ -710,7 +710,7 @@ class TestContratoDoSubGrafo(unittest.TestCase):
         KAM-290 mudou dois nos sem acrescentar nenhum, e subiu so a *correccao*,
         e o KAM-318 (o «paguei» no `order_status`) outra vez.
         """
-        self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.3.2")
+        self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.4.0")
 
     def test_o_grafo_compilado_tem_as_arestas_novas(self) -> None:
         grafo, _, _, _, _ = montar()

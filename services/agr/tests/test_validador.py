@@ -393,12 +393,15 @@ class _ComCatalogo(unittest.TestCase):
         self.facts = ca.facts()
         self.ofertas = ca.OFERTAS
 
-    def validar(self, texto: str, literais: tuple[int, ...] = ()) -> veredicto.Verdict:
+    def validar(
+        self, texto: str, literais: tuple[int, ...] = (), vinculos: tuple = ()
+    ) -> veredicto.Verdict:
         return veredicto.validar(
             texto,
             self.facts,
             veredicto.Policy(allowed_literals=literais),
             self.ofertas,
+            vinculos=vinculos,
         )
 
 
@@ -626,7 +629,7 @@ class TestRenderer(_ComCatalogo):
         self.assertEqual(
             out.texto,
             "Encontrei estas opcoes para si:\n"
-            "SKU-100 - Camisa Azul - 12 500 Kz - 3 unidades\n"
+            "Camisa Azul - 12 500 Kz - em stock\n"
             "Total: 21 500 Kz\n"
             "14/11/2026 às 14h30",
         )
@@ -647,13 +650,21 @@ class TestRenderer(_ComCatalogo):
             render.renderizar([{"type": "text", "text": "Custa 12 500 Kz"}])
 
     def test_um_item_leva_sempre_o_sku(self) -> None:
-        """O §6.3: «resposta com `sku` ausente e rejeitada»."""
+        """O §6.3 (emenda do KAM-358): o `sku` vai no vinculo e nao no texto."""
         out = render.renderizar(
             [{"type": "item", "sku": "SKU-100", "show": ["name"]}],
             self.facts,
             self.ofertas,
         )
-        self.assertTrue(out.texto.startswith("SKU-100"))
+        self.assertEqual(out.texto, "Camisa Azul")
+        self.assertEqual(out.vinculos, (("Camisa Azul", "SKU-100"),))
+
+    def test_um_item_sem_campos_mostra_o_sku(self) -> None:
+        """A lista dos pendentes ao dono (KAM-220): o lojista responde pelo `sku`."""
+        out = render.renderizar(
+            [{"type": "item", "sku": "SKU-100", "show": []}], self.facts, self.ofertas
+        )
+        self.assertEqual(out.texto, "SKU-100")
 
     def test_item_sem_sku_levanta(self) -> None:
         with self.assertRaises(render.BlocoInvalidoError):
@@ -774,14 +785,14 @@ class TestIdaEVolta(_ComCatalogo):
 
     def test_o_que_o_renderer_escreve_passa_o_validador(self) -> None:
         out = render.renderizar(self._blocos_de_tudo(), self.facts, self.ofertas)
-        ver = self.validar(out.texto)
+        ver = self.validar(out.texto, vinculos=out.vinculos)
         self.assertTrue(ver.ok, f"o renderer falhou o seu validador: {ver.errors}")
 
     def test_cada_bloco_sozinho_tambem_passa(self) -> None:
         for bloco in self._blocos_de_tudo():
             with self.subTest(bloco=bloco.get("type"), sku=bloco.get("sku")):
                 out = render.renderizar([bloco], self.facts, self.ofertas)
-                self.assertTrue(self.validar(out.texto).ok)
+                self.assertTrue(self.validar(out.texto, vinculos=out.vinculos).ok)
 
     def test_um_fact_trocado_quebra_a_ida_e_volta(self) -> None:
         """O controlo negativo da integracao: sem ele, `assertTrue(ok)` passaria
@@ -798,7 +809,9 @@ class TestIdaEVolta(_ComCatalogo):
             )
             for f in self.facts
         )
-        ver = veredicto.validar(out.texto, outros, veredicto.Policy(), self.ofertas)
+        ver = veredicto.validar(
+            out.texto, outros, veredicto.Policy(), self.ofertas, vinculos=out.vinculos
+        )
         self.assertFalse(ver.ok)
 
 
@@ -1145,7 +1158,7 @@ class TestCorreccoesDaRevisao(_ComCatalogo):
             self.facts,
             self.ofertas,
         )
-        self.assertTrue(self.validar(saida.texto).ok)
+        self.assertTrue(self.validar(saida.texto, vinculos=saida.vinculos).ok)
 
     def test_um_bloco_text_nao_leva_numeros_por_extenso(self) -> None:
         """«A camisa custa doze mil Kz» renderizava sem erro."""

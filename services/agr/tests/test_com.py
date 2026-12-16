@@ -597,7 +597,9 @@ class TestPrecoENomeComOExecutorReal(unittest.TestCase):
         grafo, _, backend, saida, _ = montar(backend=backend_com_o_executor_real())
         correr(grafo, estado_de("quanto custa a camisa azul?"))
         self.assertEqual(backend.chamadas.get("get_price_stock"), 1)
-        self.assertIn("SKU-100 - Camisa Azul - 12 500 Kz", saida.textos[-1])
+        # KAM-358 («Esconder os dois»): o nome e o preco, sem o `sku`.
+        self.assertIn("Camisa Azul - 12 500 Kz", saida.textos[-1])
+        self.assertNotIn("SKU-100", saida.textos[-1])
 
     def test_a_negociacao_do_kam_220_diz_o_nome(self) -> None:
         """«e com 10% de desconto?» nao nomeia produto: o nome vem do executor real."""
@@ -618,7 +620,7 @@ class TestPrecoENomeComOExecutorReal(unittest.TestCase):
         final = _Conversa(grafo).turno("e com 10% de desconto?")
         self.assertEqual(backend.chamadas.get("get_price_stock"), 1)
         texto = saida.textos[-1]
-        self.assertIn("SKU-300 - Fato por medida", texto)
+        self.assertIn("Fato por medida - preço sob consulta", texto)
         # O validador continua a morder: nenhum numero fora das linhas `item`.
         self.assertIsNone(re.search(r"\d", _sem_linhas_de_item(texto)))
         self.assertTrue(final["draft"]["ok"])
@@ -643,7 +645,7 @@ class TestPrecoENomeComOExecutorReal(unittest.TestCase):
         grafo, saida, _ = _vendedor(_Pedidos(), porta, backend=backend)
         _Conversa(grafo).turno("e com 10% de desconto?")
         self.assertEqual(backend.chamadas.get("get_price_stock"), 1)
-        self.assertIn("SKU-100 - Camisa Azul - 12 500 Kz", saida.textos[-1])
+        self.assertIn("Camisa Azul - 12 500 Kz", saida.textos[-1])
         self.assertNotIn("sob consulta", saida.textos[-1])
 
     def test_o_duplo_tem_a_forma_do_executor_real(self) -> None:
@@ -707,10 +709,12 @@ class TestStockComOExecutorReal(unittest.TestCase):
         from test_vendedor import correr, estado_de, montar  # type: ignore[import-not-found]
 
         grafo, _, backend, saida, _ = montar(backend=backend_com_o_executor_real())
-        correr(grafo, estado_de("quanto custa a camisa azul?"))
+        final = correr(grafo, estado_de("quanto custa a camisa azul?"))
         self.assertEqual(backend.chamadas.get("get_price_stock"), 1)
-        # A quantidade servida e 8 com uma reservada: o numero e a diferenca.
-        self.assertIn("SKU-100 - Camisa Azul - 12 500 Kz - 7 unidades", saida.textos[-1])
+        # A quantidade servida e 8 com uma reservada: o *fact* e a diferenca. Desde o
+        # KAM-358 («Esconder os dois») o numero nao sai ao cliente.
+        self.assertEqual([f.value for f in final["facts"] if f.kind == "stock"], [7])
+        self.assertNotIn("7 unidades", saida.textos[-1])
 
     def test_sem_garantido_ou_sem_quantidade_nao_ha_fact_stock(self) -> None:
         from kamba_agr.tls.especificacoes import Pedido
@@ -749,7 +753,8 @@ class TestStockComOExecutorReal(unittest.TestCase):
             facts,
             (Oferta(sku="SKU-1", nome="Sapatos", preco_tipo="fixo"),),
         ).texto
-        self.assertEqual(texto, "SKU-1 - Sapatos - 1 000 Kz - 1 unidade")
+        # KAM-358 («Esconder os dois»): o stock sai sem numero.
+        self.assertEqual(texto, "Sapatos - 1 000 Kz - em stock")
 
     def test_um_valor_que_nao_e_so_digitos_nao_vira_numero(self) -> None:
         from kamba_agr.tls.com import _livre

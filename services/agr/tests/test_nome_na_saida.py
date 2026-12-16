@@ -35,7 +35,8 @@ RAIZ = Path(__file__).resolve().parents[3]
 #: Nomes que a guarda de saida recusa na linha de artigo desde o KAM-295: dez
 #: digitos ligados por barras, e nove ligados por espacos e por um ponto final.
 RECUSADO: str = "Sapatilha tamanhos 36/37/38/39/40 azul"
-#: Oito digitos no nome: so passam a nove com o stock ao lado («- 5 unidades»).
+#: Oito digitos no nome: passavam a nove com o stock ao lado («- 5 unidades»).
+#: Desde o KAM-358 («Esconder os dois») o stock nao leva numero, e o nome sai.
 RECUSADO_SO_COM_O_STOCK: str = "Bloco 12 34 56 78 ."
 #: Nomes de catalogo com digitos que continuam a sair (medidos no KAM-295).
 QUE_SAEM: tuple[str, ...] = ("Pneu 205/55/16 radial", "Televisor 55 polegadas", "Vestido 2 pecas")
@@ -65,18 +66,20 @@ class TestAPergunta(unittest.TestCase):
 
     def test_cada_forma_da_linha_conta_e_o_stock_tambem(self) -> None:
         # So o nome, ou o nome e o preco: oito digitos, sai. Com o stock ao lado
-        # sao nove, e e uma das formas que o Vendedor escreve (`_mostrar_de`).
+        # eram nove; desde o KAM-358 o stock sai «em stock» ou «sem stock», sem
+        # numero, e o nome sai em todas as formas.
         self.assertFalse(nome_nao_sai("cat-1", RECUSADO_SO_COM_O_STOCK, "fixo", preco_minor=1_200_000))
-        self.assertTrue(nome_nao_sai("cat-1", RECUSADO_SO_COM_O_STOCK, "fixo", preco_minor=1_200_000, stock=5))
+        self.assertFalse(nome_nao_sai("cat-1", RECUSADO_SO_COM_O_STOCK, "fixo", preco_minor=1_200_000, stock=5))
+        self.assertFalse(nome_nao_sai("cat-1", RECUSADO_SO_COM_O_STOCK, "fixo", preco_minor=1_200_000, stock=0))
 
     def test_a_pergunta_e_feita_a_guarda_e_nao_a_uma_copia(self) -> None:
         # Com a guarda a dizer `ok` a tudo, o aviso desaparece: nao ha outra regra.
         with mock.patch.object(nome_na_saida, "veredicto_de_saida", return_value="ok") as guarda:
             self.assertFalse(nome_nao_sai("cat-1", RECUSADO, "fixo", preco_minor=1_200_000, stock=5))
-        # E o que lhe chega e a linha do *renderer*, com o `sku` e o nome como
-        # o Vendedor os passa.
+        # E o que lhe chega e a linha do *renderer* (sem o `sku` nem o numero de
+        # stock desde o KAM-358), com o `sku` e o nome como o Vendedor os passa.
         linhas = [c.args[0] for c in guarda.call_args_list]
-        self.assertIn(f"cat-1 - {RECUSADO} - 12 000 Kz - 5 unidades", linhas)
+        self.assertIn(f"{RECUSADO} - 12 000 Kz - em stock", linhas)
         self.assertTrue(all(c.kwargs == {"skus": ("cat-1",), "designacoes": (RECUSADO,)} for c in guarda.call_args_list))
 
     def test_nomes_que_saem_nao_levam_aviso(self) -> None:
@@ -160,10 +163,11 @@ class TestPelaTool(_ComONome):
         self.assertIs(r.data["nome_nao_sai"], False)
 
     def test_o_preco_e_o_stock_do_rascunho_chegam_a_pergunta(self) -> None:
-        # Este nome so nao sai com o stock ao lado: o aviso depende de a tool
-        # passar o stock do rascunho (cinco unidades, de `_ate_ao_rascunho`).
+        # Este nome so nao saia com o numero de stock ao lado; desde o KAM-358 o
+        # stock nao leva numero, e o nome sai. O stock do rascunho continua a
+        # chegar a pergunta (cinco unidades, de `_ate_ao_rascunho`).
         ingestao, r = self._rascunho(RECUSADO_SO_COM_O_STOCK)
-        self.assertIs(r.data["nome_nao_sai"], True)
+        self.assertIs(r.data["nome_nao_sai"], False)
         self.assertEqual(self.m.repo.ler(A, ingestao).campos["stock"].valor, "5")  # type: ignore[union-attr]
 
 

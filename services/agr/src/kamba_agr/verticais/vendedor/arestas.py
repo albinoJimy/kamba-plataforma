@@ -84,7 +84,12 @@ from langgraph.graph import END, START
 #: **1.3.2:** o KAM-318 muda o que o `order_status` faz — um «paguei» declara o
 #: pagamento manual pela `declarar_pagamento` — e da-lhe dois avisos. *Patch*,
 #: pela regra do 1.3.1: nenhum no, aresta ou campo do estado entra ou sai.
-VERSAO_DO_GRAFO: Final = "1.3.2"
+#:
+#: **1.4.0:** o KAM-358 acrescenta um campo ao estado que atravessa turnos
+#: (`ultima_oferta`) e o aviso `ARTIGO_EM_FALTA`, atras da flag
+#: `KAMBA_JORNADA_DO_VENDEDOR`. Nao e *patch* pela leitura do 1.3.2 (um campo do
+#: estado entra); nao e *major*: um *checkpoint* da 1.3.2 le-se sem ele.
+VERSAO_DO_GRAFO: Final = "1.4.0"
 
 #: O numero de linhas da tabela de §7.3. Afirma-se para que o numero do criterio
 #: 1 continue verificavel depois de alguem perceber que as arestas sao mais.
@@ -208,6 +213,12 @@ STALE_CONFIRMATION: Final = "STALE_CONFIRMATION"
 #: nenhuma linha de auditoria pode levar.
 REFERENCIA_EM_FALTA: Final = "REFERENCIA_EM_FALTA"
 
+#: Um pedido de compra que nao nomeia o artigo, sem oferta recente a que se
+#: refira (KAM-358, «quero comprar 1»). Pela razao do `REFERENCIA_EM_FALTA`:
+#: «nao me disse qual» nao e «nao existe», e o `NOT_FOUND` dizia ao cliente que o
+#: artigo nao existia. Nasce no `cart_build`, so com a flag da jornada ligada.
+ARTIGO_EM_FALTA: Final = "ARTIGO_EM_FALTA"
+
 #: As tres perguntas da normalizacao PT-AO (KAM-062, `docs/tecnica/05` §5). O
 #: `search_catalog` devolve-as e o `retrieve` poe-nas aqui; o `unknown_reply`
 #: faz **uma** delas, pela ordem desta tupla. Nao sao erros de tool, pela razao
@@ -270,6 +281,7 @@ AVISOS: Final = (
     STALE_CONFIRMATION,
     REFERENCIA_EM_FALTA,
     *PERGUNTAS_DO_IDX,
+    ARTIGO_EM_FALTA,
     *AVISOS_DO_ORCAMENTO,
     *AVISOS_DO_PAGAMENTO,
 )
