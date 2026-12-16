@@ -59,6 +59,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      packages: read
       id-token: write
     steps:
       - uses: actions/checkout@v5
@@ -71,6 +72,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      packages: read
       id-token: write
     steps:
       - uses: actions/checkout@v5
@@ -168,6 +170,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      packages: read
       id-token: write
     steps:
       - uses: actions/checkout@v5
@@ -224,6 +227,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      packages: read
       id-token: write
     steps:
       - uses: actions/checkout@v5
@@ -270,6 +274,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      packages: read
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/preparar
@@ -284,6 +289,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      packages: read
     steps:
       - uses: actions/checkout@v5
         with:
@@ -306,6 +312,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      packages: read
     steps:
       - uses: actions/checkout@v5
         with:
@@ -348,6 +355,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      packages: read
     steps:
       - uses: actions/checkout@v5
       # A toolchain inteira e nao so o Python: o gate 5 arranca os servicos
@@ -453,6 +461,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      packages: read
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/preparar
@@ -492,6 +501,7 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
+      packages: read
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/preparar

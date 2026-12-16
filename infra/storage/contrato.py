@@ -55,7 +55,7 @@ TS_SUITE_DO_PAINEL = "tests/integracao/storage.painel.s3real.test.ts"
 #: `ci/supply-chain/imagens.yaml` (`fontes_adicionais`): `make supply-chain`
 #: falha se o digest daqui deixar de ser o do inventario (KAM-067).
 IMAGEM_NODE = (
-    "node:24.21.0-trixie-slim"
+    "ghcr.io/albinojimy/kamba/espelho/node:24.21.0-trixie-slim"
     "@sha256:173f125896c3b47ddf056734c7ea789d04595a6a08769a8f78e0df642781fb66"
 )
 

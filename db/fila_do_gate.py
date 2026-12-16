@@ -24,7 +24,7 @@ import subprocess
 #: falha se o digest daqui deixar de ser o do inventario. A imagem e a omissao
 #: da decisao aberta D12 (Redis ou Valkey), nao uma escolha deste ticket.
 IMAGEM = (
-    "valkey/valkey:9.1.2-trixie"
+    "ghcr.io/albinojimy/kamba/espelho/valkey/valkey:9.1.2-trixie"
     "@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd"
 )
 

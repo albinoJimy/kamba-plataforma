@@ -60,7 +60,7 @@ from .lint import ALLOWLIST, PROD, ConfiguracaoInvalida
 #: traz digest novo: e a mesma constante que `db/tests_*` usam para o Node.
 #: Declarada em `fontes_adicionais` de `ci/supply-chain/imagens.yaml`.
 IMAGEM_SONDA = (
-    "python:3.12-slim-trixie"
+    "ghcr.io/albinojimy/kamba/espelho/python:3.12-slim-trixie"
     "@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1"
 )
 
