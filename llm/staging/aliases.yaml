@@ -13,10 +13,11 @@
 # arranca com a chave de um fornecedor e nao pede as outras duas (criterio 3 do
 # KAM-275). Por isso o `kamba-chat` tem aqui uma linha so, sem *fallback*.
 #
-# **So o `screening-nano` e usado nesta onda** (ADR-L013 §7): o Vendedor nao
-# recebe o modelo, o `kamba-embed` esta fora pela ADR-L012, a visao esta fora
-# pela linha (i), e o classificador de guarda ninguem o constroi. Os outros quatro
-# ficam `declarada`, com o credor que ja tinham no `llm/aliases.yaml`.
+# **O `screening-nano` e o `kamba-router` sao os usados** (ADR-L013 §7; o
+# `kamba-router` desde o KAM-359, com os dois classificadores do Vendedor ligados
+# pela `KAMBA_CLASSIFICADORES_DO_VENDEDOR`): o `kamba-embed` esta fora pela
+# ADR-L012 e a visao pela linha (i). Os outros tres ficam `declarada`, com o
+# credor que ja tinham no `llm/aliases.yaml`.
 #
 # **O fornecedor, o modelo e o tecto sao do fundador** (KAM-275, criterio 1), e
 # decidiu-os a 2026-12-02: Anthropic, `claude-haiku-5-5`, e 5 USD por mes na
@@ -28,7 +29,7 @@
 # resposta do fornecedor so a mede a primeira chamada com a chave verdadeira.
 
 version: 1
-versao: "1.1.1"
+versao: "1.2.0"
 
 router_settings:
   num_retries: 1
@@ -40,10 +41,13 @@ aliases:
     papel: router
     timeout: 8
     max_tokens: 16
-    estado: declarada
-    credor: KAM-040
+    estado: ligada
     razao: >-
-      Nao usado na primeira onda. O mesmo papel e tecto do llm/aliases.yaml.
+      Classificar a intencao do Vendedor e a guarda de entrada, so quando as
+      regras nao decidem (KAM-359, os dois classificadores ligados ao processo).
+      Modelo escolhido pelo fundador a 2026-12-16 (KAM-359, D1). O
+      `sem_raciocinio` pela razao do screening-nano: o tecto de 16 tokens e de
+      uma palavra.
   - nome: kamba-chat
     papel: chat
     timeout: 20
@@ -83,8 +87,8 @@ fornecedores:
   - alias: kamba-router
     ordem: 1
     fornecedor: anthropic
-    modelo: por_decidir
-    credor: KAM-040
+    modelo: claude-haiku-5-5
+    sem_raciocinio: true
   - alias: kamba-chat
     ordem: 1
     fornecedor: anthropic

@@ -172,6 +172,7 @@ def compilar(
     verticais: Mapping[str, Any],
     portas: Mapping[str, Any],
     dependencias: Callable[..., Any] | None = None,
+    por_vertical: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> dict[str, Grafo]:
     """Um grafo compilado por vertical, com as mesmas portas em todas.
 
@@ -179,6 +180,9 @@ def compilar(
     o resto e do processo e e o mesmo objecto para as duas — um disjuntor por
     grafo dava a cada vertical um contador proprio, e dois contadores a metade
     do caminho nunca abrem (a nota da ToolLayer no `__main__`).
+
+    `por_vertical` (KAM-359) junta portas a **uma** vertical: os classificadores
+    do Vendedor tem o dominio de intencoes dele, e o Servicos e o Dono tem outros.
     """
     exigir_portas_coerentes(portas)
     if dependencias is None:
@@ -188,7 +192,7 @@ def compilar(
         deps = dependencias(
             persona=vertical.persona.model_dump(exclude_none=True),
             tools_permitidas=tuple(vertical.tools),
-            **portas,
+            **{**portas, **(por_vertical or {}).get(identificador, {})},
         )
         grafos[identificador] = importar_build_graph(vertical.graph)(deps)
     return grafos

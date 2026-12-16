@@ -152,6 +152,18 @@ def _com_pergunta(codigo: str) -> BackendDeEnsaio:
     return ComPergunta()
 
 
+def _grava_consultas() -> tuple[BackendDeEnsaio, list[str]]:
+    """Um duplo que regista a `query` de cada `search_catalog` (KAM-355)."""
+    consultas: list[str] = []
+
+    class Grava(BackendDeEnsaio):
+        def search_catalog(self, pedido):  # noqa: N805
+            consultas.append(pedido.args.query)
+            return super().search_catalog(pedido)
+
+    return Grava(), consultas
+
+
 def montar(
     *,
     backend: BackendDeEnsaio | None = None,
@@ -1326,6 +1338,21 @@ class TestOutrosNos(unittest.TestCase):
         self.assertEqual(final["ofertas"], ())
         self.assertEqual(backend.chamadas["search_catalog"], 1)
         self.assertIn("Não encontrei nada no catálogo", saida.textos[0])
+
+    def test_o_retrieve_passa_ao_search_catalog_o_tecto_do_texto(self) -> None:
+        """KAM-355: o tecto que o cliente diz chega **intacto** à `query`.
+
+        O filtro vive no IDX — a normalização KAM-062 tira o tecto do texto e o
+        `pesquisar` aplica-o na oferta viva (medido no `db/tests_produtos`). O
+        `retrieve` só não o pode deixar cair, e era essa a premissa que o bloco do
+        ticket corrige: ele já manda o texto cru. Este guarda prende isso contra
+        um `_query_de` que um dia tire os números da frase. Chama o nó directo,
+        para não depender do encaminhamento.
+        """
+        backend, consultas = _grava_consultas()
+        _grafo, deps, *_ = montar(backend=backend)
+        asyncio.run(nos_mod.retrieve(deps)(estado_de("tem arroz até 20 mil kz?")))
+        self.assertEqual(consultas, ["tem arroz até 20 mil kz?"])
 
     def test_a_pergunta_da_normalizacao_e_a_unica_mensagem(self) -> None:
         """KAM-062: o `search_catalog` pede uma pergunta e o turno faz so essa.
