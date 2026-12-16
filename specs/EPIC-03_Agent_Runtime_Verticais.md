@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.58 |
+| Versão | 1.59 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -18,7 +18,7 @@ O **Agent Runtime (AGR)** é o serviço que transforma uma mensagem já resolvid
 
 O epic existe porque é onde as quatro fundações não-negociáveis do produto se tornam verificáveis por teste: mediação total pelo runtime, números só de tools, dinheiro só por evento, e verticais como configuração validadas pela **regra de dois** (Vendedor + Serviços, ADR-012). Dá corpo aos dois grafos do Piloto (tabela de arestas de `../docs/tecnica/02` §7.3 para o Vendedor; diagrama de §8.1 para os Serviços), ao padrão de dois nós para `interrupt()` idempotente (handoff), à voz com fallback a humano, ao modo determinístico sem LLM e ao dataset *golden* PT-AO como gate de deploy. Piloto = **só Fluxo A**: a persona `assistente` (Fluxo B) não é registada em produção (ADR-011).
 
-Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **41 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186) e 28 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 a KAM-292, KAM-295, KAM-299, KAM-301, KAM-302, KAM-323, KAM-330, KAM-338, KAM-340, KAM-341, KAM-357, KAM-358, KAM-359). Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
+Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **42 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186) e 29 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 a KAM-292, KAM-295, KAM-299, KAM-301, KAM-302, KAM-323, KAM-330, KAM-338, KAM-340, KAM-341, KAM-357, KAM-358, KAM-359, KAM-364). Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
 
 ---
 
@@ -82,6 +82,7 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | KAM-357 | A apresentação do produto ao cliente não leva imagem | feature | M | P2 | KAM-031, KAM-032 |
 | KAM-358 | O Vendedor responde mal a «olá», a «quero comprar 1» e acaba o artigo sem passo seguinte | fix | M | P1 | KAM-031, KAM-341 |
 | KAM-359 | Os dois classificadores LLM do Vendedor ligados ao processo do AGR | feature | L | P1 | KAM-030, KAM-033, KAM-037 |
+| KAM-364 | Um `destino_negado` na guarda e no `classify` do Vendedor vale como modelo desligado, sem degradar o turno | fix | S | P1 | KAM-359, KAM-037 |
 
 ---
 
@@ -2800,7 +2801,7 @@ Testes: unit, integração, isolamento, golden de voz. PR com o template §7. Co
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-031, KAM-160 |
-| Bloqueia | KAM-359 |
+| Bloqueia | KAM-359, KAM-364 |
 | Responsável sugerido | Engenheiro de Runtime/IA |
 | Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§14, §13.3), `../docs/tecnica/00_Arquitectura_Solucao.md` (princípio 12, §7), ADR-002, ADR-007 |
 
@@ -7841,7 +7842,7 @@ Testes: a suite do AGR e o lint_cliente.
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-030, KAM-033, KAM-037 |
-| Bloqueia | KAM-363 |
+| Bloqueia | KAM-363, KAM-364 |
 | Responsável sugerido | Engenheiro de Runtime/IA |
 | Documentos de referência | `../services/agr/src/kamba_agr/__main__.py` (`grafo_porta_por_ligar`, `llm_gateway_pronto`), `../services/agr/src/kamba_agr/verticais/vendedor/nos.py` (`Dependencias.classificador`, `classificador_de_guarda`, `classify`), `../services/agr/src/kamba_agr/degradacao.py`, `../docs/tecnica/02` §15.1, §8.4 |
 
@@ -7913,6 +7914,67 @@ Testes: a suite do AGR, e em staging o dat.llm_call_log.
 | 7 — em *staging* | **por medir** | Depois da fusão e da aplicação em `staging`: `dat.llm_call_log` com linhas e uma conversa com uma intenção que só o modelo decide |
 
 **Revisão adversarial.** Um subagente sobre o diff `dd42d308..c6c9cf97`: nove achados, seis confirmados. Corrigidos: uma falha da guarda não degradava o turno e o `classify` voltava ao modelo (duas esperas pelo tecto, duas falhas no disjuntor); as chamadas ocupavam o executor por omissão; nada impedia a flag em `prod`; o arranque deixava de dizer que o Serviços e o Dono continuam sem classificador; o caminho do arranque não tinha ensaio; e a docstring do *golden* e o nome da flag no dicionário. Fica escrito como limite o cancelamento a meio (A6); o `comprar` do modelo (A7) ficou MORTO, porque o `propose_cart` não reserva. A recusa em `prod` do A3 saiu pela D2 do fundador.
+
+---
+
+## KAM-364 — Um `destino_negado` na guarda e no `classify` do Vendedor vale como modelo desligado, sem degradar o turno
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-03 — Agent Runtime e Verticais |
+| Fase | 1 |
+| Tipo | fix |
+| Prioridade | P1 |
+| Estimativa | S |
+| Dependências | KAM-359, KAM-037 |
+| Bloqueia | — |
+| Responsável sugerido | Equipa do AGR |
+| Documentos de referência | `../services/agr/src/kamba_agr/verticais/vendedor/nos.py` (`guard_in`, `_classificar_a_guarda`, `classify`), `../services/agr/src/kamba_agr/degradacao.py` (`registar_falha`, `MOTIVO_DESTINO`), `../services/agr/src/kamba_agr/llm/destinos.py`; blocos KAM-359 e KAM-363 |
+
+### Contexto
+
+Medido em `staging` a 2026-12-16, sobre `85bba9ca` (o #448): com a flag `KAMBA_CLASSIFICADORES_DO_VENDEDOR` ligada e
+sem destino para a finalidade `conversa`, cada chamada da guarda saiu em `destino_negado`, e o turno degradou (achado
+A1 do KAM-359). «ola», «quero carregador» e «quero comprar 1» voltaram às respostas erradas que o KAM-358 corrigiu.
+Em `prod` a flag está ligada pela D2 do KAM-359 e **nenhum** destino de LLM está autorizado (ADR-008): sem este
+ticket, cada turno que as regras não decidam degradava em `prod`.
+
+**Decisão do fundador, 2026-12-16 («Sim, abrir ticket (Recomendado)»).** Um `destino_negado` não é o modelo em baixo:
+é o modelo que este *tenant* não tem. Vale como **modelo desligado** — o turno segue só pelas regras, como antes do
+#448. Uma falha real do modelo (`timeout`, erro do fornecedor) continua a degradar, como pediu a revisão (A1).
+
+### Objectivo
+
+Com a flag ligada e o destino negado, o Vendedor responde como com a flag desligada; com o destino autorizado e o
+modelo a falhar, degrada como hoje.
+
+### Critérios de Aceitação
+
+- [ ] Na guarda (`_classificar_a_guarda`), um `destino_negado` devolve o veredicto por omissão sem motivo de falha: o turno **não** degrada, e o `classify` segue pelas regras sem voltar ao modelo no mesmo turno.
+- [ ] No `classify`, um `destino_negado` segue pelas regras (o `outro` das regras, com as boas-vindas e a jornada do KAM-358) e não pelo `_degradar`.
+- [ ] Um `timeout` ou um erro do fornecedor continua a degradar o turno nos dois nós (A1 do KAM-359), e o disjuntor do KAM-037 conta-os como hoje; o `destino_negado` continua a não contar.
+- [ ] A linha de `dat.llm_call_log` do `destino_negado` continua a escrever-se (o `ClienteDeLlm` do KAM-030), e uma métrica ou registo diz que o turno correu sem modelo por destino.
+- [ ] Ensaio com o `ClienteDeLlm` real e o destino negado: os casos do KAM-358 («ola», o artigo, «quero comprar 1») dão as respostas certas com a flag ligada.
+
+### Detalhes Técnicos
+
+O motivo já se distingue: o `registar_falha` do `degradacao.py` devolve `MOTIVO_DESTINO` para o `destino_negado`, e é
+a única falha que não conta no disjuntor. Este ticket decide o que o nó faz com esse motivo, não o disjuntor.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Nenhum segredo, telefone, NIF, IBAN nem conteúdo de mensagem em ficheiro versionado.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-364 da KAMBÁ (destino_negado vale como modelo desligado).
+Lê specs/EPIC-03_Agent_Runtime_Verticais.md (blocos KAM-359 e KAM-364), services/agr/src/kamba_agr/verticais/vendedor/nos.py (guard_in, classify) e services/agr/src/kamba_agr/degradacao.py.
+Objectivo: com o destino negado, o Vendedor responde como sem a flag; uma falha real do modelo continua a degradar.
+Regras: o disjuntor do KAM-037 não muda; a linha de dat.llm_call_log continua a escrever-se.
+Testes: o ClienteDeLlm real com o destino negado, e os casos do KAM-358 com a flag ligada.
+```
 
 ---
 
@@ -8010,3 +8072,4 @@ Testes: a suite do AGR, e em staging o dat.llm_call_log.
 | 1.56 | Dezembro 2026 | Escrita como 1.55 e renumerada na integração, depois do KAM-357 (#445). **KAM-358** e **KAM-359** acrescentados, da conversa de teste do fundador em *staging* de 2026-12-15. O KAM-358 é entregue no mesmo PR, atrás da flag `KAMBA_JORNADA_DO_VENDEDOR`: a saudação, o artigo do turno anterior e o passo seguinte, com os textos devolvidos ao fundador (D1); o SKU e o stock exacto deixam de sair ao cliente pela decisão do fundador de 2026-12-15 (D2, «Esconder os dois»), com o vínculo `sku`<->preço a passar do texto para a estrutura do bloco e o §6.3 do `docs/tecnica/05` emendado (1.5). O KAM-359 é o credor da ligação dos dois classificadores que o critério 3 do KAM-039 escrevia «sem ticket no §4». O `Bloqueia` do KAM-030, do KAM-031, do KAM-033, do KAM-037 e do KAM-341 ganha-os. | Equipa KAMBÁ (redigido por agente) |
 | 1.57 | Dezembro 2026 | Escrita como 1.56 e renumerada na integração, depois do KAM-358 (#447). **KAM-359** entregue atrás da flag `KAMBA_CLASSIFICADORES_DO_VENDEDOR`, ligada em `staging` e em `prod` pela decisão do fundador de 2026-12-16 (D1 «claude-haiku-5-5 (Recomendado)», D2 «Staging e produção já»): o `classificador` de intenção (novo, `verticais/vendedor/classificador.py`, sem `confirmar`) e o `classificador_de_guarda` do KAM-033 ligados ao `ClienteDeLlm` só no grafo do Vendedor, com a chamada numa *thread* e o disjuntor do KAM-037. O *alias* fica `claude-haiku-5-5`, e o custo real mede-se na primeira semana de `staging`. | Equipa KAMBÁ (redigido por agente) |
 | 1.58 | Dezembro 2026 | O `Bloqueia` do **KAM-359** ganha o **KAM-363** (EPIC-07): a conversa de `staging` de 2026-12-16 deu `destino_negado` em cada chamada do `router`, por falta da linha da finalidade `conversa`. | Equipa KAMBÁ (redigido por agente) |
+| 1.59 | Dezembro 2026 | **KAM-364** acrescentado, pela decisão do fundador de 2026-12-16 («Sim, abrir ticket (Recomendado)»): um `destino_negado` na guarda e no `classify` do Vendedor vale como modelo desligado, e o turno segue só pelas regras; uma falha real do modelo continua a degradar (A1 do KAM-359). Medido em `staging` sobre `85bba9ca`: sem destino `conversa`, cada turno degradava. O `Bloqueia` do KAM-359 e do KAM-037 ganha o KAM-364. | Equipa KAMBÁ (redigido por agente) |
