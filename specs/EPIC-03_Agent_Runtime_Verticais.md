@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.55 |
+| Versão | 1.56 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -7798,20 +7798,35 @@ O `deps.classificador` e o `deps.classificador_de_guarda` ligados ao cliente de 
 
 ### Critérios de Aceitação
 
-- [ ] O `classificador` (`kamba-router`, §15.1) é chamado só quando as regras não decidem, e devolve uma das intenções do domínio; um valor fora dele é `outro`.
-- [ ] O `classificador_de_guarda` (§8.4) é chamado só quando as regras de entrada não decidem.
-- [ ] As duas chamadas passam pelo disjuntor por *tenant* do KAM-037: uma falha degrada o turno, que responde no mesmo turno pelo caminho determinístico.
-- [ ] Cada chamada deixa uma linha em `dat.llm_call_log`, sem texto do cliente.
-- [ ] Atrás de uma flag desligada por omissão; o arranque deixa de registar `grafo_porta_por_ligar` quando ela está ligada.
+- [x] O `classificador` (`kamba-router`, §15.1) é chamado só quando as regras não decidem, e devolve uma das intenções do domínio; um valor fora dele é `outro`. **O `confirmar` não está entre as que o modelo pode dar**: só o botão o dá.
+- [x] O `classificador_de_guarda` (§8.4) é chamado só quando as regras de entrada não decidem.
+- [x] As duas chamadas passam pelo disjuntor por *tenant* do KAM-037: uma falha degrada o turno, que responde no mesmo turno pelo caminho determinístico.
+- [x] Cada chamada deixa uma linha em `dat.llm_call_log`, sem texto do cliente.
+- [x] Atrás de uma flag desligada por omissão (`KAMBA_CLASSIFICADORES_DO_VENDEDOR`); o arranque deixa de registar `grafo_porta_por_ligar` quando ela está ligada. Só o grafo do Vendedor os recebe (`compilar(..., por_vertical=...)`): o Serviços e o Dono têm domínios de intenção próprios.
 - [ ] **Proposta ao fundador, com a medição:** o custo por turno (*tokens* e Kz) e a escolha do *alias*. A decisão é dele, e a flag não liga em `prod` antes dela.
 - [ ] Em *staging*, com a flag ligada, `dat.llm_call_log` tem linhas e uma conversa mostra uma intenção que só o modelo decide.
 
 A qualidade do classificador continua com o KAM-040.
 
+### Decisões do fundador (abertas)
+
+Medição do custo (2026-12-16). Os *prompts* do sistema têm 621 caracteres (intenção) e 636 (guarda); a mensagem do cliente entra delimitada (uns 80 caracteres numa frase curta, 1 000 no máximo, `COMPRIMENTO_MAXIMO`); a resposta é uma palavra, com o tecto de 16 *tokens* do `kamba-router`. A contagem de *tokens* é **INDÍCIO** (cerca de 3,5 caracteres por *token* em português; o *tokenizer* do fornecedor não foi corrido): por chamada, ~215 *tokens* de entrada numa frase curta e ~500 no máximo, e 1 a 16 de saída. Preços **CONFIRMADOS** em `llm/precos.yaml` (USD por 1M de *tokens*).
+
+| Modelo | Por chamada (frase curta) | Por turno, as duas chamadas | Máximo por turno | Por 1 000 turnos que vão ao modelo |
+|---|---|---|---|---|
+| `claude-haiku-5-5` (0,10 / 0,50) | ~0,000023 USD | ~0,000046 USD | ~0,00012 USD | ~0,05 USD |
+| `claude-sonnet-5-5` (2,00 / 10,00) | ~0,00046 USD | ~0,00092 USD | ~0,0023 USD | ~0,92 USD |
+
+Só os turnos que as regras não decidem vão ao modelo, e essa fracção **não está medida** (mede-se em `staging` com a flag ligada, pela contagem de linhas de `dat.llm_call_log` por turno). O valor em Kz depende de um câmbio que este ticket não fixa.
+
+- **D1 — o *alias* do `kamba-router`.** Proposta: `claude-haiku-5-5`, o modelo que o `screening-nano` já usa em `staging` (`llm/staging/aliases.yaml`, 1.1.1), com preço na tabela de `staging` e na de `prod`. Hoje o `kamba-router` está `por_decidir` nos dois ficheiros, e **ligar a flag antes disso degrada todos os turnos que as regras não decidem** (o proxy não tem modelo, a chamada falha e o disjuntor abre). Por isso a flag **não** está ligada no compose de `staging`. A escolha muda o `aliases.yaml` (com o *lock*) e é a do KAM-040 para a qualidade.
+- **D2 — o custo por turno**, pela tabela acima: aceitar o tecto, ou pedir um limite de chamadas por turno ou por *tenant* (o orçamento por *tenant* do KAM-030 já existe).
+- **Limite:** a minimização corre sem a `PortaDeCatalogo` (KAM-112): um nome de produto que se pareça com dado pessoal pode chegar mascarado ao modelo. A qualidade disto mede-se no *golden* (KAM-040).
+
 ### Definition of Done
 
-- [ ] Critérios satisfeitos ou devolvidos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem conteúdo de mensagem em ficheiro versionado.
+- [x] Critérios satisfeitos ou devolvidos, com o comando e a saída de cada medição registados.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem conteúdo de mensagem em ficheiro versionado.
 
 ### Handoff para Claude Code
 
@@ -7822,6 +7837,18 @@ Objectivo: ligar deps.classificador e deps.classificador_de_guarda ao cliente de
 Regras: o custo por turno e o alias são decisões do fundador — entrega a proposta com a medição; a flag não liga em prod antes.
 Testes: a suite do AGR, e em staging o dat.llm_call_log.
 ```
+
+### Verificação dos Critérios de Aceitação
+
+| Critério | Estado | Evidência |
+|---|---|---|
+| 1 — o classificador de intenção | **satisfeito** | `verticais/vendedor/classificador.py` (`ClassificadorDeIntencao`, `interpretar`, sem `confirmar`); `test_classificadores_do_vendedor`: `test_a_intencao_que_so_o_modelo_decide`, `test_uma_resposta_fora_da_lista_e_outro`, `test_uma_regra_que_decide_nao_chama_o_modelo`, `test_o_modelo_nunca_da_confirmar` |
+| 2 — o classificador de guarda | **satisfeito** | o `ClassificadorDeGuarda` do KAM-033, ligado; `test_cada_chamada_deixa_uma_linha_sem_o_texto_do_cliente` (a linha `guard_in`) |
+| 3 — o disjuntor | **satisfeito** | os nós já tinham o protocolo do KAM-037; a chamada passa a correr numa *thread* (`_fora_do_ciclo`), como o `screening`; `test_o_modelo_em_baixo_degrada_e_responde_no_mesmo_turno` |
+| 4 — a linha de `dat.llm_call_log` | **satisfeito** | pelo `ClienteDeLlm` do KAM-030 com a ligação de ensaio: uma linha por chamada, `papel` `router`, `no_grafo` `guard_in`/`classify`, `trace_id` igual ao `run_id` da `tool_audit`, e sem o texto do cliente (`test_cada_chamada_deixa_uma_linha_sem_o_texto_do_cliente`) |
+| 5 — a flag | **satisfeito** | `KAMBA_CLASSIFICADORES_DO_VENDEDOR`, `classificadores_do_vendedor` e o `por_ligar` do `__main__.py`; `TestAFlag`, `TestSoNoVendedor`; `compose_prod` declara a leitura opcional. Não está ligada em nenhum compose |
+| 6 — a proposta ao fundador | **por decidir** | D1 e D2 acima, com a medição |
+| 7 — em *staging* | **por medir** | Espera pela D1: com o `kamba-router` `por_decidir`, ligar a flag só produzia linhas de falha |
 
 ---
 
@@ -7916,3 +7943,4 @@ Testes: a suite do AGR, e em staging o dat.llm_call_log.
 | 1.53 | Dezembro 2026 | **KAM-340** acrescentado e entregue no mesmo PR: o AGR e o provisionamento das chaves pedem ao Doppler a configuração pelo *slug* (`stg`, `prd`), que o fundador confirmou a 2026-12-11; a guarda do KAM-010 aceita-o só para o seu ambiente. | Equipa KAMBÁ |
 | 1.54 | Dezembro 2026 | Escrita como 1.53 e renumerada na integração, depois do KAM-340 (#406). **KAM-341** acrescentado e entregue no mesmo PR: no teste da demo em *staging* de 2026-12-11, a oferta de colega saía sem botão, o «Continuar» do consentimento relia a frase do dia anterior e mostrava um carrinho antigo, «quero falar com dono» caía em `produto` e o «Cancelar» respondia com o texto de fora de âmbito. Os cinco ficam resolvidos. Para o da frase barrada pelo gate, a decisão do fundador de 2026-12-11 (opção A) é não a guardar: o «Continuar» recebe o convite para dizer o que procura. | Equipa KAMBÁ |
 | 1.55 | Dezembro 2026 | **KAM-358** e **KAM-359** acrescentados, da conversa de teste do fundador em *staging* de 2026-12-15. O KAM-358 é entregue no mesmo PR, atrás da flag `KAMBA_JORNADA_DO_VENDEDOR`: a saudação, o artigo do turno anterior e o passo seguinte, com os textos devolvidos ao fundador (D1); o SKU e o stock exacto deixam de sair ao cliente pela decisão do fundador de 2026-12-15 (D2, «Esconder os dois»), com o vínculo `sku`<->preço a passar do texto para a estrutura do bloco e o §6.3 do `docs/tecnica/05` emendado (1.5). O KAM-359 é o credor da ligação dos dois classificadores que o critério 3 do KAM-039 escrevia «sem ticket no §4». O `Bloqueia` do KAM-030, do KAM-031, do KAM-033, do KAM-037 e do KAM-341 ganha-os. | Equipa KAMBÁ (redigido por agente) |
+| 1.56 | Dezembro 2026 | **KAM-359** entregue atrás da flag `KAMBA_CLASSIFICADORES_DO_VENDEDOR`, desligada em todos os ambientes: o `classificador` de intenção (novo, `verticais/vendedor/classificador.py`, sem `confirmar`) e o `classificador_de_guarda` do KAM-033 ligados ao `ClienteDeLlm` só no grafo do Vendedor, com a chamada numa *thread* e o disjuntor do KAM-037. O *alias* do `kamba-router` e o custo por turno ficam com o fundador (D1, D2), com a medição no bloco. | Equipa KAMBÁ (redigido por agente) |
