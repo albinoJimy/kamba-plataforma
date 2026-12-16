@@ -700,24 +700,19 @@ class ConsumidorDeEventos:
         thread_id = thread_do_evento(envelope.tenant_id, contact_id)
         async with self._trancas.tomar(thread_id):
             conversa = await self._conversas.ler(envelope.tenant_id, contact_id)
-            if (
+            # KAM-361. **A referencia so sai depois de a resposta anterior ter
+            # saido**: a do turno que criou a encomenda («o seu pedido ficou
+            # registado») ja esta emitida — a tranca garante-o —, mas a fila do
+            # `outbound` pode entrega-la depois desta. Espera-se pela escada, como
+            # a encomenda que ainda nao transitou; o tecto do SQL larga a espera
+            # antes de a escada acabar na DLQ. A espera vai **dentro** do consumo,
+            # como `Adiar`: um duplicado sai `duplicado` antes dela (achado 4).
+            esperar = (
                 self._pagamento_depois_do_registo
                 and encomenda is not None
                 and conversa is not None
                 and conversa.resposta_por_entregar
-            ):
-                # KAM-361. **A referencia so sai depois de a resposta anterior ter
-                # saido**: a do turno que criou a encomenda («o seu pedido ficou
-                # registado») ja esta emitida — a tranca garante-o —, mas a fila
-                # do `outbound` pode entrega-la depois desta. Espera-se pela
-                # escada, como a encomenda que ainda nao transitou; o tecto do
-                # SQL larga a espera antes de a escada acabar na DLQ.
-                return await self._adiar(
-                    consumidor,
-                    envelope,
-                    entrega,
-                    atraso_da_tentativa_do_consumidor(entrega.tentativas),
-                )
+            )
             return await self._consumir(
                 consumidor,
                 envelope,
@@ -725,6 +720,7 @@ class ConsumidorDeEventos:
                 conversa=conversa,
                 contact_id=contact_id,
                 encomenda=encomenda,
+                esperar_pela_resposta=esperar,
             )
 
     def _ler_encomenda(self, envelope: Envelope) -> LeituraDaEncomenda:
@@ -748,6 +744,7 @@ class ConsumidorDeEventos:
         conversa,
         contact_id: str | None = None,
         encomenda: LeituraDaEncomenda | None = None,
+        esperar_pela_resposta: bool = False,
     ) -> str:
         """A transaccao do KAM-006, com o efeito deste ticket dentro dela."""
         do_humano = conversa is not None and conversa.do_humano
@@ -760,6 +757,14 @@ class ConsumidorDeEventos:
             do_humano=do_humano,
             encomenda=encomenda,
         )
+        if esperar_pela_resposta:
+            segundos = atraso_da_tentativa_do_consumidor(entrega.tentativas) // 1_000
+
+            def _esperar(_bd, _envelope, _segundos=segundos):
+                raise Adiar(_segundos, "resposta anterior por entregar")
+
+            efeito = _esperar
+
         tarefa = asyncio.ensure_future(
             asyncio.to_thread(self._correr_consumo, consumidor, envelope, efeito)
         )

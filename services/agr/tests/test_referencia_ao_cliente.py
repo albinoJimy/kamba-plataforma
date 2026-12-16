@@ -909,6 +909,21 @@ class TestPagamentoDepoisDoRegisto(unittest.TestCase):
         self.assertEqual(desfecho.desfecho, "aplicado")
         self.assertEqual(saida.chegadas, ["pagamento"])
 
+    def test_o_duplicado_nao_espera(self) -> None:
+        """Achado 4 da revisao: a referencia ja aplicada deixa a sua resposta por entregar.
+
+        A espera corria antes da marca e o duplicado saia `adiado` (e, na ultima
+        tentativa, para a DLQ). Agora o duplicado sai `duplicado`, sem segundo envio.
+        """
+        servidor = com_conversa()
+        saida = SaidaPelaOrdem()
+        consumidor = self.consumidor(servidor, saida)
+        primeiro = asyncio.run(consumidor.entregar(corpo(envelope_manual())))
+        servidor.conversas[0].resposta_por_entregar = True
+        segundo = asyncio.run(consumidor.entregar(corpo(envelope_manual(), tentativas=TENTATIVAS)))
+        self.assertEqual((primeiro.desfecho, segundo.desfecho), ("aplicado", "duplicado"))
+        self.assertEqual(saida.chegadas, ["pagamento"])
+
     def test_os_outros_eventos_nao_esperam(self) -> None:
         """So a referencia espera: o aviso de paga nao vem colado a uma resposta do turno."""
         servidor = com_conversa()

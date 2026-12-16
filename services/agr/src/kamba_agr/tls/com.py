@@ -433,6 +433,7 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                 # KAM-361: com a confirmacao do dono por fazer, o `pay` nao emite
                 # cobranca, e o `compose` nao anuncia as instrucoes de pagamento.
                 "confirmacao_dono": str(corpo.get("confirmacaoDono", "")),
+                "total_minor": str(corpo.get("totalMinor", "")),
             }
         )
 

@@ -59,6 +59,7 @@ class ComDoCarrinho(test_com.ComDeEnsaio):
             return RespostaDoCom(503, {"tipo": "erro", "erro": "UPSTREAM_DOWN"})
         if url.endswith("/internal/create-order") and resposta.estado == 200:
             resposta.corpo["valor"]["confirmacaoDono"] = self.confirmacao_dono
+            resposta.corpo["valor"].setdefault("totalMinor", corpo.get("total_esperado_minor", ""))
         return resposta
 
     def _transporte_base(self, url, cabecalhos, corpo, timeout) -> RespostaDoCom:
@@ -690,10 +691,10 @@ class LojaManual:
     def __init__(self, manual: bool = True, erro: Exception | None = None) -> None:
         self.manual = manual
         self.erro = erro
-        self.pedidos: list[str] = []
+        self.pedidos: list[tuple[str, int]] = []
 
-    async def cobra_pela_manual(self, tenant_id: str) -> bool:
-        self.pedidos.append(tenant_id)
+    async def cobra_pela_manual(self, tenant_id: str, total_minor: int) -> bool:
+        self.pedidos.append((tenant_id, total_minor))
         if self.erro is not None:
             raise self.erro
         return self.manual
@@ -723,7 +724,8 @@ class TestPedidoRegistadoDaCobrancaManual(unittest.TestCase):
         texto = self.registo(pagamento_depois_do_registo=True, pagamentos_manuais=loja)
         self.assertIn(self.PROPOSTO, texto)
         self.assertNotIn(nos_mod.MSG_PEDIDO_REGISTADO, texto)
-        self.assertEqual(loja.pedidos, [test_com.TENANT])
+        # O total que o COM devolveu, para a base o medir contra os dois tectos.
+        self.assertEqual(loja.pedidos, [(test_com.TENANT, 1_250_000)])
 
     def test_fora_da_manual_o_texto_nao_muda(self) -> None:
         casos = {

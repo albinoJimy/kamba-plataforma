@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.56 |
+| Versão | 1.57 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -7911,11 +7911,17 @@ A referência de pagamento só sai depois de a resposta anterior da conversa ter
 
 ### Critérios de Aceitação
 
-- [x] **Ordem.** O consumo do `payment.reference_issued` (manual ou por referência), já sob a tranca da conversa, adia pela escada do §6.4 enquanto a conversa tiver uma resposta de WhatsApp por entregar (`entregue_at` nulo) com menos de `TECTO_DA_ESPERA_S` (120 s, *proposta*). O tecto larga a espera antes de a escada acabar na DLQ, e uma resposta que nunca sai não prende a referência. Os outros eventos não esperam.
-- [x] **Texto.** Com a cobrança manual (a regra do `emitirReferencia` do `pay`: sem conta do facilitador que ocupe nem suspensa, e com conta `manual` que ocupe) e a encomenda sem confirmação do dono por fazer, o `compose` diz o texto proposto (D1) em vez do `MSG_PEDIDO_REGISTADO`. Fora disso, ou se a leitura da loja falhar, o texto não muda.
+- [x] **Ordem.** O consumo do `payment.reference_issued` (manual ou por referência), já sob a tranca da conversa, adia pela escada do §6.4 enquanto a conversa tiver uma resposta de WhatsApp por entregar (`entregue_at` nulo) com menos de `TECTO_DA_ESPERA_S` (120 s, *proposta*). A espera corre dentro da transacção do consumo, como `Adiar`, pelo que um duplicado sai `duplicado` antes dela. O tecto larga a espera antes de a escada acabar na DLQ, e uma resposta que nunca sai não prende a referência. Os outros eventos não esperam. Os limites da garantia estão em «Limites conhecidos».
+- [x] **Texto.** Com a cobrança manual (a regra do `emitirReferencia` do `pay`: sem conta do facilitador que ocupe nem suspensa, e com conta `manual` que ocupe), a encomenda sem confirmação do dono por fazer e o total dentro dos dois tectos do `emitirManual` (o de confiança, `trust_level.tecto_pedido_minor`, e o M-2, `manual_max_minor`), o `compose` diz o texto proposto (D1) em vez do `MSG_PEDIDO_REGISTADO`. Fora disso, ou se a leitura da loja falhar (com `warn` no log, `frase_do_registo`), o texto não muda.
 - [x] **Flag.** Desligada, o consumo e o texto fazem o que faziam; ligada no compose de `staging` e no manifesto gerado, desligada em `prod` até à aprovação do texto.
 - [ ] **Texto aprovado pelo fundador** (decisão D1 abaixo).
 - [ ] **Em *staging*:** a compra repete-se até ao «paguei», com o registo a chegar antes das instruções.
+
+### Limites conhecidos
+
+- **O tecto de 120 s (*proposta*) não é garantia absoluta.** Um registo que leve mais de 120 s a sair (a escada do próprio `outbound`, um reenvio adiado) deixa a referência sair antes dele. Sem tecto, uma resposta que nunca sai prendia a referência até à DLQ.
+- **A espera gasta a escada do consumidor**, como a encomenda por transitar: as tentativas que a espera consome deixam de servir a uma falha transitória a seguir.
+- **Com o concierge activo** (PLAUSÍVEL, sem ensaio), o «pedido registado» fica na `draft_decisions` até o dono aprovar, sem linha na `agent_replies`: a referência não o vê e sai primeiro. Esperar pela aprovação ficava preso ao mesmo tecto.
 
 ### Decisões do fundador (abertas)
 
@@ -7924,7 +7930,7 @@ A referência de pagamento só sai depois de a resposta anterior da conversa ter
 ### Definition of Done
 
 - [x] Ensaios que falham com a ordem trocada: `TestPagamentoDepoisDoRegisto` em `services/agr/tests/test_referencia_ao_cliente.py`; o texto em `TestPedidoRegistadoDaCobrancaManual` (`test_carrinho_entre_turnos.py`).
-- [x] O SQL contra o PostgreSQL: `test_a_resposta_por_entregar_da_conversa` (`db/tests_agr/test_eventos.py`) e os três ensaios da loja manual em `db/tests_agr/test_pagamento_manual.py`.
+- [x] O SQL contra o PostgreSQL: `test_a_resposta_por_entregar_da_conversa` (`db/tests_agr/test_eventos.py`) e os quatro ensaios da loja manual em `db/tests_agr/test_pagamento_manual.py`, com os tectos.
 - [x] Nenhum segredo, telefone nem conteúdo de mensagem do testador em ficheiro versionado.
 
 ### Handoff para Claude Code
@@ -7936,6 +7942,18 @@ Objectivo: a referência espera pela resposta por entregar da conversa; o regist
 Regras: sem sleep; o texto é proposta (D1) até o fundador o aprovar.
 Testes: a suite do AGR, o gate 8 (db/tests_agr) e o lint_cliente.
 ```
+
+### Verificação dos Critérios de Aceitação
+
+| Critério | Estado | Evidência |
+|---|---|---|
+| Ordem | satisfeito | `TestPagamentoDepoisDoRegisto` (7 ensaios, `test_o_duplicado_nao_espera` incluído). Mutações: sem a guarda, 4 dos 7 ficam vermelhos; com a espera fora do consumo (a versão anterior), `test_o_duplicado_nao_espera` fica vermelho. O SQL: `test_a_resposta_por_entregar_da_conversa` e `test_a_resposta_de_outra_conversa_nao_conta`, no gate 8 focado (`tests_agr.test_eventos`, `tests_agr.test_pagamento_manual`). |
+| Texto | satisfeito | `TestPedidoRegistadoDaCobrancaManual` (3 ensaios); `test_fora_dos_tectos_do_pay_nao_cobra_pela_manual` e os outros três da loja manual no gate 8. |
+| Flag | satisfeito | `KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO` só em `infra/compose/docker-compose.staging.yml` e no manifesto gerado (`k3s_staging check`), lida no `LIDAS_PELO_AGR`. |
+| Texto aprovado | não satisfeito | D1 aberta. |
+| Em *staging* | não satisfeito | Mede-se depois de fundir e de o `kamba-release/puxar` instalar. |
+
+**Revisão adversarial** (um agente separado, sobre o commit `cc98d948`): sete achados. Corrigidos: o texto anunciava instruções que o `pay` recusa acima dos tectos (2, CONFIRMADO); a espera corria antes da detecção do duplicado (4, CONFIRMADO); a queda para a frase de sempre não deixava rasto (6, CONFIRMADO); as versões dos cabeçalhos (7). Escritos como limites, sem mecanismo novo: o concierge (1, PLAUSÍVEL), a escada partilhada (3) e o tecto (5). O buraco do KAM-360 nas contagens fecha quando o número de baixo fundir.
 
 ---
 

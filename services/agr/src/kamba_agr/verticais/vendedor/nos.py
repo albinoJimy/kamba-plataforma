@@ -2800,20 +2800,23 @@ async def _frase_do_registo(
 ) -> str:
     """O pedido registado: a frase das instrucoes so quando elas vem a seguir (KAM-361).
 
-    Vem a seguir com a cobranca manual e a encomenda sem confirmacao do dono por
-    fazer (com ela, o `pay` nao emite). **Na duvida, a frase de sempre**: uma
+    Vem a seguir com a cobranca manual, a encomenda sem confirmacao do dono por
+    fazer (com ela, o `pay` nao emite) e o total dentro dos dois tectos que o
+    `emitirManual` aplica (o de confianca e o M-2). **Na duvida, a frase de sempre**: uma
     leitura que falha nao tira o turno, e anunciar instrucoes que nao vem era
     pior do que o texto antigo.
     """
     porta = deps.pagamentos_manuais
+    total = str(dados.get("total_minor", ""))
     if (
         not deps.pagamento_depois_do_registo
         or porta is None
         or dados.get("confirmacao_dono") != "nao_aplicavel"
+        or not total.isdigit()
     ):
         return MSG_PEDIDO_REGISTADO
     try:
-        manual = await porta.cobra_pela_manual(str(estado["tenant_id"]))
+        manual = await porta.cobra_pela_manual(str(estado["tenant_id"]), int(total))
     except Exception:  # noqa: BLE001 — a frase de sempre, e o turno segue
         return MSG_PEDIDO_REGISTADO
     return TEXTOS_PROPOSTOS["pedido_registado_manual"] if manual else MSG_PEDIDO_REGISTADO

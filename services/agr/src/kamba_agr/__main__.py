@@ -993,7 +993,10 @@ def main() -> int:
         # KAM-318: a confirmacao do pagamento manual pelo valor do dono, no no
         # `confirm` do grafo do dono, pela mesma ligacao das accoes (escreve: a
         # `manual_confirmar` e o fecho da `owner_actions`).
-        "pagamentos_manuais": pagamento_manual.PortaDePagamentoManual(ligar_para_accoes),
+        "pagamentos_manuais": pagamento_manual.PortaDePagamentoManual(
+            ligar_para_accoes,
+            aviso=lambda motivo: log.warn(outcome="frase_do_registo", error_code=motivo),
+        ),
         # O limiar do `retrieve` e o do pontuador que o `search_catalog` usa.
         # Ligado o indice real (KAM-061), e o `LIMIAR_DO_RRF` de `tls/idx.py`, e
         # nao o `LIMIAR_IDX` do duplo — que comparado com um RRF mandava toda a
