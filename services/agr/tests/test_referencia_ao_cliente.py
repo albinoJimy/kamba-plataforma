@@ -28,7 +28,9 @@ from kamba_agr.eventos.consumo import ConsumidorDeEventos, EntregaPorRepetir
 from kamba_agr.guardas import veredicto_de_saida
 from kamba_agr.tls.especificacoes import ErroDeBackend
 from kamba_agr.validador.veredicto import validar
+from kamba_agr.eventos.consultas import TECTO_DA_ESPERA_S
 from kamba_core.eventos import TENTATIVAS
+from kamba_core.eventos.consumo import atraso_da_tentativa_do_consumidor
 
 from base_de_eventos import ContactoFixo, HndEspiao, OutboundEspiao
 from test_eventos import (
@@ -126,7 +128,9 @@ class EncomendaFixa:
         return self.resposta
 
 
-def monta(servidor, *, encomendas, outbound=None, hnd=None, contactos=None) -> ConsumidorDeEventos:
+def monta(
+    servidor, *, encomendas, outbound=None, hnd=None, contactos=None, pagamento_depois_do_registo=False
+) -> ConsumidorDeEventos:
     """O consumidor do Vendedor real, sobre a base falsa do `base_de_eventos.py`."""
     return ConsumidorDeEventos(
         tabela=tuple(c for c in tabela_do_registo() if c.vertical == "vendedor"),
@@ -142,6 +146,7 @@ def monta(servidor, *, encomendas, outbound=None, hnd=None, contactos=None) -> C
         encomendas=encomendas,
         metricas=m.METRICAS,
         relogio=lambda: 1_793_000_000.0,
+        pagamento_depois_do_registo=pagamento_depois_do_registo,
     )
 
 
@@ -815,6 +820,120 @@ class TestCobrancaManual(unittest.TestCase):
         desfecho, _, servidor = self.entregar(leitura_manual(), outbound=OutboundEspiao("sem_template"))
         self.assertEqual(desfecho.desfecho, "para_dlq")
         self.assertEqual(len(servidor.dlq), 1)
+
+
+class SaidaPelaOrdem(OutboundEspiao):
+    """O telemovel do cliente: a ordem por que as mensagens lhe chegam."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.chegadas: list[str] = []
+
+    def notificar(self, *, tenant_id: str, notificacao, chave: str) -> str:
+        self.chegadas.append("pagamento")
+        return super().notificar(tenant_id=tenant_id, notificacao=notificacao, chave=chave)
+
+
+class TestPagamentoDepoisDoRegisto(unittest.TestCase):
+    """KAM-361, defeito 1: a referencia so sai depois da resposta que registou o pedido.
+
+    Em staging (2026-12-16, 09:43) o «pedido registado» foi emitido primeiro e
+    entregue depois da mensagem de pagamento. A resposta por entregar e a
+    `resposta_por_entregar` da leitura da conversa (o SQL corre contra a base em
+    `db/tests_agr/test_eventos.py`).
+    """
+
+    def setUp(self) -> None:
+        m.METRICAS.repor()
+
+    def consumidor(self, servidor, saida, resposta=None, ligada=True):
+        return monta(
+            servidor,
+            encomendas=EncomendaFixa(resposta or leitura_manual()),
+            outbound=saida,
+            pagamento_depois_do_registo=ligada,
+        )
+
+    def test_o_registo_chega_antes_do_pagamento(self) -> None:
+        """A ordem do telemovel: vermelho se a referencia sair com o registo por entregar."""
+        for nome, resposta, envelope in (
+            ("manual", leitura_manual(), envelope_manual()),
+            ("referencia", leitura(), envelope_da_referencia()),
+        ):
+            with self.subTest(cobranca=nome):
+                servidor = com_conversa()
+                servidor.conversas[0].resposta_por_entregar = True
+                saida = SaidaPelaOrdem()
+                consumidor = self.consumidor(servidor, saida, resposta)
+                with self.assertRaises(EntregaPorRepetir) as adiada:
+                    asyncio.run(consumidor.entregar(corpo(envelope)))
+                self.assertEqual(adiada.exception.codigo, "adiado")
+                self.assertEqual(servidor.consumidos, {}, "adiar nao marca o evento")
+                # O `outbound` entrega o registo; a volta seguinte da escada manda o pagamento.
+                saida.chegadas.append("registo")
+                servidor.conversas[0].resposta_por_entregar = False
+                desfecho = asyncio.run(consumidor.entregar(corpo(envelope, tentativas=2)))
+                self.assertEqual(desfecho.desfecho, "aplicado")
+                self.assertEqual(saida.chegadas, ["registo", "pagamento"])
+
+    def test_a_espera_e_a_escada_e_nao_um_sleep(self) -> None:
+        servidor = com_conversa()
+        servidor.conversas[0].resposta_por_entregar = True
+        consumidor = self.consumidor(servidor, SaidaPelaOrdem())
+        for tentativas in (1, 2, 3):
+            with self.subTest(tentativas=tentativas), self.assertRaises(EntregaPorRepetir) as adiada:
+                asyncio.run(consumidor.entregar(corpo(envelope_manual(), tentativas=tentativas)))
+            self.assertEqual(adiada.exception.atraso_ms, atraso_da_tentativa_do_consumidor(tentativas))
+
+    def test_o_tecto_larga_a_espera_antes_de_a_escada_acabar_na_dlq(self) -> None:
+        """Com o tecto no SQL, a tentativa que chega depois dele ja nao ve o registo por entregar."""
+        decorrido = 0
+        for tentativas in range(1, TENTATIVAS - 1):
+            decorrido += atraso_da_tentativa_do_consumidor(tentativas)
+        self.assertLess(TECTO_DA_ESPERA_S * 1_000, decorrido)
+
+    def test_sem_a_flag_o_pagamento_nao_espera(self) -> None:
+        servidor = com_conversa()
+        servidor.conversas[0].resposta_por_entregar = True
+        saida = SaidaPelaOrdem()
+        desfecho = asyncio.run(
+            self.consumidor(servidor, saida, ligada=False).entregar(corpo(envelope_manual()))
+        )
+        self.assertEqual(desfecho.desfecho, "aplicado")
+        self.assertEqual(saida.chegadas, ["pagamento"])
+
+    def test_sem_resposta_por_entregar_o_pagamento_sai_logo(self) -> None:
+        servidor = com_conversa()
+        saida = SaidaPelaOrdem()
+        desfecho = asyncio.run(self.consumidor(servidor, saida).entregar(corpo(envelope_manual())))
+        self.assertEqual(desfecho.desfecho, "aplicado")
+        self.assertEqual(saida.chegadas, ["pagamento"])
+
+    def test_o_duplicado_nao_espera(self) -> None:
+        """Achado 4 da revisao: a referencia ja aplicada deixa a sua resposta por entregar.
+
+        A espera corria antes da marca e o duplicado saia `adiado` (e, na ultima
+        tentativa, para a DLQ). Agora o duplicado sai `duplicado`, sem segundo envio.
+        """
+        servidor = com_conversa()
+        saida = SaidaPelaOrdem()
+        consumidor = self.consumidor(servidor, saida)
+        primeiro = asyncio.run(consumidor.entregar(corpo(envelope_manual())))
+        servidor.conversas[0].resposta_por_entregar = True
+        segundo = asyncio.run(consumidor.entregar(corpo(envelope_manual(), tentativas=TENTATIVAS)))
+        self.assertEqual((primeiro.desfecho, segundo.desfecho), ("aplicado", "duplicado"))
+        self.assertEqual(saida.chegadas, ["pagamento"])
+
+    def test_os_outros_eventos_nao_esperam(self) -> None:
+        """So a referencia espera: o aviso de paga nao vem colado a uma resposta do turno."""
+        servidor = com_conversa()
+        servidor.conversas[0].resposta_por_entregar = True
+        saida = SaidaPelaOrdem()
+        desfecho = asyncio.run(
+            self.consumidor(servidor, saida, leitura("paga")).entregar(corpo(envelope_de_paga()))
+        )
+        self.assertEqual(desfecho.desfecho, "aplicado")
+        self.assertEqual(len(saida.chamadas), 1)
 
 
 if __name__ == "__main__":

@@ -867,6 +867,7 @@ class TestLigacaoDoAgr(ComIndice):
                 args=self.agr.vendedor.ArgumentosDeSearchCatalog(query=texto),
                 timeout_ms=2_000,
                 ligacao=self.ligar("app"),
+                paginacao=None,  # KAM-356: o executor le `pedido.paginacao`.
             )
             return [c["score"] for c in self.agr.idx.executar(pedido).data["candidatos"]]
 

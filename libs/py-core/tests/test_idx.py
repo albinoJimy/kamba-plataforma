@@ -286,6 +286,91 @@ class TestPesquisar(unittest.TestCase):
         self.assertEqual((linha["preco_minor"], linha["lido_em"]), (None, "agora"))
 
 
+class TestPaginacao(unittest.TestCase):
+    """A paginação «ver mais» do §6.3 (KAM-356)."""
+
+    TENANT = str(uuid.uuid4())
+
+    @staticmethod
+    def _linhas(n: int) -> list[tuple]:
+        # (sku, product_ref, nome, preco_minor, preco_tipo, lido_em, o_score)
+        return [
+            (f"s{i}", f"s{i}", f"N{i}", 1000 + i, "fixo", "2026-01-01T00:00:00+00:00", 0.9 - i * 0.1)
+            for i in range(n)
+        ]
+
+    def test_o_cursor_ida_e_volta(self) -> None:
+        for score, preco, sku in ((0.5, 1000, "abc"), (0.0, None, "z|pipe"), (-1.25, 40, "")):
+            with self.subTest(sku=sku):
+                cursor = pesquisa.codificar_cursor(score, preco, sku)
+                self.assertNotIn("=", cursor)  # opaco, sem padding
+                self.assertEqual(pesquisa.descodificar_cursor(cursor), (score, preco, sku))
+
+    def test_o_cursor_corrompido_e_none(self) -> None:
+        for mau in ("", "!!!!", "YWJj", pesquisa.codificar_cursor(0.5, 1, "x")[:-3] + "@@"):
+            with self.subTest(cursor=mau):
+                self.assertIsNone(pesquisa.descodificar_cursor(mau))
+
+    def test_a_pagina_pede_uma_a_mais_e_devolve_a_sonda(self) -> None:
+        # Seis vêm (cinco + a sonda) e **não** se aparam: quem conhece o limiar
+        # (`tls/idx.py`) apara. O `ha_mais`/`proximo_cursor` cru vem da 5.ª linha.
+        ligacao = _Ligacao(self._linhas(6))
+        procura = pesquisa.procurar(ligacao, self.TENANT, "arroz", pagina=True, limite=5)
+        self.assertIn("LIMIT 6\n", ligacao.chamadas[-1][0])
+        self.assertEqual(len(procura.linhas), 6)
+        self.assertTrue(procura.ha_mais)
+        self.assertEqual(
+            procura.proximo_cursor, pesquisa.codificar_cursor(0.5, 1004, "s4")
+        )
+
+    def test_a_ultima_pagina_nao_tem_mais(self) -> None:
+        ligacao = _Ligacao(self._linhas(5))  # cinco pedidas, cinco vêm: acabou
+        procura = pesquisa.procurar(ligacao, self.TENANT, "arroz", pagina=True, limite=5)
+        self.assertEqual(len(procura.linhas), 5)
+        self.assertFalse(procura.ha_mais)
+
+    def test_a_primeira_pagina_nao_leva_keyset(self) -> None:
+        ligacao = _Ligacao(self._linhas(2))
+        pesquisa.procurar(ligacao, self.TENANT, "arroz", pagina=True, limite=5)
+        sql, parametros = ligacao.chamadas[-1]
+        self.assertNotIn("(-c.o_score)", sql)
+        self.assertEqual(len(parametros), 8)  # sem o bloco do keyset
+
+    def test_o_cursor_injecta_o_keyset_e_os_sete_parametros(self) -> None:
+        ligacao = _Ligacao(self._linhas(1))
+        cursor = pesquisa.codificar_cursor(0.5, 1000, "z")
+        pesquisa.procurar(
+            ligacao, self.TENANT, "geleira 250 mil", pagina=True, limite=5, cursor_da_pagina=cursor
+        )
+        sql, parametros = ligacao.chamadas[-1]
+        self.assertIn(pesquisa.KEYSET_DA_PAGINA, sql)
+        self.assertEqual(sql.count("%s"), 15)  # 7 da base + 7 do keyset + o alvo final
+        mx = pesquisa.MAXIMO_BIGINT
+        # Os sete do keyset: alvo, sentinela, sentinela, -o_score, dist, preco, sku.
+        self.assertEqual(
+            parametros[7:14], (25_000_000, mx, mx, -0.5, 24_999_000, 1000, "z")
+        )
+        self.assertEqual(parametros[-1], 25_000_000)  # o alvo do ORDER BY
+
+    def test_o_cursor_com_preco_nulo_usa_a_sentinela(self) -> None:
+        ligacao = _Ligacao(self._linhas(1))
+        cursor = pesquisa.codificar_cursor(0.3, None, "w")
+        pesquisa.procurar(
+            ligacao, self.TENANT, "arroz", pagina=True, limite=5, cursor_da_pagina=cursor
+        )
+        mx = pesquisa.MAXIMO_BIGINT
+        parametros = ligacao.chamadas[-1][1]
+        # Sem alvo (o texto não dá preço) a dist é sentinela; o preço nulo também.
+        self.assertEqual(parametros[7:14], (None, mx, mx, -0.3, mx, mx, "w"))
+
+    def test_sem_paginacao_o_contrato_nao_muda(self) -> None:
+        ligacao = _Ligacao(self._linhas(3))
+        procura = pesquisa.procurar(ligacao, self.TENANT, "arroz")
+        self.assertIs(ligacao.chamadas[-1][0], pesquisa.SQL_RESPOSTA)
+        self.assertFalse(procura.ha_mais)
+        self.assertIsNone(procura.proximo_cursor)
+
+
 class _Bd:
     """O `ClienteSql`: responde ao SQL conhecido e regista o resto."""
 

@@ -10,16 +10,55 @@ from __future__ import annotations
 import unittest
 
 from kamba_agr.tls.erros import Fact
+from kamba_agr.tls.especificacoes import Pedido, Resposta
 from kamba_agr.validador.render import Oferta, renderizar
 from kamba_agr.validador.veredicto import Policy, validar
 from kamba_agr.verticais.vendedor import nos as nos_mod
-from kamba_agr.verticais.vendedor.arestas import ARTIGO_EM_FALTA, AVISOS
+from kamba_agr.verticais.vendedor.arestas import ARTIGO_EM_FALTA, AVISOS, PESQUISA_EXPIRADA
+from kamba_agr.verticais.vendedor.fakes import BackendDeEnsaio, Produto
 
 from test_vendedor import Relogio, _Conversa, correr, estado_de, montar
 
 BOAS_VINDAS = nos_mod.TEXTOS_DA_JORNADA["boas_vindas"]
 QUAL_ARTIGO = nos_mod.TEXTOS_DA_JORNADA["qual_artigo"]
 PASSO_SEGUINTE = nos_mod.TEXTOS_DA_JORNADA["passo_seguinte"]
+PESQUISA_EXPIROU = nos_mod.TEXTOS_DA_JORNADA["pesquisa_expirou"]
+MAIS = nos_mod.PREFIXO_DE_MAIS
+
+
+class _BackendPaginado(BackendDeEnsaio):
+    """Um catálogo de camisas iguais, paginado em cinco (KAM-356).
+
+    O `search_catalog` honra o canal `paginacao` do `Pedido`: devolve a fatia
+    `[cursor, cursor+limite]`, com `ha_mais`/`proximo_cursor`. O cursor é só o
+    índice em texto — o nó não lê o conteúdo, só compara com o que guardou. Sem
+    `paginacao` (flag desligada) devolve tudo, como antes.
+    """
+
+    def search_catalog(self, pedido: Pedido) -> Resposta:  # noqa: N805
+        self._contar("search_catalog")
+        todos = [
+            {"sku": p.sku, "nome": p.designacao, "preco_tipo": p.preco_tipo, "score": 1.0}
+            for p in self.catalogo
+        ]
+        pag = pedido.paginacao
+        if not pag:
+            return Resposta(data={"candidatos": tuple(todos)})
+        limite = int(pag.get("limite") or nos_mod.LIMITE_DA_PAGINA)
+        inicio = int(pag["cursor"]) if pag.get("cursor") else 0
+        fatia = todos[inicio : inicio + limite]
+        ha_mais = inicio + limite < len(todos)
+        return Resposta(
+            data={
+                "candidatos": tuple(fatia),
+                "ha_mais": ha_mais,
+                "proximo_cursor": str(inicio + limite) if ha_mais else None,
+            }
+        )
+
+
+def _camisas(n: int) -> tuple[Produto, ...]:
+    return tuple(Produto(f"SKU-C{i:02d}", "Camisa", "fixo", 1_000_000 + i, 9) for i in range(n))
 
 
 class TestSaudacao(unittest.TestCase):
@@ -337,6 +376,73 @@ class TestSemSkuNemStockAoCliente(unittest.TestCase):
                        facts, self.OFERTAS)
         self.assertEqual(r.texto, "Calca Preta - 9 000 Kz - sem stock")
         self.assertTrue(validar(r.texto, facts, Policy(), self.OFERTAS, vinculos=r.vinculos).ok)
+
+
+class TestPaginacaoVerMais(unittest.TestCase):
+    """KAM-356: páginas de cinco, até quinze, com o botão «ver mais»."""
+
+    @staticmethod
+    def _mais(saida) -> str | None:
+        _, _, botoes = saida.enviadas[-1]
+        return next((b for b in botoes if b.startswith(MAIS)), None)
+
+    def _conversa(self, n: int = 20, **extra) -> _Conversa:
+        return _Conversa(backend=_BackendPaginado(catalogo=_camisas(n)), **extra)
+
+    def test_a_primeira_pagina_mostra_cinco_e_o_botao(self) -> None:
+        conversa = self._conversa(jornada=True)
+        final = conversa.turno("quanto custa a camisa")
+        self.assertEqual(len(final["ofertas"]), 5)
+        self.assertIsNotNone(self._mais(conversa.saida))
+        self.assertEqual(final["paginacao"]["total"], 5)
+
+    def test_ver_mais_traz_a_pagina_seguinte_sem_repetir(self) -> None:
+        conversa = self._conversa(jornada=True)
+        p1 = conversa.turno("quanto custa a camisa")
+        p2 = conversa.turno(self._mais(conversa.saida), tipo="interactive")
+        self.assertEqual(len(p2["ofertas"]), 5)
+        self.assertEqual(
+            {o["sku"] for o in p1["ofertas"]} & {o["sku"] for o in p2["ofertas"]}, set()
+        )
+        self.assertEqual(p2["paginacao"]["total"], 10)
+
+    def test_o_total_para_nas_tres_paginas(self) -> None:
+        conversa = self._conversa(jornada=True)
+        conversa.turno("quanto custa a camisa")  # página 1, total 5
+        conversa.turno(self._mais(conversa.saida), tipo="interactive")  # página 2, total 10
+        botao = self._mais(conversa.saida)
+        self.assertIsNotNone(botao)
+        p3 = conversa.turno(botao, tipo="interactive")  # página 3, total 15
+        self.assertEqual(len(p3["ofertas"]), 5)
+        self.assertIsNone(self._mais(conversa.saida))  # tecto de quinze: sem quarta
+        self.assertIsNone(p3["paginacao"])
+
+    def test_ver_mais_velho_da_pesquisa_expirou(self) -> None:
+        conversa = self._conversa(jornada=True)
+        conversa.turno("quanto custa a camisa")
+        final = conversa.turno(f"{MAIS}999", tipo="interactive")  # outro cursor
+        self.assertEqual(final["avisos"], (PESQUISA_EXPIRADA,))
+        self.assertIn(PESQUISA_EXPIROU, conversa.saida.textos[-1])
+        self.assertEqual(final["ofertas"], ())
+
+    def test_ver_mais_fora_do_prazo_expira(self) -> None:
+        relogio = Relogio()
+        conversa = self._conversa(jornada=True, relogio=relogio)
+        conversa.turno("quanto custa a camisa")
+        botao = self._mais(conversa.saida)
+        relogio.avancar(nos_mod.TTL_DO_CARRINHO_S + 1)
+        final = conversa.turno(botao, tipo="interactive")
+        self.assertEqual(final["avisos"], (PESQUISA_EXPIRADA,))
+
+    def test_sem_a_flag_nao_ha_ver_mais(self) -> None:
+        conversa = self._conversa()  # flag desligada
+        final = conversa.turno("quanto custa a camisa")
+        self.assertIsNone(self._mais(conversa.saida))
+        self.assertIsNone(final.get("paginacao"))
+
+    def test_o_aviso_novo_esta_no_dominio_e_tem_frase(self) -> None:
+        self.assertIn(PESQUISA_EXPIRADA, AVISOS)
+        self.assertEqual(nos_mod.FRASE_DO_AVISO[PESQUISA_EXPIRADA], PESQUISA_EXPIROU)
 
 
 if __name__ == "__main__":

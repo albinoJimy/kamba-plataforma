@@ -201,6 +201,16 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_PEDIDO_REGISTADO"
 
+  # KAM-361, decisao D1 do fundador (2026-12-16): APROVADO. O pedido registado quando a
+  # mensagem seguinte sao as instrucoes do pagamento manual (a de demonstracao incluida).
+  # Sai so com KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO=ligada (ligada no compose de staging;
+  # prod espera pela medicao).
+  - id: vendedor_pedido_registado_manual
+    texto: "O seu pedido ficou registado. Na mensagem seguinte tem as instruções de pagamento."
+    accao_seguinte: "seguir as instruções de pagamento da mensagem seguinte"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#TEXTOS_DO_REGISTO.pedido_registado_manual"
+
   # --- Modo degradado do vendedor (AGR) ----------------------------------------
   - id: degradado_menu
     texto: "Neste momento posso ajudar com estas opções. Escolha a que precisa."
