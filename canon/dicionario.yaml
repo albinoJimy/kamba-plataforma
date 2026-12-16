@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.186"
+versao_dicionario: "1.187"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -14059,12 +14059,13 @@ entradas:
     variantes_literais: []
   - seccao: "3.51"
     conceito: "Quem decidiu o veredicto de entrada"
-    canonico: "state.guard.origem ∈ {regras, classificador, omissao, cooldown, botao}"
+    canonico: "state.guard.origem ∈ {regras, classificador, omissao, sem_destino, cooldown, botao}"
     literais:
       - "state.guard.origem"
       - "regras"
       - "classificador"
       - "omissao"
+      - "sem_destino"
       - "cooldown"
       - "botao"
     nomes:
@@ -14072,11 +14073,15 @@ entradas:
       - "regras"
       - "classificador"
       - "omissao"
+      - "sem_destino"
       - "cooldown"
       - "botao"
     nomes_nota:
       - "omissao"
       - "ok"
+      - "sem_destino"
+      - "destino_negado"
+      - "classify"
       - "cooldown"
       - "botao"
       - "interactive"
@@ -28355,6 +28360,7 @@ dominios:
       - "regras"
       - "classificador"
       - "omissao"
+      - "sem_destino"
       - "cooldown"
       - "botao"
     seccao: "3.51"

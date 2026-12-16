@@ -24,7 +24,7 @@ from kamba_agr.verticais.vendedor.classificador import (
 )
 
 from test_llm_cliente import _cliente, _Transporte
-from test_vendedor import correr, estado_de, montar
+from test_vendedor import _Conversa, correr, estado_de, montar
 
 #: Uma frase que nenhuma regra decide, nem a da guarda nem a da intencao.
 INDECIDIDA = "preciso de uma prenda para a minha mae"
@@ -281,6 +281,89 @@ class TestSoNoVendedor(unittest.TestCase):
             )
         self.assertIs(recebidas["v"]["classificador"], marca)
         self.assertNotIn("classificador", recebidas["s"])
+
+
+
+class TestSemDestino(unittest.TestCase):
+    """KAM-364: um `destino_negado` vale como modelo desligado, e nao degrada.
+
+    O cliente e o do KAM-030 com a porta de `prod`, que nega tudo: e o caso medido
+    em `staging` a 2026-12-16 (sem linha da `conversa`) e o de `prod` com a flag.
+    """
+
+    def _turno(self, texto: str):
+        cliente, lig, _ = _cliente(ambiente="prod")
+        grafo, _, _, saida, _ = montar(
+            jornada=True,
+            classificador=ClassificadorDeIntencao(cliente, versao_do_grafo="1.4.0"),
+            classificador_de_guarda=ClassificadorDeGuarda(cliente, versao_do_grafo="1.4.0"),
+        )
+        final = correr(grafo, estado_de(texto))
+        return final, saida, lig
+
+    def test_a_saudacao_da_as_boas_vindas(self) -> None:
+        final, saida, _ = self._turno("ola")
+        self.assertIsNone(final.get("degradado"))
+        texto, _, botoes = saida.enviadas[-1]
+        self.assertIn(nos_mod.TEXTOS_DA_JORNADA["boas_vindas"], texto)
+        self.assertEqual(botoes, ())
+
+    def test_o_artigo_segue_pelas_regras(self) -> None:
+        # Regressao do KAM-358 com a flag ligada: aqui o modelo nem e chamado.
+        final, saida, _ = self._turno("quanto custa a camisa azul?")
+        self.assertIsNone(final.get("degradado"))
+        self.assertIn("Camisa Azul", saida.textos[-1])
+
+    def test_a_frase_indecidida_e_outro_sem_degradar_e_deixa_as_linhas(self) -> None:
+        final, saida, lig = self._turno(INDECIDIDA)
+        self.assertIsNone(final.get("degradado"))
+        self.assertEqual(final["intent"], "outro")
+        self.assertEqual(len(saida.enviadas), 1)
+        self.assertEqual(final["guard"]["origem"], nos_mod.ORIGEM_SEM_DESTINO)
+        # Uma chamada, a da guarda, fica em `dat.llm_call_log`; o `classify` nao
+        # volta ao modelo no mesmo turno.
+        linhas = lig.linhas()
+        self.assertEqual([l["no_grafo"] for l in linhas], ["guard_in"])
+        self.assertEqual(linhas[0]["resultado"], "destino_negado")
+
+    def test_so_o_classify_negado_tambem_segue_pelas_regras(self) -> None:
+        # A guarda decide pelas regras (`ok`) e a intencao nao: so o `classify`
+        # vai ao modelo, e o destino negado nao o degrada.
+        final, saida, lig = self._turno("queria uma camisa")
+        self.assertIsNone(final.get("degradado"))
+        self.assertEqual(final["guard"]["origem"], "regras")
+        self.assertEqual([l["no_grafo"] for l in lig.linhas()], ["classify"])
+        # A intencao e a das regras (`outro`), e nao uma que o ramo inventasse.
+        self.assertEqual(final["intent"], "outro")
+        self.assertEqual(len(saida.enviadas), 1)
+
+    def test_um_timeout_continua_a_degradar(self) -> None:
+        # A1 do KAM-359: so o destino deixa de degradar.
+        transporte = _Transporte()
+        transporte.levantar = TimeoutError("proxy calado (ensaio)")
+        cliente, _, _ = _cliente(transporte)
+        grafo, _, _, _, _ = montar(
+            jornada=True,
+            classificador=ClassificadorDeIntencao(cliente),
+            classificador_de_guarda=ClassificadorDeGuarda(cliente),
+        )
+        final = correr(grafo, estado_de(INDECIDIDA))
+        self.assertEqual(final.get("degradado"), {"motivo": "timeout"})
+        self.assertEqual(final["guard"]["origem"], "omissao")
+
+    def test_quero_comprar_um_compra_o_artigo_do_turno_anterior(self) -> None:
+        # O terceiro caso da conversa de `staging`: com o turno anterior degradado,
+        # a `ultima_oferta` nao ficava, e «quero comprar 1» perguntava o artigo.
+        cliente, _, _ = _cliente(ambiente="prod")
+        conversa = _Conversa(
+            jornada=True,
+            classificador=ClassificadorDeIntencao(cliente, versao_do_grafo="1.4.0"),
+            classificador_de_guarda=ClassificadorDeGuarda(cliente, versao_do_grafo="1.4.0"),
+        )
+        conversa.turno("quero camisola azul")
+        final = conversa.turno("quero comprar 1")
+        self.assertIsNone(final.get("degradado"))
+        self.assertEqual(final["cart"]["items"], (("SKU-100", 1),))
 
 
 if __name__ == "__main__":

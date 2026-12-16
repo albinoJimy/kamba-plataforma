@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.59 |
+| Versão | 1.60 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -7950,21 +7950,41 @@ modelo a falhar, degrada como hoje.
 
 ### Critérios de Aceitação
 
-- [ ] Na guarda (`_classificar_a_guarda`), um `destino_negado` devolve o veredicto por omissão sem motivo de falha: o turno **não** degrada, e o `classify` segue pelas regras sem voltar ao modelo no mesmo turno.
-- [ ] No `classify`, um `destino_negado` segue pelas regras (o `outro` das regras, com as boas-vindas e a jornada do KAM-358) e não pelo `_degradar`.
-- [ ] Um `timeout` ou um erro do fornecedor continua a degradar o turno nos dois nós (A1 do KAM-359), e o disjuntor do KAM-037 conta-os como hoje; o `destino_negado` continua a não contar.
-- [ ] A linha de `dat.llm_call_log` do `destino_negado` continua a escrever-se (o `ClienteDeLlm` do KAM-030), e uma métrica ou registo diz que o turno correu sem modelo por destino.
-- [ ] Ensaio com o `ClienteDeLlm` real e o destino negado: os casos do KAM-358 («ola», o artigo, «quero comprar 1») dão as respostas certas com a flag ligada.
+- [x] Na guarda, um `destino_negado` dá o veredicto por omissão com `guard.origem="sem_destino"` (o `guard_in` traduz o `MOTIVO_DESTINO`): o turno **não** degrada, e o `classify` segue pelas regras sem voltar ao modelo no mesmo turno (`_sem_destino`).
+- [x] No `classify`, um `destino_negado` segue pelas regras (o `outro` das regras, com as boas-vindas e a jornada do KAM-358) e não pelo `_degradar`.
+- [x] Um `timeout` ou um erro do fornecedor continua a degradar o turno nos dois nós (A1 do KAM-359), e o disjuntor do KAM-037 conta-os como hoje; o `destino_negado` continua a não contar.
+- [x] A linha de `dat.llm_call_log` do `destino_negado` continua a escrever-se (o `ClienteDeLlm` do KAM-030), e uma métrica ou registo diz que o turno correu sem modelo por destino — o registo é o `guard.origem="sem_destino"` no estado do turno (dicionário, emenda 1.187) e a linha `destino_negado` do `guard_in`; quando a guarda decide pelas regras e só o `classify` é negado, a origem fica `regras` e o registo é só a linha `classify`/`destino_negado` de `dat.llm_call_log` (e a `METRICA_LLM_DESTINO_NEGADO` do cliente). Não há métrica nova.
+- [x] Ensaio com o `ClienteDeLlm` real e o destino negado: os casos do KAM-358 («ola», o artigo, «quero comprar 1») dão as respostas certas com a flag ligada.
 
 ### Detalhes Técnicos
 
 O motivo já se distingue: o `registar_falha` do `degradacao.py` devolve `MOTIVO_DESTINO` para o `destino_negado`, e é
 a única falha que não conta no disjuntor. Este ticket decide o que o nó faz com esse motivo, não o disjuntor.
 
+**Feito.** `nos.py`: a constante `ORIGEM_SEM_DESTINO`; o `guard_in` troca `omissao` + `MOTIVO_DESTINO` por
+`sem_destino` sem motivo de falha; o `classify` não chama o modelo com `_sem_destino(estado)`, e um `destino_negado`
+dele próprio (guarda decidida pelas regras, intenção não) cai para as regras em vez do `_degradar`. Ensaios em
+`services/agr/tests/test_classificadores_do_vendedor.py` (`TestSemDestino`, o cliente com a porta de `prod`, que nega
+tudo): «ola» dá as boas-vindas sem botões; «quanto custa a camisa azul?» nomeia o artigo; «quero camisola azul» e
+depois «quero comprar 1» põem o `SKU-100` no carrinho; a frase indecidida sai `outro`, com uma linha só (`guard_in`);
+«queria uma camisa» (só o `classify` vai ao modelo) não degrada; e um `timeout` continua a degradar com
+`origem="omissao"`. Três mutações novas em `db/mutacoes.py` (a guarda volta a degradar, o `classify` volta ao modelo,
+o `classify` degrada) morrem nestes ensaios — medido a repor cada uma à mão.
+
+**Revisão adversarial.** Um subagente sobre o diff, sem o raciocínio do autor: nenhum caminho em que um
+`destino_negado` ainda degrade, nem em que uma falha real deixe de degradar ou de contar no disjuntor (o meio-aberto
+larga-se pelo `absolver` do `registar_falha`; o `classify` com `_sem_destino` nem consome a tentativa); ninguém lê o
+`guard.origem` com lista fechada. Corrigidos: o ensaio do `classify` negado sem oráculo da intenção, a prosa do
+critério 4, a ordem dos comentários das mutações e a classe de ensaio escrita depois do `unittest.main()`. **Ficam
+como limites:** um `minimizacao` no `classify` continua a degradar, mas nenhum ensaio o fixa contra uma generalização
+para os `MOTIVOS_QUE_NAO_CONTAM`; e uma falha **da base de destinos** (a porta lê-a como `TransferenciaNegada`) passa a
+parecer modelo desligado, sem `degradado` nem `agr_degraded_turns` — o sinal que fica é a `METRICA_LLM_DESTINO_NEGADO`
+e a linha de `dat.llm_call_log`, cuja mensagem distingue os casos.
+
 ### Definition of Done
 
 - [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem conteúdo de mensagem em ficheiro versionado.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem conteúdo de mensagem em ficheiro versionado.
 
 ### Handoff para Claude Code
 
@@ -8073,3 +8093,4 @@ Testes: o ClienteDeLlm real com o destino negado, e os casos do KAM-358 com a fl
 | 1.57 | Dezembro 2026 | Escrita como 1.56 e renumerada na integração, depois do KAM-358 (#447). **KAM-359** entregue atrás da flag `KAMBA_CLASSIFICADORES_DO_VENDEDOR`, ligada em `staging` e em `prod` pela decisão do fundador de 2026-12-16 (D1 «claude-haiku-5-5 (Recomendado)», D2 «Staging e produção já»): o `classificador` de intenção (novo, `verticais/vendedor/classificador.py`, sem `confirmar`) e o `classificador_de_guarda` do KAM-033 ligados ao `ClienteDeLlm` só no grafo do Vendedor, com a chamada numa *thread* e o disjuntor do KAM-037. O *alias* fica `claude-haiku-5-5`, e o custo real mede-se na primeira semana de `staging`. | Equipa KAMBÁ (redigido por agente) |
 | 1.58 | Dezembro 2026 | O `Bloqueia` do **KAM-359** ganha o **KAM-363** (EPIC-07): a conversa de `staging` de 2026-12-16 deu `destino_negado` em cada chamada do `router`, por falta da linha da finalidade `conversa`. | Equipa KAMBÁ (redigido por agente) |
 | 1.59 | Dezembro 2026 | **KAM-364** acrescentado, pela decisão do fundador de 2026-12-16 («Sim, abrir ticket (Recomendado)»): um `destino_negado` na guarda e no `classify` do Vendedor vale como modelo desligado, e o turno segue só pelas regras; uma falha real do modelo continua a degradar (A1 do KAM-359). Medido em `staging` sobre `85bba9ca`: sem destino `conversa`, cada turno degradava. O `Bloqueia` do KAM-359 e do KAM-037 ganha o KAM-364. | Equipa KAMBÁ (redigido por agente) |
+| 1.60 | Dezembro 2026 | **KAM-364** implementado no mesmo PR do KAM-363 (pedido da sessão de coordenação: a flag está ligada no compose de `prod`, onde não há destino): o `guard.origem="sem_destino"` (dicionário, emenda 1.187), o `classify` sem segunda ida ao modelo, e os ensaios com o `ClienteDeLlm` e a porta que nega. Critérios 1 a 5 marcados. | Equipa KAMBÁ |

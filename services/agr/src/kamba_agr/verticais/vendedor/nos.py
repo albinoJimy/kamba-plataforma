@@ -62,7 +62,7 @@ from ...concierge.maquina import DECISOES_QUE_ENVIAM, MOTIVOS
 from ...concierge.maquina import draft_id as derivar_draft_id
 from ...concierge.maquina import ordinal_seguinte
 from ...concierge.politica import SemPolitica
-from ...degradacao import MOTIVO_BREAKER, SemDegradacao
+from ...degradacao import MOTIVO_BREAKER, MOTIVO_DESTINO, SemDegradacao
 from ...guardas import contadores as contadores_mod
 from ...guardas.classificador import VEREDICTOS_DO_CLASSIFICADOR
 from ...guardas.entrada import substituicao_na_janela
@@ -122,6 +122,10 @@ from .arestas import (
 #: e do KAM-064**, com o *dataset*: o KAM-061 ligou-o e deixou o valor como
 #: *proposta*, porque um limiar escolhido sem dados era um numero inventado.
 LIMIAR_IDX: Final = 0.5
+
+#: O `guard.origem` de um turno com o modelo negado por destino (KAM-364): segue
+#: pelas regras, como sem a flag, e o `classify` nao volta ao modelo.
+ORIGEM_SEM_DESTINO: Final = "sem_destino"
 
 #: A validade de um carrinho, em segundos. **30 min, *proposta*** — o criterio 4
 #: do bloco escreve «TTL do carrinho *proposta*: 30 min, a calibrar».
@@ -1579,8 +1583,8 @@ def guard_in(deps: Dependencias):
 
     * `guard.veredicto` — um dos seis, que o `r_guard` le;
     * `guard.origem` — quem decidiu: `regras`, `classificador`, `omissao` (as
-      regras nao decidiram e nao ha classificador, ou ele nao respondeu) ou
-      `cooldown`;
+      regras nao decidiram e nao ha classificador, ou ele nao respondeu),
+      `sem_destino` (o modelo negado por destino, KAM-364) ou `cooldown`;
     * `guard.escalada` — `handoff` na terceira injeccao da hora, `pausa` ao
       N-esimo abuso com a porta de modos ligada, `pausa_por_ligar` sem ela,
       `pausa_falhou` quando a porta levanta `HandoffIndisponivel` (KAM-329).
@@ -1624,6 +1628,11 @@ def guard_in(deps: Dependencias):
             if veredicto is None:
                 veredicto, motivo_da_falha = await _classificar_a_guarda(deps, estado, texto)
                 origem = "classificador" if veredicto is not None else "omissao"
+                if motivo_da_falha == MOTIVO_DESTINO:
+                    # KAM-364: o modelo que este *tenant* nao tem, e nao o modelo
+                    # em baixo. Vale como modelo desligado: o turno segue pelas
+                    # regras, sem degradar, e o `classify` nao volta ao modelo.
+                    origem, motivo_da_falha = ORIGEM_SEM_DESTINO, None
                 veredicto = veredicto or "ok"
             novos, accao = contadores_mod.contar_veredicto(contadores, veredicto, agora)
             if deps.metricas is not None:
@@ -1729,6 +1738,9 @@ async def _classificar_a_guarda(
     em vez de voltar ao modelo. Recusar por o modelo estar em baixo era a loja
     sem atendimento de cada vez que o fornecedor falha — e o texto ja passou
     pelas regras, que sao as que decidem o cartao e o sensivel.
+
+    **O `destino_negado` nao degrada** (KAM-364): o `guard_in` le-o como
+    `origem="sem_destino"`, e nao como uma falha.
     """
     if deps.classificador_de_guarda is None or estado.get("degradado"):
         return None, None
@@ -1855,7 +1867,7 @@ def classify(deps: Dependencias):
                 return {"intent": "preco_stock", "orcamento": dict(anterior, negociacao=True)}
             if intencao is None:
                 return {"intent": "preco_stock"}
-        if intencao is None and deps.classificador is not None:
+        if intencao is None and deps.classificador is not None and not _sem_destino(estado):
             tenant_id = estado["tenant_id"]
             if not deps.degradacao.pode_chamar_o_llm(tenant_id):
                 # O disjuntor fechou a porta entre o `ingest` e aqui — ou
@@ -1875,13 +1887,11 @@ def classify(deps: Dependencias):
                 # checkpointer ou da base sobe, porque nao e degradacao (§14,
                 # linha do checkpointer indisponivel). Ver o `degradacao.py`.
                 decidido = True
-                return _degradar(
-                    deps,
-                    estado,
-                    deps.degradacao.registar_falha(tenant_id, erro),
-                    botao,
-                    texto,
-                )
+                motivo = deps.degradacao.registar_falha(tenant_id, erro)
+                if motivo != MOTIVO_DESTINO:
+                    return _degradar(deps, estado, motivo, botao, texto)
+                # KAM-364: sem destino, a intencao e a das regras, como sem a flag.
+                escolhida = None
             else:
                 decidido = True
                 deps.degradacao.registar_sucesso(tenant_id)
@@ -1907,6 +1917,12 @@ def classify(deps: Dependencias):
         return _com_motivo_de_humano({"intent": intencao or "outro"})
 
     return no
+
+
+def _sem_destino(estado: Mapping[str, Any]) -> bool:
+    """A guarda deste turno ja viu o modelo negado por destino (KAM-364)."""
+    guarda = estado.get("guard")
+    return isinstance(guarda, Mapping) and guarda.get("origem") == ORIGEM_SEM_DESTINO
 
 
 def _intencao_da_opcao(botao: str) -> str | None:
