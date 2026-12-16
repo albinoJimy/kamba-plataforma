@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.57 |
+| Versão | 1.58 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -7841,7 +7841,7 @@ Testes: a suite do AGR e o lint_cliente.
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-030, KAM-033, KAM-037 |
-| Bloqueia | — |
+| Bloqueia | KAM-363 |
 | Responsável sugerido | Engenheiro de Runtime/IA |
 | Documentos de referência | `../services/agr/src/kamba_agr/__main__.py` (`grafo_porta_por_ligar`, `llm_gateway_pronto`), `../services/agr/src/kamba_agr/verticais/vendedor/nos.py` (`Dependencias.classificador`, `classificador_de_guarda`, `classify`), `../services/agr/src/kamba_agr/degradacao.py`, `../docs/tecnica/02` §15.1, §8.4 |
 
@@ -8009,3 +8009,4 @@ Testes: a suite do AGR, e em staging o dat.llm_call_log.
 | 1.55 | Dezembro 2026 | **KAM-357** acrescentado, da análise do fluxo de venda de 2026-12-15: a apresentação do produto ao cliente não leva imagem — o `compose` do Vendedor só faz `text`/`item`/`total`/`buttons` e a oferta não traz URL de imagem, embora a mídia com URL interna assinada já exista (KAM-020). **Proposta** pendente da decisão do fundador sobre o vocabulário de blocos e o validador de citação (KAM-032). O `Bloqueia` do KAM-031 e do KAM-032 ganha-o. | Equipa KAMBÁ (redigido por agente) |
 | 1.56 | Dezembro 2026 | Escrita como 1.55 e renumerada na integração, depois do KAM-357 (#445). **KAM-358** e **KAM-359** acrescentados, da conversa de teste do fundador em *staging* de 2026-12-15. O KAM-358 é entregue no mesmo PR, atrás da flag `KAMBA_JORNADA_DO_VENDEDOR`: a saudação, o artigo do turno anterior e o passo seguinte, com os textos devolvidos ao fundador (D1); o SKU e o stock exacto deixam de sair ao cliente pela decisão do fundador de 2026-12-15 (D2, «Esconder os dois»), com o vínculo `sku`<->preço a passar do texto para a estrutura do bloco e o §6.3 do `docs/tecnica/05` emendado (1.5). O KAM-359 é o credor da ligação dos dois classificadores que o critério 3 do KAM-039 escrevia «sem ticket no §4». O `Bloqueia` do KAM-030, do KAM-031, do KAM-033, do KAM-037 e do KAM-341 ganha-os. | Equipa KAMBÁ (redigido por agente) |
 | 1.57 | Dezembro 2026 | Escrita como 1.56 e renumerada na integração, depois do KAM-358 (#447). **KAM-359** entregue atrás da flag `KAMBA_CLASSIFICADORES_DO_VENDEDOR`, ligada em `staging` e em `prod` pela decisão do fundador de 2026-12-16 (D1 «claude-haiku-5-5 (Recomendado)», D2 «Staging e produção já»): o `classificador` de intenção (novo, `verticais/vendedor/classificador.py`, sem `confirmar`) e o `classificador_de_guarda` do KAM-033 ligados ao `ClienteDeLlm` só no grafo do Vendedor, com a chamada numa *thread* e o disjuntor do KAM-037. O *alias* fica `claude-haiku-5-5`, e o custo real mede-se na primeira semana de `staging`. | Equipa KAMBÁ (redigido por agente) |
+| 1.58 | Dezembro 2026 | O `Bloqueia` do **KAM-359** ganha o **KAM-363** (EPIC-07): a conversa de `staging` de 2026-12-16 deu `destino_negado` em cada chamada do `router`, por falta da linha da finalidade `conversa`. | Equipa KAMBÁ (redigido por agente) |

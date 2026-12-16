@@ -1,12 +1,14 @@
 """A linha da loja ficticia em `tenant_destinations` (KAM-274, forma A).
 
     python -m kamba_core.destinos.linha_de_validacao --loja <uuid> \\
-        --fornecedor <nome> --pais <AA> --retencao-zero sim|nao --sem-treino sim|nao
+        --fornecedor <nome> --pais <AA> --retencao-zero sim|nao --sem-treino sim|nao \\
+        [--finalidade classificacao_de_catalogo|conversa]
     python -m kamba_core.destinos.linha_de_validacao --loja <uuid> \\
         --fornecedor <nome> --pais <AA> --retirar
 
 Escreve **uma** linha `pendente`, da loja e nunca global, com a finalidade
-`classificacao_de_catalogo` e sem `apd_ref` nem contrato. Os dois booleanos sao o
+`classificacao_de_catalogo` (por omissao) ou `conversa` (KAM-363), e sem `apd_ref`
+nem contrato. Os dois booleanos sao o
 que o fornecedor confirmou, mesmo que seja «nao» (resposta 3 do fundador), e nao
 tem omissao. A linha nao autoriza nada sem a opcao do `validacao.py`.
 
@@ -44,7 +46,7 @@ from typing import Any, Final
 
 from .. import tenant_guard
 from ..logger import instalar
-from .porta import ESTADO_PENDENTE, FINALIDADE_CLASSIFICACAO
+from .porta import ESTADO_PENDENTE, FINALIDADE_CLASSIFICACAO, FINALIDADES_DA_VALIDACAO
 from .validacao import FORMA_DO_FORNECEDOR, ValidacaoRecusada, exigir_marca
 
 SERVICO: Final = "destino-de-validacao"
@@ -116,6 +118,8 @@ class Pedido:
     #: `None` no `--retirar`, que nao os usa.
     retencao_zero: bool | None = None
     sem_treino: bool | None = None
+    #: Uma de `FINALIDADES_DA_VALIDACAO` (KAM-363).
+    finalidade: str = FINALIDADE_CLASSIFICACAO
 
 
 def _auditar(cursor: Any, pedido: Pedido, destino: str, accao: str) -> None:
@@ -124,7 +128,7 @@ def _auditar(cursor: Any, pedido: Pedido, destino: str, accao: str) -> None:
             "accao": accao,
             "country": pedido.pais,
             "provider": pedido.fornecedor,
-            "purpose": FINALIDADE_CLASSIFICACAO,
+            "purpose": pedido.finalidade,
             "retencao_zero": pedido.retencao_zero,
             "sem_treino": pedido.sem_treino,
             "status": ESTADO_PENDENTE,
@@ -135,7 +139,7 @@ def _auditar(cursor: Any, pedido: Pedido, destino: str, accao: str) -> None:
 
 
 def _linhas(cursor: Any, pedido: Pedido) -> list[tuple]:
-    cursor.execute(SQL_LINHAS, (ACTOR, pedido.loja, FINALIDADE_CLASSIFICACAO))
+    cursor.execute(SQL_LINHAS, (ACTOR, pedido.loja, pedido.finalidade))
     return [tuple(linha) for linha in cursor.fetchall()]
 
 
@@ -161,7 +165,7 @@ def escrever(cursor: Any, pedido: Pedido) -> str:
     cursor.execute(
         SQL_ESCREVER,
         (
-            pedido.loja, pedido.fornecedor, pedido.pais, FINALIDADE_CLASSIFICACAO,
+            pedido.loja, pedido.fornecedor, pedido.pais, pedido.finalidade,
             ESTADO_PENDENTE, pedido.retencao_zero, pedido.sem_treino,
         ),
     )
@@ -180,7 +184,7 @@ def retirar(cursor: Any, pedido: Pedido) -> str:
     if not alvo[0][6]:
         raise Recusa("linha_de_procedimento", "a linha nao e a que este comando escreveu")
     cursor.execute(
-        SQL_RETIRAR, (alvo[0][0], pedido.loja, FINALIDADE_CLASSIFICACAO, ESTADO_PENDENTE)
+        SQL_RETIRAR, (alvo[0][0], pedido.loja, pedido.finalidade, ESTADO_PENDENTE)
     )
     if cursor.fetchone() is None:
         raise Recusa("linha_de_procedimento", "a linha nao e a que este comando escreveu")
@@ -256,12 +260,15 @@ def ler_argumentos(argv: Sequence[str] | None) -> tuple[Pedido, bool]:
     leitor.add_argument("--retencao-zero", type=_sim_ou_nao, metavar="sim|nao")
     leitor.add_argument("--sem-treino", type=_sim_ou_nao, metavar="sim|nao")
     leitor.add_argument("--retirar", action="store_true")
+    leitor.add_argument(
+        "--finalidade", choices=FINALIDADES_DA_VALIDACAO, default=FINALIDADE_CLASSIFICACAO
+    )
     a = leitor.parse_args(argv)
     if not a.retirar and (a.retencao_zero is None or a.sem_treino is None):
         leitor.error("--retencao-zero e --sem-treino sao obrigatorios: diga o que o fornecedor confirmou")
     if a.retirar and not (a.retencao_zero is None and a.sem_treino is None):
         leitor.error("--retirar nao leva --retencao-zero nem --sem-treino")
-    return Pedido(a.loja, a.fornecedor, a.pais, a.retencao_zero, a.sem_treino), a.retirar
+    return Pedido(a.loja, a.fornecedor, a.pais, a.retencao_zero, a.sem_treino, a.finalidade), a.retirar
 
 
 def main(

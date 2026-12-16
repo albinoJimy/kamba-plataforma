@@ -149,12 +149,14 @@ class TestAPortaComAExcepcao(unittest.TestCase):
                     ).autorizado
                 )
 
-    def test_so_a_finalidade_de_catalogo(self) -> None:
+    def test_so_as_finalidades_de_catalogo_e_de_conversa(self) -> None:
+        # Literais, e nao a constante do alvo: o KAM-363 acrescentou a `conversa`
+        # por decisao do fundador, e mais nenhuma entra sem outra.
         for finalidade in FINALIDADES:
             with self.subTest(finalidade):
                 self.assertIs(
                     avaliar_destino([linha()], FORNECEDOR, finalidade, EXCEPCAO).autorizado,
-                    finalidade == "classificacao_de_catalogo",
+                    finalidade in ("classificacao_de_catalogo", "conversa"),
                 )
 
     def test_so_o_fornecedor_da_opcao(self) -> None:
@@ -281,6 +283,19 @@ class TestOComando(unittest.TestCase):
         self.assertEqual(auditada[:3], (LOJA, comando.ACTOR, "destino-novo"))
         self.assertEqual(registo[-1]["outcome"], "destino_de_validacao_escrito")
 
+    def test_a_finalidade_de_conversa_escreve_e_audita_a_dela(self) -> None:
+        # KAM-363: a linha do `router` do Vendedor, procurada, escrita e auditada
+        # com a finalidade pedida, e nunca a de catalogo.
+        cursor = CursorFalso()
+        codigo, _, _, _ = self.correr(cursor, (*self.ARGUMENTOS, "--finalidade", "conversa"))
+        self.assertEqual(codigo, 0)
+        procurada = next(p for s, p in cursor.pedidos if s.lstrip().startswith("SELECT d.id"))
+        self.assertEqual(procurada[-1], "conversa")
+        escrita = next(p for s, p in cursor.pedidos if "INSERT" in s)
+        self.assertEqual(escrita[3], "conversa")
+        auditada = next(p for s, p in cursor.pedidos if "audit_append" in s)
+        self.assertEqual(json.loads(auditada[3])["purpose"], "conversa")
+
     def test_os_booleanos_sao_os_que_o_operador_declarou(self) -> None:
         cursor = CursorFalso()
         argumentos = [*self.ARGUMENTOS]
@@ -385,6 +400,8 @@ class TestOComando(unittest.TestCase):
             (*self.ARGUMENTOS[:5], "usa", *self.ARGUMENTOS[6:]),
             (*self.ARGUMENTOS[:3], "Mau Nome", *self.ARGUMENTOS[4:]),
             (*self.ARGUMENTOS[:9], "talvez"),
+            (*self.ARGUMENTOS, "--finalidade", "visao"),
+            (*self.ARGUMENTOS, "--finalidade", "conteudo"),
         )
         for argumentos in maus:
             with self.subTest(argumentos):

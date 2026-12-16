@@ -3,7 +3,7 @@
 **Produto:** KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para o mercado angolano
 **Natureza:** Produto/plataforma standalone (sem cliente institucional)
 **Documentos-fonte:** conjunto técnico [`../docs/tecnica/`](../docs/tecnica/INDICE.md) e [`../docs/exploracao/14-tese-minima-e-plano-de-validacao.md`](../docs/exploracao/14-tese-minima-e-plano-de-validacao.md)
-**Versão do conjunto:** 1.177
+**Versão do conjunto:** 1.178
 **Data de emissão:** Outubro de 2026
 **Classificação:** Documento de Referência — Interno
 **Estado:** backlog **proposto** (nenhum ticket ratificado; ver `00_KAMBA_Carta.md` §6)
@@ -12,7 +12,7 @@
 
 ## 1. Propósito
 
-Este conjunto materializa o **backlog executável** da KAMBÁ para a **Fase 0 (Fundação / esqueleto andante)** e a **Fase 1 (Piloto)**. Decompõe o trabalho em **360 tickets atómicos (KAM-001 a KAM-360)** distribuídos por **11 epics** (KAM-111 a KAM-117 foram acrescentados na consolidação, e o KAM-128 a KAM-148, e o KAM-149 depois dela; todos pertencem aos epics indicados no §3.1), cada um com critérios de aceitação SMART, Definition of Done, testes requeridos e prompt de handoff para o **Claude Code (CLI)**.
+Este conjunto materializa o **backlog executável** da KAMBÁ para a **Fase 0 (Fundação / esqueleto andante)** e a **Fase 1 (Piloto)**. Decompõe o trabalho em **361 tickets atómicos (KAM-001 a KAM-363)** distribuídos por **11 epics** (KAM-111 a KAM-117 foram acrescentados na consolidação, e o KAM-128 a KAM-148, e o KAM-149 depois dela; todos pertencem aos epics indicados no §3.1), cada um com critérios de aceitação SMART, Definition of Done, testes requeridos e prompt de handoff para o **Claude Code (CLI)**.
 
 O que **não** está aqui: a Fase 2 (Clusters) e a Fase 3 (Escala). Esses epics (geo e logística, estafetas, analytics e Score, índice federado, AdsEngine, vitrine SEO, API pública, Fluxo B) só se escrevem quando o **Gate do Piloto (KAM-110)** for verde. Está declarado em §6.
 
@@ -55,12 +55,12 @@ O backlog é a interface entre o conjunto técnico (`../docs/tecnica/`) e a exec
 | EPIC-04 Core de Comércio | KAM-041 – KAM-051, KAM-176, KAM-178, KAM-179, KAM-202, KAM-204, KAM-279, KAM-282, KAM-324, KAM-331, KAM-334 | 21 | 0–1 |
 | EPIC-05 Pagamentos e Billing | KAM-052 – KAM-060, KAM-175, KAM-197, KAM-277, KAM-278, KAM-288, KAM-289, KAM-297, KAM-298, KAM-318 | 18 | 0–1 |
 | EPIC-06 Índice e Pesquisa | KAM-061 – KAM-064, KAM-193, KAM-199, KAM-212, KAM-355, KAM-356 | 9 | 1 |
-| EPIC-07 Segurança e Conformidade | KAM-065 – KAM-074, KAM-112, KAM-113, KAM-149, KAM-189, KAM-205, KAM-274, KAM-286, KAM-300 | 18 | 0–1 |
+| EPIC-07 Segurança e Conformidade | KAM-065 – KAM-074, KAM-112, KAM-113, KAM-149, KAM-189, KAM-205, KAM-274, KAM-286, KAM-300, KAM-363 | 19 | 0–1 |
 | EPIC-08 Topologia e Operação | KAM-075 – KAM-085, KAM-187, KAM-188, KAM-242, KAM-249, KAM-257, KAM-259 – KAM-273, KAM-276, KAM-280, KAM-281, KAM-285, KAM-293, KAM-294, KAM-296, KAM-308, KAM-309, KAM-310, KAM-319, KAM-321, KAM-322, KAM-328, KAM-342, KAM-344 | 47 | 0–1 |
 | EPIC-09 Onboarding e Governação | KAM-086 – KAM-099, KAM-116, KAM-117, KAM-190 – KAM-192, KAM-195, KAM-196, KAM-198, KAM-200, KAM-201, KAM-203, KAM-206 – KAM-210, KAM-218 – KAM-219, KAM-225, KAM-233, KAM-236, KAM-239, KAM-240, KAM-248, KAM-253, KAM-254, KAM-304, KAM-332, KAM-339 | 43 | 1 |
 | EPIC-10 Spikes, Validação e Gates | KAM-100 – KAM-110 | 11 | 0–1 |
 | EPIC-11 Módulos de Entrada | KAM-118 – KAM-127, KAM-211, KAM-215 – KAM-217, KAM-220 – KAM-224, KAM-226 – KAM-228, KAM-230 – KAM-232, KAM-234, KAM-237, KAM-238, KAM-241, KAM-243 – KAM-246, KAM-251, KAM-252, KAM-255, KAM-256, KAM-303 | 38 | 1 |
-| **TOTAL** | **KAM-001 – KAM-360** | **360** | — |
+| **TOTAL** | **KAM-001 – KAM-363** | **361** | — |
 
 ### 3.2 Fases
 
@@ -334,6 +334,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-274 | Os afrouxamentos do ambiente de validação, por opção explícita, recusados em `prod` e só com dados fictícios | feature | M | P1 | 1 | KAM-270, KAM-069 |
 | KAM-286 | As permissões das funções da base: uma lista fechada por função, conferida por ensaio | fix | M | P0 | 1 | KAM-004 |
 | KAM-300 | O `AGORA` dos ensaios da base lê-se da transacção do ensaio, e não do relógio da importação | fix | S | P2 | 1 | KAM-071 |
+| KAM-363 | A excepção do ambiente de validação cobre a `conversa`: o `router` do Vendedor em `staging` | feature | S | P1 | 1 | KAM-274, KAM-359 |
 
 ### EPIC-08 — Topologia e Operação
 
@@ -710,3 +711,4 @@ Um defeito encontrado fora do escopo não é corrigido no meio de outro ticket: 
 | 1.175 | Dezembro 2026 | **KAM-355 e KAM-356** acrescentados ao **EPIC-06** (1.11) e **KAM-357** ao **EPIC-03** (1.55), da análise do fluxo de venda (vertical Vendedor) de 2026-12-15: o tecto de preço que não chega da conversa ao índice (KAM-355, fio solto); a paginação «ver mais» (KAM-356, **proposta**, toca o contrato §6.3 — decisão do fundador); e a imagem do produto ao cliente (KAM-357, **proposta**, toca o vocabulário de blocos e o validador — decisão do fundador). 357 tickets. **Superfícies:** as três linhas do §4, a gama e a contagem do §1, as linhas do EPIC-03 (**39**) e do EPIC-06 (**9**) e o TOTAL do §3.1, as «Tabela Resumo» dos dois epics, o `../README.md` e a prosa do `EPIC-07`. **Arestas recíprocas:** o `Bloqueia` do KAM-061 (KAM-355, KAM-356), do KAM-031 (os três) e do KAM-032 (KAM-357). | Equipa KAMBÁ (redigido por agente) |
 | 1.176 | Dezembro 2026 | **KAM-358** e **KAM-359** acrescentados ao **EPIC-03** (1.56), da conversa de teste do fundador em *staging* de 2026-12-15. O KAM-358 (três respostas do Vendedor, atrás da flag `KAMBA_JORNADA_DO_VENDEDOR`) é entregue no mesmo PR; o KAM-359 liga os dois classificadores LLM ao processo, credor que o KAM-039 escrevia «sem ticket no §4». Escrita como 1.175 e renumerada na integração, depois do KAM-355 a KAM-357 (#445). **Superfícies:** a linha do §4, a gama e a contagem do §1, a linha do EPIC-03 (**41**) e o TOTAL do §3.1, a «Tabela Resumo» do epic, o `../README.md` e a prosa do `EPIC-07`. **Arestas recíprocas:** o `Bloqueia` do KAM-030, do KAM-031, do KAM-033, do KAM-037 e do KAM-341. | Equipa KAMBÁ (redigido por agente) |
 | 1.177 | Dezembro 2026 | **KAM-360** acrescentado ao **EPIC-02** (1.57) e entregue no mesmo PR: a G2 mede em `staging` o prazo da pausa (D1), as alternativas (D3) e os textos aprovados no HND (D2, D3) do KAM-353. 360 tickets. **Superfícies:** a linha do §4, a gama e a contagem do §1, a linha do EPIC-02 (**25**) e o TOTAL do §3.1, a «Tabela Resumo» do epic, o `../README.md` e a prosa do `EPIC-07`. **Aresta recíproca:** o `Bloqueia` do KAM-353. | Equipa KAMBÁ (redigido por agente) |
+| 1.178 | Dezembro 2026 | **KAM-363** acrescentado ao **EPIC-07** (1.79) e entregue no mesmo PR, pela decisão do fundador de 2026-12-16 («Autorizar destino conversa»): a excepção do ambiente de validação cobre a finalidade `conversa`, para o `router` do Vendedor em `staging` (KAM-359). Depende do KAM-274 e do KAM-359 (o `Bloqueia` dos dois actualizado). | Equipa KAMBÁ (redigido por agente) |

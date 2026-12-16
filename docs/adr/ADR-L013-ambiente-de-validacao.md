@@ -142,7 +142,7 @@ obrigatórias (d) a (g). A confirmação não ratifica este ADR.
 | (f) | Não é afrouxamento | — |
 | (a), (q) | Em espera | O comando recusa `prod` e `dev`, com duas travas e um ensaio por ambiente: KAM-276 e KAM-278 |
 | (b) | Em espera. A recusa da classe e a do arranque existem e não chegam | O comando (KAM-276) recusa a excepção em `prod`; o arranque recusa-a desde o KAM-274 |
-| (h) | **Entra** com o KAM-274: a decisão, a forma A e a recusa em `prod` com ensaio | — |
+| (h) | **Entra** com o KAM-274: a decisão, a forma A e a recusa em `prod` com ensaio; a finalidade `conversa` entra com o KAM-363 (decisão do fundador de 2026-12-16, §7) | — |
 | (i) | Em espera. Não se usa nesta onda e a opção não existe | A da segunda onda, se a houver |
 | (c), (k), (r), (u) e o resto da (v) | **Entram com o KAM-272**, com os dois ensaios da linha de baixo | — |
 | (j), (l), (m) | Em espera do ticket de cada uma (a (l) já tem a recusa, do KAM-273) | Um ensaio em que o *compose* de `prod` não monta nem refere nenhum ficheiro de `staging`, com canário: o primeiro ticket que criar um (KAM-272, KAM-273, KAM-275 ou KAM-278), e os seguintes acrescentam os seus. E o comando que aplica os manifestos recusa qualquer ambiente que não seja `staging`: KAM-272 |
@@ -463,6 +463,14 @@ o `kamba-embed` está por decidir, pelo que a pesquisa não envia a pergunta do 
 de quem testa passa a sair para o fornecedor (finalidade `conversa`, ADR-008); a excepção da (b) deixa de
 bastar, porque há uma transferência de dados pessoais; e o verde do KAM-281 deixa de valer, porque o guião
 invalida a corrida em que uma mensagem de cliente chega a um modelo.
+
+**Respondida a 2026-12-16 (KAM-363): «Autorizar destino conversa».** Com os classificadores do Vendedor ligados
+(KAM-359), a guarda e o `classify` chamam o `kamba-router`, cuja finalidade é a `conversa`. A excepção da linha (h)
+passa a cobri-la, pela mesma forma A: uma linha `pendente` da loja fictícia, sem `apd_ref`, escrita pelo
+`linha_de_validacao --finalidade conversa`, e só em `staging` com a marca. Os três efeitos acima ficam decididos com
+ela: o texto de quem testa sai minimizado (KAM-112) para o fornecedor; a base legal da excepção (b) para o número
+real de quem testa fica (a confirmar por parecer); e o verde do KAM-281 lê-se sabendo que as mensagens chegam a um
+modelo. Retira-se com `--retirar --finalidade conversa`.
 
 ## 8. Medições
 
