@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.188"
+versao_dicionario: "1.189"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -9518,11 +9518,14 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.4.0"
+    canonico: "1.6.0"
     literais:
-      - "1.4.0"
+      - "1.6.0"
     nomes: []
     nomes_nota:
+      - "state.pedido_por_escolher"
+      - "state.paginacao"
+      - "PESQUISA_EXPIRADA"
       - "state.ultima_oferta"
       - "ARTIGO_EM_FALTA"
       - "quote_request"
@@ -22895,6 +22898,28 @@ entradas:
       - "retrieve"
       - "unknown_reply"
       - "VERSAO_DO_GRAFO"
+    variantes_literais: []
+  - seccao: "3.79"
+    conceito: "Pergunta «qual pedido?» do «paguei»"
+    canonico: "state.pedido_por_escolher = {em}"
+    literais:
+      - "state.pedido_por_escolher"
+      - "{em}"
+    nomes:
+      - "state.pedido_por_escolher"
+      - "em"
+    nomes_nota:
+      - "order_status"
+      - "qual_pedido"
+      - "CAMPOS_DO_TURNO"
+      - "estado_inicial"
+      - "ultima_oferta"
+      - "numero_publico"
+      - "classify"
+      - "encomenda"
+      - "emitida"
+      - "KAMBA_PAGUEI_ESCOLHE_O_PEDIDO"
+      - "ligada"
     variantes_literais: []
   - seccao: "3.79"
     conceito: "Nó do pedido de orçamento"

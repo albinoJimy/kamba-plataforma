@@ -459,6 +459,12 @@ class ConversaState(TypedDict, total=False):
     #: cursor guardado — a frescura presa ao thread da calibracao assinada. So com
     #: a flag da jornada.
     paginacao: dict[str, Any] | None
+    #: Emenda ao KAM-318. `{"em"}` do turno que respondeu «qual pedido?» a um
+    #: «paguei». **Atravessa turnos**, como o `ultima_oferta`: a resposta so com a
+    #: referencia chega no turno seguinte, e e por ele que o `order_status` a
+    #: declara. Vale um turno e o prazo do carrinho. So com a flag
+    #: `KAMBA_PAGUEI_ESCOLHE_O_PEDIDO`.
+    pedido_por_escolher: dict[str, Any] | None
     #: KAM-112. O mapa `token -> valor original` da minimizacao de PII, que e o
     #: que permite a re-identificacao do criterio 6.
     #:
