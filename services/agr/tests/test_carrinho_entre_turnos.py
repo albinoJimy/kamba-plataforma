@@ -704,10 +704,10 @@ class TestPedidoRegistadoDaCobrancaManual(unittest.TestCase):
     """KAM-361, defeito 2: com cobranca manual, o registo anuncia as instrucoes.
 
     O `MSG_PEDIDO_REGISTADO` dizia «a loja confirma o pagamento» e a mensagem
-    seguinte pedia «paguei». O texto novo e proposta, atras da flag.
+    seguinte pedia «paguei». O texto novo foi aprovado pelo fundador (D1), e sai atras da flag.
     """
 
-    PROPOSTO = nos_mod.TEXTOS_PROPOSTOS["pedido_registado_manual"]
+    PROPOSTO = nos_mod.TEXTOS_DO_REGISTO["pedido_registado_manual"]
 
     def registo(self, confirmacao_dono: str = "nao_aplicavel", **portas: Any) -> str:
         conversa = Conversa(**portas)

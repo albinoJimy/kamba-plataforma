@@ -257,14 +257,14 @@ MSG_PEDIDO_REGISTADO: Final = (
     "O seu pedido ficou registado. A loja confirma o pagamento e avisa-o aqui."
 )
 
-#: KAM-361. **Proposta ao fundador, por aprovar.** O pedido registado quando a
+#: KAM-361. **Aprovado pelo fundador a 2026-12-16** (D1). O pedido registado quando a
 #: mensagem seguinte sao as instrucoes do pagamento manual (a de demonstracao
 #: incluida), que pedem ao cliente «paguei»: o `MSG_PEDIDO_REGISTADO` dizia que
 #: a loja confirmava, e o cliente ficava sem saber se tinha de fazer alguma
 #: coisa. So sai com `KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO=ligada`, que tambem
 #: garante que as instrucoes chegam depois. Registado em
-#: `canon/textos-ao-cliente.yaml`; a aprovacao tira o sufixo.
-TEXTOS_PROPOSTOS: Final = {
+#: `canon/textos-ao-cliente.yaml`.
+TEXTOS_DO_REGISTO: Final = {
     "pedido_registado_manual": (
         "O seu pedido ficou registado. Na mensagem seguinte tem as instruções de pagamento."
     ),
@@ -583,8 +583,8 @@ class Dependencias:
     #: proposta ao fundador.
     jornada: bool = False
     #: KAM-361. A flag `KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO`: o pedido registado de
-    #: uma cobranca manual anuncia as instrucoes (`TEXTOS_PROPOSTOS`). Desligada
-    #: por omissao — o texto e proposta ao fundador.
+    #: uma cobranca manual anuncia as instrucoes (`TEXTOS_DO_REGISTO`). Desligada
+    #: por omissao; `prod` espera pela medicao em `staging`.
     pagamento_depois_do_registo: bool = False
 
     def __post_init__(self) -> None:
@@ -2819,7 +2819,7 @@ async def _frase_do_registo(
         manual = await porta.cobra_pela_manual(str(estado["tenant_id"]), int(total))
     except Exception:  # noqa: BLE001 — a frase de sempre, e o turno segue
         return MSG_PEDIDO_REGISTADO
-    return TEXTOS_PROPOSTOS["pedido_registado_manual"] if manual else MSG_PEDIDO_REGISTADO
+    return TEXTOS_DO_REGISTO["pedido_registado_manual"] if manual else MSG_PEDIDO_REGISTADO
 
 
 def _blocos_dos_dados(estado: Mapping[str, Any]) -> list[dict[str, Any]]:
