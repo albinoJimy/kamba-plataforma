@@ -17,9 +17,9 @@ from kamba_agr.verticais.vendedor.arestas import ARTIGO_EM_FALTA, AVISOS
 
 from test_vendedor import Relogio, _Conversa, correr, estado_de, montar
 
-BOAS_VINDAS = nos_mod.TEXTOS_PROPOSTOS["boas_vindas"]
-QUAL_ARTIGO = nos_mod.TEXTOS_PROPOSTOS["qual_artigo"]
-PASSO_SEGUINTE = nos_mod.TEXTOS_PROPOSTOS["passo_seguinte"]
+BOAS_VINDAS = nos_mod.TEXTOS_DA_JORNADA["boas_vindas"]
+QUAL_ARTIGO = nos_mod.TEXTOS_DA_JORNADA["qual_artigo"]
+PASSO_SEGUINTE = nos_mod.TEXTOS_DA_JORNADA["passo_seguinte"]
 
 
 class TestSaudacao(unittest.TestCase):
@@ -155,7 +155,7 @@ class TestPassoSeguinte(unittest.TestCase):
         self.assertNotIn(PASSO_SEGUINTE, conversa.saida.textos[-1])
 
     def test_os_textos_propostos_nao_levam_digitos(self) -> None:
-        for chave, texto in nos_mod.TEXTOS_PROPOSTOS.items():
+        for chave, texto in nos_mod.TEXTOS_DA_JORNADA.items():
             with self.subTest(chave=chave):
                 self.assertNotRegex(texto, r"\d")
 

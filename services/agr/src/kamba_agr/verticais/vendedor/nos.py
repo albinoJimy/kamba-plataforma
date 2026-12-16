@@ -257,11 +257,10 @@ MSG_PEDIDO_REGISTADO: Final = (
     "O seu pedido ficou registado. A loja confirma o pagamento e avisa-o aqui."
 )
 
-#: KAM-358. Os tres textos da jornada, **propostos ao fundador e por aprovar**.
-#: So saem com `KAMBA_JORNADA_DO_VENDEDOR=ligada` (`Dependencias.jornada`). Num
-#: `dict` e nao em `MSG_*` porque sao proposta: o registo leva-os com o sufixo
-#: `_proposta` (o precedente do KAM-353), e a aprovacao muda-lhes o nome.
-TEXTOS_PROPOSTOS: Final = {
+#: KAM-358. Os tres textos da jornada, **aprovados pelo fundador a 2026-12-16**
+#: («Aprovo», a cada um). So saem com `KAMBA_JORNADA_DO_VENDEDOR=ligada`
+#: (`Dependencias.jornada`). Registados em `canon/textos-ao-cliente.yaml`.
+TEXTOS_DA_JORNADA: Final = {
     # A resposta a uma saudacao sem mais nada («ola», «bom dia»): diz o que o
     # assistente faz e pede o produto, sem oferecer o colega.
     "boas_vindas": (
@@ -299,7 +298,7 @@ FRASE_DO_AVISO: Final = {
     REFERENCIA_EM_FALTA: (
         "Diga-me a referência do pedido e eu consulto-o."
     ),
-    ARTIGO_EM_FALTA: TEXTOS_PROPOSTOS["qual_artigo"],
+    ARTIGO_EM_FALTA: TEXTOS_DA_JORNADA["qual_artigo"],
     # As tres perguntas da normalizacao (KAM-062). Sao a **unica** mensagem do
     # turno (`unknown_reply`), e por isso perguntas e nao avisos.
     TERMO_AMBIGUO: (
@@ -2706,7 +2705,7 @@ def _jornada(
         f.kind == "stock" and f.sku == unico["sku"] and (f.value or 0) > 0 for f in facts
     )
     if com_stock and not tem_o_total and not any(b["type"] == "buttons" for b in blocos):
-        blocos.append({"type": "text", "text": TEXTOS_PROPOSTOS["passo_seguinte"]})
+        blocos.append({"type": "text", "text": TEXTOS_DA_JORNADA["passo_seguinte"]})
     return delta
 
 
@@ -3015,7 +3014,7 @@ def safe_reply(deps: Dependencias):
         ):
             # KAM-358: «ola» recebia o fora de ambito com o botao de colega. So
             # na aresta 17 (o `intent` e do turno), e as guardas decidem primeiro.
-            fora = TEXTOS_PROPOSTOS["boas_vindas"]
+            fora = TEXTOS_DA_JORNADA["boas_vindas"]
         texto = texto_seguro_da_guarda(estado, fora)
         resposta = _resposta_estatica(texto)
         resposta["draft"]["botoes"] = botoes_seguros_da_guarda(estado, texto)
