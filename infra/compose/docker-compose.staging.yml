@@ -1270,7 +1270,10 @@ services:
       - app
       - data
       - atendimento
-    mem_limit: 128m
+    # KAM-360: a G2 corre a volta dos modos num segundo Node neste contentor. Medido no
+    # servidor em 2026-12-16: o lote sozinho ocupa ~80MiB do cgroup (anon 71MiB), e com a volta
+    # passou os 128MiB (OOMKilled no Job puxar-29957050). 256m e so de staging.
+    mem_limit: 256m
     cpus: 0.25
     healthcheck:
       test:
