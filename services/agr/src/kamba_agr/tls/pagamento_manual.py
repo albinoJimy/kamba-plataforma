@@ -255,10 +255,11 @@ def declarar(
     `sem_cobranca_manual`.
 
     Com `escolher_por_declarar` (a flag `KAMBA_PAGUEI_ESCOLHE_O_PEDIDO`, emenda ao
-    KAM-318), sem `pedido` que case **a unica `emitida`** e a escolhida: uma ja
+    KAM-318), sem `pedido` **a unica `emitida`** e a escolhida: uma ja
     em `pendente_confirmacao` nao espera declaracao, e contava como segunda
     candidata (o «paguei» de 2026-12-16 em `staging`). So pergunta qual com duas
-    ou mais `emitida`; sem nenhuma, a mais recente da `ja_declarado`.
+    ou mais `emitida`; sem nenhuma, a mais recente da `ja_declarado`. Um `pedido`
+    que nao casa nao entra nesta escolha.
 
     Uma cobranca ja em `pendente_confirmacao` nao vai outra vez a
     `manual_declarar` (nao ha aresta dela para si propria): devolve
@@ -270,7 +271,10 @@ def declarar(
         if not candidatos:
             raise PagamentoManualRecusadoError(SEM_COBRANCA_MANUAL)
         escolhidos = [c for c in candidatos if pedido and c[1] == pedido.upper()]
-        if not escolhidos and escolher_por_declarar:
+        if not escolhidos and escolher_por_declarar and not pedido:
+            # So **sem** `pedido` (achado 1 da revisao): um numero que nao casa
+            # nao escolhe por si a outra `emitida` — era declarar o pedido que o
+            # cliente nao nomeou. Cai na regra de sempre.
             emitidas = [c for c in candidatos if c[2] == "emitida"]
             # Sem `emitida`, todas ja foram declaradas: a primeira (a mais
             # recente, pelo `ORDER BY`) responde `ja_declarado`.

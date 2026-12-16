@@ -272,6 +272,14 @@ class TestAEscolhaDaCobranca(_ComCursor):
         self.assertEqual(declaracao.numero_publico, NUMERO)
         self.assertNotIn(pm.SQL_MANUAL_DECLARAR, cursor.sqls())
 
+    def test_um_pedido_que_nao_casa_nao_escolhe_a_emitida(self) -> None:
+        # Achado 1 da revisao: um numero com engano, ou de outro contacto, nao
+        # declara a `emitida` que o cliente nao nomeou.
+        dois = [(COBRANCA, NUMERO, "pendente_confirmacao"), (OUTRA, OUTRO_NUMERO, "emitida")]
+        declaracao, cursor = self._declarar(dois, pedido="M9N2B3C4")
+        self.assertEqual(declaracao, pm.Declaracao(pm.QUAL_PEDIDO))
+        self.assertNotIn(pm.SQL_MANUAL_DECLARAR, cursor.sqls())
+
     def test_todas_declaradas_e_ja_declarado(self) -> None:
         dois = [(COBRANCA, NUMERO, "pendente_confirmacao"), (OUTRA, OUTRO_NUMERO, "pendente_confirmacao")]
         declaracao, cursor = self._declarar(dois)
@@ -522,6 +530,31 @@ class TestAReferenciaDepoisDoQualPedido(unittest.TestCase):
         declaracoes = _Declaracoes(pm.Declaracao(pm.DECLARADO, NUMERO, ACCAO))
         self._turno(declaracoes, NUMERO, escolhe=False, antes={"em": relogio.agora}, relogio=relogio)
         self.assertEqual(declaracoes.chamadas, [])
+
+    def test_outro_turno_larga_a_pergunta(self) -> None:
+        # Achado 2 da revisao: a pergunta vale um turno, va ele onde for.
+        relogio = Relogio()
+        declaracoes = _Declaracoes(pm.Declaracao(pm.DECLARADO, NUMERO, ACCAO))
+        final, _ = self._turno(declaracoes, "tem sapatos?", antes={"em": relogio.agora}, relogio=relogio)
+        self.assertIsNone(final["pedido_por_escolher"])
+        self.assertEqual(declaracoes.chamadas, [])
+
+    def test_quero_pagar_o_numero_declara(self) -> None:
+        # Achado 3 da revisao: as regras dao `produto` a «quero pagar o X».
+        relogio = Relogio()
+        declaracoes = _Declaracoes(pm.Declaracao(pm.DECLARADO, NUMERO, ACCAO))
+        final, _ = self._turno(
+            declaracoes, f"quero pagar o {NUMERO}", antes={"em": relogio.agora}, relogio=relogio
+        )
+        self.assertEqual(declaracoes.chamadas[0][3], NUMERO)
+        self.assertEqual(final["avisos"], (tabela.PAGAMENTO_DECLARADO,))
+
+    def test_sem_a_flag_o_declarado_nao_escreve_o_campo(self) -> None:
+        # Achado 4 da revisao: com a flag desligada, o estado e o de antes.
+        final, _ = self._turno(
+            _Declaracoes(pm.Declaracao(pm.DECLARADO, NUMERO, ACCAO)), "ja paguei", escolhe=False
+        )
+        self.assertNotIn("pedido_por_escolher", final)
 
     def test_a_flag_chega_ao_declarar(self) -> None:
         declaracoes = _Declaracoes(pm.Declaracao(pm.DECLARADO, NUMERO, ACCAO))

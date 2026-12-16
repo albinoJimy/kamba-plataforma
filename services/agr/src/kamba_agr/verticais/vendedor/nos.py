@@ -1790,6 +1790,18 @@ def classify(deps: Dependencias):
     """Linhas 11 a 17: a intencao. Regras primeiro, modelo so se preciso (§15.1)."""
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        delta = await _intencao(estado)
+        if estado.get("pedido_por_escolher") and "pedido_por_escolher" not in delta and delta.get(
+            "intent"
+        ) != "encomenda":
+            # A pergunta «qual pedido?» vale **um** turno (achado 2 da revisao da
+            # emenda ao KAM-318): o turno que nao vai ao `order_status` larga-a
+            # aqui, ou um token de oito letras meia hora depois («campanha») ainda
+            # ia ao pagamento. O que vai ao `order_status` larga-a la.
+            delta = dict(delta, pedido_por_escolher=None)
+        return delta
+
+    async def _intencao(estado: dict[str, Any]) -> dict[str, Any]:
         botao = _botao_do_turno(estado)
         if botao.startswith(PREFIXO_DE_CONFIRMACAO):
             # **Um botao de confirmacao nunca passa por modelo.** E dinheiro, e
@@ -1865,11 +1877,17 @@ def classify(deps: Dependencias):
             # KAM-358: a saudacao nao vai ao modelo. Sai pelo `safe_reply`
             # (aresta 17), que responde com as boas-vindas em vez do fora de ambito.
             return {"intent": "outro"}
-        if intencao in (None, "outro", "encomenda", "pagamento_estado") and _pedido_por_escolher(
-            deps, estado, texto
+        if (
+            (intencao in (None, "outro", "encomenda", "pagamento_estado")
+             or (intencao == "produto" and _FALA_DE_PAGAR.search(sem_acento_minusculo(texto))))
+            and not pediu_para_aceitar(texto)
+            and _pedido_por_escolher(deps, estado, texto)
         ):
             # Emenda ao KAM-318: a referencia depois de um «qual pedido?» e a
             # resposta a ele, e vai ao `order_status` (aresta 14), que a declara.
+            # «quero pagar o X» cai em `produto` pelas regras, e so com «pag…»
+            # se le como pagamento (achado 3); um «aceito» e do orcamento
+            # (achado 6).
             return {"intent": "encomenda"}
         if (
             deps.jornada
@@ -2569,6 +2587,11 @@ _NAO_DECLARACAO: Final = re.compile(r"\bnao\s+(?:\w+\s+)?(?:paguei|pagamos|trans
 _NUMERO_DO_PEDIDO: Final = re.compile(r"\b([0-9A-HJKMNP-TV-Z]{8})\b")
 
 
+#: Uma frase sobre pagar (emenda ao KAM-318, achado 3): o que distingue «quero
+#: pagar o X» de «quero o X» quando as regras dao `produto` a ambas.
+_FALA_DE_PAGAR: Final = re.compile(r"\bpag")
+
+
 def declarou_pagamento(texto: str) -> bool:
     """Se o cliente disse que pagou, por palavras (KAM-318)."""
     from ...validador.normalizacao import sem_acento
@@ -2636,7 +2659,10 @@ async def _declarar_pagamento(
                 delta["pedido_por_escolher"] = {"em": deps.relogio()}
             return delta
         if desfecho in (DECLARADO, JA_DECLARADO):
-            return {"avisos": _avisos_com(estado, PAGAMENTO_DECLARADO), "pedido_por_escolher": None}
+            declarado: dict[str, Any] = {"avisos": _avisos_com(estado, PAGAMENTO_DECLARADO)}
+            if deps.paguei_escolhe_o_pedido:
+                declarado["pedido_por_escolher"] = None
+            return declarado
         return None
     if getattr(resultado.error, "codigo", "") in (NOT_FOUND, TOOL_NOT_ALLOWED, ENTITLEMENT_DENIED):
         return None

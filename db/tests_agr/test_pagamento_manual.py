@@ -237,9 +237,12 @@ class TestAEscolhaDaCobrancaNaBase(_ComPedidoAEspera):
         self.assertEqual(self._estado(self.cobranca), "emitida")
 
     def test_a_referencia_de_outro_contacto_nao_declara(self) -> None:
+        """Com um pedido declarado e outro `emitida`, como a 16-12: a referencia
+        alheia nao escolhe a `emitida` do proprio contacto (achado 1 da revisao)."""
+        self._declarar(canal="wamid.manha")
         tarde, _numero = self._outro_pedido(self.comprador)
         alheia, numero_alheio = self._outro_pedido(self.cliente)
         self.assertEqual(self._declarar(pedido=numero_alheio), pm.Declaracao(pm.QUAL_PEDIDO))
-        for cobranca in (self.cobranca, tarde, alheia):
-            self.assertEqual(self._estado(cobranca), "emitida")
+        self.assertEqual(self._estado(tarde), "emitida")
+        self.assertEqual(self._estado(alheia), "emitida")
 
