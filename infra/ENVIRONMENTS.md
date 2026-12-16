@@ -228,7 +228,8 @@ Isto **não** resolve a cláusula da semana 1–3 acima, que continua em aberto,
 ### 5.2 O destino do LLM em `staging`: duas variáveis e uma linha (KAM-274)
 
 A linha (h) do ADR-L013, pela forma A que o fundador decidiu a 2026-12-01. O
-classificador de catálogo só chama o modelo em `staging` com as três coisas:
+classificador de catálogo — e, desde o KAM-363 (2026-12-16), o `router` do Vendedor,
+pela finalidade `conversa` — só chama o modelo em `staging` com as três coisas:
 
 | Peça | Valor | Ausente | Em `prod` |
 |---|---|---|---|
@@ -244,9 +245,10 @@ a loja existir e antes do primeiro *screening*:
 
 ```text
 python -m kamba_core.destinos.linha_de_validacao --loja <uuid> \
-    --fornecedor <nome> --pais <AA> --retencao-zero sim|nao --sem-treino sim|nao
+    --fornecedor <nome> --pais <AA> --retencao-zero sim|nao --sem-treino sim|nao \
+    --finalidade classificacao_de_catalogo|conversa
 python -m kamba_core.destinos.linha_de_validacao --loja <uuid> \
-    --fornecedor <nome> --pais <AA> --retirar
+    --fornecedor <nome> --pais <AA> --finalidade classificacao_de_catalogo|conversa --retirar
 ```
 
 Os dois booleanos são o que o fornecedor confirmou, mesmo que seja «não». O
