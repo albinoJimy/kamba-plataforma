@@ -244,6 +244,8 @@ def declarar(
     canal_msg_id: str,
     pedido: str | None,
     agora: datetime.datetime,
+    *,
+    escolher_por_declarar: bool = False,
 ) -> Declaracao:
     """A declaracao «paguei» do cliente, a accao do dono e o aviso, numa transaccao.
 
@@ -251,6 +253,12 @@ def declarar(
     `numero_publico` dos candidatos, senao a unica; com duas ou mais e nenhum
     pedido que case, devolve `qual_pedido` e nada se escreve. Sem nenhuma levanta
     `sem_cobranca_manual`.
+
+    Com `escolher_por_declarar` (a flag `KAMBA_PAGUEI_ESCOLHE_O_PEDIDO`, emenda ao
+    KAM-318), sem `pedido` que case **a unica `emitida`** e a escolhida: uma ja
+    em `pendente_confirmacao` nao espera declaracao, e contava como segunda
+    candidata (o «paguei» de 2026-12-16 em `staging`). So pergunta qual com duas
+    ou mais `emitida`; sem nenhuma, a mais recente da `ja_declarado`.
 
     Uma cobranca ja em `pendente_confirmacao` nao vai outra vez a
     `manual_declarar` (nao ha aresta dela para si propria): devolve
@@ -262,6 +270,11 @@ def declarar(
         if not candidatos:
             raise PagamentoManualRecusadoError(SEM_COBRANCA_MANUAL)
         escolhidos = [c for c in candidatos if pedido and c[1] == pedido.upper()]
+        if not escolhidos and escolher_por_declarar:
+            emitidas = [c for c in candidatos if c[2] == "emitida"]
+            # Sem `emitida`, todas ja foram declaradas: a primeira (a mais
+            # recente, pelo `ORDER BY`) responde `ja_declarado`.
+            escolhidos = emitidas or candidatos[:1]
         if not escolhidos and len(candidatos) == 1:
             escolhidos = candidatos
         if len(escolhidos) != 1:
@@ -478,8 +491,15 @@ class ArgumentosDeDeclararPagamento(BaseModel):
     pedido: str | None = Field(default=None, pattern=r"^[0-9A-HJKMNP-TV-Z]{1,8}$")
 
 
-def executores(relogio: Callable[[], datetime.datetime] | None = None) -> dict[str, Executor]:
+def executores(
+    relogio: Callable[[], datetime.datetime] | None = None,
+    *,
+    escolher_por_declarar: bool = False,
+) -> dict[str, Executor]:
     """O executor do `declarar_pagamento`, com o relogio do processo (ou o de um ensaio).
+
+    `escolher_por_declarar` e a flag `KAMBA_PAGUEI_ESCOLHE_O_PEDIDO` (ver o
+    `declarar`).
 
     O contacto e a mensagem sao os do `ToolContext` (`contact_id`, `turn_id`, que
     e o `wamid` da mensagem de entrada), e nunca argumentos: um `contact_id` no
@@ -503,6 +523,7 @@ def executores(relogio: Callable[[], datetime.datetime] | None = None) -> dict[s
                 pedido.ctx.turn_id,
                 args.pedido,
                 agora(),
+                escolher_por_declarar=escolher_por_declarar,
             )
         except PagamentoManualRecusadoError as erro:
             raise ErroDeBackend(NOT_FOUND, erro.codigo) from None

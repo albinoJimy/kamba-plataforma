@@ -386,6 +386,11 @@ VARIAVEL_DA_JORNADA = "KAMBA_JORNADA_DO_VENDEDOR"
 #: uma cobranca manual anuncia as instrucoes: so `ligada` a liga.
 VARIAVEL_DO_PAGAMENTO_DEPOIS_DO_REGISTO = "KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO"
 
+#: Emenda ao KAM-318 (o «paguei» de 2026-12-16 em `staging`): o «paguei» escolhe
+#: a unica cobranca `emitida`, e a referencia depois de um «qual pedido?»
+#: declara-o. So `ligada` a liga.
+VARIAVEL_DO_PAGUEI_ESCOLHE_O_PEDIDO = "KAMBA_PAGUEI_ESCOLHE_O_PEDIDO"
+
 #: KAM-359. A flag dos dois classificadores LLM do Vendedor: so `ligada` os liga.
 VARIAVEL_DOS_CLASSIFICADORES = "KAMBA_CLASSIFICADORES_DO_VENDEDOR"
 
@@ -599,6 +604,7 @@ def main() -> int:
     # gateway; ate la, e sem modelo escolhido, a pesquisa e lexical.
     ligacao_vectorial = LigacaoVectorial()
     cliente_do_com = _cliente_do_com(log, credencial_do_com)
+    paguei_escolhe_o_pedido = os.environ.get(VARIAVEL_DO_PAGUEI_ESCOLHE_O_PEDIDO, "") == "ligada"
     catalogo = catalogo_do_piloto(
         {
             **_executores_do_comercio(cliente_do_com),
@@ -610,7 +616,7 @@ def main() -> int:
             # KAM-318. O «paguei» do pagamento manual escreve na nossa base (a
             # `manual_declarar` da `0032`, a `owner_actions` e o aviso ao dono):
             # liga-se sempre, como o orcamento.
-            **pagamento_manual.executores(),
+            **pagamento_manual.executores(escolher_por_declarar=paguei_escolhe_o_pedido),
             # KAM-119. As quatro do catalogo do dono: ver o `_executores_do_catalogo`.
             **_executores_do_catalogo(credencial_do_com, entrada_da_foto, ambiente, desligados),
             # KAM-121. As quatro do social: ver o `_executores_do_social`.
@@ -1064,6 +1070,9 @@ def main() -> int:
         # KAM-361: o texto do pedido registado de uma cobranca manual, proposto
         # ao fundador. Desligada por omissao.
         "pagamento_depois_do_registo": pagamento_depois_do_registo,
+        # Emenda ao KAM-318: a mesma flag do executor do `declarar_pagamento`,
+        # para o `order_status` declarar a referencia depois de um «qual pedido?».
+        "paguei_escolhe_o_pedido": paguei_escolhe_o_pedido,
     }
     try:
         grafos_do_processo = compilar(

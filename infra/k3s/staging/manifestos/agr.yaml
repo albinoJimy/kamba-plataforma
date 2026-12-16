@@ -85,6 +85,8 @@ items:
                   value: "/etc/kamba/llm"
                 - name: "KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO"
                   value: "ligada"
+                - name: "KAMBA_PAGUEI_ESCOLHE_O_PEDIDO"
+                  value: "ligada"
                 - name: "KAMBA_VALIDACAO_DESTINO_LLM"
                   value: "anthropic"
                 - name: "NO_PROXY"

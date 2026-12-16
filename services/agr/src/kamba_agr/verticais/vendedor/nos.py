@@ -593,6 +593,11 @@ class Dependencias:
     #: uma cobranca manual anuncia as instrucoes (`TEXTOS_DO_REGISTO`). Desligada
     #: por omissao; `prod` espera pela medicao em `staging`.
     pagamento_depois_do_registo: bool = False
+    #: A flag `KAMBA_PAGUEI_ESCOLHE_O_PEDIDO` (emenda ao KAM-318, conversa de
+    #: `staging` de 2026-12-16): o «paguei» escolhe a unica cobranca `emitida`, e
+    #: depois de um «qual pedido?» a resposta so com a referencia declara-o
+    #: (`state.pedido_por_escolher`). Desligada por omissao.
+    paguei_escolhe_o_pedido: bool = False
 
     def __post_init__(self) -> None:
         if self.relogio is None:
@@ -1860,6 +1865,12 @@ def classify(deps: Dependencias):
             # KAM-358: a saudacao nao vai ao modelo. Sai pelo `safe_reply`
             # (aresta 17), que responde com as boas-vindas em vez do fora de ambito.
             return {"intent": "outro"}
+        if intencao in (None, "outro", "encomenda", "pagamento_estado") and _pedido_por_escolher(
+            deps, estado, texto
+        ):
+            # Emenda ao KAM-318: a referencia depois de um «qual pedido?» e a
+            # resposta a ele, e vai ao `order_status` (aresta 14), que a declara.
+            return {"intent": "encomenda"}
         if (
             deps.jornada
             and intencao in (None, "produto", "comprar")
@@ -2575,8 +2586,33 @@ def declarou_pagamento(texto: str) -> bool:
     )
 
 
-async def _declarar_pagamento(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> dict[str, Any] | None:
+def _pedido_por_escolher(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> str | None:
+    """O numero que responde a um «qual pedido?» do turno anterior, ou `None`.
+
+    So com a flag, so com a pergunta guardada no prazo do carrinho, e so com um
+    `numero_publico` no texto. O numero nao escolhe nada por si: o `declarar`
+    so o usa se casar uma cobranca manual **do proprio contacto**.
+    """
+    if not deps.paguei_escolhe_o_pedido:
+        return None
+    pergunta = estado.get("pedido_por_escolher")
+    if not isinstance(pergunta, Mapping):
+        return None
+    if deps.relogio() - float(pergunta.get("em") or 0) > deps.ttl_do_carrinho_s:
+        return None
+    achado = _NUMERO_DO_PEDIDO.search(texto.upper())
+    return achado.group(1) if achado is not None else None
+
+
+async def _declarar_pagamento(
+    deps: Dependencias, estado: Mapping[str, Any], texto: str, *, so_o_pedido: bool = False
+) -> dict[str, Any] | None:
     """O «paguei» a `declarar_pagamento`, ou `None` se o turno segue o fluxo de sempre.
+
+    Com `so_o_pedido` o turno e a resposta a um «qual pedido?», sem «paguei»: um
+    `qual_pedido` outra vez quer dizer que a referencia nao e de nenhum pedido do
+    contacto a espera, e o turno segue o fluxo de sempre em vez de perguntar de
+    novo.
 
     **Por regra, e nao pelo modelo**, como o «aceito» do orcamento: a declaracao
     e um acto de pagamento, e as palavras que a dizem ja trazem o turno ao
@@ -2594,10 +2630,13 @@ async def _declarar_pagamento(deps: Dependencias, estado: Mapping[str, Any], tex
     )
     if resultado.ok:
         desfecho = resultado.data.get("desfecho")
-        if desfecho == QUAL_PEDIDO:
-            return {"avisos": _avisos_com(estado, PAGAMENTO_QUAL_PEDIDO)}
+        if desfecho == QUAL_PEDIDO and not so_o_pedido:
+            delta: dict[str, Any] = {"avisos": _avisos_com(estado, PAGAMENTO_QUAL_PEDIDO)}
+            if deps.paguei_escolhe_o_pedido:
+                delta["pedido_por_escolher"] = {"em": deps.relogio()}
+            return delta
         if desfecho in (DECLARADO, JA_DECLARADO):
-            return {"avisos": _avisos_com(estado, PAGAMENTO_DECLARADO)}
+            return {"avisos": _avisos_com(estado, PAGAMENTO_DECLARADO), "pedido_por_escolher": None}
         return None
     if getattr(resultado.error, "codigo", "") in (NOT_FOUND, TOOL_NOT_ALLOWED, ENTITLEMENT_DENIED):
         return None
@@ -2612,9 +2651,18 @@ def order_status(deps: Dependencias):
     """
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        delta = await _estado_ou_declaracao(estado)
+        if estado.get("pedido_por_escolher") and "pedido_por_escolher" not in delta:
+            # A pergunta vale um turno: o que nao a respondeu larga-a.
+            delta = dict(delta, pedido_por_escolher=None)
+        return delta
+
+    async def _estado_ou_declaracao(estado: dict[str, Any]) -> dict[str, Any]:
         texto = _texto_do_cliente(estado)
-        if declarou_pagamento(texto) and "declarar_pagamento" in tuple(deps.tools_permitidas):
-            declarado = await _declarar_pagamento(deps, estado, texto)
+        declarou = declarou_pagamento(texto)
+        respondeu = not declarou and _pedido_por_escolher(deps, estado, texto) is not None
+        if (declarou or respondeu) and "declarar_pagamento" in tuple(deps.tools_permitidas):
+            declarado = await _declarar_pagamento(deps, estado, texto, so_o_pedido=respondeu)
             if declarado is not None:
                 return declarado
         achado = _REFERENCIA.search(texto)

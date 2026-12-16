@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Pagamentos e Billing |
-| Versão | 1.33 |
+| Versão | 1.34 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` |
@@ -3750,3 +3750,4 @@ Testes: a loja só com conta suspensa contra o PostgreSQL, vermelho sobre a port
 | 1.31 | Dezembro 2026 | **KAM-298 entregue.** Escrita como 1.30 e renumerada na integração, depois do KAM-297. O bloco ganha as «Opções para o fundador», as «Decisões do fundador» de 2026-12-04 (a forma (a), alargar a porta ao `suspenso`, e o `revogado` de fora), o limite do `revogado` com os credores, «O que se fez», os seis «Achados da revisão adversarial», «Os limites que ficam» e a «Verificação dos Critérios de Aceitação», com as dez caixas marcadas. Revisão `0098`. | Equipa KAMBÁ |
 | 1.32 | Dezembro 2026 | **KAM-318** acrescentado, sem implementação (que segue noutro PR com o mesmo número), por decisão do fundador de 2026-12-07: o `ManualProvider` nos serviços, para a demo de `staging` sem a *sandbox* da ProxyPay. O bloco vive em [`tickets/KAM-318.md`](tickets/KAM-318.md), com as cinco decisões do fundador. | Equipa KAMBÁ |
 | 1.33 | Dezembro 2026 | **KAM-318 implementado.** A verificação dos critérios e os nove achados da revisão adversarial vivem em [`tickets/KAM-318.md`](tickets/KAM-318.md). | Equipa KAMBÁ |
+| 1.34 | Dezembro 2026 | **Emenda ao KAM-318**, da conversa de teste do fundador em *staging* de 2026-12-16: o «paguei» com um pedido já declarado perguntava qual, e a resposta só com a referência não declarava. Atrás da flag `KAMBA_PAGUEI_ESCOLHE_O_PEDIDO`, ligada só em *staging*. A secção «Emenda de 2026-12-16» vive em [`tickets/KAM-318.md`](tickets/KAM-318.md). | Equipa KAMBÁ (redigido por agente) |

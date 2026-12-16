@@ -96,7 +96,14 @@ from langgraph.graph import END, START
 #: nao e *major* (um *checkpoint* da 1.4.0 le-se sem ele). **Sem nos nem arestas
 #: novos**: o «ver mais» reusa a intencao `produto` (aresta 11 -> `retrieve`) e o
 #: `retrieve -> unknown_reply` (aresta 19), e as nove intencoes ficam fechadas.
-VERSAO_DO_GRAFO: Final = "1.5.0"
+#:
+#: **1.6.0:** a emenda ao KAM-318 (o «paguei» de 2026-12-16 em `staging`)
+#: acrescenta um campo ao estado que atravessa turnos (`pedido_por_escolher`),
+#: atras da flag `KAMBA_PAGUEI_ESCOLHE_O_PEDIDO`. Pela leitura do 1.4.0: nao e
+#: *patch*; nao e *major* (um *checkpoint* da 1.5.0 le-se sem ele). **Sem nos,
+#: arestas nem avisos novos**: a resposta so com a referencia vai pela intencao
+#: `encomenda` (aresta 14 -> `order_status`).
+VERSAO_DO_GRAFO: Final = "1.6.0"
 
 #: O numero de linhas da tabela de §7.3. Afirma-se para que o numero do criterio
 #: 1 continue verificavel depois de alguem perceber que as arestas sao mais.
