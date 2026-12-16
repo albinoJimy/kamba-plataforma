@@ -704,6 +704,10 @@ services:
       # KAM-358: a saudacao, o ultimo artigo e o passo seguinte do Vendedor, com os
       # textos propostos ao fundador. Ligada so em staging; prod espera pela aprovacao.
       KAMBA_JORNADA_DO_VENDEDOR: ligada
+      # KAM-361: a referencia de pagamento espera pelo «pedido registado», e o
+      # registo de uma cobranca manual anuncia as instrucoes (texto aprovado pelo
+      # fundador a 2026-12-16, D1). Ligada so em staging; prod espera pela medicao.
+      KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO: ligada
       # KAM-359: os dois classificadores LLM do Vendedor (kamba-router, claude-haiku-5-5).
       # Desligados em staging por ordem do fundador de 2026-12-16 («desliga em staging,
       # trabalhe para funcionar»): sem destino `conversa`, cada frase que as regras nao

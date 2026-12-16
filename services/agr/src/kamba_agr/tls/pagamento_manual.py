@@ -175,6 +175,24 @@ SQL_PENDENTES: Final = (
     "ORDER BY a.criado_at, a.action_id LIMIT %s"
 )
 
+#: KAM-361. A loja cobra pela manual? A **mesma regra** do `emitirReferencia` do
+#: `services/pay/src/emissao.ts`: sem conta do facilitador que ocupe
+#: (`ESTADOS_QUE_OCUPAM`) nem suspensa, e com uma conta `manual` que ocupe. Serve
+#: so para escolher a frase do pedido registado; quem emite continua a ser o `pay`.
+SQL_LOJA_COBRA_PELA_MANUAL: Final = (
+    "SELECT NOT EXISTS (SELECT 1 FROM platform.payment_accounts "
+    "WHERE tenant_id = %s AND provider = 'proxypay_rps' "
+    "AND estado IN ('ativo', 'teste_sandbox_ok', 'suspenso')) "
+    "AND EXISTS (SELECT 1 FROM platform.payment_accounts "
+    "WHERE tenant_id = %s AND provider = 'manual' "
+    "AND estado IN ('ativo', 'teste_sandbox_ok')) "
+    # Os dois tectos do `emitirManual` (KAM-318): sem nivel de confianca, acima
+    # dele ou acima do M-2, o `pay` recusa e nao ha instrucoes a anunciar.
+    "AND EXISTS (SELECT 1 FROM platform.trust_level "
+    "WHERE tenant_id = %s AND %s <= tecto_pedido_minor) "
+    "AND COALESCE(%s <= platform.ten_tecto(%s::uuid, 'manual_max_minor'), false)"
+)
+
 
 class PagamentoManualRecusadoError(ValueError):
     """A declaracao nao se faz. O `codigo` e o detalhe, sem valores."""
@@ -314,6 +332,17 @@ def pendentes(
     return [Pendente(_texto(a), _texto(c), str(n)) for a, c, n in linhas]
 
 
+def cobra_pela_manual(ligacao: Any, tenant_id: str, total_minor: int) -> bool:
+    """`True` se o `pay` vai emitir a cobranca manual desta encomenda (KAM-361)."""
+    with tenant_guard.tx(ligacao, tenant_id) as cursor:
+        cursor.execute(
+            SQL_LOJA_COBRA_PELA_MANUAL,
+            (tenant_id, tenant_id, tenant_id, total_minor, total_minor, tenant_id),
+        )
+        linha = cursor.fetchone()
+    return bool(linha and linha[0])
+
+
 def confirmar(
     ligacao: Any,
     tenant_id: str,
@@ -386,15 +415,17 @@ class PortaDePagamentoManual:
     nada. O papel e o `kamba_app`, que tem `EXECUTE` na `manual_confirmar`.
     """
 
-    __slots__ = ("_abrir", "_relogio")
+    __slots__ = ("_abrir", "_aviso", "_relogio")
 
     def __init__(
         self,
         abrir_ligacao: Callable[[], Any],
         relogio: Callable[[], datetime.datetime] | None = None,
+        aviso: Callable[[str], None] | None = None,
     ) -> None:
         self._abrir = abrir_ligacao
         self._relogio = relogio or (lambda: datetime.datetime.now(datetime.UTC))
+        self._aviso = aviso or (lambda _motivo: None)
 
     def _com_ligacao(self, funcao: Callable[..., Any], *argumentos: Any) -> Any:
         ligacao = self._abrir()
@@ -410,6 +441,16 @@ class PortaDePagamentoManual:
         return await asyncio.to_thread(
             self._com_ligacao, pendentes, tenant_id, contact_id, self._relogio()
         )
+
+    async def cobra_pela_manual(self, tenant_id: str, total_minor: int) -> bool:
+        try:
+            return await asyncio.to_thread(
+                self._com_ligacao, cobra_pela_manual, tenant_id, total_minor
+            )
+        except Exception:
+            # O no cai na frase de sempre; sem isto a queda nao deixava rasto.
+            self._aviso("leitura_da_loja_falhou")
+            raise
 
     async def confirmar(
         self, tenant_id: str, contact_id: str, pendente: Pendente, canal_msg_id: str, valor_minor: int

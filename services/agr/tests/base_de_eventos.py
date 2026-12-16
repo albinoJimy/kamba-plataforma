@@ -54,6 +54,8 @@ class LinhaDaConversa:
     modo: str = "bot"
     handoff_a_espera: bool = False
     last_inbound_at: float | None = None
+    #: KAM-361: a `EXISTS` da `agent_replies` por entregar, ja calculada.
+    resposta_por_entregar: bool = False
 
 
 @dataclass
@@ -194,13 +196,21 @@ class CursorFalso:
             and linha.contact_id == contact_id
         ]
         candidatas.sort(key=lambda l: (-(l.last_inbound_at or -1e18), l.id))
+        colunas = [("conversa",), ("modo",), ("handoff_a_espera",), ("resposta_por_entregar",)]
         if not candidatas:
-            self._uma_linha([("conversa",), ("modo",), ("handoff_a_espera",)], [])
+            self._uma_linha(colunas, [])
             return
         escolhida = candidatas[0]
         self._uma_linha(
-            [("conversa",), ("modo",), ("handoff_a_espera",)],
-            [(escolhida.id, escolhida.modo, escolhida.handoff_a_espera)],
+            colunas,
+            [
+                (
+                    escolhida.id,
+                    escolhida.modo,
+                    escolhida.handoff_a_espera,
+                    escolhida.resposta_por_entregar,
+                )
+            ],
         )
 
     def _entitlement(self, parametros: tuple) -> None:
