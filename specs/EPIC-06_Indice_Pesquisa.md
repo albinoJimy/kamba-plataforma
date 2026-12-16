@@ -62,7 +62,7 @@ Concretiza os ADRs **ADR-006**, **ADR-007**, **ADR-008**, **ADR-003** (o IDX rec
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-042, KAM-043, KAM-051, KAM-028, KAM-006, KAM-007 |
-| Bloqueia | KAM-062, KAM-063, KAM-064, KAM-193, KAM-194, KAM-355, KAM-356 |
+| Bloqueia | KAM-062, KAM-063, KAM-064, KAM-193, KAM-194, KAM-355, KAM-356, KAM-362 |
 | Responsável sugerido | Engenheiro de Dados/Pesquisa |
 | Documentos de referência | `../docs/tecnica/05_Indice_Pesquisa_Motor_Atencao.md` (§4, §6, §7, §15), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§5.5, §7), `../docs/tecnica/06_Dados_Eventos_Analytics.md` (§5), ADR-003, ADR-006, ADR-007, ADR-015 |
 
