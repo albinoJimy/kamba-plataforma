@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Canais WhatsApp e Handoff |
-| Versão | 1.57 |
+| Versão | 1.58 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/10_Onboarding_Governanca.md` (§6–§7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
@@ -5093,7 +5093,7 @@ A G2 passa a provar os dois comportamentos no *cluster*, com o código e as flag
 - [x] **1. As alternativas e o prazo da pausa, numa jornada (`jornada_do_prazo`).** Um contacto sintético consente, pede uma pessoa e fica sem colega. A passagem recua 25 h na base, e uma volta do lote corre no Pod do `onboarding-lote`: a conversa passa a `pausada` e o HND manda as alternativas, com a chave `hnd:<passagem>:timeout` num estado final (I1, D3). A seguir, com a passagem fora de `waiting`, a última entrada do cliente recua 25 h, e a volta seguinte devolve a conversa a `bot` (D1). O tempo anda só nas duas datas do contacto sintético.
 - [x] **2. A volta é a do lote.** O passo corre o `volta_dos_modos.ts` da G1, que a imagem do `onboarding-lote` traz, pelo lançador e com o ambiente do Pod: a flag do prazo é a do *cluster*. É a volta de cada 15 min adiantada, idempotente pelo predicado. Corre para todos os *tenants* `ativo` de `staging`, e pode adiantar até 15 min a pausa ou a reactivação de outras conversas de ensaio. O passo exige que a volta dos modos e a das passagens acabem sem falhas.
 - [x] **3. Os textos aprovados em cada Pod do HND (D2, D3).** Em cada réplica, um processo novo com o ambiente do contentor lê o `textosDaPausa()` do código instalado, e tem de dar os `TEXTOS_APROVADOS`. Só sai a comparação, nunca o texto. Corre depois da medição das desistências: um OOM do Pod a meio zerava o contador dele.
-- [ ] **4. A medição em `staging` (G3):** a G2 verde depois da fusão, com os três passos novos, lida no registo do Job do `puxar`.
+- [x] **4. A medição em `staging` (G3):** a G2 verde depois da fusão, com os três passos novos, lida no registo do Job do `puxar`.
 
 ### Detalhes Técnicos
 
@@ -5109,7 +5109,7 @@ A G2 passa a provar os dois comportamentos no *cluster*, com o código e as flag
 
 - [x] Critérios 1 a 3 satisfeitos, com a evidência de cada um.
 - [x] Revisão adversarial uma vez (Verificação, «Revisão adversarial»).
-- [ ] A medição em `staging` (G3).
+- [x] A medição em `staging` (G3).
 
 ### Verificação dos Critérios de Aceitação
 
@@ -5118,9 +5118,11 @@ A G2 passa a provar os dois comportamentos no *cluster*, com o código e as flag
 | 1. A jornada | **satisfeito** | `test_o_prazo_da_pausa_e_as_alternativas_medem_se`; `test_sem_o_prazo_ligado_a_pausa_vencida_falha_o_d1` |
 | 2. A volta do lote | **satisfeito** | `VOLTA` (`jornada.py`); a imagem copia `services/onboarding-web` inteiro, e o `.dockerignore` não tira `tests/` |
 | 3. Os textos no HND | **satisfeito** | `test_um_hnd_com_os_textos_de_antes_falha_o_d2_e_o_d3`; o `NODE_TEXTOS` corrido no Docker (`node:24.21.0-trixie-slim`), com a flag ligada e desligada |
-| 4. G3 | **por medir depois da fusão** | O registo do Job do `puxar` |
+| 4. G3 | **CONFIRMADO** | Job `kamba-release/puxar-29957505`, atestação do commit `b4b2ff2d`, jornada `811ecd2854f3`: «as alternativas» (D3) ok, com a saída `recusado_pelo_destino`; «prazo da pausa» (D1) ok, modo `bot`; «os textos aprovados no HND» (D2, D3) ok nos 2 Pods, `abuso` e `alternativas` `true`; resultado `passou` em 178,3 s, `contactos_restantes` 0 |
 
 **Revisão adversarial (2026-12-16).** Uma, por um revisor independente sobre o *diff*. Sem achados bloqueantes. Resolvidos: a conferência dos textos passou para depois da medição das desistências (o `NODE_TEXTOS` importa o `hnd_servidor.ts` inteiro, e o HND tem 192 Mi); os ensaios passaram a afirmar o `VOLTA`, o `NODE_TEXTOS` e o recuo de 25 h, que o falso não corre; a volta passou a exigir também as passagens concluídas, com a avaria `volta_com_falhas`; a redacção dos critérios 2 e 3 e as *docstrings*. **INDÍCIO, por medir na G3:** a memória do segundo Node no `onboarding-lote` (128 Mi). Um OOM dá vermelho com o código 137, e não verde falso. Fica de fora: medir em `staging` que a `MSG_ALTERNATIVAS` do AGR sai `suppressed_by_human` nesta jornada.
+
+**A G3 (2026-12-16).** A primeira corrida, no Job `kamba-release/puxar-29957050` sobre `75364533`, deu vermelho: a volta do lote acabou com o código 137 (OOM), e o Pod ficou `OOMKilled`. O INDÍCIO da revisão confirmou-se. Medido no nó: o lote sozinho ocupa ~80 MiB do *cgroup* (`anon` 71 MiB), e o segundo Node não cabia nos 128 Mi. A correcção subiu o `mem_limit` do `onboarding-lote` de `staging` para 256m (#456, `b4b2ff2d`). Com ela, a G2 deu verde no Job `puxar-29957505`. Depois da corrida, o contentor não tinha reinícios e o `memory.events` dava `oom_kill 0`. O pico da volta sozinha fica NÃO VERIFICADO: o *kernel* do nó não expõe `memory.peak`. O portão que apanhou o OOM foi a própria G2, pelo código 137.
 
 ### Handoff para Claude Code
 
@@ -5226,3 +5228,4 @@ Testes: python -m unittest k3s_staging.tests.test_jornada (a partir de tools/).
 | 1.55 | Dezembro 2026 | **KAM-354 acrescentado** (credor do KAM-353, à espera da aprovação da Meta): o envio do *template* `retomar_conversa` na janela fechada e a leitura do botão dele. Na D4 do KAM-353, o corpo do *template* fica aprovado pelo fundador (2026-12-15). | Equipa KAMBÁ (redigido por agente) |
 | 1.56 | Dezembro 2026 | **KAM-353 fechado**: a medição em `staging` (G3), com a G2 verde no Job `kamba-release/puxar-29956080` sobre `4e2bc007` (`contadas` 8 de `falhadas` 8 em 5 Pods). O prazo da pausa e os textos novos ficam NÃO VERIFICADOS em `staging`: a G2 não tem passo para eles. | Equipa KAMBÁ (redigido por agente) |
 | 1.57 | Dezembro 2026 | **KAM-360 acrescentado e entregue no mesmo PR**: a G2 mede em `staging` o prazo da pausa (D1) e as alternativas (D3) numa jornada nova, com a volta do lote no Pod dele, e confere os textos aprovados (D2, D3) em cada Pod do HND. O envio por abuso fica NÃO VERIFICADO em `staging`: quem o decide é o AGR. | Equipa KAMBÁ (redigido por agente) |
+| 1.58 | Dezembro 2026 | **KAM-360 fechado**: a medição em `staging` (G3), com a G2 verde no Job `kamba-release/puxar-29957505` sobre `b4b2ff2d` (jornada `811ecd2854f3`, os passos «as alternativas», «prazo da pausa» e «os textos aprovados no HND» ok). A primeira corrida (`puxar-29957050`) deu OOM na volta do lote; o `onboarding-lote` de `staging` passou a 256 Mi no #456. | Equipa KAMBÁ (redigido por agente) |
