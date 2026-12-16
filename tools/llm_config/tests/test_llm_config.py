@@ -443,10 +443,12 @@ class TestOConjuntoDeStaging(_ComCopia):
         self.assertIn('      thinking: {"type": "disabled"}\n', entrada)
         self.assertEqual(texto.count("additional_drop_params"), 1, "so no screening-nano")
 
-    def test_prod_nao_tem_opcoes_do_modelo(self) -> None:
+    def test_prod_so_tem_o_sem_raciocinio_do_router(self) -> None:
+        # KAM-359, D1 do fundador: o `kamba-router` de prod e o Haiku 5.5, com o
+        # raciocinio desligado (o tecto de 16 tokens e de uma palavra).
         texto = self._texto(llm_config.CONFIG)
         self.assertNotIn("additional_drop_params", texto)
-        self.assertNotIn("thinking", texto)
+        self.assertEqual(texto.count("thinking"), 1)
 
     def test_tirar_uma_opcao_sem_bump_falha(self) -> None:
         """O canario: a opcao entra no *hash*, e muda-la e um *release*."""

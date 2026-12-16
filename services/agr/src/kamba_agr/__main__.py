@@ -47,7 +47,7 @@ ligacoes. Uma falha aqui e um `return`, nunca um `uvicorn.run` a meio.
 from __future__ import annotations
 
 import os
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -75,6 +75,9 @@ from .concierge.portas import ProvedorDeRascunhoPorLigar
 from .concierge.rascunho import ServicoDeRascunho
 from .concierge.servico import Decisor
 from .degradacao import DetectorDeDegradacao
+from .guardas.classificador import ClassificadorDeGuarda
+from .verticais.vendedor.arestas import VERSAO_DO_GRAFO as VERSAO_DO_VENDEDOR
+from .verticais.vendedor.classificador import ClassificadorDeIntencao
 from .grafos import (
     PoliticaDoTurno,
     PortaDeGrafos,
@@ -378,6 +381,54 @@ VARIAVEL_DE_AMBIENTE = "KAMBA_ENV"
 
 #: KAM-358. A flag da jornada do Vendedor: so `ligada` a liga.
 VARIAVEL_DA_JORNADA = "KAMBA_JORNADA_DO_VENDEDOR"
+
+#: KAM-359. A flag dos dois classificadores LLM do Vendedor: so `ligada` os liga.
+VARIAVEL_DOS_CLASSIFICADORES = "KAMBA_CLASSIFICADORES_DO_VENDEDOR"
+
+
+def classificadores_ligados(valor: str) -> bool:
+    """Se a flag liga os classificadores (KAM-359): so `ligada` os liga.
+
+    Em todos os ambientes: o fundador decidiu o *alias* e o custo a 2026-12-16
+    (D1 e D2 do bloco do KAM-359), e a recusa em `prod` do achado A3 saiu.
+    """
+    return valor == "ligada"
+
+
+def portas_por_ligar(verticais: Any, por_vertical: Mapping[str, Mapping[str, Any]]) -> tuple[str, ...]:
+    """As portas que o arranque diz por ligar (KAM-186), por vertical (KAM-359).
+
+    Sem classificadores em vertical nenhuma, as linhas de sempre. Com eles numa,
+    as outras dizem-se pelo nome (`classificador:servicos`): o Servicos e o Dono
+    continuam sem modelo, e calar isso era a omissao que o KAM-186 proibe.
+    """
+    ids = sorted(verticais)
+    linhas: list[str] = []
+    for porta in ("classificador", "classificador_de_guarda"):
+        faltam = [v for v in ids if porta not in por_vertical.get(v, {})]
+        linhas += [porta] if len(faltam) == len(ids) else [f"{porta}:{v}" for v in faltam]
+    return (*linhas, "stt")
+
+
+def classificadores_do_vendedor(cliente_de_llm: Any, ligados: bool) -> dict[str, Any]:
+    """As portas `classificador` e `classificador_de_guarda` do Vendedor (KAM-359).
+
+    Vazio com a flag desligada: as duas ficam por ligar e decidem as regras.
+
+    shortcut: sem a `PortaDeCatalogo` do KAM-112, um nome de produto que se pareca
+    com dado pessoal chega mascarado ao modelo; revê-se quando o processo tiver a
+    porta do catalogo do *tenant* ligada (achado A8 da revisao).
+    """
+    if not ligados:
+        return {}
+    return {
+        "classificador": ClassificadorDeIntencao(
+            cliente_de_llm, versao_do_grafo=VERSAO_DO_VENDEDOR
+        ),
+        "classificador_de_guarda": ClassificadorDeGuarda(
+            cliente_de_llm, versao_do_grafo=VERSAO_DO_VENDEDOR
+        ),
+    }
 
 
 def _ambiente(ambiente: dict[str, str] | None = None) -> str:
@@ -806,11 +857,16 @@ def main() -> int:
         url_do_proxy=os.environ.get(VARIAVEL_DO_PROXY, PROXY_POR_OMISSAO),
         metricas=METRICAS,
     )
-    # **O grafo nao o recebe, e fica dito**: o `Dependencias` nao tem campo de
-    # LLM, e as duas portas que o usariam — o `classificador` do §15.1 e o
-    # `classificador_de_guarda` do KAM-033 — ficam por ligar (ver a linha
-    # `grafo_porta_por_ligar` mais abaixo). Hoje o que ele serve no arranque e
-    # a guarda do `dat.llm_call_log` acima.
+    # **O grafo recebe-o pelos dois classificadores do Vendedor** (KAM-359), so com
+    # `KAMBA_CLASSIFICADORES_DO_VENDEDOR=ligada`: o `classificador` do §15.1 e o
+    # `classificador_de_guarda` do KAM-033, com o disjuntor por *tenant* do
+    # KAM-037 nos nos que os chamam. Desligada, ficam por ligar (a linha
+    # `grafo_porta_por_ligar` mais abaixo) e decidem as regras. O *alias* e o
+    # custo por turno sao decisoes do fundador (bloco do KAM-359).
+    valor_da_flag = os.environ.get(VARIAVEL_DOS_CLASSIFICADORES, "")
+    portas_do_vendedor = classificadores_do_vendedor(
+        cliente_de_llm, classificadores_ligados(valor_da_flag)
+    )
     log.info(
         outcome="llm_gateway_pronto",
         error_code=f"papeis_{len(cliente_de_llm.papeis())}",
@@ -997,7 +1053,9 @@ def main() -> int:
         "jornada": os.environ.get(VARIAVEL_DA_JORNADA, "") == "ligada",
     }
     try:
-        grafos_do_processo = compilar(verticais, portas_do_grafo)
+        grafos_do_processo = compilar(
+            verticais, portas_do_grafo, por_vertical={"vendedor": portas_do_vendedor}
+        )
     except PortasIncoerentesError as exc:
         log.excepcao(exc, "portas_incoerentes")
         return 2
@@ -1018,7 +1076,7 @@ def main() -> int:
     # dois classificadores sem porta deixam decidir as regras, e os `modos` sao
     # o KAM-018. Uma porta por ligar que nao aparece no registo de arranque e
     # uma omissao silenciosa, que e o que o DoD do KAM-186 proibe.
-    por_ligar = ("classificador", "classificador_de_guarda", "stt")
+    por_ligar = portas_por_ligar(verticais, {"vendedor": portas_do_vendedor})
     for porta in por_ligar + (("modos",) if modos_do_hnd is None else ()):
         log.warn(outcome="grafo_porta_por_ligar", error_code=porta)
 
