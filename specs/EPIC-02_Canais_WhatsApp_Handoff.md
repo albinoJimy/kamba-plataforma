@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Canais WhatsApp e Handoff |
-| Versão | 1.56 |
+| Versão | 1.57 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/10_Onboarding_Governanca.md` (§6–§7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
@@ -121,6 +121,7 @@ constante interpolada no nome, e não como texto literal.
 | KAM-351 | O fundador era o primeiro a testar cada instalação de `staging`: a jornada do cliente corre sozinha depois do `aplicar`, e o «podes testar» espera por ela (G2, em aviso) | chore | M | P1 | KAM-346, KAM-272 |
 | KAM-353 | Os cinco desvios da conversa do cliente: a pausa sem prazo, os textos que prometem o que não acontece, a janela fechada em silêncio e as desistências sem rasto | fix | M | P1 | KAM-346, KAM-351, KAM-352 |
 | KAM-354 | O template `retomar_conversa` na janela fechada: a saída envia-o, e a entrada lê o botão dele | feat | M | P1 | KAM-353 |
+| KAM-360 | A G2 mede em `staging` o prazo da pausa e os textos aprovados | test | S | P1 | KAM-353 |
 
 ---
 
@@ -4815,7 +4816,7 @@ inteira do `k3s_staging` (`python -m unittest discover -s k3s_staging/tests -t .
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-346, KAM-351, KAM-352 |
-| Bloqueia | KAM-354 |
+| Bloqueia | KAM-354, KAM-360 |
 | Responsável sugerido | Engenheiro de Canais |
 | Documentos de referência | `../.claude/skills/conversa-do-cliente/references/acontecimentos.md`, `../docs/adr/ADR-L015-padroes-partilhados-do-fluxo-do-cliente.md` (P2, P6), `../packages/core-ts/src/outbound/limites.ts`, `../packages/core-ts/src/outbound/adapter.ts`, `../packages/core-ts/src/modos/consultas.ts`, `../services/worker-canal/src/hnd_servidor.ts`, `../services/worker-canal/src/consumidor.ts`, `../canon/textos-ao-cliente.yaml`, `../docs/runbooks/resposta-que-nao-chegou.md` |
 
@@ -5065,6 +5066,69 @@ Mede primeiro a forma do webhook da resposta a um botão de template; não a inv
 Testes: core-ts (outbound, entrada), G1 (tests_jornadas, test_12) e G2 (k3s_staging).
 ```
 
+## KAM-360 — A G2 mede em `staging` o prazo da pausa e os textos aprovados
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-02 — Canais WhatsApp e Handoff |
+| Fase | 1 |
+| Tipo | test |
+| Prioridade | P1 |
+| Estimativa | S |
+| Dependências | KAM-353 |
+| Bloqueia | — |
+| Responsável sugerido | Engenheiro de Canais |
+| Documentos de referência | KAM-353 (D1 a D3, «Medição em `staging`»), `../tools/k3s_staging/jornada.py`, `../services/onboarding-web/tests/apoio/volta_dos_modos.ts`, `../services/worker-canal/src/hnd_servidor.ts` (`textosDaPausa`) |
+
+### Contexto
+
+O KAM-353 fechou com a G2 verde em `staging`, mas deixou NÃO VERIFICADOS em `staging` o prazo de 24 h da pausa (D1) e os textos aprovados da pausa por abuso e das alternativas (D2, D3). As flags `KAMBA_PAUSA_COM_PRAZO` e `KAMBA_TEXTOS_DA_PAUSA` estão no compose de `staging`, mas nenhum passo da G2 exercitava o que elas mudam. A prova era só a do G1 e a dos ensaios.
+
+### Objectivo
+
+A G2 passa a provar os dois comportamentos no *cluster*, com o código e as flags que lá estão.
+
+### Critérios de Aceitação
+
+- [x] **1. As alternativas e o prazo da pausa, numa jornada (`jornada_do_prazo`).** Um contacto sintético consente, pede uma pessoa e fica sem colega. A passagem recua 25 h na base, e uma volta do lote corre no Pod do `onboarding-lote`: a conversa passa a `pausada` e o HND manda as alternativas, com a chave `hnd:<passagem>:timeout` num estado final (I1, D3). A seguir, com a passagem fora de `waiting`, a última entrada do cliente recua 25 h, e a volta seguinte devolve a conversa a `bot` (D1). O tempo anda só nas duas datas do contacto sintético.
+- [x] **2. A volta é a do lote.** O passo corre o `volta_dos_modos.ts` da G1, que a imagem do `onboarding-lote` traz, pelo lançador e com o ambiente do Pod: a flag do prazo é a do *cluster*. É a volta de cada 15 min adiantada, idempotente pelo predicado.
+- [x] **3. Os textos aprovados em cada Pod do HND (D2, D3).** Em cada réplica, o `textosDaPausa()` do processo, com o ambiente dele, dá os `TEXTOS_APROVADOS`. Só sai a comparação, nunca o texto.
+- [ ] **4. A medição em `staging` (G3):** a G2 verde depois da fusão, com os três passos novos, lida no registo do Job do `puxar`.
+
+### Detalhes Técnicos
+
+- **O envio por abuso fica NÃO VERIFICADO em `staging`.** Quem decide o abuso é o AGR, e a G2 não o provoca de forma determinística. O critério 3 prova o texto que o HND mandaria, não o envio.
+- O texto que chegou ao cliente não se lê na base: a `outbound_messages` não guarda o corpo. A prova do D3 é o envio pela chave das alternativas, mais o critério 3.
+- A jornada pede uma pessoa: soma uma passagem e uma conversa ao Chatwoot de `staging`, que a limpeza apaga.
+
+### Testes Requeridos
+
+- `k3s_staging.tests.test_jornada`: a jornada passa com o falso (duas voltas, as alternativas pela chave, os dois Pods do HND, só as datas do contacto sintético recuam), e as avarias `sem_prazo` e `textos_velhos` falham o D1 e o D2/D3.
+
+### Definition of Done
+
+- [x] Critérios 1 a 3 satisfeitos, com a evidência de cada um.
+- [x] Revisão adversarial uma vez (Verificação).
+- [ ] A medição em `staging` (G3).
+
+### Verificação dos Critérios de Aceitação
+
+| Critério | Estado | Evidência |
+|---|---|---|
+| 1. A jornada | **satisfeito** | `test_o_prazo_da_pausa_e_as_alternativas_medem_se`; `test_sem_o_prazo_ligado_a_pausa_vencida_falha_o_d1` |
+| 2. A volta do lote | **satisfeito** | `VOLTA` (`jornada.py`); a imagem copia `services/onboarding-web` inteiro, e o `.dockerignore` não tira `tests/` |
+| 3. Os textos no HND | **satisfeito** | `test_um_hnd_com_os_textos_de_antes_falha_o_d2_e_o_d3`; o `NODE_TEXTOS` corrido no Docker (`node:24.21.0-trixie-slim`), com a flag ligada e desligada |
+| 4. G3 | **por medir depois da fusão** | O registo do Job do `puxar` |
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-360 da KAMBÁ (a G2 mede o prazo da pausa e os textos aprovados).
+Lê o bloco do KAM-353 (D1 a D3 e «Medição em staging») e o tools/k3s_staging/jornada.py.
+O tempo anda só nas datas do contacto sintético; a volta é a do lote, no Pod dele.
+Testes: python -m unittest k3s_staging.tests.test_jornada (a partir de tools/).
+```
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | # | Risco / item | Estado | Decisão ligada | Mitigação / critério de saída |
@@ -5159,3 +5223,4 @@ Testes: core-ts (outbound, entrada), G1 (tests_jornadas, test_12) e G2 (k3s_stag
 | 1.54 | Dezembro 2026 | **KAM-353, as decisões do fundador de 2026-12-15** (D1 a D4), num segundo PR depois do #443: as flags `KAMBA_PAUSA_COM_PRAZO` e `KAMBA_TEXTOS_DA_PAUSA` ligadas no compose de `staging`; o gatilho `prazo_da_pausa` (emenda 1.184 do dicionário); os textos da pausa aprovados no catálogo; as G1 14 e 16 sem `@defeito`; o pacote do *template* `retomar_conversa` para o fundador submeter à Meta. | Equipa KAMBÁ (redigido por agente) |
 | 1.55 | Dezembro 2026 | **KAM-354 acrescentado** (credor do KAM-353, à espera da aprovação da Meta): o envio do *template* `retomar_conversa` na janela fechada e a leitura do botão dele. Na D4 do KAM-353, o corpo do *template* fica aprovado pelo fundador (2026-12-15). | Equipa KAMBÁ (redigido por agente) |
 | 1.56 | Dezembro 2026 | **KAM-353 fechado**: a medição em `staging` (G3), com a G2 verde no Job `kamba-release/puxar-29956080` sobre `4e2bc007` (`contadas` 8 de `falhadas` 8 em 5 Pods). O prazo da pausa e os textos novos ficam NÃO VERIFICADOS em `staging`: a G2 não tem passo para eles. | Equipa KAMBÁ (redigido por agente) |
+| 1.57 | Dezembro 2026 | **KAM-360 acrescentado e entregue no mesmo PR**: a G2 mede em `staging` o prazo da pausa (D1) e as alternativas (D3) numa jornada nova, com a volta do lote no Pod dele, e confere os textos aprovados (D2, D3) em cada Pod do HND. O envio por abuso fica NÃO VERIFICADO em `staging`: quem o decide é o AGR. | Equipa KAMBÁ (redigido por agente) |

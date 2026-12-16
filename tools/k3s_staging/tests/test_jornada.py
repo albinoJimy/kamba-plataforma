@@ -30,7 +30,9 @@ SEGREDO = "segredo-da-app-de-ensaio"
 #: `KAMBA_AVARIA` escolhe o defeito: `sem_saida` (a I1 falha), `token` (a Graph recusa por outra razao),
 #: `intruso` (outra pessoa escreve a loja na mesma hora), `repeticao` (o PARAR so tem a repeticao de um
 #: aviso anterior), `aceita` (a Graph aceita: a reactivacao mede-se), `sem_rasto` (o consumidor nao conta
-#: a desistencia, o defeito do KAM-353), `reinicio` (o contador do consumidor volta a zero a meio).
+#: a desistencia, o defeito do KAM-353), `reinicio` (o contador do consumidor volta a zero a meio), `sem_prazo`
+#: (a volta do lote nao reactiva a pausa vencida: a flag do D1 desligada), `textos_velhos` (o HND manda os
+#: textos de antes: a flag do D2/D3 desligada).
 #: O HMAC do BSUID escreve-se aqui a partir do `identity/cripto.ts`, e nao do guiao: e o oraculo.
 KUBECTL = textwrap.dedent('''
     import base64, hashlib, hmac, json, os, re, sys, uuid
@@ -90,6 +92,23 @@ KUBECTL = textwrap.dedent('''
         print('outbound_window_closed_total{motivo="SEND_FAILED"} %d' % valor)
         print('reply_suppressed_total{motivo="sem_turno"} 0', end="")
         d.setdefault("metricas_de", []).append([a for a in args if a.startswith("pod/")][0])
+        guardar()
+    elif "deployment/onboarding-lote" in args:
+        # A volta do lote: a passagem envelhecida pausa a conversa e o HND manda as alternativas; a conversa
+        # pausada do cliente calado, sem passagem `waiting`, volta a `bot` (com a flag do prazo ligada).
+        estados = d.setdefault("estado_passagem", {})
+        d["voltas"] = d.get("voltas", 0) + 1
+        for h, c, _ in d["passagens"]:
+            if h in d.get("envelhecidas", []) and estados.get(h, "waiting") == "waiting":
+                d["modo"][c] = "pausada"; estados[h] = "timeout"; saida(c, chave="hnd:%s:timeout" % h)
+        for c in d.get("caladas", []):
+            espera = any(estados.get(h, "waiting") == "waiting" for h, c2, _ in d["passagens"] if c2 == c)
+            if d["modo"][c] == "pausada" and not espera and avaria != "sem_prazo":
+                d["modo"][c] = "bot"
+        print('{"outcome":"modos_inactividade_concluida"}'); print("feita"); guardar()
+    elif any("textosDaPausa" in a for a in args):
+        d.setdefault("textos_de", []).append([a for a in args if a.startswith("pod/")][0])
+        print(json.dumps({"abuso": avaria != "textos_velhos", "alternativas": avaria != "textos_velhos"}), end="")
         guardar()
     elif "deployment/worker-canal-entrada" in args:
         e = json.loads(sys.stdin.read())
@@ -159,6 +178,17 @@ KUBECTL = textwrap.dedent('''
             for h, c, _ in d["passagens"]:
                 if c in ids:
                     print(h + "|waiting|7" if nome == "passagens" else h)
+        elif nome == "envelhecer-passagem":
+            d.setdefault("envelhecidas", []).append(re.search(r"handoff_id = '([^']+)'", q).group(1))
+        elif nome == "envelhecer-conversa":
+            d.setdefault("caladas", []).append(ids[0])
+        elif nome == "estado-passagem":
+            print(d.get("estado_passagem", {}).get(re.search(r"handoff_id = '([^']+)'", q).group(1), "waiting"))
+        elif nome == "alternativas":
+            chave = re.search(r"idempotency_key = '([^']+)'", q).group(1)
+            for i, c, s, cod, _, k in d["saida"]:
+                if c == ids[0] and k == chave:
+                    print("|".join([i, s, cod]))
         elif nome == "limpar":
             d["limpos"] += sorted(set(ids)); d["contactos"] = [x for x in d["contactos"] if x[0] not in ids]
             d["entradas_apagadas"] += re.findall(r"'(wamid\\.[^']+)'", q)
@@ -282,16 +312,17 @@ class TestGuiao(unittest.TestCase):
     def traco(self, feito: subprocess.CompletedProcess[str]) -> list[dict]:
         return [json.loads(linha) for linha in feito.stdout.splitlines() if linha.startswith("{")]
 
-    def test_passa_e_limpa_os_dois_contactos(self) -> None:
+    def test_passa_e_limpa_os_tres_contactos(self) -> None:
         feito = self.correr()
         self.assertEqual(feito.returncode, 0, feito.stderr)
         fim = self.traco(feito)[-1]
         self.assertEqual((fim["passo"], fim["resultado"]), ("fim", "passou"))
-        self.assertEqual(fim["limpeza"]["contactos"], 2)
+        self.assertEqual(fim["limpeza"]["contactos"], 3)
         self.assertEqual(fim["limpeza"]["contactos_restantes"], 0)
         d = self.lido()
-        self.assertEqual(len(d["limpos"]), 2)
-        self.assertEqual(len(d["chatwoot_apagados"]), 1)
+        self.assertEqual(len(d["limpos"]), 3)
+        # As duas passagens (a do humano e a do prazo) saem do Chatwoot.
+        self.assertEqual(len(d["chatwoot_apagados"]), 2)
         # A reactivacao, com o destino a recusar, fica por medir e di-lo.
         reactivacao = [p for p in self.traco(feito) if p["passo"] == "reactivacao"][0]
         self.assertIn("por_medir", reactivacao)
@@ -317,7 +348,38 @@ class TestGuiao(unittest.TestCase):
         feito = self.correr(KAMBA_AVARIA="sem_rasto")
         self.assertEqual(feito.returncode, 1)
         self.assertIn("P6:", feito.stderr)
-        self.assertEqual(len(self.lido()["limpos"]), 2)
+        self.assertEqual(len(self.lido()["limpos"]), 3)
+
+    def test_o_prazo_da_pausa_e_as_alternativas_medem_se(self) -> None:
+        # KAM-360 (D1 e D3 do KAM-353): duas voltas do lote, as alternativas pela chave delas, e a conversa
+        # do cliente calado de volta a `bot`. So as datas do contacto sintetico recuam.
+        feito = self.correr()
+        self.assertEqual(feito.returncode, 0, feito.stderr)
+        passos = {p["passo"]: p for p in self.traco(feito)}
+        for passo in ("as alternativas", "os textos aprovados no HND", "prazo da pausa"):
+            self.assertTrue(passos[passo]["ok"], passo)
+        self.assertEqual(passos["prazo da pausa"]["modo"], "bot")
+        d = self.lido()
+        self.assertEqual(d["voltas"], 2)
+        self.assertEqual(sorted(d["textos_de"]), ["pod/worker-canal-hnd-a", "pod/worker-canal-hnd-b"])
+        contacto = passos["prazo da pausa"]["contact_id"]
+        recuos = [q for q in d["consultas"] if "/*q:envelhecer-" in q]
+        self.assertEqual(len(recuos), 2)
+        self.assertIn("WHERE contact_id = '%s';" % contacto, recuos[1])
+        self.assertIn("AND status = 'waiting';", recuos[0])
+
+    def test_sem_o_prazo_ligado_a_pausa_vencida_falha_o_d1(self) -> None:
+        feito = self.correr(KAMBA_AVARIA="sem_prazo")
+        self.assertEqual(feito.returncode, 1)
+        self.assertIn("D1:", feito.stderr)
+        self.assertEqual(len(self.lido()["limpos"]), 3)
+
+    def test_um_hnd_com_os_textos_de_antes_falha_o_d2_e_o_d3(self) -> None:
+        feito = self.correr(KAMBA_AVARIA="textos_velhos")
+        self.assertEqual(feito.returncode, 1)
+        self.assertIn("D2/D3:", feito.stderr)
+        passo = [p for p in self.traco(feito) if p["passo"] == "os textos aprovados no HND"][0]
+        self.assertFalse(passo["ok"])
 
     def test_o_pod_que_reinicia_a_meio_e_inconclusivo_e_nao_verde(self) -> None:
         feito = self.correr(KAMBA_AVARIA="reinicio")
