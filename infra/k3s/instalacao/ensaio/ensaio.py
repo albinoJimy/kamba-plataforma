@@ -28,7 +28,7 @@ RAIZ = INSTALACAO.parents[2]
 # O servidor ACME: le-se do YAML, onde o inventario das imagens tambem o ve.
 (IMAGEM_PEBBLE,) = re.findall(r"^  - image: (\S+@sha256:[0-9a-f]{64})$",
                               (AQUI / "imagens-do-ensaio.yaml").read_text(encoding="utf-8"), flags=re.M)
-IMAGEM = "python:3.12-slim-trixie@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1"
+IMAGEM = "ghcr.io/albinojimy/kamba/espelho/python:3.12-slim-trixie@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1"
 NO = "kam271-no"
 NOS = ["kam271-a", "kam271-b", "kam271-c"]
 PRIVADA, PUBLICA, ARTEFACTOS = "kam271-privada", "kam271-publica", "kam271-artefactos"

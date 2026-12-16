@@ -54,7 +54,7 @@ from . import calculo, folha, imagem_condutor, marcadores
 PREFIXO = "kam085"
 REDE = f"{PREFIXO}-dr"
 IMAGEM_PG_BASE = (
-    "pgvector/pgvector:0.8.7-pg18"
+    "ghcr.io/albinojimy/kamba/espelho/pgvector/pgvector:0.8.7-pg18"
     "@sha256:2358fcba361ed2233a5ed81b5fe4ca779ccb304120ce531a3bf51c0ed7e2bc11"
 )
 IMAGEM_PY_BASE = imagem_condutor.IMAGEM

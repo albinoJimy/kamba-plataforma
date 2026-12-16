@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Segurança e Conformidade |
-| Versão | 1.78 |
+| Versão | 1.79 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/08_Seguranca_Conformidade.md` |
@@ -506,6 +506,20 @@ correcções.
 
 **Medido no CI** (PR #21, `97d2cc7`): os nove gates e o resumo verdes; o canário leva cerca de
 9 s no *runner*. Sem job novo: `esperados` continua em 9.
+
+**Emenda de 2026-12-16 — o CI puxa as imagens do Docker Hub pelo espelho no GHCR.** O Docker Hub
+recusou o gate 8 com 429 e «authentication required» nos PR #458 e #459: os *runners* partilham IP,
+e o limite anónimo é por IP. O fundador decidiu espelhar no GHCR do projecto, por *digest*. As 23
+referências que o CI corre (20 constantes de `fontes_adicionais` e 3 linhas do `Makefile`) passaram
+a `ghcr.io/albinojimy/kamba/espelho/<nome>`, com o mesmo *digest* e a mesma linha do inventário: são
+5 imagens (`node`, `python`, `pgvector/pgvector`, `valkey/valkey`, `prom/prometheus`). O
+`.github/workflows/espelho.yaml` copia-as com o `crane` por *digest*, e só o que falta;
+`python -m supply_chain.espelho` lista-as e recusa uma que o inventário não conheça. A regra nova
+`imagem-do-hub-sem-espelho` do `tools/supply_chain/imagens.py` fica vermelha quando uma constante, um
+workflow ou uma linha do `Makefile` que lança contentores pede uma imagem ao Docker Hub. Ficam de fora,
+de propósito, os composes e os manifestos de staging e produção, porque o nó não tem credencial do
+GHCR, e o `FROM` dos `Dockerfile`, que são a entrada das imagens de produção; mudá-los é decisão do
+fundador.
 
 ### Handoff para Claude Code
 
@@ -2934,3 +2948,4 @@ Testes: os módulos tocados, com e sem recuo, antes e depois.
 | 1.76 | Dezembro 2026 | **KAM-280 (EPIC-08):** a frase do KAM-071 sobre quem chama a purga a horas, e a caixa 2 da DoD, passam a dizer que o agendamento de `staging` é do KAM-280; o de `prod` continua do KAM-078. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.77 | Dezembro 2026 | **KAM-286**: a forma decidida pelo fundador (lista A, descida (a)) e implementada pela revisão `0096`, com a secção «Verificação dos Critérios de Aceitação». Os sete critérios e as três linhas da DoD marcados. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.78 | Dezembro 2026 | **KAM-300** acrescentado e entregue no mesmo PR: o `AGORA` dos ensaios da base lê-se da transacção do ensaio, e não do relógio da importação. O `Bloqueia` do KAM-071 ganha o KAM-300. A contagem viva do backlog na nota do `assert` passa a **300**. | Equipa KAMBÁ |
+| 1.79 | Dezembro 2026 | **KAM-067**: emenda de 2026-12-16 — o CI puxa as imagens do Docker Hub pelo espelho no GHCR (decisão do fundador), com a regra `imagem-do-hub-sem-espelho` e o `.github/workflows/espelho.yaml`. | Equipa KAMBÁ |
