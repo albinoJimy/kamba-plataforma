@@ -238,6 +238,7 @@ def main() -> int:
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
+            espelho.unlink(missing_ok=True)
 
     print("\n==> resultado")
     for nome, passou in resultados.items():

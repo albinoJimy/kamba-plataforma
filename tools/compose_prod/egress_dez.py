@@ -41,6 +41,7 @@ esta execucao: o guiao levanta um so servico, e nenhum segredo verdadeiro entra.
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
@@ -344,6 +345,7 @@ def _ambiente() -> dict[str, str]:
     return ambiente
 
 
+@functools.cache
 def _espelho(raiz: Path) -> Path:
     """A sobreposicao que puxa o `postgres` e o `proxy-saida` pelo espelho no GHCR.
 
