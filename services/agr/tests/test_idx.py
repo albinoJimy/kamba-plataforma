@@ -23,12 +23,13 @@ from kamba_agr.verticais.vendedor import nos
 TENANT = "3f1c2a9e-0d4b-4e55-9a7c-1b2c3d4e5f60"
 
 
-def _pedido(query: str = "arroz", filtros=None, ligacao=object()):
+def _pedido(query: str = "arroz", filtros=None, ligacao=object(), paginacao=None):
     return SimpleNamespace(
         ctx=SimpleNamespace(tenant_id=TENANT),
         args=ArgumentosDeSearchCatalog(query=query, filtros=filtros or {}),
         timeout_ms=2_000,
         ligacao=ligacao,
+        paginacao=paginacao,
     )
 
 
@@ -235,6 +236,75 @@ class TestMetricasDoExecutor(unittest.TestCase):
         with self.assertRaises(ErroDeBackend):
             idx.executar(_pedido(filtros={"cor": "azul"}))
         self.assertEqual(self.registo.ler(), {})
+
+
+class TestPaginacaoDoExecutor(unittest.TestCase):
+    """KAM-356: o limiar aplica-se antes de decidir a página (achado 1 da revisão).
+
+    A consulta traz `limite+1` linhas cruas; o grafo só mostra as acima do limiar.
+    Aparar pela conta crua deixava o «ver mais» levar a uma página só de linhas
+    abaixo do limiar — um beco. O executor apara pelo limiar e é aí que o `ha_mais`
+    e o `proximo_cursor` se decidem.
+    """
+
+    #: `o_score` cru que normaliza acima e abaixo de `LIMIAR_DO_RRF` (0,3), no
+    #: pontuador lexical (`maximo_teorico(False) = 0,5/61`).
+    ACIMA = 0.2 / 61  # normalizado 0,4
+    ABAIXO = 0.1 / 61  # normalizado 0,2
+
+    def setUp(self) -> None:
+        from kamba_core.idx import metricas
+
+        self.addCleanup(metricas.METRICAS.repor)
+
+    @staticmethod
+    def _linha(i: int) -> dict:
+        return {
+            "sku": f"s{i}",
+            "product_ref": f"s{i}",
+            "nome": "Camisa",
+            "preco_minor": 1000 + i,
+            "preco_tipo": "fixo",
+            "disponivel": None,
+            "fonte": "registo",
+            "lido_em": "2026-01-01T00:00:00+00:00",
+        }
+
+    def _executar(self, scores, *, limite: int = 5, paginacao=True):
+        linhas = tuple((self._linha(i), s) for i, s in enumerate(scores))
+        pag = {"cursor": None, "limite": limite} if paginacao else None
+        with mock.patch.object(idx.pesquisa, "procurar", return_value=_procura(linhas)):
+            return idx.executar(_pedido(paginacao=pag)).data
+
+    def test_pagina_cheia_acima_do_limiar_tem_seguinte(self) -> None:
+        dados = self._executar([self.ACIMA] * 6)  # cinco mais a sonda, todas acima
+        self.assertEqual(len(dados["candidatos"]), 5)
+        self.assertTrue(dados["ha_mais"])
+        self.assertEqual(
+            dados["proximo_cursor"],
+            idx.pesquisa.codificar_cursor(self.ACIMA, 1004, "s4"),  # a 5.ª mostrada
+        )
+
+    def test_o_limiar_apara_a_cauda_e_fecha_a_pagina(self) -> None:
+        # Duas acima e a cauda abaixo: mostra duas e NÃO oferece «ver mais». Sem
+        # isto, o `ha_mais` cru dava um botão que levava a uma página vazia.
+        dados = self._executar([self.ACIMA, self.ACIMA] + [self.ABAIXO] * 4)
+        self.assertEqual([c["sku"] for c in dados["candidatos"]], ["s0", "s1"])
+        self.assertFalse(dados["ha_mais"])
+        self.assertIsNone(dados["proximo_cursor"])
+
+    def test_a_pagina_exacta_sem_sonda_nao_tem_seguinte(self) -> None:
+        dados = self._executar([self.ACIMA] * 5)  # cinco acima, sem sonda
+        self.assertEqual(len(dados["candidatos"]), 5)
+        self.assertFalse(dados["ha_mais"])
+        self.assertIsNone(dados["proximo_cursor"])
+
+    def test_sem_paginacao_devolve_tudo_e_nao_conta(self) -> None:
+        # Fora da paginação o executor não filtra nem conta: o grafo é que filtra.
+        dados = self._executar([self.ACIMA, self.ABAIXO], paginacao=False)
+        self.assertEqual(len(dados["candidatos"]), 2)
+        self.assertNotIn("ha_mais", dados)
+        self.assertNotIn("proximo_cursor", dados)
 
 
 if __name__ == "__main__":

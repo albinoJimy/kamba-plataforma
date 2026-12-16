@@ -144,15 +144,17 @@ class TestLerOFicheiroReal(unittest.TestCase):
                 for fornecedor in alias.fornecedores:
                     self.assertIn(fornecedor, servico.FORNECEDORES_APROVADOS)
 
-    def test_nenhum_modelo_esta_escolhido(self) -> None:
-        """Hoje e `por_decidir` em todas as linhas: a escolha e do KAM-040.
+    def test_so_o_router_tem_modelo_escolhido(self) -> None:
+        """O `router` e o `claude-haiku-5-5` desde a D1 do KAM-359 (fundador,
+        2026-12-16); os outros continuam `por_decidir`, com o credor deles.
 
-        Este teste **ha de falhar** quando o KAM-040 escolher, e e isso que se
-        quer: a escolha de um modelo e um *release* e passa por aqui.
+        Este teste **ha de falhar** na proxima escolha, e e isso que se quer: a
+        escolha de um modelo e um *release* e passa por aqui.
         """
         for papel, alias in self.aliases.items():
             with self.subTest(papel=papel):
-                self.assertEqual(set(alias.modelos), {"por_decidir"})
+                esperado = {"claude-haiku-5-5"} if papel == "router" else {"por_decidir"}
+                self.assertEqual(set(alias.modelos), esperado)
 
 
 class TestOLeitorFalhaFechado(unittest.TestCase):

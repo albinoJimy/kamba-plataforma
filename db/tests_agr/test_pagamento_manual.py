@@ -17,16 +17,20 @@ e a `0032` de verdade (achado 3 da revisao adversarial do KAM-318):
 from __future__ import annotations
 
 import datetime
+import uuid
 
 import ligacao as ligacao_mod
 
 import tests_agr.base  # noqa: F401 — poe o `kamba_agr` no caminho
 from kamba_agr.tls import pagamento_manual as pm  # noqa: E402
+from tests.factories import TECTO_DO_NIVEL_ZERO
 from tests_pagamentos.base import VALOR
 from tests_pagamentos.manual_base import ComConfirmacaoManual
 
 
-class TestPagamentoManualDoAgr(ComConfirmacaoManual):
+class _ComPedidoAEspera(ComConfirmacaoManual):
+    """A encomenda de quem comprou em `aguarda_pagamento`, o dono e a ligacao `kamba_app`."""
+
     def setUp(self) -> None:
         super().setUp()
         self.semente.execute(
@@ -49,7 +53,7 @@ class TestPagamentoManualDoAgr(ComConfirmacaoManual):
         self.addCleanup(self.app.close)
         self.agora = datetime.datetime.now(datetime.timezone.utc)
 
-    def _aguardar_pagamento(self) -> None:
+    def _aguardar_pagamento(self, encomenda: str | None = None) -> None:
         """`criada` -> `aguarda_pagamento`: o CAS e o registo, como o `transition` do COM.
 
         Numa ligacao propria e nao na `semente`, que e *autocommit*: o
@@ -62,18 +66,60 @@ class TestPagamentoManualDoAgr(ComConfirmacaoManual):
                 "UPDATE platform.orders_mirror SET estado = 'aguarda_pagamento', version = version + 1, "
                 "       atualizado_at = now() "
                 " WHERE tenant_id = %s AND id = %s AND estado = 'criada' RETURNING version",
-                (self.tenant, self.encomenda),
+                (self.tenant, encomenda or self.encomenda),
             )
             (versao,) = c.fetchone()
             c.execute(
                 "INSERT INTO platform.order_state_log "
                 "       (tenant_id, order_id, de, para, version, causa, evento_id, actor_kind, actor_id) "
                 "VALUES (%s, %s, 'criada', 'aguarda_pagamento', %s, 'charge.issued', NULL, 'ops', 'ops-1')",
-                (self.tenant, self.encomenda, versao),
+                (self.tenant, encomenda or self.encomenda, versao),
             )
             admin.commit()
         finally:
             admin.close()
+
+
+class TestPagamentoManualDoAgr(_ComPedidoAEspera):
+    def test_a_loja_so_com_a_conta_manual_cobra_pela_manual(self) -> None:
+        """KAM-361: a regra do `emitirReferencia` do `pay`, lida como `kamba_app`."""
+        self.assertIs(pm.cobra_pela_manual(self.app, self.tenant, VALOR), True)
+
+    def test_a_conta_do_facilitador_tira_a_manual(self) -> None:
+        conta = self.criar_conta(self.tenant, provider="proxypay_rps")
+        for estado, esperado in (
+            ("ativo", False),
+            ("teste_sandbox_ok", False),
+            # A suspensa nao abre a manual (achado 5 do `emissao.ts`).
+            ("suspenso", False),
+            ("credenciais_recebidas", True),
+        ):
+            with self.subTest(estado=estado):
+                self.semente.execute(
+                    "UPDATE platform.payment_accounts SET estado = %s WHERE id = %s", (estado, conta)
+                )
+                self.assertIs(pm.cobra_pela_manual(self.app, self.tenant, VALOR), esperado)
+
+    def test_sem_conta_manual_nao_cobra_pela_manual(self) -> None:
+        self.semente.execute(
+            "UPDATE platform.payment_accounts SET estado = 'credenciais_recebidas' WHERE id = %s",
+            (self.conta,),
+        )
+        self.assertIs(pm.cobra_pela_manual(self.app, self.tenant, VALOR), False)
+
+    def test_fora_dos_tectos_do_pay_nao_cobra_pela_manual(self) -> None:
+        """Achado 2 da revisao do KAM-361: acima de um tecto o `emitirManual` recusa.
+
+        E sem cobranca nao ha instrucoes: o registo nao as pode anunciar.
+        """
+        self.assertIs(pm.cobra_pela_manual(self.app, self.tenant, TECTO_DO_NIVEL_ZERO), True)
+        self.assertIs(pm.cobra_pela_manual(self.app, self.tenant, TECTO_DO_NIVEL_ZERO + 1), False)
+        self.dar_limites(self.tenant, manual_max_minor=VALOR - 1)
+        self.assertIs(pm.cobra_pela_manual(self.app, self.tenant, VALOR), False)
+        self.assertIs(pm.cobra_pela_manual(self.app, self.tenant, VALOR - 1), True)
+        # Sem o M-2 declarado, a `ten_tecto` da `NULL` e o `ManualProvider` recusa.
+        self.dar_limites(self.tenant, manual_max_minor=None)
+        self.assertIs(pm.cobra_pela_manual(self.app, self.tenant, VALOR), False)
 
     def estado_da_cobranca(self) -> str:
         self.semente.execute("SELECT estado FROM platform.payment_charges WHERE id = %s", (self.cobranca,))
@@ -126,3 +172,77 @@ class TestPagamentoManualDoAgr(ComConfirmacaoManual):
         self.assertEqual((confirmacao.decisao, confirmacao.motivo), ("rejeita", "cliente_nao_confirma"))
         # A rejeicao devolve a cobranca a `emitida` (desenho da `0032`), e nunca a paga.
         self.assertEqual(self.estado_da_cobranca(), "emitida")
+
+
+class TestAEscolhaDaCobrancaNaBase(_ComPedidoAEspera):
+    """O «paguei» de 2026-12-16 em `staging`, contra a base (emenda ao KAM-318).
+
+    O mesmo contacto com dois pedidos: o da manha ja declarado, o da tarde
+    `emitida`. Corre como `kamba_app`, com a RLS, a `0032` e o `ORDER BY` do
+    `SQL_COBRANCAS_DO_CONTACTO` de verdade.
+    """
+
+    def _outro_pedido(self, contacto: str) -> tuple[str, str]:
+        """Uma segunda encomenda do `contacto` a espera, com cobranca manual `emitida`."""
+        self.semente.execute(
+            "INSERT INTO platform.orders_mirror "
+            "(tenant_id, contact_id, intent_key, total_minor, lines_snapshot) "
+            "VALUES (%s, %s, %s, %s, '[]'::jsonb) RETURNING id, numero_publico",
+            (self.tenant, contacto, f"intent-{uuid.uuid4().hex[:12]}", VALOR),
+        )
+        encomenda, numero = self.semente.fetchone()
+        encomenda = str(encomenda)
+        self._encomendas.append(encomenda)
+        self._aguardar_pagamento(encomenda)
+        cobranca = self.criar_cobranca(
+            self.tenant, self.conta, provider="manual", metodo="manual", order_id=encomenda
+        )
+        return cobranca, numero
+
+    def _estado(self, cobranca: str) -> str:
+        self.semente.execute("SELECT estado FROM platform.payment_charges WHERE id = %s", (cobranca,))
+        return self.semente.fetchone()[0]
+
+    def _declarar(self, pedido: str | None = None, canal: str = "wamid.tarde"):
+        return pm.declarar(
+            self.app, self.tenant, self.comprador, canal, pedido, self.agora, escolher_por_declarar=True
+        )
+
+    def test_dois_pedidos_um_declarado_declara_o_outro(self) -> None:
+        self.assertEqual(self._declarar(canal="wamid.manha").desfecho, pm.DECLARADO)
+        tarde, numero = self._outro_pedido(self.comprador)
+        declaracao = self._declarar()
+        self.assertEqual((declaracao.desfecho, declaracao.numero_publico), (pm.DECLARADO, numero))
+        self.assertEqual(self._estado(tarde), "pendente_confirmacao")
+        self.assertEqual(self._estado(self.cobranca), "pendente_confirmacao")
+
+    def test_sem_a_flag_o_mesmo_caso_pergunta_qual(self) -> None:
+        self._declarar(canal="wamid.manha")
+        tarde, _numero = self._outro_pedido(self.comprador)
+        declaracao = pm.declarar(self.app, self.tenant, self.comprador, "wamid.tarde", None, self.agora)
+        self.assertEqual(declaracao.desfecho, pm.QUAL_PEDIDO)
+        self.assertEqual(self._estado(tarde), "emitida")
+
+    def test_duas_emitidas_pergunta_qual(self) -> None:
+        tarde, _numero = self._outro_pedido(self.comprador)
+        self.assertEqual(self._declarar(), pm.Declaracao(pm.QUAL_PEDIDO))
+        self.assertEqual(self._estado(tarde), "emitida")
+        self.assertEqual(self._estado(self.cobranca), "emitida")
+
+    def test_a_resposta_so_com_a_referencia_declara_esse(self) -> None:
+        tarde, numero = self._outro_pedido(self.comprador)
+        declaracao = self._declarar(pedido=numero.lower())
+        self.assertEqual((declaracao.desfecho, declaracao.numero_publico), (pm.DECLARADO, numero))
+        self.assertEqual(self._estado(tarde), "pendente_confirmacao")
+        self.assertEqual(self._estado(self.cobranca), "emitida")
+
+    def test_a_referencia_de_outro_contacto_nao_declara(self) -> None:
+        """Com um pedido declarado e outro `emitida`, como a 16-12: a referencia
+        alheia nao escolhe a `emitida` do proprio contacto (achado 1 da revisao)."""
+        self._declarar(canal="wamid.manha")
+        tarde, _numero = self._outro_pedido(self.comprador)
+        alheia, numero_alheio = self._outro_pedido(self.cliente)
+        self.assertEqual(self._declarar(pedido=numero_alheio), pm.Declaracao(pm.QUAL_PEDIDO))
+        self.assertEqual(self._estado(tarde), "emitida")
+        self.assertEqual(self._estado(alheia), "emitida")
+

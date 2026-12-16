@@ -32,7 +32,7 @@ PACOTE = RAIZ / "packages" / "core-ts"
 #: `ci/supply-chain/imagens.yaml` regista para ela (KAM-067): o gate 11 confere
 #: esta constante contra esse inventario.
 IMAGEM_NODE = (
-    "node:24.21.0-trixie-slim"
+    "ghcr.io/albinojimy/kamba/espelho/node:24.21.0-trixie-slim"
     "@sha256:173f125896c3b47ddf056734c7ea789d04595a6a08769a8f78e0df642781fb66"
 )
 

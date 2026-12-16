@@ -790,6 +790,9 @@ services:
       KAMBA_COMMIT_SHA: ${KAMBA_COMMIT_SHA:?o deploy passa o SHA da release}
       KAMBA_DATA_CLASS: ${KAMBA_DATA_CLASS:-synthetic}
       KAMBA_COM_URL: ${KAMBA_COM_URL:-http://com:3002}
+      # KAM-359: os dois classificadores LLM do Vendedor (kamba-router, claude-haiku-5-5),
+      # ligados por decisao do fundador de 2026-12-16 (D2, «Staging e producao ja»).
+      KAMBA_CLASSIFICADORES_DO_VENDEDOR: ligada
       # KAM-293: a base, que o arranque abre como `kamba_agr` (o *checkpointer*)
       # e como `kamba_app` (a auditoria das tools e o registo das chamadas ao
       # LLM). As duas senhas vao no `x-segredos:`. O `NO_PROXY` do `*saida` ja

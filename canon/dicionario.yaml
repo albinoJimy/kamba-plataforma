@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.185"
+versao_dicionario: "1.189"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -7866,7 +7866,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.30"
     conceito: "Bloco do renderer"
-    canonico: "blocks[].type ∈ {text, item, total, buttons, datetime, referencia_pagamento}"
+    canonico: "blocks[].type ∈ {text, item, total, buttons, datetime, referencia_pagamento, media}"
     literais:
       - "blocks[].type"
       - "text"
@@ -7875,6 +7875,7 @@ entradas:
       - "buttons"
       - "datetime"
       - "referencia_pagamento"
+      - "media"
     nomes:
       - "blocks"
       - "type"
@@ -7884,6 +7885,7 @@ entradas:
       - "buttons"
       - "datetime"
       - "referencia_pagamento"
+      - "media"
     nomes_nota:
       - "referencia_pagamento"
       - "payment_entity"
@@ -7891,6 +7893,27 @@ entradas:
       - "fact_id"
       - "total"
       - "datetime"
+      - "media"
+      - "sku"
+      - "item"
+      - "media_ref"
+      - "agent_replies.media_ref"
+      - "outbound"
+      - "arte"
+      - "media_imagem"
+      - "signUrl"
+      - "agent_replies"
+    variantes_literais: []
+  - seccao: "3.30"
+    conceito: "Referência da imagem de uma oferta"
+    canonico: "media_ref"
+    literais:
+      - "media_ref"
+    nomes:
+      - "media_ref"
+    nomes_nota:
+      - "Oferta.media_ref"
+      - "media"
     variantes_literais: []
   - seccao: "3.30"
     conceito: "Literais permitidos fora de facts"
@@ -9495,11 +9518,14 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.4.0"
+    canonico: "1.6.0"
     literais:
-      - "1.4.0"
+      - "1.6.0"
     nomes: []
     nomes_nota:
+      - "state.pedido_por_escolher"
+      - "state.paginacao"
+      - "PESQUISA_EXPIRADA"
       - "state.ultima_oferta"
       - "ARTIGO_EM_FALTA"
       - "quote_request"
@@ -22786,6 +22812,116 @@ entradas:
       - "tool_audit.error_code"
     variantes_literais: []
   - seccao: "3.79"
+    conceito: "Tamanho da página e total da pesquisa"
+    canonico: "pagina = 5 ofertas, total 15 (três páginas)"
+    literais:
+      - "pagina"
+    nomes:
+      - "pagina"
+    nomes_nota:
+      - "LIMITE_MAXIMO"
+      - "LIMIT"
+      - "pagina"
+      - "KAMBA_JORNADA_DO_VENDEDOR"
+      - "ligada"
+    variantes_literais: []
+  - seccao: "3.79"
+    conceito: "Cursor da pesquisa"
+    canonico: "cursor, keyset opaco sobre (o_score, preco_minor, sku)"
+    literais:
+      - "cursor"
+      - "(o_score, preco_minor, sku)"
+    nomes:
+      - "cursor"
+      - "o_score"
+      - "preco_minor"
+      - "sku"
+    nomes_nota:
+      - "o_score"
+      - "DESC"
+      - "preco_minor"
+      - "ASC"
+      - "OFFSET"
+      - "sku"
+      - "id"
+      - "alvo"
+      - "mais"
+    variantes_literais:
+      - "OFFSET"
+  - seccao: "3.79"
+    conceito: "Continuação da pesquisa"
+    canonico: "state.paginacao = {query, cursor, total, em}"
+    literais:
+      - "state.paginacao"
+      - "{query, cursor, total, em}"
+    nomes:
+      - "state.paginacao"
+      - "query"
+      - "cursor"
+      - "total"
+      - "em"
+    nomes_nota:
+      - "CAMPOS_DO_TURNO"
+      - "estado_inicial"
+      - "ultima_oferta"
+      - "retrieve"
+      - "cursor"
+      - "PESQUISA_EXPIRADA"
+    variantes_literais: []
+  - seccao: "3.79"
+    conceito: "Botão «ver mais»"
+    canonico: "mais:{cursor}, com o texto «Ver mais»"
+    literais:
+      - "mais:{cursor}"
+    nomes:
+      - "mais"
+      - "cursor"
+    nomes_nota:
+      - "INTENCOES"
+      - "classify"
+      - "produto"
+      - "retrieve"
+      - "confirm"
+      - "compose"
+    variantes_literais: []
+  - seccao: "3.79"
+    conceito: "Lista de produtos expirada"
+    canonico: "PESQUISA_EXPIRADA"
+    literais:
+      - "PESQUISA_EXPIRADA"
+    nomes:
+      - "PESQUISA_EXPIRADA"
+    nomes_nota:
+      - "state.avisos"
+      - "tool_audit.error_code"
+      - "ARTIGO_EM_FALTA"
+      - "retrieve"
+      - "unknown_reply"
+      - "VERSAO_DO_GRAFO"
+    variantes_literais: []
+  - seccao: "3.79"
+    conceito: "Pergunta «qual pedido?» do «paguei»"
+    canonico: "state.pedido_por_escolher = {em}"
+    literais:
+      - "state.pedido_por_escolher"
+      - "{em}"
+    nomes:
+      - "state.pedido_por_escolher"
+      - "em"
+    nomes_nota:
+      - "order_status"
+      - "qual_pedido"
+      - "CAMPOS_DO_TURNO"
+      - "estado_inicial"
+      - "ultima_oferta"
+      - "numero_publico"
+      - "classify"
+      - "encomenda"
+      - "emitida"
+      - "KAMBA_PAGUEI_ESCOLHE_O_PEDIDO"
+      - "ligada"
+    variantes_literais: []
+  - seccao: "3.79"
     conceito: "Nó do pedido de orçamento"
     canonico: "quote_request"
     literais:
@@ -27827,6 +27963,7 @@ dominios:
       - "buttons"
       - "datetime"
       - "referencia_pagamento"
+      - "media"
     seccao: "3.30"
     conceito: "Bloco do renderer"
     so_no_registo: false

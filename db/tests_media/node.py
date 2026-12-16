@@ -42,7 +42,7 @@ PACOTE = RAIZ / "packages" / "core-ts"
 #: `.node-version` (conferido por teste), fixada pelo digest que
 #: `ci/supply-chain/imagens.yaml` registra para ela (KAM-067).
 IMAGEM_NODE = (
-    "node:24.21.0-trixie-slim"
+    "ghcr.io/albinojimy/kamba/espelho/node:24.21.0-trixie-slim"
     "@sha256:173f125896c3b47ddf056734c7ea789d04595a6a08769a8f78e0df642781fb66"
 )
 

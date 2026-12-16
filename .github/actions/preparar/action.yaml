@@ -72,6 +72,16 @@ runs:
         # mente.
         key: venv-${{ runner.os }}-py${{ steps.python.outputs.python-version }}-${{ hashFiles('services/agr/requirements/runtime.txt', 'tools/requirements/tools.txt', 'db/requirements/migrations.txt') }}
 
+    - name: entrar no GHCR, de onde vem o espelho das imagens do Docker Hub
+      # O CI puxa as imagens do Docker Hub pelo espelho no GHCR
+      # (`tools/supply_chain/imagens.py`, `ESPELHO`): a 2026-12-16 o Docker Hub
+      # recusou o gate 8 com 429 e «authentication required». O espelho e
+      # privado, e por isso cada job que usa esta accao pede `packages: read`.
+      shell: bash
+      env:
+        TOKEN: ${{ github.token }}
+      run: echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
     - name: bootstrap
       shell: bash
       # O `make bootstrap` corre o `lint-arch` **antes** de instalar, que e a

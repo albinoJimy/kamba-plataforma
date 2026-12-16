@@ -451,6 +451,20 @@ class ConversaState(TypedDict, total=False):
     #: `orcamento_oferecido`: e o «esse» do «quero comprar 1» do turno seguinte.
     #: O prazo e o do carrinho (`_ultima_oferta_valida`). So com a flag da jornada.
     ultima_oferta: dict[str, Any] | None
+    #: KAM-356. A continuacao da paginacao «ver mais» do §6.3:
+    #: `{"query", "cursor" (opaco), "total", "em"}`. **Atravessa turnos**, como o
+    #: `ultima_oferta`: o botao «ver mais» chega num turno seguinte. Fora do
+    #: `estado_inicial` e do `CAMPOS_DO_TURNO`; o `retrieve` reescreve-a (ou poe
+    #: `None`) em cada turno de pesquisa, e um «ver mais» velho ja nao casa o
+    #: cursor guardado — a frescura presa ao thread da calibracao assinada. So com
+    #: a flag da jornada.
+    paginacao: dict[str, Any] | None
+    #: Emenda ao KAM-318. `{"em"}` do turno que respondeu «qual pedido?» a um
+    #: «paguei». **Atravessa turnos**, como o `ultima_oferta`: a resposta so com a
+    #: referencia chega no turno seguinte, e e por ele que o `order_status` a
+    #: declara. Vale um turno e o prazo do carrinho. So com a flag
+    #: `KAMBA_PAGUEI_ESCOLHE_O_PEDIDO`.
+    pedido_por_escolher: dict[str, Any] | None
     #: KAM-112. O mapa `token -> valor original` da minimizacao de PII, que e o
     #: que permite a re-identificacao do criterio 6.
     #:

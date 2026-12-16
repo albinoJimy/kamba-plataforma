@@ -236,7 +236,7 @@ class TestModuloDeIdentidade(ComBase):
         if ficheiro.is_file():  # a copia da prova por mutacao nao o leva
             versao = ficheiro.read_text(encoding="utf-8").strip()
             self.assertTrue(
-                node.IMAGEM_NODE.startswith(f"node:{versao}-trixie-slim@sha256:"),
+                node.IMAGEM_NODE.startswith(f"ghcr.io/albinojimy/kamba/espelho/node:{versao}-trixie-slim@sha256:"),
                 node.IMAGEM_NODE,
             )
 

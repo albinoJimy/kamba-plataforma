@@ -175,6 +175,24 @@ SQL_PENDENTES: Final = (
     "ORDER BY a.criado_at, a.action_id LIMIT %s"
 )
 
+#: KAM-361. A loja cobra pela manual? A **mesma regra** do `emitirReferencia` do
+#: `services/pay/src/emissao.ts`: sem conta do facilitador que ocupe
+#: (`ESTADOS_QUE_OCUPAM`) nem suspensa, e com uma conta `manual` que ocupe. Serve
+#: so para escolher a frase do pedido registado; quem emite continua a ser o `pay`.
+SQL_LOJA_COBRA_PELA_MANUAL: Final = (
+    "SELECT NOT EXISTS (SELECT 1 FROM platform.payment_accounts "
+    "WHERE tenant_id = %s AND provider = 'proxypay_rps' "
+    "AND estado IN ('ativo', 'teste_sandbox_ok', 'suspenso')) "
+    "AND EXISTS (SELECT 1 FROM platform.payment_accounts "
+    "WHERE tenant_id = %s AND provider = 'manual' "
+    "AND estado IN ('ativo', 'teste_sandbox_ok')) "
+    # Os dois tectos do `emitirManual` (KAM-318): sem nivel de confianca, acima
+    # dele ou acima do M-2, o `pay` recusa e nao ha instrucoes a anunciar.
+    "AND EXISTS (SELECT 1 FROM platform.trust_level "
+    "WHERE tenant_id = %s AND %s <= tecto_pedido_minor) "
+    "AND COALESCE(%s <= platform.ten_tecto(%s::uuid, 'manual_max_minor'), false)"
+)
+
 
 class PagamentoManualRecusadoError(ValueError):
     """A declaracao nao se faz. O `codigo` e o detalhe, sem valores."""
@@ -226,6 +244,8 @@ def declarar(
     canal_msg_id: str,
     pedido: str | None,
     agora: datetime.datetime,
+    *,
+    escolher_por_declarar: bool = False,
 ) -> Declaracao:
     """A declaracao «paguei» do cliente, a accao do dono e o aviso, numa transaccao.
 
@@ -233,6 +253,13 @@ def declarar(
     `numero_publico` dos candidatos, senao a unica; com duas ou mais e nenhum
     pedido que case, devolve `qual_pedido` e nada se escreve. Sem nenhuma levanta
     `sem_cobranca_manual`.
+
+    Com `escolher_por_declarar` (a flag `KAMBA_PAGUEI_ESCOLHE_O_PEDIDO`, emenda ao
+    KAM-318), sem `pedido` **a unica `emitida`** e a escolhida: uma ja
+    em `pendente_confirmacao` nao espera declaracao, e contava como segunda
+    candidata (o «paguei» de 2026-12-16 em `staging`). So pergunta qual com duas
+    ou mais `emitida`; sem nenhuma, a mais recente da `ja_declarado`. Um `pedido`
+    que nao casa nao entra nesta escolha.
 
     Uma cobranca ja em `pendente_confirmacao` nao vai outra vez a
     `manual_declarar` (nao ha aresta dela para si propria): devolve
@@ -244,6 +271,14 @@ def declarar(
         if not candidatos:
             raise PagamentoManualRecusadoError(SEM_COBRANCA_MANUAL)
         escolhidos = [c for c in candidatos if pedido and c[1] == pedido.upper()]
+        if not escolhidos and escolher_por_declarar and not pedido:
+            # So **sem** `pedido` (achado 1 da revisao): um numero que nao casa
+            # nao escolhe por si a outra `emitida` — era declarar o pedido que o
+            # cliente nao nomeou. Cai na regra de sempre.
+            emitidas = [c for c in candidatos if c[2] == "emitida"]
+            # Sem `emitida`, todas ja foram declaradas: a primeira (a mais
+            # recente, pelo `ORDER BY`) responde `ja_declarado`.
+            escolhidos = emitidas or candidatos[:1]
         if not escolhidos and len(candidatos) == 1:
             escolhidos = candidatos
         if len(escolhidos) != 1:
@@ -312,6 +347,17 @@ def pendentes(
         cursor.execute(SQL_PENDENTES, (tenant_id, contact_id, TIPO_DA_ACCAO, limite))
         linhas = cursor.fetchall()
     return [Pendente(_texto(a), _texto(c), str(n)) for a, c, n in linhas]
+
+
+def cobra_pela_manual(ligacao: Any, tenant_id: str, total_minor: int) -> bool:
+    """`True` se o `pay` vai emitir a cobranca manual desta encomenda (KAM-361)."""
+    with tenant_guard.tx(ligacao, tenant_id) as cursor:
+        cursor.execute(
+            SQL_LOJA_COBRA_PELA_MANUAL,
+            (tenant_id, tenant_id, tenant_id, total_minor, total_minor, tenant_id),
+        )
+        linha = cursor.fetchone()
+    return bool(linha and linha[0])
 
 
 def confirmar(
@@ -386,15 +432,17 @@ class PortaDePagamentoManual:
     nada. O papel e o `kamba_app`, que tem `EXECUTE` na `manual_confirmar`.
     """
 
-    __slots__ = ("_abrir", "_relogio")
+    __slots__ = ("_abrir", "_aviso", "_relogio")
 
     def __init__(
         self,
         abrir_ligacao: Callable[[], Any],
         relogio: Callable[[], datetime.datetime] | None = None,
+        aviso: Callable[[str], None] | None = None,
     ) -> None:
         self._abrir = abrir_ligacao
         self._relogio = relogio or (lambda: datetime.datetime.now(datetime.UTC))
+        self._aviso = aviso or (lambda _motivo: None)
 
     def _com_ligacao(self, funcao: Callable[..., Any], *argumentos: Any) -> Any:
         ligacao = self._abrir()
@@ -410,6 +458,16 @@ class PortaDePagamentoManual:
         return await asyncio.to_thread(
             self._com_ligacao, pendentes, tenant_id, contact_id, self._relogio()
         )
+
+    async def cobra_pela_manual(self, tenant_id: str, total_minor: int) -> bool:
+        try:
+            return await asyncio.to_thread(
+                self._com_ligacao, cobra_pela_manual, tenant_id, total_minor
+            )
+        except Exception:
+            # O no cai na frase de sempre; sem isto a queda nao deixava rasto.
+            self._aviso("leitura_da_loja_falhou")
+            raise
 
     async def confirmar(
         self, tenant_id: str, contact_id: str, pendente: Pendente, canal_msg_id: str, valor_minor: int
@@ -437,8 +495,15 @@ class ArgumentosDeDeclararPagamento(BaseModel):
     pedido: str | None = Field(default=None, pattern=r"^[0-9A-HJKMNP-TV-Z]{1,8}$")
 
 
-def executores(relogio: Callable[[], datetime.datetime] | None = None) -> dict[str, Executor]:
+def executores(
+    relogio: Callable[[], datetime.datetime] | None = None,
+    *,
+    escolher_por_declarar: bool = False,
+) -> dict[str, Executor]:
     """O executor do `declarar_pagamento`, com o relogio do processo (ou o de um ensaio).
+
+    `escolher_por_declarar` e a flag `KAMBA_PAGUEI_ESCOLHE_O_PEDIDO` (ver o
+    `declarar`).
 
     O contacto e a mensagem sao os do `ToolContext` (`contact_id`, `turn_id`, que
     e o `wamid` da mensagem de entrada), e nunca argumentos: um `contact_id` no
@@ -462,6 +527,7 @@ def executores(relogio: Callable[[], datetime.datetime] | None = None) -> dict[s
                 pedido.ctx.turn_id,
                 args.pedido,
                 agora(),
+                escolher_por_declarar=escolher_por_declarar,
             )
         except PagamentoManualRecusadoError as erro:
             raise ErroDeBackend(NOT_FOUND, erro.codigo) from None

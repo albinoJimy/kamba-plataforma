@@ -43,7 +43,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[2]
 #: Fixada por digest e declarada em `ci/supply-chain/imagens.yaml` (KAM-067).
 IMAGEM_NODE = (
-    "node:24.21.0-trixie-slim"
+    "ghcr.io/albinojimy/kamba/espelho/node:24.21.0-trixie-slim"
     "@sha256:173f125896c3b47ddf056734c7ea789d04595a6a08769a8f78e0df642781fb66"
 )
 
