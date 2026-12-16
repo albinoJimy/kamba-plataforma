@@ -191,7 +191,7 @@ ela não existia, tendo-a. Vinte e seis eram `| CA | Estado | Evidência |`, que
 79**, e fez aparecer um oitavo bloco com divergência.
 
 Dois pisos: `MINIMO_DE_BLOCOS` (150) apanha um `glob` que deixe de casar;
-`MINIMO_DE_BLOCOS_MEDIDOS` (**148**) apanha o modo de falha mais perigoso deste
+`MINIMO_DE_BLOCOS_MEDIDOS` (**149**) apanha o modo de falha mais perigoso deste
 *lint* — uma mudança na forma do cabeçalho põe o emparelhamento a zero e a saída
 continua a dizer «0 achados». Abaixo de qualquer um deles o comando sai com **2**.
 
@@ -475,3 +475,4 @@ importações é mais longa do que parece.)
 | 1.85 | Dezembro 2026 | **KAM-351: o piso fica em 146.** Escrita como 1.84 e renumerada na integração, depois do KAM-268 e do KAM-333, que já o subiram a 146. Medido sobre a fusão com a `publico/main` em `097e9c43`: **293** emparelhados com a secção de verificação do KAM-351, e `293 // 2` são 146, que serve até aos 293: o 294.º sobe-o. | Equipa KAMBÁ |
 | 1.86 | Dezembro 2026 | **KAM-352: o piso sobe para 147, nas três superfícies.** Medido sobre a fusão com a `publico/main` em `3da19f2d`: **294** emparelhados (293 na `main`, com a secção do KAM-351, mais a do KAM-352), e `294 // 2` são 147. Sobem o `MINIMO_DE_BLOCOS_MEDIDOS` do `lint.py`, o literal do inventário do `mutacao.py` e este §4. | Equipa KAMBÁ (redigido por agente) |
 | 1.87 | Dezembro 2026 | **KAM-358: o piso sobe para 148, nas três superfícies.** Medido sobre a `publico/main` em `4e2bc007`: **296** emparelhados (295 na `main`, com a secção do KAM-353, mais a do KAM-358), e `296 // 2` são 148. Sobem o `MINIMO_DE_BLOCOS_MEDIDOS` do `lint.py`, o literal do inventário do `mutacao.py` e este §4. | Equipa KAMBÁ (redigido por agente) |
+| 1.88 | Dezembro 2026 | **KAM-361: o piso sobe para 149, nas três superfícies.** Medido na árvore da integração com a `publico/main` em `75364533` (o #449 do KAM-360 fundido): **299** emparelhados, com a secção de verificação do KAM-361, e `299 // 2` são 149. Sobem o `MINIMO_DE_BLOCOS_MEDIDOS` do `lint.py`, o literal do inventário do `mutacao.py` e este §4. | Equipa KAMBÁ (redigido por agente) |

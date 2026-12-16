@@ -58,6 +58,9 @@ class Conversa:
     id: str
     modo: str
     handoff_a_espera: bool
+    #: KAM-361. Ha resposta de WhatsApp desta conversa por entregar (ver o
+    #: `SQL_CONVERSA_DO_CONTACTO`). So a referencia de pagamento a le.
+    resposta_por_entregar: bool = False
 
     @property
     def do_humano(self) -> bool:
@@ -88,7 +91,10 @@ def ler_conversa_sincrono(
     if linha is None:
         return None
     return Conversa(
-        id=str(linha[0]), modo=str(linha[1]), handoff_a_espera=bool(linha[2])
+        id=str(linha[0]),
+        modo=str(linha[1]),
+        handoff_a_espera=bool(linha[2]),
+        resposta_por_entregar=bool(linha[3]),
     )
 
 
