@@ -17,6 +17,9 @@ ensaio (`db/loja_staging.py`) pelos servicos que estao a correr, e afirma as inv
 3. **o pedido de humano**: abre a passagem, com conversa no Chatwoot e saida util;
 3a. **a desistencia com rasto** (KAM-353, P6): cada envio que a Graph recusou de vez sobe o contador do
    alerta `envio_desistido_pela_graph` no consumidor da saida;
+3b. **o prazo da pausa e as alternativas** (KAM-360, D1 e D3 do KAM-353): a passagem sem colega ha 25 h
+   pausa a conversa e o HND manda as alternativas; o cliente calado ha 25 h volta a `bot`. Depois da
+   desistencia, **os textos aprovados** (D2 e D3) em cada Pod do HND;
 4. a **I3** sobre o contacto inteiro; e, aconteca o que acontecer, **a limpeza**: a conversa do Chatwoot
    e as linhas do contacto na base, por esta ordem.
 
@@ -131,11 +134,14 @@ ENVIADORES = ("worker-canal-consumidor", "worker-canal-entrada", "worker-canal-h
 
 #: No `onboarding-lote`, pelo lancador: uma volta das 24 h agora, a **mesma** do processo (o
 #: `volta_dos_modos.ts` da G1, que a imagem traz), com o ambiente e o `KAMBA_PAUSA_COM_PRAZO` do Pod.
-#: E a volta de cada 15 min adiantada, idempotente pelo predicado (KAM-360).
+#: E a volta de cada 15 min adiantada, idempotente pelo predicado, e corre para todos os tenants `ativo` de
+#: `staging`: pode adiantar ate 15 min a pausa ou a reactivacao de outras conversas de ensaio (KAM-360).
 VOLTA = 'KAMBA_APP_DB_URL="$KAMBA_LOTE_APP_DB_URL" exec node services/onboarding-web/tests/apoio/volta_dos_modos.ts'
 
-#: Em cada Pod do HND, pelo lancador: os textos que o processo manda (`textosDaPausa`, com o ambiente dele)
-#: sao os aprovados pelo fundador (KAM-353, D2 e D3)? So o resultado da comparacao sai, nunca o texto.
+#: Em cada Pod do HND, pelo lancador: um processo novo com o ambiente do contentor (o do spec e o do lancador)
+#: le o `textosDaPausa()` do codigo instalado. Sao os aprovados pelo fundador (KAM-353, D2 e D3)? So o
+#: resultado da comparacao sai, nunca o texto. Corre depois da medicao das desistencias: importa o
+#: `hnd_servidor.ts` inteiro, e um OOM do Pod a meio zerava o contador dele.
 NODE_TEXTOS = """
 const { pathToFileURL } = await import('node:url');
 const m = await import(pathToFileURL(process.cwd() + '/services/worker-canal/src/hnd_servidor.ts').href);
@@ -453,8 +459,10 @@ def volta_do_lote():
     """Uma volta das 24 h do lote, no Pod dele (`VOLTA`); falha se nao acabou ou se a volta dos modos falhou."""
     feito = kubectl("-n", ESPACO, "exec", "-i", "deployment/onboarding-lote", "-c", "onboarding-lote", "--",
                     *(ESPEC["lancador"] + ["/bin/sh", "-c", ESPEC["volta"]]), entrada="", tempo=180)
-    if feito.returncode != 0 or "feita" not in feito.stdout or "modos_inactividade_concluida" not in feito.stdout:
-        raise Falhou("a volta do lote nao acabou bem (codigo %d)" % feito.returncode)
+    concluida = all(s in feito.stdout for s in ("feita", "modos_inactividade_concluida", "passagens_volta_concluida"))
+    if feito.returncode != 0 or not concluida:
+        memoria = " (137: o limite de memoria do Pod)" if feito.returncode == 137 else ""
+        raise Falhou("a volta do lote nao acabou bem (codigo %d%s)" % (feito.returncode, memoria))
 
 
 def textos_do_hnd():
@@ -471,7 +479,7 @@ def textos_do_hnd():
 
 
 def jornada_do_prazo():
-    """KAM-360: as decisoes D1 e D3 do KAM-353, medidas em `staging`.
+    """KAM-360: as decisoes D1 e D3 do KAM-353, medidas em `staging` (o D2 e o D3 no HND: `jornada_dos_textos`).
 
     A passagem sem colega ha 25 h: a volta do lote pausa a conversa (`sem_humano_24h`) e o HND manda as
     alternativas (D3, o texto aprovado). O cliente calado ha 25 h, e a passagem ja fora de `waiting`: a
@@ -495,11 +503,6 @@ def jornada_do_prazo():
            saida=[{"outbound_id": l[0], "estado": l[1], "desfecho": de(l)} for l in alternativas or []])
     if not alternativas:
         raise Falhou("I1: a passagem expirou e as alternativas nao sairam em %d s" % PRAZO)
-    textos = textos_do_hnd()
-    aprovados = bool(textos) and all(v.get("abuso") and v.get("alternativas") for v in textos.values())
-    emitir("os textos aprovados no HND", aprovados, decisao="D2 e D3", pods=textos)
-    if not aprovados:
-        raise Falhou("D2/D3: um Pod do HND nao manda os textos aprovados (`KAMBA_TEXTOS_DA_PAUSA`)")
     # O prazo nao reactiva com uma passagem `waiting`: espera-se que o HND a expire.
     if not esperar(lambda: um("/*q:estado-passagem*/ SELECT status FROM platform.handoffs WHERE handoff_id = '%s';"
                               % passagem) not in ("", "waiting"), 30):
@@ -512,6 +515,15 @@ def jornada_do_prazo():
         raise Falhou("D1: o cliente calado ha 25 h continua em %r, e nao em 'bot'" % cliente.modo())
     emitir("prazo da pausa", True, decisao="D1", contact_id=cliente.contacto, modo="bot")
     cliente.exigir_substitutas()
+
+
+def jornada_dos_textos():
+    """KAM-360: cada Pod do HND tem os textos aprovados da pausa por abuso e das alternativas (D2, D3)."""
+    textos = textos_do_hnd()
+    aprovados = bool(textos) and all(v.get("abuso") and v.get("alternativas") for v in textos.values())
+    emitir("os textos aprovados no HND", aprovados, decisao="D2 e D3", pods=textos)
+    if not aprovados:
+        raise Falhou("D2/D3: um Pod do HND nao manda os textos aprovados (`KAMBA_TEXTOS_DA_PAUSA`)")
 
 
 def pods_de(deployment):
@@ -616,6 +628,7 @@ try:
         emitir(jornada.__name__, True, inicio=True)
         jornada()
     jornada_da_desistencia(antes)
+    jornada_dos_textos()
 except Falhou as erro:
     resultado, codigo = "falhou", 1
     print("jornada: " + str(erro), file=sys.stderr)

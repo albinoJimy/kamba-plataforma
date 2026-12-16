@@ -32,7 +32,7 @@ SEGREDO = "segredo-da-app-de-ensaio"
 #: aviso anterior), `aceita` (a Graph aceita: a reactivacao mede-se), `sem_rasto` (o consumidor nao conta
 #: a desistencia, o defeito do KAM-353), `reinicio` (o contador do consumidor volta a zero a meio), `sem_prazo`
 #: (a volta do lote nao reactiva a pausa vencida: a flag do D1 desligada), `textos_velhos` (o HND manda os
-#: textos de antes: a flag do D2/D3 desligada).
+#: textos de antes: a flag do D2/D3 desligada), `volta_com_falhas` (a volta do lote regista falhas nas passagens).
 #: O HMAC do BSUID escreve-se aqui a partir do `identity/cripto.ts`, e nao do guiao: e o oraculo.
 KUBECTL = textwrap.dedent('''
     import base64, hashlib, hmac, json, os, re, sys, uuid
@@ -105,7 +105,9 @@ KUBECTL = textwrap.dedent('''
             espera = any(estados.get(h, "waiting") == "waiting" for h, c2, _ in d["passagens"] if c2 == c)
             if d["modo"][c] == "pausada" and not espera and avaria != "sem_prazo":
                 d["modo"][c] = "bot"
-        print('{"outcome":"modos_inactividade_concluida"}'); print("feita"); guardar()
+        print('{"outcome":"modos_inactividade_concluida"}')
+        print('{"outcome":"%s"}' % ("passagens_volta_com_falhas" if avaria == "volta_com_falhas" else "passagens_volta_concluida"))
+        print("feita"); guardar()
     elif any("textosDaPausa" in a for a in args):
         d.setdefault("textos_de", []).append([a for a in args if a.startswith("pod/")][0])
         print(json.dumps({"abuso": avaria != "textos_velhos", "alternativas": avaria != "textos_velhos"}), end="")
@@ -367,6 +369,30 @@ class TestGuiao(unittest.TestCase):
         self.assertEqual(len(recuos), 2)
         self.assertIn("WHERE contact_id = '%s';" % contacto, recuos[1])
         self.assertIn("AND status = 'waiting';", recuos[0])
+        # Passa os 24 h do prazo da pausa e os 23 h da passagem: um recuo mais curto nao prova nada.
+        for recuo in recuos:
+            self.assertIn("- interval '25 hours'", recuo)
+        # Os textos conferem-se depois da medicao das desistencias: um OOM do HND nao a deixa inconclusiva.
+        ordem = [p["passo"] for p in self.traco(feito)]
+        self.assertLess(ordem.index("desistencia com rasto"), ordem.index("os textos aprovados no HND"))
+
+    def test_os_comandos_dos_pods_sao_os_da_volta_e_dos_textos(self) -> None:
+        # O falso nao corre o que vai ao Pod: o que la corre afirma-se aqui. O `NODE_TEXTOS` correu contra o
+        # `hnd_servidor.ts` real no Docker (flag ligada: true/true; desligada: false/false).
+        self.assertIn('KAMBA_APP_DB_URL="$KAMBA_LOTE_APP_DB_URL"', jornada.VOLTA)
+        self.assertIn("node services/onboarding-web/tests/apoio/volta_dos_modos.ts", jornada.VOLTA)
+        self.assertTrue((RAIZ / "services" / "onboarding-web" / "tests" / "apoio" / "volta_dos_modos.ts").is_file())
+        self.assertIn("const t = m.textosDaPausa();", jornada.NODE_TEXTOS)
+        self.assertIn("t.abuso === m.TEXTOS_APROVADOS.pausaPorAbuso", jornada.NODE_TEXTOS)
+        self.assertIn("t.alternativas === m.TEXTOS_APROVADOS.alternativas", jornada.NODE_TEXTOS)
+        hnd = (RAIZ / "services" / "worker-canal" / "src" / "hnd_servidor.ts").read_text(encoding="utf-8")
+        self.assertIn("export function textosDaPausa(ambiente", hnd)
+        self.assertIn("if (import.meta.main)", hnd)
+
+    def test_uma_volta_com_falhas_nas_passagens_falha_logo(self) -> None:
+        feito = self.correr(KAMBA_AVARIA="volta_com_falhas")
+        self.assertEqual(feito.returncode, 1)
+        self.assertIn("a volta do lote nao acabou bem", feito.stderr)
 
     def test_sem_o_prazo_ligado_a_pausa_vencida_falha_o_d1(self) -> None:
         feito = self.correr(KAMBA_AVARIA="sem_prazo")

@@ -5091,8 +5091,8 @@ A G2 passa a provar os dois comportamentos no *cluster*, com o código e as flag
 ### Critérios de Aceitação
 
 - [x] **1. As alternativas e o prazo da pausa, numa jornada (`jornada_do_prazo`).** Um contacto sintético consente, pede uma pessoa e fica sem colega. A passagem recua 25 h na base, e uma volta do lote corre no Pod do `onboarding-lote`: a conversa passa a `pausada` e o HND manda as alternativas, com a chave `hnd:<passagem>:timeout` num estado final (I1, D3). A seguir, com a passagem fora de `waiting`, a última entrada do cliente recua 25 h, e a volta seguinte devolve a conversa a `bot` (D1). O tempo anda só nas duas datas do contacto sintético.
-- [x] **2. A volta é a do lote.** O passo corre o `volta_dos_modos.ts` da G1, que a imagem do `onboarding-lote` traz, pelo lançador e com o ambiente do Pod: a flag do prazo é a do *cluster*. É a volta de cada 15 min adiantada, idempotente pelo predicado.
-- [x] **3. Os textos aprovados em cada Pod do HND (D2, D3).** Em cada réplica, o `textosDaPausa()` do processo, com o ambiente dele, dá os `TEXTOS_APROVADOS`. Só sai a comparação, nunca o texto.
+- [x] **2. A volta é a do lote.** O passo corre o `volta_dos_modos.ts` da G1, que a imagem do `onboarding-lote` traz, pelo lançador e com o ambiente do Pod: a flag do prazo é a do *cluster*. É a volta de cada 15 min adiantada, idempotente pelo predicado. Corre para todos os *tenants* `ativo` de `staging`, e pode adiantar até 15 min a pausa ou a reactivação de outras conversas de ensaio. O passo exige que a volta dos modos e a das passagens acabem sem falhas.
+- [x] **3. Os textos aprovados em cada Pod do HND (D2, D3).** Em cada réplica, um processo novo com o ambiente do contentor lê o `textosDaPausa()` do código instalado, e tem de dar os `TEXTOS_APROVADOS`. Só sai a comparação, nunca o texto. Corre depois da medição das desistências: um OOM do Pod a meio zerava o contador dele.
 - [ ] **4. A medição em `staging` (G3):** a G2 verde depois da fusão, com os três passos novos, lida no registo do Job do `puxar`.
 
 ### Detalhes Técnicos
@@ -5108,7 +5108,7 @@ A G2 passa a provar os dois comportamentos no *cluster*, com o código e as flag
 ### Definition of Done
 
 - [x] Critérios 1 a 3 satisfeitos, com a evidência de cada um.
-- [x] Revisão adversarial uma vez (Verificação).
+- [x] Revisão adversarial uma vez (Verificação, «Revisão adversarial»).
 - [ ] A medição em `staging` (G3).
 
 ### Verificação dos Critérios de Aceitação
@@ -5119,6 +5119,8 @@ A G2 passa a provar os dois comportamentos no *cluster*, com o código e as flag
 | 2. A volta do lote | **satisfeito** | `VOLTA` (`jornada.py`); a imagem copia `services/onboarding-web` inteiro, e o `.dockerignore` não tira `tests/` |
 | 3. Os textos no HND | **satisfeito** | `test_um_hnd_com_os_textos_de_antes_falha_o_d2_e_o_d3`; o `NODE_TEXTOS` corrido no Docker (`node:24.21.0-trixie-slim`), com a flag ligada e desligada |
 | 4. G3 | **por medir depois da fusão** | O registo do Job do `puxar` |
+
+**Revisão adversarial (2026-12-16).** Uma, por um revisor independente sobre o *diff*. Sem achados bloqueantes. Resolvidos: a conferência dos textos passou para depois da medição das desistências (o `NODE_TEXTOS` importa o `hnd_servidor.ts` inteiro, e o HND tem 192 Mi); os ensaios passaram a afirmar o `VOLTA`, o `NODE_TEXTOS` e o recuo de 25 h, que o falso não corre; a volta passou a exigir também as passagens concluídas, com a avaria `volta_com_falhas`; a redacção dos critérios 2 e 3 e as *docstrings*. **INDÍCIO, por medir na G3:** a memória do segundo Node no `onboarding-lote` (128 Mi). Um OOM dá vermelho com o código 137, e não verde falso. Fica de fora: medir em `staging` que a `MSG_ALTERNATIVAS` do AGR sai `suppressed_by_human` nesta jornada.
 
 ### Handoff para Claude Code
 
