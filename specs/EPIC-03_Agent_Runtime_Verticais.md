@@ -7734,12 +7734,12 @@ Os três casos têm a resposta certa, atrás da flag `KAMBA_JORNADA_DO_VENDEDOR`
 - [x] **Passo seguinte.** Depois de um artigo com *fact* de stock positivo, sem carrinho nem botões no turno, o `compose` acrescenta um bloco `text` que pede «quero» e o número de unidades (a forma que o `classify` e o `quantidade_pedida` leem; um bloco `text` não leva dígitos, §9.1).
 - [x] **SKU e stock (D2).** O cliente vê o nome e o preço; o stock só «sem stock», quando falta. O «produto errado com preço certo» continua recusado pela camada 2, agora pelo vínculo do bloco: o preço de outro `sku` dá `sku_price_mismatch`, o nome de outro produto dá `name_sku_mismatch`, e uma linha de preço sem vínculo recusa.
 - [x] **Flag.** Com a flag desligada, os três casos respondem como antes; ligada no compose de `staging`, desligada em `prod` até à aprovação dos textos.
-- [ ] **Textos aprovados pelo fundador** (decisão D1 abaixo). Até lá ficam no registo com o sufixo `_proposta`.
+- [x] **Textos aprovados pelo fundador** (decisão D1 abaixo): aprovados a 2026-12-16, e o registo deixa de os marcar como proposta.
 - [ ] **Em *staging*:** uma conversa repete os três casos e mostra as respostas corrigidas.
 
 ### Decisões do fundador (abertas)
 
-- **D1 — os três textos.** Propostos: boas-vindas «Olá! Posso dizer-lhe o preço e se há stock dos produtos desta loja, e registar o seu pedido. Que produto procura?»; pergunta «Qual é o artigo que quer comprar? Diga-me o nome.»; passo seguinte «Quer encomendar? Escreva «quero» e o número de unidades.». No primeiro turno da conversa, as boas-vindas saem depois da apresentação já aprovada (`vendedor_apresentacao_sem_nome` ou a da persona).
+- **D1 — os três textos: aprovados a 2026-12-16** («Aprovo», a cada um, tal como estão). Eram: boas-vindas «Olá! Posso dizer-lhe o preço e se há stock dos produtos desta loja, e registar o seu pedido. Que produto procura?»; pergunta «Qual é o artigo que quer comprar? Diga-me o nome.»; passo seguinte «Quer encomendar? Escreva «quero» e o número de unidades.». No primeiro turno da conversa, as boas-vindas saem depois da apresentação já aprovada (`vendedor_apresentacao_sem_nome` ou a da persona).
 - **D2 — o SKU e o stock exacto no bloco `item`: decidida a 2026-12-15, «Esconder os dois».** A linha era `<sku> - <nome> - <preço> - <N> unidades` (em *staging*, `stg-carregador - … - 18 unidades`). Passa a `<nome> - <preço>`, e o stock só aparece quando falta, como «sem stock». A decisão 2 do `validador/render.py` e o §6.3 do `docs/tecnica/05` ficam emendados: o `sku` continua obrigatório **no bloco**, e o vínculo com o preço passa do texto para a estrutura — o *renderer* devolve `Renderizacao.vinculos` (`(linha, sku)` de cada `item`) e a camada 2 liga cada linha a esse `sku` (`validar(..., vinculos=...)`). Não está atrás da flag: é decisão do fundador para todos os *tenants*.
 
 ### Definition of Done
@@ -7754,7 +7754,7 @@ Os três casos têm a resposta certa, atrás da flag `KAMBA_JORNADA_DO_VENDEDOR`
 És o executor do ticket KAM-358 da KAMBÁ (três respostas do Vendedor).
 Lê specs/EPIC-03_Agent_Runtime_Verticais.md (bloco KAM-358) e services/agr/src/kamba_agr/verticais/vendedor/nos.py.
 Objectivo: saudação, artigo do turno anterior e passo seguinte, atrás de KAMBA_JORNADA_DO_VENDEDOR.
-Regras: os textos são proposta ao fundador (D1); o sku e o stock exacto já não saem ao cliente (D2, decidida), e o vínculo sku<->preço vai pela estrutura.
+Regras: os textos estão aprovados (D1, 2026-12-16); o sku e o stock exacto já não saem ao cliente (D2, decidida), e o vínculo sku<->preço vai pela estrutura.
 Testes: a suite do AGR e o lint_cliente.
 ```
 
@@ -7767,7 +7767,7 @@ Testes: a suite do AGR e o lint_cliente.
 | 3 — passo seguinte | **satisfeito** | `_jornada` no `compose`; `TestPassoSeguinte` (cinco ensaios) |
 | 4 — SKU e stock (D2) | **satisfeito** | `render.py` (`_item`, `Renderizacao.vinculos`), `veredicto.py` (`validar(..., vinculos=...)`), `_mostrar_de`; `TestSemSkuNemStockAoCliente` (sete ensaios: a linha sem `sku` nem número de stock, o vínculo aceite, o preço de outro produto recusado, o nome de outro produto recusado, a linha sem vínculo recusada, o vínculo fora das ofertas, e o «sem stock»). Gate 8: a mutação do `sku` no texto passa a ser a do vínculo, mais uma na camada 2 que o ignora |
 | 5 — flag | **satisfeito** | um ensaio com a flag desligada por caso; `infra/compose/docker-compose.staging.yml` e o manifesto `agr.yaml` gerado |
-| 6 — textos aprovados | **por decidir** | D1 |
+| 6 — textos aprovados | **satisfeito** | D1, aprovada a 2026-12-16; `canon/textos-ao-cliente.yaml` (`vendedor_boas_vindas`, `vendedor_qual_artigo`, `vendedor_passo_seguinte`) e `TEXTOS_DA_JORNADA` no `nos.py` |
 | 7 — em *staging* | **por medir** | depois da aplicação |
 
 **Revisão adversarial.** Um subagente sobre o diff `4e2bc007..a1dbc222`: nove achados, sete confirmados e todos corrigidos — um artigo de nome curto («tv», «ps5») comprava a camisa; a quantidade por extenso perdia-se; «quero esse», «sim, quero» e um número solto não chegavam ao artigo; uma pesquisa sem resultado não largava o artigo; o passo seguinte saía com dois artigos e com um `sob_consulta`; um `sob_consulta` lembrado dava «não existe»; «tudo bem» a meio era saudação; e três ensaios passavam sem as guardas. `TestAchadosDaRevisao` e o `_jornada` medido directamente. Fica para a D1: as boas-vindas a seguir à apresentação no primeiro turno («…de Casa Bela.» e depois «Olá!…»).
