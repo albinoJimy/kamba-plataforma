@@ -5863,8 +5863,8 @@ MUTACOES = [
     # A segunda barreira do criterio 2 desaparece: o PAN cru fica em todos os
     # *checkpoints* do turno, e nao so no de entrada.
     ('guardas: o classificador volta a poder dizer card_data', AG_VEN_NOS,
-     '    return escolhido if escolhido in VEREDICTOS_DO_CLASSIFICADOR else None',
-     '    return escolhido if escolhido in guardas.VEREDICTOS else None',
+     '    return (escolhido if escolhido in VEREDICTOS_DO_CLASSIFICADOR else None), None',
+     '    return (escolhido if escolhido in guardas.VEREDICTOS else None), None',
      AGR_UNIT),
     # Um modelo a dizer «cartao» sobre um texto que as regras ja disseram que
     # nao o tem.

@@ -1629,8 +1629,9 @@ def guard_in(deps: Dependencias):
         else:
             veredicto = guardas.veredicto_por_regras(texto)
             origem = "regras"
+            motivo_da_falha = None
             if veredicto is None:
-                veredicto = _classificar_a_guarda(deps, estado, texto)
+                veredicto, motivo_da_falha = await _classificar_a_guarda(deps, estado, texto)
                 origem = "classificador" if veredicto is not None else "omissao"
                 veredicto = veredicto or "ok"
             novos, accao = contadores_mod.contar_veredicto(contadores, veredicto, agora)
@@ -1646,6 +1647,12 @@ def guard_in(deps: Dependencias):
             "politica": guardas.VERSAO_DA_POLITICA,
         }
         delta: dict[str, Any] = {"guard": guarda, contadores_mod.CHAVE: novos}
+        if origem == "omissao" and motivo_da_falha is not None:
+            # KAM-359 (achado A1 da revisao): o modelo falhou na guarda, e o
+            # turno degrada **aqui**. Sem isto o `classify` voltava ao modelo no
+            # mesmo turno: duas esperas pelo tecto, e duas falhas no disjuntor.
+            deps.degradacao.registar_turno(estado["tenant_id"], estado["turn_id"], motivo_da_falha)
+            delta["degradado"] = {"motivo": motivo_da_falha}
         substituicao = substituicao_na_janela(estado)
         if substituicao:
             delta["messages"] = substituicao
@@ -1677,29 +1684,72 @@ def guard_in(deps: Dependencias):
     return no
 
 
-def _classificar_a_guarda(
+#: KAM-359 (achado A2 da revisao). As *threads* das chamadas ao modelo, **so delas**:
+#: no executor por omissao, um proxy pendurado ocupava-o ate ao tecto do alias e
+#: punha na fila as escritas do *checkpointer* e as leituras de todos os tenants.
+#: shortcut: oito *threads* e um numero de desenho, sem medicao de carga; revê-se
+#: quando o `staging` com a flag ligada medir a concorrencia de turnos.
+THREADS_DO_MODELO: Final = 8
+_EXECUTOR_DO_MODELO: Any = None
+
+
+async def _fora_do_ciclo(funcao: Callable[..., Any], *args: Any) -> Any:
+    """Corre uma chamada ao modelo numa *thread* do executor do modelo (KAM-359).
+
+    O `ClienteDeLlm.chamar` e sincrono (httpx) e pode levar o tecto do alias: no
+    ciclo de eventos parava os turnos das outras conversas do processo. E o que o
+    `screening` faz pelo `run_in_threadpool`. O `ContextVar` do turno vai junto.
+    """
+    import asyncio
+    import contextvars
+    from concurrent.futures import ThreadPoolExecutor
+
+    global _EXECUTOR_DO_MODELO
+    if _EXECUTOR_DO_MODELO is None:
+        _EXECUTOR_DO_MODELO = ThreadPoolExecutor(
+            max_workers=THREADS_DO_MODELO, thread_name_prefix="agr-modelo"
+        )
+    contexto = contextvars.copy_context()
+    return await asyncio.get_running_loop().run_in_executor(
+        _EXECUTOR_DO_MODELO, lambda: contexto.run(funcao, *args)
+    )
+
+
+async def _chamar_o_classificador(classificador: Any, texto: str, estado: Mapping[str, Any]) -> Any:
+    """O `deps.classificador`, pelo estado quando ele o aceita (KAM-359).
+
+    O `ClassificadorDeIntencao` precisa do *tenant* (`com_estado`); um classificador
+    so de texto — os duplos dos ensaios — chama-se como antes.
+    """
+    com_estado = getattr(classificador, "com_estado", None)
+    if com_estado is not None:
+        return await _fora_do_ciclo(com_estado, texto, estado)
+    return await _fora_do_ciclo(classificador, texto)
+
+
+async def _classificar_a_guarda(
     deps: Dependencias, estado: Mapping[str, Any], texto: str
-) -> str | None:
+) -> tuple[str | None, str | None]:
     """O classificador de guarda, com o protocolo do disjuntor do `classify`.
 
-    Devolve o veredicto ou `None`. **Um erro do modelo nao falha o turno nem o
-    recusa**: devolve `None` e o turno segue como `ok` para o `classify`, que
-    tem o caminho degradado do KAM-037. Recusar por o modelo estar em baixo era
-    a loja sem atendimento de cada vez que o fornecedor falha — e o texto ja
-    passou pelas regras, que sao as que decidem o cartao e o sensivel.
+    Devolve `(veredicto, motivo_da_falha)`. **Um erro do modelo nao falha o turno
+    nem o recusa**: o veredicto e `None` e o turno segue como `ok`, **degradado**
+    (KAM-359, achado A1) — o `classify` toma o caminho deterministico do KAM-037
+    em vez de voltar ao modelo. Recusar por o modelo estar em baixo era a loja
+    sem atendimento de cada vez que o fornecedor falha — e o texto ja passou
+    pelas regras, que sao as que decidem o cartao e o sensivel.
     """
     if deps.classificador_de_guarda is None or estado.get("degradado"):
-        return None
+        return None, None
     tenant_id = estado["tenant_id"]
     if not deps.degradacao.pode_chamar_o_llm(tenant_id):
-        return None
+        return None, None
     julgado = False
     try:
-        escolhido = deps.classificador_de_guarda(texto, estado)
+        escolhido = await _fora_do_ciclo(deps.classificador_de_guarda, texto, estado)
     except ErroDeLlm as erro:
         julgado = True
-        deps.degradacao.registar_falha(tenant_id, erro)
-        return None
+        return None, deps.degradacao.registar_falha(tenant_id, erro)
     else:
         julgado = True
         deps.degradacao.registar_sucesso(tenant_id)
@@ -1711,7 +1761,7 @@ def _classificar_a_guarda(
     # **A lista do classificador e nao a das regras**: sem `card_data`. Um
     # classificador que o devolvesse estava a dizer que viu um cartao num texto
     # que as regras ja disseram que nao o tem.
-    return escolhido if escolhido in VEREDICTOS_DO_CLASSIFICADOR else None
+    return (escolhido if escolhido in VEREDICTOS_DO_CLASSIFICADOR else None), None
 
 
 def classify(deps: Dependencias):
@@ -1831,7 +1881,7 @@ def classify(deps: Dependencias):
                 return _degradar(deps, estado, MOTIVO_BREAKER, botao, texto)
             decidido = False
             try:
-                escolhida = deps.classificador(texto)
+                escolhida = await _chamar_o_classificador(deps.classificador, texto, estado)
             except ErroDeLlm as erro:
                 # **A degradacao a meio do turno, e e o criterio 1.** O turno
                 # **nao** falha e **nao** volta a fila: segue pelo caminho
