@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Índice e Pesquisa |
-| Versão | 1.11 |
+| Versão | 1.12 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/05_Indice_Pesquisa_Motor_Atencao.md` |
@@ -943,38 +943,38 @@ Testes: a golden do Vendedor e as suites do AGR e do IDX.
 
 Achado da análise do fluxo de venda (2026-12-15). O contrato de pesquisa devolve **até três ofertas publicadas** — é a letra do `candidatos`/`pesquisar` do §6.3 (`libs/py-core/src/kamba_core/idx/pesquisa.py`). O documento de referência do fluxo pede páginas de 3 a 5 com opção de «ver mais»; hoje não há `offset`, cursor nem continuação.
 
-**Toca o contrato §6.3 — decisão do fundador (L6).** Subir o limite «até três» é alterar um contrato do canon, não uma edição livre. Este ticket entrega-se como **proposta com medição**, e não se liga sem a resposta do fundador. Os nomes da continuação (`pagina`, `cursor`, «ver mais») são **proposta**, e entram no dicionário §3 marcados como tal antes de serem implementados.
+**Toca o contrato §6.3 — decisão do fundador (L6), assinada a 2026-12-16.** Subir o limite «até três» é alterar um contrato do canon. O fundador assinou a calibração: **página = 5 ofertas, total máximo = 15 (três páginas)**; o cursor é *keyset* **estável e opaco** sobre `(o_score, preco_minor, sku)` e **não `OFFSET`** (o *ranking* RRF faz o `OFFSET` repetir ou saltar); o «ver mais» é um **botão** (*quick-reply* `mais:{cursor}`) e **não uma décima intenção** — as nove ficam fechadas; a continuação vive no *checkpointer*, presa ao turno, e um «ver mais» velho dá «a pesquisa expirou» sem reabrir a página antiga. Os nomes (`pagina`, `cursor`, `mais:`, `PESQUISA_EXPIRADA`) entram no dicionário §3 marcados como **proposta**. Tudo atrás de `KAMBA_JORNADA_DO_VENDEDOR`.
 
 ### Objectivo
 
-O cliente vê uma página de ofertas e pode pedir a seguinte, com o limite de página e o total medidos — se e como o fundador aprovar o alargamento do §6.3.
+O cliente vê uma página de cinco ofertas e pode pedir a seguinte com «Ver mais», até quinze, com a latência da página medida no ambiente de referência (KAM-193) antes de fundir.
 
-### Critérios de Aceitação (propostos, pendentes da decisão do fundador)
+### Critérios de Aceitação (calibração assinada 2026-12-16)
 
-- [ ] O §6.3 é alterado por proposta assinada: o limite de página (3–5) e um total máximo, com a latência do RRF medida no ambiente de referência (KAM-193) para a página maior.
-- [ ] A pesquisa devolve a página pedida com um cursor estável; «ver mais» traz a seguinte sem repetir ofertas.
-- [ ] O estado da continuação sobrevive ao turno (*checkpointer*); um botão ou toque velho não reabre uma página de uma pesquisa anterior.
-- [ ] As nove intenções do Vendedor são lista fechada: «ver mais» exige uma intenção nova ou o reuso de uma existente — a escolha é do fundador e fica registada.
-- [ ] *Golden* do Vendedor com a paginação, e a latência registada.
+- [x] O §6.3 passa a página de **5** e total **15**: o `LIMITE_DA_PAGINA` e o `LIMITE_DO_TOTAL` em `libs/py-core/src/kamba_core/idx/pesquisa.py`; o tecto duro `LIMITE_MAXIMO` = 40 não muda, e o `LIMIT` de uma página é `pagina+1`.
+- [x] A pesquisa devolve a página pedida com um cursor *keyset* estável sobre `(o_score, preco_minor, sku)`; «ver mais» traz a seguinte sem repetir nem saltar ofertas (não é `OFFSET`).
+- [x] O estado da continuação (`state.paginacao`) sobrevive ao turno pelo *checkpointer*; um botão velho cujo `cursor` já não casa, ou fora do prazo do carrinho, dá `PESQUISA_EXPIRADA` e não reabre uma página de uma pesquisa anterior.
+- [x] As nove intenções do Vendedor ficam lista fechada: «ver mais» reusa a intenção `produto` (o `classify` reencaminha o toque `mais:`), sem nó nem aresta novos; o grafo sobe a `1.5.0`.
+- [ ] *Golden* do Vendedor com a paginação, e a latência da página de 5 registada no ambiente de referência (KAM-193, p95 ≤ 300 ms) — **medição em k3s pendente antes da fusão**.
 
 ### Detalhes Técnicos
 
-O `retrieve` passa a levar o cursor ou a página ao `search_catalog`, e o IDX (`candidatos`) a devolver além de três sob o novo contrato. Nada se liga antes da decisão: até lá o bloco é a proposta e a medição. O limite de hoje está no `candidatos`/`pesquisar` do `libs/py-core/src/kamba_core/idx/pesquisa.py`.
+O `retrieve` passa o cursor ao `search_catalog` por um canal de nó (`paginacao`), fora dos argumentos do modelo (`ArgumentosDeSearchCatalog` é `extra="forbid"`), como o `rascunho` do KAM-178; o executor do IDX (`tls/idx.py`) chama `pesquisa.procurar(..., pagina=True, cursor_da_pagina=…)` porque só a camada de *tools* tem a ligação à base. O `procurar` monta o *keyset* como uma comparação de linha uniforme que reconstrói a ordem de quatro chaves do §6.3 (`o_score DESC`, distância ao `alvo`, `preco_minor ASC`, `sku`), com `MAXIMO_BIGINT` de sentinela para os `NULLS LAST`; os três campos guardados bastam porque o `alvo` rederiva-se a cada turno. O botão `mais:` sai no `compose`, um por mensagem. Nada fora da jornada ligada muda: o omisso continua a devolver até três.
 
 ### Definition of Done
 
-- [ ] Decisão do fundador sobre o §6.3 registada (ADR local), com a medição de latência.
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Decisão do fundador sobre o §6.3 registada (esta calibração assinada, 2026-12-16).
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados (falta a latência em k3s).
 - [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
 
 ### Handoff para Claude Code
 
 ```text
 És o executor do ticket KAM-356 da KAMBÁ (paginação da pesquisa).
-NÃO começes sem a decisão do fundador sobre o §6.3 (o limite «até três» é contrato).
+Calibração assinada pelo fundador a 2026-12-16: página 5, total 15, cursor keyset opaco sobre (o_score, preco_minor, sku), «ver mais» é botão e não décima intenção, continuação no checkpointer, «ver mais» velho dá PESQUISA_EXPIRADA. Tudo atrás de KAMBA_JORNADA_DO_VENDEDOR.
 Lê specs/EPIC-06_Indice_Pesquisa.md (bloco KAM-356), libs/py-core/src/kamba_core/idx/pesquisa.py e services/agr/src/kamba_agr/verticais/vendedor/nos.py (retrieve).
-Objectivo: página de ofertas com «ver mais», sob o §6.3 alterado por proposta medida.
-Testes: a golden do Vendedor e a latência no ambiente de referência (KAM-193).
+Objectivo: página de 5 ofertas com «ver mais», até 15.
+Testes: a golden do Vendedor e a latência da página de 5 no ambiente de referência (KAM-193, p95 ≤ 300 ms) antes de fundir.
 ```
 
 ---
@@ -1022,3 +1022,4 @@ Testes: a golden do Vendedor e a latência no ambiente de referência (KAM-193).
 | 1.9 | Novembro 2026 | KAM-199: secção de verificação do bloco, com **duas** caixas de dez nos critérios (a activação do léxico de *dataset* e o relatório de *tokens*) e **uma** de duas na DoD. Regista as três decisões do fundador de 2026-11-16 (`../docs/adr/ADR-L012-pesquisa-no-piloto.md`): o *eval-gate* corre no CI como aviso, o relatório de *tokens* só sobre o *dataset*, e o Piloto fica só lexical — o modelo, o híbrido, a calibração, a coluna, o p95 e a fila de mortos ficam para depois do Piloto, com credor na linha da pesquisa híbrida do `INDICE.md` §6. **O critério 8 do KAM-062 é reescrito** nessa forma, e as caixas 7 e 8 dele marcam-se; o critério 4 deste bloco também. As verificações do KAM-062 e do KAM-064 apontam para o KAM-199 nas caixas que ele fechou ou passou. | Equipa KAMBÁ |
 | 1.10 | Novembro 2026 | **KAM-212** acrescentado e entregue no mesmo PR: o ensaio `test_o_tempo_do_vector_desconta_se_do_tecto_da_pesquisa` construía os instantes injectados sobre o `time.monotonic()` real, e a diferença `(inicio + 0.3) - inicio` em vírgula flutuante saía acima de 0,3 para muitas bases do relógio. O `int()` do `procurar` truncava então o tecto para 1699, e o *gate* 4 avermelhava ao acaso (PR `#214`, corrida `44231070696`). O ensaio passa a um relógio injectado que só anda onde se gasta tempo, com diferenças exactas (tecto **625**), lido também pelo cliente de embeddings; e passa a morder seis mutações ao desconto e ao prazo que já lhe escapavam. O código de produção não muda, e o `Bloqueia` do KAM-063 ganha o KAM-212. | Equipa KAMBÁ |
 | 1.11 | Dezembro 2026 | **KAM-355 e KAM-356** acrescentados, da análise do fluxo de venda de 2026-12-15: o tecto de preço que o `retrieve` do Vendedor não passa ao `search_catalog` apesar de o IDX (`candidatos`/`pesquisar`) já aceitar o `max_preco_minor` (KAM-355), e a paginação «ver mais» sobre o limite «até três ofertas» do §6.3 (KAM-356, **proposta** pendente da decisão do fundador sobre o contrato). O `Bloqueia` do KAM-061 ganha os dois. | Equipa KAMBÁ (redigido por agente) |
+| 1.12 | Dezembro 2026 | KAM-356 implementado sob a calibração assinada pelo fundador a 2026-12-16: página de **5**, total **15**, cursor *keyset* opaco sobre `(o_score, preco_minor, sku)` (e não `OFFSET`), «ver mais» como botão `mais:{cursor}` que reusa a intenção `produto` (as nove ficam fechadas), continuação em `state.paginacao` pelo *checkpointer*, e `PESQUISA_EXPIRADA` para um «ver mais» velho. O grafo do Vendedor sobe a `1.5.0`. Secção de verificação com **quatro** de cinco caixas dos critérios fechadas e **uma** de três na DoD; fica aberta a medição de latência da página de 5 no ambiente de referência (KAM-193), que o fundador exige antes da fusão. Tudo atrás de `KAMBA_JORNADA_DO_VENDEDOR`. | Equipa KAMBÁ (redigido por agente) |

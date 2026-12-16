@@ -142,6 +142,12 @@ TITULO_DE_CONFIRMACAO: Final = "Confirmar"
 PREFIXO_DO_ACEITO: Final = "aceitar_orcamento:"
 TITULO_DO_ACEITO: Final = "Aceito"
 
+#: KAM-356. O botao «ver mais» da paginacao do §6.3 leva o cursor opaco no `id`
+#: (`mais:{cursor}`), pela razao do `confirm:`: o titulo e um so e o `id` carrega o
+#: estado. So sai com a jornada do Vendedor ligada.
+PREFIXO_DE_MAIS: Final = "mais:"
+TITULO_DE_MAIS: Final = "Ver mais"
+
 #: Os botoes do catalogo do dono (KAM-119) levam a ingestao no `id` (e o valor,
 #: no do preco), pela razao do `confirm:`; o titulo e um por prefixo. Os
 #: prefixos sao os de `catalogo/regras.py`, e um ensaio confronta-os.
@@ -181,6 +187,8 @@ def titulo_do_botao(identificador: str) -> str:
         return TITULO_DE_CONFIRMACAO
     if identificador.startswith(PREFIXO_DO_ACEITO) and len(identificador) > len(PREFIXO_DO_ACEITO):
         return TITULO_DO_ACEITO
+    if identificador.startswith(PREFIXO_DE_MAIS) and len(identificador) > len(PREFIXO_DE_MAIS):
+        return TITULO_DE_MAIS
     if identificador.startswith(PREFIXO_DA_LEGENDA):
         # KAM-121: os botoes de legenda saem dois a dois, e com o mesmo titulo o
         # dono nao sabia qual era a de cada ideia (achado M4 da revisao). A
