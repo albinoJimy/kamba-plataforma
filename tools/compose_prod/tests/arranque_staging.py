@@ -79,6 +79,8 @@ LIDAS_PELO_AGR = {
     "VARIAVEL_DO_HND",
     # KAM-358: o `KAMBA_JORNADA_DO_VENDEDOR`, opcional (sem ele a flag fica desligada).
     "VARIAVEL_DA_JORNADA",
+    # KAM-359: o `KAMBA_CLASSIFICADORES_DO_VENDEDOR`, opcional (sem ele ficam por ligar).
+    "VARIAVEL_DOS_CLASSIFICADORES",
 }
 
 

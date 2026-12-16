@@ -1622,7 +1622,7 @@ def guard_in(deps: Dependencias):
             veredicto = guardas.veredicto_por_regras(texto)
             origem = "regras"
             if veredicto is None:
-                veredicto = _classificar_a_guarda(deps, estado, texto)
+                veredicto = await _classificar_a_guarda(deps, estado, texto)
                 origem = "classificador" if veredicto is not None else "omissao"
                 veredicto = veredicto or "ok"
             novos, accao = contadores_mod.contar_veredicto(contadores, veredicto, agora)
@@ -1669,7 +1669,31 @@ def guard_in(deps: Dependencias):
     return no
 
 
-def _classificar_a_guarda(
+async def _fora_do_ciclo(funcao: Callable[..., Any], *args: Any) -> Any:
+    """Corre uma chamada ao modelo numa *thread* (KAM-359).
+
+    O `ClienteDeLlm.chamar` e sincrono (httpx) e pode levar o tecto do alias: no
+    ciclo de eventos parava os turnos das outras conversas do processo. E o que o
+    `screening` faz pelo `run_in_threadpool`. O `ContextVar` do turno vai junto.
+    """
+    import asyncio
+
+    return await asyncio.to_thread(funcao, *args)
+
+
+async def _chamar_o_classificador(classificador: Any, texto: str, estado: Mapping[str, Any]) -> Any:
+    """O `deps.classificador`, pelo estado quando ele o aceita (KAM-359).
+
+    O `ClassificadorDeIntencao` precisa do *tenant* (`com_estado`); um classificador
+    so de texto — os duplos dos ensaios — chama-se como antes.
+    """
+    com_estado = getattr(classificador, "com_estado", None)
+    if com_estado is not None:
+        return await _fora_do_ciclo(com_estado, texto, estado)
+    return await _fora_do_ciclo(classificador, texto)
+
+
+async def _classificar_a_guarda(
     deps: Dependencias, estado: Mapping[str, Any], texto: str
 ) -> str | None:
     """O classificador de guarda, com o protocolo do disjuntor do `classify`.
@@ -1687,7 +1711,7 @@ def _classificar_a_guarda(
         return None
     julgado = False
     try:
-        escolhido = deps.classificador_de_guarda(texto, estado)
+        escolhido = await _fora_do_ciclo(deps.classificador_de_guarda, texto, estado)
     except ErroDeLlm as erro:
         julgado = True
         deps.degradacao.registar_falha(tenant_id, erro)
@@ -1816,7 +1840,7 @@ def classify(deps: Dependencias):
                 return _degradar(deps, estado, MOTIVO_BREAKER, botao, texto)
             decidido = False
             try:
-                escolhida = deps.classificador(texto)
+                escolhida = await _chamar_o_classificador(deps.classificador, texto, estado)
             except ErroDeLlm as erro:
                 # **A degradacao a meio do turno, e e o criterio 1.** O turno
                 # **nao** falha e **nao** volta a fila: segue pelo caminho
