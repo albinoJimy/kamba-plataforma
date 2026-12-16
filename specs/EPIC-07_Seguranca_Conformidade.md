@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Segurança e Conformidade |
-| Versão | 1.79 |
+| Versão | 1.80 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/08_Seguranca_Conformidade.md` |
@@ -518,10 +518,14 @@ recusa uma que o inventário não conheça. A regra nova `imagem-do-hub-sem-espe
 imagem ao Docker Hub. Ficam com o Docker Hub: os ensaios que só correm à mão e entregam a imagem a um
 k3s em Docker (`_SO_FORA_DO_CI`); os alvos do `Makefile` fora do CI; os composes e os manifestos de
 staging e produção, porque o nó não tem credencial do GHCR; e o `FROM` dos `Dockerfile`, que é a
-entrada das imagens de produção. **Limite conhecido:** os gates 5 e 6 ainda levantam composes
-(`docker-compose.storage.yml`, `docker-compose.prod.yml`) cujas imagens vêm do Docker Hub
-(`chrislusf/seaweedfs`, `pgvector/pgvector`, `envoyproxy/envoy`), e a regra não os vê. Correr
-localmente um ensaio que use o espelho exige `docker login ghcr.io` com um token `read:packages`.
+entrada das imagens de produção. Os composes que os gates 5 e 6 levantam
+(`docker-compose.storage.yml`, `docker-compose.prod.yml`) ficam com o nome de origem; no CI, o
+`infra/storage/contrato.py` e o `tools/compose_prod/egress_dez.py` passam-lhes por cima a
+`sobreposicao` de `tools/supply_chain/espelho.py`, que troca só as imagens dos serviços de
+`COMPOSES_DO_CI` (`chrislusf/seaweedfs`, `pgvector/pgvector`, `envoyproxy/envoy`) pelo espelho.
+Um serviço da lista que deixe de ter imagem do inventário falha a sobreposição e o teste
+`test_os_composes_do_ci_do_repositorio_resolvem`. Correr localmente um ensaio que use o espelho
+exige `docker login ghcr.io` com um token `read:packages`.
 
 ### Handoff para Claude Code
 
@@ -2951,3 +2955,4 @@ Testes: os módulos tocados, com e sem recuo, antes e depois.
 | 1.77 | Dezembro 2026 | **KAM-286**: a forma decidida pelo fundador (lista A, descida (a)) e implementada pela revisão `0096`, com a secção «Verificação dos Critérios de Aceitação». Os sete critérios e as três linhas da DoD marcados. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.78 | Dezembro 2026 | **KAM-300** acrescentado e entregue no mesmo PR: o `AGORA` dos ensaios da base lê-se da transacção do ensaio, e não do relógio da importação. O `Bloqueia` do KAM-071 ganha o KAM-300. A contagem viva do backlog na nota do `assert` passa a **300**. | Equipa KAMBÁ |
 | 1.79 | Dezembro 2026 | **KAM-067**: emenda de 2026-12-16 — o CI puxa as imagens do Docker Hub pelo espelho no GHCR (decisão do fundador), com a regra `imagem-do-hub-sem-espelho` e o `.github/workflows/espelho.yaml`. | Equipa KAMBÁ |
+| 1.80 | Dezembro 2026 | **KAM-067**: os composes dos gates 5 e 6 puxam as imagens pelo espelho no GHCR, por uma sobreposição só no CI (`COMPOSES_DO_CI`). | Equipa KAMBÁ |

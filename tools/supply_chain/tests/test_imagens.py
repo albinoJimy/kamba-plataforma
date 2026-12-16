@@ -9,7 +9,7 @@ from supply_chain import espelho, imagens
 from supply_chain.base import ConfiguracaoInvalida
 from supply_chain.imagens import decompor, nome_canonico
 
-from .base import D_FILA, D_NODE, D_PG, ComArvore
+from .base import D_FILA, D_NODE, D_PG, ROOT, ComArvore
 
 COMPOSE = "infra/compose/docker-compose.dev.yml"
 DOCKERFILE = "services/gwy/Dockerfile"
@@ -549,3 +549,29 @@ class TestEspelho(ComArvore):
         self.trocar("db/gate.py", "0.8.7-pg18", "0.9.0-pg18")
         with self.assertRaises(SystemExit):
             espelho.pares(self.raiz)
+
+    def test_a_sobreposicao_troca_so_os_servicos_do_ci(self) -> None:
+        from unittest import mock
+
+        with mock.patch.dict(espelho.COMPOSES_DO_CI, {COMPOSE: ("postgres",)}, clear=True):
+            self.assertEqual(
+                espelho.sobreposicao(self.raiz, COMPOSE),
+                f"services:\n  postgres:\n    image: {imagens.ESPELHO}pgvector/pgvector:0.8.7-pg18@{D_PG}\n",
+            )
+            self.assertIn((f"docker.io/pgvector/pgvector@{D_PG}",
+                           f"{imagens.ESPELHO}pgvector/pgvector:0.8.7-pg18"), espelho.pares(self.raiz))
+
+    def test_servico_do_ci_que_desaparece_falha(self) -> None:
+        from unittest import mock
+
+        with mock.patch.dict(espelho.COMPOSES_DO_CI, {COMPOSE: ("nao-existe",)}, clear=True):
+            with self.assertRaises(SystemExit):
+                espelho.sobreposicao(self.raiz, COMPOSE)
+
+    def test_os_composes_do_ci_do_repositorio_resolvem(self) -> None:
+        """Os servicos que os gates 5 e 6 levantam tem imagem do inventario."""
+        imagens_ci = espelho.imagens_dos_composes(ROOT)
+        self.assertEqual(
+            sorted(nome for nome, _, _ in imagens_ci.values()),
+            ["chrislusf/seaweedfs", "envoyproxy/envoy", "pgvector/pgvector"],
+        )

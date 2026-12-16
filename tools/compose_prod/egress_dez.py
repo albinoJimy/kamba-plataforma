@@ -344,10 +344,24 @@ def _ambiente() -> dict[str, str]:
     return ambiente
 
 
+def _espelho(raiz: Path) -> Path:
+    """A sobreposicao que puxa o `postgres` e o `proxy-saida` pelo espelho no GHCR.
+
+    O compose de producao fica com o nome de origem; quem vai ao espelho e o CI
+    (`supply_chain.espelho.COMPOSES_DO_CI`, KAM-067).
+    """
+    from supply_chain.espelho import sobreposicao
+
+    caminho = Path(tempfile.gettempdir()) / f"{PROJECTO}-espelho.yml"
+    caminho.write_text(sobreposicao(raiz, PROD), encoding="utf-8")
+    return caminho
+
+
 def _compose(raiz: Path, *argumentos: str, verificar: bool = True) -> subprocess.CompletedProcess:
     comando = [
         "docker", "compose",
         "-f", str(raiz / PROD),
+        "-f", str(_espelho(raiz)),
         "-p", PROJECTO,
         *argumentos,
     ]
