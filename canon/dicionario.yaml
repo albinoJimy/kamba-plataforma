@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.185"
+versao_dicionario: "1.186"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -7866,7 +7866,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.30"
     conceito: "Bloco do renderer"
-    canonico: "blocks[].type ∈ {text, item, total, buttons, datetime, referencia_pagamento}"
+    canonico: "blocks[].type ∈ {text, item, total, buttons, datetime, referencia_pagamento, media}"
     literais:
       - "blocks[].type"
       - "text"
@@ -7875,6 +7875,7 @@ entradas:
       - "buttons"
       - "datetime"
       - "referencia_pagamento"
+      - "media"
     nomes:
       - "blocks"
       - "type"
@@ -7884,6 +7885,7 @@ entradas:
       - "buttons"
       - "datetime"
       - "referencia_pagamento"
+      - "media"
     nomes_nota:
       - "referencia_pagamento"
       - "payment_entity"
@@ -7891,6 +7893,28 @@ entradas:
       - "fact_id"
       - "total"
       - "datetime"
+      - "media"
+      - "sku"
+      - "item"
+      - "media_ref"
+      - "agent_replies.media_ref"
+      - "outbound"
+      - "arte"
+      - "media_imagem"
+      - "signUrl"
+      - "agent_replies"
+    variantes_literais: []
+  - seccao: "3.30"
+    conceito: "Referência da imagem de uma oferta"
+    canonico: "media_ref (saída do §6.3, doc 05)"
+    literais:
+      - "media_ref"
+    nomes:
+      - "media_ref"
+    nomes_nota:
+      - "com.v_oferta_viva"
+      - "Oferta.media_ref"
+      - "media"
     variantes_literais: []
   - seccao: "3.30"
     conceito: "Literais permitidos fora de facts"
@@ -27827,6 +27851,7 @@ dominios:
       - "buttons"
       - "datetime"
       - "referencia_pagamento"
+      - "media"
     seccao: "3.30"
     conceito: "Bloco do renderer"
     so_no_registo: false

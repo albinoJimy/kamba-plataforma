@@ -7,7 +7,7 @@
     TestSeteVeredictos      um teste por veredicto, com o controlo positivo ao lado
     TestVinculoSkuPreco     «produto errado com preco certo» e o §6.3
     TestModosDePreco        `fixo`, `a_partir_de`, `sob_consulta` (criterio 4)
-    TestRenderer            os cinco blocos, e o que o *renderer* recusa
+    TestRenderer            os blocos fechados, e o que o *renderer* recusa
     TestIdaEVolta           **integracao**: `compose -> validate -> render`
     TestMetricas            as cinco, o eixo `vertical`, e o `tenant_id` a levantar
     TestConjuntoAdversarial o gate duro: 0 falsos aceites **e** 0 falsos rejeitos
@@ -607,11 +607,12 @@ class TestModosDePreco(_ComCatalogo):
 
 # --------------------------------------------------------------- o renderer
 class TestRenderer(_ComCatalogo):
-    def test_os_seis_blocos(self) -> None:
-        # O sexto, `referencia_pagamento`, e do KAM-284 (opcao 1A, fundador, 2026-12-02).
+    def test_os_sete_blocos(self) -> None:
+        # O sexto, `referencia_pagamento`, e do KAM-284 (opcao 1A, fundador, 2026-12-02);
+        # o setimo, `media`, e do KAM-357 (calibracao do fundador, 2026-12-16).
         self.assertEqual(
             render.BLOCOS,
-            ("text", "item", "total", "buttons", "datetime", "referencia_pagamento"),
+            ("text", "item", "total", "buttons", "datetime", "referencia_pagamento", "media"),
         )
 
     def test_rende_os_cinco(self) -> None:
@@ -727,6 +728,85 @@ class TestRenderer(_ComCatalogo):
     def test_um_modo_de_preco_inventado_levanta(self) -> None:
         with self.assertRaises(ValueError):
             render.Oferta(sku="SKU-1", nome="X", preco_tipo="exato")
+
+    # ------------------------------------------------ KAM-357: o bloco `media`
+    #: Uma oferta com imagem, para os testes do bloco `media`.
+    _COM_IMAGEM = (
+        render.Oferta(sku="SKU-100", nome="Camisa Azul", preco_tipo="fixo", media_ref="media://a1"),
+    )
+
+    def test_media_poe_o_media_ref_da_oferta_e_nao_escreve_texto(self) -> None:
+        """O setimo bloco (KAM-357): a imagem sai a parte, sem linha no texto."""
+        out = render.renderizar([{"type": "media", "sku": "SKU-100"}], self.facts, self._COM_IMAGEM)
+        self.assertEqual(out.media, "media://a1")
+        self.assertEqual(out.texto, "")
+
+    def test_media_junto_do_item_e_a_legenda_e_o_item(self) -> None:
+        out = render.renderizar(
+            [
+                {"type": "item", "sku": "SKU-100", "show": ["name"]},
+                {"type": "media", "sku": "SKU-100"},
+            ],
+            self.facts,
+            self._COM_IMAGEM,
+        )
+        self.assertEqual(out.texto, "Camisa Azul")
+        self.assertEqual(out.media, "media://a1")
+
+    def test_sem_bloco_media_nao_ha_imagem(self) -> None:
+        """A degradacao a so-texto e nao haver bloco: `media` fica `None`."""
+        out = render.renderizar(
+            [{"type": "item", "sku": "SKU-100", "show": ["name"]}], self.facts, self._COM_IMAGEM
+        )
+        self.assertIsNone(out.media)
+
+    def test_media_sem_sku_levanta(self) -> None:
+        with self.assertRaises(render.BlocoInvalidoError):
+            render.renderizar([{"type": "media"}], self.facts, self._COM_IMAGEM)
+
+    def test_media_com_sku_fora_do_output_levanta(self) -> None:
+        """Mesma regra do `item`: um `sku` que nao veio da tool recusa-se."""
+        with self.assertRaises(render.BlocoInvalidoError):
+            render.renderizar([{"type": "media", "sku": "SKU-999"}], self.facts, self._COM_IMAGEM)
+
+    def test_media_de_oferta_sem_imagem_levanta(self) -> None:
+        """`media_ref` nulo e para nao emitir o bloco; emitir sem ele e defeito."""
+        sem_imagem = (render.Oferta(sku="SKU-100", nome="Camisa Azul", preco_tipo="fixo"),)
+        with self.assertRaises(render.BlocoInvalidoError):
+            render.renderizar([{"type": "media", "sku": "SKU-100"}], self.facts, sem_imagem)
+
+    def test_so_uma_imagem_por_mensagem(self) -> None:
+        with self.assertRaises(render.BlocoInvalidoError):
+            render.renderizar(
+                [{"type": "media", "sku": "SKU-100"}, {"type": "media", "sku": "SKU-100"}],
+                self.facts,
+                self._COM_IMAGEM,
+            )
+
+    def test_media_com_sku_ilegivel_levanta(self) -> None:
+        """Mesma guarda do `item`: um `sku` que nao e uma cadeia, ou vazio."""
+        for sku in (123, "", None):
+            with self.subTest(sku=sku), self.assertRaises(render.BlocoInvalidoError):
+                render.renderizar([{"type": "media", "sku": sku}], self.facts, self._COM_IMAGEM)
+
+    def test_um_media_ref_fora_da_forma_levanta(self) -> None:
+        """Fronteira do COM: so uma referencia `media://` segue para o envio (ADR-007)."""
+        for ref in ("http://evil/x.jpg", "a1", 7):
+            with self.subTest(ref=ref), self.assertRaises(ValueError):
+                render.Oferta(sku="SKU-1", nome="X", preco_tipo="fixo", media_ref=ref)
+
+    def test_media_com_item_passa_a_camada_2_e_a_legenda_nao_muda(self) -> None:
+        """Integracao: `item` + `media` rende, a camada 2 aceita, a imagem fica a parte."""
+        out = render.renderizar(
+            [
+                {"type": "item", "sku": "SKU-100", "show": ["name"]},
+                {"type": "media", "sku": "SKU-100"},
+            ],
+            self.facts,
+            self._COM_IMAGEM,
+        )
+        self.assertEqual(out.media, "media://a1")
+        self.assertTrue(self.validar(out.texto, vinculos=out.vinculos).ok)
 
 
 class TestApresentacaoDoTempo(unittest.TestCase):
