@@ -706,6 +706,36 @@ class TestResposta(ComIndice):
         linhas = pesquisa.pesquisar(self.conexao, tenant, "arroz")
         self.assertEqual([l["preco_minor"] for l in linhas], [PRECO + 1])
 
+    def test_o_tecto_dito_no_texto_filtra_a_oferta_viva(self) -> None:
+        """KAM-355: o tecto que o cliente diz na pergunta («ate X») corta a oferta
+        acima dele, **sem** o parametro explicito.
+
+        E a normalizacao PT-AO (KAM-062) que tira o tecto da `query` — o
+        `retrieve` do Vendedor manda o texto cru — e o `pesquisar` aplica-o na
+        oferta viva, pelo `_mais_apertado` do `max_preco_minor`. O teste de cima
+        prova o caminho do **parametro**; este prova o caminho do **texto**, que e
+        por onde o tecto da conversa chega hoje. Os tres casos do bloco: tecto que
+        corta, tecto sem resultados, e a mesma pergunta sem tecto.
+        """
+        tenant = self.tenant_em("ativo")
+        self.criar_oferta(tenant, sku="arroz", nome="Arroz agulha", preco_minor=PRECO)
+        self.criar_oferta(
+            tenant, sku="arroz-importado", nome="Arroz agulha premium", preco_minor=5_000_000
+        )
+        self.indexar(tenant, "arroz")
+        self.indexar(tenant, "arroz-importado")
+        # «ate 20 mil kz» = 2 000 000 em unidade menor: o de 12 500 Kz (PRECO) fica,
+        # o de 50 000 Kz cai. O tecto veio do texto, e nao de um parametro.
+        cortado = pesquisa.pesquisar(self.conexao, tenant, "arroz ate 20 mil kz")
+        self.assertEqual([l["sku"] for l in cortado], ["arroz"])
+        # «ate 10 mil kz» = 1 000 000: abaixo dos dois, nenhum passa.
+        self.assertEqual(pesquisa.pesquisar(self.conexao, tenant, "arroz ate 10 mil kz"), ())
+        # Sem tecto na pergunta, os dois voltam — o comportamento de hoje.
+        self.assertEqual(
+            sorted(l["sku"] for l in pesquisa.pesquisar(self.conexao, tenant, "arroz")),
+            ["arroz", "arroz-importado"],
+        )
+
     def test_o_tenant_vem_do_contexto_e_nao_de_um_parametro(self) -> None:
         """O isolamento da camada: o mesmo `sku` e nome em B, com outro preco.
 
@@ -837,6 +867,7 @@ class TestLigacaoDoAgr(ComIndice):
                 args=self.agr.vendedor.ArgumentosDeSearchCatalog(query=texto),
                 timeout_ms=2_000,
                 ligacao=self.ligar("app"),
+                paginacao=None,  # KAM-356: o executor le `pedido.paginacao`.
             )
             return [c["score"] for c in self.agr.idx.executar(pedido).data["candidatos"]]
 

@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Índice e Pesquisa |
-| Versão | 1.11 |
+| Versão | 1.13 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/05_Indice_Pesquisa_Motor_Atencao.md` |
@@ -888,9 +888,11 @@ Testes: o ensaio com o relógio deslocado, as mutações à linha do desconto, e
 
 ### Contexto
 
-Achado da análise do fluxo de venda (2026-12-15). O IDX aceita tecto de preço: `candidatos(…, max_preco_minor)` e `pesquisar(…, max_preco_minor)` em `libs/py-core/src/kamba_core/idx/pesquisa.py`. Mas o `retrieve` do Vendedor invoca o `search_catalog` só com `{"query": …}` (`services/agr/src/kamba_agr/verticais/vendedor/nos.py`), pelo que uma pergunta como «televisor até 200 000» não passa o tecto ao índice: o filtro existe na camada de baixo e não chega da conversa. O documento de referência do fluxo pede pesquisa por intervalo de preço.
+Achado da análise do fluxo de venda (2026-12-15), **premissa corrigida na discovery (2026-12-16)**. A leitura inicial — «o `retrieve` invoca o `search_catalog` só com `{"query": …}`, logo o tecto não chega da conversa» — está **errada**: o tecto chega ao índice, mas pelo **texto da `query`**, não pelos `filtros`. O `retrieve` manda o texto cru (`services/agr/src/kamba_agr/verticais/vendedor/nos.py`, o `_query_de` só trunca aos 256), a normalização PT-AO (KAM-062, `libs/py-core/src/kamba_core/idx/numeros.py` `extrair_restricoes`) tira o tecto de «até X», «no máximo X», «menos de X», e o `pesquisar` aplica-o na oferta viva (`libs/py-core/src/kamba_core/idx/pesquisa.py`, `_mais_apertado` do `max_preco_minor`). «televisor até 200 000» já corta as ofertas acima — é a arquitectura do `../docs/tecnica/05` §5.2, «as restrições saem do texto».
 
-Fica de fora, por desenho: o **piso** de preço (intervalo com mínimo) é nome e contrato novos — vai no KAM-356, que já abre a decisão do §6.3. Este ticket entrega só o tecto, que o contrato já tem.
+O que faltava — e é o que este ticket entrega — era **cobertura**: o caminho do texto não tinha teste de integração (o `test_indice.py` provava o do parâmetro explícito) nem guarda no AGR. Reescrever a extracção no AGR, como a premissa pedia, duplicaria o `extrair_restricoes` — não se fez (decisão do fundador, 2026-12-16).
+
+O **piso** de preço (`min_preco_minor`, «mais de X») chega e filtra pelo mesmo caminho do texto — o `extrair_restricoes` extrai-o e o `pesquisar` aplica-o na oferta viva —, por isso não é «por fazer» nem é deste ticket, que o achado circunscreveu ao tecto. (O KAM-356 não é o piso: é a paginação «ver mais».)
 
 ### Objectivo
 
@@ -898,20 +900,27 @@ O tecto de preço que o cliente diz na pergunta chega ao `search_catalog` e ao I
 
 ### Critérios de Aceitação
 
-- [ ] A classificação da pergunta extrai o tecto de preço quando ele existe («até X», «menos de X», «no máximo X»), e o `retrieve` passa-o ao `search_catalog` como `max_preco_minor`.
-- [ ] O tecto vai em unidade menor inteira AOA (`*_minor`), nunca em vírgula flutuante.
-- [ ] Uma oferta acima do tecto não aparece nos resultados; sem tecto na pergunta, o comportamento é o de hoje.
-- [ ] *Golden* do Vendedor com ≥ 3 casos: tecto que corta, tecto sem resultados, pergunta sem preço.
-- [ ] A suite do AGR e a do IDX passam, a *golden* do Vendedor incluída.
+- [x] O tecto de preço dito na pergunta («até X», «menos de X», «no máximo X») chega ao `search_catalog` e ao IDX — pela `query` em texto cru, que a normalização KAM-062 lê; o `retrieve` não o deixa cair.
+- [x] O tecto vai em unidade menor inteira AOA (`*_minor`), nunca em vírgula flutuante.
+- [x] Uma oferta acima do tecto não aparece nos resultados; sem tecto na pergunta, o comportamento é o de hoje.
+- [x] Três casos cobertos — tecto que corta, tecto sem resultados, pergunta sem preço — ao nível do IDX/base, onde a filtragem é real (o duplo do AGR não modela o tecto); mais um guarda no AGR de que o texto chega intacto.
+- [x] A suite do AGR passa (116 testes, corrida local).
+- [ ] A suite do IDX (`db/tests_produtos`), com o teste de integração novo, passa — verifica no CI (precisa de PostgreSQL). INDÍCIO até o CI verde.
 
 ### Detalhes Técnicos
 
-O caminho é `classify` → `retrieve` → `search_catalog` (o executor real está em `tls/idx.py`, que chama o `candidatos`/`pesquisar`). A extracção do tecto é da classificação, não do executor; o limiar e o pontuador não mudam. O preço nunca é *fact* nem entra em *prompt* (ADR-007): é argumento de filtro.
+O caminho é `retrieve` → `search_catalog` (texto cru) → `tls/idx.py` → `pesquisar`, onde a normalização KAM-062 (`numeros.py`) tira o tecto do texto e o aplica na oferta viva; o limiar e o pontuador não mudam. O preço nunca é *fact* nem entra em *prompt* (ADR-007). O caminho dos `filtros` (`ArgumentosDeSearchCatalog.filtros`, `max_preco_minor`) existe no contrato e combina-se com o do texto pelo `_mais_apertado`, mas nenhum nó do grafo o popula — fica para um tecto estruturado que o texto não traga.
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] As medições registadas na Verificação, com o que correu local e o que fica ao CI distinguidos.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+
+### Verificação
+
+- **AFIRMAÇÃO:** o tecto dito no texto chega intacto à `query` do `search_catalog`. **EVIDÊNCIA:** `services/agr/tests/test_vendedor.py::TestOutrosNos.test_o_retrieve_passa_ao_search_catalog_o_tecto_do_texto`, corrido local (`Ran 1 test … OK`; a suite inteira `test_vendedor`: `Ran 116 tests … OK`). CONFIRMADO.
+- **AFIRMAÇÃO:** «até X» / «no máximo X» / «menos de X» dão `max_preco_minor` em unidade menor. **EVIDÊNCIA:** `libs/py-core/tests/test_idx_normalizacao.py` (já existente); `normalizar("arroz ate 20 mil kz")` → `max_preco_minor=2 000 000`, `q_norm="arroz"`, corrido local. CONFIRMADO.
+- **AFIRMAÇÃO:** uma oferta acima do tecto dito no texto não aparece; sem tecto, voltam as duas. **EVIDÊNCIA:** `db/tests_produtos/test_indice.py::test_o_tecto_dito_no_texto_filtra_a_oferta_viva` (os três casos). Corre contra um PostgreSQL — verificação no CI (suite do IDX), não local. INDÍCIO até o CI verde.
 
 ### Handoff para Claude Code
 
@@ -919,8 +928,8 @@ O caminho é `classify` → `retrieve` → `search_catalog` (o executor real est
 És o executor do ticket KAM-355 da KAMBÁ (o filtro de preço não chega ao índice).
 Lê specs/EPIC-06_Indice_Pesquisa.md (bloco KAM-355), libs/py-core/src/kamba_core/idx/pesquisa.py, services/agr/src/kamba_agr/verticais/vendedor/nos.py (retrieve) e services/agr/src/kamba_agr/tls/idx.py.
 Objectivo: o tecto de preço da pergunta chega ao search_catalog e ao IDX, que já o aceita.
-Regras: só o tecto (o piso é o KAM-356); preço em *_minor inteiro; não mexer no ranking nem no limiar.
-Testes: a golden do Vendedor e as suites do AGR e do IDX.
+Regras: só o tecto (o piso já funciona pelo mesmo caminho e não é deste ticket); preço em *_minor inteiro; não mexer no ranking nem no limiar.
+Testes: a integração do texto na suite do IDX e um guarda na do AGR (feito — ver Verificação).
 ```
 
 ---
@@ -943,38 +952,38 @@ Testes: a golden do Vendedor e as suites do AGR e do IDX.
 
 Achado da análise do fluxo de venda (2026-12-15). O contrato de pesquisa devolve **até três ofertas publicadas** — é a letra do `candidatos`/`pesquisar` do §6.3 (`libs/py-core/src/kamba_core/idx/pesquisa.py`). O documento de referência do fluxo pede páginas de 3 a 5 com opção de «ver mais»; hoje não há `offset`, cursor nem continuação.
 
-**Toca o contrato §6.3 — decisão do fundador (L6).** Subir o limite «até três» é alterar um contrato do canon, não uma edição livre. Este ticket entrega-se como **proposta com medição**, e não se liga sem a resposta do fundador. Os nomes da continuação (`pagina`, `cursor`, «ver mais») são **proposta**, e entram no dicionário §3 marcados como tal antes de serem implementados.
+**Toca o contrato §6.3 — decisão do fundador (L6), assinada a 2026-12-16.** Subir o limite «até três» é alterar um contrato do canon. O fundador assinou a calibração: **página = 5 ofertas, total máximo = 15 (três páginas)**; o cursor é *keyset* **estável e opaco** sobre `(o_score, preco_minor, sku)` e **não `OFFSET`** (o *ranking* RRF faz o `OFFSET` repetir ou saltar); o «ver mais» é um **botão** (*quick-reply* `mais:{cursor}`) e **não uma décima intenção** — as nove ficam fechadas; a continuação vive no *checkpointer*, presa ao turno, e um «ver mais» velho dá «a pesquisa expirou» sem reabrir a página antiga. Os nomes (`pagina`, `cursor`, `mais:`, `PESQUISA_EXPIRADA`) entram no dicionário §3 marcados como **proposta**. Tudo atrás de `KAMBA_JORNADA_DO_VENDEDOR`.
 
 ### Objectivo
 
-O cliente vê uma página de ofertas e pode pedir a seguinte, com o limite de página e o total medidos — se e como o fundador aprovar o alargamento do §6.3.
+O cliente vê uma página de cinco ofertas e pode pedir a seguinte com «Ver mais», até quinze, com a latência da página medida no ambiente de referência (KAM-193) antes de fundir.
 
-### Critérios de Aceitação (propostos, pendentes da decisão do fundador)
+### Critérios de Aceitação (calibração assinada 2026-12-16)
 
-- [ ] O §6.3 é alterado por proposta assinada: o limite de página (3–5) e um total máximo, com a latência do RRF medida no ambiente de referência (KAM-193) para a página maior.
-- [ ] A pesquisa devolve a página pedida com um cursor estável; «ver mais» traz a seguinte sem repetir ofertas.
-- [ ] O estado da continuação sobrevive ao turno (*checkpointer*); um botão ou toque velho não reabre uma página de uma pesquisa anterior.
-- [ ] As nove intenções do Vendedor são lista fechada: «ver mais» exige uma intenção nova ou o reuso de uma existente — a escolha é do fundador e fica registada.
-- [ ] *Golden* do Vendedor com a paginação, e a latência registada.
+- [x] O §6.3 passa a página de **5** e total **15**: o `LIMITE_DA_PAGINA` e o `LIMITE_DO_TOTAL` em `libs/py-core/src/kamba_core/idx/pesquisa.py`; o tecto duro `LIMITE_MAXIMO` = 40 não muda, e o `LIMIT` de uma página é `pagina+1`.
+- [x] A pesquisa devolve a página pedida com um cursor *keyset* estável sobre `(o_score, preco_minor, sku)`; «ver mais» traz a seguinte sem repetir nem saltar ofertas (não é `OFFSET`).
+- [x] O estado da continuação (`state.paginacao`) sobrevive ao turno pelo *checkpointer*; um botão velho cujo `cursor` já não casa, ou fora do prazo do carrinho, dá `PESQUISA_EXPIRADA` e não reabre uma página de uma pesquisa anterior.
+- [x] As nove intenções do Vendedor ficam lista fechada: «ver mais» reusa a intenção `produto` (o `classify` reencaminha o toque `mais:`), sem nó nem aresta novos; o grafo sobe a `1.5.0`.
+- [ ] *Golden* do Vendedor com a paginação, e a latência da página de 5 registada no ambiente de referência (KAM-193, p95 ≤ 300 ms) — **medição em k3s pendente antes da fusão**.
 
 ### Detalhes Técnicos
 
-O `retrieve` passa a levar o cursor ou a página ao `search_catalog`, e o IDX (`candidatos`) a devolver além de três sob o novo contrato. Nada se liga antes da decisão: até lá o bloco é a proposta e a medição. O limite de hoje está no `candidatos`/`pesquisar` do `libs/py-core/src/kamba_core/idx/pesquisa.py`.
+O `retrieve` passa o cursor ao `search_catalog` por um canal de nó (`paginacao`), fora dos argumentos do modelo (`ArgumentosDeSearchCatalog` é `extra="forbid"`), como o `rascunho` do KAM-178; o executor do IDX (`tls/idx.py`) chama `pesquisa.procurar(..., pagina=True, cursor_da_pagina=…)` porque só a camada de *tools* tem a ligação à base. O `procurar` monta o *keyset* como uma comparação de linha uniforme que reconstrói a ordem de quatro chaves do §6.3 (`o_score DESC`, distância ao `alvo`, `preco_minor ASC`, `sku`), com `MAXIMO_BIGINT` de sentinela para os `NULLS LAST`; os três campos guardados bastam porque o `alvo` rederiva-se a cada turno. O botão `mais:` sai no `compose`, um por mensagem. Nada fora da jornada ligada muda: o omisso continua a devolver até três.
 
 ### Definition of Done
 
-- [ ] Decisão do fundador sobre o §6.3 registada (ADR local), com a medição de latência.
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Decisão do fundador sobre o §6.3 registada (esta calibração assinada, 2026-12-16).
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados (falta a latência em k3s).
 - [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
 
 ### Handoff para Claude Code
 
 ```text
 És o executor do ticket KAM-356 da KAMBÁ (paginação da pesquisa).
-NÃO começes sem a decisão do fundador sobre o §6.3 (o limite «até três» é contrato).
+Calibração assinada pelo fundador a 2026-12-16: página 5, total 15, cursor keyset opaco sobre (o_score, preco_minor, sku), «ver mais» é botão e não décima intenção, continuação no checkpointer, «ver mais» velho dá PESQUISA_EXPIRADA. Tudo atrás de KAMBA_JORNADA_DO_VENDEDOR.
 Lê specs/EPIC-06_Indice_Pesquisa.md (bloco KAM-356), libs/py-core/src/kamba_core/idx/pesquisa.py e services/agr/src/kamba_agr/verticais/vendedor/nos.py (retrieve).
-Objectivo: página de ofertas com «ver mais», sob o §6.3 alterado por proposta medida.
-Testes: a golden do Vendedor e a latência no ambiente de referência (KAM-193).
+Objectivo: página de 5 ofertas com «ver mais», até 15.
+Testes: a golden do Vendedor e a latência da página de 5 no ambiente de referência (KAM-193, p95 ≤ 300 ms) antes de fundir.
 ```
 
 ---
@@ -1022,3 +1031,5 @@ Testes: a golden do Vendedor e a latência no ambiente de referência (KAM-193).
 | 1.9 | Novembro 2026 | KAM-199: secção de verificação do bloco, com **duas** caixas de dez nos critérios (a activação do léxico de *dataset* e o relatório de *tokens*) e **uma** de duas na DoD. Regista as três decisões do fundador de 2026-11-16 (`../docs/adr/ADR-L012-pesquisa-no-piloto.md`): o *eval-gate* corre no CI como aviso, o relatório de *tokens* só sobre o *dataset*, e o Piloto fica só lexical — o modelo, o híbrido, a calibração, a coluna, o p95 e a fila de mortos ficam para depois do Piloto, com credor na linha da pesquisa híbrida do `INDICE.md` §6. **O critério 8 do KAM-062 é reescrito** nessa forma, e as caixas 7 e 8 dele marcam-se; o critério 4 deste bloco também. As verificações do KAM-062 e do KAM-064 apontam para o KAM-199 nas caixas que ele fechou ou passou. | Equipa KAMBÁ |
 | 1.10 | Novembro 2026 | **KAM-212** acrescentado e entregue no mesmo PR: o ensaio `test_o_tempo_do_vector_desconta_se_do_tecto_da_pesquisa` construía os instantes injectados sobre o `time.monotonic()` real, e a diferença `(inicio + 0.3) - inicio` em vírgula flutuante saía acima de 0,3 para muitas bases do relógio. O `int()` do `procurar` truncava então o tecto para 1699, e o *gate* 4 avermelhava ao acaso (PR `#214`, corrida `44231070696`). O ensaio passa a um relógio injectado que só anda onde se gasta tempo, com diferenças exactas (tecto **625**), lido também pelo cliente de embeddings; e passa a morder seis mutações ao desconto e ao prazo que já lhe escapavam. O código de produção não muda, e o `Bloqueia` do KAM-063 ganha o KAM-212. | Equipa KAMBÁ |
 | 1.11 | Dezembro 2026 | **KAM-355 e KAM-356** acrescentados, da análise do fluxo de venda de 2026-12-15: o tecto de preço que o `retrieve` do Vendedor não passa ao `search_catalog` apesar de o IDX (`candidatos`/`pesquisar`) já aceitar o `max_preco_minor` (KAM-355), e a paginação «ver mais» sobre o limite «até três ofertas» do §6.3 (KAM-356, **proposta** pendente da decisão do fundador sobre o contrato). O `Bloqueia` do KAM-061 ganha os dois. | Equipa KAMBÁ (redigido por agente) |
+| 1.12 | Dezembro 2026 | **KAM-355 fechado pela cobertura.** A discovery corrigiu a premissa: o tecto de preço dito na conversa já chega ao índice pelo **texto** da `query` (normalização KAM-062, `extrair_restricoes`), não pelos `filtros`, e o `pesquisar` já o aplica na oferta viva — os critérios 1–3 eram trabalho já feito. O ticket entrega só **cobertura**: um teste de integração do caminho do texto em `db/tests_produtos/test_indice.py` (tecto que corta, sem resultados, sem preço) e um guarda em `services/agr/tests/test_vendedor.py` de que o `retrieve` não deixa cair o tecto. Não se reescreveu a extracção no AGR — duplicaria o `extrair_restricoes` (decisão do fundador, 2026-12-16). | Equipa KAMBÁ (redigido por agente) |
+| 1.13 | Dezembro 2026 | KAM-356 implementado sob a calibração assinada pelo fundador a 2026-12-16: página de **5**, total **15**, cursor *keyset* opaco sobre `(o_score, preco_minor, sku)` (e não `OFFSET`), «ver mais» como botão `mais:{cursor}` que reusa a intenção `produto` (as nove ficam fechadas), continuação em `state.paginacao` pelo *checkpointer*, e `PESQUISA_EXPIRADA` para um «ver mais» velho. O grafo do Vendedor sobe a `1.5.0`. Secção de verificação com **quatro** de cinco caixas dos critérios fechadas e **uma** de três na DoD; fica aberta a medição de latência da página de 5 no ambiente de referência (KAM-193), que o fundador exige antes da fusão. Tudo atrás de `KAMBA_JORNADA_DO_VENDEDOR`. | Equipa KAMBÁ (redigido por agente) |

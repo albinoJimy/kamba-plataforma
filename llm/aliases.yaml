@@ -34,7 +34,7 @@
 # (KAM-010) e nunca neste ficheiro nem na imagem.
 
 version: 1
-versao: "1.2.3"
+versao: "1.3.0"
 
 # `router_settings` do `docs/tecnica/02` §13.1. Os tres nomes foram confirmados
 # contra a versao fixada (ver `docs/evidencia/KAM-030-litellm.md`): o ticket
@@ -59,12 +59,13 @@ aliases:
     papel: router
     timeout: 8
     max_tokens: 16
-    estado: declarada
-    credor: KAM-040
+    estado: ligada
     razao: >-
       Classificar intencao, guardrails e resumos curtos. Tecto de 8 s do
-      §13.1. Os candidatos do §13.2 tem preco CONFIRMADO no E4 §3 e **nao**
-      tem ranking: escolhe-se no golden.
+      §13.1. Modelo escolhido pelo fundador a 2026-12-16 (KAM-359, D1:
+      claude-haiku-5-5), com preco CONFIRMADO no E4 §3. A qualidade em PT-AO
+      continua a medir-se no golden (KAM-040). O `sem_raciocinio` pela razao
+      do screening-nano de staging: o tecto de 16 tokens e de uma palavra.
   - nome: kamba-chat
     papel: chat
     timeout: 20
@@ -135,9 +136,9 @@ fornecedores:
   - alias: kamba-router
     ordem: 1
     fornecedor: anthropic
-    modelo: por_decidir
+    modelo: claude-haiku-5-5
+    sem_raciocinio: true
     chave_env: LLM_KEY_P1
-    credor: KAM-040
   - alias: kamba-chat
     ordem: 1
     fornecedor: anthropic

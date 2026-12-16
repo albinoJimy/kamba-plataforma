@@ -1,6 +1,6 @@
 # GERADO por `python -m llm_config --root . escrever`. NAO EDITAR A MAO.
 #
-# Fonte: llm/aliases.yaml versao 1.2.3. Quem muda o comportamento e a
+# Fonte: llm/aliases.yaml versao 1.3.0. Quem muda o comportamento e a
 # fonte; este ficheiro e a traducao dela para o esquema do proxy LiteLLM.
 # O passo `aliases` do `lint_arch` falha se este ficheiro nao estiver em dia.
 
@@ -36,9 +36,10 @@ model_list:
       fornecedor: google
   - model_name: kamba-router
     litellm_params:
-      model: anthropic/por_decidir
+      model: anthropic/claude-haiku-5-5
       api_key: os.environ/KAMBA_SECRET_LLM_PROVIDER_KEY__anthropic
       timeout: 8
+      thinking: {"type": "disabled"}
     model_info:
       papel: router
       ordem: 1

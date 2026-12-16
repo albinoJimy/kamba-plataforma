@@ -50,6 +50,8 @@ passado ou com dois modelos no tenant, o `p_qvec` vai nulo: e o modo lexical do
 
 from __future__ import annotations
 
+import base64
+import binascii
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -60,6 +62,7 @@ from kamba_core.tenant_guard import tx
 from . import lexico as lexico_mod
 from .embeddings import SQL_MODELOS_DO_INDICE, ConsultaVectorial, modelo_do_indice
 from .normalizacao import Normalizacao, normalizar
+from .numeros import MAXIMO_BIGINT
 
 #: O que fica para a pesquisa quando o vector da pergunta gasta o seu prazo, em
 #: ms. **Proposta.** O tecto de uma tool `read` e 2 s (§6.5 do `docs/tecnica/02`)
@@ -138,20 +141,70 @@ SQL_RESPOSTA: Final = """
 #: `idx.candidatos` (§6.2). Acima dele a lista ja vem cortada pela funcao.
 LIMITE_MAXIMO: Final = 40
 
+#: A paginacao «ver mais» do §6.3 (KAM-356, calibracao assinada pelo fundador a
+#: 2026-12-16): cada pagina tem **cinco** ofertas e o total nunca passa de
+#: **quinze** (tres paginas). Ficam dentro do `LIMITE_MAXIMO` do tecto do SQL.
+LIMITE_DA_PAGINA: Final = 5
+LIMITE_DO_TOTAL: Final = 15
 
-def sql_resposta(limite: int = LIMITE_DA_RESPOSTA) -> str:
-    """O `SQL_RESPOSTA` com outro `LIMIT`, **so** para a avaliacao (KAM-064).
+#: O keyset da paginacao (KAM-356), injectado antes do `ORDER BY` quando ha
+#: cursor. **So as linhas a seguir ao cursor** na ordenacao total do §6.3. E uma
+#: comparacao de linha uniforme: nega o `o_score` (para o `DESC` virar `>`) e
+#: troca cada `NULL` pela sentinela `MAXIMO_BIGINT` (o `NULLS LAST` poe o nulo por
+#: ultimo, que e o maior). O termo `abs(preco - alvo)` reconstroi-se do `alvo` do
+#: turno — e por isso os tres campos `(o_score, preco_minor, sku)` do cursor
+#: bastam, mesmo com o desempate do alvo no meio. Os `::` fixam os tipos para a
+#: comparacao de linha nao depender de o `o_score` ser `numeric` ou `float8`.
+KEYSET_DA_PAGINA: Final = """     AND ((-c.o_score)::double precision,
+          COALESCE(abs(v.preco_minor - %s::bigint), %s::bigint),
+          COALESCE(v.preco_minor, %s::bigint), v.sku)
+        > (%s::double precision, %s::bigint, %s::bigint, %s::text)
+"""
+
+
+def sql_resposta(limite: int = LIMITE_DA_RESPOSTA, *, com_keyset: bool = False) -> str:
+    """O `SQL_RESPOSTA` com outro `LIMIT` (avaliacao, KAM-064) e/ou keyset (KAM-356).
 
     A resposta ao cliente sao tres linhas (§6.3) e e sempre o `SQL_RESPOSTA`,
     o mesmo objecto. O executor do `golden_search` pede dez, para o
     `recall@10`, pela **mesma** consulta: a ordem e total (acaba no `sku`), e as
-    tres primeiras de dez sao as tres da resposta.
+    tres primeiras de dez sao as tres da resposta. Com `com_keyset`, a consulta
+    ganha o predicado da paginacao antes do `ORDER BY`.
     """
     if isinstance(limite, bool) or not isinstance(limite, int) or not 1 <= limite <= LIMITE_MAXIMO:
         raise ValueError(f"limite fora de 1..{LIMITE_MAXIMO}: {limite!r}")
-    if limite == LIMITE_DA_RESPOSTA:
-        return SQL_RESPOSTA
-    return SQL_RESPOSTA.replace(f"LIMIT {LIMITE_DA_RESPOSTA}\n", f"LIMIT {limite}\n")
+    sql = SQL_RESPOSTA
+    if com_keyset:
+        sql = sql.replace("   ORDER BY", f"{KEYSET_DA_PAGINA}   ORDER BY", 1)
+    if limite != LIMITE_DA_RESPOSTA:
+        sql = sql.replace(f"LIMIT {LIMITE_DA_RESPOSTA}\n", f"LIMIT {limite}\n", 1)
+    return sql
+
+
+def codificar_cursor(o_score: float, preco_minor: int | None, sku: str) -> str:
+    """O cursor opaco de keyset: o `(o_score, preco_minor, sku)` da ultima linha.
+
+    Opaco e nao assinado: o `id` de um *quick-reply* e emitido por nos e o cliente
+    nao o edita, e a consulta so ve a oferta viva do proprio tenant (RLS). A
+    frescura trata-a o checkpointer, no no do grafo.
+    """
+    bruto = f"{float(o_score)!r}|{'' if preco_minor is None else int(preco_minor)}|{sku}"
+    return base64.urlsafe_b64encode(bruto.encode()).decode().rstrip("=")
+
+
+def descodificar_cursor(cursor: str) -> tuple[float, int | None, str] | None:
+    """O `(o_score, preco_minor, sku)` de um cursor, ou `None` se estiver corrompido.
+
+    Um cursor malformado trata-se como ausente — e o no do grafo transforma isso
+    em «a pesquisa expirou» (KAM-356); nunca rebenta a consulta.
+    """
+    try:
+        preenchido = cursor + "=" * (-len(cursor) % 4)
+        bruto = base64.urlsafe_b64decode(preenchido.encode()).decode()
+        score_s, preco_s, sku = bruto.split("|", 2)
+        return float(score_s), (int(preco_s) if preco_s else None), sku
+    except (ValueError, binascii.Error, UnicodeDecodeError):
+        return None
 
 
 def _vector(qvec: Sequence[float] | None) -> str | None:
@@ -163,6 +216,15 @@ def _vector(qvec: Sequence[float] | None) -> str | None:
 def _score(linha: Sequence[Any] | Mapping[str, Any]) -> float:
     bruto = linha["o_score"] if isinstance(linha, Mapping) else linha[6]
     return float(bruto)
+
+
+def _sku(linha: Sequence[Any] | Mapping[str, Any]) -> str:
+    return linha["sku"] if isinstance(linha, Mapping) else linha[0]
+
+
+def _preco_minor(linha: Sequence[Any] | Mapping[str, Any]) -> int | None:
+    bruto = linha["preco_minor"] if isinstance(linha, Mapping) else linha[3]
+    return None if bruto is None else int(bruto)
 
 
 def _linha(linha: Sequence[Any] | Mapping[str, Any]) -> dict[str, Any]:
@@ -202,6 +264,10 @@ class Procura:
     normalizacao: Normalizacao | None
     linhas: tuple[tuple[dict[str, Any], float], ...]
     modo: str = MODO_LEXICAL
+    #: KAM-356: ha pagina seguinte, e o cursor opaco com que a pedir. So quando
+    #: `procurar` corre em modo de paginacao (`pagina=True`); senao `False`/`None`.
+    ha_mais: bool = False
+    proximo_cursor: str | None = None
 
 
 def _mais_apertado(a: int | None, b: int | None) -> int | None:
@@ -222,11 +288,19 @@ def procurar(
     vectorial: ConsultaVectorial | None = None,
     relogio: Callable[[], float] = time.monotonic,
     limite: int = LIMITE_DA_RESPOSTA,
+    cursor_da_pagina: str | None = None,
+    pagina: bool = False,
 ) -> Procura:
     """Normaliza a pergunta (§5.1) e devolve ate tres ofertas publicadas.
 
     O `limite` so serve a avaliacao do KAM-064 (`sql_resposta`); quem responde
     ao cliente nao o passa.
+
+    Com `pagina=True` corre em modo de paginacao (KAM-356): pede `limite` ofertas
+    a seguir ao `cursor_da_pagina` (nenhum = primeira pagina), busca uma a mais
+    para saber se ha pagina seguinte, e devolve `ha_mais` e `proximo_cursor` na
+    `Procura`. Um `cursor_da_pagina` corrompido conta como ausente (primeira
+    pagina), e e o no do grafo que decide «a pesquisa expirou» pela frescura.
 
     O `tenant` so serve para abrir a transaccao (`tenant_guard.tx`), que recusa
     `None`, vazio e o que nao for UUID antes de tocar na base. Uma pergunta que
@@ -243,7 +317,12 @@ def procurar(
         max_preco_minor is not None and not isinstance(max_preco_minor, int)
     ):
         raise TypeError("max_preco_minor e unidade menor inteira (dicionario §2)")
-    sql = sql_resposta(limite)
+    # KAM-356: a posicao do keyset decodifica-se **antes** do `with`, que reusa o
+    # nome `cursor` para o cursor da DB. Uma a mais do que a pagina, para saber se
+    # ha pagina seguinte sem um COUNT (as paginas sao de cinco, abaixo do tecto).
+    posicao = descodificar_cursor(cursor_da_pagina) if (pagina and cursor_da_pagina) else None
+    limite_sql = min(limite + 1, LIMITE_MAXIMO) if pagina else limite
+    sql = sql_resposta(limite_sql, com_keyset=posicao is not None)
     modelo_esperado: str | None = None
     pergunta: Normalizacao | None = None
     if qvec is None and vectorial is not None:
@@ -299,24 +378,59 @@ def procurar(
         restricoes = pergunta.restricoes
         tecto = _mais_apertado(max_preco_minor, restricoes.max_preco_minor)
         cursor.execute(SQL_LIMIAR, (str(limiar),))
-        cursor.execute(
-            sql,
-            (
-                pergunta.q_norm,
-                pergunta.q_or,
-                _vector(qvec),
-                tecto,
-                tecto,
-                restricoes.min_preco_minor,
-                restricoes.min_preco_minor,
+        parametros: list[Any] = [
+            pergunta.q_norm,
+            pergunta.q_or,
+            _vector(qvec),
+            tecto,
+            tecto,
+            restricoes.min_preco_minor,
+            restricoes.min_preco_minor,
+        ]
+        if posicao is not None:
+            # Os sete parametros do keyset, pela ordem dos `%s` de
+            # `KEYSET_DA_PAGINA`. O `alvo` do lado esquerdo e o mesmo do `ORDER BY`;
+            # a `dist` do cursor reconstroi-se dele, e um `preco` nulo e a sentinela.
+            ks_score, ks_preco, ks_sku = posicao
+            alvo = restricoes.alvo_preco_minor
+            dist = (
+                abs(ks_preco - alvo)
+                if ks_preco is not None and alvo is not None
+                else MAXIMO_BIGINT
+            )
+            parametros += [
                 restricoes.alvo_preco_minor,
-            ),
-        )
+                MAXIMO_BIGINT,
+                MAXIMO_BIGINT,
+                -ks_score,
+                dist,
+                MAXIMO_BIGINT if ks_preco is None else ks_preco,
+                ks_sku,
+            ]
+        parametros.append(restricoes.alvo_preco_minor)
+        cursor.execute(sql, tuple(parametros))
         linhas = cursor.fetchall()
+    ha_mais = False
+    proximo: str | None = None
+    if pagina:
+        # KAM-356: devolve a linha-sonda (a `limite+1`) **sem aparar**. Quem
+        # conhece o pontuador e o limiar (`tls/idx.py`) apara pelo limiar e
+        # recalcula o `ha_mais`/`proximo_cursor` sobre as ofertas que ficam, para
+        # o «ver mais» nunca levar a uma pagina sem ofertas (achado 1 da revisao
+        # adversarial: o limiar vive no grafo, a seguir a esta consulta). O
+        # `ha_mais`/`proximo_cursor` daqui sao a conta **crua**, para um chamador
+        # sem limiar; o `_score` e o `o_score` cru, que e o que o keyset compara.
+        mostradas = linhas[:limite]
+        ha_mais = len(linhas) > limite
+        if mostradas:
+            ultima = mostradas[-1]
+            proximo = codificar_cursor(_score(ultima), _preco_minor(ultima), _sku(ultima))
     return Procura(
         pergunta,
         tuple((_linha(linha), _score(linha)) for linha in linhas),
         MODO_LEXICAL if qvec is None else MODO_HIBRIDO,
+        ha_mais=ha_mais,
+        proximo_cursor=proximo,
     )
 
 
