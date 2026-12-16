@@ -2,13 +2,13 @@
 
     python -m kamba_core.destinos.linha_de_validacao --loja <uuid> \\
         --fornecedor <nome> --pais <AA> --retencao-zero sim|nao --sem-treino sim|nao \\
-        [--finalidade classificacao_de_catalogo|conversa]
+        --finalidade classificacao_de_catalogo|conversa
     python -m kamba_core.destinos.linha_de_validacao --loja <uuid> \\
-        --fornecedor <nome> --pais <AA> --retirar
+        --fornecedor <nome> --pais <AA> --finalidade classificacao_de_catalogo|conversa --retirar
 
 Escreve **uma** linha `pendente`, da loja e nunca global, com a finalidade
-`classificacao_de_catalogo` (por omissao) ou `conversa` (KAM-363), e sem `apd_ref`
-nem contrato. Os dois booleanos sao o
+`classificacao_de_catalogo` ou `conversa` (KAM-363), dita sempre no argumento, e sem
+`apd_ref` nem contrato. Os dois booleanos sao o
 que o fornecedor confirmou, mesmo que seja «nao» (resposta 3 do fundador), e nao
 tem omissao. A linha nao autoriza nada sem a opcao do `validacao.py`.
 
@@ -260,9 +260,9 @@ def ler_argumentos(argv: Sequence[str] | None) -> tuple[Pedido, bool]:
     leitor.add_argument("--retencao-zero", type=_sim_ou_nao, metavar="sim|nao")
     leitor.add_argument("--sem-treino", type=_sim_ou_nao, metavar="sim|nao")
     leitor.add_argument("--retirar", action="store_true")
-    leitor.add_argument(
-        "--finalidade", choices=FINALIDADES_DA_VALIDACAO, default=FINALIDADE_CLASSIFICACAO
-    )
+    # Sem omissao (KAM-363, achado 7 da revisao): um `--retirar` sem ela tirava a
+    # linha do catalogo a quem queria tirar a da conversa.
+    leitor.add_argument("--finalidade", required=True, choices=FINALIDADES_DA_VALIDACAO)
     a = leitor.parse_args(argv)
     if not a.retirar and (a.retencao_zero is None or a.sem_treino is None):
         leitor.error("--retencao-zero e --sem-treino sao obrigatorios: diga o que o fornecedor confirmou")

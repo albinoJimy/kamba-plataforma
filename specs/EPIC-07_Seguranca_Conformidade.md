@@ -2861,7 +2861,7 @@ do Vendedor passa no *gate* de destinos; em `prod` e em `dev` nada muda.
 ### Critérios de Aceitação
 
 - [x] A `ExcepcaoDeValidacao` cobre a `classificacao_de_catalogo` e a `conversa` (`FINALIDADES_DA_VALIDACAO`), fixas no código; as outras finalidades continuam negadas.
-- [x] O `linha_de_validacao` aceita `--finalidade` (`classificacao_de_catalogo` por omissão, ou `conversa`), e procura, escreve, audita e retira a linha com a finalidade pedida; outra finalidade é recusada no argumento.
+- [x] O `linha_de_validacao` exige `--finalidade` (`classificacao_de_catalogo` ou `conversa`, sem omissão), e procura, escreve, audita e retira a linha com a finalidade pedida; outra finalidade, ou nenhuma, é recusada no argumento.
 - [x] A porta do AGR em `staging` autoriza a `conversa` com a excepção e a linha `pendente` da loja, e nega-a sem a excepção.
 - [x] O ADR-L013 regista a decisão em §4 (h) e §7, com os três efeitos.
 - [ ] Em `staging`, depois da fusão: a linha `pendente` da `conversa` escrita pelo comando, e a conversa do KAM-358 e do KAM-359 com as respostas certas e linhas `ok` em `dat.llm_call_log`.
@@ -2874,15 +2874,30 @@ quem testa é dado pessoal — (a confirmar por parecer); (3) o guião do KAM-28
 de cliente chega a um modelo, pelo que o verde dele tem de se ler com isto. Retirar: `--retirar --finalidade
 conversa` apaga a linha, e o efeito sai em 60 s (o TTL da porta).
 
+**Limites, da revisão** (registados também no ADR-L013 §7): a `conversa` serve também o papel `chat`, que hoje
+nenhum código do AGR chama (a porta decide pela finalidade, não pelo papel); a porta aceita qualquer linha
+`pendente` sem `apd_ref` da loja, e não só a que o comando escreveu (já era assim para o catálogo, KAM-274); cada
+chamada do `router` em `staging` aparece na `v_transfer_audit`, como a do *screening*; e o ensaio contra a base
+(`db/tests/test_destino_de_validacao.py`) não tem caso com a `conversa` — a separação das duas linhas vem do
+`WHERE purpose = %s` e está provada só pelo cursor falso.
+
 ### Testes Requeridos
 
-- `libs/py-core/tests/test_destinos_validacao.py`: `test_so_as_finalidades_de_catalogo_e_de_conversa`, `test_a_finalidade_de_conversa_escreve_e_audita_a_dela` e as finalidades más em `test_os_argumentos_nao_tem_omissao_nem_forma_livre`.
+- `libs/py-core/tests/test_destinos_validacao.py`: `test_so_as_finalidades_de_catalogo_e_de_conversa`, `test_a_finalidade_de_conversa_escreve_e_audita_a_dela`, `test_retirar_a_da_conversa_apaga_e_audita_com_a_finalidade_dela` e as finalidades más ou em falta em `test_os_argumentos_nao_tem_omissao_nem_forma_livre`.
 - `services/agr/tests/test_llm_destinos.py`: `test_a_conversa_do_router_tambem_passa_com_a_excepcao`.
 
 ### Definition of Done
 
 - [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
 - [x] Nenhum segredo, telefone, NIF, IBAN nem conteúdo de mensagem em ficheiro versionado.
+
+**Revisão adversarial.** Um subagente sobre o diff `8f13c2e3`, sem o raciocínio do autor: nenhum achado alto (`prod` e
+`dev` fechados, nenhum `autorizado` sem `apd_ref`, nenhuma outra finalidade), quatro médios e quatro baixos.
+Corrigidos: o ADR-L013 (h), a recomendação e o §7 ainda diziam «só o catálogo»; o `infra/ENVIRONMENTS.md` §5.2 sem a
+`conversa` nem o `--finalidade`; o `--finalidade` com omissão (um `--retirar` esquecido tirava a linha do catálogo);
+e o retirar da `conversa` sem ensaio (a mutação que lhe repõe a finalidade de catálogo morre agora). Ficam como
+limites, nos Detalhes: o papel `chat`, a linha `pendente` que o comando não escreveu, a `v_transfer_audit` e o ensaio
+contra a base.
 
 ### Handoff para Claude Code
 

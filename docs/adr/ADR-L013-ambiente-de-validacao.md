@@ -88,7 +88,7 @@ faz. O critério do `git diff` está nos blocos do KAM-270, 271, 272 (posto por 
 | **(e)** | Há **uma** lista de saídas, a de `prod`, e o *compose* de `staging` monta a mesma ([`../../infra/compose/docker-compose.staging.yml`](../../infra/compose/docker-compose.staging.yml), linhas 144 a 147) | `staging` ganha uma lista própria, com o FQDN da *sandbox* e sem o que não usa | Fundador | KAM-278, KAM-272 | **recusa:** o FQDN da *sandbox* na lista de `prod` sai do *gate* 2 com `allowlist-sem-dono` (§8, M4) | **A** (em bloco) |
 | **(f)** | O proxy de saída aplica uma lista única a todos os serviços que o alcançam ([`../../tools/compose_prod/envoy.py`](../../tools/compose_prod/envoy.py)) | Nada, a não ser que o fundador queira a lista por serviço | Fundador | KAM-272 | Não precisa: é um aperto e não um afrouxamento. O Envoy de `prod` não muda | **A** (em bloco) |
 | **(g)** | `prod` tem pgBackRest fora do *host*, WAL, PITR e restauro mensal (doc 09 §8, linhas 277 a 283; [`../../infra/backup/cobertura.yaml`](../../infra/backup/cobertura.yaml)) | `staging` não tem backups | Fundador | KAM-271, KAM-281 | **detecta:** mudar o PITR de `prod` de um só lado sai com `pitr-divergente` (§8, M11). Nada em `infra/backup/` muda nesta onda | **A** (em bloco) |
-| **(h)** | Um destino de LLM só se autoriza com `apd_ref`, contrato, retenção zero, não-treino e janela ([`../../db/migrations/versions/0036_destinos_de_transferencia.py`](../../db/migrations/versions/0036_destinos_de_transferencia.py), linhas 324 a 343; [`../../libs/py-core/src/kamba_core/destinos/porta.py`](../../libs/py-core/src/kamba_core/destinos/porta.py)), nos três ambientes | Um destino, para `classificacao_de_catalogo` e mais nenhuma finalidade | Fundador (ADR-008) | KAM-274 | **recusa** (KAM-274): em `prod` a opção ou a marca presentes, com qualquer valor, recusam o arranque do AGR ([`../../libs/py-core/src/kamba_core/destinos/validacao.py`](../../libs/py-core/src/kamba_core/destinos/validacao.py); ensaio em [`../../services/agr/tests/test_arranque_validacao.py`](../../services/agr/tests/test_arranque_validacao.py)) | **Só a finalidade de catálogo** (em bloco). **A forma: A**, a linha `pendente` da loja com a opção e a marca (fundador, 2026-12-01, §5) |
+| **(h)** | Um destino de LLM só se autoriza com `apd_ref`, contrato, retenção zero, não-treino e janela ([`../../db/migrations/versions/0036_destinos_de_transferencia.py`](../../db/migrations/versions/0036_destinos_de_transferencia.py), linhas 324 a 343; [`../../libs/py-core/src/kamba_core/destinos/porta.py`](../../libs/py-core/src/kamba_core/destinos/porta.py)), nos três ambientes | Um destino, para `classificacao_de_catalogo` e, desde o KAM-363 (2026-12-16), para a `conversa`; mais nenhuma finalidade | Fundador (ADR-008) | KAM-274 | **recusa** (KAM-274): em `prod` a opção ou a marca presentes, com qualquer valor, recusam o arranque do AGR ([`../../libs/py-core/src/kamba_core/destinos/validacao.py`](../../libs/py-core/src/kamba_core/destinos/validacao.py); ensaio em [`../../services/agr/tests/test_arranque_validacao.py`](../../services/agr/tests/test_arranque_validacao.py)) | **Só a finalidade de catálogo** (em bloco). **A forma: A**, a linha `pendente` da loja com a opção e a marca (fundador, 2026-12-01, §5) |
 | **(i)** | Fora de `prod` só entram fotos declaradas sintéticas ([`../../libs/py-core/src/kamba_core/catalogo/pipeline.py`](../../libs/py-core/src/kamba_core/catalogo/pipeline.py), linha 676) | Entrariam fotos que não são sintéticas | Fundador | a segunda onda | **por fazer:** a opção não existe. O KAM-274 não a construiu (fundador, 2026-12-01) | **Fora da primeira onda** (em bloco) |
 | **(j)** | Os *aliases*, os preços e a configuração do LiteLLM são os de `prod`. O *compose* de `staging` pedia três chaves de fornecedor (linhas 1136 e 1156 a 1158 da base do ADR; uma só desde o KAM-275), e o AGR traz os *aliases* e os preços **dentro da imagem** ([`../../services/agr/Dockerfile`](../../services/agr/Dockerfile), linha 77) | Ficheiros próprios de `staging`, montados com a `KAMBA_LLM_DIR` e sem outra imagem, com um só fornecedor e só os *aliases* da onda. O preço do modelo também é próprio | Fundador (fornecedor e tecto) | KAM-275 | **diff**, e só de dois dos três ficheiros: o `llm/precos.yaml` não está no critério. **detecta (KAM-275):** `TestProdNaoMontaOLlmDeStaging` ([`../../tools/compose_prod/tests/test_llm_staging.py`](../../tools/compose_prod/tests/test_llm_staging.py)), em que o *compose* de `prod` não monta nem nomeia os três ficheiros de `llm/staging/`, com canário; e o gerador recusa um segundo fornecedor em `staging` | **Sim** (em bloco) |
 | **(k)** | *Compose* no Piloto (doc 09 §3.2, linha 128), proposta | k3s de vários nós | Fundador, a 2026-12-01 | KAM-271, KAM-272 | **diff**. **detecta:** `TestProdNaoRefereStaging` ([`../../tools/k3s_staging/`](../../tools/k3s_staging/)), com um canário por ficheiro e por forma de montar | **Decidida** no que toca ao k3s, e a mais nada |
@@ -350,7 +350,8 @@ de paridade.
   mudaram a pergunta: a base exige **cinco** campos e não só o `apd_ref` (`0036`, linhas 324 a 343); e o mesmo
   classificador lê também as condições de um orçamento e os textos do módulo social
   (`classificacao_de_condicoes` e `classificacao_de_conteudo`). **Recomendação:** autorizar só a
-  `classificacao_de_catalogo`, que é o que faz «o LLM só vê o catálogo» ser verdade por máquina.
+  `classificacao_de_catalogo`, que é o que faz «o LLM só vê o catálogo» ser verdade por máquina (até ao KAM-363,
+  que juntou a `conversa`: §7).
   **A forma, decidida pelo fundador a 2026-12-01: A.** A porta aceita a linha `pendente` da loja, sem
   `apd_ref`, só em `staging` e só com a opção `KAMBA_VALIDACAO_DESTINO_LLM` (um fornecedor) e a marca
   `KAMBA_DADOS_DA_LOJA=ficticios`. Recusadas a linha `autorizado` com referência marcada, o estado novo na base e
@@ -451,13 +452,14 @@ pagamento simulado pela própria *sandbox*, sem que isso torne a corrida inváli
 dizê-lo como não provado? Recomendação: sim; sem isto nenhuma corrida pode dar verde. **P2**, a 39: o Chatwoot fica fora do caminho? Recomendação: sim. **P3**, a 40:
 fica com o KAM-277. **P4**, a 37: segue a (i).
 
-## 7. O LLM só vê o catálogo
+## 7. O LLM só vê o catálogo (até ao KAM-363)
 
 Na primeira onda o LLM recebe o texto dos produtos da loja fictícia, para o *screening*, e mais nada. Mediu-se
 (CONFIRMADO por leitura, na `f9c789c7`): nenhum nó do Vendedor recebe o cliente do LLM; o
 `ClassificadorDeGuarda` ([`../../services/agr/src/kamba_agr/guardas/classificador.py`](../../services/agr/src/kamba_agr/guardas/classificador.py)) existe e ninguém o constrói; e
 o `kamba-embed` está por decidir, pelo que a pesquisa não envia a pergunta do cliente a modelo nenhum
-(ADR-L012). Autorizar só a finalidade de catálogo (linha h) é o que o segura se alguém ligar um deles.
+(ADR-L012). Autorizar só a finalidade de catálogo (linha h) era o que o segurava se alguém ligasse um deles; o KAM-359 ligou-os,
+e o KAM-363 juntou a `conversa` (abaixo).
 
 **Pergunta futura ao fundador, que não se responde aqui:** ligar o LLM às mensagens. Muda três coisas: o texto
 de quem testa passa a sair para o fornecedor (finalidade `conversa`, ADR-008); a excepção da (b) deixa de
@@ -471,6 +473,11 @@ passa a cobri-la, pela mesma forma A: uma linha `pendente` da loja fictícia, se
 ela: o texto de quem testa sai minimizado (KAM-112) para o fornecedor; a base legal da excepção (b) para o número
 real de quem testa fica (a confirmar por parecer); e o verde do KAM-281 lê-se sabendo que as mensagens chegam a um
 modelo. Retira-se com `--retirar --finalidade conversa`.
+
+**Limites que a decisão herda** (revisão do KAM-363): a finalidade `conversa` serve também o papel `chat`, que
+hoje nenhum código do AGR chama; a porta aceita qualquer linha `pendente` sem `apd_ref` da loja, e não só a
+que o comando escreveu (era assim para o catálogo); e cada chamada do `router` em `staging` aparece na
+`v_transfer_audit` como a do *screening* aparece, o que quem ler o KAM-281 tem de saber.
 
 ## 8. Medições
 
