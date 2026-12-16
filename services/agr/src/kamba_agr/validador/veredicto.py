@@ -313,8 +313,13 @@ def validar(
     facts: tuple[Any, ...] = (),
     policy: Policy | None = None,
     ofertas: tuple[Oferta, ...] = (),
+    vinculos: tuple[tuple[str, str], ...] = (),
 ) -> Verdict:
     """O `validate(text, facts, policy)` do §9.1, com as ofertas ao lado.
+
+    **`vinculos` (KAM-358)** sao os `(linha, sku)` que o *renderer* escreveu para
+    cada `item`: o `sku` ja nao aparece no texto, e e por aqui que a linha fica
+    ligada a ele. Junta-se aos `sku` que o texto mostre; nunca os tira.
 
     **O quarto parametro nao esta no §9.1, e tem de estar.** O veredicto
     `name_sku_mismatch` precisa de resolver um nome de produto a um `sku`, e o
@@ -345,7 +350,19 @@ def validar(
         skus=tuple(por_sku),
         nomes=tuple(o.nome for o in ofertas),
     )
+    ligados_por_linha: dict[str, set[str]] = {}
+    for texto_da_linha, sku in vinculos:
+        if sku in por_sku:
+            ligados_por_linha.setdefault(texto_da_linha, set()).add(sku)
     for linha in linhas:
+        extra = ligados_por_linha.get(linha.texto)
+        if extra:
+            linha = Linha(
+                texto=linha.texto,
+                numeros=linha.numeros,
+                skus=tuple(dict.fromkeys((*linha.skus, *sorted(extra)))),
+                nomes=linha.nomes,
+            )
         _dinheiro(linha, facts, por_sku, erros)
         _nomes(linha, ofertas, erros)
 

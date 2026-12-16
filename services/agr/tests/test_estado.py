@@ -152,6 +152,8 @@ class TestEstadoInicial(unittest.TestCase):
         fora = {
             "slots", "stage", "pii_map", "guard_contadores",
             "orcamento_oferecido", "cart", "handoff_seq",
+            # KAM-358: o «esse» do «quero comprar 1» chega no turno seguinte.
+            "ultima_oferta",
         } | contadores_de_ids()
         for chave in fora:
             self.assertNotIn(chave, estado, chave)

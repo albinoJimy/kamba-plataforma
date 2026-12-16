@@ -905,8 +905,10 @@ class TestGuardInNoGrafo(unittest.TestCase):
             backend=BackendDeEnsaio(catalogo=catalogo), limiar_idx=0.01
         )
         correr(grafo, estado_de("quanto custa a camisa azul?"))
-        self.assertIn("5601234567890", saida_.textos[0])
-        self.assertIn("12 500 Kz", saida_.textos[0])
+        # Desde o KAM-358 («Esconder os dois») o `sku` ja nao vai no texto: o
+        # que se mede e que o nome com «Promocao» sai, e nao e recusado.
+        self.assertIn("Camisa Azul Promocao de Verao - 12 500 Kz", saida_.textos[0])
+        self.assertNotIn("5601234567890", saida_.textos[0])
         self.assertNotIn(nos_mod.MSG_SAIDA_BLOQUEADA, saida_.textos[0])
         # Fora do catalogo, os mesmos textos continuam a ser recusados.
         self.assertEqual(guardas.veredicto_de_saida("5601234567890"), "fuga")

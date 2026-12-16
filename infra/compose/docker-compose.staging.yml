@@ -701,6 +701,9 @@ services:
       # `secret` do bot da loja de ensaio verifica a retoma que ele pede.
       KAMBA_HND_URL: http://worker-canal-hnd:3026
       KAMBA_SECRET_CHATWOOT_BOT_SECRET__00000000_0000_4000_8000_000000276001: ${KAMBA_SECRET_CHATWOOT_BOT_SECRET__00000000_0000_4000_8000_000000276001:-}
+      # KAM-358: a saudacao, o ultimo artigo e o passo seguinte do Vendedor, com os
+      # textos propostos ao fundador. Ligada so em staging; prod espera pela aprovacao.
+      KAMBA_JORNADA_DO_VENDEDOR: ligada
       # KAM-231 (decisao do fundador de 2026-11-21, P4 opcao A). O ambiente
       # e o deste compose: sem ele o AGR lia `dev`, e nem a recusa de arranque
       # sem o STO nem o «so imagens sinteticas fora de prod» do pipeline do
