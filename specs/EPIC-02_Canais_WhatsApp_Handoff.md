@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Canais WhatsApp e Handoff |
-| Versão | 1.55 |
+| Versão | 1.56 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/10_Onboarding_Governanca.md` (§6–§7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
@@ -4936,7 +4936,7 @@ Respondidas pela coordenação, pelas recomendações acima:
 - [x] As decisões D1–D4 escritas, cada uma com a recomendação; nada ligado que precise delas.
 - [x] Nenhum telefone, `wamid`, segredo ou endereço do nó no repositório.
 - [x] Revisão adversarial uma vez, com os achados resolvidos (Verificação).
-- [ ] A medição em `staging` (G3): a G2 verde depois da fusão, lida no registo do Job do `puxar`.
+- [x] A medição em `staging` (G3): a G2 verde depois da fusão, lida no registo do Job do `puxar`. Job `kamba-release/puxar-29956080` sobre `4e2bc007` (2026-12-15), com o passo «desistencia com rasto» `contadas` 8 de `falhadas` 8 em 5 Pods (Verificação, «Medição em `staging`»).
 
 ### Handoff para Claude Code
 
@@ -4960,7 +4960,15 @@ Medido a 2026-12-15 sobre a `publico/main` `55eba280`. A toolchain correu em Doc
 | 4. A janela fechada | **rasto e alerta; *template* preparado, à espera da Meta (D4)** | G1: `test_11_janela_fechada_deixa_rasto` (o contador `WINDOW_CLOSED` sobe); `test_12_janela_fechada_sem_template` (`@defeito("janela_fechada_sem_template")`, a I1). Alerta `resposta_com_janela_fechada` com testes promtool |
 | 5. As desistências | **satisfeito** | `outbound.adapter.test.ts` («cada desistencia deixa rasto e alerta»); `outbound.limites.test.ts`. G1: `test_09_erro_definitivo_da_graph` conta as duas recusas no `/metrics`. G2: `jornada_da_desistencia`, com os ensaios `test_cada_desistencia_da_graph_conta_para_o_alerta`, `test_uma_desistencia_sem_rasto_falha_e_limpa_na_mesma` e `test_o_pod_que_reinicia_a_meio_e_inconclusivo_e_nao_verde` |
 | I3. A supressão | **satisfeito** | `consumidor.test.ts` (o `/metrics` traz o `reply_suppressed_total`); alerta `resposta_suprimida_sem_turno` com testes promtool; a G2 regista as supressões `sem_turno` da corrida |
-| G1 e G2 | **G2 por medir depois da fusão** | O G1 corre no CI (em aviso). O G2 corre no `puxar` depois da instalação, e lê-se no registo do Job |
+| G1 e G2 | **G2 verde em `staging` (G3)** | O G1 corre no CI (em aviso). A G2 correu no `puxar` sobre `4e2bc007`: ver «Medição em `staging`» abaixo |
+
+**Medição em `staging` (G3), 2026-12-15, sobre `4e2bc007` (o #444):**
+
+- **Job:** `kamba-release/puxar-29956080`. A atestação prova o commit `4e2bc007321f244b7bce89af2629a7569efe03bb`; todos os serviços ficaram prontos, e o AGR corre `KAMBA_COMMIT_SHA=4e2bc007`.
+- **Jornada:** «resultado: passou», em 96,9 s; a limpeza deixou 0 contactos.
+- **«desistencia com rasto» (P6, critério 5):** `falhadas` 8, `contadas` 8, `pods` 5, `janela_fechada` 0, `suprimidas_sem_turno` 0. **CONFIRMADO.** A corrida anterior, sobre `c7e17b0d`, tinha dado 2 de 9 por defeito da G2 (ver «A G2 em `staging`…» acima).
+- **«texto em pausada», «continuar em pausada» e «reactivacao»:** ok. A reactivação fica por medir com o destino sintético.
+- **NÃO VERIFICADO em `staging`:** o prazo de 24 h da pausa (D1) e os textos novos (D2, D3). As flags estão no compose de `staging`, mas a G2 não tem passo que prove o comportamento; a prova é a do G1 (`test_14`, `test_16`) e dos ensaios. O *smoke* continua a abortar à espera do número do fundador, fora deste ticket.
 
 **Ensaios corridos:**
 
@@ -5150,3 +5158,4 @@ Testes: core-ts (outbound, entrada), G1 (tests_jornadas, test_12) e G2 (k3s_stag
 | 1.53 | Dezembro 2026 | **KAM-353 acrescentado e entregue no mesmo PR**, pela ordem do fundador de 2026-12-15 sobre os cinco desvios DIVERGE da tabela de acontecimentos (E8): as desistências e a janela fechada com rasto e alerta, o `reply_suppressed_total` exposto, e a pausa com prazo e os textos da pausa atrás de flags desligadas, com as decisões D1–D4 ao fundador. Depende do KAM-346, do KAM-351 e do KAM-352, cujos `Bloqueia` o ganham. | Equipa KAMBÁ (redigido por agente) |
 | 1.54 | Dezembro 2026 | **KAM-353, as decisões do fundador de 2026-12-15** (D1 a D4), num segundo PR depois do #443: as flags `KAMBA_PAUSA_COM_PRAZO` e `KAMBA_TEXTOS_DA_PAUSA` ligadas no compose de `staging`; o gatilho `prazo_da_pausa` (emenda 1.184 do dicionário); os textos da pausa aprovados no catálogo; as G1 14 e 16 sem `@defeito`; o pacote do *template* `retomar_conversa` para o fundador submeter à Meta. | Equipa KAMBÁ (redigido por agente) |
 | 1.55 | Dezembro 2026 | **KAM-354 acrescentado** (credor do KAM-353, à espera da aprovação da Meta): o envio do *template* `retomar_conversa` na janela fechada e a leitura do botão dele. Na D4 do KAM-353, o corpo do *template* fica aprovado pelo fundador (2026-12-15). | Equipa KAMBÁ (redigido por agente) |
+| 1.56 | Dezembro 2026 | **KAM-353 fechado**: a medição em `staging` (G3), com a G2 verde no Job `kamba-release/puxar-29956080` sobre `4e2bc007` (`contadas` 8 de `falhadas` 8 em 5 Pods). O prazo da pausa e os textos novos ficam NÃO VERIFICADOS em `staging`: a G2 não tem passo para eles. | Equipa KAMBÁ (redigido por agente) |
