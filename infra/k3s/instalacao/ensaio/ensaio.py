@@ -28,7 +28,7 @@ RAIZ = INSTALACAO.parents[2]
 # O servidor ACME: le-se do YAML, onde o inventario das imagens tambem o ve.
 (IMAGEM_PEBBLE,) = re.findall(r"^  - image: (\S+@sha256:[0-9a-f]{64})$",
                               (AQUI / "imagens-do-ensaio.yaml").read_text(encoding="utf-8"), flags=re.M)
-IMAGEM = "ghcr.io/albinojimy/kamba/espelho/python:3.12-slim-trixie@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1"
+IMAGEM = "python:3.12-slim-trixie@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1"
 NO = "kam271-no"
 NOS = ["kam271-a", "kam271-b", "kam271-c"]
 PRIVADA, PUBLICA, ARTEFACTOS = "kam271-privada", "kam271-publica", "kam271-artefactos"
@@ -259,7 +259,9 @@ def imagem_do_postgres() -> str:
     texto = (RAIZ / "db" / "gate_bd.py").read_text(encoding="utf-8")
     for item in ast.parse(texto).body:
         if isinstance(item, ast.Assign) and getattr(item.targets[0], "id", "") == "IMAGEM":
-            return ast.literal_eval(item.value)
+            # O k3s dentro do Docker nao tem credencial do GHCR: le o Docker Hub,
+            # com o mesmo digest que o CI puxa pelo espelho.
+            return ast.literal_eval(item.value).removeprefix("ghcr.io/albinojimy/kamba/espelho/")
     raise FalhouError("db/gate_bd.py sem IMAGEM")
 
 

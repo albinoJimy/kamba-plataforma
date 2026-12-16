@@ -21,7 +21,7 @@ from .imagens import ESPELHO, ler_inventario, nome_canonico
 
 _REFERENCIA = re.compile(
     re.escape(ESPELHO)
-    + r"([a-z0-9][a-z0-9._/-]*):([A-Za-z0-9_][A-Za-z0-9_.-]*)\"?\s*\"?@(sha256:[0-9a-f]{64})"
+    + r"([a-z0-9][a-z0-9._/-]*)(?::([A-Za-z0-9_][A-Za-z0-9_.-]*))?\"?\s*\"?@(sha256:[0-9a-f]{64})"
 )
 
 
@@ -30,13 +30,16 @@ def pares(raiz: Path) -> list[tuple[str, str]]:
     inventario = ler_inventario(raiz)
     vistos: dict[tuple[str, str, str], str] = {}
     for caminho in percorrer(raiz):
-        if caminho.suffix != ".py" and caminho.name != "Makefile":
+        do_github = caminho.relative_to(raiz).parts[0] == ".github"
+        if caminho.suffix != ".py" and not (do_github and caminho.suffix in (".yml", ".yaml")):
             continue
         for nome, etiqueta, digest in _REFERENCIA.findall(ler_texto(caminho)):
             vistos.setdefault((nome, etiqueta, digest), caminho.relative_to(raiz).as_posix())
     resultado = []
     for (nome, etiqueta, digest), onde in sorted(vistos.items()):
         entrada = inventario.procurar(nome, digest)
+        # Sem etiqueta na referencia, o destino leva a do inventario.
+        etiqueta = etiqueta or (entrada.etiqueta if entrada else "")
         if entrada is None or entrada.etiqueta != etiqueta:
             raise SystemExit(f"{onde}: {ESPELHO}{nome}:{etiqueta}@{digest[:19]}… nao esta no inventario")
         canonico = nome_canonico(nome)

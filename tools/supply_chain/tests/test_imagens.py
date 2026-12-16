@@ -504,14 +504,40 @@ class TestEspelho(ComArvore):
         achados, _ = imagens.verificar(self.raiz)
         self.assertEqual([str(a) for a in achados], [])
 
-    def test_linha_do_makefile_que_lanca_do_docker_hub(self) -> None:
-        linha = f"\t@docker run --rm prom/x:1@{D_PG} check\n"
-        self.escrever("Makefile", self.ler("Makefile") + "regras:\n" + linha)
+    def test_linha_de_workflow_que_lanca_do_docker_hub(self) -> None:
+        linha = f"      - run: docker run --rm pgvector/pgvector:0.8.7-pg18@{D_PG} true\n"
+        self.escrever(".github/workflows/ci.yaml", self.ler(".github/workflows/ci.yaml") + linha)
         achados, _ = imagens.verificar(self.raiz)
-        self.assertIn("imagem-do-hub-sem-espelho", self.regras(achados))
-        self.escrever("Makefile", self.ler("Makefile").replace("prom/x", f"{imagens.ESPELHO}prom/x"))
+        self.assertEqual(self.regras(achados), ["imagem-do-hub-sem-espelho"])
+        self.trocar(".github/workflows/ci.yaml", "run --rm pgvector", f"run --rm {imagens.ESPELHO}pgvector")
         achados, _ = imagens.verificar(self.raiz)
-        self.assertNotIn("imagem-do-hub-sem-espelho", self.regras(achados))
+        self.assertEqual([str(a) for a in achados], [])
+
+    def test_container_de_workflow_do_docker_hub(self) -> None:
+        bloco = f"  terceiro:\n    runs-on: ubuntu-latest\n    container: pgvector/pgvector:0.8.7-pg18@{D_PG}\n    steps:\n      - run: make ci-3\n"
+        self.escrever(".github/workflows/ci.yaml", self.ler(".github/workflows/ci.yaml") + bloco)
+        achados, _ = imagens.verificar(self.raiz)
+        self.assertEqual(self.regras(achados), ["imagem-do-hub-sem-espelho"])
+        self.trocar(".github/workflows/ci.yaml", "container: pgvector", f"container: {imagens.ESPELHO}pgvector")
+        self.assertEqual(
+            espelho.pares(self.raiz),
+            [(f"docker.io/pgvector/pgvector@{D_PG}", f"{imagens.ESPELHO}pgvector/pgvector:0.8.7-pg18")],
+        )
+
+    def test_ensaio_que_so_corre_fora_do_ci_fica_com_o_docker_hub(self) -> None:
+        corpo = self.ler("db/gate.py").replace(f"{imagens.ESPELHO}pgvector", "pgvector")
+        self.escrever("tools/dr_simulacro/ensaio.py", corpo.replace("IMAGEM =", "IMAGEM_PG_BASE ="))
+        self.escrever(INVENTARIO, self.ler(INVENTARIO)
+                      + "  - ficheiro: tools/dr_simulacro/ensaio.py\n    constante: IMAGEM_PG_BASE\n")
+        achados, _ = imagens.verificar(self.raiz)
+        self.assertEqual([str(a) for a in achados], [])
+
+    def test_espelho_sem_etiqueta_leva_a_do_inventario(self) -> None:
+        self.trocar("db/gate.py", "pgvector/pgvector:0.8.7-pg18", "pgvector/pgvector")
+        self.assertEqual(
+            espelho.pares(self.raiz),
+            [(f"docker.io/pgvector/pgvector@{D_PG}", f"{imagens.ESPELHO}pgvector/pgvector:0.8.7-pg18")],
+        )
 
     def test_a_lista_do_espelho(self) -> None:
         self.assertEqual(

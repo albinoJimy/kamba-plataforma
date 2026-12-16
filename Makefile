@@ -712,7 +712,7 @@ obs-promtool:
 	@# nenhuma** e o `check rules` continua a dizer SUCCESS sobre os outros. Um
 	@# glob nao serve: ele expandia-se no *host* e os caminhos tem de ser os de
 	@# dentro do contentor (`/w/...`).
-	@docker run --rm --entrypoint promtool -v "$(ROOT)":/w ghcr.io/albinojimy/kamba/espelho/prom/prometheus:v3.7.3@sha256:49214755b6153f90a597adcbff0252cc61069f8ab69ce8411285cd4a560e8038 check rules /w/infra/compose/prometheus/regras/kamba.yml /w/infra/compose/prometheus/regras/kamba-slo.yml /w/infra/compose/prometheus/regras/kamba-manutencao.yml /w/infra/compose/prometheus/regras/kamba-trust.yml /w/infra/compose/prometheus/regras/kamba-offboarding.yml
+	@docker run --rm --entrypoint promtool -v "$(ROOT)":/w prom/prometheus:v3.7.3@sha256:49214755b6153f90a597adcbff0252cc61069f8ab69ce8411285cd4a560e8038 check rules /w/infra/compose/prometheus/regras/kamba.yml /w/infra/compose/prometheus/regras/kamba-slo.yml /w/infra/compose/prometheus/regras/kamba-manutencao.yml /w/infra/compose/prometheus/regras/kamba-trust.yml /w/infra/compose/prometheus/regras/kamba-offboarding.yml
 	@echo "==> promtool: comportamento das regras (o que o check rules nao ve)"
 	@# **Sete ficheiros de ensaio, e cada um com o seu `evaluation_interval`.**
 	@# (O sexto e o `kamba_trust_test.yml`, do KAM-200; o setimo o
@@ -728,7 +728,7 @@ obs-promtool:
 	@# `kamba-manutencao.yml` nao estava sob ensaio nenhum: po-lo a `vector(1)`
 	@# isentava toda a indisponibilidade nocturna e os outros ensaios ficavam
 	@# verdes. Medido pela revisao adversarial do KAM-082.
-	@docker run --rm --entrypoint promtool -v "$(ROOT)":/w ghcr.io/albinojimy/kamba/espelho/prom/prometheus:v3.7.3@sha256:49214755b6153f90a597adcbff0252cc61069f8ab69ce8411285cd4a560e8038 test rules /w/infra/compose/prometheus/regras/testes/kamba_test.yml /w/infra/compose/prometheus/regras/testes/kamba_slo_test.yml /w/infra/compose/prometheus/regras/testes/kamba_slo_burn_test.yml /w/infra/compose/prometheus/regras/testes/kamba_manutencao_test.yml /w/infra/compose/prometheus/regras/testes/kamba_slo_producao_test.yml /w/infra/compose/prometheus/regras/testes/kamba_trust_test.yml /w/infra/compose/prometheus/regras/testes/kamba_offboarding_test.yml
+	@docker run --rm --entrypoint promtool -v "$(ROOT)":/w prom/prometheus:v3.7.3@sha256:49214755b6153f90a597adcbff0252cc61069f8ab69ce8411285cd4a560e8038 test rules /w/infra/compose/prometheus/regras/testes/kamba_test.yml /w/infra/compose/prometheus/regras/testes/kamba_slo_test.yml /w/infra/compose/prometheus/regras/testes/kamba_slo_burn_test.yml /w/infra/compose/prometheus/regras/testes/kamba_manutencao_test.yml /w/infra/compose/prometheus/regras/testes/kamba_slo_producao_test.yml /w/infra/compose/prometheus/regras/testes/kamba_trust_test.yml /w/infra/compose/prometheus/regras/testes/kamba_offboarding_test.yml
 
 ## compose-prod-egress: egress default-deny com dez destinos reais (KAM-076)
 compose-prod-egress:
@@ -866,7 +866,7 @@ mermaid:
 	@# resolucao a subir uma arvore que nao tem os pacotes (`ERR_MODULE_NOT_FOUND`).
 	@blocos="$$(mktemp)"; trap 'rm -f "$$blocos"' EXIT INT TERM; \
 	 $(PYTHON) -c "import sys; sys.path.insert(0, 'tools'); from mermaid_lint.extrair import main; sys.exit(main(['--root', '$(ROOT)']))" > "$$blocos" && \
-	 docker run --rm -i -v "$(ROOT)/tools/mermaid_lint:/lint:ro" ghcr.io/albinojimy/kamba/espelho/node:24.21.0-trixie-slim@sha256:173f125896c3b47ddf056734c7ea789d04595a6a08769a8f78e0df642781fb66 sh -c 'cp -r /lint /tmp/m && cd /tmp/m && npm ci --silent --no-audit --no-fund --ignore-scripts >/dev/null 2>&1 && node /tmp/m/verificar.mjs' < "$$blocos"
+	 docker run --rm -i -v "$(ROOT)/tools/mermaid_lint:/lint:ro" node:24.21.0-trixie-slim@sha256:173f125896c3b47ddf056734c7ea789d04595a6a08769a8f78e0df642781fb66 sh -c 'cp -r /lint /tmp/m && cd /tmp/m && npm ci --silent --no-audit --no-fund --ignore-scripts >/dev/null 2>&1 && node /tmp/m/verificar.mjs' < "$$blocos"
 
 # --- Gate 3c: coerencia do backlog mestre com os epics (KAM-138) -------------
 #

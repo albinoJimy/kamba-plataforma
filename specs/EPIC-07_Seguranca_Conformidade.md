@@ -508,18 +508,20 @@ correcções.
 9 s no *runner*. Sem job novo: `esperados` continua em 9.
 
 **Emenda de 2026-12-16 — o CI puxa as imagens do Docker Hub pelo espelho no GHCR.** O Docker Hub
-recusou o gate 8 com 429 e «authentication required» nos PR #458 e #459: os *runners* partilham IP,
-e o limite anónimo é por IP. O fundador decidiu espelhar no GHCR do projecto, por *digest*. As 23
-referências que o CI corre (20 constantes de `fontes_adicionais` e 3 linhas do `Makefile`) passaram
-a `ghcr.io/albinojimy/kamba/espelho/<nome>`, com o mesmo *digest* e a mesma linha do inventário: são
-5 imagens (`node`, `python`, `pgvector/pgvector`, `valkey/valkey`, `prom/prometheus`). O
-`.github/workflows/espelho.yaml` copia-as com o `crane` por *digest*, e só o que falta;
-`python -m supply_chain.espelho` lista-as e recusa uma que o inventário não conheça. A regra nova
-`imagem-do-hub-sem-espelho` do `tools/supply_chain/imagens.py` fica vermelha quando uma constante, um
-workflow ou uma linha do `Makefile` que lança contentores pede uma imagem ao Docker Hub. Ficam de fora,
-de propósito, os composes e os manifestos de staging e produção, porque o nó não tem credencial do
-GHCR, e o `FROM` dos `Dockerfile`, que são a entrada das imagens de produção; mudá-los é decisão do
-fundador.
+recusou o gate 8 com 429 e «authentication required» nos PR #458 e #459. O fundador decidiu espelhar
+no GHCR do projecto, por *digest*. As 16 constantes de `fontes_adicionais` que o CI corre passaram a
+`ghcr.io/albinojimy/kamba/espelho/<nome>`, com o mesmo *digest* e a mesma linha do inventário: são 4
+imagens (`node`, `python`, `pgvector/pgvector`, `valkey/valkey`). O `.github/workflows/espelho.yaml`
+copia-as com o `crane` por *digest*, e só o que falta; `python -m supply_chain.espelho` lista-as e
+recusa uma que o inventário não conheça. A regra nova `imagem-do-hub-sem-espelho` do
+`tools/supply_chain/imagens.py` fica vermelha quando uma dessas constantes ou um workflow pede uma
+imagem ao Docker Hub. Ficam com o Docker Hub: os ensaios que só correm à mão e entregam a imagem a um
+k3s em Docker (`_SO_FORA_DO_CI`); os alvos do `Makefile` fora do CI; os composes e os manifestos de
+staging e produção, porque o nó não tem credencial do GHCR; e o `FROM` dos `Dockerfile`, que é a
+entrada das imagens de produção. **Limite conhecido:** os gates 5 e 6 ainda levantam composes
+(`docker-compose.storage.yml`, `docker-compose.prod.yml`) cujas imagens vêm do Docker Hub
+(`chrislusf/seaweedfs`, `pgvector/pgvector`, `envoyproxy/envoy`), e a regra não os vê. Correr
+localmente um ensaio que use o espelho exige `docker login ghcr.io` com um token `read:packages`.
 
 ### Handoff para Claude Code
 

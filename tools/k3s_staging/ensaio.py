@@ -35,7 +35,7 @@ CONTENTOR = "kam272-k3s"
 VOLUME = "kam272-k3s"
 #: A base do no e a das imagens Python do repositorio.
 IMAGEM_DO_NO = (
-    "ghcr.io/albinojimy/kamba/espelho/python:3.12-slim-trixie@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1"
+    "python:3.12-slim-trixie@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1"
 )
 PARTE = ("postgres", "queue", "seaweedfs", "proxy-saida", "proxy-tls", "gwy", "idx", "registo-pg", "worker-canal-ponte-idx")
 PROPRIAS = {"db/Dockerfile": "kam272-db", "services/agr/Dockerfile": "kam272-agr", "services/gwy/Dockerfile": "kam272-gwy",

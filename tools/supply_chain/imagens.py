@@ -124,14 +124,27 @@ def do_docker_hub(nome: str) -> bool:
     return "/" not in nome or not ("." in primeiro or ":" in primeiro or primeiro == "localhost")
 
 
+#: Constantes de `fontes_adicionais` de ensaios que so correm a mao, fora do CI,
+#: e que entregam a imagem a um k3s em Docker sem credencial do GHCR.
+_SO_FORA_DO_CI = frozenset({
+    "infra/k3s/instalacao/ensaio/ensaio.py",
+    "tools/k3s_staging/ensaio.py",
+    "tools/dr_simulacro/ensaio.py",
+    "tools/dr_simulacro/imagem_condutor.py",
+})
+
+
 def _corre_no_ci(referencia: Referencia) -> bool:
     """Onde uma imagem do Docker Hub tem de vir pelo espelho: o que o CI corre.
 
-    As constantes de `fontes_adicionais` sao ensaios e gates; `.github/` e o
-    proprio CI. Os composes e os manifestos de staging e producao ficam com o
-    nome de origem, porque o no nao tem credencial do GHCR.
+    As constantes de `fontes_adicionais` sao ensaios e gates (menos as de
+    `_SO_FORA_DO_CI`); `.github/` e o proprio CI. Os composes e os manifestos de
+    staging e producao ficam com o nome de origem, porque o no nao tem
+    credencial do GHCR.
     """
-    return referencia.origem.startswith("constante ") or referencia.ficheiro.startswith(".github/")
+    if referencia.origem.startswith("constante "):
+        return referencia.ficheiro not in _SO_FORA_DO_CI
+    return referencia.ficheiro.startswith(".github/")
 
 
 # ---------------------------------------------------------------- inventario
@@ -662,7 +675,7 @@ def _lancadores(raiz: Path, inventario: Inventario) -> list[Achado]:
             # Fora de Python nao ha constante a declarar: a propria linha que
             # nomeia uma imagem tem de trazer um digest do inventario.
             if _LANCA.search(limpa):
-                if nome in ("Makefile", "makefile", "GNUmakefile") and any(
+                if do_github and any(
                     do_docker_hub(imagem) for imagem in _IMAGEM_NA_LINHA.findall(limpa)
                 ):
                     achados.append(
