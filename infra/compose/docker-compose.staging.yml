@@ -704,6 +704,10 @@ services:
       # KAM-358: a saudacao, o ultimo artigo e o passo seguinte do Vendedor, com os
       # textos propostos ao fundador. Ligada so em staging; prod espera pela aprovacao.
       KAMBA_JORNADA_DO_VENDEDOR: ligada
+      # KAM-361: a referencia de pagamento espera pelo «pedido registado», e o
+      # registo de uma cobranca manual anuncia as instrucoes (texto proposto ao
+      # fundador). Ligada so em staging; prod espera pela aprovacao.
+      KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO: ligada
       # KAM-231 (decisao do fundador de 2026-11-21, P4 opcao A). O ambiente
       # e o deste compose: sem ele o AGR lia `dev`, e nem a recusa de arranque
       # sem o STO nem o «so imagens sinteticas fora de prod» do pipeline do

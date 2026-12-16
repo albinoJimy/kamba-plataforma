@@ -379,6 +379,10 @@ VARIAVEL_DE_AMBIENTE = "KAMBA_ENV"
 #: KAM-358. A flag da jornada do Vendedor: so `ligada` a liga.
 VARIAVEL_DA_JORNADA = "KAMBA_JORNADA_DO_VENDEDOR"
 
+#: KAM-361. A referencia de pagamento espera pelo pedido registado, e o registo de
+#: uma cobranca manual anuncia as instrucoes: so `ligada` a liga.
+VARIAVEL_DO_PAGAMENTO_DEPOIS_DO_REGISTO = "KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO"
+
 
 def _ambiente(ambiente: dict[str, str] | None = None) -> str:
     valor = (ambiente if ambiente is not None else os.environ).get(
@@ -938,6 +942,9 @@ def main() -> int:
     credencial_do_hnd = lambda: segredos.get(SEGREDO_DA_API)  # noqa: E731 kamba:secrets-inventory dinamico a constante SEGREDO_DA_API do api_interna.py e a dona do nome; alcanca agr_internal_token
     provedor_do_hnd = _provedor_do_hnd(credencial_do_hnd)
     modos_do_hnd = _modos_do_hnd(credencial_do_hnd)
+    pagamento_depois_do_registo = (
+        os.environ.get(VARIAVEL_DO_PAGAMENTO_DEPOIS_DO_REGISTO, "") == "ligada"
+    )
     portas_do_grafo = {
         "tools": tools,
         # KAM-224: a resposta do turno grava-se na `agent_replies` e sai como
@@ -995,6 +1002,9 @@ def main() -> int:
         # KAM-358: a saudacao, o ultimo artigo e o passo seguinte do Vendedor,
         # com textos propostos ao fundador. Desligada por omissao.
         "jornada": os.environ.get(VARIAVEL_DA_JORNADA, "") == "ligada",
+        # KAM-361: o texto do pedido registado de uma cobranca manual, proposto
+        # ao fundador. Desligada por omissao.
+        "pagamento_depois_do_registo": pagamento_depois_do_registo,
     }
     try:
         grafos_do_processo = compilar(verticais, portas_do_grafo)
@@ -1097,6 +1107,7 @@ def main() -> int:
         ler_entitlement=evt.LeitorDeEntitlements(ligar_para_eventos).ler,
         metricas=METRICAS,
         aviso=lambda onde, desfecho: log.warn(outcome=onde, error_code=desfecho),
+        pagamento_depois_do_registo=pagamento_depois_do_registo,
     )
 
     executor = ExecutorDeTurnos(

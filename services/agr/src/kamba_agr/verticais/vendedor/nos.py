@@ -257,6 +257,19 @@ MSG_PEDIDO_REGISTADO: Final = (
     "O seu pedido ficou registado. A loja confirma o pagamento e avisa-o aqui."
 )
 
+#: KAM-361. **Proposta ao fundador, por aprovar.** O pedido registado quando a
+#: mensagem seguinte sao as instrucoes do pagamento manual (a de demonstracao
+#: incluida), que pedem ao cliente «paguei»: o `MSG_PEDIDO_REGISTADO` dizia que
+#: a loja confirmava, e o cliente ficava sem saber se tinha de fazer alguma
+#: coisa. So sai com `KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO=ligada`, que tambem
+#: garante que as instrucoes chegam depois. Registado em
+#: `canon/textos-ao-cliente.yaml`; a aprovacao tira o sufixo.
+TEXTOS_PROPOSTOS: Final = {
+    "pedido_registado_manual": (
+        "O seu pedido ficou registado. Na mensagem seguinte tem as instruções de pagamento."
+    ),
+}
+
 #: KAM-358. Os tres textos da jornada, **aprovados pelo fundador a 2026-12-16**
 #: («Aprovo», a cada um). So saem com `KAMBA_JORNADA_DO_VENDEDOR=ligada`
 #: (`Dependencias.jornada`). Registados em `canon/textos-ao-cliente.yaml`.
@@ -569,6 +582,10 @@ class Dependencias:
     #: oferecido e o passo seguinte. Desligada por omissao — os textos sao
     #: proposta ao fundador.
     jornada: bool = False
+    #: KAM-361. A flag `KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO`: o pedido registado de
+    #: uma cobranca manual anuncia as instrucoes (`TEXTOS_PROPOSTOS`). Desligada
+    #: por omissao — o texto e proposta ao fundador.
+    pagamento_depois_do_registo: bool = False
 
     def __post_init__(self) -> None:
         if self.relogio is None:
@@ -2634,7 +2651,7 @@ def compose(deps: Dependencias):
         # `total`: so se cita o que este turno produziu.
         dados = rascunho.get("dados") if isinstance(rascunho, Mapping) else None
         if isinstance(dados, Mapping) and dados.get("pedido_criado"):
-            blocos.append({"type": "text", "text": MSG_PEDIDO_REGISTADO})
+            blocos.append({"type": "text", "text": await _frase_do_registo(deps, estado, dados)})
 
         blocos.extend(_blocos_dos_dados(estado))
 
@@ -2776,6 +2793,30 @@ async def _modulo_activo_ou_nao(deps: Dependencias, estado: Mapping[str, Any]) -
         return await _modulo_activo(deps, estado)
     except Exception:  # noqa: BLE001 — sem a resposta, nao se oferece
         return False
+
+
+async def _frase_do_registo(
+    deps: Dependencias, estado: Mapping[str, Any], dados: Mapping[str, Any]
+) -> str:
+    """O pedido registado: a frase das instrucoes so quando elas vem a seguir (KAM-361).
+
+    Vem a seguir com a cobranca manual e a encomenda sem confirmacao do dono por
+    fazer (com ela, o `pay` nao emite). **Na duvida, a frase de sempre**: uma
+    leitura que falha nao tira o turno, e anunciar instrucoes que nao vem era
+    pior do que o texto antigo.
+    """
+    porta = deps.pagamentos_manuais
+    if (
+        not deps.pagamento_depois_do_registo
+        or porta is None
+        or dados.get("confirmacao_dono") != "nao_aplicavel"
+    ):
+        return MSG_PEDIDO_REGISTADO
+    try:
+        manual = await porta.cobra_pela_manual(str(estado["tenant_id"]))
+    except Exception:  # noqa: BLE001 — a frase de sempre, e o turno segue
+        return MSG_PEDIDO_REGISTADO
+    return TEXTOS_PROPOSTOS["pedido_registado_manual"] if manual else MSG_PEDIDO_REGISTADO
 
 
 def _blocos_dos_dados(estado: Mapping[str, Any]) -> list[dict[str, Any]]:

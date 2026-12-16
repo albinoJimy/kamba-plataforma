@@ -75,6 +75,32 @@ class TestPagamentoManualDoAgr(ComConfirmacaoManual):
         finally:
             admin.close()
 
+    def test_a_loja_so_com_a_conta_manual_cobra_pela_manual(self) -> None:
+        """KAM-361: a regra do `emitirReferencia` do `pay`, lida como `kamba_app`."""
+        self.assertIs(pm.cobra_pela_manual(self.app, self.tenant), True)
+
+    def test_a_conta_do_facilitador_tira_a_manual(self) -> None:
+        conta = self.criar_conta(self.tenant, provider="proxypay_rps")
+        for estado, esperado in (
+            ("ativo", False),
+            ("teste_sandbox_ok", False),
+            # A suspensa nao abre a manual (achado 5 do `emissao.ts`).
+            ("suspenso", False),
+            ("credenciais_recebidas", True),
+        ):
+            with self.subTest(estado=estado):
+                self.semente.execute(
+                    "UPDATE platform.payment_accounts SET estado = %s WHERE id = %s", (estado, conta)
+                )
+                self.assertIs(pm.cobra_pela_manual(self.app, self.tenant), esperado)
+
+    def test_sem_conta_manual_nao_cobra_pela_manual(self) -> None:
+        self.semente.execute(
+            "UPDATE platform.payment_accounts SET estado = 'credenciais_recebidas' WHERE id = %s",
+            (self.conta,),
+        )
+        self.assertIs(pm.cobra_pela_manual(self.app, self.tenant), False)
+
     def estado_da_cobranca(self) -> str:
         self.semente.execute("SELECT estado FROM platform.payment_charges WHERE id = %s", (self.cobranca,))
         return self.semente.fetchone()[0]

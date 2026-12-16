@@ -175,6 +175,19 @@ SQL_PENDENTES: Final = (
     "ORDER BY a.criado_at, a.action_id LIMIT %s"
 )
 
+#: KAM-361. A loja cobra pela manual? A **mesma regra** do `emitirReferencia` do
+#: `services/pay/src/emissao.ts`: sem conta do facilitador que ocupe
+#: (`ESTADOS_QUE_OCUPAM`) nem suspensa, e com uma conta `manual` que ocupe. Serve
+#: so para escolher a frase do pedido registado; quem emite continua a ser o `pay`.
+SQL_LOJA_COBRA_PELA_MANUAL: Final = (
+    "SELECT NOT EXISTS (SELECT 1 FROM platform.payment_accounts "
+    "WHERE tenant_id = %s AND provider = 'proxypay_rps' "
+    "AND estado IN ('ativo', 'teste_sandbox_ok', 'suspenso')) "
+    "AND EXISTS (SELECT 1 FROM platform.payment_accounts "
+    "WHERE tenant_id = %s AND provider = 'manual' "
+    "AND estado IN ('ativo', 'teste_sandbox_ok'))"
+)
+
 
 class PagamentoManualRecusadoError(ValueError):
     """A declaracao nao se faz. O `codigo` e o detalhe, sem valores."""
@@ -314,6 +327,14 @@ def pendentes(
     return [Pendente(_texto(a), _texto(c), str(n)) for a, c, n in linhas]
 
 
+def cobra_pela_manual(ligacao: Any, tenant_id: str) -> bool:
+    """`True` se a encomenda nova desta loja vai ter cobranca manual (KAM-361)."""
+    with tenant_guard.tx(ligacao, tenant_id) as cursor:
+        cursor.execute(SQL_LOJA_COBRA_PELA_MANUAL, (tenant_id, tenant_id))
+        linha = cursor.fetchone()
+    return bool(linha and linha[0])
+
+
 def confirmar(
     ligacao: Any,
     tenant_id: str,
@@ -410,6 +431,9 @@ class PortaDePagamentoManual:
         return await asyncio.to_thread(
             self._com_ligacao, pendentes, tenant_id, contact_id, self._relogio()
         )
+
+    async def cobra_pela_manual(self, tenant_id: str) -> bool:
+        return await asyncio.to_thread(self._com_ligacao, cobra_pela_manual, tenant_id)
 
     async def confirmar(
         self, tenant_id: str, contact_id: str, pendente: Pendente, canal_msg_id: str, valor_minor: int

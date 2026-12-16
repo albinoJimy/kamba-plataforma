@@ -43,6 +43,8 @@ class ComDoCarrinho(test_com.ComDeEnsaio):
         self.perder_a_resposta = False
         #: KAM-290. O segredo do HMAC do `cart_id`; mudar e a rotacao do anel.
         self.segredo = "s1"
+        #: KAM-361. O `confirmacaoDono` da encomenda criada, como o COM o devolve.
+        self.confirmacao_dono = "nao_aplicavel"
 
     def transporte(self, url, cabecalhos, corpo, timeout) -> RespostaDoCom:
         resposta = self._transporte_base(url, cabecalhos, corpo, timeout)
@@ -55,6 +57,8 @@ class ComDoCarrinho(test_com.ComDeEnsaio):
             )
         if url.endswith("/internal/create-order") and self.perder_a_resposta:
             return RespostaDoCom(503, {"tipo": "erro", "erro": "UPSTREAM_DOWN"})
+        if url.endswith("/internal/create-order") and resposta.estado == 200:
+            resposta.corpo["valor"]["confirmacaoDono"] = self.confirmacao_dono
         return resposta
 
     def _transporte_base(self, url, cabecalhos, corpo, timeout) -> RespostaDoCom:
@@ -78,7 +82,7 @@ class ComDoCarrinho(test_com.ComDeEnsaio):
 class Conversa:
     """Uma conversa turno a turno, como o processo a corre."""
 
-    def __init__(self) -> None:
+    def __init__(self, **portas: Any) -> None:
         self.com = ComDoCarrinho()
         self.saida = tv.Saida()
         self.relogio = tv.Relogio()
@@ -109,6 +113,7 @@ class Conversa:
                 persona=tv.PERSONA,
                 relogio=self.relogio,
                 checkpointer=InMemorySaver(),
+                **portas,
             )
         )
         self._identidade = {
@@ -677,6 +682,79 @@ class TestOPrecoQueMudouNaConfirmacao(ComAMensagem):
         self.assertIn("OUT_OF_STOCK", final["avisos"])
         self.assertEqual(len(self.com.encomendas), 0)
         self.assertNaoPromete("PRICE_CHANGED")
+
+
+class LojaManual:
+    """A `PortaDePagamentoManual`, so com a leitura do KAM-361."""
+
+    def __init__(self, manual: bool = True, erro: Exception | None = None) -> None:
+        self.manual = manual
+        self.erro = erro
+        self.pedidos: list[str] = []
+
+    async def cobra_pela_manual(self, tenant_id: str) -> bool:
+        self.pedidos.append(tenant_id)
+        if self.erro is not None:
+            raise self.erro
+        return self.manual
+
+
+class TestPedidoRegistadoDaCobrancaManual(unittest.TestCase):
+    """KAM-361, defeito 2: com cobranca manual, o registo anuncia as instrucoes.
+
+    O `MSG_PEDIDO_REGISTADO` dizia «a loja confirma o pagamento» e a mensagem
+    seguinte pedia «paguei». O texto novo e proposta, atras da flag.
+    """
+
+    PROPOSTO = nos_mod.TEXTOS_PROPOSTOS["pedido_registado_manual"]
+
+    def registo(self, confirmacao_dono: str = "nao_aplicavel", **portas: Any) -> str:
+        conversa = Conversa(**portas)
+        conversa.com.confirmacao_dono = confirmacao_dono
+        botao = conversa.propor()
+        antes = len(conversa.saida.enviadas)
+        final = conversa.turno(botao=botao)
+        self.assertTrue(final["draft"]["ok"], final["draft"])
+        [(texto, _chave, _botoes)] = conversa.saida.enviadas[antes:]
+        return texto
+
+    def test_a_cobranca_manual_anuncia_as_instrucoes(self) -> None:
+        loja = LojaManual()
+        texto = self.registo(pagamento_depois_do_registo=True, pagamentos_manuais=loja)
+        self.assertIn(self.PROPOSTO, texto)
+        self.assertNotIn(nos_mod.MSG_PEDIDO_REGISTADO, texto)
+        self.assertEqual(loja.pedidos, [test_com.TENANT])
+
+    def test_fora_da_manual_o_texto_nao_muda(self) -> None:
+        casos = {
+            "sem a flag": {"pagamentos_manuais": LojaManual()},
+            "loja com o facilitador": {
+                "pagamento_depois_do_registo": True,
+                "pagamentos_manuais": LojaManual(manual=False),
+            },
+            "sem a porta": {"pagamento_depois_do_registo": True},
+            # Na duvida, a frase de sempre: a leitura nao tira o turno.
+            "a leitura falha": {
+                "pagamento_depois_do_registo": True,
+                "pagamentos_manuais": LojaManual(erro=RuntimeError("base em baixo")),
+            },
+        }
+        for nome, portas in casos.items():
+            with self.subTest(caso=nome):
+                texto = self.registo(**portas)
+                self.assertIn(nos_mod.MSG_PEDIDO_REGISTADO, texto)
+                self.assertNotIn(self.PROPOSTO, texto)
+
+    def test_com_a_confirmacao_do_dono_por_fazer_o_texto_nao_muda(self) -> None:
+        """O `pay` nao emite cobranca enquanto o dono nao confirma: nao ha instrucoes a seguir."""
+        for confirmacao in ("pendente", ""):
+            with self.subTest(confirmacao_dono=confirmacao):
+                loja = LojaManual()
+                texto = self.registo(
+                    confirmacao, pagamento_depois_do_registo=True, pagamentos_manuais=loja
+                )
+                self.assertIn(nos_mod.MSG_PEDIDO_REGISTADO, texto)
+                self.assertEqual(loja.pedidos, [], "nem se le a loja")
 
 
 if __name__ == "__main__":

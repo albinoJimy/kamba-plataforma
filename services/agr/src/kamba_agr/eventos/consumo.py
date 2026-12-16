@@ -335,8 +335,11 @@ class ConsumidorDeEventos:
         metricas: MetricasDoAgr | None = None,
         aviso: Callable[[str, str], None] | None = None,
         relogio: Callable[[], float] = time.time,
+        pagamento_depois_do_registo: bool = False,
     ) -> None:
         self._tabela = tabela
+        # KAM-361: a flag `KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO`. Ver o `_um`.
+        self._pagamento_depois_do_registo = pagamento_depois_do_registo
         self._por_par: Mapping[tuple[str, int], tuple[Consumidor, ...]] = {}
         self._versoes: Mapping[str, frozenset[int]] = {}
         self._trancas = trancas
@@ -697,6 +700,24 @@ class ConsumidorDeEventos:
         thread_id = thread_do_evento(envelope.tenant_id, contact_id)
         async with self._trancas.tomar(thread_id):
             conversa = await self._conversas.ler(envelope.tenant_id, contact_id)
+            if (
+                self._pagamento_depois_do_registo
+                and encomenda is not None
+                and conversa is not None
+                and conversa.resposta_por_entregar
+            ):
+                # KAM-361. **A referencia so sai depois de a resposta anterior ter
+                # saido**: a do turno que criou a encomenda («o seu pedido ficou
+                # registado») ja esta emitida — a tranca garante-o —, mas a fila
+                # do `outbound` pode entrega-la depois desta. Espera-se pela
+                # escada, como a encomenda que ainda nao transitou; o tecto do
+                # SQL larga a espera antes de a escada acabar na DLQ.
+                return await self._adiar(
+                    consumidor,
+                    envelope,
+                    entrega,
+                    atraso_da_tentativa_do_consumidor(entrega.tentativas),
+                )
             return await self._consumir(
                 consumidor,
                 envelope,
