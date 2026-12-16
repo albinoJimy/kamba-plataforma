@@ -10,5 +10,5 @@
 # criterio e nasce com o KAM-040.
 
 version: 1
-versao: "1.2.3"
-sha256: "0ae0cc8010e8d6a6daa2eaea223d203a83b6847372cffa6834aeef552bee1508"
+versao: "1.3.0"
+sha256: "c8169d3ba41d73dfb095134bc1087d65952f473e5116a7abb6a6b34e95ff1efa"

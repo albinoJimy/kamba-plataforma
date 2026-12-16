@@ -386,14 +386,13 @@ VARIAVEL_DA_JORNADA = "KAMBA_JORNADA_DO_VENDEDOR"
 VARIAVEL_DOS_CLASSIFICADORES = "KAMBA_CLASSIFICADORES_DO_VENDEDOR"
 
 
-def classificadores_ligados(valor: str, ambiente: str) -> bool:
-    """Se a flag liga os classificadores neste ambiente (KAM-359).
+def classificadores_ligados(valor: str) -> bool:
+    """Se a flag liga os classificadores (KAM-359): so `ligada` os liga.
 
-    shortcut: em `prod` a flag e recusada ate o fundador decidir o *alias* e o
-    custo (D1 e D2 do bloco do KAM-359, achado A3 da revisao); revê-se com essa
-    decisao, que tira esta condicao.
+    Em todos os ambientes: o fundador decidiu o *alias* e o custo a 2026-12-16
+    (D1 e D2 do bloco do KAM-359), e a recusa em `prod` do achado A3 saiu.
     """
-    return valor == "ligada" and ambiente != "prod"
+    return valor == "ligada"
 
 
 def portas_por_ligar(verticais: Any, por_vertical: Mapping[str, Mapping[str, Any]]) -> tuple[str, ...]:
@@ -866,10 +865,8 @@ def main() -> int:
     # custo por turno sao decisoes do fundador (bloco do KAM-359).
     valor_da_flag = os.environ.get(VARIAVEL_DOS_CLASSIFICADORES, "")
     portas_do_vendedor = classificadores_do_vendedor(
-        cliente_de_llm, classificadores_ligados(valor_da_flag, ambiente)
+        cliente_de_llm, classificadores_ligados(valor_da_flag)
     )
-    if valor_da_flag == "ligada" and not portas_do_vendedor:
-        log.warn(outcome="classificadores_recusados", error_code="prod_sem_decisao")
     log.info(
         outcome="llm_gateway_pronto",
         error_code=f"papeis_{len(cliente_de_llm.papeis())}",

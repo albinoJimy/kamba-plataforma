@@ -168,16 +168,16 @@ class TestAFlag(unittest.TestCase):
 
 
 class TestOArranque(unittest.TestCase):
-    """Achados A3 a A5 da revisao: a recusa em `prod` e as portas por ligar."""
+    """Achados A4 e A5 da revisao: a flag e as portas por ligar."""
 
-    def test_a_flag_so_liga_com_ligada_e_fora_de_prod(self) -> None:
+    def test_a_flag_so_liga_com_ligada(self) -> None:
+        # D2 do fundador (2026-12-16): sem recusa em `prod`.
         from kamba_agr import __main__ as arranque
 
-        self.assertTrue(arranque.classificadores_ligados("ligada", "staging"))
-        self.assertTrue(arranque.classificadores_ligados("ligada", "dev"))
-        self.assertFalse(arranque.classificadores_ligados("ligada", "prod"))
-        self.assertFalse(arranque.classificadores_ligados("", "staging"))
-        self.assertFalse(arranque.classificadores_ligados("sim", "staging"))
+        self.assertTrue(arranque.classificadores_ligados("ligada"))
+        self.assertFalse(arranque.classificadores_ligados(""))
+        self.assertFalse(arranque.classificadores_ligados("sim"))
+        self.assertFalse(arranque.classificadores_ligados("Ligada"))
 
     def test_desligada_as_linhas_de_sempre(self) -> None:
         from kamba_agr import __main__ as arranque

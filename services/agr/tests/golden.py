@@ -30,8 +30,8 @@ as do `__main__`, com tres trocas, todas escritas no relatorio:
 **O processo nao liga modelo nenhum ao grafo por omissao.** O `__main__`
 regista `grafo_porta_por_ligar` para o `classificador` e o
 `classificador_de_guarda` enquanto a flag `KAMBA_CLASSIFICADORES_DO_VENDEDOR`
-estiver desligada (KAM-359; recusada em `prod` ate a decisao do fundador), e o
-`compose` e deterministico (KAM-037). A configuracao `sem_modelo` e por isso
+estiver desligada (KAM-359), e o `compose` e deterministico (KAM-037). O
+*golden* corre o grafo sem ela. A configuracao `sem_modelo` e por isso
 o grafo **tal como e servido**, e e a que decide o gate. O «LLM gateway com
 alias de teste» do criterio 3 nao tem onde entrar no grafo enquanto essas duas
 portas nao estiverem ligadas: esta escrito no relatorio, com credor.

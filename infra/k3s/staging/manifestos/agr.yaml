@@ -67,6 +67,8 @@ items:
                   value: "http://proxy-saida:3128"
                 - name: "HTTP_PROXY"
                   value: "http://proxy-saida:3128"
+                - name: "KAMBA_CLASSIFICADORES_DO_VENDEDOR"
+                  value: "ligada"
                 - name: "KAMBA_DADOS_DA_LOJA"
                   value: "ficticios"
                 - name: "KAMBA_DB_HOST"
