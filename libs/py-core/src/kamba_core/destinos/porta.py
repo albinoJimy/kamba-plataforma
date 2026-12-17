@@ -40,8 +40,9 @@ Para um pedido `(tenant, fornecedor, finalidade)`:
 
 **A unica excepcao e o ambiente de validacao (KAM-274, ADR-L013 (h)).** Uma
 `ExcepcaoDeValidacao` faz o passo 4 aceitar a linha **do tenant** que esteja
-`pendente` e sem `apd_ref`, para um fornecedor e so para
-`classificacao_de_catalogo`. Sem ela, que e a omissao, a regra e a de cima nos
+`pendente` e sem `apd_ref`, para um fornecedor e so para as
+`FINALIDADES_DA_VALIDACAO` (`classificacao_de_catalogo` e, desde o KAM-363,
+`conversa`). Sem ela, que e a omissao, a regra e a de cima nos
 tres ambientes. Quem a constroi e o `validacao.py`, no arranque, e so em
 `staging`; a linha sozinha nao autoriza nada.
 
@@ -237,19 +238,27 @@ class Decisao:
     motivo: str | None
 
 
+#: As finalidades que a excepcao de validacao cobre. A `classificacao_de_catalogo`
+#: e a do KAM-274; a `conversa` (o `router` do Vendedor) entrou pelo KAM-363, por
+#: decisao do fundador de 2026-12-16 («Autorizar destino conversa»). Fixas aqui, e
+#: nenhuma configuracao as alarga: cada uma pede ainda a sua linha `pendente` da
+#: loja ficticia, escrita pelo `linha_de_validacao`, e so em `staging` com a marca.
+FINALIDADES_DA_VALIDACAO: Final = (FINALIDADE_CLASSIFICACAO, FINALIDADE_CONVERSA)
+
+
 @dataclass(frozen=True)
 class ExcepcaoDeValidacao:
     """A excepcao do ambiente de validacao: **um** fornecedor (KAM-274).
 
-    A finalidade nao e campo de proposito: esta fixa aqui, e nenhuma
-    configuracao a alarga a conversa de um cliente.
+    A finalidade nao e campo de proposito: as que cobre estao fixas em
+    `FINALIDADES_DA_VALIDACAO` (KAM-363), e nenhuma configuracao as alarga.
     """
 
     fornecedor: str
 
     def cobre(self, fornecedor: str, finalidade: str) -> bool:
         return (
-            fornecedor == self.fornecedor and finalidade == FINALIDADE_CLASSIFICACAO
+            fornecedor == self.fornecedor and finalidade in FINALIDADES_DA_VALIDACAO
         )
 
 

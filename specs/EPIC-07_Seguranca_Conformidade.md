@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Segurança e Conformidade |
-| Versão | 1.80 |
+| Versão | 1.82 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/08_Seguranca_Conformidade.md` |
@@ -61,6 +61,8 @@ Concretiza os ADRs **ADR-015** (isolamento), **ADR-008** (residência e transfer
 | KAM-274 | Os afrouxamentos do ambiente de validação, por opção explícita, recusados em `prod` e só com dados fictícios | feature | M | P1 | KAM-270, KAM-069 |
 | KAM-286 | As permissões das funções da base: uma lista fechada por função, conferida por ensaio | fix | M | P0 | KAM-004 |
 | KAM-300 | O `AGORA` dos ensaios da base lê-se da transacção do ensaio, e não do relógio da importação | fix | S | P2 | KAM-071 |
+| KAM-363 | A excepção do ambiente de validação cobre a `conversa`: o `router` do Vendedor em `staging` | feature | S | P1 | KAM-274, KAM-359 |
+| KAM-365 | O gate 6 puxa o Envoy e o pgvector do Docker Hub: o `compose-prod-egress` levanta o compose de produção no CI, e o espelho do GHCR não o cobre | fix | M | P1 | KAM-067 |
 
 ---
 
@@ -428,7 +430,7 @@ Testes: a própria suite + mutação + tenant C novo. PR com o template (§7).
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-002 |
-| Bloqueia | — |
+| Bloqueia | KAM-365 |
 | Responsável sugerido | Engenheiro de Plataforma |
 | Documentos de referência | `../docs/tecnica/08_Seguranca_Conformidade.md` (§3.5, §4.8), `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§1, §2.1–§2.7, §4, §5), `specs/01_Engineering_Standards_e_Handoff.md` (§3 DoD «Dependências», §4 gates 11 e 14), ADR-002, ADR-005, ADR-014 |
 
@@ -2115,7 +2117,7 @@ O `../docs/seguranca/validar.py` é a **única verificação por máquina** dos 
 assert len(KAM) == 138 and len(ADR) == 20 and len(DEC) == 13, (len(KAM), len(ADR), len(DEC))
 ```
 
-O *backlog* tem 361 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
+O *backlog* tem 365 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
 
 ```text
 AssertionError: (143, 20, 13)
@@ -2490,7 +2492,7 @@ Testes: unitários, integração contra a base, privacidade.
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-270, KAM-069 |
-| Bloqueia | KAM-275, KAM-281 |
+| Bloqueia | KAM-275, KAM-281, KAM-363 |
 | Responsável sugerido | Responsável de Segurança e Conformidade (com a equipa do AGR) |
 | Documentos de referência | `../libs/py-core/src/kamba_core/destinos/porta.py`, `../services/agr/src/kamba_agr/llm/destinos.py`, `../db/migrations/versions/0036_destinos_de_transferencia.py`, `../libs/py-core/src/kamba_core/catalogo/pipeline.py`, `../services/agr/src/kamba_agr/catalogo/montagem.py`, o bloco do KAM-069, ADR-008 |
 
@@ -2842,6 +2844,94 @@ Testes: os módulos tocados, com e sem recuo, antes e depois.
 
 ---
 
+## KAM-363 — A excepção do ambiente de validação cobre a `conversa`: o `router` do Vendedor em `staging`
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-07 — Segurança e Conformidade |
+| Fase | 1 |
+| Tipo | feature |
+| Prioridade | P1 |
+| Estimativa | S |
+| Dependências | KAM-274, KAM-359 |
+| Bloqueia | — |
+| Responsável sugerido | Engenharia de plataforma (AGR e núcleo) |
+| Documentos de referência | `../libs/py-core/src/kamba_core/destinos/porta.py` (`ExcepcaoDeValidacao`), `../libs/py-core/src/kamba_core/destinos/linha_de_validacao.py`, `../services/agr/src/kamba_agr/llm/destinos.py` (`FINALIDADE_DO_PAPEL`), `../docs/adr/ADR-L013-ambiente-de-validacao.md` §4 (h) e §7; blocos KAM-274 e KAM-359 |
+
+### Contexto
+
+Medido em `staging` a 2026-12-16, sobre `85bba9ca` (o #448), com a conversa sintética do KAM-358 e do KAM-359: com a flag
+`KAMBA_CLASSIFICADORES_DO_VENDEDOR` ligada, a guarda de entrada chama o `kamba-router`, e cada chamada sai em
+`destino_negado` (3 linhas `guard_in` em `dat.llm_call_log`, 0 *tokens*). O papel `router` pede a finalidade `conversa`
+(`FINALIDADE_DO_PAPEL`), e a loja de ensaio só tem a linha `pendente` de `classificacao_de_catalogo` do KAM-274. A falha
+da guarda degrada o turno (achado A1 do KAM-359), pelo que «ola», «quero carregador» e «quero comprar 1» voltaram às
+respostas erradas que o KAM-358 corrigiu.
+
+**Decisão do fundador, 2026-12-16: «Autorizar destino conversa».** Um `autorizado` exige `apd_ref` (o
+`tenant_destinations_autorizado_com_apd_ref_ck` da `0036`), e inventá-lo é o que o ADR-L013 recusa. A forma que não
+mente é a do KAM-274: uma linha `pendente` da loja fictícia, sem `apd_ref` nem contrato, que a excepção de validação
+aceita só em `staging` e só com a marca de dados fictícios. A excepção estava fixada à `classificacao_de_catalogo`, e
+este ticket alarga-a à `conversa`. A decisão responde à «pergunta futura ao fundador» do ADR-L013 §7, com os três
+efeitos que ele nomeia (ver Detalhes). Leitura jurídica da transferência: (a confirmar por parecer).
+
+### Objectivo
+
+Em `staging`, com a marca e a opção do KAM-274 e a linha `pendente` da `conversa` escrita pelo comando, o `router`
+do Vendedor passa no *gate* de destinos; em `prod` e em `dev` nada muda.
+
+### Critérios de Aceitação
+
+- [x] A `ExcepcaoDeValidacao` cobre a `classificacao_de_catalogo` e a `conversa` (`FINALIDADES_DA_VALIDACAO`), fixas no código; as outras finalidades continuam negadas.
+- [x] O `linha_de_validacao` exige `--finalidade` (`classificacao_de_catalogo` ou `conversa`, sem omissão), e procura, escreve, audita e retira a linha com a finalidade pedida; outra finalidade, ou nenhuma, é recusada no argumento.
+- [x] A porta do AGR em `staging` autoriza a `conversa` com a excepção e a linha `pendente` da loja, e nega-a sem a excepção.
+- [x] O ADR-L013 regista a decisão em §4 (h) e §7, com os três efeitos.
+- [ ] Em `staging`, depois da fusão: a linha `pendente` da `conversa` escrita pelo comando, e a conversa do KAM-358 e do KAM-359 com as respostas certas e linhas `ok` em `dat.llm_call_log`.
+
+### Detalhes Técnicos
+
+Os três efeitos do ADR-L013 §7, agora decididos: (1) o texto de quem testa sai para o fornecedor, minimizado pelo
+`minimise` do KAM-112 e delimitado; (2) a excepção (b) do ADR-L013 deixa de bastar sozinha, porque o número real de
+quem testa é dado pessoal — (a confirmar por parecer); (3) o guião do KAM-281 invalida a corrida em que uma mensagem
+de cliente chega a um modelo, pelo que o verde dele tem de se ler com isto. Retirar: `--retirar --finalidade
+conversa` apaga a linha, e o efeito sai em 60 s (o TTL da porta).
+
+**Limites, da revisão** (registados também no ADR-L013 §7): a `conversa` serve também o papel `chat`, que hoje
+nenhum código do AGR chama (a porta decide pela finalidade, não pelo papel); a porta aceita qualquer linha
+`pendente` sem `apd_ref` da loja, e não só a que o comando escreveu (já era assim para o catálogo, KAM-274); cada
+chamada do `router` em `staging` aparece na `v_transfer_audit`, como a do *screening*; e o ensaio contra a base
+(`db/tests/test_destino_de_validacao.py`) não tem caso com a `conversa` — a separação das duas linhas vem do
+`WHERE purpose = %s` e está provada só pelo cursor falso.
+
+### Testes Requeridos
+
+- `libs/py-core/tests/test_destinos_validacao.py`: `test_so_as_finalidades_de_catalogo_e_de_conversa`, `test_a_finalidade_de_conversa_escreve_e_audita_a_dela`, `test_retirar_a_da_conversa_apaga_e_audita_com_a_finalidade_dela` e as finalidades más ou em falta em `test_os_argumentos_nao_tem_omissao_nem_forma_livre`.
+- `services/agr/tests/test_llm_destinos.py`: `test_a_conversa_do_router_tambem_passa_com_a_excepcao`.
+
+### Definition of Done
+
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem conteúdo de mensagem em ficheiro versionado.
+
+**Revisão adversarial.** Um subagente sobre o diff `8f13c2e3`, sem o raciocínio do autor: nenhum achado alto (`prod` e
+`dev` fechados, nenhum `autorizado` sem `apd_ref`, nenhuma outra finalidade), quatro médios e quatro baixos.
+Corrigidos: o ADR-L013 (h), a recomendação e o §7 ainda diziam «só o catálogo»; o `infra/ENVIRONMENTS.md` §5.2 sem a
+`conversa` nem o `--finalidade`; o `--finalidade` com omissão (um `--retirar` esquecido tirava a linha do catálogo);
+e o retirar da `conversa` sem ensaio (a mutação que lhe repõe a finalidade de catálogo morre agora). Ficam como
+limites, nos Detalhes: o papel `chat`, a linha `pendente` que o comando não escreveu, a `v_transfer_audit` e o ensaio
+contra a base.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-363 da KAMBÁ (a excepção de validação alargada à conversa).
+Lê specs/EPIC-07_Seguranca_Conformidade.md (blocos KAM-274 e KAM-363), libs/py-core/src/kamba_core/destinos/porta.py e linha_de_validacao.py.
+Objectivo: em staging, com a marca e a linha pendente da loja, o router do Vendedor passa no gate de destinos.
+Regras: nunca um autorizado sem apd_ref; prod e dev não mudam; a finalidade fica fixa no código.
+Testes: os da excepção no núcleo e no AGR, e a conversa em staging depois da fusão.
+```
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | Risco / item | Estado | Impacto | Mitigação ou critério de saída | Decisão |
@@ -2955,4 +3045,6 @@ Testes: os módulos tocados, com e sem recuo, antes e depois.
 | 1.77 | Dezembro 2026 | **KAM-286**: a forma decidida pelo fundador (lista A, descida (a)) e implementada pela revisão `0096`, com a secção «Verificação dos Critérios de Aceitação». Os sete critérios e as três linhas da DoD marcados. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.78 | Dezembro 2026 | **KAM-300** acrescentado e entregue no mesmo PR: o `AGORA` dos ensaios da base lê-se da transacção do ensaio, e não do relógio da importação. O `Bloqueia` do KAM-071 ganha o KAM-300. A contagem viva do backlog na nota do `assert` passa a **300**. | Equipa KAMBÁ |
 | 1.79 | Dezembro 2026 | **KAM-067**: emenda de 2026-12-16 — o CI puxa as imagens do Docker Hub pelo espelho no GHCR (decisão do fundador), com a regra `imagem-do-hub-sem-espelho` e o `.github/workflows/espelho.yaml`. | Equipa KAMBÁ |
-| 1.80 | Dezembro 2026 | **KAM-067**: os composes dos gates 5 e 6 puxam as imagens pelo espelho no GHCR, por uma sobreposição só no CI (`COMPOSES_DO_CI`). | Equipa KAMBÁ |
+| 1.80 | Dezembro 2026 | Escrita como 1.79 e renumerada na integração, depois do KAM-067 (#460). **KAM-363** acrescentado e entregue no mesmo PR, pela decisão do fundador de 2026-12-16 («Autorizar destino conversa»): a excepção do ambiente de validação do KAM-274 passa a cobrir a finalidade `conversa`, para o `router` do Vendedor em `staging` (KAM-359), pela linha `pendente` da loja fictícia e sem `apd_ref`; o `linha_de_validacao` ganha `--finalidade`. O `Bloqueia` do KAM-274 ganha o KAM-363. A medição em `staging` fica por fazer depois da fusão. | Equipa KAMBÁ (redigido por agente) |
+| 1.81 | Dezembro 2026 | **KAM-365** acrescentado (seguimento do KAM-067, para revisão do fundador; não implementado): o gate 6 (`compose-prod-egress`) levanta o compose de produção no CI e puxa o Envoy e o pgvector do Docker Hub, fora da cobertura do espelho. O `Bloqueia` do KAM-067 ganha o KAM-365. A contagem viva do backlog na nota do `assert` passa a **365**. | Equipa KAMBÁ (redigido por agente) |
+| 1.82 | Dezembro 2026 | **KAM-365**, primeiro critério: os composes dos gates 5 e 6 puxam as imagens pelo espelho no GHCR, por uma sobreposição só no CI (`COMPOSES_DO_CI`); o reapontar dos composes e manifestos de staging e produção fica por fazer, à espera da credencial do nó. | Equipa KAMBÁ |

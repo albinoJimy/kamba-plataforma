@@ -102,9 +102,15 @@ class TestAExcepcaoDeValidacao(unittest.TestCase):
         with self.assertRaises(DestinoNegado):
             self._autorizar(None)
 
+    def test_a_conversa_do_router_tambem_passa_com_a_excepcao(self) -> None:
+        # KAM-363: o `router` do Vendedor, pela linha `pendente` da loja ficticia.
+        self._autorizar(self.EXCEPCAO, "conversa")
+        with self.assertRaises(DestinoNegado):
+            self._autorizar(None, "conversa")
+
     def test_as_outras_finalidades_do_servico_continuam_negadas(self) -> None:
         for finalidade in destinos_mod.FINALIDADES:
-            if finalidade == "classificacao_de_catalogo":
+            if finalidade in ("classificacao_de_catalogo", "conversa"):
                 continue
             with self.subTest(finalidade), self.assertRaises(DestinoNegado):
                 self._autorizar(self.EXCEPCAO, finalidade)

@@ -149,12 +149,14 @@ class TestAPortaComAExcepcao(unittest.TestCase):
                     ).autorizado
                 )
 
-    def test_so_a_finalidade_de_catalogo(self) -> None:
+    def test_so_as_finalidades_de_catalogo_e_de_conversa(self) -> None:
+        # Literais, e nao a constante do alvo: o KAM-363 acrescentou a `conversa`
+        # por decisao do fundador, e mais nenhuma entra sem outra.
         for finalidade in FINALIDADES:
             with self.subTest(finalidade):
                 self.assertIs(
                     avaliar_destino([linha()], FORNECEDOR, finalidade, EXCEPCAO).autorizado,
-                    finalidade == "classificacao_de_catalogo",
+                    finalidade in ("classificacao_de_catalogo", "conversa"),
                 )
 
     def test_so_o_fornecedor_da_opcao(self) -> None:
@@ -180,8 +182,10 @@ class TestAPortaComAExcepcao(unittest.TestCase):
 class CursorFalso:
     """Responde pelo **texto** da instrucao, e guarda o que foi pedido."""
 
-    def __init__(self, lojas=(LOJA,), linhas=()) -> None:
+    def __init__(self, lojas=(LOJA,), linhas=(), finalidade=FINALIDADE_CLASSIFICACAO) -> None:
         self.lojas, self.linhas = list(lojas), list(linhas)
+        #: A finalidade das linhas guardadas: o DELETE so apaga com ela (KAM-363).
+        self.finalidade = finalidade
         self.pedidos: list[tuple[str, tuple]] = []
         self._resposta: list = []
 
@@ -196,7 +200,7 @@ class CursorFalso:
         elif "DELETE FROM platform.tenant_destinations" in sql:
             self._resposta = [
                 (l[0],) for l in self.linhas
-                if l[0] == parametros[0] and parametros[1:3] == (LOJA, FINALIDADE_CLASSIFICACAO)
+                if l[0] == parametros[0] and parametros[1:3] == (LOJA, self.finalidade)
                 and (l[3] == parametros[3] or "status = %s" not in sql)
                 and (l[6] or "AND apd_ref IS NULL AND contrato_ref IS NULL" not in " ".join(sql.split()))
             ]
@@ -251,8 +255,12 @@ class TestOComando(unittest.TestCase):
     ARGUMENTOS = (
         "--loja", LOJA, "--fornecedor", FORNECEDOR, "--pais", "US",
         "--retencao-zero", "nao", "--sem-treino", "nao",
+        "--finalidade", "classificacao_de_catalogo",
     )
-    RETIRAR = ("--loja", LOJA, "--fornecedor", FORNECEDOR, "--pais", "US", "--retirar")
+    RETIRAR = (
+        "--loja", LOJA, "--fornecedor", FORNECEDOR, "--pais", "US",
+        "--finalidade", "classificacao_de_catalogo", "--retirar",
+    )
 
     def correr(self, cursor, argumentos=ARGUMENTOS, ambiente=None):
         ligacao = LigacaoFalsa(cursor)
@@ -280,6 +288,20 @@ class TestOComando(unittest.TestCase):
         auditada = next(p for s, p in cursor.pedidos if "audit_append" in s)
         self.assertEqual(auditada[:3], (LOJA, comando.ACTOR, "destino-novo"))
         self.assertEqual(registo[-1]["outcome"], "destino_de_validacao_escrito")
+
+    def test_a_finalidade_de_conversa_escreve_e_audita_a_dela(self) -> None:
+        # KAM-363: a linha do `router` do Vendedor, procurada, escrita e auditada
+        # com a finalidade pedida, e nunca a de catalogo.
+        cursor = CursorFalso()
+        argumentos = (*self.ARGUMENTOS[:-1], "conversa")
+        codigo, _, _, _ = self.correr(cursor, argumentos)
+        self.assertEqual(codigo, 0)
+        procurada = next(p for s, p in cursor.pedidos if s.lstrip().startswith("SELECT d.id"))
+        self.assertEqual(procurada[-1], "conversa")
+        escrita = next(p for s, p in cursor.pedidos if "INSERT" in s)
+        self.assertEqual(escrita[3], "conversa")
+        auditada = next(p for s, p in cursor.pedidos if "audit_append" in s)
+        self.assertEqual(json.loads(auditada[3])["purpose"], "conversa")
 
     def test_os_booleanos_sao_os_que_o_operador_declarou(self) -> None:
         cursor = CursorFalso()
@@ -349,6 +371,17 @@ class TestOComando(unittest.TestCase):
         self.assertEqual(cursor.escritas(), ["DELETE", "audit_append"])
         self.assertEqual(registo[-1]["outcome"], "destino_de_validacao_retirado")
 
+    def test_retirar_a_da_conversa_apaga_e_audita_com_a_finalidade_dela(self) -> None:
+        # KAM-363, achado 5 da revisao: o DELETE e a auditoria levam a finalidade
+        # pedida, e um retirar com a do catalogo nao apagava a linha da conversa.
+        cursor = CursorFalso(linhas=[existente()], finalidade="conversa")
+        argumentos = tuple("conversa" if a == "classificacao_de_catalogo" else a for a in self.RETIRAR)
+        codigo, _, _, registo = self.correr(cursor, argumentos)
+        self.assertEqual(codigo, 0)
+        self.assertEqual(registo[-1]["outcome"], "destino_de_validacao_retirado")
+        auditada = next(p for s, p in cursor.pedidos if "audit_append" in s)
+        self.assertEqual(json.loads(auditada[3])["purpose"], "conversa")
+
     def test_a_auditoria_distingue_escrever_de_retirar(self) -> None:
         """As duas linhas do `audit_log` so diferem pelo resumo."""
         resumos = []
@@ -385,6 +418,10 @@ class TestOComando(unittest.TestCase):
             (*self.ARGUMENTOS[:5], "usa", *self.ARGUMENTOS[6:]),
             (*self.ARGUMENTOS[:3], "Mau Nome", *self.ARGUMENTOS[4:]),
             (*self.ARGUMENTOS[:9], "talvez"),
+            (*self.ARGUMENTOS[:-1], "visao"),
+            (*self.ARGUMENTOS[:-1], "conteudo"),
+            self.ARGUMENTOS[:-2],
+            tuple(a for a in self.RETIRAR if a not in ("--finalidade", "classificacao_de_catalogo")),
         )
         for argumentos in maus:
             with self.subTest(argumentos):

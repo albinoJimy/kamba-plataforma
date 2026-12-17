@@ -5862,6 +5862,22 @@ MUTACOES = [
      AGR_UNIT),
     # A segunda barreira do criterio 2 desaparece: o PAN cru fica em todos os
     # *checkpoints* do turno, e nao so no de entrada.
+    ('KAM-364: o destino_negado da guarda volta a degradar', AG_VEN_NOS,
+     '                if motivo_da_falha == MOTIVO_DESTINO:\n                    # KAM-364',
+     '                if False:\n                    # KAM-364',
+     AGR_UNIT),
+    # KAM-364: sem destino, a guarda volta a degradar o turno, e «ola» volta ao
+    # fora de ambito com o botao de colega (medido em staging a 2026-12-16).
+    ('KAM-364: o classify volta ao modelo depois do sem_destino', AG_VEN_NOS,
+     '        if intencao is None and deps.classificador is not None and not _sem_destino(estado):',
+     '        if intencao is None and deps.classificador is not None:',
+     AGR_UNIT),
+    # Com a guarda negada, o classify voltava ao modelo: duas linhas por turno.
+    ('KAM-364: o destino_negado do classify volta a degradar', AG_VEN_NOS,
+     '                if motivo != MOTIVO_DESTINO:\n                    return _degradar(deps, estado, motivo, botao, texto)',
+     '                if True:\n                    return _degradar(deps, estado, motivo, botao, texto)',
+     AGR_UNIT),
+    # O destino negado so no classify (guarda decidida pelas regras) degradava o turno.
     ('guardas: o classificador volta a poder dizer card_data', AG_VEN_NOS,
      '    return (escolhido if escolhido in VEREDICTOS_DO_CLASSIFICADOR else None), None',
      '    return (escolhido if escolhido in guardas.VEREDICTOS else None), None',
