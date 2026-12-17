@@ -773,8 +773,17 @@ services:
       # nao as nomeia (`tools/compose_prod/tests/test_llm_staging.py`).
       KAMBA_DADOS_DA_LOJA: ficticios
       KAMBA_VALIDACAO_DESTINO_LLM: anthropic
+      # KAM-366: a fixture sintetica de go-live, montada so em `staging`, para o gate do
+      # KAM-069 (`avaliar_go_live`/`exigir_go_live`) correr fora de `prod` sobre dados
+      # sinteticos, com a proteccao intacta. Em `prod` fica AUSENTE e o `exigir_ambiente`
+      # aborta o arranque se la for declarada (criterio 8; o canario do `test_destinos`
+      # prova-o). *Proposta*: os valores da fixture e o caminho canonico de activacao
+      # (este gate vs o `advance_case` da loja) sao decisoes do fundador (KAM-366).
+      KAMBA_GOLIVE_SINTETICO: /etc/kamba/golive/sintetico.conf
     volumes:
       - ../../llm/staging:/etc/kamba/llm:ro
+      # KAM-366: a fixture `chave = valor` acima. Nao e segredo e nao guarda nenhum.
+      - ../../infra/golive/staging/sintetico.conf:/etc/kamba/golive/sintetico.conf:ro
     deploy:
       replicas: 2
     networks:

@@ -77,6 +77,8 @@ items:
                   value: "5432"
                 - name: "KAMBA_ENV"
                   value: "staging"
+                - name: "KAMBA_GOLIVE_SINTETICO"
+                  value: "/etc/kamba/golive/sintetico.conf"
                 - name: "KAMBA_HND_URL"
                   value: "http://worker-canal-hnd:3026"
                 - name: "KAMBA_JORNADA_DO_VENDEDOR"
@@ -126,6 +128,10 @@ items:
                 - mountPath: "/etc/kamba/llm"
                   name: "ficheiros-0"
                   readOnly: true
+                - mountPath: "/etc/kamba/golive/sintetico.conf"
+                  name: "ficheiros-1"
+                  readOnly: true
+                  subPath: "sintetico.conf"
                 - mountPath: "/run/kamba"
                   name: "segredos"
                   readOnly: true
@@ -156,6 +162,12 @@ items:
                     path: "precos.yaml"
                 name: "agr-ficheiros"
               name: "ficheiros-0"
+            - configMap:
+                items:
+                  - key: "1-sintetico.conf"
+                    path: "sintetico.conf"
+                name: "agr-ficheiros"
+              name: "ficheiros-1"
             - name: "segredos"
               projected:
                 defaultMode: 288
