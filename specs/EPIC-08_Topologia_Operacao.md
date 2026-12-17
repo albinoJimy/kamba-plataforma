@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.94 |
+| Versão | 1.95 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -89,6 +89,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | KAM-344 | O projecto Doppler passa a `kamba`, e os ambientes separam-se pelo par (projecto, configuração) | fix | S | P1 | KAM-075, KAM-342 |
 | KAM-366 | A fixture sintética de go-live em `staging`: o ficheiro de ambientes sintéticos e a variável `KAMBA_GOLIVE_SINTETICO` ligada, para o gate do KAM-069 correr fora de `prod` | feature | S | P1 | — |
 | KAM-367 | A conta e a caixa de entrada sintéticas do Chatwoot em `staging`: o handoff, o concierge e a revogação do off-boarding exercitados com dados fictícios | feature | M | P1 | — |
+| KAM-370 | A medição viva em `staging` do go-live sintético e do atendimento: o gate do KAM-366 corrido com consumidor em tempo de execução, e o handoff, o concierge e a revogação do off-boarding do KAM-367 medidos contra um Chatwoot em execução | feature | M | P1 | KAM-366, KAM-367 |
 
 ---
 
@@ -6827,3 +6828,4 @@ Medido na árvore do ramo `feature/KAM-344-projecto-kamba-no-cofre`, sobre a `ma
 | 1.92 | Dezembro 2026 | **KAM-268 fechado sem entrega**, por decisão do fundador de 2026-12-15 («Sim, fecha-o»): substituído pela E3 (o ticket que a sessão da E3 abre), a conversa sintética contra o *staging* real. As onze caixas ficam devolvidas à E3. | Equipa KAMBÁ |
 | 1.93 | Dezembro 2026 | O `Bloqueia` do **KAM-272** ganha o **KAM-351** (EPIC-02), que corre a jornada do cliente depois do `aplicar` como gate G2 em aviso. O fecho do **KAM-268** nomeia o ticket da E3 que o substitui: o KAM-351. | Equipa KAMBÁ |
 | 1.94 | Dezembro 2026 | **KAM-366** e **KAM-367** acrescentados, da auditoria de paridade `staging`↔`prod` de 2026-12-16 (decisão do fundador: «dados sintéticos; não desligar a protecção»). O KAM-366 cria a fixture sintética de go-live e liga `KAMBA_GOLIVE_SINTETICO` em `staging`, para o gate do KAM-069 correr fora de `prod`; o KAM-367 semeia a conta e a *inbox* sintéticas do Chatwoot, para o handoff, o concierge e a revogação do off-boarding. Ambos **por implementar**, para revisão do fundador. Sem arestas recíprocas (`Dependências: —`). | Equipa KAMBÁ |
+| 1.95 | Dezembro 2026 | **KAM-370** acrescentado, da medição viva em `staging` (G3) que o KAM-366 e o KAM-367 deixaram por fazer. Liga um consumidor em tempo de execução ao gate de go-live do KAM-366 e mede-o vivo, mede o handoff, o concierge e a revogação do off-boarding do KAM-367 contra um Chatwoot em execução, e reconfirma a HIPÓTESE do KAM-294 (medida a 200 na evidência do KAM-233). **Por implementar — ticket para revisão do fundador.** Depende do KAM-366 e do KAM-367, com o `Bloqueia` recíproco dos dois actualizado. Escrito como KAM-368 e renumerado para KAM-370 na integração, depois de fundido o #467. | Equipa KAMBÁ |
