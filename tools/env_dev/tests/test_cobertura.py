@@ -249,7 +249,9 @@ class TestPassoDaBase(unittest.TestCase):
         )
         self.assertEqual(
             [x.argumentos for x in runtime if x.nome == "COPY"],
-            ["--from=deps /install /usr/local", "db/*.py db/", "db/migrations db/migrations"],
+            ["--from=deps /install /usr/local",
+             "libs/py-core/src/kamba_core libs/py-core/src/kamba_core",
+             "db/*.py db/", "db/migrations db/migrations"],
         )
         self.assertEqual([x.argumentos for x in runtime if x.nome == "WORKDIR"], ["/app"])
 

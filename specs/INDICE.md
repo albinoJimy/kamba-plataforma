@@ -3,7 +3,7 @@
 **Produto:** KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para o mercado angolano
 **Natureza:** Produto/plataforma standalone (sem cliente institucional)
 **Documentos-fonte:** conjunto técnico [`../docs/tecnica/`](../docs/tecnica/INDICE.md) e [`../docs/exploracao/14-tese-minima-e-plano-de-validacao.md`](../docs/exploracao/14-tese-minima-e-plano-de-validacao.md)
-**Versão do conjunto:** 1.184
+**Versão do conjunto:** 1.185
 **Data de emissão:** Outubro de 2026
 **Classificação:** Documento de Referência — Interno
 **Estado:** backlog **proposto** (nenhum ticket ratificado; ver `00_KAMBA_Carta.md` §6)
@@ -12,7 +12,7 @@
 
 ## 1. Propósito
 
-Este conjunto materializa o **backlog executável** da KAMBÁ para a **Fase 0 (Fundação / esqueleto andante)** e a **Fase 1 (Piloto)**. Decompõe o trabalho em **370 tickets atómicos (KAM-001 a KAM-370)** distribuídos por **11 epics** (KAM-111 a KAM-117 foram acrescentados na consolidação, e o KAM-128 a KAM-148, e o KAM-149 depois dela; todos pertencem aos epics indicados no §3.1), cada um com critérios de aceitação SMART, Definition of Done, testes requeridos e prompt de handoff para o **Claude Code (CLI)**.
+Este conjunto materializa o **backlog executável** da KAMBÁ para a **Fase 0 (Fundação / esqueleto andante)** e a **Fase 1 (Piloto)**. Decompõe o trabalho em **371 tickets atómicos (KAM-001 a KAM-371)** distribuídos por **11 epics** (KAM-111 a KAM-117 foram acrescentados na consolidação, e o KAM-128 a KAM-148, e o KAM-149 depois dela; todos pertencem aos epics indicados no §3.1), cada um com critérios de aceitação SMART, Definition of Done, testes requeridos e prompt de handoff para o **Claude Code (CLI)**.
 
 O que **não** está aqui: a Fase 2 (Clusters) e a Fase 3 (Escala). Esses epics (geo e logística, estafetas, analytics e Score, índice federado, AdsEngine, vitrine SEO, API pública, Fluxo B) só se escrevem quando o **Gate do Piloto (KAM-110)** for verde. Está declarado em §6.
 
@@ -56,11 +56,11 @@ O backlog é a interface entre o conjunto técnico (`../docs/tecnica/`) e a exec
 | EPIC-05 Pagamentos e Billing | KAM-052 – KAM-060, KAM-175, KAM-197, KAM-277, KAM-278, KAM-288, KAM-289, KAM-297, KAM-298, KAM-318, KAM-368 | 19 | 0–1 |
 | EPIC-06 Índice e Pesquisa | KAM-061 – KAM-064, KAM-193, KAM-199, KAM-212, KAM-355, KAM-356 | 9 | 1 |
 | EPIC-07 Segurança e Conformidade | KAM-065 – KAM-074, KAM-112, KAM-113, KAM-149, KAM-189, KAM-205, KAM-274, KAM-286, KAM-300, KAM-363, KAM-365 | 20 | 0–1 |
-| EPIC-08 Topologia e Operação | KAM-075 – KAM-085, KAM-187, KAM-188, KAM-242, KAM-249, KAM-257, KAM-259 – KAM-273, KAM-276, KAM-280, KAM-281, KAM-285, KAM-293, KAM-294, KAM-296, KAM-308, KAM-309, KAM-310, KAM-319, KAM-321, KAM-322, KAM-328, KAM-342, KAM-344, KAM-366, KAM-367, KAM-370 | 50 | 0–1 |
+| EPIC-08 Topologia e Operação | KAM-075 – KAM-085, KAM-187, KAM-188, KAM-242, KAM-249, KAM-257, KAM-259 – KAM-273, KAM-276, KAM-280, KAM-281, KAM-285, KAM-293, KAM-294, KAM-296, KAM-308, KAM-309, KAM-310, KAM-319, KAM-321, KAM-322, KAM-328, KAM-342, KAM-344, KAM-366, KAM-367, KAM-370, KAM-371 | 51 | 0–1 |
 | EPIC-09 Onboarding e Governação | KAM-086 – KAM-099, KAM-116, KAM-117, KAM-190 – KAM-192, KAM-195, KAM-196, KAM-198, KAM-200, KAM-201, KAM-203, KAM-206 – KAM-210, KAM-218 – KAM-219, KAM-225, KAM-233, KAM-236, KAM-239, KAM-240, KAM-248, KAM-253, KAM-254, KAM-304, KAM-332, KAM-339 | 43 | 1 |
 | EPIC-10 Spikes, Validação e Gates | KAM-100 – KAM-110 | 11 | 0–1 |
 | EPIC-11 Módulos de Entrada | KAM-118 – KAM-127, KAM-211, KAM-215 – KAM-217, KAM-220 – KAM-224, KAM-226 – KAM-228, KAM-230 – KAM-232, KAM-234, KAM-237, KAM-238, KAM-241, KAM-243 – KAM-246, KAM-251, KAM-252, KAM-255, KAM-256, KAM-303 | 38 | 1 |
-| **TOTAL** | **KAM-001 – KAM-370** | **370** | — |
+| **TOTAL** | **KAM-001 – KAM-371** | **371** | — |
 
 ### 3.2 Fases
 
@@ -395,7 +395,8 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-344 | O projecto Doppler passa a `kamba`, e os ambientes separam-se pelo par (projecto, configuração) | fix | S | P1 | 1 | KAM-075, KAM-342 |
 | KAM-366 | A fixture sintética de go-live em `staging`: o ficheiro de ambientes sintéticos e a variável `KAMBA_GOLIVE_SINTETICO` ligada, para o gate do KAM-069 correr fora de `prod` | feature | S | P1 | 1 | — |
 | KAM-367 | A conta e a caixa de entrada sintéticas do Chatwoot em `staging`: o handoff, o concierge e a revogação do off-boarding exercitados com dados fictícios | feature | M | P1 | 1 | — |
-| KAM-370 | A medição viva em `staging` do go-live sintético e do atendimento: o gate do KAM-366 corrido com consumidor em tempo de execução, e o handoff, o concierge e a revogação do off-boarding do KAM-367 medidos contra um Chatwoot em execução | feature | M | P1 | 1 | KAM-366, KAM-367 |
+| KAM-370 | A medição viva em `staging` do go-live sintético e do atendimento: o gate do KAM-366 corrido com consumidor em tempo de execução, e o handoff, o concierge e a revogação do off-boarding do KAM-367 medidos contra um Chatwoot em execução | feature | M | P1 | 1 | KAM-366, KAM-367, KAM-371 |
+| KAM-371 | Activação do gate de go-live: dar a `exigir_go_live` um consumidor em tempo de execução na transição do tenant para `ativo` | feature | S | P1 | 1 | — |
 
 ### EPIC-09 — Onboarding e Governação
 
@@ -727,3 +728,4 @@ Um defeito encontrado fora do escopo não é corrigido no meio de outro ticket: 
 | 1.182 | Dezembro 2026 | **KAM-366** e **KAM-367** acrescentados ao **EPIC-08** (1.94), da auditoria de paridade `staging`↔`prod` de 2026-12-16 e da decisão do fundador da mesma data («dados sintéticos; não desligar a protecção»). **NÃO implementados — tickets para revisão do fundador.** O KAM-366 cria a fixture sintética de go-live (`KAMBA_GOLIVE_SINTETICO`) e liga-a em `staging`, para o gate do KAM-069 correr fora de `prod`; o KAM-367 semeia a conta e a *inbox* sintéticas do Chatwoot, para o handoff, o concierge e a revogação do off-boarding. 367 tickets; gama contígua depois de fundido o KAM-365 (#462). **Superfícies:** as duas linhas do §4, a gama e a contagem do §1, a linha do EPIC-08 (**49**) e o TOTAL do §3.1, a «Tabela Resumo» do EPIC-08, o `../README.md` e a prosa do `EPIC-07`. **Sem arestas recíprocas:** ambos com `Dependências: —`. | Equipa KAMBÁ |
 | 1.183 | Dezembro 2026 | **KAM-368** acrescentado ao **EPIC-05** (1.35) e **KAM-369** ao **EPIC-02** (1.59), pedidos pelo fundador a 2026-12-17 depois do teste do «paguei» em `staging`. **Não implementados — tickets para o fundador.** O KAM-368: o aviso ao dono de um pagamento declarado perde-se em silêncio com a janela do dono fechada (a via é decisão do fundador). O KAM-369: 16 `conversation.mode_changed` v3 presos na outbox como `envelope_invalido`, com causa por medir. O `Bloqueia` do KAM-318 ganha o KAM-368 e o do KAM-333 o KAM-369. O §3.1 passa a 369. | Equipa KAMBÁ (redigido por agente) |
 | 1.184 | Dezembro 2026 | **KAM-370** acrescentado ao **EPIC-08** (1.95), da medição viva em `staging` (G3) que o KAM-366 e o KAM-367 deixaram por fazer na entrega de 2026-12-17. **NÃO implementado — ticket para revisão do fundador.** Liga um consumidor em tempo de execução ao gate de go-live do KAM-366 e mede-o vivo em `staging`, mede o handoff, o concierge e a revogação do off-boarding do KAM-367 contra um Chatwoot em execução, e reconfirma a HIPÓTESE do KAM-294 (medida a 200 na evidência do KAM-233); o *token* da plataforma Chatwoot e a chave do fornecedor LLM ficam nomeados como bloqueio. **Escrito como KAM-368 e renumerado para KAM-370 na integração**, depois de fundido o #467 (KAM-368/369): gama contígua. **Superfícies:** a linha do §4, a gama e a contagem do §1, a linha do EPIC-08 (**50**) e o TOTAL do §3.1, a «Tabela Resumo» do EPIC-08, o `../README.md` e a prosa do `EPIC-07`. **Arestas recíprocas:** o `Bloqueia` do KAM-366 e do KAM-367 ganha o KAM-370. | Equipa KAMBÁ |
+| 1.185 | Dezembro 2026 | **KAM-371** acrescentado ao **EPIC-08** (1.96), da activação do gate de go-live (opção A do fundador de 2026-12-17): dá a `exigir_go_live` (KAM-069) um consumidor em tempo de execução (`destinos/dbapi.py:avisos_de_go_live`) na transição do tenant para `ativo`, chamado pelos semeadores `db/loja_staging.py` e `db/semente_dev.py` antes do `advance_case`. **Entregue com código — para revisão do fundador, sem fundir.** Lê o estado do tenant (destinos por `destinos_do_tenant`, DPA por `contract_acceptance`; o mapa de tratamentos fica `None`, que em `prod` é recusa e fora dele aviso), levanta `GoLiveNegado` em `prod` e devolve avisos fora dele; a imagem `db/Dockerfile` passa a trazer `kamba_core` por `PYTHONPATH` (sem dependências novas), e o `../docs/adr/ADR-L017-activacao-do-gate-de-go-live.md` regista a decisão e mata as alternativas B (`onboarding_gate` na base) e C (serviço dedicado). **Assenta sobre o KAM-370 (#468), por fundir:** a gama é contígua (370, 371) e o #468 funde primeiro. **Superfícies:** a linha do §4, a gama e a contagem do §1, a linha do EPIC-08 (**51**) e o TOTAL do §3.1, a «Tabela Resumo» do EPIC-08, o `../README.md` e a prosa do `EPIC-07`. **Aresta recíproca:** o `Dependências` do KAM-370 ganha o KAM-371 (o `Bloqueia` do KAM-371). | Equipa KAMBÁ |

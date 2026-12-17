@@ -399,6 +399,15 @@ def semear_base(como: Como, kid: str, numero: str, conta_meta: str, activar: boo
                 c.execute("SELECT platform.advance_case(%s, %s, %s)", (CASO, evento, ACTOR))
         c.execute("SELECT fase FROM platform.onboarding_case WHERE id = %s", (CASO,))
         if activar and c.fetchone()[0] == FASE_ANTES_DE_ACTIVAR:
+            # O *gate* de go-live (KAM-069, criterio 8) antes de o caso passar a
+            # `ativo`: o consumidor em runtime que o KAM-371 (opcao A do fundador)
+            # ligou a esta transicao. Le o estado do tenant (destinos, DPA; o mapa
+            # de tratamentos nao vive numa coluna — fica `None`). Em `staging` as
+            # faltas sao avisos e o caso avanca; em `prod` levantaria `GoLiveNegado`
+            # aqui, antes do `advance_case` (ADR-L017).
+            from kamba_core.destinos.dbapi import avisos_de_go_live
+            for aviso in avisos_de_go_live(c, AMBIENTE, TENANT):
+                print(f"loja_staging: aviso de go-live: {aviso}", file=sys.stderr)
             c.execute("SELECT platform.advance_case(%s, %s, %s)", (CASO, CAMINHO_DO_CASO[-1], ACTOR))
         c.execute(
             "INSERT INTO platform.trust_level (tenant_id, nivel, tecto_pedido_minor, motivo, actor, "

@@ -44,6 +44,7 @@ from kamba_core.destinos import (
     exigir_ambiente,
     exigir_go_live,
 )
+from kamba_core.destinos.dbapi import avisos_de_go_live
 
 TENANT = "11111111-1111-4111-8111-111111111111"
 OUTRO = "22222222-2222-4222-8222-222222222222"
@@ -601,6 +602,59 @@ class TestFixtureSinteticaDeStaging(unittest.TestCase):
             exigir_ambiente(AMBIENTE_PROD, {VARIAVEL_SINTETICOS: str(self.FIXTURE)})
         # Fora de `prod`, a mesma declaracao e aceite (o `staging` do compose).
         exigir_ambiente("staging", {VARIAVEL_SINTETICOS: str(self.FIXTURE)})
+
+
+class TestAvisosDeGoLive(unittest.TestCase):
+    """KAM-371: o consumidor em runtime no sitio da activacao (opcao A).
+
+    Prova, sem base de dados, que `avisos_de_go_live` le o estado do tenant pelo
+    cursor e corre o *gate*: em `prod` levanta, fora de `prod` devolve avisos. O
+    `advance_case` que o chama fica provado pelas suites da base (`db/tests/`); o
+    que aqui se fixa e o comportamento do consumidor sobre um cursor.
+    """
+
+    class _Cursor:
+        """Um cursor DB-API falso: zero destinos registados e um DPA a escolha.
+
+        Zero destinos e o estado real dos semeadores — nenhum deles escreve
+        `platform.tenant_destinations` —, e por isso nao e falta de destino.
+        """
+
+        def __init__(self, dpa_aceite: bool) -> None:
+            self._dpa_aceite = dpa_aceite
+            self._dpa = False
+            self.description = [("provider",), ("purpose",), ("status",), ("tem_apd_ref",)]
+
+        def execute(self, sql: str, _params: object) -> None:
+            self._dpa = "contract_acceptance" in sql
+
+        def fetchall(self) -> list[object]:
+            return []
+
+        def fetchone(self) -> tuple[object, ...]:
+            return (self._dpa_aceite,) if self._dpa else ()
+
+    def test_staging_avisa_e_nao_levanta(self) -> None:
+        # Com DPA aceite e sem destinos, so falta a referencia do mapa (None).
+        avisos = avisos_de_go_live(self._Cursor(True), "staging", TENANT)
+        self.assertEqual(len(avisos), 1)
+        self.assertIn("mapa", avisos[0])
+        self.assertIn("fora de", avisos[0])
+
+    def test_prod_levanta_go_live_negado(self) -> None:
+        with self.assertRaises(GoLiveNegado) as apanhado:
+            avisos_de_go_live(self._Cursor(True), AMBIENTE_PROD, TENANT)
+        self.assertEqual({f.especie for f in apanhado.exception.faltas}, {"mapa"})
+
+    def test_sem_dpa_junta_a_falta_do_dpa(self) -> None:
+        avisos = avisos_de_go_live(self._Cursor(False), "staging", TENANT)
+        self.assertEqual(len(avisos), 2)  # DPA e mapa
+        self.assertTrue(any("DPA" in a for a in avisos))
+        self.assertTrue(any("mapa" in a for a in avisos))
+
+    def test_mapa_ref_conhecido_passa_em_staging(self) -> None:
+        # Quando o chamador souber o mapa (forma canonica), nada falta.
+        self.assertEqual(avisos_de_go_live(self._Cursor(True), "staging", TENANT, MAPA), ())
 
 
 class TestDominios(unittest.TestCase):
