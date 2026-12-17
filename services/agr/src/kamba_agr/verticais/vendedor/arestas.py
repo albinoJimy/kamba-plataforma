@@ -103,7 +103,9 @@ from langgraph.graph import END, START
 #: *patch*; nao e *major* (um *checkpoint* da 1.5.0 le-se sem ele). **Sem nos,
 #: arestas nem avisos novos**: a resposta so com a referencia vai pela intencao
 #: `encomenda` (aresta 14 -> `order_status`).
-VERSAO_DO_GRAFO: Final = "1.6.0"
+#: **1.6.1:** o aviso `PAGAMENTO_JA_PAGO` (emenda de 17-12 ao KAM-318); *patch*,
+#: como a 1.3.2 que trouxe os dois do pagamento: sem campo, no nem aresta.
+VERSAO_DO_GRAFO: Final = "1.6.1"
 
 #: O numero de linhas da tabela de §7.3. Afirma-se para que o numero do criterio
 #: 1 continue verificavel depois de alguem perceber que as arestas sao mais.
@@ -280,10 +282,13 @@ AVISOS_DO_ORCAMENTO: Final = (
 #: * `PAGAMENTO_DECLARADO` — a `declarar_pagamento` registou o «paguei» (ou ja o
 #:   tinha registado); a frase e o `AVISOS.aoCliente` do `manual.ts`;
 #: * `PAGAMENTO_QUAL_PEDIDO` — o contacto tem mais de um pedido a espera de
-#:   pagamento manual, e nao disse qual.
+#:   pagamento manual, e nao disse qual;
+#: * `PAGAMENTO_JA_PAGO` — o numero dado e de um pedido do contacto ja pago (so
+#:   com a `KAMBA_PAGUEI_ESCOLHE_O_PEDIDO`; texto aprovado pelo fundador a 2026-12-17).
 PAGAMENTO_DECLARADO: Final = "PAGAMENTO_DECLARADO"
 PAGAMENTO_QUAL_PEDIDO: Final = "PAGAMENTO_QUAL_PEDIDO"
-AVISOS_DO_PAGAMENTO: Final = (PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO)
+PAGAMENTO_JA_PAGO: Final = "PAGAMENTO_JA_PAGO"
+AVISOS_DO_PAGAMENTO: Final = (PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO)
 
 #: O dominio fechado de `state.avisos` (emenda 1.40, mais o do KAM-037 e os tres
 #: do KAM-062). Os sete primeiros sao erros tipados do §6.5 que o §6.5 manda o

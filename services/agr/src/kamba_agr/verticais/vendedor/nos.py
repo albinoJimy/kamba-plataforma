@@ -86,7 +86,7 @@ from ...tls.erros import (
 )
 from ...tls.com import ENTREGA_DO_PILOTO
 from ...tls.pagamento_manual import AO_CLIENTE_SEM_NUMERO
-from ...tls.pagamento_manual import DECLARADO, JA_DECLARADO, QUAL_PEDIDO
+from ...tls.pagamento_manual import DECLARADO, JA_DECLARADO, JA_PAGO, QUAL_PEDIDO
 from ...tls.vendedor import LIMITE_DA_QUERY
 from ...validador.render import BlocoInvalidoError, NomeComPrecoError, Oferta, renderizar
 from ...validador.veredicto import Policy, medir_validacao, validar
@@ -100,6 +100,7 @@ from .arestas import (
     ORCAMENTO_INDISPONIVEL,
     ORCAMENTO_PEDIDO,
     PAGAMENTO_DECLARADO,
+    PAGAMENTO_JA_PAGO,
     PAGAMENTO_QUAL_PEDIDO,
     PERGUNTAS_DO_IDX,
     PESQUISA_EXPIRADA,
@@ -362,6 +363,8 @@ FRASE_DO_AVISO: Final = {
         "Tem mais de um pedido à espera de pagamento. Diga-me a referência do "
         "pedido que pagou."
     ),
+    # Emenda de 17-12 ao KAM-318: aprovado pelo fundador, «Sim, aprovo o texto».
+    PAGAMENTO_JA_PAGO: "Esse pedido já está pago.",
 }
 
 #: KAM-290. A frase do aviso quando o **mesmo** turno mostra o carrinho que esta
@@ -2674,6 +2677,15 @@ async def _declarar_pagamento(
             if deps.paguei_escolhe_o_pedido:
                 delta["pedido_por_escolher"] = {"em": deps.relogio()}
             return delta
+        if desfecho == JA_PAGO:
+            # So nasce com a flag (`declarar`), e fecha a pergunta como o declarado.
+            # O estado que a tool leu vai no `draft.dados`: e o que a guarda de
+            # saida aceita como evento para a frase dizer «pago».
+            return {
+                "avisos": _avisos_com(estado, PAGAMENTO_JA_PAGO),
+                "pedido_por_escolher": None,
+                "draft": {"dados": {"estado": resultado.data.get("estado")}},
+            }
         if desfecho in (DECLARADO, JA_DECLARADO):
             declarado: dict[str, Any] = {"avisos": _avisos_com(estado, PAGAMENTO_DECLARADO)}
             if deps.paguei_escolhe_o_pedido:
@@ -3089,9 +3101,10 @@ def _blocos_dos_dados(estado: Mapping[str, Any]) -> list[dict[str, Any]]:
         valor = str(dados.get(campo) or "").strip()
         if valor and not _DIGITO.search(valor):
             blocos.append({"type": "text", "text": valor})
-    # O estado da encomenda diz-se por frase, nunca pela palavra da base.
+    # O estado da encomenda diz-se por frase, nunca pela palavra da base. Com o
+    # `PAGAMENTO_JA_PAGO` a frase do aviso ja o diz: duas eram a mesma coisa.
     frase = FRASE_DO_ESTADO.get(str(dados.get("estado") or ""))
-    if frase is not None:
+    if frase is not None and PAGAMENTO_JA_PAGO not in (estado.get("avisos") or ()):
         blocos.append({"type": "text", "text": frase})
     return blocos
 

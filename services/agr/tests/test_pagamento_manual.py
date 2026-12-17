@@ -288,6 +288,104 @@ class TestAEscolhaDaCobranca(_ComCursor):
         self.assertEqual(self.avisos, [])
 
 
+class TestOPedidoJaPago(_ComCursor):
+    """O numero de um pedido ja pago, na resposta ao «qual pedido?» (`staging`, 2026-12-17).
+
+    O cliente deu o numero do pedido que o dono acabara de confirmar: nao e
+    candidato, e o «qual pedido?» voltava. Com a flag, o `declarar` ve se o
+    numero e de um pedido **do proprio contacto** ja pago.
+    """
+
+    def _declarar(self, pago=("paga",), escolher=True, pedido=OUTRO_NUMERO, cobrancas=None):
+        respostas = TestADeclaracao._respostas(  # type: ignore[arg-type]
+            self,
+            cobrancas
+            or [(COBRANCA, NUMERO, "emitida"), (str(uuid.uuid4()), "M9N2B3C4", "emitida")],
+        )
+        respostas[pm.SQL_PEDIDO_DO_CONTACTO] = [pago]
+        cursor = self._com(respostas)
+        declaracao = pm.declarar(
+            None, TENANT, CLIENTE, "wamid.C", pedido, AGORA, escolher_por_declarar=escolher
+        )
+        return declaracao, cursor
+
+    def test_o_numero_de_um_pedido_pago_do_contacto_e_ja_pago(self) -> None:
+        declaracao, cursor = self._declarar(pedido=OUTRO_NUMERO.lower())
+        self.assertEqual(declaracao, pm.Declaracao(pm.JA_PAGO, OUTRO_NUMERO))
+        # So os pedidos **deste** contacto: o numero de outro cliente nao diz nada.
+        self.assertEqual(
+            dict(cursor.executados)[pm.SQL_PEDIDO_DO_CONTACTO], (TENANT, CLIENTE, OUTRO_NUMERO)
+        )
+        self.assertNotIn(pm.SQL_MANUAL_DECLARAR, cursor.sqls())
+        self.assertEqual(self.avisos, [])
+
+    def test_um_numero_que_nao_e_pago_continua_qual_pedido(self) -> None:
+        declaracao, _cursor = self._declarar(pago=None)
+        self.assertEqual(declaracao, pm.Declaracao(pm.QUAL_PEDIDO))
+
+    def test_com_uma_so_candidata_o_numero_pago_nao_a_declara(self) -> None:
+        # O limite da emenda de 16-12: com uma so candidata, um numero que nao
+        # casa declarava-a. Se o numero e de um pedido pago, nao.
+        declaracao, cursor = self._declarar(cobrancas=[(COBRANCA, NUMERO, "emitida")])
+        self.assertEqual(declaracao.desfecho, pm.JA_PAGO)
+        self.assertNotIn(pm.SQL_MANUAL_DECLARAR, cursor.sqls())
+
+    def test_com_uma_so_candidata_um_pedido_do_contacto_noutro_estado_nao_a_declara(self) -> None:
+        # A2 da revisao: um pedido ja entregue tambem foi pago; nao se diz
+        # «pago» (a guarda so aceita os estados pagos), mas nao se declara a outra.
+        declaracao, cursor = self._declarar(pago=("entregue",), cobrancas=[(COBRANCA, NUMERO, "emitida")])
+        self.assertEqual(declaracao, pm.Declaracao(pm.QUAL_PEDIDO))
+        self.assertNotIn(pm.SQL_MANUAL_DECLARAR, cursor.sqls())
+
+    def test_com_uma_so_candidata_um_numero_desconhecido_declara_como_antes(self) -> None:
+        declaracao, cursor = self._declarar(pago=None, cobrancas=[(COBRANCA, NUMERO, "emitida")])
+        self.assertEqual(declaracao.desfecho, pm.DECLARADO)
+        self.assertIn(pm.SQL_MANUAL_DECLARAR, cursor.sqls())
+
+    def test_sem_a_flag_nao_procura(self) -> None:
+        declaracao, cursor = self._declarar(escolher=False)
+        self.assertEqual(declaracao, pm.Declaracao(pm.QUAL_PEDIDO))
+        self.assertNotIn(pm.SQL_PEDIDO_DO_CONTACTO, cursor.sqls())
+
+    def test_sem_numero_nao_procura(self) -> None:
+        _declaracao, cursor = self._declarar(pedido=None)
+        self.assertNotIn(pm.SQL_PEDIDO_DO_CONTACTO, cursor.sqls())
+
+    def test_um_numero_que_casa_uma_candidata_nao_procura(self) -> None:
+        declaracao, cursor = self._declarar(pedido=NUMERO)
+        self.assertEqual(declaracao.desfecho, pm.DECLARADO)
+        self.assertNotIn(pm.SQL_PEDIDO_DO_CONTACTO, cursor.sqls())
+
+
+class TestAGuardaDoJaPago(unittest.TestCase):
+    """A frase aprovada so passa a guarda de saida com o estado lido da base.
+
+    A guarda nao muda (§8.4: «pago/confirmado» sem evento e promessa): sem o
+    `estado_da_tool`, a mesma frase continua recusada.
+    """
+
+    FRASE = "Esse pedido já está pago."
+
+    def test_sem_o_estado_lido_a_guarda_bloqueia(self) -> None:
+        self.assertEqual(nos_mod.violacao_de_saida(self.FRASE), "promessa")
+        self.assertEqual(nos_mod.violacao_de_saida(self.FRASE, estado_da_tool="emitida"), "promessa")
+
+    def test_com_o_estado_pago_lido_passa(self) -> None:
+        self.assertIsNone(nos_mod.violacao_de_saida(self.FRASE, estado_da_tool=pm.ESTADO_PAGO))
+
+    def test_o_executor_devolve_o_estado_so_no_ja_pago(self) -> None:
+        executor = pm.executores(lambda: AGORA, escolher_por_declarar=True)["declarar_pagamento"]
+        for declaracao, dados in (
+            (pm.Declaracao(pm.JA_PAGO, NUMERO), {"desfecho": pm.JA_PAGO, "estado": "paga"}),
+            (pm.Declaracao(pm.QUAL_PEDIDO), {"desfecho": pm.QUAL_PEDIDO}),
+        ):
+            with self.subTest(desfecho=declaracao.desfecho), mock.patch.object(
+                pm, "declarar", lambda *a, **k: declaracao
+            ):
+                pedido = mock.Mock(ligacao=object(), args=pm.ArgumentosDeDeclararPagamento(pedido=None))
+                self.assertEqual(executor(pedido).data, dados)
+
+
 class TestOReavisoAoDono(_ComCursor):
     """O aviso perdido com a janela do dono fechada (`staging`, 2026-12-17).
 
@@ -600,6 +698,21 @@ class TestAReferenciaDepoisDoQualPedido(unittest.TestCase):
             _Declaracoes(pm.Declaracao(pm.DECLARADO, NUMERO, ACCAO)), "ja paguei", escolhe=False
         )
         self.assertNotIn("pedido_por_escolher", final)
+
+    def test_o_numero_de_um_pedido_pago_responde_ja_pago(self) -> None:
+        relogio = Relogio()
+        declaracoes = _Declaracoes(pm.Declaracao(pm.JA_PAGO, NUMERO))
+        final, textos = self._turno(declaracoes, NUMERO, antes={"em": relogio.agora}, relogio=relogio)
+        self.assertEqual(final["avisos"], (tabela.PAGAMENTO_JA_PAGO,))
+        self.assertIsNone(final["pedido_por_escolher"])
+        self.assertIn("Esse pedido já está pago.", textos[0])
+        # Uma frase so: a do estado `paga` diria o mesmo outra vez.
+        self.assertNotIn(nos_mod.FRASE_DO_ESTADO["paga"], textos[0])
+        self.assertIsNone(re.search(r"\d", textos[0]))
+
+    def test_o_paguei_com_o_numero_de_um_pedido_pago_responde_ja_pago(self) -> None:
+        final, _ = self._turno(_Declaracoes(pm.Declaracao(pm.JA_PAGO, NUMERO)), f"ja paguei o {NUMERO}")
+        self.assertEqual(final["avisos"], (tabela.PAGAMENTO_JA_PAGO,))
 
     def test_a_flag_chega_ao_declarar(self) -> None:
         declaracoes = _Declaracoes(pm.Declaracao(pm.DECLARADO, NUMERO, ACCAO))

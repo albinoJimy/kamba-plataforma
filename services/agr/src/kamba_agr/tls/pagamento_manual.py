@@ -115,6 +115,10 @@ NUMERO_PUBLICO: Final = re.compile(r"[0-9A-HJKMNP-TV-Z]{1,8}")
 DECLARADO: Final = "declarado"
 JA_DECLARADO: Final = "ja_declarado"
 QUAL_PEDIDO: Final = "qual_pedido"
+#: O numero dado e de um pedido **do proprio contacto** ja pago (so com a flag).
+JA_PAGO: Final = "ja_pago"
+#: O `orders_mirror.estado` em que o numero dado responde `ja_pago`.
+ESTADO_PAGO: Final = "paga"
 
 #: O detalhe do `NOT_FOUND` quando o contacto nao tem cobranca manual a espera.
 SEM_COBRANCA_MANUAL: Final = "sem_cobranca_manual"
@@ -143,6 +147,14 @@ SQL_MANUAL_DECLARAR: Final = (
     "FROM platform.manual_declarar("
     "p_charge_id => %s::uuid, p_actor_contact_id => %s::uuid, "
     "p_canal_msg_id => %s::text, p_evidencia_ref => %s::text)"
+)
+
+#: O estado de um pedido do contacto, pelo `numero_publico`. Filtra-se pelo
+#: `o.contact_id`: o numero de outro cliente nao revela nada desse pedido.
+SQL_PEDIDO_DO_CONTACTO: Final = (
+    "SELECT o.estado FROM platform.orders_mirror o "
+    "WHERE o.tenant_id = %s AND o.contact_id = %s AND o.numero_publico = %s "
+    "LIMIT 1"
 )
 
 #: A declaracao em vigor de uma cobranca `pendente_confirmacao`: o id dela faz
@@ -275,6 +287,9 @@ def declarar(
     Uma cobranca ja em `pendente_confirmacao` nao vai outra vez a
     `manual_declarar` (nao ha aresta dela para si propria): devolve
     `ja_declarado`, e a accao do dono continua a que esta.
+    Com a flag, um `pedido` que nao casa nenhuma candidata e e de um pedido
+    **do proprio contacto** ja pago devolve `ja_pago`, e nada se escreve.
+
     Com a flag, pede outra vez o aviso ao dono com a chave da declaracao: sai
     se se tinha perdido com a janela fechada, e nao se repete se ja saiu.
     """
@@ -292,6 +307,17 @@ def declarar(
             # Sem `emitida`, todas ja foram declaradas: a primeira (a mais
             # recente, pelo `ORDER BY`) responde `ja_declarado`.
             escolhidos = emitidas or candidatos[:1]
+        if not escolhidos and pedido and escolher_por_declarar:
+            # O numero de um pedido pago nao e candidato: sem isto voltava o
+            # «qual pedido?», ou, com uma so candidata, declarava-se essa. Um
+            # pedido do contacto noutro estado (ja entregue, por exemplo) tambem
+            # nao declara a outra: pergunta-se (A2 da revisao adversarial).
+            cursor.execute(SQL_PEDIDO_DO_CONTACTO, (tenant_id, contact_id, pedido.upper()))
+            do_contacto = cursor.fetchone()
+            if do_contacto is not None:
+                if do_contacto[0] == ESTADO_PAGO:
+                    return Declaracao(JA_PAGO, pedido.upper())
+                return Declaracao(QUAL_PEDIDO)
         if not escolhidos and len(candidatos) == 1:
             escolhidos = candidatos
         if len(escolhidos) != 1:
@@ -561,6 +587,10 @@ def executores(
         except PagamentoManualRecusadoError as erro:
             raise ErroDeBackend(NOT_FOUND, erro.codigo) from None
         # **Sem *facts***: nada daqui e um numero que o cliente leia.
+        if declaracao.desfecho == JA_PAGO:
+            # O estado lido da base e o «evento» que deixa a guarda de saida
+            # aceitar «pago» (criterio 6 do KAM-033): a frase cita a base.
+            return Resposta(data={"desfecho": JA_PAGO, "estado": ESTADO_PAGO})
         return Resposta(data={"desfecho": declaracao.desfecho})
 
     return {"declarar_pagamento": declarar_pagamento}

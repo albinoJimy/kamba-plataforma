@@ -323,3 +323,89 @@ class TestOReavisoAoDonoNaBase(_ComPedidoAEspera):
         self.assertEqual(self._declarar("wamid.segundo").desfecho, pm.JA_DECLARADO)
         self.assertEqual(self._avisos(), [(self._chave(), self.dono)])
         self.assertEqual(self._respostas_publicadas(), 1)
+
+
+class TestOPedidoJaPagoNaBase(_ComPedidoAEspera):
+    """O numero de um pedido pago na resposta ao «qual pedido?» (emenda de 17-12 ao KAM-318).
+
+    Corre como `kamba_app`, com a RLS e o `orders_mirror` de verdade. O comprador
+    tem duas cobrancas `emitida` (por isso a pergunta) e um pedido ja pago.
+    """
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.tarde, _ = TestAEscolhaDaCobrancaNaBase._outro_pedido(self, self.comprador)  # type: ignore[arg-type]
+
+    def _pedido_pago(self, contacto: str) -> str:
+        """Uma encomenda do `contacto` ja `paga`: o estado escreve-se como `admin`, com o registo."""
+        self.semente.execute(
+            "INSERT INTO platform.orders_mirror "
+            "(tenant_id, contact_id, intent_key, total_minor, lines_snapshot) "
+            "VALUES (%s, %s, %s, %s, '[]'::jsonb) RETURNING id, numero_publico",
+            (self.tenant, contacto, f"intent-{uuid.uuid4().hex[:12]}", VALOR),
+        )
+        encomenda, numero = self.semente.fetchone()
+        encomenda = str(encomenda)
+        self._encomendas.append(encomenda)
+        self._aguardar_pagamento(encomenda)
+        # `paga` exige um evento do PAY com recibo de consumo e actor `sistema`
+        # (KAM-044): a semente de `tests_encomendas` faz o mesmo.
+        evento = str(uuid.uuid4())
+        self.semente.execute(
+            "INSERT INTO platform.events_consumed "
+            "(consumer, event_id, tenant_id, agregado_tipo, agregado_id, agregado_seq) "
+            "VALUES ('com', %s, %s, 'order', %s, 1)",
+            (evento, self.tenant, evento),
+        )
+        self.addCleanup(
+            self.semente.execute, "DELETE FROM platform.events_consumed WHERE event_id = %s", (evento,)
+        )
+        admin = ligacao_mod.ligar("admin")
+        try:
+            c = admin.cursor()
+            c.execute(
+                "UPDATE platform.orders_mirror SET estado = 'paga', paga_at = now(), "
+                "       paga_via = 'manual_auditado', version = version + 1, "
+                "       atualizado_at = now() WHERE tenant_id = %s AND id = %s RETURNING version",
+                (self.tenant, encomenda),
+            )
+            (versao,) = c.fetchone()
+            c.execute(
+                "INSERT INTO platform.order_state_log "
+                "       (tenant_id, order_id, de, para, version, causa, evento_id, actor_kind, actor_id) "
+                "VALUES (%s, %s, 'aguarda_pagamento', 'paga', %s, 'payment.confirmed', %s, 'sistema', 'pay')",
+                (self.tenant, encomenda, versao, evento),
+            )
+            admin.commit()
+        finally:
+            admin.close()
+        return numero
+
+    def _declarar(self, pedido: str | None, escolher: bool = True):
+        return pm.declarar(
+            self.app, self.tenant, self.comprador, "wamid.resposta", pedido, self.agora,
+            escolher_por_declarar=escolher,
+        )
+
+    def _emitidas(self) -> list[str]:
+        self.semente.execute(
+            "SELECT estado FROM platform.payment_charges WHERE id IN (%s, %s)", (self.cobranca, self.tarde)
+        )
+        return sorted(e for (e,) in self.semente.fetchall())
+
+    def test_o_pedido_pago_do_proprio_contacto_e_ja_pago(self) -> None:
+        numero = self._pedido_pago(self.comprador)
+        self.assertEqual(self._declarar(numero.lower()), pm.Declaracao(pm.JA_PAGO, numero))
+        self.assertEqual(self._emitidas(), ["emitida", "emitida"])
+
+    def test_um_numero_que_nao_existe_continua_qual_pedido(self) -> None:
+        self.assertEqual(self._declarar("ZZZZZZZZ"), pm.Declaracao(pm.QUAL_PEDIDO))
+
+    def test_o_pedido_pago_de_outro_contacto_nao_se_revela(self) -> None:
+        numero = self._pedido_pago(self.cliente)
+        self.assertEqual(self._declarar(numero), pm.Declaracao(pm.QUAL_PEDIDO))
+        self.assertEqual(self._emitidas(), ["emitida", "emitida"])
+
+    def test_sem_a_flag_o_pedido_pago_continua_qual_pedido(self) -> None:
+        numero = self._pedido_pago(self.comprador)
+        self.assertEqual(self._declarar(numero, escolher=False), pm.Declaracao(pm.QUAL_PEDIDO))
