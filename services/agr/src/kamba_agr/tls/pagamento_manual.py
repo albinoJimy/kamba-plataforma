@@ -145,6 +145,17 @@ SQL_MANUAL_DECLARAR: Final = (
     "p_canal_msg_id => %s::text, p_evidencia_ref => %s::text)"
 )
 
+#: A declaracao em vigor de uma cobranca `pendente_confirmacao`: o id dela faz
+#: a chave do aviso ao dono, e o reaviso precisa da mesma.
+SQL_DECLARACAO_DA_COBRANCA: Final = (
+    "SELECT m.id FROM platform.manual_confirmations m "
+    "JOIN platform.payment_charges c ON c.tenant_id = m.tenant_id AND c.id = m.charge_id "
+    "WHERE m.tenant_id = %s AND m.charge_id = %s AND m.fase = 'declaracao_cliente' "
+    # Achado A1 da revisao: o dono pode ter fechado a ronda desde a leitura.
+    "AND c.estado = 'pendente_confirmacao' "
+    "ORDER BY m.criado_at DESC, m.id DESC LIMIT 1"
+)
+
 #: `SQL_MANUAL_CONFIRMAR` do `manual.ts`, com os parametros do driver da casa.
 SQL_MANUAL_CONFIRMAR: Final = (
     "SELECT confirmacao_id, event_id, estado_novo, decisao, motivo, valor_bate, "
@@ -264,6 +275,8 @@ def declarar(
     Uma cobranca ja em `pendente_confirmacao` nao vai outra vez a
     `manual_declarar` (nao ha aresta dela para si propria): devolve
     `ja_declarado`, e a accao do dono continua a que esta.
+    Com a flag, pede outra vez o aviso ao dono com a chave da declaracao: sai
+    se se tinha perdido com a janela fechada, e nao se repete se ja saiu.
     """
     with tenant_guard.tx(ligacao, tenant_id) as cursor:
         cursor.execute(SQL_COBRANCAS_DO_CONTACTO, (tenant_id, contact_id, PROVIDER_MANUAL))
@@ -291,19 +304,35 @@ def declarar(
             raise PagamentoManualRecusadoError(SEM_DONO)
         action_id = _abrir_accao(cursor, tenant_id, dono, charge_id, agora)
         if estado == "pendente_confirmacao":
+            if escolher_por_declarar:
+                # O aviso da declaracao perde-se com a janela do dono fechada
+                # (o `avisar_o_dono` nao usa *template*): o «paguei» repetido
+                # pede-o outra vez, com a **mesma** chave, e o `ON CONFLICT` da
+                # `agent_replies` nao repete um aviso que ja saiu (emenda de 17-12 ao KAM-318).
+                cursor.execute(SQL_DECLARACAO_DA_COBRANCA, (tenant_id, charge_id))
+                declarada = cursor.fetchone()
+                if declarada is not None:
+                    _avisar(cursor, tenant_id, charge_id, declarada[0], numero, agora)
             return Declaracao(JA_DECLARADO, numero, action_id)
         cursor.execute(SQL_MANUAL_DECLARAR, (charge_id, contact_id, canal_msg_id, None))
         confirmacao_id, _evento, _estado_novo, repetida = cursor.fetchone()
         if repetida:
             return Declaracao(JA_DECLARADO, numero, action_id)
-        orcamento.avisar_o_dono(
-            cursor,
-            tenant_id,
-            "\n".join((AO_DONO.format(numero_publico=numero), DESAFIO)),
-            f"pagamento:{charge_id}:{_texto(confirmacao_id)}:aviso_ao_dono",
-            agora,
-        )
+        _avisar(cursor, tenant_id, charge_id, confirmacao_id, numero, agora)
         return Declaracao(DECLARADO, numero, action_id)
+
+
+def _avisar(
+    cursor: Any, tenant_id: str, charge_id: str, confirmacao_id: Any, numero: str, agora: datetime.datetime
+) -> None:
+    """O aviso ao dono de uma declaracao, com a chave dela: a mesma no reaviso."""
+    orcamento.avisar_o_dono(
+        cursor,
+        tenant_id,
+        "\n".join((AO_DONO.format(numero_publico=numero), DESAFIO)),
+        f"pagamento:{charge_id}:{_texto(confirmacao_id)}:aviso_ao_dono",
+        agora,
+    )
 
 
 def _dono(cursor: Any, tenant_id: str) -> str | None:

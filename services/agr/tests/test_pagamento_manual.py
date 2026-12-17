@@ -288,6 +288,51 @@ class TestAEscolhaDaCobranca(_ComCursor):
         self.assertEqual(self.avisos, [])
 
 
+class TestOReavisoAoDono(_ComCursor):
+    """O aviso perdido com a janela do dono fechada (`staging`, 2026-12-17).
+
+    A cobranca foi declarada com a janela fechada e o aviso nao nasceu; o
+    «paguei» repetido dava `ja_declarado` e nunca o pedia outra vez. Com a flag,
+    pede-o com a chave da declaracao (emenda de 17-12 ao KAM-318).
+    """
+
+    def _declarar(self, declarada=(CONFIRMACAO,), escolher=True):
+        respostas = TestADeclaracao._respostas(  # type: ignore[arg-type]
+            self, [(COBRANCA, NUMERO, "pendente_confirmacao")]
+        )
+        respostas[pm.SQL_DECLARACAO_DA_COBRANCA] = [declarada]
+        cursor = self._com(respostas)
+        declaracao = pm.declarar(
+            None, TENANT, CLIENTE, "wamid.B", None, AGORA, escolher_por_declarar=escolher
+        )
+        return declaracao, cursor
+
+    def test_o_ja_declarado_pede_o_aviso_com_a_chave_da_declaracao(self) -> None:
+        declaracao, cursor = self._declarar()
+        self.assertEqual(declaracao, pm.Declaracao(pm.JA_DECLARADO, NUMERO, ACCAO))
+        self.assertNotIn(pm.SQL_MANUAL_DECLARAR, cursor.sqls())
+        self.assertEqual(dict(cursor.executados)[pm.SQL_DECLARACAO_DA_COBRANCA], (TENANT, COBRANCA))
+        self.assertEqual(
+            self.avisos,
+            [(
+                pm.AO_DONO.format(numero_publico=NUMERO) + "\n" + pm.DESAFIO,
+                f"pagamento:{COBRANCA}:{CONFIRMACAO}:aviso_ao_dono",
+                AGORA,
+            )],
+        )
+
+    def test_sem_a_flag_nao_pede_o_aviso(self) -> None:
+        declaracao, cursor = self._declarar(escolher=False)
+        self.assertEqual(declaracao.desfecho, pm.JA_DECLARADO)
+        self.assertNotIn(pm.SQL_DECLARACAO_DA_COBRANCA, cursor.sqls())
+        self.assertEqual(self.avisos, [])
+
+    def test_sem_declaracao_registada_nao_inventa_chave(self) -> None:
+        declaracao, _cursor = self._declarar(declarada=None)
+        self.assertEqual(declaracao.desfecho, pm.JA_DECLARADO)
+        self.assertEqual(self.avisos, [])
+
+
 class TestAConfirmacao(_ComCursor):
     """Criterio 4: a `manual_confirmar` decide, e so um `confirma` fecha a accao."""
 
