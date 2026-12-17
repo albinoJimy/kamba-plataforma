@@ -17,12 +17,14 @@ mensagem cita.
 
 from __future__ import annotations
 
+import pathlib
 import unittest
 
 from kamba_core.destinos import (
     AMBIENTE_PROD,
     ESTADO_AUTORIZADO,
     FINALIDADES,
+    FORMA_DO_MAPA,
     TTL_POR_OMISSAO_MS,
     VARIAVEL_SINTETICOS,
     CacheDeDestinos,
@@ -543,6 +545,62 @@ class TestConfiguracaoSintetica(unittest.TestCase):
             ConfiguracaoSintetica.ler(
                 {VARIAVEL_SINTETICOS: "nao_existe_este_ficheiro.conf"}
             )
+
+
+class TestFixtureSinteticaDeStaging(unittest.TestCase):
+    """KAM-366: o ficheiro de ambientes sinteticos que o `staging` monta no `agr`.
+
+    Prova o criterio 3 do KAM-069 sobre a fixture **versionada** (nao um texto
+    inventado no teste): que `staging` pode correr `exigir_go_live`/`avaliar_go_live`
+    sobre ela, fora de `prod` e com a proteccao intacta. Os valores da fixture sao
+    *proposta* (decisao 2 do fundador do KAM-366); o que o teste fixa e a forma e o
+    comportamento do gate, nao o par escolhido.
+    """
+
+    #: `infra/golive/staging/sintetico.conf`, tres niveis acima de `libs/py-core/tests/`.
+    FIXTURE = (
+        pathlib.Path(__file__).resolve().parents[3]
+        / "infra" / "golive" / "staging" / "sintetico.conf"
+    )
+
+    def _config(self) -> ConfiguracaoSintetica:
+        cfg = ConfiguracaoSintetica.ler({VARIAVEL_SINTETICOS: str(self.FIXTURE)})
+        assert cfg is not None  # para o type-checker: a variavel esta definida
+        return cfg
+
+    def test_a_fixture_existe_e_le_se_sem_erro(self) -> None:
+        self.assertTrue(self.FIXTURE.is_file(), f"a fixture nao existe em {self.FIXTURE}")
+        cfg = self._config()
+        self.assertTrue(cfg.dpa_aceite)
+        self.assertIsNotNone(cfg.mapa_ref)
+        self.assertRegex(cfg.mapa_ref or "", FORMA_DO_MAPA.pattern)
+        self.assertTrue(cfg.destinos, "a fixture nao declara nenhum destino")
+        self.assertTrue(all(d.autorizado for d in cfg.destinos))
+
+    def test_o_tenant_sintetico_da_fixture_passa_em_staging(self) -> None:
+        cfg = self._config()
+        self.assertEqual(avaliar_go_live(cfg.destinos, cfg.dpa_aceite, cfg.mapa_ref), ())
+        self.assertEqual(
+            exigir_go_live("staging", TENANT, cfg.destinos, cfg.dpa_aceite, cfg.mapa_ref), ()
+        )
+
+    def test_um_tenant_que_falha_e_aviso_fora_de_prod_e_recusa_em_prod(self) -> None:
+        """O mesmo cenario: avisos em `staging`, `GoLiveNegado` em `prod`."""
+        # A fixture, mas sem DPA e sem mapa: duas faltas que nao dependem de destino.
+        cfg = self._config()
+        avisos = exigir_go_live("staging", TENANT, cfg.destinos, dpa_aceite=False, mapa_ref=None)
+        self.assertTrue(avisos, "em `staging` as faltas sao avisos, nao silencio")
+        self.assertTrue(all("fora de" in a for a in avisos))
+        with self.assertRaises(GoLiveNegado) as apanhado:
+            exigir_go_live(AMBIENTE_PROD, TENANT, cfg.destinos, dpa_aceite=False, mapa_ref=None)
+        self.assertEqual({f.especie for f in apanhado.exception.faltas}, {"dpa", "mapa"})
+
+    def test_canario_prod_recusa_arrancar_com_a_fixture(self) -> None:
+        """O caminho de `prod` fica intacto: a variavel declarada aborta o arranque."""
+        with self.assertRaises(ConfiguracaoDeProdInvalida):
+            exigir_ambiente(AMBIENTE_PROD, {VARIAVEL_SINTETICOS: str(self.FIXTURE)})
+        # Fora de `prod`, a mesma declaracao e aceite (o `staging` do compose).
+        exigir_ambiente("staging", {VARIAVEL_SINTETICOS: str(self.FIXTURE)})
 
 
 class TestDominios(unittest.TestCase):
