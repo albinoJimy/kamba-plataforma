@@ -17,6 +17,7 @@ mensagem cita.
 
 from __future__ import annotations
 
+import pathlib
 import unittest
 
 from kamba_core.destinos import (
@@ -558,7 +559,7 @@ class TestFixtureSinteticaDeStaging(unittest.TestCase):
 
     #: `infra/golive/staging/sintetico.conf`, tres niveis acima de `libs/py-core/tests/`.
     FIXTURE = (
-        __import__("pathlib").Path(__file__).resolve().parents[3]
+        pathlib.Path(__file__).resolve().parents[3]
         / "infra" / "golive" / "staging" / "sintetico.conf"
     )
 
