@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Segurança e Conformidade |
-| Versão | 1.80 |
+| Versão | 1.81 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/08_Seguranca_Conformidade.md` |
@@ -62,6 +62,7 @@ Concretiza os ADRs **ADR-015** (isolamento), **ADR-008** (residência e transfer
 | KAM-286 | As permissões das funções da base: uma lista fechada por função, conferida por ensaio | fix | M | P0 | KAM-004 |
 | KAM-300 | O `AGORA` dos ensaios da base lê-se da transacção do ensaio, e não do relógio da importação | fix | S | P2 | KAM-071 |
 | KAM-363 | A excepção do ambiente de validação cobre a `conversa`: o `router` do Vendedor em `staging` | feature | S | P1 | KAM-274, KAM-359 |
+| KAM-365 | O gate 6 puxa o Envoy e o pgvector do Docker Hub: o `compose-prod-egress` levanta o compose de produção no CI, e o espelho do GHCR não o cobre | fix | M | P1 | KAM-067 |
 
 ---
 
@@ -429,7 +430,7 @@ Testes: a própria suite + mutação + tenant C novo. PR com o template (§7).
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-002 |
-| Bloqueia | — |
+| Bloqueia | KAM-365 |
 | Responsável sugerido | Engenheiro de Plataforma |
 | Documentos de referência | `../docs/tecnica/08_Seguranca_Conformidade.md` (§3.5, §4.8), `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§1, §2.1–§2.7, §4, §5), `specs/01_Engineering_Standards_e_Handoff.md` (§3 DoD «Dependências», §4 gates 11 e 14), ADR-002, ADR-005, ADR-014 |
 
@@ -2112,7 +2113,7 @@ O `../docs/seguranca/validar.py` é a **única verificação por máquina** dos 
 assert len(KAM) == 138 and len(ADR) == 20 and len(DEC) == 13, (len(KAM), len(ADR), len(DEC))
 ```
 
-O *backlog* tem 364 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
+O *backlog* tem 365 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
 
 ```text
 AssertionError: (143, 20, 13)
@@ -3041,3 +3042,4 @@ Testes: os da excepção no núcleo e no AGR, e a conversa em staging depois da 
 | 1.78 | Dezembro 2026 | **KAM-300** acrescentado e entregue no mesmo PR: o `AGORA` dos ensaios da base lê-se da transacção do ensaio, e não do relógio da importação. O `Bloqueia` do KAM-071 ganha o KAM-300. A contagem viva do backlog na nota do `assert` passa a **300**. | Equipa KAMBÁ |
 | 1.79 | Dezembro 2026 | **KAM-067**: emenda de 2026-12-16 — o CI puxa as imagens do Docker Hub pelo espelho no GHCR (decisão do fundador), com a regra `imagem-do-hub-sem-espelho` e o `.github/workflows/espelho.yaml`. | Equipa KAMBÁ |
 | 1.80 | Dezembro 2026 | Escrita como 1.79 e renumerada na integração, depois do KAM-067 (#460). **KAM-363** acrescentado e entregue no mesmo PR, pela decisão do fundador de 2026-12-16 («Autorizar destino conversa»): a excepção do ambiente de validação do KAM-274 passa a cobrir a finalidade `conversa`, para o `router` do Vendedor em `staging` (KAM-359), pela linha `pendente` da loja fictícia e sem `apd_ref`; o `linha_de_validacao` ganha `--finalidade`. O `Bloqueia` do KAM-274 ganha o KAM-363. A medição em `staging` fica por fazer depois da fusão. | Equipa KAMBÁ (redigido por agente) |
+| 1.81 | Dezembro 2026 | **KAM-365** acrescentado (seguimento do KAM-067, para revisão do fundador; não implementado): o gate 6 (`compose-prod-egress`) levanta o compose de produção no CI e puxa o Envoy e o pgvector do Docker Hub, fora da cobertura do espelho. O `Bloqueia` do KAM-067 ganha o KAM-365. A contagem viva do backlog na nota do `assert` passa a **365**. | Equipa KAMBÁ (redigido por agente) |
