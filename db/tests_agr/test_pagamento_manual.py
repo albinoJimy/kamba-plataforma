@@ -23,6 +23,7 @@ import ligacao as ligacao_mod
 
 import tests_agr.base  # noqa: F401 — poe o `kamba_agr` no caminho
 from kamba_agr.tls import pagamento_manual as pm  # noqa: E402
+from tests import factories
 from tests.factories import TECTO_DO_NIVEL_ZERO
 from tests_pagamentos.base import VALOR
 from tests_pagamentos.manual_base import ComConfirmacaoManual
@@ -246,3 +247,79 @@ class TestAEscolhaDaCobrancaNaBase(_ComPedidoAEspera):
         self.assertEqual(self._estado(tarde), "emitida")
         self.assertEqual(self._estado(alheia), "emitida")
 
+
+
+class TestOReavisoAoDonoNaBase(_ComPedidoAEspera):
+    """O aviso perdido com a janela do dono fechada (`staging`, 2026-12-17; emenda ao KAM-318).
+
+    A cobranca foi declarada com a janela fechada, e o `avisar_o_dono` nao
+    escreveu nada; o «paguei» repetido dava `ja_declarado` sem o pedir outra vez.
+    Aqui corre como `kamba_app`, com a `manual_confirmations` e o `ON CONFLICT`
+    da `agent_replies` de verdade.
+    """
+
+    def setUp(self) -> None:
+        super().setUp()
+        canal = factories.canal(self.semente, self.tenant)
+        self.conversa_do_dono = str(uuid.uuid4())
+        self.semente.execute(
+            "INSERT INTO platform.conversations "
+            "(id, tenant_id, contact_id, channel_id, mode, last_inbound_at, window_expires_at) "
+            "VALUES (%s, %s, %s, %s, 'bot', now() - interval '25 hours', now() - interval '1 hour')",
+            (self.conversa_do_dono, self.tenant, self.dono, canal),
+        )
+        # Antes do `_limpar_confirmacoes`, que apaga os contactos (as FK).
+        self.addCleanup(self._limpar_conversa)
+
+    def _limpar_conversa(self) -> None:
+        for tabela in ("agent_replies", "conversations", "tenant_channels"):
+            self.semente.execute(f"DELETE FROM platform.{tabela} WHERE tenant_id = %s", (self.tenant,))
+
+    def _abrir_a_janela(self) -> None:
+        self.semente.execute(
+            "UPDATE platform.conversations SET last_inbound_at = now(), "
+            "window_expires_at = now() + interval '24 hours' WHERE id = %s",
+            (self.conversa_do_dono,),
+        )
+
+    def _declarar(self, canal: str):
+        return pm.declarar(
+            self.app, self.tenant, self.comprador, canal, None, self.agora, escolher_por_declarar=True
+        )
+
+    def _avisos(self) -> list[tuple[str, str]]:
+        self.semente.execute(
+            "SELECT chave, contact_id::text FROM platform.agent_replies WHERE tenant_id = %s",
+            (self.tenant,),
+        )
+        return [tuple(linha) for linha in self.semente.fetchall()]
+
+    def _chave(self) -> str:
+        self.semente.execute(
+            "SELECT id FROM platform.manual_confirmations WHERE charge_id = %s AND fase = 'declaracao_cliente'",
+            (self.cobranca,),
+        )
+        return f"pagamento:{self.cobranca}:{self.semente.fetchone()[0]}:aviso_ao_dono"
+
+    def _respostas_publicadas(self) -> int:
+        self.semente.execute(
+            "SELECT count(*) FROM platform.events_outbox WHERE tenant_id = %s AND tipo = 'agent.replied'",
+            (self.tenant,),
+        )
+        return self.semente.fetchone()[0]
+
+    def test_o_aviso_perdido_sai_no_paguei_repetido(self) -> None:
+        self.assertEqual(self._declarar("wamid.primeiro").desfecho, pm.DECLARADO)
+        self.assertEqual(self._avisos(), [])
+        self._abrir_a_janela()
+        self.assertEqual(self._declarar("wamid.segundo").desfecho, pm.JA_DECLARADO)
+        self.assertEqual(self._avisos(), [(self._chave(), self.dono)])
+        self.assertEqual(self._respostas_publicadas(), 1)
+
+    def test_o_aviso_ja_enviado_nao_se_repete(self) -> None:
+        self._abrir_a_janela()
+        self.assertEqual(self._declarar("wamid.primeiro").desfecho, pm.DECLARADO)
+        self.assertEqual(self._avisos(), [(self._chave(), self.dono)])
+        self.assertEqual(self._declarar("wamid.segundo").desfecho, pm.JA_DECLARADO)
+        self.assertEqual(self._avisos(), [(self._chave(), self.dono)])
+        self.assertEqual(self._respostas_publicadas(), 1)
