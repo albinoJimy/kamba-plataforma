@@ -2,7 +2,8 @@
 
 Decisao do fundador de 2026-12-01, forma A: em `staging`, e so com as duas
 variaveis abaixo, a porta aceita a linha `pendente` da loja ficticia para um
-fornecedor e para a `classificacao_de_catalogo`. A base continua a dizer a
+fornecedor e para as `FINALIDADES_DA_VALIDACAO` (a `classificacao_de_catalogo`, e a
+`conversa` desde o KAM-363). A base continua a dizer a
 verdade — procedimento pendente, sem `apd_ref` — e a linha, sozinha, nao abre
 nada em ambiente nenhum.
 
