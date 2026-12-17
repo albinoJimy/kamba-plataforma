@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Pagamentos e Billing |
-| Versão | 1.34 |
+| Versão | 1.35 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` |
@@ -59,6 +59,7 @@ Concretiza os ADRs **ADR-004** (plataforma sem fundos; guardas G-1..G-6), **ADR-
 | KAM-297 | O pagamento simulado na *sandbox* para o guião, o *callback* por referência e a rota do cancelamento | feature | M | P1 | KAM-278, KAM-281 |
 | KAM-298 | A loja cuja única conta está `suspenso` sai da volta da expiração, e as cobranças dela ficam `emitida` | fix | S | P1 | KAM-288, KAM-289 |
 | [KAM-318](tickets/KAM-318.md) | O `ManualProvider` não corre em serviço nenhum: a cobrança manual, a declaração do cliente e a confirmação do dono por WhatsApp | feature | L | P1 | KAM-054, KAM-108, KAM-123, KAM-278, KAM-284 |
+| [KAM-368](tickets/KAM-368.md) | O aviso ao dono de um «paguei» perde-se em silêncio com a janela do dono fechada: nem *template*, nem registo, nem entrega quando o dono volta | fix | M | P1 | KAM-318 |
 
 ---
 
@@ -3751,3 +3752,4 @@ Testes: a loja só com conta suspensa contra o PostgreSQL, vermelho sobre a port
 | 1.32 | Dezembro 2026 | **KAM-318** acrescentado, sem implementação (que segue noutro PR com o mesmo número), por decisão do fundador de 2026-12-07: o `ManualProvider` nos serviços, para a demo de `staging` sem a *sandbox* da ProxyPay. O bloco vive em [`tickets/KAM-318.md`](tickets/KAM-318.md), com as cinco decisões do fundador. | Equipa KAMBÁ |
 | 1.33 | Dezembro 2026 | **KAM-318 implementado.** A verificação dos critérios e os nove achados da revisão adversarial vivem em [`tickets/KAM-318.md`](tickets/KAM-318.md). | Equipa KAMBÁ |
 | 1.34 | Dezembro 2026 | **Emenda ao KAM-318**, da conversa de teste do fundador em *staging* de 2026-12-16: o «paguei» com um pedido já declarado perguntava qual, e a resposta só com a referência não declarava. Atrás da flag `KAMBA_PAGUEI_ESCOLHE_O_PEDIDO`, ligada só em *staging*. A secção «Emenda de 2026-12-16» vive em [`tickets/KAM-318.md`](tickets/KAM-318.md). | Equipa KAMBÁ (redigido por agente) |
+| 1.35 | Dezembro 2026 | **KAM-368** acrescentado (para o fundador; não implementado): o aviso ao dono de um «paguei» perde-se em silêncio com a janela do dono fechada. O `Bloqueia` do KAM-318 ganha o KAM-368. | Equipa KAMBÁ (redigido por agente) |
