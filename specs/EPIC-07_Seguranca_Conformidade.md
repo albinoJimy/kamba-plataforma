@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Segurança e Conformidade |
-| Versão | 1.81 |
+| Versão | 1.82 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/08_Seguranca_Conformidade.md` |
@@ -520,10 +520,14 @@ recusa uma que o inventário não conheça. A regra nova `imagem-do-hub-sem-espe
 imagem ao Docker Hub. Ficam com o Docker Hub: os ensaios que só correm à mão e entregam a imagem a um
 k3s em Docker (`_SO_FORA_DO_CI`); os alvos do `Makefile` fora do CI; os composes e os manifestos de
 staging e produção, porque o nó não tem credencial do GHCR; e o `FROM` dos `Dockerfile`, que é a
-entrada das imagens de produção. **Limite conhecido:** os gates 5 e 6 ainda levantam composes
-(`docker-compose.storage.yml`, `docker-compose.prod.yml`) cujas imagens vêm do Docker Hub
-(`chrislusf/seaweedfs`, `pgvector/pgvector`, `envoyproxy/envoy`), e a regra não os vê. Correr
-localmente um ensaio que use o espelho exige `docker login ghcr.io` com um token `read:packages`.
+entrada das imagens de produção. Os composes que os gates 5 e 6 levantam
+(`docker-compose.storage.yml`, `docker-compose.prod.yml`) ficam com o nome de origem; no CI, o
+`infra/storage/contrato.py` e o `tools/compose_prod/egress_dez.py` passam-lhes por cima a
+`sobreposicao` de `tools/supply_chain/espelho.py`, que troca só as imagens dos serviços de
+`COMPOSES_DO_CI` (`chrislusf/seaweedfs`, `pgvector/pgvector`, `envoyproxy/envoy`) pelo espelho.
+Um serviço da lista que deixe de ter imagem do inventário falha a sobreposição e o teste
+`test_os_composes_do_ci_do_repositorio_resolvem`. Correr localmente um ensaio que use o espelho
+exige `docker login ghcr.io` com um token `read:packages`.
 
 ### Handoff para Claude Code
 
@@ -3043,3 +3047,4 @@ Testes: os da excepção no núcleo e no AGR, e a conversa em staging depois da 
 | 1.79 | Dezembro 2026 | **KAM-067**: emenda de 2026-12-16 — o CI puxa as imagens do Docker Hub pelo espelho no GHCR (decisão do fundador), com a regra `imagem-do-hub-sem-espelho` e o `.github/workflows/espelho.yaml`. | Equipa KAMBÁ |
 | 1.80 | Dezembro 2026 | Escrita como 1.79 e renumerada na integração, depois do KAM-067 (#460). **KAM-363** acrescentado e entregue no mesmo PR, pela decisão do fundador de 2026-12-16 («Autorizar destino conversa»): a excepção do ambiente de validação do KAM-274 passa a cobrir a finalidade `conversa`, para o `router` do Vendedor em `staging` (KAM-359), pela linha `pendente` da loja fictícia e sem `apd_ref`; o `linha_de_validacao` ganha `--finalidade`. O `Bloqueia` do KAM-274 ganha o KAM-363. A medição em `staging` fica por fazer depois da fusão. | Equipa KAMBÁ (redigido por agente) |
 | 1.81 | Dezembro 2026 | **KAM-365** acrescentado (seguimento do KAM-067, para revisão do fundador; não implementado): o gate 6 (`compose-prod-egress`) levanta o compose de produção no CI e puxa o Envoy e o pgvector do Docker Hub, fora da cobertura do espelho. O `Bloqueia` do KAM-067 ganha o KAM-365. A contagem viva do backlog na nota do `assert` passa a **365**. | Equipa KAMBÁ (redigido por agente) |
+| 1.82 | Dezembro 2026 | **KAM-365**, primeiro critério: os composes dos gates 5 e 6 puxam as imagens pelo espelho no GHCR, por uma sobreposição só no CI (`COMPOSES_DO_CI`); o reapontar dos composes e manifestos de staging e produção fica por fazer, à espera da credencial do nó. | Equipa KAMBÁ |

@@ -37,6 +37,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -175,7 +176,14 @@ def main() -> int:
         "KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY": _aleatorio.token_hex(24),
         "PYTHONPATH": str(PY_SRC),
     }
-    compose = ["docker", "compose", "-p", projecto, "-f", str(COMPOSE)]
+    # O SeaweedFS vem pelo espelho no GHCR, com o mesmo digest: o compose fica
+    # com o nome de origem, e o CI nao vai ao Docker Hub (KAM-067).
+    sys.path.insert(0, str(RAIZ / "tools"))
+    from supply_chain.espelho import sobreposicao
+
+    espelho = Path(tempfile.gettempdir()) / f"{projecto}-espelho.yml"
+    espelho.write_text(sobreposicao(RAIZ, COMPOSE.relative_to(RAIZ).as_posix()), encoding="utf-8")
+    compose = ["docker", "compose", "-p", projecto, "-f", str(COMPOSE), "-f", str(espelho)]
 
     print(f"==> SeaweedFS descartavel em {endpoint} (projecto {projecto})", flush=True)
     resultados: dict[str, bool] = {}
@@ -230,6 +238,7 @@ def main() -> int:
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
+            espelho.unlink(missing_ok=True)
 
     print("\n==> resultado")
     for nome, passou in resultados.items():
