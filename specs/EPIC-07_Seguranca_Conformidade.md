@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Segurança e Conformidade |
-| Versão | 1.82 |
+| Versão | 1.83 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/08_Seguranca_Conformidade.md` |
@@ -2885,7 +2885,7 @@ do Vendedor passa no *gate* de destinos; em `prod` e em `dev` nada muda.
 - [x] O `linha_de_validacao` exige `--finalidade` (`classificacao_de_catalogo` ou `conversa`, sem omissão), e procura, escreve, audita e retira a linha com a finalidade pedida; outra finalidade, ou nenhuma, é recusada no argumento.
 - [x] A porta do AGR em `staging` autoriza a `conversa` com a excepção e a linha `pendente` da loja, e nega-a sem a excepção.
 - [x] O ADR-L013 regista a decisão em §4 (h) e §7, com os três efeitos.
-- [ ] Em `staging`, depois da fusão: a linha `pendente` da `conversa` escrita pelo comando, e a conversa do KAM-358 e do KAM-359 com as respostas certas e linhas `ok` em `dat.llm_call_log`.
+- [x] Em `staging`, depois da fusão: a linha `pendente` da `conversa` escrita pelo comando, e a conversa do KAM-358 e do KAM-359 com as respostas certas e linhas `ok` em `dat.llm_call_log`.
 
 ### Detalhes Técnicos
 
@@ -2907,9 +2907,21 @@ chamada do `router` em `staging` aparece na `v_transfer_audit`, como a do *scree
 - `libs/py-core/tests/test_destinos_validacao.py`: `test_so_as_finalidades_de_catalogo_e_de_conversa`, `test_a_finalidade_de_conversa_escreve_e_audita_a_dela`, `test_retirar_a_da_conversa_apaga_e_audita_com_a_finalidade_dela` e as finalidades más ou em falta em `test_os_argumentos_nao_tem_omissao_nem_forma_livre`.
 - `services/agr/tests/test_llm_destinos.py`: `test_a_conversa_do_router_tambem_passa_com_a_excepcao`.
 
+**Medido em *staging* (critério 5, 2026-12-17).** A linha escreve-se no Pod do AGR, com a senha do `kamba_batch`
+pela entrada: `python -m kamba_core.destinos.linha_de_validacao --loja <tenant de ensaio> --fornecedor anthropic
+--pais US --retencao-zero nao --sem-treino nao --finalidade conversa`. Saiu `destino_de_validacao_escrito` às
+08:23:49Z. Foi retirada às 08:35:25Z, para medir o KAM-364, e escrita outra vez às 08:37:50Z, de novo com
+`destino_de_validacao_escrito`. Depois disso, a consulta a `platform.tenant_destinations` do tenant de ensaio dá
+duas linhas, `classificacao_de_catalogo` e `conversa`, ambas `anthropic`, `US`, `pendente` e sem `apd_ref`.
+**A linha fica escrita.** A conversa: jornada `a58d391232ce` (2026-12-17, imagem de `cd7f4a4c`, flag `ligada`, linha `conversa` escrita às 08:23:49Z): «ola» dá as boas-vindas sem botões; «quero carregador» nomeia o artigo e dá o passo seguinte, sem SKU nem stock exacto; «quero comprar 1» nomeia o artigo e não pergunta qual; `dat.llm_call_log` com 3 linhas `guard_in` e 1 `classify`, todas `ok`, `claude-haiku-5-5`, 1 244 *tokens* de entrada e 16 de saída, 0,000132 USD. Medido com o guião da G2 (`k3s_staging.jornada.guiao`) com o laço das jornadas trocado por uma conversa de quatro turnos («ola», «quero carregador», «quero comprar 1», «preciso de uma prenda para a minha mae»), corrido no nó pela entrada do `ssh`, como a G2; o contacto sintético apaga-se no fim (`contactos_restantes` 0). **O *harness* é local e não está versionado**: o comando não se reproduz a partir do repositório. A primeira escrita
+(2026-12-16) deu `erro_fornecedor` em cada chamada e foi retirada: o tenant de ensaio não tinha chave virtual no
+LiteLLM, e o AGR não lia o cofre das chaves (EPIC-03, KAM-340, critério 4).
+
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados. **Caixa vazia:** os cinco critérios
+  estão satisfeitos, e a escrita da linha tem comando e saída. Falta a conversa: o *harness* dela não está
+  versionado. Credor: a conversa do Vendedor como jornada da G2, proposta ao fundador.
 - [x] Nenhum segredo, telefone, NIF, IBAN nem conteúdo de mensagem em ficheiro versionado.
 
 **Revisão adversarial.** Um subagente sobre o diff `8f13c2e3`, sem o raciocínio do autor: nenhum achado alto (`prod` e
@@ -3048,3 +3060,4 @@ Testes: os da excepção no núcleo e no AGR, e a conversa em staging depois da 
 | 1.80 | Dezembro 2026 | Escrita como 1.79 e renumerada na integração, depois do KAM-067 (#460). **KAM-363** acrescentado e entregue no mesmo PR, pela decisão do fundador de 2026-12-16 («Autorizar destino conversa»): a excepção do ambiente de validação do KAM-274 passa a cobrir a finalidade `conversa`, para o `router` do Vendedor em `staging` (KAM-359), pela linha `pendente` da loja fictícia e sem `apd_ref`; o `linha_de_validacao` ganha `--finalidade`. O `Bloqueia` do KAM-274 ganha o KAM-363. A medição em `staging` fica por fazer depois da fusão. | Equipa KAMBÁ (redigido por agente) |
 | 1.81 | Dezembro 2026 | **KAM-365** acrescentado (seguimento do KAM-067, para revisão do fundador; não implementado): o gate 6 (`compose-prod-egress`) levanta o compose de produção no CI e puxa o Envoy e o pgvector do Docker Hub, fora da cobertura do espelho. O `Bloqueia` do KAM-067 ganha o KAM-365. A contagem viva do backlog na nota do `assert` passa a **365**. | Equipa KAMBÁ (redigido por agente) |
 | 1.82 | Dezembro 2026 | **KAM-365**, primeiro critério: os composes dos gates 5 e 6 puxam as imagens pelo espelho no GHCR, por uma sobreposição só no CI (`COMPOSES_DO_CI`); o reapontar dos composes e manifestos de staging e produção fica por fazer, à espera da credencial do nó. | Equipa KAMBÁ |
+| 1.83 | Dezembro 2026 | Escrita como 1.82 e renumerada na integração, depois do KAM-365 (#462). **KAM-363**: o critério 5 medido em *staging* a 2026-12-17, sobre a imagem de `cd7f4a4c`. A linha `conversa` foi escrita pelo comando, e a conversa do KAM-358 e do KAM-359 deu as respostas certas, com 4 linhas `ok` em `dat.llm_call_log` (jornada `a58d391232ce`). A DoD fica vazia: o *harness* da conversa não está versionado. | Equipa KAMBÁ (redigido por agente) |
