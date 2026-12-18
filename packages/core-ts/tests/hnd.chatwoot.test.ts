@@ -524,6 +524,58 @@ describe("a abertura da conversa (criterio 4)", () => {
   });
 });
 
+describe("o contacto que ja existe (KAM-376)", () => {
+  // Medido em staging a 2026-12-18: o segundo pedido de humano do mesmo cliente
+  // recebia 422 «Identifier has already been taken» na criacao do contacto, e a
+  // passagem degradava. Os ensaios de cima usavam sempre um contacto novo.
+  const ABERTURA = { conta: CONTA, handoffId: "h_abc", chaveDoContacto: "chave-opaca", resumo: "resumo" };
+  const repetido = (achados: unknown) => (url: string): Resposta => {
+    if (url.includes("/contacts/search")) return { estado: 200, corpo: { payload: achados } };
+    if (url.endsWith("/contacts")) return { estado: 422, texto: '{"message":"Identifier has already been taken"}' };
+    return aberturaBoa(url);
+  };
+
+  it("**um 422 na criacao procura o contacto e usa a ligacao dele a esta caixa**", async () => {
+    const { cliente, pedidos } = montarCliente(
+      repetido([
+        // O `LIKE '%q%'` do Chatwoot tambem devolve chaves que so contem a nossa.
+        { identifier: "chave-opaca-outra", contact_inboxes: [{ source_id: "de-outro", inbox: { id: 20 } }] },
+        {
+          identifier: "chave-opaca",
+          contact_inboxes: [
+            { source_id: "de-outra-caixa", inbox: { id: 99 } },
+            { source_id: "o-desta-caixa", inbox: { id: 20 } },
+          ],
+        },
+      ]),
+    );
+    const id = await cliente.abrirConversa(ABERTURA);
+    assert.equal(id, "9001");
+    const pesquisa = pedidos.find((p) => p.url.includes("/contacts/search"));
+    assert.equal(pesquisa?.metodo, "GET");
+    assert.equal(pesquisa?.token, DO_UTILIZADOR);
+    assert.ok(pesquisa?.url.includes("q=chave-opaca"));
+    const conversa = pedidos.find((p) => p.url.endsWith("/conversations"));
+    assert.equal(conversa?.corpo["source_id"], "o-desta-caixa");
+  });
+
+  it("**sem ligacao a esta caixa levanta e nao abre conversa**", async () => {
+    const { cliente, pedidos } = montarCliente(
+      repetido([{ identifier: "chave-opaca", contact_inboxes: [{ source_id: "x", inbox: { id: 99 } }] }]),
+    );
+    await assert.rejects(() => cliente.abrirConversa(ABERTURA), RespostaInesperadaError);
+    assert.equal(pedidos.filter((p) => p.url.endsWith("/conversations")).length, 0);
+  });
+
+  it("outro erro na criacao nao vai pesquisar", async () => {
+    const { cliente, pedidos } = montarCliente((url) =>
+      url.endsWith("/contacts") ? { estado: 401, texto: "{}" } : aberturaBoa(url),
+    );
+    await assert.rejects(() => cliente.abrirConversa(ABERTURA), RespostaInesperadaError);
+    assert.equal(pedidos.filter((p) => p.url.includes("/search")).length, 0);
+  });
+});
+
 describe("o espelho e o fecho", () => {
   it("**o espelho usa o externalId no URL e o wamid no corpo**", async () => {
     // A primeira versao punha o `wamid` **no URL**, onde vai o identificador da
