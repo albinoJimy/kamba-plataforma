@@ -194,7 +194,7 @@ partir de tabelas em vez de código remontado à mão.
 
 ### P12 — Catálogo fechado dos tipos de nó de trabalho, arestas derivadas
 
-- **Fecha:** a tabela `ARESTAS` do vendedor (42 arestas à mão) e a banda dos nós de trabalho reescrita por vertical. Os nós de trabalho são **seis formas** — read, collect, propose, confirm, commit, info — CONFIRMADO nas três verticais; cada vertical volta a desenhá-las à mão e a ligá-las uma a uma.
+- **Fecha:** a tabela `ARESTAS` do vendedor (42 arestas à mão — CONFIRMADO em `services/agr/src/kamba_agr/verticais/vendedor/arestas.py`, «as quarenta e duas do §7.3») e a banda dos nós de trabalho reescrita por vertical. Cada vertical desenha e liga à mão os seus nós de trabalho (`slots_collect`, `confirm_gate`, `book_slot`, `list_services`, `tools_info`…, CONFIRMADO nos três `arestas.py`). Reduzi-los a **seis formas** — read, collect, propose, confirm, commit, info — é **proposta** da análise de desenho (INDÍCIO: não há no código um enum com estes nomes).
 - **Forma:** um enum fechado dos seis tipos, cada um com parâmetros **só identificadores ou enums** (`tool`, `handle`, `fact`, `apresentacao`) — nenhuma expressão sobre o estado dentro da configuração. As arestas **derivam-se** (o esqueleto do P11 mais a banda gerada dos tipos), mantendo o teste de contrato `pares_do_compilado` (as `EDGES` contra o grafo compilado). É o P2 estendido das máquinas de modos e de *handoff* para o grafo LangGraph da vertical.
 - **Regra:** um tipo fora do catálogo, ou um parâmetro que não seja identificador nem enum, **recusa ao carregar**; o teste de contrato exige que as arestas derivadas batam com o grafo compilado.
 
