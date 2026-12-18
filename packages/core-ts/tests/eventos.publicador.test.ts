@@ -593,7 +593,7 @@ describe("tecto de tentativas para a DLQ (KAM-372)", () => {
   it("um envelope invalido P2, ou com telefone, fica no outbox", async () => {
     bd.pendentes = [
       linha({ id: "1", envelope: { ...envelope(), produtor: "", classe_pii: "P2" }, tentativas: 99, agregado_id: "a" }),
-      linha({ id: "2", envelope: { ...envelope(), produtor: "", payload: { t: "+244923456789" } }, tentativas: 99, agregado_id: "b" }),
+      linha({ id: "2", envelope: { ...envelope(), produtor: "", payload: { t: "+244999000372" } }, tentativas: 99, agregado_id: "b" }),
     ];
     const resultado = await publicador.ciclo();
     assert.equal(resultado.mortas, 0);

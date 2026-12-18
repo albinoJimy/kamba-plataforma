@@ -202,8 +202,10 @@ export const INVENTARIO: readonly Entrada[] = [
   },
   {
     ficheiro: "packages/core-ts/tests/eventos.publicador.test.ts",
-    ocorrencias: 2,
-    razao: "o publicador recusa publicar um payload com telefone",
+    ocorrencias: 4,
+    razao:
+      "o publicador recusa publicar um payload com telefone, e nao o poe na DLQ " +
+      "ao fim do tecto (KAM-372)",
   },
   {
     ficheiro: "packages/core-ts/tests/fixtures/eventos_pii.json",
