@@ -1,4 +1,4 @@
-# Proposta P13 — *select-first*: bloco de lista seleccionável e resolução id-de-opção → intenção (ANALISE-54)
+# Proposta P13 — *select-first*: bloco de lista seleccionável e resolução id-de-opção → intenção (ANALISE-55)
 
 | Campo | Valor |
 |---|---|

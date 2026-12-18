@@ -202,7 +202,7 @@ partir de tabelas em vez de código remontado à mão.
 
 - **Fecha:** o que o fundador mediu no WhatsApp sem LLM — obrigar o cliente a escrever gera erros. Estende o P3 (textos com `botoes`) e o P6 (ids de intenção) dos textos fixos para os **conjuntos dinâmicos** dos nós de trabalho.
 - **Forma:** cada tipo de nó declara `apresentacao: texto|botoes|lista`. Os conjuntos — resultados (≤10), variantes, quantidades, modos de entrega, vias de pagamento, acções do carrinho — saem como lista ou botões com **ids deterministas** (`opt:{sku}`, `var:…`, `qty:{n}`, além dos já existentes `menu:*` e `confirm:*`), resolvidos **antes do LLM**; logo o *select-first* é, por construção, o caminho sem-LLM. Os tectos da Meta já estão impostos (`MAXIMO_DE_BOTOES=3`, `MAXIMO_DE_LINHAS=10`, gate 7 no `packages/core-ts/src/outbound/decisao.ts`). A pesquisa inicial, o nome e a morada ficam texto.
-- **Regra:** pede uma **alteração de contrato** aos blocos §9.1 (um bloco de lista seleccionável e a resolução id-de-opção → intenção) e a **reabertura do critério 2 do KAM-037** (servir a descoberta e a selecção sem LLM). Tocava contrato, logo era decisão do fundador — **decidida a 2026-12-18 (opções A da [ANALISE-54](../analises/ANALISE-54-proposta-p13-blocos-selecao-sem-llm.md)): um tipo novo `lista` no §9.1 distinto de `buttons`, todos os ids sem LLM no Piloto (`opt:`/`var:`/`qty:`…), e a construção no ticket próprio KAM-375**, que reabre e fecha o critério 2 do KAM-037. Os nomes `lista`/`opt:`/`var:`/`qty:` ficam proposta no dicionário. Sem isto os blocos não carregam opções seleccionáveis: a forma de lista está em dívida (credor **KAM-015**; o critério 2 do KAM-037 lê-se «parcial» no EPIC-03), e a dívida 124 (credor KAM-032) é o caso adjacente das cadeias opacas com dígitos.
+- **Regra:** pede uma **alteração de contrato** aos blocos §9.1 (um bloco de lista seleccionável e a resolução id-de-opção → intenção) e a **reabertura do critério 2 do KAM-037** (servir a descoberta e a selecção sem LLM). Tocava contrato, logo era decisão do fundador — **decidida a 2026-12-18 (opções A da [ANALISE-55](../analises/ANALISE-55-proposta-p13-blocos-selecao-sem-llm.md)): um tipo novo `lista` no §9.1 distinto de `buttons`, todos os ids sem LLM no Piloto (`opt:`/`var:`/`qty:`…), e a construção no ticket próprio KAM-375**, que reabre e fecha o critério 2 do KAM-037. Os nomes `lista`/`opt:`/`var:`/`qty:` ficam proposta no dicionário. Sem isto os blocos não carregam opções seleccionáveis: a forma de lista está em dívida (credor **KAM-015**; o critério 2 do KAM-037 lê-se «parcial» no EPIC-03), e a dívida 124 (credor KAM-032) é o caso adjacente das cadeias opacas com dígitos.
 
 ## Consequências
 
@@ -213,7 +213,7 @@ partir de tabelas em vez de código remontado à mão.
   reserva de número KAM: a extracção do `construir_grafo` parametrizado (P11); o catálogo fechado
   dos tipos de nó de trabalho com as arestas derivadas (P12); e o *select-first* com a alteração
   aos blocos §9.1 (P13). O P11 e o P12 estão em ticket (KAM-373 e KAM-374); o **P13 tocava
-  contrato e a sua parte de contrato foi decidida a 2026-12-18** (opções A da ANALISE-54),
+  contrato e a sua parte de contrato foi decidida a 2026-12-18** (opções A da ANALISE-55),
   constrói-se no **KAM-375** (a abrir), que reabre e fecha o critério 2 do KAM-037.
 - **Quando o `id_estavel` ou o catálogo aparecerem, o *hook* passa a recusar sozinho**, sem PR
   ao *hook*. É uma mudança de comportamento do ambiente de todos os agentes que nasce de um
@@ -225,7 +225,7 @@ partir de tabelas em vez de código remontado à mão.
 - **O que fica por decidir pelo fundador:** a forma de cada componente (P1–P7, P10–P12); ligar o
   ensaio dos *hooks* a um *gate*; e ligar a validação das máquinas, do catálogo e das colisões
   aos *gates* que já existem. A alteração de contrato dos blocos §9.1 e a reabertura do critério 2
-  do KAM-037 que o P13 pedia ficaram **decididas a 2026-12-18** (ver o P13 e a ANALISE-54).
+  do KAM-037 que o P13 pedia ficaram **decididas a 2026-12-18** (ver o P13 e a ANALISE-55).
 
 ## Alternativas consideradas
 
