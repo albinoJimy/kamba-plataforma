@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | **Proposto** — nada ratificado. O fundador aprovou a E8 a 2026-12-14 («Aprovo a E8»): a direcção e a construção do P8 e do P9. A forma de cada componente, as regras que o impõem e qualquer ligação a um *gate* continuam por decidir, padrão a padrão |
+| Estado | **Aceite** — aprovado pelo fundador a 2026-12-18 («Adr aprovado»), resolvendo a divergência de estado entre ramos. Antes, a 2026-12-14, aprovara a E8 («Aprovo a E8»): a direcção e a construção do P8 e do P9. Ficam ratificados a direcção e o catálogo dos treze padrões; a forma de cada componente, as regras que o impõem e a ligação a cada *gate* entram padrão a padrão, com o ticket que o constrói |
 | Data | 2026-12-14 |
 | Ticket | [KAM-345](../../specs/tickets/KAM-345.md) — os treze padrões em proposta, os *hooks* de edição (P8) e a skill de domínio (P9) |
 | Âmbito | Local (ver [`README.md`](README.md)): o código que fala com o cliente de WhatsApp — `packages/core-ts/src/{chr,consentimento,modos,hnd,outbound,resposta}/`, `services/agr/src/kamba_agr/` (os nós, o concierge, o *handoff*) e `services/worker-canal/src/`. Não muda nenhum *gate*, nenhum contrato de evento e nenhuma tabela |
