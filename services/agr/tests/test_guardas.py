@@ -46,6 +46,7 @@ from kamba_agr.llm.erros import FornecedorFalhou
 from kamba_agr.metricas import METRICA_GUARD_IN, METRICA_GUARD_OUT, MetricasDoAgr
 from kamba_agr.privacidade import negocio
 from kamba_agr.privacidade.minimizacao import MensagemMinimizada
+from kamba_agr.verticais.vendedor import arestas as tabela
 from kamba_agr.verticais.vendedor import encaminhadores as enc
 from kamba_agr.verticais.vendedor import nos as nos_mod
 from kamba_agr.verticais.vendedor.fakes import CATALOGO, BackendDeEnsaio, Produto
@@ -536,13 +537,17 @@ class TestRegrasDeSaida(unittest.TestCase):
             for modulo in (nos_mod, nos_servicos)
             for nome, valor in vars(modulo).items()
             if nome.startswith("MSG_") and isinstance(valor, str)
-        ] + list(nos_mod.FRASE_DO_AVISO.values())
+        ] + [f for a, f in nos_mod.FRASE_DO_AVISO.items() if a != tabela.PAGAMENTO_JA_PAGO]
         # KAM-290: as frases que so saem com o carrinho mostrado.
         textos += list(nos_mod.FRASE_COM_O_CARRINHO.values())
         self.assertGreater(len(textos), 15)
         for texto in textos:
             with self.subTest(texto=texto[:50]):
                 self.assertEqual(guardas.veredicto_de_saida(texto), "ok")
+        # A unica que diz «pago»: sai sempre com o estado `paga` lido da base
+        # (emenda de 17-12 ao KAM-318), e so com ele passa.
+        frase = nos_mod.FRASE_DO_AVISO[tabela.PAGAMENTO_JA_PAGO]
+        self.assertEqual(guardas.veredicto_de_saida(frase, estado_da_tool="paga"), "ok")
 
     def test_nenhum_texto_estatico_pede_dados_de_cartao(self) -> None:
         """Criterio 2, «o assistente nunca pede esses dados», sobre os textos todos."""

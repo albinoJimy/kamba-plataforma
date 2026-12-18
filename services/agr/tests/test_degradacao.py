@@ -715,7 +715,7 @@ class TestContratoDoSubGrafo(unittest.TestCase):
         emenda ao KAM-318 de 2026-12-16 subiu-o a 1.6.0 (o campo
         `pedido_por_escolher`, sem nó, aresta nem aviso novos).
         """
-        self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.6.0")
+        self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.6.1")
 
     def test_o_grafo_compilado_tem_as_arestas_novas(self) -> None:
         grafo, _, _, _, _ = montar()

@@ -550,7 +550,10 @@ class TestTextosEstaticos(unittest.TestCase):
         for aviso, frase in nos_mod.FRASE_DO_AVISO.items():
             with self.subTest(aviso=aviso):
                 self.assertIsNone(re.search(r"\d", frase))
-                self.assertIsNone(nos_mod.violacao_de_saida(frase))
+                # O `PAGAMENTO_JA_PAGO` sai sempre com o estado `paga` lido da
+                # base (emenda de 17-12 ao KAM-318): e o evento que a guarda pede.
+                estado = "paga" if aviso == tabela.PAGAMENTO_JA_PAGO else None
+                self.assertIsNone(nos_mod.violacao_de_saida(frase, estado_da_tool=estado))
 
     def test_o_estado_da_encomenda_diz_se_por_frase(self) -> None:
         # Da demo de staging: o «criada» da base saia solto depois do pedido registado.
