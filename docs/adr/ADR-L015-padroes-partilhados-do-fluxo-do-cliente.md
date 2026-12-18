@@ -1,10 +1,10 @@
-# ADR-L015 — Dez padrões partilhados para o fluxo do cliente
+# ADR-L015 — Treze padrões partilhados para o fluxo do cliente
 
 | Campo | Valor |
 |---|---|
 | Estado | **Proposto** — nada ratificado. O fundador aprovou a E8 a 2026-12-14 («Aprovo a E8»): a direcção e a construção do P8 e do P9. A forma de cada componente, as regras que o impõem e qualquer ligação a um *gate* continuam por decidir, padrão a padrão |
 | Data | 2026-12-14 |
-| Ticket | [KAM-345](../../specs/tickets/KAM-345.md) — os dez padrões em proposta, os *hooks* de edição (P8) e a skill de domínio (P9) |
+| Ticket | [KAM-345](../../specs/tickets/KAM-345.md) — os treze padrões em proposta, os *hooks* de edição (P8) e a skill de domínio (P9) |
 | Âmbito | Local (ver [`README.md`](README.md)): o código que fala com o cliente de WhatsApp — `packages/core-ts/src/{chr,consentimento,modos,hnd,outbound,resposta}/`, `services/agr/src/kamba_agr/` (os nós, o concierge, o *handoff*) e `services/worker-canal/src/`. Não muda nenhum *gate*, nenhum contrato de evento e nenhuma tabela |
 | Decisores | O fundador, padrão a padrão. Este ADR só propõe |
 | ADRs canónicos aplicáveis | — |
@@ -40,8 +40,11 @@ resolvem-no o P2, o P3 e o P4.
 
 ## Decisão proposta
 
-Dez padrões. Cada um diz o defeito que fecha, a forma do componente e a regra que o impõe. Os
+Treze padrões. Cada um diz o defeito que fecha, a forma do componente e a regra que o impõe. Os
 caminhos são **propostas**: o P8 lê os do P1 e do P3 para saber quando passa de aviso a recusa.
+O P1 ao P10 nascem da análise do fluxo do cliente de 2026-12-14; o **P11 ao P13** são a
+extensão «verticais como configuração» do mesmo KAM-345, e dizem como a vertical se monta a
+partir de tabelas em vez de código remontado à mão.
 
 ### P1 — `id_estavel(dominio, semente)`
 
@@ -183,10 +186,34 @@ caminhos são **propostas**: o P8 lê os do P1 e do P3 para saber quando passa d
 - **Regra:** um ensaio que lê o catálogo e falha num texto com promessa sem ensaio nomeado; o
   FILEMAP do P9 é o primeiro documento gerado.
 
+### P11 — `construir_grafo` parametrizado pelas tabelas da vertical
+
+- **Fecha:** os três `grafo.py` quase idênticos — `services/agr/src/kamba_agr/verticais/{vendedor,servicos,dono}/grafo.py` —, cada um a remontar o mesmo esqueleto à mão e a levar o seu `_conferir_coerencia`. Qualquer correcção ao esqueleto reescreve-se três vezes, e é aí que uma vertical fica para trás.
+- **Forma:** uma função partilhada em `kamba_agr` que recebe as três tabelas da vertical (`nos`, `arestas`, `encaminhadores`) e os `deps`, e monta o esqueleto fixo (`ingest→[stt]→guard_in→classify→{trabalho}→compose→validate→guard_out→send`, mais `handoff_*`, `draft_*` e `degraded_menu`) **uma só vez**. O `_conferir_coerencia` passa a ser do construtor, não de cada vertical. Nenhum nome de vertical no corpo do construtor.
+- **Regra:** a função **valida ao construir** (como o P2) — tabelas que não casam com o esqueleto recusam o arranque. O `tools/reuse_metric` (§5.4(d)) e o KAM-039 (a regra de dois, ≥70% de reuso) continuam a provar que o núcleo não despacha por vertical.
+
+### P12 — Catálogo fechado dos tipos de nó de trabalho, arestas derivadas
+
+- **Fecha:** a tabela `ARESTAS` do vendedor (42 arestas à mão) e a banda dos nós de trabalho reescrita por vertical. Os nós de trabalho são **seis formas** — read, collect, propose, confirm, commit, info — CONFIRMADO nas três verticais; cada vertical volta a desenhá-las à mão e a ligá-las uma a uma.
+- **Forma:** um enum fechado dos seis tipos, cada um com parâmetros **só identificadores ou enums** (`tool`, `handle`, `fact`, `apresentacao`) — nenhuma expressão sobre o estado dentro da configuração. As arestas **derivam-se** (o esqueleto do P11 mais a banda gerada dos tipos), mantendo o teste de contrato `pares_do_compilado` (as `EDGES` contra o grafo compilado). É o P2 estendido das máquinas de modos e de *handoff* para o grafo LangGraph da vertical.
+- **Regra:** um tipo fora do catálogo, ou um parâmetro que não seja identificador nem enum, **recusa ao carregar**; o teste de contrato exige que as arestas derivadas batam com o grafo compilado.
+
+### P13 — *Select-first*: os nós de trabalho apresentam opções, não pedem texto
+
+- **Fecha:** o que o fundador mediu no WhatsApp sem LLM — obrigar o cliente a escrever gera erros. Estende o P3 (textos com `botoes`) e o P6 (ids de intenção) dos textos fixos para os **conjuntos dinâmicos** dos nós de trabalho.
+- **Forma:** cada tipo de nó declara `apresentacao: texto|botoes|lista`. Os conjuntos — resultados (≤10), variantes, quantidades, modos de entrega, vias de pagamento, acções do carrinho — saem como lista ou botões com **ids deterministas** (`opt:{sku}`, `var:…`, `qty:{n}`, além dos já existentes `menu:*` e `confirm:*`), resolvidos **antes do LLM**; logo o *select-first* é, por construção, o caminho sem-LLM. Os tectos da Meta já estão impostos (`MAXIMO_DE_BOTOES=3`, `MAXIMO_DE_LINHAS=10`, gate 7 no `packages/core-ts/src/outbound/decisao.ts`). A pesquisa inicial, o nome e a morada ficam texto.
+- **Regra:** pede uma **alteração de contrato** aos blocos §9.1 (um bloco de lista seleccionável e a resolução id-de-opção → intenção) e a **reabertura do critério 2 do KAM-037** (servir a descoberta e a selecção sem LLM) — **decisão do fundador**, porque toca contrato. Sem isso os blocos não carregam opções seleccionáveis (a dívida 124).
+
 ## Consequências
 
 - **O que este ticket entrega:** o P8 (os *hooks*, em aviso) e o P9 (a skill). O resto é
   proposta, e **entra com as correcções do vendedor**, que ainda esperam decisão do fundador.
+- **Os padrões da vertical (P11–P13) entram cada um no ticket que os constrói, a abrir pelo
+  fundador**, como o P1 ao P7 e o P10 já fazem. São três tickets de construção, descritos sem
+  reserva de número KAM: a extracção do `construir_grafo` parametrizado (P11); o catálogo fechado
+  dos tipos de nó de trabalho com as arestas derivadas (P12); e o *select-first* com a alteração
+  aos blocos §9.1 (P13). O **P13 toca contrato** — reabre o critério 2 do KAM-037 e pede a
+  alteração aos blocos §9.1 —, logo essa parte é **decisão do fundador** antes de o ticket entrar.
 - **Quando o `id_estavel` ou o catálogo aparecerem, o *hook* passa a recusar sozinho**, sem PR
   ao *hook*. É uma mudança de comportamento do ambiente de todos os agentes que nasce de um
   ficheiro novo: quem o criar diz no PR que liga a recusa.
@@ -194,9 +221,10 @@ caminhos são **propostas**: o P8 lê os do P1 e do P3 para saber quando passa d
   um contador ou lida do estado (`classificador.py:92` usa o `turn_id`; `maquina.py:133` tem o
   literal `"turn_seq:"`). Com o `id_estavel` a existir, isso é o pretendido: o id passa pelo
   `id_estavel` de qualquer forma.
-- **O que fica por decidir pelo fundador:** a forma de cada componente (P1–P7, P10); ligar o
-  ensaio dos *hooks* a um *gate*; e ligar a validação das máquinas, do catálogo e das colisões
-  aos *gates* que já existem.
+- **O que fica por decidir pelo fundador:** a forma de cada componente (P1–P7, P10–P13); ligar o
+  ensaio dos *hooks* a um *gate*; ligar a validação das máquinas, do catálogo e das colisões
+  aos *gates* que já existem; e a alteração de contrato dos blocos §9.1 com a reabertura do
+  critério 2 do KAM-037 que o P13 pede.
 
 ## Alternativas consideradas
 
