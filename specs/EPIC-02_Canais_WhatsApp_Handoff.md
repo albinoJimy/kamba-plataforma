@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Canais WhatsApp e Handoff |
-| Versão | 1.59 |
+| Versão | 1.60 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/10_Onboarding_Governanca.md` (§6–§7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
@@ -123,6 +123,7 @@ constante interpolada no nome, e não como texto literal.
 | KAM-354 | O template `retomar_conversa` na janela fechada: a saída envia-o, e a entrada lê o botão dele | feat | M | P1 | KAM-353 |
 | KAM-360 | A G2 mede em `staging` o prazo da pausa e os textos aprovados | test | S | P1 | KAM-353 |
 | [KAM-369](tickets/KAM-369.md) | Os `conversation.mode_changed` v3 da loja de `staging` ficam presos na outbox: o publicador recusa-os como `envelope_invalido` desde 2026-12-16 | fix | S | P1 | KAM-333 |
+| [KAM-372](tickets/KAM-372.md) | O publicador de eventos põe na DLQ um envelope que recusa ao fim de N tentativas, e os `mode_changed` presos de `staging` são corrigidos e publicados | fix | M | P1 | KAM-369 |
 
 ---
 
@@ -5231,3 +5232,4 @@ Testes: python -m unittest k3s_staging.tests.test_jornada (a partir de tools/).
 | 1.57 | Dezembro 2026 | **KAM-360 acrescentado e entregue no mesmo PR**: a G2 mede em `staging` o prazo da pausa (D1) e as alternativas (D3) numa jornada nova, com a volta do lote no Pod dele, e confere os textos aprovados (D2, D3) em cada Pod do HND. O envio por abuso fica NÃO VERIFICADO em `staging`: quem o decide é o AGR. | Equipa KAMBÁ (redigido por agente) |
 | 1.58 | Dezembro 2026 | **KAM-360 fechado**: a medição em `staging` (G3), com a G2 verde no Job `kamba-release/puxar-29957505` sobre `b4b2ff2d` (jornada `811ecd2854f3`, os passos «as alternativas», «prazo da pausa» e «os textos aprovados no HND» ok). A primeira corrida (`puxar-29957050`) deu OOM na volta do lote; o `onboarding-lote` de `staging` passou a 256 Mi no #456. | Equipa KAMBÁ (redigido por agente) |
 | 1.59 | Dezembro 2026 | **KAM-369** acrescentado (para o fundador; não implementado): 16 `conversation.mode_changed` v3 da loja de `staging` presos na outbox como `envelope_invalido` desde 2026-12-16, com causa por medir. O `Bloqueia` do KAM-333 ganha o KAM-369. | Equipa KAMBÁ (redigido por agente) |
+| 1.60 | Dezembro 2026 | **KAM-369 fechado**: a causa medida em `staging` (`produtor` vazio das ligações sem `application_name` do script da volta das 24 h do G2) e corrigida na origem. **KAM-372** acrescentado, sem implementação, por decisão do fundador de 2026-12-18: os presos de `staging` e o tecto de repetições para a DLQ. | Equipa KAMBÁ (redigido por agente) |
