@@ -257,7 +257,11 @@ describe("o inventario deste repositorio", () => {
     // **178 em 47 ficheiros desde o KAM-254**: o grupo `guia` do condutor de
     // isolamento corre sobre a base e passou a telefones aleatorios por
     // corrida, pelo que o `condutor/rotas.ts` desce de tres para dois.
-    assert.equal(totalDeclarado(), 178);
+    //
+    // **180 em 47 ficheiros desde o KAM-372**: o ensaio do tecto da DLQ do
+    // publicador acrescenta um payload com telefone (duas formas), ficticio do
+    // intervalo `+244 999`, e medido com `varrer` depois da ultima edicao.
+    assert.equal(totalDeclarado(), 180);
     assert.equal(INVENTARIO.length, 47);
   });
 

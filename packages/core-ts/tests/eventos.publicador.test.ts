@@ -33,12 +33,15 @@ import {
   Publicador,
   SQL_ARQUIVAR,
   SQL_MARCAR_PUBLICADO,
+  SQL_OUTBOX_PARA_DLQ,
   SQL_PENDENTES,
   SQL_RECUAR,
   SQL_SUBSCRICOES,
   SemLiderancaError,
   type Subscricao,
+  TECTO_DE_TENTATIVAS,
   atrasoDaTentativa,
+  cabeNaDlq,
   destinos,
   filasDe,
   lerEnvelope,
@@ -125,6 +128,7 @@ function etiqueta(sql: string): string {
   if (sql === SQL_ARQUIVAR) return "ARQUIVAR";
   if (sql === SQL_MARCAR_PUBLICADO) return "MARCAR";
   if (sql === SQL_RECUAR) return "RECUAR";
+  if (sql === SQL_OUTBOX_PARA_DLQ) return "PARA_DLQ";
   if (sql.includes("evt_subscricoes")) return "SUBSCRICOES";
   if (sql.includes("pg_try_advisory_lock")) return "ELEGER";
   if (sql.includes("pg_advisory_unlock")) return "LARGAR";
@@ -314,6 +318,7 @@ describe("um ciclo", () => {
       jobs: 0,
       recuadas: 0,
       bloqueadas: 0,
+      mortas: 0,
     });
     assert.deepEqual(bd.instrucoes, ["BEGIN", "PENDENTES", "COMMIT"]);
     assert.equal(filas.chamadas, 0);
@@ -504,6 +509,103 @@ describe("um ciclo", () => {
     const resultado = await publicador.ciclo();
     assert.equal(resultado.recuadas, 0);
     assert.equal(metricas.ler()[`${METRICA_ERROS}:base_indisponivel`], 1);
+  });
+});
+
+describe("tecto de tentativas para a DLQ (KAM-372)", () => {
+  let bd: BdFalsa;
+  let metricas: Metricas;
+  let publicador: Publicador;
+  // O envelope medido em `staging`: tudo certo menos o `produtor` vazio.
+  const semProdutor = { ...envelope(), produtor: "" };
+
+  beforeEach(async () => {
+    bd = new BdFalsa();
+    metricas = new Metricas();
+    publicador = new Publicador({ bd, filas: new FilasEmMemoria(), metricas, lote: 10 });
+    bd.subscricoes = [subscricao()];
+    await publicador.eleger();
+    bd.instrucoes.length = 0;
+    bd.parametros.length = 0;
+  });
+
+  it("antes do tecto, o envelope invalido fica no outbox e bloqueia o agregado", async () => {
+    bd.pendentes = [
+      linha({ id: "1", envelope: semProdutor, tentativas: TECTO_DE_TENTATIVAS - 2, agregado_id: "x" }),
+      linha({ id: "2", agregado_id: "x" }),
+    ];
+    const resultado = await publicador.ciclo();
+    assert.equal(resultado.mortas, 0);
+    assert.equal(resultado.bloqueadas, 2);
+    assert.ok(!bd.instrucoes.includes("PARA_DLQ"));
+  });
+
+  it("na tentativa do tecto vai para a DLQ, e o resto do agregado publica-se", async () => {
+    bd.pendentes = [
+      linha({ id: "1", envelope: semProdutor, tentativas: TECTO_DE_TENTATIVAS - 1, agregado_id: "x" }),
+      linha({ id: "2", agregado_id: "x" }),
+    ];
+    const resultado = await publicador.ciclo();
+    assert.equal(resultado.mortas, 1);
+    assert.equal(resultado.publicadas, 1);
+    assert.equal(resultado.bloqueadas, 0);
+    assert.deepEqual(bd.parametros[bd.instrucoes.indexOf("PARA_DLQ")], [["1"], "envelope_invalido"]);
+    assert.deepEqual(bd.parametros[bd.instrucoes.indexOf("MARCAR")]?.[0], ["2"]);
+    // Na transaccao do lote, antes do COMMIT: se o lote reverter, a linha volta.
+    assert.ok(bd.instrucoes.indexOf("PARA_DLQ") < bd.instrucoes.indexOf("COMMIT"));
+    assert.ok(!bd.instrucoes.includes("RECUAR"));
+  });
+
+  it("se a DLQ recusar (a 0105 por aplicar), as boas publicam-se e a morta recua", async () => {
+    bd.falhaEm = "PARA_DLQ";
+    bd.pendentes = [
+      linha({ id: "1", envelope: semProdutor, tentativas: TECTO_DE_TENTATIVAS - 1, agregado_id: "x" }),
+      linha({ id: "2", agregado_id: "y" }),
+    ];
+    const resultado = await publicador.ciclo();
+    assert.equal(resultado.mortas, 0);
+    assert.equal(resultado.publicadas, 1);
+    assert.equal(resultado.bloqueadas, 1);
+    assert.ok(bd.instrucoes.includes("ROLLBACK"), "volta ao savepoint");
+    assert.deepEqual(bd.parametros[bd.instrucoes.indexOf("MARCAR")]?.[0], ["2"]);
+    assert.deepEqual(bd.parametros[bd.instrucoes.indexOf("RECUAR")]?.[0], ["1"]);
+    assert.equal(metricas.ler()[`${METRICA_ERROS}:base_indisponivel`], 1);
+  });
+
+  it("uma morta atras de um agregado ja bloqueado fica adiada, e nao vai para a DLQ", async () => {
+    bd.pendentes = [
+      linha({ id: "1", envelope: { tipo: "order.created" }, tentativas: 0, agregado_id: "x" }),
+      linha({ id: "2", envelope: semProdutor, tentativas: TECTO_DE_TENTATIVAS - 1, agregado_id: "x" }),
+    ];
+    const resultado = await publicador.ciclo();
+    assert.equal(resultado.mortas, 0);
+    assert.equal(resultado.bloqueadas, 2);
+  });
+
+  it("um envelope sem conversor nunca vai para a DLQ, por mais tentativas que tenha", async () => {
+    bd.subscricoes = [subscricao({ versao_max: 1 })];
+    bd.pendentes = [linha({ envelope: envelope({ versao: 2 }), tentativas: 500 })];
+    const resultado = await publicador.ciclo();
+    assert.equal(resultado.mortas, 0);
+    assert.equal(resultado.bloqueadas, 1);
+  });
+
+  it("um envelope invalido P2, ou com telefone, fica no outbox", async () => {
+    bd.pendentes = [
+      linha({ id: "1", envelope: { ...envelope(), produtor: "", classe_pii: "P2" }, tentativas: 99, agregado_id: "a" }),
+      linha({ id: "2", envelope: { ...envelope(), produtor: "", payload: { t: "+244999000372" } }, tentativas: 99, agregado_id: "b" }),
+    ];
+    const resultado = await publicador.ciclo();
+    assert.equal(resultado.mortas, 0);
+    assert.equal(resultado.bloqueadas, 2);
+  });
+
+  it("cabeNaDlq so aceita P0/P1 sem telefone", () => {
+    assert.equal(cabeNaDlq(semProdutor), true);
+    assert.equal(cabeNaDlq({ ...envelope(), classe_pii: "P0" }), true);
+    assert.equal(cabeNaDlq({ ...envelope(), classe_pii: "P2" }), false);
+    assert.equal(cabeNaDlq(null), false);
+    assert.equal(cabeNaDlq("texto"), false);
   });
 });
 

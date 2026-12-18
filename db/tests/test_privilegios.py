@@ -597,7 +597,9 @@ ESPERADO_POR_TABELA.update(
             # forma do `evt_agregado_seq`: um privilegio de coluna nao se
             # declara aqui, ou a matriz de tabela diria que ele altera o
             # envelope e o erro — que sao o registo do que aconteceu.
-            kamba_batch={"SELECT", "DELETE"},
+            # KAM-372 (`0105`): e o `INSERT`, porque o publicador corre como
+            # `kamba_batch` e poe na DLQ o envelope que recusa ao fim do tecto.
+            kamba_batch={"SELECT", "INSERT", "DELETE"},
         ),
         # As aprovacoes de descarte sao acto de operacao: `kamba_app` nao as ve.
         "evt_dlq_aprovacoes": _eventos(
