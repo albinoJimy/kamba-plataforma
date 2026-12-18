@@ -7,7 +7,7 @@
 | Data | 2026-12-18 |
 | Fase | **P** (Piloto) — o *select-first* é do fluxo do cliente no WhatsApp |
 | Classificação | Interno — proposta ao fundador |
-| Decisão | Do fundador: toca contrato (§9.1) e o validador que o impõe (gate 7 / `lint-bloco`). Esta análise só propõe |
+| Decisão | Do fundador: toca contrato (§9.1) e o validador que o impõe (gate 7 / `lint-bloco`). **Decidido a 2026-12-18, opções A/A/A — ver §7.** A construção é o KAM-375 |
 
 ---
 
@@ -86,7 +86,21 @@ um bloco novo propaga-se, como o `referencia_pagamento` (sexto) propagou pela em
 ## 6. O que fica NÃO VERIFICADO / por decidir
 
 - O nome canónico do bloco novo e dos ids (`lista`, `opt:`, `var:`, `qty:`) são **proposta**:
-  entram no dicionário §3 como proposta antes de entrar num ticket.
-- A decisão de mexer no gate 7 / `lint-bloco` e no contrato §9.1 é **do fundador**.
-- A reabertura do critério 2 do KAM-037 é **do fundador**.
-- Nada aqui está ratificado.
+  entram no dicionário §3 como proposta antes de entrar num ticket — **continuam por ratificar**,
+  mesmo depois da decisão do §7.
+- As três escolhas de forma e âmbito ficaram **decididas** — ver §7.
+
+## 7. Decisão do fundador (2026-12-18)
+
+O fundador decidiu as três opções da §5, todas nas recomendadas (**A**), por resposta directa
+na sessão principal a 2026-12-18:
+
+1. **Forma do bloco: A** — um tipo novo `lista` no §9.1, distinto de `buttons`.
+2. **Âmbito dos ids sem LLM no Piloto: A** — todos os conjuntos de 3.3 (`opt:`, `var:`, `qty:`,
+   entrega, pagamento, carrinho).
+3. **Construção: A** — um ticket próprio, **KAM-375** (a abrir pela sessão `tickets-vertical` na
+   `main`), com a alteração de contrato §9.1 como pré-requisito decidido. O **critério 2 do
+   KAM-037 reabre e o KAM-375 fecha-o**.
+
+Os nomes `lista`, `opt:`, `var:`, `qty:` **continuam proposta** no dicionário §3: a decisão fixa
+a direcção e o âmbito, não ratifica os nomes. Nada mais aqui está ratificado.
