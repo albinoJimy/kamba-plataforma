@@ -567,6 +567,28 @@ describe("o contacto que ja existe (KAM-376)", () => {
     assert.equal(pedidos.filter((p) => p.url.endsWith("/conversations")).length, 0);
   });
 
+  it("**um 422 sem contacto de chave igual levanta, com o motivo do 422**", async () => {
+    const { cliente } = montarCliente(repetido([]));
+    await assert.rejects(() => cliente.abrirConversa(ABERTURA), /Identifier has already been taken/);
+  });
+
+  it("**o contacto cria-se primeiro, e so o 422 leva a pesquisa**", async () => {
+    const { cliente, pedidos } = montarCliente(
+      repetido([{ identifier: "chave-opaca", contact_inboxes: [{ source_id: "s", inbox: { id: 20 } }] }]),
+    );
+    await cliente.abrirConversa(ABERTURA);
+    assert.ok(pedidos[0]?.url.endsWith("/contacts") && pedidos[0]?.metodo === "POST");
+    assert.ok(pedidos[1]?.url.includes("/contacts/search") && pedidos[1]?.url.includes("include_contact_inboxes=true"));
+  });
+
+  it("um 5xx na criacao degrada sem pesquisar", async () => {
+    const { cliente, pedidos } = montarCliente((url) =>
+      url.endsWith("/contacts") ? { estado: 503, texto: "{}" } : aberturaBoa(url),
+    );
+    await assert.rejects(() => cliente.abrirConversa(ABERTURA), ProvedorIndisponivelError);
+    assert.equal(pedidos.filter((p) => p.url.includes("/search")).length, 0);
+  });
+
   it("outro erro na criacao nao vai pesquisar", async () => {
     const { cliente, pedidos } = montarCliente((url) =>
       url.endsWith("/contacts") ? { estado: 401, texto: "{}" } : aberturaBoa(url),

@@ -525,6 +525,7 @@ export class ClienteDoChatwoot implements ClienteDoProvedor {
   async #origemDoContacto(abertura: AberturaNoProvedor): Promise<string> {
     const token = await this.#tokenDoUtilizador(abertura.conta);
     const conta = `/api/v1/accounts/${abertura.conta.accountId}`;
+    let recusa: string;
     try {
       // A forma da resposta é `payload.contact`, medida no spike — ler `payload`
       // directamente dá um objecto sem `contact_inboxes`.
@@ -548,9 +549,13 @@ export class ClienteDoChatwoot implements ClienteDoProvedor {
       return origem;
     } catch (erro) {
       if (!(erro instanceof RespostaInesperadaError && erro.estado === 422)) throw erro;
+      recusa = erro.message;
     }
     // A pesquisa é um `LIKE '%q%'` sobre o `identifier`, entre outros campos:
     // fica só o contacto cuja chave é **igual**, e a ligação dele a esta caixa.
+    // shortcut: le so a primeira pagina (15) e a chave vai no URL e nos erros; vale
+    // porque a chave e um sha256 hex (so o contacto certo a contem, e ja sai como
+    // `identifier`); revê-se se a chave deixar de ser um hash.
     const caminho = `${conta}/contacts/search?q=${encodeURIComponent(abertura.chaveDoContacto)}&include_contact_inboxes=true`;
     const achados = await this.#chamador.json<{
       payload?: { identifier?: string; contact_inboxes?: { source_id?: string; inbox?: { id?: number } }[] }[];
@@ -564,7 +569,7 @@ export class ClienteDoChatwoot implements ClienteDoProvedor {
       throw new RespostaInesperadaError(
         "/contacts/search",
         200,
-        "o contacto existe mas nao se achou a ligacao dele a esta caixa",
+        `a criacao recusou (${recusa.slice(0, 160)}) e a pesquisa nao achou o contacto ligado a esta caixa`,
       );
     }
     return origem;
