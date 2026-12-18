@@ -16,7 +16,8 @@ por extenso, e a divida de a classe viver em `verticais/vendedor/` em vez de
 `core/`, estao no cabecalho do `nos.py`.
 """
 
-from .grafo import GrafoIncoerenteError, build_graph
+from ...esqueleto import GrafoIncoerenteError
+from .grafo import build_graph
 from .nos import Dependencias
 
 __all__ = ["Dependencias", "GrafoIncoerenteError", "build_graph"]
