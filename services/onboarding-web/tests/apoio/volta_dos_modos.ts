@@ -19,8 +19,10 @@ import { criarFilaDoEspelho } from "@kamba/core-ts/hnd";
 
 import { maquinaDoLote, voltaDasPassagensDoLote, voltaDosModos } from "../../src/lote/processo.ts";
 
-const lote = new pg.Pool({ connectionString: process.env["KAMBA_LOTE_DB_URL"], max: 1 });
-const app = new pg.Pool({ connectionString: process.env["KAMBA_APP_DB_URL"], max: 1 });
+// KAM-369: o `application_name` e o `produtor` do `conversation.mode_changed` que a volta emite (o
+// `evt_emitir` le-o). Sem ele o `produtor` saia vazio, e o publicador recusava o evento para sempre.
+const lote = new pg.Pool({ connectionString: process.env["KAMBA_LOTE_DB_URL"], max: 1, application_name: "onboarding-lote:volta-ensaio-lote" });
+const app = new pg.Pool({ connectionString: process.env["KAMBA_APP_DB_URL"], max: 1, application_name: "onboarding-lote:volta-ensaio" });
 const escrever = (linha?: object): void => {
   process.stdout.write(`${JSON.stringify(linha ?? {})}\n`);
 };
