@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.65 |
+| Versão | 1.66 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -18,7 +18,7 @@ O **Agent Runtime (AGR)** é o serviço que transforma uma mensagem já resolvid
 
 O epic existe porque é onde as quatro fundações não-negociáveis do produto se tornam verificáveis por teste: mediação total pelo runtime, números só de tools, dinheiro só por evento, e verticais como configuração validadas pela **regra de dois** (Vendedor + Serviços, ADR-012). Dá corpo aos dois grafos do Piloto (tabela de arestas de `../docs/tecnica/02` §7.3 para o Vendedor; diagrama de §8.1 para os Serviços), ao padrão de dois nós para `interrupt()` idempotente (handoff), à voz com fallback a humano, ao modo determinístico sem LLM e ao dataset *golden* PT-AO como gate de deploy. Piloto = **só Fluxo A**: a persona `assistente` (Fluxo B) não é registada em produção (ADR-011).
 
-Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **44 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186) e 31 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 a KAM-292, KAM-295, KAM-299, KAM-301, KAM-302, KAM-323, KAM-330, KAM-338, KAM-340, KAM-341, KAM-357, KAM-358, KAM-359, KAM-361, KAM-362, KAM-364). Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
+Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **46 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186), 31 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 a KAM-292, KAM-295, KAM-299, KAM-301, KAM-302, KAM-323, KAM-330, KAM-338, KAM-340, KAM-341, KAM-357, KAM-358, KAM-359, KAM-361, KAM-362, KAM-364) e 2 por calibrar (KAM-373 e KAM-374, fase proposta, pendentes da decisão do fundador). Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
 
 ---
 
@@ -85,6 +85,8 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | KAM-361 | No fim da compra, as instruções de pagamento chegam antes do «pedido registado», e o registo contradiz-as | fix | M | P1 | KAM-284, KAM-318 |
 | KAM-362 | A imagem do produto do catálogo não chega ao cliente pelo Outbound | feature | L | P2 | KAM-051, KAM-061, KAM-246, KAM-357, ext:D3 |
 | KAM-364 | Um `destino_negado` na guarda e no `classify` do Vendedor vale como modelo desligado, sem degradar o turno | fix | S | P1 | KAM-359, KAM-037 |
+| KAM-373 | O construtor de grafo partilhado das verticais: `construir_grafo` monta o esqueleto fixo uma só vez e valida ao construir | chore | M | P2 | KAM-031, KAM-035 |
+| KAM-374 | O catálogo fechado dos tipos de nó de trabalho do grafo, com as arestas derivadas | feature | M | P2 | KAM-373 |
 
 ---
 
@@ -1551,7 +1553,7 @@ Commits: feat(KAM-030): …
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-027, KAM-028, KAM-029, KAM-030, KAM-032, KAM-015, KAM-019 |
-| Bloqueia | KAM-033, KAM-034, KAM-037, KAM-039, KAM-040, KAM-084, KAM-114, KAM-123, KAM-178, KAM-186, KAM-283, KAM-330, KAM-338, KAM-341, KAM-355, KAM-356, KAM-357, KAM-358 |
+| Bloqueia | KAM-033, KAM-034, KAM-037, KAM-039, KAM-040, KAM-084, KAM-114, KAM-123, KAM-178, KAM-186, KAM-283, KAM-330, KAM-338, KAM-341, KAM-355, KAM-356, KAM-357, KAM-358, KAM-373 |
 | Responsável sugerido | Engenheiro de Runtime/IA |
 | Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§7.1–§7.4, §6.2, §9, §14), ADR-007, ADR-012, ADR-013, `../docs/tecnica/03_Core_Comercio_Medusa.md` (§6.3) |
 
@@ -2546,7 +2548,7 @@ nenhum**.
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-027, KAM-028, KAM-047 |
-| Bloqueia | KAM-039, KAM-040, KAM-184, KAM-186 |
+| Bloqueia | KAM-039, KAM-040, KAM-184, KAM-186, KAM-373 |
 | Responsável sugerido | Engenheiro de Runtime/IA |
 | Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§8.1, §8.2, §5.4, §6.2), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` (§7), ADR-007, ADR-012, ADR-013 |
 
@@ -8153,6 +8155,129 @@ Testes: o ClienteDeLlm real com o destino negado, e os casos do KAM-358 com a fl
 
 ---
 
+## KAM-373 — O construtor de grafo partilhado das verticais: `construir_grafo` monta o esqueleto fixo uma só vez e valida ao construir
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-03 — Agent Runtime e Verticais |
+| Fase | proposta |
+| Tipo | chore |
+| Prioridade | P2 |
+| Estimativa | M |
+| Dependências | KAM-031, KAM-035 |
+| Bloqueia | KAM-374 |
+| Responsável sugerido | Engenheiro de Runtime/IA |
+| Documentos de referência | `../docs/adr/ADR-L015-padroes-partilhados-do-fluxo-do-cliente.md` (padrão P11), `../services/agr/src/kamba_agr/verticais/vendedor/grafo.py`, `../services/agr/src/kamba_agr/verticais/servicos/grafo.py`, `../services/agr/src/kamba_agr/verticais/dono/grafo.py`, `../services/agr/src/kamba_agr/registo/validar.py` (`construir_grafo`), `../services/agr/src/kamba_agr/grafos.py`, `../tools/reuse_metric`, ADR-012, KAM-031, KAM-035, KAM-039 |
+
+### Contexto
+
+Padrão **P11** do ADR-L015 (KAM-345), aprovado na forma pelo fundador: os padrões da vertical (P11–P13) entram, cada um, no ticket que os constrói. Os três grafos das verticais — `services/agr/src/kamba_agr/verticais/{vendedor,servicos,dono}/grafo.py` — são quase idênticos: cada um remonta à mão o mesmo esqueleto fixo (`ingest→[stt]→guard_in→classify→{trabalho}→compose→validate→guard_out→send`, mais `handoff_*`, `draft_*` e `degraded_menu`) e carrega o seu próprio `_conferir_coerencia`. Qualquer correcção ao esqueleto reescreve-se três vezes, e é aí que uma vertical fica para trás.
+
+O contrato partilhado já está meio-ligado: `construir_grafo` é o parâmetro de `services/agr/src/kamba_agr/registo/validar.py` (que anota «o build_graph da vertical — por ligar (KAM-031/KAM-035)»), satisfeito pelo `para_validar` de `services/agr/src/kamba_agr/grafos.py` («o `construir_grafo` da validação»). O que falta é a função que monta o esqueleto uma só vez (CONFIRMADO contra o código a 2026-12-18). A secção P11 do ADR-L015 chega com a cadeia do KAM-350, por fundir na `main`.
+
+### Objectivo
+
+Uma função partilhada em `kamba_agr` recebe as três tabelas da vertical (`nos`, `arestas`, `encaminhadores`) e os `deps`, e monta o esqueleto fixo uma só vez; o `_conferir_coerencia` passa a ser do construtor e valida ao construir; os três `grafo.py` passam a invocá-la; nenhum nome de vertical no corpo do construtor.
+
+### Critérios de Aceitação (propostos, pendentes da decisão do fundador sobre a fase)
+
+- [ ] Uma função partilhada em `kamba_agr` recebe as três tabelas (`nos`, `arestas`, `encaminhadores`) e os `deps` e monta o esqueleto fixo uma só vez (`ingest→[stt]→guard_in→classify→{trabalho}→compose→validate→guard_out→send`, mais `handoff_*`, `draft_*` e `degraded_menu`).
+- [ ] O `_conferir_coerencia` passa a ser do construtor e **valida ao construir** (como o P2): tabelas que não casam com o esqueleto recusam o arranque.
+- [ ] Os três `grafo.py` (Vendedor, Serviços e Dono) passam a invocar a função partilhada; nenhum nome de vertical no corpo do construtor.
+- [ ] A validação ao construir **preserva as guardas que hoje vivem em cada vertical** — a colisão de nomes do Vendedor, a contagem (`len`) dos Serviços e o **piso de reaproveitamento do §21.4 no arranque do Dono** —, nenhuma se perde na extracção (os três `_conferir_coerencia` não são idênticos hoje).
+- [ ] O `tools/reuse_metric` (§5.4(d)) e o KAM-039 (a regra de dois, reuso ≥ 70%) continuam a provar que o núcleo não despacha por vertical.
+- [ ] A suite do AGR passa, com a prova da regra de dois incluída.
+
+### Detalhes Técnicos
+
+O esqueleto é idêntico nas `ARESTAS` das três verticais; o que muda por vertical são as três tabelas. A função partilhada recebe-as e os `deps` e devolve o grafo compilado, com o `_conferir_coerencia` a correr no construtor. O contrato `construir_grafo` já existe por ligar (`validar.py`, `grafos.py`, KAM-031/KAM-035). Não se introduz despacho por vertical: o reuso mede-se pelo `reuse_metric` e pela regra de dois (KAM-039).
+
+### Testes Requeridos
+
+- A prova da regra de dois (KAM-039) e o `reuse_metric` sobre o construtor partilhado (reuso ≥ 70%, 0 nomes de vertical no núcleo).
+- Um ensaio em que tabelas incoerentes com o esqueleto recusam o arranque.
+
+### Definition of Done
+
+- [ ] Fase e prioridade confirmadas pelo fundador (entram como proposta).
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Revisão adversarial uma vez, com os achados resolvidos, no PR deste ticket.
+- [ ] Gates do eixo verdes; backlog, referências e contagens conformes.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-373 da KAMBÁ (P11 do ADR-L015: o construir_grafo partilhado das verticais).
+Lê o padrão P11 do docs/adr/ADR-L015-padroes-partilhados-do-fluxo-do-cliente.md, services/agr/src/kamba_agr/verticais/vendedor/grafo.py, services/agr/src/kamba_agr/verticais/servicos/grafo.py, services/agr/src/kamba_agr/verticais/dono/grafo.py, services/agr/src/kamba_agr/registo/validar.py (construir_grafo) e services/agr/src/kamba_agr/grafos.py.
+Objectivo: uma função partilhada recebe as três tabelas (nos, arestas, encaminhadores) e os deps e monta o esqueleto fixo uma só vez, com o _conferir_coerencia a validar ao construir; os três grafo.py invocam-na; nenhum nome de vertical no construtor.
+Regras: o reuse_metric e o KAM-039 (regra de dois, reuso >= 70%) continuam a provar ausência de despacho por vertical; nada ratificado até o fundador fixar a fase.
+Testes: a suite do AGR com a prova da regra de dois.
+```
+
+---
+
+## KAM-374 — O catálogo fechado dos tipos de nó de trabalho do grafo, com as arestas derivadas
+
+| Campo | Valor |
+|---|---|
+| Epic | EPIC-03 — Agent Runtime e Verticais |
+| Fase | proposta |
+| Tipo | feature |
+| Prioridade | P2 |
+| Estimativa | M |
+| Dependências | KAM-373 |
+| Bloqueia | — |
+| Responsável sugerido | Engenheiro de Runtime/IA |
+| Documentos de referência | `../docs/adr/ADR-L015-padroes-partilhados-do-fluxo-do-cliente.md` (padrão P12), `../services/agr/src/kamba_agr/verticais/vendedor/arestas.py` (`pares_do_compilado`), `../services/agr/src/kamba_agr/verticais/vendedor/grafo.py`, ADR-012, KAM-373, KAM-031 |
+
+### Contexto
+
+Padrão **P12** do ADR-L015 (KAM-345), aprovado na forma pelo fundador. A banda dos nós de trabalho do Vendedor são as 42 arestas à mão do §7.3 (`services/agr/src/kamba_agr/verticais/vendedor/arestas.py`, «as quarenta e duas do §7.3»), e a tabela `ARESTAS` tem ainda as bandas do concierge (KAM-114), do degradado (KAM-037) e do orçamento (KAM-220) — ao todo mais de 42 arestas dirigidas. Cada vertical desenha e liga à mão os seus nós de trabalho (`slots_collect`, `confirm_gate`, `book_slot`, `list_services`, `tools_info`…, CONFIRMADO nos três `arestas.py`). O teste de contrato é o `pares_do_compilado` (as `EDGES` contra o grafo compilado).
+
+**As «seis formas» (read, collect, propose, confirm, commit, info) são uma PROPOSTA a validar contra os nós reais, NÃO um facto:** não existe hoje no código um enum com estes nomes — os nós reais chamam-se `slots_collect`, `confirm_gate`, `book_slot`, etc. (INDÍCIO, da análise de desenho; CONFIRMADO contra o código a 2026-12-18 que o enum não existe). Reduzir os nós a seis formas é parte do trabalho deste ticket, a decidir ao desenhar o enum. A secção P12 do ADR-L015 chega com a cadeia do KAM-350, por fundir na `main`.
+
+### Objectivo
+
+Um enum fechado dos tipos de nó de trabalho, cada um com parâmetros só identificadores ou enums (sem expressão sobre o estado em config); as arestas do grafo derivam-se (o esqueleto do P11 mais a banda gerada dos tipos), mantendo o teste de contrato `pares_do_compilado`; um tipo fora do catálogo ou um parâmetro não-identificador recusa ao carregar. Assenta no construtor partilhado do KAM-373.
+
+### Critérios de Aceitação (propostos, pendentes da decisão do fundador sobre a fase)
+
+- [ ] Um enum **fechado** dos tipos de nó de trabalho, cada um com parâmetros **só identificadores ou enums** (`tool`, `handle`, `fact`, `apresentacao`); nenhuma expressão sobre o estado dentro da configuração.
+- [ ] As arestas do grafo **derivam-se** — o esqueleto (do KAM-373) mais a banda gerada dos tipos —, mantendo o teste de contrato `pares_do_compilado` (as `EDGES` contra o grafo compilado **inteiro**: todas as bandas, não só as 42 do §7.3, senão o contrato falha).
+- [ ] Um tipo fora do catálogo, ou um parâmetro que não seja identificador nem enum, **recusa ao carregar**.
+- [ ] As «seis formas» (read/collect/propose/confirm/commit/info) ficam tratadas como **proposta** a validar contra os nós reais; os nomes finais entram no dicionário §3 marcados como proposta antes de serem implementados.
+- [ ] A suite do AGR passa, com o teste de contrato `pares_do_compilado` do Vendedor incluído.
+
+### Detalhes Técnicos
+
+É o P2 (validação ao construir) estendido das máquinas de modos e de handoff para o grafo LangGraph da vertical. As arestas à mão do Vendedor passam a derivadas — as 42 do §7.3 e as bandas do concierge (KAM-114), do degradado (KAM-037) e do orçamento (KAM-220); o `pares_do_compilado` continua a exigir que as arestas derivadas batam com o grafo compilado inteiro (derivar só as 42 do §7.3 falha o contrato). Precisa do construtor partilhado do KAM-373 para montar o esqueleto. Nenhum nome de vertical no catálogo.
+
+### Testes Requeridos
+
+- O teste de contrato `pares_do_compilado` do Vendedor com as arestas derivadas.
+- Um ensaio em que um tipo fora do catálogo, ou um parâmetro não-identificador, recusa ao carregar.
+
+### Definition of Done
+
+- [ ] Fase e prioridade confirmadas pelo fundador (entram como proposta).
+- [ ] O catálogo das formas decidido e registado (dicionário §3 como proposta, com os nomes finais validados contra os nós reais).
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [ ] Revisão adversarial uma vez, com os achados resolvidos, no PR deste ticket.
+- [ ] Gates do eixo verdes; backlog, referências e contagens conformes.
+
+### Handoff para Claude Code
+
+```text
+És o executor do ticket KAM-374 da KAMBÁ (P12 do ADR-L015: o catálogo fechado dos tipos de nó de trabalho, com as arestas derivadas).
+NÃO começes sem o KAM-373 (o construtor de grafo partilhado): este assenta nele.
+Lê o padrão P12 do docs/adr/ADR-L015-padroes-partilhados-do-fluxo-do-cliente.md e services/agr/src/kamba_agr/verticais/vendedor/arestas.py (pares_do_compilado, as arestas à mão: 42 do §7.3 mais as bandas do concierge/degradado/orçamento).
+Objectivo: um enum fechado dos tipos de nó de trabalho, cada um com parâmetros só identificadores ou enums; as arestas derivam-se (esqueleto do KAM-373 + banda gerada), mantendo o pares_do_compilado; um tipo fora do catálogo recusa ao carregar.
+ATENÇÃO: as seis formas (read/collect/propose/confirm/commit/info) são PROPOSTA, não existem como enum hoje; os nós reais são slots_collect, confirm_gate, book_slot, etc. Valida a redução contra os nós reais e marca os nomes como proposta no dicionário §3.
+Testes: o teste de contrato pares_do_compilado do Vendedor.
+```
+
+---
+
 ## Riscos do Epic e itens NÃO VERIFICADOS
 
 | # | Risco / item | Estado | Ligação | Tratamento no epic |
@@ -8254,3 +8379,4 @@ Testes: o ClienteDeLlm real com o destino negado, e os casos do KAM-358 com a fl
 | 1.63 | Dezembro 2026 | Escrita como 1.60 e renumerada na integração, depois do KAM-361 (#452), KAM-359 (#457) e KAM-362 (#454). **KAM-364** implementado no mesmo PR do KAM-363 (pedido da sessão de coordenação: a flag está ligada no compose de `prod`, onde não há destino): o `guard.origem="sem_destino"` (dicionário, emenda 1.187), o `classify` sem segunda ida ao modelo, e os ensaios com o `ClienteDeLlm` e a porta que nega. Critérios 1 a 5 marcados. Na integração, a flag do KAM-359 volta a `ligada` no compose de `staging` (desligada pela 1.59). | Equipa KAMBÁ |
 | 1.64 | Dezembro 2026 | Medição em *staging* de 2026-12-17, sobre a imagem de `cd7f4a4c`: o critério 7 do **KAM-358** satisfeito (as três respostas certas, com e sem o modelo), com o botão de colega no passo do carrinho como achado por decidir; o critério 7 do **KAM-359** parcial (linhas `ok` em `dat.llm_call_log`, a intenção dada pelo modelo não observada); o **KAM-364** medido (um `destino_negado` sem degradar), com a DoD vazia por o *harness* não estar versionado; e o critério 4 do **KAM-340** satisfeito. Dois achados: o `router` precisa da chave virtual do tenant (`litellm_virtual_key/<tenant>`), que o tenant de ensaio não tinha; e a configuração de `staging` do projecto Doppler `kamba-llm-chaves` chamava-se `staging`, e não `stg`, corrigida na conta a 2026-12-17. | Equipa KAMBÁ (redigido por agente) |
 | 1.65 | Dezembro 2026 | **KAM-359**, critério 7 satisfeito: na conversa de `staging` de 2026-12-17 (jornada `a58d391232ce`), a única chamada `classify` partilha o `trace_id` com a guarda e com o `run_id` da `tool_audit` do quarto turno, o que as regras não decidem, e o *checkpoint* desse turno guarda a intenção `produto` (CONFIRMADO, por consulta só de leitura a `dat.llm_call_log`, `platform.tool_audit` e `lg.checkpoint_writes`). A resposta desse turno não foi lida. | Equipa KAMBÁ (redigido por agente) |
+| 1.66 | Dezembro 2026 | **KAM-373 e KAM-374** acrescentados ao EPIC-03, os dois padrões da vertical prontos do ADR-L015 (KAM-345): o P11 (o `construir_grafo` partilhado que monta o esqueleto fixo uma só vez e valida ao construir) e o P12 (o catálogo fechado dos tipos de nó de trabalho, com as arestas derivadas). **Não implementados — tickets de backlog, fase proposta, pendentes da decisão do fundador.** O P13 (*select-first*) fica por abrir: toca contrato (blocos §9.1 e reabertura do critério 2 do KAM-037), decisão do fundador. As secções P11–P13 do ADR-L015 vivem na cadeia do KAM-350, por fundir na `main`. **Superfícies:** as duas linhas do §4 e a gama/contagem do §1, a linha do EPIC-03 (**46**) e o TOTAL do §3.1, a «Tabela Resumo» do §3, a contagem viva do «Contexto» do EPIC-07 e o `../README.md`. **Arestas recíprocas:** o `Bloqueia` do KAM-031 e do KAM-035 ganha o KAM-373; o `Bloqueia` do KAM-373 é o KAM-374. | Equipa KAMBÁ (redigido por agente) |
