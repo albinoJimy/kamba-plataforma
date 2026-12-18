@@ -98,10 +98,9 @@ def degraded_menu(deps: Dependencias):
     return no
 
 
-#: Os nos que o sub-grafo deterministico acrescenta. O `grafo.py` junta esta
-#: tabela a `NOS_DO_GRAFO` do `nos.py` no construtor (`kamba_agr.esqueleto`), e e a
-#: juncao que o `_conferir_coerencia` dele
-#: confronta com a tabela de arestas.
+#: Os nos que o sub-grafo deterministico acrescenta. O `grafo.py` passa esta
+#: tabela e a `NOS_DO_GRAFO` do `nos.py` ao construtor (`kamba_agr.esqueleto`),
+#: que as junta e confronta a juncao com a tabela de arestas.
 #:
 #: **Vive aqui e nao no `NOS_DO_GRAFO`** para que o `nos.py` nao importe este
 #: pacote: ver a nota do `intencoes.py` sobre o ciclo.

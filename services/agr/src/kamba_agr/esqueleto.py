@@ -1,10 +1,17 @@
 """O construtor partilhado do grafo de uma vertical (KAM-373, padrao P11 do ADR-L015).
 
 Cada vertical entrega tres tabelas — os nos (nome -> fabrica), a tabela de
-arestas e os encaminhadores — e o `montar_grafo` monta com elas o esqueleto fixo
-`ingest -> [stt] -> guard_in -> classify -> {trabalho} -> compose -> validate ->
-guard_out -> send`, mais `handoff_*`, `draft_*` e `degraded_menu`. O esqueleto
-escreve-se aqui uma vez; o que muda de vertical para vertical sao as tabelas.
+arestas e os encaminhadores — e o `montar_grafo` compila com elas o grafo. O
+esqueleto fixo — `ingest -> [stt] -> guard_in -> classify -> {trabalho} ->
+compose -> validate -> guard_out -> send`, mais `handoff_*` e `draft_*` — declara-se
+aqui uma vez (`ESQUELETO`), e a tabela de cada vertical tem de o reproduzir: o que
+sai de um no do esqueleto e exactamente o `ESQUELETO`, e o que muda de vertical
+para vertical e a banda de trabalho que sai do `classify`.
+
+As linhas do esqueleto continuam escritas na tabela de cada vertical, cada uma
+com a linha do canon que a autoriza; deriva-las do `ESQUELETO` e do KAM-374. O
+`degraded_menu` nao esta no `ESQUELETO`: so uma vertical o tem, e o seu
+`degraded_menu -> validate` sai de um no de trabalho.
 
 ## Nada se escreve duas vezes, e as tabelas confrontam-se antes de compilar
 
@@ -13,7 +20,8 @@ escreve-se aqui uma vez; o que muda de vertical para vertical sao as tabelas.
    isso: o conjunto de arestas e o mesmo.
 2. **Tabelas que nao batem recusam o arranque** (`_conferir_coerencia`): um no
    sem funcao, uma funcao sem no, um nome repetido, uma aresta para um no que
-   nao existe, um no condicional sem encaminhador, e — quando a vertical o
+   nao existe, um esqueleto que nao e o `ESQUELETO`, um no condicional sem
+   encaminhador, e — quando a vertical o
    declara — o reaproveitamento abaixo do piso. Um grafo incoerente compila e
    so rebenta quando um cliente lhe chega; aqui rebenta no arranque.
 
@@ -24,11 +32,49 @@ Nenhum nome de vertical neste modulo: e o criterio (d) do §5.4, que o
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
-from typing import Any
+from typing import Any, Final
 
 from langgraph.graph import END, START, StateGraph
 
 from .estado import ConversaState
+
+
+#: As arestas do esqueleto, como `(de, para, chave do path_map)`; `None` numa
+#: aresta directa. Sao as mesmas nas tres tabelas de hoje (medido a 2026-12-18).
+ESQUELETO: Final = frozenset(
+    {
+        (START, "ingest", None),
+        ("ingest", "stt", "stt"),
+        ("ingest", "guard_in", "guard_in"),
+        ("ingest", END, "end"),
+        ("stt", "guard_in", "ok"),
+        ("stt", "ask_repeat", "repeat"),
+        ("stt", "handoff_prepare", "human"),
+        ("guard_in", "classify", "ok"),
+        ("guard_in", "safe_reply", "safe"),
+        ("guard_in", "handoff_prepare", "human"),
+        ("compose", "validate", None),
+        ("validate", "guard_out", "ok"),
+        ("validate", "compose", "retry"),
+        ("validate", "handoff_prepare", "human"),
+        ("guard_out", "send", "ok"),
+        ("guard_out", "safe_reply", "safe"),
+        ("ask_repeat", "send", None),
+        ("safe_reply", "send", None),
+        ("send", END, "enviado"),
+        ("send", "draft_prepare", "aprovar"),
+        ("handoff_prepare", "handoff_wait", "wait"),
+        ("handoff_prepare", "send", "degraded"),
+        ("handoff_wait", "handoff_close", None),
+        ("handoff_close", END, None),
+        ("draft_prepare", "draft_wait", None),
+        ("draft_wait", "send", "enviar"),
+        ("draft_wait", END, "end"),
+    }
+)
+#: Os nos de onde so sai esqueleto. O `classify` entra no esqueleto e nao e
+#: origem: o que sai dele e a banda de trabalho de cada vertical.
+_ORIGENS_DO_ESQUELETO: Final = frozenset(de for de, _, _ in ESQUELETO)
 
 
 class GrafoIncoerenteError(RuntimeError):
@@ -99,6 +145,12 @@ def _conferir_coerencia(
     desconhecidos = sorted(na_tabela - declarados - {START, END})
     if desconhecidos:
         raise GrafoIncoerenteError(f"a tabela de arestas liga nos que nao existem: {desconhecidos}")
+    esqueleto = {(a.de, a.para, a.chave) for a in arestas.ARESTAS if a.de in _ORIGENS_DO_ESQUELETO}
+    if esqueleto != ESQUELETO:
+        raise GrafoIncoerenteError(
+            f"a tabela nao casa com o esqueleto: em falta {sorted(ESQUELETO - esqueleto, key=str)}; "
+            f"a mais {sorted(esqueleto - ESQUELETO, key=str)}"
+        )
     sem_encaminhador = sorted(set(arestas.condicionais()) - set(encaminhadores))
     if sem_encaminhador:
         raise GrafoIncoerenteError(f"nos condicionais sem encaminhador: {sem_encaminhador}")
