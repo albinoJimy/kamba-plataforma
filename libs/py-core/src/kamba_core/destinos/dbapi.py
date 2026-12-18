@@ -37,9 +37,23 @@ from typing import Any
 
 from .. import tenant_guard
 from .consultas import SQL_DESTINOS, SQL_DESTINOS_DO_TENANT
+from .golive import destinos_do_tenant, exigir_go_live
 
 #: Quem abre uma ligacao DB-API. No AGR e o `ligar_para_llm` do `ligacao.py`.
 AbrirLigacao = Callable[[], Any]
+
+#: O DPA aceite, do estado do tenant: existe um aceite de qualquer versao do
+#: documento `dpa` em `contract_acceptance` (`0040`). A mesma leitura que o
+#: `db/piloto_export.py` faz de `dpa_aceite`, e nao uma segunda definicao: o
+#: requisito 4 de `E3` di-lo por documento aceite, nao por uma coluna a parte.
+SQL_DPA_ACEITE = """
+  SELECT EXISTS (
+    SELECT 1
+      FROM platform.contract_acceptance a
+      JOIN platform.contract_document d ON d.document_id = a.document_id
+     WHERE a.tenant_id = %s::uuid
+       AND d.tipo = 'dpa')
+"""
 
 
 def _linhas(cursor: Any) -> tuple[Mapping[str, object], ...]:
@@ -94,3 +108,33 @@ def ler_destinos_do_tenant(
             return _linhas(cursor)
     finally:
         ligacao.close()
+
+
+def avisos_de_go_live(
+    cursor: Any, ambiente: str, tenant_id: str, mapa_ref: str | None = None
+) -> tuple[str, ...]:
+    """O consumidor em tempo de execucao do *gate* de go-live (KAM-371, opcao A).
+
+    Corre `exigir_go_live` no sitio da transicao do tenant para `ativo` — os
+    `advance_case(..., 'activar', ...)` da `db/loja_staging.py` e da
+    `db/semente_dev.py` —, lendo os tres sinais do **estado do tenant**: os
+    destinos activos por `destinos_do_tenant` (`platform.tenant_destinations`),
+    o DPA aceite por `SQL_DPA_ACEITE` e a referencia do mapa de tratamentos pelo
+    `mapa_ref` que o chamador souber. O mapa nao vive hoje numa coluna do tenant
+    (o documento nao existe — KAM-090, `GoLive_Gate.md`), pelo que fica `None`
+    ate alguem o saber: em `prod` isso e, por desenho, uma recusa.
+
+    Em `prod` levanta `GoLiveNegado`, antes de o caso avancar; fora de `prod`
+    devolve os avisos (vazio quando nada falta). Usa o `cursor` que ja esta no
+    contexto do tenant (o `como(papel)` dos semeadores poe `app.tenant_id`), pela
+    mesma disciplina do `ler_destinos_do_tenant`.
+    """
+
+    def _ler(tid: str) -> Sequence[Mapping[str, object]]:
+        cursor.execute(SQL_DESTINOS_DO_TENANT, (tid,))
+        return _linhas(cursor)
+
+    destinos = destinos_do_tenant(_ler, tenant_id)
+    cursor.execute(SQL_DPA_ACEITE, (tenant_id,))
+    dpa_aceite = bool(cursor.fetchone()[0])
+    return exigir_go_live(ambiente, tenant_id, destinos, dpa_aceite, mapa_ref)

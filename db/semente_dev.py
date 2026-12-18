@@ -291,6 +291,13 @@ def semear_base(como: Como, kid: str) -> None:
                     (CASO, TENANT, gate, EVIDENCIA),
                 )
             for evento in CAMINHO_DO_CASO:
+                if evento == "activar":
+                    # O *gate* de go-live (KAM-069) antes de o caso passar a `ativo`,
+                    # o consumidor em runtime do KAM-371 (opcao A). Em `dev` as faltas
+                    # sao avisos; o mapa de tratamentos nao vive no estado (ADR-L017).
+                    from kamba_core.destinos.dbapi import avisos_de_go_live
+                    for aviso in avisos_de_go_live(c, AMBIENTE, TENANT):
+                        print(f"semente_dev: aviso de go-live: {aviso}", file=sys.stderr)
                 c.execute("SELECT platform.advance_case(%s, %s, %s)", (CASO, evento, ACTOR))
         c.execute(
             "INSERT INTO platform.trust_level (tenant_id, nivel, tecto_pedido_minor, motivo, actor, "

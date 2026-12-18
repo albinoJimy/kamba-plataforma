@@ -23,8 +23,17 @@ RUN python -m pip install --require-hashes --no-deps \
 FROM ${PYTHON_IMAGE} AS runtime
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app/libs/py-core/src
 COPY --from=deps /install /usr/local
+# O `kamba_core` entra por `PYTHONPATH` e nao por `pip install`, como no
+# `services/agr/Dockerfile` (a mesma nota la): sem dependencias externas (so
+# biblioteca-padrao), so o pacote e nao o `pyproject`/testes. O *gate* de go-live
+# (KAM-069, `destinos/golive.py`) corre no semeador que avanca o caso para
+# `ativo` — `db/loja_staging.py` e `db/semente_dev.py` —, e e esta imagem que os
+# corre; a fixture do KAM-366 vive no AGR, que nao chama a activacao (KAM-371,
+# ADR-L017, opcao A do fundador de 2026-12-17).
+COPY libs/py-core/src/kamba_core libs/py-core/src/kamba_core
 # Todos os modulos de `db/`, e nao uma lista: as revisoes importam os auxiliares
 # de la (`rls`, `indice`, `kyc`, `custo`, ...), e uma lista ficava atras na
 # primeira revisao que importasse outro. As suites (`db/tests*/`) nao entram.
