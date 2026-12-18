@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.66 |
+| Versão | 1.67 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -8181,16 +8181,24 @@ Uma função partilhada em `kamba_agr` recebe as três tabelas da vertical (`nos
 
 ### Critérios de Aceitação (propostos, pendentes da decisão do fundador sobre a fase)
 
-- [ ] Uma função partilhada em `kamba_agr` recebe as três tabelas (`nos`, `arestas`, `encaminhadores`) e os `deps` e monta o esqueleto fixo uma só vez (`ingest→[stt]→guard_in→classify→{trabalho}→compose→validate→guard_out→send`, mais `handoff_*`, `draft_*` e `degraded_menu`).
-- [ ] O `_conferir_coerencia` passa a ser do construtor e **valida ao construir** (como o P2): tabelas que não casam com o esqueleto recusam o arranque.
-- [ ] Os três `grafo.py` (Vendedor, Serviços e Dono) passam a invocar a função partilhada; nenhum nome de vertical no corpo do construtor.
-- [ ] A validação ao construir **preserva as guardas que hoje vivem em cada vertical** — a colisão de nomes do Vendedor, a contagem (`len`) dos Serviços e o **piso de reaproveitamento do §21.4 no arranque do Dono** —, nenhuma se perde na extracção (os três `_conferir_coerencia` não são idênticos hoje).
-- [ ] O `tools/reuse_metric` (§5.4(d)) e o KAM-039 (a regra de dois, reuso ≥ 70%) continuam a provar que o núcleo não despacha por vertical.
-- [ ] A suite do AGR passa, com a prova da regra de dois incluída.
+- [x] Uma função partilhada em `kamba_agr` recebe as três tabelas (`nos`, `arestas`, `encaminhadores`) e os `deps` e monta o esqueleto fixo uma só vez (`ingest→[stt]→guard_in→classify→{trabalho}→compose→validate→guard_out→send`, mais `handoff_*`, `draft_*` e `degraded_menu`).
+- [x] O `_conferir_coerencia` passa a ser do construtor e **valida ao construir** (como o P2): tabelas que não casam com o esqueleto recusam o arranque.
+- [x] Os três `grafo.py` (Vendedor, Serviços e Dono) passam a invocar a função partilhada; nenhum nome de vertical no corpo do construtor.
+- [x] A validação ao construir **preserva as guardas que hoje vivem em cada vertical** — a colisão de nomes do Vendedor, a contagem (`len`) dos Serviços e o **piso de reaproveitamento do §21.4 no arranque do Dono** —, nenhuma se perde na extracção (os três `_conferir_coerencia` não são idênticos hoje).
+- [x] O `tools/reuse_metric` (§5.4(d)) e o KAM-039 (a regra de dois, reuso ≥ 70%) continuam a provar que o núcleo não despacha por vertical.
+- [x] A suite do AGR passa, com a prova da regra de dois incluída.
 
 ### Detalhes Técnicos
 
 O esqueleto é idêntico nas `ARESTAS` das três verticais; o que muda por vertical são as três tabelas. A função partilhada recebe-as e os `deps` e devolve o grafo compilado, com o `_conferir_coerencia` a correr no construtor. O contrato `construir_grafo` já existe por ligar (`validar.py`, `grafos.py`, KAM-031/KAM-035). Não se introduz despacho por vertical: o reuso mede-se pelo `reuse_metric` e pela regra de dois (KAM-039).
+
+**Feito.** `services/agr/src/kamba_agr/esqueleto.py`: o `montar_grafo(nos, arestas, encaminhadores, deps, *, piso=None)` junta as tabelas de nós, confronta-as no `_conferir_coerencia` e compila o esqueleto; o `GrafoIncoerenteError` passa a ser um só, reexportado pelo `__init__` de cada vertical. Os três `grafo.py` ficam com uma chamada cada: o Vendedor passa as duas tabelas de nós (`NOS_DO_GRAFO`, `NOS_DEGRADADOS`; o `NOS_COMPLETOS` sai), e o Dono passa `piso=REAPROVEITAMENTO_MINIMO`. As três guardas aplicam-se no construtor: a colisão e a contagem a todas as verticais, e o piso a quem o declara. Evidência (2026-12-18, sobre `96673d38`):
+- critérios 1 a 3: `test_esqueleto.py` (12 ensaios, OK), com o `pares_do_compilado` das três verticais igual a `pares()` sobre o grafo inteiro (`test_os_tres_grafos_compilam_com_as_arestas_da_tabela`) e 0 nomes de vertical na fonte do construtor (`test_o_construtor_nao_nomeia_vertical_nenhuma`);
+- critério 4: cada guarda desligada à mão põe um ensaio a vermelho (colisão → `test_a_colisao_entre_duas_tabelas_de_nos_levanta` e `test_dois_nos_com_o_mesmo_nome_nao_se_sobrepoem_em_silencio`; contagem → `test_um_nome_repetido_no_NOS_levanta_pela_contagem` e `test_a_contagem_morde_em_servicos`; piso → `test_o_piso_recusa_abaixo_e_aceita_no_piso` e `test_o_piso_do_21_4_morde_no_arranque_do_dono`, este também com o `piso=` tirado ao Dono);
+- critério 5: `python -m reuse_metric medir` → 94,03% (era 93,89% em `99042bc6`; específico 1705 → 1666), saída 0; `python -m reuse_metric nucleo` → 243 ficheiros, `fluxo 0`, `conteudo 83`, `prosa 198` (iguais à base), saída 0; a suite do `tools/reuse_metric` → Ran 85, OK;
+- critério 6: `python -m unittest discover -s services/agr/tests -t services/agr/tests` → Ran 2939, OK (skipped=1), com o `test_regra_de_dois.py` incluído.
+
+O nome `montar_grafo` é **proposta** e não está no dicionário: o título deste bloco chama-lhe `construir_grafo`, mas esse nome já é o parâmetro de `registo/validar.py` (assinatura `(vertical) -> grafo`, satisfeito pelo `para_validar`), e dois sentidos para um nome no mesmo pacote era o defeito que o 3b existe para apanhar. A decisão é do fundador. A fase e a prioridade continuam por confirmar (primeira caixa da DoD).
 
 ### Testes Requeridos
 
@@ -8380,3 +8388,4 @@ Testes: o teste de contrato pares_do_compilado do Vendedor.
 | 1.64 | Dezembro 2026 | Medição em *staging* de 2026-12-17, sobre a imagem de `cd7f4a4c`: o critério 7 do **KAM-358** satisfeito (as três respostas certas, com e sem o modelo), com o botão de colega no passo do carrinho como achado por decidir; o critério 7 do **KAM-359** parcial (linhas `ok` em `dat.llm_call_log`, a intenção dada pelo modelo não observada); o **KAM-364** medido (um `destino_negado` sem degradar), com a DoD vazia por o *harness* não estar versionado; e o critério 4 do **KAM-340** satisfeito. Dois achados: o `router` precisa da chave virtual do tenant (`litellm_virtual_key/<tenant>`), que o tenant de ensaio não tinha; e a configuração de `staging` do projecto Doppler `kamba-llm-chaves` chamava-se `staging`, e não `stg`, corrigida na conta a 2026-12-17. | Equipa KAMBÁ (redigido por agente) |
 | 1.65 | Dezembro 2026 | **KAM-359**, critério 7 satisfeito: na conversa de `staging` de 2026-12-17 (jornada `a58d391232ce`), a única chamada `classify` partilha o `trace_id` com a guarda e com o `run_id` da `tool_audit` do quarto turno, o que as regras não decidem, e o *checkpoint* desse turno guarda a intenção `produto` (CONFIRMADO, por consulta só de leitura a `dat.llm_call_log`, `platform.tool_audit` e `lg.checkpoint_writes`). A resposta desse turno não foi lida. | Equipa KAMBÁ (redigido por agente) |
 | 1.66 | Dezembro 2026 | **KAM-373 e KAM-374** acrescentados ao EPIC-03, os dois padrões da vertical prontos do ADR-L015 (KAM-345): o P11 (o `construir_grafo` partilhado que monta o esqueleto fixo uma só vez e valida ao construir) e o P12 (o catálogo fechado dos tipos de nó de trabalho, com as arestas derivadas). **Não implementados — tickets de backlog, fase proposta, pendentes da decisão do fundador.** O P13 (*select-first*) fica por abrir: toca contrato (blocos §9.1 e reabertura do critério 2 do KAM-037), decisão do fundador. As secções P11–P13 do ADR-L015 vivem na cadeia do KAM-350, por fundir na `main`. **Superfícies:** as duas linhas do §4 e a gama/contagem do §1, a linha do EPIC-03 (**46**) e o TOTAL do §3.1, a «Tabela Resumo» do §3, a contagem viva do «Contexto» do EPIC-07 e o `../README.md`. **Arestas recíprocas:** o `Bloqueia` do KAM-031 e do KAM-035 ganha o KAM-373; o `Bloqueia` do KAM-373 é o KAM-374. | Equipa KAMBÁ (redigido por agente) |
+| 1.67 | Dezembro 2026 | **KAM-373** implementado (PR por fundir): o `montar_grafo` de `kamba_agr/esqueleto.py` monta o esqueleto das três verticais uma só vez e valida ao construir, com as três guardas (colisão, contagem e piso do §21.4) no construtor; os seis critérios marcados com a evidência no bloco. O nome é proposta (o título diz `construir_grafo`), e a fase continua por confirmar. | Equipa KAMBÁ (redigido por agente) |
