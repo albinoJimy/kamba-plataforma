@@ -99,6 +99,31 @@ export const SQL_MARCAR_PUBLICADO = `
    WHERE id = ANY($1)`;
 
 /**
+ * Para a DLQ: a linha sai do outbox e entra na `platform.events_dlq` (KAM-372).
+ *
+ * Só para um envelope que o `lerEnvelope` recusa ao fim de `TECTO_DE_TENTATIVAS`
+ * (`publicador.ts`): o envelope gravado não muda sozinho, e repeti-lo para sempre
+ * bloqueava o agregado e fazia subir o atraso sem limite (medido em `staging`:
+ * 71 403 tentativas de 28 linhas). Uma instrução só, na transacção do lote: a linha
+ * ou está no outbox ou está na DLQ, nunca nos dois nem em nenhum.
+ *
+ * `consumer = 'publicador'`, que nenhuma subscrição usa: é a falha antes de
+ * qualquer consumidor. O `erro` é o motivo fechado de `metricas.ts`, nunca o texto
+ * da excepção (que pode citar valores do envelope). O `ON CONFLICT` é o da
+ * unicidade parcial das abertas (`0005`): uma segunda passagem não abre outra.
+ */
+export const SQL_OUTBOX_PARA_DLQ = `
+  WITH mortas AS (
+    DELETE FROM platform.events_outbox
+     WHERE id = ANY($1)
+    RETURNING event_id, tipo, versao, tenant_id, envelope, tentativas)
+  INSERT INTO platform.events_dlq (
+           consumer, event_id, tipo, versao, tenant_id, envelope, erro, tentativas)
+  SELECT 'publicador', event_id, tipo, versao, tenant_id, envelope, $2, tentativas + 1
+    FROM mortas
+  ON CONFLICT (consumer, event_id) WHERE estado = 'aberta' DO NOTHING`;
+
+/**
  * Recuo: mais uma tentativa e a próxima adiada.
  *
  * O atraso vem em milissegundos, calculado por `atrasoDaTentativa`. Corre numa

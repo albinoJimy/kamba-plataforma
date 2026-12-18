@@ -191,7 +191,7 @@ ela não existia, tendo-a. Vinte e seis eram `| CA | Estado | Evidência |`, que
 79**, e fez aparecer um oitavo bloco com divergência.
 
 Dois pisos: `MINIMO_DE_BLOCOS` (150) apanha um `glob` que deixe de casar;
-`MINIMO_DE_BLOCOS_MEDIDOS` (**150**) apanha o modo de falha mais perigoso deste
+`MINIMO_DE_BLOCOS_MEDIDOS` (**151**) apanha o modo de falha mais perigoso deste
 *lint* — uma mudança na forma do cabeçalho põe o emparelhamento a zero e a saída
 continua a dizer «0 achados». Abaixo de qualquer um deles o comando sai com **2**.
 
@@ -477,3 +477,4 @@ importações é mais longa do que parece.)
 | 1.87 | Dezembro 2026 | **KAM-358: o piso sobe para 148, nas três superfícies.** Medido sobre a `publico/main` em `4e2bc007`: **296** emparelhados (295 na `main`, com a secção do KAM-353, mais a do KAM-358), e `296 // 2` são 148. Sobem o `MINIMO_DE_BLOCOS_MEDIDOS` do `lint.py`, o literal do inventário do `mutacao.py` e este §4. | Equipa KAMBÁ (redigido por agente) |
 | 1.88 | Dezembro 2026 | **KAM-361: o piso sobe para 149, nas três superfícies.** Medido na árvore da integração com a `publico/main` em `75364533` (o #449 do KAM-360 fundido): **299** emparelhados, com a secção de verificação do KAM-361, e `299 // 2` são 149. Sobem o `MINIMO_DE_BLOCOS_MEDIDOS` do `lint.py`, o literal do inventário do `mutacao.py` e este §4. | Equipa KAMBÁ (redigido por agente) |
 | 1.89 | Dezembro 2026 | **KAM-365: o piso sobe para 150, nas três superfícies.** Medido na árvore da integração com a `publico/main` em `cd7f4a4c` (o #461 do KAM-365 fundido): **300** emparelhados, com a secção de verificação do KAM-365, e `300 // 2` são 150. Sobem o `MINIMO_DE_BLOCOS_MEDIDOS` do `lint.py`, o literal do inventário do `mutacao.py` e este §4. | Equipa KAMBÁ (redigido por agente) |
+| 1.90 | Dezembro 2026 | **KAM-372: o piso sobe para 151, nas três superfícies.** Com a secção de verificação do KAM-372, **302** emparelhados, e `302 // 2` são 151. Sobem o `MINIMO_DE_BLOCOS_MEDIDOS` do `lint.py`, o literal do inventário do `mutacao.py` e este §4. | Equipa KAMBÁ (redigido por agente) |

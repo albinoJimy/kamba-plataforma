@@ -62,6 +62,7 @@ import {
   SQL_ESCUTAR,
   SQL_LARGAR,
   SQL_MARCAR_PUBLICADO,
+  SQL_OUTBOX_PARA_DLQ,
   SQL_PENDENTES,
   SQL_RECUAR,
   SQL_SUBSCRICOES,
@@ -128,6 +129,33 @@ export interface ResultadoDoCiclo {
    * uma dessas no mesmo agregado. O resto do lote seguiu.
    */
   readonly bloqueadas: number;
+  /** Linhas que foram para a DLQ ao fim do `TECTO_DE_TENTATIVAS` (KAM-372). */
+  readonly mortas: number;
+}
+
+/**
+ * As tentativas ao fim das quais um envelope que o `lerEnvelope` recusa vai para a
+ * DLQ (KAM-372, decisão do fundador de 2026-12-18). ***Proposta***: 20 tentativas são
+ * cerca de 10 min na escada de 30 s. Só o `envelope_invalido`: um `sem_conversor`
+ * espera pelo conversor, e um `padrao_de_telefone` não pode ir para a DLQ, que só
+ * guarda envelopes P0/P1.
+ */
+export const TECTO_DE_TENTATIVAS = 20;
+
+/**
+ * Se um envelope que o `lerEnvelope` recusou pode ir para a DLQ: a `events_dlq` só
+ * guarda envelopes P0/P1 (`0005`), e um envelope inválido não passou pela guarda de
+ * telefone. Um que não caiba fica no outbox, como antes do KAM-372.
+ */
+export function cabeNaDlq(envelope: unknown): boolean {
+  const classe = (envelope as { classe_pii?: unknown } | null)?.classe_pii;
+  if (classe !== "P0" && classe !== "P1") return false;
+  try {
+    exigirSemTelefone(envelope, "envelope");
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Uma entrega a fazer: a fila e o *job*. Calculada antes de qualquer `add`. */
@@ -357,11 +385,13 @@ export class Publicador {
       jobs: 0,
       recuadas: 0,
       bloqueadas: 0,
+      mortas: 0,
     };
     await this.#bd.query("BEGIN");
     let linhas: LinhaDoOutbox[] = [];
     let boas: Preparada[] = [];
     let adiadas: LinhaDoOutbox[] = [];
+    let mortas: LinhaDoOutbox[] = [];
     try {
       const pendentes = await this.#bd.query(SQL_PENDENTES, [this.#lote]);
       linhas = pendentes.rows as unknown as LinhaDoOutbox[];
@@ -377,6 +407,25 @@ export class Publicador {
       const preparado = this.#preparar(linhas, subscricoes);
       boas = preparado.boas;
       adiadas = preparado.adiadas;
+      mortas = preparado.mortas;
+      // KAM-372: as que chegaram ao tecto saem do outbox para a DLQ, nesta
+      // transacção, antes de qualquer entrega: se o lote reverter, voltam. Num
+      // `SAVEPOINT`, para que uma falha só desta instrução (a `0105` por aplicar:
+      // `permission denied`) não reverta as boas a cada ciclo — era a linha
+      // envenenada outra vez. Nesse caso as mortas recuam, como antes do tecto.
+      if (mortas.length > 0) {
+        await this.#bd.query("SAVEPOINT para_dlq");
+        try {
+          await this.#bd.query(SQL_OUTBOX_PARA_DLQ, [mortas.map((l) => l.id), "envelope_invalido"]);
+          await this.#bd.query("RELEASE SAVEPOINT para_dlq");
+          this.#log?.warn({ outcome: "evt_para_dlq", error_code: "envelope_invalido" });
+        } catch {
+          await this.#bd.query("ROLLBACK TO SAVEPOINT para_dlq");
+          this.#metricas.contar(METRICA_ERROS, "base_indisponivel");
+          adiadas = [...adiadas, ...mortas];
+          mortas = [];
+        }
+      }
 
       // Fase 2: entregar o que está bom, **agrupado por fila**.
       //
@@ -419,6 +468,7 @@ export class Publicador {
         jobs,
         recuadas: 0,
         bloqueadas,
+        mortas: mortas.length,
       };
     } catch (erro) {
       // Chegar aqui é uma falha que **não é de uma linha**: a fila em baixo, a
@@ -437,6 +487,7 @@ export class Publicador {
         jobs: 0,
         recuadas,
         bloqueadas: 0,
+        mortas: 0,
       };
     }
   }
@@ -453,9 +504,10 @@ export class Publicador {
   #preparar(
     linhas: readonly LinhaDoOutbox[],
     subscricoes: readonly Subscricao[],
-  ): { boas: Preparada[]; adiadas: LinhaDoOutbox[] } {
+  ): { boas: Preparada[]; adiadas: LinhaDoOutbox[]; mortas: LinhaDoOutbox[] } {
     const boas: Preparada[] = [];
     const adiadas: LinhaDoOutbox[] = [];
+    const mortas: LinhaDoOutbox[] = [];
     const agregadosBloqueados = new Set<string>();
 
     for (const linha of linhas) {
@@ -469,12 +521,25 @@ export class Publicador {
       } catch (erro) {
         const motivo = motivoDoErro(erro);
         this.#metricas.contar(METRICA_ERROS, motivo);
+        // KAM-372: ao fim do tecto, o envelope inválido vai para a DLQ e **não**
+        // bloqueia o agregado: as linhas seguintes dele publicam-se, com a `seq`
+        // desta em falta. É a troca que o fundador escolheu (2026-12-18): um
+        // buraco na ordem, visível na DLQ, em vez de uma conversa parada para
+        // sempre atrás de um evento que nunca se vai ler.
+        if (
+          motivo === "envelope_invalido" &&
+          Number(linha.tentativas) + 1 >= TECTO_DE_TENTATIVAS &&
+          cabeNaDlq(linha.envelope)
+        ) {
+          mortas.push(linha);
+          continue;
+        }
         this.#log?.warn({ outcome: "evt_bloqueado", error_code: motivo });
         agregadosBloqueados.add(agregado);
         adiadas.push(linha);
       }
     }
-    return { boas, adiadas };
+    return { boas, adiadas, mortas };
   }
 
   /**
