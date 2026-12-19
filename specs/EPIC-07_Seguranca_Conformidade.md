@@ -3064,4 +3064,5 @@ Testes: os da excepção no núcleo e no AGR, e a conversa em staging depois da 
 | 1.84 | Dezembro 2026 | A contagem viva do backlog na nota do `assert` passa a **369**, com o KAM-368 e o KAM-369. | Equipa KAMBÁ (redigido por agente) |
 | 1.85 | Dezembro 2026 | A contagem viva do backlog na nota do `assert` passa a **372**, com o KAM-372. | Equipa KAMBÁ (redigido por agente) |
 | 1.86 | Dezembro 2026 | A contagem viva do backlog na nota do `assert` passa a **374**, com o KAM-373 e o KAM-374 (EPIC-03). | Equipa KAMBÁ (redigido por agente) |
-| 1.88 | Dezembro 2026 | Escrita como 1.88 sobre a 1.87 do KAM-375, por fundir. A contagem viva do backlog na nota do `assert` passa a **376**, com o KAM-376 (EPIC-02). | Equipa KAMBÁ (redigido por agente) |
+| 1.87 | Dezembro 2026 | A contagem viva do backlog na nota do `assert` passa a **375**, com o KAM-375 (EPIC-03, P13 *select-first*). | Equipa KAMBÁ (redigido por agente) |
+| 1.88 | Dezembro 2026 | A contagem viva do backlog na nota do `assert` passa a **376**, com o KAM-376 (EPIC-02). | Equipa KAMBÁ (redigido por agente) |

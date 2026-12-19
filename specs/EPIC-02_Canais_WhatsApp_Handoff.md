@@ -733,7 +733,7 @@ Testes: matriz de estados, fusão idempotente, Fluxo B, isolamento. Abre PR com 
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-013, KAM-014, KAM-004, KAM-024 |
-| Bloqueia | KAM-022, KAM-023, KAM-031, KAM-048, KAM-054, KAM-058, KAM-084, KAM-118, KAM-122, KAM-123, KAM-246 |
+| Bloqueia | KAM-022, KAM-023, KAM-031, KAM-048, KAM-054, KAM-058, KAM-084, KAM-118, KAM-122, KAM-123, KAM-246, KAM-375 |
 | Responsável sugerido | Engenheiro de Canais |
 | Documentos de referência | `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md` (§8, §14), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` (§1, §5, §7), `../docs/tecnica/08_Seguranca_Conformidade.md` (§7.3), ADR-007, ADR-009, ADR-013 |
 
@@ -5235,4 +5235,5 @@ Testes: python -m unittest k3s_staging.tests.test_jornada (a partir de tools/).
 | 1.59 | Dezembro 2026 | **KAM-369** acrescentado (para o fundador; não implementado): 16 `conversation.mode_changed` v3 da loja de `staging` presos na outbox como `envelope_invalido` desde 2026-12-16, com causa por medir. O `Bloqueia` do KAM-333 ganha o KAM-369. | Equipa KAMBÁ (redigido por agente) |
 | 1.60 | Dezembro 2026 | **KAM-369 fechado**: a causa medida em `staging` (`produtor` vazio das ligações sem `application_name` do script da volta das 24 h do G2) e corrigida na origem. **KAM-372** acrescentado, sem implementação, por decisão do fundador de 2026-12-18: os presos de `staging` e o tecto de repetições para a DLQ. | Equipa KAMBÁ (redigido por agente) |
 | 1.61 | Dezembro 2026 | **KAM-372 fechado**: os 28 `conversation.mode_changed` presos de `staging` corrigidos e publicados; o publicador põe na DLQ, ao fim de 20 tentativas (proposta), um envelope P0/P1 que recusa, sem bloquear o agregado; revisão `0105`. | Equipa KAMBÁ |
-| 1.63 | Dezembro 2026 | Escrita como 1.63 sobre a 1.62 do KAM-375, por fundir. **KAM-376** acrescentado e entregue no mesmo PR, achado da medição viva do KAM-370: o segundo pedido de humano do mesmo cliente degradava com 422 na criação do contacto no Chatwoot; o `abrirConversa` passa a reaproveitar o contacto que existe. | Equipa KAMBÁ (redigido por agente) |
+| 1.62 | Dezembro 2026 | Aresta recíproca: o `Bloqueia` do **KAM-015** (Outbound) ganha o **KAM-375** (EPIC-03, P13 *select-first*), que depende do Outbound para entregar o bloco `lista` à Meta e fecha a dívida da forma de lista de que o KAM-015 era credor. Sem outra alteração ao EPIC-02. | Equipa KAMBÁ (redigido por agente) |
+| 1.63 | Dezembro 2026 | **KAM-376** acrescentado e entregue no mesmo PR, achado da medição viva do KAM-370: o segundo pedido de humano do mesmo cliente degradava com 422 na criação do contacto no Chatwoot; o `abrirConversa` passa a reaproveitar o contacto que existe. | Equipa KAMBÁ (redigido por agente) |

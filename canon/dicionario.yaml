@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.191"
+versao_dicionario: "1.192"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -7866,7 +7866,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.30"
     conceito: "Bloco do renderer"
-    canonico: "blocks[].type ∈ {text, item, total, buttons, datetime, referencia_pagamento, media}"
+    canonico: "blocks[].type ∈ {text, item, total, buttons, datetime, referencia_pagamento, media, lista}"
     literais:
       - "blocks[].type"
       - "text"
@@ -7876,6 +7876,7 @@ entradas:
       - "datetime"
       - "referencia_pagamento"
       - "media"
+      - "lista"
     nomes:
       - "blocks"
       - "type"
@@ -7886,6 +7887,7 @@ entradas:
       - "datetime"
       - "referencia_pagamento"
       - "media"
+      - "lista"
     nomes_nota:
       - "referencia_pagamento"
       - "payment_entity"
@@ -7903,6 +7905,12 @@ entradas:
       - "media_imagem"
       - "signUrl"
       - "agent_replies"
+      - "lista"
+      - "id"
+      - "titulo"
+      - "descricao"
+      - "buttons"
+      - "MAXIMO_DE_LINHAS"
     variantes_literais: []
   - seccao: "3.30"
     conceito: "Referência da imagem de uma oferta"
@@ -9478,6 +9486,32 @@ entradas:
       - "pagamento"
       - "degradado"
       - "_CANCELAMENTO"
+    variantes_literais: []
+  - seccao: "3.35"
+    conceito: "Identificador de opção de conjunto dinâmico (select-first)"
+    canonico: "opt:{sku}, var:{...}, qty:{n}"
+    literais:
+      - "opt:{sku}"
+      - "var:{...}"
+      - "qty:{n}"
+    nomes:
+      - "opt"
+      - "sku"
+      - "var"
+      - "qty"
+      - "n"
+    nomes_nota:
+      - "lista"
+      - "buttons"
+      - "opt"
+      - "sku"
+      - "var"
+      - "qty"
+      - "n"
+      - "menu"
+      - "confirm"
+      - "INTENCAO_DA_OPCAO"
+      - "intencao_sem_llm"
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Rótulo de cada opção"
@@ -27976,6 +28010,7 @@ dominios:
       - "datetime"
       - "referencia_pagamento"
       - "media"
+      - "lista"
     seccao: "3.30"
     conceito: "Bloco do renderer"
     so_no_registo: false
