@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Canais WhatsApp e Handoff |
-| Versão | 1.63 |
+| Versão | 1.64 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/10_Onboarding_Governanca.md` (§6–§7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
@@ -125,6 +125,7 @@ constante interpolada no nome, e não como texto literal.
 | [KAM-369](tickets/KAM-369.md) | Os `conversation.mode_changed` v3 da loja de `staging` ficam presos na outbox: o publicador recusa-os como `envelope_invalido` desde 2026-12-16 | fix | S | P1 | KAM-333 |
 | [KAM-372](tickets/KAM-372.md) | O publicador de eventos põe na DLQ um envelope que recusa ao fim de N tentativas, e os `mode_changed` presos de `staging` são corrigidos e publicados | fix | M | P1 | KAM-369 |
 | [KAM-376](tickets/KAM-376.md) | O segundo pedido de humano do mesmo cliente degrada: o HND cria sempre o contacto no Chatwoot, e o repetido responde 422 | fix | S | P1 | — |
+| [KAM-377](tickets/KAM-377.md) | O rascunho do concierge chega ao Chatwoot: o cliente HTTP do `postDraft` no AGR e a rota dele no HND | feature | M | P1 | — |
 
 ---
 
@@ -5237,3 +5238,4 @@ Testes: python -m unittest k3s_staging.tests.test_jornada (a partir de tools/).
 | 1.61 | Dezembro 2026 | **KAM-372 fechado**: os 28 `conversation.mode_changed` presos de `staging` corrigidos e publicados; o publicador põe na DLQ, ao fim de 20 tentativas (proposta), um envelope P0/P1 que recusa, sem bloquear o agregado; revisão `0105`. | Equipa KAMBÁ |
 | 1.62 | Dezembro 2026 | Aresta recíproca: o `Bloqueia` do **KAM-015** (Outbound) ganha o **KAM-375** (EPIC-03, P13 *select-first*), que depende do Outbound para entregar o bloco `lista` à Meta e fecha a dívida da forma de lista de que o KAM-015 era credor. Sem outra alteração ao EPIC-02. | Equipa KAMBÁ (redigido por agente) |
 | 1.63 | Dezembro 2026 | **KAM-376** acrescentado e entregue no mesmo PR, achado da medição viva do KAM-370: o segundo pedido de humano do mesmo cliente degradava com 422 na criação do contacto no Chatwoot; o `abrirConversa` passa a reaproveitar o contacto que existe. | Equipa KAMBÁ (redigido por agente) |
+| 1.64 | Dezembro 2026 | **KAM-377** acrescentado, sem implementação, credor do critério 3 do KAM-370: o `postDraft` do concierge (o cliente HTTP no AGR e a rota no HND) nunca foi escrito, e os rascunhos não chegam ao Chatwoot. | Equipa KAMBÁ (redigido por agente) |
