@@ -1,39 +1,21 @@
 """Os nos e as arestas do grafo de Servicos (§8.1, e o concierge do ADR-L005).
 
-## Porque e que a tabela vive em codigo, e nao so no diagrama
+## As arestas derivam-se, e nao se escrevem (KAM-374)
 
 O criterio 1 do bloco do KAM-035 pede «a tabela de arestas **derivada** do
 diagrama de §8.1 (guardada como `EDGES` em codigo) coincide com o grafo
-compilado». O §8.1 da um `stateDiagram-v2` e **nao** da tabela — ao contrario do
-§7.3, que da a do Vendedor por extenso. Derivar e o trabalho deste ticket, e o
-que o torna verificavel e cada aresta levar a linha do diagrama que a autoriza.
+compilado». Desde o KAM-374 a tabela `ARESTAS` e o que o
+`esqueleto.derivar_arestas` gera a partir das saidas do `classify` (`HANDLES`) e
+do tipo de cada no de trabalho (`TRABALHO`), com o esqueleto partilhado
+(KAM-373) por construcao. Sao quarenta e sete: as trinta e nove transicoes do
+diagrama, as tres da prosa ao lado dele, a do §6.2 e as quatro do concierge. A
+linha do diagrama de cada uma ja nao vive em codigo (decisao do fundador de
+2026-12-19): as contagens provam-se por banda e por tipo, e o conjunto
+`(de, para, chave)` fica fixado nos ensaios.
 
-## Trinta e nove linhas, trinta e nove arestas — e aqui as duas contagens batem
-
-No Vendedor nao batiam: a tabela do §7.3 tem trinta e nove **linhas** e quarenta
-e duas **arestas**, porque duas linhas carregam mais do que uma. O diagrama do
-§8.1 nao tem esse problema — cada transicao de um `stateDiagram-v2` tem **uma**
-origem e **um** destino, pelo que as trinta e nove transicoes sao trinta e nove
-arestas dirigidas.
-
-**O que nao bate e outra coisa, e e por isso que isto fica escrito:** as nove
-intencoes do §8.2 saem do `classify` por **sete** arestas. A transicao
-`classify --> slots_collect` carrega `marcar` e `remarcar` no rotulo, e a
-`disponibilidade` — que o diagrama **nao** desenha — encaminha-se para o mesmo
-no. Tres intencoes, uma aresta. Contar intencoes a pensar que se contam arestas
-dava quarenta e uma onde ha trinta e nove, e a lista do §8.2 e a prova de que a
-contagem a fazer e das transicoes.
-
-## As tres arestas que o diagrama nao desenha, e que o texto ao lado manda
-
-O paragrafo imediatamente depois do diagrama escreve: «Falhas de backend em
-`check_availability`/`book_slot`/`cancel_booking` seguem `handoff_prepare` como
-no Vendedor (**omitido do diagrama por legibilidade**; a tabela de arestas segue
-a mesma regra `UPSTREAM_*`)». Sao autorizacao escrita, nao inferencia nossa —
-mas **nao sao linhas do diagrama**, e por isso levam `fonte` propria
-(`FONTE_DA_PROSA_DO_81`) e nao contam para o `LINHAS_DO_81`. E a licao do
-`FONTE_DO_CONCIERGE` do Vendedor, aplicada antes de custar: inflacionar a
-constante era faze-la mentir sobre um diagrama que este ticket nao altera.
+**As nove intencoes do §8.2 saem do `classify` por sete chaves.** A
+`classify --> slots_collect` carrega `marcar` e `remarcar`, e a
+`disponibilidade` — que o diagrama nao desenha — vai ao mesmo no.
 
 ## O concierge entra sem decisao nova, e cita-se em vez de se redecidir
 
@@ -41,7 +23,7 @@ O `docs/adr/ADR-L005-degradacao-e-concierge.md` (2026-10-29) decide que, com a
 politica `concierge` activa, **a resposta do modo deterministico tambem vai a
 aprovacao humana** — os dois mecanismos somam-se. O `send` e o no partilhado
 onde o KAM-114 intercepta, pelo que a decisao aplica-se a este grafo pela mesma
-construcao: nao ha codigo novo, ha quatro arestas e dois nos reutilizados.
+construcao: as quatro arestas estao no esqueleto, e os dois nos reutilizados.
 
 **E nao e opcional.** Sem elas, o `send` deste grafo poe `concierge.estado` a
 `a_aprovar` e nao enfileira — e o turno acabava com o cliente sem resposta e
@@ -59,11 +41,11 @@ trocados no mapa de um encaminhador, que no grafo compilado da o mesmo
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Any, Final
 
 from langgraph.graph import END, START
 
+from ...esqueleto import TipoDeNo, derivar_arestas
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO as _PREFIXO_PARTILHADO
 
 #: A versao do grafo de Servicos, SemVer. Vai na coluna `graph_version` da
@@ -86,44 +68,6 @@ from ...tls.contexto import PREFIXO_DE_CONFIRMACAO as _PREFIXO_PARTILHADO
 #: `ci-1` a `ci-11`) e nasce com o KAM-040, que o proprio bloco nomeia. A caixa
 #: fica vazia, com a razao escrita na seccao de verificacao do bloco.
 VERSAO_DO_GRAFO: Final = "1.0.0"
-
-#: O numero de transicoes do diagrama de §8.1. Afirma-se para que a derivacao
-#: do criterio 1 continue verificavel depois de alguem acrescentar uma aresta
-#: que o diagrama nao tem.
-LINHAS_DO_81: Final = 39
-
-#: O valor de `Aresta.fonte` das tres arestas que o paragrafo depois do diagrama
-#: autoriza e o diagrama omite «por legibilidade». **Nao contam para o
-#: `LINHAS_DO_81`** — ver a nota do modulo.
-FONTE_DA_PROSA_DO_81: Final = "02 §8.1, prosa (UPSTREAM_*)"
-
-#: O valor de `Aresta.fonte` das quatro arestas do concierge. O ticket e o
-#: KAM-114, que escreveu os nos; o que as traz para **este** grafo e o
-#: ADR-L005, e por isso o valor nomeia os dois.
-FONTE_DO_CONCIERGE: Final = "KAM-114 (ADR-L005)"
-
-#: O valor de `Aresta.fonte` da aresta que a tabela de tools do §6.2 obriga e o
-#: diagrama de §8.1 nao desenha: o portao de confirmacao do cancelamento. **Nao
-#: conta para o `LINHAS_DO_81`**, pela razao do `FONTE_DA_PROSA_DO_81` — ver a
-#: nota dela na tabela.
-FONTE_DO_62: Final = "02 §6.2 (classe write exige botao)"
-
-#: As fontes que **nao** sao o diagrama de §8.1. E por esta lista que o `do_81`
-#: filtra, e nao por uma comparacao com um valor: o Vendedor pagou a licao de
-#: um filtro escrito como `a.fonte != FONTE_DO_CONCIERGE`, que contava como
-#: sendo do documento **toda** a fonte futura que nao fosse aquela. Um filtro
-#: por negacao de um valor nao e um filtro: e uma lista de proibidos com um
-#: elemento.
-FONTES_FORA_DO_81: Final = (FONTE_DA_PROSA_DO_81, FONTE_DO_CONCIERGE, FONTE_DO_62)
-
-#: A `fonte` da **unica** transicao do §8.1 que o concierge altera: a 35, que
-#: passou de incondicional (`send --> [*]`) a condicional. Nao fica com a
-#: omissao, pela razao do mecanismo: o `fonte` existe para que cada aresta diga
-#: quem a autoriza, e deixa-la a apontar para um diagrama que a desenha sem
-#: condicao era usa-lo para mentir na primeira aresta a que ele se aplica com
-#: proveito. **Conta para o `LINHAS_DO_81`**: a transicao continua a existir no
-#: diagrama, e o que mudou foi a forma e nao a autoria.
-FONTE_ALTERADA_PELO_CONCIERGE: Final = "02 §8.1, alterada por ADR-L005"
 
 #: Os **vinte e dois** nos, pela ordem do diagrama e depois pela do concierge.
 #:
@@ -424,259 +368,49 @@ PREFIXO_DE_CONFIRMACAO: Final = _PREFIXO_PARTILHADO
 MAXIMO_DE_OPCOES: Final = 10
 
 
-@dataclass(frozen=True, slots=True)
-class Aresta:
-    """Uma aresta do grafo, com a linha do diagrama que a autoriza.
+#: As saidas do `classify`: a chave que o encaminhador devolve -> o no.
+#: **Uma chave para tres intencoes**: `marcar`, `remarcar` e, pela lacuna do
+#: §8.1 que o `INTENCOES_DE_SLOTS` documenta, `disponibilidade`.
+HANDLES: Final = {
+    "slots": "slots_collect",
+    "cancel": "cancel_booking",
+    "confirm": "confirm_gate",
+    "services": "list_services",
+    "info": "tools_info",
+    "human": "handoff_prepare",
+    "other": "safe_reply",
+}
 
-    A `chave` e `None` numa aresta directa (`add_edge`) e e a chave do `path_map`
-    numa condicional (`add_conditional_edges`). A `condicao` e o rotulo da
-    transicao do §8.1, encurtado: esta aqui para que quem le o codigo nao tenha
-    de abrir o documento para saber **quando** a aresta e tomada.
-    """
+#: Os nos de trabalho e o tipo de cada um (`esqueleto.TipoDeNo`).
+#:
+#: * Os tres `commit` levam o `down -> handoff_prepare` da prosa depois do
+#:   diagrama («a tabela de arestas segue a mesma regra `UPSTREAM_*`»). **O
+#:   `list_services` nao o leva, e nao e esquecimento**: nem a prosa nem o
+#:   criterio 8 o nomeiam, e uma lista de precos que nao chegue explica-se em
+#:   `compose`, como o `tools_info`.
+#: * O `extras` do `confirm_gate` e o portao do cancelamento que o §6.2 exige
+#:   (classe `write`, com botao) e o diagrama nao desenha: o `cancel_booking`
+#:   pergunta no primeiro turno e executa quando o botao lho manda. Sem ele,
+#:   nenhum cancelamento era possivel nesta vertical (medido no KAM-035). A
+#:   lacuna do §8.1 esta em `docs/dividas-documentais.md`.
+TRABALHO: Final = {
+    "slots_collect": (TipoDeNo.COLLECT, {"segue": "check_availability"}),
+    "check_availability": (TipoDeNo.COMMIT, {}),
+    "list_services": (TipoDeNo.INFO, {}),
+    "tools_info": (TipoDeNo.INFO, {}),
+    "cancel_booking": (TipoDeNo.COMMIT, {}),
+    "confirm_gate": (TipoDeNo.CONFIRM, {"segue": "book_slot", "extras": {"cancel": "cancel_booking"}}),
+    "book_slot": (TipoDeNo.COMMIT, {}),
+}
 
-    linha: int
-    de: str
-    para: str
-    chave: str | None
-    condicao: str
-    #: De onde vem a autorizacao desta aresta. Por omissao o diagrama de §8.1,
-    #: que e a fonte das trinta e nove.
-    fonte: str = "02 §8.1"
-
-    @property
-    def condicional(self) -> bool:
-        return self.chave is not None
-
-
-#: As arestas do grafo: as trinta e nove do diagrama de §8.1, as tres da prosa
-#: ao lado dele e as quatro do concierge (ADR-L005), pela ordem das transicoes.
-#: O `fonte` de cada uma diz quem a autoriza, e e por ele que as tres contagens
-#: se provam em separado.
-ARESTAS: Final = (
-    Aresta(1, START, "ingest", None, "sempre"),
-    Aresta(2, "ingest", "stt", "stt", "entrada de audio"),
-    Aresta(3, "ingest", "guard_in", "guard_in", "texto ou botao"),
-    Aresta(4, "ingest", END, "end", "duplicado ou excesso de ritmo"),
-    Aresta(5, "stt", "guard_in", "ok", "confianca alta"),
-    Aresta(6, "stt", "ask_repeat", "repeat", "confianca media"),
-    Aresta(7, "stt", "handoff_prepare", "human", "confianca baixa"),
-    Aresta(8, "guard_in", "classify", "ok", "ok"),
-    Aresta(9, "guard_in", "safe_reply", "safe", "nao ok"),
-    Aresta(10, "guard_in", "handoff_prepare", "human", "assunto sensivel"),
-    # **Uma aresta para tres intencoes**: `marcar`, `remarcar` e, pela lacuna
-    # do §8.1 que o `INTENCOES_DE_SLOTS` documenta, `disponibilidade`.
-    Aresta(11, "classify", "slots_collect", "slots", "marcar, remarcar ou disponibilidade"),
-    Aresta(12, "classify", "cancel_booking", "cancel", "cancelar"),
-    Aresta(13, "classify", "confirm_gate", "confirm", "confirmar (botao confirm:*)"),
-    Aresta(14, "classify", "list_services", "services", "servicos e precos"),
-    Aresta(15, "classify", "tools_info", "info", "horario e morada"),
-    Aresta(16, "classify", "handoff_prepare", "human", "pedir humano"),
-    Aresta(17, "classify", "safe_reply", "other", "outro"),
-    Aresta(18, "slots_collect", "check_availability", "ready", "slots completos"),
-    Aresta(19, "slots_collect", "compose", "ask", "falta informacao, pergunta ao cliente"),
-    Aresta(
-        20,
-        "check_availability",
-        "compose",
-        "ok",
-        "propoe ate 10 opcoes ou indisponivel",
-    ),
-    Aresta(21, "list_services", "compose", None, "sempre"),
-    Aresta(22, "tools_info", "compose", None, "sempre"),
-    Aresta(23, "cancel_booking", "compose", "ok", "sempre, ou recusa por regra"),
-    Aresta(24, "confirm_gate", "book_slot", "go", "confirm id e slot batem"),
-    Aresta(25, "confirm_gate", "compose", "stale", "confirmacao antiga"),
-    Aresta(26, "book_slot", "compose", "ok", "marcacao feita ou recusada"),
-    Aresta(27, "compose", "validate", None, "sempre"),
-    Aresta(28, "validate", "guard_out", "ok", "datas horas e precos conferem"),
-    Aresta(29, "validate", "compose", "retry", "falha e retries abaixo de 1"),
-    Aresta(30, "validate", "handoff_prepare", "human", "falha repetida"),
-    Aresta(31, "guard_out", "send", "ok", "ok"),
-    Aresta(32, "guard_out", "safe_reply", "safe", "violacao"),
-    # **Duas transicoes e nao uma**, ao contrario da linha 34 do §7.3: aqui nao
-    # ha `unknown_reply`, pelo que o diagrama escreve `ask_repeat --> send` e
-    # `safe_reply --> send` em linhas separadas.
-    Aresta(33, "ask_repeat", "send", None, "sempre (texto estatico)"),
-    Aresta(34, "safe_reply", "send", None, "sempre (texto estatico)"),
-    # **A transicao 35 passou a condicional com o ADR-L005.** O diagrama escreve
-    # `send --> [*]`, e e o que ela faz quando a politica `concierge` esta
-    # desligada — o caso de todos os *tenants* fora do Piloto concierge.
-    Aresta(
-        35,
-        "send",
-        END,
-        "enviado",
-        "enviado, ou politica concierge desligada",
-        fonte=FONTE_ALTERADA_PELO_CONCIERGE,
-    ),
-    Aresta(36, "handoff_prepare", "handoff_wait", "wait", "aberto"),
-    Aresta(37, "handoff_prepare", "send", "degraded", "HND indisponivel"),
-    Aresta(38, "handoff_wait", "handoff_close", None, "retoma"),
-    Aresta(39, "handoff_close", END, None, "sempre"),
-    # ------------------------------------- §8.1, prosa: as tres do `UPSTREAM_*`
-    #
-    # «Omitido do diagrama por legibilidade; a tabela de arestas segue a mesma
-    # regra `UPSTREAM_*`» — o paragrafo depois do diagrama. Sao as linhas 22 e
-    # 26 do §7.3 aplicadas aos tres nos de escrita e leitura da agenda, e o
-    # criterio 8 do bloco escreve-as por extenso: «Falhas `UPSTREAM_*` em
-    # `check_availability`/`book_slot`/`cancel_booking` vao a `handoff_prepare`».
-    #
-    # **O `list_services` nao esta aqui, e nao e esquecimento.** Nem a prosa nem
-    # o criterio 8 o nomeiam: os tres sao os que tocam a agenda de um recurso, e
-    # uma lista de precos que nao chegue explica-se em `compose` como o
-    # `tools_info` ja faz no Vendedor. Acrescenta-lo era alargar o criterio.
-    Aresta(
-        40,
-        "check_availability",
-        "handoff_prepare",
-        "down",
-        "UPSTREAM_* apos retry",
-        fonte=FONTE_DA_PROSA_DO_81,
-    ),
-    Aresta(
-        41,
-        "book_slot",
-        "handoff_prepare",
-        "down",
-        "UPSTREAM_* apos retry",
-        fonte=FONTE_DA_PROSA_DO_81,
-    ),
-    Aresta(
-        42,
-        "cancel_booking",
-        "handoff_prepare",
-        "down",
-        "UPSTREAM_* apos retry",
-        fonte=FONTE_DA_PROSA_DO_81,
-    ),
-    # ------------------------------- §6.2, a confirmacao do cancelamento
-    #
-    # **O diagrama nao desenha portao para o cancelamento, e o §6.2 exige-o.**
-    # Aquela tabela poe o `cancel_booking` e o `reschedule_booking` em classe
-    # `write` com «botao» na coluna da confirmacao, e o passo 4 do `invoke`
-    # recusa uma tool de escrita sem botao. Mas o §8.1 liga o `classify`
-    # directamente ao `cancel_booking` e nao ha caminho do botao de volta a ele.
-    #
-    # **Medido, e nao previsto:** com a tabela como o diagrama a desenha, um
-    # «quero cancelar a B-12» chegava ao `cancel_booking`, a tool corria sem
-    # botao e devolvia `VALIDATION_ERROR` — o cliente ouvia «nao consegui tratar
-    # esse pedido» a um pedido perfeitamente legivel, e **nenhum** cancelamento
-    # era possivel nesta vertical.
-    #
-    # A derivacao e esta aresta: o `cancel_booking` **pergunta** no primeiro
-    # turno (e e por isso que ele tem caminho desde o `classify`) e **executa**
-    # quando o `confirm_gate` lhe manda o turno do botao. E a mesma forma do
-    # fluxo de dois turnos do Vendedor, aplicada a tool que o §6.2 manda
-    # confirmar.
-    #
-    # A lacuna do §8.1 fica em `docs/dividas-documentais.md`, com o §8.1 como
-    # credor — como a da `disponibilidade`.
-    Aresta(
-        43,
-        "confirm_gate",
-        "cancel_booking",
-        "cancel",
-        "o botao confirma um cancelamento pendente",
-        fonte=FONTE_DO_62,
-    ),
-    # ---------------------------------------------- ADR-L005, o concierge
-    #
-    # Quatro arestas e dois nos, reutilizados do KAM-114 sem uma linha nova. O
-    # ciclo `send -> draft_prepare -> draft_wait -> send` **e** um ciclo, e e
-    # limitado por construcao: a segunda visita ao `send` traz a decisao no
-    # estado, pelo que sai pela `enviado`. Sem a decisao nao ha segunda visita —
-    # o `draft_wait` esta interrompido. E o que o criterio 1 chama «ciclo com
-    # contador»: o contador aqui e a decisao, e nao um numero.
-    Aresta(
-        44,
-        "send",
-        "draft_prepare",
-        "aprovar",
-        "politica concierge ligada e sem decisao humana",
-        fonte=FONTE_DO_CONCIERGE,
-    ),
-    Aresta(
-        45,
-        "draft_prepare",
-        "draft_wait",
-        None,
-        "sempre; mesmo com o HND em baixo (nada sai sem decisao)",
-        fonte=FONTE_DO_CONCIERGE,
-    ),
-    Aresta(
-        46,
-        "draft_wait",
-        "send",
-        "enviar",
-        "decisao aprovado ou editado",
-        fonte=FONTE_DO_CONCIERGE,
-    ),
-    Aresta(
-        47,
-        "draft_wait",
-        END,
-        "end",
-        "decisao rejeitado, expirado ou substituido",
-        fonte=FONTE_DO_CONCIERGE,
-    ),
-)
-
-
-def do_81() -> tuple["Aresta", ...]:
-    """So as arestas que o diagrama de §8.1 desenha. E o universo do `LINHAS_DO_81`.
-
-    O filtro e por **lista de fontes de fora** e nao por negacao de uma — ver o
-    `FONTES_FORA_DO_81`.
-    """
-    return tuple(a for a in ARESTAS if a.fonte not in FONTES_FORA_DO_81)
-
-
-def do_prosa() -> tuple["Aresta", ...]:
-    """So as tres que o paragrafo depois do diagrama autoriza."""
-    return tuple(a for a in ARESTAS if a.fonte == FONTE_DA_PROSA_DO_81)
-
-
-def do_62() -> tuple["Aresta", ...]:
-    """So a aresta que a tabela de tools do §6.2 obriga."""
-    return tuple(a for a in ARESTAS if a.fonte == FONTE_DO_62)
-
-
-def do_concierge() -> tuple["Aresta", ...]:
-    """So as quatro que o ADR-L005 traz para este grafo."""
-    return tuple(a for a in ARESTAS if a.fonte == FONTE_DO_CONCIERGE)
+#: As quarenta e sete arestas do grafo, derivadas. Recusa ao carregar o modulo
+#: uma declaracao fora do catalogo.
+ARESTAS: Final = derivar_arestas(HANDLES, TRABALHO)
 
 
 def pares() -> frozenset[tuple[str, str]]:
     """As arestas como pares `(de, para)` — o que se compara com o compilado."""
     return frozenset((a.de, a.para) for a in ARESTAS)
-
-
-def mapa_de(no: str) -> dict[str, str]:
-    """O `path_map` de um no condicional, derivado da tabela.
-
-    **O mapa nao se escreve duas vezes.** Escrito a mao no `grafo.py`, o teste de
-    contrato comparava a tabela com um mapa que alguem podia ter divergido dela —
-    e passava, porque o conjunto de arestas e o mesmo com dois destinos trocados.
-    Derivando-o daqui, a tabela e a unica fonte e a troca deixa de ser possivel.
-    """
-    saidas = {a.chave: a.para for a in ARESTAS if a.de == no and a.condicional}
-    if not saidas:
-        raise KeyError(f"{no!r} nao tem arestas condicionais na tabela de §8.1")
-    return saidas
-
-
-def directas() -> tuple[tuple[str, str], ...]:
-    """As arestas sem encaminhador, para o `add_edge`."""
-    return tuple((a.de, a.para) for a in ARESTAS if not a.condicional)
-
-
-def condicionais() -> tuple[str, ...]:
-    """Os nos com encaminhador, pela ordem da tabela e sem repetir."""
-    vistos: list[str] = []
-    for aresta in ARESTAS:
-        if aresta.condicional and aresta.de not in vistos:
-            vistos.append(aresta.de)
-    return tuple(vistos)
 
 
 def pares_do_compilado(compilado: Any) -> frozenset[tuple[str, str]]:
