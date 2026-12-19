@@ -3,7 +3,7 @@
 **Produto:** KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para o mercado angolano
 **Natureza:** Produto/plataforma standalone (sem cliente institucional)
 **Documentos-fonte:** conjunto técnico [`../docs/tecnica/`](../docs/tecnica/INDICE.md) e [`../docs/exploracao/14-tese-minima-e-plano-de-validacao.md`](../docs/exploracao/14-tese-minima-e-plano-de-validacao.md)
-**Versão do conjunto:** 1.190
+**Versão do conjunto:** 1.191
 **Data de emissão:** Outubro de 2026
 **Classificação:** Documento de Referência — Interno
 **Estado:** backlog **proposto** (nenhum ticket ratificado; ver `00_KAMBA_Carta.md` §6)
@@ -255,7 +255,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-364 | Um `destino_negado` na guarda e no `classify` do Vendedor vale como modelo desligado, sem degradar o turno | fix | S | P1 | 1 | KAM-359, KAM-037 |
 | KAM-373 | O construtor de grafo partilhado das verticais: `construir_grafo` monta o esqueleto fixo uma só vez e valida ao construir | chore | M | P2 | proposta | KAM-031, KAM-035 |
 | KAM-374 | O catálogo fechado dos tipos de nó de trabalho do grafo, com as arestas derivadas | feature | M | P2 | proposta | KAM-373 |
-| KAM-375 | O bloco de lista seleccionável e a resolução id-de-opção → intenção sem LLM (select-first) | feature | M | P2 | proposta | KAM-015, KAM-031, KAM-032, KAM-037, KAM-374 |
+| KAM-375 | O bloco de lista seleccionável e a resolução id-de-opção → intenção sem LLM (select-first) | feature | M | P2 | 1 | KAM-015, KAM-031, KAM-032, KAM-037, KAM-374 |
 
 ### EPIC-04 — Core de Comércio
 
@@ -738,3 +738,4 @@ Um defeito encontrado fora do escopo não é corrigido no meio de outro ticket: 
 | 1.188 | Dezembro 2026 | **KAM-318 fechado** no **EPIC-05** (1.36) e **KAM-371 fechado** no **EPIC-08** (1.97): evidência escrita, sem código novo. A contagem não muda (372). | Equipa KAMBÁ |
 | 1.189 | Dezembro 2026 | **KAM-373 e KAM-374** acrescentados ao **EPIC-03** (1.66), os dois padrões da vertical prontos do ADR-L015 (KAM-345): o P11 (o `construir_grafo` partilhado) e o P12 (o catálogo fechado dos tipos de nó de trabalho, com as arestas derivadas). **Não implementados — tickets de backlog, fase proposta, pendentes da decisão do fundador.** O P13 (*select-first*) fica por abrir: toca contrato (blocos §9.1 e reabertura do critério 2 do KAM-037), decisão do fundador. As secções P11–P13 do ADR-L015 vivem na cadeia do KAM-350, por fundir na `main`. 374 tickets em 11 epics. **Superfícies:** as duas linhas do §4, a gama e a contagem do §1, a linha do EPIC-03 (**46**) e o TOTAL do §3.1, a «Tabela Resumo» do §3 do EPIC-03, a contagem viva do «Contexto» do `EPIC-07` (372→374) e o `../README.md`. **Arestas recíprocas:** o `Bloqueia` do KAM-031 e do KAM-035 ganha o KAM-373; o `Bloqueia` do KAM-373 é o KAM-374. | Equipa KAMBÁ (redigido por agente) |
 | 1.190 | Dezembro 2026 | **KAM-375** acrescentado ao **EPIC-03** (1.67), o padrão **P13** (*select-first*) do ADR-L015 (KAM-345), decidido pelo fundador a 2026-12-18 (opções A da ANALISE-55 do #475, ainda fora da `main`): um tipo de bloco `lista` no §9.1 (distinto do `buttons`, até 10 linhas `{id, titulo}`, tectos da Meta) e a resolução id→intenção dos ids dinâmicos (`opt:{sku}`, `var:…`, `qty:{n}`) antes do LLM. **Não implementado — ticket de backlog, fase proposta.** Fecha o critério 2 do KAM-037 e a dívida da forma de lista (credor KAM-015). A secção P13 do ADR-L015 vive na cadeia do KAM-350, por fundir. 375 tickets em 11 epics. **Superfícies:** a linha do §4, a gama e a contagem do §1, a linha do EPIC-03 (**47**) e o TOTAL do §3.1, a «Tabela Resumo» do §3 do EPIC-03, a contagem viva do `EPIC-07` (374→375) e o `../README.md`; os nomes novos (`lista`, `opt:`, `var:`, `qty:`) no dicionário §3 como proposta, com o `canon/dicionario.yaml` regenerado. **Arestas recíprocas:** o `Bloqueia` do KAM-031 e do KAM-032 (donos do `compose` e do `render.BLOCOS`, como o KAM-357), do KAM-037, do KAM-015 (EPIC-02, 1.62) e do KAM-374 ganha o KAM-375. | Equipa KAMBÁ (redigido por agente) |
+| 1.191 | Dezembro 2026 | **KAM-375 passa à fase P (Piloto)** (EPIC-03 1.68), por decisão do fundador de 2026-12-19: a coluna de fase do §4 passa de `proposta` a `1`. A cadeia KAM-373 → KAM-374 → KAM-375 do ADR-L015 entra no Piloto; o KAM-373 e o KAM-374 pelo #479 (número mais baixo, funde primeiro), e as linhas de versão e o §4 resolvem-se na integração, só nas linhas próprias. Ainda não implementado — ticket de backlog. | Equipa KAMBÁ (redigido por agente) |
