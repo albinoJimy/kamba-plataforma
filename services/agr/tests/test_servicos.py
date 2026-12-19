@@ -403,13 +403,13 @@ class TestContratoDoGrafo(unittest.TestCase):
         Um `{"a": x, "a": y}` da um `dict` de **um** elemento, e a comparacao de
         conjuntos nao o ve — foi por isso que a guarda compara tamanhos.
         """
-        from kamba_agr.verticais.servicos import grafo as grafo_mod
+        from kamba_agr.verticais.servicos import GrafoIncoerenteError
 
         original = dict(nos_mod.NOS_DO_GRAFO)
         try:
             nos_mod.NOS_DO_GRAFO.pop("compose")
-            with self.assertRaises(grafo_mod.GrafoIncoerenteError):
-                grafo_mod._conferir_coerencia()
+            with self.assertRaises(GrafoIncoerenteError):
+                montar()
         finally:
             nos_mod.NOS_DO_GRAFO.clear()
             nos_mod.NOS_DO_GRAFO.update(original)

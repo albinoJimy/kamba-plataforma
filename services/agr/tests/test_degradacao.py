@@ -85,7 +85,6 @@ from kamba_agr.verticais.vendedor import nos as nos_mod
 from kamba_agr.verticais.vendedor.degradado import intencoes as int_deg
 from kamba_agr.verticais.vendedor.degradado import nos as nos_deg
 from kamba_agr.verticais.vendedor.degradado import textos as txt
-from kamba_agr.verticais.vendedor.grafo import NOS_COMPLETOS
 from langgraph.checkpoint.memory import InMemorySaver
 
 TENANT = "11111111-1111-4111-8111-111111111111"
@@ -673,8 +672,8 @@ class TestContratoDoSubGrafo(unittest.TestCase):
 
     def test_o_no_novo_e_um_e_esta_na_tabela_e_no_grafo(self) -> None:
         self.assertIn("degraded_menu", tabela.NOS)
-        self.assertIn("degraded_menu", NOS_COMPLETOS)
-        self.assertEqual(set(tabela.NOS), set(NOS_COMPLETOS))
+        grafo, _, _, _, _ = montar()
+        self.assertEqual(set(tabela.NOS), set(tabela.nos_do_compilado(grafo)))
 
     def test_as_arestas_do_ticket_sao_duas(self) -> None:
         self.assertEqual(len(tabela.do_degradado()), 2)
@@ -726,9 +725,16 @@ class TestContratoDoSubGrafo(unittest.TestCase):
         self.assertEqual(tabela.mapa_de("classify")["menu"], "degraded_menu")
 
     def test_dois_nos_com_o_mesmo_nome_nao_se_sobrepoem_em_silencio(self) -> None:
-        """A junção das duas tabelas levanta em vez de substituir."""
-        self.assertEqual(len(NOS_COMPLETOS), len(tabela.NOS))
-        self.assertTrue(set(nos_deg.NOS_DEGRADADOS).issubset(set(NOS_COMPLETOS)))
+        """A junção das duas tabelas levanta em vez de substituir (KAM-373)."""
+        from kamba_agr.verticais.vendedor import GrafoIncoerenteError
+
+        self.assertEqual(set(nos_deg.NOS_DEGRADADOS) & set(nos_mod.NOS_DO_GRAFO), set())
+        nos_deg.NOS_DEGRADADOS["order_status"] = nos_mod.NOS_DO_GRAFO["order_status"]
+        try:
+            with self.assertRaisesRegex(GrafoIncoerenteError, "duas tabelas"):
+                montar()
+        finally:
+            del nos_deg.NOS_DEGRADADOS["order_status"]
 
 
 class TestTextosEIdentificadores(unittest.TestCase):
