@@ -20,7 +20,8 @@
 /**
  * Abre uma passagem. `RETURNING` vazio significa «já existia».
  *
- * O `handoff_id` vem de fora e é derivado (`hash(thread_id, ordinal)`): não há
+ * O `handoff_id` vem de fora e é derivado (`id_estavel("handoff", thread_id:turn_id)` no AGR,
+ * desde o KAM-333; `sha256(consentimento:tenant:wamid)` na entrada): não há
  * `DEFAULT` a gerar nada, e é isso que faz cinco chamadas concorrentes
  * colidirem na chave em vez de criarem cinco linhas.
  *
@@ -43,7 +44,7 @@ export const SQL_ABRIR_HANDOFF = `
  * O `contact_id` da conversa desta passagem, para montar o `thread_id`.
  *
  * **Existe porque o `handoff_id` é irreversível.** Ele é
- * `sha256(thread_id:handoff_seq)` (§3.15), pelo que do identificador não se lê o
+ * `id_estavel("handoff", thread_id:turn_id)` (KAM-333; era `thread_id:handoff_seq`, §3.15), pelo que do identificador não se lê o
  * *thread* de volta — e o corpo de `/internal/resume` é
  * `{thread_id, handoff_id, outcome}`, com o `thread_id` a ser
  * `{tenant_id}:{contact_id}` (§3.1). O `tenant_id` o HND já tem (é a conta que
@@ -254,6 +255,23 @@ export const SQL_PASSAGEM_DA_CONVERSA = `
  * Só sai de `waiting`, e não de um estado concluído: uma passagem que já
  * fechou não volta a degradar-se por o provedor ter ficado em baixo depois.
  */
+/**
+ * Fecha a passagem cujo provedor recusou com um erro que não é indisponibilidade (KAM-378).
+ *
+ * Sem isto a linha ficava `waiting` sem conversa: o `SQL_PALAVRA_DA_CONVERSA` do AGR lia-a como
+ * um colega à espera, e cada pedido seguinte do cliente era reencaminhado ao HND em vez de
+ * abrir uma passagem nova. Só fecha a que nunca abriu (`external_id IS NULL`).
+ */
+export const SQL_CANCELAR_FALHADA = `
+  UPDATE platform.handoffs
+     SET status = 'cancelled'
+   WHERE tenant_id = $1
+     AND handoff_id = $2
+     AND status = 'waiting'
+     AND external_id IS NULL
+   RETURNING handoff_id, status
+`;
+
 export const SQL_MARCAR_DEGRADADA = `
   UPDATE platform.handoffs
      SET status = 'degraded'

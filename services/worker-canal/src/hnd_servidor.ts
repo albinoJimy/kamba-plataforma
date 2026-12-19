@@ -39,6 +39,7 @@ import {
   type HumanEvent,
   type TratarDoEspelho,
   clienteDaRetoma,
+  codigoDoErro,
   criarConsumidorDoEspelho,
   criarFilaDoEspelho,
   responderAoCliente,
@@ -1037,8 +1038,9 @@ async function principal(): Promise<void> {
   const app = criarAppDoHnd(montada);
   app.route("/", criarApp());
   // KAM-343: o consumidor da fila do espelho e das reaberturas.
-  const consumidor = criarConsumidorDoEspelho(exigir("KAMBA_QUEUE_URL"), montada.espelho, () =>
-    log.warn({ outcome: "espelho_tentativa_falhou" }),
+  // KAM-378: a classe do erro e o tipo do job (o prefixo do `jobId`), nunca a mensagem nem o id.
+  const consumidor = criarConsumidorDoEspelho(exigir("KAMBA_QUEUE_URL"), montada.espelho, (jobId, _t, erro) =>
+    log.warn({ outcome: "espelho_tentativa_falhou", error_code: `${jobId.split("/")[0]}:${codigoDoErro(erro)}` }),
   );
 
   const bruto = process.env.HND_PORT?.trim();

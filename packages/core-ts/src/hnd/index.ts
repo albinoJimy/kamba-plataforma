@@ -89,6 +89,7 @@ export {
   SQL_GUARDAR_CONTA,
   SQL_HANDOFF_POR_ID,
   SQL_MARCAR_ABERTA,
+  SQL_CANCELAR_FALHADA,
   SQL_MARCAR_DEGRADADA,
   SQL_GRAVAR_CONVERSA,
   SQL_MARCAR_RESOLVER,
@@ -120,7 +121,7 @@ export {
   type PedidoDeRetoma,
 } from "./retoma.ts";
 
-export { Handoff, MOTIVOS_SEM_GRAFO, type Dependencias, type DesfechoDoEspelho, type FilaDoEspelho } from "./provedor.ts";
+export { Handoff, MOTIVOS_SEM_GRAFO, codigoDoErro, type Dependencias, type DesfechoDoEspelho, type FilaDoEspelho } from "./provedor.ts";
 export {
   FILA_DO_ESPELHO,
   JOB_DO_ESPELHO,
