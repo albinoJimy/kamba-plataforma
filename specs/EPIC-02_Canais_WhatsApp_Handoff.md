@@ -126,7 +126,7 @@ constante interpolada no nome, e não como texto literal.
 | [KAM-372](tickets/KAM-372.md) | O publicador de eventos põe na DLQ um envelope que recusa ao fim de N tentativas, e os `mode_changed` presos de `staging` são corrigidos e publicados | fix | M | P1 | KAM-369 |
 | [KAM-376](tickets/KAM-376.md) | O segundo pedido de humano do mesmo cliente degrada: o HND cria sempre o contacto no Chatwoot, e o repetido responde 422 | fix | S | P1 | — |
 | [KAM-377](tickets/KAM-377.md) | O rascunho do concierge chega ao Chatwoot: o cliente HTTP do `postDraft` no AGR e a rota dele no HND | feature | M | P1 | — |
-| [KAM-378](tickets/KAM-378.md) | Uma falha do Chatwoot que não é indisponibilidade deixa a passagem `waiting` sem conversa, e os pedidos seguintes do cliente perdem-se até ao prazo de 23 h | fix | S | P1 | KAM-376 |
+| [KAM-378](tickets/KAM-378.md) | Uma falha do Chatwoot que não é indisponibilidade deixa a passagem `waiting` sem conversa, e os pedidos seguintes do cliente não chegam ao provedor enquanto ela durar | fix | S | P1 | KAM-376 |
 
 ---
 

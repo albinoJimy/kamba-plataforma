@@ -360,34 +360,32 @@ class TestContratoDoGrafo(unittest.TestCase):
 
     def test_um_no_sem_funcao_reprova_a_construcao(self) -> None:
         """O `build_graph` confronta a tabela com as funcoes, e levanta."""
-        from kamba_agr.verticais.vendedor import grafo as modulo
+        from kamba_agr.verticais.vendedor import GrafoIncoerenteError
 
-        # **O `NOS_COMPLETOS` e nao o `NOS_DO_GRAFO`**, desde o KAM-037: a
-        # juncao das duas tabelas de nos faz-se no `grafo.py`, e e ela que o
-        # `_conferir_coerencia` le. Tirar um no do `NOS_DO_GRAFO` depois do
-        # *import* deixava o `NOS_COMPLETOS` intacto e o ensaio passava a nao
-        # medir nada.
-        original = dict(modulo.NOS_COMPLETOS)
+        # A juncao das duas tabelas de nos faz-se no construtor (KAM-373), a
+        # cada `build_graph`: tirar o no da tabela de origem chega para o medir.
+        original = dict(nos_mod.NOS_DO_GRAFO)
         try:
-            modulo.NOS_COMPLETOS.pop("send")
-            with self.assertRaises(modulo.GrafoIncoerenteError):
+            nos_mod.NOS_DO_GRAFO.pop("send")
+            with self.assertRaises(GrafoIncoerenteError):
                 montar()
         finally:
-            modulo.NOS_COMPLETOS.clear()
-            modulo.NOS_COMPLETOS.update(original)
+            nos_mod.NOS_DO_GRAFO.clear()
+            nos_mod.NOS_DO_GRAFO.update(original)
 
     def test_um_no_do_sub_grafo_sem_declaracao_reprova_a_construcao(self) -> None:
         """A mesma barreira pelo outro lado: o no do KAM-037 tambem conta."""
-        from kamba_agr.verticais.vendedor import grafo as modulo
+        from kamba_agr.verticais.vendedor import GrafoIncoerenteError
+        from kamba_agr.verticais.vendedor.degradado.nos import NOS_DEGRADADOS
 
-        original = dict(modulo.NOS_COMPLETOS)
+        original = dict(NOS_DEGRADADOS)
         try:
-            modulo.NOS_COMPLETOS.pop("degraded_menu")
-            with self.assertRaises(modulo.GrafoIncoerenteError):
+            NOS_DEGRADADOS.pop("degraded_menu")
+            with self.assertRaises(GrafoIncoerenteError):
                 montar()
         finally:
-            modulo.NOS_COMPLETOS.clear()
-            modulo.NOS_COMPLETOS.update(original)
+            NOS_DEGRADADOS.clear()
+            NOS_DEGRADADOS.update(original)
 
     def test_o_grafo_tem_semver(self) -> None:
         """DoD: «SemVer do grafo atribuido»."""

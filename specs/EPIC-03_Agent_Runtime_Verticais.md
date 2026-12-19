@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.67 |
+| Versão | 1.68 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -18,7 +18,7 @@ O **Agent Runtime (AGR)** é o serviço que transforma uma mensagem já resolvid
 
 O epic existe porque é onde as quatro fundações não-negociáveis do produto se tornam verificáveis por teste: mediação total pelo runtime, números só de tools, dinheiro só por evento, e verticais como configuração validadas pela **regra de dois** (Vendedor + Serviços, ADR-012). Dá corpo aos dois grafos do Piloto (tabela de arestas de `../docs/tecnica/02` §7.3 para o Vendedor; diagrama de §8.1 para os Serviços), ao padrão de dois nós para `interrupt()` idempotente (handoff), à voz com fallback a humano, ao modo determinístico sem LLM e ao dataset *golden* PT-AO como gate de deploy. Piloto = **só Fluxo A**: a persona `assistente` (Fluxo B) não é registada em produção (ADR-011).
 
-Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **47 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186), 31 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 a KAM-292, KAM-295, KAM-299, KAM-301, KAM-302, KAM-323, KAM-330, KAM-338, KAM-340, KAM-341, KAM-357, KAM-358, KAM-359, KAM-361, KAM-362, KAM-364) e 3 por calibrar (KAM-373, KAM-374 e KAM-375, fase proposta, pendentes da decisão do fundador). Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
+Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **47 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186), 34 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 a KAM-292, KAM-295, KAM-299, KAM-301, KAM-302, KAM-323, KAM-330, KAM-338, KAM-340, KAM-341, KAM-357, KAM-358, KAM-359, KAM-361, KAM-362, KAM-364, KAM-373, KAM-374, KAM-375) e 0 por calibrar. Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
 
 ---
 
@@ -85,7 +85,7 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | KAM-361 | No fim da compra, as instruções de pagamento chegam antes do «pedido registado», e o registo contradiz-as | fix | M | P1 | KAM-284, KAM-318 |
 | KAM-362 | A imagem do produto do catálogo não chega ao cliente pelo Outbound | feature | L | P2 | KAM-051, KAM-061, KAM-246, KAM-357, ext:D3 |
 | KAM-364 | Um `destino_negado` na guarda e no `classify` do Vendedor vale como modelo desligado, sem degradar o turno | fix | S | P1 | KAM-359, KAM-037 |
-| KAM-373 | O construtor de grafo partilhado das verticais: `construir_grafo` monta o esqueleto fixo uma só vez e valida ao construir | chore | M | P2 | KAM-031, KAM-035 |
+| KAM-373 | O construtor de grafo partilhado das verticais: `montar_grafo` monta o esqueleto fixo uma só vez e valida ao construir | chore | M | P2 | KAM-031, KAM-035 |
 | KAM-374 | O catálogo fechado dos tipos de nó de trabalho do grafo, com as arestas derivadas | feature | M | P2 | KAM-373 |
 | KAM-375 | O bloco de lista seleccionável e a resolução id-de-opção → intenção sem LLM (select-first) | feature | M | P2 | KAM-015, KAM-031, KAM-032, KAM-037, KAM-374 |
 
@@ -8156,12 +8156,12 @@ Testes: o ClienteDeLlm real com o destino negado, e os casos do KAM-358 com a fl
 
 ---
 
-## KAM-373 — O construtor de grafo partilhado das verticais: `construir_grafo` monta o esqueleto fixo uma só vez e valida ao construir
+## KAM-373 — O construtor de grafo partilhado das verticais: `montar_grafo` monta o esqueleto fixo uma só vez e valida ao construir
 
 | Campo | Valor |
 |---|---|
 | Epic | EPIC-03 — Agent Runtime e Verticais |
-| Fase | proposta |
+| Fase | 1 |
 | Tipo | chore |
 | Prioridade | P2 |
 | Estimativa | M |
@@ -8180,18 +8180,26 @@ O contrato partilhado já está meio-ligado: `construir_grafo` é o parâmetro d
 
 Uma função partilhada em `kamba_agr` recebe as três tabelas da vertical (`nos`, `arestas`, `encaminhadores`) e os `deps`, e monta o esqueleto fixo uma só vez; o `_conferir_coerencia` passa a ser do construtor e valida ao construir; os três `grafo.py` passam a invocá-la; nenhum nome de vertical no corpo do construtor.
 
-### Critérios de Aceitação (propostos, pendentes da decisão do fundador sobre a fase)
+### Critérios de Aceitação
 
-- [ ] Uma função partilhada em `kamba_agr` recebe as três tabelas (`nos`, `arestas`, `encaminhadores`) e os `deps` e monta o esqueleto fixo uma só vez (`ingest→[stt]→guard_in→classify→{trabalho}→compose→validate→guard_out→send`, mais `handoff_*`, `draft_*` e `degraded_menu`).
-- [ ] O `_conferir_coerencia` passa a ser do construtor e **valida ao construir** (como o P2): tabelas que não casam com o esqueleto recusam o arranque.
-- [ ] Os três `grafo.py` (Vendedor, Serviços e Dono) passam a invocar a função partilhada; nenhum nome de vertical no corpo do construtor.
-- [ ] A validação ao construir **preserva as guardas que hoje vivem em cada vertical** — a colisão de nomes do Vendedor, a contagem (`len`) dos Serviços e o **piso de reaproveitamento do §21.4 no arranque do Dono** —, nenhuma se perde na extracção (os três `_conferir_coerencia` não são idênticos hoje).
-- [ ] O `tools/reuse_metric` (§5.4(d)) e o KAM-039 (a regra de dois, reuso ≥ 70%) continuam a provar que o núcleo não despacha por vertical.
-- [ ] A suite do AGR passa, com a prova da regra de dois incluída.
+- [x] Uma função partilhada em `kamba_agr` recebe as três tabelas (`nos`, `arestas`, `encaminhadores`) e os `deps` e monta o esqueleto fixo uma só vez (`ingest→[stt]→guard_in→classify→{trabalho}→compose→validate→guard_out→send`, mais `handoff_*`, `draft_*` e `degraded_menu`).
+- [x] O `_conferir_coerencia` passa a ser do construtor e **valida ao construir** (como o P2): tabelas que não casam com o esqueleto recusam o arranque.
+- [x] Os três `grafo.py` (Vendedor, Serviços e Dono) passam a invocar a função partilhada; nenhum nome de vertical no corpo do construtor.
+- [x] A validação ao construir **preserva as guardas que hoje vivem em cada vertical** — a colisão de nomes do Vendedor, a contagem (`len`) dos Serviços e o **piso de reaproveitamento do §21.4 no arranque do Dono** —, nenhuma se perde na extracção (os três `_conferir_coerencia` não são idênticos hoje).
+- [x] O `tools/reuse_metric` (§5.4(d)) e o KAM-039 (a regra de dois, reuso ≥ 70%) continuam a provar que o núcleo não despacha por vertical.
+- [x] A suite do AGR passa, com a prova da regra de dois incluída.
 
 ### Detalhes Técnicos
 
 O esqueleto é idêntico nas `ARESTAS` das três verticais; o que muda por vertical são as três tabelas. A função partilhada recebe-as e os `deps` e devolve o grafo compilado, com o `_conferir_coerencia` a correr no construtor. O contrato `construir_grafo` já existe por ligar (`validar.py`, `grafos.py`, KAM-031/KAM-035). Não se introduz despacho por vertical: o reuso mede-se pelo `reuse_metric` e pela regra de dois (KAM-039).
+
+**Feito.** `services/agr/src/kamba_agr/esqueleto.py`: o `montar_grafo(nos, arestas, encaminhadores, deps, *, piso=None)` junta as tabelas de nós, confronta-as no `_conferir_coerencia` e compila o grafo. O esqueleto declara-se uma só vez no construtor (`ESQUELETO`, 27 arestas `(de, para, chave)`, iguais nas três tabelas, medido), e uma tabela cujas saídas dos nós do esqueleto não sejam exactamente essas recusa o arranque; o `GrafoIncoerenteError` passa a ser um só, reexportado pelo `__init__` de cada vertical. Os três `grafo.py` ficam com uma chamada cada: o Vendedor passa as duas tabelas de nós (`NOS_DO_GRAFO`, `NOS_DEGRADADOS`; o `NOS_COMPLETOS` sai), e o Dono passa `piso=REAPROVEITAMENTO_MINIMO`. As três guardas aplicam-se no construtor: a colisão e a contagem a todas as verticais, e o piso a quem o declara. **Leitura do critério 1, aceite pelo fundador, 2026-12-19:** o esqueleto declara-se e monta-se num só sítio, mas as suas 27 linhas continuam também na tabela de cada vertical, cada uma com a linha do canon que a autoriza (os ensaios do KAM-031 e do KAM-035 contam-nas). Tirá-las de lá é derivar as arestas, e isso é o KAM-374. O `degraded_menu` fica fora do `ESQUELETO`: só o Vendedor o tem, e pô-lo lá mudava os grafos de Serviços e do Dono. Os grafos compilados das três verticais saem iguais byte a byte antes e depois (nós, arestas, `path_map` e encaminhadores, comparados pela revisão da jornada do cliente). Evidência (2026-12-18, sobre `b151c146`):
+- critérios 1 a 3: `test_esqueleto.py` (15 ensaios, OK), com o `pares_do_compilado` das três verticais igual a `pares()` sobre o grafo inteiro (`test_os_tres_grafos_compilam_com_as_arestas_da_tabela`) 0 nomes de vertical na fonte do construtor (`test_o_construtor_nao_nomeia_vertical_nenhuma`), e a tabela que não casa com o esqueleto a recusar (`test_uma_aresta_do_esqueleto_em_falta_levanta`, `test_uma_saida_a_mais_de_um_no_do_esqueleto_levanta`, `test_o_esqueleto_morde_pela_tabela_real`, que ficam vermelhos com a guarda desligada);
+- critério 4: cada guarda desligada à mão põe um ensaio a vermelho (colisão → `test_a_colisao_entre_duas_tabelas_de_nos_levanta` e `test_dois_nos_com_o_mesmo_nome_nao_se_sobrepoem_em_silencio`; contagem → `test_um_nome_repetido_no_NOS_levanta_pela_contagem` e `test_a_contagem_morde_em_servicos`; piso → `test_o_piso_recusa_abaixo_e_aceita_no_piso` e `test_o_piso_do_21_4_morde_no_arranque_do_dono`, este também com o `piso=` tirado ao Dono);
+- critério 5: `python -m reuse_metric medir` → 94,04% (era 93,89% em `99042bc6`; específico 1705 → 1666), saída 0; `python -m reuse_metric nucleo` → 243 ficheiros, `fluxo 0`, `conteudo 83`, `prosa 198` (iguais à base), saída 0; a suite do `tools/reuse_metric` → Ran 85, OK;
+- critério 6: `.venv/Scripts/python.exe -m unittest discover -s services/agr/tests -t services/agr/tests` → Ran 2942, OK (skipped=1), com o `test_regra_de_dois.py` incluído.
+
+**Decisões do fundador de 2026-12-19:** o nome é `montar_grafo` (o título deixou de dizer `construir_grafo`, que continua a ser o parâmetro `(vertical) -> grafo` de `registo/validar.py`, satisfeito pelo `para_validar`, com outro sentido); a fase é **Piloto** (Fase 1), com a prioridade P2 confirmada; e a leitura do critério 1 acima fica aceite. O nome não entra no dicionário neste PR; se entrar, entra como proposta.
 
 ### Testes Requeridos
 
@@ -8200,7 +8208,7 @@ O esqueleto é idêntico nas `ARESTAS` das três verticais; o que muda por verti
 
 ### Definition of Done
 
-- [ ] Fase e prioridade confirmadas pelo fundador (entram como proposta).
+- [x] Fase e prioridade confirmadas pelo fundador (entram como proposta): Fase 1 (Piloto) e P2, a 2026-12-19.
 - [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
 - [ ] Revisão adversarial uma vez, com os achados resolvidos, no PR deste ticket.
 - [ ] Gates do eixo verdes; backlog, referências e contagens conformes.
@@ -8208,7 +8216,7 @@ O esqueleto é idêntico nas `ARESTAS` das três verticais; o que muda por verti
 ### Handoff para Claude Code
 
 ```text
-És o executor do ticket KAM-373 da KAMBÁ (P11 do ADR-L015: o construir_grafo partilhado das verticais).
+És o executor do ticket KAM-373 da KAMBÁ (P11 do ADR-L015: o montar_grafo partilhado das verticais).
 Lê o padrão P11 do docs/adr/ADR-L015-padroes-partilhados-do-fluxo-do-cliente.md, services/agr/src/kamba_agr/verticais/vendedor/grafo.py, services/agr/src/kamba_agr/verticais/servicos/grafo.py, services/agr/src/kamba_agr/verticais/dono/grafo.py, services/agr/src/kamba_agr/registo/validar.py (construir_grafo) e services/agr/src/kamba_agr/grafos.py.
 Objectivo: uma função partilhada recebe as três tabelas (nos, arestas, encaminhadores) e os deps e monta o esqueleto fixo uma só vez, com o _conferir_coerencia a validar ao construir; os três grafo.py invocam-na; nenhum nome de vertical no construtor.
 Regras: o reuse_metric e o KAM-039 (regra de dois, reuso >= 70%) continuam a provar ausência de despacho por vertical; nada ratificado até o fundador fixar a fase.
@@ -8222,7 +8230,7 @@ Testes: a suite do AGR com a prova da regra de dois.
 | Campo | Valor |
 |---|---|
 | Epic | EPIC-03 — Agent Runtime e Verticais |
-| Fase | proposta |
+| Fase | 1 |
 | Tipo | feature |
 | Prioridade | P2 |
 | Estimativa | M |
@@ -8241,7 +8249,7 @@ Padrão **P12** do ADR-L015 (KAM-345), aprovado na forma pelo fundador. A banda 
 
 Um enum fechado dos tipos de nó de trabalho, cada um com parâmetros só identificadores ou enums (sem expressão sobre o estado em config); as arestas do grafo derivam-se (o esqueleto do P11 mais a banda gerada dos tipos), mantendo o teste de contrato `pares_do_compilado`; um tipo fora do catálogo ou um parâmetro não-identificador recusa ao carregar. Assenta no construtor partilhado do KAM-373.
 
-### Critérios de Aceitação (propostos, pendentes da decisão do fundador sobre a fase)
+### Critérios de Aceitação (propostos; a fase é Piloto, decidida pelo fundador a 2026-12-19)
 
 - [ ] Um enum **fechado** dos tipos de nó de trabalho, cada um com parâmetros **só identificadores ou enums** (`tool`, `handle`, `fact`, `apresentacao`); nenhuma expressão sobre o estado dentro da configuração.
 - [ ] As arestas do grafo **derivam-se** — o esqueleto (do KAM-373) mais a banda gerada dos tipos —, mantendo o teste de contrato `pares_do_compilado` (as `EDGES` contra o grafo compilado **inteiro**: todas as bandas, não só as 42 do §7.3, senão o contrato falha).
@@ -8260,7 +8268,7 @@ Um enum fechado dos tipos de nó de trabalho, cada um com parâmetros só identi
 
 ### Definition of Done
 
-- [ ] Fase e prioridade confirmadas pelo fundador (entram como proposta).
+- [x] Fase e prioridade confirmadas pelo fundador (entram como proposta): Fase 1 (Piloto) e P2, decisão do fundador de 2026-12-19 para a cadeia KAM-373 → KAM-374 → KAM-375, transmitida pela sessão de coordenação.
 - [ ] O catálogo das formas decidido e registado (dicionário §3 como proposta, com os nomes finais validados contra os nós reais).
 - [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
 - [ ] Revisão adversarial uma vez, com os achados resolvidos, no PR deste ticket.
@@ -8284,7 +8292,7 @@ Testes: o teste de contrato pares_do_compilado do Vendedor.
 | Campo | Valor |
 |---|---|
 | Epic | EPIC-03 — Agent Runtime e Verticais |
-| Fase | proposta |
+| Fase | 1 |
 | Tipo | feature |
 | Prioridade | P2 |
 | Estimativa | M |
@@ -8305,7 +8313,7 @@ Estado actual, medido a 2026-12-18 (CONFIRMADO salvo indicação): **os blocos d
 
 Um tipo de bloco novo `lista` no §9.1 — até dez linhas `{id, titulo}` com `descricao` opcional, distinto do `buttons`, com os tectos da Meta impostos e a regra de dígitos do ADR-007 nos rótulos —, e a resolução id-de-opção → intenção estendida aos conjuntos dinâmicos (`opt:{sku}`, `var:…`, `qty:{n}`), resolvidos **antes do LLM**, de modo que o *select-first* seja por construção o caminho sem-LLM. Fecha o critério 2 do KAM-037 e a dívida da forma de lista (credor KAM-015).
 
-### Critérios de Aceitação (propostos, pendentes da decisão do fundador sobre a fase)
+### Critérios de Aceitação (propostos; a fase é Piloto, decidida pelo fundador a 2026-12-19)
 
 - [ ] **A emenda ao §9.1 de `docs/tecnica/02` e ao exemplo:** um tipo de bloco `lista`, distinto do `buttons`, de até dez linhas `{id, titulo}` com `descricao` opcional; o exemplo de blocos passa a mostrá-lo. (Primeiro critério, por ser a alteração de contrato que o fundador autoriza.)
 - [ ] O enum `blocks[].type` do dicionário §3.30 ganha `lista` (marcado proposta); `canon/dicionario.yaml` regenerado a bater com o §3.
@@ -8327,7 +8335,7 @@ Acrescentar um tipo de bloco não é só o §9.1: o `blocks[].type` é um enum c
 
 ### Definition of Done
 
-- [ ] Fase e prioridade confirmadas pelo fundador (entram como proposta).
+- [x] Fase e prioridade confirmadas pelo fundador (entram como proposta): Fase 1 (Piloto), decisão do fundador de 2026-12-19, transmitida pela sessão de coordenação; o commit de fase do #478 (`1c3244e4`) ficou fora da `main`, e a fase entra pelo PR do KAM-373.
 - [ ] A emenda ao §9.1 e os nomes novos registados (dicionário §3 como proposta; `canon/dicionario.yaml` regenerado).
 - [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
 - [ ] Revisão adversarial uma vez, com os achados resolvidos, no PR deste ticket.
@@ -8450,3 +8458,4 @@ Os ids com dígitos nos rótulos só saem por fact citado (ADR-007).
 | 1.65 | Dezembro 2026 | **KAM-359**, critério 7 satisfeito: na conversa de `staging` de 2026-12-17 (jornada `a58d391232ce`), a única chamada `classify` partilha o `trace_id` com a guarda e com o `run_id` da `tool_audit` do quarto turno, o que as regras não decidem, e o *checkpoint* desse turno guarda a intenção `produto` (CONFIRMADO, por consulta só de leitura a `dat.llm_call_log`, `platform.tool_audit` e `lg.checkpoint_writes`). A resposta desse turno não foi lida. | Equipa KAMBÁ (redigido por agente) |
 | 1.66 | Dezembro 2026 | **KAM-373 e KAM-374** acrescentados ao EPIC-03, os dois padrões da vertical prontos do ADR-L015 (KAM-345): o P11 (o `construir_grafo` partilhado que monta o esqueleto fixo uma só vez e valida ao construir) e o P12 (o catálogo fechado dos tipos de nó de trabalho, com as arestas derivadas). **Não implementados — tickets de backlog, fase proposta, pendentes da decisão do fundador.** O P13 (*select-first*) fica por abrir: toca contrato (blocos §9.1 e reabertura do critério 2 do KAM-037), decisão do fundador. As secções P11–P13 do ADR-L015 vivem na cadeia do KAM-350, por fundir na `main`. **Superfícies:** as duas linhas do §4 e a gama/contagem do §1, a linha do EPIC-03 (**46**) e o TOTAL do §3.1, a «Tabela Resumo» do §3, a contagem viva do «Contexto» do EPIC-07 e o `../README.md`. **Arestas recíprocas:** o `Bloqueia` do KAM-031 e do KAM-035 ganha o KAM-373; o `Bloqueia` do KAM-373 é o KAM-374. | Equipa KAMBÁ (redigido por agente) |
 | 1.67 | Dezembro 2026 | **KAM-375** acrescentado ao EPIC-03, o padrão **P13** (*select-first*) do ADR-L015 (KAM-345), decidido pelo fundador a 2026-12-18 (opções A da ANALISE-55 do #475): um tipo de bloco `lista` no §9.1, distinto do `buttons` (até 10 linhas `{id, titulo}`, `descricao` opcional, tectos da Meta), e a resolução id→intenção estendida aos ids dinâmicos (`opt:{sku}`, `var:…`, `qty:{n}`) sem LLM. **Não implementado — ticket de backlog, fase proposta.** Fecha o critério 2 do KAM-037 e a dívida da forma de lista (credor KAM-015). A secção P13 do ADR-L015 chega com a cadeia do KAM-350, por fundir. **Superfícies:** a linha do §4 e a gama/contagem do §1, a linha do EPIC-03 (**47**) e o TOTAL do §3.1, a «Tabela Resumo» do §3, a contagem viva do EPIC-07 e o `../README.md`; os nomes novos (`lista`, `opt:`, `var:`, `qty:`) no dicionário §3 como proposta, com o `canon/dicionario.yaml` regenerado. **Arestas recíprocas:** o `Bloqueia` do KAM-031 e do KAM-032 (donos do `compose` e do `render.BLOCOS`, como o precedente do KAM-357), do KAM-037, do KAM-015 e do KAM-374 ganha o KAM-375. | Equipa KAMBÁ (redigido por agente) |
+| 1.68 | Dezembro 2026 | **KAM-373** implementado (PR por fundir): o `montar_grafo` de `kamba_agr/esqueleto.py` monta o esqueleto das três verticais uma só vez e valida ao construir, com as três guardas (colisão, contagem e piso do §21.4) no construtor e o esqueleto (27 arestas) declarado uma vez e conferido em cada tabela; os seis critérios marcados com a evidência no bloco. Decisões do fundador de 2026-12-19: a leitura do critério 1 aceite (as linhas do esqueleto ficam nas tabelas até ao KAM-374), o nome `montar_grafo` no título, e o **KAM-373**, o **KAM-374** e o **KAM-375** na Fase 1 (Piloto) (o do KAM-375 entra aqui: o commit de fase do #478 ficou fora da `main`); a contagem passa a 34 na Fase 1 e 0 por calibrar; as caixas da DoD de fase e prioridade dos três ficam marcadas. | Equipa KAMBÁ (redigido por agente) |

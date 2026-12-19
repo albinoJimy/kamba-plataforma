@@ -10,7 +10,8 @@ O `build_graph` entra porque e o alvo que o registo cita pelo nome, e um alvo
 que o registo nao consiga resolver reprova o arranque (§5.2, validacao 3).
 """
 
-from .grafo import GrafoIncoerenteError, build_graph
+from ...esqueleto import GrafoIncoerenteError
+from .grafo import build_graph
 from .nos import Dependencias
 
 __all__ = ["Dependencias", "GrafoIncoerenteError", "build_graph"]
