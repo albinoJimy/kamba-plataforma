@@ -250,17 +250,13 @@ export const SQL_PASSAGEM_DA_CONVERSA = `
 `;
 
 /**
- * Marca a passagem como degradada: aberta do nosso lado, não do dele.
- *
- * Só sai de `waiting`, e não de um estado concluído: uma passagem que já
- * fechou não volta a degradar-se por o provedor ter ficado em baixo depois.
- */
-/**
  * Fecha a passagem cujo provedor recusou com um erro que não é indisponibilidade (KAM-378).
  *
  * Sem isto a linha ficava `waiting` sem conversa: o `SQL_PALAVRA_DA_CONVERSA` do AGR lia-a como
  * um colega à espera, e cada pedido seguinte do cliente era reencaminhado ao HND em vez de
- * abrir uma passagem nova. Só fecha a que nunca abriu (`external_id IS NULL`).
+ * abrir uma passagem nova. Só fecha a que nunca abriu (`external_id IS NULL`). É a excepção à
+ * partição do dicionário (§3.32, emenda 1.193, *proposta*): não há `interrupt()` a matar, porque
+ * o AGR só o faz com o `openHandoff` aceite, e aqui ele levanta.
  */
 export const SQL_CANCELAR_FALHADA = `
   UPDATE platform.handoffs
@@ -272,6 +268,12 @@ export const SQL_CANCELAR_FALHADA = `
    RETURNING handoff_id, status
 `;
 
+/**
+ * Marca a passagem como degradada: aberta do nosso lado, não do dele.
+ *
+ * Só sai de `waiting`, e não de um estado concluído: uma passagem que já
+ * fechou não volta a degradar-se por o provedor ter ficado em baixo depois.
+ */
 export const SQL_MARCAR_DEGRADADA = `
   UPDATE platform.handoffs
      SET status = 'degraded'

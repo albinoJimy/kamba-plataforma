@@ -328,6 +328,8 @@ class ProvedorFalso {
   fechos = 0;
   emBaixo = false;
   readonly aberturas: AberturaNoProvedor[] = [];
+  /** KAM-378: a conta que não se cria (o `SemPrivilegioError` do anfitrião). */
+  recusaDaConta: Error | null = null;
   /** KAM-378: uma recusa que não é indisponibilidade (o 422 do contacto), antes de criar nada. */
   recusa: Error | null = null;
   /** KAM-378: a conversa nasce lá fora e a nota falha a seguir, com este erro. */
@@ -338,6 +340,7 @@ class ProvedorFalso {
   readonly criarConta = async (_tenantId: string): Promise<ContaCriada> => {
     this.contasCriadas += 1;
     if (this.emBaixo) throw new ProvedorIndisponivelError("criarConta: sem resposta");
+    if (this.recusaDaConta !== null) throw this.recusaDaConta;
     return {
       conta: {
         accountId: 10 + this.contasCriadas,
@@ -723,6 +726,22 @@ describe("a recusa do provedor fecha a passagem (KAM-378)", () => {
     assert.equal(provedor.conversasLaFora, 1);
   });
 
+  it("**uma conta que nao se obtem tambem fecha a passagem** (o ensureAccount dentro do try)", async () => {
+    const { hnd, bd, provedor } = montar();
+    provedor.recusaDaConta = new Error("sem privilegio para criar a conta");
+    await assert.rejects(hnd.openHandoff(pedido()), /sem privilegio/);
+    assert.equal(bd.handoffs.get("h_abc")?.status, "cancelled");
+  });
+
+  it("o provedor em baixo ao criar a conta degrada, e nao deixa waiting", async () => {
+    const { hnd, bd, fila, provedor } = montar();
+    provedor.emBaixo = true;
+    const r = await hnd.openHandoff(pedido());
+    assert.equal(r.estado, "degraded");
+    assert.equal(bd.handoffs.get("h_abc")?.status, "degraded");
+    assert.ok(fila.jobs.has("abertura:h_abc"));
+  });
+
   it("um erro sem estado HTTP regista so a classe", async () => {
     const { hnd, provedor, registo } = montar();
     await hnd.ensureAccount(TENANT);
@@ -735,8 +754,8 @@ describe("a recusa do provedor fecha a passagem (KAM-378)", () => {
 describe("a falha a meio da abertura, medida (KAM-378, criterio 4)", () => {
   it("**a nota recusada depois da conversa criada deixa uma conversa orfa la fora**", async () => {
     // A conversa existe no provedor, mas o `abrirConversa` levanta antes de devolver o id: do
-    // nosso lado nada a aponta. Com a recusa, a passagem fecha; a conversa fica la, sem ter sido
-    // posta a vista dos agentes (o `abrirAosAgentes` corre so depois de abrir).
+    // nosso lado nada a aponta. Com a recusa, a passagem fecha; a conversa fica la em Pendentes,
+    // sem o `abrirAosAgentes`, e uma resposta de um colega nela nao chega ao cliente.
     const { hnd, bd, provedor } = montar();
     await hnd.ensureAccount(TENANT);
     provedor.falhaDepoisDeCriar = new RecusaDoProvedor(422, "nota");

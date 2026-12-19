@@ -184,7 +184,6 @@ export interface Dependencias {
   readonly qual?: Provedor;
 }
 
-/** O `HandoffProvider` sobre a base e o provedor de atendimento. */
 /** A classe do erro e o estado HTTP, se o tiver: sem a mensagem, que pode levar a chave do contacto. */
 export function codigoDoErro(erro: unknown): string {
   if (!(erro instanceof Error)) return "desconhecido";
@@ -192,6 +191,7 @@ export function codigoDoErro(erro: unknown): string {
   return typeof estado === "number" ? `${erro.name}_${estado}` : erro.name;
 }
 
+/** O `HandoffProvider` sobre a base e o provedor de atendimento. */
 export class Handoff implements HandoffProvider {
   readonly #bd: ClienteSql;
   readonly #provedor: ClienteDoProvedor;
@@ -502,9 +502,10 @@ export class Handoff implements HandoffProvider {
       };
     }
 
-    const conta = await this.ensureAccount(pedido.tenantId);
     let externalId: string;
     try {
+      // Dentro do `try` (KAM-378): uma conta que não se obtém deixava a linha `waiting` sem conversa.
+      const conta = await this.ensureAccount(pedido.tenantId);
       externalId = await this.#provedor.abrirConversa({
         conta,
         handoffId: pedido.handoffId,
@@ -517,8 +518,11 @@ export class Handoff implements HandoffProvider {
         // forma esperada) não se resolve a repetir. Fecha-se a passagem, para que o pedido
         // seguinte do cliente abra outra em vez de cair numa `waiting` sem conversa; o erro
         // sobe na mesma, e o AGR degrada e pausa como antes.
-        await this.#bd.query(SQL_CANCELAR_FALHADA, [pedido.tenantId, pedido.handoffId]);
+        // O registo antes do UPDATE: uma base em falha não leva o motivo com ela.
         this.#log?.warn({ outcome: "handoff_falhou", tenant_id: pedido.tenantId, error_code: codigoDoErro(erro) });
+        await this.#bd.query(SQL_CANCELAR_FALHADA, [pedido.tenantId, pedido.handoffId]).catch(() => {
+          this.#log?.warn({ outcome: "handoff_falhado_sem_fecho", tenant_id: pedido.tenantId });
+        });
         throw erro;
       }
       await this.#bd.query(SQL_MARCAR_DEGRADADA, [pedido.tenantId, pedido.handoffId]);
