@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.192 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.193 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -1949,6 +1949,18 @@ caminho deste repositório pede `/internal/resume` com `cancelled`, e o
 implementada em ticket nenhum** — não estava antes e continua a não estar, e o
 que muda é que agora está dito: quem a implementar pede a retoma com `cancelled`,
 e o sítio é o mesmo de onde o `resolved` sai.
+
+**Emenda 1.193 (*proposta*, KAM-378): a excepção da recusa do provedor.** O HND passa a tirar
+de `waiting` uma passagem, e só uma: a que está `waiting` **sem `external_id`** quando o
+`openHandoff` levanta um erro que não é `ProvedorIndisponivelError` (um 422, um 401, uma resposta
+sem a forma esperada). Fecha-a como `cancelled` (`SQL_CANCELAR_FALHADA`). A partição acima existe
+para não matar um `Command(resume)` pendente, e aqui não há nenhum: o AGR só faz `interrupt()`
+com o `openHandoff` aceite, e com ele a levantar a rota responde 500 e o AGR degrada sem
+`interrupt()`. Sem a excepção, a linha ficava `waiting` sem conversa e o `SQL_PALAVRA_DA_CONVERSA`
+do AGR lia-a como um colega à espera, calando cada pedido seguinte do cliente até ao lote dos
+prazos (medido em `staging` no KAM-370). **O `cancelled` passa a ter dois sentidos**: a
+desistência do cliente (ainda sem produtor, como acima) e a recusa do provedor; quem o contar
+distingue-os pelo `external_id` nulo e pelo registo `handoff_falhou`.
 
 (Uma lista e não uma tabela: as tabelas do §3 são lidas pelo `dict_export`, que
 exige as colunas «Conceito», «Nome canónico» e «Notas» — uma tabela auxiliar
@@ -5692,3 +5704,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.190 | Dezembro 2026 | Escrita como 1.187 e renumerada na integração, depois das emendas 1.187 a 1.189 (KAM-356, KAM-357 e a emenda ao KAM-318). **Emenda (*proposta*), KAM-364: o `destino_negado` do Vendedor vale como modelo desligado.** §3: o domínio de `state.guard.origem` ganha `sem_destino` — a guarda recusada pelo destino de transferência deixa o turno seguir pelas regras, sem degradar, e o `classify` não volta ao modelo. Decisão do fundador de 2026-12-16; um `timeout` ou erro do fornecedor continua a degradar (`omissao`, A1 do KAM-359). | Equipa KAMBÁ |
 | 1.191 | Dezembro 2026 | **Emenda (*proposta*), emenda ao KAM-318: o número de um pedido já pago, atrás da flag `KAMBA_PAGUEI_ESCOLHE_O_PEDIDO`.** §3.31: o domínio de `state.avisos` ganha `PAGAMENTO_JA_PAGO` e acerta a lista com o `PESQUISA_EXPIRADA` do KAM-356, que faltava (vinte e um, como no `arestas.AVISOS`): o número dado na resposta ao «qual pedido?» é de um pedido **do próprio contacto** em `paga`, e a frase é «Esse pedido já está pago.», aprovada pelo fundador a 2026-12-17. A guarda de saída não muda: a tool devolve o estado lido e o `order_status` põe-no no `draft.dados`, que é o evento que a guarda já aceita. A versão do grafo do Vendedor passa a 1.6.1. | Equipa KAMBÁ (redigido por agente) |
 | 1.192 | Dezembro 2026 | **Emenda (*proposta*), KAM-375: os nomes do P13 *select-first* do ADR-L015.** §3.30: o domínio de `blocks[].type` ganha o oitavo tipo, `lista` (lista seleccionável de até dez linhas `{id, titulo}`, distinta do `buttons`); e uma entrada nova para os identificadores de opção de conjunto dinâmico (`opt:{sku}`, `var:…`, `qty:{n}`), resolvidos antes do LLM pelo `INTENCAO_DA_OPCAO` do KAM-037. Decisão do fundador de 2026-12-18 (opções A da ANALISE-55 do #475); a alteração ao contrato §9.1 e ao gate 7 é trabalho do KAM-375. | Equipa KAMBÁ (redigido por agente) |
+| 1.193 | Dezembro 2026 | **Emenda (*proposta*), KAM-378: a excepção da recusa do provedor à partição do §3.32.** O HND fecha como `cancelled` a passagem `waiting` sem `external_id` quando o `openHandoff` levanta um erro que não é `ProvedorIndisponivelError` (`SQL_CANCELAR_FALHADA`); não há `interrupt()` pendente a matar. O `cancelled` passa a ter dois sentidos (desistência e recusa do provedor). | Equipa KAMBÁ (redigido por agente) |
