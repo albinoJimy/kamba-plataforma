@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Segurança e Conformidade |
-| Versão | 1.85 |
+| Versão | 1.88 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/08_Seguranca_Conformidade.md` |
@@ -2117,7 +2117,7 @@ O `../docs/seguranca/validar.py` é a **única verificação por máquina** dos 
 assert len(KAM) == 138 and len(ADR) == 20 and len(DEC) == 13, (len(KAM), len(ADR), len(DEC))
 ```
 
-O *backlog* tem 372 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
+O *backlog* tem 376 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
 
 ```text
 AssertionError: (143, 20, 13)
@@ -3063,3 +3063,6 @@ Testes: os da excepção no núcleo e no AGR, e a conversa em staging depois da 
 | 1.83 | Dezembro 2026 | Escrita como 1.82 e renumerada na integração, depois do KAM-365 (#462). **KAM-363**: o critério 5 medido em *staging* a 2026-12-17, sobre a imagem de `cd7f4a4c`. A linha `conversa` foi escrita pelo comando, e a conversa do KAM-358 e do KAM-359 deu as respostas certas, com 4 linhas `ok` em `dat.llm_call_log` (jornada `a58d391232ce`). A DoD fica vazia: o *harness* da conversa não está versionado. | Equipa KAMBÁ (redigido por agente) |
 | 1.84 | Dezembro 2026 | A contagem viva do backlog na nota do `assert` passa a **369**, com o KAM-368 e o KAM-369. | Equipa KAMBÁ (redigido por agente) |
 | 1.85 | Dezembro 2026 | A contagem viva do backlog na nota do `assert` passa a **372**, com o KAM-372. | Equipa KAMBÁ (redigido por agente) |
+| 1.86 | Dezembro 2026 | A contagem viva do backlog na nota do `assert` passa a **374**, com o KAM-373 e o KAM-374 (EPIC-03). | Equipa KAMBÁ (redigido por agente) |
+| 1.87 | Dezembro 2026 | A contagem viva do backlog na nota do `assert` passa a **375**, com o KAM-375 (EPIC-03, P13 *select-first*). | Equipa KAMBÁ (redigido por agente) |
+| 1.88 | Dezembro 2026 | A contagem viva do backlog na nota do `assert` passa a **376**, com o KAM-376 (EPIC-02). | Equipa KAMBÁ (redigido por agente) |

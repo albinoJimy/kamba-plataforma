@@ -517,6 +517,65 @@ export class ClienteDoChatwoot implements ClienteDoProvedor {
   }
 
   /**
+   * O `source_id` do contacto nesta caixa, com o *token* do utilizador (o do bot
+   * responde 401 aqui). Cria o contacto; se ele já existe — o segundo pedido de
+   * humano do mesmo cliente —, o Chatwoot responde 422 «Identifier has already
+   * been taken» (medido em staging, KAM-376) e procura-se o que lá está.
+   */
+  async #origemDoContacto(abertura: AberturaNoProvedor): Promise<string> {
+    const token = await this.#tokenDoUtilizador(abertura.conta);
+    const conta = `/api/v1/accounts/${abertura.conta.accountId}`;
+    let recusa: string;
+    try {
+      // A forma da resposta é `payload.contact`, medida no spike — ler `payload`
+      // directamente dá um objecto sem `contact_inboxes`.
+      const contacto = await this.#chamador.json<{
+        payload: { contact: { contact_inboxes?: { source_id?: string }[] } };
+      }>("POST", `${conta}/contacts`, token, {
+        inbox_id: abertura.conta.inboxId,
+        // O `identifier` é a chave opaca. Nada de telefone, nada de nome: o
+        // provedor não precisa de saber quem é para mostrar a conversa.
+        identifier: abertura.chaveDoContacto,
+      });
+      const origem = contacto.payload?.contact?.contact_inboxes?.[0]?.source_id;
+      if (!origem) {
+        throw new RespostaInesperadaError(
+          "/contacts",
+          200,
+          "contacto criado sem contact_inboxes[0].source_id, e e esse que a " +
+            "conversa aponta",
+        );
+      }
+      return origem;
+    } catch (erro) {
+      if (!(erro instanceof RespostaInesperadaError && erro.estado === 422)) throw erro;
+      recusa = erro.message;
+    }
+    // A pesquisa é um `LIKE '%q%'` sobre o `identifier`, entre outros campos:
+    // fica só o contacto cuja chave é **igual**, e a ligação dele a esta caixa.
+    // shortcut: le so a primeira pagina (15) e a chave vai no URL e nos erros; vale
+    // porque a chave e um sha256 hex (so o contacto certo a contem, e ja sai como
+    // `identifier`); revê-se se a chave deixar de ser um hash.
+    const caminho = `${conta}/contacts/search?q=${encodeURIComponent(abertura.chaveDoContacto)}&include_contact_inboxes=true`;
+    const achados = await this.#chamador.json<{
+      payload?: { identifier?: string; contact_inboxes?: { source_id?: string; inbox?: { id?: number } }[] }[];
+    }>("GET", caminho, token, {});
+    const origem = achados.payload
+      ?.find((c) => c.identifier === abertura.chaveDoContacto)
+      ?.contact_inboxes?.find((ci) => ci.inbox?.id === abertura.conta.inboxId)?.source_id;
+    if (!origem) {
+      // shortcut: um contacto que existe sem ligacao a esta caixa nao se liga aqui
+      // (POST .../contact_inboxes), porque a caixa de um tenant nao muda; revê-se se mudar.
+      throw new RespostaInesperadaError(
+        "/contacts/search",
+        200,
+        `a criacao recusou (${recusa.slice(0, 160)}) e a pesquisa nao achou o contacto ligado a esta caixa`,
+      );
+    }
+    return origem;
+  }
+
+  /**
    * Cria o contacto, a conversa e deixa a nota privada. O `status: "open"` do pedido não
    * vinga numa caixa com *bot* activo, que cria `pending`: é o `abrirAosAgentes`, pelo *job*
    * `aberta`, que a põe em `open` (KAM-333).
@@ -537,32 +596,7 @@ export class ClienteDoChatwoot implements ClienteDoProvedor {
    * 404 — o provedor quer um `source_id` que ele próprio emitiu.
    */
   async abrirConversa(abertura: AberturaNoProvedor): Promise<string> {
-    const tokenDoUtilizador = await this.#tokenDoUtilizador(abertura.conta);
-    // O contacto, com o token do utilizador: o do bot responde 401 aqui.
-    // A forma da resposta é `payload.contact`, medida no spike — ler `payload`
-    // directamente dá um objecto sem `contact_inboxes`.
-    const contacto = await this.#chamador.json<{
-      payload: { contact: { contact_inboxes?: { source_id?: string }[] } };
-    }>(
-      "POST",
-      `/api/v1/accounts/${abertura.conta.accountId}/contacts`,
-      tokenDoUtilizador,
-      {
-        inbox_id: abertura.conta.inboxId,
-        // O `identifier` é a chave opaca. Nada de telefone, nada de nome: o
-        // provedor não precisa de saber quem é para mostrar a conversa.
-        identifier: abertura.chaveDoContacto,
-      },
-    );
-    const origem = contacto.payload?.contact?.contact_inboxes?.[0]?.source_id;
-    if (!origem) {
-      throw new RespostaInesperadaError(
-        "/contacts",
-        200,
-        "contacto criado sem contact_inboxes[0].source_id, e e esse que a " +
-          "conversa aponta",
-      );
-    }
+    const origem = await this.#origemDoContacto(abertura);
 
     const token = await this.#tokenDoBot(abertura.conta);
     const conversa = await this.#chamador.json<{ id: number }>(
