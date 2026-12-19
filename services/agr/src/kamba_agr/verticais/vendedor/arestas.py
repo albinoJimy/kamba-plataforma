@@ -1,33 +1,21 @@
 """Os nos e as arestas do grafo do Vendedor (§7.3, o concierge e o modo degradado).
 
-A tabela tem **tres** fontes, e cada aresta diz qual pelo campo `fonte`: o §7.3
-(KAM-031), o KAM-114 (concierge) e o KAM-037 (modo deterministico). E o que
-permite as contagens do §7.3 continuarem verificaveis sem inflacionar um
-documento que nenhum dos dois tickets abre.
+## As arestas derivam-se, e nao se escrevem (KAM-374)
 
-## Porque e que a tabela vive em codigo, e nao so no documento
+A tabela `ARESTAS` e o que o `esqueleto.derivar_arestas` gera a partir de duas
+declaracoes deste modulo: as saidas do `classify` (`HANDLES`, chave -> no) e o
+tipo de cada no de trabalho (`TRABALHO`). O esqueleto partilhado (`ESQUELETO`,
+KAM-373) entra por construcao. O criterio 1 do bloco do KAM-031 pede «o teste de
+contrato (tabela `EDGES` em codigo **comparada** com o grafo compilado)», e e
+esta tabela, derivada, que o teste confronta com o que o `get_graph()` do
+LangGraph devolve, nos dois sentidos.
 
-O criterio 1 do bloco do KAM-031 pede «o teste de contrato (tabela `EDGES` em
-codigo **comparada** com o grafo compilado)». A tabela abaixo e essa: cada
-aresta leva o numero da linha de `docs/tecnica/02` §7.3 que a autoriza, e o
-teste confronta o conjunto com o que o `get_graph()` do LangGraph devolve. Uma
-aresta a mais no grafo ou a menos na tabela falha, nos dois sentidos.
-
-## Trinta e nove linhas, quarenta e duas arestas
-
-A tabela do §7.3 tem **trinta e nove linhas** e o criterio escreve «as 39
-arestas». Sao grandezas diferentes, e a diferenca mede-se: **duas** linhas
-carregam mais do que uma aresta (e nao tres, como a primeira versao desta nota
-dizia — a contagem estava certa e a palavra nao) —
-
-* a **27** (`order_status`, `tools_info` -> `compose`) carrega duas;
-* a **34** (`unknown_reply`, `ask_repeat`, `safe_reply` -> `send`) carrega tres.
-
-Trinta e nove linhas, quarenta e duas arestas dirigidas. Um teste que afirmasse
-trinta e nove passava com tres arestas a menos — e tres arestas a menos sao tres
-nos sem caminho para o envio, que e um cliente a nao receber resposta. As duas
-contagens provam-se **ambas** (`LINHAS_DO_73` e `ARESTAS`), e a emenda 1.40
-escreve-o no dicionario §3.31.
+A tabela do §7.3 tem trinta e nove linhas e quarenta e duas arestas (a 27 carrega
+duas e a 34 tres); o grafo tem cinquenta, com as quatro do concierge (KAM-114),
+as duas do modo deterministico (KAM-037) e as duas do Orcamento expresso
+(KAM-220). Desde o KAM-374 a linha do canon de cada aresta ja nao vive em codigo
+(decisao do fundador de 2026-12-19): as contagens provam-se por banda e por
+tipo, e o conjunto `(de, para, chave)` fica fixado nos ensaios.
 
 ## O que e `chave` e porque nao e decoracao
 
@@ -41,10 +29,11 @@ da o mesmo conjunto de arestas.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Any, Final
 
 from langgraph.graph import END, START
+
+from ...esqueleto import TipoDeNo, derivar_arestas
 
 #: A versao do grafo, SemVer. Vai na coluna `graph_version` da `tool_audit`
 #: (§6.4) e do `llm_call_log` (KAM-030), e e o que o DoD pede por «SemVer do
@@ -107,49 +96,9 @@ from langgraph.graph import END, START
 #: como a 1.3.2 que trouxe os dois do pagamento: sem campo, no nem aresta.
 VERSAO_DO_GRAFO: Final = "1.6.1"
 
-#: O numero de linhas da tabela de §7.3. Afirma-se para que o numero do criterio
-#: 1 continue verificavel depois de alguem perceber que as arestas sao mais.
-LINHAS_DO_73: Final = 39
-
-#: O valor de `Aresta.fonte` das arestas que o KAM-114 acrescenta. **Nao estao
-#: no §7.3** e por isso nao contam para o `LINHAS_DO_73`: o documento continua a
-#: ter trinta e nove linhas, e inflacionar a constante era faze-la mentir sobre
-#: um ficheiro que este ticket nao abre.
-FONTE_DO_CONCIERGE: Final = "KAM-114"
-
-#: O valor de `Aresta.fonte` das arestas que o KAM-037 acrescenta. Pela razao do
-#: `FONTE_DO_CONCIERGE`: nao estao no §7.3 e nao contam para o `LINHAS_DO_73`.
-FONTE_DO_DEGRADADO: Final = "KAM-037"
-
-#: As fontes que **nao** sao o §7.3. E por esta lista que o `do_73` filtra, e nao
-#: por uma comparacao com o `FONTE_DO_CONCIERGE`: a primeira versao do `do_73`
-#: escrevia `a.fonte != FONTE_DO_CONCIERGE`, o que contava como sendo do §7.3
-#: **toda** a fonte futura que nao fosse o concierge — e a primeira a aparecer
-#: foi a deste ticket, que teria inflacionado a contagem das quarenta e duas
-#: para quarenta e quatro sem ninguem notar. Um filtro por negacao de **um**
-#: valor nao e um filtro: e uma lista de proibidos com um elemento.
-#: O valor de `Aresta.fonte` das duas arestas do Orcamento expresso (KAM-220).
-#: Pela razao do `FONTE_DO_CONCIERGE`: nao estao no §7.3 e nao contam para o
-#: `LINHAS_DO_73`.
-FONTE_DO_ORCAMENTO: Final = "KAM-220"
-
-FONTES_FORA_DO_73: Final = (FONTE_DO_CONCIERGE, FONTE_DO_DEGRADADO, FONTE_DO_ORCAMENTO)
-
-#: A `fonte` da **unica** aresta do §7.3 que o KAM-114 altera: a 35, que passou
-#: de incondicional («sempre») a condicional. Nao fica com a omissao, e a razao
-#: e o proprio mecanismo do `fonte`: ele existe para que cada aresta diga quem a
-#: autoriza, e deixa-la a apontar para um §7.3 que a descreve como «sempre» era
-#: usa-lo para mentir na primeira aresta a que ele se aplica com proveito.
-#: Apanhado pela revisao adversarial.
-#:
-#: **Conta para o `LINHAS_DO_73`**: a linha 35 continua a existir no documento,
-#: e o que mudou foi a forma e nao a autoria.
-FONTE_ALTERADA_PELO_CONCIERGE: Final = "02 §7.3, alterada por KAM-114"
-
 #: Os **vinte e quatro** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
-#: tres sao os dois do KAM-114 e o do KAM-037, cada um com a sua `fonte` na
-#: tabela de arestas. **A frase anterior dizia «os vinte e um nos» com vinte e
+#: tres sao os dois do KAM-114 e o do KAM-037. **A frase anterior dizia «os vinte e um nos» com vinte e
 #: tres na lista imediatamente abaixo**, e com vinte e quatro depois deste ticket
 #: — apanhado pela revisao adversarial (achado C12). Lista **fechada**: e por ela que o
 #: teste de contrato mede «nenhum no a mais, nenhum a menos», e cada nome e
@@ -182,7 +131,7 @@ NOS: Final = (
     # KAM-114: os dois do concierge. **Nao estao no §7.4**, que fixa vinte e um:
     # vem do bloco do ticket, que os nomeia nos Detalhes Tecnicos («nos
     # `draft_prepare` e `draft_wait`, sem efeitos antes do `interrupt()`»), e o
-    # dicionario §3.34 declara-os. Ver o `FONTE_DO_CONCIERGE` abaixo.
+    # dicionario §3.34 declara-os.
     "draft_prepare",
     "draft_wait",
     # KAM-037: o no do modo deterministico. **Um e nao tres**, e a contagem e o
@@ -326,244 +275,48 @@ VEREDICTOS_DE_GUARDA: Final = (
 )
 
 
-@dataclass(frozen=True, slots=True)
-class Aresta:
-    """Uma aresta do §7.3, com a linha que a autoriza.
+#: As saidas do `classify`: a chave que o `r_intent` devolve -> o no. As
+#: intencoes do `INTENCOES` juntam-se em oito chaves (§7.3 linhas 11 a 17, mais
+#: a `menu` do modo deterministico, KAM-037).
+HANDLES: Final = {
+    "search": "retrieve",
+    "buy": "cart_build",
+    "confirm": "confirm_gate",
+    "status": "order_status",
+    "info": "tools_info",
+    "human": "handoff_prepare",
+    "other": "safe_reply",
+    "menu": "degraded_menu",
+}
 
-    A `chave` e `None` numa aresta directa (`add_edge`) e e a chave do `path_map`
-    numa condicional (`add_conditional_edges`). A `condicao` e a coluna
-    «Condicao» do §7.3, encurtada: esta aqui para que quem le o codigo nao tenha
-    de abrir o documento para saber **quando** a aresta e tomada.
-    """
+#: Os nos de trabalho e o tipo de cada um (`esqueleto.TipoDeNo`). O tipo diz a
+#: forma das saidas, nao o efeito: o `cart_build` e `commit` porque sai como o
+#: `create_order` (`ok` ou `down`).
+TRABALHO: Final = {
+    "retrieve": (TipoDeNo.READ, {"segue": "tools_read", "falha": "unknown_reply"}),
+    "tools_read": (TipoDeNo.INFO, {}),
+    "cart_build": (TipoDeNo.COMMIT, {}),
+    # O botao `confirm:{oferta}` do orcamento (KAM-220) chega pelo mesmo
+    # `confirm_gate` que o do carrinho: o `classify` nao distingue os dois.
+    "confirm_gate": (TipoDeNo.CONFIRM, {"segue": "create_order", "extras": {"orcamento": "quote_request"}}),
+    "create_order": (TipoDeNo.COMMIT, {}),
+    "order_status": (TipoDeNo.INFO, {}),
+    "tools_info": (TipoDeNo.INFO, {}),
+    "unknown_reply": (TipoDeNo.REPLY, {}),
+    # O modo deterministico sai pelo `validate`, como o `compose`: o criterio 5
+    # do KAM-037 manda o validador aplicar-se tambem aqui.
+    "degraded_menu": (TipoDeNo.MENU, {}),
+    "quote_request": (TipoDeNo.INFO, {}),
+}
 
-    linha: int
-    de: str
-    para: str
-    chave: str | None
-    condicao: str
-    #: De onde vem a autorizacao desta aresta. Por omissao o §7.3, que e a fonte
-    #: das quarenta e duas do KAM-031.
-    #:
-    #: **Existe porque o grafo passou a ter duas fontes** (KAM-114), e sem ela o
-    #: `LINHAS_DO_73` deixava de poder dizer a verdade: ou contava arestas que o
-    #: §7.3 nao tem, ou obrigava a inventar linhas num documento que este ticket
-    #: nao altera. Com o campo, cada aresta diz quem a autoriza e as duas
-    #: contagens continuam verificaveis em separado.
-    fonte: str = "02 §7.3"
-
-    @property
-    def condicional(self) -> bool:
-        return self.chave is not None
-
-
-#: As arestas do grafo: as quarenta e duas do §7.3 (KAM-031) mais as quatro
-#: do concierge (KAM-114), pela ordem das linhas. O `fonte` de cada uma diz
-#: quem a autoriza, e e por ele que as duas contagens se provam em separado.
-ARESTAS: Final = (
-    Aresta(1, START, "ingest", None, "sempre"),
-    Aresta(2, "ingest", "stt", "stt", "input_kind == audio"),
-    Aresta(3, "ingest", "guard_in", "guard_in", "texto, botao, localizacao"),
-    Aresta(4, "ingest", END, "end", "turno repetido, contacto bloqueado ou ritmo"),
-    Aresta(5, "stt", "guard_in", "ok", "confianca alta e idioma pt"),
-    Aresta(6, "stt", "ask_repeat", "repeat", "confianca media (§10)"),
-    Aresta(7, "stt", "handoff_prepare", "human", "confianca baixa, idioma ou duracao"),
-    Aresta(8, "guard_in", "classify", "ok", "veredicto ok"),
-    Aresta(9, "guard_in", "safe_reply", "safe", "injection, abuse, out_of_domain, card_data"),
-    Aresta(10, "guard_in", "handoff_prepare", "human", "sensitive, ou a 3.a injeccao na hora (KAM-033)"),
-    Aresta(11, "classify", "retrieve", "search", "produto, preco_stock"),
-    Aresta(12, "classify", "cart_build", "buy", "comprar"),
-    Aresta(13, "classify", "confirm_gate", "confirm", "confirmar (botao confirm:*)"),
-    Aresta(14, "classify", "order_status", "status", "pagamento_estado, encomenda"),
-    Aresta(15, "classify", "tools_info", "info", "info_loja"),
-    Aresta(16, "classify", "handoff_prepare", "human", "humano"),
-    Aresta(17, "classify", "safe_reply", "other", "outro"),
-    Aresta(18, "retrieve", "tools_read", "hit", "melhor resultado >= limiar"),
-    Aresta(19, "retrieve", "unknown_reply", "miss", "abaixo do limiar"),
-    Aresta(20, "tools_read", "compose", None, "sempre"),
-    Aresta(21, "cart_build", "compose", "ok", "carrinho criado, ou sem stock/preco alterado"),
-    Aresta(22, "cart_build", "handoff_prepare", "down", "UPSTREAM_* apos retry"),
-    Aresta(23, "confirm_gate", "create_order", "go", "estado, cart_id e validade batem"),
-    Aresta(24, "confirm_gate", "compose", "stale", "confirmacao antiga ou invalida"),
-    Aresta(25, "create_order", "compose", "ok", "sucesso ou recusa por regra"),
-    Aresta(26, "create_order", "handoff_prepare", "down", "UPSTREAM_* persistente"),
-    # A linha 27 carrega **duas** arestas.
-    Aresta(27, "order_status", "compose", None, "sempre"),
-    Aresta(27, "tools_info", "compose", None, "sempre"),
-    Aresta(28, "compose", "validate", None, "sempre"),
-    Aresta(29, "validate", "guard_out", "ok", "citacoes e sku conferem"),
-    Aresta(30, "validate", "compose", "retry", "falha e citation_retries < 1"),
-    Aresta(31, "validate", "handoff_prepare", "human", "falha e citation_retries >= 1"),
-    Aresta(32, "guard_out", "send", "ok", "ok"),
-    Aresta(33, "guard_out", "safe_reply", "safe", "violacao de politica"),
-    # A linha 34 carrega **tres**.
-    Aresta(34, "unknown_reply", "send", None, "sempre (texto estatico)"),
-    Aresta(34, "ask_repeat", "send", None, "sempre (texto estatico)"),
-    Aresta(34, "safe_reply", "send", None, "sempre (texto estatico)"),
-    # **A linha 35 passou a condicional com o KAM-114**, e e a unica aresta do
-    # §7.3 que este ticket toca. O §7.3 escreve «sempre», e e o que ela faz
-    # quando a politica `concierge` esta desligada — que e o caso de todos os
-    # *tenants* que nao estao no Piloto. Com a politica ligada, o `send` nao
-    # envia: desvia para o pedido de aprovacao pela aresta `aprovar`.
-    #
-    # O desvio e **aqui** e nao na entrada de cada caminho porque sao **cinco**
-    # as arestas que chegam ao `send` (32, as tres da 34, e a 37), e o criterio
-    # 1 conta «0 mensagens ao cliente sem decisao» — uma resposta estatica e
-    # uma mensagem ao cliente tanto como uma composta. Interceptar num sitio
-    # cobre as cinco; interceptar a entrada obrigava a cinco condicionais e a
-    # primeira esquecida era uma mensagem a sair sem aprovacao.
-    Aresta(
-        35,
-        "send",
-        END,
-        "enviado",
-        "enviado, ou politica concierge desligada",
-        fonte=FONTE_ALTERADA_PELO_CONCIERGE,
-    ),
-    Aresta(36, "handoff_prepare", "handoff_wait", "wait", "openHandoff ok"),
-    Aresta(37, "handoff_prepare", "send", "degraded", "HND indisponivel"),
-    Aresta(38, "handoff_wait", "handoff_close", None, "retoma (Command(resume=...))"),
-    Aresta(39, "handoff_close", END, None, "sempre"),
-    # ------------------------------------------------- KAM-114, o concierge
-    #
-    # Quatro arestas, numeradas a seguir as do §7.3 e com `fonte` propria. O
-    # ciclo `send -> draft_prepare -> draft_wait -> send` **e** um ciclo, e e
-    # limitado por construcao: a segunda visita ao `send` traz a decisao no
-    # estado, pelo que sai pela `enviado`. Sem a decisao nao ha segunda visita —
-    # o `draft_wait` esta interrompido.
-    Aresta(
-        40,
-        "send",
-        "draft_prepare",
-        "aprovar",
-        "politica concierge ligada e sem decisao humana",
-        fonte="KAM-114",
-    ),
-    Aresta(
-        41,
-        "draft_prepare",
-        "draft_wait",
-        None,
-        "sempre; mesmo com o HND em baixo (nada sai sem decisao)",
-        fonte="KAM-114",
-    ),
-    Aresta(
-        42,
-        "draft_wait",
-        "send",
-        "enviar",
-        "decisao aprovado ou editado",
-        fonte="KAM-114",
-    ),
-    Aresta(
-        43,
-        "draft_wait",
-        END,
-        "end",
-        "decisao rejeitado, expirado ou substituido",
-        fonte="KAM-114",
-    ),
-    # ------------------------------------------- KAM-037, o modo deterministico
-    #
-    # **Duas arestas, e o resto do modo sao as que ja existem.** O sub-grafo
-    # deterministico entra pelo `classify`, que em modo degradado encaminha para
-    # o `degraded_menu` em vez de para o `retrieve` ou o `cart_build` — e sai
-    # pelo `validate`, como o `compose`, porque o criterio 5 manda o validador
-    # aplicar-se **tambem** aqui.
-    #
-    # O que **nao** se escreve sao arestas novas para o `order_status`, o
-    # `tools_info`, o `confirm_gate` e o `handoff_prepare`: as linhas 13, 14, 15
-    # e 16 do §7.3 ja ligam o `classify` aos quatro, e um turno degradado toma-as
-    # com a intencao que o `intencoes.serve` reconhece. Duplicar o destino com
-    # chave propria dava duas arestas para o mesmo par `(de, para)` e o conjunto
-    # que o teste de contrato compara era o mesmo — isto e, uma aresta a mais na
-    # tabela que o grafo compilado nao pode desmentir.
-    Aresta(
-        44,
-        "classify",
-        "degraded_menu",
-        "menu",
-        "degradado e a intencao nao e servida pelo modo",
-        fonte=FONTE_DO_DEGRADADO,
-    ),
-    Aresta(
-        45,
-        "degraded_menu",
-        "validate",
-        None,
-        "sempre; o validador aplica-se tambem ao modo deterministico",
-        fonte=FONTE_DO_DEGRADADO,
-    ),
-    # KAM-220. O botao `confirm:{oferta}` do orcamento oferecido no turno anterior
-    # chega pelo mesmo `confirm_gate` que o do carrinho: e o no das confirmacoes
-    # do cliente, e o `classify` nao distingue os dois (um botao `confirm:*`
-    # nunca passa por modelo).
-    Aresta(
-        46,
-        "confirm_gate",
-        "quote_request",
-        "orcamento",
-        "botao confirm:{oferta} do orcamento oferecido, dentro da validade",
-        fonte=FONTE_DO_ORCAMENTO,
-    ),
-    Aresta(47, "quote_request", "compose", None, "sempre", fonte=FONTE_DO_ORCAMENTO),
-)
-
-
-def do_73() -> tuple["Aresta", ...]:
-    """So as arestas que o §7.3 autoriza. E o universo do `LINHAS_DO_73`.
-
-    O filtro e por **lista de fontes de fora** e nao por negacao de uma: ver o
-    `FONTES_FORA_DO_73`.
-    """
-    return tuple(a for a in ARESTAS if a.fonte not in FONTES_FORA_DO_73)
-
-
-def do_concierge() -> tuple["Aresta", ...]:
-    """So as arestas que o KAM-114 acrescenta."""
-    return tuple(a for a in ARESTAS if a.fonte == FONTE_DO_CONCIERGE)
-
-
-def do_degradado() -> tuple["Aresta", ...]:
-    """So as arestas que o KAM-037 acrescenta."""
-    return tuple(a for a in ARESTAS if a.fonte == FONTE_DO_DEGRADADO)
-
-
-def do_orcamento() -> tuple["Aresta", ...]:
-    """So as arestas que o KAM-220 acrescenta."""
-    return tuple(a for a in ARESTAS if a.fonte == FONTE_DO_ORCAMENTO)
+#: As cinquenta arestas do grafo, derivadas. Recusa ao carregar o modulo uma
+#: declaracao fora do catalogo.
+ARESTAS: Final = derivar_arestas(HANDLES, TRABALHO)
 
 
 def pares() -> frozenset[tuple[str, str]]:
     """As arestas como pares `(de, para)` — o que se compara com o compilado."""
     return frozenset((a.de, a.para) for a in ARESTAS)
-
-
-def mapa_de(no: str) -> dict[str, str]:
-    """O `path_map` de um no condicional, derivado da tabela.
-
-    **O mapa nao se escreve duas vezes.** Escrito a mao no `grafo.py`, o teste de
-    contrato comparava a tabela com um mapa que alguem podia ter divergido dela —
-    e passava, porque o conjunto de arestas e o mesmo com dois destinos trocados.
-    Derivando-o daqui, a tabela e a unica fonte e a troca deixa de ser possivel.
-    """
-    saidas = {a.chave: a.para for a in ARESTAS if a.de == no and a.condicional}
-    if not saidas:
-        raise KeyError(f"{no!r} nao tem arestas condicionais na tabela de §7.3")
-    return saidas
-
-
-def directas() -> tuple[tuple[str, str], ...]:
-    """As arestas sem encaminhador, para o `add_edge`."""
-    return tuple((a.de, a.para) for a in ARESTAS if not a.condicional)
-
-
-def condicionais() -> tuple[str, ...]:
-    """Os nos com encaminhador, pela ordem da tabela e sem repetir."""
-    vistos: list[str] = []
-    for aresta in ARESTAS:
-        if aresta.condicional and aresta.de not in vistos:
-            vistos.append(aresta.de)
-    return tuple(vistos)
 
 
 def pares_do_compilado(compilado: Any) -> frozenset[tuple[str, str]]:

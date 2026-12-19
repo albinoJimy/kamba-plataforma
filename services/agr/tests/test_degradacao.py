@@ -65,6 +65,7 @@ from kamba_agr.degradacao import (
     backend_de,
     motivo_do_erro,
 )
+from kamba_agr.esqueleto import ESQUELETO, TipoDeNo, mapa_de
 from kamba_agr.estado import CAMPOS_DO_TURNO, estado_inicial
 from kamba_agr.llm.erros import (
     DestinoNegado,
@@ -676,31 +677,16 @@ class TestContratoDoSubGrafo(unittest.TestCase):
         self.assertEqual(set(tabela.NOS), set(tabela.nos_do_compilado(grafo)))
 
     def test_as_arestas_do_ticket_sao_duas(self) -> None:
-        self.assertEqual(len(tabela.do_degradado()), 2)
+        """So duas tocam o `degraded_menu`: a chave `menu` do `classify` e a do tipo `menu`."""
         self.assertEqual(
-            {(a.de, a.para) for a in tabela.do_degradado()},
-            {("classify", "degraded_menu"), ("degraded_menu", "validate")},
+            {(a.de, a.para, a.chave) for a in tabela.ARESTAS if "degraded_menu" in (a.de, a.para)},
+            {("classify", "degraded_menu", "menu"), ("degraded_menu", "validate", None)},
         )
 
-    def test_o_73_continua_a_ter_trinta_e_nove_linhas_e_quarenta_e_duas_arestas(
-        self,
-    ) -> None:
-        """**O filtro do `do_73` era por negação de um valor, e isto mede-o.**
-
-        Com `a.fonte != FONTE_DO_CONCIERGE`, as duas arestas deste ticket
-        contavam como sendo do §7.3 e a contagem passava de 42 para 44 sem
-        ninguém notar.
-        """
-        self.assertEqual(len(tabela.do_73()), 42)
-        self.assertEqual(len({a.linha for a in tabela.do_73()}), tabela.LINHAS_DO_73)
-        self.assertEqual(len(tabela.do_concierge()), 4)
-        self.assertEqual(
-            len(tabela.ARESTAS),
-            len(tabela.do_73())
-            + len(tabela.do_concierge())
-            + len(tabela.do_degradado())
-            + len(tabela.do_orcamento()),
-        )
+    def test_as_duas_nao_entram_no_esqueleto(self) -> None:
+        """O `degraded_menu` e so do Vendedor: no esqueleto mudava os outros dois grafos."""
+        self.assertFalse(any("degraded_menu" in (de, para) for de, para, _ in ESQUELETO))
+        self.assertEqual(tabela.TRABALHO["degraded_menu"][0], TipoDeNo.MENU)
 
     def test_o_semver_do_grafo_subiu_no_minor(self) -> None:
         """Um nó entrou: sobe no *minor*. É a metade do eval-gate que se entrega.
@@ -722,7 +708,7 @@ class TestContratoDoSubGrafo(unittest.TestCase):
         self.assertIn("degraded_menu", tabela.nos_do_compilado(grafo))
 
     def test_o_mapa_do_classify_tem_a_chave_do_menu(self) -> None:
-        self.assertEqual(tabela.mapa_de("classify")["menu"], "degraded_menu")
+        self.assertEqual(mapa_de(tabela.ARESTAS, "classify")["menu"], "degraded_menu")
 
     def test_dois_nos_com_o_mesmo_nome_nao_se_sobrepoem_em_silencio(self) -> None:
         """A junção das duas tabelas levanta em vez de substituir (KAM-373)."""

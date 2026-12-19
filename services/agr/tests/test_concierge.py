@@ -41,6 +41,7 @@ from kamba_agr.concierge.servico import (
     GrafoDaDecisaoError,
     TextoEditadoInvalidoError,
 )
+from kamba_agr.esqueleto import ESQUELETO
 from kamba_agr.metricas import (
     METRICA_DRAFT_ESTADO,
     METRICA_DRAFT_INDISPONIVEL,
@@ -48,6 +49,7 @@ from kamba_agr.metricas import (
 )
 from kamba_agr.verticais.vendedor import arestas as tabela
 from kamba_agr.verticais.vendedor import nos as nos_mod
+from langgraph.graph import END
 
 RAIZ = Path(__file__).resolve().parents[3]
 REVISAO = RAIZ / "db" / "migrations" / "versions" / "0024_draft_decisions.py"
@@ -1689,29 +1691,22 @@ class TestContratoDoConcierge(unittest.TestCase):
                 self.assertEqual(enc.r_draft(estado), "end")
                 self.assertEqual(enc.r_send(estado), "enviado")
 
-    def test_as_quatro_arestas_tem_fonte_propria(self) -> None:
-        self.assertEqual(len(tabela.do_concierge()), 4)
-        for aresta in tabela.do_concierge():
-            self.assertEqual(aresta.fonte, tabela.FONTE_DO_CONCIERGE)
+    def test_as_quatro_arestas_estao_no_esqueleto_e_no_grafo(self) -> None:
+        """As quatro do KAM-114 sao do esqueleto partilhado (KAM-373), e chegam a tabela."""
+        quatro = {
+            ("send", "draft_prepare", "aprovar"),
+            ("draft_prepare", "draft_wait", None),
+            ("draft_wait", "send", "enviar"),
+            ("draft_wait", END, "end"),
+        }
+        self.assertLessEqual(quatro, ESQUELETO)
+        self.assertLessEqual(quatro, {(a.de, a.para, a.chave) for a in tabela.ARESTAS})
 
-    def test_as_do_73_continuam_a_ser_quarenta_e_duas(self) -> None:
-        """E a linha 35 declara que foi **alterada**, em vez de fingir intacta.
-
-        O mecanismo do `fonte` existe para cada aresta dizer quem a autoriza; a
-        primeira a que ele se aplica com proveito e a unica que este ticket
-        altera, e deixa-la com a omissao era usa-lo para mentir. Apanhado pela
-        revisao adversarial.
-        """
-        self.assertEqual(len(tabela.do_73()), 42)
-        self.assertEqual(len({a.linha for a in tabela.do_73()}), tabela.LINHAS_DO_73)
-        alteradas = [
-            a for a in tabela.ARESTAS if a.fonte == tabela.FONTE_ALTERADA_PELO_CONCIERGE
-        ]
-        self.assertEqual(len(alteradas), 1)
-        self.assertEqual((alteradas[0].linha, alteradas[0].de), (35, "send"))
-        # Continua a contar para o §7.3: a linha existe no documento, e o que
-        # mudou foi a forma e nao a autoria.
-        self.assertIn(alteradas[0], tabela.do_73())
+    def test_a_linha_35_do_73_passou_a_condicional(self) -> None:
+        """O §7.3 escreve «sempre»; com o KAM-114 o `send -> END` sai pela chave `enviado`."""
+        para_o_fim = [a for a in tabela.ARESTAS if (a.de, a.para) == ("send", END)]
+        self.assertEqual(len(para_o_fim), 1)
+        self.assertEqual(para_o_fim[0].chave, "enviado")
 
     def test_a_versao_do_grafo_subiu_no_minor(self) -> None:
         """A regra da constante: «sobe no *minor* quando um no entra ou sai».
