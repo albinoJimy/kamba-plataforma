@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Canais WhatsApp e Handoff |
-| Versão | 1.64 |
+| Versão | 1.65 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/10_Onboarding_Governanca.md` (§6–§7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
@@ -126,6 +126,7 @@ constante interpolada no nome, e não como texto literal.
 | [KAM-372](tickets/KAM-372.md) | O publicador de eventos põe na DLQ um envelope que recusa ao fim de N tentativas, e os `mode_changed` presos de `staging` são corrigidos e publicados | fix | M | P1 | KAM-369 |
 | [KAM-376](tickets/KAM-376.md) | O segundo pedido de humano do mesmo cliente degrada: o HND cria sempre o contacto no Chatwoot, e o repetido responde 422 | fix | S | P1 | — |
 | [KAM-377](tickets/KAM-377.md) | O rascunho do concierge chega ao Chatwoot: o cliente HTTP do `postDraft` no AGR e a rota dele no HND | feature | M | P1 | — |
+| [KAM-378](tickets/KAM-378.md) | Uma falha do Chatwoot que não é indisponibilidade deixa a passagem `waiting` sem conversa, e os pedidos seguintes do cliente perdem-se até ao prazo de 23 h | fix | S | P1 | KAM-376 |
 
 ---
 
@@ -5239,3 +5240,4 @@ Testes: python -m unittest k3s_staging.tests.test_jornada (a partir de tools/).
 | 1.62 | Dezembro 2026 | Aresta recíproca: o `Bloqueia` do **KAM-015** (Outbound) ganha o **KAM-375** (EPIC-03, P13 *select-first*), que depende do Outbound para entregar o bloco `lista` à Meta e fecha a dívida da forma de lista de que o KAM-015 era credor. Sem outra alteração ao EPIC-02. | Equipa KAMBÁ (redigido por agente) |
 | 1.63 | Dezembro 2026 | **KAM-376** acrescentado e entregue no mesmo PR, achado da medição viva do KAM-370: o segundo pedido de humano do mesmo cliente degradava com 422 na criação do contacto no Chatwoot; o `abrirConversa` passa a reaproveitar o contacto que existe. | Equipa KAMBÁ (redigido por agente) |
 | 1.64 | Dezembro 2026 | **KAM-377** acrescentado, sem implementação, credor do critério 3 do KAM-370: o `postDraft` do concierge (o cliente HTTP no AGR e a rota no HND) nunca foi escrito, e os rascunhos não chegam ao Chatwoot. | Equipa KAMBÁ (redigido por agente) |
+| 1.65 | Dezembro 2026 | **KAM-378** acrescentado, sem implementação: uma falha do Chatwoot que não é indisponibilidade deixa a passagem `waiting` sem conversa. **KAM-376 fechado**, com a medição em `staging` de 2026-12-19 (o 422, a pesquisa e a conversa #61 sobre o contacto que existia). | Equipa KAMBÁ (redigido por agente) |
