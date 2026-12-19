@@ -186,7 +186,7 @@ partir de tabelas em vez de código remontado à mão.
 - **Regra:** um ensaio que lê o catálogo e falha num texto com promessa sem ensaio nomeado; o
   FILEMAP do P9 é o primeiro documento gerado.
 
-### P11 — `construir_grafo` parametrizado pelas tabelas da vertical
+### P11 — `montar_grafo` parametrizado pelas tabelas da vertical
 
 - **Fecha:** os três `grafo.py` quase idênticos — `services/agr/src/kamba_agr/verticais/{vendedor,servicos,dono}/grafo.py` —, cada um a remontar o mesmo esqueleto à mão e a levar o seu `_conferir_coerencia`. Qualquer correcção ao esqueleto reescreve-se três vezes, e é aí que uma vertical fica para trás.
 - **Forma:** uma função partilhada em `kamba_agr` que recebe as três tabelas da vertical (`nos`, `arestas`, `encaminhadores`) e os `deps`, e monta o esqueleto fixo (`ingest→[stt]→guard_in→classify→{trabalho}→compose→validate→guard_out→send`, mais `handoff_*`, `draft_*` e `degraded_menu`) **uma só vez**. O `_conferir_coerencia` passa a ser do construtor, não de cada vertical. Nenhum nome de vertical no corpo do construtor.
@@ -210,7 +210,7 @@ partir de tabelas em vez de código remontado à mão.
   proposta, e **entra com as correcções do vendedor**, que ainda esperam decisão do fundador.
 - **Os padrões da vertical (P11–P13) entram cada um no ticket que os constrói, a abrir pelo
   fundador**, como o P1 ao P7 e o P10 já fazem. São três tickets de construção, descritos sem
-  reserva de número KAM: a extracção do `construir_grafo` parametrizado (P11); o catálogo fechado
+  reserva de número KAM: a extracção do `montar_grafo` parametrizado (P11); o catálogo fechado
   dos tipos de nó de trabalho com as arestas derivadas (P12); e o *select-first* com a alteração
   aos blocos §9.1 (P13). O P11 e o P12 estão em ticket (KAM-373 e KAM-374); o **P13 tocava
   contrato e a sua parte de contrato foi decidida a 2026-12-18** (opções A da ANALISE-55),
