@@ -5317,8 +5317,8 @@ MUTACOES = [
      AGR_UNIT),
     # O §6.3 do `docs/tecnica/05`: «resposta com `sku` ausente e rejeitada».
     ('cit: os botoes passam a entrar no corpo da mensagem', AG_VAL_REND,
-     '        texto="\\n".join(linhas), botoes=tuple(botoes), vinculos=tuple(vinculos)',
-     '        texto="\\n".join(linhas + botoes), botoes=tuple(botoes), vinculos=tuple(vinculos)',
+     '        texto="\\n".join(linhas),\n        botoes=tuple(botoes),',
+     '        texto="\\n".join(linhas + botoes),\n        botoes=tuple(botoes),',
      AGR_UNIT),
     # Um `confirm:c_77` no corpo da mensagem da `number_unbacked`: o *renderer*
     # a falhar o seu proprio validador.
