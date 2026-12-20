@@ -2878,10 +2878,12 @@ COLUNAS_POR_PAPEL = {
     # `INSERT`, ao lado do texto; o `UPDATE` continua so o `entregue_at`.
     # KAM-246 (0092): a chave da arte (`media_ref`) entra no `INSERT`, e o
     # `UPDATE` continua so o `entregue_at`.
+    # KAM-375 (0106): a lista e o titulo do botao entram no `INSERT`; o
+    # `UPDATE` continua so o `entregue_at`.
     ("kamba_app", "agent_replies", "INSERT"): {
         "tenant_id", "chave", "contact_id", "conversation_id", "canal", "texto",
         "botoes", "turno_iniciado_em", "template_nome", "template_parametros",
-        "media_ref",
+        "media_ref", "lista", "lista_titulo",
     },
     ("kamba_app", "agent_replies", "UPDATE"): {"entregue_at"},
     # KAM-223 (revisao do canal do dono pelo painel): a mensagem insere-se

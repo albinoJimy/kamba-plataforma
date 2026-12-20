@@ -46,6 +46,7 @@ import {
   envioPeloSaida,
   exigirJpeg,
   lerResposta,
+  listaDaLinha,
   type DesfechoDaResposta,
 } from "../src/resposta/index.ts";
 
@@ -66,6 +67,8 @@ interface Linha {
   template_nome: string | null;
   template_parametros: unknown;
   media_ref: string | null;
+  lista: unknown;
+  lista_titulo: string | null;
   turno_iniciado_em: Date | null;
   entregue_at: Date | null;
 }
@@ -89,6 +92,8 @@ class BaseFalsa {
       template_nome: null,
       template_parametros: [],
       media_ref: null,
+      lista: null,
+      lista_titulo: null,
       turno_iniciado_em: new Date("2026-11-19T11:59:58Z"),
       entregue_at: null,
       ...sobrepor,
@@ -134,6 +139,8 @@ class BaseFalsa {
             : {}),
           // KAM-246: a chave da arte so com a coluna no texto da instrucao.
           ...(sql.includes("r.media_ref") ? { media_ref: l.media_ref } : {}),
+          // KAM-375: a lista e o titulo do botao so com as colunas no texto.
+          ...(sql.includes("r.lista, r.lista_titulo") ? { lista: l.lista, lista_titulo: l.lista_titulo } : {}),
           turno_iniciado_em: l.turno_iniciado_em,
           entregue_at: l.entregue_at,
           channel_id: CANAL,
@@ -263,6 +270,46 @@ describe("botoesDaLinha", () => {
   });
 });
 
+describe("listaDaLinha (KAM-375)", () => {
+  const linhas = [
+    { id: "opt:SKU-100", titulo: "Camisa Azul", descricao: "preço sob consulta" },
+    { id: "opt:SKU-200", titulo: "Vestido" },
+  ];
+
+  it("sem lista nem titulo é null; com os dois lê as linhas, do jsonb ou do texto", () => {
+    assert.equal(listaDaLinha(null, null), null);
+    assert.equal(listaDaLinha(undefined, undefined), null);
+    assert.deepEqual(listaDaLinha(linhas, "Ver opções"), { titulo: "Ver opções", linhas });
+    assert.deepEqual(listaDaLinha(JSON.stringify(linhas), "Ver opções"), { titulo: "Ver opções", linhas });
+    // Os tectos contam caracteres, como o Python: 24 letras acentuadas cabem.
+    const acentos = [{ id: "opt:A", titulo: "ç".repeat(24) }];
+    assert.deepEqual(listaDaLinha(acentos, "Ver opções")?.linhas, acentos);
+  });
+
+  it("recusa a lista sem titulo, o titulo sem lista, zero ou onze linhas e a linha sem forma", () => {
+    const onze = Array.from({ length: 11 }, (_, n) => ({ id: `qty:${n + 1}`, titulo: String(n + 1) }));
+    for (const [lista, titulo] of [
+      [linhas, null],
+      [null, "Ver opções"],
+      [[], "Ver opções"],
+      [onze, "Ver opções"],
+      [[{ id: "opt:A" }], "Ver opções"],
+      [[{ id: "", titulo: "A" }], "Ver opções"],
+      [[{ id: "opt:A", titulo: "A", descricao: 3 }], "Ver opções"],
+      [linhas, ""],
+      [linhas, "x".repeat(21)],
+      [[{ id: "opt:A", titulo: "x".repeat(25) }], "Ver opções"],
+      [[{ id: "opt:A", titulo: "A", descricao: "" }], "Ver opções"],
+      [[{ id: "opt:A", titulo: "A", descricao: "x".repeat(73) }], "Ver opções"],
+      [[{ id: "o".repeat(201), titulo: "A" }], "Ver opções"],
+      [[{ id: "opt:A", titulo: "A" }, { id: "opt:A", titulo: "B" }], "Ver opções"],
+      ["{nao e json", "Ver opções"],
+    ] as const) {
+      assert.throws(() => listaDaLinha(lista, titulo), RespostaInvalidaError);
+    }
+  });
+});
+
 describe("templateDaLinha", () => {
   it("sem nome é texto livre; com nome leva os valores pela ordem", () => {
     assert.equal(templateDaLinha(null, []), null);
@@ -337,6 +384,37 @@ describe("efeitoDoOutbound", () => {
     });
     assert.notEqual(linha.entregue_at, null);
     assert.deepEqual(desfechos, ["enviada"]);
+  });
+
+  it("uma resposta com lista sai como corpo de lista, com o titulo do botao (KAM-375)", async () => {
+    const bd = new BaseFalsa();
+    const linhas = [
+      { id: "opt:SKU-100", titulo: "Camisa Azul", descricao: "preço sob consulta" },
+      { id: "opt:SKU-200", titulo: "Vestido" },
+    ];
+    const linha = bd.nova({ texto: "Escolha uma opção.", lista: linhas, lista_titulo: "Ver opções" });
+    const saida = outbound();
+    await efeitoDoOutbound(saida.enviar)(bd, envelope(payload(linha)));
+    assert.deepEqual(saida.pedidos[0]!.corpo, {
+      tipo: "lista",
+      texto: "Escolha uma opção.",
+      titulo: "Ver opções",
+      linhas,
+    });
+    assert.notEqual(linha.entregue_at, null);
+  });
+
+  it("uma lista com botões não sai: o consumidor não escolhe entre dois corpos (KAM-375)", async () => {
+    const bd = new BaseFalsa();
+    const linha = bd.nova({
+      lista: [{ id: "opt:A", titulo: "A" }],
+      lista_titulo: "Ver opções",
+      botoes: [{ id: "falar_com_humano", titulo: "Falar com um colega" }],
+    });
+    const saida = outbound();
+    await assert.rejects(efeitoDoOutbound(saida.enviar)(bd, envelope(payload(linha))), RespostaInvalidaError);
+    assert.equal(saida.pedidos.length, 0);
+    assert.equal(linha.entregue_at, null);
   });
 
   it("sem botões, o corpo é texto livre; sem início do turno, o pedido não o inventa", async () => {

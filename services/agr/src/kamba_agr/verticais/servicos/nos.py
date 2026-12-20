@@ -1223,9 +1223,15 @@ def compose(deps: Dependencias):
     `PortaDeSaida` um tipo de corpo e um rotulo por linha para uma lista de ate
     dez linhas poder chegar ao canal. Esta em `docs/dividas-documentais.md`.
 
+    **A porta ja leva a lista desde o KAM-375** (`enfileirar(..., lista=...)`,
+    revisao `0106`), e o que falta deixou de ser do Outbound: o bloco `lista`
+    do §9.1 so conhece os ids do Vendedor (`opt:`, `var:`, `qty:`, dicionario
+    §3.35), e uma hora de *slot* precisa do seu prefixo e da sua resolucao sem
+    LLM.
+
     shortcut: as opcoes saem como blocos `datetime` no corpo e nao como linhas
     de uma lista interactiva, pelo que o cliente escolhe por escrita; revê-se
-    quando o KAM-015 der a `PortaDeSaida` um tipo de corpo e um rotulo por linha
+    quando o §3.35 do dicionario ganhar um prefixo de id para a hora de um slot
 
     ## O botao de confirmacao sai **com** um *hold*, e so com um
 

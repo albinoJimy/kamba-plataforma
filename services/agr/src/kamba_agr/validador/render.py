@@ -32,6 +32,19 @@ a `media_imagem` do KAM-020 (`media://`, `signUrl`); este modulo define e aceita
 e preenche o `media_ref`, e o caminho ate a Meta espera a decisao de contrato (spike D3 e
 `agent_replies`/Outbound).
 
+**O oitavo e a `lista`** (KAM-375, P13 *select-first* do ADR-L015; decisao do
+fundador de 2026-12-18, opcoes A da ANALISE-55): uma lista seleccionavel de ate
+dez linhas `{id, titulo}` com `descricao` opcional, distinta do `buttons`. **O
+modelo nao escreve ids nem rotulos**: o bloco diz o conjunto (`opcoes`) e os
+`sku` que cita, e este modulo monta cada linha a partir das ofertas e dos
+*facts* — o id e o prefixo mais o `sku` (`opt:{sku}`, `var:{sku}`), ou a
+quantidade (`qty:{n}`), que so vai ate ao *fact* `stock` desse `sku`. Numa
+lista de resultados, o `mais` poe o «ver mais» da paginacao (KAM-356) como
+ultima linha. Um rotulo
+com digitos so sai por *fact* citado (ADR-007): o preco da `descricao` e o do
+*fact* `price`, e a quantidade e limitada pelo `stock`. Como os botoes, as linhas
+saem ao lado do texto (`Renderizacao.lista`) e nao dentro dele.
+
 ## Tres decisoes que o exemplo do §9.1 nao escreve
 
 **1. Os `buttons` saiem ao lado do texto, e nao dentro dele.** Um id de botao e
@@ -73,11 +86,48 @@ import re
 from dataclasses import dataclass
 from typing import Any, Final
 
+from ..saida import PREFIXO_DE_MAIS, TITULO_DE_MAIS
 from .normalizacao import kz_display
 
-#: Os sete blocos do dicionario §3.30. Lista **fechada**. O `media` (KAM-357) e o
-#: setimo: cita um `sku` como o `item` e nao escreve texto (ver o cabecalho).
-BLOCOS: Final = ("text", "item", "total", "buttons", "datetime", "referencia_pagamento", "media")
+#: Os oito blocos do dicionario §3.30. Lista **fechada**. O `media` (KAM-357) e o
+#: setimo: cita um `sku` como o `item` e nao escreve texto (ver o cabecalho). A
+#: `lista` (KAM-375) e o oitavo.
+BLOCOS: Final = (
+    "text", "item", "total", "buttons", "datetime", "referencia_pagamento", "media", "lista"
+)
+
+#: Os prefixos dos ids de opcao de um conjunto dinamico (dicionario §3.35, emenda
+#: 1.192, KAM-375): um resultado da pesquisa, uma variante, uma quantidade. Sao
+#: deste modulo, que os escreve; quem os le de volta e a resolucao sem LLM.
+PREFIXO_DE_RESULTADO: Final = "opt:"
+PREFIXO_DE_VARIANTE: Final = "var:"
+PREFIXO_DE_QUANTIDADE: Final = "qty:"
+
+#: Os conjuntos de uma `lista` (`opcoes`), no prefixo do id de cada linha.
+OPCOES_DE_LISTA: Final = {
+    "opt": PREFIXO_DE_RESULTADO,
+    "var": PREFIXO_DE_VARIANTE,
+    "qty": PREFIXO_DE_QUANTIDADE,
+}
+
+#: Os tectos da *interactive list* da Meta (CONFIRMADO, `E1` §5; o
+#: `MAXIMO_DE_LINHAS` de `packages/core-ts/src/outbound/contrato.ts`): dez linhas,
+#: titulo de linha ate 24 caracteres, descricao ate 72, id ate 200.
+MAXIMO_DE_LINHAS: Final = 10
+MAXIMO_DO_TITULO_DE_LINHA: Final = 24
+MAXIMO_DA_DESCRICAO: Final = 72
+MAXIMO_DO_ID_DE_LINHA: Final = 200
+
+#: A forma de um `sku` dentro de um id de opcao: um identificador, sem espacos,
+#: acentos nem controlo. **Uma so regra para os dois lados**: o *renderer* nao
+#: monta um id que o `classify` nao resolva (um `sku` como «CAMISA AZUL M» dava
+#: uma linha que, tocada, caia em `outro`), e o resolvedor recusa o resto.
+FORMA_DO_SKU_NO_ID: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
+
+
+def sku_cabe_no_id(sku: object) -> bool:
+    """Se o `sku` pode ir num id `opt:`/`var:` e voltar resolvido sem LLM."""
+    return isinstance(sku, str) and FORMA_DO_SKU_NO_ID.fullmatch(sku) is not None
 
 #: O rotulo de cada linha do `referencia_pagamento`, pelo `kind` que a sustenta,
 #: e pela ordem em que saem (KAM-284). Com acentos, como os textos fixos do AGR
@@ -210,6 +260,9 @@ class Renderizacao:
     #: KAM-357. O `media_ref` da imagem a enviar (`media://{asset_id}`), ou `None`
     #: quando nenhum bloco `media` o pediu. Preenchido aqui, nunca pelo modelo.
     media: str | None = None
+    #: KAM-375. As linhas da `lista`, cada uma `{id, titulo}` e `descricao`
+    #: opcional — a forma do `CorpoDeLista` do Outbound. Vazia sem bloco `lista`.
+    lista: tuple[dict[str, str], ...] = ()
 
 
 def em_luanda(iso_utc: str) -> datetime.datetime:
@@ -397,6 +450,92 @@ def _media(bloco: dict, por_sku: dict[str, Oferta]) -> str:
     return oferta.media_ref
 
 
+def _titulo_de_linha(nome: str, sku: str) -> str:
+    """O nome da oferta no tecto da Meta, cortado com reticencias.
+
+    **Cortado e nao recusado**: o nome e um rotulo e o `sku` vai no id, pelo que
+    um nome longo nao muda o que o toque escolhe. **O corte nunca parte um
+    numero**: «1500ml» cortado no meio dizia «15…», um numero que nenhum *fact*
+    sustenta (ADR-007); a sequencia de digitos partida sai inteira do rotulo.
+    Um nome vazio (a oferta da negociacao nasce assim) da o `sku`, porque a Meta
+    recusa uma linha sem titulo.
+    """
+    nome = nome.strip() or sku
+    if len(nome) <= MAXIMO_DO_TITULO_DE_LINHA:
+        return nome
+    corte = nome[: MAXIMO_DO_TITULO_DE_LINHA - 1]
+    if nome[MAXIMO_DO_TITULO_DE_LINHA - 1].isdigit():
+        corte = corte.rstrip("0123456789")
+    return (corte.rstrip() or nome[: MAXIMO_DO_TITULO_DE_LINHA - 1]) + "…"
+
+
+def _lista(bloco: dict, facts: tuple[Any, ...], por_sku: dict[str, Oferta]) -> list[dict[str, str]]:
+    """As linhas de um bloco `lista`, montadas das ofertas e dos *facts* (KAM-375).
+
+    Levanta, pela razao do `BlocoInvalidoError`, com um conjunto desconhecido,
+    um `sku` fora do *output* da tool, sem o *fact* que sustenta o rotulo, com
+    zero linhas ou acima dos tectos da Meta.
+    """
+    opcoes = bloco.get("opcoes")
+    prefixo = OPCOES_DE_LISTA.get(opcoes) if isinstance(opcoes, str) else None
+    if prefixo is None:
+        raise BlocoInvalidoError(f"`opcoes` de uma `lista` e um de {list(OPCOES_DE_LISTA)}")
+    linhas: list[dict[str, str]] = []
+    if prefixo == PREFIXO_DE_QUANTIDADE:
+        sku = bloco.get("sku")
+        if not isinstance(sku, str) or sku not in por_sku:
+            raise BlocoInvalidoError("uma `lista` de quantidades cita um `sku` do *output* da tool")
+        fact = _fact(facts, kind="stock", sku=sku)
+        quantos = _inteiro(fact.value) if fact is not None else None
+        if quantos is None or quantos <= 0:
+            raise BlocoInvalidoError(f"sem *fact* `stock` positivo para {sku!r}")
+        # Cada quantidade e limitada pelo `stock` citado: nenhum numero sem *fact*.
+        for n in range(1, min(quantos, MAXIMO_DE_LINHAS) + 1):
+            linhas.append({"id": f"{prefixo}{n}", "titulo": str(n)})
+    else:
+        skus = bloco.get("skus")
+        if not isinstance(skus, (list, tuple)) or not all(isinstance(s, str) and s for s in skus):
+            raise BlocoInvalidoError("`skus` de uma `lista` e uma lista de cadeias")
+        for sku in skus:
+            if not sku_cabe_no_id(sku):
+                raise BlocoInvalidoError(f"o `sku` {sku!r} nao cabe num id de opcao")
+            oferta = por_sku.get(sku)
+            if oferta is None:
+                raise BlocoInvalidoError(f"o `sku` {sku!r} nao esta no *output* da tool")
+            if oferta.preco_tipo == PRECO_SOB_CONSULTA:
+                descricao = SOB_CONSULTA_DISPLAY
+            else:
+                fact = _fact(facts, kind="price", sku=sku)
+                centimos = _inteiro(fact.value) if fact is not None else None
+                if centimos is None:
+                    raise BlocoInvalidoError(f"sem *fact* `price` inteiro para {sku!r}")
+                descricao = preco_display(centimos, oferta.preco_tipo)
+            linhas.append(
+                {"id": f"{prefixo}{sku}", "titulo": _titulo_de_linha(oferta.nome, sku), "descricao": descricao}
+            )
+        mais = bloco.get("mais")
+        if mais is not None:
+            # KAM-356 dentro da lista: o «ver mais» da paginacao e a ultima linha,
+            # com o cursor opaco no id, e nao um botao — uma mensagem nao leva os dois.
+            if not isinstance(mais, str) or not mais:
+                raise BlocoInvalidoError("o `mais` de uma `lista` e o cursor da pagina seguinte")
+            linhas.append({"id": f"{PREFIXO_DE_MAIS}{mais}", "titulo": TITULO_DE_MAIS})
+    ids = [linha["id"] for linha in linhas]
+    if not linhas:
+        raise BlocoInvalidoError("uma `lista` sem linhas nao e um bloco")
+    if len(linhas) > MAXIMO_DE_LINHAS:
+        raise BlocoInvalidoError(
+            f"{len(linhas)} linhas passa o limite de {MAXIMO_DE_LINHAS} da Meta (§8.2)"
+        )
+    if len(set(ids)) != len(ids):
+        raise BlocoInvalidoError("uma `lista` com dois ids iguais: o toque nao decidia qual")
+    if any(len(i) > MAXIMO_DO_ID_DE_LINHA for i in ids):
+        raise BlocoInvalidoError(f"um id de linha passa os {MAXIMO_DO_ID_DE_LINHA} caracteres da Meta")
+    if any(len(linha.get("descricao", "")) > MAXIMO_DA_DESCRICAO for linha in linhas):
+        raise BlocoInvalidoError(f"uma descricao passa os {MAXIMO_DA_DESCRICAO} caracteres da Meta")
+    return linhas
+
+
 def renderizar(
     blocos: list[dict],
     facts: tuple[Any, ...] = (),
@@ -408,6 +547,7 @@ def renderizar(
     botoes: list[str] = []
     vinculos: list[tuple[str, str]] = []
     media: str | None = None
+    lista: list[dict[str, str]] = []
 
     for bloco in blocos:
         if not isinstance(bloco, dict):
@@ -461,6 +601,11 @@ def renderizar(
             if media is not None:
                 raise BlocoInvalidoError("so uma imagem por mensagem (um bloco `media`)")
             media = _media(bloco, por_sku)
+        elif tipo == "lista":
+            # Nao escreve linha: as opcoes saem ao lado do texto, como os botoes.
+            if lista:
+                raise BlocoInvalidoError("so uma `lista` por mensagem")
+            lista = _lista(bloco, facts, por_sku)
         else:  # buttons
             ids = bloco.get("ids", [])
             if not isinstance(ids, (list, tuple)) or not all(isinstance(i, str) for i in ids):
@@ -473,6 +618,13 @@ def renderizar(
                 )
             botoes.extend(ids)
 
+    if lista and botoes:
+        # A Meta manda **uma** accao interactiva por mensagem: botoes ou lista.
+        raise BlocoInvalidoError("uma mensagem leva botoes ou uma `lista`, nao os dois")
     return Renderizacao(
-        texto="\n".join(linhas), botoes=tuple(botoes), vinculos=tuple(vinculos), media=media
+        texto="\n".join(linhas),
+        botoes=tuple(botoes),
+        vinculos=tuple(vinculos),
+        media=media,
+        lista=tuple(lista),
     )

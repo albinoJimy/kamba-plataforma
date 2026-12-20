@@ -118,6 +118,7 @@ import {
   TIPO_DA_RESPOSTA,
   botoesDaLinha,
   lerResposta,
+  listaDaLinha,
   templateDaLinha,
   type PayloadDaResposta,
   type RespostaParaEnviar,
@@ -261,7 +262,7 @@ export async function respostaParaEnviar(
   if (String(l["contact_id"]) !== payload.contactId) {
     throw new RespostaInvalidaError("contact_id do evento nao e o da linha");
   }
-  return {
+  const resposta: RespostaParaEnviar = {
     replyId: String(l["reply_id"]),
     chave: String(l["chave"]),
     contactId: String(l["contact_id"]),
@@ -272,9 +273,19 @@ export async function respostaParaEnviar(
     botoes: botoesDaLinha(l["botoes"]),
     template: templateDaLinha(l["template_nome"], l["template_parametros"]),
     mediaRef: mediaDaLinha(l["media_ref"]),
+    lista: listaDaLinha(l["lista"], l["lista_titulo"]),
     turnoIniciadoEm: data(l["turno_iniciado_em"]),
     entregueEm: data(l["entregue_at"]),
   };
+  // A base recusa-o (`agent_replies_lista_sozinha_ck`); aqui confere-se outra
+  // vez, porque com dois corpos o consumidor nao sabia qual mandar.
+  if (
+    resposta.lista !== null &&
+    (resposta.botoes.length > 0 || resposta.template !== null || resposta.mediaRef !== null)
+  ) {
+    throw new RespostaInvalidaError("lista com botoes, template ou imagem");
+  }
+  return resposta;
 }
 
 /**
@@ -282,7 +293,8 @@ export async function respostaParaEnviar(
  *
  * **O corpo é o que a linha diz** (KAM-221, opção A da coordenação do lote
  * 13): com `template_nome`, um corpo de *template* com os valores dos
- * parâmetros pela ordem; sem ele, o texto ou os botões. O consumidor **nunca
+ * parâmetros pela ordem; sem ele, a lista (KAM-375), o texto ou os botões.
+ * O consumidor **nunca
  * troca sozinho**: uma resposta de texto que o `Saida` recusa com a janela
  * fechada sai como `recusada`, e quem a volta a emitir com o *template* é o
  * AGR, na volta seguinte do *job* (`reemitir_pela_janela`).
@@ -296,9 +308,11 @@ export function pedidoDaResposta(tenantId: string, r: RespostaParaEnviar): Pedid
           idioma: IDIOMA_BASE,
           parametros: r.template.parametros,
         }
-      : r.botoes.length === 0
-        ? { tipo: "texto", texto: r.texto }
-        : { tipo: "botoes", texto: r.texto, botoes: r.botoes };
+      : r.lista !== null
+        ? { tipo: "lista", texto: r.texto, titulo: r.lista.titulo, linhas: r.lista.linhas }
+        : r.botoes.length === 0
+          ? { tipo: "texto", texto: r.texto }
+          : { tipo: "botoes", texto: r.texto, botoes: r.botoes };
   return {
     tenantId,
     channelId: r.channelId,

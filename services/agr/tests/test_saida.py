@@ -72,7 +72,7 @@ class Cursor:
         if sql.startswith("SELECT set_config"):
             self.tenant = p[0]
             self.linhas = [(p[0],)]
-        elif sql is saida.SQL_INSERIR or sql is saida.SQL_INSERIR_COM_TEMPLATE or sql is saida.SQL_INSERIR_COM_MEDIA:
+        elif sql in (saida.SQL_INSERIR, saida.SQL_INSERIR_COM_TEMPLATE, saida.SQL_INSERIR_COM_MEDIA, saida.SQL_INSERIR_COM_LISTA):
             # A do *template* (KAM-221) leva o nome e os valores no fim; o
             # resto da semantica e a mesma.
             tenant, chave, contacto, conversa, canal, texto, botoes, inicio = p[:8]
@@ -91,6 +91,9 @@ class Cursor:
                     "texto": texto, "botoes": botoes, "inicio": inicio,
                     # KAM-246: a imagem so com a coluna no texto da instrucao.
                     "media": p[8] if "media_ref" in sql else None,
+                    # KAM-375: a lista e o titulo do botao, so com as colunas.
+                    "lista": json.loads(p[8]) if "lista_titulo" in sql else None,
+                    "lista_titulo": p[9] if "lista_titulo" in sql else None,
                 }
             )
             self.linhas = [(reply_id,)]
@@ -567,3 +570,68 @@ class TestAImagemDaResposta(unittest.TestCase):
         self.assertEqual(saida.CLASSE_DA_MEDIA, "arte")
         self.assertEqual(saida.media_da_resposta(self.ARTE, TENANT.upper()), self.ARTE)
         self.assertIsNone(saida.media_da_resposta(None, TENANT))
+
+
+class TestAListaDaResposta(unittest.TestCase):
+    """A lista seleccionavel na `agent_replies` (KAM-375, revisao `0106`)."""
+
+    LINHAS = (
+        {"id": "opt:SKU-100", "titulo": "Camisa Azul", "descricao": "12 500 Kz"},
+        {"id": "opt:SKU-200", "titulo": "Vestido de Festa"},
+    )
+
+    def setUp(self) -> None:
+        self.base = Base()
+
+    def emitir(self, chave: str = "k:0", **argumentos: Any) -> str | None:
+        return emitir_resposta(Ligacao(self.base), estado(), "Escolha uma opcao.", chave=chave, **argumentos)
+
+    def test_a_lista_grava_se_com_a_instrucao_dela_e_o_titulo_do_botao(self) -> None:
+        reply_id = self.emitir(lista=self.LINHAS)
+        ordem = [s for s in self.base.instrucoes if not s.startswith("SELECT set_config")]
+        self.assertEqual(ordem, [saida.SQL_INSERIR_COM_LISTA, saida.SQL_EMITIR])
+        linha = self.base.respostas[0]
+        self.assertEqual(linha["lista"], [dict(l) for l in self.LINHAS])
+        self.assertEqual(linha["lista_titulo"], saida.TITULO_DA_LISTA)
+        self.assertLessEqual(len(saida.TITULO_DA_LISTA), 20)
+        self.assertEqual(json.loads(linha["botoes"]), [])
+        payload = json.loads(self.base.eventos[0][3])
+        self.assertEqual(payload["reply_id"], reply_id)
+        self.assertNotIn("opt:", self.base.eventos[0][3], "o evento leva so identificadores")
+
+    def test_dez_linhas_passam_e_onze_nao(self) -> None:
+        dez = tuple({"id": f"qty:{n}", "titulo": str(n)} for n in range(1, 11))
+        self.emitir(lista=dez)
+        self.assertEqual(len(self.base.respostas[0]["lista"]), 10)
+        with self.assertRaises(RespostaInvalidaError):
+            self.emitir(lista=(*dez, {"id": "qty:11", "titulo": "11"}), chave="k:1")
+
+    def test_recusa_antes_da_base_o_que_a_meta_recusaria(self) -> None:
+        casos = {
+            "titulo longo": ({"id": "opt:A", "titulo": "x" * 25},),
+            "descricao longa": ({"id": "opt:A", "titulo": "A", "descricao": "x" * 73},),
+            "id longo": ({"id": "opt:" + "x" * 200, "titulo": "A"},),
+            "sem titulo": ({"id": "opt:A", "titulo": ""},),
+            "campo a mais": ({"id": "opt:A", "titulo": "A", "url": "https://x"},),
+            "ids iguais": ({"id": "opt:A", "titulo": "A"}, {"id": "opt:A", "titulo": "B"}),
+        }
+        for nome, lista in casos.items():
+            with self.subTest(caso=nome):
+                with self.assertRaises(RespostaInvalidaError):
+                    self.emitir(lista=lista)
+        for junto in ({"botoes": ("falar_com_humano",)}, {"template": "orcamento_pronto", "parametros": ("ORC-ABCDEFGH",)}):
+            with self.subTest(junto=sorted(junto)):
+                with self.assertRaises(RespostaInvalidaError):
+                    self.emitir(lista=self.LINHAS, **junto)
+        self.assertEqual(self.base.instrucoes, [], "nada chegou a base")
+
+    def test_sem_lista_a_instrucao_e_a_de_sempre(self) -> None:
+        self.emitir()
+        self.assertIn(saida.SQL_INSERIR, self.base.instrucoes)
+        self.assertNotIn(saida.SQL_INSERIR_COM_LISTA, self.base.instrucoes)
+
+    def test_a_porta_passa_a_lista_a_linha(self) -> None:
+        porta = SaidaPorEvento(lambda: Ligacao(self.base))
+        asyncio.run(porta.enfileirar(estado(), "ola", chave="k:9", lista=self.LINHAS))
+        self.assertEqual(len(self.base.respostas[0]["lista"]), 2)
+

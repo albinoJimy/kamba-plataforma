@@ -126,6 +126,7 @@ export function corpoDaMeta(
                 rows: corpo.linhas.map((linha) => ({
                   id: linha.id,
                   title: linha.titulo,
+                  ...(linha.descricao === undefined ? {} : { description: linha.descricao }),
                 })),
               },
             ],

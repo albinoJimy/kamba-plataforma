@@ -60,6 +60,13 @@ from typing import Final
 # da casa (ver o `_valores_derivados` do `metricas.py` e o `pediu_cancelamento`
 # deste mesmo `nos.py`). Os nos do sub-grafo entram no grafo pelo `grafo.py`, que
 # junta as duas tabelas — e nao pelo `NOS_DO_GRAFO`, que e do `nos.py`.
+from ....validador.render import (
+    MAXIMO_DE_LINHAS,
+    FORMA_DO_SKU_NO_ID,
+    PREFIXO_DE_QUANTIDADE,
+    PREFIXO_DE_RESULTADO,
+    PREFIXO_DE_VARIANTE,
+)
 from ..nos import BOTAO_HUMANO, PREFIXO_DE_CONFIRMACAO, intencao_por_regras
 from .textos import OPCAO_HUMANO, OPCAO_LOJA, OPCAO_PEDIDO
 
@@ -82,6 +89,53 @@ INTENCAO_DA_OPCAO: Final = {
     OPCAO_LOJA: "info_loja",
     OPCAO_HUMANO: "humano",
 }
+
+#: KAM-375 (P13 *select-first*). Cada prefixo de conjunto dinamico, na intencao
+#: do §7.3 que o toque abre. **Nenhuma intencao nova**, pela razao do mapa de
+#: cima: um resultado ou uma variante escolhidos mostram esse artigo
+#: (`produto`, aresta 11 -> `retrieve`, que le o `sku` do id e nao pesquisa), e
+#: uma quantidade escolhida e a compra do artigo mostrado (`comprar`, aresta 12
+#: -> `cart_build`, que le o `n` do id). Consultado em todos os turnos, como o
+#: `INTENCAO_DA_OPCAO`: o id resolve-se aqui e **nunca chega ao modelo**.
+INTENCAO_DO_PREFIXO: Final = {
+    PREFIXO_DE_RESULTADO: "produto",
+    PREFIXO_DE_VARIANTE: "produto",
+    PREFIXO_DE_QUANTIDADE: "comprar",
+}
+
+#: Um `sku` num id de opcao: a mesma forma que o *renderer* exige para o montar
+#: (`render.FORMA_DO_SKU_NO_ID`). O id volta do cliente, e o que nao tiver a
+#: forma nao e nosso.
+_SKU_DO_ID: Final = FORMA_DO_SKU_NO_ID
+
+
+def opcao_seleccionada(botao: str) -> tuple[str, str] | None:
+    """`(prefixo, valor)` de um id de conjunto dinamico, ou `None` (KAM-375).
+
+    **Valida-se a forma**, porque o id chega pelo canal: um `qty:` e um inteiro
+    de 1 ao tecto de linhas da lista, e um `opt:`/`var:` leva um `sku`. Um id com
+    o prefixo e sem a forma nao e um id nosso e devolve `None` — o `classify`
+    trata-o como um botao que nao conhece (`outro`), sem o mandar ao modelo.
+    """
+    for prefixo in INTENCAO_DO_PREFIXO:
+        if not botao.startswith(prefixo):
+            continue
+        valor = botao[len(prefixo) :]
+        if prefixo == PREFIXO_DE_QUANTIDADE:
+            if valor.isascii() and valor.isdigit() and 1 <= int(valor) <= MAXIMO_DE_LINHAS:
+                return prefixo, str(int(valor))
+            return None
+        return (prefixo, valor) if _SKU_DO_ID.fullmatch(valor) else None
+    return None
+
+
+def intencao_da_opcao(botao: str) -> str | None:
+    """A intencao de um id de opcao nosso — `menu:*` ou de conjunto dinamico —, ou `None`."""
+    if botao in INTENCAO_DA_OPCAO:
+        return INTENCAO_DA_OPCAO[botao]
+    escolhida = opcao_seleccionada(botao)
+    return INTENCAO_DO_PREFIXO[escolhida[0]] if escolhida else None
+
 
 #: As intencoes que o modo deterministico **serve**, pela lista do criterio 2.
 #: Lista **fechada**: o que ficar fora vai ao menu, que e *fail-closed* — o lado
@@ -131,7 +185,8 @@ def intencao_sem_llm(botao: str, texto: str) -> str:
 
     1. um `confirm:{cart_id}` e `confirmar` — e dinheiro, e a intencao esta no
        identificador do botao e nao no texto;
-    2. um `menu:*` e a intencao que ele abre;
+    2. um `menu:*`, ou um id de conjunto dinamico (`opt:`, `var:`, `qty:`,
+       KAM-375), e a intencao que ele abre;
     3. o `falar_com_humano`, que ja existia;
     4. as palavras-chave do `intencao_por_regras`;
     5. e, se nada decidir, `outro` — que o `r_intent` manda ao menu.
@@ -145,8 +200,9 @@ def intencao_sem_llm(botao: str, texto: str) -> str:
     """
     if botao.startswith(PREFIXO_DE_CONFIRMACAO):
         return "confirmar"
-    if botao in INTENCAO_DA_OPCAO:
-        return INTENCAO_DA_OPCAO[botao]
+    opcao = intencao_da_opcao(botao)
+    if opcao is not None:
+        return opcao
     if botao == BOTAO_HUMANO:
         return "humano"
     decidida = intencao_por_regras(texto)
@@ -158,8 +214,11 @@ def intencao_sem_llm(botao: str, texto: str) -> str:
 __all__ = [
     "DE_CATALOGO",
     "INTENCAO_DA_OPCAO",
+    "INTENCAO_DO_PREFIXO",
     "SERVIDAS",
+    "intencao_da_opcao",
     "intencao_sem_llm",
+    "opcao_seleccionada",
     "serve",
     "so_uma_referencia",
 ]
