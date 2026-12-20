@@ -3,7 +3,7 @@
 **Produto:** KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para o mercado angolano
 **Natureza:** Produto/plataforma standalone (sem cliente institucional)
 **Documentos-fonte:** conjunto técnico [`../docs/tecnica/`](../docs/tecnica/INDICE.md) e [`../docs/exploracao/14-tese-minima-e-plano-de-validacao.md`](../docs/exploracao/14-tese-minima-e-plano-de-validacao.md)
-**Versão do conjunto:** 1.197
+**Versão do conjunto:** 1.198
 **Data de emissão:** Outubro de 2026
 **Classificação:** Documento de Referência — Interno
 **Estado:** backlog **proposto** (nenhum ticket ratificado; ver `00_KAMBA_Carta.md` §6)
@@ -749,3 +749,4 @@ Um defeito encontrado fora do escopo não é corrigido no meio de outro ticket: 
 | 1.195 | Dezembro 2026 | **KAM-378 fechado** no **EPIC-02** (1.66): uma recusa do provedor que não é indisponibilidade fecha a passagem (`cancelled`, `SQL_CANCELAR_FALHADA`) em vez de a deixar `waiting` sem conversa, e o motivo vai para o registo (`handoff_falhou`, e a classe do erro no `espelho_tentativa_falhou`); a excepção à partição do §3.32 entra no dicionário como emenda 1.193 (*proposta*). **KAM-379** acrescentado, sem implementação: a falha a meio da abertura, medida nos ensaios do KAM-378, deixa conversas órfãs no Chatwoot (credor do `shortcut` do `reabrir`). 379 tickets em 11 epics. **Superfícies:** a linha do §4, a gama e a contagem do §1, a linha do EPIC-02 (**31**) e o TOTAL do §3.1, a «Tabela Resumo» do EPIC-02, a contagem viva do «Contexto» do `EPIC-07` (378→379) e o `../README.md`. **Aresta recíproca:** o `Bloqueia` do KAM-378 ganha o KAM-379. | Equipa KAMBÁ (redigido por agente) |
 | 1.196 | Dezembro 2026 | **KAM-377 implementado** no **EPIC-02** (1.67), por medir em `staging`: o rascunho do concierge chega ao Chatwoot como nota privada e a decisão do operador volta ao AGR (decisões D1, D2 e D3 do fundador de 2026-12-20; dicionário §3.34, emenda 1.195, *proposta*). A contagem não muda (379). | Equipa KAMBÁ (redigido por agente) |
 | 1.197 | Dezembro 2026 | **KAM-377 fechado** no **EPIC-02** (1.68), com o critério de `staging` medido a 2026-12-20 (`../docs/evidencia/KAM-377.md`): o rascunho do concierge chegou ao Chatwoot como nota privada e o `/aprovar` enviou-o ao cliente uma só vez. A contagem não muda (379). | Equipa KAMBÁ (redigido por agente) |
+| 1.198 | Dezembro 2026 | **KAM-379 fechado** no **EPIC-02** (1.69), por ensaio: o `abrirConversa` reencontra pelo atributo `handoffId` a conversa que uma tentativa anterior deixou aberta, e uma nota recusada fecha a conversa criada; sai o `shortcut` do `reabrir`. A contagem não muda (379). | Equipa KAMBÁ (redigido por agente) |

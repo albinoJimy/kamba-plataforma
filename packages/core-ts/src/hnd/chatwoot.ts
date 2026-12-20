@@ -595,32 +595,85 @@ export class ClienteDoChatwoot implements ClienteDoProvedor {
    * 404 — o provedor quer um `source_id` que ele próprio emitiu.
    */
   async abrirConversa(abertura: AberturaNoProvedor): Promise<string> {
-    const { origem } = await this.#origemDoContacto(abertura);
+    const { origem, contactoId } = await this.#origemDoContacto(abertura);
 
     const token = await this.#tokenDoBot(abertura.conta);
-    const conversa = await this.#chamador.json<{ id: number }>(
-      "POST",
-      `/api/v1/accounts/${abertura.conta.accountId}/conversations`,
-      token,
-      {
-        inbox_id: abertura.conta.inboxId,
-        source_id: origem,
-        status: "open",
-        custom_attributes: { [ATRIBUTO_DO_HANDOFF]: abertura.handoffId },
-      },
-    );
+    // KAM-379: no `reabrir` de uma passagem `degraded`, a tentativa anterior pode ter criado a
+    // conversa e falhado na nota. Reencontra-se pelo atributo em vez de criar uma segunda.
+    // shortcut: so reencontra a conversa ja visivel na lista; um POST que estourou o tecto e o
+    // Chatwoot concluiu depois ainda pode dar segunda conversa; revê-se se staging medir duplicados.
+    let conversa: { id: number } | undefined = abertura.reencontrar
+      ? await this.#conversaDoContacto(abertura.conta, contactoId, ATRIBUTO_DO_HANDOFF, abertura.handoffId)
+      : undefined;
+    const criada = conversa === undefined;
+    if (conversa === undefined) {
+      conversa = await this.#chamador.json<{ id: number }>(
+        "POST",
+        `/api/v1/accounts/${abertura.conta.accountId}/conversations`,
+        token,
+        {
+          inbox_id: abertura.conta.inboxId,
+          source_id: origem,
+          status: "open",
+          custom_attributes: { [ATRIBUTO_DO_HANDOFF]: abertura.handoffId },
+        },
+      );
+    }
     // A nota privada com o resumo. **Depois** da conversa e não no mesmo
     // pedido: se esta falhar, a conversa existe e alguém a atende sem o
     // resumo — o contrário (resumo sem conversa) não serve a ninguém. E é
     // `vazio`: o corpo não interessa, e lê-lo como JSON fazia um 200 mal
     // formado degradar uma passagem já aberta.
-    await this.#chamador.vazio(
-      "POST",
-      `/api/v1/accounts/${abertura.conta.accountId}/conversations/${conversa.id}/messages`,
-      token,
-      { content: abertura.resumo, message_type: "outgoing", private: true },
-    );
+    try {
+      await this.#chamador.vazio(
+        "POST",
+        `/api/v1/accounts/${abertura.conta.accountId}/conversations/${conversa.id}/messages`,
+        token,
+        { content: abertura.resumo, message_type: "outgoing", private: true },
+      );
+    } catch (erro) {
+      // KAM-379: na primeira abertura, uma recusa fecha a passagem do nosso lado (KAM-378) e o id
+      // não volta; a conversa criada fecha-se lá, em vez de ficar órfã à vista dos agentes. No
+      // `reabrir` não se fecha: a passagem continua `degraded`, a fila repete e reencontra-a, e o
+      // eco `resolved` de um fecho nosso fechá-la-ia como resolvida por um humano que não houve.
+      // Uma indisponibilidade deixa-a sempre aberta. Nunca se fecha a que já existia.
+      // shortcut: o fecho e melhor-esforco e sem registo (o cliente nao tem logger); se falhar, a
+      // orfa fica como antes do KAM-379; revê-se se o painel mostrar conversas sem passagem.
+      if (criada && !abertura.reencontrar && !(erro instanceof ProvedorIndisponivelError)) {
+        await this.fecharConversa(abertura.conta, String(conversa.id)).catch(() => undefined);
+      }
+      // A recusa sobe em qualquer caso: é o erro que o `openHandoff` regista. Uma nota que chegou a
+      // ser escrita mas cuja resposta se perdeu repete-se na reabertura (resumo duplicado, sem dano).
+      throw erro;
+    }
     return String(conversa.id);
+  }
+
+  /**
+   * A conversa do contacto com `atributo = valor` que não está `resolved`, ou nenhuma (KAM-377,
+   * KAM-379). Com o *token* do utilizador; sem `contactoId` não há onde procurar.
+   *
+   * shortcut: lê só a lista que o Chatwoot devolve (as conversas mais recentes do contacto, num
+   * número que não verificámos); revê-se se um contacto juntar mais conversas do que cabem nela.
+   */
+  async #conversaDoContacto(
+    conta: ContaDeAtendimento,
+    contactoId: number | null,
+    atributo: string,
+    valor: string,
+  ): Promise<{ id: number; status: string | undefined } | undefined> {
+    if (contactoId === null) return undefined;
+    const token = await this.#tokenDoUtilizador(conta);
+    const lidas = await this.#chamador.json<{
+      payload?: { id?: number; status?: string; custom_attributes?: Record<string, unknown> }[];
+    }>("GET", `/api/v1/accounts/${conta.accountId}/contacts/${contactoId}/conversations`, token, {});
+    if (lidas.payload !== undefined && !Array.isArray(lidas.payload)) {
+      throw new RespostaInesperadaError("/contacts/{id}/conversations", 200, "payload nao e uma lista");
+    }
+    const achada = (lidas.payload ?? []).find(
+      (c) => typeof c.id === "number" && c.custom_attributes?.[atributo] === valor && c.status !== "resolved",
+    );
+    return achada === undefined ? undefined : { id: achada.id as number, status: achada.status };
   }
 
   /**
@@ -648,21 +701,11 @@ export class ClienteDoChatwoot implements ClienteDoProvedor {
   }): Promise<string> {
     // O nome difere do `abrirConversa` de propósito: as mutações do gate 8 ancoram no texto dele.
     const { origem: fonte, contactoId } = await this.#origemDoContacto(r);
-    const tokenDoUtilizador = await this.#tokenDoUtilizador(r.conta);
     const token = await this.#tokenDoBot(r.conta);
     const conta = `/api/v1/accounts/${r.conta.accountId}`;
-    let id: number | undefined;
-    let estado: string | undefined;
-    if (contactoId !== null) {
-      const conversas = await this.#chamador.json<{
-        payload?: { id?: number; status?: string; custom_attributes?: Record<string, unknown> }[];
-      }>("GET", `${conta}/contacts/${contactoId}/conversations`, tokenDoUtilizador, {});
-      const achada = conversas.payload?.find(
-        (c) => c.custom_attributes?.[ATRIBUTO_DA_CONVERSA] === r.conversationId && c.status !== "resolved",
-      );
-      id = achada?.id;
-      estado = achada?.status;
-    }
+    const achada = await this.#conversaDoContacto(r.conta, contactoId, ATRIBUTO_DA_CONVERSA, r.conversationId);
+    let id = achada?.id;
+    const estado = achada?.status;
     if (id === undefined) {
       const criada = await this.#chamador.json<{ id: number }>("POST", `${conta}/conversations`, token, {
         inbox_id: r.conta.inboxId,
