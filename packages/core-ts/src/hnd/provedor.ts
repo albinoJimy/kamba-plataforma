@@ -82,6 +82,7 @@ import {
   SQL_GUARDAR_CONTA,
   SQL_HANDOFF_POR_ID,
   SQL_MARCAR_ABERTA,
+  SQL_CANCELAR_FALHADA,
   SQL_MARCAR_DEGRADADA,
   SQL_MARCAR_RESOLVER,
   SQL_PASSAGEM_DA_CONVERSA,
@@ -181,6 +182,13 @@ export interface Dependencias {
   readonly metricas?: MetricasDoHnd;
   /** Qual provedor. Um hoje; a coluna existe pelo ADR-012. */
   readonly qual?: Provedor;
+}
+
+/** A classe do erro e o estado HTTP, se o tiver: sem a mensagem, que pode levar a chave do contacto. */
+export function codigoDoErro(erro: unknown): string {
+  if (!(erro instanceof Error)) return "desconhecido";
+  const estado = (erro as { readonly estado?: unknown }).estado;
+  return typeof estado === "number" ? `${erro.name}_${estado}` : erro.name;
 }
 
 /** O `HandoffProvider` sobre a base e o provedor de atendimento. */
@@ -358,7 +366,7 @@ export class Handoff implements HandoffProvider {
     if (linha.external_id) return linha.external_id;
     const conta = await this.ensureAccount(tenantId);
     // shortcut: o `abrirConversa` nao e idempotente (cria a conversa e depois a nota; se a
-    // nota falha, a tentativa seguinte cria outra), revê-se num L1 com a procura pelo atributo.
+    // nota falha, a tentativa seguinte cria outra; medido nos ensaios do KAM-378), revê-se no KAM-379 com a procura pelo atributo.
     const externalId = await this.#provedor.abrirConversa({ conta, handoffId, chaveDoContacto, resumo });
     const gravada = await this.#bd.query(SQL_GRAVAR_CONVERSA, [tenantId, handoffId, externalId]);
     if (gravada.rows.length === 0) {
@@ -494,9 +502,10 @@ export class Handoff implements HandoffProvider {
       };
     }
 
-    const conta = await this.ensureAccount(pedido.tenantId);
     let externalId: string;
     try {
+      // Dentro do `try` (KAM-378): uma conta que não se obtém deixava a linha `waiting` sem conversa.
+      const conta = await this.ensureAccount(pedido.tenantId);
       externalId = await this.#provedor.abrirConversa({
         conta,
         handoffId: pedido.handoffId,
@@ -504,7 +513,18 @@ export class Handoff implements HandoffProvider {
         resumo: pedido.resumo,
       });
     } catch (erro) {
-      if (!(erro instanceof ProvedorIndisponivelError)) throw erro;
+      if (!(erro instanceof ProvedorIndisponivelError)) {
+        // KAM-378: uma recusa que não é indisponibilidade (um 422, um 401, uma resposta sem a
+        // forma esperada) não se resolve a repetir. Fecha-se a passagem, para que o pedido
+        // seguinte do cliente abra outra em vez de cair numa `waiting` sem conversa; o erro
+        // sobe na mesma, e o AGR degrada e pausa como antes.
+        // O registo antes do UPDATE: uma base em falha não leva o motivo com ela.
+        this.#log?.warn({ outcome: "handoff_falhou", tenant_id: pedido.tenantId, error_code: codigoDoErro(erro) });
+        await this.#bd.query(SQL_CANCELAR_FALHADA, [pedido.tenantId, pedido.handoffId]).catch(() => {
+          this.#log?.warn({ outcome: "handoff_falhado_sem_fecho", tenant_id: pedido.tenantId });
+        });
+        throw erro;
+      }
       await this.#bd.query(SQL_MARCAR_DEGRADADA, [pedido.tenantId, pedido.handoffId]);
       await this.#fila.enfileirar(`abertura:${pedido.handoffId}`, {
         tenant_id: pedido.tenantId,

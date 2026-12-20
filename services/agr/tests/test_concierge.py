@@ -32,6 +32,7 @@ from test_vendedor import Handoff, Saida, correr, estado_de, montar
 
 from kamba_agr.concierge import consultas, maquina, prazos
 from kamba_agr.concierge.politica import MODULO, PoliticaDeConcierge, SemPolitica
+from kamba_agr.concierge.hnd import ROTA_DO_RASCUNHO, RascunhoDoHnd
 from kamba_agr.concierge.portas import RascunhoIndisponivel
 from kamba_agr.concierge.rascunho import ServicoDeRascunho
 from kamba_agr.concierge.substituicao import Substituidor
@@ -41,6 +42,7 @@ from kamba_agr.concierge.servico import (
     GrafoDaDecisaoError,
     TextoEditadoInvalidoError,
 )
+from kamba_agr.esqueleto import ESQUELETO
 from kamba_agr.metricas import (
     METRICA_DRAFT_ESTADO,
     METRICA_DRAFT_INDISPONIVEL,
@@ -48,6 +50,7 @@ from kamba_agr.metricas import (
 )
 from kamba_agr.verticais.vendedor import arestas as tabela
 from kamba_agr.verticais.vendedor import nos as nos_mod
+from langgraph.graph import END
 
 RAIZ = Path(__file__).resolve().parents[3]
 REVISAO = RAIZ / "db" / "migrations" / "versions" / "0024_draft_decisions.py"
@@ -84,7 +87,7 @@ class ProvedorDeRascunho:
         self.recebido: list[dict[str, Any]] = []
 
     def publicar(
-        self, *, draft_id, tenant_id, contact_id, conversation_id, texto, motivos
+        self, *, draft_id, tenant_id, contact_id, conversation_id, texto, motivos, pergunta=""
     ) -> str:
         if not self.disponivel:
             raise RascunhoIndisponivel("HND em baixo")
@@ -97,6 +100,7 @@ class ProvedorDeRascunho:
                 "conversation_id": conversation_id,
                 "texto": texto,
                 "motivos": tuple(motivos),
+                "pergunta": pergunta,
             }
         )
         return f"hnd-{draft_id[:8]}"
@@ -678,9 +682,10 @@ class TestIdempotencia(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(aberto.publicado)
         self.assertIn(aberto.draft_id, base.linhas)
 
-    def test_o_texto_do_cliente_nao_atravessa_para_o_hnd(self) -> None:
-        """Privacidade: o que o provedor recebe sao seis campos e o **rascunho**,
-        nunca a janela de mensagens — a licao do `_resumo` do KAM-034."""
+    def test_a_janela_de_mensagens_nao_atravessa_para_o_hnd(self) -> None:
+        """Privacidade: o que o provedor recebe sao os identificadores, o
+        **rascunho** e a ultima mensagem do cliente (KAM-377, D3), nunca a janela
+        de mensagens — a licao do `_resumo` do KAM-034."""
         servico, _base, provedor = self._servico()
         servico.abrir(
             tenant_id=TENANT,
@@ -691,6 +696,7 @@ class TestIdempotencia(unittest.IsolatedAsyncioTestCase):
             contact_id=CONTACTO,
             conversation_id=CONTACTO,
             texto="O preco e 1500 Kz.",
+            pergunta="Quanto custa?",
         )
         recebido = provedor.recebido[0]
         self.assertEqual(
@@ -702,9 +708,93 @@ class TestIdempotencia(unittest.IsolatedAsyncioTestCase):
                 "conversation_id",
                 "texto",
                 "motivos",
+                "pergunta",
             },
         )
         self.assertEqual(recebido["texto"], "O preco e 1500 Kz.")
+        self.assertEqual(recebido["pergunta"], "Quanto custa?")
+
+
+class TestRascunhoDoHnd(unittest.TestCase):
+    """KAM-377: o `postDraft` vai ao anfitriao do HND."""
+
+    def _provedor(self, estado: int, corpo: dict) -> tuple[RascunhoDoHnd, list]:
+        chamadas: list = []
+
+        def transporte(url, cabecalhos, carga, timeout):
+            chamadas.append((url, cabecalhos, carga, timeout))
+            return estado, corpo
+
+        return RascunhoDoHnd(base="http://hnd/", credencial=lambda: "c", transporte=transporte), chamadas
+
+    def _publicar(self, provedor: RascunhoDoHnd, draft_id: str = "d" * 64) -> str:
+        return provedor.publicar(
+            draft_id=draft_id,
+            tenant_id=TENANT,
+            contact_id=CONTACTO,
+            conversation_id=CONTACTO,
+            texto="O preco e 1500 Kz.",
+            motivos=maquina.MOTIVOS,
+            pergunta="Quanto custa?",
+        )
+
+    def test_o_corpo_leva_so_o_permitido_e_a_credencial(self) -> None:
+        provedor, chamadas = self._provedor(200, {"external_id": "cw-7"})
+        self.assertEqual(self._publicar(provedor), "cw-7")
+        url, cabecalhos, carga, timeout = chamadas[0]
+        self.assertEqual(url, "http://hnd" + ROTA_DO_RASCUNHO)
+        self.assertEqual(cabecalhos, {"x-kamba-interno": "c"})
+        self.assertEqual(
+            set(carga),
+            {"draft_id", "tenant_id", "contact_id", "conversation_id", "texto", "pergunta"},
+        )
+        self.assertEqual(timeout, 10.0)
+
+    def test_a_pergunta_corta_no_tecto(self) -> None:
+        provedor, chamadas = self._provedor(200, {"external_id": "cw-7"})
+        provedor.publicar(
+            draft_id="d", tenant_id=TENANT, contact_id=CONTACTO, conversation_id=CONTACTO,
+            texto="t", pergunta="x" * 5_000,
+        )
+        self.assertEqual(len(chamadas[0][2]["pergunta"]), 4_096)
+
+    def test_a_repeticao_manda_o_mesmo_pedido(self) -> None:
+        """A idempotencia e do HND: o no repete e o corpo e o mesmo, com o mesmo `draft_id`."""
+        provedor, chamadas = self._provedor(200, {"external_id": "cw-7"})
+        self._publicar(provedor)
+        self._publicar(provedor)
+        self.assertEqual(chamadas[0][2], chamadas[1][2])
+
+    def test_5xx_recusa_ou_sem_referencia_levanta(self) -> None:
+        for estado, corpo in ((503, {}), (500, {}), (401, {}), (400, {}), (200, {})):
+            provedor, _ = self._provedor(estado, corpo)
+            with self.subTest(estado=estado), self.assertRaises(RascunhoIndisponivel):
+                self._publicar(provedor)
+
+    def test_rede_ou_cofre_em_falha_levanta(self) -> None:
+        def rebenta(*_a):
+            raise OSError("rede")
+
+        def sem_segredo() -> str:
+            raise KeyError("agr_internal_token")
+
+        for provedor in (
+            RascunhoDoHnd(base="http://hnd", credencial=lambda: "c", transporte=rebenta),
+            RascunhoDoHnd(base="http://hnd", credencial=sem_segredo, transporte=lambda *_: (200, {})),
+        ):
+            with self.subTest(), self.assertRaises(RascunhoIndisponivel):
+                self._publicar(provedor)
+
+    def test_o_servico_grava_e_degrada_sem_rebentar(self) -> None:
+        """O 503 do HND fica uma linha `pendente` nao publicada (§11.5)."""
+        base = BaseDeRascunhos()
+        provedor, _ = self._provedor(503, {})
+        aberto = ServicoDeRascunho(lambda: base, provedor).abrir(
+            tenant_id=TENANT, thread_id=THREAD, turn_seq=1, turn_id="wamid.1",
+            graph_version="1.1.0", contact_id=CONTACTO, conversation_id=CONTACTO, texto="x",
+        )
+        self.assertFalse(aberto.publicado)
+        self.assertIn(aberto.draft_id, base.linhas)
 
 
 # ------------------------------------------------------------------- o CAS
@@ -1689,29 +1779,22 @@ class TestContratoDoConcierge(unittest.TestCase):
                 self.assertEqual(enc.r_draft(estado), "end")
                 self.assertEqual(enc.r_send(estado), "enviado")
 
-    def test_as_quatro_arestas_tem_fonte_propria(self) -> None:
-        self.assertEqual(len(tabela.do_concierge()), 4)
-        for aresta in tabela.do_concierge():
-            self.assertEqual(aresta.fonte, tabela.FONTE_DO_CONCIERGE)
+    def test_as_quatro_arestas_estao_no_esqueleto_e_no_grafo(self) -> None:
+        """As quatro do KAM-114 sao do esqueleto partilhado (KAM-373), e chegam a tabela."""
+        quatro = {
+            ("send", "draft_prepare", "aprovar"),
+            ("draft_prepare", "draft_wait", None),
+            ("draft_wait", "send", "enviar"),
+            ("draft_wait", END, "end"),
+        }
+        self.assertLessEqual(quatro, ESQUELETO)
+        self.assertLessEqual(quatro, {(a.de, a.para, a.chave) for a in tabela.ARESTAS})
 
-    def test_as_do_73_continuam_a_ser_quarenta_e_duas(self) -> None:
-        """E a linha 35 declara que foi **alterada**, em vez de fingir intacta.
-
-        O mecanismo do `fonte` existe para cada aresta dizer quem a autoriza; a
-        primeira a que ele se aplica com proveito e a unica que este ticket
-        altera, e deixa-la com a omissao era usa-lo para mentir. Apanhado pela
-        revisao adversarial.
-        """
-        self.assertEqual(len(tabela.do_73()), 42)
-        self.assertEqual(len({a.linha for a in tabela.do_73()}), tabela.LINHAS_DO_73)
-        alteradas = [
-            a for a in tabela.ARESTAS if a.fonte == tabela.FONTE_ALTERADA_PELO_CONCIERGE
-        ]
-        self.assertEqual(len(alteradas), 1)
-        self.assertEqual((alteradas[0].linha, alteradas[0].de), (35, "send"))
-        # Continua a contar para o §7.3: a linha existe no documento, e o que
-        # mudou foi a forma e nao a autoria.
-        self.assertIn(alteradas[0], tabela.do_73())
+    def test_a_linha_35_do_73_passou_a_condicional(self) -> None:
+        """O §7.3 escreve «sempre»; com o KAM-114 o `send -> END` sai pela chave `enviado`."""
+        para_o_fim = [a for a in tabela.ARESTAS if (a.de, a.para) == ("send", END)]
+        self.assertEqual(len(para_o_fim), 1)
+        self.assertEqual(para_o_fim[0].chave, "enviado")
 
     def test_a_versao_do_grafo_subiu_no_minor(self) -> None:
         """A regra da constante: «sobe no *minor* quando um no entra ou sai».

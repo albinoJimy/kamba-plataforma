@@ -543,6 +543,7 @@ async function grupoDoCallbackDoPay(relatorio: Relatorio): Promise<void> {
 const ITEM_DO_HND_INTERNO = "rota:worker-canal:hnd:criarAppDoHnd:POST:/internal/handoff";
 const ITEM_DO_HND_CALLBACK = "rota:worker-canal:hnd:criarAppDoHnd:POST:/hnd/callback/:tenantId";
 const ITEM_DA_PAUSA = "rota:worker-canal:hnd:criarAppDoHnd:POST:/internal/modos/pausa";
+const ITEM_DO_RASCUNHO = "rota:worker-canal:hnd:criarAppDoHnd:POST:/internal/rascunho";
 
 /**
  * As duas rotas do anfitriao do HND (KAM-329), sem base: o `criarAppDoHnd` real
@@ -585,6 +586,15 @@ async function grupoDoHnd(relatorio: Relatorio): Promise<void> {
           return { aceite: false, motivo: "secret_errado", estado: 401 };
         },
       },
+      rascunho: {
+        publicar: async () => {
+          chamadas += 1;
+          return canario;
+        },
+        decidir: async () => {
+          chamadas += 1;
+        },
+      },
     });
   } catch (erro) {
     relatorio.rotas.push({
@@ -610,6 +620,18 @@ async function grupoDoHnd(relatorio: Relatorio): Promise<void> {
     relatorio.rotas.push(
       await medir(ITEM_DA_PAUSA, "POST", "/internal/modos/pausa", app, {
         method: "POST", body: pausa, headers: { "content-type": "application/json", ...cabecalhos },
+      }),
+    );
+  }
+  // KAM-377: o rascunho do concierge, com os identificadores de B no corpo.
+  const rascunho = JSON.stringify({
+    draft_id: "0".repeat(64), tenant_id: tenantB, contact_id: tenantB,
+    conversation_id: tenantB, texto: canario, pergunta: canario,
+  });
+  for (const cabecalhos of [{}, { "x-kamba-interno": canario }]) {
+    relatorio.rotas.push(
+      await medir(ITEM_DO_RASCUNHO, "POST", "/internal/rascunho", app, {
+        method: "POST", body: rascunho, headers: { "content-type": "application/json", ...cabecalhos },
       }),
     );
   }

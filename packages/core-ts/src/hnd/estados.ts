@@ -70,7 +70,10 @@ export const ESTADOS_SEM_OUTCOME: readonly EstadoDeHandoff[] = [
  * varredura dos prazos com `timeout` —, pelo que sair de `waiting` por qualquer
  * delas matava um `Command` da mesma maneira. O que fica é uma partição que se
  * pode dizer em duas frases e confrontar com o código: **o HND nunca tira uma
- * passagem de `waiting`; o AGR nunca tira uma de `degraded`.** Uma passagem
+ * passagem de `waiting`; o AGR nunca tira uma de `degraded`.** (Com uma excepção, do KAM-378:
+ * a recusa do provedor fecha a `waiting` sem `external_id` como `cancelled`, porque com o
+ * `openHandoff` a levantar o AGR não chegou a fazer `interrupt()`; ver `SQL_CANCELAR_FALHADA`.)
+ * Uma passagem
  * `degraded` nem chegou ao provedor, pelo que não tem resposta humana para
  * retomar, e o predicado do CAS (`AND h.status = 'waiting'`) recusa-a.
  *

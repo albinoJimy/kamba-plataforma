@@ -1620,6 +1620,8 @@ Commits: feat(KAM-031): …
 
 ### Verificação dos Critérios de Aceitação
 
+*Nota do KAM-374 (2026-12-19):* desde o KAM-374 as arestas derivam-se do tipo de cada nó, e a linha do §7.3 de cada uma deixou de viver em código: a contagem das 39 linhas e das 42 arestas passou a provar-se por tipo e por banda, com o conjunto `(de, para, chave)` fixado contra o de antes (`test_as_arestas_derivadas_sao_as_de_antes`, `test_as_contagens_por_banda`). A evidência abaixo é a do fecho e fica como estava.
+
 Medido no PR do KAM-031. A bateria do grafo é `services/agr/tests/test_vendedor.py`
 (**80** ensaios; a *suite* do AGR passa de **629** para **709**), e corre-se com
 `.venv/Scripts/python.exe -m unittest discover -s services/agr/tests -t services/agr/tests`.
@@ -2614,6 +2616,8 @@ Commits: feat(KAM-035): …
 ```
 
 ### Verificação dos Critérios de Aceitação
+
+*Nota do KAM-374 (2026-12-19):* desde o KAM-374 as arestas derivam-se do tipo de cada nó, e a fonte de cada uma (diagrama, prosa, §6.2, concierge) deixou de viver em código: as contagens passaram a provar-se por tipo e por banda, com o conjunto `(de, para, chave)` fixado contra o de antes (`test_as_arestas_derivadas_sao_as_de_antes`, `test_as_contagens_por_banda`). A evidência abaixo é a do fecho e fica como estava.
 
 **8 critérios: 6 satisfeitos, 2 parciais. 6 caixas de DoD: 3 marcadas, 3 vazias.**
 A bateria do AGR tem **1 271** testes verdes, **109** deles deste ticket
@@ -8276,17 +8280,26 @@ Padrão **P12** do ADR-L015 (KAM-345), aprovado na forma pelo fundador. A banda 
 
 Um enum fechado dos tipos de nó de trabalho, cada um com parâmetros só identificadores ou enums (sem expressão sobre o estado em config); as arestas do grafo derivam-se (o esqueleto do P11 mais a banda gerada dos tipos), mantendo o teste de contrato `pares_do_compilado`; um tipo fora do catálogo ou um parâmetro não-identificador recusa ao carregar. Assenta no construtor partilhado do KAM-373.
 
-### Critérios de Aceitação (propostos; a fase é Piloto, decidida pelo fundador a 2026-12-19)
+### Critérios de Aceitação
 
-- [ ] Um enum **fechado** dos tipos de nó de trabalho, cada um com parâmetros **só identificadores ou enums** (`tool`, `handle`, `fact`, `apresentacao`); nenhuma expressão sobre o estado dentro da configuração.
-- [ ] As arestas do grafo **derivam-se** — o esqueleto (do KAM-373) mais a banda gerada dos tipos —, mantendo o teste de contrato `pares_do_compilado` (as `EDGES` contra o grafo compilado **inteiro**: todas as bandas, não só as 42 do §7.3, senão o contrato falha).
-- [ ] Um tipo fora do catálogo, ou um parâmetro que não seja identificador nem enum, **recusa ao carregar**.
-- [ ] As «seis formas» (read/collect/propose/confirm/commit/info) ficam tratadas como **proposta** a validar contra os nós reais; os nomes finais entram no dicionário §3 marcados como proposta antes de serem implementados.
-- [ ] A suite do AGR passa, com o teste de contrato `pares_do_compilado` do Vendedor incluído.
+*Propostos; a fase é Piloto, decidida pelo fundador a 2026-12-19.*
+
+- [x] Um enum **fechado** dos tipos de nó de trabalho, cada um com parâmetros **só identificadores ou enums** (`tool`, `handle`, `fact`, `apresentacao`); nenhuma expressão sobre o estado dentro da configuração.
+- [x] As arestas do grafo **derivam-se** — o esqueleto (do KAM-373) mais a banda gerada dos tipos —, mantendo o teste de contrato `pares_do_compilado` (as `EDGES` contra o grafo compilado **inteiro**: todas as bandas, não só as 42 do §7.3, senão o contrato falha).
+- [x] Um tipo fora do catálogo, ou um parâmetro que não seja identificador nem enum, **recusa ao carregar**.
+- [x] As «seis formas» (read/collect/propose/confirm/commit/info) ficam tratadas como **proposta** a validar contra os nós reais; os nomes finais entram no dicionário §3 marcados como proposta antes de serem implementados.
+- [x] A suite do AGR passa, com o teste de contrato `pares_do_compilado` do Vendedor incluído.
 
 ### Detalhes Técnicos
 
 É o P2 (validação ao construir) estendido das máquinas de modos e de handoff para o grafo LangGraph da vertical. As arestas à mão do Vendedor passam a derivadas — as 42 do §7.3 e as bandas do concierge (KAM-114), do degradado (KAM-037) e do orçamento (KAM-220); o `pares_do_compilado` continua a exigir que as arestas derivadas batam com o grafo compilado inteiro (derivar só as 42 do §7.3 falha o contrato). Precisa do construtor partilhado do KAM-373 para montar o esqueleto. Nenhum nome de vertical no catálogo.
+
+**Feito.** `services/agr/src/kamba_agr/esqueleto.py`: o `TipoDeNo` (sete tipos, fechado) e o `derivar_arestas(handles, trabalho)`, que gera a tabela de arestas de uma vertical a partir do `ESQUELETO`, das saídas do `classify` (`HANDLES`) e do tipo de cada nó de trabalho (`TRABALHO`). Os três `arestas.py` deixam de escrever arestas; o `montar_grafo` lê as directas, as condicionais e o `path_map` da tabela gerada. O `derivar_arestas` recusa ao carregar: um tipo fora do catálogo, um parâmetro a mais ou a menos, um valor que não seja identificador, uma chave repetida na mesma origem, e um destino que não seja nó de trabalho nem uma das três entradas do esqueleto (`compose`, `handoff_prepare`, `safe_reply`); o `_conferir_coerencia` ganha a guarda do nó sem aresta de saída. Os nomes entram no dicionário como proposta (§3.89, emenda 1.194).
+
+**Decisões do fundador de 2026-12-19**, sobre o inventário medido dos nós reais das três verticais (sete formas de saída, e o `propose` sem forma própria):
+- **D1, os tipos:** sete, pela forma medida das saídas — `info`, `commit`, `confirm`, `collect`, `read`, `reply` e `menu`; o `propose` sai; os nomes novos entram no §3 como proposta.
+- **D2, os parâmetros:** só os identificadores de que as arestas precisam — os destinos (`segue`, `falha`, `extras`) e o `handle`, a chave do `classify`. O `tool` e o `fact` ficam de fora (nenhum nó os leria da configuração); o `apresentacao` é do KAM-375. É a leitura do critério 1, aceite.
+- **D3, a proveniência:** sai do código. As contagens passam a ser por tipo e por banda, e um ensaio fixa que o conjunto `(de, para, chave)` fica igual ao de antes. A forma da evidência de contagem do KAM-031 e do KAM-035 muda por isso; os dois blocos levam uma nota, e não se reabrem.
 
 ### Testes Requeridos
 
@@ -8296,10 +8309,11 @@ Um enum fechado dos tipos de nó de trabalho, cada um com parâmetros só identi
 ### Definition of Done
 
 - [x] Fase e prioridade confirmadas pelo fundador (entram como proposta): Fase 1 (Piloto) e P2, decisão do fundador de 2026-12-19 para a cadeia KAM-373 → KAM-374 → KAM-375, transmitida pela sessão de coordenação.
-- [ ] O catálogo das formas decidido e registado (dicionário §3 como proposta, com os nomes finais validados contra os nós reais).
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Revisão adversarial uma vez, com os achados resolvidos, no PR deste ticket.
-- [ ] Gates do eixo verdes; backlog, referências e contagens conformes.
+- [x] O catálogo das formas decidido e registado (dicionário §3 como proposta, com os nomes finais validados contra os nós reais).
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Revisão adversarial uma vez, com os achados resolvidos, no PR deste ticket.
+- [x] Gates do eixo verdes; backlog, referências e contagens conformes.
+- [ ] Medido em *staging* depois de fundir (G3): as três verticais respondem como antes. Por medir: só se aplica em *staging* o que já fundiu (KAM-350).
 
 ### Handoff para Claude Code
 
@@ -8311,6 +8325,18 @@ Objectivo: um enum fechado dos tipos de nó de trabalho, cada um com parâmetros
 ATENÇÃO: as seis formas (read/collect/propose/confirm/commit/info) são PROPOSTA, não existem como enum hoje; os nós reais são slots_collect, confirm_gate, book_slot, etc. Valida a redução contra os nós reais e marca os nomes como proposta no dicionário §3.
 Testes: o teste de contrato pares_do_compilado do Vendedor.
 ```
+
+### Verificação dos Critérios de Aceitação
+
+| Critério | Estado | Evidência |
+|---|---|---|
+| Enum fechado, parâmetros só identificadores | satisfeito | `TipoDeNo` com sete tipos; `test_o_catalogo_e_fechado_nos_sete_tipos`, `test_os_tipos_usados_por_vertical`. Os parâmetros são `segue`, `falha` e `extras`, e as chaves do `classify` (D2, a leitura do critério). |
+| Arestas derivadas, `pares_do_compilado` contra o grafo inteiro | satisfeito | `test_as_arestas_derivadas_sao_as_de_antes` (50, 47 e 39 triplos, iguais aos de `1cf7766a`), `test_as_contagens_por_banda` e `test_os_tres_grafos_compilam_com_as_arestas_da_tabela`, com o `pares_do_compilado` das três verticais. Fotografia dos grafos compilados da base limpa `1cf7766a` e do ramo: nós, arestas directas, `path_map` de cada ramo e desenho iguais nas três; difere só a ordem de registo dos ramos, porque o esqueleto entra ordenado, sem efeito na execução. Revisão da jornada do cliente, com o mesmo resultado medido à parte. |
+| Recusa ao carregar | satisfeito | `TestOCatalogoRecusaAoCarregar`, oito ensaios: tipo fora do catálogo, valor que não é identificador (uma expressão sobre o estado entre eles), parâmetro a mais, a menos ou com outra forma, chave repetida, destino interno do esqueleto, e a fonte real do `arestas.py` do Vendedor estragada num tipo, que não carrega (`test_a_tabela_real_recusa_ao_carregar_o_modulo`). |
+| As formas tratadas como proposta; nomes no §3 | satisfeito | Inventário medido dos nós reais, decisões D1 a D3; §3.89 do dicionário (emenda 1.194), `canon/dicionario.yaml` regenerado; `dict_export --check`, `canon_lint check` e `canon_lint canario` com saída 0. |
+| Suite do AGR, com o `pares_do_compilado` | satisfeito | `python -m unittest discover -s services/agr/tests -t services/agr/tests` → Ran 2954 (2942 na base, mais 12 novos), com o `pares_do_compilado` das três verticais e o `test_regra_de_dois` dentro. Em cada uma de duas corridas inteiras ficou vermelho um só ensaio de latência, e foi outro de cada vez (`test_um_com_lento_nao_prende_o_turno`, `test_mede_se_o_p95_para_2000_caracteres`): o primeiro falha igual na base `1cf7766a` com a mesma carga na máquina, os dois passam sozinhos nas duas árvores, e o diff não toca no `tls` nem na `privacidade`; a corrida limpa é a do gate 4 do CI. `ordem_dos_ensaios check` → 2954 testes nas duas ordens, 0 mudanças de resultado. `tools/reuse_metric`: `medir` 94,52% (94,04% na base; específico 1666 → 1529), `nucleo` com `fluxo 0`, `dominio 1` e `conteudo 83`, iguais à base, saída 0; a suite do `reuse_metric`, Ran 85, OK; `test_regra_de_dois`, Ran 18, OK. |
+
+**Revisão adversarial** (`code-review high`, `ponytail-review`, `ecc:python-reviewer` e a estação da jornada do cliente, sobre o diff no índice): dois achados CONFIRMADOS e corrigidos — uma chave do `extras` igual a `go` ou `stale` perdia em silêncio uma aresta do `path_map` (agora recusa, `test_uma_chave_do_extras_igual_a_uma_do_tipo_recusa`), e um destino interno do esqueleto (`handoff_wait`, `send`, `guard_out`) saltava o `handoff_prepare` ou o `guard_out` (agora recusa, `test_um_destino_interno_do_esqueleto_recusa`). Dois de documentação corrigidos: o `reply` salta também o `guard_out` (o comentário e o §3.89 dizem-no), e duas menções à `fonte` por aresta (`degradado/__init__.py`, `docs/agr.md`). Ensaios dos tickets fechados que mudaram, pela D3: no KAM-031, `test_trinta_e_nove_linhas_e_quarenta_e_duas_arestas` passa a `test_cinquenta_arestas_e_as_das_linhas_27_e_34_do_73`, e no concierge `test_as_quatro_arestas_tem_fonte_propria` e `test_as_do_73_continuam_a_ser_quarenta_e_duas` passam a `test_as_quatro_arestas_estao_no_esqueleto_e_no_grafo` e `test_a_linha_35_do_73_passou_a_condicional`; no KAM-035, `test_as_tres_contagens_de_arestas_provam_se_em_separado` e `test_a_transicao_35_diz_que_foi_alterada_pelo_adr` passam a `test_quarenta_e_sete_arestas_e_a_do_62` e `test_a_transicao_35_passou_a_condicional_pelo_adr`; no KAM-037, `test_o_73_continua_a_ter_trinta_e_nove_linhas_e_quarenta_e_duas_arestas` passa a `test_as_duas_nao_entram_no_esqueleto`.
 
 ---
 
@@ -8486,4 +8512,5 @@ Os ids com dígitos nos rótulos só saem por fact citado (ADR-007).
 | 1.66 | Dezembro 2026 | **KAM-373 e KAM-374** acrescentados ao EPIC-03, os dois padrões da vertical prontos do ADR-L015 (KAM-345): o P11 (o `construir_grafo` partilhado que monta o esqueleto fixo uma só vez e valida ao construir) e o P12 (o catálogo fechado dos tipos de nó de trabalho, com as arestas derivadas). **Não implementados — tickets de backlog, fase proposta, pendentes da decisão do fundador.** O P13 (*select-first*) fica por abrir: toca contrato (blocos §9.1 e reabertura do critério 2 do KAM-037), decisão do fundador. As secções P11–P13 do ADR-L015 vivem na cadeia do KAM-350, por fundir na `main`. **Superfícies:** as duas linhas do §4 e a gama/contagem do §1, a linha do EPIC-03 (**46**) e o TOTAL do §3.1, a «Tabela Resumo» do §3, a contagem viva do «Contexto» do EPIC-07 e o `../README.md`. **Arestas recíprocas:** o `Bloqueia` do KAM-031 e do KAM-035 ganha o KAM-373; o `Bloqueia` do KAM-373 é o KAM-374. | Equipa KAMBÁ (redigido por agente) |
 | 1.67 | Dezembro 2026 | **KAM-375** acrescentado ao EPIC-03, o padrão **P13** (*select-first*) do ADR-L015 (KAM-345), decidido pelo fundador a 2026-12-18 (opções A da ANALISE-55 do #475): um tipo de bloco `lista` no §9.1, distinto do `buttons` (até 10 linhas `{id, titulo}`, `descricao` opcional, tectos da Meta), e a resolução id→intenção estendida aos ids dinâmicos (`opt:{sku}`, `var:…`, `qty:{n}`) sem LLM. **Não implementado — ticket de backlog, fase proposta.** Fecha o critério 2 do KAM-037 e a dívida da forma de lista (credor KAM-015). A secção P13 do ADR-L015 chega com a cadeia do KAM-350, por fundir. **Superfícies:** a linha do §4 e a gama/contagem do §1, a linha do EPIC-03 (**47**) e o TOTAL do §3.1, a «Tabela Resumo» do §3, a contagem viva do EPIC-07 e o `../README.md`; os nomes novos (`lista`, `opt:`, `var:`, `qty:`) no dicionário §3 como proposta, com o `canon/dicionario.yaml` regenerado. **Arestas recíprocas:** o `Bloqueia` do KAM-031 e do KAM-032 (donos do `compose` e do `render.BLOCOS`, como o precedente do KAM-357), do KAM-037, do KAM-015 e do KAM-374 ganha o KAM-375. | Equipa KAMBÁ (redigido por agente) |
 | 1.68 | Dezembro 2026 | **KAM-373** implementado (PR por fundir): o `montar_grafo` de `kamba_agr/esqueleto.py` monta o esqueleto das três verticais uma só vez e valida ao construir, com as três guardas (colisão, contagem e piso do §21.4) no construtor e o esqueleto (27 arestas) declarado uma vez e conferido em cada tabela; os seis critérios marcados com a evidência no bloco. Decisões do fundador de 2026-12-19: a leitura do critério 1 aceite (as linhas do esqueleto ficam nas tabelas até ao KAM-374), o nome `montar_grafo` no título, e o **KAM-373**, o **KAM-374** e o **KAM-375** na Fase 1 (Piloto) (o do KAM-375 entra aqui: o commit de fase do #478 ficou fora da `main`); a contagem passa a 34 na Fase 1 e 0 por calibrar; as caixas da DoD de fase e prioridade dos três ficam marcadas. | Equipa KAMBÁ (redigido por agente) |
-| 1.69 | Dezembro 2026 | **KAM-373** fechado: o bloco ganha a «Verificação dos Critérios de Aceitação», com a evidência que estava no corpo do #479 (fundido em `1cf7766a`), medida outra vez sobre a árvore fundida (15 ensaios do esqueleto, `reuse_metric` 94,04% com `fluxo 0`, a suite do AGR). As três caixas da DoD que faltavam ficam marcadas com a evidência nomeada: os critérios, a revisão adversarial (um `CONFIRMADO` corrigido em `b151c146` e dois `MORTO`) e os gates. | Equipa KAMBÁ (redigido por agente) |
+| 1.69 | Dezembro 2026 | **KAM-374** implementado (PR por fundir): o catálogo fechado dos tipos de nó de trabalho (sete, `TipoDeNo`) e as arestas derivadas pelo `derivar_arestas` de `kamba_agr/esqueleto.py`, com os grafos compilados das três verticais iguais aos de antes; as decisões D1 a D3 do fundador de 2026-12-19 no bloco, a secção de verificação, e uma nota nos blocos do KAM-031 e do KAM-035 a dizer que a contagem passou a ser por tipo e por banda. | Equipa KAMBÁ (redigido por agente) |
+| 1.70 | Dezembro 2026 | **KAM-373** fechado: o bloco ganha a «Verificação dos Critérios de Aceitação», com a evidência que estava no corpo do #479 (fundido em `1cf7766a`), medida outra vez sobre a árvore fundida (15 ensaios do esqueleto, `reuse_metric` 94,04% com `fluxo 0`, a suite do AGR). As três caixas da DoD que faltavam ficam marcadas com a evidência nomeada: os critérios, a revisão adversarial (um `CONFIRMADO` corrigido em `b151c146` e dois `MORTO`) e os gates. | Equipa KAMBÁ (redigido por agente) |

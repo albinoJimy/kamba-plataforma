@@ -30,6 +30,7 @@ import unittest
 from typing import Any
 
 from apoio import invocacao_crua
+from kamba_agr import esqueleto
 from kamba_agr.contexto import ler_invocacao
 from kamba_agr.estado import VersaoDeEstadoAFrenteError, estado_inicial, reiniciar
 from kamba_agr.metricas import MetricasDoAgr
@@ -260,35 +261,24 @@ class TestContratoDoGrafo(unittest.TestCase):
         self.assertNotIn(START, nos)
         self.assertNotIn(END, nos)
 
-    def test_trinta_e_nove_linhas_e_quarenta_e_duas_arestas(self) -> None:
-        """As duas contagens, e as duas de propósito.
+    def test_cinquenta_arestas_e_as_das_linhas_27_e_34_do_73(self) -> None:
+        """Cinquenta arestas, e as linhas do §7.3 que carregam mais do que uma.
 
         O criterio 1 escreve «as 39 arestas da tabela de §7.3» e a tabela tem 39
-        **linhas**. Sao grandezas diferentes: a linha 27 carrega duas arestas e a
-        34 carrega tres. Um teste que afirmasse 39 passava com tres nos sem
-        caminho para o envio.
+        **linhas** e 42 arestas: a linha 27 carrega duas e a 34 tres. Desde o
+        KAM-374 a linha de cada aresta ja nao vive em codigo (decisao do fundador
+        de 2026-12-19), e as contagens por banda e o conjunto de antes estao no
+        `test_esqueleto`; as arestas dessas duas linhas medem-se aqui pelo nome.
         """
-        self.assertEqual(len({a.linha for a in tabela.do_73()}), tabela.LINHAS_DO_73)
-        self.assertEqual(len(tabela.do_73()), 42)
-        # **E as quatro do concierge contam-se a parte** (KAM-114): elas nao
-        # estao no §7.3, e somar as duas contagens numa so fazia o
-        # `LINHAS_DO_73` mentir sobre um documento que aquele ticket nao abre.
-        self.assertEqual(len(tabela.do_concierge()), 4)
-        # **E as duas do modo deterministico contam-se a parte** (KAM-037), pela
-        # mesma razao. O `do_73` filtra por **lista** de fontes de fora e nao por
-        # negacao de uma, e e isso que impede estas duas de entrarem na contagem
-        # do §7.3 — media-se em `test_degradacao`.
-        self.assertEqual(len(tabela.do_degradado()), 2)
-        # E as duas do Orcamento expresso (KAM-220), pela mesma razao.
-        self.assertEqual(len(tabela.do_orcamento()), 2)
         self.assertEqual(len(tabela.ARESTAS), 50)
         self.assertEqual(len(tabela.pares()), 50, "ha duas arestas iguais na tabela")
-        multiplas = {
-            linha: sorted((a.de, a.para) for a in tabela.ARESTAS if a.linha == linha)
-            for linha in (27, 34)
-        }
-        self.assertEqual(len(multiplas[27]), 2)
-        self.assertEqual(len(multiplas[34]), 3)
+        directas = set(esqueleto.directas(tabela.ARESTAS))
+        # A linha 27: duas, e sao do `TRABALHO` (tipo `info`).
+        self.assertLessEqual({("order_status", "compose"), ("tools_info", "compose")}, directas)
+        # A linha 34: tres, uma de um no de trabalho (`reply`) e duas do esqueleto.
+        self.assertLessEqual(
+            {("unknown_reply", "send"), ("ask_repeat", "send"), ("safe_reply", "send")}, directas
+        )
 
     def test_nenhum_no_fica_sem_aresta_de_saida(self) -> None:
         com_saida = {a.de for a in tabela.ARESTAS}
@@ -393,9 +383,9 @@ class TestContratoDoGrafo(unittest.TestCase):
 
     def test_o_mapa_de_cada_condicional_vem_da_tabela(self) -> None:
         """O `path_map` nao se escreve a mao — e o que impede a troca invisivel."""
-        for no in tabela.condicionais():
+        for no in esqueleto.condicionais(tabela.ARESTAS):
             with self.subTest(no=no):
-                mapa = tabela.mapa_de(no)
+                mapa = esqueleto.mapa_de(tabela.ARESTAS, no)
                 esperado = {
                     a.chave: a.para for a in tabela.ARESTAS if a.de == no and a.chave
                 }
@@ -518,7 +508,7 @@ class TestEncaminhadores(unittest.TestCase):
         self.assertEqual(enc.r_handoff({}), "degraded")
 
     def test_cada_no_condicional_tem_encaminhador_e_so_esses(self) -> None:
-        self.assertEqual(set(enc.POR_NO), set(tabela.condicionais()))
+        self.assertEqual(set(enc.POR_NO), set(esqueleto.condicionais(tabela.ARESTAS)))
 
     def test_o_r_upstream_e_o_mesmo_nos_dois_nos(self) -> None:
         """O §7.4 da **um** encaminhador ao `cart_build` e ao `create_order`."""

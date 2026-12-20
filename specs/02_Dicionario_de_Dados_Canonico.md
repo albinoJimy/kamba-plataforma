@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.192 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.195 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -1782,7 +1782,10 @@ Fica escrito porque o critério pede um teste de contrato que falhe «se faltar 
 sobrar uma aresta», e um teste que afirmasse trinta e nove passava com três
 arestas a menos — e três arestas a menos são três nós sem caminho para o envio.
 A tabela de arestas em código leva o número da linha de cada uma, de modo a que
-as duas contagens se provem **ambas**.
+as duas contagens se provem **ambas**. *Emenda 1.194 (KAM-374):* deixou de levar,
+porque as arestas passaram a derivar-se dos tipos de nó (§3.89); as duas
+contagens continuam a ser as do §7.3, e o código prova as arestas das linhas 27
+e 34 pelo nome e o conjunto inteiro contra o de antes.
 
 #### O `avisos` é um campo novo do estado, e o `ofertas` também
 
@@ -1949,6 +1952,18 @@ caminho deste repositório pede `/internal/resume` com `cancelled`, e o
 implementada em ticket nenhum** — não estava antes e continua a não estar, e o
 que muda é que agora está dito: quem a implementar pede a retoma com `cancelled`,
 e o sítio é o mesmo de onde o `resolved` sai.
+
+**Emenda 1.193 (*proposta*, KAM-378): a excepção da recusa do provedor.** O HND passa a tirar
+de `waiting` uma passagem, e só uma: a que está `waiting` **sem `external_id`** quando o
+`openHandoff` levanta um erro que não é `ProvedorIndisponivelError` (um 422, um 401, uma resposta
+sem a forma esperada). Fecha-a como `cancelled` (`SQL_CANCELAR_FALHADA`). A partição acima existe
+para não matar um `Command(resume)` pendente, e aqui não há nenhum: o AGR só faz `interrupt()`
+com o `openHandoff` aceite, e com ele a levantar a rota responde 500 e o AGR degrada sem
+`interrupt()`. Sem a excepção, a linha ficava `waiting` sem conversa e o `SQL_PALAVRA_DA_CONVERSA`
+do AGR lia-a como um colega à espera, calando cada pedido seguinte do cliente até ao lote dos
+prazos (medido em `staging` no KAM-370). **O `cancelled` passa a ter dois sentidos**: a
+desistência do cliente (ainda sem produtor, como acima) e a recusa do provedor; quem o contar
+distingue-os pelo `external_id` nulo e pelo registo `handoff_falhou`.
 
 (Uma lista e não uma tabela: as tabelas do §3 são lidas pelo `dict_export`, que
 exige as colunas «Conceito», «Nome canónico» e «Notas» — uma tabela auxiliar
@@ -2283,7 +2298,7 @@ a quem o critério 4 devolve o «bloquear em vez de sinalizar».
 | Desfecho de uma chamada de decisão | `decidido`, `repetido`, `recusado` | Lista fechada; é o eixo de `agr_draft_decisao_total`. São os três do `/internal/resume` (§3.32) e pela mesma razão: `decidido` venceu o CAS; `repetido` é o duplo clique, que responde 200 sem efeito; `recusado` é o rascunho que **não é deste *thread*** e responde **404** — e é 404 e não 403 porque «existe mas não é teu» confirmava a existência do rascunho de outro *tenant* (ADR-015). Um painel que somasse os três não distinguia «uma decisão» de «duas» |
 | Rota da decisão | `POST /internal/draft-decision` | Três campos obrigatórios (`thread_id`, `draft_id`, `decisao`) e **dois opcionais** (`motivo`, `texto`). Por isso a verificação do corpo é de **inclusão** e não de igualdade, ao contrário da retoma, onde os três são de forma fechada: exigir igualdade obrigava o HND a mandar `"texto": null` num `aprovado`. Responde `{outcome, numero_livre}`. Duas credenciais, como a retoma: o `x-kamba-interno` (§3.24) prova «vem de dentro da rede» e o `x-kamba-hnd-bot` (§3.32) prova «vem do *agent bot* deste *tenant*». O `texto` tem tecto próprio de 4096 caracteres (*proposta*, a janela de texto do WhatsApp), porque é o único campo desta rota que atravessa para o *checkpoint* |
 | Nós do concierge | `draft_prepare`, `draft_wait` | Dois, o padrão do §11: o primeiro é idempotente e tem os efeitos, o segundo **só** faz `interrupt()`. Não estão nos vinte e um do §7.4 — o grafo do Vendedor passa a **vinte e três** —, e a mesma política AST do `handoff_wait` corre sobre o `draft_wait`, sem regra nova: o `verificar` do `politica_ast.py` recebe o nome do nó |
-| Arestas do concierge | 40 (`send → draft_prepare`), 41 (`draft_prepare → draft_wait`), 42 (`draft_wait → send`), 43 (`draft_wait → END`) | **Quatro, e não estão no §7.3**, que continua a ter trinta e nove linhas e quarenta e duas arestas — por isso cada aresta passou a declarar a sua `fonte`, em vez de se inflacionar um `LINHAS_DO_73` que nomeia um documento que este ticket não abre. A linha 35 (`send → END`) passou a **condicional** e declara-o na sua `fonte` («alterada por KAM-114»), que é a única do §7.3 que este ticket toca. O desvio é no `send` e não à entrada de cada caminho porque são **cinco** as arestas que chegam lá, e uma resposta estática é uma mensagem ao cliente tanto como uma composta — interceptar num sítio cobre as cinco, e a primeira esquecida era uma mensagem a sair sem aprovação |
+| Arestas do concierge | 40 (`send → draft_prepare`), 41 (`draft_prepare → draft_wait`), 42 (`draft_wait → send`), 43 (`draft_wait → END`) | **Quatro, e não estão no §7.3**, que continua a ter trinta e nove linhas e quarenta e duas arestas — por isso cada aresta passou a declarar a sua `fonte`, em vez de se inflacionar a constante das linhas do §7.3, que nomeia um documento que este ticket não abre (até à emenda 1.194: desde o KAM-374 as arestas derivam-se, §3.89, e a fonte de cada uma já não vive em código). A linha 35 (`send → END`) passou a **condicional** e declara-o na sua `fonte` («alterada por KAM-114»), que é a única do §7.3 que este ticket toca. O desvio é no `send` e não à entrada de cada caminho porque são **cinco** as arestas que chegam lá, e uma resposta estática é uma mensagem ao cliente tanto como uma composta — interceptar num sítio cobre as cinco, e a primeira esquecida era uma mensagem a sair sem aprovação |
 | O ciclo `send → draft_prepare → draft_wait → send` | limitado pelo `interrupt()`, não por contador | É o **segundo** ciclo do grafo (o primeiro é o `compose`/`validate`, com o `citation_retries`), e o limite é de outra natureza: o `draft_wait` **para** o grafo e só uma decisão humana ou a varredura o retomam, pelo que ele não pode girar sozinho — o que é mais forte do que um tecto, porque não depende de alguém manter o tecto certo. A segunda passagem pelo `send` traz a decisão no estado e sai pela aresta `enviado` |
 | Campo novo do estado | `concierge` | O que o concierge sabe sobre o rascunho **deste** turno: `draft_id`, `estado`, `publicado`, `decisao` e `numero_livre`. **Reinicia-se em cada turno** (o `estado_inicial` põe-no a `None`), e é essa reposição que impede a decisão de um turno de valer como aprovação no seguinte. Dentro do turno sobrevive ao `interrupt()`, porque a retoma entra por `Command(resume=…)` e essa não traz estado inicial nenhum. As chaves do §5.3 passam a **vinte e sete** |
 | Ordinal do turno na conversa | `turn_seq` | A segunda metade do `draft_id`. **Fora do `CAMPOS_DO_TURNO` e fora do `estado_inicial`** — ver a nota acima, e é a razão pela qual as chaves do §5.3 contam vinte e sete e não vinte e oito. Sobe no `ingest`, uma vez por turno, e **antes** da recusa de admissão: um turno recusado é um turno que aconteceu, e dar o mesmo ordinal ao seguinte fazia dois turnos partilharem o `draft_id` |
@@ -2296,6 +2311,9 @@ a quem o critério 4 devolve o «bloquear em vez de sinalizar».
 | Substituição de um rascunho pendente | `substituido`, pelo `Substituidor` | O critério 5. O gatilho é o `Palavra.do_humano` do `ExecutorDeTurnos` — o *echo* do dono põe a conversa em `dono`, ou há um `handoffs` em `waiting` —, e corre **antes** do reencaminhamento ao HND: entre as duas chamadas um operador pode carregar em «aprovar», e alargar essa janela pelo tempo de uma chamada ao provedor era alargar a corrida. Passa pelo mesmo CAS, pelo que das duas **uma** vence. Uma falha aqui **não** impede o reencaminhamento: o cliente já está a falar com um humano, e trocar a entrega da mensagem dele por um rascunho que o prazo fecha de qualquer maneira era a troca errada |
 | Trabalho de lote da exportação | `agr_golden_candidates` | O *job* do `tx_batch` do `golden-candidates`. O comando corre como **`kamba_batch`** e não como `kamba_audit`: a exportação é por natureza cross-*tenant* e o `kamba_audit` é `NOBYPASSRLS`, pelo que sem contexto a política reduzia a `tenant_id = NULL` e a consulta devolvia **zero linhas, em silêncio** — indistinguível de «ainda não houve edições». Medido contra um PostgreSQL 18. A separação do KAM-030 mantém-se: quem produz as decisões é o `kamba_app`, e o `kamba_batch` não é o produtor |
 | Porta de publicação do rascunho | `PortaDeRascunho` com `publicar` | O `postDraft` que o bloco nomeia, do lado do AGR. **Uma operação e não duas**: o «evento de decisão» que o bloco põe ao lado não é operação desta porta — é um *callback* que entra pelo HND e sai em `POST /internal/draft-decision`, isto é, atravessa a fronteira no sentido contrário. Idempotente por `draft_id`, pela propriedade que o `abrir` do *handoff* compra com `ON CONFLICT`. Recebe o texto do rascunho e **não** o estado, pela lição que a revisão adversarial do KAM-031 mediu no `_resumo`: a janela de mensagens atravessava para o HND num campo que o §6.4 não cobre |
+| Rota do `postDraft` no HND | `POST /internal/rascunho` | *proposta* (emenda 1.195, KAM-377). O anfitrião do HND recebe o rascunho do `RascunhoDoHnd` do AGR, com o `x-kamba-interno` (§3.24) e o tecto de 10 s do *handoff*. **Seis campos:** `tenant_id`, `contact_id`, `conversation_id`, `draft_id`, `texto` e, opcional, `pergunta` — a última mensagem do cliente, **e só ela** (decisão D3 do fundador de 2026-12-20): sem a pergunta o operador não consegue julgar o rascunho, e a nossa base não guarda o texto das mensagens (`0008`). A janela de mensagens continua a não atravessar. Os dois textos têm tecto de 4096 caracteres. Responde 200 `{external_id}`, ou 503 — e o AGR degrada (`RascunhoIndisponivel`, `../docs/tecnica/01` §11.5) |
+| Conversa do concierge no provedor | atributo `kambaConversationId` | *proposta* (emenda 1.195, KAM-377). Uma conversa do Chatwoot por conversa KAMBÁ (decisão D2), achada pelo atributo entre as do contacto que não estão `resolved` e aberta se não houver. Em *camelCase*, pela razão do `handoffId`: é um campo de terceiro. Uma conversa com ele e sem `handoffId` é a do rascunho, e o *callback* não a trata como passagem. O rascunho entra como **nota privada** marcada `[rascunho <draft_id>]`, e é por essa marca que a publicação é idempotente |
+| Comandos do operador | `/aprovar`, `/editar <motivo> <texto>`, `/rejeitar <motivo>` | *proposta* (emenda 1.195, KAM-377, decisão D1). Numa **nota privada** da conversa do concierge; o HND acha o rascunho `pendente` mais recente do *thread* e chama o `POST /internal/draft-decision` com os dois cabeçalhos da retoma, e responde ao operador com outra nota privada. O `motivo` é um dos seis desta secção. Uma nota que não começa por um dos três é ignorada; o texto das notas foi aprovado pelo fundador a 2026-12-20 (D4) |
 | Política activa sem serviço ligado | `ConciergeSemServicoError` | **Levanta, e não interrompe**, e a distinção é o que separa uma conversa recuperável de uma morta. Sem serviço não se grava linha, e sem linha a varredura nunca encontra o rascunho (filtra a tabela) e o CAS nunca o casa (responde 404): o `interrupt` ficava pendente **para sempre** e a invariante do §11 fechava a conversa a mensagens novas. Levantar faz o turno falhar e a mensagem fica na fila. Nos dois casos não sai mensagem; o que muda é a recuperação |
 | Exportação de candidatos ao *golden* | `golden-candidates` (`db/golden_candidates.py`), com `origem=sintetico` | **Cinco** campos de `editado` e `rejeitado` — a decisão, o motivo, o sinal do número livre, a versão do grafo e a razão de edição **arredondada a uma casa** —, e nenhum identificador, nenhum instante e nenhum texto. O arredondamento é minimização e não estética: três casas sobre um universo pequeno é quase um identificador. Os Termos da Meta §4.7 proíbem treinar ou melhorar ML com dados do WhatsApp (ADR-018), pelo que daqui sai o **rótulo** e quem escreve o caso reescreve-o sinteticamente (`../docs/tecnica/10` §11.2); o caso entra em **KAM-040** |
 | Oitava ligação do AGR | `kamba-agr:concierge` | O `application_name` da tomada do concierge, a oitava do serviço (o §3.25 dá as quatro primeiras, a 1.38 a quinta, a 1.41 a sexta e a 1.43 a sétima). Tomada própria e **não** a do *handoff*, que é do mesmo papel e serviria em privilégio: o `kamba_core.tenant_guard` recusa uma segunda transacção na mesma ligação, e um `/internal/draft-decision` e um `/internal/resume` concorrentes rebentavam um ao outro. Papel `kamba_app`, que é quem a `0024` autoriza |
@@ -2324,10 +2342,10 @@ a quem o critério 4 devolve o «bloquear em vez de sinalizar».
   fecha o órfão, mas fechá-lo na hora pedia que a invariante do §11 soubesse de
   rascunhos pendentes — e ela lê `conversations.mode` e `handoffs.status`, que
   são do **KAM-025** e do **KAM-018**;
-* **a interface do operador**, que é o Chatwoot, e o `postDraft` do lado do HND:
-  **KAM-019** entrega o cliente HTTP do provedor, e até lá a porta por omissão
-  levanta `RascunhoIndisponivel` — que não é uma falha a fingir, é a linha que o
-  `../docs/tecnica/01` §11.5 escreve para «Chatwoot indisponível»;
+* ~~**a interface do operador**, que é o Chatwoot, e o `postDraft` do lado do HND:
+  **KAM-019**~~ — pago no **KAM-377** (emenda 1.195). Sem `KAMBA_HND_URL` a porta
+  por omissão continua a levantar `RascunhoIndisponivel`, a linha do
+  `../docs/tecnica/01` §11.5 para «Chatwoot indisponível»;
 * **o agendador da varredura**, que é o **KAM-071**;
 * **a calibração dos valores *proposta***: os seis motivos, a medida da distância
   e o alerta dos 10 minutos medem-se no **KAM-109**;
@@ -2473,7 +2491,7 @@ duas verticais. É o percurso que o `turn_seq` do §3.34 já tinha feito.
 | Conceito | Nome canónico | Substitui | Nota |
 |---|---|---|---|
 | Nós do grafo de Serviços | **vinte e dois**: os do §8.1 mais `draft_prepare` e `draft_wait` | — | Lista fechada em código (`verticais/servicos/arestas.py`). **Não há `unknown_reply`**: não há pesquisa de catálogo nesta vertical, pelo que não existe o par `retrieve`/limiar que no Vendedor produz o «não encontrei» |
-| Arestas do grafo de Serviços | **quarenta e sete**: 39 do diagrama de §8.1, 3 da prosa, 1 do §6.2, 4 do ADR-L005 | — | As quatro contagens provam-se **em separado** (`do_81`, `do_prosa`, `do_62`, `do_concierge`), e a soma fecha. Um total sozinho passava com 42 do diagrama e 0 da prosa |
+| Arestas do grafo de Serviços | **quarenta e sete**: 39 do diagrama de §8.1, 3 da prosa, 1 do §6.2, 4 do ADR-L005 | — | As quatro contagens provavam-se **em separado**, pela fonte de cada aresta, e a soma fechava. Um total sozinho passava com 42 do diagrama e 0 da prosa. Desde a emenda 1.194 (KAM-374) as arestas derivam-se (§3.89): provam-se por banda (esqueleto, saídas do `classify`, nós de trabalho), e o conjunto de antes fica fixado num ensaio |
 | Intenções de Serviços | `state.intent` ∈ {`marcar`, `remarcar`, `cancelar`, `disponibilidade`, `servicos_precos`, `info_loja`, `confirmar`, `humano`, `outro`} | — | **Nove**, do §8.2. `outro` vai a `safe_reply` (transição 17) |
 | Slots de uma marcação | `state.slots` com `servico`, `data`, `hora`, `profissional?` | — | Do §8.2. **Três obrigatórios para marcar e dois para consultar**: o `profissional` leva `?` no documento e nunca se pergunta — a agenda consulta-se sem ele —, e a `disponibilidade` não exige `hora`, porque quem pergunta pela agenda é quem não sabe a hora |
 | Pergunta pendente do preenchimento | `state.slots.pergunta` ∈ {`PEDIR_SERVICO`, `PEDIR_DATA`, `PEDIR_HORA`, `DESAMBIGUAR_HORA`} | — | **Um campo e não uma lista** — ver acima. A `DESAMBIGUAR_HORA` é a do critério 3 («às 5»), e a resposta a ela resolve-se contra as candidatas guardadas: o cliente que responda «de tarde» não é reperguntado |
@@ -5479,6 +5497,30 @@ ganha nada.
 (m)): até esse PR, o serviço não está no *compose* de `prod`, e um ensaio do `compose_prod` prova-o.
 Se o KAM-289 pedir ao serviço que escreva a encomenda, a fronteira decide-se lá.
 
+### 3.89 O catálogo dos tipos de nó de trabalho e as arestas derivadas (KAM-374)
+
+*Emenda 1.194, **proposta**.* Padrão P12 do ADR-L015 (KAM-345). Decisões do fundador de
+2026-12-19, sobre o inventário medido dos nós reais das três verticais: sete tipos pela forma das
+saídas, e não as seis formas da proposta; parâmetros só com os identificadores de que as arestas
+precisam; e a proveniência de cada aresta (a linha do canon) sai do código. Nenhuma vertical escreve
+arestas: declara as saídas do `classify` e o tipo de cada nó de trabalho, e o construtor partilhado
+do KAM-373 gera a tabela, que é o esqueleto mais essas duas bandas. Os grafos compilados são os
+mesmos de antes.
+
+**O tipo diz a forma das saídas, não o efeito.** O `propose` da proposta não entra porque não tem
+forma própria: o nó que monta o carrinho e o que consulta a agenda saem como os que criam o pedido e
+a marcação, pelo `ok` ou pelo `down`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Tipo de nó de trabalho | ∈ {`info`, `commit`, `confirm`, `collect`, `read`, `reply`, `menu`} | as seis formas da proposta do ADR-L015 (read, collect, propose, confirm, commit, info) | *proposta* (emenda 1.194, KAM-374). Lista **fechada**, **sete**: um tipo fora dela recusa ao carregar a tabela da vertical. As saídas de cada um: info vai ao compose; commit sai pelo ok ao compose e pelo down ao handoff_prepare; confirm sai pelo go ao nó seguinte, pelo stale ao compose, e pelas chaves dos extras; collect sai pelo ready ao nó seguinte e pelo ask ao compose; read sai pelo hit ao nó seguinte e pelo miss ao da falha; reply vai ao send, sem passar pelo validate nem pelo guard_out; menu vai ao validate, sem passar pelo compose |
+| Parâmetros de um tipo de nó | `segue`, `falha` e `extras` | — | *proposta* (emenda 1.194, KAM-374). Só identificadores: os dois primeiros são nós, e o terceiro é um mapa de chave para nó. Um destino tem de ser um nó de trabalho ou uma das três entradas do esqueleto (`compose`, `handoff_prepare`, `safe_reply`). Nenhuma expressão sobre o estado entra na configuração: um valor que não seja identificador, ou um parâmetro a mais ou a menos, recusa ao carregar |
+| Saída do `classify` | `handle` | — | *proposta* (emenda 1.194, KAM-374). A chave que o encaminhador do `classify` devolve, ligada ao nó a que leva; várias intenções podem partilhar uma, e várias chaves podem levar ao mesmo nó |
+
+**O que esta emenda não decide.** Os parâmetros de ferramenta e de *fact* que a proposta nomeava
+não entram: os nós chamam as ferramentas por nome dentro do código de cada um, e um parâmetro sem
+quem o leia era configuração morta. A apresentação de cada tipo é do KAM-375 (P13).
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -5692,3 +5734,6 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.190 | Dezembro 2026 | Escrita como 1.187 e renumerada na integração, depois das emendas 1.187 a 1.189 (KAM-356, KAM-357 e a emenda ao KAM-318). **Emenda (*proposta*), KAM-364: o `destino_negado` do Vendedor vale como modelo desligado.** §3: o domínio de `state.guard.origem` ganha `sem_destino` — a guarda recusada pelo destino de transferência deixa o turno seguir pelas regras, sem degradar, e o `classify` não volta ao modelo. Decisão do fundador de 2026-12-16; um `timeout` ou erro do fornecedor continua a degradar (`omissao`, A1 do KAM-359). | Equipa KAMBÁ |
 | 1.191 | Dezembro 2026 | **Emenda (*proposta*), emenda ao KAM-318: o número de um pedido já pago, atrás da flag `KAMBA_PAGUEI_ESCOLHE_O_PEDIDO`.** §3.31: o domínio de `state.avisos` ganha `PAGAMENTO_JA_PAGO` e acerta a lista com o `PESQUISA_EXPIRADA` do KAM-356, que faltava (vinte e um, como no `arestas.AVISOS`): o número dado na resposta ao «qual pedido?» é de um pedido **do próprio contacto** em `paga`, e a frase é «Esse pedido já está pago.», aprovada pelo fundador a 2026-12-17. A guarda de saída não muda: a tool devolve o estado lido e o `order_status` põe-no no `draft.dados`, que é o evento que a guarda já aceita. A versão do grafo do Vendedor passa a 1.6.1. | Equipa KAMBÁ (redigido por agente) |
 | 1.192 | Dezembro 2026 | **Emenda (*proposta*), KAM-375: os nomes do P13 *select-first* do ADR-L015.** §3.30: o domínio de `blocks[].type` ganha o oitavo tipo, `lista` (lista seleccionável de até dez linhas `{id, titulo}`, distinta do `buttons`); e uma entrada nova para os identificadores de opção de conjunto dinâmico (`opt:{sku}`, `var:…`, `qty:{n}`), resolvidos antes do LLM pelo `INTENCAO_DA_OPCAO` do KAM-037. Decisão do fundador de 2026-12-18 (opções A da ANALISE-55 do #475); a alteração ao contrato §9.1 e ao gate 7 é trabalho do KAM-375. | Equipa KAMBÁ (redigido por agente) |
+| 1.193 | Dezembro 2026 | **Emenda (*proposta*), KAM-378: a excepção da recusa do provedor à partição do §3.32.** O HND fecha como `cancelled` a passagem `waiting` sem `external_id` quando o `openHandoff` levanta um erro que não é `ProvedorIndisponivelError` (`SQL_CANCELAR_FALHADA`); não há `interrupt()` pendente a matar. O `cancelled` passa a ter dois sentidos (desistência e recusa do provedor). | Equipa KAMBÁ (redigido por agente) |
+| 1.194 | Dezembro 2026 | **Emenda (*proposta*), KAM-374: o catálogo dos tipos de nó de trabalho do P12 do ADR-L015.** §3.89 nova: o tipo de nó de trabalho (sete, fechado: `info`, `commit`, `confirm`, `collect`, `read`, `reply`, `menu`), os seus parâmetros (`segue`, `falha`, `extras`) e a saída do `classify` (`handle`). Escrita como 1.193 e renumerada na integração, depois da emenda 1.193 (KAM-378). Decisões do fundador de 2026-12-19 sobre o inventário dos nós reais: sete tipos pela forma das saídas (o `propose` sai), parâmetros só identificadores, e a proveniência de cada aresta fora do código. As notas do §3.31, do §3.34 e do §3.36 que diziam que cada aresta leva a sua linha ou fonte passam a dizer que isso valeu até esta emenda. | Equipa KAMBÁ (redigido por agente) |
+| 1.195 | Dezembro 2026 | Escrita como 1.194 e renumerada na integração, depois do KAM-374 (#484). **Emenda (*proposta*), KAM-377: o `postDraft` do concierge.** §3.34: a rota `POST /internal/rascunho` do HND com seis campos, um deles a última mensagem do cliente (`pergunta`, decisão D3 do fundador de 2026-12-20, porque a base não guarda o texto das mensagens); o atributo `kambaConversationId` da conversa do concierge no Chatwoot, uma por conversa KAMBÁ (D2); e os três comandos da nota privada do operador (D1), que voltam ao AGR por `POST /internal/draft-decision`. A linha «a interface do operador» do «não decide» passa a paga. | Equipa KAMBÁ (redigido por agente) |

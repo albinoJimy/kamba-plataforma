@@ -15,6 +15,10 @@
  *   ou o cliente abusou). Mesma credencial da primeira; a máquina dispara
  *   `pausa_do_assistente` (emenda 1.171, aceite a 2026-12-10). Responde 200 com
  *   o modo que fica, ou 404 quando a conversa não é deste tenant.
+ * - `POST /internal/rascunho` — o `postDraft` do concierge (KAM-377). Mesma credencial da
+ *   pausa (só a do AGR); publica o rascunho como nota privada na conversa do contacto no
+ *   Chatwoot e responde 200 com o `external_id`, ou 503 — e o AGR degrada (§11.5). A decisão
+ *   do operador volta pelo `/hnd/callback/:tenantId`, numa nota privada com um comando.
  *
  * O processo que monta isto (o `Handoff` com o cliente do Chatwoot, os *tokens*
  * do cofre, a fila do espelho e a retoma) não nasce aqui: o Chatwoot de
@@ -26,8 +30,12 @@ import {
   CABECALHO_DA_ASSINATURA_DO_CHATWOOT,
   CABECALHO_DO_MOMENTO_DO_CHATWOOT,
   type Corpo,
+  type NotaDoOperador,
+  TECTO_DO_TEXTO,
   type Veredicto,
   assinaturaDoChatwootValida,
+  codigoDoErro,
+  lerNotaDoOperador,
   segredoConfere,
 } from "@kamba/core-ts/hnd";
 import type { Logger } from "@kamba/core-ts/logger";
@@ -64,7 +72,46 @@ export interface MontagemDoHnd {
     readonly conversationId: string;
     readonly motivo: (typeof MOTIVOS_DA_PAUSA)[number];
   }) => Promise<void>;
+  /**
+   * O concierge (KAM-377): publica o rascunho no provedor e trata a nota do operador. Sem ele
+   * a rota responde 503 e o AGR degrada, como antes.
+   */
+  readonly rascunho?: {
+    readonly publicar: (pedido: PedidoDeRascunho) => Promise<string>;
+    readonly decidir: (tenantId: string, nota: NotaDoOperador) => Promise<void>;
+  };
   readonly log?: Logger;
+}
+
+/** O corpo do `POST /internal/rascunho` (KAM-377): o rascunho e a pergunta, sem o resto do estado. */
+export interface PedidoDeRascunho {
+  readonly tenantId: string;
+  readonly contactId: string;
+  readonly conversationId: string;
+  readonly draftId: string;
+  readonly texto: string;
+  readonly pergunta: string;
+}
+
+/** O `draft_id` é `sha256(thread_id:turn_seq)` em hex (`maquina.draft_id` do AGR). */
+const DRAFT_ID = /^[0-9a-f]{64}$/;
+
+function lerRascunho(corpo: unknown): PedidoDeRascunho | null {
+  if (typeof corpo !== "object" || corpo === null) return null;
+  const c = corpo as Record<string, unknown>;
+  if (![c.tenant_id, c.contact_id, c.conversation_id].every((v) => typeof v === "string" && UUID.test(v))) return null;
+  if (typeof c.draft_id !== "string" || !DRAFT_ID.test(c.draft_id)) return null;
+  if (typeof c.texto !== "string" || c.texto.length === 0 || c.texto.length > TECTO_DO_TEXTO) return null;
+  const pergunta = c.pergunta === undefined ? "" : c.pergunta;
+  if (typeof pergunta !== "string" || pergunta.length > TECTO_DO_TEXTO) return null;
+  return {
+    tenantId: c.tenant_id as string,
+    contactId: c.contact_id as string,
+    conversationId: c.conversation_id as string,
+    draftId: c.draft_id,
+    texto: c.texto,
+    pergunta,
+  };
 }
 
 /** Uma assinatura que nao confere: um texto com espacos, que nenhum `secret` gerado e. */
@@ -173,6 +220,30 @@ export function criarAppDoHnd(m: MontagemDoHnd): Hono {
     return c.json({ aceite: true }, 200);
   });
 
+  app.post("/internal/rascunho", async (c) => {
+    if (!segredoConfere(c.req.header(CABECALHO_INTERNO) ?? null, await m.credencial())) {
+      m.log?.warn({ outcome: "rascunho_recusado", error_code: "unauthorized" });
+      return c.json({ error: "unauthorized" }, 401);
+    }
+    const pedido = lerRascunho(await c.req.json().catch(() => null));
+    if (pedido === null) {
+      m.log?.warn({ outcome: "rascunho_recusado", error_code: "invalid" });
+      return c.json({ error: "invalid" }, 400);
+    }
+    if (m.rascunho === undefined) return c.json({ estado: "por_ligar" }, 503);
+    try {
+      return c.json({ external_id: await m.rascunho.publicar(pedido) }, 200);
+    } catch (erro) {
+      // O AGR so precisa de saber que nao foi: degrada (§11.5). O porque fica aqui, sem o texto.
+      m.log?.warn({
+        outcome: "rascunho_nao_publicado",
+        tenant_id: pedido.tenantId,
+        error_code: codigoDoErro(erro),
+      });
+      return c.json({ estado: "indisponivel" }, 503);
+    }
+  });
+
   app.post("/hnd/callback/:tenantId", async (c) => {
     const tenantId = c.req.param("tenantId");
     if (!UUID.test(tenantId)) return c.json({ error: "unauthorized" }, 401);
@@ -195,6 +266,11 @@ export function criarAppDoHnd(m: MontagemDoHnd): Hono {
       segredo = assinaturaDoChatwootValida(bruto, momento, assinatura, esperado) ? esperado : ASSINATURA_ERRADA;
     }
     const v: Veredicto = await m.passagem.receber(tenantId, segredo, corpo);
+    // KAM-377: a nota do operador numa conversa do concierge, so depois de o `receber` ter
+    // autenticado o *callback*. Uma falha nao recusa o *callback*: o `decidir` responde ao
+    // operador com a nota `falhou` e regista-a.
+    const nota = v.aceite && m.rascunho !== undefined ? lerNotaDoOperador(corpo) : null;
+    if (nota !== null) await m.rascunho?.decidir(tenantId, nota);
     // A recusa é uma só, sem o motivo: o motivo conta-se no HND, e no corpo era
     // um oráculo («sem_secret» contra «conta_desconhecida») sobre outro tenant.
     return v.aceite ? c.json({ ok: true }, 200) : c.json({ error: "unauthorized" }, 401);

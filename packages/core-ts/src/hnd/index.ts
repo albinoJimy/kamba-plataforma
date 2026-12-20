@@ -89,6 +89,7 @@ export {
   SQL_GUARDAR_CONTA,
   SQL_HANDOFF_POR_ID,
   SQL_MARCAR_ABERTA,
+  SQL_CANCELAR_FALHADA,
   SQL_MARCAR_DEGRADADA,
   SQL_GRAVAR_CONVERSA,
   SQL_MARCAR_RESOLVER,
@@ -120,7 +121,7 @@ export {
   type PedidoDeRetoma,
 } from "./retoma.ts";
 
-export { Handoff, MOTIVOS_SEM_GRAFO, type Dependencias, type DesfechoDoEspelho, type FilaDoEspelho } from "./provedor.ts";
+export { Handoff, MOTIVOS_SEM_GRAFO, codigoDoErro, type Dependencias, type DesfechoDoEspelho, type FilaDoEspelho } from "./provedor.ts";
 export {
   FILA_DO_ESPELHO,
   JOB_DO_ESPELHO,
@@ -159,3 +160,21 @@ export {
   type ConfiguracaoDoProvisionamento,
   type Transporte,
 } from "./chatwoot.ts";
+
+export {
+  CAMINHO_DA_DECISAO,
+  DecisaoIndisponivelError,
+  MOTIVOS_DO_RASCUNHO,
+  RESPOSTAS_AO_OPERADOR,
+  TECTO_DO_TEXTO,
+  clienteDaDecisao,
+  lerComando,
+  lerNotaDoOperador,
+  marcaDoRascunho,
+  notaDoRascunho,
+  type Comando,
+  type DesfechoDaDecisao,
+  type NotaDoOperador,
+  type PedidoDeDecisao,
+} from "./rascunho.ts";
+export { ATRIBUTO_DA_CONVERSA } from "./eventos.ts";

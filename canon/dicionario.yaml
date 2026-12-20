@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.192"
+versao_dicionario: "1.195"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -9103,7 +9103,6 @@ entradas:
       - "END"
     nomes_nota:
       - "fonte"
-      - "LINHAS_DO_73"
       - "send"
       - "END"
     variantes_literais: []
@@ -9287,6 +9286,48 @@ entradas:
       - "ON"
       - "CONFLICT"
       - "_resumo"
+    variantes_literais: []
+  - seccao: "3.34"
+    conceito: "Rota do postDraft no HND"
+    canonico: "POST /internal/rascunho"
+    literais: []
+    nomes:
+      - "postDraft"
+    nomes_nota:
+      - "RascunhoDoHnd"
+      - "x"
+      - "kamba"
+      - "interno"
+      - "tenant_id"
+      - "contact_id"
+      - "conversation_id"
+      - "draft_id"
+      - "texto"
+      - "pergunta"
+      - "external_id"
+      - "RascunhoIndisponivel"
+    variantes_literais: []
+  - seccao: "3.34"
+    conceito: "Conversa do concierge no provedor"
+    canonico: "atributo kambaConversationId"
+    literais:
+      - "kambaConversationId"
+    nomes:
+      - "kambaConversationId"
+    nomes_nota:
+      - "resolved"
+      - "handoffId"
+      - "rascunho"
+      - "draft_id"
+    variantes_literais: []
+  - seccao: "3.34"
+    conceito: "Comandos do operador"
+    canonico: "/aprovar, /editar <motivo> <texto>, /rejeitar <motivo>"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "pendente"
+      - "motivo"
     variantes_literais: []
   - seccao: "3.34"
     conceito: "Política activa sem serviço ligado"
@@ -9593,10 +9634,7 @@ entradas:
     literais: []
     nomes: []
     nomes_nota:
-      - "do_81"
-      - "do_prosa"
-      - "do_62"
-      - "do_concierge"
+      - "classify"
     variantes_literais: []
   - seccao: "3.36"
     conceito: "Intenções de Serviços"
@@ -25468,6 +25506,54 @@ entradas:
       - "evt_emitir"
       - "INSERT"
       - "order"
+    variantes_literais: []
+  - seccao: "3.89"
+    conceito: "Tipo de nó de trabalho"
+    canonico: "∈ {info, commit, confirm, collect, read, reply, menu}"
+    literais:
+      - "info"
+      - "commit"
+      - "confirm"
+      - "collect"
+      - "read"
+      - "reply"
+      - "menu"
+    nomes:
+      - "info"
+      - "commit"
+      - "confirm"
+      - "collect"
+      - "read"
+      - "reply"
+      - "menu"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.89"
+    conceito: "Parâmetros de um tipo de nó"
+    canonico: "segue, falha e extras"
+    literais:
+      - "segue"
+      - "falha"
+      - "extras"
+    nomes:
+      - "segue"
+      - "falha"
+      - "extras"
+    nomes_nota:
+      - "compose"
+      - "handoff_prepare"
+      - "safe_reply"
+    variantes_literais: []
+  - seccao: "3.89"
+    conceito: "Saída do classify"
+    canonico: "handle"
+    literais:
+      - "handle"
+    nomes:
+      - "classify"
+      - "handle"
+    nomes_nota:
+      - "classify"
     variantes_literais: []
 
 tabelas:

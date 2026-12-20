@@ -41,6 +41,7 @@ from typing import Any
 
 from apoio import invocacao_crua
 from kamba_agr.contexto import ler_invocacao
+from kamba_agr.esqueleto import condicionais, mapa_de
 from kamba_agr.estado import estado_inicial
 from kamba_agr.tls.camada import ToolLayer
 from kamba_agr.tls.catalogo import get_store_info
@@ -289,31 +290,21 @@ class TestContratoDoGrafo(unittest.TestCase):
         self.assertEqual(len(tabela.NOS), 22)
         self.assertEqual(len(set(tabela.NOS)), 22, "um nome repetido no `NOS`")
 
-    def test_as_tres_contagens_de_arestas_provam_se_em_separado(self) -> None:
-        """Trinta e nove do diagrama, tres da prosa, quatro do concierge.
+    def test_quarenta_e_sete_arestas_e_a_do_62(self) -> None:
+        """Quarenta e sete: as 39 do diagrama, as 3 da prosa, a do §6.2 e as 4 do concierge.
 
-        **As tres em separado e nao so o total**, e e o que impede a constante de
-        mentir: um total de 46 passava com 42 do diagrama e 0 da prosa.
+        Desde o KAM-374 a fonte de cada aresta ja nao vive em codigo (decisao do
+        fundador de 2026-12-19); as contagens por banda e o conjunto de antes
+        estao no `test_esqueleto`. A do §6.2 mede-se pelo nome: o portao do
+        cancelamento e o `extras` do `confirm_gate`.
         """
-        self.assertEqual(len(tabela.do_81()), tabela.LINHAS_DO_81)
-        self.assertEqual(len(tabela.do_81()), 39)
-        self.assertEqual(len(tabela.do_prosa()), 3)
-        self.assertEqual(len(tabela.do_62()), 1)
-        self.assertEqual(len(tabela.do_concierge()), 4)
         self.assertEqual(len(tabela.ARESTAS), 47)
-        # E a soma fecha: nenhuma aresta fica sem fonte conhecida.
-        self.assertEqual(
-            len(tabela.do_81())
-            + len(tabela.do_prosa())
-            + len(tabela.do_62())
-            + len(tabela.do_concierge()),
-            len(tabela.ARESTAS),
-        )
+        self.assertIn(("confirm_gate", "cancel_booking", "cancel"), {(a.de, a.para, a.chave) for a in tabela.ARESTAS})
 
     def test_as_tres_arestas_da_prosa_sao_as_tres_que_o_criterio_8_nomeia(self) -> None:
         """O criterio 8 nomeia tres nos, e sao estes tres e nao outros."""
         self.assertEqual(
-            {(a.de, a.para) for a in tabela.do_prosa()},
+            {(a.de, a.para) for a in tabela.ARESTAS if a.chave == "down"},
             {
                 ("check_availability", "handoff_prepare"),
                 ("book_slot", "handoff_prepare"),
@@ -384,12 +375,12 @@ class TestContratoDoGrafo(unittest.TestCase):
         self.assertEqual(ciclos, conhecidos, f"ciclo sem contador conhecido: {ciclos}")
 
     def test_cada_no_condicional_tem_encaminhador(self) -> None:
-        self.assertEqual(sorted(set(tabela.condicionais()) - set(enc.POR_NO)), [])
+        self.assertEqual(sorted(set(condicionais(tabela.ARESTAS)) - set(enc.POR_NO)), [])
 
     def test_o_mapa_de_cada_no_condicional_vem_da_tabela(self) -> None:
         """O `path_map` nao se escreve duas vezes — e aqui que isso se prova."""
-        for nome in tabela.condicionais():
-            mapa = tabela.mapa_de(nome)
+        for nome in condicionais(tabela.ARESTAS):
+            mapa = mapa_de(tabela.ARESTAS, nome)
             esperado = {
                 a.chave: a.para
                 for a in tabela.ARESTAS
@@ -543,7 +534,7 @@ class TestEncaminhadores(unittest.TestCase):
     def test_outro_vai_a_safe_reply(self) -> None:
         """O criterio 2, por extenso: «`outro` vai a `safe_reply`»."""
         self.assertEqual(enc.r_intent({"intent": "outro"}), "other")
-        self.assertEqual(tabela.mapa_de("classify")["other"], "safe_reply")
+        self.assertEqual(mapa_de(tabela.ARESTAS, "classify")["other"], "safe_reply")
 
     def test_uma_intencao_desconhecida_cai_em_other_e_nao_em_frente(self) -> None:
         for valor in (None, "", "comprar", "marcar_agora", 7):
@@ -1456,14 +1447,14 @@ class TestConcierge(unittest.TestCase):
         self.assertIn("draft_wait", tabela.NOS_REUTILIZADOS)
 
     def test_as_quatro_arestas_do_concierge_estao_la(self) -> None:
-        self.assertEqual(
-            {(a.de, a.para) for a in tabela.do_concierge()},
+        self.assertLessEqual(
             {
                 ("send", "draft_prepare"),
                 ("draft_prepare", "draft_wait"),
                 ("draft_wait", "send"),
                 ("draft_wait", END),
             },
+            tabela.pares(),
         )
 
     def test_sem_politica_o_turno_acaba_como_o_criterio_1_o_entregou(self) -> None:
@@ -1475,18 +1466,13 @@ class TestConcierge(unittest.TestCase):
         self.assertEqual(
             enc_vendedor.r_send({"concierge": {"estado": "a_aprovar"}}), "aprovar"
         )
-        self.assertEqual(tabela.mapa_de("send")["aprovar"], "draft_prepare")
+        self.assertEqual(mapa_de(tabela.ARESTAS, "send")["aprovar"], "draft_prepare")
 
-    def test_a_transicao_35_diz_que_foi_alterada_pelo_adr(self) -> None:
-        """O `fonte` existe para que cada aresta diga quem a autoriza."""
-        trinta_e_cinco = [a for a in tabela.ARESTAS if a.linha == 35]
-        self.assertEqual(len(trinta_e_cinco), 1)
-        self.assertEqual(
-            trinta_e_cinco[0].fonte, tabela.FONTE_ALTERADA_PELO_CONCIERGE
-        )
-        self.assertIn("ADR-L005", trinta_e_cinco[0].fonte)
-        # E **conta** para o `LINHAS_DO_81`: a transicao continua no diagrama.
-        self.assertIn(trinta_e_cinco[0], tabela.do_81())
+    def test_a_transicao_35_passou_a_condicional_pelo_adr(self) -> None:
+        """O diagrama escreve `send --> [*]`; com o ADR-L005 sai pela chave `enviado`."""
+        para_o_fim = [a for a in tabela.ARESTAS if (a.de, a.para) == ("send", END)]
+        self.assertEqual(len(para_o_fim), 1)
+        self.assertEqual(para_o_fim[0].chave, "enviado")
 
 
 # ---------------------------------------------------------- ponta a ponta

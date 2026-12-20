@@ -1,9 +1,10 @@
-"""O construtor partilhado do grafo (KAM-373, padrao P11 do ADR-L015).
+"""O construtor partilhado do grafo (KAM-373 e KAM-374, padroes P11 e P12 do ADR-L015).
 
 Cada guarda do `_conferir_coerencia` leva um ensaio que a faz levantar: com
 tabelas minimas assentes no `ESQUELETO`, e pela ligacao real da vertical (a
 colisao do Vendedor esta no `test_degradacao.py`; a contagem, o piso e o
-esqueleto aqui).
+esqueleto aqui). O catalogo dos tipos de no recusa ao carregar, e as arestas
+derivadas sao o conjunto que as tabelas escritas a mao davam antes do KAM-374.
 """
 
 from __future__ import annotations
@@ -16,7 +17,14 @@ from typing import Any
 from unittest import mock
 
 from kamba_agr import esqueleto, grafos
-from kamba_agr.esqueleto import ESQUELETO, GrafoIncoerenteError, montar_grafo
+from kamba_agr.esqueleto import (
+    ESQUELETO,
+    GrafoIncoerenteError,
+    TipoDeNo,
+    condicionais,
+    derivar_arestas,
+    montar_grafo,
+)
 from kamba_agr.verticais import dono, servicos, vendedor
 from kamba_agr.verticais.dono import arestas as tabela_do_dono
 from kamba_agr.verticais.servicos import arestas as tabela_de_servicos
@@ -35,15 +43,7 @@ def _tabela(trabalho: tuple[tuple[str, str, str | None], ...], *, nos_a_mais: tu
         for de, para, chave in (*sorted(ESQUELETO - set(sem), key=str), *trabalho)
     )
     nos = tuple(dict.fromkeys(n for a in lista for n in (a.de, a.para) if n not in (START, END))) + nos_a_mais
-    condicionais = tuple(dict.fromkeys(a.de for a in lista if a.condicional))
-    return SimpleNamespace(
-        NOS=nos,
-        ARESTAS=lista,
-        directas=lambda: tuple((a.de, a.para) for a in lista if not a.condicional),
-        condicionais=lambda: condicionais,
-        mapa_de=lambda no: {a.chave: a.para for a in lista if a.de == no and a.condicional},
-        reaproveitamento=lambda: reaproveitamento,
-    )
+    return SimpleNamespace(NOS=nos, ARESTAS=lista, reaproveitamento=lambda: reaproveitamento)
 
 
 DEPS = SimpleNamespace(checkpointer=None)
@@ -57,7 +57,7 @@ def _nos(tabela: Any) -> dict[str, Any]:
 
 
 def _encaminhadores(tabela: Any) -> dict[str, Any]:
-    return dict.fromkeys(tabela.condicionais(), lambda _estado: "")
+    return dict.fromkeys(condicionais(tabela.ARESTAS), lambda _estado: "")
 
 
 class TestAsGuardas(unittest.TestCase):
@@ -104,6 +104,12 @@ class TestAsGuardas(unittest.TestCase):
         with self.assertRaisesRegex(GrafoIncoerenteError, "sem encaminhador"):
             montar_grafo((_nos(COERENTE),), COERENTE, encaminhadores, DEPS)
 
+    def test_um_no_sem_saida_levanta(self) -> None:
+        """Um nome repetido no literal do `TRABALHO` perde um no, e o no fica sem saida."""
+        sem_saida = _tabela(TRABALHO, nos_a_mais=("b",))
+        with self.assertRaisesRegex(GrafoIncoerenteError, "sem aresta de saida: \\['b'\\]"):
+            montar_grafo((_nos(sem_saida),), sem_saida, _encaminhadores(sem_saida), DEPS)
+
     def test_o_piso_recusa_abaixo_e_aceita_no_piso(self) -> None:
         abaixo = _tabela(TRABALHO, reaproveitamento=0.69)
         with self.assertRaisesRegex(GrafoIncoerenteError, "21.4"):
@@ -147,6 +153,258 @@ class TestPelasVerticais(unittest.TestCase):
         self.assertIs(vendedor.GrafoIncoerenteError, GrafoIncoerenteError)
         self.assertIs(servicos.GrafoIncoerenteError, GrafoIncoerenteError)
         self.assertIs(dono.GrafoIncoerenteError, GrafoIncoerenteError)
+
+
+#: As arestas `(de, para, chave)` das tres tabelas escritas a mao, lidas do grafo
+#: compilado antes do KAM-374 (`1cf7766a`). As derivadas tem de ser estas.
+ANTES: dict[str, frozenset[tuple[str, str, str | None]]] = {
+    "vendedor": frozenset(  # 50
+        {
+            (START, "ingest", None),
+            ("ask_repeat", "send", None),
+            ("cart_build", "compose", "ok"),
+            ("cart_build", "handoff_prepare", "down"),
+            ("classify", "cart_build", "buy"),
+            ("classify", "confirm_gate", "confirm"),
+            ("classify", "degraded_menu", "menu"),
+            ("classify", "handoff_prepare", "human"),
+            ("classify", "order_status", "status"),
+            ("classify", "retrieve", "search"),
+            ("classify", "safe_reply", "other"),
+            ("classify", "tools_info", "info"),
+            ("compose", "validate", None),
+            ("confirm_gate", "compose", "stale"),
+            ("confirm_gate", "create_order", "go"),
+            ("confirm_gate", "quote_request", "orcamento"),
+            ("create_order", "compose", "ok"),
+            ("create_order", "handoff_prepare", "down"),
+            ("degraded_menu", "validate", None),
+            ("draft_prepare", "draft_wait", None),
+            ("draft_wait", END, "end"),
+            ("draft_wait", "send", "enviar"),
+            ("guard_in", "classify", "ok"),
+            ("guard_in", "handoff_prepare", "human"),
+            ("guard_in", "safe_reply", "safe"),
+            ("guard_out", "safe_reply", "safe"),
+            ("guard_out", "send", "ok"),
+            ("handoff_close", END, None),
+            ("handoff_prepare", "handoff_wait", "wait"),
+            ("handoff_prepare", "send", "degraded"),
+            ("handoff_wait", "handoff_close", None),
+            ("ingest", END, "end"),
+            ("ingest", "guard_in", "guard_in"),
+            ("ingest", "stt", "stt"),
+            ("order_status", "compose", None),
+            ("quote_request", "compose", None),
+            ("retrieve", "tools_read", "hit"),
+            ("retrieve", "unknown_reply", "miss"),
+            ("safe_reply", "send", None),
+            ("send", END, "enviado"),
+            ("send", "draft_prepare", "aprovar"),
+            ("stt", "ask_repeat", "repeat"),
+            ("stt", "guard_in", "ok"),
+            ("stt", "handoff_prepare", "human"),
+            ("tools_info", "compose", None),
+            ("tools_read", "compose", None),
+            ("unknown_reply", "send", None),
+            ("validate", "compose", "retry"),
+            ("validate", "guard_out", "ok"),
+            ("validate", "handoff_prepare", "human"),
+        }
+    ),
+    "servicos": frozenset(  # 47
+        {
+            (START, "ingest", None),
+            ("ask_repeat", "send", None),
+            ("book_slot", "compose", "ok"),
+            ("book_slot", "handoff_prepare", "down"),
+            ("cancel_booking", "compose", "ok"),
+            ("cancel_booking", "handoff_prepare", "down"),
+            ("check_availability", "compose", "ok"),
+            ("check_availability", "handoff_prepare", "down"),
+            ("classify", "cancel_booking", "cancel"),
+            ("classify", "confirm_gate", "confirm"),
+            ("classify", "handoff_prepare", "human"),
+            ("classify", "list_services", "services"),
+            ("classify", "safe_reply", "other"),
+            ("classify", "slots_collect", "slots"),
+            ("classify", "tools_info", "info"),
+            ("compose", "validate", None),
+            ("confirm_gate", "book_slot", "go"),
+            ("confirm_gate", "cancel_booking", "cancel"),
+            ("confirm_gate", "compose", "stale"),
+            ("draft_prepare", "draft_wait", None),
+            ("draft_wait", END, "end"),
+            ("draft_wait", "send", "enviar"),
+            ("guard_in", "classify", "ok"),
+            ("guard_in", "handoff_prepare", "human"),
+            ("guard_in", "safe_reply", "safe"),
+            ("guard_out", "safe_reply", "safe"),
+            ("guard_out", "send", "ok"),
+            ("handoff_close", END, None),
+            ("handoff_prepare", "handoff_wait", "wait"),
+            ("handoff_prepare", "send", "degraded"),
+            ("handoff_wait", "handoff_close", None),
+            ("ingest", END, "end"),
+            ("ingest", "guard_in", "guard_in"),
+            ("ingest", "stt", "stt"),
+            ("list_services", "compose", None),
+            ("safe_reply", "send", None),
+            ("send", END, "enviado"),
+            ("send", "draft_prepare", "aprovar"),
+            ("slots_collect", "check_availability", "ready"),
+            ("slots_collect", "compose", "ask"),
+            ("stt", "ask_repeat", "repeat"),
+            ("stt", "guard_in", "ok"),
+            ("stt", "handoff_prepare", "human"),
+            ("tools_info", "compose", None),
+            ("validate", "compose", "retry"),
+            ("validate", "guard_out", "ok"),
+            ("validate", "handoff_prepare", "human"),
+        }
+    ),
+    "dono": frozenset(  # 39
+        {
+            (START, "ingest", None),
+            ("ask_repeat", "send", None),
+            ("classify", "compose", "orcamento"),
+            ("classify", "confirm", "catalogo"),
+            ("classify", "confirm", "confirm"),
+            ("classify", "confirm", "modulos"),
+            ("classify", "confirm", "pagamento"),
+            ("classify", "confirm", "resposta"),
+            ("classify", "confirm", "social"),
+            ("classify", "handoff_prepare", "human"),
+            ("classify", "safe_reply", "other"),
+            ("classify", "tools_info", "info"),
+            ("compose", "validate", None),
+            ("confirm", "send", None),
+            ("draft_prepare", "draft_wait", None),
+            ("draft_wait", END, "end"),
+            ("draft_wait", "send", "enviar"),
+            ("guard_in", "classify", "ok"),
+            ("guard_in", "handoff_prepare", "human"),
+            ("guard_in", "safe_reply", "safe"),
+            ("guard_out", "safe_reply", "safe"),
+            ("guard_out", "send", "ok"),
+            ("handoff_close", END, None),
+            ("handoff_prepare", "handoff_wait", "wait"),
+            ("handoff_prepare", "send", "degraded"),
+            ("handoff_wait", "handoff_close", None),
+            ("ingest", END, "end"),
+            ("ingest", "guard_in", "guard_in"),
+            ("ingest", "stt", "stt"),
+            ("safe_reply", "send", None),
+            ("send", END, "enviado"),
+            ("send", "draft_prepare", "aprovar"),
+            ("stt", "ask_repeat", "repeat"),
+            ("stt", "guard_in", "ok"),
+            ("stt", "handoff_prepare", "human"),
+            ("tools_info", "compose", None),
+            ("validate", "compose", "retry"),
+            ("validate", "guard_out", "ok"),
+            ("validate", "handoff_prepare", "human"),
+        }
+    ),
+}
+
+TABELAS = {"vendedor": tabela_do_vendedor, "servicos": tabela_de_servicos, "dono": tabela_do_dono}
+
+
+class TestArestasDerivadas(unittest.TestCase):
+    """O P12: as arestas derivam-se do esqueleto, das saidas do `classify` e dos tipos."""
+
+    def test_as_arestas_derivadas_sao_as_de_antes(self) -> None:
+        for vertical, tabela in TABELAS.items():
+            with self.subTest(vertical=vertical):
+                self.assertEqual({(a.de, a.para, a.chave) for a in tabela.ARESTAS}, ANTES[vertical])
+                self.assertEqual(len(tabela.ARESTAS), len(ANTES[vertical]), "uma aresta repetida")
+
+    def test_as_contagens_por_banda(self) -> None:
+        """O esqueleto, as saidas do `classify` e as dos nos de trabalho; a soma fecha."""
+        for vertical, classify, trabalho in (("vendedor", 8, 15), ("servicos", 7, 13), ("dono", 10, 2)):
+            with self.subTest(vertical=vertical):
+                tabela = TABELAS[vertical]
+                arestas = tabela.ARESTAS
+                self.assertEqual(sum(1 for a in arestas if (a.de, a.para, a.chave) in ESQUELETO), 27)
+                self.assertEqual(sum(1 for a in arestas if a.de == "classify"), classify)
+                self.assertEqual(sum(1 for a in arestas if a.de in tabela.TRABALHO), trabalho)
+                self.assertEqual(len(arestas), 27 + classify + trabalho)
+
+    def test_os_tipos_usados_por_vertical(self) -> None:
+        usados = {v: sorted(str(tipo) for tipo, _ in t.TRABALHO.values()) for v, t in TABELAS.items()}
+        self.assertEqual(
+            usados,
+            {
+                "vendedor": ["commit", "commit", "confirm", "info", "info", "info", "info", "menu", "read", "reply"],
+                "servicos": ["collect", "commit", "commit", "commit", "confirm", "info", "info"],
+                "dono": ["info", "reply"],
+            },
+        )
+
+    def test_o_catalogo_e_fechado_nos_sete_tipos(self) -> None:
+        self.assertEqual(
+            {str(t) for t in TipoDeNo}, {"info", "commit", "confirm", "collect", "read", "reply", "menu"}
+        )
+
+
+class TestOCatalogoRecusaAoCarregar(unittest.TestCase):
+    """Um tipo fora do catalogo, ou um parametro que nao seja identificador, recusa."""
+
+    def test_um_tipo_fora_do_catalogo_recusa(self) -> None:
+        with self.assertRaisesRegex(GrafoIncoerenteError, "fora do catalogo: 'propose'"):
+            derivar_arestas({"a": "a"}, {"a": ("propose", {})})
+
+    def test_um_parametro_que_nao_e_identificador_recusa(self) -> None:
+        for valor in ("state['carrinho'] is not None", "Tools_Read", "", 3, lambda estado: "b"):
+            with self.subTest(valor=valor):
+                with self.assertRaisesRegex(GrafoIncoerenteError, "nao e um identificador"):
+                    derivar_arestas({"a": "a"}, {"a": (TipoDeNo.READ, {"segue": valor, "falha": "c"})})
+
+    def test_uma_chave_ou_um_destino_que_nao_e_identificador_recusa(self) -> None:
+        with self.assertRaisesRegex(GrafoIncoerenteError, "nao e um identificador"):
+            derivar_arestas({"intent == 'x'": "a"}, {"a": (TipoDeNo.INFO, {})})
+        with self.assertRaisesRegex(GrafoIncoerenteError, "nao e um identificador"):
+            derivar_arestas({"a": "a"}, {"a": (TipoDeNo.CONFIRM, {"segue": "b", "extras": {"x": "b if y else c"}})})
+
+    def test_um_parametro_a_mais_ou_a_menos_ou_com_outra_forma_recusa(self) -> None:
+        for parametros in ({"segue": "b"}, {"segue": "b", "falha": "c", "tool": "get_price_stock"}):
+            with self.subTest(parametros=parametros):
+                with self.assertRaisesRegex(GrafoIncoerenteError, "pede os parametros"):
+                    derivar_arestas({"a": "a"}, {"a": (TipoDeNo.READ, parametros)})
+        with self.assertRaisesRegex(GrafoIncoerenteError, "forma do parametro"):
+            derivar_arestas({"a": "a"}, {"a": (TipoDeNo.CONFIRM, {"segue": "b", "extras": "c"})})
+
+    def test_uma_chave_do_extras_igual_a_uma_do_tipo_recusa(self) -> None:
+        for chave in ("go", "stale"):
+            with self.subTest(chave=chave), self.assertRaisesRegex(GrafoIncoerenteError, "chaves repetidas"):
+                derivar_arestas(
+                    {},
+                    {
+                        "c": (TipoDeNo.CONFIRM, {"segue": "a", "extras": {chave: "b"}}),
+                        "a": (TipoDeNo.INFO, {}),
+                        "b": (TipoDeNo.INFO, {}),
+                    },
+                )
+
+    def test_um_destino_interno_do_esqueleto_recusa(self) -> None:
+        for handles, trabalho in (
+            ({"human": "handoff_wait"}, {}),
+            ({}, {"c": (TipoDeNo.CONFIRM, {"segue": "send", "extras": {}})}),
+            ({}, {"r": (TipoDeNo.READ, {"segue": "r", "falha": "guard_out"})}),
+        ):
+            with self.subTest(handles=handles, trabalho=trabalho), self.assertRaisesRegex(GrafoIncoerenteError, "entradas do esqueleto"):
+                derivar_arestas(handles, trabalho)
+
+    def test_a_tabela_real_recusa_ao_carregar_o_modulo(self) -> None:
+        """A fonte do `arestas.py` do Vendedor com um tipo fora do catalogo nao carrega."""
+        fonte = inspect.getsource(tabela_do_vendedor)
+        self.assertIn('"tools_read": (TipoDeNo.INFO, {}),', fonte)
+        estragada = fonte.replace('"tools_read": (TipoDeNo.INFO, {}),', '"tools_read": ("propose", {}),')
+        espaco = {"__name__": f"{tabela_do_vendedor.__package__}._ensaio", "__package__": tabela_do_vendedor.__package__}
+        exec(compile(fonte, "<arestas>", "exec"), dict(espaco))  # o controlo: a fonte intacta carrega
+        with self.assertRaisesRegex(GrafoIncoerenteError, "fora do catalogo"):
+            exec(compile(estragada, "<arestas>", "exec"), dict(espaco))
 
 
 class TestSemNomeDeVertical(unittest.TestCase):

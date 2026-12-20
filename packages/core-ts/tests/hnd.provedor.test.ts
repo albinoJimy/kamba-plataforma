@@ -44,6 +44,7 @@ import {
   SQL_GUARDAR_CONTA,
   SQL_HANDOFF_POR_ID,
   SQL_MARCAR_ABERTA,
+  SQL_CANCELAR_FALHADA,
   SQL_MARCAR_DEGRADADA,
   SQL_MARCAR_RESOLVER,
   SQL_PASSAGEM_DA_CONVERSA,
@@ -126,6 +127,7 @@ class BaseFalsa {
       [SQL_HANDOFF_POR_ID, "por_id"],
       [SQL_MARCAR_ABERTA, "marcar_aberta"],
       [SQL_MARCAR_DEGRADADA, "marcar_degradada"],
+      [SQL_CANCELAR_FALHADA, "cancelar_falhada"],
       [SQL_FECHAR, "fechar"],
       [SQL_GUARDAR_CONTA, "guardar_conta"],
       [SQL_CONTA, "conta"],
@@ -174,6 +176,12 @@ class BaseFalsa {
       if (linha === undefined || !permitidos.includes(linha.status)) return linhas([]);
       linha.external_id = String(valores[2]);
       linha.status = "waiting";
+      return linhas([{ handoff_id: linha.handoff_id, status: linha.status }]);
+    }
+    if (nome === "cancelar_falhada") {
+      const linha = this.handoffs.get(String(valores[1]));
+      if (linha === undefined || linha.status !== "waiting" || linha.external_id) return linhas([]);
+      linha.status = "cancelled";
       return linhas([{ handoff_id: linha.handoff_id, status: linha.status }]);
     }
     if (nome === "marcar_degradada") {
@@ -320,10 +328,19 @@ class ProvedorFalso {
   fechos = 0;
   emBaixo = false;
   readonly aberturas: AberturaNoProvedor[] = [];
+  /** KAM-378: a conta que não se cria (o `SemPrivilegioError` do anfitrião). */
+  recusaDaConta: Error | null = null;
+  /** KAM-378: uma recusa que não é indisponibilidade (o 422 do contacto), antes de criar nada. */
+  recusa: Error | null = null;
+  /** KAM-378: a conversa nasce lá fora e a nota falha a seguir, com este erro. */
+  falhaDepoisDeCriar: Error | null = null;
+  /** As conversas que existem de facto no provedor (a `conversasAbertas` conta tentativas). */
+  conversasLaFora = 0;
 
   readonly criarConta = async (_tenantId: string): Promise<ContaCriada> => {
     this.contasCriadas += 1;
     if (this.emBaixo) throw new ProvedorIndisponivelError("criarConta: sem resposta");
+    if (this.recusaDaConta !== null) throw this.recusaDaConta;
     return {
       conta: {
         accountId: 10 + this.contasCriadas,
@@ -358,6 +375,9 @@ class ProvedorFalso {
     this.antesDeAbrir?.();
     this.conversasAbertas += 1;
     if (this.emBaixo) throw new ProvedorIndisponivelError("abrirConversa: sem resposta");
+    if (this.recusa !== null) throw this.recusa;
+    this.conversasLaFora += 1;
+    if (this.falhaDepoisDeCriar !== null) throw this.falhaDepoisDeCriar;
     this.aberturas.push(abertura);
     return `cw-${this.conversasAbertas}`;
   };
@@ -651,6 +671,116 @@ describe("a abertura da passagem (criterio 4)", () => {
     await hnd.openHandoff(pedido());
     assert.equal(provedor.aberturas[0]?.resumo, "Cliente quer trocar o tamanho.");
     assert.equal(provedor.aberturas[0]?.handoffId, "h_abc");
+  });
+});
+
+/** O erro do cliente do Chatwoot, com a mesma forma (`name` e `estado`), sem o importar. */
+class RecusaDoProvedor extends Error {
+  readonly estado: number;
+  constructor(estado: number, detalhe: string) {
+    super(`/contacts respondeu ${estado}: ${detalhe}`);
+    this.name = "RespostaInesperadaError";
+    this.estado = estado;
+  }
+}
+
+describe("a recusa do provedor fecha a passagem (KAM-378)", () => {
+  it("**um 422 nao deixa a passagem waiting**: fica cancelled, sem conversa, e o erro sobe", async () => {
+    const { hnd, bd, provedor, fila } = montar();
+    await hnd.ensureAccount(TENANT);
+    provedor.recusa = new RecusaDoProvedor(422, "Identifier has already been taken");
+
+    await assert.rejects(hnd.openHandoff(pedido()), /respondeu 422/);
+
+    assert.equal(bd.handoffs.get("h_abc")?.status, "cancelled", "uma waiting sem conversa cala o cliente");
+    assert.ok(!bd.handoffs.get("h_abc")?.external_id);
+    assert.equal(fila.jobs.size, 0, "uma recusa nao se resolve a repetir: nada vai para a fila");
+  });
+
+  it("o motivo fica no registo: a classe e o estado, sem a mensagem", async () => {
+    const { hnd, provedor, registo } = montar();
+    await hnd.ensureAccount(TENANT);
+    provedor.recusa = new RecusaDoProvedor(422, "chave 0123abcd");
+
+    await assert.rejects(hnd.openHandoff(pedido()));
+
+    const linha = registo.find((l) => l["outcome"] === "handoff_falhou");
+    assert.equal(linha?.["error_code"], "RespostaInesperadaError_422");
+    assert.ok(!JSON.stringify(registo).includes("0123abcd"), "a mensagem pode levar a chave do contacto");
+  });
+
+  it("**o pedido seguinte chama o provedor**: nenhuma passagem fica a espera da conversa", async () => {
+    // O `SQL_PALAVRA_DA_CONVERSA` do AGR so ve as `waiting`: sem nenhuma, o pedido seguinte
+    // (outro `handoff_id`, que muda a cada mensagem) volta a chegar ao `openHandoff`.
+    const { hnd, bd, provedor } = montar();
+    await hnd.ensureAccount(TENANT);
+    provedor.recusa = new RecusaDoProvedor(422, "x");
+    await assert.rejects(hnd.openHandoff(pedido()));
+    assert.equal([...bd.handoffs.values()].filter((l) => l.status === "waiting").length, 0);
+
+    provedor.recusa = null;
+    const segunda = await hnd.openHandoff(pedido({ handoffId: "h_def" }));
+
+    assert.equal(segunda.estado, "waiting");
+    assert.equal(segunda.externalId, "cw-2");
+    assert.equal(provedor.conversasLaFora, 1);
+  });
+
+  it("**uma conta que nao se obtem tambem fecha a passagem** (o ensureAccount dentro do try)", async () => {
+    const { hnd, bd, provedor } = montar();
+    provedor.recusaDaConta = new Error("sem privilegio para criar a conta");
+    await assert.rejects(hnd.openHandoff(pedido()), /sem privilegio/);
+    assert.equal(bd.handoffs.get("h_abc")?.status, "cancelled");
+  });
+
+  it("o provedor em baixo ao criar a conta degrada, e nao deixa waiting", async () => {
+    const { hnd, bd, fila, provedor } = montar();
+    provedor.emBaixo = true;
+    const r = await hnd.openHandoff(pedido());
+    assert.equal(r.estado, "degraded");
+    assert.equal(bd.handoffs.get("h_abc")?.status, "degraded");
+    assert.ok(fila.jobs.has("abertura:h_abc"));
+  });
+
+  it("um erro sem estado HTTP regista so a classe", async () => {
+    const { hnd, provedor, registo } = montar();
+    await hnd.ensureAccount(TENANT);
+    provedor.recusa = new TypeError("forma inesperada");
+    await assert.rejects(hnd.openHandoff(pedido()), TypeError);
+    assert.equal(registo.find((l) => l["outcome"] === "handoff_falhou")?.["error_code"], "TypeError");
+  });
+});
+
+describe("a falha a meio da abertura, medida (KAM-378, criterio 4)", () => {
+  it("**a nota recusada depois da conversa criada deixa uma conversa orfa la fora**", async () => {
+    // A conversa existe no provedor, mas o `abrirConversa` levanta antes de devolver o id: do
+    // nosso lado nada a aponta. Com a recusa, a passagem fecha; a conversa fica la em Pendentes,
+    // sem o `abrirAosAgentes`, e uma resposta de um colega nela nao chega ao cliente.
+    const { hnd, bd, provedor } = montar();
+    await hnd.ensureAccount(TENANT);
+    provedor.falhaDepoisDeCriar = new RecusaDoProvedor(422, "nota");
+
+    await assert.rejects(hnd.openHandoff(pedido()));
+
+    assert.equal(provedor.conversasLaFora, 1);
+    assert.equal(bd.handoffs.get("h_abc")?.status, "cancelled");
+    assert.ok(!bd.handoffs.get("h_abc")?.external_id, "a passagem nao aponta para a conversa que ficou");
+    assert.deepEqual(provedor.abertasAosAgentes, []);
+  });
+
+  it("**com o provedor indisponivel a meio, a reabertura cria uma segunda conversa**", async () => {
+    // O `shortcut` do `reabrir`, medido: duas conversas la fora, a passagem aponta para a segunda.
+    const { hnd, bd, provedor } = montar();
+    await hnd.ensureAccount(TENANT);
+    provedor.falhaDepoisDeCriar = new ProvedorIndisponivelError("nota: sem resposta");
+    const aberta = await hnd.openHandoff(pedido());
+    assert.equal(aberta.estado, "degraded");
+
+    provedor.falhaDepoisDeCriar = null;
+    const externo = await hnd.reabrir(TENANT, "h_abc", CONTACTO, "resumo");
+
+    assert.equal(provedor.conversasLaFora, 2, "a primeira ficou orfa: o defeito do shortcut");
+    assert.equal(bd.handoffs.get("h_abc")?.external_id, externo);
   });
 });
 

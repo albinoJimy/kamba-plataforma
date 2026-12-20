@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.97 |
+| Versão | 1.98 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -6832,3 +6832,4 @@ Medido na árvore do ramo `feature/KAM-344-projecto-kamba-no-cofre`, sobre a `ma
 | 1.95 | Dezembro 2026 | **KAM-370** acrescentado, da medição viva em `staging` (G3) que o KAM-366 e o KAM-367 deixaram por fazer. Liga um consumidor em tempo de execução ao gate de go-live do KAM-366 e mede-o vivo, mede o handoff, o concierge e a revogação do off-boarding do KAM-367 contra um Chatwoot em execução, e reconfirma a HIPÓTESE do KAM-294 (medida a 200 na evidência do KAM-233). **Por implementar — ticket para revisão do fundador.** Depende do KAM-366 e do KAM-367, com o `Bloqueia` recíproco dos dois actualizado. Escrito como KAM-368 e renumerado para KAM-370 na integração, depois de fundido o #467. | Equipa KAMBÁ |
 | 1.96 | Dezembro 2026 | **KAM-371** acrescentado, da activação do gate de go-live (opção A do fundador de 2026-12-17): um consumidor em tempo de execução para `exigir_go_live` (KAM-069) na transição do tenant para `ativo`, nos semeadores `db/loja_staging.py` e `db/semente_dev.py` antes do `advance_case`, com o `kamba_core` trazido à imagem `db/Dockerfile` por `PYTHONPATH` (sem dependências novas). **Por fundir — para revisão do fundador.** Sem dependências; `Bloqueia` o KAM-370, cujo `Dependências` ganha o KAM-371. Assenta sobre o KAM-370 (#468), gama contígua. ADR-L017; alternativas B e C mortas. | Equipa KAMBÁ |
 | 1.97 | Dezembro 2026 | **KAM-371 fechado**: a secção de verificação com a evidência do #470, e `docs/evidencia/KAM-371.md`. A corrida viva do semeador fica no KAM-370. | Equipa KAMBÁ |
+| 1.98 | Dezembro 2026 | **KAM-370 fechado**: o go-live vivo pelo estado do tenant (emenda do critério 1, opção A do fundador), a revogação viva com a HIPÓTESE do KAM-294 reconfirmada, e o handoff vivo depois do KAM-376; o concierge passa ao KAM-377 (o `postDraft` nunca foi escrito) e a falha a meio do handoff ao KAM-378. | Equipa KAMBÁ (redigido por agente) |

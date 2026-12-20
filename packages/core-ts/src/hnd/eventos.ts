@@ -67,6 +67,13 @@ export const EVENTOS_SEM_EFEITO: ReadonlySet<string> = new Set([
  */
 export const ATRIBUTO_DO_HANDOFF = "handoffId";
 
+/**
+ * O atributo da conversa do concierge no provedor: o `conversation_id` da conversa KAMBÁ
+ * (KAM-377, decisão D2). Em *camelCase*, pela razão do `ATRIBUTO_DO_HANDOFF`. Uma conversa
+ * com ele e sem `handoffId` é a do rascunho, e o `lerAcontecimento` não a trata.
+ */
+export const ATRIBUTO_DA_CONVERSA = "kambaConversationId";
+
 /** O corpo de um *callback*, como ele chega: JSON já descodificado. */
 export type Corpo = Readonly<Record<string, unknown>>;
 
