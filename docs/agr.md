@@ -1868,7 +1868,7 @@ normal» quer dizer na prática.
 ### Sub-grafo **do** grafo, e não um segundo grafo compilado
 
 «Sub-grafo LangGraph» lê-se como nós e arestas alcançáveis só em modo degradado,
-na mesma tabela de `arestas.py` e com `fonte: KAM-037`. Um segundo `build_graph`
+na mesma tabela de `arestas.py` (com `fonte: KAM-037` até ao KAM-374; desde então as arestas derivam-se do tipo de cada nó, e o `degraded_menu` é do tipo `menu`). Um segundo `build_graph`
 foi pesado e recusado, e a razão é o *checkpointer*: os dois grafos partilham o
 `thread_id` (§12), pelo que invocar o segundo depois de o primeiro ter escrito um
 *checkpoint* parcial punha dois esquemas de canais sobre o mesmo *thread* — e a

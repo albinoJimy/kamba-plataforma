@@ -24,8 +24,8 @@ registada em `docs/dividas-documentais.md`.
 ## Nao e um grafo compilado a parte, e a razao e o *checkpointer*
 
 «Sub-grafo» le-se como **sub-grafo do grafo do Vendedor**: nos e arestas que so
-sao alcancaveis em modo degradado, na mesma tabela de `arestas.py` e com `fonte`
-propria. Um segundo `build_graph` compilado era uma tentacao, e foi medido o que
+sao alcancaveis em modo degradado, na mesma tabela de `arestas.py` (com `fonte`
+propria ate ao KAM-374, que as passou a derivar do tipo de cada no). Um segundo `build_graph` compilado era uma tentacao, e foi medido o que
 custava: os dois grafos partilham o `thread_id` do LangGraph (§12), pelo que
 invocar o segundo depois de o primeiro ter escrito um *checkpoint* parcial punha
 dois esquemas de canais sobre o mesmo *thread* — e a degradacao a meio de um
