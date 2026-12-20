@@ -71,7 +71,8 @@ from .conversa import leitor, leitor_da_loja, leitor_de_contacto, leitor_de_pape
 from .dono.accoes import PortaDeConfirmacao
 from .handoff.autenticacao import verificador
 from .concierge.politica import PoliticaDeConcierge
-from .concierge.portas import ProvedorDeRascunhoPorLigar
+from .concierge.hnd import RascunhoDoHnd
+from .concierge.portas import PortaDeRascunho, ProvedorDeRascunhoPorLigar
 from .concierge.rascunho import ServicoDeRascunho
 from .concierge.servico import Decisor
 from .degradacao import DetectorDeDegradacao
@@ -215,6 +216,12 @@ def _modos_do_hnd(credencial: Callable[[], str]) -> ModosDoHnd | None:
     """A `PortaDeModos` pelo mesmo anfitriao (KAM-329, criterio 5). Sem ele, a pausa fica por ligar."""
     base = os.environ.get(VARIAVEL_DO_HND, "").strip()
     return ModosDoHnd(base=base, credencial=credencial) if base else None
+
+
+def _rascunho_do_hnd(credencial: Callable[[], str]) -> PortaDeRascunho:
+    """O `postDraft` pelo mesmo anfitriao (KAM-377). Sem ele, o por-ligar levanta e o prazo fecha."""
+    base = os.environ.get(VARIAVEL_DO_HND, "").strip()
+    return RascunhoDoHnd(base=base, credencial=credencial) if base else ProvedorDeRascunhoPorLigar()
 
 
 def _executores_do_comercio(cliente: ClienteDoCom | None) -> dict[str, Any]:
@@ -1033,7 +1040,7 @@ def main() -> int:
         ),
         "rascunho": ServicoDeRascunho(
             abrir_ligacao=ligar_para_concierge,
-            provedor=ProvedorDeRascunhoPorLigar(),
+            provedor=_rascunho_do_hnd(credencial_do_hnd),
             metricas=METRICAS,
         ),
         "degradacao": DetectorDeDegradacao(admissao=admissao, metricas=METRICAS),

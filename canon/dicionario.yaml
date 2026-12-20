@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.194"
+versao_dicionario: "1.195"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -9286,6 +9286,48 @@ entradas:
       - "ON"
       - "CONFLICT"
       - "_resumo"
+    variantes_literais: []
+  - seccao: "3.34"
+    conceito: "Rota do postDraft no HND"
+    canonico: "POST /internal/rascunho"
+    literais: []
+    nomes:
+      - "postDraft"
+    nomes_nota:
+      - "RascunhoDoHnd"
+      - "x"
+      - "kamba"
+      - "interno"
+      - "tenant_id"
+      - "contact_id"
+      - "conversation_id"
+      - "draft_id"
+      - "texto"
+      - "pergunta"
+      - "external_id"
+      - "RascunhoIndisponivel"
+    variantes_literais: []
+  - seccao: "3.34"
+    conceito: "Conversa do concierge no provedor"
+    canonico: "atributo kambaConversationId"
+    literais:
+      - "kambaConversationId"
+    nomes:
+      - "kambaConversationId"
+    nomes_nota:
+      - "resolved"
+      - "handoffId"
+      - "rascunho"
+      - "draft_id"
+    variantes_literais: []
+  - seccao: "3.34"
+    conceito: "Comandos do operador"
+    canonico: "/aprovar, /editar <motivo> <texto>, /rejeitar <motivo>"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "pendente"
+      - "motivo"
     variantes_literais: []
   - seccao: "3.34"
     conceito: "Política activa sem serviço ligado"

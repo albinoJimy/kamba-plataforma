@@ -160,3 +160,21 @@ export {
   type ConfiguracaoDoProvisionamento,
   type Transporte,
 } from "./chatwoot.ts";
+
+export {
+  CAMINHO_DA_DECISAO,
+  DecisaoIndisponivelError,
+  MOTIVOS_DO_RASCUNHO,
+  RESPOSTAS_AO_OPERADOR,
+  TECTO_DO_TEXTO,
+  clienteDaDecisao,
+  lerComando,
+  lerNotaDoOperador,
+  marcaDoRascunho,
+  notaDoRascunho,
+  type Comando,
+  type DesfechoDaDecisao,
+  type NotaDoOperador,
+  type PedidoDeDecisao,
+} from "./rascunho.ts";
+export { ATRIBUTO_DA_CONVERSA } from "./eventos.ts";

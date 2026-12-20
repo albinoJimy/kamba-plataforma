@@ -94,6 +94,11 @@ class PortaDeRascunho(Protocol):
     de atravessar — e o que o operador le —, mas o resto do estado nao, e o que
     atravessa e so isto.
 
+    **E a ultima mensagem do cliente** (`pergunta`, KAM-377, decisao D3 do
+    fundador): sem ela o operador nao consegue julgar o rascunho, e a nossa base
+    nao guarda o texto das mensagens (a `0008`). E o mesmo texto que o espelho ja
+    leva ao Chatwoot numa passagem.
+
     Levanta `RascunhoIndisponivel` quando o provedor nao aceitou.
     """
 
@@ -106,11 +111,12 @@ class PortaDeRascunho(Protocol):
         conversation_id: str,
         texto: str,
         motivos: tuple[str, ...],
+        pergunta: str = "",
     ) -> str: ...
 
 
 class ProvedorDeRascunhoPorLigar:
-    """O `postDraft` do HND, por ligar. O provedor HTTP nao existe no AGR.
+    """O `postDraft` sem anfitriao do HND (sem `KAMBA_HND_URL`). O HTTP e o `RascunhoDoHnd` (KAM-377).
 
     **Levanta `RascunhoIndisponivel`**, que e a degradacao que o
     `docs/tecnica/01` §11.5 escreve para «Chatwoot indisponivel» e que o
