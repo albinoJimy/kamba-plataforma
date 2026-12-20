@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.70 |
+| Versão | 1.71 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -8313,7 +8313,7 @@ Um enum fechado dos tipos de nó de trabalho, cada um com parâmetros só identi
 - [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
 - [x] Revisão adversarial uma vez, com os achados resolvidos, no PR deste ticket.
 - [x] Gates do eixo verdes; backlog, referências e contagens conformes.
-- [ ] Medido em *staging* depois de fundir (G3): as três verticais respondem como antes. Por medir: só se aplica em *staging* o que já fundiu (KAM-350).
+- [x] Medido em *staging* depois de fundir (G3): as três verticais respondem como antes. Medido a 2026-12-20 sobre a release 126 (`dd965557`, o KAM-377, que contém o `9baf1b9e` deste ticket; a 125 foi ultrapassada antes de a medir), `staging=implantado` no ConfigMap `kamba-release`. **O código:** no Pod do AGR (`agr@sha256:4d7bcd20…`), o `TipoDeNo` e o `derivar_arestas` em `kamba_agr/esqueleto.py` e o `derivar_arestas` nas três `arestas.py`; o `KAMBA_COMMIT_SHA` não prova nada, porque vem do Secret. **Os grafos:** compilados dentro do Pod com `kubectl exec deploy/agr -- python -` e comparados com os de `c4347068` (o commit anterior ao ticket): nós, arestas directas, `path_map` de cada encaminhador e desenho **iguais** nas três verticais (vendedor 50, servicos 47, dono 34). Difere só a ordem de registo dos ramos, já vista antes de fundir. **A G2:** o Job `kamba-release/puxar-29962840` deu `resultado: passou` na jornada `01ee47d331f4` (o PARAR, o humano e o prazo, com I1 e I3 verdes, `orfas` 0 e a limpeza com 0 contactos restantes). O aceite da Graph e a reactivação do PARAR continuam por medir, por causa do destino sintético.
 
 ### Handoff para Claude Code
 
@@ -8514,3 +8514,4 @@ Os ids com dígitos nos rótulos só saem por fact citado (ADR-007).
 | 1.68 | Dezembro 2026 | **KAM-373** implementado (PR por fundir): o `montar_grafo` de `kamba_agr/esqueleto.py` monta o esqueleto das três verticais uma só vez e valida ao construir, com as três guardas (colisão, contagem e piso do §21.4) no construtor e o esqueleto (27 arestas) declarado uma vez e conferido em cada tabela; os seis critérios marcados com a evidência no bloco. Decisões do fundador de 2026-12-19: a leitura do critério 1 aceite (as linhas do esqueleto ficam nas tabelas até ao KAM-374), o nome `montar_grafo` no título, e o **KAM-373**, o **KAM-374** e o **KAM-375** na Fase 1 (Piloto) (o do KAM-375 entra aqui: o commit de fase do #478 ficou fora da `main`); a contagem passa a 34 na Fase 1 e 0 por calibrar; as caixas da DoD de fase e prioridade dos três ficam marcadas. | Equipa KAMBÁ (redigido por agente) |
 | 1.69 | Dezembro 2026 | **KAM-374** implementado (PR por fundir): o catálogo fechado dos tipos de nó de trabalho (sete, `TipoDeNo`) e as arestas derivadas pelo `derivar_arestas` de `kamba_agr/esqueleto.py`, com os grafos compilados das três verticais iguais aos de antes; as decisões D1 a D3 do fundador de 2026-12-19 no bloco, a secção de verificação, e uma nota nos blocos do KAM-031 e do KAM-035 a dizer que a contagem passou a ser por tipo e por banda. | Equipa KAMBÁ (redigido por agente) |
 | 1.70 | Dezembro 2026 | **KAM-373** fechado: o bloco ganha a «Verificação dos Critérios de Aceitação», com a evidência que estava no corpo do #479 (fundido em `1cf7766a`), medida outra vez sobre a árvore fundida (15 ensaios do esqueleto, `reuse_metric` 94,04% com `fluxo 0`, a suite do AGR). As três caixas da DoD que faltavam ficam marcadas com a evidência nomeada: os critérios, a revisão adversarial (um `CONFIRMADO` corrigido em `b151c146` e dois `MORTO`) e os gates. | Equipa KAMBÁ (redigido por agente) |
+| 1.71 | Dezembro 2026 | **KAM-374** medido em *staging* (G3) depois da fusão (#484, `9baf1b9e`), sobre a release 126 (`dd965557`): o código do catálogo está dentro do Pod do AGR, os grafos compilados das três verticais são iguais aos de `c4347068`, e a G2 do Job `puxar-29962840` passou; a caixa de *staging* da DoD fica marcada com a evidência. | Equipa KAMBÁ (redigido por agente) |
