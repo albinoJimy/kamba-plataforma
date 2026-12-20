@@ -303,6 +303,9 @@ export interface ClienteDoProvedor {
    * Cria também, antes dela, o **contacto** — o provedor quer o `source_id` de
    * um `contact_inbox` que ele próprio emitiu, e isso só se sabe depois de o
    * criar (medido: um valor inventado responde 404).
+   *
+   * **Idempotente por `handoffId`** (KAM-379): a conversa que uma tentativa anterior deixou
+   * aberta reencontra-se pelo atributo, e uma nota recusada fecha a que se criou.
    */
   abrirConversa(abertura: AberturaNoProvedor): Promise<string>;
   /**
