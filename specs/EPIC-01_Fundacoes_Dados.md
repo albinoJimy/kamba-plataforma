@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Fundações e Dados |
-| Versão | 1.82 |
+| Versão | 1.83 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -138,7 +138,7 @@ KAM-144.
 | [KAM-326](tickets/KAM-326.md) | O `conversation.mode_changed` perde a distinção entre o dono e um humano: a v3 com os quatro modos da conversa | fix | S | P1 | KAM-007, KAM-018 |
 | [KAM-335](tickets/KAM-335.md) | O gate 5 (integração) não tem dono: os serviços contra Postgres, fila e armazenamento reais, em contentores | chore | M | P1 | KAM-002 |
 | [KAM-336](tickets/KAM-336.md) | A regra da `fase` das migrações só se mede depois da fusão: levá-la ao CI de PR | chore | S | P2 | KAM-002, KAM-328 |
-| [KAM-345](tickets/KAM-345.md) | Cada ticket do fluxo do cliente reinventa o seu contador, a sua pausa e o seu texto: os dez padrões partilhados em proposta (ADR-L015), os *hooks* de edição e a skill de domínio | chore | M | P1 | — |
+| [KAM-345](tickets/KAM-345.md) | Cada ticket do fluxo do cliente reinventa o seu contador, a sua pausa e o seu texto: os treze padrões partilhados (ADR-L015), os *hooks* de edição e a skill de domínio | chore | M | P1 | — |
 | [KAM-347](tickets/KAM-347.md) | A revisão só via o diff e ninguém era dono da jornada do cliente: a estação «jornada do cliente», os padrões de 2026-12-14 e a regra de que cada incidente fecha com o seu portão | chore | S | P1 | KAM-162 |
 | [KAM-348](tickets/KAM-348.md) | Um ticket do fluxo do cliente fundiu com a caixa de `staging` vazia e contou como feito: o G3 lê-o por máquina, em aviso | chore | S | P1 | KAM-347 |
 | [KAM-349](tickets/KAM-349.md) | As dívidas que exigem código ficam no registo documental sem dono nem prazo: o G4 lê-as por máquina, em aviso | chore | S | P1 | KAM-142 |
@@ -259,3 +259,4 @@ KAM-144.
 | 1.80 | Dezembro 2026 | **KAM-345, depois da fusão:** o `filemap.py` da skill `conversa-do-cliente` passa a importar as superfícies do G3 em vez de as copiar, e o FILEMAP regenera-se (170 ficheiros); a prosa do bloco, da skill e do `ADR-L015` deixa de dar a estrutura E1–E7 como por fundir. **O fundador aprovou o `ADR-L015` a 2026-12-15** («ADR aprovado»): passa a Aceite, e o bloco regista a decisão. O índice dos ADRs volta a atribuí-lo ao KAM-345, que a renumeração do #429 tinha passado a KAM-346. As referências da skill (`acontecimentos.md`, `superficies.md`) voltam a ser conferidas contra a `main` em `e8141ddb`, depois das correcções do vendedor (#432, #433): cinco desvios **FECHADOS** (a degradação, o PARAR, «cancelar», o primeiro contacto e a falha do AGR), os outros mantêm-se, e as linhas foram actualizadas. | Equipa KAMBÁ |
 | 1.81 | Dezembro 2026 | **KAM-350, defeito depois da fusão:** a guarda da principal precisava do `git`, e a imagem de release não o tem; o `puxar` de `staging` recusava todas as corridas. Na árvore da release (sem `.git`, com o `release.json`) a principal prova-se pela atestação do *workflow* de `main`. O bloco ganha o incidente na forma da E7 e o ensaio que o teria apanhado. | Equipa KAMBÁ |
 | 1.82 | Dezembro 2026 | Escrita como 1.80 e renumerada para 1.82 na integração, depois do KAM-345 e do KAM-350. **KAM-352** acrescentado e entregue no mesmo PR, pela decisão do fundador de 2026-12-14 sobre a E4 da estrutura anti-bloqueio do cliente: quatro verificações do fluxo (ids de contador, registo dos textos, palavras com dois sentidos, recusas sem registo), em aviso no gate 3c, com canário. O `Bloqueia` do KAM-345 e do KAM-348 ganha o KAM-352. | Equipa KAMBÁ |
+| 1.83 | Dezembro 2026 | **KAM-345:** o título passa de «dez» a «treze padrões», com a extensão P11–P13 do ADR-L015 aprovada pelo fundador a 2026-12-18 (verticais como configuração: KAM-373, KAM-374 e KAM-375). | Equipa KAMBÁ (redigido por agente) |
