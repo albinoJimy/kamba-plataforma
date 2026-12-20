@@ -6,7 +6,7 @@
 | Data | 2026-12-14 |
 | Ticket | [KAM-345](../../specs/tickets/KAM-345.md) — os treze padrões, os *hooks* de edição (P8) e a skill de domínio (P9) |
 | Âmbito | Local (ver [`README.md`](README.md)): o código que fala com o cliente de WhatsApp — `packages/core-ts/src/{chr,consentimento,modos,hnd,outbound,resposta}/`, `services/agr/src/kamba_agr/` (os nós, o concierge, o *handoff*) e `services/worker-canal/src/`. Não muda nenhum *gate*, nenhum contrato de evento e nenhuma tabela |
-| Decisores | **O fundador, a 2026-12-15** («ADR aprovado») |
+| Decisores | **O fundador, a 2026-12-15** («ADR aprovado»: P1–P10), **a 2026-12-18** («Adr aprovado»: a extensão P11–P13; e a parte de contrato do P13, opções A da ANALISE-55) e **a 2026-12-19** (a forma do P11 no KAM-373 e a do P12 no KAM-374) |
 | ADRs canónicos aplicáveis | — |
 | Documentos aplicáveis | [`../../.claude/skills/conversa-do-cliente/SKILL.md`](../../.claude/skills/conversa-do-cliente/SKILL.md) (P9, com as invariantes I1–I4 e a tabela acontecimento → comportamento); [`../../.claude/hooks/padroes_e8.py`](../../.claude/hooks/padroes_e8.py) (P8); a estação «jornada do cliente» da `software-factory` (E5, por fundir a 2026-12-14) |
 | Substitui | — |
@@ -41,7 +41,8 @@ resolvem-no o P2, o P3 e o P4.
 ## Decisão
 
 Treze padrões. Os dez primeiros (P1–P10), aprovados pelo fundador a 2026-12-15, nascem da análise
-do fluxo do cliente de 2026-12-14; o **P11 ao P13**, aprovados a 2026-12-18, são a extensão
+do fluxo do cliente de 2026-12-14; o **P11 ao P13**, aprovados a 2026-12-18 na direcção e no catálogo (a forma de cada um decide-se
+no ticket que o constrói), são a extensão
 «verticais como configuração» do mesmo KAM-345, e dizem como a vertical se monta a partir de
 tabelas em vez de código remontado à mão. Cada um diz o defeito que fecha, a forma do componente
 e a regra que o impõe. Os caminhos são os que o P8 lê, no P1 e no P3, para saber quando passa de
@@ -190,16 +191,16 @@ aviso a recusa: quem construir o componente põe-no lá.
 ### P11 — `montar_grafo` parametrizado pelas tabelas da vertical
 
 - **Fecha:** os três `grafo.py` quase idênticos — `services/agr/src/kamba_agr/verticais/{vendedor,servicos,dono}/grafo.py` —, cada um a remontar o mesmo esqueleto à mão e a levar o seu `_conferir_coerencia`. Qualquer correcção ao esqueleto reescreve-se três vezes, e é aí que uma vertical fica para trás.
-- **Forma:** uma função partilhada em `kamba_agr` que recebe as três tabelas da vertical (`nos`, `arestas`, `encaminhadores`) e os `deps`, e monta o esqueleto fixo (`ingest→[stt]→guard_in→classify→{trabalho}→compose→validate→guard_out→send`, mais `handoff_*`, `draft_*` e `degraded_menu`) **uma só vez**. O `_conferir_coerencia` passa a ser do construtor, não de cada vertical. Nenhum nome de vertical no corpo do construtor.
+- **Forma:** uma função partilhada em `kamba_agr` que recebe as três tabelas da vertical (`nos`, `arestas`, `encaminhadores`) e os `deps`, e monta o esqueleto fixo (`ingest→[stt]→guard_in→classify→{trabalho}→compose→validate→guard_out→send`, mais `handoff_*` e `draft_*`) **uma só vez**. O `_conferir_coerencia` passa a ser do construtor, não de cada vertical. Nenhum nome de vertical no corpo do construtor.
 - **Regra:** a função **valida ao construir** (como o P2) — tabelas que não casam com o esqueleto recusam o arranque. O `tools/reuse_metric` (§5.4(d)) e o KAM-039 (a regra de dois, ≥70% de reuso) continuam a provar que o núcleo não despacha por vertical.
 - **Construído** no KAM-373 (#479), com o nome `montar_grafo`: `construir_grafo` colidia com um parâmetro de `registo/validar.py`. Por decisão do fundador de 2026-12-19, o `degraded_menu` fica fora do esqueleto, porque só uma vertical o tem.
 
 ### P12 — Catálogo fechado dos tipos de nó de trabalho, arestas derivadas
 
-- **Fecha:** a tabela `ARESTAS` do vendedor (42 arestas à mão — CONFIRMADO em `services/agr/src/kamba_agr/verticais/vendedor/arestas.py`, «as quarenta e duas do §7.3») e a banda dos nós de trabalho reescrita por vertical. Cada vertical desenha e liga à mão os seus nós de trabalho (`slots_collect`, `confirm_gate`, `book_slot`, `list_services`, `tools_info`…, CONFIRMADO nos três `arestas.py`). Reduzi-los a **seis formas** — read, collect, propose, confirm, commit, info — é **proposta** da análise de desenho (INDÍCIO: não há no código um enum com estes nomes).
-- **Forma:** um enum fechado dos seis tipos, cada um com parâmetros **só identificadores ou enums** (`tool`, `handle`, `fact`, `apresentacao`) — nenhuma expressão sobre o estado dentro da configuração. As arestas **derivam-se** (o esqueleto do P11 mais a banda gerada dos tipos), mantendo o teste de contrato `pares_do_compilado` (as `EDGES` contra o grafo compilado). É o P2 estendido das máquinas de modos e de *handoff* para o grafo LangGraph da vertical.
+- **Fecha:** a tabela `ARESTAS` do vendedor, que até ao KAM-374 tinha 42 arestas escritas à mão em `services/agr/src/kamba_agr/verticais/vendedor/arestas.py` («as quarenta e duas do §7.3»), e a banda dos nós de trabalho reescrita por vertical. Cada vertical desenhava e ligava à mão os seus nós de trabalho (`slots_collect`, `confirm_gate`, `book_slot`, `list_services`, `tools_info`…, nos três `arestas.py`). A análise de desenho propunha reduzi-los a **seis formas** — read, collect, propose, confirm, commit, info —; a medição do KAM-374 deu sete (ver «Construído»).
+- **Forma:** um enum fechado dos tipos, cada um com parâmetros **só identificadores** — os nós de destino e o `handle`, a chave do `classify` (decisão D2 de 2026-12-19) —, nenhuma expressão sobre o estado dentro da configuração. As arestas **derivam-se** (o esqueleto do P11 mais a banda gerada dos tipos), mantendo o teste de contrato `pares_do_compilado` (as `EDGES` contra o grafo compilado). É o P2 estendido das máquinas de modos e de *handoff* para o grafo LangGraph da vertical.
 - **Regra:** um tipo fora do catálogo, ou um parâmetro que não seja identificador nem enum, **recusa ao carregar**; o teste de contrato exige que as arestas derivadas batam com o grafo compilado.
-- **Construído** no KAM-374 (#484), com **sete** tipos medidos e não seis (decisão D1 do fundador, 2026-12-19): `info`, `commit`, `confirm`, `collect`, `read`, `reply` e `menu` (CONFIRMADO no `TipoDeNo` de `services/agr/src/kamba_agr/esqueleto.py`). O `propose` sai, porque não se distingue do `commit` pelas arestas. Os parâmetros são só os identificadores que as arestas pedem (D2); o `apresentacao` é do KAM-375.
+- **Construído** no KAM-374 (#484), com **sete** tipos medidos e não seis (decisão D1 do fundador, 2026-12-19): `info`, `commit`, `confirm`, `collect`, `read`, `reply` e `menu` (CONFIRMADO no `TipoDeNo` de `services/agr/src/kamba_agr/esqueleto.py`). O `propose` sai, porque não se distingue do `commit` pelas arestas. O `tool` e o `fact` não entram nos parâmetros (D2), e o `apresentacao` é do KAM-375. A prova é o conjunto `(de, para, chave)` de antes, fixado por um ensaio, e as contagens passam a ser por tipo e por banda (D3).
 
 ### P13 — *Select-first*: os nós de trabalho apresentam opções, não pedem texto
 

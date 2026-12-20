@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Objecto | O padrão **P13** do [`ADR-L015`](../adr/ADR-L015-padroes-partilhados-do-fluxo-do-cliente.md): os nós de trabalho apresentam opções em vez de pedir texto. Concretiza a alteração de contrato aos blocos **§9.1** de `tecnica/02` e a reabertura do **critério 2 do KAM-037** |
-| Método | Proposta com medição: estado actual lido do código e das specs (fonte primária), alteração proposta, opções para o fundador. Nada decidido |
+| Método | Proposta com medição: estado actual lido do código e das specs (fonte primária), alteração proposta, opções para o fundador. Decidido a 2026-12-18 (§7) |
 | Data | 2026-12-18 |
 | Fase | **P** (Piloto) — o *select-first* é do fluxo do cliente no WhatsApp |
 | Classificação | Interno — proposta ao fundador |
@@ -20,7 +20,7 @@ Esta análise reúne a medição para essa decisão.
 
 ## 2. Estado actual (medido, CONFIRMADO salvo indicação)
 
-- **Os blocos do §9.1 são um conjunto fechado de seis** — `text`, `item`, `total`, `buttons`,
+- **Os blocos do §9.1 eram, a 2026-12-18, um conjunto fechado de seis** (o `media` entrou depois, no `BLOCOS` de `services/agr/src/kamba_agr/validador/render.py`; com ele são sete) — `text`, `item`, `total`, `buttons`,
   `datetime`, `referencia_pagamento` (`tecnica/02` §9.1; o enum canónico está em
   `specs/02_Dicionario_de_Dados_Canonico.md` §3.30, linha do `blocks[].type`; o sexto entrou pela
   emenda 1.155, KAM-284). **Nenhum é uma lista seleccionável.**
@@ -98,8 +98,7 @@ na sessão principal a 2026-12-18:
 1. **Forma do bloco: A** — um tipo novo `lista` no §9.1, distinto de `buttons`.
 2. **Âmbito dos ids sem LLM no Piloto: A** — todos os conjuntos de 3.3 (`opt:`, `var:`, `qty:`,
    entrega, pagamento, carrinho).
-3. **Construção: A** — um ticket próprio, **KAM-375** (a abrir pela sessão `tickets-vertical` na
-   `main`), com a alteração de contrato §9.1 como pré-requisito decidido. O **critério 2 do
+3. **Construção: A** — um ticket próprio, **KAM-375** (aberto no #478), com a alteração de contrato §9.1 como pré-requisito decidido. O **critério 2 do
    KAM-037 reabre e o KAM-375 fecha-o**.
 
 Os nomes `lista`, `opt:`, `var:`, `qty:` **continuam proposta** no dicionário §3: a decisão fixa

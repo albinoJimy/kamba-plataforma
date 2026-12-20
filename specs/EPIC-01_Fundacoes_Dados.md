@@ -138,7 +138,7 @@ KAM-144.
 | [KAM-326](tickets/KAM-326.md) | O `conversation.mode_changed` perde a distinção entre o dono e um humano: a v3 com os quatro modos da conversa | fix | S | P1 | KAM-007, KAM-018 |
 | [KAM-335](tickets/KAM-335.md) | O gate 5 (integração) não tem dono: os serviços contra Postgres, fila e armazenamento reais, em contentores | chore | M | P1 | KAM-002 |
 | [KAM-336](tickets/KAM-336.md) | A regra da `fase` das migrações só se mede depois da fusão: levá-la ao CI de PR | chore | S | P2 | KAM-002, KAM-328 |
-| [KAM-345](tickets/KAM-345.md) | Cada ticket do fluxo do cliente reinventa o seu contador, a sua pausa e o seu texto: os treze padrões partilhados em proposta (ADR-L015), os *hooks* de edição e a skill de domínio | chore | M | P1 | — |
+| [KAM-345](tickets/KAM-345.md) | Cada ticket do fluxo do cliente reinventa o seu contador, a sua pausa e o seu texto: os treze padrões partilhados (ADR-L015), os *hooks* de edição e a skill de domínio | chore | M | P1 | — |
 | [KAM-347](tickets/KAM-347.md) | A revisão só via o diff e ninguém era dono da jornada do cliente: a estação «jornada do cliente», os padrões de 2026-12-14 e a regra de que cada incidente fecha com o seu portão | chore | S | P1 | KAM-162 |
 | [KAM-348](tickets/KAM-348.md) | Um ticket do fluxo do cliente fundiu com a caixa de `staging` vazia e contou como feito: o G3 lê-o por máquina, em aviso | chore | S | P1 | KAM-347 |
 | [KAM-349](tickets/KAM-349.md) | As dívidas que exigem código ficam no registo documental sem dono nem prazo: o G4 lê-as por máquina, em aviso | chore | S | P1 | KAM-142 |
