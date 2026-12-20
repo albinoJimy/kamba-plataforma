@@ -3,7 +3,7 @@
 **Produto:** KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para o mercado angolano
 **Natureza:** Produto/plataforma standalone (sem cliente institucional)
 **Documentos-fonte:** conjunto técnico [`../docs/tecnica/`](../docs/tecnica/INDICE.md) e [`../docs/exploracao/14-tese-minima-e-plano-de-validacao.md`](../docs/exploracao/14-tese-minima-e-plano-de-validacao.md)
-**Versão do conjunto:** 1.199
+**Versão do conjunto:** 1.200
 **Data de emissão:** Outubro de 2026
 **Classificação:** Documento de Referência — Interno
 **Estado:** backlog **proposto** (nenhum ticket ratificado; ver `00_KAMBA_Carta.md` §6)
@@ -166,7 +166,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-326 | O `conversation.mode_changed` perde a distinção entre o dono e um humano: a v3 com os quatro modos da conversa | fix | S | P1 | 1 | KAM-007, KAM-018 |
 | KAM-335 | O gate 5 (integração) não tem dono: os serviços contra Postgres, fila e armazenamento reais, em contentores | chore | M | P1 | 1 | KAM-002 |
 | KAM-336 | A regra da `fase` das migrações só se mede depois da fusão: levá-la ao CI de PR | chore | S | P2 | 1 | KAM-002, KAM-328 |
-| KAM-345 | Cada ticket do fluxo do cliente reinventa o seu contador, a sua pausa e o seu texto: os dez padrões partilhados em proposta (ADR-L015), os *hooks* de edição e a skill de domínio | chore | M | P1 | 1 | — |
+| KAM-345 | Cada ticket do fluxo do cliente reinventa o seu contador, a sua pausa e o seu texto: os treze padrões partilhados (ADR-L015), os *hooks* de edição e a skill de domínio | chore | M | P1 | 1 | — |
 | KAM-347 | A revisão só via o diff e ninguém era dono da jornada do cliente: a estação «jornada do cliente», os padrões de 2026-12-14 e a regra de que cada incidente fecha com o seu portão | chore | S | P1 | 1 | KAM-162 |
 | KAM-348 | Um ticket do fluxo do cliente fundiu com a caixa de `staging` vazia e contou como feito: o G3 lê-o por máquina, em aviso | chore | S | P1 | 1 | KAM-347 |
 | KAM-349 | As dívidas que exigem código ficam no registo documental sem dono nem prazo: o G4 lê-as por máquina, em aviso | chore | S | P1 | 1 | KAM-142 |
@@ -751,3 +751,4 @@ Um defeito encontrado fora do escopo não é corrigido no meio de outro ticket: 
 | 1.197 | Dezembro 2026 | **KAM-377 fechado** no **EPIC-02** (1.68), com o critério de `staging` medido a 2026-12-20 (`../docs/evidencia/KAM-377.md`): o rascunho do concierge chegou ao Chatwoot como nota privada e o `/aprovar` enviou-o ao cliente uma só vez. A contagem não muda (379). | Equipa KAMBÁ (redigido por agente) |
 | 1.198 | Dezembro 2026 | **KAM-379 fechado** no **EPIC-02** (1.69), por ensaio: o `abrirConversa` reencontra pelo atributo `handoffId` a conversa que uma tentativa anterior deixou aberta, e uma nota recusada fecha a conversa criada; sai o `shortcut` do `reabrir`. A contagem não muda (379). | Equipa KAMBÁ (redigido por agente) |
 | 1.199 | Dezembro 2026 | **Decisões do fundador de 2026-12-20**, registadas nos tickets, sem os implementar. **KAM-368:** a via (b), em que o aviso de «paguei» é entregue quando o dono volta, e a confirmação tardia mantém-se. **KAM-365:** só as duas imagens do gate 6 vão para o espelho, P1 e Fase 1. **KAM-366:** os dois caminhos de activação coexistem; EPIC-08, Fase 1, P1, e os valores da fixture aprovam-se no PR. As emendas 1.193 e 1.195 do dicionário ficam **ratificadas** (`02` 1.196). A contagem não muda (379). | Equipa KAMBÁ (redigido por agente) |
+| 1.200 | Dezembro 2026 | **KAM-345:** o título passa de «dez» a «treze padrões», com a extensão P11–P13 do ADR-L015 (verticais como configuração), aprovada pelo fundador a 2026-12-18; sobe à `main` o que o #474 e o #475 deixaram no ramo da E8 depois do #428, incluindo a ANALISE-55 (P13, opções A). Igual no EPIC-01 (1.83) e no bloco, que regista a aprovação de 2026-12-18; no EPIC-03 (1.72), os blocos do KAM-373, do KAM-374 e do KAM-375 deixam de dizer que o P11–P13 está fora da `main`, e o KAM-375 ganha o critério do nome do parâmetro do P13 (decisão do fundador de 2026-12-20). | Equipa KAMBÁ (redigido por agente) |
