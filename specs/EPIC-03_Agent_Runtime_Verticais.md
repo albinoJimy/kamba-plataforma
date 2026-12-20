@@ -8418,9 +8418,9 @@ Medido na árvore do PR, rebaseada sobre `c91c0450`. Os comandos Python correm c
 
 **Medições:**
 
-- AGR (`python -m unittest discover`, em `services/agr/tests`): MEDICAO_AGR.
-- Gate 8, `db/gate_bd.py --suite tests_agr`: MEDICAO_TESTS_AGR. Inclui `test_lista_da_resposta`. Na primeira passagem, o gate apanhou um defeito da `0106`: o `CASE … ELSE false` recusava a `lista` nula, isto é, quase todas as respostas. Corrigido com `lista IS NULL OR …`.
-- Gate 8, `--suite tests` (migrações, inventário, privilégios, descida e volta da `0106` em `test_lista_da_resposta_schema`): MEDICAO_TESTS.
+- AGR (`python -m unittest discover`, em `services/agr/tests`): 3005 testes. Os 21 vermelhos da passagem corrida dentro de `services/agr/tests` eram do directório corrente (`test_arranque`, `test_arranque_validacao` e `test_entrada_da_foto` procuram o `registry/` relativo à raiz, e falham assim também na `1b10845f` sem este diff); corridos da raiz, os três módulos dão 32 de 32.
+- Gate 8, `db/gate_bd.py --suite tests_agr`: 481 de 481. Inclui `test_lista_da_resposta`. Na primeira passagem, o gate apanhou um defeito da `0106`: o `CASE … ELSE false` recusava a `lista` nula, isto é, quase todas as respostas. Corrigido com `lista IS NULL OR …`.
+- Gate 8, `--suite tests` (migrações, inventário, privilégios, descida e volta da `0106` em `test_lista_da_resposta_schema`): 1700 testes, um vermelho: o `test_aplicaveis_sai_com_zero_sobre_a_lista_real`, uma mutação do `db/mutacoes.py` que deixou de encontrar o seu texto no `render.py` reformatado. Foi realinhada, e o ensaio passa (`db/mutacoes.py --aplicaveis`: 1411 conferidas, 0 não aplicáveis). `test_desce_e_volta` da `0106`: ok.
 - Gate 6, `--suite tests_isolamento`: 82 de 83. O que falta é o `TestCasosDeNode`, que nesta máquina não carregou os pacotes Node da worktree (`permission denied` no `node_modules` instalado por contentor). Fica ao CI.
 - TS: `tsc -p tsconfig.tests.json` limpo; `node --test tests/resposta.test.ts tests/outbound.limites.test.ts tests/outbound.decisao.test.ts` → 137 de 137. O `tests_bd/resposta.bd.test.ts` corre no CI.
 - 3b (`canon_lint` e `dict_export --check`) conforme; 3c e 3 (`lint_backlog`, `lint_refs`, `lint_handoff`, `lint_contagens`) conformes; `db/mutacoes.py --aplicaveis` conferidas.
