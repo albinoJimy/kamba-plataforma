@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Canais WhatsApp e Handoff |
-| Versão | 1.68 |
+| Versão | 1.69 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/10_Onboarding_Governanca.md` (§6–§7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
@@ -5245,3 +5245,4 @@ Testes: python -m unittest k3s_staging.tests.test_jornada (a partir de tools/).
 | 1.66 | Dezembro 2026 | **KAM-378 fechado**: a recusa do provedor fecha a passagem em vez de a deixar `waiting` sem conversa. **KAM-379** acrescentado, sem implementação: as conversas órfãs da falha a meio da abertura. | Equipa KAMBÁ (redigido por agente) |
 | 1.67 | Dezembro 2026 | **KAM-377 implementado, por medir em `staging`**: o `postDraft` do concierge (o `RascunhoDoHnd` no AGR e o `POST /internal/rascunho` no HND), a nota privada numa conversa do Chatwoot por conversa KAMBÁ, e a decisão do operador por comando na nota, de volta ao `/internal/draft-decision`. | Equipa KAMBÁ (redigido por agente) |
 | 1.68 | Dezembro 2026 | **KAM-377 fechado**, com a medição em `staging` de 2026-12-20: o rascunho na conversa 72 do Chatwoot, o `/aprovar` do fundador e uma só resposta ao cliente (`../docs/evidencia/KAM-377.md`). | Equipa KAMBÁ (redigido por agente) |
+| 1.69 | Dezembro 2026 | **KAM-379 fechado**, por ensaio: a abertura que falha a meio já não deixa conversa órfã no Chatwoot (reencontra-a pelo `handoffId`, ou fecha-a quando a nota é recusada). | Equipa KAMBÁ (redigido por agente) |
