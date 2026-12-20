@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.194"
+versao_dicionario: "1.195"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -9103,7 +9103,6 @@ entradas:
       - "END"
     nomes_nota:
       - "fonte"
-      - "LINHAS_DO_73"
       - "send"
       - "END"
     variantes_literais: []
@@ -9635,10 +9634,7 @@ entradas:
     literais: []
     nomes: []
     nomes_nota:
-      - "do_81"
-      - "do_prosa"
-      - "do_62"
-      - "do_concierge"
+      - "classify"
     variantes_literais: []
   - seccao: "3.36"
     conceito: "Intenções de Serviços"
@@ -25510,6 +25506,54 @@ entradas:
       - "evt_emitir"
       - "INSERT"
       - "order"
+    variantes_literais: []
+  - seccao: "3.89"
+    conceito: "Tipo de nó de trabalho"
+    canonico: "∈ {info, commit, confirm, collect, read, reply, menu}"
+    literais:
+      - "info"
+      - "commit"
+      - "confirm"
+      - "collect"
+      - "read"
+      - "reply"
+      - "menu"
+    nomes:
+      - "info"
+      - "commit"
+      - "confirm"
+      - "collect"
+      - "read"
+      - "reply"
+      - "menu"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.89"
+    conceito: "Parâmetros de um tipo de nó"
+    canonico: "segue, falha e extras"
+    literais:
+      - "segue"
+      - "falha"
+      - "extras"
+    nomes:
+      - "segue"
+      - "falha"
+      - "extras"
+    nomes_nota:
+      - "compose"
+      - "handoff_prepare"
+      - "safe_reply"
+    variantes_literais: []
+  - seccao: "3.89"
+    conceito: "Saída do classify"
+    canonico: "handle"
+    literais:
+      - "handle"
+    nomes:
+      - "classify"
+      - "handle"
+    nomes_nota:
+      - "classify"
     variantes_literais: []
 
 tabelas:

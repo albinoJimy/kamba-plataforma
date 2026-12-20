@@ -1,20 +1,14 @@
 """Os nos e as arestas do grafo do Assistente do Dono (KAM-118, ADR-020).
 
-## Nao ha diagrama no documento, e por isso cada aresta diz de onde vem
+## Nao ha diagrama no documento: o esqueleto do Vendedor, com o meio trocado
 
 O `docs/tecnica/02` §21 da a persona do dono, as tools do modulo `catalogo` e a
 regra de reaproveitamento (§21.4: «um modulo que precise de uma excepcao no
 core falha o criterio de reaproveitamento >= 70% e e recusado»), mas **nao**
-desenha o grafo, ao contrario do §7.3 (Vendedor) e do §8.1 (Servicos). O que
-aqui fica e o esqueleto do Vendedor tal como esta, com o meio trocado:
-
-* as transicoes do esqueleto — entrada, voz, guarda, validador, guarda de
-  saida, envio e *handoff* — sao as do §7.3 palavra por palavra, e levam
-  `FONTE_DO_ESQUELETO`;
-* tres das saidas do `classify` sao deste ticket (`FONTE_DO_DONO`); a do
-  catalogo (11) passou ao `confirm` e a 37 e nova com o KAM-119
-  (`FONTE_DO_CATALOGO`), e as do botao e do orcamento dizem os seus;
-* as quatro do concierge sao as do KAM-114 (`FONTE_DO_CONCIERGE`).
+desenha o grafo, ao contrario do §7.3 (Vendedor) e do §8.1 (Servicos). As
+arestas derivam-se (KAM-374): o esqueleto partilhado (KAM-373) entra por
+construcao, e este modulo declara so as saidas do `classify` (`HANDLES`) e o
+tipo dos dois nos de trabalho (`TRABALHO`).
 
 ## Porque e que o concierge esta aqui, e nao estava no desenho
 
@@ -42,9 +36,7 @@ from __future__ import annotations
 
 from typing import Any, Final
 
-from langgraph.graph import END, START
-
-from ..vendedor.arestas import Aresta
+from ...esqueleto import TipoDeNo, derivar_arestas
 
 #: A versao do grafo do dono, SemVer. Vai na coluna `graph_version` da
 #: `tool_audit` pelos nos proprios. Nasce em 1.0.0, pela regra do de Servicos:
@@ -59,30 +51,6 @@ from ..vendedor.arestas import Aresta
 #: aresta nova do `classify` ao `confirm`, que ja existia como par. *Patch*,
 #: pela regra do 1.0.1: nenhum no nem campo do estado entra ou sai.
 VERSAO_DO_GRAFO: Final = "1.0.2"
-
-#: As transicoes do esqueleto do §7.3, reutilizadas sem mudar a forma.
-FONTE_DO_ESQUELETO: Final = "02 §7.3 (esqueleto reutilizado)"
-#: As saidas do `classify` do dono: o §21 nao desenha o grafo.
-FONTE_DO_DONO: Final = "KAM-118"
-#: O botao `confirm:{action_id}` ate ao `confirmar` (KAM-211, criterio «Botao»).
-FONTE_DO_BOTAO: Final = "KAM-211"
-#: As quatro do concierge: os nos do KAM-114, pelo ADR-L005.
-FONTE_DO_CONCIERGE: Final = "KAM-114 (ADR-L005)"
-#: Os pedidos de orcamento que esperam o dono (KAM-220). **Uma aresta, e nenhum
-#: no**: os pendentes dizem-se no `compose` que ja existe, e um no proprio a
-#: mais punha o reaproveitamento abaixo do piso do §21.4 (12 de 18).
-FONTE_DO_ORCAMENTO: Final = "KAM-220"
-#: As arestas da conversa do catalogo (KAM-119): a 11 passa do `compose` ao
-#: `confirm`, e a 37 e nova.
-FONTE_DO_CATALOGO: Final = "KAM-119"
-
-#: A confirmacao do pagamento manual pelo valor (KAM-318). **Uma aresta, e
-#: nenhum no**: corre no `confirm`, como a resposta a um orcamento.
-FONTE_DO_PAGAMENTO: Final = "KAM-318"
-
-#: A aresta da conversa social (KAM-121): perfil, ideias e legendas, como a
-#: do catalogo. **Uma aresta, e nenhum no**: a conversa corre no `confirm`.
-FONTE_DO_SOCIAL: Final = "KAM-121"
 
 #: O piso do criterio 10 do KAM-118: reutilizados / total.
 REAPROVEITAMENTO_MINIMO: Final = 0.70
@@ -168,83 +136,37 @@ INTENCOES: Final = (
 )
 
 
-#: As arestas, pela ordem do esqueleto.
-ARESTAS: Final = (
-    Aresta(1, START, "ingest", None, "sempre", fonte=FONTE_DO_ESQUELETO),
-    Aresta(2, "ingest", "stt", "stt", "entrada de audio", fonte=FONTE_DO_ESQUELETO),
-    Aresta(3, "ingest", "guard_in", "guard_in", "texto ou botao", fonte=FONTE_DO_ESQUELETO),
-    Aresta(4, "ingest", END, "end", "duplicado ou excesso de ritmo", fonte=FONTE_DO_ESQUELETO),
-    Aresta(5, "stt", "guard_in", "ok", "confianca alta", fonte=FONTE_DO_ESQUELETO),
-    Aresta(6, "stt", "ask_repeat", "repeat", "confianca media", fonte=FONTE_DO_ESQUELETO),
-    Aresta(7, "stt", "handoff_prepare", "human", "confianca baixa", fonte=FONTE_DO_ESQUELETO),
-    Aresta(8, "guard_in", "classify", "ok", "ok", fonte=FONTE_DO_ESQUELETO),
-    Aresta(9, "guard_in", "safe_reply", "safe", "nao ok", fonte=FONTE_DO_ESQUELETO),
-    Aresta(10, "guard_in", "handoff_prepare", "human", "assunto sensivel", fonte=FONTE_DO_ESQUELETO),
-    Aresta(11, "classify", "confirm", "modulos", "pedido sobre o catalogo", fonte=FONTE_DO_CATALOGO),
-    Aresta(12, "classify", "tools_info", "info", "horario e morada", fonte=FONTE_DO_DONO),
-    Aresta(13, "classify", "handoff_prepare", "human", "pedir humano", fonte=FONTE_DO_DONO),
-    Aresta(14, "classify", "safe_reply", "other", "outro", fonte=FONTE_DO_DONO),
-    Aresta(35, "classify", "compose", "orcamento", "pedidos de orcamento pendentes", fonte=FONTE_DO_ORCAMENTO),
-    Aresta(36, "classify", "confirm", "resposta", "o valor de um orcamento, por texto", fonte=FONTE_DO_ORCAMENTO),
-    Aresta(33, "classify", "confirm", "confirm", "botao confirm:{action_id}", fonte=FONTE_DO_BOTAO),
-    Aresta(
-        37,
-        "classify",
-        "confirm",
-        "catalogo",
-        "botao, foto, PRD ou resposta a um rascunho do catalogo",
-        fonte=FONTE_DO_CATALOGO,
-    ),
-    Aresta(
-        38,
-        "classify",
-        "confirm",
-        "social",
-        "botao, SOC, palavras das redes ou resposta ao perfil de marca",
-        fonte=FONTE_DO_SOCIAL,
-    ),
-    Aresta(
-        39,
-        "classify",
-        "confirm",
-        "pagamento",
-        "so um valor, ou pedido e valor, com uma confirmacao de pagamento pendente",
-        fonte=FONTE_DO_PAGAMENTO,
-    ),
-    Aresta(34, "confirm", "send", None, "sempre (texto estatico)", fonte=FONTE_DO_BOTAO),
-    Aresta(15, "tools_info", "compose", None, "sempre", fonte=FONTE_DO_ESQUELETO),
-    Aresta(16, "compose", "validate", None, "sempre", fonte=FONTE_DO_ESQUELETO),
-    Aresta(17, "validate", "guard_out", "ok", "conferido", fonte=FONTE_DO_ESQUELETO),
-    Aresta(18, "validate", "compose", "retry", "falha e retries abaixo de 1", fonte=FONTE_DO_ESQUELETO),
-    Aresta(19, "validate", "handoff_prepare", "human", "falha repetida", fonte=FONTE_DO_ESQUELETO),
-    Aresta(20, "guard_out", "send", "ok", "ok", fonte=FONTE_DO_ESQUELETO),
-    Aresta(21, "guard_out", "safe_reply", "safe", "violacao", fonte=FONTE_DO_ESQUELETO),
-    Aresta(22, "ask_repeat", "send", None, "sempre (texto estatico)", fonte=FONTE_DO_ESQUELETO),
-    Aresta(23, "safe_reply", "send", None, "sempre (texto estatico)", fonte=FONTE_DO_ESQUELETO),
-    Aresta(24, "send", END, "enviado", "enviado, ou politica concierge desligada", fonte=FONTE_DO_ESQUELETO),
-    Aresta(25, "handoff_prepare", "handoff_wait", "wait", "aberto", fonte=FONTE_DO_ESQUELETO),
-    Aresta(26, "handoff_prepare", "send", "degraded", "HND indisponivel", fonte=FONTE_DO_ESQUELETO),
-    Aresta(27, "handoff_wait", "handoff_close", None, "retoma", fonte=FONTE_DO_ESQUELETO),
-    Aresta(28, "handoff_close", END, None, "sempre", fonte=FONTE_DO_ESQUELETO),
-    Aresta(
-        29,
-        "send",
-        "draft_prepare",
-        "aprovar",
-        "politica concierge ligada e sem decisao humana",
-        fonte=FONTE_DO_CONCIERGE,
-    ),
-    Aresta(30, "draft_prepare", "draft_wait", None, "sempre", fonte=FONTE_DO_CONCIERGE),
-    Aresta(31, "draft_wait", "send", "enviar", "decisao aprovado ou editado", fonte=FONTE_DO_CONCIERGE),
-    Aresta(
-        32,
-        "draft_wait",
-        END,
-        "end",
-        "decisao rejeitado, expirado ou substituido",
-        fonte=FONTE_DO_CONCIERGE,
-    ),
-)
+#: As saidas do `classify`: a chave que o encaminhador devolve -> o no. Seis
+#: chaves vao ao `confirm`, cada uma do ticket que a trouxe: `modulos` e
+#: `catalogo` (KAM-119), `confirm` (o botao `confirm:{action_id}`, KAM-211),
+#: `resposta` (o valor de um orcamento, KAM-220), `social` (KAM-121) e
+#: `pagamento` (KAM-318). A `orcamento` vai direita ao `compose`, que lista os
+#: pedidos que esperam o dono (KAM-220): uma aresta e nenhum no, porque um no
+#: proprio a mais punha o reaproveitamento abaixo do piso do §21.4.
+HANDLES: Final = {
+    "modulos": "confirm",
+    "info": "tools_info",
+    "human": "handoff_prepare",
+    "other": "safe_reply",
+    "orcamento": "compose",
+    "resposta": "confirm",
+    "confirm": "confirm",
+    "catalogo": "confirm",
+    "social": "confirm",
+    "pagamento": "confirm",
+}
+
+#: Os dois nos de trabalho. O `confirm` e `reply`: devolve o eco e o botao
+#: **sem** passar pelo `validate`, porque a pre-visualizacao ja foi validada (o
+#: *fact* `quote_price` no orcamento), e e o caminho directo ao `send` das frases
+#: do botao.
+TRABALHO: Final = {
+    "confirm": (TipoDeNo.REPLY, {}),
+    "tools_info": (TipoDeNo.INFO, {}),
+}
+
+#: As trinta e nove arestas do grafo, derivadas.
+ARESTAS: Final = derivar_arestas(HANDLES, TRABALHO)
 
 
 def reaproveitamento() -> float:
@@ -255,28 +177,6 @@ def reaproveitamento() -> float:
 def pares() -> frozenset[tuple[str, str]]:
     """As arestas como pares `(de, para)` — o que se compara com o compilado."""
     return frozenset((a.de, a.para) for a in ARESTAS)
-
-
-def mapa_de(no: str) -> dict[str, str]:
-    """O `path_map` de um no condicional, derivado da tabela (nunca escrito a mao)."""
-    saidas = {a.chave: a.para for a in ARESTAS if a.de == no and a.condicional}
-    if not saidas:
-        raise KeyError(f"{no!r} nao tem arestas condicionais na tabela")
-    return saidas
-
-
-def directas() -> tuple[tuple[str, str], ...]:
-    """As arestas sem encaminhador, para o `add_edge`."""
-    return tuple((a.de, a.para) for a in ARESTAS if not a.condicional)
-
-
-def condicionais() -> tuple[str, ...]:
-    """Os nos com encaminhador, pela ordem da tabela e sem repetir."""
-    vistos: list[str] = []
-    for aresta in ARESTAS:
-        if aresta.condicional and aresta.de not in vistos:
-            vistos.append(aresta.de)
-    return tuple(vistos)
 
 
 def pares_do_compilado(compilado: Any) -> frozenset[tuple[str, str]]:
