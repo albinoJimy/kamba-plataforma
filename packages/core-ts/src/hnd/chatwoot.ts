@@ -646,7 +646,8 @@ export class ClienteDoChatwoot implements ClienteDoProvedor {
     readonly marca: string;
     readonly nota: string;
   }): Promise<string> {
-    const { origem, contactoId } = await this.#origemDoContacto(r);
+    // O nome difere do `abrirConversa` de propósito: as mutações do gate 8 ancoram no texto dele.
+    const { origem: fonte, contactoId } = await this.#origemDoContacto(r);
     const tokenDoUtilizador = await this.#tokenDoUtilizador(r.conta);
     const token = await this.#tokenDoBot(r.conta);
     const conta = `/api/v1/accounts/${r.conta.accountId}`;
@@ -665,7 +666,7 @@ export class ClienteDoChatwoot implements ClienteDoProvedor {
     if (id === undefined) {
       const criada = await this.#chamador.json<{ id: number }>("POST", `${conta}/conversations`, token, {
         inbox_id: r.conta.inboxId,
-        source_id: origem,
+        source_id: fonte,
         status: "open",
         custom_attributes: { [ATRIBUTO_DA_CONVERSA]: r.conversationId },
       });
@@ -688,11 +689,11 @@ export class ClienteDoChatwoot implements ClienteDoProvedor {
    * As mensagens mais recentes de uma conversa, com o *token* do utilizador (KAM-377): a marca do
    * rascunho procura-se aqui, na publicação e na decisão. Só o `id` e o texto.
    */
-  async mensagens(conta: ContaDeAtendimento, externalId: string): Promise<{ id: number; content: string }[]> {
+  async mensagens(conta: ContaDeAtendimento, conversa: string): Promise<{ id: number; content: string }[]> {
     const token = await this.#tokenDoUtilizador(conta);
     const lidas = await this.#chamador.json<{ payload?: { id?: number; content?: string | null }[] }>(
       "GET",
-      `/api/v1/accounts/${conta.accountId}/conversations/${externalId}/messages`,
+      `/api/v1/accounts/${conta.accountId}/conversations/${conversa}/messages`,
       token,
       {},
     );
