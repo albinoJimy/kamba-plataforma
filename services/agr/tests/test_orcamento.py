@@ -767,8 +767,14 @@ class TestLibertacaoNoArranque(unittest.TestCase):
         libertar = executor.get("ao_cliente_escrever")
         self.assertIsNotNone(libertar)
         self.assertIsInstance(portas["orcamentos"], PortaDeOrcamento)
-        self.assertIs(libertar.__self__, portas["orcamentos"])
-        self.assertIs(libertar.__func__, PortaDeOrcamento.libertar)
+        # KAM-368: o gancho corre o `libertar` e depois a entrega dos avisos ao dono.
+        orcamentos, avisos = libertar.ganchos
+        self.assertIs(orcamentos.__self__, portas["orcamentos"])
+        self.assertIs(orcamentos.__func__, PortaDeOrcamento.libertar)
+        from kamba_agr.tls.pagamento_manual import PortaDePagamentoManual
+
+        self.assertIs(avisos.__self__, portas["pagamentos_manuais"])
+        self.assertIs(avisos.__func__, PortaDePagamentoManual.ao_dono_escrever)
 
 
 class _LigacaoDeLote:

@@ -157,6 +157,11 @@ class TestPagamentoManualDoAgr(_ComPedidoAEspera):
         self.assertEqual(confirmacao.decisao, "confirma")
         self.assertEqual(self.estado_da_cobranca(), "paga")
         self.assertEqual(pm.pendentes(self.app, self.tenant, self.dono, self.agora), [])
+        # KAM-368, criterio 3: a accao fora do prazo fecha `expirada`, e nao fica `pendente`.
+        self.semente.execute(
+            "SELECT estado FROM platform.owner_actions WHERE action_id = %s", (pendente.action_id,)
+        )
+        self.assertEqual(self.semente.fetchone()[0], "expirada")
         self.semente.execute(
             "SELECT envelope->'payload'->>'order_id' FROM platform.events_outbox "
             " WHERE tenant_id = %s AND tipo = 'payment.manual_confirmed'",
@@ -249,14 +254,8 @@ class TestAEscolhaDaCobrancaNaBase(_ComPedidoAEspera):
 
 
 
-class TestOReavisoAoDonoNaBase(_ComPedidoAEspera):
-    """O aviso perdido com a janela do dono fechada (`staging`, 2026-12-17; emenda ao KAM-318).
-
-    A cobranca foi declarada com a janela fechada, e o `avisar_o_dono` nao
-    escreveu nada; o «paguei» repetido dava `ja_declarado` sem o pedir outra vez.
-    Aqui corre como `kamba_app`, com a `manual_confirmations` e o `ON CONFLICT`
-    da `agent_replies` de verdade.
-    """
+class _ComConversaDoDono(_ComPedidoAEspera):
+    """A conversa do dono em modo `bot`, com a janela fechada ha uma hora."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -308,6 +307,16 @@ class TestOReavisoAoDonoNaBase(_ComPedidoAEspera):
         )
         return self.semente.fetchone()[0]
 
+
+class TestOReavisoAoDonoNaBase(_ComConversaDoDono):
+    """O aviso perdido com a janela do dono fechada (`staging`, 2026-12-17; emenda ao KAM-318).
+
+    A cobranca foi declarada com a janela fechada, e o `avisar_o_dono` nao
+    escreveu nada; o «paguei» repetido dava `ja_declarado` sem o pedir outra vez.
+    Aqui corre como `kamba_app`, com a `manual_confirmations` e o `ON CONFLICT`
+    da `agent_replies` de verdade.
+    """
+
     def test_o_aviso_perdido_sai_no_paguei_repetido(self) -> None:
         self.assertEqual(self._declarar("wamid.primeiro").desfecho, pm.DECLARADO)
         self.assertEqual(self._avisos(), [])
@@ -323,6 +332,80 @@ class TestOReavisoAoDonoNaBase(_ComPedidoAEspera):
         self.assertEqual(self._declarar("wamid.segundo").desfecho, pm.JA_DECLARADO)
         self.assertEqual(self._avisos(), [(self._chave(), self.dono)])
         self.assertEqual(self._respostas_publicadas(), 1)
+
+
+class TestAEntregaQuandoVoltaNaBase(_ComConversaDoDono):
+    """KAM-368, via (b) do fundador: o aviso retido sai quando o dono escreve.
+
+    O cliente declara com a janela do dono fechada e nao repete o «paguei»; o
+    dono escreve (o CHR empurra-lhe a janela) e o `entregar_avisos` grava o aviso
+    com a chave da declaracao. Como `kamba_app`, com a RLS, a `manual_confirmations`
+    e o `ON CONFLICT` da `agent_replies` de verdade.
+    """
+
+    def _entregar(self, contacto: str | None = None) -> int:
+        return pm.entregar_avisos(self.app, self.tenant, contacto or self.dono, self.agora)
+
+    def test_o_aviso_retido_sai_quando_o_dono_volta(self) -> None:
+        motivos: list[str] = []
+        declaracao = pm.declarar(
+            self.app, self.tenant, self.comprador, "wamid.paguei", None, self.agora, suprimido=motivos.append
+        )
+        self.assertEqual(declaracao.desfecho, pm.DECLARADO)
+        # Criterio 1: o aviso que nao saiu deixa o motivo.
+        self.assertEqual((self._avisos(), motivos), ([], [pm.orcamento.AVISO_JANELA_FECHADA]))
+        # Com a janela ainda fechada, nada sai.
+        self.assertEqual(self._entregar(), 0)
+        self.assertEqual(self._avisos(), [])
+        self._abrir_a_janela()
+        self.assertEqual(self._entregar(), 1)
+        self.assertEqual(self._avisos(), [(self._chave(), self.dono)])
+        self.assertEqual(self._respostas_publicadas(), 1)
+        # A mensagem seguinte do dono nao o repete.
+        self.assertEqual(self._entregar(), 0)
+        self.assertEqual(self._respostas_publicadas(), 1)
+
+    def test_o_aviso_que_ja_saiu_nao_se_repete(self) -> None:
+        self._abrir_a_janela()
+        pm.declarar(self.app, self.tenant, self.comprador, "wamid.paguei", None, self.agora)
+        self.assertEqual(self._entregar(), 0)
+        self.assertEqual(self._respostas_publicadas(), 1)
+
+    def test_so_o_dono_recebe(self) -> None:
+        pm.declarar(self.app, self.tenant, self.comprador, "wamid.paguei", None, self.agora)
+        self._abrir_a_janela()
+        self.assertEqual(self._entregar(self.comprador), 0)
+        self.assertEqual(self._avisos(), [])
+
+    def _motivo(self) -> list[str]:
+        motivos: list[str] = []
+        pm.declarar(
+            self.app, self.tenant, self.comprador, "wamid.paguei", None, self.agora, suprimido=motivos.append
+        )
+        return motivos
+
+    def test_so_fora_do_modo_bot_o_motivo_e_esse(self) -> None:
+        # Achado 4 da revisao: o `ORDER BY (c.mode = 'bot')` contra a base.
+        self._abrir_a_janela()
+        self.semente.execute(
+            "UPDATE platform.conversations SET mode = 'humano' WHERE id = %s", (self.conversa_do_dono,)
+        )
+        self.assertEqual(self._motivo(), [pm.orcamento.AVISO_FORA_DO_BOT])
+        self.assertEqual(self._avisos(), [])
+
+    def test_sem_conversa_o_motivo_e_esse(self) -> None:
+        self.semente.execute(
+            "DELETE FROM platform.conversations WHERE id = %s", (self.conversa_do_dono,)
+        )
+        self.assertEqual(self._motivo(), [pm.orcamento.AVISO_SEM_CONVERSA])
+
+    def test_uma_cobranca_confirmada_ja_nao_avisa(self) -> None:
+        pm.declarar(self.app, self.tenant, self.comprador, "wamid.paguei", None, self.agora)
+        [pendente] = pm.pendentes(self.app, self.tenant, self.dono, self.agora)
+        pm.confirmar(self.app, self.tenant, self.dono, pendente, "wamid.confirmo", VALOR, self.agora)
+        self._abrir_a_janela()
+        self.assertEqual(self._entregar(), 0)
+        self.assertEqual(self._avisos(), [])
 
 
 class TestOPedidoJaPagoNaBase(_ComPedidoAEspera):

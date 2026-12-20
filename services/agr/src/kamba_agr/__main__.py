@@ -398,6 +398,10 @@ VARIAVEL_DO_PAGAMENTO_DEPOIS_DO_REGISTO = "KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO"
 #: declara-o. So `ligada` a liga.
 VARIAVEL_DO_PAGUEI_ESCOLHE_O_PEDIDO = "KAMBA_PAGUEI_ESCOLHE_O_PEDIDO"
 
+#: KAM-368 (via b do fundador, 2026-12-20): os avisos de pagamento que a janela
+#: fechada do dono reteve saem quando ele volta a escrever. So `ligada` a liga.
+VARIAVEL_DO_AVISO_QUANDO_VOLTA = "KAMBA_AVISO_AO_DONO_QUANDO_VOLTA"
+
 #: KAM-359. A flag dos dois classificadores LLM do Vendedor: so `ligada` os liga.
 VARIAVEL_DOS_CLASSIFICADORES = "KAMBA_CLASSIFICADORES_DO_VENDEDOR"
 
@@ -612,6 +616,11 @@ def main() -> int:
     ligacao_vectorial = LigacaoVectorial()
     cliente_do_com = _cliente_do_com(log, credencial_do_com)
     paguei_escolhe_o_pedido = os.environ.get(VARIAVEL_DO_PAGUEI_ESCOLHE_O_PEDIDO, "") == "ligada"
+    aviso_quando_volta = os.environ.get(VARIAVEL_DO_AVISO_QUANDO_VOLTA, "") == "ligada"
+
+    def aviso_ao_dono(motivo: str) -> None:
+        # KAM-368, criterio 1: so o motivo, sem telefone nem texto.
+        log.warn(outcome="aviso_ao_dono", error_code=motivo)
     catalogo = catalogo_do_piloto(
         {
             **_executores_do_comercio(cliente_do_com),
@@ -619,11 +628,13 @@ def main() -> int:
             # KAM-220. As duas do Orcamento expresso escrevem na nossa base, como
             # a `get_store_info` le dela: ligam-se sempre.
             # KAM-228: a porta do `screen` das condicoes, pelo mesmo cliente.
-            **orcamento_tools.executores(cliente_do_com=cliente_do_com),
+            **orcamento_tools.executores(cliente_do_com=cliente_do_com, aviso=aviso_ao_dono),
             # KAM-318. O «paguei» do pagamento manual escreve na nossa base (a
             # `manual_declarar` da `0032`, a `owner_actions` e o aviso ao dono):
             # liga-se sempre, como o orcamento.
-            **pagamento_manual.executores(escolher_por_declarar=paguei_escolhe_o_pedido),
+            **pagamento_manual.executores(
+                escolher_por_declarar=paguei_escolhe_o_pedido, aviso=aviso_ao_dono
+            ),
             # KAM-119. As quatro do catalogo do dono: ver o `_executores_do_catalogo`.
             **_executores_do_catalogo(credencial_do_com, entrada_da_foto, ambiente, desligados),
             # KAM-121. As quatro do social: ver o `_executores_do_social`.
@@ -1065,6 +1076,8 @@ def main() -> int:
         "pagamentos_manuais": pagamento_manual.PortaDePagamentoManual(
             ligar_para_accoes,
             aviso=lambda motivo: log.warn(outcome="frase_do_registo", error_code=motivo),
+            entrega_quando_volta=aviso_quando_volta,
+            aviso_ao_dono=aviso_ao_dono,
         ),
         # O limiar do `retrieve` e o do pontuador que o `search_catalog` usa.
         # Ligado o indice real (KAM-061), e o `LIMIAR_DO_RRF` de `tls/idx.py`, e
@@ -1210,7 +1223,11 @@ def main() -> int:
         ler_foto_do_painel=LeitorDeMensagens(ligar_para_mensagens).foto_do_painel,
         # KAM-221, criterio 2: a mensagem de um cliente liberta as propostas
         # dele em `aguarda_janela`, pela mesma porta do envio.
-        ao_cliente_escrever=portas_do_grafo["orcamentos"].libertar,
+        # KAM-368: e a mensagem do dono entrega os avisos de pagamento retidos.
+        ao_cliente_escrever=_em_sequencia(
+            portas_do_grafo["orcamentos"].libertar,
+            portas_do_grafo["pagamentos_manuais"].ao_dono_escrever,
+        ),
     )
     aplicacao = create_app(
         rotas_internas=[
@@ -1289,6 +1306,24 @@ def main() -> int:
         access_log=False,
     )
     return 0
+
+
+def _em_sequencia(*ganchos: Callable[[Any], Awaitable[Any]]) -> Callable[[Any], Awaitable[None]]:
+    """Os ganchos do `ao_cliente_escrever`, um depois do outro: cada um escolhe a persona.
+
+    Uma falha num nao impede o seguinte (KAM-368): o aviso ao dono nao depende
+    da libertacao das propostas do cliente.
+    """
+
+    async def correr(invocacao: Any) -> None:
+        for gancho in ganchos:
+            try:
+                await gancho(invocacao)
+            except Exception:  # noqa: BLE001 — a razao do `_cliente_escreveu` do `turno.py`
+                pass
+
+    correr.ganchos = ganchos  # type: ignore[attr-defined]  # o ensaio do arranque le-os
+    return correr
 
 
 async def _hnd_por_ligar(_invocacoes) -> None:

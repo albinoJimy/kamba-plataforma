@@ -191,11 +191,13 @@ def executores(
     relogio: Callable[[], datetime.datetime] | None = None,
     *,
     cliente_do_com: ClienteDoCom | None = None,
+    aviso: Callable[[str], None] | None = None,
 ) -> dict[str, Executor]:
     """Os dois executores, com o relogio do processo (ou o de um ensaio).
 
     O `cliente_do_com` e o do `KAMBA_COM_URL` (KAM-228): sem ele, as condicoes
-    de uma resposta recusam, e uma resposta sem condicoes segue.
+    de uma resposta recusam, e uma resposta sem condicoes segue. O `aviso`
+    recebe o motivo de um aviso ao dono que nao saiu (KAM-368, criterio 1).
     """
     agora = relogio or (lambda: datetime.datetime.now(datetime.UTC))
 
@@ -212,6 +214,7 @@ def executores(
                 args.sku,
                 args.quantidade,
                 agora(),
+                aviso,
             )
         except repositorio.OrcamentoRecusadoError as erro:
             raise _traduzir(erro.codigo) from None
