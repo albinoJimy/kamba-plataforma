@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Pagamentos e Billing |
-| Versão | 1.36 |
+| Versão | 1.37 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` |
@@ -3754,3 +3754,4 @@ Testes: a loja só com conta suspensa contra o PostgreSQL, vermelho sobre a port
 | 1.34 | Dezembro 2026 | **Emenda ao KAM-318**, da conversa de teste do fundador em *staging* de 2026-12-16: o «paguei» com um pedido já declarado perguntava qual, e a resposta só com a referência não declarava. Atrás da flag `KAMBA_PAGUEI_ESCOLHE_O_PEDIDO`, ligada só em *staging*. A secção «Emenda de 2026-12-16» vive em [`tickets/KAM-318.md`](tickets/KAM-318.md). | Equipa KAMBÁ (redigido por agente) |
 | 1.35 | Dezembro 2026 | **KAM-368** acrescentado (para o fundador; não implementado): o aviso ao dono de um «paguei» perde-se em silêncio com a janela do dono fechada. O `Bloqueia` do KAM-318 ganha o KAM-368. | Equipa KAMBÁ (redigido por agente) |
 | 1.36 | Dezembro 2026 | **KAM-318 fechado**: a linha dos gates do DoD medida no #366, e a medição no WhatsApp de `staging` das emendas do #469 e do #471, confirmada pelo fundador. | Equipa KAMBÁ |
+| 1.37 | Dezembro 2026 | **KAM-368 implementado, por medir em `staging`**: pela via (b) do fundador (2026-12-20), os avisos de pagamento que a janela fechada do dono reteve saem quando ele volta a escrever, atrás da flag `KAMBA_AVISO_AO_DONO_QUANDO_VOLTA`; um aviso suprimido deixa o motivo no registo, e a confirmação tardia fecha a acção `expirada`. A verificação vive em [`tickets/KAM-368.md`](tickets/KAM-368.md). | Equipa KAMBÁ (redigido por agente) |

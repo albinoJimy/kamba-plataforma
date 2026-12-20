@@ -59,7 +59,7 @@ import datetime
 import json
 import re
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
@@ -328,19 +328,27 @@ SQL_CANCELAR: Final = (
 )
 
 #: A conversa do dono do tenant, para o aviso proactivo (KAM-226): a do contacto
-#: `papel='dono'` vivo, **em modo do bot**, com a janela que acaba mais tarde. O
-#: modo filtra antes da escolha (achado 5 da revisao): com dois canais, uma
-#: conversa entregue a um humano nao esconde a outra. O `janela_aberta` volta a
-#: ler o modo e a margem. Um dono que so fala pelo painel nao tem conversa aqui,
-#: e nao recebe aviso: o pedido fica nos pendentes, que e o que o criterio diz
-#: para a janela fechada.
+#: `papel='dono'` vivo, **em modo do bot primeiro**, com a janela que acaba mais
+#: tarde. O modo ordena antes da janela (achado 5 da revisao): com dois canais,
+#: uma conversa entregue a um humano nao esconde a outra. Ordena e ja nao filtra
+#: (KAM-368, criterio 1): uma linha fora do modo `bot` diz que o dono tem conversa
+#: mas nenhuma do bot, e o motivo da supressao distingue-a de «sem conversa». O
+#: `janela_aberta` volta a ler o modo e a margem. O painel do dono usa a mesma
+#: conversa e nao lhe abre a janela: um dono que so fala pelo painel nao recebe
+#: o aviso, e o motivo fica no registo.
 SQL_CONVERSA_DO_DONO: Final = (
     "SELECT c.id, c.contact_id, c.window_expires_at, c.mode FROM platform.conversations c "
     "JOIN platform.contacts k ON k.tenant_id = c.tenant_id AND k.contact_id = c.contact_id "
-    "WHERE c.tenant_id = %s AND k.papel = 'dono' AND c.mode = %s "
+    "WHERE c.tenant_id = %s AND k.papel = 'dono' "
     "AND k.erased_at IS NULL AND k.merged_into IS NULL "
-    "ORDER BY c.window_expires_at DESC NULLS LAST LIMIT 1"
+    "ORDER BY (c.mode = %s) DESC, c.window_expires_at DESC NULLS LAST LIMIT 1"
 )
+
+#: KAM-368, criterio 1: os motivos de um aviso ao dono que nao saiu. Vao para o
+#: `error_code` do registo de quem chama, sem telefone nem texto.
+AVISO_SEM_CONVERSA: Final = "aviso_ao_dono_sem_conversa"
+AVISO_FORA_DO_BOT: Final = "aviso_ao_dono_fora_do_bot"
+AVISO_JANELA_FECHADA: Final = "aviso_ao_dono_janela_fechada"
 
 #: O sufixo da chave do aviso ao dono, na `agent_replies` (`orcamento:{quote_id}:…`).
 SUFIXO_DO_AVISO_AO_DONO: Final = ":aviso_ao_dono"
@@ -471,6 +479,7 @@ def pedir(
     sku: str,
     quantidade: int | None,
     agora: datetime.datetime,
+    suprimido: Callable[[str], None] | None = None,
 ) -> Pedido:
     """O `request_quote`: abre o pedido ou devolve o aberto ha menos de dez minutos.
 
@@ -518,11 +527,17 @@ def pedir(
         if quantidade is not None:
             payload["quantidade"] = quantidade
         _emitir(cursor, EVENTO_PEDIDO, tenant_id, quote_id, payload)
-        _avisar_o_dono(cursor, tenant_id, quote_id, agora)
+        _avisar_o_dono(cursor, tenant_id, quote_id, agora, suprimido)
         return Pedido(quote_id=quote_id, novo=True)
 
 
-def _avisar_o_dono(cursor: Any, tenant_id: str, quote_id: str, agora: datetime.datetime) -> str | None:
+def _avisar_o_dono(
+    cursor: Any,
+    tenant_id: str,
+    quote_id: str,
+    agora: datetime.datetime,
+    suprimido: Callable[[str], None] | None = None,
+) -> str | None:
     """O aviso proactivo ao dono de um pedido novo (KAM-226). Devolve o `reply_id`, ou `None`.
 
     **Na transaccao do `quote.requested`**, e nao num consumidor dele: o aviso
@@ -548,11 +563,17 @@ def _avisar_o_dono(cursor: Any, tenant_id: str, quote_id: str, agora: datetime.d
         regras.texto_do_aviso_ao_dono(quote_id),
         f"orcamento:{quote_id}{SUFIXO_DO_AVISO_AO_DONO}",
         agora,
+        suprimido,
     )
 
 
 def avisar_o_dono(
-    cursor: Any, tenant_id: str, texto: str, chave: str, agora: datetime.datetime
+    cursor: Any,
+    tenant_id: str,
+    texto: str,
+    chave: str,
+    agora: datetime.datetime,
+    suprimido: Callable[[str], None] | None = None,
 ) -> str | None:
     """O `texto` ao dono na conversa dele, so com a janela aberta. Devolve o `reply_id`, ou `None`.
 
@@ -561,13 +582,22 @@ def avisar_o_dono(
     conversa do contacto `papel='dono'` em modo `bot`, a janela lida com a
     margem, nunca *template* —, a mesma transaccao de quem chama, e a `chave`
     de idempotencia na `agent_replies`.
+
+    Um aviso que nao sai chama `suprimido` com o motivo (KAM-368, criterio 1):
+    `AVISO_SEM_CONVERSA`, `AVISO_FORA_DO_BOT` ou `AVISO_JANELA_FECHADA`.
     """
+    registar = suprimido or (lambda _motivo: None)
     cursor.execute(SQL_CONVERSA_DO_DONO, (tenant_id, MODO_DO_BOT))
     linha = cursor.fetchone()
     if linha is None:
+        registar(AVISO_SEM_CONVERSA)
         return None
     conversa, dono, expira, modo = linha
+    if modo != MODO_DO_BOT:
+        registar(AVISO_FORA_DO_BOT)
+        return None
     if not janela_aberta((expira, modo), agora):
+        registar(AVISO_JANELA_FECHADA)
         return None
     dono = _texto(dono)
     return gravar_resposta(

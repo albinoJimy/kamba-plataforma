@@ -625,7 +625,7 @@ class TestOArranque(unittest.TestCase):
     def test_o_main_passa_o_cliente_as_tools_do_orcamento(self) -> None:
         """A ligacao, e nao so a funcao: um `executores()` sem o cliente passava tudo o resto."""
         texto = (RAIZ / "services/agr/src/kamba_agr/__main__.py").read_text(encoding="utf-8")
-        self.assertIn("orcamento_tools.executores(cliente_do_com=cliente_do_com)", texto)
+        self.assertIn("orcamento_tools.executores(cliente_do_com=cliente_do_com, aviso=aviso_ao_dono)", texto)
         self.assertIn("_executores_do_comercio(cliente_do_com)", texto)
         # E o cliente liga as tools de comercio; sem ele, nenhuma.
         self.assertEqual(arranque._executores_do_comercio(None), {})

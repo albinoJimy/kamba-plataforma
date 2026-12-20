@@ -3,7 +3,7 @@
 **Produto:** KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para o mercado angolano
 **Natureza:** Produto/plataforma standalone (sem cliente institucional)
 **Documentos-fonte:** conjunto técnico [`../docs/tecnica/`](../docs/tecnica/INDICE.md) e [`../docs/exploracao/14-tese-minima-e-plano-de-validacao.md`](../docs/exploracao/14-tese-minima-e-plano-de-validacao.md)
-**Versão do conjunto:** 1.198
+**Versão do conjunto:** 1.199
 **Data de emissão:** Outubro de 2026
 **Classificação:** Documento de Referência — Interno
 **Estado:** backlog **proposto** (nenhum ticket ratificado; ver `00_KAMBA_Carta.md` §6)
@@ -750,3 +750,4 @@ Um defeito encontrado fora do escopo não é corrigido no meio de outro ticket: 
 | 1.196 | Dezembro 2026 | **KAM-377 implementado** no **EPIC-02** (1.67), por medir em `staging`: o rascunho do concierge chega ao Chatwoot como nota privada e a decisão do operador volta ao AGR (decisões D1, D2 e D3 do fundador de 2026-12-20; dicionário §3.34, emenda 1.195, *proposta*). A contagem não muda (379). | Equipa KAMBÁ (redigido por agente) |
 | 1.197 | Dezembro 2026 | **KAM-377 fechado** no **EPIC-02** (1.68), com o critério de `staging` medido a 2026-12-20 (`../docs/evidencia/KAM-377.md`): o rascunho do concierge chegou ao Chatwoot como nota privada e o `/aprovar` enviou-o ao cliente uma só vez. A contagem não muda (379). | Equipa KAMBÁ (redigido por agente) |
 | 1.198 | Dezembro 2026 | **KAM-379 fechado** no **EPIC-02** (1.69), por ensaio: o `abrirConversa` reencontra pelo atributo `handoffId` a conversa que uma tentativa anterior deixou aberta, e uma nota recusada fecha a conversa criada; sai o `shortcut` do `reabrir`. A contagem não muda (379). | Equipa KAMBÁ (redigido por agente) |
+| 1.199 | Dezembro 2026 | **KAM-368 implementado** no **EPIC-05** (1.37), por medir em `staging`: os avisos de pagamento retidos pela janela fechada do dono saem quando ele volta a escrever (via b do fundador de 2026-12-20), atrás da flag `KAMBA_AVISO_AO_DONO_QUANDO_VOLTA`, ligada só em `staging`. A contagem não muda (379). | Equipa KAMBÁ (redigido por agente) |

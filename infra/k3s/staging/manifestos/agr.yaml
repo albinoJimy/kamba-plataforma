@@ -89,6 +89,8 @@ items:
                   value: "ligada"
                 - name: "KAMBA_PAGUEI_ESCOLHE_O_PEDIDO"
                   value: "ligada"
+                - name: "KAMBA_AVISO_AO_DONO_QUANDO_VOLTA"
+                  value: "ligada"
                 - name: "KAMBA_VALIDACAO_DESTINO_LLM"
                   value: "anthropic"
                 - name: "NO_PROXY"

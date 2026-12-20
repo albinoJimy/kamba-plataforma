@@ -62,6 +62,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from kamba_core import tenant_guard
 
+from ..contexto import PERSONA_DONO
 from ..dono import accoes
 from ..orcamento import regras
 from . import orcamento
@@ -124,6 +125,10 @@ ESTADO_PAGO: Final = "paga"
 SEM_COBRANCA_MANUAL: Final = "sem_cobranca_manual"
 #: O detalhe do `NOT_FOUND` numa loja sem dono: ninguem confirmaria pelo canal.
 SEM_DONO: Final = "sem_dono"
+#: KAM-368: o `error_code` do registo quando avisos retidos saem com o dono a voltar.
+AVISO_ENTREGUE_QUANDO_VOLTA: Final = "aviso_ao_dono_entregue_quando_volta"
+#: KAM-368, achado 2 da revisao: a entrega falhou, e os avisos continuam retidos.
+AVISO_ENTREGA_FALHOU: Final = "aviso_ao_dono_entrega_falhou"
 
 # ------------------------------------------------------------------- o SQL
 #
@@ -192,6 +197,23 @@ SQL_PENDENTES: Final = (
     "SELECT a.action_id, c.id, o.numero_publico FROM platform.owner_actions a "
     "JOIN platform.payment_charges c ON c.tenant_id = a.tenant_id AND a.ref = c.id::text "
     "JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id AND o.id = c.order_id "
+    "WHERE a.tenant_id = %s AND a.contact_id = %s AND a.tipo = %s "
+    "AND a.estado = 'pendente' "
+    "AND c.estado = 'pendente_confirmacao' "
+    "ORDER BY a.criado_at, a.action_id LIMIT %s"
+)
+
+#: KAM-368 (via b do fundador, 2026-12-20): as cobrancas a espera deste dono,
+#: cada uma com a declaracao em vigor, cujo id faz a chave do aviso dela. As
+#: mesmas accoes do `SQL_PENDENTES`, sem o prazo pela mesma razao.
+SQL_AVISOS_DO_DONO: Final = (
+    "SELECT c.id, d.id, o.numero_publico FROM platform.owner_actions a "
+    "JOIN platform.payment_charges c ON c.tenant_id = a.tenant_id AND a.ref = c.id::text "
+    "JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id AND o.id = c.order_id "
+    "JOIN LATERAL (SELECT m.id FROM platform.manual_confirmations m "
+    "WHERE m.tenant_id = c.tenant_id AND m.charge_id = c.id "
+    "AND m.fase = 'declaracao_cliente' "
+    "ORDER BY m.criado_at DESC, m.id DESC LIMIT 1) d ON true "
     "WHERE a.tenant_id = %s AND a.contact_id = %s AND a.tipo = %s "
     "AND a.estado = 'pendente' "
     "AND c.estado = 'pendente_confirmacao' "
@@ -269,6 +291,7 @@ def declarar(
     agora: datetime.datetime,
     *,
     escolher_por_declarar: bool = False,
+    suprimido: Callable[[str], None] | None = None,
 ) -> Declaracao:
     """A declaracao «paguei» do cliente, a accao do dono e o aviso, numa transaccao.
 
@@ -338,27 +361,64 @@ def declarar(
                 cursor.execute(SQL_DECLARACAO_DA_COBRANCA, (tenant_id, charge_id))
                 declarada = cursor.fetchone()
                 if declarada is not None:
-                    _avisar(cursor, tenant_id, charge_id, declarada[0], numero, agora)
+                    _avisar(cursor, tenant_id, charge_id, declarada[0], numero, agora, suprimido)
             return Declaracao(JA_DECLARADO, numero, action_id)
         cursor.execute(SQL_MANUAL_DECLARAR, (charge_id, contact_id, canal_msg_id, None))
         confirmacao_id, _evento, _estado_novo, repetida = cursor.fetchone()
         if repetida:
             return Declaracao(JA_DECLARADO, numero, action_id)
-        _avisar(cursor, tenant_id, charge_id, confirmacao_id, numero, agora)
+        _avisar(cursor, tenant_id, charge_id, confirmacao_id, numero, agora, suprimido)
         return Declaracao(DECLARADO, numero, action_id)
 
 
 def _avisar(
-    cursor: Any, tenant_id: str, charge_id: str, confirmacao_id: Any, numero: str, agora: datetime.datetime
-) -> None:
-    """O aviso ao dono de uma declaracao, com a chave dela: a mesma no reaviso."""
-    orcamento.avisar_o_dono(
+    cursor: Any,
+    tenant_id: str,
+    charge_id: str,
+    confirmacao_id: Any,
+    numero: str,
+    agora: datetime.datetime,
+    suprimido: Callable[[str], None] | None = None,
+) -> str | None:
+    """O aviso ao dono de uma declaracao, com a chave dela: a mesma no reaviso.
+
+    Devolve o `reply_id`, ou `None` se nao saiu ou se ja tinha saido (o
+    `ON CONFLICT` da `agent_replies`).
+    """
+    return orcamento.avisar_o_dono(
         cursor,
         tenant_id,
         "\n".join((AO_DONO.format(numero_publico=numero), DESAFIO)),
         f"pagamento:{charge_id}:{_texto(confirmacao_id)}:aviso_ao_dono",
         agora,
+        suprimido,
     )
+
+
+def entregar_avisos(
+    ligacao: Any,
+    tenant_id: str,
+    contact_id: str,
+    agora: datetime.datetime,
+    limite: int = 10,
+    suprimido: Callable[[str], None] | None = None,
+) -> int:
+    """Os avisos de pagamento que a janela fechada reteve, quando o dono escreve (KAM-368).
+
+    A via (b) do fundador (2026-12-20). A mensagem do dono acabou de lhe abrir a
+    janela (o CHR empurra o `window_expires_at` antes de entregar ao AGR), e cada
+    cobranca a espera dele pede o aviso **com a chave de sempre**: um aviso que
+    ja saiu fica no `ON CONFLICT` da `agent_replies` e nao se repete. So os de
+    pagamento: o do pedido de orcamento continua so com a janela aberta (KAM-226,
+    criterio 4). Devolve quantos sairam agora.
+    """
+    with tenant_guard.tx(ligacao, tenant_id) as cursor:
+        cursor.execute(SQL_AVISOS_DO_DONO, (tenant_id, contact_id, TIPO_DA_ACCAO, limite))
+        linhas = cursor.fetchall()
+        return sum(
+            _avisar(cursor, tenant_id, _texto(c), d, str(n), agora, suprimido) is not None
+            for c, d, n in linhas
+        )
 
 
 def _dono(cursor: Any, tenant_id: str) -> str | None:
@@ -428,7 +488,9 @@ def confirmar(
 
     **A base decide**: este codigo nao compara o valor nem sabe quem confirma.
     O fecho da accao e o *compare-and-set* do `dono/accoes.py` (pendente, no
-    prazo, do mesmo contacto), na mesma transaccao.
+    prazo, do mesmo contacto), na mesma transaccao. Uma confirmacao depois do
+    prazo continua a valer, e a accao fecha `expirada` em vez de ficar
+    `pendente` para sempre (KAM-368, criterio 3).
     """
     with tenant_guard.tx(ligacao, tenant_id) as cursor:
         cursor.execute(
@@ -439,7 +501,8 @@ def confirmar(
             cursor.execute(
                 accoes.SQL_CONFIRMAR, (agora, tenant_id, pendente.action_id, contact_id, agora)
             )
-            cursor.fetchone()
+            if cursor.fetchone() is None:
+                cursor.execute(accoes.SQL_EXPIRAR, (tenant_id, pendente.action_id, agora))
     return Confirmacao(decisao, motivo, pendente.numero_publico, bool(repetida))
 
 
@@ -487,17 +550,23 @@ class PortaDePagamentoManual:
     nada. O papel e o `kamba_app`, que tem `EXECUTE` na `manual_confirmar`.
     """
 
-    __slots__ = ("_abrir", "_aviso", "_relogio")
+    __slots__ = ("_abrir", "_aviso", "_relogio", "_entrega_quando_volta", "_aviso_ao_dono")
 
     def __init__(
         self,
         abrir_ligacao: Callable[[], Any],
         relogio: Callable[[], datetime.datetime] | None = None,
         aviso: Callable[[str], None] | None = None,
+        entrega_quando_volta: bool = False,
+        aviso_ao_dono: Callable[[str], None] | None = None,
     ) -> None:
         self._abrir = abrir_ligacao
         self._relogio = relogio or (lambda: datetime.datetime.now(datetime.UTC))
         self._aviso = aviso or (lambda _motivo: None)
+        #: KAM-368: a flag `KAMBA_AVISO_AO_DONO_QUANDO_VOLTA`, e o registo dos
+        #: avisos ao dono (o mesmo `outcome` dos que nao saem, achado 1).
+        self._entrega_quando_volta = entrega_quando_volta
+        self._aviso_ao_dono = aviso_ao_dono or (lambda _motivo: None)
 
     def _com_ligacao(self, funcao: Callable[..., Any], *argumentos: Any) -> Any:
         ligacao = self._abrir()
@@ -513,6 +582,32 @@ class PortaDePagamentoManual:
         return await asyncio.to_thread(
             self._com_ligacao, pendentes, tenant_id, contact_id, self._relogio()
         )
+
+    async def ao_dono_escrever(self, invocacao: Any) -> int:
+        """Os avisos retidos saem quando o dono escreve (KAM-368, via b).
+
+        Corre no gancho do `ExecutorDeTurnos` que ja liberta as propostas do
+        cliente, antes do grafo: o dono le o aviso antes da resposta ao que
+        escreveu. Uma mensagem de cliente nao vai a base por isto.
+        """
+        if not self._entrega_quando_volta or getattr(invocacao, "persona", None) != PERSONA_DONO:
+            return 0
+        try:
+            entregues = await asyncio.to_thread(
+                self._com_ligacao,
+                entregar_avisos,
+                invocacao.tenant_id,
+                invocacao.contact_id,
+                self._relogio(),
+                10,
+                self._aviso_ao_dono,
+            )
+        except Exception:  # noqa: BLE001 — quem chama engole; o registo e o rasto (achado 2)
+            self._aviso_ao_dono(AVISO_ENTREGA_FALHOU)
+            return 0
+        if entregues:
+            self._aviso_ao_dono(AVISO_ENTREGUE_QUANDO_VOLTA)
+        return entregues
 
     async def cobra_pela_manual(self, tenant_id: str, total_minor: int) -> bool:
         try:
@@ -554,11 +649,13 @@ def executores(
     relogio: Callable[[], datetime.datetime] | None = None,
     *,
     escolher_por_declarar: bool = False,
+    aviso: Callable[[str], None] | None = None,
 ) -> dict[str, Executor]:
     """O executor do `declarar_pagamento`, com o relogio do processo (ou o de um ensaio).
 
     `escolher_por_declarar` e a flag `KAMBA_PAGUEI_ESCOLHE_O_PEDIDO` (ver o
-    `declarar`).
+    `declarar`). O `aviso` recebe o motivo de um aviso ao dono que nao saiu
+    (KAM-368, criterio 1).
 
     O contacto e a mensagem sao os do `ToolContext` (`contact_id`, `turn_id`, que
     e o `wamid` da mensagem de entrada), e nunca argumentos: um `contact_id` no
@@ -583,6 +680,7 @@ def executores(
                 args.pedido,
                 agora(),
                 escolher_por_declarar=escolher_por_declarar,
+                suprimido=aviso,
             )
         except PagamentoManualRecusadoError as erro:
             raise ErroDeBackend(NOT_FOUND, erro.codigo) from None

@@ -5439,7 +5439,13 @@ MUTACOES = [
     # O `__main__` deixa de ligar a libertacao ao turno:
     # `test_o_executor_recebe_o_libertar_da_mesma_porta_do_envio`.
     ('orc: o __main__ deixa de libertar a janela', AG_MAIN,
-     '        ao_cliente_escrever=portas_do_grafo["orcamentos"].libertar,\n',
+     '            portas_do_grafo["orcamentos"].libertar,\n',
+     '',
+     AGR_UNIT),
+    # KAM-368: o `__main__` deixa de entregar os avisos retidos quando o dono
+    # escreve: `test_o_executor_recebe_o_libertar_da_mesma_porta_do_envio`.
+    ('pm: o __main__ deixa de entregar os avisos quando o dono volta', AG_MAIN,
+     '            portas_do_grafo["pagamentos_manuais"].ao_dono_escrever,\n',
      '',
      AGR_UNIT),
     # O turno deixa de chamar a libertacao:

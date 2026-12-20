@@ -712,6 +712,9 @@ services:
       # cobranca `emitida`, e a referencia depois de um «qual pedido?» declara-o.
       # Sem texto novo ao cliente. Ligada so em staging; prod espera pela medicao.
       KAMBA_PAGUEI_ESCOLHE_O_PEDIDO: ligada
+      # KAM-368 (via b do fundador, 2026-12-20): os avisos de pagamento que a janela
+      # fechada do dono reteve saem quando ele volta a escrever. Sem texto novo.
+      KAMBA_AVISO_AO_DONO_QUANDO_VOLTA: ligada
       # KAM-359: os dois classificadores LLM do Vendedor (kamba-router, claude-haiku-5-5).
       # Desligados de 2026-12-16 ate ao PR #455 (sem destino `conversa`, cada frase
       # que as regras nao decidem degradava). Ligados de novo com ele: um destino

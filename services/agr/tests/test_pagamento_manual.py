@@ -717,7 +717,7 @@ class TestAReferenciaDepoisDoQualPedido(unittest.TestCase):
     def test_a_flag_chega_ao_declarar(self) -> None:
         declaracoes = _Declaracoes(pm.Declaracao(pm.DECLARADO, NUMERO, ACCAO))
         self._turno(declaracoes, "ja paguei")
-        self.assertEqual(declaracoes.opcoes, [{"escolher_por_declarar": True}])
+        self.assertEqual(declaracoes.opcoes, [{"escolher_por_declarar": True, "suprimido": None}])
 
 
 # ------------------------------------------------------------ o dono confirma
@@ -872,6 +872,191 @@ class TestODonoConfirma(unittest.TestCase):
             if nome.startswith("MSG_PAGAMENTO") or nome == "MSG_QUAL_PAGAMENTO":
                 with self.subTest(nome=nome):
                     self.assertIsNone(re.search(r"\d", getattr(nos_do_dono, nome)))
+
+
+# ------------------------------------------------------------------ KAM-368
+
+
+class TestOsMotivosDaSupressao(unittest.TestCase):
+    """Criterio 1 do KAM-368: um aviso ao dono que nao sai deixa o motivo."""
+
+    def _avisar(self, conversa):
+        cursor = _Cursor({pm.orcamento.SQL_CONVERSA_DO_DONO: [conversa]})
+        motivos: list[str] = []
+        gravados: list[str] = []
+        with mock.patch.object(
+            pm.orcamento, "gravar_resposta", lambda _c, _e, texto, **_k: gravados.append(texto) or "r"
+        ):
+            reply = pm.orcamento.avisar_o_dono(cursor, TENANT, "aviso", "chave", AGORA, motivos.append)
+        return reply, motivos, gravados, cursor
+
+    def test_cada_motivo(self) -> None:
+        aberta = AGORA + datetime.timedelta(hours=2)
+        fechada = AGORA - datetime.timedelta(hours=1)
+        casos = (
+            (None, pm.orcamento.AVISO_SEM_CONVERSA),
+            (("conv", DONO, aberta, "humano"), pm.orcamento.AVISO_FORA_DO_BOT),
+            (("conv", DONO, fechada, "bot"), pm.orcamento.AVISO_JANELA_FECHADA),
+            (("conv", DONO, None, "bot"), pm.orcamento.AVISO_JANELA_FECHADA),
+        )
+        for conversa, motivo in casos:
+            with self.subTest(motivo=motivo, conversa=conversa):
+                reply, motivos, gravados, _cursor = self._avisar(conversa)
+                self.assertIsNone(reply)
+                self.assertEqual(motivos, [motivo])
+                self.assertEqual(gravados, [])
+
+    def test_com_a_janela_aberta_grava_e_nao_regista(self) -> None:
+        reply, motivos, gravados, cursor = self._avisar(
+            ("conv", DONO, AGORA + datetime.timedelta(hours=2), "bot")
+        )
+        self.assertEqual((reply, motivos, gravados), ("r", [], ["aviso"]))
+        # O modo ordena a escolha, com o `bot` primeiro (achado 5 do KAM-226).
+        self.assertEqual(cursor.executados[0][1], (TENANT, "bot"))
+
+    def test_o_motivo_nao_leva_identificadores(self) -> None:
+        for motivo in (
+            pm.orcamento.AVISO_SEM_CONVERSA,
+            pm.orcamento.AVISO_FORA_DO_BOT,
+            pm.orcamento.AVISO_JANELA_FECHADA,
+            pm.AVISO_ENTREGUE_QUANDO_VOLTA,
+            pm.AVISO_ENTREGA_FALHOU,
+        ):
+            self.assertRegex(motivo, r"^[a-z_]+$")
+
+
+class TestOMotivoChegaAoRegisto(_ComCursor):
+    """O `declarar` e o `request_quote` passam o registo ao `avisar_o_dono`."""
+
+    def test_o_declarar_passa_o_registo(self) -> None:
+        self._com(TestADeclaracao._respostas(self, [(COBRANCA, NUMERO, "emitida")]))  # type: ignore[arg-type]
+        chamadas: list[tuple] = []
+        registo = lambda _motivo: None  # noqa: E731
+        with mock.patch.object(pm.orcamento, "avisar_o_dono", lambda *a: chamadas.append(a) or None):
+            pm.declarar(None, TENANT, CLIENTE, "wamid.A", None, AGORA, suprimido=registo)
+        self.assertIs(chamadas[0][5], registo)
+
+
+class TestAEntregaQuandoVolta(_ComCursor):
+    """Criterio 2 do KAM-368, via (b): os avisos retidos saem quando o dono escreve."""
+
+    def test_pede_o_aviso_de_cada_cobranca_com_a_chave_de_sempre(self) -> None:
+        cursor = self._com(
+            {pm.SQL_AVISOS_DO_DONO: [[(COBRANCA, CONFIRMACAO, NUMERO), (OUTRA, ACCAO, OUTRO_NUMERO)]]}
+        )
+        self.assertEqual(pm.entregar_avisos(None, TENANT, DONO, AGORA), 2)
+        self.assertEqual(
+            dict(cursor.executados)[pm.SQL_AVISOS_DO_DONO], (TENANT, DONO, pm.TIPO_DA_ACCAO, 10)
+        )
+        self.assertEqual(
+            [chave for _texto, chave, _agora in self.avisos],
+            [
+                f"pagamento:{COBRANCA}:{CONFIRMACAO}:aviso_ao_dono",
+                f"pagamento:{OUTRA}:{ACCAO}:aviso_ao_dono",
+            ],
+        )
+        self.assertEqual(self.avisos[0][0], pm.AO_DONO.format(numero_publico=NUMERO) + "\n" + pm.DESAFIO)
+
+    def test_um_aviso_que_ja_saiu_nao_conta(self) -> None:
+        self._com({pm.SQL_AVISOS_DO_DONO: [[(COBRANCA, CONFIRMACAO, NUMERO)]]})
+        # O `ON CONFLICT` da `agent_replies` devolve `None` a um aviso ja gravado.
+        with mock.patch.object(pm.orcamento, "avisar_o_dono", lambda *a: None):
+            self.assertEqual(pm.entregar_avisos(None, TENANT, DONO, AGORA), 0)
+
+    def test_sem_cobrancas_a_espera_nada_se_pede(self) -> None:
+        self._com({pm.SQL_AVISOS_DO_DONO: [[]]})
+        self.assertEqual(pm.entregar_avisos(None, TENANT, DONO, AGORA), 0)
+        self.assertEqual(self.avisos, [])
+
+
+class TestAPortaQuandoODonoEscreve(unittest.TestCase):
+    """O `ao_dono_escrever`: so com a flag, so para o dono."""
+
+    def _porta(self, ligada: bool):
+        registos: list[str] = []
+        porta = pm.PortaDePagamentoManual(
+            lambda: _Ligacao(),
+            relogio=lambda: AGORA,
+            aviso=mock.Mock(side_effect=AssertionError("o registo da frase nao e o do aviso")),
+            entrega_quando_volta=ligada,
+            aviso_ao_dono=registos.append,
+        )
+        return porta, registos
+
+    def _invocacao(self, persona: str):
+        return mock.Mock(tenant_id=TENANT, contact_id=DONO, persona=persona)
+
+    def test_com_a_flag_o_dono_recebe_os_retidos(self) -> None:
+        porta, registos = self._porta(True)
+        chamadas: list[tuple] = []
+        with mock.patch.object(pm, "entregar_avisos", lambda *a: chamadas.append(a[1:]) or 1):
+            self.assertEqual(asyncio.run(porta.ao_dono_escrever(self._invocacao("dono"))), 1)
+        self.assertEqual(chamadas, [(TENANT, DONO, AGORA, 10, registos.append)])
+        self.assertEqual(registos, [pm.AVISO_ENTREGUE_QUANDO_VOLTA])
+
+    def test_uma_falha_da_entrega_deixa_rasto(self) -> None:
+        porta, registos = self._porta(True)
+        with mock.patch.object(pm, "entregar_avisos", mock.Mock(side_effect=RuntimeError("base"))):
+            self.assertEqual(asyncio.run(porta.ao_dono_escrever(self._invocacao("dono"))), 0)
+        self.assertEqual(registos, [pm.AVISO_ENTREGA_FALHOU])
+
+    def test_sem_a_flag_ou_de_um_cliente_nao_vai_a_base(self) -> None:
+        for ligada, persona in ((False, "dono"), (True, "cliente")):
+            with self.subTest(ligada=ligada, persona=persona):
+                porta, registos = self._porta(ligada)
+                with mock.patch.object(pm, "entregar_avisos", mock.Mock(side_effect=AssertionError)):
+                    self.assertEqual(asyncio.run(porta.ao_dono_escrever(self._invocacao(persona))), 0)
+                self.assertEqual(registos, [])
+
+    def test_nada_entregue_nao_regista(self) -> None:
+        porta, registos = self._porta(True)
+        with mock.patch.object(pm, "entregar_avisos", lambda *a: 0):
+            asyncio.run(porta.ao_dono_escrever(self._invocacao("dono")))
+        self.assertEqual(registos, [])
+
+
+class TestAConfirmacaoTardia(_ComCursor):
+    """Criterio 3 do KAM-368: a confirmacao depois do prazo vale, e a accao fecha."""
+
+    PENDENTE = pm.Pendente(ACCAO, COBRANCA, NUMERO)
+
+    def _confirmar(self, fechada):
+        cursor = self._com(
+            {
+                pm.SQL_MANUAL_CONFIRMAR: [(CONFIRMACAO, 9, "paga", "confirma", None, True, None, False)],
+                pm.accoes.SQL_CONFIRMAR: [fechada],
+            }
+        )
+        return pm.confirmar(None, TENANT, DONO, self.PENDENTE, "wamid.D", 2_500_000, AGORA), cursor
+
+    def test_fora_do_prazo_a_accao_fecha_expirada(self) -> None:
+        confirmacao, cursor = self._confirmar(None)
+        self.assertEqual(confirmacao.decisao, "confirma")
+        self.assertEqual(dict(cursor.executados)[pm.accoes.SQL_EXPIRAR], (TENANT, ACCAO, AGORA))
+
+    def test_no_prazo_nao_expira(self) -> None:
+        _confirmacao, cursor = self._confirmar((ACCAO,))
+        self.assertNotIn(pm.accoes.SQL_EXPIRAR, cursor.sqls())
+
+
+class TestOsGanchosEmSequencia(unittest.TestCase):
+    """O `ao_cliente_escrever` do arranque: uma falha num gancho nao para o seguinte."""
+
+    def test_o_segundo_corre_depois_de_o_primeiro_falhar(self) -> None:
+        from kamba_agr.__main__ import _em_sequencia
+
+        corridos: list[str] = []
+
+        async def falha(_invocacao):
+            raise RuntimeError("base em baixo")
+
+        async def segue(invocacao):
+            corridos.append(invocacao)
+
+        gancho = _em_sequencia(falha, segue)
+        asyncio.run(gancho("x"))
+        self.assertEqual(corridos, ["x"])
+        self.assertEqual(gancho.ganchos, (falha, segue))
 
 
 if __name__ == "__main__":

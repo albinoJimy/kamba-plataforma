@@ -83,6 +83,8 @@ LIDAS_PELO_AGR = {
     "VARIAVEL_DO_PAGAMENTO_DEPOIS_DO_REGISTO",
     # Emenda ao KAM-318: o `KAMBA_PAGUEI_ESCOLHE_O_PEDIDO`, opcional (sem ele a flag fica desligada).
     "VARIAVEL_DO_PAGUEI_ESCOLHE_O_PEDIDO",
+    # KAM-368: o `KAMBA_AVISO_AO_DONO_QUANDO_VOLTA`, opcional (sem ele a flag fica desligada).
+    "VARIAVEL_DO_AVISO_QUANDO_VOLTA",
     # KAM-359: o `KAMBA_CLASSIFICADORES_DO_VENDEDOR`, opcional (sem ele ficam por ligar).
     "VARIAVEL_DOS_CLASSIFICADORES",
 }
