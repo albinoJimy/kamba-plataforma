@@ -64,6 +64,9 @@ revision = "0106"
 down_revision = "0105"
 branch_labels = None
 depends_on = None
+# A versao anterior grava sem lista (as quatro restricoes aceitam o NULL) e o
+# consumidor anterior nao le as colunas novas.
+fase = "expand"
 
 TABELA = "platform.agent_replies"
 
