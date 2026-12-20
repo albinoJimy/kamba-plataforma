@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.69 |
+| Versão | 1.70 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -8213,9 +8213,36 @@ O esqueleto é idêntico nas `ARESTAS` das três verticais; o que muda por verti
 ### Definition of Done
 
 - [x] Fase e prioridade confirmadas pelo fundador (entram como proposta): Fase 1 (Piloto) e P2, a 2026-12-19.
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Revisão adversarial uma vez, com os achados resolvidos, no PR deste ticket.
-- [ ] Gates do eixo verdes; backlog, referências e contagens conformes.
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados: os seis, na «Verificação dos Critérios de Aceitação» abaixo, medidos outra vez sobre a árvore fundida (`1cf7766a`).
+- [x] Revisão adversarial uma vez, com os achados resolvidos, no PR deste ticket: no #479; um achado `CONFIRMADO` (o construtor não conferia um esqueleto declarado) corrigido em `b151c146`, e dois `MORTO`, com a evidência abaixo.
+- [x] Gates do eixo verdes; backlog, referências e contagens conformes: os contextos bloqueantes do #479 passaram todos, e os quatro lints do backlog, o 3b e o `lint_bloco` ficaram conformes, como se regista abaixo.
+
+### Verificação dos Critérios de Aceitação
+
+Estado: **satisfeito** (2026-12-19). O código entrou pelo #479 (`1cf7766a`); esta secção escreve no bloco a evidência que estava no corpo do PR. A primeira medição foi sobre `b151c146` (2026-12-18). As medições abaixo repetem-se sobre `1cf7766a`, a `main` com o #479 fundido.
+
+| Critério | Estado | Evidência |
+|---|---|---|
+| Uma função partilhada recebe as três tabelas e os `deps` e monta o esqueleto uma só vez | satisfeito | `montar_grafo` em `../services/agr/src/kamba_agr/esqueleto.py`, com o `ESQUELETO` (27 arestas) declarado uma vez. `unittest discover -s services/agr/tests -t services/agr/tests -p test_esqueleto.py` → Ran 15, OK, sobre `1cf7766a`. `test_os_tres_grafos_compilam_com_as_arestas_da_tabela`: o `pares_do_compilado` das três verticais é igual a `pares()` sobre o grafo inteiro. Leitura aceite pelo fundador a 2026-12-19: as 27 linhas continuam nas tabelas até ao KAM-374, e o `degraded_menu` fica fora do esqueleto. |
+| O `_conferir_coerencia` é do construtor e valida ao construir | satisfeito | Uma tabela que não casa com o esqueleto recusa o arranque: `test_uma_aresta_do_esqueleto_em_falta_levanta`, `test_uma_saida_a_mais_de_um_no_do_esqueleto_levanta` e `test_o_esqueleto_morde_pela_tabela_real`. Os três ficam vermelhos com a guarda do esqueleto desligada à mão (mutação em sítio, com cópia de segurança e reposição verificada por `cmp`). |
+| Os três `grafo.py` invocam a função partilhada; nenhum nome de vertical no construtor | satisfeito | O Vendedor, os Serviços e o Dono têm uma chamada a `montar_grafo` cada. `test_o_construtor_nao_nomeia_vertical_nenhuma`: 0 ocorrências de `vendedor`, `servicos`, `assistente` ou `dono` na fonte do construtor. |
+| As três guardas preservam-se: colisão, contagem e piso do §21.4 | satisfeito | Cada guarda desligada à mão põe ensaios a vermelho. Colisão: `test_a_colisao_entre_duas_tabelas_de_nos_levanta` e `test_dois_nos_com_o_mesmo_nome_nao_se_sobrepoem_em_silencio`. Contagem: `test_um_nome_repetido_no_NOS_levanta_pela_contagem` e `test_a_contagem_morde_em_servicos`. Piso: `test_o_piso_recusa_abaixo_e_aceita_no_piso` e `test_o_piso_do_21_4_morde_no_arranque_do_dono`, este também com o `piso=` tirado ao Dono. |
+| O `reuse_metric` e o KAM-039 provam que o núcleo não despacha por vertical | satisfeito | `cd tools && python -m reuse_metric --root .. medir` → 94,04% (específico 1666, partilhado 26278), passa o limiar de 70%, saída 0. `python -m reuse_metric --root .. nucleo` → 243 ficheiros, `fluxo 0`, `dominio 1`, `conteudo 83`, `prosa 198`, condição (d) com 0 ramos decididos por nome de vertical, saída 0. Os dois foram corridos sobre `1cf7766a`. Na base `99042bc6` eram 93,89% e específico 1705. A suite do `tools/reuse_metric` → Ran 85, OK. |
+| A suite do AGR passa, com a prova da regra de dois | satisfeito | `.venv/Scripts/python.exe -m unittest discover -s services/agr/tests -t services/agr/tests` → Ran 2942, OK (skipped=1), com o `test_regra_de_dois.py` incluído; sobre `1cf7766a`, o mesmo resultado. `ordem_dos_ensaios` no #479: 2942 ensaios nas duas ordens, 0 mudanças. |
+
+**Revisão adversarial** (no #479). Correram o `code-review high`, o `ponytail-review`, o `ecc:python-reviewer` e a estação «jornada do cliente».
+- **CONFIRMADO, e corrigido em `b151c146`.** O revisor de Python e o da jornada encontraram o mesmo achado: o construtor só conferia as tabelas umas contra as outras, nunca contra um esqueleto declarado, e a docstring prometia mais do que isso. Mediu-se que as 27 arestas do esqueleto são idênticas nas três verticais, sem saídas dos nós do esqueleto para nós de trabalho. Entraram o `ESQUELETO` e a sua guarda, com os três ensaios do critério 2.
+- **MORTO**, dois achados. «A colisão passa da importação para a construção» e «o Vendedor ganha a guarda de contagem» são o que o critério 4 pede. As menções históricas ao `NOS_COMPLETOS` (o bloco do KAM-037 e a ANALISE-39) ficam como estavam, porque descrevem o estado de então.
+- **Jornada do cliente:** I1 a I3 respeitadas; I4 fora do diff. Os grafos compilados das três verticais saem iguais byte a byte antes e depois (nós, arestas, `path_map` e encaminhadores).
+- O `code-review high` não deixou achado importante, e o `ponytail-review` deu «Looks good. Ship.».
+
+**Gates.**
+- **No #479:** passaram todos os contextos bloqueantes (`gh pr checks 479`): gates 1, 2, 3, 3b, 3c, 4, 5, 6, 7, 8, 9 (segredos) e 11, o título do PR, os gates do KAM-002 e o espelho das imagens. Os avisos G1 e 13 passaram. Só falhou a prova nocturna, que não bloqueia.
+- **Locais, na última árvore do #479 (`f89a725c`):**
+  - `lint_backlog`: 376 tickets nas três superfícies, a dizer o mesmo;
+  - `lint_refs`, `lint_handoff` e `lint_contagens` conformes, e o `canon_lint` (3b) e o `lint_bloco` também;
+  - o `scan_secrets` deu a árvore e a história limpas, com o canário a encontrar 17 (pelo menos 9).
+- **Não corridos aqui:** as partes do ci-2 e do ci-4 que precisam de Docker e de Node, e o X-11. Correram no CI do #479.
 
 ### Handoff para Claude Code
 
@@ -8486,3 +8513,4 @@ Os ids com dígitos nos rótulos só saem por fact citado (ADR-007).
 | 1.67 | Dezembro 2026 | **KAM-375** acrescentado ao EPIC-03, o padrão **P13** (*select-first*) do ADR-L015 (KAM-345), decidido pelo fundador a 2026-12-18 (opções A da ANALISE-55 do #475): um tipo de bloco `lista` no §9.1, distinto do `buttons` (até 10 linhas `{id, titulo}`, `descricao` opcional, tectos da Meta), e a resolução id→intenção estendida aos ids dinâmicos (`opt:{sku}`, `var:…`, `qty:{n}`) sem LLM. **Não implementado — ticket de backlog, fase proposta.** Fecha o critério 2 do KAM-037 e a dívida da forma de lista (credor KAM-015). A secção P13 do ADR-L015 chega com a cadeia do KAM-350, por fundir. **Superfícies:** a linha do §4 e a gama/contagem do §1, a linha do EPIC-03 (**47**) e o TOTAL do §3.1, a «Tabela Resumo» do §3, a contagem viva do EPIC-07 e o `../README.md`; os nomes novos (`lista`, `opt:`, `var:`, `qty:`) no dicionário §3 como proposta, com o `canon/dicionario.yaml` regenerado. **Arestas recíprocas:** o `Bloqueia` do KAM-031 e do KAM-032 (donos do `compose` e do `render.BLOCOS`, como o precedente do KAM-357), do KAM-037, do KAM-015 e do KAM-374 ganha o KAM-375. | Equipa KAMBÁ (redigido por agente) |
 | 1.68 | Dezembro 2026 | **KAM-373** implementado (PR por fundir): o `montar_grafo` de `kamba_agr/esqueleto.py` monta o esqueleto das três verticais uma só vez e valida ao construir, com as três guardas (colisão, contagem e piso do §21.4) no construtor e o esqueleto (27 arestas) declarado uma vez e conferido em cada tabela; os seis critérios marcados com a evidência no bloco. Decisões do fundador de 2026-12-19: a leitura do critério 1 aceite (as linhas do esqueleto ficam nas tabelas até ao KAM-374), o nome `montar_grafo` no título, e o **KAM-373**, o **KAM-374** e o **KAM-375** na Fase 1 (Piloto) (o do KAM-375 entra aqui: o commit de fase do #478 ficou fora da `main`); a contagem passa a 34 na Fase 1 e 0 por calibrar; as caixas da DoD de fase e prioridade dos três ficam marcadas. | Equipa KAMBÁ (redigido por agente) |
 | 1.69 | Dezembro 2026 | **KAM-374** implementado (PR por fundir): o catálogo fechado dos tipos de nó de trabalho (sete, `TipoDeNo`) e as arestas derivadas pelo `derivar_arestas` de `kamba_agr/esqueleto.py`, com os grafos compilados das três verticais iguais aos de antes; as decisões D1 a D3 do fundador de 2026-12-19 no bloco, a secção de verificação, e uma nota nos blocos do KAM-031 e do KAM-035 a dizer que a contagem passou a ser por tipo e por banda. | Equipa KAMBÁ (redigido por agente) |
+| 1.70 | Dezembro 2026 | **KAM-373** fechado: o bloco ganha a «Verificação dos Critérios de Aceitação», com a evidência que estava no corpo do #479 (fundido em `1cf7766a`), medida outra vez sobre a árvore fundida (15 ensaios do esqueleto, `reuse_metric` 94,04% com `fluxo 0`, a suite do AGR). As três caixas da DoD que faltavam ficam marcadas com a evidência nomeada: os critérios, a revisão adversarial (um `CONFIRMADO` corrigido em `b151c146` e dois `MORTO`) e os gates. | Equipa KAMBÁ (redigido por agente) |
