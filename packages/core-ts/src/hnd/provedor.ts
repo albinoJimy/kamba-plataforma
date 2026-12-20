@@ -365,9 +365,9 @@ export class Handoff implements HandoffProvider {
     if (linha === null || linha.status !== "degraded") return null;
     if (linha.external_id) return linha.external_id;
     const conta = await this.ensureAccount(tenantId);
-    // shortcut: o `abrirConversa` nao e idempotente (cria a conversa e depois a nota; se a
-    // nota falha, a tentativa seguinte cria outra; medido nos ensaios do KAM-378), revê-se no KAM-379 com a procura pelo atributo.
-    const externalId = await this.#provedor.abrirConversa({ conta, handoffId, chaveDoContacto, resumo });
+    // O `abrirConversa` reencontra a conversa de uma tentativa anterior pelo atributo `handoffId`
+    // (KAM-379): a nota que falhou a meio não dá segunda conversa.
+    const externalId = await this.#provedor.abrirConversa({ conta, handoffId, chaveDoContacto, resumo, reencontrar: true });
     const gravada = await this.#bd.query(SQL_GRAVAR_CONVERSA, [tenantId, handoffId, externalId]);
     if (gravada.rows.length === 0) {
       // O «Continuar» ou o `resolved` chegaram durante a abertura: nao ha a quem passar.

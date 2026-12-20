@@ -32,6 +32,7 @@ import { describe, it } from "node:test";
 import { Logger } from "../src/logger/index.ts";
 import type { ChannelContext } from "../src/chr/index.ts";
 import {
+  ClienteDoChatwoot,
   Handoff,
   METRICA_HANDOFFS,
   METRICA_PENDENTES,
@@ -50,6 +51,7 @@ import {
   SQL_PASSAGEM_DA_CONVERSA,
   SQL_PASSAGEM_E_PEDIDO,
   SQL_THREAD_DA_PASSAGEM,
+  RespostaInesperadaError,
   RetomaIndisponivelError,
   RetomaRecusadaError,
   SemPrivilegioError,
@@ -332,8 +334,6 @@ class ProvedorFalso {
   recusaDaConta: Error | null = null;
   /** KAM-378: uma recusa que não é indisponibilidade (o 422 do contacto), antes de criar nada. */
   recusa: Error | null = null;
-  /** KAM-378: a conversa nasce lá fora e a nota falha a seguir, com este erro. */
-  falhaDepoisDeCriar: Error | null = null;
   /** As conversas que existem de facto no provedor (a `conversasAbertas` conta tentativas). */
   conversasLaFora = 0;
 
@@ -377,7 +377,6 @@ class ProvedorFalso {
     if (this.emBaixo) throw new ProvedorIndisponivelError("abrirConversa: sem resposta");
     if (this.recusa !== null) throw this.recusa;
     this.conversasLaFora += 1;
-    if (this.falhaDepoisDeCriar !== null) throw this.falhaDepoisDeCriar;
     this.aberturas.push(abertura);
     return `cw-${this.conversasAbertas}`;
   };
@@ -512,7 +511,52 @@ interface Montagem {
   readonly cofreConsultado: string[];
 }
 
-function montar(): Montagem {
+/**
+ * O Chatwoot de fora, com estado, para o `ClienteDoChatwoot` **verdadeiro** (KAM-379): guarda as
+ * conversas, responde à lista do contacto e falha a próxima nota com `falharNota`.
+ */
+class ChatwootFalso {
+  readonly conversas: { id: number; status: string; custom_attributes: Record<string, unknown> }[] = [];
+  falharNota: { estado: number } | null = null;
+
+  readonly buscar = (async (url: string, opcoes: RequestInit) => {
+    const corpo = (opcoes.body === undefined ? {} : JSON.parse(String(opcoes.body))) as Record<string, unknown>;
+    const responder = (estado: number, valor: unknown) =>
+      ({ ok: estado < 300, status: estado, text: async () => JSON.stringify(valor) }) as Response;
+    if (url.endsWith("/contacts")) {
+      return responder(200, { payload: { contact: { id: 7, contact_inboxes: [{ source_id: "origem" }] } } });
+    }
+    if (url.endsWith("/contacts/7/conversations")) return responder(200, { payload: this.conversas });
+    if (url.endsWith("/conversations") && opcoes.method === "POST") {
+      const nova = {
+        id: 9001 + this.conversas.length,
+        status: "pending",
+        custom_attributes: corpo["custom_attributes"] as Record<string, unknown>,
+      };
+      this.conversas.push(nova);
+      return responder(200, { id: nova.id });
+    }
+    const estado = url.match(/conversations\/(\d+)\/toggle_status$/);
+    if (estado) {
+      const alvo = this.conversas.find((c) => c.id === Number(estado[1]));
+      if (alvo) alvo.status = String(corpo["status"]);
+      return responder(200, {});
+    }
+    if (url.endsWith("/messages")) {
+      const falha = this.falharNota;
+      this.falharNota = null;
+      return falha ? responder(falha.estado, { message: "nota" }) : responder(200, {});
+    }
+    return responder(404, {});
+  }) as unknown as typeof fetch;
+
+  /** As conversas que um agente vê: as que não estão `resolved`. */
+  get abertas(): number {
+    return this.conversas.filter((c) => c.status !== "resolved").length;
+  }
+}
+
+function montar(chatwoot?: ChatwootFalso): Montagem {
   const bd = new BaseFalsa();
   const agr = new AgrFalso(bd);
   const provedor = new ProvedorFalso();
@@ -534,12 +578,22 @@ function montar(): Montagem {
   // provedor so mostra uma vez, e ha teste a afirmar que os dois entram.
   const cofre: { ref: string; segredo: string }[] = [];
   const cofreConsultado: string[] = [];
+  // KAM-379: com um `ChatwootFalso`, a abertura e o fecho passam pelo cliente verdadeiro.
+  const cliente =
+    chatwoot === undefined
+      ? null
+      : new ClienteDoChatwoot({
+          tokenDoBot: async () => "o do bot",
+          tokenDoUtilizador: async () => "o do utilizador",
+          urlDeSaida: "https://hnd.kamba.localhost/callbacks",
+          buscar: chatwoot.buscar,
+        });
   const hnd = new Handoff({
     bd,
     provedor: {
-      abrirConversa: provedor.abrirConversa,
+      abrirConversa: cliente === null ? provedor.abrirConversa : (a) => cliente.abrirConversa(a),
       espelhar: provedor.espelhar,
-      fecharConversa: provedor.fecharConversa,
+      fecharConversa: cliente === null ? provedor.fecharConversa : (c, e) => cliente.fecharConversa(c, e),
       nota: provedor.nota,
       abrirAosAgentes: provedor.abrirAosAgentes,
     },
@@ -751,35 +805,37 @@ describe("a recusa do provedor fecha a passagem (KAM-378)", () => {
   });
 });
 
-describe("a falha a meio da abertura, medida (KAM-378, criterio 4)", () => {
-  it("**a nota recusada depois da conversa criada deixa uma conversa orfa la fora**", async () => {
-    // A conversa existe no provedor, mas o `abrirConversa` levanta antes de devolver o id: do
-    // nosso lado nada a aponta. Com a recusa, a passagem fecha; a conversa fica la em Pendentes,
-    // sem o `abrirAosAgentes`, e uma resposta de um colega nela nao chega ao cliente.
-    const { hnd, bd, provedor } = montar();
+describe("a falha a meio da abertura, medida (KAM-378, criterio 4; KAM-379)", () => {
+  it("**a nota recusada depois da conversa criada fecha a conversa la fora**", async () => {
+    // Antes do KAM-379 a conversa ficava em Pendentes sem nada do nosso lado a aponta-la, e uma
+    // resposta de um colega nela nao chegava ao cliente. Agora fecha-se, e a passagem fecha.
+    const chatwoot = new ChatwootFalso();
+    const { hnd, bd } = montar(chatwoot);
     await hnd.ensureAccount(TENANT);
-    provedor.falhaDepoisDeCriar = new RecusaDoProvedor(422, "nota");
+    chatwoot.falharNota = { estado: 422 };
 
-    await assert.rejects(hnd.openHandoff(pedido()));
+    await assert.rejects(hnd.openHandoff(pedido()), RespostaInesperadaError);
 
-    assert.equal(provedor.conversasLaFora, 1);
+    assert.equal(chatwoot.conversas.length, 1, "a conversa chegou a nascer");
+    assert.equal(chatwoot.abertas, 0, "nenhuma conversa orfa aberta");
     assert.equal(bd.handoffs.get("h_abc")?.status, "cancelled");
-    assert.ok(!bd.handoffs.get("h_abc")?.external_id, "a passagem nao aponta para a conversa que ficou");
-    assert.deepEqual(provedor.abertasAosAgentes, []);
+    assert.ok(!bd.handoffs.get("h_abc")?.external_id);
   });
 
-  it("**com o provedor indisponivel a meio, a reabertura cria uma segunda conversa**", async () => {
-    // O `shortcut` do `reabrir`, medido: duas conversas la fora, a passagem aponta para a segunda.
-    const { hnd, bd, provedor } = montar();
+  it("**com o provedor indisponivel a meio, a reabertura reencontra a conversa**", async () => {
+    // O antigo `shortcut` do `reabrir` dava duas conversas la fora; agora a segunda tentativa
+    // acha a primeira pelo atributo `handoffId`, e a passagem aponta-lhe.
+    const chatwoot = new ChatwootFalso();
+    const { hnd, bd } = montar(chatwoot);
     await hnd.ensureAccount(TENANT);
-    provedor.falhaDepoisDeCriar = new ProvedorIndisponivelError("nota: sem resposta");
+    chatwoot.falharNota = { estado: 503 };
     const aberta = await hnd.openHandoff(pedido());
     assert.equal(aberta.estado, "degraded");
 
-    provedor.falhaDepoisDeCriar = null;
     const externo = await hnd.reabrir(TENANT, "h_abc", CONTACTO, "resumo");
 
-    assert.equal(provedor.conversasLaFora, 2, "a primeira ficou orfa: o defeito do shortcut");
+    assert.equal(chatwoot.conversas.length, 1, "uma so conversa no provedor");
+    assert.equal(externo, String(chatwoot.conversas[0]?.id));
     assert.equal(bd.handoffs.get("h_abc")?.external_id, externo);
   });
 });
