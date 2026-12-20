@@ -285,6 +285,12 @@ export interface AberturaNoProvedor {
   /** A chave opaca do contacto. Ver a nota do `PedidoDeHandoff`. */
   readonly chaveDoContacto: string;
   readonly resumo: string;
+  /**
+   * `true` só no `reabrir` de uma passagem `degraded` (KAM-379): procura primeiro a conversa que
+   * a tentativa anterior deixou. A primeira abertura não procura, porque a passagem acabou de
+   * nascer e não pode ter conversa, e uma chamada a mais não cabia nos 10 s do AGR (critério 9).
+   */
+  readonly reencontrar?: boolean;
 }
 
 /**
@@ -304,8 +310,8 @@ export interface ClienteDoProvedor {
    * um `contact_inbox` que ele próprio emitiu, e isso só se sabe depois de o
    * criar (medido: um valor inventado responde 404).
    *
-   * **Idempotente por `handoffId`** (KAM-379): a conversa que uma tentativa anterior deixou
-   * aberta reencontra-se pelo atributo, e uma nota recusada fecha a que se criou.
+   * Com `reencontrar`, a conversa que uma tentativa anterior deixou visível reencontra-se pelo
+   * atributo `handoffId` (KAM-379). Na primeira abertura, uma nota recusada fecha a conversa criada.
    */
   abrirConversa(abertura: AberturaNoProvedor): Promise<string>;
   /**

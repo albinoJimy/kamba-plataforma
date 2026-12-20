@@ -600,6 +600,7 @@ describe("o contacto que ja existe (KAM-376)", () => {
 
 describe("a abertura que falhou a meio (KAM-379)", () => {
   const ABERTURA = { conta: CONTA, handoffId: "h_abc", chaveDoContacto: "chave-opaca", resumo: "resumo" };
+  const REABRIR = { ...ABERTURA, reencontrar: true };
   /** A abertura boa, com as conversas do contacto 7 e a resposta da nota escolhidas. */
   const guiao =
     (conversas: unknown[], nota: Resposta | Error = { estado: 200, corpo: {} }) =>
@@ -618,7 +619,7 @@ describe("a abertura que falhou a meio (KAM-379)", () => {
         { id: 6, status: "pending", custom_attributes: { handoffId: "h_abc" } },
       ]),
     );
-    assert.equal(await cliente.abrirConversa(ABERTURA), "6");
+    assert.equal(await cliente.abrirConversa(REABRIR), "6");
     assert.equal(criacoes(pedidos), 0);
     const lista = pedidos.find((p) => p.url.endsWith("/contacts/7/conversations"));
     assert.equal(lista?.metodo, "GET");
@@ -630,8 +631,33 @@ describe("a abertura que falhou a meio (KAM-379)", () => {
     const { cliente, pedidos } = montarCliente(
       guiao([{ id: 6, status: "resolved", custom_attributes: { handoffId: "h_abc" } }]),
     );
-    assert.equal(await cliente.abrirConversa(ABERTURA), "9001");
+    assert.equal(await cliente.abrirConversa(REABRIR), "9001");
     assert.equal(criacoes(pedidos), 1);
+  });
+
+  it("**a primeira abertura nao procura**: tres chamadas, o orcamento do criterio 9", async () => {
+    const { cliente, pedidos } = montarCliente(
+      guiao([{ id: 6, status: "open", custom_attributes: { handoffId: "h_abc" } }]),
+    );
+    assert.equal(await cliente.abrirConversa(ABERTURA), "9001");
+    assert.equal(pedidos.length, 3);
+    assert.equal(pedidos.filter((p) => p.url.endsWith("/contacts/7/conversations")).length, 0);
+  });
+
+  it("**no reabrir, a nota recusada nao fecha: nem a reencontrada nem a criada**", async () => {
+    for (const conversas of [[{ id: 6, status: "open", custom_attributes: { handoffId: "h_abc" } }], []]) {
+      const { cliente, pedidos } = montarCliente(guiao(conversas, { estado: 422, texto: "{}" }));
+      await assert.rejects(() => cliente.abrirConversa(REABRIR), RespostaInesperadaError);
+      assert.equal(pedidos.filter((p) => p.url.includes("/toggle_status")).length, 0);
+    }
+  });
+
+  it("uma lista de conversas que nao e lista levanta, e nao cria outra", async () => {
+    const { cliente, pedidos } = montarCliente((url) =>
+      url.endsWith("/contacts/7/conversations") ? { estado: 200, corpo: { payload: { id: 6 } } } : aberturaBoa(url),
+    );
+    await assert.rejects(() => cliente.abrirConversa(REABRIR), RespostaInesperadaError);
+    assert.equal(criacoes(pedidos), 0);
   });
 
   it("**a nota recusada fecha a conversa e levanta a recusa**", async () => {

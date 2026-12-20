@@ -598,14 +598,14 @@ export class ClienteDoChatwoot implements ClienteDoProvedor {
     const { origem, contactoId } = await this.#origemDoContacto(abertura);
 
     const token = await this.#tokenDoBot(abertura.conta);
-    // KAM-379: uma tentativa anterior pode ter criado a conversa e falhado na nota (o `reabrir`
-    // de uma passagem `degraded`). Reencontra-se pelo atributo em vez de criar uma segunda.
-    let conversa: { id: number } | undefined = await this.#conversaDoContacto(
-      abertura.conta,
-      contactoId,
-      ATRIBUTO_DO_HANDOFF,
-      abertura.handoffId,
-    );
+    // KAM-379: no `reabrir` de uma passagem `degraded`, a tentativa anterior pode ter criado a
+    // conversa e falhado na nota. Reencontra-se pelo atributo em vez de criar uma segunda.
+    // shortcut: so reencontra a conversa ja visivel na lista; um POST que estourou o tecto e o
+    // Chatwoot concluiu depois ainda pode dar segunda conversa; revê-se se staging medir duplicados.
+    let conversa: { id: number } | undefined = abertura.reencontrar
+      ? await this.#conversaDoContacto(abertura.conta, contactoId, ATRIBUTO_DO_HANDOFF, abertura.handoffId)
+      : undefined;
+    const criada = conversa === undefined;
     if (conversa === undefined) {
       conversa = await this.#chamador.json<{ id: number }>(
         "POST",
@@ -632,13 +632,18 @@ export class ClienteDoChatwoot implements ClienteDoProvedor {
         { content: abertura.resumo, message_type: "outgoing", private: true },
       );
     } catch (erro) {
-      // KAM-379: uma recusa fecha a passagem do nosso lado (KAM-378) e o id não volta, logo a
-      // conversa fecha-se lá, em vez de ficar órfã à vista dos agentes. Uma indisponibilidade
-      // deixa-a aberta: a reabertura reencontra-a pelo atributo. O fecho que falha não esconde a
-      // recusa, que é o erro que o `openHandoff` regista; a órfã fica, como antes deste ticket.
-      if (!(erro instanceof ProvedorIndisponivelError)) {
+      // KAM-379: na primeira abertura, uma recusa fecha a passagem do nosso lado (KAM-378) e o id
+      // não volta; a conversa criada fecha-se lá, em vez de ficar órfã à vista dos agentes. No
+      // `reabrir` não se fecha: a passagem continua `degraded`, a fila repete e reencontra-a, e o
+      // eco `resolved` de um fecho nosso fechá-la-ia como resolvida por um humano que não houve.
+      // Uma indisponibilidade deixa-a sempre aberta. Nunca se fecha a que já existia.
+      // shortcut: o fecho e melhor-esforco e sem registo (o cliente nao tem logger); se falhar, a
+      // orfa fica como antes do KAM-379; revê-se se o painel mostrar conversas sem passagem.
+      if (criada && !abertura.reencontrar && !(erro instanceof ProvedorIndisponivelError)) {
         await this.fecharConversa(abertura.conta, String(conversa.id)).catch(() => undefined);
       }
+      // A recusa sobe em qualquer caso: é o erro que o `openHandoff` regista. Uma nota que chegou a
+      // ser escrita mas cuja resposta se perdeu repete-se na reabertura (resumo duplicado, sem dano).
       throw erro;
     }
     return String(conversa.id);
@@ -648,8 +653,8 @@ export class ClienteDoChatwoot implements ClienteDoProvedor {
    * A conversa do contacto com `atributo = valor` que não está `resolved`, ou nenhuma (KAM-377,
    * KAM-379). Com o *token* do utilizador; sem `contactoId` não há onde procurar.
    *
-   * shortcut: le so a primeira pagina das conversas do contacto (as mais recentes); reve-se se um
-   * contacto juntar mais conversas abertas do que cabem nela.
+   * shortcut: lê só a lista que o Chatwoot devolve (as conversas mais recentes do contacto, num
+   * número que não verificámos); revê-se se um contacto juntar mais conversas do que cabem nela.
    */
   async #conversaDoContacto(
     conta: ContaDeAtendimento,
@@ -662,7 +667,10 @@ export class ClienteDoChatwoot implements ClienteDoProvedor {
     const lidas = await this.#chamador.json<{
       payload?: { id?: number; status?: string; custom_attributes?: Record<string, unknown> }[];
     }>("GET", `/api/v1/accounts/${conta.accountId}/contacts/${contactoId}/conversations`, token, {});
-    const achada = (Array.isArray(lidas.payload) ? lidas.payload : []).find(
+    if (lidas.payload !== undefined && !Array.isArray(lidas.payload)) {
+      throw new RespostaInesperadaError("/contacts/{id}/conversations", 200, "payload nao e uma lista");
+    }
+    const achada = (lidas.payload ?? []).find(
       (c) => typeof c.id === "number" && c.custom_attributes?.[atributo] === valor && c.status !== "resolved",
     );
     return achada === undefined ? undefined : { id: achada.id as number, status: achada.status };
