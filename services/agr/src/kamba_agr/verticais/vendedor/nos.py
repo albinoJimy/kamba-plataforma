@@ -3643,6 +3643,8 @@ def draft_prepare(deps: Dependencias):
             conversation_id=estado["conversation_id"],
             texto=texto,
             motivos=MOTIVOS,
+            # KAM-377, D3: o operador ve a pergunta a que o rascunho responde.
+            pergunta=_texto_do_cliente(estado),
         )
         return {
             "concierge": dict(

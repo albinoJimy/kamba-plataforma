@@ -104,6 +104,7 @@ class ServicoDeRascunho:
         conversation_id: str,
         texto: str,
         motivos: tuple[str, ...] = (),
+        pergunta: str = "",
     ) -> RascunhoAberto:
         """Grava a linha e publica. Nao levanta se o HND estiver em baixo."""
         draft_id = derivar_draft_id(thread_id, turn_seq)
@@ -123,6 +124,7 @@ class ServicoDeRascunho:
                 conversation_id=conversation_id,
                 texto=texto,
                 motivos=motivos,
+                pergunta=pergunta,
             )
         except RascunhoIndisponivel:
             # **Nao se envia nada ao cliente**, e e a nota do `portas.py`: uma

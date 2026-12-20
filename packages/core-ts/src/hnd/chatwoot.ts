@@ -68,7 +68,7 @@ import {
   type MirrorMessage,
   type ProvisionadorDoProvedor,
 } from "./contrato.ts";
-import { ATRIBUTO_DO_HANDOFF } from "./eventos.ts";
+import { ATRIBUTO_DA_CONVERSA, ATRIBUTO_DO_HANDOFF } from "./eventos.ts";
 
 /** A base por omissão, para o compose de desenvolvimento. */
 export const BASE_POR_OMISSAO = "http://chatwoot.localhost:3000";
@@ -522,7 +522,7 @@ export class ClienteDoChatwoot implements ClienteDoProvedor {
    * humano do mesmo cliente —, o Chatwoot responde 422 «Identifier has already
    * been taken» (medido em staging, KAM-376) e procura-se o que lá está.
    */
-  async #origemDoContacto(abertura: AberturaNoProvedor): Promise<string> {
+  async #origemDoContacto(abertura: Pick<AberturaNoProvedor, "conta" | "chaveDoContacto">): Promise<{ origem: string; contactoId: number | null }> {
     const token = await this.#tokenDoUtilizador(abertura.conta);
     const conta = `/api/v1/accounts/${abertura.conta.accountId}`;
     let recusa: string;
@@ -530,7 +530,7 @@ export class ClienteDoChatwoot implements ClienteDoProvedor {
       // A forma da resposta é `payload.contact`, medida no spike — ler `payload`
       // directamente dá um objecto sem `contact_inboxes`.
       const contacto = await this.#chamador.json<{
-        payload: { contact: { contact_inboxes?: { source_id?: string }[] } };
+        payload: { contact: { id?: number; contact_inboxes?: { source_id?: string }[] } };
       }>("POST", `${conta}/contacts`, token, {
         inbox_id: abertura.conta.inboxId,
         // O `identifier` é a chave opaca. Nada de telefone, nada de nome: o
@@ -546,7 +546,7 @@ export class ClienteDoChatwoot implements ClienteDoProvedor {
             "conversa aponta",
         );
       }
-      return origem;
+      return { origem, contactoId: contacto.payload.contact.id ?? null };
     } catch (erro) {
       if (!(erro instanceof RespostaInesperadaError && erro.estado === 422)) throw erro;
       recusa = erro.message;
@@ -558,11 +558,10 @@ export class ClienteDoChatwoot implements ClienteDoProvedor {
     // `identifier`); revê-se se a chave deixar de ser um hash.
     const caminho = `${conta}/contacts/search?q=${encodeURIComponent(abertura.chaveDoContacto)}&include_contact_inboxes=true`;
     const achados = await this.#chamador.json<{
-      payload?: { identifier?: string; contact_inboxes?: { source_id?: string; inbox?: { id?: number } }[] }[];
+      payload?: { id?: number; identifier?: string; contact_inboxes?: { source_id?: string; inbox?: { id?: number } }[] }[];
     }>("GET", caminho, token, {});
-    const origem = achados.payload
-      ?.find((c) => c.identifier === abertura.chaveDoContacto)
-      ?.contact_inboxes?.find((ci) => ci.inbox?.id === abertura.conta.inboxId)?.source_id;
+    const achado = achados.payload?.find((c) => c.identifier === abertura.chaveDoContacto);
+    const origem = achado?.contact_inboxes?.find((ci) => ci.inbox?.id === abertura.conta.inboxId)?.source_id;
     if (!origem) {
       // shortcut: um contacto que existe sem ligacao a esta caixa nao se liga aqui
       // (POST .../contact_inboxes), porque a caixa de um tenant nao muda; revê-se se mudar.
@@ -572,7 +571,7 @@ export class ClienteDoChatwoot implements ClienteDoProvedor {
         `a criacao recusou (${recusa.slice(0, 160)}) e a pesquisa nao achou o contacto ligado a esta caixa`,
       );
     }
-    return origem;
+    return { origem, contactoId: achado?.id ?? null };
   }
 
   /**
@@ -596,7 +595,7 @@ export class ClienteDoChatwoot implements ClienteDoProvedor {
    * 404 — o provedor quer um `source_id` que ele próprio emitiu.
    */
   async abrirConversa(abertura: AberturaNoProvedor): Promise<string> {
-    const origem = await this.#origemDoContacto(abertura);
+    const { origem } = await this.#origemDoContacto(abertura);
 
     const token = await this.#tokenDoBot(abertura.conta);
     const conversa = await this.#chamador.json<{ id: number }>(
@@ -622,6 +621,84 @@ export class ClienteDoChatwoot implements ClienteDoProvedor {
       { content: abertura.resumo, message_type: "outgoing", private: true },
     );
     return String(conversa.id);
+  }
+
+  /**
+   * Publica o rascunho do concierge como nota privada (KAM-377, decisões D1 e D2 do fundador).
+   *
+   * **Uma conversa por conversa KAMBÁ**, achada pelo atributo `kambaConversationId` entre as do
+   * contacto que não estão `resolved`, e aberta se não houver. **Idempotente por `draftId`**: a
+   * nota leva a marca do rascunho e, se uma mensagem da conversa já a tem, não se publica outra.
+   * A ordem é a do `abrirConversa`: uma conversa sem nota recupera-se na repetição seguinte, que a
+   * acha pelo atributo.
+   *
+   * Duas publicações da mesma conversa ao mesmo tempo serializam-se na tranca do anfitrião
+   * (`SQL_TRANCAR_RASCUNHO`, `hnd_servidor.ts`).
+   *
+   * shortcut: le so a primeira pagina das conversas do contacto e das mensagens (as mais recentes),
+   * pelo que uma repeticao depois de muitas mensagens pode dar segunda nota; reve-se se o KAM-109
+   * medir conversas do concierge com mais de uma pagina.
+   */
+  async publicarRascunho(r: {
+    readonly conta: ContaDeAtendimento;
+    readonly chaveDoContacto: string;
+    readonly conversationId: string;
+    readonly marca: string;
+    readonly nota: string;
+  }): Promise<string> {
+    const { origem, contactoId } = await this.#origemDoContacto(r);
+    const tokenDoUtilizador = await this.#tokenDoUtilizador(r.conta);
+    const token = await this.#tokenDoBot(r.conta);
+    const conta = `/api/v1/accounts/${r.conta.accountId}`;
+    let id: number | undefined;
+    let estado: string | undefined;
+    if (contactoId !== null) {
+      const conversas = await this.#chamador.json<{
+        payload?: { id?: number; status?: string; custom_attributes?: Record<string, unknown> }[];
+      }>("GET", `${conta}/contacts/${contactoId}/conversations`, tokenDoUtilizador, {});
+      const achada = conversas.payload?.find(
+        (c) => c.custom_attributes?.[ATRIBUTO_DA_CONVERSA] === r.conversationId && c.status !== "resolved",
+      );
+      id = achada?.id;
+      estado = achada?.status;
+    }
+    if (id === undefined) {
+      const criada = await this.#chamador.json<{ id: number }>("POST", `${conta}/conversations`, token, {
+        inbox_id: r.conta.inboxId,
+        source_id: origem,
+        status: "open",
+        custom_attributes: { [ATRIBUTO_DA_CONVERSA]: r.conversationId },
+      });
+      id = criada.id;
+      // Numa caixa com *bot* a conversa nasce `pending` (ver `abrirAosAgentes`).
+      await this.abrirAosAgentes(r.conta, String(id));
+    } else {
+      // Revisão adversarial: a repetição que acha a conversa criada sem o `pending → open`
+      // (o processo caiu entre os dois) deixava a nota escondida nos «Pendentes».
+      if (estado === "pending") await this.abrirAosAgentes(r.conta, String(id));
+      if ((await this.mensagens(r.conta, String(id))).some((m) => m.content.includes(r.marca))) {
+        return String(id);
+      }
+    }
+    await this.nota(r.conta, String(id), r.nota);
+    return String(id);
+  }
+
+  /**
+   * As mensagens mais recentes de uma conversa, com o *token* do utilizador (KAM-377): a marca do
+   * rascunho procura-se aqui, na publicação e na decisão. Só o `id` e o texto.
+   */
+  async mensagens(conta: ContaDeAtendimento, externalId: string): Promise<{ id: number; content: string }[]> {
+    const token = await this.#tokenDoUtilizador(conta);
+    const lidas = await this.#chamador.json<{ payload?: { id?: number; content?: string | null }[] }>(
+      "GET",
+      `/api/v1/accounts/${conta.accountId}/conversations/${externalId}/messages`,
+      token,
+      {},
+    );
+    return (lidas.payload ?? []).flatMap((m) =>
+      typeof m.id === "number" && typeof m.content === "string" ? [{ id: m.id, content: m.content }] : [],
+    );
   }
 
   /**

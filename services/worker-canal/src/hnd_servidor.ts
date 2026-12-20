@@ -37,8 +37,15 @@ import {
   MetricasDoHnd,
   SemPrivilegioError,
   type HumanEvent,
+  type NotaDoOperador,
+  RESPOSTAS_AO_OPERADOR,
   type TratarDoEspelho,
+  clienteDaDecisao,
   clienteDaRetoma,
+  lerComando,
+  marcaDoRascunho,
+  notaDoRascunho,
+  threadDe,
   codigoDoErro,
   criarConsumidorDoEspelho,
   criarFilaDoEspelho,
@@ -63,6 +70,7 @@ import {
   MaquinaDeModos,
   type PedidoDaPassagem,
   SQL_REGISTAR_ACTIVIDADE_HUMANA,
+  chaveDoContactoNoProvedor,
   passagemPelaMaquina,
 } from "@kamba/core-ts/modos";
 import { type ClienteDeIdentidade, EnvKeyProvider, Identidade } from "@kamba/core-ts/identity";
@@ -426,15 +434,16 @@ export function montar(ligacao: pg.ClientBase, tenantId: string, p: Portas) {
         return { rows: r.rows as readonly T[] };
       }),
   };
+  const chatwoot = new ClienteDoChatwoot({
+    base: p.chatwoot,
+    esperaMaximaMs: ESPERA_POR_CHAMADA_MS,
+    urlDeSaida: p.saida(tenantId),
+    tokenDoBot: () => p.cofre.get(`chatwoot_bot_token/${tenantId}`), // kamba:secrets-inventory dinamico chatwoot_bot_token, uma instancia por conta, pelo tenant_id do pedido
+    tokenDoUtilizador: () => p.cofre.get(`chatwoot_user_token/${tenantId}`), // kamba:secrets-inventory dinamico chatwoot_user_token, uma instancia por conta, pelo tenant_id do pedido
+  });
   const handoff = new Handoff({
     bd,
-    provedor: new ClienteDoChatwoot({
-      base: p.chatwoot,
-      esperaMaximaMs: ESPERA_POR_CHAMADA_MS,
-      urlDeSaida: p.saida(tenantId),
-      tokenDoBot: () => p.cofre.get(`chatwoot_bot_token/${tenantId}`), // kamba:secrets-inventory dinamico chatwoot_bot_token, uma instancia por conta, pelo tenant_id do pedido
-      tokenDoUtilizador: () => p.cofre.get(`chatwoot_user_token/${tenantId}`), // kamba:secrets-inventory dinamico chatwoot_user_token, uma instancia por conta, pelo tenant_id do pedido
-    }),
+    provedor: chatwoot,
     provisionador: {
       criarConta: () => {
         throw new SemPrivilegioError(
@@ -481,8 +490,32 @@ export function montar(ligacao: pg.ClientBase, tenantId: string, p: Portas) {
     maquina,
     bd,
     handoff,
+    chatwoot,
   };
 }
+
+/** O contacto de uma conversa do tenant: o `thread_id` do rascunho sai dele (KAM-377). */
+export const SQL_CONTACTO_DA_CONVERSA = `
+  SELECT contact_id FROM platform.conversations WHERE tenant_id = $1 AND id = $2`;
+
+/**
+ * Os rascunhos `pendente` de um *thread*, do mais recente (KAM-377). O comando age sobre o mais
+ * recente cuja nota o operador **viu nesta conversa** (ver `decidirRascunho`). Com dois pendentes
+ * (a mensagem nova do cliente antes da decisão, `docs/concierge.md` §7) o outro fica para o prazo.
+ */
+export const SQL_RASCUNHOS_PENDENTES = `
+  SELECT draft_id FROM platform.draft_decisions
+   WHERE tenant_id = $1 AND thread_id = $2 AND decisao IS NULL
+   ORDER BY criado_at DESC LIMIT 10`;
+
+/**
+ * A tranca da publicação de um rascunho por conversa (KAM-377, revisão adversarial): o AGR desiste
+ * aos 10 s e repete, e a repetição em paralelo com a primeira não achava a conversa e abria outra.
+ * De sessão e não de transacção, porque cada instrução do `bd` corre na sua; larga-se no fim, ou
+ * com a ligação destruída numa falha.
+ */
+export const SQL_TRANCAR_RASCUNHO = `SELECT pg_advisory_lock(hashtextextended($1, 0))`;
+export const SQL_DESTRANCAR_RASCUNHO = `SELECT pg_advisory_unlock(hashtextextended($1, 0))`;
 
 /** A montagem do `criarAppDoHnd`: cada chamada tira uma ligação do *pool* e devolve-a. */
 export function montagem(
@@ -561,6 +594,23 @@ export function montagem(
         if (aberto.estado === "waiting" && aberto.externalId !== "") await depoisDeAberta(pedido, aberto);
         return aberto;
       }),
+    rascunho: {
+      publicar: (r) =>
+        com(r.tenantId, async (m) => {
+          const chave = `kam377:rascunho:${r.tenantId}:${r.conversationId}`;
+          await m.bd.query(SQL_TRANCAR_RASCUNHO, [chave]);
+          const id = await m.chatwoot.publicarRascunho({
+            conta: await m.handoff.ensureAccount(r.tenantId),
+            chaveDoContacto: chaveDoContactoNoProvedor(r.tenantId, r.contactId),
+            conversationId: r.conversationId,
+            marca: marcaDoRascunho(r.draftId),
+            nota: notaDoRascunho({ draftId: r.draftId, texto: r.texto, pergunta: r.pergunta }),
+          });
+          await m.bd.query(SQL_DESTRANCAR_RASCUNHO, [chave]);
+          return id;
+        }),
+      decidir: (tenantId, nota) => decidirRascunho(tenantId, nota, com, p),
+    },
     avisarPausa: async (alvo) => {
       const enviar = p.enviar;
       if (enviar === undefined) return;
@@ -578,6 +628,73 @@ export function montagem(
     },
     ...(p.log === undefined ? {} : { log: p.log }),
   };
+}
+
+/**
+ * A nota do operador vira decisão no AGR (KAM-377, D1). As leituras fazem-se numa ligação que se
+ * devolve **antes** do pedido ao AGR: a retoma do grafo toma a tranca da conversa, e não há razão
+ * para segurar uma ligação do *pool* enquanto espera.
+ *
+ * **O comando só decide um rascunho cuja nota está nesta conversa e é anterior a ele** (revisão
+ * adversarial). Sem isto, o pendente mais recente do *thread* podia ser um que o operador nunca viu
+ * — publicado depois do comando, um reenvio do *webhook*, ou não publicado de todo (HND em baixo) —
+ * e um `/aprovar` dado a outro rascunho mandava-o ao cliente sem decisão humana sobre ele.
+ */
+export async function decidirRascunho(
+  tenantId: string,
+  nota: NotaDoOperador,
+  com: Com,
+  p: Pick<Portas, "agr" | "cofre" | "log">,
+  decidir = clienteDaDecisao({
+    agr: p.agr,
+    credencial: () => p.cofre.get(SEGREDO_DA_API), // kamba:secrets-inventory dinamico a constante SEGREDO_DA_API deste ficheiro e a dona do nome; alcanca agr_internal_token
+    segredoDoBot: (t) => p.cofre.get(`chatwoot_bot_secret/${t}`), // kamba:secrets-inventory dinamico chatwoot_bot_secret, uma instancia por tenant
+  }),
+): Promise<void> {
+  const comando = lerComando(nota.conteudo);
+  if (comando === null) return;
+  const responder = (texto: string) =>
+    com(tenantId, async (m) => m.chatwoot.nota(await m.handoff.ensureAccount(tenantId), nota.externalId, texto)).catch(() =>
+      p.log?.warn({ outcome: "nota_ao_operador_falhou", tenant_id: tenantId }),
+    );
+  if (comando === "invalido") {
+    await responder(RESPOSTAS_AO_OPERADOR.invalido);
+    return;
+  }
+  let resultado: Awaited<ReturnType<typeof decidir>>;
+  try {
+    const alvo = await com(tenantId, async (m) => {
+      const contacto = (await m.bd.query<{ contact_id: string }>(SQL_CONTACTO_DA_CONVERSA, [tenantId, nota.conversationId])).rows[0];
+      if (contacto === undefined) return null;
+      const threadId = threadDe(tenantId, contacto.contact_id);
+      const pendentes = (await m.bd.query<{ draft_id: string }>(SQL_RASCUNHOS_PENDENTES, [tenantId, threadId])).rows;
+      if (pendentes.length === 0) return null;
+      const vistas = (await m.chatwoot.mensagens(await m.handoff.ensureAccount(tenantId), nota.externalId)).filter(
+        (msg) => nota.mensagemId === null || msg.id < nota.mensagemId,
+      );
+      const visto = pendentes.find((r) => vistas.some((msg) => msg.content.includes(marcaDoRascunho(r.draft_id))));
+      return visto === undefined ? null : { threadId, draftId: visto.draft_id };
+    });
+    if (alvo === null) {
+      await responder(RESPOSTAS_AO_OPERADOR.sem_pendente);
+      return;
+    }
+    resultado = await decidir({ ...alvo, comando });
+  } catch (erro) {
+    p.log?.warn({ outcome: "decisao_do_rascunho_falhou", tenant_id: tenantId, error_code: codigoDoErro(erro) });
+    await responder(RESPOSTAS_AO_OPERADOR.falhou);
+    return;
+  }
+  p.log?.info({ outcome: `rascunho_${resultado.desfecho}`, tenant_id: tenantId });
+  if (resultado.desfecho === "recusado") {
+    await responder(RESPOSTAS_AO_OPERADOR.sem_pendente);
+  } else if (resultado.desfecho === "repetido") {
+    await responder(RESPOSTAS_AO_OPERADOR.repetido);
+  } else {
+    await responder(
+      RESPOSTAS_AO_OPERADOR[comando.decisao] + (resultado.numeroLivre ? `\n${RESPOSTAS_AO_OPERADOR.numero_livre}` : ""),
+    );
+  }
 }
 
 /** A passagem já existe (KAM-343, critério 10): o HND recebeu o pedido, e a fila não o abre outra vez. */
