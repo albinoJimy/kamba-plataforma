@@ -2958,9 +2958,9 @@ def compose(deps: Dependencias):
 
         if deps.jornada:
             delta.update(_jornada(deps, ofertas, facts, blocos, tem_o_total))
-            # Uma continuacao guardada antes de a paginacao se desligar nao
-            # mostra «ver mais».
-            cont = estado.get("paginacao") if deps.paginacao else None
+            # Com a paginacao desligada, o `com_a_jornada` do `retrieve` ja
+            # limpou uma continuacao velha antes de chegar aqui.
+            cont = estado.get("paginacao")
             e_pesquisa = estado.get("intent") in ("produto", "preco_stock")
             # Um `sku` que nao cabe num id (espaco, acento) tira a lista inteira:
             # uma linha que, tocada, nao resolve era um botao morto.

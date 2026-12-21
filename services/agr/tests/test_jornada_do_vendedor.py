@@ -7,6 +7,8 @@ ligado; o desligado prova que a flag e a unica porta).
 
 from __future__ import annotations
 
+from langgraph.checkpoint.memory import InMemorySaver
+
 import unittest
 
 from kamba_agr.tls.erros import Fact
@@ -453,7 +455,26 @@ class TestPaginacaoVerMais(unittest.TestCase):
         self.assertGreater(len(final["ofertas"]), nos_mod.LIMITE_DA_PAGINA)  # sem pagina pedida
         # Um «mais:» tocado nao e lido como continuacao nem da «expirou».
         final = conversa.turno(f"{MAIS}5", tipo="interactive")
+        self.assertEqual(final["intent"], "outro")
         self.assertNotIn(PESQUISA_EXPIRADA, final.get("avisos") or ())
+
+    def test_estado_velho_de_staging_com_a_paginacao_desligada(self) -> None:
+        # Uma thread que paginou, e o AGR reiniciado com a flag desligada.
+        cp = InMemorySaver()
+        conversa = self._conversa(jornada=True, checkpointer=cp)
+        conversa.turno("quanto custa a camisa")
+        botao = self._mais(conversa.saida)
+        self.assertIsNotNone(botao)
+        conversa.grafo, conversa.deps, *_ = montar(
+            checkpointer=cp, backend=conversa.backend, saida=conversa.saida,
+            jornada=True, paginacao=False,
+        )
+        final = conversa.turno(botao, tipo="interactive")
+        self.assertEqual(final["intent"], "outro")
+        self.assertNotIn(PESQUISA_EXPIRADA, final.get("avisos") or ())
+        final = conversa.turno("quanto custa a camisa")
+        self.assertIsNone(self._mais(conversa.saida))
+        self.assertIsNone(final.get("paginacao"))
 
     def test_o_aviso_novo_esta_no_dominio_e_tem_frase(self) -> None:
         self.assertIn(PESQUISA_EXPIRADA, AVISOS)
