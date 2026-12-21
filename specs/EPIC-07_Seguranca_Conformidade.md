@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Segurança e Conformidade |
-| Versão | 1.92 |
+| Versão | 1.93 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/08_Seguranca_Conformidade.md` |
@@ -2117,7 +2117,7 @@ O `../docs/seguranca/validar.py` é a **única verificação por máquina** dos 
 assert len(KAM) == 138 and len(ADR) == 20 and len(DEC) == 13, (len(KAM), len(ADR), len(DEC))
 ```
 
-O *backlog* tem 379 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
+O *backlog* tem 380 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
 
 ```text
 AssertionError: (143, 20, 13)
@@ -3070,3 +3070,4 @@ Testes: os da excepção no núcleo e no AGR, e a conversa em staging depois da 
 | 1.90 | Dezembro 2026 | A contagem viva do backlog na nota do `assert` passa a **378**, com o KAM-378 (EPIC-02). | Equipa KAMBÁ (redigido por agente) |
 | 1.91 | Dezembro 2026 | A contagem viva do backlog na nota do `assert` passa a **379**, com o KAM-379 (EPIC-02). | Equipa KAMBÁ (redigido por agente) |
 | 1.92 | Dezembro 2026 | **KAM-365 fechado** no âmbito decidido pelo fundador a 2026-12-20: só as duas imagens do gate 6 (`envoyproxy/envoy`, `pgvector/pgvector`), que vêm do espelho no GHCR pela sobreposição do CI do #462, com o mesmo digest. O reapontar dos composes e manifestos do nó e o critério «O nó puxa do GHCR» saem do âmbito, e a credencial do GHCR no nó não se provisiona. Fica em aberto o risco de um 429 numa subida de raiz do nó. | Equipa KAMBÁ (redigido por agente) |
+| 1.93 | Dezembro 2026 | A contagem viva do backlog na nota do `assert` passa a **380**, com o KAM-380 (EPIC-05). | Equipa KAMBÁ (redigido por agente) |

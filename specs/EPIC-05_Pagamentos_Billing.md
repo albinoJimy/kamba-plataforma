@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Pagamentos e Billing |
-| Versão | 1.38 |
+| Versão | 1.39 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` |
@@ -60,6 +60,7 @@ Concretiza os ADRs **ADR-004** (plataforma sem fundos; guardas G-1..G-6), **ADR-
 | KAM-298 | A loja cuja única conta está `suspenso` sai da volta da expiração, e as cobranças dela ficam `emitida` | fix | S | P1 | KAM-288, KAM-289 |
 | [KAM-318](tickets/KAM-318.md) | O `ManualProvider` não corre em serviço nenhum: a cobrança manual, a declaração do cliente e a confirmação do dono por WhatsApp | feature | L | P1 | KAM-054, KAM-108, KAM-123, KAM-278, KAM-284 |
 | [KAM-368](tickets/KAM-368.md) | O aviso ao dono de um «paguei» perde-se em silêncio com a janela do dono fechada: nem *template*, nem registo, nem entrega quando o dono volta | fix | M | P1 | KAM-318 |
+| [KAM-380](tickets/KAM-380.md) | Depois dos avisos de pagamento entregues quando o dono volta, a saudação dele recebe a resposta de recurso «Por aqui trato da sua loja… Prefere falar com uma pessoa?» | fix | S | P2 | KAM-368 |
 
 ---
 
@@ -3756,3 +3757,4 @@ Testes: a loja só com conta suspensa contra o PostgreSQL, vermelho sobre a port
 | 1.36 | Dezembro 2026 | **KAM-318 fechado**: a linha dos gates do DoD medida no #366, e a medição no WhatsApp de `staging` das emendas do #469 e do #471, confirmada pelo fundador. | Equipa KAMBÁ |
 | 1.37 | Dezembro 2026 | **KAM-368 implementado, por medir em `staging`**: pela via (b) do fundador (2026-12-20), os avisos de pagamento que a janela fechada do dono reteve saem quando ele volta a escrever, atrás da flag `KAMBA_AVISO_AO_DONO_QUANDO_VOLTA`; um aviso suprimido deixa o motivo no registo, e a confirmação tardia fecha a acção `expirada`. A verificação vive em [`tickets/KAM-368.md`](tickets/KAM-368.md). | Equipa KAMBÁ (redigido por agente) |
 | 1.38 | Dezembro 2026 | **KAM-368 fechado**, com a medição em `staging` de 2026-12-21: com a janela do dono fechada, o aviso do «paguei» ficou retido com o registo do motivo e saiu quando o dono escreveu, antes de ele confirmar (`../docs/evidencia/KAM-368.md`). | Equipa KAMBÁ (redigido por agente) |
+| 1.39 | Dezembro 2026 | **KAM-380** acrescentado (para o fundador; não implementado): depois dos avisos de pagamento entregues quando o dono volta (KAM-368), a saudação dele recebe a resposta de recurso. Visto na medição do KAM-368 em `staging`. O `Bloqueia` do KAM-368 passa a KAM-380. | Equipa KAMBÁ (redigido por agente) |
