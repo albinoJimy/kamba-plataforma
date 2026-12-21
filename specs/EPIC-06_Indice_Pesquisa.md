@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Índice e Pesquisa |
-| Versão | 1.13 |
+| Versão | 1.14 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/05_Indice_Pesquisa_Motor_Atencao.md` |
@@ -905,7 +905,7 @@ O tecto de preço que o cliente diz na pergunta chega ao `search_catalog` e ao I
 - [x] Uma oferta acima do tecto não aparece nos resultados; sem tecto na pergunta, o comportamento é o de hoje.
 - [x] Três casos cobertos — tecto que corta, tecto sem resultados, pergunta sem preço — ao nível do IDX/base, onde a filtragem é real (o duplo do AGR não modela o tecto); mais um guarda no AGR de que o texto chega intacto.
 - [x] A suite do AGR passa (116 testes, corrida local).
-- [ ] A suite do IDX (`db/tests_produtos`), com o teste de integração novo, passa — verifica no CI (precisa de PostgreSQL). INDÍCIO até o CI verde.
+- [x] A suite do IDX (`db/tests_produtos`), com o teste de integração novo, passa — verificada no CI, que corre a suite contra PostgreSQL no gate 8.
 
 ### Detalhes Técnicos
 
@@ -920,7 +920,7 @@ O caminho é `retrieve` → `search_catalog` (texto cru) → `tls/idx.py` → `p
 
 - **AFIRMAÇÃO:** o tecto dito no texto chega intacto à `query` do `search_catalog`. **EVIDÊNCIA:** `services/agr/tests/test_vendedor.py::TestOutrosNos.test_o_retrieve_passa_ao_search_catalog_o_tecto_do_texto`, corrido local (`Ran 1 test … OK`; a suite inteira `test_vendedor`: `Ran 116 tests … OK`). CONFIRMADO.
 - **AFIRMAÇÃO:** «até X» / «no máximo X» / «menos de X» dão `max_preco_minor` em unidade menor. **EVIDÊNCIA:** `libs/py-core/tests/test_idx_normalizacao.py` (já existente); `normalizar("arroz ate 20 mil kz")` → `max_preco_minor=2 000 000`, `q_norm="arroz"`, corrido local. CONFIRMADO.
-- **AFIRMAÇÃO:** uma oferta acima do tecto dito no texto não aparece; sem tecto, voltam as duas. **EVIDÊNCIA:** `db/tests_produtos/test_indice.py::test_o_tecto_dito_no_texto_filtra_a_oferta_viva` (os três casos). Corre contra um PostgreSQL — verificação no CI (suite do IDX), não local. INDÍCIO até o CI verde.
+- **AFIRMAÇÃO:** uma oferta acima do tecto dito no texto não aparece; sem tecto, voltam as duas. **EVIDÊNCIA:** `db/tests_produtos/test_indice.py::test_o_tecto_dito_no_texto_filtra_a_oferta_viva` (os três casos), contra PostgreSQL no CI: corrida `50783331477` do workflow `ci` na `main` (`f99b32e1`, 2026-12-21), *job* `gate 8 — migracoes`: `test_o_tecto_dito_no_texto_filtra_a_oferta_viva (tests_produtos.test_indice.TestResposta…) ... ok` e, na suite, `Ran 186 tests … OK`. CONFIRMADO.
 
 ### Handoff para Claude Code
 
@@ -1033,3 +1033,4 @@ Testes: a golden do Vendedor e a latência da página de 5 no ambiente de refer�
 | 1.11 | Dezembro 2026 | **KAM-355 e KAM-356** acrescentados, da análise do fluxo de venda de 2026-12-15: o tecto de preço que o `retrieve` do Vendedor não passa ao `search_catalog` apesar de o IDX (`candidatos`/`pesquisar`) já aceitar o `max_preco_minor` (KAM-355), e a paginação «ver mais» sobre o limite «até três ofertas» do §6.3 (KAM-356, **proposta** pendente da decisão do fundador sobre o contrato). O `Bloqueia` do KAM-061 ganha os dois. | Equipa KAMBÁ (redigido por agente) |
 | 1.12 | Dezembro 2026 | **KAM-355 fechado pela cobertura.** A discovery corrigiu a premissa: o tecto de preço dito na conversa já chega ao índice pelo **texto** da `query` (normalização KAM-062, `extrair_restricoes`), não pelos `filtros`, e o `pesquisar` já o aplica na oferta viva — os critérios 1–3 eram trabalho já feito. O ticket entrega só **cobertura**: um teste de integração do caminho do texto em `db/tests_produtos/test_indice.py` (tecto que corta, sem resultados, sem preço) e um guarda em `services/agr/tests/test_vendedor.py` de que o `retrieve` não deixa cair o tecto. Não se reescreveu a extracção no AGR — duplicaria o `extrair_restricoes` (decisão do fundador, 2026-12-16). | Equipa KAMBÁ (redigido por agente) |
 | 1.13 | Dezembro 2026 | KAM-356 implementado sob a calibração assinada pelo fundador a 2026-12-16: página de **5**, total **15**, cursor *keyset* opaco sobre `(o_score, preco_minor, sku)` (e não `OFFSET`), «ver mais» como botão `mais:{cursor}` que reusa a intenção `produto` (as nove ficam fechadas), continuação em `state.paginacao` pelo *checkpointer*, e `PESQUISA_EXPIRADA` para um «ver mais» velho. O grafo do Vendedor sobe a `1.5.0`. Secção de verificação com **quatro** de cinco caixas dos critérios fechadas e **uma** de três na DoD; fica aberta a medição de latência da página de 5 no ambiente de referência (KAM-193), que o fundador exige antes da fusão. Tudo atrás de `KAMBA_JORNADA_DO_VENDEDOR`. | Equipa KAMBÁ (redigido por agente) |
+| 1.14 | Dezembro 2026 | **KAM-355 fechado:** a última caixa dos critérios, a suite do IDX com o teste de integração do tecto dito no texto, passa de INDÍCIO a CONFIRMADO pela corrida `50783331477` do workflow `ci` na `main` (`f99b32e1`, 2026-12-21), *job* `gate 8 — migracoes`: `test_o_tecto_dito_no_texto_filtra_a_oferta_viva (tests_produtos.test_indice.TestResposta…) ... ok` e, na suite, `Ran 186 tests … OK`. Só muda o bloco; nenhum código. | Equipa KAMBÁ (redigido por agente) |
