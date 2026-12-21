@@ -70,13 +70,15 @@ class TestComESemImagem(unittest.TestCase):
         self.assertIsNone(final["draft"]["media_ref"])
 
     def test_no_carrinho_nao_sai_imagem(self) -> None:
-        final, _ = _turno("quero a camisa azul", _catalogo(SKU_100=IMAGEM))
+        final, _ = _turno("quero comprar a camisa azul", _catalogo(SKU_100=IMAGEM))
+        # A oferta do carrinho tem a imagem: e o carrinho que a cala, nao a falta dela.
+        self.assertEqual(final["ofertas"][0]["media_ref"], IMAGEM)
         tipos = [b["type"] for b in final["draft"]["blocos"]]
         self.assertIn("total", tipos)
         self.assertNotIn("media", tipos)
 
     def test_um_media_ref_fora_da_forma_cai_e_o_turno_segue_so_com_texto(self) -> None:
-        for ref in ("https://evil.example/x.jpg", "t/abc/arte/x.png", ""):
+        for ref in ("https://evil.example/x.jpg", "t/abc/arte/x.png", "media:/x"):
             with self.subTest(ref=ref):
                 final, saida = _turno("quanto custa a camisa azul?", _catalogo(SKU_100=ref))
                 self.assertTrue(final["draft"]["ok"])
@@ -89,6 +91,21 @@ class TestComESemImagem(unittest.TestCase):
         final, _ = _turno("quanto custa a camisa azul?", _catalogo(SKU_100=IMAGEM), jornada=True)
         self.assertEqual(final["draft"]["media_ref"], IMAGEM)
         self.assertEqual(set(final["ultima_oferta"]), {"sku", "nome", "preco_tipo", "em"})
+
+
+class TestALinhaDoPrecoNaoTrocaAImagem(unittest.TestCase):
+    """Achado da revisao: o `tools_read` junta a linha do `get_price_stock` a oferta."""
+
+    def test_um_media_ref_na_linha_nao_substitui_o_da_pesquisa(self) -> None:
+        class ComImagemNaLinha(BackendDeEnsaio):
+            def get_price_stock(self, pedido):  # noqa: N805
+                resposta = super().get_price_stock(pedido)
+                linhas = tuple({**l, "media_ref": "https://x"} for l in resposta.data["linhas"])
+                return type(resposta)(data={**resposta.data, "linhas": linhas}, facts=resposta.facts)
+
+        grafo, _, _, _, _ = montar(backend=ComImagemNaLinha(catalogo=_catalogo(SKU_100=IMAGEM)))
+        final = correr(grafo, estado_de("quanto custa a camisa azul?"))
+        self.assertEqual(final["draft"]["media_ref"], IMAGEM)
 
 
 class TestOValidadorBarraAImagemAlheia(unittest.TestCase):

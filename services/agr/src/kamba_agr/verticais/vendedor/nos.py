@@ -2242,8 +2242,11 @@ def tools_read(deps: Dependencias):
         # KAM-330: a linha **completa** a oferta e nao a substitui. Um campo vazio
         # da linha (um COM anterior ao KAM-331 nao trazia nome) deixava a oferta
         # com o nome vazio: a resposta saia «stg-carregador - » em staging.
+        # KAM-357: a imagem e a da pesquisa; a linha do preco nao a substitui.
         ofertas = tuple(
-            _oferta_crua({**o, **_sem_vazios(por_sku.get(o["sku"], {}))})
+            _oferta_crua(
+                {**o, **_sem_vazios(por_sku.get(o["sku"], {})), "media_ref": o.get("media_ref")}
+            )
             for o in estado.get("ofertas") or ()
         )
         return {"facts": tuple(resultado.facts), "ofertas": ofertas}
