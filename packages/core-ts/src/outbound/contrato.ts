@@ -248,12 +248,6 @@ export interface Pedido {
    * `reply_suppressed_total`.
    */
   readonly turnoIniciadoEm?: Date;
-  /**
-   * `true` quando a janela fechada **não** leva o template `retomar_conversa` (KAM-354). É a
-   * resposta do colega (`hnd/resposta.ts`): aí quem decide o template pago é a PME, pela nota
-   * no painel. Ausente, o `envioPeloSaida` com o template configurado manda-o.
-   */
-  readonly semRetoma?: boolean;
 }
 
 /** Porque é que um envio não saiu. */

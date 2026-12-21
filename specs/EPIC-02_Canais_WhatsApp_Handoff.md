@@ -5042,13 +5042,15 @@ Com a janela fechada, o cliente recebe o *template* em vez do silêncio. O «Con
 
 - [x] **1. A saída envia o *template*.** Quando a resposta é recusada com `WINDOW_CLOSED`, sai o `retomar_conversa` na língua aprovada. Sai uma vez por conversa e por janela fechada, contra a duplicação, e com a chave de idempotência de quem chama. Nome e língua vêm de configuração, e ficam desligados enquanto não houver aprovação em cada ambiente.
   - **Evidência:** `../packages/core-ts/src/resposta/envio.ts` (`envioPeloSaida`, `templateDeRetoma`) e o ensaio «o template `retomar_conversa` na janela fechada» de `../packages/core-ts/tests/resposta.test.ts`.
-  - **O que sai:** a flag `KAMBA_TEMPLATE_RETOMAR=<nome>:<idioma>`. Com ela, a recusa `WINDOW_CLOSED` de uma resposta livre leva o *template*, com o botão de resposta rápida de *payload* `continuar`.
+  - **O que sai:** a flag `KAMBA_TEMPLATE_RETOMAR=<nome>:<idioma>`. Com ela, a recusa `WINDOW_CLOSED` de uma resposta livre **do bot** leva o *template*, com o botão de resposta rápida de *payload* `continuar`. O envio passa pelo guarda do bot, por isso em `pausada`, `dono` ou `humano` não sai.
   - **Contra a duplicação:** a chave é `retomar:<conversa>:<window_expires_at>`, a mesma em cada repetição de quem chama, por isso sai uma vez por janela fechada.
   - **O que fica igual:** quem chama recebe a recusa como antes, com o mesmo rasto e o mesmo alerta.
-  - **Fica de fora** a resposta do colega (`semRetoma`, `hnd/resposta.ts`): aí o *template* pago continua a ser escolha da PME, pela nota no painel.
+  - **Ficam de fora os textos com `doBot: false`**, como o aviso de consentimento, o «humano a caminho», as alternativas do HND e a resposta do colega. Para estes, o *template* pago é decisão do fundador e da PME (revisão adversarial, achado 2).
+  - **Uma falha da retoma não sobe.** Fica registada (`retoma_falhou`), e quem chama recebe a mesma recusa.
 - [x] **2. A entrada lê o botão do *template*.** A resposta a um botão de *template* chega numa forma diferente da `interactive.button_reply` que a entrada lê hoje: `type: "button"` com `payload` (**INDÍCIO**; mede-se antes de escrever o código). O «Continuar» do *template* dispara o mesmo gesto que o do aviso.
   - **Evidência:** `../packages/core-ts/src/entrada/explosao.ts` (`botaoDaResposta`, `PAYLOADS_DE_TEMPLATE`), e os ensaios de `../packages/core-ts/tests/chr.botao.test.ts` e de `../packages/core-ts/tests/chr.consentimento.test.ts`: o «Continuar» do *template* reactiva a `pausada`.
   - **Só entra o *payload* `continuar`.** Um `confirm:` que chegue por esta forma não vira botão.
+  - **Risco que fica** (revisão adversarial, achado 1): se a versão do aviso mudar enquanto a janela está fechada, o «Continuar» do *template* regista o consentimento como o botão de um aviso antigo. É a mesma via que já existe para os avisos antigos, e não uma nova.
   - **A forma não foi medida antes do código, ao contrário do que o critério pede.** Sem *template* aprovado não há como a medir. Continua **INDÍCIO** (documentação pública da Cloud API) e mede-se em `staging` com a aprovação.
 - [ ] **3. A G1 confirma o resultado.** A `test_12_janela_fechada_sem_template` deixa de ser `@defeito`, e a G2 mede-o em `staging` (G3).
   - **G1:** a `test_12` corre sem a marca, com a flag na pilha e a linha `approved` semeada.

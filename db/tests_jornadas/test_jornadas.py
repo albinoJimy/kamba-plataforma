@@ -363,6 +363,14 @@ class Jornadas(unittest.TestCase):
         cliente.consentir()
         with self._janela_fechada(cliente):
             cliente.dizer("Tem bolo de chocolate?", rotulo="pergunta com a janela fechada")
+        enviados = self.pilha.ler(
+            "SELECT 1 FROM platform.outbound_messages WHERE contact_id = %s AND template_name = %s "
+            "AND state IN ('sent', 'delivered', 'read')",
+            cliente.contacto_id(),
+            nome,
+        )
+        if not enviados:
+            raise InvarianteViolada(f"I1: a saida util nao foi o template {nome} (saida: {cliente._saida()})")
 
     # KAM-353, D1 do fundador (2026-12-15), atras da flag `KAMBA_PAUSA_COM_PRAZO`: a pausa do
     # assistente (abuso, degradacao) volta a `bot` 24 h depois da ultima mensagem do cliente.

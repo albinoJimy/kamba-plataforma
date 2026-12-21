@@ -87,6 +87,37 @@ export function templateDeRetoma(
   return nome && idioma && resto.length === 0 ? { nome, idioma } : null;
 }
 
+/**
+ * Envia o template da janela fechada. É um extra: uma falha regista-se e não sobe, para a
+ * recusa de quem chama não virar erro (e repetição do *job*).
+ */
+async function retomar(
+  saida: Saida,
+  ligacao: LigacaoDoEnvio,
+  pedido: Pedido,
+  retoma: { readonly nome: string; readonly idioma: string },
+  log: Logger | undefined,
+): Promise<void> {
+  try {
+    const { rows } = await comTenantPorInstrucao(ligacao, pedido.tenantId).query<{
+      window_expires_at: Date | null;
+    }>(SQL_JANELA, [pedido.tenantId, pedido.conversationId]);
+    const fim = rows[0]?.window_expires_at ?? null;
+    const template = await saida.enviar({
+      ...pedido,
+      idempotencyKey: `retomar:${pedido.conversationId}:${fim === null ? "nunca" : new Date(fim).toISOString()}`,
+      corpo: { tipo: "template", ...retoma, parametros: [], botoes: [BOTAO_DO_TEMPLATE_DE_RETOMA] },
+    });
+    // `repetido`: a chave desta janela já passou, saísse ou não; não houve envio agora.
+    log?.info({
+      outcome: !template.ok ? "retoma_recusada" : template.repetido ? "retoma_repetida" : "retoma_enviada",
+      tenant_id: pedido.tenantId,
+    });
+  } catch {
+    log?.warn({ outcome: "retoma_falhou", tenant_id: pedido.tenantId });
+  }
+}
+
 export interface OpcoesDoEnvio {
   /** Toma uma ligação `kamba_app` exclusiva para este envio. */
   readonly tomar: () => Promise<LigacaoDoEnvio>;
@@ -130,28 +161,19 @@ export function envioPeloSaida(o: OpcoesDoEnvio): EnviarResposta {
         ...(o.ambiente === undefined ? {} : { ambiente: o.ambiente }),
       });
       const resultado = await saida.enviar(pedido);
-      // KAM-354: a resposta que a janela fechada recusa leva o template, uma vez por janela fechada
-      // (a chave é a da conversa e do fim da janela). Quem chama recebe a recusa como antes.
+      // KAM-354: a resposta **do bot** que a janela fechada recusa leva o template, uma vez por
+      // janela fechada (a chave é a da conversa e do fim da janela), e pelo guarda do bot: em
+      // `pausada`, `dono` ou `humano` não sai. Os textos da plataforma e do HND (`doBot: false`)
+      // ficam de fora: o aviso de consentimento, o «humano a caminho» e a resposta do colega não
+      // se trocam por um template pago. Quem chama recebe a recusa como antes.
       if (
         retoma !== null &&
+        pedido.doBot &&
         !resultado.ok &&
         resultado.motivo === WINDOW_CLOSED &&
-        pedido.corpo.tipo !== "template" &&
-        pedido.semRetoma !== true
+        pedido.corpo.tipo !== "template"
       ) {
-        const { rows } = await comTenantPorInstrucao(ligacao, pedido.tenantId).query<{
-          window_expires_at: Date | null;
-        }>(SQL_JANELA, [pedido.tenantId, pedido.conversationId]);
-        const fim = rows[0]?.window_expires_at ?? null;
-        const template = await saida.enviar({
-          ...pedido,
-          idempotencyKey: `retomar:${pedido.conversationId}:${fim === null ? "nunca" : new Date(fim).toISOString()}`,
-          corpo: { tipo: "template", ...retoma, parametros: [], botoes: [BOTAO_DO_TEMPLATE_DE_RETOMA] },
-        });
-        o.log?.info({
-          outcome: template.ok ? "retoma_enviada" : "retoma_recusada",
-          tenant_id: pedido.tenantId,
-        });
+        await retomar(saida, ligacao, pedido, retoma, o.log);
       }
       return resultado;
     } catch (erro) {

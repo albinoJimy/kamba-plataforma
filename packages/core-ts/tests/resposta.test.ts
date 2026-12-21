@@ -18,6 +18,7 @@ import { describe, it } from "node:test";
 
 import { Adiar } from "../src/eventos/consumo.ts";
 import type { Envelope } from "../src/eventos/envelope.ts";
+import { SQL_CONVERSA_PARA_MODO } from "../src/modos/consultas.ts";
 import { SQL_ENFILEIRAR, SQL_JANELA, SQL_TEMPLATE } from "../src/outbound/consultas.ts";
 import { corpoDaMeta } from "../src/outbound/cliente.ts";
 import { MAXIMO_DA_IMAGEM, type CorpoDeTemplate, type Pedido, type Resultado } from "../src/outbound/contrato.ts";
@@ -911,6 +912,7 @@ describe("o template `retomar_conversa` na janela fechada (KAM-354)", () => {
     async query<T = Record<string, unknown>>(sql: string, valores: readonly unknown[] = []) {
       const linhas = (rows: unknown[]) => ({ rows: rows as T[] });
       if (sql === SQL_JANELA) return linhas([{ window_expires_at: FIM, mode: "bot" }]);
+      if (sql === SQL_CONVERSA_PARA_MODO) return linhas([{ mode: "bot", last_human_activity_at: null }]);
       if (sql === SQL_TEMPLATE) {
         return linhas(
           this.aprovado
@@ -934,9 +936,10 @@ describe("o template `retomar_conversa` na janela fechada (KAM-354)", () => {
     contactId: CONTACTO,
     conversationId: CONVERSA,
     phoneNumberId: "109876543210987",
-    idempotencyKey: "hnd:passagem-1:timeout",
+    idempotencyKey: "wamid.ensaio:1",
     corpo: { tipo: "texto", texto: "ola" },
-    doBot: false,
+    doBot: true,
+    turnoIniciadoEm: new Date(),
   };
 
   function montar(base: BaseDaRetoma, flag: string | undefined) {
@@ -1009,9 +1012,24 @@ describe("o template `retomar_conversa` na janela fechada (KAM-354)", () => {
     assert.equal(semAprovacao.corpos.length, 0);
   });
 
-  it("a resposta do colega (`semRetoma`) nao leva o template: a escolha e da PME", async () => {
+  it("um texto da plataforma ou do HND (`doBot: false`) nao leva o template", async () => {
     const { enviar, corpos } = montar(new BaseDaRetoma(), "retomar_conversa:pt_PT");
-    await enviar({ ...pedido, semRetoma: true });
+    await enviar({ ...pedido, doBot: false });
+    assert.equal(corpos.length, 0);
+  });
+
+  it("uma falha da retoma nao troca a recusa por um erro", async () => {
+    const base = new BaseDaRetoma();
+    const original = base.query.bind(base);
+    let leiturasDaJanela = 0;
+    // A segunda leitura da janela é a da retoma (a primeira é a do `Saida`): essa falha.
+    base.query = (async (sql: string, valores?: readonly unknown[]) => {
+      if (sql === SQL_JANELA && ++leiturasDaJanela === 2) throw new Error("base em baixo");
+      return original(sql, valores);
+    }) as BaseDaRetoma["query"];
+    const { enviar, corpos } = montar(base, "retomar_conversa:pt_PT");
+    assert.deepEqual(await enviar(pedido), { ok: false, motivo: "WINDOW_CLOSED", codigo: null });
+    assert.equal(leiturasDaJanela, 2);
     assert.equal(corpos.length, 0);
   });
 });

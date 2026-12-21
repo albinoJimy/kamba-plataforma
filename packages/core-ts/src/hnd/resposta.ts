@@ -122,8 +122,6 @@ export async function responderAoCliente(
     corpo: { tipo: "texto", texto },
     // **Não passa pelo guarda.** Ver a nota do módulo.
     doBot: false,
-    // KAM-354: com a janela fechada, o template pago fica à escolha da PME (a nota abaixo).
-    semRetoma: true,
   });
 
   if (resultado.ok) {
