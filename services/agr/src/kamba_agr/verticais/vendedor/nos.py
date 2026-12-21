@@ -86,7 +86,7 @@ from ...tls.erros import (
 )
 from ...tls.com import ENTREGA_DO_PILOTO
 from ...tls.pagamento_manual import AO_CLIENTE_SEM_NUMERO
-from ...validador.render import PREFIXO_DE_QUANTIDADE, sku_cabe_no_id
+from ...validador.render import PREFIXO_DE_MIDIA, PREFIXO_DE_QUANTIDADE, sku_cabe_no_id
 from ...tls.pagamento_manual import DECLARADO, JA_DECLARADO, JA_PAGO, QUAL_PEDIDO
 from ...tls.vendedor import LIMITE_DA_QUERY
 from ...validador.render import BlocoInvalidoError, NomeComPrecoError, Oferta, renderizar
@@ -811,6 +811,7 @@ def _ofertas_de(estado: Mapping[str, Any]) -> tuple[Oferta, ...]:
                     sku=crua["sku"],
                     nome=crua["nome"],
                     preco_tipo=crua["preco_tipo"],
+                    media_ref=crua.get("media_ref"),
                 )
             )
     return tuple(convertidas)
@@ -896,18 +897,27 @@ def _aviso_do_erro(resultado: Any) -> str:
 
 
 def _oferta_crua(dados: Mapping[str, Any]) -> dict[str, str]:
-    """Uma oferta como vai para o estado: tres campos e nada mais.
+    """Uma oferta como vai para o estado: tres campos, e a imagem quando a ha.
 
     **Nao leva `score` nem descricao.** O `score` e do `retrieve` e nao diz
     respeito ao cliente; a descricao e texto da PME, e o criterio 5 do KAM-032
     diz que os digitos dela nao sao *facts* — a forma de o garantir e nao haver
     campo, que e a decisao que a `Oferta` do validador ja tomou.
+
+    KAM-357: o `media_ref` (`media://{asset_id}`) segue quando a tool o traz, e
+    so nessa forma. Qualquer outro valor (um URL, uma chave do STO) **cai** aqui,
+    e a oferta degrada a so-texto, em vez de a `Oferta` levantar e o turno ir a
+    *handoff* por uma imagem.
     """
-    return {
+    crua = {
         "sku": str(dados["sku"]),
         "nome": str(dados.get("nome", "")),
         "preco_tipo": str(dados.get("preco_tipo", "fixo")),
     }
+    media_ref = dados.get("media_ref")
+    if isinstance(media_ref, str) and media_ref.startswith(PREFIXO_DE_MIDIA):
+        crua["media_ref"] = media_ref
+    return crua
 
 
 async def _invocar(
@@ -2911,6 +2921,12 @@ def compose(deps: Dependencias):
                     "show": _mostrar_de(oferta, facts),
                 }
             )
+        # KAM-357: a imagem do artigo, so quando e o unico mostrado e fora do
+        # carrinho. A Meta leva uma imagem por mensagem, e a de um entre tres
+        # mostrava um artigo como se fosse os outros. Sem `media_ref` nao ha
+        # bloco, e a resposta sai so com texto.
+        if len(ofertas) == 1 and ofertas[0].get("media_ref") and not tem_o_total:
+            blocos.append({"type": "media", "sku": ofertas[0]["sku"]})
 
         if tem_o_total:
             blocos.append({"type": "total", "fact_id": carrinho["total_fact_id"]})
@@ -3034,7 +3050,11 @@ def _jornada(
     if unico is not None and unico.get("preco_tipo") == "sob_consulta":
         unico = None
     if unico is not None:
-        delta["ultima_oferta"] = dict(_oferta_crua(unico), em=deps.relogio())
+        lembrada = _oferta_crua(unico)
+        # A lembranca e `{sku, nome, preco_tipo, em}` (§3.31): a imagem nao volta
+        # no turno do carrinho.
+        lembrada.pop("media_ref", None)
+        delta["ultima_oferta"] = dict(lembrada, em=deps.relogio())
     elif ofertas:
         delta["ultima_oferta"] = None
     com_stock = unico is not None and any(
@@ -3212,7 +3232,15 @@ def validate(deps: Dependencias):
             # e segue pelo caminho da falha, que e o certo: a resposta nao sai.
             _contar_validacao(deps, estado, ok=False, repetiu=repeticoes + 1 <= 1)
             return {
-                "draft": dict(rascunho, ok=False, erros=("bloco_invalido",), texto="", botoes=(), lista=()),
+                "draft": dict(
+                    rascunho,
+                    ok=False,
+                    erros=("bloco_invalido",),
+                    texto="",
+                    botoes=(),
+                    lista=(),
+                    media_ref=None,
+                ),
                 "citation_retries": repeticoes + 1,
                 "handoff_motivo": MOTIVO_CITACAO,
             }
@@ -3241,6 +3269,11 @@ def validate(deps: Dependencias):
                 texto=saida.texto,
                 botoes=saida.botoes,
                 lista=saida.lista,
+                # KAM-357: a imagem que o bloco `media` citou, posta pelo
+                # *renderer*. **O `send` ainda nao a leva** (KAM-362): a
+                # `agent_replies.media_ref` so aceita a classe `arte` do KAM-246,
+                # e por isso fica numa chave propria e nao no `media` da arte.
+                media_ref=saida.media,
             ),
             "citation_retries": novas,
             **({} if veredicto.ok else {"handoff_motivo": MOTIVO_CITACAO}),
