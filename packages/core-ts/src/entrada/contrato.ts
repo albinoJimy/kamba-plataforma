@@ -229,6 +229,12 @@ export const FORMA_DO_BOTAO = /^[A-Za-z0-9_.:-]{1,256}$/;
 /** As variantes de `interactive` que trazem um `id` escolhido pelo cliente. */
 export const RESPOSTAS_INTERACTIVAS = ["button_reply", "list_reply"] as const;
 
+/**
+ * Os `button.payload` de *template* que a entrada lê como botão (KAM-354): o `continuar` do
+ * `retomar_conversa`, o mesmo id do botão do aviso da pausa. Os outros seguem sem botão.
+ */
+export const PAYLOADS_DE_TEMPLATE = ["continuar"] as const;
+
 /** O `wa_type` registável de um valor que veio do corpo. */
 export function waType(valor: unknown): WaType {
   return typeof valor === "string" && WA_TYPES_CONHECIDOS.includes(valor)

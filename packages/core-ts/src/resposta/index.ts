@@ -40,8 +40,11 @@ export {
   type MotivoDaArteRecusada,
 } from "./arte.ts";
 export {
+  BOTAO_DO_TEMPLATE_DE_RETOMA,
+  VARIAVEL_DO_TEMPLATE_DE_RETOMA,
   comTenantPorInstrucao,
   envioPeloSaida,
+  templateDeRetoma,
   type LigacaoDoEnvio,
   type OpcoesDoEnvio,
 } from "./envio.ts";

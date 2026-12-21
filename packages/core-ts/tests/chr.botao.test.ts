@@ -154,12 +154,20 @@ describe("KAM-211 — o `reply.id` sai da explosao", () => {
       corpoDe({ type: "text", text: { body: BOTAO } }),
       // Um texto com um `interactive` colado ao lado: o tipo e que manda.
       corpoDe({ type: "text", text: { body: "ok" }, interactive: { type: "button_reply", button_reply: { id: BOTAO } } }),
-      // O tipo legado de resposta rapida de *template* chega como `outro`.
+      // A resposta rapida de um *template* so le os payloads da `PAYLOADS_DE_TEMPLATE` (KAM-354).
       corpoDe({ type: "button", button: { payload: BOTAO, text: "Confirmar" } }),
+      corpoDe({ type: "button", button: { payload: "Continuar", text: "Continuar" } }),
+      corpoDe({ type: "button", button: "continuar" }),
     ]) {
       const e = evento(corpo);
       assert.equal("botao" in e, false);
     }
+  });
+
+  it("o `continuar` do *template* `retomar_conversa` da o `botao`, com a `waType` `outro` (KAM-354)", () => {
+    const e = evento(corpoDe({ type: "button", button: { payload: "continuar", text: "Continuar" } }));
+    assert.equal(e.waType, "outro");
+    assert.equal(e.botao, "continuar");
   });
 
   it("um `id` fora da forma nao segue, e a mensagem segue sem ele", () => {

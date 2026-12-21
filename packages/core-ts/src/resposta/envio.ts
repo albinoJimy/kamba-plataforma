@@ -45,7 +45,9 @@ import type { Logger } from "../logger/index.ts";
 import { criarGuarda } from "../modos/guarda.ts";
 import type { MetricasDosModos } from "../modos/metricas.ts";
 import { Saida } from "../outbound/adapter.ts";
-import type { ClienteSql, ObterDestinatario, Pedido, Resultado } from "../outbound/contrato.ts";
+import { PAYLOADS_DE_TEMPLATE } from "../entrada/contrato.ts";
+import { SQL_JANELA } from "../outbound/consultas.ts";
+import { WINDOW_CLOSED, type ClienteSql, type ObterDestinatario, type Pedido, type Resultado } from "../outbound/contrato.ts";
 import { Limites } from "../outbound/limites.ts";
 import { MetricasDaSaida } from "../outbound/metricas.ts";
 import { comTenant } from "../tenant_guard/index.ts";
@@ -66,6 +68,25 @@ export function comTenantPorInstrucao(ligacao: LigacaoDoEnvio, tenantId: string)
   };
 }
 
+/**
+ * A flag do template da janela fechada (KAM-354): `<nome>:<idioma>`, por exemplo
+ * `retomar_conversa:pt_PT`. Vazia ou ausente, desligada. Liga-se em cada ambiente só depois de a
+ * Meta aprovar o template nesse ambiente; o `Saida` recusa-o ainda sem a linha `approved` da
+ * `message_templates` do *tenant*.
+ */
+export const VARIAVEL_DO_TEMPLATE_DE_RETOMA = "KAMBA_TEMPLATE_RETOMAR";
+
+/** O botão do template: o mesmo `continuar` do aviso da pausa, para a entrada o ler igual. */
+export const BOTAO_DO_TEMPLATE_DE_RETOMA = PAYLOADS_DE_TEMPLATE[0];
+
+/** O template da flag, ou `null` desligada. Uma flag sem o `:` ou com um lado vazio também desliga. */
+export function templateDeRetoma(
+  ambiente: Readonly<Record<string, string | undefined>>,
+): { readonly nome: string; readonly idioma: string } | null {
+  const [nome, idioma, ...resto] = (ambiente[VARIAVEL_DO_TEMPLATE_DE_RETOMA] ?? "").trim().split(":");
+  return nome && idioma && resto.length === 0 ? { nome, idioma } : null;
+}
+
 export interface OpcoesDoEnvio {
   /** Toma uma ligação `kamba_app` exclusiva para este envio. */
   readonly tomar: () => Promise<LigacaoDoEnvio>;
@@ -84,6 +105,7 @@ export interface OpcoesDoEnvio {
 export function envioPeloSaida(o: OpcoesDoEnvio): EnviarResposta {
   const limites = o.limites ?? new Limites();
   const metricas = o.metricas ?? new MetricasDaSaida();
+  const retoma = templateDeRetoma(o.ambiente ?? process.env);
   return async (pedido: Pedido): Promise<Resultado> => {
     const ligacao = await o.tomar();
     let falha: unknown;
@@ -107,7 +129,31 @@ export function envioPeloSaida(o: OpcoesDoEnvio): EnviarResposta {
         ...(o.log === undefined ? {} : { log: o.log }),
         ...(o.ambiente === undefined ? {} : { ambiente: o.ambiente }),
       });
-      return await saida.enviar(pedido);
+      const resultado = await saida.enviar(pedido);
+      // KAM-354: a resposta que a janela fechada recusa leva o template, uma vez por janela fechada
+      // (a chave é a da conversa e do fim da janela). Quem chama recebe a recusa como antes.
+      if (
+        retoma !== null &&
+        !resultado.ok &&
+        resultado.motivo === WINDOW_CLOSED &&
+        pedido.corpo.tipo !== "template" &&
+        pedido.semRetoma !== true
+      ) {
+        const { rows } = await comTenantPorInstrucao(ligacao, pedido.tenantId).query<{
+          window_expires_at: Date | null;
+        }>(SQL_JANELA, [pedido.tenantId, pedido.conversationId]);
+        const fim = rows[0]?.window_expires_at ?? null;
+        const template = await saida.enviar({
+          ...pedido,
+          idempotencyKey: `retomar:${pedido.conversationId}:${fim === null ? "nunca" : new Date(fim).toISOString()}`,
+          corpo: { tipo: "template", ...retoma, parametros: [], botoes: [BOTAO_DO_TEMPLATE_DE_RETOMA] },
+        });
+        o.log?.info({
+          outcome: template.ok ? "retoma_enviada" : "retoma_recusada",
+          tenant_id: pedido.tenantId,
+        });
+      }
+      return resultado;
     } catch (erro) {
       // Um canal sem credencial não estraga a ligação: só os outros erros a
       // fazem sair do conjunto.

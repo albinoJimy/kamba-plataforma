@@ -172,6 +172,11 @@ export interface CorpoDeTemplate {
   readonly idioma: string;
   /** Os parâmetros do corpo, pela ordem. Texto já validado por quem chama. */
   readonly parametros: readonly string[];
+  /**
+   * O `payload` de cada botão de resposta rápida do template, pela ordem (KAM-354). É o que a
+   * Meta devolve em `button.payload` quando o cliente toca; sem ele, devolvia o título.
+   */
+  readonly botoes?: readonly string[];
 }
 
 /**
@@ -243,6 +248,12 @@ export interface Pedido {
    * `reply_suppressed_total`.
    */
   readonly turnoIniciadoEm?: Date;
+  /**
+   * `true` quando a janela fechada **não** leva o template `retomar_conversa` (KAM-354). É a
+   * resposta do colega (`hnd/resposta.ts`): aí quem decide o template pago é a PME, pela nota
+   * no painel. Ausente, o `envioPeloSaida` com o template configurado manda-o.
+   */
+  readonly semRetoma?: boolean;
 }
 
 /** Porque é que um envio não saiu. */

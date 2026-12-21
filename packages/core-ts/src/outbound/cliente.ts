@@ -140,8 +140,8 @@ export function corpoDaMeta(
         template: {
           name: corpo.nome,
           language: { code: corpo.idioma },
-          components:
-            corpo.parametros.length === 0
+          components: [
+            ...(corpo.parametros.length === 0
               ? []
               : [
                   {
@@ -151,7 +151,14 @@ export function corpoDaMeta(
                       text: valor,
                     })),
                   },
-                ],
+                ]),
+            ...(corpo.botoes ?? []).map((payload, indice) => ({
+              type: "button",
+              sub_type: "quick_reply",
+              index: String(indice),
+              parameters: [{ type: "payload", payload }],
+            })),
+          ],
         },
       };
   }
