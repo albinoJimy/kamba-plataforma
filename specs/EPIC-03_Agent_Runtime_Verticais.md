@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.75 |
+| Versão | 1.76 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -7736,23 +7736,29 @@ Achado da análise do fluxo de venda (2026-12-15). O `compose` do Vendedor monta
 
 Uma oferta pode levar a imagem do produto (URL interna assinada, KAM-020), e o `compose` mostra-a no bloco do artigo, degradando a só-texto quando não há imagem — se e como o fundador aprovar o bloco novo.
 
-### Critérios de Aceitação (propostos, pendentes da decisão do fundador)
+### Critérios de Aceitação
 
-- [ ] O vocabulário de blocos ganha a mídia por proposta assinada (bloco `media` ou campo no `item`), e o validador de citação aceita-a.
-- [ ] A oferta leva a URL interna assinada da imagem do produto (KAM-020); o `compose` mostra-a quando existe e degrada a só-texto quando não.
-- [ ] Nada fora do catálogo da loja sai na imagem; o caminho ao cliente continua a ser só o `send` → *Outbound* (§6.2).
-- [ ] *Golden* do Vendedor com oferta com e sem imagem; o validador barra uma imagem que não cite o produto.
-- [ ] A suite do AGR passa, a *golden* do Vendedor incluída.
+- [x] O vocabulário de blocos ganha a mídia por proposta assinada (bloco `media` ou campo no `item`), e o validador de citação aceita-a.
+- [x] A oferta leva a URL interna assinada da imagem do produto (KAM-020); o `compose` mostra-a quando existe e degrada a só-texto quando não.
+- [x] Nada fora do catálogo da loja sai na imagem; o caminho ao cliente continua a ser só o `send` → *Outbound* (§6.2).
+- [x] *Golden* do Vendedor com oferta com e sem imagem; o validador barra uma imagem que não cite o produto.
+- [x] A suite do AGR passa, a *golden* do Vendedor incluída.
 
 ### Detalhes Técnicos
 
 A imagem entra no `item` (ou num bloco `media`) com a URL assinada do KAM-020, e o `validador/render.py` ganha a regra do bloco novo. A mídia já existe; o que falta é ligá-la à oferta e ao bloco, e ensinar o validador. Nada se liga antes da decisão do fundador sobre o bloco novo.
 
+### Decisão do fundador (calibração assinada a 2026-12-16)
+
+Forma: um **7.º bloco `media`**, que cita um `sku`, e não um campo no `item` (a imagem é um tipo de mensagem próprio no WhatsApp). O `media_ref` de cada oferta é `media://{asset_id}` ou nulo, e é o *renderer* que o põe (ADR-007). O validador aplica a regra do `item`. O caminho ao cliente continua a ser o `send` → *Outbound*, e sem imagem degrada a só-texto. Nomes no dicionário, *proposta*: o bloco `media` e o campo `media_ref` (emenda 1.188; a 1.198 diz onde o Vendedor os usa).
+
+**O que passou para o KAM-362.** O #451 mediu que a entrega não fecha como a calibração a escreveu. A `agent_replies.media_ref` só aceita a classe `arte` do KAM-246, e a `media://` da `media_imagem` (KAM-020) recusava-se no próprio INSERT. A coluna de origem da imagem no COM depende do spike D3. Por isso, três coisas são do KAM-362: o `media_ref` no contrato de saída do §6.3 (as três superfícies do gate 8), a coluna de origem e o troço `send` → *Outbound*. Aqui o `send` não muda e não leva a imagem.
+
 ### Definition of Done
 
-- [ ] Decisão do fundador sobre o bloco de mídia registada (dicionário §3 como proposta; ADR local se mudar o validador).
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados.
-- [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
+- [x] Decisão do fundador sobre o bloco de mídia registada (dicionário §3 como proposta; ADR local se mudar o validador).
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados.
+- [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
 
 ### Handoff para Claude Code
 
@@ -7763,6 +7769,18 @@ Lê specs/EPIC-03_Agent_Runtime_Verticais.md (bloco KAM-357), services/agr/src/k
 Objectivo: a oferta leva a imagem (KAM-020) e o compose mostra-a, com o validador a aceitar o bloco novo.
 Testes: a golden do Vendedor com e sem imagem.
 ```
+
+### Verificação dos Critérios de Aceitação
+
+| Critério | Estado | Evidência |
+|---|---|---|
+| 1 — o bloco `media` e o validador | **satisfeito** | #451 (`7bbeac32`): `media` em `render.BLOCOS`, `_media` cita um `sku` do *output* como o `item`, `Oferta.media_ref` só na forma `media://`; os ensaios `test_media_*` do `TestRenderer` em `services/agr/tests/test_validador.py`. Dicionário §3.30, emenda 1.188 |
+| 2 — a oferta leva a imagem; o `compose` mostra-a e degrada sem ela | **satisfeito** no Vendedor; a origem do `media_ref` é do KAM-362 | `_oferta_crua` guarda o `media_ref` quando a tool o traz na forma `media://` e larga qualquer outra; `_ofertas_de` passa-o à `Oferta`; o `compose` emite `{type: media, sku}` com um único artigo e sem carrinho; o `validate` guarda o `Renderizacao.media` no rascunho (`media_ref`). `services/agr/tests/test_imagem_do_produto.py`: com imagem há bloco e rascunho; sem imagem não há bloco e o texto ao cliente é o mesmo; dois artigos e o carrinho não levam imagem; um URL, uma chave do STO e o vazio caem sem *handoff*. O índice real ainda não dá o `media_ref` (spike D3): até ao KAM-362 a resposta sai só com texto |
+| 3 — nada fora do catálogo; o caminho é o `send` → *Outbound* | **satisfeito** | A imagem só vem da oferta que a pesquisa da loja devolveu e só passa na forma `media://` (`_oferta_crua` e `Oferta.__post_init__`). O `send` não muda: `test_o_send_ainda_nao_leva_a_imagem_do_catalogo` prende que o `media` do envio (a chave `arte` do KAM-246) continua vazio |
+| 4 — *golden* do Vendedor com e sem imagem; a imagem alheia é barrada | **satisfeito** | Ponta a ponta pelo grafo compilado do Vendedor, com o duplo `BackendDeEnsaio` (o `Produto` ganhou o `media_ref` opcional): `TestComESemImagem`, sete ensaios. A imagem alheia: `TestOValidadorBarraAImagemAlheia`, o `renderizar` levanta com o `sku` de outro produto, e no nó `validate` vai pelo `bloco_invalido`, sem texto e sem `media_ref`. O *dataset* `golden/` do KAM-040 não muda: as categorias têm dez casos cada, fixados |
+| 5 — a suite do AGR passa | **satisfeito** | `python -m unittest discover -s services/agr/tests -t services/agr/tests` no contentor `kamba-agr-tests` (receita da `toolchain-corre-em-docker`): `Ran 3019 tests`, `OK (skipped=1)`, com os dez de `test_imagem_do_produto.py` |
+
+**Revisão adversarial.** Um subagente sobre o commit `8d79c605`, sem defeito bloqueante: nenhum caminho leva uma `media://` ao `media` do envio nem faz a `Oferta` levantar fora do `try` do `validate`, e o Serviços e o Dono não mudam. Três achados menores, corrigidos: o `tools_read` deixava um `media_ref` da linha do preço substituir o da pesquisa (`TestALinhaDoPrecoNaoTrocaAImagem`); o ensaio do carrinho passava sem a guarda do carrinho, e passou a afirmar que a oferta tem a imagem; e o caso vazio do `media_ref` mal formado era vácuo, e passou a `media:/x`. Fica como observação de produto: com um único artigo e um aviso de stock ou de preço, sem carrinho, a imagem sai com o aviso.
 
 ---
 
@@ -8573,3 +8591,4 @@ Os ids com dígitos nos rótulos só saem por fact citado (ADR-007).
 | 1.73 | Dezembro 2026 | **KAM-375** implementado (P13 *select-first*): o bloco `lista` do §9.1 de ponta a ponta — *renderer*, resolução sem LLM de `opt:`/`var:`/`qty:`, revisão `0106` (`agent_replies.lista` e `lista_titulo`, decisão do fundador de 2026-12-20, opção A) e consumidor TS a montar o `CorpoDeLista`. O bloco ganha a «Decisão do fundador» e a «Verificação dos Critérios de Aceitação», com o critério 8 em **parcial, leitura devolvida** (a entrega, o pagamento e as acções do carrinho não têm lista). Critério 2 do KAM-037: a forma de lista sai da dívida, e o critério fica **parcial** só pela dívida 124 | Equipa KAMBÁ (redigido por agente) |
 | 1.74 | Dezembro 2026 | **KAM-375**: o critério de *staging* (G3) entra como nono, por decisão do fundador de 2026-12-21, com uma execução: na loja de ensaio, a pesquisa com dois ou mais resultados chega em lista, e os toques `opt:` e `qty:` chegam ao carrinho sem `classify`. A «Decisão do fundador» regista também que o `staging` já corria o `82028d29` com a `0106`, pelo que a reaplicação autorizada não foi precisa. **Medido a 2026-12-21, entre as 08:39 e as 08:41 UTC, numa conversa do fundador: satisfeito, 1 de 1 execução.** A lista de resultados (duas linhas `opt:`) e a de quantidades foram gravadas e enviadas, ficando em `read`. Os dois toques seguiram sem nenhuma linha em `dat.llm_call_log` | Equipa KAMBÁ (redigido por agente) |
 | 1.75 | Dezembro 2026 | **KAM-364**: a caixa de DoD da medição marca-se, por decisão do fundador de 2026-12-21 («Versionar o harness»): a conversa do Vendedor em `staging` passa a `python -m k3s_staging conversa` (`../tools/k3s_staging/conversa.py`), fora de qualquer gate, e repete-se com ele com o destino escrito (saída 0, jornada `48bfd9615c9c`). Secção de verificação nova. | Equipa KAMBÁ (redigido por agente) |
+| 1.76 | Dezembro 2026 | **KAM-357** fechado: o `compose` do Vendedor emite o bloco `media` quando o único artigo mostrado traz o `media_ref`, e o `validate` guarda-o no rascunho; sem imagem, só texto. O bloco ganha a «Decisão do fundador» e a «Verificação dos Critérios de Aceitação», e os critérios deixam de estar pendentes. O contrato do §6.3, a coluna de origem (D3) e a entrega pelo *Outbound* ficam no KAM-362. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |

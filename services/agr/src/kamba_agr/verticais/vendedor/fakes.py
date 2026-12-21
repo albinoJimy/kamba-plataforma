@@ -77,6 +77,9 @@ class Produto:
     stock: int
     #: O `stock_modo`. So um `garantido` leva *fact* `stock`, como no executor real.
     stock_modo: str = "garantido"
+    #: KAM-357. A imagem do produto (`media://{asset_id}`). O indice real ainda nao
+    #: a da (KAM-362, spike D3), pelo que vai a `None` e o candidato sai sem ela.
+    media_ref: str | None = None
 
 
 CATALOGO: Final = (
@@ -173,6 +176,7 @@ class BackendDeEnsaio:
                         "nome": produto.designacao,
                         "preco_tipo": produto.preco_tipo,
                         "score": round(score, 4),
+                        **({"media_ref": produto.media_ref} if produto.media_ref else {}),
                     }
                 )
         candidatos.sort(key=lambda c: (-c["score"], c["sku"]))
