@@ -383,8 +383,11 @@ class TestPaginacaoVerMais(unittest.TestCase):
 
     @staticmethod
     def _mais(saida) -> str | None:
+        """O «ver mais» do ultimo envio: um botao, ou desde o KAM-375 a ultima
+        linha da lista de resultados (uma mensagem nao leva botoes e lista)."""
         _, _, botoes = saida.enviadas[-1]
-        return next((b for b in botoes if b.startswith(MAIS)), None)
+        ids = [*botoes, *(linha["id"] for linha in saida.listas[-1])]
+        return next((b for b in ids if b.startswith(MAIS)), None)
 
     def _conversa(self, n: int = 20, **extra) -> _Conversa:
         return _Conversa(backend=_BackendPaginado(catalogo=_camisas(n)), **extra)
@@ -443,6 +446,116 @@ class TestPaginacaoVerMais(unittest.TestCase):
     def test_o_aviso_novo_esta_no_dominio_e_tem_frase(self) -> None:
         self.assertIn(PESQUISA_EXPIRADA, AVISOS)
         self.assertEqual(nos_mod.FRASE_DO_AVISO[PESQUISA_EXPIRADA], PESQUISA_EXPIROU)
+
+
+class TestSelectFirst(unittest.TestCase):
+    """KAM-375 (P13 *select-first*): o id tocado numa `lista` resolve-se antes do LLM."""
+
+    def test_um_opt_mostra_esse_sku_sem_pesquisar_e_sem_modelo(self) -> None:
+        chamadas: list[str] = []
+        conversa = _Conversa(jornada=True, classificador=chamadas.append)
+        final = conversa.turno("opt:SKU-100", tipo="interactive")
+        self.assertEqual(final["intent"], "produto")
+        self.assertEqual([o["sku"] for o in final["ofertas"]], ["SKU-100"])
+        self.assertIn("Camisa Azul", conversa.saida.textos[-1])
+        self.assertEqual(chamadas, [], "um id de conjunto dinamico nunca chega ao modelo")
+        self.assertNotIn("search_catalog", conversa.backend.chamadas)
+
+    def test_um_var_e_um_resultado_tambem(self) -> None:
+        conversa = _Conversa(jornada=True)
+        final = conversa.turno("var:SKU-200", tipo="interactive")
+        self.assertEqual([o["sku"] for o in final["ofertas"]], ["SKU-200"])
+
+    def test_um_opt_de_um_sku_que_o_catalogo_nao_tem_nao_inventa_artigo(self) -> None:
+        conversa = _Conversa(jornada=True)
+        final = conversa.turno("opt:SKU-999", tipo="interactive")
+        self.assertEqual(final["ofertas"], ())
+        self.assertIn("NOT_FOUND", final["avisos"])
+
+    def test_um_qty_compra_o_artigo_mostrado_com_esse_numero(self) -> None:
+        chamadas: list[str] = []
+        conversa = _Conversa(jornada=True, classificador=chamadas.append)
+        conversa.turno("opt:SKU-100", tipo="interactive")
+        final = conversa.turno("qty:4", tipo="interactive")
+        self.assertEqual(final["intent"], "comprar")
+        self.assertEqual(final["cart"]["items"], (("SKU-100", 4),))
+        self.assertEqual(final["stage"], "awaiting_confirm")
+        self.assertEqual(chamadas, [])
+
+    def test_um_qty_sem_artigo_mostrado_pergunta_qual(self) -> None:
+        conversa = _Conversa(jornada=True)
+        final = conversa.turno("qty:2", tipo="interactive")
+        self.assertIn(ARTIGO_EM_FALTA, final["avisos"])
+        self.assertIsNone(final.get("cart"))
+
+    def test_um_id_com_o_prefixo_e_sem_a_forma_nao_e_nosso(self) -> None:
+        """`qty:0`, `qty:11` ou um `sku` com espacos: botao desconhecido, `outro`."""
+        for botao in ("qty:0", "qty:11", "qty:x", "opt:", "opt:SKU 100"):
+            with self.subTest(botao=botao):
+                chamadas: list[str] = []
+                conversa = _Conversa(jornada=True, classificador=chamadas.append)
+                final = conversa.turno(botao, tipo="interactive")
+                self.assertEqual(final["intent"], "outro")
+                self.assertEqual(chamadas, [])
+
+    def test_o_grafo_que_apresenta_opcoes_tem_as_arestas_de_sempre(self) -> None:
+        """`pares_do_compilado`: o *select-first* reusa as arestas 11 e 12, nenhuma nova."""
+        from kamba_agr.verticais.vendedor.arestas import pares, pares_do_compilado
+
+        grafo, *_ = montar(jornada=True)
+        self.assertEqual(pares_do_compilado(grafo), frozenset(pares()))
+
+    def test_dois_resultados_saem_tambem_como_lista_de_opt(self) -> None:
+        conversa = _Conversa(jornada=True, backend=_BackendPaginado(catalogo=_camisas(3)))
+        conversa.turno("quanto custa a camisa")
+        _, _, botoes = conversa.saida.enviadas[-1]
+        self.assertEqual(botoes, ())
+        ids = [linha["id"] for linha in conversa.saida.listas[-1]]
+        self.assertEqual(ids, ["opt:SKU-C00", "opt:SKU-C01", "opt:SKU-C02"])
+        self.assertTrue(all(linha["descricao"].endswith("Kz") for linha in conversa.saida.listas[-1]))
+
+    def test_o_ver_mais_e_a_ultima_linha_da_lista(self) -> None:
+        conversa = _Conversa(jornada=True, backend=_BackendPaginado(catalogo=_camisas(8)))
+        conversa.turno("quanto custa a camisa")
+        ids = [linha["id"] for linha in conversa.saida.listas[-1]]
+        self.assertEqual(len(ids), 6)
+        self.assertTrue(ids[-1].startswith(MAIS))
+
+    def test_um_artigo_com_stock_oferece_a_lista_de_quantidades(self) -> None:
+        conversa = _Conversa(jornada=True)
+        conversa.turno("quanto custa a camisa azul?")
+        ids = [linha["id"] for linha in conversa.saida.listas[-1]]
+        # O `stock` da Camisa Azul no duplo e sete: sete linhas, de qty:1 a qty:7.
+        self.assertEqual(ids, [f"qty:{n}" for n in range(1, 8)])
+
+    def test_sem_a_flag_nao_ha_lista(self) -> None:
+        conversa = _Conversa(backend=_BackendPaginado(catalogo=_camisas(3)))
+        conversa.turno("quanto custa a camisa")
+        self.assertEqual(conversa.saida.listas[-1], ())
+
+    def test_da_pesquisa_a_compra_so_com_toques(self) -> None:
+        """O caminho *select-first* inteiro, sem modelo: pesquisa, `opt:`, `qty:`, `confirm:`."""
+        chamadas: list[str] = []
+        conversa = _Conversa(jornada=True, classificador=chamadas.append)
+        conversa.turno("quanto custa a camisa azul?")
+        conversa.turno("opt:SKU-100", tipo="interactive")
+        final = conversa.turno("qty:2", tipo="interactive")
+        self.assertEqual(final["cart"]["items"], (("SKU-100", 2),))
+        confirmar = next(b for b in conversa.saida.enviadas[-1][2] if b.startswith("confirm:"))
+        final = conversa.turno(confirmar, tipo="interactive")
+        self.assertEqual(final["intent"], "confirmar")
+        self.assertEqual(chamadas, [])
+
+
+    def test_um_sku_que_nao_cabe_num_id_tira_a_lista_e_fica_o_texto(self) -> None:
+        catalogo = (
+            Produto("CAMISA AZUL M", "Camisa", "fixo", 1_000_000, 9),
+            Produto("SKU-C01", "Camisa", "fixo", 1_000_001, 9),
+        )
+        conversa = _Conversa(jornada=True, backend=_BackendPaginado(catalogo=catalogo))
+        conversa.turno("quanto custa a camisa")
+        self.assertEqual(conversa.saida.listas[-1], ())
+        self.assertTrue(conversa.saida.enviadas[-1][0])
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.196"
+versao_dicionario: "1.197"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -7948,6 +7948,33 @@ entradas:
       - "price"
       - "stock"
     nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.30"
+    conceito: "Campos de um bloco de lista"
+    canonico: "lista.opcoes ∈ {opt, var, qty} + lista.skus (resultados e variantes) ou lista.sku (quantidades)"
+    literais:
+      - "lista.opcoes"
+      - "opt"
+      - "var"
+      - "qty"
+      - "lista.skus"
+      - "lista.sku"
+    nomes:
+      - "lista.opcoes"
+      - "opt"
+      - "var"
+      - "qty"
+      - "lista.skus"
+      - "lista.sku"
+    nomes_nota:
+      - "sku"
+      - "id"
+      - "titulo"
+      - "descricao"
+      - "qty"
+      - "n"
+      - "stock"
+      - "price"
     variantes_literais: []
   - seccao: "3.30"
     conceito: "Valor monetário normalizado"
@@ -23089,9 +23116,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.80"
     conceito: "Resposta de um turno"
-    canonico: "platform.agent_replies(reply_id, tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, turno_iniciado_em, criado_at, entregue_at, template_nome, template_parametros, media_ref)"
+    canonico: "platform.agent_replies(reply_id, tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, turno_iniciado_em, criado_at, entregue_at, template_nome, template_parametros, media_ref, lista, lista_titulo)"
     literais:
-      - "platform.agent_replies(reply_id, tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, turno_iniciado_em, criado_at, entregue_at, template_nome, template_parametros, media_ref)"
+      - "platform.agent_replies(reply_id, tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, turno_iniciado_em, criado_at, entregue_at, template_nome, template_parametros, media_ref, lista, lista_titulo)"
     nomes:
       - "platform.agent_replies"
       - "reply_id"
@@ -23108,9 +23135,12 @@ entradas:
       - "template_nome"
       - "template_parametros"
       - "media_ref"
+      - "lista"
+      - "lista_titulo"
     nomes_nota:
       - "FORCE"
       - "kamba_app"
+      - "media_ref"
       - "entregue_at"
       - "DELETE"
       - "tenant_id"
@@ -23131,6 +23161,38 @@ entradas:
       - "kamba_app"
       - "agent.replied"
       - "outbound"
+    variantes_literais: []
+  - seccao: "3.80"
+    conceito: "Lista de uma resposta"
+    canonico: "agent_replies.lista"
+    literais:
+      - "agent_replies.lista"
+    nomes:
+      - "agent_replies.lista"
+    nomes_nota:
+      - "lista"
+      - "id"
+      - "titulo"
+      - "descricao"
+      - "MAXIMO_DE_LINHAS"
+      - "agent_replies_lista_ck"
+      - "agent_replies_lista_sozinha_ck"
+      - "kamba_app"
+      - "agent.replied"
+      - "outbound"
+    variantes_literais: []
+  - seccao: "3.80"
+    conceito: "Título de uma lista"
+    canonico: "agent_replies.lista_titulo"
+    literais:
+      - "agent_replies.lista_titulo"
+    nomes:
+      - "agent_replies.lista_titulo"
+    nomes_nota:
+      - "action.button"
+      - "agent_replies_lista_titulo_ck"
+      - "lista"
+      - "agent_replies_lista_par_ck"
     variantes_literais: []
   - seccao: "3.80"
     conceito: "Canal de uma resposta"
@@ -25555,6 +25617,24 @@ entradas:
     nomes_nota:
       - "classify"
     variantes_literais: []
+  - seccao: "3.89"
+    conceito: "Forma de resposta de um tipo de nó (P13)"
+    canonico: "forma_de_resposta ∈ {texto, botoes, lista}"
+    literais:
+      - "forma_de_resposta"
+      - "texto"
+      - "botoes"
+      - "lista"
+    nomes:
+      - "forma_de_resposta"
+      - "texto"
+      - "botoes"
+      - "lista"
+    nomes_nota:
+      - "apresentacao"
+      - "buttons"
+      - "lista"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -27147,8 +27227,10 @@ tabelas:
       - "template_nome"
       - "template_parametros"
       - "media_ref"
+      - "lista"
+      - "lista_titulo"
     aberta: false
-    assinatura: "platform.agent_replies(reply_id, tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, turno_iniciado_em, criado_at, entregue_at, template_nome, template_parametros, media_ref)"
+    assinatura: "platform.agent_replies(reply_id, tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, turno_iniciado_em, criado_at, entregue_at, template_nome, template_parametros, media_ref, lista, lista_titulo)"
     seccao: "3.80"
     conceito: "Resposta de um turno"
   - nome: "agent_messages"
@@ -28099,6 +28181,14 @@ dominios:
       - "lista"
     seccao: "3.30"
     conceito: "Bloco do renderer"
+    so_no_registo: false
+  - coluna: "lista.opcoes"
+    valores:
+      - "opt"
+      - "var"
+      - "qty"
+    seccao: "3.30"
+    conceito: "Campos de um bloco de lista"
     so_no_registo: false
   - coluna: "state.intent"
     valores:
@@ -29478,6 +29568,14 @@ dominios:
       - "teste"
     seccao: "3.86"
     conceito: "Motivo da exclusão"
+    so_no_registo: false
+  - coluna: "forma_de_resposta"
+    valores:
+      - "texto"
+      - "botoes"
+      - "lista"
+    seccao: "3.89"
+    conceito: "Forma de resposta de um tipo de nó (P13)"
     so_no_registo: false
 
 variantes:

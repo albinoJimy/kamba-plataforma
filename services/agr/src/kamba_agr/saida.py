@@ -136,6 +136,11 @@ TITULOS: Final = {
 PREFIXO_DE_CONFIRMACAO: Final = "confirm:"
 TITULO_DE_CONFIRMACAO: Final = "Confirmar"
 
+#: KAM-375 (P13 *select-first*). O texto do botao que abre a lista
+#: seleccionavel no WhatsApp (o `action.button` da *interactive list*, ate 20
+#: caracteres, CONFIRMADO `E1` §5). Um so: o que a lista oferece esta nas linhas.
+TITULO_DA_LISTA: Final = "Ver opções"
+
 #: O botao «Aceito» da proposta do Orcamento expresso leva a referencia da
 #: proposta no `id` (`aceitar_orcamento:ORC-…`; decisao do fundador de
 #: 2026-11-20, opcao B do KAM-226), e o titulo e um so, como o da confirmacao.
@@ -204,6 +209,19 @@ def titulo_do_botao(identificador: str) -> str:
     if titulo is None:
         raise RespostaInvalidaError(f"botao sem titulo: {identificador[:40]!r}")
     return titulo
+
+#: A mesma linha **com** a lista seleccionavel (KAM-375, revisao `0106`): as
+#: linhas `{id, titulo, descricao}` que o *renderer* montou e o titulo do botao
+#: que a abre. Instrucao a parte, pela razao do *template*. Sem botoes, sem
+#: *template* e sem imagem: a base recusa-os juntos (o `CHECK` da revisao).
+SQL_INSERIR_COM_LISTA: Final = (
+    "INSERT INTO platform.agent_replies "
+    "(tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, turno_iniciado_em, "
+    "lista, lista_titulo) "
+    "VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s::jsonb, %s) "
+    "ON CONFLICT (tenant_id, chave) DO NOTHING "
+    "RETURNING reply_id"
+)
 
 SQL_INSERIR: Final = (
     "INSERT INTO platform.agent_replies "
@@ -358,6 +376,49 @@ def _parametros_do_template(
     return parametros
 
 
+def linhas_da_lista(
+    lista: Sequence[Mapping[str, Any]],
+    *,
+    botoes: Sequence[str],
+    template: str | None,
+    media: str | None,
+) -> list[dict[str, str]]:
+    """As linhas da lista, conferidas contra os tectos da Meta; levanta antes da base.
+
+    O *renderer* ja as montou dentro dos tectos (`validador/render.py`), e a
+    porta confere outra vez porque e ela quem grava: uma linha que a Meta recusa
+    so se descobria no envio, com a resposta ja dada como emitida.
+    """
+    from .validador.render import (
+        MAXIMO_DA_DESCRICAO,
+        MAXIMO_DE_LINHAS,
+        MAXIMO_DO_ID_DE_LINHA,
+        MAXIMO_DO_TITULO_DE_LINHA,
+    )
+
+    if not 1 <= len(lista) <= MAXIMO_DE_LINHAS:
+        raise RespostaInvalidaError("uma lista tem entre uma e dez linhas")
+    if botoes or template is not None or media is not None:
+        raise RespostaInvalidaError("uma lista nao sai com botoes, template ou imagem")
+    linhas: list[dict[str, str]] = []
+    for bruta in lista:
+        ident, titulo = bruta.get("id"), bruta.get("titulo")
+        descricao = bruta.get("descricao")
+        if (
+            not isinstance(ident, str)
+            or not 1 <= len(ident) <= MAXIMO_DO_ID_DE_LINHA
+            or not isinstance(titulo, str)
+            or not 1 <= len(titulo) <= MAXIMO_DO_TITULO_DE_LINHA
+            or (descricao is not None and (not isinstance(descricao, str) or len(descricao) > MAXIMO_DA_DESCRICAO))
+            or set(bruta) - {"id", "titulo", "descricao"}
+        ):
+            raise RespostaInvalidaError("uma linha da lista sem a forma da Meta")
+        linhas.append({"id": ident, "titulo": titulo, **({"descricao": descricao} if descricao else {})})
+    if len({linha["id"] for linha in linhas}) != len(linhas):
+        raise RespostaInvalidaError("uma lista com dois ids iguais")
+    return linhas
+
+
 def _forma(
     texto: str,
     *,
@@ -393,6 +454,7 @@ def emitir_resposta(
     template: str | None = None,
     parametros: Sequence[str] = (),
     media: str | None = None,
+    lista: Sequence[Mapping[str, Any]] = (),
 ) -> str | None:
     """Grava a resposta e emite o `agent.replied`. Devolve o `reply_id`, ou `None`.
 
@@ -408,6 +470,10 @@ def emitir_resposta(
 
     Com `media` (KAM-246), a chave do STO da arte: o consumidor do WhatsApp
     envia-a como imagem antes do texto. Nunca com *template*.
+
+    Com `lista` (KAM-375), as linhas da lista seleccionavel que o *renderer*
+    montou: o consumidor envia-a como *interactive list*, com o
+    `TITULO_DA_LISTA` no botao. Nunca com botoes, *template* ou imagem.
     """
     # A forma valida-se antes de abrir a transaccao, e outra vez no
     # `gravar_resposta`: o custo e nada, e a base nao ve uma resposta sem forma.
@@ -417,6 +483,9 @@ def emitir_resposta(
     botoes, parametros = tuple(botoes), tuple(parametros)
     _forma(texto, chave=chave, botoes=botoes, canal=canal, template=template, parametros=parametros)
     _media_sem_template(media, template, estado["tenant_id"])
+    lista = tuple(lista)
+    if lista:
+        linhas_da_lista(lista, botoes=botoes, template=template, media=media)
     with tenant_guard.tx(ligacao, estado["tenant_id"]) as cursor:
         return gravar_resposta(
             cursor,
@@ -429,6 +498,7 @@ def emitir_resposta(
             template=template,
             parametros=parametros,
             media=media,
+            lista=lista,
         )
 
 
@@ -450,6 +520,7 @@ def gravar_resposta(
     template: str | None = None,
     parametros: Sequence[str] = (),
     media: str | None = None,
+    lista: Sequence[Mapping[str, Any]] = (),
 ) -> str | None:
     """O `emitir_resposta` sobre um cursor **ja** dentro do `tenant_guard.tx`.
 
@@ -463,6 +534,7 @@ def gravar_resposta(
     )
     tenant_id = estado["tenant_id"]
     media = _media_sem_template(media, template, tenant_id)
+    linhas = linhas_da_lista(lista, botoes=botoes, template=template, media=media) if lista else None
     contact_id = estado["contact_id"]
     conversation_id = estado["conversation_id"]
     thread_id = estado["thread_id"]
@@ -476,7 +548,12 @@ def gravar_resposta(
         json.dumps(pares, ensure_ascii=False),
         turno_iniciado_em,
     )
-    if media is not None:
+    if linhas is not None:
+        cursor.execute(
+            SQL_INSERIR_COM_LISTA,
+            (*linha_nova, json.dumps(linhas, ensure_ascii=False), TITULO_DA_LISTA),
+        )
+    elif media is not None:
         cursor.execute(SQL_INSERIR_COM_MEDIA, (*linha_nova, media))
     elif template is None:
         cursor.execute(SQL_INSERIR, linha_nova)
@@ -531,6 +608,7 @@ class SaidaPorEvento:
         chave: str,
         botoes: Sequence[str] = (),
         media: str | None = None,
+        lista: Sequence[Mapping[str, Any]] = (),
     ) -> None:
         # O inicio e o canal leem-se aqui, na tarefa do no: o `to_thread` copia
         # o contexto, mas o `INICIO_DO_TURNO` fica lido onde o turno o pos, e a
@@ -538,7 +616,7 @@ class SaidaPorEvento:
         inicio = INICIO_DO_TURNO.get() or self._relogio()
         canal = self._canal_de(estado)
         reply_id = await asyncio.to_thread(
-            self._gravar, estado, texto, chave, tuple(botoes), canal, inicio, media
+            self._gravar, estado, texto, chave, tuple(botoes), canal, inicio, media, tuple(lista)
         )
         if reply_id is None and self._aviso is not None:
             # Uma repeticao nao e erro: e o turno a voltar sobre a mesma chave.
@@ -555,6 +633,7 @@ class SaidaPorEvento:
         canal: str,
         inicio: datetime.datetime,
         media: str | None = None,
+        lista: Sequence[Mapping[str, Any]] = (),
     ) -> str | None:
         """O corpo sincrono do envio, na *thread*: abre, grava e emite, fecha."""
         ligacao = self._abrir()
@@ -568,6 +647,7 @@ class SaidaPorEvento:
                 canal=canal,
                 turno_iniciado_em=inicio,
                 media=media,
+                lista=lista,
             )
         finally:
             try:
@@ -594,10 +674,12 @@ __all__ = [
     "VERSAO",
     "PREFIXO_DO_ACEITO",
     "TITULOS",
+    "TITULO_DA_LISTA",
     "canal_do_turno",
     "canal_por_omissao",
     "emitir_resposta",
     "gravar_resposta",
+    "linhas_da_lista",
     "media_da_resposta",
     "titulo_do_botao",
 ]

@@ -15,6 +15,8 @@
  * linha nenhuma, e não chega a enviar.
  */
 
+import { MAXIMO_DE_LINHAS, type LinhaDeLista } from "../outbound/contrato.ts";
+
 /** O tipo do evento. Dicionário §3.5 e §3.80. */
 export const TIPO_DA_RESPOSTA = "agent.replied";
 
@@ -56,6 +58,15 @@ export interface TemplateDaResposta {
   readonly parametros: readonly string[];
 }
 
+/**
+ * A lista seleccionável de uma resposta (KAM-375, revisão `0106`): o texto do
+ * botão que a abre e as linhas, já montadas e conferidas pelo AGR.
+ */
+export interface ListaDaResposta {
+  readonly titulo: string;
+  readonly linhas: readonly LinhaDeLista[];
+}
+
 /** A linha da `agent_replies` que o consumidor do WhatsApp lê. */
 export interface RespostaParaEnviar {
   readonly replyId: string;
@@ -73,6 +84,8 @@ export interface RespostaParaEnviar {
    * chave e nunca um URL; o consumidor confere-a antes de a ler (`arte.ts`).
    */
   readonly mediaRef: string | null;
+  /** A lista do P13 (KAM-375), ou `null`. Nunca com botões, *template* nem imagem. */
+  readonly lista: ListaDaResposta | null;
   readonly turnoIniciadoEm: Date | null;
   readonly entregueEm: Date | null;
 }
@@ -181,4 +194,55 @@ export function botoesDaLinha(bruto: unknown): readonly BotaoDaResposta[] {
     }
     return { id, titulo };
   });
+}
+
+/** Os tectos da Meta para uma lista (os mesmos do `validador/render.py` do AGR). */
+const MAXIMO_DO_TITULO_DA_LISTA = 20;
+const MAXIMO_DO_TITULO_DE_LINHA = 24;
+const MAXIMO_DA_DESCRICAO = 72;
+const MAXIMO_DO_ID_DE_LINHA = 200;
+
+/** Um texto não vazio até `maximo` caracteres, contados como o Python e o `char_length` os contam. */
+function textoAte(v: unknown, maximo: number): v is string {
+  return typeof v === "string" && v !== "" && [...v].length <= maximo;
+}
+
+/**
+ * A lista da linha (KAM-375). A base impõe o tecto de linhas, o do título e a
+ * paridade (`agent_replies_lista_*_ck`); a forma de cada linha confere-se aqui
+ * outra vez contra os tectos da Meta, porque o `jsonb` não a impõe e uma linha
+ * fora deles só se descobria num 400 definitivo, sem resposta ao cliente.
+ */
+export function listaDaLinha(bruto: unknown, titulo: unknown): ListaDaResposta | null {
+  if ((bruto === null || bruto === undefined) && (titulo === null || titulo === undefined)) return null;
+  let linhas: unknown = bruto;
+  if (typeof bruto === "string") {
+    try {
+      linhas = JSON.parse(bruto) as unknown;
+    } catch {
+      throw new RespostaInvalidaError("lista nao e JSON");
+    }
+  }
+  if (!textoAte(titulo, MAXIMO_DO_TITULO_DA_LISTA)) throw new RespostaInvalidaError("lista sem titulo valido");
+  if (!Array.isArray(linhas) || linhas.length === 0 || linhas.length > MAXIMO_DE_LINHAS) {
+    throw new RespostaInvalidaError("lista sem uma a dez linhas");
+  }
+  const lidas = linhas.map((l): LinhaDeLista => {
+    const par = l as Record<string, unknown> | null;
+    const id = par?.["id"];
+    const tituloDaLinha = par?.["titulo"];
+    const descricao = par?.["descricao"];
+    if (
+      !textoAte(id, MAXIMO_DO_ID_DE_LINHA) ||
+      !textoAte(tituloDaLinha, MAXIMO_DO_TITULO_DE_LINHA) ||
+      (descricao !== undefined && !textoAte(descricao, MAXIMO_DA_DESCRICAO))
+    ) {
+      throw new RespostaInvalidaError("linha da lista fora da forma da Meta");
+    }
+    return descricao === undefined ? { id, titulo: tituloDaLinha } : { id, titulo: tituloDaLinha, descricao };
+  });
+  if (new Set(lidas.map((l) => l.id)).size !== lidas.length) {
+    throw new RespostaInvalidaError("lista com dois ids iguais");
+  }
+  return { titulo, linhas: lidas };
 }

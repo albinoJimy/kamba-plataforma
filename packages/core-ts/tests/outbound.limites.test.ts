@@ -377,6 +377,26 @@ describe("o cliente da Meta", () => {
     assert.deepEqual(template.components, []);
   });
 
+  it("a linha da lista leva o `id` e a descricao so quando a tem (KAM-375)", () => {
+    const corpo = corpoDaMeta(PARA_BSUID, {
+      tipo: "lista",
+      texto: "x",
+      titulo: "Ver opções",
+      linhas: [
+        { id: "opt:SKU-100", titulo: "Camisa Azul", descricao: "preço sob consulta" },
+        { id: "opt:SKU-200", titulo: "Vestido" },
+      ],
+    });
+    const interactivo = corpo.interactive as {
+      action: { button: string; sections: { rows: Record<string, string>[] }[] };
+    };
+    assert.equal(interactivo.action.button, "Ver opções");
+    assert.deepEqual(interactivo.action.sections[0]?.rows, [
+      { id: "opt:SKU-100", title: "Camisa Azul", description: "preço sob consulta" },
+      { id: "opt:SKU-200", title: "Vestido" },
+    ]);
+  });
+
   it("o botao leva o `id`, que e o que o AGR usa", () => {
     const corpo = corpoDaMeta(PARA_BSUID, {
       tipo: "botoes",

@@ -86,6 +86,7 @@ from ...tls.erros import (
 )
 from ...tls.com import ENTREGA_DO_PILOTO
 from ...tls.pagamento_manual import AO_CLIENTE_SEM_NUMERO
+from ...validador.render import PREFIXO_DE_QUANTIDADE, sku_cabe_no_id
 from ...tls.pagamento_manual import DECLARADO, JA_DECLARADO, JA_PAGO, QUAL_PEDIDO
 from ...tls.vendedor import LIMITE_DA_QUERY
 from ...validador.render import BlocoInvalidoError, NomeComPrecoError, Oferta, renderizar
@@ -463,10 +464,14 @@ class PortaDeSaida(Protocol):
         chave: str,
         botoes: Sequence[str] = (),
         media: str | None = None,
+        lista: Sequence[Mapping[str, Any]] = (),
     ) -> None:
         """`media`, quando vem, e a chave do STO da arte do social (KAM-246).
 
-        So a passa quem a tem: o `send` nao a poe quando o rascunho nao a
+        `lista`, quando vem, sao as linhas `{id, titulo, descricao}` da lista
+        seleccionavel que o *renderer* montou (KAM-375).
+
+        So os passa quem os tem: o `send` nao os poe quando o rascunho nao os
         traz, e uma porta mais antiga continua a servir os outros turnos.
         """
         ...
@@ -1991,13 +1996,21 @@ def _sem_destino(estado: Mapping[str, Any]) -> bool:
 
 
 def _intencao_da_opcao(botao: str) -> str | None:
-    """A intencao que um identificador `menu:*` abre, ou `None`.
+    """A intencao que um id de opcao nosso abre — `menu:*`, ou `opt:`/`var:`/`qty:`
+    do *select-first* (KAM-375) —, ou `None`.
 
     O *import* e no corpo pela razao do `_intencao_degradada`.
     """
-    from .degradado.intencoes import INTENCAO_DA_OPCAO
+    from .degradado.intencoes import intencao_da_opcao
 
-    return INTENCAO_DA_OPCAO.get(botao)
+    return intencao_da_opcao(botao)
+
+
+def _opcao_do_turno(estado: Mapping[str, Any]) -> tuple[str, str] | None:
+    """`(prefixo, valor)` do id de conjunto dinamico tocado neste turno, ou `None` (KAM-375)."""
+    from .degradado.intencoes import opcao_seleccionada
+
+    return opcao_seleccionada(_botao_do_turno(estado))
 
 
 def _intencao_degradada(botao: str, texto: str) -> str:
@@ -2056,6 +2069,16 @@ def retrieve(deps: Dependencias):
     """
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        escolhida = _opcao_do_turno(estado)
+        if escolhida is not None and escolhida[0] != PREFIXO_DE_QUANTIDADE:
+            # KAM-375 (*select-first*): um resultado ou uma variante tocados numa
+            # `lista` sao **esse** `sku`, e nao se pesquisa o rotulo. A leitura
+            # confirma que o `sku` existe no catalogo deste *tenant*: o id volta
+            # do canal, e um que o COM nao conhece sai pela aresta 19.
+            lido = await _invocar(deps, estado, "get_price_stock", {"skus": (escolhida[1],)})
+            if not lido.ok:
+                return {"ofertas": (), "avisos": _avisos_com(estado, _aviso_do_erro(lido))}
+            return {"ofertas": tuple(_oferta_crua(l) for l in (lido.data.get("linhas") or ())[:1])}
         e_ver_mais = deps.jornada and _botao_do_turno(estado).startswith(PREFIXO_DE_MAIS)
         continuacao = _continuacao_valida(deps, estado) if e_ver_mais else None
         if e_ver_mais and continuacao is None:
@@ -2222,6 +2245,20 @@ def cart_build(deps: Dependencias):
     """Linhas 21 e 22: o carrinho do primeiro turno da compra."""
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        escolhida = _opcao_do_turno(estado)
+        if escolhida is not None and escolhida[0] == PREFIXO_DE_QUANTIDADE:
+            # KAM-375 (*select-first*): uma quantidade tocada numa `lista` e a
+            # compra do artigo mostrado, com o `n` do id — nem pesquisa, nem
+            # quantidade lida do rotulo.
+            # shortcut: o `qty:{n}` nao leva o `sku` (dicionario §3.35), pelo que
+            # o toque numa lista velha aplica-se a `ultima_oferta`, que um artigo
+            # mostrado depois substitui; o carrinho diz o nome e o `propose_cart`
+            # confere o stock antes do `confirm:`. Revê-se se o §3.35 der ao
+            # `qty:` o `sku` (`qty:{sku}:{n}`).
+            anterior = _ultima_oferta_valida(deps, estado)
+            if anterior is None:
+                return {"avisos": _avisos_com(estado, ARTIGO_EM_FALTA)}
+            return await _carrinho_de(deps, estado, anterior, int(escolhida[1]))
         texto = _texto_do_cliente(estado)
         pesquisa = await _invocar(
             deps, estado, "search_catalog", {"query": _query_de(texto)}
@@ -2249,27 +2286,33 @@ def cart_build(deps: Dependencias):
                 # Achado 4: o cliente nomeou outro artigo; «esse» ja nao e o de antes.
                 delta["ultima_oferta"] = None
             return delta
-        escolhido = candidatos[0]
-        itens = ({"sku": escolhido["sku"], "qty": quantidade},)
-        proposta, rascunho = await _propor_o_carrinho(deps, estado, itens)
-        if not proposta.ok:
-            # Um `OUT_OF_STOCK` ou um `PRICE_CHANGED` **nao** e um carrinho: a
-            # oferta fica no estado para o `compose` poder nomear o artigo e o
-            # aviso diz o que aconteceu. E a linha 21 — «carrinho criado, **ou**
-            # item sem stock/preco alterado (explicacao)».
-            return {
-                "ofertas": (_oferta_crua(escolhido),),
-                "avisos": _avisos_com(estado, _aviso_do_erro(proposta)),
-            }
-        carrinho = _carrinho_da_proposta(deps, proposta, rascunho)
-        if carrinho is None:
-            # Um carrinho sem *fact* `total` nao se pode citar e o `compose` nao
-            # tem como mostrar o valor. Trata-se como recusa do backend, em vez
-            # de se inventar um total.
-            return {"avisos": _avisos_com(estado, VALIDATION_ERROR)}
-        return {"ofertas": (_oferta_crua(escolhido),), **carrinho}
+        return await _carrinho_de(deps, estado, candidatos[0], quantidade)
 
     return no
+
+
+async def _carrinho_de(
+    deps: Dependencias, estado: Mapping[str, Any], escolhido: Mapping[str, Any], quantidade: int
+) -> dict[str, Any]:
+    """O carrinho de `quantidade` do artigo `escolhido` (linha 21), ou o aviso."""
+    itens = ({"sku": escolhido["sku"], "qty": quantidade},)
+    proposta, rascunho = await _propor_o_carrinho(deps, estado, itens)
+    if not proposta.ok:
+        # Um `OUT_OF_STOCK` ou um `PRICE_CHANGED` **nao** e um carrinho: a
+        # oferta fica no estado para o `compose` poder nomear o artigo e o
+        # aviso diz o que aconteceu. E a linha 21 — «carrinho criado, **ou**
+        # item sem stock/preco alterado (explicacao)».
+        return {
+            "ofertas": (_oferta_crua(escolhido),),
+            "avisos": _avisos_com(estado, _aviso_do_erro(proposta)),
+        }
+    carrinho = _carrinho_da_proposta(deps, proposta, rascunho)
+    if carrinho is None:
+        # Um carrinho sem *fact* `total` nao se pode citar e o `compose` nao
+        # tem como mostrar o valor. Trata-se como recusa do backend, em vez
+        # de se inventar um total.
+        return {"avisos": _avisos_com(estado, VALIDATION_ERROR)}
+    return {"ofertas": (_oferta_crua(escolhido),), **carrinho}
 
 
 async def _propor_o_carrinho(
@@ -2910,14 +2953,34 @@ def compose(deps: Dependencias):
         if deps.jornada:
             delta.update(_jornada(deps, ofertas, facts, blocos, tem_o_total))
             cont = estado.get("paginacao")
+            e_pesquisa = estado.get("intent") in ("produto", "preco_stock")
+            # Um `sku` que nao cabe num id (espaco, acento) tira a lista inteira:
+            # uma linha que, tocada, nao resolve era um botao morto.
+            if (
+                e_pesquisa
+                and len(ofertas) >= 2
+                and not _tem_accao(blocos)
+                and all(sku_cabe_no_id(o["sku"]) for o in ofertas)
+            ):
+                # KAM-375 (P13 *select-first*): dois ou mais resultados saem tambem
+                # como lista seleccionavel, e o toque e o `opt:{sku}` que o
+                # `classify` resolve sem modelo. O «ver mais» vai como ultima linha.
+                lista: dict[str, Any] = {
+                    "type": "lista",
+                    "opcoes": "opt",
+                    "skus": [o["sku"] for o in ofertas],
+                }
+                if isinstance(cont, Mapping) and cont.get("cursor"):
+                    lista["mais"] = cont["cursor"]
+                blocos.append(lista)
             if (
                 # So num turno de pesquisa (o `retrieve` corre so para estas duas),
                 # e nao num de compra com uma continuacao velha ainda no checkpoint.
-                estado.get("intent") in ("produto", "preco_stock")
+                e_pesquisa
                 and isinstance(cont, Mapping)
                 and cont.get("cursor")
                 and ofertas
-                and not any(b["type"] == "buttons" for b in blocos)
+                and not _tem_accao(blocos)
             ):
                 # KAM-356: o «ver mais» leva o cursor opaco da proxima pagina no
                 # `id`. So quando ha pagina seguinte (o `retrieve` guardou o cursor)
@@ -2934,7 +2997,7 @@ def compose(deps: Dependencias):
         # KAM-341 (defeito 1): uma frase que oferece um colega leva o botao,
         # salvo se o turno ja leva botoes (o carrinho e a oferta ja trazem o
         # `falar_com_humano`).
-        if not any(b["type"] == "buttons" for b in blocos) and any(
+        if not _tem_accao(blocos) and any(
             b["type"] == "text" and oferece_um_colega(b["text"]) for b in blocos
         ):
             blocos.append({"type": "buttons", "ids": [BOTAO_HUMANO]})
@@ -2977,9 +3040,17 @@ def _jornada(
     com_stock = unico is not None and any(
         f.kind == "stock" and f.sku == unico["sku"] and (f.value or 0) > 0 for f in facts
     )
-    if com_stock and not tem_o_total and not any(b["type"] == "buttons" for b in blocos):
+    if com_stock and not tem_o_total and not _tem_accao(blocos):
         blocos.append({"type": "text", "text": TEXTOS_DA_JORNADA["passo_seguinte"]})
+        # KAM-375 (P13 *select-first*): a quantidade escolhe-se numa lista, de
+        # um ate ao *fact* `stock` (no maximo dez); o toque e o `qty:{n}`.
+        blocos.append({"type": "lista", "opcoes": "qty", "sku": unico["sku"]})
     return delta
+
+
+def _tem_accao(blocos: Sequence[Mapping[str, Any]]) -> bool:
+    """Se o turno ja leva botoes ou uma lista: a Meta manda uma accao interactiva por mensagem."""
+    return any(b.get("type") in ("buttons", "lista") for b in blocos)
 
 
 def _oferta_de_orcamento(
@@ -3141,7 +3212,7 @@ def validate(deps: Dependencias):
             # e segue pelo caminho da falha, que e o certo: a resposta nao sai.
             _contar_validacao(deps, estado, ok=False, repetiu=repeticoes + 1 <= 1)
             return {
-                "draft": dict(rascunho, ok=False, erros=("bloco_invalido",), texto="", botoes=()),
+                "draft": dict(rascunho, ok=False, erros=("bloco_invalido",), texto="", botoes=(), lista=()),
                 "citation_retries": repeticoes + 1,
                 "handoff_motivo": MOTIVO_CITACAO,
             }
@@ -3169,6 +3240,7 @@ def validate(deps: Dependencias):
                 erros=veredicto.codigos,
                 texto=saida.texto,
                 botoes=saida.botoes,
+                lista=saida.lista,
             ),
             "citation_retries": novas,
             **({} if veredicto.ok else {"handoff_motivo": MOTIVO_CITACAO}),
@@ -3416,12 +3488,15 @@ def send(deps: Dependencias):
         # A imagem do rascunho (KAM-246): a chave do STO da arte do social. So
         # vai quando existe, pelo que as portas e os duplos sem `media` nao mudam.
         media = rascunho.get("media")
+        # A lista seleccionavel (KAM-375), pela mesma razao: so vai quando existe.
+        lista = tuple(rascunho.get("lista") or ())
         await deps.saida.enfileirar(
             estado,
             com_apresentacao(deps, estado, texto),
             chave=_chave_de_envio(estado, concierge),
             botoes=tuple(rascunho.get("botoes") or ()),
             **({"media": str(media)} if media else {}),
+            **({"lista": lista} if lista else {}),
         )
         # A resposta entra na janela: e o que faz o `_primeiro_turno` do turno
         # seguinte saber que ja falamos, e o que o §12 manda guardar.

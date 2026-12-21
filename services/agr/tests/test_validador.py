@@ -607,13 +607,147 @@ class TestModosDePreco(_ComCatalogo):
 
 # --------------------------------------------------------------- o renderer
 class TestRenderer(_ComCatalogo):
-    def test_os_sete_blocos(self) -> None:
+    def test_os_oito_blocos(self) -> None:
         # O sexto, `referencia_pagamento`, e do KAM-284 (opcao 1A, fundador, 2026-12-02);
-        # o setimo, `media`, e do KAM-357 (calibracao do fundador, 2026-12-16).
+        # o setimo, `media`, e do KAM-357 (calibracao do fundador, 2026-12-16); o
+        # oitavo, `lista`, e do KAM-375 (opcoes A da ANALISE-55, fundador, 2026-12-18).
         self.assertEqual(
             render.BLOCOS,
-            ("text", "item", "total", "buttons", "datetime", "referencia_pagamento", "media"),
+            (
+                "text", "item", "total", "buttons", "datetime",
+                "referencia_pagamento", "media", "lista",
+            ),
         )
+
+    # ------------------------------------------------ KAM-375: o bloco `lista`
+    def test_lista_de_resultados_monta_as_linhas_dos_facts(self) -> None:
+        """O modelo diz os `sku`; o id, o titulo e a descricao saem daqui."""
+        out = render.renderizar(
+            [
+                {"type": "text", "text": "Encontrei estas opcoes para si:"},
+                {"type": "lista", "opcoes": "opt", "skus": ["SKU-100", "SKU-500", "SKU-600"]},
+            ],
+            self.facts,
+            self.ofertas,
+        )
+        self.assertEqual(out.texto, "Encontrei estas opcoes para si:")
+        self.assertEqual(out.botoes, ())
+        self.assertEqual(
+            out.lista,
+            (
+                {"id": "opt:SKU-100", "titulo": "Camisa Azul", "descricao": "12 500 Kz"},
+                {"id": "opt:SKU-500", "titulo": "Fato Completo", "descricao": "a partir de 5 000 Kz"},
+                {"id": "opt:SKU-600", "titulo": "Movel por medida", "descricao": "preço sob consulta"},
+            ),
+        )
+
+    def test_lista_de_variantes_leva_o_prefixo_proprio(self) -> None:
+        out = render.renderizar(
+            [{"type": "lista", "opcoes": "var", "skus": ["SKU-100", "SKU-200"]}],
+            self.facts,
+            self.ofertas,
+        )
+        self.assertEqual([l["id"] for l in out.lista], ["var:SKU-100", "var:SKU-200"])
+
+    def test_lista_de_quantidades_vai_ate_ao_stock_e_ao_tecto(self) -> None:
+        """Cada numero de linha e limitado pelo *fact* `stock` citado (ADR-007)."""
+        tres = render.renderizar(
+            [{"type": "lista", "opcoes": "qty", "sku": "SKU-100"}], self.facts, self.ofertas
+        )
+        self.assertEqual(
+            tres.lista,
+            ({"id": "qty:1", "titulo": "1"}, {"id": "qty:2", "titulo": "2"}, {"id": "qty:3", "titulo": "3"}),
+        )
+        doze = render.renderizar(
+            [{"type": "lista", "opcoes": "qty", "sku": "SKU-200"}], self.facts, self.ofertas
+        )
+        self.assertEqual(len(doze.lista), render.MAXIMO_DE_LINHAS)
+
+    def test_lista_de_quantidades_sem_stock_levanta(self) -> None:
+        with self.assertRaises(render.BlocoInvalidoError):
+            render.renderizar(
+                [{"type": "lista", "opcoes": "qty", "sku": "SKU-600"}], self.facts, self.ofertas
+            )
+
+    def test_lista_acima_de_dez_linhas_levanta(self) -> None:
+        """O tecto da Meta (`MAXIMO_DE_LINHAS = 10`), e o par positivo com dez."""
+        ofertas = tuple(
+            render.Oferta(sku=f"SKU-X{i:02d}", nome="Artigo", preco_tipo="sob_consulta")
+            for i in range(11)
+        )
+        dez = render.renderizar(
+            [{"type": "lista", "opcoes": "opt", "skus": [o.sku for o in ofertas[:10]]}], (), ofertas
+        )
+        self.assertEqual(len(dez.lista), 10)
+        with self.assertRaises(render.BlocoInvalidoError):
+            render.renderizar(
+                [{"type": "lista", "opcoes": "opt", "skus": [o.sku for o in ofertas]}], (), ofertas
+            )
+
+    def test_lista_recusa_o_que_nao_se_sustenta(self) -> None:
+        casos = {
+            "conjunto desconhecido": {"type": "lista", "opcoes": "pagar", "skus": ["SKU-100"]},
+            "sem opcoes": {"type": "lista", "skus": ["SKU-100"]},
+            "sku fora do output": {"type": "lista", "opcoes": "opt", "skus": ["SKU-999"]},
+            "sem linhas": {"type": "lista", "opcoes": "opt", "skus": []},
+            "id repetido": {"type": "lista", "opcoes": "opt", "skus": ["SKU-100", "SKU-100"]},
+            "ids escritos pelo modelo": {"type": "lista", "opcoes": "opt", "ids": ["opt:SKU-100"]},
+        }
+        for nome, bloco in casos.items():
+            with self.subTest(caso=nome):
+                with self.assertRaises(render.BlocoInvalidoError):
+                    render.renderizar([bloco], self.facts, self.ofertas)
+
+    def test_lista_sem_fact_price_levanta(self) -> None:
+        sem_preco = tuple(f for f in self.facts if f.kind != "price")
+        with self.assertRaises(render.BlocoInvalidoError):
+            render.renderizar(
+                [{"type": "lista", "opcoes": "opt", "skus": ["SKU-100"]}], sem_preco, self.ofertas
+            )
+
+    def test_lista_e_botoes_na_mesma_mensagem_levanta(self) -> None:
+        """A Meta manda uma accao interactiva por mensagem, e so uma `lista`."""
+        lista = {"type": "lista", "opcoes": "opt", "skus": ["SKU-100"]}
+        for outro in ({"type": "buttons", "ids": ["falar_com_humano"]}, lista):
+            with self.subTest(outro=outro["type"]):
+                with self.assertRaises(render.BlocoInvalidoError):
+                    render.renderizar([lista, outro], self.facts, self.ofertas)
+
+    def test_um_titulo_longo_corta_no_tecto_da_meta_sem_acabar_em_digito(self) -> None:
+        longa = (render.Oferta(sku="SKU-L", nome="Vestido 2 pecas de cerimonia azul", preco_tipo="sob_consulta"),)
+        out = render.renderizar([{"type": "lista", "opcoes": "opt", "skus": ["SKU-L"]}], (), longa)
+        titulo = out.lista[0]["titulo"]
+        self.assertLessEqual(len(titulo), render.MAXIMO_DO_TITULO_DE_LINHA)
+        self.assertTrue(titulo.endswith("…"))
+        self.assertEqual(out.lista[0]["id"], "opt:SKU-L")
+
+    def test_o_corte_nunca_parte_um_numero(self) -> None:
+        """«120 folhas» cortado no meio dizia «1…», um numero sem *fact* (achado da revisao)."""
+        nome = "Caderno espiral A5 de 120 folhas"
+        self.assertTrue(nome[render.MAXIMO_DO_TITULO_DE_LINHA - 1].isdigit(), "o corte cai num digito")
+        oferta = (render.Oferta(sku="SKU-G", nome=nome, preco_tipo="sob_consulta"),)
+        titulo = render.renderizar([{"type": "lista", "opcoes": "opt", "skus": ["SKU-G"]}], (), oferta).lista[0]["titulo"]
+        self.assertEqual(titulo, "Caderno espiral A5 de…")
+
+    def test_um_nome_vazio_da_o_sku(self) -> None:
+        oferta = (render.Oferta(sku="SKU-V", nome="  ", preco_tipo="sob_consulta"),)
+        out = render.renderizar([{"type": "lista", "opcoes": "opt", "skus": ["SKU-V"]}], (), oferta)
+        self.assertEqual(out.lista[0]["titulo"], "SKU-V")
+
+    def test_o_renderer_so_monta_ids_que_o_resolvedor_resolve(self) -> None:
+        """Achado CONFIRMADO da revisao: um `sku` com espaco dava uma linha morta."""
+        from kamba_agr.verticais.vendedor.degradado.intencoes import opcao_seleccionada
+
+        for sku in ("CAMISA AZUL M", "ÁGUA-1", "_x", "A/B"):
+            with self.subTest(sku=sku):
+                self.assertFalse(render.sku_cabe_no_id(sku))
+                oferta = (render.Oferta(sku=sku, nome="Artigo", preco_tipo="sob_consulta"),)
+                with self.assertRaises(render.BlocoInvalidoError):
+                    render.renderizar([{"type": "lista", "opcoes": "opt", "skus": [sku]}], (), oferta)
+        for sku in ("SKU-100", "a.b_c-9"):
+            with self.subTest(sku=sku):
+                self.assertTrue(render.sku_cabe_no_id(sku))
+                self.assertEqual(opcao_seleccionada(f"opt:{sku}"), ("opt:", sku))
 
     def test_rende_os_cinco(self) -> None:
         out = render.renderizar(
@@ -873,6 +1007,33 @@ class TestIdaEVolta(_ComCatalogo):
             with self.subTest(bloco=bloco.get("type"), sku=bloco.get("sku")):
                 out = render.renderizar([bloco], self.facts, self.ofertas)
                 self.assertTrue(self.validar(out.texto, vinculos=out.vinculos).ok)
+
+    def test_a_lista_vai_e_volta_sem_llm(self) -> None:
+        """KAM-375: bloco `lista` -> linhas do `CorpoDeLista` -> id de volta -> intencao.
+
+        O id que o cliente toca e o que a linha leva, e resolve-se pelo
+        `intencao_sem_llm` — que **nunca chama o modelo** — na intencao certa. O
+        texto que acompanha passa a camada 2, porque as linhas nao entram nele.
+        """
+        from kamba_agr.verticais.vendedor.degradado.intencoes import intencao_sem_llm
+
+        casos = (
+            ({"type": "lista", "opcoes": "opt", "skus": ["SKU-100", "SKU-200", "SKU-300"]}, "produto"),
+            ({"type": "lista", "opcoes": "var", "skus": ["SKU-100", "SKU-200"]}, "produto"),
+            ({"type": "lista", "opcoes": "qty", "sku": "SKU-400"}, "comprar"),
+        )
+        for bloco, intencao in casos:
+            with self.subTest(opcoes=bloco["opcoes"]):
+                out = render.renderizar(
+                    [{"type": "text", "text": "Escolha uma opcao:"}, bloco], self.facts, self.ofertas
+                )
+                self.assertTrue(self.validar(out.texto, vinculos=out.vinculos).ok)
+                self.assertTrue(1 <= len(out.lista) <= render.MAXIMO_DE_LINHAS)
+                for linha in out.lista:
+                    self.assertTrue(set(linha) <= {"id", "titulo", "descricao"})
+                    self.assertNotIn(linha["id"], out.texto)
+                    # O rotulo do toque vem como texto e nao decide: decide o id.
+                    self.assertEqual(intencao_sem_llm(linha["id"], linha["titulo"]), intencao)
 
     def test_um_fact_trocado_quebra_a_ida_e_volta(self) -> None:
         """O controlo negativo da integracao: sem ele, `assertTrue(ok)` passaria

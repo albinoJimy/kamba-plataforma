@@ -88,10 +88,13 @@ class Saida:
         self.enviadas: list[tuple[str, str, tuple[str, ...]]] = []
         #: A imagem de cada envio, pela ordem (KAM-246): a chave do STO, ou `None`.
         self.medias: list[str | None] = []
+        #: As linhas da lista de cada envio, pela ordem (KAM-375); vazia sem lista.
+        self.listas: list[tuple[dict[str, str], ...]] = []
 
-    async def enfileirar(self, estado, texto, *, chave, botoes=(), media=None) -> None:
+    async def enfileirar(self, estado, texto, *, chave, botoes=(), media=None, lista=()) -> None:
         self.enviadas.append((texto, chave, tuple(botoes)))
         self.medias.append(media)
+        self.listas.append(tuple(lista))
 
     @property
     def textos(self) -> list[str]:

@@ -5317,8 +5317,8 @@ MUTACOES = [
      AGR_UNIT),
     # O §6.3 do `docs/tecnica/05`: «resposta com `sku` ausente e rejeitada».
     ('cit: os botoes passam a entrar no corpo da mensagem', AG_VAL_REND,
-     '        texto="\\n".join(linhas), botoes=tuple(botoes), vinculos=tuple(vinculos)',
-     '        texto="\\n".join(linhas + botoes), botoes=tuple(botoes), vinculos=tuple(vinculos)',
+     '        texto="\\n".join(linhas),\n        botoes=tuple(botoes),',
+     '        texto="\\n".join(linhas + botoes),\n        botoes=tuple(botoes),',
      AGR_UNIT),
     # Um `confirm:c_77` no corpo da mensagem da `number_unbacked`: o *renderer*
     # a falhar o seu proprio validador.
@@ -6012,9 +6012,9 @@ MUTACOES = [
     # `test_uma_base_lenta_nao_para_os_outros_turnos`.
     ('saida: o enfileirar volta a correr na event loop', AG_SAIDA,
      '        reply_id = await asyncio.to_thread(\n'
-     '            self._gravar, estado, texto, chave, tuple(botoes), canal, inicio, media\n'
+     '            self._gravar, estado, texto, chave, tuple(botoes), canal, inicio, media, tuple(lista)\n'
      '        )',
-     '        reply_id = self._gravar(estado, texto, chave, tuple(botoes), canal, inicio, media)',
+     '        reply_id = self._gravar(estado, texto, chave, tuple(botoes), canal, inicio, media, tuple(lista))',
      AGR_UNIT),
     ('grafos: o resolve volta a correr na event loop', AG_GRAFOS,
      '        resolucao = await asyncio.to_thread(self._registo.resolve, invocacao)',

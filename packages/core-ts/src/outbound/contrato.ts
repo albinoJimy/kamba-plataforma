@@ -150,12 +150,19 @@ export interface CorpoDeBotoes {
   readonly botoes: readonly { readonly id: string; readonly titulo: string }[];
 }
 
-/** Uma resposta interactiva de lista. */
+/** Uma linha de uma lista: o `id` volta do cliente, a `descricao` é opcional (KAM-375). */
+export interface LinhaDeLista {
+  readonly id: string;
+  readonly titulo: string;
+  readonly descricao?: string;
+}
+
+/** Uma resposta interactiva de lista. O `titulo` é o texto do botão que a abre. */
 export interface CorpoDeLista {
   readonly tipo: "lista";
   readonly texto: string;
   readonly titulo: string;
-  readonly linhas: readonly { readonly id: string; readonly titulo: string }[];
+  readonly linhas: readonly LinhaDeLista[];
 }
 
 /** Um envio por template, com os seus parâmetros. */

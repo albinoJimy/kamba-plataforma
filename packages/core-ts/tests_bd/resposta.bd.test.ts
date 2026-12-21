@@ -89,6 +89,8 @@ const SQL_INSERIR = sqlDoAgr("SQL_INSERIR");
 const SQL_EMITIR = sqlDoAgr("SQL_EMITIR");
 /** KAM-246: a linha com a chave da arte. */
 const SQL_INSERIR_COM_MEDIA = sqlDoAgr("SQL_INSERIR_COM_MEDIA");
+/** KAM-375: a linha com a lista do P13 e o titulo do botao. */
+const SQL_INSERIR_COM_LISTA = sqlDoAgr("SQL_INSERIR_COM_LISTA");
 
 describe("a resposta do AGR contra a base", () => {
   let admin: pg.Client;
@@ -740,6 +742,71 @@ describe("a resposta do AGR contra a base", () => {
         assert.equal(graph.envios - antes.envios, 0);
         assert.equal(await entregue(reply!), false);
       });
+    });
+  });
+
+  describe("a lista do P13 pela Meta (KAM-375)", () => {
+    const LINHAS = [
+      { id: "opt:SKU-100", titulo: "Camisa Azul", descricao: "preço sob consulta" },
+      { id: "opt:SKU-200", titulo: "Vestido" },
+    ];
+
+    it("a linha com lista sai como mensagem de lista, uma vez, e a reentrega 3× continua a dar 1", async () => {
+      const c = await conversaNova("resposta-lista");
+      await produtor.query("BEGIN");
+      let reply: string;
+      try {
+        await produtor.query("SELECT set_config('app.tenant_id', $1, true)", [c.tenant]);
+        const { rows } = await produtor.query<{ reply_id: string }>(SQL_INSERIR_COM_LISTA, [
+          c.tenant, "wamid.lista:0", c.contacto, c.conversa, "whatsapp", "Escolha uma opção.", "[]",
+          new Date(Date.now() - 2_000), JSON.stringify(LINHAS), "Ver opções",
+        ]);
+        reply = String(rows[0]!.reply_id);
+        const payload = {
+          reply_id: reply,
+          thread_id: `${c.tenant}:${c.contacto}`,
+          conversation_id: c.conversa,
+          contact_id: c.contacto,
+          canal: "whatsapp",
+        };
+        await produtor.query(SQL_EMITIR, ["agent.replied", c.tenant, c.conversa, JSON.stringify(payload)]);
+        await produtor.query("COMMIT");
+      } catch (erro) {
+        await produtor.query("ROLLBACK");
+        throw erro;
+      }
+      const [envelope] = await envelopes(c.tenant);
+      assert.equal(JSON.stringify(envelope!.payload).includes("opt:SKU-100"), false, "as linhas nao vao no evento");
+      const { base, fechar } = await graph.ouvir();
+      try {
+        const efeito = efeitoDoOutbound(
+          envioPeloSaida({
+            tomar: async () => envios.connect(),
+            devolver: (l, erro) => (l as pg.PoolClient).release(erro instanceof Error ? erro : undefined),
+            meta: async () => new ClienteDaGraph({ token: "ensaio", base }),
+            destinatario: async (): Promise<Destinatario> => ({ bsuid: "AO.ENSAIOENSAIOENSAIO0375", telefone: null }),
+          }),
+        );
+        const antes = graph.envios;
+        const correr = () => processar({ bd: consumo, consumer: CONSUMIDOR_DO_OUTBOUND, envelope: envelope!, exigeOrdem: false, tentativa: 1 }, efeito);
+        assert.equal((await correr()).desfecho, "aplicado");
+        for (let i = 0; i < 3; i += 1) assert.equal((await correr()).desfecho, "duplicado");
+        assert.equal(graph.envios - antes, 1, "uma mensagem, contada pelo servidor falso");
+      } finally {
+        await fechar();
+      }
+      const enviada = graph.registo.filter((r) => r.pedido.caminho.endsWith("/messages")).at(-1)!;
+      const interactivo = enviada.pedido.corpo?.["interactive"] as {
+        type: string;
+        action: { button: string; sections: { rows: Record<string, string>[] }[] };
+      };
+      assert.equal(interactivo.type, "list");
+      assert.equal(interactivo.action.button, "Ver opções");
+      assert.deepEqual(interactivo.action.sections[0]!.rows, [
+        { id: "opt:SKU-100", title: "Camisa Azul", description: "preço sob consulta" },
+        { id: "opt:SKU-200", title: "Vestido" },
+      ]);
+      assert.equal(await entregue(reply), true);
     });
   });
 });

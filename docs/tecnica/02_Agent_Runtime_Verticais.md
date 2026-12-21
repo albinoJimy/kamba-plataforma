@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Técnica — Agent Runtime e Verticais |
-| Versão | 1.21 |
+| Versão | 1.22 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `00_Arquitectura_Solucao.md`, `evidencia/E4_Stack_Licencas.md`, `evidencia/E1_Meta_WhatsApp.md`, `../exploracao/11-arquitetura-detalhada-engenharia.md` §4, `../exploracao/12-diagramas-c4-fluxogramas.md` C4.1, `../exploracao/14-tese-minima-e-plano-de-validacao.md` §3A |
@@ -663,6 +663,14 @@ Os guardrails determinísticos correm primeiro (custo zero); o classificador bar
   { "type": "buttons", "ids": ["confirm:c_77", "cancel:c_77", "human"] } ] }
 ```
 
+**Lista seleccionável (bloco `lista`; KAM-375, P13 *select-first* do ADR-L015, decisão do fundador de 2026-12-18).** Distinta do `buttons`, que fica nos ≤ 3 *reply buttons*: até **dez** linhas `{id, titulo}` com `descricao` opcional — a *interactive list* da Meta (título de linha ≤ 24 caracteres, descrição ≤ 72, id ≤ 200; `MAXIMO_DE_LINHAS = 10` no `packages/core-ts/src/outbound/contrato.ts`). **O modelo não escreve ids nem rótulos:** o bloco diz o conjunto (`opcoes` ∈ {`opt`, `var`, `qty`}) e cita os `sku`, e o *renderer* monta cada linha a partir das ofertas e dos *facts* — `opt:{sku}` para um resultado e `var:{sku}` para uma variante, com o nome da oferta por título e o preço do *fact* `price` por descrição; `qty:{n}` para uma quantidade, de 1 até ao *fact* `stock` desse `sku`, no máximo dez. Um rótulo com dígitos só sai por *fact* citado (ADR-007). As linhas saem ao lado do texto, como os botões; uma mensagem leva botões **ou** uma lista, nunca as duas, e no máximo uma lista. O id que volta resolve-se na intenção **antes do LLM** (§15.1): um resultado ou uma variante mostram esse `sku`, uma quantidade é a compra do artigo mostrado.
+
+```json
+{ "blocks": [
+  { "type": "text", "text": "Encontrei estas opções para si:" },
+  { "type": "lista", "opcoes": "opt", "skus": ["SKU-123", "SKU-456"] } ] }
+```
+
 **Camada 2 — validador pós-geração (rede de segurança)**, aplicado ao texto final já renderizado e a qualquer prosa livre:
 
 ```python
@@ -1077,3 +1085,4 @@ Metering por módulo (KAM-124); budgets LiteLLM por tenant incluem o custo de im
 | 1.19 | Dezembro 2026 | **KAM-318**: o §6.1 passo 4 ganha a `declarar_pagamento` na `DISPENSAS_DO_PASSO_4` (decisão 4 do fundador de 2026-12-07, «declara logo»): só regista a declaração do cliente e abre a acção `confirmar_pagamento` do dono; quem paga é a `manual_confirmar`, com o valor que o dono escreve. | Equipa KAMBÁ |
 | 1.20 | Dezembro 2026 | **KAM-334**: a linha do `get_price_stock` no §6.2 diz quando há *fact* `stock` — só num `garantido` que declarou a quantidade. Paga a dívida 181 com o §3.2 do `03`. | Equipa KAMBÁ |
 | 1.21 | Dezembro 2026 | **KAM-333** (critério 5, decisão do fundador de 2026-12-10, opção A): o `handoff_prepare` do §11 já não enfileira a mensagem «humano a caminho»; manda-a ao HND no pedido da passagem (`mensagem`, com a apresentação do §8.4 quando é a primeira), e o anfitrião do HND envia-a pelo `Saida`, com `doBot: false` e a chave `hnd:{hid}:msg`, depois de o provedor aceitar e de a conversa passar a `humano`. Saía como bot numa conversa já em `humano`, e o guarda do `01` §10.2 calava-a; o invariante fica intacto. | Equipa KAMBÁ |
+| 1.22 | Dezembro 2026 | **KAM-375** (P13 *select-first* do ADR-L015; decisão do fundador de 2026-12-18, opções A da ANALISE-55): o §9.1 ganha o bloco `lista` — até dez linhas `{id, titulo}` com `descricao` opcional, distinto do `buttons`, com os tectos da Meta e as linhas montadas pelo *renderer* a partir dos *facts* (`opt:{sku}`, `var:{sku}`, `qty:{n}`) — e o exemplo que o mostra. | Equipa KAMBÁ (redigido por agente) |
