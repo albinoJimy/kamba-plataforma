@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import pathlib
 import unittest
 from unittest import mock
 
@@ -27,6 +28,9 @@ STAGING = {
     **AMBIENTE_BASE, **STO, **SEGREDOS_STO, **SEGREDO_DA_LIGACAO, "KAMBA_ENV": "staging"
 }
 PROD = {**STAGING, "KAMBA_ENV": "prod"}
+SINTETICOS = "KAMBA_GOLIVE_SINTETICO"
+#: `infra/golive/staging/sintetico.conf`, tres niveis acima de `services/agr/tests/`.
+FIXTURE = pathlib.Path(__file__).resolve().parents[3] / "infra" / "golive" / "staging" / "sintetico.conf"
 
 
 class TestArranqueComAValidacao(unittest.TestCase):
@@ -96,6 +100,55 @@ class TestArranqueComAValidacao(unittest.TestCase):
                 depois.assert_not_called()
                 self.assertIn(f"{esperado.lower()}:ValidacaoRecusada", codigos)
                 self.assertNotIn(FORNECEDOR, self.saida.getvalue())
+
+
+
+class TestArranqueComOGoLiveSintetico(unittest.TestCase):
+    """KAM-366: o `agr` le a fixture de `staging` e `prod` recusa arrancar com ela."""
+
+    _preparar = test_arranque.TestArranque.setUp
+    _correr = test_arranque.TestArranque._correr
+
+    def setUp(self) -> None:
+        self._preparar()
+        limpo = {k: v for k, v in os.environ.items() if k != SINTETICOS}
+        self.enterContext(mock.patch.dict(os.environ, limpo, clear=True))
+
+    def _arrancar(self, ambiente: dict[str, str]):
+        """`(codigo, correu, linhas do registo)`."""
+        self.saida.seek(0)
+        self.saida.truncate()
+        codigo, correr = self._correr(ambiente)
+        linhas = [json.loads(l) for l in self.saida.getvalue().splitlines()]
+        return codigo, correr.called, linhas
+
+    def test_staging_le_a_fixture_versionada_e_arranca(self) -> None:
+        codigo, correu, linhas = self._arrancar({**STAGING, SINTETICOS: str(FIXTURE)})
+        self.assertEqual((codigo, correu), (0, True), self.saida.getvalue()[-2000:])
+        self.assertIn("golive_sintetico_carregado", [l.get("outcome") for l in linhas])
+
+    def test_prod_com_a_fixture_recusa_arrancar(self) -> None:
+        with mock.patch.object(arranque.registo, "directorio_do_registo") as depois:
+            codigo, correu, linhas = self._arrancar({**PROD, SINTETICOS: str(FIXTURE)})
+        self.assertEqual((codigo, correu), (2, False))
+        depois.assert_not_called()
+        self.assertIn(
+            "kamba_golive_sintetico_em_prod:ConfiguracaoDeProdInvalida",
+            [l.get("error_code") for l in linhas],
+        )
+
+    def test_um_ficheiro_ilegivel_recusa_arrancar_em_staging(self) -> None:
+        codigo, correu, linhas = self._arrancar({**STAGING, SINTETICOS: str(FIXTURE) + ".nao"})
+        self.assertEqual((codigo, correu), (2, False))
+        self.assertIn(
+            "kamba_golive_sintetico_invalida:ConfiguracaoSinteticaInvalida",
+            [l.get("error_code") for l in linhas],
+        )
+
+    def test_sem_a_variavel_prod_arranca_como_hoje(self) -> None:
+        codigo, correu, linhas = self._arrancar(PROD)
+        self.assertEqual((codigo, correu), (0, True), self.saida.getvalue()[-2000:])
+        self.assertNotIn("golive_sintetico_carregado", [l.get("outcome") for l in linhas])
 
 
 if __name__ == "__main__":
