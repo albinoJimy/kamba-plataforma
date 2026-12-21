@@ -294,7 +294,8 @@ TEXTOS_DA_JORNADA: Final = {
     # a forma que o `classify` e o `quantidade_pedida` leem («quero 2»): um
     # numero solto nao e compra, e sem digitos, que um bloco `text` nao leva.
     "passo_seguinte": "Quer encomendar? Escreva «quero» e o número de unidades.",
-    # KAM-356: um «ver mais» de uma pesquisa antiga (expirada ou ja substituida).
+    # KAM-356: um «ver mais» de uma pesquisa antiga (expirada ou ja substituida),
+    # aprovado pelo fundador a 2026-12-21 («Aprovo o texto»).
     # Nao reabre a pagina antiga — pede uma pesquisa nova.
     "pesquisa_expirou": "Essa lista de produtos já expirou. Diga-me outra vez o que procura.",
 }

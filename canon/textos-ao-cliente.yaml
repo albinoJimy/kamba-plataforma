@@ -102,6 +102,15 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#TEXTOS_DA_JORNADA.passo_seguinte"
 
+  # KAM-356: o «ver mais» de uma pesquisa antiga, aprovado pelo fundador a 2026-12-21
+  # («Aprovo o texto»), com o titulo do botao «Ver mais» (saida.py, TITULO_DE_MAIS).
+  # Sai so com KAMBA_JORNADA_DO_VENDEDOR e KAMBA_PAGINACAO_DO_VENDEDOR ligadas.
+  - id: vendedor_pesquisa_expirou
+    texto: "Essa lista de produtos já expirou. Diga-me outra vez o que procura."
+    accao_seguinte: "dizer outra vez o que procura"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#TEXTOS_DA_JORNADA.pesquisa_expirou"
+
   - id: humano_a_caminho
     texto: "Vou passar a conversa a um colega da loja. Ele responde-lhe aqui."
     accao_seguinte: "esperar: um colega responde nesta conversa"
