@@ -3,7 +3,7 @@
 **Produto:** KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para o mercado angolano
 **Natureza:** Produto/plataforma standalone (sem cliente institucional)
 **Documentos-fonte:** conjunto técnico [`../docs/tecnica/`](../docs/tecnica/INDICE.md) e [`../docs/exploracao/14-tese-minima-e-plano-de-validacao.md`](../docs/exploracao/14-tese-minima-e-plano-de-validacao.md)
-**Versão do conjunto:** 1.207
+**Versão do conjunto:** 1.208
 **Data de emissão:** Outubro de 2026
 **Classificação:** Documento de Referência — Interno
 **Estado:** backlog **proposto** (nenhum ticket ratificado; ver `00_KAMBA_Carta.md` §6)
@@ -760,3 +760,4 @@ Um defeito encontrado fora do escopo não é corrigido no meio de outro ticket: 
 | 1.205 | Dezembro 2026 | **KAM-366 fechado** no **EPIC-08** (1.100), com o critério de `staging` medido a 2026-12-21 (`../docs/evidencia/KAM-366.md`): depois da implantação do #495 pelo `puxar`, os dois pods do `agr` arrancaram com a fixture fictícia e registaram `golive_sintetico_carregado`. A contagem não muda (379). | Equipa KAMBÁ (redigido por agente) |
 | 1.206 | Dezembro 2026 | **KAM-380 acrescentado** ao **EPIC-05** (1.39), para o fundador e não implementado: a observação da medição do KAM-368 em `staging` (2026-12-21). Depois dos avisos entregues quando o dono volta, a saudação dele recebeu a resposta de recurso. O `Bloqueia` do KAM-368 passa a KAM-380. Contagem: 380. | Equipa KAMBÁ (redigido por agente) |
 | 1.207 | Dezembro 2026 | **KAM-355 fechado** no **EPIC-06** (1.14): a suite do IDX com o teste de integração do tecto dito no texto passou no gate 8 da `main` (corrida `50783331477`), e a última caixa dos critérios fecha-se com essa evidência. A contagem não muda (380). | Equipa KAMBÁ (redigido por agente) |
+| 1.208 | Dezembro 2026 | Escrita como 1.207 e renumerada na integração, depois do KAM-355 (#499). **KAM-366** (EPIC-08): a DoD deixa de dizer que o gate não tem consumidor em tempo de execução. Tem-no desde o KAM-371 (`avisos_de_go_live`), e desde o #495 o arranque do `agr` lê a fixture. Só texto; a contagem não muda (380). | Equipa KAMBÁ (redigido por agente) |
