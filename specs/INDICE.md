@@ -3,7 +3,7 @@
 **Produto:** KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para o mercado angolano
 **Natureza:** Produto/plataforma standalone (sem cliente institucional)
 **Documentos-fonte:** conjunto técnico [`../docs/tecnica/`](../docs/tecnica/INDICE.md) e [`../docs/exploracao/14-tese-minima-e-plano-de-validacao.md`](../docs/exploracao/14-tese-minima-e-plano-de-validacao.md)
-**Versão do conjunto:** 1.201
+**Versão do conjunto:** 1.202
 **Data de emissão:** Outubro de 2026
 **Classificação:** Documento de Referência — Interno
 **Estado:** backlog **proposto** (nenhum ticket ratificado; ver `00_KAMBA_Carta.md` §6)
@@ -753,3 +753,4 @@ Um defeito encontrado fora do escopo não é corrigido no meio de outro ticket: 
 | 1.199 | Dezembro 2026 | **Decisões do fundador de 2026-12-20**, registadas nos tickets, sem os implementar. **KAM-368:** a via (b), em que o aviso de «paguei» é entregue quando o dono volta, e a confirmação tardia mantém-se. **KAM-365:** só as duas imagens do gate 6 vão para o espelho, P1 e Fase 1. **KAM-366:** os dois caminhos de activação coexistem; EPIC-08, Fase 1, P1, e os valores da fixture aprovam-se no PR. As emendas 1.193 e 1.195 do dicionário ficam **ratificadas** (`02` 1.196). A contagem não muda (379). | Equipa KAMBÁ (redigido por agente) |
 | 1.200 | Dezembro 2026 | **KAM-345:** o título passa de «dez» a «treze padrões», com a extensão P11–P13 do ADR-L015 (verticais como configuração), aprovada pelo fundador a 2026-12-18; sobe à `main` o que o #474 e o #475 deixaram no ramo da E8 depois do #428, incluindo a ANALISE-55 (P13, opções A). Igual no EPIC-01 (1.83) e no bloco, que regista a aprovação de 2026-12-18; no EPIC-03 (1.72), os blocos do KAM-373, do KAM-374 e do KAM-375 deixam de dizer que o P11–P13 está fora da `main`, e o KAM-375 ganha o critério do nome do parâmetro do P13 (decisão do fundador de 2026-12-20). | Equipa KAMBÁ (redigido por agente) |
 | 1.201 | Dezembro 2026 | **KAM-368 implementado** no **EPIC-05** (1.37), por medir em `staging`: os avisos de pagamento retidos pela janela fechada do dono saem quando ele volta a escrever (via b do fundador de 2026-12-20), atrás da flag `KAMBA_AVISO_AO_DONO_QUANDO_VOLTA`, ligada só em `staging`. A contagem não muda (379). | Equipa KAMBÁ (redigido por agente) |
+| 1.202 | Dezembro 2026 | **KAM-368 fechado** no **EPIC-05** (1.38), com o critério de `staging` medido a 2026-12-21 (`../docs/evidencia/KAM-368.md`): o aviso de pagamento retido pela janela fechada do dono saiu quando ele voltou a escrever, e a cobrança ficou paga. A contagem não muda (379). | Equipa KAMBÁ (redigido por agente) |
