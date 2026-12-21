@@ -397,6 +397,10 @@ VARIAVEL_DE_AMBIENTE = "KAMBA_ENV"
 #: KAM-358. A flag da jornada do Vendedor: so `ligada` a liga.
 VARIAVEL_DA_JORNADA = "KAMBA_JORNADA_DO_VENDEDOR"
 
+#: KAM-356. A paginacao «ver mais» do Vendedor, por cima da jornada: so `ligada`
+#: a liga. Fica desligada ate a latencia da pagina de 5 estar medida no k3s.
+VARIAVEL_DA_PAGINACAO = "KAMBA_PAGINACAO_DO_VENDEDOR"
+
 #: KAM-361. A referencia de pagamento espera pelo pedido registado, e o registo de
 #: uma cobranca manual anuncia as instrucoes: so `ligada` a liga.
 VARIAVEL_DO_PAGAMENTO_DEPOIS_DO_REGISTO = "KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO"
@@ -1109,6 +1113,8 @@ def main() -> int:
         # KAM-358: a saudacao, o ultimo artigo e o passo seguinte do Vendedor,
         # com textos propostos ao fundador. Desligada por omissao.
         "jornada": os.environ.get(VARIAVEL_DA_JORNADA, "") == "ligada",
+        # KAM-356: a paginacao «ver mais», gate de latencia antes de ligar.
+        "paginacao": os.environ.get(VARIAVEL_DA_PAGINACAO, "") == "ligada",
         # KAM-361: o texto do pedido registado de uma cobranca manual, proposto
         # ao fundador. Desligada por omissao.
         "pagamento_depois_do_registo": pagamento_depois_do_registo,

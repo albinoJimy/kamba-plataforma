@@ -601,6 +601,11 @@ class Dependencias:
     #: oferecido e o passo seguinte. Desligada por omissao — os textos sao
     #: proposta ao fundador.
     jornada: bool = False
+    #: KAM-356. A flag `KAMBA_PAGINACAO_DO_VENDEDOR`: a pagina de cinco, o
+    #: botao «ver mais» e o `PESQUISA_EXPIRADA`. So vale com a `jornada`, e
+    #: desligada por omissao: liga-se depois da latencia medida no k3s
+    #: (KAM-193, p95 <= 300 ms) e dos textos aprovados pelo fundador.
+    paginacao: bool = False
     #: KAM-361. A flag `KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO`: o pedido registado de
     #: uma cobranca manual anuncia as instrucoes (`TEXTOS_DO_REGISTO`). Desligada
     #: por omissao; `prod` espera pela medicao em `staging`.
@@ -1865,7 +1870,7 @@ def classify(deps: Dependencias):
             if aceito is not None:
                 return aceito
 
-        if deps.jornada and botao.startswith(PREFIXO_DE_MAIS):
+        if deps.jornada and deps.paginacao and botao.startswith(PREFIXO_DE_MAIS):
             # KAM-356. «Ver mais» e um **botao**, nao uma 10.a intencao: reusa a
             # intencao `produto` (aresta 11 -> `retrieve`), que le o cursor do
             # `id` e a continuacao do estado. Um cursor velho vira «a pesquisa
@@ -2062,7 +2067,7 @@ def _degradar(
 def retrieve(deps: Dependencias):
     """Linhas 18 e 19: a pesquisa, confrontada com o limiar do IDX.
 
-    Com a jornada ligada a resposta e paginada (KAM-356): cada pagina tem cinco
+    Com a jornada e a paginacao ligadas a resposta e paginada (KAM-356): cada pagina tem cinco
     ofertas, ate quinze no total, e o `search_catalog` leva o cursor pelo canal
     `paginacao` (fora dos args). Um `mais:{cursor}` continua a pagina; um cursor
     velho responde «a pesquisa expirou».
@@ -2079,7 +2084,8 @@ def retrieve(deps: Dependencias):
             if not lido.ok:
                 return {"ofertas": (), "avisos": _avisos_com(estado, _aviso_do_erro(lido))}
             return {"ofertas": tuple(_oferta_crua(l) for l in (lido.data.get("linhas") or ())[:1])}
-        e_ver_mais = deps.jornada and _botao_do_turno(estado).startswith(PREFIXO_DE_MAIS)
+        paginar = deps.jornada and deps.paginacao
+        e_ver_mais = paginar and _botao_do_turno(estado).startswith(PREFIXO_DE_MAIS)
         continuacao = _continuacao_valida(deps, estado) if e_ver_mais else None
         if e_ver_mais and continuacao is None:
             # KAM-356: «ver mais» velho ou expirado — nao reabre a pagina antiga.
@@ -2094,7 +2100,7 @@ def retrieve(deps: Dependencias):
             total_anterior = int(continuacao.get("total") or 0)
         else:
             query = _query_de(_texto_do_cliente(estado))
-            paginacao = {"cursor": None, "limite": LIMITE_DA_PAGINA} if deps.jornada else None
+            paginacao = {"cursor": None, "limite": LIMITE_DA_PAGINA} if paginar else None
             total_anterior = 0
         resultado = await _invocar(
             deps, estado, "search_catalog", {"query": query}, paginacao=paginacao
@@ -2141,7 +2147,7 @@ def retrieve(deps: Dependencias):
                 "avisos": _avisos_com(estado, _aviso_do_erro(resultado)),
             }
         delta: dict[str, Any] = {"ofertas": tuple(_oferta_crua(c) for c in acima)}
-        if deps.jornada:
+        if paginar:
             # KAM-356: o cursor da pagina seguinte (ou `None` no fim) — e o que o
             # `compose` le para mostrar, ou nao, o botao «ver mais».
             delta["paginacao"] = _proxima_continuacao(deps, query, resultado, total_anterior)
@@ -2952,7 +2958,9 @@ def compose(deps: Dependencias):
 
         if deps.jornada:
             delta.update(_jornada(deps, ofertas, facts, blocos, tem_o_total))
-            cont = estado.get("paginacao")
+            # Uma continuacao guardada antes de a paginacao se desligar nao
+            # mostra «ver mais».
+            cont = estado.get("paginacao") if deps.paginacao else None
             e_pesquisa = estado.get("intent") in ("produto", "preco_stock")
             # Um `sku` que nao cabe num id (espaco, acento) tira a lista inteira:
             # uma linha que, tocada, nao resolve era um botao morto.
