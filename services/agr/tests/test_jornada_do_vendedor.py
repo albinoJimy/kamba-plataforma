@@ -7,6 +7,8 @@ ligado; o desligado prova que a flag e a unica porta).
 
 from __future__ import annotations
 
+from langgraph.checkpoint.memory import InMemorySaver
+
 import unittest
 
 from kamba_agr.tls.erros import Fact
@@ -390,6 +392,7 @@ class TestPaginacaoVerMais(unittest.TestCase):
         return next((b for b in ids if b.startswith(MAIS)), None)
 
     def _conversa(self, n: int = 20, **extra) -> _Conversa:
+        extra.setdefault("paginacao", extra.get("jornada", False))
         return _Conversa(backend=_BackendPaginado(catalogo=_camisas(n)), **extra)
 
     def test_a_primeira_pagina_mostra_cinco_e_o_botao(self) -> None:
@@ -439,6 +442,36 @@ class TestPaginacaoVerMais(unittest.TestCase):
 
     def test_sem_a_flag_nao_ha_ver_mais(self) -> None:
         conversa = self._conversa()  # flag desligada
+        final = conversa.turno("quanto custa a camisa")
+        self.assertIsNone(self._mais(conversa.saida))
+        self.assertIsNone(final.get("paginacao"))
+
+    def test_so_a_jornada_sem_a_paginacao_nao_pagina(self) -> None:
+        # O gate de latencia: a jornada ligada em staging nao liga a paginacao.
+        conversa = self._conversa(jornada=True, paginacao=False)
+        final = conversa.turno("quanto custa a camisa")
+        self.assertIsNone(self._mais(conversa.saida))
+        self.assertIsNone(final.get("paginacao"))
+        self.assertGreater(len(final["ofertas"]), nos_mod.LIMITE_DA_PAGINA)  # sem pagina pedida
+        # Um «mais:» tocado nao e lido como continuacao nem da «expirou».
+        final = conversa.turno(f"{MAIS}5", tipo="interactive")
+        self.assertEqual(final["intent"], "outro")
+        self.assertNotIn(PESQUISA_EXPIRADA, final.get("avisos") or ())
+
+    def test_estado_velho_de_staging_com_a_paginacao_desligada(self) -> None:
+        # Uma thread que paginou, e o AGR reiniciado com a flag desligada.
+        cp = InMemorySaver()
+        conversa = self._conversa(jornada=True, checkpointer=cp)
+        conversa.turno("quanto custa a camisa")
+        botao = self._mais(conversa.saida)
+        self.assertIsNotNone(botao)
+        conversa.grafo, conversa.deps, *_ = montar(
+            checkpointer=cp, backend=conversa.backend, saida=conversa.saida,
+            jornada=True, paginacao=False,
+        )
+        final = conversa.turno(botao, tipo="interactive")
+        self.assertEqual(final["intent"], "outro")
+        self.assertNotIn(PESQUISA_EXPIRADA, final.get("avisos") or ())
         final = conversa.turno("quanto custa a camisa")
         self.assertIsNone(self._mais(conversa.saida))
         self.assertIsNone(final.get("paginacao"))
@@ -515,7 +548,9 @@ class TestSelectFirst(unittest.TestCase):
         self.assertTrue(all(linha["descricao"].endswith("Kz") for linha in conversa.saida.listas[-1]))
 
     def test_o_ver_mais_e_a_ultima_linha_da_lista(self) -> None:
-        conversa = _Conversa(jornada=True, backend=_BackendPaginado(catalogo=_camisas(8)))
+        conversa = _Conversa(
+            jornada=True, paginacao=True, backend=_BackendPaginado(catalogo=_camisas(8))
+        )
         conversa.turno("quanto custa a camisa")
         ids = [linha["id"] for linha in conversa.saida.listas[-1]]
         self.assertEqual(len(ids), 6)

@@ -149,7 +149,8 @@ TITULO_DO_ACEITO: Final = "Aceito"
 
 #: KAM-356. O botao «ver mais» da paginacao do §6.3 leva o cursor opaco no `id`
 #: (`mais:{cursor}`), pela razao do `confirm:`: o titulo e um so e o `id` carrega o
-#: estado. So sai com a jornada do Vendedor ligada.
+#: estado. So sai com a jornada e a paginacao do Vendedor ligadas. O titulo foi
+#: aprovado pelo fundador a 2026-12-21 («Aprovo «Ver mais»»).
 PREFIXO_DE_MAIS: Final = "mais:"
 TITULO_DE_MAIS: Final = "Ver mais"
 
