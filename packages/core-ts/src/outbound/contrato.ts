@@ -172,6 +172,11 @@ export interface CorpoDeTemplate {
   readonly idioma: string;
   /** Os parâmetros do corpo, pela ordem. Texto já validado por quem chama. */
   readonly parametros: readonly string[];
+  /**
+   * O `payload` de cada botão de resposta rápida do template, pela ordem (KAM-354). É o que a
+   * Meta devolve em `button.payload` quando o cliente toca; sem ele, devolvia o título.
+   */
+  readonly botoes?: readonly string[];
 }
 
 /**

@@ -16,7 +16,7 @@ import unittest
 import uuid
 
 from tests_jornadas.invariantes import ERRO_DO_ARNES, Cliente, InvarianteViolada, defeito, esperar
-from tests_jornadas.pilha import TEXTO_DO_AVISO, parar_a_pilha, pilha
+from tests_jornadas.pilha import TEMPLATE_DE_RETOMA, TEXTO_DO_AVISO, parar_a_pilha, pilha
 
 import semente_dev as semente
 
@@ -348,15 +348,29 @@ class Jornadas(unittest.TestCase):
                     f"I1/P6: a resposta com a janela fechada nao deixou rasto (saida: {cliente._saida()})"
                 )
 
-    # KAM-353, D4 (proposta ao fundador): fora da janela so sai um *template* aprovado pela Meta, e o
-    # produto nao tem nenhum para responder; a I1 nao se cumpre. Sai a marca com o *template*.
-    @defeito("janela_fechada_sem_template")
+    # KAM-354 (D4 do KAM-353): fora da janela so sai um *template* aprovado pela Meta. Com a flag
+    # `KAMBA_TEMPLATE_RETOMAR` e a linha `approved` do *tenant*, a resposta recusada leva o
+    # `retomar_conversa`. A linha semeia-se aqui: e a que o ambiente tem depois da aprovacao.
     def test_12_janela_fechada_sem_template(self) -> None:
         """Com a janela fechada, a pergunta do cliente tem uma saida util (um *template*)."""
+        nome, idioma = TEMPLATE_DE_RETOMA.split(":")
+        self.pilha.admin.cursor().execute(
+            "INSERT INTO platform.message_templates (tenant_id, name, lang, category, status, body_hash) "
+            "VALUES (%s, %s, %s, 'utility', 'approved', 'kam354-jornada') ON CONFLICT DO NOTHING",
+            (semente.TENANT, nome, idioma),
+        )
         cliente = Cliente(self.pilha)
         cliente.consentir()
         with self._janela_fechada(cliente):
             cliente.dizer("Tem bolo de chocolate?", rotulo="pergunta com a janela fechada")
+        enviados = self.pilha.ler(
+            "SELECT 1 FROM platform.outbound_messages WHERE contact_id = %s AND template_name = %s "
+            "AND state IN ('sent', 'delivered', 'read')",
+            cliente.contacto_id(),
+            nome,
+        )
+        if not enviados:
+            raise InvarianteViolada(f"I1: a saida util nao foi o template {nome} (saida: {cliente._saida()})")
 
     # KAM-353, D1 do fundador (2026-12-15), atras da flag `KAMBA_PAUSA_COM_PRAZO`: a pausa do
     # assistente (abuso, degradacao) volta a `bot` 24 h depois da ultima mensagem do cliente.

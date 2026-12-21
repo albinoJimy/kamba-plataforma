@@ -46,6 +46,7 @@ import type { Pricing } from "../outbound/contrato.ts";
 import {
   CAMPO_DAS_MENSAGENS,
   FORMA_DO_BOTAO,
+  PAYLOADS_DE_TEMPLATE,
   KIND_POR_CAMPO,
   RESPOSTAS_INTERACTIVAS,
   type KindDeEntrada,
@@ -157,7 +158,8 @@ export interface EventoDeEntrada {
   /**
    * O `reply.id` de uma resposta interactiva (`button_reply` ou `list_reply`),
    * só numa `message` de `waType` `interactive` e só com a `FORMA_DO_BOTAO`
-   * (KAM-211). **Ausente** em tudo o resto: um texto que imite um botão chega
+   * (KAM-211), ou o `button.payload` da resposta rápida de um *template*
+   * (KAM-354, `waType` `outro`). **Ausente** em tudo o resto: um texto que imite um botão chega
    * como texto, e nenhum campo dele vem para aqui. O título do botão não sai —
    * é texto que o cliente vê, e o `id` é o que nós emitimos.
    */
@@ -358,10 +360,21 @@ function lista(valor: unknown): readonly unknown[] {
  * Lê **só** `interactive.button_reply.id` e `interactive.list_reply.id`, numa
  * mensagem com `type: "interactive"`. Um `id` que não tenha a `FORMA_DO_BOTAO`
  * fica de fora: a mensagem segue, e o AGR vê um toque sem botão — que não
- * confirma nada. O tipo legado `button` (resposta rápida de *template*) não
- * entra: chega como `outro`, e não há *template* com botões no Piloto.
+ * confirma nada.
+ *
+ * KAM-354: e o `button.payload` de uma mensagem `type: "button"`, a resposta
+ * rápida de um *template*, **só** com um payload da `PAYLOADS_DE_TEMPLATE` (o
+ * `continuar` do `retomar_conversa`): um `confirm:` não entra por aqui. A `waType` fica `outro`; o botão segue para o CHR como o do aviso. A forma é
+ * **INDÍCIO** (documentação pública da Cloud API, não está no E1): mede-se em
+ * `staging` com o *template* aprovado.
  */
 function botaoDaResposta(mensagem: Record<string, unknown>): string | null {
+  if (mensagem.type === "button") {
+    const payload = objecto(mensagem.button)?.payload;
+    return typeof payload === "string" && (PAYLOADS_DE_TEMPLATE as readonly string[]).includes(payload)
+      ? payload
+      : null;
+  }
   if (mensagem.type !== "interactive") return null;
   const interactiva = objecto(mensagem.interactive);
   if (interactiva === null) return null;

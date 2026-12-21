@@ -18,7 +18,10 @@ import { describe, it } from "node:test";
 
 import { Adiar } from "../src/eventos/consumo.ts";
 import type { Envelope } from "../src/eventos/envelope.ts";
-import { MAXIMO_DA_IMAGEM, type Pedido, type Resultado } from "../src/outbound/contrato.ts";
+import { SQL_CONVERSA_PARA_MODO } from "../src/modos/consultas.ts";
+import { SQL_ENFILEIRAR, SQL_JANELA, SQL_TEMPLATE } from "../src/outbound/consultas.ts";
+import { corpoDaMeta } from "../src/outbound/cliente.ts";
+import { MAXIMO_DA_IMAGEM, type CorpoDeTemplate, type Pedido, type Resultado } from "../src/outbound/contrato.ts";
 import { ObjectoInexistenteError, criarStorageFake } from "../src/storage/index.ts";
 import {
   ArteRecusadaError,
@@ -47,6 +50,8 @@ import {
   exigirJpeg,
   lerResposta,
   listaDaLinha,
+  templateDeRetoma,
+  VARIAVEL_DO_TEMPLATE_DE_RETOMA,
   type DesfechoDaResposta,
 } from "../src/resposta/index.ts";
 
@@ -894,6 +899,138 @@ describe("envioPeloSaida", () => {
     await assert.rejects(enviar(pedido), /ligacao caiu/);
     assert.equal(devolvidas.length, 1);
     assert.ok(devolvidas[0] instanceof Error);
+  });
+});
+
+describe("o template `retomar_conversa` na janela fechada (KAM-354)", () => {
+  const FIM = new Date("2026-12-20T10:00:00.000Z");
+
+  /** Uma base com a janela fechada, o template aprovado e a unicidade da chave. */
+  class BaseDaRetoma {
+    readonly chaves = new Set<string>();
+    aprovado = true;
+    async query<T = Record<string, unknown>>(sql: string, valores: readonly unknown[] = []) {
+      const linhas = (rows: unknown[]) => ({ rows: rows as T[] });
+      if (sql === SQL_JANELA) return linhas([{ window_expires_at: FIM, mode: "bot" }]);
+      if (sql === SQL_CONVERSA_PARA_MODO) return linhas([{ mode: "bot", last_human_activity_at: null }]);
+      if (sql === SQL_TEMPLATE) {
+        return linhas(
+          this.aprovado
+            ? [{ name: valores[1], lang: valores[2], category: "utility", status: "approved", quality: null, bloqueado_em: null }]
+            : [],
+        );
+      }
+      if (sql === SQL_ENFILEIRAR) {
+        const chave = String(valores[4]);
+        if (this.chaves.has(chave)) return linhas([]);
+        this.chaves.add(chave);
+        return linhas([{ id: `o-${this.chaves.size}` }]);
+      }
+      return linhas([]);
+    }
+  }
+
+  const pedido: Pedido = {
+    tenantId: TENANT,
+    channelId: CANAL,
+    contactId: CONTACTO,
+    conversationId: CONVERSA,
+    phoneNumberId: "109876543210987",
+    idempotencyKey: "wamid.ensaio:1",
+    corpo: { tipo: "texto", texto: "ola" },
+    doBot: true,
+    turnoIniciadoEm: new Date(),
+  };
+
+  function montar(base: BaseDaRetoma, flag: string | undefined) {
+    const corpos: unknown[] = [];
+    const enviar = envioPeloSaida({
+      tomar: async () => base,
+      devolver: () => {},
+      meta: async () => ({
+        enviar: async (_pnid: string, _para: unknown, corpo: unknown) => {
+          corpos.push(corpo);
+          return { ok: true, wamid: `w${corpos.length}` };
+        },
+      }),
+      destinatario: async () => ({ bsuid: "AO.ENSAIOENSAIOENSAIO0001", telefone: null }),
+      ambiente: { [VARIAVEL_DO_TEMPLATE_DE_RETOMA]: flag },
+    });
+    return { enviar, corpos };
+  }
+
+  it("a flag: `<nome>:<idioma>`, e tudo o resto desliga", () => {
+    assert.deepEqual(templateDeRetoma({ KAMBA_TEMPLATE_RETOMAR: " retomar_conversa:pt_PT " }), {
+      nome: "retomar_conversa",
+      idioma: "pt_PT",
+    });
+    for (const v of [undefined, "", "retomar_conversa", ":pt_PT", "retomar_conversa:", "a:b:c"]) {
+      assert.equal(templateDeRetoma({ KAMBA_TEMPLATE_RETOMAR: v }), null, String(v));
+    }
+  });
+
+  it("o WINDOW_CLOSED envia o template uma vez, e nao o repete na mesma janela fechada", async () => {
+    const base = new BaseDaRetoma();
+    const { enviar, corpos } = montar(base, "retomar_conversa:pt_PT");
+    // Quem chama recebe a recusa como antes; o template e um efeito ao lado.
+    assert.deepEqual(await enviar(pedido), { ok: false, motivo: "WINDOW_CLOSED", codigo: null });
+    assert.deepEqual(await enviar({ ...pedido, idempotencyKey: "outra:chave" }), {
+      ok: false,
+      motivo: "WINDOW_CLOSED",
+      codigo: null,
+    });
+    assert.equal(corpos.length, 1);
+    assert.deepEqual(corpos[0], {
+      tipo: "template",
+      nome: "retomar_conversa",
+      idioma: "pt_PT",
+      parametros: [],
+      botoes: ["continuar"],
+    });
+    // O que vai à Graph: o payload do botão de resposta rápida, sem componente de corpo.
+    assert.deepEqual(
+      corpoDaMeta({ bsuid: "AO.ENSAIOENSAIOENSAIO0001", telefone: null }, corpos[0] as CorpoDeTemplate)["template"],
+      {
+        name: "retomar_conversa",
+        language: { code: "pt_PT" },
+        components: [
+          { type: "button", sub_type: "quick_reply", index: "0", parameters: [{ type: "payload", payload: "continuar" }] },
+        ],
+      },
+    );
+    assert.deepEqual([...base.chaves], [`retomar:${CONVERSA}:${FIM.toISOString()}`]);
+  });
+
+  it("sem a flag, ou sem o template aprovado na base, nao sai nada", async () => {
+    const semFlag = montar(new BaseDaRetoma(), undefined);
+    await semFlag.enviar(pedido);
+    assert.equal(semFlag.corpos.length, 0);
+    const base = new BaseDaRetoma();
+    base.aprovado = false;
+    const semAprovacao = montar(base, "retomar_conversa:pt_PT");
+    assert.deepEqual(await semAprovacao.enviar(pedido), { ok: false, motivo: "WINDOW_CLOSED", codigo: null });
+    assert.equal(semAprovacao.corpos.length, 0);
+  });
+
+  it("um texto da plataforma ou do HND (`doBot: false`) nao leva o template", async () => {
+    const { enviar, corpos } = montar(new BaseDaRetoma(), "retomar_conversa:pt_PT");
+    await enviar({ ...pedido, doBot: false });
+    assert.equal(corpos.length, 0);
+  });
+
+  it("uma falha da retoma nao troca a recusa por um erro", async () => {
+    const base = new BaseDaRetoma();
+    const original = base.query.bind(base);
+    let leiturasDaJanela = 0;
+    // A segunda leitura da janela é a da retoma (a primeira é a do `Saida`): essa falha.
+    base.query = (async (sql: string, valores?: readonly unknown[]) => {
+      if (sql === SQL_JANELA && ++leiturasDaJanela === 2) throw new Error("base em baixo");
+      return original(sql, valores);
+    }) as BaseDaRetoma["query"];
+    const { enviar, corpos } = montar(base, "retomar_conversa:pt_PT");
+    assert.deepEqual(await enviar(pedido), { ok: false, motivo: "WINDOW_CLOSED", codigo: null });
+    assert.equal(leiturasDaJanela, 2);
+    assert.equal(corpos.length, 0);
   });
 });
 

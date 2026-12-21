@@ -25,6 +25,8 @@ import type { Mensagem, Resultado } from "../src/consentimento/index.ts";
 import type { Gatilho, Modo } from "../src/modos/index.ts";
 import { BOTAO_DO_COLEGA, consentimentoPelaMaquina, entradaDoConsentimento } from "../src/modos/index.ts";
 import { SQL_GRAVAR_MENSAGEM_DO_WHATSAPP, SQL_PERGUNTA_PENDENTE } from "../src/chr/index.ts";
+import { explodir } from "../src/entrada/explosao.ts";
+import { BOTAO_DO_TEMPLATE_DE_RETOMA } from "../src/resposta/index.ts";
 import { linhaDeCanal, mensagemDe } from "./apoio/chr-base-falsa.ts";
 
 const TENANT = "11111111-1111-4111-8111-111111111111";
@@ -190,6 +192,42 @@ describe("o passo 5c do CHR (KAM-329)", () => {
     const { chr, entrega, pedidos } = montar("pausada", "cliente", { invocaAgr: true, modo: "bot" });
     assert.equal((await chr.tratar(TEXTO)).desfecho, "encaminhado");
     assert.equal(pedidos[0]?.modo, "pausada");
+    assert.equal(entrega.aoAgr.length, 1);
+  });
+
+  it("**o «Continuar» do template `retomar_conversa` reactiva a `pausada` como o do aviso** (KAM-354)", async () => {
+    // A resposta rápida de um template chega como `type: "button"` (INDÍCIO, mede-se em staging).
+    const { eventos } = explodir(
+      {
+        object: "whatsapp_business_account",
+        entry: [
+          {
+            id: "waba-1",
+            changes: [
+              {
+                field: "messages",
+                value: {
+                  metadata: { phone_number_id: "pnid-1" },
+                  messages: [
+                    {
+                      id: "wamid.TPL",
+                      from_user_id: "bsuid-1",
+                      type: "button",
+                      button: { payload: BOTAO_DO_TEMPLATE_DE_RETOMA, text: "Continuar" },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      },
+      "a".repeat(64),
+    );
+    const { chr, entrega, pedidos } = montar("pausada", "cliente", { invocaAgr: true, modo: "bot" });
+    assert.equal((await chr.tratar(eventos[0]!)).desfecho, "encaminhado");
+    assert.equal(pedidos[0]?.modo, "pausada");
+    assert.equal(pedidos[0]?.botao, "continuar");
     assert.equal(entrega.aoAgr.length, 1);
   });
 

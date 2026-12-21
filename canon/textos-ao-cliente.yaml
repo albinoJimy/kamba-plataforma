@@ -134,8 +134,8 @@ textos:
       - "services/worker-canal/src/hnd_servidor.ts#TEXTOS_APROVADOS.alternativas"
 
   # KAM-353, D4: o corpo do template `retomar_conversa` (utility, pt_PT, botao de resposta rapida
-  # «Continuar»), APROVADO pelo fundador a 2026-12-15. A submissao a Meta e dele. Ainda sem copia
-  # no codigo: o envio na janela fechada e a leitura do botao sao o KAM-354.
+  # «Continuar»), APROVADO pelo fundador a 2026-12-15. A submissao a Meta e dele. Sem copia no
+  # codigo: o KAM-354 envia-o pelo nome (`KAMBA_TEMPLATE_RETOMAR`), e o corpo vive na Meta.
   - id: template_retomar_conversa
     texto: "Recebemos a sua mensagem e ainda não lhe conseguimos responder. Toque em Continuar para retomarmos a conversa."
     accao_seguinte: "tocar em Continuar"

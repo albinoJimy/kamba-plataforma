@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Canais WhatsApp e Handoff |
-| Versão | 1.69 |
+| Versão | 1.70 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/10_Onboarding_Governanca.md` (§6–§7), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` |
@@ -5028,7 +5028,7 @@ desistência em `staging`; os três alertas são o portão em produção.
 | Responsável sugerido | Engenheiro de Canais |
 | Documentos de referência | KAM-353 (D4, «o *template* para a Meta»), `../canon/textos-ao-cliente.yaml` (`template_retomar_conversa`), `../packages/core-ts/src/outbound/decisao.ts`, `../packages/core-ts/src/entrada/explosao.ts`, `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` §2 |
 
-**Estado: à espera da aprovação da Meta.** O fundador submete o *template* `retomar_conversa` (passo a passo no bloco do KAM-353). O ticket arranca quando ele disser o nome e a língua aprovados em `staging`.
+**Estado: implementado atrás da flag, à espera da aprovação da Meta para a G3.** O fundador submete o *template* `retomar_conversa` (passo a passo no bloco do KAM-353). Até 2026-12-21 não havia registo de aprovação. Por isso o código ficou atrás da flag `KAMBA_TEMPLATE_RETOMAR`, desligada em `staging` e em `prod`. Liga-se em cada ambiente depois de a Meta o aprovar nesse ambiente, e com a linha `approved` do *template* na `message_templates` de cada *tenant*. Sem essa linha, o `Saida` recusa-o com `TEMPLATE_NOT_APPROVED`.
 
 ### Contexto
 
@@ -5040,9 +5040,21 @@ Com a janela fechada, o cliente recebe o *template* em vez do silêncio. O «Con
 
 ### Critérios de Aceitação
 
-- [ ] **1. A saída envia o *template*.** Quando a resposta é recusada com `WINDOW_CLOSED`, sai o `retomar_conversa` na língua aprovada. Sai uma vez por conversa e por janela fechada, contra a duplicação, e com a chave de idempotência de quem chama. Nome e língua vêm de configuração, e ficam desligados enquanto não houver aprovação em cada ambiente.
-- [ ] **2. A entrada lê o botão do *template*.** A resposta a um botão de *template* chega numa forma diferente da `interactive.button_reply` que a entrada lê hoje: `type: "button"` com `payload` (**INDÍCIO**; mede-se antes de escrever o código). O «Continuar» do *template* dispara o mesmo gesto que o do aviso.
+- [x] **1. A saída envia o *template*.** Quando a resposta é recusada com `WINDOW_CLOSED`, sai o `retomar_conversa` na língua aprovada. Sai uma vez por conversa e por janela fechada, contra a duplicação, e com a chave de idempotência de quem chama. Nome e língua vêm de configuração, e ficam desligados enquanto não houver aprovação em cada ambiente.
+  - **Evidência:** `../packages/core-ts/src/resposta/envio.ts` (`envioPeloSaida`, `templateDeRetoma`) e o ensaio «o template `retomar_conversa` na janela fechada» de `../packages/core-ts/tests/resposta.test.ts`.
+  - **O que sai:** a flag `KAMBA_TEMPLATE_RETOMAR=<nome>:<idioma>`. Com ela, a recusa `WINDOW_CLOSED` de uma resposta livre **do bot** leva o *template*, com o botão de resposta rápida de *payload* `continuar`. O envio passa pelo guarda do bot, por isso em `pausada`, `dono` ou `humano` não sai.
+  - **Contra a duplicação:** a chave é `retomar:<conversa>:<window_expires_at>`, a mesma em cada repetição de quem chama, por isso sai uma vez por janela fechada.
+  - **O que fica igual:** quem chama recebe a recusa como antes, com o mesmo rasto e o mesmo alerta.
+  - **Ficam de fora os textos com `doBot: false`**, como o aviso de consentimento, o «humano a caminho», as alternativas do HND e a resposta do colega. Para estes, o *template* pago é decisão do fundador e da PME (revisão adversarial, achado 2).
+  - **Uma falha da retoma não sobe.** Fica registada (`retoma_falhou`), e quem chama recebe a mesma recusa.
+- [x] **2. A entrada lê o botão do *template*.** A resposta a um botão de *template* chega numa forma diferente da `interactive.button_reply` que a entrada lê hoje: `type: "button"` com `payload` (**INDÍCIO**; mede-se antes de escrever o código). O «Continuar» do *template* dispara o mesmo gesto que o do aviso.
+  - **Evidência:** `../packages/core-ts/src/entrada/explosao.ts` (`botaoDaResposta`, `PAYLOADS_DE_TEMPLATE`), e os ensaios de `../packages/core-ts/tests/chr.botao.test.ts` e de `../packages/core-ts/tests/chr.consentimento.test.ts`: o «Continuar» do *template* reactiva a `pausada`.
+  - **Só entra o *payload* `continuar`.** Um `confirm:` que chegue por esta forma não vira botão.
+  - **Risco que fica** (revisão adversarial, achado 1): se a versão do aviso mudar enquanto a janela está fechada, o «Continuar» do *template* regista o consentimento como o botão de um aviso antigo. É a mesma via que já existe para os avisos antigos, e não uma nova.
+  - **A forma não foi medida antes do código, ao contrário do que o critério pede.** Sem *template* aprovado não há como a medir. Continua **INDÍCIO** (documentação pública da Cloud API) e mede-se em `staging` com a aprovação.
 - [ ] **3. A G1 confirma o resultado.** A `test_12_janela_fechada_sem_template` deixa de ser `@defeito`, e a G2 mede-o em `staging` (G3).
+  - **G1:** a `test_12` corre sem a marca, com a flag na pilha e a linha `approved` semeada.
+  - **G2/G3:** à espera da aprovação da Meta em `staging`.
 
 ### Detalhes Técnicos
 
@@ -5246,3 +5258,4 @@ Testes: python -m unittest k3s_staging.tests.test_jornada (a partir de tools/).
 | 1.67 | Dezembro 2026 | **KAM-377 implementado, por medir em `staging`**: o `postDraft` do concierge (o `RascunhoDoHnd` no AGR e o `POST /internal/rascunho` no HND), a nota privada numa conversa do Chatwoot por conversa KAMBÁ, e a decisão do operador por comando na nota, de volta ao `/internal/draft-decision`. | Equipa KAMBÁ (redigido por agente) |
 | 1.68 | Dezembro 2026 | **KAM-377 fechado**, com a medição em `staging` de 2026-12-20: o rascunho na conversa 72 do Chatwoot, o `/aprovar` do fundador e uma só resposta ao cliente (`../docs/evidencia/KAM-377.md`). | Equipa KAMBÁ (redigido por agente) |
 | 1.69 | Dezembro 2026 | **KAM-379 fechado**, por ensaio: a abertura que falha a meio já não deixa conversa órfã no Chatwoot (reencontra-a pelo `handoffId`, ou fecha-a quando a nota é recusada). | Equipa KAMBÁ (redigido por agente) |
+| 1.70 | Dezembro 2026 | **KAM-354 implementado atrás da flag `KAMBA_TEMPLATE_RETOMAR`, à espera da aprovação da Meta.** Com a flag, a saída manda o *template* `retomar_conversa` quando a resposta é recusada por janela fechada (`WINDOW_CLOSED`), uma vez por janela. A entrada lê o «Continuar» do *template* (`type: "button"`, *payload* `continuar`). A G1 `test_12` deixa de ser `@defeito`. A forma do *webhook* fica **INDÍCIO**, e a G3 espera pela aprovação. | Equipa KAMBÁ (redigido por agente) |

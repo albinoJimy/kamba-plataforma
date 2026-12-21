@@ -68,6 +68,9 @@ TEXTO_DO_AVISO = (
 )
 VERSAO_DO_AVISO = "jornadas-1"
 
+#: KAM-354: a flag do template da janela fechada (`resposta/envio.ts`), `<nome>:<idioma>`.
+TEMPLATE_DE_RETOMA = "retomar_conversa:pt_PT"
+
 #: Os identificadores da conta de atendimento no Chatwoot falso.
 CONTA_DO_CHATWOOT = {"account_id": 1, "inbox_id": 1, "bot_id": 1, "provider_user_id": 1}
 
@@ -351,6 +354,8 @@ class Pilha:
                     "KAMBA_AGR_URL": f"http://127.0.0.1:{self.porta_do_agr}",
                     # KAM-353, D2 e D3: os textos aprovados da pausa, como no compose de `staging`.
                     "KAMBA_TEXTOS_DA_PAUSA": "ligada",
+                    # KAM-354: o template da janela fechada, como fica num ambiente que a Meta aprovou.
+                    "KAMBA_TEMPLATE_RETOMAR": TEMPLATE_DE_RETOMA,
                 },
                 "hnd",
                 self.porta_do_hnd,
@@ -394,6 +399,7 @@ class Pilha:
                     "KAMBA_CONSUMIDOR_DB_URL": url_da_base("app"),
                     "KAMBA_CONSUMIDOR_OPS_DB_URL": url_da_base("batch"),
                     "KAMBA_CONSUMIDOR_IDENTITY_DB_URL": url_da_base("identity"),
+                    "KAMBA_TEMPLATE_RETOMAR": TEMPLATE_DE_RETOMA,
                 },
                 "consumidor",
                 porta,
