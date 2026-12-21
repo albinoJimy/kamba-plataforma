@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.197"
+versao_dicionario: "1.198"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
