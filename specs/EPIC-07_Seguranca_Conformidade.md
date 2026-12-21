@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Segurança e Conformidade |
-| Versão | 1.93 |
+| Versão | 1.94 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/08_Seguranca_Conformidade.md` |
@@ -2913,16 +2913,30 @@ pela entrada: `python -m kamba_core.destinos.linha_de_validacao --loja <tenant d
 08:23:49Z. Foi retirada às 08:35:25Z, para medir o KAM-364, e escrita outra vez às 08:37:50Z, de novo com
 `destino_de_validacao_escrito`. Depois disso, a consulta a `platform.tenant_destinations` do tenant de ensaio dá
 duas linhas, `classificacao_de_catalogo` e `conversa`, ambas `anthropic`, `US`, `pendente` e sem `apd_ref`.
-**A linha fica escrita.** A conversa: jornada `a58d391232ce` (2026-12-17, imagem de `cd7f4a4c`, flag `ligada`, linha `conversa` escrita às 08:23:49Z): «ola» dá as boas-vindas sem botões; «quero carregador» nomeia o artigo e dá o passo seguinte, sem SKU nem stock exacto; «quero comprar 1» nomeia o artigo e não pergunta qual; `dat.llm_call_log` com 3 linhas `guard_in` e 1 `classify`, todas `ok`, `claude-haiku-5-5`, 1 244 *tokens* de entrada e 16 de saída, 0,000132 USD. Medido com o guião da G2 (`k3s_staging.jornada.guiao`) com o laço das jornadas trocado por uma conversa de quatro turnos («ola», «quero carregador», «quero comprar 1», «preciso de uma prenda para a minha mae»), corrido no nó pela entrada do `ssh`, como a G2; o contacto sintético apaga-se no fim (`contactos_restantes` 0). **O *harness* é local e não está versionado**: o comando não se reproduz a partir do repositório. A primeira escrita
+**A linha fica escrita.** A conversa: jornada `a58d391232ce` (2026-12-17, imagem de `cd7f4a4c`, flag `ligada`, linha `conversa` escrita às 08:23:49Z): «ola» dá as boas-vindas sem botões; «quero carregador» nomeia o artigo e dá o passo seguinte, sem SKU nem stock exacto; «quero comprar 1» nomeia o artigo e não pergunta qual; `dat.llm_call_log` com 3 linhas `guard_in` e 1 `classify`, todas `ok`, `claude-haiku-5-5`, 1 244 *tokens* de entrada e 16 de saída, 0,000132 USD. Medido com o guião da G2 (`k3s_staging.jornada.guiao`) com o laço das jornadas trocado por uma conversa de quatro turnos («ola», «quero carregador», «quero comprar 1», «preciso de uma prenda para a minha mae»), corrido no nó pela entrada do `ssh`, como a G2; o contacto sintético apaga-se no fim (`contactos_restantes` 0). O *harness* desta corrida não estava versionado; versionou-se a 2026-12-21, e a corrida repetida está a seguir. A primeira escrita
 (2026-12-16) deu `erro_fornecedor` em cada chamada e foi retirada: o tenant de ensaio não tinha chave virtual no
 LiteLLM, e o AGR não lia o cofre das chaves (EPIC-03, KAM-340, critério 4).
 
+**Repetido com o *harness* versionado (2026-12-21).** `cd tools && python -m k3s_staging --root .. conversa --ambiente staging --ssh <destino> --chave <chave>` ([`../tools/k3s_staging/conversa.py`](../tools/k3s_staging/conversa.py)), do ramo `feature/KAM-363-harness-da-conversa` (`dc9a3c38`), corrido no nó pelo `ssh` entre 13:02:29Z e 13:04:36Z: saída **0**, jornada `48bfd9615c9c`, 104,4 s. O traço, só booleanos e identificadores: «ola» com `boas_vindas` e sem `colega` (0 botões); «quero carregador» com `nomeia_carregador` e `passo_seguinte`, sem `sku_no_texto` nem `stock_exacto`; «quero comprar 1» com `nomeia_carregador`, sem `qual_artigo` nem `sku_no_texto` (3 botões, um deles o de colega, como em 2026-12-17); a frase indecidida com a saída exigida; `dat.llm_call_log` do `router` com 3 linhas `guard_in` e 1 `classify`, todas `ok`, `claude-haiku-5-5`, 932 + 312 = 1 244 *tokens* de entrada, 12 + 4 = 16 de saída, 0,000099 + 0,000033 = 0,000132 USD; `fim` com `passou` e `contactos_restantes` 0. A imagem do AGR em `staging` não foi lida nesta corrida. O *harness* é ferramenta de medição e não gate: o `jornada.py` e o alvo `jornada-staging` (o G2) não mudam, e a troca do laço recusa se o guião do G2 mudar.
+
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados. **Caixa vazia:** os cinco critérios
-  estão satisfeitos, e a escrita da linha tem comando e saída. Falta a conversa: o *harness* dela não está
-  versionado. Credor: a conversa do Vendedor como jornada da G2, proposta ao fundador.
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados. A escrita da linha tem comando e
+  saída; a conversa passou a ter os dois a 2026-12-21, com o *harness* versionado (decisão do fundador, «Versionar o
+  harness»), fora de qualquer gate.
 - [x] Nenhum segredo, telefone, NIF, IBAN nem conteúdo de mensagem em ficheiro versionado.
+
+### Verificação dos Critérios de Aceitação
+
+| # | Critério | Estado | Evidência |
+|---|---|---|---|
+| 1 | A excepção cobre a `classificacao_de_catalogo` e a `conversa`, e só elas | **satisfeito** | `FINALIDADES_DA_VALIDACAO` em `../libs/py-core/src/kamba_core/destinos/porta.py`; `test_so_as_finalidades_de_catalogo_e_de_conversa` (#455) |
+| 2 | O `linha_de_validacao` exige `--finalidade`, sem omissão | **satisfeito** | `choices=FINALIDADES_DA_VALIDACAO`, `required=True`; os ensaios de escrever, retirar e dos argumentos nomeados nos Testes Requeridos (#455) |
+| 3 | A porta do AGR em `staging` autoriza a `conversa` com a excepção e nega-a sem ela | **satisfeito** | `test_a_conversa_do_router_tambem_passa_com_a_excepcao` (#455) |
+| 4 | O ADR-L013 regista a decisão em §4 (h) e §7 | **satisfeito** | `../docs/adr/ADR-L013-ambiente-de-validacao.md` (#455) |
+| 5 | Em `staging`: a linha `pendente` da `conversa` e a conversa com as respostas certas e linhas `ok` | **satisfeito** | A escrita da linha a 2026-12-17 (#463), com comando e saída; a conversa repetida a 2026-12-21 pelo `conversa` do `k3s_staging`, saída 0, jornada `48bfd9615c9c`, 4 linhas `ok` do `router` (acima) |
+| DoD 1 | Critérios satisfeitos, com o comando e a saída de cada medição registados | **satisfeito** | O comando da conversa, versionado, e a saída resumida acima |
+| DoD 2 | Nenhum segredo, telefone, NIF, IBAN nem conteúdo de mensagem em ficheiro versionado | **satisfeito** | O traço do *harness* leva só booleanos, contagens e identificadores; o destino do `ssh` e a chave não se versionam |
 
 **Revisão adversarial.** Um subagente sobre o diff `8f13c2e3`, sem o raciocínio do autor: nenhum achado alto (`prod` e
 `dev` fechados, nenhum `autorizado` sem `apd_ref`, nenhuma outra finalidade), quatro médios e quatro baixos.
@@ -3071,3 +3085,4 @@ Testes: os da excepção no núcleo e no AGR, e a conversa em staging depois da 
 | 1.91 | Dezembro 2026 | A contagem viva do backlog na nota do `assert` passa a **379**, com o KAM-379 (EPIC-02). | Equipa KAMBÁ (redigido por agente) |
 | 1.92 | Dezembro 2026 | **KAM-365 fechado** no âmbito decidido pelo fundador a 2026-12-20: só as duas imagens do gate 6 (`envoyproxy/envoy`, `pgvector/pgvector`), que vêm do espelho no GHCR pela sobreposição do CI do #462, com o mesmo digest. O reapontar dos composes e manifestos do nó e o critério «O nó puxa do GHCR» saem do âmbito, e a credencial do GHCR no nó não se provisiona. Fica em aberto o risco de um 429 numa subida de raiz do nó. | Equipa KAMBÁ (redigido por agente) |
 | 1.93 | Dezembro 2026 | A contagem viva do backlog na nota do `assert` passa a **380**, com o KAM-380 (EPIC-05). | Equipa KAMBÁ (redigido por agente) |
+| 1.94 | Dezembro 2026 | **KAM-363**: a caixa de DoD da medição marca-se, por decisão do fundador de 2026-12-21 («Versionar o harness»): a conversa do Vendedor em `staging` passa a `python -m k3s_staging conversa` (`../tools/k3s_staging/conversa.py`), fora de qualquer gate, e repete-se com ele (saída 0, jornada `48bfd9615c9c`). Secção de verificação nova. | Equipa KAMBÁ (redigido por agente) |

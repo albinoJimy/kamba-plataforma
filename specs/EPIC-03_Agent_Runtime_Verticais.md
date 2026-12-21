@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.74 |
+| Versão | 1.75 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -8138,15 +8138,28 @@ e a linha de `dat.llm_call_log`, cuja mensagem distingue os casos.
 **Medido em *staging* (2026-12-17).** Sem destino `conversa`: jornada `dcfbaaa7183d` (2026-12-17, a mesma imagem, flag `ligada`, linha `conversa` retirada às 08:35:25Z pelo `linha_de_validacao ... --finalidade conversa --retirar`, `destino_de_validacao_retirado`): as mesmas observações nos três casos, e `dat.llm_call_log` com 3 linhas `guard_in` `destino_negado`, 0 *tokens*, custo 0, sem `classify`. Com ele: jornada `a58d391232ce` (2026-12-17, imagem de `cd7f4a4c`, flag `ligada`, linha `conversa` escrita às 08:23:49Z): «ola» dá as boas-vindas sem botões; «quero carregador» nomeia o artigo e dá o passo seguinte, sem SKU nem stock exacto; «quero comprar 1» nomeia o artigo e não pergunta qual; `dat.llm_call_log` com 3 linhas `guard_in` e 1 `classify`, todas `ok`, `claude-haiku-5-5`, 1 244 *tokens* de entrada e 16 de saída, 0,000132 USD.
 Nos casos 1 e 2 a resposta não é o menu degradado do KAM-037 (boas-vindas, e o artigo com o passo seguinte, sem
 botões); no caso 3 saem três botões, um deles o de colega, iguais nas duas jornadas (achado por decidir, no bloco do
-KAM-358). A métrica `agr_degraded_turns` não foi lida. Medido com o guião da G2 (`k3s_staging.jornada.guiao`) com o laço das jornadas trocado por uma conversa de quatro turnos («ola», «quero carregador», «quero comprar 1», «preciso de uma prenda para a minha mae»), corrido no nó pela entrada do `ssh`, como a G2; o contacto sintético apaga-se no fim (`contactos_restantes` 0). **O *harness* é local e não está versionado**: o comando não se reproduz a partir do repositório.
+KAM-358). A métrica `agr_degraded_turns` não foi lida. Medido com o guião da G2 (`k3s_staging.jornada.guiao`) com o laço das jornadas trocado por uma conversa de quatro turnos («ola», «quero carregador», «quero comprar 1», «preciso de uma prenda para a minha mae»), corrido no nó pela entrada do `ssh`, como a G2; o contacto sintético apaga-se no fim (`contactos_restantes` 0). O *harness* destas duas corridas não estava versionado; versionou-se a 2026-12-21.
+
+**Repetido com o *harness* versionado (2026-12-21), com o destino `conversa` escrito.** `cd tools && python -m k3s_staging --root .. conversa --ambiente staging --ssh <destino> --chave <chave>` ([`../tools/k3s_staging/conversa.py`](../tools/k3s_staging/conversa.py)), do ramo `feature/KAM-363-harness-da-conversa` (`dc9a3c38`), corrido no nó pelo `ssh` entre 13:02:29Z e 13:04:36Z: saída **0**, jornada `48bfd9615c9c`, 104,4 s. O traço, só booleanos e identificadores: «ola» com `boas_vindas` e sem `colega` (0 botões); «quero carregador» com `nomeia_carregador` e `passo_seguinte`, sem `sku_no_texto` nem `stock_exacto`; «quero comprar 1» com `nomeia_carregador`, sem `qual_artigo` nem `sku_no_texto` (3 botões, um deles o de colega, como em 2026-12-17); a frase indecidida com a saída exigida; `dat.llm_call_log` do `router` com 3 linhas `guard_in` e 1 `classify`, todas `ok`, `claude-haiku-5-5`, 932 + 312 = 1 244 *tokens* de entrada, 12 + 4 = 16 de saída, 0,000099 + 0,000033 = 0,000132 USD; `fim` com `passou` e `contactos_restantes` 0. A imagem do AGR em `staging` não foi lida nesta corrida. O *harness* é ferramenta de medição e não gate: o `jornada.py` e o alvo `jornada-staging` (o G2) não mudam, e a troca do laço recusa se o guião do G2 mudar. O caso sem destino não se repetiu: retirar a linha é escrita em `staging`, e o critério 5 já tem o ensaio com o `ClienteDeLlm` real e a porta de `prod`.
 
 ### Definition of Done
 
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados. **Caixa vazia:** os critérios estão
-  satisfeitos por ensaio, e a medição em `staging` está acima, mas o *harness* dela não está versionado, e por isso o
-  comando não fica registado à letra. Credor: a conversa do Vendedor como jornada da G2, proposta ao fundador
-  (mudar o que um gate corre é dele).
+- [x] Critérios satisfeitos, com o comando e a saída de cada medição registados. Os critérios por ensaio; a conversa em
+  `staging` com o *harness* versionado a 2026-12-21 (decisão do fundador, «Versionar o harness»), fora de qualquer
+  gate, com o comando e a saída acima.
 - [x] Nenhum segredo, telefone, NIF, IBAN nem conteúdo de mensagem em ficheiro versionado.
+
+### Verificação dos Critérios de Aceitação
+
+| # | Critério | Estado | Evidência |
+|---|---|---|---|
+| 1 | Na guarda, um `destino_negado` dá `guard.origem="sem_destino"` sem degradar, e o `classify` segue pelas regras | **satisfeito** | `guard_in` e `_sem_destino` em `../services/agr/src/kamba_agr/verticais/vendedor/nos.py`; `TestSemDestino` em `../services/agr/tests/test_classificadores_do_vendedor.py` (#455) |
+| 2 | No `classify`, um `destino_negado` segue pelas regras | **satisfeito** | «queria uma camisa» não degrada (`TestSemDestino`); a mutação «o `classify` degrada» morre (#455) |
+| 3 | Um `timeout` ou erro do fornecedor continua a degradar e a contar no disjuntor | **satisfeito** | O `timeout` com `origem="omissao"` em `TestSemDestino` (#455) |
+| 4 | A linha `destino_negado` continua a escrever-se, e o registo diz que o turno correu sem modelo | **satisfeito** | A frase indecidida com uma linha só (`guard_in`) em `TestSemDestino`; em `staging`, a 2026-12-17, 3 linhas `guard_in` `destino_negado` (#463) |
+| 5 | Com o `ClienteDeLlm` real e o destino negado, os casos do KAM-358 dão as respostas certas | **satisfeito** | `TestSemDestino`, com a porta de `prod` (#455); em `staging` a 2026-12-17, sem a linha `conversa` (jornada `dcfbaaa7183d`, #463) |
+| DoD 1 | Critérios satisfeitos, com o comando e a saída de cada medição registados | **satisfeito** | O comando versionado e a saída da corrida de 2026-12-21 (saída 0, jornada `48bfd9615c9c`), acima |
+| DoD 2 | Nenhum segredo, telefone, NIF, IBAN nem conteúdo de mensagem em ficheiro versionado | **satisfeito** | O traço do *harness* leva só booleanos, contagens e identificadores; o destino do `ssh` e a chave não se versionam |
 
 ### Handoff para Claude Code
 
@@ -8557,3 +8570,4 @@ Os ids com dígitos nos rótulos só saem por fact citado (ADR-007).
 | 1.72 | Dezembro 2026 | O P11–P13 do ADR-L015 e a ANALISE-55 chegam à `main` com o KAM-345: os blocos do **KAM-373**, do **KAM-374** e do **KAM-375** deixam de dizer que estão por fundir, e a forma do P13 citada no KAM-375 passa a ser a do ADR. O **KAM-375** ganha um critério: o nome do parâmetro da forma de resposta e os seus valores entram no §3 sem colidir com a `apresentacao` da persona do vendedor (decisão do fundador de 2026-12-20). | Equipa KAMBÁ (redigido por agente) |
 | 1.73 | Dezembro 2026 | **KAM-375** implementado (P13 *select-first*): o bloco `lista` do §9.1 de ponta a ponta — *renderer*, resolução sem LLM de `opt:`/`var:`/`qty:`, revisão `0106` (`agent_replies.lista` e `lista_titulo`, decisão do fundador de 2026-12-20, opção A) e consumidor TS a montar o `CorpoDeLista`. O bloco ganha a «Decisão do fundador» e a «Verificação dos Critérios de Aceitação», com o critério 8 em **parcial, leitura devolvida** (a entrega, o pagamento e as acções do carrinho não têm lista). Critério 2 do KAM-037: a forma de lista sai da dívida, e o critério fica **parcial** só pela dívida 124 | Equipa KAMBÁ (redigido por agente) |
 | 1.74 | Dezembro 2026 | **KAM-375**: o critério de *staging* (G3) entra como nono, por decisão do fundador de 2026-12-21, com uma execução: na loja de ensaio, a pesquisa com dois ou mais resultados chega em lista, e os toques `opt:` e `qty:` chegam ao carrinho sem `classify`. A «Decisão do fundador» regista também que o `staging` já corria o `82028d29` com a `0106`, pelo que a reaplicação autorizada não foi precisa. **Medido a 2026-12-21, entre as 08:39 e as 08:41 UTC, numa conversa do fundador: satisfeito, 1 de 1 execução.** A lista de resultados (duas linhas `opt:`) e a de quantidades foram gravadas e enviadas, ficando em `read`. Os dois toques seguiram sem nenhuma linha em `dat.llm_call_log` | Equipa KAMBÁ (redigido por agente) |
+| 1.75 | Dezembro 2026 | **KAM-364**: a caixa de DoD da medição marca-se, por decisão do fundador de 2026-12-21 («Versionar o harness»): a conversa do Vendedor em `staging` passa a `python -m k3s_staging conversa` (`../tools/k3s_staging/conversa.py`), fora de qualquer gate, e repete-se com ele com o destino escrito (saída 0, jornada `48bfd9615c9c`). Secção de verificação nova. | Equipa KAMBÁ (redigido por agente) |
