@@ -70,7 +70,8 @@ def conversa_do_vendedor():
     cliente.exigir_saida("quero comprar 1")
     resultados.append(marca(cliente, "quero comprar 1 -> carrinho", cliente.escritas[-1],
                             qual_artigo=False, nomeia_carregador=True, sku_no_texto=False))
-    # 4. uma frase que as regras nao decidem: vai ao modelo (KAM-359)
+    # 4. uma frase que as regras nao decidem (KAM-359). O veredicto do LLM abaixo e sobre a conversa inteira:
+    # prova que as chamadas do router sairam `ok`, e nao que esta frase, em particular, foi ao modelo.
     cliente.escrever("preciso de uma prenda para a minha mae")
     cliente.exigir_saida("frase indecidida")
     time.sleep(3)
@@ -80,7 +81,7 @@ def conversa_do_vendedor():
               "GROUP BY 1, 2, 3 ORDER BY 1, 2;" % (TENANT, inicio))
     linhas = [{"no_grafo": l[0], "resultado": l[1], "modelo": l[2], "chamadas": int(l[3]),
                "tokens_in": int(l[4]), "tokens_out": int(l[5]), "custo_usd": l[6]} for l in llm]
-    # O modelo respondeu: so linhas `ok` do router, e alguma da guarda ou do classify.
+    # Desde o primeiro turno: so linhas `ok` do router, e alguma da guarda ou do classify.
     ok_llm = bool(linhas) and all(l["resultado"] == "ok" for l in linhas) and any(
         l["no_grafo"] in ("classify", "guard_in") for l in linhas)
     emitir("dat.llm_call_log (router)", ok_llm, linhas=linhas)
