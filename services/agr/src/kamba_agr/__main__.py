@@ -53,7 +53,15 @@ from typing import Any
 
 import uvicorn
 from kamba_core import host, port
-from kamba_core.destinos import ValidacaoRecusada, ler_excepcao
+from kamba_core.destinos import (
+    VARIAVEL_SINTETICOS,
+    ConfiguracaoDeProdInvalida,
+    ConfiguracaoSintetica,
+    ConfiguracaoSinteticaInvalida,
+    ValidacaoRecusada,
+    exigir_ambiente,
+    ler_excepcao,
+)
 from kamba_core.logger import Logger, instalar
 from kamba_core.secrets import AMBIENTES, EnvSecretProvider, Secrets
 from kamba_core.storage import criar_storage_s3
@@ -567,6 +575,20 @@ def main() -> int:
         excepcao_de_validacao = ler_excepcao(ambiente, os.environ)
     except ValidacaoRecusada as exc:
         log.excepcao(exc, exc.codigo)
+        return 2
+
+    # **O ficheiro dos ambientes sinteticos do go-live (KAM-069 criterio 8, KAM-366).**
+    # Em `prod` declara-lo recusa o arranque; fora dele le-se ja, para que um
+    # ficheiro ilegivel falhe o deploy e nao a primeira activacao.
+    try:
+        exigir_ambiente(ambiente, os.environ)
+        if ConfiguracaoSintetica.ler(os.environ) is not None:
+            log.info(outcome="golive_sintetico_carregado")
+    except ConfiguracaoDeProdInvalida as exc:
+        log.excepcao(exc, f"{VARIAVEL_SINTETICOS.lower()}_em_prod")
+        return 2
+    except ConfiguracaoSinteticaInvalida as exc:
+        log.excepcao(exc, f"{VARIAVEL_SINTETICOS.lower()}_invalida")
         return 2
 
     # **O registo das verticais valida-se aqui, e invalido falha o deploy**
