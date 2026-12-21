@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Topologia e Operação |
-| Versão | 1.99 |
+| Versão | 1.100 |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -6834,3 +6834,4 @@ Medido na árvore do ramo `feature/KAM-344-projecto-kamba-no-cofre`, sobre a `ma
 | 1.97 | Dezembro 2026 | **KAM-371 fechado**: a secção de verificação com a evidência do #470, e `docs/evidencia/KAM-371.md`. A corrida viva do semeador fica no KAM-370. | Equipa KAMBÁ |
 | 1.98 | Dezembro 2026 | **KAM-370 fechado**: o go-live vivo pelo estado do tenant (emenda do critério 1, opção A do fundador), a revogação viva com a HIPÓTESE do KAM-294 reconfirmada, e o handoff vivo depois do KAM-376; o concierge passa ao KAM-377 (o `postDraft` nunca foi escrito) e a falha a meio do handoff ao KAM-378. | Equipa KAMBÁ (redigido por agente) |
 | 1.99 | Dezembro 2026 | **KAM-366 implementado**, por medir em `staging`: os valores da fixture passam a claramente fictícios (`fornecedor-ficticio:finalidade-ficticia`, `mapa_ref=0.0+000000000000`), as decisões do fundador de 2026-12-20 ficam ratificadas no ticket, e o arranque do `agr` passa a ler a fixture fora de `prod` e a recusar arrancar em `prod` com ela (`exigir_ambiente`). | Equipa KAMBÁ (redigido por agente) |
+| 1.100 | Dezembro 2026 | **KAM-366 fechado**: medido em `staging` a 2026-12-21, depois da implantação do #495 pelo `puxar`, o `agr` arranca com a fixture fictícia e regista `golive_sintetico_carregado`; evidência em `docs/evidencia/KAM-366.md`. | Equipa KAMBÁ (redigido por agente) |

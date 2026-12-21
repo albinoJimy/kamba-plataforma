@@ -3,7 +3,7 @@
 **Produto:** KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para o mercado angolano
 **Natureza:** Produto/plataforma standalone (sem cliente institucional)
 **Documentos-fonte:** conjunto técnico [`../docs/tecnica/`](../docs/tecnica/INDICE.md) e [`../docs/exploracao/14-tese-minima-e-plano-de-validacao.md`](../docs/exploracao/14-tese-minima-e-plano-de-validacao.md)
-**Versão do conjunto:** 1.204
+**Versão do conjunto:** 1.205
 **Data de emissão:** Outubro de 2026
 **Classificação:** Documento de Referência — Interno
 **Estado:** backlog **proposto** (nenhum ticket ratificado; ver `00_KAMBA_Carta.md` §6)
@@ -756,3 +756,4 @@ Um defeito encontrado fora do escopo não é corrigido no meio de outro ticket: 
 | 1.202 | Dezembro 2026 | **KAM-368 fechado** no **EPIC-05** (1.38), com o critério de `staging` medido a 2026-12-21 (`../docs/evidencia/KAM-368.md`): o aviso de pagamento retido pela janela fechada do dono saiu quando ele voltou a escrever, e a cobrança ficou paga. A contagem não muda (379). | Equipa KAMBÁ (redigido por agente) |
 | 1.203 | Dezembro 2026 | **KAM-365 fechado** no **EPIC-07** (1.92), no âmbito decidido pelo fundador a 2026-12-20: o gate 6 puxa o Envoy e o pgvector do espelho no GHCR (#462), e o reapontar do nó sai do âmbito. A contagem não muda (379). | Equipa KAMBÁ (redigido por agente) |
 | 1.204 | Dezembro 2026 | Escrita como 1.202 e renumerada na integração, depois do KAM-368 (#494) e do KAM-365 (#496). **KAM-366 implementado** no **EPIC-08** (1.99), por medir em `staging`: a fixture de go-live passa a valores claramente fictícios (decisão 2 do fundador de 2026-12-20, aprovados a 2026-12-21 no #495), e o arranque do `agr` lê-a fora de `prod` e recusa arrancar em `prod` com ela. A contagem não muda (379). | Equipa KAMBÁ (redigido por agente) |
+| 1.205 | Dezembro 2026 | **KAM-366 fechado** no **EPIC-08** (1.100), com o critério de `staging` medido a 2026-12-21 (`../docs/evidencia/KAM-366.md`): depois da implantação do #495 pelo `puxar`, os dois pods do `agr` arrancaram com a fixture fictícia e registaram `golive_sintetico_carregado`. A contagem não muda (379). | Equipa KAMBÁ (redigido por agente) |
