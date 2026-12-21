@@ -3,7 +3,7 @@
 **Produto:** KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para o mercado angolano
 **Natureza:** Produto/plataforma standalone (sem cliente institucional)
 **Documentos-fonte:** conjunto técnico [`../docs/tecnica/`](../docs/tecnica/INDICE.md) e [`../docs/exploracao/14-tese-minima-e-plano-de-validacao.md`](../docs/exploracao/14-tese-minima-e-plano-de-validacao.md)
-**Versão do conjunto:** 1.205
+**Versão do conjunto:** 1.206
 **Data de emissão:** Outubro de 2026
 **Classificação:** Documento de Referência — Interno
 **Estado:** backlog **proposto** (nenhum ticket ratificado; ver `00_KAMBA_Carta.md` §6)
@@ -12,7 +12,7 @@
 
 ## 1. Propósito
 
-Este conjunto materializa o **backlog executável** da KAMBÁ para a **Fase 0 (Fundação / esqueleto andante)** e a **Fase 1 (Piloto)**. Decompõe o trabalho em **379 tickets atómicos (KAM-001 a KAM-379)** distribuídos por **11 epics** (KAM-111 a KAM-117 foram acrescentados na consolidação, e o KAM-128 a KAM-148, e o KAM-149 depois dela; todos pertencem aos epics indicados no §3.1), cada um com critérios de aceitação SMART, Definition of Done, testes requeridos e prompt de handoff para o **Claude Code (CLI)**.
+Este conjunto materializa o **backlog executável** da KAMBÁ para a **Fase 0 (Fundação / esqueleto andante)** e a **Fase 1 (Piloto)**. Decompõe o trabalho em **380 tickets atómicos (KAM-001 a KAM-380)** distribuídos por **11 epics** (KAM-111 a KAM-117 foram acrescentados na consolidação, e o KAM-128 a KAM-148, e o KAM-149 depois dela; todos pertencem aos epics indicados no §3.1), cada um com critérios de aceitação SMART, Definition of Done, testes requeridos e prompt de handoff para o **Claude Code (CLI)**.
 
 O que **não** está aqui: a Fase 2 (Clusters) e a Fase 3 (Escala). Esses epics (geo e logística, estafetas, analytics e Score, índice federado, AdsEngine, vitrine SEO, API pública, Fluxo B) só se escrevem quando o **Gate do Piloto (KAM-110)** for verde. Está declarado em §6.
 
@@ -53,14 +53,14 @@ O backlog é a interface entre o conjunto técnico (`../docs/tecnica/`) e a exec
 | EPIC-02 Canais WhatsApp e Handoff | KAM-013 – KAM-024, KAM-115, KAM-235, KAM-325, KAM-327, KAM-329, KAM-333, KAM-337, KAM-343, KAM-346, KAM-351, KAM-353, KAM-354, KAM-360, KAM-369, KAM-372, KAM-376, KAM-377, KAM-378, KAM-379 | 31 | 0–1 |
 | EPIC-03 Agent Runtime e Verticais | KAM-025 – KAM-040, KAM-114, KAM-184, KAM-186, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 – KAM-292, KAM-295, KAM-299, KAM-301, KAM-302, KAM-323, KAM-330, KAM-338, KAM-340, KAM-341, KAM-357, KAM-358, KAM-359, KAM-361, KAM-362, KAM-364, KAM-373, KAM-374, KAM-375 | 47 | 0–1 |
 | EPIC-04 Core de Comércio | KAM-041 – KAM-051, KAM-176, KAM-178, KAM-179, KAM-202, KAM-204, KAM-279, KAM-282, KAM-324, KAM-331, KAM-334 | 21 | 0–1 |
-| EPIC-05 Pagamentos e Billing | KAM-052 – KAM-060, KAM-175, KAM-197, KAM-277, KAM-278, KAM-288, KAM-289, KAM-297, KAM-298, KAM-318, KAM-368 | 19 | 0–1 |
+| EPIC-05 Pagamentos e Billing | KAM-052 – KAM-060, KAM-175, KAM-197, KAM-277, KAM-278, KAM-288, KAM-289, KAM-297, KAM-298, KAM-318, KAM-368, KAM-380 | 20 | 0–1 |
 | EPIC-06 Índice e Pesquisa | KAM-061 – KAM-064, KAM-193, KAM-199, KAM-212, KAM-355, KAM-356 | 9 | 1 |
 | EPIC-07 Segurança e Conformidade | KAM-065 – KAM-074, KAM-112, KAM-113, KAM-149, KAM-189, KAM-205, KAM-274, KAM-286, KAM-300, KAM-363, KAM-365 | 20 | 0–1 |
 | EPIC-08 Topologia e Operação | KAM-075 – KAM-085, KAM-187, KAM-188, KAM-242, KAM-249, KAM-257, KAM-259 – KAM-273, KAM-276, KAM-280, KAM-281, KAM-285, KAM-293, KAM-294, KAM-296, KAM-308, KAM-309, KAM-310, KAM-319, KAM-321, KAM-322, KAM-328, KAM-342, KAM-344, KAM-366, KAM-367, KAM-370, KAM-371 | 51 | 0–1 |
 | EPIC-09 Onboarding e Governação | KAM-086 – KAM-099, KAM-116, KAM-117, KAM-190 – KAM-192, KAM-195, KAM-196, KAM-198, KAM-200, KAM-201, KAM-203, KAM-206 – KAM-210, KAM-218 – KAM-219, KAM-225, KAM-233, KAM-236, KAM-239, KAM-240, KAM-248, KAM-253, KAM-254, KAM-304, KAM-332, KAM-339 | 43 | 1 |
 | EPIC-10 Spikes, Validação e Gates | KAM-100 – KAM-110 | 11 | 0–1 |
 | EPIC-11 Módulos de Entrada | KAM-118 – KAM-127, KAM-211, KAM-215 – KAM-217, KAM-220 – KAM-224, KAM-226 – KAM-228, KAM-230 – KAM-232, KAM-234, KAM-237, KAM-238, KAM-241, KAM-243 – KAM-246, KAM-251, KAM-252, KAM-255, KAM-256, KAM-303 | 38 | 1 |
-| **TOTAL** | **KAM-001 – KAM-379** | **379** | — |
+| **TOTAL** | **KAM-001 – KAM-380** | **380** | — |
 
 ### 3.2 Fases
 
@@ -310,6 +310,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-298 | A loja cuja única conta está `suspenso` sai da volta da expiração, e as cobranças dela ficam `emitida` | fix | S | P1 | 1 | KAM-288, KAM-289 |
 | KAM-318 | O `ManualProvider` não corre em serviço nenhum: a cobrança manual, a declaração do cliente e a confirmação do dono por WhatsApp | feature | L | P1 | 1 | KAM-054, KAM-108, KAM-123, KAM-278, KAM-284 |
 | KAM-368 | O aviso ao dono de um «paguei» perde-se em silêncio com a janela do dono fechada: nem *template*, nem registo, nem entrega quando o dono volta | fix | M | P1 | 1 | KAM-318 |
+| KAM-380 | Depois dos avisos de pagamento entregues quando o dono volta, a saudação dele recebe a resposta de recurso «Por aqui trato da sua loja… Prefere falar com uma pessoa?» | fix | S | P2 | 1 | KAM-368 |
 
 ### EPIC-06 — Índice e Pesquisa
 
@@ -757,3 +758,4 @@ Um defeito encontrado fora do escopo não é corrigido no meio de outro ticket: 
 | 1.203 | Dezembro 2026 | **KAM-365 fechado** no **EPIC-07** (1.92), no âmbito decidido pelo fundador a 2026-12-20: o gate 6 puxa o Envoy e o pgvector do espelho no GHCR (#462), e o reapontar do nó sai do âmbito. A contagem não muda (379). | Equipa KAMBÁ (redigido por agente) |
 | 1.204 | Dezembro 2026 | Escrita como 1.202 e renumerada na integração, depois do KAM-368 (#494) e do KAM-365 (#496). **KAM-366 implementado** no **EPIC-08** (1.99), por medir em `staging`: a fixture de go-live passa a valores claramente fictícios (decisão 2 do fundador de 2026-12-20, aprovados a 2026-12-21 no #495), e o arranque do `agr` lê-a fora de `prod` e recusa arrancar em `prod` com ela. A contagem não muda (379). | Equipa KAMBÁ (redigido por agente) |
 | 1.205 | Dezembro 2026 | **KAM-366 fechado** no **EPIC-08** (1.100), com o critério de `staging` medido a 2026-12-21 (`../docs/evidencia/KAM-366.md`): depois da implantação do #495 pelo `puxar`, os dois pods do `agr` arrancaram com a fixture fictícia e registaram `golive_sintetico_carregado`. A contagem não muda (379). | Equipa KAMBÁ (redigido por agente) |
+| 1.206 | Dezembro 2026 | **KAM-380 acrescentado** ao **EPIC-05** (1.39), para o fundador e não implementado: a observação da medição do KAM-368 em `staging` (2026-12-21). Depois dos avisos entregues quando o dono volta, a saudação dele recebeu a resposta de recurso. O `Bloqueia` do KAM-368 passa a KAM-380. Contagem: 380. | Equipa KAMBÁ (redigido por agente) |
