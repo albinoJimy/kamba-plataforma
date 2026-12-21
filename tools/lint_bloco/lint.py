@@ -940,7 +940,10 @@ REGRAS_OBRIGATORIAS = ("estado_contra_caixa",)
 #:
 #: **O 312.o chega com o KAM-380**, com a secção de verificação dele: **312 medidos**,
 #: e `312 // 2` sao 156. Sobe para 156, que serve ate aos 313.
-MINIMO_DE_BLOCOS_MEDIDOS = 156
+#:
+#: **O 314.o chega com o KAM-363 e o KAM-364**, com as secções de verificação deles:
+#: **314 medidos**, e `314 // 2` sao 157. Sobe para 157, que serve ate aos 315.
+MINIMO_DE_BLOCOS_MEDIDOS = 157
 
 #: Quantos blocos existem, no minimo. O mesmo argumento, para a camada de baixo:
 #: se o `ler_blocos` deixar de ver a populacao, o piso de cima podia continuar a
