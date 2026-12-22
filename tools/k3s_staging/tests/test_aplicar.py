@@ -597,7 +597,7 @@ class TestCluster(Ensaio):
 
     def test_a_falha_diz_a_espera_dada(self):
         cluster = aplicar.Cluster(self.kubeconfig, "ensaio", 120)
-        cluster.replicas = {"gwy": 2}
+        cluster.replicas_pedidas = {"gwy": 2}
         with mock.patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 1, "x", "")) as run:
             with self.assertRaises(aplicar.Falhou) as erro:
                 cluster.prontos(["gwy"])
