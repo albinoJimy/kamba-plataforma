@@ -69,13 +69,16 @@ CONSUMIDORES: dict[str, dict[str, int]] = {
     ".github/workflows/ci.yaml": {
         "gate-1-build": 1,
         "gate-2-tipos": 1,
+        # KAM-418: o gate 4 em cinco partes paralelas e o job que as junta.
+        "gate-4-partes": 5,
         "gate-4-unit": 1,
         # KAM-335: o gate 5 levanta os servicos (Node e o AGR em Python) e a
         # suite corre com o `.venv`; com so o `setup-python` nao arrancava.
         "gate-5-integracao": 1,
         "gate-6-isolamento": 1,
         "gate-7-contratos": 1,
-        "gate-8-migracoes": 1,
+        # KAM-418: uma *matrix* de quatro grupos.
+        "gate-8-migracoes": 4,
         "gate-11-supply-chain": 1,
         "gate-13-pesquisa": 1,
         # KAM-346: as jornadas levantam a pilha inteira, como o gate 5.

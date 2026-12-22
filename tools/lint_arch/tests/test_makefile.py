@@ -682,10 +682,11 @@ class TestSuitesDeTools(unittest.TestCase):
         # Tres lacos: um no `test-py`, e dois no `coverage-python` desde o
         # KAM-305 — o que marca o registo de cada suite antes de lancar, e o
         # que le o veredicto depois. O lancamento em si e o `xargs`, preso em
-        # `TestCoberturaPythonEmParalelo`.
-        self.assertEqual(self.texto.count("for suite in $(SUITES_DE_TOOLS); do"), 3)
+        # `TestCoberturaPythonEmParalelo`. O quarto e o do `ci-4-limiar`
+        # (KAM-418), que confere que as partes do CI trouxeram todas as suites.
+        self.assertEqual(self.texto.count("for suite in $(SUITES_DE_TOOLS); do"), 4)
         linhas = self.texto.splitlines()
-        for alvo, lacos in (("test-py", 1), ("coverage-python", 2)):
+        for alvo, lacos in (("test-py", 1), ("coverage-python", 2), ("ci-4-limiar", 1)):
             with self.subTest(alvo=alvo):
                 receita = SALTO.join(_receita(linhas, alvo))
                 self.assertEqual(

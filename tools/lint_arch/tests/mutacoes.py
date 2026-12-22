@@ -141,18 +141,19 @@ MUTACOES: list[tuple[str, str, str, str]] = [
     # provam-na. Do lado Python garante-se por **cablagem**: um `--source=` por
     # pasta de `.py` do ambito. Estas quatro provam que essa cablagem morde —
     # sem elas, a propriedade que o KAM-151 entrega estava provada por uma
-    # execucao pontual e nao por oraculo permanente.
+    # execucao pontual e nao por oraculo permanente. O prefixo `$(SALTA_SE_TOOLS)`
+    # e o do KAM-418: a parte `tools` do CI salta estas linhas.
     ("cablagem: services/agr/src volta a nao ser medido", MAKEFILE,
-     "	@$(VENV_PYTHON) -m coverage run --branch --source=services/agr/src \\\n",
-     "	@$(VENV_PYTHON) -m coverage run --branch --source=libs/py-core/src \\\n"),
+     "	@$(SALTA_SE_TOOLS) $(VENV_PYTHON) -m coverage run --branch --source=services/agr/src \\\n",
+     "	@$(SALTA_SE_TOOLS) $(VENV_PYTHON) -m coverage run --branch --source=libs/py-core/src \\\n"),
     ("cablagem: o LCOV do AGR sai do glob que o gate le", MAKEFILE,
-     "	@$(VENV_PYTHON) -m coverage lcov -o ci/coverage/python-services-agr.lcov --quiet\n",
-     "	@$(VENV_PYTHON) -m coverage lcov -o ci/coverage/agr.dat --quiet\n"),
+     "	@$(SALTA_SE_TOOLS) $(VENV_PYTHON) -m coverage lcov -o ci/coverage/python-services-agr.lcov --quiet\n",
+     "	@$(SALTA_SE_TOOLS) $(VENV_PYTHON) -m coverage lcov -o ci/coverage/agr.dat --quiet\n"),
     ("cablagem: o LCOV do AGR ganha um nome que nao resolve para pasta", MAKEFILE,
-     "	@$(VENV_PYTHON) -m coverage lcov -o ci/coverage/python-services-agr.lcov --quiet\n",
-     "	@$(VENV_PYTHON) -m coverage lcov -o ci/coverage/python-agr.lcov --quiet\n"),
+     "	@$(SALTA_SE_TOOLS) $(VENV_PYTHON) -m coverage lcov -o ci/coverage/python-services-agr.lcov --quiet\n",
+     "	@$(SALTA_SE_TOOLS) $(VENV_PYTHON) -m coverage lcov -o ci/coverage/python-agr.lcov --quiet\n"),
     ("cablagem: o run do AGR apaga os dados do libs antes do seu LCOV", MAKEFILE,
-     "	@$(VENV_PYTHON) -m coverage lcov -o ci/coverage/python-libs.lcov --quiet\n"
+     "	@$(SALTA_SE_TOOLS) $(VENV_PYTHON) -m coverage lcov -o ci/coverage/python-libs.lcov --quiet\n"
      "	@# E a suite do AGR",
      "	@# E a suite do AGR"),
 

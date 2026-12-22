@@ -233,7 +233,7 @@ um detalhe de contabilidade. Medido a 2026-11-07:
 | | Quantos | Quais | O que o guarda |
 |---|---|---|---|
 | **Contextos exigidos** pelo *ruleset* | **7** | *gates* 1, 2, 3, 4, 9, 11 — e o `gates do KAM-002` | o `make ruleset` deste ficheiro, que **não é *gate*** (lacuna 28) |
-| ***Gates* que bloqueiam** | **12** | os seis acima, mais **3b, 3c, 5, 6, 7 e 8** | `esperados=12` no *job* agregador, em execução, **e** `TestSemJobNovo` em [`tools/lint_arch/tests/test_ci_gate2.py`](../../tools/lint_arch/tests/test_ci_gate2.py), no *gate* 4 |
+| ***Gates* que bloqueiam** | **12** | os seis acima, mais **3b, 3c, 5, 6, 7 e 8** | `esperados=13` no *job* agregador (treze *jobs* nos `needs:`, porque desde o KAM-418 o *gate* 4 são dois: as partes, `gate-4-partes`, e o que as junta e guarda o contexto exigido, `gate-4-unit`), em execução, **e** `TestSemJobNovo` em [`tools/lint_arch/tests/test_ci_gate2.py`](../../tools/lint_arch/tests/test_ci_gate2.py), no *gate* 4 |
 
 Os seis do meio — 3b, 3c, 5, 6, 7 e 8 — **bloqueiam transitivamente**: estão nos
 `needs:` do `gates-em-ambito` (cujo `name:` é `gates do KAM-002`), que é

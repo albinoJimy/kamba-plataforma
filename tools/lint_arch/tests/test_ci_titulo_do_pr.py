@@ -124,11 +124,11 @@ class TestOJobEOContexto(unittest.TestCase):
 
     def test_o_job_nao_entrou_na_conta_do_agregador_do_ci(self) -> None:
         # O `gates-em-ambito` do `ci.yaml` conta os `needs` a mao
-        # (`esperados=12`). Este *job* vive noutro *workflow* e nao entra la — se
+        # (`esperados=13` desde o KAM-418). Este *job* vive noutro *workflow* e nao entra la — se
         # alguem o mudar de sitio, esta linha diz-lhe que a conta tambem muda.
         ci = CI.read_text(encoding="utf-8")
         self.assertNotIn(JOB, ci)
-        self.assertIn("          esperados=12\n", ci)
+        self.assertIn("          esperados=13\n", ci)
 
 
 class TestOsDoisPassos(unittest.TestCase):
