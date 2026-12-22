@@ -46,7 +46,7 @@ Engenheiros de comércio e dados, engenheiros de runtime (ToolLayer), engenheiro
 
 | ADR | Aplicação neste documento |
 |---|---|
-| **ADR-003** | Registo próprio no esquema `platform`, atrás da porta `CommerceRegistry` (opção C, variante `platform`, aceite a 2026-12-22, §4). O Medusa sai do Piloto; Mercur fora (§4.6). |
+| **ADR-003** | Registo próprio no esquema `platform`, atrás da porta `CommerceRegistry` (opção C, variante `platform`, aceite a 2026-12-22, §4). O Medusa e o Mercur ficam fora do Piloto (§4.6). |
 | **ADR-004** | O COM nunca regista saldos «devidos» à PME: não detém fundos. Reembolsos são manuais (estado `reembolso_pendente`). |
 | **ADR-006** | Postgres 18 único; o registo vive no `platform`, com RLS (§5.5). A base `kamba_medusa`, que o desenho dava ao Medusa na mesma instância, sai com o [KAM-382](../../specs/tickets/KAM-382.md). |
 | **ADR-007** | Preço e stock só existem no Registo; `offer_terms` devolve o modo de preço para o validador de citação (§7). Embeddings sem preço nem stock. |
@@ -179,7 +179,7 @@ medir diz-se, e diz porquê.
 >
 > **A C decidida não é a C que esta secção descrevia.** A linha da tabela acima e o esqueleto do §4.5 escreviam-na como um esquema **`commerce`** novo (`commerce.products`, `commerce.stock_levels`), a construir em 2–3 semanas. A decidida é a **variante `platform`**: o registo é o esquema `platform` que já existe — `offer_terms` com `stock_quantidade` e `stock_reservada` (revisão `0033`), `stock_reservations`, `orders_mirror` —, que o COM já usa em onze dos doze métodos da porta. O esquema `commerce` não se cria. O que falta ao registo (a escrita da `stock_quantidade` pela aplicação, a 5B do KAM-277) faltava também na B.
 >
-> O resto do §4 (plano, critérios, matriz ISO, árvore de decisão) fica como registo do spike. A retirada do Medusa — nome do adaptador, colunas `medusa_*`, base `kamba_medusa`, `lint_arch medusa`, e as passagens do §3.3, §10.2, §10.3, §11, §15 e §16 que ainda o dão como Registo — é o [KAM-382](../../specs/tickets/KAM-382.md).
+> O resto do §4 (plano, critérios, matriz ISO, árvore de decisão) fica como registo do spike. A retirada do Medusa — nome do adaptador, colunas `medusa_*`, base `kamba_medusa`, `lint_arch medusa`, e as passagens do §3.3, §3.4, §5, §10.2, §10.3, §11, §12, §15 e §16 que ainda o dão como Registo — é o [KAM-382](../../specs/tickets/KAM-382.md).
 
 ### 4.2 Plano de 5 dias
 
@@ -1177,4 +1177,4 @@ Convenção: nomes `dominio.acao` em minúsculas; versões `v1`; campos novos s�
 | 1.16 | Dezembro 2026 | KAM-324: duas divergências com as fontes que mandam, achadas ao mapear os conceitos de negócio. §6.1 e §6.2 — quem leva a encomenda de `aguarda_pagamento` a `pendente_confirmacao` é a **declaração do cliente** (`04` §4.1 e o código: `declarar_pagamento` → `manual_declarar`), e não o dono a declarar «recebi»; o dono confirma depois, pelo valor. §12 — a DLQ é ao fim de **6** tentativas (1 + 5), como fixam o dicionário §3.5 e o `06` §6.4, e não de 5. | Equipa KAMBÁ (redigido por agente) |
 | 1.17 | Dezembro 2026 | **KAM-334**: o comentário do `getOfferView` no §3.2 listava cinco campos com o `precoModo` antigo; aponta agora para os onze do dicionário §3.40. Paga a dívida 181 com o §6.2 do `02`. | Equipa KAMBÁ |
 | 1.18 | Dezembro 2026 | KAM-381: o §4.1 ganha uma nota a citar o KAM-381 como proposta de fecho da D3 pela opção C, à espera da ratificação do fundador. Nada no §4 muda de estado. | Equipa KAMBÁ (redigido por agente) |
-| 1.19 | Dezembro 2026 | KAM-381: a D3 fechou a 2026-12-22 pela opção C, variante `platform`, por decisão do fundador. §1.4, §2 (ADR-003, ADR-006), §3.1, §4.1, §4.5, §10.1 e §14 deixam de dar a opção B como base e o Medusa como Registo do Piloto; o §4.1 diz às claras que a C decidida é o `platform` que já existe, e não o esquema `commerce` que o §4.1 e o §4.5 descreviam, e o esqueleto do §4.5 fica marcado como superado. Sai a nota de proposta da 1.18. O nome deste ficheiro e as passagens do §3.3, §10.2, §10.3, §11, §15 e §16 ficam para o KAM-382. | Fundador (2026-12-22) |
+| 1.19 | Dezembro 2026 | KAM-381: a D3 fechou a 2026-12-22 pela opção C, variante `platform`, por decisão do fundador. §1.4, §2 (ADR-003, ADR-006), §3.1, §4.1, §4.5, §10.1 e §14 deixam de dar a opção B como base e o Medusa como Registo do Piloto; o §4.1 diz às claras que a C decidida é o `platform` que já existe, e não o esquema `commerce` que o §4.1 e o §4.5 descreviam, e o esqueleto do §4.5 fica marcado como superado. Sai a nota de proposta da 1.18. O nome deste ficheiro, o campo «Documento» do cabeçalho e as passagens do §3.3, §3.4, §5.1, §5.2, §5.4, §10.2, §10.3, §11, §12, §15 e §16 ficam para o KAM-382. | Fundador (2026-12-22) |
