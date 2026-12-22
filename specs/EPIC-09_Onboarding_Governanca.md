@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Onboarding e Governação |
-| Versão | 1.58 |
+| Versão | 1.59 |
 | Data | Dezembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/10_Onboarding_Governanca.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` (ADR-019) |
@@ -88,6 +88,9 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | KAM-304 | Off-boarding: a purga e a exportação tratam uma chave de objecto fora da forma canónica, em vez de falharem a fase | fix | S | P1 | KAM-252 |
 | KAM-332 | Off-boarding, o que ficou do KAM-248: o pedido do titular de ponta a ponta, o *token* de cada WABA pelo projecto Doppler, a Medusa, o 404 da Graph, o resto da purga e o simulacro | feature | L | P1 | KAM-248 |
 | KAM-339 | Off-boarding: a marca de acerto nas provas do titular, que o `kamba_app` não escreve | fix | M | P1 | KAM-332 |
+| [KAM-410](tickets/KAM-410.md) | O painel do dia: encomendas de hoje, pagamentos pendentes, confirmadas e em preparação, a fila operacional, e a validação de transferências no painel | feature | M | P1 | KAM-406 |
+| [KAM-411](tickets/KAM-411.md) | O painel de gestão: reservas, correcção de encomendas com autorização, histórico do cliente, vendas perdidas e carrinhos abandonados | feature | L | P2 | KAM-393, KAM-394 |
+| [KAM-412](tickets/KAM-412.md) | Os indicadores de vendas por loja: funil, valor médio, tempo até ao pagamento, conversão de encomenda em pagamento, cancelamentos e mais procurados | feature | L | P2 | KAM-393, KAM-410 |
 
 ---
 
@@ -6069,3 +6072,4 @@ Testes: o 42501 do kamba_app e o lote que recusa sem a marca, contra a base do g
 | 1.56 | Dezembro 2026 | **KAM-332, critério 6:** o ensaio da fila a sério (`offboarding_fila.bd.test.ts`) deixa de correr só à mão e entra no gate 5 com o KAM-335 (#402), por decisão do fundador de 2026-12-10 («Vai para o gate 5»). A linha do critério diz-o; o estado do critério não muda | Equipa KAMBÁ |
 | 1.57 | Dezembro 2026 | Escrita como 1.56 e renumerada na integração, depois da 1.56 do KAM-335 (#402). **KAM-339 acrescentado**, no PR de `prod` do **KAM-332**, pela decisão do fundador de 2026-12-10 («Ticket próprio»): a marca de acerto nas provas do titular, que o `kamba_app` não escreve, credora da segunda barreira do lote. No bloco do KAM-332: a caixa 4 com a parte de `prod` (vazia por omissão) e a ordem de operação. | Equipa KAMBÁ |
 | 1.58 | Dezembro 2026 | **KAM-339**: entram as decisões do executor e as secções de verificação do bloco da marca de acerto. **Os cinco** critérios marcados: o lote confere a marca, o ensaio do `42501` contra a base do *gate* 8, a prosa, e — pela decisão do fundador de 2026-12-13 («A, com o limite escrito») — a revisão `0102` (a coluna `acertado_at` e a função `platform.offboarding_acertar`, que o `kamba_app` executa e não contorna) e a leitura da letra «um papel ou função que o `kamba_app` não tem». O papel próprio do painel (B) não se abre agora. O limite fica medido e escrito: quem tem o `kamba_app` emite as provas, e pode reemiti-las e consumi-las pela função. No bloco do KAM-332, a segunda barreira do lote passa a ser também a marca. | Equipa KAMBÁ |
+| 1.59 | Dezembro 2026 | **KAM-410, KAM-411, KAM-412 acrescentados** (fase 1, P por decisão do fundador de 2026-12-22), da análise requisito a requisito do fluxo de vendas pelo WhatsApp (`../docs/analises/ANALISE-56-fluxo-de-vendas-vendedor.md`). | Equipa KAMBÁ (redigido por agente) |
