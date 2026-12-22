@@ -191,7 +191,7 @@ class TestMetricaDeReuso(unittest.TestCase):
         do_vendedor = [
             e
             for e in self.medicao.entradas
-            if e.simbolo and e.caminho.endswith("verticais/vendedor/nos.py")
+            if e.simbolo and "verticais/vendedor/" in e.caminho
         ]
         # Sao mais do que doze porque a vertical tambem importa de la o
         # `Dependencias`, tres constantes e duas utilitarias privadas.

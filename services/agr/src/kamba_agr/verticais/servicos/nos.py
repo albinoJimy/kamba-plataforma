@@ -2,7 +2,7 @@
 
 ## O que este ficheiro NAO escreve, e e a maior parte dele
 
-Catorze dos vinte e dois nos vem do `verticais/vendedor/nos.py` tal como estao —
+Catorze dos vinte e dois nos vem do pacote `verticais/vendedor/` tal como estao —
 `ingest`, `stt`, `guard_in`, `tools_info`, `validate`, `guard_out`, `send`,
 `ask_repeat`, `safe_reply`, os tres `handoff_*` e os dois do concierge. Nao se
 copiam e nao se envolvem: importam-se, e a tabela `NOS_DO_GRAFO` do fim poe lado
@@ -16,7 +16,7 @@ dicionario indexado pelo dominio do Vendedor, e o `confirm_gate`, porque le o
 
 ## O `deps` e o do Vendedor, e isso e deliberado
 
-As `Dependencias` sao as do `verticais/vendedor/nos.py`: as mesmas portas
+As `Dependencias` sao as do `verticais/vendedor/apoio.py`: as mesmas portas
 (`tools`, `saida`, `hnd`, `concierge`, `rascunho`, `degradacao`), o mesmo
 relogio, a mesma admissao. **Um `Dependencias` proprio era a primeira
 divergencia**: os catorze nos importados recebem-no, pelo que ou e o mesmo tipo
@@ -70,31 +70,31 @@ from ...tls.erros import (
 
 # Os catorze reutilizados, e as utilitarias que eles ja tem. **Importar e nao
 # copiar** — ver o cabecalho.
-from ..vendedor.nos import (
-    MSG_CARTAO,
-    botoes_seguros_da_guarda,
-    texto_seguro_da_guarda,
+from ..vendedor.apoio import (
     Dependencias,
-    draft_prepare,
-    draft_wait,
-    guard_in,
-    guard_out,
-    handoff_close,
-    handoff_prepare,
-    handoff_wait,
-    ingest,
-    send,
-    stt,
-    tools_info,
-    validate,
-)
-from ..vendedor.nos import (
     MOTIVO_PEDIDO,
     MOTIVO_UPSTREAM,
     REPETICOES_DE_UPSTREAM,
     _resposta_estatica,
     _texto_do_cliente,
 )
+from ..vendedor.entrada import guard_in, ingest, stt
+from ..vendedor.envio import (
+    botoes_seguros_da_guarda,
+    texto_seguro_da_guarda,
+    guard_out,
+    send,
+    validate,
+)
+from ..vendedor.passagem import (
+    draft_prepare,
+    draft_wait,
+    handoff_close,
+    handoff_prepare,
+    handoff_wait,
+)
+from ..vendedor.pesquisa import tools_info
+from ..vendedor.textos import MSG_CARTAO
 from . import datas
 from .arestas import (
     AVISOS,

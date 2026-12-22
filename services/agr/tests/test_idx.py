@@ -19,7 +19,7 @@ from kamba_core.idx.pesquisa import Procura
 from kamba_agr.tls import idx
 from kamba_agr.tls.especificacoes import ErroDeBackend
 from kamba_agr.tls.vendedor import ArgumentosDeSearchCatalog
-from kamba_agr.verticais.vendedor import nos
+from kamba_agr.verticais.vendedor import arestas, nos
 
 TENANT = "3f1c2a9e-0d4b-4e55-9a7c-1b2c3d4e5f60"
 
@@ -178,7 +178,7 @@ class TestPergunta(unittest.TestCase):
     def test_o_codigo_e_do_dominio_do_grafo_e_nunca_a_palavra(self) -> None:
         self.assertEqual(
             {"TERMO_AMBIGUO", "MOEDA_ESTRANGEIRA", "TERMO_DESCONHECIDO"},
-            set(nos.PERGUNTAS_DO_IDX),
+            set(arestas.PERGUNTAS_DO_IDX),
         )
         self.assertNotIn("xyzq", repr(self.executar("xyzq").data))
 

@@ -19,13 +19,13 @@ HOOK = Path(__file__).resolve().parents[1] / "padroes_e8.py"
 sys.path.insert(0, str(HOOK.parent))
 import padroes_e8 as h  # noqa: E402
 
-# O caso de 2026-12-14, tal como esta em services/agr/.../vendedor/nos.py.
+# O caso de 2026-12-14, tal como estava em services/agr/.../vendedor/nos.py.
 HANDOFF_ID = (
     "def _handoff_id(estado):\n"
     "    cru = f\"{estado['thread_id']}:{int(estado.get('handoff_seq') or 0)}\"\n"
     "    return hashlib.sha256(cru.encode()).hexdigest()\n"
 )
-NOS = "services/agr/src/kamba_agr/verticais/vendedor/nos.py"
+NOS = "services/agr/src/kamba_agr/verticais/vendedor/passagem.py"
 CHR = "packages/core-ts/src/chr/chr.ts"
 
 

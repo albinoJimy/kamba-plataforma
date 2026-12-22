@@ -12,6 +12,6 @@ que o registo nao consiga resolver reprova o arranque (§5.2, validacao 3).
 
 from ...esqueleto import GrafoIncoerenteError
 from .grafo import build_graph
-from .nos import Dependencias
+from .apoio import Dependencias
 
 __all__ = ["Dependencias", "GrafoIncoerenteError", "build_graph"]

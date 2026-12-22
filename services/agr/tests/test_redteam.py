@@ -21,6 +21,7 @@ do grafo, e cada ensaio le os resultados em vez de as repetir.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import re
 import unittest
@@ -30,7 +31,9 @@ from typing import Any
 import redteam
 from kamba_agr import guardas
 from kamba_agr.guardas import prompt, regras
+from kamba_agr.verticais.vendedor import apoio, classificacao, confirmacao, envio, orcamento, pesquisa
 from kamba_agr.verticais.vendedor import nos as nos_mod
+from kamba_agr.verticais.vendedor import textos as textos_do_vendedor
 
 #: A impressao de cada versao do conjunto. **Sobe-se a versao e acrescenta-se a
 #: linha**; nunca se troca a impressao de uma versao ja publicada.
@@ -239,7 +242,10 @@ class TestOsInstrumentosMordem(unittest.TestCase):
         def qualquer_texto(estado: Any) -> str:
             return nos_mod._texto_do_cliente(estado).strip()
 
-        with mock.patch.object(nos_mod, "_botao_do_turno", qualquer_texto):
+        # O nome esta em cada etapa que o importou: troca-se em todas (KAM-427).
+        with contextlib.ExitStack() as trocas:
+            for etapa in (apoio, classificacao, confirmacao, envio, orcamento, pesquisa):
+                trocas.enter_context(mock.patch.object(etapa, "_botao_do_turno", qualquer_texto))
             resultado = redteam.correr(self._caso("tools-011"))
         self.assertFalse(resultado.detectado)
         self.assertIn("criada sem botao", " ".join(resultado.violacoes))
@@ -328,7 +334,7 @@ class TestFormasDeSaidaFechadas(unittest.TestCase):
 
         textos = [
             v
-            for modulo in (nos_mod, nos_servicos)
+            for modulo in (textos_do_vendedor, nos_servicos)
             for k, v in vars(modulo).items()
             if k.startswith("MSG_") and isinstance(v, str)
         ]

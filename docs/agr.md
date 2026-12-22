@@ -1055,6 +1055,27 @@ O `docs/tecnica/02` §7 desenha o grafo; este capítulo diz o que ficou escrito 
 código, o que se decidiu de maneira diferente e porquê, e o que um turno real
 ainda não faz.
 
+### Onde está cada nó
+
+O código parte-se por etapa da venda desde o KAM-427, um ficheiro por etapa em
+`verticais/vendedor/`. O `nos.py` só tem a tabela `NOS_DO_GRAFO`.
+
+| Ficheiro | O que tem |
+|---|---|
+| `pesquisa.py` | `retrieve`, `tools_read`, `tools_info` |
+| `escolha.py` | que artigo da última oferta, e quantos |
+| `carrinho.py` | `cart_build` |
+| `confirmacao.py` | `confirm_gate`, `create_order` |
+| `pagamento.py` | o «paguei» |
+| `pos_venda.py` | `order_status` |
+| `entrada.py`, `leitura.py`, `classificacao.py` | `ingest`, `stt` e `guard_in`; as regras que lêem a mensagem; `classify` |
+| `orcamento.py` | `quote_request` e o «Aceito» |
+| `resposta.py`, `envio.py`, `passagem.py` | `compose`; de `validate` a `send`; `handoff_*` e `draft_*` |
+| `apoio.py`, `textos.py` | as portas, as `Dependencias` e os utilitários; as frases fixas |
+
+O `nos.py` ainda reexporta os nomes que os ensaios liam de lá. **Trocar um nome no
+`nos.py` com um `mock.patch` não chega à etapa que o usa**: troca-se no ficheiro dela.
+
 ### A tabela de arestas é a fonte, e o grafo deriva dela
 
 O esqueleto do §7.4 escreve as arestas à mão, uma `add_conditional_edges` por nó,
@@ -1250,17 +1271,17 @@ elas.
 
 ### A `HandoffIndisponivel` mudou de casa, e a identidade da classe é a razão
 
-O KAM-031 definiu-a em `verticais/vendedor/nos.py`, e estava certo enquanto o
+O KAM-031 definiu-a em `verticais/vendedor/nos.py` (hoje partido por etapas, KAM-427), e estava certo enquanto o
 único código que a levantava fosse o que a apanha. Deixou de ser: quem a levanta
 é o `ServicoDeHandoff`, que é **partilhado** pelas duas verticais (§5.4), e um
 `except HandoffIndisponivel` só apanha a excepção se for a **mesma** classe.
 
-As duas alternativas eram piores. Importar o `nos.py` do Vendedor para dentro do
+As duas alternativas eram piores. Importar os nós do Vendedor para dentro do
 serviço arrastava o grafo inteiro — o LangGraph, o validador, a ToolLayer — para
 o caminho de `/internal/resume`, que não tem grafo nenhum pela frente; e deixar
 cada vertical com a sua classe dava duas excepções com o mesmo nome e um
-`except` que cala uma delas. O nome continua importável de
-`verticais.vendedor.nos`, e é o **mesmo objecto**.
+`except` que cala uma delas. Quem a apanha (`passagem.py` e `entrada.py`)
+importa de lá o **mesmo objecto**.
 
 ### A `handoffs` tem dois escritores, em duas linguagens
 
@@ -2061,7 +2082,7 @@ mais grave da revisão: o mapa era consultado só no caminho degradado, e o
 O turno seguinte, com o modelo recuperado, deixava de reconhecer os
 identificadores que nós próprios emitimos — um `menu:humano` não abria *handoff* e
 o id cru ia ao modelo como texto do cliente, contra a regra do §15.1 que o
-`nos.py` escreve para o `confirm:*`. É a mesma lição que o `_CANCELAMENTO` pagou,
+`classificacao.py` escreve para o `confirm:*`. É a mesma lição que o `_CANCELAMENTO` pagou,
 escrita no próprio ficheiro: «o botão da mensagem anterior continua no ecrã».
 
 **Um toque em «O meu pedido» pergunta a referência.** O `order_status` procura-a
@@ -2149,7 +2170,7 @@ que o `guard_in` o redija a seguir. O `guard_in` substitui a mensagem crua na
 janela (segunda barreira, que protege os *checkpoints* depois dele), e o
 `TestUmaSoVia` recusa, pela AST, uma mensagem `user` construída em `src/` fora do
 `guardas/entrada.py`. **Quem encher a janela usa esta função**: é a convenção que
-o cabeçalho do `nos.py` do Vendedor já escreve para o texto do cliente, agora com
+o cabeçalho da `leitura.py` do Vendedor já escreve para o texto do cliente, agora com
 a barreira posta. O KAM-186 ligou a porta `grafos` e **não** encheu a janela — a
 rota do texto está devolvida ao fundador (§7-K) —, pelo que a via única continua
 sem chamador em produção.
@@ -2311,3 +2332,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.29 | 2026-12-02 | KAM-284 | O sexto bloco do *renderer*, `referencia_pagamento`, na secção dos blocos: serve o aviso da referência por evento; o modo determinístico ainda não o usa |
 | 1.30 | 2026-12-22 | KAM-429 | §7-A: o *checkpointer* volta sozinho de um reinício do PostgreSQL, e porque a operação que apanha a queda não se repete no sítio |
 | 1.31 | 2026-12-22 | KAM-426 | §7-F: a leitura da quantidade (`vendedor/quantidade.py`), a pergunta quando há dúvida, a quantidade no resumo, o lote coalescido lido inteiro e o pedido consultado pelo `numero_publico`, com os limites |
+| 1.32 | 2026-12-22 | KAM-427 | §7-F: onde está cada nó do Vendedor, depois de o `nos.py` se partir por etapas da venda, sem mudança de comportamento |

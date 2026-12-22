@@ -18,7 +18,7 @@ passado todos os *gates* e todas as revisões:
 
 | # | Defeito | Classe | Padrão que a fecha |
 |---|---|---|---|
-| D1 | O `handoff_id` derivava de um contador do *checkpoint* (`sha256(thread_id:handoff_seq)`, `services/agr/src/kamba_agr/verticais/vendedor/nos.py:2939`) e colidiu com uma passagem antiga | id de contador mutável | P1 |
+| D1 | O `handoff_id` derivava de um contador do *checkpoint* (`sha256(thread_id:handoff_seq)`, `services/agr/src/kamba_agr/verticais/vendedor/nos.py:2939`; hoje o `_handoff_id` de `passagem.py`, KAM-427) e colidiu com uma passagem antiga | id de contador mutável | P1 |
 | D2 | O modo `pausada` não tinha saída nem instrução ao cliente | estado sem saída | P2 |
 | D3 | Uma resposta do bot ficou suprimida para sempre pelo guarda | falha muda | P3, P4 |
 | D4 | A pergunta do primeiro contacto perdeu-se | estado que engole a mensagem | P2 |
@@ -64,7 +64,7 @@ aviso a recusa: quem construir o componente põe-no lá.
   `estado.get(` a cinco linhas, fora do `id_estavel`. Hoje avisa, porque o componente não existe.
   Medido sobre a árvore a 2026-12-14 (`python .claude/hooks/padroes_e8.py --medir`): **cinco**
   sítios, dos quais **três** derivam de um contador — `concierge/maquina.py:97` (`draft_id`, de
-  `turn_seq`), `verticais/vendedor/nos.py:2559` (a oferta, de `turn_seq`) e `:2942` (`handoff_id`,
+  `turn_seq`), `verticais/vendedor/nos.py:2559` (a oferta, de `turn_seq`; hoje o `_id_da_oferta` de `orcamento.py`) e `:2942` (`handoff_id`,
   de `handoff_seq`) — e **dois** são falsos alarmes que já usam a semente imutável:
   `concierge/maquina.py:133` (o literal `"turn_seq:"` com o `turn_id`) e
   `guardas/classificador.py:92` (o `turn_id` lido do estado). Migrar um id que já está gravado
@@ -222,7 +222,7 @@ aviso a recusa: quem construir o componente põe-no lá.
   `libs/py-core/src/kamba_core/id_estavel.py`), que migrou o `handoff_id`: desde então o P1
   **recusa** em Python e avisa em TS. A 2026-12-15, o `--medir` dá **quatro** sítios: os três
   antigos que ficam (`maquina.py:97` e `:133`, `classificador.py:92`) e a oferta do vendedor
-  (`nos.py:2560`). É uma mudança de comportamento do ambiente de todos os agentes que nasce de um
+  (`nos.py:2560`, hoje o `_id_da_oferta` de `orcamento.py`). É uma mudança de comportamento do ambiente de todos os agentes que nasce de um
   ficheiro novo: quem o criar diz no PR que liga a recusa.
 - **Falsos alarmes do P1:** a janela de cinco linhas apanha também uma semente imutável ao pé de
   um contador ou lida do estado (`classificador.py:92` usa o `turn_id`; `maquina.py:133` tem o

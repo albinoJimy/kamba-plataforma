@@ -8,7 +8,7 @@ modulos deste repositorio tem nomes em portugues (`turno.py`, `trancas.py`,
 | O bloco escreve | Aqui |
 |---|---|
 | `service.py` | `servico.py` — o `PortaDeHandoff` do grafo, e a degradacao |
-| `nodes.py` | **nao existe**: os tres nos sao do KAM-031, em `verticais/vendedor/nos.py` |
+| `nodes.py` | **nao existe**: os tres nos sao do KAM-031, em `verticais/vendedor/passagem.py` |
 | `resume_api.py` | `retoma.py` (o CAS e o `Command`) + a rota no `api_interna.py` |
 | `timeouts.py` | `prazos.py` |
 

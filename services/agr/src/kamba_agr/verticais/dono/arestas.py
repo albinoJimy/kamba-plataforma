@@ -23,7 +23,7 @@ que e exactamente a excepcao no core que o §21.4 recusa.
 
 ## O reaproveitamento, e porque e uma lista e nao uma frase
 
-Doze dos dezassete nos vem do `verticais/vendedor/nos.py` sem uma linha nova:
+Doze dos dezassete nos vem do pacote `verticais/vendedor/` sem uma linha nova:
 **70,6%**, acima dos 70% do criterio 10 do KAM-118 (eram 75% com dezasseis; o
 `confirm` do KAM-211 e o quinto proprio). Os outros quatro proprios sao os que
 escrevem **texto de persona** (o §5.4 poe «texto de persona e exemplos» na

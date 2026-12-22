@@ -16,6 +16,7 @@ from kamba_agr.tls.especificacoes import Pedido, Resposta
 from kamba_agr.validador.render import Oferta, renderizar
 from kamba_agr.validador.veredicto import Policy, validar
 from kamba_agr.verticais.vendedor import nos as nos_mod
+from kamba_agr.verticais.vendedor import pesquisa
 from kamba_agr.verticais.vendedor.arestas import ARTIGO_EM_FALTA, AVISOS, PESQUISA_EXPIRADA
 from kamba_agr.verticais.vendedor.fakes import BackendDeEnsaio, Produto
 
@@ -25,7 +26,7 @@ BOAS_VINDAS = nos_mod.TEXTOS_DA_JORNADA["boas_vindas"]
 QUAL_ARTIGO = nos_mod.TEXTOS_DA_JORNADA["qual_artigo"]
 PASSO_SEGUINTE = nos_mod.TEXTOS_DA_JORNADA["passo_seguinte"]
 PESQUISA_EXPIROU = nos_mod.TEXTOS_DA_JORNADA["pesquisa_expirou"]
-MAIS = nos_mod.PREFIXO_DE_MAIS
+MAIS = pesquisa.PREFIXO_DE_MAIS
 
 
 class _BackendPaginado(BackendDeEnsaio):
@@ -46,7 +47,7 @@ class _BackendPaginado(BackendDeEnsaio):
         pag = pedido.paginacao
         if not pag:
             return Resposta(data={"candidatos": tuple(todos)})
-        limite = int(pag.get("limite") or nos_mod.LIMITE_DA_PAGINA)
+        limite = int(pag.get("limite") or pesquisa.LIMITE_DA_PAGINA)
         inicio = int(pag["cursor"]) if pag.get("cursor") else 0
         fatia = todos[inicio : inicio + limite]
         ha_mais = inicio + limite < len(todos)
@@ -452,7 +453,7 @@ class TestPaginacaoVerMais(unittest.TestCase):
         final = conversa.turno("quanto custa a camisa")
         self.assertIsNone(self._mais(conversa.saida))
         self.assertIsNone(final.get("paginacao"))
-        self.assertGreater(len(final["ofertas"]), nos_mod.LIMITE_DA_PAGINA)  # sem pagina pedida
+        self.assertGreater(len(final["ofertas"]), pesquisa.LIMITE_DA_PAGINA)  # sem pagina pedida
         # Um «mais:» tocado nao e lido como continuacao nem da «expirou».
         final = conversa.turno(f"{MAIS}5", tipo="interactive")
         self.assertEqual(final["intent"], "outro")

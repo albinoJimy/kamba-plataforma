@@ -21,7 +21,7 @@ NOS = (
     / "kamba_agr"
     / "verticais"
     / "vendedor"
-    / "nos.py"
+    / "passagem.py"
 )
 
 CONFORME = """

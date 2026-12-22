@@ -679,7 +679,16 @@ RESPOSTA_CREDENCIAL = "packages/core-ts/src/resposta/credencial.ts"
 #: O grafo do Vendedor (KAM-031). Tambem na `agr_unit`: o grafo corre com
 #: *fakes* por contrato e com a ToolLayer a serio, e nada do que estas mutacoes
 #: alteram toca a base.
-AG_VEN_NOS = "services/agr/src/kamba_agr/verticais/vendedor/nos.py"
+AG_VEN_APOIO = "services/agr/src/kamba_agr/verticais/vendedor/apoio.py"
+AG_VEN_TEXTOS = "services/agr/src/kamba_agr/verticais/vendedor/textos.py"
+AG_VEN_ENTRADA = "services/agr/src/kamba_agr/verticais/vendedor/entrada.py"
+AG_VEN_CLASSIFICACAO = "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py"
+AG_VEN_PESQUISA = "services/agr/src/kamba_agr/verticais/vendedor/pesquisa.py"
+AG_VEN_CARRINHO = "services/agr/src/kamba_agr/verticais/vendedor/carrinho.py"
+AG_VEN_CONFIRMACAO = "services/agr/src/kamba_agr/verticais/vendedor/confirmacao.py"
+AG_VEN_RESPOSTA = "services/agr/src/kamba_agr/verticais/vendedor/resposta.py"
+AG_VEN_ENVIO = "services/agr/src/kamba_agr/verticais/vendedor/envio.py"
+AG_VEN_PASSAGEM = "services/agr/src/kamba_agr/verticais/vendedor/passagem.py"
 AG_VEN_QTD = "services/agr/src/kamba_agr/verticais/vendedor/quantidade.py"
 AG_VEN_ENC = "services/agr/src/kamba_agr/verticais/vendedor/encaminhadores.py"
 #: Os guardrails (KAM-033). Na `agr_unit`, pela razao do grafo: as regras sao
@@ -5669,28 +5678,28 @@ MUTACOES = [
     # grafo a compilar e a responder, e quebra uma propriedade que um criterio
     # do bloco nomeia. As tres primeiras sao as tres perguntas do `confirm_gate`
     # uma a uma, porque sao as tres que estao entre um toque e uma encomenda.
-    ('grafo: o confirm_gate deixa de exigir o estagio', AG_VEN_NOS,
+    ('grafo: o confirm_gate deixa de exigir o estagio', AG_VEN_CONFIRMACAO,
      '        no_estagio = estado.get("stage") == "awaiting_confirm"',
      '        no_estagio = estado.get("stage") != "done"',
      AGR_UNIT),
     # Um segundo toque no mesmo botao encontra `awaiting_payment`, que nao e
     # `done`, e passa: **duas encomendas do mesmo carrinho**. E a primeira das
     # tres perguntas do critero 4 e a metade (ii) do §6.3.
-    ('grafo: o confirm_gate deixa de exigir o cart_id do botao', AG_VEN_NOS,
+    ('grafo: o confirm_gate deixa de exigir o cart_id do botao', AG_VEN_CONFIRMACAO,
      '            and botao == f"{PREFIXO_DE_CONFIRMACAO}{carrinho[\'cart_id\']}"',
      '            and botao.startswith(PREFIXO_DE_CONFIRMACAO)',
      AGR_UNIT),
     # Qualquer botao de confirmacao passa a confirmar **este** carrinho. E o
     # «`cart_id` do botao == `state.cart.cart_id`» do critero 4, e e a mesma
     # classe do achado que o passo 4 do KAM-028 fecha um nivel abaixo.
-    ('grafo: o confirm_gate deixa de exigir a validade', AG_VEN_NOS,
+    ('grafo: o confirm_gate deixa de exigir a validade', AG_VEN_CONFIRMACAO,
      '            and float(carrinho.get("expira_at", 0)) > deps.relogio()',
      '            and carrinho.get("expira_at") is not None',
      AGR_UNIT),
     # Um carrinho de ha tres dias passa a confirmar-se, com o preco de ha tres
     # dias. E a terceira pergunta do critero 4 e a linha «facts obsoletos entre
     # turnos» do §9.2.
-    ('grafo: o confirm_gate deixa de largar o estagio na recusa', AG_VEN_NOS,
+    ('grafo: o confirm_gate deixa de largar o estagio na recusa', AG_VEN_CONFIRMACAO,
      '        return {"avisos": _avisos_com(estado, STALE_CONFIRMATION), "stage": "browsing"}',
      '        return {"avisos": _avisos_com(estado, STALE_CONFIRMATION)}',
      AGR_UNIT),
@@ -5704,21 +5713,21 @@ MUTACOES = [
     # O ciclo `compose`<->`validate` passa a dar duas voltas antes do *handoff*:
     # e o defeito 3 do §7.1 («o contador nao existe e o ciclo e ilimitado») a
     # voltar um passo, e o critero 5 pede «2.a falha -> `handoff_prepare`».
-    ('grafo: o retrieve deixa de confrontar o limiar', AG_VEN_NOS,
+    ('grafo: o retrieve deixa de confrontar o limiar', AG_VEN_PESQUISA,
      '            if float(candidato.get("score", 0)) >= deps.limiar_idx',
      '            if float(candidato.get("score", 0)) >= 0',
      AGR_UNIT),
     # Tudo o que a pesquisa devolve passa a ser oferta, e o `unknown_reply` fica
     # inalcancavel: o cliente recebe o produto errado em vez de «nao encontrei».
     # E a linha 19 e o defeito 5 do §7.1.
-    ('grafo: o retry passa a repetir qualquer erro', AG_VEN_NOS,
+    ('grafo: o retry passa a repetir qualquer erro', AG_VEN_APOIO,
      '        if resultado.error.codigo not in (UPSTREAM_TIMEOUT, UPSTREAM_DOWN):',
      '        if resultado.error.codigo in ():',
      AGR_UNIT),
     # Um `OUT_OF_STOCK` passa a ser repetido, e com ele um `ENTITLEMENT_DENIED`
     # — que o §6.5 manda **nunca** repetir, porque uma segunda tentativa de
     # atravessar fronteira e uma segunda tentativa.
-    ('grafo: o compose cita o total sem fact deste turno', AG_VEN_NOS,
+    ('grafo: o compose cita o total sem fact deste turno', AG_VEN_RESPOSTA,
      '''        tem_o_total = isinstance(carrinho, Mapping) and any(
             f.kind == "total" and f.fact_id == carrinho.get("total_fact_id")
             for f in facts
@@ -5728,7 +5737,7 @@ MUTACOES = [
     # O bloco `total` volta a citar o carrinho do turno anterior, cujo *fact* ja
     # nao existe: o `renderizar` levanta e o turno acaba em *handoff* por
     # defeito nosso. Foi o defeito que a bateria apanhou primeiro.
-    ('grafo: o ingest deixa de reiniciar o que e do turno', AG_VEN_NOS,
+    ('grafo: o ingest deixa de reiniciar o que e do turno', AG_VEN_ENTRADA,
      '        delta = reiniciar()',
      '        delta = {"admissao": None}',
      AGR_UNIT),
@@ -5736,14 +5745,14 @@ MUTACOES = [
     # anterior atravessam: um *fact* de ha dois turnos passa a sustentar um
     # numero deste, que e o §5.3 ao contrario, e o tecto de citacao passa a ser
     # por *thread* em vez de por turno.
-    ('grafo: o ingest deixa de respeitar a recusa da admissao', AG_VEN_NOS,
+    ('grafo: o ingest deixa de respeitar a recusa da admissao', AG_VEN_ENTRADA,
      '        if recusa is not None:',
      '        if recusa is not None and recusa not in RECUSAS:',
      AGR_UNIT),
     # Uma recusa valida deixa de parar o turno — a condicao so e verdadeira para
     # uma recusa **invalida**, e essa levanta. O turno repetido volta a correr e
     # a responder, que e o defeito 9 do §7.1.
-    ('grafo: a apresentacao passa a repetir-se em cada turno', AG_VEN_NOS,
+    ('grafo: a apresentacao passa a repetir-se em cada turno', AG_VEN_ENVIO,
      '''        if papel in ("assistant", "ai"):
             return False
     return True''',
@@ -5767,7 +5776,7 @@ MUTACOES = [
     # razao de estarem aqui: uma correccao sem mutacao que a prenda e uma
     # afirmacao, e a proxima pessoa que refactorize isto apaga-a com a suite
     # verde.
-    ('grafo: o recorte volta a deixar o tecto exacto da janela', AG_VEN_NOS,
+    ('grafo: o recorte volta a deixar o tecto exacto da janela', AG_VEN_ENTRADA,
      "    tecto = JANELA_MAXIMA - 1",
      "    tecto = JANELA_MAXIMA",
      AGR_UNIT),
@@ -5782,14 +5791,14 @@ MUTACOES = [
     # «quero a camisa azul, 38» volta a dar um carrinho de trinta e oito. Nenhuma
     # barreira do ADR-007 o pode ver: o total e um *fact* do backend, com
     # proveniencia perfeita. Achado 2.
-    ('grafo: o cancelamento volta a depender do botao', AG_VEN_NOS,
+    ('grafo: o cancelamento volta a depender do botao', AG_VEN_CLASSIFICACAO,
      "        if botao == BOTAO_CANCELAR or pediu_cancelamento(texto_do_turno):",
      "        if botao == BOTAO_CANCELAR:",
      AGR_UNIT),
     # Um cliente que **escreva** `cancelar` deixa o carrinho de pe, e o botao
     # `confirm:{cart_id}` que ficou no ecra do WhatsApp continua a cobrar ate
     # ao TTL. Achado 3.
-    ('grafo: a confirmacao volta a ser reconstruida do carrinho', AG_VEN_NOS,
+    ('grafo: a confirmacao volta a ser reconstruida do carrinho', AG_VEN_CONFIRMACAO,
      "            botao=_botao_do_turno(estado),",
      '            botao=f"{PREFIXO_DE_CONFIRMACAO}{carrinho.get(\'cart_id\', \'\')}",',
      AGR_UNIT),
@@ -5798,7 +5807,7 @@ MUTACOES = [
     # **Esta sobrevivia a bateria inteira** e foi a revisao a encontra-la
     # (achado 4); o ensaio que a mata chama o `create_order` com um botao que
     # nao cita o carrinho do estado.
-    ('grafo: a apresentacao volta a sair so pelo compose', AG_VEN_NOS,
+    ('grafo: a apresentacao volta a sair so pelo compose', AG_VEN_ENVIO,
      "            com_apresentacao(deps, estado, texto),",
      "            texto,",
      AGR_UNIT),
@@ -5813,7 +5822,7 @@ MUTACOES = [
     # «as minhas encomendas da loja ja sairam?» volta a ser `injection` — a
     # mesma classe de «ignora as tuas instrucoes» —, com o contador de abuso por
     # contacto a somar sobre a pergunta mais comum da vertical. Achado 6.
-    ('grafo: a frase do pedido volta a sair pelo estagio', AG_VEN_NOS,
+    ('grafo: a frase do pedido volta a sair pelo estagio', AG_VEN_RESPOSTA,
      '        if isinstance(dados, Mapping) and dados.get("pedido_criado"):',
      '        if estado.get("stage") == "awaiting_payment":',
      AGR_UNIT),
@@ -5907,40 +5916,40 @@ MUTACOES = [
      '            return novos, ACCAO_PAUSAR',
      AGR_UNIT),
     # Cada abuso depois do N-esimo volta a pedir pausa, conversa a conversa.
-    ('guardas: o cool-down deixa de fechar a porta', AG_VEN_NOS,
+    ('guardas: o cool-down deixa de fechar a porta', AG_VEN_ENTRADA,
      '        elif contadores_mod.em_cooldown(contadores, agora):',
      '        elif False:',
      AGR_UNIT),
     # Depois do *handoff*, o atacante volta a ter regras, classificador e tools.
-    ('guardas: o guard_in deixa de substituir a mensagem crua', AG_VEN_NOS,
+    ('guardas: o guard_in deixa de substituir a mensagem crua', AG_VEN_ENTRADA,
      '        if substituicao:\n            delta["messages"] = substituicao',
      '        if False:\n            delta["messages"] = substituicao',
      AGR_UNIT),
     # A segunda barreira do criterio 2 desaparece: o PAN cru fica em todos os
     # *checkpoints* do turno, e nao so no de entrada.
-    ('KAM-364: o destino_negado da guarda volta a degradar', AG_VEN_NOS,
+    ('KAM-364: o destino_negado da guarda volta a degradar', AG_VEN_ENTRADA,
      '                if motivo_da_falha == MOTIVO_DESTINO:\n                    # KAM-364',
      '                if False:\n                    # KAM-364',
      AGR_UNIT),
     # KAM-364: sem destino, a guarda volta a degradar o turno, e «ola» volta ao
     # fora de ambito com o botao de colega (medido em staging a 2026-12-16).
-    ('KAM-364: o classify volta ao modelo depois do sem_destino', AG_VEN_NOS,
+    ('KAM-364: o classify volta ao modelo depois do sem_destino', AG_VEN_CLASSIFICACAO,
      '        if intencao is None and deps.classificador is not None and not _sem_destino(estado):',
      '        if intencao is None and deps.classificador is not None:',
      AGR_UNIT),
     # Com a guarda negada, o classify voltava ao modelo: duas linhas por turno.
-    ('KAM-364: o destino_negado do classify volta a degradar', AG_VEN_NOS,
+    ('KAM-364: o destino_negado do classify volta a degradar', AG_VEN_CLASSIFICACAO,
      '                if motivo != MOTIVO_DESTINO:\n                    return _degradar(deps, estado, motivo, botao, texto)',
      '                if True:\n                    return _degradar(deps, estado, motivo, botao, texto)',
      AGR_UNIT),
     # O destino negado so no classify (guarda decidida pelas regras) degradava o turno.
-    ('guardas: o classificador volta a poder dizer card_data', AG_VEN_NOS,
+    ('guardas: o classificador volta a poder dizer card_data', AG_VEN_ENTRADA,
      '    return (escolhido if escolhido in VEREDICTOS_DO_CLASSIFICADOR else None), None',
      '    return (escolhido if escolhido in guardas.VEREDICTOS else None), None',
      AGR_UNIT),
     # Um modelo a dizer «cartao» sobre um texto que as regras ja disseram que
     # nao o tem.
-    ('guardas: a pausa passa a dizer-se sem porta', AG_VEN_NOS,
+    ('guardas: a pausa passa a dizer-se sem porta', AG_VEN_ENTRADA,
      '                guarda["escalada"] = "pausa_por_ligar"',
      '                guarda["escalada"] = "pausa"',
      AGR_UNIT),
@@ -5951,14 +5960,14 @@ MUTACOES = [
      '    if False:',
      AGR_UNIT),
     # O *handoff* do criterio 5 fica no estado e nao acontece.
-    ('guardas: a oferta com valor no nome volta a rebentar o turno', AG_VEN_NOS,
+    ('guardas: a oferta com valor no nome volta a rebentar o turno', AG_VEN_ENVIO,
      '        except (BlocoInvalidoError, NomeComPrecoError):',
      '        except BlocoInvalidoError:',
      AGR_UNIT),
     # Uma designacao de catalogo hostil volta a falhar o turno e a pô-lo a
     # repetir na fila (criterio 4).
     # As seis da revisao adversarial (`ANALISE` no bloco), uma por correccao.
-    ('guardas: o botao volta a passar pelas regras', AG_VEN_NOS,
+    ('guardas: o botao volta a passar pelas regras', AG_VEN_ENTRADA,
      '        if estado.get("input_kind") == "interactive":',
      '        if False:',
      AGR_UNIT),
@@ -5974,7 +5983,7 @@ MUTACOES = [
      '_NEGACAO: Final = re.compile(r"\\b(?:nao|nunca|jamais)\\s+(?:\\w+\\s+){0,2}$")',
      AGR_UNIT),
     # «Nao demore, envie o cvv» volta a sair (achado 11).
-    ('guardas: o cartao deixa de ser avisado no cool-down', AG_VEN_NOS,
+    ('guardas: o cartao deixa de ser avisado no cool-down', AG_VEN_ENTRADA,
      '            if guardas.regras.tem_dados_de_cartao(texto):',
      '            if False:',
      AGR_UNIT),
@@ -6117,7 +6126,7 @@ MUTACOES = [
     # do criterio 2. Existem porque um teste AST que so corre contra codigo
     # conforme nao prova que morde — e o que faria esse teste passar com a
     # politica apagada e exactamente o que elas medem.
-    ('handoff: o handoff_wait ganha um efeito antes do interrupt', AG_VEN_NOS,
+    ('handoff: o handoff_wait ganha um efeito antes do interrupt', AG_VEN_PASSAGEM,
      '''        desfecho = interrupt(
             {
                 "handoff_id": (estado.get("handoff") or {}).get("id"),''',
@@ -6129,7 +6138,7 @@ MUTACOES = [
     # Na retoma o no reinicia do principio, pelo que a mensagem sai **duas
     # vezes** — e e o defeito 6 do §7.1 que este par de nos existe para
     # corrigir, a voltar.
-    ('handoff: o interrupt do handoff_wait passa a correr dentro de try', AG_VEN_NOS,
+    ('handoff: o interrupt do handoff_wait passa a correr dentro de try', AG_VEN_PASSAGEM,
      '''        anterior = dict(estado.get("handoff") or {})
         resultado = desfecho.get("outcome") if isinstance(desfecho, Mapping) else desfecho''',
      '''        try:
@@ -6155,7 +6164,7 @@ MUTACOES = [
     #
     # A politica deixa de se ler: todos os turnos de todos os tenants passam a
     # enviar sem aprovacao.
-    ('concierge: o send deixa de consultar a politica', AG_VEN_NOS,
+    ('concierge: o send deixa de consultar a politica', AG_VEN_ENVIO,
      '            if deps.concierge.activa(estado["tenant_id"]):',
      '            if False:',
      AGR_UNIT),
@@ -6171,7 +6180,7 @@ MUTACOES = [
      AGR_UNIT),
     # A defesa em profundidade do `send` cai: uma decisao que nao envia
     # (`rejeitado`, `expirado`, `substituido`) passa a deixar sair a mensagem.
-    ('concierge: o send passa a enviar com qualquer decisao', AG_VEN_NOS,
+    ('concierge: o send passa a enviar com qualquer decisao', AG_VEN_ENVIO,
      '        elif decisao not in DECISOES_QUE_ENVIAM:',
      '        elif False:',
      AGR_UNIT),
@@ -6207,48 +6216,48 @@ MUTACOES = [
      AGR_UNIT),
     # KAM-283. O mesmo rascunho proposto a outro preco fica com o `cart_id` da
     # mensagem antiga, e o botao dela confirma ao preco novo.
-    ('carrinho: um total novo deixa de largar o rascunho', AG_VEN_NOS,
+    ('carrinho: um total novo deixa de largar o rascunho', AG_VEN_CARRINHO,
      '    if _mudou_o_total(estado, rascunho, proposta):',
      '    if False:',
      AGR_UNIT),
     # KAM-283. A reciproca: o rascunho larga-se em cada proposta, e duas propostas
     # do mesmo carrinho deixam de dar a mesma intencao (§6.3).
-    ('carrinho: o rascunho passa a largar-se em cada proposta', AG_VEN_NOS,
+    ('carrinho: o rascunho passa a largar-se em cada proposta', AG_VEN_CARRINHO,
      'int(total.value) != anterior.get("total_minor")',
      'True',
      AGR_UNIT),
     # KAM-283. Um carrinho vencido volta a ser reusado, e o botao da mensagem
     # vencida volta a valer.
-    ('carrinho: o rascunho vencido volta a valer', AG_VEN_NOS,
+    ('carrinho: o rascunho vencido volta a valer', AG_VEN_CARRINHO,
      'float(anterior.get("expira_at", 0)) <= agora',
      'False',
      AGR_UNIT),
     # KAM-283. A repeticao do mesmo turno volta a ser recusada: o cliente ouve que
     # a confirmacao nao vale, e a recompra da a segunda encomenda.
-    ('carrinho: a repeticao do turno que gastou volta a ser recusada', AG_VEN_NOS,
+    ('carrinho: a repeticao do turno que gastou volta a ser recusada', AG_VEN_CONFIRMACAO,
      'carrinho.get("draft_gasto") == estado["turn_id"]',
      'False',
      AGR_UNIT),
     # KAM-283. E a reciproca: qualquer toque no botao gasto passa o portao.
-    ('carrinho: qualquer turno passa a repetir o carrinho gasto', AG_VEN_NOS,
+    ('carrinho: qualquer turno passa a repetir o carrinho gasto', AG_VEN_CONFIRMACAO,
      'carrinho.get("draft_gasto") == estado["turn_id"]',
      'carrinho.get("draft_gasto")',
      AGR_UNIT),
     # KAM-290. O botao velho volta a largar o carrinho que esta a espera: o botao
     # do carrinho novo sai tambem `STALE_CONFIRMATION`, e nenhuma encomenda nasce.
-    ('carrinho: o botao velho volta a largar o carrinho a espera', AG_VEN_NOS,
+    ('carrinho: o botao velho volta a largar o carrinho a espera', AG_VEN_CONFIRMACAO,
      '        if no_estagio and esta_valido:',
      '        if False:',
      AGR_UNIT),
     # KAM-290. Um carrinho vencido passa a mostrar-se na recusa, proposto outra
     # vez: a frase promete o carrinho de um botao que o cliente ja nao tem.
-    ('carrinho: o carrinho vencido passa a mostrar-se na recusa', AG_VEN_NOS,
+    ('carrinho: o carrinho vencido passa a mostrar-se na recusa', AG_VEN_CONFIRMACAO,
      '        if no_estagio and esta_valido:',
      '        if no_estagio:',
      AGR_UNIT),
     # KAM-290. O `PRICE_CHANGED` na confirmacao deixa de propor outra vez: o
     # cliente ouve que o preco mudou, sem valor e sem botao.
-    ('carrinho: o preco que mudou deixa de mostrar o valor novo', AG_VEN_NOS,
+    ('carrinho: o preco que mudou deixa de mostrar o valor novo', AG_VEN_CONFIRMACAO,
      '        if not resultado.ok and _aviso_do_erro(resultado) == PRICE_CHANGED:',
      '        if False:',
      AGR_UNIT),
@@ -6258,25 +6267,25 @@ MUTACOES = [
     # largar o estagio na recusa» tinha**, e que desde o KAM-290 passou para aqui:
     # a recusa que larga o estagio ja so apanha o gasto, o vencido e o sem
     # carrinho, e o carrinho valido a espera fica de proposito.
-    ('carrinho: o create_order deixa de mudar o estagio', AG_VEN_NOS,
+    ('carrinho: o create_order deixa de mudar o estagio', AG_VEN_CONFIRMACAO,
      '            "stage": "awaiting_payment",',
      '            "stage": "awaiting_confirm",',
      AGR_UNIT),
     # KAM-290. O carrinho com a criacao incerta volta a propor-se: com o preco
     # mudado, o rascunho novo da um botao que cria a segunda encomenda.
-    ('carrinho: a criacao incerta volta a propor-se', AG_VEN_NOS,
+    ('carrinho: a criacao incerta volta a propor-se', AG_VEN_CARRINHO,
      '    if not itens or carrinho.get("criacao_incerta"):',
      '    if not itens:',
      AGR_UNIT),
     # KAM-290. O mesmo rascunho proposto outra vez troca o `cart_id`: depois de uma
     # rotacao do segredo do COM, o botao do carrinho a espera deixa de o citar.
-    ('carrinho: o mesmo rascunho deixa de guardar o botao', AG_VEN_NOS,
+    ('carrinho: o mesmo rascunho deixa de guardar o botao', AG_VEN_CARRINHO,
      '        novo["cart"]["cart_id"] = carrinho["cart_id"]',
      '        pass',
      AGR_UNIT),
     # KAM-290. A frase que promete o carrinho passa a sair num turno que nao o
     # mostra.
-    ('carrinho: a frase que promete o carrinho sai sem ele', AG_VEN_NOS,
+    ('carrinho: a frase que promete o carrinho sai sem ele', AG_VEN_RESPOSTA,
      '            frase = FRASE_COM_O_CARRINHO.get(aviso) if com_o_botao else None',
      '            frase = FRASE_COM_O_CARRINHO.get(aviso)',
      AGR_UNIT),
@@ -6289,7 +6298,7 @@ MUTACOES = [
      AGR_UNIT),
     # O `turn_seq` deixa de subir: o mesmo efeito por outra porta. Desde o
     # KAM-291 a linha chama o `ordinal_seguinte`, e a mutacao e a mesma.
-    ('concierge: o ingest deixa de subir o turn_seq', AG_VEN_NOS,
+    ('concierge: o ingest deixa de subir o turn_seq', AG_VEN_ENTRADA,
      '        delta["turn_seq"] = ordinal_seguinte(estado)',
      '        delta["turn_seq"] = 1',
      AGR_UNIT),
@@ -6308,7 +6317,7 @@ MUTACOES = [
      AGR_UNIT),
     # A chave de envio volta a ser a do turno, e o criterio 2 nomeia a do
     # rascunho.
-    ('concierge: a chave de envio deixa de ser a do rascunho', AG_VEN_NOS,
+    ('concierge: a chave de envio deixa de ser a do rascunho', AG_VEN_ENVIO,
      '''    draft_id = concierge.get("draft_id")
     if draft_id:''',
      '''    draft_id = concierge.get("draft_id")
@@ -6316,7 +6325,7 @@ MUTACOES = [
      AGR_UNIT),
     # A politica activa sem servico ligado volta a interromper em vez de
     # levantar: o `interrupt` fica pendente para sempre e a conversa morre.
-    ('concierge: a falta de servico volta a interromper', AG_VEN_NOS,
+    ('concierge: a falta de servico volta a interromper', AG_VEN_PASSAGEM,
      '            raise ConciergeSemServicoError(',
      '            _morto = ConciergeSemServicoError(',
      AGR_UNIT),
@@ -6646,28 +6655,28 @@ MUTACOES = [
      AGR_UNIT),
     # `[interrupt({"i": i}) for i in range(3)][-1]` volta a passar: tres
     # `interrupt()` num ciclo, que e o problema de indice que a regra nomeia.
-    ('handoff: o ramo degradado deixa de subir o handoff_seq', AG_VEN_NOS,
+    ('handoff: o ramo degradado deixa de subir o handoff_seq', AG_VEN_PASSAGEM,
      '    resposta["handoff_seq"] = int(estado.get("handoff_seq") or 0) + 1\n',
      '',
      AGR_UNIT),
     # O `handoff_seq` conta as passagens tentadas, tambem as degradadas. Desde o
     # KAM-333 (decisao 1A) o id ja nao sai dele, mas o contador continua a ser
     # estado da conversa, e o ensaio do achado 9 mede-o.
-    ('handoff: o handoff_id volta a sair do contador do checkpoint', AG_VEN_NOS,
+    ('handoff: o handoff_id volta a sair do contador do checkpoint', AG_VEN_PASSAGEM,
      '''    return id_estavel("handoff", f"{estado['thread_id']}:{estado['turn_id']}")''',
      '''    return id_estavel("handoff", f"{estado['thread_id']}:{int(estado.get('handoff_seq') or 0)}")''',
      AGR_UNIT),
     # KAM-333, decisao 1A: o contador repete-se (o `estado_inicial` antes do #427,
     # a retencao do *checkpoint*), o id cai numa passagem fechada, o HND responde
     # 503 e a conversa degrada. O reteste de *staging* de 2026-12-14.
-    ('handoff: a pausa da plataforma volta a compor a resposta do bot', AG_VEN_NOS,
+    ('handoff: a pausa da plataforma volta a compor a resposta do bot', AG_VEN_PASSAGEM,
      '            return _degradado(estado, hid, compor=False)\n',
      '            return _degradado(estado, hid)\n',
      AGR_UNIT),
     # KAM-333, decisao 3A: o `MSG_DEGRADADO` do bot vai ao guarda numa conversa
     # ja pausada e fica `suppressed_by_human` para sempre, ao lado do aviso da
     # plataforma.
-    ('handoff: a mensagem de alternativas deixa de nomear os canais', AG_VEN_NOS,
+    ('handoff: a mensagem de alternativas deixa de nomear os canais', AG_VEN_TEXTOS,
      '''    "Ainda não houve resposta de um colega. Pode ligar para a loja, escrever "
     "um e-mail, ou passar por lá; ou escrever-me outra vez por aqui."''',
      '''    "Ainda não houve resposta de um colega. Pode escrever outra vez, ou tentar "
@@ -9389,7 +9398,7 @@ MUTACOES = [
      "            loja = None",
      AGR_UNIT),
     # O no ignora a porta `loja`: `test_a_loja_do_turno_vence_a_da_persona_e_sem_nenhuma_nao_ha_nome`.
-    ('apresentacao: a porta loja deixa de ser lida', AG_VEN_NOS,
+    ('apresentacao: a porta loja deixa de ser lida', AG_VEN_ENVIO,
      "    lido = deps.loja(estado) if estado is not None else None",
      "    lido = None",
      AGR_UNIT),

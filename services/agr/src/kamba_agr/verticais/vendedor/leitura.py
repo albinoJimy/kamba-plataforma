@@ -1,0 +1,324 @@
+"""O que a mensagem do cliente quer dizer, por regras e sem modelo.
+
+As regras do `classify` ficam juntas porque a ordem delas **e** a decisao: parti-las
+por etapa escondia a prioridade de umas sobre as outras.
+
+## De onde vem o texto do cliente, e o que isso deixa em divida
+
+O contrato `agent_invocation` (§3.13) nao leva o corpo da mensagem: o AGR
+recebe identificadores. O grafo le o texto da janela `messages` do estado, que e
+o que o §12 manda guardar, e **quem a enche e quem invoca o grafo**. Desde o
+KAM-186 o processo invoca-o (`kamba_agr/grafos.py`). A janela chegava vazia ate
+a decisao 1 do fundador de 2026-11-19 (bloco do KAM-217): o texto fica numa
+fonte persistida (`platform.agent_messages`), a invocacao leva o `message_id`, e
+o executor poe o texto na janela pela via unica, redigido, antes do `ainvoke`.
+Grava-o o painel desde o KAM-223 e o CHR, para uma mensagem `text` do WhatsApp,
+desde o KAM-232. Um turno sem `message_id` (uma foto, um audio, um toque) chega
+sem texto.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from typing import Any, Final
+
+from .apoio import _mensagens_deste_turno, _ultima_resposta, numero_do_pedido
+from .pagamento import declarou_pagamento
+from .quantidade import PALAVRAS_DE_QUANTIDADE, comeca_por_quantidade, ler_quantidade
+
+
+def _texto_do_turno(estado: Mapping[str, Any]) -> str:
+    """O texto do cliente **deste** turno: vazio num turno de botao.
+
+    KAM-341 (defeito 2, CONFIRMADO no *checkpoint* de staging): num toque a
+    janela nao traz mensagem nova (so uma `text` traz `message_id`, KAM-232), e
+    o `_texto_do_cliente` devolvia a ultima frase guardada — a de ontem. As
+    regras davam `comprar` e o `cart_build` mostrava um carrinho antigo. O
+    Dono ja estava protegido (o `_botao_do_turno` dele, achado 2 do KAM-211).
+    """
+    if estado.get("input_kind") == "interactive":
+        return ""
+    return _texto_a_tratar(estado)
+
+
+#: O que, depois de um «cancelar» no mesmo lote, e um pedido novo. Sem o `encomenda` nem
+#: o `pagamento_estado`: «cancela» e «a minha encomenda» sao um cancelamento em duas partes.
+#: Um «ja paguei» e um numero de pedido contam (`_fala_de_um_pedido`).
+_RECOMECA: Final = ("humano", "info_loja", "comprar", "preco_stock", "produto")
+
+
+def _fala_de_um_pedido(texto: str) -> bool:
+    """Se a mensagem declara um pagamento ou traz o numero de um pedido."""
+    return declarou_pagamento(texto) or numero_do_pedido(texto) is not None
+
+
+def _separar_o_pedido_da_compra(textos: list[str]) -> tuple[bool, list[str]]:
+    """Num lote com um pagamento (ou um pedido por consultar) e uma compra, o primeiro.
+
+    Um turno trata um assunto, e o dinheiro ja pago vem primeiro. A compra nao se perde
+    calada: o `order_status` diz para a repetir (`COMPRA_POR_REPETIR`).
+    """
+    if len(textos) < 2:
+        return False, textos
+    pedidos = [t for t in textos if _fala_de_um_pedido(t)]
+    resto = "\n".join(t for t in textos if not _fala_de_um_pedido(t))
+    if pedidos and (intencao_por_regras(resto) == "comprar" or compra_pela_quantidade(resto)):
+        return True, pedidos
+    return False, textos
+
+
+def _separar_o_cancelamento(estado: Mapping[str, Any]) -> tuple[bool, list[str]]:
+    """Se o lote largou o carrinho **e pediu outra coisa a seguir**, e o que ficou por tratar.
+
+    «cancela» e «quero 2 da azul», no mesmo lote: responder so ao «cancela» deixava a compra
+    sem resposta (I1), e tratar so a compra deixava o carrinho antigo. Vale o ultimo
+    cancelamento, e um pedido so conta se vier **depois** dele.
+    """
+    textos = _mensagens_deste_turno(estado)
+    for i in range(len(textos) - 1, -1, -1):
+        if pediu_cancelamento(textos[i]):
+            resto = textos[i + 1 :]
+            junto = "\n".join(resto)
+            if resto and (
+                intencao_por_regras(junto) in _RECOMECA
+                or compra_pela_quantidade(junto)
+                or any(_fala_de_um_pedido(t) for t in resto)
+            ):
+                return True, resto
+            break
+    return False, textos
+
+
+def _texto_a_tratar(estado: Mapping[str, Any]) -> str:
+    """O que o turno tem para tratar, uma mensagem por linha (KAM-426).
+
+    Num toque nao ha mensagem nova, e e a ultima frase guardada, como o
+    `_texto_do_cliente`: quem nao a quer pergunta ao `_texto_do_turno`.
+    """
+    return "\n".join(_separar_o_pedido_da_compra(_separar_o_cancelamento(estado)[1])[1])
+
+
+#: As frases que **oferecem** um colega, e que por isso levam o botao
+#: `falar_com_humano` (KAM-341, defeito 1; §9.2 e C8). «Passar a conversa a um
+#: colega» nao casa de proposito: e o anuncio de uma passagem, nao uma oferta.
+_OFERECE_COLEGA: Final = re.compile(
+    r"(?:falar com|passar a) um colega|colega pode ajudar", re.IGNORECASE
+)
+
+
+def oferece_um_colega(texto: str) -> bool:
+    """Se o texto oferece ao cliente um colega da loja."""
+    return bool(_OFERECE_COLEGA.search(texto))
+
+
+#: O «sim» a oferta de um colega. **So a mensagem inteira**, e so depois de uma
+#: resposta nossa que o ofereceu **numa pergunta**: e isso que nao reabre o
+#: achado 13 — «quero comprar uma camisa para o meu colega» nao e uma resposta
+#: curta a uma oferta —, e que impede um «ok» ao `MSG_NAO_ENTENDI`, que nao
+#: pergunta nada, de abrir uma passagem (achado 3 da revisao do KAM-341).
+_SIM_A_OFERTA: Final = re.compile(
+    r"^\W*(?:sim|pode ser|claro|ok|quero|(?:um |o )?colega|sim,? (?:por favor|quero|pode ser|(?:um |o )?colega))\W*$"
+)
+_CORTESIA: Final = re.compile(r"^\W*(?:por favor|pfv|se faz favor|(?:muito )?obrigad[oa])?\W*$")
+
+
+def aceitou_o_colega(estado: Mapping[str, Any], texto: str) -> bool:
+    """Se o cliente respondeu «sim» (ou «colega») a uma oferta nossa de colega."""
+    from ...validador.normalizacao import sem_acento
+
+    oferta = _ultima_resposta(estado).rstrip()
+    return (
+        # Por mensagem (KAM-426): «sim» e «por favor» chegam no mesmo lote. O resto tem de
+        # ser cortesia: «sim» e «quero comprar 2 camisas» e uma compra.
+        any(_SIM_A_OFERTA.search(sem_acento(linha.lower())) for linha in texto.split("\n"))
+        and all(
+            _SIM_A_OFERTA.search(sem_acento(linha.lower()))
+            or e_saudacao(linha)
+            or _CORTESIA.match(sem_acento(linha.lower()))
+            for linha in texto.split("\n")
+        )
+        and oferece_um_colega(oferta)
+        and oferta.endswith("?")
+    )
+
+
+#: As regras do `classify`, **pela ordem em que correm**, e a ordem e a decisao:
+#: «quero falar com uma pessoa sobre o preco» e um pedido de humano e nao uma
+#: pergunta de preco. O §15.1 manda as regras primeiro e o modelo so se elas nao
+#: decidirem, e e por isso que a lista e curta — cada padrao que entra aqui e um
+#: caso que o modelo deixa de ver, e tambem um caso que ninguem reve.
+#: O que se conta e nao se compra: «manda 2 fotos», «preciso de 5 minutos».
+_NAO_SE_VENDE: Final = (
+    r"fotos?|fotografias?|imagens?|imagem|videos?|minutos?|min|horas?|dias?|semanas?|meses|"
+    r"pessoas?|clientes?|perguntas?|duvidas?|vezes|desculpas?|informac\w+|coisas?|questoes"
+)
+
+#: KAM-426. Um verbo de pedir e um numero: «quero 200», «queria duas», «manda 3 dúzias». O
+#: «um»/«uma» so com o «quero», como ate aqui: «preciso de uma ajuda» nao e uma compra.
+_PEDE_UNIDADES: Final = (
+    r"\b(?:quero|queria|queremos|preciso de|precisamos de|manda|mande|da-me)\s+"
+    r"(?:(?:mais|so|apenas|umas|uns)\s+)*"
+    rf"(?:\d+x?|{'|'.join(sorted(PALAVRAS_DE_QUANTIDADE - {'um', 'uma', 'e'}))})\b"
+    # Nem o que se conta e nao se compra, nem o que ja se pagou: «quero 2 camisas, ja paguei».
+    rf"(?!\s+(?:{_NAO_SE_VENDE})\b)(?![\s\S]*\b(?:paguei|transferi)\b)"
+)
+_REGRAS_DE_INTENCAO: Final = (
+    # **O `humano` exige que a pessoa seja o objecto do pedido**, e nao uma
+    # mencao. A revisao adversarial mediu o custo da versao larga (achado 13):
+    # «quero comprar uma camisa azul **para o meu colega**» saia como `humano` e
+    # ia a *handoff* — e `colega` e uma palavra das nossas proprias mensagens
+    # estaticas.
+    # KAM-341 (defeito 4): «quero falar com dono» caia em `produto`. O dono e a
+    # loja entram **so como objecto do «falar com»**, pela mesma regra do
+    # achado 13: «para o meu colega» e «da loja» continuam a nao ser `humano`.
+    ("humano", r"\b(?:falar com (?:uma |um |o |a )?(?:pessoa|humano|atendente|alguem|colega|dono|dona|loja)|atendente|operador|funcionari\w*)\b"),
+    ("info_loja", r"\b(?:horario|aberto|fecha\w*|morada|endereco|onde (?:fica|estao|e))\b"),
+    # **O `comprar` vem antes do `encomenda` e do `pagamento_estado`**, e exige
+    # um verbo de compra ou um determinante depois do «quero»: um `quero` nu
+    # apanhava «quero saber da minha encomenda». E o `entrega` solto saiu do
+    # `encomenda` — «quero comprar duas camisas, a entrega e em casa?» e uma
+    # compra, nao uma pergunta sobre uma encomenda.
+    ("comprar", r"\b(?:comprar|compro|levar|levo|encomendar|adiciona\w*|quero (?:um|uma))\b|" + _PEDE_UNIDADES),
+    ("preco_stock", r"\b(?:preco|precos|custa|quanto|stock|unidades|disponivel)\b"),
+    ("encomenda", r"\b(?:(?:meu|minha|o|a) (?:pedido|encomenda)|encomendas?\b.{0,12}\b(?:ja|sai|chegou)|pedido [A-Za-z0-9-]+)\b"),
+    # KAM-318: o «transferi» e o «depositei» sao declaracoes de pagamento, e vao
+    # ao `order_status` como o «paguei».
+    ("pagamento_estado", r"\b(?:pagamento|paguei|pago|referencia|transferenc\w*|transferi|depositei)\b"),
+    ("produto", r"\b(?:tem|teem|vendem|procuro|ha|quero)\b"),
+)
+_INTENCAO_COMPILADA: Final = tuple(
+    (nome, re.compile(padrao, re.IGNORECASE)) for nome, padrao in _REGRAS_DE_INTENCAO
+)
+
+#: O cancelamento **escrito**, que o botao nao cobre.
+#:
+#: A revisao adversarial mediu o que faltava (achado 3): o `_botao_do_turno` so
+#: devolve algo quando `input_kind == "interactive"`, pelo que um cliente que
+#: **escreva** `cancelar` — a palavra exacta que esta no botao — caia em `outro`,
+#: recebia o texto de fora de ambito, e o carrinho e o `stage` ficavam
+#: intactos. O botao `confirm:{cart_id}` da mensagem anterior continua no ecra
+#: do WhatsApp e continuava a valer ate ao TTL. Tres turnos medidos: uma
+#: encomenda criada **depois** de o cliente ter cancelado.
+_CANCELAMENTO: Final = re.compile(
+    r"\b(?:cancela\w*|anula\w*|desist\w*|nao quero|ja nao quero|deixa estar|esquece o pedido)\b",
+    re.IGNORECASE,
+)
+
+
+def pediu_cancelamento(texto: str) -> bool:
+    """Se o cliente pediu para largar o carrinho, por palavras."""
+    from ...validador.normalizacao import sem_acento
+
+    return bool(_CANCELAMENTO.search(sem_acento(texto.lower())))
+
+
+def intencao_por_regras(texto: str) -> str | None:
+    """A intencao que as regras decidem, ou `None` se nenhuma decidir."""
+    from ...validador.normalizacao import sem_acento
+
+    normalizado = sem_acento(texto.lower())
+    for nome, padrao in _INTENCAO_COMPILADA:
+        if padrao.search(normalizado):
+            return nome
+    return None
+
+
+#: KAM-358. Uma mensagem que e **so** saudacao: «ola», «bom dia», «oi, tudo
+#: bem?», «boa tarde mano». **Comeca sempre por uma saudacao**: «tudo bem» a meio
+#: da conversa e «esta bem», e nao saudacao (achado 8 da revisao). Ancorada nas
+#: duas pontas: «ola, tem carregadores?» segue as regras de sempre. Compara-se sem
+#: acentos e com as letras repetidas encolhidas («olaa», «bom diaaa»).
+_SAUDACAO: Final = re.compile(
+    r"^\W*(?:ola|oi|ole|boas|bom dia|boa tarde|boa noite|salve|hello|hi|hey)\b"
+    r"(?:\W*(?:ola|oi|bom dia|boa tarde|boa noite|tudo bem|tudo bom|tudo certo|"
+    r"como esta|como vai|e ai|consigo|contigo|mano|mana|amigo|amiga|senhor|"
+    r"senhora|chefe|irmao|irma|mais velho|pessoal)\b)*\W*$"
+)
+
+
+def e_saudacao(texto: str) -> bool:
+    """Se a mensagem e so uma saudacao (KAM-358)."""
+    from ...validador.normalizacao import sem_acento
+
+    encolhido = re.sub(r"([a-z])\1+", r"\1", sem_acento(texto.lower()))
+    return bool(_SAUDACAO.match(encolhido.strip()))
+
+
+#: KAM-358. As palavras de um pedido de compra que **nao** nomeiam artigo:
+#: «quero comprar 1», «levo esse», «sim, quero duas». Uma palavra fora desta
+#: lista (e que nao seja so digitos) e um artigo nomeado — «tv», «pc» e «ps5»
+#: tambem (achado 1 da revisao) — e a pesquisa que o nao encontrou continua a
+#: dizer `NOT_FOUND`.
+_SEM_ARTIGO: Final = frozenset(
+    "quero queria comprar compro levar levo encomendar encomendo adiciona "
+    "adicionar mais esse essa este esta isso isto desse dessa deste desta entao "
+    "sim pode ser favor por pfv um uma dois duas tres quatro cinco seis sete oito "
+    "nove dez unidade unidades caixa caixas par pares mesmo mesma tambem agora "
+    "ele ela dele dela artigo produto ok okay quantidade o a os as de do da dos "
+    "das e me eu se so no na pra para com faz favor ja manda mande preciso queremos "
+    "apenas umas uns ou sao seriam ate cerca unid dessas desses destas destes delas deles".split()
+) | PALAVRAS_DE_QUANTIDADE
+
+
+def nomeia_artigo(texto: str) -> bool:
+    """Se o texto nomeia um artigo, por exclusao das palavras de compra (KAM-358)."""
+    from ...validador.normalizacao import sem_acento
+
+    palavras = re.findall(r"[a-z0-9]+", sem_acento(texto.lower()))
+    return any(
+        not re.fullmatch(r"x?\d+x?", p) and p not in _SEM_ARTIGO for p in palavras
+    )
+
+
+#: KAM-358. Um pedido de compra sem artigo que **so** a oferta anterior completa:
+#: «quero esse», «sim, quero», «levo», ou um numero solto depois do passo seguinte
+#: (achado 3 da revisao). As regras davam-nos a `produto` ou a nada.
+_COMPRA_DA_OFERTA: Final = re.compile(
+    r"^\W*(?:\d{1,4}|(?:sim|ok|okay|quero|queria|levo|pode ser)\b.*)\W*$", re.DOTALL
+)
+
+
+def sem_acento_minusculo(texto: str) -> str:
+    from ...validador.normalizacao import sem_acento
+
+    return sem_acento(texto.lower()).strip()
+
+
+#: Uma mensagem que pergunta em vez de pedir: «2 camisas quanto custam?», «tem 3 dessas».
+_PERGUNTA: Final = re.compile(
+    r"\?|\b(?:precos?|custa\w*|quanto\w*|tem|teem|ha|vendem|disponivel|stock|saber)\b"
+)
+
+#: Uma mensagem que fala de uma compra ja feita, ou de outra coisa: «2 camisas vieram
+#: rasgadas», «3 vezes tentei ligar», «10 clientes reclamaram». Nao e uma compra nova.
+_NAO_E_PEDIDO: Final = re.compile(
+    r"\b(?:nao|nunca|cheg\w+|vieram|veio|vinham|rasgad\w*|errad\w*|estragad\w*|partid\w*|"
+    r"defeit\w*|troc\w+|devol\w+|reclam\w*|receb\w*|falt\w+|problema\w*|querem|tentei|liguei|"
+    r"comprei|encomendei|paguei|estou|estao)\b"
+    # Contado, e nao so dito: «bom dia» nao e «3 dias».
+    rf"|\b(?:\d+|{'|'.join(sorted(PALAVRAS_DE_QUANTIDADE - {'e'}))})\s+(?:{_NAO_SE_VENDE})\b"
+)
+_PEDE_ARTIGO: Final = re.compile(r"\b(?:quero|queria|queremos|preciso|precisamos)\b")
+
+
+def compra_pela_quantidade(texto: str) -> bool:
+    """Se o texto e uma compra porque diz o artigo **e** quantos (KAM-426).
+
+    «200 camisas azuis» nao tem verbo, e «quero a camisa azul» seguido de «duas» so tem o
+    «quero», que as regras dao a `produto`. Uma pergunta nao e compra.
+    """
+    normalizado = sem_acento_minusculo(texto)
+    return (
+        not _PERGUNTA.search(normalizado)
+        and not _NAO_E_PEDIDO.search(normalizado)
+        and nomeia_artigo(texto)
+        and (
+            comeca_por_quantidade(texto)
+            or (
+                # Mais de uma: «preciso de uma prenda» e uma pergunta, e «uma» e artigo.
+                bool(_PEDE_ARTIGO.search(normalizado))
+                and (ler_quantidade(texto).valor or 0) > 1
+            )
+        )
+    )

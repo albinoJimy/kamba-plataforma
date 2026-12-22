@@ -11,7 +11,7 @@ vez de o descobrir pelo silencio do assistente.
 
 A linha escreve-se pelo proprio `renderizar` (bloco `item`), e o veredicto e o do
 proprio `veredicto_de_saida`, com os mesmos `skus` e `designacoes` que o Vendedor
-lhe passa (`vendedor/nos.py`, `guard_out`). Os `dominios_permitidos` ficam na
+lhe passa (`vendedor/envio.py`, `guard_out`). Os `dominios_permitidos` ficam na
 omissao, que e o que o Vendedor corre hoje: ninguem os preenche. Nenhuma regra
 da guarda se repete aqui; se a guarda mudar, o aviso muda com ela.
 

@@ -1,27 +1,27 @@
 """As portas do *handoff* e a excepcao que o grafo apanha (KAM-034).
 
 Sem dependencias para dentro do AGR: e o que permite ao
-`verticais/vendedor/nos.py` importar daqui sem o caminho inverso existir. Um
+`verticais/vendedor/passagem.py` importar daqui sem o caminho inverso existir. Um
 modulo de portas que importe o que implementa as portas e um ciclo a espera de
 quem acrescentar a segunda vertical.
 
 ## Porque e que a `HandoffIndisponivel` passou a viver aqui
 
-O KAM-031 definiu-a em `verticais/vendedor/nos.py`, que e onde ela era usada —
+O KAM-031 definiu-a em `verticais/vendedor/nos.py` (hoje partido por etapas, KAM-427), que e onde ela era usada —
 e estava certo enquanto o unico codigo que a levantava fosse o que a apanhava.
 Deixou de ser: quem a levanta e o `ServicoDeHandoff`, que e **partilhado** pelas
 duas verticais (§5.4, a «regra de dois»), e a identidade da classe importa — um
 `except HandoffIndisponivel` no no so apanha a excepcao se for a **mesma**
 classe, e nao uma com o mesmo nome.
 
-As duas alternativas eram piores. Importar o `nos.py` do Vendedor para dentro do
+As duas alternativas eram piores. Importar os nos do Vendedor para dentro do
 servico arrastava o grafo inteiro — o LangGraph, o validador, a ToolLayer — para
 o caminho de `/internal/resume`, que nao tem grafo nenhum pela frente; e deixar
 cada vertical com a sua classe dava duas excepcoes com o mesmo nome e um
 `except` que cala uma delas, que e a classe de defeito que nao da erro.
 
-O nome continua importavel de `verticais.vendedor.nos` — e o **mesmo objecto**,
-reexportado la —, pelo que nada do que o KAM-031 escreveu muda de forma. O
+Quem a apanha (`verticais.vendedor.passagem` e `.entrada`) importa daqui o **mesmo
+objecto**, pelo que nada do que o KAM-031 escreveu muda de forma. O
 `Protocol` `PortaDeHandoff` ficou onde estava, porque uma implementacao nao
 precisa de o importar para o satisfazer: a tipagem e estrutural.
 """
