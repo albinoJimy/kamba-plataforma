@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Core de Comércio |
-| Versão | 1.45 |
+| Versão | 1.46 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -14,25 +14,25 @@
 
 ## 1. Visão do Epic
 
-O **Core de Comércio (COM)** é o registo de produtos, encomendas, stock e reservas de que os agentes dependem para nunca inventarem preços, disponibilidades ou totais (ADR-007). Os agentes não falam com o Medusa: falam com a TLS, que chama a porta `CommerceRegistry`; trocar o Registo (Medusa puro + `merchant_id`, ou registo próprio mínimo) não toca nos agentes, no PAY nem no EVT. A máquina de estados da encomenda e a idempotência vivem no esquema `platform`, não no Registo. O COM inclui ainda o módulo **`servicos`** (agenda, serviços, marcações), indispensável para a vertical Serviços provar a regra de dois (ADR-012).
+O **Core de Comércio (COM)** é o registo de produtos, encomendas, stock e reservas de que os agentes dependem para nunca inventarem preços, disponibilidades ou totais (ADR-007). Os agentes não falam com o Medusa: falam com a TLS, que chama a porta `CommerceRegistry`; o Registo do Piloto é o registo próprio no esquema `platform` (D3, fechada a 2026-12-22 pela opção C, variante `platform`; KAM-381), e trocá-lo não toca nos agentes, no PAY nem no EVT. A máquina de estados da encomenda e a idempotência vivem no esquema `platform`, não no Registo. O COM inclui ainda o módulo **`servicos`** (agenda, serviços, marcações), indispensável para a vertical Serviços provar a regra de dois (ADR-012).
 
 O epic abre com um **spike de 5 dias** (KAM-041) com critérios de aceitação numéricos e uma matriz de 60 testes de isolamento entre vendedores, porque o Medusa v2 não é multi-tenant nativo (NÃO VERIFICADO) e o Mercur teve falhas de autorização entre vendedores corrigidas a 2026-10-08 (CONFIRMADO, E4). O Mercur fica fora do Piloto. O resto do epic constrói sobre a decisão D3: porta e adaptador (KAM-042), preço opaco e stock não-garantido (KAM-043), encomendas (KAM-044), reservas com expiração (KAM-045), criação idempotente de pedido (KAM-046), módulo `servicos` (KAM-047), lembretes (KAM-048), Catálogo AI (KAM-049), estados adicionais (KAM-050) e o contrato de leitura para o índice (KAM-051). Nunca há fundos de terceiros no COM (ADR-004): reembolsos são manuais.
 
-Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-014. São **21 tickets** com bloco neste ficheiro, mais dezassete que vivem em `tickets/` (o [KAM-381](tickets/KAM-381.md) e os dezasseis abertos pela ANALISE-56): ao todo, 11 na **Fase 0** (KAM-041 a KAM-047, esqueleto andante, e o KAM-176, o KAM-178, o KAM-179 e o KAM-381, acrescentados depois) e 27 na **Fase 1** (KAM-048 a KAM-051, e o KAM-202, o KAM-204, o KAM-279, o KAM-282, o KAM-324, o KAM-331, o KAM-334, o KAM-382, o KAM-388 a KAM-399 e o KAM-406 a KAM-408, acrescentados depois). Piloto = só Fluxo A: `origem = 'plataforma'`, PME light e encomendas multi-vendedor ficam no DDL mas não entram em produção (ADR-011). A documentação oficial do Medusa v2 não foi acessível na pesquisa de 8 de Outubro de 2026 (E4 §6): o que é dito sobre capacidades do Medusa é hipótese a validar no spike, não facto.
+Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-014. São **21 tickets** com bloco neste ficheiro, mais dezoito que vivem em `tickets/` (o [KAM-381](tickets/KAM-381.md), os dezasseis abertos pela ANALISE-56 e o [KAM-417](tickets/KAM-417.md)): ao todo, 12 na **Fase 0** (KAM-041 a KAM-047, esqueleto andante, e o KAM-176, o KAM-178, o KAM-179, o KAM-381 e o KAM-417, acrescentados depois) e 27 na **Fase 1** (KAM-048 a KAM-051, e o KAM-202, o KAM-204, o KAM-279, o KAM-282, o KAM-324, o KAM-331, o KAM-334, o KAM-382, o KAM-388 a KAM-399 e o KAM-406 a KAM-408, acrescentados depois). Piloto = só Fluxo A: `origem = 'plataforma'`, PME light e encomendas multi-vendedor ficam no DDL mas não entram em produção (ADR-011). A documentação oficial do Medusa v2 não foi acessível na pesquisa de 8 de Outubro de 2026 (E4 §6): o que é dito sobre capacidades do Medusa é hipótese a validar no spike, não facto.
 
 ---
 
 ## 2. Critérios de Saída do Epic
 
-- [ ] Decisão D3 escrita e assinada (Arquitecto de Plataforma e Responsável de Segurança): AC-1..AC-7 do spike verdes para a opção escolhida, ADR-003 actualizado, custo do fallback estimado em dias-pessoa.
-- [ ] Suite ISO-01..60 no CI com **0** passes indevidos (≥ 60 casos) e repetida a cada actualização do Medusa; consulta com `tenant_id` de outro tenant devolve 0 linhas em todas as tabelas com `tenant_id`.
+- [ ] Decisão D3 escrita e assinada (Arquitecto de Plataforma e Responsável de Segurança): **a decisão e as assinaturas estão feitas; a prova da opção no `platform` não**. Fechada a 2026-12-22 pela opção C, variante `platform`, ratificada pelo fundador, que assumiu os dois papéis e assinou ([KAM-381](tickets/KAM-381.md)); ADR-003 e D3 actualizados (`../docs/tecnica/00_Arquitectura_Solucao.md` 1.11). *Como ficou o resto da letra:* os AC-1..AC-7 do spike mediam o Medusa, e o vermelho do AC-1 (ISO-15) foi uma das razões da escolha; com a C, o isolamento e a sobrevenda provam-se no `platform` pelos dois critérios seguintes, que estão abertos, e esta caixa marca-se com eles. O custo do fallback deixou de se estimar: a C é o `platform` que já corre, e não o esquema `commerce` de 2–3 semanas (`../docs/tecnica/03_Core_Comercio_Medusa.md` §4.1).
+- [ ] Suite ISO-01..60 no CI com **0** passes indevidos (≥ 60 casos) e repetida a cada actualização do Medusa (sem Medusa no Piloto desde a D3, 2026-12-22, a frase reescreve-se no KAM-417); consulta com `tenant_id` de outro tenant devolve 0 linhas em todas as tabelas com `tenant_id`.
 - [ ] 1.000 tentativas paralelas de reserva sobre stock 10 em stock `garantido` produzem **0** reservas acima do stock; 50 repetições concorrentes de `createOrder` com o mesmo `intent_key` produzem **1** encomenda.
 - [ ] Toda a transição de `orders_mirror` fora de `order_state_graph` é rejeitada pelo *trigger*; a transição para `paga` só é aceite com `causa.evento_id` de evento autenticado ou confirmação manual auditada.
 - [ ] Libertação de reserva após `expires_at` com p99 ≤ 60 s; reserva de encomenda já paga (callback atrasado) nunca é libertada (consulta final ao PAY); divergência Registo ↔ espelho aberta > 5 min = 0.
 - [ ] Módulo `servicos`: 1.000 tentativas concorrentes de marcar o mesmo recurso e intervalo produzem **1** marcação; lembrete T−24 h enviado por mensagem livre (janela aberta) ou *template utility* (janela fechada), sem duplicados.
 - [ ] Catálogo AI: foto → rascunho p95 ≤ 20 s (medido), custo ≤ US$ 0,02 por produto, **0** publicações sem `OwnerConfirmation`, nenhuma imagem enviada a LLM fora de Angola sem destino autorizado.
 - [ ] `platform.v_oferta_viva` com teste de contrato e de isolamento; nenhum preço ou stock em índice ou embedding (ADR-007). (O esquema `com` não existe; a escolha e a razão estão no Contexto do KAM-051.)
-- [ ] Teste de CI falha o *build* se `medusa-config` activar `rbac`, `auth-oidc` ou `policies` (AC-7).
+- [ ] Teste de CI falha o *build* se `medusa-config` activar `rbac`, `auth-oidc` ou `policies` (AC-7). Sem Medusa no Piloto (D3, 2026-12-22), o destino deste critério e do `lint_arch medusa` que o impõe é decisão do fundador no [KAM-417](tickets/KAM-417.md).
 
 ---
 
@@ -78,6 +78,7 @@ Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-01
 | [KAM-406](tickets/KAM-406.md) | O ciclo de preparação depois do pagamento: em preparação, em conferência e pronta para levantamento, quem dispara cada transição, e os avisos ao cliente | feature | L | P1 | KAM-050 |
 | [KAM-407](tickets/KAM-407.md) | O comprovativo da venda ao cliente: um recibo não fiscal com a encomenda, as linhas, o valor pago e a data | feature | S | P2 | KAM-406 |
 | [KAM-408](tickets/KAM-408.md) | A entrega física e a conclusão: em trânsito, entregue com o registo da recepção, falha de entrega com reagendamento, e o fecho da conversa | feature | L | P1 | KAM-406, KAM-395 |
+| [KAM-417](tickets/KAM-417.md) | Retirar o Medusa do Piloto: renomear o adaptador do COM, dar destino às colunas `medusa_*` e tirar a base `kamba_medusa` | chore | L | P1 | KAM-381 |
 
 ---
 
@@ -3667,14 +3668,14 @@ Independente, sobre a `cd56d21e`, só de leitura. Nenhuma ligação sem nome que
 
 | # | Risco / item | Estado | Ligação | Tratamento no epic |
 |---|---|---|---|---|
-| R1 | Medusa v2 sem isolamento por tenant suficiente; multi-tenancy nativa | NÃO VERIFICADO | D3; KAM-041, KAM-042 | Spike com ISO-01..60; encapsulamento; RLS no `platform`; fallback C |
-| R2 | Reservas do Medusa sem TTL nativo e atómicas sob concorrência (documentação não acedida) | NÃO VERIFICADO | D3; KAM-041, KAM-045 | AC-3 e AC-6 no spike; expiração e atomicidade nossas |
-| R3 | Deriva de licença do Medusa (Enterprise desde 2026-08-11); custo da licença Enterprise | CONFIRMADO / NÃO VERIFICADO (custo) | D3; KAM-041, KAM-042 | AC-7 no CI; permissões por tenant na nossa API; não contornar a licença |
-| R4 | Mercur: falhas de autorização entre vendedores até 2026-10-08; payout só Stripe Connect (Angola NÃO VERIFICADO) | CONFIRMADO / NÃO VERIFICADO | D3, D2; KAM-041 | Fora do Piloto; reavaliar com a mesma suite ISO e revisão independente |
+| R1 | Medusa v2 sem isolamento por tenant suficiente; multi-tenancy nativa | Fechado (D3, opção C, 2026-12-22): sem multi-tenancy nativa e ISO-15 vermelho, CONFIRMADOS no spike | D3; KAM-041, KAM-381 | O Medusa sai do Piloto; o isolamento é a RLS `FORCE` e o filtro do `repo-base` no `platform` (ISO-01..60 contra ele); retirada no KAM-417 |
+| R2 | Reservas do Medusa sem TTL nativo e atómicas sob concorrência | Fechado (D3, opção C, 2026-12-22): sem TTL e sobrevenda na camada do módulo, CONFIRMADOS no spike | D3; KAM-041, KAM-045 | Reserva e expiração são do `platform` (revisão `0033`, `stock_reservations`); a escrita da quantidade espera pela 5B do KAM-277 |
+| R3 | Deriva de licença do Medusa (Enterprise desde 2026-08-11); custo da licença Enterprise | Fechado (D3, opção C, 2026-12-22) | D3; KAM-041, KAM-417 | Sem Medusa no Piloto; o destino do AC-7 e do `lint_arch medusa` é do KAM-417 |
+| R4 | Mercur: falhas de autorização entre vendedores até 2026-10-08; payout só Stripe Connect (Angola NÃO VERIFICADO) | CONFIRMADO / NÃO VERIFICADO | D3, D2; KAM-041 | Fora do Piloto, e a D3 (opção C, 2026-12-22) não o reabre; se a D2 abrir o Fluxo B, reavaliar com a mesma suite ISO e revisão independente |
 | R5 | Imagens de produto com pessoas enviadas a LLM de visão no estrangeiro | A confirmar por parecer | D1, D9; KAM-049 | Gate de transferência por tenant; EXIF removido; fila humana |
 | R6 | Local do *object storage* para fotos | Decidida: SeaweedFS (D6, fechada a 2026-12-05 por SeaweedFS) | D6; KAM-049 | `StorageProvider` (KAM-011); decisão acompanha D1 |
 | R7 | Prazo óptimo de reserva (24–72 h) e comportamento do facilitador (`valid_until`, callback atrasado) | Hipótese | D4; KAM-045 | Parâmetros *proposta*; calibrar no Piloto; consulta final ao PAY |
-| R8 | Persistência da agenda do vertical Serviços: `../docs/tecnica/03` não especifica o módulo `servicos` | Decisão aberta | D3; KAM-047 | DDL *proposta*, a ratificar em `../docs/tecnica/03`; restrição de exclusão a validar |
+| R8 | Persistência da agenda do vertical Serviços: `../docs/tecnica/03` não especifica o módulo `servicos` | Desenho escrito (`../docs/tecnica/03` §5.7, KAM-047); a D3 fechou a 2026-12-22 | D3; KAM-047 | A agenda vive no nosso Postgres, como o resto do registo próprio, e a D3 pela opção C não a muda; o DDL continua *proposta* até ser ratificado no `../docs/tecnica/03` |
 | R9 | Prazo de retenção fiscal e anonimização compatível; direito de desistência de 7 dias úteis em compras por WhatsApp | NÃO VERIFICADO / INDÍCIO | KAM-104; KAM-050 | Parâmetros por tenant sem valor assumido; estados existem, prazos não |
 | R10 | Enquadramento BNA do modelo facilitador e reembolsos manuais | A confirmar por parecer | D8; KAM-050 | Reembolsos sempre manuais, fora da plataforma; sem `refund`/`payout` no COM |
 | R11 | Aplicabilidade do template `pt_PT` para Angola e aprovação do `lembrete_marcacao` pela Meta | NÃO VERIFICADO | KAM-048, KAM-101 | Usar `pt_PT`; bloquear envio sem estado `APPROVED`; alerta ao dono |
@@ -3931,8 +3932,8 @@ Medido na árvore do ramo `feature/KAM-332-fact-stock`, sobre a `publico/main` e
 
 | Papel | Nome | Assinatura | Data |
 |---|---|---|---|
-| Arquitecto de Plataforma |  |  |  |
-| Responsável de Segurança |  |  |  |
+| Arquitecto de Plataforma | Fundador (assume o papel) | Assina a D3 (KAM-381); não aprova o resto do epic | 2026-12-22 |
+| Responsável de Segurança | Fundador (assume o papel) | Assina a D3 (KAM-381); não aprova o resto do epic | 2026-12-22 |
 | Responsável de Produto |  |  |  |
 
 ---
@@ -3987,3 +3988,4 @@ Medido na árvore do ramo `feature/KAM-332-fact-stock`, sobre a `publico/main` e
 | 1.43 | Dezembro 2026 | O ticket foi escrito como KAM-332 e renumerado na integração para KAM-334, porque a `main` tomou o KAM-332 (KAM-248) e o KAM-333 (KAM-329); a emenda do dicionário passou de 1.173 a 1.175. **KAM-334 entregue**, com a decisão A do fundador (2026-12-10) escrita no Contexto: a `OfferView` leva o `stockQuantidade` e o `stockReservada` só num `garantido` que declarou a quantidade (emenda 1.175), e o `get_price_stock` real faz da diferença o *fact* `stock`, que o cliente ouve como «N unidades». Critérios marcados e verificação acrescentada. | Equipa KAMBÁ |
 | 1.44 | Dezembro 2026 | **KAM-381** acrescentado, como proposta ao fundador e sem decisão: fechar a D3 pela opção C (registo próprio no `platform`) em vez da B que o KAM-041 recomendou. O `Bloqueia` do KAM-041 ganha o KAM-381, e o §1 passa a contá-lo à parte dos 21 blocos deste ficheiro (11 na Fase 0). E três números do bloco do KAM-041 passam a bater com o relatório do spike (`../docs/spikes/KAM-041-medusa.md` §5 e §6): a reconciliação do AC-5 é de 0,972 s, e não 1,5 s; o AC-8 vermelho é o p95 de 1.344,8 ms, e não 929 ms, o limite inferior da variação que a mesma célula do AC-8 cita, sem fonte no relatório; e a matriz tem 58 verdes, e não 57. Nenhuma caixa muda. | Equipa KAMBÁ (redigido por agente) |
 | 1.45 | Dezembro 2026 | **KAM-382, KAM-388, KAM-389, KAM-390, KAM-391, KAM-392, KAM-393, KAM-394, KAM-395, KAM-396, KAM-397, KAM-398, KAM-399, KAM-406, KAM-407, KAM-408 acrescentados** (fase 1, P por decisão do fundador de 2026-12-22), da análise requisito a requisito do fluxo de vendas pelo WhatsApp (`../docs/analises/ANALISE-56-fluxo-de-vendas-vendedor.md`). O `Bloqueia` do KAM-050 ganha o KAM-406. | Equipa KAMBÁ (redigido por agente) |
+| 1.46 | Dezembro 2026 | Escrita como 1.45 e renumerada na integração, depois do KAM-417 a KAM-416 (#509), com o ticket da retirada a passar de KAM-417 a KAM-417. **KAM-381 decidido**: a D3 fecha a 2026-12-22 pela opção C, variante `platform` (decisão do fundador, «ratifico a opção C do KAM-381»), e o fundador assina os dois papéis da Carta §4.2 («Assumo os dois papéis»). O critério de saída da D3 regista a decisão e as assinaturas e fica por marcar até à prova no `platform`, o da suite ISO e o do AC-7 ganham a nota do que muda sem Medusa, os riscos R1–R3 fecham e o R4 e o R8 dizem o que a decisão lhes faz, e a Tabela de aprovação regista as duas assinaturas só para a D3. **KAM-417 acrescentado** (D2, «Retirar já»), não implementado: a retirada do Medusa, com duas decisões no bloco (as colunas `medusa_*` e o `lint_arch medusa`). O `Bloqueia` do KAM-381 ganha o KAM-417, e o §1 conta-os à parte (12 na Fase 0). | Fundador (2026-12-22) |
