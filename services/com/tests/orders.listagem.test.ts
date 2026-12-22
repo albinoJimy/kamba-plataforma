@@ -24,6 +24,7 @@ import {
   LIMITE_POR_OMISSAO,
   SQL_LISTAR,
   SQL_VISTA,
+  SQL_VISTA_POR_NUMERO,
   TABELA_DAS_DIVERGENCIAS,
   TABELA_DO_ESPELHO,
   TABELA_DO_REGISTO,
@@ -97,6 +98,10 @@ function baseDeEnsaio(linhas: readonly ReturnType<typeof linha>[]) {
       // em `$2` e o `SQL_LISTAR` tem lá o `estado`, pelo que uma base que lesse
       // `parametros[1]` como estado em ambos filtrava o `getOrder` por um
       // estado que é um UUID — e devolvia zero linhas sempre.
+      if (sql === SQL_VISTA_POR_NUMERO) {
+        saida = saida.filter((l) => l.numero_publico === parametros[1]);
+        return { rows: saida.map(({ _tenant, ...resto }) => resto) };
+      }
       if (sql === SQL_VISTA) {
         saida = saida.filter((l) => l.id === parametros[1]);
         return { rows: saida.map(({ _tenant, ...resto }) => resto) };
@@ -527,6 +532,27 @@ test("o getOrder le pelo SQL_VISTA e devolve a OrderView do §3.2", async () => 
   assert.equal(r.valor.totalMinor, 1_250_000n);
   assert.equal(r.valor.criadoAt, "2026-11-01T10:00:00.000Z");
   assert.equal(vistos[0]?.sql, SQL_VISTA);
+});
+
+test("KAM-426: o getOrder aceita o numero publico, em qualquer caixa, so no tenant do ctx", async () => {
+  const minha = { ...linha(1), numero_publico: "K7H3Q1AB" };
+  const { cliente, vistos } = baseDeEnsaio([minha]);
+  for (const numero of ["K7H3Q1AB", "k7h3q1ab"]) {
+    const r = await getOrder(leitura(cliente), numero);
+    assert.equal(r.tipo === "ok" && r.valor.orderId, minha.id);
+  }
+  assert.deepEqual([...new Set(vistos.map((v) => v.sql))], [SQL_VISTA_POR_NUMERO]);
+  assert.deepEqual([...new Set(vistos.map((v) => v.parametros[1]))], ["K7H3Q1AB"]);
+
+  const deB = baseDeEnsaio([{ ...linha(1, TENANT_B), numero_publico: "K7H3Q1AB" }]);
+  assert.deepEqual(await getOrder(leitura(deB.cliente), "K7H3Q1AB"), { tipo: "erro", erro: "NOT_FOUND" });
+});
+
+test("KAM-426: o que nao tem a forma do numero nao vai a base", async () => {
+  // As quatro letras fora do alfabeto de Crockford, um a menos e um a mais.
+  for (const mau of ["K7H3Q1AI", "K7H3Q1AL", "K7H3Q1AO", "K7H3Q1AU", "K7H3Q1A", "K7H3Q1ABC", "ABC-123"]) {
+    assert.deepEqual(await getOrder(leitura(CLIENTE_PROIBIDO), mau), { tipo: "erro", erro: "VALIDATION_ERROR" });
+  }
 });
 
 test("um order_id que nao e UUID e VALIDATION_ERROR, sem ir a base", async () => {

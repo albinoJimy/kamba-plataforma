@@ -251,6 +251,14 @@ function ctxDoPedido(
   };
 }
 
+/**
+ * As unidades de uma linha do carrinho (KAM-426). ***Proposta***, a calibrar: apanha um
+ * engano de digitação, e quem limita uma compra é o stock e o tecto em dinheiro. O mesmo
+ * número está no contrato da *tool* (`QUANTIDADE_MAXIMA`, `tls/vendedor.py` do AGR), que
+ * recusa antes de cá chegar.
+ */
+export const QUANTIDADE_MAXIMA_POR_LINHA = 9_999;
+
 /** O rascunho do carrinho que o corpo descreve, ou `null`. */
 function rascunhoDoCorpo(
   corpo: Record<string, unknown>,
@@ -273,6 +281,7 @@ function rascunhoDoCorpo(
     const qty = (item as Record<string, unknown>)["qty"];
     if (typeof sku !== "string" || sku.length === 0) return null;
     if (!Number.isInteger(qty) || (qty as number) < 1) return null;
+    if ((qty as number) > QUANTIDADE_MAXIMA_POR_LINHA) return null;
     resolvidas.push({ sku, qty: qty as number });
   }
   return {

@@ -1148,14 +1148,26 @@ passava, e o caso que o quebrava não estava no conjunto —, mas o primeiro nom
 uma classe que este serviço vai encontrar outra vez:
 
 **Um argumento inventado não é um número afirmado, e a camada de citação não o
-vê.** O `quantidade_pedida` lia qualquer número de um ou dois dígitos no texto do
+vê.** O `quantidade_pedida` (hoje `ler_quantidade`) lia qualquer número de um ou dois dígitos no texto do
 cliente, pelo que «quero comprar a camisa azul **número 5**» dava um carrinho de
 cinco camisas. O total que sai disso é um *fact* do backend, com proveniência
 perfeita: o `validate` confronta o texto com os *facts* e **tudo bate**. O erro
 está no argumento que o nó escolheu, e nenhuma barreira do ADR-007 olha para esse
 lado. A regra passa a ser a mesma que o KAM-032 pagou para as palavras de número:
 um número só é quantidade quando uma palavra o reclama (`quero N`, `N unidades`),
-e dois candidatos a discordar voltam a um.
+e dois candidatos a discordar **perguntam-se** (KAM-426: até ali voltavam a um).
+
+**O que o KAM-426 acrescenta.** A leitura está em `vendedor/quantidade.py` e tem três
+respostas: sem quantidade (é uma, e o resumo di-lo), percebida («200», «duas», «3 dúzias»,
+«vinte e cinco»), e dúvida, que pergunta. O resumo que o cliente confirma escreve a
+quantidade do *fact* `qty`. Um lote coalescido (§15.1) lê-se inteiro, pelos ids do
+`mensagens_do_turno`, e o estado de um pedido consulta-se pelo `numero_publico`, que é o
+que o cliente tem. Um lote com «já paguei»
+(ou o número de um pedido) e uma compra trata o primeiro e pede que a compra se repita. Acima
+de 9 999 unidades por linha (*proposta*; era 99) o cliente ouve-o e pode falar com a loja.
+**Limites:** um número sozinho numa segunda mensagem («camisa azul», «38») pergunta-se, porque
+pode ser o tamanho; as verticais Serviços e Dono continuam a ler só a última
+mensagem do lote, e um carrinho leva um artigo: «2 camisas e 3 calças» pergunta.
 
 Os outros dois: um `cancelar` **escrito** deixava o carrinho de pé — o
 cancelamento entrava só pelo botão, e o botão que fica no ecrã do WhatsApp
@@ -2281,3 +2293,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.27 | 2026-11-24 | KAM-250 | §5 (a tabela das guardas do ADR-002): o egresso do AGR deixa de ser `destinos: []` — lê as chaves virtuais do LiteLLM do projecto Doppler delas, pelo `proxy-saida`, por decisão do fundador de 2026-11-24 (`adr/ADR-L002-injeccao-de-segredos.md` §7, *proposta*). |
 | 1.28 | 2026-11-30 | KAM-264 | §5: de `tools/`, a imagem do AGR traz o `kamba_yaml.py`, que o gateway de LLM lê no arranque com os dois ficheiros de `llm/`. |
 | 1.29 | 2026-12-02 | KAM-284 | O sexto bloco do *renderer*, `referencia_pagamento`, na secção dos blocos: serve o aviso da referência por evento; o modo determinístico ainda não o usa |
+| 1.30 | 2026-12-22 | KAM-426 | §7-F: a leitura da quantidade (`vendedor/quantidade.py`), a pergunta quando há dúvida, a quantidade no resumo, o lote coalescido lido inteiro e o pedido consultado pelo `numero_publico`, com os limites |

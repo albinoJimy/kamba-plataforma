@@ -141,6 +141,10 @@ VIOLACOES: Final = (ENTITLEMENT_DENIED, TOOL_NOT_ALLOWED, TENANT_MISMATCH)
 #: cobranca. Nao e dinheiro: o valor da mesma cobranca e um `total`. So os
 #: produz a leitura do `eventos/encomenda.py`, e so o bloco
 #: `referencia_pagamento` do *renderer* os escreve.
+#:
+#: **O `qty` e o nono** (KAM-426): as unidades de uma linha do carrinho que o COM
+#: acabou de calcular, com o `sku` da linha. Produz-o o `propose_cart`, a par do
+#: `total`: e o que deixa o resumo dizer a quantidade que o total ja traz dentro.
 KINDS: Final = (
     "price",
     "stock",
@@ -150,6 +154,7 @@ KINDS: Final = (
     "count",
     "payment_entity",
     "payment_reference",
+    "qty",
 )
 
 

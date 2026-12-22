@@ -82,6 +82,7 @@ export {
   SQL_RETOMAR_INTENCAO,
   SQL_TRANSITAR,
   SQL_VISTA,
+  SQL_VISTA_POR_NUMERO,
 } from "./consultas.ts";
 
 export { destinosDe, lerGrafo, transicaoPermitida } from "./graph.ts";
@@ -206,6 +207,7 @@ export {
   OCTETOS_DA_ASSINATURA,
   cifrarCursor,
   comoVista,
+  eNumeroPublico,
   filtroLido,
   getOrder,
   lerCursor,

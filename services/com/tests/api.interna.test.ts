@@ -42,6 +42,7 @@ import {
   ESTADO_POR_ERRO,
   ROTAS,
   type DependenciasDaApi,
+  QUANTIDADE_MAXIMA_POR_LINHA,
 } from "../src/api/interna.ts";
 import { TIPO_DE_CONTEUDO } from "../src/metricas.ts";
 import { METRICAS_DA_GUARDA, comTenant } from "@kamba/core-ts/tenant_guard";
@@ -566,6 +567,7 @@ test("o propose-cart recusa um rascunho sem identidade, sem chamar o modulo", as
     { contact_id: CONTACTO, draft_id: "d1", draft_version: 1, entrega_modo: "aviao", linhas: [{ sku: "s", qty: 1 }] },
     { contact_id: CONTACTO, draft_id: "d1", draft_version: 1, entrega_modo: "levantamento", linhas: [] },
     { contact_id: CONTACTO, draft_id: "d1", draft_version: 1, entrega_modo: "levantamento", linhas: [{ sku: "s", qty: 0 }] },
+    { contact_id: CONTACTO, draft_id: "d1", draft_version: 1, entrega_modo: "levantamento", linhas: [{ sku: "s", qty: QUANTIDADE_MAXIMA_POR_LINHA + 1 }] },
     { contact_id: "nao-e-uuid", draft_id: "d1", draft_version: 1, entrega_modo: "levantamento", linhas: [{ sku: "s", qty: 1 }] },
   ];
   for (const corpo of incompletos) {
