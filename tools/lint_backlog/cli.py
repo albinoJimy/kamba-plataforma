@@ -837,8 +837,8 @@ def verificar(raiz: Path, minimo: int = modelo.MINIMO_DE_BLOCOS,
         if controlo.descongelada:
             achados.append(
                 f'{controlo.ficheiro}: o «Controlo de versões» esta congelado na '
-                f'{controlo.congelada} e tem uma linha de versao depois dela. '
-                'A alteracao '
+                f'{controlo.congelada}, e a tabela nao acaba nessa versao ou tem '
+                'linhas de versao por baixo da frase. Uma alteracao '
                 'vai para um fragmento sem numero em '
                 f'`{fragmentos.caminho_de(controlo.ficheiro)}`, e o cabecalho '
                 'fica na versao congelada.')

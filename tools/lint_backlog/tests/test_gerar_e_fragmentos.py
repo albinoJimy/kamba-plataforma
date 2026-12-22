@@ -136,7 +136,7 @@ class TestCongelada(Base):
         conjunto.congelada = {'specs/INDICE.md': '1.1'}
         achados = self.achados(self.escrever(conjunto))
         self.assertEqual(len(achados), 1, achados)
-        self.assertIn('congelado na 1.1 e tem uma linha', achados[0])
+        self.assertIn('congelado na 1.1, e a tabela nao acaba', achados[0])
         self.assertIn('specs/versoes/specs/INDICE/', achados[0])
 
     def test_uma_linha_escrita_depois_da_frase_tambem_falha(self) -> None:
@@ -153,6 +153,19 @@ class TestCongelada(Base):
         achados = self.achados(pasta)
         self.assertEqual(len(achados), 1, achados)
         self.assertIn('congelado na 1.1', achados[0])
+
+    def test_uma_linha_por_baixo_com_numero_antigo_tambem_falha(self) -> None:
+        """A `1.0` por baixo da frase nao sobe o maximo, e conta na mesma."""
+        conjunto = Conjunto()
+        conjunto.versoes = {'specs/INDICE.md': ['1.0', '1.1']}
+        conjunto.cabecalhos = {'specs/INDICE.md': '1.1'}
+        conjunto.congelada = {'specs/INDICE.md': '1.1'}
+        pasta = self.escrever(conjunto)
+        indice = pasta / 'specs/INDICE.md'
+        indice.write_bytes((indice.read_text(encoding='utf-8')
+                            + '\n| 1.0 | Dezembro 2026 | Por baixo. | Equipa |\n'
+                            ).encode('utf-8'))
+        self.assertEqual(len(self.achados(pasta)), 1)
 
 
 class TestFragmentos(Base):
@@ -212,6 +225,11 @@ class TestFragmentos(Base):
     def test_sem_autor_nem_aprovacao_falha(self) -> None:
         self.fragmento(cabecalho=f'ticket: {kam(2)}\ndata: 2026-10-19\n')
         self.um_achado('falta `autor` ou `aprovacao`')
+
+    def test_campo_repetido_falha(self) -> None:
+        self.fragmento(cabecalho=(
+            f'ticket: {kam(2)}\nticket: {kam(2)}\ndata: 2026-10-19\nautor: x\n'))
+        self.um_achado('aparece duas vezes')
 
     def test_campo_desconhecido_falha(self) -> None:
         self.fragmento(cabecalho=(

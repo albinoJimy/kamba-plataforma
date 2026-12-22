@@ -53,7 +53,7 @@ def caminho_de(documento: str) -> str:
 
 def _cabecalho(texto: str) -> tuple[dict[str, str], str] | None:
     """`({campo: valor}, corpo)`, ou `None` se nao abrir com `---`."""
-    linhas = texto.split('\n')
+    linhas = texto.removeprefix('\ufeff').split('\n')
     if not linhas or linhas[0].strip() != '---':
         return None
     try:
@@ -68,6 +68,8 @@ def _cabecalho(texto: str) -> tuple[dict[str, str], str] | None:
         if m is None:
             campos.setdefault('\0ilegivel', linha)
             continue
+        if m[1] in campos:
+            campos.setdefault('\0repetido', m[1])
         campos[m[1]] = m[2]
     return campos, '\n'.join(linhas[fim + 1:])
 
@@ -111,6 +113,10 @@ def verificar(raiz: Path, tickets: set[str], congelados: set[str],
             achados.append(
                 f'{rel}: linha de cabecalho ilegivel: '
                 f'{campos.pop(chr(0) + "ilegivel")!r} (a forma e `campo: valor`)')
+        if '\0repetido' in campos:
+            achados.append(
+                f'{rel}: o campo `{campos.pop(chr(0) + "repetido")}` aparece duas '
+                'vezes no cabecalho; so o ultimo seria lido')
         for campo in sorted(set(campos) - CONHECIDOS):
             achados.append(
                 f'{rel}: campo desconhecido `{campo}` (os campos sao '

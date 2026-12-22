@@ -76,6 +76,11 @@ class Controlo:
     #: o que vem depois deixa de ser lido (o `docs/ci.md` teve assim 42 linhas,
     #: da 1.46 a 1.87, que nenhum gate conferia, ate ao KAM-419).
     maxima_no_resto: tuple[int, int] | None = None
+    #: Quantas linhas `| N.M |` estao escritas por baixo da frase de
+    #: congelamento. Qualquer uma e achado, seja qual for o numero: uma `1.2`
+    #: por baixo de uma tabela congelada na 1.83 nao e da tabela e a sequencia
+    #: nao a ve (revisao adversarial do KAM-419).
+    linhas_depois_da_frase: int = 0
 
     @property
     def descongelada(self) -> bool:
@@ -86,6 +91,8 @@ class Controlo:
         """
         if self.congelada is None:
             return False
+        if self.linhas_depois_da_frase:
+            return True
         maior = max(self.versoes + ((self.maxima_no_resto,)
                                     if self.maxima_no_resto else ()))
         return f'{maior[0]}.{maior[1]}' != self.congelada
@@ -180,6 +187,7 @@ def ler_documento(caminho: Path, raiz: Path) -> Controlo | None:
             f'{em_texto.group(1)}`); nao se adivinha qual manda')
     campo = em_tabela or em_texto
     congeladas = CONGELADA.findall(texto)
+    frase = CONGELADA.search(texto)
     if len(congeladas) > 1:
         raise ControloIlegivel(
             f'{rel}: tem {len(congeladas)} frases «Tabela congelada na …»; a '
@@ -191,7 +199,9 @@ def ler_documento(caminho: Path, raiz: Path) -> Controlo | None:
         congelada=congeladas[0] if congeladas else None,
         maxima_no_resto=max(
             ((int(a), int(b)) for a, b in
-             LINHA_DE_VERSAO.findall(texto[achado.start():])), default=None))
+             LINHA_DE_VERSAO.findall(texto[achado.start():])), default=None),
+        linhas_depois_da_frase=(len(LINHA_DE_VERSAO.findall(texto[frase.end():]))
+                                if frase else 0))
 
 
 def ficheiros(raiz: Path, padroes=PADROES) -> list[Path]:
