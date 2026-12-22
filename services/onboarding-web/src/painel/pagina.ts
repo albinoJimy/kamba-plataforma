@@ -31,7 +31,7 @@
  * das 23h30 de Luanda no dia seguinte da lista e no dia certo do filtro.
  */
 
-import type { DefinicaoDaLoja } from "@kamba/core-ts/definicoes";
+import { type DefinicaoDaLoja, definicoesLigadas } from "@kamba/core-ts/definicoes";
 import type { CanalDoDono } from "@kamba/core-ts/dono";
 
 import { cabecalhos } from "../pagina.ts";
@@ -128,11 +128,13 @@ td,th{text-align:left;padding:6px 4px;border-bottom:1px solid #eee}
 }
 
 function moldura(nonce: string, titulo: string, corpo: string, guiao = ""): string {
+  // KAM-425: sem a flag a página dá 503, e o menu não a mostra.
+  const definicoes = definicoesLigadas(process.env) ? '<a href="/painel/definicoes">Definições</a>' : "";
   return `<!doctype html>
 <html lang="pt-AO"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapar(titulo)} — KAMBÁ</title>${estilo(nonce)}</head>
-<body><nav><a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a><a href="/painel/canal">Canal</a><a href="/painel/social">Social</a><a href="/painel/definicoes">Definições</a>
+<body><nav><a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a><a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${definicoes}
 <form method="post" action="/painel/sair"><button type="submit">Sair</button></form></nav>
 <h1>${escapar(titulo)}</h1>
 ${corpo}${guiao}</body></html>`;

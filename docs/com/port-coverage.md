@@ -5,15 +5,13 @@
 | Ticket | KAM-042 — Porta `CommerceRegistry` e adaptador (critério 6) |
 | Fonte normativa | [`specs/EPIC-04_Core_Comercio.md`](../../specs/EPIC-04_Core_Comercio.md), bloco KAM-042 |
 | Contrato | [`docs/tecnica/03_Core_Comercio_Medusa.md`](../tecnica/03_Core_Comercio_Medusa.md) §3.2 |
-| Código | [`services/com/src/port/contrato.ts`](../../services/com/src/port/contrato.ts), [`services/com/src/adapters/medusa/`](../../services/com/src/adapters/medusa/) |
-| Registo activo | **opção B** (Medusa puro + módulo `merchant`) — *recomendação* do KAM-041, **não ratificada** (D3) |
+| Código | [`services/com/src/port/contrato.ts`](../../services/com/src/port/contrato.ts), [`services/com/src/adapters/registo_proprio/`](../../services/com/src/adapters/registo_proprio/) |
+| Registo activo | **opção C, variante `platform`**: o registo próprio em Postgres. D3 fechada pelo fundador a 2026-12-22 ([KAM-381](../../specs/tickets/KAM-381.md)) |
 
-> **Nada está ratificado.** A opção B é a recomendação do spike KAM-041
-> (2026-10-27). A decisão D3 em
-> [`docs/tecnica/00`](../tecnica/00_Arquitectura_Solucao.md) §13.3 diz, por
-> escrito, que «falta a assinatura do Arquitecto de Plataforma e do Responsável
-> de Segurança, e a ratificação do fundador». O ADR-003 continua a nomear a
-> opção C como *fallback*, e este documento não o contradiz.
+> **O Medusa sai do Piloto** (KAM-417). O adaptador chamou-se `adapters/medusa`
+> até 2026-12-22. As menções ao Medusa que restam abaixo são históricas
+> (a avaliação do spike KAM-041, a razão de cada linha à data) ou das colunas
+> `medusa_*`, que o mesmo ticket apaga.
 
 ---
 
@@ -29,9 +27,9 @@ resultado honesto dele e não uma entrega a meio: o ticket entrega a **porta**, 
 barreira de isolamento e a *pipeline*; cada método é de um ticket a jusante. O
 que o KAM-042 entrega e que **não** é adiado está no §3.
 
-**Hoje são cinco**, depois do KAM-043 (três do catálogo) e do KAM-178 (quatro:
+**Depois passaram a cinco**, com o KAM-043 (três do catálogo) e o KAM-178 (quatro:
 o fluxo do dono, a primitiva de transição e as duas leituras). A forma do `xfail
-strict` do critério 6 continua a valer para esses cinco, e o KAM-043
+strict` do critério 6 vale hoje só para o `createOrder` (KAM-045), e o KAM-043
 acrescentou-lhe a peça que faltava: uma **partição** afirmada num teste — os
 doze da porta são exactamente os **onze** implementados mais o que tem ticket
 dono, sem sobreposição. Sem ela, a lista dos implementados podia crescer e os
@@ -101,7 +99,7 @@ não vivem dentro do adaptador.
 | A API interna recusa sem credencial | `api/interna.ts` → `credencialValida` | `tests/api.interna.test.ts`: as dezoito rotas sem cabeçalho dão **401** (sete do KAM-178, duas do painel do KAM-099, as duas leituras do KAM-190, o `screen` do KAM-222, as duas do catálogo do dono do KAM-119, o contacto da encomenda do KAM-206, a referência de pagamento do KAM-284 e as duas das definições da loja do KAM-425), e cinco credenciais erradas — entre elas a **do AGR** — dão 401 também. A comparação é em tempo constante (`timingSafeEqual`) |
 | `merchant_id` do `platform.tenants` e nunca de um argumento | `repo-base/index.ts` → `idsDoRegisto` | `tests/repo-base.test.ts`: um tenant com a coluna a `NULL` falha fechado |
 | Nenhuma consulta ao Registo sem o filtro | `repo-base/index.ts` → `repoBase` | `tests/repo-base.test.ts`: a consulta recusada **não chega** à base |
-| Canal e localização por tenant, idempotentes | `adapters/medusa/provisionamento.ts` | `tests/provisionamento.test.ts`: a ordem, a idempotência e o `UPDATE` que só preenche o vazio |
+| Canal e localização por tenant, idempotentes | `adapters/registo_proprio/provisionamento.ts` | `tests/provisionamento.test.ts`: a ordem, a idempotência e o `UPDATE` que só preenche o vazio |
 
 ## 4. O `xfail strict`, e porque não é um `todo`
 
@@ -126,8 +124,8 @@ NOT_FOUND, nunca a linha de B. E actualiza docs/com/port-coverage.md.
 
 | Casos | Estado | Onde |
 |---|---|---|
-| ISO-09 (sem `tenantId`) | **verde**, nos doze métodos — e nos sete ligados o caso mede, com um cliente que explode se lhe falarem, que o `exigirCtx` continua a correr **antes** da transacção | `tests/port.iso.test.ts` |
-| ISO-01..08 (`ctx` de A sobre ids de B) | **medidos nos onze implementados.** Nos três do KAM-043: `ctx` de A sobre o `sku` de B devolve a oferta de A e nunca a de B, e um tenant sem a oferta devolve `NOT_FOUND` e não uma vista vazia. Nos quatro do KAM-178: a asserção é **o tenant que foi ao predicado** — com o `ctx` de A sobre ids de B, o único `tenant_id` que a base vê é o de A —, e o `getOrder` de uma encomenda de outro tenant dá `NOT_FOUND` e não `TENANT_MISMATCH`, porque distingui-los era um oráculo. Nos cinco que restam continuam **não medidos**, pela razão de sempre | `tests/port.iso.test.ts`, `tests/orders.listagem.test.ts`; `xfail strict` para os cinco |
+| ISO-09 (sem `tenantId`) | **verde**, nos doze métodos — e nos onze ligados o caso mede, com um cliente que explode se lhe falarem, que o `exigirCtx` continua a correr **antes** da transacção | `tests/port.iso.test.ts` |
+| ISO-01..08 (`ctx` de A sobre ids de B) | **medidos nos onze implementados.** Nos três do KAM-043: `ctx` de A sobre o `sku` de B devolve a oferta de A e nunca a de B, e um tenant sem a oferta devolve `NOT_FOUND` e não uma vista vazia. Nos quatro do KAM-178: a asserção é **o tenant que foi ao predicado** — com o `ctx` de A sobre ids de B, o único `tenant_id` que a base vê é o de A —, e o `getOrder` de uma encomenda de outro tenant dá `NOT_FOUND` e não `TENANT_MISMATCH`, porque distingui-los era um oráculo. No `createOrder`, o único que resta, continua **não medido**, pela razão de sempre | `tests/port.iso.test.ts`, `tests/orders.listagem.test.ts`; `xfail strict` para o `createOrder` |
 | ISO-10 (filtro vazio, cursor forjado, `OR`) | **medido, nos três casos** (KAM-178), e cada um com asserção própria: filtro vazio é `VALIDATION_ERROR` e não «lista tudo» (e um cursor sozinho não conta como filtro); cinco formas de cursor forjado são `VALIDATION_ERROR`, **incluindo um cursor legítimo de outro tenant**, que é o caso que o `tenant_id` dentro do HMAC existe para fechar; e quatro injecções de `OR`/`;` nos dois filtros são `VALIDATION_ERROR`. **E nenhuma das três chega à base:** o cliente de ensaio explode se lhe falarem, e há um caso que afirma que as três não emitiram consulta nenhuma com as linhas de outro tenant presentes | `tests/orders.listagem.test.ts`; `tests/port.iso.test.ts` |
 | ISO-11..32 (Store API, Admin API, *query graph*) | **medidos só no KAM-041**, e o **ISO-15 está vermelho lá**: a Store API serviu a encomenda de um tenant a uma chave publicável de outro. Exigem um Medusa a correr, e não há nenhum em `infra/compose/` | `spikes/medusa-d3/resultados/iso.json` |
 | ISO-33..38 (colisão de SKU entre tenants) | **medidos nas duas metades pelo KAM-043**: que o mesmo texto de `sku` em dois tenants são duas linhas independentes (a chave é `(tenant_id, sku)`), e que nenhum dos dois vê a do outro. A metade das **reservas** que a matriz do §4.4 define continua por medir, e é do **KAM-045** | `db/tests_produtos/test_isolamento.py`; `tests/port.iso.test.ts` |
@@ -139,7 +137,8 @@ NOT_FOUND, nunca a linha de B. E actualiza docs/com/port-coverage.md.
 
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
-| 1.12 | Dezembro 2026 | **KAM-425.** A API interna passa de dezasseis a **dezoito** rotas: a `/internal/store-settings` e a `/internal/update-store-setting`, as definições da loja. A escrita só aceita o actor `dono`; com a flag `KAMBA_DEFINICOES_DA_LOJA` desligada as duas dão 501. Não são métodos da porta. | Equipa KAMBÁ (redigido por agente) |
+| 1.13 | Dezembro 2026 | **KAM-425.** A API interna passa de dezasseis a **dezoito** rotas: a `/internal/store-settings` e a `/internal/update-store-setting`, as definições da loja. A escrita só aceita o actor `dono`; com a flag `KAMBA_DEFINICOES_DA_LOJA` desligada as duas dão 501. Não são métodos da porta. | Equipa KAMBÁ (redigido por agente) |
+| 1.12 | Dezembro 2026 | **KAM-417**, critério 1. O adaptador muda de `adapters/medusa` para `adapters/registo_proprio`, e a linha «Registo activo» passa a dizer a decisão da D3 (KAM-381). A tabela dos doze não muda. | Equipa KAMBÁ (redigido por agente) |
 | 1.11 | Dezembro 2026 | **KAM-284.** A API interna passa de quinze a **dezasseis** rotas: a `/internal/order-payment-reference`, a leitura da referência de pagamento de uma encomenda para o consumidor de eventos do AGR (só o actor `agente`, sem telefone). | Equipa KAMBÁ |
 | 1.10 | Novembro 2026 | **KAM-206.** A API interna passa de catorze a **quinze** rotas: o `order-contact` (o contacto de uma encomenda ao dono, mascarado, decifrado como `kamba_identity` com a linha de `audit_log` na transacção da decifra; decisão do fundador de 2026-11-20). | Equipa KAMBÁ |
 | 1.9 | Novembro 2026 | **KAM-119.** A API interna passa de doze a **catorze** rotas: o `upsert-product-draft` (o `upsertProductDraft` da porta, que nunca publica) e o `publish-product` (o `assertPublishable` do KAM-088 e o `publishProduct` do módulo com o `nome` conferido sob a tranca). | Equipa KAMBÁ |

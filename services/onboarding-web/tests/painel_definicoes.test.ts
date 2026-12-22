@@ -230,6 +230,21 @@ test("o cliente do COM: o tenant vai no cabeçalho, e a flag desligada lá (501)
   assert.equal(vistos[1]?.corpo["valor"], null);
 });
 
+test("o menu só mostra as definições com a flag ligada", async () => {
+  const antes = process.env["KAMBA_DEFINICOES_DA_LOJA"];
+  const { app } = montar();
+  const menu = async () => (await (await app.request(get())).text()).includes('<a href="/painel/definicoes">');
+  try {
+    delete process.env["KAMBA_DEFINICOES_DA_LOJA"];
+    assert.equal(await menu(), false);
+    process.env["KAMBA_DEFINICOES_DA_LOJA"] = "ligada";
+    assert.equal(await menu(), true);
+  } finally {
+    if (antes === undefined) delete process.env["KAMBA_DEFINICOES_DA_LOJA"];
+    else process.env["KAMBA_DEFINICOES_DA_LOJA"] = antes;
+  }
+});
+
 test("o guião compila", () => {
   assert.doesNotThrow(() => new vm.Script(GUIAO_DAS_DEFINICOES));
 });

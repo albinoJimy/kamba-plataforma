@@ -36,9 +36,10 @@ versao: "1.0.0"
 definicoes:
   # Quanto tempo sem o dono escrever devolve a conversa ao Assistente, quando o
   # cliente escreve. A omissao e a do `docs/tecnica/01` §10.2. O minimo impede o
-  # Assistente de se meter a meio de uma resposta do dono; o maximo garante que o
-  # cliente nao fica preso numa conversa que o dono abandonou (invariante I2), e
-  # cabe com folga na janela de 24 h da Meta.
+  # Assistente de se meter a meio de uma resposta do dono; o maximo limita a espera
+  # do cliente numa conversa que o dono abandonou, e cabe com folga na janela de
+  # 24 h da Meta. Ate ao prazo o cliente so tem a resposta do dono, e nenhum
+  # relogio devolve a palavra: e a mensagem seguinte do cliente que o faz.
   - chave: atendimento.silencio_dono_min
     tipo: inteiro
     unidade: minutos

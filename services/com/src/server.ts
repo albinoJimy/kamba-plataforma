@@ -67,7 +67,7 @@ import { classificadorPeloAgr, type ClassificadorDeCategorias } from "@kamba/cor
 
 import { createApp } from "./app.ts";
 import { DEFAULT_PORT, SERVICE } from "./meta.ts";
-import { operacoesDoCom } from "./adapters/medusa/index.ts";
+import { operacoesDoCom } from "./adapters/registo_proprio/index.ts";
 import { SEGREDO_DA_API } from "./api/interna.ts";
 import { operacoesDasDefinicoes } from "./definicoes/index.ts";
 import { REF_SEGREDO_DE_INTENTS, lerSegredo } from "./orders/index.ts";

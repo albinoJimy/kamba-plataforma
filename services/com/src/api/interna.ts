@@ -72,8 +72,8 @@ import {
   type OrderState,
   type ProductDraft,
 } from "../port/index.ts";
-import type { OperacoesDoCom } from "../adapters/medusa/index.ts";
 import type { AlteracaoDeDefinicao, OperacoesDasDefinicoes } from "../definicoes/index.ts";
+import type { OperacoesDoCom } from "../adapters/registo_proprio/index.ts";
 import { exposicao, TIPO_DE_CONTEUDO } from "../metricas.ts";
 import type { AlteracaoDeOferta } from "../produtos/index.ts";
 import { PRAZO_MAXIMO_MS, type PedidoDePublicacao, type PedidoDeScreen } from "../screening/index.ts";

@@ -45,7 +45,7 @@ import {
 } from "../src/api/interna.ts";
 import { TIPO_DE_CONTEUDO } from "../src/metricas.ts";
 import { METRICAS_DA_GUARDA, comTenant } from "@kamba/core-ts/tenant_guard";
-import type { OperacoesDoCom } from "../src/adapters/medusa/index.ts";
+import type { OperacoesDoCom } from "../src/adapters/registo_proprio/index.ts";
 import type { AlteracaoDeOferta } from "../src/produtos/index.ts";
 import type { PedidoDePublicacao, PedidoDeScreen } from "../src/screening/index.ts";
 import {

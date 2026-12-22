@@ -24,7 +24,7 @@ export {
 /**
  * O interruptor da plataforma, lido pelo COM (as rotas), pelo `onboarding-web` (a
  * página) e pelo `worker-canal` (o silêncio do dono). **Liga-se nos três ou em
- * nenhum**: só na página, o dono gravava uma escolha que ninguém lia.
+ * nenhum**: sem o `worker-canal`, o dono gravava uma escolha que ninguém cumpria.
  */
 export const VARIAVEL_DAS_DEFINICOES = "KAMBA_DEFINICOES_DA_LOJA";
 

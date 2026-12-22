@@ -42,7 +42,8 @@ export const TEXTOS: Readonly<Record<string, Textos>> = {
     titulo: "Quando o Assistente volta a responder",
     ajuda:
       "Quando responde a um cliente pelo seu telemóvel, o Assistente cala-se nessa conversa. " +
-      "Se passar este tempo sem lhe escrever e o cliente mandar outra mensagem, o Assistente volta a responder.",
+      "Se passar este tempo sem lhe escrever e o cliente mandar outra mensagem, o Assistente volta a responder. " +
+      "Até lá, só a loja lhe responde: quanto maior o tempo, mais o cliente pode ficar à espera.",
   },
 };
 
@@ -96,13 +97,19 @@ export function corpoDasDefinicoes(itens: readonly DefinicaoDaLoja[], catalogo: 
 /**
  * O guião da página. **Literal**, pela razão do `GUIAO_DOS_PRODUTOS`. Num conflito
  * mostra o valor em vigor e fica com a versão velha: gravar por cima pede recarregar.
+ * Os botões param durante o pedido: um segundo toque era um conflito do dono consigo.
  */
 export const GUIAO_DAS_DEFINICOES = [
   "document.querySelectorAll('form.definicao').forEach(function (f) {",
   "  var saida = f.querySelector('.saida');",
   "  var campo = f.elements.valor;",
   "  function mostrar(v) { campo.value = v === true ? 'sim' : v === false ? 'nao' : String(v); }",
+  "  var botoes = f.querySelectorAll('button');",
   "  async function gravar(valor) {",
+  "    botoes.forEach(function (b) { b.disabled = true; });",
+  "    try { await pedir(valor); } finally { botoes.forEach(function (b) { b.disabled = false; }); }",
+  "  }",
+  "  async function pedir(valor) {",
   "    saida.textContent = 'A gravar...';",
   "    try {",
   "      var r = await fetch('/painel/definicoes/' + encodeURIComponent(f.dataset.chave), {",
@@ -111,7 +118,10 @@ export const GUIAO_DAS_DEFINICOES = [
   "        body: JSON.stringify({ valor: valor, versao: Number(f.dataset.versao) }) });",
   "      var j = await r.json().catch(function () { return {}; });",
   "    } catch (e) { saida.textContent = 'Sem ligação. Tente outra vez.'; return; }",
-  "    if (r.ok) { f.dataset.versao = j.definicao.versao; mostrar(j.definicao.valor); saida.textContent = 'Gravado.'; return; }",
+  "    // A resposta perdeu-se e a gravação tinha entrado: o conflito traz o valor pedido.",
+  "    if (r.ok || (r.status === 409 && j.definicao.valor === valor)) {",
+  "      f.dataset.versao = j.definicao.versao; mostrar(j.definicao.valor); saida.textContent = 'Gravado.';",
+  "      var aviso = f.querySelector('.aviso'); if (aviso) aviso.remove(); return; }",
   "    if (r.status === 409) {",
   "      mostrar(j.definicao.valor);",
   "      saida.textContent = 'Outra alteração chegou primeiro: é o valor que vê agora. Recarregue a página para o mudar.';",

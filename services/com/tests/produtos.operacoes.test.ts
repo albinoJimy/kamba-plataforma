@@ -36,11 +36,11 @@ import {
 } from "../src/port/index.ts";
 import {
   ChamadaNaoPermitidaError,
-  adaptadorMedusa,
+  adaptadorRegisto,
   comRegisto,
   rascunhoDoDraft,
   type Dependencias,
-} from "../src/adapters/medusa/index.ts";
+} from "../src/adapters/registo_proprio/index.ts";
 import {
   SQL_AUDITAR,
   SQL_EMITIR,
@@ -514,7 +514,7 @@ test("DoD: publicar o que ja esta publicado nao escreve, nao audita e nao emite"
   // reindexava por nada — e a linha de auditoria dizia que houve uma
   // publicação que não houve.
   const { cliente, visto } = base();
-  const porta = adaptadorMedusa(deps(cliente), () => AGORA);
+  const porta = adaptadorRegisto(deps(cliente), () => AGORA);
   const confirmacao = {
     actor: { kind: "dono", id: "msg-1" },
     em: "2026-11-01T10:00:00Z",
@@ -549,7 +549,7 @@ test("DoD: publicar um rascunho escreve, audita e emite — uma vez de cada", as
       atualizado_at: "2026-11-02T11:00:00.000Z",
     },
   });
-  const porta = adaptadorMedusa(deps(cliente), () => AGORA);
+  const porta = adaptadorRegisto(deps(cliente), () => AGORA);
   const resultado = await porta.publishProduct(
     ctx(),
     { sku: SKU, registoId: null },
@@ -594,7 +594,7 @@ test("criterio 4: um produto com categoria restrita nao publica", async () => {
       atualizado_at: "x",
     },
   });
-  const porta = adaptadorMedusa(deps(cliente), () => AGORA);
+  const porta = adaptadorRegisto(deps(cliente), () => AGORA);
   const resultado = await porta.publishProduct(
     ctx(),
     { sku: SKU, registoId: null },
@@ -616,7 +616,7 @@ test("DoD: um upsert que nao muda nada nao escreve, nao audita e nao emite", asy
   // significar «quando alguém reescreveu o rascunho». A comparação passou a ser
   // **anterior** à escrita.
   const { cliente, visto } = base();
-  const porta = adaptadorMedusa(deps(cliente), () => AGORA);
+  const porta = adaptadorRegisto(deps(cliente), () => AGORA);
   const resultado = await porta.upsertProductDraft(ctx(), {
     sku: SKU,
     nome: "Arroz 5 kg",
@@ -639,7 +639,7 @@ test("DoD: um upsert que muda **so** o preco_valido_ate audita e emite", async (
   // 3) e **não** emitia `catalog.price_changed` nem escrevia `audit_log` — uma
   // alteração do preço citável sem rasto, contra o critério 5.
   const { cliente, visto } = base();
-  const porta = adaptadorMedusa(deps(cliente), () => AGORA);
+  const porta = adaptadorRegisto(deps(cliente), () => AGORA);
   const resultado = await porta.upsertProductDraft(ctx(), {
     sku: SKU,
     nome: "Arroz 5 kg",
@@ -662,7 +662,7 @@ test("DoD: um upsert que muda **so** o preco_valido_ate audita e emite", async (
 
 test("DoD: um upsert que muda o preco audita e emite exactamente uma vez cada", async () => {
   const { cliente, visto } = base();
-  const porta = adaptadorMedusa(deps(cliente), () => AGORA);
+  const porta = adaptadorRegisto(deps(cliente), () => AGORA);
   const resultado = await porta.upsertProductDraft(ctx(), {
     sku: SKU,
     nome: "Arroz 5 kg",
@@ -765,7 +765,7 @@ test("criterio 2: o getOfferView da porta devolve os onze campos do contrato", a
   // do dicionário fecha a `OfferView` em onze (seis até ao KAM-331, emenda
   // 1.172; nove até ao KAM-334, emenda 1.175). Quem os quer chama o módulo.
   const { cliente } = base();
-  const porta = adaptadorMedusa(deps(cliente), () => AGORA);
+  const porta = adaptadorRegisto(deps(cliente), () => AGORA);
   const resultado = await porta.getOfferView(ctx(), SKU);
   assert.equal(resultado.tipo, "ok");
   if (resultado.tipo === "ok") {
@@ -805,7 +805,7 @@ test("criterio 2: um rascunho nao se oferece a um cliente", async () => {
       atualizado_at: "x",
     },
   });
-  const porta = adaptadorMedusa(deps(cliente), () => AGORA);
+  const porta = adaptadorRegisto(deps(cliente), () => AGORA);
   const resultado = await porta.getOfferView(ctx(), SKU);
   assert.deepEqual(resultado, { tipo: "erro", erro: "NOT_FOUND" });
 });
@@ -1000,7 +1000,7 @@ function comLimitacao(cliente: ClienteSql): ClienteSql {
 
 test("KAM-200: com limitação de T&S, um produto novo é recusa de domínio, sem evento", async () => {
   const { cliente, visto } = base({ oferta: null });
-  const porta = adaptadorMedusa(deps(comLimitacao(cliente)), () => AGORA);
+  const porta = adaptadorRegisto(deps(comLimitacao(cliente)), () => AGORA);
   const resultado = await porta.upsertProductDraft(ctx(), {
     sku: "novo-sob-limitacao",
     nome: "Produto novo",
@@ -1027,7 +1027,7 @@ test("KAM-200: com limitação de T&S, a primeira publicação é recusa de dom�
       atualizado_at: "x",
     },
   });
-  const porta = adaptadorMedusa(deps(comLimitacao(cliente)), () => AGORA);
+  const porta = adaptadorRegisto(deps(comLimitacao(cliente)), () => AGORA);
   const resultado = await porta.publishProduct(
     ctx(),
     { sku: SKU, registoId: null },
@@ -1079,7 +1079,7 @@ const RASCUNHO_SEM_CATEGORIA = {
 
 /** O `upsertProductDraft` pela porta, com os termos fixos de um arroz e a categoria pedida. */
 async function rascunhoPelaPorta(cliente: ClienteSql, extra: { readonly categoria?: string }) {
-  const porta = adaptadorMedusa(deps(cliente), () => AGORA);
+  const porta = adaptadorRegisto(deps(cliente), () => AGORA);
   return porta.upsertProductDraft(ctx(), {
     sku: SKU,
     nome: "Arroz 5 kg",
@@ -1090,7 +1090,7 @@ async function rascunhoPelaPorta(cliente: ClienteSql, extra: { readonly categori
 
 test("KAM-209: sem categoria nao se publica, e nada se escreve", async () => {
   const { cliente, visto } = base({ oferta: RASCUNHO_SEM_CATEGORIA });
-  const porta = adaptadorMedusa(deps(cliente), () => AGORA);
+  const porta = adaptadorRegisto(deps(cliente), () => AGORA);
   const resultado = await porta.publishProduct(
     ctx(),
     { sku: SKU, registoId: null },
