@@ -970,16 +970,29 @@ O cliente vê uma página de cinco ofertas e pode pedir a seguinte com «Ver mai
 - [x] A pesquisa devolve a página pedida com um cursor *keyset* estável sobre `(o_score, preco_minor, sku)`; «ver mais» traz a seguinte sem repetir nem saltar ofertas (não é `OFFSET`).
 - [x] O estado da continuação (`state.paginacao`) sobrevive ao turno pelo *checkpointer*; um botão velho cujo `cursor` já não casa, ou fora do prazo do carrinho, dá `PESQUISA_EXPIRADA` e não reabre uma página de uma pesquisa anterior.
 - [x] As nove intenções do Vendedor ficam lista fechada: «ver mais» reusa a intenção `produto` (o `classify` reencaminha o toque `mais:`), sem nó nem aresta novos; o grafo sobe a `1.5.0`.
-- [ ] *Golden* do Vendedor com a paginação, e a latência da página de 5 registada no ambiente de referência (KAM-193, p95 ≤ 300 ms) — **medição em k3s pendente antes da fusão**.
+- [ ] *Golden* do Vendedor com a paginação, e a latência da página de 5 registada no ambiente de referência (KAM-193, p95 ≤ 300 ms) — **medida em k3s a 2026-12-22 e fora do alvo** (p95 412 ms na primeira página, 436 ms nas seguintes; 0 repetições); a flag `KAMBA_PAGINACAO_DO_VENDEDOR` fica desligada e a *golden* por escrever até à decisão do fundador sobre a latência.
 
 ### Detalhes Técnicos
 
 O `retrieve` passa o cursor ao `search_catalog` por um canal de nó (`paginacao`), fora dos argumentos do modelo (`ArgumentosDeSearchCatalog` é `extra="forbid"`), como o `rascunho` do KAM-178; o executor do IDX (`tls/idx.py`) chama `pesquisa.procurar(..., pagina=True, cursor_da_pagina=…)` porque só a camada de *tools* tem a ligação à base. O `procurar` monta o *keyset* como uma comparação de linha uniforme que reconstrói a ordem de quatro chaves do §6.3 (`o_score DESC`, distância ao `alvo`, `preco_minor ASC`, `sku`), com `MAXIMO_BIGINT` de sentinela para os `NULLS LAST`; os três campos guardados bastam porque o `alvo` rederiva-se a cada turno. O botão `mais:` sai no `compose`, um por mensagem. Nada fora da jornada ligada muda: o omisso continua a devolver até três. A paginação tem flag própria, `KAMBA_PAGINACAO_DO_VENDEDOR` (`Dependencias.paginacao`), que só vale com a jornada ligada e está desligada por omissão e em todos os manifestos: com a jornada ligada em `staging` desde o KAM-358, a flag partilhada punha a paginação em `staging` antes da medição de latência e dos dois textos ao cliente aprovados («Ver mais» e o de `PESQUISA_EXPIRADA`). Liga-se depois das duas coisas. **O critério 2 tinha um defeito que os ensaios não viam**, e o modo `pagina` do `db/desempenho_indice.py` (`--pagina`) apanhou-o na primeira corrida: **990 ofertas repetidas em 1 000 páginas seguintes**, porque o *keyset* comparava o cursor como `double precision` e o `o_score` é `real` (`db/indice.py`). O cursor leva o texto curto do float4, que como double é outro número, e a última oferta de cada página voltava na seguinte. O duplo dos ensaios do `libs/py-core` não tem tipos. A comparação passa a `real`; o `test_as_paginas_do_ver_mais_nao_repetem_nem_saltam` (suite `tests_produtos`, gate 8) mede-o numa base real e falha sem a correcção; e uma mutação nova no `db/mutacoes.py` reverte-a. Depois da correcção, a mesma corrida dá 0 repetições em 1 500 páginas. A latência dessa corrida foi medida numa máquina de desenvolvimento partilhada (p95 de 600 a 790 ms, conforme a carga) e **não decide o alvo**: decide-o a corrida no nó de referência. **Os dois textos foram aprovados pelo fundador a 2026-12-21**, tal como estão: o título do botão «Ver mais» («Aprovo «Ver mais»») e «Essa lista de produtos já expirou. Diga-me outra vez o que procura.» («Aprovo o texto»), este registado em `canon/textos-ao-cliente.yaml` como `vendedor_pesquisa_expirou`. Falta a medição de latência.
 
+**Medição da latência no k3s (2026-12-22): fora do alvo.** Corrida autorizada pelo fundador («Autorizo, vai pelo Job no k3s») num namespace efémero, `kam356-medicao`, apagado no fim. Teve PSA *restricted*, uma quota de 2 CPU e 3 Gi e uma NetworkPolicy que nega tudo. Não tocou na base nem nos Secrets de `staging`, e os dados eram sintéticos. Um Job correu a imagem `ghcr.io/albinojimy/kamba/db@sha256:bfc69de3313f2562cc1eae07ed48454fbc3a46d0ff74c7ecb6862e8ef34d0e12` (release da `main` 88ab53c7, #510), com o PostgreSQL 18.6 e o pgvector 0.8.7 (`…/espelho/pgvector/pgvector:0.8.7-pg18@sha256:2358fcba…bc11`) como *sidecar* nativo no mesmo Pod, e os três ficheiros de `db/tests` num ConfigMap, montados por `subPath`. Comando:
+
+    python db/desempenho_indice.py --bd-existente --pagina /tmp/kam356-pagina.json
+
+Foram 500 execuções sobre 3 tenants de 5 000 documentos, num nó de 8 núcleos:
+
+| modo | p50 | p95 | p99 | alvo p95 | respostas vazias |
+|---|---|---|---|---|---|
+| `pagina_1` | 77,6 ms | **412,4 ms** | 872,1 ms | 300 ms — fora | 0 |
+| `pagina_seguinte` | 74,7 ms | **435,8 ms** | 959,8 ms | 300 ms — fora | 0 |
+
+Repetições entre páginas: **0**, o que confirma no ambiente de referência a correcção do 1.16. O instrumento saiu com 1, por o p95 passar do alvo. **O que enviesa a medição**, segundo o próprio relatório: os dados estavam num `emptyDir` de memória, sem I/O de disco, o que favorece a latência; cada contentor tinha 1 CPU de limite, num nó partilhado com os serviços de `staging`, o que a prejudica. A mediana anda nos 75 ms, e o que passa dos 300 é a cauda. Que essa cauda venha do *throttling* de CPU ou da contenção é INDÍCIO, NÃO VERIFICADO. **A flag fica desligada.** O passo seguinte (medir com mais CPU, ler os planos da cauda ou rever o orçamento) é decisão do fundador.
+
 ### Definition of Done
 
 - [x] Decisão do fundador sobre o §6.3 registada (esta calibração assinada, 2026-12-16).
-- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados (falta a latência em k3s).
+- [ ] Critérios satisfeitos, com o comando e a saída de cada medição registados (a latência em k3s está registada nos Detalhes Técnicos, mas fora do alvo: o critério 5 não se cumpre).
 - [ ] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
 
 ### Handoff para Claude Code
