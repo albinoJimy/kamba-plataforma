@@ -322,6 +322,13 @@ def do_cluster(objecto: dict) -> bool:
     )
 
 
+SONDAS = ("readinessProbe", "livenessProbe", "startupProbe")
+
+
+def _tipo(sonda: dict) -> str | None:
+    return next((k for k in ("exec", "httpGet", "tcpSocket", "grpc") if k in sonda), None)
+
+
 class Cluster:
     """O `kubectl`, sempre com o ficheiro que lhe deram e o espaco desta pilha."""
 
@@ -370,6 +377,7 @@ class Cluster:
             if not objectos:
                 # Uma `List` vazia o `kubectl apply` recusa-a.
                 return
+        self.alinhar_sondas(objectos)
         # Do lado do servidor: a outra forma guarda uma copia do Secret numa anotacao. E a
         # lista vai pela entrada: nenhum valor passa por um argumento nem por um ficheiro.
         self.exigir(
@@ -377,6 +385,33 @@ class Cluster:
             entrada=json.dumps({"apiVersion": "v1", "kind": "List", "items": objectos}),
         )
         print("aplicado: " + " ".join(f"{o['kind']}/{o['metadata']['name']}" for o in objectos))
+
+    def alinhar_sondas(self, objectos: list[dict]) -> None:
+        """Uma sonda que muda de tipo troca-se antes do `apply` (KAM-423).
+
+        O `rollout undo` de uma reversao deixa o gestor `kubectl` dono da sonda antiga, e o
+        `apply` do lado do servidor nao tira campos de outro dono: juntava o `exec` antigo ao
+        `httpGet` novo, e a API recusa a sonda com dois tipos. Um `replace` por JSON patch
+        nao depende de quem e dono do campo.
+        """
+        novos = {o["metadata"]["name"]: o for o in objectos if o["kind"] == "Deployment"}
+        if not novos:
+            return
+        saida = self.exigir("get", "deployment", *novos, "--ignore-not-found", "-o", "json").strip()
+        lido = json.loads(saida) if saida else {"items": []}
+        for vivo in lido["items"] if lido.get("kind") == "List" or "items" in lido else [lido]:
+            nome = vivo["metadata"]["name"]
+            pedidos = {c["name"]: c for c in novos[nome]["spec"]["template"]["spec"]["containers"]}
+            trocas = [
+                {"op": "replace", "path": f"/spec/template/spec/containers/{i}/{s}", "value": pedidos[c["name"]][s]}
+                for i, c in enumerate(vivo["spec"]["template"]["spec"]["containers"])
+                for s in SONDAS
+                if s in c and s in pedidos.get(c["name"], {}) and _tipo(c[s]) != _tipo(pedidos[c["name"]][s])
+            ]
+            if trocas:
+                self.exigir("patch", "deployment", nome, "--type", "json", "--field-manager", GESTOR,
+                            "-p", json.dumps(trocas))
+                print(f"sondas trocadas de tipo: deployment/{nome} ({len(trocas)})")
 
     def prontos(self, implantacoes: Iterable[str]) -> None:
         """Cada Deployment pronto no prazo; o primeiro que falha diz o nome (KAM-422).
@@ -630,7 +665,10 @@ def correr(raiz: Path, opcoes: argparse.Namespace, cluster_de: Callable[..., Clu
         versao = exigir_valores_no_cluster(cluster, classificacao)
         feito = _aplicar(raiz, cluster, objectos, servicos, imagens, mapas, classificacao, versao)
     except Falhou as erro:
-        print(f"k3s_staging: {erro}", file=sys.stderr)
+        # A ultima linha da saida, redigida, diz porque (KAM-423): o `puxar` so dizia «apply saiu com 1».
+        linhas = redigir(erro.saida).strip().splitlines()
+        cauda = f" ({linhas[-1][:300]})" if linhas and linhas[-1][:200] not in str(erro) else ""
+        print(f"k3s_staging: {erro}{cauda}", file=sys.stderr)
         return 1
     if feito == 0:
         g2(raiz, opcoes)
