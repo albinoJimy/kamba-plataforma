@@ -182,7 +182,9 @@ class TestContraOsWorkflowsReais(unittest.TestCase):
     que tem o ADR-L012, nao aparece, e que nenhum *workflow* e ilegivel."""
 
     def test_o_gate_13_passa_pelo_adr_l012_e_tudo_se_le(self) -> None:
-        achados = pipeline.verificar(RAIZ, HOJE)
+        # O ficheiro real le-se com o dia de hoje, e nao com o `HOJE` fixo: um
+        # waiver verdadeiro aprovado depois desse dia parecia aprovado no futuro.
+        achados = pipeline.verificar(RAIZ, datetime.date.today())
         self.assertNotIn("gate-13-pesquisa", [a.job for a in achados])
         self.assertNotIn("?", [a.gate for a in achados])
 
