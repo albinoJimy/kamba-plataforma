@@ -2112,6 +2112,15 @@ Duração de cada *job*, do arranque ao fim (inclui o `preparar`, ~20 s):
   `coverage lcov` dá os mesmos caminhos relativos (`SF:backup_lint/...`) do
   `python-tools.lcov` de antes.
 
+**A segunda corrida, `51058567265` (`a9c7bc9e`), já com o #508 e o #509
+fundidos, ficou toda verde em 11,3 min.** As partes: `sozinhas` 10,2 min,
+`ordem` 9,3, `libs-agr` 7,9, `longas` 3,6, `curtas` 3,3; os grupos do gate 8
+entre 5,5 e 6,6 min. O `gate 4 — unit e cobertura` juntou as partes e conferiu
+o limiar em 36 s, e o `coverage_gate` deu **1 408 ficheiros em 11 relatórios,
+crítico 29 513/31 127 linhas, restante 159 186/170 854**: os mesmos números do
+*job* único da `main` na corrida `51048851763` (`26d2914a`). A união das partes
+é o total de antes, medida no *runner*.
+
 
 #### A segunda metade: identidade de contacto (KAM-008)
 
