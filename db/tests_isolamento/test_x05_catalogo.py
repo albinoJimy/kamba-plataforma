@@ -178,6 +178,8 @@ class TestCatalogoReal(ComBase):
                 ("platform", "billing_ops_approvals", "tenant_id"),
                 # KAM-121: o perfil de marca do social («bi» < «br» < «ca»).
                 ("platform", "brand_profile", "tenant_id"),
+                # KAM-390: as importacoes por CSV («catalog_im» < «catalog_in»).
+                ("platform", "catalog_imports", "tenant_id"),
                 # KAM-049: a ingestao do Catalogo AI, entre a auditoria e os
                 # canais («au» < «ca» < «ch»).
                 ("platform", "catalog_ingestions", "tenant_id"),
@@ -575,6 +577,8 @@ class TestCatalogoReal(ComBase):
                 ("bookings", "tenant_iso", "ALL", "{public}"),
                 # KAM-121: o perfil de marca do social, uma politica so («bo» < «br»).
                 ("brand_profile", "tenant_iso", "ALL", "{public}"),
+                # KAM-390: as importacoes por CSV, a do `db/rls.py`.
+                ("catalog_imports", "tenant_iso", "ALL", "{public}"),
                 # KAM-049: a ingestao do Catalogo AI, entre a agenda e os
                 # canais pela colacao `C` («bo» < «ca» < «ch»).
                 ("catalog_ingestions", "tenant_iso", "ALL", "{public}"),
@@ -926,6 +930,8 @@ class TestCatalogoReal(ComBase):
              "billing_ops_approvals",
              # KAM-121: o perfil de marca do social («bi» < «br» < «ca»).
              "brand_profile",
+             # KAM-390: as importacoes por CSV («catalog_im» < «catalog_in»).
+             "catalog_imports",
              # KAM-049: a ingestao do Catalogo AI («au» < «ca» < «ch»).
              "catalog_ingestions",
              # KAM-017: o estado de coexistencia. **Quinta e sexta listas
@@ -1631,6 +1637,12 @@ class TestFicheirosDePolitica(unittest.TestCase):
     #: contexto. `../tests_encomendas/test_consumo_de_stock.py` mede-o.
     STOCK_NA_ALLOWLIST = "platform.stock_consumir_reservas(p_order_id uuid)"
 
+    #: A quantidade que o dono declara (KAM-390). A mesma razao da de cima: o
+    #: `kamba_app` nao tem `UPDATE` na `stock_quantidade`, e nao passa a ter.
+    STOCK_DO_DONO_NA_ALLOWLIST = (
+        "platform.stock_declarar(p_sku text, p_quantidade bigint)"
+    )
+
     #: As lojas a reconciliar (KAM-288, decisao 2A do fundador de 2026-12-03),
     #: na forma da D1-A do KAM-236: devolve so o tenant, e o `EXECUTE` e so do
     #: `kamba_pay_encomendas`. `../tests_pagamentos/test_papel_do_pay.py` mede-o.
@@ -1696,6 +1708,7 @@ class TestFicheirosDePolitica(unittest.TestCase):
             | {self.GUIA_NA_ALLOWLIST}
             | {self.BREAKGLASS_NA_ALLOWLIST}
             | {self.STOCK_NA_ALLOWLIST}
+            | {self.STOCK_DO_DONO_NA_ALLOWLIST}
             | {self.PAY_NA_ALLOWLIST}
             | {self.MARCA_DE_ACERTO_NA_ALLOWLIST},
         )

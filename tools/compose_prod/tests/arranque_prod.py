@@ -527,6 +527,8 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
     ),
     ("com", "COM_DELIVERY_ENABLED"): ("bandeira: so «1» a liga, e esta desligada no Piloto", None),
     ("com", "COM_RESERVA_NA_CRIACAO"): ("bandeira do KAM-279: so «1» a liga, e `prod` nao a liga", None),
+    ("com", "COM_STOCK_DO_DONO"): ("bandeira do KAM-390: so «1» a liga, e `prod` nao a liga", None),
+    ("onboarding-web", "COM_STOCK_DO_DONO"): ("bandeira do KAM-390: so «1» a liga, e `prod` nao a liga", None),
     ("com", "KAMBA_SECRET_KEK_CONTACT_DEK"): (
         "obrigatoria so com a `KAMBA_COM_IDENTITY_DB_URL`, que e opcional (KAM-206)", None,
     ),

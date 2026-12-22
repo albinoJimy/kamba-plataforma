@@ -46,6 +46,7 @@ import {
 import { TIPO_DE_CONTEUDO } from "../src/metricas.ts";
 import { METRICAS_DA_GUARDA, comTenant } from "@kamba/core-ts/tenant_guard";
 import type { OperacoesDoCom } from "../src/adapters/registo_proprio/index.ts";
+import { BYTES_MAXIMOS_DA_FOLHA, type PedidoDeImportacao } from "../src/produtos/index.ts";
 import type { AlteracaoDeOferta } from "../src/produtos/index.ts";
 import type { PedidoDePublicacao, PedidoDeScreen } from "../src/screening/index.ts";
 import {
@@ -77,6 +78,8 @@ const alteracoes: AlteracaoDeOferta[] = [];
 const tenantsDasOfertas: string[] = [];
 /** O `ctx` e o `sku` de cada leitura do KAM-190. */
 const leiturasDoPainel: { metodo: string; tenantId: string; sku?: string }[] = [];
+/** O `ctx` e o pedido de cada importação (KAM-390). */
+const importacoesPedidas: { tenantId: string; pedido: PedidoDeImportacao }[] = [];
 /** O `ctx` e o pedido de cada `screen` (KAM-222). */
 const pedidosDeScreen: { tenantId: string; pedido: PedidoDeScreen }[] = [];
 /** O `ctx` e o rascunho de cada `upsertProductDraft` (KAM-119). */
@@ -249,8 +252,8 @@ function operacoesDeEnsaio(): { operacoes: OperacoesDoCom; chamadas: Chamadas } 
       return ok({
         sku: a.sku,
         nome: "Arroz 5 kg",
-        precoTipo: a.precoTipo,
-        precoMinor: a.precoMinor,
+        precoTipo: a.preco?.tipo ?? ("fixo" as const),
+        precoMinor: a.preco?.minor ?? null,
         currency: "AOA",
         precoValidoAte: null,
         stockModo: "indicativo" as const,
@@ -300,6 +303,17 @@ function operacoesDeEnsaio(): { operacoes: OperacoesDoCom; chamadas: Chamadas } 
         lidoEm: "2026-12-02T10:00:00.000Z",
       });
     },
+    // KAM-390: a importação. O duplo guarda o que chegou ao módulo.
+    async importarCatalogo(ctx: Ctx, pedido: PedidoDeImportacao) {
+      contar("importarCatalogo");
+      importacoesPedidas.push({ tenantId: ctx.tenantId, pedido });
+      return ok({ resultado: "recusada" as const, motivo: "sem_linhas" as const, coluna: null });
+    },
+    async obterImportacao(ctx: Ctx) {
+      contar("obterImportacao");
+      leiturasDoPainel.push({ metodo: "obterImportacao", tenantId: ctx.tenantId });
+      return ok(null);
+    },
   };
   return { operacoes, chamadas: { contagem } };
 }
@@ -339,8 +353,8 @@ const BONS = {
 
 // ------------------------------------------------------------------- a credencial
 
-test("criterio 2: as dezasseis rotas sem credencial dao 401, e nenhuma operacao corre", async () => {
-  assert.equal(ROTAS.length, 16);
+test("criterio 2: as dezoito rotas sem credencial dao 401, e nenhuma operacao corre", async () => {
+  assert.equal(ROTAS.length, 18);
   const { aplicacao, chamadas } = app();
   for (const rota of ROTAS) {
     const r = await aplicacao.fetch(
@@ -668,7 +682,7 @@ test("um corpo com caracteres multi-octeto conta em octetos e nao em UTF-16", as
 });
 
 test("um GET numa rota /internal/* nao e servido, e nao devolve 200", async () => {
-  // As dezasseis rotas são `POST`. Um `GET` que respondesse era uma superfície que
+  // As dezoito rotas são `POST`. Um `GET` que respondesse era uma superfície que
   // ninguém desenhou — e um `GET` é o que um *crawler* tenta primeiro.
   const { aplicacao } = app();
   for (const rota of ROTAS) {
@@ -787,8 +801,19 @@ test("KAM-099: o update-offer le o preco como bigint e devolve-o como cadeia", a
   assert.equal(r.status, 200);
   const corpo = (await r.json()) as { valor: { precoMinor: unknown } };
   assert.equal(corpo.valor.precoMinor, "1500000");
-  assert.equal(alteracoes[0]?.precoMinor, 1_500_000n);
+  assert.equal(alteracoes[0]?.preco?.minor, 1_500_000n);
   assert.equal(alteracoes[0]?.stock, 7);
+});
+
+test("KAM-390: o update-offer so com o stock nao leva preco nenhum", async () => {
+  alteracoes.length = 0;
+  const { aplicacao } = app();
+  const corpo = {
+    actor: { kind: "dono", id: "dono-1" }, trace_id: "t", sku: "arroz-5kg", stock: 7,
+    versao: "2026-11-02T11:00:00.000001Z",
+  };
+  assert.equal((await aplicacao.fetch(pedido("/internal/update-offer", corpo, BONS))).status, 200);
+  assert.deepEqual([alteracoes[0]?.preco, alteracoes[0]?.stock], [null, 7]);
 });
 
 test("KAM-099: o update-offer sem versao, com preco fracionario ou stock nao inteiro e 400", async () => {
@@ -807,6 +832,9 @@ test("KAM-099: o update-offer sem versao, com preco fracionario ou stock nao int
     { ...base, stock: 2.5 },
     { ...base, stock: "7" },
     { ...base, sku: "" },
+    // KAM-390: o preço falta inteiro ou não falta.
+    { ...base, stock: 7, preco_tipo: undefined },
+    { ...base, stock: 7, preco_minor: undefined },
   ];
   for (const corpo of maus) {
     const { aplicacao, chamadas } = app();
@@ -1346,4 +1374,53 @@ test("KAM-284: o order-payment-reference leva o tenant do cabecalho e devolve a 
   const semId = await aplicacao.fetch(pedido("/internal/order-payment-reference", { ...CTX_DO_CORPO }, BONS));
   assert.equal(semId.status, 400);
   assert.equal(chamadas.contagem.get("referenciaDaEncomenda"), 1);
+});
+
+// ------------------------------------------------- a importação por CSV (KAM-390)
+
+const IMPORTACAO = {
+  actor: { kind: "dono", id: "dono-1" }, trace_id: "trace-390",
+  preco_maximo_minor: "10000000000", publicar: true, confirmar_variacao: false, repetir: false,
+};
+
+test("KAM-390: o ficheiro chega ao modulo octeto a octeto, com o tenant do cabecalho", async () => {
+  const { aplicacao } = app();
+  // `ó` em Windows-1252: um texto em JSON não o levava.
+  const octetos = Buffer.from([0x73, 0x6b, 0x75, 0x0a, 0xf3]);
+  const r = await aplicacao.fetch(pedido("/internal/import-catalog", { ...IMPORTACAO, conteudo_base64: octetos.toString("base64") }, BONS));
+  assert.equal(r.status, 200);
+  const visto = importacoesPedidas.at(-1)!;
+  assert.equal(visto.tenantId, TENANT);
+  assert.deepEqual(Buffer.from(visto.pedido.conteudo), octetos);
+  assert.deepEqual(
+    [visto.pedido.precoMaximoMinor, visto.pedido.publicar, visto.pedido.confirmarVariacao, visto.pedido.repetir],
+    [10_000_000_000n, true, false, false],
+  );
+});
+
+test("KAM-390: um corpo mal formado e 400 e nao chega ao modulo", async () => {
+  const { aplicacao, chamadas } = app();
+  for (const mau of [
+    {}, { conteudo_base64: "a" }, { conteudo_base64: "a*==" }, { conteudo_base64: "c2t1", preco_maximo_minor: "-1" },
+    { conteudo_base64: "c2t1", publicar: "sim" }, { conteudo_base64: "c2t1", repetir: undefined },
+  ]) {
+    const r = await aplicacao.fetch(pedido("/internal/import-catalog", { ...IMPORTACAO, ...mau }, BONS));
+    assert.equal(r.status, 400, JSON.stringify(mau));
+  }
+  assert.equal(chamadas.contagem.get("importarCatalogo"), undefined);
+});
+
+test("KAM-390: um ficheiro de 1 MiB cabe na rota, e o dobro e 413", async () => {
+  const { aplicacao } = app();
+  const enviar = (octetos: number) =>
+    aplicacao.fetch(pedido("/internal/import-catalog", { ...IMPORTACAO, conteudo_base64: Buffer.alloc(octetos, 97).toString("base64") }, BONS));
+  assert.equal((await enviar(BYTES_MAXIMOS_DA_FOLHA)).status, 200);
+  assert.equal((await enviar(BYTES_MAXIMOS_DA_FOLHA * 2)).status, 413);
+});
+
+test("KAM-390: a leitura da importacao vai com o tenant do cabecalho", async () => {
+  const { aplicacao } = app();
+  const r = await aplicacao.fetch(pedido("/internal/get-import", { actor: IMPORTACAO.actor, trace_id: "t" }, BONS));
+  assert.deepEqual([r.status, await r.json()], [200, { tipo: "ok", valor: null }]);
+  assert.deepEqual(leiturasDoPainel.at(-1), { metodo: "obterImportacao", tenantId: TENANT });
 });

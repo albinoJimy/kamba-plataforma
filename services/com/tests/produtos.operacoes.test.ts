@@ -697,21 +697,11 @@ test("criterio 5: um ajuste de stock audita e emite, e o stock.low entra abaixo 
   assert.deepEqual(visto.eventos, [TIPO_STOCK_ADJUSTED, TIPO_STOCK_LOW]);
 });
 
-test("DoD: um ajuste de stock repetido **duplica**, e e por isso que a caixa fica vazia", async () => {
-  // **Este caso afirma o que NAO se cumpre, e e deliberado.** A caixa de DoD
-  // «ajustes de stock repetidos não duplicam efeitos nem eventos» **não se
-  // marca**, e a razão é que a quantidade não tem coluna em `offer_terms` onde
-  // ser comparada: o §5.4 põe o stock no Registo.
-  //
-  // O caminho que não se tomou foi cortar quando o `stock_modo` não muda — e
-  // engolia em silêncio o caso **comum**, o dono a corrigir a quantidade sem
-  // mudar o modo. Suprimir sem poder comparar é pior do que duplicar: um nível
-  // emitido duas vezes é visível a jusante e o consumidor é idempotente por
-  // `evento.id` (ADR-009), e um ajuste engolido não é visível em sítio nenhum.
-  //
-  // Um teste que afirma o que não se cumpre vale mais do que uma caixa vazia
-  // sozinha: no dia em que alguém der quantidade a esta tabela, este caso fica
-  // vermelho e diz-lhe que a caixa passou a ser marcável.
+test("sem a COM_STOCK_DO_DONO, um ajuste de stock repetido duplica: nao ha quantidade com que comparar", async () => {
+  // Com a flag desligada a quantidade nao se escreve, e dois ajustes iguais nao se
+  // distinguem. Cortar quando o `stock_modo` nao muda engolia o caso comum, o dono a
+  // corrigir a quantidade. Com ela ligada a repeticao nao faz nada, e quem o prova
+  // e o `db/tests_produtos/test_stock_do_dono.py` (KAM-390).
   const { cliente, visto } = base();
   for (const _tentativa of [1, 2]) {
     const resultado = await comRegisto(deps(cliente), ctx(), (r) =>

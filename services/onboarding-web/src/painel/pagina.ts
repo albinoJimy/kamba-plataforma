@@ -125,7 +125,7 @@ td,th{text-align:left;padding:6px 4px;border-bottom:1px solid #eee}
 </style>`;
 }
 
-function moldura(nonce: string, titulo: string, corpo: string, guiao = ""): string {
+export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""): string {
   return `<!doctype html>
 <html lang="pt-AO"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -147,15 +147,28 @@ const GUIAO_DOS_PRODUTOS = [
   "    ev.preventDefault();",
   "    var saida = f.querySelector('.saida');",
   "    var tipo = f.elements.preco_tipo.value;",
-  "    var corpo = { preco_tipo: tipo, versao: f.dataset.versao };",
+  "    var corpo = { versao: f.dataset.versao };",
   "    var kz = f.elements.preco_kz.value.trim();",
-  "    if (tipo === f.dataset.tipo && kz === f.dataset.kz) { saida.textContent = 'Sem alteracoes.'; return; }",
-  "    if (tipo !== 'sob_consulta') {",
-  "      if (!/^[0-9]+$/.test(kz)) { saida.textContent = 'Escreva o preco em Kz, so com algarismos.'; return; }",
-  "      corpo.preco_minor = kz.replace(/^0+(?=.)/, '') + '00';",
+  "    var mudaPreco = tipo !== f.dataset.tipo || kz !== f.dataset.kz;",
+  "    var campo = f.elements.stock;",
+  "    var stock = campo ? campo.value.trim() : '';",
+  "    var mudaStock = !!campo && stock !== f.dataset.stock;",
+  "    if (!mudaPreco && !mudaStock) { saida.textContent = 'Sem alteracoes.'; return; }",
+  "    var resumo = [];",
+  "    if (mudaPreco) {",
+  "      corpo.preco_tipo = tipo;",
+  "      if (tipo !== 'sob_consulta') {",
+  "        if (!/^[0-9]+$/.test(kz)) { saida.textContent = 'Escreva o preco em Kz, so com algarismos.'; return; }",
+  "        corpo.preco_minor = kz.replace(/^0+(?=.)/, '') + '00';",
+  "      }",
+  "      resumo.push(tipo === 'sob_consulta' ? 'preco sob consulta' : kz + ' Kz');",
   "    }",
-  "    var resumo = tipo === 'sob_consulta' ? 'preco sob consulta' : kz + ' Kz';",
-  "    if (!window.confirm('Gravar ' + resumo + '?')) return;",
+  "    if (mudaStock) {",
+  "      if (!/^[0-9]{1,7}$/.test(stock)) { saida.textContent = 'Escreva a quantidade so com algarismos. Se esgotou, escreva 0.'; return; }",
+  "      corpo.stock = Number(stock);",
+  "      resumo.push(corpo.stock + ' em stock');",
+  "    }",
+  "    if (!window.confirm('Gravar ' + resumo.join(' e ') + '?')) return;",
   "    async function enviar(c) {",
   "      return fetch('/painel/produtos/' + encodeURIComponent(f.dataset.sku), {",
   "        method: 'PATCH', credentials: 'same-origin',",
@@ -170,7 +183,13 @@ const GUIAO_DOS_PRODUTOS = [
   "      r = await enviar(corpo);",
   "      j = await r.json().catch(function () { return {}; });",
   "    }",
-  "    if (r.ok) { f.dataset.versao = j.versao; saida.textContent = 'Gravado.'; return; }",
+  "    if (r.ok) {",
+  "      f.dataset.versao = j.versao;",
+  "      if (mudaPreco) { f.dataset.tipo = tipo; f.dataset.kz = kz; }",
+  "      if (mudaStock) f.dataset.stock = stock;",
+  "      saida.textContent = 'Gravado.'; return;",
+  "    }",
+  "    if (r.status === 409 && j.erro === 'stock_reservado') { saida.textContent = 'Ha ' + j.minimo + ' unidades reservadas em encomendas. A quantidade nao pode ser menor.'; return; }",
   "    if (r.status === 409) { saida.textContent = 'Outra alteracao chegou primeiro. Recarregue a pagina.'; return; }",
   "    if (r.status === 401) { saida.textContent = 'A sessao terminou. Entre outra vez.'; return; }",
   "    saida.textContent = 'Nao foi possivel gravar (' + (j.erro || r.status) + ').';",
@@ -201,7 +220,7 @@ function stockLegivel(o: Oferta): string {
  * para a página dele, é o que o telemóvel desenha sem montar 600 controlos; o
  * formulário e o guião vivem na página de **um** produto (`paginaDoProduto`).
  */
-export function paginaDeProdutos(nonce: string, ofertas: readonly Oferta[], truncada: boolean): string {
+export function paginaDeProdutos(nonce: string, ofertas: readonly Oferta[], truncada: boolean, importar = false): string {
   const linhas = ofertas
     .map(
       (o) =>
@@ -213,23 +232,39 @@ export function paginaDeProdutos(nonce: string, ofertas: readonly Oferta[], trun
       ? "<p>Ainda não há produtos no catálogo.</p>"
       : `<table><thead><tr><th>Produto</th><th>Preço</th><th>Stock</th></tr></thead><tbody>${linhas}</tbody></table>`;
   const aviso = truncada ? '<p class="aviso">A lista mostra os primeiros 200 produtos.</p>' : "";
-  return moldura(nonce, "Produtos", `${aviso}${tabela}`);
+  const ligacao = importar ? '<p><a href="/painel/importacao">Importar produtos por CSV</a></p>' : "";
+  return moldura(nonce, "Produtos", `${ligacao}${aviso}${tabela}`);
 }
 
-/** Um produto, com o formulário do preço (critério 2 do KAM-099; KAM-206). */
-export function paginaDoProduto(nonce: string, o: Oferta): string {
+/**
+ * Um produto, com o formulário do preço (critério 2 do KAM-099; KAM-206) e, com a
+ * `COM_STOCK_DO_DONO`, o da quantidade (KAM-390).
+ *
+ * A quantidade é a que o COM guarda: inclui o reservado por encomendas por pagar, e
+ * o pago já saiu dela. A frase ao lado do campo di-lo, porque o dono conta caixas
+ * na prateleira e as pagas por levantar ainda lá estão.
+ */
+export function paginaDoProduto(nonce: string, o: Oferta, stockDoDono = false): string {
   // **Um preço com cêntimos não se pré-preenche.** O campo é em Kz inteiros
   // (critério 5), e pôr lá o valor arredondado fazia uma gravação qualquer
   // cortar os cêntimos sem o dono ver. Fica vazio, e o preço exacto está no
   // texto ao lado. Achado da revisão adversarial.
   const kzActual = o.precoMinor === null || o.precoMinor % 100n !== 0n ? "" : (o.precoMinor / 100n).toString();
-  const formulario = `<form class="oferta cartao" data-sku="${escapar(o.sku)}" data-versao="${escapar(o.versao)}" data-tipo="${escapar(o.precoTipo)}" data-kz="${escapar(kzActual)}">
+  const formulario = `<form class="oferta cartao" data-sku="${escapar(o.sku)}" data-versao="${escapar(o.versao)}" data-tipo="${escapar(o.precoTipo)}" data-kz="${escapar(kzActual)}"${stockDoDono ? ` data-stock="${o.stockQuantidade ?? ""}"` : ""}>
 <p>${escapar(precoLegivel(o))} · ${stockLegivel(o)}</p>
 <label>Modo do preço <select name="preco_tipo">${opcoesDoModo(o.precoTipo)}</select></label>
-<label>Preço em Kz <input name="preco_kz" inputmode="numeric" pattern="[0-9]*" value="${escapar(kzActual)}"></label>
+<label>Preço em Kz <input name="preco_kz" inputmode="numeric" pattern="[0-9]*" value="${escapar(kzActual)}"></label>${stockDoDono ? campoDoStock(o) : ""}
 <button type="submit">Gravar</button> <span class="saida" role="status"></span></form>
 <p><a href="/painel/produtos">Voltar aos produtos</a></p>`;
   return moldura(nonce, o.nome, formulario, `<script nonce="${escapar(nonce)}">${GUIAO_DOS_PRODUTOS}</script>`);
+}
+
+function campoDoStock(o: Oferta): string {
+  const reservadas =
+    o.stockReservada === 0 ? "" : ` Inclua as ${o.stockReservada} reservadas em encomendas por pagar.`;
+  return `
+<label>Quantidade na loja <input name="stock" inputmode="numeric" pattern="[0-9]*" value="${o.stockQuantidade ?? ""}"></label>
+<p>Não conte o que já está pago e por levantar.${reservadas} Se esgotou, escreva 0.</p>`;
 }
 
 /** Os filtros da lista de encomendas, já validados. */

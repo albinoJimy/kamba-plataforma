@@ -8,6 +8,7 @@ do contexto e a traducao do tecto do servidor.
 
 from __future__ import annotations
 
+import dataclasses
 import unittest
 from types import SimpleNamespace
 from unittest import mock
@@ -87,7 +88,7 @@ class TestExecutor(unittest.TestCase):
         self.assertEqual(argumentos[1:], (TENANT, "arroz"))
         # Sem `LigacaoVectorial`, o vector nao e pedido: modo lexical (KAM-063).
         self.assertEqual(
-            opcoes, {"max_preco_minor": None, "tecto_ms": 2_000, "vectorial": None}
+            opcoes, {"max_preco_minor": None, "tecto_ms": 2_000, "vectorial": None, "esgotados_no_fim": False}
         )
         self.assertEqual(resposta.data, {"candidatos": ({**linha, "score": 0.4},)})
         self.assertEqual(resposta.facts, ())
@@ -292,6 +293,19 @@ class TestPaginacaoDoExecutor(unittest.TestCase):
         self.assertEqual([c["sku"] for c in dados["candidatos"]], ["s0", "s1"])
         self.assertFalse(dados["ha_mais"])
         self.assertIsNone(dados["proximo_cursor"])
+
+    def test_o_cursor_lembra_se_a_ultima_mostrada_estava_esgotada(self) -> None:
+        """KAM-390: sem isso, a pagina seguinte voltava aos disponiveis."""
+        linhas = tuple(({**self._linha(i), "disponivel": i < 2}, self.ACIMA) for i in range(4))
+        procura = dataclasses.replace(_procura(linhas), no_fim=(False, False, True, True))
+        with mock.patch.object(idx.pesquisa, "procurar", return_value=procura) as procurar:
+            executor = idx.executores_do_idx(esgotados_no_fim=True)["search_catalog"]
+            dados = executor(_pedido(paginacao={"cursor": None, "limite": 3})).data
+        self.assertTrue(procurar.call_args.kwargs["esgotados_no_fim"])
+        self.assertEqual(
+            dados["proximo_cursor"],
+            idx.pesquisa.codificar_cursor(self.ACIMA, 1002, "s2", no_fim=True),
+        )
 
     def test_a_pagina_exacta_sem_sonda_nao_tem_seguinte(self) -> None:
         dados = self._executar([self.ACIMA] * 5)  # cinco acima, sem sonda

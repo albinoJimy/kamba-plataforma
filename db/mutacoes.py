@@ -399,6 +399,9 @@ REV_ENTREGA_PRESA = _revisao_por_glob("*_entrega_presa_ao_actor.py")
 #: Catalogo AI — o numero (`0094`) e provisorio. O ensaio que a prova e o
 #: `db/tests_encomendas/test_consumo_de_stock.py`.
 REV_CONSUMO_DE_STOCK = _revisao_por_glob("*_stock_consumir_reservas.py")
+
+#: KAM-390: o stock escrito pelo dono e a importacao. Pelo nome, como as de cima.
+REV_STOCK_DO_DONO = _revisao_por_glob("*_stock_do_dono_e_importacao.py")
 AUDITORIA = "db/auditoria.py"
 #: KAM-009: a revisao do consumo de limites e a suite que a prova.
 REV7 = "db/migrations/versions/0007_ten_uso_e_limites.py"
@@ -7232,6 +7235,39 @@ MUTACOES = [
     # A funcao nasce com `EXECUTE` para o `PUBLIC`: o lote, o PAY e a
     # identidade passavam a descer stock. O `test_execute_so_do_kamba_app` tem de
     # morder.
+    # ------------------------------- KAM-390, o stock do dono e a importacao
+    #
+    # Seis, uma por barreira. Correm na suite `tests_produtos`.
+    ("stock do dono: sem contexto a funcao cala-se", REV_STOCK_DO_DONO,
+     "          IF v_tenant IS NULL THEN",
+     "          IF false THEN",
+     "tests_produtos"),
+    # O `test_sem_contexto_e_com_quantidade_nula_levanta` tem de morder.
+    ("stock do dono: o EXECUTE vai para todos", REV_STOCK_DO_DONO,
+     'op.execute(f"REVOKE ALL ON FUNCTION {FUNCAO} FROM PUBLIC")',
+     "pass  # sem REVOKE",
+     "tests_produtos"),
+    # O `test_os_outros_papeis_nao_a_executam` tem de morder.
+    ("stock do dono: o reservado conta como disponivel", REV_STOCK_DO_DONO,
+     "WHEN o.stock_quantidade > o.stock_reservada THEN 'com_stock'",
+     "WHEN o.stock_quantidade > 0 THEN 'com_stock'",
+     "tests_produtos"),
+    # O `test_a_vista_diz_o_nivel_e_nunca_o_numero` tem de morder.
+    ("importacao: duas em curso na mesma loja", REV_STOCK_DO_DONO,
+     "CREATE UNIQUE INDEX catalog_imports_em_curso_uq",
+     "CREATE INDEX catalog_imports_em_curso_uq",
+     "tests_produtos"),
+    # O `test_uma_em_curso_por_loja_e_so_por_loja` tem de morder.
+    ("importacao: acabada com linhas por aplicar", REV_STOCK_DO_DONO,
+     "WHEN 'concluida' THEN proxima = total AND linhas IS NULL",
+     "WHEN 'concluida' THEN linhas IS NULL",
+     "tests_produtos"),
+    # O `test_concluida_exige_todas_as_linhas_e_o_ficheiro_limpo` tem de morder.
+    ("importacao: sem isolamento por loja", REV_STOCK_DO_DONO,
+     'rls.enable_tenant_rls("catalog_imports")',
+     "pass  # sem RLS",
+     "tests_produtos"),
+    # O `test_a_outra_loja_nao_a_le_nem_a_avanca` tem de morder.
     # ------------------------------------------- KAM-053, o ledger de pagamentos
     #
     # Nove, e cada uma ataca **uma** barreira do ticket. A ordem e a do que custa

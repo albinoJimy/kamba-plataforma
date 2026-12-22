@@ -253,17 +253,20 @@ $$;
 Notas de execução: (i) o chamador faz `BEGIN; SET LOCAL pg_trgm.word_similarity_threshold = 0.45; SELECT …; COMMIT;` — o padrão do pg_trgm é 0.6 (INDÍCIO, manual do PostgreSQL não relido nesta sessão) e `word_similarity('niker','nike air force 1')` ≈ 0.57 calculado à mão, logo o limiar por omissão perde o *typo* mais comum; o valor final sai do dataset (§14); (ii) com pesos que somam 1, o máximo teórico do RRF é `1/(p_rrf_k+1)`, usado na normalização do §9.2; (iii) `p_rrf_k = 60` é o valor convencional de RRF (INDÍCIO), a afinar no dataset; a alternativa linear (`0.5·(1−dist) + 0.3·word_similarity + 0.2·ts_rank(…,32)`) é mais sensível a limiares e a trocas de modelo de embeddings — por isso não é a recomendada; (iv) **modo lexical**: `p_qvec = NULL` anula o ramo `sem` sem alterar a função.
 
 ### 6.3 Camada de resposta — *join* com a oferta viva (ADR-007)
-Executada **dentro** da tool `search_products` da TLS (`tenant_id` vem do estado, nunca do texto). `com.v_oferta_viva` é um **contrato de leitura do COM** (nome ilustrativo; depende do spike D3), não DDL deste documento.
+Executada **dentro** da tool `search_products` da TLS (`tenant_id` vem do estado, nunca do texto). `platform.v_oferta_viva` é o **contrato de leitura do COM** (dicionário §3.40, e §3.91 para o `stock_nivel`), não DDL deste documento.
 
 ```sql
 -- $1 tenant, $2 q_norm, $3 q_or, $4 halfvec|NULL, $5 max_preco_minor|NULL
-SELECT c.o_product_ref, c.o_score, v.sku, v.nome, v.preco_minor, v.preco_tipo, v.stock_disp
+SELECT c.o_product_ref, c.o_score, v.sku, v.nome, v.preco_minor, v.preco_tipo, v.stock_nivel
 FROM idx.candidatos($1, $2, $3, $4) c
-JOIN com.v_oferta_viva v ON v.tenant_id = $1 AND v.product_ref = c.o_product_ref
-WHERE v.publicado AND v.stock_disp > 0 AND ($5::bigint IS NULL OR v.preco_minor <= $5)
-ORDER BY c.o_score DESC, v.preco_minor ASC
+JOIN platform.v_oferta_viva v ON v.tenant_id = $1 AND v.product_ref = c.o_product_ref
+WHERE v.publicado AND ($5::bigint IS NULL OR v.preco_minor <= $5)
+-- melhor: o maior o_score destas linhas, antes do LIMIT
+ORDER BY (v.stock_nivel = 'esgotado' AND c.o_score < melhor), c.o_score DESC, v.preco_minor ASC
 LIMIT 3;
 ```
+
+**Os esgotados vão para o fim, e não desaparecem (KAM-390, *proposta*).** A primeira chave da ordem é o `stock_nivel`: com três ou mais produtos disponíveis, um esgotado não entra na resposta; com menos, entra a seguir a eles, marcado «sem stock», que é o que o último parágrafo desta secção pede. **O que casa melhor com a pergunta fica no lugar dele mesmo esgotado**: quem pede um artigo pelo nome ouve «sem stock», e o carrinho não leva outro produto por ele. Um filtro no `WHERE` obrigava a uma segunda consulta para o mesmo efeito, e deixava sem resposta quem pergunta por um produto que existe e acabou. O `nao_declarado` fica com os disponíveis: não é zero. Só corre com `KAMBA_ESGOTADOS_NO_FIM=ligada`, desligada por omissão até à medição em `staging`; com ela ligada, o cursor do «ver mais» leva também este primeiro termo.
 
 **Paginação «ver mais» (KAM-356, calibração assinada pelo fundador a 2026-12-16).** Com `KAMBA_JORNADA_DO_VENDEDOR=ligada` e `KAMBA_PAGINACAO_DO_VENDEDOR=ligada`, a resposta é paginada: **cinco** ofertas por página, até **quinze** no total (três páginas). A página seguinte pede-se por um **cursor keyset opaco** sobre `(o_score, preco_minor, sku)` — não `OFFSET`, que com o ranking RRF repete ou salta —, carregado no `id` de um botão *quick-reply* `mais:{cursor}` (não uma décima intenção: as nove ficam fechadas, e o `mais:` reusa a intenção `produto`). A continuação (`{query, cursor, total}`) vive no *checkpointer*, presa ao *thread*; um «ver mais» de uma pesquisa antiga — cujo cursor já não casa a continuação guardada, ou fora do prazo do carrinho — responde «a pesquisa expirou» (aviso `PESQUISA_EXPIRADA`) e não reabre a página antiga. O `LIMIT` da consulta passa a cinco (mais um, para saber se há página seguinte sem um `COUNT`); o tecto duro do `idx.candidatos` (`LIMITE_MAXIMO=40`) não muda. A latência da página de cinco mede-se no ambiente de referência k3s (KAM-193; p95 ≤ 300 ms, §6.4 abaixo) antes de ligar.
 

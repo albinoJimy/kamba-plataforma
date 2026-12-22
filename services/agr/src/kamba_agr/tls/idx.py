@@ -153,7 +153,9 @@ class LigacaoVectorial:
         return self._vectorial
 
 
-def executar(pedido: Pedido, ligacao: LigacaoVectorial | None = None) -> Resposta:
+def executar(
+    pedido: Pedido, ligacao: LigacaoVectorial | None = None, *, esgotados_no_fim: bool = False
+) -> Resposta:
     """`search_catalog(query, filtros)`: ate tres candidatos, com `score` em [0, 1].
 
     Cada candidato e a linha do contrato do §6.3 e o `score` normalizado. **Sem
@@ -163,6 +165,9 @@ def executar(pedido: Pedido, ligacao: LigacaoVectorial | None = None) -> Respost
     Com a `ligacao` ligada, tenta o modo hibrido (KAM-063); o modo que correu
     vem da `Procura` e decide **as duas coisas** que dependem dele: o maximo
     teorico do pontuador e a etiqueta `modo` das metricas.
+
+    Com `esgotados_no_fim` (KAM-390), um esgotado so sai se os disponiveis nao
+    encherem a resposta, ou se for o que melhor casa com a pergunta.
     """
     if pedido.ligacao is None:
         raise RuntimeError(
@@ -192,6 +197,7 @@ def executar(pedido: Pedido, ligacao: LigacaoVectorial | None = None) -> Respost
             max_preco_minor=tecto_de_preco,
             tecto_ms=pedido.timeout_ms,
             vectorial=vectorial,
+            esgotados_no_fim=esgotados_no_fim,
             **extra,
         )
     except Exception as erro:
@@ -232,18 +238,22 @@ def executar(pedido: Pedido, ligacao: LigacaoVectorial | None = None) -> Respost
         # **todas** as linhas ficam abaixo do limiar — um beco sem ofertas (achado
         # 1 da revisao adversarial). Como a ordem e por score desc, as aceites sao
         # um prefixo: se houver uma `limite+1`-esima aceite, ha pagina seguinte, e
-        # o cursor sai da ultima **mostrada**.
+        # o cursor sai da ultima **mostrada**. Com os esgotados no fim (KAM-390) a
+        # ordem e por score dentro de cada metade: uma pagina que o limiar apara
+        # fecha a pesquisa, e os esgotados que viriam a seguir nao se oferecem.
         limite_da_pagina = int(pedido.paginacao.get("limite", pesquisa.LIMITE_DA_PAGINA))
         aceites = [
-            (linha, o_score)
-            for linha, o_score in procura.linhas
+            (linha, o_score, no_fim)
+            for (linha, o_score), no_fim in zip(
+                procura.linhas, procura.no_fim or (False,) * len(procura.linhas), strict=True
+            )
             if score_normalizado(o_score, hibrido=hibrido) >= LIMIAR_DO_RRF
         ]
         ha_mais = len(aceites) > limite_da_pagina
         mostradas = aceites[:limite_da_pagina]
         candidatos = [
             {**linha, "score": round(score_normalizado(o_score, hibrido=hibrido), 4)}
-            for linha, o_score in mostradas
+            for linha, o_score, _ in mostradas
         ]
         dados = {"candidatos": tuple(candidatos), "ha_mais": ha_mais}
         # shortcut: o cursor guarda o `o_score` cru e o keyset compara-o directo,
@@ -252,9 +262,10 @@ def executar(pedido: Pedido, ligacao: LigacaoVectorial | None = None) -> Respost
         # quando o hibrido ligar (KAM-063): fixar o modo no cursor e dar
         # PESQUISA_EXPIRADA numa mudanca de modo (achado 2 da revisao adversarial).
         if ha_mais and mostradas:
-            ultima_linha, ultimo_score = mostradas[-1]
+            ultima_linha, ultimo_score, no_fim = mostradas[-1]
             dados["proximo_cursor"] = pesquisa.codificar_cursor(
-                ultimo_score, ultima_linha["preco_minor"], ultima_linha["sku"]
+                ultimo_score, ultima_linha["preco_minor"], ultima_linha["sku"],
+                no_fim=no_fim,
             )
         else:
             dados["proximo_cursor"] = None
@@ -296,11 +307,17 @@ def pergunta_da_normalizacao(normalizacao: Any) -> str | None:
     return None
 
 
-def executores_do_idx(ligacao: LigacaoVectorial | None = None) -> dict[str, Any]:
+def executores_do_idx(
+    ligacao: LigacaoVectorial | None = None, *, esgotados_no_fim: bool = False
+) -> dict[str, Any]:
     """O executor do `search_catalog`, pelo nome canonico da tool."""
-    if ligacao is None:
+    if ligacao is None and not esgotados_no_fim:
         return {"search_catalog": executar}
-    return {"search_catalog": functools.partial(executar, ligacao=ligacao)}
+    return {
+        "search_catalog": functools.partial(
+            executar, ligacao=ligacao, esgotados_no_fim=esgotados_no_fim
+        )
+    }
 
 
 __all__ = [

@@ -115,11 +115,44 @@ export interface Encomenda {
 /** O pedido de gravação, já validado pelo painel. */
 export interface Alteracao {
   readonly sku: string;
-  readonly precoTipo: PrecoTipo;
-  readonly precoMinor: bigint | null;
+  /** `null` quando o dono só gravou o stock: o COM não mexe no preço nem na validade. */
+  readonly preco: { readonly tipo: PrecoTipo; readonly minor: bigint | null } | null;
   readonly stock?: number | undefined;
   readonly versao: string;
 }
+
+/** Uma linha do ficheiro que não entrou (KAM-390). */
+export interface LinhaPorImportar {
+  readonly numero: number;
+  readonly sku: string | null;
+  readonly motivo: string;
+  readonly minimo?: number | undefined;
+}
+
+/** Uma importação por CSV, como o COM a conta (KAM-390). */
+export interface Importacao {
+  readonly estado: "em_curso" | "concluida";
+  readonly linhas: number;
+  readonly tratadas: number;
+  readonly criadas: number;
+  readonly actualizadas: number;
+  readonly iguais: number;
+  readonly porPublicar: number;
+  readonly recusadas: readonly LinhaPorImportar[];
+}
+
+export interface PedidoDeImportacao {
+  readonly conteudo: Uint8Array;
+  readonly precoMaximoMinor: bigint;
+  readonly publicar: boolean;
+  readonly confirmarVariacao: boolean;
+  readonly repetir: boolean;
+}
+
+/** O que o COM fez ao ficheiro. */
+export type RespostaDaImportacao =
+  | { readonly resultado: "aceite" | "repetida" | "em_curso" }
+  | { readonly resultado: "recusada"; readonly motivo: string; readonly coluna: string | null };
 
 /** O resultado de uma chamada: os três casos do `Resultado` da porta. */
 export type Resposta<T> =
@@ -157,6 +190,10 @@ export interface Comercio {
   obterEncomenda(tenantId: string, a: Actor, orderId: string): Promise<Resposta<Encomenda>>;
   /** O contacto mascarado de uma encomenda (KAM-206). Auditado no COM. */
   contactoDaEncomenda(tenantId: string, a: Actor, orderId: string): Promise<Resposta<ContactoDaEncomenda>>;
+  /** Entrega um CSV ao COM, que o aplica em fundo (KAM-390). */
+  importarCatalogo(tenantId: string, a: Actor, p: PedidoDeImportacao): Promise<Resposta<RespostaDaImportacao>>;
+  /** A última importação, ou `null` (KAM-390). */
+  obterImportacao(tenantId: string, a: Actor): Promise<Resposta<Importacao | null>>;
 }
 
 // ------------------------------------------------------------ o adaptador HTTP
@@ -301,8 +338,7 @@ export class ComercioPorHttp implements Comercio {
   async alterarOferta(tenantId: string, a: Actor, x: Alteracao) {
     const r = await this.#chamar("/internal/update-offer", tenantId, a, {
       sku: x.sku,
-      preco_tipo: x.precoTipo,
-      preco_minor: x.precoMinor === null ? null : x.precoMinor.toString(),
+      ...(x.preco === null ? {} : { preco_tipo: x.preco.tipo, preco_minor: x.preco.minor?.toString() ?? null }),
       versao: x.versao,
       ...(x.stock === undefined ? {} : { stock: x.stock }),
     });
@@ -342,6 +378,55 @@ export class ComercioPorHttp implements Comercio {
       return { tipo: "erro", erro: "UPSTREAM_DOWN" };
     }
     return { tipo: "ok", valor: { orderId: String(v["orderId"]), telefoneMascarado: mascara } };
+  }
+
+  async importarCatalogo(tenantId: string, a: Actor, p: PedidoDeImportacao): Promise<Resposta<RespostaDaImportacao>> {
+    const r = await this.#chamar("/internal/import-catalog", tenantId, a, {
+      conteudo_base64: Buffer.from(p.conteudo).toString("base64"),
+      preco_maximo_minor: p.precoMaximoMinor.toString(),
+      publicar: p.publicar,
+      confirmar_variacao: p.confirmarVariacao,
+      repetir: p.repetir,
+    });
+    if (r.tipo !== "ok") return r as Resposta<never>;
+    const v = r.valor as Record<string, unknown>;
+    const resultado = v["resultado"];
+    if (resultado === "recusada") {
+      return {
+        tipo: "ok",
+        valor: { resultado, motivo: String(v["motivo"]), coluna: typeof v["coluna"] === "string" ? v["coluna"] : null },
+      };
+    }
+    if (resultado !== "aceite" && resultado !== "repetida" && resultado !== "em_curso") {
+      return { tipo: "erro", erro: "UPSTREAM_DOWN" };
+    }
+    return { tipo: "ok", valor: { resultado } };
+  }
+
+  async obterImportacao(tenantId: string, a: Actor): Promise<Resposta<Importacao | null>> {
+    const r = await this.#chamar("/internal/get-import", tenantId, a, {});
+    if (r.tipo !== "ok") return r as Resposta<never>;
+    if (r.valor === null) return { tipo: "ok", valor: null };
+    const v = r.valor as Record<string, unknown>;
+    const n = (campo: string): number => Number(v[campo]);
+    return {
+      tipo: "ok",
+      valor: {
+        estado: v["estado"] === "em_curso" ? "em_curso" : "concluida",
+        linhas: n("linhas"),
+        tratadas: n("tratadas"),
+        criadas: n("criadas"),
+        actualizadas: n("actualizadas"),
+        iguais: n("iguais"),
+        porPublicar: n("porPublicar"),
+        recusadas: (v["recusadas"] as Record<string, unknown>[]).map((l) => ({
+          numero: Number(l["numero"]),
+          sku: typeof l["sku"] === "string" ? l["sku"] : null,
+          motivo: String(l["motivo"]),
+          ...(typeof l["minimo"] === "number" ? { minimo: l["minimo"] } : {}),
+        })),
+      },
+    };
   }
 }
 
@@ -389,10 +474,11 @@ export class ComercioEmMemoria implements Comercio {
     const antes = doTenant?.get(x.sku);
     if (doTenant === undefined || antes === undefined) return { tipo: "erro", erro: "NOT_FOUND" };
     if (antes.versao !== x.versao) return { tipo: "conflito", valor: antes };
+    if (x.stock !== undefined && x.stock < antes.stockReservada) return { tipo: "erro", erro: "VALIDATION_ERROR" };
     const depois: Oferta = {
       ...antes,
-      precoTipo: x.precoTipo,
-      precoMinor: x.precoMinor,
+      ...(x.preco === null ? {} : { precoTipo: x.preco.tipo, precoMinor: x.preco.minor }),
+      stockQuantidade: x.stock ?? antes.stockQuantidade,
       versao: versaoSeguinte(antes.versao),
     };
     doTenant.set(x.sku, depois);
@@ -436,5 +522,19 @@ export class ComercioEmMemoria implements Comercio {
     // A regra como o COM a aplica: fora dela, o mesmo `NOT_FOUND`.
     if (e === undefined || !ESTADOS_COM_CONTACTO.includes(e.estado)) return { tipo: "erro", erro: "NOT_FOUND" };
     return { tipo: "ok", valor: { orderId, telefoneMascarado: this.mascaras.get(orderId) ?? null } };
+  }
+
+  /** Os ficheiros que o duplo recebeu, e o que responde (KAM-390). Não os aplica: isso é do COM. */
+  readonly importacoes: { tenantId: string; actor: string; pedido: PedidoDeImportacao }[] = [];
+  respostaDaImportacao: RespostaDaImportacao = { resultado: "aceite" };
+  readonly ultimaImportacao = new Map<string, Importacao>();
+
+  async importarCatalogo(tenantId: string, a: Actor, pedido: PedidoDeImportacao): Promise<Resposta<RespostaDaImportacao>> {
+    this.importacoes.push({ tenantId, actor: a.id, pedido });
+    return { tipo: "ok", valor: this.respostaDaImportacao };
+  }
+
+  async obterImportacao(tenantId: string): Promise<Resposta<Importacao | null>> {
+    return { tipo: "ok", valor: this.ultimaImportacao.get(tenantId) ?? null };
   }
 }

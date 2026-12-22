@@ -1,0 +1,309 @@
+"""A importacao por CSV e o stock do dono, com o servidor de producao do COM (KAM-390).
+
+Corre o `services/com/src/server.ts` contra o PostgreSQL do *gate*, sem codigo de
+ensaio no meio: o que aqui se mede e o que so o motor da. A tranca da importacao, o
+indice parcial que deixa entrar uma por loja, os privilegios da `0108` ao `kamba_app`,
+o `CHECK` do reservado contra uma reserva a serio e a retoma de um processo morto com
+`SIGKILL` a meio do ficheiro.
+
+As regras linha a linha estao em `services/com/tests/produtos.importacao.test.ts`.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import secrets
+import subprocess
+import threading
+import unittest
+import urllib.error
+import urllib.request
+import uuid
+
+import ligacao
+from tests import factories
+from tests.base import ComBase
+from tests_entrada import node
+from tests_entrada.test_entrada import ARRANQUE, _sonda, esperar_por, porta_livre
+
+CREDENCIAL_DO_COM = f"ensaio-com-{secrets.token_hex(8)}"
+SEGREDO_DE_INTENTS = f"v1:{base64.b64encode(secrets.token_bytes(32)).decode()}"
+ACABAR = 90.0
+
+CSV = (
+    "sku;nome;categoria;preco_tipo;preco_kz;stock\r\n"
+    "ARR-5;Arroz 5 kg;mercearia;fixo;12 500;40\r\n"
+    "OLE-1;Óleo 1 L;mercearia;fixo;2300;0\r\n"
+    "MAU-1;Com virgula;mercearia;fixo;12,50;1\r\n"
+)
+
+
+class TestImportacao(ComBase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        cls.processos: list = []
+        cls.addClassCleanup(lambda: [p.parar() for p in cls.processos if p.vivo()])
+        cls.admin = ligacao.ligar("admin")
+        cls.admin.autocommit = True
+        cls.addClassCleanup(cls.admin.close)
+        cls.com = cls.lancar_com()
+
+    @classmethod
+    def lancar_com(cls):
+        porta = porta_livre()
+        com = node.lancar(
+            "services/com",
+            "src/server.ts",
+            {
+                "KAMBA_COM_DB_URL": node.url_da_base("app"),
+                "KAMBA_SECRET_SEGREDO_INTENTS": SEGREDO_DE_INTENTS,
+                "KAMBA_SECRET_COM_INTERNAL_TOKEN": CREDENCIAL_DO_COM,
+                "COM_RESERVA_NA_CRIACAO": "1",
+                "COM_STOCK_DO_DONO": "1",
+                "KAMBA_ENV": "dev",
+                "PORT": str(porta),
+                "HOST": "127.0.0.1",
+            },
+            "com-importacao",
+            porta=porta,
+        )
+        cls.processos.append(com)
+        if not esperar_por(lambda: _sonda(porta), ARRANQUE):
+            raise AssertionError(f"o com nao comecou a responder{com.diagnostico()}")
+        return com
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.cursor = self.admin.cursor()
+        self.tenant = self.loja()
+
+    def loja(self) -> str:
+        tenant = factories.tenant(self.cursor, medusa_merchant_id=f"mer-{uuid.uuid4().hex[:8]}")
+        factories.entitlement(self.cursor, tenant, modulo="pagamentos", limites={"manual_max_minor": 10**9})
+        return tenant
+
+    # ---------------------------------------------------------------- o COM
+
+    def chamar(self, rota: str, corpo: dict, *, tenant: str | None = None, actor: str = "dono", com=None):
+        pedido = urllib.request.Request(
+            f"http://127.0.0.1:{(com or self.com).porta}/internal/{rota}",
+            data=json.dumps({**corpo, "actor": {"kind": actor, "id": "dono-390"}, "trace_id": uuid.uuid4().hex}).encode(),
+            method="POST",
+            headers={
+                "content-type": "application/json",
+                "x-kamba-interno": CREDENCIAL_DO_COM,
+                "x-kamba-tenant": tenant or self.tenant,
+            },
+        )
+        try:
+            with urllib.request.urlopen(pedido, timeout=30) as resposta:
+                return resposta.status, json.loads(resposta.read())
+        except urllib.error.HTTPError as erro:
+            return erro.code, json.loads(erro.read() or b"{}")
+
+    def importar(self, csv: str, *, repetir: bool = False, confirmar: bool = False, tenant=None, com=None) -> dict:
+        codigo, resposta = self.chamar(
+            "import-catalog",
+            {
+                "conteudo_base64": base64.b64encode(csv.encode()).decode(),
+                "preco_maximo_minor": "10000000000",
+                "publicar": False,
+                "confirmar_variacao": confirmar,
+                "repetir": repetir,
+            },
+            tenant=tenant,
+            com=com,
+        )
+        self.assertEqual(codigo, 200, f"{resposta}{(com or self.com).diagnostico()}")
+        return resposta["valor"]
+
+    def estado(self, *, tenant=None, com=None) -> dict | None:
+        codigo, resposta = self.chamar("get-import", {}, tenant=tenant, com=com)
+        self.assertEqual(codigo, 200, resposta)
+        return resposta["valor"]
+
+    def acabada(self, **onde) -> dict:
+        self.assertTrue(
+            esperar_por(lambda: (self.estado(**onde) or {}).get("estado") == "concluida", ACABAR),
+            f"{self.estado(**onde)}{self.com.diagnostico()}",
+        )
+        return self.estado(**onde)
+
+    # -------------------------------------------------------------- leituras
+
+    def catalogo(self, tenant: str | None = None) -> list[tuple]:
+        self.cursor.execute(
+            "SELECT sku, nome, categoria, preco_tipo, preco_minor, stock_quantidade, stock_reservada, estado "
+            "  FROM platform.offer_terms WHERE tenant_id = %s ORDER BY sku",
+            (tenant or self.tenant,),
+        )
+        return [tuple(linha) for linha in self.cursor.fetchall()]
+
+    def contar(self, tabela: str, filtro: str = "true") -> int:
+        self.cursor.execute(f"SELECT count(*) FROM platform.{tabela} WHERE tenant_id = %s AND {filtro}", (self.tenant,))
+        return int(self.cursor.fetchone()[0])
+
+    def vender(self, sku: str, qty: int) -> tuple[int, dict]:
+        """Uma encomenda a serio, pelo caminho do agente. Devolve a resposta do `create-order`."""
+        rascunho = {
+            "contact_id": factories.contacto(self.cursor, self.tenant), "draft_id": f"d-{uuid.uuid4().hex[:12]}",
+            "draft_version": 1, "entrega_modo": "levantamento", "linhas": [{"sku": sku, "qty": qty}],
+        }
+        codigo, proposta = self.chamar("propose-cart", rascunho, actor="agente")
+        self.assertEqual(codigo, 200, proposta)
+        return self.chamar(
+            "create-order",
+            {**rascunho, "cart_id": proposta["valor"]["cart_id"], "total_esperado_minor": proposta["valor"]["total_minor"]},
+            actor="agente",
+        )
+
+    def a_venda(self, sku: str) -> None:
+        # O screening nao e o que esta suite mede: publica-se como o dono da tabela.
+        self.cursor.execute(
+            "UPDATE platform.offer_terms SET estado = 'publicado' WHERE tenant_id = %s AND sku = %s", (self.tenant, sku)
+        )
+
+    # --------------------------------------------------------------- ensaios
+
+    def test_o_ficheiro_entra_e_repetido_da_o_mesmo_catalogo(self) -> None:
+        self.assertEqual(self.importar(CSV)["resultado"], "aceite")
+        fim = self.acabada()
+        self.assertEqual((fim["linhas"], fim["criadas"], fim["porPublicar"]), (3, 2, 2), fim)
+        self.assertEqual(fim["recusadas"], [{"numero": 4, "sku": "MAU-1", "motivo": "preco_invalido"}])
+        catalogo = self.catalogo()
+        self.assertEqual(
+            catalogo,
+            [
+                ("ARR-5", "Arroz 5 kg", "mercearia", "fixo", 1_250_000, 40, 0, "rascunho"),
+                ("OLE-1", "Óleo 1 L", "mercearia", "fixo", 230_000, 0, 0, "rascunho"),
+            ],
+        )
+        self.assertEqual(self.contar("audit_log", "action = 'stock.adjust'"), 2)
+        self.assertEqual(self.contar("audit_log", "action = 'price.update'"), 2)
+        self.assertEqual(self.contar("catalog_imports", "linhas IS NOT NULL"), 0)
+
+        auditorias, eventos = self.contar("audit_log"), self.contar("events_outbox")
+        self.assertEqual(self.importar(CSV)["resultado"], "repetida")
+        self.assertEqual(self.contar("catalog_imports"), 1)
+        self.assertEqual(self.importar(CSV, repetir=True)["resultado"], "aceite")
+        self.assertEqual(self.acabada()["iguais"], 2)
+        self.assertEqual(self.catalogo(), catalogo)
+        self.assertEqual((self.contar("audit_log"), self.contar("events_outbox")), (auditorias, eventos))
+
+    def test_uma_reserva_activa_nao_se_atropela_e_esgotado_ouve_se(self) -> None:
+        self.importar(CSV)
+        self.acabada()
+        self.a_venda("ARR-5")
+        codigo, criada = self.vender("ARR-5", 3)
+        self.assertEqual(codigo, 200, criada)
+
+        # Pelo ficheiro.
+        self.importar("sku;stock\nARR-5;2\n")
+        self.assertEqual(
+            self.acabada()["recusadas"], [{"numero": 2, "sku": "ARR-5", "motivo": "abaixo_do_reservado", "minimo": 3}]
+        )
+        # E pelo painel, sem deixar gravado o preco que vinha com ele.
+        oferta = self.chamar("get-offer", {"sku": "ARR-5"})[1]["valor"]
+        pedido = {"sku": "ARR-5", "preco_tipo": "fixo", "preco_minor": "1300000", "versao": oferta["versao"]}
+        self.assertEqual(self.chamar("update-offer", {**pedido, "stock": 2})[0], 400)
+        self.assertEqual(self.catalogo()[0][4:7], (1_250_000, 40, 3))
+
+        # No reservado aceita-se: nao sobra nenhuma, e o cliente ouve «sem stock».
+        codigo, gravada = self.chamar("update-offer", {**pedido, "stock": 3})
+        self.assertEqual((codigo, gravada["valor"]["stockQuantidade"]), (200, 3), gravada)
+        vista = self.chamar("offer-view", {"sku": "ARR-5"}, actor="agente")[1]["valor"]
+        self.assertEqual(vista["disponibilidade"], "sem stock", vista)
+        codigo, recusada = self.vender("ARR-5", 1)
+        self.assertEqual((codigo, recusada["erro"]), (409, "OUT_OF_STOCK"))
+
+    def test_duas_ao_mesmo_tempo_entra_uma(self) -> None:
+        linhas = "".join(f"P-{i};Produto {i};fixo;100;1\n" for i in range(300))
+        ficheiros = [f"sku;nome;preco_tipo;preco_kz;stock\n{linhas}F-{n};Fim;fixo;1;1\n" for n in range(4)]
+        respostas: list[dict] = []
+        fios = [threading.Thread(target=lambda f=f: respostas.append(self.importar(f))) for f in ficheiros]
+        for fio in fios:
+            fio.start()
+        for fio in fios:
+            fio.join()
+        self.assertEqual(sorted(r["resultado"] for r in respostas), ["aceite", "em_curso", "em_curso", "em_curso"])
+        self.assertEqual(self.acabada()["criadas"], 301)
+        self.assertEqual(self.contar("catalog_imports"), 1)
+
+    def test_o_processo_morre_a_meio_e_outro_retoma_da_ultima_linha(self) -> None:
+        total = 1_500
+        csv = "sku;nome;preco_tipo;preco_kz;stock\n" + "".join(
+            f"P-{i:04};Produto {i};fixo;{100 + i};{i % 7}\n" for i in range(total)
+        )
+        vitima = self.lancar_com()
+        self.importar(csv, com=vitima)
+        self.assertTrue(esperar_por(lambda: self.contar("offer_terms") > 50, ACABAR, 0.01))
+        if vitima.contentor is not None:
+            subprocess.run(["docker", "kill", vitima.contentor], capture_output=True, check=False)
+        else:
+            vitima.popen.kill()
+        vitima.popen.wait(timeout=60)
+
+        self.cursor.execute(
+            "SELECT proxima, estado FROM platform.catalog_imports WHERE tenant_id = %s", (self.tenant,)
+        )
+        marca, estado = self.cursor.fetchone()
+        self.assertEqual(estado, "em_curso")
+        self.assertLess(marca, total, "o ficheiro acabou antes de o processo morrer: o ensaio nao mediu nada")
+        # A marca e as linhas sao a mesma transaccao: nem uma a mais, nem uma a menos.
+        self.assertEqual(self.contar("offer_terms", "stock_quantidade IS NOT NULL"), marca)
+        self.assertEqual(self.contar("audit_log"), 2 * marca)
+
+        # Ainda nao passaram os 30 s: ler o estado nao a retoma.
+        self.assertEqual(self.estado()["tratadas"], marca)
+        self.cursor.execute(
+            "UPDATE platform.catalog_imports SET atualizado_at = now() - interval '1 minute' WHERE tenant_id = %s",
+            (self.tenant,),
+        )
+        fim = self.acabada()
+        self.assertEqual((fim["criadas"], fim["recusadas"]), (total, []))
+        self.assertEqual(self.contar("offer_terms"), total)
+        self.assertEqual(self.contar("audit_log"), 2 * total)
+
+    def test_uma_retoma_tardia_nao_passa_por_cima_do_que_mudou_depois(self) -> None:
+        self.importar(CSV)
+        self.acabada()
+        # O `OLE-1` nao muda ha uma hora; o `ARR-5` mudou ja depois de este ficheiro entrar.
+        self.cursor.execute(
+            "UPDATE platform.offer_terms SET atualizado_at = now() - interval '1 hour' "
+            " WHERE tenant_id = %s AND sku = 'OLE-1'",
+            (self.tenant,),
+        )
+        self.cursor.execute(
+            "INSERT INTO platform.catalog_imports (tenant_id, ficheiro_sha256, publicar, confirmar_variacao, "
+            "  linhas, total, criado_por, criado_at, atualizado_at) "
+            "VALUES (%s, repeat('a', 64), false, false, %s::jsonb, 2, 'dono-1', "
+            "  now() - interval '20 minutes', now() - interval '1 minute')",
+            (
+                self.tenant,
+                json.dumps([{"numero": 2, "sku": "ARR-5", "stock": 99}, {"numero": 3, "sku": "OLE-1", "stock": 7}]),
+            ),
+        )
+        # As duas nasceram agora: a mais recente e a de `criado_at` maior.
+        self.cursor.execute(
+            "UPDATE platform.catalog_imports SET criado_at = now() - interval '2 hours' "
+            " WHERE tenant_id = %s AND estado = 'concluida'",
+            (self.tenant,),
+        )
+        fim = self.acabada()
+        self.assertEqual(fim["recusadas"], [{"numero": 2, "sku": "ARR-5", "motivo": "mudou_entretanto"}])
+        self.assertEqual({linha[0]: linha[5] for linha in self.catalogo()}, {"ARR-5": 40, "OLE-1": 7})
+
+    def test_a_importacao_de_uma_loja_nao_se_ve_da_outra(self) -> None:
+        outra = self.loja()
+        self.importar(CSV)
+        self.acabada()
+        self.assertIsNone(self.estado(tenant=outra))
+        self.assertEqual(self.catalogo(outra), [])
+        self.assertEqual(self.importar(CSV, tenant=outra)["resultado"], "aceite")
+        self.acabada(tenant=outra)
+
+
+if __name__ == "__main__":
+    unittest.main()

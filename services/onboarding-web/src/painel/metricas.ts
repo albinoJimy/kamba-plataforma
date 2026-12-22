@@ -8,8 +8,8 @@
  * ```
  *
  * **Duas etiquetas, os dois domínios fechados**, e nenhuma leva tenant, `sku`,
- * `orderId`, telefone ou contacto (`OBS-I`): `rota` tem vinte e um valores e `motivo`
- * sete, pelo que o tecto é de 21 + 147 séries. As séries aparecem sempre, mesmo a
+ * `orderId`, telefone ou contacto (`OBS-I`): `rota` é a
+ * `ROTAS_DO_PAINEL` e `motivo` a `MOTIVOS_DE_ERRO`. As séries aparecem sempre, mesmo a
  * zero — um painel que mostre «sem dados» não distingue «ninguém errou» de «o
  * processo não arrancou».
  *
@@ -60,6 +60,10 @@ export const ROTAS_DO_PAINEL = [
   // KAM-332: o pedido de encerramento do titular — as provas e o pedido.
   "encerramento_provas",
   "encerramento",
+  // KAM-390: a importação por CSV — a página, o modelo e o ficheiro.
+  "importacao",
+  "importacao_modelo",
+  "importar",
 ] as const;
 export type RotaDoPainel = (typeof ROTAS_DO_PAINEL)[number];
 

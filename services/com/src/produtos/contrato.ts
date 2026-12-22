@@ -386,8 +386,11 @@ export interface ListaDoPainel {
  */
 export interface AlteracaoDeOferta {
   readonly sku: string;
-  readonly precoTipo: PrecoTipo;
-  readonly precoMinor: bigint | null;
+  /**
+   * Ausente (`null`) quando o dono só gravou o stock: o preço e a validade dele
+   * ficam como estão. Um preço que vem, mesmo igual, é o de agora e larga a validade.
+   */
+  readonly preco: { readonly tipo: PrecoTipo; readonly minor: bigint | null } | null;
   readonly stock?: number | undefined;
   /** A versão que o dono viu. Com outra na linha, a resposta é `conflito`. */
   readonly versao: string;

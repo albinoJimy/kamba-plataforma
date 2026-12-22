@@ -1612,6 +1612,16 @@ def _ingestao_do_catalogo(cursor, tenant_id: str, canario: str) -> None:
     )
 
 
+def _importacao_do_catalogo(cursor, tenant_id: str, canario: str) -> None:
+    """Uma importacao por CSV em curso (KAM-390). O canario vai no `criado_por`."""
+    cursor.execute(
+        "INSERT INTO platform.catalog_imports (tenant_id, ficheiro_sha256, publicar, "
+        " confirmar_variacao, linhas, total, relatorio, criado_por) "
+        "VALUES (%s, repeat('a', 64), false, false, '[]', 0, '[]', %s)",
+        (tenant_id, canario),
+    )
+
+
 def _subscricao(cursor, tenant_id: str, canario: str) -> None:
     """A subscricao do tenant (KAM-059). O canario vai no `plano`.
 
@@ -1764,6 +1774,12 @@ RECEITAS: dict[tuple[str, str], Receita] = {
     # olha para o `estado`, para as perguntas e para as linhas finais).
     ("platform", "catalog_ingestions"): Receita(
         _ingestao_do_catalogo, "media_id_meta", "sku", "sku-alterado",
+        semeador="admin",
+    ),
+    # KAM-390: a importacao por CSV. O COM corre como `kamba_app`, que insere e
+    # muda por coluna: a RLS e a ultima barreira nas duas escritas.
+    ("platform", "catalog_imports"): Receita(
+        _importacao_do_catalogo, "criado_por", "relatorio", "[1]",
         semeador="admin",
     ),
     # KAM-059: a subscricao e o ciclo. **Nenhum papel de aplicacao lhes
@@ -2781,6 +2797,8 @@ ORDEM = (
     # KAM-049: a ingestao so tem FK para `tenants`, e ninguem a aponta. A
     # posicao e indiferente e a escolhida e a dos numeros dos tickets.
     ("platform", "catalog_ingestions"),
+    # KAM-390: a importacao so tem FK para `tenants`, e ninguem a aponta.
+    ("platform", "catalog_imports"),
     # KAM-120: o trabalho de imagem so tem FK para `tenants`, e ninguem o
     # aponta. A posicao e indiferente pela razao da ingestao.
     ("platform", "image_jobs"),
