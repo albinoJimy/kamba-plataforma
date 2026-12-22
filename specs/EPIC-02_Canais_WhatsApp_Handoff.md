@@ -128,6 +128,8 @@ constante interpolada no nome, e não como texto literal.
 | [KAM-377](tickets/KAM-377.md) | O rascunho do concierge chega ao Chatwoot: o cliente HTTP do `postDraft` no AGR e a rota dele no HND | feature | M | P1 | — |
 | [KAM-378](tickets/KAM-378.md) | Uma falha do Chatwoot que não é indisponibilidade deixa a passagem `waiting` sem conversa, e os pedidos seguintes do cliente não chegam ao provedor enquanto ela durar | fix | S | P1 | KAM-376 |
 | [KAM-379](tickets/KAM-379.md) | A abertura da passagem a meio deixa conversas órfãs no Chatwoot: a reabertura cria uma segunda, e a recusa da nota deixa a primeira sem nada a apontá-la | fix | S | P2 | KAM-378 |
+| [KAM-441](tickets/KAM-441.md) | A gestão do canal com efeito: qualidade, restrição, limites, desligação e coexistência no processo que recebe os eventos | fix | M | P1 | — |
+| [KAM-443](tickets/KAM-443.md) | O GWY serve `/internal/channels` no processo que corre, e não só nos testes | fix | S | P1 | — |
 
 ---
 
