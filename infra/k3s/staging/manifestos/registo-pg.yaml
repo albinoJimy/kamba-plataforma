@@ -68,20 +68,18 @@ items:
                 - name: "REGISTO_PG_PORT"
                   value: "8225"
               readinessProbe:
-                exec:
-                  command:
-                    - "bash"
-                    - "-c"
-                    - "{ printf 'GET /healthz HTTP/1.0\\r\\n\\r\\n' >&3 && head -c 12 <&3; } 3<>/dev/tcp/127.0.0.1/8225 | grep -q '^HTTP/1.0 200'"
+                httpGet:
+                  path: "/healthz"
+                  port: 8225
                 failureThreshold: 6
-                periodSeconds: 10
-                timeoutSeconds: 5
+                periodSeconds: 30
+                timeoutSeconds: 10
               resources:
                 limits:
-                  cpu: "250m"
+                  cpu: "500m"
                   memory: "48Mi"
                 requests:
-                  cpu: "25m"
+                  cpu: "50m"
                   memory: "24Mi"
               securityContext:
                 allowPrivilegeEscalation: false

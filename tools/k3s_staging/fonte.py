@@ -80,6 +80,31 @@ class Servico:
     def com_lancador(self) -> bool:
         return bool(self.do_deploy)
 
+    @property
+    def sonda_http(self) -> tuple[str, int] | None:
+        """(caminho, porta) do GET que a sonda do compose faz a si mesma, se o `kubelet` o pode fazer.
+
+        KAM-421 (decisao do fundador de 2026-12-22, «A: sondas httpGet»): um `exec` por sonda
+        custava um `runc exec` e um `node` ou um `python` inteiro de 10 em 10 s por contentor.
+        So quando o servico escuta em todas as interfaces (`HOST: 0.0.0.0`): o `kubelet` chega
+        pelo IP do Pod, e um servico preso ao 127.0.0.1 (o admin do Caddy, o Prometheus) nao
+        lhe responde — esse fica com o `exec`.
+        """
+        if self.literais.get("HOST") != "0.0.0.0":
+            return None
+        texto = " ".join(self.sonda)
+        url = re.search(r"http://127\.0\.0\.1:(\d+|\{porta\})(/[^'\"\s)]*)", texto)
+        if url:
+            porta = url[1]
+            if porta == "{porta}":
+                omissao = re.search(r"get\('PORT', '(\d+)'\)", texto)
+                if omissao is None:
+                    return None
+                porta = self.literais.get("PORT") or omissao[1]
+            return url[2], int(porta)
+        tcp = re.search(r"GET (/\S*) HTTP.*/dev/tcp/127\.0\.0\.1/(\d+)", texto)
+        return (tcp[1], int(tcp[2])) if tcp else None
+
 
 class Leitor:
     """Um ficheiro de compose, com os escalares como o YAML os da."""

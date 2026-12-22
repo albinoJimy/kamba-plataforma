@@ -155,13 +155,18 @@ def propriedades(objectos: Objectos, servicos: Mapping[str, fonte.Servico]) -> l
 
 
 def _sonda_como(sonda: dict, servico: fonte.Servico) -> bool:
-    """O comando do compose no fim do da sonda, e os tempos dele."""
+    """O GET do compose em `httpGet` quando o `kubelet` o pode fazer, e so entao; senao o comando
+    do compose no fim do `exec`. Os tempos sao os do KAM-421, e as tentativas as do compose."""
+    tempos = {"failureThreshold": servico.sonda_tempos["retries"], "periodSeconds": gerar.PERIODO_DA_SONDA,
+              "timeoutSeconds": gerar.PRAZO_DA_SONDA}
+    http = servico.sonda_http
+    if http:
+        return sonda == {"httpGet": {"path": http[0], "port": http[1]}} | tempos
     comando = sonda.get("exec", {}).get("command", [])
     return (
-        set(sonda) == {"exec", "failureThreshold", "periodSeconds", "timeoutSeconds"}
+        set(sonda) == {"exec", *tempos}
         and tuple(comando[len(comando) - len(servico.sonda):]) == servico.sonda
-        and (sonda["failureThreshold"], sonda["periodSeconds"], sonda["timeoutSeconds"])
-        == tuple(servico.sonda_tempos[k] for k in ("retries", "interval", "timeout"))
+        and all(sonda[k] == v for k, v in tempos.items())
     )
 
 

@@ -3,8 +3,11 @@
 # Entram no servidor pelo `k3s-airgap-images-amd64.tar.zst`, fixado por soma no
 # `versoes.env`: o k3s nao as puxa. O digest abaixo e o do registo publico para a
 # mesma etiqueta, para o inventario e para quem as quiser reler. O resto do arquivo
-# (Traefik, klipper, metrics-server, local-path, busybox) vem la dentro e nao corre:
-# o `config.yaml` desliga-os, ou um manifesto daqui traz o seu por digest.
+# (Traefik, klipper, local-path, busybox) vem la dentro e nao corre: o `config.yaml`
+# desliga-os, ou um manifesto daqui traz o seu por digest. O metrics-server corre
+# desde o KAM-421 (decisao do fundador de 2026-12-22): da o `kubectl top` ao no de
+# `staging`; o digest e o que o arquivo trouxe, lido no no.
 imagens:
   - image: docker.io/rancher/mirrored-coredns-coredns:1.14.7@sha256:7efd3c635b03efd68c4e8398fc45f0d993d0e9ab016f72c1cefb0fd6d01aa286
+  - image: docker.io/rancher/mirrored-metrics-server:v0.9.0@sha256:d9862115e7c7881280d3d75ca26bda8ffc0fc213315979575bf23ce9826205c0
   - image: docker.io/rancher/mirrored-pause:3.10.2@sha256:f548e0e8e3dc1896ca956272154dde3314e8cc4fde0a57577ee9fa1c63f5baf4

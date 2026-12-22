@@ -79,14 +79,12 @@ items:
                 - name: "PORT"
                   value: "3002"
               readinessProbe:
-                exec:
-                  command:
-                    - "node"
-                    - "-e"
-                    - "fetch('http://127.0.0.1:3002/healthz') .then(r => process.exit(r.ok ? 0 : 1)) .catch(() => process.exit(1))"
+                httpGet:
+                  path: "/healthz"
+                  port: 3002
                 failureThreshold: 6
-                periodSeconds: 10
-                timeoutSeconds: 5
+                periodSeconds: 30
+                timeoutSeconds: 10
               resources:
                 limits:
                   cpu: "1000m"

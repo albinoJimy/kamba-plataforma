@@ -72,20 +72,18 @@ items:
                 - name: "OFFBOARDING_DADOS_PORT"
                   value: "8062"
               readinessProbe:
-                exec:
-                  command:
-                    - "python"
-                    - "-c"
-                    - "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen( 'http://127.0.0.1:8062/healthz', timeout=4).status == 200 else 1)"
+                httpGet:
+                  path: "/healthz"
+                  port: 8062
                 failureThreshold: 6
-                periodSeconds: 10
-                timeoutSeconds: 5
+                periodSeconds: 30
+                timeoutSeconds: 10
               resources:
                 limits:
-                  cpu: "250m"
+                  cpu: "500m"
                   memory: "256Mi"
                 requests:
-                  cpu: "25m"
+                  cpu: "50m"
                   memory: "128Mi"
               securityContext:
                 allowPrivilegeEscalation: false

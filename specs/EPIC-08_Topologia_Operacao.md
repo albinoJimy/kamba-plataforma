@@ -91,6 +91,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | KAM-367 | A conta e a caixa de entrada sintéticas do Chatwoot em `staging`: o handoff, o concierge e a revogação do off-boarding exercitados com dados fictícios | feature | M | P1 | — |
 | KAM-370 | A medição viva em `staging` do go-live sintético e do atendimento: o gate do KAM-366 corrido com consumidor em tempo de execução, e o handoff, o concierge e a revogação do off-boarding do KAM-367 medidos contra um Chatwoot em execução | feature | M | P1 | KAM-366, KAM-367, KAM-371 |
 | KAM-371 | Activação do gate de go-live: dar a `exigir_go_live` um consumidor em tempo de execução na transição do tenant para `ativo` | feature | S | P1 | — |
+| KAM-421 | O nó k3s de `staging` com loadavg de ~40 em 8 núcleos: sondas `httpGet` de 30 s, mais CPU nos serviços pequenos, o `prazo-do-dono` de 5 em 5 min e o metrics-server ligado | chore | M | P1 | — |
 
 ---
 

@@ -67,20 +67,18 @@ items:
                 - name: "PUBLICADOR_PORT"
                   value: "3011"
               readinessProbe:
-                exec:
-                  command:
-                    - "node"
-                    - "-e"
-                    - "fetch('http://127.0.0.1:3011/healthz') .then(r => process.exit(r.ok ? 0 : 1)) .catch(() => process.exit(1))"
+                httpGet:
+                  path: "/healthz"
+                  port: 3011
                 failureThreshold: 6
-                periodSeconds: 10
-                timeoutSeconds: 5
+                periodSeconds: 30
+                timeoutSeconds: 10
               resources:
                 limits:
-                  cpu: "250m"
+                  cpu: "500m"
                   memory: "128Mi"
                 requests:
-                  cpu: "25m"
+                  cpu: "50m"
                   memory: "64Mi"
               securityContext:
                 allowPrivilegeEscalation: false

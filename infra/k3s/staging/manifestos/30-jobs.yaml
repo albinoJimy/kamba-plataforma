@@ -22,7 +22,7 @@ items:
       annotations:
         kamba/imagem: "services/com/Dockerfile"
     spec:
-      schedule: "* * * * *"
+      schedule: "*/5 * * * *"
       timeZone: "Etc/UTC"
       concurrencyPolicy: "Forbid"
       startingDeadlineSeconds: 50

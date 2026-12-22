@@ -90,7 +90,7 @@ items:
                     - "-c"
                     - "pgrep -f sidekiq > /dev/null || exit 1"
                 failureThreshold: 10
-                periodSeconds: 15
+                periodSeconds: 30
                 timeoutSeconds: 10
               resources:
                 limits:

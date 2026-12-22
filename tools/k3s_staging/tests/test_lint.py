@@ -17,6 +17,25 @@ FORA, POR_LIGAR = fonte.lista(RAIZ)
 PROD = (RAIZ / fonte.PROD).read_text(encoding="utf-8")
 
 
+#: KAM-421: cada uma tem de dar o achado `a sonda`.
+MUTACOES_DA_SONDA = (
+    lambda i, m, c: c["readinessProbe"].update(periodSeconds=10),
+    lambda i, m, c: c["readinessProbe"].update(timeoutSeconds=5),
+    lambda i, m, c: c["readinessProbe"].update(failureThreshold=99),
+    lambda i, m, c: c["readinessProbe"].update(
+        {"exec": {"command": ["true"]}} if "httpGet" in c["readinessProbe"]
+        else {"httpGet": {"path": "/healthz", "port": 1}}
+    ),
+    lambda i, m, c: (
+        c["readinessProbe"].pop("httpGet"), c["readinessProbe"].update(exec={"command": ["true"]})
+    ) if "httpGet" in c["readinessProbe"] else c["readinessProbe"]["exec"].update(command=["true"]),
+    lambda i, m, c: c["readinessProbe"]["httpGet"].update(port=1)
+    if "httpGet" in c["readinessProbe"] else c["readinessProbe"].pop("exec"),
+    lambda i, m, c: c["readinessProbe"]["httpGet"].update(path="/outro")
+    if "httpGet" in c["readinessProbe"] else c["readinessProbe"].update(periodSeconds=30.5),
+)
+
+
 def mexido() -> tuple[lint.Objectos, dict[str, dict]]:
     objectos = copy.deepcopy(OBJECTOS)
     return objectos, lint.implantacoes(objectos)
@@ -167,6 +186,12 @@ class TestPropriedades(unittest.TestCase):
                 contentor["volumeMounts"] = [m for m in contentor["volumeMounts"] if m["name"] != volume]
                 if len(contentor["volumeMounts"]) < antes:
                     self.exige(objectos, f"{nome}: nao e como no compose: {o_que}")
+            # KAM-421: os tempos do fundador, o GET certo, e o `exec` recusado onde o GET cabe.
+            for indice, mudar in enumerate(MUTACOES_DA_SONDA):
+                objectos, por_nome = mexido()
+                mudar(None, None, por_nome[nome]["spec"]["template"]["spec"]["containers"][0])
+                with self.subTest(nome, sonda=indice):
+                    self.exige(objectos, f"{nome}: nao e como no compose: a sonda")
             if servico.com_lancador:
                 self._canarios_do_segredo(nome)
 

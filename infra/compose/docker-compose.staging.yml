@@ -363,7 +363,7 @@ services:
       - app
       - data
     mem_limit: 192m
-    cpus: 0.25
+    cpus: 0.5
     healthcheck:
       test:
         - CMD
@@ -400,7 +400,7 @@ services:
       - app
       - data
     mem_limit: 128m
-    cpus: 0.25
+    cpus: 0.5
     healthcheck:
       test:
         - CMD
@@ -477,7 +477,7 @@ services:
       - app
       - data
     mem_limit: 192m
-    cpus: 0.25
+    cpus: 0.5
     healthcheck:
       test:
         - CMD
@@ -526,7 +526,7 @@ services:
       - app
       - data
     mem_limit: 192m
-    cpus: 0.25
+    cpus: 0.5
     healthcheck:
       test:
         - CMD
@@ -570,7 +570,7 @@ services:
       - app
       - data
     mem_limit: 192m
-    cpus: 0.25
+    cpus: 0.5
     healthcheck:
       test:
         - CMD
@@ -646,7 +646,7 @@ services:
       - data
       - atendimento
     mem_limit: 192m
-    cpus: 0.25
+    cpus: 0.5
     healthcheck:
       test:
         - CMD
@@ -859,7 +859,7 @@ services:
     # por pedido e no maximo dezasseis ligacoes abertas (cabecalho do
     # `processo.py`). Medir sob carga e o KAM-084.
     mem_limit: 192m
-    cpus: 0.25
+    cpus: 0.5
     healthcheck:
       test:
         - CMD
@@ -932,7 +932,7 @@ services:
     # e o que a folga do orcamento de producao comporta; reve-se com a primeira
     # exportacao medida em `staging`.
     mem_limit: 256m
-    cpus: 0.25
+    cpus: 0.5
     healthcheck:
       test:
         - CMD
@@ -1047,7 +1047,7 @@ services:
       - app
       - data
     mem_limit: 256m
-    cpus: 0.25
+    cpus: 0.5
     healthcheck:
       test:
         - CMD
@@ -1093,7 +1093,7 @@ services:
     networks:
       - data
     mem_limit: 192m
-    cpus: 0.25
+    cpus: 0.5
     healthcheck:
       test:
         - CMD
@@ -1291,7 +1291,7 @@ services:
     # servidor em 2026-12-16: o lote sozinho ocupa ~80MiB do cgroup (anon 71MiB), e com a volta
     # passou os 128MiB (OOMKilled no Job puxar-29957050). 256m e so de staging.
     mem_limit: 256m
-    cpus: 0.25
+    cpus: 0.5
     healthcheck:
       test:
         - CMD
@@ -1348,7 +1348,7 @@ services:
     # medido 76,6 MiB de `memory.peak` com o `.ts` e a sonda `node`).
     mem_limit: 54m
     memswap_limit: 54m
-    cpus: 0.25
+    cpus: 0.5
     healthcheck:
       test:
         - CMD
@@ -1736,7 +1736,7 @@ services:
     # importa, sem `.pyc` na imagem) passou dos 80 s da sonda numa maquina
     # carregada, e o contentor ficou *unhealthy* sem chegar a registar nada
     # (medido no ensaio do KAM-225). Em repouso gasta 0,05%.
-    cpus: 0.25
+    cpus: 0.5
     # **A sonda e `bash`, e nao Python como a do `idx`, e foi medido.** A imagem
     # oficial do Python nao traz `.pyc`, e cada sonda em Python compila o que
     # importa: 1,3 s de CPU com o `urllib.request` e 0,9 s so com o `socket`,
@@ -1804,7 +1804,7 @@ services:
     networks:
       - ops
     mem_limit: 256m
-    cpus: 0.25
+    cpus: 0.5
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9093/-/healthy || exit 1"]
       interval: 15s
