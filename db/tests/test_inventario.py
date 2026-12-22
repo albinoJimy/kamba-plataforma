@@ -3119,6 +3119,19 @@ INVENTARIO["offboarding_prova"] = {
     "acertado_at": ("timestamp with time zone", SIM, None, "nao"),
 }
 
+#: As definicoes da loja (KAM-425, revisao das definicoes da loja). **Nenhum
+#: dado pessoal**: o `valor` e um booleano, um inteiro ou um codigo, e o `CHECK`
+#: recusa texto livre; o resto fecha-o o catalogo das chaves. O `actor_id` e o de quem mudou, como no `audit_log`.
+INVENTARIO["tenant_settings"] = {
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "chave": ("text", NAO, None, "nao"),
+    "versao": ("integer", NAO, None, "nao"),
+    "valor": ("jsonb", SIM, None, "nao — booleano, inteiro ou codigo; nulo e a omissao"),
+    "actor_type": ("text", NAO, None, "nao"),
+    "actor_id": ("text", NAO, None, "identificador interno do autor, nunca o telefone nem o e-mail"),
+    "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+
 #: As fases do encerramento de um tenant (KAM-098, revisao do off-boarding).
 #: **Nenhum dado pessoal**: uma fase, um estado, um prazo e um resultado que
 #: leva contagens, resumos `sha256` e instantes — as provas do pedido nao se
@@ -4093,6 +4106,9 @@ class TestInventario(ComBase):
                         # KAM-248 (revisao das provas do encerramento): os
                         # desafios apontam o tenant, sem cascata. Saem pela purga.
                         "offboarding_prova_tenant_fk",
+                        # KAM-425 (revisao das definicoes da loja): as
+                        # escolhas apontam o tenant, sem cascata. Saem pela purga.
+                        "tenant_settings_tenant_fk",
                         # KAM-118 (revisao do canal do dono): a ficha aponta o
                         # tenant e, pelo par, o contacto, sem cascata. Apagar um
                         # contacto nao apaga a prova de que lhe foi pedida uma
@@ -5082,6 +5098,17 @@ class TestInventario(ComBase):
                     "offboarding_prova_prova_ck",
                     "offboarding_prova_segredo_hmac_ck",
                     "offboarding_prova_tentativas_ck",
+                    # ---------- KAM-425 (revisao das definicoes da loja)
+                    #
+                    # **Seis.** A chave `(tenant_id, chave, versao)`, a forma da
+                    # `chave`, a `versao` a partir de um, a forma do `valor` (sem
+                    # texto livre) e o autor. A FK conta-se no bloco das FK.
+                    "tenant_settings_actor_id_ck",
+                    "tenant_settings_actor_type_ck",
+                    "tenant_settings_chave_ck",
+                    "tenant_settings_pkey",
+                    "tenant_settings_valor_ck",
+                    "tenant_settings_versao_ck",
                     # ---------- KAM-118 (revisao do canal do dono)
                     #
                     # **Sete.** O dominio do `papel` na `contacts`; e na ficha a

@@ -429,6 +429,8 @@ class TestCatalogoReal(ComBase):
                 ("platform", "tenant_destinations", "tenant_id"),
                 # KAM-009: o contador de uso e o livro de idempotencia.
                 # KAM-092: o registo de estados do tenant («d» < «s» < «u»).
+                # KAM-425 (revisao das definicoes da loja).
+                ("platform", "tenant_settings", "tenant_id"),
                 ("platform", "tenant_state_log", "tenant_id"),
                 ("platform", "tenant_usage", "tenant_id"),
                 ("platform", "tenants", "id"),
@@ -867,6 +869,7 @@ class TestCatalogoReal(ComBase):
                 # `tenant_usage` vem antes de `tenants`, ao contrario do que
                 # a colacao `en_US.utf8` da base daria.
                 # KAM-092: o registo de estados do tenant.
+                ("tenant_settings", "tenant_iso", "ALL", "{public}"),
                 ("tenant_state_log", "tenant_iso", "ALL", "{public}"),
                 ("tenant_usage", "tenant_iso", "ALL", "{public}"),
                 ("tenants", "resolver_leitura", "SELECT", "{kamba_resolver}"),
@@ -1093,6 +1096,7 @@ class TestCatalogoReal(ComBase):
              # KAM-009: o contador e o livro. `tenant_usage` antes de
              # `tenants` pela colacao `C` do tipo `name` (ver o teste acima).
              # KAM-092: o registo de estados do tenant.
+             "tenant_settings",
              "tenant_state_log",
              "tenant_usage", "tenants",
              # KAM-028: a `tool_audit`, entre `tenants` e `usage_ledger`.

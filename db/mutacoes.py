@@ -388,6 +388,9 @@ REV_OFFBOARDING = _revisao_por_glob("*_offboarding.py")
 #: (`0070`, sobre a `0069` do KAM-195) fixou-o a integracao. O ensaio que a
 #: prova e o `db/tests/test_canal_do_dono_schema.py`.
 REV_CANAL_DO_DONO = _revisao_por_glob("*_canal_do_dono.py")
+#: KAM-425: a revisao das definicoes da loja. O ensaio que a prova e o
+#: `db/tests/test_definicoes_da_loja_schema.py`.
+REV_DEFINICOES_DA_LOJA = _revisao_por_glob("*_definicoes_da_loja.py")
 #: KAM-204: a revisao da entrega presa ao actor, pela razao da do Catalogo AI —
 #: o numero (`0071`) e provisorio. O ensaio que a prova e o
 #: `db/tests_encomendas/test_entrega_presa.py`.
@@ -8855,6 +8858,43 @@ MUTACOES = [
      "      await c.query(SQL_TRANCAR);\n",
      "",
      "tests_lote"),
+    # ------------------------------ KAM-425 (revisao das definicoes da loja)
+    #
+    # O codigo passa a aceitar qualquer texto, e com ele um nome ou uma morada:
+    # `test_o_valor_recusa_o_que_nao_e_uma_escolha`.
+    ("definicoes da loja: o valor aceita texto livre", REV_DEFINICOES_DA_LOJA,
+     "                                  WHEN 'string' THEN (valor #>> '{{}}') ~ '^[a-z][a-z0-9_]{{0,63}}$'\n",
+     "                                  WHEN 'string' THEN true\n",
+     "tests"),
+    # A aplicacao reescreve o historico:
+    # `test_a_aplicacao_nao_muda_nao_apaga_e_nao_escolhe_o_instante`.
+    ("definicoes da loja: a aplicacao muda uma linha escrita", REV_DEFINICOES_DA_LOJA,
+     'op.execute(f"GRANT SELECT ON {TABELA} TO kamba_app")',
+     'op.execute(f"GRANT SELECT, UPDATE ON {TABELA} TO kamba_app")',
+     "tests"),
+    # A escrita deixa de se auditar numa sessao em modo de replica:
+    # `test_os_dois_triggers_disparam_sempre`.
+    ("definicoes da loja: o trigger da auditoria perde o ALWAYS", REV_DEFINICOES_DA_LOJA,
+     '    op.execute(f"ALTER TABLE {TABELA} ENABLE ALWAYS TRIGGER tenant_settings_auditado")\n',
+     "",
+     "tests"),
+    # O registo deixa de cobrir o valor, e a linha da tabela ja nao se confere:
+    # `test_cada_escrita_da_aplicacao_deixa_uma_linha_que_se_confere`.
+    ("definicoes da loja: o resumo da auditoria perde o valor", REV_DEFINICOES_DA_LOJA,
+     "coalesce(NEW.valor::text, '')",
+     "''",
+     "tests"),
+    # Uma versao alta tranca a definicao para sempre: `test_a_versao_nao_salta`.
+    ("definicoes da loja: a versao pode saltar", REV_DEFINICOES_DA_LOJA,
+     "          IF NEW.versao > 1 AND NOT EXISTS (\n",
+     "          IF false AND NOT EXISTS (\n",
+     "tests"),
+    # A descida deixa de dizer porque recusa, e fica so o erro do `ADD CONSTRAINT`:
+    # `test_com_registo_recusa_e_sem_ele_desce_e_volta`.
+    ("definicoes da loja: a descida nao olha para o registo", REV_DEFINICOES_DA_LOJA,
+     "    if linhas:\n",
+     "    if False:\n",
+     "tests"),
     # ------------------------------ KAM-118 (revisao do canal do dono)
     #
     # Oito, e cada uma tira uma barreira que so a base tem. O alvo e a revisao
