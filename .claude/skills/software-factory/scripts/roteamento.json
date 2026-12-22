@@ -95,6 +95,9 @@
           "cmd": "(cd tools && python -m compose_prod --root .. lint && python -m compose_prod --root .. gerar --verificar && python -m compose_prod --root .. canario)"
         },
         {
+          "cmd": "(cd tools && python -m paridade --root .. check --aviso)"
+        },
+        {
           "cmd": "(cd tools && python -m subprocessadores --root .. --check)"
         },
         {

@@ -20,6 +20,16 @@
  * dentro do SQL, verificar a reposição levava dez minutos de espera real por
  * execução (critério 8). Os valores por omissão são os do documento.
  *
+ * ## E o que a operação mandou reprocessar (KAM-429)
+ *
+ * O `db/dlq.py reprocessar` fecha a entrada da DLQ e é aqui que o evento volta à
+ * fila. São duas coisas que o caso perdido não precisa: a consulta tem de aceitar um
+ * par com linha **fechada** na DLQ, e o *job* que falhou tem de sair da fila antes de
+ * o `addLote` o voltar a pôr, porque o `jobId` é o mesmo.
+ *
+ * O efeito não se repete: quem o garante é o `events_consumed`, na transacção do
+ * consumo, e não esta passagem.
+ *
  * ## Um líder, e o mesmo *lock* do publicador? Não.
  *
  * O reconciliador tem **o seu** *lock* consultivo. Com o do publicador, as duas
@@ -62,6 +72,8 @@ export interface LinhaAReporar {
   readonly tenant_id: string;
   readonly agregado_id: string;
   readonly consumer: string;
+  /** Quando a operação a mandou reprocessar; `null` se foi a fila que a perdeu. */
+  readonly reprocessada_at: Date | string | null;
 }
 
 export interface ResultadoDaReposicao {
@@ -133,6 +145,9 @@ export async function reporUmaVez(
     ]);
     const particao = Number(calculo[0]?.particao);
     const fila = nomeDaFila(linha.consumer, particao);
+    if (linha.reprocessada_at !== null) {
+      await filas.largarAcabado(fila, linha.event_id, new Date(linha.reprocessada_at));
+    }
     const trabalhos = porFila.get(fila) ?? [];
     trabalhos.push({
       jobId: linha.event_id,

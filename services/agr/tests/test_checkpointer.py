@@ -26,8 +26,10 @@ from kamba_agr.checkpointer import (
     JANELA_MAXIMA,
     CheckpointerDoAgr,
     JanelaExcedidaError,
+    TrancaPerdidaError,
     _coordenadas,
 )
+from kamba_agr.trancas import TrancaDeConversas
 
 TENANT = "11111111-1111-4111-8111-111111111111"
 CONTACTO = "22222222-2222-4222-8222-222222222222"
@@ -94,6 +96,93 @@ class LigacaoEspia:
 
     def commit(self) -> None:
         self.commits += 1
+
+
+class LigacaoMorta(LigacaoEspia):
+    """Falha em tudo menos no `rollback`, que volta calado.
+
+    E o que o `pg8000` faz numa ligacao parada quando o servidor reinicia: sem
+    transaccao aberta, o `rollback` nao vai a rede e nao da por nada.
+    """
+
+    def execute(self, sql: str, parametros: tuple) -> None:
+        raise OSError("tomada fechada")
+
+    def rollback(self) -> None:
+        pass
+
+    def close(self) -> None:
+        self.fechada = True
+
+
+class TestALigacaoCai(unittest.TestCase):
+    """O checkpointer volta de um reinicio do PostgreSQL (KAM-429)."""
+
+    def test_larga_a_morta_e_abre_outra_a_vez_seguinte(self) -> None:
+        morta, nova = LigacaoMorta(), LigacaoEspia()
+        saver = CheckpointerDoAgr(morta, abrir_ligacao=lambda: nova)
+        with self.assertRaises(OSError):
+            asyncio.run(saver.aget_tuple(config()))
+        self.assertTrue(morta.fechada)
+        # Nao repetiu por si: o turno e que recomeca, com a tranca tomada.
+        self.assertEqual(nova.chamadas, [])
+        self.assertIsNone(asyncio.run(saver.aget_tuple(config())))
+        self.assertEqual(len(nova.chamadas), 1)
+
+    def test_com_o_servidor_em_baixo_tenta_outra_vez_no_turno_seguinte(self) -> None:
+        nova = LigacaoEspia()
+        aberturas = [OSError("recusada"), nova]
+
+        def abrir() -> LigacaoEspia:
+            proxima = aberturas.pop(0)
+            if isinstance(proxima, OSError):
+                raise proxima
+            return proxima
+
+        saver = CheckpointerDoAgr(LigacaoMorta(), abrir_ligacao=abrir)
+        for _ in range(2):
+            with self.assertRaises(OSError):
+                asyncio.run(saver.aget_tuple(config()))
+        saver.fechar()  # sem ligacao nenhuma, nao rebenta o encerramento
+        self.assertIsNone(asyncio.run(saver.aget_tuple(config())))
+
+    def test_o_turno_que_perdeu_a_tranca_nao_grava_pela_ligacao_nova(self) -> None:
+        """O LangGraph grava em segundo plano, e a queda so levanta no fim."""
+        nova = LigacaoEspia()
+
+        class Trancavel(LigacaoEspia):
+            def fetchone(self) -> list:
+                return [True]
+
+        trancas = TrancaDeConversas(Trancavel)
+        saver = CheckpointerDoAgr(LigacaoMorta(), abrir_ligacao=lambda: nova)
+
+        async def turno() -> None:
+            async with trancas.tomar(THREAD):
+                with self.assertRaises(OSError):
+                    await saver.aput_writes(config(checkpoint_id="cp-1"), [("a", 1)], "t")
+                # Numa tarefa filha, que e onde o LangGraph as poe.
+                with self.assertRaises(TrancaPerdidaError):
+                    await asyncio.create_task(saver.aput(config(), checkpoint(), {}, {}))
+            self.assertEqual(nova.chamadas, [])
+            # O turno seguinte toma a tranca outra vez, e grava.
+            async with trancas.tomar(THREAD):
+                await saver.aput(config(), checkpoint(), {}, {})
+
+        asyncio.run(turno())
+        self.assertEqual(len(nova.chamadas), 1)
+
+    def test_uma_confirmacao_que_falha_tambem_larga_a_ligacao(self) -> None:
+        class CaiNoCommit(LigacaoEspia):
+            def commit(self) -> None:
+                raise OSError("tomada fechada")
+
+        nova = LigacaoEspia()
+        saver = CheckpointerDoAgr(CaiNoCommit(), abrir_ligacao=lambda: nova)
+        with self.assertRaises(OSError):
+            asyncio.run(saver.aget_tuple(config()))
+        asyncio.run(saver.aget_tuple(config()))
+        self.assertEqual(nova.commits, 1)
 
 
 class TestCoordenadas(unittest.TestCase):

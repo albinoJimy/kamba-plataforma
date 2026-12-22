@@ -268,11 +268,11 @@ CREATE TABLE events_dlq (
   criado_at timestamptz NOT NULL DEFAULT now(), resolvido_at timestamptz, resolvido_por text,
   UNIQUE (consumer, event_id));
 ```
-Política: 6 tentativas com *backoff* (1 s, 5 s, 30 s, 2 min, 10 min) — o doc 11 diz «5 retries»; aqui 1 + 5. Qualquer entrada de `payment.*` ou `order.paid` na DLQ é **Sev1** (cliente que pagou sem confirmação); as restantes alertam se `aberta` > 1 h. Reprocessar é idempotente por construção; **descartar** um evento `payment.*` exige duas pessoas. A DLQ guarda o envelope (P0/P1 apenas); retenção de 30 dias após resolução.
+Política: 6 tentativas com *backoff* (1 s, 5 s, 30 s, 2 min, 10 min) — o doc 11 diz «5 retries»; aqui 1 + 5. Qualquer entrada de `payment.*` ou `order.paid` na DLQ é **Sev1** (cliente que pagou sem confirmação); as restantes alertam se `aberta` > 1 h. Reprocessar é idempotente por construção e **repõe o evento na fila** pelo reconciliador (§6.5); **descartar** um evento `payment.*` exige duas pessoas. A DLQ guarda o envelope (P0/P1 apenas); retenção de 30 dias após resolução.
 
 ### 6.5 Partições, ordem e reposição
 - **Filas:** 16 filas por grupo de consumidores, `evt.<consumer>.p<0..15>`, concorrência 1 por fila; a partição é `hash(tenant_id ‖ agregado.id) & 15`. A ordem só vale **dentro da partição** e é verificada pelo `seq` (§6.3). Escala-se aumentando *workers* por fila, não a concorrência por fila.
-- **Reposição após perda no Redis:** o reconciliador (job a cada 5 min) re-enfileira eventos publicados há > 10 min sem registo de consumo nem DLQ:
+- **Reposição após perda no Redis:** o reconciliador (job a cada 5 min) re-enfileira eventos publicados há > 10 min sem registo de consumo nem DLQ, e os que a operação mandou reprocessar (KAM-429). A consulta em vigor é o `SQL_A_REPOR` de `packages/core-ts/src/eventos/consultas_consumo.ts`; a primeira metade dela é esta:
 ```sql
 SELECT l.event_id, s.consumer
 FROM events_log l
@@ -283,6 +283,7 @@ WHERE l.ocorrido_em > now() - interval '24 hours' AND l.registado_em < now() - i
   AND l.envelope->'finalidades' ? s.finalidade       -- só quem devia receber (roteamento por finalidade)
   AND c.event_id IS NULL AND d.event_id IS NULL;
 ```
+  A segunda metade traz os pares cujas entradas na DLQ estão **todas** `reprocessada`, sem registo de consumo, dentro de 24 h contadas do `resolvido_at`. Uma entrada `aberta` ou `descartada` trava a reposição. Antes de re-enfileirar larga-se o *job* acabado anterior à resolução, porque o BullMQ ignora o `add` de um `jobId` que ainda conhece.
 - **Arquivo `events_log`:** mensal, imutável, base da reconstrução (§11–§12):
 ```sql
 CREATE TABLE events_log (

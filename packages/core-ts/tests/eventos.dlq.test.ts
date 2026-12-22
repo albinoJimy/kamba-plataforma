@@ -539,8 +539,8 @@ describe("o reconciliador", () => {
     const bd = new BdFalsa();
     const filas = new FilasEmMemoria();
     bd.aRepor = [
-      { event_id: EVENTO, tipo: "order.created", tenant_id: TENANT, agregado_id: "a", consumer: CONSUMER },
-      { event_id: "0192f1c4-7b1e-7d2a-9c3e-5a1f0b6e2d45", tipo: "order.created", tenant_id: TENANT, agregado_id: "b", consumer: CONSUMER },
+      { event_id: EVENTO, tipo: "order.created", tenant_id: TENANT, agregado_id: "a", consumer: CONSUMER, reprocessada_at: null },
+      { event_id: "0192f1c4-7b1e-7d2a-9c3e-5a1f0b6e2d45", tipo: "order.created", tenant_id: TENANT, agregado_id: "b", consumer: CONSUMER, reprocessada_at: null },
     ];
     const resultado = await reporUmaVez({ bd, filas });
     assert.equal(resultado.encontradas, 2);
@@ -554,11 +554,25 @@ describe("o reconciliador", () => {
     );
   });
 
+  it("larga o job que foi à DLQ só quando a entrada foi mandada reprocessar (KAM-429)", async () => {
+    const bd = new BdFalsa();
+    const filas = new FilasEmMemoria();
+    const resolvida = "2026-12-22T10:00:00.000Z";
+    const linha = { tipo: "order.created", tenant_id: TENANT, agregado_id: "a", consumer: CONSUMER };
+    bd.aRepor = [
+      { ...linha, event_id: EVENTO, reprocessada_at: resolvida },
+      { ...linha, event_id: "0192f1c4-7b1e-7d2a-9c3e-5a1f0b6e2d45", reprocessada_at: null },
+    ];
+    const resultado = await reporUmaVez({ bd, filas });
+    assert.deepEqual(filas.largados, [[`evt.${CONSUMER}.p3`, EVENTO, new Date(resolvida)]]);
+    assert.equal(resultado.repostos, 2);
+  });
+
   it("a partição vem da base, com a conta do evt_emitir", async () => {
     const bd = new BdFalsa();
     bd.particao = 11;
     bd.aRepor = [
-      { event_id: EVENTO, tipo: "order.created", tenant_id: TENANT, agregado_id: "a", consumer: CONSUMER },
+      { event_id: EVENTO, tipo: "order.created", tenant_id: TENANT, agregado_id: "a", consumer: CONSUMER, reprocessada_at: null },
     ];
     await reporUmaVez({ bd, filas: new FilasEmMemoria() });
     assert.deepEqual(

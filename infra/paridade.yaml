@@ -1,0 +1,357 @@
+# O que difere entre `staging` e produção, e porquê (KAM-428).
+#
+# O que não está aqui é igual nos dois lados. Lê-se inteira, com o que é igual, com
+# `make paridade-tabela`. O `make paridade` compara-a com o que os ficheiros dizem e avisa
+# de uma diferença sem linha e de uma linha que já não é diferença.
+#
+# `estado`: `aceite` (é para ser assim) ou `em_falta` (há-de deixar de ser). `credor`: quem a
+# tira daqui, ou o que a decidiu. As variáveis de um serviço que falta por inteiro vão com ele.
+# `difere`: `só em staging`, `só em produção` ou `valor diferente`, este com os dois valores
+# (`${*:?}`: obrigatória; `${*:-}`: opcional). Se a diferença passar a ser outra, avisa.
+# Os jobs que não correm em lado nenhum têm a razão no `infra/k3s/staging/jobs.yaml`.
+version: 1
+diferencas:
+  - eixo: servico
+    nomes:
+      - "langfuse"
+    difere: só em staging
+    estado: aceite
+    razao: >-
+      ADR-018: só no perfil `staging-obs`, e em produção é um dos nomes proibidos de
+      `infra/compose/conjunto-reduzido.yaml`.
+    credor: ADR-018
+  - eixo: servico
+    nomes:
+      - "privacidade"
+    difere: só em staging
+    estado: aceite
+    razao: >-
+      KAM-310: a página da política que a app de teste da Meta exige, e só deste ambiente, como o próprio
+      compose diz.
+    credor: KAM-310
+  - eixo: servico
+    nomes:
+      - "pay"
+      - "com-pagamentos"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      O pagamento, e quem o leva à encomenda. Sem os dois, em produção não se cobra e nenhuma encomenda
+      fica paga. O `pay` espera a autorização do fundador (decisão 2).
+    credor: KAM-428
+  - eixo: servico
+    nomes:
+      - "worker-canal-hnd"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      A passagem a uma pessoa (KAM-333). Espera a plataforma de produção (decisão 2).
+    credor: KAM-428
+  - eixo: rede
+    nomes:
+      - "atendimento"
+      - "atendimento-dados"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-333: isolam o Chatwoot do resto da pilha e vêm com o `worker-canal-hnd`.
+    credor: KAM-428
+  - eixo: variavel
+    nomes:
+      - "agr:KAMBA_DADOS_DA_LOJA"
+      - "agr:KAMBA_VALIDACAO_DESTINO_LLM"
+      - "agr:KAMBA_LLM_DIR"
+    difere: só em staging
+    estado: aceite
+    razao: >-
+      KAM-275: a loja de dados fictícios e o fornecedor de `staging`. O AGR recusa arrancar em produção
+      com qualquer das duas primeiras; a terceira troca os aliases de produção, que a imagem já traz.
+    credor: KAM-275
+  - eixo: variavel
+    nomes:
+      - "agr:KAMBA_GOLIVE_SINTETICO"
+    difere: só em staging
+    estado: aceite
+    razao: >-
+      KAM-366: o ficheiro de ambientes sintéticos. O arranque em produção aborta com ela.
+    credor: KAM-366
+  - eixo: variavel
+    nomes:
+      - "agr:KAMBA_SECRET_CHATWOOT_BOT_SECRET__00000000_0000_4000_8000_000000276001"
+    difere: só em staging
+    estado: aceite
+    razao: >-
+      O segredo do bot da loja de ensaio, que não existe em produção. As lojas reais entram pelo KAM-428,
+      com o `worker-canal-hnd`.
+    credor: KAM-333
+  - eixo: variavel
+    nomes:
+      - "worker-canal-consumidor:KAMBA_SECRET_META_CLIENT_TOKEN__STAGING"
+      - "worker-canal-entrada:KAMBA_SECRET_META_CLIENT_TOKEN__STAGING"
+    difere: só em staging
+    estado: aceite
+    razao: >-
+      O token do canal da loja de ensaio (KAM-276, KAM-337). Em produção o de cada loja lê-se do cofre
+      (KAM-332).
+    credor: KAM-276
+  - eixo: variavel
+    nomes:
+      - "litellm:KAMBA_SECRET_LLM_PROVIDER_KEY__google"
+      - "litellm:KAMBA_SECRET_LLM_PROVIDER_KEY__openai"
+    difere: só em produção
+    estado: aceite
+    razao: >-
+      KAM-275: `staging` usa um fornecedor só, e não se inventa chave para os outros dois.
+    credor: KAM-275
+  - eixo: variavel
+    nomes:
+      - "agr:NO_PROXY"
+      - "chatwoot:NO_PROXY"
+      - "chatwoot-worker:NO_PROXY"
+      - "com:NO_PROXY"
+      - "gwy:NO_PROXY"
+      - "litellm:NO_PROXY"
+      - "onboarding-lote:NO_PROXY"
+      - "onboarding-web:NO_PROXY"
+      - "worker-canal-consumidor:NO_PROXY"
+      - "worker-canal-entrada:NO_PROXY"
+    difere: valor diferente
+    staging: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,worker-canal-hnd,prometheus,proxy-tls,langfuse,.internal"
+    producao: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,prometheus,proxy-tls,.internal"
+    estado: aceite
+    razao: >-
+      A lista de `staging` nomeia dois serviços que produção não tem (`langfuse` e `worker-canal-hnd`). O
+      segundo entra com o serviço.
+    credor: KAM-428
+  - eixo: variavel
+    nomes:
+      - "agr:KAMBA_HND_URL"
+      - "worker-canal-entrada:KAMBA_HND_URL"
+      - "worker-canal-entrada:KAMBA_SECRET_HND_INTERNAL_TOKEN"
+      - "chatwoot:SAFE_FETCH_ALLOW_PRIVATE_NETWORK"
+      - "chatwoot-worker:SAFE_FETCH_ALLOW_PRIVATE_NETWORK"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-333: o caminho entre o AGR, a entrada do canal, o Chatwoot e o `worker-canal-hnd`. Vêm com o
+      serviço; a permissão de rede privada do Chatwoot só se liga com as redes `atendimento`.
+    credor: KAM-428
+  - eixo: variavel
+    nomes:
+      - "agr:KAMBA_JORNADA_DO_VENDEDOR"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-358: ligada só em `staging`, com os textos aprovados pelo fundador a 2026-12-16. Falta a ordem
+      dele para a ligar em produção.
+    credor: KAM-358
+  - eixo: variavel
+    nomes:
+      - "agr:KAMBA_PAGINACAO_DO_VENDEDOR"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-356: ligada só em `staging` pelo fundador a 2026-12-22, depois da medição; produção espera a
+      ordem dele, e só pagina com a jornada do Vendedor ligada.
+    credor: KAM-356
+  - eixo: variavel
+    nomes:
+      - "agr:KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-361: ligada só em `staging`; produção espera pela medição.
+    credor: KAM-361
+  - eixo: variavel
+    nomes:
+      - "agr:KAMBA_PAGUEI_ESCOLHE_O_PEDIDO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      Emenda ao KAM-318: ligada só em `staging`; produção espera pela medição.
+    credor: KAM-318
+  - eixo: variavel
+    nomes:
+      - "agr:KAMBA_AVISO_AO_DONO_QUANDO_VOLTA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-368: ligada só em `staging`, e medida lá (`docs/evidencia/KAM-368.md`). Falta a ordem do
+      fundador para a ligar em produção.
+    credor: KAM-368
+  - eixo: variavel
+    nomes:
+      - "onboarding-lote:KAMBA_PAUSA_COM_PRAZO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-353 (D1 do fundador, 2026-12-15): ligada só em `staging`, e medida lá pelo KAM-360. Falta a
+      ordem dele para a ligar em produção.
+    credor: KAM-353
+  - eixo: variavel
+    nomes:
+      - "com:KAMBA_DEFINICOES_DA_LOJA"
+      - "onboarding-web:KAMBA_DEFINICOES_DA_LOJA"
+      - "worker-canal-entrada:KAMBA_DEFINICOES_DA_LOJA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-425: as definições da loja nascem desligadas, e os três serviços ligam-se juntos. Falta medir
+      em `staging` e a ordem do fundador para produção.
+    credor: KAM-425
+  - eixo: variavel
+    nomes:
+      - "com:COM_RESERVA_NA_CRIACAO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-279: a reserva na criação só serve onde a loja declara a quantidade e o `com-pagamentos`
+      consome. Entra com ele.
+    credor: KAM-428
+  - eixo: variavel
+    nomes:
+      - "onboarding-web:KAMBA_ENV"
+      - "onboarding-web:ONBOARDING_IDENTITY_DB_URL"
+      - "onboarding-web:KAMBA_SECRET_KEK_CONTACT_DEK"
+      - "onboarding-web:KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR"
+      - "onboarding-web:KAMBA_SECRET_PEPPER_CONTACT_HMAC"
+      - "onboarding-web:KAMBA_SECRET_PEPPER_CONTACT_HMAC_ANTERIOR"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-217: a troca de telefone do dono. Ligá-la em produção põe um processo público a ler como
+      `kamba_identity`. Hoje não muda nada: o `onboarding-web` recusa arrancar em produção sem agregador
+      de SMS (KAM-116).
+    credor: KAM-217
+  - eixo: variavel
+    nomes:
+      - "onboarding-web:KAMBA_AGR_URL"
+      - "onboarding-web:KAMBA_SECRET_AGR_PAINEL_TOKEN"
+      - "agr:KAMBA_SECRET_AGR_PAINEL_TOKEN"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-223: a conversa do dono com o Assistente, no painel. Sem o endereço e a credencial não se
+      monta. Hoje não muda nada: o `onboarding-web` recusa arrancar em produção (KAM-116).
+    credor: KAM-223
+  - eixo: variavel
+    nomes:
+      - "onboarding-web:ONBOARDING_APP_DB_URL"
+      - "onboarding-web:KAMBA_SECRET_KEK_TELEFONE_DO_CASO"
+      - "onboarding-web:KAMBA_SECRET_KEK_DADOS_DO_CASO"
+    difere: valor diferente
+    staging: "${*:-}"
+    producao: "${*:?}"
+    estado: aceite
+    razao: >-
+      KAM-236: o registo sobre a base é obrigatório em produção e opcional em `staging`, onde o processo
+      também arranca sem ele. Produção é a mais exigente das duas.
+    credor: KAM-236
+  - eixo: variavel
+    nomes:
+      - "onboarding-web:ONBOARDING_LOTE_INTERNO_URL"
+      - "onboarding-web:KAMBA_SECRET_ONBOARDING_LOTE_TOKEN"
+      - "onboarding-lote:KAMBA_SECRET_ONBOARDING_LOTE_TOKEN"
+      - "onboarding-lote:LOTE_INTERNO_HOST"
+      - "onboarding-lote:LOTE_INTERNO_PORT"
+      - "onboarding-lote:ONBOARDING_ORIGEM"
+    difere: só em produção
+    estado: em_falta
+    razao: >-
+      KAM-239: a rota interna do guia, entre o painel e o lote. **Falta em `staging`**, e não em
+      produção: a peça nunca correu no ambiente onde se mede.
+    credor: KAM-428
+  - eixo: subscricao
+    nomes:
+      - "com_pagamentos:payment.confirmed"
+      - "com_pagamentos:payment.manual_confirmed"
+      - "com_pagamentos:payment.reference_issued"
+      - "com_pagamentos:payment.expired"
+      - "pay:order.created"
+      - "pay:order.cancelled"
+      - "pay:order.expired"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      Só o `db/subscricoes_staging.py` as semeia; as outras vêm das migrações, iguais nos dois lados.
+      Semear a linha sem o consumidor punha o relay a escrever num stream que ninguém lê: entram com os
+      serviços.
+    credor: KAM-428
+  - eixo: job
+    nomes:
+      - "prazo-do-dono"
+      - "encomendas-sem-referencia"
+      - "retencao-e-purga"
+      - "particoes-dos-meses-seguintes"
+      - "verificacao-da-auditoria"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      Produção não tem agendador nenhum. Depende da plataforma (decisão 2): `CronJob` no k3s, ou um
+      agendador no Compose. O `jobs.yaml` deixou o agendamento de produção ao KAM-078.
+    credor: KAM-428
+  - eixo: job
+    nomes:
+      - "expiracao-das-cobrancas"
+      - "reconciliacao-do-proxypay"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      Vivem dentro do `pay`, e vêm com ele. Em `staging` só correm com o adaptador ProxyPay activo, e a
+      `KAMBA_PAY_CONFORMIDADE` está vazia: hoje não correm lá.
+    credor: KAM-428
+  - eixo: rota
+    nomes:
+      - "https"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      Em `staging` o TLS termina no Traefik do cluster. A borda de produção escuta no 443 e fala HTTP, de
+      propósito, até haver alojamento e certificado.
+    credor: KAM-077
+  - eixo: rota
+    nomes:
+      - "/hooks/pay/*"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      O callback do fornecedor de pagamentos. Vem com o `pay`.
+    credor: KAM-428
+  - eixo: rota
+    nomes:
+      - "/privacidade"
+    difere: só em staging
+    estado: aceite
+    razao: >-
+      A página do serviço `privacidade`, só de `staging` (KAM-310).
+    credor: KAM-310
+  - eixo: rota
+    nomes:
+      - "@painel_do_chatwoot"
+      - "/auth/*"
+      - "/api/v1/*"
+      - "/cable"
+      - "/vite/*"
+      - "/brand-assets/*"
+      - "/rails/active_storage/*"
+      - "/manifest.json"
+      - "/favicon-16x16.png"
+      - "/favicon-32x32.png"
+      - "/favicon-96x96.png"
+      - "/android-icon-192x192.png"
+      - "/ms-icon-144x144.png"
+      - "/apple-icon-57x57.png"
+      - "/apple-icon-60x60.png"
+      - "/apple-icon-72x72.png"
+      - "/apple-icon-76x76.png"
+      - "/apple-icon-114x114.png"
+      - "/apple-icon-120x120.png"
+      - "/apple-icon-144x144.png"
+      - "/apple-icon-152x152.png"
+      - "/apple-icon-180x180.png"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      As que o painel do atendimento pede ao Chatwoot, medidas em `staging` (KAM-333); produção só serve o
+      `/app/*`. Expor o painel no domínio público de produção decide-se com o `worker-canal-hnd`.
+    credor: KAM-428
