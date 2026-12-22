@@ -20,7 +20,8 @@ Com `--bd-existente` nao levanta contentor: usa a base descartavel que ja esta
 no ambiente, pelas regras do `gate_bd.com_bd_existente` (`KAMBA_DB_NAME=kamba_gate8`
 e as doze palavras-passe). E o modo do Job efemero no k3s (KAM-356), com o
 PostgreSQL como *sidecar* no mesmo Pod; a `KAMBA_IDX_IMAGEM_DA_BASE` diz ao
-relatorio que imagem e essa.
+relatorio que imagem e essa, e a `KAMBA_IDX_NOTA_DA_BASE` o que a enviesa
+(dados em memoria, limites de CPU do Pod).
 
 Com `--pagina` so corre o modo `pagina` (o gate de latencia do KAM-356). O modo
 chama o `procurar` como o executor do AGR (`tls/idx.py`) o chama, sem o limiar
@@ -282,6 +283,7 @@ def _dentro(relatorio: str | None, so_pagina: bool = False) -> int:
             "servidor": versao,
             "pgvector": pgvector,
             "imagem": os.environ.get("KAMBA_IDX_IMAGEM_DA_BASE", gate_bd.IMAGEM),
+            "nota_da_base": os.environ.get("KAMBA_IDX_NOTA_DA_BASE", ""),
             "sistema": platform.platform(),
             "python": platform.python_version(),
             "nucleos": os.cpu_count(),
@@ -327,7 +329,8 @@ def main(argv: list[str]) -> int:
     if argv and argv[0] == "--pagina":
         os.environ["KAMBA_IDX_SO_PAGINA"] = "1"
         argv = argv[1:]
-    if len(argv) > 1:
+    if len(argv) > 1 or (argv and argv[0].startswith("--")):
+        # Uma opcao fora de ordem (`--pagina --bd-existente`) nao e um relatorio.
         print(__doc__, file=sys.stderr)
         return 2
     if argv:
