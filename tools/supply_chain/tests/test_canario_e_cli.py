@@ -95,7 +95,8 @@ class TestRepositorioReal(unittest.TestCase):
         # politica de privacidade, **so em *staging***.
         # KAM-328: mais cinco, o cosign, o crane e o kubectl da imagem do runner, e o
         # Trivy e o Grype do workflow de release; todas por apurar.
-        self.assertEqual(resumo["imagens"], 28)
+        # KAM-421: de 28 para 29, o metrics-server do k3s de `staging`, por apurar.
+        self.assertEqual(resumo["imagens"], 29)
         self.assertEqual(resumo["cosign"]["verificar"], 1)
         # As quatro novas entram todas `por_apurar`: ninguem verificou se os
         # projectos publicam assinatura, e `n/a` afirmaria que **nao** existe.
@@ -106,7 +107,7 @@ class TestRepositorioReal(unittest.TestCase):
         # razao.
         # **KAM-271: de 12 para 21.** As nove entram `por_apurar` pela mesma razao.
         # **KAM-310: de 21 para 22.** O nginx da politica de privacidade, pela mesma razao.
-        self.assertEqual(resumo["cosign"]["por_apurar"], 27)
+        self.assertEqual(resumo["cosign"]["por_apurar"], 28)
 
         _, resumo = runtime.verificar(ROOT)
         # **KAM-264: de 5 para 6.** O `db/Dockerfile`, o passo da base do compose de
