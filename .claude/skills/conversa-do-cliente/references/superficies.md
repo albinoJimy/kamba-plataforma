@@ -87,7 +87,7 @@ por isso confirma-as antes de as citar. A lista completa dos ficheiros está no
 
 ## Nós do AGR
 
-- **Principal:** `services/agr/src/kamba_agr/verticais/vendedor/grafo.py:73`, `build_graph`.
+- **Principal:** `services/agr/src/kamba_agr/verticais/vendedor/grafo.py:46`, `build_graph`.
   - Os nós estão em `verticais/vendedor/`, um ficheiro por etapa desde o KAM-427: `entrada.py` (`ingest`, `stt`, `guard_in`), `classificacao.py`, `pesquisa.py`, `escolha.py`, `carrinho.py`, `confirmacao.py`, `pagamento.py`, `pos_venda.py`, `orcamento.py`, `resposta.py` (`compose`), `envio.py` (`validate`, `guard_out`, `send`) e `passagem.py`. As regras de leitura estão em `leitura.py`, os textos em `textos.py` e o comum em `apoio.py`; o `nos.py` só tem a tabela dos nós.
   - Passagem: `handoff_prepare`, `handoff_wait` e `handoff_close`, em `passagem.py`.
 - **Turno:** `services/agr/src/kamba_agr/turno.py:271`, `ExecutorDeTurnos`; grafos em `services/agr/src/kamba_agr/grafos.py:248`.
