@@ -3,7 +3,7 @@
 **Produto:** KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para o mercado angolano
 **Natureza:** Produto/plataforma standalone (sem cliente institucional)
 **Documentos-fonte:** conjunto técnico [`../docs/tecnica/`](../docs/tecnica/INDICE.md) e [`../docs/exploracao/14-tese-minima-e-plano-de-validacao.md`](../docs/exploracao/14-tese-minima-e-plano-de-validacao.md)
-**Versão do conjunto:** 1.213
+**Versão do conjunto:** 1.214
 **Data de emissão:** Outubro de 2026
 **Classificação:** Documento de Referência — Interno
 **Estado:** backlog **proposto** (nenhum ticket ratificado; ver `00_KAMBA_Carta.md` §6)
@@ -767,3 +767,4 @@ Um defeito encontrado fora do escopo não é corrigido no meio de outro ticket: 
 | 1.211 | Dezembro 2026 | **KAM-357 fechado** no **EPIC-03** (1.76): a imagem do produto chega ao bloco `media` do Vendedor e ao rascunho, e degrada a só-texto sem ela; dicionário 1.198. A entrega ao cliente continua no KAM-362. A contagem não muda (380). Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
 | 1.212 | Dezembro 2026 | Escrita como 1.211 e renumerada na integração, depois do KAM-357 (#504). **KAM-356** no **EPIC-06** (1.15): a paginação «ver mais» passa a ter flag própria, `KAMBA_PAGINACAO_DO_VENDEDOR`, desligada por omissão, em vez da flag da jornada que está ligada em `staging`; liga-se depois da medição de latência no k3s e dos textos aprovados. A contagem não muda (380). | Equipa KAMBÁ (redigido por agente) |
 | 1.213 | Dezembro 2026 | **KAM-381 acrescentado** ao **EPIC-04** (1.44), como proposta ao fundador e sem decisão: fechar a D3 pela opção C (registo próprio no `platform`) em vez da opção B que o KAM-041 recomendou, com as decisões D1 e D2 no bloco. O ADR-003 e a D3 ganham uma nota de proposta (`../docs/tecnica/00` 1.10, `../docs/tecnica/03` 1.18) e não mudam de estado. O `Bloqueia` do KAM-041 ganha o KAM-381. Contagem: 381. | Equipa KAMBÁ (redigido por agente) |
+| 1.214 | Dezembro 2026 | Escrita como 1.213 e renumerada na integração, depois do KAM-381 (#505). **KAM-356** no **EPIC-06** (1.16): o modo `--pagina` do `db/desempenho_indice.py` mede a página de cinco e encontrou ofertas repetidas entre páginas (o *keyset* comparava o `o_score` `real` como double); corrigido, com ensaio no gate 8 e mutação no catálogo. A latência no nó de referência continua por medir. A contagem não muda (381). | Equipa KAMBÁ (redigido por agente) |

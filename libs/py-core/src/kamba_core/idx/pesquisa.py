@@ -153,12 +153,15 @@ LIMITE_DO_TOTAL: Final = 15
 #: troca cada `NULL` pela sentinela `MAXIMO_BIGINT` (o `NULLS LAST` poe o nulo por
 #: ultimo, que e o maior). O termo `abs(preco - alvo)` reconstroi-se do `alvo` do
 #: turno — e por isso os tres campos `(o_score, preco_minor, sku)` do cursor
-#: bastam, mesmo com o desempate do alvo no meio. Os `::` fixam os tipos para a
-#: comparacao de linha nao depender de o `o_score` ser `numeric` ou `float8`.
-KEYSET_DA_PAGINA: Final = """     AND ((-c.o_score)::double precision,
+#: bastam, mesmo com o desempate do alvo no meio. O `o_score` compara-se como
+#: `real`, que e o tipo que o `idx.candidatos` devolve (`db/indice.py`): o cursor
+#: leva o texto curto do float4, que como `real` volta ao mesmo valor, e como
+#: `double precision` era outro numero, e a ultima linha de cada pagina voltava
+#: na seguinte (990 repeticoes em 1000 paginas no `db/desempenho_indice.py`).
+KEYSET_DA_PAGINA: Final = """     AND (-c.o_score,
           COALESCE(abs(v.preco_minor - %s::bigint), %s::bigint),
           COALESCE(v.preco_minor, %s::bigint), v.sku)
-        > (%s::double precision, %s::bigint, %s::bigint, %s::text)
+        > (%s::real, %s::bigint, %s::bigint, %s::text)
 """
 
 
