@@ -8432,6 +8432,12 @@ MUTACOES = [
     ("pesquisa: o teto de preco deixa de filtrar", IDX_PESQUISA,
      "(%s::bigint IS NULL OR v.preco_minor <= %s::bigint)",
      "(%s::bigint IS NULL OR %s::bigint IS NOT NULL)", PRODUTOS),
+    # KAM-356: o cursor do «ver mais» compara o `o_score` (`real`) como double: o
+    # texto curto do float4 vira outro numero, e a ultima oferta de cada pagina
+    # volta na seguinte.
+    ("pesquisa: o keyset le o cursor como double e repete a oferta", IDX_PESQUISA,
+     "        > (%s::real, %s::bigint, %s::bigint, %s::text)\n",
+     "        > (%s::double precision, %s::bigint, %s::bigint, %s::text)\n", PRODUTOS),
     # A ligacao do consumidor: o tipo de produto deixa de chegar ao efeito.
     ("consumidor: o produto deixa de ser encaminhado", IDX_CONSUMIDOR,
      "    if tipo == PRODUTO_ALTERADO:\n",

@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Pagamentos e Billing |
-| Versão | 1.39 |
+| Versão | 1.40 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` |
@@ -61,6 +61,12 @@ Concretiza os ADRs **ADR-004** (plataforma sem fundos; guardas G-1..G-6), **ADR-
 | [KAM-318](tickets/KAM-318.md) | O `ManualProvider` não corre em serviço nenhum: a cobrança manual, a declaração do cliente e a confirmação do dono por WhatsApp | feature | L | P1 | KAM-054, KAM-108, KAM-123, KAM-278, KAM-284 |
 | [KAM-368](tickets/KAM-368.md) | O aviso ao dono de um «paguei» perde-se em silêncio com a janela do dono fechada: nem *template*, nem registo, nem entrega quando o dono volta | fix | M | P1 | KAM-318 |
 | [KAM-380](tickets/KAM-380.md) | Depois dos avisos de pagamento entregues quando o dono volta, a saudação dele recebe a resposta de recurso «Por aqui trato da sua loja… Prefere falar com uma pessoa?» | fix | S | P2 | KAM-368 |
+| [KAM-400](tickets/KAM-400.md) | A escolha do meio de pagamento pelo cliente entre os meios activos da loja, e os textos do pagamento com encomenda e valor | feature | M | P1 | — |
+| [KAM-401](tickets/KAM-401.md) | Numerário na loja e na entrega: a encomenda reservada até ao levantamento e o recebimento confirmado pelo dono, de forma auditada | feature | M | P1 | KAM-400, KAM-397, KAM-395, KAM-406, KAM-408 |
+| [KAM-402](tickets/KAM-402.md) | O comprovativo de transferência: pedido ao cliente, associado à cobrança como evidência que não prova, e os dados bancários estruturados | feature | M | P1 | KAM-318, KAM-384 |
+| [KAM-403](tickets/KAM-403.md) | Pagamento recusado e parcialmente recebido, nova tentativa sobre a mesma encomenda, e a expiração das cobranças manuais | feature | M | P1 | KAM-289 |
+| [KAM-404](tickets/KAM-404.md) | Reembolsos implantados em staging, pagamento duplicado regularizado, e reconciliação das transferências manuais não identificadas | feature | M | P1 | KAM-197, KAM-060 |
+| [KAM-405](tickets/KAM-405.md) | Multicaixa Express (OPG): o pedido de pagamento no telemóvel do cliente, contra sandbox ou duplo, atrás de flag, até ao contrato com o PSP | feature | L | P1 | KAM-278, KAM-400, ext:KAM-103 |
 
 ---
 
@@ -1523,7 +1529,7 @@ Testes: unit, integração (FakeProvider/Manual), idempotência, G-1 nos dois se
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-053, KAM-054 |
-| Bloqueia | — |
+| Bloqueia | KAM-404 |
 | Responsável sugerido | Engenheiro de Pagamentos |
 | Documentos de referência | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§7.2, §8, §9, §14), `../docs/tecnica/08_Seguranca_Conformidade.md` (§4.6), `../docs/tecnica/evidencia/E2_Pagamentos_Angola.md` (§4), ADR-013 |
 
@@ -2250,7 +2256,7 @@ Commits: fix(KAM-175): …
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-050, KAM-053 |
-| Bloqueia | — |
+| Bloqueia | KAM-404 |
 | Responsável sugerido | Engenheiro de Pagamentos |
 | Documentos de referência | `EPIC-04_Core_Comercio.md` (bloco KAM-050, regras 3 e 4 e a sua verificação), `EPIC-05_Pagamentos_Billing.md` (bloco KAM-060, critério 4 e a sua verificação), `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§6.2, §6.3, §7.2), ADR-004, ADR-013 |
 
@@ -2845,7 +2851,7 @@ Testes: a refutação independente e os linters.
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-277, KAM-056, KAM-273, KAM-271, KAM-272, KAM-276, ext:KAM-103 |
-| Bloqueia | KAM-279, KAM-280, KAM-281, KAM-288, KAM-289, KAM-297, KAM-318 |
+| Bloqueia | KAM-279, KAM-280, KAM-281, KAM-288, KAM-289, KAM-297, KAM-318, KAM-405 |
 | Responsável sugerido | Equipa de Comércio e Pagamentos (com Plataforma/SRE) |
 | Documentos de referência | `../packages/core-ts/src/pagamentos/hooks.ts`, `../packages/core-ts/src/pagamentos/proxypay/`, `../packages/core-ts/src/pagamentos/registo.ts`, `../infra/compose/caddy/Caddyfile`, `../infra/egress/proxy-saida.yaml`, `../tools/compose_prod/README.md`, o bloco do KAM-056 |
 
@@ -3096,7 +3102,7 @@ ensaios do KAM-289 com o papel novo.
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-278, KAM-279 |
-| Bloqueia | KAM-298 |
+| Bloqueia | KAM-298, KAM-403 |
 | Responsável sugerido | Equipa de pagamentos (com a equipa do COM) |
 | Documentos de referência | `../services/com/src/reservations/expire.ts`, `../services/com/src/reservations/scheduler.ts`, `../packages/core-ts/src/pagamentos/proxypay/reconcile.ts`, `../packages/core-ts/src/pagamentos/gates.ts`, `../docs/tecnica/03_Core_Comercio_Medusa.md` §6.2, §6.4 e §6.5, os blocos KAM-045, KAM-056, KAM-277 (9A e 9B) e KAM-280 |
 
@@ -3758,3 +3764,4 @@ Testes: a loja só com conta suspensa contra o PostgreSQL, vermelho sobre a port
 | 1.37 | Dezembro 2026 | **KAM-368 implementado, por medir em `staging`**: pela via (b) do fundador (2026-12-20), os avisos de pagamento que a janela fechada do dono reteve saem quando ele volta a escrever, atrás da flag `KAMBA_AVISO_AO_DONO_QUANDO_VOLTA`; um aviso suprimido deixa o motivo no registo, e a confirmação tardia fecha a acção `expirada`. A verificação vive em [`tickets/KAM-368.md`](tickets/KAM-368.md). | Equipa KAMBÁ (redigido por agente) |
 | 1.38 | Dezembro 2026 | **KAM-368 fechado**, com a medição em `staging` de 2026-12-21: com a janela do dono fechada, o aviso do «paguei» ficou retido com o registo do motivo e saiu quando o dono escreveu, antes de ele confirmar (`../docs/evidencia/KAM-368.md`). | Equipa KAMBÁ (redigido por agente) |
 | 1.39 | Dezembro 2026 | **KAM-380** acrescentado (para o fundador; não implementado): depois dos avisos de pagamento entregues quando o dono volta (KAM-368), a saudação dele recebe a resposta de recurso. Visto na medição do KAM-368 em `staging`. O `Bloqueia` do KAM-368 passa a KAM-380. | Equipa KAMBÁ (redigido por agente) |
+| 1.40 | Dezembro 2026 | **KAM-400, KAM-401, KAM-402, KAM-403, KAM-404, KAM-405 acrescentados** (fase 1, P por decisão do fundador de 2026-12-22), da análise requisito a requisito do fluxo de vendas pelo WhatsApp (`../docs/analises/ANALISE-56-fluxo-de-vendas-vendedor.md`). O `Bloqueia` do KAM-289 ganha o KAM-403, o do KAM-278 o KAM-405, e o do KAM-197 e do KAM-060 o KAM-404. | Equipa KAMBÁ (redigido por agente) |

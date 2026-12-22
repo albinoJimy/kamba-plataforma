@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Spikes, Validação e Gates |
-| Versão | 1.22 |
+| Versão | 1.23 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/exploracao/14-tese-minima-e-plano-de-validacao.md` |
@@ -18,7 +18,7 @@ Este epic **não entrega funcionalidade de produto**: entrega factos, medições
 
 Existe porque o documento 14 impõe que **cada hipótese morra ou sobreviva com um número** (H1–H9, limiares *propostos* pelo fundador) e porque várias dependências críticas são **NÃO VERIFICADAS** em `../docs/tecnica/evidencia/`: coexistência em +244, classificação da KAMBÁ como *AI Provider*, prazo e documentos da Business Verification, preços da ProxyPay, prazo de onboarding bancário, enquadramento BNA do modelo facilitador, procedimento e prazos da APD e qualidade do STT em português de Angola. Cada ticket fecha um desses itens ou regista o pivô previsto em `14` §6; nenhum facto NÃO VERIFICADO passa a requisito sem esse critério de saída. Concretiza ADR-001 (coexistência e Tech Provider), ADR-004 e ADR-013 (facilitador, D4, D8), ADR-008 (D1, D9), ADR-011 (D2), ADR-012 (regra de dois, no gate da Fase 0), ADR-018 (golden sintético e Termos da Meta sobre ML) e ADR-019 (onboarding self-service no Piloto). Os donos de decisão seguem o registo da Carta (`00_KAMBA_Carta.md` §4.2).
 
-**Natureza dos tickets.** Os critérios de aceitação são **saídas verificáveis**: documento com campos definidos, tabela de medição com limiar de sucesso e de falha, decisão registada com dono e data, ficheiro de evidência em `../docs/tecnica/evidencia/validacao/`. O Claude Code **prepara** guiões, modelos, *scripts* de medição e folhas de registo; **não** conduz reuniões, entrevistas nem recebe respostas de terceiros, e nenhuma decisão é automática. Pareceres, respostas da Meta, dos bancos e da APD são «a confirmar por parecer» ou por escrito; nada neste epic é aconselhamento jurídico. Os limiares de `14` §2 são propostas: fixam-se antes de medir e só mudam por emenda registada. Calendário de referência: H3 e H4 correm primeiro; ponto de decisão na semana 6 (`14` §3A Regra 5). Fases: 0 (KAM-100 a KAM-106, KAM-108) e 1 (KAM-107, KAM-109, KAM-110). Abreviatura: «`14`» designa `../docs/exploracao/14-tese-minima-e-plano-de-validacao.md`; «E1» a «E5» designam `../docs/tecnica/evidencia/E1_…` a `E5_…`.
+**Natureza dos tickets.** Os critérios de aceitação são **saídas verificáveis**: documento com campos definidos, tabela de medição com limiar de sucesso e de falha, decisão registada com dono e data, ficheiro de evidência em `../docs/tecnica/evidencia/validacao/`. O Claude Code **prepara** guiões, modelos, *scripts* de medição e folhas de registo; **não** conduz reuniões, entrevistas nem recebe respostas de terceiros, e nenhuma decisão é automática. Pareceres, respostas da Meta, dos bancos e da APD são «a confirmar por parecer» ou por escrito; nada neste epic é aconselhamento jurídico. Os limiares de `14` §2 são propostas: fixam-se antes de medir e só mudam por emenda registada. Calendário de referência: H3 e H4 correm primeiro; ponto de decisão na semana 6 (`14` §3A Regra 5). Fases: 0 (KAM-100 a KAM-106, KAM-108) e 1 (KAM-107, KAM-109, KAM-110, KAM-414). Abreviatura: «`14`» designa `../docs/exploracao/14-tese-minima-e-plano-de-validacao.md`; «E1» a «E5» designam `../docs/tecnica/evidencia/E1_…` a `E5_…`.
 
 ---
 
@@ -51,6 +51,7 @@ Existe porque o documento 14 impõe que **cada hipótese morra ou sobreviva com 
 | KAM-108 | Gate da Fase 0: demonstração do esqueleto andante | chore | M | P0 | KAM-039, KAM-055, KAM-046, KAM-041, KAM-100, KAM-101, KAM-102, KAM-184, KAM-186, KAM-187 |
 | KAM-109 | Piloto concierge e medição de H1, H6, H8 e H9 | chore | L | P0 | KAM-094, KAM-108, KAM-069, KAM-074, KAM-022, KAM-018, KAM-112, KAM-114, KAM-113 |
 | KAM-110 | Gate do Piloto: decisão continuar, pivô ou parar | chore | S | P0 | KAM-109, KAM-074, KAM-085, KAM-040, KAM-082, KAM-083, KAM-105, KAM-069, KAM-103, KAM-106, KAM-113 |
+| [KAM-414](tickets/KAM-414.md) | As três perguntas do §13 do documento de vendas nas entrevistas do KAM-106: sistema de stock, categorias vendidas e aprovação humana | chore | XS | P2 | — |
 
 ---
 
@@ -1224,3 +1225,4 @@ Não expandas escopo: escrever os epics da Fase 2 é trabalho posterior, só se 
 | 1.20 | Novembro 2026 | KAM-110, **interface com o KAM-109 conferida** depois do #283: a secção «Preparação (sem o mundo real)» do bloco ganha um parágrafo datado, e o `tools/gate_piloto` passa a ler o manifesto `piloto_congelado.json` em vez da exportação e a aceitar o SHA-256 dele na coluna `fonte` de H1, H6, H8 e H9, como manda o §10 do `Piloto_Protocolo.md`, só com o manifesto conferido na árvore. O memorando e o pacote sobem a 1.1. **Nenhuma caixa muda** e o ticket continua aberto. | Equipa KAMBÁ (coordenação do lote 24) |
 | 1.21 | Dezembro 2026 | O `Bloqueia` do **KAM-103** ganha o **KAM-278** (EPIC-05), da primeira onda do ambiente real. Nenhuma caixa muda. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ |
 | 1.22 | Dezembro 2026 | **Credor nomeado, no PR do KAM-078:** o KAM-102 ganha um critério, «Recebido do KAM-078», com a linha 10 da tabela de verificação, por decisão do fundador de 2026-12-09 («Adiar até haver número»): o ensaio das 1.500 mensagens sob *rolling*, com a prova de idempotência, corre com o número de teste da app Meta de `staging`. Os Detalhes Técnicos ganham a linha do instrumento. Os outros critérios não mudam. | Equipa KAMBÁ |
+| 1.23 | Dezembro 2026 | **KAM-414 acrescentados** (fase 1, P por decisão do fundador de 2026-12-22), da análise requisito a requisito do fluxo de vendas pelo WhatsApp (`../docs/analises/ANALISE-56-fluxo-de-vendas-vendedor.md`). | Equipa KAMBÁ (redigido por agente) |

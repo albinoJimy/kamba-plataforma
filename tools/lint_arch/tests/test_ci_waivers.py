@@ -47,20 +47,23 @@ def base(expira: str, criado: str = "2026-10-11") -> str:
 
 
 class TestFicheiroDoRepositorio(unittest.TestCase):
-    def test_le_e_esta_vazio(self) -> None:
-        """O estado inicial e sem excepcoes, de proposito.
+    def test_le_e_so_tem_as_excepcoes_nomeadas(self) -> None:
+        """O estado inicial e sem excepcoes, de proposito; cada uma que entra
+        nomeia-se aqui, para nao entrar sem passar por este diff. Hoje: o aviso
+        do orjson nos gates 11 e 14 (KAM-067, 2026-12-22), que se tira daqui com o waiver.
 
         Le-se com o dia de **hoje**, e nao com o `HOJE` fixo das *fixtures*: um
         waiver verdadeiro escrito depois desse dia fixo tem prazo que o leitor
         acha longe demais, e o teste ficava vermelho por causa da data do
         codigo e nao do ficheiro.
         """
-        self.assertEqual(ler(ROOT, datetime.date.today()), [])
+        alvos = [(w["gate"], w["alvo"]) for w in ler(ROOT, datetime.date.today())]
+        self.assertEqual(alvos, [("11", "GHSA-x24x-6cph-g679"), ("14", "GHSA-x24x-6cph-g679")])
 
     def test_a_chave_waivers_existe(self) -> None:
         """`waivers: []` diz «nenhuma»; a ausencia da chave e ambigua."""
         texto = (ROOT / "ci" / "waivers.yaml").read_text(encoding="utf-8")
-        self.assertIn("waivers: []", texto)
+        self.assertRegex(texto, r"(?m)^waivers:")
 
 
 class TestAceita(unittest.TestCase):
