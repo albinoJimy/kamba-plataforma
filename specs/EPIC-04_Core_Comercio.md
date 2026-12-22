@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Core de Comércio |
-| Versão | 1.44 |
+| Versão | 1.45 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -18,7 +18,7 @@ O **Core de Comércio (COM)** é o registo de produtos, encomendas, stock e rese
 
 O epic abre com um **spike de 5 dias** (KAM-041) com critérios de aceitação numéricos e uma matriz de 60 testes de isolamento entre vendedores, porque o Medusa v2 não é multi-tenant nativo (NÃO VERIFICADO) e o Mercur teve falhas de autorização entre vendedores corrigidas a 2026-10-08 (CONFIRMADO, E4). O Mercur fica fora do Piloto. O resto do epic constrói sobre a decisão D3: porta e adaptador (KAM-042), preço opaco e stock não-garantido (KAM-043), encomendas (KAM-044), reservas com expiração (KAM-045), criação idempotente de pedido (KAM-046), módulo `servicos` (KAM-047), lembretes (KAM-048), Catálogo AI (KAM-049), estados adicionais (KAM-050) e o contrato de leitura para o índice (KAM-051). Nunca há fundos de terceiros no COM (ADR-004): reembolsos são manuais.
 
-Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-014. São **21 tickets** com bloco neste ficheiro, mais o KAM-381, que vive em [`tickets/KAM-381.md`](tickets/KAM-381.md): ao todo, 11 na **Fase 0** (KAM-041 a KAM-047, esqueleto andante, e o KAM-176, o KAM-178, o KAM-179 e o KAM-381, acrescentados depois) e 11 na **Fase 1** (KAM-048 a KAM-051, e o KAM-202, o KAM-204, o KAM-279, o KAM-282, o KAM-324, o KAM-331 e o KAM-334, acrescentados depois). Piloto = só Fluxo A: `origem = 'plataforma'`, PME light e encomendas multi-vendedor ficam no DDL mas não entram em produção (ADR-011). A documentação oficial do Medusa v2 não foi acessível na pesquisa de 8 de Outubro de 2026 (E4 §6): o que é dito sobre capacidades do Medusa é hipótese a validar no spike, não facto.
+Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-014. São **21 tickets** com bloco neste ficheiro, mais dezassete que vivem em `tickets/` (o [KAM-381](tickets/KAM-381.md) e os dezasseis abertos pela ANALISE-56): ao todo, 11 na **Fase 0** (KAM-041 a KAM-047, esqueleto andante, e o KAM-176, o KAM-178, o KAM-179 e o KAM-381, acrescentados depois) e 27 na **Fase 1** (KAM-048 a KAM-051, e o KAM-202, o KAM-204, o KAM-279, o KAM-282, o KAM-324, o KAM-331, o KAM-334, o KAM-382, o KAM-388 a KAM-399 e o KAM-406 a KAM-408, acrescentados depois). Piloto = só Fluxo A: `origem = 'plataforma'`, PME light e encomendas multi-vendedor ficam no DDL mas não entram em produção (ADR-011). A documentação oficial do Medusa v2 não foi acessível na pesquisa de 8 de Outubro de 2026 (E4 §6): o que é dito sobre capacidades do Medusa é hipótese a validar no spike, não facto.
 
 ---
 
@@ -62,6 +62,22 @@ Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-01
 | KAM-331 | O Vendedor não diz o preço: a `OfferView` do COM não traz número nem nome | fix | S | P1 | KAM-178 |
 | KAM-334 | O Vendedor não diz o stock: a quantidade da `0033` não chega ao *fact* | fix | S | P2 | KAM-331, KAM-045 |
 | [KAM-381](tickets/KAM-381.md) | Proposta ao fundador: fechar a D3 pela opção C (registo próprio em Postgres, no `platform`) em vez da opção B que o spike recomendou | chore | S | P0 | KAM-041 |
+| [KAM-382](tickets/KAM-382.md) | Análise requisito a requisito do fluxo de vendas pelo WhatsApp (vertical Vendedor), com a matriz e os tickets de todas as lacunas | chore | M | P1 | — |
+| [KAM-388](tickets/KAM-388.md) | A ficha do produto: descrição, características técnicas e garantia no catálogo, e «ver detalhes» e «outro produto» ao cliente | feature | M | P2 | — |
+| [KAM-389](tickets/KAM-389.md) | Variantes estruturadas: combinações por produto com stock próprio, escolha obrigatória antes do carrinho, e validação da combinação | feature | L | P2 | KAM-388 |
+| [KAM-390](tickets/KAM-390.md) | O stock escrito pelo dono e a importação de produtos, preços e stock por folha de cálculo ou CSV | feature | L | P1 | ext:D3 |
+| [KAM-391](tickets/KAM-391.md) | Stock por armazém ou loja física, e a localização do stock quando aplicável | feature | L | P2 | KAM-390 |
+| [KAM-392](tickets/KAM-392.md) | O carrinho de várias linhas: adicionar, alterar quantidades, remover e continuar a comprar, com stock e preço revalidados a cada alteração | feature | L | P1 | — |
+| [KAM-393](tickets/KAM-393.md) | O carrinho guardado por cliente, recuperável noutras conversas, e o lembrete de carrinho abandonado dentro das regras de comunicação | feature | M | P1 | KAM-392 |
+| [KAM-394](tickets/KAM-394.md) | A identificação do cliente: nome, segundo contacto, NIF, email e observações, recolhidos só quando a operação precisa | feature | L | P1 | KAM-393, ext:KAM-104 |
+| [KAM-395](tickets/KAM-395.md) | Entrega ao domicílio: a pergunta da modalidade e a morada por referências locais (província, município, bairro, ponto de referência, contacto) | feature | L | P1 | KAM-394 |
+| [KAM-396](tickets/KAM-396.md) | Zonas e custo de entrega por loja, validados ao confirmar e somados ao total definitivo da encomenda | feature | M | P1 | KAM-395 |
+| [KAM-397](tickets/KAM-397.md) | Levantamento: a morada, o horário e o prazo de preparação da loja ao cliente, os pontos de recolha, e as informações da loja | feature | M | P1 | — |
+| [KAM-398](tickets/KAM-398.md) | A revisão final da encomenda: cliente, entrega e condições no resumo, as opções alterar dados e voltar ao carrinho, e o prazo da reserva por loja | feature | M | P1 | KAM-392, KAM-394, KAM-396, KAM-397 |
+| [KAM-399](tickets/KAM-399.md) | O cancelamento da encomenda pelo cliente, pela política de cancelamento da loja, com a reserva libertada | feature | M | P1 | KAM-404, KAM-406 |
+| [KAM-406](tickets/KAM-406.md) | O ciclo de preparação depois do pagamento: em preparação, em conferência e pronta para levantamento, quem dispara cada transição, e os avisos ao cliente | feature | L | P1 | KAM-050 |
+| [KAM-407](tickets/KAM-407.md) | O comprovativo da venda ao cliente: um recibo não fiscal com a encomenda, as linhas, o valor pago e a data | feature | S | P2 | KAM-406 |
+| [KAM-408](tickets/KAM-408.md) | A entrega física e a conclusão: em trânsito, entregue com o registo da recepção, falha de entrega com reagendamento, e o fecho da conversa | feature | L | P1 | KAM-406, KAM-395 |
 
 ---
 
@@ -1719,7 +1735,7 @@ Uma revisão independente, sem o raciocínio de quem escreveu, com **38 mutaçõ
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-044 |
-| Bloqueia | KAM-197 |
+| Bloqueia | KAM-197, KAM-406 |
 | Responsável sugerido | Engenheiro de Comércio |
 | Documentos de referência | `../docs/tecnica/03_Core_Comercio_Medusa.md` (§6.1, §6.6, §15, §16 PA-03-4), `../docs/tecnica/00_Arquitectura_Solucao.md` (§6.1), `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§7.2), ADR-004, ADR-013 |
 
@@ -3970,3 +3986,4 @@ Medido na árvore do ramo `feature/KAM-332-fact-stock`, sobre a `publico/main` e
 | 1.42 | Dezembro 2026 | **KAM-334** acrescentado, e **não entregue no mesmo PR**: o que se entrega é o ticket. É o credor da metade do stock que o KAM-331 deixou em aberto — o *fact* `stock` do `get_price_stock`, lido da quantidade da `0033` e só para `garantido`; a escrita pelo dono fica na 5B do EPIC-05 —, com a decisão do fundador sobre o número ao cliente (A ou B) escrita no Contexto. O `Bloqueia` do KAM-045 e o do KAM-331 ganham o KAM-334. | Equipa KAMBÁ |
 | 1.43 | Dezembro 2026 | O ticket foi escrito como KAM-332 e renumerado na integração para KAM-334, porque a `main` tomou o KAM-332 (KAM-248) e o KAM-333 (KAM-329); a emenda do dicionário passou de 1.173 a 1.175. **KAM-334 entregue**, com a decisão A do fundador (2026-12-10) escrita no Contexto: a `OfferView` leva o `stockQuantidade` e o `stockReservada` só num `garantido` que declarou a quantidade (emenda 1.175), e o `get_price_stock` real faz da diferença o *fact* `stock`, que o cliente ouve como «N unidades». Critérios marcados e verificação acrescentada. | Equipa KAMBÁ |
 | 1.44 | Dezembro 2026 | **KAM-381** acrescentado, como proposta ao fundador e sem decisão: fechar a D3 pela opção C (registo próprio no `platform`) em vez da B que o KAM-041 recomendou. O `Bloqueia` do KAM-041 ganha o KAM-381, e o §1 passa a contá-lo à parte dos 21 blocos deste ficheiro (11 na Fase 0). E três números do bloco do KAM-041 passam a bater com o relatório do spike (`../docs/spikes/KAM-041-medusa.md` §5 e §6): a reconciliação do AC-5 é de 0,972 s, e não 1,5 s; o AC-8 vermelho é o p95 de 1.344,8 ms, e não 929 ms, o limite inferior da variação que a mesma célula do AC-8 cita, sem fonte no relatório; e a matriz tem 58 verdes, e não 57. Nenhuma caixa muda. | Equipa KAMBÁ (redigido por agente) |
+| 1.45 | Dezembro 2026 | **KAM-382, KAM-388, KAM-389, KAM-390, KAM-391, KAM-392, KAM-393, KAM-394, KAM-395, KAM-396, KAM-397, KAM-398, KAM-399, KAM-406, KAM-407, KAM-408 acrescentados** (fase 1, P por decisão do fundador de 2026-12-22), da análise requisito a requisito do fluxo de vendas pelo WhatsApp (`../docs/analises/ANALISE-56-fluxo-de-vendas-vendedor.md`). O `Bloqueia` do KAM-050 ganha o KAM-406. | Equipa KAMBÁ (redigido por agente) |

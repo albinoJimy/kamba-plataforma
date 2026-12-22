@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Agent Runtime e Verticais |
-| Versão | 1.76 |
+| Versão | 1.77 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -18,7 +18,7 @@ O **Agent Runtime (AGR)** é o serviço que transforma uma mensagem já resolvid
 
 O epic existe porque é onde as quatro fundações não-negociáveis do produto se tornam verificáveis por teste: mediação total pelo runtime, números só de tools, dinheiro só por evento, e verticais como configuração validadas pela **regra de dois** (Vendedor + Serviços, ADR-012). Dá corpo aos dois grafos do Piloto (tabela de arestas de `../docs/tecnica/02` §7.3 para o Vendedor; diagrama de §8.1 para os Serviços), ao padrão de dois nós para `interrupt()` idempotente (handoff), à voz com fallback a humano, ao modo determinístico sem LLM e ao dataset *golden* PT-AO como gate de deploy. Piloto = **só Fluxo A**: a persona `assistente` (Fluxo B) não é registada em produção (ADR-011).
 
-Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **47 tickets**: 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186), 34 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 a KAM-292, KAM-295, KAM-299, KAM-301, KAM-302, KAM-323, KAM-330, KAM-338, KAM-340, KAM-341, KAM-357, KAM-358, KAM-359, KAM-361, KAM-362, KAM-364, KAM-373, KAM-374, KAM-375) e 0 por calibrar. Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
+Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-015, com adjacência a ADR-008 (chamadas a LLM/STT no estrangeiro são transferências até parecer em contrário) e ADR-018 (golden sintético, custo por tenant). São **47 tickets** com bloco neste ficheiro, mais cinco que vivem em `tickets/` (o KAM-383, o KAM-384, o KAM-387, o KAM-409 e o KAM-416, abertos pela ANALISE-56): 13 na **Fase 0** (esqueleto andante: KAM-025 a KAM-032, KAM-035, KAM-038, KAM-039, KAM-184, KAM-186), 39 na **Fase 1** (KAM-033, KAM-034, KAM-036, KAM-037, KAM-040, KAM-114, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 a KAM-292, KAM-295, KAM-299, KAM-301, KAM-302, KAM-323, KAM-330, KAM-338, KAM-340, KAM-341, KAM-357, KAM-358, KAM-359, KAM-361, KAM-362, KAM-364, KAM-373, KAM-374, KAM-375, KAM-383, KAM-384, KAM-387, KAM-409, KAM-416) e 0 por calibrar. Qualidade em português de Angola, latência real dos modelos e WER dos STT são **NÃO VERIFICADOS** (`../docs/tecnica/02` §19, L1–L3): medem-se no golden e no staging, não se assumem.
 
 ---
 
@@ -88,6 +88,11 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | KAM-373 | O construtor de grafo partilhado das verticais: `montar_grafo` monta o esqueleto fixo uma só vez e valida ao construir | chore | M | P2 | KAM-031, KAM-035 |
 | KAM-374 | O catálogo fechado dos tipos de nó de trabalho do grafo, com as arestas derivadas | feature | M | P2 | KAM-373 |
 | KAM-375 | O bloco de lista seleccionável e a resolução id-de-opção → intenção sem LLM (select-first) | feature | M | P2 | KAM-015, KAM-031, KAM-032, KAM-037, KAM-374 |
+| [KAM-383](tickets/KAM-383.md) | A entrada do Vendedor: menu inicial com opções, cliente recorrente reconhecido e retoma proactiva do carrinho e da encomenda pendente | feature | M | P1 | KAM-393, KAM-409, KAM-394, KAM-397 |
+| [KAM-384](tickets/KAM-384.md) | A imagem enviada pelo cliente: guardada, com a legenda lida, sem reler a frase antiga, e encaminhada para o passo em curso | feature | M | P1 | ext:KAM-104 |
+| [KAM-387](tickets/KAM-387.md) | Sem resultados e sem stock: alternativas e categorias ao cliente, e os textos do fluxo de pesquisa | feature | S | P2 | KAM-386 |
+| [KAM-409](tickets/KAM-409.md) | Consultar uma encomenda pela conversa: o estado das encomendas do cliente e a retoma da pendente | feature | M | P1 | — |
+| [KAM-416](tickets/KAM-416.md) | O estado de negócio da conversa explícito e guardado: os estados S01 a S20 do documento sobre o `stage` e o `mode` | feature | M | P1 | — |
 
 ---
 
@@ -8592,3 +8597,4 @@ Os ids com dígitos nos rótulos só saem por fact citado (ADR-007).
 | 1.74 | Dezembro 2026 | **KAM-375**: o critério de *staging* (G3) entra como nono, por decisão do fundador de 2026-12-21, com uma execução: na loja de ensaio, a pesquisa com dois ou mais resultados chega em lista, e os toques `opt:` e `qty:` chegam ao carrinho sem `classify`. A «Decisão do fundador» regista também que o `staging` já corria o `82028d29` com a `0106`, pelo que a reaplicação autorizada não foi precisa. **Medido a 2026-12-21, entre as 08:39 e as 08:41 UTC, numa conversa do fundador: satisfeito, 1 de 1 execução.** A lista de resultados (duas linhas `opt:`) e a de quantidades foram gravadas e enviadas, ficando em `read`. Os dois toques seguiram sem nenhuma linha em `dat.llm_call_log` | Equipa KAMBÁ (redigido por agente) |
 | 1.75 | Dezembro 2026 | **KAM-364**: a caixa de DoD da medição marca-se, por decisão do fundador de 2026-12-21 («Versionar o harness»): a conversa do Vendedor em `staging` passa a `python -m k3s_staging conversa` (`../tools/k3s_staging/conversa.py`), fora de qualquer gate, e repete-se com ele com o destino escrito (saída 0, jornada `48bfd9615c9c`). Secção de verificação nova. | Equipa KAMBÁ (redigido por agente) |
 | 1.76 | Dezembro 2026 | **KAM-357** fechado: o `compose` do Vendedor emite o bloco `media` quando o único artigo mostrado traz o `media_ref`, e o `validate` guarda-o no rascunho; sem imagem, só texto. O bloco ganha a «Decisão do fundador» e a «Verificação dos Critérios de Aceitação», e os critérios deixam de estar pendentes. O contrato do §6.3, a coluna de origem (D3) e a entrega pelo *Outbound* ficam no KAM-362. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
+| 1.77 | Dezembro 2026 | **KAM-383, KAM-384, KAM-387, KAM-409, KAM-416 acrescentados** (fase 1, P por decisão do fundador de 2026-12-22), da análise requisito a requisito do fluxo de vendas pelo WhatsApp (`../docs/analises/ANALISE-56-fluxo-de-vendas-vendedor.md`). | Equipa KAMBÁ (redigido por agente) |
