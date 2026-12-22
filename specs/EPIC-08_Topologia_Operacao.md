@@ -121,12 +121,12 @@ O Piloto tem três ambientes com regras de dados diferentes: `dev` e `staging` s
 Definir e provisionar `dev`, `staging` e `prod` por infraestrutura como código mínima e agnóstica de fornecedor, com a matriz de ambientes do doc 09 §6 e um *host* novo reproduzível em ≤ 30 min.
 
 ### Critérios de Aceitação
-- [ ] A matriz de ambientes está versionada em `infra/ENVIRONMENTS.md` com as 7 linhas do doc 09 §6 (dados, compute, Meta, facilitador, LLM, segredos, acesso) e é verificada por um teste que compara a matriz com a configuração real.
+- [x] A matriz de ambientes está versionada em `infra/ENVIRONMENTS.md` com as 7 linhas do doc 09 §6 (dados, compute, Meta, facilitador, LLM, segredos, acesso) e é verificada por um teste que compara a matriz com a configuração real. *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `env_lint lint` sem achados e `canario` 27 de 27.)*
 - [ ] Numa conta vazia, `infra apply staging` produz um *host* com Docker, utilizador não-root, WireGuard e disco NVMe em ≤ 30 min (mediana de 3 execuções registada); um segundo `apply` não altera nada (idempotente).
 - [ ] `staging` (4 vCPU/16 GB) cria-se e destrói-se com um comando; uma tentativa de restaurar um backup de `prod` em `staging` falha por controlo (teste negativo).
-- [ ] `prod` arranca com `kamba_data_class=synthetic`; passar a `real` exige uma referência de decisão D1 e pelo menos um `apd_ref` preenchido, senão o *pipeline* recusa (a lógica do gate de transferência por destino é de KAM-069).
-- [ ] Mapeamento ambiente → projecto de segredos (`dev`, `staging`, `prod`) definido; chaves Meta e do facilitador **distintas** por ambiente; *scan* de segredos limpo; um segredo de `prod` referenciado em `staging` faz o *pipeline* falhar.
-- [ ] Checklist de portabilidade preenchida: 0 recursos geridos proprietários sem equivalente documentado.
+- [x] `prod` arranca com `kamba_data_class=synthetic`; passar a `real` exige uma referência de decisão D1 e pelo menos um `apd_ref` preenchido, senão o *pipeline* recusa (a lógica do gate de transferência por destino é de KAM-069). *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `env_lint lint` sem achados e `canario` 27 de 27.)*
+- [x] Mapeamento ambiente → projecto de segredos (`dev`, `staging`, `prod`) definido; chaves Meta e do facilitador **distintas** por ambiente; *scan* de segredos limpo; um segredo de `prod` referenciado em `staging` faz o *pipeline* falhar. *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `env_lint lint` sem achados e `canario` 27 de 27; `staging` e `prod` distinguem-se pela configuração do projecto, leitura aceite no KAM-344.)*
+- [x] Checklist de portabilidade preenchida: 0 recursos geridos proprietários sem equivalente documentado. *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `infra/PORTABILIDADE.md`.)*
 - [ ] Etiquetas de custo por ambiente e custo mensal registado a partir de uma cotação real (não do doc 09).
 
 ### Detalhes Técnicos
@@ -146,7 +146,7 @@ Definir e provisionar `dev`, `staging` e `prod` por infraestrutura como código 
 - [ ] Dados: `dev`/`staging` sintéticos; `prod` sem dados reais (privacidade e ADR-008).
 - [ ] Dependências de IaC fixadas por versão/hash; licenças permitidas.
 - [ ] Custo por ambiente visível (ADR-018).
-- [ ] Documentação actualizada: `infra/README.md` com o procedimento de «host novo em 30 min» (insumo de RB-K08).
+- [x] Documentação actualizada: `infra/README.md` com o procedimento de «host novo em 30 min» (insumo de RB-K08). *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `infra/README.md` §5; o tempo de 30 min não foi medido e pertence ao critério 2.)*
 
 ### Handoff para Claude Code
 ```text
@@ -232,11 +232,11 @@ Entregar o Compose de produção (e o de *staging*, com as mesmas imagens) do co
 - [ ] `docker compose config` lista exactamente os serviços do conjunto reduzido; um teste de CI falha se `langfuse`, `nominatim`, `typebot`, `n8n`, `storefront` ou `minio` surgirem no ficheiro de produção.
 - [ ] 100% das imagens referenciadas por `@sha256:` (nenhuma por tag); teste de CI falha caso contrário. O perfil `staging-obs` (Langfuse v4, dados sintéticos) só existe em *staging* e não arranca com `kamba_data_class=real`.
 - [ ] Redes `edge`, `app`, `data`, `ops`: de um contentor em `data` qualquer ligação externa falha; de `app` só têm êxito `graph.facebook.com`, o FQDN do facilitador e os FQDN de LLM/STT autorizados, e as restantes são bloqueadas e registadas (script de teste com 10 destinos).
-- [ ] Todos os contentores com sistema de ficheiros só de leitura, utilizador não-root, `mem_limit` e `cpus`; a soma dos `mem_limit` ≤ 80% da RAM do *host* (≤ 25,6 GB em 32 GB).
+- [x] Todos os contentores com sistema de ficheiros só de leitura, utilizador não-root, `mem_limit` e `cpus`; a soma dos `mem_limit` ≤ 80% da RAM do *host* (≤ 25,6 GB em 32 GB). *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `compose_prod lint` sem achados e `canario` 105 de 105; `supply_chain runtime` conforme.)*
 - [ ] GWY e *workers* AGR com 2 réplicas e `/healthz`; no exterior só 443 e a porta UDP do WireGuard estão abertas (*scan* externo); Medusa admin e Grafana só por VPN.
 - [ ] Teste de compatibilidade Valkey em *staging* (BullMQ do *outbox*, Sidekiq do Chatwoot, eventos/cache do Medusa) passa; se falhar, regressa-se a Redis e abre-se D12 sobre a licença. Resultado registado em ADR-P09.
 - [ ] Se D6 = SeaweedFS: ensaio de *multipart*, URL assinada com TTL ≤ 5 min e *object lock*; falha → S3 gerido (resultado em `../docs/tecnica/evidencia/`).
-- [ ] Flags de licença verificadas: `rbac`/`auth-oidc` do Medusa, `enterprise/` do Chatwoot e `ee/` do Langfuse inactivos.
+- [x] Flags de licença verificadas: `rbac`/`auth-oidc` do Medusa, `enterprise/` do Chatwoot e `ee/` do Langfuse inactivos. *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22 por leitura: `DISABLE_ENTERPRISE: "true"` e `LANGFUSE_EE_LICENSE_KEY: ""` nos compose, e o Medusa não está neles.)*
 
 ### Detalhes Técnicos
 - **Componentes:** GWY, AGR, HND, COM, LLM, STO, EVT, onboarding-web, Postgres, proxy TLS (Caddy ou Traefik), proxy de saída com allowlist de FQDN. Bases separadas `platform`, `medusa`, `chatwoot`; RLS é de KAM-004.

@@ -367,7 +367,7 @@ razão — e duas delas dependem da **ratificação da D3**, que é do fundador.
 
 - [ ] Todos os Critérios de Aceitação satisfeitos e demonstráveis.
 - [ ] **Isolamento de tenant:** `tenant_id` do `ctx`; RLS `FORCE` no `platform`; suite ISO no CI falha o *build* (ADR-015).
-- [ ] **Plataforma sem fundos:** nenhum método da porta move dinheiro (ADR-004).
+- [x] **Plataforma sem fundos:** nenhum método da porta move dinheiro (ADR-004). *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `grep` por `payout`, `stripe` e `transfer` em `services/com/src/{port,repo-base,adapters}`: 0.)*
 - [ ] **Dependências:** Medusa fixado; nenhuma *flag* EE; licenças permitidas (ADR-003).
 - [ ] **Migrações reversíveis:** `downgrade` testado; `orders_mirror` sem `downgrade` destrutivo.
 - [ ] Revisão por dois revisores (isolamento de tenant); documentação da porta e de `port-coverage.md`.

@@ -1578,13 +1578,13 @@ Implementar o grafo do Vendedor completo e compilável, com todas as arestas dec
 ### Critérios de Aceitação
 
 - [ ] O grafo compilado tem os 21 nós e as 39 arestas da tabela de `../docs/tecnica/02` §7.3; o teste de contrato (tabela `EDGES` em código **comparada** com o grafo compilado) falha se faltar ou sobrar uma aresta.
-- [ ] O teste de contrato falha para: nó sem aresta de saída, nó inalcançável de `START`, ciclo sem contador (`compose↔validate` limitado por `citation_retries`).
+- [x] O teste de contrato falha para: nó sem aresta de saída, nó inalcançável de `START`, ciclo sem contador (`compose↔validate` limitado por `citation_retries`). *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `services/agr/tests/test_vendedor.py`, 116 verdes.)*
 - [ ] Duplo toque no botão `confirm:{cart_id}` (e 50 execuções concorrentes) produz **exactamente 1** pedido no backend *fake*; o 2.º toque recebe o *fact* `STALE_CONFIRMATION` e `compose` pede reconfirmação.
 - [ ] `confirm_gate` só segue para `create_order` se `stage == awaiting_confirm`, `cart_id` do botão == `state.cart.cart_id` e o carrinho não expirou (TTL do carrinho *proposta*: 30 min, a calibrar).
 - [ ] `validate` falha 1.ª vez → volta a `compose` com a lista de erros e `citation_retries=1`; 2.ª falha → `handoff_prepare`.
 - [ ] `PRICE_CHANGED`, `OUT_OF_STOCK`, `LIMIT_EXCEEDED` chegam a `compose` como *facts* e não criam pedido; `UPSTREAM_*` após 1 retry vai a `handoff_prepare`.
 - [ ] `ingest` termina em `END` sem envio quando o `turn_id` já foi processado ou o ritmo é excedido; `facts` é reiniciado em cada turno.
-- [ ] A 1.ª mensagem da conversa identifica o assistente automático da loja; `retrieve` abaixo do limiar vai a `unknown_reply` (limiar de IDX, parâmetro).
+- [x] A 1.ª mensagem da conversa identifica o assistente automático da loja; `retrieve` abaixo do limiar vai a `unknown_reply` (limiar de IDX, parâmetro). *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `services/agr/tests/test_vendedor.py`, 116 verdes.)*
 
 ### Detalhes Técnicos
 
@@ -1606,11 +1606,11 @@ Implementar o grafo do Vendedor completo e compilável, com todas as arestas dec
 ### Definition of Done
 
 - [ ] Todos os Critérios de Aceitação satisfeitos e demonstráveis.
-- [ ] **Idempotência:** duplo toque produz 1 pedido; teste de repetição de nós com efeitos (ADR-013).
+- [x] **Idempotência:** duplo toque produz 1 pedido; teste de repetição de nós com efeitos (ADR-013). *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `services/agr/tests/test_vendedor.py`, 116 verdes.)*
 - [ ] **Números só de tools:** `compose` não emite números em prosa; `validate` obrigatório antes de `send` (ADR-007).
 - [ ] **Pagamento só por evento:** nenhum nó altera estado de pagamento (ADR-013).
-- [ ] **Isolamento de tenant:** `tenant_id` do estado; teste cruzado cobre o grafo (ADR-015).
-- [ ] **Eval-gate:** o dataset golden só existe com KAM-040; registar dívida e correr o *smoke* de ≥ 20 casos; SemVer do grafo atribuído.
+- [x] **Isolamento de tenant:** `tenant_id` do estado; teste cruzado cobre o grafo (ADR-015). *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `services/agr/tests/test_vendedor.py`, 116 verdes.)*
+- [x] **Eval-gate:** o dataset golden só existe com KAM-040; registar dívida e correr o *smoke* de ≥ 20 casos; SemVer do grafo atribuído. *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `services/agr/tests/test_vendedor.py`, 116 verdes.)*
 - [ ] Revisão por dois revisores (dinheiro); documentação do grafo actualizada.
 
 ### Handoff para Claude Code
@@ -2574,14 +2574,14 @@ Implementar o grafo de Serviços sobre o módulo `servicos` (KAM-047) e a TLS, c
 
 ### Critérios de Aceitação
 
-- [ ] A tabela de arestas derivada do diagrama de §8.1 (guardada como `EDGES` em código) coincide com o grafo compilado; o teste de contrato falha para nó sem saída, nó inalcançável e ciclo sem contador.
-- [ ] Intenções suportadas: `marcar`, `remarcar`, `cancelar`, `disponibilidade`, `servicos_precos`, `info_loja`, `confirmar`, `humano`, `outro`; `outro` vai a `safe_reply`.
-- [ ] `slots_collect` pergunta **uma** coisa por mensagem (`servico`, `data`, `hora`, `profissional?`); hora ambígua («às 5») gera pergunta de desambiguação, nunca palpite.
+- [x] A tabela de arestas derivada do diagrama de §8.1 (guardada como `EDGES` em código) coincide com o grafo compilado; o teste de contrato falha para nó sem saída, nó inalcançável e ciclo sem contador. *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `services/agr/tests/test_servicos.py`, 109 verdes.)*
+- [x] Intenções suportadas: `marcar`, `remarcar`, `cancelar`, `disponibilidade`, `servicos_precos`, `info_loja`, `confirmar`, `humano`, `outro`; `outro` vai a `safe_reply`. *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `services/agr/tests/test_servicos.py`, 109 verdes.)*
+- [x] `slots_collect` pergunta **uma** coisa por mensagem (`servico`, `data`, `hora`, `profissional?`); hora ambígua («às 5») gera pergunta de desambiguação, nunca palpite. *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `services/agr/tests/test_servicos.py`, 109 verdes.)*
 - [ ] `check_availability` propõe no máximo **10** opções (limite de linhas de lista interactiva da Meta, CONFIRMADO, E1 §7); sem disponibilidade responde com *fact* de indisponibilidade e alternativas.
-- [ ] Duplo toque em `confirm:{hold_id}` produz exactamente 1 marcação; marcar o mesmo `slot_id` ocupado por outro contacto devolve `SLOT_TAKEN` explicado em `compose`.
+- [x] Duplo toque em `confirm:{hold_id}` produz exactamente 1 marcação; marcar o mesmo `slot_id` ocupado por outro contacto devolve `SLOT_TAKEN` explicado em `compose`. *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `services/agr/tests/test_servicos.py`, 109 verdes.)*
 - [ ] Cada data, hora e duração na resposta existe num *fact* `datetime`/`duration`; teste adversarial com ≥ 30 casos (horas trocadas, fuso, «amanhã» ambíguo) tem 0 falhas.
-- [ ] `reschedule_booking` é atómico (cancela e marca na mesma transacção): falha injectada a meio deixa a marcação original intacta.
-- [ ] Falhas `UPSTREAM_*` em `check_availability`/`book_slot`/`cancel_booking` vão a `handoff_prepare`; entitlement `marcacoes_mes` esgotado devolve `LIMIT_EXCEEDED` com oferta de handoff.
+- [x] `reschedule_booking` é atómico (cancela e marca na mesma transacção): falha injectada a meio deixa a marcação original intacta. *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `services/agr/tests/test_servicos.py`, 109 verdes.)*
+- [x] Falhas `UPSTREAM_*` em `check_availability`/`book_slot`/`cancel_booking` vão a `handoff_prepare`; entitlement `marcacoes_mes` esgotado devolve `LIMIT_EXCEEDED` com oferta de handoff. *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `services/agr/tests/test_servicos.py`, 109 verdes.)*
 
 ### Detalhes Técnicos
 
@@ -2603,9 +2603,9 @@ Implementar o grafo de Serviços sobre o módulo `servicos` (KAM-047) e a TLS, c
 ### Definition of Done
 
 - [ ] Todos os Critérios de Aceitação satisfeitos e demonstráveis.
-- [ ] **Idempotência:** duplo toque e repetição de `book_slot` sem duplicar (ADR-013).
-- [ ] **Números só de tools:** datas, horas e durações só de *facts* (ADR-007).
-- [ ] **Isolamento de tenant e contacto:** tools de Serviços cobertas pela suite cruzada (ADR-015).
+- [x] **Idempotência:** duplo toque e repetição de `book_slot` sem duplicar (ADR-013). *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `services/agr/tests/test_servicos.py`, 109 verdes.)*
+- [x] **Números só de tools:** datas, horas e durações só de *facts* (ADR-007). *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `services/agr/tests/test_servicos.py`, 109 verdes.)*
+- [x] **Isolamento de tenant e contacto:** tools de Serviços cobertas pela suite cruzada (ADR-015). *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `services/agr/tests/test_servicos.py`, 109 verdes.)*
 - [ ] **Eval-gate:** dívida registada até KAM-040; SemVer do grafo e de `servicos.yaml`.
 - [ ] Revisão por dois revisores; documentação actualizada.
 
@@ -2836,11 +2836,11 @@ Implementar o sub-grafo determinístico do Vendedor, o detector de degradação 
 - [ ] Com o LLM *fake* a dar *timeout* de 20 s (ou 429 ou `BUDGET_EXHAUSTED`) a mensagem recebe resposta determinística em ≤ 1 turno, sem excepção e sem mensagem em falta (0 turnos sem resposta em 100 execuções).
 - [ ] O modo serve: menu principal (≤ 3 botões), lista de opções (≤ 10 linhas), estado do pedido por `numero_publico`, horário/morada, referência de pagamento **já emitida**, e «falar com humano».
 - [ ] Toque em `confirm:{cart_id}` em modo degradado cria **1** pedido e responde com a referência por *template* estático e *facts*; nenhum texto livre sem *renderer*.
-- [ ] A intenção é decidida sem LLM (identificadores de botão/lista e palavras-chave); texto livre não reconhecido devolve o menu, não inventa resposta.
-- [ ] O validador (KAM-032) aplica-se também ao modo determinístico: 0 números fora de *facts*.
+- [x] A intenção é decidida sem LLM (identificadores de botão/lista e palavras-chave); texto livre não reconhecido devolve o menu, não inventa resposta. *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `services/agr/tests/test_degradacao.py`, 84 verdes.)*
+- [x] O validador (KAM-032) aplica-se também ao modo determinístico: 0 números fora de *facts*. *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `services/agr/tests/test_degradacao.py`, 84 verdes.)*
 - [ ] `degraded_turns` e o motivo (`timeout`, `429`, `budget`, `breaker`, `backpressure`) são métricas por tenant; alerta quando > 5% dos turnos de um tenant em 15 min (limiar *proposta*).
 - [ ] Ao recuperar o LLM, o próximo turno volta ao modo normal; respostas antigas pendentes **não** são reenviadas fora da janela de 24 h.
-- [ ] Tenant no tecto de concorrência com a fila acima do limiar é movido para o modo determinístico (teste de contrapressão).
+- [x] Tenant no tecto de concorrência com a fila acima do limiar é movido para o modo determinístico (teste de contrapressão). *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `services/agr/tests/test_degradacao.py`, 84 verdes.)*
 
 ### Detalhes Técnicos
 
@@ -2860,12 +2860,12 @@ Implementar o sub-grafo determinístico do Vendedor, o detector de degradação 
 ### Definition of Done
 
 - [ ] Todos os Critérios de Aceitação satisfeitos e demonstráveis.
-- [ ] **Idempotência:** confirmação em modo degradado produz 1 pedido (ADR-013).
-- [ ] **Números só de tools:** *renderer* e validador também aqui (ADR-007).
+- [x] **Idempotência:** confirmação em modo degradado produz 1 pedido (ADR-013). *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `services/agr/tests/test_degradacao.py`, 84 verdes.)*
+- [x] **Números só de tools:** *renderer* e validador também aqui (ADR-007). *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `services/agr/tests/test_degradacao.py`, 84 verdes.)*
 - [ ] **Custo e observabilidade:** `degraded_turns` por motivo e tenant (ADR-018).
-- [ ] **Dependências:** nenhum Typebot, n8n ou Dify; sub-grafo em LangGraph (ADR-002).
+- [x] **Dependências:** nenhum Typebot, n8n ou Dify; sub-grafo em LangGraph (ADR-002). *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: em `services/agr/src/`, `typebot`, `n8n` e `dify` só aparecem em `egresso.py`, como proibições.)*
 - [ ] **Eval-gate:** o sub-grafo é artefacto comportamental; SemVer; casos degradados no golden.
-- [ ] Documentação do runbook de degradação actualizada.
+- [x] Documentação do runbook de degradação actualizada. *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `docs/runbooks/degradacao-do-agr.md`.)*
 
 ### Handoff para Claude Code
 
@@ -4319,15 +4319,15 @@ Implementar o fluxo rascunhar, apresentar e decidir (aprovar, editar, rejeitar),
 
 ### Critérios de Aceitação
 
-- [ ] Com a política `concierge` activa, 1.000 turnos simulados (com falhas injectadas e reentregas) produzem 0 mensagens ao cliente sem decisão `aprovado` ou `editado` registada; sem decisão o rascunho expira às 24 h (`expirado`) e nunca é enviado.
-- [ ] `draft_id = sha256(thread_id:turn_seq)`; re-executar o nó de rascunho 5× cria 1 rascunho; dois cliques de aprovação concorrentes (compare-and-set `pendente → decidido`) produzem 1 envio (`key = {draft_id}:send`).
+- [x] Com a política `concierge` activa, 1.000 turnos simulados (com falhas injectadas e reentregas) produzem 0 mensagens ao cliente sem decisão `aprovado` ou `editado` registada; sem decisão o rascunho expira às 24 h (`expirado`) e nunca é enviado. *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `services/agr/tests/test_concierge.py`, 96 verdes; a parte da base no gate 8 do CI.)*
+- [x] `draft_id = sha256(thread_id:turn_seq)`; re-executar o nó de rascunho 5× cria 1 rascunho; dois cliques de aprovação concorrentes (compare-and-set `pendente → decidido`) produzem 1 envio (`key = {draft_id}:send`). *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `services/agr/tests/test_concierge.py`, 96 verdes; a parte da base no gate 8 do CI.)*
 - [ ] O rascunho passa pelo validador de citação (KAM-032) e pelos guardrails de saída antes de ser mostrado; um rascunho com número que não é *fact* é regenerado ou segue para handoff, como no modo normal.
 - [ ] O HND mostra o rascunho ao operador em ≤ 5 s (*proposta*) com aprovar, editar e rejeitar (motivo de lista fechada, a definir com o operador do Piloto: tom, preço ou stock errado, fora de âmbito, deveria ir a humano, outro). Uma edição com número fora dos *facts* do turno é sinalizada ao operador e registada como `edicao_numero_livre`; bloquear em vez de sinalizar fica para decisão do Responsável de Produto.
-- [ ] *Echo* do dono (modo `dono`) ou handoff com rascunho `pendente` marca-o `substituido`; em 100 intercalações aleatórias, 0 envios do bot depois disso (reutiliza o `PreSendGuard` de KAM-018).
+- [x] *Echo* do dono (modo `dono`) ou handoff com rascunho `pendente` marca-o `substituido`; em 100 intercalações aleatórias, 0 envios do bot depois disso (reutiliza o `PreSendGuard` de KAM-018). *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `services/agr/tests/test_concierge.py`, 96 verdes; a parte da base no gate 8 do CI.)*
 - [ ] Cada decisão grava 1 linha em `draft_decisions` sem texto: `draft_id`, `tenant_id`, `thread_id`, `graph_version`, `decisao` ∈ {`aprovado`, `editado`, `rejeitado`, `expirado`, `substituido`}, motivo, razão de edição (distância normalizada 0–1), latência da decisão e custo da chamada (de `llm_call_log` por `turn_id`).
 - [ ] Métricas por tenant e `graph_version`: `draft_approved_ratio`, `draft_edit_ratio_p50`, `draft_decision_latency_s` (p50, p90) e custo por rascunho aprovado; alimentam H6 e H7 de KAM-109 sem recálculo; alerta se um rascunho fica `pendente` > 10 min (*proposta*).
 - [ ] O comando `golden-candidates` exporta de `editado` e `rejeitado` só metadados (categoria, intenção, motivo, `graph_version`) para a reescrita sintética de `../docs/tecnica/10` §11.2; um teste de esquema prova 0 campos de texto livre ou de identificador; os casos entram em KAM-040 com `origem=sintetico`.
-- [ ] Desactivar a política repõe o envio automático sem reiniciar o AGR; os rascunhos `pendente` passam a `substituido`.
+- [x] Desactivar a política repõe o envio automático sem reiniciar o AGR; os rascunhos `pendente` passam a `substituido`. *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `services/agr/tests/test_concierge.py`, 96 verdes; a parte da base no gate 8 do CI.)*
 
 ### Detalhes Técnicos
 
@@ -4346,10 +4346,10 @@ Implementar o fluxo rascunhar, apresentar e decidir (aprovar, editar, rejeitar),
 - [ ] Todos os Critérios de Aceitação satisfeitos e demonstráveis.
 - [ ] Código revisto por 2 revisores (corrida, números do cliente); testes verdes; cobertura ≥ limiar.
 - [ ] **Eval-gate** — altera o grafo: Gate 13 verde com a política desligada e ligada; SemVer do grafo.
-- [ ] **Idempotência** e **isolamento de tenant** — chaves por `draft_id`; RLS e teste cruzado.
-- [ ] **Números só de tools** — o validador corre antes do rascunho; edições livres sinalizadas e contadas.
-- [ ] **Privacidade** — sem conteúdo em `draft_decisions`, métricas, logs ou exportação (ADR-010, ADR-018).
-- [ ] **Migrações reversíveis** — `downgrade` testado; documentação actualizada (`docs/concierge.md`).
+- [x] **Idempotência** e **isolamento de tenant** — chaves por `draft_id`; RLS e teste cruzado. *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `services/agr/tests/test_concierge.py`, 96 verdes; a RLS em `db/tests_agr/test_draft_decisions.py`, no gate 8 do CI.)*
+- [x] **Números só de tools** — o validador corre antes do rascunho; edições livres sinalizadas e contadas. *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `services/agr/tests/test_concierge.py`, 96 verdes; a parte da base no gate 8 do CI.)*
+- [x] **Privacidade** — sem conteúdo em `draft_decisions`, métricas, logs ou exportação (ADR-010, ADR-018). *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `services/agr/tests/test_concierge.py`, 96 verdes; a parte da base no gate 8 do CI.)*
+- [x] **Migrações reversíveis** — `downgrade` testado; documentação actualizada (`docs/concierge.md`). *(Evidência: a tabela de verificação deste bloco; reconferido a 2026-12-22: `db/tests_agr/test_draft_decisions.py`, corrido no gate 8 do CI.)*
 
 ### Handoff para Claude Code
 
