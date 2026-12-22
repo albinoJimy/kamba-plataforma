@@ -77,14 +77,16 @@ export interface Filas {
    */
   profundidade(nome: string): Promise<number>;
   /**
-   * Larga da fila `nome` o *job* `jobId`, se já **acabou** (concluído ou falhado) e
-   * foi criado antes de `antesDe`. Devolve se largou.
+   * Larga da fila `nome` o *job* `jobId`, se já falhou de vez, ou se concluiu e foi
+   * criado antes de `antesDe`. Devolve se largou.
    *
    * É o que falta ao `addLote` para um reprocessamento (KAM-429): ele é idempotente
    * por `jobId`, e o *job* que foi à DLQ continua guardado (`MANTER_FALHADOS`), pelo
-   * que voltar a pô-lo não fazia nada. O `antesDe` é a resolução da entrada: um *job*
-   * mais novo do que ela já é a reposição, e largá-lo era entregá-la outra vez a cada
-   * passagem. Um *job* por fazer ou a correr nunca se larga.
+   * que voltar a pô-lo não fazia nada. O `antesDe` é a resolução da entrada: um
+   * concluído mais novo do que ela já é a reposição, e largá-lo era entregá-la outra
+   * vez a cada passagem. Um **falhado** larga-se sempre: se a base caiu e a sexta
+   * falha não chegou à DLQ, não há entrada aberta, e ele ficava a travar a reposição
+   * até a janela acabar. Um *job* por fazer ou a correr nunca se larga.
    */
   largarAcabado(nome: string, jobId: string, antesDe: Date): Promise<boolean>;
   /** Fecha as ligações. Chamado no encerramento. */

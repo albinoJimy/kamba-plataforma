@@ -328,17 +328,26 @@ O que decide se uma entrada volta:
 **O efeito não se duplica.** A reposição é a mesma entrega de sempre: o consumo
 grava `events_consumed` na transacção do efeito, e um par que já lá esteja não
 volta. Um evento reposto que falhe outra vez abre um ciclo novo na DLQ, e essa
-entrada, aberta, trava a reposição seguinte.
+entrada, aberta, trava a reposição seguinte. Se a base cair e a falha não chegar
+à DLQ, o *job* falhado larga-se e o evento volta a repor-se, dentro da janela.
 
 **O reprocessamento recusa-se, e deixa a entrada aberta**, quando nada a ia
 repor: o evento já não está no `events_log`, o consumidor não tem subscrição
-activa para aquele tipo, ou o par já foi descartado. Fechar nesses casos era
+activa para aquele tipo, o par já foi descartado, ou há outra entrada aberta. Fechar nesses casos era
 apagar a única evidência de um efeito por aplicar.
 
 O que fica por saber operar:
 
 - **Depois de 24 h sem efeito, a entrada não volta sozinha.** O `listar` mostra
-  as reprocessadas que ainda não têm efeito, e é o único sítio onde se vêem.
+  as reprocessadas que ainda não têm efeito, e um segundo `reprocessar <id>`
+  recomeça a janela. Dentro das 24 h recusa-se: já está mandada.
+- **Um envelope que o AGR não conseguiu ler fica em nome de `agr_servicos`**, que
+  é o primeiro da tabela, venha da fila que vier. Se ele não subscrever o tipo, a
+  recusa diz quem o subscreve; essa entrada não se repõe por aqui.
+- **Na primeira passagem depois de instalar o KAM-429, voltam à fila as entradas
+  reprocessadas nas 24 h anteriores** sem efeito registado. Antes de instalar,
+  vê-se se alguma foi reparada à mão:
+  `SELECT id, consumer, tipo, event_id FROM platform.events_dlq WHERE estado = 'reprocessada' AND resolvido_at > now() - interval '24 hours';`
 - **Um pagamento reposto sobre uma encomenda entretanto paga abre um pedido de
   reembolso**, porque é tratado como segundo pagamento (KAM-050). Antes de
   reprocessar um `payment.*`, vê-se o estado da encomenda.

@@ -404,8 +404,11 @@ abre outra, como a tranca já fazia.
 
 **A operação que apanha a queda falha na mesma, e não se repete ali.** O
 reinício larga também a tranca da conversa, e outra réplica pode já estar no
-turno seguinte: repetir a escrita gravava por cima dela. Falha o turno, e ele
-recomeça com a tranca tomada.
+turno seguinte: repetir a escrita gravava por cima dela. Pela mesma razão, um
+turno que tomou a tranca **antes** da queda fica recusado até ao fim
+(`TrancaPerdidaError`): o LangGraph grava em segundo plano e, sem esta guarda, o
+mesmo turno continuava a gravar pela ligação nova. Falha o turno, e ele recomeça
+com a tranca tomada.
 
 ### As duas tabelas, e porque não são três
 

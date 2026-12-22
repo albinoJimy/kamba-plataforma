@@ -324,9 +324,10 @@ export class FilasBullmq implements Filas {
 
   async largarAcabado(nome: string, jobId: string, antesDe: Date): Promise<boolean> {
     const job = await comLimite(this.#fila(nome).getJob(jobId), nome);
-    if (job === undefined || job.timestamp >= antesDe.getTime()) return false;
+    if (job === undefined) return false;
     const estado = await comLimite(job.getState(), nome);
     if (estado !== "completed" && estado !== "failed") return false;
+    if (estado === "completed" && job.timestamp >= antesDe.getTime()) return false;
     await comLimite(job.remove(), nome);
     return true;
   }

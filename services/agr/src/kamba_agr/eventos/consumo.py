@@ -647,7 +647,13 @@ class ConsumidorDeEventos:
         )
         if self._tabela:
             await self._dlq.abrir(
-                consumidor=self._tabela[0].nome,
+                # **O nome de quem o subscreve, se houver um** (KAM-429): o
+                # reconciliador so repoe para um par com subscricao, e o primeiro
+                # da tabela podia nao a ter para este tipo.
+                consumidor=next(
+                    (c.nome for c in self._tabela if c.tipo == envelope.tipo),
+                    self._tabela[0].nome,
+                ),
                 envelope=envelope,
                 motivo=motivo,
                 tentativas=entrega.tentativas,

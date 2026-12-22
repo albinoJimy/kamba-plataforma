@@ -832,6 +832,13 @@ class TestCriterio3VersaoDesconhecida(unittest.TestCase):
         self.assertIn(("evt_dlq", "versao_desconhecida"), self.avisos)
         self.assertEqual(m.METRICAS.ler()["agr_evt_dlq_total:versao_desconhecida"], 1)
 
+    def test_a_entrada_fica_em_nome_de_quem_subscreve_o_tipo(self) -> None:
+        """KAM-429: o reconciliador so repoe para um par com subscricao."""
+        servidor = com_conversa()
+        cru = envelope_cru(tipo="order.paid", versao=99)
+        asyncio.run(self._consumidor(servidor).entregar(corpo(cru)))
+        self.assertEqual(servidor.dlq[0]["consumer"], "agr_vendedor")
+
     def test_versao_desconhecida_nao_notifica_ninguem(self) -> None:
         servidor = com_conversa()
         outbound = OutboundEspiao()

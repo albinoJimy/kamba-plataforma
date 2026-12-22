@@ -70,6 +70,10 @@ import ligacao
 #: recusa qualquer outro valor.
 ESTADO_ABERTA = "aberta"
 ESTADO_REPROCESSADA = "reprocessada"
+
+#: A janela do reconciliador, em horas, contada da resolucao: a `JANELA_POR_OMISSAO`
+#: de `packages/core-ts/src/eventos/reconciliador.ts`. Se mudar la, muda aqui.
+JANELA_DA_REPOSICAO_H = 24
 ESTADO_DESCARTADA = "descartada"
 
 #: O que faz uma entrada **Sev1** no alerta (§6.4, criterio 5 do KAM-006):
@@ -265,7 +269,7 @@ def formatar_sem_efeito(entradas: list[Entrada]) -> list[str]:
         )
     linhas.append(
         "    a reposicao leva ate 5 min e desiste as 24 h: uma mais velha do que isso "
-        "precisa de quem a investigue."
+        "precisa de quem a investigue, e so volta com outro `reprocessar <id>`."
     )
     return linhas
 
@@ -273,8 +277,15 @@ def formatar_sem_efeito(entradas: list[Entrada]) -> list[str]:
 # ------------------------------------------------------- estado de uma entrada
 
 
-def _entrada_para_resolver(cursor, dlq_id: int) -> tuple[str, str]:
+def _entrada_para_resolver(
+    cursor, dlq_id: int, *, ou_reprocessada: bool = False
+) -> tuple[str, str]:
     """`(tipo, estado)` da entrada, com a linha trancada. Recusa se nao der.
+
+    `ou_reprocessada` admite uma mandada reprocessar ha mais do que a janela do
+    reconciliador, que ja nao volta por si: so o `reprocessar` a pede. Dentro da
+    janela recusa-se, para que o segundo operador nao julgue ter feito o que o
+    primeiro fez.
 
     `FOR UPDATE` porque duas consolas a fechar a mesma entrada ao mesmo tempo
     nao podem as duas ler `aberta` e as duas achar que a fecharam. O
@@ -282,9 +293,10 @@ def _entrada_para_resolver(cursor, dlq_id: int) -> tuple[str, str]:
     pede.
     """
     cursor.execute(
-        "SELECT tipo, estado, resolvido_por FROM platform.events_dlq "
-        " WHERE id = %s FOR UPDATE",
-        (dlq_id,),
+        "SELECT tipo, estado, resolvido_por, "
+        "       coalesce(resolvido_at < now() - make_interval(hours => %s), false) "
+        "  FROM platform.events_dlq WHERE id = %s FOR UPDATE",
+        (JANELA_DA_REPOSICAO_H, dlq_id),
     )
     linha = cursor.fetchone()
     if linha is None:
@@ -292,8 +304,10 @@ def _entrada_para_resolver(cursor, dlq_id: int) -> tuple[str, str]:
             f"nao existe entrada {dlq_id} na DLQ. "
             "`python db/dlq.py listar` mostra as abertas."
         )
-    tipo, estado, resolvido_por = linha[0], linha[1], linha[2]
-    if estado != ESTADO_ABERTA:
+    tipo, estado, resolvido_por, passou_a_janela = linha
+    if estado != ESTADO_ABERTA and not (
+        ou_reprocessada and estado == ESTADO_REPROCESSADA and passou_a_janela
+    ):
         raise Recusa(
             f"a entrada {dlq_id} ({tipo}) ja esta {estado}"
             f"{f', resolvida por {resolvido_por}' if resolvido_por else ''}: "
@@ -302,18 +316,19 @@ def _entrada_para_resolver(cursor, dlq_id: int) -> tuple[str, str]:
     return tipo, estado
 
 
-def _fechar(cursor, dlq_id: int, estado: str, resolvido_por: str) -> None:
+def _fechar(cursor, dlq_id: int, estado: str, resolvido_por: str, de: str = ESTADO_ABERTA) -> None:
     """Fecha a entrada. As tres unicas colunas que o `kamba_batch` pode mudar.
 
-    O `AND estado = 'aberta'` e redundante depois do `FOR UPDATE` e fica: faz
-    desta instrucao uma que nao pode fechar o que ja estava fechado, mesmo que
-    alguem a copie para outro contexto.
+    O `AND estado = de` e redundante depois do `FOR UPDATE` e fica: faz desta
+    instrucao uma que nao pode fechar o que ja estava fechado, mesmo que alguem
+    a copie para outro contexto. O `de` so nao e `aberta` quando se manda
+    reprocessar outra vez, e o que muda e a hora: e dela que conta a janela.
     """
     cursor.execute(
         "UPDATE platform.events_dlq "
         "   SET estado = %s, resolvido_at = now(), resolvido_por = %s "
         " WHERE id = %s AND estado = %s",
-        (estado, resolvido_por, dlq_id, ESTADO_ABERTA),
+        (estado, resolvido_por, dlq_id, de),
     )
     if cursor.rowcount != 1:
         # Nao devia acontecer com a linha trancada; se acontecer, nao se finge
@@ -345,23 +360,37 @@ def _ja_aplicado(cursor, dlq_id: int) -> bool:
         "                  AND l.envelope->'finalidades' ? s.finalidade), "
         "       EXISTS (SELECT 1 FROM platform.events_dlq x "
         "                WHERE x.consumer = d.consumer AND x.event_id = d.event_id "
-        "                  AND x.estado = %s) "
+        "                  AND x.estado = %s), "
+        "       EXISTS (SELECT 1 FROM platform.events_dlq x "
+        "                WHERE x.consumer = d.consumer AND x.event_id = d.event_id "
+        "                  AND x.estado = %s AND x.id <> d.id), "
+        "       (SELECT string_agg(DISTINCT s.consumer, ', ' ORDER BY s.consumer) "
+        "          FROM platform.events_log l "
+        "          JOIN platform.evt_subscricoes s ON s.tipo = l.tipo AND s.activo "
+        "         WHERE l.event_id = d.event_id AND l.envelope->'finalidades' ? s.finalidade) "
         "  FROM platform.events_dlq d WHERE d.id = %s",
-        (ESTADO_DESCARTADA, dlq_id),
+        (ESTADO_DESCARTADA, ESTADO_ABERTA, dlq_id),
     )
-    consumer, consumido, no_arquivo, com_destino, descartado = cursor.fetchone()
+    consumer, consumido, no_arquivo, com_destino, descartado, outra_aberta, subscritores = (
+        cursor.fetchone()
+    )
     if consumido:
         return True
     porque = None
     if not no_arquivo:
         porque = "o arquivo (events_log) nao tem este evento"
     elif not com_destino:
-        porque = f"o consumidor {consumer} nao tem subscricao activa que o receba"
+        porque = (
+            f"o consumidor {consumer} nao tem subscricao activa que o receba "
+            f"(quem o recebe: {subscritores or 'ninguem'})"
+        )
     elif descartado:
-        porque = "ja foi descartado numa entrada anterior"
+        porque = "ja foi descartado noutra entrada"
+    elif outra_aberta:
+        porque = "o mesmo evento voltou a falhar e tem outra entrada aberta: resolva essa"
     if porque is not None:
         raise Recusa(
-            f"a entrada {dlq_id} fica aberta: {porque}, e o reconciliador nao o "
+            f"a entrada {dlq_id} fica como esta: {porque}, e o reconciliador nao o "
             "repunha. Fecha-la era dar por tratado um efeito que ninguem ia aplicar."
         )
     return False
@@ -372,11 +401,20 @@ def reprocessar(cursor, dlq_id: int, operador: str) -> str:
 
     Quem re-enfileira e o reconciliador, na passagem seguinte. O que ele nao
     conseguiria repor recusa-se aqui, com a entrada aberta.
+
+    Uma ja reprocessada que passou as 24 h **sem efeito** manda-se outra vez, e a
+    janela recomeca: sem isso ficava a vista no `listar` e sem comando que a
+    repusesse.
     """
     operador = _nome(operador, "operador")
-    tipo, _ = _entrada_para_resolver(cursor, dlq_id)
+    tipo, estado = _entrada_para_resolver(cursor, dlq_id, ou_reprocessada=True)
     aplicado = _ja_aplicado(cursor, dlq_id)
-    _fechar(cursor, dlq_id, ESTADO_REPROCESSADA, operador)
+    if aplicado and estado == ESTADO_REPROCESSADA:
+        raise Recusa(
+            f"a entrada {dlq_id} ({tipo}) ja esta {estado} e o efeito esta aplicado: "
+            "uma entrada fechada nao se fecha outra vez."
+        )
+    _fechar(cursor, dlq_id, ESTADO_REPROCESSADA, operador, de=estado)
     aviso = (
         "    o efeito deste evento ja estava aplicado: fecha-se a entrada e nada volta a fila."
         if aplicado

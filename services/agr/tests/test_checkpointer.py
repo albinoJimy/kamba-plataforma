@@ -26,8 +26,10 @@ from kamba_agr.checkpointer import (
     JANELA_MAXIMA,
     CheckpointerDoAgr,
     JanelaExcedidaError,
+    TrancaPerdidaError,
     _coordenadas,
 )
+from kamba_agr.trancas import TrancaDeConversas
 
 TENANT = "11111111-1111-4111-8111-111111111111"
 CONTACTO = "22222222-2222-4222-8222-222222222222"
@@ -143,6 +145,32 @@ class TestALigacaoCai(unittest.TestCase):
                 asyncio.run(saver.aget_tuple(config()))
         saver.fechar()  # sem ligacao nenhuma, nao rebenta o encerramento
         self.assertIsNone(asyncio.run(saver.aget_tuple(config())))
+
+    def test_o_turno_que_perdeu_a_tranca_nao_grava_pela_ligacao_nova(self) -> None:
+        """O LangGraph grava em segundo plano, e a queda so levanta no fim."""
+        nova = LigacaoEspia()
+
+        class Trancavel(LigacaoEspia):
+            def fetchone(self) -> list:
+                return [True]
+
+        trancas = TrancaDeConversas(Trancavel)
+        saver = CheckpointerDoAgr(LigacaoMorta(), abrir_ligacao=lambda: nova)
+
+        async def turno() -> None:
+            async with trancas.tomar(THREAD):
+                with self.assertRaises(OSError):
+                    await saver.aput_writes(config(checkpoint_id="cp-1"), [("a", 1)], "t")
+                # Numa tarefa filha, que e onde o LangGraph as poe.
+                with self.assertRaises(TrancaPerdidaError):
+                    await asyncio.create_task(saver.aput(config(), checkpoint(), {}, {}))
+            self.assertEqual(nova.chamadas, [])
+            # O turno seguinte toma a tranca outra vez, e grava.
+            async with trancas.tomar(THREAD):
+                await saver.aput(config(), checkpoint(), {}, {})
+
+        asyncio.run(turno())
+        self.assertEqual(len(nova.chamadas), 1)
 
     def test_uma_confirmacao_que_falha_tambem_larga_a_ligacao(self) -> None:
         class CaiNoCommit(LigacaoEspia):

@@ -80,6 +80,7 @@ from langgraph.checkpoint.base import (
 
 from . import consultas
 from .metricas import METRICA_LATENCIA_CHECKPOINT, METRICA_TAMANHO_DO_ESTADO
+from .trancas import TRANCADO_DESDE
 
 #: Quantas mensagens a janela recortada do estado pode levar, alem do `summary`
 #: (`docs/tecnica/02` §12: «ultimas K, K a calibrar»).
@@ -130,6 +131,16 @@ class JanelaExcedidaError(RuntimeError):
     """
 
 
+class TrancaPerdidaError(RuntimeError):
+    """A base caiu a meio deste turno, e a tranca da conversa caiu com ela (KAM-429).
+
+    O LangGraph grava em segundo plano: a escrita que apanha a queda so levanta
+    no fim do `ainvoke`, e ate la as seguintes saiam pela ligacao nova, por cima
+    do que outra replica ja estivesse a gravar na mesma conversa. Medido pela
+    revisao adversarial: nove instrucoes depois da queda.
+    """
+
+
 class CheckpointerDoAgr(BaseCheckpointSaver[int]):
     """O `BaseCheckpointSaver` do AGR, com o SQL de `consultas.py`.
 
@@ -156,6 +167,8 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
         super().__init__(serde=serde)
         self._ligacao: Any | None = ligacao
         self._abrir = abrir_ligacao
+        # Quando caiu a ultima ligacao. Um turno trancado antes disto nao toca na base.
+        self._caiu_em: float | None = None
         self._tranca = asyncio.Lock()
         # Opcional como o `#log` do `coexistencia.ts`: as baterias que nao
         # medem metricas nao tem de montar um duplo para as ignorar.
@@ -369,6 +382,9 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
     def _correr_sincrono(
         self, instrucoes: Sequence[tuple[str, tuple[Any, ...]]]
     ) -> list[list[Any]]:
+        desde = TRANCADO_DESDE.get()
+        if desde is not None and self._caiu_em is not None and desde <= self._caiu_em:
+            raise TrancaPerdidaError("tranca_perdida")
         if self._ligacao is None:
             # A anterior caiu e foi largada. Se o servidor ainda nao voltou,
             # isto levanta, o turno falha como falharia, e o seguinte tenta.
@@ -412,8 +428,10 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
 
         **E nao se repete a instrucao aqui.** Um reinicio do servidor larga
         tambem a tranca da conversa, e outra replica pode ja estar a correr o
-        turno seguinte: escrever pela ligacao nova era gravar por cima dela. O
-        turno falha, o *job* volta a fila, e recomeca com a tranca tomada.
+        turno seguinte: escrever pela ligacao nova era gravar por cima dela. Pela
+        mesma razao, os turnos que ja iam a meio ficam recusados ate ao fim
+        (`TrancaPerdidaError`). O turno falha, o *job* volta a fila, e recomeca com
+        a tranca tomada.
         """
         try:
             ligacao.rollback()
@@ -423,6 +441,7 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
             pass
         if self._abrir is None:
             return
+        self._caiu_em = time.monotonic()
         self._ligacao = None
         try:
             ligacao.close()

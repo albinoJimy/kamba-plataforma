@@ -462,7 +462,9 @@ class TestReprocessar(ComConsumidor):
         )
         self.assertEqual(self.efeitos(), 1)
 
-        # Consumido, nao volta: nem por outra passagem, nem com a fila vazia.
+        # Consumido, nao volta: nem por outra passagem, nem com a fila vazia. O
+        # consumidor pára antes, senao tirava da fila o que se quer ver la.
+        reparado.parar()
         self.fila.limpar()
         self._repor()
         self.assertEqual(self.fila.pendentes(self.nome_da_fila(identificador)), 0)
@@ -477,9 +479,15 @@ class TestReprocessar(ComConsumidor):
         identificador = self._mandar_a_dlq()
         dlq.reprocessar(self.cursor, self.na_dlq()[0]["id"], "ana")
         self._repor()
-        self._repor()
         fila = self.nome_da_fila(identificador)
+        nascido = self.fila.comando("HGET", f"bull:{fila}:{identificador}", "timestamp")
+        self._repor()
         self.assertEqual(self.fila.pendentes(fila), 1, "a segunda passagem duplicou o job")
+        self.assertEqual(
+            self.fila.comando("HGET", f"bull:{fila}:{identificador}", "timestamp"),
+            nascido,
+            "a segunda passagem largou um job por fazer",
+        )
 
         avariado = self.lancar_consumidor("outra", KAMBA_CON_EFEITO="falha")
         self.assertTrue(self.esperar_arranque(avariado), self.diagnostico())
@@ -496,6 +504,40 @@ class TestReprocessar(ComConsumidor):
         dlq.descartar(self.cursor, aberta["id"], "ana")
         self._repor()
         self.assertEqual(self.fila.pendentes(fila), 0, "repos um evento descartado")
+
+
+    def test_so_o_concluido_que_ja_e_a_reposicao_trava_a_seguinte(self) -> None:
+        identificador = self._mandar_a_dlq()
+        dlq.reprocessar(self.cursor, self.na_dlq()[0]["id"], "ana")
+        self._repor()
+        fila = self.nome_da_fila(identificador)
+
+        # Falhou outra vez e a base estava em baixo: nao ha entrada aberta, so um
+        # job falhado mais novo do que a resolucao. Tem de voltar na mesma.
+        avariado = self.lancar_consumidor("outra", KAMBA_CON_EFEITO="falha")
+        self.assertTrue(self.esperar_arranque(avariado), self.diagnostico())
+        self.assertTrue(
+            esperar_por(lambda: len(self.na_dlq()) == 2, ESPERA_DA_DLQ), self.diagnostico()
+        )
+        avariado.parar()
+        self.cursor.execute(
+            "DELETE FROM platform.events_dlq WHERE event_id = %s AND estado = 'aberta'",
+            (identificador,),
+        )
+        self._repor()
+        self.assertEqual(self.fila.pendentes(fila), 1, "um job falhado travou a reposicao")
+
+        # Concluido sem marca de consumo (a ponte responde 200 ao que o AGR recusa):
+        # ja foi entregue depois da resolucao, e nao se entrega de cinco em cinco minutos.
+        reparado = self.lancar_consumidor("reparado", KAMBA_CON_EFEITO="conta")
+        self.assertTrue(self.esperar_arranque(reparado), self.diagnostico())
+        self.assertTrue(esperar_por(lambda: self.consumidos() == 1, ESPERA), self.diagnostico())
+        reparado.parar()
+        self.cursor.execute(
+            "DELETE FROM platform.events_consumed WHERE event_id = %s", (identificador,)
+        )
+        self._repor()
+        self.assertEqual(self.fila.pendentes(fila), 0, "largou um concluido mais novo")
 
 
 class TestArranque(ComConsumidor):
