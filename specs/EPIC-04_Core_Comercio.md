@@ -18,7 +18,7 @@ O **Core de Comércio (COM)** é o registo de produtos, encomendas, stock e rese
 
 O epic abre com um **spike de 5 dias** (KAM-041) com critérios de aceitação numéricos e uma matriz de 60 testes de isolamento entre vendedores, porque o Medusa v2 não é multi-tenant nativo (NÃO VERIFICADO) e o Mercur teve falhas de autorização entre vendedores corrigidas a 2026-10-08 (CONFIRMADO, E4). O Mercur fica fora do Piloto. O resto do epic constrói sobre a decisão D3: porta e adaptador (KAM-042), preço opaco e stock não-garantido (KAM-043), encomendas (KAM-044), reservas com expiração (KAM-045), criação idempotente de pedido (KAM-046), módulo `servicos` (KAM-047), lembretes (KAM-048), Catálogo AI (KAM-049), estados adicionais (KAM-050) e o contrato de leitura para o índice (KAM-051). Nunca há fundos de terceiros no COM (ADR-004): reembolsos são manuais.
 
-Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-014. São **21 tickets** com bloco neste ficheiro, mais dezoito que vivem em `tickets/` (o [KAM-381](tickets/KAM-381.md), os dezasseis abertos pela ANALISE-56 e o [KAM-417](tickets/KAM-417.md)): ao todo, 12 na **Fase 0** (KAM-041 a KAM-047, esqueleto andante, e o KAM-176, o KAM-178, o KAM-179, o KAM-381 e o KAM-417, acrescentados depois) e 27 na **Fase 1** (KAM-048 a KAM-051, e o KAM-202, o KAM-204, o KAM-279, o KAM-282, o KAM-324, o KAM-331, o KAM-334, o KAM-382, o KAM-388 a KAM-399 e o KAM-406 a KAM-408, acrescentados depois). Piloto = só Fluxo A: `origem = 'plataforma'`, PME light e encomendas multi-vendedor ficam no DDL mas não entram em produção (ADR-011). A documentação oficial do Medusa v2 não foi acessível na pesquisa de 8 de Outubro de 2026 (E4 §6): o que é dito sobre capacidades do Medusa é hipótese a validar no spike, não facto.
+Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-014. São **21 tickets** com bloco neste ficheiro, mais vinte e quatro que vivem em `tickets/` (o [KAM-381](tickets/KAM-381.md), os dezasseis abertos pela ANALISE-56, o [KAM-417](tickets/KAM-417.md), e o KAM-431, o KAM-432, o KAM-435, o KAM-436, o KAM-438 e o KAM-440): ao todo, 12 na **Fase 0** (KAM-041 a KAM-047, esqueleto andante, e o KAM-176, o KAM-178, o KAM-179, o KAM-381 e o KAM-417, acrescentados depois) e 33 na **Fase 1** (KAM-048 a KAM-051, e o KAM-202, o KAM-204, o KAM-279, o KAM-282, o KAM-324, o KAM-331, o KAM-334, o KAM-382, o KAM-388 a KAM-399, o KAM-406 a KAM-408, o KAM-431, o KAM-432, o KAM-435, o KAM-436, o KAM-438 e o KAM-440, acrescentados depois). Piloto = só Fluxo A: `origem = 'plataforma'`, PME light e encomendas multi-vendedor ficam no DDL mas não entram em produção (ADR-011). A documentação oficial do Medusa v2 não foi acessível na pesquisa de 8 de Outubro de 2026 (E4 §6): o que é dito sobre capacidades do Medusa é hipótese a validar no spike, não facto.
 
 ---
 
@@ -63,22 +63,28 @@ Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-01
 | KAM-334 | O Vendedor não diz o stock: a quantidade da `0033` não chega ao *fact* | fix | S | P2 | KAM-331, KAM-045 |
 | [KAM-381](tickets/KAM-381.md) | Proposta ao fundador: fechar a D3 pela opção C (registo próprio em Postgres, no `platform`) em vez da opção B que o spike recomendou | chore | S | P0 | KAM-041 |
 | [KAM-382](tickets/KAM-382.md) | Análise requisito a requisito do fluxo de vendas pelo WhatsApp (vertical Vendedor), com a matriz e os tickets de todas as lacunas | chore | M | P1 | — |
-| [KAM-388](tickets/KAM-388.md) | A ficha do produto: descrição, características técnicas e garantia no catálogo, e «ver detalhes» e «outro produto» ao cliente | feature | M | P2 | — |
-| [KAM-389](tickets/KAM-389.md) | Variantes estruturadas: combinações por produto com stock próprio, escolha obrigatória antes do carrinho, e validação da combinação | feature | L | P2 | KAM-388 |
-| [KAM-390](tickets/KAM-390.md) | O stock escrito pelo dono e a importação de produtos, preços e stock por folha de cálculo ou CSV | feature | L | P1 | ext:D3 |
-| [KAM-391](tickets/KAM-391.md) | Stock por armazém ou loja física, e a localização do stock quando aplicável | feature | L | P2 | KAM-390 |
-| [KAM-392](tickets/KAM-392.md) | O carrinho de várias linhas: adicionar, alterar quantidades, remover e continuar a comprar, com stock e preço revalidados a cada alteração | feature | L | P1 | — |
-| [KAM-393](tickets/KAM-393.md) | O carrinho guardado por cliente, recuperável noutras conversas, e o lembrete de carrinho abandonado dentro das regras de comunicação | feature | M | P1 | KAM-392 |
-| [KAM-394](tickets/KAM-394.md) | A identificação do cliente: nome, segundo contacto, NIF, email e observações, recolhidos só quando a operação precisa | feature | L | P1 | KAM-393, ext:KAM-104 |
-| [KAM-395](tickets/KAM-395.md) | Entrega ao domicílio: a pergunta da modalidade e a morada por referências locais (província, município, bairro, ponto de referência, contacto) | feature | L | P1 | KAM-394 |
-| [KAM-396](tickets/KAM-396.md) | Zonas e custo de entrega por loja, validados ao confirmar e somados ao total definitivo da encomenda | feature | M | P1 | KAM-395 |
-| [KAM-397](tickets/KAM-397.md) | Levantamento: a morada, o horário e o prazo de preparação da loja ao cliente, os pontos de recolha, e as informações da loja | feature | M | P1 | — |
-| [KAM-398](tickets/KAM-398.md) | A revisão final da encomenda: cliente, entrega e condições no resumo, as opções alterar dados e voltar ao carrinho, e o prazo da reserva por loja | feature | M | P1 | KAM-392, KAM-394, KAM-396, KAM-397 |
-| [KAM-399](tickets/KAM-399.md) | O cancelamento da encomenda pelo cliente, pela política de cancelamento da loja, com a reserva libertada | feature | M | P1 | KAM-404, KAM-406 |
-| [KAM-406](tickets/KAM-406.md) | O ciclo de preparação depois do pagamento: em preparação, em conferência e pronta para levantamento, quem dispara cada transição, e os avisos ao cliente | feature | L | P1 | KAM-050 |
-| [KAM-407](tickets/KAM-407.md) | O comprovativo da venda ao cliente: um recibo não fiscal com a encomenda, as linhas, o valor pago e a data | feature | S | P2 | KAM-406 |
+| [KAM-388](tickets/KAM-388.md) | A ficha do produto: descrição, características técnicas e garantia no catálogo, e «ver detalhes» e «outro produto» ao cliente | feature | M | P2 | KAM-427 |
+| [KAM-389](tickets/KAM-389.md) | Variantes estruturadas: combinações por produto com stock próprio, escolha obrigatória antes do carrinho, e validação da combinação | feature | L | P2 | KAM-388, KAM-387, KAM-390, KAM-392 |
+| [KAM-390](tickets/KAM-390.md) | O stock escrito pelo dono e a importação de produtos, preços e stock por folha de cálculo ou CSV | feature | L | P1 | — |
+| [KAM-391](tickets/KAM-391.md) | Stock por armazém ou loja física, e a localização do stock quando aplicável | feature | L | P2 | KAM-390, KAM-397, KAM-425 |
+| [KAM-392](tickets/KAM-392.md) | O carrinho de várias linhas: adicionar, alterar quantidades, remover e continuar a comprar, com stock e preço revalidados a cada alteração | feature | L | P1 | KAM-426, KAM-427 |
+| [KAM-393](tickets/KAM-393.md) | O carrinho guardado por cliente, recuperável noutras conversas, e o lembrete de carrinho abandonado dentro das regras de comunicação | feature | M | P1 | KAM-392, KAM-425 |
+| [KAM-394](tickets/KAM-394.md) | A identificação do cliente: nome, segundo contacto, NIF, email e observações, recolhidos só quando a operação precisa | feature | L | P1 | KAM-393, ext:KAM-104, KAM-425 |
+| [KAM-395](tickets/KAM-395.md) | Entrega ao domicílio: a pergunta da modalidade e a morada por referências locais (província, município, bairro, ponto de referência, contacto) | feature | L | P1 | KAM-394, ext:KAM-104, KAM-425 |
+| [KAM-396](tickets/KAM-396.md) | Zonas e custo de entrega por loja, validados ao confirmar e somados ao total definitivo da encomenda | feature | M | P1 | KAM-395, KAM-425 |
+| [KAM-397](tickets/KAM-397.md) | Levantamento: a morada, o horário e o prazo de preparação da loja ao cliente, os pontos de recolha, e as informações da loja | feature | M | P1 | KAM-425 |
+| [KAM-398](tickets/KAM-398.md) | A revisão final da encomenda: cliente, entrega e condições no resumo, as opções alterar dados e voltar ao carrinho, e o prazo da reserva por loja | feature | M | P1 | KAM-392, KAM-394, KAM-396, KAM-397, KAM-425 |
+| [KAM-399](tickets/KAM-399.md) | O cancelamento da encomenda pelo cliente, pela política de cancelamento da loja, com a reserva libertada | feature | M | P1 | KAM-404, KAM-406, KAM-425 |
+| [KAM-406](tickets/KAM-406.md) | O ciclo de preparação depois do pagamento: em preparação, em conferência e pronta para levantamento, quem dispara cada transição, e os avisos ao cliente | feature | L | P1 | KAM-050, KAM-397, KAM-425 |
+| [KAM-407](tickets/KAM-407.md) | O comprovativo da venda ao cliente: um recibo não fiscal com a encomenda, as linhas, o valor pago e a data | feature | S | P2 | KAM-406, KAM-409 |
 | [KAM-408](tickets/KAM-408.md) | A entrega física e a conclusão: em trânsito, entregue com o registo da recepção, falha de entrega com reagendamento, e o fecho da conversa | feature | L | P1 | KAM-406, KAM-395 |
 | [KAM-417](tickets/KAM-417.md) | Retirar o Medusa do Piloto: renomear o adaptador do COM, dar destino às colunas `medusa_*` e tirar a base `kamba_medusa` | chore | L | P1 | KAM-381 |
+| [KAM-431](tickets/KAM-431.md) | Partir a API interna do COM por assunto, sem mudar comportamento | chore | S | P1 | KAM-390 |
+| [KAM-432](tickets/KAM-432.md) | A encomenda que espera pelo dono: aprovação por escolha da loja e o stock «a confirmar com o dono», do pedido à cobrança | feature | L | P1 | KAM-425, KAM-431 |
+| [KAM-435](tickets/KAM-435.md) | Ligar a vertical Serviços ao COM: as rotas, os executores das tools, consultar serviços e horas, e cancelar uma marcação | feature | L | P1 | KAM-431 |
+| [KAM-436](tickets/KAM-436.md) | Criar e remarcar uma marcação pela conversa: prender a hora, confirmar por botão e registar | feature | L | P1 | KAM-435 |
+| [KAM-438](tickets/KAM-438.md) | A fila de lembretes que sobrevive a um reinício, e os lembretes de marcação a sair | feature | M | P1 | KAM-425 |
+| [KAM-440](tickets/KAM-440.md) | A encomenda incerta: quando a criação falha a meio, saber se ficou criada e dizer a verdade ao cliente | fix | M | P1 | KAM-427, KAM-431 |
 
 ---
 

@@ -51,10 +51,10 @@ Concretiza os ADRs **ADR-006**, **ADR-007**, **ADR-008**, **ADR-003** (o IDX rec
 | KAM-212 | O ensaio do desconto do tecto lê o relógio real, e avermelha o *gate* 4 ao acaso | fix | S | P1 | KAM-063 |
 | KAM-355 | O filtro de preço não chega da conversa ao índice | feature | S | P1 | KAM-061, KAM-031 |
 | KAM-356 | A pesquisa devolve até três ofertas e não há «ver mais» | feature | M | P2 | KAM-061, KAM-031 |
-| [KAM-385](tickets/KAM-385.md) | Pesquisa por referência (SKU) e por código de barras | feature | M | P2 | — |
+| [KAM-385](tickets/KAM-385.md) | Pesquisa por referência (SKU) e por código de barras | feature | M | P2 | KAM-390 |
 | [KAM-386](tickets/KAM-386.md) | Categoria, marca e características no índice, e filtros estruturados extraídos do pedido do cliente | feature | L | P2 | KAM-388 |
-| [KAM-413](tickets/KAM-413.md) | Recomendações de produtos ao cliente: complementares e da mesma categoria, sem dados de outras lojas | feature | M | P2 | KAM-386 |
-| [KAM-415](tickets/KAM-415.md) | Pesquisa semântica e léxico PT-AO validado em P: as caixas que o INDICE §6 deixava na Fase 2 | feature | L | P2 | KAM-386 |
+| [KAM-413](tickets/KAM-413.md) | Recomendações de produtos ao cliente: complementares e da mesma categoria, sem dados de outras lojas | feature | M | P2 | KAM-386, KAM-392, KAM-425 |
+| [KAM-415](tickets/KAM-415.md) | Pesquisa semântica e léxico PT-AO validado em P: as caixas que o INDICE §6 deixava na Fase 2 | feature | L | P2 | KAM-386, ext:KAM-105 |
 
 ---
 
