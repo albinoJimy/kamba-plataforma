@@ -556,6 +556,23 @@ class TestCluster(Ensaio):
         pedidos = self._alinhar({"readinessProbe": {"httpGet": {"path": "/", "port": 1}}}, {"readinessProbe": http})
         self.assertEqual([p[0] for p in pedidos], ["get"])
 
+    def test_as_formas_da_saida_do_get(self):
+        """Vazia (nenhum existe), um objecto so (um nome) e um sidecar vivo com sonda que a release nao traz."""
+        cluster = aplicar.Cluster(self.kubeconfig, "ensaio", 1)
+        novo = {"kind": "Deployment", "metadata": {"name": "agr"}, "spec": {"template": {"spec": {
+            "containers": [{"name": "agr", "readinessProbe": {"httpGet": {"path": "/healthz", "port": 8000}}}]}}}}
+        sozinho = json.dumps({"kind": "Deployment", "metadata": {"name": "agr"}, "spec": {"template": {"spec": {
+            "containers": [{"name": "velho", "readinessProbe": {"exec": {"command": ["x"]}}},
+                           {"name": "agr", "readinessProbe": {"exec": {"command": ["node"]}}}]}}}})
+        for saida, esperados in (("", ["get"]), (sozinho, ["get", "patch"])):
+            with mock.patch.object(subprocess, "run") as run:
+                run.return_value = subprocess.CompletedProcess([], 0, saida, "")
+                cluster.alinhar_sondas([novo])
+            pedidos = [c.args[0][7:] for c in run.call_args_list]
+            self.assertEqual([p[0] for p in pedidos], esperados)
+        self.assertEqual([t["path"] for t in json.loads(pedidos[1][-1])],
+                         ["/spec/template/spec/containers/1/readinessProbe"])
+
     def test_sem_deployments_nao_se_le_nada(self):
         cluster = aplicar.Cluster(self.kubeconfig, "ensaio", 1)
         with mock.patch.object(subprocess, "run") as run:
