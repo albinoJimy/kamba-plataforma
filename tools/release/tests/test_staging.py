@@ -69,6 +69,9 @@ class Falso(staging.ClusterMedido):
                     "status": {"readyReplicas": 0 if imagem == QUEBRADA else 2, "updatedReplicas": 2},
                 })
             return self._ok(json.dumps({"items": itens}))
+        if args[:2] == ("get", "deployment"):
+            # O `alinhar_sondas` (KAM-423): aqui as sondas nunca mudam de tipo.
+            return self._ok("")
         if args[:2] == ("get", "cronjobs"):
             return self._ok(json.dumps({"items": [
                 {"metadata": {"name": n}, "spec": {"jobTemplate": m}} for n, m in jobs.items()

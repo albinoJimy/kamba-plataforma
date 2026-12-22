@@ -201,6 +201,14 @@ class TestAplicar(Ensaio):
     def nomes(self, cluster: Falso, tipo: str) -> list[str]:
         return [o["metadata"]["name"] for o in cluster.aplicados if o["kind"] == tipo]
 
+    def test_o_correr_diz_a_causa_do_kubectl(self):
+        """KAM-423: a ultima linha da saida, redigida, no erro que o `puxar` regista."""
+        cluster = Falso(falha="delete configmap base-preparada",
+                        registo='x\nThe Deployment "agr" is invalid: abc123def456ghi789jkl0 1 handler type')
+        codigo, saida = self.aplicar(cluster)
+        self.assertEqual(codigo, 1)
+        self.assertIn('kubectl delete saiu com 1 (The Deployment "agr" is invalid: *** 1 handler type)', saida)
+
     def test_a_ordem(self):
         cluster = Falso()
         codigo, saida = self.aplicar(cluster)
@@ -516,6 +524,48 @@ class TestCluster(Ensaio):
         self.assertIn("error: timed out waiting for the condition", mensagem)
         self.assertNotIn("abc123def456ghi789jkl0", mensagem)
         self.assertNotIn("gwy", mensagem)
+
+    def _vivo(self, sondas: dict) -> str:
+        return json.dumps({"kind": "List", "items": [{"metadata": {"name": "agr"}, "spec": {"template": {"spec": {
+            "containers": [{"name": "lado"}, {"name": "agr", **sondas}]}}}}]})
+
+    def _alinhar(self, vivas: dict, novas: dict) -> list[list[str]]:
+        cluster = aplicar.Cluster(self.kubeconfig, "ensaio", 1)
+        novo = {"kind": "Deployment", "metadata": {"name": "agr"}, "spec": {"template": {"spec": {
+            "containers": [{"name": "agr", **novas}]}}}}
+        with mock.patch.object(subprocess, "run") as run:
+            run.return_value = subprocess.CompletedProcess([], 0, self._vivo(vivas), "")
+            cluster.alinhar_sondas([{"kind": "ConfigMap", "metadata": {"name": "x"}}, novo])
+        return [c.args[0][7:] for c in run.call_args_list]
+
+    def test_a_sonda_que_muda_de_tipo_troca_se_antes_do_apply(self):
+        """KAM-423: o `exec` que o `rollout undo` deixou a outro dono sai por um `replace`."""
+        http = {"httpGet": {"path": "/healthz", "port": 8000}, "periodSeconds": 30}
+        pedidos = self._alinhar({"readinessProbe": {"exec": {"command": ["node"]}}, "livenessProbe": dict(http)},
+                                {"readinessProbe": http, "livenessProbe": http})
+        self.assertEqual(pedidos[0][:3], ["get", "deployment", "agr"])
+        (patch,) = pedidos[1:]
+        self.assertEqual(patch[:5], ["patch", "deployment", "agr", "--type", "json"])
+        self.assertIn(aplicar.GESTOR, patch)
+        # So a que muda de tipo, e no indice do contentor vivo (o segundo).
+        self.assertEqual(json.loads(patch[-1]), [
+            {"op": "replace", "path": "/spec/template/spec/containers/1/readinessProbe", "value": http}])
+
+    def test_a_sonda_do_mesmo_tipo_fica_para_o_apply(self):
+        http = {"httpGet": {"path": "/healthz", "port": 8000}}
+        pedidos = self._alinhar({"readinessProbe": {"httpGet": {"path": "/", "port": 1}}}, {"readinessProbe": http})
+        self.assertEqual([p[0] for p in pedidos], ["get"])
+
+    def test_sem_deployments_nao_se_le_nada(self):
+        cluster = aplicar.Cluster(self.kubeconfig, "ensaio", 1)
+        with mock.patch.object(subprocess, "run") as run:
+            cluster.alinhar_sondas([{"kind": "ConfigMap", "metadata": {"name": "x"}}])
+        run.assert_not_called()
+
+    def test_o_aplicar_alinha_antes_de_escrever(self):
+        cluster = Falso()
+        cluster.aplicar([{"kind": "Deployment", "metadata": {"name": "agr"}, "spec": {}}])
+        self.assertEqual([p[:2] for p in cluster.pedidos], [("get", "deployment"), ("apply", "--server-side")])
 
     def test_um_trabalho_que_nao_acaba(self):
         cluster = Falso()
