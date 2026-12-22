@@ -4,7 +4,7 @@
  * A forma é a do `/internal/turn` e `/internal/resume` do AGR (KAM-025):
  * credencial no cabeçalho, comparação em **tempo constante**, autenticação
  * **antes** de se ler o corpo, e o segredo no inventário. «Mínima» é o
- * adjectivo, e cumpre-se: dezasseis rotas, nenhuma de administração, nenhuma que
+ * adjectivo, e cumpre-se: dezoito rotas, nenhuma de administração, nenhuma que
  * exista «para depois». A `/healthz` fica onde estava e **não** leva credencial
  * — é a sonda do *rolling deploy*, e uma sonda que precisa de segredo é uma
  * sonda que falha no dia em que o segredo roda.
@@ -73,6 +73,7 @@ import {
   type ProductDraft,
 } from "../port/index.ts";
 import type { OperacoesDoCom } from "../adapters/medusa/index.ts";
+import type { AlteracaoDeDefinicao, OperacoesDasDefinicoes } from "../definicoes/index.ts";
 import { exposicao, TIPO_DE_CONTEUDO } from "../metricas.ts";
 import type { AlteracaoDeOferta } from "../produtos/index.ts";
 import { PRAZO_MAXIMO_MS, type PedidoDePublicacao, type PedidoDeScreen } from "../screening/index.ts";
@@ -130,7 +131,7 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
 }
 
 /**
- * As dezasseis rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
+ * As dezoito rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
  * toca, as duas do painel do dono (KAM-099), as duas leituras que o KAM-190 lhe
  * acrescenta — uma oferta só, e o estado do canal —, o `screen` do KAM-088
  * para quem não é TypeScript (KAM-222, `../screening/index.ts`) e as duas do
@@ -141,6 +142,9 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
  * referência de pagamento de uma encomenda ao consumidor de eventos do AGR —
  * a entidade, a referência, o valor, o prazo e o `contact_id`, lidos da
  * cobrança emitida e sem telefone (`../payments/referencia_ao_cliente.ts`).
+ * **E as duas das definições da loja** (KAM-425): a leitura e a alteração que o
+ * painel do dono pede (`../definicoes/index.ts`). Sem a flag
+ * `KAMBA_DEFINICOES_DA_LOJA` respondem 501.
  *
  * **As duas do painel não são administração**, e é a distinção que o «nenhuma
  * de administração» acima defende: servem um dono a ler e a corrigir o **seu**
@@ -165,6 +169,8 @@ export const ROTAS = [
   "/internal/publish-product",
   "/internal/order-contact",
   "/internal/order-payment-reference",
+  "/internal/store-settings",
+  "/internal/update-store-setting",
 ] as const;
 
 /**
@@ -199,6 +205,8 @@ export interface DependenciasDaApi {
    * segredo que roda sem corte de serviço, porque quem chama repete o pedido.
    */
   readonly credencial: string;
+  /** KAM-425: as definições da loja. Ausente com a flag desligada, e as duas rotas dão 501. */
+  readonly definicoes?: OperacoesDasDefinicoes | undefined;
   readonly log?: Logger;
 }
 
@@ -510,6 +518,19 @@ function filtroDoCorpo(corpo: Record<string, unknown>): OrderFilter {
 }
 
 /**
+ * A alteração de uma definição que o corpo descreve, ou `null` (KAM-425).
+ *
+ * Só a forma: a chave e os limites são do catálogo, que a operação confere. O
+ * `valor` tem de **vir**, porque o `null` repõe a omissão e uma ausência não é isso.
+ */
+function alteracaoDeDefinicaoDoCorpo(corpo: Record<string, unknown>): AlteracaoDeDefinicao | null {
+  const { chave, valor, versao } = corpo;
+  if (typeof chave !== "string" || typeof versao !== "number" || !Number.isInteger(versao) || versao < 0) return null;
+  if (valor !== null && typeof valor !== "boolean" && typeof valor !== "number" && typeof valor !== "string") return null;
+  return { chave, valor, versao };
+}
+
+/**
  * A API interna, montada sobre as operações do COM.
  *
  * Devolve um `Hono` para o `app.ts` montar. Não escuta nada e não lê o cofre:
@@ -522,8 +543,8 @@ export function apiInterna(deps: DependenciasDaApi): Hono {
   /**
    * A autenticação, **antes** de o corpo ser lido.
    *
-   * Um `app.use` e não uma linha em cada rota: dezasseis rotas e dezasseis
-   * verificações era a décima quinta a nascer sem ela. O `/metrics` não passa por aqui — ver a nota
+   * Um `app.use` e não uma linha em cada rota: dezoito rotas e dezoito
+   * verificações era a décima nona a nascer sem ela. O `/metrics` não passa por aqui — ver a nota
    * da rota.
    */
   api.use("/internal/*", async (c, next) => {
@@ -603,7 +624,7 @@ function responder(
   );
 }
 
-/** As dezasseis rotas, uma a uma. O despacho é por igualdade e não por padrão. */
+/** As dezoito rotas, uma a uma. O despacho é por igualdade e não por padrão. */
 async function despachar(
   rota: (typeof ROTAS)[number],
   ctx: Ctx,
@@ -760,6 +781,20 @@ async function despachar(
       return json({ tipo: "erro", erro: "VALIDATION_ERROR" }, 400);
     }
     return responder(await deps.operacoes.alterarOferta(ctx, alteracao));
+  }
+
+  if (rota === "/internal/store-settings") {
+    if (deps.definicoes === undefined) return responder({ tipo: "erro", erro: "NOT_IMPLEMENTED" });
+    return responder(await deps.definicoes.listar(ctx));
+  }
+
+  if (rota === "/internal/update-store-setting") {
+    if (deps.definicoes === undefined) return responder({ tipo: "erro", erro: "NOT_IMPLEMENTED" });
+    const alteracao = alteracaoDeDefinicaoDoCorpo(corpo);
+    if (alteracao === null) {
+      return json({ tipo: "erro", erro: "VALIDATION_ERROR" }, 400);
+    }
+    return responder(await deps.definicoes.alterar(ctx, alteracao));
   }
 
   if (rota === "/internal/transition") {

@@ -26,9 +26,10 @@ import { SQL_CONVERSA_DO_ECHO } from "../coexistencia/consultas.ts";
 import type { Contacto, ModoDoCanal } from "../coexistencia/contrato.ts";
 import { emitirAvisoDeInactividade, emitirCanalActualizado } from "../coexistencia/eventos.ts";
 import type { MetricasDaCoexistencia } from "../coexistencia/metricas.ts";
+import { lerDefinicoes, SILENCIO_DO_DONO } from "../definicoes/index.ts";
 import type { Logger } from "../logger/index.ts";
 import { type ClienteSql as ClienteDoTenant, comTenant } from "../tenant_guard/index.ts";
-import type { ResultadoDaMudanca } from "./contrato.ts";
+import type { ClienteSql as ClienteDosModos, ResultadoDaMudanca } from "./contrato.ts";
 import {
   PRAZO_DA_ORFA_MS,
   PRAZO_DA_PASSAGEM_MS,
@@ -39,6 +40,23 @@ import {
   TECTO_DAS_PASSAGENS,
 } from "./consultas.ts";
 import type { MaquinaDeModos } from "./modos.ts";
+
+/**
+ * O silêncio do dono que a loja escolheu, para a `MaquinaDeModos` (KAM-425).
+ *
+ * Um valor gravado que o catálogo já não aceita vale a omissão e fica no registo. **A falha da
+ * base levanta**, como a de qualquer outra leitura desta transacção: a mensagem repete-se pela
+ * fila, em vez de a conversa seguir com um prazo que a loja não escolheu.
+ */
+export function silencioDaLoja(log?: Logger): (cliente: ClienteDosModos, tenantId: string) => Promise<number> {
+  return async (cliente, tenantId) => {
+    const [lida] = await lerDefinicoes(cliente, tenantId, [SILENCIO_DO_DONO]);
+    if (lida?.foraDoCatalogo === true) {
+      log?.warn({ outcome: "definicao_fora_do_catalogo", tenant_id: tenantId });
+    }
+    return Number(lida?.valor ?? SILENCIO_DO_DONO.omissao) * 60_000;
+  };
+}
 
 /** O que o CHR entrega ao dono. Num `echo`, traz a chave `interlocutor`. */
 export type EntregaAoDono = Parameters<EntregaDoChr["dono"]>[0];

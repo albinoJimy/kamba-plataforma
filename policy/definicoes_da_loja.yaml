@@ -1,0 +1,47 @@
+# As definicoes da loja — KAM-425.
+#
+# O catalogo fechado das escolhas que cada loja pode mudar sem deploy, e a fonte
+# das duas copias que as leem:
+#
+#   * `CATALOGO` em `packages/core-ts/src/definicoes/catalogo.ts` (o COM, que
+#     recusa a escrita fora dele, o painel e os leitores em TypeScript);
+#   * `CATALOGO` em `libs/py-core/src/kamba_core/definicoes/catalogo.py` (os
+#     leitores em Python).
+#
+# O `libs/py-core/tests/test_definicoes_da_loja.py` le este ficheiro e recusa uma
+# copia que divirja. Mudar uma definicao e mudar a `versao` e as duas copias no
+# mesmo PR. Os valores de cada loja vivem em `platform.tenant_settings`
+# (dicionario §3.90): uma definicao nova nao pede migracao.
+#
+# O QUE ENTRA AQUI, e o que nao entra:
+#
+#   * entra o que a loja escolhe para si, com um valor simples (sim ou nao, um
+#     inteiro com limites, ou uma opcao de uma lista);
+#   * nao entra o que vale para todas as lojas de uma vertical (`registry/`), o
+#     que e passo ou regra do codigo, nem um interruptor da plataforma
+#     (`KAMBA_*`);
+#   * nao entra uma lista de coisas da loja (zonas, pontos de levantamento,
+#     contas): essas tem tabela propria no ticket delas;
+#   * nao entra uma definicao sem leitor. Uma escolha que o dono grava e ninguem
+#     le e uma promessa falsa.
+#
+# OS TIPOS: `booleano`; `inteiro` (com `unidade`, `minimo` e `maximo`); `escolha`
+# (com `opcoes`, codigos `^[a-z][a-z0-9_]*$`). A `omissao` vale para a loja que
+# nao escolheu, e tem de caber nos limites.
+#
+# OS LIMITES E AS OMISSOES SAO PROPOSTA, a calibrar no Piloto.
+
+versao: "1.0.0"
+
+definicoes:
+  # Quanto tempo sem o dono escrever devolve a conversa ao Assistente, quando o
+  # cliente escreve. A omissao e a do `docs/tecnica/01` §10.2. O minimo impede o
+  # Assistente de se meter a meio de uma resposta do dono; o maximo garante que o
+  # cliente nao fica preso numa conversa que o dono abandonou (invariante I2), e
+  # cabe com folga na janela de 24 h da Meta.
+  - chave: atendimento.silencio_dono_min
+    tipo: inteiro
+    unidade: minutos
+    omissao: 30
+    minimo: 5
+    maximo: 240

@@ -578,7 +578,7 @@ stateDiagram-v2
 | Transição | Gatilho | Parâmetro (a calibrar no Piloto) |
 |---|---|---|
 | bot → dono | `smb_message_echoes` cujo `wamid` **não** está em `outbound_messages` (não foi enviada por nós) | — |
-| dono → bot | Cliente escreve depois de `silencio_dono_min` sem actividade do dono, **ou** o dono envia o comando `/bot` | `silencio_dono_min = 30` |
+| dono → bot | Cliente escreve depois de `silencio_dono_min` sem actividade do dono, **ou** o dono envia o comando `/bot` | `silencio_dono_min = 30`, que a loja pode mudar no painel (KAM-425) |
 | humano → bot | Webhook Chatwoot `conversation_status_changed` → `resolved` | — |
 | qualquer → pausada | Opt-out «PARAR»; ou 23 h sem humano após handoff (KAM-343) | — |
 | bot → pausada | `pausa_do_assistente`: o AGR pausa por *handoff* degradado ou por abuso (emenda aceite a 2026-12-10, KAM-329) | — |

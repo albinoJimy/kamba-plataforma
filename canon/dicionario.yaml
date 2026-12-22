@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.199"
+versao_dicionario: "1.200"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -4394,6 +4394,8 @@ entradas:
     nomes:
       - "silencio_dono_min"
     nomes_nota:
+      - "KAMBA_DEFINICOES_DA_LOJA"
+      - "atendimento.silencio_dono_min"
       - "dono"
       - "cliente_escreveu"
       - "pausada"
@@ -10562,12 +10564,16 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "As rotas da API interna do COM"
-    canonico: "Dezasseis, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference"
+    canonico: "Dezoito, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting"
     literais:
       - "ROTAS"
     nomes:
       - "ROTAS"
     nomes_nota:
+      - "store"
+      - "settings"
+      - "update"
+      - "setting"
       - "order"
       - "contact"
       - "upsert"
@@ -10576,7 +10582,6 @@ entradas:
       - "publish"
       - "list"
       - "offers"
-      - "update"
       - "offer"
       - "get"
       - "channel"
@@ -15502,6 +15507,8 @@ entradas:
       - "foto"
       - "encerramento_provas"
       - "encerramento"
+      - "definicoes"
+      - "definicao_gravar"
       - "motivo"
       - "sem_sessao"
       - "nao_encontrado"
@@ -25718,6 +25725,68 @@ entradas:
       - "actor_id"
     nomes_nota:
       - "audit_log"
+    variantes_literais: []
+  - seccao: "3.90"
+    conceito: "Catálogo das definições"
+    canonico: "policy/definicoes_da_loja.yaml"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "booleano"
+      - "inteiro"
+      - "escolha"
+      - "kamba_core.definicoes"
+    variantes_literais: []
+  - seccao: "3.90"
+    conceito: "Silêncio do dono que a loja escolhe"
+    canonico: "atendimento.silencio_dono_min"
+    literais:
+      - "atendimento.silencio_dono_min"
+    nomes:
+      - "atendimento.silencio_dono_min"
+    nomes_nota:
+      - "MaquinaDeModos"
+      - "dono"
+      - "cliente_escreveu"
+      - "definicao_fora_do_catalogo"
+    variantes_literais: []
+  - seccao: "3.90"
+    conceito: "Interruptor das definições da loja"
+    canonico: "KAMBA_DEFINICOES_DA_LOJA"
+    literais:
+      - "KAMBA_DEFINICOES_DA_LOJA"
+    nomes:
+      - "KAMBA_DEFINICOES_DA_LOJA"
+    nomes_nota:
+      - "ligada"
+      - "com"
+      - "onboarding"
+      - "web"
+      - "worker"
+      - "canal"
+      - "entrada"
+      - "compose"
+      - "staging"
+    variantes_literais: []
+  - seccao: "3.90"
+    conceito: "As rotas das definições no COM"
+    canonico: "POST /internal/store-settings, POST /internal/update-store-setting"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "dono"
+      - "VALIDATION_ERROR"
+    variantes_literais: []
+  - seccao: "3.90"
+    conceito: "As rotas das definições no painel"
+    canonico: "GET /painel/definicoes, PATCH /painel/definicoes/:chave"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "valor"
+      - "versao"
+      - "Idempotency"
+      - "Key"
     variantes_literais: []
 
 tabelas:

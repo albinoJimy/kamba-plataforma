@@ -31,6 +31,7 @@
  * das 23h30 de Luanda no dia seguinte da lista e no dia certo do filtro.
  */
 
+import type { DefinicaoDaLoja } from "@kamba/core-ts/definicoes";
 import type { CanalDoDono } from "@kamba/core-ts/dono";
 
 import { cabecalhos } from "../pagina.ts";
@@ -42,6 +43,7 @@ import {
   type Encomenda,
   type Oferta,
 } from "./comercio.ts";
+import { corpoDasDefinicoes, GUIAO_DAS_DEFINICOES } from "./definicoes.ts";
 
 export { cabecalhos };
 
@@ -130,7 +132,7 @@ function moldura(nonce: string, titulo: string, corpo: string, guiao = ""): stri
 <html lang="pt-AO"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapar(titulo)} — KAMBÁ</title>${estilo(nonce)}</head>
-<body><nav><a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a><a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>
+<body><nav><a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a><a href="/painel/canal">Canal</a><a href="/painel/social">Social</a><a href="/painel/definicoes">Definições</a>
 <form method="post" action="/painel/sair"><button type="submit">Sair</button></form></nav>
 <h1>${escapar(titulo)}</h1>
 ${corpo}${guiao}</body></html>`;
@@ -298,6 +300,16 @@ export function paginaDaEncomenda(
 <p>Precisa de reconhecer o cliente? O pedido fica registado.</p><button type="submit">Ver o contacto do cliente</button></form>`;
   }
   return moldura(nonce, `Encomenda ${e.numeroPublico}`, `${dados}${parteDoContacto}`);
+}
+
+/** A página das definições da loja (KAM-425). O corpo e o guião vêm do `./definicoes.ts`. */
+export function paginaDasDefinicoes(nonce: string, itens: readonly DefinicaoDaLoja[]): string {
+  return moldura(
+    nonce,
+    "Definições da loja",
+    corpoDasDefinicoes(itens),
+    `<script nonce="${escapar(nonce)}">${GUIAO_DAS_DEFINICOES}</script>`,
+  );
 }
 
 /** O canal do dono por omissão: o painel, que funciona sempre (KAM-216). */

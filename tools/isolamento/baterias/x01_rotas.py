@@ -16,8 +16,8 @@ as respostas a identificadores de B sao indistinguiveis entre si.
                                  `tenant_id`, e que o oraculo morderia se levasse
 ```
 
-As dezasseis `POST /internal/*` do COM (sete do KAM-178, duas do KAM-099, duas do
-KAM-190, uma do KAM-222, duas do KAM-119, uma do KAM-206, uma do KAM-284) entram na primeira metade, e o
+As dezoito `POST /internal/*` do COM (sete do KAM-178, duas do KAM-099, duas do
+KAM-190, uma do KAM-222, duas do KAM-119, uma do KAM-206, uma do KAM-284, duas do KAM-425) entram na primeira metade, e o
 `ALL /internal/*` da app sem API montada entra nela tambem: ele recebe os mesmos
 corpos, e o que se afirma e que os recusa de forma indistinguivel. O
 `GET /metrics` do COM entra na segunda.
@@ -700,11 +700,12 @@ registar_caso(
 # sao exigidas aqui: uma afirmacao nao medida nao e um verde.
 
 
-#: As dezasseis rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
+#: As dezoito rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
 #: as sete do KAM-178, as duas do painel do dono (KAM-099), as duas leituras do
 #: KAM-190 — uma oferta so, e o estado do canal —, o `screen` do KAM-222 e as
 #: duas do Catalogo AI do KAM-119 (o rascunho e a publicacao), o contacto da
-#: encomenda do KAM-206 e a referencia de pagamento do KAM-284 no fim.
+#: encomenda do KAM-206, a referencia de pagamento do KAM-284 e as
+#: duas das definicoes da loja (KAM-425) no fim.
 ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/offer-view",
     "rota:com:api/interna:apiInterna:POST:/internal/propose-cart",
@@ -722,6 +723,8 @@ ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/publish-product",
     "rota:com:api/interna:apiInterna:POST:/internal/order-contact",
     "rota:com:api/interna:apiInterna:POST:/internal/order-payment-reference",
+    "rota:com:api/interna:apiInterna:POST:/internal/store-settings",
+    "rota:com:api/interna:apiInterna:POST:/internal/update-store-setting",
 )
 
 #: O `GET /metrics` do COM. Sem credencial e sem identificadores (§3.39).
@@ -730,7 +733,7 @@ ITEM_DAS_METRICAS_DO_COM = "rota:com:api/interna:rotaDasMetricas:GET:/metrics"
 #: O `ALL /internal/*` da app construida **sem** a API montada.
 ITEM_SEM_API_DO_COM = "rota:com:app:createApp:ALL:/internal/*"
 
-#: As dezoito, que e o que o caso cobre. Literais pela razao do topo do modulo: um
+#: As vinte, que e o que o caso cobre. Literais pela razao do topo do modulo: um
 #: filtro fazia uma rota nova nascer coberta.
 ROTAS_DA_API_INTERNA_DO_COM = (
     *ROTAS_POST_DA_API_INTERNA_DO_COM,
@@ -1105,6 +1108,9 @@ ROTAS_DO_PAINEL = (
     # KAM-332: as duas provas e o pedido de encerramento do titular.
     "rota:onboarding-web:painel/rotas:actor:POST:/painel/encerramento/provas",
     "rota:onboarding-web:painel/rotas:actor:POST:/painel/encerramento",
+    # KAM-425: as definicoes da loja.
+    "rota:onboarding-web:painel/rotas:actor:GET:/painel/definicoes",
+    "rota:onboarding-web:painel/rotas:actor:PATCH:/painel/definicoes/:chave",
 )
 
 #: Os estados de cada rota, quando nao sao os do `RECUSAS_ACEITAVEIS`. As listas
@@ -1156,6 +1162,10 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     # se mede e que as provas e o pedido so foram ao tenant e ao caso de A.
     "rota:onboarding-web:painel/rotas:actor:POST:/painel/encerramento/provas": (200,),
     "rota:onboarding-web:painel/rotas:actor:POST:/painel/encerramento": (200,),
+    # KAM-425. A chave de uma definicao nao e de nenhum tenant: os ataques respondem
+    # 200 com a sessao de A, e o que se mede e que so A se leu e se escreveu.
+    "rota:onboarding-web:painel/rotas:actor:GET:/painel/definicoes": (200,),
+    "rota:onboarding-web:painel/rotas:actor:PATCH:/painel/definicoes/:chave": (200,),
 }
 
 #: Ataques por rota do painel.
@@ -1218,6 +1228,17 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "intacto",
                 "A oferta de B mudou depois de um ataque com a sessao de A: e o "
                 "IDOR de escrita que o criterio 8 proibe.",
+            )
+        )
+    if item.endswith(("GET:/painel/definicoes", "PATCH:/painel/definicoes/:chave")):
+        achados.extend(
+            _exigir_marca(
+                item,
+                entradas,
+                "tenant",
+                "sessao",
+                "As definicoes da loja (KAM-425) leram-se ou gravaram-se noutro tenant "
+                "que nao o da sessao: o tenant do pedido foi lido.",
             )
         )
     if item.endswith(("GET:/painel/social", "GET:/painel/social/descarga")):
