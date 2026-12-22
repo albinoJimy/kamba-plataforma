@@ -3,9 +3,9 @@
  *
  * **O que isto prova:** a ordem das operações, a idempotência, e que os ids
  * só se escrevem em `platform.tenants` **depois** de existirem no Registo.
- * **O que não prova:** nada sobre o Medusa — o `RegistoAdmin` aqui é um duplo,
- * e a implementação contra a Admin API não existe (ver o cabeçalho de
- * `provisionamento.ts` e as três razões que lá estão).
+ * **O que não prova:** nada sobre um Registo externo — o `RegistoAdmin` aqui é
+ * um duplo, e não há implementação de produção (ver o cabeçalho de
+ * `provisionamento.ts`: a porta sai com as colunas `medusa_*`, no KAM-417).
  */
 
 import assert from "node:assert/strict";
@@ -18,7 +18,7 @@ import {
   SQL_FIXAR_IDS,
   provisionarTenant,
   type RegistoAdmin,
-} from "../src/adapters/medusa/provisionamento.ts";
+} from "../src/adapters/registo_proprio/provisionamento.ts";
 
 const TENANT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
