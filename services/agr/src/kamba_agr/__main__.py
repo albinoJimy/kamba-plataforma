@@ -762,7 +762,13 @@ def main() -> int:
     # esta na revisao certa: isso e do `gate` 8, e por-lo aqui era o servico a
     # correr migracoes, que a `0020` recusa pelo nome.
     try:
-        checkpointer = CheckpointerDoAgr(ligar_para_checkpoint(), metricas=METRICAS)
+        checkpointer = CheckpointerDoAgr(
+            ligar_para_checkpoint(),
+            # KAM-429: a do arranque nao e a unica. Sem isto, um reinicio do
+            # PostgreSQL deixava esta replica sem estado ate alguem a reiniciar.
+            abrir_ligacao=ligar_para_checkpoint,
+            metricas=METRICAS,
+        )
     except Exception as exc:  # noqa: BLE001 — qualquer falha aborta o arranque
         log.excepcao(exc, "checkpointer_indisponivel")
         return SAIDA_SEM_CHECKPOINTER

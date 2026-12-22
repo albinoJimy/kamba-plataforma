@@ -209,6 +209,7 @@ CONSUMO = "tests_eventos_consumo"
 EV_CONSUMO = "packages/core-ts/src/eventos/consumo.ts"
 EV_TRABALHO = "packages/core-ts/src/eventos/trabalho.ts"
 EV_DLQ = "packages/core-ts/src/eventos/dlq.ts"
+EV_CONSULTAS_CONSUMO = "packages/core-ts/src/eventos/consultas_consumo.ts"
 EV_RECON = "packages/core-ts/src/eventos/reconciliador.ts"
 EV_TRABALHADOR = "packages/core-ts/src/eventos/trabalhador_bullmq.ts"
 EV_ACCOES = "packages/core-ts/src/eventos/accoes.ts"
@@ -2087,6 +2088,26 @@ MUTACOES = [
     ("accoes: o once deixa de recusar a transaccao de quem o chama", EV_ACCOES,
      "  await exigirForaDeTransaccao(bd, chave);\n",
      ""),
+    # KAM-429: as tres camadas do «Reprocessar». Qualquer delas a menos e a ferramenta
+    # volta a fechar uma entrada sem o evento voltar, ou a repor o que nao devia.
+    ("reconciliador: o job que foi a DLQ fica e engole a reposicao", EV_RECON,
+     "    if (linha.reprocessada_at !== null) {",
+     "    if (false) {", CONSUMO),
+    ("filas: o job falhado sem entrada na DLQ trava a reposicao", EV_FILAS,
+     '    if (estado === "completed" && job.timestamp >= antesDe.getTime()) return false;',
+     "    if (job.timestamp >= antesDe.getTime()) return false;", CONSUMO),
+    ("filas: o job acabado que ja e a reposicao larga-se outra vez", EV_FILAS,
+     '    if (estado === "completed" && job.timestamp >= antesDe.getTime()) return false;',
+     "", CONSUMO),
+    ("filas: um job por fazer larga-se", EV_FILAS,
+     '    if (estado !== "completed" && estado !== "failed") return false;',
+     "", CONSUMO),
+    ("reconciliador: uma entrada descartada volta a fila", EV_CONSULTAS_CONSUMO,
+     "          HAVING bool_and(estado = 'reprocessada')) r",
+     "          HAVING bool_or(estado = 'reprocessada')) r", CONSUMO),
+    ("reconciliador: o reprocessado que ja teve efeito volta a fila", EV_CONSULTAS_CONSUMO,
+     "                      WHERE c.consumer = r.consumer AND c.event_id = r.event_id)",
+     "                      WHERE false)", CONSUMO),
     ("reconciliador: o evento reposto perde o tenant", EV_RECON,
      "        tenant_id: linha.tenant_id,\n",
      "", CONSUMO),
@@ -4717,6 +4738,15 @@ MUTACOES = [
      AGR),
     # A cadeia de `parent_checkpoint_id` e a viagem no tempo. Sem ela cada
     # checkpoint fica orfao e o historico nao se anda para tras.
+    # KAM-429: sem isto, um reinicio do PostgreSQL deixa a replica sem estado.
+    ('checkpointer: a ligacao morta fica', AG_CHECKPOINTER,
+     "        self._ligacao = None\n        try:\n            ligacao.close()",
+     "        try:\n            ligacao.close()",
+     AGR),
+    ('checkpointer: o turno que perdeu a tranca continua a gravar', AG_CHECKPOINTER,
+     '            raise TrancaPerdidaError("tranca_perdida")',
+     '            pass',
+     AGR_UNIT),
     ('checkpointer: a janela passa a admitir mais uma mensagem', AG_CHECKPOINTER,
      "    if isinstance(mensagens, list) and len(mensagens) > JANELA_MAXIMA:",
      "    if isinstance(mensagens, list) and len(mensagens) > JANELA_MAXIMA + 1:",

@@ -90,11 +90,20 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import contextvars
 import time
 from collections.abc import AsyncIterator, Callable
 from typing import Any
 
 from .consultas import SQL_DESTRANCAR_THREAD, SQL_TRANCAR_THREAD
+
+#: Quando este turno tomou a tranca (`time.monotonic`), ou `None` fora dela.
+#: As tarefas que o LangGraph cria dentro do turno herdam-no. Quem o le e o
+#: `checkpointer.py`, para recusar a escrita de um turno que perdeu a tranca com
+#: a queda da base (KAM-429).
+TRANCADO_DESDE: contextvars.ContextVar[float | None] = contextvars.ContextVar(
+    "trancado_desde", default=None
+)
 
 #: Quanto se espera entre duas tentativas de tomar a tranca, em segundos.
 #: *Proposta*. Sobe por recuo exponencial ate `ESPERA_MAXIMA_S`, para que uma
@@ -233,9 +242,12 @@ class TrancaDeConversas:
         trinco = self._trinco_do_thread(thread_id)
         async with trinco:
             await self._esperar_pela_tranca(thread_id)
+            anterior = TRANCADO_DESDE.get()
+            TRANCADO_DESDE.set(time.monotonic())
             try:
                 yield
             finally:
+                TRANCADO_DESDE.set(anterior)
                 try:
                     largou = await self._executar(SQL_DESTRANCAR_THREAD, thread_id)
                 finally:

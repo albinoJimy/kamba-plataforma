@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.13 |
+| Versão | 1.14 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -44,7 +44,8 @@ alerta, [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md) (KAM-030),
 [`../../ops/runbooks/secrets-export.md`](../../ops/runbooks/secrets-export.md)
 (KAM-010), e um cujo alerta é uma linha de uma vista e não uma regra Prometheus,
 [`churn.md`](churn.md) (KAM-117). O KAM-353 acrescentou um, que alertas reais apontam:
-[`resposta-que-nao-chegou.md`](resposta-que-nao-chegou.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
+[`resposta-que-nao-chegou.md`](resposta-que-nao-chegou.md), e o KAM-429 um
+sem alerta, [`evento-na-fila-de-mortos.md`](evento-na-fila-de-mortos.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
 estes têm dono próprio. Entram nas duas listas do §5 porque a regra do §9.2 vale
 para eles também.
 
@@ -296,3 +297,4 @@ procedimento.
 | 1.11 | Novembro 2026 | **KAM-260**: recriar um serviço de `prod` para ler um segredo novo passa a escrever primeiro o ficheiro do serviço que o lançador carrega (ADR-L002 §8, *proposta*). | Equipa KAMBÁ |
 | 1.12 | Dezembro 2026 | **KAM-281**: entra o [`compra-real-staging.md`](compra-real-staging.md), o guião da compra real em `staging`, na lista dos que ficam fora do §13 (passam a dez) e nos procedimentos sem alerta do §5 (passam a cinco). | Equipa KAMBÁ |
 | 1.13 | Dezembro 2026 | **KAM-353**: entra o [`resposta-que-nao-chegou.md`](resposta-que-nao-chegou.md), o runbook das três regras novas do `kamba.yml` (`resposta_com_janela_fechada`, `envio_desistido_pela_graph`, `resposta_suprimida_sem_turno`), na lista dos que ficam fora do §13 (passam a onze) e na tabela do §5.1 (passam a vinte). | Equipa KAMBÁ |
+| 1.14 | Dezembro 2026 | **KAM-429**: entra o [`evento-na-fila-de-mortos.md`](evento-na-fila-de-mortos.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
