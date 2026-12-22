@@ -314,7 +314,7 @@ TEXTOS_DA_JORNADA: Final = {
     "pesquisa_expirou": "Essa lista de produtos já expirou. Diga-me outra vez o que procura.",
 }
 
-#: KAM-426. ***Proposta*** ao fundador, registados em `canon/textos-ao-cliente.yaml`.
+#: KAM-426. Aprovados pelo fundador a 2026-12-22, registados em `canon/textos-ao-cliente.yaml`.
 TEXTOS_DA_ENCOMENDA: Final = {
     # Nao se percebeu quantas unidades. A resposta pode ser so o numero.
     "quantas_unidades": "Quantas unidades quer deste artigo? Escreva o número.",
