@@ -1,6 +1,6 @@
 """A medicao de latencia do indice (KAM-061, criterio 10): instrumento, fora do CI.
 
-    python db/desempenho_indice.py [--pagina] [relatorio.json]
+    python db/desempenho_indice.py [--bd-existente] [--pagina] [relatorio.json]
 
 Levanta o PostgreSQL do *gate* (a mesma imagem, por *digest*), aplica os papeis e
 as migracoes ate a cabeca, semeia **um tenant de 5 000 documentos sinteticos** —
@@ -15,6 +15,12 @@ chamador do §6.2:
     pagina     kamba_core.idx.pesquisa.procurar(pagina=True), a pagina de cinco do
                «ver mais» (KAM-356): a primeira e as seguintes pelo cursor keyset,
                ate as tres paginas                       (p95 <= 300 ms, §6.4)
+
+Com `--bd-existente` nao levanta contentor: usa a base descartavel que ja esta
+no ambiente, pelas regras do `gate_bd.com_bd_existente` (`KAMBA_DB_NAME=kamba_gate8`
+e as doze palavras-passe). E o modo do Job efemero no k3s (KAM-356), com o
+PostgreSQL como *sidecar* no mesmo Pod; a `KAMBA_IDX_IMAGEM_DA_BASE` diz ao
+relatorio que imagem e essa.
 
 Com `--pagina` so corre o modo `pagina` (o gate de latencia do KAM-356). O modo
 chama o `procurar` como o executor do AGR (`tls/idx.py`) o chama, sem o limiar
@@ -275,11 +281,15 @@ def _dentro(relatorio: str | None, so_pagina: bool = False) -> int:
         "ambiente": {
             "servidor": versao,
             "pgvector": pgvector,
-            "imagem": gate_bd.IMAGEM,
+            "imagem": os.environ.get("KAMBA_IDX_IMAGEM_DA_BASE", gate_bd.IMAGEM),
             "sistema": platform.platform(),
             "python": platform.python_version(),
             "nucleos": os.cpu_count(),
-            "relogio": "cliente, por execucao, inclui a ida e volta pela porta publicada",
+            "relogio": (
+                "cliente, por execucao, pela ligacao a base no mesmo Pod"
+                if os.environ.get("KAMBA_IDX_BD_EXISTENTE")
+                else "cliente, por execucao, inclui a ida e volta pela porta publicada"
+            ),
         },
     }
     texto = json.dumps(resultado, indent=2, ensure_ascii=False)
@@ -310,6 +320,10 @@ def main(argv: list[str]) -> int:
         so_pagina = argv[1:2] == ["--pagina"]
         resto = argv[2:] if so_pagina else argv[1:]
         return _dentro(resto[0] if resto else None, so_pagina)
+    bd_existente = bool(argv) and argv[0] == "--bd-existente"
+    if bd_existente:
+        os.environ["KAMBA_IDX_BD_EXISTENTE"] = "1"
+        argv = argv[1:]
     if argv and argv[0] == "--pagina":
         os.environ["KAMBA_IDX_SO_PAGINA"] = "1"
         argv = argv[1:]
@@ -320,6 +334,8 @@ def main(argv: list[str]) -> int:
         os.environ["KAMBA_IDX_RELATORIO"] = str(Path(argv[0]).resolve())
     for sinal in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sinal, gate_bd._sair_com_limpeza)
+    if bd_existente:
+        return gate_bd.com_bd_existente("desempenho_indice", correr=_correr)
     return gate_bd.com_contentor("desempenho_indice", com_fila=False, correr=_correr)
 
 
