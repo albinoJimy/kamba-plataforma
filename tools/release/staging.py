@@ -33,6 +33,16 @@ Compara-se o modelo, e nao a anotacao `deployment.kubernetes.io/revision`: a ano
 escreve-a o controlador depois, e um `apply` que falha a meio pode ser fotografado antes
 de ela mudar (achado da revisao adversarial).
 
+## O pre-pull (KAM-422)
+
+Antes da primeira escrita, e depois das travas do `aplicar`, um `Job` descartavel traz ao no
+as nossas imagens desta release, cada uma num contentor que so faz `exit 0`, e espera que
+acabe; apaga-se no fim, passe ou falhe. Sem isto, o pull entrava no prazo de cada Deployment:
+a 2026-12-22 o `agr` gastou 1 min 57 s so a puxar a imagem nova, e a release reverteu sem
+defeito nenhum. Se o `Job` nao acaba em `PRAZO_DO_PREPULL_S`, nada se escreveu e a release
+nao avanca: o desfecho e `prepull_falhou`, e nao `revertido`. Decisao do fundador de
+2026-12-22 («Pre-puxar (Recomendado)»), que muda o que o gate 17 corre e nao o criterio.
+
 O tempo mede-se **do momento em que o `aplicar` escreveu os servicos** (a release ficou
 no ar) ate ao fim da reversao; o tecto e o do criterio, 300 s (*proposta*). Por isso o
 `--espera` por omissao e 120 s, e nao os 900 do `aplicar`.
@@ -57,13 +67,22 @@ from .rolling import PRAZO_DE_REVERSAO_S
 #: falham, a deteccao e a reversao cabem nos 300 s do criterio.
 ESPERA_S = 120
 
+#: Tecto do pre-pull (KAM-422). *Proposta*: 15 min, decisao do fundador de 2026-12-22.
+PRAZO_DO_PREPULL_S = 900
+#: O `Job` descartavel do pre-pull, no espaco da pilha.
+TRABALHO_DO_PREPULL = "pre-puxar"
+#: Recursos de cada contentor do pre-pull: so faz `exit 0`, o pull e do `kubelet`.
+RECURSOS_DO_PREPULL = {"requests": {"cpu": "10m", "memory": "16Mi"}, "limits": {"cpu": "100m", "memory": "64Mi"}}
+#: O utilizador sem privilegios com que corre o `exit 0`.
+NINGUEM = 65534
+
 #: {Deployment: (revisao, modelo do Pod)}, {CronJob: modelo do Job}.
 Fotografia = tuple[dict[str, tuple[str, str]], dict[str, dict]]
 
 
 @dataclasses.dataclass
 class Desfecho:
-    #: `implantado`, `revertido`, `reversao_falhou` ou `falhou_antes_dos_servicos`.
+    #: `implantado`, `revertido`, `reversao_falhou`, `falhou_antes_dos_servicos` ou `prepull_falhou`.
     estado: str
     registo: list[str]
     #: Da escrita dos servicos ao fim da reversao; `None` sem reversao.
@@ -96,18 +115,74 @@ def fotografia(cluster: aplicar.Cluster) -> Fotografia:
     )
 
 
+class PrepullFalhou(RuntimeError):
+    """O `Job` do pre-pull nao acabou bem no prazo: nada da release se escreveu (KAM-422)."""
+
+
+def trabalho_de_prepull(imagens: tuple[str, ...], prazo: int = PRAZO_DO_PREPULL_S) -> dict:
+    """Um `Job` com um contentor por imagem, cada um a fazer `exit 0`; o pull e o que conta."""
+    contentores = [{
+        "name": f"imagem-{n}", "image": imagem, "imagePullPolicy": "IfNotPresent",
+        "command": ["/bin/sh", "-c", "exit 0"], "resources": RECURSOS_DO_PREPULL,
+        "securityContext": gerar.endurecimento(NINGUEM, NINGUEM),
+    } for n, imagem in enumerate(imagens)]
+    return {
+        "apiVersion": "batch/v1", "kind": "Job",
+        "metadata": {"name": TRABALHO_DO_PREPULL, "namespace": gerar.ESPACO, "labels": {gerar.NOME: TRABALHO_DO_PREPULL}},
+        "spec": {
+            "backoffLimit": 0, "activeDeadlineSeconds": prazo, "ttlSecondsAfterFinished": 300,
+            "template": {
+                "metadata": {"labels": {gerar.NOME: TRABALHO_DO_PREPULL}},
+                "spec": {
+                    "automountServiceAccountToken": False, "enableServiceLinks": False, "restartPolicy": "Never",
+                    "securityContext": gerar.do_pod(NINGUEM), "containers": contentores,
+                },
+            },
+        },
+    }
+
+
+def prepuxar(cluster: aplicar.Cluster, imagens: tuple[str, ...], relogio: Callable[[], float],
+             sono: Callable[[float], None], prazo: int = PRAZO_DO_PREPULL_S) -> float:
+    """Cria o `Job`, espera que acabe, e apaga-o sempre. Devolve os segundos; levanta `PrepullFalhou`."""
+    apagar = ("delete", "job", TRABALHO_DO_PREPULL, "--ignore-not-found", "--cascade=background")
+    cluster.tentar(*apagar)  # o de uma corrida que morreu a meio
+    inicio = relogio()
+    try:
+        # O `aplicar` da classe de base: o do `ClusterMedido` fotografava antes de tempo.
+        aplicar.Cluster.aplicar(cluster, [trabalho_de_prepull(imagens, prazo)])
+        while True:
+            estado = json.loads(cluster.exigir("get", "job", TRABALHO_DO_PREPULL, "-o", "json")).get("status", {})
+            if estado.get("succeeded"):
+                return relogio() - inicio
+            if estado.get("failed") or any(c.get("type") == "Failed" and c.get("status") == "True"
+                                           for c in estado.get("conditions", [])):
+                raise PrepullFalhou("o Job do pre-pull falhou (imagem que nao se puxa, ou o prazo dele)")
+            if relogio() - inicio > prazo:
+                raise PrepullFalhou(f"o Job do pre-pull nao acabou em {prazo} s")
+            sono(5)
+    except aplicar.Falhou as erro:
+        raise PrepullFalhou(f"o Job do pre-pull: {erro}") from None
+    finally:
+        cluster.tentar(*apagar)
+
+
 class ClusterMedido(aplicar.Cluster):
     """O `Cluster` do `aplicar`, que fotografa antes da primeira escrita e anota quando a release foi para o ar."""
 
     def __init__(self, *args, **opcoes) -> None:
         super().__init__(*args, **opcoes)
         self.relogio: Callable[[], float] = time.monotonic
+        self.sono: Callable[[float], None] = time.sleep
         self.antes: Fotografia | None = None
         self.no_ar: float | None = None
+        self.prepull: float | None = None
 
     def aplicar(self, objectos: list[dict]) -> None:
         # Depois das travas do `aplicar`, que leem e nunca escrevem: o que estava a correr.
         if self.antes is None:
+            if self.imagens_da_release:
+                self.prepull = prepuxar(self, self.imagens_da_release, self.relogio, self.sono)
             self.antes = fotografia(self)
         if self.no_ar is None and any(
             o["kind"] == "Deployment" and o["metadata"]["name"] not in (*gerar.ESTADO, gerar.DNS) for o in objectos
@@ -217,6 +292,8 @@ def implantar(
     registo: list[str] = []
     try:
         codigo = correr(raiz, opcoes, cluster_de=de)
+        if criados and criados[0].prepull is not None:
+            registo.append(f"pre-pull: {len(criados[0].imagens_da_release)} imagens em {criados[0].prepull:.0f} s")
         if codigo == 0 and criados and criados[0].antes is not None:
             registo.append("aplicado: todos os servicos prontos")
             if verificar(criados[0], getattr(opcoes, "sonda", None), registo):
@@ -224,6 +301,8 @@ def implantar(
             registo.append("a verificacao pos-deploy falhou: reverte-se")
         else:
             registo.append(f"o aplicar saiu com {codigo}: reverte-se")
+    except PrepullFalhou as erro:
+        return Desfecho("prepull_falhou", registo + [f"{erro}: a release nao avanca, nada se escreveu"])
     except aplicar.Recusado as erro:
         if not criados or criados[0].antes is None:
             raise

@@ -107,7 +107,7 @@ RUNBOOK = "https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbook
 #: Alertmanager resolve-o ao fim do `resolve_timeout` (5 min), e o *job* não o reenvia.
 DURACAO_DO_ALERTA = _dt.timedelta(hours=24)
 #: Os estados que o `release staging` imprime no `Desfecho`.
-ESTADOS_DO_STAGING = ("implantado", "revertido", "reversao_falhou", "falhou_antes_dos_servicos")
+ESTADOS_DO_STAGING = ("implantado", "revertido", "reversao_falhou", "falhou_antes_dos_servicos", "prepull_falhou")
 #: O que se grava antes da primeira escrita do `release staging`, e o que fica se o Pod morrer.
 EM_CURSO = "em_curso"
 #: Uma `em_curso` que a corrida seguinte encontrou: alertada, e não repetida.
