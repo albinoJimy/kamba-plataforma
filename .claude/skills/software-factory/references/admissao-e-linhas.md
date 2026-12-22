@@ -70,6 +70,15 @@ no `specs/INDICE.md` §4, o bloco `## KAM-NNN — `, e a linha na «Tabela Resum
 do epic. A reciprocidade `Dependências`↔`Bloqueia` também é verificada, e o §4 não tem coluna
 que a denuncie.
 
+**As contagens não se escrevem à mão** (KAM-419): depois de acrescentar a linha do §4, corre
+`make backlog-sync` (ou `python -m lint_backlog --root .. sync`, de `tools/`), que reescreve o
+§1, o §3.1, o TOTAL, o `README.md` e a prosa do EPIC-07. O gate 3c falha com «corre
+`make backlog-sync`» quando uma cópia diverge. **E a emenda não leva número**: nos documentos de
+tabela congelada (o `specs/INDICE.md`, os epics, o `docs/ci.md`, o `docs/lint-bloco.md` e o
+`docs/tecnica/`) escreve-se um fragmento em `specs/versoes/<documento sem .md>/KAM-NNN-<slug>.md`,
+com o cabeçalho `ticket`/`data`/`aprovacao` (ou `autor`) entre linhas `---` e o texto da emenda.
+O formato está no *docstring* de `tools/lint_backlog/fragmentos.py`.
+
 ---
 
 ## As seis linhas
@@ -265,7 +274,7 @@ SAI     o registo no sítio canónico, com as contagens e os índices actualizad
 
 | | |
 |---|---|
-| **Estações** | escolher o destino → escrever → actualizar contagens e índices → portões documentais |
+| **Estações** | escolher o destino → escrever → `make backlog-sync` e índices → portões documentais |
 | **Portões** | `ci-3` `ci-3b` `ci-3c` |
 | **Autoridade** | eu — excepto ratificar, que é do fundador |
 

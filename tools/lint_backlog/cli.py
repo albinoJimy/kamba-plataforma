@@ -30,7 +30,7 @@ from typing import NamedTuple
 
 from kamba_yaml import YamlSubsetError, exigir_chaves, load_file
 
-from . import modelo, versoes
+from . import fragmentos, gerar, modelo, versoes
 from .modelo import Backlog, BacklogIlegivel, normalizar_titulo
 
 #: Onde vivem as declaracoes, relativo a raiz.
@@ -722,6 +722,12 @@ def verificar(raiz: Path, minimo: int = modelo.MINIMO_DE_BLOCOS,
     achados += reciprocidade(backlog)
     achados += ciclos(backlog)
     achados += contagens(backlog)
+    # As copias que o `sync` reescreve (KAM-419): o §4 manda, e a correccao e
+    # um comando, nao uma escolha de quem escreveu.
+    for rel in sorted(gerar.gerar(raiz)):
+        achados.append(
+            f'{rel}: as contagens copiadas do §4 divergem dele — corre '
+            '`make backlog-sync`')
 
     avisos: list[str] = []
     configuracao: list[str] = []
@@ -826,6 +832,21 @@ def verificar(raiz: Path, minimo: int = modelo.MINIMO_DE_BLOCOS,
             'que ela cobre, ou renova-a mexendo no `criado_em` — o que e uma '
             'decisao nova, e le-se no diff.')
 
+    # --- tabelas congeladas e fragmentos (KAM-419).
+    for controlo in controlos:
+        if controlo.descongelada:
+            achados.append(
+                f'{controlo.ficheiro}: o «Controlo de versões» esta congelado na '
+                f'{controlo.congelada} e tem uma linha de versao depois dela. '
+                'A alteracao '
+                'vai para um fragmento sem numero em '
+                f'`{fragmentos.caminho_de(controlo.ficheiro)}`, e o cabecalho '
+                'fica na versao congelada.')
+    congelados = {c.ficheiro for c in controlos if c.congelada is not None}
+    achados_de_fragmentos, quantos_fragmentos = fragmentos.verificar(
+        raiz, set(backlog.linhas), congelados, hoje)
+    achados += achados_de_fragmentos
+
     sem_campo = [c.ficheiro for c in controlos if c.cabecalho is None]
     proxima = min((d.expira_em for d in declaracoes.todas()), default=None)
     return Veredicto(
@@ -837,6 +858,7 @@ def verificar(raiz: Path, minimo: int = modelo.MINIMO_DE_BLOCOS,
             'documentos': len(controlos), 'sem_campo': len(sem_campo),
             'declaracoes': len(declaracoes), 'backlog': backlog,
             'controlos': controlos, 'proxima_a_vencer': proxima,
+            'congelados': len(congelados), 'fragmentos': quantos_fragmentos,
         })
 
 
@@ -878,12 +900,27 @@ def main(argv: list[str] | None = None) -> int:
     sub = analisador.add_subparsers(dest='comando', required=True)
     sub.add_parser('check', help='falha se as superficies discordarem')
     sub.add_parser('censo', help='imprime o que leu, e quanto')
+    sub.add_parser('sync', help='reescreve as contagens copiadas do §4 '
+                   '(make backlog-sync)')
     argumentos = analisador.parse_args(argv)
 
     raiz = Path(argumentos.root).resolve()
     if not raiz.is_dir():
         print(f'lint_backlog: raiz inexistente: {raiz}', file=sys.stderr)
         return 2
+    if argumentos.comando == 'sync':
+        try:
+            tocados = gerar.escrever(raiz)
+        except (BacklogIlegivel, OSError) as excepcao:
+            print(f'lint_backlog: erro de configuracao: {excepcao}',
+                  file=sys.stderr)
+            return 2
+        for rel in tocados:
+            print(f'lint_backlog: reescrito {rel}')
+        if not tocados:
+            print('lint_backlog: as contagens copiadas ja batem com o §4')
+        return 0
+
     try:
         hoje = (datetime.date.fromisoformat(argumentos.hoje)
                 if argumentos.hoje else None)
@@ -914,7 +951,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f'  - {linha}', file=sys.stderr)
         print('\nO gate nao escolhe o lado certo: diz os dois valores e falha. O §4 '
               'e o contrato entre epics e o bloco e a especificacao; qual deles se '
-              'corrige e de quem escreveu o ticket.', file=sys.stderr)
+              'corrige e de quem escreveu o ticket. As contagens copiadas sao a '
+              'excepcao: ai o §4 manda, e `make backlog-sync` reescreve-as.',
+              file=sys.stderr)
         return 1
 
     if veredicto.avisos:
@@ -934,7 +973,9 @@ def main(argv: list[str] | None = None) -> int:
           f'{estatisticas["blocos"]} bloco(s) e {estatisticas["resumos"]} linha(s) '
           f'de §3 em {estatisticas["epics"]} epics, a dizer o mesmo; '
           f'{estatisticas["documentos"]} documento(s) com «Controlo de versões» '
-          f'({estatisticas["sem_campo"]} sem campo no cabeçalho); '
+          f'({estatisticas["sem_campo"]} sem campo no cabeçalho, '
+          f'{estatisticas["congelados"]} congelado(s), '
+          f'{estatisticas["fragmentos"]} fragmento(s) de versão); '
           f'{estatisticas["declaracoes"]} declaracao(oes) em {ALLOW}.')
     return 0
 

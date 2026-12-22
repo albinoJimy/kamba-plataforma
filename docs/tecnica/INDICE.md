@@ -241,6 +241,8 @@ prevê ranking sem preço).
 | 1.3 | Outubro 2026 | KAM-128: conjunto movido para `docs/tecnica/`; referências a irmãos passam a nuas (`NN_…`), as da biblioteca a `../exploracao/NN-…`; `specs/` deixa de constar como «a criar» (§6). | Equipa KAMBÁ |
 | 1.4 | Outubro 2026 | KAM-130: **20** ADRs canónicos nas duas afirmações do documento (§ do catálogo e §5). Diziam doze, de quando eram doze. | Equipa KAMBÁ |
 
+> **Tabela congelada na 1.4.** Desde o KAM-419, cada alteração deste documento regista-se num fragmento de versão sem número, um ficheiro por alteração, em `specs/versoes/docs/tecnica/INDICE/`; o cabeçalho fica nesta versão. A regra está em `.claude/rules/fabrica.md`.
+
 ---
 
 *Fim do Índice Técnico. Para a narrativa de negócio, ver a biblioteca de exploração (`../INDICE.md`).*
