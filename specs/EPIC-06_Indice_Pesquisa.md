@@ -20,6 +20,8 @@ Três decisões moldam o epic. Primeiro, **fusão por RRF ponderado** em vez de 
 
 Concretiza os ADRs **ADR-006**, **ADR-007**, **ADR-008**, **ADR-003** (o IDX recebe `catalog.product_changed` e referencia produtos por `product_ref` opaco, imune ao resultado do spike D3) e **ADR-010** (consultas e pesos sem identificadores). Tudo o que pressupõe o número da plataforma — índice federado, assistente de consumo, «quero comprar», AdsEngine, vitrine SEO — é **Diferido/Clusters** (ADR-011, D2) e **não** faz parte deste epic. É **Fase 1**: os seis tickets (KAM-061 a KAM-064, o KAM-193 que o KAM-061 abriu e o KAM-199 que o KAM-064 abriu) entram depois do esqueleto andante, e a qualidade só se mede com o dataset PT-AO do ticket KAM-064; o modelo de embeddings (PROP-IDX-4) e o léxico PT-AO são NÃO VERIFICADOS e têm critério de saída por medição.
 
+**Nota de 2026-12-22 (decisão do fundador).** A Decisão 3 do [`ADR-L012`](../docs/adr/ADR-L012-pesquisa-no-piloto.md) («o Piloto fica só lexical», de 2026-11-16) ficou substituída pela decisão 5 da [`ANALISE-56`](../docs/analises/ANALISE-56-fluxo-de-vendas-vendedor.md) §8.2 («Aceito as 11»): a pesquisa híbrida entra em P pelo [KAM-415](tickets/KAM-415.md), num destino autorizado pelo ADR-008, **(a confirmar por parecer)**. O *eval-gate* em aviso e o relatório de *tokens* (Decisões 1 e 2) não mudam. As menções a «só lexical (ADR-L012)» nas secções de verificação do KAM-063, do KAM-064 e do KAM-199 ficam como registo do que valia quando foram escritas; o credor das caixas que elas apontam à linha «Pesquisa híbrida» do `INDICE.md` §6 passa a ser o KAM-415.
+
 ---
 
 ## 2. Critérios de Saída do Epic
