@@ -3,7 +3,7 @@
 **Produto:** KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para o mercado angolano
 **Natureza:** Produto/plataforma standalone (sem cliente institucional)
 **Documentos-fonte:** conjunto técnico [`../docs/tecnica/`](../docs/tecnica/INDICE.md) e [`../docs/exploracao/14-tese-minima-e-plano-de-validacao.md`](../docs/exploracao/14-tese-minima-e-plano-de-validacao.md)
-**Versão do conjunto:** 1.213
+**Versão do conjunto:** 1.214
 **Data de emissão:** Outubro de 2026
 **Classificação:** Documento de Referência — Interno
 **Estado:** backlog **proposto** (nenhum ticket ratificado; ver `00_KAMBA_Carta.md` §6)
@@ -12,7 +12,7 @@
 
 ## 1. Propósito
 
-Este conjunto materializa o **backlog executável** da KAMBÁ para a **Fase 0 (Fundação / esqueleto andante)** e a **Fase 1 (Piloto)**. Decompõe o trabalho em **381 tickets atómicos (KAM-001 a KAM-381)** distribuídos por **11 epics** (KAM-111 a KAM-117 foram acrescentados na consolidação, e o KAM-128 a KAM-148, e o KAM-149 depois dela; todos pertencem aos epics indicados no §3.1), cada um com critérios de aceitação SMART, Definition of Done, testes requeridos e prompt de handoff para o **Claude Code (CLI)**.
+Este conjunto materializa o **backlog executável** da KAMBÁ para a **Fase 0 (Fundação / esqueleto andante)** e a **Fase 1 (Piloto)**. Decompõe o trabalho em **382 tickets atómicos (KAM-001 a KAM-382)** distribuídos por **11 epics** (KAM-111 a KAM-117 foram acrescentados na consolidação, e o KAM-128 a KAM-148, e o KAM-149 depois dela; todos pertencem aos epics indicados no §3.1), cada um com critérios de aceitação SMART, Definition of Done, testes requeridos e prompt de handoff para o **Claude Code (CLI)**.
 
 O que **não** está aqui: a Fase 2 (Clusters) e a Fase 3 (Escala). Esses epics (geo e logística, estafetas, analytics e Score, índice federado, AdsEngine, vitrine SEO, API pública, Fluxo B) só se escrevem quando o **Gate do Piloto (KAM-110)** for verde. Está declarado em §6.
 
@@ -52,7 +52,7 @@ O backlog é a interface entre o conjunto técnico (`../docs/tecnica/`) e a exec
 | EPIC-01 Fundações e Dados | KAM-001 – KAM-012, KAM-111, KAM-128 – KAM-148, KAM-150 – KAM-174, KAM-177, KAM-180 – KAM-183, KAM-185, KAM-194, KAM-213, KAM-229, KAM-258, KAM-305 – KAM-307, KAM-311 – KAM-317, KAM-320, KAM-326, KAM-335, KAM-336, KAM-345, KAM-347 – KAM-350, KAM-352 | 89 | 0–1 |
 | EPIC-02 Canais WhatsApp e Handoff | KAM-013 – KAM-024, KAM-115, KAM-235, KAM-325, KAM-327, KAM-329, KAM-333, KAM-337, KAM-343, KAM-346, KAM-351, KAM-353, KAM-354, KAM-360, KAM-369, KAM-372, KAM-376, KAM-377, KAM-378, KAM-379 | 31 | 0–1 |
 | EPIC-03 Agent Runtime e Verticais | KAM-025 – KAM-040, KAM-114, KAM-184, KAM-186, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 – KAM-292, KAM-295, KAM-299, KAM-301, KAM-302, KAM-323, KAM-330, KAM-338, KAM-340, KAM-341, KAM-357, KAM-358, KAM-359, KAM-361, KAM-362, KAM-364, KAM-373, KAM-374, KAM-375 | 47 | 0–1 |
-| EPIC-04 Core de Comércio | KAM-041 – KAM-051, KAM-176, KAM-178, KAM-179, KAM-202, KAM-204, KAM-279, KAM-282, KAM-324, KAM-331, KAM-334, KAM-381 | 22 | 0–1 |
+| EPIC-04 Core de Comércio | KAM-041 – KAM-051, KAM-176, KAM-178, KAM-179, KAM-202, KAM-204, KAM-279, KAM-282, KAM-324, KAM-331, KAM-334, KAM-381, KAM-382 | 23 | 0–1 |
 | EPIC-05 Pagamentos e Billing | KAM-052 – KAM-060, KAM-175, KAM-197, KAM-277, KAM-278, KAM-288, KAM-289, KAM-297, KAM-298, KAM-318, KAM-368, KAM-380 | 20 | 0–1 |
 | EPIC-06 Índice e Pesquisa | KAM-061 – KAM-064, KAM-193, KAM-199, KAM-212, KAM-355, KAM-356 | 9 | 1 |
 | EPIC-07 Segurança e Conformidade | KAM-065 – KAM-074, KAM-112, KAM-113, KAM-149, KAM-189, KAM-205, KAM-274, KAM-286, KAM-300, KAM-363, KAM-365 | 20 | 0–1 |
@@ -60,7 +60,7 @@ O backlog é a interface entre o conjunto técnico (`../docs/tecnica/`) e a exec
 | EPIC-09 Onboarding e Governação | KAM-086 – KAM-099, KAM-116, KAM-117, KAM-190 – KAM-192, KAM-195, KAM-196, KAM-198, KAM-200, KAM-201, KAM-203, KAM-206 – KAM-210, KAM-218 – KAM-219, KAM-225, KAM-233, KAM-236, KAM-239, KAM-240, KAM-248, KAM-253, KAM-254, KAM-304, KAM-332, KAM-339 | 43 | 1 |
 | EPIC-10 Spikes, Validação e Gates | KAM-100 – KAM-110 | 11 | 0–1 |
 | EPIC-11 Módulos de Entrada | KAM-118 – KAM-127, KAM-211, KAM-215 – KAM-217, KAM-220 – KAM-224, KAM-226 – KAM-228, KAM-230 – KAM-232, KAM-234, KAM-237, KAM-238, KAM-241, KAM-243 – KAM-246, KAM-251, KAM-252, KAM-255, KAM-256, KAM-303 | 38 | 1 |
-| **TOTAL** | **KAM-001 – KAM-381** | **381** | — |
+| **TOTAL** | **KAM-001 – KAM-382** | **382** | — |
 
 ### 3.2 Fases
 
@@ -287,6 +287,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-331 | O Vendedor não diz o preço: a `OfferView` do COM não traz número nem nome | fix | S | P1 | 1 | KAM-178 |
 | KAM-334 | O Vendedor não diz o stock: a quantidade da `0033` não chega ao *fact* | fix | S | P2 | 1 | KAM-331, KAM-045 |
 | KAM-381 | Proposta ao fundador: fechar a D3 pela opção C (registo próprio em Postgres, no `platform`) em vez da opção B que o spike recomendou | chore | S | P0 | 0 | KAM-041 |
+| KAM-382 | Retirar o Medusa do Piloto: renomear o adaptador do COM, dar destino às colunas `medusa_*` e tirar a base `kamba_medusa` | chore | L | P1 | 0 | KAM-381 |
 
 ### EPIC-05 — Pagamentos e Billing
 
@@ -767,3 +768,4 @@ Um defeito encontrado fora do escopo não é corrigido no meio de outro ticket: 
 | 1.211 | Dezembro 2026 | **KAM-357 fechado** no **EPIC-03** (1.76): a imagem do produto chega ao bloco `media` do Vendedor e ao rascunho, e degrada a só-texto sem ela; dicionário 1.198. A entrega ao cliente continua no KAM-362. A contagem não muda (380). Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
 | 1.212 | Dezembro 2026 | Escrita como 1.211 e renumerada na integração, depois do KAM-357 (#504). **KAM-356** no **EPIC-06** (1.15): a paginação «ver mais» passa a ter flag própria, `KAMBA_PAGINACAO_DO_VENDEDOR`, desligada por omissão, em vez da flag da jornada que está ligada em `staging`; liga-se depois da medição de latência no k3s e dos textos aprovados. A contagem não muda (380). | Equipa KAMBÁ (redigido por agente) |
 | 1.213 | Dezembro 2026 | **KAM-381 acrescentado** ao **EPIC-04** (1.44), como proposta ao fundador e sem decisão: fechar a D3 pela opção C (registo próprio no `platform`) em vez da opção B que o KAM-041 recomendou, com as decisões D1 e D2 no bloco. O ADR-003 e a D3 ganham uma nota de proposta (`../docs/tecnica/00` 1.10, `../docs/tecnica/03` 1.18) e não mudam de estado. O `Bloqueia` do KAM-041 ganha o KAM-381. Contagem: 381. | Equipa KAMBÁ (redigido por agente) |
+| 1.214 | Dezembro 2026 | **KAM-381 decidido** e **KAM-382 acrescentado** ao **EPIC-04** (1.45). A D3 fecha a 2026-12-22 pela opção C, variante `platform`, por decisão do fundador, que assina os dois papéis da Carta §4.2 (`00_KAMBA_Carta.md` 1.7, `../docs/tecnica/00` 1.11, `../docs/tecnica/03` 1.19). O KAM-382 é a retirada do Medusa que a D2 pediu («Retirar já»), não implementada. O `Bloqueia` do KAM-381 passa a KAM-382. Contagem: 382. | Fundador (2026-12-22) |

@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Técnica — Core de Comércio (COM): Medusa v2 sujeito a spike, modelo de dados `platform`, encomendas, reservas, Catálogo AI, reviews |
-| Versão | 1.18 |
+| Versão | 1.19 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `00_Arquitectura_Solucao.md` (âncora), `../exploracao/11-arquitetura-detalhada-engenharia.md` §2–§5, `../exploracao/14-tese-minima-e-plano-de-validacao.md` §3A |
@@ -32,7 +32,7 @@ Engenheiros de comércio e dados, engenheiros de runtime (ToolLayer), engenheiro
 ### 1.4 Definições e termos
 
 - **COM:** componente Core de Comércio; expõe a porta `CommerceRegistry` à TLS. Os agentes nunca falam com o Medusa.
-- **Registo:** a implementação por trás da porta: Medusa puro + `merchant_id` (base do spike), Medusa+Mercur (avaliado, não adoptado) ou registo próprio mínimo (fallback 2).
+- **Registo:** a implementação por trás da porta. Desde 2026-12-22 (D3, opção C, variante `platform`), é o **registo próprio no esquema `platform`**. O Medusa puro + `merchant_id` (base do spike) e o Medusa+Mercur foram avaliados e não adoptados (§4).
 - **`orders_mirror`:** tabela do schema `platform` que guarda o **ciclo de vida** da encomenda (estados do documento 00 §6.1) e um *snapshot* imutável de linhas e totais. Ver §10 para a matriz de autoridade.
 - **Intenção de encomenda (`intent_key`):** identificador determinístico de «este rascunho de carrinho nesta versão», usado para idempotência (§6.3).
 - **Reserva:** retenção de stock por encomenda com `expira_at`; dura 24–72 h conforme a validade da referência de pagamento.
@@ -46,9 +46,9 @@ Engenheiros de comércio e dados, engenheiros de runtime (ToolLayer), engenheiro
 
 | ADR | Aplicação neste documento |
 |---|---|
-| **ADR-003** | Medusa v2 condicionado ao spike (§4) com testes de isolamento obrigatórios; fallback 1 Medusa puro + `merchant_id`; fallback 2 registo próprio. Mercur fora do Piloto (§4.6). |
+| **ADR-003** | Registo próprio no esquema `platform`, atrás da porta `CommerceRegistry` (opção C, variante `platform`, aceite a 2026-12-22, §4). O Medusa sai do Piloto; Mercur fora (§4.6). |
 | **ADR-004** | O COM nunca regista saldos «devidos» à PME: não detém fundos. Reembolsos são manuais (estado `reembolso_pendente`). |
-| **ADR-006** | Postgres 18 único: schemas `platform` (nosso) e `medusa` (do Medusa) na mesma instância; RLS no `platform` (§5.5). |
+| **ADR-006** | Postgres 18 único; o registo vive no `platform`, com RLS (§5.5). A base `kamba_medusa`, que o desenho dava ao Medusa na mesma instância, sai com o [KAM-382](../../specs/tickets/KAM-382.md). |
 | **ADR-007** | Preço e stock só existem no Registo; `offer_terms` devolve o modo de preço para o validador de citação (§7). Embeddings sem preço nem stock. |
 | **ADR-009** | Toda a mudança de estado grava no *outbox* na mesma transacção; consumidores idempotentes (§12). |
 | **ADR-010** | `orders_mirror` e `reviews` apontam para `contact_id`; o telefone nunca é chave nem coluna de pedido (§5.3). |
@@ -70,9 +70,8 @@ Engenheiros de comércio e dados, engenheiros de runtime (ToolLayer), engenheiro
 flowchart LR
     TLS["TLS: tenant_id do estado"] --> API["COM API: porta CommerceRegistry"]
     API --> POL["Politicas: preco, stock, limites, entitlements"]
-    POL --> REGI{"Registo activo (D3)"}
-    REGI --> MED["Medusa v2 puro + merchant_id"]
-    REGI --> OWN["Registo proprio minimo (fallback 2)"]
+    POL --> REGI{"Registo (D3: opcao C, variante platform)"}
+    REGI --> OWN["Registo proprio no schema platform"]
     API --> PLT[("schema platform: tenants, orders_mirror, offer_terms, reservas, reviews")]
     API --> OBX["events_outbox"]
     OBX --> EVT["EVT: BullMQ"]
@@ -81,10 +80,9 @@ flowchart LR
     EVT --> AGR["AGR notificacoes"]
     SCH["Scheduler: expiracao de reservas e reconciliacao"] --> API
     PAY -->|payment.confirmed| API
-    ADM["Admin Medusa: so equipa KAMBA"] -.-> MED
 ```
 
-O COM é um serviço nosso (módulo de comércio) que **encapsula** o Registo. Os agentes chamam a TLS, a TLS chama a porta; ninguém fora do COM tem credenciais do Medusa. O admin do Medusa existe apenas para a equipa KAMBÁ (suporte e operação), atrás de VPN, sem feature flags Enterprise (§4.7).
+O COM é um serviço nosso (módulo de comércio) que **encapsula** o Registo. Os agentes chamam a TLS, a TLS chama a porta; ninguém fora do COM escreve nas tabelas do Registo. Com a D3 fechada pela opção C (§4.1), não há Medusa nem admin do Medusa no Piloto; o que o §3.3 e o §4.7 dizem dele é a avaliação do spike.
 
 ### 3.2 Porta `CommerceRegistry` (contrato)
 
@@ -172,12 +170,16 @@ medir diz-se, e diz porquê.
 | Opção | Descrição | Fase | Posição |
 |---|---|---|---|
 | **A** | Medusa v2 + Mercur (marketplace: vendedores, *order splitting*, comissões, payout) | — | **Não adoptar no Piloto** (§4.6). |
-| **B** | **Medusa v2 puro + `merchant_id`** (módulo `merchant` próprio, filtros nos repositórios do COM) | P | **Alvo do spike.** Base recomendada. |
-| **C** | **Registo próprio mínimo** em Postgres (schema `commerce`, RLS) | P (fallback 2) | Se B falhar os critérios (§4.5). |
+| **B** | **Medusa v2 puro + `merchant_id`** (módulo `merchant` próprio, filtros nos repositórios do COM) | — | Alvo do spike e recomendação dele. **Não adoptada** (D3, 2026-12-22). |
+| **C** | **Registo próprio** em Postgres, com RLS | P | **Decidida** (D3, 2026-12-22), na variante `platform` — ver a nota abaixo. |
 
 > **Nota de interpretação.** O ADR-003 e a D3 do documento 00 nomeiam «Medusa+Mercur vs Medusa puro vs registo próprio». Este documento interpreta que, no Fluxo A, cada encomenda pertence a **um** tenant e portanto o valor de Mercur (divisão de encomendas multi-vendedor, comissões, payout) só existe no Fluxo B (Diferido, ADR-011); o spike testa **B** e usa o Mercur apenas como avaliação lateral opcional (§4.6).
 
-> **Proposta de fecho da D3 pela opção C, à espera da ratificação** ([KAM-381](../../specs/tickets/KAM-381.md)). O spike recomendou a **B** ([`../spikes/KAM-041-medusa.md`](../spikes/KAM-041-medusa.md)). O KAM-381 propõe ao fundador a **C**: o registo próprio no esquema `platform`, que o COM já usa em onze dos doze métodos da porta, sem o esqueleto `commerce.*` do §4.5. Até à ratificação, esta secção, o ADR-003 e a D3 ficam como estão.
+> **A D3 fechou a 2026-12-22 pela opção C, na variante `platform`** ([KAM-381](../../specs/tickets/KAM-381.md)): o fundador ratificou-a («ratifico a opção C do KAM-381») e assinou os dois papéis da Carta §4.2. O spike recomendara a **B** ([`../spikes/KAM-041-medusa.md`](../spikes/KAM-041-medusa.md)).
+>
+> **A C decidida não é a C que esta secção descrevia.** A linha da tabela acima e o esqueleto do §4.5 escreviam-na como um esquema **`commerce`** novo (`commerce.products`, `commerce.stock_levels`), a construir em 2–3 semanas. A decidida é a **variante `platform`**: o registo é o esquema `platform` que já existe — `offer_terms` com `stock_quantidade` e `stock_reservada` (revisão `0033`), `stock_reservations`, `orders_mirror` —, que o COM já usa em onze dos doze métodos da porta. O esquema `commerce` não se cria. O que falta ao registo (a escrita da `stock_quantidade` pela aplicação, a 5B do KAM-277) faltava também na B.
+>
+> O resto do §4 (plano, critérios, matriz ISO, árvore de decisão) fica como registo do spike. A retirada do Medusa — nome do adaptador, colunas `medusa_*`, base `kamba_medusa`, `lint_arch medusa`, e as passagens do §3.3, §10.2, §10.3, §11, §15 e §16 que ainda o dão como Registo — é o [KAM-382](../../specs/tickets/KAM-382.md).
 
 ### 4.2 Plano de 5 dias
 
@@ -254,6 +256,8 @@ CREATE TABLE commerce.products (
 ```
 
 Em qualquer opção, a **máquina de estados e a idempotência vivem no schema `platform`** (§6), pelo que a troca de Registo não toca nos contratos com PAY, EVT e agentes.
+
+**Superado a 2026-12-22.** O esqueleto `commerce.*` acima não se constrói: a D3 fechou a 2026-12-22 pela opção C, variante `platform`, e as tabelas que ele esboçava já existem no `platform` (a `offer_terms` faz de `products` e de `stock_levels`, com o CHECK `stock_reservada <= stock_quantidade` da revisão `0033`). Fica como o que o desenho previa antes da decisão (nota do §4.1).
 
 ### 4.6 Mercur — estado e decisão
 
@@ -908,12 +912,12 @@ Reviews só mostram «comprador verificado» (`evidencia/E3` req. 23). A lei de 
 
 | Dado | Autoridade | Projecção / cópia | Mutabilidade |
 |---|---|---|---|
-| **Estado do ciclo de vida** (`criada`…`reembolso_pendente`) | **`platform.orders_mirror`** (via `transition`) | `status` + metadados no Medusa | só por transição auditada |
-| Linhas, preços, totais **no momento da encomenda** | Registo no instante da criação → **copiados** para `lines_snapshot` (imutável) | Medusa mantém as linhas | `lines_snapshot` imutável após `aguarda_pagamento` |
-| Stock disponível | Registo (Medusa Inventory ou `commerce.stock_levels`) | nenhuma | só por reserva/consumo/ajuste do dono |
-| Reservas e expiração | `platform.stock_reservations` | reservas no Medusa | expiração só pelo COM |
+| **Estado do ciclo de vida** (`criada`…`reembolso_pendente`) | **`platform.orders_mirror`** (via `transition`) | nenhuma (D3: opção C) | só por transição auditada |
+| Linhas, preços, totais **no momento da encomenda** | Registo no instante da criação → **copiados** para `lines_snapshot` (imutável) | nenhuma (D3: opção C) | `lines_snapshot` imutável após `aguarda_pagamento` |
+| Stock disponível | Registo: `platform.offer_terms` (`stock_quantidade` − `stock_reservada`, revisão `0033`; D3, opção C) | nenhuma | só por reserva/consumo/ajuste do dono (a escrita da quantidade pela aplicação espera pela 5B do KAM-277) |
+| Reservas e expiração | `platform.stock_reservations` | nenhuma (D3: opção C) | expiração só pelo COM |
 | Estado de pagamento | PAY (`payment_charges`/`payment_events`) | `orders_mirror.paga_*` por consumo de `payment.confirmed` ou de `payment.manual_confirmed`, um por caminho (`00` §6.2) | PAY decide; COM só aplica |
-| Termos de preço/stock | `platform.offer_terms` | preço `fixo` no Pricing Module do Medusa | alterações auditadas |
+| Termos de preço/stock | `platform.offer_terms` | nenhuma (D3: opção C) | alterações auditadas |
 
 O nome «espelho» do documento 11 mantém-se por compatibilidade, mas a tabela é autoridade do **ciclo de vida**; o Registo é autoridade das **linhas e do stock**. Isto evita que o modelo de estados do Medusa (que não conhece `pendente_confirmacao` nem pagamento por referência) restrinja a máquina de estados do documento 00.
 
@@ -1082,8 +1086,8 @@ Convenção: nomes `dominio.acao` em minúsculas; versões `v1`; campos novos s�
 
 | Risco | Impacto | Mitigação |
 |---|---|---|
-| Medusa sem isolamento por tenant suficiente (NÃO VERIFICADO) | Fuga entre PMEs | Spike com ISO-*; encapsulamento; RLS no `platform`; fallback C |
-| Deriva de licença Medusa (open core) | Custos ou bloqueio | AC-7; versão fixada; porta `CommerceRegistry` |
+| Isolamento por tenant do registo | Fuga entre PMEs | RLS `FORCE` e filtro do `repo-base` no `platform`. O risco do Medusa (sem multi-tenancy nativa; o ISO-15 vermelho no spike, CONFIRMADO) fecha-se com a D3 pela opção C (2026-12-22) |
+| Deriva de licença Medusa (open core) | Custos ou bloqueio | Fechado com a D3 pela opção C (2026-12-22): sem Medusa no Piloto; o destino do `lint_arch medusa` é do KAM-382 |
 | Mercur com falhas de autorização (corrigidas 2026-10-08) | Fuga | Não usar no Piloto; reavaliar com revisão independente |
 | Saga parcial entre Registo e espelho | Pedidos órfãos | `order_intents` + reconciliação; AC-5 |
 | Expiração a libertar stock de encomenda já paga | Pedido pago sem stock | Consulta final a PAY; folga de 15 min; §6.6 |
@@ -1173,3 +1177,4 @@ Convenção: nomes `dominio.acao` em minúsculas; versões `v1`; campos novos s�
 | 1.16 | Dezembro 2026 | KAM-324: duas divergências com as fontes que mandam, achadas ao mapear os conceitos de negócio. §6.1 e §6.2 — quem leva a encomenda de `aguarda_pagamento` a `pendente_confirmacao` é a **declaração do cliente** (`04` §4.1 e o código: `declarar_pagamento` → `manual_declarar`), e não o dono a declarar «recebi»; o dono confirma depois, pelo valor. §12 — a DLQ é ao fim de **6** tentativas (1 + 5), como fixam o dicionário §3.5 e o `06` §6.4, e não de 5. | Equipa KAMBÁ (redigido por agente) |
 | 1.17 | Dezembro 2026 | **KAM-334**: o comentário do `getOfferView` no §3.2 listava cinco campos com o `precoModo` antigo; aponta agora para os onze do dicionário §3.40. Paga a dívida 181 com o §6.2 do `02`. | Equipa KAMBÁ |
 | 1.18 | Dezembro 2026 | KAM-381: o §4.1 ganha uma nota a citar o KAM-381 como proposta de fecho da D3 pela opção C, à espera da ratificação do fundador. Nada no §4 muda de estado. | Equipa KAMBÁ (redigido por agente) |
+| 1.19 | Dezembro 2026 | KAM-381: a D3 fechou a 2026-12-22 pela opção C, variante `platform`, por decisão do fundador. §1.4, §2 (ADR-003, ADR-006), §3.1, §4.1, §4.5, §10.1 e §14 deixam de dar a opção B como base e o Medusa como Registo do Piloto; o §4.1 diz às claras que a C decidida é o `platform` que já existe, e não o esquema `commerce` que o §4.1 e o §4.5 descreviam, e o esqueleto do §4.5 fica marcado como superado. Sai a nota de proposta da 1.18. O nome deste ficheiro e as passagens do §3.3, §10.2, §10.3, §11, §15 e §16 ficam para o KAM-382. | Fundador (2026-12-22) |

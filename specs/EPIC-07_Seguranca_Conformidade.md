@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Segurança e Conformidade |
-| Versão | 1.95 |
+| Versão | 1.96 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/08_Seguranca_Conformidade.md` |
@@ -2117,7 +2117,7 @@ O `../docs/seguranca/validar.py` é a **única verificação por máquina** dos 
 assert len(KAM) == 138 and len(ADR) == 20 and len(DEC) == 13, (len(KAM), len(ADR), len(DEC))
 ```
 
-O *backlog* tem 381 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
+O *backlog* tem 382 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
 
 ```text
 AssertionError: (143, 20, 13)
@@ -3089,3 +3089,4 @@ Testes: os da excepção no núcleo e no AGR, e a conversa em staging depois da 
 | 1.93 | Dezembro 2026 | A contagem viva do backlog na nota do `assert` passa a **380**, com o KAM-380 (EPIC-05). | Equipa KAMBÁ (redigido por agente) |
 | 1.94 | Dezembro 2026 | **KAM-363**: a caixa de DoD da medição marca-se, por decisão do fundador de 2026-12-21 («Versionar o harness»): a conversa do Vendedor em `staging` passa a `python -m k3s_staging conversa` (`../tools/k3s_staging/conversa.py`), fora de qualquer gate, e repete-se com ele (saída 0, jornada `48bfd9615c9c`). Secção de verificação nova. | Equipa KAMBÁ (redigido por agente) |
 | 1.95 | Dezembro 2026 | A contagem viva do backlog na nota do `assert` passa a **381**, com o KAM-381 (EPIC-04). | Equipa KAMBÁ (redigido por agente) |
+| 1.96 | Dezembro 2026 | A contagem viva do backlog na nota do `assert` passa a **382**, com o KAM-382 (EPIC-04). | Equipa KAMBÁ (redigido por agente) |
