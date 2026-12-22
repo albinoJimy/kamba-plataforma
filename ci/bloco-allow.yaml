@@ -92,18 +92,6 @@ dispensas:
       Tres criterios com a caixa por marcar e a tabela a dizer `satisfeito`.
     credor: o fundador
 
-  - bloco: KAM-143
-    divergencias: 1
-    onde: specs/tickets/KAM-143.md
-    razao: >-
-      Uma linha de DoD com a caixa por marcar e a tabela a dizer
-      `satisfeito (2026-10-26)`. **So apareceu depois da revisao adversarial**,
-      com o *parser* a reconhecer o cabecalho `| CA | Estado | Evidência |`: era
-      uma das 26 tabelas que ele descartava. O emparelhamento e exacto — 7 caixas
-      de criterios mais 4 de DoD contra 11 linhas — e a linha 9 do mesmo bloco
-      diz `não satisfeito` com a caixa por marcar, correctamente.
-    credor: o fundador
-
   - bloco: KAM-171
     divergencias: 5
     onde: specs/tickets/KAM-171.md

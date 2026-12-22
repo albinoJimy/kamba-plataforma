@@ -339,7 +339,7 @@ Registado como **lacuna 31** de [`ci.md`](ci.md). **Credor: o fundador.**
 
 As **30** divergências medidas estão em **oito** blocos, declaradas em
 [`../ci/bloco-allow.yaml`](../ci/bloco-allow.yaml): KAM-031 (6), KAM-035 (6),
-KAM-037 (4), KAM-075 (4), KAM-076 (3), KAM-171 (5), KAM-143 (1) e KAM-042 (1).
+KAM-037 (4), KAM-075 (4), KAM-076 (3), KAM-171 (5), KAM-143 (1) e KAM-042 (1). *(2026-12-22: a do KAM-143 está paga — a caixa foi marcada com evidência e a dispensa saiu do `ci/bloco-allow.yaml`; ficam sete blocos declarados.)*
 
 **Isto é dívida e não conformidade**, na mesma leitura que o
 `ci/backlog-allow.yaml` escreve para si próprio.
