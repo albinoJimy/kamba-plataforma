@@ -18,7 +18,7 @@ camada de resposta **nao tem parametro de tenant**: le o `app.tenant_id` que o
 O `retrieve` do grafo compara o `score` de cada candidato com um limiar
 (`Dependencias.limiar_idx`). O duplo do Vendedor (`verticais/vendedor/fakes.py`)
 da um `score` em [0, 1] — a fraccao da designacao que a pergunta cobre — e o
-`LIMIAR_IDX = 0.5` do `nos.py` e o limiar **desse** pontuador.
+`LIMIAR_IDX = 0.5` do `vendedor/apoio.py` e o limiar **desse** pontuador.
 
 O RRF do §6.2 nao vive nessa escala: com os pesos 0,5 / 0,3 / 0,2 e `k = 60`, o
 maximo e cerca de 0,016. Comparado com 0,5, **toda** a pesquisa real caia no

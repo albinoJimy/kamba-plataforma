@@ -1,0 +1,317 @@
+"""O no `compose`: junta os *facts* do turno numa resposta."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping, Sequence
+from typing import Any, Final
+
+from ...saida import PREFIXO_DE_MAIS
+from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
+from ...tls.erros import OUT_OF_STOCK
+from ...validador.render import sku_cabe_no_id
+from .apoio import Dependencias, _oferta_crua
+from .arestas import PAGAMENTO_JA_PAGO
+from .carrinho import _PERGUNTAS_DA_QUANTIDADE
+from .leitura import oferece_um_colega
+from .orcamento import _modulo_activo_ou_nao, _oferta_de_orcamento
+from .textos import (
+    BOTAO_CANCELAR,
+    BOTAO_HUMANO,
+    FRASE_COM_O_CARRINHO,
+    FRASE_DO_AVISO,
+    FRASE_DO_ESTADO,
+    MSG_NAO_ENTENDI,
+    MSG_ORCAMENTO_OFERTA,
+    MSG_PEDIDO_REGISTADO,
+    TEXTOS_DA_JORNADA,
+    TEXTOS_DO_REGISTO,
+)
+
+#: Um digito, para as guardas que precisam de saber se um texto leva numeros.
+_DIGITO: Final = re.compile(r"\d")
+
+
+def _mostrar_de(oferta: Mapping[str, str], facts: Sequence[Any]) -> list[str]:
+    """Que campos de um `item` se podem mostrar, **dados os *facts* que ha**.
+
+    O `renderizar` levanta se o bloco pedir `price` e nao houver *fact* `price`
+    para aquele `sku`. Pedir sempre os tres era mandar o `compose` produzir um
+    bloco invalido sempre que o `tools_read` nao tivesse corrido — e o turno
+    acabava em *handoff* por um defeito nosso.
+    """
+    mostrar = ["name"]
+    sku = oferta["sku"]
+    tem = {(f.kind, f.sku) for f in facts}
+    if oferta.get("preco_tipo") == "sob_consulta" or ("price", sku) in tem:
+        mostrar.append("price")
+    # KAM-426: so ha *fact* `qty` numa linha de carrinho, e o resumo di-la sempre: e a
+    # unica barreira contra uma quantidade mal lida.
+    if ("qty", sku) in tem:
+        mostrar.append("qty")
+    # KAM-358 («Esconder os dois», fundador, 2026-12-15): o stock so se mostra
+    # quando falta, e sai «sem stock», sem numero.
+    # Num `sob_consulta` nao: o caminho dele e o orcamento, e nao o stock.
+    if oferta.get("preco_tipo") != "sob_consulta" and any(
+        f.kind == "stock" and f.sku == sku and f.value == 0 for f in facts
+    ):
+        mostrar.append("stock")
+    return mostrar
+
+
+def compose(deps: Dependencias):
+    """Linha 28: os blocos. **Nenhum numero em prosa** (ADR-007, DoD)."""
+
+    async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        facts = tuple(estado.get("facts") or ())
+        ofertas = tuple(estado.get("ofertas") or ())
+        avisos = tuple(estado.get("avisos") or ())
+        rascunho = estado.get("draft") or {}
+        blocos: list[dict[str, Any]] = []
+        carrinho = estado.get("cart")
+        # **O `total` so se cita se o *fact* dele for deste turno.** O carrinho
+        # sobrevive ao turno (tem de: o fluxo de dois turnos depende disso) e os
+        # *facts* **nao** (§5.3: «so deste turno»), pelo que um `total` do turno
+        # anterior nao tem *fact* para citar — e o `renderizar` levanta, com
+        # razao. Citar um valor sem *fact* era precisamente o que o ADR-007
+        # proibe, e e a linha «facts obsoletos entre turnos» do §9.2: quem o
+        # quiser mostrar outra vez revalida no backend e ganha um *fact* novo.
+        tem_o_total = isinstance(carrinho, Mapping) and any(
+            f.kind == "total" and f.fact_id == carrinho.get("total_fact_id")
+            for f in facts
+        )
+        # KAM-290. O carrinho mostra-se com o botao dele, e e isso que decide a
+        # frase do aviso: a que o promete so sai no turno que o mostra.
+        com_o_botao = tem_o_total and estado.get("stage") == "awaiting_confirm"
+
+        for aviso in avisos:
+            if aviso in _PERGUNTAS_DA_QUANTIDADE:
+                continue  # a pergunta vem depois do artigo de que fala
+            frase = FRASE_COM_O_CARRINHO.get(aviso) if com_o_botao else None
+            blocos.append({"type": "text", "text": frase or FRASE_DO_AVISO[aviso]})
+
+        for oferta in ofertas:
+            blocos.append(
+                {
+                    "type": "item",
+                    "sku": oferta["sku"],
+                    "show": _mostrar_de(oferta, facts),
+                }
+            )
+        for aviso in (a for a in avisos if a in _PERGUNTAS_DA_QUANTIDADE):
+            blocos.append({"type": "text", "text": FRASE_DO_AVISO[aviso]})
+            # A saida de quem nao consegue dizer o numero, ou quer mais do que o tecto (I1).
+            blocos.append({"type": "buttons", "ids": [BOTAO_HUMANO]})
+        # KAM-357: a imagem do artigo, so quando e o unico mostrado e fora do
+        # carrinho. A Meta leva uma imagem por mensagem, e a de um entre tres
+        # mostrava um artigo como se fosse os outros. Sem `media_ref` nao ha
+        # bloco, e a resposta sai so com texto.
+        if len(ofertas) == 1 and ofertas[0].get("media_ref") and not tem_o_total:
+            blocos.append({"type": "media", "sku": ofertas[0]["sku"]})
+
+        if tem_o_total:
+            blocos.append({"type": "total", "fact_id": carrinho["total_fact_id"]})
+            if com_o_botao:
+                blocos.append(
+                    {
+                        "type": "buttons",
+                        "ids": [
+                            f"{PREFIXO_DE_CONFIRMACAO}{carrinho['cart_id']}",
+                            BOTAO_CANCELAR,
+                            BOTAO_HUMANO,
+                        ],
+                    }
+                )
+
+        # **Do turno em que a encomenda se cria, e nao do estagio.** O
+        # `awaiting_payment` atravessa turnos, pelo que a condicao anterior
+        # repetia «O seu pedido ficou registado» em **todos** os turnos
+        # seguintes — medido pela revisao adversarial (achado 12), com a frase a
+        # sair numa pergunta sobre o horario da loja. E a mesma simetria do
+        # `total`: so se cita o que este turno produziu.
+        dados = rascunho.get("dados") if isinstance(rascunho, Mapping) else None
+        if isinstance(dados, Mapping) and dados.get("pedido_criado"):
+            blocos.append({"type": "text", "text": await _frase_do_registo(deps, estado, dados)})
+
+        blocos.extend(_blocos_dos_dados(estado))
+
+        delta: dict[str, Any] = {}
+        oferta = _oferta_de_orcamento(deps, estado, ofertas, blocos)
+        if oferta is not None and await _modulo_activo_ou_nao(deps, estado):
+            blocos.append({"type": "text", "text": MSG_ORCAMENTO_OFERTA})
+            blocos.append(
+                {
+                    "type": "buttons",
+                    "ids": [f"{PREFIXO_DE_CONFIRMACAO}{oferta['oferta']}", BOTAO_HUMANO],
+                }
+            )
+            delta["orcamento_oferecido"] = oferta
+
+        if deps.jornada:
+            if not {*_PERGUNTAS_DA_QUANTIDADE, OUT_OF_STOCK} & set(avisos):
+                # KAM-426: com um destes, o `cart_build` ja guardou o artigo, com a
+                # pergunta por responder.
+                delta.update(_jornada(deps, ofertas, facts, blocos, tem_o_total))
+            # Com a paginacao desligada, o `com_a_jornada` do `retrieve` ja
+            # limpou uma continuacao velha antes de chegar aqui.
+            cont = estado.get("paginacao")
+            e_pesquisa = estado.get("intent") in ("produto", "preco_stock")
+            # Um `sku` que nao cabe num id (espaco, acento) tira a lista inteira:
+            # uma linha que, tocada, nao resolve era um botao morto.
+            if (
+                e_pesquisa
+                and len(ofertas) >= 2
+                and not _tem_accao(blocos)
+                and all(sku_cabe_no_id(o["sku"]) for o in ofertas)
+            ):
+                # KAM-375 (P13 *select-first*): dois ou mais resultados saem tambem
+                # como lista seleccionavel, e o toque e o `opt:{sku}` que o
+                # `classify` resolve sem modelo. O «ver mais» vai como ultima linha.
+                lista: dict[str, Any] = {
+                    "type": "lista",
+                    "opcoes": "opt",
+                    "skus": [o["sku"] for o in ofertas],
+                }
+                if isinstance(cont, Mapping) and cont.get("cursor"):
+                    lista["mais"] = cont["cursor"]
+                blocos.append(lista)
+            if (
+                # So num turno de pesquisa (o `retrieve` corre so para estas duas),
+                # e nao num de compra com uma continuacao velha ainda no checkpoint.
+                e_pesquisa
+                and isinstance(cont, Mapping)
+                and cont.get("cursor")
+                and ofertas
+                and not _tem_accao(blocos)
+            ):
+                # KAM-356: o «ver mais» leva o cursor opaco da proxima pagina no
+                # `id`. So quando ha pagina seguinte (o `retrieve` guardou o cursor)
+                # e o turno ja mostra a lista e nao leva outros botoes (o carrinho).
+                blocos.append(
+                    {"type": "buttons", "ids": [f"{PREFIXO_DE_MAIS}{cont['cursor']}"]}
+                )
+            if isinstance(dados, Mapping) and bool(dados.get("pedido_criado")):
+                # Com a encomenda feita, «quero comprar 1» ja nao e esse artigo.
+                delta["ultima_oferta"] = None
+
+        if not blocos:
+            blocos.append({"type": "text", "text": MSG_NAO_ENTENDI})
+        # KAM-341 (defeito 1): uma frase que oferece um colega leva o botao,
+        # salvo se o turno ja leva botoes (o carrinho e a oferta ja trazem o
+        # `falar_com_humano`).
+        if not _tem_accao(blocos) and any(
+            b["type"] == "text" and oferece_um_colega(b["text"]) for b in blocos
+        ):
+            blocos.append({"type": "buttons", "ids": [BOTAO_HUMANO]})
+        # **Preserva o rascunho em vez de o substituir.** Um `dict` novo
+        # apagava o `dados` que o `tools_info` e o `order_status` deixaram, e a
+        # revisao adversarial mediu a consequencia na segunda passagem do ciclo
+        # da linha 30 (achado 9): o `compose` perdia o que tinha para dizer e
+        # produzia «Nao encontrei nada no catalogo» — um bloco que **passa** o
+        # validador e **e enviado**, pelo que uma falha de citacao degradava
+        # numa resposta errada e plausivel em vez de ir a *handoff*.
+        delta["draft"] = dict(rascunho, blocos=tuple(blocos))
+        return delta
+
+    return no
+
+
+def _jornada(
+    deps: Dependencias,
+    ofertas: tuple[Any, ...],
+    facts: Sequence[Any],
+    blocos: list[dict[str, Any]],
+    tem_o_total: bool,
+) -> dict[str, Any]:
+    """KAM-358: guarda o artigo mostrado e propoe o passo seguinte.
+
+    So um artigo que pode ir a carrinho e «esse» para o turno seguinte: com dois
+    ou mais, ou um `sob_consulta`, a lembranca larga-se; com nenhum fica (um turno
+    sobre o horario nao apaga o artigo de ha pouco — a pesquisa sem resultado e
+    que a larga, no `retrieve`). O passo seguinte so sai com esse artigo, com
+    stock, sem carrinho e sem botoes no turno (achados 5 a 7 da revisao).
+    """
+    delta: dict[str, Any] = {}
+    unico = ofertas[0] if len(ofertas) == 1 else None
+    if unico is not None and unico.get("preco_tipo") == "sob_consulta":
+        unico = None
+    if unico is not None:
+        lembrada = _oferta_crua(unico)
+        # A lembranca e `{sku, nome, preco_tipo, em}` (§3.31): a imagem nao volta
+        # no turno do carrinho.
+        lembrada.pop("media_ref", None)
+        delta["ultima_oferta"] = dict(lembrada, em=deps.relogio())
+    elif ofertas:
+        delta["ultima_oferta"] = None
+    com_stock = unico is not None and any(
+        f.kind == "stock" and f.sku == unico["sku"] and (f.value or 0) > 0 for f in facts
+    )
+    if com_stock and not tem_o_total and not _tem_accao(blocos):
+        blocos.append({"type": "text", "text": TEXTOS_DA_JORNADA["passo_seguinte"]})
+        # KAM-375 (P13 *select-first*): a quantidade escolhe-se numa lista, de
+        # um ate ao *fact* `stock` (no maximo dez); o toque e o `qty:{n}`.
+        blocos.append({"type": "lista", "opcoes": "qty", "sku": unico["sku"]})
+    return delta
+
+
+def _tem_accao(blocos: Sequence[Mapping[str, Any]]) -> bool:
+    """Se o turno ja leva botoes ou uma lista: a Meta manda uma accao interactiva por mensagem."""
+    return any(b.get("type") in ("buttons", "lista") for b in blocos)
+
+
+async def _frase_do_registo(
+    deps: Dependencias, estado: Mapping[str, Any], dados: Mapping[str, Any]
+) -> str:
+    """O pedido registado: a frase das instrucoes so quando elas vem a seguir (KAM-361).
+
+    Vem a seguir com a cobranca manual, a encomenda sem confirmacao do dono por
+    fazer (com ela, o `pay` nao emite) e o total dentro dos dois tectos que o
+    `emitirManual` aplica (o de confianca e o M-2). **Na duvida, a frase de sempre**: uma
+    leitura que falha nao tira o turno, e anunciar instrucoes que nao vem era
+    pior do que o texto antigo.
+    """
+    porta = deps.pagamentos_manuais
+    total = str(dados.get("total_minor", ""))
+    if (
+        not deps.pagamento_depois_do_registo
+        or porta is None
+        or dados.get("confirmacao_dono") != "nao_aplicavel"
+        or not total.isdigit()
+    ):
+        return MSG_PEDIDO_REGISTADO
+    try:
+        manual = await porta.cobra_pela_manual(str(estado["tenant_id"]), int(total))
+    except Exception:  # noqa: BLE001 — a frase de sempre, e o turno segue
+        return MSG_PEDIDO_REGISTADO
+    return TEXTOS_DO_REGISTO["pedido_registado_manual"] if manual else MSG_PEDIDO_REGISTADO
+
+
+def _blocos_dos_dados(estado: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """O que o `tools_info` e o `order_status` deixaram para o `compose` dizer.
+
+    **E aqui que uma lacuna do §9.1 aparece, e fica escrita.** Os cinco blocos
+    do validador sao `text` (sem digitos), `item` (preso a um `sku`), `total`,
+    `buttons` e `datetime` (preso a um *fact*). Uma morada, um Plus Code e uma
+    referencia de encomenda **tem digitos e nao sao *facts* numericos**: nenhum
+    dos cinco os leva, e escreve-los num `text` faz o `renderizar` levantar.
+
+    Em Fase 0 diz-se o que **nao** tem digitos — o nome e a zona da loja, a
+    palavra do estado da encomenda — e o resto fica em divida, com credor: quem
+    der ao §9.1 um bloco para uma referencia opaca. Mutilar o valor (tirar-lhe
+    os digitos) era pior do que o calar, porque parecia certo.
+    """
+    rascunho = estado.get("draft")
+    dados = rascunho.get("dados") if isinstance(rascunho, Mapping) else None
+    if not isinstance(dados, Mapping):
+        return []
+    blocos: list[dict[str, Any]] = []
+    for campo in ("nome", "zona"):
+        valor = str(dados.get(campo) or "").strip()
+        if valor and not _DIGITO.search(valor):
+            blocos.append({"type": "text", "text": valor})
+    # O estado da encomenda diz-se por frase, nunca pela palavra da base. Com o
+    # `PAGAMENTO_JA_PAGO` a frase do aviso ja o diz: duas eram a mesma coisa.
+    frase = FRASE_DO_ESTADO.get(str(dados.get("estado") or ""))
+    if frase is not None and PAGAMENTO_JA_PAGO not in (estado.get("avisos") or ()):
+        blocos.append({"type": "text", "text": frase})
+    return blocos

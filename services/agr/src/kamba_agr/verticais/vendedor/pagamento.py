@@ -1,0 +1,127 @@
+"""Etapa **pagamento**: o cliente diz que ja pagou."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from typing import Any, Final
+
+from ...tls.erros import ENTITLEMENT_DENIED, NOT_FOUND, TOOL_NOT_ALLOWED
+from ...tls.pagamento_manual import DECLARADO, JA_DECLARADO, JA_PAGO, QUAL_PEDIDO
+from .apoio import (
+    Dependencias,
+    _NUMERO_DO_PEDIDO,
+    _aviso_do_erro,
+    _avisos_com,
+    _com_retry,
+    _invocar,
+    chave_do_turno,
+    numero_do_pedido,
+)
+from .arestas import PAGAMENTO_DECLARADO, PAGAMENTO_JA_PAGO, PAGAMENTO_QUAL_PEDIDO
+
+#: O «paguei» do cliente (KAM-318), sobre o texto sem acentos. **Curto de
+#: proposito**: e a forma da declaracao, e e a base que decide se ha cobranca
+#: manual a declarar. «Como faco o pagamento?» nao e declaracao.
+_DECLARACAO: Final = re.compile(
+    r"\b(?:paguei|transferi|transferimos|depositei|"
+    r"fiz (?:a|o|uma|um) (?:transferencia|pagamento|deposito))\b"
+)
+_NAO_E_AGORA: Final = re.compile(r"\b(?:quando|amanha|vou|vamos)\b")
+
+#: Uma oracao com o sinal que a fecha, para o «?» ser so dela.
+_ORACOES: Final = re.compile(r"[^.,;!?\n]+[.,;!?]*")
+_NAO_DECLARACAO: Final = re.compile(r"\bnao\s+(?:\w+\s+)?(?:paguei|pagamos|transferi|depositei|fiz)\b")
+
+#: Uma frase sobre pagar (emenda ao KAM-318, achado 3): o que distingue «quero
+#: pagar o X» de «quero o X» quando as regras dao `produto` a ambas.
+_FALA_DE_PAGAR: Final = re.compile(r"\bpag")
+
+
+def declarou_pagamento(texto: str) -> bool:
+    """Se o cliente disse que pagou, por palavras (KAM-318)."""
+    from ...validador.normalizacao import sem_acento
+
+    normalizado = sem_acento(texto.lower())
+    # Achado 4 da revisao adversarial: uma pergunta («ja paguei?», «quando fiz o
+    # pagamento?») nao e declaracao, nem o que ainda se vai fazer. Decide-se por
+    # oracao: «ja paguei, pode confirmar?» declara.
+    return any(
+        _DECLARACAO.search(oracao)
+        and not oracao.endswith("?")
+        and not _NAO_E_AGORA.search(oracao)
+        and not _NAO_DECLARACAO.search(oracao)
+        for oracao in _ORACOES.findall(normalizado)
+    )
+
+
+def _pedido_por_escolher(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> str | None:
+    """O numero que responde a um «qual pedido?» do turno anterior, ou `None`.
+
+    So com a flag, so com a pergunta guardada no prazo do carrinho, e so com um
+    `numero_publico` no texto. O numero nao escolhe nada por si: o `declarar`
+    so o usa se casar uma cobranca manual **do proprio contacto**.
+    """
+    if not deps.paguei_escolhe_o_pedido:
+        return None
+    pergunta = estado.get("pedido_por_escolher")
+    if not isinstance(pergunta, Mapping):
+        return None
+    if deps.relogio() - float(pergunta.get("em") or 0) > deps.ttl_do_carrinho_s:
+        return None
+    achado = _NUMERO_DO_PEDIDO.search(texto.upper())
+    return achado.group(1) if achado is not None else None
+
+
+async def _declarar_pagamento(
+    deps: Dependencias, estado: Mapping[str, Any], texto: str, *, so_o_pedido: bool = False
+) -> dict[str, Any] | None:
+    """O «paguei» a `declarar_pagamento`, ou `None` se o turno segue o fluxo de sempre.
+
+    Com `so_o_pedido` o turno e a resposta a um «qual pedido?», sem «paguei»: um
+    `qual_pedido` outra vez quer dizer que a referencia nao e de nenhum pedido do
+    contacto a espera, e o turno segue o fluxo de sempre em vez de perguntar de
+    novo.
+
+    **Por regra, e nao pelo modelo**, como o «aceito» do orcamento: a declaracao
+    e um acto de pagamento, e as palavras que a dizem ja trazem o turno ao
+    `order_status` pelas regras do `classify` (`pagamento_estado`, ou
+    `encomenda` com a referencia). Sem cobranca manual (`NOT_FOUND`) ou sem a
+    tool ligada, segue a consulta de sempre: um «paguei» por referencia
+    Multicaixa nao e deste caminho.
+    """
+    argumentos: dict[str, Any] = {}
+    pedido = numero_do_pedido(texto, perguntado=so_o_pedido)
+    if pedido is None:
+        achado = _NUMERO_DO_PEDIDO.search(texto.upper())
+        pedido = achado.group(1) if achado is not None else None
+    if pedido is not None:
+        argumentos["pedido"] = pedido
+    resultado = await _com_retry(
+        lambda: _invocar(deps, estado, "declarar_pagamento", argumentos, chave=chave_do_turno(estado))
+    )
+    if resultado.ok:
+        desfecho = resultado.data.get("desfecho")
+        if desfecho == QUAL_PEDIDO and not so_o_pedido:
+            delta: dict[str, Any] = {"avisos": _avisos_com(estado, PAGAMENTO_QUAL_PEDIDO)}
+            if deps.paguei_escolhe_o_pedido:
+                delta["pedido_por_escolher"] = {"em": deps.relogio()}
+            return delta
+        if desfecho == JA_PAGO:
+            # So nasce com a flag (`declarar`), e fecha a pergunta como o declarado.
+            # O estado que a tool leu vai no `draft.dados`: e o que a guarda de
+            # saida aceita como evento para a frase dizer «pago».
+            return {
+                "avisos": _avisos_com(estado, PAGAMENTO_JA_PAGO),
+                "pedido_por_escolher": None,
+                "draft": {"dados": {"estado": resultado.data.get("estado")}},
+            }
+        if desfecho in (DECLARADO, JA_DECLARADO):
+            declarado: dict[str, Any] = {"avisos": _avisos_com(estado, PAGAMENTO_DECLARADO)}
+            if deps.paguei_escolhe_o_pedido:
+                declarado["pedido_por_escolher"] = None
+            return declarado
+        return None
+    if getattr(resultado.error, "codigo", "") in (NOT_FOUND, TOOL_NOT_ALLOWED, ENTITLEMENT_DENIED):
+        return None
+    return {"avisos": _avisos_com(estado, _aviso_do_erro(resultado))}

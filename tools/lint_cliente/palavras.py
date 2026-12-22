@@ -23,7 +23,8 @@ from lint_cliente import fontes
 
 CODIGO = "palavra_com_dois_sentidos"
 PARAR_TS = "packages/core-ts/src/consentimento/parar.ts"
-VENDEDOR = "services/agr/src/kamba_agr/verticais/vendedor/nos.py"
+VENDEDOR = "services/agr/src/kamba_agr/verticais/vendedor/leitura.py"
+ORCAMENTO = "services/agr/src/kamba_agr/verticais/vendedor/orcamento.py"
 SAIDA = "services/agr/src/kamba_agr/saida.py"
 CONTRATO_TS = "packages/core-ts/src/consentimento/contrato.ts"
 
@@ -37,7 +38,7 @@ FONTES: tuple[tuple[str, str, str, str | None], ...] = (
     (SAIDA, "TITULOS", "botoes", None),
     (SAIDA, "TITULO_DE_CONFIRMACAO", "titulo", "confirmar"),
     (SAIDA, "TITULO_DO_ACEITO", "titulo", "aceitar_orcamento"),
-    (VENDEDOR, "_ACEITO", "regra", "aceitar_orcamento"),
+    (ORCAMENTO, "_ACEITO", "regra", "aceitar_orcamento"),
     (CONTRATO_TS, "TITULOS_DOS_BOTOES", "botoes", None),
 )
 

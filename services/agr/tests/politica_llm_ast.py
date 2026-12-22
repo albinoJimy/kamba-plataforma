@@ -324,7 +324,7 @@ def verificar(fonte: str, *, e_o_modulo_do_selo: bool = False) -> list[str]:
                     # **Excepto sobre o proprio `self`, e nao e cortesia.** Um
                     # `object.__setattr__(self, ...)` dentro do `__post_init__`
                     # de um dataclass `frozen` e **o** idioma para preencher um
-                    # campo derivado, e o `verticais/vendedor/nos.py` usa-o para
+                    # campo derivado, e o `verticais/vendedor/apoio.py` usa-o para
                     # o relogio por omissao. A forja que a revisao mediu era
                     # sobre **outro** objecto: `object.__setattr__(minimo,
                     # "texto", cru)`. A regra distingue os dois pelo primeiro

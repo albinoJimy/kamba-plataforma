@@ -16,6 +16,7 @@ from unittest import mock
 from kamba_agr import grafos
 from kamba_agr.guardas.classificador import ClassificadorDeGuarda
 from kamba_agr.privacidade.minimizacao import MensagemMinimizada
+from kamba_agr.verticais.vendedor import arestas
 from kamba_agr.verticais.vendedor import nos as nos_mod
 from kamba_agr.verticais.vendedor.classificador import (
     INTENCOES_DO_MODELO,
@@ -54,7 +55,7 @@ class TestOClassificadorDeIntencao(unittest.TestCase):
         self.assertNotIn("confirmar", INTENCOES_DO_MODELO)
         self.assertIsNone(interpretar("confirmar"))
         self.assertEqual(
-            set(INTENCOES_DO_MODELO) | {"confirmar"}, set(nos_mod.INTENCOES)
+            set(INTENCOES_DO_MODELO) | {"confirmar"}, set(arestas.INTENCOES)
         )
 
     def test_sem_estado_nao_se_chama(self) -> None:

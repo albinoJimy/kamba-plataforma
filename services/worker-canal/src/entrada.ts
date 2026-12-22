@@ -561,7 +561,7 @@ export const RESUMO_DO_COLEGA = "O cliente pediu para falar com um colega, com a
 
 /**
  * O que o cliente recebe quando o «Falar com a loja» não abre a passagem (KAM-343,
- * critério 10). O mesmo texto do `MSG_DEGRADADO` do HND e do AGR (`vendedor/nos.py`).
+ * critério 10). O mesmo texto do `MSG_DEGRADADO` do HND e do AGR (`vendedor/textos.py`).
  */
 export const MSG_LOJA_RESPONDE_QUANDO_PUDER =
   "Não consigo passar a conversa a um colega agora. A loja responde-lhe aqui assim que puder.";

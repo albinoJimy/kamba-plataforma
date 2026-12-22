@@ -15,7 +15,8 @@ tambem.
 Os nos do §7.4 e do concierge (`nos.py`) e os do sub-grafo deterministico
 (`degradado/nos.py`). **A juncao faz-se no construtor e nao no `NOS_DO_GRAFO`**,
 e e o que mantem o pacote sem ciclo: o `nos.py` nao importa o `degradado/`,
-porque o `degradado/` importa o `nos.py` (ver a nota do `degradado/intencoes.py`).
+porque o `degradado/` importa os ficheiros das etapas que ele junta (ver a nota
+do `degradado/intencoes.py`).
 Uma colisao de nome entre as duas levanta em vez de sobrescrever: sem a guarda,
 o `order_status` do modo degradado podia correr em todos os turnos.
 
@@ -38,7 +39,8 @@ from ...esqueleto import montar_grafo
 from . import arestas as tabela
 from .degradado.nos import NOS_DEGRADADOS
 from .encaminhadores import POR_NO
-from .nos import NOS_DO_GRAFO, Dependencias
+from .apoio import Dependencias
+from .nos import NOS_DO_GRAFO
 
 
 def build_graph(deps: Dependencias) -> Any:

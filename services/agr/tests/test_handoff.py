@@ -59,6 +59,7 @@ from kamba_agr.metricas import (
 )
 from kamba_agr.turno import ExecutorDeTurnos, GrafoNaoRegistadoError, Palavra
 from kamba_agr.verticais.vendedor import nos as nos_mod
+from kamba_agr.verticais.vendedor import passagem
 
 from apoio import CREDENCIAL, Relogio, TrancaFalsa, invocacao_crua
 
@@ -534,7 +535,7 @@ class TestOServicoSatisfazOGrafo(unittest.IsolatedAsyncioTestCase):
     async def test_a_classe_apanhada_pelo_no_e_a_do_pacote_handoff(self) -> None:
         from kamba_agr.handoff.portas import HandoffIndisponivel as DoPacote
 
-        self.assertIs(nos_mod.HandoffIndisponivel, DoPacote)
+        self.assertIs(passagem.HandoffIndisponivel, DoPacote)
 
 
 class TestIdempotenciaDoPrepare(unittest.IsolatedAsyncioTestCase):

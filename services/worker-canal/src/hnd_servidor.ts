@@ -124,7 +124,7 @@ export const SQL_CANAL_DA_CONVERSA = `
       ON tc.tenant_id = c.tenant_id AND tc.id = c.channel_id
    WHERE c.tenant_id = $1 AND c.id = $2`;
 
-/** O aviso de uma passagem degradada: o texto do AGR (`MSG_DEGRADADO`, `vendedor/nos.py`). */
+/** O aviso de uma passagem degradada: o texto do AGR (`MSG_DEGRADADO`, `vendedor/textos.py`). */
 export const MSG_DEGRADADO =
   "Não consigo passar a conversa a um colega agora. A loja responde-lhe aqui assim que puder.";
 
@@ -142,7 +142,7 @@ export const BOTOES_DA_DEGRADACAO: readonly BotaoDoAviso[] = ["continuar", "fala
 export const MSG_PAUSADA_POR_ABUSO =
   "Vou fazer uma pausa nesta conversa. Quando quiser continuar, é só escrever-me.";
 
-/** As alternativas ao fim das 24 h: o texto do AGR (`MSG_ALTERNATIVAS`, `vendedor/nos.py`). */
+/** As alternativas ao fim das 24 h: o texto do AGR (`MSG_ALTERNATIVAS`, `vendedor/textos.py`). */
 export const MSG_ALTERNATIVAS =
   "Ainda não houve resposta de um colega. Pode ligar para a loja, escrever um e-mail, ou passar por lá; ou escrever-me outra vez por aqui.";
 

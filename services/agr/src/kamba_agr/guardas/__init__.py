@@ -17,7 +17,7 @@ e o `privacidade/` do KAM-112, que e a unica via para o LLM e que este pacote us
 | `prompt.py` | dados nao fiaveis delimitados no *prompt* |
 
 Os nos que os usam sao o `guard_in`, o `guard_out` e o `safe_reply` do
-`verticais/vendedor/nos.py`, que a vertical Servicos importa (ADR-012).
+`verticais/vendedor/`, que a vertical Servicos importa (ADR-012).
 """
 
 from __future__ import annotations

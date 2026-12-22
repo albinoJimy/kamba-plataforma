@@ -74,7 +74,7 @@ VERSAO_DO_GRAFO: Final = "1.0.0"
 #: **Doze dos vinte e dois sao reutilizados sem uma linha nova**, e e isso que
 #: este ticket existe para provar (ADR-012): o `ingest`, o `stt`, o `guard_in`,
 #: o `tools_info`, o `validate`, o `guard_out`, o `send`, os tres `handoff_*` e
-#: os dois do concierge vem do `verticais/vendedor/nos.py` tal como estao. **A
+#: os dois do concierge vem do pacote `verticais/vendedor/` tal como estao. **A
 #: medida e o KAM-039, nao este ticket** — o que aqui fica e a lista de onde ela
 #: se le.
 #:

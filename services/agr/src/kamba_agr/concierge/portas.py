@@ -1,7 +1,7 @@
 """As portas do modo concierge (KAM-114).
 
 Sem dependencias para dentro do AGR, pela razao do `handoff/portas.py`: e o que
-permite ao `verticais/vendedor/nos.py` importar daqui sem o caminho inverso
+permite ao `verticais/vendedor/passagem.py` importar daqui sem o caminho inverso
 existir.
 
 ## O que acontece quando o HND nao aceita o rascunho, e porque nao se melhora
