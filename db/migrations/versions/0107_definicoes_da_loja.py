@@ -27,12 +27,18 @@ que passe da seguinte. Sem ele, um numero alto escrito por engano trancava a
 definicao para sempre, porque a aplicacao nao muda nem apaga. As iguais e as de
 tras ficam para a chave primaria, para que o `ON CONFLICT DO NOTHING` sirva.
 
-**O limite: uma instrucao de escrita por transaccao, com as chaves por ordem, e
-antes de qualquer outra accao auditada.** A linha toma a chave primaria e so depois
-a cabeca da cadeia do `audit_log`; quem ja tenha a cabeca toma-as ao contrario, e
-duas transaccoes assim dao `40P01`: uma cai inteira e repete-se, sem corrupcao.
-Trancar a cabeca primeiro pedia uma funcao `SECURITY DEFINER` nova, porque o
-`kamba_app` nao chega a `audit_heads`, e nao se abre essa porta por isto.
+**Duas gravacoes da mesma loja esperam uma pela outra.** O `tenant_settings_em_ordem`
+comeca por uma tranca consultiva por tenant (a forma da `0056` e da `0065`): sem ela,
+duas transaccoes com mais de uma instrucao tomavam a chave primaria e a cabeca do
+`audit_log` por ordens diferentes, e davam `40P01`.
+
+**O limite que fica: grava-se antes de qualquer outra accao auditada da mesma
+transaccao**, e em `READ COMMITTED`. Quem audite primeiro ja tem a cabeca da cadeia, e
+contra outra gravacao da loja da `40P01`: uma cai inteira e repete-se, sem corrupcao.
+
+**Com varias chaves numa instrucao, menos linhas gravadas do que pedidas e um
+conflito**, e quem escreve desfaz a transaccao: o `ON CONFLICT DO NOTHING` sozinho
+gravava metade.
 
 ## As chaves e os limites nao estao na base
 
@@ -63,7 +69,10 @@ com ele. **A escrita pelo superutilizador nao se audita**, pela razao medida na
 
 O `kamba_app` le e insere por coluna: **nao escolhe o `criado_at`**, nao muda e
 nao apaga. O `kamba_batch` so tem o `DELETE` da purga do encerramento, e o
-`SELECT` do `tenant_id` que o filtro dela pede (a forma da `0086`).
+`SELECT` do `tenant_id` que o filtro dela pede (a forma da `0086`). O
+`kamba_pay_encomendas` le a chave, a versao e o valor, sem o autor: o ticket pede a
+mesma leitura no COM, no PAY e no AGR, e sem isto a primeira definicao de pagamento
+pedia outra revisao. O COM e o AGR leem como `kamba_app`.
 
 ## O `downgrade`
 
@@ -155,7 +164,7 @@ def upgrade() -> None:
                       CONSTRAINT tenant_settings_actor_type_ck
                       CHECK (actor_type IN ('owner', 'staff', 'system')),
           actor_id    text NOT NULL
-                      CONSTRAINT tenant_settings_actor_id_ck 
+                      CONSTRAINT tenant_settings_actor_id_ck
                       -- Um identificador interno. Sem `@` e nao so digitos: um
                       -- e-mail ou um telefone ficavam copiados no `audit_log`,
                       -- que nao se apaga.
@@ -182,6 +191,7 @@ def upgrade() -> None:
     op.execute(
         f"GRANT INSERT (tenant_id, chave, versao, valor, actor_type, actor_id) ON {TABELA} TO kamba_app"
     )
+    op.execute(f"GRANT SELECT (tenant_id, chave, versao, valor) ON {TABELA} TO kamba_pay_encomendas")
     op.execute(f"GRANT SELECT (tenant_id), DELETE ON {TABELA} TO kamba_batch")
 
 
@@ -195,12 +205,13 @@ def _ordenar() -> None:
           SET search_path = pg_catalog, platform
         AS $$
         BEGIN
+          PERFORM pg_advisory_xact_lock(hashtextextended('tenant_settings:' || NEW.tenant_id::text, 0));
           IF NEW.versao > 1 AND NOT EXISTS (
             SELECT 1 FROM platform.tenant_settings s
              WHERE s.tenant_id = NEW.tenant_id AND s.chave = NEW.chave AND s.versao = NEW.versao - 1
           ) THEN
             RAISE EXCEPTION 'tenant_settings: a versao % salta a seguinte', NEW.versao
-              USING ERRCODE = 'check_violation';
+              USING ERRCODE = 'check_violation', CONSTRAINT = 'tenant_settings_em_ordem';
           END IF;
           RETURN NEW;
         END;

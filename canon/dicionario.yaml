@@ -25652,6 +25652,7 @@ entradas:
       - "tenant_iso"
       - "kamba_app"
       - "criado_at"
+      - "kamba_pay_encomendas"
       - "kamba_batch"
       - "relacao"
     variantes_literais: []
@@ -25673,6 +25674,8 @@ entradas:
     nomes:
       - "versao"
     nomes_nota:
+      - "READ"
+      - "COMMITTED"
       - "P01"
     variantes_literais: []
   - seccao: "3.90"

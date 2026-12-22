@@ -2647,6 +2647,8 @@ COLUNAS_POR_PAPEL = {
         "tenant_id", "chave", "versao", "valor", "actor_type", "actor_id",
     },
     ("kamba_batch", "tenant_settings", "SELECT"): {"tenant_id"},
+    # O servico de pagamentos le o valor em vigor, e nao quem o mudou nem quando.
+    ("kamba_pay_encomendas", "tenant_settings", "SELECT"): {"tenant_id", "chave", "versao", "valor"},
     # KAM-248 (revisao das provas do encerramento). O desafio insere-se com o
     # tenant e a prova; emitir de novo substitui o HMAC e o prazo, a resposta
     # errada soma uma tentativa, e o acerto ou o esgotamento marcam o `usado_at`.

@@ -7,7 +7,7 @@ O que so uma base prova, e por isso este ficheiro existe:
 2. **So de acrescentar**: a aplicacao insere e nao muda nem apaga, nao escolhe
    o instante e nao salta versoes. O valor em vigor e o da versao mais alta.
 3. **A concorrencia**: duas ligacoes com a mesma versao na mao, e so uma entra,
-   tambem com varias chaves numa instrucao.
+   tambem com mais de uma instrucao por transaccao.
 4. **A RLS**: um tenant nao le nem escreve as definicoes de outro.
 5. **A auditoria**: cada escrita da aplicacao deixa uma linha `settings.update`,
    que se confere com a da tabela, e as duas caem juntas.
@@ -220,6 +220,17 @@ class TestDefinicoesDaLoja(ComBase):
         self.admin.execute(f"SELECT count(*) FROM {TABELA} WHERE tenant_id = %s", (b,))
         self.assertEqual(self.admin.fetchone()[0], 2)
 
+    def test_o_servico_de_pagamentos_le_o_valor_da_loja_e_nao_o_autor(self) -> None:
+        a, b = self._tenant(), self._tenant()
+        for tenant in (a, b):
+            self.admin.execute(INSERIR, (tenant, "ensaio.dias", 1, "7", "owner", "d"))
+        self._como("kamba_pay_encomendas", a)
+        self.admin.execute(f"SELECT tenant_id::text, valor FROM {TABELA}")
+        self.assertEqual([tuple(x) for x in self.admin.fetchall()], [(a, 7)])
+        self.assertErroSql(PRIVILEGIO_INSUFICIENTE, self.admin, f"SELECT actor_id FROM {TABELA}")
+        self.assertErroSql(PRIVILEGIO_INSUFICIENTE, self.admin, INSERIR, (a, "ensaio.dias", 2, "8", "owner", "d"))
+        self._de_volta()
+
     # ------------------------------------------------------------ a auditoria
 
     def _auditadas(self, tenant: str) -> list[tuple]:
@@ -361,18 +372,14 @@ class TestConcorrencia(_ComLinhasGravadas):
         self.assertEqual(c.fetchone()[0], 1)
 
 
-    def test_varias_chaves_numa_instrucao_contra_uma_delas_nao_se_bloqueiam(self) -> None:
-        """A forma que a revisao manda usar: uma instrucao, com as chaves por ordem."""
+    def test_duas_instrucoes_na_mesma_transaccao_nao_se_bloqueiam_com_outra(self) -> None:
+        """A primeira grava `a` e depois `b`; a segunda grava so `b`, no meio. Era `40P01`."""
         tenant = self._tenant_gravado()
         primeira, segunda = self._ligar("app"), self._ligar("app")
         c1, c2 = primeira.cursor(), segunda.cursor()
         for c in (c1, c2):
             factories.contexto(c, tenant)
-        c1.execute(
-            f"INSERT INTO {TABELA} (tenant_id, chave, versao, valor, actor_type, actor_id) "
-            "VALUES (%s, 'ensaio.a', 1, '1', 'owner', 'dono-1'), (%s, 'ensaio.b', 1, '1', 'owner', 'dono-1') "
-            "ON CONFLICT DO NOTHING", (tenant, tenant))
-        self.assertEqual(c1.rowcount, 2)
+        self.assertEqual(mudar(c1, tenant, "ensaio.a", 0, 1), 1)
         resultado: list[object] = []
 
         def escrever() -> None:
@@ -385,6 +392,7 @@ class TestConcorrencia(_ComLinhasGravadas):
         corrida.start()
         corrida.join(0.5)
         self.assertTrue(corrida.is_alive(), "a segunda devia esperar pela primeira")
+        self.assertEqual(mudar(c1, tenant, "ensaio.b", 0, 1), 1)
         primeira.commit()
         corrida.join(10)
         self.assertEqual(resultado, [0])

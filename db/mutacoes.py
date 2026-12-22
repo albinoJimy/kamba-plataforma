@@ -8889,6 +8889,12 @@ MUTACOES = [
      "          IF NEW.versao > 1 AND NOT EXISTS (\n",
      "          IF false AND NOT EXISTS (\n",
      "tests"),
+    # Duas gravacoes da loja voltam a dar `40P01`:
+    # `test_duas_instrucoes_na_mesma_transaccao_nao_se_bloqueiam_com_outra`.
+    ("definicoes da loja: a ordem perde a tranca do tenant", REV_DEFINICOES_DA_LOJA,
+     "          PERFORM pg_advisory_xact_lock(hashtextextended('tenant_settings:' || NEW.tenant_id::text, 0));\n",
+     "",
+     "tests"),
     # A descida deixa de dizer porque recusa, e fica so o erro do `ADD CONSTRAINT`:
     # `test_com_registo_recusa_e_sem_ele_desce_e_volta`.
     ("definicoes da loja: a descida nao olha para o registo", REV_DEFINICOES_DA_LOJA,

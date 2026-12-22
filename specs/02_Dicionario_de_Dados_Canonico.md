@@ -5541,9 +5541,9 @@ plataforma, por ambiente. Um limite do plano continua na `entitlements`.
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
-| Definições da loja | `platform.tenant_settings` | — | *proposta* (emenda 1.199, KAM-425). Só de acrescentar, uma linha por mudança, com chave primária `(tenant_id, chave, versao)`. O valor em vigor é o da versão mais alta; as outras linhas são o histórico, com quem mudou e quando. RLS `FORCE` pela `tenant_iso`. O `kamba_app` lê e insere por coluna, sem escolher o `criado_at`, e não muda nem apaga; o `kamba_batch` só apaga, na purga do encerramento. Classe de retenção `relacao` (§3.55) |
+| Definições da loja | `platform.tenant_settings` | — | *proposta* (emenda 1.199, KAM-425). Só de acrescentar, uma linha por mudança, com chave primária `(tenant_id, chave, versao)`. O valor em vigor é o da versão mais alta; as outras linhas são o histórico, com quem mudou e quando. RLS `FORCE` pela `tenant_iso`. O `kamba_app` lê e insere por coluna, sem escolher o `criado_at`, e não muda nem apaga; o `kamba_pay_encomendas` lê sem o autor; o `kamba_batch` só apaga, na purga do encerramento. Classe de retenção `relacao` (§3.55) |
 | Chave de uma definição | `chave` | — | *proposta* (emenda 1.199). `grupo.nome`, em minúsculas. A base fecha a **forma** e não a lista: a lista, a omissão e os limites de cada chave vivem no catálogo versionado do código, para que uma definição nova não peça uma migração |
-| Versão de uma definição | `versao` | — | *proposta* (emenda 1.199). Inteiro a partir de 1, por tenant e por chave. Quem escreve diz a versão que leu; se já houver outra, não escreve e recebe um conflito. A base recusa uma versão que salte a seguinte. Uma instrução de escrita por transacção, com as chaves por ordem e antes de outra acção auditada: fora disso, duas transacções podem dar *deadlock* (`40P01`), que se repete |
+| Versão de uma definição | `versao` | — | *proposta* (emenda 1.199). Inteiro a partir de 1, por tenant e por chave. Quem escreve diz a versão que leu; se já houver outra, não escreve e recebe um conflito. A base recusa uma versão que salte a seguinte. Com várias chaves numa instrução, menos linhas gravadas do que pedidas é um conflito, e a transacção desfaz-se. Grava-se em `READ COMMITTED` e antes de outra acção auditada da mesma transacção: fora disso, duas transacções da loja podem dar *deadlock* (`40P01`), que se repete |
 | Valor de uma definição | `valor` | — | *proposta* (emenda 1.199). `jsonb`: um booleano, um inteiro de 0 a 9007199254740991, ou um código `^[a-z][a-z0-9_]{0,63}$`. **Nenhum texto livre**: a base recusa frases, espaços, maiúsculas e pontuação. Não sabe se um inteiro é um telefone ou um código é um nome; isso fecha-o o catálogo, com o tipo, os limites e a lista de códigos de cada chave. Nulo é voltar à omissão da plataforma. Um montante guarda-se em unidade menor, com a chave a acabar em `_minor` e a moeda da loja |
 | Tipo de autor de uma definição | `tenant_settings.actor_type` ∈ {`owner`, `staff`, `system`} | — | *proposta* (emenda 1.199). Três dos cinco tipos do `audit_log` (§3.2): um contacto e o agente não mudam definições |
 | Autor de uma definição | `actor_id` | — | *proposta* (emenda 1.199). O mesmo nome do `audit_log`: um identificador interno. A base recusa o que tem `@`, o que começa por `+` e o que é só dígitos; o resto é obrigação de quem escreve |
@@ -5552,7 +5552,10 @@ plataforma, por ambiente. Um limite do plano continua na `entitlements`.
 stock ou uma conta bancária são entidades: têm várias linhas por loja, texto próprio e encomendas que
 as apontam. Cada uma tem a sua tabela, no seu ticket. A página comum do painel pode mostrá-las ao lado.
 
-**Quem lê.** Só o `kamba_app`, no contexto do tenant. O `kamba_batch` não lê os valores: um
+**Quem lê.** O `kamba_app` (COM e AGR) e o `kamba_pay_encomendas` (PAY, sem o autor nem o
+instante), no contexto do tenant. O valor em vigor de várias chaves lê-se com a lista delas e um
+`LATERAL … ORDER BY versao DESC LIMIT 1`, que usa a chave primária; um `DISTINCT ON` percorre o
+histórico todo. O `kamba_batch` não lê os valores: um
 varrimento por prazo que atravesse lojas usa o prazo já resolvido na linha que varre, gravado quando
 ela nasce, ou abre o contexto de cada loja. Copiar o prazo também impede que uma mudança da loja
 altere uma encomenda em curso. O `kamba_app` não pode trancar uma definição (`FOR SHARE`).
