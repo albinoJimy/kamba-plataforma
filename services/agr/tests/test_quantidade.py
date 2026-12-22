@@ -360,11 +360,28 @@ class TestMensagensSeguidas(unittest.TestCase):
             (("ola", "bom dia", "quero comprar 3 camisa azul", "obrigado"), 3),
             (("quero comprar 2 camisa azul", "é para o meu irmão"), 2),
             (("camisa azul", "3 unidades"), 3),
+            (("quero duas", "da camisa azul"), 2),
         ):
             for jornada in (False, True):
                 with self.subTest(textos=textos, jornada=jornada):
                     final = lote(conversa(jornada=jornada), *textos)
                     self.assertEqual(final["cart"]["items"], (("SKU-100", esperado),))
+
+    def test_um_botao_prevalece_sobre_o_texto_do_lote(self) -> None:
+        c = conversa()
+        carrinho = c.turno("quero comprar 2 camisa azul")["cart"]["cart_id"]
+        entrada = estado_de(f"confirm:{carrinho}", tenant_id=c.tenant, contact_id=c.contacto)
+        ids = ("m-texto", "m-botao")
+        entrada["messages"] = [
+            mensagem_do_cliente("quero comprar 9 camisa azul", ids[0]),
+            mensagem_do_cliente(f"confirm:{carrinho}", ids[1]),
+        ]
+        entrada["mensagens_do_turno"] = ids
+        entrada["input_kind"] = "interactive"
+        final = asyncio.run(c.grafo.ainvoke(entrada, c.config))
+        self.assertEqual(final["intent"], "confirmar")
+        self.assertEqual(c.backend.chamadas["propose_cart"], 1)
+        self.assertEqual(c.backend.chamadas["criar_pedido"], 1)
 
     def test_quantidades_que_discordam_perguntam_se(self) -> None:
         c = conversa()
@@ -465,6 +482,7 @@ class TestPedidoPeloNumeroPublico(unittest.TestCase):
             "o meu pedido K7H3Q1AB",
             "onde anda o meu pedido k7h3q1ab?",
             "K7H3Q1AB",
+            "Onde está a encomenda K7H3Q1AB",
             "ref. K7H3Q1AB",
             "é o K7H3Q1AB obrigado",
             "bom dia, K7H3Q1AB",
