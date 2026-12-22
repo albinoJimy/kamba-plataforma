@@ -1,52 +1,29 @@
 /**
- * O adaptador da **opção B** — Medusa puro + módulo `merchant` (KAM-042).
+ * O adaptador do **registo próprio**: a porta `CommerceRegistry` sobre o
+ * esquema `platform`, em Postgres (KAM-042, KAM-178).
  *
- * ## A opção B é a recomendação do KAM-041, não uma decisão ratificada
+ * ## A decisão que o fixa
  *
- * ```text
- * HIPÓTESE
- * - Hipótese: o Registo do Piloto é um Medusa v2 único com um módulo custom
- *   `merchant`, e o isolamento entre vendedores é imposto pelo COM (opção B).
- * - Evidência que a sustenta: o spike KAM-041 (2026-10-27) percorreu a árvore
- *   do `docs/tecnica/03` §4.5 e **recomenda** a opção B, com a autoridade da
- *   reserva no `platform`. O harness saiu `1`: AC-1 e AC-8 vermelhos; AC-5,
- *   AC-6, AC-9 e AC-10 não medidos.
- * - Estado: NÃO VERIFICADO como decisão. A D3 em `docs/tecnica/00` §13.3
- *   diz, por escrito, que «falta a assinatura do Arquitecto de Plataforma e do
- *   Responsável de Segurança, e a ratificação do fundador».
- * - Como validar: as duas assinaturas e a ratificação do fundador.
- * ```
+ * A D3 fechou a 2026-12-22 pela opção C, na variante `platform`, por decisão
+ * do fundador (`specs/tickets/KAM-381.md`). O registo de comércio do Piloto é
+ * este, atrás da porta, e o Medusa sai do Piloto. O adaptador chamou-se
+ * `adapters/medusa` até ao KAM-417. A história das opções avaliadas está no
+ * relatório do spike, `docs/spikes/KAM-041-medusa.md`.
  *
- * **E o ADR-003 não nomeia a opção C como fallback — nomeia a B.** A primeira
- * versão deste cabeçalho dizia o contrário, e a revisão adversarial foi ler:
- * o texto do ADR-003 (`docs/tecnica/00` §8) é «Medusa v2 como registo de
- * comércio, condicionado a spike de 5 dias com testes de isolamento entre
- * vendedores; **fallback Medusa puro + `merchant_id`**», mais «Spike feito
- * (KAM-041, 2026-10-27): a recomendação é a opção B (...). **Ratificação
- * pendente do fundador**». Logo o *fallback* do ADR-003 **é** a opção B, que é
- * o que este adaptador implementa; a opção C é o «Fallback 2» do
- * `docs/tecnica/03` §4.5 e não aparece no ADR. A conclusão não muda — este
- * ficheiro não contradiz nem substitui o ADR-003 — mas a razão era falsa, e uma
- * razão falsa a sustentar uma conclusão certa é um defeito, porque o próximo
- * leitor confia nela.
- *
- * É por isso que a porta (`services/com/src/port/contrato.ts`) e o repo-base
- * (`services/com/src/repo-base/`) **não** vivem aqui: nada neles muda entre a opção B e a
- * C, e é onde está o valor que sobrevive à decisão. O que está neste ficheiro é
- * o que a opção B custa.
+ * A porta (`services/com/src/port/contrato.ts`) e o repo-base
+ * (`services/com/src/repo-base/`) **não** vivem aqui: não dependem do registo
+ * que estiver atrás delas.
  *
  * ## O que este adaptador faz hoje
  *
- * **Sete dos doze métodos estão ligados** (KAM-178): os três do catálogo
- * (KAM-043) mais o `requestOwnerConfirmation`, o `transition`, o `getOrder` e o
- * `listOrders`. Os outros cinco devolvem `NOT_IMPLEMENTED` — cada um com o
- * ticket dono escrito em `docs/com/port-coverage.md`, e cada um com um teste
- * que falha no dia em que a implementação chegar sem o teste de isolamento ao
- * lado (critério 6 do KAM-042).
+ * **Onze dos doze métodos estão ligados**: os três do catálogo (KAM-043), as
+ * quatro reservas (KAM-045), e o `requestOwnerConfirmation`, o `transition`, o
+ * `getOrder` e o `listOrders` (KAM-178). A tabela está em
+ * `docs/com/port-coverage.md`.
  *
- * **Quatro são as reservas e esperam pelo KAM-045.** O quinto é o `createOrder`,
- * e o credor dele não é um ticket de implementação: é uma **decisão** sobre o
- * §3.39 que ninguém tomou, e está escrita no comentário desse método abaixo. A
+ * O que falta é o `createOrder`, que devolve `NOT_IMPLEMENTED`, e o credor dele
+ * não é um ticket de implementação: é uma **decisão** sobre o §3.39 que ninguém
+ * tomou (dívida 180), e está escrita no comentário desse método abaixo. A
  * *saga* do §6.3 **existe e serve-se** — pela API interna (`../../api/interna.ts`),
  * que é a superfície do COM e não a porta.
  *
@@ -59,12 +36,8 @@
  *   3. nenhuma consulta ao Registo sai sem `merchant_id = $1` — e isso é do
  *      repo-base, que recusa a consulta que não o nomeie (critério 4).
  *
- * **Não importa o SDK do Medusa**, e aqui dentro ainda não há nenhum import
- * porque o que falta é a ratificação e não o pacote. O que a máquina verifica é
- * outra coisa, e a distinção é da revisão adversarial: o `lint_arch medusa`
- * recusa um `@medusajs/*` **fora** de `services/com/` — o dia em que este
- * ficheiro importar o SDK, nenhum *gate* o impede, porque é ele o dono. A
- * ausência de hoje é uma escolha, não uma propriedade imposta.
+ * As colunas `medusa_*` que este adaptador ainda lê e escreve apagam-se no
+ * KAM-417 (critérios 3 e 4), e até lá o `merchant_id` continua a ser exigido.
  */
 
 import {
@@ -392,7 +365,7 @@ function emMinorDoAtributo(valor: unknown): bigint | null {
   throw new TypeError("preco_minor nao e um inteiro em unidade menor");
 }
 
-/** O nome do módulo custom do Medusa que a opção B exige (§3.3). */
+/** O nome do módulo `merchant` do §3.3. Sai com as colunas `medusa_*` (KAM-417). */
 export const MODULO_MERCHANT = "merchant";
 
 /** O que o adaptador precisa que lhe dêem. */
@@ -428,11 +401,9 @@ export interface Dependencias {
    */
   readonly reservarNaCriacao?: boolean;
   /**
-   * A autoridade do stock. **Ausente na Fase 0**, e é dito.
-   *
-   * Ver a `AutoridadeDeStock` do `create_order.ts`: a `offer_terms` não tem
-   * coluna de quantidade e o Registo da opção B não existe em `infra/compose/`.
-   * Credor: **KAM-045**.
+   * A autoridade do stock. Opcional: sem ela, o `createOrder` da *saga* não
+   * confere quantidades. Ver a `AutoridadeDeStock` do `create_order.ts`; a
+   * fonte são as colunas de quantidade da `offer_terms` (revisão `0033`, KAM-045).
    */
   readonly stockDisponivel?: AutoridadeDeStock;
   /**
@@ -552,19 +523,18 @@ export async function comRegisto<T>(
 }
 
 /**
- * O adaptador da opção B.
+ * O adaptador do registo próprio.
  *
- * Os doze métodos verificam o `ctx` e devolvem `NOT_IMPLEMENTED`. **A
- * verificação não é cerimónia:** sem ela, um chamador que montasse o `ctx` mal
- * só descobria o defeito no dia em que a implementação chegasse, e descobria-o
- * como um resultado errado em vez de uma excepção. Com ela, o primeiro teste do
- * KAM-043 já corre contra a barreira que vai existir.
+ * Os doze métodos verificam o `ctx` antes de tudo o resto, incluindo o
+ * `createOrder`, o único que devolve `NOT_IMPLEMENTED`. **A verificação não é
+ * cerimónia:** sem ela, um chamador que montasse o `ctx` mal descobria-o como um
+ * resultado errado em vez de uma excepção.
  *
- * A resolução do `merchant_id` **não** corre nos métodos vazios: custava uma ida
+ * A resolução do `merchant_id` **não** corre no método vazio: custava uma ida
  * à base para devolver um erro que não depende dela. Corre no `comRegisto`, que
  * é por onde cada implementação entra, e prova-se no seu próprio teste.
  */
-export function adaptadorMedusa(
+export function adaptadorRegisto(
   deps: Dependencias,
   agora: Relogio = RELOGIO_DO_SISTEMA,
 ): CommerceRegistry {
@@ -1096,7 +1066,7 @@ export interface OperacoesDoCom {
 const MERCHANT_QUE_O_CANAL_NAO_LE = "sem-merchant:leitura-do-canal";
 
 /**
- * As operações do COM, montadas sobre o adaptador da opção B.
+ * As operações do COM, montadas sobre o adaptador do registo próprio.
  *
  * **O `abrir` da *saga* é `comRegisto` chamado outra vez**, e é o que lhe dá as
  * duas transacções do §6.3: cada chamada entra num `comTenant` novo, que
@@ -1142,7 +1112,7 @@ export function operacoesDoCom(
       }
     },
   });
-  const porta = adaptadorMedusa(deps, agora);
+  const porta = adaptadorRegisto(deps, agora);
   return {
     porta,
 

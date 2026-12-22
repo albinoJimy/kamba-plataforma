@@ -17,7 +17,7 @@
  *     owner_confirmation.ts o fluxo do dono para itens críticos
  *
  * **Uma operação é método da porta `CommerceRegistry`** — a `transition` —, e o
- * adaptador (`../adapters/medusa/`) é que a liga; o `mirror` é a primitiva de
+ * adaptador (`../adapters/registo_proprio/`) é que a liga; o `mirror` é a primitiva de
  * escrita que a `createOrder` do **KAM-046** vai usar, e não a `createOrder`.
  * As outras não estão na porta e não vão estar: o dicionário §3.39 fecha-a em
  * doze métodos, pinados por `port.contrato.test.ts`.
