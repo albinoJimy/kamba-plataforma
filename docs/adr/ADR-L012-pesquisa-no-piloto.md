@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aceite |
+| Estado | Aceite; a **Decisão 3 substituída** a 2026-12-22 (ver a Decisão 3). As Decisões 1 e 2 mantêm-se |
 | Data | 2026-11-16 |
 | Ticket | KAM-199 — Activação do *eval-gate* de pesquisa e troca do modelo de embeddings |
 | Âmbito | Local (ver [`README.md`](README.md)): as três perguntas que o KAM-064 deixou ao fundador em [`../evidencia/KAM-064.md`](../evidencia/KAM-064.md) §4. Não acrescenta contexto exigido ao *ruleset* de `main`, não muda o `ci/thresholds.yaml` nem o `needs` do agregador, e não decide o modelo de embeddings: adia-o, com o credor escrito |
@@ -58,6 +58,8 @@ são dados ligados a sujeitos, e a C pedia base legal e consentimento específic
 KAM-064 §3.
 
 ## Decisão 3 — O `kamba-embed`: opção A, só lexical no Piloto
+
+> **Substituída a 2026-12-22.** O fundador aceitou a decisão 5 da [ANALISE-56](../analises/ANALISE-56-fluxo-de-vendas-vendedor.md) §8.2 («Aceito as 11»): a pesquisa híbrida entra em P pelo [KAM-415](../../specs/tickets/KAM-415.md), num destino autorizado pelo ADR-008 **(a confirmar por parecer)**. O texto abaixo fica como registo da decisão de 2026-11-16. As Decisões 1 (o *eval-gate* em aviso) e 2 (o relatório de *tokens*) não mudam.
 
 **O Piloto fica em modo lexical, e o vector não se liga.** O `kamba-embed`
 continua `por_decidir` em `llm/aliases.yaml`, e o AGR não passa a

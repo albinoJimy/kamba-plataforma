@@ -608,7 +608,9 @@ INDICE. Não é uma proposta; as decisões abaixo são o que ela deixa em aberto
 
 ### 8.2 Decisões em aberto
 
-Cada uma tem opções e a recomendada marcada *proposta*. Nenhuma está decidida.
+> **Nota de decisão (2026-12-22).** O fundador respondeu «Aceito as 11»: as onze decisões abaixo ficam decididas **como estão propostas**. A 5 e a 10 continuam **(a confirmar por parecer)**, e a 7 mantém a ressalva do texto do recibo. O texto abaixo fica como foi escrito para a pergunta; cada ticket dependente (KAM-390, KAM-394, KAM-395, KAM-398, KAM-402, KAM-407, KAM-414, KAM-415, KAM-416) tem a decisão escrita, e o ADR-L012 tem a Decisão 3 marcada como substituída.
+
+Cada uma tem opções e a recomendada marcada *proposta*. Nenhuma estava decidida à data da análise.
 
 1. **§13.1 — onde vive o stock.** (a) integração com ERP; (b) folha de cálculo ou CSV primeiro,
    ERP depois; (c) só o painel. *Proposta:* (b). O KAM-390 entrega o painel e o CSV; o ERP espera
@@ -705,3 +707,4 @@ que a lista cobre o documento-fonte. Isso conferiu-o a revisão adversarial (§4
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
 | 1.0 | Dezembro 2026 | Primeira versão (KAM-382): 323 requisitos, a matriz verificada contra a `publico/main` `1b32cdf0` e corrigida pela revisão adversarial, os tickets KAM-383 a KAM-416 e onze decisões para o fundador. | Equipa KAMBÁ (redigido por agente) |
+| 1.1 | Dezembro 2026 | Nota de decisão no §8.2: o fundador aceitou as onze decisões como propostas a 2026-12-22 («Aceito as 11»); a medição não muda. | Equipa KAMBÁ (redigido por agente) |
