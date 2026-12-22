@@ -20,7 +20,7 @@ import { test } from "node:test";
 import { SQL_SANCOES_DO_TENANT_APP } from "@kamba/core-ts/trust";
 
 import type { ClienteSql, Ctx } from "../src/port/index.ts";
-import { comRegisto, operacoesDoCom, type Dependencias } from "../src/adapters/medusa/index.ts";
+import { comRegisto, operacoesDoCom, type Dependencias } from "../src/adapters/registo_proprio/index.ts";
 import {
   SQL_CANAL_DO_PAINEL,
   SQL_NIVEL_DO_TENANT,
