@@ -55,8 +55,8 @@ import re
 from typing import Final
 
 # **Este modulo importa o `apoio`, a `leitura` e os `textos` do Vendedor, e nenhum
-# deles importa este.** E a regra que mantem o pacote sem ciclo: quem precisa de uma
-# peca do modo degradado (o `classify`, em `classificacao.py`) faz o *import* **no
+# deles importa este no topo.** E a regra que mantem o pacote sem ciclo: quem precisa de uma
+# peca do modo degradado (o `classify`, em `classificacao.py`; o `_opcao_do_turno`, em `apoio.py`) faz o *import* **no
 # corpo da funcao**, que e o idioma da casa (ver o `_valores_derivados` do
 # `metricas.py` e o `pediu_cancelamento` da `leitura.py`). Os nos do sub-grafo entram no grafo pelo `grafo.py`, que
 # junta as duas tabelas — e nao pelo `NOS_DO_GRAFO`, que e do `nos.py`.

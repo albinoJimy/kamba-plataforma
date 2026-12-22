@@ -69,6 +69,7 @@ from kamba_agr.verticais.servicos.fakes import (
 )
 from kamba_agr.verticais.vendedor import encaminhadores as enc_vendedor
 from kamba_agr.verticais.vendedor import nos as nos_vendedor
+from kamba_agr.verticais.vendedor import passagem
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START
 
@@ -145,7 +146,7 @@ class Handoff:
         self, *, handoff_id, tenant_id, contact_id, conversation_id, motivo, resumo, mensagem=""
     ) -> str:
         if not self.disponivel:
-            raise nos_vendedor.HandoffIndisponivel("HND em baixo")
+            raise passagem.HandoffIndisponivel("HND em baixo")
         self.abertos[handoff_id] = self.abertos.get(handoff_id, 0) + 1
         self.motivos.append(motivo)
         return f"ext-{handoff_id[:8]}"

@@ -2,8 +2,8 @@
 a leitura do turno, a chamada as tools com repeticao e aviso, e os motivos de
 passagem a pessoa.
 
-Nao ha aqui decisao de nenhuma etapa da venda. Um nome que so uma etapa usa vive
-no ficheiro dela.
+Nao ha aqui decisao de nenhuma etapa da venda: uma regra de uma etapa vive no
+ficheiro dela.
 """
 
 from __future__ import annotations

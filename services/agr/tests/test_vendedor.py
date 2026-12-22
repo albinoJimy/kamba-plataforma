@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import asyncio
 import unittest
+from pathlib import Path
 from typing import Any
 
 from apoio import invocacao_crua
@@ -525,6 +526,19 @@ class TestEncaminhadores(unittest.TestCase):
 
 
 class TestTextosEstaticos(unittest.TestCase):
+    def test_os_textos_do_vendedor_vivem_todos_no_textos(self) -> None:
+        """As varreduras aos `MSG_*` leem o `textos.py`: um noutra etapa escapava-lhes (KAM-427)."""
+        import re
+
+        pasta = Path(textos_do_vendedor.__file__).parent
+        fora = [
+            f"{f.name}: {m}"
+            for f in sorted(pasta.glob("*.py"))
+            if f.name != "textos.py"
+            for m in re.findall(r"^MSG_\w+", f.read_text(encoding="utf-8"), re.M)
+        ]
+        self.assertEqual(fora, [])
+
     def test_nenhum_texto_estatico_leva_digitos(self) -> None:
         """Saem pela linha 34, ao lado do `validate`: um numero aqui nao e visto."""
         import re
