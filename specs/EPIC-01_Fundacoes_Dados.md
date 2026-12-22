@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Fundações e Dados |
-| Versão | 1.85 |
+| Versão | 1.84 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/06_Dados_Eventos_Analytics.md`, `../docs/tecnica/08_Seguranca_Conformidade.md`, `../docs/tecnica/09_Topologia_Operacao_Escala.md` |
@@ -145,6 +145,7 @@ KAM-144.
 | [KAM-350](tickets/KAM-350.md) | Uma migração de um ramo por fundir chegou à base de `staging`: o `aplicar` recusa o que não está em `publico/main`, e as contagens à mão que se derivam | fix | S | P1 | KAM-272 |
 | [KAM-352](tickets/KAM-352.md) | Um id de contador, a palavra com dois sentidos, o texto copiado e a recusa muda chegaram ao cliente: quatro verificações automáticas, em aviso | chore | M | P1 | KAM-345, KAM-348 |
 | [KAM-418](tickets/KAM-418.md) | Os gates 4 e 8 levam 17 e 22 min num *job* cada: partir cada um em *jobs* paralelos, com os mesmos ensaios e o mesmo critério | chore | M | P1 | KAM-002, KAM-305 |
+| [KAM-419](tickets/KAM-419.md) | As contagens do backlog geram-se com `make backlog-sync` e as emendas passam a fragmentos de versão sem número | chore | M | P1 | — |
 | [KAM-420](tickets/KAM-420.md) | O ensaio do contacto da encomenda procura «999» num uuid aleatório, e avermelha o *gate* 8 ao acaso | fix | S | P1 | KAM-002 |
 
 ---
@@ -263,4 +264,5 @@ KAM-144.
 | 1.82 | Dezembro 2026 | Escrita como 1.80 e renumerada para 1.82 na integração, depois do KAM-345 e do KAM-350. **KAM-352** acrescentado e entregue no mesmo PR, pela decisão do fundador de 2026-12-14 sobre a E4 da estrutura anti-bloqueio do cliente: quatro verificações do fluxo (ids de contador, registo dos textos, palavras com dois sentidos, recusas sem registo), em aviso no gate 3c, com canário. O `Bloqueia` do KAM-345 e do KAM-348 ganha o KAM-352. | Equipa KAMBÁ |
 | 1.83 | Dezembro 2026 | **KAM-345:** o título passa de «dez» a «treze padrões», com a extensão P11–P13 do ADR-L015 aprovada pelo fundador a 2026-12-18 (verticais como configuração: KAM-373, KAM-374 e KAM-375). | Equipa KAMBÁ (redigido por agente) |
 | 1.84 | Dezembro 2026 | **KAM-418** acrescentado e entregue no mesmo PR, por decisão do fundador de 2026-12-22: os *gates* 4 e 8 em *jobs* paralelos, sem tirar ensaio e sem mudar critério nem *ruleset*. O `Bloqueia` do KAM-002 e do KAM-305 ganha o KAM-418. | Equipa KAMBÁ (redigido por agente) |
-| 1.85 | Dezembro 2026 | **KAM-420** acrescentado e entregue no mesmo PR: a asserção adversarial do ensaio do contacto da encomenda procura o telefone inteiro e não o «999» de um uuid aleatório. O `Bloqueia` do KAM-002 ganha o KAM-420. | Equipa KAMBÁ (redigido por agente) |
+
+> **Tabela congelada na 1.84.** Desde o KAM-419, cada alteração deste documento regista-se num fragmento de versão sem número, um ficheiro por alteração, em `specs/versoes/specs/EPIC-01_Fundacoes_Dados/`; o cabeçalho fica nesta versão. A regra está em `.claude/rules/fabrica.md`.

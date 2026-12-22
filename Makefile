@@ -114,7 +114,7 @@ PACOTES_NODE := packages/contracts packages/core-ts services/gwy \
 
 export PYTHONPATH := $(PYTHONPATH_ALL)
 
-.PHONY: bootstrap build check ci ci-1 ci-11 ci-2 exige-pnpm exige-suites \
+.PHONY: backlog-sync bootstrap build check ci ci-1 ci-11 ci-2 exige-pnpm exige-suites \
         ci-3 ci-4 ci-5 ci-6 ci-7 ci-8 ci-9 \
         ci-waivers clean coverage-node coverage-python doctor down help \
         hooks lint-arch lint-branch lock lock-check lock-verify logs \
@@ -931,6 +931,11 @@ chatwoot-spike:
 
 ## canon-lint: o gate 3b pelo nome que o ticket lhe da (igual a ci-3b)
 canon-lint: ci-3b
+
+## backlog-sync: reescreve as contagens copiadas do §4 do specs/INDICE.md (§1, §3.1,
+## TOTAL, README, prosa do EPIC-07); o gate 3c pede-o quando divergem (KAM-419)
+backlog-sync:
+	@$(PYTHON) -c "import sys; sys.path.insert(0, 'tools'); from lint_backlog.cli import main; sys.exit(main(['--root', '$(ROOT)', 'sync']))"
 
 ## dict-export: regenera canon/dicionario.yaml a partir do dicionario (§3)
 dict-export:

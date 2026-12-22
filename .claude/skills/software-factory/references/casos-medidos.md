@@ -94,8 +94,10 @@ reclamado, e foi preciso o título para o ver. O `ls-remote` fica para os ramos 
 pasta de um *worktree* e o `git worktree list` guardam o nome antigo — quem diz a verdade é o
 `.git/worktrees/<nome>/HEAD`.
 
-O mesmo vale para as contagens, para o número da próxima linha de «Controlo de versões» e
-para a dispensa que vais pagar: lêem-se da base, não do teu ficheiro. Uma delas pode já ter
+O mesmo vale para o número da próxima linha de «Controlo de versões» de um documento que
+ainda não congelou e para a dispensa que vais pagar: lêem-se da base, não do teu ficheiro (as
+contagens do backlog geram-se com `make backlog-sync`, e os documentos congelados levam
+fragmentos sem número, desde o KAM-419). Uma delas pode já ter
 sido paga por outro ticket, e então a tua correcção é uma declaração morta.
 
 **E o número mais alto espera pelo mais baixo.** A numeração do §4 tem de ser contígua em
@@ -260,14 +262,16 @@ ticket de código com e sem a ferramenta, e comparar idas e voltas e achados.
 
 - **Contagens e tabelas-resumo.** «20 ADRs», o total de tickets, «11 epics», os totais por
   epic e as linhas de controlo de versões. Uma contagem desactualizada é a assinatura típica de
-  uma alteração feita a meio — e desde o KAM-158 há um linter que a apanha.
+  uma alteração feita a meio — e desde o KAM-158 há um linter que a apanha. Desde o KAM-419 as
+  do backlog reescrevem-se com `make backlog-sync`, e as emendas dos documentos congelados são
+  fragmentos sem número, que não colidem.
 - **`ci/thresholds.yaml` e o `Makefile`.** Um pacote Node novo entra no `PACOTES_NODE` **e** no
   `ci/thresholds.yaml`; um ficheiro que nenhum estrato classifique falha o gate 4 de propósito,
   e o `coverage_gate` injecta a 0% o que nenhum relatório mediu.
 
 Os ficheiros de registo (`Makefile`, `.github/workflows/ci.yaml`, `docs/ci.md`,
-`specs/INDICE.md`, tabelas de versões) são a **excepção consentida** à primeira caixa: colidem
-sempre, as colisões são mecânicas, e resolve-as quem integra — **com os números que a fila de
+`specs/INDICE.md`, tabelas de versões dos documentos que ainda não congelaram) são a
+**excepção consentida** à primeira caixa: colidem sempre, as colisões são mecânicas, e resolve-as quem integra — **com os números que a fila de
 fecho dá** (§1.7), e não com o «seguinte» de cabeça: a 2026-11-08 dois PRs foram mandados para
 a «versão seguinte» do dicionário, e a seguinte de um era a do outro. A cadeia do alembic **não**
 é desta excepção: uma revisão nova por fundir de cada vez, que é o limite que o `lote.py` aplica. Quando houver mais do que um

@@ -745,3 +745,5 @@ Não fazem parte do cânone até aprovação.
 | 1.4 | Outubro 2026 | KAM-140: §8.1 — a assinatura de `consent_event` escrevia `contact`, `ts` e `channel`, que não são os nomes de nenhuma das cinco formas do conjunto; passa a remeter para `10` §7.2. §4.2 (PAY) — «só consumer de `payment.confirmed`» era a quinta afirmação de exclusividade, e o ticket só nomeava quatro. | Equipa KAMBÁ |
 | 1.5 | Novembro 2026 | KAM-113: §10 remete para o runbook de resposta a incidentes (`docs/seguranca/resposta_incidentes.md`), que passa a ser o conteúdo do RB-K10. Nenhum prazo nem exemplo do §10 muda. | Equipa KAMBÁ |
 | 1.6 | Dezembro 2026 | KAM-274: uma frase no §8.3.1, autorizada pelo fundador a 2026-12-01, a dizer que a regra tem uma excepção só de `staging` e a remeter para o ADR-L013 (h). | Equipa KAMBÁ |
+
+> **Tabela congelada na 1.6.** Desde o KAM-419, cada alteração deste documento regista-se num fragmento de versão sem número, um ficheiro por alteração, em `specs/versoes/docs/tecnica/08_Seguranca_Conformidade/`; o cabeçalho fica nesta versão. A regra está em `.claude/rules/fabrica.md`.

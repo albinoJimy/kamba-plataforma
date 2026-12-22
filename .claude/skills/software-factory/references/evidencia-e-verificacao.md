@@ -282,7 +282,8 @@ A estação 1.5 do `SKILL.md` corre esta lista antes da revisão independente:
 [ ] Afirmações novas têm estado de verificação (CONFIRMADO / INDÍCIO / NÃO VERIFICADO)
 [ ] Nomes usados são os do dicionário; nomes novos estão lá, marcados como proposta
 [ ] Nenhum documento vizinho ficou a contradizer este (procurado com Grep, não de memória)
-[ ] Contagens, totais, tabelas-resumo e linha de controlo de versões actualizados
+[ ] Tabelas-resumo actualizadas; `make backlog-sync` corrido; fragmento de versão (documento
+    congelado) ou linha de versão (os outros) escrito
 [ ] Compila e os testes do componente passam
 [ ] Nenhuma alteração acidental no diff — lê o `git diff`, não confies na memória
 [ ] Tratamento de erro adequado; fail-closed onde a governação o exige

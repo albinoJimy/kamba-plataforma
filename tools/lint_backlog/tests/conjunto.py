@@ -121,6 +121,8 @@ class Conjunto:
     versoes: dict[str, list[str]] = field(default_factory=dict)
     #: `{caminho relativo: versao do cabecalho}`.
     cabecalhos: dict[str, str] = field(default_factory=dict)
+    #: `{caminho relativo: versao}` das tabelas congeladas (KAM-419).
+    congelada: dict[str, str] = field(default_factory=dict)
     #: Texto a acrescentar ao fim do ficheiro de um epic (para o tornar ilegivel).
     extra_no_epic: dict[int, str] = field(default_factory=dict)
     #: Conteudo bruto de `ci/backlog-allow.yaml`, ou `None` para nao o escrever.
@@ -161,9 +163,12 @@ class Conjunto:
         corpo = '\n'.join(
             f'| {v} | Outubro 2026 | Emenda de teste. | Equipa KAMBÁ |'
             for v in linhas)
+        marca = (f'\n> **Tabela congelada na {self.congelada[caminho]}.** As '
+                 'alterações seguintes vão para fragmentos.\n'
+                 if caminho in self.congelada else '')
         return ('\n## Controlo de versões\n\n'
                 '| Versão | Data | Descrição | Autor |\n|---|---|---|---|\n'
-                f'{corpo}\n')
+                f'{corpo}\n{marca}')
 
     def _indice(self) -> str:
         linhas = [

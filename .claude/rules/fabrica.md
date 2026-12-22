@@ -25,9 +25,16 @@ dependem de haver ticket. Origem: KAM-316.
   novo entra no dicionário marcado como proposta, antes de entrar num ticket;
   `canon/dicionario.yaml` é gerado dele e regenera-se com `make dict-export`.
 - **Documentos formais** levam tabela de cabeçalho, tabela de aprovação e controlo de
-  versões; uma alteração relevante acrescenta linha de versão. O gate 3c lê o
-  «Controlo de versões» de cada documento, e um documento novo sem ele entra numa
-  dispensa de `ci/backlog-allow.yaml` com prazo — que é dívida, não conformidade.
+  versões; uma alteração relevante acrescenta um **fragmento de versão**: um ficheiro
+  novo, sem número, em `specs/versoes/<documento sem .md>/KAM-NNN-<slug>.md`, com
+  `ticket`, `data` e `autor` ou `aprovacao` (KAM-419). Vale nos documentos de tabela
+  congelada — `specs/INDICE.md`, os epics, `docs/ci.md`, `docs/lint-bloco.md` e
+  `docs/tecnica/` —, que o dizem por baixo da tabela; nos outros, a linha de versão
+  continua. As contagens copiadas do §4 (§1, §3.1, TOTAL, `README.md`, prosa do
+  EPIC-07) não se escrevem à mão: **`make backlog-sync`**. O gate 3c lê o
+  «Controlo de versões» de cada documento e os fragmentos, e um documento novo sem
+  tabela entra numa dispensa de `ci/backlog-allow.yaml` com prazo — que é dívida,
+  não conformidade.
 
 ## Git e PRs
 

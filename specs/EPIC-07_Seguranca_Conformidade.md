@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Segurança e Conformidade |
-| Versão | 1.99 |
+| Versão | 1.98 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/08_Seguranca_Conformidade.md` |
@@ -2117,7 +2117,7 @@ O `../docs/seguranca/validar.py` é a **única verificação por máquina** dos 
 assert len(KAM) == 138 and len(ADR) == 20 and len(DEC) == 13, (len(KAM), len(ADR), len(DEC))
 ```
 
-O *backlog* tem 419 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
+O *backlog* tem 420 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
 
 ```text
 AssertionError: (143, 20, 13)
@@ -3092,4 +3092,5 @@ Testes: os da excepção no núcleo e no AGR, e a conversa em staging depois da 
 | 1.96 | Dezembro 2026 | A contagem viva do backlog na nota do `assert` passa a **416**, com o KAM-382 a KAM-416 (ANALISE-56). | Equipa KAMBÁ (redigido por agente) |
 | 1.97 | Dezembro 2026 | Escrita como 1.96 e renumerada na integração, depois do KAM-382 a KAM-416 (#509). A contagem viva do backlog na nota do `assert` passa a **417**, com o KAM-417 (EPIC-04). | Equipa KAMBÁ (redigido por agente) |
 | 1.98 | Dezembro 2026 | Escrita como 1.96 e renumerada na integração, depois do KAM-417 (#508). A contagem viva do backlog na nota do `assert` passa a **418**, com o KAM-418 (EPIC-01). | Equipa KAMBÁ (redigido por agente) |
-| 1.99 | Dezembro 2026 | A contagem viva do backlog na nota do `assert` passa a **419**, com o KAM-420 (EPIC-01). | Equipa KAMBÁ (redigido por agente) |
+
+> **Tabela congelada na 1.98.** Desde o KAM-419, cada alteração deste documento regista-se num fragmento de versão sem número, um ficheiro por alteração, em `specs/versoes/specs/EPIC-07_Seguranca_Conformidade/`; o cabeçalho fica nesta versão. A regra está em `.claude/rules/fabrica.md`.

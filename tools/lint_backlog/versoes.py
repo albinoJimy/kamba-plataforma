@@ -43,6 +43,11 @@ CAMPO_EM_TABELA = re.compile(r'^\|\s*Versão\s*\|\s*(\d+\.\d+)\s*\|', re.M)
 #: Campo de versao em texto corrido (`specs/INDICE.md`).
 CAMPO_EM_TEXTO = re.compile(r'^\*\*Versão do conjunto:\*\*\s*(\d+\.\d+)', re.M)
 
+#: A tabela congelada (KAM-419): a frase que fica logo a seguir a ultima linha
+#: e diz em que versao parou. Daí em diante as alteracoes vao para fragmentos
+#: (`fragmentos.py`), e uma linha nova na tabela e achado.
+CONGELADA = re.compile(r'^> \*\*Tabela congelada na (\d+\.\d+)\.\*\*', re.M)
+
 #: Onde se procura.
 PADROES = ('specs/**/*.md', 'docs/**/*.md', 'README.md')
 #: Registos datados: ficam de fora por inteiro (ver o *docstring*).
@@ -64,6 +69,33 @@ class Controlo:
     cabecalho: str | None
     #: Como o cabecalho esta escrito: `'tabela'`, `'texto'` ou `None`.
     forma: str | None
+    #: A versao em que a tabela congelou, ou `None` se ainda cresce.
+    congelada: str | None = None
+    #: A maior `| N.M |` do cabecalho da tabela ao fim do ficheiro. Difere da
+    #: `ultima` quando ha linhas fora da tabela: uma linha em branco parte-a, e
+    #: o que vem depois deixa de ser lido (o `docs/ci.md` teve assim 42 linhas,
+    #: da 1.46 a 1.87, que nenhum gate conferia, ate ao KAM-419).
+    maxima_no_resto: tuple[int, int] | None = None
+    #: Quantas linhas `| N.M |` estao escritas por baixo da frase de
+    #: congelamento. Qualquer uma e achado, seja qual for o numero: uma `1.2`
+    #: por baixo de uma tabela congelada na 1.83 nao e da tabela e a sequencia
+    #: nao a ve (revisao adversarial do KAM-419).
+    linhas_depois_da_frase: int = 0
+
+    @property
+    def descongelada(self) -> bool:
+        """Congelada, e com uma linha de versao depois da que congelou.
+
+        Conta tambem uma linha escrita depois da frase de congelamento, que ja
+        nao e da tabela e que a sequencia nao ve.
+        """
+        if self.congelada is None:
+            return False
+        if self.linhas_depois_da_frase:
+            return True
+        maior = max(self.versoes + ((self.maxima_no_resto,)
+                                    if self.maxima_no_resto else ()))
+        return f'{maior[0]}.{maior[1]}' != self.congelada
 
     @property
     def ultima(self) -> str:
@@ -154,10 +186,22 @@ def ler_documento(caminho: Path, raiz: Path) -> Controlo | None:
             f'(`| Versão | {em_tabela.group(1)} |` e `**Versão do conjunto:** '
             f'{em_texto.group(1)}`); nao se adivinha qual manda')
     campo = em_tabela or em_texto
+    congeladas = CONGELADA.findall(texto)
+    frase = CONGELADA.search(texto)
+    if len(congeladas) > 1:
+        raise ControloIlegivel(
+            f'{rel}: tem {len(congeladas)} frases «Tabela congelada na …»; a '
+            'tabela congela uma vez')
     return Controlo(
         ficheiro=rel, versoes=versoes,
         cabecalho=campo.group(1) if campo else None,
-        forma=('tabela' if em_tabela else 'texto' if em_texto else None))
+        forma=('tabela' if em_tabela else 'texto' if em_texto else None),
+        congelada=congeladas[0] if congeladas else None,
+        maxima_no_resto=max(
+            ((int(a), int(b)) for a, b in
+             LINHA_DE_VERSAO.findall(texto[achado.start():])), default=None),
+        linhas_depois_da_frase=(len(LINHA_DE_VERSAO.findall(texto[frase.end():]))
+                                if frase else 0))
 
 
 def ficheiros(raiz: Path, padroes=PADROES) -> list[Path]:
