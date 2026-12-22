@@ -83,6 +83,7 @@ export {
   SQL_ALTERAR_OFERTA,
   SQL_AUDITAR,
   SQL_COTACAO_VALIDA,
+  SQL_DECLARAR_STOCK,
   SQL_EMITIR,
   SQL_LISTAR_OFERTAS,
   SQL_OFERTA_DO_PAINEL,
@@ -97,9 +98,11 @@ export {
   MOEDA_DE_APRESENTACAO,
   PREFIXO_A_PARTIR_DE,
   SEPARADOR_DE_MILHARES,
+  SEM_STOCK,
   SUFIXO_DA_MOEDA,
   TEXTO_SOB_CONSULTA,
   avisosDaOferta,
+  esgotada,
   formatarMinor,
   precoDisplay,
   precoTipoEfectivo,
@@ -146,3 +149,33 @@ export {
   validarRascunho,
   vistaDaOfertaCompleta,
 } from "./produtos.ts";
+
+export {
+  BYTES_MAXIMOS_DA_FOLHA,
+  CATEGORIAS_DA_FOLHA,
+  COLUNAS_DA_FOLHA,
+  LINHAS_MAXIMAS_DA_FOLHA,
+  MODELO_DA_FOLHA,
+  RECUSAS_DA_FOLHA,
+  RECUSAS_DA_LINHA,
+  lerFolha,
+  type LeituraDaFolha,
+  type LinhaDaFolha,
+  type LinhaRecusada,
+  type RecusaDaFolha,
+  type RecusaDaLinha,
+} from "./folha.ts";
+
+export {
+  ESPERAS_MS,
+  RECUSAS_AO_APLICAR,
+  VARIACAO_POR_CONFIRMAR_PCT,
+  importacoes,
+  type DependenciasDaImportacao,
+  type EstadoDaImportacao,
+  type Importacoes,
+  type LinhaPorImportar,
+  type PedidoDeImportacao,
+  type RecusaAoAplicar,
+  type RespostaDaImportacao,
+} from "./importacao.ts";

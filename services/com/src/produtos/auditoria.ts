@@ -103,6 +103,8 @@ export const ORIGENS = [
   // KAM-099: o dono a corrigir o preço no painel — o caso que o parágrafo acima
   // já dava como exemplo de origem distinta.
   "painel_do_dono",
+  // KAM-390: uma linha do CSV que o dono carregou.
+  "importacao_do_dono",
 ] as const;
 export type Origem = (typeof ORIGENS)[number];
 

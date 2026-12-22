@@ -16,13 +16,16 @@ segundo parametro esquecido: o unico tenant que esta consulta conhece e o da
 transaccao, e a transaccao so tem um. O ensaio de isolamento muta exactamente
 esta ligacao (`db/tests_produtos/test_indice.py`, `TestResposta`).
 
-## O que fica por entregar, dito
+## O stock e o alvo
 
-* **`disponivel`** e o filtro `stock_disp > 0` do §6.3 dependem do nivel de
-  stock, que a vista nao tem: o criterio 7 do KAM-051 esta bloqueado pelo D3 e
-  pelo KAM-045. O campo sai **`None`** — «nao sei» — e nao `True`, que afirmava
-  um stock que ninguem leu, nem `False`, que escondia o produto. Pela mesma
-  razao nao ha a segunda volta «com menos de 3, oferecer os indisponiveis».
+* **`disponivel`** le-se do `stock_nivel` da vista (KAM-390): `False` esgotado,
+  `True` com stock, e **`None`** — «nao sei» — quando o dono nao declarou
+  quantidade nenhuma.
+* **Os esgotados** passam para o fim com `esgotados_no_fim`: com tres disponiveis
+  nao saem, e com menos completam a resposta, que e o que o §6.3 manda («se o
+  filtro vivo deixar menos de 3, oferece os indisponiveis»). **Menos o que casa
+  melhor com a pergunta**, que fica no lugar dele: quem pede um artigo pelo nome
+  ouve «sem stock», e o carrinho nao leva outro produto por ele.
 * **O `alvo_preco_minor`** («250 mil» sem verbo, §5.2) so desempata: a ordem
   manda o `o_score`, e o alvo entra depois dele, pela distancia ao preco.
 
@@ -101,8 +104,8 @@ CAMPOS_DO_CONTRATO: Final = (
     "lido_em",
 )
 
-#: O valor de `disponivel` enquanto nao houver nivel de stock: desconhecido.
-DISPONIVEL_DESCONHECIDO: Final = None
+#: O `disponivel` de cada `stock_nivel` da vista. O que nao esta aqui e «nao sei».
+DISPONIVEL: Final = {"com_stock": True, "esgotado": False}
 
 #: O limiar, **local a transaccao** (`is_local = true`): morre no `COMMIT`.
 SQL_LIMIAR: Final = """
@@ -111,7 +114,8 @@ SQL_LIMIAR: Final = """
 
 #: A consulta do §6.3, com quatro diferencas: o tenant e o do contexto e nao um
 #: parametro; a vista e a `platform.v_oferta_viva` do KAM-051 (o `com.` do
-#: documento e ilustrativo); nao ha filtro de stock; e a ordem acaba no `v.sku`,
+#: documento e ilustrativo); o stock ordena em vez de filtrar (`ESGOTADOS_NO_FIM`); e
+#: a ordem acaba no `v.sku`,
 #: para que dois candidatos com o mesmo score e o mesmo preco saiam sempre pela
 #: mesma ordem. O `NULLS LAST` ja e a omissao de um `ASC` e esta escrito pela
 #: razao do `test_oferta_viva.py`: o `sob_consulta` tem `preco_minor` nulo, e um
@@ -122,7 +126,7 @@ SQL_LIMIAR: Final = """
 #: filtro) e o `alvo_preco_minor` (nulo = sem alvo).
 SQL_RESPOSTA: Final = """
   SELECT v.sku, c.o_product_ref AS product_ref, v.nome, v.preco_minor,
-         v.preco_tipo, v.lido_em, c.o_score
+         v.preco_tipo, v.lido_em, c.o_score, v.stock_nivel
     FROM idx.candidatos(NULLIF(current_setting('app.tenant_id', true), '')::uuid,
                         %s, %s, %s::halfvec) c
     JOIN platform.v_oferta_viva v
@@ -136,6 +140,23 @@ SQL_RESPOSTA: Final = """
    LIMIT 3
 """
 
+#: O primeiro termo da ordem com os esgotados no fim (KAM-390): `false` < `true`. O
+#: melhor candidato nao desce, esgotado ou nao.
+ESGOTADOS_NO_FIM: Final = "(v.stock_nivel = 'esgotado' AND v.o_score < m.melhor)"
+
+#: A consulta do §6.3 com esse termo. O `melhor` le-se das linhas ja filtradas (um
+#: produto por publicar que casasse melhor fazia descer o que o cliente ve em
+#: primeiro) e **antes** do keyset, e por isso e o mesmo em todas as paginas.
+SQL_COM_ESGOTADOS_NO_FIM: Final = f"""
+  WITH v AS ({SQL_RESPOSTA.split("   ORDER BY", 1)[0]}  )
+  SELECT v.sku, v.product_ref, v.nome, v.preco_minor, v.preco_tipo, v.lido_em,
+         v.o_score, v.stock_nivel, {ESGOTADOS_NO_FIM} AS no_fim
+    FROM v CROSS JOIN (SELECT max(o_score) AS melhor FROM v) m
+   WHERE true
+   ORDER BY {ESGOTADOS_NO_FIM}, v.o_score DESC, abs(v.preco_minor - %s::bigint) ASC NULLS LAST,
+            v.preco_minor ASC NULLS LAST, v.sku
+   LIMIT 3
+"""
 
 #: O maior `limite` que a avaliacao pode pedir: o `p_k` por omissao do
 #: `idx.candidatos` (§6.2). Acima dele a lista ja vem cortada pela funcao.
@@ -165,38 +186,49 @@ KEYSET_DA_PAGINA: Final = """     AND (-c.o_score,
 """
 
 
-def sql_resposta(limite: int = LIMITE_DA_RESPOSTA, *, com_keyset: bool = False) -> str:
+def sql_resposta(
+    limite: int = LIMITE_DA_RESPOSTA, *, com_keyset: bool = False, esgotados_no_fim: bool = False
+) -> str:
     """O `SQL_RESPOSTA` com outro `LIMIT` (avaliacao, KAM-064) e/ou keyset (KAM-356).
 
     A resposta ao cliente sao tres linhas (§6.3) e e sempre o `SQL_RESPOSTA`,
     o mesmo objecto. O executor do `golden_search` pede dez, para o
     `recall@10`, pela **mesma** consulta: a ordem e total (acaba no `sku`), e as
     tres primeiras de dez sao as tres da resposta. Com `com_keyset`, a consulta
-    ganha o predicado da paginacao antes do `ORDER BY`.
+    ganha o predicado da paginacao antes do `ORDER BY`. Com `esgotados_no_fim`
+    (KAM-390), a ordem **e** o keyset ganham o mesmo primeiro termo.
     """
     if isinstance(limite, bool) or not isinstance(limite, int) or not 1 <= limite <= LIMITE_MAXIMO:
         raise ValueError(f"limite fora de 1..{LIMITE_MAXIMO}: {limite!r}")
-    sql = SQL_RESPOSTA
+    sql = SQL_COM_ESGOTADOS_NO_FIM if esgotados_no_fim else SQL_RESPOSTA
     if com_keyset:
-        sql = sql.replace("   ORDER BY", f"{KEYSET_DA_PAGINA}   ORDER BY", 1)
+        keyset = KEYSET_DA_PAGINA
+        if esgotados_no_fim:
+            keyset = keyset.replace("(-c.o_score", f"({ESGOTADOS_NO_FIM}, -v.o_score", 1)
+            keyset = keyset.replace("> (%s::real", "> (%s::boolean, %s::real", 1)
+        sql = sql.replace("   ORDER BY", f"{keyset}   ORDER BY", 1)
     if limite != LIMITE_DA_RESPOSTA:
         sql = sql.replace(f"LIMIT {LIMITE_DA_RESPOSTA}\n", f"LIMIT {limite}\n", 1)
     return sql
 
 
-def codificar_cursor(o_score: float, preco_minor: int | None, sku: str) -> str:
+def codificar_cursor(
+    o_score: float, preco_minor: int | None, sku: str, *, no_fim: bool = False
+) -> str:
     """O cursor opaco de keyset: o `(o_score, preco_minor, sku)` da ultima linha.
+
+    Um `e` antes do `o_score` diz que a linha e das que passaram para o fim (KAM-390).
 
     Opaco e nao assinado: o `id` de um *quick-reply* e emitido por nos e o cliente
     nao o edita, e a consulta so ve a oferta viva do proprio tenant (RLS). A
     frescura trata-a o checkpointer, no no do grafo.
     """
-    bruto = f"{float(o_score)!r}|{'' if preco_minor is None else int(preco_minor)}|{sku}"
+    bruto = f"{'e' if no_fim else ''}{float(o_score)!r}|{'' if preco_minor is None else int(preco_minor)}|{sku}"
     return base64.urlsafe_b64encode(bruto.encode()).decode().rstrip("=")
 
 
-def descodificar_cursor(cursor: str) -> tuple[float, int | None, str] | None:
-    """O `(o_score, preco_minor, sku)` de um cursor, ou `None` se estiver corrompido.
+def descodificar_cursor(cursor: str) -> tuple[float, int | None, str, bool] | None:
+    """O `(o_score, preco_minor, sku, no_fim)` de um cursor, ou `None` se estiver corrompido.
 
     Um cursor malformado trata-se como ausente — e o no do grafo transforma isso
     em «a pesquisa expirou» (KAM-356); nunca rebenta a consulta.
@@ -205,7 +237,8 @@ def descodificar_cursor(cursor: str) -> tuple[float, int | None, str] | None:
         preenchido = cursor + "=" * (-len(cursor) % 4)
         bruto = base64.urlsafe_b64decode(preenchido.encode()).decode()
         score_s, preco_s, sku = bruto.split("|", 2)
-        return float(score_s), (int(preco_s) if preco_s else None), sku
+        no_fim = score_s.startswith("e")
+        return float(score_s.removeprefix("e")), (int(preco_s) if preco_s else None), sku, no_fim
     except (ValueError, binascii.Error, UnicodeDecodeError):
         return None
 
@@ -230,6 +263,17 @@ def _preco_minor(linha: Sequence[Any] | Mapping[str, Any]) -> int | None:
     return None if bruto is None else int(bruto)
 
 
+def _nivel(linha: Sequence[Any] | Mapping[str, Any]) -> str | None:
+    return linha["stock_nivel"] if isinstance(linha, Mapping) else linha[7]
+
+
+def _no_fim(linha: Sequence[Any] | Mapping[str, Any]) -> bool:
+    """So a consulta com os esgotados no fim traz a coluna."""
+    if isinstance(linha, Mapping):
+        return bool(linha.get("no_fim"))
+    return len(linha) > 8 and bool(linha[8])
+
+
 def _linha(linha: Sequence[Any] | Mapping[str, Any]) -> dict[str, Any]:
     if isinstance(linha, Mapping):
         sku, ref, nome = linha["sku"], linha["product_ref"], linha["nome"]
@@ -242,7 +286,7 @@ def _linha(linha: Sequence[Any] | Mapping[str, Any]) -> dict[str, Any]:
         "nome": nome,
         "preco_minor": preco,
         "preco_tipo": tipo,
-        "disponivel": DISPONIVEL_DESCONHECIDO,
+        "disponivel": DISPONIVEL.get(_nivel(linha) or ""),
         "fonte": FONTE,
         "lido_em": lido.isoformat() if hasattr(lido, "isoformat") else lido,
     }
@@ -271,6 +315,8 @@ class Procura:
     #: `procurar` corre em modo de paginacao (`pagina=True`); senao `False`/`None`.
     ha_mais: bool = False
     proximo_cursor: str | None = None
+    #: KAM-390: por linha, se passou para o fim por estar esgotada. O cursor leva-o.
+    no_fim: tuple[bool, ...] = ()
 
 
 def _mais_apertado(a: int | None, b: int | None) -> int | None:
@@ -293,6 +339,7 @@ def procurar(
     limite: int = LIMITE_DA_RESPOSTA,
     cursor_da_pagina: str | None = None,
     pagina: bool = False,
+    esgotados_no_fim: bool = False,
 ) -> Procura:
     """Normaliza a pergunta (§5.1) e devolve ate tres ofertas publicadas.
 
@@ -325,7 +372,9 @@ def procurar(
     # ha pagina seguinte sem um COUNT (as paginas sao de cinco, abaixo do tecto).
     posicao = descodificar_cursor(cursor_da_pagina) if (pagina and cursor_da_pagina) else None
     limite_sql = min(limite + 1, LIMITE_MAXIMO) if pagina else limite
-    sql = sql_resposta(limite_sql, com_keyset=posicao is not None)
+    sql = sql_resposta(
+        limite_sql, com_keyset=posicao is not None, esgotados_no_fim=esgotados_no_fim
+    )
     modelo_esperado: str | None = None
     pergunta: Normalizacao | None = None
     if qvec is None and vectorial is not None:
@@ -391,10 +440,10 @@ def procurar(
             restricoes.min_preco_minor,
         ]
         if posicao is not None:
-            # Os sete parametros do keyset, pela ordem dos `%s` de
-            # `KEYSET_DA_PAGINA`. O `alvo` do lado esquerdo e o mesmo do `ORDER BY`;
+            # Os sete parametros do keyset (oito com os esgotados no fim), pela
+            # ordem dos `%s` de `KEYSET_DA_PAGINA`. O `alvo` do lado esquerdo e o mesmo do `ORDER BY`;
             # a `dist` do cursor reconstroi-se dele, e um `preco` nulo e a sentinela.
-            ks_score, ks_preco, ks_sku = posicao
+            ks_score, ks_preco, ks_sku, ks_no_fim = posicao
             alvo = restricoes.alvo_preco_minor
             dist = (
                 abs(ks_preco - alvo)
@@ -405,6 +454,7 @@ def procurar(
                 restricoes.alvo_preco_minor,
                 MAXIMO_BIGINT,
                 MAXIMO_BIGINT,
+                *((ks_no_fim,) if esgotados_no_fim else ()),
                 -ks_score,
                 dist,
                 MAXIMO_BIGINT if ks_preco is None else ks_preco,
@@ -427,13 +477,17 @@ def procurar(
         ha_mais = len(linhas) > limite
         if mostradas:
             ultima = mostradas[-1]
-            proximo = codificar_cursor(_score(ultima), _preco_minor(ultima), _sku(ultima))
+            proximo = codificar_cursor(
+                _score(ultima), _preco_minor(ultima), _sku(ultima),
+                no_fim=_no_fim(ultima),
+            )
     return Procura(
         pergunta,
         tuple((_linha(linha), _score(linha)) for linha in linhas),
         MODO_LEXICAL if qvec is None else MODO_HIBRIDO,
         ha_mais=ha_mais,
         proximo_cursor=proximo,
+        no_fim=tuple(_no_fim(linha) for linha in linhas),
     )
 
 

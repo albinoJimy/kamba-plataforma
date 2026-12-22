@@ -1746,6 +1746,25 @@ ESPERADO_POR_TABELA.update(
     }
 )
 
+#: As importacoes por CSV (KAM-390). **Da aplicacao**, por coluna: o COM cria,
+#: avanca e fecha como `kamba_app`, e nao apaga. Quem apaga e a purga do
+#: encerramento, como `kamba_batch`, que so le o `tenant_id`.
+ESPERADO_POR_TABELA.update(
+    {
+        "catalog_imports": {
+            "kamba_app": {"SELECT"},
+            "kamba_batch": {"DELETE"},
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": set(),
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
+    }
+)
+
 #: As provas do encerramento (KAM-248). **Da aplicacao**: o pedido de
 #: encerramento emite e confere os dois desafios como `kamba_app`, por coluna (ver
 #: `COLUNAS_POR_PAPEL`), e **nao apaga** (dicionario §2): marca o `usado_at`. Quem
@@ -2639,6 +2658,17 @@ COLUNAS_POR_PAPEL = {
     # KAM-248 (`0101`): a purga do encerramento le das provas, do desafio do OTP
     # e das revogacoes so o `tenant_id`. O guia nao entra: o lote ja o le inteiro.
     ("kamba_batch", "offboarding_prova", "SELECT"): {"tenant_id"},
+    # KAM-390 (revisao do stock do dono). O ficheiro, as opcoes e quem o carregou
+    # fixam-se ao inserir; a aplicacao so avanca a marca, as contagens e o fim.
+    ("kamba_batch", "catalog_imports", "SELECT"): {"tenant_id"},
+    ("kamba_app", "catalog_imports", "INSERT"): {
+        "tenant_id", "ficheiro_sha256", "publicar", "confirmar_variacao",
+        "linhas", "total", "relatorio", "criado_por",
+    },
+    ("kamba_app", "catalog_imports", "UPDATE"): {
+        "linhas", "proxima", "criadas", "actualizadas", "iguais", "por_publicar",
+        "relatorio", "estado", "atualizado_at", "concluida_at",
+    },
     ("kamba_batch", "onboarding_otp", "SELECT"): {"tenant_id"},
     ("kamba_batch", "painel_revogacao", "SELECT"): {"tenant_id"},
     # KAM-425 (revisao das definicoes da loja). O instante nao se escolhe: o
@@ -3325,6 +3355,9 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     # KAM-425: um `GRANT UPDATE (valor)` a mais reescrevia o historico de quem
     # mudou o que, e um `GRANT INSERT (criado_at)` deixava-o datar para tras.
     "tenant_settings",
+    # KAM-390: um `GRANT UPDATE (criado_por)` a mais mudava quem responde pelos
+    # precos na auditoria de uma importacao em curso.
+    "catalog_imports",
 )
 
 #: Colunas que `kamba_app` **nao** pode alterar depois do insert, e porque.
@@ -4034,6 +4067,7 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.screening_decision_humano_so_do_lote": set(),
     "platform.screening_decision_imutavel": set(),
     "platform.stock_consumir_reservas": {"kamba_app"},
+    "platform.stock_declarar": {"kamba_app"},
     "platform.stock_reserva_transicao_valida": set(),
     "platform.ten_consumir": {"kamba_app", "kamba_batch"},
     "platform.ten_periodo": {"kamba_app", "kamba_batch"},

@@ -194,16 +194,10 @@ export const SQL_PUBLICAR = `
 /**
  * Renova o `stock_verificado_at` de um SKU. É o ajuste de stock do critério 5.
  *
- * **Não escreve a `stock_quantidade`, e a coluna existe desde a `0033`.** O
- * `kamba_app` não tem `UPDATE (stock_quantidade)`: os escritores dela são a
- * lista fechada do dicionário §3.46 (a loja de `staging` e a semente de dev,
- * com o `kamba_batch`, e a função da `0094`, que só subtrai). A escrita pelo dono
- * é a 5B do EPIC-05, com ticket próprio. Logo este `UPDATE` escreve o modo e o
- * instante.
- *
- * A quantidade do ajuste atravessa o módulo e sai no payload do
- * `stock.adjusted`, que é quem a leva ao DAT, e é por isso que um ajuste é
- * auditável e emitido sem ser gravado.
+ * **Não escreve a `stock_quantidade`**: o `kamba_app` não tem `UPDATE` nessa
+ * coluna, de propósito (6C do KAM-277). Quem a escreve pelo dono é a
+ * `SQL_DECLARAR_STOCK`, que corre antes desta e só com a `COM_STOCK_DO_DONO`
+ * ligada (KAM-390). Este `UPDATE` escreve o modo e o instante da conferência.
  */
 export const SQL_AJUSTAR_STOCK = `
   UPDATE platform.offer_terms
@@ -212,6 +206,20 @@ export const SQL_AJUSTAR_STOCK = `
          atualizado_at = clock_timestamp()
    WHERE tenant_id = $1 AND sku = $2 AND deleted_at IS NULL
   RETURNING sku, stock_modo, stock_verificado_at, atualizado_at
+`;
+
+/**
+ * O dono declara a quantidade de um SKU (KAM-390, a 5B do KAM-277).
+ *
+ * Pela função `platform.stock_declarar` da `0108`, que é quem tem o privilégio da
+ * coluna. O tenant dela é o do contexto da transacção; o `tenant_id = $1` é o que
+ * o repo-base exige, e aqui filtra o que a função devolve. Abaixo do reservado a
+ * base recusa com `23514` (`offer_terms_stock_nao_sobrevende_ck`).
+ */
+export const SQL_DECLARAR_STOCK = `
+  SELECT sku, stock_quantidade, stock_reservada
+    FROM platform.stock_declarar($2::text, $3::bigint)
+   WHERE tenant_id = $1
 `;
 
 // ------------------------------------------------- KAM-099: o painel do dono
@@ -465,6 +473,99 @@ export const SQL_EMITIR = `
   SELECT platform.evt_emitir(
     $1, $2::smallint, $3::uuid, $4, $5, $6::jsonb, $7, $8::text[]
   ) AS event_id
+`;
+
+// ------------------------------------------- KAM-390: a importação por CSV
+
+/**
+ * A importação mais recente do tenant, sem as linhas do ficheiro.
+ *
+ * A `parada` diz que está em curso e que ninguém lhe mexe há 30 s: o processo que
+ * a aplicava caiu, e quem a lê retoma-a. O relógio é o da base, que é quem
+ * escreveu o `atualizado_at`.
+ */
+export const SQL_ULTIMA_IMPORTACAO = `
+  SELECT id, ficheiro_sha256, publicar, confirmar_variacao, total, proxima,
+         criadas, actualizadas, iguais, por_publicar, relatorio, estado,
+         criado_por, criado_at, concluida_at,
+         (estado = 'em_curso'
+          AND atualizado_at < clock_timestamp() - interval '30 seconds') AS parada
+    FROM platform.catalog_imports
+   WHERE tenant_id = $1
+   ORDER BY criado_at DESC
+   LIMIT 1
+`;
+
+/** A importação mais recente deste ficheiro (`$2`), nas colunas da `SQL_ULTIMA_IMPORTACAO`. */
+export const SQL_ULTIMA_IMPORTACAO_DO_FICHEIRO = SQL_ULTIMA_IMPORTACAO.replace(
+  "WHERE tenant_id = $1",
+  "WHERE tenant_id = $1 AND ficheiro_sha256 = $2",
+);
+
+/**
+ * O que falta aplicar de uma importação em curso. Lê-se uma vez por retoma.
+ *
+ * `antiga` é uma importação carregada há mais de 15 minutos (***proposta***): o que
+ * o ficheiro diz de um produto que mudou depois disso já não se aplica.
+ */
+export const SQL_LINHAS_DA_IMPORTACAO = `
+  SELECT linhas, total, proxima, publicar, confirmar_variacao, criado_por, criado_at,
+         criado_at < clock_timestamp() - interval '15 minutes' AS antiga
+    FROM platform.catalog_imports
+   WHERE tenant_id = $1 AND id = $2 AND estado = 'em_curso'
+`;
+
+/** Se a oferta `$2` mudou depois de a importação `$3` ter sido carregada. */
+export const SQL_MUDOU_DEPOIS_DA_IMPORTACAO = `
+  SELECT o.sku
+    FROM platform.offer_terms o
+    JOIN platform.catalog_imports i ON i.tenant_id = o.tenant_id AND i.id = $3
+   WHERE o.tenant_id = $1 AND o.sku = $2 AND o.atualizado_at > i.criado_at
+`;
+
+/**
+ * Tranca a importação para aplicar uma linha. **Sem as `linhas`**: é uma leitura
+ * por linha do ficheiro, e trazer o ficheiro inteiro em cada uma era quadrático.
+ */
+export const SQL_TRANCAR_IMPORTACAO = `
+  SELECT proxima
+    FROM platform.catalog_imports
+   WHERE tenant_id = $1 AND id = $2 AND estado = 'em_curso'
+     FOR UPDATE
+`;
+
+/** Avança a marca de progresso, na transacção que aplicou a linha. */
+export const SQL_AVANCAR_IMPORTACAO = `
+  UPDATE platform.catalog_imports
+     SET proxima = proxima + 1,
+         criadas = criadas + $3::int,
+         actualizadas = actualizadas + $4::int,
+         iguais = iguais + $5::int,
+         por_publicar = por_publicar + $6::int,
+         atualizado_at = clock_timestamp()
+   WHERE tenant_id = $1 AND id = $2
+  RETURNING proxima
+`;
+
+/** Regista uma linha recusada e avança. `$3` é uma lista `jsonb` com uma entrada. */
+export const SQL_RECUSAR_LINHA_DA_IMPORTACAO = `
+  UPDATE platform.catalog_imports
+     SET proxima = proxima + 1,
+         relatorio = relatorio || $3::jsonb,
+         atualizado_at = clock_timestamp()
+   WHERE tenant_id = $1 AND id = $2
+  RETURNING proxima
+`;
+
+/** Fecha a importação e larga o ficheiro. Só com todas as linhas passadas. */
+export const SQL_CONCLUIR_IMPORTACAO = `
+  UPDATE platform.catalog_imports
+     SET estado = 'concluida',
+         linhas = NULL,
+         concluida_at = clock_timestamp(),
+         atualizado_at = clock_timestamp()
+   WHERE tenant_id = $1 AND id = $2 AND estado = 'em_curso' AND proxima = total
+  RETURNING id
 `;
 
 /** `23514`: violação de `CHECK`. É o `offer_terms_preco_ck` do critério 1. */

@@ -173,6 +173,8 @@ CAMINHOS_DO_ENCERRAMENTO: Final[tuple[Caminho, ...]] = (
     Caminho("platform.brand_profile"),
     Caminho("platform.content_calendar", ("platform.content_items",)),
     Caminho("platform.catalog_ingestions"),
+    # KAM-390: as importacoes por CSV do dono.
+    Caminho("platform.catalog_imports"),
     Caminho("platform.image_jobs"),
     Caminho("platform.onboarding_gate"),
     Caminho("platform.onboarding_smoke"),

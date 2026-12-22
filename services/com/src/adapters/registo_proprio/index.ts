@@ -113,6 +113,9 @@ import {
   type PoliticaCompilada,
 } from "@kamba/core-ts/screening";
 import {
+  FINALIDADE_DO_SUJEITO,
+  PRAZO_DO_NOME_NOVO_MS,
+  SUJEITO_DO_PRODUTO,
   operacaoDePublicar,
   operacaoDeScreen,
   screeningDoNomeNovo,
@@ -146,16 +149,21 @@ import {
   alterarOferta as alterarOfertaDoModulo,
   confirmacaoValida,
   getOfferView as getOfferViewDoModulo,
+  importacoes,
   listarOfertas as listarOfertasDoModulo,
   obterOferta as obterOfertaDoModulo,
   publishProduct as publishProductDoModulo,
   upsertProductDraft as upsertProductDraftDoModulo,
   validarRascunho,
   type AlteracaoDeOferta,
+  type DependenciasDaImportacao,
+  type EstadoDaImportacao,
   type ListaDoPainel,
   type OfertaDoPainel,
+  type PedidoDeImportacao,
   type RascunhoDeProduto,
   type Relogio,
+  type RespostaDaImportacao,
 } from "../../produtos/index.ts";
 
 /**
@@ -401,6 +409,14 @@ export interface Dependencias {
    */
   readonly reservarNaCriacao?: boolean;
   /**
+   * KAM-390 (`COM_STOCK_DO_DONO`): o dono escreve a `stock_quantidade`, no painel
+   * e por CSV, e a vista da oferta diz «sem stock» em qualquer modo. Desligado por
+   * omissão: o ajuste só audita e emite, como antes.
+   */
+  readonly stockDoDono?: boolean;
+  /** Como acabou uma importação em fundo (KAM-390), para o registo do serviço. */
+  readonly avisoDaImportacao?: NonNullable<DependenciasDaImportacao["aviso"]>;
+  /**
    * A autoridade do stock. Opcional: sem ela, o `createOrder` da *saga* não
    * confere quantidades. Ver a `AutoridadeDeStock` do `create_order.ts`; a
    * fonte são as colunas de quantidade da `offer_terms` (revisão `0033`, KAM-045).
@@ -435,6 +451,8 @@ export interface Registo {
   readonly repo: RepoBase;
   readonly ids: IdsDoRegisto;
   readonly ctx: ReturnType<typeof exigirCtx>;
+  /** A `COM_STOCK_DO_DONO`. Ver o `stockDoDono` das `Dependencias`. */
+  readonly stockDoDono?: boolean;
   /**
    * A porta estreita para as **chamadas de função** da transacção.
    *
@@ -516,6 +534,7 @@ export async function comRegisto<T>(
     return trabalho({
       ids,
       ctx: validado,
+      stockDoDono: deps.stockDoDono === true,
       repo: repoBase(cliente, validado.tenantId, ids.merchantId),
       emitir: chamadasDeFuncao(cliente),
     });
@@ -1056,6 +1075,13 @@ export interface OperacoesDoCom {
    * está no `../../payments/referencia_ao_cliente.ts`.
    */
   referenciaDaEncomenda(ctx: Ctx, orderId: string): Promise<ResultadoFinal<ReferenciaDaEncomenda>>;
+  /**
+   * Recebe um CSV do dono e aplica-o em fundo (KAM-390). `NOT_IMPLEMENTED` com a
+   * `COM_STOCK_DO_DONO` desligada. A nota está no `../../produtos/importacao.ts`.
+   */
+  importarCatalogo(ctx: Ctx, pedido: PedidoDeImportacao): Promise<ResultadoFinal<RespostaDaImportacao>>;
+  /** A importação mais recente do tenant, ou `null`. */
+  obterImportacao(ctx: Ctx): Promise<ResultadoFinal<EstadoDaImportacao | null>>;
 }
 
 /**
@@ -1113,6 +1139,23 @@ export function operacoesDoCom(
     },
   });
   const porta = adaptadorRegisto(deps, agora);
+  const importacao = importacoes({
+    abrir: (ctx, trabalho) => comRegisto(deps, ctx, trabalho),
+    async publicavel(ctx, sku, nome) {
+      const decidido = await screenDoCom(ctx, {
+        sujeitoTipo: SUJEITO_DO_PRODUTO,
+        sujeitoRef: sku,
+        categoriaDeclarada: null,
+        textos: [nome],
+        finalidade: FINALIDADE_DO_SUJEITO[SUJEITO_DO_PRODUTO]!,
+        prazoMs: PRAZO_DO_NOME_NOVO_MS,
+      });
+      // Sem decisão gravada não se escreve o nome: a linha repete-se.
+      if (decidido.tipo !== "ok") throw new Error("o screening do nome importado nao respondeu");
+      return decidido.valor.publicavel === true;
+    },
+    ...(deps.avisoDaImportacao === undefined ? {} : { aviso: deps.avisoDaImportacao }),
+  });
   return {
     porta,
 
@@ -1223,6 +1266,18 @@ export function operacoesDoCom(
       const validado = exigirCtx(ctx);
       if (validado.actor.kind !== "agente" || !eUuid(orderId)) return erro("NOT_FOUND");
       return comRegisto(deps, ctx, (r) => referenciaDaEncomendaDoModulo({ ctx: r.ctx, repo: r.repo }, orderId));
+    },
+
+    async importarCatalogo(ctx: Ctx, pedido: PedidoDeImportacao) {
+      const validado = exigirCtx(ctx);
+      if (deps.stockDoDono !== true) return erro("NOT_IMPLEMENTED");
+      return importacao.iniciar(validado, pedido);
+    },
+
+    async obterImportacao(ctx: Ctx) {
+      const validado = exigirCtx(ctx);
+      if (deps.stockDoDono !== true) return erro("NOT_IMPLEMENTED");
+      return importacao.estado(validado);
     },
   };
 }

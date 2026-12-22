@@ -3103,6 +3103,30 @@ INVENTARIO["quote_requests"] = {
     "enviado_at": ("timestamp with time zone", SIM, None, "nao"),
 }
 
+#: As importacoes de produtos, precos e stock por CSV (KAM-390). **Nenhum dado de
+#: cliente**: as `linhas` sao o catalogo do dono, e limpam-se quando acaba; o
+#: `relatorio` guarda o numero da linha, o `sku` e um codigo de motivo.
+INVENTARIO["catalog_imports"] = {
+    "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "ficheiro_sha256": ("text", NAO, None, "nao"),
+    "publicar": ("boolean", NAO, None, "nao"),
+    "confirmar_variacao": ("boolean", NAO, None, "nao"),
+    "linhas": ("jsonb", SIM, None, "nao — o catalogo do dono, apagado no fim"),
+    "total": ("integer", NAO, None, "nao"),
+    "proxima": ("integer", NAO, "0", "nao"),
+    "criadas": ("integer", NAO, "0", "nao"),
+    "actualizadas": ("integer", NAO, "0", "nao"),
+    "iguais": ("integer", NAO, "0", "nao"),
+    "por_publicar": ("integer", NAO, "0", "nao"),
+    "relatorio": ("jsonb", NAO, "'[]'::jsonb", "nao — numero da linha, sku e motivo"),
+    "estado": ("text", NAO, "'em_curso'::text", "nao"),
+    "criado_por": ("text", NAO, None, "nao — identificador do dono que carregou, nunca o nome nem o telefone"),
+    "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "atualizado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "concluida_at": ("timestamp with time zone", SIM, None, "nao"),
+}
+
 #: Os desafios das duas provas do titular no pedido de encerramento (KAM-248,
 #: revisao das provas do encerramento): o OTP e a ligacao ao e-mail, um por prova
 #: e por tenant. **So o HMAC** do codigo ou o `sha256` do *token*, nunca o codigo
@@ -3409,8 +3433,7 @@ INVENTARIO["v_h12_pagantes"] = {
 #:     `preco_atualizado_at`, `stock_verificado_at`, `criado_at`,
 #:     `atualizado_at`.
 #:
-#: **E nao ha coluna de nivel de stock nenhuma:** o criterio 7 esta bloqueado
-#: pelo D3 e pelo KAM-045.
+#: O `stock_nivel` (criterio 7) entrou com o KAM-390.
 #:
 #: Como nas outras cinco, `SIM` e `None` em todas: numa vista o PostgreSQL nao
 #: prova `NOT NULL` nem guarda omissao.
@@ -3468,6 +3491,7 @@ INVENTARIO["v_oferta_viva"] = {
         "`WHERE v.publicado` da secao 6.3",
     ),
     "lido_em": ("timestamp with time zone", SIM, None, "nao"),
+    "stock_nivel": ("text", SIM, None, "nao — o nivel, em tres valores, e nunca a quantidade (KAM-390)"),
 }
 
 INVENTARIO["v_payment_events_audit"] = {
@@ -4033,6 +4057,8 @@ class TestInventario(ComBase):
                         # tenant nao apaga as fotos dele por baixo da retencao,
                         # que e quem as purga (KAM-071).
                         "catalog_ingestions_tenant_fk",
+                        # KAM-390: a importacao aponta o tenant, sem cascata.
+                        "catalog_imports_tenant_fk",
                         # KAM-120 (revisao da Foto de produtos): o trabalho de
                         # imagem aponta o tenant, sem cascata pela mesma razao —
                         # o original e a versao saem do STO pelo
@@ -4577,6 +4603,9 @@ class TestInventario(ComBase):
             # indice parcial.
             "catalog_ingestions_fila_idx": False,
             "catalog_ingestions_phash_idx": False,
+            # KAM-390 (revisao do stock do dono): **unico**, uma importacao em
+            # curso por tenant.
+            "catalog_imports_em_curso_uq": True,
             # KAM-120 (revisao da Foto de produtos): parcial e **nao** unico.
             # Cobre so os trabalhos `bloqueada_gate`, a fila humana do que
             # espera por um destino, uma carta ou o detector. A unicidade do
@@ -4889,6 +4918,14 @@ class TestInventario(ComBase):
                     # `bloqueada_categoria` com categoria e a `publicada` com
                     # SKU, sem categoria e com quem confirmou e quando —, a
                     # unicidade da reentrega e a chave primaria.
+                    # KAM-390 (revisao do stock do dono).
+                    "catalog_imports_concluida_ck",
+                    "catalog_imports_estado_ck",
+                    "catalog_imports_ficheiro_sha256_ck",
+                    "catalog_imports_pkey",
+                    "catalog_imports_proxima_ck",
+                    "catalog_imports_relatorio_ck",
+                    "catalog_imports_total_ck",
                     "catalog_ingestions_bloqueada_ck",
                     "catalog_ingestions_categoria_ck",
                     "catalog_ingestions_confirmado_por_ck",

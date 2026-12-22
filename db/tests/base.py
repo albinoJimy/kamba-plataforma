@@ -256,12 +256,12 @@ TABELAS_IDX = ("eval_relatorio", "norm_versao", "search_doc", "termo_canonico")
 #:
 #: A `v_oferta_viva` e do KAM-051 (revisao `0037`) e e a sexta: e o contrato de
 #: leitura da oferta viva que a tool `search_products` junta aos candidatos do
-#: indice (`docs/tecnica/05` secao 6.3). Sao **nove** colunas: seis projectadas
-#: da `offer_terms` e tres que sao decisao — o `product_ref` (que **e** o `sku`,
+#: indice (`docs/tecnica/05` secao 6.3). Sao **dez** colunas: seis projectadas
+#: da `offer_terms` e quatro que sao decisao — o `product_ref` (que **e** o `sku`,
 #: com o *join* a cair no `offer_terms_pkey`), o `publicado` (predicado exposto e
-#: nao aplicado) e o `lido_em`. A conta das dezesseis colunas da tabela de origem
-#: esta no comentario do `INVENTARIO["v_oferta_viva"]`. **Sem coluna de nivel de
-#: stock:** o criterio 7 esta bloqueado pelo D3 e pelo KAM-045.
+#: nao aplicado), o `lido_em` e o `stock_nivel` (KAM-390: o nivel, e nunca o
+#: numero). A conta das dezesseis colunas da tabela de origem
+#: esta no comentario do `INVENTARIO["v_oferta_viva"]`.
 #:
 #: A `v_tenant_cost_daily` e do KAM-081 e e a setima: o custo por tenant, dia e
 #: rubrica, que o `h6-export` e os paineis de custo leem. Atravessa esquemas como
@@ -814,6 +814,13 @@ TABELAS_PROVAS_DO_ENCERRAMENTO = ("offboarding_prova",)
 #: `kamba_batch` apaga, pela purga do encerramento).
 TABELAS_DEFINICOES_DA_LOJA = ("tenant_settings",)
 
+#: O que a revisao do stock do dono (KAM-390) acrescenta, pelo nome.
+#:
+#: Uma tabela: as importacoes de produtos por CSV (`catalog_imports`, de tenant,
+#: RLS `FORCE` pela `tenant_iso`, FK para `tenants`; o `kamba_app` le, insere e
+#: muda por coluna, e so o `kamba_batch` apaga, pela purga do encerramento).
+TABELAS_IMPORTACAO_DO_CATALOGO = ("catalog_imports",)
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -841,14 +848,21 @@ TABELAS = tuple(
         + TABELAS_EXPERIMENTO_DOS_MODULOS
         + TABELAS_PROVAS_DO_ENCERRAMENTO
         + TABELAS_DEFINICOES_DA_LOJA
+        + TABELAS_IMPORTACAO_DO_CATALOGO
     )
 )
 
+#: O que existe em `platform` antes da revisao do stock do dono (KAM-390), que e
+#: o topo da cadeia desde ela.
+TABELAS_ANTES_DA_IMPORTACAO_DO_CATALOGO = tuple(
+    sorted(set(TABELAS) - set(TABELAS_IMPORTACAO_DO_CATALOGO))
+)
+
 #: O que existe em `platform` antes da revisao das definicoes da loja
-#: (KAM-425), que e o topo da cadeia desde ela. As `0102` a `0106`, entre ela e
+#: (KAM-425). Deriva do de cima desde o KAM-390. As `0102` a `0106`, entre ela e
 #: as provas do encerramento, nao criam tabela nenhuma.
 TABELAS_ANTES_DAS_DEFINICOES_DA_LOJA = tuple(
-    sorted(set(TABELAS) - set(TABELAS_DEFINICOES_DA_LOJA))
+    sorted(set(TABELAS_ANTES_DA_IMPORTACAO_DO_CATALOGO) - set(TABELAS_DEFINICOES_DA_LOJA))
 )
 
 #: O que existe em `platform` antes da revisao das provas do encerramento

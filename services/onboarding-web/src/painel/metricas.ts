@@ -63,6 +63,10 @@ export const ROTAS_DO_PAINEL = [
   // KAM-425: a página das definições da loja, e a gravação de uma.
   "definicoes",
   "definicao_gravar",
+  // KAM-390: a importação por CSV — a página, o modelo e o ficheiro.
+  "importacao",
+  "importacao_modelo",
+  "importar",
 ] as const;
 export type RotaDoPainel = (typeof ROTAS_DO_PAINEL)[number];
 

@@ -142,7 +142,7 @@ class TestBorda(unittest.TestCase):
         )
         # A conta de hoje: um leitor que perca uma rota avermelha, e quem acrescentar
         # uma muda este numero a ver.
-        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 55)  # KAM-425: as duas das definicoes da loja
+        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 58)  # KAM-425: as duas das definicoes; KAM-390: as tres da importacao
 
     def test_uma_forma_de_rota_que_nao_se_le_levanta(self):
         cabeca = "const app = new Hono();\n"

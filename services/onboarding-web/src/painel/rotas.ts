@@ -6,8 +6,10 @@
  *     POST  /painel/sair            revoga a sessão do painel
  *     GET   /painel/produtos        a lista, sem formulários (KAM-206)
  *     GET   /painel/produtos/:id    um produto, com o formulário (critério 2)
- *     PATCH /painel/produtos/:id    o preço, com `Idempotency-Key` e versão; o
- *                                   stock recusa-se — ver `./validacao.ts`
+ *     PATCH /painel/produtos/:id    o preço e, com a `COM_STOCK_DO_DONO`, o stock,
+ *                                   com `Idempotency-Key` e versão
+ *           /painel/importacao      a importação por CSV (KAM-390): ver o
+ *                                   `./importacao.ts`
  *     GET   /painel/encomendas      só leitura, por estado e data (critério 6)
  *     GET   /painel/encomendas/:id  uma encomenda
  *     POST  /painel/encomendas/:id/contacto
@@ -193,6 +195,7 @@ import { enderecoDoPedido } from "../rotas.ts";
 import type { LeitorDoCanal } from "./canal.ts";
 import { ESTADOS_DA_ENCOMENDA, type Comercio, type EstadoDaEncomenda } from "./comercio.ts";
 import type { DefinicoesDoPainel } from "./definicoes.ts";
+import { lerAte, rotasDaImportacao } from "./importacao.ts";
 import { FORMA_DA_CHAVE, Idempotencia, type Deduplicacao, type Guardada } from "./idempotencia.ts";
 import { MetricasDoPainel, type MotivoDeErro, type RotaDoPainel } from "./metricas.ts";
 import {
@@ -364,30 +367,7 @@ async function corpoDaFoto(
 ): Promise<Uint8Array | "tipo" | "tamanho"> {
   const tipo = (c.req.header("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
   if (!(TIPOS_DA_FOTO_DO_PAINEL as readonly string[]).includes(tipo)) return "tipo";
-  const declarado = Number(c.req.header("content-length") ?? Number.NaN);
-  if (Number.isFinite(declarado) && declarado > maximo) return "tamanho";
-  const corpo = c.req.raw.body;
-  if (corpo === null) return new Uint8Array();
-  const leitor = corpo.getReader();
-  const partes: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await leitor.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > maximo) {
-      await leitor.cancel().catch(() => undefined);
-      return "tamanho";
-    }
-    partes.push(value);
-  }
-  const bytes = new Uint8Array(total);
-  let posicao = 0;
-  for (const parte of partes) {
-    bytes.set(parte, posicao);
-    posicao += parte.byteLength;
-  }
-  return bytes;
+  return (await lerAte(c.req.raw, maximo)) ?? "tamanho";
 }
 
 /**
@@ -494,6 +474,11 @@ export interface OpcoesDoPainel {
   readonly encerramento?: EncerramentoDoPainel | undefined;
   /** O preço máximo em Kz (critério 5). */
   readonly precoMaximoKz?: bigint | undefined;
+  /**
+   * A `COM_STOCK_DO_DONO` (KAM-390): o campo da quantidade e a importação por CSV.
+   * Desligada por omissão. É a mesma do COM, e as duas ligam-se juntas.
+   */
+  readonly stockDoDono?: boolean | undefined;
   readonly relogio?: (() => Date) | undefined;
   readonly log?: Logger | undefined;
 }
@@ -603,6 +588,7 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
   const idempotencia = opcoes.idempotencia ?? new Idempotencia(() => relogio().getTime());
   const metricas = opcoes.metricas ?? new MetricasDoPainel();
   const maximoKz = opcoes.precoMaximoKz ?? PRECO_MAXIMO_KZ_POR_OMISSAO;
+  const stockDoDono = opcoes.stockDoDono === true;
   const { comercio, log } = opcoes;
 
   const falhou = (rota: RotaDoPainel, motivo: MotivoDeErro): void => {
@@ -709,7 +695,7 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
       falhou("produtos", "indisponivel");
       return html(paginaNaoEncontrada(n), 503, n, sessao.renovar);
     }
-    return html(paginaDeProdutos(n, r.valor.itens, r.valor.truncada), 200, n, sessao.renovar);
+    return html(paginaDeProdutos(n, r.valor.itens, r.valor.truncada, stockDoDono), 200, n, sessao.renovar);
   });
 
   // **Um produto, pelo `get-offer`** (KAM-206): o formulário do preço saiu da
@@ -725,7 +711,7 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
       return html(paginaSemSessao(n), 401, n);
     }
     const r = await comercio.obterOferta(sessao.s.tenantId, actor(sessao.s), c.req.param("id"));
-    if (r.tipo === "ok") return html(paginaDoProduto(n, r.valor), 200, n, sessao.renovar);
+    if (r.tipo === "ok") return html(paginaDoProduto(n, r.valor, stockDoDono), 200, n, sessao.renovar);
     const indisponivel = r.tipo !== "erro" || (r.erro !== "NOT_FOUND" && r.erro !== "VALIDATION_ERROR");
     falhou("produto", indisponivel ? "indisponivel" : "nao_encontrado");
     return html(paginaNaoEncontrada(n), indisponivel ? 503 : 404, n, sessao.renovar);
@@ -762,7 +748,7 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
       return json({ erro: "corpo" }, 400, renovar);
     }
     const sku = c.req.param("id");
-    const leitura = lerPedido(corpo, maximoKz);
+    const leitura = lerPedido(corpo, maximoKz, stockDoDono);
     if (leitura.tipo === "erro") {
       falhou("gravar", "invalido");
       return json({ erro: "campo", campo: leitura.campo }, 400, renovar);
@@ -781,23 +767,37 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
       }
       if (lida.tipo !== "ok") return { estado: 503, corpo: { erro: "indisponivel" } };
       const antes = lida.valor;
-      if (!pedido.confirmarVariacao && pedeConfirmacao(antes.precoMinor, pedido.precoMinor)) {
+      const { preco } = pedido;
+      if (preco !== null && !pedido.confirmarVariacao && pedeConfirmacao(antes.precoMinor, preco.minor)) {
         return {
           estado: 422,
-          corpo: { erro: "confirmacao", variacao_pct: String(variacaoPct(antes.precoMinor, pedido.precoMinor)) },
+          corpo: { erro: "confirmacao", variacao_pct: String(variacaoPct(antes.precoMinor, preco.minor)) },
         };
       }
       // A segunda leitura da revogação: ver a nota do módulo.
       if (await opcoes.revogacoes.revogada(s)) return { estado: 401, corpo: { erro: "sessao" }, guardar: false };
       const r = await comercio.alterarOferta(s.tenantId, actor(s), {
         sku,
-        precoTipo: pedido.precoTipo,
-        precoMinor: pedido.precoMinor,
+        preco,
         versao: pedido.versao,
+        ...(pedido.stock === null ? {} : { stock: pedido.stock }),
       });
+      if (r.tipo === "ok" && pedido.stock !== null && r.valor.stockQuantidade !== pedido.stock) {
+        // O COM tem a `COM_STOCK_DO_DONO` desligada e não gravou a quantidade: um
+        // «gravado» aqui deixava o bot vender o que o dono pôs a zero.
+        return { estado: 503, corpo: { erro: "indisponivel" } };
+      }
       if (r.tipo === "ok") return { estado: 200, corpo: semBigInt({ versao: r.valor.versao, oferta: r.valor }) };
       if (r.tipo === "conflito") return { estado: 409, corpo: semBigInt({ erro: "conflito", versao: r.valor.versao, oferta: r.valor }) };
       if (r.erro === "NOT_FOUND") return { estado: 404, corpo: { erro: "nao_encontrado" } };
+      if (r.erro === "VALIDATION_ERROR" && pedido.stock !== null) {
+        // O COM recusa uma quantidade abaixo do reservado (KAM-390). Lê-se outra
+        // vez para dizer o mínimo de agora, e não o de quando a página abriu.
+        const agora = await comercio.obterOferta(s.tenantId, actor(s), sku);
+        if (agora.tipo === "ok" && pedido.stock < agora.valor.stockReservada) {
+          return { estado: 409, corpo: { erro: "stock_reservado", minimo: agora.valor.stockReservada } };
+        }
+      }
       if (r.erro === "VALIDATION_ERROR") return { estado: 400, corpo: { erro: "campo", campo: "pedido" } };
       return { estado: 503, corpo: { erro: "indisponivel" } };
     });
@@ -813,6 +813,20 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
     if (motivo !== null) falhou("gravar", motivo);
     if (estado === 200 && desfecho.tipo === "nova") log?.info({ outcome: "painel_oferta_gravada" });
     return json(resposta, estado, desfecho.tipo === "repetida" ? { ...renovar, "idempotent-replayed": "true" } : renovar);
+  });
+
+  rotasDaImportacao(app, {
+    ligada: stockDoDono,
+    comercio,
+    maximoKz,
+    sessaoDe: async (cookie) => {
+      const aberta = await sessaoDe(cookie);
+      if (aberta === null) return null;
+      const { s, renovar } = aberta;
+      return { tenantId: s.tenantId, actor: actor(s), renovar, revogada: () => opcoes.revogacoes.revogada(s) };
+    },
+    pedido: (rota) => metricas.pedido(rota),
+    falhou,
   });
 
   app.get("/painel/encomendas", async (c) => {

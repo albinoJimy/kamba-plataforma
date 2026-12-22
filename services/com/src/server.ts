@@ -136,6 +136,12 @@ export const BANDEIRA_DA_ENTREGA = "COM_DELIVERY_ENABLED";
  */
 export const BANDEIRA_DA_RESERVA = "COM_RESERVA_NA_CRIACAO";
 
+/**
+ * KAM-390: o dono escreve a quantidade em stock, no painel e por CSV. Só `"1"`
+ * liga. O `onboarding-web` lê o mesmo nome para mostrar os campos.
+ */
+export const BANDEIRA_DO_STOCK_DO_DONO = "COM_STOCK_DO_DONO";
+
 /** As bandeiras ligadas, lidas do ambiente. Vazio no Piloto. */
 function bandeirasDoAmbiente(): readonly string[] {
   return process.env[BANDEIRA_DA_ENTREGA]?.trim() === "1"
@@ -290,11 +296,23 @@ async function montarContactos(): Promise<LeitorDeContactos | null> {
 
 const contactos = await montarContactos();
 
+// Sem reservas, o pagamento não tem o que consumir e a quantidade que o dono
+// escreve nunca desce: vendia-se sem limite o que se declarou uma vez.
+if (
+  process.env[BANDEIRA_DO_STOCK_DO_DONO]?.trim() === "1" &&
+  process.env[BANDEIRA_DA_RESERVA]?.trim() !== "1"
+) {
+  throw new Error(`${BANDEIRA_DO_STOCK_DO_DONO}=1 pede ${BANDEIRA_DA_RESERVA}=1`);
+}
+
 const operacoes = operacoesDoCom({
   comTenant: transaccaoDeTenant,
   anel,
   bandeiras: bandeirasDoAmbiente(),
   reservarNaCriacao: process.env[BANDEIRA_DA_RESERVA]?.trim() === "1",
+  stockDoDono: process.env[BANDEIRA_DO_STOCK_DO_DONO]?.trim() === "1",
+  avisoDaImportacao: (desfecho, codigo) =>
+    codigo === undefined ? log.info({ outcome: desfecho }) : log.warn({ outcome: desfecho, error_code: codigo }),
   classificador,
   contactos,
 });

@@ -57,7 +57,7 @@ import ligacao
 from tests.base import alembic_ok, em_head, exigir_base_descartavel
 from tests_produtos.base import PRECO, SKU_PARTILHADO, ComOfertas, daqui_a
 
-#: As nove colunas do criterio 1, **pela ordem em que a vista as projecta**.
+#: As nove colunas do criterio 1 e o `stock_nivel` do KAM-390, **pela ordem em que a vista as projecta**.
 #:
 #: A ordem conta: o contrato e consumido por posicao por quem escreve
 #: `SELECT v.*`, e uma vista que reordenasse colunas com os mesmos nomes era uma
@@ -72,6 +72,7 @@ COLUNAS = (
     "stock_modo",
     "publicado",
     "lido_em",
+    "stock_nivel",
 )
 
 #: O documento que **declara** o contrato de saida da tool. Nao se copia: le-se.
@@ -148,13 +149,11 @@ class TestContratoDaVista(ComOfertas):
         )
         self.assertEqual(tuple(str(c[0]) for c in colunas), COLUNAS)
 
-    def test_a_vista_nao_tem_coluna_de_stock(self) -> None:
-        """Criterio 7, **bloqueado**: a ausencia e que e a entrega.
+    def test_do_stock_a_vista_da_o_modo_e_o_nivel_e_nao_o_numero(self) -> None:
+        """Criterio 7, entregue pelo KAM-390: o nivel (`stock_nivel`), sem quantidade.
 
-        O D3 nao esta ratificado e a projeccao de nivel de stock nao existe. Este
-        caso nao celebra a falta — fixa-a, para que a projeccao do KAM-045 nao
-        entre com um nome que ninguem decidiu. O dia em que entrar, este caso
-        falha e **tem** de falhar: e o sinal de que o criterio 7 voltou a mesa.
+        O cliente ouve «sem stock» e nunca o numero (decisao de 2026-12-15), e a
+        vista e o que o agente le: uma coluna com a quantidade punha-lho a frente.
         """
         colunas = {
             str(c[0])
@@ -164,7 +163,7 @@ class TestContratoDaVista(ComOfertas):
             )
         }
         self.assertNotIn("stock_disp", colunas)
-        self.assertEqual([c for c in colunas if "stock" in c], ["stock_modo"])
+        self.assertEqual({c for c in colunas if "stock" in c}, {"stock_modo", "stock_nivel"})
 
     def test_a_vista_nao_tem_coluna_disponibilidade(self) -> None:
         """Criterio 3: o nome foi gasto pelo KAM-043, com outro dominio.
@@ -859,7 +858,7 @@ class TestDowngradeDa0037(unittest.TestCase):
         opcoes = [str(o).replace(" ", "").lower() for o in self.cursor.fetchone()[0]]
         self.assertIn("security_invoker=true", opcoes)
 
-    def test_as_nove_colunas_voltam_na_mesma_ordem(self) -> None:
+    def test_as_colunas_voltam_na_mesma_ordem(self) -> None:
         """O contrato e a **ordem**, e um `CREATE VIEW` reescrito reordena-a.
 
         Quem consome `SELECT v.*` le por posicao. Esta e a asercao que distingue

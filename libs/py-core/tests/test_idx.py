@@ -238,7 +238,7 @@ class TestPesquisar(unittest.TestCase):
 
     def test_a_linha_sai_no_contrato(self) -> None:
         lido = datetime.datetime(2026, 11, 10, 12, tzinfo=datetime.timezone.utc)
-        ligacao = _Ligacao([("arroz", "arroz", "Arroz", 1250000, "fixo", lido, 0.01)])
+        ligacao = _Ligacao([("arroz", "arroz", "Arroz", 1250000, "fixo", lido, 0.01, "nao_declarado")])
         (linha,) = pesquisa.pesquisar(ligacao, self.TENANT, "arroz")
         self.assertEqual(tuple(linha), pesquisa.CAMPOS_DO_CONTRATO)
         self.assertEqual(
@@ -257,7 +257,7 @@ class TestPesquisar(unittest.TestCase):
 
     def test_candidatos_traz_o_score_e_o_tecto(self) -> None:
         lido = "2026-11-10T12:00:00+00:00"
-        ligacao = _Ligacao([("a", "a", "A", 1, "fixo", lido, 0.008)])
+        ligacao = _Ligacao([("a", "a", "A", 1, "fixo", lido, 0.008, "nao_declarado")])
         ((linha, score),) = pesquisa.candidatos(ligacao, self.TENANT, "a", tecto_ms=1500)
         self.assertEqual((linha["sku"], score), ("a", 0.008))
         self.assertNotIn("score", linha)
@@ -279,6 +279,7 @@ class TestPesquisar(unittest.TestCase):
                     "preco_tipo": "sob_consulta",
                     "lido_em": "agora",
                     "o_score": 0.01,
+                    "stock_nivel": "nao_declarado",
                 }
             ]
         )
@@ -293,9 +294,9 @@ class TestPaginacao(unittest.TestCase):
 
     @staticmethod
     def _linhas(n: int) -> list[tuple]:
-        # (sku, product_ref, nome, preco_minor, preco_tipo, lido_em, o_score)
+        # (sku, product_ref, nome, preco_minor, preco_tipo, lido_em, o_score, stock_nivel)
         return [
-            (f"s{i}", f"s{i}", f"N{i}", 1000 + i, "fixo", "2026-01-01T00:00:00+00:00", 0.9 - i * 0.1)
+            (f"s{i}", f"s{i}", f"N{i}", 1000 + i, "fixo", "2026-01-01T00:00:00+00:00", 0.9 - i * 0.1, "com_stock")
             for i in range(n)
         ]
 
@@ -304,7 +305,7 @@ class TestPaginacao(unittest.TestCase):
             with self.subTest(sku=sku):
                 cursor = pesquisa.codificar_cursor(score, preco, sku)
                 self.assertNotIn("=", cursor)  # opaco, sem padding
-                self.assertEqual(pesquisa.descodificar_cursor(cursor), (score, preco, sku))
+                self.assertEqual(pesquisa.descodificar_cursor(cursor), (score, preco, sku, False))
 
     def test_o_cursor_corrompido_e_none(self) -> None:
         for mau in ("", "!!!!", "YWJj", pesquisa.codificar_cursor(0.5, 1, "x")[:-3] + "@@"):
@@ -362,6 +363,28 @@ class TestPaginacao(unittest.TestCase):
         parametros = ligacao.chamadas[-1][1]
         # Sem alvo (o texto não dá preço) a dist é sentinela; o preço nulo também.
         self.assertEqual(parametros[7:14], (None, mx, mx, -0.3, mx, mx, "w"))
+
+    def test_com_os_esgotados_no_fim_a_ordem_e_o_keyset_ganham_o_mesmo_termo(self) -> None:
+        """KAM-390: sem o termo dos dois lados, a pagina seguinte repetia ou saltava."""
+        ligacao = _Ligacao(self._linhas(1))
+        cursor = pesquisa.codificar_cursor(0.5, 1000, "z", no_fim=True)
+        self.assertEqual(pesquisa.descodificar_cursor(cursor), (0.5, 1000, "z", True))
+        pesquisa.procurar(
+            ligacao, self.TENANT, "arroz", pagina=True, limite=5,
+            cursor_da_pagina=cursor, esgotados_no_fim=True,
+        )
+        sql, parametros = ligacao.chamadas[-1]
+        # A coluna, o keyset e a ordem.
+        self.assertEqual(sql.count(pesquisa.ESGOTADOS_NO_FIM), 3)
+        self.assertEqual(sql.count("%s"), len(parametros))
+        self.assertEqual(parametros[10:12], (True, -0.5))
+
+    def test_o_disponivel_vem_do_nivel_de_stock(self) -> None:
+        for nivel, esperado in (("com_stock", True), ("esgotado", False), ("nao_declarado", None)):
+            with self.subTest(nivel=nivel):
+                ligacao = _Ligacao([(*self._linhas(1)[0][:7], nivel)])
+                (linha,) = pesquisa.pesquisar(ligacao, self.TENANT, "arroz")
+                self.assertIs(linha["disponivel"], esperado)
 
     def test_sem_paginacao_o_contrato_nao_muda(self) -> None:
         ligacao = _Ligacao(self._linhas(3))

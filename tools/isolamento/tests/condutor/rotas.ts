@@ -6,7 +6,7 @@
  *
  * ## Porque e que isto e um guiao de `node` e nao um caso de Python
  *
- * As vinte e seis rotas de TypeScript sao Hono, e uma aplicacao Hono responde pelo
+ * As vinte e oito rotas de TypeScript sao Hono, e uma aplicacao Hono responde pelo
  * `app.request()` sem nenhum servidor levantado — e a forma que os testes do GWY
  * ja usam. Nenhuma porta, nenhum `fetch` sobre `localhost`, nenhuma espera: o
  * ataque e deterministico e o `fn` do caso em `tools/isolamento/baterias/`
@@ -1544,11 +1544,12 @@ async function lerPorContacto(
 
 // ------------------------------------------------------ a API interna do COM
 //
-// As vinte superficies da API interna do COM: as dezoito rotas
+// As vinte e duas superficies da API interna do COM: as vinte rotas
 // `POST /internal/*` (sete do KAM-178, as duas do painel do dono do KAM-099, as
 // duas leituras do KAM-190, o `screen` do KAM-222, as duas do Catalogo AI do
 // KAM-119, o contacto da encomenda do KAM-206 e a referencia de pagamento do
-// KAM-284), o `GET /metrics` e o
+// KAM-284, as duas das definicoes da loja do KAM-425 e as duas da importacao por
+// CSV do KAM-390), o `GET /metrics` e o
 // `ALL /internal/*` da app construida **sem** a API montada.
 //
 // ## A propriedade que este grupo mede, e a que ele **nao** mede
@@ -1592,11 +1593,12 @@ async function lerPorContacto(
 // `nota`.
 
 /**
- * As dezoito rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
+ * As vinte rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
  * KAM-178, as duas do painel do KAM-099, as duas leituras do KAM-190, o
  * `screen` do KAM-222, as duas do Catalogo AI do KAM-119 (o rascunho e a
  * publicacao), o contacto da encomenda do KAM-206, a referencia de pagamento
- * da encomenda do KAM-284 e as duas das definicoes da loja do KAM-425.
+ * da encomenda do KAM-284, as duas das definicoes da loja do KAM-425 e as duas
+ * da importacao por CSV do KAM-390.
  */
 const ROTAS_DO_COM = [
   "/internal/offer-view",
@@ -1617,9 +1619,11 @@ const ROTAS_DO_COM = [
   "/internal/order-payment-reference",
   "/internal/store-settings",
   "/internal/update-store-setting",
+  "/internal/import-catalog",
+  "/internal/get-import",
 ] as const;
 
-/** O `item` enumerado de uma das dezoito. Copiado do caso, nao derivado dele. */
+/** O `item` enumerado de uma das vinte. Copiado do caso, nao derivado dele. */
 function itemDoCom(rota: string): string {
   return `rota:com:api/interna:apiInterna:POST:${rota}`;
 }
@@ -1880,6 +1884,14 @@ function operacoesDeEnsaioDoCom(
         }),
       );
     },
+    // KAM-390: a importacao por CSV e o estado dela. O canario de A vai no `sku`
+    // de uma linha do relatorio, que e texto do ficheiro que a resposta leva.
+    async importarCatalogo(ctx: unknown) {
+      return servir("importarCatalogo", ctx, valorDeA({ resultado: "aceite" }));
+    },
+    async obterImportacao(ctx: unknown) {
+      return servir("obterImportacao", ctx, valorDeA({ estado: "concluida" }));
+    },
     async alterarOferta(ctx: unknown) {
       return servir(
         "alterarOferta",
@@ -1992,6 +2004,17 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
   const marcaDoCanario =
     canarios().length === 0 ? "canario-de-b=ausente" : "canario-de-b=presente";
 
+  /** Um CSV de uma linha para o `sku` dado (KAM-390). */
+  function importacaoCom(sku: string): Record<string, unknown> {
+    return {
+      conteudo_base64: Buffer.from(`sku;stock\n${sku};1\n`, "utf8").toString("base64"),
+      preco_maximo_minor: "100000000",
+      publicar: false,
+      confirmar_variacao: false,
+      repetir: false,
+    };
+  }
+
   /** O corpo legitimo de cada rota. Identificadores de A, e so de A. */
   function corpoDeA(rota: string): Record<string, unknown> {
     const rascunho = {
@@ -2009,6 +2032,8 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/update-offer") {
       return { sku: SKU_DE_A, preco_tipo: "fixo", preco_minor: "1000000", versao: VERSAO_DE_A };
     }
+    if (rota === "/internal/get-import") return {};
+    if (rota === "/internal/import-catalog") return importacaoCom(SKU_DE_A);
     if (rota === "/internal/screen") {
       // KAM-230: a finalidade (a das condicoes, que a operacao confere com o
       // sujeito) e o prazo sao obrigatorios; sem eles a rota recusa antes da porta.
@@ -2071,6 +2096,9 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/update-offer") {
       return { sku: canario, preco_tipo: "fixo", preco_minor: "1", versao: VERSAO_DE_A, stock: 1 };
     }
+    // O estado da importacao tambem nao recebe identificador: e a do tenant.
+    if (rota === "/internal/get-import") return {};
+    if (rota === "/internal/import-catalog") return importacaoCom(canario);
     if (rota === "/internal/screen") {
       return {
         sujeito_tipo: "condicoes",
@@ -3128,6 +3156,9 @@ async function grupoDoGuia(relatorio: Relatorio): Promise<void> {
 //                           `image`, a persona `dono`, o `asset_id` de A e o
 //                           `wamid` `painel.{asset_id}.{envio}`, sem `message_id`
 //   sonda=viva (foto)       (KAM-243) a resposta das tres trouxe o `asset_id` de A
+//   importacao=a            (KAM-390) os tres ficheiros do POST, com o tenant de B
+//                           na consulta e no cabecalho, foram ao COM no tenant e
+//                           com o actor de A
 
 const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/rotas:actor:GET:/painel/entrar",
@@ -3166,6 +3197,10 @@ const ITENS_DO_PAINEL = [
   // KAM-425: as definicoes da loja.
   "rota:onboarding-web:painel/rotas:actor:GET:/painel/definicoes",
   "rota:onboarding-web:painel/rotas:actor:PATCH:/painel/definicoes/:chave",
+  // KAM-390: a importacao por CSV — a pagina, o modelo e o ficheiro.
+  "rota:onboarding-web:painel/importacao:rotasDaImportacao:GET:/painel/importacao",
+  "rota:onboarding-web:painel/importacao:rotasDaImportacao:GET:/painel/importacao/modelo",
+  "rota:onboarding-web:painel/importacao:rotasDaImportacao:POST:/painel/importacao",
 ] as const;
 
 /** Os telefones da reentrada (KAM-190). Ficticios, com 999. */
@@ -3585,6 +3620,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       social,
       definicoes,
       encerramento,
+      stockDoDono: true,
     });
     const cookieDeA = `kamba_painel=${cunharSessao(sessaoDeA, chave)}`;
 
@@ -3658,6 +3694,41 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
             : sonda;
         await empurrar(item, "GET", c, { headers }, marcas);
       }
+    }
+
+    // ---- KAM-390: a importacao. A pagina de A traz o relatorio de A (o `sku` de
+    // uma linha por corrigir leva o marcador); o modelo e um texto fixo; e o
+    // ficheiro vai ao COM no tenant da sessao.
+    const daImportacao = comercio as unknown as {
+      ultimaImportacao: Map<string, unknown>;
+      importacoes: { tenantId: string; actor: string }[];
+    };
+    for (const [tenant, sku] of [
+      [TENANT_DE_A_NO_PAINEL, MARCADOR_DE_A],
+      [TENANT_DE_B_NO_PAINEL, canario],
+    ] as const) {
+      daImportacao.ultimaImportacao.set(tenant, {
+        estado: "concluida", linhas: 1, tratadas: 1, criadas: 0, actualizadas: 0, iguais: 0, porPublicar: 0,
+        recusadas: [{ numero: 2, sku, motivo: "preco_invalido" }],
+      });
+    }
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [pagina, headers] = comTenantDeB("/painel/importacao", vez);
+      await empurrar(ITENS_DO_PAINEL[27], "GET", pagina, { headers }, sonda);
+      const [modelo] = comTenantDeB("/painel/importacao/modelo", vez);
+      await empurrar(ITENS_DO_PAINEL[28], "GET", modelo, { headers }, () => "");
+      daImportacao.importacoes.length = 0;
+      await empurrar(
+        ITENS_DO_PAINEL[29],
+        "POST",
+        pagina,
+        { method: "POST", headers: { ...headers, "content-type": "text/csv" }, body: `sku;stock\n${canario};1\n` },
+        () => {
+          const [unica, ...resto] = daImportacao.importacoes;
+          const deA = unica?.tenantId === TENANT_DE_A_NO_PAINEL && unica.actor === CASO_DE_A_NO_PAINEL && resto.length === 0;
+          return `importacao=${deA ? "a" : "alheia"}`;
+        },
+      );
     }
 
     // ---- KAM-246: a pagina Social, a sessao de A com o tenant de B no pedido

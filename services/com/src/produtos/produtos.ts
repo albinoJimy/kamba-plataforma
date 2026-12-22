@@ -55,12 +55,8 @@
  *   * o passo 1 **não tranca uma linha que não existe**, pelo que o caminho de
  *     inserção do `upsertProductDraft` se defende com
  *     `ON CONFLICT … DO NOTHING` e uma releitura, e não com a tranca;
- *   * o `ajustarStock` cumpre os passos 2 e 3 **só na parte que esta tabela
- *     permite** — o modo e a conferência. A mesma quantidade repetida não é
- *     detectada, porque o `ajustarStock` não grava a `stock_quantidade` que a
- *     `0033` deu à tabela: o `kamba_app` não tem `UPDATE` nela (dicionário §3.46,
- *     a escrita pelo dono é a 5B do KAM-277). A caixa de DoD fica **vazia** por
- *     causa disso.
+ *   * o `ajustarStock` só cumpre os passos 2 e 3 com a `COM_STOCK_DO_DONO`
+ *     ligada (KAM-390), que é quando grava a quantidade e a pode comparar.
  *
  * E a concorrência em si **não está medida**: um `Promise.all` sobre um objecto
  * em memória não tem transacções para serializar, e a prova pede duas ligações a
@@ -108,6 +104,7 @@ import {
   SQL_ALTERAR_OFERTA,
   SQL_AJUSTAR_STOCK,
   SQL_COTACAO_VALIDA,
+  SQL_DECLARAR_STOCK,
   SQL_LISTAR_OFERTAS,
   SQL_OFERTA_DO_PAINEL,
   SQL_PESQUISAR,
@@ -232,6 +229,7 @@ function emInstante(valor: unknown): string | null {
 export async function upsertProductDraft(
   r: Registo,
   rascunho: RascunhoDeProduto,
+  origem: "upsert_rascunho" | "importacao_do_dono" = "upsert_rascunho",
 ): Promise<Resultado<ProductRef>> {
   const invalido = validarRascunho(rascunho);
   if (invalido !== null) return erro(invalido);
@@ -276,7 +274,7 @@ export async function upsertProductDraft(
         rascunho.sku,
         null,
         { preco_tipo: rascunho.precoTipo, preco_minor: precoMinor },
-        "upsert_rascunho",
+        origem,
       );
       return ok({
         sku: rascunho.sku,
@@ -296,10 +294,10 @@ export async function upsertProductDraft(
       // dizia-lhe que o produto não existe, que é falso.
       return erro("UPSTREAM_DOWN");
     }
-    return actualizarTermos(r, criadaPorOutro, rascunho, precoMinor, stockModo);
+    return actualizarTermos(r, criadaPorOutro, rascunho, precoMinor, stockModo, origem);
   }
 
-  return actualizarTermos(r, antes, rascunho, precoMinor, stockModo);
+  return actualizarTermos(r, antes, rascunho, precoMinor, stockModo, origem);
 }
 
 /**
@@ -324,6 +322,7 @@ async function actualizarTermos(
   rascunho: RascunhoDeProduto,
   precoMinor: bigint | null,
   stockModo: TermosDaOferta["stockModo"],
+  origem: "upsert_rascunho" | "importacao_do_dono",
 ): Promise<Resultado<ProductRef>> {
   const validoAte = rascunho.precoValidoAte ?? null;
   // Omitida, a categoria é a que a linha já tem (ver o `RascunhoDeProduto`).
@@ -380,7 +379,7 @@ async function actualizarTermos(
         preco_minor: precoMinor,
         preco_valido_ate: validoAte,
       },
-      "upsert_rascunho",
+      origem,
     );
   }
   // O evento de produto sai com o estado que a linha **tem depois** da escrita,
@@ -438,7 +437,7 @@ async function registarAlteracaoDePreco(
   // na comparação do preço com um achado da revisão adversarial, e não cabia.
   antes: Instantaneo | null,
   depois: Instantaneo & { preco_tipo: string; preco_minor: bigint | null },
-  origem: "upsert_rascunho" | "publicacao" | "cotacao_do_dono" | "painel_do_dono",
+  origem: "upsert_rascunho" | "importacao_do_dono" | "publicacao" | "cotacao_do_dono" | "painel_do_dono",
 ): Promise<void> {
   await auditarPreco(
     r.emitir,
@@ -637,7 +636,7 @@ export async function vistaDaOfertaCompleta(
   // critério 4 existe para impedir no outro sentido.
   const termos = lerTermos(linha);
   if (termos.estado !== "publicado") return erro("NOT_FOUND");
-  return ok(vistaDaOferta(termos, agora));
+  return ok(vistaDaOferta(termos, agora, { stockDoDono: r.stockDoDono === true }));
 }
 
 // --------------------------------------------------- critério 5: ajuste de stock
@@ -645,43 +644,25 @@ export async function vistaDaOfertaCompleta(
 /**
  * Ajusta o stock de um SKU: audita, emite, e emite `stock.low` abaixo do limiar.
  *
- * **A quantidade não tem coluna em `offer_terms`**, e não é omissão da revisão
- * `0028`: o §5.4 põe o stock no Registo e dá a esta tabela o **modo** e o
- * instante da última conferência, que é o que governa o que o agente pode dizer.
- * A quantidade atravessa esta função e sai no payload do `stock.adjusted`, que é
- * quem a leva ao DAT — e é por isso que um ajuste é auditável e emitido sem haver
- * coluna para ele.
+ * O `qty` é o **nível** e não um delta: o que há na loja para vender, com as
+ * unidades reservadas por encomendas por pagar e sem as já pagas (a `0094` desce a
+ * quantidade no pagamento, e não na entrega).
  *
- * ## A idempotência deste caminho é **parcial**, e a parte que falta é medida
+ * ## Com a `COM_STOCK_DO_DONO` ligada (KAM-390)
  *
- * O `qty` é o **nível** de stock e não um delta — é o que o payload do
- * `stock.adjusted` e do `stock.low` significa —, pelo que «pôr o nível a 3» duas
- * vezes **devia** ser sem efeito à segunda. Não é, e a razão é que não há onde
- * comparar: `offer_terms` não tem coluna de quantidade, porque o §5.4 põe o
- * stock no Registo e dá a esta tabela só o **modo** e o instante da última
- * conferência.
+ * ```text
+ * abaixo do reservado        VALIDATION_ERROR, e nada se escreve: uma reserva
+ *                            activa é uma promessa a um cliente
+ * a mesma quantidade e modo  só renova o `stock_verificado_at`; sem auditoria e
+ *                            sem evento
+ * outra quantidade           grava, audita e emite
+ * ```
  *
- * **Esta operação não desduplica, e a escolha é deliberada.** Dois ajustes
- * iguais seguidos escrevem duas vezes, auditam duas vezes e emitem duas vezes.
+ * ## Desligada
  *
- * O caminho que não se tomou, e porquê: cortar quando o `stock_modo` não muda
- * engolia em silêncio o caso **comum** — o dono a corrigir a quantidade sem
- * mudar o modo —, porque a quantidade não está nesta tabela para ser comparada.
- * **Suprimir sem poder comparar é pior do que duplicar:** um nível emitido duas
- * vezes é visível a jusante e o consumidor é idempotente por `evento.id`
- * (ADR-009); um ajuste engolido não é visível em sítio nenhum, e o agente passa
- * a citar um stock que o dono já corrigiu.
- *
- * O que fecha isto é uma coluna de quantidade em `offer_terms` ou uma chave de
- * idempotência por ajuste — e nenhuma das duas é deste ticket: o §5.4 põe o
- * stock no Registo, e esta tabela tem o **modo** e o instante da conferência. A
- * caixa de DoD «ajustes de stock repetidos não duplicam efeitos nem eventos»
- * fica **vazia** por isto, com a razão escrita na verificação do bloco.
- *
- * A primeira versão deste ticket não comparava nada **e dois docstrings
- * afirmavam que comparava**. O achado é da revisão adversarial; o que mudou foi
- * a caixa e a prosa, não o comportamento — porque o comportamento estava certo
- * e a afirmação sobre ele estava errada.
+ * É o comportamento anterior: a quantidade só vai na auditoria e no
+ * `stock.adjusted`, e **dois ajustes iguais duplicam**. Suprimir o segundo sem
+ * gravar o primeiro engolia uma correcção do dono, que é pior do que duplicar.
  */
 export async function ajustarStock(
   r: Registo,
@@ -696,26 +677,35 @@ export async function ajustarStock(
 
   const modo = stockModo ?? antes.stockModo;
 
-  // **Não há passo 2 aqui, e a tentativa de o haver foi retirada.** Ver a nota
-  // desta função: a quantidade não tem coluna onde ser comparada, e **suprimir
-  // sem a poder comparar é pior do que duplicar**. Uma versão intermédia deste
-  // ticket cortava quando o modo não mudava e o motivo não era `conferencia` — e
-  // isso engolia em silêncio um ajuste do dono que mudou a quantidade, que é o
-  // caso comum desta operação. Perder um ajuste real é um defeito maior do que
-  // emitir duas vezes o mesmo nível, porque o segundo é visível a jusante e o
-  // primeiro não.
+  const grava = r.stockDoDono === true;
+  const quantidade = BigInt(ajuste.qty);
+  if (grava && quantidade < antes.stockReservada) return erro("VALIDATION_ERROR");
+  const igual = grava && antes.stockQuantidade === quantidade && antes.stockModo === modo;
+
+  if (grava && antes.stockQuantidade !== quantidade) {
+    const declarada = await comRecusaDeDominio(() =>
+      r.repo.noTenant(SQL_DECLARAR_STOCK, [ajuste.sku, ajuste.qty]),
+    );
+    if (declarada.tipo === "erro") return erro(declarada.erro);
+    if (declarada.valor.length === 0) return erro("NOT_FOUND");
+  }
   const escrita = await comRecusaDeDominio(() =>
     r.repo.noTenant(SQL_AJUSTAR_STOCK, [ajuste.sku, modo]),
   );
   if (escrita.tipo === "erro") return erro(escrita.erro);
   if (escrita.valor.length === 0) return erro("NOT_FOUND");
+  if (igual) return ok(undefined);
 
   await auditarStock(
     r.emitir,
     r.ctx.tenantId,
     r.ctx.actor,
     ajuste.sku,
-    { stock_modo: antes.stockModo, stock_verificado_at: antes.stockVerificadoAt },
+    {
+      stock_modo: antes.stockModo,
+      stock_verificado_at: antes.stockVerificadoAt,
+      ...(grava ? { qty: antes.stockQuantidade } : {}),
+    },
     { stock_modo: modo, qty: ajuste.qty },
     "ajuste_de_stock",
   );
@@ -1008,11 +998,10 @@ const FORMA_DA_VERSAO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
  * instrução que move a versão, e um ajuste de stock que não passasse por ela
  * gravava sobre uma linha que o dono não viu.
  *
- * **O nível de stock não fica na `stock_quantidade`.** O `ajustarStock` audita
- * e emite o `stock.adjusted` com a quantidade, e não a grava: o `GRANT UPDATE`
- * da `0033` não inclui a coluna, e conceder-lho é uma revisão de base de dados
- * (a 5B do KAM-277, `EPIC-05`, com ticket próprio). A lista continua a
- * mostrar o que a coluna tem. É a caixa do stock que fica parcial.
+ * **O stock fica gravado com a `COM_STOCK_DO_DONO` ligada** (KAM-390), e abaixo do
+ * reservado é `VALIDATION_ERROR`, sem gravar o preço que vinha com ele. Desligada,
+ * o `ajustarStock` só audita e emite, e a lista continua a mostrar o que a coluna
+ * tem.
  */
 export async function alterarOferta(
   r: Registo,
@@ -1023,11 +1012,13 @@ export async function alterarOferta(
   // origem errada. Achado da revisão adversarial.
   if (r.ctx.actor.kind !== "dono") return erro("VALIDATION_ERROR");
   if (typeof a.sku !== "string" || a.sku.trim().length === 0) return erro("VALIDATION_ERROR");
-  if (!(PRECO_TIPOS as readonly string[]).includes(a.precoTipo)) return erro("VALIDATION_ERROR");
-  const temPreco = a.precoMinor !== null;
-  if (a.precoTipo === SOB_CONSULTA && temPreco) return erro("VALIDATION_ERROR");
-  if (a.precoTipo !== SOB_CONSULTA && !temPreco) return erro("VALIDATION_ERROR");
-  if (temPreco && (a.precoMinor as bigint) < 0n) return erro("VALIDATION_ERROR");
+  if (a.preco === null) {
+    if (a.stock === undefined) return erro("VALIDATION_ERROR");
+  } else {
+    if (!(PRECO_TIPOS as readonly string[]).includes(a.preco.tipo)) return erro("VALIDATION_ERROR");
+    if ((a.preco.tipo === SOB_CONSULTA) !== (a.preco.minor === null)) return erro("VALIDATION_ERROR");
+    if (a.preco.minor !== null && a.preco.minor < 0n) return erro("VALIDATION_ERROR");
+  }
   if (a.stock !== undefined && (!Number.isSafeInteger(a.stock) || a.stock < 0)) {
     return erro("VALIDATION_ERROR");
   }
@@ -1038,13 +1029,23 @@ export async function alterarOferta(
   const antes = await lerParaEscrita(r, a.sku);
   if (antes === null || antes.estado === "arquivado") return erro("NOT_FOUND");
 
+  // Antes do CAS, porque depois dele uma recusa do stock já só se desfaz lançando.
+  // Com a versão velha a resposta é o `conflito`: o dono viu outro reservado.
+  if (r.stockDoDono === true && a.stock !== undefined && BigInt(a.stock) < antes.stockReservada) {
+    const actual = await lerOfertaDoPainel(r, a.sku);
+    if (actual === null) return erro("NOT_FOUND");
+    return actual.versao === a.versao ? erro("VALIDATION_ERROR") : conflito(actual);
+  }
+
   // **Um preço com validade conta como mudança**, mesmo com o valor igual: o dono
   // que grava no painel está a pôr o preço **agora**, e o `SQL_ALTERAR_OFERTA`
   // limpa o `preco_valido_ate`. Sem isto, um preço vencido continuava a ler-se
   // `a_partir_de` com aviso depois de o dono o confirmar (critério 4). Achado da
   // revisão adversarial.
+  const preco = a.preco ?? { tipo: antes.precoTipo, minor: antes.precoMinor };
   const mudouOPreco =
-    antes.precoTipo !== a.precoTipo || antes.precoMinor !== a.precoMinor || antes.precoValidoAte !== null;
+    a.preco !== null &&
+    (antes.precoTipo !== preco.tipo || antes.precoMinor !== preco.minor || antes.precoValidoAte !== null);
   if (!mudouOPreco && a.stock === undefined) {
     // Nada a gravar. A versão continua a decidir a resposta: um dono com uma
     // página velha não recebe «gravado» só porque o valor coincide.
@@ -1054,7 +1055,7 @@ export async function alterarOferta(
   }
 
   const escrita = await comRecusaDeDominio(() =>
-    r.repo.noTenant(SQL_ALTERAR_OFERTA, [a.sku, a.precoTipo, a.precoMinor, a.versao, mudouOPreco]),
+    r.repo.noTenant(SQL_ALTERAR_OFERTA, [a.sku, preco.tipo, preco.minor, a.versao, mudouOPreco]),
   );
   if (escrita.tipo === "erro") return erro(escrita.erro);
   if (escrita.valor.length === 0) {
@@ -1069,15 +1070,15 @@ export async function alterarOferta(
       r,
       a.sku,
       { preco_tipo: antes.precoTipo, preco_minor: antes.precoMinor, preco_valido_ate: antes.precoValidoAte },
-      { preco_tipo: a.precoTipo, preco_minor: a.precoMinor, preco_valido_ate: null },
+      { preco_tipo: preco.tipo, preco_minor: preco.minor, preco_valido_ate: null },
       "painel_do_dono",
     );
   }
   if (a.stock !== undefined) {
     const ajuste = await ajustarStock(r, { sku: a.sku, qty: a.stock, motivo: "ajuste_do_dono" });
     if (ajuste.tipo !== "ok") {
-      // Inalcançável: a quantidade foi validada no passo 1 e a linha está
-      // trancada desde o passo 2. **Lança, para desfazer a transacção**: um
+      // Inalcançável: a quantidade foi validada nos passos 1 e 2, e a linha está
+      // trancada desde então. **Lança, para desfazer a transacção**: um
       // `erro` devolvido confirmava o preço gravado sem o stock que vinha com ele.
       throw new Error(`o ajuste de stock do painel falhou depois do CAS: ${ajuste.tipo}`);
     }
@@ -1158,7 +1159,7 @@ async function comRecusaDeDominio<T>(
 }
 
 /** A linha trancada, ou `null`. É o passo 1 da idempotência — ver o módulo. */
-async function lerParaEscrita(
+export async function lerParaEscrita(
   r: Registo,
   sku: string,
 ): Promise<TermosDaOferta | null> {

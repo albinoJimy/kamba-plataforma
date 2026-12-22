@@ -296,7 +296,7 @@ test("o adaptador HTTP passa o preco como cadeia e le-o como bigint, e uma rede 
     return new Response(JSON.stringify({ tipo: "ok", valor: { ...oferta("arroz"), precoMinor: "1500000" } }));
   });
   const r = await com.alterarOferta(TENANT_A, { id: CASO_A, traceId: "t" }, {
-    sku: "arroz", precoTipo: "fixo", precoMinor: 1_500_000n, versao: V0, stock: 3,
+    sku: "arroz", preco: { tipo: "fixo", minor: 1_500_000n }, versao: V0, stock: 3,
   });
   assert.equal(corpo["preco_minor"], "1500000");
   assert.equal(corpo["stock"], 3);

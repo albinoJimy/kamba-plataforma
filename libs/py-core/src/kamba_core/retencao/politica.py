@@ -577,6 +577,10 @@ POLITICA: Final[tuple[Classe, ...]] = (
                 "platform.catalog_ingestions",
                 pendencia=_RELACAO + "; a foto no STO expira pelo retain_until (90 dias, proposta)",
             ),
+            # KAM-390 (revisao do stock do dono). As importacoes por CSV: o
+            # ficheiro limpa-se quando acaba, e fica o relatorio (linha, `sku` e
+            # motivo). Vive com o catalogo do tenant e sai no encerramento.
+            _t("platform.catalog_imports", pendencia=_RELACAO),
             # KAM-120 (revisao da Foto de produtos). O trabalho de melhoramento
             # de uma foto: vive com o catalogo do tenant e sai no
             # encerramento. O original e a versao estao no STO, presos ao

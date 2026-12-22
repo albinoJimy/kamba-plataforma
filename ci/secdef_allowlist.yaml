@@ -448,6 +448,18 @@ funcoes:
       `EXECUTE` so do `kamba_app`. `db/tests_encomendas/test_consumo_de_stock.py`
       mede a descida, a repeticao, os tenants e o `42501` dos outros papeis.
 
+  - funcao: platform.stock_declarar(p_sku text, p_quantidade bigint)
+    adr: ADR-013
+    razao: >-
+      O dono declara a `stock_quantidade` de uma oferta (KAM-390, a 5B do
+      KAM-277). O `kamba_app` nao tem `UPDATE` na coluna, e com `SECURITY
+      INVOKER` era preciso dar-lho (a 6C, recusada). Escreve so a quantidade e o
+      `atualizado_at` de um `sku`; abaixo do reservado recusa o
+      `offer_terms_stock_nao_sobrevende_ck`. O `DEFINER` nao atravessa o `FORCE`:
+      so ve o tenant do contexto e levanta sem ele; nenhuma politica nova.
+      `EXECUTE` so do `kamba_app`. `db/tests_produtos/test_stock_do_dono.py` mede
+      o reservado, os tenants e o `42501` dos outros papeis.
+
   - funcao: platform.offboarding_acertar(p_tenant uuid, p_resumo text, p_agora timestamp with time zone)
     adr: ADR-015
     razao: >-
