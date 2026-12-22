@@ -99,4 +99,25 @@ version: 1
 #     criado_em: 2026-10-11
 #     expira_em: 2026-11-10
 
-waivers: []
+waivers:
+  # KAM-067. Aviso CRITICAL publicado a 2026-12-22, sem versao corrigida, e sem
+  # versao do orjson que o evite e feche o lock: o langgraph-sdk 0.4.9 pede
+  # orjson>=3.11.5 e o aviso apanha 3.10.6 a 3.13.0 (OSV). O alvo e o
+  # identificador, e nao o purl, para nao dispensar os outros avisos nem a
+  # licenca do pacote.
+  - gate: 11
+    alvo: "GHSA-x24x-6cph-g679"
+    adr_ou_aprovacao: "aprovacao:fundador@2026-12-22"
+    autor: armando.albino
+    razao: >-
+      Overflow no serializador compacto do orjson.dumps ao fechar arrays
+      encadeados, no orjson==3.13.0 que o AGR traz por transitividade
+      (langsmith e langgraph-sdk). Exposicao medida no codigo: o AGR nao
+      importa o orjson; o langgraph-sdk so o chama no RemoteGraph, que o AGR
+      nao usa; o langsmith so o chama no tracing, que o arranque desliga
+      (egresso.desligar_telemetria impoe LANGSMITH_TRACING=false). Que os pods
+      de staging e prod correm esse arranque e NAO VERIFICADO em runtime. Dono:
+      armando.albino. Remove-se quando sair a versao corrigida do orjson e o
+      lock subir para ela.
+    criado_em: 2026-12-22
+    expira_em: 2027-01-05
