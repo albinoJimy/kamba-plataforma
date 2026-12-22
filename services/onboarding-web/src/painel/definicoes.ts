@@ -1,0 +1,140 @@
+/**
+ * A página «Definições da loja» do painel (KAM-425).
+ *
+ * As definições, os limites e as omissões vêm do catálogo (`@kamba/core-ts/definicoes`);
+ * os valores da loja vêm do COM. Aqui ficam só os textos e a forma de cada campo:
+ * uma definição nova pede uma entrada em `TEXTOS`, e a bateria falha sem ela.
+ */
+
+import {
+  CATALOGO,
+  type Definicao,
+  type DefinicaoDaLoja,
+  type ValorDaDefinicao,
+} from "@kamba/core-ts/definicoes";
+
+import type { Actor, Resposta } from "./comercio.ts";
+import { escapar } from "./pagina.ts";
+
+/** Uma alteração, como o COM a pede. `valor: null` repõe a omissão. */
+export interface AlteracaoDeDefinicao {
+  readonly chave: string;
+  readonly valor: ValorDaDefinicao | null;
+  readonly versao: number;
+}
+
+/** O que a página pede ao COM. O tenant é o da sessão, como no `Comercio`. */
+export interface DefinicoesDoPainel {
+  listarDefinicoes(tenantId: string, a: Actor): Promise<Resposta<readonly DefinicaoDaLoja[]>>;
+  alterarDefinicao(tenantId: string, a: Actor, alteracao: AlteracaoDeDefinicao): Promise<Resposta<DefinicaoDaLoja>>;
+}
+
+interface Textos {
+  readonly titulo: string;
+  readonly ajuda: string;
+  /** O nome de cada opção de uma `escolha`, pelo código. */
+  readonly opcoes?: Readonly<Record<string, string>>;
+}
+
+/** O que o dono lê de cada definição, pela chave. */
+export const TEXTOS: Readonly<Record<string, Textos>> = {
+  "atendimento.silencio_dono_min": {
+    titulo: "Quando o Assistente volta a responder",
+    ajuda:
+      "Quando responde a um cliente pelo seu telemóvel, o Assistente cala-se nessa conversa. " +
+      "Se passar este tempo sem lhe escrever e o cliente mandar outra mensagem, o Assistente volta a responder. " +
+      "Até lá, só a loja lhe responde: quanto maior o tempo, mais o cliente pode ficar à espera.",
+  },
+};
+
+const SIM_OU_NAO: Readonly<Record<string, string>> = { sim: "Sim", nao: "Não" };
+
+/** Um valor como o dono o lê. */
+export function valorLegivel(d: Definicao, valor: ValorDaDefinicao): string {
+  if (d.tipo === "booleano") return valor === true ? "Sim" : "Não";
+  if (d.tipo === "inteiro") return `${valor} ${d.unidade}`;
+  return TEXTOS[d.chave]?.opcoes?.[String(valor)] ?? String(valor);
+}
+
+function campo(d: Definicao, valor: ValorDaDefinicao): string {
+  if (d.tipo === "inteiro") {
+    return `<input name="valor" type="number" inputmode="numeric" step="1" required min="${d.minimo}" max="${d.maximo}" value="${escapar(String(valor))}">`;
+  }
+  const actual = d.tipo === "booleano" ? (valor === true ? "sim" : "nao") : String(valor);
+  const opcoes: readonly (readonly [string, string])[] =
+    d.tipo === "booleano" ? Object.entries(SIM_OU_NAO) : d.opcoes.map((o) => [o, valorLegivel(d, o)] as const);
+  return `<select name="valor">${opcoes
+    .map(([v, nome]) => `<option value="${escapar(v)}"${v === actual ? " selected" : ""}>${escapar(nome)}</option>`)
+    .join("")}</select>`;
+}
+
+function formulario(d: Definicao, lida: DefinicaoDaLoja): string {
+  const { titulo, ajuda } = TEXTOS[d.chave] ?? { titulo: d.chave, ajuda: "" };
+  const limites = d.tipo === "inteiro" ? `Entre ${d.minimo} e ${d.maximo} ${d.unidade}. ` : "";
+  const aviso = lida.foraDoCatalogo
+    ? '<p class="aviso">O valor que tinha escolhido deixou de ser permitido. Está a valer o valor inicial.</p>'
+    : "";
+  const unidade = d.tipo === "inteiro" ? ` ${escapar(d.unidade)}` : "";
+  return `<form class="definicao cartao" data-chave="${escapar(d.chave)}" data-tipo="${d.tipo}" data-versao="${lida.versao}">
+<h2>${escapar(titulo)}</h2><p>${escapar(ajuda)}</p>${aviso}
+<label>Valor ${campo(d, lida.valor)}${unidade}</label>
+<p>${escapar(limites)}Valor inicial: ${escapar(valorLegivel(d, d.omissao))}.</p>
+<button type="submit">Gravar</button> <button type="button" class="repor">Repor o valor inicial</button> <span class="saida" role="status"></span></form>`;
+}
+
+/** Os formulários, um por definição do catálogo, pela ordem dele. */
+export function corpoDasDefinicoes(itens: readonly DefinicaoDaLoja[], catalogo: readonly Definicao[] = CATALOGO): string {
+  const lidas = new Map(itens.map((i) => [i.chave, i]));
+  return catalogo
+    .map((d) => {
+      const lida = lidas.get(d.chave);
+      // O COM ainda não a conhece (uma versão atrás): não se mostra um campo que não grava.
+      return lida === undefined ? "" : formulario(d, lida);
+    })
+    .join("\n");
+}
+
+/**
+ * O guião da página. **Literal**, pela razão do `GUIAO_DOS_PRODUTOS`. Num conflito
+ * mostra o valor em vigor e fica com a versão velha: gravar por cima pede recarregar.
+ * Os botões param durante o pedido: um segundo toque era um conflito do dono consigo.
+ */
+export const GUIAO_DAS_DEFINICOES = [
+  "document.querySelectorAll('form.definicao').forEach(function (f) {",
+  "  var saida = f.querySelector('.saida');",
+  "  var campo = f.elements.valor;",
+  "  function mostrar(v) { campo.value = v === true ? 'sim' : v === false ? 'nao' : String(v); }",
+  "  var botoes = f.querySelectorAll('button');",
+  "  async function gravar(valor) {",
+  "    botoes.forEach(function (b) { b.disabled = true; });",
+  "    try { await pedir(valor); } finally { botoes.forEach(function (b) { b.disabled = false; }); }",
+  "  }",
+  "  async function pedir(valor) {",
+  "    saida.textContent = 'A gravar...';",
+  "    try {",
+  "      var r = await fetch('/painel/definicoes/' + encodeURIComponent(f.dataset.chave), {",
+  "        method: 'PATCH', credentials: 'same-origin',",
+  "        headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },",
+  "        body: JSON.stringify({ valor: valor, versao: Number(f.dataset.versao) }) });",
+  "      var j = await r.json().catch(function () { return {}; });",
+  "    } catch (e) { saida.textContent = 'Sem ligação. Tente outra vez.'; return; }",
+  "    // A resposta perdeu-se e a gravação tinha entrado: o conflito traz o valor pedido.",
+  "    if (r.ok || (r.status === 409 && j.definicao.valor === valor)) {",
+  "      f.dataset.versao = j.definicao.versao; mostrar(j.definicao.valor); saida.textContent = 'Gravado.';",
+  "      var aviso = f.querySelector('.aviso'); if (aviso) aviso.remove(); return; }",
+  "    if (r.status === 409) {",
+  "      mostrar(j.definicao.valor);",
+  "      saida.textContent = 'Outra alteração chegou primeiro: é o valor que vê agora. Recarregue a página para o mudar.';",
+  "      return;",
+  "    }",
+  "    if (r.status === 401) { saida.textContent = 'A sessão terminou. Entre outra vez.'; return; }",
+  "    saida.textContent = 'Não foi possível gravar (' + (j.erro || r.status) + ').';",
+  "  }",
+  "  f.addEventListener('submit', function (ev) {",
+  "    ev.preventDefault();",
+  "    var v = campo.value;",
+  "    gravar(f.dataset.tipo === 'inteiro' ? Number(v) : f.dataset.tipo === 'booleano' ? v === 'sim' : v);",
+  "  });",
+  "  f.querySelector('.repor').addEventListener('click', function () { gravar(null); });",
+  "});",
+].join("\n");

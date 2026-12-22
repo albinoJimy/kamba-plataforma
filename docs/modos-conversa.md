@@ -139,6 +139,11 @@ Sem actividade humana registada, o silêncio conta como **expirado**: uma conver
 em `dono` sem instante de onde contar devolve a palavra ao assistente em vez de
 ficar presa para sempre num modo que ninguém sabe quando começou.
 
+**Os 30 minutos são a omissão desde o KAM-425.** Com `KAMBA_DEFINICOES_DA_LOJA=ligada`
+na entrada do `worker-canal`, vale o que a loja escolheu no painel (5 a 240 minutos,
+*proposta*; dicionário §3.90). A máquina lê-o dentro do *lock* e só nesta célula. Se a
+leitura falhar, a transacção falha e a fila repete a mensagem.
+
 ## 4. O que conta como actividade humana
 
 Três gatilhos escrevem `last_human_activity_at`, e todas as escritas passam por
@@ -372,3 +377,4 @@ este ticket não fecha:
 | 1.6 | Dezembro 2026 | KAM-343, decisão 6A do fundador (2026-12-14): a célula `pausada + handoff_resolvido` passa a `bot` (condição `pausa_sem_parar`, lida dentro do *lock* com o `SQL_PAUSA_SEM_PARAR`): o «resolvido» no Chatwoot deixa de prender a conversa pausada. **Menos a pausa do «PARAR»** — o cliente revogou o `marketing` desde que a última passagem abriu —, que só o «Continuar» reactiva: *proposta*, decisão 10, à espera do fundador. As duas linhas da 2A e da 6A entram na tabela. Quinze transições nas 36 células. | Equipa KAMBÁ (redigido por agente) |
 | 1.7 | Dezembro 2026 | KAM-343, **decisão 10 do fundador (2026-12-15, «Sim, continua parada»)**: a pausa do «PARAR» não sai pelo «resolvido» no Chatwoot; só o «Continuar» do cliente a reactiva. O comportamento da 1.6 (condição `pausa_sem_parar`) passa de *proposta* a decidido; o código não muda. | Equipa KAMBÁ (redigido por agente) |
 | 1.8 | Dezembro 2026 | KAM-353, **decisão D1 do fundador (2026-12-15, «Sim, 24 h»)**: o décimo gatilho, `prazo_da_pausa` (emenda 1.184 do dicionário). A volta das 24 h do lote devolve a `bot` a pausa vencida, menos a do «PARAR» e a que tem um colega à espera; ligada no compose de `staging` (`KAMBA_PAUSA_COM_PRAZO=ligada`). §3: 40 células, dezasseis transitam. | Equipa KAMBÁ (redigido por agente) |
+| 1.9 | Dezembro 2026 | KAM-425: o silêncio do dono passa a ser uma definição da loja (`atendimento.silencio_dono_min`), atrás da flag `KAMBA_DEFINICOES_DA_LOJA`. A tabela não muda: 40 células, dezasseis transitam. | Equipa KAMBÁ (redigido por agente) |

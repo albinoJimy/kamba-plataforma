@@ -3592,8 +3592,8 @@ MUTACOES = [
      "  if (estado.ultimaActividadeHumana === null) return true;",
      "  if (estado.ultimaActividadeHumana === null) return false;", "tests_modos"),
     ('modos: o limite do silencio deixa de ser inclusivo', MO_TRANSICOES,
-     "  return agora.getTime() - estado.ultimaActividadeHumana.getTime() >= SILENCIO_DO_DONO_MS;",
-     "  return agora.getTime() - estado.ultimaActividadeHumana.getTime() > SILENCIO_DO_DONO_MS;",
+     "  return agora.getTime() - estado.ultimaActividadeHumana.getTime() >= (estado.silencioDoDonoMs ?? SILENCIO_DO_DONO_MS);",
+     "  return agora.getTime() - estado.ultimaActividadeHumana.getTime() > (estado.silencioDoDonoMs ?? SILENCIO_DO_DONO_MS);",
      "tests_modos"),
     ('modos: qualquer pausa sai quando o cliente escreve', MO_TRANSICOES,
      '  if (celula.condicao === "pausa_por_degradacao" && estado.pausaPorDegradacao !== true) {',
@@ -8898,6 +8898,29 @@ MUTACOES = [
      "      await c.query(SQL_TRANCAR);\n",
      "",
      "tests_lote"),
+    # --------------------------------- KAM-425 (as definicoes da loja em uso)
+    #
+    # A maquina deixa de ler o que a loja escolheu, e o painel passa a gravar
+    # um valor que nenhum servico cumpre.
+    ("definicoes em uso: a maquina ignora o silencio da loja", MO_TRANSICOES,
+     "(estado.silencioDoDonoMs ?? SILENCIO_DO_DONO_MS)",
+     "SILENCIO_DO_DONO_MS",
+     "tests_modos"),
+    # A unidade: o catalogo guarda minutos e a maquina compara milissegundos.
+    ("definicoes em uso: os minutos da loja contam como segundos", "packages/core-ts/src/modos/ligacao.ts",
+     "SILENCIO_DO_DONO.omissao) * 60_000",
+     "SILENCIO_DO_DONO.omissao) * 1_000",
+     "tests_modos"),
+    # Quem gravou com uma versao velha passa por cima de quem gravou depois.
+    ("definicoes em uso: a versao de quem altera deixa de contar", "services/com/src/definicoes/index.ts",
+     "        if (antes.versao !== versao) return conflito(antes);\n",
+     "        versao = antes.versao;\n",
+     "tests_integracao"),
+    # Um gravado que perdeu a corrida responde «gravado».
+    ("definicoes em uso: a corrida perdida responde gravado", "services/com/src/definicoes/index.ts",
+     "        return rows.length === 0 ? conflito(agora) : ok(agora);",
+     "        return ok(agora);",
+     "tests_integracao"),
     # ------------------------------ KAM-425 (revisao das definicoes da loja)
     #
     # O codigo passa a aceitar qualquer texto, e com ele um nome ou uma morada:
