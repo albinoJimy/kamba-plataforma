@@ -89,7 +89,7 @@ class TestDefinicoesDaLoja(ComBase):
         # Os dois ultimos sao o **limite conhecido** da base: um inteiro com nove
         # digitos e um codigo que e um nome passam. Fecha-os o catalogo.
         aceites = ("true", "false", "0", "4320", "9007199254740991", '"tudo_ou_nada"', '"a"', None,
-                   "923000000", '"maria"')
+                   "900000000", '"maria"')
         for versao, valor in enumerate(aceites, start=1):
             with self.subTest(valor=valor):
                 self.admin.execute(INSERIR, (tenant, "ensaio.forma", versao, valor, "owner", "dono-1"))
@@ -98,7 +98,7 @@ class TestDefinicoesDaLoja(ComBase):
         """Nem frases, nem espacos, maiusculas ou pontuacao, nem estruturas."""
         tenant = self._tenant()
         recusados = (
-            '"Rua da Missao, 12"', '"923000000"', '"+244923000000"', '"a@b.ao"', '"Maria"', '""',
+            '"Rua da Missao, 12"', '"900000000"', '"+999900000000"', '"a@b.ao"', '"Maria"', '""',
             '"' + "a" * 65 + '"', '"a\\nb"', '"a\\n"', "-1", "1.5", "1.0", "9007199254740992",
             "null", "[]", "[1]", "{}", '{"a": 1}',
         )
@@ -120,8 +120,8 @@ class TestDefinicoesDaLoja(ComBase):
             ("autor com espacos", (tenant, "a.b", 1, "1", "owner", "Maria da Silva")),
             ("autor comprido", (tenant, "a.b", 1, "1", "owner", "d" * 121)),
             ("autor e-mail", (tenant, "a.b", 1, "1", "owner", "dono@loja.ao")),
-            ("autor telefone", (tenant, "a.b", 1, "1", "owner", "923000000")),
-            ("autor telefone internacional", (tenant, "a.b", 1, "1", "owner", "+244923000000")),
+            ("autor telefone", (tenant, "a.b", 1, "1", "owner", "900000000")),
+            ("autor telefone internacional", (tenant, "a.b", 1, "1", "owner", "+999900000000")),
         )
         for nome, parametros in casos:
             with self.subTest(caso=nome):
