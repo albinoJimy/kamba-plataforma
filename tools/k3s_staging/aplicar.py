@@ -623,7 +623,8 @@ def correr(raiz: Path, opcoes: argparse.Namespace, cluster_de: Callable[..., Clu
     objectos = lint.ler(raiz)
     cluster = cluster_de(opcoes.kubeconfig, opcoes.contexto, opcoes.espera)
     cluster.so_do_espaco = getattr(opcoes, "sem_objectos_do_cluster", False)
-    cluster.imagens_da_release = tuple(sorted(set(imagens.values())))
+    # So as que os servicos e os passos da base usam: o ficheiro pode trazer outras (achado da revisao do KAM-422).
+    cluster.imagens_da_release = tuple(sorted({imagens[s.dockerfile] for s in servicos.values() if s.dockerfile} | {imagens[DB]}))
     try:
         exigir_cluster_de_staging(cluster)
         versao = exigir_valores_no_cluster(cluster, classificacao)

@@ -85,7 +85,9 @@ repõe a revisão de antes de cada Deployment cujo **modelo** mudou (`rollout un
 trouxe, e espera que os Deployments fiquem prontos. Compara-se o modelo e não a
 anotação da revisão, que o controlador escreve depois. Antes da primeira escrita, um `Job`
 descartável (`pre-puxar`) traz ao nó as imagens novas da release e é apagado no fim (KAM-422);
-se não acaba em 15 min (*proposta*), nada se escreve e o desfecho é `prepull_falhou`. Cinco
+se não acaba em 15 min (*proposta*), nada se escreve e o desfecho é `prepull_falhou`: a release não
+se repete sozinha e não há alerta; vê-se o registo do Pod do `puxar` (a imagem que não se puxou) e
+um commit novo na `main` volta a tentar. Cinco
 desfechos: `prepull_falhou`, `implantado`,
 `revertido`, `reversao_falhou` (um Deployment novo sem anterior, uma reposição que falha
 ou não fica pronta) e `falhou_antes_dos_servicos` (nenhum Deployment nem `CronJob` mudou;

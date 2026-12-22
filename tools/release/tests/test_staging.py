@@ -54,6 +54,7 @@ class Falso(staging.ClusterMedido):
         self.pedidos: list[tuple[str, ...]] = []
         self.sono = lambda s: setattr(relogio, "agora", relogio.agora + s)
         self.job: dict | None = None
+        self.entradas: list[str] = []
 
     def correr(self, *args: str, entrada: str | None = None, tempo: float = 0):
         self.pedidos.append(args)
@@ -76,11 +77,15 @@ class Falso(staging.ClusterMedido):
             self.relogio_falso.agora += 30
             if self.falhas.get("prepull_nunca"):
                 return self._ok(json.dumps({"status": {"active": 1}}))
+            if self.falhas.get("prepull_prazo"):
+                # O `DeadlineExceeded` com o `status.failed` ainda a 0: so a condicao o diz.
+                return self._ok(json.dumps({"status": {"conditions": [{"type": "Failed", "status": "True"}]}}))
             return self._ok(json.dumps({"status": {"failed": 1} if self.falhas.get("prepull_falha") else {"succeeded": 1}}))
         if args[:2] == ("delete", "job"):
             self.job = None
             return self._ok("")
         if args[0] == "apply":
+            self.entradas.append(entrada)
             for o in json.loads(entrada)["items"]:
                 if o["kind"] == "Job":
                     self.job = o
@@ -351,11 +356,13 @@ class TestPrepull(Ensaio):
         desfecho = self.implantar([deployment("gwy", NOVA)], imagens=self.IMAGENS)
         self.assertEqual(desfecho.estado, "implantado", desfecho.registo)
         pedidos = self.clusters[0].pedidos
-        primeiro_apply = next(i for i, p in enumerate(pedidos) if p[0] == "apply")
+        aplicados = [i for i, p in enumerate(pedidos) if p[0] == "apply"]
         fotografia = pedidos.index(("get", "deployments", "-o", "json"))
         sucesso = pedidos.index(("get", "job", staging.TRABALHO_DO_PREPULL, "-o", "json"))
-        self.assertLess(primeiro_apply, sucesso)
+        # O primeiro `apply` e so o Job; a primeira escrita da release (o segundo) vem depois do sucesso e da fotografia.
+        self.assertEqual(json.loads(self.clusters[0].entradas[0])["items"][0]["kind"], "Job")
         self.assertLess(sucesso, fotografia)
+        self.assertLess(fotografia, aplicados[1])
         self.assertIsNone(self.clusters[0].job, "o Job tem de sair no fim")
         self.assertIn("pre-pull: 2 imagens em 30 s", desfecho.registo)
 
@@ -386,6 +393,11 @@ class TestPrepull(Ensaio):
         self.assertIn(f"nao acabou em {staging.PRAZO_DO_PREPULL_S} s", " ".join(desfecho.registo))
         self.assertEqual(self.imagem("gwy"), BOA)
         self.assertIsNone(self.clusters[0].job)
+
+    def test_o_prazo_do_kubernetes_tambem_conta_como_falha(self):
+        desfecho = self.implantar([deployment("gwy", NOVA)], imagens=self.IMAGENS, prepull_prazo=True)
+        self.assertEqual(desfecho.estado, "prepull_falhou", desfecho.registo)
+        self.assertIn("o Job do pre-pull falhou", " ".join(desfecho.registo))
 
     def test_sem_imagens_nao_ha_job(self):
         desfecho = self.implantar([deployment("gwy", NOVA)])
