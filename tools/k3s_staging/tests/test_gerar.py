@@ -124,6 +124,12 @@ class TestSondaHttp(unittest.TestCase):
         for nome in ("proxy-tls", "prometheus", "postgres", "queue", "chatwoot-worker"):
             self.assertIsNone(self.SERVICOS[nome].sonda_http, nome)
 
+    def test_nenhum_get_a_si_mesmo_fica_calado_no_exec(self):
+        """Uma sonda nova de forma que o leitor nao conhece avermelha aqui, em vez de cair no `exec`."""
+        for nome, servico in self.SERVICOS.items():
+            if servico.literais.get("HOST") == "0.0.0.0" and "127.0.0.1" in " ".join(servico.sonda):
+                self.assertIsNotNone(servico.sonda_http, nome)
+
     def test_sem_host_de_todas_as_interfaces_fica_o_exec(self):
         gwy = self.SERVICOS["gwy"]
         literais = {k: v for k, v in gwy.literais.items() if k != "HOST"}

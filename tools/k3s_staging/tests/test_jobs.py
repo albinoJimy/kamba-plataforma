@@ -271,7 +271,7 @@ class TestOsCronJobs(unittest.TestCase):
         self.assertEqual(self.mexer(arranque_zero), [f"{NOME}: falta prazo de arranque"])
 
     def test_canario_o_horario(self):
-        self.assertEqual(varrer(com(cron="*/5 * * * *")), [f"{NOME}: falta o horario"])
+        self.assertEqual(varrer(com(cron="*/7 * * * *")), [f"{NOME}: falta o horario"])
         self.assertIn(f"{NOME}: o `cron` nao tem cinco campos", varrer(com(cron="@hourly")))
 
 
