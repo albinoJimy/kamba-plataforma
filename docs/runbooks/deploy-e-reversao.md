@@ -89,7 +89,9 @@ se não acaba em 15 min (*proposta*), nada se escreve e o desfecho é `prepull_f
 se repete sozinha e não há alerta; vê-se o registo do Pod do `puxar` (a imagem que não se puxou) e
 um commit novo na `main` volta a tentar. A reversão por `rollout undo` deixa as sondas antigas ao
 gestor `kubectl`; por isso, antes de cada `apply`, o `aplicar` troca por JSON patch a sonda que
-muda de tipo, que o `apply` sozinho juntaria à nova (KAM-423). Cinco
+muda de tipo, que o `apply` sozinho juntaria à nova (KAM-423). O `rollout status` de cada Deployment
+espera 120 s por réplica, porque o *rolling update* troca um Pod de cada vez (KAM-424); com isso, um só
+Deployment de duas réplicas que falha já faz a reversão passar dos 300 s, e o `dentro_do_prazo` di-lo. Cinco
 desfechos: `prepull_falhou`, `implantado`,
 `revertido`, `reversao_falhou` (um Deployment novo sem anterior, uma reposição que falha
 ou não fica pronta) e `falhou_antes_dos_servicos` (nenhum Deployment nem `CronJob` mudou;
@@ -408,3 +410,4 @@ Fora desse espaço, só `get` por `resourceNames`: o `ConfigMap`
 | 0.7 | Dezembro 2026 | Escrita como 0.7; renumera-se na integração se outra fundir antes. O §5 com o KAM-344: a guarda do *smoke* pede o par (projecto, configuração), com `--projecto kamba --configuracao stg`, e as listas de produção vêm da configuração `prd` do projecto `kamba`. O comando de 2026-12-06 fica como medição histórica; o de agora foi medido a 2026-12-13 e dá o mesmo `ABORTADO` | Equipa KAMBÁ |
 | 0.8 | Dezembro 2026 | O KAM-422 no §3.1: o `Job` `pre-puxar` traz as imagens novas ao nó antes da primeira escrita e sai no fim, e o quinto desfecho, `prepull_falhou`; decisão do fundador de 2026-12-22, «Pré-puxar (Recomendado)» | Equipa KAMBÁ |
 | 0.9 | Dezembro 2026 | O KAM-423 no §3.1: antes do `apply`, a sonda que muda de tipo troca-se por JSON patch, porque o `rollout undo` a deixa a outro gestor; decisão do fundador de 2026-12-22, «Patch da sonda (1)» | Equipa KAMBÁ |
+| 1.0 | Dezembro 2026 | O KAM-424 no §3.1: a espera do `rollout status` é por réplica; decisão do fundador de 2026-12-22, «ESPERA_S por réplica» | Equipa KAMBÁ |

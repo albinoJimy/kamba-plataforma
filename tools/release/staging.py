@@ -45,7 +45,7 @@ nao avanca: o desfecho e `prepull_falhou`, e nao `revertido`. Decisao do fundado
 
 O tempo mede-se **do momento em que o `aplicar` escreveu os servicos** (a release ficou
 no ar) ate ao fim da reversao; o tecto e o do criterio, 300 s (*proposta*). Por isso o
-`--espera` por omissao e 120 s, e nao os 900 do `aplicar`.
+`--espera` por omissao e 120 s por replica, e nao os 900 do `aplicar` (KAM-424).
 """
 
 from __future__ import annotations
@@ -63,8 +63,10 @@ from k3s_staging import aplicar, gerar
 
 from .rolling import PRAZO_DE_REVERSAO_S
 
-#: Segundos que cada servico tem para ficar pronto. *Proposta*: com dois servicos que
-#: falham, a deteccao e a reversao cabem nos 300 s do criterio.
+#: Segundos que cada servico tem para ficar pronto, **por replica** (KAM-424, decisao do
+#: fundador de 2026-12-22, «ESPERA_S por replica»). *Proposta*: com dois servicos de uma
+#: replica que falham, a deteccao e a reversao cabem nos 300 s do criterio; com os de duas
+#: replicas, a espera dobra e uma so que falhe ja passa do tecto (o `dentro_do_prazo` di-lo).
 ESPERA_S = 120
 
 #: Tecto do pre-pull (KAM-422). *Proposta*: 15 min, decisao do fundador de 2026-12-22.

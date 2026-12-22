@@ -378,6 +378,11 @@ class Cluster:
                 # Uma `List` vazia o `kubectl apply` recusa-a.
                 return
         self.alinhar_sondas(objectos)
+        # KAM-424: o `prontos` da a cada Deployment a espera vezes as replicas que lhe pedimos.
+        self.replicas_pedidas = {**getattr(self, "replicas_pedidas", {}), **{
+            o["metadata"]["name"]: max(1, int(o.get("spec", {}).get("replicas") or 1))
+            for o in objectos if o["kind"] == "Deployment"
+        }}
         # Do lado do servidor: a outra forma guarda uma copia do Secret numa anotacao. E a
         # lista vai pela entrada: nenhum valor passa por um argumento nem por um ficheiro.
         self.exigir(
@@ -420,11 +425,14 @@ class Cluster:
         qual reverter nem porque. A ultima linha do `kubectl`, redigida, vai na mensagem.
         """
         for nome in implantacoes:
+            # KAM-424: a espera e por replica. O *rolling update* troca um Pod de cada vez, e com o no
+            # carregado o `gwy` de duas replicas levou 166 s contra os 120 s de uma espera so.
+            espera = self.espera * getattr(self, "replicas_pedidas", {}).get(nome, 1)
             try:
-                self.exigir("rollout", "status", f"deployment/{nome}", f"--timeout={self.espera}s", tempo=self.espera + 60)
+                self.exigir("rollout", "status", f"deployment/{nome}", f"--timeout={espera}s", tempo=espera + 60)
             except Falhou as erro:
                 linhas = redigir(erro.saida).strip().splitlines()
-                raise Falhou(f"deployment/{nome} nao ficou pronto em {self.espera} s: {erro}"
+                raise Falhou(f"deployment/{nome} nao ficou pronto em {espera} s: {erro}"
                              + (f" ({linhas[-1][:200]})" if linhas else ""), erro.saida) from None
 
 
