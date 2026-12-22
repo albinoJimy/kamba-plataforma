@@ -170,22 +170,6 @@ imagens:
       imagem. Compensacao em vigor: digest fixado, e so corre no ambiente de
       validacao, sem dados reais. Em falta: SBOM por imagem (KAM-078).
 
-  # KAM-421. O metrics-server do proprio k3s, ligado no no de `staging` por decisao do
-  # fundador de 2026-12-22: da o `kubectl top` para medir a carga do no. E a imagem que
-  # o arquivo airgap do k3s v1.37.2+k3s1 ja traz.
-  - nome: rancher/mirrored-metrics-server
-    etiqueta: "v0.9.0"
-    digest: "sha256:d9862115e7c7881280d3d75ca26bda8ffc0fc213315979575bf23ce9826205c0"
-    lido_em: "2026-12-22"
-    lido_de: "API do Docker Hub, /v2/repositories/rancher/mirrored-metrics-server/tags/v0.9.0 (digest do indice), igual ao que o containerd do no mostra para a imagem do arquivo airgap"
-    componentes:
-      - metrics-server
-    cosign: por_apurar
-    cosign_razao: >-
-      Nao se apurou se o espelho da Rancher publica assinatura cosign para esta
-      imagem. Compensacao em vigor: digest fixado, e so corre no ambiente de
-      validacao, sem dados reais. Em falta: SBOM por imagem (KAM-078).
-
   # KAM-030. O proxy LiteLLM: unico caminho para modelos (ADR-005), e o
   # componente que o `E4` §2.7 chama «o de maior superficie de ataque do stack».
   #

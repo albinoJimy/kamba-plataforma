@@ -364,6 +364,7 @@ secrets-encryption: true
 disable:
   - traefik
   - servicelb
+  - metrics-server
   - local-storage
   - gateway-api-crd
   - runtimes
