@@ -15,8 +15,11 @@ from __future__ import annotations
 
 import json
 import secrets
+import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 
+import ligacao
 from tests import factories
 from tests_entrada import node
 from tests_integracao.base import (
@@ -29,6 +32,9 @@ from tests_integracao.base import (
 )
 
 CREDENCIAL = f"gate5-com-{secrets.token_hex(12)}"
+
+#: A primeira definicao da loja (KAM-425).
+DEFINICAO = "atendimento.silencio_dono_min"
 
 
 class TestOComContraABase(ComServico):
@@ -47,6 +53,7 @@ class TestOComContraABase(ComServico):
                 # recusa o arranque com outra forma.
                 "KAMBA_SECRET_SEGREDO_INTENTS": f"v1:{chave_de_32()}",
                 "KAMBA_SECRET_COM_INTERNAL_TOKEN": CREDENCIAL,
+                "KAMBA_DEFINICOES_DA_LOJA": "ligada",
                 "PORT": str(cls.porta),
                 "HOST": "127.0.0.1",
             },
@@ -57,13 +64,18 @@ class TestOComContraABase(ComServico):
         cls.esperar_que_responda(cls.com, cls.porta)
 
     def _listar(self, tenant: str, credencial: str = CREDENCIAL) -> tuple[int, dict]:
+        return self._chamar("/internal/list-offers", tenant, credencial=credencial)
+
+    def _chamar(
+        self, rota: str, tenant: str, actor: str = "agente", credencial: str = CREDENCIAL, **campos: object
+    ) -> tuple[int, dict]:
         corpo = json.dumps(
-            {"actor": {"kind": "agente", "id": "gate5"}, "trace_id": uuid.uuid4().hex}
+            {"actor": {"kind": actor, "id": "gate5"}, "trace_id": uuid.uuid4().hex, **campos}
         ).encode()
         codigo, resposta = pedir(
             "POST",
             self.porta,
-            "/internal/list-offers",
+            rota,
             corpo=corpo,
             cabecalhos={
                 "content-type": "application/json",
@@ -98,6 +110,67 @@ class TestOComContraABase(ComServico):
         # fora tambem pelo `WHERE tenant_id` da consulta, e por isso esta linha
         # nao prova a RLS por si — prova-a o `tests_ten` do gate 6.
         self.assertEqual(skus, [sku])
+
+    def _alterar(self, tenant: str, valor: int | None, versao: int, actor: str = "dono") -> tuple[int, dict]:
+        return self._chamar("/internal/update-store-setting", tenant, actor, chave=DEFINICAO, valor=valor, versao=versao)
+
+    def test_a_definicao_da_loja_grava_se_audita_se_e_nao_passa_para_outra(self) -> None:
+        """KAM-425: a escrita real, o conflito, a reposicao, e o registo de quem mudou."""
+        cursor = self.cursor()
+        tenant, outro = factories.tenant(cursor), factories.tenant(cursor)
+        codigo, resposta = self._alterar(tenant, 60, 0)
+        self.assertEqual(codigo, 200, f"{resposta}{self.com.diagnostico()}")
+        self.assertEqual(resposta["valor"], {
+            "chave": DEFINICAO, "valor": 60, "versao": 1, "daLoja": True, "foraDoCatalogo": False,
+        })
+        codigo, resposta = self._alterar(tenant, 90, 0)
+        self.assertEqual((codigo, resposta["valor"]["valor"]), (409, 60))
+        self.assertEqual(self._alterar(tenant, 90, 1, actor="agente")[0], 400)
+        self.assertEqual(self._alterar(tenant, None, 1)[0], 200)
+        for quem, esperado in ((tenant, (30, 2, False)), (outro, (30, 0, False))):
+            [item] = self._chamar("/internal/store-settings", quem)[1]["valor"]["itens"]
+            self.assertEqual((item["valor"], item["versao"], item["daLoja"]), esperado)
+        cursor.execute(
+            "SELECT s.versao, s.valor, s.actor_type, s.actor_id, a.actor_id "
+            "  FROM platform.tenant_settings s "
+            "  JOIN platform.audit_log a ON a.tenant_id = s.tenant_id AND a.action = 'settings.update' "
+            "       AND a.entity_id = s.chave || ':' || s.versao "
+            " WHERE s.tenant_id = %s ORDER BY s.versao",
+            (tenant,),
+        )
+        self.assertEqual(
+            [tuple(linha) for linha in cursor.fetchall()],
+            [(1, 60, "owner", "gate5", "gate5"), (2, None, "owner", "gate5", "gate5")],
+        )
+
+    def test_quem_perde_a_corrida_recebe_o_valor_de_quem_ganhou(self) -> None:
+        """KAM-425: o COM leu a versao 0 e so grava depois de outra gravacao ter entrado.
+
+        A corrida e forcada: a outra gravacao fica por confirmar, espera-se que o COM fique
+        parado na tranca dela (`pg_stat_activity`), e so entao se confirma.
+        """
+        cursor = self.cursor()
+        tenant = factories.tenant(cursor)
+        with ligacao.ligar("admin") as outra, ThreadPoolExecutor(max_workers=1) as ex:
+            outra.cursor().execute(
+                "INSERT INTO platform.tenant_settings (tenant_id, chave, versao, valor, actor_type, actor_id) "
+                "VALUES (%s, %s, 1, '60', 'owner', 'outra')",
+                (tenant, DEFINICAO),
+            )
+            pedido = ex.submit(self._alterar, tenant, 90, 0)
+            fim = time.monotonic() + 10
+            parado = False
+            while not parado and time.monotonic() < fim:
+                cursor.execute(
+                    "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
+                    "AND wait_event_type = 'Lock' AND query LIKE '%INSERT INTO platform.tenant_settings%'"
+                )
+                parado = cursor.fetchone()[0] == 1
+                time.sleep(0.02)
+            outra.commit()
+            codigo, resposta = pedido.result()
+        self.assertTrue(parado, "o COM nao chegou a esperar: a corrida nao aconteceu")
+        self.assertEqual((codigo, resposta["valor"]["valor"], resposta["valor"]["versao"]), (409, 60, 1))
 
     def test_sem_a_credencial_interna_responde_401(self) -> None:
         codigo, _ = self._listar(str(uuid.uuid4()), credencial="errada")

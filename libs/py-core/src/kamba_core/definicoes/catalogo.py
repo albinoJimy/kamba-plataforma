@@ -1,0 +1,60 @@
+"""O catalogo das definicoes da loja (KAM-425).
+
+A fonte e `policy/definicoes_da_loja.yaml`; isto e a copia dos leitores em Python.
+O `tests/test_definicoes_da_loja.py` recusa-a se divergir, como recusa a de
+TypeScript (`packages/core-ts/src/definicoes/catalogo.ts`).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Final
+
+#: A versao do catalogo, a do ficheiro da politica.
+VERSAO: Final = "1.0.0"
+
+#: O valor de uma definicao: sim ou nao, um inteiro, ou o codigo de uma opcao.
+Valor = bool | int | str
+
+
+@dataclass(frozen=True)
+class Booleano:
+    chave: str
+    omissao: bool
+
+    def aceita(self, valor: object) -> bool:
+        return isinstance(valor, bool)
+
+
+@dataclass(frozen=True)
+class Inteiro:
+    chave: str
+    unidade: str
+    omissao: int
+    minimo: int
+    maximo: int
+
+    def aceita(self, valor: object) -> bool:
+        # `True` e um `int` em Python, e aqui nao e um inteiro.
+        return isinstance(valor, int) and not isinstance(valor, bool) and self.minimo <= valor <= self.maximo
+
+
+@dataclass(frozen=True)
+class Escolha:
+    chave: str
+    omissao: str
+    opcoes: tuple[str, ...]
+
+    def aceita(self, valor: object) -> bool:
+        return isinstance(valor, str) and valor in self.opcoes
+
+
+Definicao = Booleano | Inteiro | Escolha
+
+#: Os minutos sem o dono escrever que devolvem a conversa ao Assistente.
+SILENCIO_DO_DONO: Final = Inteiro(
+    chave="atendimento.silencio_dono_min", unidade="minutos", omissao=30, minimo=5, maximo=240
+)
+
+#: Todas, pela ordem da politica.
+CATALOGO: Final[tuple[Definicao, ...]] = (SILENCIO_DO_DONO,)

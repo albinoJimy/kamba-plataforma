@@ -361,6 +361,7 @@ export async function apagarTenant(admin: pg.Client, tenant: string): Promise<vo
     [tenant],
   );
   await admin.query("DELETE FROM platform.contacts WHERE tenant_id = $1", [tenant]);
+  await admin.query("DELETE FROM platform.tenant_settings WHERE tenant_id = $1", [tenant]);
   await admin.query("DELETE FROM platform.tenants WHERE id = $1", [tenant]);
 }
 

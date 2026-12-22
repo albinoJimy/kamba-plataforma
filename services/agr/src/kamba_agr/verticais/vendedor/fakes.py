@@ -109,6 +109,8 @@ class BackendDeEnsaio:
     por_chave: dict[str, str] = field(default_factory=dict)
     #: `order_id` -> (contact_id, estado). O ambito de dados do §6.2.
     encomendas: dict[str, tuple[str, str]] = field(default_factory=dict)
+    #: `numero_publico` -> `order_id`, o que o COM resolve por ele (KAM-426).
+    numeros_publicos: dict[str, str] = field(default_factory=dict)
     #: Codigos a levantar na proxima chamada de uma tool, para exercitar o §6.5.
     avarias: dict[str, list[str]] = field(default_factory=dict)
     _contador: int = 0
@@ -241,20 +243,25 @@ class BackendDeEnsaio:
         self.carrinhos[cart_id] = tuple(itens)
         return Resposta(
             data={"cart_id": cart_id, "items": tuple(itens)},
-            facts=(self._fact("total", total),),
+            facts=(
+                self._fact("total", total),
+                *(self._fact("qty", qty, sku) for sku, qty in itens),
+            ),
         )
 
     def get_order_status(self, pedido: Pedido) -> Resposta:
         """So encomendas **do proprio contacto** (§6.2, «evita fuga intra-tenant»)."""
         self._contar("get_order_status")
         self._avaria("get_order_status")
-        linha = self.encomendas.get(pedido.args.order_id)
+        # O COM aceita o numero publico no lugar do id (KAM-426).
+        order_id = self.numeros_publicos.get(pedido.args.order_id, pedido.args.order_id)
+        linha = self.encomendas.get(order_id)
         # Um `order_id` de outro contacto da **a mesma** resposta que um que nao
         # existe. Distingui-los era um oraculo: «esta encomenda existe, tua e
         # que nao e» responde a pergunta que o X-09 faz.
         if linha is None or linha[0] != pedido.ctx.contact_id:
             raise ErroDeBackend(NOT_FOUND, "encomenda inexistente ou de outro contacto")
-        return Resposta(data={"order_id": pedido.args.order_id, "estado": linha[1]})
+        return Resposta(data={"order_id": order_id, "estado": linha[1]})
 
     # ---------------------------------------------------------------- money
     def criar_pedido(self, pedido: Pedido) -> Resposta:

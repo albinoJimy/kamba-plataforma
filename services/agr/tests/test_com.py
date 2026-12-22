@@ -310,10 +310,14 @@ class TestExecutores(unittest.TestCase):
                 rascunho=RASCUNHO,
             )
         )
-        self.assertEqual(len(resposta.facts), 1)
-        fact = resposta.facts[0]
+        fact, *quantidades = resposta.facts
         self.assertEqual(fact.kind, "total")
         self.assertEqual(fact.value, 2_500_000)
+        # KAM-426: as unidades de cada linha do rascunho, com o `sku` dela.
+        self.assertEqual(
+            [(f.kind, f.sku, f.value) for f in quantidades],
+            [("qty", linha["sku"], linha["qty"]) for linha in RASCUNHO["linhas"]],
+        )
         self.assertNotIn("arroz", fact.fact_id)
         self.assertNotIn("2500000", fact.fact_id)
         # E o total **nao** foi somado aqui: veio como cadeia de digitos do COM.

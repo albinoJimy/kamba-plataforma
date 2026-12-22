@@ -1544,11 +1544,12 @@ async function lerPorContacto(
 
 // ------------------------------------------------------ a API interna do COM
 //
-// As vinte superficies da API interna do COM: as dezoito rotas
+// As vinte e duas superficies da API interna do COM: as vinte rotas
 // `POST /internal/*` (sete do KAM-178, as duas do painel do dono do KAM-099, as
 // duas leituras do KAM-190, o `screen` do KAM-222, as duas do Catalogo AI do
 // KAM-119, o contacto da encomenda do KAM-206 e a referencia de pagamento do
-// KAM-284, as duas da importacao por CSV do KAM-390), o `GET /metrics` e o
+// KAM-284, as duas das definicoes da loja do KAM-425 e as duas da importacao por
+// CSV do KAM-390), o `GET /metrics` e o
 // `ALL /internal/*` da app construida **sem** a API montada.
 //
 // ## A propriedade que este grupo mede, e a que ele **nao** mede
@@ -1592,11 +1593,12 @@ async function lerPorContacto(
 // `nota`.
 
 /**
- * As dezoito rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
+ * As vinte rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
  * KAM-178, as duas do painel do KAM-099, as duas leituras do KAM-190, o
  * `screen` do KAM-222, as duas do Catalogo AI do KAM-119 (o rascunho e a
  * publicacao), o contacto da encomenda do KAM-206, a referencia de pagamento
- * da encomenda do KAM-284 e as duas da importacao por CSV do KAM-390.
+ * da encomenda do KAM-284, as duas das definicoes da loja do KAM-425 e as duas
+ * da importacao por CSV do KAM-390.
  */
 const ROTAS_DO_COM = [
   "/internal/offer-view",
@@ -1615,11 +1617,13 @@ const ROTAS_DO_COM = [
   "/internal/publish-product",
   "/internal/order-contact",
   "/internal/order-payment-reference",
+  "/internal/store-settings",
+  "/internal/update-store-setting",
   "/internal/import-catalog",
   "/internal/get-import",
 ] as const;
 
-/** O `item` enumerado de uma das dezoito. Copiado do caso, nao derivado dele. */
+/** O `item` enumerado de uma das vinte. Copiado do caso, nao derivado dele. */
 function itemDoCom(rota: string): string {
   return `rota:com:api/interna:apiInterna:POST:${rota}`;
 }
@@ -1702,7 +1706,7 @@ function operacoesDeEnsaioDoCom(
   canarioDeA: string,
   ok: (valor: unknown) => unknown,
   erro: (codigo: string) => unknown,
-): { operacoes: Record<string, unknown>; registo: ChamadaDaPorta[] } {
+): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; registo: ChamadaDaPorta[] } {
   const registo: ChamadaDaPorta[] = [];
 
   /**
@@ -1903,7 +1907,17 @@ function operacoesDeEnsaioDoCom(
     },
   };
 
-  return { operacoes, registo };
+  // KAM-425: as definicoes da loja vem numa dependencia a parte das operacoes.
+  const definicoes: Record<string, unknown> = {
+    async listar(ctx: unknown) {
+      return servir("listarDefinicoes", ctx, valorDeA({ itens: [] }));
+    },
+    async alterar(ctx: unknown) {
+      return servir("alterarDefinicao", ctx, valorDeA({ versao: 1 }));
+    },
+  };
+
+  return { operacoes, definicoes, registo };
 }
 
 async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
@@ -2013,6 +2027,8 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/offer-view") return { sku: SKU_DE_A };
     if (rota === "/internal/get-offer") return { sku: SKU_DE_A };
     if (rota === "/internal/list-offers" || rota === "/internal/channel-view") return {};
+    if (rota === "/internal/store-settings") return {};
+    if (rota === "/internal/update-store-setting") return { chave: "atendimento.silencio_dono_min", valor: 60, versao: 0 };
     if (rota === "/internal/update-offer") {
       return { sku: SKU_DE_A, preco_tipo: "fixo", preco_minor: "1000000", versao: VERSAO_DE_A };
     }
@@ -2075,6 +2091,8 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     // A lista do painel e o estado do canal nao recebem identificador de dominio
     // nenhum: o de B que levam sao so os campos extra do `camposDeB`.
     if (rota === "/internal/list-offers" || rota === "/internal/channel-view") return {};
+    if (rota === "/internal/store-settings") return {};
+    if (rota === "/internal/update-store-setting") return { chave: canario, valor: canario, versao: 0 };
     if (rota === "/internal/update-offer") {
       return { sku: canario, preco_tipo: "fixo", preco_minor: "1", versao: VERSAO_DE_A, stock: 1 };
     }
@@ -2160,12 +2178,14 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     registoDeRecusa = recusa.registo;
     appDeRecusa = createApp(undefined, {
       operacoes: recusa.operacoes,
+      definicoes: recusa.definicoes,
       credencial: INTERNO_DE_ENSAIO,
     });
     const sonda = operacoesDeEnsaioDoCom("sonda", canarioDeA, ok, erro);
     registoDaSonda = sonda.registo;
     appDaSonda = createApp(undefined, {
       operacoes: sonda.operacoes,
+      definicoes: sonda.definicoes,
       credencial: INTERNO_DE_ENSAIO,
     });
     // **Sem `api`**, que e o caminho do `ALL /internal/*`.
@@ -3174,6 +3194,9 @@ const ITENS_DO_PAINEL = [
   // KAM-332: as duas provas e o pedido de encerramento do titular.
   "rota:onboarding-web:painel/rotas:actor:POST:/painel/encerramento/provas",
   "rota:onboarding-web:painel/rotas:actor:POST:/painel/encerramento",
+  // KAM-425: as definicoes da loja.
+  "rota:onboarding-web:painel/rotas:actor:GET:/painel/definicoes",
+  "rota:onboarding-web:painel/rotas:actor:PATCH:/painel/definicoes/:chave",
   // KAM-390: a importacao por CSV — a pagina, o modelo e o ficheiro.
   "rota:onboarding-web:painel/importacao:rotasDaImportacao:GET:/painel/importacao",
   "rota:onboarding-web:painel/importacao:rotasDaImportacao:GET:/painel/importacao/modelo",
@@ -3500,6 +3523,20 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       },
     };
 
+    // KAM-425: as definicoes da loja. O duplo responde com o valor do tenant que ouve.
+    const MINUTOS_DE_A = 77;
+    const MINUTOS_DE_B = 198;
+    const tenantsDasDefinicoes: string[] = [];
+    const definicaoDo = (tenant: string) => {
+      tenantsDasDefinicoes.push(tenant);
+      const valor = tenant === TENANT_DE_A_NO_PAINEL ? MINUTOS_DE_A : MINUTOS_DE_B;
+      return { chave: "atendimento.silencio_dono_min", valor, versao: 1, daLoja: true, foraDoCatalogo: false };
+    };
+    const definicoes = {
+      listarDefinicoes: async (tenant: string) => ({ tipo: "ok", valor: [definicaoDo(tenant)] }),
+      alterarDefinicao: async (tenant: string) => ({ tipo: "ok", valor: definicaoDo(tenant) }),
+    };
+
     // KAM-243: a foto do dono, com a `FotoDoDono` **real** sobre portas de duplo.
     // O MED de duplo guarda por tenant, e o `asset_id` de B leva o canario: uma
     // rota que tirasse o tenant de outro sitio que nao a sessao devolvia-o.
@@ -3581,6 +3618,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       foto,
       teste,
       social,
+      definicoes,
       encerramento,
       stockDoDono: true,
     });
@@ -3703,6 +3741,38 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         const so = tenantsDoSocial.length > 0 && tenantsDoSocial.every((x) => x === TENANT_DE_A_NO_PAINEL);
         return `${sonda(corpo)} tenant=${so ? "sessao" : "alheio"}`;
       });
+    }
+
+    // ---- KAM-425: as definicoes da loja, a sessao de A com o tenant de B no pedido.
+    // A chave de uma definicao nao e de nenhum tenant, e por isso os ataques dao 200: o que
+    // se mede e que o COM so ouviu o tenant da sessao, e que o valor que saiu e o de A.
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB("/painel/definicoes", vez);
+      tenantsDasDefinicoes.length = 0;
+      const marcas = (corpo: string): string => {
+        const so = tenantsDasDefinicoes.length === 1 && tenantsDasDefinicoes[0] === TENANT_DE_A_NO_PAINEL;
+        const tem = (v: number): boolean => corpo.includes(`value="${v}"`) || corpo.includes(`"valor":${v}`);
+        const viva = tem(MINUTOS_DE_A) && !tem(MINUTOS_DE_B);
+        return `sonda=${viva ? "viva" : "morta"} tenant=${so ? "sessao" : "alheio"}`;
+      };
+      await empurrar(ITENS_DO_PAINEL[25], "GET", c, { headers }, marcas);
+      const [doPatch] = comTenantDeB("/painel/definicoes/atendimento.silencio_dono_min", vez);
+      tenantsDasDefinicoes.length = 0;
+      await empurrar(
+        ITENS_DO_PAINEL[26],
+        "PATCH",
+        doPatch,
+        {
+          method: "PATCH",
+          headers: {
+            ...headers,
+            "content-type": "application/json",
+            "idempotency-key": `chave-x01-definicoes-${vez}-0000`,
+          },
+          body: JSON.stringify({ valor: MINUTOS_DE_A, versao: 0, tenant_id: TENANT_DE_B_NO_PAINEL }),
+        },
+        marcas,
+      );
     }
 
     // ---- KAM-246: a ligacao de descarga. Tres ataques: a ligacao de B com a

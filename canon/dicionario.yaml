@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.200"
+versao_dicionario: "1.202"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -4394,6 +4394,8 @@ entradas:
     nomes:
       - "silencio_dono_min"
     nomes_nota:
+      - "KAMBA_DEFINICOES_DA_LOJA"
+      - "atendimento.silencio_dono_min"
       - "dono"
       - "cliente_escreveu"
       - "pausada"
@@ -6623,7 +6625,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.27"
     conceito: "Natureza de um fact"
-    canonico: "kind ∈ {price, stock, total, datetime, quote_price, count, payment_entity, payment_reference}"
+    canonico: "kind ∈ {price, stock, total, datetime, quote_price, count, payment_entity, payment_reference, qty}"
     literais:
       - "kind"
       - "price"
@@ -6634,6 +6636,7 @@ entradas:
       - "count"
       - "payment_entity"
       - "payment_reference"
+      - "qty"
     nomes:
       - "kind"
       - "price"
@@ -6644,12 +6647,16 @@ entradas:
       - "count"
       - "payment_entity"
       - "payment_reference"
+      - "qty"
     nomes_nota:
+      - "qty"
+      - "sku"
+      - "total"
+      - "propose_cart"
       - "quote_price"
       - "kind"
       - "quote_id"
       - "fact_id"
-      - "sku"
       - "sob_consulta"
       - "count"
       - "get_catalog_status"
@@ -7936,20 +7943,24 @@ entradas:
     variantes_literais: []
   - seccao: "3.30"
     conceito: "Campos de um bloco de item"
-    canonico: "item.sku + item.show ⊆ {name, price, stock}"
+    canonico: "item.sku + item.show ⊆ {name, price, stock, qty}"
     literais:
       - "item.sku"
       - "item.show"
       - "name"
       - "price"
       - "stock"
+      - "qty"
     nomes:
       - "item.sku"
       - "item.show"
       - "name"
       - "price"
       - "stock"
-    nomes_nota: []
+      - "qty"
+    nomes_nota:
+      - "qty"
+      - "sku"
     variantes_literais: []
   - seccao: "3.30"
     conceito: "Campos de um bloco de lista"
@@ -8156,7 +8167,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.31"
     conceito: "Aviso de negócio para o compose"
-    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO, ARTIGO_EM_FALTA, PESQUISA_EXPIRADA}"
+    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO, ARTIGO_EM_FALTA, PESQUISA_EXPIRADA, QUANTIDADE_EM_FALTA, PEDIDO_NAO_ENCONTRADO, COMPRA_POR_REPETIR, QUANTIDADE_ACIMA_DO_MAXIMO}"
     literais:
       - "state.avisos"
       - "NOT_FOUND"
@@ -8180,6 +8191,10 @@ entradas:
       - "PAGAMENTO_JA_PAGO"
       - "ARTIGO_EM_FALTA"
       - "PESQUISA_EXPIRADA"
+      - "QUANTIDADE_EM_FALTA"
+      - "PEDIDO_NAO_ENCONTRADO"
+      - "COMPRA_POR_REPETIR"
+      - "QUANTIDADE_ACIMA_DO_MAXIMO"
     nomes:
       - "compose"
       - "state.avisos"
@@ -8204,12 +8219,20 @@ entradas:
       - "PAGAMENTO_JA_PAGO"
       - "ARTIGO_EM_FALTA"
       - "PESQUISA_EXPIRADA"
+      - "QUANTIDADE_EM_FALTA"
+      - "PEDIDO_NAO_ENCONTRADO"
+      - "COMPRA_POR_REPETIR"
+      - "QUANTIDADE_ACIMA_DO_MAXIMO"
     nomes_nota:
-      - "PAGAMENTO_JA_PAGO"
+      - "QUANTIDADE_EM_FALTA"
+      - "QUANTIDADE_ACIMA_DO_MAXIMO"
+      - "cart_build"
+      - "PEDIDO_NAO_ENCONTRADO"
+      - "COMPRA_POR_REPETIR"
       - "order_status"
+      - "PAGAMENTO_JA_PAGO"
       - "KAMBA_PAGUEI_ESCOLHE_O_PEDIDO"
       - "ARTIGO_EM_FALTA"
-      - "cart_build"
       - "retrieve"
     variantes_literais: []
   - seccao: "3.31"
@@ -8291,6 +8314,28 @@ entradas:
       - "cart.expira_at"
     nomes_nota:
       - "cart"
+    variantes_literais: []
+  - seccao: "3.31"
+    conceito: "O que o carrinho leva"
+    canonico: "cart.ofertas = [{sku, nome, preco_tipo}]"
+    literais:
+      - "cart.ofertas"
+      - "[{sku, nome, preco_tipo}]"
+    nomes:
+      - "cart.ofertas"
+      - "sku"
+      - "nome"
+      - "preco_tipo"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.31"
+    conceito: "Unidades de uma linha do carrinho"
+    canonico: "QUANTIDADE_MAXIMA, 9 999 proposta"
+    literais:
+      - "QUANTIDADE_MAXIMA"
+    nomes:
+      - "QUANTIDADE_MAXIMA"
+    nomes_nota: []
     variantes_literais: []
   - seccao: "3.32"
     conceito: "Serviço de passagem do lado do agente"
@@ -9628,11 +9673,13 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.6.1"
+    canonico: "1.7.0"
     literais:
-      - "1.6.1"
+      - "1.7.0"
     nomes: []
     nomes_nota:
+      - "state.mensagens_do_turno"
+      - "cart.ofertas"
       - "PAGAMENTO_JA_PAGO"
       - "state.pedido_por_escolher"
       - "state.paginacao"
@@ -10562,7 +10609,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "As rotas da API interna do COM"
-    canonico: "Dezoito, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/import-catalog, /internal/get-import"
+    canonico: "Vinte, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import"
     literais:
       - "ROTAS"
     nomes:
@@ -10571,6 +10618,10 @@ entradas:
       - "import"
       - "catalog"
       - "get"
+      - "store"
+      - "settings"
+      - "update"
+      - "setting"
       - "order"
       - "contact"
       - "upsert"
@@ -10579,7 +10630,6 @@ entradas:
       - "publish"
       - "list"
       - "offers"
-      - "update"
       - "offer"
       - "channel"
       - "view"
@@ -15507,6 +15557,8 @@ entradas:
       - "foto"
       - "encerramento_provas"
       - "encerramento"
+      - "definicoes"
+      - "definicao_gravar"
       - "importacao"
       - "importacao_modelo"
       - "importar"
@@ -22902,20 +22954,22 @@ entradas:
     variantes_literais: []
   - seccao: "3.79"
     conceito: "Última oferta"
-    canonico: "state.ultima_oferta = {sku, nome, preco_tipo, em}"
+    canonico: "state.ultima_oferta = {sku, nome, preco_tipo, em, quantidade_por_dizer}"
     literais:
       - "state.ultima_oferta"
-      - "{sku, nome, preco_tipo, em}"
+      - "{sku, nome, preco_tipo, em, quantidade_por_dizer}"
     nomes:
       - "state.ultima_oferta"
       - "sku"
       - "nome"
       - "preco_tipo"
       - "em"
+      - "quantidade_por_dizer"
     nomes_nota:
       - "orcamento_oferecido"
       - "KAMBA_JORNADA_DO_VENDEDOR"
       - "ligada"
+      - "quantidade_por_dizer"
     variantes_literais: []
   - seccao: "3.79"
     conceito: "Pedido de compra sem artigo"
@@ -23041,6 +23095,58 @@ entradas:
       - "emitida"
       - "KAMBA_PAGUEI_ESCOLHE_O_PEDIDO"
       - "ligada"
+    variantes_literais: []
+  - seccao: "3.79"
+    conceito: "Mensagens que o turno junta"
+    canonico: "state.mensagens_do_turno"
+    literais:
+      - "state.mensagens_do_turno"
+    nomes:
+      - "state.mensagens_do_turno"
+    nomes_nota:
+      - "message_id"
+      - "estado_inicial"
+    variantes_literais: []
+  - seccao: "3.79"
+    conceito: "Compra sem quantidade que se perceba"
+    canonico: "QUANTIDADE_EM_FALTA"
+    literais:
+      - "QUANTIDADE_EM_FALTA"
+    nomes:
+      - "QUANTIDADE_EM_FALTA"
+    nomes_nota:
+      - "state.avisos"
+    variantes_literais: []
+  - seccao: "3.79"
+    conceito: "Referência que não é de um pedido do contacto"
+    canonico: "PEDIDO_NAO_ENCONTRADO"
+    literais:
+      - "PEDIDO_NAO_ENCONTRADO"
+    nomes:
+      - "PEDIDO_NAO_ENCONTRADO"
+    nomes_nota:
+      - "NOT_FOUND"
+    variantes_literais: []
+  - seccao: "3.79"
+    conceito: "Quantidade acima do máximo"
+    canonico: "QUANTIDADE_ACIMA_DO_MAXIMO"
+    literais:
+      - "QUANTIDADE_ACIMA_DO_MAXIMO"
+    nomes:
+      - "QUANTIDADE_ACIMA_DO_MAXIMO"
+    nomes_nota:
+      - "propose_cart"
+      - "state.avisos"
+    variantes_literais: []
+  - seccao: "3.79"
+    conceito: "Compra que ficou por tratar"
+    canonico: "COMPRA_POR_REPETIR"
+    literais:
+      - "COMPRA_POR_REPETIR"
+    nomes:
+      - "COMPRA_POR_REPETIR"
+    nomes_nota:
+      - "state.avisos"
     variantes_literais: []
   - seccao: "3.79"
     conceito: "Nó do pedido de orçamento"
@@ -25726,6 +25832,68 @@ entradas:
       - "actor_id"
     nomes_nota:
       - "audit_log"
+    variantes_literais: []
+  - seccao: "3.90"
+    conceito: "Catálogo das definições"
+    canonico: "policy/definicoes_da_loja.yaml"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "booleano"
+      - "inteiro"
+      - "escolha"
+      - "kamba_core.definicoes"
+    variantes_literais: []
+  - seccao: "3.90"
+    conceito: "Silêncio do dono que a loja escolhe"
+    canonico: "atendimento.silencio_dono_min"
+    literais:
+      - "atendimento.silencio_dono_min"
+    nomes:
+      - "atendimento.silencio_dono_min"
+    nomes_nota:
+      - "MaquinaDeModos"
+      - "dono"
+      - "cliente_escreveu"
+      - "definicao_fora_do_catalogo"
+    variantes_literais: []
+  - seccao: "3.90"
+    conceito: "Interruptor das definições da loja"
+    canonico: "KAMBA_DEFINICOES_DA_LOJA"
+    literais:
+      - "KAMBA_DEFINICOES_DA_LOJA"
+    nomes:
+      - "KAMBA_DEFINICOES_DA_LOJA"
+    nomes_nota:
+      - "ligada"
+      - "com"
+      - "onboarding"
+      - "web"
+      - "worker"
+      - "canal"
+      - "entrada"
+      - "compose"
+      - "staging"
+    variantes_literais: []
+  - seccao: "3.90"
+    conceito: "As rotas das definições no COM"
+    canonico: "POST /internal/store-settings, POST /internal/update-store-setting"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "dono"
+      - "VALIDATION_ERROR"
+    variantes_literais: []
+  - seccao: "3.90"
+    conceito: "As rotas das definições no painel"
+    canonico: "GET /painel/definicoes, PATCH /painel/definicoes/:chave"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "valor"
+      - "versao"
+      - "Idempotency"
+      - "Key"
     variantes_literais: []
   - seccao: "3.91"
     conceito: "A escrita do stock pelo dono"
@@ -28475,6 +28643,7 @@ dominios:
       - "count"
       - "payment_entity"
       - "payment_reference"
+      - "qty"
     seccao: "3.27"
     conceito: "Natureza de um fact"
     so_no_registo: false

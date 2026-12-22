@@ -74,6 +74,7 @@ import {
   comoResultadoDaPorta,
   createOrder as createOrderDaSaga,
   filtroLido,
+  eNumeroPublico,
   getOrder as getOrderDoModulo,
   lerEncomenda as lerEncomendaDoModulo,
   listOrders as listOrdersDoModulo,
@@ -945,7 +946,7 @@ export function adaptadorRegisto(
      * verificação por dentro, para quem o use sem a porta.
      */
     async getOrder(ctx: Ctx, orderId: string): Promise<Resultado<OrderView>> {
-      if (!eUuid(orderId)) {
+      if (!eUuid(orderId) && !eNumeroPublico(orderId)) {
         // O `ctx` primeiro, pela ordem do ISO-09: um `ctx` mal montado não se
         // esconde atrás de um erro de validação do argumento.
         exigirCtx(ctx);

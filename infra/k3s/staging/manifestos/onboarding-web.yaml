@@ -68,6 +68,8 @@ items:
                   value: "http://proxy-saida:3128"
                 - name: "KAMBA_AMBIENTE"
                   value: "staging"
+                - name: "KAMBA_DEFINICOES_DA_LOJA"
+                  value: "ligada"
                 - name: "KAMBA_ENV"
                   value: "staging"
                 - name: "NODE_ENV"

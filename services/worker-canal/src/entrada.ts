@@ -103,6 +103,7 @@ import { type FilaDoEspelho, TENTATIVAS_DA_PASSAGEM, criarFilaDoEspelho } from "
 import { criarTrabalhadores } from "@kamba/core-ts/eventos/trabalhador_bullmq";
 import { type ClienteDeIdentidade, EnvKeyProvider, Identidade } from "@kamba/core-ts/identity";
 import { type Logger, instalar } from "@kamba/core-ts/logger";
+import { definicoesLigadas } from "@kamba/core-ts/definicoes";
 import {
   type Buscar,
   ClienteDeMidiaDaGraph,
@@ -118,6 +119,7 @@ import {
   METRICAS_DOS_MODOS,
   MaquinaDeModos,
   consentimentoPelaMaquina,
+  silencioDaLoja,
   tratadorDoEcho,
 } from "@kamba/core-ts/modos";
 import { METRICAS_DA_SAIDA, type ClienteSql as ClienteSqlDaSaida, estagioDosStatuses } from "@kamba/core-ts/outbound";
@@ -448,11 +450,18 @@ export function cargaDoEspelho(entrega: EntregaAoDono): Readonly<Record<string, 
  * `kamba_app`, a emitir o `conversation.mode_changed` v3 pela omissão
  * (`emitirModoMudado`) e a contar em `METRICAS_DOS_MODOS`, que o `/metrics`
  * serve. É a única escritora do `conversations.mode`.
+ *
+ * Com `KAMBA_DEFINICOES_DA_LOJA=ligada`, o silêncio do dono é o que a loja escolheu (KAM-425).
  */
-export function maquinaDaEntrada(bd: ClienteSqlDoTenant & ClienteSqlDosModos, log?: Logger): MaquinaDeModos {
+export function maquinaDaEntrada(
+  bd: ClienteSqlDoTenant & ClienteSqlDosModos,
+  log?: Logger,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): MaquinaDeModos {
   return new MaquinaDeModos({
     comTenant: (tenant, trabalho) => comTenant(bd, tenant, () => trabalho(bd)),
     metricas: METRICAS_DOS_MODOS,
+    ...(definicoesLigadas(env) ? { silencioDoDonoMs: silencioDaLoja(log) } : {}),
     ...(log === undefined ? {} : { log }),
   });
 }

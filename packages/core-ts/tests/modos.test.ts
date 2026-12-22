@@ -25,6 +25,8 @@ import {
   MetricasDosModos,
   GATILHOS,
   MODOS,
+  SILENCIO_DO_DONO_MS,
+  silencioDaLoja,
   SEM_HUMANO_MS,
   SQL_CONTACTO_DA_CONVERSA,
   SQL_CONVERSAS_DO_CONTACTO,
@@ -804,5 +806,60 @@ describe("o evento `conversation.mode_changed` (criterio 6)", () => {
     assert.equal(bd.transaccoes, 1);
     const ordem = bd.vistas.map((v) => v.sql);
     assert.ok(ordem.indexOf(SQL_MUDAR_MODO) < ordem.indexOf(SQL_EMITIR_MODE_CHANGED));
+  });
+});
+
+describe("KAM-425: o silencio do dono que a loja escolheu", () => {
+  /** A máquina com a porta ligada, e o que ela viu quando a chamaram. */
+  function ligada(silencio: number) {
+    const chamadas: { tenantId: string; trancada: boolean }[] = [];
+    const m = new MaquinaDeModos({
+      comTenant: bd.comTenant(),
+      emitir: null,
+      metricas,
+      agora: () => T0,
+      silencioDoDonoMs: async (_cliente, tenantId) => {
+        chamadas.push({ tenantId, trancada: bd.trancada });
+        return silencio;
+      },
+    });
+    return { m, chamadas };
+  }
+
+  it("decide a volta ao bot, e le-se dentro do lock", async () => {
+    const ha31 = new Date(T0.getTime() - 31 * 60_000);
+    bd.semear(CONVERSA, { contact_id: CONTACTO, mode: "dono", last_human_activity_at: ha31 });
+    const longa = ligada(60 * 60_000);
+    const alvo = { tenantId: TENANT, conversationId: CONVERSA };
+    assert.equal((await longa.m.disparar(alvo, "cliente_escreveu")).modo, "dono");
+    assert.deepEqual(longa.chamadas, [{ tenantId: TENANT, trancada: true }]);
+    assert.equal((await ligada(10 * 60_000).m.disparar(alvo, "cliente_escreveu")).modo, "bot");
+  });
+
+  it("nenhuma outra celula a le", async () => {
+    const { m, chamadas } = ligada(60 * 60_000);
+    for (const mode of MODOS) {
+      for (const gatilho of GATILHOS) {
+        if (mode === "dono" && gatilho === "cliente_escreveu") continue;
+        // A consulta desta (`SQL_PAUSA_SEM_PARAR`) só a base real a responde.
+        if (mode === "pausada" && gatilho === "handoff_resolvido") continue;
+        bd.semear(CONVERSA, { contact_id: CONTACTO, mode, last_human_activity_at: T0 });
+        await m.disparar({ tenantId: TENANT, conversationId: CONVERSA }, gatilho);
+      }
+    }
+    assert.deepEqual(chamadas, []);
+  });
+
+  it("um valor que o catalogo ja nao aceita vale a omissao e fica no registo; a falha da base levanta", async () => {
+    const avisos: unknown[] = [];
+    const log = { warn: (campos: unknown) => avisos.push(campos) } as never;
+    const com = (valor: unknown) => ({
+      query: async () => ({ rows: [{ chave: "atendimento.silencio_dono_min", versao: 1, valor }] }),
+    });
+    assert.equal(await silencioDaLoja(log)(com(90), TENANT), 90 * 60_000);
+    assert.deepEqual(avisos, []);
+    assert.equal(await silencioDaLoja(log)(com(9999), TENANT), SILENCIO_DO_DONO_MS);
+    assert.deepEqual(avisos, [{ outcome: "definicao_fora_do_catalogo", tenant_id: TENANT }]);
+    await assert.rejects(silencioDaLoja()({ query: () => Promise.reject(new Error("base")) }, TENANT), /base/);
   });
 });

@@ -601,6 +601,8 @@ class ExecutorDeTurnos:
                     # `message_id` (lido acima), e nunca do contrato.
                     if janela:
                         estado["messages"] = janela
+                        # KAM-426: um lote coalescido le-se inteiro, e nao so a ultima.
+                        estado["mensagens_do_turno"] = tuple(m["id"] for m in janela)
                     try:
                         # A porta do processo e `async` (KAM-186): le o
                         # entitlement, o contacto e o *checkpoint* antes de

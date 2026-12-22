@@ -29,7 +29,7 @@ from kamba_agr.estado import (
 #: teste compara.
 #:
 #: A emenda 1.44 (KAM-114) acrescenta **uma** chave a esta lista, o `concierge`,
-#: e sao **vinte e sete**.
+#: e eram **vinte e sete**. O KAM-426 acrescenta o `mensagens_do_turno`: **vinte e oito**.
 #:
 #: **O `turn_seq` nao entra aqui de proposito, e a assimetria e o remedio de um
 #: defeito medido.** O `turno.py` passa o `estado_inicial` ao `ainvoke` em
@@ -53,6 +53,7 @@ CHAVES_DO_521 = (
     "thread_id",
     "input_kind",
     "messages",
+    "mensagens_do_turno",
     "summary",
     "stt",
     "guard",

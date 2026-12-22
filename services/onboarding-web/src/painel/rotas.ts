@@ -42,6 +42,12 @@
  *                                   de descarga de 24 h, pedidas ao AGR
  *     GET   /painel/social/descarga a ligação aberta: 302 para um URL do STO de
  *                                   cinco minutos, ou 404 — ver `./social.ts`
+ *     GET   /painel/definicoes      as definições da loja (KAM-425); 503 com a flag
+ *                                   desligada
+ *     PATCH /painel/definicoes/:chave
+ *                                   uma definição, com `Idempotency-Key` e a versão
+ *                                   lida; 409 com o valor em vigor se outra
+ *                                   gravação chegou primeiro
  *     GET   /painel/conversa        a conversa do dono com o Assistente (KAM-223),
  *                                   depois de uma entrada (`?depois={id}`)
  *     POST  /painel/conversa        uma mensagem do dono ao Assistente
@@ -179,6 +185,7 @@ import {
   type NumeroDaTroca,
   type TrocaDeTelefone,
 } from "@kamba/core-ts/dono";
+import { definicaoDe, valorAceite } from "@kamba/core-ts/definicoes";
 import { FASE_DA_RELIGACAO, GuiaRecusadoError } from "@kamba/core-ts/guia";
 import type { Logger } from "@kamba/core-ts/logger";
 import { provasEmFalta, type ProvasNaBase, type RespostaDoPedido } from "@kamba/core-ts/offboarding";
@@ -187,12 +194,14 @@ import { csp } from "../pagina.ts";
 import { enderecoDoPedido } from "../rotas.ts";
 import type { LeitorDoCanal } from "./canal.ts";
 import { ESTADOS_DA_ENCOMENDA, type Comercio, type EstadoDaEncomenda } from "./comercio.ts";
+import type { DefinicoesDoPainel } from "./definicoes.ts";
 import { lerAte, rotasDaImportacao } from "./importacao.ts";
 import { FORMA_DA_CHAVE, Idempotencia, type Deduplicacao, type Guardada } from "./idempotencia.ts";
 import { MetricasDoPainel, type MotivoDeErro, type RotaDoPainel } from "./metricas.ts";
 import {
   cabecalhos,
   paginaDaEncomenda,
+  paginaDasDefinicoes,
   paginaDeEncomendas,
   paginaDeProdutos,
   paginaDoProduto,
@@ -421,6 +430,8 @@ export class EstadoDoEncerramentoError extends Error {
 /** O que as rotas do painel precisam. */
 export interface OpcoesDoPainel {
   readonly comercio: Comercio;
+  /** KAM-425: as definições da loja. Ausente com a flag desligada, e as duas rotas dão 503. */
+  readonly definicoes?: DefinicoesDoPainel | undefined;
   readonly canal: LeitorDoCanal;
   readonly revogacoes: Revogacoes;
   /**
@@ -621,6 +632,11 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
       fase: caso.fase,
       telefoneHmac,
     };
+  }
+
+  function recusarDefinicao(motivo: MotivoDeErro, erro: string, estado: number, renovar: Record<string, string> = {}) {
+    falhou("definicao_gravar", motivo);
+    return json({ erro }, estado, renovar);
   }
 
   const actor = (s: SessaoDoPainel) => ({ id: s.dono, traceId: randomUUID() });
@@ -996,6 +1012,83 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
       status: 302,
       headers: { location: r.valor, "cache-control": "no-store", "referrer-policy": "no-referrer", ...sessao.renovar },
     });
+  });
+
+  // --------------------------------------------- as definições da loja (KAM-425)
+
+  app.get("/painel/definicoes", async (c) => {
+    metricas.pedido("definicoes");
+    const n = nonce();
+    const sessao = await sessaoDe(c.req.header("cookie"));
+    if (sessao === null) {
+      falhou("definicoes", "sem_sessao");
+      return html(paginaSemSessao(n), 401, n);
+    }
+    const r = await opcoes.definicoes?.listarDefinicoes(sessao.s.tenantId, actor(sessao.s));
+    if (r?.tipo !== "ok") {
+      falhou("definicoes", "indisponivel");
+      return html(paginaNaoEncontrada(n), 503, n, sessao.renovar);
+    }
+    return html(paginaDasDefinicoes(n, r.valor), 200, n, sessao.renovar);
+  });
+
+  // As mesmas barreiras do `PATCH /painel/produtos/:id`, pelas razões de lá: só JSON,
+  // `Idempotency-Key`, corpo com tecto e a segunda leitura da revogação.
+  app.patch("/painel/definicoes/:chave", async (c) => {
+    metricas.pedido("definicao_gravar");
+    const sessao = await sessaoDe(c.req.header("cookie"));
+    if (sessao === null) return recusarDefinicao("sem_sessao", "sessao", 401);
+    const { s, renovar } = sessao;
+    const definicoes = opcoes.definicoes;
+    if (definicoes === undefined) return recusarDefinicao("indisponivel", "indisponivel", 503, renovar);
+    if (!(c.req.header("content-type") ?? "").toLowerCase().startsWith("application/json")) {
+      return recusarDefinicao("invalido", "tipo_de_conteudo", 415, renovar);
+    }
+    const idem = c.req.header("idempotency-key") ?? "";
+    if (!FORMA_DA_CHAVE.test(idem)) return recusarDefinicao("invalido", "idempotency_key", 400, renovar);
+    const texto = await c.req.text();
+    let corpo: Corpo;
+    try {
+      const lido: unknown = Buffer.byteLength(texto, "utf8") > CORPO_MAXIMO_DO_PAINEL ? null : JSON.parse(texto);
+      if (typeof lido !== "object" || lido === null || Array.isArray(lido)) throw new Error("corpo");
+      corpo = lido as Corpo;
+    } catch {
+      return recusarDefinicao("invalido", "corpo", 400, renovar);
+    }
+    const chave = c.req.param("chave");
+    const definicao = definicaoDe(chave);
+    if (definicao === undefined) return recusarDefinicao("nao_encontrado", "nao_encontrado", 404, renovar);
+    const { valor, versao } = corpo;
+    if (typeof versao !== "number" || !Number.isInteger(versao) || versao < 0) {
+      return recusarDefinicao("invalido", "versao", 400, renovar);
+    }
+    // O COM volta a conferir: isto poupa a chamada e dá o erro ao campo.
+    if (valor !== null && !valorAceite(definicao, valor)) return recusarDefinicao("invalido", "valor", 400, renovar);
+
+    const desfecho = await idempotencia.uma(
+      s.tenantId,
+      idem,
+      `definicao\u0000${chave}\u0000${canonico(corpo)}`,
+      async (): Promise<Guardada> => {
+        if (await opcoes.revogacoes.revogada(s)) return { estado: 401, corpo: { erro: "sessao" }, guardar: false };
+        const r = await definicoes.alterarDefinicao(s.tenantId, actor(s), { chave, valor, versao });
+        if (r.tipo === "ok") return { estado: 200, corpo: { definicao: r.valor } };
+        if (r.tipo === "conflito") return { estado: 409, corpo: { erro: "conflito", definicao: r.valor } };
+        if (r.erro === "VALIDATION_ERROR") return { estado: 400, corpo: { erro: "valor" } };
+        return { estado: 503, corpo: { erro: "indisponivel" } };
+      },
+    );
+    if (desfecho.tipo === "reutilizada") return recusarDefinicao("invalido", "idempotency_key_reutilizada", 422, renovar);
+    const { estado, corpo: resposta } = desfecho.resposta;
+    if (estado !== 200) {
+      falhou(
+        "definicao_gravar",
+        estado === 409 ? "conflito" : estado === 401 ? "sem_sessao" : estado >= 500 ? "indisponivel" : "invalido",
+      );
+    } else if (desfecho.tipo === "nova") {
+      log?.info({ outcome: "painel_definicao_gravada" });
+    }
+    return json(resposta, estado, desfecho.tipo === "repetida" ? { ...renovar, "idempotent-replayed": "true" } : renovar);
   });
 
   // ------------------------------------------- a reconexão e a reentrada (KAM-190)

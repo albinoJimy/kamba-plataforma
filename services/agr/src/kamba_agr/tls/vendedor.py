@@ -84,13 +84,20 @@ class ArgumentosDeGetPriceStock(BaseModel):
     skus: tuple[str, ...] = Field(min_length=1, max_length=20)
 
 
+#: As unidades de uma linha do carrinho (KAM-426). ***Proposta***, a calibrar: era 99, sem
+#: fonte, e recusava «200 camisas». Quem limita uma compra e o stock e o tecto em dinheiro, e
+#: este numero so apanha um engano de digitacao. O COM recusa o mesmo
+#: (`QUANTIDADE_MAXIMA_POR_LINHA`, `api/interna.ts`).
+QUANTIDADE_MAXIMA: Final = 9_999
+
+
 class ItemDoCarrinho(BaseModel):
     """Uma linha do `propose_cart`."""
 
     model_config = ConfigDict(extra="forbid")
 
     sku: str = Field(min_length=1, max_length=64)
-    qty: int = Field(ge=1, le=99)
+    qty: int = Field(ge=1, le=QUANTIDADE_MAXIMA)
 
 
 class ArgumentosDeProposeCart(BaseModel):

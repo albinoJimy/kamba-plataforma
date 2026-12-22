@@ -4,7 +4,7 @@
  * A forma é a do `/internal/turn` e `/internal/resume` do AGR (KAM-025):
  * credencial no cabeçalho, comparação em **tempo constante**, autenticação
  * **antes** de se ler o corpo, e o segredo no inventário. «Mínima» é o
- * adjectivo, e cumpre-se: dezoito rotas, nenhuma de administração, nenhuma que
+ * adjectivo, e cumpre-se: vinte rotas, nenhuma de administração, nenhuma que
  * exista «para depois». A `/healthz` fica onde estava e **não** leva credencial
  * — é a sonda do *rolling deploy*, e uma sonda que precisa de segredo é uma
  * sonda que falha no dia em que o segredo roda.
@@ -72,6 +72,7 @@ import {
   type OrderState,
   type ProductDraft,
 } from "../port/index.ts";
+import type { AlteracaoDeDefinicao, OperacoesDasDefinicoes } from "../definicoes/index.ts";
 import type { OperacoesDoCom } from "../adapters/registo_proprio/index.ts";
 import { exposicao, TIPO_DE_CONTEUDO } from "../metricas.ts";
 import { BYTES_MAXIMOS_DA_FOLHA, type AlteracaoDeOferta, type PedidoDeImportacao } from "../produtos/index.ts";
@@ -135,7 +136,7 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
 }
 
 /**
- * As dezoito rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
+ * As vinte rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
  * toca, as duas do painel do dono (KAM-099), as duas leituras que o KAM-190 lhe
  * acrescenta — uma oferta só, e o estado do canal —, o `screen` do KAM-088
  * para quem não é TypeScript (KAM-222, `../screening/index.ts`) e as duas do
@@ -146,6 +147,9 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
  * referência de pagamento de uma encomenda ao consumidor de eventos do AGR —
  * a entidade, a referência, o valor, o prazo e o `contact_id`, lidos da
  * cobrança emitida e sem telefone (`../payments/referencia_ao_cliente.ts`).
+ * **E as duas das definições da loja** (KAM-425): a leitura e a alteração que o
+ * painel do dono pede (`../definicoes/index.ts`). Sem a flag
+ * `KAMBA_DEFINICOES_DA_LOJA` respondem 501.
  * **E as duas últimas** (KAM-390): carregar um CSV de produtos, preços e stock, e
  * ler a importação mais recente (`../produtos/importacao.ts`). Só o `dono`, e só
  * com a `COM_STOCK_DO_DONO` ligada.
@@ -173,6 +177,8 @@ export const ROTAS = [
   "/internal/publish-product",
   "/internal/order-contact",
   "/internal/order-payment-reference",
+  "/internal/store-settings",
+  "/internal/update-store-setting",
   "/internal/import-catalog",
   "/internal/get-import",
 ] as const;
@@ -209,6 +215,8 @@ export interface DependenciasDaApi {
    * segredo que roda sem corte de serviço, porque quem chama repete o pedido.
    */
   readonly credencial: string;
+  /** KAM-425: as definições da loja. Ausente com a flag desligada, e as duas rotas dão 501. */
+  readonly definicoes?: OperacoesDasDefinicoes | undefined;
   readonly log?: Logger;
 }
 
@@ -261,6 +269,14 @@ function ctxDoPedido(
   };
 }
 
+/**
+ * As unidades de uma linha do carrinho (KAM-426). ***Proposta***, a calibrar: apanha um
+ * engano de digitação, e quem limita uma compra é o stock e o tecto em dinheiro. O mesmo
+ * número está no contrato da *tool* (`QUANTIDADE_MAXIMA`, `tls/vendedor.py` do AGR), que
+ * recusa antes de cá chegar.
+ */
+export const QUANTIDADE_MAXIMA_POR_LINHA = 9_999;
+
 /** O rascunho do carrinho que o corpo descreve, ou `null`. */
 function rascunhoDoCorpo(
   corpo: Record<string, unknown>,
@@ -283,6 +299,7 @@ function rascunhoDoCorpo(
     const qty = (item as Record<string, unknown>)["qty"];
     if (typeof sku !== "string" || sku.length === 0) return null;
     if (!Number.isInteger(qty) || (qty as number) < 1) return null;
+    if ((qty as number) > QUANTIDADE_MAXIMA_POR_LINHA) return null;
     resolvidas.push({ sku, qty: qty as number });
   }
   return {
@@ -546,6 +563,19 @@ function filtroDoCorpo(corpo: Record<string, unknown>): OrderFilter {
 }
 
 /**
+ * A alteração de uma definição que o corpo descreve, ou `null` (KAM-425).
+ *
+ * Só a forma: a chave e os limites são do catálogo, que a operação confere. O
+ * `valor` tem de **vir**, porque o `null` repõe a omissão e uma ausência não é isso.
+ */
+function alteracaoDeDefinicaoDoCorpo(corpo: Record<string, unknown>): AlteracaoDeDefinicao | null {
+  const { chave, valor, versao } = corpo;
+  if (typeof chave !== "string" || typeof versao !== "number" || !Number.isInteger(versao) || versao < 0) return null;
+  if (valor !== null && typeof valor !== "boolean" && typeof valor !== "number" && typeof valor !== "string") return null;
+  return { chave, valor, versao };
+}
+
+/**
  * A API interna, montada sobre as operações do COM.
  *
  * Devolve um `Hono` para o `app.ts` montar. Não escuta nada e não lê o cofre:
@@ -558,7 +588,7 @@ export function apiInterna(deps: DependenciasDaApi): Hono {
   /**
    * A autenticação, **antes** de o corpo ser lido.
    *
-   * Um `app.use` e não uma linha em cada rota: dezoito rotas e dezoito
+   * Um `app.use` e não uma linha em cada rota: vinte rotas e vinte
    * verificações era a décima nona a nascer sem ela. O `/metrics` não passa por aqui — ver a nota
    * da rota.
    */
@@ -639,7 +669,7 @@ function responder(
   );
 }
 
-/** As dezoito rotas, uma a uma. O despacho é por igualdade e não por padrão. */
+/** As vinte rotas, uma a uma. O despacho é por igualdade e não por padrão. */
 async function despachar(
   rota: (typeof ROTAS)[number],
   ctx: Ctx,
@@ -808,6 +838,20 @@ async function despachar(
       return json({ tipo: "erro", erro: "VALIDATION_ERROR" }, 400);
     }
     return responder(await deps.operacoes.alterarOferta(ctx, alteracao));
+  }
+
+  if (rota === "/internal/store-settings") {
+    if (deps.definicoes === undefined) return responder({ tipo: "erro", erro: "NOT_IMPLEMENTED" });
+    return responder(await deps.definicoes.listar(ctx));
+  }
+
+  if (rota === "/internal/update-store-setting") {
+    if (deps.definicoes === undefined) return responder({ tipo: "erro", erro: "NOT_IMPLEMENTED" });
+    const alteracao = alteracaoDeDefinicaoDoCorpo(corpo);
+    if (alteracao === null) {
+      return json({ tipo: "erro", erro: "VALIDATION_ERROR" }, 400);
+    }
+    return responder(await deps.definicoes.alterar(ctx, alteracao));
   }
 
   if (rota === "/internal/transition") {

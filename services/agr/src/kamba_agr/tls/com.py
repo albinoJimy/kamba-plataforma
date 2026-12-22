@@ -404,6 +404,19 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                     value=int(total),
                     retrieved_at=str(corpo.get("retrieved_at") or _agora()),
                 ),
+                # KAM-426: as unidades de cada linha **que o COM somou**, para o
+                # resumo as dizer. Sao as do rascunho que seguiu no corpo, e o
+                # `total` de cima e o delas.
+                *(
+                    Fact(
+                        fact_id=proximo_fact(),
+                        kind="qty",
+                        value=int(linha["qty"]),
+                        retrieved_at=str(corpo.get("retrieved_at") or _agora()),
+                        sku=str(linha["sku"]),
+                    )
+                    for linha in rascunho["linhas"]
+                ),
             ),
         )
 

@@ -1,0 +1,34 @@
+/**
+ * As definições da loja (KAM-425): o catálogo e a leitura comum.
+ *
+ * A escrita é do COM (`services/com/src/definicoes/`), e só dele.
+ */
+
+export {
+  CATALOGO,
+  definicaoDe,
+  SILENCIO_DO_DONO,
+  valorAceite,
+  VERSAO_DO_CATALOGO,
+  type Definicao,
+  type ValorDaDefinicao,
+} from "./catalogo.ts";
+export {
+  lerDefinicoes,
+  resolver,
+  SQL_LER_DEFINICOES,
+  type ClienteDasDefinicoes,
+  type DefinicaoDaLoja,
+} from "./leitura.ts";
+
+/**
+ * O interruptor da plataforma, lido pelo COM (as rotas), pelo `onboarding-web` (a
+ * página) e pelo `worker-canal` (o silêncio do dono). **Liga-se nos três ou em
+ * nenhum**: sem o `worker-canal`, o dono gravava uma escolha que ninguém cumpria.
+ */
+export const VARIAVEL_DAS_DEFINICOES = "KAMBA_DEFINICOES_DA_LOJA";
+
+/** `true` só com `KAMBA_DEFINICOES_DA_LOJA=ligada`: nasce desligado. */
+export function definicoesLigadas(ambiente: Readonly<Record<string, string | undefined>>): boolean {
+  return (ambiente[VARIAVEL_DAS_DEFINICOES] ?? "").trim() === "ligada";
+}

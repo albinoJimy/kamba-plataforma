@@ -37,7 +37,10 @@
  * de outro tenant, a resposta é a mesma `NOT_FOUND`.
  */
 
+import type { DefinicaoDaLoja } from "@kamba/core-ts/definicoes";
+
 import type { VistaDoCanal } from "./canal.ts";
+import type { AlteracaoDeDefinicao, DefinicoesDoPainel } from "./definicoes.ts";
 
 /** Os três modos de preço (dicionário §3.3, `preco_tipo`). */
 export const PRECO_TIPOS = ["fixo", "a_partir_de", "sob_consulta"] as const;
@@ -254,7 +257,7 @@ const ERROS_CONHECIDOS = new Set(["NOT_FOUND", "VALIDATION_ERROR", "TENANT_MISMA
  * outro tenant **não existe** (critério 8, «404, não 403»), e distinguir os dois
  * era dizer-lhe que acertou num identificador alheio.
  */
-export class ComercioPorHttp implements Comercio {
+export class ComercioPorHttp implements Comercio, DefinicoesDoPainel {
   readonly #base: string;
   readonly #credencial: string;
   readonly #buscar: Buscar;
@@ -333,6 +336,22 @@ export class ComercioPorHttp implements Comercio {
         ownerChannelWa: typeof v["ownerChannelWa"] === "boolean" ? v["ownerChannelWa"] : null,
       },
     };
+  }
+
+  /** As definições da loja (KAM-425). Ver o `./definicoes.ts`. */
+  async listarDefinicoes(tenantId: string, a: Actor): Promise<Resposta<readonly DefinicaoDaLoja[]>> {
+    const r = await this.#chamar("/internal/store-settings", tenantId, a, {});
+    if (r.tipo !== "ok") return r as Resposta<never>;
+    return { tipo: "ok", valor: (r.valor as { itens: DefinicaoDaLoja[] }).itens };
+  }
+
+  async alterarDefinicao(
+    tenantId: string,
+    a: Actor,
+    x: AlteracaoDeDefinicao,
+  ): Promise<Resposta<DefinicaoDaLoja>> {
+    const r = await this.#chamar("/internal/update-store-setting", tenantId, a, { ...x });
+    return r.tipo === "erro" ? r : { tipo: r.tipo, valor: r.valor as DefinicaoDaLoja };
   }
 
   async alterarOferta(tenantId: string, a: Actor, x: Alteracao) {

@@ -1,0 +1,23 @@
+{
+  "nota": "KAM-425. Os casos da leitura das definicoes, lidos pelas duas baterias: packages/core-ts/tests/definicoes.test.ts e libs/py-core/tests/test_definicoes_da_loja.py. As definicoes daqui sao de ensaio e nao estao no catalogo.",
+  "definicoes": {
+    "inteiro": { "chave": "ensaio.minutos", "tipo": "inteiro", "unidade": "minutos", "omissao": 30, "minimo": 5, "maximo": 240 },
+    "booleano": { "chave": "ensaio.ligado", "tipo": "booleano", "omissao": true },
+    "escolha": { "chave": "ensaio.modo", "tipo": "escolha", "omissao": "manual", "opcoes": ["manual", "automatico"] }
+  },
+  "casos": [
+    { "nome": "sem linha", "definicao": "inteiro", "linha": null, "valor": 30, "versao": 0, "da_loja": false, "fora": false },
+    { "nome": "reposta na omissao", "definicao": "inteiro", "linha": { "versao": 4, "valor": null }, "valor": 30, "versao": 4, "da_loja": false, "fora": false },
+    { "nome": "no minimo", "definicao": "inteiro", "linha": { "versao": 1, "valor": 5 }, "valor": 5, "versao": 1, "da_loja": true, "fora": false },
+    { "nome": "no maximo", "definicao": "inteiro", "linha": { "versao": 2, "valor": 240 }, "valor": 240, "versao": 2, "da_loja": true, "fora": false },
+    { "nome": "igual a omissao, mas escolhido", "definicao": "inteiro", "linha": { "versao": 1, "valor": 30 }, "valor": 30, "versao": 1, "da_loja": true, "fora": false },
+    { "nome": "abaixo do minimo", "definicao": "inteiro", "linha": { "versao": 1, "valor": 4 }, "valor": 30, "versao": 1, "da_loja": false, "fora": true },
+    { "nome": "acima do maximo", "definicao": "inteiro", "linha": { "versao": 1, "valor": 241 }, "valor": 30, "versao": 1, "da_loja": false, "fora": true },
+    { "nome": "um inteiro nao e um booleano", "definicao": "inteiro", "linha": { "versao": 1, "valor": true }, "valor": 30, "versao": 1, "da_loja": false, "fora": true },
+    { "nome": "um inteiro nao e um texto", "definicao": "inteiro", "linha": { "versao": 1, "valor": "60" }, "valor": 30, "versao": 1, "da_loja": false, "fora": true },
+    { "nome": "booleano falso", "definicao": "booleano", "linha": { "versao": 1, "valor": false }, "valor": false, "versao": 1, "da_loja": true, "fora": false },
+    { "nome": "um booleano nao e zero", "definicao": "booleano", "linha": { "versao": 1, "valor": 0 }, "valor": true, "versao": 1, "da_loja": false, "fora": true },
+    { "nome": "escolha da lista", "definicao": "escolha", "linha": { "versao": 1, "valor": "automatico" }, "valor": "automatico", "versao": 1, "da_loja": true, "fora": false },
+    { "nome": "escolha que saiu da lista", "definicao": "escolha", "linha": { "versao": 3, "valor": "antigo" }, "valor": "manual", "versao": 3, "da_loja": false, "fora": true }
+  ]
+}

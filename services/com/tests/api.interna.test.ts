@@ -42,6 +42,7 @@ import {
   ESTADO_POR_ERRO,
   ROTAS,
   type DependenciasDaApi,
+  QUANTIDADE_MAXIMA_POR_LINHA,
 } from "../src/api/interna.ts";
 import { TIPO_DE_CONTEUDO } from "../src/metricas.ts";
 import { METRICAS_DA_GUARDA, comTenant } from "@kamba/core-ts/tenant_guard";
@@ -353,8 +354,8 @@ const BONS = {
 
 // ------------------------------------------------------------------- a credencial
 
-test("criterio 2: as dezoito rotas sem credencial dao 401, e nenhuma operacao corre", async () => {
-  assert.equal(ROTAS.length, 18);
+test("criterio 2: as vinte rotas sem credencial dao 401, e nenhuma operacao corre", async () => {
+  assert.equal(ROTAS.length, 20);
   const { aplicacao, chamadas } = app();
   for (const rota of ROTAS) {
     const r = await aplicacao.fetch(
@@ -580,6 +581,7 @@ test("o propose-cart recusa um rascunho sem identidade, sem chamar o modulo", as
     { contact_id: CONTACTO, draft_id: "d1", draft_version: 1, entrega_modo: "aviao", linhas: [{ sku: "s", qty: 1 }] },
     { contact_id: CONTACTO, draft_id: "d1", draft_version: 1, entrega_modo: "levantamento", linhas: [] },
     { contact_id: CONTACTO, draft_id: "d1", draft_version: 1, entrega_modo: "levantamento", linhas: [{ sku: "s", qty: 0 }] },
+    { contact_id: CONTACTO, draft_id: "d1", draft_version: 1, entrega_modo: "levantamento", linhas: [{ sku: "s", qty: QUANTIDADE_MAXIMA_POR_LINHA + 1 }] },
     { contact_id: "nao-e-uuid", draft_id: "d1", draft_version: 1, entrega_modo: "levantamento", linhas: [{ sku: "s", qty: 1 }] },
   ];
   for (const corpo of incompletos) {
@@ -682,7 +684,7 @@ test("um corpo com caracteres multi-octeto conta em octetos e nao em UTF-16", as
 });
 
 test("um GET numa rota /internal/* nao e servido, e nao devolve 200", async () => {
-  // As dezoito rotas são `POST`. Um `GET` que respondesse era uma superfície que
+  // As vinte rotas são `POST`. Um `GET` que respondesse era uma superfície que
   // ninguém desenhou — e um `GET` é o que um *crawler* tenta primeiro.
   const { aplicacao } = app();
   for (const rota of ROTAS) {

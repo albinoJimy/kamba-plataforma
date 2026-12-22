@@ -680,6 +680,7 @@ RESPOSTA_CREDENCIAL = "packages/core-ts/src/resposta/credencial.ts"
 #: *fakes* por contrato e com a ToolLayer a serio, e nada do que estas mutacoes
 #: alteram toca a base.
 AG_VEN_NOS = "services/agr/src/kamba_agr/verticais/vendedor/nos.py"
+AG_VEN_QTD = "services/agr/src/kamba_agr/verticais/vendedor/quantidade.py"
 AG_VEN_ENC = "services/agr/src/kamba_agr/verticais/vendedor/encaminhadores.py"
 #: Os guardrails (KAM-033). Na `agr_unit`, pela razao do grafo: as regras sao
 #: funcoes puras e os nos correm com *fakes*.
@@ -3585,8 +3586,8 @@ MUTACOES = [
      "  if (estado.ultimaActividadeHumana === null) return true;",
      "  if (estado.ultimaActividadeHumana === null) return false;", "tests_modos"),
     ('modos: o limite do silencio deixa de ser inclusivo', MO_TRANSICOES,
-     "  return agora.getTime() - estado.ultimaActividadeHumana.getTime() >= SILENCIO_DO_DONO_MS;",
-     "  return agora.getTime() - estado.ultimaActividadeHumana.getTime() > SILENCIO_DO_DONO_MS;",
+     "  return agora.getTime() - estado.ultimaActividadeHumana.getTime() >= (estado.silencioDoDonoMs ?? SILENCIO_DO_DONO_MS);",
+     "  return agora.getTime() - estado.ultimaActividadeHumana.getTime() > (estado.silencioDoDonoMs ?? SILENCIO_DO_DONO_MS);",
      "tests_modos"),
     ('modos: qualquer pausa sai quando o cliente escreve', MO_TRANSICOES,
      '  if (celula.condicao === "pausa_por_degradacao" && estado.pausaPorDegradacao !== true) {',
@@ -5629,8 +5630,8 @@ MUTACOES = [
     # de valores: com o `stock` aqui, o stock de um produto sustenta o preco de
     # outro.
     ('cit: o item passa a poder mostrar a descricao', AG_VAL_REND,
-     'CAMPOS_DE_ITEM: Final = ("name", "price", "stock")',
-     'CAMPOS_DE_ITEM: Final = ("name", "price", "stock", "description")',
+     'CAMPOS_DE_ITEM: Final = ("name", "price", "stock", "qty")',
+     'CAMPOS_DE_ITEM: Final = ("name", "price", "stock", "qty", "description")',
      AGR_UNIT),
     # O criterio 5 — «digitos de descricoes escritas pela PME nao contam como
     # *facts*; o modelo nao os pode repetir» — e garantido por **nao haver
@@ -5774,13 +5775,13 @@ MUTACOES = [
     # em `JANELA_MAXIMA + 1` e **todos** os `aput` da conversa passam a
     # levantar: o turno falha, o *job* repete, e a conversa fica morta sem o
     # cliente receber resposta. Achado 1, o mais serio da revisao.
-    ('grafo: a quantidade volta a aceitar qualquer palavra como unidade', AG_VEN_NOS,
-     '    r"(?:unidades?|caixas?|pares?|garrafas?|pacotes?|sacos?|duzias?|metros?|quilos?|kg)"',
-     '    r"(?:\\w+)"',
+    ('grafo: a quantidade volta a aceitar um numero que nada reclama', AG_VEN_QTD,
+     "        reclamado = pedido or vende_se or abre or do_artigo or resposta",
+     "        reclamado = True",
      AGR_UNIT),
-    # «quero a camisa azul para as 18 horas» volta a dar um carrinho de
-    # dezoito. Nenhuma barreira do ADR-007 o pode ver: o total e um *fact* do
-    # backend, com proveniencia perfeita. Achado 2.
+    # «quero a camisa azul, 38» volta a dar um carrinho de trinta e oito. Nenhuma
+    # barreira do ADR-007 o pode ver: o total e um *fact* do backend, com
+    # proveniencia perfeita. Achado 2.
     ('grafo: o cancelamento volta a depender do botao', AG_VEN_NOS,
      "        if botao == BOTAO_CANCELAR or pediu_cancelamento(texto_do_turno):",
      "        if botao == BOTAO_CANCELAR:",
@@ -8924,6 +8925,29 @@ MUTACOES = [
      "      await c.query(SQL_TRANCAR);\n",
      "",
      "tests_lote"),
+    # --------------------------------- KAM-425 (as definicoes da loja em uso)
+    #
+    # A maquina deixa de ler o que a loja escolheu, e o painel passa a gravar
+    # um valor que nenhum servico cumpre.
+    ("definicoes em uso: a maquina ignora o silencio da loja", MO_TRANSICOES,
+     "(estado.silencioDoDonoMs ?? SILENCIO_DO_DONO_MS)",
+     "SILENCIO_DO_DONO_MS",
+     "tests_modos"),
+    # A unidade: o catalogo guarda minutos e a maquina compara milissegundos.
+    ("definicoes em uso: os minutos da loja contam como segundos", "packages/core-ts/src/modos/ligacao.ts",
+     "SILENCIO_DO_DONO.omissao) * 60_000",
+     "SILENCIO_DO_DONO.omissao) * 1_000",
+     "tests_modos"),
+    # Quem gravou com uma versao velha passa por cima de quem gravou depois.
+    ("definicoes em uso: a versao de quem altera deixa de contar", "services/com/src/definicoes/index.ts",
+     "        if (antes.versao !== versao) return conflito(antes);\n",
+     "        versao = antes.versao;\n",
+     "tests_integracao"),
+    # Um gravado que perdeu a corrida responde «gravado».
+    ("definicoes em uso: a corrida perdida responde gravado", "services/com/src/definicoes/index.ts",
+     "        return rows.length === 0 ? conflito(agora) : ok(agora);",
+     "        return ok(agora);",
+     "tests_integracao"),
     # ------------------------------ KAM-425 (revisao das definicoes da loja)
     #
     # O codigo passa a aceitar qualquer texto, e com ele um nome ou uma morada:

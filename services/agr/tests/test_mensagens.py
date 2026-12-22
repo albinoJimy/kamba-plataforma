@@ -542,6 +542,27 @@ class TestExecutor(unittest.TestCase):
         self.assertNotIn(PAN, json.dumps(entrada))
         self.assertNotIn("4111", mensagem["content"])
 
+    def test_o_turno_sabe_que_mensagens_do_lote_sao_dele(self) -> None:
+        """KAM-426: sem os ids, os nos so liam a ultima mensagem de um lote."""
+        primeira = ler_invocacao(invocacao_do_painel())
+        segunda = ler_invocacao(
+            dict(
+                invocacao_do_painel(),
+                conversation_id=primeira.conversation_id,
+                tenant_id=primeira.tenant_id,
+                contact_id=primeira.contact_id,
+                thread_id=primeira.thread_id,
+            )
+        )
+        self.base.gravar(primeira, "quero a camisa azul")
+        self.base.gravar(segunda, "duas")
+        asyncio.run(correr_lote(executor_com(self.base, self.grafo), [primeira, segunda]))
+        [entrada] = self.grafo.entradas
+        self.assertEqual(
+            list(entrada["mensagens_do_turno"]), [primeira.message_id, segunda.message_id]
+        )
+        self.assertEqual([m["id"] for m in entrada["messages"]], list(entrada["mensagens_do_turno"]))
+
     def test_a_entrada_leva_a_remocao_das_mais_antigas_quando_a_janela_esta_cheia(self) -> None:
         """KAM-338: o `ExecutorDeTurnos` recorta na entrada, antes do `__start__`."""
         from types import SimpleNamespace
