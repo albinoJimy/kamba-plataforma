@@ -24,7 +24,7 @@ import { test } from "node:test";
 
 import { conteudoSha256, SQL_DECISOES, SQL_GRAVAR } from "@kamba/core-ts/screening";
 
-import { operacoesDoCom } from "../src/adapters/medusa/index.ts";
+import { operacoesDoCom } from "../src/adapters/registo/index.ts";
 import type { ClienteSql, ComTenant, Ctx, ProductDraft } from "../src/port/index.ts";
 import { SQL_ACTUALIZAR_TERMOS } from "../src/produtos/consultas.ts";
 import {

@@ -44,10 +44,10 @@ import {
   type Ctx,
 } from "../src/port/index.ts";
 import {
-  adaptadorMedusa,
+  adaptadorRegisto,
   comRegisto,
   type Dependencias,
-} from "../src/adapters/medusa/index.ts";
+} from "../src/adapters/registo/index.ts";
 import {
   MerchantEmFaltaError,
   TenantDesconhecidoError,
@@ -186,7 +186,7 @@ function chamar(
 // ------------------------------------------------------------------- ISO-09
 
 test("ISO-09: as doze operacoes sem ctx.tenantId falham, e sem tocar na base", async () => {
-  const porta = adaptadorMedusa(deps());
+  const porta = adaptadorRegisto(deps());
   const semTenant = { ...ctx(), tenantId: "" };
 
   for (const metodo of METODOS_DA_PORTA) {
@@ -202,7 +202,7 @@ test("ISO-09: as doze operacoes sem ctx.tenantId falham, e sem tocar na base", a
 });
 
 test("ISO-09: um tenant que nao e UUID canonico tambem falha fechado", async () => {
-  const porta = adaptadorMedusa(deps());
+  const porta = adaptadorRegisto(deps());
   for (const mau of ["", "   ", "nao-e-uuid", "' OR 1=1 --"]) {
     await assert.rejects(
       () => chamar(porta, "getOrder", { ...ctx(), tenantId: mau }),
@@ -323,7 +323,7 @@ test("a particao entre implementados e por implementar cobre os doze", () => {
 
 for (const metodo of METODOS_DA_PORTA.filter((m) => !IMPLEMENTADOS.has(m))) {
   test(`ISO-01..08 (xfail strict): ${metodo} ainda nao isola nada`, async () => {
-    const porta = adaptadorMedusa(deps());
+    const porta = adaptadorRegisto(deps());
     const resultado = (await chamar(porta, metodo, ctx())) as {
       tipo: string;
       erro?: string;
@@ -350,7 +350,7 @@ test("ISO-10: os tres casos, agora medidos pela porta (KAM-178)", async () => {
   // falarem; aqui mede-se que **a porta** os devolve, que é a outra metade.
   //
   // O `CLIENTE_PROIBIDO` continua a ser o cliente: nenhum dos três chega à base.
-  const porta = adaptadorMedusa(deps());
+  const porta = adaptadorRegisto(deps());
   for (const filtro of [
     {},
     { estado: "criada", cursor: "ZmFsc2lmaWNhZG8=" },
@@ -381,7 +381,7 @@ test("ISO-01..08: as quatro operacoes do KAM-178 passam o tenant do ctx", async 
       return { rows: [] };
     },
   };
-  const porta = adaptadorMedusa(deps(cliente));
+  const porta = adaptadorRegisto(deps(cliente));
 
   // As quatro, com ids do tenant B e o `ctx` de A. Nenhuma devolve uma linha —
   // a base de A não tem nenhuma — e nenhuma pediu pelo tenant de B.
@@ -434,7 +434,7 @@ test("ISO-01..08: as quatro reservas do KAM-045 passam o tenant do ctx", async (
       return { rows: [] };
     },
   };
-  const porta = adaptadorMedusa(deps(cliente));
+  const porta = adaptadorRegisto(deps(cliente));
 
   assert.deepEqual(
     await porta.reserveStock(ctx(TENANT_A), ORDER_DE_B, 48 * 60 * 60 * 1000),
@@ -552,7 +552,7 @@ test("ISO-01..08: as consultas das reservas levam o tenant do ctx, e correm", as
   // O par do caso de cima, e o que lhe faltava: aqui as quatro **chegam** ao
   // SQL das reservas, pelo que o filtro de tenant delas é observado.
   const { cliente, vistas } = clienteComEncomenda("aguarda_pagamento");
-  const porta = adaptadorMedusa(deps(cliente));
+  const porta = adaptadorRegisto(deps(cliente));
 
   await porta.reserveStock(ctx(TENANT_A), ORDER_DE_B, 48 * 60 * 60 * 1000);
   await porta.commitReservation(ctx(TENANT_A), ORDER_DE_B);
@@ -588,7 +588,7 @@ test("KAM-045 critério 2: a reserva pela porta usa o ttl, e não dois minutos",
   // por aqui. Um argumento que a operação aceita e ignora é pior do que um que
   // ela não tem.
   const { cliente, vistas } = clienteComEncomenda("criada");
-  const porta = adaptadorMedusa(deps(cliente));
+  const porta = adaptadorRegisto(deps(cliente));
   const antes = Date.now();
   await porta.reserveStock(ctx(TENANT_A), ORDER_DE_B, 48 * 60 * 60 * 1000);
 
@@ -617,7 +617,7 @@ test("KAM-045 critério 7: o extendReservation só passa em aguarda_pagamento", 
   // `NOT_FOUND` antes de ler o estado.
   for (const estado of ["criada", "paga", "expirada", "cancelada"]) {
     const { cliente } = clienteComEncomenda(estado);
-    const porta = adaptadorMedusa(deps(cliente));
+    const porta = adaptadorRegisto(deps(cliente));
     assert.deepEqual(
       await porta.extendReservation(
         ctx(TENANT_A),
@@ -638,7 +638,7 @@ test("criterio 3: as oito ligadas continuam a falhar fechado sem ctx", async () 
   // **Oito e não quatro desde o KAM-045**: as quatro das reservas abrem
   // transacção como as outras, pelo que correm o mesmo risco e pagam o mesmo
   // ensaio.
-  const porta = adaptadorMedusa(deps());
+  const porta = adaptadorRegisto(deps());
   const semTenant = { ...ctx(), tenantId: "" };
   for (const metodo of [
     "requestOwnerConfirmation",
@@ -763,7 +763,7 @@ function baseDeEnsaio(): {
 
 test("ISO-01..08: getOfferView com ctx de A devolve a oferta de A, nunca a de B", async () => {
   const { cliente, tenantsVistos } = baseDeEnsaio();
-  const porta = adaptadorMedusa(deps(cliente));
+  const porta = adaptadorRegisto(deps(cliente));
 
   const deA = await porta.getOfferView(ctx(TENANT_A), SKU_PARTILHADO);
   assert.equal(deA.tipo, "ok");
@@ -785,7 +785,7 @@ test("ISO-01..08: getOfferView com ctx de A devolve a oferta de A, nunca a de B"
 
 test("ISO-01..08: getOfferView de um tenant sem a oferta da NOT_FOUND", async () => {
   const { cliente } = baseDeEnsaio();
-  const porta = adaptadorMedusa(deps(cliente));
+  const porta = adaptadorRegisto(deps(cliente));
   const resultado = await porta.getOfferView(
     ctx(TENANT_SEM_NADA),
     SKU_PARTILHADO,
@@ -798,7 +798,7 @@ test("ISO-01..08: getOfferView de um tenant sem a oferta da NOT_FOUND", async ()
 
 test("ISO-01..08: publishProduct com ctx de outro tenant nao publica a linha alheia", async () => {
   const { cliente, tenantsVistos } = baseDeEnsaio();
-  const porta = adaptadorMedusa(deps(cliente));
+  const porta = adaptadorRegisto(deps(cliente));
   const confirmacao = {
     actor: { kind: "dono", id: "msg-do-dono" },
     em: "2026-11-01T10:00:00Z",
@@ -819,7 +819,7 @@ test("criterio 4: publishProduct sem OwnerConfirmation valida falha, e nao toca 
   // O `CLIENTE_PROIBIDO` explode se lhe falarem: a recusa tem de acontecer
   // **antes** de haver consulta. Três formas de inválida, e a terceira é a que
   // importa — um `agente` a dar a confirmação que existe para o travar.
-  const porta = adaptadorMedusa(deps());
+  const porta = adaptadorRegisto(deps());
   const ref = { sku: SKU_PARTILHADO, registoId: null };
   const invalidas = [
     { actor: { kind: "dono", id: "" }, em: "2026-11-01T10:00:00Z" },
@@ -845,7 +845,7 @@ test("criterio 4: upsertProductDraft sem preco_tipo nos atributos falha fechado"
   // E falha **sem tocar na base**: o `CLIENTE_PROIBIDO` explodiria. Assumir
   // `sob_consulta` punha «preco sob consulta» num produto que o dono queria
   // publicar com preco, e o dono so descobria quando um cliente perguntasse.
-  const porta = adaptadorMedusa(deps());
+  const porta = adaptadorRegisto(deps());
   const resultado = await porta.upsertProductDraft(ctx(), {
     sku: "sku-novo",
     nome: "um produto",
@@ -868,7 +868,7 @@ test("criterio 1 (KAM-042): com os tres implementados, um tenant inexistente fal
       return { rows: [] };
     },
   };
-  const porta = adaptadorMedusa(deps(cliente));
+  const porta = adaptadorRegisto(deps(cliente));
   const bemFormadoEInexistente = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 
   for (const chamada of [

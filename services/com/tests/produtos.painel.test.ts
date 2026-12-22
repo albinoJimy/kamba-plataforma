@@ -27,7 +27,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import type { ClienteSql, Ctx } from "../src/port/index.ts";
-import { comRegisto, type Dependencias } from "../src/adapters/medusa/index.ts";
+import { comRegisto, type Dependencias } from "../src/adapters/registo/index.ts";
 import {
   LIMITE_DO_PAINEL,
   SQL_ALTERAR_OFERTA,

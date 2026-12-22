@@ -39,7 +39,7 @@ import {
   type Origem,
 } from "@kamba/core-ts/screening";
 
-import { operacoesDoCom } from "../src/adapters/medusa/index.ts";
+import { operacoesDoCom } from "../src/adapters/registo/index.ts";
 import type { ClienteSql, ComTenant, Ctx } from "../src/port/index.ts";
 import { TIPO_PRODUCT_CHANGED } from "../src/produtos/index.ts";
 import {
