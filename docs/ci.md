@@ -2077,7 +2077,41 @@ confere também que as 21 suites de antes continuam lá.
 
 #### A medição da divisão (KAM-418)
 
-POR MEDIR: preenche-se com a corrida do PR.
+Medida na corrida `51034331036` do PR #511 (2026-12-22), a primeira com a
+divisão. **Do arranque ao agregador: 10,8 min, contra 22,3 min antes.**
+Duração de cada *job*, do arranque ao fim (inclui o `preparar`, ~20 s):
+
+| *Job* | Antes | Depois |
+|---|---|---|
+| gate 8 — `carga` | 22,0 min, um *job* | 5,9 min |
+| gate 8 — `migracoes` | (idem) | 6,2 min |
+| gate 8 — `eventos` | (idem) | 5,8 min |
+| gate 8 — `dominio` | (idem) | 5,8 min |
+| gate 4 — `curtas` | 16,9 min, um *job* | 4,7 min (vermelho, ver abaixo) |
+| gate 4 — `longas` | (idem) | 3,9 min (`canon_lint` 196 s, `k3s_staging` 163 s) |
+| gate 4 — `sozinhas` | (idem) | **10,3 min** (`supply_chain` 584 s) |
+| gate 4 — `libs-agr` | (idem) | 9,1 min (as duas coberturas, 518 s) |
+| gate 4 — `ordem` | (idem) | 8,1 min (o AGR nas duas ordens, 391 s) |
+
+- **O gate 8 ficou onde se queria:** os quatro grupos entre 5,8 e 6,2 min.
+- **O gate 4 tem a cauda na `supply_chain`, e ela não se parte por *job*.**
+  Sozinha num *runner* frio levou 584 s. Na `main` levava 308 s, mas corria
+  depois das outras suites, e o KAM-305 mediu 531 s sozinha. O grosso dela é
+  **um** ensaio, o canário sobre a cópia do repositório (390 a 478 s no
+  KAM-306). Encurtá-la é trabalho dentro da suite, não da divisão. Com ela,
+  os ~8 min propostos e os ~7 min por *job* **não se cumprem**: a `sozinhas`,
+  a `libs-agr` e a `ordem` passam deles. A `libs-agr` levou 518 s contra os
+  307 s da `main`, e a razão não está medida (**NÃO VERIFICADO**).
+- **A `curtas` ficou vermelha por uma razão que não é da divisão.** O ensaio
+  `test_kam_cobre_o_backlog_inteiro_sem_buracos` do `lint_refs` recusa o
+  buraco entre o KAM-381 e o KAM-418, enquanto os números dos #508 e #509 não
+  fundirem. Por isso o `gate-4-unit` falhou no primeiro passo, como deve,
+  e o `ci-4-limiar` ainda não correu no *runner*. A combinação foi provada à
+  parte: os `dados-tools-*.cov` da `longas` e da `sozinhas`, vindos de dois
+  *runners*, combinam-se num contentor com o caminho do *runner*, e o
+  `coverage lcov` dá os mesmos caminhos relativos (`SF:backup_lint/...`) do
+  `python-tools.lcov` de antes.
+
 
 #### A segunda metade: identidade de contacto (KAM-008)
 
@@ -3494,3 +3528,4 @@ sobrevivem ao PR.
 | 1.85 | Dezembro 2026 | **KAM-351: o gate G2**, a jornada do cliente contra o `staging` real depois do `aplicar` (`make jornada-staging`), **em aviso**: não é *job* do CI, não entra em contexto exigido nem no `needs` do agregador, e não muda o código de saída do `aplicar`. Os doze activos do `make ci` e o `esperados` não mudam. | Equipa KAMBÁ |
 | 1.86 | Dezembro 2026 | Escrita como 1.85 e renumerada para 1.86 na integração, depois do KAM-351. **KAM-352: o gate 3c ganha a E4**, o `lint_cliente` com quatro verificações do fluxo do cliente em aviso, aprovadas pelo fundador a 2026-12-14 com uma semana em aviso antes de bloquear, e o canário delas, que bloqueia. Nenhum contexto exigido nem o `needs` do agregador mudam | Equipa KAMBÁ |
 | 1.87 | Dezembro 2026 | Escrita como 1.86 e renumerada para 1.87 na integração, depois do KAM-352. **KAM-351, a correcção do G2 no `puxar`:** o G2 pedia o `ssh` do nó (`--jornada-ssh`, `--jornada-chave`), que o `release staging` do `puxar` não tem, e a instalação automática dizia «G2 não correu» em cada release. Corre agora sempre, com o `kubectl` do `aplicar`, e o guião deixou de ler o Secret. O portão que o teria apanhado é o `test_o_staging_do_puxar_corre_o_g2` (gate 4). | Equipa KAMBÁ |
+| 1.88 | Dezembro 2026 | **KAM-418: os gates 4 e 8 em *jobs* paralelos**, por decisão do fundador de 2026-12-22, com os mesmos ensaios, o mesmo limiar e o mesmo *ruleset*. O gate 8 passa a uma *matrix* de quatro grupos (`make ci-8 GRUPO8=<grupo>`); o gate 4 a cinco partes (`make ci-4-<parte>`) juntas no `gate-4-unit` (`make ci-4-limiar`), que confere o limiar sobre o total. O agregador espera pelas partes (`esperados=13`). Medição antes e depois no §3, gate 8: 22,3 min até ao agregador antes, 10,8 min na primeira corrida depois. | Equipa KAMBÁ (redigido por agente) |
