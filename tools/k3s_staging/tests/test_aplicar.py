@@ -503,6 +503,20 @@ class TestCluster(Ensaio):
             with self.assertRaises(aplicar.Falhou):
                 cluster.exigir("apply")
 
+    def test_o_deployment_que_nao_fica_pronto_e_nomeado(self):
+        """KAM-422: o erro diz qual Deployment, o prazo e a ultima linha do kubectl, redigida."""
+        cluster = aplicar.Cluster(self.kubeconfig, "ensaio", 120)
+        saida = 'Waiting for deployment "agr" rollout\nerror: timed out waiting for the condition abc123def456ghi789jkl0'
+        respostas = [subprocess.CompletedProcess([], 0, "ok", ""), subprocess.CompletedProcess([], 1, saida, "")]
+        with mock.patch.object(subprocess, "run", side_effect=respostas):
+            with self.assertRaises(aplicar.Falhou) as erro:
+                cluster.prontos(["gwy", "agr"])
+        mensagem = str(erro.exception)
+        self.assertIn("deployment/agr nao ficou pronto em 120 s", mensagem)
+        self.assertIn("error: timed out waiting for the condition", mensagem)
+        self.assertNotIn("abc123def456ghi789jkl0", mensagem)
+        self.assertNotIn("gwy", mensagem)
+
     def test_um_trabalho_que_nao_acaba(self):
         cluster = Falso()
         pilha = aplicar.PilhaDoCluster(cluster, PASSO, CLASSIFICACAO, IMAGENS, SERVICOS, "x", intervalo=0)

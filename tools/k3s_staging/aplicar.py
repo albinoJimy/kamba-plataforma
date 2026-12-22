@@ -329,6 +329,8 @@ class Cluster:
     #: se escrevem. A conta do *job* so tem `Role`, e quem cria uma `ClusterRole` tem de ter
     #: as permissoes que ela da; ficam com o operador, pelo caminho manual do runbook §3.1.
     so_do_espaco: bool = False
+    #: As nossas imagens desta release, por *digest*; o `correr` escreve-as depois de as ler (KAM-422).
+    imagens_da_release: tuple[str, ...] = ()
 
     def __init__(self, kubeconfig: Path, contexto: str, espera: int) -> None:
         self.kubeconfig = kubeconfig.resolve()
@@ -377,8 +379,18 @@ class Cluster:
         print("aplicado: " + " ".join(f"{o['kind']}/{o['metadata']['name']}" for o in objectos))
 
     def prontos(self, implantacoes: Iterable[str]) -> None:
+        """Cada Deployment pronto no prazo; o primeiro que falha diz o nome (KAM-422).
+
+        Sem o nome, o registo do `puxar` dizia so «kubectl rollout saiu com 1» e nao se sabia
+        qual reverter nem porque. A ultima linha do `kubectl`, redigida, vai na mensagem.
+        """
         for nome in implantacoes:
-            self.exigir("rollout", "status", f"deployment/{nome}", f"--timeout={self.espera}s", tempo=self.espera + 60)
+            try:
+                self.exigir("rollout", "status", f"deployment/{nome}", f"--timeout={self.espera}s", tempo=self.espera + 60)
+            except Falhou as erro:
+                linhas = redigir(erro.saida).strip().splitlines()
+                raise Falhou(f"deployment/{nome} nao ficou pronto em {self.espera} s: {erro}"
+                             + (f" ({linhas[-1][:200]})" if linhas else ""), erro.saida) from None
 
 
 # ------------------------------------------------------- os passos da base
@@ -611,6 +623,8 @@ def correr(raiz: Path, opcoes: argparse.Namespace, cluster_de: Callable[..., Clu
     objectos = lint.ler(raiz)
     cluster = cluster_de(opcoes.kubeconfig, opcoes.contexto, opcoes.espera)
     cluster.so_do_espaco = getattr(opcoes, "sem_objectos_do_cluster", False)
+    # So as que os servicos e os passos da base usam: o ficheiro pode trazer outras (achado da revisao do KAM-422).
+    cluster.imagens_da_release = tuple(sorted({imagens[s.dockerfile] for s in servicos.values() if s.dockerfile} | {imagens[DB]}))
     try:
         exigir_cluster_de_staging(cluster)
         versao = exigir_valores_no_cluster(cluster, classificacao)

@@ -83,7 +83,12 @@ repõe a revisão de antes de cada Deployment cujo **modelo** mudou (`rollout un
 --to-revision`), o modelo de antes, inteiro, de cada `CronJob` (um *JSON patch*
 `replace`: um *merge patch* deixava as chaves novas), retira cada `CronJob` que a release
 trouxe, e espera que os Deployments fiquem prontos. Compara-se o modelo e não a
-anotação da revisão, que o controlador escreve depois. Quatro desfechos: `implantado`,
+anotação da revisão, que o controlador escreve depois. Antes da primeira escrita, um `Job`
+descartável (`pre-puxar`) traz ao nó as imagens novas da release e é apagado no fim (KAM-422);
+se não acaba em 15 min (*proposta*), nada se escreve e o desfecho é `prepull_falhou`: a release não
+se repete sozinha e não há alerta; vê-se o registo do Pod do `puxar` (a imagem que não se puxou) e
+um commit novo na `main` volta a tentar. Cinco
+desfechos: `prepull_falhou`, `implantado`,
 `revertido`, `reversao_falhou` (um Deployment novo sem anterior, uma reposição que falha
 ou não fica pronta) e `falhou_antes_dos_servicos` (nenhum Deployment nem `CronJob` mudou;
 o `aplicar` pode ter corrido passos da base e tirado a marca `base-preparada`, o que se lê
@@ -399,3 +404,4 @@ Fora desse espaço, só `get` por `resourceNames`: o `ConfigMap`
 | 0.5 | Dezembro 2026 | O KAM-336 no §6.4: o *workflow* de *release* corre também em PR que toque `db/migrations/` ou `tools/release/`, e a regra da `fase` mede as revisões que o commit acrescenta face a uma base (`--base`), sem número a dispensar as antigas. Num PR não bloqueia | Equipa KAMBÁ |
 | 0.6 | Dezembro 2026 | Escrita como 0.6; renumera-se na integração se outra fundir antes. O §6.4 com a decisão do fundador de 2026-12-10 no KAM-336, «(a) passo no gate 8 (rec.)»: a regra da `fase` bloqueia pelo gate 8 em todos os PRs | Equipa KAMBÁ |
 | 0.7 | Dezembro 2026 | Escrita como 0.7; renumera-se na integração se outra fundir antes. O §5 com o KAM-344: a guarda do *smoke* pede o par (projecto, configuração), com `--projecto kamba --configuracao stg`, e as listas de produção vêm da configuração `prd` do projecto `kamba`. O comando de 2026-12-06 fica como medição histórica; o de agora foi medido a 2026-12-13 e dá o mesmo `ABORTADO` | Equipa KAMBÁ |
+| 0.8 | Dezembro 2026 | O KAM-422 no §3.1: o `Job` `pre-puxar` traz as imagens novas ao nó antes da primeira escrita e sai no fim, e o quinto desfecho, `prepull_falhou`; decisão do fundador de 2026-12-22, «Pré-puxar (Recomendado)» | Equipa KAMBÁ |
