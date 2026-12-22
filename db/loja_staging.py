@@ -175,6 +175,15 @@ OFERTAS = (
     ("stg-cabo", "Cabo USB tipo C", 250_000),
     ("stg-carregador", "Carregador de parede", 600_000),
     ("stg-auriculares", "Auriculares com fio", 900_000),
+    # KAM-356: seis da mesma familia, para que uma pesquisa passe das cinco ofertas e mostre
+    # «Ver mais» (semeadas com a aprovacao do fundador de 2026-12-22). Nao sao capas: a
+    # jornada do prazo do G2 pergunta por capas e espera a loja sem elas.
+    ("stg-pelicula-vidro", "Película de vidro temperado", 100_000),
+    ("stg-pelicula-mate", "Película mate antirreflexo", 100_000),
+    ("stg-pelicula-privacidade", "Película de privacidade", 100_000),
+    ("stg-pelicula-hidrogel", "Película de hidrogel", 100_000),
+    ("stg-pelicula-tablet", "Película para tablet", 100_000),
+    ("stg-pelicula-relogio", "Película para relógio", 100_000),
 )
 STOCK_MODO = "garantido"
 #: O disponivel que cada corrida repoe, subindo a quantidade e nunca a baixando.
