@@ -76,6 +76,17 @@ export interface Filas {
    * que cresce com o tráfego bem tratado — o oposto de um sinal de saturação.
    */
   profundidade(nome: string): Promise<number>;
+  /**
+   * Larga da fila `nome` o *job* `jobId`, se já **acabou** (concluído ou falhado) e
+   * foi criado antes de `antesDe`. Devolve se largou.
+   *
+   * É o que falta ao `addLote` para um reprocessamento (KAM-429): ele é idempotente
+   * por `jobId`, e o *job* que foi à DLQ continua guardado (`MANTER_FALHADOS`), pelo
+   * que voltar a pô-lo não fazia nada. O `antesDe` é a resolução da entrada: um *job*
+   * mais novo do que ela já é a reposição, e largá-lo era entregá-la outra vez a cada
+   * passagem. Um *job* por fazer ou a correr nunca se larga.
+   */
+  largarAcabado(nome: string, jobId: string, antesDe: Date): Promise<boolean>;
   /** Fecha as ligações. Chamado no encerramento. */
   fechar(): Promise<void>;
 }
@@ -106,6 +117,15 @@ export class FilasEmMemoria implements Filas {
    */
   async profundidade(nome: string): Promise<number> {
     return this.profundidadeForcada ?? this.contar(nome);
+  }
+
+  /** Os pedidos de `largarAcabado`, por ordem: `[fila, jobId, antesDe]`. */
+  readonly largados: [string, string, Date][] = [];
+
+  /** Em memória nada acaba: regista o pedido e não larga. */
+  async largarAcabado(nome: string, jobId: string, antesDe: Date): Promise<boolean> {
+    this.largados.push([nome, jobId, antesDe]);
+    return false;
   }
 
   /** Quando definido, é o que `profundidade` devolve. Para provar a saturação. */

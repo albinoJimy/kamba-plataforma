@@ -4,7 +4,7 @@
 |---|---|
 | Documento | `docs/consumo.md` |
 | Ticket | KAM-006 — Consumidores idempotentes, `events_consumed` e DLQ |
-| Estado | Revisão `0005` aplicada; *wrapper* de consumo (TypeScript e Python), DLQ, `once()` e reconciliador implementados; gate 8 com a *suite* `tests_eventos_consumo` activa — **19 testes, OK**. O *wrapper* está no estrato `critico` da cobertura (`consumo.ts` 97%, `trabalho.ts` 100%). As caixas marcadas e as vazias estão nomeadas na secção de verificação do bloco do ticket |
+| Estado | Revisão `0005` aplicada; *wrapper* de consumo (TypeScript e Python), DLQ, `once()` e reconciliador implementados; gate 8 com a *suite* `tests_eventos_consumo` activa (a contagem dá-a a corrida). O *wrapper* está no estrato `critico` da cobertura (`consumo.ts` 97%, `trabalho.ts` 100%). As caixas marcadas e as vazias estão nomeadas na secção de verificação do bloco do ticket |
 | Âmbito | O lado do **consumidor**: tornar uma entrega *at-least-once* num efeito exactamente-uma-vez, decidir o que fazer com o que falha, e repor o que a fila perdeu. Nada do lado do produtor — isso é `docs/eventos.md` |
 | Fontes | `docs/tecnica/06` §6.3, §6.4, §6.5; `docs/tecnica/00` §6.1; ADR-009, ADR-013; `specs/02` §3 (emenda 1.10) |
 
@@ -304,8 +304,46 @@ python db/dlq.py descartar <id> --aprovador <nome>
 Três regras da ferramenta, e não do costume de quem opera: reprocessar e
 descartar recusam-se **pelo lado ruidoso** sobre uma entrada já fechada;
 descartar um `payment.*` exige **dois aprovadores distintos** (a primeira
-chamada registra e recusa); e isto **não re-enfileira nada** — quem volta a pôr
-o evento na fila é o reconciliador, e a mensagem di-lo por extenso.
+chamada registra e recusa); e a ferramenta **não toca na fila** — quem volta a
+pôr lá o evento é o reconciliador, na passagem seguinte (até cinco minutos), e
+a mensagem di-lo por extenso.
+
+### Reprocessar repõe mesmo (KAM-429)
+
+Até ao KAM-429 a frase de cima era falsa: a consulta do reconciliador saltava
+qualquer par com linha na DLQ, **fechada ou não**, e o «Reprocessar» tirava a
+entrada da lista sem repor nada. E havia uma segunda camada por baixo: o *job*
+acabado fica guardado no Redis com o mesmo `jobId`, e o BullMQ ignora calado o
+`add` de um `jobId` que ainda conhece. Corrigir só a consulta não chegava.
+
+O que decide se uma entrada volta:
+
+| Estado das entradas do par `(consumer, event_id)` | O que faz o reconciliador |
+|---|---|
+| nenhuma | repõe, dentro da janela de 24 h do evento (§6) |
+| alguma `aberta` | nada: espera por uma pessoa |
+| alguma `descartada` | nada: foi decidido que não se aplica |
+| todas `reprocessada` | repõe, dentro de 24 h **contadas da resolução**, e larga antes o *job* acabado que for anterior a ela |
+
+**O efeito não se duplica.** A reposição é a mesma entrega de sempre: o consumo
+grava `events_consumed` na transacção do efeito, e um par que já lá esteja não
+volta. Um evento reposto que falhe outra vez abre um ciclo novo na DLQ, e essa
+entrada, aberta, trava a reposição seguinte.
+
+**O reprocessamento recusa-se, e deixa a entrada aberta**, quando nada a ia
+repor: o evento já não está no `events_log`, o consumidor não tem subscrição
+activa para aquele tipo, ou o par já foi descartado. Fechar nesses casos era
+apagar a única evidência de um efeito por aplicar.
+
+O que fica por saber operar:
+
+- **Depois de 24 h sem efeito, a entrada não volta sozinha.** O `listar` mostra
+  as reprocessadas que ainda não têm efeito, e é o único sítio onde se vêem.
+- **Um pagamento reposto sobre uma encomenda entretanto paga abre um pedido de
+  reembolso**, porque é tratado como segundo pagamento (KAM-050). Antes de
+  reprocessar um `payment.*`, vê-se o estado da encomenda.
+- **O aviso ao cliente repete-se** se um `order.created` reposto voltar a falhar
+  de vez no serviço de pagamentos: cada ciclo da DLQ avisa.
 
 ## 6. O reconciliador: o buraco que o outbox não fecha
 
@@ -316,12 +354,14 @@ tocar: para ele, o trabalho está feito. O evento ficou arquivado em
 
 A verdade usada para o detectar não é a fila — que já perdeu a informação — é a
 diferença entre **o que o arquivo diz que foi publicado** e **o que o consumo e
-a DLQ dizem que chegou** (a consulta do §6.5). Corre a cada cinco minutos, com o
+a DLQ dizem que chegou** (a consulta do §6.5), mais as entradas da DLQ mandadas
+reprocessar (§5). Corre a cada cinco minutos, com o
 **seu** *lock* consultivo (7102, o seguinte ao do publicador): com o do
 publicador, uma réplica em espera para publicar ficava em espera para repor.
 
 O `jobId` é o `event_id`, como na publicação: se o *job* original ainda existir,
-o BullMQ recusa o duplicado; e se chegar duas vezes, o consumo idempotente
+o BullMQ recusa o duplicado (excepto numa entrada mandada reprocessar, em que o
+*job* acabado se larga antes: §5); e se chegar duas vezes, o consumo idempotente
 absorve. São as duas redes, e as duas são precisas.
 
 A janela (24 h) e a carência (10 min) do §6.5 são **parâmetros** e não literais
@@ -414,3 +454,4 @@ em `test_o_job_pede_a_escada_do_consumidor`. O que a *suite* com fila mede é a
 | 1.1 | Outubro 2026 | Três correcções da revisão adversarial (ANALISE-23): o `once()` passa a **recusar-se** a correr dentro da transacção do consumo, onde o seu `COMMIT` confirmava a marca de consumo sem o efeito (§8, ponto 3); a leitura do envelope passa a ter política própria, sem a qual um evento ilegível ficava num ciclo de reposição silencioso (§4); e a unicidade da DLQ passa a ser **parcial**, para que um ciclo novo depois de uma resolução abra a sua entrada sem precisar de dar `UPDATE` a quem consome (§5). | Equipa KAMBÁ |
 | 1.2 | Novembro 2026 | **KAM-055: a quarta saida, e o `estadoDe` a receber a ligacao.** O §4 passa de tres saidas a quatro — entra o `EstadoIncompativel`, com `erro = 'estado_incompativel'` **a primeira tentativa** —, e fica escrito porque a classificacao corre **antes** do `podeTransitar`: sem ela, o `cancelada` adiava seis vezes para acabar em `adiado_sem_resolver` e o `expirada`, que esta na `TRANSICOES` de proposito (pagamento tardio, KAM-050), deixava o efeito tentar uma transicao que o grafo da base recusa. E o `estadoDe` da `MaquinaDeEstados` passa a receber o `bd` por argumento: com o cliente no construtor, a maquina lia a replica sem o `app.tenant_id` da transaccao do consumo e, sob RLS `FORCE`, devolvia `null` **sempre** — isto e, adiava todos os eventos ate a DLQ. Medido ao ligar o primeiro consumidor real; a `MaquinaNaBase` nunca tinha sido construida em producao. **E declara-se o que o espelho em Python nao acompanha** (as duas, com os 97 ensaios de paridade verdes porque nenhum compara o conjunto de saidas entre os idiomas), com credor KAM-006. | Equipa KAMBA |
 | 1.3 | Novembro 2026 | **KAM-050: os estados terminais deixam de o ser para os pagamentos.** O §4 diz que a `ESTADOS_INCOMPATIVEIS` ficou vazia e porquê, e que a `ESTADOS_DE_EXCEPCAO` leva ao efeito um pagamento sobre uma encomenda `cancelada` ou já paga, depois da verificação de ordem e antes do adiamento. O espelho em Python continua sem as duas listas, como a versão 1.2 já declarava. | Equipa KAMBÁ |
+| 1.4 | Dezembro 2026 | **KAM-429: reprocessar repõe mesmo o evento.** O §5 deixa de prometer uma reposição que não acontecia: a tabela do que cada estado da DLQ faz ao reconciliador, a janela contada da resolução, o *job* acabado largado antes, as recusas da ferramenta e o que fica por saber operar. O §6 remete para lá. Sai a contagem de testes escrita à mão | Equipa KAMBÁ (redigido por agente) |

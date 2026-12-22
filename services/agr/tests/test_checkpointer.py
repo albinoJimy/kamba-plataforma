@@ -96,6 +96,67 @@ class LigacaoEspia:
         self.commits += 1
 
 
+class LigacaoMorta(LigacaoEspia):
+    """Falha em tudo menos no `rollback`, que volta calado.
+
+    E o que o `pg8000` faz numa ligacao parada quando o servidor reinicia: sem
+    transaccao aberta, o `rollback` nao vai a rede e nao da por nada.
+    """
+
+    def execute(self, sql: str, parametros: tuple) -> None:
+        raise OSError("tomada fechada")
+
+    def rollback(self) -> None:
+        pass
+
+    def close(self) -> None:
+        self.fechada = True
+
+
+class TestALigacaoCai(unittest.TestCase):
+    """O checkpointer volta de um reinicio do PostgreSQL (KAM-429)."""
+
+    def test_larga_a_morta_e_abre_outra_a_vez_seguinte(self) -> None:
+        morta, nova = LigacaoMorta(), LigacaoEspia()
+        saver = CheckpointerDoAgr(morta, abrir_ligacao=lambda: nova)
+        with self.assertRaises(OSError):
+            asyncio.run(saver.aget_tuple(config()))
+        self.assertTrue(morta.fechada)
+        # Nao repetiu por si: o turno e que recomeca, com a tranca tomada.
+        self.assertEqual(nova.chamadas, [])
+        self.assertIsNone(asyncio.run(saver.aget_tuple(config())))
+        self.assertEqual(len(nova.chamadas), 1)
+
+    def test_com_o_servidor_em_baixo_tenta_outra_vez_no_turno_seguinte(self) -> None:
+        nova = LigacaoEspia()
+        aberturas = [OSError("recusada"), nova]
+
+        def abrir() -> LigacaoEspia:
+            proxima = aberturas.pop(0)
+            if isinstance(proxima, OSError):
+                raise proxima
+            return proxima
+
+        saver = CheckpointerDoAgr(LigacaoMorta(), abrir_ligacao=abrir)
+        for _ in range(2):
+            with self.assertRaises(OSError):
+                asyncio.run(saver.aget_tuple(config()))
+        saver.fechar()  # sem ligacao nenhuma, nao rebenta o encerramento
+        self.assertIsNone(asyncio.run(saver.aget_tuple(config())))
+
+    def test_uma_confirmacao_que_falha_tambem_larga_a_ligacao(self) -> None:
+        class CaiNoCommit(LigacaoEspia):
+            def commit(self) -> None:
+                raise OSError("tomada fechada")
+
+        nova = LigacaoEspia()
+        saver = CheckpointerDoAgr(CaiNoCommit(), abrir_ligacao=lambda: nova)
+        with self.assertRaises(OSError):
+            asyncio.run(saver.aget_tuple(config()))
+        asyncio.run(saver.aget_tuple(config()))
+        self.assertEqual(nova.commits, 1)
+
+
 class TestCoordenadas(unittest.TestCase):
     def test_sem_thread_id_levanta(self) -> None:
         # O proprio `BaseCheckpointSaver` di-lo: «Without it, the checkpointer

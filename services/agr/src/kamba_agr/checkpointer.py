@@ -67,7 +67,7 @@ from __future__ import annotations
 import asyncio
 import re
 import time
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Callable, Sequence
 from typing import Any, Final
 
 from langgraph.checkpoint.base import (
@@ -138,9 +138,24 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
     uma cadeia. Em inteiros nao se sobrepoe nada.
     """
 
-    def __init__(self, ligacao: Any, *, serde: Any = None, metricas: Any = None) -> None:
+    def __init__(
+        self,
+        ligacao: Any,
+        *,
+        abrir_ligacao: Callable[[], Any] | None = None,
+        serde: Any = None,
+        metricas: Any = None,
+    ) -> None:
+        """`ligacao` e a do arranque; `abrir_ligacao` abre as que se seguem.
+
+        A primeira entra ja aberta porque e ela a guarda do arranque (KAM-026,
+        criterio 3). A segunda e o que deixa o processo voltar de um reinicio do
+        PostgreSQL (KAM-429): sem ela, uma ligacao morta fica, e quem a passou e
+        que responde por ela — e o caso das baterias, que fecham a sua.
+        """
         super().__init__(serde=serde)
-        self._ligacao = ligacao
+        self._ligacao: Any | None = ligacao
+        self._abrir = abrir_ligacao
         self._tranca = asyncio.Lock()
         # Opcional como o `#log` do `coexistencia.ts`: as baterias que nao
         # medem metricas nao tem de montar um duplo para as ignorar.
@@ -298,7 +313,8 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
         que nao fecha fica no servidor ate ele notar, e as que o AGR abre sao
         poucas e longas.
         """
-        self._ligacao.close()
+        if self._ligacao is not None:
+            self._ligacao.close()
 
     async def adelete_thread(self, thread_id: str) -> None:
         # **Numa transaccao, e os checkpoints primeiro.** A primeira versao
@@ -353,10 +369,16 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
     def _correr_sincrono(
         self, instrucoes: Sequence[tuple[str, tuple[Any, ...]]]
     ) -> list[list[Any]]:
+        if self._ligacao is None:
+            # A anterior caiu e foi largada. Se o servidor ainda nao voltou,
+            # isto levanta, o turno falha como falharia, e o seguinte tenta.
+            assert self._abrir is not None
+            self._ligacao = self._abrir()
+        ligacao = self._ligacao
         linhas: list[list[Any]] = []
         try:
             for sql, parametros in instrucoes:
-                cursor = self._ligacao.cursor()
+                cursor = ligacao.cursor()
                 try:
                     cursor.execute(sql, parametros)
                     # O `pg8000` levanta em `fetchall()` numa instrucao sem
@@ -365,26 +387,46 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
                     linhas = list(cursor.fetchall()) if cursor.description else []
                 finally:
                     cursor.close()
+            ligacao.commit()
         except BaseException:
             # **Desfaz, e isto nao e cerimonia.** A ligacao e `autocommit=False`
             # e o `pg8000` abre transaccao antes de cada instrucao sem a desfazer
-            # no erro. Sem este `rollback`, um `statement_timeout` ou um
-            # reinicio do servidor deixava a **unica** ligacao do processo em
-            # `25P02 current transaction is aborted` **para sempre**: todas as
-            # instrucoes seguintes falhavam, nenhuma chegava ao `commit`, e o
-            # checkpointer ficava morto para todas as conversas sem que nada o
-            # dissesse. Achado da revisao adversarial.
-            self._desfazer()
+            # no erro. Sem este `rollback`, um `statement_timeout` deixava a
+            # **unica** ligacao do processo em `25P02 current transaction is
+            # aborted` **para sempre**: todas as instrucoes seguintes falhavam,
+            # nenhuma chegava ao `commit`, e o checkpointer ficava morto para
+            # todas as conversas sem que nada o dissesse. Achado da revisao
+            # adversarial.
+            self._desfazer(ligacao)
             raise
-        self._ligacao.commit()
         return linhas
 
-    def _desfazer(self) -> None:
+    def _desfazer(self, ligacao: Any) -> None:
+        """Desfaz a transaccao e, sabendo abrir outra, larga a ligacao (KAM-429).
+
+        **O `rollback` nao chega quando a tomada caiu**, e nao serve para o
+        descobrir: o do `pg8000` volta calado se nao houver transaccao aberta,
+        que e o estado de uma ligacao parada quando o servidor reinicia. Larga-se
+        por isso em qualquer falha, como o `trancas.py`: abrir uma ligacao a mais
+        depois de um erro raro custa menos do que adivinhar qual deles a matou.
+
+        **E nao se repete a instrucao aqui.** Um reinicio do servidor larga
+        tambem a tranca da conversa, e outra replica pode ja estar a correr o
+        turno seguinte: escrever pela ligacao nova era gravar por cima dela. O
+        turno falha, o *job* volta a fila, e recomeca com a tranca tomada.
+        """
         try:
-            self._ligacao.rollback()
+            ligacao.rollback()
         except Exception:  # noqa: BLE001 — a ligacao pode ja estar morta
             # Nao se esconde o erro original por causa do `rollback`: se a
             # tomada caiu, e a excepcao de cima que diz o que aconteceu.
+            pass
+        if self._abrir is None:
+            return
+        self._ligacao = None
+        try:
+            ligacao.close()
+        except Exception:  # noqa: BLE001 — ja esta quebrada
             pass
 
     async def _montar(

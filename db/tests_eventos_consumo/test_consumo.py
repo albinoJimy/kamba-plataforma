@@ -31,6 +31,7 @@ import json
 import unittest
 import uuid
 
+import dlq
 from tests_eventos_consumo.base import (
     CONSUMER,
     ESPERA,
@@ -417,6 +418,84 @@ class TestReposicao(ComConsumidor):
             linha for linha in reposicao.linhas() if linha.get("evento") == "passagem"
         ]
         self.assertEqual([p.get("encontradas") for p in passagens], [0])
+
+
+class TestReprocessar(ComConsumidor):
+    """KAM-429: o que a operacao manda reprocessar volta a produzir o efeito, e uma vez."""
+
+    def _mandar_a_dlq(self) -> str:
+        """Um evento que falhou de vez, pelo caminho real. O *job* fica na fila como falhado."""
+        self.subscrever()
+        (identificador,) = self.publicar()
+        avariado = self.lancar_consumidor("avariado", KAMBA_CON_EFEITO="falha")
+        self.assertTrue(self.esperar_arranque(avariado), self.diagnostico())
+        self.assertTrue(
+            esperar_por(lambda: len(self.na_dlq()) == 1, ESPERA_DA_DLQ),
+            f"nao abriu entrada na DLQ{self.diagnostico()}",
+        )
+        avariado.parar()
+        return identificador
+
+    def _repor(self) -> None:
+        self.assertTrue(self.esperar_fim(self.repor_uma_vez()), self.diagnostico())
+
+    def test_uma_entrada_reprocessada_volta_a_fila_e_o_efeito_corre_uma_vez(self) -> None:
+        identificador = self._mandar_a_dlq()
+        (entrada,) = self.na_dlq()
+        # Aberta, espera por uma pessoa: a reposicao nao lhe toca.
+        self._repor()
+        self.assertEqual(self.fila.pendentes(self.nome_da_fila(identificador)), 0)
+
+        dlq.reprocessar(self.cursor, entrada["id"], "ana")
+        self._repor()
+        self.assertEqual(
+            self.fila.pendentes(self.nome_da_fila(identificador)),
+            1,
+            f"reprocessar nao repos o evento na fila{self.diagnostico()}",
+        )
+
+        reparado = self.lancar_consumidor("reparado", KAMBA_CON_EFEITO="conta")
+        self.assertTrue(self.esperar_arranque(reparado), self.diagnostico())
+        self.assertTrue(
+            esperar_por(lambda: self.consumidos() == 1, ESPERA),
+            f"o evento reposto nao foi consumido{self.diagnostico()}",
+        )
+        self.assertEqual(self.efeitos(), 1)
+
+        # Consumido, nao volta: nem por outra passagem, nem com a fila vazia.
+        self.fila.limpar()
+        self._repor()
+        self.assertEqual(self.fila.pendentes(self.nome_da_fila(identificador)), 0)
+        self.assertEqual(self.efeitos(), 1, "o efeito repetiu-se")
+
+    def test_uma_passagem_a_mais_nao_entrega_outra_vez_nem_repoe_o_que_voltou_a_falhar(self) -> None:
+        """Entre a reposicao e o efeito passa uma escada inteira, e o reconciliador nao pára.
+
+        O *job* reposto e mais novo do que a resolucao: outra passagem nao o larga. E um
+        que volte a falhar abre a sua entrada, e volta a esperar por uma pessoa.
+        """
+        identificador = self._mandar_a_dlq()
+        dlq.reprocessar(self.cursor, self.na_dlq()[0]["id"], "ana")
+        self._repor()
+        self._repor()
+        fila = self.nome_da_fila(identificador)
+        self.assertEqual(self.fila.pendentes(fila), 1, "a segunda passagem duplicou o job")
+
+        avariado = self.lancar_consumidor("outra", KAMBA_CON_EFEITO="falha")
+        self.assertTrue(self.esperar_arranque(avariado), self.diagnostico())
+        self.assertTrue(
+            esperar_por(lambda: len(self.na_dlq()) == 2, ESPERA_DA_DLQ),
+            f"a segunda falha nao abriu entrada{self.diagnostico()}",
+        )
+        avariado.parar()
+        self._repor()
+        self.assertEqual(self.fila.pendentes(fila), 0, "repos uma entrada aberta")
+
+        # Descartada: a decisao de nao aplicar vence a de reprocessar que ficou para tras.
+        aberta = next(e for e in self.na_dlq() if e["estado"] == "aberta")
+        dlq.descartar(self.cursor, aberta["id"], "ana")
+        self._repor()
+        self.assertEqual(self.fila.pendentes(fila), 0, "repos um evento descartado")
 
 
 class TestArranque(ComConsumidor):

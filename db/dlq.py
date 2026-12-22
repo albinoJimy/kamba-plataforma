@@ -26,10 +26,13 @@ costume de quem opera:
    impossivel na base; aqui faz-se o `ON CONFLICT DO NOTHING` que transforma
    isso numa mensagem legivel em vez de uma excepcao de SQL na cara de quem
    opera.
-3. **Isto nao re-enfileira nada.** Marcar `reprocessada` fecha a entrada da DLQ;
-   quem volta a por o evento na fila e o reconciliador. A mensagem di-lo por
-   extenso, para que ninguem feche uma entrada a pensar que o evento voltou a
-   ser entregue.
+3. **Isto nao re-enfileira: manda re-enfileirar.** Marcar `reprocessada` fecha a
+   entrada, e o reconciliador poe o evento na fila na passagem seguinte (5 min,
+   KAM-429). Por isso o `reprocessar` **recusa** o que o reconciliador nao
+   conseguiria repor — um evento que o arquivo nao tem, ou um consumidor sem
+   subscricao activa —: fechar essa entrada era dar por tratado um efeito que
+   ninguem ia aplicar. E o `listar` mostra as reprocessadas cujo efeito ainda
+   nao apareceu.
 
 **Nota sobre a transaccao de uma recusa.** Uma recusa de `descartar` **confirma**
 o que ja escreveu: a primeira aprovacao fica registada, e e precisamente isso
@@ -228,6 +231,45 @@ def formatar_listagem(entradas: list[Entrada]) -> list[str]:
     return linhas
 
 
+def sem_efeito(cursor) -> list[Entrada]:
+    """As mandadas reprocessar cujo efeito ainda nao se ve, as mais velhas primeiro.
+
+    A idade conta-se da resolucao. Uma que passe das 24 h do reconciliador ja nao
+    volta por si, e sem esta lista ninguem a via: a entrada esta fechada e a
+    `evt_dlq_open` conta so as abertas.
+    """
+    cursor.execute(
+        "SELECT max(d.id), d.consumer, max(d.tipo), d.tenant_id::text, max(d.tentativas), "
+        "       max(d.erro), EXTRACT(EPOCH FROM (now() - max(d.resolvido_at)))::bigint "
+        "  FROM platform.events_dlq d "
+        " WHERE NOT EXISTS (SELECT 1 FROM platform.events_consumed c "
+        "                    WHERE c.consumer = d.consumer AND c.event_id = d.event_id) "
+        " GROUP BY d.consumer, d.event_id, d.tenant_id "
+        "HAVING bool_and(d.estado = %s) "
+        " ORDER BY max(d.resolvido_at)",
+        (ESTADO_REPROCESSADA,),
+    )
+    return [Entrada(int(linha[0]), *linha[1:4], int(linha[4]), linha[5], int(linha[6]))
+            for linha in cursor.fetchall()]
+
+
+def formatar_sem_efeito(entradas: list[Entrada]) -> list[str]:
+    if not entradas:
+        return []
+    linhas = [f"{len(entradas)} reprocessada(s) ainda sem efeito:"]
+    for entrada in entradas:
+        linhas.append(
+            f"{'SEV1' if entrada.sev1 else '':<4} {entrada.id:>8} "
+            f"{formatar_idade(entrada.idade_segundos):>8}      "
+            f"{entrada.tipo:<24} {entrada.consumer:<24} {entrada.tenant_id:<36}"
+        )
+    linhas.append(
+        "    a reposicao leva ate 5 min e desiste as 24 h: uma mais velha do que isso "
+        "precisa de quem a investigue."
+    )
+    return linhas
+
+
 # ------------------------------------------------------- estado de uma entrada
 
 
@@ -285,18 +327,61 @@ def _fechar(cursor, dlq_id: int, estado: str, resolvido_por: str) -> None:
 # ----------------------------------------------------------------- reprocessar
 
 
+def _ja_aplicado(cursor, dlq_id: int) -> bool:
+    """O efeito ja existe? Recusa se nao existe **e** o reconciliador nao o repunha.
+
+    As condicoes sao as do segundo ramo do `SQL_A_REPOR`
+    (`packages/core-ts/src/eventos/consultas_consumo.ts`): se uma mudar la, muda aqui.
+    """
+    cursor.execute(
+        "SELECT d.consumer, "
+        "       EXISTS (SELECT 1 FROM platform.events_consumed c "
+        "                WHERE c.consumer = d.consumer AND c.event_id = d.event_id), "
+        "       EXISTS (SELECT 1 FROM platform.events_log l WHERE l.event_id = d.event_id), "
+        "       EXISTS (SELECT 1 FROM platform.events_log l "
+        "                 JOIN platform.evt_subscricoes s "
+        "                   ON s.tipo = l.tipo AND s.activo AND s.consumer = d.consumer "
+        "                WHERE l.event_id = d.event_id "
+        "                  AND l.envelope->'finalidades' ? s.finalidade), "
+        "       EXISTS (SELECT 1 FROM platform.events_dlq x "
+        "                WHERE x.consumer = d.consumer AND x.event_id = d.event_id "
+        "                  AND x.estado = %s) "
+        "  FROM platform.events_dlq d WHERE d.id = %s",
+        (ESTADO_DESCARTADA, dlq_id),
+    )
+    consumer, consumido, no_arquivo, com_destino, descartado = cursor.fetchone()
+    if consumido:
+        return True
+    porque = None
+    if not no_arquivo:
+        porque = "o arquivo (events_log) nao tem este evento"
+    elif not com_destino:
+        porque = f"o consumidor {consumer} nao tem subscricao activa que o receba"
+    elif descartado:
+        porque = "ja foi descartado numa entrada anterior"
+    if porque is not None:
+        raise Recusa(
+            f"a entrada {dlq_id} fica aberta: {porque}, e o reconciliador nao o "
+            "repunha. Fecha-la era dar por tratado um efeito que ninguem ia aplicar."
+        )
+    return False
+
+
 def reprocessar(cursor, dlq_id: int, operador: str) -> str:
     """Marca a entrada como `reprocessada`. Devolve a mensagem para quem opera.
 
-    Nao re-enfileira o evento: isso e do reconciliador. Aqui fecha-se a entrada
-    e diz-se isso por extenso.
+    Quem re-enfileira e o reconciliador, na passagem seguinte. O que ele nao
+    conseguiria repor recusa-se aqui, com a entrada aberta.
     """
     operador = _nome(operador, "operador")
     tipo, _ = _entrada_para_resolver(cursor, dlq_id)
+    aplicado = _ja_aplicado(cursor, dlq_id)
     _fechar(cursor, dlq_id, ESTADO_REPROCESSADA, operador)
     aviso = (
-        "    atencao: isto fecha a entrada da DLQ e **nao** volta a por o evento "
-        "na fila: quem o re-enfileira e o reconciliador."
+        "    o efeito deste evento ja estava aplicado: fecha-se a entrada e nada volta a fila."
+        if aplicado
+        else "    o reconciliador volta a por o evento na fila em ate 5 min. "
+        "`python db/dlq.py listar` mostra-o ate o efeito aparecer."
     )
     destaque = "    esta entrada era Sev1: confirme o efeito no agregado.\n" if e_sev1(tipo) else ""
     return (
@@ -424,7 +509,7 @@ def _analisador() -> argparse.ArgumentParser:
 
     reprocessa = comandos.add_parser(
         "reprocessar",
-        help="fecha a entrada como reprocessada (nao re-enfileira o evento)",
+        help="fecha a entrada e manda repor o evento (o reconciliador re-enfileira-o)",
     )
     reprocessa.add_argument("id", type=int, help="o `id` da entrada em events_dlq")
     reprocessa.add_argument(
@@ -466,7 +551,7 @@ def main(argv: list[str] | None = None) -> int:
         cursor = conexao.cursor()
         try:
             if argumentos.comando == "listar":
-                for linha in formatar_listagem(listar(cursor)):
+                for linha in formatar_listagem(listar(cursor)) + formatar_sem_efeito(sem_efeito(cursor)):
                     print(linha)
             elif argumentos.comando == "reprocessar":
                 print(reprocessar(cursor, argumentos.id, operador))
