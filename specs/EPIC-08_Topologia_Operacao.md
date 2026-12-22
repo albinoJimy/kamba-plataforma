@@ -94,6 +94,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | KAM-421 | O nó k3s de `staging` com loadavg de ~40 em 8 núcleos: sondas `httpGet` de 30 s, mais CPU nos serviços pequenos e o `prazo-do-dono` de 5 em 5 min | chore | M | P1 | — |
 | KAM-422 | O `puxar` revertia releases boas: o pull da imagem nova entrava nos 120 s de cada Deployment, e o erro não dizia qual | fix | S | P1 | — |
 | KAM-423 | O `apply` do `aplicar` recusava a sonda nova depois de uma reversão: o `exec` antigo ficava com outro dono | fix | S | P1 | — |
+| KAM-424 | O `rollout status` dava 120 s a cada Deployment, e um de duas réplicas com o nó carregado precisava de 166 s | fix | S | P1 | — |
 
 ---
 

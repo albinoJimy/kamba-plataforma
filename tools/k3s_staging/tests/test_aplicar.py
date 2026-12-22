@@ -584,6 +584,25 @@ class TestCluster(Ensaio):
         cluster.aplicar([{"kind": "Deployment", "metadata": {"name": "agr"}, "spec": {}}])
         self.assertEqual([p[:2] for p in cluster.pedidos], [("get", "deployment"), ("apply", "--server-side")])
 
+    def test_a_espera_e_por_replica(self):
+        """KAM-424: um Deployment de duas replicas tem o dobro da espera; um sem replicas ditas, uma."""
+        cluster = Falso()
+        cluster.espera = 120
+        cluster.aplicar([{"kind": "Deployment", "metadata": {"name": "gwy"}, "spec": {"replicas": 2}},
+                         {"kind": "Deployment", "metadata": {"name": "idx"}, "spec": {"replicas": 1}}])
+        cluster.prontos(["gwy", "idx", "dns"])
+        prazos = {p[2]: p[3] for p in cluster.pedidos if p[:2] == ("rollout", "status")}
+        self.assertEqual(prazos, {"deployment/gwy": "--timeout=240s", "deployment/idx": "--timeout=120s",
+                                  "deployment/dns": "--timeout=120s"})
+
+    def test_a_falha_diz_a_espera_dada(self):
+        cluster = aplicar.Cluster(self.kubeconfig, "ensaio", 120)
+        cluster.replicas = {"gwy": 2}
+        with mock.patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 1, "x", "")):
+            with self.assertRaises(aplicar.Falhou) as erro:
+                cluster.prontos(["gwy"])
+        self.assertIn("deployment/gwy nao ficou pronto em 240 s", str(erro.exception))
+
     def test_um_trabalho_que_nao_acaba(self):
         cluster = Falso()
         pilha = aplicar.PilhaDoCluster(cluster, PASSO, CLASSIFICACAO, IMAGENS, SERVICOS, "x", intervalo=0)
