@@ -10,6 +10,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { SQL_LER_DEFINICOES } from "@kamba/core-ts/definicoes";
 import { sha256Hex, tratarCorpo } from "@kamba/core-ts/entrada";
 import type { ClienteSql } from "@kamba/core-ts/entrada";
 
@@ -334,6 +335,29 @@ describe("KAM-327: a maquina de modos do processo", () => {
     assert.equal(r.eventoId, "e1");
     const emitiu = feitas.indexOf(SQL_EMITIR_MODE_CHANGED);
     assert.ok(emitiu > feitas.indexOf(SQL_MUDAR_MODO) && emitiu < feitas.lastIndexOf("COMMIT"));
+  });
+
+  it("KAM-425: so com a flag ligada e que o silencio do dono se le da loja", async () => {
+    const ha31 = new Date(Date.now() - 31 * 60_000);
+    const correr = async (env: Record<string, string>) => {
+      const feitas: string[] = [];
+      const bd = {
+        async query(sql: string, parametros?: readonly unknown[]) {
+          feitas.push(sql);
+          if (sql === SQL_CONTACTO_DA_CONVERSA) return { rows: [{ contact_id: "33333333-3333-4333-8333-333333333333" }] };
+          if (sql === SQL_CONVERSA_PARA_MODO) return { rows: [{ mode: "dono", last_human_activity_at: ha31 }] };
+          if (sql === SQL_LER_DEFINICOES) return { rows: [{ chave: "atendimento.silencio_dono_min", versao: 1, valor: 60 }] };
+          if (sql === SQL_MUDAR_MODO) return { rows: [{ modo_antes: "dono", modo_depois: parametros?.[2] }] };
+          if (sql === SQL_EMITIR_MODE_CHANGED) return { rows: [{ event_id: "e1" }] };
+          return { rows: [] };
+        },
+      };
+      const m = maquinaDaEntrada(bd, undefined, env);
+      const { modo } = await m.disparar({ tenantId: TENANT, conversationId: CONVERSA }, "cliente_escreveu");
+      return { modo, leu: feitas.includes(SQL_LER_DEFINICOES) };
+    };
+    assert.deepEqual(await correr({}), { modo: "bot", leu: false });
+    assert.deepEqual(await correr({ KAMBA_DEFINICOES_DA_LOJA: "ligada" }), { modo: "dono", leu: true });
   });
 
   it("o braco do dono passa cada entrega ao tratador do echo", async () => {

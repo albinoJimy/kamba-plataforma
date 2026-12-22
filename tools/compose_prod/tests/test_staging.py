@@ -57,6 +57,17 @@ class TestArranque(unittest.TestCase):
         self.assertEqual(len(agr), 16, sorted(agr))
         self.assertLessEqual({s("agr_internal_token"), s("db_agr_password"), "KAMBA_DB_HOST", "KAMBA_ENV"}, agr)
 
+    def test_a_flag_das_definicoes_da_loja_e_a_mesma_nos_tres_servicos(self):
+        """KAM-425: ligada no COM e no painel e desligada na entrada, o dono grava e nada muda."""
+        documento, servicos = _servicos()
+        com_a_flag = {}
+        for nome, no in servicos.items():
+            corpo = documento.mapa(no)
+            ambiente = documento.mapa(corpo["environment"]) if "environment" in corpo else {}
+            if "KAMBA_DEFINICOES_DA_LOJA" in ambiente:
+                com_a_flag[nome] = ambiente["KAMBA_DEFINICOES_DA_LOJA"].texto()
+        self.assertEqual(com_a_flag, dict.fromkeys(("com", "onboarding-web", "worker-canal-entrada"), "ligada"))
+
     def test_o_compose_da_o_que_o_arranque_exige(self):
         for servico, ler in arranque.EXIGIDO.items():
             with self.subTest(servico):
@@ -131,7 +142,7 @@ class TestBorda(unittest.TestCase):
         )
         # A conta de hoje: um leitor que perca uma rota avermelha, e quem acrescentar
         # uma muda este numero a ver.
-        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 53)  # KAM-332: as duas do encerramento
+        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 55)  # KAM-425: as duas das definicoes da loja
 
     def test_uma_forma_de_rota_que_nao_se_le_levanta(self):
         cabeca = "const app = new Hono();\n"

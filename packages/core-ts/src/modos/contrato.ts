@@ -91,6 +91,8 @@ export type Gatilho = (typeof GATILHOS)[number];
  * KAM-018 repete-o. Entra em milissegundos porque é com milissegundos que se
  * compara um `Date`, e o nome guarda a unidade do canon no comentário e não no
  * identificador — um `SILENCIO_DONO_MIN = 1_800_000` era uma armadilha.
+ *
+ * É a omissão: com `KAMBA_DEFINICOES_DA_LOJA=ligada`, vale o que a loja escolheu (KAM-425).
  */
 export const SILENCIO_DO_DONO_MS = 30 * 60 * 1_000;
 
@@ -169,6 +171,11 @@ export interface EstadoDaConversa {
    * handoff_resolvido`; ausente conta como `false`, e a pausa fica.
    */
   readonly pausaSemParar?: boolean;
+  /**
+   * KAM-425: o silêncio do dono que **esta loja** escolheu (`atendimento.silencio_dono_min`).
+   * Só se lê em `dono + cliente_escreveu`; ausente vale o `SILENCIO_DO_DONO_MS`.
+   */
+  readonly silencioDoDonoMs?: number;
 }
 
 /**

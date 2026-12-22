@@ -56,6 +56,7 @@
 import { serve } from "@hono/node-server";
 import pg from "pg";
 import { port, vigiarConjunto } from "@kamba/core-ts";
+import { definicoesLigadas } from "@kamba/core-ts/definicoes";
 import {
   ConversaDoDono,
   conversaPeloPool,
@@ -734,6 +735,8 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
   const { conversa, foto } = await montarConversa();
   return {
     comercio,
+    // KAM-425: só com `KAMBA_DEFINICOES_DA_LOJA=ligada`, como no COM e no `worker-canal`.
+    definicoes: definicoesLigadas(process.env) ? comercio : undefined,
     canal: new CanalPeloCom(comercio),
     revogacoes,
     casos,

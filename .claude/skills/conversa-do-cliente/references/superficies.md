@@ -50,7 +50,7 @@ por isso confirma-as antes de as citar. A lista completa dos ficheiros está no
 - **Máquina:** `modos/modos.ts:187`, `MaquinaDeModos`.
   - Métodos: `disparar` (`:218`), `onOptOut` (`:284`), `pausarPorInactividade` (`:338`).
   - Ligações em `modos/ligacao.ts`: `passagemPelaMaquina` (`:183`), `voltaDasPassagens` (`:309`), `consentimentoPelaMaquina` (`:404`).
-- **Prazos:** silêncio do dono 30 min (`modos/contrato.ts:90`); sem humano 23 h (`:104`).
+- **Prazos:** silêncio do dono 30 min, ou o que a loja escolheu com `KAMBA_DEFINICOES_DA_LOJA` (`SILENCIO_DO_DONO_MS`; `silencioDaLoja` em `modos/ligacao.ts`); sem humano 23 h (`:104`).
   **A `pausada` não tem prazo.**
 - **Guarda:** `modos/guarda.ts:124`, `avaliar`; `suprimir` em `:235`, sem substituta.
 - **Parte-se:** I2 (estado sem saída) e I3 (supressão muda). Um estado novo segue o molde do P2: prazo, texto ao cliente e destino da mensagem que chega.

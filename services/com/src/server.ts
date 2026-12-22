@@ -60,6 +60,7 @@ import {
   isAmbiente,
   type Ambiente,
 } from "@kamba/core-ts/secrets";
+import { definicoesLigadas } from "@kamba/core-ts/definicoes";
 import { comTenant } from "@kamba/core-ts/tenant_guard";
 import { EnvKeyProvider, Identidade } from "@kamba/core-ts/identity";
 import { classificadorPeloAgr, type ClassificadorDeCategorias } from "@kamba/core-ts/screening";
@@ -68,6 +69,7 @@ import { createApp } from "./app.ts";
 import { DEFAULT_PORT, SERVICE } from "./meta.ts";
 import { operacoesDoCom } from "./adapters/registo_proprio/index.ts";
 import { SEGREDO_DA_API } from "./api/interna.ts";
+import { operacoesDasDefinicoes } from "./definicoes/index.ts";
 import { REF_SEGREDO_DE_INTENTS, lerSegredo } from "./orders/index.ts";
 import { leitorPelaIdentidade, type PoolDaIdentidade } from "./orders/contacto_identidade.ts";
 import type { LeitorDeContactos } from "./orders/contacto.ts";
@@ -297,12 +299,15 @@ const operacoes = operacoesDoCom({
   contactos,
 });
 
+/** As definições da loja (KAM-425), só com `KAMBA_DEFINICOES_DA_LOJA=ligada`. */
+const definicoes = definicoesLigadas(process.env) ? operacoesDasDefinicoes(transaccaoDeTenant) : undefined;
+
 const hostname = process.env.HOST?.trim() || "127.0.0.1";
 const listenPort = port(DEFAULT_PORT);
 
 serve(
   {
-    fetch: createApp(log, { operacoes, credencial, log }).fetch,
+    fetch: createApp(log, { operacoes, credencial, definicoes, log }).fetch,
     hostname,
     port: listenPort,
   },
