@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Índice e Pesquisa |
-| Versão | 1.16 |
+| Versão | 1.17 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/05_Indice_Pesquisa_Motor_Atencao.md` |
@@ -49,6 +49,10 @@ Concretiza os ADRs **ADR-006**, **ADR-007**, **ADR-008**, **ADR-003** (o IDX rec
 | KAM-212 | O ensaio do desconto do tecto lê o relógio real, e avermelha o *gate* 4 ao acaso | fix | S | P1 | KAM-063 |
 | KAM-355 | O filtro de preço não chega da conversa ao índice | feature | S | P1 | KAM-061, KAM-031 |
 | KAM-356 | A pesquisa devolve até três ofertas e não há «ver mais» | feature | M | P2 | KAM-061, KAM-031 |
+| [KAM-385](tickets/KAM-385.md) | Pesquisa por referência (SKU) e por código de barras | feature | M | P2 | — |
+| [KAM-386](tickets/KAM-386.md) | Categoria, marca e características no índice, e filtros estruturados extraídos do pedido do cliente | feature | L | P2 | KAM-388 |
+| [KAM-413](tickets/KAM-413.md) | Recomendações de produtos ao cliente: complementares e da mesma categoria, sem dados de outras lojas | feature | M | P2 | KAM-386 |
+| [KAM-415](tickets/KAM-415.md) | Pesquisa semântica e léxico PT-AO validado em P: as caixas que o INDICE §6 deixava na Fase 2 | feature | L | P2 | KAM-386 |
 
 ---
 
@@ -1036,3 +1040,4 @@ Testes: a golden do Vendedor e a latência da página de 5 no ambiente de refer�
 | 1.14 | Dezembro 2026 | **KAM-355 fechado:** a última caixa dos critérios, a suite do IDX com o teste de integração do tecto dito no texto, passa de INDÍCIO a CONFIRMADO pela corrida `50783331477` do workflow `ci` na `main` (`f99b32e1`, 2026-12-21), *job* `gate 8 — migracoes`: `test_o_tecto_dito_no_texto_filtra_a_oferta_viva (tests_produtos.test_indice.TestResposta…) ... ok` e, na suite, `Ran 186 tests … OK`. Só muda o bloco; nenhum código. | Equipa KAMBÁ (redigido por agente) |
 | 1.15 | Dezembro 2026 | KAM-356: a paginação passa da flag da jornada (`KAMBA_JORNADA_DO_VENDEDOR`, ligada em `staging`) para a sua própria, `KAMBA_PAGINACAO_DO_VENDEDOR`, desligada por omissão e ausente dos manifestos, para que o gate de latência assinado pelo fundador e a aprovação dos dois textos ao cliente aconteçam antes de ligar. Os dois textos foram aprovados pelo fundador a 2026-12-21. As caixas do bloco não mudam. | Equipa KAMBÁ (redigido por agente) |
 | 1.16 | Dezembro 2026 | KAM-356: o *keyset* da paginação compara o cursor como `real`, o tipo do `o_score`. Como `double precision`, repetia a última oferta de cada página na seguinte (990 em 1 000, medido pelo modo `--pagina` novo do `db/desempenho_indice.py`), e o critério 2 estava fechado sem o medir numa base real. Ensaio no gate 8 e mutação no catálogo. A latência continua por medir no nó de referência. | Equipa KAMBÁ (redigido por agente) |
+| 1.17 | Dezembro 2026 | Escrita como 1.16 e renumerada na integração, depois do KAM-356 (#506). **KAM-385, KAM-386, KAM-413, KAM-415 acrescentados** (fase 1, P por decisão do fundador de 2026-12-22), da análise requisito a requisito do fluxo de vendas pelo WhatsApp (`../docs/analises/ANALISE-56-fluxo-de-vendas-vendedor.md`). | Equipa KAMBÁ (redigido por agente) |

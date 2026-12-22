@@ -493,7 +493,8 @@ def com_contentor(suite: str, *, com_fila: bool | None = None, correr=None) -> i
             _docker("network", "rm", rede)
 
 
-def com_bd_existente(suite: str) -> int:
+def com_bd_existente(suite: str, correr=None) -> int:
+    """`correr` e o mesmo de `com_contentor`: o `desempenho_indice` (KAM-356) passa o seu."""
     if os.environ.get("KAMBA_DB_NAME", "") != BASE:
         print(
             f"gate de BD: --bd-existente exige KAMBA_DB_NAME={BASE}. O gate apaga o "
@@ -538,7 +539,7 @@ def com_bd_existente(suite: str) -> int:
     except RuntimeError as erro:
         print(f"gate de BD: {erro}", file=sys.stderr)
         return 2
-    return _correr_suite(ambiente, suite)
+    return (correr or _correr_suite)(ambiente, suite)
 
 
 def _sair_com_limpeza(numero, _quadro) -> None:
